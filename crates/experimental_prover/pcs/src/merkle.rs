@@ -26,15 +26,14 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use fiat_shamir::merkle::Hash;
 use parallel::SendPtr;
+use primitives::cast_slice;
 use primitives::field::F64;
-use primitives::hash::{OUT_LEN, RATE, STATE_LANES, hash_many_from_state_uninit, lanes, zero_prefix_state};
-use primitives::{cast_slice, cast_slice_mut};
+use primitives::hash::{
+    OUT_LEN, RATE, STATE_LANES, hash_many_from_state_uninit, hash_many_padded_uninit, lanes, zero_prefix_state,
+};
 
 /// Nodes one climb takes at most: 32 KiB of digests, which stay in L1.
 const UNIT: usize = 1 << 10;
-
-/// Staging tile for leaves whose zero padding does not end on a block boundary.
-const STAGE_TILE_BYTES: usize = 16 << 10;
 
 /// A Merkle tree filled one aligned block of leaves at a time, from any thread.
 ///
@@ -387,19 +386,15 @@ impl CutTree {
 
 /// How rows become leaf digests, chosen once from the leaf shape.
 ///
-/// Whole blocks of leading zeros are one sponge state, absorbed once for every leaf.
-enum LeafHasher {
-    /// Past the shared prefix, each row is its own image.
-    Direct {
-        row_bytes: usize,
-        state: [u64; STATE_LANES],
-    },
-    /// The rest of the padding does not fill a block, so rows are staged in a tile first, zero-extended or cut.
-    Staged {
-        row_bytes: usize,
-        image: usize,
-        state: [u64; STATE_LANES],
-    },
+/// Whole blocks of leading zeros are one sponge state, absorbed once for every leaf. Each row is then hashed where it
+/// lies, after the rest of the padding or past the zeros heading it that the shared blocks cover.
+struct LeafHasher {
+    row_bytes: usize,
+    /// Bytes at the head of every row that the shared blocks cover.
+    skip: usize,
+    /// Zero words of the padding left after the shared blocks.
+    lead_words: usize,
+    state: [u64; STATE_LANES],
 }
 
 impl LeafHasher {
@@ -409,75 +404,30 @@ impl LeafHasher {
             0 < data_bytes && data_bytes <= row_bytes && row_bytes <= leaf_bytes,
             "a leaf holds its row"
         );
+        assert!((leaf_bytes - row_bytes).is_multiple_of(8), "the padding is whole words");
         let zero_blocks = (leaf_bytes - data_bytes) / RATE;
-        let state = zero_prefix_state(zero_blocks);
         let image = leaf_bytes - zero_blocks * RATE;
-        if image == row_bytes {
-            Self::Direct { row_bytes, state }
-        } else {
-            assert!(image <= STAGE_TILE_BYTES, "a padded leaf fits the tile");
-            Self::Staged {
-                row_bytes,
-                image,
-                state,
-            }
+        Self {
+            row_bytes,
+            skip: row_bytes.saturating_sub(image),
+            lead_words: image.saturating_sub(row_bytes) / 8,
+            state: zero_prefix_state(zero_blocks),
         }
     }
 
     fn row_bytes(&self) -> usize {
-        match *self {
-            Self::Direct { row_bytes, .. } | Self::Staged { row_bytes, .. } => row_bytes,
-        }
+        self.row_bytes
     }
 
     /// Hash one leaf per row into `out`.
     fn hash(&self, rows: &[u8], out: &mut [MaybeUninit<Hash>]) {
-        match *self {
-            Self::Direct { row_bytes, state } => {
-                hash_many_from_state_uninit(rows, row_bytes, &state, digest_bytes(out));
-            }
-            Self::Staged {
-                row_bytes,
-                image,
-                state,
-            } => {
-                // Whole batches per tile.
-                let per_tile = STAGE_TILE_BYTES / image;
-                let lanes = lanes();
-                let per_tile = if per_tile >= lanes {
-                    per_tile / lanes * lanes
-                } else {
-                    per_tile
-                };
-                let mut tile = Tile::new();
-                for (out, rows) in out.chunks_mut(per_tile).zip(rows.chunks(per_tile * row_bytes)) {
-                    let images = tile.extend(rows, row_bytes, image);
-                    hash_many_from_state_uninit(images, image, &state, digest_bytes(out));
-                }
-            }
-        }
-    }
-}
-
-/// A zeroed staging buffer.
-struct Tile([u64; STAGE_TILE_BYTES / 8]);
-
-impl Tile {
-    fn new() -> Self {
-        Self([0; STAGE_TILE_BYTES / 8])
-    }
-
-    /// Lay each `row_bytes` row's last `image` bytes, or the whole row if shorter, at the end of its own `image`-byte
-    /// slot, and return the slots.
-    ///
-    /// The bytes before each row are never written, so they stay zero.
-    fn extend(&mut self, rows: &[u8], row_bytes: usize, image: usize) -> &[u8] {
-        let tile: &mut [u8] = cast_slice_mut(&mut self.0);
-        let (n, kept) = (rows.len() / row_bytes, row_bytes.min(image));
-        for (slot, row) in tile.chunks_exact_mut(image).zip(rows.chunks_exact(row_bytes)) {
-            slot[image - kept..].copy_from_slice(&row[row_bytes - kept..]);
-        }
-        &tile[..n * image]
+        let Self {
+            row_bytes,
+            skip,
+            lead_words,
+            ref state,
+        } = *self;
+        hash_many_padded_uninit(rows, row_bytes, skip, lead_words, state, digest_bytes(out));
     }
 }
 
