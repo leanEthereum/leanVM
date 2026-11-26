@@ -1,6 +1,7 @@
 module
 
 public import Statement.LeanVmGuest
+public import LeanVM.Ram.Lang.Shapes
 import LeanVM.Facts.Encode
 
 /-!
@@ -82,6 +83,19 @@ theorem flatBits_eq {w n : ℕ} (f : Fin n → BitVec w) (tail : List ℕ) :
     flatBitsFrom f 0 tail = encode f ++ tail := by
   rw [finLoop_eq (fun i ↦ encode (f i)) tail (flatBitsFrom f · tail)
     (fun i ↦ by rw [flatBitsFrom]; rfl) 0, List.drop_zero, encode_fin]
+
+/-- Two lanes each, `v[i], …, v[n - 1]`, then `tail`. -/
+def flatLanesFrom {n : ℕ} (v : Vector EthLib.Cryptography.Hash.Keccak.Lanes2 n) (i : ℕ)
+    (tail : List ℕ) : List ℕ :=
+  if h : i < n then lanes2Nat v[i] :: flatLanesFrom v (i + 1) tail else tail
+termination_by n - i
+
+theorem flatLanes_eq {n : ℕ} (v : Vector EthLib.Cryptography.Hash.Keccak.Lanes2 n)
+    (tail : List ℕ) : flatLanesFrom v 0 tail = encode v ++ tail := by
+  rw [finLoop_eq (fun i ↦ encode (v.get i)) tail (flatLanesFrom v · tail)
+    (fun i ↦ by rw [flatLanesFrom]; rfl) 0, List.drop_zero]
+  show _ = encode v.get ++ tail
+  rw [encode_fin]
 
 /-- Words `f i, …, f (n - 1)` of a memory, then `tail`. -/
 def flatMemoryFrom {n : ℕ} (f : Fin n → E) (i : ℕ) (tail : List ℕ) : List ℕ :=
@@ -167,7 +181,7 @@ theorem flatRows_eq (l : List (List E)) (tail : List ℕ) :
 
 /-- A leanXMSS claim: the key's root and parameter, the message. -/
 def flatXmssClaim (c : LeanXmssClaim) (tail : List ℕ) : List ℕ :=
-  c.1.root.toNat :: c.1.parameter.toNat :: c.2.toNat :: tail
+  lanes2Nat c.1.root :: lanes2Nat c.1.publicParam :: c.2.toNat :: tail
 
 theorem flatXmssClaim_eq (c : LeanXmssClaim) (tail : List ℕ) :
     flatXmssClaim c tail = encode c ++ tail := rfl
@@ -283,34 +297,25 @@ theorem flatChildren_eq (l : List Child) (tail : List ℕ) :
 /-! ## Signatures -/
 
 /-- A leanXMSS layer's signature: its randomizer, its chains' values, its path. -/
-def flatXmssLayer (s : LeanXmss.LayerSignature) (tail : List ℕ) : List ℕ :=
-  s.randomizer.toNat :: flatBitsFrom s.chainValues 0 (flatBitsFrom s.authenticationPath 0 tail)
+def flatXmssLayer (s : EthLib.Cryptography.Xmss.LayerSignature) (tail : List ℕ) : List ℕ :=
+  lanes2Nat s.randomizer :: flatLanesFrom s.chainValues 0 (flatLanesFrom s.path 0 tail)
 
-theorem flatXmssLayer_eq (s : LeanXmss.LayerSignature) (tail : List ℕ) :
+theorem flatXmssLayer_eq (s : EthLib.Cryptography.Xmss.LayerSignature) (tail : List ℕ) :
     flatXmssLayer s tail = encode s ++ tail := by
-  rw [flatXmssLayer, flatBits_eq, flatBits_eq]
-  show _ = (encode s.randomizer ++ encode s.chainValues ++ encode s.authenticationPath) ++ tail
+  rw [flatXmssLayer, flatLanes_eq, flatLanes_eq]
+  show _ = (encode s.randomizer ++ encode s.chainValues ++ encode s.path) ++ tail
   simp only [List.append_assoc]
   rfl
 
-/-- A leanXMSS signature's layers `i, …`, then `tail`. -/
-def flatXmssLayersFrom (σ : LeanXmss.Signature) (i : ℕ) (tail : List ℕ) : List ℕ :=
-  if h : i < LeanXmss.layerCount then flatXmssLayer (σ.layers ⟨i, h⟩)
-    (flatXmssLayersFrom σ (i + 1) tail) else tail
-termination_by LeanXmss.layerCount - i
+/-- A leanXMSS signature: its leaf index, its bottom and top layers' signatures. -/
+def flatXmssSignature (σ : EthLib.Cryptography.Xmss.Signature) (tail : List ℕ) : List ℕ :=
+  σ.leafIndex.toNat :: flatXmssLayer σ.bottom (flatXmssLayer σ.top tail)
 
-/-- A leanXMSS signature: its leaf index, its layers. -/
-def flatXmssSignature (σ : LeanXmss.Signature) (tail : List ℕ) : List ℕ :=
-  σ.leafIndex.val :: flatXmssLayersFrom σ 0 tail
-
-theorem flatXmssSignature_eq (σ : LeanXmss.Signature) (tail : List ℕ) :
+theorem flatXmssSignature_eq (σ : EthLib.Cryptography.Xmss.Signature) (tail : List ℕ) :
     flatXmssSignature σ tail = encode σ ++ tail := by
-  rw [flatXmssSignature, finLoop_eq (fun i ↦ encode (σ.layers i)) tail
-    (flatXmssLayersFrom σ · tail)
-    (fun i ↦ by rw [flatXmssLayersFrom]; simp only [flatXmssLayer_eq])
-    0, List.drop_zero]
-  show _ = (encode σ.leafIndex ++ encode σ.layers) ++ tail
-  rw [encode_fin]
+  rw [flatXmssSignature, flatXmssLayer_eq, flatXmssLayer_eq]
+  show _ = (encode σ.leafIndex ++ encode σ.bottom ++ encode σ.top) ++ tail
+  simp only [List.append_assoc]
   rfl
 
 /-- A FORS tree's opening: its secret, its path. -/
@@ -366,11 +371,12 @@ theorem flatSphincsSignature_eq (σ : Sphincs.Signature) (tail : List ℕ) :
   rfl
 
 /-- Raw leanXMSS signatures with their claims, then `tail`. -/
-def flatXmssRaws : List (LeanXmssClaim × LeanXmss.Signature) → List ℕ → List ℕ
+def flatXmssRaws : List (LeanXmssClaim × EthLib.Cryptography.Xmss.Signature) → List ℕ → List ℕ
   | [], tail => tail
   | p :: ps, tail => flatXmssClaim p.1 (flatXmssSignature p.2 (flatXmssRaws ps tail))
 
-theorem flatXmssRaws_eq (l : List (LeanXmssClaim × LeanXmss.Signature)) (tail : List ℕ) :
+theorem flatXmssRaws_eq (l : List (LeanXmssClaim × EthLib.Cryptography.Xmss.Signature))
+    (tail : List ℕ) :
     l.length :: flatXmssRaws l tail = encode l ++ tail :=
   listLoop_eq flatXmssRaws (fun p t ↦ flatXmssClaim p.1 (flatXmssSignature p.2 t))
     (fun p t ↦ by

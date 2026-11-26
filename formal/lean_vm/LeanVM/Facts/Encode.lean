@@ -98,8 +98,8 @@ theorem encode_opening (o : Opening) :
 
 /-! ## A decoding's types -/
 
-theorem encode_xmssLayerSignature (σ : LeanXmss.LayerSignature) :
-    encode σ = encode σ.randomizer ++ (encode σ.chainValues ++ encode σ.authenticationPath) := rfl
+theorem encode_xmssLayerSignature (σ : EthLib.Cryptography.Xmss.LayerSignature) :
+    encode σ = encode σ.randomizer ++ (encode σ.chainValues ++ encode σ.path) := rfl
 
 theorem encode_sphincsLayerSignature {layer : Sphincs.Layer} (σ : Sphincs.LayerSignature layer) :
     encode σ = encode σ.counter ++ (encode σ.chainValues ++ encode σ.authenticationPath) := rfl

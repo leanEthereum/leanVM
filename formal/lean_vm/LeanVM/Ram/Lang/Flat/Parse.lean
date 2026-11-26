@@ -209,6 +209,37 @@ instance : Parse UInt64 where
   parse_encode := ofAt fun x _ _ h ↦ by
     simp [parseUInt64, nat_at (n := x.toNat) h, CostMachine.encode]
 
+/-- A `UInt32`: its number, modulo `2^32`. -/
+def parseUInt32 (a : Array ℕ) (i : ℕ) : Option (UInt32 × ℕ) :=
+  bindP (nat a i) fun n j ↦ some (UInt32.ofNat n, j)
+
+instance : Parse UInt32 where
+  parse := parseUInt32
+  parse_encode := ofAt fun x _ _ h ↦ by
+    simp [parseUInt32, nat_at (n := x.toNat) h, CostMachine.encode]
+
+/-- Two lanes: their number `lo + 2^64 · hi`, split into its two words. -/
+def parseLanes2 (a : Array ℕ) (i : ℕ) : Option (EthLib.Cryptography.Hash.Keccak.Lanes2 × ℕ) :=
+  bindP (nat a i) fun n j ↦ some (⟨n.toUInt64, (n / 2 ^ 64).toUInt64⟩, j)
+
+instance : Parse EthLib.Cryptography.Hash.Keccak.Lanes2 where
+  parse := parseLanes2
+  parse_encode := ofAt fun w _ _ h ↦ by
+    have hlo := w.lo.toNat_lt
+    have hhi := w.hi.toNat_lt
+    have e : (⟨(w.lo.toNat + 2 ^ 64 * w.hi.toNat).toUInt64,
+        ((w.lo.toNat + 2 ^ 64 * w.hi.toNat) / 2 ^ 64).toUInt64⟩ :
+          EthLib.Cryptography.Hash.Keccak.Lanes2) = w := by
+      ext
+      · apply UInt64.toNat_inj.mp
+        simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat']
+        omega
+      · apply UInt64.toNat_inj.mp
+        simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat']
+        omega
+    simp only [parseLanes2, nat_at (n := w.lo.toNat + 2 ^ 64 * w.hi.toNat) h, bindP_some, e]
+    rfl
+
 /-- A `Fin n`: its number, below `n`. -/
 def parseFin (n : ℕ) (a : Array ℕ) (i : ℕ) : Option (Fin n × ℕ) :=
   bindP (nat a i) fun k j ↦ if h : k < n then some (⟨k, h⟩, j) else none
@@ -378,10 +409,10 @@ end
 @[expose] public section
 
 /-- A leanXMSS public key: the root, the parameter. -/
-def parseXmssPublicKey : Array ℕ → ℕ → Option (HashSig.PublicKey × ℕ) :=
-  via (fun k : HashSig.PublicKey ↦ (k.root, k.parameter)) fun y ↦ ⟨y.1, y.2⟩
+def parseXmssPublicKey : Array ℕ → ℕ → Option (EthLib.Cryptography.Xmss.PublicKey × ℕ) :=
+  via (fun k : EthLib.Cryptography.Xmss.PublicKey ↦ (k.root, k.publicParam)) fun y ↦ ⟨y.1, y.2⟩
 
-instance : Parse HashSig.PublicKey where
+instance : Parse EthLib.Cryptography.Xmss.PublicKey where
   parse := parseXmssPublicKey
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
@@ -394,20 +425,22 @@ instance : Parse Sphincs.PublicKey where
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
 /-- A leanXMSS layer's signature: the randomizer, the chain values, the path. -/
-def parseXmssLayerSignature : Array ℕ → ℕ → Option (LeanXmss.LayerSignature × ℕ) :=
-  via (fun σ : LeanXmss.LayerSignature ↦ ((σ.randomizer, σ.chainValues), σ.authenticationPath))
+def parseXmssLayerSignature :
+    Array ℕ → ℕ → Option (EthLib.Cryptography.Xmss.LayerSignature × ℕ) :=
+  via (fun σ : EthLib.Cryptography.Xmss.LayerSignature ↦ ((σ.randomizer, σ.chainValues), σ.path))
     fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
 
-instance : Parse LeanXmss.LayerSignature where
+instance : Parse EthLib.Cryptography.Xmss.LayerSignature where
   parse := parseXmssLayerSignature
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
     simp only [CostMachine.encode_xmssLayerSignature, CostMachine.encode_prod, List.append_assoc]
 
-/-- A leanXMSS signature: the leaf's index, the layers. -/
-def parseXmssSignature : Array ℕ → ℕ → Option (LeanXmss.Signature × ℕ) :=
-  via (fun σ : LeanXmss.Signature ↦ (σ.leafIndex, σ.layers)) fun y ↦ ⟨y.1, y.2⟩
+/-- A leanXMSS signature: the leaf's index, the bottom and top layers' signatures. -/
+def parseXmssSignature : Array ℕ → ℕ → Option (EthLib.Cryptography.Xmss.Signature × ℕ) :=
+  via (fun σ : EthLib.Cryptography.Xmss.Signature ↦ (σ.leafIndex, σ.bottom, σ.top))
+    fun y ↦ ⟨y.1, y.2.1, y.2.2⟩
 
-instance : Parse LeanXmss.Signature where
+instance : Parse EthLib.Cryptography.Xmss.Signature where
   parse := parseXmssSignature
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 

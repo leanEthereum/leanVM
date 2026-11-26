@@ -1,5 +1,4 @@
 import Statement.LeanVmGuest
-import LeanXmss.Scheme
 import Statement.LeanSphincs
 import LeanDa.Scheme
 import Statement.Fast.Keccak
@@ -100,25 +99,25 @@ example (seed : Digest256) (s : NodeStatement) :
 
 /-- The leanXMSS claims. -/
 def xmss : List LeanXmssClaim :=
-  [(⟨BitVec.ofNat 128 0x0123456789abcdef0011223344556677,
-      BitVec.ofNat 128 0x8899aabbccddeeff0f1e2d3c4b5a6978⟩,
+  [(⟨NodeVectors.lanes 0x0123456789abcdef0011223344556677, NodeVectors.lanes
+      0x8899aabbccddeeff0f1e2d3c4b5a6978⟩,
     BitVec.ofNat 256 0xdeadbeef00112233445566778899aabbccddeeff102132435465768798a9bacb),
-   (⟨BitVec.ofNat 128 0x77665544332211000123456789abcdef,
-      BitVec.ofNat 128 0x0f0e0d0c0b0a09080706050403020100⟩, BitVec.ofNat 256 1)]
+   (⟨NodeVectors.lanes 0x77665544332211000123456789abcdef, NodeVectors.lanes
+       0x0f0e0d0c0b0a09080706050403020100⟩, BitVec.ofNat 256 1)]
 
 /-- The leanSPHINCS claims. -/
 def sphincs : List LeanSphincsClaim :=
   [(⟨BitVec.ofNat 128 0xfedcba98765432100123456789abcdef, BitVec.ofNat 128 1⟩,
     BitVec.ofNat 256 (2 ^ 256 - 1))]
 
-#guard claimListDigest HashSig.PublicKey.toBytes xmss =
+#guard claimListDigest xmssPublicKeyBytes xmss =
   #v[0x414fd0b2c209e3b8, 0x6538b0954fa462a9, 0xe56f9cc0c9d4fdc7, 0xa490bc2e93724856]
 
 #guard claimListDigest Sphincs.PublicKey.toBytes sphincs =
   #v[0xe8d78086d65bb925, 0x7ace3a6c82dbaf4e, 0xbf24729b60a19887, 0xc1ffa4b8c5dee59e]
 
 /- An empty list hashes the empty string. -/
-#guard claimListDigest HashSig.PublicKey.toBytes [] =
+#guard claimListDigest xmssPublicKeyBytes [] =
   #v[0x3c23f7860146d2c5, 0xc003c7dcb27d7e92, 0x3b2782ca53b600e5, 0x70a4855d04d8fa7b]
 
 /-! ## The batching's seed -/
@@ -139,7 +138,7 @@ work. -/
 
 /-! ## The Rust vectors -/
 
-#guard claimListDigest HashSig.PublicKey.toBytes NodeVectors.xmss = NodeVectors.xmssListDigest
+#guard claimListDigest xmssPublicKeyBytes NodeVectors.xmss = NodeVectors.xmssListDigest
 #guard claimListDigest Sphincs.PublicKey.toBytes NodeVectors.sphincs = NodeVectors.sphincsListDigest
 #guard daClaimDigest NodeVectors.daClaim = NodeVectors.daDigest
 #guard zeroDigest = NodeVectors.daNone

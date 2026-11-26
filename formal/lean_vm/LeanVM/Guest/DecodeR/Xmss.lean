@@ -32,15 +32,18 @@ def xmssStartCells (T : CellTabs) (ks : List ℕ) : List ℕ :=
 
 /-- **leanXMSS's signature, off `main_loop2`'s frame `fo`** (`xmssSigOfN`). -/
 def xmssSigR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
-    LeanXmss.Signature :=
+    EthLib.Cryptography.Xmss.Signature :=
   let kw := logGTList d 256 (fwList d L fo (siteList T.xmssWins 4))
   let rhos := (fwList d L fo (siteList T.xmssRhos 2)).toArray
   let ks := logGTList d 256 (fwList d L fo (siteList T.xmssDigits 30))
   let starts := (fwList d L fo (xmssStartCells T ks)).toArray
   let sibs := (fwList d L fo (siteList T.xmssSibs 32)).toArray
-  ⟨⟨lxLeafOf kw, lxLeafOf_lt kw⟩, fun lay ↦ ⟨xv (rhos.getD lay.val 0),
-    fun i ↦ xv (starts.getD (58 * lay.val + i.val) 0),
-    fun l ↦ xv (sibs.getD (16 * lay.val + l.val) 0)⟩⟩
+  xmssSigOfLayers (UInt32.ofNatLT (lxLeafOf kw) (lxLeafOf_lt kw)) fun lay ↦
+    ⟨xl (rhos.getD lay.val 0),
+      Vector.ofFn fun i : Fin EthLib.Cryptography.Xmss.Constants.V ↦
+        xl (starts.getD (58 * lay.val + i.val) 0),
+      Vector.ofFn fun l : Fin EthLib.Cryptography.Xmss.Constants.LAYER_HEIGHT ↦
+        xl (sibs.getD (16 * lay.val + l.val) 0)⟩
 
 /-! ## The reader is `xmssSigOfN` -/
 
@@ -65,30 +68,32 @@ theorem xmssSigR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : Li
   have hk256 : ∀ x : E, logGTWith gLanes x 256 < 256 := fun x ↦ logGTWith_lt _ x (by norm_num)
   unfold xmssSigR xmssSigOfN xmssSigOfA
   simp only [logGTList_eq, hg, hkw]
-  rw [LeanXmss.Signature.mk.injEq]
-  refine ⟨rfl, funext fun lay ↦ ?_⟩
+  congr 1
+  funext lay
   have hl : lay.val < 2 := lay.isLt
   unfold xPartA
-  rw [LeanXmss.LayerSignature.mk.injEq]
-  refine ⟨?_, funext fun i ↦ ?_, funext fun l ↦ ?_⟩
+  rw [EthLib.Cryptography.Xmss.LayerSignature.mk.injEq]
+  refine ⟨?_, Vector.ext fun i hi ↦ ?_, Vector.ext fun l hl16 ↦ ?_⟩
   · rw [xmssRhos_list, fwList_map, getD_toArray_map_range _ _ hl, hσ]
-  · have hi : i.val < 58 := i.isLt
+  · have hi : i < 58 := hi
+    simp only [Vector.getElem_ofFn]
     rw [hks, xmssStartCells, fwList_map, getD_toArray_map_range _ _ (by omega),
-      show (58 * lay.val + i.val) / 58 * 15 + (58 * lay.val + i.val) % 58 / 4 =
-        lay.val * 15 + i.val / 4 by omega,
-      List.getD_map_range _ (by omega), show (lay.val * 15 + i.val / 4) / 15 = lay.val by omega,
-      show (lay.val * 15 + i.val / 4) % 15 = i.val / 4 by omega,
-      xmssStarts_at (by omega) (hk256 _), show (58 * lay.val + i.val) / 58 = lay.val by omega,
-      show (58 * lay.val + i.val) % 58 = i.val by omega]
+      show (58 * lay.val + i) / 58 * 15 + (58 * lay.val + i) % 58 / 4 =
+        lay.val * 15 + i / 4 by omega,
+      List.getD_map_range _ (by omega), show (lay.val * 15 + i / 4) / 15 = lay.val by omega,
+      show (lay.val * 15 + i / 4) % 15 = i / 4 by omega,
+      xmssStarts_at (by omega) (hk256 _), show (58 * lay.val + i) / 58 = lay.val by omega,
+      show (58 * lay.val + i) % 58 = i by omega]
     unfold lxChainCell lxArmsTaken
     rw [lxGroupTab_eq, offAtA_tabA, List.getD_map_range _ (by omega)]
     simp only [xmssTabs, hσ]
-  · have hl16 : l.val < 16 := l.isLt
-    have hw : 2 * lay.val + l.val / 8 < 4 := by omega
-    rw [xmssSibs_list (hk256 (σ (.n (71 + (2 * lay.val + l.val / 8))))), fwList_map,
+  · have hl16 : l < 16 := hl16
+    have hw : 2 * lay.val + l / 8 < 4 := by omega
+    simp only [Vector.getElem_ofFn]
+    rw [xmssSibs_list (hk256 (σ (.n (71 + (2 * lay.val + l / 8))))), fwList_map,
       getD_toArray_map_range _ _ (by omega), List.getD_map_range _ hw,
-      show (16 * lay.val + l.val) / 8 = 2 * lay.val + l.val / 8 by omega,
-      show (16 * lay.val + l.val) % 8 = l.val % 8 by omega]
+      show (16 * lay.val + l) / 8 = 2 * lay.val + l / 8 by omega,
+      show (16 * lay.val + l) % 8 = l % 8 by omega]
     simp only [xmssTabs, hσ]
 
 end

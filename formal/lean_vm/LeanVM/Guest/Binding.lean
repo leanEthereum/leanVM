@@ -8,7 +8,6 @@
 module
 
 public import Statement.LeanVmGuest
-public import LeanXmss.Scheme
 public import Statement.LeanSphincs
 public import LeanDa.Scheme
 public import Statement.Fast.Keccak
@@ -107,12 +106,15 @@ theorem length_claimBytes (r p : BitVec 128) (m : BitVec 256) :
   simp [claimBytesOf, length_bytesLE]
 
 theorem xmssPreimage_inj {l l' : List LeanXmssClaim}
-    (h : claimListPreimage HashSig.PublicKey.toBytes l = claimListPreimage HashSig.PublicKey.toBytes l') :
+    (h : claimListPreimage xmssPublicKeyBytes l = claimListPreimage xmssPublicKeyBytes l') :
     l = l' := by
   rw [claimListPreimage_xmss, claimListPreimage_xmss] at h
   exact flatMap_inj (n := 64) (by decide) (fun _ ↦ length_claimBytes _ _ _)
-    (fun ⟨⟨_, _⟩, _⟩ ⟨⟨_, _⟩, _⟩ h ↦ by
-      obtain ⟨rfl, rfl, rfl⟩ := claimBytes_inj h
+    (fun ⟨⟨r, p⟩, m⟩ ⟨⟨r', p'⟩, m'⟩ h ↦ by
+      obtain ⟨h1, h2, h3⟩ := claimBytes_inj h
+      have e1 := lanes_inj_of_ofNat h1
+      have e2 := lanes_inj_of_ofNat h2
+      subst e1 e2 h3
       rfl) h
 
 theorem sphincsPreimage_inj {l l' : List LeanSphincsClaim}
@@ -141,8 +143,8 @@ theorem statementPreimage_inj {seed seed' : Digest256} {s s' : NodeStatement}
     (hb : s.deferredClaim.bytecodePoint.length = s'.deferredClaim.bytecodePoint.length)
     (h : statementPreimage seed s = statementPreimage seed' s') :
     seed = seed' ∧
-      claimListDigest HashSig.PublicKey.toBytes s.claims.xmss =
-        claimListDigest HashSig.PublicKey.toBytes s'.claims.xmss ∧
+      claimListDigest xmssPublicKeyBytes s.claims.xmss =
+        claimListDigest xmssPublicKeyBytes s'.claims.xmss ∧
       claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs =
         claimListDigest Sphincs.PublicKey.toBytes s'.claims.sphincs ∧
       s.claims.daDigest = s'.claims.daDigest ∧ s.deferredClaim = s'.deferredClaim := by
@@ -168,11 +170,11 @@ theorem statementDigest_binds_of_length {seed seed' : Digest256} {s s' : NodeSta
   · exact Or.inr ⟨(statementPreimage seed s, statementPreimage seed' s'),
       by simp [collisionCandidates], And.intro h0 h⟩
   obtain ⟨hseed, hx, hp, hda, hdef⟩ := statementPreimage_inj hb h0
-  by_cases h2 : claimListPreimage HashSig.PublicKey.toBytes s.claims.xmss =
-      claimListPreimage HashSig.PublicKey.toBytes s'.claims.xmss
+  by_cases h2 : claimListPreimage xmssPublicKeyBytes s.claims.xmss =
+      claimListPreimage xmssPublicKeyBytes s'.claims.xmss
   swap
-  · exact Or.inr ⟨(claimListPreimage HashSig.PublicKey.toBytes s.claims.xmss,
-      claimListPreimage HashSig.PublicKey.toBytes s'.claims.xmss), by simp [collisionCandidates], And.intro h2 hx⟩
+  · exact Or.inr ⟨(claimListPreimage xmssPublicKeyBytes s.claims.xmss,
+      claimListPreimage xmssPublicKeyBytes s'.claims.xmss), by simp [collisionCandidates], And.intro h2 hx⟩
   by_cases h3 : claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs =
       claimListPreimage Sphincs.PublicKey.toBytes s'.claims.sphincs
   swap

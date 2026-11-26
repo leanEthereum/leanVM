@@ -73,13 +73,14 @@ theorem cellsBytes_claimCells (r p : BitVec 128) (m : BitVec 256) :
 /-! ## The lists' digests are their cells' -/
 
 theorem xmssList_cells (l : List LeanXmssClaim) :
-    claimListDigest HashSig.PublicKey.toBytes l = keccak256 (cellsBytes (l.flatMap fun c => claimCells c.1.root c.1.parameter c.2)) := by
+    claimListDigest xmssPublicKeyBytes l = keccak256 (cellsBytes (l.flatMap fun c => claimCells
+        (xmssRoot c) (xmssParam c) c.2)) := by
   unfold claimListDigest claimListPreimage
   congr 1
   simp only [cellsBytes, List.flatMap_assoc]
   congr 1
   funext c
-  exact (cellsBytes_claimCells _ _ _).symm
+  exact (claimBytes_xmss c).trans (cellsBytes_claimCells _ _ _).symm
 
 theorem sphincsList_cells (l : List LeanSphincsClaim) :
     claimListDigest Sphincs.PublicKey.toBytes l =
@@ -139,7 +140,7 @@ def hKid (c : ℕ) : KidH where
   ex := hEx w c
   es := hEs w c
   base := gen ^ hW s w c
-  cx := (w.children.map fun ch => digestHalves (claimListDigest HashSig.PublicKey.toBytes ch.statement.claims.xmss)).getD c (0, 0)
+  cx := (w.children.map fun ch => digestHalves (claimListDigest xmssPublicKeyBytes ch.statement.claims.xmss)).getD c (0, 0)
   cs := (w.children.map fun ch => digestHalves (claimListDigest Sphincs.PublicKey.toBytes ch.statement.claims.sphincs)).getD c
     (0, 0)
   da := (w.children.map fun ch => digestHalves ch.statement.claims.daDigest).getD c (0, 0)
@@ -158,7 +159,7 @@ theorem hKid_es {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).es = w.children[c].statement.claims.sphincs.length := getD_map_lt _ _ _ hc
 
 theorem hKid_cx {c : ℕ} (hc : c < w.children.length) :
-    (hKid s w c).cx = digestHalves (claimListDigest HashSig.PublicKey.toBytes w.children[c].statement.claims.xmss) :=
+    (hKid s w c).cx = digestHalves (claimListDigest xmssPublicKeyBytes w.children[c].statement.claims.xmss) :=
   getD_map_lt _ _ _ hc
 
 theorem hKid_cs {c : ℕ} (hc : c < w.children.length) :

@@ -5,7 +5,7 @@ public import LeanVM.Ram.Rules.Words
 public import LeanVM.Ram.Lang.Rewrite
 
 /-!
-# Rules: arrays, vectors, `Fin`, `E`, bit vectors
+# Rules: arrays, vectors, `Fin`, `E`, bit vectors, two lanes, 32-bit words
 
 The compiler's rules on arrays and their kin (`arrSize` to `bvOfNat`): an array primitive costs its
 `Price` (`arrSize`, `arrGet`, `arrOfList n`, `arrToList n`, `arrReplicate n`), a rule that only
@@ -283,6 +283,32 @@ theorem bvOfNat {w : ℕ} [MachineEncoding (BitVec w)]
     rw [henc, BitVec.toNat_ofNat]
     show some (MachineValue.nat _) = _
     rw [Nat.and_two_pow_sub_one_eq_mod])).of_eq (by omega)
+
+/-! ## Two lanes, 32-bit words
+
+The machine encodes two lanes as the number they make (`lanes2Nat`) and a `UInt32` as its number:
+each rule keeps the run. -/
+
+/-- `lanes2OfFin`: the same number. -/
+theorem lanes2OfFin {t : Term} {i : Fin (2 ^ 128)} {c : ℕ} (h : Runs P env t (encodeValue i) c) :
+    Runs P env t (encodeValue (LeanVM.Ram.Lang.lanes2OfFin i)) c := by
+  show Runs P env t (.nat (LeanVM.Ram.Lang.lanes2Nat (LeanVM.Ram.Lang.lanes2OfFin i))) c
+  rw [LeanVM.Ram.Lang.lanes2Nat_lanes2OfFin]; exact h
+
+/-- `lanes2Nat`: the same number. -/
+theorem lanes2Nat {t : Term} {w : EthLib.Cryptography.Hash.Keccak.Lanes2} {c : ℕ}
+    (h : Runs P env t (encodeValue w) c) :
+    Runs P env t (encodeValue (LeanVM.Ram.Lang.lanes2Nat w)) c := h
+
+/-- `UInt32.ofNatLT`: the same number. -/
+theorem uint32OfNatLT {t : Term} {n : ℕ} {hn : n < UInt32.size} {c : ℕ}
+    (h : Runs P env t (encodeValue n) c) : Runs P env t (encodeValue (UInt32.ofNatLT n hn)) c := by
+  show Runs P env t (.nat (UInt32.ofNatLT n hn).toNat) c
+  rw [UInt32.toNat_ofNatLT]; exact h
+
+/-- `UInt32.toNat`: the same number. -/
+theorem uint32ToNat {t : Term} {x : UInt32} {c : ℕ} (h : Runs P env t (encodeValue x) c) :
+    Runs P env t (encodeValue x.toNat) c := h
 
 end
 

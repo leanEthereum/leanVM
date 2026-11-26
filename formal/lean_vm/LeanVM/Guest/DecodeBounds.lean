@@ -101,15 +101,17 @@ theorem length_encode_statement (s : NodeStatement) :
 
 /-! ### Signatures -/
 
-theorem length_encode_xmssLayer (s : LeanXmss.LayerSignature) : (encode s).length = 75 := by
-  show (encode s.randomizer ++ encode s.chainValues ++ encode s.authenticationPath).length = 75
+theorem length_encode_xmssLayer (s : EthLib.Cryptography.Xmss.LayerSignature) :
+    (encode s).length = 75 := by
+  show (encode s.randomizer ++ encode s.chainValues.get ++ encode s.path.get).length = 75
   rw [List.length_append, List.length_append, length_encode_fin _ 1 (fun _ ↦ rfl),
     length_encode_fin _ 1 (fun _ ↦ rfl)]
   rfl
 
-theorem length_encode_xmssSignature (σ : LeanXmss.Signature) : (encode σ).length = 151 := by
-  show (encode σ.leafIndex ++ encode σ.layers).length = 151
-  rw [List.length_append, length_encode_fin _ 75 (fun _ ↦ length_encode_xmssLayer _)]
+theorem length_encode_xmssSignature (σ : EthLib.Cryptography.Xmss.Signature) :
+    (encode σ).length = 151 := by
+  show (encode σ.leafIndex ++ (encode σ.bottom ++ encode σ.top)).length = 151
+  rw [List.length_append, List.length_append, length_encode_xmssLayer, length_encode_xmssLayer]
   rfl
 
 theorem length_encode_fors (o : Sphincs.ForsTreeOpening) : (encode o).length = 11 := by
@@ -135,7 +137,7 @@ theorem length_encode_sphincsSignature (σ : Sphincs.Signature) : (encode σ).le
   rw [this]
   rfl
 
-theorem length_encode_xmssRaw (p : LeanXmssClaim × LeanXmss.Signature) :
+theorem length_encode_xmssRaw (p : LeanXmssClaim × EthLib.Cryptography.Xmss.Signature) :
     (encode p).length = 154 := by
   show (encode p.1 ++ encode p.2).length = 154
   rw [List.length_append, length_encode_xmssSignature]
