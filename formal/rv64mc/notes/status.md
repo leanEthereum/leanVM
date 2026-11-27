@@ -260,7 +260,7 @@ Family totals are `class count/instructions`.
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
 | 28 | `verifier::multilinear::dot` | 44 | A | Table/Multilinear `dot` | none |
-| 59 | `verifier::multilinear::multilinear_eval::<verifier::field::K> @veri...` | 110 | C | Spec/Multilinear/MultilinearEvalK | - |
+| 59 | `verifier::multilinear::multilinear_eval::<verifier::field::K> @veri...` | 110 | C | Spec/Multilinear/MultilinearEvalK | unprovable as stated: the image's copy is specialized to `walk`'s call and takes two `K`s (`a1`, `a2`) and one `E` (`a3`, `a4`) by value, while `Pre` reads slices; a functional contract for `walk`'s public-input claim must be restated over the passed values |
 | 90 | `verifier::multilinear::multilinear_eval::<verifier::field::E> @veri...` | 146 | C | Spec/Multilinear/MultilinearEvalE | - |
 | 93 | `<verifier::multilinear::Scaler>::new` | 9 | A | Table/Multilinear `scalerNew` | Scaled::new (96) |
 | 94 | `<verifier::multilinear::Scaler>::mul` | 17 | A | Table/Multilinear `scalerMul` | none |
