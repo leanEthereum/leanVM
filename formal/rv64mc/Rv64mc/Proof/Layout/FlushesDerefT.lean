@@ -285,4 +285,286 @@ theorem p65 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tm
         rfl) hret5_17 hret5_15
     exact h90 _ _ rfl r8 hH r18 M5 (sums_of (K5 _ S0 (by omega) (.inl (by omega))) S1)
 
+/-- The prologue's six saved words (instructions 1 to 6). -/
+def pro (m : MachineState) (top ret : Word) (regs : Reg → Word) : MachineState :=
+  (((((m.setMem (top + 18446744073709551608#64) ret).setMem (top + 18446744073709551600#64) (regs .x8)).setMem
+    (top + 18446744073709551592#64) (regs .x9)).setMem (top + 18446744073709551584#64) (regs .x18)).setMem
+    (top + 18446744073709551576#64) (regs .x19)).setMem (top + 18446744073709551568#64) (regs .x20)
+
+/-- **The prologue**: the saved words. -/
+theorem pro_ok {m : MachineState} {top ret : Word} {regs : Reg → Word} (hW : Windows env top m)
+    (hlim : env.stackLimit.toNat + 480 ≤ top.toNat) (hS : env.Static m)
+    (hnx : (env.next m).toNat ≤ env.heapEnd.toNat) :
+    MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m (pro m top ret regs) := by
+  have hlay := env.layout
+  have htl := hW.top_le
+  have q8 := top_sub (top := top) (c := 18446744073709551608#64) (k := 8) rfl (by omega)
+  have q16 := top_sub (top := top) (c := 18446744073709551600#64) (k := 16) rfl (by omega)
+  have q24 := top_sub (top := top) (c := 18446744073709551592#64) (k := 24) rfl (by omega)
+  have q32 := top_sub (top := top) (c := 18446744073709551584#64) (k := 32) rfl (by omega)
+  have q40 := top_sub (top := top) (c := 18446744073709551576#64) (k := 40) rfl (by omega)
+  have q48 := top_sub (top := top) (c := 18446744073709551568#64) (k := 48) rfl (by omega)
+  refine ⟨?_, by unfold pro; simp only [MachineState.code_setMem], ?_, ?_⟩
+  · unfold pro
+    repeat refine Tactic.frame_store ?_ (by omega) (by omega)
+    exact Tactic.frame_refl hnx
+  · unfold pro
+    repeat (first | exact hS | refine Env.static_setMem_stack ?_ (by omega))
+  · unfold pro
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩ <;> (repeat rw [get_ne (by omega)]) <;>
+      rw [MachineState.getMem_setMem_eq]
+
+/-- The first iterator's header at `top - 432` (instructions 42 to 44). -/
+def st1 (M : MachineState) (top v : Word) : MachineState :=
+  ((M.setMem (top + 18446744073709551184#64) v).setMem (top + 18446744073709551192#64) 0#64).setMem
+    (top + 18446744073709551200#64) 3#64
+
+/-- The second iterator at `top - 336`: its header and the two `Form`s' words from `top - 96` (instructions 56 to
+    64). -/
+def st2 (m1 M : MachineState) (top v w : Word) : MachineState :=
+  ((((((((m1.setMem (top + 18446744073709551280#64) v).setMem (top + 18446744073709551288#64) 0#64).setMem
+    (top + 18446744073709551296#64) w).setMem (top + 18446744073709551304#64)
+    (M.getMem (top + 18446744073709551520#64))).setMem (top + 18446744073709551312#64)
+    (M.getMem (top + 18446744073709551528#64))).setMem (top + 18446744073709551320#64)
+    (M.getMem (top + 18446744073709551536#64))).setMem (top + 18446744073709551328#64)
+    (M.getMem (top + 18446744073709551544#64))).setMem (top + 18446744073709551336#64)
+    (M.getMem (top + 18446744073709551552#64))).setMem (top + 18446744073709551344#64)
+    (M.getMem (top + 18446744073709551560#64))
+
+/-- **After the copy and the stores**: the saved words kept, `NEXT` no lower and the heap below it kept, the copied
+    words read from `M`. -/
+theorem cp_mem {m M m1 : MachineState} {top ret v w : Word} {regs R1 : Reg → Word}
+    (hW : Windows env top m) (h16 : top.toNat % 16 = 0) (hlim : env.stackLimit.toNat + 480 ≤ top.toNat)
+    (hM : MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m M)
+    (hf : env.Frame (top + 18446744073709551136#64) (CopyOut R1 (st1 M top v)) (st1 M top v) m1)
+    (r10 : R1 .x10 = top + 18446744073709551208#64) (r12 : R1 .x12 = 72#64)
+    (hcp : ∀ k < (72#64).toNat, m1.getByte (top + 18446744073709551208#64 + BitVec.ofNat 64 k) =
+      (st1 M top v).getByte (top + 18446744073709551448#64 + BitVec.ofNat 64 k))
+    (hst : env.Static m1) (hc : m1.code = (st1 M top v).code) :
+    MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m (st2 m1 M top v w) ∧
+      (env.next M).toNat ≤ (env.next (st2 m1 M top v w)).toNat ∧
+      (∀ x : Word, x.toNat < (env.next M).toNat → (st2 m1 M top v w).getMem x = M.getMem x) ∧
+      (∀ y : Word, top.toNat - 408 ≤ y.toNat → y.toNat < top.toNat - 336 → y.toNat % 8 = 0 →
+        (st2 m1 M top v w).getMem y = M.getMem (y + 240#64)) ∧
+      (st2 m1 M top v w).getMem (top + 18446744073709551192#64) = 0#64 ∧
+      (st2 m1 M top v w).getMem (top + 18446744073709551200#64) = 3#64 := by
+  have hlay := env.layout
+  have htl := hW.top_le
+  have hx := hM.1.2.1
+  have hn0 := hM.1.1
+  obtain ⟨q432, q480⟩ := self_nat (top := top) (by omega)
+  have q408 := top_sub (top := top) (c := 18446744073709551208#64) (k := 408) rfl (by omega)
+  have q168 := top_sub (top := top) (c := 18446744073709551448#64) (k := 168) rfl (by omega)
+  have q424 := top_sub (top := top) (c := 18446744073709551192#64) (k := 424) rfl (by omega)
+  have q416 := top_sub (top := top) (c := 18446744073709551200#64) (k := 416) rfl (by omega)
+  have k1 : ∀ x : Word, (x.toNat < top.toNat - 432 ∨ top.toNat - 408 ≤ x.toNat) →
+      (st1 M top v).getMem x = M.getMem x := fun x hx' => by unfold st1; repeat rw [get_ne (by omega)]
+  have hn1 : env.next (st1 M top v) = env.next M := k1 _ (.inl (by omega))
+  have hc1 : (st1 M top v).code = M.code := by unfold st1; simp only [MachineState.code_setMem]
+  have M1 := FlushesBuildT.memOk_of_agree (F := 480) (K := 48) hM (Runtime.SavedT.slots_le) hlim (by omega) hn1
+    hc1 fun x hx' => k1 x (by omega)
+  have oc : ∀ x : Word, CopyOut R1 (st1 M top v) x → top.toNat - 408 ≤ x.toNat ∧ x.toNat < top.toNat - 336 :=
+    fun x hx' => by
+      unfold CopyOut DwordsOf InRange at hx'
+      rw [r10, r12, toNat_alignToDword] at hx'
+      simp only [BitVec.toNat_ofNat] at hx'
+      omega
+  have hx2 := hf.2.1
+  have hnf := hf.1
+  have kC : ∀ x : Word, (top.toNat - 480 ≤ x.toNat ∨ x.toNat < (env.next (st1 M top v)).toNat) →
+      (x.toNat < top.toNat - 408 ∨ top.toNat - 336 ≤ x.toNat) → m1.getMem x = (st1 M top v).getMem x :=
+    fun x l1 l2 => fkeep hf (by rcases l1 with h | h <;> omega) (by rcases l1 with h | h <;> omega)
+      (fun e => by rw [e] at l1; rw [hn1] at l1; omega) fun h => by have := oc x h; omega
+  have kp : ∀ x : Word, top.toNat - 480 ≤ x.toNat → ¬ CopyOut R1 (st1 M top v) x →
+      m1.getMem x = (st1 M top v).getMem x := fun x l h =>
+    fkeep hf (.inr (by omega)) (.inr (by omega)) (fun e => by rw [e] at l; omega) h
+  have hout : ∀ a, CopyOut R1 (st1 M top v) a → top.toNat - 480 ≤ a.toNat ∧ a.toNat + 48 < top.toNat :=
+    fun a ha => by
+      obtain ⟨h1, h2⟩ := oc a ha
+      have h3 : 480 ≤ top.toNat := by omega
+      clear * - h1 h2 h3
+      omega
+  have hk : ∀ a : Word, top + 18446744073709551136#64 ≤ a → ¬ CopyOut R1 (st1 M top v) a →
+      m1.getMem a = (st1 M top v).getMem a := fun a ha h => kp a (by have := BitVec.le_def.1 ha; omega) h
+  have M2 := (M1.call_at (K := 48) (F := 480) (Runtime.SavedT.slots_le) (by omega) hlim q480 hf hout hk
+    (hc.trans hc1) hst).1
+  have kF : ∀ x : Word, (x.toNat < top.toNat - 336 ∨ top.toNat - 264 ≤ x.toNat) →
+      (st2 m1 M top v w).getMem x = m1.getMem x := fun x hx' => by
+    have := top_sub (top := top) (c := 18446744073709551280#64) (k := 336) rfl (by omega)
+    have := top_sub (top := top) (c := 18446744073709551288#64) (k := 328) rfl (by omega)
+    have := top_sub (top := top) (c := 18446744073709551296#64) (k := 320) rfl (by omega)
+    have := top_sub (top := top) (c := 18446744073709551304#64) (k := 312) rfl (by omega)
+    have := top_sub (top := top) (c := 18446744073709551312#64) (k := 304) rfl (by omega)
+    have := top_sub (top := top) (c := 18446744073709551320#64) (k := 296) rfl (by omega)
+    have := top_sub (top := top) (c := 18446744073709551328#64) (k := 288) rfl (by omega)
+    have := top_sub (top := top) (c := 18446744073709551336#64) (k := 280) rfl (by omega)
+    have := top_sub (top := top) (c := 18446744073709551344#64) (k := 272) rfl (by omega)
+    unfold st2; repeat rw [get_ne (by omega)]
+  have hnF : env.next (st2 m1 M top v w) = env.next m1 := kF _ (.inl (by omega))
+  have hcF : (st2 m1 M top v w).code = m1.code := by unfold st2; simp only [MachineState.code_setMem]
+  refine ⟨FlushesBuildT.memOk_of_agree (F := 480) (K := 48) M2 (Runtime.SavedT.slots_le) hlim (by omega) hnF hcF
+    fun x hx' => kF x (by omega), by rw [hnF, ← hn1]; exact hnf, fun x hx' => ?_, fun y l1 l2 l3 => ?_, ?_, ?_⟩
+  · rw [kF x (.inl (by omega)), kC x (.inr (by rw [hn1]; exact hx')) (.inl (by omega)), k1 x (.inl (by omega))]
+  · obtain ⟨j, hj⟩ : ∃ j, y.toNat = top.toNat - 408 + 8 * j := ⟨(y.toNat - (top.toNat - 408)) / 8, by omega⟩
+    have ey : y = top + 18446744073709551208#64 + BitVec.ofNat 64 (8 * j) :=
+      BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat (by omega)]; omega)
+    have es : y + 240#64 = top + 18446744073709551448#64 + BitVec.ofNat 64 (8 * j) :=
+      BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat (by omega), toNat_add_ofNat (by omega)]; omega)
+    rw [kF y (.inl (by omega)), es, ey, SumFlatT.cp_word (n := 72) (by omega) (by omega) (by omega) (by omega)
+      (by omega) hcp]
+    exact k1 _ (.inr (by rw [toNat_add_ofNat (by omega)]; omega))
+  · rw [kF _ (.inl (by omega)), kC _ (.inl (by omega)) (.inl (by omega))]
+    unfold st1; rw [get_ne (by omega), MachineState.getMem_setMem_eq]
+  · rw [kF _ (.inl (by omega)), kC _ (.inl (by omega)) (.inl (by omega))]
+    unfold st1; rw [MachineState.getMem_setMem_eq]
+
+
+/-- **A `Form` moved** from `M` to `Mf`: its header's words copied, the heap below `NEXT` in `M` kept. -/
+theorem mv {M Mf : MachineState} {s d : Word} (hn : (env.next M).toNat ≤ (env.next Mf).toNat)
+    (kH : ∀ x : Word, x.toNat < (env.next M).toNat → Mf.getMem x = M.getMem x) (h : FormT env M s)
+    (hw : InWin env d 24) (hal : d.toNat % 8 = 0) (h0 : Mf.getMem d = M.getMem s)
+    (h8 : Mf.getMem (d + 8#64) = M.getMem (s + 8#64)) (h16 : Mf.getMem (d + 16#64) = M.getMem (s + 16#64)) :
+    FormT env Mf d :=
+  (StateDerivedT.FormT.move h hn hw hal h0 h8 h16 fun x l1 l2 => kH x (by
+    rcases h.foot with h' | ⟨-, h', -⟩ <;> omega)).1
+
+/-- **The sum over the chain's precondition** after the copy and the stores: both iterators' alive ranges and
+    their `Form`s. -/
+theorem cp_sc {M Mf : MachineState} {top : Word} {R' : Reg → Word} (hW : Windows env top M)
+    (h16 : top.toNat % 16 = 0) (hlim : env.stackLimit.toNat + 480 ≤ top.toNat)
+    (hn : (env.next M).toNat ≤ (env.next Mf).toNat)
+    (kH : ∀ x : Word, x.toNat < (env.next M).toNat → Mf.getMem x = M.getMem x)
+    (rA : ∀ y : Word, top.toNat - 408 ≤ y.toNat → y.toNat < top.toNat - 336 → y.toNat % 8 = 0 →
+      Mf.getMem y = M.getMem (y + 240#64))
+    (f0 : FormT env M (top + 18446744073709551448#64)) (f1 : FormT env M (top + 18446744073709551472#64))
+    (f2 : FormT env M (top + 18446744073709551496#64)) (f3 : FormT env M (top + 18446744073709551520#64))
+    (f4 : FormT env M (top + 18446744073709551544#64))
+    (s0 : Mf.getMem (top + 18446744073709551192#64) = 0#64) (s1 : Mf.getMem (top + 18446744073709551200#64) = 3#64)
+    (u0 : Mf.getMem (top + 18446744073709551288#64) = 0#64) (u1 : Mf.getMem (top + 18446744073709551296#64) = 2#64)
+    (b0 : Mf.getMem (top + 18446744073709551304#64) = M.getMem (top + 18446744073709551520#64))
+    (b1 : Mf.getMem (top + 18446744073709551312#64) = M.getMem (top + 18446744073709551528#64))
+    (b2 : Mf.getMem (top + 18446744073709551320#64) = M.getMem (top + 18446744073709551536#64))
+    (b3 : Mf.getMem (top + 18446744073709551328#64) = M.getMem (top + 18446744073709551544#64))
+    (b4 : Mf.getMem (top + 18446744073709551336#64) = M.getMem (top + 18446744073709551552#64))
+    (b5 : Mf.getMem (top + 18446744073709551344#64) = M.getMem (top + 18446744073709551560#64))
+    (r2 : R' .x2 = top + 18446744073709551136#64) (r10 : R' .x10 = top + 18446744073709551136#64)
+    (r11 : R' .x11 = top + 18446744073709551184#64) : SCPre env R' Mf := by
+  have htl := hW.top_le
+  obtain ⟨q432, q480⟩ := self_nat (top := top) (by omega)
+  have elA : ∀ (c : Word) (k : Nat), c.toNat + k = 2 ^ 64 → 360 ≤ k → k ≤ 408 → k % 8 = 0 →
+      FormT env M (top + (c + 240#64)) → FormT env Mf (top + c) := fun c k hc k1 k2 k3 hs => by
+    have ec := top_sub (top := top) hc (by omega)
+    have e8 : (top + c + 8#64).toNat = top.toNat - k + 8 := by rw [toNat_add_ofNat (by omega)]; omega
+    have e16 : (top + c + 16#64).toNat = top.toNat - k + 16 := by rw [toNat_add_ofNat (by omega)]; omega
+    refine mv hn kH hs (.inr ⟨by omega, by omega⟩) (by omega) ?_ ?_ ?_
+    · rw [rA _ (by omega) (by omega) (by omega), BitVec.add_assoc]
+    · rw [rA _ (by omega) (by omega) (by omega)]
+      exact congrArg M.getMem (BitVec.eq_of_toNat_eq (by simp only [BitVec.toNat_add]; omega))
+    · rw [rA _ (by omega) (by omega) (by omega)]
+      exact congrArg M.getMem (BitVec.eq_of_toNat_eq (by simp only [BitVec.toNat_add]; omega))
+  have elB : ∀ (d s : Word) (k : Nat), d.toNat = top.toNat - k → 288 ≤ k → k ≤ 312 → k % 8 = 0 → FormT env M s →
+      Mf.getMem d = M.getMem s → Mf.getMem (d + 8#64) = M.getMem (s + 8#64) →
+      Mf.getMem (d + 16#64) = M.getMem (s + 16#64) → FormT env Mf d := fun d s k hd k1 k2 k3 hs h0 h8 h16 =>
+    mv hn kH hs (.inr ⟨by omega, by omega⟩) (by omega) h0 h8 h16
+  unfold SCPre SumChainPartsT.PreT SumChainPartsT.IterF
+  rw [r2, r10, r11]
+  refine ⟨⟨by omega, by omega⟩, by omega, ⟨by omega, by omega⟩, by omega, fun _ => ?_, fun _ => ?_⟩
+  · rw [StateDerivedT.add_add (d := 18446744073709551192#64) rfl,
+      StateDerivedT.add_add (d := 18446744073709551200#64) rfl, s0, s1]
+    refine ⟨by decide, by decide, fun j hj => ?_⟩
+    rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl
+    · rw [StateDerivedT.add_add (d := 18446744073709551208#64) rfl]; exact elA _ 408 rfl (by omega) le_rfl rfl f0
+    · rw [StateDerivedT.add_add (d := 18446744073709551232#64) rfl]; exact elA _ 384 rfl (by omega) (by omega) rfl f1
+    · rw [StateDerivedT.add_add (d := 18446744073709551256#64) rfl]; exact elA _ 360 rfl le_rfl (by omega) rfl f2
+  · rw [StateDerivedT.add_add (d := 18446744073709551288#64) rfl,
+      StateDerivedT.add_add (d := 18446744073709551296#64) rfl, u0, u1]
+    refine ⟨by decide, by decide, fun j hj => ?_⟩
+    rcases (by omega : j = 0 ∨ j = 1) with rfl | rfl
+    · rw [StateDerivedT.add_add (d := 18446744073709551304#64) rfl]
+      refine elB _ _ 312 (top_sub rfl (by omega)) (by omega) le_rfl rfl f3 b0 ?_ ?_
+      · rw [StateDerivedT.add_add (d := 18446744073709551312#64) rfl,
+          StateDerivedT.add_add (d := 18446744073709551528#64) rfl]; exact b1
+      · rw [StateDerivedT.add_add (d := 18446744073709551320#64) rfl,
+          StateDerivedT.add_add (d := 18446744073709551536#64) rfl]; exact b2
+    · rw [StateDerivedT.add_add (d := 18446744073709551328#64) rfl]
+      refine elB _ _ 288 (top_sub rfl (by omega)) le_rfl (by omega) rfl f4 b3 ?_ ?_
+      · rw [StateDerivedT.add_add (d := 18446744073709551336#64) rfl,
+          StateDerivedT.add_add (d := 18446744073709551552#64) rfl]; exact b4
+      · rw [StateDerivedT.add_add (d := 18446744073709551344#64) rfl,
+          StateDerivedT.add_add (d := 18446744073709551560#64) rfl]; exact b5
+
+/-- The second iterator's words in `st2`. -/
+theorem st2_rd {m1 M : MachineState} {top v w : Word} (ht : 480 ≤ top.toNat) :
+    (st2 m1 M top v w).getMem (top + 18446744073709551288#64) = 0#64 ∧
+      (st2 m1 M top v w).getMem (top + 18446744073709551296#64) = w ∧
+      (st2 m1 M top v w).getMem (top + 18446744073709551304#64) = M.getMem (top + 18446744073709551520#64) ∧
+      (st2 m1 M top v w).getMem (top + 18446744073709551312#64) = M.getMem (top + 18446744073709551528#64) ∧
+      (st2 m1 M top v w).getMem (top + 18446744073709551320#64) = M.getMem (top + 18446744073709551536#64) ∧
+      (st2 m1 M top v w).getMem (top + 18446744073709551328#64) = M.getMem (top + 18446744073709551544#64) ∧
+      (st2 m1 M top v w).getMem (top + 18446744073709551336#64) = M.getMem (top + 18446744073709551552#64) ∧
+      (st2 m1 M top v w).getMem (top + 18446744073709551344#64) = M.getMem (top + 18446744073709551560#64) := by
+  have := top_sub (top := top) (c := 18446744073709551288#64) (k := 328) rfl (by omega)
+  have := top_sub (top := top) (c := 18446744073709551296#64) (k := 320) rfl (by omega)
+  have := top_sub (top := top) (c := 18446744073709551304#64) (k := 312) rfl (by omega)
+  have := top_sub (top := top) (c := 18446744073709551312#64) (k := 304) rfl (by omega)
+  have := top_sub (top := top) (c := 18446744073709551320#64) (k := 296) rfl (by omega)
+  have := top_sub (top := top) (c := 18446744073709551328#64) (k := 288) rfl (by omega)
+  have := top_sub (top := top) (c := 18446744073709551336#64) (k := 280) rfl (by omega)
+  have := top_sub (top := top) (c := 18446744073709551344#64) (k := 272) rfl (by omega)
+  unfold st2
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    (repeat (first | rw [MachineState.getMem_setMem_eq] | rw [get_ne (by omega)]))
+
+set_option rv_sym.heap true in
+/-- **From label 41** (pc 83): the first iterator's header at `top - 432`, the three `Form`s at `top - 168` to
+    `top - 120` copied (`memcpy`) into its array at `top - 408`, the second iterator's header at `top - 336` and the
+    two `Form`s at `top - 96` and `top - 72` stored into its array at `top - 312`, then `p65`. -/
+theorem p41 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    {need needM : Nat} (hnM : 480 + needM ≤ need) (hcp : Runtime.MemcpyT.MemcpySpecT env p L.memcpy.idx needM)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
+    (h65 : ∀ R M, R .x2 = top + 18446744073709551136#64 → R .x8 = regs .x10 → Hi regs R → R .x18 = 5#64 →
+      MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m M →
+      (∀ R' : Reg → Word, R' .x2 = top + 18446744073709551136#64 → R' .x10 = top + 18446744073709551136#64 →
+        R' .x11 = top + 18446744073709551184#64 → SCPre env R' M) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 131, ret, top⟩ :: rest, R, M⟩) :
+    ∀ R M, R .x2 = top + 18446744073709551136#64 → R .x8 = regs .x10 → Hi regs R → R .x18 = 5#64 →
+      R .x19 = 2#64 → MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m M →
+      FormT env M (top + 18446744073709551448#64) → FormT env M (top + 18446744073709551472#64) →
+      FormT env M (top + 18446744073709551496#64) → FormT env M (top + 18446744073709551520#64) →
+      FormT env M (top + 18446744073709551544#64) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 83, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M r2 r8 hH r18 r19 hM f0 f1 f2 f3 f4
+  have hlim : env.stackLimit.toNat + 480 ≤ top.toNat := by omega
+  have hWM : Windows env top M := hW.after hM.2.1 hM.1.1
+  have hlay := env.layout
+  have htl := hW.top_le
+  replace hM : True → MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m M :=
+    fun _ => hM
+  replace f0 := fun (_ : True) => f0
+  replace f1 := fun (_ : True) => f1
+  replace f2 := fun (_ : True) => f2
+  replace f3 := fun (_ : True) => f3
+  replace f4 := fun (_ : True) => f4
+  rv_introT r2
+  rv_symT hp stop [131] with [hL, hnM] using [hcp]
+  · have q432 := top_sub (top := top) (c := 18446744073709551184#64) (k := 432) rfl (by omega)
+    have q424 := top_sub (top := top) (c := 18446744073709551192#64) (k := 424) rfl (by omega)
+    have q416 := top_sub (top := top) (c := 18446744073709551200#64) (k := 416) rfl (by omega)
+    repeat (first | exact (hM trivial).2.2.1 | refine Env.static_setMem_stack ?_ (by omega))
+  · exact (hM trivial).1.2.1
+  · have hna := hW.nextAddr_ge
+    have q408 := top_sub (top := top) (c := 18446744073709551208#64) (k := 408) rfl (by omega)
+    have q168 := top_sub (top := top) (c := 18446744073709551448#64) (k := 168) rfl (by omega)
+    have q480 := top_sub (top := top) (c := 18446744073709551136#64) (k := 480) rfl (by omega)
+    have n72 : (72#64 : Word).toNat = 72 := rfl
+    rw [n72]
+    refine .inr ⟨.inr ⟨by omega, by omega⟩, .inr (by omega), by rw [inWindow_iff]; omega, .inr (by omega)⟩
+  · obtain ⟨M1, hn1, kH, rA, s0, s1⟩ := cp_mem (w := R .x19) hW h16 hlim (hM trivial) hret1_14 rfl rfl hret1_17
+      hret1_15 hret1_19
+    obtain ⟨u0, u1, b0, b1, b2, b3, b4, b5⟩ := st2_rd (m1 := m1) (M := M) (v := R .x20) (w := R .x19) (top := top)
+      (by omega)
+    refine h65 _ _ rfl r8 hH r18 M1 fun R' r2' r10' r11' => cp_sc hWM h16 hlim hn1 kH rA (f0 trivial) (f1 trivial)
+      (f2 trivial) (f3 trivial) (f4 trivial) s0 s1 u0 (u1.trans r19) b0 b1 b2 b3 b4 b5 r2' r10' r11'
+
 end Rv64mc.Proof.Layout.FlushesDerefT
