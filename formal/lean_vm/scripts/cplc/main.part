@@ -1,0 +1,111 @@
+
+/-- The justifications of function `j`: per offset `(block, tag, r1, r2)`, the failures. -/
+def justFn (T : Tables) (fns : Array CompiledFunction) (index : Std.HashMap String ℕ)
+    (semMap : Std.HashMap String (List (ℕ × List ℕ))) (selfByEntry : Std.HashMap ℕ (List ℕ))
+    (expTable : Std.HashMap ℕ ℕ) (j : ℕ) (cf : Core.Fn) :
+    Except String (Array (ℕ × ℕ × ℕ × ℕ × ℕ) × Array String × ℕ × ℕ) := do
+  let f := fns[j]!
+  let main := j == 1
+  let (_, _, fsz, locs, segsC, _, _, _) ← match certOf false T fns index semMap j cf with
+    | .ok r => pure r
+    | .error _ => certOf true T fns index semMap j cf
+  let (_, statL, _, _, _, _, _, _, _) ← plumbOfFn T fns selfByEntry expTable j cf locs segsC fsz
+  let F := factsOf T f main
+  let segs := execG F f 0 f.instructionCount (F.env.foldl (fun m (o, s) => m.insert o s) {})
+  let segMap := segs.foldl (fun m s => m.insert s.start s) ({} : Std.HashMap ℕ GSeg)
+  let locA := locs.toArray
+  let cell (v : Core.V) : ℕ := locA.getD v.idx 0
+  let st0 : LayoutCheck.WS := { blocks := #[⟨0, "body", 0, 0⟩] }
+  let (_, st) ← ((LayoutCheck.walk 0 cf.body (0, 0)).run ⟨segMap, f.entryPc, main⟩).run st0
+  let blocks := st.blocks.modify 0 fun b => { b with bEnd := st.blocks.size }
+  let anc (a b : ℕ) : Bool := a ≤ b && b < (blocks[a]!).bEnd
+  -- the atoms the walk files: on cells in the frame (the next frame's for a loop helper's tail call)
+  let ta := Cpl.tailArgsOf cf
+  let cellOk (v : ℕ) : Bool := (2 ≤ cell (Core.V.n v) && cell (Core.V.n v) < fsz) || ta.zipIdx.any fun (w, k) =>
+    cell (Core.V.n v) == fsz + 2 + k && cell (Core.V.n w) == fsz + 2 + k
+  let atoms : Array (ℕ × LA) := st.atoms.map fun (b, a) =>
+    let la := laOf cell a
+    let filed := (cellsLA la).all (fun o => 2 ≤ o && o < fsz) || (match a with
+      | .const .. | .add .. | .mul .. | .copy .. | .assertEq .. => (Core.Atom.vals a).all (cellOk ·.idx)
+      | _ => false)
+    (b, if filed then la else .none)
+  let byKey := atoms.toList.zipIdx.foldl (fun m ((_, la), a) =>
+    (keysLA la).eraseDups.foldl (fun m o => m.insert o ((m.getD o #[]).push a)) m) ({} : Std.HashMap ℕ (Array ℕ))
+  let calls := st.calls2.map fun (b, an, q, r, pt, as, rs) => (b, an, q, r - f.entryPc, pt, as.map cell, rs.map cell)
+  let callByQ := calls.toList.zipIdx.foldl (fun m ((_, _, q, _, _, _, _), i) => m.insert q ((m.getD q #[]).push i))
+    ({} : Std.HashMap ℕ (Array ℕ))
+  let chainArm : Std.HashSet ℕ := st.nests.foldl (fun h n => if n.kind == "chainPart" then n.arms.foldl (·.insert ·) h else h) {}
+  let nx : List (ℕ × Cpl.FC) := if ta.isEmpty then [] else
+    (ta.zipIdx.map fun (a, k) => (2 + k, Cpl.FC.val (cell (Core.V.n a)))) ++ [(0, .hdr 0), (1, .hdr 1)] ++
+      (selfByEntry.getD f.entryPc []).map (·, Cpl.FC.fpg fsz)
+  let stat : Std.HashMap ℕ Cpl.PC := statL.foldl (fun m (o, p) => m.insert o p) {}
+  let c : JC := ⟨cell, fsz, main, stat, T.pows, anc, atoms, byKey, calls.map fun (b, an, q, r, pt, as, rs) => (b, an, q, r + f.entryPc, pt, as, rs),
+    callByQ, fun e => selfByEntry.getD e [], st.tabs.map fun (b, an, t, v) => (b, an, t, cell v), chainArm, nx⟩
+  let mut out : Array (ℕ × ℕ × ℕ × ℕ × ℕ) := #[]
+  let mut fails : Array String := #[]
+  let mut jumps := 0
+  let mut jumpFails := 0
+  for s in segs do
+    let (r, _) := LayoutCheck.offs s
+    for k in [0:s.items.size] do
+      let o := r[k]!
+      match s.items[k]!, st.owner.get? o with
+      | .ins (.instr pc ins), some b =>
+        match justW c b pc ins with
+        | some (t, r1, r2) => out := out.push (o, b, t, r1, r2)
+        | none =>
+          let dbg := match ins with
+            | .deref o1 _ _ _ => s!" calls@q={(c.callByQ.getD o1 #[]).toList.map fun (i : ℕ) => (c.calls[i]!.1, c.calls[i]!.2.1, c.calls[i]!.2.2.2.1, c.calls[i]!.2.2.2.2.2)} allq={(c.calls.toList.map fun (x : ℕ × ℕ × ℕ × ℕ × Tgt × List ℕ × List ℕ) => x.2.2.1).take 12}"
+            | _ => ""
+          fails := fails.push s!"@{o} b{b} {instrText ins}{dbg}"
+      | .ins (.jump oc od of), some b =>
+        jumps := jumps + 1
+        unless [oc, od, of].all (fun x => (cellKW c b x).isSome) do
+          jumpFails := jumpFails + 1
+          fails := fails.push s!"jump@{o} b{b} {oc} {od} {of}"
+      | .branch _ od of _, some b =>
+        jumps := jumps + 1
+        unless [od, of].all (fun x => (cellKW c b x).isSome) do
+          jumpFails := jumpFails + 1
+          fails := fails.push s!"branch@{o} b{b} {od} {of}"
+      | _, _ => pure ()
+  return (out, fails, jumps, jumpFails)
+
+open LeanVM.Guest GuestCert in
+def main (args : List String) : IO UInt32 := do
+  let P ← match Expand.expandProgram Data.guest with
+    | .ok P => pure (P.map Core.Fn.renumber)
+    | .error e => do IO.eprintln s!"expansion failed: {e}"; return 1
+  let fns := Data.functions.toArray
+  let T := tables Data.functions
+  let index := (fns.toList.zipIdx.map fun (f, j) => (f.name, j)).foldl
+    (fun m (n, j) => if m.contains n then m else m.insert n j) ({} : Std.HashMap String ℕ)
+  let semMap := semTab P
+  let selfByEntry : Std.HashMap ℕ (List ℕ) := (fns.toList.drop 1).foldl (fun m f =>
+    m.insert f.entryPc ((factsOf T f false).env.map (·.1))) {}
+  let expTable : Std.HashMap ℕ ℕ := logTable.fold (fun m k e => m.insert e k) {}
+  let only := (args.head?).map String.toNat!
+  let mut tags : Array ℕ := Array.replicate 64 0
+  let mut nIns := 0
+  let mut nFail := 0
+  let mut nJ := 0
+  let mut nJF := 0
+  let mut bad : Array String := #[]
+  for (cf, i) in P.zipIdx do
+    let j := i + 1
+    if only.isSome && only != some j then continue
+    match justFn T fns index semMap selfByEntry expTable j cf with
+    | .error e => IO.println s!"{j} {cf.name}: ERROR {e}"; bad := bad.push cf.name
+    | .ok (out, fails, jn, jf) =>
+      for (_, _, t, _, _) in out do tags := tags.modify t (· + 1)
+      nIns := nIns + out.size + fails.size - jf
+      nFail := nFail + fails.size - jf
+      nJ := nJ + jn
+      nJF := nJF + jf
+      if !fails.isEmpty then
+        bad := bad.push cf.name
+        IO.println s!"{j} {cf.name}: {fails.size} unjustified of {out.size + fails.size}: {fails.toList.take 6}"
+  IO.println s!"TOTAL instructions={nIns} unjustified={nFail} jumps={nJ} jumpsUnjustified={nJF} functions with failures={bad.size}"
+  for t in [0:64] do
+    if tags[t]! > 0 then IO.println s!"  {tagNames.getD t s!"t{t}"}: {tags[t]!}"
+  return 0
