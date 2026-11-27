@@ -60,7 +60,7 @@ theorem cur_tail {env : Env} {c : Word} {n w : Nat} (h : InWin env c (w * n)) (h
   refine ⟨h.sub (by omega) (by omega), by omega, by omega⟩
 
 /-- A byte count decremented: `8 n - 8`, `16 k - 16` as the code computes them. -/
-theorem dec_w {a c : Nat} (hc : c ≤ a) (ha : a < 2 ^ 64) (hc' : c < 2 ^ 64) :
+theorem dec_w {a c : Nat} (hc : c ≤ a) (hc' : c < 2 ^ 64) :
     BitVec.ofNat 64 a + BitVec.ofNat 64 (2 ^ 64 - c) = BitVec.ofNat 64 (a - c) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.ofNat_add_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
@@ -135,10 +135,10 @@ theorem f9_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     have hn8 : 8 * n - 8 = 8 * (n - 1) := by rw [Nat.mul_sub_one]
     have d24 : R .x24 + 18446744073709551608#64 = BitVec.ofNat 64 (8 * (n - 1)) := by
       rw [h24, show (18446744073709551608#64 : Word) = BitVec.ofNat 64 (2 ^ 64 - 8) from rfl,
-        dec_w (by omega) c8 (by decide), hn8]
+        dec_w (by omega) (by decide), hn8]
     have d27 : R .x27 + 18446744073709551600#64 = BitVec.ofNat 64 (16 * (k - 1)) := by
       rw [h27, show (18446744073709551600#64 : Word) = BitVec.ofNat 64 (2 ^ 64 - 16) from rfl,
-        dec_w (by omega) h16k (by decide), hs16]
+        dec_w (by omega) (by decide), hs16]
     have hn1 : 0 < n - 1 := Nat.pos_of_ne_zero fun h0 => hc (by rw [d24, h0])
     apply hlp
     exact ⟨rfl, h26.trans pR.symm, h22.trans lR.symm, hn1, d24, cw, ca, d27, by omega, slices_tail hSl1 hk,
