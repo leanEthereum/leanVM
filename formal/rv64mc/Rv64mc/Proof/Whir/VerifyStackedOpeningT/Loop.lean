@@ -62,7 +62,8 @@ theorem loop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
     (hk : ∀ r' m', HoldsT.post env (PostT env) Out ret top regs m r' m' →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hn : 128 ≤ need) (hal : top.toNat % 16 = 0)
-    (hW : Windows env top m) (hre : regs .x2 = top) (hpre : PreT env regs m) (hsl : InWin env (regs .x14) (80 * (regs .x15).toNat))
+    (hW : Windows env top m) (hre : regs .x2 = top) (hpre : PreT env regs m)
+    (hsl : InWin env (regs .x14) (80 * (regs .x15).toNat))
     (hsa : (regs .x14).toNat % 8 = 0) {q : Word}
     (hmid : ∀ R M, MInv env ret top regs m q R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 118, ret, top⟩ :: rest, R, M⟩) :
@@ -95,7 +96,8 @@ theorem loop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
   all_goals
     have hpre := hP'.down
     have hO : OwnedT env m top (regs .x10) := hre ▸ hpre.2.1
-    obtain ⟨hB', hn'⟩ := two_fresh (x := R .x10) (v1 := M.getMem (R .x11 + 18446744073709551608#64)) (v2 := M.getMem (R .x11))
+    obtain ⟨hB', hn'⟩ := two_fresh (x := R .x10) (v1 := M.getMem (R .x11 + 18446744073709551608#64))
+      (v2 := M.getMem (R .x11))
       hBL.down hO hlim (by omega) (by omega)
   · have hk0 : k ≠ 0 := by
       rintro rfl
