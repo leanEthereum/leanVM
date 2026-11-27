@@ -239,4 +239,265 @@ theorem inner (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (fun R' M' h => ih (min r.toNat 64 - (e + 1)) R' M' (by have := h.2.2.2.2.2.1; omega) ⟨e + 1, h, rfl⟩)
     hout) R M hI
 
+set_option rv_sym.heap true in
+/-- Out of a lane (instructions 157 to 162): the next lane (119), the next segment (105), or the row's copy (163). -/
+theorem p314 (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hlim : env.stackLimit.toNat + 1296 ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
+    {s r : Word}
+    (hmid : ∀ R M, MInv env ret top regs m s (R .x26) R M ∧ (R .x26).toNat < r.toNat →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 238, ret, top⟩ :: rest, R, M⟩)
+    (hnext : ∀ R M, OInv env ret top regs m (s + 1#64) R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 210, ret, top⟩ :: rest, R, M⟩)
+    (hfin : ∀ R M, F326 env ret top regs m R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 326, ret, top⟩ :: rest, R, M⟩) :
+    ∀ R M, IX env ret top regs m s r R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 314, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M ⟨h2, he, hr0, hrl, h26, h21, hsl, hF⟩
+  obtain ⟨hsc, hsg, h70, htg, htw, hw0, hwl, hB, hK, hS, h1⟩ := hF
+  have hc0 := hB.1.2.1
+  have hn0 := hB.1.1.1
+  have hs0 := hB.1.2.2.1
+  rv_introT h2
+  have hX := PLift.up (And.intro he (And.intro hr0 (And.intro hrl (And.intro h26 (And.intro h21 (And.intro hsl
+    (And.intro hsc (And.intro hsg (And.intro h70 (And.intro htg (And.intro htw (And.intro hw0 (And.intro hwl
+    (And.intro hB (And.intro hK (And.intro hS h1))))))))))))))))
+  clear he hr0 hrl h26 h21 hsl hsc hsg h70 htg htw hw0 hwl hB hK hS h1
+  rv_symT hp stop [238, 210, 326] with [hlim]
+  all_goals obtain ⟨he, hr0, hrl, h26, h21, hsl, hsc, hsg, h70, htg, htw, hw0, hwl, hB, hK, hS, h1⟩ := hX.down
+  · apply hmid
+    have hr1 : 0 < r.toNat := Nat.pos_of_ne_zero fun h => hr0 (BitVec.eq_of_toNat_eq (by simpa using h))
+    refine ⟨⟨rfl, he, rfl, hc, by show (R .x26).toNat ≤ _; omega, ?_, hsl, ⟨hsc, hsg, h70, htg, htw, hw0, hwl, hB,
+      hK, hS, h1⟩⟩, by show (R .x26).toNat < _; omega⟩
+    show R .x21 = _
+    rw [h21, show (M.getMem (top + 18446744073709550408#64)).toNat - r.toNat + min r.toNat 64 =
+      (M.getMem (top + 18446744073709550408#64)).toNat - (R .x26).toNat by omega]
+    rfl
+  · apply hnext
+    have e1 : (s + 1#64).toNat = s.toNat + 1 := by
+      have := (regs .x16).isLt
+      rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
+    have hne : (s + 1#64).toNat ≠ (regs .x16).toNat := fun h => hc (by rw [h70, hK]; exact BitVec.eq_of_toNat_eq h)
+    refine ⟨rfl, ?_, by omega, by omega, hsl, htg, htw, hw0, hwl, hB, hK, hS, h1⟩
+    show M.getMem _ = _
+    exact h70
+  · apply hfin
+    exact ⟨rfl, hB, hS, h1⟩
+
+set_option rv_sym.heap true in
+/-- **The loop over the claim's lanes** for segment `s` (`Total.loop` on the weights left). -/
+theorem middle (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) {need needM needP : Nat} (hnM : 1296 + needM ≤ need) (hnP : 1296 + needP ≤ need)
+    (hmul : Field.EMulT.specT env p L.mul.idx needM) (hpb : Runtime.Aborts env p L.panicBoundsCheck.idx needP)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
+    (hC : Ctx env top regs m) {s : Word}
+    (hnext : ∀ R M, OInv env ret top regs m (s + 1#64) R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 210, ret, top⟩ :: rest, R, M⟩)
+    (hfin : ∀ R M, F326 env ret top regs m R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 326, ret, top⟩ :: rest, R, M⟩) :
+    ∀ k R M, (∃ r, MInv env ret top regs m s r R M ∧ r.toNat = k) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 238, ret, top⟩ :: rest, R, M⟩ := by
+  have hlim : env.stackLimit.toNat + 1296 ≤ top.toNat := by omega
+  refine Total.loop (I := rvIsa) (fun k R M => ∃ r, MInv env ret top regs m s r R M ∧ r.toNat = k)
+    fun k R M ⟨r, hI, hk⟩ ih => ?_
+  exact p238 env p i L hp hL hnP hpb hstop hstk hal hW (p250 env p i L hp hW (p262 env p i L hp hL hnM hmul hstk hal
+    hW hC (fun R' M' h => inner env p i L hp hL hnM hmul hstk hal hW hC
+      (p314 env p i L hp hlim hal hW (fun R'' M'' h' => ih _ R'' M'' (by rw [← hk]; exact h'.2) ⟨_, h'.1, rfl⟩)
+        hnext hfin) _ R' M' ⟨0, h, rfl⟩))) R M hI
+
+set_option rv_sym.heap true in
+/-- **The loop over the segments** (`Total.loop` on the segments left). -/
+theorem outer (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) {need needM needP : Nat} (hnM : 1296 + needM ≤ need) (hnP : 1296 + needP ≤ need)
+    (hmul : Field.EMulT.specT env p L.mul.idx needM) (hpb : Runtime.Aborts env p L.panicBoundsCheck.idx needP)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
+    (hC : Ctx env top regs m)
+    (hfin : ∀ R M, F326 env ret top regs m R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 326, ret, top⟩ :: rest, R, M⟩) :
+    ∀ k R M, (∃ s, OInv env ret top regs m s R M ∧ (regs .x16).toNat - s.toNat = k) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 210, ret, top⟩ :: rest, R, M⟩ := by
+  refine Total.loop (I := rvIsa)
+    (fun k R M => ∃ s, OInv env ret top regs m s R M ∧ (regs .x16).toNat - s.toNat = k)
+    fun k R M ⟨s, hI, hk⟩ ih => ?_
+  have hsc := hI.2.2.1
+  exact p210 env p i L hp hL hnP hpb hstop hstk hal hW hC (fun R' M' h => middle env p i L hp hL hnM hnP hmul hpb
+    hstop hstk hal hW hC (fun R'' M'' h' => ih _ R'' M'' (by
+      have h1 := h'.2.2.1
+      have e1 : (s + 1#64).toNat = s.toNat + 1 := by
+        have := (regs .x16).isLt
+        rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
+      omega) ⟨_, h', rfl⟩) hfin _ R' M' ⟨_, h, rfl⟩) R M hI
+
+/-- `memcpy`'s total precondition, sealed so that the executor leaves it as one goal. -/
+@[irreducible] def CPre (env : Env) (regs : Reg → Word) (m : MachineState) : Prop := CopyPreT false env regs m
+
+/-- `memcpy`'s total contract with its precondition sealed (`CPre`). -/
+theorem cp_sealed {env : Env} {p : Lprog (Op Reg) Reg} {j need : Nat} (h : Runtime.MemcpyT.MemcpySpecT env p j need) :
+    HoldsT env p j need (CPre env) (CopyPostT env) CopyOut :=
+  fun Q ret top rest regs m ⟨⟨he, hs, hst, hn, hP, hal⟩, hW⟩ hstop hk =>
+    h Q ret top rest regs m ⟨⟨he, hs, hst, hn, by unfold CPre at hP; exact hP, hal⟩, hW⟩ hstop hk
+
+/-- **`CPre` of the row's copy**: `1024` bytes from the row (`sp + 0xa8`) to `result + 0x18`. -/
+theorem cpre_of {env : Env} {top : Word} {regs r : Reg → Word} {m M : MachineState} (hC : Ctx env top regs m)
+    (hW : Windows env top M) (hlim : env.stackLimit.toNat + 1296 ≤ top.toNat)
+    (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
+    (h2 : r .x2 = top + 18446744073709550320#64) (h10 : r .x10 = regs .x10 + 24#64)
+    (h11 : r .x11 = top + 18446744073709550488#64) (h12 : r .x12 = 1024#64) : CPre env r M := by
+  unfold CPre CopyPreT CopyPre NoWrap OffStack
+  have hlay := env.layout
+  have hwS := hC.wS
+  have hlS := hwS.lt
+  have hoS := hC.oS.1
+  have := hW.top_le
+  have e2 := fr (top := top) (c := 18446744073709550320#64) (k := 1296) (by decide) (by omega)
+  have e11 := fr (top := top) (c := 18446744073709550488#64) (k := 1128) (by decide) (by omega)
+  have e10 : (regs .x10 + 24#64).toNat = (regs .x10).toNat + 24 := toNat_add_ofNat (by omega)
+  rw [h2, h10, h11, h12, e2, e10, e11]
+  simp only [show (1024#64 : Word).toNat = 1024 from rfl]
+  unfold InWin at hwS
+  refine ⟨⟨by omega, by omega, fun _ b h1 h2 => ?_⟩, .inr ⟨by omega, by omega,
+    Runtime.MemsetT.InWin.inWindow (Or.inr ⟨by omega, by omega⟩) hW, by omega⟩⟩
+  unfold InRange at h1 h2
+  rw [e10] at h1
+  rw [e11] at h2
+  omega
+
+set_option rv_sym.heap true in
+/-- The row's copy into the result (`memcpy` to `result + 0x18`, instructions 163 to 168). -/
+theorem p326 (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) {need needC : Nat} (hnC : 1296 + needC ≤ need)
+    (hmc : Runtime.MemcpyT.MemcpySpecT env p L.memcpy.idx needC)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
+    (hC : Ctx env top regs m)
+    (hok : ∀ R M, (R .x2 = top + 18446744073709550320#64 ∧ R .x8 = regs .x10) ∧ BaseM env ret top regs m M ∧
+      VecT env M (top + 18446744073709550352#64) 16 →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 338, ret, top⟩ :: rest, R, M⟩) :
+    ∀ R M, F326 env ret top regs m R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 326, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M ⟨h2, hB, hS, h1⟩
+  have hc0 := hB.1.2.1
+  have hn0 := hB.1.1.1
+  have hs0 := hB.1.2.2.1
+  have hnM := hB.1.1.2.1
+  have hlim : env.stackLimit.toNat + 1296 ≤ top.toNat := by omega
+  rv_introT h2
+  have hX := PLift.up (And.intro hB h1)
+  clear hB h1
+  have hmc' := cp_sealed hmc
+  rv_symT hp stop [338] with [hL, hlim] using [hmc']
+  · exact cpre_of hC (hW.after hc0 hn0) hlim (le_trans hn0 hnM)
+      (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte])
+      (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]; rw [hS])
+      (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte])
+      (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte])
+  obtain ⟨hB, h1⟩ := hX.down
+  have hwS := hC.wS
+  have hlS := hwS.lt
+  have hoS := hC.oS.1
+  have hlay := env.layout
+  have hco : ∀ a, CopyOut (updReg (Tactic.rf (R .x0) L.s7.hi (top + 18446744073709550320#64) (R .x3) (R .x4) (R .x5)
+      (R .x6) (R .x7) (M.getMem (top + 18446744073709550376#64)) (R .x9)
+      (M.getMem (top + 18446744073709550376#64) + 24#64) (top + 18446744073709550488#64) (1024#64) (R .x13)
+      (R .x14) (R .x15) (R .x16) (R .x17) (R .x18) (R .x19) (R .x20) (R .x21) (R .x22) (R .x23) (R .x24) (R .x25)
+      (R .x26) (R .x27) (R .x28) (R .x29) (R .x30) (R .x31)) .x1 (L.base + 676#64)) M a →
+      (regs .x10).toNat + 24 ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24 + 1024 := fun a h => by
+    have e10 : (regs .x10 + 24#64).toNat = (regs .x10).toNat + 24 := toNat_add_ofNat (by omega)
+    have := Runtime.VecHdrT.copyOut_in (P := regs .x10 + 24#64) (n := 1024)
+      (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]; rw [hS])
+      (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]; rfl)
+      (by rw [e10]; have := hC.aS; omega) h
+    rw [e10] at this
+    exact this
+  obtain ⟨hB1, rd⟩ := base_call hB hC hlim hret1_14 hret1_19 hret1_15 (fun a ha => .inr (.inl (by
+    have := hco a ha; unfold InRange; omega))) keep1_1
+    (sponge_keep hB hC hlim (fun a h1 h2 => keep1_2 a h1 h2) fun a ha => .inr (by
+      have := hco a ha; unfold InRange; omega))
+  have hnm := hB.1.1.1
+  have rd' : ∀ a : Word, top.toNat - 1296 ≤ a.toNat →
+      (a.toNat < top.toNat ∨ 18446744073709551616 ≤ a.toNat) → m1.getMem a = M.getMem a := fun a h1 h2 =>
+    rd a h1 fun h => by
+      have := hco a h
+      have := a.isLt
+      rcases hoS with h3 | h3 <;> omega
+  apply hok
+  refine ⟨⟨rfl, ?_⟩, hB1, keepV (k := 1264) h1 (by decide) (by decide) (by omega) hret1_14.1 rd' (by omega)⟩
+  show M.getMem _ = _
+  exact hS
+
+/-- A frame word read through a store into the result. -/
+theorem rd_S {env : Env} {top x v c : Word} {regs : Reg → Word} {m M : MachineState} {k : Nat}
+    (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 1296 ≤ top.toNat)
+    (hnx : (env.next m).toNat ≤ env.heapEnd.toNat) (hx1 : (regs .x10).toNat ≤ x.toNat)
+    (hx2 : x.toNat < (regs .x10).toNat + 1064) (hck : c.toNat + k = 18446744073709551616) (hk : k ≤ 1296) :
+    (M.setMem x v).getMem (top + c) = M.getMem (top + c) := by
+  have hlay := env.layout
+  have e := fr (top := top) hck (by omega)
+  refine MachineState.getMem_setMem_ne (Tactic.ne_of_toNat ?_)
+  rw [e]
+  rcases hC.oS.1 with h | h <;> omega
+
+set_option rv_sym.heap true in
+/-- The slot's challenges and the claim into the result (instructions 169 to 179), to the return. -/
+theorem p338 (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hlim : env.stackLimit.toNat + 1296 ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
+    (hC : Ctx env top regs m)
+    (hret : ∀ R M, R .x2 = top + 18446744073709550320#64 ∧ BaseM env ret top regs m M ∧
+      (M.getMem (regs .x10) ≠ 18446744073709551615#64 → VecT env M (regs .x10) 16) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 366, ret, top⟩ :: rest, R, M⟩) :
+    ∀ R M, (R .x2 = top + 18446744073709550320#64 ∧ R .x8 = regs .x10) ∧ BaseM env ret top regs m M ∧
+      VecT env M (top + 18446744073709550352#64) 16 →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 338, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M ⟨hR, hB, h1⟩
+  have hc0 := hB.1.2.1
+  have hn0 := hB.1.1.1
+  have hs0 := hB.1.2.2.1
+  have hwS := hC.wS
+  have haS := hC.aS
+  have hlS := hwS.lt
+  rv_introT hR
+  have hX := PLift.up (And.intro hB h1)
+  clear hB h1
+  rv_symT hp stop [366] with [hlim]
+  obtain ⟨hB, h1⟩ := hX.down
+  have hnx : (env.next m).toNat ≤ env.heapEnd.toNat := le_trans hB.1.1.1 hB.1.1.2.1
+  have t8 : (regs .x10 + 8#64).toNat = (regs .x10).toNat + 8 := toNat_add_ofNat (by omega)
+  have t16 : (regs .x10 + 16#64).toNat = (regs .x10).toNat + 16 := toNat_add_ofNat (by omega)
+  have e1 := rd_S (M := M) (x := regs .x10) (v := M.getMem (top + 18446744073709550352#64))
+    (c := 18446744073709550360#64) (k := 1256) hC hlim hnx (Nat.le_refl _) (by omega) (by decide) (by decide)
+  rw [e1]
+  have e2 := rd_S (M := M.setMem (regs .x10) (M.getMem (top + 18446744073709550352#64))) (x := regs .x10 + 8#64)
+    (v := M.getMem (top + 18446744073709550360#64)) (c := 18446744073709550368#64) (k := 1248) hC hlim hnx
+    (by omega) (by omega) (by decide) (by decide)
+  rw [e2, rd_S (k := 1248) (c := 18446744073709550368#64) hC hlim hnx (Nat.le_refl _) (by omega) (by decide)
+    (by decide)]
+  have hv := Transcript.SumcheckT.hdrV_at 18446744073709550352#64 h1
+  simp only [BitVec.reduceAdd] at hv
+  have hV3 := Transcript.NextScalarsT.vecT_stores (hwS.sub (Nat.le_refl _) (by omega)) haS hv.1 hv.2.1 hv.2.2
+  apply hret
+  refine ⟨rfl, ?_, fun _ => ?_⟩
+  · exact (base_out (base_out (base_out (base_out (base_out hB hC hlim (Nat.le_refl _) (by omega)).1 hC hlim
+      (by omega) (by omega)).1 hC hlim (by omega) (by omega)).1 hC hlim (by rw [toNat_add_ofNat (by omega)]; omega)
+      (by rw [toNat_add_ofNat (by omega)]; omega)).1 hC hlim (by rw [toNat_add_ofNat (by omega)]; omega)
+      (by rw [toNat_add_ofNat (by omega)])).1
+  · have t1 : (regs .x10 + 1048#64).toNat = (regs .x10).toNat + 1048 := toNat_add_ofNat (by omega)
+    have t2 : (regs .x10 + 1056#64).toNat = (regs .x10).toNat + 1056 := toNat_add_ofNat (by omega)
+    refine vec_keep3 hV3 ?_ ?_ ?_ ?_
+    · have n1 : regs .x10 + 1048#64 ≠ env.nextAddr := hwS.ne_next (by omega) (by omega)
+      have n2 : regs .x10 + 1056#64 ≠ env.nextAddr := hwS.ne_next (by omega) (by omega)
+      rw [Tactic.next_setMem n2, Tactic.next_setMem n1]
+    · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
+    · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
+    · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
+
 end Rv64mc.Proof.Keccak.OpenT

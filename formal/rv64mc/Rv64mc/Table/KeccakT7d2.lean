@@ -9,7 +9,7 @@
 
   ## Main results
 
-  * `verifyLayer`
+  * `verifyLayer`, `keccakOpen`
 -/
 
 import Rv64mc.Table.RuntimeT
@@ -28,6 +28,8 @@ import Rv64mc.Table.KeccakT6d
 import Rv64mc.Table.VecT2
 import Rv64mc.Table.BuildT
 import Rv64mc.Proof.Keccak.VerifyLayerT
+import Rv64mc.Proof.Keccak.OpenT
+import Rv64mc.Table.CopyUseT
 import Rv64mc.Gen.Link.Verifier.Keccak
 
 namespace Rv64mc.Table.KeccakT7d2
@@ -76,8 +78,25 @@ theorem verifyLayer (hd : FieldT.ClmulTable env) (hk : HashT.KeccakTables env)
         by decide]
       exact TranscriptT7b.eqFactorsStatic.2.2)
 
+/-- **`keccak::open` at the image** (function 139). -/
+theorem keccakOpen (hd : FieldT.ClmulTable env) (hk : HashT.KeccakTables env)
+    (hdiv : DataRef.InData env [(Verifier.Field.Scaled.New.link.d_c8_a4f5b9af,
+      Verifier.Field.Scaled.New.d_c8_a4f5b9af_words)])
+    (hfe : DataRef.InData env [(Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.link.d_c8_d6dfd6bc,
+      Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.d_c8_d6dfd6bc_words)]) :
+    OpenT.specT env (liftProg fns) Idx.Verifier.Keccak.Open Needs.Verifier.Keccak.Open :=
+  OpenT.total env _ _ _ Verifier.Keccak.Open.tmpl_eq Verifier.Keccak.Open.wf
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (VecT2.fromElemOptionE env hnext hend hfe) (TranscriptT7b.sumcheck env hnext hend hk hd)
+    (RuntimeT.sliceIndexFail env) (MultilinearT7c.eqKernel env hd hdiv hnext hend) (RuntimeT.memset env)
+    (RuntimeT.panicBoundsCheck env) (FieldT.eMul env hd) (CopyUseT.memcpy env)
+
 end Rv64mc.Table.KeccakT7d2
 
 /-- info: 'Rv64mc.Table.KeccakT7d2.verifyLayer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.KeccakT7d2.verifyLayer
+
+/-- info: 'Rv64mc.Table.KeccakT7d2.keccakOpen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.KeccakT7d2.keccakOpen
