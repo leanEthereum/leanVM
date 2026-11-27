@@ -124,7 +124,8 @@ def TotOk (env : Env) (top W : Word) (M : MachineState) (P : Word) (n k : Nat) :
 /-- At the side loop's head (instruction 477), side `k`: the stack pointer, the result `x8`, the sides' array `x9`,
     `k` in `x23`, the size bound `2^63 - 8` in `x24`; `BaseM`; `BL3`, `PtOk`, the values `SlOk`, the bytecode point,
     the three sides' records (`SideOk`), the tables' pointer and length at `sp + 0xb8`, `sp + 0xc0`; the claims
-    `ClaimsT` at a snapshot `M0` taken before the forms were allocated, the heap allocated before it kept since
+    `ClaimsT` at a snapshot `M0` taken after the entry and before the forms were allocated (`NEXT` at `M0` no lower
+    than at the entry), the heap allocated before it kept since
     (`Since`) and the claims' header words too; the forms at `sp + 0x298` a vector of `Vec<Form>`s, as many as the
     tables, `BusFormsT`, their pointer and length also at `sp + 0xc8`, `sp + 0xd0`, their pieces `FSep` at or above
     `NEXT` at `M0`; the totals `TotOk`. -/
@@ -143,8 +144,8 @@ def LInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     BusFormsT env M (vecPtr M (top + 18446744073709551128#64)) (vecLen M (top + 18446744073709551128#64)).toNat ∧
     M.getMem (top + 18446744073709550664#64) = vecPtr M (top + 18446744073709551128#64) ∧
     M.getMem (top + 18446744073709550672#64) = vecLen M (top + 18446744073709551128#64) ∧
-    ∃ M0, Since env m M0 M ∧ ClaimsT env M0 (top + 18446744073709550968#64) ∧
-      FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
+    ∃ M0, (env.next m).toNat ≤ (env.next M0).toNat ∧ Since env m M0 M ∧
+      ClaimsT env M0 (top + 18446744073709550968#64) ∧ FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
       FSep env (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
         (vecLen M (top + 18446744073709551128#64)).toNat ∧
       TotOk env top (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
