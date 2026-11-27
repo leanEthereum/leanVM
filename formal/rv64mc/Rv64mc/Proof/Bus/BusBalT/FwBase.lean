@@ -277,9 +277,13 @@ def FormsOk (env : Env) (W : Word) (M : MachineState) (P : Word) (n : Nat) : Pro
 
 /-- **`FormsOk` is kept** by a memory agreeing below `NEXT`, where the buffer lies, `NEXT` no lower. -/
 theorem FormsOk.keep {W P : Word} {n : Nat} {M' : MachineState} (h : FormsOk env W M P n)
-    (hP : P.toNat + 24 * n ≤ (env.next M).toNat) (hn : (env.next M).toNat ≤ (env.next M').toNat)
+    (hP : n = 0 ∨ P.toNat + 24 * n ≤ (env.next M).toNat) (hn : (env.next M).toNat ≤ (env.next M').toNat)
     (hk : ∀ b : Word, b.toNat < (env.next M).toNat → M'.getMem b = M.getMem b) : FormsOk env W M' P n := by
   obtain ⟨hE, hb, hL⟩ := h
+  rcases hP with h0 | hP
+  · subst h0
+    exact ⟨⟨fun i hi => absurd hi (Nat.not_lt_zero _), fun _ _ _ hi => absurd hi (Nat.not_lt_zero _),
+      fun _ i hi => absurd hi (Nat.not_lt_zero _)⟩, hb, fun i hi => absurd hi (Nat.not_lt_zero _)⟩
   refine ⟨hE.keep_below hP hn hk, hb, fun i hi => ?_⟩
   have hnx := (env.next M).isLt
   have e : (P + BitVec.ofNat 64 (24 * i)).toNat = P.toNat + 24 * i := toNat_add_ofNat (by omega)
