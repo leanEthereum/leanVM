@@ -362,9 +362,11 @@ theorem bs2b_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
       Tactic.rf_get_x13, reduceCtorEq, ite_false]
     refine ⟨trivial, by rw [hl1]; rfl, hWl, ⟨_, hv1⟩, ⟨_, hw1⟩, hB1⟩
   · bs2b_chain
-    exact herr 132 _ _ (.inl rfl) ⟨rfl, rfl, hB3, fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+    exact herr 132 _ _ (.inl rfl) ⟨rfl, rfl, hB3, fun h => absurd h (by decide),
+      fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
   · bs2b_chain
-    exact herr 132 _ _ (.inl rfl) ⟨rfl, rfl, hB3, fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+    exact herr 132 _ _ (.inl rfl) ⟨rfl, rfl, hB3, fun h => absurd h (by decide),
+      fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
   · bs2b_chain
     have hv := GkrT.vecOk_of hX.down.2.2.2.2
     simp only [BitVec.add_assoc, BitVec.reduceAdd] at hv
@@ -378,7 +380,8 @@ theorem bs2b_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
       ⟨_, hv.mono (by omega)⟩, hB3⟩
   · bs2b_chain
     unfold EvPost at hret4_16
-    exact herr 1796 _ _ (.inr (.inl rfl)) ⟨rfl, rfl, hret4_16.1, fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+    exact herr 1796 _ _ (.inr (.inl rfl)) ⟨rfl, rfl, hret4_16.1, fun h => absurd h (by decide),
+      fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
   · bs2b_chain
     unfold EvPost at hret4_16
     simp only [updReg, Tactic.rf_get_x10, reduceCtorEq, ite_false] at hret4_16
@@ -406,7 +409,7 @@ theorem bs2b_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
       hCl', hV'⟩
   · bs2b_chain
     unfold EvPost at hret4_16
-    exact herr 1800 _ _ (.inr (.inr rfl)) ⟨rfl, rfl, bres hCX.down hlim (k := 8) (by decide) hret4_16.1, fun h => absurd h (by decide),
-      fun h => absurd h (by decide), fun h => absurd h (by decide), fun _ => .inr rfl⟩
+    exact herr 1800 _ _ (.inr (.inr rfl)) ⟨rfl, rfl, bres hCX.down hlim (k := 8) (by decide) hret4_16.1,
+      fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun _ => .inr rfl⟩
 
 end Rv64mc.Proof.Bus.BusBalT
