@@ -1,7 +1,21 @@
 /-
-  Rv64mc.Proof.Transcript.SumcheckRoundPolyT
+  Rv64mc.Proof.Transcript.SumcheckRoundPolyT.Parts
 
-  `Transcript::sumcheck_round_poly(count, claim, eq_factor) -> Result<Vec<E>, VerifierError>` is total (`specT`).
+  The parts of `Transcript::sumcheck_round_poly`'s total proof (`SumcheckRoundPolyT`), each from one program counter
+  to the next ones over at most one or two calls, with the invariant `BaseM` (`SavedT.MemOk` with the thirteen saved
+  slots, the transcript `TranscriptAtT` and owned, its proof's address) carried across calls by `base_call` and
+  across stores by `base_slot`, `base_fresh`.
+
+  ## Main definitions
+
+  * `Mem`, `BaseM`, `BRegs`, `ARegs`, `HdrV`, `HRegs`, `Blk`, `CRegs`, `Hdrs`, `HdrStores`, `PRegs`
+
+  ## Main results
+
+  * `base_call`, `sponge_keep`, `tr_words`, `base_store`, `base_slot`, `base_fresh`, `hdrV_of_vecT`, `sum_pre`,
+    `heap2`, `heap4`, `hdr_stores`
+  * the parts: `pro_ok`, `a_ns`, `a_as`, `a_mul`, `a_cat`, `b_n1`, `b_ns`, `b_as`, `b_cat`, `err74`, `err128`,
+    `err132`
 -/
 
 import Rv64mc.Proof.Transcript.NextScalarsT
@@ -24,22 +38,6 @@ open Rv64mc.Proof.Runtime.SavedT (SlotsIn slots_le)
 open Rv64mc.Proof.Transcript.SpongeReprT Rv64mc.Proof.Transcript.TranscriptReprT
 open Rv64mc.Proof.Transcript.NextScalarsT (Ctx OkVec PostK)
 open Rv64mc.Gen.Verifier.Transcript.Transcript.SumcheckRoundPoly (Link tmpl)
-
-/-- The total precondition: `next_scalar`'s (`NextScalarT.PreT`: the transcript (`a1`) `TranscriptAtT` and owned
-    with its proof, the result's slot (`a0`) owned, in a window, 8-byte aligned, apart from both), and the
-    `Option<E>` (`a5`) in a window and 8-byte aligned. -/
-def PreT (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
-  NextScalarT.PreT env regs m ∧ InWin env (regs .x15) 24 ∧ (regs .x15).toNat % 8 = 0
-
-/-- The total postcondition: `next_scalars`' (`NextScalarsT.PostT`): the transcript `TranscriptAtT` and owned again,
-    its proof's address kept, and, unless the slot holds `Err` (the niche `-1`), the slot a vector (`OkVec`). -/
-abbrev PostT (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
-  NextScalarsT.PostT env regs m r' m'
-
-/-- **The total contract of `Transcript::sumcheck_round_poly`**: `PreT` to `PostT`, writing at most the slot, the
-    sponge and the stream offset (`NextScalar.Out`, the partial contract's), or ending the run with `a0 = 2`. -/
-def specT (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsT env p i need (PreT env) (PostT env) (NextScalar.Out Layouts.ResultVecE.byteSize) (Stop := AbortStop)
 
 /-- What every part keeps of memory: `SavedT.MemOk` with the thirteen saved registers' slots, from `top - 8` (the
     return address) down to `top - 104` (`s11`). -/
@@ -85,10 +83,12 @@ theorem base_call {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : Ma
     (hB : BaseM env ret top regs m M) (hlim : env.stackLimit.toNat + 176 ≤ top.toNat)
     (hf : env.Frame (top + 18446744073709551440#64) out' M X) (hc : X.code = M.code) (hs : env.Static X)
     (hout : ∀ a, out' a → (top.toNat - 176 ≤ a.toNat ∧ a.toNat + 104 < top.toNat) ∨
-      InRange (regs .x11) Layouts.Sponge.byteSize a ∨ a = regs .x11 + BitVec.ofNat 64 Layouts.Transcript.stream_offset)
+      InRange (regs .x11) Layouts.Sponge.byteSize a ∨
+        a = regs .x11 + BitVec.ofNat 64 Layouts.Transcript.stream_offset)
     (hk : ∀ a : Word, top + 18446744073709551440#64 ≤ a → ¬ out' a → X.getMem a = M.getMem a)
     (hsT : SpongeT env X (regs .x11)) :
-    BaseM env ret top regs m X ∧ ∀ a : Word, top.toNat - 176 ≤ a.toNat → ¬ out' a → X.getMem a = M.getMem a := by
+    BaseM env ret top regs m X ∧
+      ∀ a : Word, top.toNat - 176 ≤ a.toNat → ¬ out' a → X.getMem a = M.getMem a := by
   obtain ⟨hM, hT, hO, hP⟩ := hB
   have hlay := env.layout
   have hnM := hM.1.2.1
@@ -129,9 +129,10 @@ theorem base_call {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : Ma
 /-- **The sponge kept by a call writing no word of it**, the transcript owned by the caller. -/
 theorem sponge_keep {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : MachineState} {out' : Word → Prop}
     (hB : BaseM env ret top regs m M) (hlim : env.stackLimit.toNat + 176 ≤ top.toNat)
-    (hk : ∀ a : Word, a.toNat < (env.next M).toNat ∨ (top + 18446744073709551440#64).toNat ≤ a.toNat → ¬ out' a →
-      X.getMem a = M.getMem a)
-    (hout : ∀ a, out' a → top.toNat - 176 ≤ a.toNat ∧ a.toNat + 104 < top.toNat) : SpongeT env X (regs .x11) := by
+    (hk : ∀ a : Word, a.toNat < (env.next M).toNat ∨ (top + 18446744073709551440#64).toNat ≤ a.toNat →
+      ¬ out' a → X.getMem a = M.getMem a)
+    (hout : ∀ a, out' a → top.toNat - 176 ≤ a.toNat ∧ a.toNat + 104 < top.toNat) :
+    SpongeT env X (regs .x11) := by
   obtain ⟨hM, hT, hO, -⟩ := hB
   have hlay := env.layout
   have hnM := hM.1.2.1
@@ -230,7 +231,8 @@ theorem a_ns (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
     (hL : L.WF p) {need needN : Nat} (hnN : 176 + needN ≤ need)
     (hns : NextScalarsT.specT env p L.nextScalars.idx needN)
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
     (herr : ∀ R M, BRegs top regs R ∧ R .x10 = 18446744073709551615#64 ∧ BaseM env ret top regs m M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 264, ret, top⟩ :: rest, R, M⟩)
@@ -245,7 +247,8 @@ theorem a_ns (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
   rv_introT hR
   have hlim : env.stackLimit.toNat + 176 ≤ top.toNat := by omega
   rv_symT hp stop [68, 264] with [hL, hlim] using [hns]
-  all_goals try (obtain ⟨-, ⟨⟨_, _, _, _⟩, _, _, _, _, _⟩, ⟨⟨_, _⟩, ⟨_, _⟩⟩, -⟩ := hB; assumption)
+  all_goals try (obtain ⟨-, ⟨⟨_, _, _, _⟩, _, _, _, _, _⟩, ⟨⟨_, _⟩, ⟨_, _⟩⟩, -⟩ := hB
+                 assumption)
   all_goals
     obtain ⟨hB1, -⟩ := base_call hB hlim hret1_14 hret1_31 hret1_15 (fun a ha => by
       simp only [NextScalar.Out, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte, InRange,
@@ -265,7 +268,8 @@ theorem b_ns (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
     (hL : L.WF p) {need needN : Nat} (hnN : 176 + needN ≤ need)
     (hns : NextScalarsT.specT env p L.nextScalars.idx needN)
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
     (herr : ∀ R M, BRegs top regs R ∧ R .x10 = 18446744073709551615#64 ∧ BaseM env ret top regs m M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 264, ret, top⟩ :: rest, R, M⟩)
@@ -280,7 +284,8 @@ theorem b_ns (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
   rv_introT hR
   have hlim : env.stackLimit.toNat + 176 ≤ top.toNat := by omega
   rv_symT hp stop [178, 264] with [hL, hlim] using [hns]
-  all_goals try (obtain ⟨-, ⟨⟨_, _, _, _⟩, _, _, _, _, _⟩, ⟨⟨_, _⟩, ⟨_, _⟩⟩, -⟩ := hB; assumption)
+  all_goals try (obtain ⟨-, ⟨⟨_, _, _, _⟩, _, _, _, _, _⟩, ⟨⟨_, _⟩, ⟨_, _⟩⟩, -⟩ := hB
+                 assumption)
   all_goals
     obtain ⟨hB1, -⟩ := base_call hB hlim hret1_14 hret1_31 hret1_15 (fun a ha => by
       simp only [NextScalar.Out, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte, InRange,
@@ -315,7 +320,8 @@ theorem a_as (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
     (hal : Runtime.AllocT.AllocSpecT env p L.alloc.idx needA)
     (hes : Field.ESumCopiedSafeT.SafeT env p L.sumCopiedIterE.idx needE)
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (h16 : top.toNat % 16 = 0) (hW : Windows env top m)
     (hnext : ∀ R M, (HRegs env top regs R M ∧ Blk env m M (R .x24) 16) ∧ BaseM env ret top regs m M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 96, ret, top⟩ :: rest, R, M⟩) :
@@ -396,8 +402,10 @@ theorem heap4 {env : Env} {ret top : Word} {regs : Reg → Word} {m M : MachineS
   have e24 : (b + 24#64).toNat = b.toNat + 24 := toNat_add_ofNat (by omega)
   obtain ⟨h1, n1⟩ := base_fresh (a := b) (v := v0) hB hO hlim k1 (by omega)
   obtain ⟨h2, n2⟩ := base_fresh (a := b + 8#64) (v := v1) h1 hO hlim (by rw [e8]; omega) (by rw [n1, e8]; omega)
-  obtain ⟨h3, n3⟩ := base_fresh (a := b + 16#64) (v := v2) h2 hO hlim (by rw [e16]; omega) (by rw [n2, n1, e16]; omega)
-  obtain ⟨h4, n4⟩ := base_fresh (a := b + 24#64) (v := v3) h3 hO hlim (by rw [e24]; omega) (by rw [n3, n2, n1, e24]; omega)
+  obtain ⟨h3, n3⟩ := base_fresh (a := b + 16#64) (v := v2) h2 hO hlim (by rw [e16]; omega)
+    (by rw [n2, n1, e16]; omega)
+  obtain ⟨h4, n4⟩ := base_fresh (a := b + 24#64) (v := v3) h3 hO hlim (by rw [e24]; omega)
+    (by rw [n3, n2, n1, e24]; omega)
   refine ⟨h4, .inr ⟨by omega, ?_, k3⟩, n4.trans (n3.trans (n2.trans n1))⟩
   unfold Env.Live
   rw [n4, n3, n2, n1]
@@ -501,9 +509,11 @@ theorem a_cat (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (hL : L.WF p) {need needC : Nat} (hnC : 176 + needC ≤ need)
     (hcat : Runtime.ConcatVecET.SpecT env p L.concat.idx needC)
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (h16 : top.toNat % 16 = 0) (hW : Windows env top m)
-    (hnext : ∀ R M, BRegs top regs R ∧ BaseM env ret top regs m M ∧ VecT env M (top + 18446744073709551440#64) 16 →
+    (hnext : ∀ R M, BRegs top regs R ∧ BaseM env ret top regs m M ∧
+      VecT env M (top + 18446744073709551440#64) 16 →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 234, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M, CRegs top regs R ∧ BaseM env ret top regs m M ∧ Hdrs env top M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 126, ret, top⟩ :: rest, R, M⟩ := by
@@ -544,9 +554,11 @@ theorem b_cat (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (hL : L.WF p) {need needC : Nat} (hnC : 176 + needC ≤ need)
     (hcat : Runtime.ConcatVecET.SpecT env p L.concat.idx needC)
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (h16 : top.toNat % 16 = 0) (hW : Windows env top m)
-    (hnext : ∀ R M, BRegs top regs R ∧ BaseM env ret top regs m M ∧ VecT env M (top + 18446744073709551440#64) 16 →
+    (hnext : ∀ R M, BRegs top regs R ∧ BaseM env ret top regs m M ∧
+      VecT env M (top + 18446744073709551440#64) 16 →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 234, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M, CRegs top regs R ∧ BaseM env ret top regs m M ∧ Hdrs env top M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 228, ret, top⟩ :: rest, R, M⟩ := by
@@ -589,7 +601,8 @@ theorem b_as (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
     (hal : Runtime.AllocT.AllocSpecT env p L.alloc.idx needA)
     (hes : Field.ESumCopiedSafeT.SafeT env p L.sumCopiedIterE.idx needE)
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (h16 : top.toNat % 16 = 0) (hW : Windows env top m)
     (hC : Ctx env top regs m)
     (hnext : ∀ R M, CRegs top regs R ∧ BaseM env ret top regs m M ∧ Hdrs env top M →
@@ -733,7 +746,8 @@ theorem b_n1 (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
     (hL : L.WF p) {need needS : Nat} (hnS : 176 + needS ≤ need)
     (hn1 : NextScalarT.specT env p L.nextScalar.idx needS)
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
     (herr : ∀ R M, BRegs top regs R ∧ BaseM env ret top regs m M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 148, ret, top⟩ :: rest, R, M⟩)
@@ -748,7 +762,8 @@ theorem b_n1 (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
   rv_introT hR
   have hlim : env.stackLimit.toNat + 176 ≤ top.toNat := by omega
   rv_symT hp stop [148, 158] with [hL, hlim] using [hn1]
-  all_goals try (obtain ⟨-, ⟨⟨_, _, _, _⟩, _, _, _, _, _⟩, ⟨⟨_, _⟩, ⟨_, _⟩⟩, -⟩ := hB; assumption)
+  all_goals try (obtain ⟨-, ⟨⟨_, _, _, _⟩, _, _, _, _, _⟩, ⟨⟨_, _⟩, ⟨_, _⟩⟩, -⟩ := hB
+                 assumption)
   all_goals
     obtain ⟨hB1, -⟩ := base_call hB hlim hret1_14 hret1_30 hret1_15 (fun a ha => by
       simp only [NextScalar.Out, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte, InRange,
@@ -791,27 +806,5 @@ theorem pro_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   rv_symT hp stop [54, 136] with [hlim]
   · exact hB _ _ ⟨⟨⟨rfl, rfl, rfl⟩, rfl, rfl⟩, hX.down⟩
   · exact hA _ _ ⟨⟨⟨rfl, rfl, rfl⟩, rfl, rfl⟩, hX.down⟩
-
-set_option rv_sym.heap true in
-/-- **`sumcheck_round_poly` returns `PostK`**: the prologue, then the parts. -/
-theorem kept (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
-    {need : Nat} (hn : 176 ≤ need) :
-    HoldsT env p i need (PreT env) (PostK env) (NextScalar.Out Layouts.ResultVecE.byteSize)
-      (Stop := AbortStop) := by
-  rv_autoT hp stop [2] with [hL, (by omega : env.stackLimit.toNat + 176 ≤ top.toNat)]
-  have hC : Ctx env top regs m := hpre_2 ▸ ⟨⟨⟨hpre_6, hpre_7, hpre_8, hpre_9⟩, hpre_10, hpre_11, hpre_12, hpre_13,
-    hpre_14⟩, ⟨⟨hpre_15, hpre_16⟩, ⟨hpre_17, hpre_18⟩⟩, hpre_19, hpre_20, ⟨hpre_23, hpre_24⟩, hpre_21, hpre_22⟩
-  clear hpre_6 hpre_7 hpre_8 hpre_9 hpre_10 hpre_11 hpre_12 hpre_13 hpre_14 hpre_15 hpre_16 hpre_17 hpre_18 hpre_19
-    hpre_20 hpre_21 hpre_22 hpre_23 hpre_24
-  have hrest := pro_ok env p i L hp (Q := Q) (rest := rest) hpre_3 hn hpre_27 hpre_28 hpre_25 hpre_26
-    (by sorry) (by sorry)
-  rv_symT hp stop [28] with [hL, (by omega : env.stackLimit.toNat + 176 ≤ top.toNat)]
-  refine hrest _ _ ⟨⟨?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
-  iterate 7 · rv_closeT
-  · simp only [Runtime.SavedT.Saved]
-    simp (disch := decide) only [getMem_setMem_off, MachineState.getMem_setMem_eq, and_true]
-  · exact (hC.tT.frameF hC.tO (by rv_closeT) hpre_5 (by omega)).1
-  · exact (hC.tT.frameF hC.tO (by rv_closeT) hpre_5 (by omega)).2.1
-  · exact (hC.tT.frameF hC.tO (by rv_closeT) hpre_5 (by omega)).2.2
 
 end Rv64mc.Proof.Transcript.SumcheckRoundPolyT
