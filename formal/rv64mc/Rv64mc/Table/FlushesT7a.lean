@@ -4,14 +4,15 @@
   The `Flushes` builders' second contracts at the image (`liftProg Gen.fns`), each stating where its result lies
   (`PairFootT.Grows`, what `tables` needs to copy every `Flushes` into its `Vec<Table>`'s buffer): `Flushes::pair`
   (`PairFootT`, from `FlushesT6e.pairForm`), `Flushes::state_derived` (`StateDerivedFootT`),
-  `Flushes::state_step` (`StateStepFootT`), `Flushes::counted` (`CountedFootT`). Left as hypotheses, environment
+  `Flushes::state_step` (`StateStepFootT`), `Flushes::counted` (`CountedFootT`), `Flushes::memory`
+  (`MemoryFootT`). Left as hypotheses, environment
   facts: `alloc`'s two (`RuntimeT.alloc`) and, from `state_derived` on, `clmul_low`'s constant (`FieldT.ClmulTable`,
   through `col`); from `counted` on, `concat`'s and `spec_extend`'s bounds' words in the static data
   (`DataRef.InData`).
 
   ## Main results
 
-  * `pairFoot`, `stateDerivedFoot`, `stateStepFoot`, `countedFoot`
+  * `pairFoot`, `stateDerivedFoot`, `stateStepFoot`, `countedFoot`, `memoryFoot`
 -/
 
 import Rv64mc.Table.FlushesT6g
@@ -19,6 +20,7 @@ import Rv64mc.Proof.Layout.PairFootT
 import Rv64mc.Proof.Layout.StateDerivedFootT
 import Rv64mc.Proof.Layout.StateStepFootT
 import Rv64mc.Proof.Layout.CountedFootT
+import Rv64mc.Proof.Layout.MemoryFootT
 
 namespace Rv64mc.Table.FlushesT7a
 
@@ -61,6 +63,18 @@ theorem countedFoot (hd : FieldT.ClmulTable env)
     (by decide) (by decide) (by decide) (FormT6e.concatForm env hnext hend hdc hds) (FormT6e.colAl env hnext hend hd)
     (pairFoot env hnext hend)
 
+/-- **`Flushes::memory` at the image** (function 197), with where its result lies. -/
+theorem memoryFoot (hd : FieldT.ClmulTable env)
+    (hdc : DataRef.InData env [(Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.link.d_c8_d6dfd6bc,
+      Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.d_c8_d6dfd6bc_words)])
+    (hds : DataRef.InData env
+      [(Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.link.d_c8_51ab739d,
+        Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.d_c8_51ab739d_words)]) :
+    MemoryFootT.SpecF env (liftProg fns) Idx.Verifier.Layout.Flushes.Memory Needs.Verifier.Layout.Flushes.Memory :=
+  MemoryFootT.totalF env _ _ _ Verifier.Layout.Flushes.Memory.tmpl_eq Verifier.Layout.Flushes.Memory.wf
+    (by decide) (by decide) (by decide) (FormT6e.constantAl env hnext hend) (FormT6e.colAl env hnext hend hd)
+    (countedFoot env hnext hend hd hdc hds)
+
 end Rv64mc.Table.FlushesT7a
 
 /-- info: 'Rv64mc.Table.FlushesT7a.pairFoot' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -78,3 +92,7 @@ end Rv64mc.Table.FlushesT7a
 /-- info: 'Rv64mc.Table.FlushesT7a.countedFoot' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.FlushesT7a.countedFoot
+
+/-- info: 'Rv64mc.Table.FlushesT7a.memoryFoot' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FlushesT7a.memoryFoot
