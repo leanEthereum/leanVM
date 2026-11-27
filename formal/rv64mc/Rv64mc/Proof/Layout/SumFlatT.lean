@@ -17,7 +17,7 @@
 
   ## Main definitions
 
-  * `OptF`, `PreT`, `SpecT`, `Slots`, `Base`, `Kept`, `el`, `OptE`, `Elems`, `Regs`, `LInv`, `ch`, `pro`
+  * `OptF`, `PreT`, `SpecT`, `PreS`, `Slots`, `Base`, `Kept`, `el`, `OptE`, `Elems`, `Regs`, `LInv`, `ch`, `pro`, `fst`
 
   ## Main results
 
@@ -40,13 +40,13 @@ open Rv64mc.Proof.Layout.PlacementNextT (StackObj)
 open Rv64mc.Proof.Layout.StateDerivedT (get_ne top_sub fkeep)
 open Rv64mc.Proof.Runtime.CloneT (toNat_add_neg)
 open Rv64mc.Proof.Layout.MemoryIfT (APre APost Fresh40)
-open Rv64mc.Proof.Layout.FormRegT (FormR FreshR)
+open Rv64mc.Proof.Layout.FormRegT (FormR FreshR zeroR)
 open Rv64mc.Proof.Layout.SumArr3T (PostT OutT)
 open Rv64mc.Gen.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3 (Link tmpl)
 
 variable {env : Env}
 
-/-- The `i`-th `Option<Form>` of the array at `a + 24`: `None` (capacity `-1`) or a `Form`. -/
+/-- An `Option<Form>` at `e`: `None` (capacity `-1`) or a `Form`. -/
 def OptF (env : Env) (m : MachineState) (e : Word) : Prop :=
   m.getMem e = 18446744073709551615#64 ∨ FormT env m e
 
@@ -620,9 +620,6 @@ theorem after_cp {m m1 : MachineState} {top ret : Word} {regs R : Reg → Word}
       rw [BitVec.add_assoc]; rfl, show regs .x11 + 8#64 + BitVec.ofNat 64 (8 * 1) = regs .x11 + 16#64 from by
       rw [BitVec.add_assoc]; rfl] at w1
     exact w1
-/-- `FormR` of `Form::zero()`'s words. -/
-theorem zeroR {m : MachineState} : FormR env m 0#64 8#64 0#64 :=
-  ⟨.inl rfl, by decide, Nat.le_refl _, fun t ht => by simp at ht⟩
 
 set_option rv_sym.heap true in
 /-- **The sum over the flattened `Option<[Form; 3]>` is total**, with 224 bytes of stack beyond its callees'. -/
