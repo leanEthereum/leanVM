@@ -91,7 +91,8 @@ theorem LayW.keep {a bc lm : Word} {nh : Nat} (h : LayW env M a bc lm nh)
         have := (env.next M).isLt
         rw [toNat_add_ofNat (by omega)]; omega
     refine ⟨vecT_keep t1 hn fun b h1 h2 => hk b (by rw [e1] at h1 h2; omega),
-      (Layout.StateDerivedT.FlushesFormT.keep t2 hn hk fun b h1 h2 => hk b (by rw [hlo 24 (by omega)] at h1 h2; omega)).1,
+      (Layout.StateDerivedT.FlushesFormT.keep t2 hn hk fun b h1 h2 =>
+        hk b (by rw [hlo 24 (by omega)] at h1 h2; omega)).1,
       ?_⟩
     rw [hk _ (by rw [hlo 72 (by omega)]; omega)]; exact t3
   · simp only [vecLen, Layouts.Vec.len] at hHl ⊢

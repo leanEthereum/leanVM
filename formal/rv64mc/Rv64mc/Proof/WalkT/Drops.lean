@@ -102,4 +102,57 @@ theorem e236 (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (t
   rotate_right
   · exact g201 _ _ ⟨rfl, (hM.call_below slots (by omega) hlim esp hret1_14 keep1_1 hret1_16 hret1_15).1⟩
   exacts [d1.1, d1.2, d2, d4, d5, d6, d7, d8]
+/-- **The bus forms' drop** (labels 192 to 196): from `X192`, the drop glue of `Vec<Vec<Form>>` (69), then `X236`. -/
+theorem e192 (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    {need needD : Nat} (hnD : 1264 + needD ≤ need)
+    (hdv : Runtime.DropSliceT.DropSliceSpecT env 24 p L.dropGlueVecVecForm.idx needD) : E192 env p i need := by
+  intro Q ret top rest regs m hstop hstk hal hW h2 hC houts R M hI
+  have g236 : Goes env p i Q ret top rest regs m 472 X236 := houts (472, X236) (by simp)
+  have hlim : env.stackLimit.toNat + 1264 ≤ top.toNat := by omega
+  obtain ⟨⟨⟨hR, hM⟩, lm, hLay⟩, hBf⟩ := hI
+  have hR' : R .x2 = top + 18446744073709550352#64 := hR
+  clear hR houts
+  have hlay := env.layout
+  have htop := hW.top_le
+  have esp : (top + 18446744073709550352#64).toNat = top.toNat - 1264 := by tn
+  have ea : (top + 18446744073709550864#64).toNat = top.toNat - 752 := by tn
+  have hst : env.Static M := hM.2.2.1
+  have hnx : (env.next M).toNat ≤ env.heapEnd.toNat := hM.1.2.1
+  have hW' : Windows env (top + 18446744073709550352#64) M := (hW.after hM.2.1 hM.1.1).callee (by omega)
+  rv_introT hR'
+  rv_symT hp stop [472] with [hL, hlim] using [hdv]
+  rotate_right
+  · obtain ⟨hM1, hk1⟩ := hM.call_below slots (by omega) hlim esp hret1_14 keep1_1 hret1_16 hret1_15
+    refine g236 _ _ ⟨⟨rfl, hM1⟩, lm, hLay.keep hret1_14.1 (fun b hb => hret1_14.getMem_below_next hnx hb id)
+      (fun b h1 h2 => hk1 b (by omega)) (by omega)⟩
+  exact hBf
+
+/-- **The stack claims' drop** (labels 712 to 716): from `X712`, the drop glue of `Vec<(StackWeight, E)>` (68), then
+    `X192`. -/
+theorem e712 (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    {need needD : Nat} (hnD : 1264 + needD ≤ need)
+    (hdv : Runtime.DropT.DropSpecT env p L.dropGlueVecTStackWeightEE.idx needD) : E712 env p i need := by
+  intro Q ret top rest regs m hstop hstk hal hW h2 hC houts R M hI
+  have g192 : Goes env p i Q ret top rest regs m 384 X192 := houts (384, X192) (by simp)
+  have hlim : env.stackLimit.toNat + 1264 ≤ top.toNat := by omega
+  obtain ⟨⟨⟨hR, hM⟩, lm, hLay⟩, hBf⟩ := hI
+  have hR' : R .x2 = top + 18446744073709550352#64 := hR
+  clear hR houts
+  have hlay := env.layout
+  have htop := hW.top_le
+  have esp : (top + 18446744073709550352#64).toNat = top.toNat - 1264 := by tn
+  have ea : (top + 18446744073709550864#64).toNat = top.toNat - 752 := by tn
+  have hst : env.Static M := hM.2.2.1
+  have hnx : (env.next M).toNat ≤ env.heapEnd.toNat := hM.1.2.1
+  have hW' : Windows env (top + 18446744073709550352#64) M := (hW.after hM.2.1 hM.1.1).callee (by omega)
+  rv_introT hR'
+  rv_symT hp stop [384] with [hL, hlim] using [hdv]
+  obtain ⟨hM1, hk1⟩ := hM.call_below slots (by omega) hlim esp hret1_14 keep1_1 hret1_16 hret1_15
+  have k78 := hk1 (top + 18446744073709550472#64) (by tn)
+  have k80 := hk1 (top + 18446744073709550480#64) (by tn)
+  refine g192 _ _ ⟨⟨⟨rfl, hM1⟩, lm, hLay.keep hret1_14.1 (fun b hb => hret1_14.getMem_below_next hnx hb id)
+    (fun b h1 h2 => hk1 b (by omega)) (by omega)⟩, ?_⟩
+  rw [k78, k80]
+  exact hBf.mono hret1_14.1
+
 end Rv64mc.Proof.WalkT
