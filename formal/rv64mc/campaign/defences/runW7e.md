@@ -92,3 +92,66 @@ No warning from the new modules (the build fails on one); the `#guard_msgs` pins
 - **`retPart`'s `attribute [local irreducible] PostT`**: without it the executor's closer unfolds `PostT` at the return and runs out of heartbeats; `ret_post` proves `PostT` once and the closer uses it as a hypothesis.
 - **`PreT` of 216 at 215** (vacuity): the pointer bound `0x10000000 ≤ ptr` must be stated by 215's contract and proved from `main`.
 - **Executor gap** (reported, not fixed: `Tactic/` is not to be edited): `rv_symT` has no read-through, frame, `Static` or `NEXT` lemma for `setHalfword`, only its `code`; every halfword store here is handled by stopping after it and rewriting the memory (`setHalfword_aligned`, `setHalfword_eq`). Any later function with a `sh` (or `sw`) store will need the same, or a behaviour-preserving executor addition.
+
+# Batch 2
+
+Base: cf92c6c3f. Worktree `/home/devops/leanEthereum/leanVM-t5`, branch `formal/rv64mc-total-t5-1`. Commits listed at the end of this section.
+
+## D5. `block_members` (217): safety, with `group_by_word`'s postcondition
+
+- **What**: `Proof/Bytecode/BlockMembersPartsT.lean` (`PreT`, `SpecT`, `Mem`, `Common`, `LInv83`; `members_step`, `step_ok`, `retPart`, `loop83`), `Proof/Bytecode/BlockMembersSortT.lean` (`part46`, `LInv41`, `loop41`), `Proof/Bytecode/BlockMembersT.lean` (`saved7`, `saved7_ok`, `hdr_ok`, `total`); `Table/BytecodeT7e2.blockMembers` (open: `env`).
+  - `PreT` is `GroupByWordT.PreT`'s body (slot `SretPre`, in a window, 8-aligned; block `BufT … 8`); the post is `GroupByWordT.PostT` itself (`MembersVecT` of the result, its buffer fresh unless capacity 0); `Out := SretVecOut`, `Stop := AbortStop`.
+  - Program counters are template positions (label `k` at `2 k`): cuts at 82 (label 41, the order's index loop, `LInv41`, measure: indices left), 92 (label 46, `part46`: `counting_sort`, the size check, `alloc`), 166 (label 83, the placing loop, `LInv83`, measure: items left) and 206 (label 103, the return).
+  - Memory between parts: `SavedT.MemOk` with the seven saved slots (`Mem`), the parts' frame facts all from `MemOk.call_at`, `call_below`, `fresh`, `slot`.
+- **Why**: the same representation and post as `group_by_word` (D2), so `Bytecode::new` reads one predicate for each block whichever function made it. `mem::take` leaves capacity 0, pointer 2, length 0 in the group (`ElemT.empty`); the copy is `ElemT` with the group's three words read before the take (`members_step`). The groups (`B`), the sorted order (`O`) and the result (`P`) lie one after another below `NEXT` (`LInv83`: `B + 32 N ≤ O`, `O + 8 N ≤ P`, `P + 32 N ≤ NEXT`), from the allocation order (`group_by_word` fresh, then `counting_sort`'s `Fresh`, then `alloc`), which is all a pass's seven stores need to keep the other groups and the elements already placed.
+- **Claims**:
+  1. `PreT` holds at the one call site: `python3 campaign/scripts/sites2.py blockMembers` -> `Verifier/Bytecode/Bytecode/New 103` only, `x10 := sp + 0x20` (the frame), `x11 := x18`, `x12` set before the preceding `alloc` call; the chunk's `BufT` is 215's to give (new obligation in the ledger; see D6 for whether it is discharged).
+  2. Callee preconditions, all discharged in the proof: `group_by_word` (`PreT` from the entry's; closed by the executor), `alloc` (`(N <<< 3).toNat < 2^63` and `(N <<< 5)` from `cap * 32 < 2^63`), `Vec<usize>::reserve` (`ReservePre`, `VecT` of the order's header `(C, P, 0)`, `hdr_ok`), `counting_sort::<usize, …>` (`CountingSortUsizeT.PreT`, closed by the executor from `part46`'s hypotheses: `BufT` of the order (the `alloc`'d block or none), of the groups (fresh or none) and `1 ≤ block.len() + 1 < 2^59` from `hblk : block.len() < 2^58`, which the block's `BufT` gives), `panic_bounds_check` and `handle_error` (`Aborts`). The two former obligations of 217 (rows' text at "Obligations") are struck with this.
+  3. The loops' measures decrease: `loop41` and `loop83` by `Total.loop` on the indices or items left, `k ≠ 0` derived from the back edge's branch (`x14 - 8 ≠ 0`, `N ≠ x13 + 1`), the exit giving `k = 0`.
+  4. Impossible paths are refuted, not assumed away: the size `N << 5 = 0` with `N ≠ 0` (`part46`, from `N * 32 < 2^63`), and the `x9 = 0` branch taken on a path where `x9 ≠ 0` (entry, both directions).
+  5. No `maxHeartbeats` raised, no linter option changed; no existing statement changed (`git diff cf92c6c3f --stat`: four new files, `README.md`, `notes/total-status.md`).
+- **Evidence**: `campaign/scripts/lean-slot.sh --timeout 3600 lake build Rv64mc.Proof.Bytecode.BlockMembersPartsT Rv64mc.Proof.Bytecode.BlockMembersSortT Rv64mc.Proof.Bytecode.BlockMembersT Rv64mc.Table.BytecodeT7e2` -> `Built … BlockMembersPartsT (18s)`, `BlockMembersSortT (5.2s)`, `BlockMembersT (10s)`, `Table.BytecodeT7e2 (1.3s)`, `Build completed successfully (5202 jobs).` Axioms of `BlockMembersT.total` and `BytecodeT7e2.blockMembers`: `[propext, Classical.choice, Quot.sound]` (`#guard_msgs`). Grep for `sorry|admit|native_decide|bv_decide|implemented_by|^axiom` over the new files: empty; lines at most 120 characters (Python count).
+- **Who uses which conjunct of the post**: `Bytecode::new` (215), its only caller: `MembersVecT` of each block (what 161 reads, D2) and the freshness of the buffer (so that the next block's call, whose frame keeps memory below `NEXT` at the call, keeps this block's header words and elements). `Out = SretVecOut` lets 215 keep everything else of its frame and every earlier block across the call.
+
+## D6. A `Bytecode`'s blocks and the bridge to 161: `Proof/Bytecode/BlocksReprT.lean`
+
+- **What**: `BlocksT env m a n` (the `n` headers `24` bytes apart from `a`, each `MembersVecT`), `After m a n K` (each block's elements, unless its capacity is `0`, at or after the `K`-th header's end), `BlocksT.keep`, `BlocksT.keep_after` (kept by a memory that agrees on the `n` headers and on `[a + 24 K, NEXT)`), `MembersVecT.move` (a block header copied from `s` to `d`, its elements kept), `blocksW_of`.
+- **Why**: `Bytecode::new`'s post and 161's pre (`EvaluateT.PreT`: `VecT … 24` of the blocks and `ESumBlocksT.BlocksW … 0 n`) meet here. `ESumBlocksT` is not on this branch (it was merged after `cf92c6c3f`), so `blocksW_of` states `BlocksW`'s body verbatim (copied from the coordinator's checkout, `Rv64mc/Proof/Field/ESumBlocksT.lean` lines 44 to 53); after the merge, `BlocksW env m top a 0 n` follows by `blocksW_of h hnx` up to unfolding the definition. Rejected: importing a file from the other branch (not possible without a merge, which the brief forbids).
+- **Claims**:
+  1. `blocksW_of` needs only `BlocksT` and `NEXT ≤ heapEnd` (the T3 review's note): ownership of each block's elements is `Owned`'s first disjunct (`ptr + 32 len ≤ NEXT`, from `BufT`'s `Live` and `len ≤ cap`), whatever `top` is.
+  2. `BlocksT.keep_after` and `MembersVecT.move` are what `Bytecode::new`'s blocks loop needs (D7): across `block_members` (its frame keeps memory below `NEXT` at the call outside the slot) and across the three header stores into the blocks' buffer (outside the earlier headers, below `a + 24 K`, where `After` puts no element).
+- **Evidence**: `lake build Rv64mc.Proof.Bytecode.BlocksReprT Rv64mc.Proof.Bytecode.BytecodeNewPartsT` -> `Build completed successfully (4685 jobs).`
+
+## D7. `Bytecode::new` (215): contract and tail proved, not total
+
+- **What**: `Proof/Bytecode/BytecodeNewPartsT.lean`: `PreT env ws` (the result's `64` bytes a caller's, in a window, 8-aligned; `SliceArgs WordsAt m a1 a2 ws`, `Live`, from `0x10000000`, 8-aligned), `PostT` (the first word `-1`, the error's niche, or `VecT … 24` of the blocks, `BlocksT` of them, the buffer fresh unless empty), `SpecT := ∀ ws, HoldsT … (PreT env ws) PostT (SretOut 64) AbortStop` (the shape of 216's `specT`, whose `ws` it passes on), `Mem` (nine saved slots), `Common`, and `tail` (from instruction 238, label 119: `memcpy` of the IV into `sret + 0x20`, the four header stores, the return, `PostT`'s right disjunct from `BlocksT` and `After` at `K` blocks). No `Table` theorem: `total` is not proved.
+- **Pre at the call site** (`sites2.py new`: `Main 27`, `main` passes `input.words(n)`): `main` (track T6) owes the slice's `WordsAt`/`Live` (216's own `Pre`) and its position (`INPUT = 0x10000000`, 8-aligned), and the result's 64 bytes in its frame. Recorded in the existing 216 obligation and the new 217 one.
+- **Not done, and the plan** (budget: stopped with context left for the defence):
+  - The blocks' loop, from instruction 228 (label 114), measure `k` (blocks left minus one): invariant `Common`, `x21 = K = (len + 0x3fff) >> 14`, `x19 = Bk` (fresh, `24 K` bytes, aligned), `x18 = i`, `x20 = Bk + 24 i`, `x11 = slice + 8 * 0x4000 * i`, `x22 = len - 0x4000 i` with `0x4000 k < x22 ≤ 0x4000 (k + 1)`, `BlocksT M Bk i`, `After M Bk i K`. A pass: the chunk `min(x22, 0x4000)` (its `BufT` from the slice's `Live`), `block_members` at `sp + 0x20` (`MemOk.call_at` with `SretVecOut`, below the slots), the three loads and stores into `Bk + 24 i` (`MemOk.fresh`), `BlocksT.keep_after` twice for the earlier blocks and `MembersVecT.move` for block `i`, its `After` from `GroupByWordT.PostT`'s freshness (`NEXT` at the call at least `Bk + 24 K`). The exit `x22 - c = 0` gives `i + 1 = K`, then `tail`.
+  - The entry, to instruction 228 or 238 (the error path returns through label 128): `is_valid_encoding_of_a_leanisa_program` with `(IsValidEncodingT.total …) ws` (its `PreT` from `PreT env ws` through the prologue's stack stores, `WordsAt.keep`); the preimage `Vec<u8>` (`alloc(9 + 8 len)`, `Vec<u8>::reserve`, `ReserveSpecT env 1 1`, a no-op as in `block_members`' order), nine byte stores of `TAG` into the fresh block (the executor's `setByte` support is used by `InputDigestT`), `memcpy` of the words to `P + 9` (`CopyPreT`: the destination fresh, the source the slice), `keccak_hash` into `sp + 0` (`HashPreT`: the digest slot in the frame, `OffStack`; the preimage fresh), then `alloc(24 K)` and the loop's first state. Impossible paths to refute: `K = 0` with `len ≠ 0` and the converse (from `len < 2 ^ 28`, the slice's `Live`).
+  - `Table` theorem then: `BytecodeT7e2.bytecodeNew` over `IsValidEncodingT` (`BytecodeT7e.isValidEncoding`), `AllocT.reserveU8`, `CopyUseT.memcpy`, `HashT.keccakHashT` (its keccak tables an environment fact, already in the legend), `blockMembers`, `RuntimeT.alloc`, `handleError`.
+
+## Evidence of the build (batch 2)
+
+`campaign/scripts/lean-slot.sh --timeout 3600 lake build Rv64mc.Proof.Bytecode.BlockMembersPartsT Rv64mc.Proof.Bytecode.BlockMembersSortT Rv64mc.Proof.Bytecode.BlockMembersT Rv64mc.Table.BytecodeT7e2 Rv64mc.Proof.Bytecode.BlocksReprT Rv64mc.Proof.Bytecode.BytecodeNewPartsT`: see the final run below. No warning from the new modules (one fails the build). No raised `maxHeartbeats`, no linter option. Forbidden tokens: none in the six new files. Lines at most 120 characters.
+
+## Ledger (batch 2)
+
+- Row 217 `yes` (`Proof/Bytecode/BlockMembersT, BlockMembersSortT, BlockMembersPartsT`, `BytecodeT7e2.blockMembers`, open `env`); its two obligations (on 219 and 218) struck as discharged.
+- New obligation: `Bytecode::new` (215) calling `block_members` (217) at step 103 (`cg.json`: 215 is 217's only caller), with what `BytecodeNewPartsT.SpecT` states for 215.
+- Row 215 stays `no`.
+
+## Where to look hardest (batch 2)
+
+- **`members_step`** (`BlockMembersPartsT`): the copy of group `x` into the result's element `j` reads the group's words from `M` (before the take), and the take's three words are read back from `X`; every other group and element is kept by `rd`, whose seven inequalities come from `B + 32 N ≤ O ≤ P` and the 32-byte strides.
+- **`part46`'s executor-closed `counting_sort` precondition**: the closer proved `CountingSortUsizeT.PreT` from `hBf` (a disjunction) and `hO`; the groups' `BufT` with `N = 0` is the left disjunct.
+- **Impossible branches** in `total` and `part46` are closed by `absurd` on the two branch outcomes or by arithmetic, not by assumption.
+- **`blocksW_of`'s statement** must stay `BlocksW`'s body: if `ESumBlocksT.BlocksW` changed after `cf92c6c3f`'s sibling merge, the one-line bridge after the merge will show it.
+
+## Commits (batch 2)
+
+- 135f749bb `feat(formal): block_members total over group_by_word's representation (BlockMembersT)`
+- bda7b7964 `feat(formal): a Bytecode's blocks (BlocksReprT) and Bytecode::new's contract and tail (BytecodeNewPartsT)`
+- 8a257118d `docs(formal): batch 2 ledger and README for BlocksReprT and BytecodeNewPartsT`
+
+Final build: `lake build` of the six new modules -> `Build completed successfully (5220 jobs).` Head: 8a257118d.
