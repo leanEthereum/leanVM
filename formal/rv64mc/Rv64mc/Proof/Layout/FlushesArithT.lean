@@ -102,7 +102,7 @@ local macro "rdS" : tactic => `(tactic| (unfold cpB; (repeat (rw [get_ne (by ome
 
 /-- A `Form` whose terms lie from `B + 120` on. -/
 def TAbove (M : MachineState) (a : Word) (B : Word) : Prop :=
-  (vecLen M a).toNat = 0 ∨ B.toNat + 120 ≤ (vecPtr M a).toNat
+  (vecCap M a).toNat = 0 ∨ B.toNat + 120 ≤ (vecPtr M a).toNat
 
 /-- **The operands' stores**: `Base` kept, and `bytecode`'s precondition, the vector at `top - 328` of the five
     `Form`s (`B`'s own and the four whose words are stored), each with its terms from `B + 120` on. -/
@@ -163,8 +163,9 @@ theorem cpB_ok {ret top B v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 : Word} {regs : 
       x.toNat < (vecPtr M a).toNat + 40 * (vecLen M a).toNat →
       (cpB M top B v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11).getMem x = M.getMem x := fun a G hT x l1 l2 => by
     have fa := G.foot
+    have hlc := G.1.2.2
     rcases hT with h | h
-    · rw [h] at l2; omega
+    · rw [h] at hlc; omega
     · rcases fa with h0 | ⟨-, h2, -⟩
       · rw [h0] at l2; omega
       exact rd x (.inr (by omega)) ⟨by omega, by omega, by omega⟩
@@ -197,7 +198,7 @@ theorem cpB_ok {ret top B v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 : Word} {regs : 
   · rw [hl, Runtime.VecHdrT.vecCap_eq, hcap]
   · rw [show (5#64 : Word).toNat = 5 from rfl] at hj
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4) with rfl | rfl | rfl | rfl | rfl
-    · simp only [Nat.mul_zero, BitVec.ofNat_eq_ofNat, BitVec.add_zero]
+    · simp only [Nat.mul_zero, BitVec.add_zero]
       refine FormReprT.FormT.keep G0 hle (fun x l1 l2 => rd x (.inl (by omega)) ⟨by omega, by omega, by omega⟩) (hb B G0 T0)
     · show FormT env _ (B + 24#64)
       exact mv _ _ 24 G1 T1 b24 (by omega) (by omega) (by rw [← e0]; rdS)
@@ -215,6 +216,132 @@ theorem cpB_ok {ret top B v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 : Word} {regs : 
       exact mv _ _ 96 G4 T4 b96 (by omega) (by omega) (by rw [← e9]; rdS)
         (by rw [e8 96#64 104#64 rfl, StateDerivedT.add_add (d := 18446744073709551320#64) rfl, ← e10]; rdS)
         (by rw [StateDerivedT.add_add (t := B) (c := 96#64) (d := 112#64) rfl, StateDerivedT.add_add (d := 18446744073709551328#64) rfl, ← e11]; rdS)
+
+/-- **A heap `Form` kept by a call** from `t` that writes nothing of the caller's below `t`'s stack. -/
+theorem heap_keep {t a : Word} {out : Word → Prop} {M M' : MachineState} (hf : env.Frame t out M M')
+    (G : FormT env M a) (ha : a.toNat + 24 ≤ (env.next M).toNat) (hlo : env.stackLimit.toNat ≤ t.toNat)
+    (ho : ∀ x, out x → env.stackLimit.toNat ≤ x.toNat) :
+    FormT env M' a ∧ vecPtr M' a = vecPtr M a ∧ vecCap M' a = vecCap M a := by
+  have hlay := env.layout
+  have hnM := hf.2.1
+  have hn := hf.1
+  have fb := G.foot
+  have k : ∀ x : Word, x.toNat < (env.next M).toNat → M'.getMem x = M.getMem x := fun x hx =>
+    fkeep hf (.inl (by omega)) (.inl hx) (fun e => by rw [e] at hx; omega) fun h => by have := ho x h; omega
+  refine ⟨FormReprT.FormT.keep G hn (fun x l1 l2 => k x (by omega)) fun x l1 l2 => k x (by
+    rcases fb with h | ⟨-, h, -⟩ <;> omega), ?_, ?_⟩
+  · rw [Runtime.VecHdrT.vecPtr_eq, Runtime.VecHdrT.vecPtr_eq]; exact k _ (by rw [toNat_add_ofNat (by omega)]; omega)
+  · rw [Runtime.VecHdrT.vecCap_eq, Runtime.VecHdrT.vecCap_eq]; exact k _ (by omega)
+
+theorem termOut_stack {R : Reg → Word} {M : MachineState} {x c : Word} (hx : Spec.Layout.Term.Out R M x)
+    (r : R .x10 = c) (hc : env.stackLimit.toNat ≤ c.toNat) : env.stackLimit.toNat ≤ x.toNat := by
+  unfold Spec.Layout.Term.Out InRange at hx; rw [r] at hx; omega
+
+theorem termOut_in {R : Reg → Word} {M : MachineState} {x c : Word} (hx : Spec.Layout.Term.Out R M x)
+    (r : R .x10 = c) : c.toNat ≤ x.toNat ∧ x.toNat < c.toNat + 24 := by
+  unfold Spec.Layout.Term.Out InRange at hx; rw [r] at hx; simp only [Layouts.Form.byteSize] at hx; omega
+
+/-- **`Base` after `bytecode`**, from its postcondition. -/
+theorem b_post {ret top : Word} {regs R r : Reg → Word} {m M m' : MachineState} (hB : Base env ret top regs m M)
+    (hW : Windows env top m) (hlim : env.stackLimit.toNat + 384 ≤ top.toNat)
+    (hf : env.Frame (top + 18446744073709551232#64) (PairT.OutT R M) M m') (hc : m'.code = M.code)
+    (hs : env.Static m') (hP : BPost env R M r m') (r10 : R .x10 = self top) : Base env ret top regs m m' := by
+  unfold BPost BytecodeT.PostT at hP
+  obtain ⟨⟨hF, -⟩, hG⟩ := hP
+  rw [r10] at hF hG
+  exact base_flush hB hW hlim hf hc hs r10 hF hG
+
+/-- **After the two `constant`s** (`top - 64`, `top - 304`): the operands' stores give `Base` and `bytecode`'s
+    precondition. -/
+theorem bc_fin {ret top B : Word} {regs R1 R2 : Reg → Word} {m M m1 m2 : MachineState}
+    {f1 f2 : LeanVM.Protocol.Verifier.Form}
+    (hB : Base env ret top regs m M) (hW : Windows env top m) (hlim : env.stackLimit.toNat + 384 ≤ top.toNat)
+    (h16 : top.toNat % 16 = 0) (hB8 : B.toNat % 8 = 0) (hBlo : (env.next m).toNat ≤ B.toNat)
+    (hBhi : B.toNat + 120 ≤ (env.next M).toNat) (hFB : ∀ x, FlushesMoveT.FFoot M (self top) x → x.toNat < B.toNat)
+    (G2 : FormT env M B) (F2 : Fresh40 M B (B.toNat + 120) (env.next M).toNat)
+    (G3 : FormT env M (top + 18446744073709551504#64))
+    (F3 : Fresh40 M (top + 18446744073709551504#64) (B.toNat + 120) (env.next M).toNat)
+    (G4 : FormT env M (top + 18446744073709551528#64))
+    (F4 : Fresh40 M (top + 18446744073709551528#64) (B.toNat + 120) (env.next M).toNat)
+    (hret1_14 : env.Frame (top + 18446744073709551232#64) (Spec.Layout.Term.Out R1 M) M m1)
+    (hret1_19 : m1.code = M.code) (hret1_15 : env.Static m1)
+    (hret1_16 : FormIn (env.next M) (env.next m1) m1 (top + 18446744073709551552#64) f1)
+    (a1 : TermAlT.FormAl m1 (top + 18446744073709551552#64)) (r1 : R1 .x10 = top + 18446744073709551552#64)
+    (hret2_14 : env.Frame (top + 18446744073709551232#64) (Spec.Layout.Term.Out R2 m1) m1 m2)
+    (hret2_19 : m2.code = m1.code) (hret2_15 : env.Static m2)
+    (hret2_16 : FormIn (env.next m1) (env.next m2) m2 (top + 18446744073709551312#64) f2)
+    (a2 : TermAlT.FormAl m2 (top + 18446744073709551312#64)) (r2' : R2 .x10 = top + 18446744073709551312#64) :
+    Base env ret top regs m (cpB m2 top B (M.getMem (top + 18446744073709551504#64))
+      (M.getMem (top + 18446744073709551512#64)) (M.getMem (top + 18446744073709551520#64))
+      (M.getMem (top + 18446744073709551528#64)) (M.getMem (top + 18446744073709551536#64))
+      (M.getMem (top + 18446744073709551544#64)) (m1.getMem (top + 18446744073709551552#64))
+      (m1.getMem (top + 18446744073709551560#64)) (m1.getMem (top + 18446744073709551568#64))
+      (m2.getMem (top + 18446744073709551312#64)) (m2.getMem (top + 18446744073709551320#64))
+      (m2.getMem (top + 18446744073709551328#64))) ∧
+    ∀ R : Reg → Word, R .x2 = top + 18446744073709551232#64 → R .x10 = self top →
+      R .x13 = top + 18446744073709551288#64 → BPre env R (cpB m2 top B (M.getMem (top + 18446744073709551504#64))
+      (M.getMem (top + 18446744073709551512#64)) (M.getMem (top + 18446744073709551520#64))
+      (M.getMem (top + 18446744073709551528#64)) (M.getMem (top + 18446744073709551536#64))
+      (M.getMem (top + 18446744073709551544#64)) (m1.getMem (top + 18446744073709551552#64))
+      (m1.getMem (top + 18446744073709551560#64)) (m1.getMem (top + 18446744073709551568#64))
+      (m2.getMem (top + 18446744073709551312#64)) (m2.getMem (top + 18446744073709551320#64))
+      (m2.getMem (top + 18446744073709551328#64))) := by
+  have hlay := env.layout
+  have htl := hW.top_le
+  have t64 := top_sub (top := top) (c := 18446744073709551552#64) (k := 64) rfl (by omega)
+  have t304 := top_sub (top := top) (c := 18446744073709551312#64) (k := 304) rfl (by omega)
+  have t112 := top_sub (top := top) (c := 18446744073709551504#64) (k := 112) rfl (by omega)
+  have t88 := top_sub (top := top) (c := 18446744073709551528#64) (k := 88) rfl (by omega)
+  have t384 := top_sub (top := top) (c := 18446744073709551232#64) (k := 384) rfl (by omega)
+  obtain ⟨hB1, C1, FC1, sub1, keep1⟩ := col_ok (k := 64) hB hW hlim h16 (top_sub rfl (by omega)) (by omega)
+    (by omega) (by omega) hret1_14 hret1_19 hret1_15 rfl hret1_16 a1 r1
+  obtain ⟨hB2, C2, FC2, sub2, keep2⟩ := col_ok (k := 304) hB1 hW hlim h16 (top_sub rfl (by omega)) (by omega)
+    (by omega) (by omega) hret2_14 hret2_19 hret2_15 rfl hret2_16 a2 r2'
+  have n1 := hret1_14.1
+  have n2 := hret2_14.1
+  have ab : ∀ (X : MachineState) (a : Word) (lo : Nat), Fresh40 X a lo (env.next X).toNat → B.toNat + 120 ≤ lo →
+      TAbove X a B := fun X a lo h hl => h.imp id fun h => by omega
+  have ab' : ∀ (X Y : MachineState) (a : Word), TAbove X a B → vecPtr Y a = vecPtr X a → vecCap Y a = vecCap X a →
+      TAbove Y a B := fun X Y a h e1 e2 => by unfold TAbove; rw [e1, e2]; exact h
+  obtain ⟨G3a, p3a, c3a⟩ := keep1 (top + 18446744073709551504#64) (by omega) (.inl (by omega)) (by omega) G3
+  obtain ⟨G3b, p3b, c3b⟩ := keep2 (top + 18446744073709551504#64) (by omega) (.inr (by omega)) (by omega) G3a
+  obtain ⟨G4a, p4a, c4a⟩ := keep1 (top + 18446744073709551528#64) (by omega) (.inl (by omega)) (by omega) G4
+  obtain ⟨G4b, p4b, c4b⟩ := keep2 (top + 18446744073709551528#64) (by omega) (.inr (by omega)) (by omega) G4a
+  obtain ⟨C1b, pC, cC⟩ := keep2 (top + 18446744073709551552#64) (by omega) (.inr (by omega)) (by omega) C1
+  obtain ⟨G2a, p2a, c2a⟩ := heap_keep hret1_14 G2 (by have := G2.1.1; omega) (by omega)
+    fun x hx => termOut_stack (c := top + 18446744073709551552#64) hx r1 (by omega)
+  obtain ⟨G2b, p2b, c2b⟩ := heap_keep hret2_14 G2a (by have := G2.1.1; omega) (by omega)
+    fun x hx => termOut_stack (c := top + 18446744073709551312#64) hx r2' (by omega)
+  have r1 : ∀ x : Word, top.toNat - 384 ≤ x.toNat → x.toNat + 40 < top.toNat →
+      ¬ (top.toNat - 64 ≤ x.toNat ∧ x.toNat < top.toNat - 40) → m1.getMem x = M.getMem x := fun x h1 h2 h3 =>
+    fkeep hret1_14 (.inr (by omega)) (.inr (by have := hret1_14.2.1; omega))
+      (fun e => by have := congrArg BitVec.toNat e; omega) fun ho => by
+        have := termOut_in (c := top + 18446744073709551552#64) ho r1; omega
+  have r2 : ∀ x : Word, top.toNat - 384 ≤ x.toNat → x.toNat + 40 < top.toNat →
+      ¬ (top.toNat - 304 ≤ x.toNat ∧ x.toNat < top.toNat - 280) → m2.getMem x = m1.getMem x := fun x h1 h2 h3 =>
+    fkeep hret2_14 (.inr (by omega)) (.inr (by have := hret2_14.2.1; omega))
+      (fun e => by have := congrArg BitVec.toNat e; omega) fun ho => by
+        have := termOut_in (c := top + 18446744073709551312#64) ho r2'; omega
+  have u104 := top_sub (top := top) (c := 18446744073709551512#64) (k := 104) rfl (by omega)
+  have u96 := top_sub (top := top) (c := 18446744073709551520#64) (k := 96) rfl (by omega)
+  have u80 := top_sub (top := top) (c := 18446744073709551536#64) (k := 80) rfl (by omega)
+  have u72 := top_sub (top := top) (c := 18446744073709551544#64) (k := 72) rfl (by omega)
+  have u56 := top_sub (top := top) (c := 18446744073709551560#64) (k := 56) rfl (by omega)
+  have u48 := top_sub (top := top) (c := 18446744073709551568#64) (k := 48) rfl (by omega)
+  have e : ∀ x : Word, top.toNat - 120 ≤ x.toNat → x.toNat + 64 < top.toNat → M.getMem x = m2.getMem x :=
+    fun x h1 h2 => ((r2 x (by omega) (by omega) (by omega)).trans (r1 x (by omega) (by omega) (by omega))).symm
+  have e' : ∀ x : Word, top.toNat - 64 ≤ x.toNat → x.toNat + 40 < top.toNat → m1.getMem x = m2.getMem x :=
+    fun x h1 h2 => (r2 x (by omega) (by omega) (by omega)).symm
+  have T0 := ab' _ _ _ (ab' _ _ _ (ab M B _ F2 (Nat.le_refl _)) p2a c2a) p2b c2b
+  have T1 := ab' _ _ _ (ab' _ _ _ (ab M _ _ F3 (Nat.le_refl _)) p3a c3a) p3b c3b
+  have T2 := ab' _ _ _ (ab' _ _ _ (ab M _ _ F4 (Nat.le_refl _)) p4a c4a) p4b c4b
+  have T3 := ab' _ _ _ (ab m1 _ _ FC1 hBhi) pC cC
+  have T4 := ab m2 _ _ FC2 (by omega)
+  have CB := cpB_ok hB2 hW hlim h16 hB8 hBlo (by omega) (fun x hx => hFB x (sub1 x (sub2 x hx))) G2b T0 G3b T1
+    G4b T2 C1b T3 C2 T4 (e _ (by omega) (by omega)) (e _ (by omega) (by omega)) (e _ (by omega) (by omega))
+    (e _ (by omega) (by omega)) (e _ (by omega) (by omega)) (e _ (by omega) (by omega))
+    (e' _ (by omega) (by omega)) (e' _ (by omega) (by omega)) (e' _ (by omega) (by omega)) rfl rfl rfl
+  exact CB
 
 section Body
 
@@ -284,6 +411,7 @@ theorem bc_ok {needB : Nat} (hnK : 384 + Constant.need ≤ need) (hnB : 384 + ne
       Fresh40 M (top + 18446744073709551528#64) (B.toNat + 120) (env.next M).toNat →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 76, ret, top⟩ :: rest, R, M⟩ := by
   intro R M B hR h9 h18 h19 hB hB8 hBlo hBhi hFB G2 F2 G3 F3 G4 F4
+  subst h19
   have hc0 := hB.1.2.1
   have hn0 := hB.1.1.1
   have hs0 := hB.1.2.2.1
@@ -294,7 +422,13 @@ theorem bc_ok {needB : Nat} (hnK : 384 + Constant.need ≤ need) (hnB : 384 + ne
   clear hB hFB G2 F2 G3 F3 G4 F4
   rv_introT hR
   rv_symT hp stop [164] with [hL, hlim] using [hconst (Model.ofLimbsW (0#64, 0#64)), hbc]
-  all_goals (trace_state; sorry)
+  all_goals
+    obtain ⟨hB, hFB, G2, F2, G3, F3, G4, F4⟩ := hX.down
+    have CB := bc_fin hB hW hlim h16 hB8 hBlo hBhi hFB G2 F2 G3 F3 G4 F4 hret1_14 hret1_19 hret1_15 hret1_16
+      ⟨hret1_17, hret1_18⟩ rfl hret2_14 hret2_19 hret2_15 hret2_16 ⟨hret2_17, hret2_18⟩ rfl
+  · exact CB.2 _ rfl rfl rfl
+  · exact hnext _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h9
+      (b_post CB.1 hW hlim hret3_14 hret3_17 hret3_15 hret3_16 rfl)
 
 end Body
 
