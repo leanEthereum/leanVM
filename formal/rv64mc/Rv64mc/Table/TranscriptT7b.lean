@@ -9,7 +9,7 @@
 
   ## Main results
 
-  * `sumcheckRoundPoly`, `sumcheck`
+  * `eSumCopiedSafe`, `sumcheckRoundPoly`, `sumcheck`
 -/
 
 import Rv64mc.Table.TranscriptT4
@@ -28,6 +28,13 @@ variable (env : Env) (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.
   (hend : env.heapEnd = 0x78000000#64)
 include hnext hend
 
+omit hnext hend in
+/-- **`E::sum` over a copied slice at the image**, its second contract (`ESumCopiedSafeT`). -/
+theorem eSumCopiedSafe :
+    Field.ESumCopiedSafeT.SafeT env (liftProg fns) Idx.Verifier.Field.E.SumCopiedIterE
+      Needs.Verifier.Field.E.SumCopiedIterE :=
+  Field.ESumCopiedSafeT.safe env _ _ _ Verifier.Field.E.SumCopiedIterE.tmpl_eq _ (FieldT.eSumCopied env)
+
 /-- **`Transcript::sumcheck_round_poly` at the image.** -/
 theorem sumcheckRoundPoly (hd : HashT.KeccakTables env) (hc : FieldT.ClmulTable env) :
     SumcheckRoundPolyT.specT env (liftProg fns) Idx.Verifier.Transcript.Transcript.SumcheckRoundPoly
@@ -36,7 +43,7 @@ theorem sumcheckRoundPoly (hd : HashT.KeccakTables env) (hc : FieldT.ClmulTable 
     Verifier.Transcript.Transcript.SumcheckRoundPoly.wf (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (TranscriptT4.nextScalars env hd hnext hend) (TranscriptT3.nextScalar env hd)
     (RuntimeT.alloc env hnext hend)
-    (Field.ESumCopiedSafeT.safe env _ _ _ Verifier.Field.E.SumCopiedIterE.tmpl_eq _ (FieldT.eSumCopied env))
+    (eSumCopiedSafe env)
     (FieldT.eMul env hc) (VecT6c.concatVecE env hnext hend) (TranscriptT.grindingBits env)
     (TranscriptT3.grindCheck env hd)
 
@@ -48,6 +55,10 @@ theorem sumcheck (hd : HashT.KeccakTables env) (hc : FieldT.ClmulTable env) :
     (TranscriptT3.sample env hd) (MultilinearT6e.polyEvalOwn env hc)
 
 end Rv64mc.Table.TranscriptT7b
+
+/-- info: 'Rv64mc.Table.TranscriptT7b.eSumCopiedSafe' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.TranscriptT7b.eSumCopiedSafe
 
 /-- info: 'Rv64mc.Table.TranscriptT7b.sumcheckRoundPoly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
