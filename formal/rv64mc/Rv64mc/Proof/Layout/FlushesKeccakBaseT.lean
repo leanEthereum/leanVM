@@ -5,19 +5,20 @@
   (`sret` a caller's 48-byte frame object, aligned; it writes `sret`); `PostT` is a `Flushes` of `Form`s at `sret`,
   all that `tables` needs of 187's result (it calls 187 before allocating its buffer).
 
-  The `Flushes` the body builds at `self = top - 0x4b0` is carried by `KInv a N M`: a `Flushes` of `Form`s whose
+  The `Flushes` the body builds at `self = top - 0x4b0` is carried by `KInv m a N M`: a `Flushes` of `Form`s whose
   footprint lies below `N`, `N` at most `NEXT`. Unlike `FlushesBuildT.FInv` it asks nothing of a step but its
-  `FlushesFormT` (`KInv.step`, with `N` moved to `NEXT`), since `memory_if` has no footprint contract; it is kept by a
-  memory agreeing on the 48 bytes and below `N` (`KInv.keep`). The saved words are `SavedT.MemOk` over the thirteen
-  slots `cs`.
+  `FlushesFormT` and its buffers kept or fresh (`KInv.step`, with `N` moved to `NEXT`), since `memory_if` has no
+  footprint contract; it is kept by a memory agreeing on the 48 bytes and below `N` (`KInv.keep`). Its buffers allocated
+  since the entry (`Lo`) make a step's writes into their spare slots fresh (`KInv.slot`). The saved words are
+  `SavedT.MemOk` over the thirteen slots `cs`.
 
   ## Main definitions
 
-  * `PostT`, `SpecT`, `cs`, `KInv`, `ent`
+  * `PostT`, `SpecT`, `cs`, `vs`, `Lo`, `KInv`, `sav`, `dfl`, `ent`
 
   ## Main results
 
-  * `KInv.init`, `KInv.keep`, `KInv.step`, `KInv.flushesT`, `KInv.move_out`, `ent_ok`
+  * `KInv.init`, `KInv.keep`, `KInv.step`, `KInv.slot`, `KInv.flushesT`, `KInv.move_out`, `ent_ok`
 -/
 
 import Rv64mc.Proof.Layout.FlushesSetT
@@ -26,6 +27,7 @@ namespace Rv64mc.Proof.Layout.FlushesKeccakBaseT
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime
 open Rv64mc.Proof.Runtime.MemsetT (InWin)
+open Rv64mc.Proof.Runtime.VecHdrT (vecCap_eq vecPtr_eq vecLen_eq)
 open Rv64mc.Proof.Runtime.SavedT (MemOk Saved)
 open Rv64mc.Proof.Layout.PlacementNextT (StackObj)
 open Rv64mc.Proof.Layout.PairFormT (FlushesFormT)
@@ -54,40 +56,76 @@ abbrev vs (ret : Word) (regs : Reg → Word) : List Word :=
   [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20, regs .x21, regs .x22, regs .x23, regs .x24, regs .x25,
     regs .x26, regs .x27]
 
+/-- Both vectors' buffers empty or allocated since the entry `m`. -/
+def Lo (env : Env) (m M : MachineState) (a : Word) : Prop :=
+  ((vecCap M a).toNat = 0 ∨ (env.next m).toNat ≤ (vecPtr M a).toNat) ∧
+    ((vecCap M (a + 24#64)).toNat = 0 ∨ (env.next m).toNat ≤ (vecPtr M (a + 24#64)).toNat)
+
 /-- **The `Flushes` at `a` while the body runs**: a `Flushes` of `Form`s whose footprint lies below `N`, `N` at most
-    `NEXT`. -/
-def KInv (env : Env) (a : Word) (N : Nat) (M : MachineState) : Prop :=
-  FlushesFormT env M a ∧ (∀ x : Word, FFoot M a x → x.toNat < N) ∧ N ≤ (env.next M).toNat
+    `NEXT`, its buffers allocated since the entry `m`. -/
+def KInv (env : Env) (m : MachineState) (a : Word) (N : Nat) (M : MachineState) : Prop :=
+  FlushesFormT env M a ∧ (∀ x : Word, FFoot M a x → x.toNat < N) ∧ N ≤ (env.next M).toNat ∧ Lo env m M a
 
 /-- **`Flushes::default()`**: the header's capacities and lengths `0`. -/
-theorem KInv.init {M : MachineState} {a : Word} (hw : InWin env a 48) (h8 : a.toNat % 8 = 0)
+theorem KInv.init {m M : MachineState} {a : Word} (hw : InWin env a 48) (h8 : a.toNat % 8 = 0)
     (h0 : M.getMem a = 0#64) (h16 : M.getMem (a + 16#64) = 0#64) (h24 : M.getMem (a + 24#64) = 0#64)
-    (h40 : M.getMem (a + 40#64) = 0#64) : KInv env a (env.next M).toNat M := by
+    (h40 : M.getMem (a + 40#64) = 0#64) : KInv env m a (env.next M).toNat M := by
   obtain ⟨hF, h0'⟩ := FlushesDefaultT.default hw h8 h0 h16 h24 h40
-  exact ⟨hF, fun x hx => absurd hx (h0' x), Nat.le_refl _⟩
+  have e40 : a + 24#64 + 16#64 = a + 40#64 := by rw [BitVec.add_assoc]; rfl
+  refine ⟨hF, fun x hx => absurd hx (h0' x), Nat.le_refl _, .inl ?_, .inl ?_⟩
+  · rw [vecCap_eq, h0]; rfl
+  · rw [vecCap_eq, h24]; rfl
 
-/-- **A `Flushes` step**: its `FlushesFormT` alone, the bound moved to `NEXT` after it. -/
-theorem KInv.step {M : MachineState} {a : Word} (hF : FlushesFormT env M a) : KInv env a (env.next M).toNat M :=
-  ⟨hF, fun _ hx => FlushesMoveT.FFoot.lt hF hx, Nat.le_refl _⟩
+/-- **A `Flushes` step**: its `FlushesFormT` and each buffer the step's entry's or fresh, the bound moved to `NEXT`
+    after it. -/
+theorem KInv.step {m M M' : MachineState} {a : Word} {N : Nat} (h : KInv env m a N M)
+    (hm : (env.next m).toNat ≤ (env.next M).toNat) (hF : FlushesFormT env M' a)
+    (k1 : PairT.KeptOrFresh env M M' a) (k2 : PairT.KeptOrFresh env M M' (a + 24#64)) :
+    KInv env m a (env.next M').toNat M' := by
+  obtain ⟨-, -, -, l1, l2⟩ := h
+  refine ⟨hF, fun _ hx => FlushesMoveT.FFoot.lt hF hx, Nat.le_refl _, ?_, ?_⟩
+  · rcases k1 with ⟨e1, e2⟩ | k1
+    · rw [e1, e2]; exact l1
+    · exact .inr (by omega)
+  · rcases k2 with ⟨e1, e2⟩ | k2
+    · rw [e1, e2]; exact l2
+    · exact .inr (by omega)
+
+/-- **A spare slot of either vector** was allocated since the entry and lies below `NEXT`. -/
+theorem KInv.slot {m M : MachineState} {a b : Word} {N : Nat} (h : KInv env m a N M)
+    (hb : PairT.SlotOut M a b ∨ PairT.SlotOut M (a + 24#64) b) :
+    (env.next m).toNat ≤ b.toNat ∧ b.toNat < (env.next M).toNat := by
+  obtain ⟨⟨hV1, hV2, -⟩, -, -, l1, l2⟩ := h
+  have B1 := PairFormT.vecT_bufCap hV1
+  have B2 := PairFormT.vecT_bufCap hV2
+  rcases hb with ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩
+  · rw [vecCap_eq, vecPtr_eq] at B1 l1
+    rcases B1 with c | ⟨-, hl, -⟩ <;> rcases l1 with c' | c' <;> (try unfold Env.Live at hl) <;> omega
+  · rw [vecCap_eq, vecPtr_eq] at B2 l2
+    rcases B2 with c | ⟨-, hl, -⟩ <;> rcases l2 with c' | c' <;> (try unfold Env.Live at hl) <;> omega
 
 /-- **Kept** by a memory agreeing on the 48 bytes and below `N`, `NEXT` no lower. -/
-theorem KInv.keep {M M' : MachineState} {a : Word} {N : Nat} (h : KInv env a N M) (hw : InWin env a 48)
+theorem KInv.keep {m M M' : MachineState} {a : Word} {N : Nat} (h : KInv env m a N M) (hw : InWin env a 48)
     (hal : a.toNat % 8 = 0) (hn : (env.next M).toNat ≤ (env.next M').toNat)
     (hs : ∀ b : Word, a.toNat ≤ b.toNat → b.toNat < a.toNat + 48 → M'.getMem b = M.getMem b)
-    (hk : ∀ x : Word, x.toNat < N → M'.getMem x = M.getMem x) : KInv env a N M' := by
-  obtain ⟨hF, hb, h1⟩ := h
+    (hk : ∀ x : Word, x.toNat < N → M'.getMem x = M.getMem x) : KInv env m a N M' := by
+  obtain ⟨hF, hb, h1, l1, l2⟩ := h
   have hlt : a.toNat + 48 < 2 ^ 64 := by have := env.heapEnd.isLt; unfold InWin at hw; omega
   obtain ⟨w0, w8, w16, w24, w32, w40⟩ := StateDerivedT.kept48 hlt hs
   obtain ⟨hF', hsub, -⟩ := FlushesMoveT.move hF hn hw hal w0 w8 w16 w24 w32 w40 fun x hx => hk x (hb x hx)
-  exact ⟨hF', fun x hx => hb x (hsub x hx), by omega⟩
+  have e8 : a + 24#64 + 8#64 = a + 32#64 := by rw [BitVec.add_assoc]; rfl
+  refine ⟨hF', fun x hx => hb x (hsub x hx), by omega, ?_, ?_⟩
+  · rw [vecCap_eq, vecPtr_eq, w0, w8, ← vecCap_eq, ← vecPtr_eq]; exact l1
+  · rw [vecCap_eq, vecPtr_eq, w24, e8, w32, ← e8, ← vecCap_eq, ← vecPtr_eq]; exact l2
 
 /-- **A `Flushes` step's precondition** on `self`. -/
-theorem KInv.flushesT {M : MachineState} {a sp : Word} {N : Nat} (h : KInv env a N M) (hs : StackObj sp a 48) :
+theorem KInv.flushesT {m M : MachineState} {a sp : Word} {N : Nat} (h : KInv env m a N M)
+    (hs : StackObj sp a 48) :
     PairT.FlushesT env M sp a :=
   ⟨h.1.1, h.1.2.1, hs, h.1.2.2.1⟩
 
 /-- **The result**: the 48 bytes copied to `d`, a `Flushes` of `Form`s. -/
-theorem KInv.move_out {M M' : MachineState} {a d : Word} {N : Nat} (h : KInv env a N M)
+theorem KInv.move_out {m M M' : MachineState} {a d : Word} {N : Nat} (h : KInv env m a N M)
     (hn : (env.next M).toNat ≤ (env.next M').toNat) (hw : InWin env d 48) (hal : d.toNat % 8 = 0)
     (h0 : M'.getMem d = M.getMem a) (h8 : M'.getMem (d + 8#64) = M.getMem (a + 8#64))
     (h16 : M'.getMem (d + 16#64) = M.getMem (a + 16#64)) (h24 : M'.getMem (d + 24#64) = M.getMem (a + 24#64))
@@ -229,7 +267,7 @@ theorem ent_saved {m : MachineState} {top ret : Word} {regs : Reg → Word} (hW 
 theorem ent_self {m : MachineState} {top ret : Word} {regs : Reg → Word} (hW : Windows env top m)
     (hlim : env.stackLimit.toNat + 1248 ≤ top.toNat) (h16 : top.toNat % 16 = 0) :
     (ent m top ret regs).getMem (top + 18446744073709550384#64) = regs .x10 ∧
-      KInv env (top + 18446744073709550416#64) (env.next (ent m top ret regs)).toNat (ent m top ret regs) := by
+      KInv env m (top + 18446744073709550416#64) (env.next (ent m top ret regs)).toNat (ent m top ret regs) := by
   have hlay := env.layout
   have htl := hW.top_le
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, q14, q15, q16, q17, q18, q19, q20⟩ :=
@@ -251,7 +289,7 @@ theorem ent_ok {m : MachineState} {top ret : Word} {regs : Reg → Word} (hW : W
     MemOk env top Tactic.F cs (vs ret regs) m (ent m top ret regs) ∧
       (ent m top ret regs).getMem (top + 18446744073709550384#64) = regs .x10 ∧
       env.next (ent m top ret regs) = env.next m ∧
-      KInv env (top + 18446744073709550416#64) (env.next m).toNat (ent m top ret regs) := by
+      KInv env m (top + 18446744073709550416#64) (env.next m).toNat (ent m top ret regs) := by
   have hn := ent_next (ret := ret) (regs := regs) hW hlim
   obtain ⟨h1, h2⟩ := ent_self (ret := ret) (regs := regs) hW hlim h16
   rw [hn] at h2

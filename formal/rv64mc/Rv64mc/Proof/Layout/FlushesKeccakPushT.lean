@@ -40,7 +40,7 @@ variable {env : Env}
 def PMem (env : Env) (top ret : Word) (regs : Reg → Word) (m : MachineState) (B : Word) (N k : Nat)
     (M : MachineState) : Prop :=
   MemOk env top Tactic.F cs (vs ret regs) m M ∧ M.getMem (top + 18446744073709550384#64) = regs .x10 ∧
-    KInv env (top + 18446744073709550416#64) N M ∧ N ≤ B.toNat ∧ (env.next m).toNat ≤ B.toNat ∧
+    KInv env m (top + 18446744073709550416#64) N M ∧ N ≤ B.toNat ∧ (env.next m).toNat ≤ B.toNat ∧
     B.toNat % 8 = 0 ∧ B.toNat + 288 ≤ (env.next M).toNat ∧
     M.getMem (top + 18446744073709551488#64) = 12#64 ∧ M.getMem (top + 18446744073709551496#64) = B ∧
     M.getMem (top + 18446744073709551504#64) = 0#64 ∧

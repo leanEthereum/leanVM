@@ -46,7 +46,7 @@ variable {env : Env}
 def AMem (env : Env) (top ret : Word) (regs : Reg → Word) (m : MachineState) (B : Word) (N : Nat)
     (M : MachineState) : Prop :=
   MemOk env top Tactic.F cs (vs ret regs) m M ∧ M.getMem (top + 18446744073709550384#64) = regs .x10 ∧
-    KInv env (top + 18446744073709550416#64) N M ∧ N ≤ B.toNat ∧ (env.next m).toNat ≤ B.toNat ∧
+    KInv env m (top + 18446744073709550416#64) N M ∧ N ≤ B.toNat ∧ (env.next m).toNat ≤ B.toNat ∧
     B.toNat % 8 = 0 ∧ B.toNat + 288 = (env.next M).toNat
 
 /-- The header `(12, B, 0)` at `top - 128` (instructions 30 to 32). -/
