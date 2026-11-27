@@ -354,7 +354,7 @@ Gaps a total contract here leaves, for a later proof that needs more than it giv
 | 11 | 161 | `<verifier::bytecode::Bytecode>::evaluate` | 72 | C | no | - | - | - |
 | 11 | 172 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 39 | D | no | - | - | - |
 | 11 | 187 | `verifier::layout::flushes_keccak` | 370 | D | no | - | - | - |
-| 11 | 196 | `<verifier::layout::Flushes>::memory_cols` | 85 | D | yes | Proof/Layout/MemoryColsT (safety: `StateDerivedT.PostT`, `memory`'s; `MemoryT.PreT`'s `self` and `address`, `columns` at least one word in a window and aligned; one executor pass over both branches (one or two columns), the array's store chains `finA`/`finB` and `fin_pre`; `memory`'s pre and post sealed) | FlushesT6g.memoryCols | env; clmul table; Vec<Form> spec_extend bound (InData), [&[Form]] concat bound (InData) |
+| 11 | 196 | `<verifier::layout::Flushes>::memory_cols` | 85 | D | yes | Proof/Layout/MemoryColsT (safety: `StateDerivedT.PostT`, `memory`'s; `MemoryT.PreT`'s `self` and `address`, `columns` at least one word in a window and aligned; one executor pass over both branches (one or two columns), the array's store chains `finA`/`finB` and `fin_pre`; `memory`'s pre and post sealed); MemoryColsFootT (second contract: `self` grown only by fresh memory, `Grows`; over `MemoryFootT.SpecF`) | FlushesT6g.memoryCols; FlushesT7a.memoryColsFoot | env; clmul table; Vec<Form> spec_extend bound (InData), [&[Form]] concat bound (InData) |
 | 12 | 60 | `verifier::keccak::verify_keccak` | 626 | D | no | - | - | - |
 | 12 | 66 | `verifier::verify_stacked_opening` | 101 | C | no | - | - | - |
 | 12 | 152 | `verifier::bus::verify_gkr_grand_products` | 462 | D | no | - | - | - |
