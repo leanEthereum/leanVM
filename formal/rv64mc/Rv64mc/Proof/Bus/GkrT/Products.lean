@@ -5,7 +5,7 @@
   collection's niche checks, then, unless the transcript replays (`checked`, the byte at `transcript + 0x160`),
   `alloc(16 k)` and its header at `sp + 0x88`, `reserve(k)` (no growth: the capacity is `k`), the products' loop,
   `poly_eval` and the comparison with the claim. This module holds the sealed contract of `reserve` (`rs_sealed`)
-  and the state after the products (`GInv`); the part itself is unfinished (`campaign/wip/GkrProducts.lean`).
+  and the state after the products (`GInv`); the part itself is unfinished (`ProductsOk.lean` and after).
 
   ## Main definitions
 
