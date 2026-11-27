@@ -8,9 +8,9 @@
 
   `XOk` names three facts the tail needs at its join (label 794) that `LInv` does not carry, so that `TlInv` does not
   give them either: the totals' buffer the function's own (none, or at or above `NEXT` at the entry: the push writes
-  it), the claims at a snapshot whose heap is kept whole (`OInv` states them at the current memory; `LInv` keeps
-  `M0`'s heap only above `NEXT` at the entry), and `k` at most the values' length at the iteration's start (the bounds check at label
-  812 tests `k = len` only). The tail's theorems take `XOk` as a hypothesis.
+  it); the claims at a snapshot whose heap is kept whole (`OInv` states them at the current memory; `LInv` keeps
+  `M0`'s heap only above `NEXT` at the entry); `k` at most the values' length at the iteration's start (the bounds
+  check at label 812 tests `k = len` only). The tail's theorems take `XOk` as a hypothesis.
 
   ## Main definitions
 
