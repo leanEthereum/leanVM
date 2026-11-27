@@ -29,7 +29,8 @@ open Rv64mc.Gen.Verifier.Bus.VerifyBusBalance (Link tmpl)
     (pc 1348) to the tail's join (`TlInv`, label 794, pc 1588), or the guest's abort. -/
 def BLoopT (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState},
-    (∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩) →
+    (∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩) →
     env.stackLimit.toNat + need ≤ top.toNat → top.toNat % 16 = 0 → Windows env top m → Ctx env top regs m →
     ∀ (k : Nat) (M1 : MachineState) (t1 t2 t3 cnt : Word),
       (∀ R M, TlInv env ret top regs m k M1 t1 t2 t3 R M →
