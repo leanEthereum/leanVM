@@ -65,7 +65,7 @@ theorem pm_of {R : Reg → Word} {Z t : Nat} (h : L6 env ret top regs m W RP n Z
 theorem pm_call {X : MachineState} {out' : Word → Prop} (hC : Ctx env top regs m)
     (hP : PM env ret top regs m W RP n M) (hlim : env.stackLimit.toNat + 336 ≤ top.toNat)
     (hf : env.Frame (top + 18446744073709551280#64) out' M X) (hc : X.code = M.code) (hs : env.Static X)
-    (hout : ∀ a, out' a → top.toNat - 192 ≤ a.toNat ∧ a.toNat + 8 ≤ top.toNat - 168)
+    (hout : ∀ a, out' a → top.toNat - 192 ≤ a.toNat ∧ a.toNat < top.toNat - 168)
     (hk : ∀ a : Word, top + 18446744073709551280#64 ≤ a → ¬ out' a → X.getMem a = M.getMem a)
     (hx2 : regs .x2 = top) :
     PM env ret top regs m W RP n X ∧
