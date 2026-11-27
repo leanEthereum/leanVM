@@ -306,7 +306,10 @@ theorem h29_of {m M1 M2 M3 M4 : MachineState} {top ret : Word} {regs R1 R1' R2 R
     (s3 : env.Static M3)
     (f4 : env.Frame (top + 18446744073709550688#64) (Spec.Hash.KeccakF.Out R4 M3) M3 M4)
     (r4 : R4 .x10 = top + 18446744073709550768#64) (c4 : M4.code = M3.code) (s4 : env.Static M4) :
-    H29 env top ret regs m (env.next M1).toNat M4 := by
+    H29 env top ret regs m (env.next M1).toNat M4 ∧ VecT env M2 (top + 18446744073709551552#64) 16 ∧
+      vecLen M2 (top + 18446744073709551552#64) = 92#64 ∧
+      (env.next M1).toNat ≤ (vecPtr M2 (top + 18446744073709551552#64)).toNat ∧
+      (env.next M2).toNat ≤ (env.next M4).toNat := by
   have htl := hW.top_le
   obtain ⟨-, -, -, -, q848⟩ := hnat (top := top) (by omega)
   obtain ⟨M0, n0⟩ := ent_ok (ret := ret) (regs := regs) hW hlim hS hnx
@@ -316,10 +319,18 @@ theorem h29_of {m M1 M2 M3 M4 : MachineState} {top ret : Word} {regs R1 R1' R2 R
   have H3 := fr_ok hW hlim h16 H f3 c3 s3 fun a ha => by
     have := Hash.KeccakFT.copyOut_frame (o := 848) q848 (by omega) r3 ha
     rw [r3', show (200#64 : Word).toNat = 200 from rfl] at this; omega
-  exact fr_ok hW hlim h16 H3 f4 c4 s4 fun a ha => by
+  refine ⟨fr_ok hW hlim h16 H3 f4 c4 s4 fun a ha => by
     unfold Spec.Hash.KeccakF.Out InRange at ha; rw [r4] at ha
     have e : Spec.Hash.KeccakF.stateBytes = 200 := rfl
-    omega
+    omega, V2, l2, P2, ?_⟩
+  have hlay := env.layout
+  have hn : env.next (cp M2 top) = env.next M2 := by
+    show (cp M2 top).getMem env.nextAddr = M2.getMem env.nextAddr
+    have q920 := top_sub (top := top) (c := 18446744073709550696#64) (k := 920) rfl (by omega)
+    have q912 := top_sub (top := top) (c := 18446744073709550704#64) (k := 912) rfl (by omega)
+    have q904 := top_sub (top := top) (c := 18446744073709550712#64) (k := 904) rfl (by omega)
+    unfold cp; rw [get_ne (by omega), get_ne (by omega), get_ne (by omega)]
+  have := f3.1; have := f4.1; rw [hn] at *; omega
 
 /-- **The state's copy and the two stores** (instructions 39 to 42) keep `H29`. -/
 theorem pre94 {m M4 M6 : MachineState} {top ret : Word} {regs R6 : Reg → Word} {N : Nat}
@@ -328,7 +339,9 @@ theorem pre94 {m M4 M6 : MachineState} {top ret : Word} {regs R6 : Reg → Word}
     (r6 : R6 .x10 = top + 18446744073709551000#64) (r6' : R6 .x12 = 200#64) (c6 : M6.code = M4.code)
     (s6 : env.Static M6) :
     H29 env top ret regs m N ((M6.setMem (top + 18446744073709551200#64) 0#64).setMem
-      (top + 18446744073709551208#64) 0#64) := by
+      (top + 18446744073709551208#64) 0#64) ∧
+      (env.next M4).toNat ≤ (env.next ((M6.setMem (top + 18446744073709551200#64) 0#64).setMem
+        (top + 18446744073709551208#64) 0#64)).toNat := by
   have htl := hW.top_le
   have q616 := top_sub (top := top) (c := 18446744073709551000#64) (k := 616) rfl (by omega)
   have q416 := top_sub (top := top) (c := 18446744073709551200#64) (k := 416) rfl (by omega)
@@ -336,6 +349,9 @@ theorem pre94 {m M4 M6 : MachineState} {top ret : Word} {regs R6 : Reg → Word}
   have H6 := fr_ok hW hlim h16 h f6 c6 s6 fun a ha => by
     have := Hash.KeccakFT.copyOut_frame (o := 616) q616 (by omega) r6 ha
     rw [r6', show (200#64 : Word).toNat = 200 from rfl] at this; omega
-  exact st_ok hW hlim h16 (st_ok hW hlim h16 H6 (by omega) (by omega)) (by omega) (by omega)
+  have hlay := env.layout
+  refine ⟨st_ok hW hlim h16 (st_ok hW hlim h16 H6 (by omega) (by omega)) (by omega) (by omega), ?_⟩
+  rw [Tactic.next_setMem (Tactic.ne_of_toNat (by omega)), Tactic.next_setMem (Tactic.ne_of_toNat (by omega))]
+  exact f6.1
 
 end Rv64mc.Proof.Layout.TablesT
