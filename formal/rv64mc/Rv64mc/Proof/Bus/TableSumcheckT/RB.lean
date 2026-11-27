@@ -1,11 +1,18 @@
 /-
-  Unfinished (campaign/wip, outside the library): the second half of a pass of `table_sumcheck`'s rows loop
-  (instructions 264 to 301), meant as `Rv64mc/Proof/Bus/TableSumcheckT/RB.lean`. Every lemma here checks
-  (`lake env lean` on this file, 9 s) except the end of `rb2_ok`: its last two goals (the loop's head, instruction
-  241, and the exit, 481) are closed by `refine hnext ...` and `refine hend ...` below, which elaborate but make
-  the kernel fail with deep recursion (140 s, 26 GB); with those two bullets replaced by `sorry` the file checks in
-  9 s. `rb1` (264 to 270: the table's kind, checked against 5, and the width's address from the static table
-  `d_c48_a47cc263`, by `hW.data_ok` and `hdata` as `TableT.nConstraints_total` does) is not written.
+  Rv64mc.Proof.Bus.TableSumcheckT.RB
+
+  The second half of a pass of `rows`' loop in `table_sumcheck` (instructions 264 to 301): the table's kind (aborting
+  unless at most 5, `panic_bounds_check`) and its width's address in the static table `d_c48_a47cc263` (`rb1_ok`),
+  `next_scalars(width)` into `sp + 0x90` (its `Err` to instruction 473), the push (`grow_one`'s branch refuted: the
+  rows' length is below the capacity), to the loop's head (241) or past the last pair (481) (`rb2_ok`).
+
+  ## Main definitions
+
+  * `NsPre`, `NsPost`, `push6`, `E473`, `S481`, `S270`
+
+  ## Main results
+
+  * `push_ok`, `nspre_of`, `base_push6`, `Saved.keepOut`, `rb1_ok`, `rb2_ok`
 -/
 
 import Rv64mc.Proof.Bus.TableSumcheckT.RA
@@ -85,7 +92,8 @@ theorem push6_next {env : Env} {X : MachineState} {a w0 w1 w2 w3 w4 w5 : Word} (
 /-- **A row pushed** (instructions 289 to 294): the point `(h, Q, h)` and the values' header copied from `s`, at row
     `k` below the capacity, give `k + 1` rows. -/
 theorem push_ok {env : Env} {m X : MachineState} {RP L Q h s : Word} {k : Nat} (hRo : RowsOk env m X RP L k)
-    (hnx : (env.next X).toNat ≤ env.heapEnd.toNat) (hk : k < L.toNat) (h16 : 16 * h.toNat < 2 ^ 63) (hPQ : PQ env X RP L Q h) (hV : VecT env X s 16) :
+    (hnx : (env.next X).toNat ≤ env.heapEnd.toNat) (hk : k < L.toNat) (h16 : 16 * h.toNat < 2 ^ 63)
+    (hPQ : PQ env X RP L Q h) (hV : VecT env X s 16) :
     RowsOk env m (push6 X (RP + BitVec.ofNat 64 (48 * k)) h Q h (X.getMem s) (X.getMem (s + 8#64))
       (X.getMem (s + 16#64))) RP L (k + 1) := by
   obtain ⟨h1, h2, h3, h4⟩ := hRo
@@ -119,8 +127,10 @@ theorem push_ok {env : Env} {m X : MachineState} {RP L Q h s : Word} {k : Nat} (
       rw [BitVec.add_assoc]; rfl
     have a40 : RP + BitVec.ofNat 64 (48 * k) + 24#64 + 16#64 = RP + BitVec.ofNat 64 (48 * k) + 40#64 := by
       rw [BitVec.add_assoc]; rfl
-    refine ⟨⟨w0, ⟨by simp only [Layouts.RawVecInner.byteSize]; unfold InWin at hw ⊢; omega, by omega, ?_, ?_⟩, ?_⟩,
-      ⟨w24, ⟨by simp only [Layouts.RawVecInner.byteSize]; unfold InWin at hw ⊢; omega, by omega, ?_, ?_⟩, ?_⟩⟩
+    have b24 : InWin env (RP + BitVec.ofNat 64 (48 * k)) Layouts.RawVecInner.byteSize ∧
+        InWin env (RP + BitVec.ofNat 64 (48 * k) + 24#64) Layouts.RawVecInner.byteSize := by
+      simp only [Layouts.RawVecInner.byteSize]; unfold InWin at hw ⊢; omega
+    refine ⟨⟨w0, ⟨b24.1, by omega, ?_, ?_⟩, ?_⟩, ⟨w24, ⟨b24.2, by omega, ?_, ?_⟩, ?_⟩⟩
     · rw [Runtime.GrowOne.rvCapAt_eq, Runtime.GrowOne.rvPtrAt_eq, g0, g8]
       rcases hPQ with h0 | ⟨q1, q2, -, q4⟩
       · exact .inl h0
@@ -146,7 +156,8 @@ theorem nspre_of {env : Env} {ret top : Word} {regs : Reg → Word} {m M : Machi
   unfold Transcript.NextScalarsT.PreT Transcript.NextScalarT.PreT Transcript.NextSafeT.PreT
   rw [h2, h10, h11]
   simp only [Layouts.ResultE.byteSize]
-  exact ⟨⟨hB.2.1, owned_sp hC hB hlim, Or.inr ⟨by omega, by omega⟩, by omega, a1, a2⟩, Or.inr (by omega), by omega⟩
+  exact ⟨⟨hB.2.1, owned_sp hC hB hlim, Or.inr ⟨by omega, by omega⟩, by omega, a1, a2⟩, Or.inr (by omega),
+    by omega⟩
 
 /-- **`BaseM` across a row's six stores** into what the function allocated. -/
 theorem base_push6 {env : Env} {ret top : Word} {regs : Reg → Word} {m X : MachineState} {a w0 w1 w2 w3 w4 w5 : Word}
@@ -183,7 +194,8 @@ def S481 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
 theorem Saved.keepOut {top : Word} {M X : MachineState} (hK : 336 ≤ top.toNat)
     (hk : ∀ a : Word, top.toNat - 336 ≤ a.toNat → a.toNat < top.toNat →
       (a.toNat + 8 ≤ top.toNat - 192 ∨ top.toNat - 168 ≤ a.toNat) → X.getMem a = M.getMem a) :
-    ∀ {cs vs : List Word}, (∀ c ∈ cs, 2 ^ 64 - 336 ≤ c.toNat ∧ (c.toNat + 8 ≤ 2 ^ 64 - 192 ∨ 2 ^ 64 - 168 ≤ c.toNat)) →
+    ∀ {cs vs : List Word},
+      (∀ c ∈ cs, 2 ^ 64 - 336 ≤ c.toNat ∧ (c.toNat + 8 ≤ 2 ^ 64 - 192 ∨ 2 ^ 64 - 168 ≤ c.toNat)) →
       Saved top cs vs M → Saved top cs vs X
   | [], _, _, _ => trivial
   | _ :: _, [], _, _ => trivial
@@ -215,7 +227,57 @@ def S270 (env : Env) (L : Link) (ret top : Word) (regs : Reg → Word) (m : Mach
     (k : Nat) (R : Reg → Word) (M : MachineState) : Prop :=
   S264 env L ret top regs m P N W RP Qp k R M ∧ inWindow (R .x10) 8 = true ∧ (R .x10).toNat % 8 = 0
 
+/-- A kind at most 5, shifted by 3. -/
+theorem shl3 {x : Word} (h : x ≤ 5#64) : x <<< 3 = BitVec.ofNat 64 (8 * x.toNat) ∧ x.toNat ≤ 5 := by
+  rw [BitVec.le_def, BitVec.toNat_ofNat] at h
+  refine ⟨BitVec.eq_of_toNat_eq ?_, by omega⟩
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+  omega
+
 set_option rv_sym.heap true in
+/-- **The table's kind and its width's address** (instructions 264 to 270). -/
+theorem rb1_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) (hdata : DataRef.InData env [(L.d_c48_a47cc263, d_c48_a47cc263_words)])
+    {need needP : Nat} (hnP : 336 + needP ≤ need)
+    (hpb : Runtime.Aborts env p L.panicBoundsCheck.idx needP)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hstk : env.stackLimit.toNat + need ≤ top.toNat) (h16 : top.toNat % 16 = 0) (hW : Windows env top m)
+    (hC : Ctx env top regs m) {P N W RP Qp : Word} {k : Nat}
+    (hok : ∀ R M, S270 env L ret top regs m P N W RP Qp k R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 540, ret, top⟩ :: rest, R, M⟩) :
+    ∀ R M, S264 env L ret top regs m P N W RP Qp k R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 528, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M hS
+  have hX := PLift.up hS
+  obtain ⟨hR, -, -, -, -, h18, hk, -, -, hB, -⟩ := hS
+  have hlim : env.stackLimit.toNat + 336 ≤ top.toNat := by omega
+  have hc0 := hB.1.2.1
+  have hn0 := hB.1.1.1
+  have hs0 := hB.1.2.2.1
+  have hnM := hB.1.1.2.1
+  clear hB
+  obtain h0 | ⟨hTw, hTa⟩ := hC.tab
+  · have := congrArg BitVec.toNat h0
+    simp only [BitVec.toNat_ofNat] at this
+    omega
+  have hlT := hTw.lt
+  rv_introT hR
+  rv_symT hp stop [540] with [hL, hlim] using [hpb]
+  have hD := hX.down.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨e, hk5⟩ := shl3 hc
+  have hl : d_c48_a47cc263_words.length = 6 := rfl
+  have hd := hW.data_ok _ (hdata _ (List.mem_singleton_self _) (M.getMem (R .x18)).toNat (by rw [hl]; omega))
+  refine hok _ _ ⟨?_, ?_, ?_⟩
+  · obtain ⟨-, h⟩ := hX.down
+    exact ⟨⟨rfl, rfl, rfl, rfl⟩, h⟩
+  · simp only [Tactic.rf]; rw [hD, e]; exact hd.1
+  · simp only [Tactic.rf]; rw [hD, e]; exact hd.2
+
+set_option rv_sym.heap true in
+/-- **`next_scalars(width)` and the push** (instructions 270 to 301): to the loop's head with `k + 1` rows, past the
+    last pair, or with `next_scalars`' `Err` to instruction 473. -/
 theorem rb2_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) {need needN : Nat} (hnN : 336 + needN ≤ need)
     (hns : Transcript.NextScalarsT.specT env p L.nextScalars.idx needN)
@@ -339,31 +401,38 @@ theorem rb2_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
       (w3 := m1.getMem (top + 18446744073709551424#64)) (w4 := m1.getMem (top + 18446744073709551432#64))
       (w5 := m1.getMem (top + 18446744073709551440#64)) (a := RP + R .x25) (by omega) (by omega) hnx1
     have hl := env.layout
-    set Y0 : MachineState := push6 m1 (RP + R .x25) (m1.getMem (top + 18446744073709551408#64)) Qp (R .x20)
-          (m1.getMem (top + 18446744073709551424#64)) (m1.getMem (top + 18446744073709551432#64))
-          (m1.getMem (top + 18446744073709551440#64)) with hY0
-    have pk : ∀ a : Word, top.toNat - 336 ≤ a.toNat → a.toNat < top.toNat → Y0.getMem a = m1.getMem a :=
-      fun a h1 _ => push6_ne (by omega) (.inr (by omega))
+    generalize hY : ((((((m1.setMem (RP + R .x25) (m1.getMem (top + 18446744073709551408#64))).setMem
+      (RP + R .x25 + 8#64) Qp).setMem (RP + R .x25 + 16#64) (R .x20)).setMem (RP + R .x25 + 24#64)
+      (m1.getMem (top + 18446744073709551424#64))).setMem (RP + R .x25 + 32#64)
+      (m1.getMem (top + 18446744073709551432#64))).setMem (RP + R .x25 + 40#64)
+      (m1.getMem (top + 18446744073709551440#64))) = Y
+    have hYY : push6 m1 (RP + R .x25) (m1.getMem (top + 18446744073709551408#64)) Qp (R .x20)
+        (m1.getMem (top + 18446744073709551424#64)) (m1.getMem (top + 18446744073709551432#64))
+        (m1.getMem (top + 18446744073709551440#64)) = Y := hY
+    rw [hYY] at hRo2 bP nP
+    have pk : ∀ a : Word, top.toNat - 336 ≤ a.toNat → a.toNat < top.toNat → Y.getMem a = m1.getMem a :=
+      fun a h1 _ => hYY ▸ push6_ne (by omega) (.inr (by omega))
+    clear hY hYY
     obtain ⟨bY, nY⟩ := base_slot (a := top + 18446744073709551504#64) (v := R .x23 + 1#64) hC bP hlim
       (by tn) (by tn)
     have ex23 : R .x23 + 1#64 = BitVec.ofNat 64 (k + 1) :=
-      BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_add, h23, BitVec.toNat_ofNat, BitVec.toNat_ofNat] <;> omega)
+      BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_add, h23, BitVec.toNat_ofNat, BitVec.toNat_ofNat])
     have FY := Saved.store (c := 18446744073709551504#64) (v := R .x23 + 1#64) (F1.keep (by omega) pk) (by decide)
-    have RY : RH top RP (regs .x12) (k + 1) (Y0.setMem (top + 18446744073709551504#64) (R .x23 + 1#64)) := by
+    have RY : RH top RP (regs .x12) (k + 1) (Y.setMem (top + 18446744073709551504#64) (R .x23 + 1#64)) := by
       obtain ⟨c1, c2, -⟩ := R1
       refine ⟨?_, ?_, ?_, trivial⟩
       · rw [Transcript.getMem_setMem_off (by decide), pk _ (by tn) (by tn)]; exact c1
       · rw [Transcript.getMem_setMem_off (by decide), pk _ (by tn) (by tn)]; exact c2
       · rw [MachineState.getMem_setMem_eq, ex23]
-    have DY : (Y0.setMem (top + 18446744073709551504#64) (R .x23 + 1#64)).getMem (top + 18446744073709551416#64) =
+    have DY : (Y.setMem (top + 18446744073709551504#64) (R .x23 + 1#64)).getMem (top + 18446744073709551416#64) =
         L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo := by
       rw [Transcript.getMem_setMem_off (by decide), pk _ (by tn) (by tn)]; exact D1
     have e112 : (top + 18446744073709551504#64).toNat = top.toNat - 112 := by tn
-    have hRoY : RowsOk env m (Y0.setMem (top + 18446744073709551504#64) (R .x23 + 1#64)) RP (regs .x12) (k + 1) :=
+    have hRoY : RowsOk env m (Y.setMem (top + 18446744073709551504#64) (R .x23 + 1#64)) RP (regs .x12) (k + 1) :=
       hRo2.keep (by rw [nY]) fun b hb => MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [nP] at hb; omega))
-    have hnY : (env.next M).toNat ≤ (env.next (Y0.setMem (top + 18446744073709551504#64) (R .x23 + 1#64))).toNat := by
+    have hnY : (env.next M).toNat ≤ (env.next (Y.setMem (top + 18446744073709551504#64) (R .x23 + 1#64))).toNat := by
       rw [nY, nP]; omega
-    have h56 : Y0.getMem (top + 18446744073709551360#64) = regs .x12 :=
+    have h56 : Y.getMem (top + 18446744073709551360#64) = regs .x12 :=
       (pk _ (by tn) (by tn)).trans F1.2.2.2.2.2.2.2.2.2.2.2.2.1
   · have h1x : k + 1 < min (regs .x12).toNat (regs .x14).toNat := by
       refine Nat.lt_of_le_of_ne (by omega) fun h => hc (BitVec.eq_of_toNat_eq ?_)
@@ -375,15 +444,15 @@ theorem rb2_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     · have := congrArg BitVec.toNat h0; simp only [BitVec.toNat_ofNat] at this; omega
     have hlT := hTw.lt
     refine hnext _ _ ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, h1x, bY, FY, hPt.mono hnY, hWt.mono hnY, RY, hRoY, DY⟩
-    all_goals try simp only [Tactic.rf]
+    all_goals simp only [Tactic.rf]
     · exact h22
     · rw [toNat_add_ofNat (a := R .x23) (k := 1) (by omega), h23]
     · rw [toNat_add_ofNat (a := R .x25) (k := 48) (by omega), h25]; omega
     · rw [toNat_add_ofNat (a := R .x8) (k := 8) (by omega), h8]; omega
     · rw [toNat_add_ofNat (a := R .x18) (k := 80) (by omega), h18]; omega
   · refine hend _ _ ⟨⟨rfl, bY, FY, hPt.mono hnY, hWt.mono hnY, RY, hRoY⟩, ?_, ?_⟩
-    all_goals try simp only [Tactic.rf]
-    · exact h56
-    · rw [toNat_add_ofNat (a := R .x23) (k := 1) (by omega), h23]
+    -- `simp only [Tactic.rf]` on this goal runs away (memory); rewriting with the equation does not.
+    · rw [Tactic.rf]; exact h56
+    · simp only [Tactic.rf]; rw [toNat_add_ofNat (a := R .x23) (k := 1) (by omega), h23]
 
 end Rv64mc.Proof.Bus.TableSumcheckT
