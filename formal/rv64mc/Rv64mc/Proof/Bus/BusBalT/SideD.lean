@@ -179,7 +179,7 @@ theorem dmem_of {k : Nat} {M1 M : MachineState} {t1 t2 t3 : Word} (hC : Ctx env 
   have hlow : ∀ c : Word, c.toNat < (env.next M1).toNat → M.getMem c = M1.getMem c := fun c hc =>
     bodyK_low hC hlim hK hc
   obtain ⟨hB, ⟨R1, hI⟩, hk, fT, f68, -, hn⟩ := hK
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hBF, -, -, M0, hm0, hS0, hCl, hFc, hFS, hTO⟩ := id hI
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hBF, -, -, -, M0, hm0, hS0, hCl, hFc, hFS, hTO⟩ := id hI
   have hlay := env.layout
   have eT : (top + 18446744073709551104#64).toNat = top.toNat - 512 := by tn
   have hP : Pieces env top (env.next M0) M (vecPtr M1 (top + 18446744073709551128#64))

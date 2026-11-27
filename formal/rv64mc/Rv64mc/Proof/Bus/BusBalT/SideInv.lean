@@ -110,12 +110,12 @@ theorem linv_lframe {k : Nat} {R : Reg → Word} {M : MachineState} (h : LInv en
   have ⟨_, _, _, _, _, _, _, a1, a2, a3, a4, a5, a6, a7, a8, a9, _, a11, a12, _⟩ := h
   ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a11, a12⟩
 
-/-- **`LInv` from its parts**: the registers, `BaseM`, `LFrame`, and the claims, the forms and the totals at a
-    snapshot `M0`. -/
+/-- **`LInv` from its parts**: the registers, `BaseM`, `LFrame`, `k` at most the values' length, and the
+    claims, the forms and the totals at a snapshot `M0`. -/
 theorem linv_of {k : Nat} {R : Reg → Word} {M : MachineState} (h2 : R .x2 = top + 18446744073709550464#64)
     (h8 : R .x8 = regs .x10) (h9 : R .x9 = top + 18446744073709551192#64) (h23 : R .x23 = BitVec.ofNat 64 k)
     (h24 : R .x24 = 9223372036854775800#64) (hk : k < 3) (hB : BaseM env ret top regs m M)
-    (hF : LFrame env top regs m M)
+    (hF : LFrame env top regs m M) (hv : k ≤ (M.getMem (top + 18446744073709550624#64)).toNat)
     (hH : ∃ M0, (env.next m).toNat ≤ (env.next M0).toNat ∧ Since env m M0 M ∧
       ClaimsT env M0 (top + 18446744073709550968#64) ∧ FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
       Pieces env top (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
@@ -123,7 +123,7 @@ theorem linv_of {k : Nat} {R : Reg → Word} {M : MachineState} (h2 : R .x2 = to
     LInv env ret top regs m k R M := by
   obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a11, a12⟩ := hF
   obtain ⟨M0, s0, s1, s2, s3, p1, p2, p3⟩ := hH
-  exact ⟨h2, h8, h9, h23, h24, hk, hB, a1, a2, a3, a4, a5, a6, a7, a8, a9, p2, a11, a12, M0, s0, s1, s2, s3, p1, p3⟩
+  exact ⟨h2, h8, h9, h23, h24, hk, hB, a1, a2, a3, a4, a5, a6, a7, a8, a9, p2, a11, a12, hv, M0, s0, s1, s2, s3, p1, p3⟩
 
 end Rv64mc.Proof.Bus.BusBalT
 
