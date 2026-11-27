@@ -191,13 +191,15 @@ def I138 : Inv := fun env ret top regs m R M =>
 
 /-- Step 252 (pc 504), after `powers`: the public input in `s6`, the transcript in `s5`, the `Layout`, `W3`, the
     claims (capacity `s7`, pointer `sp + 0x90`, length `sp + 0x70`) `ClaimsV`, the bus point (pointer `s2`, length
-    `sp + 0x88`) `VecOk`, the totals (`s9`, `s10`) `VecOk`, the powers' vector at `sp + 0x3b0` `VecT`;
+    `sp + 0x88`) `VecOk`, the totals (`s9`, `s10`) `VecOk`, the powers' vector at `sp + 0x3b0` `VecT`, its length
+    `n_constraints + 3`;
     `n_constraints` (`s8`) any. -/
 def I252 : Inv := fun env ret top regs m R M =>
   K env ret top regs m R M ∧ R .x22 = regs .x12 ∧ R .x21 = tr top ∧ LayS env top regs M ∧ W3 env top M ∧
     ClaimsV env M (R .x23) (M.getMem (top + 18446744073709550496#64)) (M.getMem (top + 18446744073709550464#64)) ∧
     (∃ c, VecOk env M c (R .x18) (M.getMem (top + 18446744073709550488#64))) ∧
-    (∃ c, VecOk env M c (R .x25) (R .x26)) ∧ VecT env M (top + 18446744073709551296#64) 16
+    (∃ c, VecOk env M c (R .x25) (R .x26)) ∧ VecT env M (top + 18446744073709551296#64) 16 ∧
+    M.getMem (top + 18446744073709551312#64) = R .x24 + 3#64
 
 /-- Step 285 (pc 570), `table_sumcheck` returned: the public input, the `Layout`, `W3`, the claims `ClaimsV` (as in
     `I252`), and unless its result's first word is the niche `-1`, its rows `RowsT` at `sp + 0x2c0`, allocated after
@@ -210,12 +212,14 @@ def I285 : Inv := fun env ret top regs m R M =>
         RowsT env M0 M (top + 18446744073709551056#64))
 
 /-- Step 524 (pc 1048), before `verify_keccak`: the `Layout`, `W3`, the column claims' vector at `sp + 0x3c8`
-    `ClaimsV` with its length in `s6`, the rows (pointer `sp + 0x30`, count `sp + 0x28`) `RowsV`. -/
+    `ClaimsV` with its length in `s6`, two more than the word at `sp + 0x70`, the rows (pointer `sp + 0x30`, count
+    `sp + 0x28`) `RowsV`, `a3 = 5`. -/
 def I524 : Inv := fun env ret top regs m R M =>
   K env ret top regs m R M ∧ LayS env top regs M ∧ W3 env top M ∧
     ClaimsV env M (M.getMem (top + 18446744073709551320#64)) (M.getMem (top + 18446744073709551328#64))
       (M.getMem (top + 18446744073709551336#64)) ∧ R .x22 = M.getMem (top + 18446744073709551336#64) ∧
-    RowsV env M (M.getMem (top + 18446744073709550400#64)) (M.getMem (top + 18446744073709550392#64))
+    RowsV env M (M.getMem (top + 18446744073709550400#64)) (M.getMem (top + 18446744073709550392#64)) ∧
+    R .x13 = 5#64 ∧ M.getMem (top + 18446744073709551336#64) = M.getMem (top + 18446744073709550464#64) + 2#64
 
 /-- Step 541 (pc 1082), `verify_keccak` returned: as `I524` but the rows, and its result at `sp + 0x2c0`
     (`VerifyKeccakT.ResOk`); the stream offset before it (`s3`) any. -/
@@ -223,7 +227,8 @@ def I541 : Inv := fun env ret top regs m R M =>
   K env ret top regs m R M ∧ LayS env top regs M ∧ W3 env top M ∧
     ClaimsV env M (M.getMem (top + 18446744073709551320#64)) (M.getMem (top + 18446744073709551328#64))
       (M.getMem (top + 18446744073709551336#64)) ∧ R .x22 = M.getMem (top + 18446744073709551336#64) ∧
-    Keccak.VerifyKeccakT.ResOk env M (top + 18446744073709551056#64)
+    Keccak.VerifyKeccakT.ResOk env M (top + 18446744073709551056#64) ∧
+    M.getMem (top + 18446744073709551336#64) = M.getMem (top + 18446744073709550464#64) + 2#64
 
 /-- Step 661 (pc 1322), before `extend_desugared`: the `Layout`, `W3`; the stack claims' vector at `sp + 0x458`
     (`VecT`, capacity and length `1`, its claim's weight `WeightT`); the iterator at `sp + 0x2c0` over the column
