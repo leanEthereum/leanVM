@@ -1,4 +1,33 @@
+/-
+  Rv64mc.Proof.Layout.BytecodeT
+
+  `Flushes::bytecode(&mut self, count, opcode, operands)` is total over a `Flushes` of `Form`s
+  (`PairFormT.FlushesFormT`): it allocates a 24-byte block (`alloc`, the abort where it fails) and builds
+  `constant(g^opcode)` (`GpowT`, `ConstantAlT`) in it, checks `1 + len` against its bound's word in the static data
+  (`handle_error` beyond), allocates a buffer of `1 + len` `Form`s at `sp + 0x48` and extends it with the block and
+  then with `operands`' elements (`Vec<Form>::spec_extend`, `SpecExtendFormT`), drops both sources (the drop glue
+  writes nothing), builds `constant(SEP_BYTECODE)` and `col(0, 0)` at `sp`, `col(count, 1)` at `sp + 0x30`, and calls
+  `Flushes::counted(self, [constant, col], counter, count, the new vector)` (`CountedFootT`), then drops the vector.
+  The `Flushes` stays a `Flushes` of `Form`s, each vector one longer, each buffer the entry's or allocated since, and
+  grows only by memory allocated during the call (`PostT`, what `tables` needs, `PairFootT.Grows`); it writes what
+  `pair` writes (`PairT.OutT`) besides its stack and fresh blocks. A safety-only contract (class D).
+
+  The body is cut after `constant(g^opcode)` (instruction 54, `blk`), at the join after the buffer's `alloc` (104,
+  `at52`: the header and the two `spec_extend`s, the vector `ConcatFormT.Acc` at each step) and after the second
+  `spec_extend` (136, `at68`: the prefix, `counted`, the last drop). `spec_extend`'s and `counted`'s preconditions and
+  postconditions, and this function's own precondition (`PreS`), are sealed.
+
+  ## Main definitions
+
+  * `PreT`, `PostT`, `SpecT`
+
+  ## Main results
+
+  * `se_pre`, `acc_step`, `cnt_pre`, `postF`, `blk`, `at52`, `at68`, `total`
+-/
+
 import Rv64mc.Proof.Layout.MemoryIfT
+import Rv64mc.Proof.Layout.CountedFootT
 import Rv64mc.Proof.Layout.GpowT
 import Rv64mc.Proof.Runtime.PanicsT
 import Rv64mc.Gen.Tmpl.Verifier.Layout.Flushes.Bytecode
@@ -19,16 +48,31 @@ open Rv64mc.Gen.Verifier.Layout.Flushes.Bytecode (Link tmpl d_c8_d6dfd6bc_words)
 
 variable {env : Env}
 
+/-- The total precondition: `self` (`a0`) `PairT.FlushesT`, aligned, a `Flushes` of `Form`s; `operands` (`a3`, a
+    `Vec<Form>` passed by its header's address) a `Vec<Form>` whose header is a caller's frame object. -/
 def PreT (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
   FlushesT env m (regs .x2) (regs .x10) ∧ (regs .x10).toNat % 8 = 0 ∧ FlushesFormT env m (regs .x10) ∧
     StackObj (regs .x2) (regs .x13) 24 ∧ VecFormT env m (regs .x13)
 
-def SpecT (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsT env p i need (PreT env) (StateDerivedT.PostT env) OutT AbortStop
+/-- The total postcondition: `self` a `Flushes` of `Form`s, each vector one longer, each buffer the entry's or
+    allocated since (`StateDerivedT.PostT`), and grown only by memory allocated during the call
+    (`PairFootT.Grows`). -/
+def PostT (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
+  StateDerivedT.PostT env regs m r' m' ∧ PairFootT.Grows env m m' (regs .x10)
 
+/-- **The total contract of `Flushes::bytecode`**, or the guest's abort. -/
+def SpecT (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  HoldsT env p i need (PreT env) (PostT env) OutT AbortStop
+
+/-- The precondition, sealed so that the executor keeps it as one hypothesis. -/
 @[irreducible] def PreS (env : Env) (regs : Reg → Word) (m : MachineState) : Prop := PreT env regs m
 
 theorem preS_eq : PreS env = PreT env := by unfold PreS; rfl
+
+/-- `counted`'s second postcondition, sealed so that the executor keeps it as one hypothesis. -/
+@[irreducible] def KPostF (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) :
+    Prop :=
+  CountedFootT.PostF env regs m r' m'
 
 
 open Rv64mc.Proof.Layout.ConcatFormT (Acc Slots Saved)
@@ -47,7 +91,8 @@ theorem se_pre {m M : MachineState} {top q l : Word} {n c : Nat} {R : Reg → Wo
     (hA : Acc env m M (top + 18446744073709551528#64) n c)
     (hkM : ∀ x : Word, (x.toNat < (env.next m).toNat ∨ top.toNat ≤ x.toNat) → M.getMem x = m.getMem x)
     (hnM : (env.next m).toNat ≤ (env.next M).toNat) (hMx : (env.next M).toNat ≤ env.heapEnd.toNat)
-    (hs : SliceFT env m top q l) (hroom : n + l.toNat ≤ c) (r2 : R .x2 = top + 18446744073709551456#64) (r10 : R .x10 = top + 18446744073709551528#64)
+    (hs : SliceFT env m top q l) (hroom : n + l.toNat ≤ c) (r2 : R .x2 = top + 18446744073709551456#64)
+    (r10 : R .x10 = top + 18446744073709551528#64)
     (r11 : R .x11 = q) (r12 : (R .x12).toNat = q.toNat + 24 * l.toNat) : SEPre env R M := by
   obtain ⟨hV, hn, hc, hc0, hFs, hAb⟩ := hA
   have hlay := env.layout
@@ -361,19 +406,42 @@ theorem post {m M m6 : MachineState} {top : Word} {regs R' r6 : Reg → Word}
   unfold KPost at hP
   exact hpost r6 r' m6 hP
 
+/-- **The return, from `counted`'s second postcondition**: `post`'s, and `self` grown only by fresh memory. -/
+theorem postF {m M m6 : MachineState} {top : Word} {regs R' r6 : Reg → Word}
+    (hpre : PreT env regs m) (h2 : regs .x2 = top) (hW : Windows env top m)
+    (hstk : env.stackLimit.toNat + 160 ≤ top.toNat) (hF : env.Frame top Tactic.F m M)
+    (hFs : env.Frame (top + 18446744073709551456#64) (OutT R' M) M m6)
+    (hP : KPostF env R' M r6 m6) (s10 : R' .x10 = regs .x10) :
+    (∀ x : Word, top.toNat - 64 ≤ x.toNat → x.toNat < top.toNat → m6.getMem x = M.getMem x) ∧
+      env.Frame top (OutT regs m) m m6 ∧ ∀ r', PostT env regs m r' m6 := by
+  unfold KPostF CountedFootT.PostF at hP
+  obtain ⟨hP1, hG⟩ := hP
+  obtain ⟨k6, F6, hpost⟩ := post hpre h2 hW hstk hF hFs (by unfold KPost; exact hP1) s10
+  refine ⟨k6, F6, fun r' => ⟨hpost r', ?_⟩⟩
+  obtain ⟨⟨-, -, ⟨ha1, ha2⟩, -⟩, -, hFF, -⟩ := hpre
+  rw [h2] at ha1
+  have hlay := env.layout
+  have htl := hW.top_le
+  have kM := ConcatFormT.keepM (by omega) hF
+  rw [s10] at hG
+  exact PairFootT.Grows.of_keep hFF hF.1 (fun b hb => kM b (.inl hb)) (fun b h1 h2 => kM b (.inr (by omega))) hG
+
 /-- **The return after the last drop**: the frame and the postcondition kept. -/
 theorem post7 {m m6 m7 : MachineState} {top : Word} {regs r' : Reg → Word}
     (hpre : PreT env regs m) (h2 : regs .x2 = top) (hstk : env.stackLimit.toNat + 160 ≤ top.toNat)
-    (F6 : env.Frame top (OutT regs m) m m6) (P6 : StateDerivedT.PostT env regs m r' m6)
+    (F6 : env.Frame top (OutT regs m) m m6) (P6 : PostT env regs m r' m6)
     (d7 : env.Frame (top + 18446744073709551456#64) (fun _ => False) m6 m7) :
-    env.Frame top (OutT regs m) m m7 ∧ StateDerivedT.PostT env regs m r' m7 := by
+    env.Frame top (OutT regs m) m m7 ∧ PostT env regs m r' m7 := by
   obtain ⟨⟨-, -, ⟨ha1, ha2⟩, -⟩, -, -⟩ := hpre
   rw [h2] at ha1
   have t160 := top_sub (top := top) (c := 18446744073709551456#64) (k := 160) rfl (by omega)
   have hlay := env.layout
   have k7 := thru d7 (by omega) fun _ h => h.elim
-  exact ⟨F6.trans d7 (by omega) fun _ h => h.elim, postT_keep P6 d7.1 (fun b hb => k7 b (.inl hb))
-    fun b h1 h2 => k7 b (.inr (by omega))⟩
+  have kb : ∀ b : Word, b.toNat < (env.next m6).toNat → m7.getMem b = m6.getMem b := fun b hb => k7 b (.inl hb)
+  have ks : ∀ b : Word, (regs .x10).toNat ≤ b.toNat → b.toNat < (regs .x10).toNat + 48 →
+      m7.getMem b = m6.getMem b := fun b h1 h2 => k7 b (.inr (by omega))
+  refine ⟨F6.trans d7 (by omega) fun _ h => h.elim, postT_keep P6.1 d7.1 kb ks, fun x hx => ?_⟩
+  exact P6.2 x (PairFootT.FFoot.keep P6.1.1 d7.1 kb ks x hx)
 
 /-! ## The head: `constant(g^opcode)`'s block and the operands -/
 
@@ -453,11 +521,11 @@ variable {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl 
     (hnN : 160 + needK ≤ need)
     (hdrop : Runtime.DropT.DropSpecT env p L.dropGlueVecForm.idx 0)
     (hconst : ConstantAlT.specT env p L.constant.idx) (hcol : ColAlT.colSpecT env p L.col.idx needC)
-    (hcnt : HoldsT env p L.counted.idx needK (KPre env) (KPost env) OutT AbortStop)
+    (hcnt : HoldsT env p L.counted.idx needK (KPre env) (KPostF env) OutT AbortStop)
     {needS : Nat} (hnS : 160 + needS ≤ need)
     (hse : HoldsT env p L.specExtend.idx needS (SEPre env) (SEPost env) SpecExtendFormT.OutT AbortStop)
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hk : ∀ r' m', HoldsT.post env (StateDerivedT.PostT env) OutT ret top regs m r' m' →
+    (hk : ∀ r' m', HoldsT.post env (PostT env) OutT ret top regs m r' m' →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
@@ -492,7 +560,7 @@ theorem at68 :
     refine C5 _ ?_ ?_ ?_ ?_ ?_ ?_
     all_goals rfl
   all_goals
-    obtain ⟨k6, F6, P6⟩ := post (hP' trivial) h2 hW hlim F5 hret6_14 hret6_16 rfl
+    obtain ⟨k6, F6, P6⟩ := postF (hP' trivial) h2 hW hlim F5 hret6_14 hret6_16 rfl
     obtain ⟨t1, t2, t3, t4, t5, t6, t7, t8⟩ :=
       (hsl' trivial).keep (by omega) fun x l1 l2 => (k6 x l1 l2).trans (k5 x l1 l2)
   · exact t1
@@ -510,7 +578,7 @@ theorem at52 :
       (R .x21).toNat = l.toNat + 1 → (R .x21).toNat * 24 < 2 ^ 63 →
       env.Fresh M3 M (R .x10) ((R .x21).toNat * 24) → (R .x10).toNat % 8 = 0 →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 104, ret, top⟩ :: rest, R, M⟩ := by
-  have h68 := at68 hp hL hnK hnC hnN hdrop hconst hcol hcnt hnS hse hk hstop hneed hW h16 h2 hpre
+  have h68 := at68 hp hL hnK hnC hnN hdrop hconst hcol hcnt hk hstop hneed hW h16 h2 hpre
   intro R M M3 B q l hR hsl hF3 hFM hS hcd hcd3 hB hq hc hc63 hfr hal
   have hlim : env.stackLimit.toNat + 160 ≤ top.toNat := by simp only [Constant.need] at hnK; omega
   have hW3 : Windows env top M3 := hW.after hcd3 hF3.1
@@ -567,15 +635,15 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (hse : SpecExtendFormT.SpecT env p L.specExtend.idx needS)
     (hdrop : Runtime.DropT.DropSpecT env p L.dropGlueVecForm.idx 0)
     (hcol : ColAlT.colSpecT env p L.col.idx needC)
-    (hcnt : CountedT.SpecT env p L.counted.idx needK) (hpanic : Aborts env p L.panicNounwindFmt.idx 0) :
+    (hcnt : CountedFootT.SpecF env p L.counted.idx needK) (hpanic : Aborts env p L.panicNounwindFmt.idx 0) :
     SpecT env p i need := by
   have hal' : HoldsT env p L.alloc.idx needA AllocPre (AllocPost env) (Stop := AbortStop) :=
     hal.mono_stop fun _ _ _ _ _ h => h.1
   have hse' := ConcatFormT.se_spec hse
-  have hcnt' : HoldsT env p L.counted.idx needK (KPre env) (KPost env) OutT AbortStop := by
-    unfold KPre KPost; exact hcnt
+  have hcnt' : HoldsT env p L.counted.idx needK (KPre env) (KPostF env) OutT AbortStop := by
+    unfold KPre KPostF; exact hcnt
   have hw1 := hd.words (List.mem_cons_self ..)
-  suffices h : HoldsT env p i need (PreS env) (StateDerivedT.PostT env) OutT AbortStop by rwa [preS_eq] at h
+  suffices h : HoldsT env p i need (PreS env) (PostT env) OutT AbortStop by rwa [preS_eq] at h
   rv_autoT hp stop [54] with [hL, hw1] using [hal', hgpow, hpanic]
   have hP : PreT env regs m := by rw [← preS_eq]; exact hpre_6
   have hlim : env.stackLimit.toNat + 160 ≤ top.toNat := by simp only [Constant.need] at hnK; omega
@@ -592,21 +660,30 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   have A19 := hret1_19
   have G14 := hret3_14
   have G18 := hret3_18
+  obtain ⟨rA, hrA⟩ : ∃ rA, rA = r1 := ⟨_, rfl⟩
+  subst hrA
   rv_symT hp stop [104] with [hL, hw1] using [hconst (Model.gpowRust (regs .x12)), hal', hhe]
-  all_goals try (rw [inWindow_iff]; first | (rw [x8]; omega) | (rw [x16]; omega))
-  all_goals try (first | (rw [x8]; omega) | (rw [x16]; omega))
   all_goals try exact (Layout.CloneFormsT.data_ok hpre_8 hd (List.mem_cons_self ..) (by decide)).1
   all_goals try exact (Layout.CloneFormsT.data_ok hpre_8 hd (List.mem_cons_self ..) (by decide)).2
   all_goals
-    obtain ⟨hsl0, hF0, hS0, hc0, hn0⟩ := ConcatFormT.saved_ok (top := top) (ret := ret) (regs := regs) (by omega) hpre_5 hpre_4
+    obtain ⟨hsl0, hF0, hS0, hc0, hn0⟩ :=
+      ConcatFormT.saved_ok (top := top) (ret := ret) (regs := regs) (by omega) hpre_5 hpre_4
     simp only [ConcatFormT.saved] at hsl0 hF0 hS0 hc0 hn0
-    have hblk := blk (B := r1 .x10) hP hpre_2 hpre_8 hlim hsl0 hF0 A14 A16 A17 A18 G14 hret1_14 ?rc hret1_16
+    have hblk := blk (B := rA .x10) hP hpre_2 hpre_8 hlim hsl0 hF0 A14 A16 A17 A18 G14 hret1_14 ?rc hret1_16
       ⟨hret1_17, hret1_18⟩
     case rc => rfl
     obtain ⟨sl3, F3, hB, hq, hlen⟩ := hblk
+    have k0 := ConcatFormT.keepM (by omega) F3
+    have hso : top.toNat ≤ (regs .x13).toNat := hpre_2 ▸ hP.2.2.2.1.1
+    have e8 : MachineState.getMem m1 (regs .x13 + 8#64) = MachineState.getMem m (regs .x13 + 8#64) :=
+      k0 _ (.inr (by rw [x8]; omega))
+    have e16 : MachineState.getMem m1 (regs .x13 + 16#64) = MachineState.getMem m (regs .x13 + 16#64) :=
+      k0 _ (.inr (by rw [x16]; omega))
+    rw [e8, e16] at hq
+    rw [e16] at hlen
     obtain ⟨h24, h63⟩ := ConcatFormT.sz24 hc_2
-    have hS1 : (MachineState.getMem m1 (regs .x13 + 16#64) + 1#64).toNat =
-        (MachineState.getMem m1 (regs .x13 + 16#64)).toNat + 1 := by
+    have hS1 : (MachineState.getMem m (regs .x13 + 16#64) + 1#64).toNat =
+        (MachineState.getMem m (regs .x13 + 16#64)).toNat + 1 := by
       rw [BitVec.toNat_add, show (1#64).toNat = 1 from rfl]; omega
   · exfalso
     have := congrArg BitVec.toNat hc
@@ -614,6 +691,11 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     omega
   · rw [h24]; omega
   · rw [h24] at hret2_18
+    have t160 := top_sub (top := top) (c := 18446744073709551456#64) (k := 160) rfl (by omega)
+    have x2 := hret2_14.2.1
+    have hlay := env.layout
+    have htl := hpre_8.top_le
+    have hna := hpre_8.nextAddr_ge
     refine at52 hp hL hnK hnC hnN hdrop hconst hcol hcnt' hnS hse' hk hstop hpre_3 hpre_8 hpre_7 hpre_2 hP _ _ m1
       _ _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       (sl3.keep (by omega) fun x l1 l2 => fkeep hret2_14 (.inr (by omega)) (.inr (by omega))
@@ -622,7 +704,11 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       (hret2_19.trans (hret1_19.trans (G18.trans (A19.trans hc0))))
       (hret1_19.trans (G18.trans (A19.trans hc0))) hB hq ?_ ?_ ⟨hret2_16, ?_⟩ hret2_17
     · exact hS1
-    · rw [hS1]; omega
-    · rw [hS1]; omega
+    · rw [Tactic.rf_get_x21, hS1]; omega
+    · simp only [Tactic.rf_get_x21, Tactic.rf_get_x10] at hret2_18 ⊢; simp only [hS1] at hret2_18 ⊢; omega
 
 end Rv64mc.Proof.Layout.BytecodeT
+
+/-- info: 'Rv64mc.Proof.Layout.BytecodeT.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Layout.BytecodeT.total
