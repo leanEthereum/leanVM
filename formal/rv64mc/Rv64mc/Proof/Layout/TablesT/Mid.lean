@@ -257,7 +257,8 @@ theorem cstep {m M3 M4 : MachineState} {top ret B d A0 A8 A16 A24 A32 A40 D8 D16
   rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | hj
   · exact hG.2.2.2.2.2 j hj
   · subst hj
-    refine ⟨vkeep hV (.inr ⟨by omega, by omega⟩) (by omega) (congrArg BitVec.toNat hn').ge fun b l1 l2 => kf b (.inl (by omega)), ?_⟩
+    refine ⟨vkeep hV (.inr ⟨by omega, by omega⟩) (by omega) (congrArg BitVec.toNat hn').ge
+      fun b l1 l2 => kf b (.inl (by omega)), ?_⟩
     rw [hA]; exact hFB
 
 /-- **A round for the `Table` `k < 4`**: a builder into `top - 648`, `from_elem` into the `Table`'s `Vec<E>`, the copy

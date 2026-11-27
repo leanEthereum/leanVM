@@ -102,7 +102,8 @@ theorem call_keep {m M M1 : MachineState} {top ret : Word} {regs : Reg → Word}
 theorem hnat {top : Word} (h : 928 ≤ top.toNat) :
     (top + 18446744073709550720#64).toNat = top.toNat - 896 ∧ (top + 18446744073709551552#64).toNat = top.toNat - 64 ∧
       (top + 18446744073709550696#64).toNat = top.toNat - 920 ∧
-      (top + 18446744073709550688#64).toNat = top.toNat - 928 ∧ (top + 18446744073709550768#64).toNat = top.toNat - 848 :=
+      (top + 18446744073709550688#64).toNat = top.toNat - 928 ∧
+      (top + 18446744073709550768#64).toNat = top.toNat - 848 :=
   ⟨top_sub rfl (by omega), top_sub rfl (by omega), top_sub rfl (by omega), top_sub rfl (by omega),
     top_sub rfl (by omega)⟩
 
@@ -272,7 +273,8 @@ theorem c_ok {m M : MachineState} {top ret : Word} {regs : Reg → Word} {N : Na
   · rw [vecLen_eq, hk _ (.inr (by rw [toNat_add_ofNat (by omega)]; omega))]; exact hl
   · rw [vecPtr_eq, hk _ (.inr (by rw [toNat_add_ofNat (by omega)]; omega))]; exact hp
   · unfold cp; rw [get_ne (by omega), get_ne (by omega), MachineState.getMem_setMem_eq]
-  · rw [e8 _ 18446744073709550704#64 rfl, e8 _ 18446744073709551560#64 rfl]; unfold cp; rw [get_ne (by omega), MachineState.getMem_setMem_eq]
+  · rw [e8 _ 18446744073709550704#64 rfl, e8 _ 18446744073709551560#64 rfl]; unfold cp
+    rw [get_ne (by omega), MachineState.getMem_setMem_eq]
   · rw [show top + 18446744073709550696#64 + 16#64 = top + 18446744073709550712#64 by rw [BitVec.add_assoc]; rfl,
       show top + 18446744073709551552#64 + 16#64 = top + 18446744073709551568#64 by rw [BitVec.add_assoc]; rfl]
     unfold cp; rw [MachineState.getMem_setMem_eq]
@@ -312,7 +314,8 @@ theorem h29_of {m M1 M2 M3 M4 : MachineState} {top ret : Word} {regs R1 R1' R2 R
   obtain ⟨K2, I2, V2, l2, P2⟩ := e_ok hW hlim h16 K1 I1 f2 r2 r2' c2 s2 p2 rfl
   have H := c_ok hW hlim h16 K2 I2 V2 l2 P2 K1.next_le
   have H3 := fr_ok hW hlim h16 H f3 c3 s3 fun a ha => by
-    have := Hash.KeccakFT.copyOut_frame (o := 848) q848 (by omega) r3 ha; rw [r3', show (200#64 : Word).toNat = 200 from rfl] at this; omega
+    have := Hash.KeccakFT.copyOut_frame (o := 848) q848 (by omega) r3 ha
+    rw [r3', show (200#64 : Word).toNat = 200 from rfl] at this; omega
   exact fr_ok hW hlim h16 H3 f4 c4 s4 fun a ha => by
     unfold Spec.Hash.KeccakF.Out InRange at ha; rw [r4] at ha
     have e : Spec.Hash.KeccakF.stateBytes = 200 := rfl
@@ -331,7 +334,8 @@ theorem pre94 {m M4 M6 : MachineState} {top ret : Word} {regs R6 : Reg → Word}
   have q416 := top_sub (top := top) (c := 18446744073709551200#64) (k := 416) rfl (by omega)
   have q408 := top_sub (top := top) (c := 18446744073709551208#64) (k := 408) rfl (by omega)
   have H6 := fr_ok hW hlim h16 h f6 c6 s6 fun a ha => by
-    have := Hash.KeccakFT.copyOut_frame (o := 616) q616 (by omega) r6 ha; rw [r6', show (200#64 : Word).toNat = 200 from rfl] at this; omega
+    have := Hash.KeccakFT.copyOut_frame (o := 616) q616 (by omega) r6 ha
+    rw [r6', show (200#64 : Word).toNat = 200 from rfl] at this; omega
   exact st_ok hW hlim h16 (st_ok hW hlim h16 H6 (by omega) (by omega)) (by omega) (by omega)
 
 end Rv64mc.Proof.Layout.TablesT
