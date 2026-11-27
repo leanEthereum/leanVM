@@ -159,7 +159,8 @@ local macro "fw1_chain" : tactic => `(tactic| (
     keep2_1 _ (Tactic.le_of_toNat (by rw [hsp]; have := c.isLt; rw [BitVec.toNat_add]; omega))
   have k1 := fun (c : Word) (hc : 18446744073709550464 ≤ c.toNat) =>
     keep1_1 (top + c) (Tactic.le_of_toNat (by rw [hsp]; have := c.isLt; rw [BitVec.toNat_add]; omega))
-  have hB5 : BaseM env ret top regs m (S5 top M) := bs_slot hCx.tO hlim (c := 18446744073709551096#64) (by decide) (by decide)
+  have hB5 : BaseM env ret top regs m (S5 top M) := bs_slot hCx.tO hlim (c := 18446744073709551096#64)
+    (by decide) (by decide)
     (bs_slot hCx.tO hlim (c := 18446744073709551088#64) (by decide) (by decide)
     (bs_slot hCx.tO hlim (c := 18446744073709551080#64) (by decide) (by decide)
     (bs_slot hCx.tO hlim (c := 18446744073709551072#64) (by decide) (by decide)
