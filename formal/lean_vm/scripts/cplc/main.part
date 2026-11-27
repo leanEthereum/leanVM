@@ -1,9 +1,32 @@
 
+def hexT (n : ℕ) : String := s!"nat_hex% \"{String.mk (Nat.toDigits 16 n)}\""
+
+/-- A packed map of slots of `w` bits above a `64`-bit salt `0`, slot `k` holding `v + 1`. -/
+def pmapN (m : List (ℕ × ℕ)) (w : ℕ) : ℕ :=
+  m.foldl (fun n (k, v) => n ||| ((v + 1) <<< (64 + w * k))) 0
+
+/-- The `PTree` text of a map, its leaves at most about `4096` bits. -/
+def ptreeT (m : Std.HashMap ℕ ℕ) (w : ℕ) : String := Id.run do
+  let n := m.fold (fun x k _ => max x (k + 1)) 0
+  let per := max 1 (4096 / w)
+  let mut d := 0
+  while (n >>> d) > per do d := d + 1
+  let es := m.toList
+  let rec go (r lvl : ℕ) (fuel : ℕ) : String :=
+    match fuel with
+    | 0 => "(.leaf 0)"
+    | fuel + 1 =>
+      if lvl == d then
+        let v := pmapN ((es.filter fun (k, _) => k % (1 <<< d) == r).map fun (k, x) => (k >>> d, x)) w
+        s!"(.leaf {hexT v})"
+      else s!"(.node {go r (lvl + 1) fuel} {go (r ||| (1 <<< lvl)) (lvl + 1) fuel})"
+  return go 0 0 (d + 1)
+
 /-- The justifications of function `j`: per offset `(block, tag, r1, r2)`, the failures. -/
 def justFn (T : Tables) (fns : Array CompiledFunction) (index : Std.HashMap String ℕ)
     (semMap : Std.HashMap String (List (ℕ × List ℕ))) (selfByEntry : Std.HashMap ℕ (List ℕ))
     (expTable : Std.HashMap ℕ ℕ) (j : ℕ) (cf : Core.Fn) :
-    Except String (Array (ℕ × ℕ × ℕ × ℕ × ℕ) × Array String × ℕ × ℕ) := do
+    Except String (Array (ℕ × ℕ × ℕ × ℕ × ℕ) × Array String × ℕ × ℕ × String) := do
   let f := fns[j]!
   let main := j == 1
   let (_, _, fsz, locs, segsC, _, _, _) ← match certOf false T fns index semMap j cf with
@@ -69,7 +92,92 @@ def justFn (T : Tables) (fns : Array CompiledFunction) (index : Std.HashMap Stri
           jumpFails := jumpFails + 1
           fails := fails.push s!"branch@{o} b{b} {od} {of}"
       | _, _ => pure ()
-  return (out, fails, jumps, jumpFails)
+  -- the certificate's text
+  let hiOf (b : ℕ) : ℕ := (blocks[b]!).bEnd
+  let mut lanes : Array ℕ := Array.replicate f.instructionCount 0
+  for (o, b, t, r1, r2) in out do
+    lanes := lanes.set! o (b ||| (t <<< 16) ||| (r1 <<< 22) ||| (r2 <<< 43))
+  let mut jw : Std.HashMap ℕ ℕ := {}
+  let mut xw : Std.HashMap ℕ ℕ := {}
+  let mut tabRow : Std.HashMap ℕ ℕ := {}
+  let mut chainRow : Std.HashMap ℕ ℕ := {}
+  let cw (b o : ℕ) : ℕ := match cellKW c b o with
+    | some (k, r) => k ||| (r <<< 3)
+    | none => 0
+  for s in segs do
+    let (r, _) := LayoutCheck.offs s
+    for k in [0:s.items.size] do
+      let o := r[k]!
+      match s.items[k]!, st.owner.get? o with
+      | .ins (.jump oc od of), some b =>
+        lanes := lanes.set! o (b ||| (41 <<< 16))
+        jw := jw.insert o (cw b oc ||| (cw b od <<< 21) ||| (cw b of <<< 42))
+      | .branch _ od of _, some b =>
+        lanes := lanes.set! o (b ||| (42 <<< 16))
+        jw := jw.insert o ((cw b od <<< 21) ||| (cw b of <<< 42))
+      | .ins (.instr _ (.deref o1 o2 o3 .cell)), some b =>
+        match justW c b 0 (.deref o1 o2 o3 .cell) with
+        | some (26, i, _) =>
+          let (tb, _, t, sel) := c.tabs[i - 1]!
+          tabRow := tabRow.insert (i - 1) (tb ||| (hiOf tb <<< 16) ||| (t <<< 32) ||| (sel <<< 48) ||| (o2 <<< 64))
+        | some (27, a, _) =>
+          let row := (hiOf a <<< 16) ||| (o3 <<< 32) ||| (o1 <<< 48) ||| (o2 <<< 64)
+          if (chainRow.get? a).any (· != row) then throw s!"{f.name}: chain arm {a} reads two ways"
+          chainRow := chainRow.insert a row
+        | _ => pure ()
+      | .ins (.instr _ (.mul x _ _)), some b =>
+        if ((lanes[o]! >>> 16) &&& 63) == 13 then
+          match stat.get? x with
+          | some (.fpg _) => pure ()
+          | _ => match (c.atomsAt b x).find? (fun (_, la) => match la with | .addr p0 (_ :: _) => p0 == x | _ => false) with
+            | some (a, _) => xw := xw.insert o (a + 1)
+            | none => throw s!"{f.name}: mul by a frame address at {o}"
+      | _, _ => pure ()
+  -- tables also hold the reads no lane cites (a jump's cell witnesses name them)
+  for (i, (tb, _, t, sel)) in c.tabs.toList.zipIdx.map (fun (x, i) => (i, x)) do
+    unless tabRow.contains i do tabRow := tabRow.insert i (tb ||| (hiOf tb <<< 16) ||| (t <<< 32) ||| (sel <<< 48))
+  let field (v o : ℕ) : ℕ := v <<< o
+  let mut atomRow : Std.HashMap ℕ ℕ := {}
+  let mut wide : Std.HashMap ℕ ℕ := {}
+  let pk (l : List ℕ) : ℕ := l.foldr (fun x n => (x &&& 65535) ||| (n <<< 16)) 0
+  for ((b, la), a) in atoms.toList.zipIdx do
+    let base := (b <<< 4) ||| (hiOf b <<< 20)
+    let cs (l : List ℕ) : ℕ := (l.zipIdx.foldl (fun n (x, k) => n ||| field x (36 + 16 * k)) 0)
+    let row? : Option ℕ := match la with
+      | .const d (k0, k1) => some (1 ||| cs [d] ||| field k0 116 ||| field k1 180)
+      | .add d x y => some (2 ||| cs [d, x, y])
+      | .mul d x y => some (3 ||| cs [d, x, y])
+      | .same x y => some (4 ||| cs [x, y])
+      | .load d p off => some (5 ||| cs [d, p, off])
+      | .ne x i p => some (6 ||| cs [x, i, p])
+      | .range x y t1 t2 k => some (7 ||| cs [x, y, t1, t2, k])
+      | .inK x y => some (8 ||| cs [x, y])
+      | .keccak ins outs iO oO => some (9 ||| cs [outs.headD 0, (if iO then 1 else 0) + (if oO then 2 else 0)])
+      | .addr p (r :: _) => some (10 ||| cs [p, r])
+      | _ => none
+    if let some row := row? then
+      atomRow := atomRow.insert a (row ||| base)
+      if let .keccak ins outs _ _ := la then wide := wide.insert a (pk (ins ++ outs))
+  let mut callRow : Std.HashMap ℕ ℕ := {}
+  let mut frame : Std.HashMap ℕ ℕ := {}
+  for ((b, _, q, r, pt, as, rs), i) in c.calls.toList.zipIdx do
+    callRow := callRow.insert i (b ||| (hiOf b <<< 16) ||| (q <<< 32) ||| (r <<< 48))
+    for (x, k) in (as ++ rs).zipIdx do frame := frame.insert (i * 256 + 2 + k) (1 + 4 * x)
+    match pt with
+    | .gp e => for o in c.selfOf e do frame := frame.insert (i * 256 + o) 2
+    | _ => pure ()
+  let statM := stat.fold (fun m o p => m.insert o (match p with
+    | .k (k0, k1) => 4 * (k0 + (k1 <<< 64)) + 2
+    | .fpg e => 4 * e + 1)) ({} : Std.HashMap ℕ ℕ)
+  let nxM := nx.foldl (fun m (o, fc) => m.insert o (match fc with
+    | .val cv => 1 + 4 * cv
+    | .hdr i => 2 + 4 * i
+    | _ => 3)) ({} : Std.HashMap ℕ ℕ)
+  let lanesL := (List.range ((lanes.size + 63) / 64)).map fun g =>
+    ((lanes.extract (64 * g) (64 * g + 64)).toList.zipIdx.foldl (fun n (x, k) => n ||| (x <<< (64 * k))) 0)
+  let text := s!"⟨{fsz}, {main}, {f.entryPc}, {ptreeT atomRow 248}, {ptreeT wide 512}, {ptreeT callRow 80}, {ptreeT frame 24}, {ptreeT tabRow 96}, {ptreeT chainRow 96}, {ptreeT statM 136}, {ptreeT nxM 24}, {ptreeT jw 72}, {ptreeT xw 24}⟩|" ++
+    "[" ++ ", ".intercalate (lanesL.map hexT) ++ "]"
+  return (out, fails, jumps, jumpFails, text)
 
 open LeanVM.Guest GuestCert in
 def main (args : List String) : IO UInt32 := do
@@ -84,7 +192,33 @@ def main (args : List String) : IO UInt32 := do
   let selfByEntry : Std.HashMap ℕ (List ℕ) := (fns.toList.drop 1).foldl (fun m f =>
     m.insert f.entryPc ((factsOf T f false).env.map (·.1))) {}
   let expTable : Std.HashMap ℕ ℕ := logTable.fold (fun m k e => m.insert e k) {}
-  let only := (args.head?).map String.toNat!
+  let emit := args.head? == some "--emit"
+  let only := if emit then none else (args.head?).map String.toNat!
+  let names ← IO.FS.readFile "LeanVM/Guest/Data/Names.lean"
+  let mut idx : Std.HashMap String ℕ := {}
+  let mut inI := false
+  for l in names.splitOn "\n" do
+    if l == "namespace I" then inI := true
+    else if l.startsWith "end" then inI := false
+    else if inI && l.startsWith "abbrev «" then
+      let key := ((l.drop 8).takeWhile (· != '»')).toString
+      if let some k := (l.splitOn ":= ").getLast?.bind (·.toNat?) then idx := idx.insert key (k + 1)
+  if emit then
+    let out := args[1]!
+    let mut text := "module\n\npublic import LeanVM.Guest.B2C.Cplc.Check\npublic import LeanVM.Guest.Data.Pows\npublic import LeanVM.Guest.Packed.NatLit\n"
+    for nm in args.drop 3 do text := text ++ s!"public import LeanVM.Guest.Pack.{args[2]!}.Bundle\n"; break
+    text := text ++ "\nset_option linter.all false\n\nnamespace LeanVM.Guest.B2C.Cplc.Gen\n\nopen LeanVM.Guest\n\n@[expose] public section\n\n"
+    for nm in args.drop 3 do
+      let some j := idx.get? nm | do IO.eprintln s!"no function {nm}"; return 1
+      match justFn T fns index semMap selfByEntry expTable j (P[j - 1]!) with
+      | .error e => IO.eprintln e; return 1
+      | .ok (_, fails, _, _, t) =>
+        unless fails.isEmpty do IO.eprintln s!"{nm}: {fails.size} unjustified"; return 1
+        let parts := t.splitOn "|"
+        text := text ++ s!"/-- `{nm}`. -/\nnoncomputable def cd{j} : CD := {parts[0]!}\n\nnoncomputable def lanes{j} : List ℕ := {parts[1]!}\n\n" ++
+          s!"theorem ok{j} : pcOk cd{j} Data.powTree Fn.«{nm}».code lanes{j} = true := by decide +kernel\n\n"
+    IO.FS.writeFile out (text ++ "end\nend LeanVM.Guest.B2C.Cplc.Gen\n")
+    return 0
   let mut tags : Array ℕ := Array.replicate 64 0
   let mut nIns := 0
   let mut nFail := 0
@@ -96,7 +230,7 @@ def main (args : List String) : IO UInt32 := do
     if only.isSome && only != some j then continue
     match justFn T fns index semMap selfByEntry expTable j cf with
     | .error e => IO.println s!"{j} {cf.name}: ERROR {e}"; bad := bad.push cf.name
-    | .ok (out, fails, jn, jf) =>
+    | .ok (out, fails, jn, jf, _) =>
       for (_, _, t, _, _) in out do tags := tags.modify t (· + 1)
       nIns := nIns + out.size + fails.size - jf
       nFail := nFail + fails.size - jf
