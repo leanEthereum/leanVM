@@ -34,13 +34,14 @@ open Rv64mc.Gen.Verifier.Transcript.Sumcheck (Link tmpl)
 
 /-- The total precondition: the transcript (`a1`) `TranscriptAtT` and owned with its proof, the 40-byte result
     (`a0`) in a window, 8-byte aligned, owned, apart from the transcript and its proof, and the `eq_factors` slice
-    (`a5`, `a6` elements of 24 bytes) empty or in a window and 8-byte aligned. -/
+    (`a5`, `a6` elements of 24 bytes) empty or in the statement's windows (`inWindow`: the heap, the static data or
+    the stack; three callers pass a static `&[None; N]`) and 8-byte aligned. -/
 def PreT (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
   TranscriptAtT env m (regs .x11) ∧ OwnedT env m (regs .x2) (regs .x11) ∧
     InWin env (regs .x10) 40 ∧ (regs .x10).toNat % 8 = 0 ∧ env.Owned m (regs .x2) (regs .x10) 40 ∧
     Apart (regs .x10) 40 (regs .x11) Layouts.Transcript.byteSize ∧
     Apart (regs .x10) 40 (m.getMem (regs .x11 + 328#64)) Layouts.Proof.byteSize ∧
-    (regs .x16 = 0#64 ∨ InWin env (regs .x15) (24 * (regs .x16).toNat) ∧ (regs .x15).toNat % 8 = 0)
+    (regs .x16 = 0#64 ∨ inWindow (regs .x15) (24 * (regs .x16).toNat) = true ∧ (regs .x15).toNat % 8 = 0)
 
 /-- The total postcondition: the transcript `TranscriptAtT` and owned again, its proof's address kept, and, unless
     the result holds `Err`, the challenges at the result's start a vector of `a6` elements. -/
@@ -80,7 +81,7 @@ theorem loop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
   have hn0 : regs .x16 ≠ 0#64 := fun h => by
     rw [h, show (0#64 : Word).toNat = 0 from rfl] at hj
     omega
-  obtain ⟨hns, hw, ha⟩ := n_small hC hW (by omega) hn0
+  obtain ⟨hns, hw, ha⟩ := n_small hC hn0
   exact rp_ok env p i L hp hL hnR hrp hstop hstk h16 hW hw ha herr
     (smp_ok env p i L hp hL hnS hsa hstop hstk h16 hW hns
       (push_ok env p i L hp hL hnP hpe hstk h16 hW hC hns hfin fun R' M' h => ih (k - 1) R' M' (by omega)

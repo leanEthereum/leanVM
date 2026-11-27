@@ -9,7 +9,7 @@
 
   ## Main results
 
-  * `eSumCopiedSafe`, `sumcheckRoundPoly`, `sumcheck`
+  * `eSumCopiedSafe`, `sumcheckRoundPoly`, `sumcheck`, `eqFactorsStatic`
 -/
 
 import Rv64mc.Table.TranscriptT4
@@ -19,6 +19,8 @@ import Rv64mc.Table.TranscriptT
 import Rv64mc.Proof.Transcript.SumcheckRoundPolyT
 import Rv64mc.Table.MultilinearT6e
 import Rv64mc.Proof.Transcript.SumcheckT
+import Rv64mc.Gen.Link.Verifier.Bus
+import Rv64mc.Gen.Link.Verifier.Keccak
 
 namespace Rv64mc.Table.TranscriptT7b
 
@@ -54,6 +56,19 @@ theorem sumcheck (hd : HashT.KeccakTables env) (hc : FieldT.ClmulTable env) :
     (by decide) (by decide) (by decide) (RuntimeT.alloc env hnext hend) (sumcheckRoundPoly env hnext hend hd hc)
     (TranscriptT3.sample env hd) (MultilinearT6e.polyEvalOwn env hc)
 
+omit hnext hend in
+/-- **The static `eq_factors` slices meet `SumcheckT.PreT`**: the `&[None; N]` arrays in the static data that
+    `verify_bus_balance` (48, `sites2.py` step 288) and `verify_keccak` (60, step 450) pass with `a6 = 4`, and
+    `verify_layer` (138, step 224) with `a6 = 11`, lie in the statement's windows and are 8-byte aligned. -/
+theorem eqFactorsStatic :
+    (inWindow Verifier.Bus.VerifyBusBalance.link.d_c96_2ea9ab91.addr (24 * 4) = true ∧
+      Verifier.Bus.VerifyBusBalance.link.d_c96_2ea9ab91.addr.toNat % 8 = 0) ∧
+    (inWindow Verifier.Keccak.VerifyKeccak.link.d_c96_2ea9ab91.addr (24 * 4) = true ∧
+      Verifier.Keccak.VerifyKeccak.link.d_c96_2ea9ab91.addr.toNat % 8 = 0) ∧
+    (inWindow Verifier.Keccak.VerifyLayer.link.d_c264_44b8aa4d.addr (24 * 11) = true ∧
+      Verifier.Keccak.VerifyLayer.link.d_c264_44b8aa4d.addr.toNat % 8 = 0) := by
+  decide
+
 end Rv64mc.Table.TranscriptT7b
 
 /-- info: 'Rv64mc.Table.TranscriptT7b.eSumCopiedSafe' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -67,3 +82,7 @@ end Rv64mc.Table.TranscriptT7b
 /-- info: 'Rv64mc.Table.TranscriptT7b.sumcheck' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.TranscriptT7b.sumcheck
+
+/-- info: 'Rv64mc.Table.TranscriptT7b.eqFactorsStatic' does not depend on any axioms -/
+#guard_msgs in
+#print axioms Rv64mc.Table.TranscriptT7b.eqFactorsStatic

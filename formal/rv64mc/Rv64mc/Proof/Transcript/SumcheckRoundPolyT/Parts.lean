@@ -787,7 +787,7 @@ set_option rv_sym.heap true in
 theorem pro_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
     {need : Nat} {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word}
     {m : MachineState} (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hn : 176 ≤ need)
-    (hal : top.toNat % 16 = 0) (hW : Windows env top m) (hw : InWin env (regs .x15) 24)
+    (hal : top.toNat % 16 = 0) (hw : inWindow (regs .x15) 24 = true)
     (ha : (regs .x15).toNat % 8 = 0)
     (hA : ∀ R M, ARegs top regs R ∧ BaseM env ret top regs m M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 54, ret, top⟩ :: rest, R, M⟩)
@@ -801,6 +801,8 @@ theorem pro_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   have hs0 := hB0.1.2.2.1
   rv_introT hR
   have hlim : env.stackLimit.toNat + 176 ≤ top.toNat := by omega
+  have hw' := inWindow_iff.1 hw
+  clear hw
   have hX := PLift.up hB0
   clear hB0
   rv_symT hp stop [54, 136] with [hlim]

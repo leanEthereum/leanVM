@@ -34,9 +34,10 @@ open Rv64mc.Gen.Verifier.Transcript.Transcript.SumcheckRoundPoly (Link tmpl)
 
 /-- The total precondition: `next_scalar`'s (`NextScalarT.PreT`: the transcript (`a1`) `TranscriptAtT` and owned
     with its proof, the result's slot (`a0`) owned, in a window, 8-byte aligned, apart from both), and the
-    `Option<E>` (`a5`) in a window and 8-byte aligned. -/
+    `Option<E>` (`a5`) in the statement's windows (`inWindow`: the heap, the static data or the stack; callers pass
+    an element of a static `&[None; N]`) and 8-byte aligned. -/
 def PreT (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
-  NextScalarT.PreT env regs m ∧ InWin env (regs .x15) 24 ∧ (regs .x15).toNat % 8 = 0
+  NextScalarT.PreT env regs m ∧ inWindow (regs .x15) 24 = true ∧ (regs .x15).toNat % 8 = 0
 
 /-- The total postcondition: `next_scalars`' (`NextScalarsT.PostT`): the transcript `TranscriptAtT` and owned again,
     its proof's address kept, and, unless the slot holds `Err` (the niche `-1`), the slot a vector (`OkVec`). -/
@@ -241,7 +242,7 @@ theorem kept (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
     (b_ns env p i L hp hL hnN hns hstop hpre_3 hpre_27 hpre_28 hE
       (b_as env p i L hp hL hnA hnE hal hes hstop hpre_3 hpre_27 hpre_28 hC
         (b_cat env p i L hp hL hnC hcat hstop hpre_3 hpre_27 hpre_28 hJ)))
-  have hrest := pro_ok env p i L hp hpre_3 hn hpre_27 hpre_28 hpre_25 hpre_26 hA hB
+  have hrest := pro_ok env p i L hp hpre_3 hn hpre_27 hpre_25 hpre_26 hA hB
   rv_symT hp stop [28] with [hL, (by omega : env.stackLimit.toNat + 176 ≤ top.toNat)]
   refine hrest _ _ ⟨⟨?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
   iterate 7 · rv_closeT

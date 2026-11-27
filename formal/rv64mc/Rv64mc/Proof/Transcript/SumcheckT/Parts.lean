@@ -39,8 +39,8 @@ open Rv64mc.Gen.Verifier.Transcript.Sumcheck (Link tmpl)
 abbrev Out (regs : Reg → Word) (m : MachineState) : Word → Prop := NextScalar.Out 40 regs m
 
 /-- The entry's facts the parts carry whole: the transcript and its proof, the result's 40 bytes in a window,
-    aligned, owned, apart from both, and the `eq_factors` slice (`a5`, `a6` elements of 24 bytes) empty or in a
-    window and aligned. -/
+    aligned, owned, apart from both, and the `eq_factors` slice (`a5`, `a6` elements of 24 bytes) empty or in the
+    statement's windows (`inWindow`) and aligned. -/
 structure Ctx (env : Env) (top : Word) (regs : Reg → Word) (m : MachineState) : Prop where
   tT : TranscriptAtT env m (regs .x11)
   tO : OwnedT env m top (regs .x11)
@@ -49,7 +49,7 @@ structure Ctx (env : Env) (top : Word) (regs : Reg → Word) (m : MachineState) 
   oS : env.Owned m top (regs .x10) 40
   apST : Apart (regs .x10) 40 (regs .x11) Layouts.Transcript.byteSize
   apSP : Apart (regs .x10) 40 (m.getMem (regs .x11 + 328#64)) Layouts.Proof.byteSize
-  eq : regs .x16 = 0#64 ∨ InWin env (regs .x15) (24 * (regs .x16).toNat) ∧ (regs .x15).toNat % 8 = 0
+  eq : regs .x16 = 0#64 ∨ inWindow (regs .x15) (24 * (regs .x16).toNat) = true ∧ (regs .x15).toNat % 8 = 0
 
 /-- What every part keeps of memory: `SavedT.MemOk` with the thirteen saved registers' slots, from `top - 8` (the
     return address) down to `top - 104` (`s11`). -/
@@ -256,17 +256,15 @@ def PInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     (M : MachineState) : Prop :=
   LInv env ret top regs m j R M ∧ ∃ c : Word, BufT env M c (R .x22) 16 ∧ (R .x21).toNat ≤ c.toNat
 
-/-- `a6` elements of `eq_factors`, when there are any, are in a window: `24 a6` is small. -/
+/-- `a6` elements of `eq_factors`, when there are any, are in the statement's windows: `24 a6` is small. -/
 theorem n_small {env : Env} {top : Word} {regs : Reg → Word} {m : MachineState} (hC : Ctx env top regs m)
-    (hW : Windows env top m) (hlim : env.stackLimit.toNat ≤ top.toNat) (hn : regs .x16 ≠ 0#64) :
-    24 * (regs .x16).toNat ≤ 0xc0000000 ∧ InWin env (regs .x15) (24 * (regs .x16).toNat) ∧
+    (hn : regs .x16 ≠ 0#64) :
+    24 * (regs .x16).toNat ≤ 0xc0000000 ∧ inWindow (regs .x15) (24 * (regs .x16).toNat) = true ∧
       (regs .x15).toNat % 8 = 0 := by
   rcases hC.eq with h | ⟨hw, ha⟩
   · exact absurd h hn
-  · have hlay := env.layout
-    have ht := hW.top_le
-    refine ⟨?_, hw, ha⟩
-    unfold InWin at hw
+  · refine ⟨?_, hw, ha⟩
+    rw [inWindow_iff] at hw
     omega
 
 /-- `n <<< 4` as a number, for a small `n`. -/
@@ -321,12 +319,12 @@ theorem ent_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     refine hfin _ _ ⟨rfl, b3, ?_⟩
     simp (disch := decide) only [Hdr, getMem_setMem_off, MachineState.getMem_setMem_eq]
     exact ⟨⟨Or.inl rfl, by decide, Nat.le_refl _⟩, hc.symm⟩
-  · rw [shl4 (n_small hC hW (by omega) hc).1]
-    have := (n_small hC hW (by omega) hc).1
+  · rw [shl4 (n_small hC hc).1]
+    have := (n_small hC hc).1
     omega
   · exact absurd (congrArg BitVec.toNat hc) (by simp only [BitVec.toNat_ofNat]; omega)
   · have hB := hX.down
-    obtain ⟨hns, -, -⟩ := n_small hC hW (by omega) hc_1
+    obtain ⟨hns, -, -⟩ := n_small hC hc_1
     have h16 := shl4 hns
     obtain ⟨b0, -⟩ := base_none hB hlim hret1_14 hret1_19 hret1_15 keep1_1 keep1_2
     have hn1 := hret1_14.1
@@ -359,11 +357,13 @@ theorem hdrV_at {env : Env} {M : MachineState} {top : Word} (c : Word) (h : VecT
   exact ⟨h3, h4, h5⟩
 
 /-- The `j`-th `eq_factor`, `j < a6`, is in a window and aligned. -/
-theorem eq_elem {env : Env} {a : Word} {n j : Nat} (hw : InWin env a (24 * n)) (ha : a.toNat % 8 = 0)
-    (hj : j < n) : InWin env (a + BitVec.ofNat 64 (24 * j)) 24 ∧ (a + BitVec.ofNat 64 (24 * j)).toNat % 8 = 0 := by
-  have hl := hw.lt
+theorem eq_elem {a : Word} {n j : Nat} (hw : inWindow a (24 * n) = true) (ha : a.toNat % 8 = 0)
+    (hj : j < n) :
+    inWindow (a + BitVec.ofNat 64 (24 * j)) 24 = true ∧ (a + BitVec.ofNat 64 (24 * j)).toNat % 8 = 0 := by
+  rw [inWindow_iff] at hw
   have e : (a + BitVec.ofNat 64 (24 * j)).toNat = a.toNat + 24 * j := toNat_add_ofNat (by omega)
-  exact ⟨hw.sub (by omega) (by omega), by omega⟩
+  rw [inWindow_iff, e]
+  omega
 
 set_option rv_sym.heap true in
 /-- The round polynomial (instructions 54 to 61) into the frame (`sp + 0x20`), then the branch on its tag: `Err`
@@ -375,7 +375,7 @@ theorem rp_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (h16 : top.toNat % 16 = 0) (hW : Windows env top m)
-    (hw : InWin env (regs .x15) (24 * (regs .x16).toNat)) (ha : (regs .x15).toNat % 8 = 0) {j : Nat}
+    (hw : inWindow (regs .x15) (24 * (regs .x16).toNat) = true) (ha : (regs .x15).toNat % 8 = 0) {j : Nat}
     (herr : ∀ R M, R .x2 = top + 18446744073709551456#64 ∧ BaseM env ret top regs m M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 184, ret, top⟩ :: rest, R, M⟩)
     (hok : ∀ R M, PInv env ret top regs m j R M →
