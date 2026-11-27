@@ -138,7 +138,7 @@ theorem ff_at {k j : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word} (hW : Wind
     (FF top k M1 j M).toNat = (vecPtr M (FH top)).toNat + 24 * (OW top k M1 j M).toNat ∧
       0x10000000 ≤ (FF top k M1 j M).toNat ∧ (FF top k M1 j M).toNat + 24 ≤ (env.next M).toNat ∧
       (FF top k M1 j M).toNat % 8 = 0 := by
-  obtain ⟨⟨hB, -, hK, -, -, -, -, M0, -, -, -, hP⟩, -⟩ := h
+  obtain ⟨⟨hB, -, hK, -, -, -, -, M0, -, -, -, -, hP⟩, -⟩ := h
   have ep := (forms_hdr hK hlim).1
   have el := (forms_hdr hK hlim).2
   have hge := hW.next_ge

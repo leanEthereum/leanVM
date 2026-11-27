@@ -4,9 +4,9 @@
   The block loop's memory invariant `XMem` (template labels 674 to 781): `DMem`'s facts with `LInv`'s snapshot `M0`
   exposed, bounded by a word `W` (`NEXT M0 ≤ W`, every piece below `W`), and every piece of the forms at or above
   `NEXT` at the function's entry. The last fact is what lets `add_scaled` write into the forms (label 740) within
-  the function's frame; `LInv` does not carry it (`NEXT m ≤ NEXT M0` is missing there), so the block loop takes it
-  as `NLo` at its entry. With `W` the value of `NEXT` at the block's `constant` call, every word the constant form
-  occupies is at or above `W`, so `add_scaled` into the constant form (label 725) keeps `XMem` (`xmem_out`).
+  the function's frame; it follows from `DMem` (`dmem_nlo`: `LInv`'s snapshot has `NEXT m ≤ NEXT M0`). With `W`
+  the value of `NEXT` at the block's `constant` call, every word the constant form occupies is at or above `W`,
+  so `add_scaled` into the constant form (label 725) keeps `XMem` (`xmem_out`).
 
   ## Main definitions
 
@@ -14,7 +14,7 @@
 
   ## Main results
 
-  * `xmem_of`, `xmem_dmem`, `sponge_up`, `xmem_out`, `xmem_none`, `xmem_slot`, `foot_of_formIn`
+  * `xmem_of`, `xmem_dmem`, `dmem_nlo`, `sponge_up`, `xmem_out`, `xmem_none`, `xmem_slot`, `foot_of_formIn`
 -/
 
 import Rv64mc.Proof.Bus.BusBalT.SideB1
@@ -46,8 +46,8 @@ def XMem (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
   BaseM env ret top regs m M ∧ (∃ R1, LInv env ret top regs m k R1 M1) ∧ BKeep top M1 M ∧
     (env.next M1).toNat ≤ (env.next M).toNat ∧ TabOk env M1 M t1 (vecLen M1 (BLA top k)).toNat ∧
     TabOk env M1 M t2 (M1.getMem (BLA top k + 40#64)).toNat ∧ TabOk env M1 M t3 (RW top k 16 M1).toNat ∧
-    ∃ M0, (env.next M0).toNat ≤ W ∧ Since env m M0 M ∧ ClaimsT env M0 (top + 18446744073709550968#64) ∧
-      FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
+    ∃ M0, (env.next m).toNat ≤ (env.next M0).toNat ∧ (env.next M0).toNat ≤ W ∧ Since env m M0 M ∧
+      ClaimsT env M0 (top + 18446744073709550968#64) ∧ FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
       Pieces env top (env.next M0) M (vecPtr M (FH top)) (vecLen M (FH top)).toNat k ∧
       ∀ b, FPiece M (vecPtr M (FH top)) (vecLen M (FH top)).toNat b →
         (env.next m).toNat ≤ b.toNat ∧ b.toNat < W
@@ -57,20 +57,27 @@ variable {env : Env} {ret top : Word} {regs : Reg → Word} {m : MachineState}
 /-- **`XMem` at `W = NEXT`** from `DMem` and `NLo`. -/
 theorem xmem_of {k : Nat} {M1 M : MachineState} {t1 t2 t3 : Word} (h : DMem env ret top regs m k M1 t1 t2 t3 M)
     (hN : NLo env top m M) : XMem env ret top regs m k M1 t1 t2 t3 (env.next M).toNat M := by
-  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hS0, hCl, hFc, hP⟩ := h
-  exact ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hS0.1, hS0, hCl, hFc, hP, fun b hb => ⟨hN b hb, (hP.1.1 b hb).2⟩⟩
+  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hm0, hS0, hCl, hFc, hP⟩ := h
+  exact ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hm0, hS0.1, hS0, hCl, hFc, hP, fun b hb => ⟨hN b hb, (hP.1.1 b hb).2⟩⟩
 
 /-- **`DMem` and `NLo` from `XMem`.** -/
 theorem xmem_dmem {k : Nat} {M1 M : MachineState} {t1 t2 t3 : Word} {W : Nat}
     (h : XMem env ret top regs m k M1 t1 t2 t3 W M) : DMem env ret top regs m k M1 t1 t2 t3 M ∧ NLo env top m M := by
-  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, -, hS0, hCl, hFc, hP, hb⟩ := h
-  exact ⟨⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hS0, hCl, hFc, hP⟩, fun b h => (hb b h).1⟩
+  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hm0, -, hS0, hCl, hFc, hP, hb⟩ := h
+  exact ⟨⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hm0, hS0, hCl, hFc, hP⟩, fun b h => (hb b h).1⟩
+
+/-- **`NLo` from `DMem`**: every piece is at or above `NEXT` at `LInv`'s snapshot, itself no lower than at the
+    entry. -/
+theorem dmem_nlo {k : Nat} {M1 M : MachineState} {t1 t2 t3 : Word} (h : DMem env ret top regs m k M1 t1 t2 t3 M) :
+    NLo env top m M := by
+  obtain ⟨-, -, -, -, -, -, -, M0, hm0, -, -, -, hP⟩ := h
+  exact fun b hb => le_trans hm0 (hP.1.1 b hb).1
 
 /-- `XMem` for a larger bound. -/
 theorem XMem.mono {k : Nat} {M1 M : MachineState} {t1 t2 t3 : Word} {W W' : Nat}
     (h : XMem env ret top regs m k M1 t1 t2 t3 W M) (hW : W ≤ W') : XMem env ret top regs m k M1 t1 t2 t3 W' M := by
-  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, h0, hS0, hCl, hFc, hP, hb⟩ := h
-  exact ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, by omega, hS0, hCl, hFc, hP, fun b h => ⟨(hb b h).1, by
+  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hm0, h0, hS0, hCl, hFc, hP, hb⟩ := h
+  exact ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hm0, by omega, hS0, hCl, hFc, hP, fun b h => ⟨(hb b h).1, by
     have := (hb b h).2; omega⟩⟩
 
 /-- **The sponge kept** by a memory agreeing at and above `top`. -/
@@ -94,7 +101,7 @@ theorem xmem_out {out' : Word → Prop} {k : Nat} {M1 M X : MachineState} {t1 t2
     XMem env ret top regs m k M1 t1 t2 t3 W X ∧
       ∀ a : Word, (a.toNat < (env.next M).toNat ∨ top.toNat - 1152 ≤ a.toNat) → ¬ out' a →
         X.getMem a = M.getMem a := by
-  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, h0, hS0, hCl, hFc, hP, hb⟩ := h
+  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hm0, h0, hS0, hCl, hFc, hP, hb⟩ := h
   have hlay := env.layout
   have hnx := hB.1.1.2.1
   have hnX := hf.2.1
@@ -122,7 +129,7 @@ theorem xmem_out {out' : Word → Prop} {k : Nat} {M1 M X : MachineState} {t1 t2
     (kk _ (.inr (by omega)) (no _ (.inl ⟨by omega, by omega⟩))) fun b hb => .inl ((hiff b).1 hb)
   have ep := (forms_hdr kF hlim).1
   have el := (forms_hdr kF hlim).2
-  refine ⟨⟨b, hI, hK.trans kF, by omega, hT1.mono hf1, hT2.mono hf1, hT3.mono hf1, M0, h0,
+  refine ⟨⟨b, hI, hK.trans kF, by omega, hT1.mono hf1, hT2.mono hf1, hT3.mono hf1, M0, hm0, h0,
     since_add hS0 hf1 (fun c hc => kk c (.inl (by have := hS0.1; omega))
       (no c (.inr (.inr ⟨by omega, by have := hS0.1; omega⟩)))), hCl,
     hFc.trans (fr (by omega) (by omega)), ?_, ?_⟩, kk⟩
@@ -146,7 +153,7 @@ theorem xmem_slot {k : Nat} {M1 M : MachineState} {t1 t2 t3 c v : Word} {W : Nat
     (hc1 : 18446744073709550464 ≤ c.toNat) (hc2 : c.toNat ≤ 18446744073709551504) (hd : SlotFree c.toNat)
     (h : XMem env ret top regs m k M1 t1 t2 t3 W M) :
     XMem env ret top regs m k M1 t1 t2 t3 W (M.setMem (top + c) v) := by
-  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, h0, hS0, hCl, hFc, hP, hb⟩ := h
+  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hm0, h0, hS0, hCl, hFc, hP, hb⟩ := h
   have hlay := env.layout
   have hnx := hB.1.1.2.1
   have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by have := c.isLt; rw [BitVec.toNat_add]; omega
@@ -166,7 +173,7 @@ theorem xmem_slot {k : Nat} {M1 M : MachineState} {t1 t2 t3 c v : Word} {W : Nat
   have ep := (forms_hdr kF hlim).1
   have el := (forms_hdr kF hlim).2
   refine ⟨bs_slot hO hlim hc1 hc2 hB, hI, hK.trans kF, by rw [hN]; exact hn, hT1.mono (by rw [hN]),
-    hT2.mono (by rw [hN]), hT3.mono (by rw [hN]), M0, h0,
+    hT2.mono (by rw [hN]), hT3.mono (by rw [hN]), M0, hm0, h0,
     since_add hS0 (by rw [hN]) (fun c' hc' => MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by
       have := hS0.1; omega))), hCl, hFc.set (by omega), ?_, ?_⟩
   · rw [ep, el]; exact ⟨hF', hBF', hT'⟩

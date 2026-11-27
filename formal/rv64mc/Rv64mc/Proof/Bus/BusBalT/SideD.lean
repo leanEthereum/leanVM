@@ -121,15 +121,15 @@ theorem slL_keep {top : Word} {k : Nat} {M1 X Y : MachineState} {cnt : Word} (hl
   · rw [h2 _ (by tn) (by tn)]; exact a7
 
 /-- **What side `k`'s body keeps from `dot` on**, from the iteration's start `M1` to `M`: `BaseM`, `LInv k` at
-    `M1`, `BKeep`, `NEXT` no lower, the three tables by place, the claims at `LInv`'s snapshot `M0` (`Since`,
-    `ClaimsT`, the claims' header), the forms and the totals (`Pieces`) at `M`. -/
+    `M1`, `BKeep`, `NEXT` no lower, the three tables by place, the claims at `LInv`'s snapshot `M0` (`NEXT` at the
+    entry no higher, `Since`, `ClaimsT`, the claims' header), the forms and the totals (`Pieces`) at `M`. -/
 def DMem (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (k : Nat) (M1 : MachineState)
     (t1 t2 t3 : Word) (M : MachineState) : Prop :=
   BaseM env ret top regs m M ∧ (∃ R1, LInv env ret top regs m k R1 M1) ∧ BKeep top M1 M ∧
     (env.next M1).toNat ≤ (env.next M).toNat ∧ TabOk env M1 M t1 (vecLen M1 (BLA top k)).toNat ∧
     TabOk env M1 M t2 (M1.getMem (BLA top k + 40#64)).toNat ∧ TabOk env M1 M t3 (RW top k 16 M1).toNat ∧
-    ∃ M0, Since env m M0 M ∧ ClaimsT env M0 (top + 18446744073709550968#64) ∧
-      FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
+    ∃ M0, (env.next m).toNat ≤ (env.next M0).toNat ∧ Since env m M0 M ∧
+      ClaimsT env M0 (top + 18446744073709550968#64) ∧ FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
       Pieces env top (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
         (vecLen M (top + 18446744073709551128#64)).toNat k
 
@@ -179,7 +179,7 @@ theorem dmem_of {k : Nat} {M1 M : MachineState} {t1 t2 t3 : Word} (hC : Ctx env 
   have hlow : ∀ c : Word, c.toNat < (env.next M1).toNat → M.getMem c = M1.getMem c := fun c hc =>
     bodyK_low hC hlim hK hc
   obtain ⟨hB, ⟨R1, hI⟩, hk, fT, f68, -, hn⟩ := hK
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hBF, -, -, M0, hS0, hCl, hFc, hFS, hTO⟩ := id hI
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hBF, -, -, M0, hm0, hS0, hCl, hFc, hFS, hTO⟩ := id hI
   have hlay := env.layout
   have eT : (top + 18446744073709551104#64).toNat = top.toNat - 512 := by tn
   have hP : Pieces env top (env.next M0) M (vecPtr M1 (top + 18446744073709551128#64))
@@ -187,7 +187,7 @@ theorem dmem_of {k : Nat} {M1 M : MachineState} {t1 t2 t3 : Word} (hC : Ctx env 
     pieces_congr ⟨hFS, hBF, hTO⟩ hn (fun c hc => hlow c (hFS.1 c hc).2)
       (fun c h1 h2 => fT c (by omega) (by omega)) (f68 _ (by tn) (by tn))
   rw [← (forms_hdr hk hlim).1, ← (forms_hdr hk hlim).2] at hP
-  exact ⟨⟨hB, ⟨R1, hI⟩, hk, hn, hT1, hT2, h3, M0,
+  exact ⟨⟨hB, ⟨R1, hI⟩, hk, hn, hT1, hT2, h3, M0, hm0,
     since_add hS0 hn (fun c hc => hlow c (by have := hS0.1; omega)),
     hCl, hFc.trans (hk.2.2.1.sub (by omega) (by omega)), hP⟩, c1, c2, b3, b6, b4, b5, b2, a1⟩
 
@@ -198,7 +198,7 @@ theorem dmem_none {k : Nat} {M1 M X : MachineState} {t1 t2 t3 : Word} (hO : Owne
     (hs : env.Static X) (hk : ∀ a : Word, top + 18446744073709550464#64 ≤ a → X.getMem a = M.getMem a) :
     DMem env ret top regs m k M1 t1 t2 t3 X ∧
       ∀ a : Word, (a.toNat < (env.next M).toNat ∨ top.toNat - 1152 ≤ a.toNat) → X.getMem a = M.getMem a := by
-  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hS0, hCl, hFc, hP⟩ := h
+  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hm0, hS0, hCl, hFc, hP⟩ := h
   obtain ⟨b, kk⟩ := base_none hO hB hlim hf hc hs hk
   have hf1 := hf.1
   have hlay := env.layout
@@ -209,7 +209,7 @@ theorem dmem_none {k : Nat} {M1 M X : MachineState} {t1 t2 t3 : Word} (hO : Owne
   have hP' := pieces_low hP hf1 (fun c hc => kk c (.inl hc)) (fun c h1 _ => kk c (.inr (by omega)))
     (kk _ (.inr (by tn)))
   rw [← (forms_hdr kF hlim).1, ← (forms_hdr kF hlim).2] at hP'
-  exact ⟨⟨b, hI, hK.trans kF, by omega, hT1.mono hf1, hT2.mono hf1, hT3.mono hf1, M0,
+  exact ⟨⟨b, hI, hK.trans kF, by omega, hT1.mono hf1, hT2.mono hf1, hT3.mono hf1, M0, hm0,
     since_add hS0 hf1 (fun c hc => kk c (.inl (by have := hS0.1; omega))), hCl, hFc.trans (fr (by omega)), hP'⟩,
     kk⟩
 
@@ -219,7 +219,7 @@ theorem dmem_slot {k : Nat} {M1 M : MachineState} {t1 t2 t3 c v : Word} (hO : Ow
     (hc1 : 18446744073709550464 ≤ c.toNat) (hc2 : c.toNat ≤ 18446744073709551504) (hd : SlotFree c.toNat)
     (h : DMem env ret top regs m k M1 t1 t2 t3 M) :
     DMem env ret top regs m k M1 t1 t2 t3 (M.setMem (top + c) v) := by
-  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hS0, hCl, hFc, hP⟩ := h
+  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hm0, hS0, hCl, hFc, hP⟩ := h
   have hlay := env.layout
   have hnx := hB.1.1.2.1
   have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by have := c.isLt; rw [BitVec.toNat_add]; omega
@@ -235,7 +235,7 @@ theorem dmem_slot {k : Nat} {M1 M : MachineState} {t1 t2 t3 c v : Word} (hO : Ow
     (MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)))
   rw [← (forms_hdr kF hlim).1, ← (forms_hdr kF hlim).2] at hP'
   refine ⟨bs_slot hO hlim hc1 hc2 hB, hI, hK.trans kF, by rw [hN]; exact hn, hT1.mono (by rw [hN]),
-    hT2.mono (by rw [hN]), hT3.mono (by rw [hN]), M0,
+    hT2.mono (by rw [hN]), hT3.mono (by rw [hN]), M0, hm0,
     since_add hS0 (by rw [hN]) (fun c' hc' => MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by
       have := hS0.1; omega))), hCl, hFc.set (by omega), hP'⟩
 
