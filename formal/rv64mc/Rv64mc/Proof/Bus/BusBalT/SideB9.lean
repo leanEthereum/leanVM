@@ -50,7 +50,7 @@ theorem sh24k (k : Nat) (hk : k < 3) :
 
 /-- **`self` at label 740**: the saved pointer plus `24 k` is the owner's `Form` `k`. -/
 theorem self740 {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word}
-    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (hM : CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
+    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (hM : CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
     (hk : k < 3) :
     M.getMem (top + 18446744073709550720#64) + (M.getMem (top + 18446744073709550712#64) + BitVec.ofNat 64 k <<< 3) =
       FS top M (OWm top k M1 j m).toNat k := by

@@ -39,7 +39,7 @@ abbrev CPm (top : Word) (k : Nat) (M1 : MachineState) (j : Nat) (m : MachineStat
 
 /-- At label 715, the inner loop's head, coordinate `i`: `BEInv`'s registers but `x23`; the weights' count left
     plus one in `x22`, the weights' cursor in `x26`, the coordinates' cursor in `x23`, the bound in `x21`; `i` below
-    the coordinates' count and at most the weights'; `CMem`. -/
+    the coordinates' count and at most the weights'; `CnMem`. -/
 def ILInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (k : Nat) (M1 : MachineState)
     (t1 t2 t3 cnt : Word) (j i : Nat) (R : Reg → Word) (M : MachineState) : Prop :=
   R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ k < 3 ∧ R .x24 = BitVec.ofNat 64 j ∧
@@ -49,19 +49,19 @@ def ILInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
     R .x23 = CPm top k M1 j m + 16#64 + BitVec.ofNat 64 (24 * i) ∧
     (R .x21).toNat = (RW top k 56 M1).toNat - ((NCm top k M1 j m).toNat - 1) ∧
     i < (NCm top k M1 j m).toNat ∧ i ≤ (RW top k 56 M1).toNat ∧
-    ∃ Nc, CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M
+    ∃ Nc, CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M
 
-/-- At label 727, after the coordinates: `BEInv`'s registers but `x23`; `CMem`. -/
+/-- At label 727, after the coordinates: `BEInv`'s registers but `x23`; `CnMem`. -/
 def BFInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (k : Nat) (M1 : MachineState)
     (t1 t2 t3 cnt : Word) (j : Nat) (R : Reg → Word) (M : MachineState) : Prop :=
   R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ k < 3 ∧ R .x24 = BitVec.ofNat 64 j ∧
-    R .x9 = BitVec.ofNat 64 k ∧ R .x20 = BB top k M1 j ∧ ∃ Nc, CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M
+    R .x9 = BitVec.ofNat 64 k ∧ R .x20 = BB top k M1 j ∧ ∃ Nc, CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M
 
 variable {env : Env} {ret top : Word} {regs : Reg → Word} {m : MachineState}
 
-/-- `BMem` from `CMem`. -/
+/-- `BMem` from `CnMem`. -/
 theorem cmem_bmem {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word}
-    (h : CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M) : BMem env ret top regs m k M1 t1 t2 t3 cnt j M :=
+    (h : CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M) : BMem env ret top regs m k M1 t1 t2 t3 cnt j M :=
   ⟨(xmem_dmem h.1).1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
 
 /-- `(n << 3 - 8) >> 3` is `n - 1` for `n ≥ 1`. -/
@@ -91,7 +91,7 @@ theorem cnt_val (s e : Word) :
 
 /-- **Side `k`'s weights** (their record at `M1`): in a window, aligned. -/
 theorem wts_ok {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word}
-    (h : CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M) (hk : k < 3) :
+    (h : CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M) (hk : k < 3) :
     inWindow (RW top k 48 M1) (16 * (RW top k 56 M1).toNat) = true ∧ (RW top k 48 M1).toNat % 8 = 0 := by
   obtain ⟨R1, hI⟩ := h.1.2.1
   have hS := (linv_lframe hI).2.2.2.2.1 k hk
@@ -99,7 +99,7 @@ theorem wts_ok {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word}
 
 /-- **Block `j`'s coordinates** at the entry: a vector of `Form`s, read alike in `M`, fewer than `2^59`. -/
 theorem crd_ok {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word} (hC : Ctx env top regs m)
-    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (h : CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
+    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (h : CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
     (hk : k < 3) :
     M.getMem (BB top k M1 j + 16#64) = NCm top k M1 j m ∧ M.getMem (BB top k M1 j + 8#64) = CPm top k M1 j m ∧
       VecT env m (BB top k M1 j) 24 ∧ FormsT env m (CPm top k M1 j m) (NCm top k M1 j m).toNat ∧

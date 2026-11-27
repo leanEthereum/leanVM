@@ -4,7 +4,7 @@
   The block loop's `add_scaled` calls into the constant form (template label 725), the facts each one needs and
   keeps: the owner's `Vec<Form>` header in the forms' buffer under `XMem` (`ffm_x`), the constant form's buffer
   below `NEXT` and, nonempty, at or above `Nc` (`cc_buf`), `add_scaled`'s precondition with a coordinate's terms as
-  `other` (`pre725`, `other` below `Nc`), and `CMem` across the call (`cmem_add`: what `add_scaled` writes is the
+  `other` (`pre725`, `other` below `Nc`), and `CnMem` across the call (`cmem_add`: what `add_scaled` writes is the
   constant form's header and its buffer, at or above `Nc`, and its heap after is its heap before or fresh,
   `self_foot`).
 
@@ -60,7 +60,7 @@ theorem ffm_x {k j W : Nat} {M1 M : MachineState} {t1 t2 t3 : Word}
 
 /-- **The constant form's buffer**: none, or below `NEXT` and at or above `Nc`. -/
 theorem cc_buf {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word}
-    (hM : CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M) :
+    (hM : CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M) :
     (vecCap M (CC top)).toNat = 0 ∨ (Nc ≤ (vecPtr M (CC top)).toNat ∧
       (vecPtr M (CC top)).toNat + 40 * (vecCap M (CC top)).toNat ≤ (env.next M).toNat) := by
   obtain ⟨-, -, -, -, -, -, -, -, ⟨⟨-, ⟨-, -, h3, -⟩, -⟩, -⟩, hfoot, -⟩ := hM
@@ -75,7 +75,7 @@ theorem cc_buf {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word}
 /-- **`add_scaled`'s precondition at label 725**: `self` the constant form (on the stack), `other` the terms `T`, `L`
     of a `Form`, below `Nc`. -/
 theorem pre725 {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt T L : Word} (hW : Windows env top m)
-    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (hM : CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
+    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (hM : CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
     (hb : BufT env M L T 40) (hT : TermsT env M T L.toNat) (hTl : L.toNat = 0 ∨ T.toNat + 40 * L.toNat ≤ Nc)
     {R : Reg → Word} (h2 : R .x2 = top + 18446744073709550464#64) (h10 : R .x10 = CC top) (h11 : R .x11 = T)
     (h12 : R .x12 = L) : Layout.AddScaledT.PreT env R M := by
@@ -93,17 +93,17 @@ theorem pre725 {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt T L : Word} (h
     · exact .inl h
     · exact .inr ⟨.inl (by omega), hcb.imp id fun h' => .inl (by omega)⟩
 
-/-- **`CMem` across `add_scaled` into the constant form**: it writes the constant form's header and its buffer (at
+/-- **`CnMem` across `add_scaled` into the constant form**: it writes the constant form's header and its buffer (at
     or above `Nc`), and leaves the constant form's heap at or above `Nc` (`self_foot`). -/
 theorem cmem_add {out' : Word → Prop} {k j Nc : Nat} {M1 M X : MachineState} {t1 t2 t3 cnt : Word}
     (hC : Ctx env top regs m) (hW : Windows env top m) (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat)
-    (hM : CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
+    (hM : CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
     (hf : env.Frame (top + 18446744073709550464#64) out' M X) (hc : X.code = M.code) (hs : env.Static X)
     (hout : ∀ a, out' a → InRange (CC top) 24 a ∨ InRange (vecPtr M (CC top)) (40 * (vecCap M (CC top)).toNat) a)
     (hk : ∀ a : Word, top + 18446744073709550464#64 ≤ a → ¬ out' a → X.getMem a = M.getMem a)
     (hF : FormT env X (CC top)) (hkf : KeptOrFresh env M X (CC top))
     (hg : Layout.AddScaledFreshT.Ghost env M (CC top) X) :
-    CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc X := by
+    CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc X := by
   have hlay := env.layout
   have htop := hW.top_le
   have hcb := cc_buf hM

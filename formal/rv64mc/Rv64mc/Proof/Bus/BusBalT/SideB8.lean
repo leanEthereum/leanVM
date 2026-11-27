@@ -169,7 +169,7 @@ theorem fs_at {k j W : Nat} {M1 M : MachineState} {t1 t2 t3 : Word}
 
 /-- The owner below the forms' count and `k` below its `Vec<Form>`'s length, read in `M`. -/
 theorem own_k {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word}
-    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (hM : CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M) :
+    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (hM : CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M) :
     (OWm top k M1 j m).toNat < (vecLen M (FH top)).toNat ∧
       k < (vecLen M (vecPtr M (FH top) + BitVec.ofNat 64 (24 * (OWm top k M1 j m).toNat))).toNat := by
   have ep := (forms_hdr hM.1.2.2.1 hlim).1
@@ -181,7 +181,7 @@ theorem own_k {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word}
 /-- **`add_scaled`'s precondition at label 740**: `self` the owner's `Form` `k`, `other` the constant form's
     terms. -/
 theorem pre740 {k j Nc : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word}
-    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (hM : CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
+    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (hM : CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
     {R : Reg → Word} (h2 : R .x2 = top + 18446744073709550464#64)
     (h10 : R .x10 = FS top M (OWm top k M1 j m).toNat k) (h11 : R .x11 = vecPtr M (CC top))
     (h12 : R .x12 = vecLen M (CC top)) : Layout.AddScaledT.PreT env R M := by
@@ -210,7 +210,7 @@ def GMem (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
 /-- **After `add_scaled` into the owner's `Form` `k`**: `GMem`, the constant form's header kept. -/
 theorem gmem_740 {out' : Word → Prop} {k j Nc : Nat} {M1 M X : MachineState} {t1 t2 t3 cnt : Word}
     (hC : Ctx env top regs m) (hW : Windows env top m) (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat)
-    (hM : CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
+    (hM : CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
     (hf : env.Frame (top + 18446744073709550464#64) out' M X) (hc : X.code = M.code) (hst : env.Static X)
     (hout : ∀ a, out' a → InRange (FS top M (OWm top k M1 j m).toNat k) 24 a ∨
       InRange (vecPtr M (FS top M (OWm top k M1 j m).toNat k))

@@ -4,13 +4,13 @@
   The block loop's `constant` call (template labels 692 to 701): `T2[j]`'s two words, the owner's `Form`s'
   pointer saved at `sp + 0x100`, `constant(sp + 0x3d0, beta)` (`ConstantAlT`: a `FormT` at `sp + 0x3d0` by
   `TermAlT.formT_of`, its heap at or above `NEXT` at the call by `foot_of_formIn`). From here to the call at label
-  740 the memory is `CMem`: `XMem` bounded by `Nc`, `NEXT` at the `constant` call, so that `add_scaled` into the
+  740 the memory is `CnMem`: `XMem` bounded by `Nc`, `NEXT` at the `constant` call, so that `add_scaled` into the
   constant form keeps it, the constant form a `FormT` with its heap at or above `Nc`, the owner's facts stated
   through its entry word.
 
   ## Main definitions
 
-  * `CC`, `OWm`, `FFm`, `CMem`, `BEInv`
+  * `CC`, `OWm`, `FFm`, `CnMem`, `BEInv`
 
   ## Main results
 
@@ -51,7 +51,7 @@ abbrev FFm (top : Word) (k : Nat) (M1 : MachineState) (j : Nat) (m : MachineStat
 /-- **Block `j`'s memory from its `constant` call to label 740**: `XMem` bounded by `Nc` (`NEXT` at the call, at
     or above `NEXT` at the entry), the frame words, the constant form at `sp + 0x3d0` a `FormT` with its heap at or
     above `Nc`, the owner below the forms' count, `k` below its `Vec<Form>`'s length, its pointer at `sp + 0x100`. -/
-def CMem (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (k : Nat) (M1 : MachineState)
+def CnMem (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (k : Nat) (M1 : MachineState)
     (t1 t2 t3 cnt : Word) (j Nc : Nat) (M : MachineState) : Prop :=
   XMem env ret top regs m k M1 t1 t2 t3 Nc M ∧ SlT top k M1 M t1 t2 ∧ SlL top k M1 M cnt ∧ j < cnt.toNat ∧
     cnt.toNat ≤ (M1.getMem (BLA top k + 40#64)).toNat ∧ cnt.toNat ≤ (RW top k 32 M1).toNat ∧
@@ -61,12 +61,12 @@ def CMem (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     M.getMem (top + 18446744073709550720#64) = M.getMem (FFm top k M1 j m + 8#64)
 
 /-- At label 701, after `constant`: the stack pointer, the result `x8`, `k` in `x9` and `x23`, `j` in `x24`, block
-    `j`'s address in `x20`; `CMem`. -/
+    `j`'s address in `x20`; `CnMem`. -/
 def BEInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (k : Nat) (M1 : MachineState)
     (t1 t2 t3 cnt : Word) (j : Nat) (R : Reg → Word) (M : MachineState) : Prop :=
   R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ R .x23 = BitVec.ofNat 64 k ∧ k < 3 ∧
     R .x24 = BitVec.ofNat 64 j ∧ R .x9 = BitVec.ofNat 64 k ∧ R .x20 = BB top k M1 j ∧
-    ∃ Nc, CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M
+    ∃ Nc, CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M
 
 variable {env : Env} {ret top : Word} {regs : Reg → Word} {m : MachineState}
 
@@ -77,7 +77,7 @@ theorem ow_m {k j : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word} (hC : Ctx e
   obtain ⟨b1, b2, -, -, -⟩ := blk_at hC hk h
   exact base_m hC hlim h.1.1 (by simp only [BB]; rw [toNat_add_ofNat (by omega)]; omega)
 
-/-- **`CMem` after `constant`**, from `BDInv`'s memory, the store at `sp + 0x100` and `constant`'s post. -/
+/-- **`CnMem` after `constant`**, from `BDInv`'s memory, the store at `sp + 0x100` and `constant`'s post. -/
 theorem cmem_const {out' : Word → Prop} {k j : Nat} {M1 M X : MachineState} {t1 t2 t3 cnt : Word}
     {f : LeanVM.Protocol.Verifier.Form} (hC : Ctx env top regs m) (hW : Windows env top m)
     (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (h16 : top.toNat % 16 = 0) (hk3 : k < 3)
@@ -92,7 +92,7 @@ theorem cmem_const {out' : Word → Prop} {k j : Nat} {M1 M X : MachineState} {t
     (hk : ∀ a : Word, top + 18446744073709550464#64 ≤ a → ¬ out' a →
       X.getMem a = (M.setMem (top + 18446744073709550720#64) (M.getMem (FF top k M1 j M + 8#64))).getMem a)
     (hF : Spec.Layout.FormIn (env.next M) (env.next X) X (CC top) f) (hal : Layout.TermAlT.FormAl X (CC top)) :
-    CMem env ret top regs m k M1 t1 t2 t3 cnt j (env.next M).toNat X := by
+    CnMem env ret top regs m k M1 t1 t2 t3 cnt j (env.next M).toNat X := by
   have hlay := env.layout
   have htop := hW.top_le
   obtain ⟨eF, f1, f2, f3⟩ := ff_at hW hlim hM hN ho

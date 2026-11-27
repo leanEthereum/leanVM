@@ -38,7 +38,7 @@ variable {env : Env} {ret top : Word} {regs : Reg → Word} {m : MachineState}
 /-- **Coordinate `c` of block `j`**: the coordinates' buffer in the heap, below `NEXT` at the entry, aligned; the
     coordinate a `Form` in `M`, its terms below `NEXT` at the entry. -/
 theorem crd_form {k j Nc c : Nat} {M1 M : MachineState} {t1 t2 t3 cnt : Word} (hC : Ctx env top regs m)
-    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (h : CMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
+    (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (h : CnMem env ret top regs m k M1 t1 t2 t3 cnt j Nc M)
     (hk : k < 3) (hc : c < (NCm top k M1 j m).toNat) :
     0x10000000 ≤ (CPm top k M1 j m).toNat ∧
       (CPm top k M1 j m).toNat + 24 * (NCm top k M1 j m).toNat ≤ (env.next m).toNat ∧
