@@ -265,7 +265,8 @@ theorem p112 (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
       (by simp only [BitVec.add_assoc, BitVec.reduceAdd]; exact hk _ (by decide) (by decide))
       (by simp only [BitVec.add_assoc, BitVec.reduceAdd]; exact hk _ (by decide) (by decide))
   · exact hout _ _ ⟨rfl, rfl, b2, hV', hS1⟩
-  all_goals exact hj _ _ ⟨rfl, rfl, rfl, rfl, by simp only [Tactic.rf]; decide, (hk _ (by decide) (by decide)).symm, b2, hV', hS', hS1⟩
+  all_goals exact hj _ _ ⟨rfl, rfl, rfl, rfl, by simp only [Tactic.rf]; decide,
+    (hk _ (by decide) (by decide)).symm, b2, hV', hS', hS1⟩
 
 /-- The round constant's address at the first segment, as the code computes it. -/
 theorem rc_addr (b s d : Word) :
@@ -322,7 +323,8 @@ theorem p174 (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
 abbrev RcTab (env : Env) (L : Link) : Prop := DataRef.InData env [(L.d_c192_f8e6964a, d_c192_f8e6964a_words)]
 
 /-- **Round constant `j`** (`j < 24`), as the code addresses it: in a window and 8-byte aligned. -/
-theorem rc_win {env : Env} {L : Link} {top : Word} {m : MachineState} (hW : Windows env top m) (hd : RcTab env L) {j : Word}
+theorem rc_win {env : Env} {L : Link} {top : Word} {m : MachineState} (hW : Windows env top m) (hd : RcTab env L)
+    {j : Word}
     (hj : j.toNat < 24) :
     inWindow (L.d_c192_f8e6964a.hi + L.d_c192_f8e6964a.lo + j <<< 3) 8 = true ∧
       (L.d_c192_f8e6964a.hi + L.d_c192_f8e6964a.lo + j <<< 3).toNat % 8 = 0 := by

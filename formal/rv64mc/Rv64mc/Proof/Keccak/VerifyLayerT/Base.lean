@@ -120,7 +120,8 @@ local macro "tn" : tactic => `(tactic| (rw [BitVec.toNat_add, BitVec.toNat_ofNat
 theorem base_call {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : MachineState} {out' : Word → Prop}
     (hB : BaseM env ret top regs m M) (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 720 ≤ top.toNat)
     (hf : env.Frame (top + 18446744073709550896#64) out' M X) (hc : X.code = M.code) (hs : env.Static X)
-    (hout : ∀ a, out' a → (top.toNat - 720 ≤ a.toNat ∧ a.toNat + 104 < top.toNat) ∨ InRange (regs .x10) 88 a ∨
+    (hout : ∀ a, out' a → (top.toNat - 720 ≤ a.toNat ∧ a.toNat + 104 < top.toNat) ∨
+      InRange (regs .x10) 88 a ∨
       InRange (regs .x11) Layouts.Sponge.byteSize a ∨
         a = regs .x11 + BitVec.ofNat 64 Layouts.Transcript.stream_offset)
     (hk : ∀ a : Word, top + 18446744073709550896#64 ≤ a → ¬ out' a → X.getMem a = M.getMem a)
@@ -179,7 +180,8 @@ theorem sponge_keep {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : 
     (hB : BaseM env ret top regs m M) (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 720 ≤ top.toNat)
     (hk : ∀ a : Word, a.toNat < (env.next M).toNat ∨ (top + 18446744073709550896#64).toNat ≤ a.toNat →
       ¬ out' a → X.getMem a = M.getMem a)
-    (hout : ∀ a, out' a → (top.toNat - 720 ≤ a.toNat ∧ a.toNat + 104 < top.toNat) ∨ InRange (regs .x10) 88 a) :
+    (hout : ∀ a, out' a → (top.toNat - 720 ≤ a.toNat ∧ a.toNat + 104 < top.toNat) ∨
+      InRange (regs .x10) 88 a) :
     SpongeT env X (regs .x11) := by
   obtain ⟨hM, hT, hO, -⟩ := hB
   have hlay := env.layout
@@ -281,7 +283,8 @@ theorem claim_dw {env : Env} {top : Word} {regs : Reg → Word} {m : MachineStat
 /-- **Two frame words apart**: `top + d` is not in the `n` bytes from `top + c` (both in the frame's last `720`
     bytes below `2 ^ 64`). -/
 theorem notIn {env : Env} {top c d : Word} {n : Nat} (hlim : env.stackLimit.toNat + 720 ≤ top.toNat)
-    (h : 18446744073709550896 ≤ c.toNat ∧ 18446744073709550896 ≤ d.toNat ∧ (d.toNat < c.toNat ∨ c.toNat + n ≤ d.toNat)) :
+    (h : 18446744073709550896 ≤ c.toNat ∧ 18446744073709550896 ≤ d.toNat ∧
+      (d.toNat < c.toNat ∨ c.toNat + n ≤ d.toNat)) :
     ¬ InRange (top + c) n (top + d) := by
   have := c.isLt
   have := d.isLt
@@ -458,7 +461,10 @@ set_option hygiene false in
 macro "keptS " rd:term : tactic =>
   `(tactic| (
     try simp only [BitVec.add_assoc, BitVec.reduceAdd]
-    refine $rd:term _ (by rw [frame_toNat (by omega) (by decide)]; simp only [BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod]; omega) ?_
+    refine $rd:term _ (by
+      rw [frame_toNat (by omega) (by decide)]
+      simp only [BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod]
+      omega) ?_
     simp only [Spec.Whir.SretOut, Spec.Runtime.SretVecOut, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]
     exact notIn hlim (by decide)))
 
