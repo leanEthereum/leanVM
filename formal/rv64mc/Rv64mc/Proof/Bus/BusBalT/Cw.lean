@@ -96,11 +96,11 @@ theorem cc_sealed {p : Lprog (Op Reg) Reg} {j needC : Nat} (hcc : ColumnClaimT.C
   r .x2 = top + 18446744073709550464#64 ∧ FSlot top (r .x10) 24 ∧ VecT env M' (r .x10) 48 ∧
     BaseM env ret top regs m M'
 
-/-- After `grow_one`, sealed: `BaseM`, the frame but the header and the function's heap kept, the buffer grown
-    (`Grown`: a fresh block of more elements holding the old one's bytes), the header `RawVecT`. -/
+/-- After `grow_one`, sealed: `BaseM`, the frame but the header's capacity and pointer and the function's heap kept,
+    the buffer grown (`Grown`: a fresh block of more elements holding the old one's bytes), the header `RawVecT`. -/
 @[irreducible] def GoPost (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (r : Reg → Word)
     (M' : MachineState) (_r' : Reg → Word) (m' : MachineState) : Prop :=
-  BaseM env ret top regs m m' ∧ FKeep top (r .x10).toNat ((r .x10).toNat + 24) M' m' ∧ HKeep env m M' m' ∧
+  BaseM env ret top regs m m' ∧ FKeep top (r .x10).toNat ((r .x10).toNat + 16) M' m' ∧ HKeep env m M' m' ∧
     Grown env M' m' (r .x10) ((M'.getMem (rvCapAt (r .x10))).toNat + 1) 48 ∧ RawVecT env m' (r .x10) 48
 
 /-- **`grow_one`'s contract at its calls**, from `GoPre` to `GoPost`. -/
@@ -128,7 +128,7 @@ theorem go_sealed {p : Lprog (Op Reg) Reg} {j needG : Nat}
     refine ⟨⟨ha, hf, hst, ?_⟩, hc⟩
     unfold GoPost
     have hl := hS.2.1
-    obtain ⟨b, k1, k2⟩ := slot_post (S := r .x10) (kS := (r .x10).toNat - (top.toNat - 1152)) (n := 24) hO hB hlim
+    obtain ⟨b, k1, k2⟩ := slot_post (S := r .x10) (kS := (r .x10).toNat - (top.toNat - 1152)) (n := 16) hO hB hlim
       hf hc hst (by have := hS.1; omega) (by omega) fun a h => by
         unfold GrowOut at h
         unfold InRange
