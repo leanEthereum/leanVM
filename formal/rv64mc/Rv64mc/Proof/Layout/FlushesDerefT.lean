@@ -37,7 +37,7 @@ open Rv64mc.Proof.Layout.FlushesSetT (SSPre SSPost)
 open Rv64mc.Proof.Layout.FlushesDerefBaseT (PreT PostT OutT SpecT cs Hi Sums self_nat fstep alloc_step)
 open Rv64mc.Proof.Layout.FlushesDerefTailT (At)
 open Rv64mc.Proof.Layout.StateDerivedT (get_ne top_sub fkeep)
-open Rv64mc.Gen.Verifier.Layout.FlushesDeref (Link tmpl)
+open Rv64mc.Gen.Verifier.Layout.FlushesDeref (Link tmpl d_c8_aae89fc0_words d_c16_5ec0616d_words)
 
 variable {env : Env}
 
@@ -200,15 +200,16 @@ theorem s3_pre {M : MachineState} {top : Word} {R' : Reg → Word} (hW : Windows
   · rw [StateDerivedT.add_add (d := 18446744073709551232#64) rfl]; exact C2
 
 /-- A `col` or `prod` result in the frame slot `d`. -/
-theorem col_form {M M2 : MachineState} {top d : Word} {R' : Reg → Word} {f : LeanVM.Protocol.Verifier.Form}
-    (hW : Windows env top M) (hlim : env.stackLimit.toNat + 480 ≤ top.toNat) (h16 : top.toNat % 16 = 0)
+theorem col_form {M M2 : MachineState} {top d lo : Word} {R' : Reg → Word} {f : LeanVM.Protocol.Verifier.Form}
+    (hlo : 0x10000000 ≤ lo.toNat) (hW : Windows env top M)
+    (hlim : env.stackLimit.toNat + 480 ≤ top.toNat) (h16 : top.toNat % 16 = 0)
     (hd : top.toNat - 480 ≤ d.toNat ∧ d.toNat + 24 ≤ top.toNat - 48) (hal : d.toNat % 8 = 0)
     (hf : env.Frame (top + 18446744073709551136#64) (Term.Out R' M) M M2) (r10 : R' .x10 = d)
-    (e : FormIn (env.next M) (env.next M2) M2 d f) (a : TermAlT.FormAl M2 d) :
+    (e : FormIn lo (env.next M2) M2 d f) (a : TermAlT.FormAl M2 d) :
     FormT env M2 d ∧ ∀ x, Term.Out R' M x → d.toNat ≤ x.toNat ∧ x.toNat < d.toNat + 24 := by
   have hlay := env.layout
   have htl := hW.top_le
-  refine ⟨TermAlT.formT_of e a hW.next_ge (Nat.le_refl _) hf.2.1 hW.heapEnd_le (.inr ⟨by omega, by omega⟩) hal,
+  refine ⟨TermAlT.formT_of e a hlo (Nat.le_refl _) hf.2.1 hW.heapEnd_le (.inr ⟨by omega, by omega⟩) hal,
     fun x hx => ?_⟩
   unfold Term.Out InRange at hx; rw [r10] at hx; simp only [Layouts.Form.byteSize] at hx; omega
 
@@ -259,20 +260,23 @@ theorem p65 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tm
     obtain ⟨M1, -⟩ := fr_step (d := top + 18446744073709551136#64) hW hlim (hM trivial) hret1_14 ⟨by omega, by omega⟩
         (sum_out rfl) hret1_17 hret1_15
     have W1 : Windows env top m1 := hW.after M1.2.1 M1.1.1
-    obtain ⟨C0, o2⟩ := col_form (d := top + 18446744073709551184#64) W1 hlim h16 ⟨by omega, by omega⟩ (by omega)
+    obtain ⟨C0, o2⟩ := col_form (d := top + 18446744073709551184#64) W1.next_ge W1 hlim h16 ⟨by omega, by omega⟩
+      (by omega)
         hret2_14 rfl hret2_16 ⟨hret2_17, hret2_18⟩
     obtain ⟨M2, K2⟩ := fr_step (d := top + 18446744073709551184#64) hW hlim M1 hret2_14 ⟨by omega, by omega⟩ o2
         hret2_19 hret2_15
     have S0 := K2 _ S0 (by omega) (.inl (by omega))
     have W2 : Windows env top m2 := hW.after M2.2.1 M2.1.1
-    obtain ⟨C1, o3⟩ := col_form (d := top + 18446744073709551208#64) W2 hlim h16 ⟨by omega, by omega⟩ (by omega)
+    obtain ⟨C1, o3⟩ := col_form (d := top + 18446744073709551208#64) W2.next_ge W2 hlim h16 ⟨by omega, by omega⟩
+      (by omega)
         hret3_14 rfl hret3_16 ⟨hret3_17, hret3_18⟩
     obtain ⟨M3, K3⟩ := fr_step (d := top + 18446744073709551208#64) hW hlim M2 hret3_14 ⟨by omega, by omega⟩ o3
         hret3_19 hret3_15
     have S0 := K3 _ S0 (by omega) (.inl (by omega))
     have C0 := K3 _ C0 (by omega) (.inl (by omega))
     have W3 : Windows env top m3 := hW.after M3.2.1 M3.1.1
-    obtain ⟨C2, o4⟩ := col_form (d := top + 18446744073709551232#64) W3 hlim h16 ⟨by omega, by omega⟩ (by omega)
+    obtain ⟨C2, o4⟩ := col_form (d := top + 18446744073709551232#64) W3.next_ge W3 hlim h16 ⟨by omega, by omega⟩
+      (by omega)
         hret4_14 rfl hret4_16 ⟨hret4_17, hret4_18⟩
     obtain ⟨M4, K4⟩ := fr_step (d := top + 18446744073709551232#64) hW hlim M3 hret4_14 ⟨by omega, by omega⟩ o4
         hret4_19 hret4_15
@@ -567,4 +571,113 @@ theorem p41 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tm
     refine h65 _ _ rfl r8 hH r18 M1 fun R' r2' r10' r11' => cp_sc hWM h16 hlim hn1 kH rA (f0 trivial) (f1 trivial)
       (f2 trivial) (f3 trivial) (f4 trivial) s0 s1 u0 (u1.trans r19) b0 b1 b2 b3 b4 b5 r2' r10' r11'
 
+set_option rv_sym.heap true in
+/-- **`flushes_deref` is total**, with 480 bytes of stack beyond its callees'. -/
+theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    (hd : DataRef.InData env [(L.d_c8_aae89fc0, d_c8_aae89fc0_words), (L.d_c16_5ec0616d, d_c16_5ec0616d_words)])
+    {need needC needP needM needS needT needSS needA needB needMC needMM : Nat} (hnC : 480 + needC ≤ need)
+    (hnP : 480 + needP ≤ need) (hnM : 480 + needM ≤ need) (hnS : 480 + needS ≤ need) (hnT : 480 + needT ≤ need)
+    (hnSS : 480 + needSS ≤ need) (hnA : 480 + needA ≤ need) (hnB : 480 + needB ≤ need)
+    (hnMC : 480 + needMC ≤ need) (hnMM : 480 + needMM ≤ need)
+    (hcol : ColAlT.colSpecT env p L.col.idx needC) (hprod : ProdAlT.prodSpecT env p L.prod.idx needP)
+    (hcp : Runtime.MemcpyT.MemcpySpecT env p L.memcpy.idx needM)
+    (hsc : SumChainPartsT.SpecT env p L.sumChainIntoIterFormN3IntoIterFormN2.idx needS)
+    (hs3 : SumArr3T.SpecT env p L.sumArrFormN3.idx needT)
+    (hss : StateStepFootT.SpecF env p L.stateStep.idx needSS)
+    (halloc : Runtime.AllocT.AllocSpecT env p L.alloc.idx needA)
+    (hbc : BytecodeT.SpecT env p L.bytecode.idx needB)
+    (hmc : MemoryColsFootT.SpecF env p L.memoryCols.idx needMC)
+    (hmem : MemoryFootT.SpecF env p L.memory.idx needMM)
+    (hpanic : Runtime.Aborts env p L.panicNounwindFmt.idx 0) : SpecT env p i need := by
+  have hsc' : HoldsT env p L.sumChainIntoIterFormN3IntoIterFormN2.idx needS (SCPre env) (SPost env)
+      SumArr3T.OutT AbortStop := by unfold SCPre SPost; exact hsc
+  have hs3' : HoldsT env p L.sumArrFormN3.idx needT (S3Pre env) (SPost env) SumArr3T.OutT AbortStop := by
+    unfold S3Pre SPost; exact hs3
+  have hss' : HoldsT env p L.stateStep.idx needSS (SSPre env) (SSPost env) PairT.OutT AbortStop := by
+    unfold SSPre SSPost; exact hss
+  have hal' : HoldsT env p L.alloc.idx needA AllocPre (AllocPost env) (Stop := AbortStop) :=
+    halloc.mono_stop fun _ _ _ _ _ h => h.1
+  have hbc' : HoldsT env p L.bytecode.idx needB (FlushesSetT.BCPre env) (FlushesSetT.BCPost env) PairT.OutT
+      AbortStop := by unfold FlushesSetT.BCPre FlushesSetT.BCPost; exact hbc
+  have hmc' : HoldsT env p L.memoryCols.idx needMC (FlushesSetT.MCPre env) (FlushesSetT.MCPost env) PairT.OutT
+      AbortStop := by unfold FlushesSetT.MCPre FlushesSetT.MCPost; exact hmc
+  have hmem' : HoldsT env p L.memory.idx needMM (FlushesArithPartsT.MPre env) (FlushesArithPartsT.MPostF env)
+      PairT.OutT AbortStop := by unfold FlushesArithPartsT.MPre FlushesArithPartsT.MPostF; exact hmem
+  rv_autoT hp stop [83] with [hL, hnC, hnP] using [hcol, hprod]
+  have hlim : env.stackLimit.toNat + 480 ≤ top.toNat := by omega
+  have hP : PreT env regs m := ⟨⟨hpre_6, hpre_7⟩, hpre_8⟩
+  have htl := hpre_10.top_le
+  have t168 := top_sub (top := top) (c := 18446744073709551448#64) (k := 168) rfl (by omega)
+  have t144 := top_sub (top := top) (c := 18446744073709551472#64) (k := 144) rfl (by omega)
+  have t120 := top_sub (top := top) (c := 18446744073709551496#64) (k := 120) rfl (by omega)
+  have t96 := top_sub (top := top) (c := 18446744073709551520#64) (k := 96) rfl (by omega)
+  have t72 := top_sub (top := top) (c := 18446744073709551544#64) (k := 72) rfl (by omega)
+  have M0 := pro_ok (ret := ret) (regs := regs) hpre_10 hlim hpre_4 hpre_5
+  obtain ⟨F0, o1⟩ := col_form (d := top + 18446744073709551448#64) hpre_10.next_ge (hpre_10.after M0.2.1 M0.1.1) hlim
+    hpre_9 ⟨by omega, by omega⟩ (by omega) hret1_14 rfl hret1_16 ⟨hret1_17, hret1_18⟩
+  obtain ⟨M1, -⟩ := fr_step (d := top + 18446744073709551448#64) hpre_10 hlim M0 hret1_14 ⟨by omega, by omega⟩ o1
+    hret1_19 hret1_15
+  obtain ⟨F1, o2⟩ := col_form (d := top + 18446744073709551472#64) (hpre_10.after M1.2.1 M1.1.1).next_ge
+    (hpre_10.after M1.2.1 M1.1.1) hlim hpre_9
+    ⟨by omega, by omega⟩ (by omega) hret2_14 rfl hret2_16 ⟨hret2_17, hret2_18⟩
+  obtain ⟨M2, K2⟩ := fr_step (d := top + 18446744073709551472#64) hpre_10 hlim M1 hret2_14 ⟨by omega, by omega⟩ o2
+    hret2_19 hret2_15
+  have F0 := K2 _ F0 (by omega) (.inl (by omega))
+  obtain ⟨F2, o3⟩ := col_form (d := top + 18446744073709551496#64) (hpre_10.after M2.2.1 M2.1.1).next_ge
+    (hpre_10.after M2.2.1 M2.1.1) hlim hpre_9
+    ⟨by omega, by omega⟩ (by omega) hret3_14 rfl hret3_16 ⟨hret3_17, hret3_18⟩
+  obtain ⟨M3, K3⟩ := fr_step (d := top + 18446744073709551496#64) hpre_10 hlim M2 hret3_14 ⟨by omega, by omega⟩ o3
+    hret3_19 hret3_15
+  have F0 := K3 _ F0 (by omega) (.inl (by omega))
+  have F1 := K3 _ F1 (by omega) (.inl (by omega))
+  obtain ⟨F3, o4⟩ := col_form (d := top + 18446744073709551520#64) (hpre_10.after M3.2.1 M3.1.1).next_ge
+    (hpre_10.after M3.2.1 M3.1.1) hlim hpre_9
+    ⟨by omega, by omega⟩ (by omega) hret4_14 rfl hret4_16 ⟨hret4_17, hret4_18⟩
+  obtain ⟨M4, K4⟩ := fr_step (d := top + 18446744073709551520#64) hpre_10 hlim M3 hret4_14 ⟨by omega, by omega⟩ o4
+    hret4_19 hret4_15
+  have F0 := K4 _ F0 (by omega) (.inl (by omega))
+  have F1 := K4 _ F1 (by omega) (.inl (by omega))
+  have F2 := K4 _ F2 (by omega) (.inl (by omega))
+  obtain ⟨F4, o5⟩ := col_form (d := top + 18446744073709551544#64) (hpre_10.after M4.2.1 M4.1.1).next_ge
+    (hpre_10.after M4.2.1 M4.1.1) hlim hpre_9
+    ⟨by omega, by omega⟩ (by omega) hret5_14 rfl hret5_16 ⟨hret5_17, hret5_18⟩
+  obtain ⟨M5, K5⟩ := fr_step (d := top + 18446744073709551544#64) hpre_10 hlim M4 hret5_14 ⟨by omega, by omega⟩ o5
+    hret5_19 hret5_15
+  have F0 := K5 _ F0 (by omega) (.inl (by omega))
+  have F1 := K5 _ F1 (by omega) (.inl (by omega))
+  have F2 := K5 _ F2 (by omega) (.inl (by omega))
+  have F3 := K5 _ F3 (by omega) (.inl (by omega))
+  have hcw8 : inWindow (L.d_c8_aae89fc0.hi + L.d_c8_aae89fc0.lo) 8 = true ∧
+      (L.d_c8_aae89fc0.hi + L.d_c8_aae89fc0.lo).toNat % 8 = 0 := by
+    have d0 := hpre_10.data_ok _ (hd _ (List.mem_cons_self ..) 0 (by simp [d_c8_aae89fc0_words]))
+    simp only [Nat.mul_zero, BitVec.add_zero] at d0
+    exact d0
+  have hcw16 : inWindow (L.d_c16_5ec0616d.hi + L.d_c16_5ec0616d.lo) 16 = true ∧
+      (L.d_c16_5ec0616d.hi + L.d_c16_5ec0616d.lo).toNat % 8 = 0 := by
+    have hm : (L.d_c16_5ec0616d, d_c16_5ec0616d_words) ∈
+        [(L.d_c8_aae89fc0, d_c8_aae89fc0_words), (L.d_c16_5ec0616d, d_c16_5ec0616d_words)] :=
+      List.mem_cons_of_mem _ (List.mem_singleton_self _)
+    have d0 := hpre_10.data_ok _ (hd _ hm 0 (by simp [d_c16_5ec0616d_words]))
+    have d1 := hpre_10.data_ok _ (hd _ hm 1 (by simp [d_c16_5ec0616d_words]))
+    simp only [Nat.mul_zero, BitVec.add_zero] at d0
+    have hlt := inWindow_iff.1 d1.1
+    have hl0 := inWindow_iff.1 d0.1
+    have e8 : (L.d_c16_5ec0616d.hi + L.d_c16_5ec0616d.lo + BitVec.ofNat 64 (8 * 1)).toNat =
+        (L.d_c16_5ec0616d.hi + L.d_c16_5ec0616d.lo).toNat + 8 := toNat_add_ofNat (by omega)
+    rw [e8] at hlt
+    exact ⟨inWindow_iff.2 (by omega), d0.2⟩
+  have h193 := FlushesDerefTailT.p193 hp hL hnMC hmc' hcw16.1 hcw16.2 hk hstop hpre_3 hpre_10 hpre_9 hP hpre_2
+  have h181 := FlushesDerefTailT.p181 hp hL hnMM hnP hmem' hprod hstop hpre_3 hpre_10 hpre_9 h193
+  have h167 := FlushesDerefTailT.p167 hp hL hnMC hnP hmc' hprod hcw8.1 hcw8.2 hstop hpre_3 hpre_10 hpre_9 h181
+  have h128 := FlushesDerefTailT.p128 hp hL hnB hnP hbc' hprod hstop hpre_3 hpre_10 hpre_9 h167
+  have h103 := FlushesDerefTailT.p103 hp hL hnC hcol hstop hpre_3 hpre_10 hpre_9 h128
+  have h90 := p90 hp hL hnSS hnA hss' hal' hpanic hstop hpre_3 hpre_10 hpre_9 h103
+  have h65 := p65 hp hL hnS hnC hnP hnT hsc' hs3' hcol hprod hstop hpre_3 hpre_10 hpre_9 h90
+  exact p41 hp hL hnM hcp hpre_3 hpre_10 hpre_9 h65 _ _ rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl M5 F0 F1
+    F2 F3 F4
+
 end Rv64mc.Proof.Layout.FlushesDerefT
+
+/-- info: 'Rv64mc.Proof.Layout.FlushesDerefT.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Layout.FlushesDerefT.total
