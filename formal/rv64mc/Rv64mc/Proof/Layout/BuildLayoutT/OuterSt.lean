@@ -156,7 +156,11 @@ theorem inner_st {M MT : MachineState} {top ret : Word} {regs : Reg → Word} {m
         (hC top) = M.getMem (hC top) ∧
     ((((((M.setMem (S + 32#64) v1).setMem (S + 40#64) v2).setMem S (M.getMem (hD top))).setMem (S + 8#64)
         (M.getMem (hD top + 8#64))).setMem (S + 16#64) (M.getMem (hD top + 16#64))).setMem (S + 24#64) v3).getMem
-        (hC top + 8#64) = M.getMem (hC top + 8#64) := by
+        (hC top + 8#64) = M.getMem (hC top + 8#64) ∧
+    (∀ x : Word, (x.toNat < S.toNat ∨ S.toNat + 48 ≤ x.toNat) →
+      ((((((M.setMem (S + 32#64) v1).setMem (S + 40#64) v2).setMem S (M.getMem (hD top))).setMem (S + 8#64)
+        (M.getMem (hD top + 8#64))).setMem (S + 16#64) (M.getMem (hD top + 16#64))).setMem (S + 24#64) v3).getMem x =
+        M.getMem x) ∧ S.toNat = (vecPtr M (hC top)).toNat + 48 * nC := by
   have vC := hS.2.2.2.2.2.2.2.1
   have hlay := env.layout
   have hnx := hS.1.1.2.1
@@ -203,7 +207,7 @@ theorem inner_st {M MT : MachineState} {top ret : Word} {regs : Reg → Word} {m
       (by rw [vecPtr_eq, vecPtr_eq, rd _ (by rw [toNat_add_ofNat (by omega)]; omega)])
   have hlimt : env.stackLimit.toNat ≤ top.toNat - 456 := by omega
   obtain ⟨hM6, hFV6, hFW6, hHF6, hTF6, vP6, vQ6, vC6, d1, d2, d3⟩ := s6
-  refine ⟨⟨hM6, hFV6, hFW6, hHF6, hTF6, vP6, vQ6, ?_, d1, d2, d3⟩, a6, b6⟩
+  refine ⟨⟨hM6, hFV6, hFW6, hHF6, hTF6, vP6, vQ6, ?_, d1, d2, d3⟩, a6, b6, rd, eS⟩
   obtain ⟨hV6, hc6, hb6, hB6⟩ := vC6
   have ep6 : vecPtr ((((((M.setMem (S + 32#64) v1).setMem (S + 40#64) v2).setMem S (M.getMem (hD top))).setMem
       (S + 8#64) (M.getMem (hD top + 8#64))).setMem (S + 16#64) (M.getMem (hD top + 16#64))).setMem (S + 24#64) v3)
