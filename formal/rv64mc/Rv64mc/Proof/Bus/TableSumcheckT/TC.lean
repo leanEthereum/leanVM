@@ -35,10 +35,10 @@ local macro "tn" : tactic => `(tactic| (rw [BitVec.toNat_add, BitVec.toNat_ofNat
 def FormsOk (env : Env) (m : MachineState) (FP : Word) (c : Nat) : Prop :=
   FormsT env m FP c ∧ (c = 0 ∨ InWin env FP (24 * c) ∧ FP.toNat % 8 = 0 ∧ FP.toNat + 24 * c ≤ (env.next m).toNat)
 
-/-- **The forms' values' buffer** at `B` for `c` `E`s: none, or a window, aligned, allocated since the entry after the
-    rows' buffer. -/
+/-- **The forms' values' buffer** at `B` for `c` `E`s: none (the dangling `8`), or a window, aligned, allocated since
+    the entry after the rows' buffer. -/
 def BufOk (env : Env) (m M : MachineState) (RP L B : Word) (c : Nat) : Prop :=
-  c = 0 ∨ InWin env B (16 * c) ∧ B.toNat % 8 = 0 ∧ (env.next m).toNat ≤ B.toNat ∧
+  c = 0 ∧ B = 8#64 ∨ InWin env B (16 * c) ∧ B.toNat % 8 = 0 ∧ (env.next m).toNat ≤ B.toNat ∧
     (L.toNat = 0 ∨ RP.toNat + 48 * L.toNat ≤ B.toNat) ∧ B.toNat + 16 * c ≤ (env.next M).toNat
 
 theorem BufOk.mono {env : Env} {m M X : MachineState} {RP L B : Word} {c : Nat} (h : BufOk env m M RP L B c)
@@ -175,7 +175,8 @@ theorem tc_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       (by tn) ?_ ?_ ?_ (.inl rfl) (by decide) <;>
     simp (disch := decide) only [BitVec.add_assoc, BitVec.reduceAdd, Transcript.getMem_setMem_off,
       MachineState.getMem_setMem_eq]
-  · obtain ⟨P2, rd2⟩ := pm_call (ret := ret) (W := W) (RP := RP) (n := n) hC (by pms; pms; pms; pms; pms; exact hP) hlim hret2_14 hret2_17 hret2_15
+  · obtain ⟨P2, rd2⟩ := pm_call (ret := ret) (W := W) (RP := RP) (n := n) hC (by pms; pms; pms; pms; pms; exact hP) hlim
+      hret2_14 hret2_17 hret2_15
       (fun a ha => grow_out (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]) hlim
         hW.top_le ha) keep2_1 hx2
     have hk := rs_keep (a := top + 18446744073709551424#64) (k := M.getMem (R .x24 + 16#64)) hret2_16
@@ -184,9 +185,10 @@ theorem tc_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       (by simp (disch := decide) only [Transcript.getMem_setMem_off, MachineState.getMem_setMem_eq]
           exact ‹M.getMem (R .x24 + 16#64) = 0#64›.symm)
       (by simp (disch := decide) only [BitVec.add_assoc, BitVec.reduceAdd, MachineState.getMem_setMem_eq])
-    simp only [BitVec.add_assoc, BitVec.reduceAdd] at hk
+    simp (disch := decide) only [BitVec.add_assoc, BitVec.reduceAdd, Transcript.getMem_setMem_off,
+      MachineState.getMem_setMem_eq] at hk
     refine hnone (m2.getMem (top + 18446744073709551432#64)) _ _ ⟨⟨rfl, rfl, rfl, ?_⟩, ?_, ?_, htZ, hZL, hZn, hZf,
-      ?_, .inl rfl, P2⟩
+      ?_, .inl ⟨rfl, hk.1⟩, P2⟩
     · rw [Tactic.rf_get_x12]
     · rw [Tactic.rf_get_x22]; exact h22
     · rw [Tactic.rf_get_x27, hk.2]; rfl

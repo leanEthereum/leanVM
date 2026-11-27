@@ -150,7 +150,7 @@ theorem l7 (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]?
   · omega
   have hlF := hFw.lt
   obtain h0 | ⟨hBw, hBa, hB1, hB2, hB3⟩ := hBo
-  · omega
+  · exact absurd h0.1 (by omega)
   have hlB := hBw.lt
   have ea : (R .x8 + 32#64).toNat = RP.toNat + (48 * t + 32) := by rw [toNat_add_ofNat (by omega), h8]; omega
   have eb : (R .x8 + 40#64).toNat = RP.toNat + (48 * t + 40) := by rw [toNat_add_ofNat (by omega), h8]; omega
