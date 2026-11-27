@@ -26,20 +26,20 @@ open Rv64mc.Proof.Bus.GkrT (HKeep VecOk)
 open Rv64mc.Gen.Verifier.Bus.VerifyBusBalance (Link tmpl)
 
 /-- At label 822, side `k`, the totals full (capacity `k`): the stack pointer, the result `x8`, `k` in `x23`;
-    `DMem`, `SlT`. -/
+    `DMem`, `SlT`, `XOk`. -/
 def EGInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (k : Nat) (M1 : MachineState)
     (t1 t2 t3 : Word) (R : Reg → Word) (M : MachineState) : Prop :=
   R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ R .x23 = BitVec.ofNat 64 k ∧ k < 3 ∧
     M.getMem (top + 18446744073709551104#64) = BitVec.ofNat 64 k ∧ DMem env ret top regs m k M1 t1 t2 t3 M ∧
-    SlT top k M1 M t1 t2
+    SlT top k M1 M t1 t2 ∧ XOk env top m k M1 M
 
 /-- At label 827, side `k`, room in the totals for one more: the stack pointer, the result `x8`, `k` in `x23`;
-    `DMem`, `SlT`. -/
+    `DMem`, `SlT`, `XOk`. -/
 def EPInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (k : Nat) (M1 : MachineState)
     (t1 t2 t3 : Word) (R : Reg → Word) (M : MachineState) : Prop :=
   R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ R .x23 = BitVec.ofNat 64 k ∧ k < 3 ∧
     k < (vecCap M (top + 18446744073709551104#64)).toNat ∧ DMem env ret top regs m k M1 t1 t2 t3 M ∧
-    SlT top k M1 M t1 t2
+    SlT top k M1 M t1 t2 ∧ XOk env top m k M1 M
 
 variable {env : Env} {ret top : Word} {regs : Reg → Word} {m : MachineState}
 
@@ -78,7 +78,7 @@ theorem eb_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1654, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M, VInv env ret top regs m k M1 t1 t2 t3 R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1638, ret, top⟩ :: rest, R, M⟩ := by
-  intro R M ⟨h2, h8, h23, hk3, h10, h11, hkl, hD, hS⟩
+  intro R M ⟨h2, h8, h23, hk3, h10, h11, hkl, hD, hS, hX⟩
   have hlim := hstk
   obtain ⟨hv1, hv2, hv8⟩ := val_at hW hD hkl
   generalize M1.getMem (top + 18446744073709550688#64) + BitVec.ofNat 64 k <<< 4 = v at h10 hv1 hv2 hv8
@@ -89,19 +89,19 @@ theorem eb_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   have hnM := hB.1.1.2.1
   have hR : R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ R .x23 = BitVec.ofNat 64 k ∧
       R .x10 = v ∧ R .x11 = M.getMem (top + 18446744073709551104#64) := ⟨h2, h8, h23, h10, h11⟩
-  have hY := PLift.up (And.intro hD hS)
-  clear h2 h8 h23 h10 h11 hB hD hS
+  have hY := PLift.up (And.intro hD (And.intro hS hX))
+  clear h2 h8 h23 h10 h11 hB hD hS hX
   rv_introT hR
   rv_symT hp stop [1644, 1654] with [hlim, hv1, hv2, hv8]
-  · obtain ⟨hD, hS⟩ := hY.down
+  · obtain ⟨hD, hS, hX⟩ := hY.down
     obtain ⟨M0, -, -, -, -, -, hT⟩ := hD.2.2.2.2.2.2.2
     have hlc := hT.1.2.2
     rw [hT.2.1, Runtime.VecHdrT.vecCap_eq] at hlc
     have ek : (BitVec.ofNat 64 k).toNat = k := by rw [BitVec.toNat_ofNat]; omega
     have hne : (M.getMem (top + 18446744073709551104#64)).toNat ≠ k := fun h =>
       hc (BitVec.eq_of_toNat_eq (by rw [ek]; exact h.symm))
-    exact hpush _ _ ⟨rfl, rfl, rfl, hk3, by rw [Runtime.VecHdrT.vecCap_eq]; omega, hD, hS⟩
-  · obtain ⟨hD, hS⟩ := hY.down
-    exact hgrow _ _ ⟨rfl, rfl, rfl, hk3, hc.symm, hD, hS⟩
+    exact hpush _ _ ⟨rfl, rfl, rfl, hk3, by rw [Runtime.VecHdrT.vecCap_eq]; omega, hD, hS, hX⟩
+  · obtain ⟨hD, hS, hX⟩ := hY.down
+    exact hgrow _ _ ⟨rfl, rfl, rfl, hk3, hc.symm, hD, hS, hX⟩
 
 end Rv64mc.Proof.Bus.BusBalT

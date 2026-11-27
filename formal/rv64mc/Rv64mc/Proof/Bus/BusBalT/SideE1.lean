@@ -8,8 +8,8 @@
 
   `XOk` names three facts the tail needs at its join (label 794) that `LInv` does not carry, so that `TlInv` does not
   give them either: the totals' buffer the function's own (none, or at or above `NEXT` at the entry: the push writes
-  it), the claims `ClaimsT` at the current memory (`OInv` states them; `LInv` keeps them at its snapshot `M0` only
-  above `NEXT` at the entry), and `k` at most the values' length at the iteration's start (the bounds check at label
+  it), the claims at a snapshot whose heap is kept whole (`OInv` states them at the current memory; `LInv` keeps
+  `M0`'s heap only above `NEXT` at the entry), and `k` at most the values' length at the iteration's start (the bounds check at label
   812 tests `k = len` only). The tail's theorems take `XOk` as a hypothesis.
 
   ## Main definitions
@@ -41,12 +41,18 @@ set_option hygiene false in
 local macro "tn" : tactic => `(tactic| ((repeat rw [BitVec.toNat_add, BitVec.toNat_ofNat]); omega))
 
 /-- **What the tail needs that `LInv` does not carry**, at the join's memory `M` (side `k`, the iteration's start
-    `M1`): the totals' buffer none or at or above `NEXT` at the entry, the claims `ClaimsT`, `k` at most the values'
-    length. -/
+    `M1`): the totals' buffer none or at or above `NEXT` at the entry; the claims `ClaimsT` at a snapshot `M0` whose
+    heap below its `NEXT` is kept since, their header too, the totals' buffer none or above it; `k` at most the
+    values' length. -/
 def XOk (env : Env) (top : Word) (m : MachineState) (k : Nat) (M1 M : MachineState) : Prop :=
   ((vecCap M (top + 18446744073709551104#64)).toNat = 0 ∨
       (env.next m).toNat ≤ (vecPtr M (top + 18446744073709551104#64)).toNat) ∧
-    ClaimsT env M (top + 18446744073709550968#64) ∧ k ≤ (M1.getMem (top + 18446744073709550624#64)).toNat
+    (∃ M0, (env.next M0).toNat ≤ (env.next M).toNat ∧
+      (∀ a : Word, a.toNat < (env.next M0).toNat → M.getMem a = M0.getMem a) ∧
+      ClaimsT env M0 (top + 18446744073709550968#64) ∧ FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
+      ((vecCap M (top + 18446744073709551104#64)).toNat = 0 ∨
+        (env.next M0).toNat ≤ (vecPtr M (top + 18446744073709551104#64)).toNat)) ∧
+    k ≤ (M1.getMem (top + 18446744073709550624#64)).toNat
 
 variable {env : Env} {ret top : Word} {regs : Reg → Word} {m : MachineState}
 
@@ -191,6 +197,28 @@ theorem iter_tab {M1 M : MachineState} {t w : Word} (h : TabOk env M1 M t w.toNa
     rcases Nat.eq_zero_or_pos w.toNat with h0 | h0
     · left; omega
     · right; left; omega
+
+/-- **`XOk` kept** by a memory agreeing below `NEXT`, on the claims' header and on the totals' capacity and pointer,
+    or with the totals' pointer at or above `NEXT` before (a fresh buffer), `NEXT` no lower. -/
+theorem xok_keep {k : Nat} {M1 M X : MachineState} (h : XOk env top m k M1 M)
+    (hN : (env.next M).toNat ≤ (env.next X).toNat)
+    (hlow : ∀ a : Word, a.toNat < (env.next M).toNat → X.getMem a = M.getMem a)
+    (hfr : FR (top.toNat - 648) (top.toNat - 624) M X) (hm : (env.next m).toNat ≤ (env.next M).toNat)
+    (hT : (X.getMem (top + 18446744073709551104#64) = M.getMem (top + 18446744073709551104#64) ∧
+        X.getMem (top + 18446744073709551104#64 + 8#64) = M.getMem (top + 18446744073709551104#64 + 8#64)) ∨
+      (env.next M).toNat ≤ (vecPtr X (top + 18446744073709551104#64)).toNat) :
+    XOk env top m k M1 X := by
+  obtain ⟨h1, ⟨M0, n0, k0, c0, f0, p0⟩, h3⟩ := h
+  rcases hT with ⟨e0, e8⟩ | hp
+  · have eC : vecCap X (top + 18446744073709551104#64) = vecCap M (top + 18446744073709551104#64) := by
+      rw [vecCap_eq, vecCap_eq]; exact e0
+    have eP : vecPtr X (top + 18446744073709551104#64) = vecPtr M (top + 18446744073709551104#64) := by
+      rw [vecPtr_eq, vecPtr_eq]; exact e8
+    unfold XOk
+    rw [eC, eP]
+    exact ⟨h1, ⟨M0, by omega, fun a ha => (hlow a (by omega)).trans (k0 a ha), c0, f0.trans hfr, p0⟩, h3⟩
+  · exact ⟨.inr (by omega), ⟨M0, by omega, fun a ha => (hlow a (by omega)).trans (k0 a ha), c0, f0.trans hfr,
+      .inr (by omega)⟩, h3⟩
 
 end Rv64mc.Proof.Bus.BusBalT
 

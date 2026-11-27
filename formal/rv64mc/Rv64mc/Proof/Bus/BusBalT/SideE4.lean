@@ -35,8 +35,10 @@ theorem dmem_grow {k : Nat} {M1 M X : MachineState} {t1 t2 t3 v : Word} {r r' : 
     (hO : OwnedT env m top (regs .x12)) (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat)
     (hD : DMem env ret top regs m k M1 t1 t2 t3 M)
     (hfull : M.getMem (top + 18446744073709551104#64) = BitVec.ofNat 64 k)
-    (hk3 : k < 3) (hP : GePost env ret top regs m r M r' X) (hv : v = X.getMem (top + 18446744073709551112#64)) :
+    (hk3 : k < 3) (hP : GePost env ret top regs m r M r' X) (hv : v = X.getMem (top + 18446744073709551112#64))
+    (hX : XOk env top m k M1 M) :
     DMem env ret top regs m k M1 t1 t2 t3 (X.setMem (top + 18446744073709550568#64) v) ∧
+      XOk env top m k M1 (X.setMem (top + 18446744073709550568#64) v) ∧
       k < (vecCap (X.setMem (top + 18446744073709550568#64) v) (top + 18446744073709551104#64)).toNat ∧
       FRD top M (X.setMem (top + 18446744073709550568#64) v) := by
   unfold GePost at hP
@@ -99,7 +101,8 @@ theorem dmem_grow {k : Nat} {M1 M X : MachineState} {t1 t2 t3 v : Word} {r r' : 
   rw [← (forms_hdr kF hlim).1, ← (forms_hdr kF hlim).2] at hPY
   refine ⟨⟨(base_slot hO hBX hlim (by omega) (by omega)).1, hI, hK.trans kF, by omega, hT1.mono hNY,
     hT2.mono hNY, hT3.mono hNY, M0, since_add hS0 hNY fun c hc => hlow c (by have := hS0.1; omega), hCl,
-    hFc.trans (fr (by omega) (.inr (by omega)) (.inl (by omega))), hPY⟩, by omega, ?_⟩
+    hFc.trans (fr (by omega) (.inr (by omega)) (.inl (by omega))), hPY⟩,
+    xok_keep hX hNY hlow (fr (by omega) (.inr (by omega)) (.inl (by omega))) hB.1.1.1 (.inr hp), by omega, ?_⟩
   exact ⟨fr (by omega) (.inl (by omega)) (.inl (by omega)), fr (by omega) (.inr (by omega)) (.inl (by omega))⟩
 
 set_option rv_sym.heap true in
@@ -116,7 +119,7 @@ theorem ec_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1654, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M, EGInv env ret top regs m k M1 t1 t2 t3 R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1644, ret, top⟩ :: rest, R, M⟩ := by
-  intro R M ⟨h2, h8, h23, hk3, hfull, hD, hS⟩
+  intro R M ⟨h2, h8, h23, hk3, hfull, hD, hS, hX⟩
   have hlim : env.stackLimit.toNat + 1152 ≤ top.toNat := by omega
   have hgo' := ge_sealed (ret := ret) hgo hC.tO hlim hW.top_le
   have hB := hD.1
@@ -126,17 +129,17 @@ theorem ec_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   have hnM := hB.1.1.2.1
   have hR : R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ R .x23 = BitVec.ofNat 64 k :=
     ⟨h2, h8, h23⟩
-  have hY := PLift.up (And.intro hD (And.intro hS hfull))
-  clear h2 h8 h23 hB hD hS hfull
+  have hY := PLift.up (And.intro hD (And.intro hS (And.intro hfull hX)))
+  clear h2 h8 h23 hB hD hS hfull hX
   rv_introT hR
   rv_symT hp stop [1654] with [hL, hlim, h16] using [hgo']
-  · obtain ⟨hD, -, -⟩ := hY.down
+  · obtain ⟨hD, -, -, -⟩ := hY.down
     unfold GePre
     simp only [updReg, Tactic.rf_get_x2, Tactic.rf_get_x10, reduceCtorEq, ite_false]
     obtain ⟨M0, -, -, -, -, -, hT⟩ := hD.2.2.2.2.2.2.2
     exact ⟨trivial, trivial, hT.1, hD.1⟩
-  · obtain ⟨hD, hS, hfull⟩ := hY.down
-    obtain ⟨d, hk, fr⟩ := dmem_grow hC.tO hlim hD hfull hk3 hret1_16 rfl
-    exact hpush _ _ ⟨rfl, rfl, rfl, hk3, hk, d, slT_keep (by omega) fr hS⟩
+  · obtain ⟨hD, hS, hfull, hX⟩ := hY.down
+    obtain ⟨d, x, hk, fr⟩ := dmem_grow hC.tO hlim hD hfull hk3 hret1_16 rfl hX
+    exact hpush _ _ ⟨rfl, rfl, rfl, hk3, hk, d, slT_keep (by omega) fr hS, x⟩
 
 end Rv64mc.Proof.Bus.BusBalT

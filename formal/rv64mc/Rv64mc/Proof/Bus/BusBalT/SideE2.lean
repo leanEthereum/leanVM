@@ -69,6 +69,36 @@ theorem dmem_st8 {k : Nat} {M1 M : MachineState} {t1 t2 t3 a b c d e f g h : Wor
     refine FRD.slot (c := 18446744073709551448#64) ?_ hl (by decide) (by decide)
     exact FRD.slot (c := 18446744073709551440#64) FRD.refl hl (by decide) (by decide)
 
+theorem ar648 {t x : Nat} (h1 : t - 648 ≤ x) (h2 : x < t - 624) (ht : 1152 ≤ t) :
+    t - 1152 ≤ x ∧ x < t - 176 := by omega
+
+theorem lt176 {a n h s t : Nat} (ha : a < n) (hn : n ≤ h) (hh : h ≤ s) (hs : s + 1152 ≤ t) : a < t - 176 := by
+  omega
+
+/-- `NEXT` across the chain's stores. -/
+theorem next_st8 (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) {X : MachineState} {a b c d e f g h : Word} :
+    env.next (St8 top X a b c d e f g h) = env.next X := by
+  rw [next_slot hlim (c := 18446744073709551496#64) (by decide), next_slot hlim (c := 18446744073709551488#64)
+    (by decide), next_slot hlim (c := 18446744073709551480#64) (by decide),
+    next_slot hlim (c := 18446744073709551472#64) (by decide), next_slot hlim (c := 18446744073709551464#64)
+    (by decide), next_slot hlim (c := 18446744073709551456#64) (by decide),
+    next_slot hlim (c := 18446744073709551448#64) (by decide), next_slot hlim (c := 18446744073709551440#64)
+    (by decide)]
+
+/-- A word below the chain's stores, read through them. -/
+theorem st8_low {X : MachineState} {a b c d e f g h x : Word} (hx : x.toNat < top.toNat - 176) :
+    (St8 top X a b c d e f g h).getMem x = X.getMem x := by
+  have hne : ∀ c : Word, 18446744073709551440 ≤ c.toNat → x ≠ top + c := fun c hc e => by
+    have := c.isLt; rw [e, BitVec.toNat_add] at hx; omega
+  rw [MachineState.getMem_setMem_ne (hne 18446744073709551496#64 (by decide)),
+    MachineState.getMem_setMem_ne (hne 18446744073709551488#64 (by decide)),
+    MachineState.getMem_setMem_ne (hne 18446744073709551480#64 (by decide)),
+    MachineState.getMem_setMem_ne (hne 18446744073709551472#64 (by decide)),
+    MachineState.getMem_setMem_ne (hne 18446744073709551464#64 (by decide)),
+    MachineState.getMem_setMem_ne (hne 18446744073709551456#64 (by decide)),
+    MachineState.getMem_setMem_ne (hne 18446744073709551448#64 (by decide)),
+    MachineState.getMem_setMem_ne (hne 18446744073709551440#64 (by decide))]
+
 /-- `NEXT` at the iteration's start in the heap window. -/
 theorem dmem_ge {k : Nat} {M1 M : MachineState} {t1 t2 t3 : Word} (hW : Windows env top m)
     (hD : DMem env ret top regs m k M1 t1 t2 t3 M) : 0x10000000 ≤ (env.next M1).toNat := by
@@ -86,7 +116,7 @@ def VInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     R .x10 = M1.getMem (top + 18446744073709550688#64) + BitVec.ofNat 64 k <<< 4 ∧
     R .x11 = M.getMem (top + 18446744073709551104#64) ∧
     k < (M1.getMem (top + 18446744073709550624#64)).toNat ∧ DMem env ret top regs m k M1 t1 t2 t3 M ∧
-    SlT top k M1 M t1 t2
+    SlT top k M1 M t1 t2 ∧ XOk env top m k M1 M
 
 set_option rv_sym.heap true in
 /-- **The chain's sum and the values' bounds check** (labels 794 to 819). -/
@@ -105,6 +135,7 @@ theorem ea_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1588, ret, top⟩ :: rest, R, M⟩ := by
   intro R M ⟨h2, h8, h23, hk3, h10, h11, h13, h9, hD, hS⟩ hX
   have hlim : env.stackLimit.toNat + 1152 ≤ top.toNat := by omega
+  have hhs : env.heapEnd.toNat ≤ env.stackLimit.toNat := by have := env.layout; omega
   have htop := hW.top_le
   have hB := hD.1
   have hc0 := hB.1.2.1
@@ -134,7 +165,24 @@ theorem ea_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       (e := M.getMem (top + 18446744073709550616#64)) (f := M.getMem (top + 18446744073709550616#64))
       (g := M.getMem (top + 18446744073709550504#64))
       (h := M.getMem (top + 18446744073709550616#64) + M1.getMem (BLA top k + 40#64) <<< 4) hC.tO hlim hD
-    obtain ⟨d1, -⟩ := dmem_none hC.tO hlim d0 hret1_14 hret1_16 hret1_15 keep1_1
+    obtain ⟨d1, kk⟩ := dmem_none hC.tO hlim d0 hret1_14 hret1_16 hret1_15 keep1_1
+    have hlay := env.layout
+    have m1M : ∀ a : Word, (a.toNat < (env.next M).toNat ∨ top.toNat - 1152 ≤ a.toNat) →
+        a.toNat < top.toNat - 176 → m1.getMem a = M.getMem a := by
+      intro a h1 h2
+      rw [kk a (by rw [next_st8 hlim]; exact h1)]
+      exact st8_low h2
+    have hX1 : XOk env top m k M1 m1 := by
+      have hfr : FR (top.toNat - 648) (top.toNat - 624) M m1 := by
+        intro a h1 h2
+        have := ar648 h1 h2 (by omega)
+        exact m1M a (.inr this.1) this.2
+      have hlo : ∀ a : Word, a.toNat < (env.next M).toNat → m1.getMem a = M.getMem a := by
+        intro a ha
+        exact m1M a (.inl ha) (lt176 ha hnM hhs hlim)
+      refine xok_keep hXl.down (by rw [← next_st8 hlim]; exact hret1_14.1) hlo hfr hn0 (.inl ⟨?_, ?_⟩)
+      · exact m1M _ (.inr (by tn)) (by tn)
+      · exact m1M _ (.inr (by rw [toNat_add_ofNat (by tn)]; tn)) (by rw [toNat_add_ofNat (by tn)]; tn)
     have fr1 : FRD top M m1 := f0.trans (frd_call keep1_1 (by omega))
     have r1104 : m1.getMem (top + 18446744073709551104#64) = M.getMem (top + 18446744073709551104#64) := by
       rw [keep1_1 _ (Tactic.le_of_toNat (by tn))]; rds
@@ -143,7 +191,7 @@ theorem ea_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     have ek : (BitVec.ofNat 64 k).toNat = k := by rw [BitVec.toNat_ofNat]; omega
     have hne : k ≠ (M1.getMem (top + 18446744073709550624#64)).toNat := fun h =>
       hc (BitVec.eq_of_toNat_eq (by rw [ek]; exact h))
-    refine hnext _ _ ⟨rfl, rfl, rfl, hk3, ?_, r1104.symm, by omega, d1, slT_keep (by omega) fr1 hS⟩
+    refine hnext _ _ ⟨rfl, rfl, rfl, hk3, ?_, r1104.symm, by omega, d1, slT_keep (by omega) fr1 hS, hX1⟩
     show M.getMem (top + 18446744073709550688#64) + M.getMem (top + 18446744073709550712#64) = _
     rw [g88, hS.2.2.2.2.2.2.2]
 
