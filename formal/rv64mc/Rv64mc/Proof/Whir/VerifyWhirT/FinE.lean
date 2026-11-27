@@ -185,8 +185,8 @@ theorem f5_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   have hq' := hq.resolve_left hn
   apply hlp _ _ (R Reg.x24).toNat (vecLen M (top + 18446744073709551400#64)).toNat
   refine ⟨rfl, h26.trans pR.symm, h22.trans lR.symm, Nat.pos_of_ne_zero hn, by rw [shl_w]; rfl, hq'.1, hq'.2,
-    by rw [← lS, shl_w (vecLen M (top + 18446744073709551400#64)) 4]; rfl, ?_, hSl', by rw [MachineState.getMem_setMem_eq, k1192]; exact hS,
-    by rw [k1216, h130, lA], hF1⟩
+    by rw [← lS, shl_w (vecLen M (top + 18446744073709551400#64)) 4]; rfl, ?_, hSl',
+    by rw [MachineState.getMem_setMem_eq, k1192]; exact hS, by rw [k1216, h130, lA], hF1⟩
   have e1 : vecCap M (top + 18446744073709551400#64) =
       M.getMem (rvCapAt (top + 18446744073709551400#64)) := rfl
   rw [← e1] at hcap
