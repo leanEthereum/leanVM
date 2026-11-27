@@ -271,6 +271,33 @@ theorem claim_out {env : Env} {top : Word} {regs : Reg → Word} {m : MachineSta
   rw [e]
   rcases hC.oC.1 with h | h <;> omega
 
+/-- **A word of the claim** in a window and aligned. -/
+theorem claim_dw {env : Env} {top : Word} {regs : Reg → Word} {m : MachineState} (hC : Ctx env top regs m)
+    (hW : Windows env top m) {c : Word} (hc : c.toNat + 8 ≤ 88) (h8 : c.toNat % 8 = 0) :
+    inWindow (regs .x15 + c) 8 = true ∧ (regs .x15 + c).toNat % 8 = 0 := by
+  have hlC := hC.cC.1.lt
+  exact hC.cC.1.dword hW hC.cC.2.1 (by rw [BitVec.toNat_add]; omega) hc h8
+
+/-- **Two frame words apart**: `top + d` is not in the `n` bytes from `top + c` (both in the frame's last `720`
+    bytes below `2 ^ 64`). -/
+theorem notIn {env : Env} {top c d : Word} {n : Nat} (hlim : env.stackLimit.toNat + 720 ≤ top.toNat)
+    (h : 18446744073709550896 ≤ c.toNat ∧ 18446744073709550896 ≤ d.toNat ∧ (d.toNat < c.toNat ∨ c.toNat + n ≤ d.toNat)) :
+    ¬ InRange (top + c) n (top + d) := by
+  have := c.isLt
+  have := d.isLt
+  have := top.isLt
+  have ec : (top + c).toNat = top.toNat + c.toNat - 18446744073709551616 := by rw [BitVec.toNat_add]; omega
+  have ed : (top + d).toNat = top.toNat + d.toNat - 18446744073709551616 := by rw [BitVec.toNat_add]; omega
+  unfold InRange
+  omega
+
+/-- A frame word `top + c` as a number. -/
+theorem frame_toNat {top c : Word} (hlim : 720 ≤ top.toNat) (hc : 18446744073709550896 ≤ c.toNat) :
+    (top + c).toNat = top.toNat + c.toNat - 18446744073709551616 := by
+  have := c.isLt
+  have := top.isLt
+  rw [BitVec.toNat_add]; omega
+
 /-- **`BaseM` across a store into the result** (`Out`), at a word `x` of it. -/
 theorem base_out {env : Env} {ret top v x : Word} {regs : Reg → Word} {m M : MachineState}
     (hB : BaseM env ret top regs m M) (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 720 ≤ top.toNat)
@@ -338,6 +365,14 @@ theorem claim_rd {env : Env} {ret top : Word} {regs : Reg → Word} {m M : Machi
   rw [toNat_add_ofNat (by simp only [Layouts.Transcript.stream_offset]; omega)] at this
   simp only [Layouts.Transcript.stream_offset] at this
   omega
+
+/-- `claim_rd` at a word `regs .x15 + c` of the claim. -/
+theorem claim_rdc {env : Env} {ret top : Word} {regs : Reg → Word} {m M : MachineState} {c : Word}
+    (hB : BaseM env ret top regs m M) (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat ≤ top.toNat)
+    (hc : c.toNat + 8 ≤ 88) : M.getMem (regs .x15 + c) = m.getMem (regs .x15 + c) := by
+  have := hC.cC.1.lt
+  have e : (regs .x15 + c).toNat = (regs .x15).toNat + c.toNat := by rw [BitVec.toNat_add]; omega
+  exact claim_rd hB hC hlim (by omega) (by omega)
 
 /-- **The claim `ClaimT` at `M`**, its words read as at the entry. -/
 theorem claim_keep {env : Env} {ret top : Word} {regs : Reg → Word} {m M : MachineState}
@@ -416,5 +451,15 @@ macro "kept " rd:term : tactic =>
     try simp only [BitVec.add_assoc, BitVec.reduceAdd]
     rw [$rd:term _ (by rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)]
     simp (disch := decide) only [Transcript.getMem_setMem_off]))
+
+set_option hygiene false in
+/-- A frame word read as before a call writing a frame slot `SretOut`-like (`rd` from `top - 720`, `out'` unfolded
+    by `simp` to an `InRange` of two frame words). -/
+macro "keptS " rd:term : tactic =>
+  `(tactic| (
+    try simp only [BitVec.add_assoc, BitVec.reduceAdd]
+    refine $rd:term _ (by rw [frame_toNat (by omega) (by decide)]; simp only [BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod]; omega) ?_
+    simp only [Spec.Whir.SretOut, Spec.Runtime.SretVecOut, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]
+    exact notIn hlim (by decide)))
 
 end Rv64mc.Proof.Keccak.VerifyLayerT
