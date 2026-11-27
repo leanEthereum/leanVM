@@ -156,7 +156,7 @@ theorem fr_sealed {p : Lprog (Op Reg) Reg} {j needF : Nat} (hfr : ClaimsFromT.Fr
 
 /-- At the third claim (instruction 182): `SInv`'s registers, the point's pointer in `x9`; `BaseM`, `BL3`, the
     weights, `PtOk`, the values (pointer at `sp + 0xe0`, length at `sp + 0xa0`) `SlOk`, `memory`, the claims at
-    `sp + 0x1f8` `ClaimsT` of length `2`. -/
+    `sp + 0x1f8` `ClaimsT` of length `2`, its buffer allocated since the entry. -/
 def C1Inv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
     Prop :=
   R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ R .x22 = regs .x12 ∧ R .x23 = regs .x11 ∧
@@ -170,7 +170,8 @@ def C1Inv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
     PtOk env top m M (regs .x11) ∧
     SlOk env M (M.getMem (top + 18446744073709550688#64)) (M.getMem (top + 18446744073709550624#64)) ∧
     VecT env M (top + 18446744073709550944#64) 16 ∧ ClaimsT env M (top + 18446744073709550968#64) ∧
-    vecLen M (top + 18446744073709550968#64) = 2#64
+    vecLen M (top + 18446744073709550968#64) = 2#64 ∧
+    (env.next m).toNat ≤ (vecPtr M (top + 18446744073709550968#64)).toNat
 
 set_option rv_sym.heap true in
 /-- **From the claims' closure to the third claim**: `try_map`, `From`, `C1Inv`. -/
@@ -267,7 +268,7 @@ theorem cl1_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
       ⟨by rw [p0, p1, p2]; exact hpv.mono nM, by rw [p2]; exact h19', by rw [p2]; exact h18'⟩,
       ⟨c, by rw [p3, kV]; exact hva.mono nM⟩,
       (kA (top.toNat - 1152 + 480) (top.toNat - 1152 + 504) (by omega) (by omega)).vecT hMe nM (by tn) (by tn),
-      ⟨hV2, fun j hj => ?_⟩, hl2⟩
+      ⟨hV2, fun j hj => ?_⟩, hl2, by have := hfr2.1; omega⟩
     have e2 : (2#64).toNat = 2 := rfl
     rw [hl2, e2] at hj
     rw [e2] at hq2
