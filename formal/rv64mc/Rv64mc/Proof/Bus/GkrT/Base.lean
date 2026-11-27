@@ -332,6 +332,45 @@ theorem ns_out {r : Reg → Word} {M' : MachineState} {k n : Nat} {a : Word} (hl
   · exact .inr (.inl h)
   · exact .inr (.inr h)
 
+/-- **What a call keeps of the frame**: every word of the frame (`[top - 416, top)`) outside `[lo, hi)`. -/
+def FKeep (top : Word) (lo hi : Nat) (M' m' : MachineState) : Prop :=
+  ∀ a : Word, top.toNat - 416 ≤ a.toNat → a.toNat < top.toNat → (a.toNat + 8 ≤ lo ∨ hi ≤ a.toNat) →
+    m'.getMem a = M'.getMem a
+
+/-- **`FKeep` from a call's frame** from `sp` (`top - 416`), its `out` the frame's `[lo, hi)`, the sponge and the
+    stream offset. -/
+theorem fkeep_of {out' : Word → Prop} {lo hi : Nat} (hO : OwnedT env m top (regs .x12))
+    (hB : BaseM env ret top regs m M) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+    (hf : env.Frame (top + 18446744073709551200#64) out' M X)
+    (hout : ∀ a, out' a → (lo ≤ a.toNat ∧ a.toNat < hi) ∨ InRange (regs .x12) Layouts.Sponge.byteSize a ∨
+      a = regs .x12 + BitVec.ofNat 64 Layouts.Transcript.stream_offset) :
+    FKeep top lo hi M X := by
+  intro a h1 h2 h3
+  have hlay := env.layout
+  have hsp : (top + 18446744073709551200#64).toNat = top.toNat - 416 := by tn
+  have hT := tr_low hO hB
+  have hn0 := hB.1.1.1
+  have hnM := hB.1.1.2.1
+  have hlT := hB.2.1.2.1.lt
+  simp only [Layouts.Transcript.byteSize] at hlT
+  refine hf.getMem_above (by omega) (by omega) fun h => ?_
+  rcases hout a h with h | h | h
+  · omega
+  · unfold InRange at h; simp only [Layouts.Sponge.byteSize] at h; rcases hT.1 with h' | h' <;> omega
+  · have e : (regs .x12 + BitVec.ofNat 64 Layouts.Transcript.stream_offset).toNat = (regs .x12).toNat + 336 :=
+      toNat_add_ofNat (by simp only [Layouts.Transcript.stream_offset]; omega)
+    rw [h, e] at h1 h2; rcases hT.1 with h' | h' <;> omega
+
+/-- A word of the frame below `lo` kept by `FKeep`. -/
+theorem FKeep.lo {lo hi : Nat} {M' m' : MachineState} {a : Word} (h : FKeep top lo hi M' m')
+    (h1 : top.toNat - 416 ≤ a.toNat) (h2 : a.toNat + 8 ≤ lo) (h3 : lo ≤ top.toNat) : m'.getMem a = M'.getMem a :=
+  h a h1 (by omega) (.inl h2)
+
+/-- A word of the frame at or above `hi` kept by `FKeep`. -/
+theorem FKeep.hi {lo hi : Nat} {M' m' : MachineState} {a : Word} (h : FKeep top lo hi M' m')
+    (h1 : top.toNat - 416 ≤ a.toNat) (h2 : hi ≤ a.toNat) (h3 : a.toNat < top.toNat) : m'.getMem a = M'.getMem a :=
+  h a h1 h3 (.inr h2)
+
 /-- **A vector's header words' facts**: the buffer `BufT` of `c` elements of 16 bytes at `q`, the length `l` at most
     the capacity, fewer than `2^63` bytes. -/
 def VecOk (env : Env) (M : MachineState) (c q l : Word) : Prop :=
