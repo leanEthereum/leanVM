@@ -3,8 +3,8 @@
 
   A pass of `table_sumcheck`'s terminal loop, the forms' values (instructions 415 to 426): per form `j`,
   `Form::evaluate` on the row's values and its two stores into the buffer (`l7`, by `Total.loop` with the forms left),
-  to instruction 426 (`S426`), then 427 (`x426_ok`). `Form::evaluate`'s precondition (`fepre_of`) comes from the form's `FormT` on the
-  entry's memory, which every later memory keeps below the entry's `NEXT` (`keep_low`).
+  to instruction 426 (`S426`), then 427 (`x426_ok`). `Form::evaluate`'s precondition (`fepre_of`) comes from the
+  form's `FormT` on the entry's memory, which every later memory keeps below the entry's `NEXT` (`keep_low`).
 
   ## Main definitions
 
