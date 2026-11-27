@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Layout.TablesT.Rounds
 
-  The five rounds of `tables` (function 175) that build the frame `Table`s after the first, each a part from its label to
-  the next round's: `p55` (`alloc(480)` into `B`, `flushes_arith`, `from_elem`, the copy), `p82` (`flushes_arith`
+  The five rounds of `tables` (function 175) that build the frame `Table`s after the first, each a part from its label
+  to the next round's: `p55` (`alloc(480)` into `B`, `flushes_arith`, `from_elem`, the copy), `p82` (`flushes_arith`
   again, with `x18 = 1`), `p105` (`flushes_set`), `p125` (`flushes_deref`), and `p145` (`flushes_jump` into
   `top - 112`, the `Table` at `top - 648`). Each closes with `TablesT.Mid.round_ok` (`round4_ok`).
 
