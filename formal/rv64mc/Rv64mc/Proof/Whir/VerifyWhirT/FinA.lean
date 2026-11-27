@@ -140,18 +140,27 @@ def F1Inv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
     (M.getMem (top + 18446744073709551400#64) ≠ 18446744073709551615#64 →
       VecT env M (top + 18446744073709551400#64) 16)
 
-/-- Three frame vectors' headers kept by a memory agreeing on the frame words of `[top - 600, top - 248)`. -/
+/-- A word of `[top - 320, top - 248)` (the vectors' headers) is a frame word `FinM` reads, not a spill. -/
+theorem hdr_fw {t a : Nat} (h1 : t ≤ a + 320) (h2 : a + 248 < t) (h3 : 704 ≤ t) :
+    t - 600 ≤ a ∧ a < t - 248 ∧ ¬ (t - 432 ≤ a ∧ a < t - 416) ∧ ¬ (t - 408 ≤ a ∧ a < t - 384) := by
+  omega
+
+/-- Three frame vectors' headers kept by a memory agreeing on the frame words of `[top - 600, top - 248)` but the
+    final level's spills. -/
 theorem hdrs_keep {top : Word} {M X : MachineState} (hlim : 704 ≤ top.toNat)
-    (hk : ∀ a : Word, top.toNat - 600 ≤ a.toNat → a.toNat < top.toNat - 248 → X.getMem a = M.getMem a)
+    (hk : ∀ a : Word, top.toNat - 600 ≤ a.toNat → a.toNat < top.toNat - 248 →
+      ¬ (top.toNat - 432 ≤ a.toNat ∧ a.toNat < top.toNat - 416) →
+      ¬ (top.toNat - 408 ≤ a.toNat ∧ a.toNat < top.toNat - 384) → X.getMem a = M.getMem a)
     (c : Word) (hc : c = 18446744073709551296#64 ∨ c = 18446744073709551320#64 ∨ c = 18446744073709551344#64) :
     vecCap X (top + c) = vecCap M (top + c) ∧ vecPtr X (top + c) = vecPtr M (top + c) ∧
       vecLen X (top + c) = vecLen M (top + c) := by
   obtain ⟨-, -, cM, pM, lM⟩ := Runtime.SavedT.hdr_at top c M
   obtain ⟨-, -, cX, pX, lX⟩ := Runtime.SavedT.hdr_at top c X
-  have kw : ∀ d : Word, 18446744073709551016 ≤ d.toNat → d.toNat < 18446744073709551368 →
+  have kw : ∀ d : Word, 18446744073709551296 ≤ d.toNat → d.toNat < 18446744073709551368 →
       X.getMem (top + d) = M.getMem (top + d) := fun d d1 d2 => by
     have e := fr_toNat (c := d) hlim (by omega)
-    exact hk _ (by omega) (by omega)
+    obtain ⟨f1, f2, f3, f4⟩ := hdr_fw (t := top.toNat) (a := (top + d).toNat) (by omega) (by omega) (by omega)
+    exact hk _ f1 f2 f3 f4
   rw [cX, cM, pX, pM, lX, lM]
   rcases hc with rfl | rfl | rfl <;>
     exact ⟨kw _ (by decide) (by decide), kw _ (by decide) (by decide), kw _ (by decide) (by decide)⟩
@@ -219,8 +228,10 @@ theorem f1_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       simp only [Layouts.Transcript.byteSize] at h26
       subst h; rw [toNat_add_ofNat (by omega)]; exact .inr ⟨by omega, by omega⟩
   obtain ⟨hF1, rd⟩ := fin_call hF hO0 hlim htr hro hret1_14 hret1_31 hret1_15 hout keep1_1 hT1 hret1_29
-  have hk : ∀ a : Word, top.toNat - 600 ≤ a.toNat → a.toNat < top.toNat - 248 → m1.getMem a = X.getMem a :=
-    fun a h1 h2 => rd a ((Nat.sub_le_sub_left (by decide) _).trans h1) fun ho => by
+  have hk : ∀ a : Word, top.toNat - 600 ≤ a.toNat → a.toNat < top.toNat - 248 →
+      ¬ (top.toNat - 432 ≤ a.toNat ∧ a.toNat < top.toNat - 416) →
+      ¬ (top.toNat - 408 ≤ a.toNat ∧ a.toNat < top.toNat - 384) → m1.getMem a = X.getMem a :=
+    fun a h1 h2 _ _ => rd a ((Nat.sub_le_sub_left (by decide) _).trans h1) fun ho => by
       rcases hout a ho with h | h
       · omega
       · unfold InRange at h; omega
