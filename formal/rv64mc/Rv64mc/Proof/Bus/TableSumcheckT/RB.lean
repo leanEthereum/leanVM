@@ -184,10 +184,11 @@ def E473 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
   R .x2 = top + 18446744073709551280#64 ∧ BaseM env ret top regs m M ∧
     M.getMem (top + 18446744073709551336#64) = regs .x10
 
-/-- Instruction 481 (after the last pair): `S312`'s facts with `n` rows, `tables.len()` in `x27`, `n` in `x23`. -/
+/-- Instruction 481 (after the last pair): `S312`'s facts with `n` rows, `tables.len()` in `x27`, `n` in `x23`, the
+    tables' pointer in `x12`. -/
 def S481 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (P N W RP : Word) (n : Nat)
     (R : Reg → Word) (M : MachineState) : Prop :=
-  S312 env ret top regs m P N W RP n R M ∧ R .x27 = regs .x12 ∧ (R .x23).toNat = n
+  S312 env ret top regs m P N W RP n R M ∧ R .x27 = regs .x12 ∧ (R .x23).toNat = n ∧ R .x12 = regs .x11
 
 /-- **`Saved` kept** by a memory agreeing on the frame's words outside `next_scalars`' slot `[top - 192, top - 168)`,
     the offsets all outside it. -/
@@ -434,6 +435,7 @@ theorem rb2_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
       rw [nY, nP]; omega
     have h56 : Y.getMem (top + 18446744073709551360#64) = regs .x12 :=
       (pk _ (by tn) (by tn)).trans F1.2.2.2.2.2.2.2.2.2.2.2.2.1
+    have h48 : Y.getMem (top + 18446744073709551352#64) = regs .x11 := (pk _ (by tn) (by tn)).trans F1.2.2.2.1
   · have h1x : k + 1 < min (regs .x12).toNat (regs .x14).toNat := by
       refine Nat.lt_of_le_of_ne (by omega) fun h => hc (BitVec.eq_of_toNat_eq ?_)
       rw [h22, toNat_add_ofNat (a := R .x23) (k := 1) (by omega), h23]; omega
@@ -450,9 +452,10 @@ theorem rb2_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     · rw [toNat_add_ofNat (a := R .x25) (k := 48) (by omega), h25]; omega
     · rw [toNat_add_ofNat (a := R .x8) (k := 8) (by omega), h8]; omega
     · rw [toNat_add_ofNat (a := R .x18) (k := 80) (by omega), h18]; omega
-  · refine hend _ _ ⟨⟨rfl, bY, FY, hPt.mono hnY, hWt.mono hnY, RY, hRoY⟩, ?_, ?_⟩
-    -- `simp only [Tactic.rf]` on this goal runs away (memory); rewriting with the equation does not.
-    · rw [Tactic.rf]; exact h56
-    · simp only [Tactic.rf]; rw [toNat_add_ofNat (a := R .x23) (k := 1) (by omega), h23]
+  · refine hend _ _ ⟨⟨rfl, bY, FY, hPt.mono hnY, hWt.mono hnY, RY, hRoY⟩, ?_, ?_, ?_⟩
+    -- `simp only [Tactic.rf]` on these goals runs away (memory); `rf_get_x27` does not.
+    · rw [Tactic.rf_get_x27]; exact h56
+    · rw [Tactic.rf_get_x23, toNat_add_ofNat (a := R .x23) (k := 1) (by omega), h23]
+    · rw [Tactic.rf_get_x12]; exact h48
 
 end Rv64mc.Proof.Bus.TableSumcheckT
