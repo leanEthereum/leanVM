@@ -3,15 +3,18 @@
 
   The `Flushes` builders' second contracts at the image (`liftProg Gen.fns`), each stating where its result lies
   (`PairFootT.Grows`, what `tables` needs to copy every `Flushes` into its `Vec<Table>`'s buffer): `Flushes::pair`
-  (`PairFootT`, from `FlushesT6e.pairForm`). Left as hypotheses, environment facts: `alloc`'s two (`RuntimeT.alloc`).
+  (`PairFootT`, from `FlushesT6e.pairForm`), `Flushes::state_derived` (`StateDerivedFootT`). Left as hypotheses,
+  environment facts: `alloc`'s two (`RuntimeT.alloc`) and, from `state_derived` on, `clmul_low`'s constant
+  (`FieldT.ClmulTable`, through `col`).
 
   ## Main results
 
-  * `pairFoot`
+  * `pairFoot`, `stateDerivedFoot`
 -/
 
 import Rv64mc.Table.FlushesT6g
 import Rv64mc.Proof.Layout.PairFootT
+import Rv64mc.Proof.Layout.StateDerivedFootT
 
 namespace Rv64mc.Table.FlushesT7a
 
@@ -26,8 +29,21 @@ theorem pairFoot :
     PairFootT.SpecF env (liftProg fns) Idx.Verifier.Layout.Flushes.Pair Needs.Verifier.Layout.Flushes.Pair :=
   PairFootT.SpecF.of_pairFormT (FlushesT6e.pairForm env hnext hend)
 
+/-- **`Flushes::state_derived` at the image** (function 194), with where its result lies. -/
+theorem stateDerivedFoot (hd : FieldT.ClmulTable env) :
+    StateDerivedFootT.SpecF env (liftProg fns) Idx.Verifier.Layout.Flushes.StateDerived
+      Needs.Verifier.Layout.Flushes.StateDerived :=
+  StateDerivedFootT.totalF env _ _ _ Verifier.Layout.Flushes.StateDerived.tmpl_eq
+    Verifier.Layout.Flushes.StateDerived.wf (by decide) (by decide) (by decide) (RuntimeT.alloc env hnext hend)
+    (FormT6e.constantAl env hnext hend) (FormT6e.colAl env hnext hend hd) (pairFoot env hnext hend)
+    (RuntimeT.panicNounwindFmt env)
+
 end Rv64mc.Table.FlushesT7a
 
 /-- info: 'Rv64mc.Table.FlushesT7a.pairFoot' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.FlushesT7a.pairFoot
+
+/-- info: 'Rv64mc.Table.FlushesT7a.stateDerivedFoot' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FlushesT7a.stateDerivedFoot
