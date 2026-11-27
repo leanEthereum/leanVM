@@ -212,4 +212,38 @@ theorem tbl_win {top : Word} {m : MachineState} {D : DataRef} {ws : List Word} (
   rw [e] at hl
   refine ⟨by omega, h0.2⟩
 
+/-- **`Base` across stores** into the frame below the slots and off the `Flushes`' header, and into a region
+    `[lo, hi)` allocated since the entry and below the footprint's start: every word that changed is one of those. -/
+theorem base_write {ret top : Word} {regs : Reg → Word} {m M S : MachineState} {lo hi : Nat}
+    (hB : Base env ret top regs m M) (hW : Windows env top m) (hlim : env.stackLimit.toNat + 384 ≤ top.toNat)
+    (h16 : top.toNat % 16 = 0) (hlo : (env.next m).toNat ≤ lo) (hhi : hi ≤ (env.next M).toNat)
+    (hfoot : ∀ x, FFoot M (self top) x → x.toNat < lo) (hc : S.code = M.code) (hs : env.Static S)
+    (hk : ∀ x : Word, ¬ (top.toNat - 384 ≤ x.toNat ∧ x.toNat + 40 < top.toNat ∧
+      (x.toNat + 8 ≤ top.toNat - 376 ∨ top.toNat - 328 ≤ x.toNat)) → ¬ (lo ≤ x.toNat ∧ x.toNat < hi) →
+      S.getMem x = M.getMem x) :
+    Base env ret top regs m S := by
+  obtain ⟨hM, hF, hI⟩ := hB
+  have hlay := env.layout
+  have htl := hW.top_le
+  have hnM := hM.1.2.1
+  have hnm := hM.1.1
+  have hn : env.next S = env.next M := hk _ (by omega) (by omega)
+  obtain ⟨hF', hsub⟩ := keep_self (X := S) (hW.after hM.2.1 hnm) hlim h16 hF (by rw [hn])
+    (fun b h1 h2 => hk b (by omega) (by omega)) fun x hx => by
+      have := FFoot.lt hF hx; have := hfoot x hx; exact hk x (by omega) (by omega)
+  refine ⟨⟨⟨by rw [hn]; exact hnm, by rw [hn]; exact hnM, fun x hx => ?_⟩, hc.trans hM.2.1, hs,
+    hM.2.2.2.keep (by omega) (fun a h1 h2 => hk a (by omega) (by omega)) slots⟩, hF', fun x hx => hI x (hsub x hx)⟩
+  by_cases h1 : top.toNat - 384 ≤ x.toNat ∧ x.toNat + 40 < top.toNat ∧
+      (x.toNat + 8 ≤ top.toNat - 376 ∨ top.toNat - 328 ≤ x.toNat)
+  · exact absurd (.inl ⟨by omega, by omega⟩) hx
+  by_cases h2 : lo ≤ x.toNat ∧ x.toNat < hi
+  · exact absurd (.inr (.inl ⟨by omega, by rw [hn]; omega⟩)) hx
+  rw [hk x h1 h2]
+  exact hM.1.2.2 x fun hw => hx (by
+    rcases hw with hw | hw | hw | hw
+    · exact .inl hw
+    · exact .inr (.inl (by rw [hn]; exact hw))
+    · exact .inr (.inr (.inl hw))
+    · exact hw.elim)
+
 end Rv64mc.Proof.Layout.FlushesArithBaseT

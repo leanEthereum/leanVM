@@ -692,6 +692,7 @@ theorem sumA_ok {needS : Nat} (hnS : 384 + needS ≤ need)
     rw [StateDerivedT.add_add (d := 18446744073709551480#64) rfl]
     exact B2
 
+omit hnext in
 set_option rv_sym.heap true in
 /-- **The first half of the branch without the sums** (instruction 155): `col(5, 0)` at `sp + 0x140`, `col(7, 0)` at
     `sp + 0x50`, their `add` at `sp + 0x110`, moved to `sp + 0x80`. -/
