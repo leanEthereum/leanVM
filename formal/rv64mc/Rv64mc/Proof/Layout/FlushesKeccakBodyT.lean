@@ -81,7 +81,8 @@ theorem ll_out {R : Reg → Word} {M : MachineState} {a x : Word} (hr : R .x10 =
 /-- What follows the first `layout_limb` (label 270, pc 541): `IRegs`, `IMem`, a `Form` at `top - 176`. -/
 def B1Cont (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret top : Word)
     (rest : List Frame) (regs : Reg → Word) (m : MachineState) (D J : Word) (k : Nat) : Prop :=
-  ∀ R M, IRegs top D k R → IMem env top ret regs m D J M → FormT env M (top + 18446744073709551440#64) →
+  ∀ R M, IRegs top D k R → R .x22 = 13#64 → IMem env top ret regs m D J M →
+    FormT env M (top + 18446744073709551440#64) →
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 541, ret, top⟩ :: rest, R, M⟩
 
 set_option rv_sym.heap true in
@@ -94,9 +95,9 @@ theorem pB1 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tm
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
     {D J : Word} {k : Nat} (hk13 : k < 13) (hk : B1Cont env p i Q ret top rest regs m D J k) :
-    ∀ R M, IRegs top D k R → IMem env top ret regs m D J M →
+    ∀ R M, IRegs top D k R → R .x22 = 13#64 → IMem env top ret regs m D J M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 517, ret, top⟩ :: rest, R, M⟩ := by
-  intro R M hR hI
+  intro R M hR r22 hI
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hI.1.1.1.2.1 hI.1.1.1.1.1
   have hlay := env.layout
@@ -120,7 +121,8 @@ theorem pB1 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tm
   obtain ⟨I1, -, -⟩ := IMem.call hW hlim h16 (hI trivial) hret1_14
     (fun x hx => by have := ll_out (a := top + 18446744073709551440#64) rfl hx; omega) hret1_15 hret1_17
   exact hk _ _ ⟨by rw [Tactic.rf_get_x2], by rw [Tactic.rf_get_x9], by rw [Tactic.rf_get_x23],
-    by rw [Tactic.rf_get_x27], by rw [Tactic.rf_get_x8]; exact r8, by rw [Tactic.rf_get_x25]; exact r25⟩ I1
+    by rw [Tactic.rf_get_x27], by rw [Tactic.rf_get_x8]; exact r8, by rw [Tactic.rf_get_x25]; exact r25⟩
+    (by rw [Tactic.rf_get_x22]; exact r22) I1
     (by unfold LPost SumArr3T.PostT at hret1_16; exact hret1_16.1)
 
 /-- **A store into the frame from `top - 1152` up to the saved words** keeps `IMem`. -/
@@ -154,7 +156,7 @@ def VMem (env : Env) (top : Word) (M : MachineState) : Prop :=
 /-- What follows the copy into `values` (label 294, pc 589): `IRegs`, `IMem`, `VMem`. -/
 def B2Cont (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret top : Word)
     (rest : List Frame) (regs : Reg → Word) (m : MachineState) (D J : Word) (k : Nat) : Prop :=
-  ∀ R M, IRegs top D k R → IMem env top ret regs m D J M → VMem env top M →
+  ∀ R M, IRegs top D k R → R .x22 = 13#64 → IMem env top ret regs m D J M → VMem env top M →
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 589, ret, top⟩ :: rest, R, M⟩
 
 /-- **The copy into `values`**, after the second `layout_limb`: `IMem` and `VMem`. -/
@@ -229,7 +231,7 @@ theorem pB2 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tm
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
     {D J : Word} {k : Nat} (hk13 : k < 13) (hk : B2Cont env p i Q ret top rest regs m D J k) :
     B1Cont env p i Q ret top rest regs m D J k := by
-  intro R M hR hI hF1
+  intro R M hR r22 hI hF1
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hI.1.1.1.2.1 hI.1.1.1.1.1
   have hlay := env.layout
@@ -248,14 +250,18 @@ theorem pB2 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tm
   · exact (hI trivial).1.1.1.1.2.1
   exact hk _ _ ⟨by rw [Tactic.rf_get_x2], by rw [Tactic.rf_get_x9], by rw [Tactic.rf_get_x23],
     by rw [Tactic.rf_get_x27], by rw [Tactic.rf_get_x8]; exact r8, by rw [Tactic.rf_get_x25]; exact r25⟩
+    (by rw [Tactic.rf_get_x22]; exact r22)
     (cpv_ok hW hlim h16 (hI trivial) (hF1 trivial) hret1_14 hret1_16 hret1_15 hret1_17).1
     (cpv_ok hW hlim h16 (hI trivial) (hF1 trivial) hret1_14 hret1_16 hret1_15 hret1_17).2
 
-/-- What follows the branch (pc 479, `prod` and `memory_if`; pc 625, `prod` and `memory`): `IRegs`, `IMem`,
-    `VMem`. -/
+/-- What follows the branch (pc 479, `prod` and `memory_if`; pc 625, `prod` and `memory`, with `E`: `x22 = 13`,
+    `x10 = top - 152`):
+    `IRegs`, `IMem`, `VMem`. -/
 def MCont (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret top : Word)
-    (rest : List Frame) (regs : Reg → Word) (m : MachineState) (D J : Word) (k pc : Nat) : Prop :=
-  ∀ R M, IRegs top D k R → IMem env top ret regs m D J M → VMem env top M →
+    (rest : List Frame) (regs : Reg → Word) (m : MachineState) (D J : Word) (k pc : Nat)
+    (E : (Reg → Word) → Prop) :
+    Prop :=
+  ∀ R M, IRegs top D k R → E R → IMem env top ret regs m D J M → VMem env top M →
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, R, M⟩
 
 set_option rv_sym.heap true in
@@ -266,10 +272,11 @@ theorem pB3 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tm
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
     (hneed : env.stackLimit.toNat + 1248 ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
     {J : Word} {k : Nat} (hk13 : k < 13)
-    (hMI : MCont env p i Q ret top rest regs m (L.d_c32_b0e6f25f.hi + L.d_c32_b0e6f25f.lo) J k 479)
-    (hM : MCont env p i Q ret top rest regs m (L.d_c32_b0e6f25f.hi + L.d_c32_b0e6f25f.lo) J k 625) :
+    (hMI : MCont env p i Q ret top rest regs m (L.d_c32_b0e6f25f.hi + L.d_c32_b0e6f25f.lo) J k 479 fun _ => True)
+    (hM : MCont env p i Q ret top rest regs m (L.d_c32_b0e6f25f.hi + L.d_c32_b0e6f25f.lo) J k 625
+      fun R => R .x22 = 13#64 ∧ R .x10 = top + 18446744073709551464#64) :
     B2Cont env p i Q ret top rest regs m (L.d_c32_b0e6f25f.hi + L.d_c32_b0e6f25f.lo) J k := by
-  intro R M hR hI hV
+  intro R M hR r22 hI hV
   have hWM : Windows env top M := hW.after hI.1.1.1.2.1 hI.1.1.1.1.1
   have hlay := env.layout
   have htl := hW.top_le
@@ -283,11 +290,11 @@ theorem pB3 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tm
     | exact hM _ _ ⟨by rw [Tactic.rf_get_x2], by rw [Tactic.rf_get_x9], by rw [Tactic.rf_get_x23],
         by rw [Tactic.rf_get_x27]; exact r27, by rw [Tactic.rf_get_x8]; exact r8,
         by rw [Tactic.rf_get_x25]; exact r25⟩
-        (hI trivial) (hV trivial)
+        ⟨by rw [Tactic.rf_get_x22]; exact r22, by rw [Tactic.rf_get_x10]⟩ (hI trivial) (hV trivial)
     | exact hMI _ _ ⟨by rw [Tactic.rf_get_x2], by rw [Tactic.rf_get_x9], by rw [Tactic.rf_get_x23],
         by rw [Tactic.rf_get_x27]; exact r27, by rw [Tactic.rf_get_x8]; exact r8,
         by rw [Tactic.rf_get_x25]; exact r25⟩
-        (hI trivial) (hV trivial)
+        trivial (hI trivial) (hV trivial)
     | have hk4 : k < 4 := by
         have := BitVec.lt_def.1 hc; simp only [BitVec.toNat_ofNat] at this; omega
       have := hWM.data_ok _ (hD _ (List.mem_singleton_self _) k (by
