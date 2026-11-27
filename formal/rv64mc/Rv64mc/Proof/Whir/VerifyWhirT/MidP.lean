@@ -117,8 +117,8 @@ theorem fr_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     have k1504 := I2.2.2.2.2 18446744073709551504#64 (by decide) (by decide)
     have hne : j + 1 ≠ (m2.getMem (top + 18446744073709550928#64)).toNat := fun he => hc (by
       rw [k1008, hD.2.2.2.1, ← k928, ← he, show (8#64 : Word) = BitVec.ofNat 64 8 from rfl, add_step])
-    refine hnx _ _ ⟨rfl, rfl, by rw [pR]; exact h26, lR.symm, ?_, ?_, ?_, by omega, by omega, by rw [k1504]; omega, d4, d5, d6, hK,
-      hQ⟩
+    refine hnx _ _ ⟨rfl, rfl, by rw [pR]; exact h26, lR.symm, ?_, ?_, ?_, by omega, by omega,
+      by rw [k1504]; omega, d4, d5, d6, hK, hQ⟩
     · rw [k936, show (8#64 : Word) = BitVec.ofNat 64 8 from rfl, add_step]; rfl
     · rw [← add_step]; rfl
     · rw [k1496, ← add_step]; rfl
