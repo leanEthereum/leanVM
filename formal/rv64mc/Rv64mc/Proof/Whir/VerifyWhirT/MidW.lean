@@ -124,11 +124,12 @@ theorem push2_mem {env : Env} {ret top : Word} {regs : Reg → Word} {m N X : Ma
   · exact hv4
   · exact hv5
 
-/-- **After the second push** (step 608): the stack pointer, the next level `x21`, `KM`, `GM`. -/
+/-- **After the second push** (step 608): the stack pointer, the next level `x21`, `x27` read from `sp + 0x130`,
+    `KM`, `GM`. -/
 def KD (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (lv : Nat) (R : Reg → Word)
     (X : MachineState) : Prop :=
   R .x2 = top + 18446744073709550912#64 ∧ R .x21 = X.getMem (top + 18446744073709551152#64) + 1#64 ∧
-    KM env ret top regs m lv X ∧ GM env top m X
+    R .x27 = X.getMem (top + 18446744073709551216#64) ∧ KM env ret top regs m lv X ∧ GM env top m X
 
 set_option rv_sym.heap true in
 /-- **The `Queries` claim pushed** (steps 574 to 607). -/
@@ -140,7 +141,7 @@ theorem p3_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1216, ret, top⟩ :: rest, R, X⟩) :
     ∀ R X, KC env ret top regs m lv R X →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1148, ret, top⟩ :: rest, R, X⟩ := by
-  rintro R M ⟨h2, h25, h259, h20, hlt, hK, hG⟩
+  rintro R M ⟨h2, h25, h259, h20, h27, hlt, hK, hG⟩
   have hB := hK.1
   have hc0 := hB.1.2.1
   have hn0 := hB.1.1.1
@@ -152,11 +153,11 @@ theorem p3_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   have hR := And.intro h2 (And.intro h25 h20)
   rv_introT hR
   have hlim : env.stackLimit.toNat + 704 ≤ top.toNat := hstk
-  have hX := PLift.up (And.intro hK (And.intro hG h259))
-  clear hK hG h259
+  have hX := PLift.up (And.intro hK (And.intro hG (And.intro h259 h27)))
+  clear hK hG h259 h27
   rv_symT hp stop [1216] with [hlim]
   all_goals
-    obtain ⟨hK, hG, h259⟩ := hX.down
+    obtain ⟨hK, hG, h259, h27⟩ := hX.down
     have hlay := env.layout
     obtain ⟨-, b2, -, -, b5⟩ := gm_buf hG hlt
     have eg : (vecPtr M (top + 18446744073709551320#64) + (vecLen M (top + 18446744073709551320#64) <<< 6 +
@@ -230,8 +231,23 @@ theorem p3_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))])
     (kN _ (by decide)).symm (kN _ (by decide)).symm
     (by rw [el, h9, BitVec.add_assoc]; rfl) hXe.symm
-  refine hok _ _ ⟨rfl, ?_, K2.1, K2.2⟩
-  show M.getMem (top + 18446744073709551152#64) + 1#64 = _
-  rw [K2.1.2.1.1, hK.2.1.1]
+  have e1216 : (top + 18446744073709551216#64).toNat = top.toNat - 400 := by tn
+  have e1208 : (top + 18446744073709551208#64).toNat = top.toNat - 408 := by tn
+  have e1336 : (top + 18446744073709551336#64).toNat = top.toNat - 280 := by tn
+  have hb8 := hb 8#64 (by decide)
+  have hb16 := hb 16#64 (by decide)
+  have hb24 := hb 24#64 (by decide)
+  have hb32 := hb 32#64 (by decide)
+  have hb40 := hb 40#64 (by decide)
+  have hb48 := hb 48#64 (by decide)
+  have hb56 := hb 56#64 (by decide)
+  have hb64 := hb 64#64 (by decide)
+  have hb72 := hb 72#64 (by decide)
+  refine hok _ _ ⟨rfl, ?_, ?_, K2.1, K2.2⟩
+  · show M.getMem (top + 18446744073709551152#64) + 1#64 = _
+    rw [K2.1.2.1.1, hK.2.1.1]
+  · show R .x27 = _
+    rw [h27, ← hXe]
+    simp (disch := (apply Tactic.ne_of_toNat; omega)) only [MachineState.getMem_setMem_ne]
 
 end Rv64mc.Proof.Whir.VerifyWhirT

@@ -286,12 +286,12 @@ theorem el_win {env : Env} {top : Word} {m M : MachineState} (hG : GM env top m 
   exact ⟨hw.inWindow hW, by omega⟩
 
 /-- **After the first push** (step 555): the stack pointer, `glued`'s length `x25`, one more than `x9`, its
-    capacity `x26` and pointer `x20`, `KM`, `GM`. -/
+    capacity `x26` and pointer `x20`, `alphas`' length `x27` read from `sp + 0x130`, `KM`, `GM`. -/
 def KB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (lv : Nat) (R : Reg → Word)
     (X : MachineState) : Prop :=
   R .x2 = top + 18446744073709550912#64 ∧ R .x25 = vecLen X (top + 18446744073709551320#64) ∧
     R .x25 = R .x9 + 1#64 ∧ R .x26 = vecCap X (top + 18446744073709551320#64) ∧
-    R .x20 = vecPtr X (top + 18446744073709551320#64) ∧
+    R .x20 = vecPtr X (top + 18446744073709551320#64) ∧ R .x27 = X.getMem (top + 18446744073709551216#64) ∧
     KM env ret top regs m lv X ∧ GM env top m X
 
 set_option rv_sym.heap true in
@@ -358,6 +358,18 @@ theorem p1_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     hXe.symm
   obtain ⟨-, -, -, pM, -⟩ := Runtime.SavedT.hdr_at top 18446744073709551320#64 M
   simp only [BitVec.reduceAdd] at pM
-  exact hok _ _ ⟨rfl, l1.symm, rfl, by rw [c1]; exact h26, by rw [p1, pM]; rfl, K1, G1⟩
+  have e1216 : (top + 18446744073709551216#64).toNat = top.toNat - 400 := by tn
+  have hb8 := hb 8#64 (by decide)
+  have hb16 := hb 16#64 (by decide)
+  have hb24 := hb 24#64 (by decide)
+  have hb56 := hb 56#64 (by decide)
+  have hb64 := hb 64#64 (by decide)
+  have hb72 := hb 72#64 (by decide)
+  have e1336 : (top + 18446744073709551336#64).toNat = top.toNat - 280 := by tn
+  refine hok _ _ ⟨rfl, l1.symm, rfl, by rw [c1]; exact h26, by rw [p1, pM]; rfl, ?_, K1, G1⟩
+  show _ = X.getMem (top + 18446744073709551216#64)
+  rw [← hXe]
+  simp (disch := (apply Tactic.ne_of_toNat; omega)) only [MachineState.getMem_setMem_ne]
+  rfl
 
 end Rv64mc.Proof.Whir.VerifyWhirT
