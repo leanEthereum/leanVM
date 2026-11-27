@@ -2,21 +2,24 @@
   Rv64mc.Table.MultilinearT7d
 
   Wave 7, track T4's total contracts of the multilinear family at the image (`liftProg Gen.fns`): `multilinear_eval`
-  for `E` (90) and for `K` (59), each with the generated link, the stack `Gen.Needs` gives (bounds over the callees'
-  by `decide`), and the callees' total theorems (`RuntimeT.alloc`, `AllocT.reserveE`, `MultilinearT6f.scalerNewSafe`,
-  `MultilinearT7c.scalerMulSafe`, `RuntimeT.panicBoundsCheck`, `RuntimeT.handleError`). Open: `env`, `clmul_low`'s
-  table (`FieldT.ClmulTable`) and `Scaled::new`'s divisor in the static data, environment facts.
+  for `E` (90) and for `K` (59), and the `GenericShunt` over `multilinear_eval::<E>` (172), each with the generated
+  link, the stack `Gen.Needs` gives (bounds over the callees' by `decide`), and the callees' total theorems
+  (`RuntimeT.alloc`, `AllocT.reserveE`, `MultilinearT6f.scalerNewSafe`, `MultilinearT7c.scalerMulSafe`,
+  `RuntimeT.panicBoundsCheck`, `RuntimeT.handleError`, `multilinearEvalE`). Open: `env`, `clmul_low`'s table
+  (`FieldT.ClmulTable`) and `Scaled::new`'s divisor in the static data, environment facts.
 
   ## Main results
 
-  * `multilinearEvalE`, `multilinearEvalK`
+  * `multilinearEvalE`, `multilinearEvalK`, `shuntEval`
 -/
 
 import Rv64mc.Table.AllocT
 import Rv64mc.Table.MultilinearT6f
 import Rv64mc.Table.MultilinearT7c
+import Rv64mc.Gen.Link.Core
 import Rv64mc.Proof.Multilinear.MultilinearEvalET
 import Rv64mc.Proof.Multilinear.MultilinearEvalKT
+import Rv64mc.Proof.Multilinear.ShuntEvalT
 
 namespace Rv64mc.Table.MultilinearT7d
 
@@ -52,6 +55,18 @@ theorem multilinearEvalK (hd : FieldT.ClmulTable env)
     (MultilinearT6f.scalerNewSafe env hdiv hnext hend) (MultilinearT7c.scalerMulSafe env hd)
     (RuntimeT.handleError env)
 
+/-- `GenericShunt::next` over `multilinear_eval::<E>` (172). -/
+theorem shuntEval (hd : FieldT.ClmulTable env)
+    (hdiv : DataRef.InData env [(Verifier.Field.Scaled.New.link.d_c8_a4f5b9af,
+      Verifier.Field.Scaled.New.d_c8_a4f5b9af_words)])
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    ShuntEvalT.specT env (liftProg fns) Idx.Core.Iter.Adapters.GenericShuntMapIterVecEVH6bb279b2.AsIterator.Next
+      Needs.Core.Iter.Adapters.GenericShuntMapIterVecEVH6bb279b2.AsIterator.Next :=
+  ShuntEvalT.total env _ _ _ Core.Iter.Adapters.GenericShuntMapIterVecEVH6bb279b2.AsIterator.Next.tmpl_eq
+    Core.Iter.Adapters.GenericShuntMapIterVecEVH6bb279b2.AsIterator.Next.wf (by decide)
+    (multilinearEvalE env hd hdiv hnext hend)
+
 end Rv64mc.Table.MultilinearT7d
 
 /-- info: 'Rv64mc.Table.MultilinearT7d.multilinearEvalE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -61,3 +76,7 @@ end Rv64mc.Table.MultilinearT7d
 /-- info: 'Rv64mc.Table.MultilinearT7d.multilinearEvalK' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.MultilinearT7d.multilinearEvalK
+
+/-- info: 'Rv64mc.Table.MultilinearT7d.shuntEval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.MultilinearT7d.shuntEval
