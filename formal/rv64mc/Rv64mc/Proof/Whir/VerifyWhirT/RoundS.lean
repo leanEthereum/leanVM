@@ -50,38 +50,42 @@ def SM (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (lv
     M.getMem (top + 18446744073709551216#64) = vecLen M (top + 18446744073709551296#64) ∧ RdW top lv M ∧
     LvM env ret top regs m lv M
 
-/-- **`SM` kept** by a memory with `BaseM`, `NEXT` no lower, agreeing on `[top - 600, top - 248)` and on `glued`'s
-    buffer. -/
+/-- **`SM` kept** by a memory with `BaseM`, `NEXT` no lower, agreeing on `[top - 600, top - 248)` but the scratch
+    words `[top - 440, top - 416)` and on `glued`'s buffer. -/
 theorem sm_keep {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : MachineState} {lv r : Nat}
     (h : SM env ret top regs m lv r M) (hB : BaseM env ret top regs m X)
     (hn : (env.next M).toNat ≤ (env.next X).toNat) (hlim : 704 ≤ top.toNat)
-    (hk : ∀ a : Word, top.toNat - 600 ≤ a.toNat → a.toNat < top.toNat - 248 → X.getMem a = M.getMem a)
+    (hk : ∀ a : Word, top.toNat - 600 ≤ a.toNat → a.toNat < top.toNat - 248 →
+      ¬ (top.toNat - 440 ≤ a.toNat ∧ a.toNat < top.toNat - 416) → X.getMem a = M.getMem a)
     (hg : ∀ b : Word, (vecPtr M (top + 18446744073709551320#64)).toNat ≤ b.toNat →
       b.toNat < (vecPtr M (top + 18446744073709551320#64)).toNat +
         80 * (vecCap M (top + 18446744073709551320#64)).toNat → X.getMem b = M.getMem b) :
     SM env ret top regs m lv r X := by
   have kw : ∀ c : Word, 18446744073709551016 ≤ c.toNat → c.toNat < 18446744073709551368 →
-      X.getMem (top + c) = M.getMem (top + c) := fun c h1 h2 => by
+      ¬ (18446744073709551176 ≤ c.toNat ∧ c.toNat < 18446744073709551200) →
+      X.getMem (top + c) = M.getMem (top + c) := fun c h1 h2 h3 => by
     have e : (top + c).toNat = top.toNat + c.toNat - 18446744073709551616 := by
       rw [BitVec.toNat_add]; have := c.isLt; omega
-    exact hk _ (by rw [e]; omega) (by rw [e]; omega)
+    exact hk _ (by rw [e]; omega) (by rw [e]; omega) (by rw [e]; omega)
   have hd : ∀ c : Word, 18446744073709551016 ≤ c.toNat → c.toNat + 16 < 18446744073709551368 →
-      vecCap X (top + c) = vecCap M (top + c) ∧ vecLen X (top + c) = vecLen M (top + c) := fun c h1 h2 => by
+      (c.toNat + 16 < 18446744073709551176 ∨ 18446744073709551200 ≤ c.toNat) →
+      vecCap X (top + c) = vecCap M (top + c) ∧ vecLen X (top + c) = vecLen M (top + c) := fun c h1 h2 h3 => by
     obtain ⟨-, -, cM, -, lM⟩ := Runtime.SavedT.hdr_at top c M
     obtain ⟨-, -, cX, -, lX⟩ := Runtime.SavedT.hdr_at top c X
     have e16 : (c + 16#64).toNat = c.toNat + 16 := by rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
     rw [cX, cM, lX, lM]
-    exact ⟨kw c h1 (by omega), kw (c + 16#64) (by omega) (by omega)⟩
-  obtain ⟨cA, lA⟩ := hd 18446744073709551296#64 (by decide) (by decide)
-  obtain ⟨cR, lR⟩ := hd 18446744073709551344#64 (by decide) (by decide)
+    exact ⟨kw c h1 (by omega) (by omega), kw (c + 16#64) (by omega) (by omega) (by omega)⟩
+  obtain ⟨cA, lA⟩ := hd 18446744073709551296#64 (by decide) (by decide) (by decide)
+  obtain ⟨cR, lR⟩ := hd 18446744073709551344#64 (by decide) (by decide) (by decide)
   obtain ⟨hr, hlr, w128, w120, w130, ⟨w90, we8⟩, hLv⟩ := h
   refine ⟨by rw [cR]; exact hr, by rw [lR]; exact hlr, ?_, ?_, ?_, ⟨?_, ?_⟩,
-    lvm_keep hLv hB hn hlim (fun a h1 h2 _ => hk a h1 h2) hg⟩
-  · rw [kw 18446744073709551208#64 (by decide) (by decide), lA]; exact w128
-  · rw [kw 18446744073709551200#64 (by decide) (by decide), cR]; exact w120
-  · rw [kw 18446744073709551216#64 (by decide) (by decide), lA]; exact w130
-  · rw [kw 18446744073709551056#64 (by decide) (by decide)]; exact w90
-  · rw [cR, kw 18446744073709551144#64 (by decide) (by decide)]; exact we8
+    lvm_keep hLv hB hn hlim
+      (fun a h1 h2 h3 => hk a h1 h2 fun h => h3 ⟨h.1, h.2.trans_le (Nat.sub_le_sub_left (by decide) _)⟩) hg⟩
+  · rw [kw 18446744073709551208#64 (by decide) (by decide) (by decide), lA]; exact w128
+  · rw [kw 18446744073709551200#64 (by decide) (by decide) (by decide), cR]; exact w120
+  · rw [kw 18446744073709551216#64 (by decide) (by decide) (by decide), lA]; exact w130
+  · rw [kw 18446744073709551056#64 (by decide) (by decide) (by decide)]; exact w90
+  · rw [cR, kw 18446744073709551144#64 (by decide) (by decide) (by decide)]; exact we8
 
 /-- **`SM` across a call** from `sp` writing at most the transcript, which it leaves `TranscriptAtT` with its
     proof's address. -/
@@ -97,7 +101,7 @@ theorem sm_call {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : Mach
   have hLv := h.2.2.2.2.2.2
   have hlay := env.layout
   obtain ⟨b1, rd1⟩ := base_call hLv.base hlim htr hro hf hc hs (fun a ha => .inr (.inl (hout a ha))) hk hT hP
-  refine sm_keep h b1 hf.1 (by omega) (fun a h1 h2 => rd1 a ((Nat.sub_le_sub_left (by decide) _).trans h1)
+  refine sm_keep h b1 hf.1 (by omega) (fun a h1 h2 _ => rd1 a ((Nat.sub_le_sub_left (by decide) _).trans h1)
     fun ho => ?_) (glued_rd hLv hO0 (by omega) hf fun a ho => .inr (hout a ho))
   have := hout a ho
   unfold InRange at this; omega
