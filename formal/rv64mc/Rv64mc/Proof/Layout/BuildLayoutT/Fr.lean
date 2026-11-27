@@ -12,7 +12,7 @@
 
   ## Main results
 
-  * `Fr.init`, `Fr.mem`, `Fr.get`, `Fr.slot`, `Fr.fresh`, `Fr.call`
+  * `Fr.init`, `Fr.mem`, `Fr.get`, `Fr.lo`, `Fr.slot`, `Fr.fresh`, `Fr.call`
 -/
 
 import Rv64mc.Proof.Layout.BuildLayoutT.Inv
@@ -45,6 +45,14 @@ theorem Fr.mem (h : Fr env ret top regs m M0 M) : Mem env ret top regs m M := by
 theorem Fr.get (h : Fr env ret top regs m M0 M) :
     (env.next m).toNat ≤ (env.next M0).toNat ∧ (env.next M0).toNat ≤ (env.next M).toNat ∧
       Kb (env.next M0).toNat M0 M ∧ Lo top M0 M := by unfold Fr at h; exact h.2
+
+/-- A frame word below `sp + 0xa0` as at `M0`. -/
+theorem Fr.lo (hlim : env.stackLimit.toNat + 544 ≤ top.toNat) (h : Fr env ret top regs m M0 M) {c : Word}
+    (hc1 : 18446744073709551072 ≤ c.toNat) (hc2 : c.toNat < 18446744073709551232) :
+    M.getMem (top + c) = M0.getMem (top + c) := by
+  have := c.isLt
+  have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by rw [BitVec.toNat_add]; omega
+  exact h.get.2.2.2 _ (by omega) (by omega)
 
 /-- **`Fr` across a store into the frame** above `sp + 0xa0`, below the saved words. -/
 theorem Fr.slot (hlim : env.stackLimit.toNat + 544 ≤ top.toNat) {c v : Word}
