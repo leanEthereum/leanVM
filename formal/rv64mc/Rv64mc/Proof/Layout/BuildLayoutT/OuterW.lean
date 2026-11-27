@@ -5,15 +5,15 @@
   the iteration's start `Mj` (`Fr.callH`: `Fr` across a callee writing frame words from `sp + 0xa0` up or heap words
   allocated since `Mj`): `alloc(24)` (`al_sealed`), `col` into that block (`co_sealed`, `ColAlT`'s contract: a
   `FormT`), its clone into `sp + 0xd8` (`cl_sealed`, `CloneFormsFreshT`'s contract: a `Vec<Form>` whose footprint
-  was allocated since `Mj`), the block's drop (`dr_sealed`, writing nothing).
+  was allocated since `Mj`), the block's drop (`dg_sealed`, writing nothing).
 
   ## Main definitions
 
-  * `AlPre`, `AlPost`, `CoPre`, `CoPost`, `hD`, `ClPre`, `ClPost`, `DrPre`, `DrPost`
+  * `AlPre`, `AlPost`, `CoPre`, `CoPost`, `hD`, `ClPre`, `ClPost`, `DgPre`, `DgPost`
 
   ## Main results
 
-  * `Fr.callH`, `al_sealed`, `co_sealed`, `cl_sealed`, `dr_sealed`
+  * `Fr.callH`, `al_sealed`, `co_sealed`, `cl_sealed`, `dg_sealed`
 -/
 
 import Rv64mc.Proof.Layout.BuildLayoutT.OuterC
@@ -205,30 +205,30 @@ theorem cl_sealed {p : Lprog (Op Reg) Reg} {j needC : Nat} {ret top : Word} {reg
       · omega
 
 /-- At `drop(a, 1)`: the clone at `sp + 0xd8`, its footprint allocated since `Mj`, `Fr`. -/
-@[irreducible] def DrPre (env : Env) (top ret : Word) (regs : Reg → Word) (m Mj : MachineState) (r : Reg → Word)
+@[irreducible] def DgPre (env : Env) (top ret : Word) (regs : Reg → Word) (m Mj : MachineState) (r : Reg → Word)
     (M : MachineState) : Prop :=
   r .x2 = top + 18446744073709551072#64 ∧ Fr env ret top regs m Mj M ∧ VecFormT env M (hD top) ∧
     ∀ x, InFoot M (hD top) x → (env.next Mj).toNat ≤ x.toNat
 
 /-- After the drop: the same. -/
-@[irreducible] def DrPost (env : Env) (top ret : Word) (regs : Reg → Word) (m Mj : MachineState)
+@[irreducible] def DgPost (env : Env) (top ret : Word) (regs : Reg → Word) (m Mj : MachineState)
     (_r : Reg → Word) (_M : MachineState) (_r' : Reg → Word) (X : MachineState) : Prop :=
   Fr env ret top regs m Mj X ∧ VecFormT env X (hD top) ∧ ∀ x, InFoot X (hD top) x → (env.next Mj).toNat ≤ x.toNat
 
 /-- **The drop's contract at the inner loop's call.** -/
-theorem dr_sealed {p : Lprog (Op Reg) Reg} {j needD : Nat} {ret top : Word} {regs : Reg → Word}
+theorem dg_sealed {p : Lprog (Op Reg) Reg} {j needD : Nat} {ret top : Word} {regs : Reg → Word}
     {m Mj : MachineState} (hdr : Runtime.DropT.DropSpecT env p j needD)
     (hlim : env.stackLimit.toNat + 544 ≤ top.toNat) (htop : top.toNat ≤ 0xc0000000) :
-    HoldsT env p j needD (DrPre env top ret regs m Mj) (DrPost env top ret regs m Mj) := by
+    HoldsT env p j needD (DgPre env top ret regs m Mj) (DgPost env top ret regs m Mj) := by
   have qD : (hD top).toNat = top.toNat - 328 := top_sub rfl (by omega)
   refine Isa.TContract.mono hdr (fun ret' top' r M' ⟨⟨he, h2', h3', h4', hcp, h6'⟩, hW'⟩ =>
     ⟨⟨he, h2', h3', h4', trivial, h6'⟩, hW'⟩) (fun ret' top' r M' r' m' hpre ⟨⟨ha, hf, hst, hP'⟩, hc'⟩ => ?_)
     (fun _ _ _ _ _ _ _ h => h)
   have hcp := hpre.1.2.2.2.2.1
-  unfold DrPre at hcp
+  unfold DgPre at hcp
   obtain ⟨r2, hF, hV, hfo⟩ := hcp
   refine ⟨⟨ha, hf, hst, ?_⟩, hc'⟩
-  unfold DrPost
+  unfold DgPost
   rw [← hpre.1.1.2, r2] at hf
   obtain ⟨hF', rd⟩ := Fr.callH hlim hF hf (fun _ h => h.elim) hc' hst
   have hlay := env.layout

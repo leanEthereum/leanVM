@@ -46,14 +46,14 @@ set_option hygiene false in
 /-- `Fr` across a chain of stores into the frame above `sp + 0xa0`. -/
 local macro "frs" : tactic => `(tactic| repeat (refine Fr.slot hlim (by decide) (by decide) ?_))
 
-/-- `DrPre` after the three stores of labels 290 to 292. -/
+/-- `DgPre` after the three stores of labels 290 to 292. -/
 theorem drpre_of {ret top : Word} {regs r : Reg → Word} {m Mj X : MachineState} {v1 v2 v3 : Word}
     (hlim : env.stackLimit.toNat + 544 ≤ top.toNat) (htop : top.toNat ≤ 0xc0000000)
     (r2 : r .x2 = top + 18446744073709551072#64) (hF : Fr env ret top regs m Mj X) (hV : VecFormT env X (hD top))
     (hfo : ∀ x, InFoot X (hD top) x → (env.next Mj).toNat ≤ x.toNat) :
-    DrPre env top ret regs m Mj r (((X.setMem (top + 18446744073709551312#64) v1).setMem
+    DgPre env top ret regs m Mj r (((X.setMem (top + 18446744073709551312#64) v1).setMem
       (top + 18446744073709551320#64) v2).setMem (top + 18446744073709551328#64) v3) := by
-  unfold DrPre
+  unfold DgPre
   have qD : (hD top).toNat = top.toNat - 328 := top_sub rfl (by omega)
   have q1 : (top + 18446744073709551312#64).toNat = top.toNat - 304 := top_sub rfl (by omega)
   have q2 : (top + 18446744073709551320#64).toNat = top.toNat - 296 := top_sub rfl (by omega)
@@ -135,7 +135,7 @@ theorem in_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   rv_symT hp stop [544, 416] with [hL, hnA, hnC, hnL, hnD, hnP] using [al_sealed (ret := ret) (regs := regs) (m := m)
     (Mj := M) halloc hlim, co_sealed (ret := ret) (regs := regs) (m := m) (Mj := M) hcol hlim hng,
     cl_sealed (ret := ret) (regs := regs) (m := m) (Mj := M) hcl hlim htl h16 hng,
-    dr_sealed (ret := ret) (regs := regs) (m := m) (Mj := M) hdr hlim htl, hpanic]
+    dg_sealed (ret := ret) (regs := regs) (m := m) (Mj := M) hdr hlim htl, hpanic]
 
   · exact wc.1
   · unfold AlPre; exact ⟨by rw [up1, Tactic.rf_get_x2], by rw [up1, Tactic.rf_get_x10], hFr trivial⟩
@@ -161,7 +161,7 @@ theorem in_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   · exact w16.1
   · exact w24.1
   all_goals
-    unfold DrPost at hret5_16
+    unfold DgPost at hret5_16
     obtain ⟨d1, d2, d3⟩ := hret5_16
     have hS5 := SFc.fr hlim (hS trivial) d1
     obtain ⟨hSf, k0, k8, k16⟩ := hS5
