@@ -2,4 +2,4 @@
 
 Each file here is a proof module that was being written when the campaign stopped. They sit outside `Rv64mc/` so that the library's build (which builds every file under `Rv64mc/`) ignores them. To resume one, copy it to the same path under `formal/rv64mc/` in your worktree, finish it, and commit it there; delete it here in the same commit.
 
-None at present.
+* `bus::table_sumcheck` (54), no file here: its parts are committed and build (`Rv64mc/Proof/Bus/TableSumcheckT/Base.lean`: the contract `specT`, `BaseM` and its lemmas; `Ret.lean`: the epilogue; `Ent.lean`: instructions 0 to 73; `Point.lean`: 65 to 142). Left: the weights (142 to 202), `rows` and its loop with `next_scalars` (203 to 311, which needs a new environment fact, the widths table `d_c48_a47cc263` in the static data), the terminal loop (312 to 454, with a two-length `dot` safety lemma), the final check (455 to 480), the main theorem, its `Table` instance and ledger row. The defence of wave 7 batch 2, track T3 (`defences/runW7c2.md` once merged) lists each part's cut, invariant and callee obligations.
