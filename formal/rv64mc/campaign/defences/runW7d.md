@@ -81,3 +81,45 @@ Nothing in the list: 32, 90, 59 and 172 are total. (138, 139, 60 were not in thi
 - `inner_ok`'s bound `2 h ≤ N`: from `h = n / 2` and `n ≤ N` (the length never exceeds the capacity: the copy sets `n = N`, each pass sets the new length to `h ≤ n`).
 
 - `ESumRangeT.SumPreT`'s `Owned` of the claim `P`: at 138 the claim is `verify_layer`'s `&Claim` argument; `Owned` holds if it lies below `NEXT` or in a caller's frame. Not checked beyond 138's template (138 is not total).
+
+# Batch 1, part 2
+
+Base: c2e052baa. Head: e7d92564e (one commit: e7d92564e feat(formal): GenericShunt over next_scalars total (ShuntScalarsT)). Same branch and worktree. Moved to T4 from T3 by the coordinator as 172's sibling.
+
+## What is done
+
+| idx | function | contract | module | `Table` theorem | open hypotheses |
+|---|---|---|---|---|---|
+| 171 | `GenericShunt::next` over `next_scalars` (`verify_gkr_grand_products`) | `ShuntScalarsT.specT` (`PostT`: transcript kept, `Adv`; `Out := OutT`; `AbortStop`) | Proof/Bus/ShuntScalarsT | BusT7d.shuntScalars | env; keccak tables (InData) |
+
+Ledger count after part 2: 191 functions.
+
+## Decisions
+
+### P2-D1. 171: `ScalarsIterT`'s shape over the allocating `next_scalars`, with the post 152's loop needs
+
+- **What**: `PreT` (as `ScalarsIterT.PreT`, the shunt now 40 bytes): the transcript `TranscriptAtT` and `OwnedT`; the shunt (40), the slot (24) and the residual (16, the shunt's fifth word) each `ObjT` (`InWin`, aligned, `Owned`, apart from the transcript and its proof), the slot and the residual apart from the shunt; the size word's address (second word) `InWin 8` and aligned. `PostT`: `TranscriptAtT`, `OwnedT`, the proof's address kept, and `Adv`: `start ≥ end` gives the slot `usize::MAX` (`None`); `start < end` gives the start word `start + 1`; a tag other than `usize::MAX` gives `VecT env m' slot 16`. `OutT`: the slot, the start word, the sponge, the stream offset, the residual.
+- **Why**: 152 loops on this `next` until `None`. It needs the start's advance as its measure and the transcript for its later calls. It also needs the vector (`VecT`), because it collects these vectors and later hands their elements to 172 (`ShuntEvalT.PreT` asks each `Vec<E>`'s elements `SliceE`, which `VecT`'s `BufT` gives).
+- **Back edge**: the code returns to the range check (instruction 52) when the tag is `usize::MAX - 1`. `GenericShunt`'s `try_fold` continues there, and the template still contains the edge. After `next_scalars`, the tag is the vector's capacity unless it is `Err`'s `usize::MAX`. `OkVec` then gives `VecT`, whose `cap * 16 < 2^63` excludes `2^64 - 2`. So the path is refuted (`tail_ok`'s second goal) and no `Total.loop` is needed. This is T3's observation.
+- **Proof**: as `ScalarsIterT`, `kept` proves the run with `PostK` (the sponge `SpongeT` and `Adv`). `total` then obtains the transcript by `TranscriptAtT.frameS`, through `out_miss`. The run is split into separate theorems, both for the heartbeat limit (which counts per declaration) and to keep disjunctions out of the executor's context:
+  - `entry_ok` (pc 24 to 52): `max(start, end)` read, both branches.
+  - `body_ok` (52 to 66): the exhausted range's `None` (`ex_eq`), or the start stored.
+  - `call_ok` (66 to 70): `next_scalars`, through a sealed contract.
+  - `tail_ok` (70 to 98): the error into the residual, the refuted back edge, or `Some`. The vector is copied by `NextScalarsT.vecT_stores`.
+  - `fin_ok` (98): the epilogue.
+- **Sealed contract**: `next_scalars`' precondition is unfolded by the executor into some twenty atoms. I instead sealed it as an `@[irreducible] CallPre` (the call's stack pointer, slot, transcript and memory) and proved the real `PreT` once, in `sealed`. `sealed` is built with `Isa.TContract.mono`, and its preconditions come from `TranscriptAtT.of_get` and `OwnedT.of_next`/`mono`.
+  - A first attempt started `call_ok` at the call instruction itself, without `x1 = s0.hi`. The executor stopped there, because the call is indirect through `x1`. Starting at instruction 66 fixed it.
+- **`Mem` across `next_scalars`**: `MemOk.call`, with `next_scalars`' `out` (its slot below the slots, the sponge, the stream offset) inside `OutT` or the stack (`nsOut`). The start word is kept by `next_scalars`' frame (`keep1_2`).
+- **Claims**: `PreT` at 152's two calls (steps 140 and 184, `sites2.py genericShuntMapRangeUsizH358d5da0_AsIterator_Next`). The slot (`sp + 0x108`, `sp + 0x120`) and the shunt (`sp + 0xb8`, `sp + 0x88`) are in 152's frame. The transcript, residual and size-word facts are left to 152; I added the obligation.
+- **Evidence**: `campaign/scripts/lean-slot.sh --timeout 3600 lake build Rv64mc.Proof.Bus.ShuntScalarsT Rv64mc.Table.BusT7d` gives `Build completed successfully (5260 jobs).` (`ShuntScalarsT` 10 s). The axioms pin is on `ShuntScalarsT.total` and `BusT7d.shuntScalars`. There is no `sorry`, no `maxHeartbeats`, and no line over 120 characters. `bv_omega` is used twice (`ex_eq`, and refuting `start ≥ end` when the range is not exhausted); it is `omega`-based, not `bv_decide`.
+
+## Not done (part 2)
+
+Nothing.
+
+## Where to look hardest (part 2)
+
+- 152's discharge of `ObjT` for the residual and of the transcript facts at both calls has not been read beyond `sites2.py`.
+- `Adv`'s exhausted clause uses unsigned `<` on the words, as the code's `ltu` does.
+- **Untracked files not from this agent**: at 17:07 two files appeared in this worktree, `formal/rv64mc/Rv64mc/Proof/Transcript/ShuntScalarsT.lean` (a separate 596-line proof of 171) and `formal/rv64mc/Rv64mc/Table/TranscriptT7d.lean`. They were written by some other process. I left them untracked and uncommitted, and I neither deleted nor read them in full.
+
