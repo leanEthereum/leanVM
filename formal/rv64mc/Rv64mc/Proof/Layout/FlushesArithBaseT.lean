@@ -60,7 +60,8 @@ theorem self_add {top : Word} {k : Nat} (h : 384 ≤ top.toNat) (hk : k ≤ 48) 
   rw [toNat_add_ofNat (by have := self_toNat (top := top) (by omega); omega), self_toNat (by omega)]
 
 /-- `move` to the same address: the `Flushes` kept by a memory agreeing on its 48 bytes and footprint. -/
-theorem keep_self {M X : MachineState} {top : Word} (hW : Windows env top M) (hlim : env.stackLimit.toNat + 384 ≤ top.toNat)
+theorem keep_self {M X : MachineState} {top : Word} (hW : Windows env top M) (hlim : env.stackLimit.toNat + 384 ≤
+    top.toNat)
     (h16 : top.toNat % 16 = 0) (hF : FlushesFormT env M (self top)) (hn : (env.next M).toNat ≤ (env.next X).toNat)
     (hs : ∀ b : Word, top.toNat - 376 ≤ b.toNat → b.toNat < top.toNat - 328 → X.getMem b = M.getMem b)
     (hf : ∀ x : Word, FFoot M (self top) x → X.getMem x = M.getMem x) :
@@ -189,7 +190,8 @@ theorem base_stores {ret top : Word} {regs : Reg → Word} {m M S : MachineState
 
 /-- **A `Form` moved by frame stores**: its header's words at `d`, its terms' block kept. -/
 theorem form_mv {top s d : Word} {M S : MachineState} (G : FormReprT.FormT env M s) (hf : env.Frame top Tactic.F M S)
-    (hnM : (env.next M).toNat ≤ env.heapEnd.toNat) (hd : env.stackLimit.toNat ≤ d.toNat) (hd2 : d.toNat + 24 ≤ 0xc0000000)
+    (hnM : (env.next M).toNat ≤ env.heapEnd.toNat) (hd : env.stackLimit.toNat ≤ d.toNat) (hd2 : d.toNat + 24 ≤
+        0xc0000000)
     (hal : d.toNat % 8 = 0)
     (h0 : S.getMem d = M.getMem s) (h8 : S.getMem (d + 8#64) = M.getMem (s + 8#64))
     (h16 : S.getMem (d + 16#64) = M.getMem (s + 16#64)) :

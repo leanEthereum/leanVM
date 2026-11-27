@@ -98,7 +98,8 @@ def cpB (M : MachineState) (top B v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 : Word) 
 
 set_option hygiene false in
 /-- A read of `cpB` at one of its stores. -/
-local macro "rdS" : tactic => `(tactic| (unfold cpB; (repeat (rw [get_ne (by omega)])); rw [MachineState.getMem_setMem_eq]))
+local macro "rdS" : tactic => `(tactic| (unfold cpB; (repeat (rw [get_ne (by omega)])); rw
+    [MachineState.getMem_setMem_eq]))
 
 /-- A `Form` whose terms lie from `B + 120` on. -/
 def TAbove (M : MachineState) (a : Word) (B : Word) : Prop :=
@@ -199,27 +200,32 @@ theorem cpB_ok {ret top B v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 : Word} {regs : 
   · rw [show (5#64 : Word).toNat = 5 from rfl] at hj
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4) with rfl | rfl | rfl | rfl | rfl
     · simp only [Nat.mul_zero, BitVec.add_zero]
-      refine FormReprT.FormT.keep G0 hle (fun x l1 l2 => rd x (.inl (by omega)) ⟨by omega, by omega, by omega⟩) (hb B G0 T0)
+      refine FormReprT.FormT.keep G0 hle (fun x l1 l2 => rd x (.inl (by omega)) ⟨by omega, by omega, by omega⟩) (hb B
+          G0 T0)
     · show FormT env _ (B + 24#64)
       exact mv _ _ 24 G1 T1 b24 (by omega) (by omega) (by rw [← e0]; rdS)
         (by rw [e8 24#64 32#64 rfl, StateDerivedT.add_add (d := 18446744073709551512#64) rfl, ← e1]; rdS)
-        (by rw [StateDerivedT.add_add (t := B) (c := 24#64) (d := 40#64) rfl, StateDerivedT.add_add (d := 18446744073709551520#64) rfl, ← e2]; rdS)
+        (by rw [StateDerivedT.add_add (t := B) (c := 24#64) (d := 40#64) rfl, StateDerivedT.add_add (d :=
+            18446744073709551520#64) rfl, ← e2]; rdS)
     · show FormT env _ (B + 48#64)
       exact mv _ _ 48 G2 T2 b48 (by omega) (by omega) (by rw [← e3]; rdS)
         (by rw [e8 48#64 56#64 rfl, StateDerivedT.add_add (d := 18446744073709551536#64) rfl, ← e4]; rdS)
-        (by rw [StateDerivedT.add_add (t := B) (c := 48#64) (d := 64#64) rfl, StateDerivedT.add_add (d := 18446744073709551544#64) rfl, ← e5]; rdS)
+        (by rw [StateDerivedT.add_add (t := B) (c := 48#64) (d := 64#64) rfl, StateDerivedT.add_add (d :=
+            18446744073709551544#64) rfl, ← e5]; rdS)
     · show FormT env _ (B + 72#64)
       exact mv _ _ 72 G3 T3 b72 (by omega) (by omega) (by rw [← e6]; rdS)
         (by rw [e8 72#64 80#64 rfl, StateDerivedT.add_add (d := 18446744073709551560#64) rfl, ← e7]; rdS)
-        (by rw [StateDerivedT.add_add (t := B) (c := 72#64) (d := 88#64) rfl, StateDerivedT.add_add (d := 18446744073709551568#64) rfl, ← e8']; rdS)
+        (by rw [StateDerivedT.add_add (t := B) (c := 72#64) (d := 88#64) rfl, StateDerivedT.add_add (d :=
+            18446744073709551568#64) rfl, ← e8']; rdS)
     · show FormT env _ (B + 96#64)
       exact mv _ _ 96 G4 T4 b96 (by omega) (by omega) (by rw [← e9]; rdS)
         (by rw [e8 96#64 104#64 rfl, StateDerivedT.add_add (d := 18446744073709551320#64) rfl, ← e10]; rdS)
-        (by rw [StateDerivedT.add_add (t := B) (c := 96#64) (d := 112#64) rfl, StateDerivedT.add_add (d := 18446744073709551328#64) rfl, ← e11]; rdS)
+        (by rw [StateDerivedT.add_add (t := B) (c := 96#64) (d := 112#64) rfl, StateDerivedT.add_add (d :=
+            18446744073709551328#64) rfl, ← e11]; rdS)
 
 /-- **A heap `Form` kept by a call** from `t` that writes nothing of the caller's below `t`'s stack. -/
 theorem heap_keep {t a : Word} {out : Word → Prop} {M M' : MachineState} (hf : env.Frame t out M M')
-    (G : FormT env M a) (ha : a.toNat + 24 ≤ (env.next M).toNat) (hlo : env.stackLimit.toNat ≤ t.toNat)
+    (G : FormT env M a) (ha : a.toNat + 24 ≤ (env.next M).toNat)
     (ho : ∀ x, out x → env.stackLimit.toNat ≤ x.toNat) :
     FormT env M' a ∧ vecPtr M' a = vecPtr M a ∧ vecCap M' a = vecCap M a := by
   have hlay := env.layout
@@ -308,9 +314,9 @@ theorem bc_fin {ret top B : Word} {regs R1 R2 : Reg → Word} {m M m1 m2 : Machi
   obtain ⟨G4a, p4a, c4a⟩ := keep1 (top + 18446744073709551528#64) (by omega) (.inl (by omega)) (by omega) G4
   obtain ⟨G4b, p4b, c4b⟩ := keep2 (top + 18446744073709551528#64) (by omega) (.inr (by omega)) (by omega) G4a
   obtain ⟨C1b, pC, cC⟩ := keep2 (top + 18446744073709551552#64) (by omega) (.inr (by omega)) (by omega) C1
-  obtain ⟨G2a, p2a, c2a⟩ := heap_keep hret1_14 G2 (by have := G2.1.1; omega) (by omega)
+  obtain ⟨G2a, p2a, c2a⟩ := heap_keep hret1_14 G2 (by have := G2.1.1; omega)
     fun x hx => termOut_stack (c := top + 18446744073709551552#64) hx r1 (by omega)
-  obtain ⟨G2b, p2b, c2b⟩ := heap_keep hret2_14 G2a (by have := G2.1.1; omega) (by omega)
+  obtain ⟨G2b, p2b, c2b⟩ := heap_keep hret2_14 G2a (by have := G2.1.1; omega)
     fun x hx => termOut_stack (c := top + 18446744073709551312#64) hx r2' (by omega)
   have r1 : ∀ x : Word, top.toNat - 384 ≤ x.toNat → x.toNat + 40 < top.toNat →
       ¬ (top.toNat - 64 ≤ x.toNat ∧ x.toNat < top.toNat - 40) → m1.getMem x = M.getMem x := fun x h1 h2 h3 =>
@@ -342,6 +348,177 @@ theorem bc_fin {ret top B : Word} {regs R1 R2 : Reg → Word} {m M m1 m2 : Machi
     (e _ (by omega) (by omega)) (e _ (by omega) (by omega)) (e _ (by omega) (by omega))
     (e' _ (by omega) (by omega)) (e' _ (by omega) (by omega)) (e' _ (by omega) (by omega)) rfl rfl rfl
   exact CB
+
+/-- `state_step`'s precondition, sealed. -/
+@[irreducible] def SSPre (env : Env) (regs : Reg → Word) (m : MachineState) : Prop := StateStepT.PreT env regs m
+
+/-- `state_step`'s second postcondition, sealed. -/
+@[irreducible] def SSPost (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) :
+    Prop :=
+  StateStepFootT.PostF env regs m r' m'
+
+/-- The prologue's saved words and `Flushes::default()` at `sp + 8`. -/
+def st0 (m : MachineState) (top ret : Word) (regs : Reg → Word) : MachineState :=
+  ((((((((((m.setMem (top + 18446744073709551608#64) ret).setMem (top + 18446744073709551600#64) (regs .x8)).setMem
+    (top + 18446744073709551592#64) (regs .x9)).setMem (top + 18446744073709551584#64) (regs .x18)).setMem
+    (top + 18446744073709551576#64) (regs .x19)).setMem (top + 18446744073709551240#64) 0#64).setMem
+    (top + 18446744073709551248#64) 8#64).setMem (top + 18446744073709551256#64) 0#64).setMem
+    (top + 18446744073709551264#64) 0#64).setMem (top + 18446744073709551272#64) 8#64).setMem
+    (top + 18446744073709551280#64) 0#64
+
+/-- **The prologue**: `Base` at its stores, the `Flushes` at `sp + 8` empty, `state_step`'s precondition. -/
+theorem st0_ok {ret top : Word} {regs : Reg → Word} {m : MachineState} (hW : Windows env top m)
+    (hlim : env.stackLimit.toNat + 384 ≤ top.toNat) (h16 : top.toNat % 16 = 0) (hst : env.Static m)
+    (hnx : (env.next m).toNat ≤ env.heapEnd.toNat) :
+    Base env ret top regs m (st0 m top ret regs) ∧
+      ∀ R : Reg → Word, R .x2 = top + 18446744073709551232#64 → R .x10 = self top → SSPre env R (st0 m top ret
+          regs) := by
+  have hlay := env.layout
+  have htl := hW.top_le
+  have t8 := top_sub (top := top) (c := 18446744073709551608#64) (k := 8) rfl (by omega)
+  have t16 := top_sub (top := top) (c := 18446744073709551600#64) (k := 16) rfl (by omega)
+  have t24 := top_sub (top := top) (c := 18446744073709551592#64) (k := 24) rfl (by omega)
+  have t32 := top_sub (top := top) (c := 18446744073709551584#64) (k := 32) rfl (by omega)
+  have t40 := top_sub (top := top) (c := 18446744073709551576#64) (k := 40) rfl (by omega)
+  have s0 := top_sub (top := top) (c := 18446744073709551240#64) (k := 376) rfl (by omega)
+  have s8 := top_sub (top := top) (c := 18446744073709551248#64) (k := 368) rfl (by omega)
+  have s16 := top_sub (top := top) (c := 18446744073709551256#64) (k := 360) rfl (by omega)
+  have s24 := top_sub (top := top) (c := 18446744073709551264#64) (k := 352) rfl (by omega)
+  have s32 := top_sub (top := top) (c := 18446744073709551272#64) (k := 344) rfl (by omega)
+  have s40 := top_sub (top := top) (c := 18446744073709551280#64) (k := 336) rfl (by omega)
+  have t384 := top_sub (top := top) (c := 18446744073709551232#64) (k := 384) rfl (by omega)
+  have e := FlushesArithBaseT.self_toNat (top := top) (by omega)
+  have hF : env.Frame top Tactic.F m (st0 m top ret regs) := by
+    unfold st0
+    refine Tactic.frame_store (Tactic.frame_store (Tactic.frame_store (Tactic.frame_store (Tactic.frame_store
+      (Tactic.frame_store (Tactic.frame_store (Tactic.frame_store (Tactic.frame_store (Tactic.frame_store
+      (Tactic.frame_store (Tactic.frame_refl hnx) ?_ ?_) ?_ ?_) ?_ ?_) ?_ ?_) ?_ ?_) ?_ ?_) ?_ ?_) ?_ ?_) ?_ ?_)
+      ?_ ?_) ?_ ?_ <;> omega
+  have hS : env.Static (st0 m top ret regs) := by
+    unfold st0
+    refine Tactic.static_store (Tactic.static_store (Tactic.static_store (Tactic.static_store (Tactic.static_store
+      (Tactic.static_store (Tactic.static_store (Tactic.static_store (Tactic.static_store (Tactic.static_store
+      (Tactic.static_store hst ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_) ?_ <;> omega
+  have hD := FlushesDefaultT.default (env := env) (m := st0 m top ret regs) (a := self top) (.inr ⟨by omega, by
+      omega⟩) (by omega)
+    (by unfold st0; rw [get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega),
+      get_ne (by omega), MachineState.getMem_setMem_eq])
+    (by rw [StateDerivedT.add_add (d := 18446744073709551256#64) rfl]; unfold st0
+        rw [get_ne (by omega), get_ne (by omega), get_ne (by omega), MachineState.getMem_setMem_eq])
+    (by rw [StateDerivedT.add_add (d := 18446744073709551264#64) rfl]; unfold st0
+        rw [get_ne (by omega), get_ne (by omega), MachineState.getMem_setMem_eq])
+    (by rw [StateDerivedT.add_add (d := 18446744073709551280#64) rfl]; unfold st0
+        rw [MachineState.getMem_setMem_eq])
+  have hB : Base env ret top regs m (st0 m top ret regs) := by
+    refine ⟨⟨hF, by unfold st0; simp only [MachineState.code_setMem], hS, ?_⟩, hD.1, fun x hx => absurd hx (hD.2 x)⟩
+    simp only [Runtime.SavedT.Saved]
+    unfold st0
+    refine ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
+    · rw [get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega),
+        get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega),
+        MachineState.getMem_setMem_eq]
+    · rw [get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega),
+        get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega), MachineState.getMem_setMem_eq]
+    · rw [get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega),
+        get_ne (by omega), get_ne (by omega), get_ne (by omega), MachineState.getMem_setMem_eq]
+    · rw [get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega),
+        get_ne (by omega), get_ne (by omega), MachineState.getMem_setMem_eq]
+    · rw [get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega),
+        get_ne (by omega), MachineState.getMem_setMem_eq]
+  refine ⟨hB, fun R s2 s10 => ?_⟩
+  obtain ⟨f1, f2, f3⟩ := flushesT_of hB hW hlim h16
+  unfold SSPre StateStepT.PreT
+  rw [s2, s10]
+  exact ⟨f1, f2, f3⟩
+
+/-- A block fresh between two bounds, moved to a memory with the same pointer and capacity, within wider bounds. -/
+theorem fresh_mv {X Y : MachineState} {a : Word} {lo hi lo' hi' : Nat} (h : Fresh40 X a lo hi)
+    (ep : vecPtr Y a = vecPtr X a) (ec : vecCap Y a = vecCap X a) (hl : lo' ≤ lo) (hh : hi ≤ hi') :
+    Fresh40 Y a lo' hi' := by
+  unfold Fresh40 at h ⊢; rw [ep, ec]; exact h.imp id fun h => ⟨by omega, by omega⟩
+
+/-- **From the prologue to the three `col`s**: `state_step`, the block `B` of five `Form`s (`alloc`), `col(2, 0)` into
+    it, `col(3, 0)` at `top - 112`, `col(4, 0)` at `top - 88`: what `bc_ok` asks. -/
+theorem en_fin {ret top B : Word} {regs R1 r1 R4 R5 R6 : Reg → Word} {m M0 m1 m2 m4 m5 m6 : MachineState}
+    {f4 f5 f6 : LeanVM.Protocol.Verifier.Form}
+    (hB0 : Base env ret top regs m M0) (hW : Windows env top m) (hlim : env.stackLimit.toNat + 384 ≤ top.toNat)
+    (h16 : top.toNat % 16 = 0)
+    (d1 : env.Frame (top + 18446744073709551232#64) (PairT.OutT R1 M0) M0 m1) (c1 : m1.code = M0.code)
+    (s1 : env.Static m1) (P1 : SSPost env R1 M0 r1 m1) (q1 : R1 .x10 = self top)
+    (d2 : env.Frame (top + 18446744073709551232#64) (fun _ => False) m1 m2) (s2 : env.Static m2)
+    (a1 : (env.next m1).toNat ≤ B.toNat) (a2 : B.toNat % 8 = 0) (a3 : B.toNat + (120#64).toNat = (env.next m2).toNat)
+    (c2 : m2.code = m1.code)
+    (d4 : env.Frame (top + 18446744073709551232#64) (Spec.Layout.Term.Out R4 m2) m2 m4) (s4 : env.Static m4)
+    (e4 : FormIn (env.next m2) (env.next m4) m4 B f4) (l4 : TermAlT.FormAl m4 B) (c4 : m4.code = m2.code)
+    (q4 : R4 .x10 = B)
+    (d5 : env.Frame (top + 18446744073709551232#64) (Spec.Layout.Term.Out R5 m4) m4 m5) (s5 : env.Static m5)
+    (e5 : FormIn (env.next m4) (env.next m5) m5 (top + 18446744073709551504#64) f5)
+    (l5 : TermAlT.FormAl m5 (top + 18446744073709551504#64)) (c5 : m5.code = m4.code)
+    (q5 : R5 .x10 = top + 18446744073709551504#64)
+    (d6 : env.Frame (top + 18446744073709551232#64) (Spec.Layout.Term.Out R6 m5) m5 m6) (s6 : env.Static m6)
+    (e6 : FormIn (env.next m5) (env.next m6) m6 (top + 18446744073709551528#64) f6)
+    (l6 : TermAlT.FormAl m6 (top + 18446744073709551528#64)) (c6 : m6.code = m5.code)
+    (q6 : R6 .x10 = top + 18446744073709551528#64) :
+    Base env ret top regs m m6 ∧ (env.next m).toNat ≤ B.toNat ∧ B.toNat + 120 ≤ (env.next m6).toNat ∧
+      (∀ x, FlushesMoveT.FFoot m6 (self top) x → x.toNat < B.toNat) ∧
+      FormT env m6 B ∧ Fresh40 m6 B (B.toNat + 120) (env.next m6).toNat ∧
+      FormT env m6 (top + 18446744073709551504#64) ∧
+      Fresh40 m6 (top + 18446744073709551504#64) (B.toNat + 120) (env.next m6).toNat ∧
+      FormT env m6 (top + 18446744073709551528#64) ∧
+      Fresh40 m6 (top + 18446744073709551528#64) (B.toNat + 120) (env.next m6).toNat := by
+  have hlay := env.layout
+  have htl := hW.top_le
+  have hE := hW.heapEnd_le
+  have hge := hW.next_ge
+  have t384 := top_sub (top := top) (c := 18446744073709551232#64) (k := 384) rfl (by omega)
+  have t112 := top_sub (top := top) (c := 18446744073709551504#64) (k := 112) rfl (by omega)
+  have t88 := top_sub (top := top) (c := 18446744073709551528#64) (k := 88) rfl (by omega)
+  have n0 := hB0.1.1.1
+  have n1 := d1.1
+  have n2 := d2.1
+  have n4 := d4.1
+  have n5 := d5.1
+  have n6 := d6.1
+  have x6 := d6.2.1
+  have x2 := d2.2.1
+  rw [show (120#64 : Word).toNat = 120 from rfl] at a3
+  have hB1 : Base env ret top regs m m1 := by
+    unfold SSPost StateStepFootT.PostF at P1
+    obtain ⟨⟨hF, -⟩, hG⟩ := P1
+    rw [q1] at hF hG
+    exact base_flush hB0 hW hlim d1 c1 s1 q1 hF hG
+  have hF1 := hB1.2.1
+  obtain ⟨hB2, sub2, -⟩ := base_call hB1 hW hlim h16 d2 c2 s2 fun _ h => h.elim
+  have o4 : ∀ x, Spec.Layout.Term.Out R4 m2 x → B.toNat ≤ x.toNat ∧ x.toNat < B.toNat + 24 := fun x hx => by
+    unfold Spec.Layout.Term.Out InRange at hx; rw [q4] at hx; simp only [Layouts.Form.byteSize] at hx; omega
+  obtain ⟨hB4, sub4, -⟩ := base_call hB2 hW hlim h16 d4 c4 s4 fun b hb => .inr ⟨by have := o4 b hb; omega,
+    by have := o4 b hb; omega, fun hx => by
+      have := FlushesMoveT.FFoot.lt hF1 (sub2 b hx); have := o4 b hb; omega⟩
+  have G4 : FormT env m4 B := TermAlT.formT_of e4 l4 (by omega) (Nat.le_refl _) d4.2.1 hE
+    (.inl ⟨by omega, by omega⟩) a2
+  have F4 : Fresh40 m4 B (B.toNat + 120) (env.next m4).toNat := by
+    unfold Fresh40; rcases MemoryIfT.blk_of e4 with h | h
+    · exact .inl h
+    · exact .inr ⟨by omega, h.2⟩
+  obtain ⟨hB5, G5, F5, sub5, keep5⟩ := col_ok (k := 112) hB4 hW hlim h16 t112 (by omega) (by omega) (by omega) d5 c5
+    s5 rfl e5 l5 q5
+  obtain ⟨hB6, G6, F6, sub6, keep6⟩ := col_ok (k := 88) hB5 hW hlim h16 t88 (by omega) (by omega) (by omega) d6 c6
+    s6 rfl e6 l6 q6
+  obtain ⟨G4a, p4a, c4a⟩ := heap_keep d5 G4 (by have := G4.1.1; omega)
+    fun x hx => termOut_stack (c := top + 18446744073709551504#64) hx q5 (by omega)
+  obtain ⟨G4b, p4b, c4b⟩ := heap_keep d6 G4a (by have := G4.1.1; omega)
+    fun x hx => termOut_stack (c := top + 18446744073709551528#64) hx q6 (by omega)
+  obtain ⟨G5b, p5b, c5b⟩ := keep6 (top + 18446744073709551504#64) (by omega) (.inl (by omega)) (by omega) G5
+  refine ⟨hB6, by omega, by omega, fun x hx => ?_, G4b, ?_, G5b, ?_, G6, ?_⟩
+  · have := FlushesMoveT.FFoot.lt hF1 (sub2 x (sub4 x (sub5 x (sub6 x hx)))); omega
+  · exact fresh_mv (fresh_mv F4 p4a c4a (Nat.le_refl _) n5) p4b c4b (Nat.le_refl _) n6
+  · exact fresh_mv F5 p5b c5b (by omega) n6
+  · exact fresh_mv F6 rfl rfl (by omega) (Nat.le_refl _)
+
+/-- The precondition, sealed so that the executor keeps it as one hypothesis. -/
+@[irreducible] def PreS (env : Env) (regs : Reg → Word) (m : MachineState) : Prop := PreT env regs m
+
+theorem preS_eq : PreS env = PreT env := by unfold PreS; rfl
 
 section Body
 
@@ -432,4 +609,60 @@ theorem bc_ok {needB : Nat} (hnK : 384 + Constant.need ≤ need) (hnB : 384 + ne
 
 end Body
 
+
+set_option rv_sym.heap true in
+/-- **`flushes_arith` is total**, with 384 bytes of stack beyond its callees', given the static columns and triples
+    in the data. -/
+theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    (hd0 : DataRef.InData env [(L.d_c16_493630ab, d_c16_493630ab_words)])
+    (hd1 : DataRef.InData env [(L.d_c16_1f281a4e, d_c16_1f281a4e_words)])
+    (hd2 : DataRef.InData env [(L.d_c48_d54022a9, d_c48_d54022a9_words)])
+    (hd3 : DataRef.InData env [(L.d_c72_414ecd3a, d_c72_414ecd3a_words)])
+    {need needS needA needC needB needP needM needSM needD needY : Nat} (hnS : 384 + needS ≤ need)
+    (hnA : 384 + needA ≤ need) (hnC : 384 + needC ≤ need) (hnK : 384 + Constant.need ≤ need)
+    (hnB : 384 + needB ≤ need) (hnP : 384 + needP ≤ need) (hnM : 384 + needM ≤ need) (hnSM : 384 + needSM ≤ need)
+    (hnD : 384 + needD ≤ need) (hnY : 384 + needY ≤ need)
+    (hss : StateStepFootT.SpecF env p L.stateStep.idx needS) (hal : AllocSpecT env p L.alloc.idx needA)
+    (hcol : ColAlT.colSpecT env p L.col.idx needC) (hconst : ConstantAlT.specT env p L.constant.idx)
+    (hbc : BytecodeT.SpecT env p L.bytecode.idx needB) (hprod : ProdAlT.prodSpecT env p L.prod.idx needP)
+    (hmc : MemoryColsFootT.SpecF env p L.memoryCols.idx needM)
+    (hsm : SumMapT.SpecT env p L.sumMapIterTUsizeUsizeU64H42051e64.idx needSM)
+    (hadd : FormAddT.SpecT env p L.add.idx needD) (hmem : MemoryFootT.SpecF env p L.memory.idx needY)
+    (hpanic : Aborts env p L.panicNounwindFmt.idx 0) :
+    SpecT env p i need := by
+  have hal' : HoldsT env p L.alloc.idx needA AllocPre (AllocPost env) (Stop := AbortStop) :=
+    hal.mono_stop fun _ _ _ _ _ h => h.1
+  have hss' : HoldsT env p L.stateStep.idx needS (SSPre env) (SSPost env) PairT.OutT AbortStop := by
+    unfold SSPre SSPost; exact hss
+  have hadd' : HoldsT env p L.add.idx needD (MemoryIfT.APre env) (MemoryIfT.APost env) FormAddT.OutT AbortStop := by
+    unfold MemoryIfT.APre MemoryIfT.APost; exact hadd
+  have hmem' : HoldsT env p L.memory.idx needY (MPre env) (MPostF env) PairT.OutT AbortStop := by
+    unfold MPre MPostF; exact hmem
+  have hmc' : HoldsT env p L.memoryCols.idx needM (MCPre env) (MCPost env) PairT.OutT AbortStop := by
+    unfold MCPre MCPost; exact hmc
+  have hbc' : HoldsT env p L.bytecode.idx needB (BPre env) (BPost env) PairT.OutT AbortStop := by
+    unfold BPre BPost; exact hbc
+  suffices h : HoldsT env p i need (PreS env) (PostT env) OutT AbortStop by rwa [preS_eq] at h
+  rv_autoT hp stop [76] with [hL] using [hss', hal', hcol, hpanic]
+  all_goals
+    have hP : PreT env regs m := by rw [← preS_eq]; exact hpre_6
+    have hlim : env.stackLimit.toNat + 384 ≤ top.toNat := by omega
+    obtain ⟨hB0, hS0⟩ := st0_ok (ret := ret) (regs := regs) hpre_8 hlim hpre_7 hpre_4 hpre_5
+  · exact hS0 _ rfl rfl
+  · obtain ⟨hB6, hBlo, hBhi, hFB, G2, F2, G3, F3, G4, F4⟩ := en_fin hB0 hpre_8 hlim hpre_7 hret1_14 hret1_17
+      hret1_15 hret1_16 rfl hret2_14 hret2_15 hret2_16 hret2_17 hret2_18 hret2_19 hret4_14 hret4_15 hret4_16
+      ⟨hret4_17, hret4_18⟩ hret4_19 rfl hret5_14 hret5_15 hret5_16 ⟨hret5_17, hret5_18⟩ hret5_19 rfl hret6_14
+      hret6_15 hret6_16 ⟨hret6_17, hret6_18⟩ hret6_19 rfl
+    have Cf := fin_ok hp hL hnP hnY hprod hmem' hk hstop hpre_3 hpre_8 hpre_7 hpre_2 hP
+    have Cs := sumA_ok hp hL hstop hpre_3 hpre_8 hpre_7 Cf hnSM hsm hd2 hd3
+    have Cb := addB_ok hp hL hstop hpre_3 hpre_8 hpre_7 Cf hnC hnD hcol hadd'
+    have Ca := addA_ok hp hL hstop hpre_3 hpre_8 hpre_7 hnC hnD hcol hadd' Cb
+    have Cc := cols_ok hp hL hstop hpre_3 hpre_8 hpre_7 hnP hnM hprod hmc' hd0 hd1 Cs Ca
+    exact bc_ok hp hL hstop hpre_3 hpre_8 hpre_7 hnK hnB hconst hbc' Cc _ _ _
+      ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl hB6 hret2_17 hBlo hBhi hFB G2 F2 G3 F3 G4 F4
+
 end Rv64mc.Proof.Layout.FlushesArithT
+
+/-- info: 'Rv64mc.Proof.Layout.FlushesArithT.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Layout.FlushesArithT.total

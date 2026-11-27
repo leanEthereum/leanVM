@@ -253,8 +253,10 @@ theorem cpS_ok {ret top : Word} {regs : Reg → Word} {m M : MachineState} (hB :
   have hn : env.next (cpS M top (regs .x10)) = env.next M := g _ (.inl (by omega))
   obtain ⟨Fd, sub, -⟩ := FlushesMoveT.move (d := regs .x10) hF (by rw [hn]) (.inr ⟨by omega, by omega⟩) hal
     (by unfold cpS; rw [get_ne (by omega), get_ne (by omega), get_ne (by omega), MachineState.getMem_setMem_eq])
-    (by rw [StateDerivedT.add_add (d := 18446744073709551248#64) rfl]; unfold cpS; rw [get_ne (by omega), get_ne (by omega), MachineState.getMem_setMem_eq])
-    (by rw [StateDerivedT.add_add (d := 18446744073709551256#64) rfl]; unfold cpS; rw [get_ne (by omega), MachineState.getMem_setMem_eq])
+    (by rw [StateDerivedT.add_add (d := 18446744073709551248#64) rfl]; unfold cpS; rw [get_ne (by omega), get_ne (by
+        omega), MachineState.getMem_setMem_eq])
+    (by rw [StateDerivedT.add_add (d := 18446744073709551256#64) rfl]; unfold cpS; rw [get_ne (by omega),
+        MachineState.getMem_setMem_eq])
     (by rw [StateDerivedT.add_add (d := 18446744073709551264#64) rfl]; unfold cpS; rw [MachineState.getMem_setMem_eq])
     (by rw [StateDerivedT.add_add (d := 18446744073709551272#64) rfl]; unfold cpS
         rw [get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega),
@@ -674,20 +676,23 @@ theorem sumA_ok {needS : Nat} (hnS : 384 + needS ≤ need)
     have htl := hW.top_le
     obtain ⟨hB1, P1, k1⟩ := s_call hB hW hlim h16 hret1_14 hret1_17 hret1_15 hret1_16 rfl
     obtain ⟨hS1, A1, -, -⟩ := shf_ok (c := 18446744073709551456#64) (c8 := 18446744073709551464#64)
-      (c16 := 18446744073709551472#64) (k := 160) hB1 hW hlim h16 (top_sub rfl (by omega)) (by omega) (by omega) (by omega)
+      (c16 := 18446744073709551472#64) (k := 160) hB1 hW hlim h16 (top_sub rfl (by omega)) (by omega) (by omega) (by
+          omega)
       (StateDerivedT.add_add rfl) (StateDerivedT.add_add rfl) P1
   · exact s_pre hd1 hW hlim h16 (n := 9) rfl (by omega) (by omega) (by omega) rfl rfl rfl rfl
   · obtain ⟨hB2, P2, k2⟩ := s_call hS1 hW hlim h16 hret2_14 hret2_17 hret2_15 hret2_16 rfl
     have t160 := top_sub (top := top) (c := 18446744073709551456#64) (k := 160) rfl (by omega)
     obtain ⟨hS2, B2, FS2, g2⟩ := shf_ok (c := 18446744073709551480#64) (c8 := 18446744073709551488#64)
-      (c16 := 18446744073709551496#64) (k := 136) hB2 hW hlim h16 (top_sub rfl (by omega)) (by omega) (by omega) (by omega)
+      (c16 := 18446744073709551496#64) (k := 136) hB2 hW hlim h16 (top_sub rfl (by omega)) (by omega) (by omega) (by
+          omega)
       (StateDerivedT.add_add rfl) (StateDerivedT.add_add rfl) P2
     have A2 := k2 (top + 18446744073709551456#64) (by omega) (by omega) A1
     have hnM := hB2.1.1.2.1
     have A3 := (FlushesArithBaseT.form_mv (d := top + 18446744073709551456#64) A2 FS2 hnM (by omega) (by omega)
       (by omega) (g2 _ (by omega))
       (g2 _ (by rw [toNat_add_ofNat (by omega)]; omega)) (g2 _ (by rw [toNat_add_ofNat (by omega)]; omega))).1
-    refine hnext (top + 18446744073709551456#64) _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hS2 (by omega) (by omega) (by omega)
+    refine hnext (top + 18446744073709551456#64) _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hS2 (by
+        omega) (by omega) (by omega)
       A3 ?_
     rw [StateDerivedT.add_add (d := 18446744073709551480#64) rfl]
     exact B2
