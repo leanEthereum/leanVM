@@ -65,10 +65,10 @@ def Elems (env : Env) (m : MachineState) (top a : Word) : Prop :=
   ∀ j, j < (vecLen m a).toNat → WeightT env m top (vecPtr m a + BitVec.ofNat 64 (80 * j))
 
 /-- **What the second contract adds**, from the entry's memory `m` to `M`, the vector at `a`: the length no lower; the
-    entry's elements' words kept in place; if `H0`, every element `WeightT` at `top`. -/
+    word at every address of the entry's elements kept; if `H0`, every element `WeightT` at `top`. -/
 def Ex (env : Env) (top a : Word) (m M : MachineState) (H0 : Prop) : Prop :=
   (vecLen m a).toNat ≤ (vecLen M a).toNat ∧
-    (∀ b : Word, (vecPtr m a).toNat ≤ b.toNat → b.toNat + 8 ≤ (vecPtr m a).toNat + 80 * (vecLen m a).toNat →
+    (∀ b : Word, (vecPtr m a).toNat ≤ b.toNat → b.toNat < (vecPtr m a).toNat + 80 * (vecLen m a).toNat →
       M.getMem b = m.getMem b) ∧
     (H0 → Elems env M top a)
 
@@ -167,14 +167,14 @@ theorem ex_push {T a s q c n d : Word} {m M X X2 : MachineState} {H0 : Prop}
     (hnMX : (env.next M).toNat ≤ (env.next X).toNat)
     (hG1 : ∀ j, j < n.toNat → ∀ k, k < 80 → k % 8 = 0 →
       X.getMem (q + BitVec.ofNat 64 (80 * j + k)) = M.getMem (vecPtr M a + BitVec.ofNat 64 (80 * j + k)))
-    (hG2 : ∀ b : Word, (vecPtr m a).toNat ≤ b.toNat → b.toNat + 8 ≤ (vecPtr m a).toNat + 80 * (vecLen m a).toNat →
+    (hG2 : ∀ b : Word, (vecPtr m a).toNat ≤ b.toNat → b.toNat < (vecPtr m a).toNat + 80 * (vecLen m a).toNat →
       X.getMem b = M.getMem b)
     (hG3 : ∀ k, k < 80 → k % 8 = 0 → X.getMem (s + BitVec.ofNat 64 k) = M.getMem (s + BitVec.ofNat 64 k))
     (hG5 : (vecLen m a).toNat = 0 ∨ (vecPtr m a).toNat + 80 * (vecLen m a).toNat ≤ q.toNat + 80 * n.toNat)
     (hd : d = q + BitVec.ofNat 64 (80 * n.toNat))
     (hcp : ∀ k, k < 80 → k % 8 = 0 → X2.getMem (d + BitVec.ofNat 64 k) = X.getMem (s + BitVec.ofNat 64 k))
     (hck : ∀ b : Word, (b.toNat < (env.next X).toNat ∨ T.toNat - 144 ≤ b.toNat) →
-      (b.toNat + 8 ≤ q.toNat + 80 * n.toNat ∨ q.toNat + 80 * n.toNat + 80 ≤ b.toNat) → X2.getMem b = X.getMem b)
+      (b.toNat < q.toNat + 80 * n.toNat ∨ q.toNat + 80 * n.toNat + 80 ≤ b.toNat) → X2.getMem b = X.getMem b)
     (hnX2 : (env.next X).toNat ≤ (env.next X2).toNat) (hnX2e : (env.next X2).toNat ≤ env.heapEnd.toNat) :
     Ex env T a m (X2.setMem (a + 16#64) (n + 1#64)) H0 := by
   have hlay := env.layout
