@@ -2,12 +2,13 @@
   Rv64mc.Proof.Layout.FlushesBuildT
 
   What a `flushes_*` builder keeps of the `Flushes` it builds in its frame, across its parts. `FInv env m a N M`: the
-  `Flushes` at `a` is a `Flushes` of `Form`s in `M` whose whole footprint lies in `[NEXT at entry, N)`, with
-  `N` at most `NEXT` in `M`. It holds from `Flushes::default()` (`FInv.init`); a `Flushes` step that grows it only by
-  fresh memory (`PairFootT.Grows`) moves `N` up to `NEXT` after the step (`FInv.step`); any other call or store that
-  keeps the `Flushes`' 48 bytes and writes nothing in `[NEXT at entry, N)` keeps it (`FInv.keep`). A step's writes
-  into the vectors' spare slots lie in that range (`FInv.slot`), so they are fresh for the builder; the final copy
-  to `sret` gives the builder's postcondition (`FInv.move_out`), what `tables` needs.
+  `Flushes` at `a` is a `Flushes` of `Form`s in `M` whose whole footprint lies in `[NEXT at entry, N)`, with `N` at most
+  `NEXT` in `M`. It holds from `Flushes::default()` (`FInv.init`); a `Flushes` step that grows it only by fresh memory
+  (`PairFootT.Grows`) moves `N` up to `NEXT` after the step (`FInv.step`), as does one grown only by memory allocated
+  since the builder's entry (`FInv.step'`, which `grows_entry` derives from `Grows`); any other call or store that keeps
+  the `Flushes`' 48 bytes and writes nothing in `[NEXT at entry, N)` keeps it (`FInv.keep`). A step's writes into the
+  vectors' spare slots lie in that range (`FInv.slot`), so they are fresh for the builder; the final copy to `sret`
+  gives the builder's postcondition (`FInv.move_out`), what `tables` needs.
 
   ## Main definitions
 
