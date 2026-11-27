@@ -1,0 +1,251 @@
+structure Blk where
+  parent : ℕ
+  kind : String
+  start : ℕ
+  bEnd : ℕ := 0
+  deriving Inhabited
+
+instance : Inhabited GItem := ⟨.fact (.nz 0)⟩
+
+structure Nest where
+  kind : String
+  blk : ℕ
+  anchor : ℕ
+  join : ℕ
+  arms : List ℕ
+
+structure WS where
+  blocks : Array Blk := #[]
+  owner : Std.HashMap ℕ ℕ := {}
+  conflicts : Array (ℕ × ℕ × ℕ) := #[]
+  atoms : Array (ℕ × Core.Atom) := #[]
+  nests : Array Nest := #[]
+  chainParts : Array ℕ := #[]
+  calls : Array (ℕ × ℕ × ℕ × List Core.V × List Core.V) := #[]
+  /-- `(block, anchor, q, r, callee pc, args, rets)`. -/
+  calls2 : Array (ℕ × ℕ × ℕ × ℕ × Tgt × List Core.V × List Core.V) := #[]
+  tabs : Array (ℕ × ℕ × ℕ × Core.V) := #[]
+  notes : Array String := #[]
+
+structure WC where
+  segs : Std.HashMap ℕ GSeg
+  entry : ℕ
+  main : Bool
+
+abbrev LM := ReaderT WC (StateT WS (Except String))
+
+def isFact : GItem → Bool
+  | .fact _ => true
+  | _ => false
+
+def isBranch : GItem → Bool
+  | .branch .. => true
+  | _ => false
+
+/-- Offsets of a segment's items (a fact at its instruction's), and the offset past them. -/
+def offs (s : GSeg) : Array ℕ × ℕ := Id.run do
+  let mut o := s.start
+  let mut r : Array ℕ := #[]
+  for it in s.items do
+    if isFact it then r := r.push (o - 1) else r := r.push o; o := o + 1
+  return (r, o)
+
+def seg (t : ℕ) : LM GSeg := do
+  match (← read).segs.get? t with
+  | some s => return s
+  | none => throw s!"no segment at {t}"
+
+def posOff (p : Pos) : LM ℕ := do
+  let s ← seg p.1
+  let (r, e) := offs s
+  return r[p.2]?.getD e
+
+def own (b : ℕ) (s : GSeg) (i j : ℕ) : LM Unit := do
+  let (r, _) := offs s
+  for k in [i:j] do
+    if let some it := s.items[k]? then
+      unless isFact it do
+        let o := r[k]!
+        let st ← get
+        match st.owner.get? o with
+        | none => set { st with owner := st.owner.insert o b }
+        | some b' => if b' != b then set { st with conflicts := st.conflicts.push (o, b', b) }
+
+def newBlk (parent : ℕ) (kind : String) (p : Pos) : LM ℕ := do
+  let o ← posOff p
+  let st ← get
+  set { st with blocks := st.blocks.push ⟨parent, kind, o, 0⟩ }
+  return st.blocks.size
+
+def finish (b : ℕ) : LM Unit :=
+  modify fun st => { st with blocks := st.blocks.modify b fun x => { x with bEnd := st.blocks.size } }
+
+def note (m : String) : LM Unit := modify fun st => { st with notes := st.notes.push m }
+
+/-- Own up to the segment's end (no branch on the way); its exit and the offset of its last item. -/
+def toEndOwn (b : ℕ) (p : Pos) : LM (GExit × ℕ) := do
+  let s ← seg p.1
+  if (s.items.toList.drop p.2).any isBranch then throw s!"branch before the end of segment {p.1}"
+  own b s p.2 s.items.size
+  let (r, e) := offs s
+  return (s.exit, r.back?.getD (e - 1))
+
+/-- Own up to the next branch (included): its position, its exit, its offset. -/
+def branchOwn (b : ℕ) (p : Pos) : LM (Pos × GExit × ℕ) := do
+  let s ← seg p.1
+  let mut q := p.2
+  while q < s.items.size && !isBranch s.items[q]! do q := q + 1
+  match s.items[q]? with
+  | some (.branch _ _ _ x) =>
+    own b s p.2 (q + 1)
+    return ((p.1, q), x, (offs s).1[q]!)
+  | _ => throw s!"no branch in segment {p.1} from {p.2}"
+
+/-- The joins a block's end may lead to (`GuestCert.chain`). -/
+partial def cands (p : Pos) (n : ℕ := 6) : LM (List ℕ) := do
+  if n == 0 then return []
+  let s ← seg p.1
+  let here := if p.2 == 0 then [p.1] else []
+  if (s.items.toList.drop p.2).any isBranch then return here
+  match s.exit.kind with
+  | .next t => if (← read).segs.contains t then return here ++ (← cands (t, 0) (n - 1)) else return here
+  | _ => return here
+
+partial def ownTo (b : ℕ) (p : Pos) (J : ℕ) (n : ℕ := 8) : LM Unit := do
+  if p.1 == J && p.2 == 0 then return
+  if n == 0 then throw s!"no way to the join {J}"
+  let s ← seg p.1
+  own b s p.2 s.items.size
+  match s.exit.kind with
+  | .next t => ownTo b (t, 0) J (n - 1)
+  | _ => throw s!"arm leaves by a non-local exit before the join {J}"
+
+def meetOwn (rs : List (ℕ × Option Pos)) : LM ℕ := do
+  let mut cs : List (ℕ × Pos × List ℕ) := []
+  for (b, r) in rs do
+    match r with
+    | some p => cs := cs ++ [(b, p, ← cands p)]
+    | none => throw "an arm returns"
+  match cs with
+  | [] => throw "no arms"
+  | (_, _, c) :: rest =>
+    match c.find? fun J => rest.all (·.2.2.contains J) with
+    | some J =>
+      for (b, p, _) in cs do ownTo b p J
+      return J
+    | none => throw s!"no join for {cs.map (·.2.2)}"
+
+mutual
+partial def walk (b : ℕ) (ss : List Core.Stmt) (p0 : Pos) : LM (Option Pos) := do
+  let mut p := p0
+  let mut chainIn : Option (List ℕ × ℕ) := none
+  for s in ss do
+    if chainIn.isSome then
+      match s with
+      | .match_ .. => pure ()
+      | _ => throw "a statement after a chained match's table jump is no match"
+    match s with
+    | .atom a => modify fun st => { st with atoms := st.atoms.push (b, a) }
+    | .ite _ z n =>
+      let (q, x, anchor) ← branchOwn b p
+      let .next t := x.kind | throw "ite: branch not local"
+      let bz ← newBlk b "ite0" (q.1, q.2 + 1)
+      let rz ← walk bz z (q.1, q.2 + 1)
+      finish bz
+      let bn ← newBlk b "ite1" (t, 0)
+      let rn ← walk bn n (t, 0)
+      finish bn
+      let J ← meetOwn [(bz, rz), (bn, rn)]
+      modify fun st => { st with nests := st.nests.push ⟨"ite", b, anchor, J, [bz, bn]⟩ }
+      p := (J, 0)
+    | .match_ v arms =>
+      let (succ, anchor, chained) ← match chainIn with
+        | some (succ, a) => pure (succ, a, true)
+        | none => do
+          let (x, a) ← toEndOwn b p
+          match x.kind with
+          | .jump (.cell t) _ => modify fun st => { st with tabs := st.tabs.push (b, a, t, v) }
+          | _ => pure ()
+          pure (x.succ, a, false)
+      chainIn := none
+      unless succ.length == arms.length do
+        throw s!"match: {arms.length} arms, {succ.length} targets"
+      let mut rs : List (ℕ × Option Pos) := []
+      for (a, t) in arms.zip succ do
+        let bk ← newBlk b (if chained then "chainArm" else "arm") (t, 0)
+        let r ← walk bk a (t, 0)
+        finish bk
+        rs := rs ++ [(bk, r)]
+      -- arms each ending in one table jump: the next match is chained
+      let mut nexts : List (Option (List ℕ)) := []
+      for (_, r) in rs do
+        match r with
+        | some q =>
+          let s ← seg q.1
+          if (s.items.toList.drop q.2).any isBranch then nexts := nexts ++ [none] else
+          match s.exit with
+          | ⟨.jump (.cell _) _, _, t0 :: ts⟩ => nexts := nexts ++ [some (t0 :: ts)]
+          | _ => nexts := nexts ++ [none]
+        | none => nexts := nexts ++ [none]
+      match nexts with
+      | some nx :: rest =>
+        if rest.all (· == some nx) then
+          for (bk, r) in rs do
+            if let some q := r then let _ ← toEndOwn bk q
+          let st ← get
+          set { st with
+            nests := st.nests.push ⟨"chainPart", b, anchor, 0, rs.map (fun (x : ℕ × Option Pos) => x.1)⟩
+            chainParts := st.chainParts.push st.nests.size }
+          chainIn := some (nx, anchor)
+          p := (nx.headD 0, 0)
+          continue
+      | _ => pure ()
+      let J ← meetOwn rs
+      let st ← get
+      let nests := st.chainParts.foldl (fun ns k => ns.modify k fun n => { n with join := J }) st.nests
+      set { st with
+        nests := nests.push ⟨if chained then "chainLast" else "match", b, anchor, J, rs.map (fun (x : ℕ × Option Pos) => x.1)⟩
+        chainParts := #[] }
+      p := (J, 0)
+    | .call _ args rets | .dispatch _ _ args rets =>
+      let (x, anchor) ← toEndOwn b p
+      let .call pt q r := x.kind | throw "call: no call exit"
+      modify fun st => { st with calls := st.calls.push (b, anchor, q, args, rets) }
+      modify fun st => { st with calls2 := st.calls2.push (b, anchor, q, r, pt, args, rets) }
+      match s, pt with
+      | .dispatch v .., .cell t => modify fun st => { st with tabs := st.tabs.push (b, anchor, t, v) }
+      | _, _ => pure ()
+      let E := (← read).entry
+      unless r - E == anchor + 1 do note s!"call at {anchor} returns to {r - E}"
+      p := (r - E, 0)
+    | .callIf _ _ args =>
+      let (q, x, anchor) ← branchOwn b p
+      match x.kind with
+      | .call pt fq r =>
+        modify fun st => { st with calls := st.calls.push (b, anchor, fq, args, []) }
+        modify fun st => { st with calls2 := st.calls2.push (b, anchor, fq, r, pt, args, []) }
+        let E := (← read).entry
+        let s ← seg q.1
+        own b s (q.2 + 1) s.items.size
+        match s.exit.kind with
+        | .next t => unless t == r - E do note s!"callIf at {anchor}: falls to {t}, returns to {r - E}"
+        | _ => note s!"callIf at {anchor}: no local exit after it"
+        p := (r - E, 0)
+      | .jump _ (.fpg _) =>
+        let s ← seg q.1
+        own b s (q.2 + 1) s.items.size
+        p := (q.1, s.items.size)
+      | _ => throw "callIf kind"
+    | .ret _ =>
+      let (x, _) ← toEndOwn b p
+      let ok := match x.kind with
+        | .ret => true
+        | .jump (.gp e) (.gp 0) => e == 2 ^ 19 - 1
+        | _ => false
+      unless ok do note "ret: exit not a return"
+      return none
+  if chainIn.isSome then throw "a block ends in a chained match's table jump"
+  return some p
+end
+
+
