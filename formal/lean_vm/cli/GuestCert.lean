@@ -9,7 +9,7 @@ import LeanVM.Guest.Interp
 import LeanVM.Guest.WalkTags
 import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.PackHash
-import LeanVM.Guest.Local.Layout
+import LeanVM.Guest.Local.Tables
 
 /-!
 # `guest-cert`: the certificates of the guest's compiled functions
@@ -29,7 +29,9 @@ names; the completeness data (`Data/Plumb`, `CplParts`, `CplArms`), the sharing 
 (the packs' `Cplw*`, `Shared*` over each function's data and view (`B2CPack`), and `Checked/`,
 `B2C/Shared/`, `B2C/Cplw/`, which link them or check what is not in the packs); each function's
 layout along its core blocks (`Local.Layout`) in its hash pack's `Layout.lean`, and the kernel's
-check of it in `LayoutOk.lean`. `lake exe guest-cert --check` writes nothing
+check of it in `LayoutOk.lean`; its completeness certificate (`B2C.Cplc.CD`: its shared tables
+`Local.Tables`, each offset's justification by a static fact of its block's scope, `CplcGen`) in
+`Cplc.lean`, and the kernel's check of it in `CplcOk.lean`. `lake exe guest-cert --check` writes nothing
 and fails when the files differ. Run it from `lean_vm`.
 
 Nothing here is trusted: the checker (`Check.chkL`) validates every certificate, so a wrong
@@ -836,9 +838,35 @@ structure Blk where
   hi : ℕ := 0
   deriving Inhabited
 
+/-- A control statement (`Local.CtlRec`): its position, block, kind (`Cplc.ctlIte`, …), the offset
+of the jump implementing it, and what its exit says. -/
+structure CtlG where
+  pos : ℕ
+  blk : ℕ
+  kind : ℕ
+  anchor : ℕ := 0
+  q : ℕ := 0
+  /-- The return offset, relative to the entry. -/
+  r : ℕ := 0
+  pt : Tgt := .gp 0
+  sel : Option Core.V := none
+  /-- A table read's target cell. -/
+  tcell : ℕ := 0
+  arm0 : ℕ := 0
+  args : List Core.V := []
+  rets : List Core.V := []
+
+instance : Inhabited CtlG := ⟨{ pos := 0, blk := 0, kind := 0 }⟩
+
 structure WS where
   blocks : Array Blk := #[]
   owner : Std.HashMap ℕ ℕ := {}
+  /-- The atoms in pre-order: position, block, atom. -/
+  atoms : Array (ℕ × ℕ × Core.Atom) := #[]
+  /-- The control statements in pre-order. -/
+  ctls : Array CtlG := #[]
+  /-- The arms of the chained `match`es, each ending in the next one's table jump. -/
+  chainArms : Std.HashSet ℕ := {}
 
 structure WC where
   segs : Std.HashMap ℕ GSeg
@@ -893,18 +921,21 @@ def newBlk (par kind : ℕ) (p : Pos) (sa se br arm : ℕ) : LM ℕ := do
 def finish (b : ℕ) : LM Unit :=
   modify fun st => { st with blocks := st.blocks.modify b fun x => { x with hi := st.blocks.size } }
 
-def toEndOwn (b : ℕ) (p : Pos) : LM GExit := do
+/-- Own up to the segment's end (no branch on the way): its exit and the offset of its last item. -/
+def toEndOwn (b : ℕ) (p : Pos) : LM (GExit × ℕ) := do
   let s ← seg p.1
   if (s.items.toList.drop p.2).any isBranch then throw s!"a branch before the end of segment {p.1}"
   own b s p.2 s.items.size
-  return s.exit
+  let (r, e) := offs s
+  return (s.exit, r.back?.getD (e - 1))
 
-def branchOwn (b : ℕ) (p : Pos) : LM (Pos × GExit) := do
+/-- Own up to the next branch (included): its position, its exit, its offset. -/
+def branchOwn (b : ℕ) (p : Pos) : LM (Pos × GExit × ℕ) := do
   let s ← seg p.1
   let mut q := p.2
   while q < s.items.size && !isBranch s.items[q]! do q := q + 1
   match s.items[q]? with
-  | some (.branch _ _ _ x) => own b s p.2 (q + 1); return ((p.1, q), x)
+  | some (.branch _ _ _ x) => own b s p.2 (q + 1); return ((p.1, q), x, (offs s).1[q]!)
   | _ => throw s!"no branch in segment {p.1} from {p.2}"
 
 /-- The joins a block's end may lead to (`GuestCert.chain`). -/
@@ -953,23 +984,33 @@ partial def walk (b : ℕ) (ss : List Core.Stmt) (p0 : Pos) (q0 : ℕ) : LM (Opt
       | .match_ .. => pure ()
       | _ => throw "a statement after a chained match's table jump is no match"
     match s with
-    | .atom _ => pure ()
-    | .ite _ z n =>
-      let (r, x) ← branchOwn b p
+    | .atom a => modify fun st => { st with atoms := st.atoms.push (q, b, a) }
+    | .ite c z n =>
+      let (r, x, anchor) ← branchOwn b p
       let .next t := x.kind | throw "ite: the branch is not local"
       let za := q + 1
       let na := za + Local.sizeL z
       let bz ← newBlk b Local.kindZero (r.1, r.2 + 1) za na q 0
+      modify fun st => { st with ctls := st.ctls.push { pos := q, blk := b, kind := 1, anchor, sel := some c, arm0 := bz } }
       let rz ← walk bz z (r.1, r.2 + 1) za
       finish bz
       let bn ← newBlk b Local.kindNonzero (t, 0) na (na + Local.sizeL n) q 1
       let rn ← walk bn n (t, 0) na
       finish bn
       p := (← meetOwn [(bz, rz), (bn, rn)], 0)
-    | .match_ _ arms =>
+    | .match_ v arms =>
+      let arm0 := (← get).blocks.size
       let succ ← match chainIn with
-        | some succ => pure succ
-        | none => do pure (← toEndOwn b p).succ
+        | some succ => do
+          modify fun st => { st with ctls := st.ctls.push { pos := q, blk := b, kind := 7, sel := some v, arm0 } }
+          pure succ
+        | none => do
+          let (x, anchor) ← toEndOwn b p
+          let g : CtlG := match x.kind with
+            | .jump (.cell t) _ => { pos := q, blk := b, kind := 2, anchor, sel := some v, tcell := t, arm0 }
+            | _ => { pos := q, blk := b, kind := 9, anchor, sel := some v, arm0 }
+          modify fun st => { st with ctls := st.ctls.push g }
+          pure x.succ
       chainIn := none
       unless succ.length == arms.length do throw s!"match: {arms.length} arms, {succ.length} targets"
       let mut rs : List (ℕ × Option Pos) := []
@@ -997,25 +1038,39 @@ partial def walk (b : ℕ) (ss : List Core.Stmt) (p0 : Pos) (q0 : ℕ) : LM (Opt
         if rest.all (· == some nx) then
           for (bk, r) in rs do
             if let some e := r then let _ ← toEndOwn bk e
+            modify fun st => { st with chainArms := st.chainArms.insert bk }
           chainIn := some nx
           p := (nx.headD 0, 0)
           chained := true
       | _ => pure ()
       unless chained do p := (← meetOwn rs, 0)
-    | .call .. | .dispatch .. =>
-      let x ← toEndOwn b p
-      let .call _ _ r := x.kind | throw "call: no call exit"
-      p := (r - (← read).entry, 0)
-    | .callIf .. =>
-      let (r, x) ← branchOwn b p
+    | .call _ args rets | .dispatch _ _ args rets =>
+      let (x, anchor) ← toEndOwn b p
+      let .call pt cq r := x.kind | throw "call: no call exit"
+      let E := (← read).entry
+      let g : CtlG := match s, pt with
+        | .dispatch v .., .cell t =>
+          { pos := q, blk := b, kind := 4, anchor, q := cq, r := r - E, pt, sel := some v, tcell := t, args, rets }
+        | _, _ => { pos := q, blk := b, kind := 3, anchor, q := cq, r := r - E, pt, args, rets }
+      modify fun st => { st with ctls := st.ctls.push g }
+      p := (r - E, 0)
+    | .callIf c _ args =>
+      let (r, x, anchor) ← branchOwn b p
       let s ← seg r.1
       own b s (r.2 + 1) s.items.size
       match x.kind with
-      | .call _ _ rp => p := (rp - (← read).entry, 0)
-      | .jump _ (.fpg _) => p := (r.1, s.items.size)
+      | .call pt cq rp =>
+        let E := (← read).entry
+        let g : CtlG := { pos := q, blk := b, kind := 5, anchor, q := cq, r := rp - E, pt, sel := some c, args }
+        modify fun st => { st with ctls := st.ctls.push g }
+        p := (rp - E, 0)
+      | .jump pt (.fpg _) =>
+        modify fun st => { st with ctls := st.ctls.push { pos := q, blk := b, kind := 6, anchor, pt, sel := some c, args } }
+        p := (r.1, s.items.size)
       | _ => throw "callIf kind"
     | .ret _ =>
-      let _ ← toEndOwn b p
+      let (_, anchor) ← toEndOwn b p
+      modify fun st => { st with ctls := st.ctls.push { pos := q, blk := b, kind := 8, anchor } }
       return none
     q := q + Local.size s
   if chainIn.isSome then throw "a block ends in a chained match's table jump"
@@ -1058,8 +1113,9 @@ def okC (L : Lay) : Bool := Id.run do
       if hi pv < hi b then unless e ≤ cs (hi pv) do return false
   return true
 
-/-- The layout of function `f`, of core function `cf`, over the executor's segments `segs`. -/
-def layoutOf (f : CompiledFunction) (cf : Core.Fn) (segs : Array GSeg) : Except String Lay := do
+/-- The layout of function `f`, of core function `cf`, over the executor's segments `segs`, with
+the walk's records. -/
+def layoutWith (f : CompiledFunction) (cf : Core.Fn) (segs : Array GSeg) : Except String (Lay × WS) := do
   let segMap := segs.foldl (fun m s => m.insert s.start s) ({} : Std.HashMap ℕ GSeg)
   let n := f.instructionCount
   let b0 : Blk := { par := 0, kind := Local.kindBody, start := 0, sa := 0, se := Local.sizeL cf.body, br := 0, arm := 0 }
@@ -1105,7 +1161,11 @@ def layoutOf (f : CompiledFunction) (cf : Core.Fn) (segs : Array GSeg) : Except 
       runs := runs.push (o, b, pv)
   let L : Lay := ⟨n, recs, runs⟩
   unless okC L do throw s!"{f.name}: its layout fails `Layout.ok`"
-  return L
+  return (L, { st with blocks })
+
+/-- The layout of function `f`, of core function `cf`, over the executor's segments `segs`. -/
+def layoutOf (f : CompiledFunction) (cf : Core.Fn) (segs : Array GSeg) : Except String Lay :=
+  (·.1) <$> layoutWith f cf segs
 
 /-! ### As Lean text -/
 
@@ -4579,6 +4639,477 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (special : ℕ 
 
 end B2CPack
 
+/-! ## The completeness walk's local certificates (`B2C/Cplc/Check.lean`)
+
+Each instruction a path runs is justified by one static fact of the statements of its block and
+its ancestors (the layout's walk records them in pre-order), named in its lane: a rule tag and two
+references (an atom by position, a control statement by index, an arm block). -/
+
+namespace CplcGen
+
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec
+
+instance : Inhabited Tgt := ⟨.gp 0⟩
+
+/-- An atom on cells, the constant's limbs in place of the word. -/
+inductive LA where
+  | const (d : ℕ) (l : ℕ × ℕ)
+  | add (d a b : ℕ)
+  | mul (d a b : ℕ)
+  | same (a b : ℕ)
+  | load (d p off : ℕ)
+  | ne (x i p : ℕ)
+  | range (x y t1 t2 k : ℕ)
+  | inK (a b : ℕ)
+  | keccak (ins outs : List ℕ) (inOdd outOdd : Bool)
+  | addr (p : ℕ) (run : List ℕ)
+  | none
+  deriving Inhabited, BEq
+
+def laOf (cell : Core.V → ℕ) : Core.Atom → LA
+  | .const d x => .const (cell d) (limbsOf x)
+  | .add d a b => .add (cell d) (cell a) (cell b)
+  | .mul d a b => .mul (cell d) (cell a) (cell b)
+  | .copy d s => .same (cell d) (cell s)
+  | .load d p off => .load (cell d) (cell p) off
+  | .assertEq a b => .same (cell a) (cell b)
+  | .assertNe x i p => .ne (cell x) (cell i) (cell p)
+  | .rangeCheck x y t1 t2 k => .range (cell x) (cell y) (cell t1) (cell t2) (cell k)
+  | .assertInK a b => .inK (cell a) (cell b)
+  | .keccak ins outs inOdd outOdd => .keccak (ins.map cell) (outs.map cell) inOdd outOdd
+  | .frameAddr p (r :: rs) => .addr (cell p) ((r :: rs).map cell)
+  | .frameAddr _ [] => .none
+  | .hint _ => .none
+  | .touch t p => .load (cell t) (cell p) 0
+
+def keysLA : LA → List ℕ
+  | .const d _ | .add d _ _ | .mul d _ _ | .load d _ _ => [d]
+  | .same a b | .inK a b => [a, b]
+  | .ne _ _ p => [p]
+  | .range x y _ _ _ => [x, y]
+  | .keccak _ outs _ _ => outs.take 1
+  | .addr p _ => [p]
+  | .none => []
+
+def cellsLA : LA → List ℕ
+  | .const d _ => [d]
+  | .add d a b | .mul d a b => [d, a, b]
+  | .same a b | .inK a b => [a, b]
+  | .load d p _ => [d, p]
+  | .ne x i p => [x, i, p]
+  | .range x y t1 t2 k => [x, y, t1, t2, k]
+  | .keccak ins outs _ _ => ins ++ outs
+  | .addr p run => p :: run.take 1
+  | .none => []
+
+/-- The rule tags (`Check.instrOk`). -/
+def tagNames : Array String := #["none", "setStat", "setAtom", "xorAdd", "xorZS", "xorAD", "xorBD", "xorZB",
+  "r8", "r9", "mulMul", "mulNe", "mulRange", "mulAddr", "mulOneB", "mulOneA", "mulFpg", "mulNext", "mulNextSelf",
+  "r19", "dLoad", "dRange", "dArg", "dSelf", "dPc", "dRet", "dTbl", "dChain", "dFpg", "dNext",
+  "fpFrame", "fpStat", "pcFrame", "r33", "r34", "r35", "r36", "r37", "r38", "r39", "keccak", "jump", "branch"]
+
+/-- What a function's justifications read. Atoms and control statements are named by position
+and by index; `calls` and `tabs` list the indices of the calls and of the table reads. -/
+structure JC where
+  fs : ℕ
+  main : Bool
+  stat : Std.HashMap ℕ Cpl.PC
+  pows : Std.HashMap ℕ ℕ
+  anc : ℕ → ℕ → Bool
+  /-- By position: block, atom. -/
+  atoms : Std.HashMap ℕ (ℕ × LA)
+  byKey : Std.HashMap ℕ (Array ℕ)
+  ctls : Array LayoutGen.CtlG
+  calls : Array ℕ
+  callByQ : Std.HashMap ℕ (Array ℕ)
+  selfOf : ℕ → List ℕ
+  cell : Core.V → ℕ
+  tabs : Array ℕ
+  chainArm : Std.HashSet ℕ
+  nx : List (ℕ × Cpl.FC)
+
+def JC.atomsAt (c : JC) (b o : ℕ) : List (ℕ × LA) :=
+  ((c.byKey.getD o #[]).toList.filterMap fun a =>
+    let (ab, la) := c.atoms.getD a (0, .none)
+    if c.anc ab b then some (a, la) else none)
+
+/-- A constant at cell `o` in block `b`: `0` a fixed cell, `a + 1` the atom at position `a`. -/
+def JC.cst (c : JC) (b o : ℕ) : Option ((ℕ × ℕ) × ℕ) :=
+  match c.stat.get? o with
+  | some (.k l) => some (l, 0)
+  | _ => (c.atomsAt b o).findSome? fun (a, la) => match la with
+    | .const d l => if d == o then some (l, a + 1) else none
+    | .ne _ _ p => if p == o then some ((1, 0), a + 1) else none
+    | _ => none
+
+def JC.cstIs (c : JC) (b o : ℕ) (l : ℕ × ℕ) : Option ℕ :=
+  match c.cst b o with
+  | some (l', r) => if l == l' then some r else none
+  | none => none
+
+def JC.known (c : JC) (b o : ℕ) : Option ℕ :=
+  if o ≤ 1 || c.stat.contains o then some 0 else (c.atomsAt b o).head?.map (·.1 + 1)
+
+def JC.same (c : JC) (b x y : ℕ) : Option ℕ :=
+  if x == y then c.known b x else (c.atomsAt b x).findSome? fun (a, la) => match la with
+    | .same u w => if (u == x && w == y) || (u == y && w == x) then some (a + 1) else none
+    | _ => none
+
+def JC.gpE (c : JC) (k0 : ℕ) : Option ℕ := if k0 == 1 then some 0 else c.pows.get? k0
+
+/-- The calls in scope whose frame pointer is in cell `q`. -/
+def JC.callsAt (c : JC) (b q : ℕ) : List ℕ :=
+  (c.callByQ.getD q #[]).toList.filter fun i => c.anc (c.ctls[i]!).blk b
+
+def perm3' (x y z p q r : ℕ) : Bool := [x, y, z].mergeSort == [p, q, r].mergeSort
+
+def pairEq' (x y a b : ℕ) : Bool := (x == a && y == b) || (x == b && y == a)
+
+def JC.eqv (c : JC) (b x y : ℕ) : Option ℕ := if x == y then some 0 else c.same b x y
+
+def first? (l : List (Option (ℕ × ℕ × ℕ))) : Option (ℕ × ℕ × ℕ) := l.findSome? id
+
+/-- The justification `(tag, r1, r2)` of instruction `ins` at offset `o` in block `b`. -/
+def justW (c : JC) (b o entry : ℕ) (ins : OffsetInstruction) : Option (ℕ × ℕ × ℕ) :=
+  match ins with
+  | .set x k0 k1 => (c.cstIs b x (k0, k1)).map fun r => (if r == 0 then 1 else 2, r, 0)
+  | .xor x y d => first? [
+      (c.atomsAt b d ++ c.atomsAt b x ++ c.atomsAt b y).findSome? (fun (a, la) => match la with
+        | .add d' u w => if perm3' x y d d' u w then some (3, a + 1, 0) else none
+        | _ => none)]
+  | .mul x y d => first? [
+      (c.atomsAt b d).findSome? (fun (a, la) => match la with
+        | .mul d' u w => if d' == d && pairEq' u w x y then some (10, a + 1, 0) else none
+        | .ne u i p => if p == d && pairEq' u i x y then some (11, a + 1, 0) else none
+        | .addr p (r :: _) =>
+          if p != d then none else
+          let fa : Option ℕ := match c.stat.get? x with
+            | some (.fpg e) => some e
+            | _ => (c.atomsAt b x).findSome? fun (_, la) => match la with
+              | .addr p0 (r0 :: _) => if p0 == x then some r0 else none
+              | _ => none
+          match fa, c.cst b y with
+          | some e1, some ((k0, 0), rb) => match c.gpE k0 with
+            | some e2 => if e1 + e2 == r then some (13, a + 1, rb) else none
+            | none => none
+          | _, _ => none
+        | _ => none),
+      (c.atomsAt b x).findSome? (fun (a, la) => match la with
+        | .range u w _ _ k => if k == d && pairEq' u w x y then some (12, a + 1, 0) else none
+        | _ => none),
+      do let r1 ← c.cstIs b y (1, 0); let r2 ← c.same b x d; pure (14, r1, r2),
+      if d ≥ c.fs && (c.nx.any fun (o, fc) => o == d - c.fs && (fc == .self || (match fc with | .fpg _ => true | _ => false))) then
+        match c.stat.get? x, c.cst b y with
+        | some (.fpg e1), some ((k0, 0), rb) =>
+          if e1 ≤ c.fs && c.gpE k0 == some (c.fs - e1) then some (18, rb, 0) else none
+        | _, _ => none
+      else none]
+  | .deref o1 o2 o3 .cell => first? [
+      (c.atomsAt b o3).findSome? (fun (a, la) => match la with
+        | .load d p off => if d == o3 && p == o1 && off == o2 then some (20, a + 1, 0) else none
+        | _ => none),
+      (c.atomsAt b o1).findSome? (fun (a, la) => match la with
+        | .range u w t1 t2 _ => if o2 == 0 && ((u == o1 && t1 == o3) || (w == o1 && t2 == o3)) then some (21, a + 1, 0) else none
+        | _ => none),
+      (c.callsAt b o1).findSome? (fun i =>
+        let g := c.ctls[i]!
+        let as := g.args.map c.cell
+        let rs := g.rets.map c.cell
+        let self := match g.pt with
+          | .gp e => c.selfOf e
+          | _ => []
+        if 2 ≤ o2 && o2 < 2 + as.length then (c.eqv b (as[o2 - 2]!) o3).map fun r2 => (22, i + 1, r2)
+        else if 2 + as.length ≤ o2 && o2 < 2 + as.length + rs.length then
+          (c.eqv b (rs[o2 - 2 - as.length]!) o3).map fun r2 => (25, i + 1, r2)
+        else if self.contains o2 && o3 == o1 then some (23, i + 1, 0)
+        else if o2 == 0 then match c.cst b o3 with
+          | some ((k0, 0), r2) => if c.gpE k0 == some (entry + g.r) then some (24, i + 1, r2) else none
+          | _ => none
+        else none),
+      (c.tabs.toList.findSome? fun i =>
+        let g := c.ctls[i]!
+        if c.anc g.blk b && g.tcell == o3 && (g.sel.map c.cell) == some o1 then some (26, i + 1, 0) else none),
+      if o2 == 0 && c.stat.get? o1 == some (.fpg o3) then (c.known b o3).map fun r => (28, r, 0) else none,
+      if o1 ≥ c.fs && (c.nx.any fun (o, fc) => o == o1 - c.fs && (fc == .self || (match fc with | .fpg _ => true | _ => false))) then
+        match c.nx.find? (·.1 == o2) with
+        | some (_, .val cv) => (c.eqv b cv o3).map fun r => (29, r, 0)
+        | some (_, .hdr i) => if o3 == i && i ≤ 1 then some (29, 0, 0) else none
+        | _ => none
+      else none,
+      if c.chainArm.contains b then some (27, b, 0) else none]
+  | .deref o1 o2 o3 .fp => (c.known b o3).bind fun rk => first? [
+      if o2 == 1 then (c.callsAt b o1).head?.map fun i => (30, i + 1, rk) else none,
+      if o2 == 0 then (match c.stat.get? o1 with
+        | some (.fpg x) => if c.stat.get? x == some (.fpg 0) then some (31, rk, 0) else none
+        | _ => none) else none]
+  | .deref o1 o2 o3 .pc => (c.known b o3).bind fun rk =>
+      if o2 == 0 then (c.callsAt b o1).findSome? fun i =>
+        if (c.ctls[i]!).r == o + 2 then some (32, i + 1, rk) else none
+      else none
+  | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC =>
+    (c.atomsAt b out).findSome? fun (a, la) => match la with
+      | .keccak ins outs iO oO =>
+        if ins == keccakIns m0 m1 m2 m3 tail b8 cap && outs == keccakOuts out oC.cellCount && iO == inOdd && oO == outOdd
+        then some (40, a + 1, 0) else none
+      | _ => none
+  | .jump .. => none
+
+/-- Cell `o` holds a word of `K`, in block `b`: a witness kind and reference. -/
+def cellKW (c : JC) (b o : ℕ) : Option (ℕ × ℕ) :=
+  if o ≤ 1 && !c.main then some (0, 0) else
+  match c.stat.get? o with
+  | some (.k (_, 0)) | some (.fpg _) => some (1, 0)
+  | _ => first? [
+    (c.atomsAt b o).findSome? (fun (a, la) => match la with
+      | .const d (_, 0) => if d == o then some (2, a, 0) else none
+      | .range u w _ _ _ => if u == o || w == o then some (2, a, 0) else none
+      | .inK u w => if u == o || w == o then some (2, a, 0) else none
+      | .addr p _ | .ne _ _ p => if p == o then some (2, a, 0) else none
+      | _ => none),
+    (c.callsAt b o).head?.map fun i => (3, i, 0),
+    (c.tabs.toList.findSome? fun i => let g := c.ctls[i]!; if c.anc g.blk b && g.tcell == o then some (4, i, 0) else none),
+    if c.chainArm.contains b then some (5, b, 0) else none,
+    if o ≥ c.fs && (c.nx.any fun (x, fc) => x == o - c.fs && (fc == .self || (match fc with | .fpg _ => true | _ => false)))
+    then some (6, 0, 0) else none] |>.map fun (k, r, _) => (k, r)
+
+/-- A literal's text, past this many characters cut into definitions of their own. -/
+def defCut : ℕ := 600000
+
+/-- The most offsets one module checks: the kernel keeps about 150 KB per offset. -/
+def rangeMax : ℕ := 16384
+
+/-- The `PTree` of a map, leaves of about `per` slots, as a term of the definitions `name_k` it
+adds to `defs` when large: its subtrees at the level where each is about `defCut` characters. -/
+def ptreeT (name : String) (m : Std.HashMap ℕ ℕ) (w per : ℕ) : StateM (Array String) String := do
+  let n := m.fold (fun a k _ => max a (k + 1)) 0
+  let d := LayoutGen.depthFor n per
+  -- the entries by leaf
+  let mut leaves : Array (List (ℕ × ℕ)) := Array.replicate (2 ^ d) []
+  for (k, v) in m.toList do
+    leaves := leaves.modify (k % 2 ^ d) ((k >>> d, v) :: ·)
+  let leaf (r : ℕ) : String :=
+    let x := LayoutGen.pmapV leaves[r]! w
+    if x == 0 then "(.leaf 0)" else s!"(.leaf nat_hex% \"{LayoutGen.hexOf x}\")"
+  let rec go (r level : ℕ) (fuel : ℕ) : String :=
+    match fuel with
+    | 0 => leaf r
+    | fuel + 1 => if level == d then leaf r else s!"(.node {go r (level + 1) fuel} {go (r ||| (1 <<< level)) (level + 1) fuel})"
+  let size := n * w / 4
+  if size ≤ defCut then return go 0 0 (d + 1)
+  let mut s := 0
+  while s < d && size >>> s > defCut do s := s + 1
+  for r in [0:2 ^ s] do
+    modify (·.push s!"noncomputable def {name}_{r} : Packed.PTree :=\n  data% {go r s (d + 1)}\n\n")
+  let rec top (r level : ℕ) (fuel : ℕ) : String :=
+    match fuel with
+    | 0 => s!"{name}_{r}"
+    | fuel + 1 => if level == s then s!"{name}_{r}" else s!"(.node {top r (level + 1) fuel} {top (r ||| (1 <<< level)) (level + 1) fuel})"
+  return top 0 0 (s + 1)
+
+/-- A long list of numbers as the term `name_0 ++ name_1 ++ …` of the definitions it adds, of
+`128` each. -/
+def listT (name : String) (xs : List String) : StateM (Array String) String := do
+  if xs.length ≤ 128 then return s!"[{", ".intercalate xs}]"
+  let parts := (List.range ((xs.length + 127) / 128)).map fun k => (xs.drop (128 * k)).take 128
+  for (p, k) in parts.zipIdx do
+    modify (·.push s!"noncomputable def {name}_{k} : List ℕ :=\n  data% [{", ".intercalate p}]\n\n")
+  return " ++ ".intercalate ((List.range parts.length).map fun k => s!"{name}_{k}")
+
+/-- What function `j`'s certificate says: its lanes (a rule per offset), its failures, and the
+text of its tables and certificate (`Local.Tables`, `Cplc.CD`, the layout named `layout`). -/
+structure Out where
+  lanes : Array ℕ
+  fails : Array String
+  /-- The definitions the large literals are cut into. -/
+  defs : String
+  /-- A large function's ranges `(a, n, jn, rn, e, B)` (`Cplc.pcRange`), else none. -/
+  cuts : List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)
+  tables : String
+  cd : String
+
+/-- Function `j`'s certificate, from its frame size `fsz`, its values' cells `locs`, its fixed
+cells `statL`, its segments and its layout's walk `ws`. -/
+def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap ℕ (List ℕ)) (j : ℕ) (cf : Core.Fn)
+    (fsz : ℕ) (locs : List ℕ) (statL : List (ℕ × Cpl.PC)) (segs : Array GSeg) (lay : LayoutGen.Lay) (ws : LayoutGen.WS) :
+    Except String Out := do
+  let f := fns[j]!
+  let main := j == 1
+  let locA := locs.toArray
+  let cell (v : Core.V) : ℕ := locA.getD v.idx 0
+  let blocks := ws.blocks
+  let anc (a b : ℕ) : Bool := a ≤ b && b < (blocks[a]!).hi
+  -- the atoms the walk files: on cells in the frame (the next frame's for a loop helper's tail call)
+  let ta := Cpl.tailArgsOf cf
+  let cellOk (v : ℕ) : Bool := (2 ≤ cell (Core.V.n v) && cell (Core.V.n v) < fsz) || ta.zipIdx.any fun (w, k) =>
+    cell (Core.V.n v) == fsz + 2 + k && cell (Core.V.n w) == fsz + 2 + k
+  let atoms : Std.HashMap ℕ (ℕ × LA) := ws.atoms.foldl (fun m (q, b, a) =>
+    let la := laOf cell a
+    let filed := (cellsLA la).all (fun o => 2 ≤ o && o < fsz) || (match a with
+      | .const .. | .add .. | .mul .. | .copy .. | .assertEq .. => (Core.Atom.vals a).all (cellOk ·.idx)
+      | _ => false)
+    m.insert q (b, if filed then la else .none)) {}
+  let byKey := atoms.fold (fun m q (_, la) =>
+    (keysLA la).eraseDups.foldl (fun m o => m.insert o ((m.getD o #[]).push q)) m) ({} : Std.HashMap ℕ (Array ℕ))
+  let byKey := byKey.map fun _ v => v.qsort (· < ·)
+  let ctls := ws.ctls
+  let calls := (List.range ctls.size).filter (fun i => [3, 4, 5].contains ctls[i]!.kind) |>.toArray
+  let callByQ := calls.foldl (fun m i => m.insert ctls[i]!.q ((m.getD ctls[i]!.q #[]).push i)) ({} : Std.HashMap ℕ (Array ℕ))
+  let tabs := (List.range ctls.size).filter (fun i => [2, 4].contains ctls[i]!.kind) |>.toArray
+  let nx : List (ℕ × Cpl.FC) := if ta.isEmpty then [] else
+    (ta.zipIdx.map fun (a, k) => (2 + k, Cpl.FC.val (cell (Core.V.n a)))) ++ [(0, .hdr 0), (1, .hdr 1)] ++
+      (selfByEntry.getD f.entryPc []).map (·, Cpl.FC.fpg fsz)
+  let stat : Std.HashMap ℕ Cpl.PC := statL.foldl (fun m (o, p) => m.insert o p) {}
+  let c : JC := ⟨fsz, main, stat, T.pows, anc, atoms, byKey, ctls, calls, callByQ, fun e => selfByEntry.getD e [],
+    cell, tabs, ws.chainArms, nx⟩
+  let mut lanes : Array ℕ := Array.replicate f.instructionCount 0
+  let mut fails : Array String := #[]
+  let mut jw : Std.HashMap ℕ ℕ := {}
+  let mut xw : Std.HashMap ℕ ℕ := {}
+  let mut chainRow : Std.HashMap ℕ ℕ := {}
+  let cw (b o : ℕ) : ℕ := match cellKW c b o with
+    | some (k, r) => k ||| (r <<< 3)
+    | none => 0
+  for o in [0:f.instructionCount] do
+    lanes := lanes.set! o (ws.owner.getD o 0)
+  for s in segs do
+    let (r, _) := LayoutGen.offs s
+    for k in [0:s.items.size] do
+      let o := r[k]!
+      let some b := ws.owner.get? o | continue
+      match s.items[k]! with
+      | .ins (.instr _ ins) =>
+        match justW c b o f.entryPc ins with
+        | some (t, r1, r2) =>
+          lanes := lanes.set! o (b ||| (t <<< 16) ||| (r1 <<< 22) ||| (r2 <<< 43))
+          match ins, t with
+          | .deref o1 o2 o3 .cell, 27 =>
+            let row := o3 ||| (o1 <<< 16) ||| (o2 <<< 32)
+            if (chainRow.get? b).any (· != row) then throw s!"{f.name}: chain arm {b} reads two ways"
+            chainRow := chainRow.insert b row
+          | .mul x _ _, 13 =>
+            match stat.get? x with
+            | some (.fpg _) => pure ()
+            | _ => match (c.atomsAt b x).find? (fun (_, la) => match la with | .addr p0 (_ :: _) => p0 == x | _ => false) with
+              | some (a, _) => xw := xw.insert o (a + 1)
+              | none => throw s!"{f.name}: mul by a frame address at {o}"
+          | _, _ => pure ()
+        | none => fails := fails.push s!"@{o} b{b} {instrText ins}"
+      | .ins (.jump oc od of) =>
+        unless [oc, od, of].all (fun x => (cellKW c b x).isSome) do fails := fails.push s!"jump@{o} b{b} {oc} {od} {of}"
+        lanes := lanes.set! o (b ||| (41 <<< 16) ||| (cw b od <<< 22) ||| (cw b of <<< 43))
+        jw := jw.insert o (cw b oc)
+      | .branch _ od of _ =>
+        unless [od, of].all (fun x => (cellKW c b x).isSome) do fails := fails.push s!"branch@{o} b{b} {od} {of}"
+        lanes := lanes.set! o (b ||| (42 <<< 16) ||| (cw b od <<< 22) ||| (cw b of <<< 43))
+      | _ => pure ()
+  -- the records: atoms by position (`Local.AtomRec`), their constants and `KECCAK` cells by `aux`
+  let mut atomRow : Std.HashMap ℕ ℕ := {}
+  let mut cstIx : Std.HashMap ℕ ℕ := {}
+  let mut cst : Std.HashMap ℕ ℕ := {}
+  let mut wide : Std.HashMap ℕ ℕ := {}
+  let pk (l : List ℕ) : ℕ := l.foldr (fun x n => (x &&& 65535) ||| (n <<< 16)) 0
+  for (q, (b, la)) in atoms.toList do
+    if q ≥ 2 ^ 18 then throw s!"{f.name}: position {q} past 2^18"
+    let cs (l : List ℕ) : ℕ := l.zipIdx.foldl (fun n (x, k) => n ||| (x <<< (4 + 16 * k))) 0
+    let base := b <<< 104
+    let mut row? : Option ℕ := none
+    match la with
+    | .const d (k0, k1) =>
+      let v := k0 + (k1 <<< 64)
+      let i := cstIx.getD v cstIx.size
+      cstIx := cstIx.insert v i
+      cst := cst.insert i v
+      row? := some (1 ||| cs [d] ||| (i <<< 84))
+    | .add d x y => row? := some (2 ||| cs [d, x, y])
+    | .mul d x y => row? := some (3 ||| cs [d, x, y])
+    | .same x y => row? := some (4 ||| cs [x, y])
+    | .load d p off =>
+      if off ≥ 2 ^ 20 then throw s!"{f.name}: load offset {off}"
+      row? := some (5 ||| cs [d, p] ||| (off <<< 84))
+    | .ne x i p => row? := some (6 ||| cs [x, i, p])
+    | .range x y t1 t2 k => row? := some (7 ||| cs [x, y, t1, t2, k])
+    | .inK x y => row? := some (8 ||| cs [x, y])
+    | .keccak ins outs iO oO =>
+      let i := wide.size
+      wide := wide.insert i (pk ins)
+      if outs == (List.range outs.length).map (outs.headD 0 + ·) then
+        row? := some (9 ||| cs [outs.headD 0, (if iO then 1 else 0) + (if oO then 2 else 0), outs.length] ||| (i <<< 84))
+    | .addr p (r :: _) => row? := some (10 ||| cs [p, r])
+    | _ => pure ()
+    if let some row := row? then atomRow := atomRow.insert q (row ||| base)
+  -- the control statements by index (`Local.CtlRec`), their callee frames' cells
+  -- each table read `(target cell, selector cell) ↦ (offset, base)`
+  let mut reads : Std.HashMap (ℕ × ℕ) (Array (ℕ × ℕ)) := {}
+  for s in segs do
+    let (r, _) := LayoutGen.offs s
+    for k in [0:s.items.size] do
+      if let .ins (.instr _ (.deref o1 o2 o3 .cell)) := s.items[k]! then
+        reads := reads.insert (o3, o1) ((reads.getD (o3, o1) #[]).push (r[k]!, o2))
+  -- the jumps' witnesses of their condition cells, by ordinal
+  let mut jwN : Std.HashMap ℕ ℕ := {}
+  for o in [0:lanes.size] do
+    if (lanes[o]! >>> 16) &&& 63 == 41 then jwN := jwN.insert jwN.size (jw.getD o 0)
+  -- the callees' self cells, by callee
+  let callees : Array ℕ := ctls.foldl (fun a g => match g.kind, g.pt with
+    | 3, .gp e | 5, .gp e => if a.contains e then a else a.push e
+    | _, _ => a) #[]
+  let mut self : Std.HashMap ℕ ℕ := {}
+  for (e, ci) in callees.toList.zipIdx do
+    self := self.insert (256 * ci) (e + 2)
+    for o in c.selfOf e do
+      unless 0 < o && o < 256 do throw s!"{f.name}: self cell {o} of the callee at {e}"
+      self := self.insert (256 * ci + o) 1
+  let ff := ctls.foldl (fun m g => if [3, 4, 5].contains g.kind then max m (2 + g.args.length + g.rets.length) else m) 1
+  let mut ctlRow : Std.HashMap ℕ ℕ := {}
+  let mut frame : Std.HashMap ℕ ℕ := {}
+  for (g, i) in ctls.toList.zipIdx do
+    let tgt := if g.kind == 2 || g.kind == 4 then g.tcell else match g.pt with
+      | .gp e => e
+      | _ => 0
+    -- a table's base: the read of its target cell through its selector last before its jump
+    let base := if g.kind == 2 || g.kind == 4 then
+        ((reads.getD (g.tcell, (g.sel.map cell).getD 0) #[]).foldl (fun (acc : Option (ℕ × ℕ)) (o, b) =>
+          if o ≤ g.anchor && (acc.all fun (o', _) => o' < o) then some (o, b) else acc) none).map (·.2) |>.getD 0
+      else 0
+    ctlRow := ctlRow.insert i (g.kind ||| (g.blk <<< 4) ||| (g.anchor <<< 20) ||| (g.q <<< 40) ||| (g.r <<< 56) |||
+      (tgt <<< 76) ||| ((g.sel.map cell).getD 0 <<< 96) ||| (base <<< 112) |||
+      ((match g.kind, g.pt with
+        | 3, .gp e | 5, .gp e => callees.idxOf e
+        | _, _ => g.arm0) <<< 132))
+    if [3, 4, 5].contains g.kind then
+      for (x, k) in (g.args.map cell ++ g.rets.map cell).zipIdx do frame := frame.insert (i * ff + 2 + k) (1 + 4 * x)
+  let statM := stat.fold (fun m o p => m.insert o (match p with
+    | .k (k0, k1) => 4 * (k0 + (k1 <<< 64)) + 2
+    | .fpg e => 4 * e + 1)) ({} : Std.HashMap ℕ ℕ)
+  let nxM := nx.foldl (fun m (o, fc) => m.insert o (match fc with
+    | .val cv => 1 + 4 * cv
+    | .hdr i => 2 + 4 * i
+    | _ => 3)) ({} : Std.HashMap ℕ ℕ)
+  let pcs := (List.range ((lanes.size + 63) / 64)).map fun g =>
+    s!"nat_hex% \"{LayoutGen.hexOf (LayoutGen.packV (lanes.extract (64 * g) (64 * g + 64)).toList 64)}\""
+  let texts : StateM (Array String) (String × String) := do
+    let tablesT := s!"⟨{← listT "pcs" pcs},\n  0, (.leaf 0),\n  {← ptreeT "atoms" atomRow Local.atomW 16},\n  " ++
+      s!"{← ptreeT "ctls" ctlRow Local.ctlW 16}⟩"
+    let cdT := s!"⟨{fsz}, {main}, {f.entryPc}, {ff}, layout, tables,\n  {← ptreeT "cst" cst 129 24},\n  " ++
+      s!"{← ptreeT "wide" wide 209 16},\n  {← ptreeT "frame" frame 24 128},\n  {← ptreeT "self" self 21 128},\n  " ++
+      s!"{← ptreeT "chain" chainRow 65 48},\n  {← ptreeT "stat" statM 136 24},\n  {← ptreeT "nx" nxM 24 128},\n  " ++
+      s!"{← ptreeT "jw" jwN 22 128},\n  {← ptreeT "xw" xw 24 128}⟩"
+    return (tablesT, cdT)
+  let ((tablesT, cdT), defs) := texts.run #[]
+  -- a large function's ranges, each from the walk's state at its start
+  let n := f.instructionCount
+  let runs := lay.runs
+  let cuts := if n ≤ rangeMax then [] else (List.range ((n + rangeMax - 1) / rangeMax)).map fun k =>
+    let a := k * rangeMax
+    let jn := (List.range a).foldl (fun c o => if (lanes[o]! >>> 16) &&& 63 == 41 then c + 1 else c) 0
+    let r := (List.range runs.size).foldl (fun r i => if runs[i]!.1 ≤ a then i else r) 0
+    let rEnd := if r + 1 < runs.size then runs[r + 1]!.1 else n
+    let st := if runs[r]!.1 == a then (r, a, 0) else (r + 1, rEnd, runs[r]!.2.1)
+    (a, min rangeMax (n - a), jn, st)
+  return ⟨lanes, fails, String.join defs.toList, cuts, tablesT, cdT⟩
+
+end CplcGen
+
 def files (P : Core.Program) (keys : Array String) (coreAt : String → String) (kOnly : Bool := false) :
     Except String (List (System.FilePath × String)) := do
   let fns := Data.functions.toArray
@@ -4605,6 +5136,9 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   let mut bigStatics : Std.HashMap ℕ (Array ℕ × List ℕ) := {}
   let mut chainedFns : Array (ℕ × String × ℕ) := #[]
   let mut layouts : Array String := #[]
+  -- each function's completeness certificate: its tables and `Cplc.CD`
+  let mut cplcs : Array (String × String × String) := #[]
+  let mut cplcCuts : Array (List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)) := #[]
   -- each function's certificate and data, which depend on no other function's, in a task of its own
   let job (cf : Core.Fn) (i : ℕ) : Except String _ := do
     -- the smaller windows, or the larger ones where the sharing check cannot cut the smaller, and
@@ -4639,12 +5173,12 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       let chain := (List.range nw).foldl (fun (acc : Array ℕ) w =>
         acc.push (((locs.drop los[w]!).take (his[w]! - los[w]!)).foldl (fun s c => s ||| (1 <<< c)) acc.back!)) #[0]
       let counts := (List.range nw).map fun w => his[w]! - los[w]!
-      pure (c, sizes, fsz, locs, segs, starts, offs, pt, marks, stopAt, acs, sts, costs, sp, ssp, chain, counts, entW, ent)
+      pure (c, sizes, fsz, locs, segs, starts, offs, pt, marks, stopAt, acs, sts, costs, sp, ssp, chain, counts, entW, ent, statL)
     let r ← if i + 1 == 1 || cf.name == vsName then attempt true
       else match attempt false with
         | .ok r => pure r
         | .error _ => attempt true
-    let (_, sizes, _, _, segs, starts, offs, _, marks, stopAt, _, _, _, _, _, _, _, entW, ent) := r
+    let (_, sizes, _, _, segs, starts, offs, _, marks, stopAt, _, _, _, _, _, _, _, entW, ent, _) := r
     let parts ← if kOnly then pure none else some <$>
       (CplK.partsOf (i + 1) fns[i + 1]! (factsOf T fns[i + 1]! (i == 0)) cf segs starts offs sizes marks stopAt ent
         entW)
@@ -4652,10 +5186,16 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   -- Sequential: tasks gained little here and exhaust the gate's address-space cap (`ulimit -v`).
   let tasks := P.zipIdx.map fun (cf, i) => Task.pure (job cf i)
   for ((cf, i), t) in P.zipIdx.zip tasks do
-    let ((c, sizes, fsz, locs, segs, starts, _, pt, _, _, acs, sts, costs, sp, ssp, chain, counts, _, ent), parts) ←
+    let ((c, sizes, fsz, locs, segs, starts, _, pt, _, _, acs, sts, costs, sp, ssp, chain, counts, _, ent, statL), parts) ←
       t.get
     certs := certs.push c
-    layouts := layouts.push (LayoutGen.layoutText (← LayoutGen.layoutOf fns[i + 1]! cf segs))
+    let (lay, ws) ← LayoutGen.layoutWith fns[i + 1]! cf segs
+    layouts := layouts.push (LayoutGen.layoutText lay)
+    unless kOnly do
+      let o ← CplcGen.gen T fns selfByEntry (i + 1) cf fsz locs statL segs lay ws
+      unless o.fails.isEmpty do throw s!"{cf.name}: {o.fails.size} offsets unjustified: {o.fails.toList.take 4}"
+      cplcs := cplcs.push (o.defs, o.tables, o.cd)
+      cplcCuts := cplcCuts.push o.cuts
     if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, cf.name, starts.size)
     for (w, gs, cs) in sp do
       splits := splits.insert (i + 1, w) gs
@@ -4794,6 +5334,38 @@ noncomputable def certs : List Check.Cert :=
           s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++
           s!"/-- `{fns[j]!.name}`: its layout passes. -/\ntheorem layout_ok : layout.ok = true := by decide +kernel\n\n" ++
           s!"end\nend {fnNs (keys.getD j "")}\n\n"))]).flatten
+  -- the completeness certificates, by hash pack: the data (`Cplc`), the kernel's checks (`CplcOk`), which read
+  -- each function's code from its bundle
+  let bundleOf : Std.HashMap ℕ String := packs.foldl (fun m (dir, js) => js.foldl (fun m j => m.insert j dir) m) {}
+  let small (j : ℕ) : Bool := (cplcCuts.getD (j - 1) []).isEmpty
+  let okNs (j : ℕ) (body : String) : String :=
+    s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++ body ++ s!"end\nend {fnNs (keys.getD j "")}\n\n"
+  let cplcFiles := ((List.range packCount).filterMap fun k =>
+    let js := ((List.range (n + 1)).drop 1).filter fun j => packOf packCount (keys.getD j "") == k
+    if js.isEmpty || kOnly then none else
+    let dir := s!"P{k}"
+    let okHeader (m what : String) (js' : List ℕ) : String := packHeader dir m what ++
+      s!"public import {packMod dir "Cplc"}\n" ++
+      String.join ((js'.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
+      "public import LeanVM.Guest.Data.Pows\n\n" ++ asyncOff
+    some <| [(packPath dir "Cplc", packHeader dir "Cplc" s!"The completeness certificates of compiled functions {lnames js} (`B2C.Cplc.CD`)." ++
+        s!"public import {packMod dir "Layout"}\npublic import LeanVM.Guest.B2C.Cplc.Check\nmeta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.Guest.DataLit\n\n" ++
+        dataOptions ++
+        String.join (js.map fun j =>
+          let (ds, tt, ct) := cplcs[j - 1]!
+          s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++ ds ++
+          s!"/-- `{fns[j]!.name}`: its tables. -/\nnoncomputable def tables : Local.Tables :=\n  data% {tt}\n\n" ++
+          s!"/-- `{fns[j]!.name}`: its completeness certificate. -/\nnoncomputable def cplc : B2C.Cplc.CD :=\n  data% {ct}\n\n" ++
+          s!"end\nend {fnNs (keys.getD j "")}\n\n")),
+      (packPath dir "CplcOk", okHeader "CplcOk" s!"The kernel's completeness checks of compiled functions {lnames js}." (js.filter small) ++
+        String.join ((js.filter small).map fun j => okNs j
+          s!"/-- `{fns[j]!.name}`: its offsets pass. -/\ntheorem cplc_ok : B2C.Cplc.pcOk cplc Data.powTree code = true := by decide +kernel\n\n"))] ++
+      -- a large function's offsets by ranges, a module each
+      ((js.filter (!small ·)).flatMap fun j => (cplcCuts[j - 1]!).zipIdx.map fun (c, k) => (j, k, c)).zipIdx.map
+        fun ((j, k, (a, m, jn, rn, e, B)), i) =>
+          (packPath dir s!"CplcOk{i + 1}", okHeader s!"CplcOk{i + 1}" s!"The kernel's completeness check of `{fns[j]!.name}`'s offsets from {a}." [j] ++
+            okNs j (s!"/-- `{fns[j]!.name}`: its offsets from {a} pass. -/\ntheorem cplc_ok_{k} :\n    " ++
+              s!"B2C.Cplc.pcRange cplc Data.powTree code {a} {m} {jn} {rn} {e} {B} = true := by decide +kernel\n\n"))).flatten
   let nPow := (powTop (T.pows.toArray.qsort (·.1 < ·.1)) powCut 0).2.length
   let checked := checkedFiles infos packs (oblFnsOf semMap P) wins (T.pows.toArray.qsort (·.1 < ·.1)) nPow splits
     (fun j => !kOnly && !special j)
@@ -4811,7 +5383,8 @@ noncomputable def certs : List Check.Cert :=
     sharedFiles (shareStatics.filter (special ·.1)) (shareWins.filter (special ·.1)) P.length shareSplits bigStatics shareGlue
       (fun j => infos[j]!.key) ++
     CplK.cplFiles (cplFns.toList.filter (special ·.j)) cplSplits P.length cplGlue (fun j => infos[j]!.key) ++
-    [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key) ++ packed ++ layFiles
+    [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key) ++ packed ++ layFiles ++
+    cplcFiles
 
 /-- `text` with the linters off after its imports, unless it turns them off itself: they find nothing
 in a generated module, and each runs in the interpreter on every declaration. -/
@@ -4845,7 +5418,7 @@ def existing : IO (List System.FilePath) := do
         if ← d.path.isDir then
           for e in ← d.path.readDir do
             if ["Bundle.lean", "Cert.lean", "Code.lean", "Sig.lean", "CplwOk.lean", "SharedOk.lean",
-                "Layout.lean", "LayoutOk.lean"].contains e.fileName ||
+                "Layout.lean", "LayoutOk.lean", "Cplc.lean"].contains e.fileName || gen "CplcOk" e.fileName ||
                 gen "Cells" e.fileName || gen "Checked" e.fileName || gen "Cplw" e.fileName || gen "Shared" e.fileName then
               fs := fs.push e.path
   return fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||
