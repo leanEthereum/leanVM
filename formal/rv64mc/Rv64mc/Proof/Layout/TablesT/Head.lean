@@ -12,11 +12,11 @@
 
   ## Main definitions
 
-  * `cs`, `vs`, `Hi`, `ent`, `H29`, `KPost`, `EPost`
+  * `cs`, `vs`, `Hi`, `KPost`, `EPost`, `ent`, `H29`, `cp`
 
   ## Main results
 
-  * `call_keep`, `ent_ok`, `k_ok`, `e_ok`, `c_ok`, `fr_ok`, `st_ok`, `fs_ok`
+  * `call_keep`, `H29.agree`, `fr_ok`, `st_ok`, `fs_ok`, `ent_ok`, `k_ok`, `e_ok`, `c_ok`, `buf92`, `h29_of`, `pre94`
 -/
 
 import Rv64mc.Proof.Layout.TablesBaseT
