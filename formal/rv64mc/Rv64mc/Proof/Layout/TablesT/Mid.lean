@@ -17,7 +17,7 @@
 
   ## Main results
 
-  * `tw_nat`, `G.agree`, `al_ok`, `bstep`, `estep`, `cp6`, `cstep`, `round_ok`
+  * `tw_nat`, `G.agree`, `al_ok`, `bstep`, `estep`, `cp6`, `ccore`, `cstep`, `round_ok`, `round4_ok`
 -/
 
 import Rv64mc.Proof.Layout.TablesT.Head
@@ -207,23 +207,24 @@ theorem cp6 {B : Word} {X Y : MachineState} {A0 A8 A16 A24 A32 A40 D0 D8 D16 D24
   · unfold chain6
     rw [get_ne (by omega), get_ne (by omega), get_ne (by omega), get_ne (by omega), MachineState.getMem_setMem_eq]
 
-/-- **The copy of the `Flushes` at `d` into the `Table` `k`**, whose `Vec<E>` is in place: `G` with one more frame
-    `Table`. -/
-theorem cstep {m M3 M4 : MachineState} {top ret B d A0 A8 A16 A24 A32 A40 D8 D16 D24 D32 D40 : Word}
+/-- **The copy of the `Flushes` at `d` into the frame `Table` at `T`**, whose `Vec<E>` is in place and which overlaps
+    none of the `k` built: `G` kept, the `Table` at `T`. -/
+theorem ccore {m M3 M4 : MachineState} {top ret B d T A0 A8 A16 A24 A32 A40 D8 D16 D24 D32 D40 : Word}
     {regs : Reg → Word} {k : Nat}
     (hW : Windows env top m) (hlim : env.stackLimit.toNat + 928 ≤ top.toNat) (h16 : top.toNat % 16 = 0)
-    (hk : k < 4) (h : G env top ret regs m B k M4) (hV : VecT env M4 (top + tw k) 16) (hF : FB env B M3 d)
+    (hk : k ≤ 4) (h : G env top ret regs m B k M4) (hV : VecT env M4 T 16) (hF : FB env B M3 d)
     (hn : (env.next M3).toNat ≤ (env.next M4).toNat) (hY : (env.next M3).toNat ≤ env.heapEnd.toNat)
     (hXY : ∀ x : Word, x.toNat < (env.next M3).toNat → M4.getMem x = M3.getMem x)
-    (hA : top + tw k + 24#64 = A0)
+    (hA : T + 24#64 = A0) (hT : top.toNat ≤ T.toNat + 928 ∧ T.toNat + 112 ≤ top.toNat) (hT8 : T.toNat % 8 = 0)
+    (hap : ∀ x : Word, T.toNat ≤ x.toNat → x.toNat < T.toNat + 72 → ¬ Prot top k x)
     (a8 : A0 + 8#64 = A8) (a16 : A0 + 16#64 = A16) (a24 : A0 + 24#64 = A24) (a32 : A0 + 32#64 = A32)
     (a40 : A0 + 40#64 = A40) (d8 : d + 8#64 = D8) (d16 : d + 16#64 = D16) (d24 : d + 24#64 = D24)
     (d32 : d + 32#64 = D32) (d40 : d + 40#64 = D40) :
-    G env top ret regs m B (k + 1) (chain6 M4 M3 A0 A8 A16 A24 A32 A40 d D8 D16 D24 D32 D40) := by
+    G env top ret regs m B k (chain6 M4 M3 A0 A8 A16 A24 A32 A40 d D8 D16 D24 D32 D40) ∧
+      TB env B (chain6 M4 M3 A0 A8 A16 A24 A32 A40 d D8 D16 D24 D32 D40) T := by
   have hlay := env.layout
   have htl := hW.top_le
-  have hT := tw_nat (top := top) hk (by omega)
-  have eA : A0.toNat = top.toNat - (400 - 72 * k) + 24 := by rw [← hA, toNat_add_ofNat (by omega), hT]
+  have eA : A0.toNat = T.toNat + 24 := by rw [← hA, toNat_add_ofNat (by omega)]
   obtain ⟨hFB, hn', hlow⟩ := cp6 hF hn hY hXY (A0 := A0) (.inr ⟨by omega, by omega⟩) (by omega) (by omega)
     a8 a16 a24 a32 a40 d8 d16 d24 d32 d40
   subst a8 a16 a24 a32 a40
@@ -249,17 +250,35 @@ theorem cstep {m M3 M4 : MachineState} {top ret B d A0 A8 A16 A24 A32 A40 D8 D16
     hlim (by omega) (by omega)
   obtain ⟨M6, -⟩ := M5.slot (K := 40) (F := 928) (a := A0 + 24#64) (v := M3.getMem D24) Runtime.SavedT.slots_le
     hlim (by omega) (by omega)
-  have hG := h.agree hW hlim h16 (by omega) M6 (congrArg BitVec.toNat hn').ge fun x hx' => kf x (by
-    rcases hx' with hx' | hx'
-    · unfold Prot at hx'; omega
-    · have := h.1.1.2.1; omega)
+  refine ⟨h.agree hW hlim h16 hk M6 (congrArg BitVec.toNat hn').ge fun x hx' => kf x ?_,
+    vkeep hV (.inr ⟨by omega, by omega⟩) hT8 (congrArg BitVec.toNat hn').ge fun b l1 l2 => kf b (.inl (by omega)),
+    by rw [hA]; exact hFB⟩
+  rcases hx' with hx' | hx'
+  · by_contra hc
+    exact hap x (by omega) (by omega) hx'
+  · have := h.1.1.2.1; omega
+
+/-- **The copy of the `Flushes` at `d` into the `Table` `k`**, whose `Vec<E>` is in place: `G` with one more frame
+    `Table`. -/
+theorem cstep {m M3 M4 : MachineState} {top ret B d A0 A8 A16 A24 A32 A40 D8 D16 D24 D32 D40 : Word}
+    {regs : Reg → Word} {k : Nat}
+    (hW : Windows env top m) (hlim : env.stackLimit.toNat + 928 ≤ top.toNat) (h16 : top.toNat % 16 = 0)
+    (hk : k < 4) (h : G env top ret regs m B k M4) (hV : VecT env M4 (top + tw k) 16) (hF : FB env B M3 d)
+    (hn : (env.next M3).toNat ≤ (env.next M4).toNat) (hY : (env.next M3).toNat ≤ env.heapEnd.toNat)
+    (hXY : ∀ x : Word, x.toNat < (env.next M3).toNat → M4.getMem x = M3.getMem x)
+    (hA : top + tw k + 24#64 = A0)
+    (a8 : A0 + 8#64 = A8) (a16 : A0 + 16#64 = A16) (a24 : A0 + 24#64 = A24) (a32 : A0 + 32#64 = A32)
+    (a40 : A0 + 40#64 = A40) (d8 : d + 8#64 = D8) (d16 : d + 16#64 = D16) (d24 : d + 24#64 = D24)
+    (d32 : d + 32#64 = D32) (d40 : d + 40#64 = D40) :
+    G env top ret regs m B (k + 1) (chain6 M4 M3 A0 A8 A16 A24 A32 A40 d D8 D16 D24 D32 D40) := by
+  have htl := hW.top_le
+  have hT := tw_nat (top := top) hk (by omega)
+  obtain ⟨hG, hTB⟩ := ccore hW hlim h16 (by omega) h hV hF hn hY hXY hA ⟨by omega, by omega⟩ (by omega)
+    (fun x l1 l2 hp => by unfold Prot at hp; omega) a8 a16 a24 a32 a40 d8 d16 d24 d32 d40
   refine ⟨hG.1, hG.2.1, hG.2.2.1, hG.2.2.2.1, hG.2.2.2.2.1, fun j hj => ?_⟩
   rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | hj
   · exact hG.2.2.2.2.2 j hj
-  · subst hj
-    refine ⟨vkeep hV (.inr ⟨by omega, by omega⟩) (by omega) (congrArg BitVec.toNat hn').ge
-      fun b l1 l2 => kf b (.inl (by omega)), ?_⟩
-    rw [hA]; exact hFB
+  · subst hj; exact hTB
 
 /-- **A round for the `Table` `k < 4`**: a builder into `top - 648`, `from_elem` into the `Table`'s `Vec<E>`, the copy
     of the `Flushes` into it. -/
@@ -288,5 +307,37 @@ theorem round_ok {m M M3 M4 : MachineState} {top ret B A0 A8 A16 A24 A32 A40 D8 
     ⟨by omega, by omega⟩ (by omega) fun x hx => ⟨fun hp => by unfold InRange at hx; unfold Prot at hp; omega,
       fun hi => by unfold InRange at hx hi; omega⟩
   exact cstep hW hlim h16 hk G4 V4 F3 f4.1 G3.1.1.2.1 A4 hA a8 a16 a24 a32 a40 d8 d16 d24 d32 d40
+
+/-- **The last round**: `flushes_jump` into `top - 112`, `from_elem` into the `Table` at `top - 648` (where the
+    builders returned before), the copy of the `Flushes` into it. -/
+theorem round4_ok {m M M3 M4 : MachineState} {top ret B A0 A8 A16 A24 A32 A40 D8 D16 D24 D32 D40 : Word}
+    {regs R3 R3' R4 R4' : Reg → Word}
+    (hW : Windows env top m) (hlim : env.stackLimit.toNat + 928 ≤ top.toNat) (h16 : top.toNat % 16 = 0)
+    (h : G env top ret regs m B 4 M)
+    (f3 : env.Frame (top + 18446744073709550688#64) (fun b => InRange (R3 .x10) 48 b) M M3)
+    (r3 : R3 .x10 = top + 18446744073709551504#64) (c3 : M3.code = M.code) (s3 : env.Static M3)
+    (p3 : BPost env R3 M R3' M3)
+    (f4 : env.Frame (top + 18446744073709550688#64) (SretVecOut R4 M3) M3 M4)
+    (r4 : R4 .x10 = top + 18446744073709550968#64)
+    (c4 : M4.code = M3.code) (s4 : env.Static M4) (p4 : EPost env R4 M3 R4' M4)
+    (hA : top + 18446744073709550968#64 + 24#64 = A0)
+    (a8 : A0 + 8#64 = A8) (a16 : A0 + 16#64 = A16) (a24 : A0 + 24#64 = A24) (a32 : A0 + 32#64 = A32)
+    (a40 : A0 + 40#64 = A40) (d8 : top + 18446744073709551504#64 + 8#64 = D8)
+    (d16 : top + 18446744073709551504#64 + 16#64 = D16) (d24 : top + 18446744073709551504#64 + 24#64 = D24)
+    (d32 : top + 18446744073709551504#64 + 32#64 = D32) (d40 : top + 18446744073709551504#64 + 40#64 = D40) :
+    G env top ret regs m B 4
+        (chain6 M4 M3 A0 A8 A16 A24 A32 A40 (top + 18446744073709551504#64) D8 D16 D24 D32 D40) ∧
+      TB env B (chain6 M4 M3 A0 A8 A16 A24 A32 A40 (top + 18446744073709551504#64) D8 D16 D24 D32 D40)
+        (top + 18446744073709550968#64) := by
+  have htl := hW.top_le
+  have q648 := top_sub (top := top) (c := 18446744073709550968#64) (k := 648) rfl (by omega)
+  have q112 := top_sub (top := top) (c := 18446744073709551504#64) (k := 112) rfl (by omega)
+  obtain ⟨G3, F3⟩ := bstep hW hlim h16 (le_refl _) h f3 r3 c3 s3 p3 ⟨by omega, by omega⟩ fun x hx hp => by
+    unfold InRange at hx; unfold Prot at hp; omega
+  obtain ⟨G4, F4, V4, A4⟩ := estep hW hlim h16 (le_refl _) G3 F3 f4 r4 c4 s4 p4 ⟨by omega, by omega⟩
+    ⟨by omega, by omega⟩ (by omega) fun x hx => ⟨fun hp => by unfold InRange at hx; unfold Prot at hp; omega,
+      fun hi => by unfold InRange at hx hi; omega⟩
+  exact ccore hW hlim h16 (le_refl _) G4 V4 F3 f4.1 G3.1.1.2.1 A4 hA ⟨by omega, by omega⟩ (by omega)
+    (fun x l1 l2 hp => by unfold Prot at hp; omega) a8 a16 a24 a32 a40 d8 d16 d24 d32 d40
 
 end Rv64mc.Proof.Layout.TablesT
