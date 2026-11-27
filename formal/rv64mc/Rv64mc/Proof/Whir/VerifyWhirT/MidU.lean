@@ -109,7 +109,9 @@ theorem kg_len {env : Env} {ret top : Word} {regs : Reg → Word} {m M : Machine
       vecLen (M.setMem (top + 18446744073709551336#64) (vecLen M (top + 18446744073709551320#64) + 1#64))
         (top + 18446744073709551320#64) = vecLen M (top + 18446744073709551320#64) + 1#64 ∧
       vecCap (M.setMem (top + 18446744073709551336#64) (vecLen M (top + 18446744073709551320#64) + 1#64))
-        (top + 18446744073709551320#64) = vecCap M (top + 18446744073709551320#64) := by
+        (top + 18446744073709551320#64) = vecCap M (top + 18446744073709551320#64) ∧
+      vecPtr (M.setMem (top + 18446744073709551336#64) (vecLen M (top + 18446744073709551320#64) + 1#64))
+        (top + 18446744073709551320#64) = vecPtr M (top + 18446744073709551320#64) := by
   have hlay := env.layout
   have hnM := hK.1.1.1.2.1
   have hn0 := hK.1.1.1.1
@@ -148,7 +150,7 @@ theorem kg_len {env : Env} {ret top : Word} {regs : Reg → Word} {m M : Machine
     ⟨gluedT_push gT hlt (by rw [← cX, ← cM, eC]) (by rw [BitVec.add_assoc]; exact kf _ (by decide) (by decide))
       (by rw [eL, hl, BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega) (by rw [n1])
       (fun b h1 h2 => kh b (by omega))
-      (gElem_keep hnew (by rw [n1]) fun b h1 h2 => kh b (by omega)), ?_, ?_⟩, eL, eC⟩
+      (gElem_keep hnew (by rw [n1]) fun b h1 h2 => kh b (by omega)), ?_, ?_⟩, eL, eC, by rw [pX, g8, ← pM]⟩
   · unfold FreshV at gF ⊢; rw [eC, pX, g8, ← pM]; exact gF
   · unfold ApartV at ag ⊢
     rw [cXa, pXa, kf _ (by decide) (by decide), kf _ (by decide) (by decide), ← cMa, ← pMa, eC, pX, g8, ← pM]
@@ -188,7 +190,8 @@ theorem push1_mem {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : Ma
         (top + 18446744073709551336#64) (vecLen M (top + 18446744073709551320#64) + 1#64)) :
     KM env ret top regs m lv X ∧ GM env top m X ∧
       vecLen X (top + 18446744073709551320#64) = vecLen M (top + 18446744073709551320#64) + 1#64 ∧
-      vecCap X (top + 18446744073709551320#64) = vecCap M (top + 18446744073709551320#64) := by
+      vecCap X (top + 18446744073709551320#64) = vecCap M (top + 18446744073709551320#64) ∧
+      vecPtr X (top + 18446744073709551320#64) = vecPtr M (top + 18446744073709551320#64) := by
   have hlay := env.layout
   obtain ⟨b1, b2, b3, b4, b5⟩ := gm_buf hG hlt
   obtain ⟨-, -, -, pM, -⟩ := Runtime.SavedT.hdr_at top 18446744073709551320#64 M
@@ -238,7 +241,7 @@ theorem push1_mem {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : Ma
   refine (fun L => ?_) (kg_len S6.1 S6.2.1 hO0 hlim (by rw [l6, c6]; exact hlt) ?_)
   · rw [l6] at L
     subst hX
-    exact ⟨L.1, L.2.1, by rw [L.2.2.1], by rw [L.2.2.2, c6]⟩
+    exact ⟨L.1, L.2.1, by rw [L.2.2.1], by rw [L.2.2.2.1, c6], by rw [L.2.2.2.2, p6]⟩
   rw [p6, l6, ← hg']
   refine gelem_ood (a := M.getMem (top + 18446744073709550992#64)) (l := M.getMem (top + 18446744073709551000#64))
     (.inl ⟨by omega, by omega⟩) (by omega) ?_ ?_ ?_ ?_
@@ -283,11 +286,12 @@ theorem el_win {env : Env} {top : Word} {m M : MachineState} (hG : GM env top m 
   exact ⟨hw.inWindow hW, by omega⟩
 
 /-- **After the first push** (step 555): the stack pointer, `glued`'s length `x25`, one more than `x9`, its
-    capacity `x26`, `KM`, `GM`. -/
+    capacity `x26` and pointer `x20`, `KM`, `GM`. -/
 def KB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (lv : Nat) (R : Reg → Word)
     (X : MachineState) : Prop :=
   R .x2 = top + 18446744073709550912#64 ∧ R .x25 = vecLen X (top + 18446744073709551320#64) ∧
     R .x25 = R .x9 + 1#64 ∧ R .x26 = vecCap X (top + 18446744073709551320#64) ∧
+    R .x20 = vecPtr X (top + 18446744073709551320#64) ∧
     KM env ret top regs m lv X ∧ GM env top m X
 
 set_option rv_sym.heap true in
@@ -345,13 +349,15 @@ theorem p1_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   have e992 : (top + 18446744073709550992#64).toNat = top.toNat - 624 := by tn
   have e1000 : (top + 18446744073709551000#64).toNat = top.toNat - 616 := by tn
   have hg0 : g.toNat < env.stackLimit.toNat := by omega
-  obtain ⟨K1, G1, l1, c1⟩ := push1_mem hK hG hO0 hlim hlt hg
+  obtain ⟨K1, G1, l1, c1, p1⟩ := push1_mem hK hG hO0 hlim hlt hg
     (by rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by have := hb 8#64 (by decide); omega)),
       MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))])
     (by rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by have := hb 16#64 (by decide); omega)),
       MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by have := hb 8#64 (by decide); omega)),
       MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))])
     hXe.symm
-  exact hok _ _ ⟨rfl, l1.symm, rfl, by rw [c1]; exact h26, K1, G1⟩
+  obtain ⟨-, -, -, pM, -⟩ := Runtime.SavedT.hdr_at top 18446744073709551320#64 M
+  simp only [BitVec.reduceAdd] at pM
+  exact hok _ _ ⟨rfl, l1.symm, rfl, by rw [c1]; exact h26, by rw [p1, pM]; rfl, K1, G1⟩
 
 end Rv64mc.Proof.Whir.VerifyWhirT
