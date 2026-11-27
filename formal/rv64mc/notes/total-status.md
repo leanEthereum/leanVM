@@ -280,7 +280,7 @@ Gaps a total contract here leaves, for a later proof that needs more than it giv
 | 6 | 173 | `<alloc::vec::Vec<usize>>::reserve @verifier` | 10 | C | yes | Proof/Runtime/ReserveT | AllocT.reserveUsize | env |
 | 6 | 178 | `<alloc::vec::Vec<verifier::layout::BusBlock>>::reserve @verifier` | 10 | C | yes | Proof/Runtime/ReserveT | AllocT.reserveBusBlock | env |
 | 6 | 200 | `<verifier::layout::Flushes>::pair` | 54 | D | yes | Proof/Layout/PairT; PairFormT (over a `Flushes` of `Form`s, `FlushesFormT`, kept, from `PairT`'s) | FlushesT.pair; FlushesT6e.pairForm | env |
-| 6 | 218 | `verifier::bytecode::group_by_word` | 193 | D | no | - | - | - |
+| 6 | 218 | `verifier::bytecode::group_by_word` | 193 | D | yes | Proof/Bytecode/GroupByWordT (safety: the result `MembersReprT.MembersVecT`, a `Vec<(K, Vec<u16>)>` each of whose groups is `ElemT`, its buffer fresh unless empty; parts in GroupByWordPartsT, GroupByWordGrpT) | BytecodeT7e.groupByWord | env |
 | 7 | 36 | `verifier::keccak::linear_transpose::<verifier::field::E> @verifier` | 196 | A | yes | Proof/Keccak/LinearTransposeT | KeccakT.linearTranspose | env; KECCAK_PI, KECCAK_RHO, magic word tables (InData), KECCAK_RHO as u32s (RhoAt) |
 | 7 | 51 | `<verifier::transcript::Transcript>::grind_check` | 42 | A | yes | Proof/Transcript/GrindCheckT (safety, `TranscriptAtT` kept) | TranscriptT3.grindCheck | keccak tables (InData) |
 | 7 | 58 | `<verifier::field::E as alloc::vec::spec_from_elem::SpecFromElem>::f...` | 72 | C | yes | Proof/Runtime/FromElemT | VecT2.fromElemE | env |
