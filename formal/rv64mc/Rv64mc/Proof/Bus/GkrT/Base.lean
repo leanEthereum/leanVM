@@ -15,11 +15,15 @@
 
   ## Main definitions
 
-  * `Out`, `PreT`, `PostT`, `specT`, `Ctx`, `Mem`, `BaseM`, `VecOk`, `ResOk`
+  * `Out`, `PreT`, `PostT`, `specT`, `Ctx`, `Mem`, `BaseM`, `VecOk`, `ResOk`, `FKeep`, `FKeepP`, `HKeep`, `BQ`
 
   ## Main results
 
-  * `base_call`, `base_none`, `base_slot`, `base_fresh`, `base_res`, `fr_apart`, `vecOk_of`, `vecT_of`
+  * `base_call`, `base_post`, `base_frame`, `base_none`, `base_slot`, `base_fresh`, `base_res`, `fr_apart`,
+    `vecOk_of`, `vecT_of`
+  * `fkeep_of`, `fkeepP_of`, `hkeep_of`: what a call keeps of the frame and of the function's heap
+  * `bs_slot`, `bq_slot`, `bq_fresh`, `bq_fresh0`, `rd_qf`, `rd_fq`, `rd_q0`, `rd_0q`, `next_slot`, `next_q`: stores
+    and reads with literal offsets, side conditions by `decide` (macros `rdf`, `rdq`, `nxf`, `nxq`)
 -/
 
 import Rv64mc.Proof.Transcript.SumcheckT
@@ -320,7 +324,8 @@ theorem base_post {out' : Word → Prop} (hB : BaseM env ret top regs m M)
 
 /-- `NextScalar.Out`'s words from the frame's stack pointer with a slot of `n` bytes at `sp + k`: the slot, the
     sponge, the stream offset. -/
-theorem ns_out {r : Reg → Word} {M' : MachineState} {k n : Nat} {a : Word} (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+theorem ns_out {r : Reg → Word} {M' : MachineState} {k n : Nat} {a : Word}
+    (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
     (h10 : (r .x10).toNat = top.toNat - 416 + k) (hk : k + n + 104 ≤ 416) (h11 : r .x11 = regs .x12)
     (h : NextScalar.Out n r M' a) :
     (top.toNat - 416 ≤ a.toNat ∧ a.toNat + 104 < top.toNat) ∨ InRange (regs .x12) Layouts.Sponge.byteSize a ∨
@@ -433,18 +438,6 @@ theorem next_set {X : MachineState} {a v : Word}
 /-- A read at another address than a store's. -/
 theorem rd_set {X : MachineState} {a b v : Word} (h : a.toNat ≠ b.toNat) : (X.setMem b v).getMem a = X.getMem a :=
   MachineState.getMem_setMem_ne (Tactic.ne_of_toNat h)
-
-/-- `base_slot`, backwards. -/
-theorem bslot {a v : Word} (hO : OwnedT env m top (regs .x12)) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
-    (hlo : top.toNat - 416 ≤ a.toNat) (hhi : a.toNat + 112 ≤ top.toNat) (hB : BaseM env ret top regs m M) :
-    BaseM env ret top regs m (M.setMem a v) :=
-  (base_slot hO hB hlim hlo hhi).1
-
-/-- `base_fresh`, backwards. -/
-theorem bfresh {a v : Word} (hO : OwnedT env m top (regs .x12)) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
-    (hlo : (env.next m).toNat ≤ a.toNat) (hhi : a.toNat + 8 ≤ (env.next M).toNat)
-    (hB : BaseM env ret top regs m M) : BaseM env ret top regs m (M.setMem a v) :=
-  (base_fresh hO hB hlim hlo hhi).1
 
 /-- **A vector's header words' facts**: the buffer `BufT` of `c` elements of 16 bytes at `q`, the length `l` at most
     the capacity, fewer than `2^63` bytes. -/

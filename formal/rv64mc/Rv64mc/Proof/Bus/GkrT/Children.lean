@@ -13,7 +13,7 @@
 
   ## Main results
 
-  * `c1_ok`, `ch_loop`
+  * `rd_qq`, `ChOk.keep`, `chOk_push`, `c1_ok`, `ch_push`, `ch_loop`
 -/
 
 import Rv64mc.Proof.Bus.GkrT.Shunt
@@ -33,13 +33,6 @@ local macro "tn" : tactic => `(tactic| (rw [BitVec.toNat_add, BitVec.toNat_ofNat
 set_option hygiene false in
 /-- `BaseM` across a chain of stores into the frame below the slots. -/
 local macro "bmf" : tactic => `(tactic| repeat (refine bs_slot hC.tO hlim (by decide) (by decide) ?_))
-
-set_option hygiene false in
-/-- `BQ` across a chain of stores into the frame below the slots or into the block. -/
-local macro "bmq" : tactic => `(tactic| repeat (first
-  | refine bq_slot hC.tO hlim (by decide) (by decide) ?_
-  | refine bq_fresh hC.tO hlim _ (by decide) ?_
-  | refine bq_fresh0 hC.tO hlim (by decide) ?_))
 
 /-- What the layer's parts keep after `sumcheck`: `BaseM`, the allocation bound at `sp + 0x30`, the step at
     `sp + 0x68`, the challenges `(sp + 0x60, x21, x25)` a vector's words. -/
@@ -267,7 +260,8 @@ theorem ch_push (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
   have hs00 := b1.1.2.2.1
   have hnM := b1.1.1.2.1
   have hlay := env.layout
-  have hQa : 268435456 ≤ (R0 .x24).toNat := by have := hW.next_ge; have := hI.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1; omega
+  have hQa : 268435456 ≤ (R0 .x24).toNat := by
+    have := hW.next_ge; have := hI.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1; omega
   have hQb : (R0 .x24).toNat + 96 ≤ env.heapEnd.toNat := by
     have := hI.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1; have := hI.2.2.2.2.2.2.2.2.2.2.1.1.1.1.2.1; omega
   have hQc : (R0 .x24).toNat % 8 = 0 := hI.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2

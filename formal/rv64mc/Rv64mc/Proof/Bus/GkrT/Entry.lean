@@ -7,11 +7,11 @@
 
   ## Main definitions
 
-  * `SlOk`, `HInv`, `NsPre`
+  * `SlOk`, `HInv`, `NsPre`, `NsPost`, `Vals6`, `EInv`
 
   ## Main results
 
-  * `frs`, `ns_sealed`, `ent_ok`
+  * `frs`, `ns_sealed`, `vals6`, `slOk_empty`, `ent_ok`
 -/
 
 import Rv64mc.Proof.Bus.GkrT.Fin
@@ -32,8 +32,8 @@ open Rv64mc.Gen.Verifier.Bus.VerifyGkrGrandProducts (Link tmpl)
 def SlOk (env : Env) (M : MachineState) (q l : Word) : Prop := ∃ c, VecOk env M c q l
 
 /-- The layer loop's head (instruction 81), `layer` left: the stack pointer, the result `x8`, `layer` in `x9`, the
-    transcript `x18`, the niche `-1` in `x19`, the constant `2` in `x22`; `BaseM`; the allocation bound at `sp + 0x30`; the values
-    `(x24, x23)` and the point `(x25, x20)` slices. -/
+    transcript `x18`, the niche `-1` in `x19`, the constant `2` in `x22`; `BaseM`; the allocation bound at
+    `sp + 0x30`; the values `(x24, x23)` and the point `(x25, x20)` slices. -/
 def HInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (layer : Word) (R : Reg → Word)
     (M : MachineState) : Prop :=
   R .x2 = top + 18446744073709551200#64 ∧ R .x8 = regs .x10 ∧ R .x9 = layer ∧ R .x18 = regs .x12 ∧
@@ -98,7 +98,8 @@ theorem ns_sealed {p : Lprog (Op Reg) Reg} {j needS : Nat} (hns : Transcript.Nex
     unfold NsPost
     unfold Transcript.NextScalarT.PostT Transcript.NextSafeT.PostT at hP
     rw [e11] at hP
-    exact base_post hB hlim hf hc hst (fun a h => ns_out (k := 136) hlim (by rw [e10]; tn) (by simp [Layouts.ResultE.byteSize]) e11 h) hP.1.1
+    exact base_post hB hlim hf hc hst (fun a h => ns_out (k := 136) hlim (by rw [e10]; tn)
+      (by simp [Layouts.ResultE.byteSize]) e11 h) hP.1.1
 
 /-- The six stores of `[shared, shared, count]` into the block at `q`. -/
 abbrev Vals6 (M : MachineState) (q v0 v1 v2 v3 v4 v5 : Word) : MachineState :=
@@ -187,7 +188,8 @@ theorem ent_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     have hge0 := hW.next_ge
     simp only [BitVec.toNat_ofNat] at hret3_18
     obtain ⟨b, hv⟩ := vals6 hC.tO b3 hlim (q := r3 .x10) (by omega) (by omega) hret3_17 (by omega) _ _ _ _ _ _
-    exact okr_ok env p i L hp hstk (by omega) hW hC hfin _ _ ⟨rfl, rfl, b, ⟨.inl rfl, Nat.le_refl _, show (0#64).toNat * 16 < 2 ^ 63 by decide⟩, hv⟩
+    exact okr_ok env p i L hp hstk (by omega) hW hC hfin _ _ ⟨rfl, rfl, b,
+      ⟨.inl rfl, Nat.le_refl _, show (0#64).toNat * 16 < 2 ^ 63 by decide⟩, hv⟩
   · unfold NsPost at hret2_16
     obtain ⟨b3, -⟩ := base_none hret2_16 hlim hret3_14 hret3_19 hret3_15 keep3_1
     have hn2 := hret2_16.1.1.1

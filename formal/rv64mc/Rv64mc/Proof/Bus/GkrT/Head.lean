@@ -13,7 +13,7 @@
 
   ## Main results
 
-  * `gc_sealed`, `smp_sealed`, `fi_sealed`, `sc_sealed`, `srcT_of`, `hd_ok`
+  * `tr_out`, `gc_sealed`, `smp_sealed`, `sret_out`, `sret_in`, `fi_sealed`, `sc_sealed`, `srcT_of`, `hd_ok`
 -/
 
 import Rv64mc.Proof.Bus.GkrT.Entry
@@ -127,11 +127,13 @@ theorem sret_in {r : Reg → Word} {M' : MachineState} {k : Nat} {a : Word}
   r .x2 = top + 18446744073709551200#64 ∧ r .x10 = top + 18446744073709551312#64 ∧
     Runtime.FromIterOptT.SrcT env (r .x11) (r .x12) ∧ BaseM env ret top regs m M'
 
-/-- After `spec_from_iter_nested`, sealed: `BaseM`, the frame but the slot kept, the equalities' buffer (`sp + 0x78`, length at `sp + 0x80`)
+/-- After `spec_from_iter_nested`, sealed: `BaseM`, the frame but the slot kept, the equalities' buffer (`sp + 0x78`,
+    length at `sp + 0x80`)
     empty or in the windows and aligned, as `sumcheck` asks. -/
 @[irreducible] def FiPost (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (_r : Reg → Word)
     (M' : MachineState) (_r' : Reg → Word) (m' : MachineState) : Prop :=
-  BaseM env ret top regs m m' ∧ FKeep top (top.toNat - 304) (top.toNat - 280) M' m' ∧ (m'.getMem (top + 18446744073709551328#64) = 0#64 ∨
+  BaseM env ret top regs m m' ∧ FKeep top (top.toNat - 304) (top.toNat - 280) M' m' ∧
+    (m'.getMem (top + 18446744073709551328#64) = 0#64 ∨
     inWindow (m'.getMem (top + 18446744073709551320#64)) (24 * (m'.getMem (top + 18446744073709551328#64)).toNat)
       = true ∧ (m'.getMem (top + 18446744073709551320#64)).toNat % 8 = 0)
 
@@ -207,10 +209,12 @@ theorem fi_sealed {p : Lprog (Op Reg) Reg} {j needF : Nat}
     (r .x16 = 0#64 ∨ inWindow (r .x15) (24 * (r .x16).toNat) = true ∧ (r .x15).toNat % 8 = 0) ∧
     BaseM env ret top regs m M'
 
-/-- After `sumcheck`, sealed: `BaseM`, the frame but the result kept, and unless `Err` the challenges at `sp + 0x88` a vector's words. -/
+/-- After `sumcheck`, sealed: `BaseM`, the frame but the result kept, and unless `Err` the challenges at `sp + 0x88` a
+    vector's words. -/
 @[irreducible] def ScPost (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (_r : Reg → Word)
     (M' : MachineState) (_r' : Reg → Word) (m' : MachineState) : Prop :=
-  BaseM env ret top regs m m' ∧ FKeep top (top.toNat - 280) (top.toNat - 240) M' m' ∧ (m'.getMem (top + 18446744073709551336#64) ≠ 18446744073709551615#64 →
+  BaseM env ret top regs m m' ∧ FKeep top (top.toNat - 280) (top.toNat - 240) M' m' ∧
+    (m'.getMem (top + 18446744073709551336#64) ≠ 18446744073709551615#64 →
     VecOk env m' (m'.getMem (top + 18446744073709551336#64)) (m'.getMem (top + 18446744073709551344#64))
       (m'.getMem (top + 18446744073709551352#64)))
 
@@ -326,7 +330,8 @@ theorem hd_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     exact err_ok env p i L hp hstk (by omega) hW h16 hC hfin 840 (by omega) _ _ ⟨rfl, rfl, hret1_16.1⟩
   · unfold TrPost at hret1_16; unfold GcPre; exact ⟨rfl, rfl, hret1_16.1⟩
   · obtain ⟨c, hb, hl, -⟩ := hX.down.2.2.1
-    have n1 := Tactic.next_setMem (env := env) (N := M) (a := top + 18446744073709551304#64) (v := 2#64 - (layer &&& 1#64))
+    have n1 := Tactic.next_setMem (env := env) (N := M) (a := top + 18446744073709551304#64)
+      (v := 2#64 - (layer &&& 1#64))
       (Tactic.next_ne_of_stack (by rw [e68]; omega))
     have n2 := Tactic.next_setMem (env := env) (N := m2) (a := top + 18446744073709551280#64) (v := r2 .x10)
       (Tactic.next_ne_of_stack (by rw [e50]; omega))
@@ -336,7 +341,8 @@ theorem hd_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     rw [n1] at g1
     refine Multilinear.OwnSliceT.OwnSlice.of_bufT (hb.mono ?_) hl ?_ <;> rw [n2] <;> omega
   · unfold TrPost at hret2_16
-    have n1 := Tactic.next_setMem (env := env) (N := M) (a := top + 18446744073709551304#64) (v := 2#64 - (layer &&& 1#64))
+    have n1 := Tactic.next_setMem (env := env) (N := M) (a := top + 18446744073709551304#64)
+      (v := 2#64 - (layer &&& 1#64))
       (Tactic.next_ne_of_stack (by rw [e68]; omega))
     have n2 := Tactic.next_setMem (env := env) (N := m2) (a := top + 18446744073709551280#64) (v := r2 .x10)
       (Tactic.next_ne_of_stack (by rw [e50]; omega))

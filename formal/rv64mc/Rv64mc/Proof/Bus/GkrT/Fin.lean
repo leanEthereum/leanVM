@@ -3,15 +3,16 @@
 
   The epilogue of `verify_gkr_grand_products` (instruction 39) and the stores into the result before it: `fin_ok`
   from `FInv` (`BaseM` and the result's `ResOk`), `err3` (an `Err`'s three words stored, `ResOk` vacuous) and `ok8`
-  (the eight words of `Ok((count, point, values))`, both vectors from their header words' `VecOk`).
+  (the eight words of `Ok((count, point, values))`, both vectors from their header words' `VecOk`); `err_ok` runs
+  each error path's stores (`XInv`), `okr_ok` the `Ok`'s (`OInv`).
 
   ## Main definitions
 
-  * `FInv`
+  * `FInv`, `Ok8`, `XInv`, `OInv`
 
   ## Main results
 
-  * `fin_ok`, `err3`, `ok8`
+  * `fin_ok`, `err3`, `ok8`, `err_ok`, `okr_ok`
 -/
 
 import Rv64mc.Proof.Bus.GkrT.Base

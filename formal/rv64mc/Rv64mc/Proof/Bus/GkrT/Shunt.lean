@@ -8,11 +8,11 @@
 
   ## Main definitions
 
-  * `SsPre`, `SsPost`
+  * `SsPre`, `SsOut`, `SsPost`
 
   ## Main results
 
-  * `ss_sealed`
+  * `ss_sealed`, `fk_ss`, `kp_above`
 -/
 
 import Rv64mc.Proof.Bus.GkrT.Head
@@ -43,7 +43,8 @@ variable {env : Env} {ret top : Word} {regs : Reg → Word} {m M : MachineState}
 def SsOut (top S H : Word) (x : Nat) : Prop :=
   (S.toNat ≤ x ∧ x < S.toNat + 24) ∨ x = H.toNat + 16 ∨ (top.toNat - 168 ≤ x ∧ x < top.toNat - 152)
 
-/-- After the shunt's `next`, sealed: `BaseM`, the frame kept but `SsOut`, the function's heap kept, `ShuntScalarsT.Adv` with the vector's
+/-- After the shunt's `next`, sealed: `BaseM`, the frame kept but `SsOut`, the function's heap kept,
+    `ShuntScalarsT.Adv` with the vector's
     words `VecOk`. -/
 @[irreducible] def SsPost (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (S H : Word)
     (_r : Reg → Word) (M' : MachineState) (_r' : Reg → Word) (m' : MachineState) : Prop :=
