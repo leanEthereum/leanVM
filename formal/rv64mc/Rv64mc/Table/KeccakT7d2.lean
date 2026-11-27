@@ -4,8 +4,8 @@
   The Keccak verifier's total contracts of wave 7, track T4, batch 2, at the image (`liftProg Gen.fns`):
   `keccak::verify_layer`'s total theorem at its index, with the generated link, the stack `Gen.Needs` gives (its
   bound over each callee's by `decide`), and its callees' total theorems. The static `eq_factors` of its second
-  `sumcheck` is `TranscriptT7b.eqFactorsStatic`'s. Left as hypotheses: environment facts only (the round constants
-  `KECCAK_RC` at `verify_layer`'s link, `DataRef.InData`, and its callees').
+  `sumcheck` is `TranscriptT7b.eqFactorsStatic`'s. Left as hypotheses: environment facts only (`DataRef.InData` and its
+  callees'); the round constants `verify_layer` reads at its own link are `keccak tables`' first table (`hrc`).
 
   ## Main results
 
@@ -42,7 +42,6 @@ include hnext hend
 
 /-- **`keccak::verify_layer` at the image** (function 138). -/
 theorem verifyLayer (hd : FieldT.ClmulTable env) (hk : HashT.KeccakTables env)
-    (hrc : VerifyLayerT.RcTab env Verifier.Keccak.VerifyLayer.link)
     (hpr : Field.ESumProjectT.Tab env Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.link)
     (hdiv : DataRef.InData env [(Verifier.Field.Scaled.New.link.d_c8_a4f5b9af,
       Verifier.Field.Scaled.New.d_c8_a4f5b9af_words)])
@@ -61,6 +60,16 @@ theorem verifyLayer (hd : FieldT.ClmulTable env) (hk : HashT.KeccakTables env)
     (hmagic : DataRef.InData env [(Verifier.Keccak.LinearTransposeE.link.d_c8_e5d50e4a,
       Verifier.Keccak.LinearTransposeE.d_c8_e5d50e4a_words)]) :
     VerifyLayerT.specT env (liftProg fns) Idx.Verifier.Keccak.VerifyLayer Needs.Verifier.Keccak.VerifyLayer :=
+  have hrc : VerifyLayerT.RcTab env Verifier.Keccak.VerifyLayer.link := by
+    intro t ht k hk'
+    rw [List.mem_singleton] at ht
+    subst ht
+    have e1 : Verifier.Keccak.VerifyLayer.link.d_c192_f8e6964a.hi + Verifier.Keccak.VerifyLayer.link.d_c192_f8e6964a.lo
+        = Verifier.Hash.KeccakF.link.d_c192_f8e6964a.hi + Verifier.Hash.KeccakF.link.d_c192_f8e6964a.lo := by decide
+    have e2 : Verifier.Keccak.VerifyLayer.d_c192_f8e6964a_words = Verifier.Hash.KeccakF.d_c192_f8e6964a_words := by
+      decide
+    simp only [e1, e2] at hk' ⊢
+    exact hk _ List.mem_cons_self k hk'
   VerifyLayerT.total env _ _ _ Verifier.Keccak.VerifyLayer.tmpl_eq Verifier.Keccak.VerifyLayer.wf
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
