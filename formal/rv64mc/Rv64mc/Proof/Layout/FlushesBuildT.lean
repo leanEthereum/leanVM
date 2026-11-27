@@ -15,7 +15,8 @@
 
   ## Main results
 
-  * `FInv.init`, `FInv.keep`, `FInv.step`, `FInv.slot`, `FInv.flushesT`, `FInv.move_out`, `form_keep`,
+  * `FInv.init`, `FInv.keep`, `FInv.step`, `FInv.step'`, `grows_entry`, `FInv.slot`, `FInv.flushesT`,
+    `FInv.move_out`, `form_keep`,
     `memOk_of_agree`
 -/
 
@@ -71,6 +72,23 @@ theorem FInv.step {m M M' : MachineState} {a : Word} {N : Nat} (h : FInv env m a
   rcases hg x hx with h | h
   · exact (hb x h).1
   · omega
+
+/-- **A `Flushes` step grown only by memory allocated since the builder's entry `m`**: the bound moves up to `NEXT`
+    after it. Weaker than `FInv.step`'s `Grows`, which is relative to the step's own entry. -/
+theorem FInv.step' {m M M' : MachineState} {a : Word} {N : Nat} (h : FInv env m a N M) (hF : FlushesFormT env M' a)
+    (hg : ∀ x, FFoot M' a x → FFoot M a x ∨ (env.next m).toNat ≤ x.toNat)
+    (hn : (env.next M).toNat ≤ (env.next M').toNat) :
+    FInv env m a (env.next M').toNat M' := by
+  obtain ⟨-, hb, h1, h2⟩ := h
+  refine ⟨hF, fun x hx => ⟨?_, FlushesMoveT.FFoot.lt hF hx⟩, by omega, Nat.le_refl _⟩
+  rcases hg x hx with h | h
+  · exact (hb x h).1
+  · exact h
+
+/-- `Grows` relative to a step's entry gives `FInv.step'`'s hypothesis relative to the builder's. -/
+theorem grows_entry {m M M' : MachineState} {a : Word} {N : Nat} (h : FInv env m a N M)
+    (hg : PairFootT.Grows env M M' a) : ∀ x, FFoot M' a x → FFoot M a x ∨ (env.next m).toNat ≤ x.toNat :=
+  fun x hx => (hg x hx).imp id fun h' => by have := h.2.2.1; have := h.2.2.2; omega
 
 /-- **A spare slot of either vector** lies in `[NEXT at entry, N)`. -/
 theorem FInv.slot {m M : MachineState} {a b : Word} {N : Nat} (h : FInv env m a N M)
