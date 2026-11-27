@@ -225,7 +225,7 @@ Gaps a total contract here leaves, for a later proof that needs more than it giv
 | 4 | 177 | `<verifier::layout::Table>::count_columns` | 12 | A | yes | Proof/Layout/TableT | LayoutT.countColumns | COUNT_COLUMNS tables (InData, CountColumnsData) |
 | 4 | 180 | `verifier::layout::keccak_shape` | 7 | A | yes | Proof/Layout/KeccakShapeT | LayoutT.keccakShape | none |
 | 4 | 183 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 78 | D | yes | Proof/Layout/PlacementNextT | LayoutT2.placementNext | none |
-| 4 | 216 | `verifier::bytecode::is_valid_encoding_of_a_leanisa_program` | 287 | A | no | - | - | - |
+| 4 | 216 | `verifier::bytecode::is_valid_encoding_of_a_leanisa_program` | 287 | A | yes | Proof/Bytecode/IsValidEncodingT (safety, then the partial verdict `IsValidEncoding.Post` by `of_holds_post`; the slice from `0x10000000`, 8-byte aligned, besides `WordsAt` and `Live`) | BytecodeT7e.isValidEncoding | none |
 | 5 | 24 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 60 | D | yes | Proof/Field/ESumBlockT (safety; elements whole `32`-byte, each `Vec<u16>` a slice (`U16sW`); the inner sum through `ESumU16T`; loop by `Total.loop`) | SumT6f.eSumBlock | clmul table |
 | 5 | 28 | `verifier::multilinear::dot` | 44 | A | yes | Proof/Multilinear/DotT (`Pre` unsatisfiable at four call sites, see Obligations); DotOwnT (second contract, slices `Owned`, gives `DotT`'s) | MultilinearT.dot, DotT2.dotOwn | clmul table |
 | 5 | 32 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::op...` | 69 | D | no | - | - | - |
