@@ -7,7 +7,7 @@
 
   ## Main results
 
-  * `gElem_moved`, `gluedT_grown`
+  * `gElem_moved`, `gluedT_grown`, `gluedT_push`
 -/
 
 import Rv64mc.Proof.Whir.VerifyWhirT.MidI
@@ -79,5 +79,36 @@ theorem gluedT_grown {env : Env} {M M' : MachineState} {top h : Word} {need : Na
     have := hby (80 * k + c + b) (by omega)
     rwa [BitVec.ofNat_add, BitVec.ofNat_add, ← BitVec.add_assoc, ← BitVec.add_assoc, ← BitVec.add_assoc,
       ← BitVec.add_assoc] at this
+
+/-- **A glued claim pushed**: the header's capacity and pointer kept, the length one more (below the capacity before),
+    the old elements' bytes kept, `NEXT` no lower, the new element `GElemT`: `GluedT`. -/
+theorem gluedT_push {env : Env} {M X : MachineState} {top h : Word} (hg : GluedT env M top h)
+    (hlt : (vecLen M h).toNat < (vecCap M h).toNat) (hc : X.getMem h = M.getMem h)
+    (hp : X.getMem (h + 8#64) = M.getMem (h + 8#64)) (hl : (vecLen X h).toNat = (vecLen M h).toNat + 1)
+    (hn : (env.next M).toNat ≤ (env.next X).toNat)
+    (hk : ∀ b : Word, (vecPtr M h).toNat ≤ b.toNat → b.toNat < (vecPtr M h).toNat + 80 * (vecLen M h).toNat →
+      X.getMem b = M.getMem b)
+    (hnew : GElemT env X top (vecPtr M h + BitVec.ofNat 64 (80 * (vecLen M h).toNat))) : GluedT env X top h := by
+  obtain ⟨⟨hw, hR, -⟩, he⟩ := hg
+  have kC : vecCap X h = vecCap M h := by
+    rw [vecCap_eq, vecCap_eq]; exact hc
+  have kP : vecPtr X h = vecPtr M h := by
+    rw [vecPtr_eq, vecPtr_eq]; exact hp
+  have hR' := hR.keep (by rw [Runtime.GrowOne.rvCapAt_eq]; exact hc) (by rw [Runtime.GrowOne.rvPtrAt_eq]; exact hp) hn
+  refine ⟨⟨hw, hR', by rw [hl, kC]; omega⟩, fun k hk' => ?_⟩
+  rw [hl] at hk'
+  rw [kP]
+  rcases Nat.lt_succ_iff_lt_or_eq.1 hk' with hk' | rfl
+  · obtain ⟨-, -, hb, -⟩ := hR
+    rw [Runtime.GrowOne.rvCapAt_eq, Runtime.GrowOne.rvPtrAt_eq, ← vecCap_eq, ← vecPtr_eq] at hb
+    rcases hb with hb | ⟨-, hb, -⟩
+    · omega
+    unfold Env.Live at hb
+    have hlay := env.layout
+    have hnx := env.heapEnd.isLt
+    have e : (vecPtr M h + BitVec.ofNat 64 (80 * k)).toNat = (vecPtr M h).toNat + 80 * k :=
+      toNat_add_ofNat (by have := Nat.mul_le_mul_left 80 hlt.le; omega)
+    exact gElem_keep (he k hk') hn fun b h1 h2 => hk b (by omega) (by rw [e] at h2; omega)
+  · exact hnew
 
 end Rv64mc.Proof.Whir.VerifyWhirT
