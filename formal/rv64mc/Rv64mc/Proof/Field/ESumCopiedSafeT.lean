@@ -49,6 +49,8 @@ theorem empty (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   rv_autoT hp
   exact absurd rfl hc
 
+/-- **`ESumCopiedT`'s contract gives `SafeT`**: an empty slice by `empty`, a nonempty one by `ESumCopiedT` at the
+    elements its bytes hold (`elist`). -/
 theorem safe (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (need : Nat)
     (h : ESumCopiedT.specT env p i need) : SafeT env p i need := by
   intro len Q ret top rest regs m ⟨⟨he, hs, hst, hn, ⟨h11, hc⟩, hal⟩, hW⟩ hstop hk
