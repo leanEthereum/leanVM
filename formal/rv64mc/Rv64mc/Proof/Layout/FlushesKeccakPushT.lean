@@ -204,10 +204,13 @@ theorem pmem_heap {m M : MachineState} {top ret B : Word} {regs : Reg → Word} 
   exact ⟨by omega, by omega, hP.2.2.2.2.2.1⟩
 
 /-- **What a push part continues with**: from push `k`'s label (instruction `pc`), the stack pointer, `x9 = B`,
-    `x8` (the reserved vector's length, `0`, plus `12` after the last push) and `PMem k`. -/
+    `x8` (the reserved vector's length, `0`, plus `12` after the last push), `E` (after the last push, `x22 = 13`,
+    the inner loop's bound) and `PMem k`. -/
 def PCont (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret top : Word)
-    (rest : List Frame) (regs : Reg → Word) (m : MachineState) (B : Word) (N k : Nat) (x8 : Word) (pc : Nat) : Prop :=
-  ∀ R M, R .x2 = top + 18446744073709550368#64 → R .x9 = B → R .x8 = x8 → PMem env top ret regs m B N k M →
+    (rest : List Frame) (regs : Reg → Word) (m : MachineState) (B : Word) (N k : Nat) (x8 : Word) (pc : Nat)
+    (E : (Reg → Word) → Prop) : Prop :=
+  ∀ R M, R .x2 = top + 18446744073709550368#64 → R .x9 = B → R .x8 = x8 → E R →
+    PMem env top ret regs m B N k M →
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, R, M⟩
 
 set_option rv_sym.heap true in
@@ -218,9 +221,9 @@ theorem push0 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 1 0#64 109) :
-    PCont env p i Q ret top rest regs m B N 0 0#64 79 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 1 0#64 109 (fun _ => True)) :
+    PCont env p i Q ret top rest regs m B N 0 0#64 79 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -234,7 +237,7 @@ theorem push0 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
   rw [hz]
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) trivial ?_
   rw [r9]
   exact push_ok (a0 := B) (a8 := B + 8#64) (a16 := B + 16#64) hW h16 hlim (hP trivial) (by omega)
     (by omega) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl hret1_16
@@ -248,9 +251,9 @@ theorem push1 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 2 0#64 131) :
-    PCont env p i Q ret top rest regs m B N 1 0#64 109 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 2 0#64 131 (fun _ => True)) :
+    PCont env p i Q ret top rest regs m B N 1 0#64 109 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -262,7 +265,7 @@ theorem push1 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   rv_symT hp stop [131] with [hL, hnC] using [hcol]
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) trivial ?_
   rw [r9]
   exact push_ok (a0 := B + 24#64) (a8 := B + 32#64) (a16 := B + 40#64) hW h16 hlim (hP trivial) (by omega)
     (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl
@@ -276,9 +279,9 @@ theorem push2 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 3 0#64 153) :
-    PCont env p i Q ret top rest regs m B N 2 0#64 131 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 3 0#64 153 (fun _ => True)) :
+    PCont env p i Q ret top rest regs m B N 2 0#64 131 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -290,7 +293,7 @@ theorem push2 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   rv_symT hp stop [153] with [hL, hnC] using [hcol]
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) trivial ?_
   rw [r9]
   exact push_ok (a0 := B + 48#64) (a8 := B + 56#64) (a16 := B + 64#64) hW h16 hlim (hP trivial) (by omega)
     (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl
@@ -304,9 +307,9 @@ theorem push3 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 4 0#64 175) :
-    PCont env p i Q ret top rest regs m B N 3 0#64 153 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 4 0#64 175 (fun _ => True)) :
+    PCont env p i Q ret top rest regs m B N 3 0#64 153 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -318,7 +321,7 @@ theorem push3 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   rv_symT hp stop [175] with [hL, hnC] using [hcol]
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) trivial ?_
   rw [r9]
   exact push_ok (a0 := B + 72#64) (a8 := B + 80#64) (a16 := B + 88#64) hW h16 hlim (hP trivial) (by omega)
     (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl
@@ -332,9 +335,9 @@ theorem push4 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 5 0#64 197) :
-    PCont env p i Q ret top rest regs m B N 4 0#64 175 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 5 0#64 197 (fun _ => True)) :
+    PCont env p i Q ret top rest regs m B N 4 0#64 175 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -346,7 +349,7 @@ theorem push4 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   rv_symT hp stop [197] with [hL, hnC] using [hcol]
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) trivial ?_
   rw [r9]
   exact push_ok (a0 := B + 96#64) (a8 := B + 104#64) (a16 := B + 112#64) hW h16 hlim (hP trivial) (by omega)
     (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl
@@ -360,9 +363,9 @@ theorem push5 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 6 0#64 219) :
-    PCont env p i Q ret top rest regs m B N 5 0#64 197 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 6 0#64 219 (fun _ => True)) :
+    PCont env p i Q ret top rest regs m B N 5 0#64 197 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -374,7 +377,7 @@ theorem push5 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   rv_symT hp stop [219] with [hL, hnC] using [hcol]
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) trivial ?_
   rw [r9]
   exact push_ok (a0 := B + 120#64) (a8 := B + 128#64) (a16 := B + 136#64) hW h16 hlim (hP trivial) (by omega)
     (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl
@@ -388,9 +391,9 @@ theorem push6 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 7 0#64 241) :
-    PCont env p i Q ret top rest regs m B N 6 0#64 219 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 7 0#64 241 (fun _ => True)) :
+    PCont env p i Q ret top rest regs m B N 6 0#64 219 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -402,7 +405,7 @@ theorem push6 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   rv_symT hp stop [241] with [hL, hnC] using [hcol]
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) trivial ?_
   rw [r9]
   exact push_ok (a0 := B + 144#64) (a8 := B + 152#64) (a16 := B + 160#64) hW h16 hlim (hP trivial) (by omega)
     (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl
@@ -416,9 +419,9 @@ theorem push7 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 8 0#64 263) :
-    PCont env p i Q ret top rest regs m B N 7 0#64 241 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 8 0#64 263 (fun _ => True)) :
+    PCont env p i Q ret top rest regs m B N 7 0#64 241 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -430,7 +433,7 @@ theorem push7 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   rv_symT hp stop [263] with [hL, hnC] using [hcol]
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) trivial ?_
   rw [r9]
   exact push_ok (a0 := B + 168#64) (a8 := B + 176#64) (a16 := B + 184#64) hW h16 hlim (hP trivial) (by omega)
     (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl
@@ -444,9 +447,9 @@ theorem push8 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 9 0#64 287) :
-    PCont env p i Q ret top rest regs m B N 8 0#64 263 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 9 0#64 287 (fun _ => True)) :
+    PCont env p i Q ret top rest regs m B N 8 0#64 263 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -458,7 +461,7 @@ theorem push8 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   rv_symT hp stop [287] with [hL, hnC] using [hcol]
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) trivial ?_
   rw [r9]
   exact push_ok (a0 := B + 192#64) (a8 := B + 200#64) (a16 := B + 208#64) hW h16 hlim (hP trivial) (by omega)
     (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl
@@ -472,9 +475,9 @@ theorem push9 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 10 0#64 311) :
-    PCont env p i Q ret top rest regs m B N 9 0#64 287 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 10 0#64 311 (fun _ => True)) :
+    PCont env p i Q ret top rest regs m B N 9 0#64 287 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -486,7 +489,7 @@ theorem push9 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   rv_symT hp stop [311] with [hL, hnC] using [hcol]
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) trivial ?_
   rw [r9]
   exact push_ok (a0 := B + 216#64) (a8 := B + 224#64) (a16 := B + 232#64) hW h16 hlim (hP trivial) (by omega)
     (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl
@@ -500,9 +503,9 @@ theorem push10 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 11 0#64 333) :
-    PCont env p i Q ret top rest regs m B N 10 0#64 311 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 11 0#64 333 (fun _ => True)) :
+    PCont env p i Q ret top rest regs m B N 10 0#64 311 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -514,7 +517,7 @@ theorem push10 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
   rv_symT hp stop [333] with [hL, hnC] using [hcol]
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]) trivial ?_
   rw [r9]
   exact push_ok (a0 := B + 240#64) (a8 := B + 248#64) (a16 := B + 256#64) hW h16 hlim (hP trivial) (by omega)
     (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl
@@ -528,9 +531,9 @@ theorem push11 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 12 12#64 359) :
-    PCont env p i Q ret top rest regs m B N 11 0#64 333 := by
-  intro R M r2 r9 r8 hP
+    {B : Word} {N : Nat} (hk : PCont env p i Q ret top rest regs m B N 12 12#64 359 (fun R => R .x22 = 13#64)) :
+    PCont env p i Q ret top rest regs m B N 11 0#64 333 (fun _ => True) := by
+  intro R M r2 r9 r8 _ hP
   have hlim : env.stackLimit.toNat + 1248 ≤ top.toNat := by omega
   have hWM : Windows env top M := hW.after hP.1.2.1 hP.1.1.1
   obtain ⟨hb1, hb2, hb3⟩ := pmem_heap hW hP
@@ -542,11 +545,11 @@ theorem push11 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
   rv_symT hp stop [359] with [hL, hnC] using [hcol]
   · exact (hP trivial).1.2.2.1
   · exact (hP trivial).1.1.2.1
-  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]; rfl) ?_
+  refine hk _ _ (by rw [Tactic.rf_get_x2]) (by rw [Tactic.rf_get_x9, r9]) (by rw [Tactic.rf_get_x8, r8]; rfl)
+    (by beta_reduce; rw [Tactic.rf_get_x22]) ?_
   rw [r9]
   exact push_ok (a0 := B + 264#64) (a8 := B + 272#64) (a16 := B + 280#64) hW h16 hlim (hP trivial) (by omega)
     (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) (toNat_add_ofNat (by omega)) hret1_14 rfl
     hret1_16 ⟨hret1_17, hret1_18⟩ hret1_15 hret1_19
-
 
 end Rv64mc.Proof.Layout.FlushesKeccakPushT
