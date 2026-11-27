@@ -4,9 +4,10 @@
   The parts of `block_members`' total proof (`BlockMembersT`) from its placing loop on: the contract (`PreT`,
   `SpecT`, its postcondition `group_by_word`'s, `GroupByWordT.PostT`), what every part keeps (`Mem`, `Common`), the
   return (`retPart`, from instruction 206, label 103) and the placing loop (`loop83`, from instruction 166, label 83,
-  the items left as the measure); an instruction is a template position, label `k` at `2 k`. Each pass reads an index of the sorted order, bounds-checks it against the groups' count, copies that
-  group to the result's next element and leaves `Vec::new()` (capacity `0`, pointer `2`, length `0`) in its place
-  (`mem::take`): the group stays `ElemT` (`ElemT.empty`), and so does the copy (`step_ok`).
+  the items left as the measure); an instruction is a template position, label `k` at `2 k`. Each pass reads an
+  index of the sorted order, bounds-checks it against the groups' count, copies that group to the result's next
+  element and leaves `Vec::new()` (capacity `0`, pointer `2`, length `0`) in its place (`mem::take`): the group
+  stays `ElemT` (`ElemT.empty`), and so does the copy (`step_ok`).
 
   ## Main definitions
 
@@ -14,7 +15,7 @@
 
   ## Main results
 
-  * `members_step`, `step_ok`, `retPart`, `loop83`
+  * `preT_eq`, `members_step`, `step_ok`, `retPart`, `loop83`
 -/
 
 import Rv64mc.Proof.Bytecode.GroupByWordT
@@ -38,6 +39,9 @@ open Rv64mc.Gen.Verifier.Bytecode.BlockMembers (Link tmpl)
     words) a slice of a block allocated before (`BufT`). `group_by_word`'s. -/
 def PreT (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
   SretPre env regs m ∧ InWin env (regs .x10) 24 ∧ (regs .x10).toNat % 8 = 0 ∧ BufT env m (regs .x12) (regs .x11) 8
+
+/-- `PreT` is `group_by_word`'s. -/
+theorem preT_eq (env : Env) : PreT env = GroupByWordT.PreT env := rfl
 
 /-- **The total contract of `block_members`**: the result a `Vec<(K, Vec<u16>)>` (`MembersVecT`), its buffer fresh
     unless empty (`group_by_word`'s postcondition). -/
