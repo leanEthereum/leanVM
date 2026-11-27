@@ -13,7 +13,7 @@
 
   ## Main definitions
 
-  * `GElemT`, `GluedT`, `ERegs`, `VInv`
+  * `GElemT`, `GluedT`, `FreshV`, `ApartV`, `ERegs`, `VInv`
 
   ## Main results
 
@@ -49,6 +49,16 @@ def GElemT (env : Env) (m : MachineState) (top g : Word) : Prop :=
 def GluedT (env : Env) (m : MachineState) (top h : Word) : Prop :=
   VecT env m h 80 ∧ ∀ k, k < (vecLen m h).toNat → GElemT env m top (vecPtr m h + BitVec.ofNat 64 (80 * k))
 
+/-- A vector's buffer allocated since the entry `m`, unless it has no capacity. -/
+def FreshV (env : Env) (m M : MachineState) (h : Word) : Prop :=
+  vecCap M h = 0#64 ∨ (env.next m).toNat ≤ (vecPtr M h).toNat
+
+/-- The buffers of the vectors at `h` (elements of `s` bytes) and `g` (of `t` bytes) apart, unless one has no
+    capacity. -/
+def ApartV (M : MachineState) (h : Word) (s : Nat) (g : Word) (t : Nat) : Prop :=
+  vecCap M h = 0#64 ∨ vecCap M g = 0#64 ∨
+    Apart (vecPtr M h) (s * (vecCap M h).toNat) (vecPtr M g) (t * (vecCap M g).toNat)
+
 /-- The registers after the prologue (step 14): the stack pointer, the arguments. -/
 def ERegs (top : Word) (regs : Reg → Word) (R : Reg → Word) : Prop :=
   R .x2 = top + 18446744073709550912#64 ∧ R .x10 = regs .x10 ∧ R .x11 = regs .x11 ∧ R .x12 = regs .x12 ∧
@@ -56,9 +66,10 @@ def ERegs (top : Word) (regs : Reg → Word) (R : Reg → Word) : Prop :=
 
 /-- **The level loop's head** (step 51), `lv` levels done: the stack pointer; the level `x21`; the root `x19`; the
     captures `x18`; `log_n` `x26`; `isize::MAX` rounded down to 8 bytes `x11`; the levels' count `x12` (the folds'
-    and rates' common length, the queries' count), above `lv`; the folds' and rates' buffers `x6`, `x25` in windows, aligned; the queries'
-    slice `(x24, x17)`; `BaseM`; the transcript's address at `sp + 0xf8`; `alphas` (`sp + 0x180`) a vector of `E`s
-    of length `x27`, its pointer at `sp + 0x100`; `glued` (`sp + 0x198`) `GluedT`. -/
+    and rates' common length, the queries' count), above `lv`; the folds' and rates' buffers `x6`, `x25` in windows,
+    aligned; the queries' slice `(x24, x17)`; `BaseM`; the transcript's address at `sp + 0xf8`; `alphas`
+    (`sp + 0x180`) a vector of `E`s of length `x27`, its pointer at `sp + 0x100`; `glued` (`sp + 0x198`) `GluedT`;
+    both buffers allocated since the entry and apart unless empty. -/
 def VInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (lv : Nat) (R : Reg → Word)
     (M : MachineState) : Prop :=
   R .x2 = top + 18446744073709550912#64 ∧ R .x21 = BitVec.ofNat 64 lv ∧ R .x19 = regs .x15 ∧
@@ -70,7 +81,9 @@ def VInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     BaseM env ret top regs m M ∧ M.getMem (top + 18446744073709551160#64) = regs .x10 ∧
     VecT env M (top + 18446744073709551296#64) 16 ∧ vecLen M (top + 18446744073709551296#64) = R .x27 ∧
     M.getMem (top + 18446744073709551168#64) = vecPtr M (top + 18446744073709551296#64) ∧
-    GluedT env M top (top + 18446744073709551320#64)
+    GluedT env M top (top + 18446744073709551320#64) ∧
+    FreshV env m M (top + 18446744073709551296#64) ∧ FreshV env m M (top + 18446744073709551320#64) ∧
+    ApartV M (top + 18446744073709551296#64) 16 (top + 18446744073709551320#64) 80
 
 set_option hygiene false in
 /-- A word `top + c` of the frame, as a number. -/
@@ -100,7 +113,8 @@ theorem hdrs_ok {env : Env} {ret top v : Word} {regs : Reg → Word} {m M M' : M
     BaseM env ret top regs m M' ∧ M'.getMem (top + 18446744073709551160#64) = v ∧
       VecT env M' (top + 18446744073709551296#64) 16 ∧ vecLen M' (top + 18446744073709551296#64) = 0#64 ∧
       M'.getMem (top + 18446744073709551168#64) = vecPtr M' (top + 18446744073709551296#64) ∧
-      GluedT env M' top (top + 18446744073709551320#64) := by
+      GluedT env M' top (top + 18446744073709551320#64) ∧ vecCap M' (top + 18446744073709551296#64) = 0#64 ∧
+      vecCap M' (top + 18446744073709551320#64) = 0#64 := by
   obtain ⟨b1, -⟩ := base_slot (a := top + 18446744073709551296#64) (v := 0#64) hB hO hlim hnx (by tn) (by tn)
   obtain ⟨b2, -⟩ := base_slot (a := top + 18446744073709551304#64) (v := 8#64) b1 hO hlim hnx (by tn) (by tn)
   obtain ⟨b3, -⟩ := base_slot (a := top + 18446744073709551312#64) (v := 0#64) b2 hO hlim hnx (by tn) (by tn)
@@ -110,19 +124,19 @@ theorem hdrs_ok {env : Env} {ret top v : Word} {regs : Reg → Word} {m M M' : M
   obtain ⟨b7, -⟩ := base_slot (a := top + 18446744073709551168#64) (v := 8#64) b6 hO hlim hnx (by tn) (by tn)
   obtain ⟨b8, -⟩ := base_slot (a := top + 18446744073709551160#64) (v := v) b7 hO hlim hnx (by tn) (by tn)
   subst hM'
-  obtain ⟨-, -, -, eP, eL⟩ := Runtime.SavedT.hdr_at top 18446744073709551296#64 (M := (((((((M.setMem
+  obtain ⟨-, -, eC, eP, eL⟩ := Runtime.SavedT.hdr_at top 18446744073709551296#64 (M := (((((((M.setMem
     (top + 18446744073709551296#64) 0#64).setMem (top + 18446744073709551304#64) 8#64).setMem
     (top + 18446744073709551312#64) 0#64).setMem (top + 18446744073709551320#64) 0#64).setMem
     (top + 18446744073709551328#64) 8#64).setMem (top + 18446744073709551336#64) 0#64).setMem
     (top + 18446744073709551168#64) 8#64).setMem (top + 18446744073709551160#64) v)
-  obtain ⟨-, -, -, -, gL⟩ := Runtime.SavedT.hdr_at top 18446744073709551320#64 (M := (((((((M.setMem
+  obtain ⟨-, -, gC, -, gL⟩ := Runtime.SavedT.hdr_at top 18446744073709551320#64 (M := (((((((M.setMem
     (top + 18446744073709551296#64) 0#64).setMem (top + 18446744073709551304#64) 8#64).setMem
     (top + 18446744073709551312#64) 0#64).setMem (top + 18446744073709551320#64) 0#64).setMem
     (top + 18446744073709551328#64) 8#64).setMem (top + 18446744073709551336#64) 0#64).setMem
     (top + 18446744073709551168#64) 8#64).setMem (top + 18446744073709551160#64) v)
-  simp (disch := decide) only [BitVec.reduceAdd, getMem_setMem_off, MachineState.getMem_setMem_eq] at eP eL gL
+  simp (disch := decide) only [BitVec.reduceAdd, getMem_setMem_off, MachineState.getMem_setMem_eq] at eC eP eL gC gL
   refine ⟨b8, MachineState.getMem_setMem_eq, empty_hdr hlim htop (by tn) (by tn) (by tn) ?_ ?_, eL, ?_,
-    ⟨empty_hdr hlim htop (by tn) (by tn) (by tn) ?_ ?_, fun k hk => absurd hk (by rw [gL]; simp)⟩⟩
+    ⟨empty_hdr hlim htop (by tn) (by tn) (by tn) ?_ ?_, fun k hk => absurd hk (by rw [gL]; simp)⟩, eC, gC⟩
   all_goals simp (disch := decide) only [BitVec.reduceAdd, getMem_setMem_off, MachineState.getMem_setMem_eq, eP]
 
 /-- The two empty headers alone (steps 33 to 38, before the exit at step 624) keep `BaseM`. -/
@@ -211,7 +225,7 @@ theorem ent_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
       | exact hexit _ _ ⟨rfl, b1⟩
       | exact hexit _ _ ⟨rfl, hdrs6_ok b1 hO0 hlim hnx⟩
   all_goals
-    obtain ⟨b8, e8, vA, lA, pA, gA⟩ := hdrs_ok (v := regs .x10) b1 hO0 hlim hnx htop h16 rfl
+    obtain ⟨b8, e8, vA, lA, pA, gA, cA, cG⟩ := hdrs_ok (v := regs .x10) b1 hO0 hlim hnx htop h16 rfl
     have okc := hret1_16 hc_1
     simp only [DeriveConfigT.OkCfg, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte, BitVec.add_assoc,
       BitVec.reduceAdd] at okc
@@ -231,7 +245,8 @@ theorem ent_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     have kR := buf_of_vecT vR hnx1 (by rw [lR]; exact hz)
     rw [pFe, lF] at kF
     rw [pRe, lR] at kR
-    refine hlv _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_, ?_, kF.2, ?_, kR.2, qOk, b8, e8, vA, lA, pA, gA⟩
+    refine hlv _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_, ?_, kF.2, ?_, kR.2, qOk, b8, e8, vA, lA, pA, gA, .inl cA,
+      .inl cG, .inl cA⟩
     all_goals simp only [Tactic.rf, q1, q2]
     · omega
     · exact kF.1
