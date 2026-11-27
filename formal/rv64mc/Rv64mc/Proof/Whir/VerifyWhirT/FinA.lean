@@ -82,7 +82,8 @@ theorem fin_call {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : Mac
       InRange (regs .x10) Layouts.Transcript.byteSize a)
     (hk : ∀ a : Word, top + 18446744073709550912#64 ≤ a → ¬ out' a → X.getMem a = M.getMem a)
     (hT : TranscriptAtT env X (regs .x10)) (hP : X.getMem (regs .x10 + 328#64) = M.getMem (regs .x10 + 328#64)) :
-    FinM env ret top regs m lv X ∧ ∀ a : Word, top.toNat - 704 ≤ a.toNat → ¬ out' a → X.getMem a = M.getMem a := by
+    FinM env ret top regs m lv X ∧ (∀ a : Word, top.toNat - 704 ≤ a.toNat → ¬ out' a → X.getMem a = M.getMem a) ∧
+      ∀ a : Word, top.toNat - 704 ≤ a.toNat → a.toNat < top.toNat - 248 → X.getMem a = M.getMem a := by
   have hLv := hF.1
   have hlay := env.layout
   obtain ⟨b1, rd1⟩ := base_call hLv.base hlim htr hro hf hc hs (fun a ha => by
@@ -91,13 +92,16 @@ theorem fin_call {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : Mac
     · exact .inr (.inl h)) hk hT hP
   refine ⟨fin_keep hF b1 hf.1 (by omega)
     (fun a h1 h2 _ _ => rd1 a ((Nat.sub_le_sub_left (by decide) _).trans h1) fun ho => ?_)
-    (glued_rd hLv hO0 (by omega) hf fun a ho => ?_), rd1⟩
+    (glued_rd hLv hO0 (by omega) hf fun a ho => ?_), rd1, fun a h1 h2 => rd1 a h1 fun ho => ?_⟩
   · rcases hout a ho with h | h
     · omega
     · unfold InRange at h; omega
   · rcases hout a ho with h | h
     · exact .inl (by omega)
     · exact .inr h
+  · rcases hout a ho with h | h
+    · exact absurd h.1 (Nat.not_le.2 h2)
+    · unfold InRange at h; omega
 
 /-- **`FinM` across a store into a frame word** below the slots that it does not read: below `top - 600`, in the
     final level's spills, or at or above `top - 248`. -/
@@ -227,7 +231,7 @@ theorem f1_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     · have h26 := hret1_26
       simp only [Layouts.Transcript.byteSize] at h26
       subst h; rw [toNat_add_ofNat (by omega)]; exact .inr ⟨by omega, by omega⟩
-  obtain ⟨hF1, rd⟩ := fin_call hF hO0 hlim htr hro hret1_14 hret1_31 hret1_15 hout keep1_1 hT1 hret1_29
+  obtain ⟨hF1, rd, -⟩ := fin_call hF hO0 hlim htr hro hret1_14 hret1_31 hret1_15 hout keep1_1 hT1 hret1_29
   have hk : ∀ a : Word, top.toNat - 600 ≤ a.toNat → a.toNat < top.toNat - 248 →
       ¬ (top.toNat - 432 ≤ a.toNat ∧ a.toNat < top.toNat - 416) →
       ¬ (top.toNat - 408 ≤ a.toNat ∧ a.toNat < top.toNat - 384) → m1.getMem a = X.getMem a :=

@@ -126,7 +126,7 @@ theorem f2_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     ⟨⟨hret1_16, hret1_17, hret1_18, hret1_19⟩, hret1_20, hret1_21, hret1_22, hret1_23, hret1_24⟩
   have o2' := o2
   simp only [Layouts.Transcript.byteSize] at o2'
-  obtain ⟨hF2, rd⟩ := fin_call hF1 hO0 hlim htr hro hret1_14 hret1_30 hret1_15 (fun a ha => by
+  obtain ⟨hF2, rd, -⟩ := fin_call hF1 hO0 hlim htr hro hret1_14 hret1_30 hret1_15 (fun a ha => by
     simp only [GrindCheck.Out, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte, InRange,
       Layouts.Sponge.byteSize, Layouts.Transcript.byteSize, Layouts.Transcript.stream_offset] at ha ⊢
     rcases ha with h | h
