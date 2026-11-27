@@ -107,7 +107,8 @@ theorem pm_buf {a v : Word} (hC : Ctx env top regs m) (hP : PM env ret top regs 
   have hl := env.layout
   have hnM := hB.1.1.2.1
   obtain ⟨b1, n1⟩ := base_fresh hC hB hlim hlo hhi
-  have hk : ∀ b : Word, top.toNat - 336 ≤ b.toNat → b.toNat < top.toNat → (M.setMem a v).getMem b = M.getMem b :=
+  have hk : ∀ b : Word, top.toNat - 336 ≤ b.toNat → b.toNat < top.toNat →
+      (M.setMem a v).getMem b = M.getMem b :=
     fun b h1 _ => MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))
   refine ⟨⟨b1, Saved.keep (by omega) hk Runtime.SavedT.slots_le hS, Saved.keep (by omega) hk
     Runtime.SavedT.slots_le hRH, hRo.keepR (by rw [n1]) fun h0 b hb =>
@@ -144,7 +145,8 @@ def S349 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     (R : Reg → Word) (M : MachineState) : Prop :=
   (R .x2 = top + 18446744073709551280#64 ∧ R .x8 = RP ∧ R .x26 = 9223372036854775800#64) ∧ (R .x22).toNat = t ∧
     (R .x24).toNat = 16 * t ∧ (R .x27).toNat = Z ∧ (R .x20).toNat + (R .x21).toNat = (R .x18).toNat ∧
-    (R .x18).toNat ≤ (regs .x28).toNat ∧ t < Z ∧ Z ≤ (regs .x12).toNat ∧ Z ≤ n ∧ Z ≤ (regs .x16).toNat ∧
+    (R .x18).toNat ≤ (regs .x28).toNat ∧ t < Z ∧ Z ≤ (regs .x12).toNat ∧ Z ≤ n ∧
+    Z ≤ (regs .x16).toNat ∧
     PM env ret top regs m W RP n M
 
 set_option rv_sym.heap true in

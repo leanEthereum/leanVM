@@ -33,7 +33,8 @@ local macro "tn" : tactic => `(tactic| (rw [BitVec.toNat_add, BitVec.toNat_ofNat
 /-- **`c` `Form`s at `FP`**, as of the entry's memory: each a `FormT`, the block none or a window, aligned, below
     `NEXT`. -/
 def FormsOk (env : Env) (m : MachineState) (FP : Word) (c : Nat) : Prop :=
-  FormsT env m FP c ∧ (c = 0 ∨ InWin env FP (24 * c) ∧ FP.toNat % 8 = 0 ∧ FP.toNat + 24 * c ≤ (env.next m).toNat)
+  FormsT env m FP c ∧
+    (c = 0 ∨ InWin env FP (24 * c) ∧ FP.toNat % 8 = 0 ∧ FP.toNat + 24 * c ≤ (env.next m).toNat)
 
 /-- **The forms' values' buffer** at `B` for `c` `E`s: none (the dangling `8`), or a window, aligned, allocated since
     the entry after the rows' buffer. -/
@@ -76,7 +77,8 @@ theorem rs_keep {env : Env} {M4 m5 : MachineState} {r r5 : Reg → Word} {a k : 
 /-- `reserve`'s writes on a header at `sp + 0x90`: its capacity and pointer words. -/
 theorem grow_out {env : Env} {top : Word} {r : Reg → Word} {X : MachineState} {a : Word}
     (h10 : r .x10 = top + 18446744073709551424#64) (hlim : env.stackLimit.toNat + 336 ≤ top.toNat)
-    (htop : top.toNat ≤ 0xc0000000) (ha : GrowOut r X a) : top.toNat - 192 ≤ a.toNat ∧ a.toNat < top.toNat - 168 := by
+    (htop : top.toNat ≤ 0xc0000000) (ha : GrowOut r X a) :
+    top.toNat - 192 ≤ a.toNat ∧ a.toNat < top.toNat - 168 := by
   have hl := env.layout
   have e90 : (top + 18446744073709551424#64).toNat = top.toNat - 192 := by tn
   have e98 : (top + 18446744073709551424#64 + 8#64).toNat = top.toNat - 184 := by
@@ -87,7 +89,8 @@ theorem grow_out {env : Env} {top : Word} {r : Reg → Word} {X : MachineState} 
 /-- A frame word outside `reserve`'s writes on a header at `sp + 0x90`. -/
 theorem grow_not {env : Env} {top c : Word} {r : Reg → Word} {X : MachineState}
     (h10 : r .x10 = top + 18446744073709551424#64) (hlim : env.stackLimit.toNat + 336 ≤ top.toNat)
-    (htop : top.toNat ≤ 0xc0000000) (hc : (top + c).toNat + 8 ≤ top.toNat - 192 ∨ top.toNat - 168 ≤ (top + c).toNat) :
+    (htop : top.toNat ≤ 0xc0000000)
+    (hc : (top + c).toNat + 8 ≤ top.toNat - 192 ∨ top.toNat - 168 ≤ (top + c).toNat) :
     ¬ GrowOut r X (top + c) := fun ha => by
   have := grow_out h10 hlim htop ha
   omega
@@ -119,7 +122,8 @@ def L7 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (W 
 def S427 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (W RP : Word) (n Z t : Nat) (B : Word)
     (c : Nat) (R : Reg → Word) (M : MachineState) : Prop :=
   (R .x2 = top + 18446744073709551280#64 ∧ R .x9 = RP ∧ R .x19 = 9223372036854775800#64 ∧ R .x12 = B) ∧
-    (R .x22).toNat = t ∧ (R .x27).toNat = c ∧ t < Z ∧ Z ≤ (regs .x12).toNat ∧ Z ≤ n ∧ Z ≤ (regs .x16).toNat ∧
+    (R .x22).toNat = t ∧ (R .x27).toNat = c ∧ t < Z ∧ Z ≤ (regs .x12).toNat ∧ Z ≤ n ∧
+    Z ≤ (regs .x16).toNat ∧
     (M.getMem (top + 18446744073709551360#64)).toNat = Z ∧ BufOk env m M RP (regs .x12) B c ∧
     PM env ret top regs m W RP n M
 
@@ -175,7 +179,8 @@ theorem tc_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       (by tn) ?_ ?_ ?_ (.inl rfl) (by decide) <;>
     simp (disch := decide) only [BitVec.add_assoc, BitVec.reduceAdd, Transcript.getMem_setMem_off,
       MachineState.getMem_setMem_eq]
-  · obtain ⟨P2, rd2⟩ := pm_call (ret := ret) (W := W) (RP := RP) (n := n) hC (by pms; pms; pms; pms; pms; exact hP) hlim
+  · obtain ⟨P2, rd2⟩ := pm_call (ret := ret) (W := W) (RP := RP) (n := n) hC
+      (by pms; pms; pms; pms; pms; exact hP) hlim
       hret2_14 hret2_17 hret2_15
       (fun a ha => grow_out (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]) hlim
         hW.top_le ha) keep2_1 hx2

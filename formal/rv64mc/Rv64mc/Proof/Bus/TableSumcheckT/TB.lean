@@ -50,7 +50,8 @@ variable {env : Env} {ret top : Word} {regs : Reg → Word} {m M : MachineState}
 theorem row_slice {L a b : Word} {j : Nat} (h : RowsOk env m M RP L n) (hj : j < n)
     (hnx : (env.next M).toNat ≤ env.heapEnd.toNat) (ha : a.toNat = RP.toNat + 48 * j + 32)
     (hb : b.toNat = RP.toNat + 48 * j + 40) :
-    SliceT env (M.getMem a) (M.getMem b).toNat ∧ (L.toNat ≠ 0 ∧ InWin env RP (48 * L.toNat) ∧ RP.toNat % 8 = 0) := by
+    SliceT env (M.getMem a) (M.getMem b).toNat ∧
+      (L.toNat ≠ 0 ∧ InWin env RP (48 * L.toNat) ∧ RP.toNat % 8 = 0) := by
   obtain ⟨h1, -, h3, h4⟩ := h
   rcases h1 with h0 | ⟨hw, hal, -, -⟩
   · omega

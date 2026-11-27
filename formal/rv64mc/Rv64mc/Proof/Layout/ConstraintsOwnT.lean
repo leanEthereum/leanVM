@@ -50,7 +50,8 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
 theorem specT_of {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : SpecT env p i need) :
     ConstraintsT.SpecT env p i need :=
   fun Q ret top rest regs m hpre hstop hk =>
-    h Q ret top rest regs m hpre hstop fun r' m' ⟨⟨h1, h2, h3, h4⟩, h5⟩ => hk r' m' ⟨⟨h1, h2, h3, h4.1⟩, h5⟩
+    h Q ret top rest regs m hpre hstop fun r' m' ⟨⟨h1, h2, h3, h4⟩, h5⟩ =>
+      hk r' m' ⟨⟨h1, h2, h3, h4.1⟩, h5⟩
 
 end Rv64mc.Proof.Layout.ConstraintsOwnT
 
