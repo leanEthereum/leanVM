@@ -277,4 +277,61 @@ theorem c_ok {m M : MachineState} {top ret : Word} {regs : Reg → Word} {N : Na
       show top + 18446744073709551552#64 + 16#64 = top + 18446744073709551568#64 by rw [BitVec.add_assoc]; rfl]
     unfold cp; rw [MachineState.getMem_setMem_eq]
 
+/-- **A vector of 92 `E`s**: its buffer's 1472 bytes allocated, aligned, in the heap. -/
+theorem buf92 {M : MachineState} {a : Word} (h : VecT env M a 16) (hl : vecLen M a = 92#64) :
+    (vecPtr M a).toNat + 1472 ≤ (env.next M).toNat ∧ 0x10000000 ≤ (vecPtr M a).toNat ∧
+      (vecPtr M a).toNat % 8 = 0 := by
+  have hb := PairFormT.vecT_bufCap h
+  have hlc := h.2.2
+  rw [hl] at hlc
+  have e : (92#64 : Word).toNat = 92 := rfl
+  rcases hb with h0 | ⟨h1, h2, h3⟩
+  · omega
+  · unfold Env.Live at h2; exact ⟨by omega, h1, h3⟩
+
+/-- **From the entry to `keccak_f`'s return** (label 29): `H29`, with `N` `NEXT` after `flushes_keccak`. -/
+theorem h29_of {m M1 M2 M3 M4 : MachineState} {top ret : Word} {regs R1 R1' R2 R2' R3 R4 : Reg → Word}
+    (hW : Windows env top m) (hlim : env.stackLimit.toNat + 928 ≤ top.toNat) (h16 : top.toNat % 16 = 0)
+    (hS : env.Static m) (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
+    (f1 : env.Frame (top + 18446744073709550688#64) (FlushesSetT.OutT R1 (ent m top ret regs)) (ent m top ret regs)
+      M1) (r1 : R1 .x10 = top + 18446744073709550720#64) (c1 : M1.code = (ent m top ret regs).code)
+    (s1 : env.Static M1) (p1 : KPost env R1 (ent m top ret regs) R1' M1)
+    (f2 : env.Frame (top + 18446744073709550688#64) (SretVecOut R2 M1) M1 M2)
+    (r2 : R2 .x10 = top + 18446744073709551552#64) (r2' : R2 .x12 = 92#64) (c2 : M2.code = M1.code)
+    (s2 : env.Static M2) (p2 : EPost env R2 M1 R2' M2)
+    (f3 : env.Frame (top + 18446744073709550688#64) (CopyOut R3 (cp M2 top)) (cp M2 top) M3)
+    (r3 : R3 .x10 = top + 18446744073709550768#64) (r3' : R3 .x12 = 200#64) (c3 : M3.code = (cp M2 top).code)
+    (s3 : env.Static M3)
+    (f4 : env.Frame (top + 18446744073709550688#64) (Spec.Hash.KeccakF.Out R4 M3) M3 M4)
+    (r4 : R4 .x10 = top + 18446744073709550768#64) (c4 : M4.code = M3.code) (s4 : env.Static M4) :
+    H29 env top ret regs m (env.next M1).toNat M4 := by
+  have htl := hW.top_le
+  obtain ⟨-, -, -, -, q848⟩ := hnat (top := top) (by omega)
+  obtain ⟨M0, n0⟩ := ent_ok (ret := ret) (regs := regs) hW hlim hS hnx
+  obtain ⟨K1, I1⟩ := k_ok hW hlim M0 f1 r1 c1 s1 p1
+  obtain ⟨K2, I2, V2, l2, P2⟩ := e_ok hW hlim h16 K1 I1 f2 r2 r2' c2 s2 p2 rfl
+  have H := c_ok hW hlim h16 K2 I2 V2 l2 P2 K1.next_le
+  have H3 := fr_ok hW hlim h16 H f3 c3 s3 fun a ha => by
+    have := Hash.KeccakFT.copyOut_frame (o := 848) q848 (by omega) r3 ha; rw [r3', show (200#64 : Word).toNat = 200 from rfl] at this; omega
+  exact fr_ok hW hlim h16 H3 f4 c4 s4 fun a ha => by
+    unfold Spec.Hash.KeccakF.Out InRange at ha; rw [r4] at ha
+    have e : Spec.Hash.KeccakF.stateBytes = 200 := rfl
+    omega
+
+/-- **The state's copy and the two stores** (instructions 39 to 42) keep `H29`. -/
+theorem pre94 {m M4 M6 : MachineState} {top ret : Word} {regs R6 : Reg → Word} {N : Nat}
+    (hW : Windows env top m) (hlim : env.stackLimit.toNat + 928 ≤ top.toNat) (h16 : top.toNat % 16 = 0)
+    (h : H29 env top ret regs m N M4) (f6 : env.Frame (top + 18446744073709550688#64) (CopyOut R6 M4) M4 M6)
+    (r6 : R6 .x10 = top + 18446744073709551000#64) (r6' : R6 .x12 = 200#64) (c6 : M6.code = M4.code)
+    (s6 : env.Static M6) :
+    H29 env top ret regs m N ((M6.setMem (top + 18446744073709551200#64) 0#64).setMem
+      (top + 18446744073709551208#64) 0#64) := by
+  have htl := hW.top_le
+  have q616 := top_sub (top := top) (c := 18446744073709551000#64) (k := 616) rfl (by omega)
+  have q416 := top_sub (top := top) (c := 18446744073709551200#64) (k := 416) rfl (by omega)
+  have q408 := top_sub (top := top) (c := 18446744073709551208#64) (k := 408) rfl (by omega)
+  have H6 := fr_ok hW hlim h16 h f6 c6 s6 fun a ha => by
+    have := Hash.KeccakFT.copyOut_frame (o := 616) q616 (by omega) r6 ha; rw [r6', show (200#64 : Word).toNat = 200 from rfl] at this; omega
+  exact st_ok hW hlim h16 (st_ok hW hlim h16 H6 (by omega) (by omega)) (by omega) (by omega)
+
 end Rv64mc.Proof.Layout.TablesT
