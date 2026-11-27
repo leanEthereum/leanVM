@@ -409,4 +409,134 @@ theorem p167 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (t
       (.inl ⟨by omega, by omega⟩) (by omega) hret2_14 rfl hret2_16 ⟨hret2_17, hret2_18⟩ hret2_15 hret2_19
     exact h181 _ _ _ _ ⟨hm0, rfl, r8, hH, M3, F3, S3⟩ D3
 
+set_option rv_sym.heap true in
+/-- **From label 128** (pc 257): the five `Form`s copied into the block, `bytecode`, `prod` into `top - 192`, then
+    `p167`. -/
+theorem p128 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    {need needB needP : Nat} (hnB : 480 + needB ≤ need) (hnP : 480 + needP ≤ need)
+    (hbc : HoldsT env p L.bytecode.idx needB (BCPre env) (BCPost env) PairT.OutT AbortStop)
+    (hprod : ProdAlT.prodSpecT env p L.prod.idx needP)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
+    (h167 : ∀ R M N m0, At env top ret regs m m0 N R M → FormT env M (top + 18446744073709551424#64) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 335, ret, top⟩ :: rest, R, M⟩) :
+    ∀ R M N m0, At env top ret regs m m0 N R M → R .x18 = 5#64 →
+      N ≤ (R .x9).toNat → (R .x9).toNat % 8 = 0 → (R .x9).toNat + 120 ≤ (env.next M).toNat →
+      FormT env M (R .x9) → FormT env M (top + 18446744073709551352#64) →
+      FormT env M (top + 18446744073709551376#64) → FormT env M (top + 18446744073709551400#64) →
+      FormT env M (top + 18446744073709551424#64) →
+      Above M (R .x9) ((R .x9).toNat + 120) → Above M (top + 18446744073709551352#64) ((R .x9).toNat + 120) →
+      Above M (top + 18446744073709551376#64) ((R .x9).toNat + 120) →
+      Above M (top + 18446744073709551400#64) ((R .x9).toNat + 120) →
+      Above M (top + 18446744073709551424#64) ((R .x9).toNat + 120) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 257, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M N m0 ⟨hm0, r2, r8, hH, hM, hF, hS⟩ r18 b1 b2 b3 f0 f1 f2 f3 f4 a0 a1 a2 a3 a4
+  have hlim : env.stackLimit.toNat + 480 ≤ top.toNat := by omega
+  have hWM : Windows env top M := hW.after hM.2.1 hM.1.1
+  have hlay := env.layout
+  have htl := hW.top_le
+  have hx9 : 0x10000000 ≤ (R .x9).toNat ∧ (R .x9).toNat + 120 ≤ 0x78000000 := by
+    have := hWM.next_ge; have := hWM.heapEnd_le; have := hF.2.2.1; have := hM.1.2.1
+    have := hW.next_ge; omega
+  obtain ⟨hx9a, hx9b⟩ := hx9
+  obtain ⟨M1, F1, S1, BC⟩ := cpb_ok hW h16 hlim hm0 r18 hM hF hS b1 b2 b3 f0 f1 f2 f3 f4 a0 a1 a2 a3 a4
+  replace M1 := fun (_ : True) => M1
+  replace F1 := fun (_ : True) => F1
+  replace S1 := fun (_ : True) => S1
+  replace BC := fun (_ : True) => BC
+  replace hM := fun (_ : True) => hM
+  clear hF hS f0 f1 f2 f3 f4 a0 a1 a2 a3 a4
+  rv_introT r2
+  rv_symT hp stop [335] with [hL, hnB, hnP] using [hbc, hprod]
+  · exact (M1 trivial).2.2.1
+  · exact (hM trivial).1.2.1
+  · exact BC trivial _ rfl rfl rfl
+  · have hP : FlushesFormT env m1 (top + 18446744073709551184#64) ∧
+        PairFootT.Grows env (cpb M (R .x9) top (R .x18)) m1 (top + 18446744073709551184#64) := by
+      unfold BCPost BytecodeT.PostT at hret1_16; exact ⟨hret1_16.1.1, hret1_16.2⟩
+    obtain ⟨M2, F2, S2⟩ := fstep hW hlim hm0 (M1 trivial) (F1 trivial) (S1 trivial) hret1_14 rfl hret1_17 hret1_15
+      hP.1 hP.2
+    have q192 := top_sub (top := top) (c := 18446744073709551424#64) (k := 192) rfl (by omega)
+    obtain ⟨M3, F3, S3, D3, -, -⟩ := pstep (d := top + 18446744073709551424#64) hW h16 hlim hm0 M2 F2 S2
+      (.inl ⟨by omega, by omega⟩) (by omega) hret2_14 rfl hret2_16 ⟨hret2_17, hret2_18⟩ hret2_15 hret2_19
+    exact h167 _ _ _ _ ⟨hm0, rfl, r8, hH, M3, F3, S3⟩ D3
+
+set_option rv_sym.heap true in
+/-- **From label 103** (pc 207): `col` into the block `B`, then four `col`s into `top - 264` to `top - 192`, then
+    `p128`. -/
+theorem p103 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    {need needC : Nat} (hnC : 480 + needC ≤ need) (hcol : ColAlT.colSpecT env p L.col.idx needC)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
+    (h128 : ∀ R M N m0, At env top ret regs m m0 N R M → R .x18 = 5#64 →
+      N ≤ (R .x9).toNat → (R .x9).toNat % 8 = 0 → (R .x9).toNat + 120 ≤ (env.next M).toNat →
+      FormT env M (R .x9) → FormT env M (top + 18446744073709551352#64) →
+      FormT env M (top + 18446744073709551376#64) → FormT env M (top + 18446744073709551400#64) →
+      FormT env M (top + 18446744073709551424#64) →
+      Above M (R .x9) ((R .x9).toNat + 120) → Above M (top + 18446744073709551352#64) ((R .x9).toNat + 120) →
+      Above M (top + 18446744073709551376#64) ((R .x9).toNat + 120) →
+      Above M (top + 18446744073709551400#64) ((R .x9).toNat + 120) →
+      Above M (top + 18446744073709551424#64) ((R .x9).toNat + 120) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 257, ret, top⟩ :: rest, R, M⟩) :
+    ∀ R M N m0, At env top ret regs m m0 N R M → R .x18 = 5#64 →
+      N ≤ (R .x10).toNat → (R .x10).toNat % 8 = 0 → (R .x10).toNat + 120 = (env.next M).toNat →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 207, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M N m0 ⟨hm0, r2, r8, hH, hM, hF, hS⟩ r18 b1 b2 b3
+  have hlim : env.stackLimit.toNat + 480 ≤ top.toNat := by omega
+  have hWM : Windows env top M := hW.after hM.2.1 hM.1.1
+  have hlay := env.layout
+  have htl := hW.top_le
+  replace hM : True → MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m M :=
+    fun _ => hM
+  replace hF : True → FInv env m0 (top + 18446744073709551184#64) N M := fun _ => hF
+  replace hS : True → Sums env top (env.next m0).toNat M := fun _ => hS
+  have hx10 : 0x10000000 ≤ (R .x10).toNat ∧ (R .x10).toNat + 120 ≤ 0x78000000 := by
+    have := hWM.heapEnd_le; have := (hF trivial).2.2.1; have := (hM trivial).1.2.1; have := hW.next_ge; omega
+  obtain ⟨hx10a, hx10b⟩ := hx10
+  have hx10c : (R .x10).toNat + 120 ≤ env.heapEnd.toNat := by have := (hM trivial).1.2.1; omega
+  replace b3 : True → (R .x10).toNat + 120 = (env.next M).toNat := fun _ => b3
+  rv_introT r2
+  rv_symT hp stop [257] with [hL, hnC] using [hcol]
+  · exact (hM trivial).2.2.1
+  · exact (hM trivial).1.2.1
+  · have := b3 trivial; simp only [Layouts.Form.byteSize]; omega
+  have t264 := top_sub (top := top) (c := 18446744073709551352#64) (k := 264) rfl (by omega)
+  have t240 := top_sub (top := top) (c := 18446744073709551376#64) (k := 240) rfl (by omega)
+  have t216 := top_sub (top := top) (c := 18446744073709551400#64) (k := 216) rfl (by omega)
+  have t192 := top_sub (top := top) (c := 18446744073709551424#64) (k := 192) rfl (by omega)
+  have b3 := b3 trivial
+  have n1 := hret1_14.1
+  have n2 := hret2_14.1
+  have n3 := hret3_14.1
+  have n4 := hret4_14.1
+  have n5 := hret5_14.1
+  obtain ⟨M1, F1, S1, G0, A0, -⟩ := pstep (d := R .x10) hW h16 hlim hm0 (hM trivial) (hF trivial) (hS trivial)
+    (.inr ⟨b1, by omega⟩) b2 hret1_14 rfl hret1_16 ⟨hret1_17, hret1_18⟩ hret1_15 hret1_19
+  obtain ⟨M2, F2, S2, G1, A1, K2⟩ := pstep (d := top + 18446744073709551352#64) hW h16 hlim hm0 M1 F1 S1
+    (.inl ⟨by omega, by omega⟩) (by omega) hret2_14 rfl hret2_16 ⟨hret2_17, hret2_18⟩ hret2_15 hret2_19
+  obtain ⟨G0, A0⟩ := K2 _ _ (by omega) G0 A0 (by omega) (.inr (by omega))
+  obtain ⟨M3, F3, S3, G2, A2, K3⟩ := pstep (d := top + 18446744073709551376#64) hW h16 hlim hm0 M2 F2 S2
+    (.inl ⟨by omega, by omega⟩) (by omega) hret3_14 rfl hret3_16 ⟨hret3_17, hret3_18⟩ hret3_15 hret3_19
+  obtain ⟨G0, A0⟩ := K3 _ _ (by omega) G0 A0 (by omega) (.inr (by omega))
+  obtain ⟨G1, A1⟩ := K3 _ _ (by omega) G1 A1 (by omega) (.inl (by omega))
+  obtain ⟨M4, F4, S4, G3, A3, K4⟩ := pstep (d := top + 18446744073709551400#64) hW h16 hlim hm0 M3 F3 S3
+    (.inl ⟨by omega, by omega⟩) (by omega) hret4_14 rfl hret4_16 ⟨hret4_17, hret4_18⟩ hret4_15 hret4_19
+  obtain ⟨G0, A0⟩ := K4 _ _ (by omega) G0 A0 (by omega) (.inr (by omega))
+  obtain ⟨G1, A1⟩ := K4 _ _ (by omega) G1 A1 (by omega) (.inl (by omega))
+  obtain ⟨G2, A2⟩ := K4 _ _ (by omega) G2 A2 (by omega) (.inl (by omega))
+  obtain ⟨M5, F5, S5, G4, A4, K5⟩ := pstep (d := top + 18446744073709551424#64) hW h16 hlim hm0 M4 F4 S4
+    (.inl ⟨by omega, by omega⟩) (by omega) hret5_14 rfl hret5_16 ⟨hret5_17, hret5_18⟩ hret5_15 hret5_19
+  obtain ⟨G0, A0⟩ := K5 _ _ (by omega) G0 A0 (by omega) (.inr (by omega))
+  obtain ⟨G1, A1⟩ := K5 _ _ (by omega) G1 A1 (by omega) (.inl (by omega))
+  obtain ⟨G2, A2⟩ := K5 _ _ (by omega) G2 A2 (by omega) (.inl (by omega))
+  obtain ⟨G3, A3⟩ := K5 _ _ (by omega) G3 A3 (by omega) (.inl (by omega))
+  refine h128 _ _ _ _ ⟨hm0, rfl, r8, hH, M5, F5, S5⟩ r18 ?_ ?_ ?_ G0 G1 G2 G3 G4 ?_ ?_ ?_ ?_ ?_
+  all_goals rw [Tactic.rf_get_x9]
+  exacts [b1, b2, by omega, A0.mono (by omega), A1.mono (by omega), A2.mono (by omega), A3.mono (by omega),
+    A4.mono (by omega)]
+
 end Rv64mc.Proof.Layout.FlushesDerefTailT
