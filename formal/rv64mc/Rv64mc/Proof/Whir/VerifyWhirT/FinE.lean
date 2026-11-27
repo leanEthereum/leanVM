@@ -12,7 +12,7 @@
 
   ## Main results
 
-  * `slices_keep`, `f5_ok`
+  * `slices_keep`, `slicesT_of`, `f5_ok`, `fin7a`
 -/
 
 import Rv64mc.Proof.Whir.VerifyWhirT.FinD
@@ -191,5 +191,34 @@ theorem f5_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       M.getMem (rvCapAt (top + 18446744073709551400#64)) := rfl
   rw [← e1] at hcap
   omega
+
+/-- **Part 7a**: the final level from `BInv` (pc 1298) to the checked query loop's head (`FQInv`, pc 1444), past it
+    (`CInv`, pc 1514), the exit (pc 1250) or an abort. -/
+theorem fin7a (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) {need needN needG needS needP needM : Nat} (hnN : 704 + needN ≤ need) (hnG : 704 + needG ≤ need)
+    (hnS : 704 + needS ≤ need) (hnP : 704 + needP ≤ need) (hnM : 704 + needM ≤ need)
+    (hns : Transcript.NextScalarsT.specT env p L.nextScalars.idx needN)
+    (hgc : Transcript.GrindCheckT.specT env p L.grindCheck.idx needG)
+    (hsq : SampleQueriesT.specT env p L.sampleQueries.idx needS)
+    (hpb : Aborts env p L.panicBoundsCheck.idx needP) (hmk : Transcript.MerkleT.specT env p L.merkle.idx needM)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hstk : env.stackLimit.toNat + need ≤ top.toNat) (h16 : top.toNat % 16 = 0) (hW : Windows env top m)
+    (hre : regs .x2 = top) (hpre : PreT env regs m) {lv : Nat}
+    (hexit : ∀ R M, R .x2 = top + 18446744073709550912#64 ∧ BaseM env ret top regs m M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1250, ret, top⟩ :: rest, R, M⟩)
+    (hlp : ∀ R M n k, FQInv env ret top regs m lv n k R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1444, ret, top⟩ :: rest, R, M⟩)
+    (hpast : ∀ R M, CInv env ret top regs m lv R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1514, ret, top⟩ :: rest, R, M⟩) :
+    ∀ R X, BInv env ret top regs m lv R X ∧
+      X.getMem (top + 18446744073709551152#64) = X.getMem (top + 18446744073709551128#64) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1298, ret, top⟩ :: rest, R, X⟩ :=
+  f1_ok env p i L hp hL hnN hns hstop hstk h16 hW hre hpre
+    (f2_ok env p i L hp hL hnG hgc hstop hstk h16 hW hre hpre hexit
+      (f3_ok env p i L hp hL hnS hnP hsq hpb hstop hstk h16 hW hre hpre hexit
+        (f4_ok env p i L hp hL hnM hmk hstop hstk h16 hW hre hpre hexit
+          (f5_ok env p i L hp hL (by omega) h16 hW hre hpre hexit hlp hpast))))
 
 end Rv64mc.Proof.Whir.VerifyWhirT
