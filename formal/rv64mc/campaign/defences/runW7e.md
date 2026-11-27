@@ -155,3 +155,50 @@ Base: cf92c6c3f. Worktree `/home/devops/leanEthereum/leanVM-t5`, branch `formal/
 - 8a257118d `docs(formal): batch 2 ledger and README for BlocksReprT and BytecodeNewPartsT`
 
 Final build: `lake build` of the six new modules -> `Build completed successfully (5220 jobs).` Head: 8a257118d.
+
+# Batch 3
+
+Base: 8a257118d. Worktree `/home/devops/leanEthereum/leanVM-t5`, branch `formal/rv64mc-total-t5-1`. Commits listed at the end of this section.
+
+## D8. `Bytecode::new` (215) total
+
+- **What**: four new modules over batch 2's `BytecodeNewPartsT` (contract unchanged: `PreT`, `PostT`, `SpecT` as committed in bda7b7964):
+  - `Proof/Bytecode/BytecodeNewLoopT.lean`: `LInv114`, `st3`, `pass_ok`, `loop114` (the blocks loop at instruction 228, label 114, `Total.loop` with measure `k` = chunks left after the current one; `through [196]` because label 98 is a backward goto's target).
+  - `Proof/Bytecode/BytecodeNewHashT.lean`: `blocks_toNat`, `size24_toNat`, `hashPart` (from instruction 140: `keccak_hash`, `K = (len + 0x3fff) >> 14`, `alloc(24 K)`, then `loop114` from block 0 or, with `K = 0`, `tail`).
+  - `Proof/Bytecode/BytecodeNewBytesT.lean`: `mem_byte`, `mem_byteN`, `next_byteN`, `copyPart` (instruction 124: `memcpy` of the `8 len` bytes to `P + 9` unless `len = 0`), `bytesPart` (instruction 82: the header's `P` and `0` read back, the nine `TAG` byte stores).
+  - `Proof/Bytecode/BytecodeNewT.lean`: `saved9`, `saved9_ok`, `hdr_ok`, `total` (`rv_autoT … stop [82]`: prologue, `is_valid_encoding_of_a_leanisa_program` through `(hiv ws)`, the error path's return, `alloc(8 len + 9)`, the header `(8 len + 9, P, 0)` at `sp`, `Vec<u8>::reserve`).
+  - `Table/BytecodeT7e2.bytecodeNew` (open: `env`, `keccak tables (InData)`), axioms pinned for it and for `BytecodeNewT.total`.
+- **Why**: cut at the program counters where the state is simplest (82 after `reserve`, 124 after the byte stores, 140 after the optional `memcpy`, 228 loop head, 238 tail), each part one or two calls, so every executor run stays under the default heartbeats (no `maxHeartbeats` anywhere). The byte stores are a separate part (82 to 124) because the next part needs `Mem` of the stored memory, which `bytesPart` proves on the goal's explicit memory (`repeat'` over `mem_byteN`/`next_byteN`) once the executor has produced it.
+- **Claims**:
+  1. Every callee precondition is discharged in the proof: `is_valid_encoding` (`PreT env ws` from 215's `PreT` through the prologue, closed by the executor), `alloc` twice (`8 len + 9 < 2^63` and `24 K < 2^63` from `len < 2^28`, which `Live` below `heapEnd ≤ 0x78000000` gives), `reserve` (`ReservePre env 1 1` and `VecT` of the header, from `hdr_ok` and `alloc`'s post), `memcpy` (`CopyPreT false`: no wrap, the destination `P + 9` fresh so apart from the slice below `NEXT` at entry, both off the stack, the destination in the heap window), `keccak_hash` (`HashPreT`: the digest slot `sp` in the stack window, the preimage in a window), `block_members` (closed by the executor: slot `sp + 0x20`, the chunk's `BufT` from `0x10000000 ≤ x11`, alignment and `x11 + 8 c ≤ slice + 8 len ≤ NEXT`), `handle_error` (`Aborts`, through `hstop`). The two obligations at 215 (on 216 and on 217) are struck in the ledger.
+  2. `mem_byte`: a byte store whose doubleword is at or above `NEXT` at entry and below `NEXT` now keeps `Mem`. It uses `frame_fresh` (address below `NEXT`), not `MemOk.fresh` (which asks `a + 8 ≤ NEXT`): when `len = 0` the preimage is 9 bytes and its second doubleword `P + 8` straddles `NEXT = P + 9`.
+  3. Impossible branches refuted, not assumed: `K = 0` with `len ≠ 0`, `K ≠ 0` with `len = 0` (`hashPart`, from `blocks_toNat`); `x22 - x22 ≠ 0` (`loop114`, short chunk); alloc's `0` result (closed by the executor through `Aborts`).
+  4. The loop's measure decreases: on the back edge `x22 - 0x4000 ≠ 0` with `0x4000 k < x22 ≤ 0x4000 (k + 1)` gives `k ≠ 0` and the new bounds for `k - 1`; both exits give `k = 0`, hence `i + 1 = K` and `x18 + 1 = K` for `tail`.
+  5. `pass_ok`: across `block_members` (frame: the slot `[top - 96, top - 72)` below the 72 bytes of slots, `MemOk.call_at`) and the three header stores at `Bk + 24 i` (fresh, `MemOk.fresh`): earlier blocks by `BlocksT.keep_after` (memory kept on `[Bk, Bk + 24 i)` and `[Bk + 24 K, NEXT)`), block `i` by `MembersVecT.move` (its elements at or above `NEXT` at the call, which is at least `Bk + 24 K`, so the stores miss them), `After` for block `i` from `GroupByWordT.PostT`'s freshness.
+  6. No existing statement changed. `BlockMembersPartsT` gained `preT_eq` (a new `rfl` theorem) and a rewrapped docstring (review t5b2 R1-1, R1-3).
+- **Evidence**: `campaign/scripts/lean-slot.sh --timeout 3600 lake build Rv64mc.Proof.Bytecode.BlockMembersPartsT Rv64mc.Proof.Bytecode.BytecodeNewLoopT Rv64mc.Proof.Bytecode.BytecodeNewHashT Rv64mc.Proof.Bytecode.BytecodeNewBytesT Rv64mc.Proof.Bytecode.BytecodeNewT Rv64mc.Table.BytecodeT7e2` -> `Build completed successfully (5236 jobs).`, no warning from these modules (module times: LoopT 7.3s, HashT 3.4s, BytesT 4.9s). `#guard_msgs` pins `[propext, Classical.choice, Quot.sound]` on `BytecodeNewT.total` and `BytecodeT7e2.bytecodeNew`. Grep of the changed `.lean` files for `sorry|admit|native_decide|bv_decide|implemented_by|^axiom|maxHeartbeats` and en/em dashes: empty. Lines at most 120 characters (Python count).
+- **Pre at the call site** (`sites2.py new`: `Main 27`, `x10 := sp + 0xe8`, `x11 := x11 + 8`, `x12 := ` the word at `x11`): owed by `main` (7), new obligation in the ledger.
+- **Who uses which conjunct of the post**: `main` (7), the only caller: the first word `-1` (it compares with `-1` right after the call) and, on the other branch, `VecT … 24`, `BlocksT` and the buffer's freshness, which reach 161 (`EvaluateT.PreT`) through `blocksW_of` after `main` moves the header to its own slot. 161's obligation text was updated by the coordinator on the merged branch; not re-edited here.
+- **R1-2 (not done)**: adding the `len` word at `+0x18` and the blocks' elements' freshness to `PostT` was skipped: it changes a stated contract for a fact no caller needs (161 needs neither, the coordinator's note), and `main`'s proof would then have to carry more.
+
+## Where to look hardest (batch 3)
+
+- `LInv114`'s `x22` bounds and `hashPart`'s initial state: `0x4000 (K - 1) < len ≤ 0x4000 K` for `K = (len + 0x3fff) / 0x4000`, `len ≠ 0`.
+- `copyPart`'s `CopyPreT` closing (the destination window, `OffStack`, non-overlap): the executor closed the non-overlap and no-wrap goals itself once `e9` and `hsh` were in the context; only the window disjunction is closed by hand.
+- `bytesPart`'s `simp only [hmP, hm0, BitVec.add_zero] at *` turns the header loads into `P` and `0` in every goal and hypothesis (the executor does not read memory facts of loaded words).
+
+## Ledger (batch 3)
+
+- Row 215 `yes` (`Proof/Bytecode/BytecodeNewT, BytecodeNewBytesT, BytecodeNewHashT, BytecodeNewLoopT, BytecodeNewPartsT`, `BytecodeT7e2.bytecodeNew`, open `env; keccak tables (InData)`).
+- Struck: 215's obligations on 216 (step 16) and 217 (step 103). New: `main` (7) calling 215 at step 27.
+- README's `Proof/` bullet for the five modules; `Table/` list already had `BytecodeT7e2`.
+
+## Commits (batch 3)
+
+- 8735eba9d docs(formal): Bytecode::new total in the ledger and README; main's obligation on it
+- a1a56ca57 feat(formal): Bytecode::new total (BytecodeNewT, BytecodeT7e2.bytecodeNew)
+- c46cce496 feat(formal): Bytecode::new's preimage, tag bytes and words (BytecodeNewBytesT)
+- f8536935e feat(formal): Bytecode::new from its hash on (BytecodeNewHashT); BlockMembersT.preT_eq, a docstring rewrapped
+- afd2f342b feat(formal): Bytecode::new's blocks loop (BytecodeNewLoopT)
+
+Head: 8735eba9d.
