@@ -248,6 +248,8 @@ theorem pro_keep {m : MachineState} {top a0 a1 a2 a3 a4 a5 a6 b : Word} (h56 : 5
     MachineState.getMem_setMem_ne (ne _ 16 rfl (by omega) (by omega)),
     MachineState.getMem_setMem_ne (ne _ 8 rfl (by omega) (by omega))]
 
+-- One executor run over a pass (`on_stack`'s call, the push and its `reserve` branch) and the closings of both
+-- branches in one declaration exceed the default budget.
 set_option maxHeartbeats 400000 in
 set_option rv_sym.heap true in
 /-- **The loop**, from its head: the return when no claim is left, else `on_stack` of the next and `push`; one claim

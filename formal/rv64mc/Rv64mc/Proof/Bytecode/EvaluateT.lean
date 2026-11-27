@@ -305,7 +305,7 @@ local macro "tail_rest" : tactic => `(tactic| (
     · exact .inr ⟨.inl ⟨d1, by omega⟩, d3⟩))
 
 -- One run of the executor over the iterator's eight frame stores and the sum's call, both branches of the zip's
--- length and their closings in one declaration, pass the default budget.
+-- length and their closings in one declaration, exceed the default budget.
 set_option maxHeartbeats 400000 in
 set_option rv_sym.heap true in
 /-- **After the second `eq_kernel`** (instruction 33): the sum's iterator built in the frame, the sum (`ESumBlocksT`),
