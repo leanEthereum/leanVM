@@ -3,13 +3,13 @@
 
   The states at which `verify_keccak`'s proof is cut (template label `k` is program counter `2 k`; the stack pointer
   is `top - 2544`, so `sp + k` is `top + (2 ^ 64 - 2544 + k)`): after the grind (`I81`), after the lanes'
-  `eq_kernel` (`I114`), after the weights' loop (`I162`), after `last` (`I214`), after the layers (`I326`, also at
+  `eq_kernel` (`I114`), after `last` (`I214`), after the layers (`I326`, also at
   label 370), at the inputs' `sumcheck` (`I441`), after the slices' `next_scalars` (`I512`), and the epilogue
   (`FInv`, label 65). Each names the registers and frame words the rest of the function reads.
 
   ## Main definitions
 
-  * `SlOk`, `I81`, `I114`, `I162`, `I214`, `I326`, `I441`, `I512`, `FInv`
+  * `SlOk`, `I81`, `F2`, `I114`, `I214`, `I326`, `I441`, `I512`, `FInv`
 
   ## Main results
 
@@ -53,20 +53,6 @@ def I114 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     VecT env M (top + 18446744073709549152#64) 16 ∧ R .x8 = M.getMem (top + 18446744073709549160#64) ∧
     R .x9 = M.getMem (top + 18446744073709549168#64) ∧ VecT env M (top + 18446744073709549176#64) 16 ∧
     VecT env M (top + 18446744073709549200#64) 16 ∧ BaseM env ret top regs m M
-
-/-- After the weights' loop (label 162): as `I114`, the segment's pointer and length at `sp + 0x30`, `sp + 0x28`,
-    the lanes' pointer and length in `s6`, `s7`, the weights (capacity `s10`, pointer at `sp + 0x18`, length `s5`)
-    `VecOk`. -/
-def I162 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
-    Prop :=
-  R .x2 = top + 18446744073709549072#64 ∧ R .x19 = regs .x15 ∧ R .x20 = regs .x13 ∧ 4 ≤ (regs .x15).toNat ∧
-    F2 top regs M ∧ M.getMem (top + 18446744073709549144#64) = regs .x16 ∧
-    VecT env M (top + 18446744073709549152#64) 16 ∧
-    M.getMem (top + 18446744073709549120#64) = M.getMem (top + 18446744073709549160#64) ∧
-    M.getMem (top + 18446744073709549112#64) = M.getMem (top + 18446744073709549168#64) ∧
-    VecT env M (top + 18446744073709549176#64) 16 ∧ VecT env M (top + 18446744073709549200#64) 16 ∧
-    R .x22 = M.getMem (top + 18446744073709549208#64) ∧ R .x23 = M.getMem (top + 18446744073709549216#64) ∧
-    VecOk env M (R .x26) (M.getMem (top + 18446744073709549096#64)) (R .x21) ∧ BaseM env ret top regs m M
 
 /-- After `last` (label 214): the transcript in `s11`, `F2`, the point `VecT`, the weights `VecOk`. -/
 def I214 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
