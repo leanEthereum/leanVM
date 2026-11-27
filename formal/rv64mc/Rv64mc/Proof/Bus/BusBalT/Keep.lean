@@ -13,7 +13,7 @@
 
   ## Main results
 
-  * `fr_kp`, `hp_kp`, `claimsT_keep`, `cmem_keep`, `claims_grown`
+  * `fr_kp`, `hp_kp`, `vecT_len`, `claimsT_keep`, `cmem_keep`, `claims_grown`
 -/
 
 import Rv64mc.Proof.Bus.BusBalT.Cuts
@@ -44,6 +44,18 @@ theorem hp_kp {P : Word → Prop} {s : Word}
     (hP : ∀ x : Word, x.toNat < (env.next X).toNat → ¬ P x) :
     ∀ x : Word, x.toNat < (env.next X).toNat → Y.getMem x = X.getMem x :=
   fun x h => keep x (.inl h) (hP x h)
+
+/-- **A vector with a new length** at most its capacity, its capacity and pointer words kept, `NEXT` no lower. -/
+theorem vecT_len {a : Word} {s : Nat} (h : VecT env X a s) (h0 : Y.getMem a = X.getMem a)
+    (h8 : Y.getMem (a + 8#64) = X.getMem (a + 8#64)) (hl : (Y.getMem (a + 16#64)).toNat ≤ (X.getMem a).toNat)
+    (hn : (env.next X).toNat ≤ (env.next Y).toNat) : VecT env Y a s := by
+  obtain ⟨hw, ⟨hw', ha, hb, hc⟩, -⟩ := h
+  rw [Runtime.GrowAmortized.rvCapAt_eq, Runtime.GrowAmortized.rvPtrAt_eq] at hb
+  rw [Runtime.GrowAmortized.rvCapAt_eq] at hc
+  refine ⟨hw, ⟨hw', ha, ?_, ?_⟩, ?_⟩
+  · rw [Runtime.GrowAmortized.rvCapAt_eq, Runtime.GrowAmortized.rvPtrAt_eq, h0, h8]; exact hb.mono hn
+  · rw [Runtime.GrowAmortized.rvCapAt_eq, h0]; exact hc
+  · rw [Runtime.VecHdrT.vecLen_eq, Runtime.VecHdrT.vecCap_eq, h0]; exact hl
 
 /-- **The claims kept** where their header's words and the heap below `NEXT` are, `NEXT` no lower. -/
 theorem claimsT_keep {C : Word} (h : ClaimsT env X C) (hn : (env.next X).toNat ≤ (env.next Y).toNat)
