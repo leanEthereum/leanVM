@@ -30,12 +30,13 @@ set_option hygiene false in
 /-- A word `top + c` of the frame, as a number. -/
 local macro "tn" : tactic => `(tactic| (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))
 
-/-- **After `merkle`** (step 352): `PC`, the queries' slice `(x20, x23)`, `RdW`, `NM`, `HS`, `OP`, `WS`, the slot
+/-- **After `merkle`** (step 352): `PC`, the queries' slice `(x20, x23)`, `RdW`, `NM`, `HS`, `OP`, `WS`, the queries'
+    capacity at `sp + 0x30` not the niche, the slot
     `sp + 0x1e8` (the opened rows) unless `Err` a vector of 16-byte `(ptr, len)` slices, each a `SliceKT`. -/
 def N8 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (lv : Nat) (R : Reg → Word)
     (X : MachineState) : Prop :=
   PC top R X ∧ InducedWeightT.SliceN env (R .x20) (R .x23) 8 ∧ RdW top lv X ∧ NM env ret top regs m lv X ∧
-    HS env top X ∧ OP env top X ∧ WS env top X ∧
+    HS env top X ∧ OP env top X ∧ WS env top X ∧ X.getMem (top + 18446744073709550960#64) ≠ 18446744073709551615#64 ∧
     (X.getMem (top + 18446744073709551400#64) ≠ 18446744073709551615#64 →
       VecT env X (top + 18446744073709551400#64) 16 ∧
         ∀ k < (X.getMem (top + 18446744073709551400#64 + 16#64)).toNat,
@@ -55,7 +56,7 @@ theorem mk_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 704, ret, top⟩ :: rest, R, X⟩) :
     ∀ R X, N7 env ret top regs m lv R X →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 686, ret, top⟩ :: rest, R, X⟩ := by
-  rintro R M ⟨⟨h2, h19, h26, h22, h27⟩, h18, hq, hRd, hN, hS, hOP, hWS⟩
+  rintro R M ⟨⟨h2, h19, h26, h22, h27⟩, h18, hq, hRd, hN, hS, hOP, hWS, hT30⟩
   have hB := hN.lv.base
   have hc0 := hB.1.2.1
   have hn0 := hB.1.1.1
@@ -75,12 +76,12 @@ theorem mk_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   rv_introT hR
   have hlim : env.stackLimit.toNat + 704 ≤ top.toNat := by omega
   have hX := PLift.up (And.intro hN (And.intro hRd (And.intro h26 (And.intro h22 (And.intro h27
-    (And.intro hS (And.intro hOP hWS)))))))
-  clear hN hRd h26 h22 h27 hS hOP hWS
+    (And.intro hS (And.intro hOP (And.intro hWS hT30))))))))
+  clear hN hRd h26 h22 h27 hS hOP hWS hT30
   obtain ⟨-, ⟨⟨t1, t2, t3, t4⟩, t5, t6, t7, t8, t9⟩, ⟨⟨o1, o2⟩, ⟨o3, o4⟩⟩, -⟩ := hB
   rv_symT hp stop [704] with [hL, hlim] using [hmk]
   all_goals
-    obtain ⟨hN, hRd, h26, h22, h27, hS, hOP, hWS⟩ := hX.down
+    obtain ⟨hN, hRd, h26, h22, h27, hS, hOP, hWS, hT30⟩ := hX.down
     have hlay := env.layout
   · unfold OpeningsT at hOp; exact hOp
   have hT1 : TranscriptAtT env m1 (regs .x10) :=
@@ -118,7 +119,7 @@ theorem mk_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       rw [toNat_add_ofNat (by omega)] at this
       omega
   refine hok _ _ ⟨pc_keep ⟨h2, h19, h26, h22, h27⟩ (kw _ (.inl rfl)) (kw _ (.inr (.inl rfl)))
-    (kw _ (.inr (.inr (.inl rfl)))) h2.symm h19.symm rfl rfl rfl, hq, hRd1, hN1, ?_, ?_, ?_, hret1_30⟩
+    (kw _ (.inr (.inr (.inl rfl)))) h2.symm h19.symm rfl rfl rfl, hq, hRd1, hN1, ?_, ?_, ?_, ?_, hret1_30⟩
   · unfold HS at hS ⊢
     rw [kw _ (.inr (.inr (.inr (.inl rfl)))), kw _ (.inr (.inr (.inr (.inr (.inl rfl)))))]
     exact hS
@@ -128,5 +129,6 @@ theorem mk_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   · unfold WS at hWS ⊢
     rw [kx _ (.inl rfl), kx _ (.inr rfl)]
     exact hWS
+  · rw [FH _ (by decide) (by decide)]; exact hT30
 
 end Rv64mc.Proof.Whir.VerifyWhirT

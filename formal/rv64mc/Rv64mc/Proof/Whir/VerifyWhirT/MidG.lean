@@ -24,6 +24,7 @@ namespace Rv64mc.Proof.Whir.VerifyWhirT
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Transcript Rv64mc.Spec.Runtime
 open Rv64mc.Proof.Runtime.MemsetT (InWin)
 open Rv64mc.Proof.Runtime.VecReprT (VecT BufT)
+open Rv64mc.Proof.Runtime.VecHdrT (vecCap_eq vecPtr_eq vecLen_eq)
 open Rv64mc.Proof.Multilinear.OwnSliceT (OwnSlice)
 open Rv64mc.Proof.Transcript.TranscriptReprT
 open Rv64mc.Proof.Transcript (getMem_setMem_off)
@@ -71,11 +72,25 @@ def WS (env : Env) (top : Word) (X : MachineState) : Prop :=
   InducedWeightT.SliceN env (X.getMem (top + 18446744073709551496#64)) (X.getMem (top + 18446744073709551504#64)) 16
 
 /-- **After `powers`** (step 343): `PC`, the transcript `x18`, the queries' slice `(x20, x23)` (8-byte words),
-    `RdW`, `NM`, `HS`, `OP`, `WS`. -/
+    `RdW`, `NM`, `HS`, `OP`, `WS`, the queries' capacity (spilled at `sp + 0x30`, the `Queries` glued claim's tag)
+    not the niche. -/
 def N7 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (lv : Nat) (R : Reg → Word)
     (X : MachineState) : Prop :=
   PC top R X ∧ R .x18 = regs .x10 ∧ InducedWeightT.SliceN env (R .x20) (R .x23) 8 ∧ RdW top lv X ∧
-    NM env ret top regs m lv X ∧ HS env top X ∧ OP env top X ∧ WS env top X
+    NM env ret top regs m lv X ∧ HS env top X ∧ OP env top X ∧ WS env top X ∧
+    X.getMem (top + 18446744073709550960#64) ≠ 18446744073709551615#64
+
+/-- A vector's capacity is not the niche. -/
+theorem cap_ne_m {env : Env} {M : MachineState} {a : Word} {s : Nat} (h : VecT env M a s) (hs : 0 < s) :
+    vecCap M a ≠ 18446744073709551615#64 := by
+  obtain ⟨-, ⟨-, -, -, hc⟩, -⟩ := h
+  rw [Runtime.GrowOne.rvCapAt_eq, ← vecCap_eq] at hc
+  intro he
+  rw [he] at hc
+  have : (18446744073709551615#64 : Word).toNat = 18446744073709551615 := rfl
+  rw [this] at hc
+  have := Nat.le_mul_of_pos_right 18446744073709551615 hs
+  omega
 
 set_option rv_sym.heap true in
 /-- **The query weights** (steps 325 to 342): `sample_queries`' `Err` to the exit, the spill, `Sponge::sample`, its
@@ -161,7 +176,7 @@ theorem pw_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   simp only [BitVec.reduceAdd] at pw lw
   rw [pw, lw] at hw
   refine hok _ _ ⟨pc_keep ⟨h2, h19, h26, h22, h27⟩ (kw _ (.inl rfl)) (kw _ (.inr (.inl rfl)))
-    (kw _ (.inr (.inr (.inl rfl)))) h2.symm h19.symm rfl rfl rfl, rfl, hq, d5, n5, ?_, ?_, hw⟩
+    (kw _ (.inr (.inr (.inl rfl)))) h2.symm h19.symm rfl rfl rfl, rfl, hq, d5, n5, ?_, ?_, hw, ?_⟩
   · unfold HS at hS ⊢
     rw [kw _ (.inr (.inr (.inr (.inl rfl)))), kw _ (.inr (.inr (.inr (.inr (.inl rfl)))))]
     exact hS
@@ -173,5 +188,9 @@ theorem pw_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     rw [x1] at h1
     rw [x4, x3] at h2
     omega
+  · obtain ⟨-, -, cS, -, -⟩ := Runtime.SavedT.hdr_at top 18446744073709551400#64 M
+    rw [F5 _ (by decide) (by decide), getMem_setMem_off (by decide), getMem_setMem_off (by decide),
+      F2 _ (by decide) (by decide), MachineState.getMem_setMem_eq, ← cS]
+    exact cap_ne_m hv (by omega)
 
 end Rv64mc.Proof.Whir.VerifyWhirT
