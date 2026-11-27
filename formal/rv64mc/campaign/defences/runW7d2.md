@@ -66,5 +66,60 @@ Head: c52dc17db. Commits: ac79f73cb (`OpenT.Base`, `Head`), 946793bf5 (`OpenT.Lo
 - **Loops**: three `Total.loop`s (`inner` on the lane's weights left, `middle` on the weights left, `outer` on `count - s`).
 - **Evidence**: `lake build Rv64mc.Proof.Keccak.OpenT Rv64mc.Table.KeccakT7d2` -> `Build completed successfully (5690 jobs)`; axioms pinned; no `sorry`, no raised `maxHeartbeats`.
 
+## Not done (part 2)
+- `verify_keccak` (60): done in Session 2 below.
+
+# Session 2 (base `c52dc17db`): `verify_keccak` (60)
+
+Head: `b3f403b8a`. Commits, oldest first: `4be34399a` (`Base`, `Calls`), `d9778eeff` (`Inv`), `160b8397e` (review R1-1: `KeccakT7d2.verifyLayer` derives `hrc` from `hk`, legend entry `KECCAK_RC table` dropped), `726ffbbfd` (`Layers`), `0a6e80093` (`Entry`), `de0851f89` (`Weights`, `Last`), `525f98048` (`TailBase`, `Tail`, `Tail2`, `Tail3`, `DotNe`), `3f7bcebe8` (`Outputs`, `Inputs`), `38bc64a40` (`Total`, `Table/KeccakT7d3`), `b3f403b8a` (ledger, README).
+
+How the work was done: I wrote the contract (`Base`), the sealed callee contracts (`Calls`) and the cut states (`Inv`); five forks of this agent (same context) proved the parts between the cuts in parallel (R1 `Entry`, R2 `Weights`/`Last`, R3 `Layers`, R4 `Outputs`/`Inputs`, R5 `Tail*`/`DotNe`); I composed them (`Total`) and wrote the `Table` instance. The reviewer should read the parts as my own work.
+
+| idx | function | contract | module | `Table` theorem | open hypotheses |
+|---|---|---|---|---|---|
+| 60 | `keccak::verify_keccak` | `VerifyKeccakT.specT` (safety; `Out` = result 88 bytes, sponge, stream offset; `AbortStop`) | Proof/Keccak/VerifyKeccakT (+ 14 part modules) | KeccakT7d3.verifyKeccak | callees' only (env; clmul; keccak tables; RMFE_PROJECT; Scaled::new divisor; RMFE_EMBED; from_iter and from_elem bounds; lane constant; KECCAK_PI/RHO/magic, RhoAt) |
+
+## S2-D1. The contract (`VerifyKeccakT/Base.lean`)
+- **What**: `PreT`: transcript (`a1`) `TranscriptAtT`/`OwnedT`; result (`a0`, 88 bytes) `InWin`, aligned, `Owned`, `Apart` from the transcript and its proof; `instance` (`a4`, `a5` elements) and `output` (`a6`, 25 elements) each `OwnSlice` (none, or owned, in a window, aligned). `a2`, `a3` (shape) any. `PostT`: transcript `TranscriptAtT`/`OwnedT`, proof address kept, `ResOk`: unless `[a0] = -1`, the point at `a0` and the slices at `a0 + 24` `VecT`, and unless `[a0 + 48] = -1` (`outputs: None`) the outputs' point at `a0 + 48` `VecT`.
+- **Why**: class D, safety. `walk` (42, the only caller, `cg.json`) at template steps 541 to 589 reads the tag, the point (to `sp + 0x440`, `ring_switch`'s point header), the slices' pointer and length (`ring_switch`'s `s`: `VecT`'s `BufT` gives "none or in a window and aligned"), the outputs' tag and header (pushed into a column claim with `[4, word]`); so `VecT` of each. `OwnSlice` for the slices: what `eq_kernel` (step 237, `take 4`), `concat` (steps 102 `drop 4` and 438, its `SliceT` from `Owned`: below `NEXT` or at or above `sp`, the latter above `heapEnd`) and `dot` (step 204, `output`) need, and what `walk`'s vectors give (`OwnSlice.of_bufT`).
+- **Rejected**: lengths in `PostT` (no caller safety reads them); `outputs`' word.
+- **Pre at the one site** (`sites2.py verifyKeccak`: `walk` step 540, `x10 = sp + 0x2c0`, `x11 = sp + 0x98`, `x12`, `x13` from `sp + 0x2b0/0x2b8`, `x14`, `x15`, `x16` from the object at `[sp + 0x30]`): recorded as an obligation on 42 (argued, not proved).
+
+## S2-D2. Sealed calls (`VerifyKeccakT/Calls.lean`, plus local ones)
+- **What**: each call goes through a wrapper whose pre (`TrPre`, `GcPre`, `VlPre`, `OpPre`, `ScPre`, `EkPre`, `CcPre`, `DtPre`; local: `RsPre` (reserve, `Weights`), `McPre` (memcpy, `Inputs`), `MlPre`, `CrPre`, `Dt2Pre` (`TailBase`)) and post (`SaPost`, `NsPost`, `NssPost`, `VlPost`, `OpPost`, `ScPost`, `VPost`, `TrPost`, ...) are `@[irreducible]`, parametrized by the slot's literal frame offset `s` (`top + s`), side conditions by `decide`. Posts carry `BaseM` and `FK top s n` (the frame but the slot), read by `fk_rd`. Generic lemmas: `tr_post` (any `NextScalar.Out n` callee), `sret_post` (a 24-byte sret). `grinding_bits`, `baseMul`, `E::mul` (pre `True`, no memory) are called directly.
+- **Claims**: the ledger's obligations at 60's calls are discharged inside the wrappers: `VerifyLayerT.PreT` at 263 and 300 (claim `sp + 0x98` built from the kernel's, the point's and the weights' headers by `vecT_of`; the loop's the previous result copied to `sp + 0xf0`), `OpenT.PreT` at 380 and 487, `sumcheck` at 450 (static `eq_factors`, hypothesis `heq` of `total`, discharged at `Table/KeccakT7d3` by `TranscriptT7b.eqFactorsStatic.2.1` after `hi + lo = addr` by `decide`), `eq_kernel` at 113, 167, 237 (237: `OwnSlice.take` of `instance` with `4 ≤ log_steps` from the check at steps 16 to 21), `concat` at 102, 438, 557, `multilinear_eval::<E>` at 522 (`SliceE` of the last claim's `mu` and of `low`), `dot` at 204 and 578, the transcript chain's calls.
+
+## S2-D3. `dot` at step 578 (`DotNe.lean`, finding against `DotOwnT`'s use)
+- `dot(row, 64, slices.ptr, slices.len)`: `next_scalars`' `OkVec` gives the slices `VecT` but not their length; with capacity and length `0`, `BufT` says nothing of the pointer, so `DotOwnT.PreT`'s `Owned` of the second slice cannot be shown. `dot`'s template (label 39) calls `assert_failed` when the lengths differ. `DotNe.neT` (a third contract of `dot`, proved over its template from `assert_failed`'s `Aborts`): from `x13 ≠ x11` it ends the run (`AbortStop`). `Tail2.pD` splits on the length: `0` (≠ 64) by `neT`, otherwise the capacity is positive, the buffer `Live`, `dt_sealed`. `Table`: `neT ... (RuntimeT.assertFailedUsizeUsize env)` at `dot`'s index.
+
+## S2-D4. Cut states (`VerifyKeccakT/Inv.lean`) and parts
+- `I81` (label 81), `J103` (`Entry`), `I114`, `W162`/`D191` (`Weights`, `Last`), `I214`, `J264`, `L293 k` (`Layers`), `I326` (labels 326 and 370), `K415`, `I441`, `J480`, `J488` (`Outputs`, `Inputs`), `I512`, `TB`, `T558` (`Tail*`), `FInv` (label 65). Each names the registers and frame words the rest reads; vectors whose headers move to registers as `VecOk`/`SlOk`.
+- Loops: the weights' loop (`Weights.wl_loop`, `Total.loop`, measure `1600 - j`, stores into the reserved block whose room `RsPost` gives; the branch where `reserve` grows refuted by `decide`), the layers' loop (`Layers.ly_loop`, measure `depth - k`, `k` from 1, exits when `k + 1 = depth`). The other 22 back edges of `cg.json`'s count are forward jumps of the segment dispatches (to labels 191, 371, 480), not loops.
+- `total` (`Total.lean`): `rv_autoT ... stop [28]` (the prologue's first `sp -= 0x7f0` and the 13 saves; label 14's `sp -= 0x200` is in `Entry`), `Ctx` from the pre, the parts chained, `BaseM` of the saves by `rv_closeT` and `TranscriptAtT.frameF`; the parts' hypotheses cleared before the closers (with them in context the closing `rv_closeT` timed out at `whnf`).
+
+## Evidence
+- `campaign/scripts/lean-slot.sh --timeout 3600 lake build Rv64mc.Table.KeccakT7d3` (under `ulimit -v 25165824`) -> `Build completed successfully (5730 jobs).` (after the last edit of `Inv`, so every part rebuilt), no warning from the new modules.
+- Axioms: `VerifyKeccakT.total` and `KeccakT7d3.verifyKeccak` pinned `[propext, Classical.choice, Quot.sound]`; `KeccakT7d2.verifyLayer` (edited for R1-1) still pinned.
+- `grep -n "sorry\|admit\|native_decide\|bv_decide\|maxHeartbeats" Rv64mc/Proof/Keccak/VerifyKeccakT/*.lean Rv64mc/Table/KeccakT7d3.lean` -> nothing; lines at most 120 characters (character count); no em or en dashes.
+- No existing statement changed except `KeccakT7d2.verifyLayer`'s hypothesis list (R1-1, one hypothesis removed, as the coordinator asked).
+
+## Ledger
+- Row 60 `yes`. Struck: `VerifyLayerT.PreT` at 60, `OpenT.PreT` at 60. Annotated "discharged at 60": `dot` (158/60, with `DotNe`), the transcript chain, `eq_kernel`, `sumcheck`, `concat` (87). New obligation: `VerifyKeccakT.PreT` at `walk` (42) step 540.
+
+## Lessons (executor)
+- `rv_symT` takes the first contract in `using` whose callee matches: two sealed instances of one callee with different slots in one run give the second call the first's pre. One part per such call.
+- `lake build` under the 24 GB address cap sometimes fails to create a thread and exits silently; rerun (a silent `chk` is not success).
+- `repeat (refine lemma ?_)` over a `setMem` chain can hit maximum recursion on the last failing unification (not caught by `repeat`): use `iterate n`.
+- `rw [fk_rd ..]` without `(c := ...)` can rewrite a matching read inside the register file.
+
 ## Not done
-- `verify_keccak` (60, 626 instructions, 24 loops): not started (budget). Its callees are now all total; its post must give what `walk` (42) needs. The obligations `VerifyLayerT.PreT` and `OpenT.PreT` at 60 are in the ledger.
+- Nothing of the brief. No review round has run on Session 2.
+
+## Where to look hardest
+- `Calls.dt_sealed`/`TailBase.dt2_sealed` and `DotNe.neT`: the case split on the slices' length at step 578.
+- `Inv.I512`/`Tail3.p558`: `ResOk`'s outputs disjunct (`[sp + 0x38]` is `-1` or the capacity of the vector at `sp + 0x148`, its pointer and length read at `0x150`, `0x158`).
+- `VerifyKeccakT.PreT` at `walk` step 540: `output = [obj + 0x110] + 0x280` with 25 elements inside the vector only after the code's length check `> 0x40` (so `OwnSlice` holds there); argued from the template.
+
+## Close-out at the merge of session 2 (by the coordinator)
+
+Review t4s2 R1 (clean) nits: the third `dot` contract is `VerifyKeccakT.neT` in module `VerifyKeccakT/DotNe` (the ledger now says so); the `multilinear_eval::<E>` obligation now records 60's site as discharged by `ml_sealed`; of the 22 back edges that are not loops, 8 go to the segment dispatches (191, 371, 480), 11 to the epilogue at 65 and the rest to error or check-outcome blocks (404, 532, 543), none a loop; and `grinding_bits`, `base_mul`, `E::mul` and the abort callees are called directly, not through sealed contracts (README corrected).
