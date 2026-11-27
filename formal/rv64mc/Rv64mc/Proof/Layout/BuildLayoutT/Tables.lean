@@ -4,14 +4,15 @@
   `build_layout` (function 45) from `tables`' call (label 179) to the outer loop's head (label 212, `OI 0`) or, with
   no rows, past it (label 315, `MS`): the heights' capacity saved at `sp`, `tables()` into `sp + 0x40`, the empty
   `push`, `pull` and `count` at `sp + 0x58`, `0x70`, `0x88`, the tables' length and pointer and the heights' length
-  saved, the loop's bound `min(6, heights, rows) = min(rows, 6)`. The tables are frozen at `tables`' return.
+  saved, the loop's bound `min(6, heights, rows) = min(rows, 6)`. The tables are frozen at `tables`' return; the loop's
+  head gets `OIn 0` (`NEXT` at the entry at most `NEXT` there).
 
   ## Main results
 
   * `sf_of`, `tb_ok`
 -/
 
-import Rv64mc.Proof.Layout.BuildLayoutT.Inv
+import Rv64mc.Proof.Layout.BuildLayoutT.OuterA
 
 namespace Rv64mc.Proof.Layout.BuildLayoutT
 
@@ -69,7 +70,7 @@ theorem tb_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
-    (h424 : ∀ R M, OI env top ret regs m 0 R M → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 424, ret, top⟩ :: rest, R, M⟩)
+    (h424 : ∀ R M, OIn env top ret regs m 0 R M → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 424, ret, top⟩ :: rest, R, M⟩)
     (h630 : ∀ R M, MS env top ret regs m R M → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 630, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M, TS env top ret regs m R M → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 358, ret, top⟩ :: rest, R, M⟩ := by
   rintro R M ⟨r2, r20, r8, -, hM, hF, hB, h18, h18c, hc63⟩
@@ -140,14 +141,15 @@ theorem tb_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     have hSF := sf_of (hl := R .x18) hlim htl h16 hM1 hF1 h01 hret1_22 hret1_23 hbuf hret1_25 hH1
   · exact h630 _ _ ⟨m1, _, _, _, _, by rw [Tactic.rf_get_x2], by rw [Tactic.rf_get_x19], hSF⟩
   · refine h424 _ _ ⟨m1, _, _, _, _, by rw [Tactic.rf_get_x2], by rw [Tactic.rf_get_x27],
-      by rw [Tactic.rf_get_x21], by rw [Tactic.rf_get_x19], by rw [Tactic.rf_get_x20, r20], ?_, hSF⟩
-    exact Nat.pos_of_ne_zero fun h => hc (BitVec.eq_of_toNat_eq h)
+      by rw [Tactic.rf_get_x21], by rw [Tactic.rf_get_x19], by rw [Tactic.rf_get_x20, r20], ?_, hSF, ?_⟩
+    · exact Nat.pos_of_ne_zero fun h => hc (BitVec.eq_of_toNat_eq h)
+    · exact hn0.trans hnx1
   · exact h630 _ _ ⟨m1, _, _, _, _, by rw [Tactic.rf_get_x2], by rw [Tactic.rf_get_x19], hSF⟩
   · have g2 := BitVec.le_def.1 hc_2
     have g0 : (R .x8).toNat ≠ 0 := fun h => hc (BitVec.eq_of_toNat_eq h)
     rw [r8] at g2 g0
     refine h424 _ _ ⟨m1, _, _, _, _, by rw [Tactic.rf_get_x2], by rw [Tactic.rf_get_x27], ?_,
-      by rw [Tactic.rf_get_x19], by rw [Tactic.rf_get_x20, r20], ?_, hSF⟩
+      by rw [Tactic.rf_get_x19], by rw [Tactic.rf_get_x20, r20], ?_, hSF, hn0.trans hnx1⟩
     · rw [Tactic.rf_get_x21]; apply BitVec.eq_of_toNat_eq; rw [r8]; omega
     · show 0 < (R .x18).toNat; omega
 

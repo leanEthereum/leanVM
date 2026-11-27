@@ -1,14 +1,10 @@
 /-
   Rv64mc.Proof.Layout.BuildLayoutT.Total
 
-  `build_layout` (function 45) is total, given its outer loop (`OuterT`: from `OI 0` at label 212 to `MS` at label
-  315, with the inner loop over each table's count columns). The entry run to the rows loop (pc 84) or an error's
-  return (pc 174), then the parts in order: `rows_loop`, `hd_ok`, `al_ok`, `rs_ok`, `hl_loop`, `tb_ok`, the outer
+  `build_layout` (function 45) is total, given its outer loop (`OuterTn`, `OuterStmt.lean`: from `OIn 0` at label 212
+  to `MS` at label 315, with the inner loop over each table's count columns). The entry run to the rows loop (pc 84)
+  or an error's return (pc 174), then the parts in order: `rows_loop`, `hd_ok`, `al_ok`, `rs_ok`, `hl_loop`, `tb_ok`, the outer
   loop, `mid_ok`, `sh_okR`, `pl_loop`, and the tails `err_ok` and `cp_ok`/`fin_ok`.
-
-  ## Main definitions
-
-  * `OuterT`
 
   ## Main results
 
@@ -17,6 +13,7 @@
 
 import Rv64mc.Proof.Layout.BuildLayoutT.TailOk
 import Rv64mc.Proof.Layout.BuildLayoutT.Tables
+import Rv64mc.Proof.Layout.BuildLayoutT.OuterStmt
 
 namespace Rv64mc.Proof.Layout.BuildLayoutT
 
@@ -24,15 +21,6 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime
 open Rv64mc.Gen.Verifier.Layout.BuildLayout (Link tmpl)
 
 variable {env : Env}
-
-/-- **The outer loop's contract** (labels 212 to 315, pc 424 to 630), for `build_layout` at `p[i]` with `need` bytes
-    of stack: from `OI 0`, given what follows the loop from `MS`. -/
-def OuterT (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (need : Nat) : Prop :=
-  ∀ (Q : State rvIsa → Prop) (ret top : Word) (rest : List Frame) (regs : Reg → Word) (m : MachineState),
-    (∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩) →
-    env.stackLimit.toNat + need ≤ top.toNat → Windows env top m → top.toNat % 16 = 0 →
-    (∀ R M, MS env top ret regs m R M → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 630, ret, top⟩ :: rest, R, M⟩) →
-    ∀ R M, OI env top ret regs m 0 R M → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 424, ret, top⟩ :: rest, R, M⟩
 
 set_option rv_sym.heap true in
 /-- **`build_layout` is total**, given its outer loop. -/
@@ -53,7 +41,7 @@ theorem total {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     (hdb : Runtime.DropSliceT.DropSliceSpecT env 48 p L.dropGlueVecBusBlock.idx needB)
     (hdt : Runtime.DropTablesT.SpecT env p L.dropGlueVecTable.idx needE)
     (hmc : Runtime.MemcpyT.MemcpySpecT env p L.memcpy.idx needM)
-    (houter : OuterT env p i need) : SpecT env p i need := by
+    (houter : OuterTn env p i need) : SpecT env p i need := by
   rv_autoT hp stop [84, 174] with [hL]
   all_goals
     have hlim : env.stackLimit.toNat + 544 ≤ top.toNat := by omega
@@ -67,7 +55,7 @@ theorem total {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
     have h822 := pl_loop hp hL hnN hnD hnx hdr hstop hpre_3 hpre_13 hpre_12 h914 h864
     have h676 := sh_okR hp hL hnN hnA hnH hnx halloc hhe hstop hpre_3 hpre_13 hpre_12 h822 h914 h864
     have h630 := mid_ok hp hL hnK hnC hnS hks hck hsk hstop hpre_3 hpre_13 hpre_12 h676
-    have h424 := houter Q ret top rest regs m hstop hpre_3 hpre_13 hpre_12 h630
+    have h424 := houter Q ret top rest regs m hstop hpre_3 hpre_13 hpre_12 hpre h630
     have h358 := tb_ok hp hL hnT htab hstop hpre_3 hpre_13 hpre_12 h424 h630
     have h288 := hl_loop hp hL hpre_13 hlim hpre_12 hpre h358
     have h218 := rs_ok hp hL hnR hres hstop hpre_3 hpre_13 hpre_12 (h288 0) h358
