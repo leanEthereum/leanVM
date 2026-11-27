@@ -32,12 +32,12 @@ set_option hygiene false in
 /-- A word `top + c` of the frame, as a number. -/
 local macro "tn" : tactic => `(tactic| (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))
 
-/-- **Before `fold_row`** (step 495): the stack pointer, the cursors, the rounds' pointer (also in `x12`) and length,
-    `QD` at `X0`, `IT`, the row at `sp + 0x228` a vector of `E`s allocated in this iteration unless it has no
-    capacity. -/
+/-- **Before `fold_row`** (step 495): the stack pointer, the niche `x19`, the cursors, the rounds' pointer (also in
+    `x12`) and length, `QD` at `X0`, `IT`, the row at `sp + 0x228` a vector of `E`s allocated in this iteration
+    unless it has no capacity. -/
 def A5 (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (lv j nw : Nat) (wp : Word)
     (X0 : MachineState) (R : Reg → Word) (X : MachineState) : Prop :=
-  R .x2 = top + 18446744073709550912#64 ∧
+  R .x2 = top + 18446744073709550912#64 ∧ R .x19 = 18446744073709551615#64 ∧
     R .x9 = X0.getMem (top + 18446744073709550936#64) + BitVec.ofNat 64 (8 * j) ∧
     R .x18 = wp + BitVec.ofNat 64 (16 * j) ∧
     R .x27 = X0.getMem (top + 18446744073709551496#64) + BitVec.ofNat 64 (16 * j) ∧
@@ -91,7 +91,7 @@ theorem er_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   obtain ⟨hD, hI, h26, h22, h9, h18, h27⟩ := hX.down
   have hlay := env.layout
   have e464 : (top + 18446744073709551464#64).toNat = top.toNat - 152 := by tn
-  refine hok _ _ ⟨rfl, h9, h18, h27, h26, h22, h26, hjw, hjg, hD,
+  refine hok _ _ ⟨rfl, rfl, h9, h18, h27, h26, h22, h26, hjw, hjg, hD,
     it_call (it_st hI hO0 hlim (by decide) (by decide)) hO0 hlim hret1_14 hret1_24 hret1_15 (fun a ha => .inl ?_)
       keep1_1, ⟨hret1_16, ⟨hret1_17, hret1_18, hret1_19, hret1_20⟩, hret1_21⟩, ?_⟩
   · simp only [Spec.Whir.SretOut, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte, InRange,
