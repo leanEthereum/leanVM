@@ -61,7 +61,8 @@ def GM (env : Env) (top : Word) (m X : MachineState) : Prop :=
 theorem km_of_qm {env : Env} {ret top : Word} {regs : Reg → Word} {m : MachineState} {lv : Nat} {X : MachineState}
     (h : QM env ret top regs m lv X) : KM env ret top regs m lv X ∧ GM env top m X := by
   obtain ⟨hN, -, hOP, hWS, h30, hq, hV⟩ := h
-  exact ⟨⟨hN.lv.base, hN.lv.w, hN.lv.aV, hN.lv.aP, hN.lv.aF, hOP, hWS, h30, hq, hV⟩, hN.lv.g, hN.lv.gF, hN.lv.ag⟩
+  exact ⟨⟨hN.lv.base, hN.lv.w, hN.lv.aV, hN.lv.aP, hN.lv.aF, hOP, hWS, h30, hq, hV⟩, hN.lv.g, hN.lv.gF,
+    hN.lv.ag⟩
 
 /-- **`KM` kept** by a memory with `BaseM`, `NEXT` no lower, agreeing on the frame words outside `KW`. -/
 theorem km_keep {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : MachineState} {lv : Nat}
@@ -296,6 +297,8 @@ theorem gl1_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     have hlay := env.layout
     obtain ⟨K0, G0⟩ := kg_st (c := 18446744073709551208#64) (v := R .x25) hK hG hO0 hlim (.inr rfl)
     obtain ⟨K1, G1⟩ := kg_call0 K0 G0 hO0 hlim htr hro hret1_14 hret1_18 hret1_15 keep1_1
+    generalize (Model.eMul (M.getMem (top + 18446744073709550952#64), M.getMem (top + 18446744073709550944#64))
+      (M.getMem (top + 18446744073709550984#64), M.getMem (top + 18446744073709550976#64))).1 = V at *
     have KG2 := fun v => kg_st (c := 18446744073709551192#64) (v := v) K1 G1 hO0 hlim (.inl rfl)
     have e912 : (top + 18446744073709550912#64).toNat = top.toNat - 704 := by tn
     have kw : ∀ v : Word, ∀ c : Word, (c = 18446744073709551320#64 ∨ c = 18446744073709551336#64) →
@@ -307,15 +310,13 @@ theorem gl1_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     simp only [BitVec.reduceAdd] at cM lM
     have hle := hG.1.1.2.2
     rw [cM, lM] at hle
-    have G2 := (KG2 (Model.eMul (M.getMem (top + 18446744073709550952#64), M.getMem (top + 18446744073709550944#64))
-          (M.getMem (top + 18446744073709550984#64), M.getMem (top + 18446744073709550976#64))).1).2
+    have G2 := (KG2 V).2
     obtain ⟨⟨-, ⟨-, -, hb2, hb2'⟩, -⟩, -⟩ := G2.1
   · obtain ⟨-, -, cX, -, lX⟩ := Runtime.SavedT.hdr_at top 18446744073709551320#64
-      (m1.setMem (top + 18446744073709551192#64)
-        (Model.eMul (M.getMem (top + 18446744073709550952#64), M.getMem (top + 18446744073709550944#64))
-          (M.getMem (top + 18446744073709550984#64), M.getMem (top + 18446744073709550976#64))).1)
+      (m1.setMem (top + 18446744073709551192#64) V)
     simp only [BitVec.reduceAdd] at cX lX
-    refine hok _ _ ⟨rfl, rfl, by rw [lX, kw _ _ (.inr rfl)]; rfl, by rw [cX, kw _ _ (.inl rfl)]; rfl, ?_, (KG2 _).1, G2⟩
+    refine hok _ _ ⟨rfl, rfl, by rw [lX, kw _ _ (.inr rfl)]; rfl, by rw [cX, kw _ _ (.inl rfl)]; rfl, ?_, (KG2 _).1,
+      G2⟩
     rw [lX, cX, kw _ _ (.inr rfl), kw _ _ (.inl rfl)]
     exact Nat.lt_of_le_of_ne hle fun h => hc (BitVec.eq_of_toNat_eq h)
   all_goals try rw [show Layouts.GluedClaim.byteSize = 80 from rfl]
@@ -323,15 +324,12 @@ theorem gl1_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   · exact hb2'
   · exact hb2
   · exact hb2'
-  · obtain ⟨K3, G3, l3, c3⟩ := kg_grow (KG2 (Model.eMul (M.getMem (top + 18446744073709550952#64), M.getMem (top + 18446744073709550944#64))
-          (M.getMem (top + 18446744073709550984#64), M.getMem (top + 18446744073709550976#64))).1).1 G2 hO0 hlim htr hro hret2_14 hret2_23
-      hret2_15 (fun a ha => by
+  · obtain ⟨K3, G3, l3, c3⟩ := kg_grow (KG2 V).1 G2 hO0 hlim htr hro hret2_14 hret2_23 hret2_15 (fun a ha => by
         simp only [GrowOut, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte, Runtime.GrowOne.rvCapAt_eq,
           Runtime.GrowOne.rvPtrAt_eq, BitVec.add_assoc, BitVec.reduceAdd] at ha
         exact ha) keep2_1 ⟨hret2_16, hret2_17, hret2_18⟩ ⟨hret2_19, hret2_20, hret2_21, hret2_22⟩
     obtain ⟨-, -, cX, -, lX⟩ := Runtime.SavedT.hdr_at top 18446744073709551320#64
-      (m1.setMem (top + 18446744073709551192#64) (Model.eMul (M.getMem (top + 18446744073709550952#64), M.getMem (top + 18446744073709550944#64))
-          (M.getMem (top + 18446744073709550984#64), M.getMem (top + 18446744073709550976#64))).1)
+      (m1.setMem (top + 18446744073709551192#64) V)
     obtain ⟨-, -, cY, -, -⟩ := Runtime.SavedT.hdr_at top 18446744073709551320#64 m2
     simp only [BitVec.reduceAdd] at cX lX cY
     refine hok _ _ ⟨rfl, rfl, by rw [l3, lX, kw _ _ (.inr rfl)]; rfl, by rw [cY]; rfl, ?_, K3, G3⟩
