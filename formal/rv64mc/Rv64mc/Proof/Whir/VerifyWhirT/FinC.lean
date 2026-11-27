@@ -62,7 +62,8 @@ theorem slot_out {top tr a : Word} {r : Reg → Word} {M : MachineState} {n : Na
   unfold NextScalar.Out at ha
   rw [h10, h11] at ha
   have e : (top + 18446744073709551400#64).toNat + 216 = top.toNat := by tn
-  simp only [InRange, Layouts.Sponge.byteSize, Layouts.Transcript.byteSize, Layouts.Transcript.stream_offset] at ha htr ⊢
+  simp only [InRange, Layouts.Sponge.byteSize, Layouts.Transcript.byteSize,
+    Layouts.Transcript.stream_offset] at ha htr ⊢
   rcases ha with h | h | h
   · exact .inl (slot_in e h.1 (by omega))
   · exact .inr ⟨by omega, by omega⟩
@@ -74,7 +75,8 @@ theorem grind_out {tr a : Word} {r : Reg → Word} {M : MachineState} (h10 : r .
     InRange tr Layouts.Transcript.byteSize a := by
   unfold GrindCheck.Out at ha
   rw [h10] at ha
-  simp only [InRange, Layouts.Sponge.byteSize, Layouts.Transcript.byteSize, Layouts.Transcript.stream_offset] at ha htr ⊢
+  simp only [InRange, Layouts.Sponge.byteSize, Layouts.Transcript.byteSize,
+    Layouts.Transcript.stream_offset] at ha htr ⊢
   rcases ha with h | h
   · exact ⟨by omega, by omega⟩
   · subst h; rw [toNat_add_ofNat (by omega)]; exact ⟨by omega, by omega⟩
