@@ -5,8 +5,8 @@
   (template label 740): every word below `W` (`NEXT` at `M0`) lies outside its `OutT` (`low_out`), so `Since` is kept
   (`since_add`, `low_keep`), and the totals `TotOk` (`totOk_keep`, from `fsep_add`'s third conjunct: a piece after is
   one before or above `NEXT` before, where the totals' buffer is not). Across any other memory change that keeps
-  every word below `NEXT` at a snapshot, the forms' facts read alike (`fsep_congr`); `pieces_congr` bundles them
-  with the totals.
+  every piece (every word the forms' facts read lies in a piece), the forms' facts read alike (`fsep_congr`);
+  `pieces_congr` bundles them with the totals, `pieces_low` for a memory agreeing below `NEXT`.
 
   ## Main definitions
 
@@ -14,7 +14,7 @@
 
   ## Main results
 
-  * `low_out`, `low_keep`, `since_add`, `totOk_keep`, `fsep_congr`, `pieces_congr`
+  * `low_out`, `low_keep`, `since_add`, `totOk_keep`, `fsep_congr`, `pieces_congr`, `pieces_low`
 -/
 
 import Rv64mc.Proof.Bus.BusBalT.SideF
@@ -95,10 +95,11 @@ theorem totOk_keep {top W P : Word} {n k : Nat} {M M' : MachineState} (hT : TotO
       · omega
       · unfold Env.Live at h3; omega
 
-/-- **The forms' facts read alike** by a memory agreeing below `NEXT`, `NEXT` no lower. -/
+/-- **The forms' facts read alike** by a memory agreeing on every piece, `NEXT` no lower: every word they read
+    lies in a piece. -/
 theorem fsep_congr {W P : Word} {n : Nat} {M M' : MachineState} (hF : FSep env W M P n)
     (hBF : BusFormsT env M P n) (hN : (env.next M).toNat ≤ (env.next M').toNat)
-    (hk : ∀ c : Word, c.toNat < (env.next M).toNat → M'.getMem c = M.getMem c) :
+    (hk : ∀ c : Word, FPiece M P n c → M'.getMem c = M.getMem c) :
     FSep env W M' P n ∧ BusFormsT env M' P n ∧ ∀ b, FPiece M' P n b ↔ FPiece M P n b := by
   obtain ⟨h1, h2, h3, h4, h5⟩ := hF
   have hNx := (env.next M).isLt
@@ -123,30 +124,23 @@ theorem fsep_congr {W P : Word} {n : Nat} {M M' : MachineState} (hF : FSep env W
       vecCap M' (P + BitVec.ofNat 64 (24 * i)) = vecCap M (P + BitVec.ofNat 64 (24 * i)) := fun i hi => by
     have e := eE i hi
     have hPn := hP (by omega)
-    exact hdr3 (by omega) fun c hc1 hc2 => hk c (by omega)
+    exact hdr3 (by omega) fun c hc1 hc2 => hk c (.inl ⟨by omega, by omega⟩)
   have hAw : ∀ i, i < n → ∀ c : Word, (P + BitVec.ofNat 64 (24 * i)).toNat ≤ c.toNat →
       c.toNat < (P + BitVec.ofNat 64 (24 * i)).toNat + 24 → M'.getMem c = M.getMem c := fun i hi c hc1 hc2 => by
     have e := eE i hi
     have hPn := hP (by omega)
-    exact hk c (by omega)
+    exact hk c (.inl ⟨by omega, by omega⟩)
   have hH : ∀ i s, i < n → s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat →
       ∀ c : Word, (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)).toNat ≤ c.toNat →
         c.toNat < (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)).toNat + 24 →
         M'.getMem c = M.getMem c := fun i s hi hs' c hc1 hc2 => by
     have e := eH i s hi hs'
     have hBi := (hB i hi).resolve_left (by omega)
-    exact hk c (by omega)
+    exact hk c (.inr (.inl ⟨i, hi, by omega, by omega⟩))
   have hT : ∀ i s, i < n → s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat →
       ∀ c : Word, InRange (vecPtr M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)))
         (40 * (vecCap M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s))).toNat) c →
-        M'.getMem c = M.getMem c := fun i s hi hs' c hc => by
-    refine hk c ?_
-    obtain ⟨-, ⟨-, -, b3, -⟩, -⟩ := ((hBF.2 i hi).2 s hs').1
-    rw [rvCapAt_eq, rvPtrAt_eq, ← vecCap_eq, ← vecPtr_eq] at b3
-    unfold InRange at hc
-    rcases b3 with b | ⟨-, b, -⟩
-    · omega
-    · unfold Env.Live at b; omega
+        M'.getMem c = M.getMem c := fun i s hi hs' c hc => hk c (.inr (.inr ⟨i, s, hi, hs', .inl hc⟩))
   have hFF : ∀ i s, i < n → s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat →
       ∀ b, FormFoot M' (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)) b ↔
         FormFoot M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)) b := fun i s hi hs' => by
@@ -207,11 +201,11 @@ theorem fsep_congr {W P : Word} {n : Nat} {M M' : MachineState} (hF : FSep env W
 def Pieces (env : Env) (top W : Word) (M : MachineState) (P : Word) (n k : Nat) : Prop :=
   FSep env W M P n ∧ BusFormsT env M P n ∧ TotOk env top W M P n k
 
-/-- **`Pieces` read alike** by a memory agreeing below `NEXT` and on the totals' header and pointer copy, `NEXT` no
-    lower. -/
+/-- **`Pieces` read alike** by a memory agreeing on every piece and on the totals' header and pointer copy, `NEXT`
+    no lower. -/
 theorem pieces_congr {top W P : Word} {n k : Nat} {M M' : MachineState} (h : Pieces env top W M P n k)
     (hN : (env.next M).toNat ≤ (env.next M').toNat)
-    (hk : ∀ c : Word, c.toNat < (env.next M).toNat → M'.getMem c = M.getMem c)
+    (hk : ∀ c : Word, FPiece M P n c → M'.getMem c = M.getMem c)
     (hh : ∀ c : Word, (top + 18446744073709551104#64).toNat ≤ c.toNat →
       c.toNat < (top + 18446744073709551104#64).toNat + 24 → M'.getMem c = M.getMem c)
     (h68 : M'.getMem (top + 18446744073709550568#64) = M.getMem (top + 18446744073709550568#64)) :
@@ -219,6 +213,17 @@ theorem pieces_congr {top W P : Word} {n k : Nat} {M M' : MachineState} (h : Pie
   obtain ⟨hF, hBF, hT⟩ := h
   obtain ⟨hF', hBF', hp⟩ := fsep_congr hF hBF hN hk
   exact ⟨hF', hBF', totOk_keep hT hN hh h68 fun b hb => .inl ((hp b).1 hb)⟩
+
+/-- **`Pieces` read alike** by a memory agreeing below `NEXT` (every piece lies there) and on the totals' header
+    and pointer copy, `NEXT` no lower. -/
+theorem pieces_low {top W P : Word} {n k : Nat} {M M' : MachineState} (h : Pieces env top W M P n k)
+    (hN : (env.next M).toNat ≤ (env.next M').toNat)
+    (hk : ∀ c : Word, c.toNat < (env.next M).toNat → M'.getMem c = M.getMem c)
+    (hh : ∀ c : Word, (top + 18446744073709551104#64).toNat ≤ c.toNat →
+      c.toNat < (top + 18446744073709551104#64).toNat + 24 → M'.getMem c = M.getMem c)
+    (h68 : M'.getMem (top + 18446744073709550568#64) = M.getMem (top + 18446744073709550568#64)) :
+    Pieces env top W M' P n k :=
+  pieces_congr h hN (fun c hc => hk c (h.1.1 c hc).2) hh h68
 
 end Rv64mc.Proof.Bus.BusBalT
 
