@@ -6,8 +6,9 @@
   `FormReprT.FormT` asks of a header holding `c`, `q`, `l`, without the header: a buffer of `c` 40-byte terms at `q`
   (`BufT`, fewer than `2^63` bytes), `l ≤ c`, and `l` terms (`TermsT`). A `Form` gives it of its header's words
   (`of_formT`); a header in a window, 8-byte aligned, holding them is a `Form` (`to_formT`); a memory agreeing on the
-  terms' block keeps it (`keep`). `FreshR c q lo hi` is `MemoryIfT.Fresh40` of the words: no capacity, or the whole
-  block in `[lo, hi)`.
+  terms' block keeps it (`keep`), and its terms lie below `NEXT` (`foot`). `Form::zero()`'s words `(0, 8, 0)` are one
+  (`zeroR`). `FreshR c q lo hi` is `MemoryIfT.Fresh40` of the words: no capacity, or the whole block in `[lo, hi)`;
+  it survives a larger `hi` (`FreshR.mono`).
 
   ## Main definitions
 
@@ -15,7 +16,8 @@
 
   ## Main results
 
-  * `FormR.of_formT`, `FormR.to_formT`, `FormR.keep`, `FreshR.of_fresh40`, `FreshR.to_fresh40`
+  * `FormR.of_formT`, `FormR.to_formT`, `FormR.keep`, `FormR.foot`, `zeroR`, `FreshR.of_fresh40`, `FreshR.to_fresh40`,
+    `FreshR.mono`
 -/
 
 import Rv64mc.Proof.Layout.MemoryIfT
@@ -94,5 +96,13 @@ theorem FreshR.of_fresh40 {m : MachineState} {a : Word} {lo hi : Nat} (h : Fresh
 theorem FreshR.to_fresh40 {m : MachineState} {a c q : Word} {lo hi : Nat} (h : FreshR c q lo hi)
     (h0 : m.getMem a = c) (h8 : m.getMem (a + 8#64) = q) : Fresh40 m a lo hi := by
   unfold Fresh40; rw [vecCap_eq, vecPtr_eq, h0, h8]; exact h
+
+/-- A block fresh in `[lo, hi)` is fresh in `[lo, hi')` for `hi ≤ hi'`. -/
+theorem FreshR.mono {c q : Word} {lo hi hi' : Nat} (h : FreshR c q lo hi) (hh : hi ≤ hi') : FreshR c q lo hi' := by
+  unfold FreshR at h ⊢; omega
+
+/-- `FormR` of `Form::zero()`'s words. -/
+theorem zeroR {m : MachineState} : FormR env m 0#64 8#64 0#64 :=
+  ⟨.inl rfl, by decide, Nat.le_refl _, fun t ht => by simp at ht⟩
 
 end Rv64mc.Proof.Layout.FormRegT

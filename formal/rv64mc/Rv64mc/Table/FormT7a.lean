@@ -8,12 +8,13 @@
 
   ## Main results
 
-  * `sumMap`, `sumFlat`
+  * `sumMap`, `sumFlat`, `sumChain`
 -/
 
 import Rv64mc.Table.FormT6g
 import Rv64mc.Proof.Layout.SumMapT
 import Rv64mc.Proof.Layout.SumFlatT
+import Rv64mc.Proof.Layout.SumChainT
 
 namespace Rv64mc.Table.FormT7a
 
@@ -45,6 +46,18 @@ theorem sumFlat (hd : FieldT.ClmulTable env) :
     (needM := Needs.Memcpy) (by decide) (by decide) (RuntimeT.memcpy env (MemT.memcpyT env))
     (FormT6e.formAdd env hnext hend hd)
 
+/-- **`<Form>::sum` over the chained `array::IntoIter<Form, 3>` and `array::IntoIter<Form, 2>` at the image**
+    (function 203). -/
+theorem sumChain (hd : FieldT.ClmulTable env) :
+    SumChainPartsT.SpecT env (liftProg fns) Idx.Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2
+      Needs.Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2 :=
+  SumChainT.total env _ _ _ Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2.tmpl_eq
+    Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2.wf (needA := Needs.Verifier.Layout.Form.AsAdd.Add)
+    (needM := Needs.Memcpy) (by decide) (by decide) (RuntimeT.memcpy env (MemT.memcpyT env))
+    (FormT6e.formAdd env hnext hend hd)
+    (Rv64mc.Proof.Runtime.DropT.partialDropForm_total env _ _ _
+      Core.Array.Iter.IterInner.SliceMaybeUninitForm.AsPartialDrop.PartialDrop.tmpl_eq 0)
+
 end Rv64mc.Table.FormT7a
 
 /-- info: 'Rv64mc.Table.FormT7a.sumMap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -54,3 +67,7 @@ end Rv64mc.Table.FormT7a
 /-- info: 'Rv64mc.Table.FormT7a.sumFlat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.FormT7a.sumFlat
+
+/-- info: 'Rv64mc.Table.FormT7a.sumChain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FormT7a.sumChain

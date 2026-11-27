@@ -79,3 +79,41 @@ Base: 29573d75e (merged as 636065ef0). Head: 3be39b4be. Commits: 0de7a2b66 revie
 - `SumFlatT.PreT`'s implication under the tag: the contract says nothing of the elements when the tag is not `1`, and the code then reads nothing past the tag.
 - `OptF` admits capacity `-1` as `None`; the code compares the capacity word with `-1` (`x21`), matching the niche.
 - 0de7a2b66 alone does not build (`StateStepFootT`); 8c17b9689 fixes it. A merge takes both.
+
+# Batch 2
+
+Base: 3be39b4be (merged as 697dee2b6). Commits: f2a20c956 `FlushesDefaultT`, 6c4234872 `SumChainPartsT`/`SumChainT` (203) with the part-2 review's R1-2, R1-3, R1-5.
+
+## B1. `Flushes::default()`: `Proof/Layout/FlushesDefaultT.lean` (f2a20c956)
+- **What**: `default`: a 48-byte header in a window, aligned, whose words at `+0`, `+16`, `+24`, `+40` (the two capacities and lengths) are `0` is `FlushesFormT` with `∀ x, ¬ FFoot m a x` (pointers unconstrained: `FFoot`'s buffer ranges are empty at capacity `0`, no elements at length `0`). `Grows.of_empty`: an empty start and `Grows` give `∀ x, FFoot m' a x → next m ≤ x`, exactly the post `tables` needs of 188 to 191 (review 6g R1-1). `vecT_empty` helper.
+- **Use**: each builder stores `(0, 8, 0, 0, 8, 0)` at its `self` slot before its first `Flushes` step (191 steps 6 to 11, 188 10 to 15); `default` gives the first step's `FlushesFormT` precondition and the empty footprint; the chained `Grows` then closes with `Grows.of_empty`.
+- **Evidence**: `lake build Rv64mc.Proof.Layout.FlushesDefaultT` -> `Built ... (1.4s)`, `Build completed successfully (4715 jobs)`.
+
+## B2. `<Form>::sum` over the chain (203): `Proof/Layout/SumChainPartsT.lean`, `SumChainT.lean`, `Table/FormT7a.sumChain` (6c4234872)
+- **Contract**: `PreT` = `sret` (`a0`) `StackObj` 24, aligned; the chain (`a1`) `StackObj` 168, aligned; tag word `a1 = 1 → IterF env m (a1 + 8) 3`, tag word `a1 + 96 = 1 → IterF env m (a1 + 104) 2`, where `IterF a n` = `start ≤ end ≤ n` (at `a`, `a + 8`) and every one of the `n` elements (at `a + 16 + 24 i`) `FormT`. `PostT`/`OutT` = `SumArr3T`'s, `Stop = AbortStop`. Safety only (class D). Asking all elements (not only the alive range) is stronger than the code needs, but holds at the one site.
+- **Call site** (`sites2.py sumChainIntoIterFormN3IntoIterFormN2`): `flushes_deref` (190) step 68, `sret = sp`, chain `sp + 0x30`: both tags `1` (`x20`), ranges `0..3` and `0..2` (`x19 = 2`), first data `memcpy`'d from `sp + 0x138` (72 bytes), second stored from `sp + 0x180..0x1a8` (template lines read). New obligation entry; 190's proof discharges it.
+- **Proof structure** (frame 272 bytes): `fin` (instruction 128, pc 256) as `SumFlatT.fin` with thirteen saved words; `pre_add`/`post_add` as 211's with `self` at `top - 152`, result at `top - 176`, `other` copied to `top - 128` (`ch`), elements `el top i = top - 248 + 24 i` (`ElE`, `Elems n`, shared by both loops: both cursors and both store sequences hit the same addresses); `store_ok` (a frame store below the saved words keeps `Base`, `FormR`, `FreshR`), `drop_ok` (`partial_drop`'s frame has `Out = False`: `Base`, `FormR`, `FreshR.mono`). `SumChainT`: `loop2` (pc 200, `Total.loop`, `LInv2`), `after_cp2` (the eight word copies `cp2` from `a1 + 104..168` to `top - 264..200`; elements moved by `FormT.move`, the source kept by `base_keep` since the chain is at or above `top`), `seg2` (pc 150: copy, empty range to drop and `fin`, else `loop2`), `loop1` (pc 92, `LInv1` carries the second tag's register `T` with `T = 1 → m[a1 + 96] = 1`, exits through the drop to `seg2` or `fin`), `after_cp` (the `memcpy`), `total` (stops at 92, 150, 256; the tags read through the prologue's stores, `pro_get`).
+- **Engineering**: three `omega`s hit maximum recursion depth in `post_add`/`Slots.keep` contexts (a goal `top - 272 ≤ x` from `top - 248 ≤ x`); replaced by `Nat.le_trans (Nat.sub_le_sub_left ..)` and by stating the keeps (`hh`, `hk`) before `add_res`. `pro_get` needs its implicits given (`(m := m) (top := top) ...`), or its `by omega` runs before unification and `exact` against the setMem chain times out at `whnf`.
+- **Review R1-2 (part 2)**: `zeroR` moved from `SumFlatT` to `FormRegT`, `FreshR.mono` added (used by `drop_ok`), `FormR.foot` listed; R1-5 (`OptF` docstring, `PreS`, `fst` listed); R1-3 (the `add` obligation lists 211's, 207's and 203's sites as proved).
+- **Evidence**: `lake build Rv64mc.Proof.Layout.SumChainT Rv64mc.Table.FormT7a` -> `Built Rv64mc.Proof.Layout.SumChainT (22s)`, `Build completed successfully (5448 jobs)`; pins on `SumChainT.total`, `FormT7a.sumChain`. `Table` hypotheses: env, clmul table; `partial_drop` at need `0` (`DropT.partialDropForm_total ... 0`).
+
+## B3. `layout_limb` (209): not done, moved to `campaign/wip/Rv64mc/Proof/Layout/LayoutLimbT.lean` (ab293ef52)
+- **State**: contract (`PreT`: `sret` a caller's frame object, aligned; post `SumArr3T.PostT`, `OutT` `sret`); the option's stores `ob` and its lemmas (`ob_keep`, `ob_rd`, `ob_static`, `opt_move`, `ob_opt`) elaborate; `fin` (pc 132: the stores, `sum`, the return) closes `sum`'s precondition, the static data and `NEXT`, and leaves `Holds.post` (`sorry`, in `wip/` only). Entry run, the pc-114 part and `total` not written. `wip/README.md` says what is left and how to cut it (a single `rv_autoT` exceeds the default heartbeats; `fin`'s own heartbeats are tight, so its lemmas sit outside it).
+- **Coordinator's question** (label-35 path, `prod` at label 62 with `x12` set only on the other path): `ProdAlT.prodSpecT`'s precondition is `ColPre ∧ SretWin` = `SretPre` (`env.Owned` of `sret`) and `sret`'s window and alignment: nothing about `x11` to `x13`. Confirmed: no obligation there.
+- **Why stopped**: context budget, not effort per function (203 took most of the batch).
+
+## B4. Part-2 review nits (6c4234872, 1e8421369)
+- R1-1: 211's obligation now names the `Form`s at `sp + 0xc0`, `0xa8`, `0x90` and both `None` paths. R1-2, R1-3, R1-5: in 6c4234872 (B2). R1-4: the `bytecode bound` legend sentence reworded as the review proposed.
+
+## Invariants (batch 2)
+- `lake build Rv64mc.Proof.Layout.FlushesDefaultT Rv64mc.Proof.Layout.FormRegT Rv64mc.Proof.Layout.SumFlatT Rv64mc.Proof.Layout.SumChainPartsT Rv64mc.Proof.Layout.SumChainT Rv64mc.Table.FormT7a` -> `Build completed successfully (5454 jobs)`, no warning from these modules.
+- `git diff 3be39b4be HEAD -- 'formal/rv64mc/Rv64mc/*.lean' | grep -cE '^\+.*\bsorry\b'` -> `0` (the one `sorry` is in `campaign/wip/`); no `admit`, `native_decide`, `bv_decide`, `implemented_by`, `maxHeartbeats`, `axiom`; no em or en dash added. Lines at most 120 characters.
+- Existing files changed: `FormRegT` (added `zeroR`, `FreshR.mono`, docstring), `SumFlatT` (`zeroR` removed, now `FormRegT.zeroR`; docstring nits), `Table/FormT7a` (`sumChain` appended), as the coordinator asked (R1-2); no statement changed.
+
+## Not done (batch 2)
+- `layout_limb` (209): see B3. `flushes_set` (189), `flushes_jump` (191), `flushes_arith` (188), `flushes_deref` (190): not started. 189 and 191 now have every piece: callees' second contracts, `FlushesDefaultT.default` and `Grows.of_empty` for the empty start; 190 also has `sumChain` (203).
+
+## Where to look hardest (batch 2)
+- `SumChainPartsT.PreT` asks every element of a present iterator to be a `Form`, not only the alive range: stronger than the code needs, met at the one site (190 fills both arrays whole).
+- `loop1`'s invariant carries the second tag through the register `T` (`T = 1 → m[a1 + 96] = 1`), read through the prologue's stores at the entry (`pro_get`).
+- `drop_ok` relies on `partial_drop`'s `Out` being `False` (`DropSpecT`), so the sum's block and the saved words survive it.
