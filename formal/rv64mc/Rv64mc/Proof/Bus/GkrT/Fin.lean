@@ -119,14 +119,14 @@ def XInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
 
 set_option rv_sym.heap true in
 /-- **An error's three stores into the result, to the epilogue**, from each of the error paths' starts
-    (instructions 35, 420, 430, 436, 441). -/
+    (instructions 35, 420, 425, 428, 430, 435, 436, 441). -/
 theorem err_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
     {need : Nat} {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word}
     {m : MachineState} (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hn : 416 ≤ need)
-    (hW : Windows env top m) (hC : Ctx env top regs m)
+    (hW : Windows env top m) (h16 : top.toNat % 16 = 0) (hC : Ctx env top regs m)
     (hfin : ∀ R M, FInv env ret top regs m R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 78, ret, top⟩ :: rest, R, M⟩) (pc : Nat)
-    (hpc : pc = 70 ∨ pc = 840 ∨ pc = 860 ∨ pc = 872 ∨ pc = 882) :
+    (hpc : pc = 70 ∨ pc = 840 ∨ pc = 850 ∨ pc = 856 ∨ pc = 860 ∨ pc = 870 ∨ pc = 872 ∨ pc = 882) :
     ∀ R M, XInv env ret top regs m R M → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, R, M⟩ := by
   intro R M ⟨h2, h8, hB⟩
   have hlim : env.stackLimit.toNat + 416 ≤ top.toNat := by omega
@@ -136,7 +136,7 @@ theorem err_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   clear hB h2 h8
   have hwS := hC.wS
   have haS := hC.aS
-  rcases hpc with rfl | rfl | rfl | rfl | rfl <;>
+  rcases hpc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
   · rv_introT hR
     rv_symT hp stop [78] with [hlim]
     refine hfin _ _ ⟨?_, err3 hX.down hC hlim _ _⟩

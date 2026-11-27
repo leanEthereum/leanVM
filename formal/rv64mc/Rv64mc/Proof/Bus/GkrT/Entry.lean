@@ -179,7 +179,7 @@ theorem ent_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   rv_symT hp stop [70, 162, 814] with [hL, hlim] using [hns', hac, hgb, hpn]
   · unfold NsPre; exact ⟨rfl, rfl, rfl, hX.down⟩
   · unfold NsPost at hret1_16
-    exact err_ok env p i L hp hstk (by omega) hW hC hfin 70 (.inl rfl) _ _ ⟨rfl, rfl, hret1_16⟩
+    exact err_ok env p i L hp hstk (by omega) hW h16 hC hfin 70 (by omega) _ _ ⟨rfl, rfl, hret1_16⟩
   · unfold NsPost at hret1_16; unfold NsPre; exact ⟨rfl, rfl, rfl, hret1_16⟩
   · unfold NsPost at hret2_16
     obtain ⟨b3, -⟩ := base_none hret2_16 hlim hret3_14 hret3_19 hret3_15 keep3_1
@@ -203,6 +203,6 @@ theorem ent_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     · rw [Transcript.getMem_setMem_off (by decide), MachineState.getMem_setMem_eq]
     · rw [n7, n6]; exact hret5_14.1
   · unfold NsPost at hret2_16
-    exact err_ok env p i L hp hstk (by omega) hW hC hfin 70 (.inl rfl) _ _ ⟨rfl, rfl, hret2_16⟩
+    exact err_ok env p i L hp hstk (by omega) hW h16 hC hfin 70 (by omega) _ _ ⟨rfl, rfl, hret2_16⟩
 
 end Rv64mc.Proof.Bus.GkrT

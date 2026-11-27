@@ -96,7 +96,7 @@ set_option hygiene false in
 /-- A word `top + c` of the frame, as a number. -/
 local macro "tn" : tactic => `(tactic| (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))
 
-variable {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : MachineState}
+variable {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : MachineState} {q : Word} {n : Nat}
 
 /-- The transcript and its proof lie below `NEXT` at the entry or at or above `top`. -/
 theorem tr_low (hO : OwnedT env m top (regs .x12)) (hB : BaseM env ret top regs m M) :
@@ -371,6 +371,81 @@ theorem FKeep.hi {lo hi : Nat} {M' m' : MachineState} {a : Word} (h : FKeep top 
     (h1 : top.toNat - 416 ≤ a.toNat) (h2 : hi ≤ a.toNat) (h3 : a.toNat < top.toNat) : m'.getMem a = M'.getMem a :=
   h a h1 h3 (.inr h2)
 
+/-- **What a call keeps of the frame**, for an `out` given as a predicate `P` on addresses: every word of the frame
+    outside `P`. -/
+def FKeepP (top : Word) (P : Nat → Prop) (M' m' : MachineState) : Prop :=
+  ∀ a : Word, top.toNat - 416 ≤ a.toNat → a.toNat < top.toNat → ¬ P a.toNat → m'.getMem a = M'.getMem a
+
+/-- **`FKeepP` from a call's frame**, its `out` in `P`, the sponge and the stream offset. -/
+theorem fkeepP_of {out' : Word → Prop} {P : Nat → Prop} (hO : OwnedT env m top (regs .x12))
+    (hB : BaseM env ret top regs m M) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+    (hf : env.Frame (top + 18446744073709551200#64) out' M X)
+    (hout : ∀ a, out' a → P a.toNat ∨ InRange (regs .x12) Layouts.Sponge.byteSize a ∨
+      a = regs .x12 + BitVec.ofNat 64 Layouts.Transcript.stream_offset) :
+    FKeepP top P M X := by
+  intro a h1 h2 h3
+  have hlay := env.layout
+  have hsp : (top + 18446744073709551200#64).toNat = top.toNat - 416 := by tn
+  have hT := tr_low hO hB
+  have hn0 := hB.1.1.1
+  have hnM := hB.1.1.2.1
+  have hlT := hB.2.1.2.1.lt
+  simp only [Layouts.Transcript.byteSize] at hlT
+  refine hf.getMem_above (by omega) (by omega) fun h => ?_
+  rcases hout a h with h | h | h
+  · exact h3 h
+  · unfold InRange at h; simp only [Layouts.Sponge.byteSize] at h; rcases hT.1 with h' | h' <;> omega
+  · have e : (regs .x12 + BitVec.ofNat 64 Layouts.Transcript.stream_offset).toNat = (regs .x12).toNat + 336 :=
+      toNat_add_ofNat (by simp only [Layouts.Transcript.stream_offset]; omega)
+    rw [h, e] at h1 h2; rcases hT.1 with h' | h' <;> omega
+
+/-- **What a call keeps of the heap the function allocated**: every word from `NEXT` at the entry to `NEXT` at the
+    call. -/
+def HKeep (env : Env) (m M' m' : MachineState) : Prop :=
+  ∀ a : Word, (env.next m).toNat ≤ a.toNat → a.toNat < (env.next M').toNat → m'.getMem a = M'.getMem a
+
+/-- **`HKeep` from a call's frame**, its `out` in the frame, the sponge and the stream offset. -/
+theorem hkeep_of {out' : Word → Prop} (hO : OwnedT env m top (regs .x12)) (hB : BaseM env ret top regs m M)
+    (hlim : env.stackLimit.toNat + 416 ≤ top.toNat) (hf : env.Frame (top + 18446744073709551200#64) out' M X)
+    (hout : ∀ a, out' a → top.toNat - 416 ≤ a.toNat ∨ InRange (regs .x12) Layouts.Sponge.byteSize a ∨
+      a = regs .x12 + BitVec.ofNat 64 Layouts.Transcript.stream_offset) :
+    HKeep env m M X := by
+  intro a h1 h2
+  have hlay := env.layout
+  have hT := tr_low hO hB
+  have hnM := hB.1.1.2.1
+  have hlT := hB.2.1.2.1.lt
+  simp only [Layouts.Transcript.byteSize] at hlT
+  refine hf.getMem_below_next hnM h2 fun h => ?_
+  rcases hout a h with h | h | h
+  · omega
+  · unfold InRange at h; simp only [Layouts.Sponge.byteSize] at h; rcases hT.1 with h' | h' <;> omega
+  · have e : (regs .x12 + BitVec.ofNat 64 Layouts.Transcript.stream_offset).toNat = (regs .x12).toNat + 336 :=
+      toNat_add_ofNat (by simp only [Layouts.Transcript.stream_offset]; omega)
+    rw [h, e] at h1 h2; rcases hT.1 with h' | h' <;> omega
+
+/-- A store outside `NEXT`'s word keeps `NEXT`. -/
+theorem next_set {X : MachineState} {a v : Word}
+    (h : a.toNat < env.heapEnd.toNat ∨ env.stackLimit.toNat ≤ a.toNat) : env.next (X.setMem a v) = env.next X := by
+  have := env.layout
+  exact Tactic.next_setMem (Tactic.ne_of_toNat (by omega))
+
+/-- A read at another address than a store's. -/
+theorem rd_set {X : MachineState} {a b v : Word} (h : a.toNat ≠ b.toNat) : (X.setMem b v).getMem a = X.getMem a :=
+  MachineState.getMem_setMem_ne (Tactic.ne_of_toNat h)
+
+/-- `base_slot`, backwards. -/
+theorem bslot {a v : Word} (hO : OwnedT env m top (regs .x12)) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+    (hlo : top.toNat - 416 ≤ a.toNat) (hhi : a.toNat + 112 ≤ top.toNat) (hB : BaseM env ret top regs m M) :
+    BaseM env ret top regs m (M.setMem a v) :=
+  (base_slot hO hB hlim hlo hhi).1
+
+/-- `base_fresh`, backwards. -/
+theorem bfresh {a v : Word} (hO : OwnedT env m top (regs .x12)) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+    (hlo : (env.next m).toNat ≤ a.toNat) (hhi : a.toNat + 8 ≤ (env.next M).toNat)
+    (hB : BaseM env ret top regs m M) : BaseM env ret top regs m (M.setMem a v) :=
+  (base_fresh hO hB hlim hlo hhi).1
+
 /-- **A vector's header words' facts**: the buffer `BufT` of `c` elements of 16 bytes at `q`, the length `l` at most
     the capacity, fewer than `2^63` bytes. -/
 def VecOk (env : Env) (M : MachineState) (c q l : Word) : Prop :=
@@ -401,5 +476,148 @@ theorem vecT_of {a c q l : Word} (hw : InWin env a 24) (ha : a.toNat % 8 = 0) (h
   · rw [ec, ep, h0, h8]; exact h.1
   · rw [ec, h0]; exact h.2.2
   · rw [Runtime.VecHdrT.vecLen_eq, Runtime.VecHdrT.vecCap_eq, h0, h16]; exact h.2.1
+
+/-- A frame slot `top + c` below the saved slots, as a number. -/
+theorem slot_nat (hlim : env.stackLimit.toNat + 416 ≤ top.toNat) {c : Word} (hc1 : 18446744073709551200 ≤ c.toNat)
+    (hc2 : c.toNat ≤ 18446744073709551504) :
+    top.toNat - 416 ≤ (top + c).toNat ∧ (top + c).toNat + 112 ≤ top.toNat := by
+  have := c.isLt
+  rw [BitVec.toNat_add]
+  omega
+
+/-- `base_slot` at `top + c`, backwards, its bounds on `c` by `decide`. -/
+theorem bs_slot (hO : OwnedT env m top (regs .x12)) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat) {c v : Word}
+    (hc1 : 18446744073709551200 ≤ c.toNat) (hc2 : c.toNat ≤ 18446744073709551504) (hB : BaseM env ret top regs m M) :
+    BaseM env ret top regs m (M.setMem (top + c) v) :=
+  have h := slot_nat hlim hc1 hc2
+  (base_slot hO hB hlim h.1 h.2).1
+
+/-- `BaseM` with a block of `n` bytes at `q` the function allocated. -/
+def BQ (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (q : Word) (n : Nat)
+    (M : MachineState) : Prop :=
+  BaseM env ret top regs m M ∧ (env.next m).toNat ≤ q.toNat ∧ q.toNat + n ≤ (env.next M).toNat
+
+/-- `BQ`'s `BaseM`. -/
+theorem bq_base (h : BQ env ret top regs m q n M) : BaseM env ret top regs m M := h.1
+
+/-- `BQ` across a store into the frame at `top + c`. -/
+theorem bq_slot (hO : OwnedT env m top (regs .x12)) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+    {q c v : Word} {n : Nat} (hc1 : 18446744073709551200 ≤ c.toNat) (hc2 : c.toNat ≤ 18446744073709551504)
+    (h : BQ env ret top regs m q n M) : BQ env ret top regs m q n (M.setMem (top + c) v) := by
+  have hs := slot_nat hlim hc1 hc2
+  obtain ⟨b, n1⟩ := base_slot hO h.1 hlim hs.1 hs.2
+  exact ⟨b, h.2.1, by rw [n1]; exact h.2.2⟩
+
+/-- `BQ` across a store into the block at `q + k`. -/
+theorem bq_fresh (hO : OwnedT env m top (regs .x12)) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+    {q v : Word} {n : Nat} (k : Nat) (hk : k + 8 ≤ n) (h : BQ env ret top regs m q n M) :
+    BQ env ret top regs m q n (M.setMem (q + BitVec.ofNat 64 k) v) := by
+  have hnx := h.1.1.1.2.1
+  have := env.heapEnd.isLt
+  have e : (q + BitVec.ofNat 64 k).toNat = q.toNat + k := toNat_add_ofNat (by have := h.2.2; omega)
+  obtain ⟨b, n1⟩ := base_fresh hO h.1 hlim (a := q + BitVec.ofNat 64 k) (v := v) (by rw [e]; have := h.2.1; omega)
+    (by rw [e]; have := h.2.2; omega)
+  exact ⟨b, h.2.1, by rw [n1]; exact h.2.2⟩
+
+/-- `BQ` across a store into the block at `q`. -/
+theorem bq_fresh0 (hO : OwnedT env m top (regs .x12)) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+    {q v : Word} {n : Nat} (hk : 8 ≤ n) (h : BQ env ret top regs m q n M) :
+    BQ env ret top regs m q n (M.setMem q v) := by
+  obtain ⟨b, n1⟩ := base_fresh hO h.1 hlim (a := q) (v := v) h.2.1 (by have := h.2.2; omega)
+  exact ⟨b, h.2.1, by rw [n1]; exact h.2.2⟩
+
+/-- A read in the frame through a store into a block below the heap's end. -/
+theorem rd_qf (hq : q.toNat + n ≤ env.heapEnd.toNat) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+    {X : MachineState} {c v : Word} {k : Nat} (hk : k + 8 ≤ n) (hc1 : 18446744073709551200 ≤ c.toNat) :
+    (X.setMem (q + BitVec.ofNat 64 k) v).getMem (top + c) = X.getMem (top + c) := by
+  have := env.layout
+  have := c.isLt
+  refine rd_set ?_
+  rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
+
+/-- A read in the frame through a store at a block's start below the heap's end. -/
+theorem rd_qf0 (hq : q.toNat + n ≤ env.heapEnd.toNat) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+    {X : MachineState} {c v : Word} (hc1 : 18446744073709551200 ≤ c.toNat) :
+    (X.setMem q v).getMem (top + c) = X.getMem (top + c) := by
+  have := env.layout
+  have := c.isLt
+  refine rd_set ?_
+  rw [BitVec.toNat_add]
+  omega
+
+/-- A read in a block below the heap's end through a store into the frame. -/
+theorem rd_fq (hq : q.toNat + n ≤ env.heapEnd.toNat) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+    {X : MachineState} {c v : Word} {k : Nat} (hk : k + 8 ≤ n) (hc1 : 18446744073709551200 ≤ c.toNat) :
+    (X.setMem (top + c) v).getMem (q + BitVec.ofNat 64 k) = X.getMem (q + BitVec.ofNat 64 k) := by
+  have := env.layout
+  have := c.isLt
+  refine rd_set ?_
+  rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
+
+/-- A read at a block's start below the heap's end through a store into the frame. -/
+theorem rd_fq0 (hq : q.toNat + n ≤ env.heapEnd.toNat) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
+    {X : MachineState} {c v : Word} (hc1 : 18446744073709551200 ≤ c.toNat) :
+    (X.setMem (top + c) v).getMem q = X.getMem q := by
+  have := env.layout
+  have := c.isLt
+  refine rd_set ?_
+  rw [BitVec.toNat_add]
+  omega
+
+/-- A read at a block's start through a store at an offset `k ≠ 0` of it. -/
+theorem rd_q0 (hq : q.toNat + n < 2 ^ 64) {X : MachineState} {v : Word} {k : Nat} (hk : k < n) (h0 : 0 < k) :
+    (X.setMem (q + BitVec.ofNat 64 k) v).getMem q = X.getMem q := by
+  refine rd_set ?_
+  rw [toNat_add_ofNat (by omega)]
+  omega
+
+/-- A read at an offset `k ≠ 0` of a block through a store at its start. -/
+theorem rd_0q (hq : q.toNat + n < 2 ^ 64) {X : MachineState} {v : Word} {k : Nat} (hk : k < n) (h0 : 0 < k) :
+    (X.setMem q v).getMem (q + BitVec.ofNat 64 k) = X.getMem (q + BitVec.ofNat 64 k) := by
+  refine rd_set ?_
+  rw [toNat_add_ofNat (by omega)]
+  omega
+
+/-- A store into the frame keeps `NEXT`. -/
+theorem next_slot (hlim : env.stackLimit.toNat + 416 ≤ top.toNat) {X : MachineState} {c v : Word}
+    (hc1 : 18446744073709551200 ≤ c.toNat) : env.next (X.setMem (top + c) v) = env.next X := by
+  have := c.isLt
+  refine next_set (.inr ?_)
+  rw [BitVec.toNat_add]
+  omega
+
+/-- A store into a block below the heap's end keeps `NEXT`. -/
+theorem next_q (hq : q.toNat + n ≤ env.heapEnd.toNat) {X : MachineState} {v : Word} {k : Nat} (hk : k + 8 ≤ n) :
+    env.next (X.setMem (q + BitVec.ofNat 64 k) v) = env.next X := by
+  have := env.heapEnd.isLt
+  refine next_set (.inl ?_)
+  rw [toNat_add_ofNat (by omega)]
+  omega
+
+/-- A store at a block's start below the heap's end keeps `NEXT`. -/
+theorem next_q0 (hq : q.toNat + n ≤ env.heapEnd.toNat) (hn : 0 < n) {X : MachineState} {v : Word} :
+    env.next (X.setMem q v) = env.next X :=
+  next_set (.inl (by omega))
+
+/-- Reads at `top + c` through stores at `top + d` (`d ≠ c` by `decide`), offsets summed first. -/
+macro "rdf" : tactic => `(tactic| ((try simp only [BitVec.add_assoc, BitVec.reduceAdd]) <;>
+  simp (disch := decide) only [MachineState.getMem_setMem_eq, Transcript.getMem_setMem_off]))
+
+set_option hygiene false in
+/-- Reads through stores into the frame and into a block `q` (`hQ : q + n ≤ heapEnd`, `hQw : q + n < 2^64`), each
+    apart by `decide` on the offsets. -/
+macro "rdq" : tactic => `(tactic| ((try simp only [BitVec.add_assoc, BitVec.reduceAdd]) <;>
+  simp (disch := decide) only [MachineState.getMem_setMem_eq, Transcript.getMem_setMem_off, rd_qf hQ hlim,
+    rd_qf0 hQ hlim, rd_fq hQ hlim, rd_fq0 hQ hlim, rd_q0 hQw, rd_0q hQw]))
+
+set_option hygiene false in
+/-- `NEXT` through stores into the frame (`hlim`). -/
+macro "nxf" : tactic => `(tactic| simp (disch := decide) only [next_slot hlim])
+
+set_option hygiene false in
+/-- `NEXT` through stores into the frame and the block `q` (`hQ`). -/
+macro "nxq" : tactic => `(tactic| simp (disch := decide) only [next_slot hlim, next_q hQ, next_q0 hQ])
 
 end Rv64mc.Proof.Bus.GkrT

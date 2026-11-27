@@ -323,7 +323,7 @@ theorem hd_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   all_goals have e50 : (top + 18446744073709551280#64).toNat = top.toNat - 336 := by tn
   · unfold GcPre; exact ⟨rfl, rfl, (base_slot hC.tO hX.down.1 hlim (by omega) (by omega)).1⟩
   · unfold TrPost at hret1_16
-    exact err_ok env p i L hp hstk (by omega) hW hC hfin 840 (.inr (.inl rfl)) _ _ ⟨rfl, rfl, hret1_16.1⟩
+    exact err_ok env p i L hp hstk (by omega) hW h16 hC hfin 840 (by omega) _ _ ⟨rfl, rfl, hret1_16.1⟩
   · unfold TrPost at hret1_16; unfold GcPre; exact ⟨rfl, rfl, hret1_16.1⟩
   · obtain ⟨c, hb, hl, -⟩ := hX.down.2.2.1
     have n1 := Tactic.next_setMem (env := env) (N := M) (a := top + 18446744073709551304#64) (v := 2#64 - (layer &&& 1#64))
@@ -353,7 +353,7 @@ theorem hd_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     exact ⟨rfl, rfl, srcT_of ⟨c, hP.mono (by omega)⟩ hret3_14.2.1, b3⟩
   · unfold FiPost at hret4_16; unfold ScPre; exact ⟨rfl, rfl, rfl, hret4_16.2.2, hret4_16.1⟩
   · unfold ScPost at hret5_16
-    exact err_ok env p i L hp hstk (by omega) hW hC hfin 860 (.inr (.inr (.inl rfl))) _ _ ⟨rfl, rfl, hret5_16.1⟩
+    exact err_ok env p i L hp hstk (by omega) hW h16 hC hfin 860 (by omega) _ _ ⟨rfl, rfl, hret5_16.1⟩
   · unfold ScPost at hret5_16; unfold FiPost at hret4_16; unfold TrPost at hret1_16 hret2_16
     have hsp : (top + 18446744073709551200#64).toNat = top.toNat - 416 := by tn
     have rd : ∀ a : Word, top.toNat - 416 ≤ a.toNat → a.toNat + 8 ≤ top.toNat - 304 →
