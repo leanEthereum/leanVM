@@ -27,8 +27,8 @@ variable {env : Env}
 
 /-- **`Mem` across a store into `sret`**, at an offset below its 192 bytes; `NEXT` kept. -/
 theorem mem_out {ret top : Word} {regs : Reg → Word} {m M : MachineState} {k : Nat} {a v : Word}
-    (h2 : regs .x2 = top) (hlim : env.stackLimit.toNat + 544 ≤ top.toNat) (hpre : PreT env regs m) (hk : k + 8 ≤ 192)
-    (ha : a.toNat = (regs .x10).toNat + k) (hM : Mem env ret top regs m M) :
+    (h2 : regs .x2 = top) (hlim : env.stackLimit.toNat + 544 ≤ top.toNat) (hpre : PreT env regs m)
+    (ha : a.toNat = (regs .x10).toNat + k) (hk : k + 8 ≤ 192) (hM : Mem env ret top regs m M) :
     Mem env ret top regs m (M.setMem a v) ∧ env.next (M.setMem a v) = env.next M := by
   obtain ⟨⟨hs1, hs2⟩, -⟩ := hpre
   rw [h2] at hs1
@@ -146,12 +146,12 @@ theorem err_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
     have hs1 := hs.1
     have hs2 := hs.2
     have hlay := env.layout
-    obtain ⟨hM1, nS1⟩ := mem_out (k := 0) (a := R .x22) (v := 18446744073709551615#64) h2 hlim hpre (by omega)
-      (by rw [r22]; omega) hM
-    obtain ⟨hM2, nS2⟩ := mem_out (k := 8) (a := R .x22 + 8#64) (v := R .x8) h2 hlim hpre (by omega)
-      (by rw [r22, toNat_add_ofNat (by omega)]) hM1
+    obtain ⟨hM1, nS1⟩ := mem_out (k := 0) (a := R .x22) (v := 18446744073709551615#64) h2 hlim hpre
+      (by rw [r22]; omega) (by omega) hM
+    obtain ⟨hM2, nS2⟩ := mem_out (k := 8) (a := R .x22 + 8#64) (v := R .x8) h2 hlim hpre
+      (by rw [r22, toNat_add_ofNat (by omega)]) (by omega) hM1
     obtain ⟨hM3, nS3⟩ := mem_out (k := 16) (a := R .x22 + 16#64) (v := M.getMem (top + 18446744073709551392#64)) h2
-      hlim hpre (by omega) (by rw [r22, toNat_add_ofNat (by omega)]) hM2
+      hlim hpre (by rw [r22, toNat_add_ofNat (by omega)]) (by omega) hM2
     have hn1 := hret1_14.1
     rw [nS3, nS2, nS1] at hn1
     have hn2 := hret2_14.1
