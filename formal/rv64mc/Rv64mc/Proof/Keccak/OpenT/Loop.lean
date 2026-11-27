@@ -347,7 +347,7 @@ def IInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
       (16 * ((M.getMem (top + 18446744073709550408#64)).toNat - r.toNat + min r.toNat 64) + 8) ∧
     R .x21 = M.getMem (top + 18446744073709550392#64) + BitVec.ofNat 64
       (16 * ((M.getMem (top + 18446744073709550408#64)).toNat - r.toNat + min r.toNat 64)) ∧
-    R .x25 = top + BitVec.ofNat 64 (18446744073709550496 + 16 * e) ∧ TabW env (R .x20) (R .x22) ∧
+    R .x25 = top + 18446744073709550496#64 + BitVec.ofNat 64 (16 * e) ∧ TabW env (R .x20) (R .x22) ∧
     FrK env ret top regs m s M
 
 /-- **`FrK` kept** by a call leaving every frame word as it was, `BaseM` given at the new memory. -/
@@ -423,6 +423,7 @@ theorem p262 (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
   · rw [e48, e58]; exact c1
   · rw [e48, e58]; exact c2
   · rw [e48, e58]; exact c3
-  · rfl
+  · show _ = _ + BitVec.ofNat 64 0
+    exact (BitVec.add_zero _).symm
 
 end Rv64mc.Proof.Keccak.OpenT
