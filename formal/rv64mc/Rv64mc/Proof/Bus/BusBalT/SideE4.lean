@@ -43,7 +43,7 @@ theorem dmem_grow {k : Nat} {M1 M X : MachineState} {t1 t2 t3 v : Word} {r r' : 
       FRD top M (X.setMem (top + 18446744073709550568#64) v) := by
   unfold GePost at hP
   obtain ⟨hBX, hNX, kk, hG, hR⟩ := hP
-  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hS0, hCl, hFc, hP⟩ := hD
+  obtain ⟨hB, hI, hK, hn, hT1, hT2, hT3, M0, hm0, hS0, hCl, hFc, hP⟩ := hD
   have hlay := env.layout
   have hnx := hB.1.1.2.1
   have hnX := hBX.1.1.2.1
@@ -100,7 +100,7 @@ theorem dmem_grow {k : Nat} {M1 M X : MachineState} {t1 t2 t3 v : Word} {r r' : 
   have hPY := pieces_grow hP (by have := hS0.1; omega) hNY hlow e16 hRY hcY hp h68
   rw [← (forms_hdr kF hlim).1, ← (forms_hdr kF hlim).2] at hPY
   refine ⟨⟨(base_slot hO hBX hlim (by omega) (by omega)).1, hI, hK.trans kF, by omega, hT1.mono hNY,
-    hT2.mono hNY, hT3.mono hNY, M0, since_add hS0 hNY fun c hc => hlow c (by have := hS0.1; omega), hCl,
+    hT2.mono hNY, hT3.mono hNY, M0, hm0, since_add hS0 hNY fun c hc => hlow c (by have := hS0.1; omega), hCl,
     hFc.trans (fr (by omega) (.inr (by omega)) (.inl (by omega))), hPY⟩,
     xok_keep hX hNY hlow (fr (by omega) (.inr (by omega)) (.inl (by omega))) hB.1.1.1 (.inr hp), by omega, ?_⟩
   exact ⟨fr (by omega) (.inl (by omega)) (.inl (by omega)), fr (by omega) (.inr (by omega)) (.inl (by omega))⟩
@@ -136,7 +136,7 @@ theorem ec_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   · obtain ⟨hD, -, -, -⟩ := hY.down
     unfold GePre
     simp only [updReg, Tactic.rf_get_x2, Tactic.rf_get_x10, reduceCtorEq, ite_false]
-    obtain ⟨M0, -, -, -, -, -, hT⟩ := hD.2.2.2.2.2.2.2
+    obtain ⟨M0, -, -, -, -, -, -, hT⟩ := hD.2.2.2.2.2.2.2
     exact ⟨trivial, trivial, hT.1, hD.1⟩
   · obtain ⟨hD, hS, hfull, hX⟩ := hY.down
     obtain ⟨d, x, hk, fr⟩ := dmem_grow hC.tO hlim hD hfull hk3 hret1_16 rfl hX

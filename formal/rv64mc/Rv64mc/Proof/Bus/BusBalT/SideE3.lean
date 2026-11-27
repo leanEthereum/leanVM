@@ -94,7 +94,7 @@ theorem eb_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   rv_introT hR
   rv_symT hp stop [1644, 1654] with [hlim, hv1, hv2, hv8]
   · obtain ⟨hD, hS, hX⟩ := hY.down
-    obtain ⟨M0, -, -, -, -, -, hT⟩ := hD.2.2.2.2.2.2.2
+    obtain ⟨M0, -, -, -, -, -, -, hT⟩ := hD.2.2.2.2.2.2.2
     have hlc := hT.1.2.2
     rw [hT.2.1, Runtime.VecHdrT.vecCap_eq] at hlc
     have ek : (BitVec.ofNat 64 k).toNat = k := by rw [BitVec.toNat_ofNat]; omega
