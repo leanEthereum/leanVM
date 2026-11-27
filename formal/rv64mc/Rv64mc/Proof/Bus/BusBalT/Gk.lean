@@ -44,7 +44,7 @@ theorem FR.trans {a b : Nat} {X Y : MachineState} (h1 : FR a b M X) (h2 : FR a b
 
 /-- `FR` across a call whose `FKeep` slot lies apart from the range. -/
 theorem FR.fk {a b lo hi : Nat} {X Y : MachineState} (h1 : FR a b M X) (h2 : FKeep top lo hi X Y)
-    (ha : top.toNat - 1152 ≤ a) (hb : b ≤ top.toNat) (hd : b + 7 ≤ lo ∨ hi ≤ a) : FR a b M Y :=
+    (ha : top.toNat - 1152 ≤ a) (hb : b ≤ top.toNat) (hd : b ≤ lo ∨ hi ≤ a) : FR a b M Y :=
   h1.trans fun x h3 h4 => h2 x (by omega) (by omega) (by omega)
 
 /-- `FR` across a store outside the range. -/

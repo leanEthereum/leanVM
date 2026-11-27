@@ -468,7 +468,7 @@ theorem ns_out {r : Reg → Word} {M' : MachineState} {k n : Nat} {a : Word}
 
 /-- **What a call keeps of the frame**: every word of the frame (`[top - 1152, top)`) outside `[lo, hi)`. -/
 def FKeep (top : Word) (lo hi : Nat) (M' m' : MachineState) : Prop :=
-  ∀ a : Word, top.toNat - 1152 ≤ a.toNat → a.toNat < top.toNat → (a.toNat + 8 ≤ lo ∨ hi ≤ a.toNat) →
+  ∀ a : Word, top.toNat - 1152 ≤ a.toNat → a.toNat < top.toNat → (a.toNat < lo ∨ hi ≤ a.toNat) →
     m'.getMem a = M'.getMem a
 
 /-- **What a call keeps of the frame**, for an `out` given as a predicate `P` on addresses. -/

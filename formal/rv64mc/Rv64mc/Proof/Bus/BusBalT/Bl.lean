@@ -120,7 +120,7 @@ theorem blOk_keep {X : MachineState} {S n1 n2 : Word} (h : BlOk env M S n1 n2)
 /-- **The words of a frame range `[S, S + n)` kept by `FKeep`** when the range lies below or above its slot. -/
 theorem fk_blk {X : MachineState} {lo hi : Nat} {S : Word} {n : Nat} (h : FKeep top lo hi M X)
     (h1 : top.toNat - 1152 ≤ S.toNat) (h2 : S.toNat + n ≤ top.toNat)
-    (h3 : S.toNat + n + 7 ≤ lo ∨ hi ≤ S.toNat) :
+    (h3 : S.toNat + n ≤ lo ∨ hi ≤ S.toNat) :
     ∀ b : Word, S.toNat ≤ b.toNat → b.toNat < S.toNat + n → X.getMem b = M.getMem b :=
   fun b hb1 hb2 => h b (by omega) (by omega) (by omega)
 
