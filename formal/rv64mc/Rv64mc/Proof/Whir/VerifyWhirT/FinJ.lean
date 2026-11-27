@@ -2,12 +2,12 @@
   Rv64mc.Proof.Whir.VerifyWhirT.FinJ
 
   `verify_whir::<verify_stacked_opening::{closure#1}>`, part 7b: the checked query loop of the final level
-  (`Total.loop` with the queries left as the measure, `qloop`), and parts 7a and 7b composed (`fin7ab`): from `BInv`
+  (`Total.loop` with the queries left as the measure, `fqloop`), and parts 7a and 7b composed (`fin7ab`): from `BInv`
   at the final level (pc 1298) past the loop (`CInv`, pc 1514), to the exit or an abort.
 
   ## Main results
 
-  * `qloop`, `fin7ab`
+  * `fqloop`, `fin7ab`
 -/
 
 import Rv64mc.Proof.Whir.VerifyWhirT.FinI
@@ -20,7 +20,7 @@ open Rv64mc.Proof.Transcript.TranscriptReprT
 open Rv64mc.Gen.Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1 (Link tmpl)
 
 /-- **The checked query loop** (head pc 1444): `Total.loop` over the queries left. -/
-theorem qloop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
+theorem fqloop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) {need needL needF needA needV : Nat} (hnL : 704 + needL ≤ need) (hnF : 704 + needF ≤ need)
     (hnA : 704 + needA ≤ need) (hnV : 704 + needV ≤ need)
     (hlo : LanesOfT.specT env p L.closure0.idx needL) (hfr : FoldRowT.specT env p L.foldRow.idx needF)
@@ -73,6 +73,6 @@ theorem fin7ab (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
       X.getMem (top + 18446744073709551152#64) = X.getMem (top + 18446744073709551128#64) →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1298, ret, top⟩ :: rest, R, X⟩ :=
   fin7a env p i L hp hL hnN hnG hnS hnP hnM hns hgc hsq hpb hmk hstop hstk h16 hW hre hpre hexit
-    (qloop env p i L hp hL hnL hnF hnA hnV hlo hfr hat hne hstop hstk h16 hW hre hpre hexit hpast) hpast
+    (fqloop env p i L hp hL hnL hnF hnA hnV hlo hfr hat hne hstop hstk h16 hW hre hpre hexit hpast) hpast
 
 end Rv64mc.Proof.Whir.VerifyWhirT

@@ -38,7 +38,7 @@ def FinM (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     VecT env X (top + 18446744073709551256#64) 8
 
 /-- A frame offset `c` read as an address `top + c` of the frame, as a number. -/
-theorem fr_toNat {top c : Word} (h1 : 704 ≤ top.toNat) (h2 : 18446744073709550912 ≤ c.toNat) :
+theorem fr_toNat_f {top c : Word} (h1 : 704 ≤ top.toNat) (h2 : 18446744073709550912 ≤ c.toNat) :
     (top + c).toNat + 18446744073709551616 = top.toNat + c.toNat := by
   rw [BitVec.toNat_add]; have := c.isLt; omega
 
@@ -65,7 +65,7 @@ theorem fin_keep {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : Mac
   obtain ⟨hL, h1, h2⟩ := hF
   have kw : ∀ c : Word, 18446744073709551232 ≤ c.toNat → c.toNat < 18446744073709551280 →
       X.getMem (top + c) = M.getMem (top + c) := fun c c1 c2 => by
-    have e := fr_toNat (c := c) hlim (by omega)
+    have e := fr_toNat_f (c := c) hlim (by omega)
     exact hk _ (by omega) (by omega) (by omega) (by omega)
   refine ⟨lvm_keep hL hB hn hlim (fun a a1 a2 a3 => hk a a1 a2 (in_scr5 a3).1 (in_scr5 a3).2) hg,
     vecT_of3 h1 hn (kw _ (by decide) (by decide)) (kw _ (by decide) (by decide)) (kw _ (by decide) (by decide)),
@@ -162,7 +162,7 @@ theorem hdrs_keep {top : Word} {M X : MachineState} (hlim : 704 ≤ top.toNat)
   obtain ⟨-, -, cX, pX, lX⟩ := Runtime.SavedT.hdr_at top c X
   have kw : ∀ d : Word, 18446744073709551296 ≤ d.toNat → d.toNat < 18446744073709551368 →
       X.getMem (top + d) = M.getMem (top + d) := fun d d1 d2 => by
-    have e := fr_toNat (c := d) hlim (by omega)
+    have e := fr_toNat_f (c := d) hlim (by omega)
     obtain ⟨f1, f2, f3, f4⟩ := hdr_fw (t := top.toNat) (a := (top + d).toNat) (by omega) (by omega) (by omega)
     exact hk _ f1 f2 f3 f4
   rw [cX, cM, pX, pM, lX, lM]

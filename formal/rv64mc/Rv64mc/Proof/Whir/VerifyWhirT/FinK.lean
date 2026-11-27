@@ -43,7 +43,7 @@ theorem fr_in {t s a c n : Nat} (e : s + 2 ^ 64 = t + c) (h1 : 2 ^ 64 - 248 ≤ 
 theorem fr_out {top c a : Word} {n : Nat} (hlim : 704 ≤ top.toNat) (h1 : 2 ^ 64 - 248 ≤ c.toNat)
     (h2 : c.toNat + n + 104 ≤ 2 ^ 64) (ha : InRange (top + c) n a) :
     top.toNat - 248 ≤ a.toNat ∧ a.toNat + 104 < top.toNat :=
-  fr_in (fr_toNat hlim (by omega)) h1 h2 ha.1 ha.2
+  fr_in (fr_toNat_f hlim (by omega)) h1 h2 ha.1 ha.2
 
 /-- **After `from_elem`** (step 763): the stack pointer; the folded scalars `SliceE`; `alphas`' length at
     `sp + 0x130`; `FinM`; `sp + 0x228` a vector of 24-byte elements. -/
