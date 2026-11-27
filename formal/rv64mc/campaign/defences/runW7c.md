@@ -47,3 +47,39 @@ Base: 1aee1aa35b. Head: 694f630d6. Commits: f3b8fdba4 (ScalerMulSafeT), 0e9ac2dd
 - `ScalerMulSafeT.safe`: the model scaler chosen from memory; `VecAt`'s `cap_lt` from `RawVecT`'s `cap * 16 < 2^63`.
 - `ESumBlocksT.SumPreT`: whether 161 can discharge `BlocksW` (the `Bytecode` representation) and `U16sW`'s alignment on empty vectors.
 - `FormEvaluateT.PreT`'s `Owned` of the terms: a static `Form` would fail it (none in the binary's callers: both pass heap `Form`s).
+
+# Batch 1, part 2
+
+Base: 694f630d6 (merged as 780bc9d02 after review). Head: ec3ff212b. Commits: 90a3190c4 (docs: review nits R1-2, R1-3, R1-4), 1ea382ac6 (`Bytecode::evaluate`, 161), ea58d2614 (`ColumnClaim::on_stack`, 130), ec3ff212b (`extend_desugared`, 64). `GenericShunt` (171) moved to T4 by the coordinator, not touched. R1-5 (optional) not done: `Loops.lean`'s `hS3` stays inline; 137 does not use `scalerOk_of_postS`, only 59 and 90 (T4) will.
+
+Check: `campaign/scripts/lean-slot.sh --timeout 3600 lake build Rv64mc.Proof.Bytecode.EvaluateT Rv64mc.Table.BytecodeT7c Rv64mc.Proof.Bus.OnStackT Rv64mc.Table.BusT7c Rv64mc.Proof.Runtime.ExtendDesugaredT.Parts Rv64mc.Proof.Runtime.ExtendDesugaredT Rv64mc.Table.VecT7c` -> `Build completed successfully (5482 jobs).`, no warning from these modules; axioms pinned on each `total` and `Table` theorem.
+
+## P2-D1. `Bytecode::evaluate` (161): `Proof/Bytecode/EvaluateT.lean`, `Table/BytecodeT7c.bytecodeEvaluate` (env, clmul table, Scaled::new divisor)
+
+- **What**: `PreT` = slot (24) and bytecode (32) `InWin`, aligned, `Owned`; `VecT env m bytecode 24` (the blocks' `Vec<Vec<(K, Vec<u16>)>>`); `ESumBlocksT.BlocksW env m sp (vecPtr) 0 (vecLen)`; the point `EqKernelT.SliceT`. Post `True`, `Out` = `SretOut 24`. Cut after the second `eq_kernel` (pc 66): `at66` (via `mid_ok`: `Mem` across both calls, both results' `VecT`, every owned word read as after the prologue; `pro_keep`), `tail` (the eight iterator stores read back by `ch_*` lemmas over the `chain` abbreviation, `ESumBlocksT.SumPreT`'s conjuncts, `post_ok` for the return). `blocksW_keep` carries `BlocksW` across memories agreeing on owned words.
+- **T5's representation**: T5 has nothing committed for 218/215's result; its uncommitted `MembersReprT.MembersVecT` (`VecT` of 32-byte elements, each `ElemT`: `BufT` of 2-byte elements, length at most capacity, pointer even) gives `BlocksW`'s per-block conjunct (`BufT` gives window, alignment and `Live`, hence `Owned`; `MembersT.u16sW` gives `U16sW`). So 215's total post must give `VecT env m blocks 24` and `MembersVecT` of each block header (recorded as an obligation for 48 in `notes/total-status.md`). A one-line bridge lemma (`MembersVecT` of each block -> `BlocksW`) belongs with the merge of T5's module.
+- **Heartbeats**: `tail` raises `maxHeartbeats` to 400000 (comment says why); measured: fails at 200000 (`whnf` timeout), passes at 300000.
+- **Site** (`sites2.py bytecode_Evaluate`): 48 step 344: slot `sp + 0x2c8` (frame), bytecode `*(x23 + 0x90)` (the `Layout`'s `bytecode`), point `(*(sp + 0x248), x13)` (a vector).
+
+## P2-D2. `ColumnClaim::on_stack` (130): `Proof/Bus/OnStackT.lean`, `Table/BusT7c.onStack` (env)
+
+- **What**: safety contract, not the partial post (it rests on `stack_point`'s partial contract, not an environment fact; recorded as owed). `PreT`: slot (80), claim (48), layout (192) `InWin`/aligned/`Owned`, slot apart from claim, placements none or `InWin`/aligned/`Owned`, claim's point `OwnSlice`. `PostT`: slot `None` (`-1`) or `Some` (`2^63`) with `VecT` of the point at `a0 + 8`, fresh unless empty. Cuts: the entry stops at pc 50 (before `x1 := s0.hi`: cutting at the call's label 52 lost `x1` and the executor could not step the indirect call), `tail` steps the call and stops at pc 54, `fin` does the three stores and the return; `elem_ok` gives a placement's words' windows from the hidden placements fact.
+- **Site**: 64 step 19: slot `sp + 8` (frame), claim the iterated `[ColumnClaim]` element, layout the closure's capture; obligation recorded.
+
+## P2-D3. `Vec<(StackWeight, E)>::extend_desugared` (64): `Proof/Runtime/ExtendDesugaredT.lean` (+ `/Parts.lean`), `Table/VecT7c.extendStackWeights` (env)
+
+- **What**: `PreT` (Parts): the vector `VecT` (80-byte elements) at or above the stack pointer; iterator `InWin`/aligned/`Owned`; the claims' slice whole 48-byte elements, unless none `InWin`/aligned/`Owned`/`Away` (apart from the vector's header and from its buffer's capacity); each claim's point `OwnSlice` (quantified over addresses in the slice, which avoids index arithmetic); layout `InWin`/aligned/`Owned`/`Away`, placements as `on_stack` asks. `PostT`: `VecT` and the buffer the entry's or fresh. `Out`: the header's 24 bytes and the entry's buffer. Loop `loop` (`Total.loop`, measure the claims left `k`, predicate `LInv ∧ c0 + 48k ≤ e`), `push` after `on_stack` (None; full -> `do_reserve_and_handle` then the buffer is fresh; `memcpy` of 80 bytes; length store) via `head_ok`/`mem_buf`/`mem_store`; `kept` (owned words outside `Out` are the entry's, from `Mem`'s frame).
+- **Heartbeats**: `loop` raises `maxHeartbeats` to 400000; measured: fails at 200000, passes at 300000.
+- **Not stated**: the elements pushed (each an `Eq` weight whose point is `VecT`): recorded as owed; `walk` (42) needs it for `verify_stacked_opening` (66). Proving it would carry per-element facts through `memcpy`'s bytes and `Grown`'s byte preservation.
+- **Site**: 42 step 664 (vector `sp + 0x458`, iterator `sp + 0x2c0`); obligation recorded, including `Away` (the claims' slice and the layout apart from the vector's buffer).
+
+## Not done (part 2)
+
+- 171: moved to T4.
+- R1-5 (optional nit): not done (see above).
+
+## Where to look hardest (part 2)
+
+- `EvaluateT.PreT`'s `BlocksW` against what 215 will give (T5's `MembersVecT`): the bridge is argued, not proved.
+- `OnStackT.fin`: the PostT's `VecT` kept across the three stores (`hk`), and `Fresh` relative to the entry via `next M = next m`.
+- `ExtendDesugaredT.PreT`'s `Away` conjuncts and the vector at or above the stack pointer: true at 42's site as argued (frame vector, heap claims), not proved.
