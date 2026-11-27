@@ -146,8 +146,8 @@ theorem cpbH {M : MachineState} {B top v : Word} (hBE : B.toNat + 120 ≤ env.he
   obtain ⟨-, -, -, -, -, -, t216, t208, t200, -⟩ := fnat (top := top) (by omega)
   refine ⟨?_, ?_, ?_⟩ <;> cpb_rd
 
-/-- **After the copy**: the saved words, `FInv`, the sums and `NEXT` kept, and `bytecode`'s precondition: `self`, and the five
-    `Form`s a `Vec<Form>` whose header is at `top - 216`. -/
+/-- **After the copy**: the saved words, `FInv`, the sums and `NEXT` kept, and `bytecode`'s precondition: `self`, and
+    the five `Form`s a `Vec<Form>` whose header is at `top - 216`. -/
 theorem cpb_ok {m m0 M : MachineState} {top ret B v : Word} {regs : Reg → Word} {N : Nat}
     (hW : Windows env top m) (h16 : top.toNat % 16 = 0) (hlim : env.stackLimit.toNat + 480 ≤ top.toNat)
     (hm0 : (env.next m).toNat ≤ (env.next m0).toNat) (hv : v = 5#64)
@@ -163,7 +163,8 @@ theorem cpb_ok {m m0 M : MachineState} {top ret B v : Word} {regs : Reg → Word
     (a4 : Above M (top + 18446744073709551424#64) (B.toNat + 120)) :
     MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m (cpb M B top v) ∧
       FInv env m0 (top + 18446744073709551184#64) N (cpb M B top v) ∧
-      Sums env top (env.next m0).toNat (cpb M B top v) ∧ ∀ R' : Reg → Word, R' .x2 = top + 18446744073709551136#64 → R' .x10 = top + 18446744073709551184#64 →
+      Sums env top (env.next m0).toNat (cpb M B top v) ∧
+      ∀ R' : Reg → Word, R' .x2 = top + 18446744073709551136#64 → R' .x10 = top + 18446744073709551184#64 →
         R' .x13 = top + 18446744073709551400#64 → BCPre env R' (cpb M B top v) := by
   have hlay := env.layout
   have htl := hW.top_le

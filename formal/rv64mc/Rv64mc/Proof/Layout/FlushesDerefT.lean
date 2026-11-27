@@ -133,4 +133,156 @@ theorem p90 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tm
   refine h103 _ _ _ _ ⟨hm0 trivial, rfl, r8, hH, M2, F2, S2⟩ r18 hret2_16 hret2_17 ?_
   rw [Tactic.rf_get_x10, ← hret2_18]; rfl
 
+/-- **A call writing at most the frame slot `[d, d + 24)`** (below the saved words): the saved words kept, and every
+    `Form` whose header lies in the frame apart from `d`. -/
+theorem fr_step {m M M2 : MachineState} {top ret d : Word} {regs : Reg → Word} {out : Word → Prop}
+    (hW : Windows env top m) (hlim : env.stackLimit.toNat + 480 ≤ top.toNat)
+    (hM : MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m M)
+    (hf : env.Frame (top + 18446744073709551136#64) out M M2)
+    (hd : top.toNat - 480 ≤ d.toNat ∧ d.toNat + 24 ≤ top.toNat - 48)
+    (ho : ∀ x, out x → d.toNat ≤ x.toNat ∧ x.toNat < d.toNat + 24) (hc : M2.code = M.code) (hst : env.Static M2) :
+    MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m M2 ∧
+      ∀ b, FormT env M b → top.toNat - 480 ≤ b.toNat → (b.toNat + 24 ≤ d.toNat ∨ d.toNat + 24 ≤ b.toNat) →
+        FormT env M2 b := by
+  have hlay := env.layout
+  have htl := hW.top_le
+  obtain ⟨-, q480⟩ := self_nat (top := top) (by omega)
+  have hx2 := hf.2.1
+  have kp : ∀ x : Word, top.toNat - 480 ≤ x.toNat → ¬ out x → M2.getMem x = M.getMem x := fun x l h =>
+    fkeep hf (.inr (by omega)) (.inr (by omega)) (fun e => by rw [e] at l; omega) h
+  refine ⟨(hM.call_at (K := 48) (F := 480) (Runtime.SavedT.slots_le) (by omega) hlim q480 hf
+    (fun a ha => by have := ho a ha; omega) (fun a ha h => kp a (by have := BitVec.le_def.1 ha; omega) h) hc
+    hst).1, fun b hb l hbd => FlushesBuildT.form_keep hf hb (fun x l1 l2 => kp x (by omega) fun h => by
+      have := ho x h; omega) fun x h => by have := ho x h; omega⟩
+
+/-- The sum over the chain's precondition, sealed. -/
+@[irreducible] def SCPre (env : Env) (regs : Reg → Word) (m : MachineState) : Prop := SumChainPartsT.PreT env regs m
+
+/-- `<Form>::sum::<[Form; 3]>`'s precondition, sealed. -/
+@[irreducible] def S3Pre (env : Env) (regs : Reg → Word) (m : MachineState) : Prop := SumArr3T.PreT env regs m
+
+/-- The sums' postcondition, sealed. -/
+@[irreducible] def SPost (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) :
+    Prop :=
+  SumArr3T.PostT env regs m r' m'
+
+/-- What a sum writes: its `sret` slot. -/
+theorem sum_out {M : MachineState} {d : Word} {R' : Reg → Word} (r10 : R' .x10 = d) :
+    ∀ x, SumArr3T.OutT R' M x → d.toNat ≤ x.toNat ∧ x.toNat < d.toNat + 24 := fun x hx => by
+  unfold SumArr3T.OutT InRange at hx; rw [r10] at hx; exact hx
+
+/-- `Sums` from the two sums' `Form`s, their terms below `NEXT`. -/
+theorem sums_of {M : MachineState} {top : Word} (f0 : FormT env M (top + 18446744073709551136#64))
+    (f1 : FormT env M (top + 18446744073709551160#64)) : Sums env top (env.next M).toNat M := by
+  refine ⟨f0, f1, ?_, ?_⟩
+  · rcases f0.foot with h | ⟨-, h, -⟩
+    exacts [.inl h, .inr h]
+  · rcases f1.foot with h | ⟨-, h, -⟩
+    exacts [.inl h, .inr h]
+
+/-- **The second sum's precondition**: `sret` at `top - 456`, the three `Form`s at `top - 432` to `top - 384`. -/
+theorem s3_pre {M : MachineState} {top : Word} {R' : Reg → Word} (hW : Windows env top M)
+    (hlim : env.stackLimit.toNat + 480 ≤ top.toNat) (h16 : top.toNat % 16 = 0)
+    (C0 : FormT env M (top + 18446744073709551184#64)) (C1 : FormT env M (top + 18446744073709551208#64))
+    (C2 : FormT env M (top + 18446744073709551232#64)) (r2 : R' .x2 = top + 18446744073709551136#64)
+    (r10 : R' .x10 = top + 18446744073709551160#64) (r11 : R' .x11 = top + 18446744073709551184#64) :
+    S3Pre env R' M := by
+  have htl := hW.top_le
+  have t480 := top_sub (top := top) (c := 18446744073709551136#64) (k := 480) rfl (by omega)
+  have t456 := top_sub (top := top) (c := 18446744073709551160#64) (k := 456) rfl (by omega)
+  have t432 := top_sub (top := top) (c := 18446744073709551184#64) (k := 432) rfl (by omega)
+  unfold S3Pre SumArr3T.PreT
+  rw [r2, r10, r11]
+  refine ⟨⟨by omega, by omega⟩, by omega, ⟨by omega, by omega⟩, fun j hj => ?_⟩
+  rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl
+  · simpa using C0
+  · rw [StateDerivedT.add_add (d := 18446744073709551208#64) rfl]; exact C1
+  · rw [StateDerivedT.add_add (d := 18446744073709551232#64) rfl]; exact C2
+
+/-- A `col` or `prod` result in the frame slot `d`. -/
+theorem col_form {M M2 : MachineState} {top d : Word} {R' : Reg → Word} {f : LeanVM.Protocol.Verifier.Form}
+    (hW : Windows env top M) (hlim : env.stackLimit.toNat + 480 ≤ top.toNat) (h16 : top.toNat % 16 = 0)
+    (hd : top.toNat - 480 ≤ d.toNat ∧ d.toNat + 24 ≤ top.toNat - 48) (hal : d.toNat % 8 = 0)
+    (hf : env.Frame (top + 18446744073709551136#64) (Term.Out R' M) M M2) (r10 : R' .x10 = d)
+    (e : FormIn (env.next M) (env.next M2) M2 d f) (a : TermAlT.FormAl M2 d) :
+    FormT env M2 d ∧ ∀ x, Term.Out R' M x → d.toNat ≤ x.toNat ∧ x.toNat < d.toNat + 24 := by
+  have hlay := env.layout
+  have htl := hW.top_le
+  refine ⟨TermAlT.formT_of e a hW.next_ge (Nat.le_refl _) hf.2.1 hW.heapEnd_le (.inr ⟨by omega, by omega⟩) hal,
+    fun x hx => ?_⟩
+  unfold Term.Out InRange at hx; rw [r10] at hx; simp only [Layouts.Form.byteSize] at hx; omega
+
+set_option rv_sym.heap true in
+/-- **From label 65** (pc 131): the sum over the chain into `top - 480`, `col` and two `prod`s into `top - 432` to
+    `top - 384`, their sum into `top - 456`, then `p90`. -/
+theorem p65 {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    {need needS needC needP needT : Nat} (hnS : 480 + needS ≤ need) (hnC : 480 + needC ≤ need)
+    (hnP : 480 + needP ≤ need) (hnT : 480 + needT ≤ need)
+    (hsc : HoldsT env p L.sumChainIntoIterFormN3IntoIterFormN2.idx needS (SCPre env) (SPost env)
+      SumArr3T.OutT AbortStop)
+    (hs3 : HoldsT env p L.sumArrFormN3.idx needT (S3Pre env) (SPost env) SumArr3T.OutT AbortStop)
+    (hcol : ColAlT.colSpecT env p L.col.idx needC) (hprod : ProdAlT.prodSpecT env p L.prod.idx needP)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
+    (h90 : ∀ R M, R .x2 = top + 18446744073709551136#64 → R .x8 = regs .x10 → Hi regs R → R .x18 = 5#64 →
+      MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m M →
+      Sums env top (env.next M).toNat M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 181, ret, top⟩ :: rest, R, M⟩) :
+    ∀ R M, R .x2 = top + 18446744073709551136#64 → R .x8 = regs .x10 → Hi regs R → R .x18 = 5#64 →
+      MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m M →
+      (∀ R' : Reg → Word, R' .x2 = top + 18446744073709551136#64 → R' .x10 = top + 18446744073709551136#64 →
+        R' .x11 = top + 18446744073709551184#64 → SCPre env R' M) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 131, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M r2 r8 hH r18 hM hSC
+  have hlim : env.stackLimit.toNat + 480 ≤ top.toNat := by omega
+  have hWM : Windows env top M := hW.after hM.2.1 hM.1.1
+  have hlay := env.layout
+  have htl := hW.top_le
+  replace hM : True → MemOk env top Tactic.F cs [ret, regs .x8, regs .x9, regs .x18, regs .x19, regs .x20] m M :=
+    fun _ => hM
+  replace hSC := fun (_ : True) => hSC
+  rv_introT r2
+  rv_symT hp stop [181] with [hL, hnS, hnC, hnP, hnT] using [hsc, hcol, hprod, hs3]
+  · exact (hM trivial).2.2.1
+  · exact (hM trivial).1.2.1
+  · exact hSC trivial _ rfl rfl rfl
+  all_goals
+    have t480 := top_sub (top := top) (c := 18446744073709551136#64) (k := 480) rfl (by omega)
+    have t456 := top_sub (top := top) (c := 18446744073709551160#64) (k := 456) rfl (by omega)
+    have t432 := top_sub (top := top) (c := 18446744073709551184#64) (k := 432) rfl (by omega)
+    have t408 := top_sub (top := top) (c := 18446744073709551208#64) (k := 408) rfl (by omega)
+    have t384 := top_sub (top := top) (c := 18446744073709551232#64) (k := 384) rfl (by omega)
+    have S0 : FormT env m1 (top + 18446744073709551136#64) := by unfold SPost SumArr3T.PostT at hret1_16; exact
+        hret1_16.1
+    obtain ⟨M1, -⟩ := fr_step (d := top + 18446744073709551136#64) hW hlim (hM trivial) hret1_14 ⟨by omega, by omega⟩
+        (sum_out rfl) hret1_17 hret1_15
+    have W1 : Windows env top m1 := hW.after M1.2.1 M1.1.1
+    obtain ⟨C0, o2⟩ := col_form (d := top + 18446744073709551184#64) W1 hlim h16 ⟨by omega, by omega⟩ (by omega)
+        hret2_14 rfl hret2_16 ⟨hret2_17, hret2_18⟩
+    obtain ⟨M2, K2⟩ := fr_step (d := top + 18446744073709551184#64) hW hlim M1 hret2_14 ⟨by omega, by omega⟩ o2
+        hret2_19 hret2_15
+    have S0 := K2 _ S0 (by omega) (.inl (by omega))
+    have W2 : Windows env top m2 := hW.after M2.2.1 M2.1.1
+    obtain ⟨C1, o3⟩ := col_form (d := top + 18446744073709551208#64) W2 hlim h16 ⟨by omega, by omega⟩ (by omega)
+        hret3_14 rfl hret3_16 ⟨hret3_17, hret3_18⟩
+    obtain ⟨M3, K3⟩ := fr_step (d := top + 18446744073709551208#64) hW hlim M2 hret3_14 ⟨by omega, by omega⟩ o3
+        hret3_19 hret3_15
+    have S0 := K3 _ S0 (by omega) (.inl (by omega))
+    have C0 := K3 _ C0 (by omega) (.inl (by omega))
+    have W3 : Windows env top m3 := hW.after M3.2.1 M3.1.1
+    obtain ⟨C2, o4⟩ := col_form (d := top + 18446744073709551232#64) W3 hlim h16 ⟨by omega, by omega⟩ (by omega)
+        hret4_14 rfl hret4_16 ⟨hret4_17, hret4_18⟩
+    obtain ⟨M4, K4⟩ := fr_step (d := top + 18446744073709551232#64) hW hlim M3 hret4_14 ⟨by omega, by omega⟩ o4
+        hret4_19 hret4_15
+    have S0 := K4 _ S0 (by omega) (.inl (by omega))
+  · exact s3_pre (hW.after M4.2.1 M4.1.1) hlim h16 (K4 _ C0 (by omega) (.inl (by omega)))
+      (K4 _ C1 (by omega) (.inl (by omega))) C2 rfl rfl rfl
+  · have S1 : FormT env m5 (top + 18446744073709551160#64) := by unfold SPost SumArr3T.PostT at hret5_16; exact
+      hret5_16.1
+    obtain ⟨M5, K5⟩ := fr_step (d := top + 18446744073709551160#64) hW hlim M4 hret5_14 ⟨by omega, by omega⟩ (sum_out
+        rfl) hret5_17 hret5_15
+    exact h90 _ _ rfl r8 hH r18 M5 (sums_of (K5 _ S0 (by omega) (.inl (by omega))) S1)
+
 end Rv64mc.Proof.Layout.FlushesDerefT
