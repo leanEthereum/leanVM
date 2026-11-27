@@ -84,8 +84,8 @@ def F2Inv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
     M.getMem (top + 18446744073709550656#64) = m.getMem (regs .x11 + 16#64) ∧
     VecT env M (top + 18446744073709551128#64) 24 ∧
     vecLen M (top + 18446744073709551128#64) = m.getMem (regs .x11 + 16#64) ∧
-    ∃ M0, Since env m M0 M ∧ ClaimsT env M0 (top + 18446744073709550968#64) ∧
-      FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
+    ∃ M0, (env.next m).toNat ≤ (env.next M0).toNat ∧ Since env m M0 M ∧
+      ClaimsT env M0 (top + 18446744073709550968#64) ∧ FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
       FormsOk env (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
         (vecLen M (top + 18446744073709551128#64)).toNat
 
@@ -218,10 +218,6 @@ theorem fw2_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
       ((FR.refl.fk hK1 (Nat.sub_le_sub_left (by decide) _) (Nat.sub_le _ _)
         (.inl (Nat.sub_le_sub_left (by decide) _))).setT ht (by decide) (by decide)).fk hK2
         (Nat.sub_le_sub_left (by decide) _) (Nat.sub_le _ _) (.inl (Nat.sub_le_sub_left (by decide) _))
-    have hHs : HKeep env m m1 (m1.setMem (top + 18446744073709550656#64) (m1.getMem (regs .x11 + 16#64))) :=
-      fun a _ h2 => by
-        have hl := env.layout
-        exact GkrT.rd_set (by rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega)
     -- `from_elem::<Form>`'s result: kept through the store, its `Form`s empty
     have hlt := Layout.FormReprT.vecT_lt hV1
     have eP : vecPtr (m1.setMem (top + 18446744073709550656#64) (m1.getMem (regs .x11 + 16#64)))
@@ -256,8 +252,8 @@ theorem fw2_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
       (hK'.2 _ (by tn) (by tn)).symm, rfl, hB2, hCm', hV',
       hG1.vecT hV0 (by omega) (by rw [eV0]) (by rw [eV0]; omega),
       hG1.vecT hV1' (by omega) (by rw [eV1]; omega) (by rw [eV1]; omega), ?_, ?_, ?_, ?_, ?_, ?_, hV2, hl2.trans e16,
-      S6 top M, ⟨by rw [hn6]; omega, hkeep_trans (hkeep_trans hH1 hHs (by rw [hn6]; omega)) hH2
-        (by rw [hn6, nS1]; omega)⟩,
+      S6 top M, by rw [hn6]; exact hn0, ⟨by rw [hn6]; omega, fun a ha => by
+        rw [hn6] at ha; exact (hH' a ha).trans (hH6 a ha).symm⟩,
       hCl6, hG3, ?_⟩
     · rw [hG2 _ (by tn) (by tn), hK'.2 _ (by tn) (by tn)]; exact hb0
     · rw [hG2 _ (by tn) (by tn), hK'.2 _ (by tn) (by tn)]; exact ha8

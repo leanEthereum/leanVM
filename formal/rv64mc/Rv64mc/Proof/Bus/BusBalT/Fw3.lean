@@ -71,11 +71,6 @@ set_option hygiene false in
 local macro "nxs" : tactic => `(tactic|
   repeat (first | rfl | (rw [next_slot hlim (by decide)])))
 
-/-- `HKeep` across a chain of stores into the frame, from `HK`. -/
-theorem hkeep_hk {M0 : MachineState} (h1 : HKeep env m M0 M) (h2 : HK env M X)
-    (hn : (env.next M0).toNat ≤ (env.next M).toNat) : HKeep env m M0 X :=
-  fun a ha hb => (h2 a (by omega)).trans (h1 a ha hb)
-
 /-- The memory after the first 23 of the part's stores (instructions 429 to 463). -/
 abbrev W23 (top : Word) (M m : MachineState) (a : Word) : MachineState :=
   ((((((((((((((((((((((M.setMem (top + 18446744073709551176#64) 0#64).setMem (top + 18446744073709551184#64)
@@ -124,7 +119,8 @@ theorem fw3_inv (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 1152 �
     (hc0' : M.getMem (top + 18446744073709550656#64) = m.getMem (regs .x11 + 16#64))
     (hF : VecT env M (top + 18446744073709551128#64) 24)
     (hFl : vecLen M (top + 18446744073709551128#64) = m.getMem (regs .x11 + 16#64)) {M0 : MachineState}
-    (hS : Since env m M0 M) (hCl0 : ClaimsT env M0 (top + 18446744073709550968#64))
+    (hm0 : (env.next m).toNat ≤ (env.next M0).toNat) (hS : Since env m M0 M)
+    (hCl0 : ClaimsT env M0 (top + 18446744073709550968#64))
     (hFR0 : FR (top.toNat - 648) (top.toNat - 624) M0 M)
     (hFo : FormsOk env (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
       (vecLen M (top + 18446744073709551128#64)).toNat) :
@@ -223,7 +219,8 @@ theorem fw3_inv (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 1152 �
   have hT : VecT env (FwMem top M m (regs .x11) d) (top + 18446744073709551104#64) 16 :=
     vecT_e hw3 (slot_al h16 (by decide)) (by rdw; exact t0) (by rdw; exact t16)
   refine ⟨r2, r8, r9, r23, r24, by decide, hBW, hCm'.1, hCm'.2.2.2.1, hCm'.2.2.2.2.1, hV', hSide, ?_, ?_, hFW, ?_,
-    hBF, ?_, ?_, M0, ⟨by rw [hN]; exact hS.1, hkeep_hk hS.2 hH hS.1⟩, hCl0, ?_, hFS,
+    hBF, ?_, ?_, Nat.zero_le _, M0, hm0, ⟨by rw [hN]; exact hS.1, fun a ha => (hH a (by have := hS.1; omega)).trans
+      (hS.2 a ha)⟩, hCl0, ?_, hFS,
     ⟨hT, ?_, ?_, .inl ?_⟩⟩
   · unfold FwMem
     rdf
@@ -268,13 +265,14 @@ theorem fw3_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   clear hRest hC h2 h8 h9 h23 h24 h26 h27 h20 h21 h25 h18 h19 h22
   rv_introT hR
   rv_symT hp stop [954] with [hL, hlim, hwL, haL]
-  obtain ⟨hB, hCm, hV, hV0, hV1, hb0, ha8, t0, t8, t16, hc0', hF, hFl, M0, ⟨hS1, hS2⟩, hCl0, hFR0, hFo⟩ := hX.down
+  obtain ⟨hB, hCm, hV, hV0, hV1, hb0, ha8, t0, t8, t16, hc0', hF, hFl, M0, hm0, ⟨hS1, hS2⟩, hCl0, hFR0, hFo⟩ :=
+    hX.down
   have hCx := hCX.down
   have hO := hCx.tO
   have hnM := hB.1.1.2.1
   have hn0 := hB.1.1.1
   exact hnext _ (FwMem top M m (regs .x11) (L.d_c16_4cbbd8ca.hi + L.d_c16_4cbbd8ca.lo))
     (fw3_inv hCx hlim h16 hW (by rw [hL.d_c16_4cbbd8ca]; exact hst) rfl rfl rfl rfl rfl hB hCm hV hV0 hV1 hb0 ha8 t0
-      t8 t16 hc0' hF hFl ⟨hS1, hS2⟩ hCl0 hFR0 hFo)
+      t8 t16 hc0' hF hFl hm0 ⟨hS1, hS2⟩ hCl0 hFR0 hFo)
 
 end Rv64mc.Proof.Bus.BusBalT
