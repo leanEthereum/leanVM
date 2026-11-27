@@ -31,14 +31,14 @@ variable {env : Env} {ret top : Word} {regs : Reg → Word} {m : MachineState}
 
 /-- **`DMem` after `grow_one` on the full totals and the pointer's copy**: room for one more, the frame words `SlT`
     reads kept. -/
-theorem dmem_grow {k : Nat} {M1 M X : MachineState} {t1 t2 t3 v : Word} {r r' : Reg → Word}
+theorem dmem_grow {k j : Nat} {M1 M X : MachineState} {t1 t2 t3 v : Word} {r r' : Reg → Word}
     (hO : OwnedT env m top (regs .x12)) (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat)
     (hD : DMem env ret top regs m k M1 t1 t2 t3 M)
     (hfull : M.getMem (top + 18446744073709551104#64) = BitVec.ofNat 64 k)
     (hk3 : k < 3) (hP : GePost env ret top regs m r M r' X) (hv : v = X.getMem (top + 18446744073709551112#64))
-    (hX : XOk env top m k M1 M) :
+    (hX : XOk env top m j M1 M) :
     DMem env ret top regs m k M1 t1 t2 t3 (X.setMem (top + 18446744073709550568#64) v) ∧
-      XOk env top m k M1 (X.setMem (top + 18446744073709550568#64) v) ∧
+      XOk env top m j M1 (X.setMem (top + 18446744073709550568#64) v) ∧
       k < (vecCap (X.setMem (top + 18446744073709550568#64) v) (top + 18446744073709551104#64)).toNat ∧
       FRD top M (X.setMem (top + 18446744073709550568#64) v) := by
   unfold GePost at hP

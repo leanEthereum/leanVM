@@ -28,13 +28,13 @@ open Rv64mc.Proof.Runtime.VecHdrT (vecCap_eq vecPtr_eq vecLen_eq)
 open Rv64mc.Gen.Verifier.Bus.VerifyBusBalance (Link tmpl)
 
 /-- At label 836, side `k`, room in the totals: the stack pointer, the result `x8`, `k + 1` in `x23`, the push's
-    address in `x26`; `DMem`, `SlT`, `XOk`. -/
+    address in `x26`; `DMem`, `SlT`, `XOk` at `k + 1`. -/
 def EQInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (k : Nat) (M1 : MachineState)
     (t1 t2 t3 : Word) (R : Reg → Word) (M : MachineState) : Prop :=
   R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ R .x23 = BitVec.ofNat 64 (k + 1) ∧ k < 3 ∧
     R .x26 = vecPtr M (top + 18446744073709551104#64) + BitVec.ofNat 64 k <<< 4 ∧
     k < (vecCap M (top + 18446744073709551104#64)).toNat ∧ DMem env ret top regs m k M1 t1 t2 t3 M ∧
-    SlT top k M1 M t1 t2 ∧ XOk env top m k M1 M
+    SlT top k M1 M t1 t2 ∧ XOk env top m (k + 1) M1 M
 
 variable {env : Env} {ret top : Word} {regs : Reg → Word} {m : MachineState}
 
@@ -123,18 +123,28 @@ theorem ee_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   rv_symT hp stop [954, 1686] with [hlim, h16, hu1, hu2, hu8]
   all_goals
     obtain ⟨hD, hS, hX, hk, hu⟩ := hY.down
-    obtain ⟨b, hF, hH, hCl, -⟩ := push_mem (a := R .x10) (b := R .x11) hC hlim hk3 hD hS hX hk hu.symm
+    obtain ⟨b, hF, hH, hCl, -, hv⟩ := push_mem (a := R .x10) (b := R .x11) hC hlim hk3 hD hS hX hk hu.symm
   · have hk1 : k + 1 < 3 := by
       have : k + 1 ≠ 3 := fun h => hc (by rw [h])
       omega
     refine hhead _ _ ?_
-    exact linv_of rfl rfl rfl rfl hS.2.2.2.2.2.2.1 hk1 b hF hH
+    exact linv_of rfl rfl rfl rfl hS.2.2.2.2.2.2.1 hk1 b hF (by rw [hv]; exact hX.2.2) hH
   · refine hexit _ _ ?_
     obtain ⟨M0, -, -, -, -, hP⟩ := hH
     exact ⟨rfl, rfl, b, hCl, hF.2.2.2.1, hF.2.1.1, hF.2.2.2.2.2.2.2.1, hP.2.1, hP.2.2.1⟩
 
-/-- **The side loop's tail**: from the join (`TlInv`, label 794) with `XOk`, `LInv (k + 1)` at label 477 or `OInv` at
-    843, or the guest's abort. -/
+/-- **`XOk` at the join**: the totals' buffer and the claims from `DMem`'s snapshot, `k` at most the values' length
+    from `LInv k` at the iteration's start. -/
+theorem xok_of {k : Nat} {M1 M : MachineState} {t1 t2 t3 : Word} {R : Reg → Word}
+    (h : TlInv env ret top regs m k M1 t1 t2 t3 R M) : XOk env top m k M1 M := by
+  obtain ⟨-, -, -, -, -, -, -, -, ⟨-, ⟨R1, hI⟩, -, -, -, -, -, M0, hm0, hS0, hCl, hFc, hP⟩, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hv, -⟩ := hI
+  have hT := hP.2.2.2.2.2
+  exact ⟨hT.imp_right fun h => by have := h.1; omega,
+    ⟨M0, hS0.1, hS0.2, hCl, hFc, hT.imp_right fun h => h.1⟩, hv⟩
+
+/-- **The side loop's tail**: from the join (`TlInv`, label 794), `LInv (k + 1)` at label 477 or `OInv` at 843, or
+    the guest's abort. -/
 theorem side_e (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) {need nU nB nG : Nat} (hnU : 1152 + nU ≤ need) (hnB : 1152 + nB ≤ need)
     (hnG : 1152 + nG ≤ need) (hsum : SumChainAnyT env p L.sumChainIntoIterEIntoIterE.idx nU)
@@ -149,14 +159,15 @@ theorem side_e (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 954, ret, top⟩ :: rest, R, M⟩)
     (hexit : ∀ R M, OInv env ret top regs m R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1686, ret, top⟩ :: rest, R, M⟩) :
-    ∀ R M, TlInv env ret top regs m k M1 t1 t2 t3 R M → XOk env top m k M1 M →
+    ∀ R M, TlInv env ret top regs m k M1 t1 t2 t3 R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1588, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M h
   have hlim : env.stackLimit.toNat + 1152 ≤ top.toNat := by omega
   have hpush := ed_ok env p i L hp hlim h16 hW k M1 t1 t2 t3
     (ee_ok env p i L hp hlim h16 hW hC k M1 t1 t2 t3 hhead hexit)
   exact ea_ok env p i L hp hL hnU hnB hsum hpb hstop hstk h16 hW hC k M1 t1 t2 t3
     (eb_ok env p i L hp hlim hW k M1 t1 t2 t3
-      (ec_ok env p i L hp hL hnG hgo hstop hstk h16 hW hC k M1 t1 t2 t3 hpush) hpush)
+      (ec_ok env p i L hp hL hnG hgo hstop hstk h16 hW hC k M1 t1 t2 t3 hpush) hpush) R M h (xok_of h)
 
 end Rv64mc.Proof.Bus.BusBalT
 

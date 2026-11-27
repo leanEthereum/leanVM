@@ -5,9 +5,6 @@
   side's body from `LInv k` through `dot` (`side_d`), the block loop (`BLoopT`, a hypothesis: proved apart), the tail
   (`side_e`) to `LInv (k + 1)` or, after the third side, `OInv`.
 
-  The tail takes `XOk` at its join, three facts `LInv` does not carry (`SideE1`); `side_ok` takes them as the
-  hypothesis `hx` until `LInv` carries them.
-
   ## Main definitions
 
   * `BLoopT`
@@ -38,7 +35,7 @@ def BLoopT (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       ∀ R M, BLInv env ret top regs m k M1 t1 t2 t3 cnt 0 R M →
         rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1348, ret, top⟩ :: rest, R, M⟩
 
-/-- **The side loop of `verify_bus_balance`**, given its block loop (`hb`) and `XOk` at the tail's join (`hx`). -/
+/-- **The side loop of `verify_bus_balance`**, given its block loop (`hb`). -/
 theorem side_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) {need nA nH nR nE nD nU nB nG : Nat} (hnA : 1152 + nA ≤ need) (hnH : 1152 + nH ≤ need)
     (hnR : 1152 + nR ≤ need) (hnE : 1152 + nE ≤ need) (hnD : 1152 + nD ≤ need) (hnU : 1152 + nU ≤ need)
@@ -50,10 +47,7 @@ theorem side_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
     (hsum : SumChainAnyT env p L.sumChainIntoIterEIntoIterE.idx nU)
     (hpb : Runtime.Aborts env p L.panicBoundsCheck.idx nB)
     (hgo : Runtime.GrowOneT.GrowOneSpecT env 8 16 p L.rawVecE_GrowOne.idx nG)
-    (hb : BLoopT env p i need)
-    (hx : ∀ {ret top : Word} {regs : Reg → Word} {m : MachineState} (k : Nat) (M1 : MachineState)
-      (t1 t2 t3 : Word) (R : Reg → Word) (M : MachineState),
-      TlInv env ret top regs m k M1 t1 t2 t3 R M → XOk env top m k M1 M) :
+    (hb : BLoopT env p i need) :
     SideLoopT env p i need := by
   intro Q ret top rest regs m hstop hstk h16 hW hC hexit
   suffices h : ∀ d k R M, k + d = 2 → LInv env ret top regs m k R M →
@@ -66,19 +60,19 @@ theorem side_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
     refine side_d env p i L hp hL hnA hnH hnR hnE hnD hal hhe hrs heq hdot hstop hstk h16 hW hC k
       (fun M1 t1 t2 t3 cnt => hb hstop hstk h16 hW hC k M1 t1 t2 t3 cnt (fun R' M' h => ?_)) ?_ R M hI
     · exact side_e env p i L hp hL hnU hnB hnG hsum hpb hgo hstop hstk h16 hW hC k M1 t1 t2 t3
-        (fun R M h3 => absurd h3.2.2.2.2.2.1 (by omega)) hexit R' M' h (hx k M1 t1 t2 t3 R' M' h)
+        (fun R M h3 => absurd h3.2.2.2.2.2.1 (by omega)) hexit R' M' h
     · intro M1 t1 t2 t3 R' M' h
       exact side_e env p i L hp hL hnU hnB hnG hsum hpb hgo hstop hstk h16 hW hC k M1 t1 t2 t3
-        (fun R M h3 => absurd h3.2.2.2.2.2.1 (by omega)) hexit R' M' h (hx k M1 t1 t2 t3 R' M' h)
+        (fun R M h3 => absurd h3.2.2.2.2.2.1 (by omega)) hexit R' M' h
   | succ d ih =>
     intro k R M hkd hI
     refine side_d env p i L hp hL hnA hnH hnR hnE hnD hal hhe hrs heq hdot hstop hstk h16 hW hC k
       (fun M1 t1 t2 t3 cnt => hb hstop hstk h16 hW hC k M1 t1 t2 t3 cnt (fun R' M' h => ?_)) ?_ R M hI
     · exact side_e env p i L hp hL hnU hnB hnG hsum hpb hgo hstop hstk h16 hW hC k M1 t1 t2 t3
-        (fun R M h3 => ih (k + 1) R M (by omega) h3) hexit R' M' h (hx k M1 t1 t2 t3 R' M' h)
+        (fun R M h3 => ih (k + 1) R M (by omega) h3) hexit R' M' h
     · intro M1 t1 t2 t3 R' M' h
       exact side_e env p i L hp hL hnU hnB hnG hsum hpb hgo hstop hstk h16 hW hC k M1 t1 t2 t3
-        (fun R M h3 => ih (k + 1) R M (by omega) h3) hexit R' M' h (hx k M1 t1 t2 t3 R' M' h)
+        (fun R M h3 => ih (k + 1) R M (by omega) h3) hexit R' M' h
 
 end Rv64mc.Proof.Bus.BusBalT
 

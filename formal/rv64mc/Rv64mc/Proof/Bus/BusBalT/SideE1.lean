@@ -6,11 +6,10 @@
   the push (`pieces_push`: the pushed words lie in the totals' buffer, apart from every piece), and the first two
   tables as `E::sum`'s iterators (`iter_tab`).
 
-  `XOk` names three facts the tail needs at its join (label 794) that `LInv` does not carry, so that `TlInv` does not
-  give them either: the totals' buffer the function's own (none, or at or above `NEXT` at the entry: the push writes
-  it); the claims at a snapshot whose heap is kept whole (`OInv` states them at the current memory; `LInv` keeps
-  `M0`'s heap only above `NEXT` at the entry); `k` at most the values' length at the iteration's start (the bounds
-  check at label 812 tests `k = len` only). The tail's theorems take `XOk` as a hypothesis.
+  `XOk` names three facts the tail needs at its join (label 794): the totals' buffer the function's own (none, or at
+  or above `NEXT` at the entry: the push writes it); the claims at a snapshot whose heap below its `NEXT` is kept
+  (`OInv` states them at the current memory); `k` at most the values' length at the iteration's start (the bounds
+  check at label 812 tests `k = len` only). The tail's parts thread it; `TlInv` gives it (`xok_of`, `SideE6`).
 
   ## Main definitions
 
@@ -40,7 +39,7 @@ set_option hygiene false in
 /-- A word `top + c` of the frame, as a number. -/
 local macro "tn" : tactic => `(tactic| ((repeat rw [BitVec.toNat_add, BitVec.toNat_ofNat]); omega))
 
-/-- **What the tail needs that `LInv` does not carry**, at the join's memory `M` (side `k`, the iteration's start
+/-- **What the tail needs of memory**, at the join's memory `M` (side `k`, the iteration's start
     `M1`): the totals' buffer none or at or above `NEXT` at the entry; the claims `ClaimsT` at a snapshot `M0` whose
     heap below its `NEXT` is kept since, their header too, the totals' buffer none or above it; `k` at most the
     values' length. -/

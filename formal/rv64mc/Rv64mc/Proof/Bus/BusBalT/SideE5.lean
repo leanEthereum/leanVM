@@ -39,10 +39,11 @@ abbrev StP (top : Word) (X : MachineState) (u a b v : Word) : MachineState :=
 variable {env : Env} {ret top : Word} {regs : Reg → Word} {m : MachineState}
 
 /-- **After the push**: `BaseM`, `LFrame`, the claims, the forms and the totals (`k + 1` pushed) at `LInv`'s
-    snapshot, the claims `ClaimsT` at the current memory, the size bound at `sp + 0x20`. -/
-theorem push_mem {k : Nat} {M1 M : MachineState} {t1 t2 t3 u a b : Word} (hC : Ctx env top regs m)
+    snapshot, the claims `ClaimsT` at the current memory, the size bound at `sp + 0x20`, the values' length kept
+    since the iteration's start. -/
+theorem push_mem {k j : Nat} {M1 M : MachineState} {t1 t2 t3 u a b : Word} (hC : Ctx env top regs m)
     (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) (hk3 : k < 3)
-    (hD : DMem env ret top regs m k M1 t1 t2 t3 M) (hS : SlT top k M1 M t1 t2) (hX : XOk env top m k M1 M)
+    (hD : DMem env ret top regs m k M1 t1 t2 t3 M) (hS : SlT top k M1 M t1 t2) (hX : XOk env top m j M1 M)
     (hk : k < (vecCap M (top + 18446744073709551104#64)).toNat)
     (hu : u = vecPtr M (top + 18446744073709551104#64) + BitVec.ofNat 64 k <<< 4) :
     BaseM env ret top regs m (StP top M u a b (BitVec.ofNat 64 (k + 1))) ∧
@@ -55,7 +56,9 @@ theorem push_mem {k : Nat} {M1 M : MachineState} {t1 t2 t3 u a b : Word} (hC : C
           (vecPtr (StP top M u a b (BitVec.ofNat 64 (k + 1))) (top + 18446744073709551128#64))
           (vecLen (StP top M u a b (BitVec.ofNat 64 (k + 1))) (top + 18446744073709551128#64)).toNat (k + 1)) ∧
       ClaimsT env (StP top M u a b (BitVec.ofNat 64 (k + 1))) (top + 18446744073709550968#64) ∧
-      (StP top M u a b (BitVec.ofNat 64 (k + 1))).getMem (top + 18446744073709550496#64) = 9223372036854775800#64 := by
+      (StP top M u a b (BitVec.ofNat 64 (k + 1))).getMem (top + 18446744073709550496#64) = 9223372036854775800#64 ∧
+      (StP top M u a b (BitVec.ofNat 64 (k + 1))).getMem (top + 18446744073709550624#64) =
+        M1.getMem (top + 18446744073709550624#64) := by
   obtain ⟨hB, ⟨R1, hI⟩, hK, hn, -, -, -, M0, hm0, hS0, hCl, hFc, hP⟩ := hD
   obtain ⟨-, ⟨M0', n0', k0', c0', f0', p0'⟩, -⟩ := hX
   have hlay := env.layout
@@ -114,7 +117,7 @@ theorem push_mem {k : Nat} {M1 M : MachineState} {t1 t2 t3 u a b : Word} (hC : C
   have hn1 : (env.next M1).toNat ≤ (env.next Y).toNat := by rw [hNY]; exact hn
   refine ⟨b3, lframe_keep (linv_lframe hI) (hK.trans kF) hn1 hlim', ⟨M0, hm0,
     since_add hS0 (by rw [hNY]) (fun c hc => hlow c (by omega)), hCl,
-    hFc.trans (fr (by omega) (.inl (by omega))), hP'⟩, ?_, ?_⟩
+    hFc.trans (fr (by omega) (.inl (by omega))), hP'⟩, ?_, ?_, (hK.trans kF).1 _ (by tn) (by tn)⟩
   · refine claimsT_keep c0' (by rw [hNY]; omega) (fun x h1 h2 => ?_) (fun x hx => (hlow x (by omega)).trans
       (k0' x hx))
     have eC : (top + 18446744073709550968#64).toNat = top.toNat - 648 := by tn
