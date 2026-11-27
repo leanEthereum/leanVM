@@ -10,7 +10,8 @@
 
   ## Main results
 
-  * `self_foot`, `hdr3`, `foot_congr`, `fsep_add`
+  * `self_foot`, `hdr3`, `foot_congr`, `fsep_add` (also `BusFormsT` after the call, and every piece one before or
+    fresh)
 -/
 
 import Rv64mc.Proof.Bus.BusBalT.SideStmt
@@ -74,8 +75,9 @@ theorem foot_congr {M M' : MachineState} {h : Word} (hlc : (vecLen M h).toNat �
   simp only [vecPtr_eq, vecCap_eq] at k0 k8 ⊢
   rw [k0, k8]
 
-/-- **`FSep` across `add_scaled` into the `Form` `s0` of the `Vec<Form>` `o`**, from the frame (`hk`: every word
-    below `NEXT` outside `AddScaledT.OutT` kept) and `AddScaledFreshT`'s postcondition. -/
+/-- **`FSep` and `BusFormsT` across `add_scaled` into the `Form` `s0` of the `Vec<Form>` `o`**, from the frame
+    (`hk`: every word below `NEXT` outside `AddScaledT.OutT` kept) and `AddScaledFreshT`'s postcondition; every
+    piece after is one before or fresh. -/
 theorem fsep_add {W P : Word} {n o s0 : Nat} {M M' : MachineState}
     (hF : FSep env W M P n) (hBF : BusFormsT env M P n) (hW : W.toNat ≤ (env.next M).toNat)
     (ho : o < n) (hs : s0 < (vecLen M (P + BitVec.ofNat 64 (24 * o))).toNat)
@@ -89,7 +91,8 @@ theorem fsep_add {W P : Word} {n o s0 : Nat} {M M' : MachineState}
     (hkf : KeptOrFresh env M M' (vecPtr M (P + BitVec.ofNat 64 (24 * o)) + BitVec.ofNat 64 (24 * s0)))
     (hg : Layout.AddScaledFreshT.Ghost env M (vecPtr M (P + BitVec.ofNat 64 (24 * o)) + BitVec.ofNat 64 (24 * s0))
       M') :
-    FSep env W M' P n := by
+    FSep env W M' P n ∧ BusFormsT env M' P n ∧
+      ∀ b, FPiece M' P n b → FPiece M P n b ∨ ((env.next M).toNat ≤ b.toNat ∧ b.toNat < (env.next M').toNat) := by
   obtain ⟨h1, h2, h3, h4, h5⟩ := hF
   have hNx := (env.next M).isLt
   have hP : n ≠ 0 → P.toNat + 24 * n ≤ (env.next M).toNat := fun hn => by
@@ -128,16 +131,21 @@ theorem fsep_add {W P : Word} {n o s0 : Nat} {M M' : MachineState}
       unfold InRange at hc ⊢
       omega
   -- the headers of the `Vec<Form>`s kept
+  have hAw : ∀ i, i < n → ∀ c : Word, (P + BitVec.ofNat 64 (24 * i)).toNat ≤ c.toNat →
+      c.toNat < (P + BitVec.ofNat 64 (24 * i)).toNat + 24 → M'.getMem c = M.getMem c := fun i hi c hc1 hc2 => by
+    have e := eE i hi
+    have hPn := hP (by omega)
+    refine hk c (by omega) (fun hc => ?_) (fun hc => ?_)
+    · rcases h2 o ho with h | h
+      · omega
+      · have := hsub c hc; unfold InRange at this; unfold Spec.Transcript.Apart at h; omega
+    · exact (h4 o s0 c ho hs (.inl hc)).1 ⟨by omega, by omega⟩
   have hA : ∀ i, i < n → vecPtr M' (P + BitVec.ofNat 64 (24 * i)) = vecPtr M (P + BitVec.ofNat 64 (24 * i)) ∧
       vecLen M' (P + BitVec.ofNat 64 (24 * i)) = vecLen M (P + BitVec.ofNat 64 (24 * i)) ∧
       vecCap M' (P + BitVec.ofNat 64 (24 * i)) = vecCap M (P + BitVec.ofNat 64 (24 * i)) := fun i hi => by
     have e := eE i hi
     have hPn := hP (by omega)
-    refine hdr3 (by omega) fun c hc1 hc2 => hk c (by omega) (fun hc => ?_) (fun hc => ?_)
-    · rcases h2 o ho with h | h
-      · omega
-      · have := hsub c hc; unfold InRange at this; unfold Spec.Transcript.Apart at h; omega
-    · exact (h4 o s0 c ho hs (.inl hc)).1 ⟨by omega, by omega⟩
+    exact hdr3 (by omega) (hAw i hi)
   -- the other `Form`s' headers kept
   have hH : ∀ i s, i < n → s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat → (i ≠ o ∨ s ≠ s0) →
       ∀ c : Word, (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)).toNat ≤ c.toNat →
@@ -166,6 +174,16 @@ theorem fsep_add {W P : Word} {n o s0 : Nat} {M M' : MachineState}
           · omega
           · unfold Apart at h; omega
     · exact (h4 o s0 c ho hs (.inl hc)).2 i hi ⟨by omega, by omega⟩
+  -- the other `Form`s' terms' buffers kept
+  have hBw : ∀ i s, i < n → s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat → (i ≠ o ∨ s ≠ s0) →
+      ∀ c : Word, InRange (vecPtr M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)))
+        (40 * (vecCap M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s))).toNat) c →
+        M'.getMem c = M.getMem c := fun i s hi hs' hne c hc => by
+    have hfc : FormFoot M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)) c := .inl hc
+    refine hk c ((h1 c (.inr (.inr ⟨i, s, hi, hs', hfc⟩))).2) (fun hc' => ?_) (fun hc' => ?_)
+    · exact (h4 i s c hi hs' hfc).2 o ho (hsub c hc')
+    · exact h5 o s0 i s c ho hi hs hs' (by rcases hne with h | h <;> [exact .inl (Ne.symm h); exact .inr (Ne.symm h)])
+        (.inl hc') hfc
   -- the other `Form`s' heaps read alike
   have hFF : ∀ i s, i < n → s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat → (i ≠ o ∨ s ≠ s0) →
       ∀ b, FormFoot M' (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)) b ↔
@@ -174,12 +192,7 @@ theorem fsep_add {W P : Word} {n o s0 : Nat} {M M' : MachineState}
       have e := eH i s hi hs'
       have hBi := (hB i hi).resolve_left (by omega)
       obtain ⟨hlc, hq⟩ := hT i s hi hs'
-      refine foot_congr hlc (hdr3 (by omega) (hH i s hi hs' hne)) hq fun c hc => ?_
-      have hfc : FormFoot M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)) c := .inl hc
-      refine hk c ((h1 c (.inr (.inr ⟨i, s, hi, hs', hfc⟩))).2) (fun hc' => ?_) (fun hc' => ?_)
-      · exact (h4 i s c hi hs' hfc).2 o ho (hsub c hc')
-      · exact h5 o s0 i s c ho hi hs hs' (by rcases hne with h | h <;> [exact .inl (Ne.symm h); exact .inr (Ne.symm h)])
-          (.inl hc') hfc
+      exact foot_congr hlc (hdr3 (by omega) (hH i s hi hs' hne)) hq (hBw i s hi hs' hne)
   -- every `Form`'s heap after: its heap before, or (the written one) fresh
   have foot' : ∀ i s b, i < n → s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat →
       FormFoot M' (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)) b →
@@ -204,8 +217,8 @@ theorem fsep_add {W P : Word} {n o s0 : Nat} {M M' : MachineState}
       rcases foot' i s b hi hs' hb with h | ⟨-, -, h⟩
       · exact .inl (.inr (.inr ⟨i, s, hi, hs', h⟩))
       · exact .inr h
-  refine ⟨fun b hb => ?_, fun i hi => ?_, fun i i' hii hi' => ?_, fun i s b hi hs' hb => ?_,
-    fun i s i' s' b hi hi' hs' hs'' hne hb hb' => ?_⟩
+  refine ⟨⟨fun b hb => ?_, fun i hi => ?_, fun i i' hii hi' => ?_, fun i s b hi hs' hb => ?_,
+    fun i s i' s' b hi hi' hs' hs'' hne hb hb' => ?_⟩, ⟨?_, fun i hi => ?_⟩, piece'⟩
   · rcases piece' b hb with h | h
     · have := h1 b h; omega
     · omega
@@ -234,6 +247,20 @@ theorem fsep_add {W P : Word} {n o s0 : Nat} {M M' : MachineState}
     · have := (h1 b (.inr (.inr ⟨i, s, hi, hs', h⟩))).2; omega
     · have := (h1 b (.inr (.inr ⟨i', s', hi', hs'', h'⟩))).2; omega
     · subst e1 e2 e1' e2'; rcases hne with h | h <;> exact h rfl
+  · rcases hBF.1 with h | ⟨h, h', h''⟩
+    · exact .inl h
+    · exact .inr ⟨h, h', by omega⟩
+  · refine ⟨vecT_keep (hBF.2 i hi).1 hN (hAw i hi), fun s hs' => ?_⟩
+    rw [(hA i hi).1]
+    rw [(hA i hi).2.1] at hs'
+    by_cases hne : i ≠ o ∨ s ≠ s0
+    · have e := eH i s hi hs'
+      have hBi := (hB i hi).resolve_left (by omega)
+      have hlc := (hT i s hi hs').1
+      exact ((hBF.2 i hi).2 s hs').keep hN (fun c h1' h2' => hH i s hi hs' hne c h1' h2')
+        fun c h1' h2' => hBw i s hi hs' hne c ⟨h1', by omega⟩
+    · obtain ⟨rfl, rfl⟩ : i = o ∧ s = s0 := by omega
+      exact hF'
 
 end Rv64mc.Proof.Bus.BusBalT
 
