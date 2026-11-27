@@ -13,7 +13,7 @@
 
   ## Main results
 
-  * `postF`, `totalF`
+  * `SpecF.specT`, `postF`, `totalF`
 -/
 
 import Rv64mc.Proof.Layout.MemoryColsT
@@ -35,6 +35,11 @@ def PostF (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Wor
 /-- **`Flushes::memory_cols`, with where its result lies**, or the guest's abort. -/
 def SpecF (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   HoldsT env p i need (PreT env) (PostF env) OutT AbortStop
+
+/-- **The second contract gives the first.** -/
+theorem SpecF.specT {p : Lprog (Op Reg) Reg} {i need : Nat} (h : SpecF env p i need) : MemoryColsT.SpecT env p i need :=
+  Isa.TContract.mono h (fun _ _ _ _ h => h) (fun _ _ _ _ _ _ _ ⟨⟨ha, hfr, hst, hP, _⟩, hc⟩ =>
+    ⟨⟨ha, hfr, hst, hP⟩, hc⟩) fun _ _ _ _ _ _ _ h => h
 
 /-- `memory`'s second postcondition, sealed so that the executor keeps it as one hypothesis. -/
 @[irreducible] def MPostF (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) :

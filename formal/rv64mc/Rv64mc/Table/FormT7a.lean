@@ -2,17 +2,18 @@
   Rv64mc.Table.FormT7a
 
   The `Form::sum` family at the image (`liftProg Gen.fns`): `<Form>::sum` over the mapped triples (`SumMapT`), over
-  `prod`'s aligned contract and `add` (`FormT6e`). Left as hypotheses, environment facts: `alloc`'s two
-  (`RuntimeT.alloc`), `clmul_low`'s constant (`FieldT.ClmulTable`, through `prod` and `add`) and the two tables the
-  map reads (`DataRef.InData`).
+  `prod`'s aligned contract and `add` (`FormT6e`), and over the flattened option (`SumFlatT`), over `memcpy` and
+  `add`. Left as hypotheses, environment facts: `alloc`'s two (`RuntimeT.alloc`), `clmul_low`'s constant
+  (`FieldT.ClmulTable`, through `prod` and `add`), and the two tables the map reads (`DataRef.InData`).
 
   ## Main results
 
-  * `sumMap`
+  * `sumMap`, `sumFlat`
 -/
 
 import Rv64mc.Table.FormT6g
 import Rv64mc.Proof.Layout.SumMapT
+import Rv64mc.Proof.Layout.SumFlatT
 
 namespace Rv64mc.Table.FormT7a
 
@@ -35,8 +36,21 @@ theorem sumMap (hd : FieldT.ClmulTable env)
     Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.wf hd0 hd1 (by decide) (by decide) (by decide)
     (FormT6e.prodAl env hnext hend hd) (FormT6e.formAdd env hnext hend hd) (RuntimeT.panicBoundsCheck env)
 
+/-- **`<Form>::sum` over the flattened `Option<[Option<Form>; 3]>` at the image** (function 211). -/
+theorem sumFlat (hd : FieldT.ClmulTable env) :
+    SumFlatT.SpecT env (liftProg fns) Idx.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3
+      Needs.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3 :=
+  SumFlatT.total env _ _ _ Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3.tmpl_eq
+    Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3.wf (needA := Needs.Verifier.Layout.Form.AsAdd.Add)
+    (needM := Needs.Memcpy) (by decide) (by decide) (RuntimeT.memcpy env (MemT.memcpyT env))
+    (FormT6e.formAdd env hnext hend hd)
+
 end Rv64mc.Table.FormT7a
 
 /-- info: 'Rv64mc.Table.FormT7a.sumMap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.FormT7a.sumMap
+
+/-- info: 'Rv64mc.Table.FormT7a.sumFlat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FormT7a.sumFlat

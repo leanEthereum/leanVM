@@ -13,7 +13,7 @@
 
   ## Main results
 
-  * `froms`, `postF`, `totalF`
+  * `SpecF.specT`, `froms`, `postF`, `totalF`
 -/
 
 import Rv64mc.Proof.Layout.StateStepT
@@ -37,6 +37,12 @@ def PostF (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Wor
 /-- **`Flushes::state_step`, with where its result lies**, or the guest's abort. -/
 def SpecF (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   HoldsT env p i need (PreT env) (PostF env) OutT AbortStop
+
+/-- **The second contract gives the first.** -/
+theorem SpecF.specT {p : Lprog (Op Reg) Reg} {i need : Nat} (h : SpecF env p i need) :
+    StateStepT.SpecT env p i need :=
+  Isa.TContract.mono h (fun _ _ _ _ h => h) (fun _ _ _ _ _ _ _ ⟨⟨ha, hfr, hst, hP, _⟩, hc⟩ =>
+    ⟨⟨ha, hfr, hst, hP⟩, hc⟩) fun _ _ _ _ _ _ _ h => h
 
 /-- `state_derived`'s second postcondition, sealed so that the executor keeps it as one hypothesis. -/
 @[irreducible] def SPostF (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) :

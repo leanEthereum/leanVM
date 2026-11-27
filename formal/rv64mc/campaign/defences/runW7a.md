@@ -53,3 +53,29 @@ Check: `campaign/scripts/lean-slot.sh --timeout 3600 lake build <module>` per co
 - `SumMapT.PreT`'s window and alignment of the static slices at 188 are argued, not proved (as for `memory_cols`).
 - `PairFootT.grows`'s case for a grown buffer relies on `PairT.PushedT`'s `ElemsEq` and `foot_kept` exactly as `PairFormT.keep` does; `elems_sub` is `elems_keep` returning `VecFormT.move'`'s inclusion.
 - `StateDerivedFootT.midF` is a verbatim copy of `StateDerivedT.mid` plus `Foot1` threaded (`foot1_keep` re-derives `blk2_of`'s `kAll`): `mid` calls `fin` directly, so it could not be reused as the brief assumed.
+
+# Batch 1, part 2
+
+Base: 29573d75e (merged as 636065ef0). Head: 3be39b4be. Commits: 0de7a2b66 review nits (R1-1 to R1-3), 8c17b9689 fix of that commit (the inserted `SpecF.specT` had split `StateStepFootT.SPostF`'s docstring from its definition, so the nit commit alone does not build; the next commit restores it), 3be39b4be `FormRegT` and `SumFlatT` (211).
+
+## P1. Review nits of batch 1
+- R1-2: `SpecF.specT` (the second contract gives the first, `Isa.TContract.mono` dropping the growth conjunct) added to `StateStepFootT`, `CountedFootT`, `MemoryFootT`, `MemoryColsFootT`, as `StateDerivedFootT.SpecF.specT`. R1-1: the `tables` obligation now says `bytecode` gives the growth (`BytecodeT.PostT`). R1-3: the legend says `bytecode bound (InData)` is `[&[Form]] concat bound (InData)`'s word at the same address.
+- Evidence: `lake build Rv64mc.Proof.Layout.StateStepFootT Rv64mc.Proof.Layout.CountedFootT Rv64mc.Proof.Layout.MemoryFootT Rv64mc.Proof.Layout.MemoryColsFootT Rv64mc.Table.FlushesT7a` -> `Build completed successfully (5458 jobs)` after 8c17b9689.
+
+## P2. A `Form` in registers: `Proof/Layout/FormRegT.lean`
+- `FormR env m c q l := BufT env m c q 40 ∧ c * 40 < 2^63 ∧ l ≤ c ∧ TermsT env m q l`, what `FormT` asks of a header holding `(c, q, l)`; `FreshR c q lo hi` is `Fresh40` of the words. `of_formT`, `to_formT` (a header in a window, aligned, holding the words), `keep` (agreement on the terms' block), `foot`, `FreshR.of_fresh40`/`to_fresh40`. Stated once for 211 and meant for 203, whose running sum the compiler likewise keeps in registers.
+
+## P3. `<Form>::sum` over the flattened `Option<[Option<Form>; 3]>` (211): `Proof/Layout/SumFlatT.lean`, `Table/FormT7a.sumFlat`
+- **Contract**: `PreT` = `sret` (`a0`) `StackObj`, aligned; the option (`a1`) `StackObj` of 96 bytes, aligned; if the tag word is `1`, `start ≤ end ≤ 3` (at `a1 + 8`, `a1 + 16`) and each element at `a1 + 24 + 24 i` (`i < 3`) `None` (capacity `-1`) or `FormT` (`OptF`). `PostT`/`OutT` = `SumArr3T`'s; `Stop = AbortStop`.
+- **Proof**: entry run (`rv_autoT stop [48, 100]`): tag `≠ 1` exits with `Form::zero()` (`zeroR`); else `memcpy` of 88 bytes to `sp + 8` (its precondition closed in four bullets), `after_cp` gives `Base`, the elements in the frame (`Elems`: each `None` or a `FormT` whose terms lie before `NEXT` at entry, moved by `FormT.move` from the words `cp_word` reads out of `memcpy`'s bytes) and the alive range; `start = end` exits, else `LInv` at the head (cursor `p0`). `loop`: `Total.loop` over the elements left, one `rv_symT stop [48] through [94]` per pass (label 47 is a join both branches reach); the `None` branch skips; else `pre_add` (`self` the registers' header stored at `sp + 0x78`, `FormR.to_formT`; `other` the element, before `NEXT` at entry, so apart from `self`'s fresh block) and `post_add` (`MemoryIfT.add_res`, the frame through the stores `ch` and `add`'s outputs; the elements kept, `Elems.keep`; the new sum's words `FormR.of_formT`). `fin` from instruction 24 stores the registers' sum at `sret` (`fin_ok`, sealed `fst`).
+- **Engineering**: the executor's arithmetic hung (over 3 minutes) with twenty offset equations in the loop's context; the facts are kept in lemmas (`offs` called inside them) and the large ones hidden as `True → P`. `inWindow (P + 8) 8` inside the executor's context made the kernel hit deep recursion; it is proved outside (`win8`). `PairFormT.add_split` must be instantiated (`add_split (top + c)`), or `rw` merges the frame offset's literal into the index and unification runs out of recursion depth.
+- **Call site** (`sites2.py sumFlattenIntoIterOptionFormN3`): `layout_limb` (209) step 95, `sret` its own `sret`, the option its `sp + 0` built at steps 75 to 91 (tag `1`, range `0..3`, the third element `-1` on one path). New obligation entry (209's `PreT` must make its `sret` a frame object).
+- **Evidence**: `lake build Rv64mc.Proof.Layout.FormRegT Rv64mc.Proof.Layout.SumFlatT Rv64mc.Table.FormT7a` -> `Built Rv64mc.Proof.Layout.SumFlatT (17s)`, `Build completed successfully (5444 jobs)`; pins on `SumFlatT.total`, `FormT7a.sumFlat`. The `Table` theorem's hypotheses: env, clmul table (through `add`); `memcpy` is `RuntimeT.memcpy env (MemT.memcpyT env)`, without hypotheses.
+
+## Not done (part 2)
+- `Form::sum` over the chain (203), `layout_limb` (209), `flushes_set` (189), `flushes_jump` (191): not started. I ran out of context, not effort per function. 203 can reuse `FormRegT`. 209 now has all its callees (`constant`, `col`, `prod`, `sumFlat`). 189 and 191 have theirs over the second contracts, but need the `Flushes::default()` lemma the reviewer named (`FlushesFormT` with an empty `FFoot`), which is not written.
+
+## Where to look hardest (part 2)
+- `SumFlatT.PreT`'s implication under the tag: the contract says nothing of the elements when the tag is not `1`, and the code then reads nothing past the tag.
+- `OptF` admits capacity `-1` as `None`; the code compares the capacity word with `-1` (`x21`), matching the niche.
+- 0de7a2b66 alone does not build (`StateStepFootT`); 8c17b9689 fixes it. A merge takes both.
