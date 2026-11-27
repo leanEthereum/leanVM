@@ -29,11 +29,13 @@ open Rv64mc.Gen.Verifier.Layout.BuildLayout (Link tmpl)
 
 variable {env : Env}
 
-/-- **At label 338**: `SF` at the outer loop's exit `M0`, `Fr` since, the kappas a vector of words at `sp + 0xa0`
-    with their pointer and length in `x21`, `x22`, the offsets a vector of 16-byte elements at `sp + 0xd8`. -/
+/-- **At label 338**: `SF` at the outer loop's exit `M0`, `Fr` since, the heights' pointer and length in `x19`,
+    `x24`, the kappas a vector of words at `sp + 0xa0` with their pointer and length in `x21`, `x22`, the offsets a
+    vector of 16-byte elements at `sp + 0xd8`. -/
 def P338 (env : Env) (top ret : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
     Prop :=
-  ∃ M0 MT B hc hp hl, R .x2 = top + 18446744073709551072#64 ∧ SF env top ret regs m MT B hc hp hl M0 ∧
+  ∃ M0 MT B hc hp hl, R .x2 = top + 18446744073709551072#64 ∧ R .x19 = hp ∧ R .x24 = hl ∧
+    SF env top ret regs m MT B hc hp hl M0 ∧
     Fr env ret top regs m M0 M ∧ VecT env M (top + 18446744073709551232#64) 8 ∧
     R .x21 = vecPtr M (top + 18446744073709551232#64) ∧ R .x22 = vecLen M (top + 18446744073709551232#64) ∧
     VecT env M (top + 18446744073709551288#64) 16
@@ -96,7 +98,8 @@ theorem mid_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
     rw [vecLen_eq, BitVec.add_assoc]; exact rd _ (by decide) (by decide)
   have f2 : vecPtr m3 (top + 18446744073709551232#64) = m2.getMem (top + 18446744073709551240#64) := by
     rw [vecPtr_eq, BitVec.add_assoc]; exact rd _ (by decide) (by decide)
-  exact h676 _ _ ⟨M, MT, B, hc, hq, hl, by rw [Tactic.rf_get_x2], hSF trivial, hF3.1, hV3,
+  exact h676 _ _ ⟨M, MT, B, hc, hq, hl, by rw [Tactic.rf_get_x2], by rw [Tactic.rf_get_x19, r19],
+    by rw [Tactic.rf_get_x24, w18], hSF trivial, hF3.1, hV3,
     by rw [Tactic.rf_get_x21, f2], by rw [Tactic.rf_get_x22, f1],
     ⟨hret3_16, ⟨hret3_17, hret3_18, hret3_19, hret3_20⟩, hret3_21⟩⟩
 
