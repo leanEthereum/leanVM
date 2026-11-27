@@ -126,13 +126,16 @@ theorem claimsV_grown {h hp l : Word} {need : Nat} (hp8 : h + 8#64 = hp)
   r .x2 = sp top ∧ r .x10 = top + 18446744073709551320#64 ∧ BaseM env ret top regs m M' ∧
     OpeningsT env M' (regs .x13) ∧ R7 env top regs M' (r .x22) ∧ r .x22 = M'.getMem (top + 18446744073709551320#64)
 
-/-- After `grow_one`, sealed: the frame objects, the count below the new capacity, `NEXT` no lower, every frame word
-    but the header's capacity and pointer kept. -/
+/-- After `grow_one`, sealed: the frame objects, the count below the new capacity, `NEXT` no lower, the new buffer
+    allocated during the call, every word below `NEXT` and every frame word but the header's capacity and pointer
+    kept. -/
 @[irreducible] def GoPost (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (r : Reg → Word)
     (M' : MachineState) (_r' : Reg → Word) (m' : MachineState) : Prop :=
   BaseM env ret top regs m m' ∧ OpeningsT env m' (regs .x13) ∧ R7 env top regs m' (r .x22) ∧
     (r .x22).toNat < (m'.getMem (top + 18446744073709551320#64)).toNat ∧
     (env.next M').toNat ≤ (env.next m').toNat ∧
+    (env.next M').toNat ≤ (m'.getMem (top + 18446744073709551328#64)).toNat ∧
+    (∀ a : Word, a.toNat < (env.next M').toNat → m'.getMem a = M'.getMem a) ∧
     ∀ a : Word, top.toNat - 1264 ≤ a.toNat → a ≠ top + 18446744073709551320#64 →
       a ≠ top + 18446744073709551328#64 → m'.getMem a = M'.getMem a
 
@@ -172,7 +175,8 @@ theorem go_sealed {p : Lprog (Op Reg) Reg} {j needG : Nat} (hgo : Runtime.GrowOn
       unfold GrowOut at h; simp only [e10, Runtime.GrowOne.rvCapAt_eq, Runtime.GrowOne.rvPtrAt_eq, e8] at h
       rcases h with h | h <;> rw [h] <;> omega
     have hnt : ∀ a, GrowOut r M' a → a.toNat + 8 ≤ top.toNat - 1112 ∨ top.toNat - 752 ≤ a.toNat := fun a h => by
-      have := hout a h; unfold GrowOut at h; simp only [e10, Runtime.GrowOne.rvCapAt_eq, Runtime.GrowOne.rvPtrAt_eq, e8] at h
+      have := hout a h; unfold GrowOut at h
+      simp only [e10, Runtime.GrowOne.rvCapAt_eq, Runtime.GrowOne.rvPtrAt_eq, e8] at h
       rcases h with h | h <;> rw [h] <;> omega
     obtain ⟨hB', hO', rd, hb⟩ := base_call_k hB hO hC hlim hf hc hst hout hnt
     have nG : ∀ a : Word, a ≠ top + 18446744073709551320#64 → a ≠ top + 18446744073709551328#64 →
@@ -190,6 +194,8 @@ theorem go_sealed {p : Lprog (Op Reg) Reg} {j needG : Nat} (hgo : Runtime.GrowOn
     have h3' := w3_keep_b h3 hlim hf.1 hb fun b h1 h2 => kw b (.inl ⟨h1, h2⟩)
     refine ⟨⟨ha, hf, hst, ?_⟩, hc⟩
     unfold GoPost
-    exact ⟨hB', hO', ⟨hL', h3', hCl'⟩, by rw [e22]; omega, hf.1, fun a h1 h2 h3 => rd a h1 (nG a h2 h3)⟩
+    have hfr := hG.2.1.1
+    simp only [Runtime.GrowOne.rvPtrAt_eq, e8] at hfr
+    exact ⟨hB', hO', ⟨hL', h3', hCl'⟩, by rw [e22]; omega, hf.1, hfr, hb, fun a h1 h2 h3 => rd a h1 (nG a h2 h3)⟩
 
 end Rv64mc.Proof.WalkT

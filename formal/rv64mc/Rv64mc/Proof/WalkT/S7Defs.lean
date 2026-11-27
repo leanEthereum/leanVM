@@ -4,19 +4,23 @@
   The cuts inside the part `S7` of `walk` (template labels 541 to 661) and what keeps their objects. `S7` as
   `Cuts.lean` types it is not provable: when the outputs' claim is `None` (label 559) the column claims' count at
   `I661` is the word at `sp + 0x3d8`, and `I661` asks `Away` of the claims' buffer unconditionally, which fails for an
-  empty vector of capacity `0` whose dangling pointer lies inside the stack claims' header. `I541a` adds that the
-  count is not `0` (it is two more than the bus claims' count, so `S5` gives it), and `S7a` is `S7` from `I541a`.
+  empty vector of capacity `0` whose dangling pointer lies inside the stack claims' header; and the push (labels 577
+  to 582) stores into the claims' buffer, which keeps `walk`'s frame (`Mem`) only if that buffer was allocated since
+  `walk`'s entry, and keeps the `Layout` and the bus forms only if it is apart from their buffers; `I541` says
+  neither. `I541a` adds both: the count is not `0` (it is two more than the bus claims' count) and the buffer was
+  allocated after the `Layout` and `W3`'s objects, themselves at or after the entry (`FreshC`); `S7a` is `S7` from
+  `I541a`.
 
   The inner cuts: `J559` (after the keccak result's words are stored, before the outputs' branch), `J569` (before the
   push), `J585` (before `ring_switch` (61)), `J606` (before `committed` (57)), `J632` (before the box).
 
   ## Main definitions
 
-  * `I541a`, `S7a`, `R7`, `J559`, `J569`, `J585`, `J606`, `J632`
+  * `FreshC`, `I541a`, `S7a`, `R7`, `J559`, `J569`, `J585`, `J606`, `J632`
 
   ## Main results
 
-  * `rd_ne`, `rd_eq`, `R7.keep`, `st7`, `mem_out`, `x192_out`
+  * `rd_ne`, `rd_eq`, `FreshC.keep`, `FreshC.reloc`, `FreshC.r7`, `R7.keep`, `st7`, `mem_out`, `x192_out`
 -/
 
 import Rv64mc.Proof.WalkT.S4Keep
@@ -34,9 +38,24 @@ set_option hygiene false in
 /-- A word `top + c` of the frame, as a number. -/
 local macro "tn" : tactic => `(tactic| (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))
 
-/-- `I541` and the column claims' count (the word at `sp + 0x3d8`) not `0`. -/
+/-- **The column claims' buffer at `q` allocated after the frame objects `R7` reads and the proof's openings**: some
+    memory `M0` (at or after `walk`'s entry `m`) with the `Layout`, `W3` and the openings, `NEXT` at `M0` at most `q`
+    and at most `NEXT` now, and the memory now agreeing with `M0` below that `NEXT`, at and above `top`, and on the
+    frame words of the `Layout` and of `W3`. -/
+def FreshC (env : Env) (top : Word) (regs : Reg → Word) (m M : MachineState) (q : Word) : Prop :=
+  ∃ M0 : MachineState, (env.next m).toNat ≤ (env.next M0).toNat ∧ (env.next M0).toNat ≤ q.toNat ∧
+    (env.next M0).toNat ≤ (env.next M).toNat ∧ LayS env top regs M0 ∧ W3 env top M0 ∧
+    OpeningsT env M0 (regs .x13) ∧
+    (∀ b : Word, b.toNat < (env.next M0).toNat → M.getMem b = M0.getMem b) ∧
+    (∀ b : Word, top.toNat ≤ b.toNat → M.getMem b = M0.getMem b) ∧
+    ∀ b : Word, (top.toNat - 1184 ≤ b.toNat ∧ b.toNat < top.toNat - 1128) ∨
+      (top.toNat - 752 ≤ b.toNat ∧ b.toNat < top.toNat - 560) → M.getMem b = M0.getMem b
+
+/-- `I541`, the column claims' count (the word at `sp + 0x3d8`) not `0`, and their buffer (pointer at `sp + 0x3d0`)
+    allocated after the frame objects `R7` reads (`FreshC`). -/
 def I541a : Inv := fun env ret top regs m R M =>
-  I541 env ret top regs m R M ∧ M.getMem (top + 18446744073709551336#64) ≠ 0#64
+  I541 env ret top regs m R M ∧ M.getMem (top + 18446744073709551336#64) ≠ 0#64 ∧
+    FreshC env top regs m M (M.getMem (top + 18446744073709551328#64))
 
 /-- **`S7` from `I541a`**: the outputs' claim pushed, `ring_switch` (61), the placed ring claim boxed, the iterator. -/
 def S7a (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -49,10 +68,12 @@ def R7 (env : Env) (top : Word) (regs : Reg → Word) (M : MachineState) (l : Wo
     ClaimsV env M (M.getMem (top + 18446744073709551320#64)) (M.getMem (top + 18446744073709551328#64)) l
 
 /-- Label 559 (pc 1118), the keccak result's words stored: the claims' count in `s6`, not `0`, two more than the word
-    at `sp + 0x70`; `a4 = -1`; the point's header copied to `sp + 0x440`; the slices (`a2`, `a3`) of some capacity;
+    at `sp + 0x70`, their buffer `FreshC`; `a4 = -1`; the point's header copied to `sp + 0x440`; the slices (`a2`,
+    `a3`) of some capacity;
     unless `None`, the outputs' point (capacity `s9`, pointer and length at `sp + 0x430`, `0x438`). -/
 def J559 : Inv := fun env ret top regs m R M =>
   K env ret top regs m R M ∧ R7 env top regs M (R .x22) ∧ R .x22 ≠ 0#64 ∧
+    FreshC env top regs m M (M.getMem (top + 18446744073709551328#64)) ∧
     R .x22 = M.getMem (top + 18446744073709550464#64) + 2#64 ∧ R .x14 = 18446744073709551615#64 ∧
     VecOk env M (M.getMem (top + 18446744073709551440#64)) (M.getMem (top + 18446744073709551448#64))
       (M.getMem (top + 18446744073709551456#64)) ∧
@@ -64,6 +85,7 @@ def J559 : Inv := fun env ret top regs m R M =>
 def J569 : Inv := fun env ret top regs m R M =>
   K env ret top regs m R M ∧ R7 env top regs M (R .x22) ∧
     (R .x22).toNat < (M.getMem (top + 18446744073709551320#64)).toNat ∧
+    FreshC env top regs m M (M.getMem (top + 18446744073709551328#64)) ∧
     R .x22 = M.getMem (top + 18446744073709550464#64) + 2#64 ∧
     VecOk env M (M.getMem (top + 18446744073709551440#64)) (M.getMem (top + 18446744073709551448#64))
       (M.getMem (top + 18446744073709551456#64)) ∧
@@ -119,6 +141,32 @@ theorem R7.keep {top l : Word} {regs : Reg → Word} (h : R7 env top regs M l)
   rw [k1, k2]
   exact ⟨layS_keep_b hL hlim hn hk fun b h1 h2 => hw b (.inr (.inl ⟨h1, h2⟩)),
     w3_keep_b h3 hlim hn hk fun b h1 h2 => hw b (.inl ⟨h1, h2⟩), claimsV_keep_b hC hn hk⟩
+
+/-- **`FreshC` kept** by a memory agreeing below `NEXT`, at and above `top` and on the frame words of the `Layout`
+    and `W3`, `NEXT` no lower. -/
+theorem FreshC.keep {top q : Word} {regs : Reg → Word} {m : MachineState} (h : FreshC env top regs m M q)
+    (hn : (env.next M).toNat ≤ (env.next X).toNat)
+    (hk : ∀ b : Word, b.toNat < (env.next M).toNat → X.getMem b = M.getMem b)
+    (ht : ∀ b : Word, top.toNat ≤ b.toNat → X.getMem b = M.getMem b)
+    (hw : ∀ b : Word, (top.toNat - 1184 ≤ b.toNat ∧ b.toNat < top.toNat - 1128) ∨
+      (top.toNat - 752 ≤ b.toNat ∧ b.toNat < top.toNat - 560) → X.getMem b = M.getMem b) :
+    FreshC env top regs m X q := by
+  obtain ⟨M0, h1, h2, h3, hL, h3', hO, hb, htp, hf⟩ := h
+  exact ⟨M0, h1, h2, by omega, hL, h3', hO, fun b h' => (hk b (by omega)).trans (hb b h'),
+    fun b h' => (ht b h').trans (htp b h'), fun b h' => (hw b h').trans (hf b h')⟩
+
+/-- `FreshC` of a buffer allocated later. -/
+theorem FreshC.reloc {top q q' : Word} {regs : Reg → Word} {m : MachineState} (h : FreshC env top regs m M q)
+    (hq : (env.next M).toNat ≤ q'.toNat) : FreshC env top regs m M q' := by
+  obtain ⟨M0, h1, -, h3, hL, h3', hO, hb, htp, hf⟩ := h
+  exact ⟨M0, h1, by omega, h3, hL, h3', hO, hb, htp, hf⟩
+
+/-- **The `Layout` and `W3` from `FreshC`**, at a memory agreeing with `M0` as it says. -/
+theorem FreshC.r7 {top q : Word} {regs : Reg → Word} {m : MachineState} (h : FreshC env top regs m M q)
+    (hlim : env.stackLimit.toNat + 1264 ≤ top.toNat) : LayS env top regs M ∧ W3 env top M := by
+  obtain ⟨M0, -, -, h3, hL, h3', -, hb, -, hf⟩ := h
+  exact ⟨layS_keep_b hL hlim h3 hb fun b h1 h2 => hf b (.inr ⟨h1, h2⟩),
+    w3_keep_b h3' hlim h3 hb fun b h1 h2 => hf b (.inl ⟨h1, h2⟩)⟩
 
 /-- **The frame objects across a store** into `walk`'s frame below the saved slots, apart from the transcript and the
     words `R7` reads. -/
