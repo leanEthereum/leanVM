@@ -1,0 +1,44 @@
+/-
+  Rv64mc.Table.MultilinearT7d
+
+  Wave 7, track T4's total contracts of the multilinear family at the image (`liftProg Gen.fns`): `multilinear_eval`
+  for `E` (90), with the generated link, the stack `Gen.Needs` gives (bounds over the callees' by `decide`), and the
+  callees' total theorems (`RuntimeT.alloc`, `AllocT.reserveE`, `MultilinearT6f.scalerNewSafe`,
+  `MultilinearT7c.scalerMulSafe`, `RuntimeT.panicBoundsCheck`, `RuntimeT.handleError`). Open: `env`, `clmul_low`'s
+  table (`FieldT.ClmulTable`) and `Scaled::new`'s divisor in the static data, environment facts.
+
+  ## Main results
+
+  * `multilinearEvalE`
+-/
+
+import Rv64mc.Table.AllocT
+import Rv64mc.Table.MultilinearT6f
+import Rv64mc.Table.MultilinearT7c
+import Rv64mc.Proof.Multilinear.MultilinearEvalET
+
+namespace Rv64mc.Table.MultilinearT7d
+
+open MachineChecked.RiscV.Lift Rv64mc.Gen Rv64mc.Proof.Multilinear
+
+variable (env : Env)
+
+/-- `multilinear_eval::<E>` (90). -/
+theorem multilinearEvalE (hd : FieldT.ClmulTable env)
+    (hdiv : DataRef.InData env [(Verifier.Field.Scaled.New.link.d_c8_a4f5b9af,
+      Verifier.Field.Scaled.New.d_c8_a4f5b9af_words)])
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    MultilinearEvalET.specT env (liftProg fns) Idx.Verifier.Multilinear.MultilinearEvalE
+      Needs.Verifier.Multilinear.MultilinearEvalE :=
+  MultilinearEvalET.total env _ _ _ Verifier.Multilinear.MultilinearEvalE.tmpl_eq
+    Verifier.Multilinear.MultilinearEvalE.wf (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (RuntimeT.alloc env hnext hend) (AllocT.reserveE env hnext hend)
+    (MultilinearT6f.scalerNewSafe env hdiv hnext hend) (MultilinearT7c.scalerMulSafe env hd)
+    (RuntimeT.panicBoundsCheck env) (RuntimeT.handleError env)
+
+end Rv64mc.Table.MultilinearT7d
+
+/-- info: 'Rv64mc.Table.MultilinearT7d.multilinearEvalE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.MultilinearT7d.multilinearEvalE
