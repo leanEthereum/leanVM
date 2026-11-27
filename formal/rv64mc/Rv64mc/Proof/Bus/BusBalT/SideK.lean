@@ -68,7 +68,7 @@ theorem low_keep {W P : Word} {n o s0 : Nat} {M M' : MachineState} (hF : FSep en
 theorem since_add {m M0 M M' : MachineState} (hS : Since env m M0 M)
     (hN : (env.next M).toNat ≤ (env.next M').toNat)
     (hlow : ∀ c : Word, c.toNat < (env.next M0).toNat → M'.getMem c = M.getMem c) : Since env m M0 M' :=
-  ⟨by have := hS.1; omega, fun a h1 h2 => (hlow a h2).trans (hS.2 a h1 h2)⟩
+  ⟨by have := hS.1; omega, fun a h => (hlow a h).trans (hS.2 a h)⟩
 
 /-- **`TotOk` kept** by a memory agreeing on the totals' header and pointer copy, `NEXT` no lower, every piece after
     one before or at or above `NEXT` before (where the totals' buffer is not). -/
