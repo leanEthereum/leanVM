@@ -12,7 +12,8 @@
 
   ## Main results
 
-  * `Agree.of_frame`, `Agree.owned`, `Agree.below`, `Agree.trans`, `BcT.keep`, `ProofT.keep`, `OpeningsT.keep`
+  * `Agree.of_frame`, `Agree.owned`, `Agree.below`, `Agree.trans`, `BcT.keep`, `ProofT.keep`, `OpeningsT.keep`, `Agree.setMem`, `mem_out`, `BaseM.keep`, `mem_call`,
+    `BaseM.call`, `BaseM.callKeep`
 -/
 
 import Rv64mc.Proof.WalkT.Keep
@@ -22,7 +23,7 @@ namespace Rv64mc.Proof.WalkT
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Transcript Rv64mc.Spec.Runtime
 open Rv64mc.Proof.Runtime.VecReprT (VecT BufT)
 open Rv64mc.Proof.Layout.FormReprT (vecT_lt vecT_buf vecT_keep)
-open Rv64mc.Proof.Transcript.TranscriptReprT (ProofT)
+open Rv64mc.Proof.Transcript.TranscriptReprT (ProofT TranscriptAtT OwnedT)
 open Rv64mc.Proof.Transcript.MerkleT (OpeningsT PathsT PathT SliceKT)
 open Rv64mc.Proof.Bytecode.BlocksReprT (BlocksT)
 
@@ -142,5 +143,84 @@ theorem OpeningsT.keep {top q : Word} (h : OpeningsT env M q) (ho : env.Owned M 
     unfold Env.Live at hL
     obtain ⟨e1, e2⟩ := elem_at (s := 24) hL hk'
     exact pathsT_keep (hk k hk') (by rw [e1]; omega) hA
+
+/-! ## `BaseM` across calls and stores -/
+
+/-- Ownership from any stack top is kept: it reads only `NEXT`. -/
+theorem Agree.owned_mono {top t a : Word} {n : Nat} (h : Agree env top M X) (ho : env.Owned M t a n) :
+    env.Owned X t a n := ⟨by have := h.next; rcases ho.1 with h3 | h3 <;> omega, ho.2⟩
+
+/-- A store at or above `NEXT`, below `top`, not `NEXT`, keeps the agreement. -/
+theorem Agree.setMem {top a v : Word} (h : Agree env top M X) (hlo : (env.next M).toNat ≤ a.toNat)
+    (hhi : a.toNat < top.toNat) (hne : a ≠ env.nextAddr) : Agree env top M (X.setMem a v) := by
+  have en : env.next (X.setMem a v) = env.next X := Tactic.next_setMem hne
+  refine ⟨by rw [en]; exact h.next, fun b hb => ?_, fun b hb => ?_⟩
+  · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]; exact h.below b hb
+  · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]; exact h.above b hb
+
+/-- **A store into the result** (`Out`, at or above `top`) keeps `Mem`. -/
+theorem mem_out {ret top a v : Word} {regs : Reg → Word} {m : MachineState} (h : Mem env ret top regs m M)
+    (ho : Out regs m a) (ha : top.toNat ≤ a.toNat) (hlim : env.stackLimit.toNat + 104 ≤ top.toNat) :
+    Mem env ret top regs m (M.setMem a v) := by
+  have hlay := env.layout
+  have hne : a ≠ env.nextAddr := Tactic.ne_of_toNat (by omega)
+  refine ⟨Tactic.frame_out h.1 ho hne, by rw [MachineState.code_setMem]; exact h.2.1,
+    Tactic.static_store h.2.2.1 (by omega), h.2.2.2.keep (K := 104) (by omega) (fun x h1 h2 => ?_) slots⟩
+  exact MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))
+
+/-- **`BaseM` kept** by a memory with `Mem`, agreeing, and keeping the transcript's 360 bytes. -/
+theorem BaseM.keep {ret top : Word} {regs : Reg → Word} {m : MachineState} (hB : BaseM env ret top regs m M)
+    (hM' : Mem env ret top regs m X) (hpO : env.Owned M top (regs .x13) Layouts.Proof.byteSize)
+    (hA : Agree env top M X) (hlim : 1264 ≤ top.toNat)
+    (htr : ∀ a : Word, top.toNat ≤ a.toNat + 1112 → a.toNat + 752 < top.toNat → X.getMem a = M.getMem a) :
+    BaseM env ret top regs m X := by
+  obtain ⟨-, hT, hO, h328⟩ := hB
+  have e : (tr top).toNat = top.toNat - 1112 := by rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have w : ∀ o, o + 8 ≤ 360 → X.getMem (tr top + BitVec.ofNat 64 o) = M.getMem (tr top + BitVec.ofNat 64 o) :=
+    fun o ho => htr _ (by rw [toNat_add_ofNat (by omega)]; omega) (by rw [toNat_add_ofNat (by omega)]; omega)
+  have k328 : X.getMem (tr top + 328#64) = M.getMem (tr top + 328#64) := w 328 (by omega)
+  refine ⟨hM', hT.of_get (by simpa using w 0 (by omega)) (w 320 (by omega)) k328 ?_ ?_,
+    ⟨hA.owned_mono hO.1, by rw [k328]; exact hA.owned_mono hO.2⟩, k328.trans h328⟩
+  · rw [h328]; exact hA.word (o := 8) hpO (by decide)
+  · rw [h328]; exact hA.word (o := 16) hpO (by decide)
+
+/-- **A callee from `sp top` writing only frame words below the slots**: `Mem` and the agreement. -/
+theorem mem_call {ret top : Word} {regs : Reg → Word} {m : MachineState} {out' : Word → Prop}
+    (hM : Mem env ret top regs m M) (hf : env.Frame (sp top) out' M X)
+    (hout : ∀ a, out' a → top.toNat ≤ a.toNat + 1264 ∧ a.toNat + 104 < top.toNat) (hc : X.code = M.code)
+    (hst : env.Static X) (hlim : env.stackLimit.toNat + 1264 ≤ top.toNat) :
+    Mem env ret top regs m X ∧ Agree env top M X ∧
+      ∀ a : Word, top.toNat ≤ a.toNat + 1264 → ¬ out' a → X.getMem a = M.getMem a := by
+  have hlay := env.layout
+  have esp : (sp top).toNat = top.toNat - 1264 := by rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  obtain ⟨h1, h2⟩ := hM.call_at slots (by omega) hlim esp hf (fun a ha => by have := hout a ha; omega)
+    (Tactic.frame_above_out hf (by omega)) hc hst
+  exact ⟨h1, Agree.of_frame hf (by omega) (by omega) hM.1.2.1 fun a ha => by
+    have := hout a ha; have := hM.1.2.1; omega,
+    fun a ha => h2 a (by omega)⟩
+
+/-- **A callee writing the transcript** (and frame words below the slots), with its post: `BaseM` and the
+    agreement. -/
+theorem BaseM.call {ret top : Word} {regs : Reg → Word} {m : MachineState} {out' : Word → Prop}
+    (hB : BaseM env ret top regs m M) (hf : env.Frame (sp top) out' M X)
+    (hout : ∀ a, out' a → top.toNat ≤ a.toNat + 1264 ∧ a.toNat + 104 < top.toNat) (hc : X.code = M.code)
+    (hst : env.Static X) (hlim : env.stackLimit.toNat + 1264 ≤ top.toNat)
+    (hT : TranscriptAtT env X (tr top)) (hO : OwnedT env X (sp top) (tr top))
+    (h328 : X.getMem (tr top + 328#64) = M.getMem (tr top + 328#64)) :
+    BaseM env ret top regs m X ∧ Agree env top M X := by
+  obtain ⟨h1, h2, -⟩ := mem_call hB.1 hf hout hc hst hlim
+  exact ⟨⟨h1, hT, hO, h328.trans hB.2.2.2⟩, h2⟩
+
+/-- **A callee not writing the transcript**: `BaseM` and the agreement. -/
+theorem BaseM.callKeep {ret top : Word} {regs : Reg → Word} {m : MachineState} {out' : Word → Prop}
+    (hB : BaseM env ret top regs m M) (hpO : env.Owned M top (regs .x13) Layouts.Proof.byteSize)
+    (hf : env.Frame (sp top) out' M X)
+    (hout : ∀ a, out' a → top.toNat ≤ a.toNat + 1264 ∧ a.toNat + 104 < top.toNat ∧
+      (top.toNat ≤ a.toNat + 752 ∨ a.toNat + 1112 < top.toNat))
+    (hc : X.code = M.code) (hst : env.Static X) (hlim : env.stackLimit.toNat + 1264 ≤ top.toNat) :
+    BaseM env ret top regs m X ∧ Agree env top M X := by
+  obtain ⟨h1, h2, h3⟩ := mem_call hB.1 hf (fun a ha => ⟨(hout a ha).1, (hout a ha).2.1⟩) hc hst hlim
+  exact ⟨hB.keep h1 hpO h2 (by omega) fun a ha1 ha2 => h3 a (by omega) fun ho => by
+    have := hout a ho; omega, h2⟩
 
 end Rv64mc.Proof.WalkT
