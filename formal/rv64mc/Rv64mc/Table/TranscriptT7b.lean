@@ -9,7 +9,7 @@
 
   ## Main results
 
-  * `sumcheckRoundPoly`
+  * `sumcheckRoundPoly`, `sumcheck`
 -/
 
 import Rv64mc.Table.TranscriptT4
@@ -17,6 +17,8 @@ import Rv64mc.Table.FieldT
 import Rv64mc.Table.VecT6c
 import Rv64mc.Table.TranscriptT
 import Rv64mc.Proof.Transcript.SumcheckRoundPolyT
+import Rv64mc.Table.MultilinearT6e
+import Rv64mc.Proof.Transcript.SumcheckT
 
 namespace Rv64mc.Table.TranscriptT7b
 
@@ -38,8 +40,19 @@ theorem sumcheckRoundPoly (hd : HashT.KeccakTables env) (hc : FieldT.ClmulTable 
     (FieldT.eMul env hc) (VecT6c.concatVecE env hnext hend) (TranscriptT.grindingBits env)
     (TranscriptT3.grindCheck env hd)
 
+/-- **`verifier::transcript::sumcheck` at the image.** -/
+theorem sumcheck (hd : HashT.KeccakTables env) (hc : FieldT.ClmulTable env) :
+    SumcheckT.specT env (liftProg fns) Idx.Verifier.Transcript.Sumcheck Needs.Verifier.Transcript.Sumcheck :=
+  SumcheckT.total env _ _ _ Verifier.Transcript.Sumcheck.tmpl_eq Verifier.Transcript.Sumcheck.wf (by decide)
+    (by decide) (by decide) (by decide) (RuntimeT.alloc env hnext hend) (sumcheckRoundPoly env hnext hend hd hc)
+    (TranscriptT3.sample env hd) (MultilinearT6e.polyEvalOwn env hc)
+
 end Rv64mc.Table.TranscriptT7b
 
 /-- info: 'Rv64mc.Table.TranscriptT7b.sumcheckRoundPoly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.TranscriptT7b.sumcheckRoundPoly
+
+/-- info: 'Rv64mc.Table.TranscriptT7b.sumcheck' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.TranscriptT7b.sumcheck
