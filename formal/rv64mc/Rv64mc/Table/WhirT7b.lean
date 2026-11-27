@@ -8,7 +8,7 @@
 
   ## Main results
 
-  * `gluedWeightEvaluate`, `stackWeightEvaluate`
+  * `gluedWeightEvaluate`, `stackWeightEvaluate`, `dotSlice`, `evaluateBasis`
 -/
 
 import Rv64mc.Table.WhirT6f
@@ -16,6 +16,11 @@ import Rv64mc.Table.MultilinearT6e
 import Rv64mc.Proof.Whir.GluedWeightEvaluateT
 import Rv64mc.Proof.Whir.StackWeightEvaluateT
 import Rv64mc.Table.WhirT2
+import Rv64mc.Table.DotT2
+import Rv64mc.Table.AllocT
+import Rv64mc.Proof.Multilinear.DotSliceSafeT
+import Rv64mc.Proof.Whir.EvaluateBasisT
+import Rv64mc.Gen.Link.Verifier
 
 namespace Rv64mc.Table.WhirT7b
 
@@ -45,6 +50,24 @@ theorem stackWeightEvaluate (hd : FieldT.ClmulTable env)
     (MultilinearT6e.eqEvalOwn env hd) (MultilinearT6e.eqAbove env hd hnext hend) (FieldT.eMul env hd)
     (RuntimeT.sliceIndexFail env)
 
+/-- **`dot` at the image over two `OwnSlice` slices**, its safety contract. -/
+theorem dotSlice (hd : FieldT.ClmulTable env) :
+    HoldsT env (liftProg fns) Idx.Verifier.Multilinear.Dot Needs.Verifier.Multilinear.Dot
+      (Multilinear.DotSliceSafeT.PreO env) (fun _ _ _ _ => True) (Stop := AbortStop) :=
+  Multilinear.DotSliceSafeT.safe env _ _ _ Verifier.Multilinear.Dot.tmpl_eq Verifier.Multilinear.Dot.wf (by decide)
+    (by decide) (FieldT.eMul env hd) (RuntimeT.assertFailedUsizeUsize env)
+
+/-- **`verify_stacked_opening`'s `evaluate_basis` at the image**, its safety contract. -/
+theorem evaluateBasis (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    EvaluateBasisT.specT env (liftProg fns) Idx.Verifier.VerifyStackedOpening.Closure1
+      Needs.Verifier.VerifyStackedOpening.Closure1 :=
+  EvaluateBasisT.total env _ _ _ Verifier.VerifyStackedOpening.Closure1.tmpl_eq
+    Verifier.VerifyStackedOpening.Closure1.wf (by decide) (by decide) (by decide) (by decide) (by decide)
+    (RuntimeT.alloc env hnext hend) (AllocT.reserveE env hnext hend) (RuntimeT.handleError env)
+    (stackWeightEvaluate env hd hnext hend) (dotSlice env hd)
+
 end Rv64mc.Table.WhirT7b
 
 /-- info: 'Rv64mc.Table.WhirT7b.gluedWeightEvaluate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -54,3 +77,11 @@ end Rv64mc.Table.WhirT7b
 /-- info: 'Rv64mc.Table.WhirT7b.stackWeightEvaluate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.WhirT7b.stackWeightEvaluate
+
+/-- info: 'Rv64mc.Table.WhirT7b.dotSlice' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirT7b.dotSlice
+
+/-- info: 'Rv64mc.Table.WhirT7b.evaluateBasis' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirT7b.evaluateBasis

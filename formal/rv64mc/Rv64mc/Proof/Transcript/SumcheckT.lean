@@ -1,14 +1,14 @@
 /-
   Rv64mc.Proof.Transcript.SumcheckT
 
-  `verifier::transcript::sumcheck(transcript, claim, count, eq_factors) -> Result<(Vec<E>, E), VerifierError>` is
-  total (`specT`): from the transcript (`a1`) `TranscriptAtT` and owned with its proof, the 40-byte result (`a0`) in a
-  window, aligned, owned, apart from both, and the `eq_factors` slice (`a5`, `a6` elements of 24 bytes) empty or in a
-  window and aligned, it returns with the transcript `TranscriptAtT` and owned again, its proof's address kept, and,
-  unless the result holds `Err` (the niche `-1`), the challenges a vector (`VecT`) of `a6` elements, writing at most
-  the result, the sponge and the stream offset besides what it allocates, or ends the run with `a0 = 2`. Safety
-  only: the partial contract's challenges and claim (`Spec/Transcript/Sumcheck.lean`) need its callees' functional
-  contracts.
+  `verifier::transcript::sumcheck(transcript, claim, count, eq_factors) -> Result<(Vec<E>, E), VerifierError>` is total
+  (`specT`): from the transcript (`a1`) `TranscriptAtT` and owned with its proof, the 40-byte result (`a0`) in a window,
+  aligned, owned, apart from both, and the `eq_factors` slice (`a5`, `a6` elements of 24 bytes) empty or in the
+  statement's windows (`inWindow`) and aligned, it returns with the transcript `TranscriptAtT` and owned again, its
+  proof's address kept, and, unless the result holds `Err` (the niche `-1`), the challenges a vector (`VecT`) of `a6`
+  elements, writing at most the result, the sponge and the stream offset besides what it allocates, or ends the run with
+  `a0 = 2`. Safety only: the partial contract's challenges and claim (`Spec/Transcript/Sumcheck.lean`) need its callees'
+  functional contracts.
 
   The parts are in `SumcheckT.Parts` and `SumcheckT.Push`; the loop over the rounds is `Total.loop` with the rounds
   left as the measure (`loop`), and `kept` composes the prologue, `ent_ok`, the loop and the returns.

@@ -356,7 +356,7 @@ theorem hdrV_at {env : Env} {M : MachineState} {top : Word} (c : Word) (h : VecT
   rw [cc, cl] at h5
   exact ⟨h3, h4, h5⟩
 
-/-- The `j`-th `eq_factor`, `j < a6`, is in a window and aligned. -/
+/-- The `j`-th `eq_factor`, `j < a6`, is in the statement's windows (`inWindow`) and aligned. -/
 theorem eq_elem {a : Word} {n j : Nat} (hw : inWindow a (24 * n) = true) (ha : a.toNat % 8 = 0)
     (hj : j < n) :
     inWindow (a + BitVec.ofNat 64 (24 * j)) 24 = true ∧ (a + BitVec.ofNat 64 (24 * j)).toNat % 8 = 0 := by

@@ -1,13 +1,13 @@
 /-
   Rv64mc.Proof.Transcript.SumcheckRoundPolyT
 
-  `Transcript::sumcheck_round_poly(count, claim, eq_factor) -> Result<Vec<E>, VerifierError>` is total (`specT`):
-  from `next_scalar`'s precondition (the transcript `TranscriptAtT` and owned with its proof, the result's slot owned,
-  in a window, aligned, apart from both) and `eq_factor`'s `Option<E>` in a window and aligned, it returns with
-  `next_scalars`' postcondition (the transcript `TranscriptAtT` and owned again, its proof's address kept, the slot a
-  vector unless `Err`), writing at most the slot, the sponge and the stream offset besides what it allocates, or ends
-  the run with `a0 = 2`. Safety only: the partial contract's polynomial (`Spec/Transcript/SumcheckRoundPoly.lean`)
-  needs `next_scalars`' and `E::mul`'s functional contracts.
+  `Transcript::sumcheck_round_poly(count, claim, eq_factor) -> Result<Vec<E>, VerifierError>` is total (`specT`): from
+  `next_scalar`'s precondition (the transcript `TranscriptAtT` and owned with its proof, the result's slot owned, in a
+  window, aligned, apart from both) and `eq_factor`'s `Option<E>` in the statement's windows (`inWindow`) and aligned,
+  it returns with `next_scalars`' postcondition (the transcript `TranscriptAtT` and owned again, its proof's address
+  kept, the slot a vector unless `Err`), writing at most the slot, the sponge and the stream offset besides what it
+  allocates, or ends the run with `a0 = 2`. Safety only: the partial contract's polynomial
+  (`Spec/Transcript/SumcheckRoundPoly.lean`) needs `next_scalars`' and `E::mul`'s functional contracts.
 
   The parts are in `SumcheckRoundPolyT.Parts`; this module adds the join after `concat` (`join`: `grinding_bits`,
   `grind_check`), the `Ok` return (`ok136`), and composes them (`kept`).
@@ -34,8 +34,8 @@ open Rv64mc.Gen.Verifier.Transcript.Transcript.SumcheckRoundPoly (Link tmpl)
 
 /-- The total precondition: `next_scalar`'s (`NextScalarT.PreT`: the transcript (`a1`) `TranscriptAtT` and owned
     with its proof, the result's slot (`a0`) owned, in a window, 8-byte aligned, apart from both), and the
-    `Option<E>` (`a5`) in the statement's windows (`inWindow`: the heap, the static data or the stack; callers pass
-    an element of a static `&[None; N]`) and 8-byte aligned. -/
+    `Option<E>` (`a5`) in the statement's windows (`inWindow`: the heap, the static data or the stack; at three of
+    `sumcheck`'s eight call sites it is an element of a static `&[None; N]`) and 8-byte aligned. -/
 def PreT (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
   NextScalarT.PreT env regs m ∧ inWindow (regs .x15) 24 = true ∧ (regs .x15).toNat % 8 = 0
 
