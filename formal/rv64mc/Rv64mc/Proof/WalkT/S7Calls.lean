@@ -3,7 +3,8 @@
 
   The calls of `S7a`, each through a sealed contract whose post gives the inner cut's memory facts: `grow_one` (62)
   on the column claims (`go_sealed`), whose moved buffer keeps every claim's point (`claimsV_grown`, from `Grown`'s
-  bytes); `ring_switch` (61) (`rs_sealed`), its weight's two vectors from `RingSwitchT.OkW`; `committed` (57) (`cm_sealed`, from `cmSafe`). `base_call_k` carries `BaseM` across a call that does not write the transcript.
+  bytes); `ring_switch` (61) (`rs_sealed`), its weight's two vectors from `RingSwitchT.OkW`; `committed` (57)
+  (`cm_sealed`, from `cmSafe`). `base_call_k` carries `BaseM` across a call that does not write the transcript.
 
   ## Main definitions
 
