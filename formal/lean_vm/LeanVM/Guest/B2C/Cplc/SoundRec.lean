@@ -140,16 +140,16 @@ theorem statHolds_of {o : ℕ} {p : PC} (hk : ∀ k0 k1, p = .k k0 k1 → k0 < 2
 fixed cell of `Plumb.stat` inside the frame. -/
 theorem stat_of_frame {j : ℕ} {σ : Core.Val} {es : List Memory.Ev} {vs : List Core.V} {kfps : List ℕ}
     {hdr : E × E} (hF : FrameHolds L j fp σ es vs kfps hdr)
-    (hk : ∀ p ∈ (plumbOf j).stat, ∀ k0 k1, p.2 = .k k0 k1 → k0 < 2 ^ 64)
-    (hs : ∀ o, statC D o = 0 ∨ ∃ p ∈ (plumbOf j).stat, p.1 = o ∧ 2 ≤ o ∧ o < fsN j ∧ statC D o = pcCode p.2) :
+    (hs : ∀ o, statC D o = 0 ∨ ∃ p ∈ (plumbOf j).stat, p.1 = o ∧ 2 ≤ o ∧ o < fsN j ∧ statC D o = pcCode p.2 ∧
+      ∀ k0 k1, p.2 = .k k0 k1 → k0 < 2 ^ 64) :
     ∀ o, StatHolds L fp o (statC D o) := by
   intro o
-  rcases hs o with h | ⟨p, hp, rfl, h2, h3, he⟩
+  rcases hs o with h | ⟨p, hp, rfl, h2, h3, he, hk⟩
   · rw [h]; exact statHolds_zero
   · rw [he]
     have := hF.stat p hp h2 h3
     rw [gpow_add] at this
-    exact statHolds_of (hk p hp) this
+    exact statHolds_of hk this
 
 /-- **The header is in force**: its cells hold words, of `K` but in `main`. -/
 theorem hdr_of_frame {j : ℕ} {σ : Core.Val} {es : List Memory.Ev} {vs : List Core.V} {kfps : List ℕ}

@@ -429,7 +429,8 @@ theorem pcRec_eq (pc : B2C.PC) : B2C.PC.rec (motive := fun _ ↦ ℕ)
 
 /-- **The fixed cells' table is `Plumb.stat`.** -/
 theorem statRun_spec (X : SX) : ∀ (k o : ℕ) (ps : List (ℕ × B2C.PC)), statRun X k o ps = true →
-    ∀ o', o ≤ o' → o' < o + k → statC X.D o' = 0 ∨ ∃ p ∈ ps, p.1 = o' ∧ 2 ≤ o' ∧ statC X.D o' = pcCode p.2
+    ∀ o', o ≤ o' → o' < o + k → statC X.D o' = 0 ∨ ∃ p ∈ ps, p.1 = o' ∧ 2 ≤ o' ∧ statC X.D o' = pcCode p.2 ∧
+      ∀ k0 k1, p.2 = .k k0 k1 → k0 < 2 ^ 64
   | 0, _, _, _, _, h1, h2 => absurd h2 (by omega)
   | k + 1, o, ps, h, o', h1, h2 => by
     have e : statRun X (k + 1) o ps = natSeq (statC X.D o) (fun s ↦
@@ -452,7 +453,10 @@ theorem statRun_spec (X : SX) : ∀ (k o : ℕ) (ps : List (ℕ × B2C.PC)), sta
           cases h2 : Nat.ble 2 o
           · rw [h2, Bool.cond_false] at h; exact .inl (beq_t h.1.1)
           · rw [h2, Bool.cond_true] at h
-            exact .inr ⟨p, List.mem_cons_self, beq_t hp, Nat.le_of_ble_eq_true h2, beq_t h.1.1⟩
+            refine .inr ⟨p, List.mem_cons_self, beq_t hp, Nat.le_of_ble_eq_true h2, beq_t h.1.1, fun k0 k1 hk ↦ ?_⟩
+            have h3 := h.1.2
+            rw [hk] at h3
+            exact Nat.blt_eq.mp h3
     · cases ps with
       | nil =>
         simp only [Bool.and_eq_true] at h
@@ -489,14 +493,13 @@ theorem force_hdr (hF : FrameHolds L j fp σ es vs kfps hdr) (hp : pinOk X = tru
   hdr_of_frame hF fun h e ↦ by rw [(pinOk_spec hp).2.2, hm, e] at h; cases h
 
 theorem force_stat (hF : FrameHolds L j fp σ es vs kfps hdr) (ht : tabsOk X = true) (hP : X.P = plumbOf j)
-    (hfs : X.fs = fsN j) (hk : ∀ p ∈ (plumbOf j).stat, ∀ k0 k1, p.2 = .k k0 k1 → k0 < 2 ^ 64) :
-    ∀ o, StatHolds L fp o (statC X.D o) := by
+    (hfs : X.fs = fsN j) : ∀ o, StatHolds L fp o (statC X.D o) := by
   obtain ⟨hb, hr, -⟩ := tabsOk_spec ht
-  refine stat_of_frame hF hk fun o ↦ ?_
+  refine stat_of_frame hF fun o ↦ ?_
   rcases Nat.lt_or_ge o X.fs with ho | ho
-  · rcases statRun_spec X _ 0 _ hr o (Nat.zero_le _) (by omega) with h | ⟨p, hp, h1, h2, h3⟩
+  · rcases statRun_spec X _ 0 _ hr o (Nat.zero_le _) (by omega) with h | ⟨p, hp, h1, h2, h3, hk⟩
     · exact .inl h
-    · rw [hP] at hp; exact .inr ⟨p, hp, h1, h2, hfs ▸ ho, h3⟩
+    · rw [hP] at hp; exact .inr ⟨p, hp, h1, h2, hfs ▸ ho, h3, hk⟩
   · exact .inl (ptBelow_sound hb ho)
 
 /-- **An atom in scope holds.** -/
