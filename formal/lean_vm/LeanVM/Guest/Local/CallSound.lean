@@ -265,7 +265,7 @@ theorem call_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
         rw [List.length_map] at hi
         obtain ⟨h1, h2, h3, -, hins⟩ := hs i hi
         obtain ⟨r, hr, -, hcs, hce⟩ := lane_run B.lanes (B.lanes.1 ▸ h1)
-        have hOw := hBH _ r hr ⟨by rw [← hcs, ← hg.2.2.1]; exact h2, by rw [← hce, ← hg.2.2.1]; exact h3⟩
+        have hOw := hBH _ r hr ⟨by rw [← hcs, ← hg.cs]; exact h2, by rw [← hce, ← hg.cs]; exact h3⟩
           (by simpa using hlo i hi)
         have := hOw _ (hins ▸ lane_code B.lanes (B.lanes.1 ▸ h1))
         rw [List.getElem_map]

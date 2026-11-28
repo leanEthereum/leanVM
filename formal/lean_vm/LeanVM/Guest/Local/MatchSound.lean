@@ -98,7 +98,7 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   have hcsx : (D.lay.blk st.b).cs ≤ sAnchor (D.recAt q) := by
     have := (Layout.run_range B.lay hrr).1; rw [hrb, ← hsb] at this; exact this
   rw [← hsb] at hA hjoin
-  refine ⟨fun hR ↦ ?_, join_ok B hg.1 (hg.2.1.trans hsc) hcsx hjoin hA⟩
+  refine ⟨fun hR ↦ ?_, join_ok B hg.blk (hg.ctx.trans hsc) hcsx hjoin hA⟩
   obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩ := hR
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop

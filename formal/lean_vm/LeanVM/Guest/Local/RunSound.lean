@@ -249,8 +249,8 @@ theorem blk_eq (hinj : CtxInj D) {st : LCert.St} (hg : D.Good st) {q : ℕ} {s :
     (hat : AtL (bodyCtx P.body) 0 P.body q s c) (hc : st.c = c) {b : ℕ} (hb : b < D.lay.nb)
     (hcb : (D.lay.blk b).ctx = c) : b = st.b := by
   have hi := at_in hat
-  have he : (D.lay.blk st.b).ctx = c := hg.2.1.trans hc
-  refine (hinj st.b b hg.1 hb (he.trans hcb.symm) ?_).symm
+  have he : (D.lay.blk st.b).ctx = c := hg.ctx.trans hc
+  refine (hinj st.b b hg.blk hb (he.trans hcb.symm) ?_).symm
   have := congrArg Ctx.a he
   have := congrArg Ctx.e he
   simp only [Block.ctx] at *
@@ -328,7 +328,7 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     obtain rfl := Option.some.inj (hc.symm.trans hc')
     simp only [gp_ne_zero, ↓reduceIte] at hs
     exact ⟨k'', by omega, _, regs_ret (entry := entry) hd hf, hs⟩
-  · have := hg.2.2.2
+  · have := hg.ce
     rw [← hsb] at hal
     change sAnchor (D.recAt q) < w at h1
     omega
@@ -409,7 +409,7 @@ theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   obtain ⟨hw, rr, hrr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
   have hcsx : (D.lay.blk st.b).cs ≤ x := by
     have := (Layout.run_range B.lay hrr).1; rw [hrb] at this; exact this
-  refine ⟨fun hR ↦ ?_, join_ok B hg.1 (hg.2.1.trans hsc) hcsx harms hres⟩
+  refine ⟨fun hR ↦ ?_, join_ok B hg.blk (hg.ctx.trans hsc) hcsx harms hres⟩
   obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩ := hR
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop

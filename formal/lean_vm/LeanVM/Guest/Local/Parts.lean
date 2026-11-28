@@ -27,9 +27,13 @@ open LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- A walk state that is its block's: in the layout, its context and range the block's record's. -/
-def LCert.Good (D : LCert) (st : LCert.St) : Prop :=
-  st.b < D.lay.nb ∧ (D.lay.blk st.b).ctx = st.c ∧ st.cs = (D.lay.blk st.b).cs ∧ st.ce = (D.lay.blk st.b).ce
+/-- A walk state that is its block's: in the layout, its context, range and deadline the block's. -/
+structure LCert.Good (D : LCert) (st : LCert.St) : Prop where
+  blk : st.b < D.lay.nb
+  ctx : (D.lay.blk st.b).ctx = st.c
+  cs : st.cs = (D.lay.blk st.b).cs
+  ce : st.ce = (D.lay.blk st.b).ce
+  dl : st.dl = xDl (D.ext st.b)
 
 end
 
@@ -112,7 +116,7 @@ theorem enter_good {st st' : LCert.St} (hst : D.Good st) {b : ℕ} {c : Ctx} {y 
     split_ifs at h
     cases h
     obtain ⟨⟨⟨hb, he⟩, ht⟩, ha⟩ := h3
-    refine ⟨⟨hb, ?_, rfl, rfl⟩, rfl, rfl⟩
+    refine ⟨⟨hb, ?_, rfl, rfl, rfl⟩, rfl, rfl⟩
     show Ctx.mk _ _ _ = _
     rw [he, ht, ha]
 
@@ -124,27 +128,27 @@ theorem pop_good {st st' : LCert.St} {y : ℕ} (hst : D.Good st) (h : LCert.pop 
     | nil => cases h
     | cons x xs =>
       simp only [LCert.pop, seqN_eq] at h
-      cases h; exact hst
+      cases h; exact ⟨hst.1, hst.2, hst.3, hst.4, hst.5⟩
   | succ k =>
     simp only [LCert.pop, seqN_eq] at h
-    cases h; exact hst
+    cases h; exact ⟨hst.1, hst.2, hst.3, hst.4, hst.5⟩
 
 theorem cross_good {st st' : LCert.St} {q : ℕ} (h : D.cross st q = some st') :
-    st'.b = st.b ∧ st'.c = st.c ∧ st'.cs = st.cs ∧ st'.ce = st.ce := by
+    st'.b = st.b ∧ st'.c = st.c ∧ st'.cs = st.cs ∧ st'.ce = st.ce ∧ st'.dl = st.dl := by
   obtain ⟨b, cs, ce, c, dl, lo, ci, cr, ax, ak, ar⟩ := st
   cases cr with
-  | nil => cases h; exact ⟨rfl, rfl, rfl, rfl⟩
+  | nil => cases h; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   | cons r rs =>
     simp only [LCert.cross, Bool.cond_eq_ite, Nat.beq_eq, seqN_eq] at h
-    split_ifs at h <;> cases h <;> exact ⟨rfl, rfl, rfl, rfl⟩
+    split_ifs at h <;> cases h <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 theorem enter_cross_good {st st2 : LCert.St} (hst : D.Good st) {b : ℕ} {c : Ctx} {y q : ℕ}
     (he : D.enter st b c y q = some st2) {st3 : LCert.St} (hc : D.cross st2 q = some st3) :
     D.Good st3 ∧ st3.c = c := by
   obtain ⟨hg, -, hcc⟩ := enter_good hst he
-  obtain ⟨h1, h2, h3, h4⟩ := cross_good hc
-  exact ⟨⟨h1 ▸ hg.1, by rw [h1, h2]; exact hg.2.1, by rw [h3, h1]; exact hg.2.2.1, by rw [h4, h1]; exact hg.2.2.2⟩,
-    h2.trans hcc⟩
+  obtain ⟨h1, h2, h3, h4, h5⟩ := cross_good hc
+  exact ⟨⟨h1 ▸ hg.blk, by rw [h1, h2]; exact hg.ctx, by rw [h3, h1]; exact hg.cs, by rw [h4, h1]; exact hg.ce,
+    by rw [h5, h1]; exact hg.dl⟩, h2.trans hcc⟩
 
 /-- **A step keeps the state its block's.** -/
 theorem step_good {F : Exec.Facts} {st st' : LCert.St} {q : ℕ} {s : Stmt} {c : Ctx} (hst : D.Good st)
@@ -169,8 +173,7 @@ theorem step_good {F : Exec.Facts} {st st' : LCert.St} {q : ℕ} {s : Stmt} {c :
     obtain ⟨lo, -, h⟩ := bindO_eq_some h
     cases h
     obtain ⟨hg, hcc⟩ := enter_cross_good h1 he hc
-    obtain ⟨b, cs, ce, c, dl, lo', ci, cr, ax, ak, ar⟩ := st3
-    exact ⟨hg, hcc⟩
+    exact ⟨⟨hg.1, hg.2, hg.3, hg.4, hg.5⟩, hcc⟩
 
 end Good
 
@@ -195,11 +198,11 @@ theorem stAt_good {n : ℕ} (hroot : RootOk D n) (p : ℕ) : D.Good (D.stAt ⟨n
   simp only [seqN_eq]
   generalize D.stmtS.drop (Nat.div p stmtC) = l
   cases l with
-  | nil => exact ⟨hroot.1, hroot.2, rfl, rfl⟩
+  | nil => exact ⟨hroot.1, hroot.2, rfl, rfl, rfl⟩
   | cons x xs =>
     cases Nat.beq (p % stmtC) 0
-    · exact ⟨hroot.1, hroot.2, rfl, rfl⟩
-    · exact ⟨hroot.1, hroot.2, rfl, rfl⟩
+    · exact ⟨hroot.1, hroot.2, rfl, rfl, rfl⟩
+    · exact ⟨hroot.1, hroot.2, rfl, rfl, rfl⟩
 
 end Root
 

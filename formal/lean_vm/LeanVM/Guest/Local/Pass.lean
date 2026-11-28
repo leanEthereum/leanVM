@@ -17,10 +17,10 @@ public import LeanVM.Guest.Local.RecAt
 function `f` (core IR `cf`, certificate `C`) against its certificate `D`: the layout, the code's
 lanes (`LCert.LanesSpec`), the root block, the blocks' contexts naming one block each (`CtxInj`,
 from `ctxOk`), the blocks' deadlines (`extOk`), the cuts (`cutsOk`), the header, the cells
-(`Cert.locs`'), the nodes, and every position's check against its record (`LCert.Chks`).
+(`Cert.locs`'), the nodes, and every position's walk (`LCert.Walks`).
 `LocalPass.of_ok` reads it off the whole check (`LocalOk`); `LocalPass.of_ranges` off a large
 function's, its code checked by ranges (`codeRange`, `lanesSpec_of_ranges`) and its body by parts
-(`partOk`, `chks_of_parts`). The trees' shapes (`shapeOk`) give the code tree's completeness and
+(`partOk`, `walks_of_parts`). The trees' shapes (`shapeOk`) give the code tree's completeness and
 the cells' reads.
 -/
 
@@ -46,7 +46,8 @@ structure LocalPass (D : LCert) (f : CompiledFunction) (cf : Fn) (C : Cert) : Pr
   header : D.headerOk f cf C = true
   cells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0
   nodes : D.nodesOk C.facts = true
-  chks : D.Chks C.facts ⟨sizeL cf.body, 0, 0⟩ 0 cf.body
+  sorted : D.CutsSorted
+  walks : D.Walks C.facts (bodyAt cf.body) ⟨sizeL cf.body, 0, 0⟩ 0 cf.body
 
 end
 
@@ -106,9 +107,10 @@ theorem shapeOk_spec (h : D.shapeOk = true) :
   exact ⟨Packed.RTree.treeOk_complete _ _ h.1.1.1.1, fun hc ↦ cellsOk_spec h.1.1.1.2 hc⟩
 
 /-- **What `cutsFrom` accepts** from statement `k` at position `p`: a record per start, the starts
-increasing, positive and from `k` on, each record at its start's position. -/
+increasing, positive, from `k` on and statements of `ss`, each record at its start's position. -/
 theorem cutsFrom_spec : ∀ (ss : List Stmt) (k p : ℕ) (ts : List ℕ) (ps : List (ℕ × ℕ)),
-    LCert.cutsFrom ss k p ts ps = true → ps.length = ts.length ∧ ts.Pairwise (· < ·) ∧ (∀ t ∈ ts, 0 < t ∧ k ≤ t) ∧
+    LCert.cutsFrom ss k p ts ps = true → ps.length = ts.length ∧ ts.Pairwise (· < ·) ∧
+      (∀ t ∈ ts, 0 < t ∧ k ≤ t ∧ t < k + ss.length) ∧
       ∀ j (hj : j < ps.length) (ht : j < ts.length), ps[j].1 = p + sizeL (ss.take (ts[j] - k))
   | [], k, p, ts, ps, h => by
     have h' : (ts.isEmpty && ps.isEmpty) = true := h
@@ -122,12 +124,13 @@ theorem cutsFrom_spec : ∀ (ss : List Stmt) (k p : ℕ) (ts : List ℕ) (ps : L
       rw [show t - (k + 1) = u by omega, hu, List.take_succ_cons, sizeL]
       omega
     have skip : LCert.cutsFrom ss (k + 1) (p + size s) ts ps = true →
-        ps.length = ts.length ∧ ts.Pairwise (· < ·) ∧ (∀ t ∈ ts, 0 < t ∧ k ≤ t) ∧
+        ps.length = ts.length ∧ ts.Pairwise (· < ·) ∧ (∀ t ∈ ts, 0 < t ∧ k ≤ t ∧ t < k + (s :: ss).length) ∧
           ∀ j (hj : j < ps.length) (ht : j < ts.length), ps[j].1 = p + sizeL ((s :: ss).take (ts[j] - k)) := by
       intro h'
       obtain ⟨h1, h2, h3, h4⟩ := cutsFrom_spec ss (k + 1) (p + size s) ts ps h'
-      refine ⟨h1, h2, fun t ht ↦ ⟨(h3 t ht).1, by have := (h3 t ht).2; omega⟩, fun j hj ht ↦ ?_⟩
-      rw [h4 j hj ht, shift _ (h3 _ (List.getElem_mem ht)).2]
+      refine ⟨h1, h2, fun t ht ↦ ⟨(h3 t ht).1, by have := (h3 t ht).2.1; omega,
+        by have := (h3 t ht).2.2; simp only [List.length_cons]; omega⟩, fun j hj ht ↦ ?_⟩
+      rw [h4 j hj ht, shift _ (h3 _ (List.getElem_mem ht)).2.1]
     cases ts with
     | nil => exact skip h
     | cons t ts =>
@@ -146,39 +149,74 @@ theorem cutsFrom_spec : ∀ (ss : List Stmt) (k p : ℕ) (ts : List ℕ) (ps : L
           rw [Bool.and_eq_true, Nat.beq_eq] at h''
           obtain ⟨hr, h''⟩ := h''
           obtain ⟨h1, h2, h3, h4⟩ := cutsFrom_spec ss (t + 1) (p + size s) ts ps h''
-          refine ⟨by simp [h1], List.pairwise_cons.mpr ⟨fun u hu ↦ by have := (h3 u hu).2; omega, h2⟩,
+          refine ⟨by simp [h1], List.pairwise_cons.mpr ⟨fun u hu ↦ by have := (h3 u hu).2.1; omega, h2⟩,
             fun u hu ↦ ?_, fun j hj ht ↦ ?_⟩
           · rcases List.mem_cons.mp hu with rfl | hu
-            · exact ⟨h0, le_rfl⟩
-            · exact ⟨(h3 u hu).1, by have := (h3 u hu).2; omega⟩
+            · exact ⟨h0, le_rfl, by simp only [List.length_cons]; omega⟩
+            · exact ⟨(h3 u hu).1, by have := (h3 u hu).2.1; omega,
+                by have := (h3 u hu).2.2; simp only [List.length_cons]; omega⟩
           · cases j with
             | zero => simpa [sizeL] using hr
             | succ j =>
               simp only [List.getElem_cons_succ]
               rw [h4 j (by simpa using hj) (by simpa using ht),
-                shift _ (h3 _ (List.getElem_mem (by simpa using ht))).2]
+                shift _ (h3 _ (List.getElem_mem (by simpa using ht))).2.1]
       · rw [Layout.beq_f htk, Bool.cond_false] at h'
         exact skip h'
 
 /-- **The cuts `cutsOk` accepts**: a record per cut, their starts increasing from the body's
-start (cut `0`), each record at its start's position. -/
+start (cut `0`) and statements of the body, each record at its start's position. -/
 theorem cutsOk_spec {C : Cert} {cf : Fn} (h : D.cutsOk C cf = true) :
     D.cuts.length = C.cuts.length ∧ (∀ i < C.cuts.length, (C.cutAt i).start < (C.cutAt (i + 1)).start) ∧
+      (∀ i < C.cuts.length, (C.cutAt (i + 1)).start < cf.body.length) ∧
       ∀ i (hi : i < D.cuts.length), D.cuts[i].1 = sizeL (cf.body.take (C.cutAt (i + 1)).start) := by
   obtain ⟨h1, h2, h3, h4⟩ := cutsFrom_spec cf.body 0 0 _ _ h
   simp only [List.length_map] at h1
   have hat : ∀ i (hi : i < C.cuts.length), (C.cutAt (i + 1)).start = (C.cuts.map (·.start))[i]'(by simpa) := by
     intro i hi
     simp [Cert.cutAt, nth_eq hi]
-  refine ⟨h1, fun i hi ↦ ?_, fun i hi ↦ ?_⟩
+  refine ⟨h1, fun i hi ↦ ?_, fun i hi ↦ ?_, fun i hi ↦ ?_⟩
   · rw [hat i hi]
     cases i with
     | zero => exact (h3 _ (List.getElem_mem _)).1
     | succ i =>
       rw [hat i (by omega)]
       exact List.pairwise_iff_getElem.mp h2 _ _ _ _ (by omega)
+  · rw [hat i hi]
+    have := (h3 _ (List.getElem_mem (by simpa using hi))).2.2
+    omega
   · rw [h4 i hi (by simpa [h1] using hi), hat i (by omega)]
     simp
+
+theorem sizeL_take_lt {l : List Stmt} {a b : ℕ} (hab : a < b) (hb : b ≤ l.length) :
+    sizeL (l.take a) < sizeL (l.take b) := by
+  rw [take_split l hab.le, sizeL_append]
+  obtain ⟨u, us, hu⟩ : ∃ u us, (l.drop a).take (b - a) = u :: us := by
+    cases h : (l.drop a).take (b - a) with
+    | nil => simp only [List.take_eq_nil_iff, List.drop_eq_nil_iff] at h; omega
+    | cons u us => exact ⟨u, us, rfl⟩
+  rw [hu, sizeL]
+  have := size_pos u
+  omega
+
+/-- **The cuts' positions strictly increase.** -/
+theorem cutsSorted_of {C : Cert} {cf : Fn} (h : D.cutsOk C cf = true) : D.CutsSorted := by
+  obtain ⟨h1, h2, h3, h4⟩ := cutsOk_spec h
+  refine List.pairwise_iff_getElem.mpr fun i j hi hj hij ↦ ?_
+  rw [h4 i hi, h4 j hj]
+  have mono : ∀ d, i + d < C.cuts.length → (C.cutAt (i + 1)).start + d ≤ (C.cutAt (i + 1 + d)).start := by
+    intro d
+    induction d with
+    | zero => intro _; rfl
+    | succ d ih =>
+      intro hd
+      have := ih (by omega)
+      have := h2 (i + 1 + d) (by omega)
+      rw [show i + 1 + (d + 1) = i + 1 + d + 1 by omega]
+      omega
+  have := mono (j - i) (by omega)
+  rw [show i + 1 + (j - i) = j + 1 by omega] at this
+  exact sizeL_take_lt (by omega) (h3 j (by omega)).le
 
 /-- **The whole function's check.** -/
 theorem LocalPass.of_ok (hY : D.lay.ok = true) (h : LocalOk D f cf C = true) : LocalPass D f cf C := by
@@ -186,7 +224,8 @@ theorem LocalPass.of_ok (hY : D.lay.ok = true) (h : LocalOk D f cf C = true) : L
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, -⟩, hc⟩, -⟩, hb⟩ := h
   obtain ⟨⟨d, hd, hhc⟩, hcells⟩ := shapeOk_spec (C := C) hs
   have hroot := rootOk_spec hr
-  exact ⟨hY, codeOk_spec hY hd hhc hc, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, chks_of_bodyOk hroot hb⟩
+  have hs := cutsSorted_of hu
+  exact ⟨hY, codeOk_spec hY hd hhc hc, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, hs, walks_of_bodyOk hs hroot hb⟩
 
 /-- `p` of every element of a list, unfolding to a conjunction (`⟨h₀, h₁, …, trivial⟩`). -/
 @[reducible] def AllOf {α : Type} (p : α → Prop) (l : List α) : Prop :=
@@ -213,9 +252,12 @@ theorem LocalPass.of_ranges (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true
   have hroot := rootOk_spec hr
   have hl := lanesSpec_of_ranges hY hd hhc (Nat.eq_of_beq_eq_true hlen) hrc fun t ht ↦
     ⟨Nat.blt_eq.mp (List.all_eq_true.mp hnr t ht), (Bool.and_eq_true _ _ ▸ hcode.mem t ht).1⟩
-  have hc := chks_of_parts (body := cf.body) hroot parts 0 0 hpc hpart.mem
+  have hs := cutsSorted_of hu
+  have hc := walks_of_parts (body := cf.body) hs hroot parts 0 0 (by simp [sizeL]) hpc hpart.mem
   rw [List.drop_zero] at hc
-  exact ⟨hY, hl, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, hc⟩
+  exact ⟨hY, hl, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, hs, hc⟩
+
+theorem LocalPass.chks (h : LocalPass D f cf C) : D.Chks C.facts ⟨sizeL cf.body, 0, 0⟩ 0 cf.body := Walks.chks h.walks
 
 end
 
