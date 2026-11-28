@@ -17,12 +17,14 @@
     `hnext`. It keeps `NEXT` (`eSumRangeW`).
   * `eSumLaneB`: `verify_layer`'s bit-position sum (`E::sum` 27) with no abort under `ESumLaneB.LaneOk`
     (`ESumLaneB.SumSafeB`), over the clmul table and `BoolB1b.dotB`; it keeps `NEXT` (`eSumLaneW`).
+  * `shuntEvalB`: the `multilinear_eval` collect's `GenericShunt::next` with no abort under `Fits` of `shBudget`
+    (`ShuntEvalB.specB`), over `hnext`, the clmul table, `Scaled::new`'s divisor and `BoolB1bI.multilinearEvalEB`.
 
   ## Main results
 
   * `powersB`, `powersW`, `concatVecEB`, `concatVecEW`, `concatSliceEB`, `concatSliceEW`,
     `stackPointB`, `stackPointW`, `eSumRangeB`, `eSumRangeW`,
-    `eSumLaneB`, `eSumLaneW`
+    `eSumLaneB`, `eSumLaneW`, `shuntEvalB`, `shuntEvalW`
 -/
 
 import Rv64mc.Table.BoolB1a4
@@ -33,6 +35,7 @@ import Rv64mc.Proof.Runtime.ConcatSliceEB
 import Rv64mc.Proof.Multilinear.StackPointB
 import Rv64mc.Proof.Field.ESumRangeB
 import Rv64mc.Proof.Field.ESumLaneB
+import Rv64mc.Proof.Multilinear.ShuntEvalB
 
 namespace Rv64mc.Table.BoolB1b3
 
@@ -143,6 +146,30 @@ theorem eSumLaneW (hd : FieldT.ClmulTable env) :
   HoldsT.within (Pre := ESumLaneB.SumPreB) (B := fun _ _ => 0) (eSumLaneB env hd)
     (fun hE => eSumLaneB (env.lowerHeap hE) hd) fun _ _ _ _ _ h hE => ESumLaneB.preB_lower h hE
 
+section
+variable (hd : FieldT.ClmulTable env)
+  (hdiv : DataRef.InData env [(Verifier.Field.Scaled.New.link.d_c8_a4f5b9af,
+    Verifier.Field.Scaled.New.d_c8_a4f5b9af_words)])
+include hd hdiv
+
+/-- **The `multilinear_eval` collect's shunt with no abort** (function 172). -/
+theorem shuntEvalB :
+    ShuntEvalB.specB env (liftProg fns) Idx.Core.Iter.Adapters.GenericShuntMapIterVecEVH6bb279b2.AsIterator.Next
+      Needs.Core.Iter.Adapters.GenericShuntMapIterVecEVH6bb279b2.AsIterator.Next :=
+  ShuntEvalB.total env _ _ _ Core.Iter.Adapters.GenericShuntMapIterVecEVH6bb279b2.AsIterator.Next.tmpl_eq
+    Core.Iter.Adapters.GenericShuntMapIterVecEVH6bb279b2.AsIterator.Next.wf (by decide)
+    (BoolB1bI.multilinearEvalEB env hnext hdiv hd)
+
+theorem shuntEvalW :
+    HoldsT env (liftProg fns) Idx.Core.Iter.Adapters.GenericShuntMapIterVecEVH6bb279b2.AsIterator.Next
+      Needs.Core.Iter.Adapters.GenericShuntMapIterVecEVH6bb279b2.AsIterator.Next (ShuntEvalB.PreB env)
+      (fun regs m r' m' => ShuntEvalT.PostT regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + ShuntEvalB.shBudget regs m) ShuntEvalT.OutT :=
+  HoldsT.within (Pre := ShuntEvalB.PreB) (B := ShuntEvalB.shBudget) (shuntEvalB env hnext hd hdiv)
+    (fun hE => shuntEvalB (env.lowerHeap hE) hnext hd hdiv) fun _ _ _ _ _ h hE => ShuntEvalB.preB_lower h hE
+
+end
+
 end Rv64mc.Table.BoolB1b3
 
 /-- info: 'Rv64mc.Table.BoolB1b3.powersB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -192,3 +219,11 @@ end Rv64mc.Table.BoolB1b3
 /-- info: 'Rv64mc.Table.BoolB1b3.eSumLaneW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1b3.eSumLaneW
+
+/-- info: 'Rv64mc.Table.BoolB1b3.shuntEvalB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b3.shuntEvalB
+
+/-- info: 'Rv64mc.Table.BoolB1b3.shuntEvalW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b3.shuntEvalW
