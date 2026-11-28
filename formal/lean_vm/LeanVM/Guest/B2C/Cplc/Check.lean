@@ -81,8 +81,8 @@ def wXw : ℕ := 24
 /-- Block `b`'s `hi`. -/
 noncomputable def hiOf (D : CD) (b : ℕ) : ℕ := natSeq (gv Local.blockW D.L.blocks b) fun x ↦ bits x 16 16
 
-/-- Block `b` is `B` or an ancestor of it. -/
-noncomputable def anc (D : CD) (b B : ℕ) : Bool := Nat.ble b B && Nat.blt B (hiOf D b)
+/-- Block `b`, one of the layout's, is `B` or an ancestor of it. -/
+noncomputable def anc (D : CD) (b B : ℕ) : Bool := Nat.blt b D.L.nb && Nat.ble b B && Nat.blt B (hiOf D b)
 
 /-! ## Facts -/
 
