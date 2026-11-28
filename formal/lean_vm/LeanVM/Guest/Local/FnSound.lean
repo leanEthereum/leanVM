@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Local.MatchSound
+public import LeanVM.Guest.Local.MatchWalk
 public import LeanVM.Guest.Local.Pass
 public import LeanVM.Guest.Local.Ahead
 
@@ -21,7 +21,7 @@ a `match`'s `MatchObl`, a call's `CallObl`, a dispatch's `DispatchObl` and a con
 still assumes: a tail call's next statement in its segment, and a `match`'s obligations.
 `localOk_run` assembles the transfers through `localOk_run_of` into `Check.checkWins_run`'s
 conclusion, from what the function's local check gives (`LocalPass`), `Check.checkWins_run`'s
-hypotheses, and `LocalFacts` (`Pend` per statement, `MatchPend`), the run ahead at the body's start
+hypotheses, and `LocalFacts` (`Pend` per statement), the run ahead at the body's start
 and at each cut from the walk (`start_ahead`, `hand_ahead`).
 -/
 
@@ -85,14 +85,13 @@ def Pend (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G :
   | .callIf .. => sKind (D.recAt q) = 6 → rest ≠ []
 
 /-- **What the local soundness proof still assumes** of a function beside `LocalPass`: each
-statement's `Pend` once its cut's facts hold, and `MatchPend`. -/
+statement's `Pend` once its cut's facts hold. -/
 structure LocalFacts (D : LCert) (code : List OffsetInstruction) (body : List Stmt) {κ : ℕ} (G : Glob)
     (L : MemoryImage κ) (fp : K) (entry : ℕ) (C : Cert) : Prop where
   pend : ∀ i ≤ C.cuts.length, CutKn G L fp C i →
     EachL (Pend D code (D.spots body) G L fp entry C i) (bodyCtx body)
       (segEnd body (fun i ↦ (C.cutAt i).start) C.cuts.length i) (sizeL (body.take (C.cutAt i).start))
       (segOf body (fun i ↦ (C.cutAt i).start) C.cuts.length i)
-  matchPend : ∀ i, MatchPend D body i
 
 section Fn
 
@@ -114,7 +113,7 @@ theorem n_lt_done_of_fetch {entry : ℕ} (hD : D.LanesSpec f.code) (hf : Fetches
 /-- **A statement's `Obl` from the walk** and what it still assumes (`Pend`), at position `q` of
 segment `i`, the statements after it in its block `rest`, ending at the block's end or the
 segment's. -/
-theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP : MatchPend D cf.body i)
+theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MF : MatchFacts D cf.body)
     (hi : i ≤ C.cuts.length) {c : Ctx} {e q : ℕ} {rest : List Stmt} {s : Stmt}
     (hat : AtL (bodyCtx cf.body) 0 cf.body q s c) (hrest : RestAt cf.body c (q + size s) rest)
     (hend : (0 < c.a ∧ q + size s + sizeL rest = c.e) ∨
@@ -152,10 +151,10 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP 
     by_cases h0 : st.b = 0
     · simp [Spots.land, LCert.spots, h0]
     · simp only [Spots.land, LCert.spots, h0, ↓reduceIte]
-      exact (hext _ hg.blk).trans (arm_join hP MP hg.blk h0 hatb)
+      exact arm_join hP MF hg.blk h0 hatb
   | ite v z n =>
-    exact iteObl_of hP hnd MP hat hrest (fun h ↦ hseg (hs.1.trans h)) (fun h ↦ harm (by rw [hs.1]; exact h))
-      (ite_clear hP MP.mr hat)
+    exact iteObl_of hP hnd MF hat hrest (fun h ↦ hseg (hs.1.trans h)) (fun h ↦ harm (by rw [hs.1]; exact h))
+      (ite_clear hP MF.mr hat)
   | ret vs =>
     refine ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, hpb, ?_⟩
     by_cases h0 : sBlk (D.recAt q) = 0
@@ -169,19 +168,19 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP 
     obtain ⟨hl, hln⟩ := call_resume hP hs.2.1
     refine ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, hpb, ?_⟩
     rw [← hs.1]
-    exact call_after hP hnd MP hat rfl (fun _ ↦ Stmt.noConfusion) hg hsc hln hn hl hrest hseg harm
+    exact call_after hP hnd MF hat rfl (fun _ ↦ Stmt.noConfusion) hg hsc hln hn hl hrest hseg harm
   | dispatch v fs args rets =>
     obtain ⟨hl, hln⟩ := dispatch_resume hP hs.2.1
     refine ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, hpb, ?_⟩
     rw [← hs.1]
-    exact call_after hP hnd MP hat rfl (fun _ ↦ Stmt.noConfusion) hg hsc hln hn hl hrest hseg harm
+    exact call_after hP hnd MF hat rfl (fun _ ↦ Stmt.noConfusion) hg hsc hln hn hl hrest hseg harm
   | callIf v f args =>
     have hlo := ctlOk_callIf_lo hs.2.1
     subst hlo
     obtain ⟨hl, hln⟩ := callIf_resume hs.2.1
     have h3 : Ahead D (D.spots cf.body) i (sBlk (D.recAt q)) (q + 1) rest (sAnchor (D.recAt q) + 1) := by
       rw [← hs.1]
-      refine call_after hP hnd MP hat rfl (fun _ ↦ Stmt.noConfusion) hg hsc hln hn ?_ hrest hseg harm
+      refine call_after hP hnd MF hat rfl (fun _ ↦ Stmt.noConfusion) hg hsc hln hn ?_ hrest hseg harm
       unfold LCert.lastOk
       by_cases he : q + 1 = st.c.e
       · exact hl he
@@ -272,7 +271,7 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D G f cf C)
             have := seg (hn 0 (by simp))
             rwa [List.take_zero, sizeL, Nat.add_zero, List.getElem_cons_zero] at this,
           hpass.chks q s c' (seg h),
-          obl_of hpass hnd (LF.matchPend i) hi (seg h) (fun k hk ↦ seg (hn k hk))
+          obl_of hpass hnd (hpass.matchFacts hnd) hi (seg h) (fun k hk ↦ seg (hn k hk))
             (h3.imp id fun ⟨e1, e2⟩ ↦ ⟨e1, e2.trans he⟩) hr.1
             (fun him ↦ by simp only [segEnd, him, ↓reduceIte] at he; omega)⟩)
     exact allOkL_of_each

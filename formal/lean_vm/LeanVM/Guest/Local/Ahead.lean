@@ -50,24 +50,31 @@ def armsOf (t : ℕ) : Stmt → List Ctx
   | .match_ _ arms => armCtxs t (t + 1) arms
   | _ => []
 
-/-- An arm that may return makes its `match`'s block one that may. -/
+/-- An arm with statements that may return makes its `match`'s block one that may. -/
 def MrUp (D : LCert) (body : List Stmt) : Prop :=
   ∀ t v arms d b, AtL (bodyCtx body) 0 body t (.match_ v arms) d → b < D.lay.nb →
-    (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms → xMr (D.ext b) = 1 →
-    ∃ b' < D.lay.nb, (D.lay.blk b').ctx = d ∧ xMr (D.ext b') = 1
+    (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms → (D.lay.blk b).sa < (D.lay.blk b).se → xMr (D.ext b) = 1 →
+    ∃ b' < D.lay.nb, (D.lay.blk b').ctx = d ∧ (D.lay.blk b').sa < (D.lay.blk b').se ∧ xMr (D.ext b') = 1
 
-/-- What the walk's proofs still assume of a function's `match`es, until their checks land: a
-`match`'s arm leaves by its exit to a join at or after
-its end, a block branching from a `match` ends by the `match`'s end, and an arm that may return
-makes the `match`'s block one that may. -/
-structure MatchPend (D : LCert) (body : List Stmt) (i : ℕ) : Prop where
-  exit : ∀ t v arms d b, AtL (bodyCtx body) 0 body t (.match_ v arms) d → (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms →
+/-- **What the walk's proofs read of a function's `match`es** (`LocalPass.matchFacts`): a block
+with statements of an arm leaves by its exit, its atoms resting before where it lands; a `match`
+ends at its record's `a`; an arm that may return makes the `match`'s block one that may. -/
+structure MatchFacts (D : LCert) (body : List Stmt) : Prop where
+  exit : ∀ i t v arms d b, AtL (bodyCtx body) 0 body t (.match_ v arms) d → b < D.lay.nb →
+    (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms → (D.lay.blk b).sa < (D.lay.blk b).se →
     ∀ o, o ≤ D.lay.n → D.exitAt (xXt (D.ext b)) o = true → Exit D (D.spots body) i b o
-  arms : ∀ t v arms d r, AtL (bodyCtx body) 0 body t (.match_ v arms) d → (D.lay.blk r).br = t →
-    (D.lay.blk r).se ≤ t + size (.match_ v arms)
-  join : ∀ t v arms d b, AtL (bodyCtx body) 0 body t (.match_ v arms) d → (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms →
-    (D.lay.blk b).ce ≤ xJn (D.ext b)
+  qe : ∀ t v arms d, AtL (bodyCtx body) 0 body t (.match_ v arms) d → sA (D.recAt t) = t + size (.match_ v arms)
+  join : ∀ t v arms d b, AtL (bodyCtx body) 0 body t (.match_ v arms) d → b < D.lay.nb →
+    (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms → (D.lay.blk b).sa < (D.lay.blk b).se → xDl (D.ext b) ≤ xJn (D.ext b)
   mr : MrUp D body
+
+/-- A block of a context holding a position holds statements. -/
+theorem sa_lt_se {D : LCert} {b q : ℕ} {c : Ctx} (h : (D.lay.blk b).ctx = c) (h1 : c.a ≤ q) (h2 : q < c.e) :
+    (D.lay.blk b).sa < (D.lay.blk b).se := by
+  have := congrArg Ctx.a h
+  have := congrArg Ctx.e h
+  simp only [Block.ctx] at *
+  omega
 
 /-- `ss` is the rest of a block of context `c` from its position `q`. -/
 def RestAt (body : List Stmt) (c : Ctx) (q : ℕ) (ss : List Stmt) : Prop :=
@@ -622,12 +629,9 @@ theorem ite_aheadN {st : LCert.St} {q lo i : ℕ} {v : V} {z n : List Stmt} {c :
     (show q + 1 + sizeL z < q + 1 + sizeL z + sizeL (s0 :: n') by omega)]
 
 /-- **A block's exit**: every block with statements but the body's is an arm, of an `ite` (its
-exits `ite_exitZ`, `ite_exitN`) or of a `match` (`hmexit`). -/
-theorem block_exit {i b q : ℕ} {s : Stmt} (hnd : D.lay.n < done) (hb : b < D.lay.nb) (hb0 : b ≠ 0)
-    (hat : AtL (bodyCtx cf.body) 0 cf.body q s (D.lay.blk b).ctx)
-    (hmexit : ∀ t v arms d, AtL (bodyCtx cf.body) 0 cf.body t (.match_ v arms) d →
-      (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms → ∀ o, o ≤ D.lay.n → D.exitAt (xXt (D.ext b)) o = true →
-        Exit D (D.spots cf.body) i b o) :
+exits `ite_exitZ`, `ite_exitN`) or of a `match` (`MatchFacts.exit`). -/
+theorem block_exit {i b q : ℕ} {s : Stmt} (hnd : D.lay.n < done) (MF : MatchFacts D cf.body) (hb : b < D.lay.nb)
+    (hb0 : b ≠ 0) (hat : AtL (bodyCtx cf.body) 0 cf.body q s (D.lay.blk b).ctx) :
     ∀ o, o ≤ D.lay.n → D.exitAt (xXt (D.ext b)) o = true → Exit D (D.spots cf.body) i b o := by
   obtain ⟨hq1, hq2⟩ := at_in hat
   rcases atL_arm hat with h | ⟨t, s', d', h1, h2⟩
@@ -643,18 +647,18 @@ theorem block_exit {i b q : ℕ} {s : Stmt} (hnd : D.lay.n < done) (hb : b < D.l
         exact fun o ho hx ↦ ite_exitZ hP hI hnd ho hx
       · rw [blk_unique hP hb hI.nb h2 hn (h2 ▸ hq1) (h2 ▸ hq2)]
         exact fun o ho hx ↦ ite_exitN hP hI hnd ho hx
-    | match_ v arms => exact hmexit t v arms d' h1 h2
+    | match_ v arms => exact MF.exit i t v arms d' b h1 hb h2 (sa_lt_se rfl hq1 hq2)
     | _ => simp [armsOf] at h2
 
 /-- **Past an `ite`**, the next position of its block is entered with the run at the join (the
 nonzero arm's end): from the `ite` itself when its arms are empty, else from its last arm position
-by `loIn`, whose branch record is the `ite`'s (a `match`'s would end elsewhere, `hmarm`). -/
+by `loIn`, whose branch record is the `ite`'s (a `match`'s would end elsewhere, `hqe`). -/
 theorem ite_resume {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt} {c : Ctx} {s' : Stmt}
     (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hg : D.Good st) (hsc : st.c = c)
     (hI : IteChk D st q z n lo) (hk : sKind (D.recAt q) = 1) (hn : D.Next cf.body q st.b c lo)
     (hat' : AtL (bodyCtx cf.body) 0 cf.body (q + size (.ite v z n)) s' c)
-    (hmarm : ∀ t v' arms d r, AtL (bodyCtx cf.body) 0 cf.body t (.match_ v' arms) d → (D.lay.blk r).br = t →
-      (D.lay.blk r).se ≤ t + size (.match_ v' arms)) :
+    (hqe : ∀ t v' arms d, AtL (bodyCtx cf.body) 0 cf.body t (.match_ v' arms) d →
+      sA (D.recAt t) = t + size (.match_ v' arms)) :
     rFr (D.recAt (q + size (.ite v z n))) = (D.lay.blk (D.armN q)).ce := by
   have hcq := at_in hat
   have hcq' := at_in hat'
@@ -692,7 +696,7 @@ theorem ite_resume {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt} {c : C
     · have := atL_disjoint hat2 hat ht2.1 h; omega
     · rfl
     · have := atL_disjoint hat hat2 hcq.1 h; omega
-  rcases hkind with ⟨hk1, hse, hlo⟩ | ⟨hk2, hse, -⟩
+  rcases hkind with ⟨hk1, hse, hlo⟩ | ⟨hk2, -, hsA, -⟩
   · cases s2 with
     | ite v2 z2 n2 =>
       have hI2 := ite_chk hs2.2.1
@@ -704,8 +708,7 @@ theorem ite_resume {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt} {c : C
     | _ => have := hs2.2.2.2; rw [hk1] at this; simp [LCert.kindOk] at this
   · cases s2 with
     | match_ v2 arms =>
-      have hle := hmarm t v2 arms c (rArm (D.recAt (q + size (.ite v z n)))) hat2 ht
-      obtain rfl := same ((D.lay.blk (rArm (D.recAt (q + size (.ite v z n))))).se - t) (by omega) (by omega)
+      obtain rfl := same (size (.match_ v2 arms)) (by rw [← hqe t v2 arms c hat2, hsA]) le_rfl
       rcases hk2 with hk2 | hk2 <;> rw [hk2] at hk <;> simp at hk
     | atom a => exact absurd (hs2.2.2.2.2.symm.trans hctl) (by decide)
     | _ => have := hs2.2.2.2; rcases hk2 with hk2 | hk2 <;> rw [hk2] at this <;> simp [LCert.kindOk] at this
@@ -1004,7 +1007,7 @@ theorem anc_of_par {p b : ℕ} (hb : b < D.lay.nb) (hb0 : b ≠ 0) (h : (D.lay.b
   exact ⟨by omega, lt_of_lt_of_le this.2.1 this.2.2.1⟩
 
 /-- **An arm block's run leaves by its exit** past its last atom. -/
-theorem blk_hend {i b : ℕ} {c : Ctx} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) (hb : b < D.lay.nb)
+theorem blk_hend {i b : ℕ} {c : Ctx} (hnd : D.lay.n < done) (MF : MatchFacts D cf.body) (hb : b < D.lay.nb)
     (hb0 : b ≠ 0) (hbc : (D.lay.blk b).ctx = c) :
     ∀ q a (st : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q (.atom a) c → q + 1 = c.e → D.Good st → st.c = c →
       D.StmtAt G C st q st.lo (.atom a) → D.Next cf.body q st.b c st.lo → st.lo ≤ D.lay.n →
@@ -1015,12 +1018,12 @@ theorem blk_hend {i b : ℕ} {c : Ctx} (hnd : D.lay.n < done) (MP : MatchPend D 
   have hlast := hs.2.2.1
   unfold LCert.lastOk at hlast
   rw [hc, ← hq, Layout.beq_t (rfl : q + 1 = q + 1), Bool.cond_true, hsb] at hlast
-  exact block_exit hP hnd hb hb0 (hbc ▸ hat) (fun t v arms d h1 h2 ↦ MP.exit t v arms d b h1 h2) _ hl hlast
+  exact block_exit hP hnd MF hb hb0 (hbc ▸ hat) _ hl hlast
 
 /-- **The run ahead past a statement** `s` at `q` other than a `ret`, from the offset `lo` the
 next position of its block is entered at (`hr`) and its block left from when it ends the block
 (`hx`): on in its block, or out of the block. -/
-theorem resume_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) {st : LCert.St} {q lo : ℕ}
+theorem resume_after {i : ℕ} (hnd : D.lay.n < done) (MF : MatchFacts D cf.body) {st : LCert.St} {q lo : ℕ}
     {s : Stmt} {rest : List Stmt} {c : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body q s c) (hns : ∀ vs, s ≠ .ret vs)
     (hg : D.Good st) (hsc : st.c = c) (hlo : lo ≤ D.lay.n)
     (hr : ∀ s', AtL (bodyCtx cf.body) 0 cf.body (q + size s) s' c → rFr (D.recAt (q + size s)) = lo)
@@ -1038,7 +1041,7 @@ theorem resume_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body 
     · obtain rfl := hcB hb
       rw [hb]
       exact seg_hend hP q' a st' hat' (hq'.trans (hseg hb)) hg' hc' hs' hn' hl'
-    · exact blk_hend hP hnd MP hg.blk hb (hg.ctx.trans hsc) q' a st' hat' (hq'.trans (harm hb)) hg' hc' hs' hn' hl'
+    · exact blk_hend hP hnd MF hg.blk hb (hg.ctx.trans hsc) q' a st' hat' (hq'.trans (harm hb)) hg' hc' hs' hn' hl'
   cases rest with
   | cons s' rest' =>
     have hat' := hrest.head
@@ -1076,11 +1079,11 @@ theorem resume_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body 
       · simp only [segEnd, him, ↓reduceIte] at hE
         obtain ⟨vs, h⟩ := last_is_ret hP hat hE
         exact absurd h (hns vs)
-    · exact block_exit hP hnd hg.blk hb (by rw [hg.ctx, hsc]; exact hat)
-        (fun t v arms d h1 h2 ↦ MP.exit t v arms d st.b h1 h2) _ hlo (hx (by rw [← harm hb]; simp [sizeL]))
+    · exact block_exit hP hnd MF hg.blk hb (by rw [hg.ctx, hsc]; exact hat) _ hlo
+        (hx (by rw [← harm hb]; simp [sizeL]))
 
 /-- **The run ahead past an `ite`**, from its join: on in its block, or out of the block. -/
-theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) {st : LCert.St} {q lo : ℕ} {v : V}
+theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MF : MatchFacts D cf.body) {st : LCert.St} {q lo : ℕ} {v : V}
     {z n rest : List Stmt} {c : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hg : D.Good st)
     (hsc : st.c = c) (hI : IteChk D st q z n lo) (hk : sKind (D.recAt q) = 1) (hn : D.Next cf.body q st.b c lo)
     (hrest : RestAt cf.body c (q + size (.ite v z n)) rest)
@@ -1091,8 +1094,8 @@ theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
     have := congrArg Ctx.e (ite_ctx hP hat hI).2
     simp only [Block.ctx] at this
     rw [this]; simp only [size]; omega
-  exact resume_after hP hnd MP hat (fun _ ↦ Stmt.noConfusion) hg hsc (blk_le_n hP hI.nb).2
-    (fun _ hat' ↦ ite_resume hP hat hg hsc hI hk hn hat' MP.arms) (fun h ↦ hI.last (by rw [hNse, h, hsc]))
+  exact resume_after hP hnd MF hat (fun _ ↦ Stmt.noConfusion) hg hsc (blk_le_n hP hI.nb).2
+    (fun _ hat' ↦ ite_resume hP hat hg hsc hI hk hn hat' MF.qe) (fun h ↦ hI.last (by rw [hNse, h, hsc]))
     hrest hseg harm
 
 /-- A dispatch's check: its block's exit from where it resumes, `lo`, an offset of the code. -/
@@ -1161,7 +1164,7 @@ theorem callIf_resume {st : LCert.St} {q y lo : ℕ} {v : V} {f : String} {args 
 
 /-- **The run ahead past a call or a conditional call** at `q`, from where it resumes, `lo`, the
 block's exit checked from there when it ends the block (`lastOk`): on in its block, or out of it. -/
-theorem call_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) {st : LCert.St} {q lo : ℕ}
+theorem call_after {i : ℕ} (hnd : D.lay.n < done) (MF : MatchFacts D cf.body) {st : LCert.St} {q lo : ℕ}
     {s : Stmt} {rest : List Stmt} {c : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body q s c) (hs1 : size s = 1)
     (hns : ∀ vs, s ≠ .ret vs) (hg : D.Good st) (hsc : st.c = c) (hlo : lo ≤ D.lay.n)
     (hn : D.Next cf.body q st.b c lo) (hlast : D.lastOk st q lo = true)
@@ -1169,7 +1172,7 @@ theorem call_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i)
     (hseg : st.b = 0 → q + size s + sizeL rest = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i)
     (harm : st.b ≠ 0 → q + size s + sizeL rest = c.e) :
     Ahead D (D.spots cf.body) i st.b (q + size s) rest lo := by
-  refine resume_after hP hnd MP hat hns hg hsc hlo (fun s' hat' ↦ ?_) (fun h ↦ ?_) hrest hseg harm
+  refine resume_after hP hnd MF hat hns hg hsc hlo (fun s' hat' ↦ ?_) (fun h ↦ ?_) hrest hseg harm
   · have hq := at_in hat'
     rw [hs1] at hat' hq ⊢
     exact enterOk_same hP hg.blk (hg.ctx.trans hsc) hq.1 hq.2 (hn s' c hat')
@@ -1179,7 +1182,7 @@ theorem call_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i)
 
 /-- **What an `ite`'s transfer needs beyond its check**, from the walk: `IteObl`, given that an arm
 holding a `ret` leaves nothing of the block after the anchor (`hclear`, `ite_clear`). -/
-theorem iteObl_of {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) {q : ℕ} {v : V}
+theorem iteObl_of {i : ℕ} (hnd : D.lay.n < done) (MF : MatchFacts D cf.body) {q : ℕ} {v : V}
     {z n rest : List Stmt} {c : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c)
     (hrest : RestAt cf.body c (q + size (.ite v z n)) rest)
     (hseg : sBlk (D.recAt q) = 0 →
@@ -1201,7 +1204,7 @@ theorem iteObl_of {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
     ite_aheadZ hP hat hI hnd,
     ite_aheadN hP hat hI hnd, ?_, ?_⟩
   · rw [hsz, ← hsb]
-    exact ite_after hP hnd MP hat hg hsc hI hk hn hrest (hsb ▸ hseg) (hsb ▸ harm)
+    exact ite_after hP hnd MF hat hg hsc hI hk hn hrest (hsb ▸ hseg) (hsb ▸ harm)
   -- the blocks of the arms' contexts: the arms, or empty ones sharing their parent and join
   intro b' hb' hmem
   have share : ∀ bk, bk < D.lay.nb → (D.lay.blk bk).ctx = (D.lay.blk b').ctx → (D.lay.blk bk).par = st.b →
@@ -1242,11 +1245,12 @@ theorem iteObl_of {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
   · rcases hmem with h | h <;> rw [h] at h1 <;> simp only at h1 <;> omega
   · rcases hmem with h | h <;> rw [h] at h2 <;> simp only [size] at h2 hend <;> omega
 
-/-- **An arm lands at or after its end**: its join, the `ite`'s nonzero arm's end (a `match`'s by
-`MatchPend.join`). -/
-theorem arm_join {i b q : ℕ} {s : Stmt} (MP : MatchPend D cf.body i) (hb : b < D.lay.nb) (hb0 : b ≠ 0)
-    (hat : AtL (bodyCtx cf.body) 0 cf.body q s (D.lay.blk b).ctx) : (D.lay.blk b).ce ≤ xJn (D.ext b) := by
+/-- **An arm's atoms rest before where it lands**: its deadline before its end, at most its join, the
+`ite`'s nonzero arm's end (a `match`'s by `MatchFacts.join`). -/
+theorem arm_join {b q : ℕ} {s : Stmt} (MF : MatchFacts D cf.body) (hb : b < D.lay.nb) (hb0 : b ≠ 0)
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q s (D.lay.blk b).ctx) : xDl (D.ext b) ≤ xJn (D.ext b) := by
   obtain ⟨hq1, hq2⟩ := at_in hat
+  have hdl : xDl (D.ext b) ≤ (D.lay.blk b).ce := Nat.ble_eq.mp (Layout.allBelow_iff.mp hP.ext b hb)
   rcases atL_arm hat with h | ⟨t, s', d', h1, h2⟩
   · exact absurd (blk_unique hP hb (Layout.nb_pos hP.lay) rfl (hP.root.2.trans h.symm) hq1 hq2) hb0
   · cases s' with
@@ -1257,9 +1261,12 @@ theorem arm_join {i b q : ℕ} {s : Stmt} (MP : MatchPend D cf.body i) (hb : b <
       have hN := blk_le_n hP hI.nb
       simp only [armsOf, List.mem_cons, List.not_mem_nil, or_false] at h2
       rcases h2 with h2 | h2
-      · rw [blk_unique hP hb hI.zb h2 hz (h2 ▸ hq1) (h2 ▸ hq2), hI.zjn, ← hI.ncs]; exact hN.1
+      · rw [blk_unique hP hb hI.zb h2 hz (h2 ▸ hq1) (h2 ▸ hq2), hI.zjn]
+        rw [blk_unique hP hb hI.zb h2 hz (h2 ▸ hq1) (h2 ▸ hq2), ← hI.ncs] at hdl
+        omega
       · rw [blk_unique hP hb hI.nb h2 hn (h2 ▸ hq1) (h2 ▸ hq2), hI.njn]
-    | match_ v arms => exact MP.join t v arms d' b h1 h2
+        rwa [blk_unique hP hb hI.nb h2 hn (h2 ▸ hq1) (h2 ▸ hq2)] at hdl
+    | match_ v arms => exact MF.join t v arms d' b h1 hb h2 (sa_lt_se rfl hq1 hq2)
     | _ => simp [armsOf] at h2
 
 end After
@@ -1282,10 +1289,12 @@ theorem mr_of_retL (hP : LocalPass D G f cf C) (hmm : MrUp D cf.body) :
     ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c0 : Ctx},
     AtL c p ss q s c0 → (∃ vs, s = .ret vs) →
     (∀ q' s' c', AtL c p ss q' s' c' → AtL (bodyCtx cf.body) 0 cf.body q' s' c') →
-    ∃ b < D.lay.nb, (D.lay.blk b).ctx = c ∧ xMr (D.ext b) = 1
+    ∃ b < D.lay.nb, (D.lay.blk b).ctx = c ∧ (D.lay.blk b).sa < (D.lay.blk b).se ∧ xMr (D.ext b) = 1
   | _, _, _, _, _, _, .head .., ⟨vs, rfl⟩, hE => by
-    obtain ⟨st, lo, hg, hsc, -, -, -, hs, -⟩ := hP.walks _ _ _ (hE _ _ _ (.head ..))
-    exact ⟨st.b, hg.blk, hg.ctx.trans hsc, ctlOk_ret_mr hs.2.1⟩
+    have hat := hE _ _ _ (.head ..)
+    obtain ⟨st, lo, hg, hsc, -, -, -, hs, -⟩ := hP.walks _ _ _ hat
+    exact ⟨st.b, hg.blk, hg.ctx.trans hsc, sa_lt_se (hg.ctx.trans hsc) (at_in hat).1 (at_in hat).2,
+      ctlOk_ret_mr hs.2.1⟩
   | _, _, _, _, _, _, .inside h, hr, hE =>
     mr_of_retS hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.inside h')) (hE _ _ _ (.head ..))
   | _, _, _, _, _, _, .tail h, hr, hE => mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.tail h'))
@@ -1294,30 +1303,34 @@ theorem mr_of_retS (hP : LocalPass D G f cf C) (hmm : MrUp D cf.body) :
     ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c0 d : Ctx},
     AtS p s q s' c0 → (∃ vs, s' = .ret vs) →
     (∀ q' s'' c', AtS p s q' s'' c' → AtL (bodyCtx cf.body) 0 cf.body q' s'' c') →
-    AtL (bodyCtx cf.body) 0 cf.body p s d → ∃ b < D.lay.nb, (D.lay.blk b).ctx = d ∧ xMr (D.ext b) = 1
+    AtL (bodyCtx cf.body) 0 cf.body p s d →
+      ∃ b < D.lay.nb, (D.lay.blk b).ctx = d ∧ (D.lay.blk b).sa < (D.lay.blk b).se ∧ xMr (D.ext b) = 1
   | p, .ite v z n, q, _, _, _, .zero h, hr, hE, hat => by
-    obtain ⟨bA, hbA, hcA, hmA⟩ := mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.zero h'))
+    obtain ⟨bA, hbA, hcA, -, hmA⟩ := mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.zero h'))
     obtain ⟨st, lo, hg, hsc, -, -, -, hs, -⟩ := hP.walks _ _ _ hat
     have hI := ite_chk hs.2.1
     have hq := atL_range h
     rw [blk_unique hP (q := q) hbA hI.zb hcA (ite_ctx hP hat hI).1 (by simp only; omega) (by simp only; omega)] at hmA
-    exact ⟨st.b, hg.blk, hg.ctx.trans hsc, (hI.mr (.inl hmA)).1⟩
+    exact ⟨st.b, hg.blk, hg.ctx.trans hsc, sa_lt_se (hg.ctx.trans hsc) (at_in hat).1 (at_in hat).2,
+      (hI.mr (.inl hmA)).1⟩
   | p, .ite v z n, q, _, _, _, .nonzero h, hr, hE, hat => by
-    obtain ⟨bA, hbA, hcA, hmA⟩ := mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.nonzero h'))
+    obtain ⟨bA, hbA, hcA, -, hmA⟩ := mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.nonzero h'))
     obtain ⟨st, lo, hg, hsc, -, -, -, hs, -⟩ := hP.walks _ _ _ hat
     have hI := ite_chk hs.2.1
     have hq := atL_range h
     rw [blk_unique hP (q := q) hbA hI.nb hcA (ite_ctx hP hat hI).2 (by simp only; omega) (by simp only; omega)] at hmA
-    exact ⟨st.b, hg.blk, hg.ctx.trans hsc, (hI.mr (.inr hmA)).1⟩
+    exact ⟨st.b, hg.blk, hg.ctx.trans hsc, sa_lt_se (hg.ctx.trans hsc) (at_in hat).1 (at_in hat).2,
+      (hI.mr (.inr hmA)).1⟩
   | _, .match_ v arms, _, _, _, _, .arm h, hr, hE, hat => by
-    obtain ⟨d', hd', bA, hbA, hcA, hmA⟩ := mr_of_retA hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.arm h'))
-    exact hmm _ v arms _ bA hat hbA (hcA ▸ hd') hmA
+    obtain ⟨d', hd', bA, hbA, hcA, hne, hmA⟩ := mr_of_retA hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.arm h'))
+    exact hmm _ v arms _ bA hat hbA (hcA ▸ hd') hne hmA
 
 theorem mr_of_retA (hP : LocalPass D G f cf C) (hmm : MrUp D cf.body) :
     ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c0 : Ctx},
     AtA t a bs q s c0 → (∃ vs, s = .ret vs) →
     (∀ q' s' c', AtA t a bs q' s' c' → AtL (bodyCtx cf.body) 0 cf.body q' s' c') →
-    ∃ d ∈ armCtxs t a bs, ∃ b < D.lay.nb, (D.lay.blk b).ctx = d ∧ xMr (D.ext b) = 1
+    ∃ d ∈ armCtxs t a bs, ∃ b < D.lay.nb, (D.lay.blk b).ctx = d ∧ (D.lay.blk b).sa < (D.lay.blk b).se ∧
+      xMr (D.ext b) = 1
   | _, _, _ :: _, _, _, _, .here h, hr, hE =>
     ⟨_, List.mem_cons_self, mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.here h'))⟩
   | _, _, _ :: _, _, _, _, .next h, hr, hE => by
@@ -1362,7 +1375,7 @@ theorem ite_clear (hmm : MrUp D cf.body) {i q : ℕ} {v : V} {z n : List Stmt} {
       (∀ q0 s0 c0, AtL (bodyCtx cf.body) 0 cf.body q0 s0 c0 → d.a ≤ q0 → q0 < d.e → AtL d d.a l q0 s0 c0) →
       RetIn (D.spots cf.body) d → xMr (D.ext b) = 1 := by
     intro b d l hb hcb hde hE hloc ⟨q0, vs, c0, h1, h2, h0⟩
-    obtain ⟨bA, hbA, hcA, hmA⟩ := mr_of_retL hP hmm (hloc _ _ _ h0 h1 h2) ⟨vs, rfl⟩ hE
+    obtain ⟨bA, hbA, hcA, -, hmA⟩ := mr_of_retL hP hmm (hloc _ _ _ h0 h1 h2) ⟨vs, rfl⟩ hE
     rwa [blk_unique hP hbA hb hcA hcb h1 h2] at hmA
   have loc : ∀ q0 s0 c0, AtL (bodyCtx cf.body) 0 cf.body q0 s0 c0 → q < q0 → q0 < q + size (.ite v z n) →
       AtS q (.ite v z n) q0 s0 c0 := by

@@ -43,7 +43,7 @@ theorem table_load {G : Glob} (hjt : JTHolds G L) {pc s base t e a : ℕ}
   exact congrArg some (Option.some.inj (h4.symm.trans this))
 
 /-- The position of arm `e` of the arms `bs` starting at `a`. -/
-def armPos (a : ℕ) (bs : List (List Stmt)) (e : ℕ) : ℕ := a + sizeA (bs.take e)
+@[expose] def armPos (a : ℕ) (bs : List (List Stmt)) (e : ℕ) : ℕ := a + sizeA (bs.take e)
 
 /-- **The arm the selector picks**: the run at arm `e`'s start, the selector `g^(j + e)`. -/
 theorem pick_of {σ : Val} {R : Ctx → ℕ → List Stmt → Prop} {t : ℕ} {x : V} :
@@ -98,13 +98,13 @@ variable {D : LCert} {code : List OffsetInstruction} {entry Kb : ℕ} {P : Spots
 /-! ## What a `match`'s arms' check says -/
 
 /-- Arm `k` of a branch from its first arm's block `a`: the block after arm `k - 1`'s subtree. -/
-noncomputable def LCert.armBlk (D : LCert) (a : ℕ) : ℕ → ℕ
+@[expose] noncomputable def LCert.armBlk (D : LCert) (a : ℕ) : ℕ → ℕ
   | 0 => a
   | k + 1 => D.armBlk (D.lay.blk a).hi k
 
 /-- Where the first `k` arms of a branch from block `a` at offset `o` end, contiguous: arm `k`'s
 start. -/
-noncomputable def LCert.armsEnd (D : LCert) (a o : ℕ) : ℕ → ℕ
+@[expose] noncomputable def LCert.armsEnd (D : LCert) (a o : ℕ) : ℕ → ℕ
   | 0 => o
   | k + 1 => D.armsEnd (D.lay.blk a).hi (D.lay.blk a).ce k
 
