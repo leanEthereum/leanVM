@@ -37,7 +37,7 @@ offset after it, `done` when its arms are chained, the block's next statement th
 `match` its last statement, the block's exit from it then; its arms (`armsOk`); and either its
 anchor, a `JUMP` on the block's path through the cell its table is read into by its bounded
 selector, the first arm right after it, or, chained (kind `7`), entered with the run nowhere, its
-first arm at its block's start. -/
+first arm at its block's start, after the start of the `match`'s block. -/
 structure MatchChk (D : LCert) (G : Glob) (C : Cert) (st : LCert.St) (q : ℕ) (v : V) (arms : List (List Stmt))
     (lo base o : ℕ) : Prop where
   res : lo = sB (D.recAt q)
@@ -60,7 +60,7 @@ structure MatchChk (D : LCert) (G : Glob) (C : Cert) (st : LCert.St) (q : ℕ) (
       D.nodeIs (sNode (D.recAt q) 1) (sAnchor (D.recAt q)) of 2 0 = true ∧
       Check.boundOk C.facts Bψ.2 (LCert.fxAt G C st.ci).mem Bψ.1 (LCert.bndAt C st q) (D.cellAt v) arms.length = true) ∨
     (sKind (D.recAt q) = 7 ∧ st.tl = q ∧ st.lo = done ∧ sD (D.recAt q) = D.cellAt v ∧ sCount (D.recAt q) = arms.length ∧
-      base = sBase (D.recAt q) ∧ o = (D.lay.blk (sArm0 (D.recAt q))).cs)
+      base = sBase (D.recAt q) ∧ o = (D.lay.blk (sArm0 (D.recAt q))).cs ∧ st.cs < o)
 
 theorem match_chk {st : LCert.St} {q lo : ℕ} {v : V} {arms : List (List Stmt)}
     (h : D.ctlOk G C st q (D.recAt q) (.match_ v arms) = some lo) : ∃ base o, MatchChk D G C st q v arms lo base o := by
@@ -87,8 +87,9 @@ theorem match_chk {st : LCert.St} {q lo : ℕ} {v : V} {arms : List (List Stmt)}
   · rw [Layout.beq_t h7, Bool.cond_true] at h
     obtain ⟨h, hlo⟩ := okThen_some h
     simp only [Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨⟨⟨⟨⟨⟨htl, hl0⟩, hqe⟩, hsD⟩, hcnt⟩, hj⟩, harms⟩ := h
-    exact ⟨_, _, hlo.symm, hqe, hnext, hjoin hj, ⟨_, harms⟩, .inr ⟨h7, htl, hl0, hsD, hcnt, rfl, rfl⟩⟩
+    obtain ⟨⟨⟨⟨⟨⟨⟨htl, hl0⟩, hqe⟩, hsD⟩, hcnt⟩, hj⟩, harms⟩, hcs⟩ := h
+    exact ⟨_, _, hlo.symm, hqe, hnext, hjoin hj, ⟨_, harms⟩,
+      .inr ⟨h7, htl, hl0, hsD, hcnt, rfl, rfl, Nat.blt_eq.mp hcs⟩⟩
   · rw [Layout.beq_f h7, Bool.cond_false] at h
     split at h
     · rename_i oc t of hjx

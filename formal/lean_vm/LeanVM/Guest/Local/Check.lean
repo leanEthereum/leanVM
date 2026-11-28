@@ -1104,10 +1104,11 @@ noncomputable def ctlOk (G : Check.Glob) (C : Check.Cert) (st : St) (q y : ℕ) 
       (bif Nat.beq qe st.c.e then D.exitAt (xXt (D.ext st.b)) J else true)
     bif Nat.beq (sKind y) 7 then
       -- chained: entered by the previous `match`'s arms' table jumps (`chainOk`), which set `tl`, the run
-      -- nowhere (`done`) as their join
+      -- nowhere (`done`) as their join; the block starts before its arms
       okThen (Nat.beq st.tl q && Nat.beq st.lo done && Nat.beq (sA y) qe && Nat.beq (sD y) (D.cellAt v) && Nat.beq (sCount y) arms.length &&
         joinOk &&
-        D.armsOk G C st q (sBase y) J last nx (sArm0 y) 0 (q + 1) (D.lay.blk (sArm0 y)).cs (sC y) arms) J
+        D.armsOk G C st q (sBase y) J last nx (sArm0 y) 0 (q + 1) (D.lay.blk (sArm0 y)).cs (sC y) arms &&
+        Nat.blt st.cs (D.lay.blk (sArm0 y)).cs) J
     else
     seqN (sAnchor y) fun x ↦
     match D.anchorJump x st.b with

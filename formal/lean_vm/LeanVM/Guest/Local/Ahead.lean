@@ -191,7 +191,7 @@ theorem ctlOk_chained_lo {G : Glob} {C : Cert} {st : LCert.St} {q y lo : ℕ} {v
   rw [Layout.beq_t h7, Bool.cond_true] at h
   obtain ⟨h, -⟩ := okThen_some h
   simp only [Bool.and_eq_true, Nat.beq_eq] at h
-  exact h.1.1.1.1.1.2
+  exact h.1.1.1.1.1.1.2
 
 /-- A `match` goes straight on to its anchor, from a run inside the code (a chained one is checked
 with the run nowhere). -/
