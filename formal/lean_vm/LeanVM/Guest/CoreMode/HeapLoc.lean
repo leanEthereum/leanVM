@@ -154,7 +154,8 @@ items in chunks, each its own declaration (`items_append`): one kernel check gro
 
 Kernel cost: about 3 µs per reduction step, so each test below is written with as few steps as it can: fields and
 lookups forced once with `natSeq`, counters built evaluated (`mkCn`), signature lists walked by cursors, recursors for
-the merge walk, the stream and the frames.
+the merge walk, the stream and the frames, and every kind's check and every statement's walk its own small definition
+(`dLoad`, …, `loadItem`, …, `facOne`, …): the kernel instantiates a definition's whole body at each use.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -343,81 +344,148 @@ def witItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
        Nat.beq (lane T.F (3 * r2 + 1)) rhi && live (lane T.F (3 * r2 + 2)) p && inRun c rb rS rlo (Nat.add fa 1))
      (runItem T x k p r2 c rb rS rlo rhi)))))
 
-/-- Kinds 7 to 17: reads, rows defined, joins. -/
+/-! Each kind's check its own definition: the kernel instantiates a definition's whole body at each use. -/
+
+set_option linter.unusedVariables false in
+/-- Kind 7. -/
+def dLoad (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  natSeq (fld x 85 1048576) fun r4 =>
+    natSeq (fld x 297 16) (fun lv =>
+      cond (Nat.beq lv 1) (Nat.blt r3 4294967296 && Nat.beq c r3) (Nat.beq lv 2 || ptrIs T p r1 r2 r3 c)) &&
+    (Nat.beq r4 1048575 || (Nat.blt r4 T.nW && Nat.beq (lane T.W (2 * r4)) c && Nat.beq (lane T.W (2 * r4 + 1)) X))
+
+set_option linter.unusedVariables false in
+/-- Kind 8. -/
+def dMul (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  natSeq (fld x 85 1048576) fun r4 =>
+    natSeq (lane T.E (3 * r1 + 1)) fun d => natSeq (lane T.E (3 * r2 + 1)) fun a => natSeq (lane T.E (3 * r3 + 1)) fun b =>
+    Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1 + 2)) X && Nat.beq (lane T.E (3 * r1)) (Nat.mod c 2097152) &&
+      isE T r2 p (Nat.mod (Nat.div c 2097152) 2097152) && isE T r3 p (Nat.div c 4398046511104) &&
+      isM T r4 d a b 1 && Nat.beq (Nat.mod d 4294967296) (Nat.add (Nat.mod a 4294967296) (Nat.mod b 4294967296))
+
+set_option linter.unusedVariables false in
+/-- Kind 9. -/
+def dCopy (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1 + 2)) X && Nat.beq (lane T.E (3 * r1)) (Nat.mod c 2097152) &&
+    isE T r2 p (Nat.div c 2097152) && Nat.beq (lane T.E (3 * r1 + 1)) (lane T.E (3 * r2 + 1))
+
+set_option linter.unusedVariables false in
+/-- Kind 10. -/
+def dConst (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1 + 2)) X && Nat.blt c 4294967296 &&
+    Nat.beq (lane T.E (3 * r1 + 1)) c && Nat.beq (lane T.E (3 * r1)) (fld x 169 18446744073709551616)
+
+set_option linter.unusedVariables false in
+/-- Kind 11. -/
+def dFact (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  natSeq (lane T.F (3 * r1)) fun fa => natSeq (lane T.F (3 * r1 + 1)) fun fb =>
+    natSeq (fld x 169 18446744073709551616) fun J =>
+     Nat.blt r1 T.nF && Nat.beq (lane T.F (3 * r1 + 2)) X &&
+     cond (Nat.beq (fld x 297 16) 2) (pathFact T p r3 c J (fld x 301 16) fa fb)
+       (side T p r3 c fa && side T p (fld x 85 1048576) J fb)
+
+set_option linter.unusedVariables false in
+/-- Kind 13. -/
+def dBase (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  Nat.blt r1 T.nE && isBase T (lane T.E (3 * r1 + 1)) (lane T.E (3 * r1)) 0 &&
+    Nat.beq (lane T.E (3 * r1 + 2)) FULL
+
+set_option linter.unusedVariables false in
+/-- Kind 14. -/
+def dDiv (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  natSeq (lane T.E (3 * r3 + 1)) fun b =>
+    Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1 + 2)) X && Nat.beq (lane T.E (3 * r1)) (Nat.mod c 2097152) &&
+    isE T r2 p (Nat.mod (Nat.div c 2097152) 2097152) && isE T r3 p (Nat.div c 4398046511104) &&
+    Nat.blt b 4294967296 && plus (lane T.E (3 * r1 + 1)) b (lane T.E (3 * r2 + 1))
+
+set_option linter.unusedVariables false in
+/-- Kind 15. -/
+def dHint (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  Nat.blt r1 T.nR && ptrIs T p r2 c r3 (lane T.R (5 * r1)) && Nat.beq (lane T.R (5 * r1 + 1)) 1 &&
+    Nat.beq (lane T.R (5 * r1 + 2)) 0 && natSeq (fld x 169 18446744073709551616) (fun J =>
+    Nat.blt J 4294967296 && Nat.beq (lane T.R (5 * r1 + 3)) J) && Nat.beq (lane T.R (5 * r1 + 4)) X
+
+set_option linter.unusedVariables false in
+/-- Kind 19. -/
+def dRun (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  natSeq (fld x 305 18446744073709551616) fun Y => natSeq (fld x 85 1048576) fun r4 =>
+    (Nat.beq (Nat.mod (fld x 301 16) 2) 1 || ptrIs T p r1 (Nat.mod Y 2097152) r4 c) && side T p r2 (Nat.mod (Nat.div Y 2097152) 2097152) (fld x 169 18446744073709551616) &&
+      side T p r3 (Nat.div Y 4398046511104) X
+
+set_option linter.unusedVariables false in
+/-- Kinds 20 and 22. -/
+def dRet (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  natSeq (fld x 305 18446744073709551616) fun Y =>
+    natSeq (fld x 297 16) (fun lv =>
+      cond (Nat.beq lv 1) (Nat.blt r3 4294967296 && Nat.beq c r3) (Nat.beq lv 2 || ptrIs T p r2 Y r3 c)) &&
+    Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1)) (fld x 169 18446744073709551616) && Nat.beq (lane T.E (3 * r1 + 1)) c &&
+    cond (Nat.beq (Nat.mod x 32) 20) (Nat.beq (lane T.E (3 * r1 + 2)) X) (live (lane T.E (3 * r1 + 2)) p)
+
+set_option linter.unusedVariables false in
+/-- Kind 21. -/
+def dRdef (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  Nat.blt r1 T.nR && Nat.beq (lane T.R (5 * r1)) c && Nat.beq (lane T.R (5 * r1 + 1)) r3 &&
+    Nat.beq (lane T.R (5 * r1 + 2)) (fld x 169 18446744073709551616) && Nat.beq (lane T.R (5 * r1 + 3)) X &&
+    Nat.beq (lane T.R (5 * r1 + 4)) (fld x 305 18446744073709551616)
+
+set_option linter.unusedVariables false in
+/-- Kind 23. -/
+def dFac (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  natSeq (fld x 169 18446744073709551616) fun J => natSeq (lane T.E (3 * r1 + 1)) fun w =>
+    natSeq (fld x 369 1048576) fun e =>
+    natSeq (Nat.add (Nat.mod J 4294967296) (Nat.mul e (Nat.add (Nat.mod w 4294967296) X))) fun o =>
+    isE T r1 p (fld x 305 18446744073709551616) && isM T r2 c J w e && Nat.blt o 4294967296 &&
+      Nat.beq (Nat.mod c 4294967296) o
+
+set_option linter.unusedVariables false in
+/-- Kind 24. -/
+def dAdd (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  Nat.blt r1 T.nA && Nat.beq (lane T.A (2 * r1)) c && Nat.beq (lane T.A (2 * r1 + 1)) X
+
+set_option linter.unusedVariables false in
+/-- Kind 25. -/
+def dSum (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  Nat.blt r1 T.nA && Nat.beq (lane T.A (2 * r1)) c && live (lane T.A (2 * r1 + 1)) p &&
+    isE T r2 p (Nat.mod (Nat.div c 2097152) 2097152) &&
+    Nat.beq (lane T.E (3 * r2 + 1)) (fld x 169 18446744073709551616) &&
+    isE T r3 p (Nat.div c 4398046511104) && Nat.beq (lane T.E (3 * r3 + 1)) X
+
+set_option linter.unusedVariables false in
+/-- Kind 16. -/
+def dJoin (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  cond (Nat.beq (fld x 297 16) 0) (Nat.blt r1 T.nW && Nat.beq (lane T.W (2 * r1 + 1)) X)
+    (Nat.blt r1 T.nR && Nat.beq (lane T.R (5 * r1 + 4)) X)
+
+set_option linter.unusedVariables false in
+/-- Kind 17. -/
+def dSrc (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  cond (Nat.beq (fld x 297 16) 0)
+    (Nat.blt r1 T.nW && Nat.blt r2 T.nW && Nat.beq (lane T.W (2 * r2)) (lane T.W (2 * r1)) &&
+      Nat.beq (Nat.div (lane T.W (2 * r2 + 1)) 1048576) c)
+    (Nat.blt r1 T.nR && Nat.blt r2 T.nR && Nat.beq (lane T.R (5 * r2)) (lane T.R (5 * r1)) &&
+      Nat.beq (lane T.R (5 * r2 + 1)) (lane T.R (5 * r1 + 1)) && Nat.beq (lane T.R (5 * r2 + 2)) (lane T.R (5 * r1 + 2)) &&
+      Nat.beq (lane T.R (5 * r2 + 3)) (lane T.R (5 * r1 + 3)) && Nat.beq (Nat.div (lane T.R (5 * r2 + 4)) 1048576) c)
+
+/-- Kinds 7 to 25: reads, rows defined, joins. -/
 def defItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
   natSeq (fld x 45 1048576) fun r2 => natSeq (fld x 65 1048576) fun r3 =>
   natSeq (fld x 233 18446744073709551616) fun X =>
-  cond (Nat.beq k 7)
-    (natSeq (fld x 85 1048576) fun r4 =>
-      natSeq (fld x 297 16) (fun lv =>
-        cond (Nat.beq lv 1) (Nat.blt r3 4294967296 && Nat.beq c r3) (Nat.beq lv 2 || ptrIs T p r1 r2 r3 c)) &&
-      (Nat.beq r4 1048575 || (Nat.blt r4 T.nW && Nat.beq (lane T.W (2 * r4)) c && Nat.beq (lane T.W (2 * r4 + 1)) X)))
-  (cond (Nat.beq k 8)
-    (natSeq (fld x 85 1048576) fun r4 =>
-      natSeq (lane T.E (3 * r1 + 1)) fun d => natSeq (lane T.E (3 * r2 + 1)) fun a => natSeq (lane T.E (3 * r3 + 1)) fun b =>
-      Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1 + 2)) X && Nat.beq (lane T.E (3 * r1)) (Nat.mod c 2097152) &&
-        isE T r2 p (Nat.mod (Nat.div c 2097152) 2097152) && isE T r3 p (Nat.div c 4398046511104) &&
-        isM T r4 d a b 1 && Nat.beq (Nat.mod d 4294967296) (Nat.add (Nat.mod a 4294967296) (Nat.mod b 4294967296)))
-  (cond (Nat.beq k 9)
-    (Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1 + 2)) X && Nat.beq (lane T.E (3 * r1)) (Nat.mod c 2097152) &&
-      isE T r2 p (Nat.div c 2097152) && Nat.beq (lane T.E (3 * r1 + 1)) (lane T.E (3 * r2 + 1)))
-  (cond (Nat.beq k 10)
-    (Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1 + 2)) X && Nat.blt c 4294967296 &&
-      Nat.beq (lane T.E (3 * r1 + 1)) c && Nat.beq (lane T.E (3 * r1)) (fld x 169 18446744073709551616))
-  (cond (Nat.beq k 11)
-    (natSeq (lane T.F (3 * r1)) fun fa => natSeq (lane T.F (3 * r1 + 1)) fun fb =>
-     natSeq (fld x 169 18446744073709551616) fun J =>
-      Nat.blt r1 T.nF && Nat.beq (lane T.F (3 * r1 + 2)) X &&
-      cond (Nat.beq (fld x 297 16) 2) (pathFact T p r3 c J (fld x 301 16) fa fb)
-        (side T p r3 c fa && side T p (fld x 85 1048576) J fb))
-  (cond (Nat.beq k 13) (Nat.blt r1 T.nE && isBase T (lane T.E (3 * r1 + 1)) (lane T.E (3 * r1)) 0 &&
-    Nat.beq (lane T.E (3 * r1 + 2)) FULL)
-  (cond (Nat.beq k 14)
-    (natSeq (lane T.E (3 * r3 + 1)) fun b =>
-      Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1 + 2)) X && Nat.beq (lane T.E (3 * r1)) (Nat.mod c 2097152) &&
-      isE T r2 p (Nat.mod (Nat.div c 2097152) 2097152) && isE T r3 p (Nat.div c 4398046511104) &&
-      Nat.blt b 4294967296 && plus (lane T.E (3 * r1 + 1)) b (lane T.E (3 * r2 + 1)))
-  (cond (Nat.beq k 15)
-    (Nat.blt r1 T.nR && ptrIs T p r2 c r3 (lane T.R (5 * r1)) && Nat.beq (lane T.R (5 * r1 + 1)) 1 &&
-      Nat.beq (lane T.R (5 * r1 + 2)) 0 && natSeq (fld x 169 18446744073709551616) (fun J =>
-      Nat.blt J 4294967296 && Nat.beq (lane T.R (5 * r1 + 3)) J) && Nat.beq (lane T.R (5 * r1 + 4)) X)
-  (cond (Nat.beq k 19)
-    (natSeq (fld x 305 18446744073709551616) fun Y => natSeq (fld x 85 1048576) fun r4 =>
-      (Nat.beq (Nat.mod (fld x 301 16) 2) 1 || ptrIs T p r1 (Nat.mod Y 2097152) r4 c) && side T p r2 (Nat.mod (Nat.div Y 2097152) 2097152) (fld x 169 18446744073709551616) &&
-        side T p r3 (Nat.div Y 4398046511104) X)
-  (cond (Nat.beq k 20 || Nat.beq k 22)
-    (natSeq (fld x 305 18446744073709551616) fun Y =>
-      natSeq (fld x 297 16) (fun lv =>
-        cond (Nat.beq lv 1) (Nat.blt r3 4294967296 && Nat.beq c r3) (Nat.beq lv 2 || ptrIs T p r2 Y r3 c)) &&
-      Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1)) (fld x 169 18446744073709551616) && Nat.beq (lane T.E (3 * r1 + 1)) c &&
-      cond (Nat.beq k 20) (Nat.beq (lane T.E (3 * r1 + 2)) X) (live (lane T.E (3 * r1 + 2)) p))
-  (cond (Nat.beq k 21)
-    (Nat.blt r1 T.nR && Nat.beq (lane T.R (5 * r1)) c && Nat.beq (lane T.R (5 * r1 + 1)) r3 &&
-      Nat.beq (lane T.R (5 * r1 + 2)) (fld x 169 18446744073709551616) && Nat.beq (lane T.R (5 * r1 + 3)) X &&
-      Nat.beq (lane T.R (5 * r1 + 4)) (fld x 305 18446744073709551616))
-  (cond (Nat.beq k 23)
-    (natSeq (fld x 169 18446744073709551616) fun J => natSeq (lane T.E (3 * r1 + 1)) fun w =>
-      natSeq (fld x 369 1048576) fun e =>
-      natSeq (Nat.add (Nat.mod J 4294967296) (Nat.mul e (Nat.add (Nat.mod w 4294967296) X))) fun o =>
-      isE T r1 p (fld x 305 18446744073709551616) && isM T r2 c J w e && Nat.blt o 4294967296 &&
-        Nat.beq (Nat.mod c 4294967296) o)
-  (cond (Nat.beq k 24)
-    (Nat.blt r1 T.nA && Nat.beq (lane T.A (2 * r1)) c && Nat.beq (lane T.A (2 * r1 + 1)) X)
-  (cond (Nat.beq k 25)
-    (Nat.blt r1 T.nA && Nat.beq (lane T.A (2 * r1)) c && live (lane T.A (2 * r1 + 1)) p &&
-      isE T r2 p (Nat.mod (Nat.div c 2097152) 2097152) &&
-      Nat.beq (lane T.E (3 * r2 + 1)) (fld x 169 18446744073709551616) &&
-      isE T r3 p (Nat.div c 4398046511104) && Nat.beq (lane T.E (3 * r3 + 1)) X)
-  (cond (Nat.beq k 16)
-    (cond (Nat.beq (fld x 297 16) 0) (Nat.blt r1 T.nW && Nat.beq (lane T.W (2 * r1 + 1)) X)
-      (Nat.blt r1 T.nR && Nat.beq (lane T.R (5 * r1 + 4)) X))
-  (Nat.beq k 17 &&
-    cond (Nat.beq (fld x 297 16) 0)
-      (Nat.blt r1 T.nW && Nat.blt r2 T.nW && Nat.beq (lane T.W (2 * r2)) (lane T.W (2 * r1)) &&
-        Nat.beq (Nat.div (lane T.W (2 * r2 + 1)) 1048576) c)
-      (Nat.blt r1 T.nR && Nat.blt r2 T.nR && Nat.beq (lane T.R (5 * r2)) (lane T.R (5 * r1)) &&
-        Nat.beq (lane T.R (5 * r2 + 1)) (lane T.R (5 * r1 + 1)) && Nat.beq (lane T.R (5 * r2 + 2)) (lane T.R (5 * r1 + 2)) &&
-        Nat.beq (lane T.R (5 * r2 + 3)) (lane T.R (5 * r1 + 3)) && Nat.beq (Nat.div (lane T.R (5 * r2 + 4)) 1048576) c))))))))))))))))
+  cond (Nat.beq k 7) (dLoad T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 8) (dMul T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 9) (dCopy T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 10) (dConst T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 11) (dFact T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 13) (dBase T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 14) (dDiv T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 15) (dHint T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 19) (dRun T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 20 || Nat.beq k 22) (dRet T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 21) (dRdef T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 23) (dFac T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 24) (dAdd T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 25) (dSum T x p r1 c r2 r3 X)
+  (cond (Nat.beq k 16) (dJoin T x p r1 c r2 r3 X)
+  (Nat.beq k 17 && dSrc T x p r1 c r2 r3 X)))))))))))))))
 
 /-- **One item**, against the tables. -/
 def item (T : Tabs) (x : ℕ) : Bool :=
@@ -845,55 +913,83 @@ def loopRetItem (cn : Cn) (cu : Cur) (x k : ℕ) (m ip : ℕ) (ei : CIdx) : Opti
             (fld x 65 1048576) cc (.wit cc)).map fun e => (cn, ⟨[], ra, [], 0, [], 0, [], 0⟩, e)) none)
     | [] => none
 
+/-- A `load d ptr off`'s item (kind 7, `lv = 0`): a read (`J = 1`, a witness next) or not (`readWitT` none), its `W`
+row the next or none. -/
+def loadItem (g : G) (q : ℕ) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (d ptr : V) (off : ℕ) :
+    Option (Cn × Cur × Ex) :=
+  natSeq (fld x 85 1048576) fun r4 => natSeq (fld x 169 18446744073709551616) fun J =>
+  cond (Nat.beq k 7 && Nat.beq cn.k 0 && Nat.beq (fld x 297 16) 0 && vIs ptr (fld x 45 1048576) &&
+      Nat.beq (fld x 65 1048576) off && (Nat.beq J 1 || (Nat.beq J 0 && (readWitT g.rd d ptr off).isNone)))
+    (cond (Nat.beq r4 1048575) (some (cn.k1, cu, cond (Nat.beq J 1) (.wit (fld x 105 18446744073709551616)) .none))
+      (cond (Nat.beq r4 cn.nW && Nat.beq (fld x 233 18446744073709551616) (defSc q c))
+        (some (mkCn (cn.nW + 1) cn.nR cn.nF cn.nE cn.nA (cn.k + 1) cn.s, cu,
+          cond (Nat.beq J 1) (.wit (fld x 105 18446744073709551616)) .none)) none))
+    none
+
+/-- A `log2Ceil` of heap bits' next read item (kind 7, `lv = 0`, a witness next). -/
+def bitItem (cn : Cn) (cu : Cur) (x k : ℕ) (ptr : V) (off len nbits : ℕ) : Option (Cn × Cur × Ex) :=
+  cond (Nat.beq k 7 && Nat.blt cn.k (min nbits len) && Nat.beq (fld x 297 16) 0 && vIs ptr (fld x 45 1048576) &&
+      Nat.beq (fld x 65 1048576) (off + cn.k) && Nat.beq (fld x 169 18446744073709551616) 1 &&
+      Nat.beq (fld x 85 1048576) 1048575)
+    (some (cn.k1, cu, .wit (fld x 105 18446744073709551616))) none
+
+/-- A `mul d a b`'s item: a product (kind 8) or a quotient (kind 14), the next `E` row. -/
+def mulItem (q : ℕ) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (d a b : V) : Option (Cn × Cur × Ex) :=
+  natSeq (fld x 105 18446744073709551616) fun cc =>
+  cond (Nat.beq (fld x 25 1048576) cn.nE && Nat.beq (fld x 233 18446744073709551616) (defSc q c) &&
+      ((Nat.beq k 8 && pk3V d a b cc) || (Nat.beq k 14 && (pk3V a d b cc || pk3V b d a cc))))
+    (some (cn.e1, cu, .none)) none
+
+/-- A `copy` or `assertEq` of `a` and `b`'s item (kind 9), either way, the next `E` row. -/
+def copyItem (q : ℕ) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (a b : V) : Option (Cn × Cur × Ex) :=
+  natSeq (fld x 105 18446744073709551616) fun cc =>
+  cond (Nat.beq k 9 && Nat.beq (fld x 25 1048576) cn.nE && Nat.beq (fld x 233 18446744073709551616) (defSc q c) &&
+      (pk2V a b cc || pk2V b a cc))
+    (some (cn.e1, cu, .none)) none
+
+/-- A `const d e`'s item (kind 10), the next `E` row. -/
+def constItem (g : G) (q : ℕ) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (d : V) (e : LeanVM.Parameters.E) :
+    Option (Cn × Cur × Ex) :=
+  cond (Nat.beq k 10 && Nat.beq (fld x 25 1048576) cn.nE && Nat.beq (fld x 233 18446744073709551616) (defSc q c) &&
+      vIs d (fld x 169 18446744073709551616) && (match powOf g.pows e with
+      | some n => Nat.beq n (fld x 105 18446744073709551616)
+      | none => false))
+    (some (cn.e1, cu, .none)) none
+
+/-- An `add d a b`'s item (kind 24), at most one, the next `A` row. -/
+def addItem (q : ℕ) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (d a b : V) : Option (Cn × Cur × Ex) :=
+  cond (Nat.beq k 24 && Nat.beq cn.k 0 && Nat.beq (fld x 25 1048576) cn.nA &&
+      Nat.beq (fld x 233 18446744073709551616) (defSc q c) && pk3V d a b (fld x 105 18446744073709551616))
+    (some (mkCn cn.nW cn.nR cn.nF cn.nE (cn.nA + 1) 1 cn.s, cu, .none)) none
+
+/-- A heap hint's item (kind 15), the next `R` row. -/
+def hintItem (q : ℕ) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (h : Hint) : Option (Cn × Cur × Ex) :=
+  match hintHeap h with
+  | some (ptr, off, len) =>
+    cond (Nat.beq k 15 && Nat.beq (fld x 25 1048576) cn.nR && Nat.beq (fld x 233 18446744073709551616) (defSc q c) &&
+        vIs ptr (fld x 105 18446744073709551616) && Nat.beq (fld x 65 1048576) off &&
+        Nat.beq (fld x 169 18446744073709551616) len)
+      (some (cn.r1, cu, .none)) none
+  | none => none
+
 /-- **The statement's items** (kinds 7, 8, 9, 10, 14, 15, 24, and a call's, a conditional call's, a return's): their
-fields against the statement `s` at `q`, the row it defines the next one. -/
+fields against the statement `s` at `q`, the row it defines the next one. Each case its own definition: the kernel
+instantiates a definition's whole body at each use. -/
 def stmtItem (g : G) (q : ℕ) (s : Stmt) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) : Option (Cn × Cur × Ex) :=
-  natSeq (fld x 25 1048576) fun r1 => natSeq (fld x 45 1048576) fun r2 => natSeq (fld x 65 1048576) fun r3 =>
-  natSeq (fld x 105 18446744073709551616) fun cc => natSeq (fld x 169 18446744073709551616) fun J =>
-  natSeq (fld x 233 18446744073709551616) fun X =>
   match s with
-  | .atom (.load d ptr off) =>
-    natSeq (fld x 85 1048576) fun r4 =>
-    cond (Nat.beq k 7 && Nat.beq cn.k 0 && Nat.beq (fld x 297 16) 0 && vIs ptr r2 && Nat.beq r3 off &&
-        (Nat.beq J 1 || (Nat.beq J 0 && (readWitT g.rd d ptr off).isNone)))
-      (cond (Nat.beq r4 1048575) (some (cn.k1, cu, cond (Nat.beq J 1) (.wit cc) .none))
-        (cond (Nat.beq r4 cn.nW && Nat.beq X (defSc q c))
-          (some (mkCn (cn.nW + 1) cn.nR cn.nF cn.nE cn.nA (cn.k + 1) cn.s, cu, cond (Nat.beq J 1) (.wit cc) .none)) none))
-      none
-  | .atom (.hint (.log2Ceil (.heap ptr off len) nbits _ _)) =>
-    cond (Nat.beq k 7 && Nat.blt cn.k (min nbits len) && Nat.beq (fld x 297 16) 0 && vIs ptr r2 &&
-        Nat.beq r3 (off + cn.k) && Nat.beq J 1 && Nat.beq (fld x 85 1048576) 1048575)
-      (some (cn.k1, cu, .wit cc)) none
-  | .atom (.mul d a b) =>
-    cond (Nat.beq r1 cn.nE && Nat.beq X (defSc q c) &&
-        ((Nat.beq k 8 && pk3V d a b cc) || (Nat.beq k 14 && (pk3V a d b cc || pk3V b d a cc))))
-      (some (cn.e1, cu, .none)) none
-  | .atom (.copy d s0) =>
-    cond (Nat.beq k 9 && Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && (pk2V d s0 cc || pk2V s0 d cc))
-      (some (cn.e1, cu, .none)) none
-  | .atom (.assertEq a b) =>
-    cond (Nat.beq k 9 && Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && (pk2V a b cc || pk2V b a cc))
-      (some (cn.e1, cu, .none)) none
-  | .atom (.const d e) =>
-    cond (Nat.beq k 10 && Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && vIs d J && (match powOf g.pows e with
-        | some n => Nat.beq n cc
-        | none => false))
-      (some (cn.e1, cu, .none)) none
-  | .atom (.add d a b) =>
-    cond (Nat.beq k 24 && Nat.beq cn.k 0 && Nat.beq r1 cn.nA && Nat.beq X (defSc q c) && pk3V d a b cc)
-      (some (mkCn cn.nW cn.nR cn.nF cn.nE (cn.nA + 1) 1 cn.s, cu, .none)) none
+  | .atom (.load d ptr off) => loadItem g q c cn cu x k d ptr off
+  | .atom (.hint (.log2Ceil (.heap ptr off len) nbits _ _)) => bitItem cn cu x k ptr off len nbits
+  | .atom (.mul d a b) => mulItem q c cn cu x k d a b
+  | .atom (.copy d s0) => copyItem q c cn cu x k d s0
+  | .atom (.assertEq a b) => copyItem q c cn cu x k a b
+  | .atom (.const d e) => constItem g q c cn cu x k d e
+  | .atom (.add d a b) => addItem q c cn cu x k d a b
   | .call f args rets => callItem q c cn cu x k args rets (g.sigOf f).retM
   | .callIf cv _ args => callIfItem cn cu x k cv args
   | .ret vs => match g.lp with
     | some (ip, ei) => loopRetItem cn cu x k g.m ip ei
     | none => retItem cn cu x k g.m vs
-  | .atom (.hint h) =>
-    match hintHeap h with
-    | some (ptr, off, len) =>
-      cond (Nat.beq k 15 && Nat.beq r1 cn.nR && Nat.beq X (defSc q c) && vIs ptr cc && Nat.beq r3 off &&
-          Nat.beq J len)
-        (some (cn.r1, cu, .none)) none
-    | none => none
+  | .atom (.hint h) => hintItem q c cn cu x k h
   | _ => none
 
 /-- **A fact's justification** (kind 11, `lv`): a termination fact, a residual `lt` on the path, an arm of the path. -/
@@ -913,6 +1009,54 @@ def factJ (g : G) (path : List CCond) (x : ℕ) : Bool :=
     | none => false)
     (Nat.beq lv 2 && path.any (CCond.beq (.arm cc J))))
 
+/-- An item expected to define a guarantee run's row (kind 21), the run `(c0, S, lo, hi)`. -/
+def rdefOne (q : ℕ) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x k c0 S lo hi : ℕ) : Option (Cn × Cur × Ex) :=
+  cond (Nat.beq k 21 && Nat.beq (fld x 25 1048576) cn.nR && Nat.beq (fld x 105 18446744073709551616) c0 &&
+      Nat.beq (fld x 65 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
+      Nat.beq (fld x 233 18446744073709551616) hi && Nat.beq (fld x 305 18446744073709551616) (defSc q c))
+    (some (cn.r1, cu, .none)) none
+
+/-- An item expected to be the next factor `(v, o, e)` of a product (kind 23), from `acc`, the rest `l'`, to `fin`. -/
+def facOne (cn : Cn) (cu : Cur) (x k v o e acc fin : ℕ) (l' : List (ℕ × ℕ × ℕ)) (nx : Ex) : Option (Cn × Cur × Ex) :=
+  cond (Nat.beq k 23 && Nat.beq (fld x 305 18446744073709551616) v && Nat.beq (fld x 233 18446744073709551616) o &&
+      Nat.beq (fld x 369 1048576) e && Nat.beq (fld x 169 18446744073709551616) acc)
+    (match l' with
+    | [] => cond (Nat.beq (fld x 105 18446744073709551616) fin) (some (cn, cu, nx)) none
+    | _ :: _ => natSeq (fld x 105 18446744073709551616) fun a => some (cn, cu, .fac l' a fin nx)) none
+
+/-- An item expected to be a join's next source (kind 17). -/
+def srcOne (cn : Cn) (cu : Cur) (x k r lv : ℕ) (arms : List (ℕ × ℕ × Bool)) : Option (Cn × Cur × Ex) :=
+  match ftArms arms with
+  | (a, e, _) :: l => cond (Nat.beq k 17 && Nat.beq (fld x 25 1048576) r && Nat.beq (fld x 297 16) lv &&
+        Nat.beq (fld x 105 18446744073709551616) (e + a * 1048576)) (some (cn, cu, srcEx r lv l)) none
+  | [] => none
+
+/-- A join's row (kind 16) of the branch at `J` popped here. -/
+def joinOne (pp : List Fr) (cn : Cn) (cu : Cur) (x r1 : ℕ) : Option (Cn × Cur × Ex) :=
+  match frAt (fld x 169 18446744073709551616) pp with
+  | some f =>
+    natSeq (fld x 297 16) fun lv =>
+    cond (!f.emp && f.rest.isEmpty &&
+        Nat.beq (fld x 233 18446744073709551616) (f.fe + f.pe * 1048576 + f.pa * 1099511627776))
+      (cond (Nat.beq lv 0) (cond (Nat.beq r1 cn.nW) (some (cn.w1, cu, srcEx r1 0 f.arms)) none)
+        (cond (Nat.beq lv 1 && Nat.beq r1 cn.nR) (some (cn.r1, cu, srcEx r1 1 f.arms)) none))
+      none
+  | none => none
+
+/-- An item where nothing is expected: a fact (kind 11), a base row (13), a join (16), or the statement's. -/
+def freeOne (g : G) (q : ℕ) (s : Option Stmt) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (x k : ℕ) :
+    Option (Cn × Cur × Ex) :=
+  cond (Nat.beq k 11)
+    (cond (Nat.beq (fld x 25 1048576) cn.nF && Nat.beq (fld x 233 18446744073709551616) (factSc q c) &&
+        factJ g (pathOf fs) x)
+      (some (cn.f1, cu, .none)) none)
+  (cond (Nat.beq k 13)
+    (cond (Nat.beq (fld x 25 1048576) cn.nE) (some (cn.e1, cu, .none)) none)
+  (cond (Nat.beq k 16) (joinOne pp cn cu x (fld x 25 1048576))
+  (match s with
+  | some s => stmtItem g q s c cn cu x k
+  | none => none)))
+
 /-- **One item at `q`**, by its kind and what is expected: the counters, lists and expectation after it. -/
 def one (g : G) (q : ℕ) (s : Option Stmt) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (ex : Ex) (x : ℕ) :
     Option (Cn × Cur × Ex) :=
@@ -921,44 +1065,12 @@ def one (g : G) (q : ℕ) (s : Option Stmt) (c : Local.Ctx) (pp fs : List Fr) (c
   | .wit cw => cond (Nat.blt k 6 && Nat.beq (fld x 105 18446744073709551616) cw) (some (cn, cu, .none)) none
   | .witR c0 S lo hi => cond (Nat.beq k 6 && Nat.beq (fld x 105 18446744073709551616) c0 && Nat.beq (fld x 65 1048576) S &&
       Nat.beq (fld x 169 18446744073709551616) lo && Nat.beq (fld x 233 18446744073709551616) hi) (some (cn, cu, .none)) none
-  | .rdef c0 S lo hi => cond (Nat.beq k 21 && Nat.beq (fld x 25 1048576) cn.nR && Nat.beq (fld x 105 18446744073709551616) c0 &&
-      Nat.beq (fld x 65 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
-      Nat.beq (fld x 233 18446744073709551616) hi && Nat.beq (fld x 305 18446744073709551616) (defSc q c))
-      (some (cn.r1, cu, .none)) none
-  | .fac l acc fin nx =>
-    match l with
-    | (v, o, e) :: l' =>
-      cond (Nat.beq k 23 && Nat.beq (fld x 305 18446744073709551616) v && Nat.beq (fld x 233 18446744073709551616) o &&
-          Nat.beq (fld x 369 1048576) e && Nat.beq (fld x 169 18446744073709551616) acc)
-        (match l' with
-        | [] => cond (Nat.beq (fld x 105 18446744073709551616) fin) (some (cn, cu, nx)) none
-        | _ :: _ => natSeq (fld x 105 18446744073709551616) fun a => some (cn, cu, .fac l' a fin nx)) none
+  | .rdef c0 S lo hi => rdefOne q c cn cu x k c0 S lo hi
+  | .fac l acc fin nx => match l with
+    | (v, o, e) :: l' => facOne cn cu x k v o e acc fin l' nx
     | [] => none
-  | .src r lv arms =>
-    match ftArms arms with
-    | (a, e, _) :: l => cond (Nat.beq k 17 && Nat.beq (fld x 25 1048576) r && Nat.beq (fld x 297 16) lv &&
-          Nat.beq (fld x 105 18446744073709551616) (e + a * 1048576)) (some (cn, cu, srcEx r lv l)) none
-    | [] => none
-  | .none =>
-    natSeq (fld x 25 1048576) fun r1 =>
-    cond (Nat.beq k 11)
-      (cond (Nat.beq r1 cn.nF && Nat.beq (fld x 233 18446744073709551616) (factSc q c) && factJ g (pathOf fs) x)
-        (some (cn.f1, cu, .none)) none)
-    (cond (Nat.beq k 13)
-      (cond (Nat.beq r1 cn.nE) (some (cn.e1, cu, .none)) none)
-    (cond (Nat.beq k 16)
-      (match frAt (fld x 169 18446744073709551616) pp with
-      | some f =>
-        natSeq (fld x 297 16) fun lv =>
-        cond (!f.emp && f.rest.isEmpty &&
-            Nat.beq (fld x 233 18446744073709551616) (f.fe + f.pe * 1048576 + f.pa * 1099511627776))
-          (cond (Nat.beq lv 0) (cond (Nat.beq r1 cn.nW) (some (cn.w1, cu, srcEx r1 0 f.arms)) none)
-            (cond (Nat.beq lv 1 && Nat.beq r1 cn.nR) (some (cn.r1, cu, srcEx r1 1 f.arms)) none))
-          none
-      | none => none)
-    (match s with
-    | some s => stmtItem g q s c cn cu x k
-    | none => none)))
+  | .src r lv arms => srcOne cn cu x k r lv arms
+  | .none => freeOne g q s c pp fs cn cu x k
 
 /-- **The items of position `q`**, in order: the items left, the counters and lists; nothing expected at the end. -/
 def run (g : G) (q : ℕ) (s : Option Stmt) (c : Local.Ctx) (pp fs : List Fr) (I : List ℕ) (cn : Cn) (cu : Cur) :
