@@ -10,10 +10,13 @@
     (`ConcatVecEB.SpecB`), over `hnext`, `BoolB1a.allocW` and `BoolB1a4.specExtendEW`.
   * `concatSliceEB`: `<[&[E]] as Concat<E>>::concat` with no abort under `Fits` of `csBudget`
     (`ConcatSliceEB.SpecB`), over the same.
+  * `stackPointB`: `Placement::stack_point` with no abort under `Fits` of `stBudget` (`StackPointB.specB`), over
+    `hnext`, `BoolB1bI.selectorPointW` and `concatSliceEW`.
 
   ## Main results
 
-  * `powersB`, `powersW`, `concatVecEB`, `concatVecEW`, `concatSliceEB`, `concatSliceEW`
+  * `powersB`, `powersW`, `concatVecEB`, `concatVecEW`, `concatSliceEB`, `concatSliceEW`,
+    `stackPointB`, `stackPointW`
 -/
 
 import Rv64mc.Table.BoolB1a4
@@ -21,6 +24,7 @@ import Rv64mc.Table.BoolB1bI
 import Rv64mc.Proof.Field.PowersB
 import Rv64mc.Proof.Runtime.ConcatVecEB
 import Rv64mc.Proof.Runtime.ConcatSliceEB
+import Rv64mc.Proof.Multilinear.StackPointB
 
 namespace Rv64mc.Table.BoolB1b3
 
@@ -78,6 +82,23 @@ theorem concatSliceEW :
   HoldsT.within (Pre := ConcatSliceEB.PreB) (B := ConcatSliceEB.csBudget) (concatSliceEB env hnext)
     (fun hE => concatSliceEB (env.lowerHeap hE) hnext) fun _ _ _ _ _ h hE => ConcatSliceEB.preB_lower h hE
 
+/-- **`Placement::stack_point` with no abort** (function 131). -/
+theorem stackPointB :
+    StackPointB.specB env (liftProg fns) Idx.Verifier.Multilinear.Placement.StackPoint
+      Needs.Verifier.Multilinear.Placement.StackPoint :=
+  StackPointB.total env _ _ _ Verifier.Multilinear.Placement.StackPoint.tmpl_eq
+    Verifier.Multilinear.Placement.StackPoint.wf (by decide) (by decide)
+    (BoolB1bI.selectorPointW env hnext) (concatSliceEW env hnext)
+
+theorem stackPointW :
+    HoldsT env (liftProg fns) Idx.Verifier.Multilinear.Placement.StackPoint
+      Needs.Verifier.Multilinear.Placement.StackPoint (StackPointB.PreB env)
+      (fun regs m r' m' => StackPointT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + StackPointB.stBudget regs m)
+      (Spec.Whir.SretOut Layouts.Vec.byteSize) :=
+  HoldsT.within (Pre := StackPointB.PreB) (B := StackPointB.stBudget) (stackPointB env hnext)
+    (fun hE => stackPointB (env.lowerHeap hE) hnext) fun _ _ _ _ _ h hE => StackPointB.preB_lower h hE
+
 end Rv64mc.Table.BoolB1b3
 
 /-- info: 'Rv64mc.Table.BoolB1b3.powersB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -103,3 +124,11 @@ end Rv64mc.Table.BoolB1b3
 /-- info: 'Rv64mc.Table.BoolB1b3.concatSliceEW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1b3.concatSliceEW
+
+/-- info: 'Rv64mc.Table.BoolB1b3.stackPointB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b3.stackPointB
+
+/-- info: 'Rv64mc.Table.BoolB1b3.stackPointW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b3.stackPointW
