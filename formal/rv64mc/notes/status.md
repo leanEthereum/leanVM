@@ -325,5 +325,5 @@ Family totals are `class count/instructions`.
 | 89 | `<verifier::whir::GluedWeight>::evaluate` | 31 | A | Table/Whir `gluedWeightEvaluate` | clmul table; induced_weight (97) |
 | 97 | `verifier::whir::induced_weight` | 115 | C | Spec/Whir/InducedWeight | - |
 | 116 | `verifier::whir::novel_basis` | 108 | A | Table/WhirP8P3e `novelBasisW` (windowed, `Subspace.BasisPre` with `NovelBasisT.PreT`, from the functional total `novelBasisF`, `Proof/Whir/NovelBasisW`; its post adds that the Model's answer exists on a return and the capacity is at least 1); the first `basisSpec` stays unproved | env; clmul table |
-| 126 | `verifier::whir::subspace_roots` | 165 | C | Spec/Whir/Subspace rootsSpec | - |
+| 126 | `verifier::whir::subspace_roots` | 165 | A | Table/WhirP8P3f `subspaceRootsW` (windowed, `Subspace.RootsPre` with `SubspaceRootsT.PreT`, from the functional total `subspaceRootsF`, `Proof/Whir/SubspaceRootsW`; its post adds that the Model's answer exists); the first `rootsSpec` stays unproved | env; clmul table |
 | 128 | `verifier::whir::whir_queries` | 21 | A | Table/Whir `whirQueries` | data: WHIR query tables (InData) |
