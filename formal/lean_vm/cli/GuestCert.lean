@@ -3583,7 +3583,7 @@ glue names it (`CoreMode/GlueA/<pack>.lean`'s `Fn.«k».idx`, which its `Sig` mo
 def viewChunks (I : Array FnInfo) (j : ℕ) : List (List ℕ × String) :=
   let cs := I[j]!.callees
   ((List.range ((cs.length + viewChunk - 1) / viewChunk)).map fun k => (cs.drop (viewChunk * k)).take viewChunk).map
-    fun l => (l, listText (l.map fun c => s!"(Fn.«{I[c]!.key}».idx, Fn.«{I[c]!.key}».sig)"))
+    fun l => (l, listLines "      " (l.map fun c => s!"(Fn.«{I[c]!.key}».idx, Fn.«{I[c]!.key}».sig)"))
 
 def viewList (I : Array FnInfo) (j : ℕ) : String :=
   match viewChunks I j with
