@@ -8,14 +8,16 @@
 module
 
 public import LeanVM.Protocol.Keccak.CompleteLayer
+public import LeanVM.Protocol.Keccak.GkrTail
+import LeanVM.Protocol.Keccak.Gkr
 
 /-!
 # The honest Keccak prover
 
 For a column `col` whose output-lane claims hold against the committed middle state
 (`outClaimsTrueMid`) and whose middle state agrees with twelve rounds of the input at `inst`
-(`midAgree`; both follow from `RegionValid` and the claims against `keccakF`,
-`outClaims_of_regionValid`), the honest prover `hKeccak` sends
+(`midAgree`; both follow from `RegionValid` and the claims against `keccakF1600`), the honest
+prover `hKeccak` sends
 
 * `committed`, the middle state's value at the challenges (`committedOf`);
 * the twelve layers' messages (`hLayers`, `hLayer`);
@@ -30,8 +32,8 @@ namespace LeanVM.Protocol.KeccakGkr
 
 open LeanVM.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete Finset
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete Finset
 
 @[expose] public section
 

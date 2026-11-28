@@ -11,11 +11,10 @@ public import Statement.LeanVmGuest
 public import LeanVM.Guest.Batch.Def
 public import LeanXmss.Scheme
 public import Statement.LeanSphincs
-public import Statement.Fast.Schemes
 public import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
 
 /-!
@@ -31,7 +30,7 @@ claims' points (`bytecode_cubeSum`), and it is quadratic along each coordinate
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 

@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesT
+public import LeanVM.Guest.B1.Opening.Interface
 public import LeanVM.Guest.B1.Common.Atoms
 
 /-!
@@ -23,8 +23,8 @@ public import LeanVM.Guest.B1.Common.Atoms
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

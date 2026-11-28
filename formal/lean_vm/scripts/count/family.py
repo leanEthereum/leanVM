@@ -92,6 +92,11 @@ def pack(costs, RB, MB, skip=()):
     return mods
 
 
+def enc_name(n):
+    """`encS n`: the name's UTF-8 bytes as digits in base `2^9`, each shifted by one."""
+    return sum((b + 1) << (9 * i) for i, b in enumerate(n.encode('utf-8')))
+
+
 def write_callees(LD, fns):
     """`Memory/GuestCallees.lean`, each function's name and callees' indices, and
     `Memory/GuestCalleesOk.lean`, their checks."""
@@ -101,11 +106,14 @@ def write_callees(LD, fns):
     cl = [(i, sorted(by[g] for g in callees(fns[i]['body'], set()))) for i in range(N)]
     cl = [(i, l) for i, l in cl if l]
     body = header('LeanVM.Guest.Memory.GuestCallees',
-                  'The functions of the guest\'s core IR by index: their names (`nameT`) and their\n'
-                  '  callees\' indices (`calleeT`), for the certificate families (`Memory/Family`).',
+                  'The functions of the guest\'s core IR by index: their names (`nameT`) and their encodings\n'
+                  '  (`encT`, `encS`), and their callees\' indices (`calleeT`), for the certificate families\n'
+                  '  (`Memory/Family`).',
                   'public import LeanVM.Core.Memory.Static\n')
     body += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Core.Memory\n\n@[expose] public section\n\n'
     body += tree_defs('nameT', 'String', names, lambda s: '"%s"' % s, 'The functions\' names, by index.') + '\n'
+    encs = [(i, enc_name(n)) for i, n in names]
+    body += tree_defs('encT', 'ℕ', encs, str, 'The functions\' names\' encodings (`encS`), by index.') + '\n'
     body += tree_defs('calleeT', 'List ℕ', cl, lambda l: '[' + ', '.join(map(str, l)) + ']',
                       'The functions\' callees\' indices, by index.') + '\n'
     body += ('/-- The indices of function `j`\'s callees. -/\n'
@@ -115,13 +123,18 @@ def write_callees(LD, fns):
     rs = [(a, min(R, N - a)) for a in range(0, N, R)]
     chk = '(fun j fn => decide (Data.nameT.find j = some fn.name))'
     ok = header('LeanVM.Guest.Memory.GuestCalleesOk',
-                'The names of `Memory/GuestCallees` are the functions\', and its callees\' indices in range.',
+                'The names of `Memory/GuestCallees` and their encodings are the functions\', and its callees\' indices in range.',
                 'public import LeanVM.Guest.Memory.Family\n')
-    ok += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory LeanVM.Core.Memory\n\npublic section\n'
+    ok += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Core.Memory LeanVM.Core.Memory\n\npublic section\n'
     for a, n in rs:
         ok += '\ntheorem nameT_ok_%d : RangeOk %s %d %d := by\n  unfold RangeOk; decide +kernel\n' % (a, chk, a, n)
     ok += ('\n/-- **The names are the functions\'.** -/\ntheorem nameT_ok : RangeOk %s 0 coreProgram.length := by\n'
            '  rw [coreProgram_length]\n  have h := %s\n  exact h\n' % (chk, chain(rs, lambda a: 'nameT_ok_%d' % a)))
+    echk = '(fun j fn => decide (Data.encT.find j = some (encS fn.name)))'
+    for a, n in rs:
+        ok += '\ntheorem encT_ok_%d : RangeOk %s %d %d := by\n  unfold RangeOk; decide +kernel\n' % (a, echk, a, n)
+    ok += ('\n/-- **The encodings are the functions\' names\'.** -/\ntheorem encT_ok : RangeOk %s 0 coreProgram.length := by\n'
+           '  rw [coreProgram_length]\n  have h := %s\n  exact h\n' % (echk, chain(rs, lambda a: 'encT_ok_%d' % a)))
     ok += ('\n/-- **The callees\' indices are in range.** -/\n'
            'theorem calleeT_lt : calleeT.all (fun l => l.all fun k => Nat.blt k %d) = true := by\n'
            '  decide +kernel\n' % N)
@@ -131,7 +144,14 @@ def write_callees(LD, fns):
            '  have hname := RangeOk.all nameT_ok hk\n'
            '  simp only [decide_eq_true_eq] at hname\n'
            '  rw [hname, Option.some.injEq] at h\n'
-           '  rw [List.getElem?_eq_getElem hk, Option.map_some, h]\n\nend\nend LeanVM.Guest.Data\n')
+           '  rw [List.getElem?_eq_getElem hk, Option.map_some, h]\n')
+    ok += ('\n/-- **`encT` encodes the functions\' names.** -/\n'
+           'theorem encT_spec {k e : ℕ} (hk : k < coreProgram.length) (h : encT.find k = some e) :\n'
+           '    encS coreProgram[k].name = e := by\n'
+           '  have he := RangeOk.all encT_ok hk\n'
+           '  simp only [decide_eq_true_eq] at he\n'
+           '  rw [he, Option.some.injEq] at h\n'
+           '  exact h\n\nend\nend LeanVM.Guest.Data\n')
     write(os.path.join(LD, 'GuestCalleesOk.lean'), ok)
 
 
@@ -146,19 +166,21 @@ class Cut:
     Lean names of its step (applied to the function's index and data), addition, zero and
     associativity, its certificates and its `*_of_run` lemma; `walk(j)` the statements function
     `j`'s check walks, `run(j, rho, ss)` the mirror's walk of the range `ss` from `rho`
-    (`checker.run_range`) and `acc` a result's literal."""
-    def __init__(self, step, add, zero, assoc, cert, of_run, walk, run, acc):
+    (`checker.run_range`) and `acc` a result's literal; for a check split at a selector, `of_split`, `split` and
+    `arm`."""
+    def __init__(self, step, add, zero, assoc, cert, of_run, walk, run, acc, of_split, split, arm):
         self.step = step; self.add = add; self.zero = zero; self.assoc = assoc; self.cert = cert
         self.of_run = of_run; self.walk = walk; self.run = run; self.acc = acc
+        # a check split at a selector: its `*_of_split` lemma, `split(j)` the selector and arms or `None`, `arm(j, r)`
+        # arm `r`'s walk
+        self.of_split = of_split; self.split = split; self.arm = arm
 
 
-def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
-    """`<fam>/Cut{j}_*.lean`, the ranges of function `j`'s walk, each its result and the constants
-    after it, and `<fam>/Fn{j}.lean`, the walk they make and the function's check."""
-    ss = cut.walk(j)
+def cut_walk(D, mod, pre, j, cut, RB, MB, ss, walk, tag):
+    """The ranges of one walk `ss` (its Lean term `walk`) of function `j`'s check, in `<fam>/Cut{j}{tag}_*.lean`:
+    their module names and the proof steps chaining them into `runB` of the walk, its result named `{tag}h0`."""
     mods = pack([walk_cost([s]) for s in ss], RB, MB)
     step = '(%s %d Data.core%d)' % (cut.step, j, j)
-    walk = '((%s %d).walk Data.core%d)' % (cut.cert, j, j)
     rho = ([], [])
     rs = []
     for m in mods:
@@ -170,35 +192,57 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
             if q[1] is not None: rho = q[1]
     names = []
     for k, m in enumerate(mods):
-        nm = 'Cut%d_%d' % (j, k)
+        nm = 'Cut%d%s_%d' % (j, tag, k)
         names.append(nm)
         t = header('%s.%s' % (mod, nm), 'Ranges of the walk of function %d\'s check (`StaticCut`).' % j,
                    'public import %s.Data\npublic import LeanVM.Guest.Memory.StaticCut\n' % mod)
-        t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Core LeanVM.Core.Memory\n\npublic section\n'
+        t += '\nnamespace LeanVM.Core.Memory\n\nopen LeanVM.Core LeanVM.Core.Memory\n\npublic section\n'
         for a, n, _ in m:
             _, _, r0, acc, r1 = next(r for r in rs if r[0] == a)
-            t += ('\nset_option maxRecDepth 100000 in\ntheorem %sCut_%d_%d :\n    runS %s %s ((%s.drop %d).take %d) %s =\n'
+            t += ('\nset_option maxRecDepth 100000 in\ntheorem %sCut_%d%s_%d :\n    runS %s %s ((%s.drop %d).take %d) %s =\n'
                   '      some (%s, %s) := by\n  decide +kernel\n'
-                  % (pre, j, a, cut.add, step, walk, a, n, lean_env(r0), cut.acc(acc),
+                  % (pre, j, tag, a, cut.add, step, walk, a, n, lean_env(r0), cut.acc(acc),
                      'none' if r1 is None else 'some %s' % lean_env(r1)))
-        t += '\nend\nend LeanVM.Guest.Memory\n'
+        t += '\nend\nend LeanVM.Core.Memory\n'
         write(os.path.join(D, nm + '.lean'), t)
     steps = []
     if rs[-1][4] is not None:
-        steps.append('  have h%d : runB %s %s %s (%s.drop %d) %s = some %s :=\n    runB_end (by decide +kernel)'
-                     % (len(ss), cut.add, cut.zero, step, walk, len(ss), lean_env(rs[-1][4]), cut.zero))
+        steps.append('  have %sh%d : runB %s %s %s (%s.drop %d) %s = some %s :=\n    runB_end (by decide +kernel)'
+                     % (tag, len(ss), cut.add, cut.zero, step, walk, len(ss), lean_env(rs[-1][4]), cut.zero))
     nxt = len(ss)
     for a, n, _, _, r1 in reversed(rs):
-        steps.append('  have h%d := runB_dropStop (zero := %s) %sCut_%d_%d' % (a, cut.zero, pre, j, a) if r1 is None else
-                     '  have h%d := runB_drop %s %sCut_%d_%d h%d' % (a, cut.assoc, pre, j, a, nxt))
+        steps.append('  have %sh%d := runB_dropStop (zero := %s) %sCut_%d%s_%d' % (tag, a, cut.zero, pre, j, tag, a)
+                     if r1 is None else
+                     '  have %sh%d := runB_drop %s %sCut_%d%s_%d %sh%d' % (tag, a, cut.assoc, pre, j, tag, a, tag, nxt))
         nxt = a
+    return names, steps
+
+
+def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
+    """`<fam>/Cut{j}_*.lean`, the ranges of function `j`'s walk, each its result and the constants
+    after it, and `<fam>/Fn{j}.lean`, the walk they make and the function's check; a check split at a selector
+    (`cut.split`, `selSplit`), each arm's walk (`Cut{j}A{r}_*`) and `*_of_split`."""
+    sp = cut.split(j)
+    if sp is None:
+        names, steps = cut_walk(D, mod, pre, j, cut, RB, MB, cut.walk(j), '((%s %d).walk Data.core%d)' % (cut.cert, j, j), '')
+        proof = '  exact RangeOk.one (fn := Data.core%d) rfl (%s (by decide +kernel) h0 (by decide +kernel))' % (j, cut.of_run)
+    else:
+        x, n = sp
+        names, steps, alts = [], [], []
+        for r in range(n):
+            nm, st = cut_walk(D, mod, pre, j, cut, RB, MB, cut.arm(j, r), '(selL %d %d Data.core%d.body)' % (x, r, j),
+                              'A%d' % r)
+            names += nm
+            steps += st
+            alts.append('    · exact ⟨_, A%dh0, by decide +kernel⟩' % r)
+        proof = ('  exact RangeOk.one (fn := Data.core%d) rfl (%s (x := %d) (n := %d) rfl (by decide +kernel)\n'
+                 '    (by decide +kernel) fun r hr ↦ by\n    interval_cases r\n%s)' % (j, cut.of_split, x, n, '\n'.join(alts)))
     t = header('%s.Fn%d' % (mod, j), 'Function %d passes `%s`, by ranges of its walk.' % (j, chk),
                ''.join('public import %s.%s\n' % (mod, nm) for nm in names))
-    t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Core LeanVM.Core.Memory\n\npublic section\n'
-    t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d 1 := by\n%s\n'
-          '  exact RangeOk.one (fn := Data.core%d) rfl (%s (by decide +kernel) h0 (by decide +kernel))\n'
-          % (pre, j, chk, j, '\n'.join(steps), j, cut.of_run))
-    t += '\nend\nend LeanVM.Guest.Memory\n'
+    t += '\nnamespace LeanVM.Core.Memory\n\nopen LeanVM.Guest\n\npublic section\n'
+    t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d 1 := by\n%s\n%s\n'
+          % (pre, j, chk, j, '\n'.join(steps), proof))
+    t += '\nend\nend LeanVM.Core.Memory\n'
     write(os.path.join(D, 'Fn%d.lean' % j), t)
 
 
@@ -214,23 +258,23 @@ def write_family(LD, fns, fam, pre, data, chk, cost, RB, MB, doc, cut=None):
     costs = [cost(i) for i in range(N)]
     big = [i for i in range(N) if cut is not None and costs[i] > MB]
     mods = pack(costs, RB, MB, set(big))
-    mod = 'LeanVM.Guest.Memory.%s' % fam
+    mod = 'LeanVM.Core.Memory.%s' % fam
     for j in big: write_cuts(D, mod, pre, chk, j, cut, RB, MB)
     for k, m in enumerate(mods):
         t = header('%s.Part%02d' % (mod, k), 'Ranges of the core IR passing `%s`.' % chk,
                    'public import %s.Data\npublic import LeanVM.Guest.Memory.Family\n' % mod)
-        t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Core\n\npublic section\n'
+        t += '\nnamespace LeanVM.Core.Memory\n\nopen LeanVM.Core\n\npublic section\n'
         for a, n, _ in m:
             t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d %d := by\n'
                   '  unfold RangeOk; decide +kernel\n' % (pre, a, chk, a, n))
-        t += '\nend\nend LeanVM.Guest.Memory\n'
+        t += '\nend\nend LeanVM.Core.Memory\n'
         write(os.path.join(D, 'Part%02d.lean' % k), t)
     rs = sorted([(a, n) for m in mods for a, n, _ in m] + [(j, 1) for j in big])
     t = header('%s.All' % mod, doc, ''.join('public import %s.Part%02d\n' % (mod, k) for k in range(len(mods))) +
                ''.join('public import %s.Fn%d\n' % (mod, j) for j in big))
-    t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Core\n\npublic section\n'
+    t += '\nnamespace LeanVM.Core.Memory\n\nopen LeanVM.Core\n\npublic section\n'
     t += ('\n/-- **Every function passes.** -/\ntheorem %s_all : RangeOk (%s) 0 coreProgram.length := by\n'
-          '  rw [coreProgram_length]\n  have h := %s\n  exact h\n\nend\nend LeanVM.Guest.Memory\n'
+          '  rw [coreProgram_length]\n  have h := %s\n  exact h\n\nend\nend LeanVM.Core.Memory\n'
           % (pre, chk, chain(rs, lambda a: '%sRange_%d' % (pre, a))))
     write(os.path.join(D, 'All.lean'), t)
     return rs, mods

@@ -16,7 +16,7 @@ public import LeanVM.Guest.Deployed
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics Core Memory Core.Memory
+openLeanVM.Parameters LeanVM.Semantics Core Memory Core.Memory
 
 @[expose] public section
 
@@ -35,8 +35,8 @@ theorem cnt_pmax_length : Deployed.Data.pmax.length = coreProgram.length + 1 := 
   rw [coreProgram_length]; decide +kernel
 
 theorem cnt_name_xmss {j : ℕ} (hj : j < coreProgram.length) :
-    coreProgram[j].name = "__loop2" ↔ j = @XJ@ := by
-  have hx : (coreProgram[@XJ@]?).map Fn.name = some "__loop2" := by decide +kernel
+    coreProgram[j].name = "@XN@" ↔ j = @XJ@ := by
+  have hx : (coreProgram[@XJ@]?).map Fn.name = some "@XN@" := by decide +kernel
   constructor
   · intro h
     have := coreIdx_getElem hj
@@ -75,7 +75,7 @@ theorem cntOm_eq {j : ℕ} (hj : j < coreProgram.length) (hc : Data.cntJ j ≠ .
     · subst hx
       simp only [(cnt_name_xmss hj).mpr rfl, ↓reduceIte]
       cases op <;> rfl
-    · have hn : ¬ coreProgram[j].name = "__loop2" := fun h => hx ((cnt_name_xmss hj).mp h)
+    · have hn : ¬ coreProgram[j].name = "@XN@" := fun h => hx ((cnt_name_xmss hj).mp h)
       simp [hn, cntArmJ, hx]
 
 /-- The certificates counting `op`'s instructions, by name. -/

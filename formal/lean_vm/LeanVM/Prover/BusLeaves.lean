@@ -21,16 +21,16 @@ The instance's columns are given as arrays `cols`, indexed by the verifier's glo
 * `toList_stackA`: a side's leaves are `stackLeaves` of its blocks' lists;
 * `getD_powsA`: the running powers;
 * `rowOf_eq`: a table's row read off the arrays is `rowAt`;
-* `toList_tableTabA`, `toList_memTabA_push/pull`, `toList_bcTabA_push/pull`: the blocks;
+* `toList_tableTabA`, `toList_memTabA`, `toList_bcTabA`: the blocks;
 * `toList_pushLeaves`, `toList_pullLeaves`, `toList_countLeaves`: **the three sides' leaves are
   the specification's**, at the verifier's layout.
 -/
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
+openLeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete
 open LeanVM.Protocol (Column)
 
 @[expose] public section
@@ -55,8 +55,6 @@ theorem toList_ofFn_eq_map {α : Type} {n : ℕ} (f : Fin n → α) (g : ℕ →
 theorem getD_toArray_vec {α : Type} {n : ℕ} (v : Vector α n) (i : ℕ) (h : i < n) (d : α) :
     v.toArray.getD i d = v.get ⟨i, h⟩ := by
   simp [Array.getD_eq_getD_getElem?, h, Vector.get]
-
-theorem ofK_one : ofK (1 : K) = 1 := map_one (algebraMap K E)
 
 /-- A list lifted to `E`, read anywhere. -/
 theorem getD_map_ofK (l : List K) (i : ℕ) : (l.map ofK).getD i 0 = ofK (l.getD i 0) := by

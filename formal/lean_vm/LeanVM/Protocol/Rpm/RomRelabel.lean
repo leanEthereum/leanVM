@@ -10,8 +10,8 @@
 module
 
 public import LeanVM.Protocol.Rpm.Game
-public import Common.Lemmas
-public import Common.RomComm
+import Common.Lemmas
+import Common.RomComm
 public import LeanVM.Protocol.WithHash
 
 @[expose] public section
@@ -31,9 +31,9 @@ public import LeanVM.Protocol.WithHash
 
 namespace LeanVM.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open OracleComp OracleSpec
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+openOracleComp OracleSpec
 
 /-! ## Caches -/
 

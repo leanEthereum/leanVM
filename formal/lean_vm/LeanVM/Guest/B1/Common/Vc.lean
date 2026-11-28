@@ -22,7 +22,11 @@ on the arguments the meaning matches on, `vc [rules]`, and rewriting the meaning
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+
+
+openLeanVM.Core
+openLeanVM.Core
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -31,6 +35,12 @@ theorem rel_iff_fnSem {P : Program} {rd : Reader} {n : String} {f : Fn} (h : P.f
     (args rets : List E) : P.Rel rd n args rets ↔ f.Sem (P.Rel rd) rd args rets := by
   rw [rel_iff, h]
   simp only [Option.some.injEq, exists_eq_left']
+
+/-- The same at a finite depth: the body's calls one level shallower. -/
+theorem relN_succ_iff_fnSem {P : Program} {rd : Reader} {n : String} {f : Fn}
+    (h : P.find? n = some f) (d : ℕ) (args rets : List E) :
+    P.relN rd (d + 1) n args rets ↔ f.Sem (P.relN rd d) rd args rets := by
+  simp only [Program.relN, h, Option.some.injEq, exists_eq_left']
 
 /-- A `KECCAK` in the even layouts permutes into `permOf` of the cells it reads. -/
 theorem keccakF_cells (l : List E) : keccakF1600 (stateOfCells (cells13 l) false) = permOf l := rfl

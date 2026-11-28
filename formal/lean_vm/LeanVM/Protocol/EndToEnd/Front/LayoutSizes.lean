@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Protocol.Compile.SpecRules.Basic
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-public import LeanVM.Protocol.Verifier.Phases
+import LeanVM.Protocol.Verifier.Phases
 
 /-!
 # The announced sizes
@@ -35,8 +35,8 @@ window
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Protocol.LeanIsa
 
 @[expose] public section
 

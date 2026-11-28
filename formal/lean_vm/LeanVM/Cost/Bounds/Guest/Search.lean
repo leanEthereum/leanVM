@@ -16,7 +16,7 @@ sizes (every count, mark and slot below `2^34`):
   915`; `slotIn_cost`, `countIn_cost`: one or two of them;
 * the coverage table's sorted map at keys `(mark, slot)` (`mergeNewerCover_cost`,
   `levelMergeCover_cost`, `carryCover_amortized`: `Bounds/SortedMap.lean`'s amortized insertion),
-  its insertions (`coverFold_cost`), its levels merged (`flattenLevels_cost`), **`coverTable_cost`**:
+  its insertions (`coverFold_cost`), its levels merged (`flattenFold_cost`), **`coverTable_cost`**:
   at most `coverTablePrice N = 5405·N + 813` for `N ≤ 2^34` pairs;
 * `TableGood`: what the searches need of a table (its marks sorted, both arrays of one size at
   most `2^34`, the entries below `2^34`); `coverTable_good` gives it for every list of fewer
@@ -25,8 +25,8 @@ sizes (every count, mark and slot below `2^34`):
 
 namespace LeanVM.Cost.Bounds.Guest
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
-open LeanVM.Extraction.Fast LeanVM.Guest.Fast LeanVM.Cost.Decoder
+openLeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
+openLeanVM.Extraction.Fast LeanVM.Guest.Fast LeanVM.Cost.Decoder
 
 public section
 
@@ -240,7 +240,7 @@ attribute [local instance] lexOrd
 /-- A key of the coverage table: its mark and its slot word-sized. -/
 @[expose] def CoverKey (k : ℕ × ℕ) : Prop := k.1 < 2 ^ 64 ∧ k.2 < 2 ^ 64
 
-open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- `mergeNewer` on the coverage keys (`mergeNewerCoverC`): at most `53` per entry and `3`. -/
 theorem mergeNewerCover_cost (hP : Includes P mergeNewerCoverC.costDeps) :
     ∀ (n : ℕ) (a b : List ((ℕ × ℕ) × ℕ)), a.length + b.length = n →
@@ -273,7 +273,7 @@ theorem mergeNewerCover_cost (hP : Includes P mergeNewerCoverC.costDeps) :
       generalize compare x.1 y.1 = o2
       cases o1 <;> cases o2 <;> dsimp only <;> split_ifs <;> omega
 
-open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- Two levels merged (`levelMergeCoverC`), weights word-sized: at most `60` per entry and `20`. -/
 theorem levelMergeCover_cost (hP : Includes P levelMergeCoverC.costDeps)
     (l l' : Level (ℕ × ℕ) ℕ) (hQ : KeysIn CoverKey [l, l'])
@@ -289,7 +289,7 @@ theorem levelMergeCover_cost (hP : Includes P levelMergeCoverC.costDeps)
   have := limbs_le_two (x := l.weight + l'.weight) (by omega)
   omega
 
-open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- **An insertion into the coverage map, amortized** (`carryCoverC`), below `2^D ≤ 2^63`
 insertions: `60·D + 35·(levels + 1)` plus the drop of `60` times the potential. -/
 theorem carryCover_amortized (hP : Includes P carryCoverC.costDeps) (D : ℕ) (hD : D ≤ 63)
@@ -321,7 +321,7 @@ theorem carryCover_amortized (hP : Includes P carryCoverC.costDeps) (D : ℕ) (h
 @[expose] def CoverInv (D : ℕ) (m : SortedMap (ℕ × ℕ) ℕ) (r : ℕ) : Prop :=
   smGood m ∧ KeysIn CoverKey m.levels ∧ smWeightSum m + r ≤ 2 ^ D
 
-open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- **One insertion into the coverage map, amortized** (`coverKeysC.lam1`, `coverInsert`): at
 most `60·D + 35·(D + 1) + 27` plus the drop of `60` times the potential. -/
 theorem coverStep_amortized (hP : Includes P coverKeysC.lam1.costDeps) (D : ℕ) (hD : D ≤ 63)

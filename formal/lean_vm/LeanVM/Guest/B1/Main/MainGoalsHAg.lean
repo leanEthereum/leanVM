@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.MainGoalsHAg
 
-  `main`'s honest `aggregate_claims` call: complete at `main`'s words (`MainGoalAg`).
+  `main`'s honest `aggregate_claims` call: the children's words and the window tables at `main`'s
+  words.
 -/
 
 module
@@ -15,15 +16,14 @@ public import LeanVM.Guest.AcceptableChild
 /-!
 # `aggregate_claims` on an honest run
 
-`hkids_words`: `main`'s words hold each
-child's words where `aggregate_claims` reads them. `mainGoalAg`: the children's batching is the
-statement's deferred claim, which `main`'s words hold at `defer_stmt`.
+`hkids_words`: `main`'s words hold each child's words where `aggregate_claims` reads them.
+`hLmain_winTabs`: they hold the grind's window tables.
 -/
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
 open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 
@@ -77,3 +77,17 @@ theorem hLmain_winTabs {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp seed s 
     List.mem_append_right _ (by simp [etL])
   rw [word_winTab]
   exact winTabs_of_expWinTab (expTables_of_reads (Da.reads_of_memL hM hq)).2
+
+/-- **`main`'s words hold the bit windows' words at `tabs`**, in the exponent table's entry. -/
+theorem hLmain_tabsIn : ∀ e < 2 ^ 11, ∃ i,
+    ((hm fs fp seed s w).et * word 133823759239872512 0 * gen ^ e).limb 0 * addressOfIndex 0 =
+      addressOfIndex i ∧ B1.Main.RegionL (hLmain fs fp seed s w) i := by
+  intro e he
+  have hq : (etB fs (mK0 (hData seed s w) fs fp), expTabAllWords) ∈ hLmain fs fp seed s w :=
+    List.mem_append_right _ (by simp [etL])
+  refine ⟨etB fs (mK0 (hData seed s w) fs fp) + (winTabAt + e + 0), ?_,
+    Da.regionL_of_mem hq (by rw [length_expTabAllWords]; simp only [winTabAt]; omega)⟩
+  rw [word_winTab]
+  show (gen ^ etB fs (mK0 (hData seed s w) fs fp) * gen ^ winTabAt * gen ^ e).limb 0 * addressOfIndex 0 = _
+  rw [← pow_add, ← pow_add, Da.limb0_gen_pow_mul]
+  exact congrArg _ (by omega)

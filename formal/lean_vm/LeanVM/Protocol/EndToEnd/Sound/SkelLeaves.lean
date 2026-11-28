@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Sound.Skeleton
+public import LeanVM.Protocol.EndToEnd.Sound.CutXrun
 
 /-!
 # The leaves' skeletons
@@ -19,7 +20,7 @@ calculus's does. Sequencing (`SkelP.bind`) gives the continuation the first part
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
 
 @[expose] public section

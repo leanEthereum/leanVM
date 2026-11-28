@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanVm
+import Statement.LeanVm
 public import LeanVM.Protocol.Extraction.Fast.SortedMap
 public import LeanVM.Protocol.Extraction.Fast.Unpad
 
@@ -25,8 +25,8 @@ strings of length at most `L` (`64` and `8·width`, `Fast/Lookup.lean`), and a p
 
 namespace LeanVM.Extraction.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile Common
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+openLeanVM.Protocol.Compile Common
 
 public section
 

@@ -7,9 +7,13 @@
 
 module
 
-public import LeanVM.Protocol.LeanVMSound
+import LeanVM.Protocol.LeanVMSound
 public import LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
-public import LeanVM.Protocol.ErrorBounds
+import LeanVM.Protocol.ErrorBounds
+public import LeanVM.Protocol.Rom.Statement
+import LeanVM.Protocol.Extraction.Sound
+import LeanVM.Protocol.Extraction.Extract
+import Common.Linear
 
 /-!
 # leanVM, knowledge soundness for the agreement-set extractor
@@ -28,12 +32,12 @@ queries (`Sound.avail_or_hit`) and the extractor returns a valid execution
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
-open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.Whir.Sound LeanVM.Protocol.KeccakHash
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+openLeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
+openLeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
+openLeanVM.Protocol.Whir.Sound LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Rom (cacheOf)
-open scoped ENNReal
+open scopedENNReal
 
 @[expose] public section
 

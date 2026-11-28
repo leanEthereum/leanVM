@@ -11,6 +11,8 @@ module
 public import LeanVM.Guest.B1.Tables.Vt.Base
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The bus's first stream words
@@ -25,19 +27,19 @@ words absorbed, then one squeeze.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-- The seven words, in their stream order: the memory's two values, the final memory and
 bytecode counts, the bytecode share, its first round's `c0` and `c2`. -/
 def vtFreshWords (σ : Val) : List E :=
-  [σ (.n 862), σ (.n 866), σ (.n 1168), σ (.n 1182), σ (.n 1542), σ (.n 1546), σ (.n 1550)]
+  [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3")), σ (.n (val% «verify_tables» "x@4")), σ (.n (val% «verify_tables» "x@5")), σ (.n (val% «verify_tables» "x@6")), σ (.n (val% «verify_tables» "x@7"))]
 
 /-- The carried sponge after them. -/
 def vtFreshFs (σ : Val) : Fs :=
-  (⟨[σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4)], []⟩ : Fs).absorbAll (vtFreshWords σ)
+  (⟨[σ (.n (val% «verify_tables» "fs0")), σ (.n (val% «verify_tables» "fs1")), σ (.n (val% «verify_tables» "fs2")), σ (.n (val% «verify_tables» "fs3")), σ (.n (val% «verify_tables» "fs4"))], []⟩ : Fs).absorbAll (vtFreshWords σ)
     dsObserve
 
 /-- A permutation's thirteen outputs from `b`. -/
@@ -62,21 +64,21 @@ theorem vt_keccak {rd : Reader} {σ : Val} {ins : List V} {b : ℕ}
   rfl
 
 set_option maxRecDepth 10000 in
-/-- **The bus's first stream words** and the bytecode sumcheck's first challenge (at `1556`),
-the sponge's capacity after it (`1564 .. 1568`), and the copies of the share and the first round's
+/-- **The bus's first stream words** and the bytecode sumcheck's first challenge (at `1551`),
+the sponge's capacity after it (`1559 .. 1563`), and the copies of the share and the first round's
 coefficients the round reads. -/
 theorem vt_fresh {rd : Reader} {σ : Val} (h : VtH rd σ) :
-    TbReadsAt rd (σ (.n 5)) (vtFreshWords σ) ∧
-      σ (.n 1556) = (vtFreshFs σ).squeeze.1 ∧
-      ((List.range 5).map fun k ↦ σ (.n (1564 + k))) = (vtFreshFs σ).squeeze.2.cap ∧
-      σ (.n 1545) = σ (.n 1542) ∧ σ (.n 1549) = σ (.n 1546) ∧ σ (.n 1553) = σ (.n 1550) := by
-  obtain ⟨_, f0⟩ := h.sliceAt 849 (fsNextT (.n 5) 0 862) (by decide +kernel)
-  obtain ⟨_, f1⟩ := h.sliceAt 854 (fsNextT (.n 5) 1 866) (by decide +kernel)
-  obtain ⟨_, f2⟩ := h.sliceAt 1208 (fsNextT (.n 5) 2 1168) (by decide +kernel)
-  obtain ⟨_, f3⟩ := h.sliceAt 1223 (fsNextT (.n 5) 3 1182) (by decide +kernel)
-  obtain ⟨_, f4⟩ := h.sliceAt 1617 (fsNextT (.n 5) 4 1542) (by decide +kernel)
-  obtain ⟨_, f5⟩ := h.sliceAt 1621 (fsNextT (.n 5) 5 1546) (by decide +kernel)
-  obtain ⟨_, f6⟩ := h.sliceAt 1625 (fsNextT (.n 5) 6 1550) (by decide +kernel)
+    ReadsAt rd (σ (.n (val% «verify_tables» "cursor@1"))) (vtFreshWords σ) ∧
+      σ (.n (val% «verify_tables» "nxt[0]@2")) = (vtFreshFs σ).squeeze.1 ∧
+      ((List.range 5).map fun k ↦ σ (.n ((val% «verify_tables» "nxt[8]@2") + k))) = (vtFreshFs σ).squeeze.2.cap ∧
+      σ (.n (val% «verify_tables» "bc_msg[0]")) = σ (.n (val% «verify_tables» "x@5")) ∧ σ (.n (val% «verify_tables» "bc_msg[1]")) = σ (.n (val% «verify_tables» "x@6")) ∧ σ (.n (val% «verify_tables» "bc_msg[2]")) = σ (.n (val% «verify_tables» "x@7")) := by
+  obtain ⟨_, f0⟩ := h.sliceAt 843 (fsNextT (.n (val% «verify_tables» "cursor@1")) 0 (val% «verify_tables» "x@1")) (by decide +kernel)
+  obtain ⟨_, f1⟩ := h.sliceAt 848 (fsNextT (.n (val% «verify_tables» "cursor@1")) 1 (val% «verify_tables» "x@2")) (by decide +kernel)
+  obtain ⟨_, f2⟩ := h.sliceAt 1202 (fsNextT (.n (val% «verify_tables» "cursor@1")) 2 (val% «verify_tables» "x@3")) (by decide +kernel)
+  obtain ⟨_, f3⟩ := h.sliceAt 1217 (fsNextT (.n (val% «verify_tables» "cursor@1")) 3 (val% «verify_tables» "x@4")) (by decide +kernel)
+  obtain ⟨_, f4⟩ := h.sliceAt 1611 (fsNextT (.n (val% «verify_tables» "cursor@1")) 4 (val% «verify_tables» "x@5")) (by decide +kernel)
+  obtain ⟨_, f5⟩ := h.sliceAt 1615 (fsNextT (.n (val% «verify_tables» "cursor@1")) 5 (val% «verify_tables» "x@6")) (by decide +kernel)
+  obtain ⟨_, f6⟩ := h.sliceAt 1619 (fsNextT (.n (val% «verify_tables» "cursor@1")) 6 (val% «verify_tables» "x@7")) (by decide +kernel)
   rw [holds_fsNextT] at f0 f1 f2 f3 f4 f5 f6
   obtain ⟨⟨l0, p0⟩, -⟩ := f0
   obtain ⟨⟨l1, p1⟩, -⟩ := f1
@@ -85,22 +87,22 @@ theorem vt_fresh {rd : Reader} {σ : Val} (h : VtH rd σ) :
   obtain ⟨⟨l4, p4⟩, -⟩ := f4
   obtain ⟨⟨l5, p5⟩, -⟩ := f5
   obtain ⟨⟨l6, p6⟩, -⟩ := f6
-  have c20 := h.atomAt 0 (.copy (.n 20) (.n 0)) (by decide +kernel)
-  have c21 := h.atomAt 1 (.copy (.n 21) (.n 1)) (by decide +kernel)
-  have c22 := h.atomAt 2 (.copy (.n 22) (.n 2)) (by decide +kernel)
-  have c23 := h.atomAt 3 (.copy (.n 23) (.n 3)) (by decide +kernel)
-  have c24 := h.atomAt 4 (.copy (.n 24) (.n 4)) (by decide +kernel)
-  have k1 := h.atomAt 1616 (.keccak [.n 863, .n 864, .n 867, .n 868, .n 1169, .n 1170, .n 1183,
-    .n 1184, .n 20, .n 21, .n 22, .n 23, .n 24] (vtOuts 1529) false false) (by decide +kernel)
-  have z6 := h.atomAt 1629 (.const (.n 1554) (word 0 0)) (by decide +kernel)
-  have z7 := h.atomAt 1630 (.const (.n 1555) (word 0 0)) (by decide +kernel)
-  have k2 := h.atomAt 1631 (.keccak [.n 1543, .n 1544, .n 1547, .n 1548, .n 1551, .n 1552,
-    .n 1554, .n 1555, .n 1537, .n 1538, .n 1539, .n 1540, .n 1541] (vtOuts 1556) false false)
+  have c20 := h.atomAt 0 (.copy (.n (val% «verify_tables» "sp[0]@1")) (.n (val% «verify_tables» "fs0"))) (by decide +kernel)
+  have c21 := h.atomAt 1 (.copy (.n (val% «verify_tables» "sp[1]@1")) (.n (val% «verify_tables» "fs1"))) (by decide +kernel)
+  have c22 := h.atomAt 2 (.copy (.n (val% «verify_tables» "sp[2]@1")) (.n (val% «verify_tables» "fs2"))) (by decide +kernel)
+  have c23 := h.atomAt 3 (.copy (.n (val% «verify_tables» "sp[3]@1")) (.n (val% «verify_tables» "fs3"))) (by decide +kernel)
+  have c24 := h.atomAt 4 (.copy (.n (val% «verify_tables» "sp[4]@1")) (.n (val% «verify_tables» "fs4"))) (by decide +kernel)
+  have k1 := h.atomAt 1610 (.keccak [.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"), .n (val% «verify_tables» "rate[2]@1"), .n (val% «verify_tables» "rate[3]@1"), .n (val% «verify_tables» "rate[4]@1"), .n (val% «verify_tables» "rate[5]@1"), .n (val% «verify_tables» "rate[6]@1"),
+    .n (val% «verify_tables» "rate[7]@1"), .n (val% «verify_tables» "sp[0]@1"), .n (val% «verify_tables» "sp[1]@1"), .n (val% «verify_tables» "sp[2]@1"), .n (val% «verify_tables» "sp[3]@1"), .n (val% «verify_tables» "sp[4]@1")] (vtOuts 1524) false false) (by decide +kernel)
+  have z6 := h.atomAt 1623 (.const (.n (val% «verify_tables» "rate[6]@2")) (word 0 0)) (by decide +kernel)
+  have z7 := h.atomAt 1624 (.const (.n (val% «verify_tables» "rate[7]@2")) (word 0 0)) (by decide +kernel)
+  have k2 := h.atomAt 1625 (.keccak [.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"), .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2"), .n (val% «verify_tables» "rate[4]@2"), .n (val% «verify_tables» "rate[5]@2"),
+    .n (val% «verify_tables» "rate[6]@2"), .n (val% «verify_tables» "rate[7]@2"), .n (val% «verify_tables» "nxt[8]@1"), .n (val% «verify_tables» "nxt[9]@1"), .n (val% «verify_tables» "nxt[10]@1"), .n (val% «verify_tables» "nxt[11]@1"), .n (val% «verify_tables» "nxt[12]@1")] (vtOuts 1551) false false)
     (by decide +kernel)
-  have d43 := h.atomAt 1620 (.copy (.n 1545) (.n 1542)) (by decide +kernel)
-  have d47 := h.atomAt 1624 (.copy (.n 1549) (.n 1546)) (by decide +kernel)
-  have d51 := h.atomAt 1628 (.copy (.n 1553) (.n 1550)) (by decide +kernel)
-  simp only [Atom.Holds, tb_word_zero] at c20 c21 c22 c23 c24 z6 z7 d43 d47 d51
+  have d43 := h.atomAt 1614 (.copy (.n (val% «verify_tables» "bc_msg[0]")) (.n (val% «verify_tables» "x@5"))) (by decide +kernel)
+  have d47 := h.atomAt 1618 (.copy (.n (val% «verify_tables» "bc_msg[1]")) (.n (val% «verify_tables» "x@6"))) (by decide +kernel)
+  have d51 := h.atomAt 1622 (.copy (.n (val% «verify_tables» "bc_msg[2]")) (.n (val% «verify_tables» "x@7"))) (by decide +kernel)
+  simp only [Atom.Holds, word_zero] at c20 c21 c22 c23 c24 z6 z7 d43 d47 d51
   obtain ⟨hP1, hC1⟩ := vt_keccak k1
   obtain ⟨hP2, hC2⟩ := vt_keccak k2
   have e0 := fsPackT_cells p0
@@ -111,38 +113,38 @@ theorem vt_fresh {rd : Reader} {σ : Val} (h : VtH rd σ) :
   have e5 := fsPackT_cells p5
   have e6 := fsPackT_cells p6
   -- the four framework words, and their permutation
-  set S4 : Fs := ⟨[σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4)], [(σ (.n 862), dsObserve),
-    (σ (.n 866), dsObserve), (σ (.n 1168), dsObserve), (σ (.n 1182), dsObserve)]⟩ with hS4d
-  have hS4 : (⟨[σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4)], []⟩ : Fs).absorbAll
-      [σ (.n 862), σ (.n 866), σ (.n 1168), σ (.n 1182)] dsObserve = S4 := by
+  set S4 : Fs := ⟨[σ (.n (val% «verify_tables» "fs0")), σ (.n (val% «verify_tables» "fs1")), σ (.n (val% «verify_tables» "fs2")), σ (.n (val% «verify_tables» "fs3")), σ (.n (val% «verify_tables» "fs4"))], [(σ (.n (val% «verify_tables» "x@1")), dsObserve),
+    (σ (.n (val% «verify_tables» "x@2")), dsObserve), (σ (.n (val% «verify_tables» "x@3")), dsObserve), (σ (.n (val% «verify_tables» "x@4")), dsObserve)]⟩ with hS4d
+  have hS4 : (⟨[σ (.n (val% «verify_tables» "fs0")), σ (.n (val% «verify_tables» "fs1")), σ (.n (val% «verify_tables» "fs2")), σ (.n (val% «verify_tables» "fs3")), σ (.n (val% «verify_tables» "fs4"))], []⟩ : Fs).absorbAll
+      [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3")), σ (.n (val% «verify_tables» "x@4"))] dsObserve = S4 := by
     rw [absorbAll_short _ _ _ (by simp)]; rfl
-  have hin1 : ([.n 863, .n 864, .n 867, .n 868, .n 1169, .n 1170, .n 1183, .n 1184, .n 20,
-      .n 21, .n 22, .n 23, .n 24] : List V).map σ = rateOf S4.pend ++ S4.cap := by
+  have hin1 : ([.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"), .n (val% «verify_tables» "rate[2]@1"), .n (val% «verify_tables» "rate[3]@1"), .n (val% «verify_tables» "rate[4]@1"), .n (val% «verify_tables» "rate[5]@1"), .n (val% «verify_tables» "rate[6]@1"), .n (val% «verify_tables» "rate[7]@1"), .n (val% «verify_tables» "sp[0]@1"),
+      .n (val% «verify_tables» "sp[1]@1"), .n (val% «verify_tables» "sp[2]@1"), .n (val% «verify_tables» "sp[3]@1"), .n (val% «verify_tables» "sp[4]@1")] : List V).map σ = rateOf S4.pend ++ S4.cap := by
     rw [rateOf_eq_cells _ (by simp [hS4d])]
     simp only [hS4d, List.map_cons, List.map_nil, pendCells, List.flatMap_cons, List.flatMap_nil,
       List.length_cons, List.length_nil, List.cons_append, List.nil_append, List.append_nil,
       ← e0, ← e1, ← e2, ← e3, c20, c21, c22, c23, c24]
     rfl
   rw [hin1] at hC1
-  have hcap : capOf S4.perm = [σ (.n 1537), σ (.n 1538), σ (.n 1539), σ (.n 1540), σ (.n 1541)] := by
+  have hcap : capOf S4.perm = [σ (.n (val% «verify_tables» "nxt[8]@1")), σ (.n (val% «verify_tables» "nxt[9]@1")), σ (.n (val% «verify_tables» "nxt[10]@1")), σ (.n (val% «verify_tables» "nxt[11]@1")), σ (.n (val% «verify_tables» "nxt[12]@1"))] := by
     rw [Fs.perm, ← hC1]; rfl
   -- the share and the round's coefficients, after the permutation
-  set S7 : Fs := ⟨capOf S4.perm, [(σ (.n 1542), dsObserve), (σ (.n 1546), dsObserve),
-    (σ (.n 1550), dsObserve)]⟩ with hS7d
+  set S7 : Fs := ⟨capOf S4.perm, [(σ (.n (val% «verify_tables» "x@5")), dsObserve), (σ (.n (val% «verify_tables» "x@6")), dsObserve),
+    (σ (.n (val% «verify_tables» "x@7")), dsObserve)]⟩ with hS7d
   have hS7 : vtFreshFs σ = S7 := by
-    have hsplit : vtFreshWords σ = [σ (.n 862), σ (.n 866), σ (.n 1168), σ (.n 1182)] ++
-        [σ (.n 1542), σ (.n 1546), σ (.n 1550)] := rfl
+    have hsplit : vtFreshWords σ = [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3")), σ (.n (val% «verify_tables» "x@4"))] ++
+        [σ (.n (val% «verify_tables» "x@5")), σ (.n (val% «verify_tables» "x@6")), σ (.n (val% «verify_tables» "x@7"))] := rfl
     have happ : ∀ (s : Fs) (l1 l2 : List E) (t : ℕ),
         s.absorbAll (l1 ++ l2) t = (s.absorbAll l1 t).absorbAll l2 t := by
       intro s l1 l2 t; simp [Fs.absorbAll, List.foldl_append]
-    have h1 : S4.absorb (σ (.n 1542)) dsObserve = ⟨capOf S4.perm, [(σ (.n 1542), dsObserve)]⟩ := by
+    have h1 : S4.absorb (σ (.n (val% «verify_tables» "x@5"))) dsObserve = ⟨capOf S4.perm, [(σ (.n (val% «verify_tables» "x@5")), dsObserve)]⟩ := by
       simp [Fs.absorb, hS4d, rateScalars]
     rw [vtFreshFs, hsplit, happ, hS4]
-    show (S4.absorb (σ (.n 1542)) dsObserve).absorbAll [σ (.n 1546), σ (.n 1550)] dsObserve = S7
+    show (S4.absorb (σ (.n (val% «verify_tables» "x@5"))) dsObserve).absorbAll [σ (.n (val% «verify_tables» "x@6")), σ (.n (val% «verify_tables» "x@7"))] dsObserve = S7
     rw [h1, absorbAll_short _ _ _ (by simp)]
     rfl
-  have hin2 : ([.n 1543, .n 1544, .n 1547, .n 1548, .n 1551, .n 1552, .n 1554, .n 1555, .n 1537,
-      .n 1538, .n 1539, .n 1540, .n 1541] : List V).map σ = rateOf S7.pend ++ S7.cap := by
+  have hin2 : ([.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"), .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2"), .n (val% «verify_tables» "rate[4]@2"), .n (val% «verify_tables» "rate[5]@2"), .n (val% «verify_tables» "rate[6]@2"), .n (val% «verify_tables» "rate[7]@2"), .n (val% «verify_tables» "nxt[8]@1"),
+      .n (val% «verify_tables» "nxt[9]@1"), .n (val% «verify_tables» "nxt[10]@1"), .n (val% «verify_tables» "nxt[11]@1"), .n (val% «verify_tables» "nxt[12]@1")] : List V).map σ = rateOf S7.pend ++ S7.cap := by
     rw [rateOf_eq_cells _ (by simp [hS7d])]
     simp only [hS7d, hcap, List.map_cons, List.map_nil, pendCells, List.flatMap_cons,
       List.flatMap_nil, List.length_cons, List.length_nil, List.cons_append, List.nil_append,
@@ -161,10 +163,10 @@ theorem vt_fresh {rd : Reader} {σ : Val} (h : VtH rd σ) :
     · exact l6
   · rw [hS7]
     simp only [Fs.squeeze, Fs.perm]
-    exact challengeT_value (s0 := .n 1556) (b := 1556) rfl (hP2 0 (by omega))
+    exact challengeT_value (s0 := .n (val% «verify_tables» "nxt[0]@2")) (b := 1551) rfl (hP2 0 (by omega))
   · rw [hS7]
     simp only [Fs.squeeze, Fs.perm]
-    have e : ∀ k, 1556 + 8 + k = 1564 + k := fun k => by omega
+    have e : ∀ k, 1551 + 8 + k = 1559 + k := fun k => by omega
     simp only [e] at hC2
     exact hC2
 

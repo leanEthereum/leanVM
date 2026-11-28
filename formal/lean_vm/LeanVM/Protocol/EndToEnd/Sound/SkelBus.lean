@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Sound.SkelLeaves
-public import LeanVM.Protocol.Verifier.Claims
+import LeanVM.Protocol.Verifier.Claims
 
 /-!
 # The bus phase's skeleton
@@ -20,7 +20,7 @@ a transcript operation (`computedBytecodeValue`).
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -10,21 +10,25 @@ public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Ring.Interface
 public import LeanVM.Guest.B1.KeccakGkr.Lib
 public import LeanVM.Guest.B1.Eq.RsEqRun
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«ring_switch_weight»
+meta import LeanVM.Guest.KernelRfl
+import LeanVM.Guest.StmtsAppend
 
 /-!
-# `ring_switch_weight` (TRIAGE G #66)
+# `ring_switch_weight`
 
 `ring_switch_weight(z_vals, point1, c_table, qkeccakv_g)` (`fn% «ring_switch_weight»`)
-calls `rs_eq_run`, whose chain starts with a row of ones and whose last row holds `ringRow 1 r p k`
-(`Π (r_n^(2^k) + p_n)`, B1-a's `MeaningRsEqRun`), and sums `c_table[k] · row[k]` (`rswTerm`).
+calls `rs_eq_run`, whose last row holds `ringRow 1 r p k` (`Π (r_n^(2^k) + p_n)`,
+`MeaningRsEqRun`), and sums `c_table[k] · row[k]` (`rswTerm`).
 With `p = 1 + r'` the factor is `1 + r_n^(2^k) + r'_n`, so the sum is
 `ringWeight r r' c_table` (`ringWeight_eq`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -93,7 +97,7 @@ theorem foldl_mul_start : ∀ (l : List E) (c : E), l.foldl (· * ·) c = c * l.
     rw [List.foldl_cons, List.foldl_cons, foldl_mul_start l (c * x), foldl_mul_start l (1 * x),
       one_mul, mul_assoc]
 
-/-- With `r' = 1 + p`, a product of `ringWeight` is `ringRow` (B1-a's, `rs_eq_run`'s rows):
+/-- With `r' = 1 + p`, a product of `ringWeight` is `ringRow` (`rs_eq_run`'s rows):
 `1 + v + (1 + p) = v + p` in characteristic two. -/
 theorem rwProd_eq_ringRow (k : ℕ) :
     ∀ (rs ps : List E) (c : E), rs.length = ps.length →
@@ -120,19 +124,19 @@ def rswM (k : ℕ) : ℕ := if k = 0 then 7 else 4 * k + 6
 /-- Term `k` of the sum: `c_table[k]·row[k]`, added to the running sum (`4k + 7`). -/
 def rswTerm (k : ℕ) : List Stmt :=
   if k = 0 then
-    [.atom (.load (.n 5) (.n 2) 0), .atom (.load (.n 6) (.n 4) 0),
-      .atom (.mul (.n 7) (.n 5) (.n 6))]
+    [.atom (.load (.n (val% «ring_switch_weight» "rs_weight@1~0")) (.n (val% «ring_switch_weight» "c_table")) 0), .atom (.load (.n (val% «ring_switch_weight» "rs_weight@1~1")) (.n (val% «ring_switch_weight» "prod_final")) 0),
+      .atom (.mul (.n (val% «ring_switch_weight» "rs_weight@1")) (.n (val% «ring_switch_weight» "rs_weight@1~0")) (.n (val% «ring_switch_weight» "rs_weight@1~1")))]
   else
-    [.atom (.load (.n (4 * k + 4)) (.n 2) k), .atom (.load (.n (4 * k + 5)) (.n 4) k),
+    [.atom (.load (.n (4 * k + 4)) (.n (val% «ring_switch_weight» "c_table")) k), .atom (.load (.n (4 * k + 5)) (.n (val% «ring_switch_weight» "prod_final")) k),
       .atom (.mul (.n (4 * k + 6)) (.n (4 * k + 4)) (.n (4 * k + 5))),
       .atom (.add (.n (4 * k + 7)) (.n (4 * k + 3)) (.n (4 * k + 6)))]
 
 /-- `ring_switch_weight`'s body. -/
 def rswT : List Stmt :=
-  [.call "rs_eq_run" [.n 0, .n 1, .n 3] [.n 4]] ++
-  ((List.range 64).map rswTerm).flatten ++ [.atom (.copy (.n 260) (.n 259)), .ret [.n 260]]
+  [.call "rs_eq_run" [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")] [.n (val% «ring_switch_weight» "prod_final")]] ⧺
+  ((List.range 64).map rswTerm).flatten ⧺ [.atom (.copy (.n (val% «ring_switch_weight» "s3#0")) (.n (val% «ring_switch_weight» "rs_weight@64"))), .ret [.n (val% «ring_switch_weight» "s3#0")]]
 
-theorem rsw_body : (fn% «ring_switch_weight»).body = rswT := stmtsEqb_sound (by decide +kernel)
+theorem rsw_body : (fn% «ring_switch_weight»).body = rswT := by kernel_rfl
 
 theorem find_rsw : coreProgram.find? "ring_switch_weight" = some fn% «ring_switch_weight» :=
   coreProgram_find?_at (j := idx% «ring_switch_weight») rfl
@@ -143,7 +147,7 @@ theorem rswTerm_noRet (k : ℕ) : Stmt.noRetList (rswTerm k) = true := by
 /-- What term `k` asks of a valuation. -/
 theorem holds_rswTerm {k : ℕ} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (rswTerm k) True kret) :
-    LoadHolds rd (σ (.n 2)) k (σ (.n (rswC k))) ∧ LoadHolds rd (σ (.n 4)) k (σ (.n (rswP k))) ∧
+    LoadHolds rd (σ (.n (val% «ring_switch_weight» "c_table"))) k (σ (.n (rswC k))) ∧ LoadHolds rd (σ (.n (val% «ring_switch_weight» "prod_final"))) k (σ (.n (rswP k))) ∧
       σ (.n (rswM k)) = σ (.n (rswC k)) * σ (.n (rswP k)) ∧
       (k ≠ 0 → σ (.n (4 * k + 7)) = σ (.n (4 * (k - 1) + 7)) + σ (.n (rswM k))) := by
   unfold rswTerm at h
@@ -175,12 +179,12 @@ theorem ring_switch_weight_holds : ring_switch_weight_Spec := by
   simp only [rswT, holdsList_append] at hb
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at hb
   obtain ⟨hcall, hb⟩ := hb
-  obtain ⟨hterm, e260, hret⟩ := (holdsList_range_flatten 64 rswTerm rswTerm_noRet _ _).mp hb
+  obtain ⟨hterm, e333, hret⟩ := (holdsList_range_flatten 64 rswTerm rswTerm_noRet _ _).mp hb
   have ht := fun k hk => holds_rswTerm (hterm k hk)
   have hrsm := rs_eq_run_sound rd _ _ hcall
   simp only [List.map_cons, List.map_nil, MeaningRsEqRun] at hrsm
-  obtain ⟨count, hcount, hcg, zs, ps, hzl, hpl, hz, hp, chain, hones, hrows, hret4⟩ := hrsm
-  simp only [List.cons.injEq, and_true] at hret4
+  obtain ⟨count, hcount, hcg, chain, zs, ps, hzl, hpl, hz, hp, hrow0, hrows, hret77⟩ := hrsm
+  simp only [List.cons.injEq, and_true] at hret77
   have hpk : ∀ k < 64, σ (.n (rswP k)) = ringRow 1 zs ps k := by
     intro k hk
     have l := (ht k hk).2.1
@@ -208,7 +212,7 @@ theorem ring_switch_weight_holds : ring_switch_weight_Spec := by
     exact (ht k hk).1
   · rw [← hret]
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true]
-    rw [e260, show (259 : ℕ) = 4 * 63 + 7 from rfl,
+    rw [e333, show (259 : ℕ) = 4 * 63 + 7 from rfl,
       rsw_acc (fun k hk => (ht k hk).2.2.2) 63 (by decide), ringWeight_eq]
     simp only [List.length_map, List.length_range]
     refine gsum_congr fun k hk => ?_

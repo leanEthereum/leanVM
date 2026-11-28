@@ -12,13 +12,10 @@ public import LeanVM.Guest.CoreData
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
-
-/-- **`open_stacked` is sound** (`Interface.lean`), in the guest's `coreProgram`. -/
-abbrev open_stacked_sound_Spec : Prop := open_stacked_sound_SpecP coreProgram
 
 /-- **`open_stacked` is sound with its witness `osW`** (`InterfaceW.lean`), in the guest's
 `coreProgram`. -/

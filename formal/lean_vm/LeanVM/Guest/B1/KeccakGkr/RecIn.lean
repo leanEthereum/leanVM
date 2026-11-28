@@ -18,7 +18,7 @@ which the pack rounds' loops read and write.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics
+openLeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

@@ -9,7 +9,9 @@
 module
 
 public import LeanVM.Protocol.Whir.NovelBasis
-public import LeanVM.Protocol.Compile.Prog
+import LeanVM.Protocol.Compile.Prog
+public import LeanVM.Protocol.Field
+public import Statement.Prover.Script
 
 /-!
 # The candidates of a commitment
@@ -42,7 +44,7 @@ the list members' low parts are candidates).
 
 namespace LeanVM.Protocol.EndToEnd
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Whir Polynomial
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Whir Polynomial
 
 @[expose] public section
 

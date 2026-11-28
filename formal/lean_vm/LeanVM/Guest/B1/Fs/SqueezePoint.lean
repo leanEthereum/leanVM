@@ -8,6 +8,10 @@ module
 
 public import LeanVM.Guest.B1.Fs.Message
 public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Family
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«squeeze_point_from__L»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `squeeze_point_from`
@@ -24,8 +28,8 @@ the first), stored at `point[x + 1]`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -188,11 +192,6 @@ theorem holds_sqChain (z b cap0 : ℕ) (pt : V) (off m : ℕ) (next : Prop) (kre
 /-- A cell index, reduced. -/
 def fin13 (x : ℕ) : Fin 13 := ⟨x % 13, Nat.mod_lt _ (by decide)⟩
 
-/-- Decide the next `if` of an unfolded index function by `omega`. -/
-macro "sp_if" : tactic => `(tactic| first
-  | (rw [ite_eq_right_of_eq_false]; rotate_left; exact eq_false (by omega))
-  | (rw [ite_eq_left_of_eq_true]; rotate_left; exact eq_true (by omega)))
-
 theorem fin13_eq {x : ℕ} {c : Fin 13} (h : x % 13 = c.val) : fin13 x = c := Fin.ext h
 
 /-- The last capacity copied out twice: cells `8 .. 12` of the last squeeze's state, read from the
@@ -217,9 +216,9 @@ theorem sp_copies {b m : ℕ} {S : KeccakState}
 
 /-- The expansion of `squeeze_point_from__L{n + 1}`, `n ≥ 1` squeezes after the given first. -/
 def spfBody (n : ℕ) : List Stmt :=
-  [.atom (.load (.n 5) (.n 6) 0), .atom (.copy (.n 7) (.n 0)), .atom (.copy (.n 8) (.n 1)),
-    .atom (.copy (.n 9) (.n 2)), .atom (.copy (.n 10) (.n 3)), .atom (.copy (.n 11) (.n 4))] ++
-  padRunT 12 ++ ((List.range n).map (sqBlk 13 17 7 (.n 6) 1)).flatten ++
+  [.atom (.load (.n (valf% «squeeze_point_from» "first")) (.n (valf% «squeeze_point_from» "point")) 0), .atom (.copy (.n (valf% «squeeze_point_from» "sp[0]")) (.n (valf% «squeeze_point_from» "fs0"))), .atom (.copy (.n (valf% «squeeze_point_from» "sp[1]")) (.n (valf% «squeeze_point_from» "fs1"))),
+    .atom (.copy (.n (valf% «squeeze_point_from» "sp[2]")) (.n (valf% «squeeze_point_from» "fs2"))), .atom (.copy (.n (valf% «squeeze_point_from» "sp[3]")) (.n (valf% «squeeze_point_from» "fs3"))), .atom (.copy (.n (valf% «squeeze_point_from» "sp[4]")) (.n (valf% «squeeze_point_from» "fs4")))] ⧺
+  padRunT 12 ⧺ ((List.range n).map (sqBlk 13 17 7 (.n (valf% «squeeze_point_from» "point")) 1)).flatten ⧺
   [.atom (.copy (.n (17 + 13 * n)) (.n (17 + 13 * (n - 1) + 8))),
     .atom (.copy (.n (18 + 13 * n)) (.n (17 + 13 * (n - 1) + 9))),
     .atom (.copy (.n (19 + 13 * n)) (.n (17 + 13 * (n - 1) + 10))),
@@ -245,7 +244,7 @@ def spfVals (as : List E) (s : Fs) (n k : ℕ) : E :=
 
 theorem spf_sound {name : String} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
     (hfind : coreProgram.find? name = some f)
-    (hparams : f.params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6])
+    (hparams : f.params = [.n (valf% «squeeze_point_from» "fs0"), .n (valf% «squeeze_point_from» "fs1"), .n (valf% «squeeze_point_from» "fs2"), .n (valf% «squeeze_point_from» "fs3"), .n (valf% «squeeze_point_from» "fs4"), .n (valf% «squeeze_point_from» "first"), .n (valf% «squeeze_point_from» "point")])
     (hbody : f.body = spfBody n) (rd : Reader) (args rets : List E)
     (h : coreProgram.Rel rd name args rets) : MeaningSqueezePointFrom (n + 1) rd args rets := by
   rw [rel_iff_sem hfind, hbody, hparams, spfBody] at h
@@ -254,13 +253,13 @@ theorem spf_sound {name : String} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
   obtain ⟨σ, hp, hfirst, h7, h8, h9, h10, h11, ⟨-, z13, z14, z15, z16⟩, hchain, c0, c1, c2, c3,
     c4, d0, d1, d2, d3, d4, hret⟩ := h
   subst hp
-  set s : Fs := ⟨[σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4)], []⟩ with hsd
+  set s : Fs := ⟨[σ (.n (valf% «squeeze_point_from» "fs0")), σ (.n (valf% «squeeze_point_from» "fs1")), σ (.n (valf% «squeeze_point_from» "fs2")), σ (.n (valf% «squeeze_point_from» "fs3")), σ (.n (valf% «squeeze_point_from» "fs4"))], []⟩ with hsd
   have hz : ZeroRun σ 13 := ⟨z13, z14, z15, z16⟩
   have hcap : (run5 7).map σ = s.cap := by
     simp only [run5, List.map_cons, List.map_nil]
-    rw [show σ (.n 7) = σ (.n 0) from h7, show σ (.n (7 + 1)) = σ (.n 1) from h8,
-      show σ (.n (7 + 2)) = σ (.n 2) from h9, show σ (.n (7 + 3)) = σ (.n 3) from h10,
-      show σ (.n (7 + 4)) = σ (.n 4) from h11]
+    rw [show σ (.n (valf% «squeeze_point_from» "sp[0]")) = σ (.n (valf% «squeeze_point_from» "fs0")) from h7, show σ (.n (valf% «squeeze_point_from» "sp[1]")) = σ (.n (valf% «squeeze_point_from» "fs1")) from h8,
+      show σ (.n (valf% «squeeze_point_from» "sp[2]")) = σ (.n (valf% «squeeze_point_from» "fs2")) from h9, show σ (.n (valf% «squeeze_point_from» "sp[3]")) = σ (.n (valf% «squeeze_point_from» "fs3")) from h10,
+      show σ (.n (valf% «squeeze_point_from» "sp[4]")) = σ (.n (valf% «squeeze_point_from» "fs4")) from h11]
   have hs := sq_sound (s := s) rfl hz hcap hchain
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
   obtain ⟨hB, -⟩ := hs m (by omega)
@@ -306,10 +305,9 @@ theorem spf_sound {name : String} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
           rw [show 17 + 5 + 13 * (m + 1) + 4 = 26 + 13 * (m + 1) by ring]).trans
             (d4.trans (by rw [show 21 + 13 * (m + 1) = 17 + 13 * (m + 1) + 4 by ring]))
 
-
 theorem spf_complete {name : String} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
     (hfind : coreProgram.find? name = some f)
-    (hparams : f.params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6])
+    (hparams : f.params = [.n (valf% «squeeze_point_from» "fs0"), .n (valf% «squeeze_point_from» "fs1"), .n (valf% «squeeze_point_from» "fs2"), .n (valf% «squeeze_point_from» "fs3"), .n (valf% «squeeze_point_from» "fs4"), .n (valf% «squeeze_point_from» "first"), .n (valf% «squeeze_point_from» "point")])
     (hbody : f.body = spfBody n) (rd : Reader) (args rets : List E)
     (h : MeaningSqueezePointFrom (n + 1) rd args rets) : coreProgram.Rel rd name args rets := by
   obtain ⟨f0, f1, f2, f3, f4, first, point, rfl⟩ : ∃ f0 f1 f2 f3 f4 first point,
@@ -331,14 +329,14 @@ theorem spf_complete {name : String} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
     have := c.isLt
     rw [ev, spfVals, show (17 + 13 * x + c.val - 17) / 13 = x by omega,
       show (17 + 13 * x + c.val - 17) % 13 = c.val by omega]
-    repeat sp_if
+    repeat omega_if
     congr 1; apply fin13_eq; omega
   have hp : ∀ x < n, LoadHolds rd point (1 + x) (challengeOf (sqSt s x).perm) := by
     intro x hx
     have := hpt (x + 1) (by simp; omega)
     rw [show 1 + x = x + 1 by omega]
     simpa [sqSt_squeeze1] using this
-  have e6 : σ (.n 6) = point := by simp [ev, spfVals, as]
+  have e6 : σ (.n (valf% «squeeze_point_from» "point")) = point := by simp [ev, spfVals, as]
   have hfirst : LoadHolds rd point 0 first := hpt 0 (by simp)
   rw [rel_iff_sem hfind, hbody, hparams, spfBody]
   simp only [holdsList_append, holds_padRunT, holds_sqChain, Stmt.HoldsList, Stmt.Holds,
@@ -348,13 +346,13 @@ theorem spf_complete {name : String} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
       cellsOfState (sqSt s m).perm false (fin13 (8 + i)) := by
     intro i hi
     rw [ev, spfVals]
-    repeat sp_if
+    repeat omega_if
     rw [show m + 1 - 1 = m by omega, show 17 + 13 * (m + 1) + i - (17 + 13 * (m + 1)) = i by omega]
   have cB : ∀ i < 5, σ (.n (22 + 13 * (m + 1) + i)) =
       cellsOfState (sqSt s m).perm false (fin13 (8 + i)) := by
     intro i hi
     rw [ev, spfVals]
-    repeat sp_if
+    repeat omega_if
     rw [show m + 1 - 1 = m by omega, show 22 + 13 * (m + 1) + i - (22 + 13 * (m + 1)) = i by omega]
   have cC : ∀ i < 5, σ (.n (17 + 13 * m + 8 + i)) =
       cellsOfState (sqSt s m).perm false (fin13 (8 + i)) := by
@@ -363,8 +361,8 @@ theorem spf_complete {name : String} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
     exact hv m (by omega) _
   refine ⟨σ, by simp [ev, spfVals, as], ?_, ?_, ?_, ?_, ?_, ?_, ⟨?_, hz⟩,
     ⟨sq_complete (s := s) rfl hz hcap hv (fun x hx ↦ by rw [e6]; exact hp x hx), ?_⟩⟩
-  · show LoadHolds rd (σ (.n 6)) 0 (σ (.n 5))
-    rw [e6, show σ (.n 5) = first by simp [ev, spfVals, as]]; exact hfirst
+  · show LoadHolds rd (σ (.n (valf% «squeeze_point_from» "point"))) 0 (σ (.n (valf% «squeeze_point_from» "first")))
+    rw [e6, show σ (.n (valf% «squeeze_point_from» "first")) = first by simp [ev, spfVals, as]]; exact hfirst
   all_goals try (simp [ev, spfVals, as]; done)
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [show m + 1 - 1 = m by omega, show 17 + 13 * (m + 1) = 17 + 13 * (m + 1) + 0 by ring,
@@ -395,180 +393,14 @@ theorem spf_complete {name : String} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
       cB 2 (by omega), cB 3 (by omega), cB 4 (by omega)]
     rfl
 
-set_option maxRecDepth 100000 in
-theorem spf_found_6 : coreProgram.find? (spfName 6) = some fn% «squeeze_point_from__L6» ∧
-    (fn% «squeeze_point_from__L6»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L6»).body = spfBody 5 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L6») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_7 : coreProgram.find? (spfName 7) = some fn% «squeeze_point_from__L7» ∧
-    (fn% «squeeze_point_from__L7»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L7»).body = spfBody 6 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L7») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_8 : coreProgram.find? (spfName 8) = some fn% «squeeze_point_from__L8» ∧
-    (fn% «squeeze_point_from__L8»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L8»).body = spfBody 7 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L8») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_9 : coreProgram.find? (spfName 9) = some fn% «squeeze_point_from__L9» ∧
-    (fn% «squeeze_point_from__L9»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L9»).body = spfBody 8 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L9») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_10 : coreProgram.find? (spfName 10) = some fn% «squeeze_point_from__L10» ∧
-    (fn% «squeeze_point_from__L10»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L10»).body = spfBody 9 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L10») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_11 : coreProgram.find? (spfName 11) = some fn% «squeeze_point_from__L11» ∧
-    (fn% «squeeze_point_from__L11»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L11»).body = spfBody 10 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L11») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_12 : coreProgram.find? (spfName 12) = some fn% «squeeze_point_from__L12» ∧
-    (fn% «squeeze_point_from__L12»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L12»).body = spfBody 11 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L12») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_13 : coreProgram.find? (spfName 13) = some fn% «squeeze_point_from__L13» ∧
-    (fn% «squeeze_point_from__L13»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L13»).body = spfBody 12 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L13») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_14 : coreProgram.find? (spfName 14) = some fn% «squeeze_point_from__L14» ∧
-    (fn% «squeeze_point_from__L14»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L14»).body = spfBody 13 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L14») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_15 : coreProgram.find? (spfName 15) = some fn% «squeeze_point_from__L15» ∧
-    (fn% «squeeze_point_from__L15»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L15»).body = spfBody 14 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L15») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_16 : coreProgram.find? (spfName 16) = some fn% «squeeze_point_from__L16» ∧
-    (fn% «squeeze_point_from__L16»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L16»).body = spfBody 15 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L16») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_17 : coreProgram.find? (spfName 17) = some fn% «squeeze_point_from__L17» ∧
-    (fn% «squeeze_point_from__L17»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L17»).body = spfBody 16 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L17») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_18 : coreProgram.find? (spfName 18) = some fn% «squeeze_point_from__L18» ∧
-    (fn% «squeeze_point_from__L18»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L18»).body = spfBody 17 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L18») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_19 : coreProgram.find? (spfName 19) = some fn% «squeeze_point_from__L19» ∧
-    (fn% «squeeze_point_from__L19»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L19»).body = spfBody 18 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L19») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_20 : coreProgram.find? (spfName 20) = some fn% «squeeze_point_from__L20» ∧
-    (fn% «squeeze_point_from__L20»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L20»).body = spfBody 19 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L20») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_21 : coreProgram.find? (spfName 21) = some fn% «squeeze_point_from__L21» ∧
-    (fn% «squeeze_point_from__L21»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L21»).body = spfBody 20 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L21») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_22 : coreProgram.find? (spfName 22) = some fn% «squeeze_point_from__L22» ∧
-    (fn% «squeeze_point_from__L22»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L22»).body = spfBody 21 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L22») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_23 : coreProgram.find? (spfName 23) = some fn% «squeeze_point_from__L23» ∧
-    (fn% «squeeze_point_from__L23»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L23»).body = spfBody 22 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L23») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_24 : coreProgram.find? (spfName 24) = some fn% «squeeze_point_from__L24» ∧
-    (fn% «squeeze_point_from__L24»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L24»).body = spfBody 23 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L24») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_25 : coreProgram.find? (spfName 25) = some fn% «squeeze_point_from__L25» ∧
-    (fn% «squeeze_point_from__L25»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L25»).body = spfBody 24 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L25») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_26 : coreProgram.find? (spfName 26) = some fn% «squeeze_point_from__L26» ∧
-    (fn% «squeeze_point_from__L26»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L26»).body = spfBody 25 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L26») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_27 : coreProgram.find? (spfName 27) = some fn% «squeeze_point_from__L27» ∧
-    (fn% «squeeze_point_from__L27»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L27»).body = spfBody 26 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L27») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_28 : coreProgram.find? (spfName 28) = some fn% «squeeze_point_from__L28» ∧
-    (fn% «squeeze_point_from__L28»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L28»).body = spfBody 27 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L28») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_29 : coreProgram.find? (spfName 29) = some fn% «squeeze_point_from__L29» ∧
-    (fn% «squeeze_point_from__L29»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L29»).body = spfBody 28 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L29») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
-
-set_option maxRecDepth 100000 in
-theorem spf_found_30 : coreProgram.find? (spfName 30) = some fn% «squeeze_point_from__L30» ∧
-    (fn% «squeeze_point_from__L30»).params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧
-      (fn% «squeeze_point_from__L30»).body = spfBody 29 :=
-  ⟨coreProgram_find?_at (j := idx% «squeeze_point_from__L30») rfl, rfl,
-    stmtsEqb_sound (by decide +kernel)⟩
+/-- The deployed `squeeze_point_from__L{n}`, `6 ≤ n ≤ 30`, are the template. -/
+private theorem spf_found :
+    coreRunB (idxs% «squeeze_point_from__L» 6 31) (fun i ↦ spfName (i + 6))
+      (shapeB [.n (valf% «squeeze_point_from» "fs0"), .n (valf% «squeeze_point_from» "fs1"),
+        .n (valf% «squeeze_point_from» "fs2"), .n (valf% «squeeze_point_from» "fs3"),
+        .n (valf% «squeeze_point_from» "fs4"), .n (valf% «squeeze_point_from» "first"),
+        .n (valf% «squeeze_point_from» "point")] fun i ↦ spfBody (i + 5)) = true := by
+  decide +kernel
 
 /-- `squeeze_point_from__L{n}`'s core IR is its meaning, for every deployed `n`. -/
 def squeeze_point_from_Spec : Prop := squeeze_point_from_SpecP coreProgram
@@ -576,39 +408,9 @@ def squeeze_point_from_Spec : Prop := squeeze_point_from_SpecP coreProgram
 /-- **`squeeze_point_from`'s core IR is its meaning**, at every deployed `n`. -/
 theorem squeeze_point_from_holds : squeeze_point_from_Spec := by
   intro n hn rd args rets
-  simp only [spfDeployed, List.mem_map, List.mem_range] at hn
-  obtain ⟨i, hi, rfl⟩ := hn
-  have go : ∀ {m c : ℕ} {fn : Fn}, 1 ≤ m → coreProgram.find? (spfName c) = some fn ∧
-      fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧ fn.body = spfBody m → c = m + 1 →
-      (coreProgram.Rel rd (spfName c) args rets ↔ MeaningSqueezePointFrom c rd args rets) := by
-    rintro m c fn hm ⟨h1, h2, h3⟩ rfl
-    exact ⟨spf_sound m hm h1 h2 h3 rd args rets, spf_complete m hm h1 h2 h3 rd args rets⟩
-  interval_cases i
-  · exact go (by decide) spf_found_6 rfl
-  · exact go (by decide) spf_found_7 rfl
-  · exact go (by decide) spf_found_8 rfl
-  · exact go (by decide) spf_found_9 rfl
-  · exact go (by decide) spf_found_10 rfl
-  · exact go (by decide) spf_found_11 rfl
-  · exact go (by decide) spf_found_12 rfl
-  · exact go (by decide) spf_found_13 rfl
-  · exact go (by decide) spf_found_14 rfl
-  · exact go (by decide) spf_found_15 rfl
-  · exact go (by decide) spf_found_16 rfl
-  · exact go (by decide) spf_found_17 rfl
-  · exact go (by decide) spf_found_18 rfl
-  · exact go (by decide) spf_found_19 rfl
-  · exact go (by decide) spf_found_20 rfl
-  · exact go (by decide) spf_found_21 rfl
-  · exact go (by decide) spf_found_22 rfl
-  · exact go (by decide) spf_found_23 rfl
-  · exact go (by decide) spf_found_24 rfl
-  · exact go (by decide) spf_found_25 rfl
-  · exact go (by decide) spf_found_26 rfl
-  · exact go (by decide) spf_found_27 rfl
-  · exact go (by decide) spf_found_28 rfl
-  · exact go (by decide) spf_found_29 rfl
-  · exact go (by decide) spf_found_30 rfl
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hn
+  obtain ⟨_, hf, hp, hb⟩ := coreRunB_shape spf_found (List.mem_range.mp hi)
+  exact ⟨spf_sound _ (by omega) hf hp hb rd args rets, spf_complete _ (by omega) hf hp hb rd args rets⟩
 
 end
 end LeanVM.Guest.B1

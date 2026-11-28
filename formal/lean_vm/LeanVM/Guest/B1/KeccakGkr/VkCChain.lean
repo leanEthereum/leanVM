@@ -13,17 +13,17 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCHon
 # The layers' chain
 
 From `ChainOk`, layer `k`'s words have their lengths and its two checks hold (`chainOk_at`), and
-the claim and sponge after layer `k` are its `layerClaim` and `layerBeta` (`chainEnd_succ`). For a
+the claim and sponge after layer `k` are its `layerClaim` and `layerBeta` (`layer_succ`). For a
 `VkData` with its run's facts: every claim's point has `τ - 3` coordinates (`chain_point`), the
 sponge before layer `k` is `(layer k).s0` (`chain_s0`), and layer `k` has the facts
-`layer_completeAtF` takes (`layer_facts`).
+`layer_completeAtFB` takes (`layer_facts`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Protocol.KeccakGkr
 
 @[expose] public section
 
@@ -165,7 +165,7 @@ theorem layer_cap (h : D.Ok) {k : ℕ} (hk : k < 12) : (D.layer k).cap.length = 
     simp only [layer, he, layerBeta]
     simp [Fs.squeeze, capOf]
 
-/-- **Layer `k`'s facts**: what `layer_completeAtF` takes of its data. -/
+/-- **Layer `k`'s facts**: what `layer_completeAtFB` takes of its data. -/
 theorem layer_facts (h : D.Ok) {k : ℕ} (hk : k < 12) :
     (D.layer k).product.length = 47 ∧
       (((D.layer k).s0 (firstOf k)).absorbAll (D.layer k).product dsObserve).GrindOk sGrindBits

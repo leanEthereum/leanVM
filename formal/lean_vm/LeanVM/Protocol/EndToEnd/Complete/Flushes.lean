@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.LeanIsa
-public import LeanVM.Protocol.Verifier
+import LeanVM.Protocol.Verifier
 
 /-!
 # The verifier tables are the instance's
@@ -44,8 +44,8 @@ over `K` (`refNF_eq_clNF`), once per table and side. No mismatch.
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa CompPoly CPoly
+openLeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
+openLeanVM.Protocol.LeanIsa CompPoly CPoly
 
 @[expose] public section
 
@@ -247,15 +247,6 @@ def Coef.evK : Coef → K
 /-- `GEN` is the generator of `K`, lifted. -/
 theorem gen_eq_ofK : Verifier.gen = ofK g := rfl
 
-/-- The lift of zero. -/
-theorem ofK_zero' : ofK 0 = 0 := _root_.map_zero (algebraMap K E)
-
-/-- The lift of one. -/
-theorem ofK_one' : ofK 1 = 1 := _root_.map_one (algebraMap K E)
-
-/-- The lift of a power. -/
-theorem ofK_pow (a : K) (n : ℕ) : ofK (a ^ n) = ofK a ^ n := map_pow (algebraMap K E) a n
-
 /-- Every coefficient lies in `K`: its value is the lift of its value in `K`. -/
 theorem Coef.ev_eq : ∀ c : Coef, c.ev = ofK c.evK
   | .zero => by simp [Coef.ev, Coef.evK]
@@ -323,7 +314,7 @@ def stateDerived (f : FlushesC) (pc fp : ℕ) (npc nfp : FormC) : FlushesC :=
 def stateStep (f : FlushesC) (pc fp : ℕ) : FlushesC :=
   f.stateDerived pc fp (FormC.col pc 1) (FormC.col fp)
 
-/-- `Flushes._counted`. -/
+/-- `Flushes.counted`. -/
 def counted (f : FlushesC) (pre : List FormC) (counter : FormC) (count : ℕ)
     (suffix : List FormC) : FlushesC :=
   f.pair (pre ++ [counter] ++ suffix) (pre ++ [FormC.col count] ++ suffix)
@@ -741,7 +732,7 @@ theorem refConstraints_eval (t : Fin 6) (row : Fin (width (opIdx t)) → K) :
     simp only [jumpConstraints, h5, h12, h13, g5, g12, g13, List.map_cons, List.map_nil,
       termsEval_cons, termsEval_nil, List.prod_cons, List.prod_nil, r5, r12, r13, ofK_add,
       ofK_mul, List.cons.injEq, and_true]
-    simp only [mul_one, one_mul, ofK_one', ofK_zero', add_zero]
+    simp only [mul_one, one_mul, ofK_one, ofK_zero, add_zero]
     constructor <;> ring
   · rw [constraints_opIdx_ne_jump t ht]
     fin_cases t

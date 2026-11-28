@@ -6,7 +6,11 @@
 
 module
 
-public import LeanVM.Protocol.Spine.Instance
+public import LeanVM.Parameters.Field
+public import ArkLib.OracleReduction.OracleInterface
+public import CompPoly.Multilinear.Basic
+public import CompPoly.Multivariate.Basic
+public import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # Errors as fractions of `|E|`
@@ -18,8 +22,8 @@ schedules and the errors charged to each challenge are in `LeanVM.Protocol.Spine
 
 namespace LeanVM.Protocol
 
-open LeanVM.Parameters
-open scoped NNReal
+openLeanVM.Parameters
+open scopedNNReal
 
 @[expose] public section
 

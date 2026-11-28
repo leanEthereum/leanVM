@@ -3,7 +3,7 @@ module
 public import LeanVM.Protocol.Extraction.Defs
 public import Mathlib.Data.List.Basic
 public import Mathlib.Tactic.IntervalCases
-public import LeanVM.Protocol.WithHash
+import LeanVM.Protocol.WithHash
 
 /-!
 # The computed committed word is the statement's (proofs)
@@ -26,8 +26,7 @@ public import LeanVM.Protocol.WithHash
 * **`committedWordC_eq`**: with `AnswersInj answers` and keys covering the support,
   `committedWordC answers keys root height width = committedWord answers root height width`.
   It replaces the classical choice.
-* **`committedWordC_keys_congr`**: two covering key lists give the same word (no injectivity
-  needed); the RPM bridge rewrites the answer function and then changes the keys.
+* `subtreeLeaves_congr`: the computed leaves depend on the pairs only through the lookup.
 
 `AnswersInj` is a verbatim copy of leanerVM `lean_vm/LeanVM/Protocol/Compile/Rom/Log.lean`
 (`mumbai`, `935b9d40`).
@@ -35,8 +34,8 @@ public import LeanVM.Protocol.WithHash
 
 namespace LeanVM.Extraction.MerkleProofs
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Extraction
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+openLeanVM.Extraction
 
 public section
 

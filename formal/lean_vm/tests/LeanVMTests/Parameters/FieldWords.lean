@@ -6,7 +6,7 @@ meta import LeanVM.Parameters.Field
 /-!
 # Tests: the field arithmetic as compiled
 
-`Statement.Fast.FieldWords` and `Statement.Fast.QuadExt` change what `K` and `E`
+`FastFields.FieldWords` and `FastFields.QuadExt` change what `K` and `E`
 arithmetic compiles to, never what it is: `mul_eq_mulWords` and `instMul_eq_instMulFast` are
 theorems. The compiled checks (`#guard`) below run the word-level product, inverse and the
 unrolled quadratic product against vectors computed independently (arbitrary-precision integers: the
@@ -18,7 +18,7 @@ compiler. A wrong vector is a mutation each check rejects (`K.ofBits 0x1A â‰  â€
 
 namespace LeanVMTests.Parameters.FieldWords
 
-open LeanVM.Parameters
+openLeanVM.Parameters
 
 public section
 

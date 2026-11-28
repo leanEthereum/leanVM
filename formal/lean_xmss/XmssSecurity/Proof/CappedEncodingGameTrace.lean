@@ -1,9 +1,21 @@
 module
 
-public import XmssSecurity.Proof.CappedEncodingMonitor
 public import XmssSecurity.Proof.CappedSigningCacheTrace
+public import XmssSecurity.Proof.EncodingActionTrace
 
 @[expose] public section
+
+/-!
+# The detailed game with its encoding action trace
+
+`cappedDetailedGameWithEncodingTrace` runs the detailed game of the concrete scheme (its capped
+retry signer) with the signing cache trace and, on top, the encoding actions of
+`EncodingActionTrace`: each oracle step appends its observation, and the final verification appends
+the forgery's fresh encoding query. Forgetting the encoding trace gives
+`cappedDetailedGameWithSigningTrace` (`cappedDetailedGameWithEncodingTrace_projection`), and
+forgetting both traces `detailedGameWithCache`
+(`cappedDetailedGameWithEncodingTrace_cache_projection`).
+-/
 
 open OracleComp OracleSpec
 
@@ -18,7 +30,7 @@ noncomputable def cappedEncodingTracedMappedAdversaryImpl
     (cappedCacheTracedMappedAdversaryImpl publicKey secretKey)
     (encodingActionTraceUpdate secretKey)
 
-theorem cappedEncodingTracedMappedAdversaryImpl_projection
+theorem cappedEncodingTracedMappedAdversaryImpl_projection {α : Type _}
     (publicKey : PublicKey) (secretKey : SecretKey)
     (computation : OracleComp (OracleWorld + SigningSpec) α)
     (initialState : QueryCache HashSpec × SigningCacheTrace)
@@ -27,8 +39,8 @@ theorem cappedEncodingTracedMappedAdversaryImpl_projection
         (simulateQ (cappedEncodingTracedMappedAdversaryImpl publicKey secretKey)
           computation).run (initialState, initialTrace) =
       (simulateQ (cappedCacheTracedMappedAdversaryImpl publicKey secretKey)
-        computation).run initialState := by
-  exact OracleComp.extendState_run_proj_eq
+        computation).run initialState :=
+  OracleComp.extendState_run_proj_eq
     (cappedCacheTracedMappedAdversaryImpl publicKey secretKey)
     (encodingActionTraceUpdate secretKey) computation initialState initialTrace
 

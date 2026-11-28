@@ -3,7 +3,7 @@ import LeanVM.Protocol.ToArkLib.Oracles
 import LeanVM.Protocol.Field
 import LeanVM.Protocol.Spine.Errors
 import LeanVM.Protocol.Spine.Slots
-import LeanVM.Protocol.Spine.Toy
+import LeanVMTests.Protocol.Toy
 import LeanVM.Protocol.RingFields
 
 /-!
@@ -47,7 +47,7 @@ are named as definitions before a guard uses them.
 
 namespace LeanVMTests.Protocol.Sumcheck
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Sumcheck CompPoly CMlPolynomialEval
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Sumcheck CompPoly CMlPolynomialEval
   OracleComp OracleSpec
 
 /-- No oracle. -/
@@ -334,7 +334,7 @@ theorem completeSide :
 
 /-! ## Knowledge soundness -/
 
-open scoped NNReal
+open scopedNNReal
 
 /-- Knowledge soundness of the plain sumcheck on `t₁ · t₂`, at `overE 2` per round; a plain
 definition, so it computes. -/

@@ -8,6 +8,14 @@ import all LeanVM.Protocol.EndToEnd.Sound.SkelWhir
 import all LeanVM.Protocol.EndToEnd.Sound.Avail
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
 import all Statement.LeanVmVerifier
+import all Statement.Verifier.Transcript
+import all Statement.Verifier.Multilinear
+import all Statement.Verifier.Layout
+import all Statement.Verifier.Bus
+import all Statement.Verifier.Whir
+import all Statement.Verifier.Keccak
+import all Statement.Verifier.RingSwitch
+import all Statement.Verifier.Lib
 import all Statement.CostMachine
 
 /-!
@@ -22,9 +30,9 @@ import all Statement.CostMachine
 
 namespace LeanVM.Cost.AS
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS
-open LeanVM.Protocol.EndToEnd.Sound Common
+openLeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS
+openLeanVM.Protocol.EndToEnd.Sound Common
 
 public section
 

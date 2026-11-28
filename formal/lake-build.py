@@ -25,15 +25,22 @@ and the run fails (with `--keep-going`, every module that does not import a fail
 lists every failure, as when adapting the proofs to a spec change); otherwise `lake build --no-build` must find the targets up to date, and a plain `lake build` of
 them, which replays the warnings, ends the run.
 
+macOS has neither a systemd scope nor an address-space limit: the budget is the only guard there, and a module's
+anonymous memory is its physical footprint.
+
 `--dev` is for development only, never for a gate or CI: it builds from `DIR/.lake/lakefile.dev.toml`, written from
 `DIR/lakefile.toml` with `buildDir = ".lake/build-dev"` and `debug.skipKernelTC` set on the package's libraries other
 than its test driver. Elaboration still runs (tactics, `simp`, `omega`, the elaborator's `decide`, warnings as
 errors), and the kernel checks only the modules `--dev-kernel` names (`kernel_modules`): by default those that
-tie a guest function's body or the core data to a template (`stmtsEqb`, or a `decide +kernel` that reads the core IR),
+tie a guest function's body or the core data to a template (`stmtsEqb` or `kernel_rfl`, or a `decide +kernel` that reads the core IR),
 so a stale template fails here as in the real build; `all`, every module the kernel decides something in, and the
 `kernel_lit` and `win_lit` values, but the guest's other certificates (budgets and tables too, slower);
 `none`, nothing, so that a false `decide +kernel` is accepted. `#print axioms` shows none of it. The option is
 in Lake's traces and the build directory is separate, so a dev `.olean` never satisfies the real build.
+
+Outside CI, the run turns on Lake's local artifact cache (`LAKE_ARTIFACT_CACHE`, `LAKE_RESTORE_ARTIFACTS`, unless set):
+every module's build products are stored by their trace's hash, in the toolchain's directory or `LAKE_CACHE_DIR`, so
+other clones of the repository and a return to an earlier branch reuse them instead of rebuilding.
 """
 
 from __future__ import annotations
@@ -126,7 +133,8 @@ def wrap(tool: str, args: list[str]) -> None:
                 # once more, alone; or again, after the watchdog or a crash
                 again_alone = not alone and (code == -signal.SIGKILL or out_of_memory(code, err))
                 again = not again_alone and code in (-signal.SIGTERM, -signal.SIGSEGV) and attempt < RETRIES
-                say(f"done {code} {time.monotonic() - start:.3f} {usage.ru_utime + usage.ru_stime:.3f} {usage.ru_maxrss} "
+                maxrss = usage.ru_maxrss // 1024 if MAC else usage.ru_maxrss  # KB; macOS counts bytes
+                say(f"done {code} {time.monotonic() - start:.3f} {usage.ru_utime + usage.ru_stime:.3f} {maxrss} "
                     f"{int(again_alone or again)}")
                 if again_alone:
                     alone = True
@@ -197,12 +205,18 @@ def header_imports(path: Path) -> list[str]:
 
 
 def source_files(pkg: Path) -> dict[tuple[str, ...], list[str]]:
-    """The imports of each file of the package and of its path dependencies, by its path's parts (a dependency's
-    from its parent, so `Statement/X.lean` is `Statement.X`)."""
+    """The imports of each file of the package and of its path dependencies, theirs included, by its path's parts (a
+    dependency's from its parent, so `Statement/X.lean` is `Statement.X`)."""
     files = {}
-    deps = [Path(r["path"]) for r in tomllib.loads((pkg / "lakefile.toml").read_text(encoding="utf-8")).get("require", [])
-            if "path" in r] if (pkg / "lakefile.toml").exists() else []
-    for src, base in [(pkg, pkg), *(((pkg / d).resolve(), (pkg / d).resolve().parent) for d in deps)]:
+    deps, todo = [], [pkg.resolve()]
+    while todo:
+        config = todo.pop() / "lakefile.toml"
+        for r in tomllib.loads(config.read_text(encoding="utf-8")).get("require", []) if config.exists() else []:
+            dep = (config.parent / r["path"]).resolve() if "path" in r else None
+            if dep and dep != pkg.resolve() and dep not in deps:
+                deps.append(dep)
+                todo.append(dep)
+    for src, base in [(pkg, pkg), *((d, d.parent) for d in deps)]:
         for root, dirs, names in os.walk(src):
             dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("target", "node_modules")]
             for name in names:
@@ -242,8 +256,39 @@ def priorities(pkg: Path, table: dict[str, list[float]]) -> dict[str, float]:
 
 # The scheduler.
 
+# macOS has no `/proc`: the machine's and a process's memory and CPU time come from Mach and libproc.
+MAC = sys.platform == "darwin"
+if MAC:
+    import ctypes
+
+    LIBC = ctypes.CDLL(None)
+    HOST = LIBC.mach_host_self()
+    PAGE = os.sysconf("SC_PAGE_SIZE")
+    _timebase = (ctypes.c_uint32 * 2)()
+    LIBC.mach_timebase_info(_timebase)
+    MACH_TICK = _timebase[0] / _timebase[1] / 1e9  # seconds
+
+
+def mac_host(flavor: int) -> list[int]:
+    """The host's statistics as 32-bit words: `HOST_VM_INFO64` (4) or `HOST_CPU_LOAD_INFO` (3)."""
+    buf, count = (ctypes.c_uint32 * 64)(), ctypes.c_uint32(64)
+    LIBC.host_statistics64(HOST, flavor, buf, ctypes.byref(count))
+    return list(buf)
+
+
+def mac_rusage(pid: int) -> list[int]:
+    """A process's `rusage_info_v0` after its UUID: its CPU times in Mach ticks at 0 and 1, its resident size at 6 and
+    its physical footprint at 7."""
+    buf = (ctypes.c_uint64 * 12)()
+    return list(buf[2:]) if LIBC.proc_pid_rusage(pid, 0, buf) == 0 else [0] * 10
+
 
 def meminfo(key: str) -> int:
+    if MAC:  # available, as Linux counts it: the free, file-backed and purgeable pages (`vm_statistics64`)
+        if key == "MemTotal":
+            return os.sysconf("SC_PHYS_PAGES") * PAGE
+        vm = mac_host(4)
+        return (vm[0] + vm[34] + vm[22]) * PAGE
     with open("/proc/meminfo", encoding="ascii") as file:
         for line in file:
             if line.startswith(key + ":"):
@@ -252,7 +297,11 @@ def meminfo(key: str) -> int:
 
 
 def proc_status(pid: int) -> tuple[int, int]:
-    """A process's resident anonymous and file-backed memory, in bytes."""
+    """A process's resident anonymous and file-backed memory, in bytes. On macOS its footprint, which counts its
+    compressed memory too, and the rest of its resident size."""
+    if MAC:
+        usage = mac_rusage(pid)
+        return usage[7], max(usage[6] - usage[7], 0)
     anon = file_backed = 0
     try:
         with open(f"/proc/{pid}/status", encoding="ascii") as file:
@@ -268,6 +317,9 @@ def proc_status(pid: int) -> tuple[int, int]:
 
 def cpu_seconds(pid: int) -> float:
     """A process's user and system CPU time."""
+    if MAC:
+        usage = mac_rusage(pid)
+        return (usage[0] + usage[1]) * MACH_TICK
     try:
         with open(f"/proc/{pid}/stat", encoding="ascii") as file:
             fields = file.read().rsplit(")", 1)[1].split()
@@ -286,6 +338,10 @@ def cgroup_file(name: str) -> Path | None:
 
 
 def cpu_ticks() -> tuple[int, int]:
+    """The machine's busy and total CPU ticks."""
+    if MAC:
+        user, system, idle, nice = mac_host(3)[:4]
+        return user + system + nice, user + system + idle + nice
     with open("/proc/stat", encoding="ascii") as file:
         fields = [int(x) for x in file.readline().split()[1:]]
     return sum(fields) - fields[3] - fields[4], sum(fields)
@@ -474,12 +530,12 @@ def fake_sysroot(real: Path, into: Path) -> None:
 
 # The modules the kernel still checks under `--dev`. `ties` (the default): those that equate a guest function's body,
 # or the core data, with a template, which a guest change makes stale and elaboration alone does not check: a
-# `stmtsEqb` tie (`tbStmtsEqb` too), a use of the `vc` tactic outside comments (whose proof only the kernel checks),
-# or a `decide +kernel` in a module that reads a body or the core program (`fn% «s»`, `core% «s» m`, `coreOf`, …)
-# or imports the core IR. `all`: every module the kernel decides something in (budgets, tables), and every
-# `kernel_lit` and `win_lit` value, but the modules `guest-core`, `guest-memory` and `guest-tables` write, the
-# generators' exact output, left to the gate.
-TIE = re.compile(r"stmtsEqb", re.I)
+# `stmtsEqb` tie or a `kernel_rfl` one, a use of the `vc` tactic outside comments (whose proof only
+# the kernel checks), or a `decide +kernel` in a module that reads a body or the core program (`fn% «s»`, `core% «s» m`,
+# `coreOf`, …) or imports the core IR. `all`: every module the kernel decides something in (budgets, tables), every
+# `kernel_rfl` tie, and every `kernel_lit` and `win_lit` value, but the modules `guest-core`, `guest-memory` and
+# `guest-tables` write, the generators' exact output, left to the gate.
+TIE = re.compile(r"stmtsEqb|\bkernel_rfl\b", re.I)
 # `vc` as a token outside comments; a binder named `vc` only keeps the kernel on one more module.
 VC = re.compile(r"(?<![\w.'`«])vc(?![\w.'»])")
 COMMENT = re.compile(r"/-.*?-/|--[^\n]*", re.S)
@@ -497,7 +553,7 @@ def kernel_checked(text: str, which: str) -> bool:
     if any(h in text[:600] for h in GEN_HEADERS):
         return False
     if which == "all":
-        return "decide +kernel" in text
+        return "decide +kernel" in text or bool(TIE.search(text))
     return (bool(TIE.search(text)) or bool(VC.search(COMMENT.sub("", text)))
             or "decide +kernel" in text and bool(CORE_READ.search(text)))
 
@@ -549,7 +605,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("dir", type=Path, help="the Lake package")
     parser.add_argument("targets", nargs="*", help="what to build (default: the default targets)")
-    parser.add_argument("--jobs", type=int, default=len(os.sched_getaffinity(0)), help="modules at once (default: the cores)")
+    cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
+    parser.add_argument("--jobs", type=int, default=cores, help="modules at once (default: the cores)")
     parser.add_argument("--mem", type=float, help="memory budget in GB (default: the machine's less 4)")
     parser.add_argument("--cap", type=float, help="the scope's memory cap in GB (default: the machine's less 1)")
     parser.add_argument("--no-scope", action="store_true", help="no systemd scope")
@@ -570,6 +627,9 @@ def main() -> None:
     budget = int(opts.mem * GB) if opts.mem else max(total - 4 * GB, 2 * GB)
     if not opts.no_scope:
         in_scope(int(opts.cap * GB) if opts.cap else total - GB, budget)
+    if not os.environ.get("CI"):  # CI keeps `.lake` in its own cache
+        os.environ.setdefault("LAKE_ARTIFACT_CACHE", "true")
+        os.environ.setdefault("LAKE_RESTORE_ARTIFACTS", "true")  # `lake env` and the tests read `.lake/build`
     pkg = opts.dir.resolve()
     lake = ["lake", "-f", str(dev_config(pkg))] if opts.dev else ["lake"]
     if opts.dev:

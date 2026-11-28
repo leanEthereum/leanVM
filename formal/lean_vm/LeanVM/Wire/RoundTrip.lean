@@ -31,8 +31,8 @@ public section
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+openLeanVM.Protocol.Compile
 
 /-! ## The transcribed decoding is the one with a hash -/
 
@@ -117,8 +117,6 @@ theorem roundTrip_of
 `LeanVM.Wire.Unprune`). -/
 theorem roundTrip : RoundTripStatement :=
   roundTrip_of (fun _ _ hw ↦ readProof_toBytes hw) fun _ _ _ _ hp ↦ unprunePhase_prunePhase hp
-
-/-! ## The round trip in the deployed forms -/
 
 end LeanVM.Wire
 

@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.Claims
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # The facts an honest run threads
@@ -29,8 +30,8 @@ to each other: the bus's `BusResult` to the table sumcheck. Against the honest p
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
 
 @[expose] public section
 

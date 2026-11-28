@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Prover.Keccak.Layer
 public import LeanVM.Prover.Keccak.Open
+import LeanVM.Protocol.Keccak.Gkr
 
 /-!
 # The reduction
@@ -21,7 +22,7 @@ inputs' opening (`corr_input`).
 
 namespace LeanVM.Prover.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 

@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Protocol.Errors
-public import Common.Linear
+import Common.Linear
 
 /-!
 # The errors in bits
@@ -22,7 +22,7 @@ With `V = verifierQueries = 13708`:
 
 namespace LeanVM
 
-open scoped ENNReal
+open scopedENNReal
 
 @[expose] public section
 

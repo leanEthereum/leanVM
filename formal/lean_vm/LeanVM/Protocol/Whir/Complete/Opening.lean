@@ -8,10 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
+import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
 public import Statement.Prover.Whir
+import LeanVM.Parameters.Whir
 
 /-!
 # Completeness of the WHIR opening
@@ -41,7 +42,7 @@ namespace LeanVM.Protocol.Whir.Complete
 
 open LeanVM.Prover (Script levelsA)
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
   LeanVM.Protocol.Compile LeanVM.Protocol.Whir Finset
 
 @[expose] public section

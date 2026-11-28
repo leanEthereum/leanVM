@@ -12,26 +12,27 @@ public import LeanVM.Guest.B1.Tables.VtC.ABound
 public import LeanVM.Guest.B1.Selectors.SharedWeight
 public import LeanVM.Guest.Budget.Weighs
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 /-!
 # `verify_tables` within its weights
 
-For weights `ω i` (one per index `i`, an opcode's instructions per frame): `vtKidW ω Wss W10`, a
-callee's tree, if `shared_selector_tables`', within `Wss i`, if `verify_tables_loop0`'s, within `W10
-i`, on every valid run (`Budget.WeighsLe`). `verify_tables_completeAtTBW`:
-`verify_tables_completeAtTB` by a node of honest shape (`Budget.NodeHonest`) whose entered callees
-are `vtKidW`, the shared tables' within `Wss` on every run length `g^n`, `n < 64`, with its split
-`g^(n/4)` (`vt_sh_pre`), the rounds loop
-`K10w` an iteration (`Budget.LoopW`) at the honest round count `H.n ≤ 32`. `vt_weight_le`: such a
-node, valid, weighs at most its frame's weight and `vtBs (Kw i) (Wss i) (32 · K10w i)`, its other
-callees within their certificates' `Kw i`. `verify_tables_completeAtTBW'`: by a tree within those
-weights.
+For weights `ω i` (one per index `i`, an opcode's instructions per frame): `vtKidW ω Wss W10`,
+a callee's tree, if `shared_selector_tables`', within `Wss i`, if `verify_tables_loop0`'s, within
+`W10 i`, on every valid run (`Budget.WeighsLe`). `verify_tables`
+complete, placed, within its bound (`ABound`), by a node of honest shape (`Budget.NodeHonest`) whose entered callees
+are `vtKidW`, the shared tables' within `Wss` on every run length `g^n`, `n < 64`, the rounds loop
+`K10w` an iteration (`Budget.LoopW`) at the honest round count `H.n ≤ 32`.
+`vt_weight_le`: such a node, valid, weighs at most its frame's weight and
+`vtBs (Kw i) (Wss i) (32 · K10w i)`, its other callees within their certificates'
+`Kw i`. `verify_tables_completeAtTBWR`, `verify_tables_completeAtTBWR'`: by a tree within those weights, by a node whose valuation is the honest one at its own buffers, which the memory holds (`vtQn`: the group order's pointer, the round count), for what it pops.
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-open LeanVM.Guest.B1.Fwd
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+openLeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier (gen)
 
@@ -43,15 +44,27 @@ def vtKidW {ι : Type} (ω : ι → String → ℕ) (Wss W10 : ι → ℕ) (t : 
   ∀ i, (t.name = "shared_selector_tables" → Budget.WeighsLe coreProgram (ω i) (Wss i) t) ∧
     (t.name = name% «verify_tables_loop0» → Budget.WeighsLe coreProgram (ω i) (W10 i) t)
 
+/-- **The honest valuation at its own buffers from `o`, which the memory holds**: its group order's pointer
+(`block_group_order`), its round count (`zc_tau_max`). -/
+def vtQn (H : VtHonest) (B : VtBases) (rd : Reader) (σ : Val) : Prop :=
+  ∃ o, σ = vtσ rd (vtW H (B.at o)) (H.args B) ∧ MemL rd (bufL o H.sizes (H.ownW B)) ∧
+    σ (.n (val% «verify_tables» "group_order")) = ofK (addressOfIndex (o + 24 + 24 + 24)) ∧ σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ H.n
+
+theorem nodeHonest_monoQ {P : Program} {f : String} {Q Q' : Val → Prop} {cs : Val → List Call} {bs : Val → List ℕ}
+    {Ts : List (Tree → Prop)} {t : Tree} (h : Budget.NodeHonest P f Q cs bs Ts t) (hQ : ∀ σ, Q σ → Q' σ) :
+    Budget.NodeHonest P f Q' cs bs Ts t :=
+  let ⟨σ, ks, e, hq, h1, h2, h3⟩ := h
+  ⟨σ, ks, e, hQ σ hq, h1, h2, h3⟩
+
 variable {fs : String → ℕ} {cert : String → V → ℕ}
 
 set_option maxRecDepth 20000 in
 /-- **`verify_tables` is complete, placed, within its bound, by a node of honest shape whose
-callees are within their weights.** -/
-theorem verify_tables_completeAtTBW {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok)
+callees are within their weights**, its valuation the honest one at its own buffers (`vtQn`). -/
+theorem verify_tables_completeAtTBWR {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok)
     (hs : VtShape H) (B : VtBases) (Kf : String → ℕ) (Ksh K10 : ℕ)
-    (hKf : ∀ g ∈ vtKidS, g ≠ name% «verify_tables_loop0» → g ≠ name% «shared_selector_tables_loop0»
-        → g ≠ "shared_selector_tables" →
+    (hKf : ∀ g ∈ vtKidS, g ≠ name% «verify_tables_loop0» →
+        g ≠ name% «shared_selector_tables_loop0» → g ≠ "shared_selector_tables" →
       TotalLe coreProgram fs g (fun _ ↦ Kf g))
     (hsh : TotalLeOn coreProgram fs "shared_selector_tables"
       (fun a ↦ ∃ n < 64, a.getD 5 0 = gen ^ n ∧ a.getD 6 0 = gen ^ (n / 4)) (fun _ ↦ Ksh))
@@ -63,9 +76,9 @@ theorem verify_tables_completeAtTBW {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} 
       t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → t.weight (ω i) ≤ Wss i)
     (h10w : ∀ i, Budget.LoopW (ω i) name% «verify_tables_loop0» (K10w i)) :
-    CompleteAtDTB fs cert κ "verify_tables" (H.linL B) (H.args B) (Returns (H.retsH B))
-      (Budget.NodeHonest coreProgram "verify_tables" (fun σ ↦ ∀ s ∈ vtPre, DispOk σ s)
-        (flatCalls vtPre) (fun _ ↦ H.sizes) (List.replicate 125 (vtKidW ω Wss fun i ↦ 32 * K10w i)))
+    CompleteAtDTBR fs cert κ "verify_tables" (H.linL B) (H.args B) (Returns (H.retsH B))
+      (fun rd ↦ Budget.NodeHonest coreProgram "verify_tables" (fun σ ↦ (∀ s ∈ vtPre, DispOk σ s) ∧ vtQn H B rd σ)
+        (flatCalls vtPre) (fun _ ↦ H.sizes) (List.replicate 119 (vtKidW ω Wss fun i ↦ 32 * K10w i)))
       (fs "verify_tables" + H.sizes.sum + ((vtBs Kf Ksh (vtRunB fs K10 H.n)).sum + ifFrames fs vtPre)) := by
   have hrun : ∀ fp rd, LowDef κ rd → MemL rd (vtL (H.linL B) H.sizes (fun _ ↦ H.ownW B) fs fp) →
       (∀ s ∈ vtPre, VSH (coreProgram.RelIn rd (RegionL (vtL (H.linL B) H.sizes
@@ -86,7 +99,12 @@ theorem verify_tables_completeAtTBW {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} 
     obtain ⟨-, h2, h3, h4, h5⟩ :=
       vt_rel_complete_vtW h hs (B.at (fp + fs "verify_tables")) hlow14 hm
     exact ⟨vt_relIn_complete h hs _ (vtW_ok H _) hlow14 hm, h2, h3, h4, h5⟩
-  have hμ33 : H.μ < 33 := hs.hμ33
+  -- the honest values around the rounds loop's call
+  have hvals : ∀ fp rd, LowDef κ rd →
+      MemL rd (vtL (H.linL B) H.sizes (fun _ ↦ H.ownW B) fs fp) →
+      let σ := vtσ rd (vtW H (B.at (fp + fs "verify_tables"))) (H.args B)
+      σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ H.n ∧ σ (.n (val% «verify_tables» "s73#1")) = 1 + gen ^ H.n ∧ σ (.n (val% «verify_tables» "s73#2")) = 1 :=
+    fun fp rd _ _ ↦ vt_loopVals H B (B.at (fp + fs "verify_tables")) rd
   have hn32 : H.n < 33 := by
     have := hs.hτ33
     unfold VtHonest.n
@@ -120,8 +138,9 @@ theorem verify_tables_completeAtTBW {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} 
           (H.args B))) r → t.BufsOk coreProgram → vtKidW ω Wss (fun i ↦ 32 * K10w i) t := by
     intro fp rd hlow hL i c hc ht t r hn hv hbo j
     obtain ⟨hvsh, -⟩ := hrun fp rd hlow hL
-    obtain ⟨v17, v20, v21, vsh⟩ := vt_honest_vals hκ h hs B (fp + fs "verify_tables") hlow hL
-    generalize vtσ rd (vtW H (B.at (fp + fs "verify_tables"))) (H.args B) = σ at hvsh v17 v20 v21 vsh hc hv
+    obtain ⟨v17, v20, v21⟩ := hvals fp rd hlow hL
+    set σ := vtσ rd (vtW H (B.at (fp + fs "verify_tables"))) (H.args B)
+    clear_value σ
     obtain ⟨s, hs', tup, hst, rfl⟩ := flatCalls_getElem vtPre i c hc
     obtain ⟨hsm, -⟩ := getElem?_filter_mem hs'
     have hkind := List.all_eq_true.mp vt_callKinds s hsm
@@ -145,13 +164,13 @@ theorem verify_tables_completeAtTBW {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} 
       subst hst
       simp only [mkCall, decide_eq_true_eq] at hn hv ht ⊢
       simp only [vtCallKindB, Bool.and_eq_true, beq_iff_eq] at hkind
+      have hn0 : ∀ c : V, σ c = 1 + gen ^ H.n → σ c ≠ 0 → H.n ≠ 0 := fun c hc ht h0 ↦ by
+        apply ht; rw [hc, h0, pow_zero]; exact e_add_eq_zero_iff.mpr rfl
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hkind
       refine ⟨fun hfs ↦ absurd (hn.symm.trans hfs) (by decide), fun _ ↦ ?_⟩
-      have hn0 : H.n ≠ 0 := by
-        intro h0; apply ht; rw [v20, h0, pow_zero]; exact e_add_eq_zero_iff.mpr rfl
       refine Budget.weighsLe_of_on (Pre := fun args ↦ ∃ e, e ≠ 0 ∧ e ≤ 32 ∧ args.getD 0 0 = 1 ∧
         args.getD 1 0 = gen ^ e) (fun rd' t' args' rets' hn' ⟨e, he0, he, h0, h1⟩ hv' hb' ↦ ?_)
-        hn hv ⟨H.n, hn0, by omega, by simp [v21], by simp [v17]⟩
+        hn hv ⟨H.n, hn0 _ v20 ht, by omega, by simp [v21], by simp [v17]⟩
       have := (h10w j).at hn' hv' hb' h0 h1 he0 (by omega)
       exact this.trans (Nat.mul_le_mul_right _ he)
     | dispatch x fs' a rr =>
@@ -166,19 +185,31 @@ theorem verify_tables_completeAtTBW {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} 
       obtain ⟨⟨k1, -⟩, k2⟩ := hkind _ (List.getElem_mem hj)
       exact ⟨fun hfs ↦ absurd (hn.symm.trans hfs) k2, fun hfs ↦ absurd (hn.symm.trans hfs) k1⟩
     | _ => simp [Stmt.callSF, Main.Stmt.callS] at hst
-  refine (flat_completeAtTB vtFlat (H.linL B) (H.args B) (H.retsH B) rfl H.sizes
+  refine (flat_completeAtTBR vtFlat (H.linL B) (H.args B) (H.retsH B) rfl H.sizes
     (fun _ ↦ H.ownW B) (fun _ ↦ by rw [← ownW_lengths H B]; exact forall₂_length_le _)
     (fun fp ↦ vtW H (B.at (fp + fs "verify_tables")))
-    (fun fp ↦ H.bufs (B.at (fp + fs "verify_tables"))) ?hbufs ?hrun (fun σ ↦ ∀ s ∈ vtPre, DispOk σ s)
-    (List.replicate 125 (vtKidW ω Wss fun i ↦ 32 * K10w i)) ?hQ
+    (fun fp ↦ H.bufs (B.at (fp + fs "verify_tables"))) ?hbufs ?hrun
+    (fun rd σ ↦ (∀ s ∈ vtPre, DispOk σ s) ∧ vtQn H B rd σ)
+    (List.replicate 119 (vtKidW ω Wss fun i ↦ 32 * K10w i)) ?hQ
     (by change (vtPre.filter callB).length ≤ _; rw [vt_ncalls]; simp)
     (fun fp rd hlow hL i c hc ht t r hn hv hbo ↦ by
       have hk := hkw fp rd hlow hL i c hc ht t r hn hv hbo
       simp only [List.getD_eq_getElem?_getD, List.getElem?_replicate]; split <;> simp_all)
     (vtBs Kf Ksh (vtRunB fs K10 H.n)) _ ?hB
-    (fun σ ↦ callsBound_le vtPre σ (vtBs Kf Ksh (vtRunB fs K10 H.n)))).mono le_rfl fun _ h ↦ h
+    (fun σ ↦ callsBound_le vtPre σ (vtBs Kf Ksh (vtRunB fs K10 H.n)))).mono le_rfl fun _ _ h ↦ h
   case hQ =>
-    intro fp rd hlow hL s hs
+    intro fp rd hlow hL
+    refine ⟨fun s hs ↦ ?_, fp + fs "verify_tables", rfl, (Main.memL_append.mp hL).2, ?_, (hvals fp rd hlow hL).1⟩
+    swap
+    · have e := congrArg (fun l ↦ l[3]?) (hrun fp rd hlow hL).2.2.2.1
+      rw [show (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map Prod.fst =
+        vtAllocVars.map V.n from vt_allocs] at e
+      simp only [List.map_map, List.getElem?_map] at e
+      rw [show vtAllocVars[3]? = some 37 from rfl,
+        show (bases (fp + fs "verify_tables") H.sizes)[3]? = some (fp + fs "verify_tables" + 24 + 24 + 24)
+          from rfl] at e
+      simp only [Option.map_some, Option.some.injEq, Function.comp_apply] at e
+      exact e
     cases s with
     | dispatch x fs' a rr =>
       obtain ⟨jj, hj, hxj, -⟩ := (hrun fp rd hlow hL).1 _ hs
@@ -204,10 +235,12 @@ theorem verify_tables_completeAtTBW {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} 
       some c at hc
     change t.Valid coreProgram rd'
       (c.args.map (vtσ rd (vtW H (B.at (fp + fs "verify_tables"))) (H.args B))) r at hv
-    generalize vtσ rd (vtW H (B.at (fp + fs "verify_tables"))) (H.args B) = σ at hvsh v17 v20 v21 vsh hc hv
+    set σ := vtσ rd (vtW H (B.at (fp + fs "verify_tables"))) (H.args B)
+    clear_value σ
     obtain ⟨s, hs, tup, hst, rfl⟩ := flatCalls_getElem vtPre i c hc
     obtain ⟨hsm, -⟩ := getElem?_filter_mem hs
-    have hbi : (vtBs Kf Ksh (vtRunB fs K10 H.n)).getD i 0 = vtCallBnd Kf Ksh (vtRunB fs K10 H.n) s := by
+    have hbi : (vtBs Kf Ksh (vtRunB fs K10 H.n)).getD i 0 =
+        vtCallBnd Kf Ksh (vtRunB fs K10 H.n) s := by
       simp [vtBs, List.getD_eq_getElem?_getD, hs]
     rw [hbi]
     have hok := List.all_eq_true.mp vtFlat.hcall s hsm
@@ -236,13 +269,14 @@ theorem verify_tables_completeAtTBW {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} 
       subst hst
       simp only [mkCall, decide_eq_true_eq] at hn hv ht ⊢
       simp only [vtCallKindB, Bool.and_eq_true, beq_iff_eq] at hkind
-      obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hkind
-      simp only [vtCallBnd]
-      have hn0 : 0 < H.n := by
+      have hn0 : ∀ c : V, σ c = 1 + gen ^ H.n → σ c ≠ 0 → 0 < H.n := fun c hc ht ↦ by
         rcases Nat.eq_zero_or_pos H.n with h0 | h0
-        · exfalso; apply ht; rw [v20, h0, pow_zero]; exact e_add_eq_zero_iff.mpr rfl
+        · exfalso; apply ht; rw [hc, h0, pow_zero]; exact e_add_eq_zero_iff.mpr rfl
         · exact h0
-      have hpre : LoopPre ([V.n 2336, V.n 2245, V.n 2327, V.n 18, V.n 16, V.n 2245, V.n 2330].map σ) := by
+      obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hkind
+      rw [vtCallBnd_callIf]
+      have hn0 := hn0 _ v20 ht
+      have hpre : LoopPre ([V.n (val% «verify_tables» "s73#2"), V.n (val% «verify_tables» "g_zc_n"), V.n (val% «verify_tables» "zc_rounds"), V.n (val% «verify_tables» "tabs"), V.n (val% «verify_tables» "zc_rk"), V.n (val% «verify_tables» "zc_cprod")].map σ) := by
         simp only [List.map_cons, List.map_nil, v21, v17]
         exact loopPre_gen hn0 (by omega) _
       have := h10 rd' t _ r hn hpre hv hbo
@@ -267,12 +301,11 @@ theorem verify_tables_completeAtTBW {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} 
         (le_foldr_max (List.mem_map.mpr ⟨_, List.getElem_mem hj, rfl⟩))
     | _ => simp [Stmt.callSF, Main.Stmt.callS] at hst
 
-
 /-- **A call's weight bound by its callee**: the shared tables' `Wss`, the rounds loop's `W10`, the
 others' `Kw`. -/
 def vtCallW (Kw : String → ℕ) (Wss W10 : ℕ) (f : String) : ℕ :=
-  if f = "shared_selector_tables" then Wss else if f = name% «verify_tables_loop0» then W10 else Kw
-      f
+  if f = "shared_selector_tables" then Wss else if f = name% «verify_tables_loop0» then W10 else
+    Kw f
 
 /-- **The entered calls of a flat body weigh at most** the bounds of their statements. -/
 theorem callsW_flatCalls_le {σ : Val} (W : Call → ℕ) (bnd : Stmt → ℕ) : ∀ (pre : List Stmt),
@@ -297,8 +330,8 @@ theorem callsW_flatCalls_le {σ : Val} (W : Call → ℕ) (bnd : Stmt → ℕ) :
 /-- **`verify_tables`' node of honest shape weighs at most** its frame's weight and its calls'
 bounds: the shared tables' `Wss i`, the rounds loop's `32 · K10w i`, the others' `Kw i`. -/
 theorem vt_weight_le {ι : Type} (ω : ι → String → ℕ) (Kw : ι → String → ℕ) (Wss K10w : ι → ℕ)
-    (hKw : ∀ i, ∀ g ∈ vtKidS, g ≠ name% «verify_tables_loop0» → g ≠
-        name% «shared_selector_tables_loop0» → g ≠ "shared_selector_tables" →
+    (hKw : ∀ i, ∀ g ∈ vtKidS, g ≠ name% «verify_tables_loop0» →
+        g ≠ name% «shared_selector_tables_loop0» → g ≠ "shared_selector_tables" →
       WeightLe coreProgram (ω i) g (fun _ ↦ Kw i g))
     {sizes : List ℕ} {t : Tree} {rd : Reader} {args rets : List E}
     (h : Budget.NodeHonest coreProgram "verify_tables" (fun σ ↦ ∀ s ∈ vtPre, DispOk σ s)
@@ -369,7 +402,8 @@ theorem vt_weight_le {ι : Type} (ω : ι → String → ℕ) (Kw : ι → Strin
       subst hst
       simp only [vtCallKindB, Bool.and_eq_true, bne_iff_ne, ne_eq] at hkind
       show vtCallW (Kw i) (Wss i) (32 * K10w i) f ≤ vtCallBnd (Kw i) (Wss i) (32 * K10w i) (.call f a rr)
-      by_cases h1 : f = "shared_selector_tables" <;> simp [vtCallW, vtCallBnd, h1, hkind.1.1]
+      by_cases h1 : f = "shared_selector_tables" <;>
+        simp [vtCallW, vtCallBnd, h1, hkind.1.1]
     | callIf cnd f a =>
       simp only [Stmt.callSF, Main.Stmt.callS, Option.some.injEq] at hst
       subst hst
@@ -390,32 +424,34 @@ theorem vt_weight_le {ι : Type} (ω : ι → String → ℕ) (Kw : ι → Strin
       exact le_foldr_max (List.mem_map.mpr ⟨_, List.getElem_mem hj, rfl⟩)
     | _ => simp [Stmt.callSF, Main.Stmt.callS] at hst
 
-/-- **`verify_tables` is complete, placed, within its bound, by a tree within its weights**:
-`ω i "verify_tables" + (vtBs (Kw i) (Wss i) (32 · K10w i)).sum` at each `ω i`. -/
-theorem verify_tables_completeAtTBW' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok)
+/-- **`verify_tables` within its bound, by a tree within its weights, by its honest node**: its valuation the honest one at its own buffers, which the
+memory holds (`vtQn`). -/
+theorem verify_tables_completeAtTBWR' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok)
     (hs : VtShape H) (B : VtBases) (Kf : String → ℕ) (Ksh K10 : ℕ)
-    (hKf : ∀ g ∈ vtKidS, g ≠ name% «verify_tables_loop0» → g ≠ name% «shared_selector_tables_loop0»
-        → g ≠ "shared_selector_tables" →
+    (hKf : ∀ g ∈ vtKidS, g ≠ name% «verify_tables_loop0» →
+        g ≠ name% «shared_selector_tables_loop0» → g ≠ "shared_selector_tables" →
       TotalLe coreProgram fs g (fun _ ↦ Kf g))
     (hsh : TotalLeOn coreProgram fs "shared_selector_tables"
       (fun a ↦ ∃ n < 64, a.getD 5 0 = gen ^ n ∧ a.getD 6 0 = gen ^ (n / 4)) (fun _ ↦ Ksh))
     (h10 : TotalLeOn coreProgram fs name% «verify_tables_loop0» LoopPre
       (fun a ↦ logG (a.getD 1 0) * K10 + fs name% «verify_tables_loop0»))
     {ι : Type} (ω : ι → String → ℕ) (Kw : ι → String → ℕ) (Wss K10w : ι → ℕ)
-    (hKw : ∀ i, ∀ g ∈ vtKidS, g ≠ name% «verify_tables_loop0» → g ≠
-        name% «shared_selector_tables_loop0» → g ≠ "shared_selector_tables" →
+    (hKw : ∀ i, ∀ g ∈ vtKidS, g ≠ name% «verify_tables_loop0» →
+        g ≠ name% «shared_selector_tables_loop0» → g ≠ "shared_selector_tables" →
       WeightLe coreProgram (ω i) g (fun _ ↦ Kw i g))
     (hssw : ∀ i (rd : Reader) (t : Tree) (args rets : List E), t.name = "shared_selector_tables" →
       (∃ n < 64, args.getD 5 0 = gen ^ n ∧ args.getD 6 0 = gen ^ (n / 4)) →
       t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → t.weight (ω i) ≤ Wss i)
     (h10w : ∀ i, Budget.LoopW (ω i) name% «verify_tables_loop0» (K10w i)) :
-    CompleteAtDTB fs cert κ "verify_tables" (H.linL B) (H.args B) (Returns (H.retsH B))
-      (fun t ↦ ∀ i, Budget.WeighsLe coreProgram (ω i)
-        (ω i "verify_tables" + (vtBs (Kw i) (Wss i) (32 * K10w i)).sum) t)
+    CompleteAtDTBR fs cert κ "verify_tables" (H.linL B) (H.args B) (Returns (H.retsH B))
+      (fun rd t ↦ (∀ i, Budget.WeighsLe coreProgram (ω i)
+        (ω i "verify_tables" + (vtBs (Kw i) (Wss i) (32 * K10w i)).sum) t) ∧
+        ∃ σ ks, t = .node "verify_tables" σ H.sizes ks ∧ vtQn H B rd σ)
       (fs "verify_tables" + H.sizes.sum + ((vtBs Kf Ksh (vtRunB fs K10 H.n)).sum + ifFrames fs vtPre)) :=
-  (verify_tables_completeAtTBW hκ h hs B Kf Ksh K10 hKf hsh h10 ω Wss K10w hssw h10w).mono le_rfl
-    fun _ ht i _ _ _ hv hb ↦ vt_weight_le ω Kw Wss K10w hKw ht hv hb i
+  (verify_tables_completeAtTBWR hκ h hs B Kf Ksh K10 hKf hsh h10 ω Wss K10w hssw h10w).mono le_rfl
+    fun _ _ ht ↦ ⟨fun i _ _ _ hv hb ↦ vt_weight_le ω Kw Wss K10w hKw (nodeHonest_monoQ ht fun _ h ↦ h.1) hv hb i,
+      let ⟨σ, ks, e, hq, _⟩ := ht; ⟨σ, ks, e, hq.2⟩⟩
 
 end
 end LeanVM.Guest.B1.Tables

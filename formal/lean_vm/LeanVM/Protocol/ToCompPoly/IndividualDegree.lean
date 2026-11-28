@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+import LeanVM.Protocol.ToCompPoly.Multilinear
 public import LeanVM.Protocol.ToCompPoly.WeightedCube
 public import CompPoly.Multivariate.Basic
 public import Mathlib.Algebra.MvPolynomial.Eval
@@ -40,7 +40,7 @@ an arbitrary commutative ring; nothing here transcribes a source.
 
 namespace LeanVM.Protocol
 
-open CompPoly CMlPolynomialEval Polynomial
+openCompPoly CMlPolynomialEval Polynomial
 
 @[expose] public section
 

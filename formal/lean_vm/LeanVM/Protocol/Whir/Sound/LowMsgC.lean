@@ -7,7 +7,9 @@
 module
 
 public import LeanVM.Protocol.Whir.Sound.Tuple
-public import LeanVM.Protocol.Extraction.Novel
+import LeanVM.Protocol.Extraction.Novel
+public import LeanVM.Protocol.Extraction.Extractor
+public import CompPoly.Fields.Binary.AdditiveNTT.Coset
 
 /-!
 # The low part, computed
@@ -21,7 +23,7 @@ coefficients from those values. Over `E` it runs on each limb, the basis values 
 
 namespace LeanVM.Protocol.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Whir Polynomial
+openLeanVM.Parameters LeanVM.Protocol.Whir Polynomial
 
 @[expose] public section
 

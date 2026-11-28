@@ -11,6 +11,8 @@ module
 public import LeanVM.Protocol.Whir.Sound.Generic
 public import LeanVM.Protocol.Whir.Sound.Code
 public import LeanVM.Protocol.Whir.Sound.Group
+public import LeanVM.Protocol.Whir.Sound.State
+public import LeanVM.Protocol.Whir.Sound.FoldRound
 
 /-!
 # The fold rounds
@@ -33,7 +35,7 @@ folded at `α` (`foldClaim`).
 
 namespace LeanVM.Protocol.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   LeanVM.Protocol.Whir VerifierProgram Finset
 
 @[expose] public section

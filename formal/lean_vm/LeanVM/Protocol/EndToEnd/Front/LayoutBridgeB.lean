@@ -11,6 +11,8 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.EndToEnd.Front.PubPhase
+import LeanVM.Protocol.LeanIsa.Read
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 
 /-!
 # Layout facts for the public input
@@ -29,8 +31,8 @@ The memory columns are committed columns.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open CompPoly CMlPolynomialEval
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+openCompPoly CMlPolynomialEval
 
 @[expose] public section
 

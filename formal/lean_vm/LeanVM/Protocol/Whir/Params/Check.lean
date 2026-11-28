@@ -9,7 +9,8 @@
 module
 
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployedTable
-public import LeanVM.Parameters.Whir
+import LeanVM.Parameters.Whir
+public import Statement.Verifier.Lib
 
 /-!
 # The deployed parameters' check
@@ -40,7 +41,7 @@ fold rounds' own check (`AffineCombiner.levelOK`, which it includes):
 
 namespace LeanVM.Protocol.Whir.Params
 
-open LeanVM.Parameters LeanVM.Protocol.Whir.AffineCombiner
+openLeanVM.Parameters LeanVM.Protocol.Whir.AffineCombiner
 
 @[expose] public section
 

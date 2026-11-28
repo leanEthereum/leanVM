@@ -6,7 +6,7 @@
 -/
 
 import LeanVM.Protocol.Stack
-import LeanVM.Protocol.Spine.Toy
+import LeanVMTests.Protocol.Toy
 import LeanVMTests.Protocol.Stacking
 
 /-!
@@ -25,7 +25,7 @@ evaluates the compiled definitions.
 
 namespace LeanVMTests.Protocol.Stack
 
-open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
+openLeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
 
 /-! ## The honest stack -/
 

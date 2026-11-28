@@ -8,12 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
+import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Sound.Front
-public import LeanVM.Protocol.EndToEnd.Sound.Runs
+import LeanVM.Protocol.EndToEnd.Sound.Runs
 public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
-public import LeanVM.Protocol.Whir.Complete.Opening
-public import LeanVM.Protocol.EndToEnd.Execution
+import LeanVM.Protocol.Whir.Complete.Opening
 public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.WithHash
 
@@ -27,8 +26,8 @@ statements, for an adversary that chooses the statement, are in
 `LeanVM.Protocol.EndToEnd.Sound.Statements`. Everything is stated against the stacked opening's
 interface `O : OpeningIface` (`Sound.Assemble`); the front phases' is built (`frontIface`).
 
-* `stmtCert_bound`: every escape bound of `stmtCert O prog input` (`Assemble.leanVmCert` with the
-  front phases of `frontIface`), discounted by the proof of work before its group, is at most
+* `stmtCert_bound`: every escape bound of `stmtCert O prog input` (`leanVmCert` with the front
+  phases of `frontIface`), discounted by the proof of work before its group, is at most
   `2^-125`.
 * `extractStack O prog input c π`: **the extractor**. It reads the extracted history of `π` under
   the cache `c`, the announced sizes `(s, ρ)` (the value `readAnnouncedSizes` returned along it; a
@@ -44,12 +43,12 @@ interface `O : OpeningIface` (`Sound.Assemble`); the front phases' is built (`fr
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-open OracleComp OracleSpec
-open scoped ENNReal
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+openLeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+openLeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+openLeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+openOracleComp OracleSpec
+open scopedENNReal
 
 @[expose] public section
 

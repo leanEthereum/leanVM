@@ -12,9 +12,13 @@ public import LeanVM.Guest.B1.Selectors.SelPartial
 public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
+import LeanVM.Guest.Data.ValNames.«shared_selector_tables_loop0»
+import LeanVM.Guest.StmtsAppend
 
 /-!
-# `shared_selector_tables` (TRIAGE G #48)
+# `shared_selector_tables`
 
 `shared_selector_tables(eq_tab, g_tab, zeta_hi, zeta1_hi, gsq_hi, len_g, q_g)` takes the run's
 split from `selector_run_nibbles` (`q_g = g^q`, `len_g = g^n`, `n = 4q + r`), recovers `r_g = g^r`
@@ -26,8 +30,8 @@ below `g^4` (for the back end's selector analysis), then dispatches the partial 
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -35,26 +39,28 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- `shared_selector_tables_loop0`'s statements before its conditional call. -/
 def lpPre : List Stmt :=
-  [.atom (.mul (.n 7) (.n 0) (.n 0)), .atom (.mul (.n 8) (.n 7) (.n 7)),
-    .atom (.mul (.n 9) (.n 8) (.n 8)), .atom (.mul (.n 10) (.n 9) (.n 9)),
-    .atom (.mul (.n 11) (.n 2) (.n 10)), .atom (.mul (.n 12) (.n 11) (.n 10)),
-    .atom (.mul (.n 13) (.n 3) (.n 8)), .atom (.mul (.n 14) (.n 4) (.n 8))] ++
-  nbEq 15 (.n 13) (.n 14) (.n 12) 4 ++
-  [.atom (.mul (.n 51) (.n 5) (.n 10)), .atom (.mul (.n 52) (.n 6) (.n 8))] ++
-  nbG 53 (.n 52) (.n 51) 4 ++
-  [.atom (.const (.n 72) (word 2 0)), .atom (.mul (.n 73) (.n 0) (.n 72)),
-    .atom (.add (.n 74) (.n 73) (.n 1)), .atom (.const (.n 75) (word 2 0)),
-    .atom (.mul (.n 76) (.n 0) (.n 75))]
+  [.atom (.mul (.n (val% «shared_selector_tables_loop0» "x4~0")) (.n (val% «shared_selector_tables_loop0» "xq")) (.n (val% «shared_selector_tables_loop0» "xq"))), .atom (.mul (.n (val% «shared_selector_tables_loop0» "x4")) (.n (val% «shared_selector_tables_loop0» "x4~0")) (.n (val% «shared_selector_tables_loop0» "x4~0"))),
+    .atom (.mul (.n (val% «shared_selector_tables_loop0» "x16~0")) (.n (val% «shared_selector_tables_loop0» "x4")) (.n (val% «shared_selector_tables_loop0» "x4"))), .atom (.mul (.n (val% «shared_selector_tables_loop0» "x16")) (.n (val% «shared_selector_tables_loop0» "x16~0")) (.n (val% «shared_selector_tables_loop0» "x16~0"))),
+    .atom (.mul (.n (val% «shared_selector_tables_loop0» "s2#0")) (.n (val% «shared_selector_tables_loop0» "eq_tab")) (.n (val% «shared_selector_tables_loop0» "x16"))), .atom (.mul (.n (val% «shared_selector_tables_loop0» "s2#1")) (.n (val% «shared_selector_tables_loop0» "s2#0")) (.n (val% «shared_selector_tables_loop0» "x16"))),
+    .atom (.mul (.n (val% «shared_selector_tables_loop0» "s2#2")) (.n (val% «shared_selector_tables_loop0» "zeta_hi")) (.n (val% «shared_selector_tables_loop0» "x4"))), .atom (.mul (.n (val% «shared_selector_tables_loop0» "s2#3")) (.n (val% «shared_selector_tables_loop0» "zeta1_hi")) (.n (val% «shared_selector_tables_loop0» "x4")))] ⧺
+  nbEq 15 (.n (val% «shared_selector_tables_loop0» "s2#2")) (.n (val% «shared_selector_tables_loop0» "s2#3")) (.n (val% «shared_selector_tables_loop0» "s2#1")) 4 ⧺
+  [.atom (.const (.n (val% «shared_selector_tables_loop0» "s2.i4:sel_eq_nibble.s5.u30.s0#0")) (word 0 0)), .atom (.load (.n (val% «shared_selector_tables_loop0» "s2.i4:sel_eq_nibble.s5.u30.s0#0")) (.n (val% «shared_selector_tables_loop0» "s2#1")) 30),
+    .atom (.const (.n (val% «shared_selector_tables_loop0» "s2.i4:sel_eq_nibble.s5.u31.s0#0")) (word 0 0)), .atom (.load (.n (val% «shared_selector_tables_loop0» "s2.i4:sel_eq_nibble.s5.u31.s0#0")) (.n (val% «shared_selector_tables_loop0» "s2#1")) 31)] ⧺
+  [.atom (.mul (.n (val% «shared_selector_tables_loop0» "s3#0")) (.n (val% «shared_selector_tables_loop0» "g_tab")) (.n (val% «shared_selector_tables_loop0» "x16"))), .atom (.mul (.n (val% «shared_selector_tables_loop0» "s3#1")) (.n (val% «shared_selector_tables_loop0» "gsq_hi")) (.n (val% «shared_selector_tables_loop0» "x4")))] ⧺
+  nbG 55 (.n (val% «shared_selector_tables_loop0» "s3#1")) (.n (val% «shared_selector_tables_loop0» "s3#0")) 4 ⧺
+  [.atom (.const (.n (val% «shared_selector_tables_loop0» "s5#0")) (word 2 0)), .atom (.mul (.n (val% «shared_selector_tables_loop0» "s5#1")) (.n (val% «shared_selector_tables_loop0» "xq")) (.n (val% «shared_selector_tables_loop0» "s5#0"))),
+    .atom (.add (.n (val% «shared_selector_tables_loop0» "s5#2")) (.n (val% «shared_selector_tables_loop0» "s5#1")) (.n (val% «shared_selector_tables_loop0» "bound"))), .atom (.const (.n (val% «shared_selector_tables_loop0» "s5#3")) (word 2 0)),
+    .atom (.mul (.n (val% «shared_selector_tables_loop0» "s5#4")) (.n (val% «shared_selector_tables_loop0» "xq")) (.n (val% «shared_selector_tables_loop0» "s5#3")))]
 
 /-- `shared_selector_tables_loop0`'s body. -/
 def lpBody : List Stmt :=
-  lpPre ++ [.callIf (.n 74) name% «shared_selector_tables_loop0» [.n 76, .n 1, .n 2, .n 3, .n 4,
-      .n 5, .n 6], .ret []]
+  lpPre ⧺ [.callIf (.n (val% «shared_selector_tables_loop0» "s5#2")) name% «shared_selector_tables_loop0» [.n (val% «shared_selector_tables_loop0» "s5#4"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"),
+      .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")], .ret []]
 
 noncomputable def lpCheck : Bool :=
   match coreProgram.find? name% «shared_selector_tables_loop0» with
-  | some fn => decide (fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6]) &&
-      tbStmtsEqb fn.body lpBody
+  | some fn => decide (fn.params = [.n (val% «shared_selector_tables_loop0» "xq"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")]) &&
+      stmtsEqb fn.body lpBody
   | none => false
 
 theorem lpCheck_eq : lpCheck = true := by decide +kernel
@@ -63,48 +69,66 @@ theorem lpCheck_eq : lpCheck = true := by decide +kernel
 
 /-- `shared_selector_tables`'s statements before its dispatch. -/
 def ssPre : List Stmt :=
-  [.atom (.mul (.n 7) (.n 6) (.n 6)), .atom (.mul (.n 8) (.n 7) (.n 7)),
-    .atom (.mul (.n 5) (.n 9) (.n 8)),
-    .atom (.const (.n 10) (word 1 0)), .atom (.add (.n 11) (.n 10) (.n 6)),
-    .atom (.const (.n 12) (word 1 0)),
-    .callIf (.n 11) name% «shared_selector_tables_loop0» [.n 12, .n 6, .n 0, .n 2, .n 3, .n 1,
-        .n 4],
-    .atom (.mul (.n 13) (.n 8) (.n 8)), .atom (.mul (.n 14) (.n 13) (.n 13)),
-    .atom (.const (.n 15) (word 8 0)),
-    .atom (.rangeCheck (.n 9) (.n 16) (.n 17) (.n 18) (.n 15)),
-    .atom (.mul (.n 19) (.n 0) (.n 14)), .atom (.mul (.n 20) (.n 19) (.n 14)),
-    .atom (.mul (.n 21) (.n 1) (.n 14)), .atom (.mul (.n 22) (.n 2) (.n 8)),
-    .atom (.mul (.n 23) (.n 3) (.n 8)), .atom (.mul (.n 24) (.n 4) (.n 8)),
-    .dispatch (.n 9) ["sel_partial_nibble__L0", "sel_partial_nibble__L1",
-      "sel_partial_nibble__L2", "sel_partial_nibble__L3"] [.n 20, .n 21, .n 22, .n 23, .n 24]
-      [.n 25]]
+  [.atom (.hint (.bitsExp (.n (val% «shared_selector_tables» "len_g")) 6 (.stack [.n (val% «shared_selector_tables» "nb[0]"), .n (val% «shared_selector_tables» "nb[1]"), .n (val% «shared_selector_tables» "nb[2]"), .n (val% «shared_selector_tables» "nb[3]"), .n (val% «shared_selector_tables» "nb[4]"), .n (val% «shared_selector_tables» "nb[5]")]))),
+    .atom (.mul (.n (val% «shared_selector_tables» "nb[0]")) (.n (val% «shared_selector_tables» "nb[0]")) (.n (val% «shared_selector_tables» "nb[0]"))), .atom (.mul (.n (val% «shared_selector_tables» "nb[1]")) (.n (val% «shared_selector_tables» "nb[1]")) (.n (val% «shared_selector_tables» "nb[1]"))),
+    .atom (.mul (.n (val% «shared_selector_tables» "nb[2]")) (.n (val% «shared_selector_tables» "nb[2]")) (.n (val% «shared_selector_tables» "nb[2]"))), .atom (.mul (.n (val% «shared_selector_tables» "nb[3]")) (.n (val% «shared_selector_tables» "nb[3]")) (.n (val% «shared_selector_tables» "nb[3]"))),
+    .atom (.mul (.n (val% «shared_selector_tables» "nb[4]")) (.n (val% «shared_selector_tables» "nb[4]")) (.n (val% «shared_selector_tables» "nb[4]"))), .atom (.mul (.n (val% «shared_selector_tables» "nb[5]")) (.n (val% «shared_selector_tables» "nb[5]")) (.n (val% «shared_selector_tables» "nb[5]"))),
+    .atom (.const (.n (val% «shared_selector_tables» "r_g~0")) (word 1 0)), .atom (.const (.n (val% «shared_selector_tables» "r_g~1")) (word (imFactor 0) 0)),
+    .atom (.mul (.n (val% «shared_selector_tables» "r_g~2")) (.n (val% «shared_selector_tables» "nb[0]")) (.n (val% «shared_selector_tables» "r_g~1"))), .atom (.add (.n (val% «shared_selector_tables» "r_g~3")) (.n (val% «shared_selector_tables» "r_g~0")) (.n (val% «shared_selector_tables» "r_g~2"))),
+    .atom (.const (.n (val% «shared_selector_tables» "r_g~4")) (word 1 0)), .atom (.const (.n (val% «shared_selector_tables» "r_g~5")) (word (imFactor 1) 0)),
+    .atom (.mul (.n (val% «shared_selector_tables» "r_g~6")) (.n (val% «shared_selector_tables» "nb[1]")) (.n (val% «shared_selector_tables» "r_g~5"))), .atom (.add (.n (val% «shared_selector_tables» "r_g~7")) (.n (val% «shared_selector_tables» "r_g~4")) (.n (val% «shared_selector_tables» "r_g~6"))),
+    .atom (.mul (.n (val% «shared_selector_tables» "r_g")) (.n (val% «shared_selector_tables» "r_g~3")) (.n (val% «shared_selector_tables» "r_g~7"))),
+    .atom (.const (.n (val% «shared_selector_tables» "q_g@1~0")) (word 1 0)), .atom (.const (.n (val% «shared_selector_tables» "q_g@1~1")) (word (imFactor 0) 0)),
+    .atom (.mul (.n (val% «shared_selector_tables» "q_g@1~2")) (.n (val% «shared_selector_tables» "nb[2]")) (.n (val% «shared_selector_tables» "q_g@1~1"))), .atom (.add (.n (val% «shared_selector_tables» "q_g@1")) (.n (val% «shared_selector_tables» "q_g@1~0")) (.n (val% «shared_selector_tables» "q_g@1~2"))),
+    .atom (.const (.n (val% «shared_selector_tables» "q_g@2~0")) (word 1 0)), .atom (.const (.n (val% «shared_selector_tables» "q_g@2~1")) (word (imFactor 1) 0)),
+    .atom (.mul (.n (val% «shared_selector_tables» "q_g@2~2")) (.n (val% «shared_selector_tables» "nb[3]")) (.n (val% «shared_selector_tables» "q_g@2~1"))), .atom (.add (.n (val% «shared_selector_tables» "q_g@2~3")) (.n (val% «shared_selector_tables» "q_g@2~0")) (.n (val% «shared_selector_tables» "q_g@2~2"))),
+    .atom (.mul (.n (val% «shared_selector_tables» "q_g@2")) (.n (val% «shared_selector_tables» "q_g@1")) (.n (val% «shared_selector_tables» "q_g@2~3"))),
+    .atom (.const (.n (val% «shared_selector_tables» "q_g@3~0")) (word 1 0)), .atom (.const (.n (val% «shared_selector_tables» "q_g@3~1")) (word (imFactor 2) 0)),
+    .atom (.mul (.n (val% «shared_selector_tables» "q_g@3~2")) (.n (val% «shared_selector_tables» "nb[4]")) (.n (val% «shared_selector_tables» "q_g@3~1"))), .atom (.add (.n (val% «shared_selector_tables» "q_g@3~3")) (.n (val% «shared_selector_tables» "q_g@3~0")) (.n (val% «shared_selector_tables» "q_g@3~2"))),
+    .atom (.mul (.n (val% «shared_selector_tables» "q_g@3")) (.n (val% «shared_selector_tables» "q_g@2")) (.n (val% «shared_selector_tables» "q_g@3~3"))),
+    .atom (.const (.n (val% «shared_selector_tables» "q_g@4~0")) (word 1 0)), .atom (.const (.n (val% «shared_selector_tables» "q_g@4~1")) (word (imFactor 3) 0)),
+    .atom (.mul (.n (val% «shared_selector_tables» "q_g@4~2")) (.n (val% «shared_selector_tables» "nb[5]")) (.n (val% «shared_selector_tables» "q_g@4~1"))), .atom (.add (.n (val% «shared_selector_tables» "q_g@4~3")) (.n (val% «shared_selector_tables» "q_g@4~0")) (.n (val% «shared_selector_tables» "q_g@4~2"))),
+    .atom (.mul (.n (val% «shared_selector_tables» "q_g@4")) (.n (val% «shared_selector_tables» "q_g@3")) (.n (val% «shared_selector_tables» "q_g@4~3"))),
+    .atom (.mul (.n (val% «shared_selector_tables» "q4~0")) (.n (val% «shared_selector_tables» "q_g@4")) (.n (val% «shared_selector_tables» "q_g@4"))), .atom (.mul (.n (val% «shared_selector_tables» "q4")) (.n (val% «shared_selector_tables» "q4~0")) (.n (val% «shared_selector_tables» "q4~0"))),
+    .atom (.mul (.n (val% «shared_selector_tables» "s7#0")) (.n (val% «shared_selector_tables» "q4")) (.n (val% «shared_selector_tables» "r_g"))), .atom (.assertEq (.n (val% «shared_selector_tables» "s7#0")) (.n (val% «shared_selector_tables» "len_g"))),
+    .atom (.const (.n (val% «shared_selector_tables» "s8#0")) (word 1 0)), .atom (.add (.n (val% «shared_selector_tables» "s8#1")) (.n (val% «shared_selector_tables» "s8#0")) (.n (val% «shared_selector_tables» "q_g@4"))),
+    .atom (.const (.n (val% «shared_selector_tables» "s8#2")) (word 1 0)),
+    .callIf (.n (val% «shared_selector_tables» "s8#1")) name% «shared_selector_tables_loop0» [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "g_tab"),
+        .n (val% «shared_selector_tables» "gsq_hi")],
+    .atom (.mul (.n (val% «shared_selector_tables» "q16~0")) (.n (val% «shared_selector_tables» "q4")) (.n (val% «shared_selector_tables» "q4"))), .atom (.mul (.n (val% «shared_selector_tables» "q16")) (.n (val% «shared_selector_tables» "q16~0")) (.n (val% «shared_selector_tables» "q16~0"))),
+    .atom (.mul (.n (val% «shared_selector_tables» "done~1")) (.n (val% «shared_selector_tables» "eq_tab")) (.n (val% «shared_selector_tables» "q16"))), .atom (.mul (.n (val% «shared_selector_tables» "done~2")) (.n (val% «shared_selector_tables» "done~1")) (.n (val% «shared_selector_tables» "q16"))),
+    .atom (.mul (.n (val% «shared_selector_tables» "done~3")) (.n (val% «shared_selector_tables» "g_tab")) (.n (val% «shared_selector_tables» "q16"))), .atom (.mul (.n (val% «shared_selector_tables» "done~4")) (.n (val% «shared_selector_tables» "zeta_hi")) (.n (val% «shared_selector_tables» "q4"))),
+    .atom (.mul (.n (val% «shared_selector_tables» "done~5")) (.n (val% «shared_selector_tables» "zeta1_hi")) (.n (val% «shared_selector_tables» "q4"))), .atom (.mul (.n (val% «shared_selector_tables» "done~6")) (.n (val% «shared_selector_tables» "gsq_hi")) (.n (val% «shared_selector_tables» "q4"))),
+    .dispatch (.n (val% «shared_selector_tables» "r_g")) ["sel_partial_nibble__L0", "sel_partial_nibble__L1",
+      "sel_partial_nibble__L2", "sel_partial_nibble__L3"] [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")]
+      [.n (val% «shared_selector_tables» "done")]]
 
 noncomputable def ssCheck : Bool :=
   match coreProgram.find? "shared_selector_tables" with
-  | some fn => decide (fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6]) &&
-      tbStmtsEqb fn.body (ssPre ++ [.ret []])
+  | some fn => decide (fn.params = [.n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "g_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "gsq_hi"), .n (val% «shared_selector_tables» "len_g")]) &&
+      stmtsEqb fn.body (ssPre ⧺ [.ret []])
   | none => false
 
 theorem ssCheck_eq : ssCheck = true := by decide +kernel
 
 theorem lpFound : ∃ fn : Fn, coreProgram.find? name% «shared_selector_tables_loop0» = some fn ∧
-    fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧ fn.body = lpBody := by
+    fn.params = [.n (val% «shared_selector_tables_loop0» "xq"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")] ∧ fn.body = lpBody := by
   have h := lpCheck_eq
   unfold lpCheck at h
   split at h
   · rename_i fn hf
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, tbStmtsEqb_sound h.2⟩
+    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
   · exact absurd h (by simp)
 
 theorem ssFound : ∃ fn : Fn, coreProgram.find? "shared_selector_tables" = some fn ∧
-    fn.params = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧ fn.body = ssPre ++ [.ret []] := by
+    fn.params = [.n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "g_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "gsq_hi"), .n (val% «shared_selector_tables» "len_g")] ∧ fn.body = ssPre ⧺ [.ret []] := by
   have h := ssCheck_eq
   unfold ssCheck at h
   split at h
   · rename_i fn hf
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, tbStmtsEqb_sound h.2⟩
+    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
   · exact absurd h (by simp)
 
 theorem lpPre_noRet : Stmt.noRetList lpPre = true := by
@@ -118,8 +142,8 @@ complements and shares read at `z·x^4`, `z1·x^4`, `gsq·x^4`, their eq levels 
 at `gt·x^16`. -/
 def LpB (rd : Reader) (eqt z z1 gt gsq x : E) : Prop :=
   ∀ zs zs1 gs : List E, zs.length = 4 → zs1.length = 4 → gs.length = 4 →
-    TbReadsAt rd (z * x ^ 4) zs → TbReadsAt rd (z1 * x ^ 4) zs1 → TbReadsAt rd (gsq * x ^ 4) gs →
-    TbReadsAt rd (eqt * x ^ 32) (eqLevels zs zs1) ∧ TbReadsAt rd (gt * x ^ 16) (gTable gs)
+    ReadsAt rd (z * x ^ 4) zs → ReadsAt rd (z1 * x ^ 4) zs1 → ReadsAt rd (gsq * x ^ 4) gs →
+    ReadsAt rd (eqt * x ^ 32) (eqLevels zs zs1) ∧ ReadsAt rd (gt * x ^ 16) (gTable gs)
 
 theorem lp_step {rd : Reader} {N eqt z z1 gt gsq : E} (d : ℕ) (x : E)
     (h : coreProgram.relN rd (d + 1) name% «shared_selector_tables_loop0» (x :: [N, eqt, z, z1, gt,
@@ -149,33 +173,34 @@ theorem lp_step {rd : Reader} {N eqt z z1 gt gsq : E} (d : ℕ) (x : E)
       simp only [tb_noRetList_append, nbEq_noRet, nbG_noRet]; rfl),
     tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
     tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
+    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
     tb_holdsList_append_noRet (n0 _ (by simp))] at hpre
-  obtain ⟨⟨⟨⟨hh, hEq⟩, hm⟩, hG⟩, ht⟩ := hpre
+  obtain ⟨⟨⟨⟨⟨hh, hEq⟩, -⟩, hm⟩, hG⟩, ht⟩ := hpre
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hh hm ht
   obtain ⟨h7, h8, h9, h10, h11, h12, h13, h14⟩ := hh
-  obtain ⟨h51, h52⟩ := hm
-  obtain ⟨h72, h73, h74, h75, h76⟩ := ht
-  have ex4 : σ (.n 8) = σ (.n 0) ^ 4 := by rw [h8, h7]; ring
-  have ex16 : σ (.n 10) = σ (.n 0) ^ 16 := by rw [h10, h9, ex4]; ring
+  obtain ⟨h53, h54⟩ := hm
+  obtain ⟨h74, h75, h76, h77, h78⟩ := ht
+  have ex4 : σ (.n (val% «shared_selector_tables_loop0» "x4")) = σ (.n (val% «shared_selector_tables_loop0» "xq")) ^ 4 := by rw [h8, h7]; ring
+  have ex16 : σ (.n (val% «shared_selector_tables_loop0» "x16")) = σ (.n (val% «shared_selector_tables_loop0» "xq")) ^ 16 := by rw [h10, h9, ex4]; ring
   refine ⟨fun zs zs1 gs hz hz1 hg rz rz1 rg => ?_, fun hne => ?_⟩
   · obtain ⟨zs', zs1', hl', hl1', rz', rz1', reqs⟩ := holds_nbEq (by norm_num) le_rfl hEq
     obtain ⟨gl', hlg', rg', rgs⟩ := holds_nbG (by norm_num) hG
     rw [h13, ex4] at rz'
     rw [h14, ex4] at rz1'
-    rw [h52, ex4] at rg'
+    rw [h54, ex4] at rg'
     rw [h12, h11, ex16, mul_assoc, ← pow_add] at reqs
-    rw [h51, ex16] at rgs
+    rw [h53, ex16] at rgs
     rw [tbReadsAt_unique rz rz' (by rw [hz, hl']), tbReadsAt_unique rz1 rz1' (by rw [hz1, hl1']),
       tbReadsAt_unique rg rg' (by rw [hg, hlg'])]
     exact ⟨reqs, rgs⟩
-  · have := hcall.2 (by rw [h74, h73, h72, tb_word_gen]; exact hne)
-    rw [h76, h75, tb_word_gen] at this
+  · have := hcall.2 (by rw [h76, h75, h74, word_gen]; exact hne)
+    rw [h78, h77, word_gen] at this
     exact this
 
-theorem tbReadsAt_nib {rd : Reader} {p : E} {l : List E} (h : TbReadsAt rd p l) (j : ℕ) :
-    TbReadsAt rd (p * gen ^ (4 * j)) (nib l j) := by
+theorem tbReadsAt_nib {rd : Reader} {p : E} {l : List E} (h : ReadsAt rd p l) (j : ℕ) :
+    ReadsAt rd (p * gen ^ (4 * j)) (nib l j) := by
   intro k hk
-  rw [tb_loadHolds_mul_gen_pow]
+  rw [loadHolds_mul_gen_pow]
   have hk' : 4 * j + k < l.length := by simp [nib] at hk; omega
   have := h (4 * j + k) hk'
   simpa [nib, List.getElem_take, List.getElem_drop] using this
@@ -201,33 +226,52 @@ theorem shared_selector_tables_holds : shared_selector_tables_Spec := by
   rw [hp] at hpar
   simp only [List.map_cons, List.map_nil] at hpar hret
   subst hpar hret
-  simp only [ssPre, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hpre
-  obtain ⟨m7, m8, m5, c10, a11, c12, -, hloop, m13, m14, -, -, m15, m16, m17, m18, m19, m20,
-    hdisp⟩ := hpre
-  intro n hn h5 h6 zs zs1 gs hz hz1 hg rz rz1 rg j hj
-  set q := n / 4 with hqd
-  set r := n % 4 with hrd
-  have hr4 : r < 4 := Nat.mod_lt _ (by norm_num)
-  have hq16 : q < 16 := by omega
-  have hq4 : σ (.n 8) = gen ^ (4 * q) := by rw [m8, m7, h6]; ring
-  have hrg : σ (.n 9) = gen ^ r := by
-    refine mul_right_cancel₀ (gen_pow_ne_zero (4 * q)) ?_
-    have e := m5
-    rw [h5, hq4] at e
-    rw [← e, ← pow_add, show r + 4 * q = n by omega]
-  have hq16' : σ (.n 14) = gen ^ (16 * q) := by rw [m14, m13, hq4]; ring
+  simp only [ssPre, Stmt.HoldsList, Stmt.Holds, Atom.Holds, true_and, and_true] at hpre
+  obtain ⟨p6, p7, p8, p9, p10, p11, c12, c13, m14, a15, c16, c17, m18, a19, m20, c21, c22, m23,
+    a24, c25, c26, m27, a28, m29, c30, c31, m32, a33, m34, c35, c36, m37, a38, m39, m40, m41, m42,
+    e42, c43, a44, c45, -, hloop, m46, m47, m48, m49, m50, m51, m52, m53, hdisp⟩ := hpre
+  -- the bits
+  let f : ℕ → Bool := fun k ↦ decide (σ (.n (6 + k)) = 1)
+  have pin : ∀ k < 6, σ (.n ((val% «shared_selector_tables» "nb[0]") + k)) * σ (.n ((val% «shared_selector_tables» "nb[0]") + k)) = σ (.n ((val% «shared_selector_tables» "nb[0]") + k)) := by
+    intro k hk
+    interval_cases k
+    · exact p6.symm
+    · exact p7.symm
+    · exact p8.symm
+    · exact p9.symm
+    · exact p10.symm
+    · exact p11.symm
+  let r := bitsVal f 2
+  let q := bitsVal (fun k ↦ f (k + 2)) 4
+  have hr4 : r < 4 := bitsVal_lt f 2
+  have hq16 : q < 16 := bitsVal_lt _ 4
+  have hrg : σ (.n (val% «shared_selector_tables» "r_g")) = gen ^ r := by
+    have := ss_prod (b := fun j ↦ σ (.n (6 + j))) (n := 2) (by norm_num)
+      (fun j hj => pin j (by omega))
+    simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul, Nat.reduceAdd] at this
+    rw [m20, a15, a19, c12, c16, m14, m18, c13, c17, word_one, this]
+  have hqg : σ (.n (val% «shared_selector_tables» "q_g@4")) = gen ^ q := by
+    have := ss_prod (b := fun j ↦ σ (.n (6 + (j + 2)))) (n := 4) le_rfl
+      (fun j hj => pin (j + 2) (by omega))
+    simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul, Nat.reduceAdd] at this
+    rw [m39, m34, m29, a24, a28, a33, a38, c21, c25, c30, c35, m23, m27, m32, m37, c22, c26, c31,
+      c36, word_one, this]
+  have hq4 : σ (.n (val% «shared_selector_tables» "q4")) = gen ^ (4 * q) := by rw [m41, m40, hqg]; ring
+  have hq16' : σ (.n (val% «shared_selector_tables» "q16")) = gen ^ (16 * q) := by rw [m47, m46, hq4]; ring
+  refine ⟨4 * q + r, by omega, ?_, fun zs zs1 gs hz hz1 hg rz rz1 rg j hj => ?_⟩
+  · rw [← e_add_eq_zero_iff.mp e42, m42, hq4, hrg, ← pow_add]
   -- the full nibbles, by the loop
-  have hfull : ∀ j < q, LpB rd (σ (.n 0)) (σ (.n 2)) (σ (.n 3)) (σ (.n 1)) (σ (.n 4)) (gen ^ j) := by
+  have hfull : ∀ j < q, LpB rd (σ (.n (val% «shared_selector_tables» "eq_tab"))) (σ (.n (val% «shared_selector_tables» "zeta_hi"))) (σ (.n (val% «shared_selector_tables» "zeta1_hi"))) (σ (.n (val% «shared_selector_tables» "g_tab"))) (σ (.n (val% «shared_selector_tables» "gsq_hi"))) (gen ^ j) := by
     intro j hj'
-    have hne : σ (.n 11) ≠ 0 := by
-      rw [a11, c10, tb_word_one, h6]
+    have hne : σ (.n (val% «shared_selector_tables» "s8#1")) ≠ 0 := by
+      rw [a44, c43, word_one, hqg]
       intro h0
       have := gen_pow_inj (by omega) (by decide) ((e_add_eq_zero_iff.mp h0).symm.trans
         (pow_zero gen).symm)
       omega
     have hrun := hloop hne
     simp only [List.map_cons, List.map_nil] at hrun
-    rw [c12, tb_word_one, ← pow_zero gen] at hrun
+    rw [c45, word_one, ← pow_zero gen] at hrun
     obtain ⟨m, hm0, hN, hall⟩ := tb_loop_sound (fun d x hx => lp_step d x hx) 0 hrun
     have hmq : q ≤ m := by
       by_contra hc
@@ -264,11 +308,11 @@ theorem shared_selector_tables_holds : shared_selector_tables_Spec := by
     rw [hjr] at hl hl1 hlg rgs
     have hlen : ∀ l : List E, l.length = 4 * q + r → (nib l q).length = r := fun l hl => by
       simp [nib, hl]; omega
-    rw [m18, hq4] at rz'
-    rw [m19, hq4] at rz1'
-    rw [m20, hq4] at rg'
-    rw [m16, m15, hq16', mul_assoc, ← pow_add, show 16 * q + 16 * q = 32 * q by ring] at reqs
-    rw [m17, hq16', tb_ite_neg'' (show ¬ r = 0 by omega)] at rgs
+    rw [m51, hq4] at rz'
+    rw [m52, hq4] at rz1'
+    rw [m53, hq4] at rg'
+    rw [m49, m48, hq16', mul_assoc, ← pow_add, show 16 * q + 16 * q = 32 * q by ring] at reqs
+    rw [m50, hq16', ite_neg' (show ¬ r = 0 by omega)] at rgs
     rw [tbReadsAt_unique (tbReadsAt_nib rz q) rz' (by rw [hlen zs hz, hl]),
       tbReadsAt_unique (tbReadsAt_nib rz1 q) rz1' (by rw [hlen zs1 hz1, hl1]),
       tbReadsAt_unique (tbReadsAt_nib rg q) rg' (by rw [hlen gs hg, hlg])]

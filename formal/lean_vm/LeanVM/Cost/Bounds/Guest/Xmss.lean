@@ -20,8 +20,8 @@ The reader of a leanXMSS signature off `main_loop2`'s iteration frame, off its t
 
 namespace LeanVM.Cost.Bounds.Guest
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
-open LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.Fast
+openLeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
+openLeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.Fast
 
 public section
 
@@ -124,10 +124,6 @@ theorem lxArmBase_cost (hP : Includes P Decoder.lxArmBaseC.costDeps) (w k : ℕ)
   have := lxWinBase_lt w
   rw [Decoder.lxArmBaseC.costEq P hP]
   limbs_one; split_ifs <;> first | omega | (limbs_one; omega)
-
-theorem lxSibAt_lt (w k r : ℕ) (hk : k ≤ 256) (hr : r < 8) : lxSibAt w k r < 2 ^ 20 := by
-  have := lxArmBase_lt w k hk
-  unfold lxSibAt; split_ifs <;> omega
 
 theorem lxSibAt_cost (hP : Includes P Decoder.lxSibAtC.costDeps) (w k r : ℕ) (hw : w < 4)
     (hk : k ≤ 256) (hr : r < 8) :

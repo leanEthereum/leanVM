@@ -7,8 +7,12 @@
 //! `Th(P, A, M) = H(P | A | M)` truncated to 16 bytes, `H` the leanVM hash, with
 //! a 16-byte address `A` (the `hash` module).
 //!
+//! The default `std` feature provides the cached signing API. Verification works without std.
+//!
 //! [leanXMSS specification]: https://github.com/leanEthereum/leanVM/releases/download/doc-latest/leanXMSS.pdf
 
+#![cfg_attr(not(any(feature = "std", test)), no_std)]
+#![cfg_attr(not(feature = "std"), allow(dead_code))]
 #![cfg_attr(not(test), warn(unused_crate_dependencies))]
 
 mod hash;
@@ -21,9 +25,9 @@ use internals::*;
 use tree::*;
 use wots::*;
 
-pub use scheme::{
-    LeanXmssExpandedSecretKey, LeanXmssPublicKey, LeanXmssSignature, MAX_CACHED_BOTTOM_TREES, key_gen, sign, verify,
-};
+#[cfg(feature = "std")]
+pub use scheme::{DEFAULT_BOTTOM_TREE_CACHE_SIZE, LeanXmssExpandedSecretKey, key_gen, sign};
+pub use scheme::{LeanXmssPublicKey, LeanXmssSignature, verify};
 
 /// How many bytes in a [`SecretKey`].
 pub const SECRET_KEY_LEN: usize = 32;
@@ -61,11 +65,11 @@ pub(crate) const LAYER_SIG_SIZE: usize = RANDOMIZER_LEN + V * N + LAYER_HEIGHT *
 /// The leaf index, then the bottom layer's signature, then the top one's.
 pub const SIG_SIZE: usize = LEAF_INDEX_SIZE + 2 * LAYER_SIG_SIZE;
 
-/// The scheme's parameters and building blocks, for the aggregation guest and the test vectors. Not
-/// the API: that is the crate root.
+/// The scheme's parameters, building blocks and cache layout, for the aggregation guest and the tests.
+/// Not the API: that is the crate root.
 pub mod internals {
     pub use crate::hash::*;
-    pub use crate::scheme::{LayerSignature, layer_root};
+    pub use crate::scheme::{CACHED_BOTTOM_SIZE, CACHED_TREE_SIZE, LayerSignature, layer_root};
     pub use crate::wots::*;
     use crate::{LeanXmssPublicKey, LeanXmssSignature};
 

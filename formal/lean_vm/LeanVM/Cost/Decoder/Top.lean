@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Cost.Decoder.EntryTable
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main»
 
 /-!
 # The guest decoder's compiled chain: the top
@@ -24,8 +26,8 @@ once and passed down:
 
 namespace LeanVM.Cost.Decoder
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Located
-open LeanVM.Guest.B1 LeanVM.Guest.Fast LeanVM.Extraction.Fast LeanVM.Node
+openLeanVM.Cost LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Located
+openLeanVM.Guest.B1 LeanVM.Guest.Fast LeanVM.Extraction.Fast LeanVM.Node
 
 attribute [local instance] lexOrd
 
@@ -50,7 +52,7 @@ noncomputable def sphincsAtFp (R : ReaderTabs) (table : Array (CallKey × K)) (r
 one binary search (`frameFpA`), then `sphincsAtFp`. -/
 noncomputable def sphincsAtFrameT (R : ReaderTabs) (table : Array (CallKey × K)) (rd : Reader)
     (σ : Val) (p : E) : Sphincs.Signature :=
-  sphincsAtFp R table rd (frameFpA table (fn_idx% verify_sig_lean_sphincs) [p, σ (.n 47)] [])
+  sphincsAtFp R table rd (frameFpA table (fn_idx% verify_sig_lean_sphincs) [p, σ (.n (val% «main» "byte_bits"))] [])
 
 theorem sphincsAtFrameT_eq (R : ReaderTabs) (table : Array (CallKey × K)) (rd : Reader)
     (σ : Val) : sphincsAtFrameT R table rd σ = sphincsAtFrame R σ (frameAtA table rd) := by
@@ -97,21 +99,13 @@ noncomputable def decTop (prog : LeanVM.Semantics.LeanIsaProgram) (κ : ℕ) (me
 /-! The baby-step tables' parts, under names of their own (the bounds name them). -/
 cost_compile powPairsByC measure fun _ n _ _ ↦ n := powPairsBy
 cost_compile babyTableC := babyTable
-set_option maxRecDepth 100000 in
 cost_compile discreteLogTablesC := discreteLogTables
-set_option maxRecDepth 100000 in
 cost_compile sphincsAtFpC := sphincsAtFp
-set_option maxRecDepth 100000 in
 cost_compile sphincsAtFrameTC := sphincsAtFrameT
-set_option maxRecDepth 100000 in
 cost_compile xmssAtFrameTC := xmssAtFrameT
-set_option maxRecDepth 100000 in
 cost_compile decTopFramesC := decTopFrames
-set_option maxRecDepth 100000 in
 cost_compile decTopStatesC := decTopStates
-set_option maxRecDepth 100000 in
 cost_compile decTopTablesC := decTopTables
-set_option maxRecDepth 100000 in
 cost_compile decTopC := decTop
 
 end

@@ -11,6 +11,7 @@ module
 
 public import LeanVM.Protocol.Compile.Rom.Encoding
 public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
+import LeanVM.Protocol.KeccakHash
 
 /-!
 # Logs and failure
@@ -67,8 +68,8 @@ input names its statement for answers without collisions (`Seeds.inj`).
 
 namespace LeanVM.Protocol.Compile.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-open scoped ENNReal
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open scopedENNReal
 
 @[expose] public section
 

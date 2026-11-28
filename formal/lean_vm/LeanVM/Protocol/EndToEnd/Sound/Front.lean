@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
-public import LeanVM.Protocol.EndToEnd.Sound.BusDepth
+import LeanVM.Protocol.EndToEnd.Sound.BusDepth
 public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
 public import LeanVM.Protocol.EndToEnd.Front.KeccakBridge
 public import LeanVM.Protocol.EndToEnd.Front.PubPhase
@@ -36,10 +36,10 @@ the bus and table phases' follower lead alone. Every other group's error, at `Lâ
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-open scoped ENNReal NNReal
+open scopedENNReal NNReal
 
 @[expose] public section
 

@@ -1,6 +1,8 @@
 module
 
-public import FORS.Certificates.Closing
+public import FORS.CoverBound.NearOption
+public import FORS.SmallBudget.Closing
+public import FORS.LargeBudget.Covers
 public import FORS.CoverBound.MomentTable
 public import FORS.CoverBound.IntTables
 

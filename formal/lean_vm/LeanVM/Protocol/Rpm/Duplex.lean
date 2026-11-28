@@ -23,11 +23,11 @@ state or into the answer of an earlier call, keeping the capacity. On leanVM's s
 `DuplexVm`: every query `F x` keeps lanes `16..24` of the zero state or of an earlier answer
 (`AdmissibleVm`); lane `16` holds the padding's last byte, lanes `17..24` the capacity.
 
-leanVM's Fiat-Shamir sponge (`Statement/LeanVmVerifier.lean`) follows it: its seed is
+leanVM's Fiat-Shamir sponge (`Statement/Verifier/Transcript.lean`) follows it: its seed is
 `F (seedInput iv publicInput)`, zero from lane `8` on, and each later call is
 `F (duplexInput sp)`, which overwrites lanes `0..15` and keeps lanes `16..24` of the sponge's
-state, itself the seed or a later answer. Hence `duplexVm_verifier` and, for the honest prover
-followed by the verifier, `duplexVm_honest`.
+state, itself the seed or a later answer. Hence `duplexVm_verifier` and, for the honest prover,
+`duplexVm_romHonestComp`.
 
 The proofs carry a postcondition (`DuplexP`): a computation follows the discipline from the
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.
@@ -35,10 +35,10 @@ answers `hist`, and each of its outcomes satisfies `Q` with the answers at its e
 
 namespace LeanVM.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanVM.Prover (Tree buildTreeWithHash parentsWithHash levelsWithHash searchM findNonceM)
-open OracleComp OracleSpec
+openOracleComp OracleSpec
 
 /-! ## The discipline -/
 
@@ -395,20 +395,22 @@ theorem hOnly_buildTreeM (height : ℕ) (word : Word) : HOnly (buildTreeWithHash
     (hOnly_levelsM _ _).bind fun _ ↦ trivial
 
 /-- The nonce search keeps the discipline, and the sponge it searches at. -/
-theorem duplexP_searchM (bits : ℕ) {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) :
-    ∀ (count n : ℕ), DuplexP (searchM callKeccakF1600 bits sp n count) h fun _ h' ↦ sp.state ∈ h'
+theorem duplexP_searchM (bits : ℕ) (o : Bool) {h : List KeccakState} {sp : Sponge}
+    (hs : sp.state ∈ h) :
+    ∀ (count n : ℕ), DuplexP (searchM callKeccakF1600 bits o sp n count) h fun _ h' ↦ sp.state ∈ h'
   | 0, _ => hs
   | count + 1, n => by
     simp only [searchM]
     refine (duplexP_absorbNonce hs _).grow.bind fun r h' hr ↦ ?_
     split
     · exact hr.2 hs
-    · exact duplexP_searchM bits (hr.2 hs) count (n + 1)
+    · exact duplexP_searchM bits o (hr.2 hs) count (n + 1)
 
-theorem duplexP_findNonceM (bits : ℕ) {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h)
-    (fuel : ℕ) : DuplexP (findNonceM callKeccakF1600 bits sp fuel) h fun _ h' ↦ sp.state ∈ h' := by
+theorem duplexP_findNonceM (bits : ℕ) (o : Bool) {h : List KeccakState} {sp : Sponge}
+    (hs : sp.state ∈ h) (fuel : ℕ) :
+    DuplexP (findNonceM callKeccakF1600 bits o sp fuel) h fun _ h' ↦ sp.state ∈ h' := by
   simp only [findNonceM]
-  exact duplexP_searchM bits hs _ _
+  exact duplexP_searchM bits o hs _ _
 
 /-- **The honest prover keeps the discipline**, from a sponge whose state is an earlier answer. -/
 theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : VerifierProgram α) :
@@ -429,7 +431,7 @@ theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : Verifier
   | grind bits k ih =>
     intro sp ev cs h hs
     simp only [proveFromM]
-    refine (duplexP_findNonceM bits hs fuel).bind fun r h' hr ↦ ?_
+    refine (duplexP_findNonceM bits _ hs fuel).bind fun r h' hr ↦ ?_
     split
     · trivial
     · exact (duplexP_absorbNonce hr _).bind fun r' h'' hr' ↦

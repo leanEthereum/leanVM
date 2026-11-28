@@ -17,12 +17,12 @@ against is `g^255`, so a range check against it has witnesses at `k` and `255 - 
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Core LeanVM.Guest.Value
+openLeanVM.Parameters LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 
 theorem bound255_eq : bound255 = ofK (addressOfIndex 255) := by
-  rw [bound255, word, Value.ofBits_zero, ← ofK_eq_ofLimbs]
+  rw [bound255, word, K.ofBits_zero, ← ofK_eq_ofLimbs]
   exact congrArg ofK (by decide +kernel)
 
 end

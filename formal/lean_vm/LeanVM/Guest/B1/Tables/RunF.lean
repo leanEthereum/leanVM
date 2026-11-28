@@ -26,8 +26,8 @@ on a prefix of the words, to a sponge carried with a ground challenge `g` (`Runs
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -567,12 +567,6 @@ theorem RunsTo.toG {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E
 
 theorem RunsG.toRunsTo {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
     (h : RunsG p s none xs a s' none) : RunsTo p s xs a s' := h
-
-theorem RunsToX.toRunsTo {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
-    (h : RunsToX p s xs a s' none) : RunsTo p s xs a s' := h
-
-theorem RunsFromX.toRunsTo {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
-    (h : RunsFromX p s none xs a s') : RunsTo p s xs a s' := h
 
 /-- The sponge after a run from a carried one is carried. -/
 theorem RunsTo.carries {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}

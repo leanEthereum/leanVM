@@ -10,9 +10,13 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Sound.Statements
 public import LeanVM.Protocol.EndToEnd.Sound.Extractor
-public import LeanVM.Protocol.Extraction.Sound
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.Whir.Params.Iface
+public import LeanVM.Protocol.Rom.Statement
+public import ArkLib.Data.Polynomial.FrobeniusContraction
+public import ArkLib.Data.Polynomial.ResultantDegree
+public import ArkLib.Data.Polynomial.UniversalHenselNumerator
+public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
+public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 
 /-!
 # leanVM in the random-oracle model: the verifier and the experiment
@@ -35,12 +39,12 @@ completeness, and `LeanVM.Protocol.LeanVMRpm` moves both to the random-permutati
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
-open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.KeccakHash
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+openLeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
+openLeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
+openLeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Rom (cacheOf map_run_simulateQ_loggedRO_nil map_run_simulateQ_loggedRO)
-open scoped ENNReal
+open scopedENNReal
 
 @[expose] public section
 
@@ -69,8 +73,6 @@ theorem experiment_eq (A : Adversary) :
   refine bind_congr fun p ↦ ?_
   rw [← map_run_simulateQ_loggedRO, bind_map_left]
   simp [map_eq_bind_pure_comp]
-
-/-! ## Knowledge soundness -/
 
 end
 end LeanVM

@@ -13,6 +13,7 @@ public import LeanVM.Protocol.Compile.SpecRules.Cert
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 public import LeanVM.Protocol.ToCompPoly.PowerBatching
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Facts.BytecodeShape
 
 /-!
 # The batching's doom specification
@@ -36,9 +37,9 @@ proof of work before it:
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Node
-open scoped ENNReal
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Node
+open scopedENNReal
 
 @[expose] public section
 
@@ -81,7 +82,7 @@ theorem grind_lam_le_batchε (M : ℕ) :
     (2 : ℝ≥0∞)⁻¹ ^ batchLambdaGrindBits * (invE * (2 * M - 3 : ℕ)) ≤ batchε M := by
   calc (2 : ℝ≥0∞)⁻¹ ^ batchLambdaGrindBits * (invE * (2 * M - 3 : ℕ))
       = ((2 * M - 3 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 130 := by
-        rw [invE_eq, show batchLambdaGrindBits = 2 from rfl]
+        rw [invE_eq, show batchLambdaGrindBits = 2 by decide]
         ring
     _ ≤ batchε M := by
         unfold batchε
@@ -222,8 +223,9 @@ noncomputable def roundsSpec (M : ℕ) {n : ℕ} {f : List E → E} (hf : Quadra
   | 0, claim, pre, hk => (Spec.ret (Post := fun r _ ↦ r.2 ≠ f (pre ++ r.1)) ([], claim)).mono
       (fun _ h ↦ by simpa [cubeSum_full (f := f) (by simpa using hk)] using h) (fun _ _ h ↦ h)
       le_rfl le_rfl le_rfl
-  | k + 1, claim, pre, hk =>
-    (Spec.readE (Pre := fun _ ↦ claim ≠ cubeSum n f pre)
+  | k + 1, claim, pre, hk => by
+    rw [sumcheckRoundsProgram_succ]
+    exact (Spec.readE (Pre := fun _ ↦ claim ≠ cubeSum n f pre)
         (Post := fun _ _ ↦ claim ≠ cubeSum n f pre) (T := 0) (fun _ _ h ↦ h)
         (zero_le)).bind' fun g1 ↦
       (Spec.readE (Pre := fun _ ↦ claim ≠ cubeSum n f pre)
@@ -289,7 +291,7 @@ noncomputable def restSpec {M : ℕ} {bytecode : List K}
         (fun _ h ↦ claimB_ne hb hs (length_lambdaPowers _ _) h) (fun _ _ h ↦ h) le_rfl le_rfl
         le_rfl).bind' fun rb ↦
       endSpec M _ _ fun bv hφ hc ↦ by
-        obtain ⟨-, -, hv⟩ := hc.2
+        obtain ⟨-, hv⟩ := hc.2
         apply hφ
         rw [hc.1, List.nil_append, bytecodePoly, hv]).mono
     (fun _ _ ↦ hg) (fun _ _ h ↦ h) le_rfl zero_le le_rfl

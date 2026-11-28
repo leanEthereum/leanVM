@@ -8,10 +8,16 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.Descent
-public import LeanVM.Protocol.Whir.Sound.FoldRoundCwyz
+import LeanVM.Protocol.Whir.Sound.Descent
+import LeanVM.Protocol.Whir.Sound.FoldRoundCwyz
 public import LeanVM.Protocol.Whir.Params.Check
 public import LeanVM.Protocol.Compile.SpecRules.Grind
+public import LeanVM.Protocol.Whir.Sound.Spec
+public import ArkLib.Data.Polynomial.FrobeniusContraction
+public import ArkLib.Data.Polynomial.ResultantDegree
+public import ArkLib.Data.Polynomial.UniversalHenselNumerator
+public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
+public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 
 /-!
 # The deployed WHIR parameters
@@ -32,7 +38,7 @@ Level `i` of a shape's fold certificate `(κ, R, k, Aend, rounds)` is the code `
 
 namespace LeanVM.Protocol.Whir.Params
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
   LeanVM.Protocol.Whir.Sound LeanVM.Protocol.EndToEnd
 
 @[expose] public section

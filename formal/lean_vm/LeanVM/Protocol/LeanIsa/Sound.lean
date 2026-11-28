@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.LeanIsa.Relation
+import LeanVM.Protocol.LeanIsa.Relation
 public import LeanVM.Arithmetization.Soundness.Bus
+public import LeanVM.Protocol.LeanIsa.Bus
+import LeanVM.Protocol.LeanIsa.Read
 
 /-!
 # The adaptor, soundness
@@ -46,7 +48,7 @@ Clean's `2^64` rows, which `witnessOf` needs to hold the stack's rows (`Sizes.Ad
 
 namespace LeanVM.Protocol.LeanIsa
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolynomialEval
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolynomialEval
 open Air.Flat (Component EnsembleWitness)
 
 @[expose] public section

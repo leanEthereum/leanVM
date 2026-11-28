@@ -6,12 +6,13 @@
 
 module
 
-public import LeanVM.Parameters.Whir
+import LeanVM.Parameters.Whir
+public import Statement.Verifier.Lib
 
 /-!
 # The WHIR opening's program
 
-`Statement/LeanVmVerifier.lean` transcribes `verify_whir` (`crates/verifier/src/whir.rs`)
+`Statement/Verifier/Whir.lean` transcribes `verify_whir` (`crates/verifier/src/whir.rs`)
 with its running claim threaded through every fold round (`WhirState.claim`), the form the proofs
 reason on directly; the threaded copy of the opening this module held for the protocol before
 `f128` is gone. What is left:
@@ -22,7 +23,7 @@ reason on directly; the threaded copy of the opening this module held for the pr
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Protocol.Compile
 
 @[expose] public section
 

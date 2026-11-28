@@ -6,7 +6,12 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.Tuple
+public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
+public import LeanVM.Protocol.Whir.NovelBasis
+public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
+public import ArkLib.OracleReduction.OracleInterface
+public import CompPoly.Multilinear.Basic
+public import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # The code of a level
@@ -26,7 +31,7 @@ thresholds `A_j = A − (ℓ − j)`, `0 ≤ j ≤ ℓ`, `A` the threshold of th
 
 namespace LeanVM.Protocol.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Whir Finset
+openLeanVM.Parameters LeanVM.Protocol.Whir Finset
 
 @[expose] public section
 

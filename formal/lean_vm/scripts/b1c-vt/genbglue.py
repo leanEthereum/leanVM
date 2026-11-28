@@ -1,20 +1,19 @@
 # usage: python3 -I genbglue.py > ../../LeanVM/Guest/B1/Tables/VtC/BGlueGen.lean
-# verify_tables' bus sides outside the selectors (statements 815 ..< 2294 of the guest): one
+# verify_tables' bus sides outside the selectors (statements 809 ..< 2288 of the guest): one
 # lemma per slice, the statements beyond evaluation by kind (reads of the cursor, fp_w, claim_pool,
 # block_index_mle, bc_point and gkr_leaves; the KECCAKs), the others (stores, dispatches, calls, the
 # bytecode share's value and its closing check) taken as hypotheses.
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vtflat
-top, flat, ctr, cend = vtflat.load()
+top, flat, ctr, cend, nparams = vtflat.load()
 tctr = {}
 for (k, s), c in zip(flat, ctr): tctr.setdefault(k, c)
-from anchors import SH_END, IDX_BUF, TOT_LO, GZN_POS
-SLICES = [(SH_END, SH_END + 1), (828, 831), (844, 861), (874, 892), (1198, 1345), (1614, 1628),
-          (1628, TOT_LO), (TOT_LO, GZN_POS + 2)]
-READ = {13: ('hw', 16), 15: ('hpool', 4), IDX_BUF: ('hidx', 3), 5: ('hcur', 7), 19: ('hpt', 4),
+SLICES = [(809, 810), (822, 825), (838, 855), (868, 886), (1192, 1339), (1608, 1622), (1622, 1716),
+          (1716, 2288)]
+READ = {13: ('hw', 16), 15: ('hpool', 4), 822: ('hidx', 3), 5: ('hcur', 7), 19: ('hpt', 4),
         17: ('hleaves', 3)}
-HYP = {'hw': ('W', 13, 16), 'hpool': ('P', 15, 4), 'hidx': ('Q', IDX_BUF, 3), 'hcur': ('C', 5, 7),
+HYP = {'hw': ('W', 13, 16), 'hpool': ('P', 15, 4), 'hidx': ('Q', 822, 3), 'hcur': ('C', 5, 7),
        'hpt': ('T', 19, 4), 'hleaves': ('G', 17, 3)}
 def auto(s):
     m = re.match(r'\.atom \(\.(\w+)', s)
@@ -67,7 +66,7 @@ for a, b in SLICES:
             H += f'{{{f} : ℕ → E}}\n    ({nm} : ∀ i < {n}, LoadHolds rd (vtσ rd wo args (.n {p})) i ({f} i)) '
     sys.stderr.write(f'{name}: {sorted(used)} specials {specials}\n')
     out.append(f'''set_option maxRecDepth 100000 in
-theorem {name} (hl : args.length = 20) {H}{hyps} :
+theorem {name} (hl : args.length = 21) {H}{hyps} :
     ∀ s ∈ (vtPre.drop {a}).take {b - a}, VSH (coreProgram.Rel rd) rd (vtσ rd wo args) s := by
 {body}''')
 print('''/-

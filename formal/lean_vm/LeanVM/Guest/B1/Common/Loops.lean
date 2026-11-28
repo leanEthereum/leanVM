@@ -7,11 +7,14 @@
 module
 
 public import LeanVM.Guest.B1.Common.Atoms
+public import LeanVM.Core.Renumber
+import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Loops of atoms
 
-A `mul_range` helper (`__loopN`, parameters `x, N, …`) whose body is a block of atoms `A`, then
+A `mul_range` helper (`__loopN_f`, parameters `x, N, …`) whose body is a block of atoms `A`, then
 `callIf (x·g + N) self [x·g, N, …]` and `ret []`, satisfies `loop_iff`'s step with the body's
 meaning `∃ σ, params ∧ A holds` (`loop_step_atoms`): the guard and the next call's arguments are
 values `A` computes.
@@ -19,8 +22,12 @@ values `A` computes.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier
+
+
+openLeanVM.Core
+openLeanVM.Core
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -34,7 +41,7 @@ in `K` and, when it is nonzero, the call at `x·g`, when the body computes the g
 call's arguments. -/
 theorem loop_step_atoms {P : Core.Program} {rd : Reader} {f : String} {fn : Fn}
     (hf : P.find? f = some fn) {A : List Stmt} {c : ℕ} {args : List V}
-    (hb : fn.body = A ++ [.callIf (.n c) f args, .ret []]) (hA : AllAtoms A)
+    (hb : fn.body = A ⧺ [.callIf (.n c) f args, .ret []]) (hA : AllAtoms A)
     {x N : E} {rest : List E}
     (hc : ∀ σ : Val, fn.params.map σ = x :: N :: rest → (∀ a, Stmt.atom a ∈ A → a.Holds rd σ) →
       σ (.n c) = x * gen + N ∧ args.map σ = x * gen :: N :: rest) (d : ℕ) :

@@ -11,21 +11,21 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Sound.Frame
 public import LeanVM.Protocol.EndToEnd.Sound.Moves
-public import LeanVM.Protocol.EndToEnd.Sound.Runs
+import LeanVM.Protocol.EndToEnd.Sound.Runs
 public import LeanVM.Protocol.EndToEnd.Front.CommitDoom
 public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
-public import LeanVM.Protocol.EndToEnd.Front.RingMultilinear
+import LeanVM.Protocol.EndToEnd.Front.RingMultilinear
 public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
 public import LeanVM.Protocol.Whir.Sound.Sumcheck
 public import LeanVM.Protocol.Whir.Sound.Spec
 public import LeanVM.Protocol.Compile.SpecRules.Cert
-public import LeanVM.Protocol.Extraction.Extractor
+import LeanVM.Protocol.Extraction.Extractor
 
 /-!
 # The specification of the leanVM verifier
 
 `veSpec` is a specification of `verifyExecutionClaims ev bytecode publicInput`
-(`LeanVM.Protocol.Verifier.Claims`, the claim-list form of `Statement/LeanVmVerifier.lean`'s
+(`LeanVM.Protocol.Verifier.Claims`, the claim-list form of `Statement/Verifier/Lib.lean`'s
 `verifyExecution`, equal to it by `verifyExecution_claims`) from no doom, rejecting where it returns
 in doom, every group of challenges at most `εmsg = 2^-125` after the grind before it. It composes:
 
@@ -53,10 +53,10 @@ them.
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.Whir.Sound (IsMultiaffine)
-open scoped ENNReal
+open scopedENNReal
 
 @[expose] public section
 

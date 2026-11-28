@@ -8,8 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Main.SoundVX
-public import LeanVM.Guest.B1.Sig.XmssLoop2
+public import LeanVM.Guest.B1.Sig.XmssSegSound
+public import LeanVM.Guest.B1.Sig.XmssSegData
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main»
 
 /-!
 # `main`, its witness decoded from the frame map
@@ -24,15 +27,15 @@ callees' (`Da.dvWit`), a child proof by `piOf` off `verify_sub`'s (B1-d), the ba
 under any call relation `C` that unfolds at `V` and lies below `coreProgram.Rel`, a run of
 `main`'s body gives the statement of the public input's digest, held by `decWitV σ rd V piOf`.
 `main_sound_V_of_sub`: it holds given `SubSoundW bytecode piOf`, `verify_sub`'s statement with its
-proof named by `piOf` (the form B1-d's `verify_sub_sound_w_Spec` takes): `SoundVX`'s
+proof named by `piOf` (the form B1-d's `verify_sub_sound_w` takes): `SoundVX`'s
 `main_sound_VX` at the leanXMSS segment's proof (`Sig.verify_lean_xmss_sound_holds`).
 -/
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Guest.B1.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -40,7 +43,7 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 noncomputable def decWitV (σ : Val) (rd : Reader) (V : FrameMap)
     (piOf : Reader → Val → FrameMap → Proof) : NodeWitness :=
   decWit σ rd (fun args => Sig.xmssSigOf (V name% «main_loop2» args []))
-    (fun p => Sig.sphincsSigOf (V "verify_sig_lean_sphincs" [p, σ (.n 47)] []) V)
+    (fun p => Sig.sphincsSigOf (V "verify_sig_lean_sphincs" [p, σ (.n (val% «main» "byte_bits"))] []) V)
     (fun args rets => Da.dvWit (V "da_verify" args rets) V)
     (fun args => piOf rd (V "verify_sub" args []) V)
     (fun args => aggHints rd (V "aggregate_claims" args []))

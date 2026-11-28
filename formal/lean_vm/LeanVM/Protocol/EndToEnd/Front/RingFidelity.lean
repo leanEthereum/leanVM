@@ -8,9 +8,12 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Front.KeccakLayout
-public import LeanVM.Protocol.EndToEnd.Complete.Gkr
-public import LeanVM.Protocol.Keccak.Candidate
+import LeanVM.Protocol.EndToEnd.Complete.Gkr
 public import LeanVM.Protocol.EndToEnd.Front.RingSwitch
+public import LeanVM.Protocol.Keccak.Multilinear
+public import LeanVM.Protocol.Keccak.Linear
+import LeanVM.Protocol.EndToEnd.Front.LayoutStack
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 
 /-!
 # The ring claim on the stack
@@ -33,8 +36,8 @@ its coefficients and target are `RingMap`'s (`Ring.ringSwitch_eq`):
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Ring LeanVM.Protocol.KeccakGkr
-open LeanVM.Semantics LeanVM.Protocol.LeanIsa
+openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Ring LeanVM.Protocol.KeccakGkr
+openLeanVM.Semantics LeanVM.Protocol.LeanIsa
 
 @[expose] public section
 

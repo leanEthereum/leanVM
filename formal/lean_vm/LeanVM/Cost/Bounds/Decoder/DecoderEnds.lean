@@ -23,7 +23,7 @@ The prices of `Cost/Decoder/Ends.lean`'s functions and of the decoder's output
 
 namespace LeanVM.Cost.Bounds
 
-open LeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast
+openLeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast
 
 public section
 
@@ -31,7 +31,7 @@ variable (P : LeanVM.Cost.MachineProgram)
 
 /-! ## The input side -/
 
-open Auto.LeanVM.Extraction.Fast in
+openAuto.LeanVM.Extraction.Fast in
 /-- **The address tables** (`decoderTablesC`): the memory's `2^κ` addresses and the bytecode's
 `2^ℓ`, each sorted. -/
 theorem decoderTables_cost (hP : Includes P decoderTablesC.costDeps) (prog : LeanIsaProgram) (κ : ℕ)
@@ -44,7 +44,7 @@ theorem decoderTables_cost (hP : Includes P decoderTablesC.costDeps) (prog : Lea
   have h2 := powTable_cost P (by includes) prog.logSize (by omega)
   omega
 
-open Auto.LeanVM.Extraction.Fast in
+openAuto.LeanVM.Extraction.Fast in
 /-- **One memory read** (`memReaderC`): the binary search in the address table and the vector's
 entry, at most `111 + 36·log₂|memT|`. -/
 theorem memReader_cost (hP : Includes P memReaderC.costDeps) (memT : Array (ℕ × ℕ))
@@ -91,8 +91,6 @@ theorem decoderOutput_cost (hP : Includes P decoderOutputC.costDeps) (D : Discre
     machineCost P decoderOutputC.costIdx [encodeValue D, σVal, rdVal, encodeValue w] ≤ A + S + 15 := by
   rw [decoderOutputC.costEq P hP D σ σVal hσ rd rdVal hrd, decodedOf_cost P (by includes)]
   omega
-
-/-! ## The entry -/
 
 end
 

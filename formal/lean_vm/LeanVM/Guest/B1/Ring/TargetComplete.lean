@@ -12,12 +12,15 @@ public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Fwd.PureIn
 public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«ring_switch_target»
+import LeanVM.Guest.StmtsAppend
 
 /-!
-# `ring_switch_target`, placed (TRIAGE G #64, #65)
+# `ring_switch_target`, placed
 
 On the caller's words, the 64 slices `s` at `g^bs` and the sixteen challenges `chs` at `g^bm`,
-`ring_switch_target` is complete at every frame pointer `fp` (`rst_completeAt`): its chain
+`ring_switch_target` is complete at every frame pointer `fp` (`rst_completeAtB`, `Ring/CompleteB`): its chain
 (`HeapBuf` of 72 words) at `fp + fs "ring_switch_target"` holds the honest rows
 `chainWords s (chs.drop 8)`, its `ring_switch_target_loop0` (pure) is complete by `l13_relIn` lifted
 by `Lift.completeAtD_of_relIn`, and it returns `ringTarget s f g`. The body's valuation is its
@@ -27,9 +30,9 @@ evaluation (`rstσ`); its value at the `ret` is `ringTarget` by the soundness th
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Core.Memory LeanVM.Guest.B1.Fwd
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Core.Memory LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -38,28 +41,28 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 /-- `ring_switch_target`'s statements before its `ret`. -/
 def rstPre : List Stmt :=
-  [.atom (.hint (.alloc (.n 2) 72))] ++
+  [.atom (.hint (.alloc (.n (val% «ring_switch_target» "rs_chain")) 72))] ⧺
   ((List.range 8).map fun p ↦
-    [Stmt.atom (.const (.n (3 + p)) (word 0 0)), .atom (.load (.n (3 + p)) (.n 2) p)]).flatten ++
-  [.atom (.const (.n 11) (word 1 0)), .call name% «ring_switch_target_loop0» [.n 11, .n 1, .n 0,
-      .n 2] [],
-    .atom (.const (.n 12) (word 27 0)), .atom (.mul (.n 13) (.n 2) (.n 12)),
-    .atom (.load (.n 14) (.n 1) 0), .atom (.load (.n 15) (.n 13) 0),
-    .atom (.mul (.n 16) (.n 14) (.n 15))] ++
-  ((List.range 7).map fun p ↦ tbBlock (p + 1)).flatten ++
-  [.atom (.const (.n 269) (word 9223372036854775808 0)), .atom (.mul (.n 270) (.n 268) (.n 269))]
+    [Stmt.atom (.const (.n ((val% «ring_switch_target» "s1.u0.s0#0") + p)) (word 0 0)), .atom (.load (.n ((val% «ring_switch_target» "s1.u0.s0#0") + p)) (.n (val% «ring_switch_target» "rs_chain")) p)]).flatten ⧺
+  [.atom (.const (.n (val% «ring_switch_target» "s2#0")) (word 1 0)), .call name% «ring_switch_target_loop0» [.n (val% «ring_switch_target» "s2#0"), .n (val% «ring_switch_target» "map_challenges"), .n (val% «ring_switch_target» "slices"),
+      .n (val% «ring_switch_target» "rs_chain")] [],
+    .atom (.const (.n (val% «ring_switch_target» "sums~0")) (word 27 0)), .atom (.mul (.n (val% «ring_switch_target» "sums")) (.n (val% «ring_switch_target» "rs_chain")) (.n (val% «ring_switch_target» "sums~0"))),
+    .atom (.load (.n (val% «ring_switch_target» "total@1~0")) (.n (val% «ring_switch_target» "map_challenges")) 0), .atom (.load (.n (val% «ring_switch_target» "total@1~1")) (.n (val% «ring_switch_target» "sums")) 0),
+    .atom (.mul (.n (val% «ring_switch_target» "total@1")) (.n (val% «ring_switch_target» "total@1~0")) (.n (val% «ring_switch_target» "total@1~1")))] ⧺
+  ((List.range 7).map fun p ↦ tbBlock (p + 1)).flatten ⧺
+  [.atom (.const (.n (val% «ring_switch_target» "s6#1")) (word 9223372036854775808 0)), .atom (.mul (.n (val% «ring_switch_target» "s6#0")) (.n (val% «ring_switch_target» "total@8")) (.n (val% «ring_switch_target» "s6#1")))]
 
-theorem rstT_split : rstT = rstPre ++ [.ret [.n 270]] := by
+theorem rstT_split : rstT = rstPre ⧺ [.ret [.n (val% «ring_switch_target» "s6#0")]] := by
   simp only [rstT, rstPre, List.append_assoc, List.cons_append, List.nil_append]
 
-theorem rst_body' : (fn% «ring_switch_target»).body = rstPre ++ [.ret [.n 270]] := by
+theorem rst_body' : (fn% «ring_switch_target»).body = rstPre ⧺ [.ret [.n (val% «ring_switch_target» "s6#0")]] := by
   rw [rst_body, rstT_split]
 
 theorem rst_flat : rstPre.all Stmt.flat = true := by decide +kernel
 
 theorem rst_addrs : rstPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
-theorem rst_allocs : rstPre.filterMap Main.Stmt.allocSz = [(.n 2, .inl 72)] := by decide +kernel
+theorem rst_allocs : rstPre.filterMap Main.Stmt.allocSz = [(.n (val% «ring_switch_target» "rs_chain"), .inl 72)] := by decide +kernel
 
 theorem rst_not_loop : coreProgram.loop "ring_switch_target" = false := by decide +kernel
 
@@ -69,7 +72,7 @@ theorem l13_pure : coreProgram.PureIn [name% «ring_switch_target_loop0»] :=
 theorem rst_chk : chk 2 rstT = some 271 := by decide +kernel
 
 /-- The zeros of the chain's row `0`. -/
-def rstS : List Atom := (List.range 8).map fun p => Atom.load (.n (3 + p)) (.n 2) p
+def rstS : List Atom := (List.range 8).map fun p => Atom.load (.n ((val% «ring_switch_target» "s1.u0.s0#0") + p)) (.n (val% «ring_switch_target» "rs_chain")) p
 
 theorem rst_stores : storesOf 2 rstT = rstS := by decide +kernel
 
@@ -92,10 +95,10 @@ def atomOrCall : Stmt → Bool
 theorem rst_kinds : rstPre.all atomOrCall = true := by decide +kernel
 
 theorem rst_callS : rstPre.filterMap Main.Stmt.callS =
-    [(none, name% «ring_switch_target_loop0», [.n 11, .n 1, .n 0, .n 2], [])] := by decide +kernel
+    [(none, name% «ring_switch_target_loop0», [.n (val% «ring_switch_target» "s2#0"), .n (val% «ring_switch_target» "map_challenges"), .n (val% «ring_switch_target» "slices"), .n (val% «ring_switch_target» "rs_chain")], [])] := by decide +kernel
 
 theorem rst_callSF (σ : Val) : rstPre.filterMap (Stmt.callSF σ) =
-    [(none, name% «ring_switch_target_loop0», [.n 11, .n 1, .n 0, .n 2], [])] := by
+    [(none, name% «ring_switch_target_loop0», [.n (val% «ring_switch_target» "s2#0"), .n (val% «ring_switch_target» "map_challenges"), .n (val% «ring_switch_target» "slices"), .n (val% «ring_switch_target» "rs_chain")], [])] := by
   rw [← rst_callS]
   refine List.filterMap_congr fun s hs => ?_
   have := List.all_eq_true.mp rst_kinds s hs
@@ -111,7 +114,7 @@ def rstLoadIn : Atom → Bool
   | _ => true
 
 theorem rstLoadIn_load {d p : V} {off : ℕ} (h : rstLoadIn (.load d p off) = true) :
-    (p = .n 1 ∧ off < 8) ∨ (p = .n 2 ∧ off < 8) ∨ (p = .n 13 ∧ off < 8) := by
+    (p = .n (val% «ring_switch_target» "map_challenges") ∧ off < 8) ∨ (p = .n (val% «ring_switch_target» "rs_chain") ∧ off < 8) ∨ (p = .n (val% «ring_switch_target» "sums") ∧ off < 8) := by
   unfold rstLoadIn at h
   split at h <;> simp_all
 
@@ -175,18 +178,18 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
     (hc : chs.length = 16) (hsl : ReadsAt rd (ofK (Parameters.addressOfIndex bs)) s)
     (hmc : ReadsAt rd (ofK (Parameters.addressOfIndex bm)) chs)
     (hch : ReadsAt rd (ofK (Parameters.addressOfIndex b)) (chainWords s (chs.drop 8))) :
-    rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n 0) =
+    rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "slices")) =
         ofK (Parameters.addressOfIndex bs) ∧
-      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n 1) =
+      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "map_challenges")) =
         ofK (Parameters.addressOfIndex bm) ∧
-      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n 2) =
+      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "rs_chain")) =
         ofK (Parameters.addressOfIndex b) ∧
-      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n 11) = 1 ∧
-      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n 13) =
+      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "s2#0")) = 1 ∧
+      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "sums")) =
         ofK (Parameters.addressOfIndex b) * gen ^ 64 ∧
       (∀ st ∈ rstPre, SHolds (coreProgram.Rel rd) rd
         (rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b) st) ∧
-      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n 270) =
+      rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b (.n (val% «ring_switch_target» "s6#0")) =
         ringTarget s (chs.take ringMapWidth) (chs.drop ringMapWidth) := by
   set sl := ofK (Parameters.addressOfIndex bs)
   set mc := ofK (Parameters.addressOfIndex bm)
@@ -202,18 +205,18 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
   have e1 := hpar 1 (by omega)
   simp only [List.getD_cons_zero, List.getD_cons_succ] at e0 e1
   have mA : ∀ a, Stmt.atom a ∈ rstPre → a ∈ rtAtoms rstPre := fun a h ↦ rt_atoms_mem h
-  have hmem : ∀ st ∈ [Stmt.atom (.const (.n 11) (word 1 0)),
-      .call name% «ring_switch_target_loop0» [.n 11, .n 1, .n 0, .n 2] [],
-          .atom (.const (.n 12) (word 27 0)),
-      .atom (.mul (.n 13) (.n 2) (.n 12))], st ∈ rstPre := fun st h ↦ by
+  have hmem : ∀ st ∈ [Stmt.atom (.const (.n (val% «ring_switch_target» "s2#0")) (word 1 0)),
+      .call name% «ring_switch_target_loop0» [.n (val% «ring_switch_target» "s2#0"), .n (val% «ring_switch_target» "map_challenges"), .n (val% «ring_switch_target» "slices"), .n (val% «ring_switch_target» "rs_chain")] [],
+          .atom (.const (.n (val% «ring_switch_target» "sums~0")) (word 27 0)),
+      .atom (.mul (.n (val% «ring_switch_target» "sums")) (.n (val% «ring_switch_target» "rs_chain")) (.n (val% «ring_switch_target» "sums~0")))], st ∈ rstPre := fun st h ↦ by
     simp only [rstPre, List.mem_append]; exact Or.inl (Or.inl (Or.inr (by simp at h ⊢; tauto)))
-  have e2 : σ (.n 2) = ofK (Parameters.addressOfIndex b) :=
-    gA _ (mA _ (by simp [rstPre]) : Atom.hint (.alloc (.n 2) 72) ∈ rtAtoms rstPre)
-  have e11 : σ (.n 11) = 1 := by
-    rw [← word_one]; exact gA (.const (.n 11) (word 1 0)) (mA _ (hmem _ (by simp)))
-  have e12 : σ (.n 12) = word 27 0 := gA (.const (.n 12) (word 27 0)) (mA _ (hmem _ (by simp)))
-  have e13 : σ (.n 13) = ofK (Parameters.addressOfIndex b) * gen ^ 64 := by
-    have := gA _ (mA _ (hmem _ (by simp)) : Atom.mul (.n 13) (.n 2) (.n 12) ∈ rtAtoms rstPre)
+  have e2 : σ (.n (val% «ring_switch_target» "rs_chain")) = ofK (Parameters.addressOfIndex b) :=
+    gA _ (mA _ (by simp [rstPre]) : Atom.hint (.alloc (.n (val% «ring_switch_target» "rs_chain")) 72) ∈ rtAtoms rstPre)
+  have e11 : σ (.n (val% «ring_switch_target» "s2#0")) = 1 := by
+    rw [← word_one]; exact gA (.const (.n (val% «ring_switch_target» "s2#0")) (word 1 0)) (mA _ (hmem _ (by simp)))
+  have e12 : σ (.n (val% «ring_switch_target» "sums~0")) = word 27 0 := gA (.const (.n (val% «ring_switch_target» "sums~0")) (word 27 0)) (mA _ (hmem _ (by simp)))
+  have e13 : σ (.n (val% «ring_switch_target» "sums")) = ofK (Parameters.addressOfIndex b) * gen ^ 64 := by
+    have := gA _ (mA _ (hmem _ (by simp)) : Atom.mul (.n (val% «ring_switch_target» "sums")) (.n (val% «ring_switch_target» "rs_chain")) (.n (val% «ring_switch_target» "sums~0")) ∈ rtAtoms rstPre)
     simp only [Good] at this
     rw [ite_pos' ⟨by decide, by decide⟩] at this
     rw [this, e2, e12, word_27]
@@ -247,7 +250,7 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
       exact Or.inl (Or.inl (Or.inl (Or.inr (List.mem_flatten.mpr
         ⟨_, List.mem_map.mpr ⟨p, hp, rfl⟩, by simp⟩))))
     have hc0 : σ (.n (3 + p)) = 0 := by rw [← word_zero]; exact gA _ (mA _ hm)
-    show LoadHolds rd (σ (.n 2)) p (σ (.n (3 + p)))
+    show LoadHolds rd (σ (.n (val% «ring_switch_target» "rs_chain"))) p (σ (.n (3 + p)))
     rw [e2, hc0]
     have := chain_load hch (j := 0) (by omega) hp8
     simpa [rtHz] using this
@@ -265,8 +268,8 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
       rw [rst_callSF, List.mem_singleton] at hm
       simp only [Prod.mk.injEq] at hm
       obtain ⟨-, rfl, rfl, rfl⟩ := hm
-      show coreProgram.Rel rd name% «ring_switch_target_loop0» [σ (.n 11), σ (.n 1), σ (.n 0),
-          σ (.n 2)] []
+      show coreProgram.Rel rd name% «ring_switch_target_loop0» [σ (.n (val% «ring_switch_target» "s2#0")), σ (.n (val% «ring_switch_target» "map_challenges")), σ (.n (val% «ring_switch_target» "slices")),
+          σ (.n (val% «ring_switch_target» "rs_chain"))] []
       rw [e11, e1, e0, e2]
       exact (l13_relIn_lin hs hc (bc := b) (fun q hq ↦ by
         simp only [l13Lin, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -277,12 +280,12 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
     | _ => simp [atomOrCall] at hk
   refine ⟨e0, e1, e2, e11, e13, hS, ?_⟩
   -- the return, by soundness
-  have hrel : coreProgram.Rel rd "ring_switch_target" [sl, mc] [σ (.n 270)] :=
+  have hrel : coreProgram.Rel rd "ring_switch_target" [sl, mc] [σ (.n (val% «ring_switch_target» "s6#0"))] :=
     (rel_iff_sem find_rst _ _).mpr ⟨σ, by
-      show [Core.V.n 0, .n 1].map σ = _
+      show [Core.V.n (val% «ring_switch_target» "slices"), .n (val% «ring_switch_target» "map_challenges")].map σ = _
       simp only [List.map_cons, List.map_nil, e0, e1], by
-      have h := holdsList_straight (C := coreProgram.Rel rd) (rd := rd) (σ := σ) rstPre [.n 270] False
-        (fun rs => rs = [σ (.n 270)]) hS rfl
+      have h := holdsList_straight (C := coreProgram.Rel rd) (rd := rd) (σ := σ) rstPre [.n (val% «ring_switch_target» "s6#0")] False
+        (fun rs => rs = [σ (.n (val% «ring_switch_target» "s6#0"))]) hS rfl
       rw [← rst_body'] at h
       exact h⟩
   obtain ⟨s', ch', hs', hc', hsl', hmc', hr⟩ := ring_switch_target_holds rd _ _ hrel
@@ -295,7 +298,7 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
 
 variable {fs : String → ℕ} {cert : String → V → ℕ}
 
-/-- `rst_completeAt`'s valuation, as `completeAt_flatD` asks it. -/
+/-- `ring_switch_target`'s honest valuation, as `completeAt_flatDTB` asks it. -/
 theorem rst_hσ {bs bm : ℕ} {s chs : List E} (hs : s.length = 64) (hc : chs.length = 16) (fp : ℕ)
     (rd : Reader) (hB : MemL rd (bufL (fp + fs "ring_switch_target") [72]
       [chainWords s (chs.drop 8)])) (hLin : MemL rd [(bs, s), (bm, chs)]) (o : List E × Main.Layout)
@@ -325,11 +328,11 @@ theorem rst_hσ {bs bm : ℕ} {s chs : List E} (hs : s.length = 64) (hc : chs.le
   set σ := rstσ rd (ofK (Parameters.addressOfIndex bs)) (ofK (Parameters.addressOfIndex bm)) b
   have hcw : (chainWords s (chs.drop 8)).length = 72 := chainWords_length _ _
   refine ⟨σ, ?_, fun st hst => ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · show [Core.V.n 0, .n 1].map σ = _
+  · show [Core.V.n (val% «ring_switch_target» "slices"), .n (val% «ring_switch_target» "map_challenges")].map σ = _
     simp only [List.map_cons, List.map_nil, e0, e1]
   · have := List.all_eq_true.mp rst_kinds st hst
     cases st <;> simp_all [DispOk, atomOrCall]
-  · have h := holdsList_straight (C := coreProgram.Rel rd) (rd := rd) (σ := σ) rstPre [.n 270] False
+  · have h := holdsList_straight (C := coreProgram.Rel rd) (rd := rd) (σ := σ) rstPre [.n (val% «ring_switch_target» "s6#0")] False
       (fun r => r = [ringTarget s (chs.take ringMapWidth) (chs.drop ringMapWidth)]) hS (by simp [e270])
     rw [← rst_body'] at h
     exact h
@@ -337,7 +340,7 @@ theorem rst_hσ {bs bm : ℕ} {s chs : List E} (hs : s.length = 64) (hc : chs.le
   · rw [rst_allocs]; simp [bases, e2, b]
   · rw [rst_callSF]
     refine ⟨rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, trivial⟩
-    · show [σ (.n 11), σ (.n 1), σ (.n 0), σ (.n 2)] = _
+    · show [σ (.n (val% «ring_switch_target» "s2#0")), σ (.n (val% «ring_switch_target» "map_challenges")), σ (.n (val% «ring_switch_target» "slices")), σ (.n (val% «ring_switch_target» "rs_chain"))] = _
       rw [e11, e1, e0, e2]
     · show [] = o.1
       rw [ho1]
@@ -363,51 +366,6 @@ theorem rst_hσ {bs bm : ℕ} {s chs : List E} (hs : s.length = 64) (hc : chs.le
             by simp only [hcw]; omega⟩⟩
       | _ => simp [Stmt.loadS] at hsq
     | _ => simp [Stmt.loadS] at hsq
-
-/-- **`ring_switch_target` is complete, placed**: on the slices and the challenges, at every frame
-pointer, its chain at the bump allocator's position, returning `ringTarget`. -/
-theorem rst_completeAt (κ : ℕ) {bs bm : ℕ} {s chs : List E} (hs : s.length = 64)
-    (hc : chs.length = 16) :
-    CompleteAtD fs cert κ "ring_switch_target" [(bs, s), (bm, chs)]
-      [ofK (Parameters.addressOfIndex bs), ofK (Parameters.addressOfIndex bm)]
-      (Returns [ringTarget s (chs.take ringMapWidth) (chs.drop ringMapWidth)]) := by
-  refine completeAt_flatD (fs := fs) (cert := cert) find_rst rst_not_loop κ _ _ _ rst_body' rst_flat
-    rst_addrs [72] (fun _ ↦ [chainWords s (chs.drop 8)]) (fun _ ↦ by simp [chainWords_length])
-    (fun fp ↦ [⟨name% «ring_switch_target_loop0», true, [1, ofK (Parameters.addressOfIndex bm),
-      ofK (Parameters.addressOfIndex bs), ofK (Parameters.addressOfIndex (fp + fs "ring_switch_target"))],
-      l13Lin bs bm (fp + fs "ring_switch_target") s chs, Returns []⟩])
-    ?_ ?_ ?_ ?_
-  · intro fp k hk _
-    rw [List.mem_singleton] at hk
-    subst hk
-    exact Lift.completeAtD_of_relIn l13_pure (List.mem_singleton_self _)
-      fun rd _ hL ↦ l13_relIn_lin hs hc hL
-  · intro fp k hk _ i hi
-    rw [List.mem_singleton] at hk
-    subst hk
-    obtain ⟨q, hq, hi⟩ := hi
-    simp only [l13Lin, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl
-    · exact Or.inl ⟨_, by simp, hi⟩
-    · exact Or.inl ⟨_, by simp, hi⟩
-    · exact Or.inr ⟨_, by simp [bufL, bases], hi⟩
-  · intro fp rd hB hLin k hk
-    rw [List.mem_singleton] at hk
-    subst hk
-    intro q hq
-    simp only [l13Lin, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl
-    · exact hLin (bs, s) (by simp)
-    · exact hLin (bm, chs) (by simp)
-    · exact hB (fp + fs "ring_switch_target", chainWords s (chs.drop 8)) (by simp [bufL, bases])
-  · intro fp outs ho rd _ hB hLin
-    rcases outs with _ | ⟨o, _ | ⟨o', os⟩⟩
-    · exact absurd ho (by simp [OutsOk])
-    swap
-    · exact absurd ho.2 (by simp [OutsOk])
-    obtain ⟨ho', -⟩ := ho
-    obtain ⟨ho1, -⟩ := ho' rfl
-    exact rst_hσ hs hc fp rd hB hLin o ho1
 
 end
 end LeanVM.Guest.B1.VerifySub

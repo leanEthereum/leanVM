@@ -13,7 +13,7 @@ public import LeanVM.Protocol.Verifier.Phases
 /-!
 # The claim-list form of `verify_execution`
 
-`Statement/LeanVmVerifier.lean` transcribes steps 4 to 7 of `verify_execution` as the Rust
+`Statement/Verifier/Lib.lean` transcribes steps 4 to 7 of `verify_execution` as the Rust
 writes them (`crates/verifier/src/lib.rs`): `tableSumcheck` returns each table's point and
 evaluations, step 6 reads the `KECCAK` row's output lanes off them, and the opening drops the
 claims `ColumnClaim.onStack` finds no placement for, the output lanes'. The proofs reason on the
@@ -27,8 +27,8 @@ takes out are the `KECCAK` row's, and the claims it keeps are those with a place
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters
-open LeanVM.Semantics LeanVM.Protocol.Compile
+openLeanVM.Parameters
+openLeanVM.Semantics LeanVM.Protocol.Compile
 
 @[expose] public section
 

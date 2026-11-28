@@ -27,31 +27,22 @@ import LeanVM.Guest.B1.Sig.Frame
 import LeanVM.Guest.B1.Sig.FwdComplete
 import LeanVM.Guest.B1.Sig.InterfaceP
 import LeanVM.Guest.B1.Sig.KMsgComplete
-import LeanVM.Guest.B1.Sig.KSeqComplete
 import LeanVM.Guest.B1.Sig.KeccakMsg
 import LeanVM.Guest.B1.Sig.Merkle
 import LeanVM.Guest.B1.Sig.MerkleComplete
 import LeanVM.Guest.B1.Sig.SeqComplete
 import LeanVM.Guest.B1.Sig.Shapes
 import LeanVM.Guest.B1.Sig.Shifts
-import LeanVM.Guest.B1.Sig.SpWotsArms
-import LeanVM.Guest.B1.Sig.SpWotsCheck
-import LeanVM.Guest.B1.Sig.SpWotsComplete
-import LeanVM.Guest.B1.Sig.SpWotsCompleteR
 import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
-import LeanVM.Guest.B1.Sig.SpWotsData
-import LeanVM.Guest.B1.Sig.SpWotsData0
-import LeanVM.Guest.B1.Sig.SpWotsData1
-import LeanVM.Guest.B1.Sig.SpWotsGroupComplete
 import LeanVM.Guest.B1.Sig.SpWotsGroups
 import LeanVM.Guest.B1.Sig.SpWotsLayout
-import LeanVM.Guest.B1.Sig.SpWotsRen0
-import LeanVM.Guest.B1.Sig.SpWotsRen1
-import LeanVM.Guest.B1.Sig.SpWotsRen2
-import LeanVM.Guest.B1.Sig.SpWotsRen3
-import LeanVM.Guest.B1.Sig.SpWotsRenDefs
+import LeanVM.Guest.B1.Sig.SpWotsLinks
+import LeanVM.Guest.B1.Sig.SpWotsLinks0
+import LeanVM.Guest.B1.Sig.SpWotsLinks1
+import LeanVM.Guest.B1.Sig.SpWotsLinks2
+import LeanVM.Guest.B1.Sig.SpWotsLinksAll
+import LeanVM.Guest.B1.Sig.SpWotsRef
 import LeanVM.Guest.B1.Sig.SpWotsSound
-import LeanVM.Guest.B1.Sig.SpWotsStepComplete
 import LeanVM.Guest.B1.Sig.SpWotsT
 import LeanVM.Guest.B1.Sig.SphincsAdrs
 import LeanVM.Guest.B1.Sig.SphincsBottomComplete
@@ -65,11 +56,7 @@ import LeanVM.Guest.B1.Sig.SphincsCompleteConv
 import LeanVM.Guest.B1.Sig.SphincsCompleteHolds
 import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
 import LeanVM.Guest.B1.Sig.SphincsData
-import LeanVM.Guest.B1.Sig.SphincsData0
-import LeanVM.Guest.B1.Sig.SphincsData1
-import LeanVM.Guest.B1.Sig.SphincsData2
 import LeanVM.Guest.B1.Sig.SphincsDigestComplete
-import LeanVM.Guest.B1.Sig.SphincsDigestData
 import LeanVM.Guest.B1.Sig.SphincsDigestT
 import LeanVM.Guest.B1.Sig.SphincsFields
 import LeanVM.Guest.B1.Sig.SphincsFieldsComplete
@@ -107,7 +94,6 @@ import LeanVM.Guest.B1.Sig.XmssBound
 import LeanVM.Guest.B1.Sig.XmssCore
 import LeanVM.Guest.B1.Sig.XmssGroups
 import LeanVM.Guest.B1.Sig.XmssLayer
-import LeanVM.Guest.B1.Sig.XmssLoop2
 import LeanVM.Guest.B1.Sig.XmssScheme
 import LeanVM.Guest.B1.Sig.XmssSegArms
 import LeanVM.Guest.B1.Sig.XmssSegCodeC
@@ -115,40 +101,6 @@ import LeanVM.Guest.B1.Sig.XmssSegComplete
 import LeanVM.Guest.B1.Sig.XmssSegCoreC
 import LeanVM.Guest.B1.Sig.XmssSegCwC
 import LeanVM.Guest.B1.Sig.XmssSegData
-import LeanVM.Guest.B1.Sig.XmssSegData1
-import LeanVM.Guest.B1.Sig.XmssSegData10
-import LeanVM.Guest.B1.Sig.XmssSegData11
-import LeanVM.Guest.B1.Sig.XmssSegData12
-import LeanVM.Guest.B1.Sig.XmssSegData13
-import LeanVM.Guest.B1.Sig.XmssSegData14
-import LeanVM.Guest.B1.Sig.XmssSegData15
-import LeanVM.Guest.B1.Sig.XmssSegData16
-import LeanVM.Guest.B1.Sig.XmssSegData17
-import LeanVM.Guest.B1.Sig.XmssSegData18
-import LeanVM.Guest.B1.Sig.XmssSegData19
-import LeanVM.Guest.B1.Sig.XmssSegData2
-import LeanVM.Guest.B1.Sig.XmssSegData20
-import LeanVM.Guest.B1.Sig.XmssSegData21
-import LeanVM.Guest.B1.Sig.XmssSegData22
-import LeanVM.Guest.B1.Sig.XmssSegData23
-import LeanVM.Guest.B1.Sig.XmssSegData24
-import LeanVM.Guest.B1.Sig.XmssSegData25
-import LeanVM.Guest.B1.Sig.XmssSegData26
-import LeanVM.Guest.B1.Sig.XmssSegData27
-import LeanVM.Guest.B1.Sig.XmssSegData28
-import LeanVM.Guest.B1.Sig.XmssSegData29
-import LeanVM.Guest.B1.Sig.XmssSegData3
-import LeanVM.Guest.B1.Sig.XmssSegData30
-import LeanVM.Guest.B1.Sig.XmssSegData31
-import LeanVM.Guest.B1.Sig.XmssSegData32
-import LeanVM.Guest.B1.Sig.XmssSegData33
-import LeanVM.Guest.B1.Sig.XmssSegData34
-import LeanVM.Guest.B1.Sig.XmssSegData4
-import LeanVM.Guest.B1.Sig.XmssSegData5
-import LeanVM.Guest.B1.Sig.XmssSegData6
-import LeanVM.Guest.B1.Sig.XmssSegData7
-import LeanVM.Guest.B1.Sig.XmssSegData8
-import LeanVM.Guest.B1.Sig.XmssSegData9
 import LeanVM.Guest.B1.Sig.XmssSegDigestC
 import LeanVM.Guest.B1.Sig.XmssSegEnds
 import LeanVM.Guest.B1.Sig.XmssSegLayerC
@@ -163,6 +115,7 @@ import LeanVM.Guest.B1.Sig.XmssT
 import LeanVM.Guest.B1.Sig.XmssWindows
 
 import LeanVM.Guest.B1.Merkle.CapLinks
+import LeanVM.Guest.B1.Merkle.CapMaps
 import LeanVM.Guest.B1.Merkle.CapRef
 import LeanVM.Guest.B1.Merkle.Climb
 import LeanVM.Guest.B1.Merkle.Meaning
@@ -266,9 +219,6 @@ import LeanVM.Guest.B1.Whir.Vanish
 import LeanVM.Guest.B1.Whir.VanishCert
 import LeanVM.Guest.B1.Whir.Witness
 
-import LeanVM.Guest.B1.Opening.WalkBody0
-import LeanVM.Guest.B1.Opening.WalkBody1
-import LeanVM.Guest.B1.Opening.WalkBody2
 import LeanVM.Guest.B1.Opening.QueriesBody0
 import LeanVM.Guest.B1.Opening.QueriesBody1
 import LeanVM.Guest.B1.Opening.QueriesBody2
@@ -314,7 +264,6 @@ import LeanVM.Guest.B1.Da.DualMath
 import LeanVM.Guest.B1.Main.FramesP
 import LeanVM.Guest.B1.Main.IterK
 import LeanVM.Guest.B1.Main.Plan
-import LeanVM.Guest.B1.Main.RelAtW
 import LeanVM.Guest.B1.Terminal.Blocks
 import LeanVM.Guest.B1.Terminal.Claims
 import LeanVM.Guest.B1.Terminal.EqMath
@@ -332,7 +281,7 @@ import LeanVM.Guest.B1.Fwd.Canon
 import LeanVM.Guest.B1.Fwd.Eval
 import LeanVM.Guest.B1.Fwd.FlatIte
 import LeanVM.Guest.B1.Fwd.NotStored
-import LeanVM.Guest.B1.VerifySub.NZRun
+import LeanVM.Guest.B1.VerifySub.RunId
 import LeanVM.Guest.B1.VerifySub.Sizes
 import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.B1.Common.HashPair
@@ -343,7 +292,10 @@ import LeanVM.Guest.B1.Common.Phase
 import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.B1.Common.Sponge
 import LeanVM.Guest.B1.Bits.Templates
+import LeanVM.Guest.Ref.Elab
+import LeanVM.Guest.Ref.Keccak
 import LeanVM.Guest.Ref.Link
+import LeanVM.Guest.Ref.Verified
 
 /-! **B1's per-function proofs read their own function's core module alone.** A proof stated for
 every program that finds its function (`Finds`, `CoreFind.lean`), or a check of one function's
@@ -353,7 +305,7 @@ own, `Guest/Pack/<key>/Core*.lean`) and no other core IR: not the glue (`Data.Co
 edit of one function rebuilds the proofs of its pack and the glue, not the others' proofs. This
 module fails to build if a listed module's imports reach other core IR. -/
 
-open Lean Elab Command in
+openLean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
   let names := env.header.moduleNames
@@ -378,6 +330,7 @@ open Lean Elab Command in
   -- single modules (not their numbered siblings), and the functions whose core modules each may read
   let single : List (Name × List Name) := [
     (`LeanVM.Guest.B1.Merkle.CapRef, []),
+    (`LeanVM.Guest.B1.Merkle.CapMaps, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
     (`LeanVM.Guest.B1.Merkle.CapLinks, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
     (`LeanVM.Guest.B1.Merkle.Climb, []),
     (`LeanVM.Guest.B1.Merkle.Meaning, []),
@@ -412,10 +365,10 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Fs.TailRoundP, [`opening_tail_round]),
     (`LeanVM.Guest.B1.Fs.Templates, []),
     (`LeanVM.Guest.B1.Whir.Bases, []),
-    (`LeanVM.Guest.B1.Whir.CAtoms, [`opening_round]),
+    (`LeanVM.Guest.B1.Whir.CAtoms, []),
     (`LeanVM.Guest.B1.Whir.CBlk, []),
     (`LeanVM.Guest.B1.Whir.CCaps, []),
-    (`LeanVM.Guest.B1.Whir.CDisp, [`opening_round]),
+    (`LeanVM.Guest.B1.Whir.CDisp, []),
     (`LeanVM.Guest.B1.Whir.CFinB, []),
     (`LeanVM.Guest.B1.Whir.CFinEval, []),
     (`LeanVM.Guest.B1.Whir.CFinO, []),
@@ -428,16 +381,16 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.CInvLast, [`opening_tail_round]),
     (`LeanVM.Guest.B1.Whir.CInvLevel, []),
     (`LeanVM.Guest.B1.Whir.CInvRound, []),
-    (`LeanVM.Guest.B1.Whir.CLevel, [`opening_round]),
+    (`LeanVM.Guest.B1.Whir.CLevel, []),
     (`LeanVM.Guest.B1.Whir.CLoop, []),
-    (`LeanVM.Guest.B1.Whir.CLvB, [`opening_round]),
-    (`LeanVM.Guest.B1.Whir.CLvCommit, [`opening_round]),
-    (`LeanVM.Guest.B1.Whir.CLvLam, [`opening_round]),
+    (`LeanVM.Guest.B1.Whir.CLvB, []),
+    (`LeanVM.Guest.B1.Whir.CLvCommit, []),
+    (`LeanVM.Guest.B1.Whir.CLvLam, []),
     (`LeanVM.Guest.B1.Whir.CLvMsg, []),
     (`LeanVM.Guest.B1.Whir.CRounds, []),
-    (`LeanVM.Guest.B1.Whir.CRoundsA, [`opening_round]),
+    (`LeanVM.Guest.B1.Whir.CRoundsA, []),
     (`LeanVM.Guest.B1.Whir.CSqLoop, []),
-    (`LeanVM.Guest.B1.Whir.CTail, [`opening_round, `opening_tail_round]),
+    (`LeanVM.Guest.B1.Whir.CTail, [`opening_tail_round]),
     (`LeanVM.Guest.B1.Whir.CVal, []),
     (`LeanVM.Guest.B1.Whir.Commit, []),
     (`LeanVM.Guest.B1.Whir.CompleteIface, []),
@@ -518,7 +471,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Main.FramesP, []),
     (`LeanVM.Guest.B1.Main.IterK, []),
     (`LeanVM.Guest.B1.Main.Plan, []),
-    (`LeanVM.Guest.B1.Main.RelAtW, []),
     (`LeanVM.Guest.B1.Terminal.Blocks, []),
     (`LeanVM.Guest.B1.Terminal.Claims, []),
     (`LeanVM.Guest.B1.Terminal.EqMath, []),
@@ -536,7 +488,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Fwd.Eval, []),
     (`LeanVM.Guest.B1.Fwd.FlatIte, []),
     (`LeanVM.Guest.B1.Fwd.NotStored, []),
-    (`LeanVM.Guest.B1.VerifySub.NZRun, []),
+    (`LeanVM.Guest.B1.VerifySub.RunId, []),
     (`LeanVM.Guest.B1.VerifySub.Sizes, []),
     (`LeanVM.Guest.B1.Common.Atoms, []),
     (`LeanVM.Guest.B1.Common.HashPair, []),
@@ -548,7 +500,10 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Common.Sponge, []),
     (`LeanVM.Guest.B1.Bits.Templates, []),
     (`LeanVM.Guest.Ref.Lang, []),
-    (`LeanVM.Guest.Ref.Link, [])]
+    (`LeanVM.Guest.Ref.Elab, []),
+    (`LeanVM.Guest.Ref.Keccak, []),
+    (`LeanVM.Guest.Ref.Link, []),
+    (`LeanVM.Guest.Ref.Verified, [])]
   let families : List (Name × Option (List Name) × List Name) := [
     (Q ++ `GPowerP, some [`g_power_of_word], []),
     (Q ++ `MeaningP, some [], []),
@@ -559,11 +514,11 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Sig, some [`main_loop2, `sp_wots, `verify_sig_lean_sphincs],
       [`LeanVM.Guest.B1.Sig.Interface]),
     (W ++ `DataSpecP, some [], []), (W ++ `Data, none, []), (W ++ `HelperData, none, []),
-    (`LeanVM.Guest.B1.Opening.WalkBody, none, []), (`LeanVM.Guest.B1.Opening.QueriesBody, none, []),
+    (`LeanVM.Guest.B1.Opening.QueriesBody, none, []),
     (Q ++ `QueryWindowsBody, none, []),
     (W ++ `HelperTables, some [], []),
-    (W ++ `Round, some [], []), (W ++ `RoundSound, some [`opening_round], []),
-    (W ++ `RoundComplete, some [`opening_round], []),
+    (W ++ `Round, some [], []), (W ++ `RoundSound, some [], []),
+    (W ++ `RoundComplete, some [], []),
     (W ++ `Loops, some [], []), (W ++ `SqLoop, some [], []), (W ++ `ResLoop, some [], []),
     (W ++ `LpSound, some [], []), (W ++ `LqSound, some [], []), (W ++ `LrSound, some [], [])] ++
     single.map fun (m, ks) ↦ (m, some ks, [])

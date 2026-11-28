@@ -3,14 +3,16 @@
 
   The verifier, the honest prover and the random-permutation experiments with Keccak-256 a call of
   its own, beside the permutation: the form the proofs reason in. The statement's are over the
-  permutation alone (`Statement/LeanVmVerifier.lean`, `Statement/LeanVm.lean`), Keccak-256 the
+  permutation alone (`Statement/Verifier/`, `Statement/LeanVm.lean`), Keccak-256 the
   sponge over it; `LeanVM.Protocol.WithHashBridge` proves them these with the sponge for the hash.
 -/
 
 module
 
-public import LeanVM.Protocol.Extraction.Extractor
+import LeanVM.Protocol.Extraction.Extractor
 public import LeanVM.Protocol.RunWithHash
+public import Statement.LeanVm
+public import CompPoly.Univariate.Basic
 
 /-!
 # The verifier, the prover and the experiments with a hash of their own
@@ -31,9 +33,9 @@ replace the answers to the two calls; the statement's experiments are these, the
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
   LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier
+openLeanVM.Protocol.Verifier
 
 section Monadic
 
@@ -86,7 +88,7 @@ def runFromWithHash (fuel : ℕ) {α β : Type} :
     let r ← squeeze F sp
     runFromWithHash fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
   | .grind bits k, S, sp, cs => do
-    match ← findNonceM F bits sp fuel with
+    match ← findNonceM F bits (Script.outsideKOf S) sp fuel with
     | none => pure none
     | some n => do
       let r ← absorbNonce F sp n
@@ -135,11 +137,11 @@ end LeanVM.Prover
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open OracleComp OracleSpec
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+openOracleComp OracleSpec
 open Common (permutationOracleSpec PermutationEdges)
-open scoped ENNReal
+open scopedENNReal
 
 /-! ### The verifier with a hash, and the oracle calls -/
 

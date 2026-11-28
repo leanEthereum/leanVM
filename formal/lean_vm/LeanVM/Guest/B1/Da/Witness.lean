@@ -12,6 +12,7 @@ module
 public import LeanVM.Guest.B1.Da.VerifyMath
 public import LeanVM.Guest.B1.Da.PaddingComplete
 public import LeanVM.Protocol.KeccakHash
+import LeanVM.ToMathlib.Finset
 
 /-!
 # A witness, cell by cell
@@ -24,8 +25,8 @@ orthogonal to the dual codeword of `z`, cell by cell; `opens_eq`: the root it op
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -107,7 +108,7 @@ theorem wDot {w : LeanVM.Da.MatrixWitness} {root : Digest} {z : E} (hw : w.Opens
   rw [he, LeanDa.innerProduct, Finset.sum_congr rfl fun b _ => hfun b,
     Fin.sum_univ_eq_sum_range (fun b => dualAt z b *
       ((List.range 128).flatMap (wSyms w i)).getD b 0) (2 ^ 14),
-    show 2 ^ 14 = 128 * 128 by norm_num, sum_range_mul _ 128 128] at hrow
+    show 2 ^ 14 = 128 * 128 by norm_num, Finset.sum_range_mul 128 128] at hrow
   refine (Finset.sum_congr rfl fun j hj => Finset.sum_congr rfl fun e he => ?_).trans hrow
   have hj' := Finset.mem_range.mp hj
   have he' := Finset.mem_range.mp he
@@ -118,7 +119,7 @@ theorem opens_eq {w : LeanVM.Da.MatrixWitness} {root : Digest} {z : E} (hw : w.O
     root = daRoot w.rows.length (wLog w) (wSyms w) := by
   have ho := opens_of (z := z) hw.1 hw.2.1 rfl (wSyms_len hw) (wDot hw)
   rw [← witness_eq hw] at ho
-  exact toBytes_inj (hw.2.2.2.1.symm.trans ho.2.2.2.1)
+  exact hw.2.2.2.1.symm.trans ho.2.2.2.1
 
 end
 end LeanVM.Guest.B1.Da

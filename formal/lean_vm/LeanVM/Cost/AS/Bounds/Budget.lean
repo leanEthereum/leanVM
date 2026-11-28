@@ -6,6 +6,14 @@ import all LeanVM.Protocol.Whir.Params.Check
 import all LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployedTable
 import all LeanVM.Protocol.Extraction.AS.TraceShape
 import all Statement.LeanVmVerifier
+import all Statement.Verifier.Transcript
+import all Statement.Verifier.Multilinear
+import all Statement.Verifier.Layout
+import all Statement.Verifier.Bus
+import all Statement.Verifier.Whir
+import all Statement.Verifier.Keccak
+import all Statement.Verifier.RingSwitch
+import all Statement.Verifier.Lib
 
 /-!
 # Bounds: the descent's worst price at every shape
@@ -18,8 +26,8 @@ descent's worst price, level 0's stack and `2^55` are within `2^max(58, 2μ + 9)
 
 namespace LeanVM.Cost.Bounds.AS
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Parameters
-open LeanVM.Protocol.Whir.Sound LeanVM.Extraction.AS
+openLeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Parameters
+openLeanVM.Protocol.Whir.Sound LeanVM.Extraction.AS
 
 public section
 

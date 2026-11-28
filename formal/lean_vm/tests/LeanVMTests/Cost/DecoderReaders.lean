@@ -1,5 +1,8 @@
-import LeanVM.Cost.Decoder.Frames
-import LeanVMTests.Runs
+module
+
+public import LeanVM.Cost.Decoder.Frames
+public import LeanVMTests.Runs
+meta import LeanVM.Cost.Decoder.Frames
 
 /-!
 # Tests: the signature and proof readers off arrays, against the readers they restate
@@ -20,8 +23,10 @@ is a run, compiled (`lake exe test-runs`).
 
 namespace LeanVMTests.Cost.DecoderReaders
 
-open LeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Core LeanVM.Guest.Fast
-open LeanVM.Protocol.Verifier
+openLeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Core LeanVM.Guest.Fast
+openLeanVM.Protocol.Verifier
+
+@[expose] public section
 
 /-- A compiled function's value and price on `vs`, in the program of the bodies `deps`. -/
 def runOn (deps : List (ℕ × Term)) (i : ℕ) (vs : List MachineValue) : Option (MachineValue × ℕ) :=
@@ -46,7 +51,6 @@ cost_compile cursor5C := cursor5
 
 -- the readers as they were compiled
 cost_compile xmssOldC := xmssSigOfN
-set_option maxRecDepth 100000 in
 cost_compile sphincsOldC := sphincsSigOfN
 
 def sigmaV : MachineValue := .closure powSigmaC.costIdx []
@@ -86,4 +90,5 @@ def cheaper : Option (MachineValue × ℕ) → Option (MachineValue × ℕ) → 
 #guard cheaper xmssOld xmssNew
 #guard cheaper sphincsOld sphincsNew
 
+end
 end LeanVMTests.Cost.DecoderReaders

@@ -6,7 +6,7 @@
 
 module
 
-public import Statement.LeanVmVerifier
+public import Statement.Verifier.Lib
 
 /-!
 # The ladders' rates and queries
@@ -17,7 +17,7 @@ queries; `ladderRunOk_all`: at every stack size `μ ∈ [20, 30]`, `r ∈ [1, 4]
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters
+openLeanVM.Parameters
 
 @[expose] public section
 

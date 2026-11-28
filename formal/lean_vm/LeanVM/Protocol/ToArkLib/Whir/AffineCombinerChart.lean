@@ -8,9 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerHensel
+import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerHensel
 public import Mathlib.FieldTheory.RatFunc.Basic
 public import Mathlib.Algebra.MvPolynomial.PDeriv
+public import ArkLib.Data.Polynomial.UniversalHenselNumerator
+public import Mathlib.Tactic
 
 /-!
 # The chart of a factor
@@ -32,7 +34,7 @@ variables `0, 1, 2`). The shifted polynomial `chartRs R = R(T₀ + W, Y + V W, Z
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-open Finset Polynomial
+openFinset Polynomial
 
 @[expose] public section
 

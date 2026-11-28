@@ -8,8 +8,11 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Front.BusSpec
 public import LeanVM.Protocol.TableSumcheck
+public import LeanVM.Protocol.EndToEnd.Front.BusDoom
+public import ArkLib.Data.CodingTheory.ReedSolomon
+public import Clean.Air.FlatEnsemble
+public import CompPoly.Multivariate.Eval
 
 /-!
 # The table sumcheck's relations
@@ -29,9 +32,9 @@ the rounds' family. This module reads them as doom transitions:
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.TableSumcheck
-open CompPoly CMlPolynomialEval OracleComp OracleSpec
-open scoped NNReal ENNReal
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.TableSumcheck
+openCompPoly CMlPolynomialEval OracleComp OracleSpec
+open scopedNNReal ENNReal
 
 @[expose] public section
 

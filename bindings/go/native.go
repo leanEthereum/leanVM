@@ -1,7 +1,7 @@
 //go:build cgo
 
 // Package leanpq provides Go bindings for leanXMSS and leanSPHINCS signatures, their recursive
-// aggregation through a leanVM sidecar, and the consensus VRF.
+// aggregation, and the consensus VRF.
 package leanpq
 
 // #cgo CFLAGS: -I${SRCDIR}/internal/native/include
@@ -60,38 +60,77 @@ type Claim struct {
 // XmssSecretKey owns a stateful leanXMSS secret key in the native bridge. Never sign two different
 // messages at the same leaf index. Call Close when finished.
 type XmssSecretKey struct {
-	mu     sync.Mutex
-	handle *C.lpq_xmss_secret_key
+	state *owned[*C.lpq_xmss_secret_key]
 }
 
 // SphincsSecretKey owns a stateless leanSPHINCS secret key in the native bridge. Call Close when
 // finished.
 type SphincsSecretKey struct {
-	mu     sync.Mutex
-	handle *C.lpq_sphincs_secret_key
+	state *owned[*C.lpq_sphincs_secret_key]
 }
 
 // VrfKey is a VRF key: a seed and its range of slots, which fix the root, so keep both. Call
 // Close when finished.
 type VrfKey struct {
-	mu     sync.Mutex
-	handle *C.lpq_vrf_key
-}
-
-// Sidecar is a connection to a leanVM sidecar, the separate process that proves and verifies
-// aggregates. It is safe for concurrent use; its calls run one at a time. A broken connection is
-// reopened on the next call. Call Close when finished.
-type Sidecar struct {
-	// Calls hold the read lock and Close the write lock: the native side serializes the calls.
-	mu     sync.RWMutex
-	handle *C.lpq_sidecar
+	state *owned[*C.lpq_vrf_key]
 }
 
 // Aggregate owns a verified recursive proof that each of its claims was signed. Call Close when
 // finished.
 type Aggregate struct {
-	mu     sync.Mutex
-	handle *C.lpq_aggregate
+	state *owned[*C.lpq_aggregate]
+}
+
+// owned is the native object behind a wrapper. Every copy of the wrapper points to the same owned,
+// so closing one copy closes them all and frees the object once.
+type owned[P comparable] struct {
+	mu  sync.RWMutex
+	ptr P
+}
+
+func newOwned[P comparable](ptr P) *owned[P] {
+	return &owned[P]{ptr: ptr}
+}
+
+// acquire holds the object open and returns it with its release, or fails if it is closed.
+func (o *owned[P]) acquire(kind string) (P, func(), error) {
+	var none P
+	if o == nil {
+		return none, nil, errClosed(kind)
+	}
+	o.mu.RLock()
+	if o.ptr == none {
+		o.mu.RUnlock()
+		return none, nil, errClosed(kind)
+	}
+	return o.ptr, o.mu.RUnlock, nil
+}
+
+// take closes the object once no call holds it, and returns it for destroy (nil if already closed).
+func (o *owned[P]) take() P {
+	var none P
+	if o == nil {
+		return none
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	ptr := o.ptr
+	o.ptr = none
+	return ptr
+}
+
+// Setup starts the prover on threads threads (0: one per physical core). It fails if the prover already
+// runs with another count.
+func Setup(threads int) error {
+	if threads < 0 {
+		return errors.New("leanpq: threads must not be negative")
+	}
+	return call(func() C.int32_t { return C.lpq_setup(C.size_t(threads)) })
+}
+
+// ProtocolVersion returns the protocol version: builds are compatible only if it matches.
+func ProtocolVersion() uint32 {
+	return uint32(C.lpq_protocol_version())
 }
 
 // GenerateXmssSecretKey creates a random leanXMSS key.
@@ -100,7 +139,7 @@ func GenerateXmssSecretKey() (*XmssSecretKey, error) {
 	if err := call(func() C.int32_t { return C.lpq_xmss_secret_key_generate(&handle) }); err != nil {
 		return nil, err
 	}
-	return &XmssSecretKey{handle: handle}, nil
+	return &XmssSecretKey{state: newOwned(handle)}, nil
 }
 
 // XmssSecretKeyFromSeed deterministically creates a leanXMSS key from seed.
@@ -116,7 +155,7 @@ func XmssSecretKeyFromBytes(bytes []byte) (*XmssSecretKey, error) {
 	}); err != nil {
 		return nil, err
 	}
-	return &XmssSecretKey{handle: handle}, nil
+	return &XmssSecretKey{state: newOwned(handle)}, nil
 }
 
 // XmssSecretKeyFromCacheBytes loads a leanXMSS key from its seed, its public key and the bytes
@@ -133,84 +172,94 @@ func XmssSecretKeyFromCacheBytes(seed, publicKey [32]byte, cache []byte) (*XmssS
 	}); err != nil {
 		return nil, err
 	}
-	return &XmssSecretKey{handle: handle}, nil
+	return &XmssSecretKey{state: newOwned(handle)}, nil
 }
 
 // Bytes returns the key's secret encoding (its 32-byte seed).
 func (key *XmssSecretKey) Bytes() ([]byte, error) {
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle == nil {
-		return nil, errClosed("leanXMSS secret key")
+	handle, release, err := key.state.acquire("leanXMSS secret key")
+	if err != nil {
+		return nil, err
 	}
+	defer release()
 	return bufferResult(func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_xmss_secret_key_to_bytes(key.handle, output)
+		return C.lpq_xmss_secret_key_to_bytes(handle, output)
 	})
 }
 
 // CacheBytes returns the trees the key holds, without any secret.
 func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle == nil {
-		return nil, errClosed("leanXMSS secret key")
+	handle, release, err := key.state.acquire("leanXMSS secret key")
+	if err != nil {
+		return nil, err
 	}
+	defer release()
 	return bufferResult(func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_xmss_secret_key_cache_to_bytes(key.handle, output)
+		return C.lpq_xmss_secret_key_cache_to_bytes(handle, output)
 	})
 }
 
 // PublicKey returns the key's 32-byte public key.
 func (key *XmssSecretKey) PublicKey() ([32]byte, error) {
 	var publicKey [32]byte
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle == nil {
-		return publicKey, errClosed("leanXMSS secret key")
+	handle, release, err := key.state.acquire("leanXMSS secret key")
+	if err != nil {
+		return publicKey, err
 	}
-	err := fixedResult(publicKey[:], "public key", func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_xmss_secret_key_public_key(key.handle, output)
+	defer release()
+	err = fixedResult(publicKey[:], "public key", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_xmss_secret_key_public_key(handle, output)
 	})
 	return publicKey, err
 }
 
 // Prepare precomputes key material for signing at leafIndex.
 func (key *XmssSecretKey) Prepare(leafIndex uint32) error {
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle == nil {
-		return errClosed("leanXMSS secret key")
+	handle, release, err := key.state.acquire("leanXMSS secret key")
+	if err != nil {
+		return err
 	}
+	defer release()
 	return call(func() C.int32_t {
-		return C.lpq_xmss_secret_key_prepare(key.handle, C.uint32_t(leafIndex))
+		return C.lpq_xmss_secret_key_prepare(handle, C.uint32_t(leafIndex))
+	})
+}
+
+// SetBottomTreeCacheSize sets how many recently used bottom trees the key caches, 8 by default.
+func (key *XmssSecretKey) SetBottomTreeCacheSize(size int) error {
+	if size < 0 {
+		return errors.New("leanpq: size must not be negative")
+	}
+	handle, release, err := key.state.acquire("leanXMSS secret key")
+	if err != nil {
+		return err
+	}
+	defer release()
+	return call(func() C.int32_t {
+		return C.lpq_xmss_secret_key_set_bottom_tree_cache_size(handle, C.size_t(size))
 	})
 }
 
 // Sign signs message at leafIndex.
 func (key *XmssSecretKey) Sign(message [32]byte, leafIndex uint32) (XmssSignature, error) {
 	var signature XmssSignature
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle == nil {
-		return signature, errClosed("leanXMSS secret key")
+	handle, release, err := key.state.acquire("leanXMSS secret key")
+	if err != nil {
+		return signature, err
 	}
-	err := fixedResult(signature[:], "leanXMSS signature", func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_xmss_secret_key_sign(key.handle, arrayPointer(&message), C.size_t(len(message)), C.uint32_t(leafIndex), output)
+	defer release()
+	err = fixedResult(signature[:], "leanXMSS signature", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_xmss_secret_key_sign(handle, arrayPointer(&message), C.size_t(len(message)), C.uint32_t(leafIndex), output)
 	})
 	return signature, err
 }
 
-// Close releases the native key. It is safe to call repeatedly.
+// Close releases the native key, closing every copy of it. It is safe to call repeatedly.
 func (key *XmssSecretKey) Close() {
 	if key == nil {
 		return
 	}
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle != nil {
-		C.lpq_xmss_secret_key_destroy(key.handle)
-		key.handle = nil
-	}
+	C.lpq_xmss_secret_key_destroy(key.state.take())
 }
 
 // XmssVerify returns nil when signature is a valid leanXMSS signature over message by publicKey.
@@ -230,7 +279,7 @@ func GenerateSphincsSecretKey() (*SphincsSecretKey, error) {
 	if err := call(func() C.int32_t { return C.lpq_sphincs_secret_key_generate(&handle) }); err != nil {
 		return nil, err
 	}
-	return &SphincsSecretKey{handle: handle}, nil
+	return &SphincsSecretKey{state: newOwned(handle)}, nil
 }
 
 // SphincsSecretKeyFromSeed deterministically creates a leanSPHINCS key from seed.
@@ -241,7 +290,7 @@ func SphincsSecretKeyFromSeed(seed [32]byte) (*SphincsSecretKey, error) {
 	}); err != nil {
 		return nil, err
 	}
-	return &SphincsSecretKey{handle: handle}, nil
+	return &SphincsSecretKey{state: newOwned(handle)}, nil
 }
 
 // SphincsSecretKeyFromBytes restores a leanSPHINCS key from the bytes returned by Bytes.
@@ -252,31 +301,31 @@ func SphincsSecretKeyFromBytes(bytes []byte) (*SphincsSecretKey, error) {
 	}); err != nil {
 		return nil, err
 	}
-	return &SphincsSecretKey{handle: handle}, nil
+	return &SphincsSecretKey{state: newOwned(handle)}, nil
 }
 
 // Bytes returns the key's secret encoding (its 32-byte seed).
 func (key *SphincsSecretKey) Bytes() ([]byte, error) {
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle == nil {
-		return nil, errClosed("leanSPHINCS secret key")
+	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+	if err != nil {
+		return nil, err
 	}
+	defer release()
 	return bufferResult(func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_sphincs_secret_key_to_bytes(key.handle, output)
+		return C.lpq_sphincs_secret_key_to_bytes(handle, output)
 	})
 }
 
 // PublicKey returns the key's 32-byte public key.
 func (key *SphincsSecretKey) PublicKey() ([32]byte, error) {
 	var publicKey [32]byte
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle == nil {
-		return publicKey, errClosed("leanSPHINCS secret key")
+	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+	if err != nil {
+		return publicKey, err
 	}
-	err := fixedResult(publicKey[:], "public key", func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_sphincs_secret_key_public_key(key.handle, output)
+	defer release()
+	err = fixedResult(publicKey[:], "public key", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_sphincs_secret_key_public_key(handle, output)
 	})
 	return publicKey, err
 }
@@ -284,28 +333,23 @@ func (key *SphincsSecretKey) PublicKey() ([32]byte, error) {
 // Sign signs message.
 func (key *SphincsSecretKey) Sign(message [32]byte) (SphincsSignature, error) {
 	var signature SphincsSignature
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle == nil {
-		return signature, errClosed("leanSPHINCS secret key")
+	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+	if err != nil {
+		return signature, err
 	}
-	err := fixedResult(signature[:], "leanSPHINCS signature", func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_sphincs_secret_key_sign(key.handle, arrayPointer(&message), C.size_t(len(message)), output)
+	defer release()
+	err = fixedResult(signature[:], "leanSPHINCS signature", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_sphincs_secret_key_sign(handle, arrayPointer(&message), C.size_t(len(message)), output)
 	})
 	return signature, err
 }
 
-// Close releases the native key. It is safe to call repeatedly.
+// Close releases the native key, closing every copy of it. It is safe to call repeatedly.
 func (key *SphincsSecretKey) Close() {
 	if key == nil {
 		return
 	}
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle != nil {
-		C.lpq_sphincs_secret_key_destroy(key.handle)
-		key.handle = nil
-	}
+	C.lpq_sphincs_secret_key_destroy(key.state.take())
 }
 
 // SphincsVerify returns nil when signature is a valid leanSPHINCS signature over message by
@@ -329,7 +373,7 @@ func VrfKeyFromSeed(seed [32]byte, start, end uint32) (*VrfKey, error) {
 	}); err != nil {
 		return nil, err
 	}
-	return &VrfKey{handle: handle}, nil
+	return &VrfKey{state: newOwned(handle)}, nil
 }
 
 // VrfKeyFromCacheBytes rebuilds a key from its seed, its root and a cache from CacheBytes, without
@@ -341,31 +385,31 @@ func VrfKeyFromCacheBytes(seed, root [32]byte, cache []byte) (*VrfKey, error) {
 	}); err != nil {
 		return nil, err
 	}
-	return &VrfKey{handle: handle}, nil
+	return &VrfKey{state: newOwned(handle)}, nil
 }
 
 // CacheBytes encodes the key's cache: its range and cached layer, no secret.
 func (key *VrfKey) CacheBytes() ([]byte, error) {
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle == nil {
-		return nil, errClosed("VRF key")
+	handle, release, err := key.state.acquire("VRF key")
+	if err != nil {
+		return nil, err
 	}
+	defer release()
 	return bufferResult(func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_vrf_key_cache_to_bytes(key.handle, output)
+		return C.lpq_vrf_key_cache_to_bytes(handle, output)
 	})
 }
 
 // Root returns the root, which the validator registers.
 func (key *VrfKey) Root() ([32]byte, error) {
 	var root [32]byte
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle == nil {
-		return root, errClosed("VRF key")
+	handle, release, err := key.state.acquire("VRF key")
+	if err != nil {
+		return root, err
 	}
-	err := fixedResult(root[:], "VRF root", func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_vrf_key_root(key.handle, output)
+	defer release()
+	err = fixedResult(root[:], "VRF root", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_vrf_key_root(handle, output)
 	})
 	return root, err
 }
@@ -373,28 +417,23 @@ func (key *VrfKey) Root() ([32]byte, error) {
 // Proof returns the proof of slot. It fails outside the range.
 func (key *VrfKey) Proof(slot uint32) (VrfProof, error) {
 	var proof VrfProof
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle == nil {
-		return proof, errClosed("VRF key")
+	handle, release, err := key.state.acquire("VRF key")
+	if err != nil {
+		return proof, err
 	}
-	err := fixedResult(proof[:], "VRF proof", func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_vrf_key_proof(key.handle, C.uint32_t(slot), output)
+	defer release()
+	err = fixedResult(proof[:], "VRF proof", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_vrf_key_proof(handle, C.uint32_t(slot), output)
 	})
 	return proof, err
 }
 
-// Close releases the native key. It is safe to call repeatedly.
+// Close releases the native key, closing every copy of it. It is safe to call repeatedly.
 func (key *VrfKey) Close() {
 	if key == nil {
 		return
 	}
-	key.mu.Lock()
-	defer key.mu.Unlock()
-	if key.handle != nil {
-		C.lpq_vrf_key_destroy(key.handle)
-		key.handle = nil
-	}
+	C.lpq_vrf_key_destroy(key.state.take())
 }
 
 // VrfVerify returns nil if proof opens slot under root, as is_valid_vrf_proof in the consensus
@@ -409,60 +448,20 @@ func VrfVerify(root [32]byte, slot uint64, proof VrfProof) error {
 	})
 }
 
-// ConnectSidecar connects to the leanVM sidecar listening on the Unix socket socketPath. It fails on
-// platforms without Unix sockets.
-func ConnectSidecar(socketPath string) (*Sidecar, error) {
-	path := []byte(socketPath)
-	var handle *C.lpq_sidecar
-	if err := call(func() C.int32_t {
-		return C.lpq_sidecar_connect(bytesPointer(path), C.size_t(len(path)), &handle)
-	}); err != nil {
-		return nil, err
-	}
-	return &Sidecar{handle: handle}, nil
+// AggregateSignatures proves the union of the children's claims and the raw signatures' claims.
+// Raw signatures are verified first; children are neither consumed nor closed. At least one input
+// is required, and at most 16 children.
+func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, nil, nil, false)
 }
 
-// StartSidecar launches the leanvm-sidecar executable binaryPath on socketPath with threads threads
-// (0: one per core), waits until it listens, and connects to it; Close stops it. Its log goes to
-// socketPath with ".log" appended. It fails when a sidecar already listens on socketPath, and on
-// platforms without Unix sockets.
-func StartSidecar(binaryPath, socketPath string, threads int) (*Sidecar, error) {
-	if threads < 0 {
-		return nil, errors.New("leanpq: threads must not be negative")
-	}
-	binary := []byte(binaryPath)
-	path := []byte(socketPath)
-	var handle *C.lpq_sidecar
-	if err := call(func() C.int32_t {
-		return C.lpq_sidecar_start(bytesPointer(binary), C.size_t(len(binary)), bytesPointer(path), C.size_t(len(path)), C.size_t(threads), &handle)
-	}); err != nil {
-		return nil, err
-	}
-	return &Sidecar{handle: handle}, nil
+// AggregateSignaturesOnly is AggregateSignatures, but the result proves exactly the given claims,
+// in any order, a repeat counting once; each must be one the inputs cover.
+func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, true)
 }
 
-// Prover names the prover the sidecar runs, "experimental" or "stable": both make the same proofs.
-func (sidecar *Sidecar) Prover() (string, error) {
-	handle, release, err := sidecar.acquire()
-	if err != nil {
-		return "", err
-	}
-	defer release()
-	prover, err := bufferResult(func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_sidecar_prover(handle, output)
-	})
-	return string(prover), err
-}
-
-// Aggregate proves the union of the children's claims and the raw signatures' claims. Raw
-// signatures are verified first; children are neither consumed nor closed. At least one input is
-// required, and at most 16 children.
-func (sidecar *Sidecar) Aggregate(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage) (*Aggregate, error) {
-	sidecarHandle, releaseSidecar, err := sidecar.acquire()
-	if err != nil {
-		return nil, err
-	}
-	defer releaseSidecar()
+func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, only bool) (*Aggregate, error) {
 	handles, release, err := acquireAggregates(children)
 	if err != nil {
 		return nil, err
@@ -480,10 +479,21 @@ func (sidecar *Sidecar) Aggregate(children []*Aggregate, xmss []XmssSignedMessag
 		sphincsRecords = append(sphincsRecords, sphincs[index].Message[:]...)
 		sphincsRecords = append(sphincsRecords, sphincs[index].Signature[:]...)
 	}
+	xmssClaimRecords := claimRecords(xmssClaims)
+	sphincsClaimRecords := claimRecords(sphincsClaims)
 	var output *C.lpq_aggregate
 	if err := call(func() C.int32_t {
-		return C.lpq_sidecar_aggregate(
-			sidecarHandle,
+		if only {
+			return C.lpq_aggregate_create_only(
+				aggregatePointer(handles), C.size_t(len(handles)),
+				bytesPointer(xmssRecords), C.size_t(len(xmss)),
+				bytesPointer(sphincsRecords), C.size_t(len(sphincs)),
+				bytesPointer(xmssClaimRecords), C.size_t(len(xmssClaims)),
+				bytesPointer(sphincsClaimRecords), C.size_t(len(sphincsClaims)),
+				&output,
+			)
+		}
+		return C.lpq_aggregate_create(
 			aggregatePointer(handles), C.size_t(len(handles)),
 			bytesPointer(xmssRecords), C.size_t(len(xmss)),
 			bytesPointer(sphincsRecords), C.size_t(len(sphincs)),
@@ -492,24 +502,18 @@ func (sidecar *Sidecar) Aggregate(children []*Aggregate, xmss []XmssSignedMessag
 	}); err != nil {
 		return nil, err
 	}
-	return &Aggregate{handle: output}, nil
+	return &Aggregate{state: newOwned(output)}, nil
 }
 
-// Verify checks that bytes, from Aggregate.Bytes, prove exactly the given claims, which may be in
-// any order; a repeated claim counts once. The encoding is the proof alone: send the claims
+// AggregateFromBytes checks that bytes, from Aggregate.Bytes, prove exactly the given claims, which
+// may be in any order; a repeated claim counts once. The encoding is the proof alone: send the claims
 // alongside it or have the receiver rebuild them. Any other claim set is rejected.
-func (sidecar *Sidecar) Verify(bytes []byte, xmssClaims, sphincsClaims []Claim) (*Aggregate, error) {
-	sidecarHandle, release, err := sidecar.acquire()
-	if err != nil {
-		return nil, err
-	}
-	defer release()
+func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim) (*Aggregate, error) {
 	xmssRecords := claimRecords(xmssClaims)
 	sphincsRecords := claimRecords(sphincsClaims)
 	var handle *C.lpq_aggregate
 	if err := call(func() C.int32_t {
-		return C.lpq_sidecar_verify(
-			sidecarHandle,
+		return C.lpq_aggregate_from_bytes(
 			bytesPointer(bytes), C.size_t(len(bytes)),
 			bytesPointer(xmssRecords), C.size_t(len(xmssClaims)),
 			bytesPointer(sphincsRecords), C.size_t(len(sphincsClaims)),
@@ -518,39 +522,7 @@ func (sidecar *Sidecar) Verify(bytes []byte, xmssClaims, sphincsClaims []Claim) 
 	}); err != nil {
 		return nil, err
 	}
-	return &Aggregate{handle: handle}, nil
-}
-
-// Close stops the sidecar StartSidecar launched at once, failing calls in progress, and closes the
-// connection; it frees the handle once those calls return. Later calls fail. It is safe to call
-// repeatedly.
-func (sidecar *Sidecar) Close() {
-	if sidecar == nil {
-		return
-	}
-	// The native close is safe beside calls in progress; freeing the handle is not.
-	if handle, release, err := sidecar.acquire(); err == nil {
-		C.lpq_sidecar_close(handle)
-		release()
-	}
-	sidecar.mu.Lock()
-	defer sidecar.mu.Unlock()
-	if sidecar.handle != nil {
-		C.lpq_sidecar_destroy(sidecar.handle)
-		sidecar.handle = nil
-	}
-}
-
-func (sidecar *Sidecar) acquire() (*C.lpq_sidecar, func(), error) {
-	if sidecar == nil {
-		return nil, nil, errors.New("leanpq: sidecar is nil")
-	}
-	sidecar.mu.RLock()
-	if sidecar.handle == nil {
-		sidecar.mu.RUnlock()
-		return nil, nil, errClosed("sidecar")
-	}
-	return sidecar.handle, sidecar.mu.RUnlock, nil
+	return &Aggregate{state: newOwned(handle)}, nil
 }
 
 // Bytes returns the aggregate's proof encoding, without its claims.
@@ -579,17 +551,12 @@ func (aggregate *Aggregate) SphincsClaims() ([]Claim, error) {
 	})
 }
 
-// Close releases the native aggregate. It is safe to call repeatedly.
+// Close releases the native aggregate, closing every copy of it. It is safe to call repeatedly.
 func (aggregate *Aggregate) Close() {
 	if aggregate == nil {
 		return
 	}
-	aggregate.mu.Lock()
-	defer aggregate.mu.Unlock()
-	if aggregate.handle != nil {
-		C.lpq_aggregate_destroy(aggregate.handle)
-		aggregate.handle = nil
-	}
+	C.lpq_aggregate_destroy(aggregate.state.take())
 }
 
 func (aggregate *Aggregate) claims(f func(*C.lpq_aggregate, *C.lpq_buffer) C.int32_t) ([]Claim, error) {
@@ -630,26 +597,27 @@ func (aggregate *Aggregate) acquire() (*C.lpq_aggregate, func(), error) {
 	if aggregate == nil {
 		return nil, nil, errors.New("leanpq: aggregate is nil")
 	}
-	aggregate.mu.Lock()
-	if aggregate.handle == nil {
-		aggregate.mu.Unlock()
-		return nil, nil, errClosed("aggregate")
-	}
-	return aggregate.handle, aggregate.mu.Unlock, nil
+	return aggregate.state.acquire("aggregate")
 }
 
 // acquireAggregates locks each distinct aggregate in address order so concurrent calls sharing
-// children cannot deadlock.
+// children cannot deadlock. Copies of an aggregate share its lock, so they count once.
 func acquireAggregates(aggregates []*Aggregate) ([]*C.lpq_aggregate, func(), error) {
-	unique := make(map[*Aggregate]struct{}, len(aggregates))
-	ordered := make([]*Aggregate, 0, len(aggregates))
-	for _, aggregate := range aggregates {
+	states := make([]*owned[*C.lpq_aggregate], len(aggregates))
+	unique := make(map[*owned[*C.lpq_aggregate]]struct{}, len(aggregates))
+	ordered := make([]*owned[*C.lpq_aggregate], 0, len(aggregates))
+	for index, aggregate := range aggregates {
 		if aggregate == nil {
 			return nil, nil, errors.New("leanpq: aggregate is nil")
 		}
-		if _, exists := unique[aggregate]; !exists {
-			unique[aggregate] = struct{}{}
-			ordered = append(ordered, aggregate)
+		state := aggregate.state
+		if state == nil {
+			return nil, nil, errClosed("aggregate")
+		}
+		states[index] = state
+		if _, exists := unique[state]; !exists {
+			unique[state] = struct{}{}
+			ordered = append(ordered, state)
 		}
 	}
 	sort.Slice(ordered, func(left, right int) bool {
@@ -657,21 +625,21 @@ func acquireAggregates(aggregates []*Aggregate) ([]*C.lpq_aggregate, func(), err
 	})
 	release := func() {
 		for index := len(ordered) - 1; index >= 0; index-- {
-			ordered[index].mu.Unlock()
+			ordered[index].mu.RUnlock()
 		}
 	}
-	for _, aggregate := range ordered {
-		aggregate.mu.Lock()
+	for _, state := range ordered {
+		state.mu.RLock()
 	}
-	for _, aggregate := range ordered {
-		if aggregate.handle == nil {
+	for _, state := range ordered {
+		if state.ptr == nil {
 			release()
 			return nil, nil, errClosed("aggregate")
 		}
 	}
-	handles := make([]*C.lpq_aggregate, len(aggregates))
-	for index, aggregate := range aggregates {
-		handles[index] = aggregate.handle
+	handles := make([]*C.lpq_aggregate, len(states))
+	for index, state := range states {
+		handles[index] = state.ptr
 	}
 	return handles, release, nil
 }

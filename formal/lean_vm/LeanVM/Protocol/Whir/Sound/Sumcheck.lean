@@ -8,9 +8,14 @@
 
 module
 
-public import LeanVM.Protocol.Verifier
-public import LeanVM.Protocol.ToArkLib.Whir.Counting
-public import LeanVM.Protocol.Field
+import LeanVM.Protocol.Verifier
+import LeanVM.Protocol.ToArkLib.Whir.Counting
+import LeanVM.Protocol.Field
+public import LeanVM.Parameters.Field
+public import Statement.Verifier.Lib
+public import ArkLib.OracleReduction.OracleInterface
+public import CompPoly.Multilinear.Basic
+public import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # Weighted claims and the sumcheck step
@@ -41,7 +46,7 @@ and two distinct quadratics agree at at most two points.
 
 namespace LeanVM.Protocol.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
+openLeanVM.Parameters LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 

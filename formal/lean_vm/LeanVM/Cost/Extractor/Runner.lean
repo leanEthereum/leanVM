@@ -19,8 +19,8 @@ The extractor's compiled modules form one import chain: this module follows the 
 
 namespace LeanVM.Cost.Extractor
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Extraction LeanVM.Extraction.Fast
-open LeanVM.Protocol.Compile LeanVM.Semantics LeanVM.Cost.FastLib
+openLeanVM.Cost LeanVM.Parameters LeanVM.Extraction LeanVM.Extraction.Fast
+openLeanVM.Protocol.Compile LeanVM.Semantics LeanVM.Cost.FastLib
 
 public section
 
@@ -53,7 +53,7 @@ recomputed per cell and limb):
 * `keccakRoundShared`: `Keccak.round` with `cAt` written out; θ, ρπ and χ each built once per round;
 * `executeWithShared`: `executeWith` with Keccak-f of the input cells bound once per instruction. -/
 
-open LeanVM.Semantics.Keccak in
+openLeanVM.Semantics.Keccak in
 /-- `Keccak.round`, `cAt` written out. -/
 @[expose] def keccakRoundShared (a : KeccakState) (rc : UInt64) : KeccakState :=
   let c : Vector UInt64 5 := Vector.ofFn fun x ↦
@@ -131,10 +131,9 @@ cost_rewrite executeWith_shared
 -- the runner's tables (`runnerTables`), built once per layout
 cost_compile runnerTablesC := runnerTables
 
--- a stack's execution from the tables (`runWithTables`): the per-stack work only. Its compilation
--- takes about 520000 heartbeats (`#count_heartbeats in`), over the default `200000`: the budget is
--- that, doubled.
-set_option maxHeartbeats 1000000 in
+-- a stack's execution from the tables (`runWithTables`): the per-stack work only; its compilation
+-- needs more than the default heartbeats
+set_option maxHeartbeats 500000 in
 cost_compile runWithTablesC := runWithTables
 
 end

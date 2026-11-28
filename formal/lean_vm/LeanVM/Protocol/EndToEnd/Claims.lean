@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.Verifier
+import LeanVM.Protocol.Verifier
 public import LeanVM.Protocol.Field
 
 /-!
@@ -34,7 +34,7 @@ terms; the opening's bridge starts from it.
 
 namespace LeanVM.Protocol.EndToEnd
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 

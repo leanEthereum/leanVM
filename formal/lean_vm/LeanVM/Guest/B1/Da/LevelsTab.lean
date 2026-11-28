@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Da.Levels
 public import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Data.Names
 
 /-!
 # The specializations of `da_levels`
@@ -22,9 +23,9 @@ the `LevelsChk*` modules evaluate it, and `dl_sound` turns a checked entry into
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 
 @[expose] public section
 

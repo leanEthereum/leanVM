@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Vt.SelBlocks
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 /-!
 # A table block's selector
@@ -18,8 +20,8 @@ point, its copy is it, and the running `selector_sum` grows by it.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -35,7 +37,8 @@ include hμ
 
 /-- **A table block's selector.** -/
 theorem vt_selblock {σ : Val} (h : VtH Lm.read σ) {w b t pos : ℕ} {prev : Option ℕ}
-    (hcheck : tbStmtsEqb (vtSelT w b t prev) ((vtAt pos).take (vtSelT w b t prev).length) = true)
+    (hcheck : stmtsEqb (vtSelT w b t prev)
+      ((vtAt pos).take (vtSelT w b t prev).length) = true)
     {point : List E} {d τ : ℕ} (hpl : point.length = d + τ) (hd34 : d + τ ≤ 34)
     (hdv : σ (.n (vtShLen t)) = gen ^ d)
     (hrun : RunTables Lm.read (σ (.n (vtEqV t))) (σ (.n (vtGV t))) d
@@ -46,8 +49,8 @@ theorem vt_selblock {σ : Val} (h : VtH Lm.read σ) {w b t pos : ℕ} {prev : Op
       σ (.n (vtSelSum w prev)) = (match prev with | none => 0 | some p => σ (.n p)) +
         σ (.n (w + 1)) := by
   obtain ⟨k, hs⟩ := h.sliceAt pos _ hcheck
-  simp only [vtSelT, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds,
-    List.map_cons, List.map_nil] at hs
+  simp only [vtSelT, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds, List.map_cons,
+    List.map_nil] at hs
   obtain ⟨-, -, hd, qE, hrest⟩ := hs
   simp only [Atom.Holds] at qE
   have hq := e_add_eq_zero_iff.mp qE

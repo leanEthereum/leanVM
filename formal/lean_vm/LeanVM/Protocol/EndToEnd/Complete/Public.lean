@@ -11,13 +11,13 @@ module
 public import LeanVM.Protocol.EndToEnd.Complete.Claims
 public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.PublicInput
-public import LeanVM.Protocol.KeccakHash
-public import Statement.LeanVm
-public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
-public import LeanVM.Semantics.Lemmas
+import LeanVM.Protocol.KeccakHash
+import Statement.LeanVm
+import LeanVM.Facts.Verifier
+import Statement.Fast.Keccak
+import FastFields.QuadExt
+import FastFields.FieldWords
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The public input
@@ -43,9 +43,9 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.PublicInput CompPoly CMlPolynomialEval
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+openLeanVM.Protocol.KeccakHash LeanVM.Protocol.PublicInput CompPoly CMlPolynomialEval
 
 @[expose] public section
 

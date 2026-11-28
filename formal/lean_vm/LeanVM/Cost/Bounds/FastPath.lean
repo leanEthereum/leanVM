@@ -21,13 +21,11 @@ Word-size hypotheses: the buffers below `2^62` entries.
 
 namespace LeanVM.Cost.Bounds
 
-open LeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Extraction
+openLeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Extraction
 
 public section
 
 variable (P : MachineProgram)
-
-/-! ## List functions -/
 
 /-! ## Field arithmetic: the subspace polynomial and the inverse -/
 
@@ -171,15 +169,6 @@ theorem novelInv_cost (hP : Includes P novelInvC.costDeps) (κ : ℕ) (hκ : κ 
   rw [List.length_range] at this
   have hr := rangeLoop_cost P (by includes) κ [] (by omega)
   nlinarith
-
-theorem leafAt_length_le (leaves : Array (List K)) (h w v : ℕ) (hl : ∀ l ∈ leaves, l.length ≤ w) :
-    (leafAt leaves h w v).length ≤ w := by
-  unfold leafAt
-  rw [Array.getD_eq_getD_getElem?]
-  generalize hx : leaves[v % 2 ^ h]? = o
-  cases o with
-  | none => simp
-  | some l => exact hl l (Array.mem_of_getElem? hx)
 
 end
 

@@ -38,8 +38,8 @@ the carried run (`RunsTo.runT_eq`) down to the share's check; the rest splits at
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (termsPure)
 
 @[expose] public section
@@ -66,13 +66,6 @@ theorem RunsTo.runT_eq {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : Li
   rw [runT_of_runId p ⟨s, none, xs ++ rest, os, R⟩ sp hsp a _ he]
   obtain ⟨e1, e2⟩ := eq_fsOfT (g := none) hc'
   rw [← e1, ← e2]
-
-/-- `RunsTo.runT_eq` for a run reading nothing. -/
-theorem RunsTo.runT_eq0 {α : Type} {p : VerifierProgram α} {s s' : Fs} {a : α}
-    (h : RunsTo p s [] a s') (hc : ∃ sp, s.Carries sp) (rest : List E)
-    (os : List (List Opening)) (R : List (Digest × ℕ × ℕ)) :
-    runT p ⟨s, none, rest, os, R⟩ = some (a, ⟨s', none, rest, os, R⟩) :=
-  RunsTo.runT_eq h hc rest os R
 
 theorem runT_bind' {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β) (st : TSt) :
     runT (p >>= f) st = (runT p st).bind (fun r ↦ runT (f r.1) r.2) := runT_bind p f st

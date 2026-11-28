@@ -9,13 +9,14 @@
 module
 
 public import LeanVM.Guest.B1.Sumcheck.MeaningP
-public import LeanVM.Guest.B1.Tables.Base
-public import LeanVM.Guest.GuestConst
+public import LeanVM.Facts.Verifier
+import LeanVM.Guest.B1.Tables.Base
+import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Program.Config
+import LeanVM.Guest.Data.Consts
 
 /-!
-# The Keccak GKR reduction (TRIAGE G #53-63): the interface
+# The Keccak GKR reduction: the interface
 
 `verify_keccak` (`LeanVM/Guest/Program/`, G
 below) runs the specification's `verifyKeccak`, then permutes the last four slices
@@ -49,7 +50,7 @@ coordinates; after a layer also its weights at the positions `ι` can flip, `2^i
 Statements (`…_Spec`, soundness, proved as `…_holds`; `…_complete_Spec`, the converse, where it
 is stated):
 
-* `keccak_plain_rounds_Spec`, `keccak_plain_rounds_complete_Spec`;
+* `keccak_plain_rounds_Spec`;
 * `keccak_layer_Spec`: from a claim record of the claim `c`, the two specializations run
   `verifyKeccakLayer (y + 3) step c` (`y` the point's length) on the carried sponge, the guest's
   `iota` being the specification's (`keccakIota`), and write the next claim's record;
@@ -61,8 +62,8 @@ is stated):
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -70,9 +71,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- `KR_CAP`: a round record's fields are `11` words apart. -/
 abbrev krCap : ℕ := 11
-
-/-- `KC_SIZE = KC_MU + KECCAK_PACK`: a claim record's words. -/
-abbrev kcSize : ℕ := 22
 
 /-- `QKECCAK_VARS_CAP`: the two opening points of `verify_keccak` are `39` words apart. -/
 abbrev qkeccakVarsCap : ℕ := 39
@@ -139,11 +137,6 @@ def keccak_plain_rounds_SpecP (P : Program) : Prop :=
   ∀ k0 < 2, ∀ (rd : Reader) (args rets : List E),
     P.Rel rd (plainName k0) args rets → MeaningPlainRounds (plainCount k0) k0 rd args rets
 
-/-- The converse, for completeness, the waiting cells being a scalar's. -/
-def keccak_plain_rounds_complete_SpecP (P : Program) : Prop :=
-  ∀ k0 < 2, ∀ (rd : Reader) (args rets : List E), PlainCellsOk k0 args →
-    MeaningPlainRounds (plainCount k0) k0 rd args rets → P.Rel rd (plainName k0) args rets
-
 /-! ## Claim records -/
 
 /-- The first claim's position weights: bit `z` of lane `l` weighs `lanes[l]·x^z`. -/
@@ -197,7 +190,7 @@ def layerName : ℕ → String
 /-- `KR_STEP`: the pack rounds' first loop runs eight rounds an iteration. -/
 abbrev krStep : ℕ := guest_const% KR_STEP
 
-/-- **`keccak_layer(fs0..fs4, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs, first)`**
+/-- **`keccak_layer(fs0..fs4, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs, stream, first)`**
 : on the window table `tabs` (`WinTabs`, which `s`'s grind reads), for every reading of its arguments as the claim `c` on points of
 `y = 8·⌊y/8⌋ + y % 8` coordinates (`y_g = g^y`, `step_g = g^⌊y/8⌋`, `rem_g = g^(y % 8)`) whose
 record is at `claim`, the step `step`'s `ι` term (`keccakIota`), and with `first = 1` the
@@ -206,7 +199,7 @@ capacity, the stream words `xs` at the cursor run `verifyKeccakLayer (y + 3) ste
 `c'`, whose record the function writes at `out`; it returns the capacity after the run and the
 cursor past `xs`. -/
 def MeaningKeccakLayer (first : ℕ) (rd : Reader) : List E → List E → Prop
-  | [f0, f1, f2, f3, f4, p0, p1, cur, yg, sg, rg, claim, out, iota, tabs], rets =>
+  | [f0, f1, f2, f3, f4, p0, p1, cur, yg, sg, rg, claim, out, iota, tabs, _], rets =>
       WinTabs rd tabs → ∀ (y step : ℕ) (c : KeccakClaim) (w : E), 1 ≤ y → y < 32 → yg = gen ^ y →
         sg = gen ^ (y / krStep) → rg = gen ^ (y % krStep) → ClaimRec rd (first = 1) claim c y →
         (first = 1 → (p0, p1) = Keccak.scalarCells w dsObserve) →
@@ -225,7 +218,7 @@ def keccak_layer_SpecP (P : Program) (rd : Reader) : Prop :=
 
 /-! ## `verify_keccak` -/
 
-/-- **`verify_keccak(fs0..fs4, cursor, tau_g, chi, output_lanes, z_vals, slices, tabs)`**
+/-- **`verify_keccak(fs0..fs4, cursor, tau_g, chi, output_lanes, z_vals, slices, tabs, stream)`**
 : on the window table `tabs` (`WinTabs`, which the layers' grinds read), for the
 `KECCAK` table's log-height `τ` (`tau_g = g^τ`, `9 ≤ τ ≤ 28`, which
 `verify_tables` certifies), the table sumcheck's point `chis` at `chi` (at least `τ`
@@ -236,7 +229,7 @@ the sponge `s'` with a full queue, the last four slices; `op` is at `z_vals`, th
 `z_vals·g^39`, the slices at `slices`; the function returns the capacity after that queue's
 permutation (which the next grind's `absorb` makes), the cursor past `xs` and `word`. -/
 def MeaningVerifyKeccak (rd : Reader) : List E → List E → Prop
-  | [f0, f1, f2, f3, f4, cur, tg, chi, ol, zv, sl, tabs], rets =>
+  | [f0, f1, f2, f3, f4, cur, tg, chi, ol, zv, sl, tabs, _], rets =>
       WinTabs rd tabs → ∀ (τ : ℕ) (chis outs : List E), 9 ≤ τ → τ ≤ 28 → tg = gen ^ τ → τ ≤ chis.length →
         ReadsAt rd chi chis → outs.length = 25 → ReadsAt rd ol outs →
         ∃ (xs op point slices : List E) (word : E) (s' : Fs), ReadsAt rd cur xs ∧

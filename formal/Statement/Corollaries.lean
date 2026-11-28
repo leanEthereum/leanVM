@@ -6,7 +6,9 @@ public import Statement.Theorems
 # Corollaries
 
 End statements that follow from `Statement.Theorems`, stated in their composed form: what an
-accepted proof of the leanISA guest program establishes (`AggregateSound`). `lean_vm` proves
+accepted proof of the leanISA guest program establishes (`AggregateSound`), and that the guest's
+prover, run on a node's statement and witness, makes a proof the verifier accepts
+(`GuestProverComplete`). `lean_vm` proves
 `LeanVM.corollaries_of_theorems`, that `Statement.Theorems` implies `Statement.Corollaries` for the
 same extractor and decoder programs, from the fields of `Theorems` alone, and
 `LeanVM.corollaries_hold`. A reviewer who trusts `Theorems` need not read this file.
@@ -42,18 +44,13 @@ execution is extracted, or the decoder program `guestWitnessDecoder`, run on it 
 (`LeanVmGuest.lean`), outputs the encoding of no decoding that explains `statement`
 (`ExplainsStatement`). It composes `KnowledgeSoundness`, `GuestKnowledgeSoundness` and
 `StatementDigestBinds`; its probability is at most the bound of `KnowledgeSoundness`,
-`(Q + 2^14) · 2^-125 + 5 (Q + 2^14)² · 2^-256`, for `Q ≤ 2^128` queries to `π`, `π⁻¹`.
-
-Keccak-256 and Keccak-f[1600] outside the executed program are built from `π`, so the verifier
-seeds its transcript with the IV over `π`; the statement's digest, its seed (`deployedSeed`, the IV
-over the deployed Keccak-f[1600]) and the collisions are of the deployed Keccak-256, which the guest
-program computes. A child's claims carry knowledge only through its fresh claim, which this
-statement does not make true: the root's deferred claim holds, but the batching that ties it to the
-children's fresh claims is sound only outside the circuit (`LeanVmGuest.lean`). -/
+`(Q + 2^14) · 2^-125 + 5 (Q + 2^14)² · 2^-256`, for `Q` queries to `π`, `π⁻¹`. The
+digest, the seed and the collisions are of the deployed Keccak-256 (`statement.tex`: two Keccaks
+meet here). -/
 def AggregateSound (guest : LeanIsaProgram) (guestWitnessDecoder : LeanVM.Cost.MachineProgram)
     (extractor : StraightLineExtractor) : Prop :=
   ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
-    Common.QueryCostAtMost adversary Common.permutationCallCost Q → Q ≤ 2 ^ 128 →
+    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
     Pr{let outcome ← knowledgeSoundnessExperiment adversary}[∃ statement : NodeStatement,
       outcome.accepted ∧ outcome.program = guest ∧
       publicInputDigest outcome.input = statementDigest (deployedSeed guest) statement ∧
@@ -70,6 +67,35 @@ def AggregateSound (guest : LeanIsaProgram) (guestWitnessDecoder : LeanVM.Cost.M
 
 end LeanVM.Node
 
+namespace LeanVM.Guest.Completeness
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Node
+
+open OracleComp OracleSpec in
+/-- **The guest's prover makes a proof the verifier accepts, or a child's proof exhibits a
+collision.** On every node `GuestExecutionComplete` covers (`NodeRelation` under the deployed seed,
+`DeployedLimits`), unless some child's proof exhibits a Keccak-256 collision (`OpeningsCollide`), in
+the random-permutation model, at an inverse rate `2^ρ`, `1 ≤ ρ ≤ 4`, with `2^35` nonces per proof
+of work: the guest's prover (`LeanVM.Guest.guestProve`, `LeanVmGuestProver.lean`: the advice from
+the statement and the witness, the executor, then the honest prover) makes no proof, or the verifier
+rejects it, with probability at most `2^-256`. From `GuestExecutionComplete` and `Completeness`. -/
+def GuestProverComplete : Prop :=
+  ∀ (statement : NodeStatement) (witness : NodeWitness),
+    NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) statement witness →
+    DeployedLimits statement witness →
+    (∀ ρ : ℕ, 1 ≤ ρ ∧ ρ ≤ 4 →
+      let input := PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) statement)
+      Pr{let accepted ← Common.runWithRandomPermutation (do
+          match ← guestProve Common.queryPermutation guestProgram statement witness ρ
+              (2 ^ 35) with
+          | none => pure false
+          | some proof => leanVmVerifier Common.queryPermutation guestProgram input proof)}[
+          accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256) ∨
+    ∃ child ∈ witness.children, OpeningsCollide child.proof
+
+end LeanVM.Guest.Completeness
+
 namespace Statement
 
 /-- **The corollaries**, each following from `Theorems`, for the same extractor and decoder
@@ -84,6 +110,12 @@ structure Corollaries
   through children carry no knowledge of their own (`AggregateSound`). -/
   aggregateSound : LeanVM.Node.AggregateSound LeanVM.Guest.guestProgram guestWitnessDecoder
     (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
+  /-- The guest's prover (`LeanVM.Guest.guestProve`), run on the statement and the witness of a
+  node `guestExecutionComplete` covers, unless a child's proof exhibits a Keccak-256 collision,
+  makes a proof the verifier rejects, or none, with probability at most `2^-256` in the
+  random-permutation model: from `guestExecutionComplete` and `leanVmCompleteness`
+  (`GuestProverComplete`). -/
+  guestProverComplete : LeanVM.Guest.Completeness.GuestProverComplete
 
 end Statement
 

@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Main.Decode
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main»
 
 /-!
 # Decoded digests
@@ -24,9 +26,9 @@ public import LeanVM.Guest.B1.Main.Decode
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Core.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Guest.B1.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -107,7 +109,7 @@ theorem digestOfCells_zero : digestOfCells 0 0 = zeroDigest := by
 /-- A DA digest slot of `da_digests` holding the cells `d0`, `d1` decodes to their digest, whose
 bytes are theirs. -/
 theorem daDigestAt_of_loads {σ : Val} {k : ℕ} {d0 d1 : E}
-    (h0 : LoadHolds rd (σ (.n 364)) (2 * k) d0) (h1 : LoadHolds rd (σ (.n 364)) (2 * k + 1) d1) :
+    (h0 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * k) d0) (h1 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * k + 1) d1) :
     daDigestAt rd σ k = digestOfCells d0 d1 ∧
       digestBytes (daDigestAt rd σ k) = cellsBytes [d0, d1] := by
   have e : daDigestAt rd σ k = digestOfCells d0 d1 := by

@@ -21,7 +21,7 @@ every valid tree of its function on such arguments does.
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -50,9 +50,6 @@ theorem weighsLe_of_on {ω : String → ℕ} {f : String} {Pre : List E → Prop
     {t : Tree} {rd : Reader} {args rets : List E} (hn : t.name = f) (hv : t.Valid P rd args rets)
     (hp : Pre args) : WeighsLe P ω B t := fun rd' args' rets' hv' hb' =>
   h rd' t args' rets' hn (valid_args_eq hv hv' ▸ hp) hv' hb'
-
-theorem WeighsLe.mono {ω : String → ℕ} {B B' : ℕ} {t : Tree} (h : WeighsLe P ω B t) (hB : B ≤ B') :
-    WeighsLe P ω B' t := fun rd args rets hv hb => (h rd args rets hv hb).trans hB
 
 end
 end LeanVM.Guest.Budget

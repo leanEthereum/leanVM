@@ -8,20 +8,23 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Sponge
-public import Statement.LeanVmGuest
-public import LeanXmss.Scheme
+import LeanVM.Guest.B1.Common.Sponge
+import Statement.LeanVmGuest
+import LeanXmss.Scheme
 public import Statement.LeanSphincs
-public import Statement.Fast.Schemes
-public import LeanDa.Scheme
+public import Statement.LeanXmss
+import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
-public import LeanVM.Facts.Verifier
-public import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.GuestConst
+public import FastFields.QuadExt
+public import FastFields.FieldWords
+public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Core.Value.KeccakLayout
+public import LeanVM.Guest.CoreData
+import LeanVM.Facts.Verifier
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Program.Config
+import LeanVM.Guest.Data.Consts
 
 /-!
 # The digests: meanings (TRIAGE G #86-89, #94, #95)
@@ -50,8 +53,10 @@ execution's is), it says `x = g^e` with `e` below the bound's log (`BelowLog`).
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Core.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+openLeanVM.Core
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -133,11 +138,6 @@ def MeaningListSplitC : List E → List E → Prop
 def list_split_sound_Spec : Prop :=
   ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
     coreProgram.Rel rd "list_split" args rets → MeaningListSplit args rets
-
-/-- `list_split`'s meaning gives its core IR, on a memory defined below `2^20`. -/
-def list_split_complete_Spec : Prop :=
-  ∀ (rd : Reader), (∀ i < 2 ^ 20, (rd (addressOfIndex i)).isSome) → ∀ (args rets : List E),
-    MeaningListSplitC args rets → coreProgram.Rel rd "list_split" args rets
 
 /-! ## `claim_list_digest` (TRIAGE #88) -/
 

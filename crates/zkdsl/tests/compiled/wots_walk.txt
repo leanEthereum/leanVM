@@ -123,5 +123,5 @@ D 2 6 3 0
 D 2 7 4 0
 J 11 0 1
 H 4 alloc 2 16
-H 14 allocsel 13 5 4 6 17 23 29
+H 14 allocarm 13 5 4 6 17 23 29
 L 0 0

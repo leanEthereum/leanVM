@@ -43,8 +43,8 @@ The declarations live in `LeanVM.Protocol.Ring`.
 
 namespace LeanVM.Protocol.Ring
 
-open LeanVM.Parameters CompPoly.Extension Finset
-open scoped ENNReal
+openLeanVM.Parameters CompPoly.Extension Finset
+open scopedENNReal
 
 @[expose] public section
 
@@ -78,8 +78,6 @@ theorem K.eq_sum_bits (a : K) :
   · rw [map_zero, BF64.toQuot_zero]
 
 /-! ## `ofK` as a ring hom -/
-
-private theorem ofK_pow (a : K) (n : ℕ) : ofK (a ^ n) = ofK a ^ n := map_pow (algebraMap K E) a n
 
 private theorem ofK_sum {ι : Type*} (s : Finset ι) (f : ι → K) :
     ofK (∑ i ∈ s, f i) = ∑ i ∈ s, ofK (f i) :=

@@ -1,6 +1,5 @@
 import Statement.LeanSphincs
 import Statement.LeanXmss
-import Statement.Fast.Schemes
 import Statement.Fast.Keccak
 import LeanVM.Cli.Common
 
@@ -29,7 +28,7 @@ schemes take values of fixed sizes, so it is skipped. The exit code is `0` when 
 Not a proof: evidence that the statement's schemes are the crate's.
 -/
 
-open HashSig LeanVM.Cli
+openHashSig LeanVM.Cli
 
 namespace SchemeVectors
 

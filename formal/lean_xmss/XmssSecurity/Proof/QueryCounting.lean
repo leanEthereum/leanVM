@@ -5,10 +5,18 @@ public import VCVio.OracleComp.QueryTracking.QueryBound
 
 @[expose] public section
 
+/-!
+# Counting selected queries
+
+`counted selected` pairs a computation's result with the number of its queries that satisfy
+`selected`. Simulated, it is the cost of the implementation charging one per selected query
+(`simulate_withCost`); it leaves the result unchanged (`counted_forget`) and adds over a bind
+(`counted_bind`). `ConsistentQueryBound` counts hash queries with it.
+-/
+
 namespace XmssSecurity.QueryCounting
 
 open _root_.OracleComp OracleSpec
-set_option backward.isDefEq.respectTransparency false
 
 variable {Index : Type} {spec : OracleSpec Index} {Result Next : Type}
   (selected : Index → Prop) [DecidablePred selected]
@@ -28,7 +36,7 @@ theorem counted_query_bind (input : spec.Domain) (next : spec.Range input → Or
       let result ← counted selected (next answer)
       pure (result.1, (if selected input then 1 else 0) + result.2)) := rfl
 
-theorem simulate_withCost {m : Type → Type} [Monad m] [LawfulMonad m]
+theorem simulate_withCost {α : Type _} {m : Type → Type} [Monad m] [LawfulMonad m]
     (impl : QueryImpl spec m) (computation : OracleComp spec α) :
     simulateQ impl (counted selected computation) =
       (simulateQ (impl.withAddCost (fun input => if selected input then 1 else (0 : Nat))) computation).run := by

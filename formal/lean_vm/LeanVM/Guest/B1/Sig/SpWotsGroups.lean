@@ -1,24 +1,23 @@
 /-
   LeanVM.Guest.B1.Sig.SpWotsGroups
 
-  `sp_wots`'s codeword, sound: each digit group's dispatch takes the arm of its hinted digit word,
-  and with the digits those choose each chain's tip is its chain from its start, the product is
-  `g` to the digits' sum and the encoding their base-4 number.
+  `sp_wots`'s codeword on cells: its chain step and leaf, the digits its groups' dispatches take,
+  and the arithmetic of its running product and encoding.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsCheck
+public import LeanVM.Guest.B1.Sig.SpWotsLayout
 public import LeanVM.Guest.B1.Sig.Codeword
+public import LeanVM.Guest.B1.Sig.Merkle
 
 /-!
-# `sp_wots`'s codeword, sound
+# `sp_wots`'s codeword
 
-* `spMatches_sound`: each of the 22 dispatches runs one arm `k < 64`, its selector `g^k`
-  (`SpGroupOK`);
-* `spArmAt σ p` (`logG`, the unique exponent below the arm count), `spDigitWord σ p` (its own
-  `spN p` digits), `spDigit σ i`, `spStart σ i`: the arm a dispatch takes, the digits it walks,
-  chain `i`'s digit and the cell its start is hinted in (`spStartAt`, `SpWotsLayout`);
+* `spStepCell`, `spLeafCell`: the chain step and the one-time leaf over cells;
+* `spDigitWord σ p` (`logG`, the unique exponent below the arm count), `spDigit σ i`, `spStart σ i`:
+  the digits the dispatches take in a valuation of the template's numbering, chain `i`'s digit and
+  the cell its start is hinted in (`spStartAt`, `SpWotsLayout`);
 * `spCodeword_prod`, `spCodeword_enc`: the arithmetic: the running product is `g` to the digits'
   sum; the running encoding is the `XOR` of the digits' fields (`spX`), whose field at
   `spDigitPos i` is digit `i` (`spX_digit`).
@@ -26,71 +25,34 @@ public import LeanVM.Guest.B1.Sig.Codeword
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol.Verifier
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
+/-! ## Cells -/
 
-/-! ## Atoms -/
+/-- **`sp_wots`'s chain step on cells**: step `s` of chain `i` on `x`, the first cell of the hash
+of `pp`, `a0`, `a1 + spStepC i s` and `x` (`walk`, `lean_ethereum.py`). -/
+def spStepCell (pp a0 a1 : E) (i s : Nat) (x : E) : E :=
+  (hcell [pp, a0, a1 + lit (spStepC i s), x]).1
 
-theorem atomsOnly_iff : ∀ {L : List Stmt}, atomsOnly L = true ↔ ∀ x ∈ L, ∃ a, x = .atom a
-  | [] => by simp [atomsOnly]
-  | .atom a :: L => by
-      simp only [atomsOnly, List.mem_cons, forall_eq_or_imp, atomsOnly_iff]
-      exact ⟨fun h => ⟨⟨a, rfl⟩, h⟩, fun h => h.2⟩
-  | .ite .. :: _ | .match_ .. :: _ | .call .. :: _ | .callIf .. :: _ | .dispatch .. :: _
-  | .ret _ :: _ => by simp [atomsOnly]
+/-- **The one-time leaf over cells**: chain `i` walked from digit `d i` from `starts i` with the
+step `spStepCell pp a0 a1`, the ends hashed after `pp`, `a0` and `a1 + SP_WOTS_PK` (`T_v`). -/
+def spLeafCell (pp a0 a1 : E) (d : Nat → Nat) (starts : Nat → E) : E :=
+  (hcell (pp :: a0 :: (a1 + spPkC) :: (List.range 64).map fun i =>
+    chainT (spStepCell pp a0 a1) i (3 - d i) (d i) (starts i))).1
 
-theorem spW_atoms : StepAtoms spW := by
-  intro i s v c o
-  simp only [spW, spWp]
-  split <;> rfl
+theorem lit_zero : lit 0 = 0 := by simp [lit, word_zero]
 
-/-! ## The dispatches -/
-
-/-- **What group `p`'s dispatch establishes**: its digit word `g^k`, `k < 64`, and arm `k`'s
-atoms. -/
-def SpGroupOK (rd : Reader) (σ : Val) (p : Nat) : Prop :=
-  ∃ k < 64, σ (.n (spDg + p)) = ofK (addressOfIndex k) ∧
-    AtomsHold rd σ (spArmK (3 * p) (spN p) (p == 0) (spState p).2.2 (spState p).1 (spState p).2.1 k
-      (spArmB (3 * p) (spN p) (p == 0) (spState p).2.2 (spState p).1 (spState p).2.1 k)).1
+/-- `g^128`, the target sum in the exponent. -/
+theorem spTarget_eq : spTarget = gen ^ 128 := by
+  rw [Value.gen_pow_eq_ofK, spTarget, word, K.ofBits_zero, ← ofK_eq_ofLimbs]
+  exact congrArg ofK (by decide +kernel)
 
 theorem spN_of_lt {p : Nat} (hp : p < 21) : spN p = 3 := by simp [spN, hp]
 
 theorem spN_le (p : Nat) : spN p ≤ 3 := by unfold spN; split <;> omega
-
-theorem spArmK_atoms (first n : Nat) (fold : Bool) (vb : Nat) (prodIn encIn : V) (k b : Nat) :
-    atomsOnly (spArmK first n fold vb prodIn encIn k b).1 = true :=
-  armM_atoms spW_atoms _ _ _ _ _ _ _ _ _ _
-
-/-- **The dispatches `p ..< p + m`, sound**: each takes an arm. -/
-theorem spMatches_sound {rest : List Stmt} {next : Prop} : ∀ (m p : Nat),
-    Stmt.HoldsList C rd σ ((List.range m).map (fun q => spMatch (p + q)) ++ rest) next kret →
-      Stmt.HoldsList C rd σ rest next kret ∧ ∀ j < m, SpGroupOK rd σ (p + j)
-  | 0, p, h => ⟨by simpa using h, fun j hj => absurd hj (by omega)⟩
-  | m + 1, p, h => by
-      rw [List.range_succ_eq_map, List.map_cons, List.map_map, List.cons_append] at h
-      simp only [Stmt.HoldsList, spMatch, Nat.add_zero] at h
-      rw [holds_match_iff] at h
-      obtain ⟨j, hj, hx, ha⟩ := h
-      simp only [spGroupArms_eq, spArmsT] at hj ha
-      rw [armsM_length] at hj
-      rw [armsM_getElem] at ha
-      simp only [Nat.zero_add] at ha
-      have ha' := (holdsList_noRet _ (noRetList_of_atomsOnly (spArmK_atoms (3 * p) (spN p) (p == 0)
-        (spState p).2.2 (spState p).1 (spState p).2.1 j _)) _ _).mp ha
-      have e : (List.range m).map ((fun q => spMatch (p + q)) ∘ Nat.succ) =
-          (List.range m).map (fun q => spMatch (p + 1 + q)) :=
-        List.map_congr_left fun q _ => by
-          simp only [Function.comp_apply, show p + q.succ = p + 1 + q by omega]
-      have ih := spMatches_sound m (p + 1) (by rw [← e]; exact ha'.2)
-      refine ⟨ih.1, fun i hi => ?_⟩
-      rcases i with _ | i
-      · exact ⟨j, hj, by simpa using hx, atomsHold_of_holdsList (spArmK_atoms ..) ha'.1⟩
-      · have := ih.2 i (by omega)
-        rwa [show p + 1 + i = p + (i + 1) by omega] at this
 
 /-! ## The digits and the starts -/
 
@@ -106,38 +68,15 @@ noncomputable def spDigit (σ : Val) (i : Nat) : Nat := spDigitWord σ (i / 3) /
 /-- **Chain `i`'s start**: the value its walk hints, in the arm its group's dispatch takes. -/
 noncomputable def spStart (σ : Val) (i : Nat) : V := spStartAt (spArmAt σ) i
 
-theorem spArmAt_eq {p k : Nat} (hk : k < 64) (hx : σ (.n (spDg + p)) = ofK (addressOfIndex k)) :
-    spArmAt σ p = k :=
-  logG_eq hk (by norm_num) hx
-
-theorem spDigitWord_lt (σ : Val) (p : Nat) : spDigitWord σ p < 4 ^ spN p :=
-  Nat.mod_lt _ (by positivity)
-
-/-- A digit below `n` of `k`'s own `n` digits is `k`'s. -/
-theorem mod_four_pow_digit (k : Nat) {n r : Nat} (hr : r < n) : k % 4 ^ n / 4 ^ r % 4 = k / 4 ^ r % 4 := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = r + (m + 1) := ⟨n - r - 1, by omega⟩
-  rw [pow_add, Nat.mod_mul_right_div_self, pow_succ, Nat.mod_mul_left_mod]
-
-/-- A digit sum over `n` digits reads `k`'s own `n` digits. -/
-theorem digitSum_mod_pow (k : Nat) (n : Nat) : digitSum (k % 4 ^ n) n = digitSum k n := by
-  suffices h : ∀ t ≤ n, digitSum (k % 4 ^ n) t = digitSum k t from h n le_rfl
-  intro t ht
-  induction t with
-  | zero => rfl
-  | succ t ih => simp only [digitSum, ih (by omega), mod_four_pow_digit k (show t < n by omega)]
-
-theorem spDigit_eq (σ : Val) {i : Nat} (hr : i % 3 < spN (i / 3)) :
-    spDigit σ i = spArmAt σ (i / 3) / 4 ^ (i % 3) % 4 :=
-  mod_four_pow_digit _ hr
-
 /-! ## The values -/
 
 /-- **The codeword's product**: running products folded group by group (`G` groups of three digits,
 then the last chain's) give `g` to the digits' sum. -/
 theorem spCodeword_prod {G : Nat} (hG : 0 < G) (hG21 : G ≤ 21) (K : Nat → Nat)
-    (hK : ∀ p ≤ G, K p < 4 ^ cwN G p) (hpow : ∀ s < 10, σ (.n (6 + s)) = gen ^ s) (prodV : Nat → E)
-    (hprod0 : prodV 0 = σ (.n (6 + digitSum (K 0) (cwN G 0))))
-    (hprod : ∀ p < G, prodV (p + 1) = prodV p * σ (.n (6 + digitSum (K (p + 1)) (cwN G (p + 1))))) :
+    (hK : ∀ p ≤ G, K p < 4 ^ cwN G p) (pw : Nat → E) (hpow : ∀ s < 10, pw s = gen ^ s)
+    (prodV : Nat → E)
+    (hprod0 : prodV 0 = pw (digitSum (K 0) (cwN G 0)))
+    (hprod : ∀ p < G, prodV (p + 1) = prodV p * pw (digitSum (K (p + 1)) (cwN G (p + 1)))) :
     prodV G = gen ^ (∑ i ∈ Finset.range (3 * G + 1), K (i / 3) / 4 ^ (i % 3) % 4) := by
   have hKG : K G < 4 := by simpa [cwN] using hK G le_rfl
   have hpr : ∀ p < G, prodV p = gen ^ (∑ q ∈ Finset.range (p + 1), digitSum (K q) 3) := by
@@ -303,6 +242,18 @@ theorem spCodeword_enc (K : Nat → Nat) (encV : Nat → E)
           show 3 * p + 3 = 3 * (p + 1) by ring]
   rw [hrun 21 le_rfl]
   rfl
+
+theorem spLeafCell_congr {pp a0 a1 : E} {d d' : Nat → Nat} {s s' : Nat → E}
+    (hd : ∀ i < 64, d i = d' i) (hs : ∀ i < 64, s i = s' i) :
+    spLeafCell pp a0 a1 d s = spLeafCell pp a0 a1 d' s' := by
+  unfold spLeafCell
+  rw [List.map_congr_left fun i hi => by
+    rw [hd i (List.mem_range.mp hi), hs i (List.mem_range.mp hi)]]
+
+theorem spX_congr {d d' : Nat → Nat} (hd : ∀ i < 64, d i = d' i) : spX d 64 = spX d' 64 := by
+  unfold spX
+  rw [List.map_congr_left fun i hi => show spField d i = spField d' i by
+    unfold spField; rw [hd i (List.mem_range.mp hi)]]
 
 end
 end LeanVM.Guest.B1.Sig

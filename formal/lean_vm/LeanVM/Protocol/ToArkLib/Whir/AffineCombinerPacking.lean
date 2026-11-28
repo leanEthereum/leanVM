@@ -10,6 +10,7 @@ module
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerCore
 public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
 public import Mathlib.LinearAlgebra.Dimension.Free
+public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDefs
 
 /-!
 # Packing lanes
@@ -31,7 +32,7 @@ algebraically closed field is infinite, so infinite-dimensional over a finite `F
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-open Finset Polynomial
+openFinset Polynomial
 
 @[expose] public section
 

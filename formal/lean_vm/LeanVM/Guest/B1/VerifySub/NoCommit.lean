@@ -26,8 +26,8 @@ its GKR (`Tables.gkrPhase`), the bus's rest, the table sumcheck and the public i
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -138,9 +138,6 @@ theorem runsG_of_runId {α : Type} {p : VerifierProgram α} (hp : NoCommit p) {s
   have e3 := e2 os roots
   obtain ⟨sp', hc, hr⟩ := Tables.runId_of_runT p _ sp2 hs2 a _ e3
   exact ⟨sp', hc, hr⟩
-
-theorem tcar_fsOfT (sp : Sponge) : Tables.TCar (Tables.fsOfT sp) sp.ground sp :=
-  ⟨rfl, rfl, rfl⟩
 
 /-! ## The primitives -/
 

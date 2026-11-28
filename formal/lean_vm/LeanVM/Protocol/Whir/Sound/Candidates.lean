@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Candidates
-public import LeanVM.Protocol.ToArkLib.Whir.Interleaved
+import LeanVM.Protocol.ToArkLib.Whir.Interleaved
 
 /-!
 # The level-0 list and the candidates
@@ -31,7 +31,7 @@ The candidates are `LeanVM.Protocol.EndToEnd.Candidates`: the stack's block `u` 
 
 namespace LeanVM.Protocol.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Whir
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Whir
   LeanVM.Protocol.EndToEnd
 
 @[expose] public section

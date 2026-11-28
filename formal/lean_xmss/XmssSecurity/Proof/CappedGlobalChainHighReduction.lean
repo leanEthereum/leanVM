@@ -1,16 +1,32 @@
 module
 
 public import XmssSecurity.Proof.CappedGlobalChainHighCoverage
-public import XmssSecurity.Proof.StateLens
 
 @[expose] public section
+
+/-!
+# The monitored causal game as one oracle computation
+
+`globalHighDirectBaseMappedAdversaryImpl` and `globalHighDirectVerifierImpl` run the causal
+simulation as a computation in `RevealProbeOracleSimulation.World`, its reveals and probes being
+oracle queries, from the key generation `globalHighDirectKeygen` samples. The projections
+(`map_globalHighMonitored_adversary_full_query`,
+`map_simulate_globalHighMonitored_verifier_full_projection`) show that the monitored game of
+`CappedGlobalChainHighCoverage` projects onto that computation run
+against `eagerTraceImpl` on the base table, with the trace it logs; so its public trace is the
+direct one followed by the forgery's probes
+(`globalHighMonitoredPublicProjection_eq_append_direct`), `forgeryProbeCount` of them
+(`observedProbeCount_globalHighDirectForgeryPrimaryProbeTrace`). `CappedGlobalFirstLaneExperiment`
+builds on it.
+-/
 
 open OracleComp OracleSpec
 open OracleComp.ProgramLogic.Relational
 
 namespace XmssSecurity.CappedChain
 
-set_option maxRecDepth 1000000
+variable (table : GlobalChainValueIndex → Digest) (keyView : ProgrammedGlobalChainKeygenView)
+  (edgeHigh : GlobalChainEdgeIndex → Digest)
 
 noncomputable def globalHighDirectUniformImpl :
     QueryImpl unifSpec
@@ -20,8 +36,6 @@ noncomputable def globalHighDirectUniformImpl :
   globalCausalUniformImpl
 
 noncomputable def globalHighDirectOracleExecution
-    (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
     (input : OracleWorld.Domain) (state : GlobalCausalHashState) :
     OracleComp (RevealProbeOracleSimulation.World GlobalChainValueIndex)
       (OracleWorld.Range input × GlobalCausalHashState) :=
@@ -32,26 +46,21 @@ noncomputable def globalHighDirectOracleExecution
         (globalChainValueHighTableOfEdges edgeHigh) keyView.secretKey
           hashInput).run state
 
-noncomputable def globalHighDirectOracleImpl
-    (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) :
+noncomputable def globalHighDirectOracleImpl :
     QueryImpl OracleWorld
       (StateT GlobalCausalHashState
         (OracleComp
           (RevealProbeOracleSimulation.World GlobalChainValueIndex))) :=
   fun input state => globalHighDirectOracleExecution keyView edgeHigh input state
 
-noncomputable def globalHighDirectSigningImpl
-    (keyView : ProgrammedGlobalChainKeygenView) :
+noncomputable def globalHighDirectSigningImpl :
     QueryImpl SigningSpec
       (StateT GlobalCausalHashState
         (OracleComp
           (RevealProbeOracleSimulation.World GlobalChainValueIndex))) :=
   fun request state => globalFilteredCausalSigningQuery keyView request state
 
-noncomputable def globalHighDirectBaseMappedAdversaryImpl
-    (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) :
+noncomputable def globalHighDirectBaseMappedAdversaryImpl :
     QueryImpl (OracleWorld + SigningSpec)
       (StateT GlobalCausalHashState
         (OracleComp
@@ -59,9 +68,7 @@ noncomputable def globalHighDirectBaseMappedAdversaryImpl
   globalHighDirectOracleImpl keyView edgeHigh +
     globalHighDirectSigningImpl keyView
 
-noncomputable def globalHighDirectVerifierImpl
-    (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) :
+noncomputable def globalHighDirectVerifierImpl :
     QueryImpl OracleWorld
       (StateT GlobalCausalHashState
         (OracleComp
@@ -121,7 +128,7 @@ theorem coupledGlobalChainKeygenWithBaseHighFull_eq_direct :
     independentGlobalChainValueTable
   simp only [bind_assoc, pure_bind]
 
-theorem map_monitorGlobalCausalTrace_projection
+theorem map_monitorGlobalCausalTrace_projection {α : Type _}
     (computation : GlobalCausalHashState → ProbComp
       ((α × GlobalCausalHashState) ×
         RevealProbeOracleSimulation.ActionTrace GlobalChainValueIndex))
@@ -138,7 +145,7 @@ theorem map_monitorGlobalCausalTrace_projection
   intro result
   simp [globalMonitoredCausalResult]
 
-theorem map_simulate_globalMonitoredTraced_projection_of_query
+theorem map_simulate_globalMonitoredTraced_projection_of_query {ι : Type _} {α : Type _}
     {spec : OracleSpec ι}
     (table : GlobalChainValueIndex → Digest)
     (left : QueryImpl spec (StateT GlobalMonitoredTracedState ProbComp))
@@ -192,7 +199,7 @@ theorem map_simulate_globalMonitoredTraced_projection_of_query
       intro head
       simp [tail, Functor.map_map, List.append_assoc]
 
-theorem map_actionTracedStateImpl_globalMonitor_erased_step
+theorem map_actionTracedStateImpl_globalMonitor_erased_step {ι : Type _}
     {spec : OracleSpec ι}
     (impl : QueryImpl spec (StateT GlobalMonitoredCausalState ProbComp))
     (fragment : (input : spec.Domain) → spec.Range input →
@@ -207,126 +214,25 @@ theorem map_actionTracedStateImpl_globalMonitor_erased_step
   unfold actionTracedStateImpl
   simp [StateT.run_mk, map_eq_bind_pure_comp, bind_assoc]
 
-theorem map_globalHighMonitored_uniform_erased_projection
-    (keyView : ProgrammedGlobalChainKeygenView)
-    (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) (n : Nat)
-    (state : GlobalMonitoredCausalState)
-    (attackerTrace : AttackerActionTrace) :
-    (fun result : (OracleWorld + SigningSpec).Range (.inl (.inl n)) ×
-        GlobalMonitoredTracedState =>
+/-- Erasing the attacker trace leaves the base mapped adversary's step. -/
+theorem map_globalHighMonitored_erased_base
+    (right : KeygenViewWithBaseHigh) (input : (OracleWorld + SigningSpec).Domain)
+    (state : GlobalMonitoredCausalState) (attackerTrace : AttackerActionTrace) :
+    (fun result : (OracleWorld + SigningSpec).Range input × GlobalMonitoredTracedState =>
       ((result.1, result.2.1.causal), result.2.1.trace)) <$>
-        (globalHighMonitoredMappedAdversaryImpl
-          ((keyView, base), edgeHigh) (.inl (.inl n))).run
-            (state, attackerTrace) =
-      (fun result : (((OracleWorld + SigningSpec).Range (.inl (.inl n)) ×
-          GlobalCausalHashState) ×
-          RevealProbeOracleSimulation.ActionTrace GlobalChainValueIndex) =>
-        (result.1, state.trace ++ result.2)) <$>
-        (simulateQ (RevealProbeOracleSimulation.eagerTraceImpl base)
-          ((globalCausalUniformImpl n).run state.causal)).run := by
-  calc
-    _ = (fun result : (OracleWorld + SigningSpec).Range (.inl (.inl n)) ×
-          GlobalMonitoredCausalState =>
-          ((result.1, result.2.causal), result.2.trace)) <$>
-        (globalHighMonitoredBaseMappedAdversaryImpl
-          ((keyView, base), edgeHigh) (.inl (.inl n))).run state := by
-      have herase := map_actionTracedStateImpl_globalMonitor_erased_step
-        (globalHighMonitoredBaseMappedAdversaryImpl
-          ((keyView, base), edgeHigh)) attackerActionFragment
-        (.inl (.inl n)) state attackerTrace
-      simpa [globalHighMonitoredMappedAdversaryImpl, Functor.map_map,
-        Function.comp_def] using congrArg
-          (fun candidate =>
-            (fun result : (OracleWorld + SigningSpec).Range (.inl (.inl n)) ×
-                GlobalMonitoredCausalState =>
-              ((result.1, result.2.causal), result.2.trace)) <$> candidate)
-          herase
-    _ = _ := by
-      unfold globalHighMonitoredBaseMappedAdversaryImpl
-      exact map_monitorGlobalCausalTrace_projection _ state
+        (globalHighMonitoredMappedAdversaryImpl right input).run (state, attackerTrace) =
+      (fun result : (OracleWorld + SigningSpec).Range input × GlobalMonitoredCausalState =>
+        ((result.1, result.2.causal), result.2.trace)) <$>
+        (globalHighMonitoredBaseMappedAdversaryImpl right input).run state := by
+  have herase := map_actionTracedStateImpl_globalMonitor_erased_step
+    (globalHighMonitoredBaseMappedAdversaryImpl right) attackerActionFragment input state
+    attackerTrace
+  simpa [globalHighMonitoredMappedAdversaryImpl, Functor.map_map, Function.comp_def] using
+    congrArg (fun candidate =>
+      (fun result : (OracleWorld + SigningSpec).Range input × GlobalMonitoredCausalState =>
+        ((result.1, result.2.causal), result.2.trace)) <$> candidate) herase
 
-theorem map_globalHighMonitored_hash_erased_projection
-    (keyView : ProgrammedGlobalChainKeygenView)
-    (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) (input : HashInput)
-    (state : GlobalMonitoredCausalState)
-    (attackerTrace : AttackerActionTrace) :
-    (fun result : (OracleWorld + SigningSpec).Range (.inl (.inr input)) ×
-        GlobalMonitoredTracedState =>
-      ((result.1, result.2.1.causal), result.2.1.trace)) <$>
-        (globalHighMonitoredMappedAdversaryImpl
-          ((keyView, base), edgeHigh) (.inl (.inr input))).run
-            (state, attackerTrace) =
-      (fun result : (((OracleWorld + SigningSpec).Range (.inl (.inr input)) ×
-          GlobalCausalHashState) ×
-          RevealProbeOracleSimulation.ActionTrace GlobalChainValueIndex) =>
-        (result.1, state.trace ++ result.2)) <$>
-        (simulateQ (RevealProbeOracleSimulation.eagerTraceImpl base)
-          ((globalCausalAttackerHashQueryFromHigh
-            (globalChainValueHighTableOfEdges edgeHigh) keyView.secretKey input
-              ).run state.causal)).run := by
-  calc
-    _ = (fun result : (OracleWorld + SigningSpec).Range (.inl (.inr input)) ×
-          GlobalMonitoredCausalState =>
-          ((result.1, result.2.causal), result.2.trace)) <$>
-        (globalHighMonitoredBaseMappedAdversaryImpl
-          ((keyView, base), edgeHigh) (.inl (.inr input))).run state := by
-      have herase := map_actionTracedStateImpl_globalMonitor_erased_step
-        (globalHighMonitoredBaseMappedAdversaryImpl
-          ((keyView, base), edgeHigh)) attackerActionFragment
-        (.inl (.inr input)) state attackerTrace
-      simpa [globalHighMonitoredMappedAdversaryImpl, Functor.map_map,
-        Function.comp_def] using congrArg
-          (fun candidate =>
-            (fun result : (OracleWorld + SigningSpec).Range
-                (.inl (.inr input)) × GlobalMonitoredCausalState =>
-              ((result.1, result.2.causal), result.2.trace)) <$> candidate)
-          herase
-    _ = _ := by
-      unfold globalHighMonitoredBaseMappedAdversaryImpl
-      exact map_monitorGlobalCausalTrace_projection _ state
-
-theorem map_globalHighMonitored_sign_erased_projection
-    (keyView : ProgrammedGlobalChainKeygenView)
-    (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) (request : SignRequest)
-    (state : GlobalMonitoredCausalState)
-    (attackerTrace : AttackerActionTrace) :
-    (fun result : (OracleWorld + SigningSpec).Range (.inr request) ×
-        GlobalMonitoredTracedState =>
-      ((result.1, result.2.1.causal), result.2.1.trace)) <$>
-        (globalHighMonitoredMappedAdversaryImpl
-          ((keyView, base), edgeHigh) (.inr request)).run
-            (state, attackerTrace) =
-      (fun result : (((OracleWorld + SigningSpec).Range (.inr request) ×
-          GlobalCausalHashState) ×
-          RevealProbeOracleSimulation.ActionTrace GlobalChainValueIndex) =>
-        (result.1, state.trace ++ result.2)) <$>
-        (simulateQ (RevealProbeOracleSimulation.eagerTraceImpl base)
-          (globalFilteredCausalSigningQuery keyView request state.causal)).run := by
-  calc
-    _ = (fun result : (OracleWorld + SigningSpec).Range (.inr request) ×
-          GlobalMonitoredCausalState =>
-          ((result.1, result.2.causal), result.2.trace)) <$>
-        (globalHighMonitoredBaseMappedAdversaryImpl
-          ((keyView, base), edgeHigh) (.inr request)).run state := by
-      have herase := map_actionTracedStateImpl_globalMonitor_erased_step
-        (globalHighMonitoredBaseMappedAdversaryImpl
-          ((keyView, base), edgeHigh)) attackerActionFragment
-        (.inr request) state attackerTrace
-      simpa [globalHighMonitoredMappedAdversaryImpl, Functor.map_map,
-        Function.comp_def] using congrArg
-          (fun candidate =>
-            (fun result : (OracleWorld + SigningSpec).Range (.inr request) ×
-                GlobalMonitoredCausalState =>
-              ((result.1, result.2.causal), result.2.trace)) <$> candidate)
-          herase
-    _ = _ := by
-      unfold globalHighMonitoredBaseMappedAdversaryImpl
-      exact map_monitorGlobalCausalTrace_projection _ state
-
-theorem map_simulate_globalHighMonitored_verifier_erased_projection
+theorem map_simulate_globalHighMonitored_verifier_erased_projection {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
     (edgeHigh : GlobalChainEdgeIndex → Digest)
@@ -362,8 +268,6 @@ def globalHighMonitoredDirectProjection
   (result.1.1.2,
     (((result.1.1.1, result.1.2),
       (result.2.1, result.2.2.1.causal)), result.2.2.1.trace))
-
-set_option maxRecDepth 1000000
 
 def globalHighDirectErasedResult
     (result : GlobalHighDirectResult) :
@@ -409,7 +313,7 @@ theorem observedProbeCount_globalHighDirectForgeryPrimaryProbeTrace
   unfold globalHighDirectForgeryPrimaryProbeTrace
   exact observedProbeCount_globalForgeryPrimaryProbeTrace _
 
-theorem traceAgrees_of_all_probes
+theorem traceAgrees_of_all_probes {Index : Type _}
     (table : Index → Digest)
     (trace : RevealProbeOracleSimulation.ActionTrace Index)
     (hprobes : ∀ action ∈ trace, ∃ index target,
@@ -428,11 +332,10 @@ theorem globalHighDirectForgeryPrimaryProbeTrace_all_probes
     (result : GlobalHighDirectResult) (action :
       RevealProbeOracleSimulation.ObservedAction GlobalChainValueIndex)
     (haction : action ∈ globalHighDirectForgeryPrimaryProbeTrace result) :
-    ∃ index target, action = .probe index target := by
-  exact globalForgeryPrimaryProbeTrace_all_probes _ action haction
+    ∃ index target, action = .probe index target :=
+  globalForgeryPrimaryProbeTrace_all_probes _ action haction
 
 theorem globalHighDirectForgeryPrimaryProbeTrace_agrees
-    (table : GlobalChainValueIndex → Digest)
     (result : GlobalHighDirectResult) :
     RevealProbeOracleSimulation.TraceAgrees table
       (globalHighDirectForgeryPrimaryProbeTrace result) := by
@@ -483,9 +386,7 @@ theorem globalHighMonitoredPublicProjection_eq_append_direct
 abbrev GlobalHighDirectTracedState :=
   GlobalCausalHashState × AttackerActionTrace
 
-noncomputable def globalHighDirectTracedMappedAdversaryImpl
-    (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) :
+noncomputable def globalHighDirectTracedMappedAdversaryImpl :
     QueryImpl (OracleWorld + SigningSpec)
       (StateT GlobalHighDirectTracedState
         (OracleComp
@@ -496,9 +397,7 @@ noncomputable def globalHighDirectTracedMappedAdversaryImpl
     pure (result.1,
       (result.2, state.2 ++ attackerActionFragment input result.1))
 
-noncomputable def globalHighDirectTracedVerifierImpl
-    (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) :
+noncomputable def globalHighDirectTracedVerifierImpl :
     QueryImpl OracleWorld
       (StateT GlobalHighDirectTracedState
         (OracleComp
@@ -508,9 +407,7 @@ noncomputable def globalHighDirectTracedVerifierImpl
       (globalHighDirectVerifierImpl keyView edgeHigh input).run state.1
 
 theorem globalHighMonitoredMappedAdversaryImpl_support_actionTrace_eq
-    (right : (ProgrammedGlobalChainKeygenView ×
-      (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest))
+    (right : KeygenViewWithBaseHigh)
     (input : (OracleWorld + SigningSpec).Domain)
     (state : GlobalMonitoredTracedState)
     (result : (OracleWorld + SigningSpec).Range input ×
@@ -532,7 +429,6 @@ theorem globalHighMonitoredMappedAdversaryImpl_support_actionTrace_eq
   rfl
 
 theorem map_globalHighMonitored_adversary_full_query
-    (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
     (edgeHigh : GlobalChainEdgeIndex → Digest)
     (input : (OracleWorld + SigningSpec).Domain)
@@ -569,21 +465,17 @@ theorem map_globalHighMonitored_adversary_full_query
           (simulateQ (RevealProbeOracleSimulation.eagerTraceImpl base)
             ((globalHighDirectBaseMappedAdversaryImpl keyView edgeHigh input
               ).run state.causal)).run := by
-    rcases input with (uniformOrHash | request)
-    · rcases uniformOrHash with n | hashInput
-      · unfold globalHighDirectBaseMappedAdversaryImpl
-          globalHighDirectOracleImpl globalHighDirectOracleExecution
-          globalHighDirectUniformImpl
-        exact map_globalHighMonitored_uniform_erased_projection keyView base
-          edgeHigh n state attackerTrace
-      · unfold globalHighDirectBaseMappedAdversaryImpl
-          globalHighDirectOracleImpl globalHighDirectOracleExecution
-        exact map_globalHighMonitored_hash_erased_projection keyView base
-          edgeHigh hashInput state attackerTrace
-    · unfold globalHighDirectBaseMappedAdversaryImpl
+    rw [map_globalHighMonitored_erased_base]
+    rcases input with (n | hashInput) | request
+    · unfold globalHighMonitoredBaseMappedAdversaryImpl globalHighDirectBaseMappedAdversaryImpl
+        globalHighDirectOracleImpl globalHighDirectOracleExecution globalHighDirectUniformImpl
+      exact map_monitorGlobalCausalTrace_projection _ state
+    · unfold globalHighMonitoredBaseMappedAdversaryImpl globalHighDirectBaseMappedAdversaryImpl
+        globalHighDirectOracleImpl globalHighDirectOracleExecution
+      exact map_monitorGlobalCausalTrace_projection _ state
+    · unfold globalHighMonitoredBaseMappedAdversaryImpl globalHighDirectBaseMappedAdversaryImpl
         globalHighDirectSigningImpl
-      exact map_globalHighMonitored_sign_erased_projection keyView base
-        edgeHigh request state attackerTrace
+      exact map_monitorGlobalCausalTrace_projection _ state
   have hlifted := congrArg (fun candidate => addAttackerTrace <$> candidate)
     herased
   simpa [addAttackerTrace, globalHighMonitoredMappedAdversaryImpl,
@@ -591,7 +483,7 @@ theorem map_globalHighMonitored_adversary_full_query
     StateT.run_mk, Functor.map_map, Function.comp_def, simulateQ_bind,
     bind_map_left, List.append_assoc] using hlifted
 
-theorem globalHighDirectTracedVerifierImpl_run_eq
+theorem globalHighDirectTracedVerifierImpl_run_eq {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
     (edgeHigh : GlobalChainEdgeIndex → Digest)
     (computation : OracleComp OracleWorld α)
@@ -607,16 +499,12 @@ theorem globalHighDirectTracedVerifierImpl_run_eq
   rfl
 
 noncomputable def globalHighMonitoredVerifierBaseImpl
-    (right : (ProgrammedGlobalChainKeygenView ×
-      (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest)) :
+    (right : KeygenViewWithBaseHigh) :
     QueryImpl OracleWorld (StateT GlobalMonitoredCausalState ProbComp) :=
   fun input => globalHighMonitoredBaseMappedAdversaryImpl right (.inl input)
 
-theorem globalHighMonitoredVerifierImpl_run_eq
-    (right : (ProgrammedGlobalChainKeygenView ×
-      (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest))
+theorem globalHighMonitoredVerifierImpl_run_eq {α : Type _}
+    (right : KeygenViewWithBaseHigh)
     (computation : OracleComp OracleWorld α)
     (initialState : GlobalMonitoredTracedState) :
     (simulateQ (globalHighMonitoredVerifierImpl right)
@@ -629,7 +517,7 @@ theorem globalHighMonitoredVerifierImpl_run_eq
   intro input state
   rfl
 
-theorem map_simulate_globalHighMonitored_verifier_full_projection
+theorem map_simulate_globalHighMonitored_verifier_full_projection {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
     (edgeHigh : GlobalChainEdgeIndex → Digest)

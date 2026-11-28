@@ -59,7 +59,7 @@ loading/correspondence theorem. Those interfaces require separate coverage or re
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+openLeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
@@ -71,8 +71,6 @@ def derefMode? (fpc ffp : K) : Option DerefMode :=
   else if fpc = 1 ∧ ffp = 0 then some .pc
   else if fpc = 0 ∧ ffp = 1 then some .fp
   else none
-
-/-! ## The bus entry and the sixteen slots -/
 
 /-! ## The decoder -/
 

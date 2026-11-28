@@ -13,7 +13,7 @@ public import LeanVM.Protocol.EndToEnd.Front.BusDoom
 public import LeanVM.Protocol.EndToEnd.Front.CommitDoom
 public import LeanVM.Protocol.ToArkLib.SumcheckRound
 public import LeanVM.Protocol.Spine.Instance
-public import LeanVM.Protocol.Verifier
+import LeanVM.Protocol.Verifier
 
 /-!
 # Building blocks with doom on a relation
@@ -33,9 +33,9 @@ keep it. This module specifies, in the calculus of `LeanVM.Protocol.Compile.Spec
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open OracleComp OracleSpec
-open scoped NNReal ENNReal
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openOracleComp OracleSpec
+open scopedNNReal ENNReal
 
 @[expose] public section
 

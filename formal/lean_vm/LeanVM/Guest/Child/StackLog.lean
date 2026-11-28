@@ -29,10 +29,10 @@ namespace LeanVM.Guest.Child
 
 open LeanVM.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete
-open LeanVM.Protocol.KeccakHash
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete
+openLeanVM.Protocol.KeccakHash
 open Air.Flat (EnsembleWitness)
 
 @[expose] public section
@@ -90,7 +90,7 @@ theorem script_bind_assoc {α β γ : Type} (p : Script α) (f : α → Script �
   | ret a => rfl
   | send x k ih => simp only [Script.bind, ih]
   | sample k ih => simp only [Script.bind, ih]
-  | grind k ih => simp only [Script.bind, ih]
+  | grind o k ih => simp only [Script.bind, ih]
   | commit w k ih => simp only [Script.bind, ih]
   | query k ih => simp only [Script.bind, ih]
 

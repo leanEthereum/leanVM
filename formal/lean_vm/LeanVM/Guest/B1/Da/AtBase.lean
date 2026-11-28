@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Placed completeness, the shared part
@@ -21,14 +22,14 @@ public import LeanVM.Guest.B1.Da.LevelsComplete
   conditions are in `K`.
 * `treeCells leaves k`: the cells of `da_levels`' tree over `2^k` leaves, level after level, as
   `TreeMem` reads them (`treeMem_of_reads`), `4·2^k - 2` words (`length_treeCells`).
-* `memL_of_sub`, `reads_of_memL`: a layout's entries.
+* `reads_of_memL`, `regionL_of_mem`: a layout's entries.
 -/
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
+openLeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -44,7 +45,7 @@ def RunIn (cert : String → V → ℕ) (fp : ℕ) (f : String) (as : List Atom)
 /-- **A leaf of atoms, placed**: its frame only, its `frameAddr`s at their runs, its loads in its
 region or its runs, its claim within its runs. -/
 theorem relAtIn_atoms {f : String} {fn : Fn} {as : List Atom} {vs : List V}
-    (hf : coreProgram.find? f = some fn) (hb : fn.body = as.map Stmt.atom ++ [.ret vs])
+    (hf : coreProgram.find? f = some fn) (hb : fn.body = as.map Stmt.atom ⧺ [.ret vs])
     (hl : coreProgram.loop f = false) (hna : as.all (fun a => !atomAllocB a) = true)
     {rd : Reader} {σ : Val} {args rets : List E} {fp : ℕ} {R D : ℕ → Prop}
     (hp : fn.params.map σ = args) (hh : ∀ a ∈ as, a.Holds rd σ) (hr : vs.map σ = rets)

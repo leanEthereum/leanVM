@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Cost.Bounds.Guest.Search
 public import LeanVM.Cost.Bounds.Guest.Stmt
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main»
 
 /-!
 # Bounds on the guest decoder's prices: the coverage tables and the children
@@ -18,22 +20,20 @@ valuation and `W` of the child proofs' reader `wV`; every count, mark and slot b
   reads), a child's statement off its lists' slots (`kidStmtAt_cost`), its segment
   (`kidStmtSeg_cost`: the slots off the tables, `kidSlotsIn_cost`, `Search.lean`), **`kidStmt_cost`** (`kidStmtPrice G R S N`), `subArgs_cost`,
   **`decKid_cost`** (`decKidPrice G R S W N`), the regions' tables of at most `N ≤ 2^34` marks
-  (`regionTable_size_le`: a region's slots; `2^34` on any memory, `65535` on a valid run), so
+  (`regionTable_size_le`: a region's slots; `2^34` on any memory, `2^κ` on a valid run), so
   at most `N` claims of each scheme a child. The children's list is `Raw.lean`'s
   `kidsT_cost`.
 -/
 
 namespace LeanVM.Cost.Bounds.Guest
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
-open LeanVM.Extraction.Fast LeanVM.Guest.Fast LeanVM.Cost.Decoder
-open LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
+openLeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
+openLeanVM.Extraction.Fast LeanVM.Guest.Fast LeanVM.Cost.Decoder
+openLeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
 
 public section
 
 variable (P : MachineProgram) {G : ℕ}
-
-/-! ## Facts of the tables -/
 
 /-! ## The tables -/
 
@@ -177,13 +177,13 @@ theorem kidStmtAt_cost (hP : Includes P kidStmtAtC.costDeps) (p52 p55 : E) (c : 
   have m1 := Nat.mul_le_mul_left (4 * R + 15012 + 13) hsx
   have m2 := Nat.mul_le_mul_left (4 * R + 15012 + 13) hss
   have h3 := daDigestAt_cost P hrd hR hσ hS (by includes) c (by omega)
-  have h4 := hS (.n 395)
+  have h4 := hS (.n (val% «main» "child_carried"))
   have h5 := powSqK_cost_lt P (by includes) Parameters.g (24 * c) 39 (by norm_num) (by norm_num)
     (by omega)
-  have h6 := readCellsK_cost P hrd hR (by includes) ((σ (.n 395)).limb 0 * Parameters.g ^ (24 * c))
+  have h6 := readCellsK_cost P hrd hR (by includes) ((σ (.n (val% «main» "child_carried"))).limb 0 * Parameters.g ^ (24 * c))
     24 (by norm_num)
   have h7 := deferOfCells_cost P (by includes)
-    (readCellsK rd ((σ (.n 395)).limb 0 * Parameters.g ^ (24 * c)) 24)
+    (readCellsK rd ((σ (.n (val% «main» "child_carried"))).limb 0 * Parameters.g ^ (24 * c)) 24)
   limbs_one
   unfold kidStmtAtPrice
   have : (4 * R + 15012 + 13) * N + (4 * R + 15012 + 13) * N = (8 * R + 30050) * N := by ring
@@ -239,12 +239,12 @@ theorem kidStmt_cost (D : DiscreteLogTables) (hP : Includes P kidStmtC.costDeps)
 theorem subArgs_cost (hP : Includes P subArgsC.costDeps) (c : ℕ) (hc : c < 2 ^ 34) :
     machineCost P subArgsC.costIdx [rdV, σV, encodeValue c] ≤ 7 * S + 2 * R + 8989 := by
   rw [subArgsC.costEq P hP rd rdV hrd σ σV hσ]
-  have h1 := cellAt_cost P hrd hR (by includes) (σ (.n 383)) (2 * c) (by omega)
-  have h2 := cellAt_cost P hrd hR (by includes) (σ (.n 383)) (2 * c + 1) (by omega)
+  have h1 := cellAt_cost P hrd hR (by includes) (σ (.n (val% «main» "child_pi"))) (2 * c) (by omega)
+  have h2 := cellAt_cost P hrd hR (by includes) (σ (.n (val% «main» "child_pi"))) (2 * c + 1) (by omega)
   have h3 := powSqK_cost_lt P (by includes) Parameters.g (24 * c) 39 (by norm_num) (by norm_num) (by omega)
-  have h4 := mulK_cost P (by includes) (σ (.n 389)) (Parameters.g ^ (24 * c))
-  have := hS (.n 383); have := hS (.n 26); have := hS (.n 27); have := hS (.n 28)
-  have := hS (.n 389)
+  have h4 := mulK_cost P (by includes) (σ (.n (val% «main» "child_fresh"))) (Parameters.g ^ (24 * c))
+  have := hS (.n (val% «main» "child_pi")); have := hS (.n (val% «main» "fs_seed[0]")); have := hS (.n (val% «main» "fs_seed[1]")); have := hS (.n (val% «main» "g_squares"))
+  have := hS (.n (val% «main» "child_fresh"))
   limbs_one
   omega
 
@@ -270,12 +270,12 @@ theorem decKid_cost (D : DiscreteLogTables) (hP : Includes P decKidC.costDeps)
   have h1 := kidStmt_cost P hrd hR hσ hS D (by includes) hG w380 p53 p56 tx ts htx hts N hN htxN htsN c
     hc
   have h2 := powSqK_cost_lt P (by includes) Parameters.g (24 * c) 39 (by norm_num) (by norm_num) (by omega)
-  have h3 := readCellsK_cost P hrd hR (by includes) ((σ (.n 389)).limb 0 * Parameters.g ^ (24 * c)) 24
+  have h3 := readCellsK_cost P hrd hR (by includes) ((σ (.n (val% «main» "child_fresh"))).limb 0 * Parameters.g ^ (24 * c)) 24
     (by norm_num)
   have h4 := fixedOfCells_cost P (by includes)
-    (readCellsK rd ((σ (.n 389)).limb 0 * Parameters.g ^ (24 * c)) 24)
+    (readCellsK rd ((σ (.n (val% «main» "child_fresh"))).limb 0 * Parameters.g ^ (24 * c)) 24)
   have h5 := subArgs_cost P hrd hR hσ hS (by includes) c hc
-  have := hS (.n 389)
+  have := hS (.n (val% «main» "child_fresh"))
   limbs_one
   unfold decKidPrice
   omega

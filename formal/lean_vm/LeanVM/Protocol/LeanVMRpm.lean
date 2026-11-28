@@ -8,16 +8,17 @@
 
 module
 
-public import LeanVM.Protocol.LeanVM
-public import LeanVM.Protocol.ErrorBounds
-public import Common.Linear
+import LeanVM.Protocol.LeanVM
+import LeanVM.Protocol.ErrorBounds
+import Common.Linear
 public import LeanVM.Protocol.Rpm.Cost
 public import LeanVM.Protocol.Rpm.Duplex
-public import LeanVM.Protocol.Rpm.Extract
-public import LeanVM.Protocol.Rpm.RomRelabel
-public import LeanVM.Protocol.Rpm.RpmRelabel
+import LeanVM.Protocol.Rpm.RomRelabel
+import LeanVM.Protocol.Rpm.RpmRelabel
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.ExperimentBridge
+public import LeanVM.Protocol.Rpm.Game
+public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 
 @[expose] public section
 
@@ -43,8 +44,8 @@ transcript (`transcriptHashes_eq_of_mem_support`, `Extract.lean`) and the random
 
 **Completeness** (`completenessRpm`): the same game with no adversary and, after it, the honest
 prover of `CompletenessRom` followed by the verifier, both following the duplex discipline
-(`duplexVm_honest`), of at most `completenessPermCalls fuel` permutation calls
-(`isWeightBound_honest`): the rejection probability is at most
+(`duplexVm_romHonestComp`, `duplexVm_verifier`), of at most `completenessPermCalls fuel`
+permutation calls (`isWeightBound_romHonest`): the rejection probability is at most
 `completenessError fuel + completenessPermCalls fuel² / 2^508`, below `2^-256` at a fuel of `2^35`
 (`completenessRpm_le`).
 
@@ -53,10 +54,10 @@ Every theorem depends only on `propext`, `Classical.choice` and `Quot.sound` (`L
 
 namespace LeanVM.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open OracleComp OracleSpec
-open scoped ENNReal
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+openOracleComp OracleSpec
+open scopedENNReal
 
 /-! ## The duplex discipline on bytes -/
 
@@ -295,7 +296,7 @@ namespace LeanVM
 
 /-! ## The statements of `Statement/LeanVm.lean` -/
 
--- `LeanVM.completeness_holds`, for the statement's prover `LeanVM.leanVmHonestProver`, is proved in
+-- `LeanVM.completeness_holds`, for the statement's prover `LeanVM.Prover.prove`, is proved in
 -- `LeanVM/Prover/End.lean` from `completeness_of_spec` (`LeanVM/Prover/Complete.lean`).
 
 /-- Keccak-256 over the deployed Keccak-f[1600] is the deployed Keccak-256, and `common`'s

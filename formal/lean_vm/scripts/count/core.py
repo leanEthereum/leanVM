@@ -92,7 +92,7 @@ def stmt(e, defs):
         if at[0] == 'id': return ('atom', at[1][1:], None)
         k = at[1][1]
         if k == '.const': return ('atom', 'const', (val(at[2][0]), word(at[2][1])))
-        if k in ('.add', '.mul'): return ('atom', k[1:], tuple(val(x) for x in at[2]))
+        if k in ('.add', '.mul', '.copy'): return ('atom', k[1:], tuple(val(x) for x in at[2]))
         if k == '.hint':
             hh = at[2][0]
             kind = hh[1][1][1:] if hh[0] == 'app' else hh[1][1:]
@@ -152,6 +152,7 @@ def load(D, cache=None):
     if cache is None:
         return _load(D)
     h = hashlib.sha256()
+    h.update(b'copy operands')
     for t in _texts(D): h.update(t.encode('utf-8'))
     p = os.path.join(cache, 'core-%s.pickle' % h.hexdigest()[:16])
     if os.path.exists(p):
@@ -179,11 +180,25 @@ def deployed_data(D):
 
 
 def load_pmax(D):
-    """Each compiled function's `pmax` (`Deployed.pmaxOf j`), by compiled index from `1`."""
-    s = deployed_data(D)
-    body = s.split('def pmax : List (List Nat) := [', 1)[1].split('\n\n', 1)[0]
-    rows = re.findall(r'\[([\d, ]*)\]', body)
-    return {j: [int(x) for x in r.replace(' ', '').split(',') if x] for j, r in enumerate(rows) if j > 0}
+    """Each compiled function's `pmax` (`B2C.plumbOf j`, its pack's `Fn.«name».plumb`), by compiled
+    index; `[]` when absent."""
+    names = open(os.path.join(D, 'Names.lean'), encoding='utf-8').read()
+    sec = names[names.index('\nnamespace I\n'):]
+    index = {n: int(k) + 1 for n, k in re.findall(r'^abbrev «([^»]*)» : Nat := (\d+)$', sec, re.M)}
+    pm = {}
+    for f in sorted(glob.glob(os.path.join(D, '..', 'Pack', '*', 'Bundle.lean'))):
+        cur = None
+        for line in open(f, encoding='utf-8'):
+            line = re.sub(r'\(nat_lit (\w+)\)', r'\1', line)
+            m = re.match(r'namespace LeanVM\.Guest\.Fn\.«([^»]*)»$', line)
+            if m: cur = index[m.group(1)]; continue
+            if line.startswith('noncomputable def plumb : B2C.Plumb where'):
+                pm[cur] = []
+                continue
+            m = re.match(r'\s+pmax := \[([\d, ]*)\]', line)
+            if m and cur is not None:
+                pm[cur] = [int(x) for x in m.group(1).replace(' ', '').split(',') if x]
+    return pm
 
 
 def load_frame_sizes(D):
@@ -240,3 +255,11 @@ def L(s):
         t = open(os.path.join(lv, 'LeanVM', 'Guest', 'Data', 'NameStrings.lean'), encoding='utf-8').read()
         _STABLE = dict(re.findall(r'abbrev «([^»]+)» : String := "([^"]+)"', t))
     return _STABLE[s]
+
+
+def Lopt(s):
+    """`L`, or `None` for a loop helper the guest does not have."""
+    try:
+        return L(s)
+    except KeyError:
+        return None

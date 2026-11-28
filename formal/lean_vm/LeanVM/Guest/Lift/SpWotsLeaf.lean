@@ -9,10 +9,12 @@ module
 
 public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«sp_wots»
 
 namespace LeanVM.Guest.Lift
 
-open LeanVM.Core LeanVM.Guest.Memory
+openLeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -22,19 +24,15 @@ def noLoad : Atom → Bool
   | _ => true
 
 set_option maxRecDepth 100000 in
-theorem spWotsLeaf_0 : Stmt.leafOkList noLoad (((fn% «sp_wots»).body.drop 0).take 84) = true := by
+theorem spWotsLeaf_0 : Stmt.leafOkList noLoad (((fn% «sp_wots»).body.drop (pos% «sp_wots» "at[0]")).take (pos% «sp_wots» "digit_product@9~1")) = true := by
   decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem spWotsLeaf_84 : Stmt.leafOkList noLoad (((fn% «sp_wots»).body.drop 84).take 11) = true := by
+theorem spWotsLeaf_60 : Stmt.leafOkList noLoad (((fn% «sp_wots»).body.drop (pos% «sp_wots» "digit_product@9~1")).take (span% «sp_wots» "digit_product@9~1" "digit_product@19~1")) = true := by
   decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem spWotsLeaf_95 : Stmt.leafOkList noLoad (((fn% «sp_wots»).body.drop 95).take 11) = true := by
-  decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem spWotsLeaf_106 : Stmt.leafOkList noLoad (((fn% «sp_wots»).body.drop 106).take 83) = true
+theorem spWotsLeaf_110 : Stmt.leafOkList noLoad (((fn% «sp_wots»).body.drop (pos% «sp_wots» "digit_product@19~1")).take 100) = true
     := by
   decide +kernel
 

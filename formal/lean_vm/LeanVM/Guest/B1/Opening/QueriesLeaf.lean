@@ -21,9 +21,9 @@ cells from `17k / 2`, the padding `0x01` at cell `n` (the zero/padding run's fir
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-open LeanVM.Core.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Core.Value.Keccak
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -73,7 +73,7 @@ theorem leafShape_of (s : Oq) (hs : s.RowShape) : LeafShape s := by
       interval_cases k <;> omega, ?_, ?_, ?_, ?_, ?_⟩
     all_goals simp only [hn, rate, oqW80, oqW81, padRead, byteCell, hB', Oq.lc]
     all_goals norm_num
-  all_goals (rw [word, word, word, ofLimbs_add]; congr 1)
+  all_goals (rw [word, word, word, add_limbs]; congr 1)
 
 /-- The padded cells of the leaf: the row's cells, then the padding `0x01` and `0x80`, in one cell
 or two. -/

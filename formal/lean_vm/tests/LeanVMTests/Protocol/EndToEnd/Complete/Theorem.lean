@@ -16,10 +16,10 @@ verifier's tables' bus and constraints the instance's.
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Theorem
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+openLeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
+openLeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+openLeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
 open Air.Flat (EnsembleWitness)
 
 -- Matching a statement against a theorem must not unfold the simulation into the scripts.
@@ -95,10 +95,10 @@ example : ∀ (H : Bytes → Digest) (F : LeanVM.Semantics.KeccakState → LeanV
     {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)} {s : Sizes} {ρ : ℕ},
     SatisfiedBy prog input w → Sizes.ofWitness w = some s → s.Admissible prog → validRate ρ →
     ∀ (fuel : ℕ),
-    (∀ hist bits k sp,
+    (∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist = some
           (.grind bits k) →
-        findNonce F bits sp fuel ≠ none) →
+        findNonce F bits o sp fuel ≠ none) →
     ∃ S π, prove H F (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S
         (Id.run (seedWithHash (m := Id) H F (bytecodeWords prog) (publicInputDigest input))) fuel =
           some π ∧
@@ -110,10 +110,10 @@ example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {κ : ℕ} {w : Ense
     (leanIsaEnsemble prog κ)}
     {s : Sizes} {ρ : ℕ}, SatisfiedBy prog input w → Sizes.ofWitness w = some s →
     s.Admissible prog → validRate ρ → ∀ (fuel : ℕ),
-    (∀ hist bits k sp,
+    (∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist = some
           (.grind bits k) →
-        findNonce keccakF1600 bits sp fuel ≠ none) →
+        findNonce keccakF1600 bits o sp fuel ≠ none) →
     ∃ S π, prove keccak256 keccakF1600 (leanVmVerifierProgram (bytecodeWords prog)
         (publicInputDigest input)) S
         (seed (bytecodeWords prog) (publicInputDigest input)) fuel = some π ∧

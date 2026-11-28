@@ -16,16 +16,16 @@ restates) applies to it (`longTrace_complete`). The negative case: a `KECCAK` ta
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Small
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-open LeanVMTests.Arithmetization.Completeness.Fixture
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+openLeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
+openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+openLeanVMTests.Arithmetization.Completeness.Fixture
 
 /-! ## Statement locks -/
 
 section Locks
 
-open LeanVM.Protocol.Verifier
+openLeanVM.Protocol.Verifier
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ maxMu) :
@@ -45,9 +45,9 @@ example (H : Bytes → Digest) (F : KeccakState → KeccakState) {prog : LeanIsa
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ}
     (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ maxMu)
     (hρ : validRate ρ) (H : Bytes → Digest) (F : KeccakState → KeccakState) (fuel : ℕ)
-    (hpow : ∀ hist bits k sp,
+    (hpow : ∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
-          some (.grind bits k) → findNonce F bits sp fuel ≠ none) :
+          some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
     (honestProofOf H F prog input t ρ fuel).isSome :=
   honestProofOf_isSome hv hbudget hρ H F fuel hpow
 

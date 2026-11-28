@@ -9,13 +9,13 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkCI
 public import LeanVM.Guest.B1.KeccakGkr.FlatGB
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlacedB
+public import LeanVM.Guest.B1.KeccakGkr.LayerCPlacedBE
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`'s callees within their bounds
 
-`kids_completeB` is `kids_complete` with each call within its bound in `D.kidsB` (in order):
+`kids_completeB`: each call of `D.kids` is complete within its bound in `D.kidsB` (in order):
 
 * the copy loops `verify_keccak_loop0`, `verify_keccak_loop1`, `verify_keccak_loop2` (`τ - 4` words
   each): `(τ - 4) * KC` and the loop's frame, from their runs' words (`TotalLeOn … LoopPre`, at most
@@ -31,10 +31,10 @@ Every call is entered, so the callees' words (`kidsGBound`) are at most `(D.kids
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-open LeanVM.Core.Memory LeanVM.Guest.Lift
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Core.Memory LeanVM.Guest.Lift
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Protocol.KeccakGkr
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public noncomputable section
@@ -134,8 +134,8 @@ theorem kidsB_sum (D : VkData) (fs : String → ℕ) (KC KP KR KO KI : ℕ) :
   omega
 
 /-- **Every call is entered: the callees' words are at most the bounds' sum.** -/
-theorem kids_boundB (B curE chiE olE zvE slE tbE KC KP KR KO KI : ℕ) :
-    kidsGBound fs (D.kids fs B curE chiE olE zvE slE tbE) (D.kidsB fs KC KP KR KO KI) ≤
+theorem kids_boundB (B curE chiE olE zvE slE tbE stE KC KP KR KO KI : ℕ) :
+    kidsGBound fs (D.kids fs B curE chiE olE zvE slE tbE stE) (D.kidsB fs KC KP KR KO KI) ≤
       (D.kidsB fs KC KP KR KO KI).sum := by
   refine kidsGBound_le_sum _ _ fun k hk ↦ ?_
   simp only [kids, List.mem_append, List.mem_cons, List.mem_map, List.mem_range,
@@ -146,7 +146,7 @@ theorem kids_boundB (B curE chiE olE zvE slE tbE KC KP KR KO KI : ℕ) :
 at most `KC` words per iteration, the layers' eight-round loops `KP` and remainder loops `KR` (each
 loop's run and its one phantom frame), the openings' rounds `KO` (`plainName 0`) and `KI`
 (`plainName 1`). -/
-theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE zvE slE tbE : ℕ)
+theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE zvE slE tbE stE : ℕ)
     {KC KP KR KO KI : ℕ}
     (hC : ∀ name ∈ [name% «verify_keccak_loop0», name% «verify_keccak_loop1»,
         name% «verify_keccak_loop2»],
@@ -156,8 +156,8 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
     (hR : ∀ first < 2, TotalLeOn coreProgram fs (remLoopName first) LoopPre
       fun a ↦ logG (a.getD 1 0) * KR + fs (remLoopName first))
     (hO : TotalLe coreProgram fs (plainName 0) fun _ ↦ KO)
-    (hI : TotalLe coreProgram fs (plainName 1) fun _ ↦ KI) :
-    KidsGB fs cert κ (D.kids fs B curE chiE olE zvE slE tbE) (D.kidsB fs KC KP KR KO KI) := by
+    (hI : TotalLe coreProgram fs (plainName 1) fun _ ↦ KI) (htk : ∀ f, fs (tailKey f) ≤ fs f) :
+    KidsGB fs cert κ (D.kids fs B curE chiE olE zvE slE tbE stE) (D.kidsB fs KC KP KR KO KI) := by
   have hτ1 := h.1
   have hτ2 := h.2.1
   have hchis := h.2.2.1
@@ -176,7 +176,7 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
       (hC _ (by simp)) κ
       (L := [(chiE, D.chis), (B, D.c0.point)]) (dw := D.c0.point) (sw := D.chis)
       (m := D.τ - 4) (by omega) hord (db := B) (dj := 0) (sb := chiE) (sj := 4)
-      (by simp) (by simp) (by rw [c0_point_length h]; omega) (by omega)
+      (by simp) (by simp) (by rw [LeanVM.Guest.B1.VerifySub.VkData.c0_point h]; omega) (by omega)
       (fun j hj ↦ by rw [zero_add, c0_point_getD h hj]) (by simp) rfl).toFB
   · -- the layers
     have hy := D.layer_y h (k := s) (by omega)
@@ -186,16 +186,16 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
     have H := layer_completeAtFB (fs := fs) (cert := cert) (first := firstOf s)
       hf2 hκ (D.layer s)
       (D.CL B (D.lsOf fs ps) s) (curE + D.lcur s) (B + D.o201 + 22 * (s + 1)) tbE
-      (p0 := (D.cells s).1) (p1 := (D.cells s).2) (hP _ hf2) (hR _ hf2) hcl (fun hf1 ↦ by
+      (p0 := (D.cells s).1) (p1 := (D.cells s).2) (st := ptr stE) (hP _ hf2) (hR _ hf2) hcl (fun hf1 ↦ by
         obtain rfl : s = 0 := by unfold firstOf at hf1; split at hf1 <;> omega
         rfl) (by rw [hy]; omega) (by rw [hy]; omega) hpl hpm hlm hproj hgr hfin
-      (D.CL_ok h B _ (by omega))
+      (D.CL_ok h B _ (by omega)) htk
     have hb : (D.CL B (D.lsOf fs ps) s).bclaim = B + D.o201 + 22 * s := by cases s <;> rfl
     rw [hb] at H
     simp only [layKid, List.dropLast_concat, List.getLast?_concat, Option.getD_some]
     exact H
   · -- the committed outputs' rounds
-    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length' (L_ok h).2
+    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length (L_ok h).2
     refine (plain_completeB (k0 := 0) (by norm_num) hO κ (L := D.lin curE chiE olE zvE slE tbE)
       (fun h0 ↦ absurd h0 (by decide)) (fun rd hm ↦ oMeaning h hm) (fun j hj ↦ ?_)
       (fun j hj ↦ ?_)).toFB
@@ -213,12 +213,12 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
       (hC _ (by simp)) κ
       (L := [(zvE, D.op), (B, D.c0.point)]) (dw := D.op) (sw := D.c0.point) (m := D.τ - 4)
       (by omega) hord (db := zvE) (dj := 4) (sb := B) (sj := 0)
-      (by simp) (by simp) (by rw [op_length h]; omega) (by rw [c0_point_length h]; omega)
+      (by simp) (by simp) (by rw [op_length h]; omega) (by rw [LeanVM.Guest.B1.VerifySub.VkData.c0_point h]; omega)
       (fun j hj ↦ ?_) rfl (by simp)).toFB
     rw [zero_add, c0_point_getD h hj, op_eq, List.take_append_drop,
       List.getD_append _ _ _ _ (by rw [inst_length h]; omega), inst_getD h (by omega)]
   · -- the inputs' rounds
-    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length' (O_ok h).2
+    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length (O_ok h).2
     refine (plain_completeB (k0 := 1) (by norm_num) hI κ (L := D.lin curE chiE olE zvE slE tbE)
       (fun _ ↦ ⟨D.word, by rw [iArgs, hc]; rfl⟩) (fun rd hm ↦ iMeaning h hm) (fun j hj ↦ ?_)
       (fun j hj ↦ ?_)).toFB
@@ -238,7 +238,7 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
       exact inR_entry (ws := D.point) (hlin (by simp))
         (by rw [point_length h]; simp [plainCount] at hj; omega)
   · -- the inputs' opening's rounds
-    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length' (I_ok h).2
+    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length (I_ok h).2
     refine (plain_completeB (k0 := 0) (by norm_num) hO κ (L := D.lin curE chiE olE zvE slE tbE)
       (fun h0 ↦ absurd h0 (by decide)) (fun rd hm ↦ sMeaning h hm) (fun j hj ↦ ?_)
       (fun j hj ↦ ?_)).toFB

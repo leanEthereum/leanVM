@@ -5,11 +5,24 @@ public import XmssSecurity.Proof.IndexedHiddenValue
 
 @[expose] public section
 
+/-!
+# An oracle of hidden values, probed and revealed
+
+`RevealProbeOracleSimulation.World` is an oracle over hidden digests indexed by `Index`: a probe
+guesses a target at an index, a reveal returns the hidden value, and uniform queries forward
+`ProbComp` sampling (`liftProbComp`). `eagerTraceImpl` answers reveals from a table sampled up front
+and logs every probe and reveal as an `ActionTrace`. `runObserved` replays that trace with the
+`AdaptiveRevealMonitor` state: it hits when a reveal's value was probed before at its index, or at
+the end when an unrevealed index's value was probed. Over a uniform table the final check hits with
+probability at most the pending probe count over `2^digestBits`
+(`eagerFinalize_true_probability_le`).
+-/
+
 open OracleComp OracleSpec ENNReal
 
 namespace QueryImpl
 
-@[simp] theorem run_simulateQ_withTraceAppend_const_empty
+@[simp] theorem run_simulateQ_withTraceAppend_const_empty {ι : Type _} {α : Type _}
     {spec : OracleSpec ι} {m : Type → Type*} [Monad m] [LawfulMonad m] {Log : Type}
     [EmptyCollection Log] [Append Log] [LawfulAppend Log]
     (impl : QueryImpl spec m) (computation : OracleComp spec α) :
@@ -17,7 +30,7 @@ namespace QueryImpl
       (fun result => (result, ∅)) <$> simulateQ impl computation := by
   induction computation using OracleComp.inductionOn <;> simp [*]
 
-theorem mapLog_run_simulateQ_of_query
+theorem mapLog_run_simulateQ_of_query {ι : Type _} {spec : OracleSpec ι} {α : Type _}
     {SourceLog TargetLog : Type}
     [EmptyCollection SourceLog] [Append SourceLog] [LawfulAppend SourceLog]
     [EmptyCollection TargetLog] [Append TargetLog] [LawfulAppend TargetLog]
@@ -75,25 +88,14 @@ def uniformQuery (n : Nat) : OracleComp (World Index) (Fin (n + 1)) :=
 def uniformForwardImpl : QueryImpl unifSpec (OracleComp (World Index)) :=
   fun n => uniformQuery n
 
-def liftProbComp (computation : ProbComp α) :
+def liftProbComp {α : Type _} (computation : ProbComp α) :
     OracleComp (World Index) α :=
   simulateQ uniformForwardImpl computation
-
-def IsSpecialQuery : (World Index).Domain → Prop
-  | .uniform _ => False
-  | .probe _ _ => True
-  | .reveal _ => True
 
 def IsProbeQuery : (World Index).Domain → Prop
   | .uniform _ => False
   | .probe _ _ => True
   | .reveal _ => False
-
-noncomputable instance : DecidablePred (IsSpecialQuery (Index := Index)) :=
-  fun input => match input with
-  | .uniform _ => isFalse (by simp [IsSpecialQuery])
-  | .probe _ _ => isTrue (by simp [IsSpecialQuery])
-  | .reveal _ => isTrue (by simp [IsSpecialQuery])
 
 noncomputable instance : DecidablePred (IsProbeQuery (Index := Index)) :=
   fun input => match input with
@@ -102,7 +104,7 @@ noncomputable instance : DecidablePred (IsProbeQuery (Index := Index)) :=
   | .reveal _ => isFalse (by simp [IsProbeQuery])
 
 omit [Fintype Index] [DecidableEq Index] in
-theorem liftProbComp_isProbeQueryBoundP
+theorem liftProbComp_isProbeQueryBoundP {α : Type _}
     (computation : ProbComp α) (probes : Nat) :
     (liftProbComp (Index := Index) computation).IsQueryBoundP
       IsProbeQuery probes := by
@@ -134,7 +136,6 @@ theorem revealQuery_isProbeQueryBoundP (index : Index) (probes : Nat) :
 inductive ObservedAction (Index : Type) where
   | probe (index : Index) (target : Digest)
   | reveal (index : Index) (value : Digest)
-deriving DecidableEq
 
 abbrev ActionTrace (Index : Type) := List (ObservedAction Index)
 
@@ -212,8 +213,8 @@ omit [Fintype Index] in
 theorem StateAgrees.addPending
     {table : Index → Digest} {state : AdaptiveRevealMonitor.State Index}
     (hagrees : StateAgrees table state) (index : Index) (target : Digest) :
-    StateAgrees table (state.addPending index target) := by
-  exact hagrees
+    StateAgrees table (state.addPending index target) :=
+  hagrees
 
 omit [Fintype Index] in
 theorem StateValid.install
@@ -285,7 +286,7 @@ def runObserved
           if value ∈ state.pending index then true
           else runObserved table (state.install index value) rest
 
-def ObservedHit
+def ObservedHit {α : Type _}
     (result : (Index → Digest) × (α × ActionTrace Index)) : Prop :=
   runObserved result.1 AdaptiveRevealMonitor.State.empty result.2.2 = true
 
@@ -375,8 +376,8 @@ theorem uniformDigest_mem_finset_le (targets : Finset Digest) :
         ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ := by
   calc
     Pr{let value ← $ᵗ Digest}[value ∈ targets] =
-      Pr{let value ← $ᵗ Digest}[∃ target ∈ targets, value = target] := by
-      exact prEvent_congr _ _ _ fun value => by simp
+      Pr{let value ← $ᵗ Digest}[∃ target ∈ targets, value = target] :=
+      prEvent_congr _ _ _ fun value => by simp
     _ ≤ ∑ target ∈ targets,
         Pr{let value ← $ᵗ Digest}[value = target] :=
       prEvent_exists_finset_le targets ($ᵗ Digest)
@@ -398,7 +399,7 @@ theorem uniformDigest_mem_finset_le (targets : Finset Digest) :
         ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ := by
       rw [Finset.sum_const, nsmul_eq_mul]
 
-theorem evalDist_uniformTable_eq_bind_update
+theorem evalDist_uniformTable_eq_bind_update {α : Type _}
     (index : Index) (continuation : (Index → Digest) → ProbComp α) :
     (($ᵗ (Index → Digest)) >>= continuation) =ᵈ (do
         let value ← $ᵗ Digest
@@ -414,8 +415,6 @@ theorem evalDist_uniformTable_eq_bind_update
         (evalDistEq_uniformSample_bind_update index continuation).symm
     _ = _ := by simp [bind_assoc]
 
-
-set_option maxRecDepth 100000 in
 def observedProbeCount : ActionTrace Index → Nat
   | [] => 0
   | .probe _ _ :: rest => (observedProbeCount rest).succ
@@ -436,7 +435,7 @@ def TraceAgrees (table : Index → Digest) : ActionTrace Index → Prop
   | .reveal index value :: rest => table index = value ∧ TraceAgrees table rest
 
 omit [Fintype Index] [DecidableEq Index] in
-theorem simulate_eagerTrace_liftProbComp
+theorem simulate_eagerTrace_liftProbComp {α : Type _}
     (table : Index → Digest) (computation : ProbComp α) :
     (simulateQ (eagerTraceImpl table)
       (liftProbComp (Index := Index) computation)).run =

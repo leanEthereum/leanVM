@@ -8,9 +8,9 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Sound.SkelBus
-public import LeanVM.Protocol.EndToEnd.Complete.TableMath
+import LeanVM.Protocol.EndToEnd.Complete.TableMath
 public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.Verifier.Phases
+import LeanVM.Protocol.Verifier.Phases
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 
 /-!
@@ -24,7 +24,7 @@ length (`skel_verifyKeccak`), so the front program's is fixed by the layout (`sk
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -9,6 +9,9 @@ module
 public import LeanVM.Guest.B1.Digest.ClaimListCChk
 public import LeanVM.Guest.B1.Digest.ChainFilter
 public import LeanVM.Guest.B1.Digest.PairComplete
+public import LeanVM.Guest.B1.Fwd.PureIn
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
 
 /-!
 # The last claims and a group of claims, completely
@@ -23,9 +26,9 @@ after them at offset `13` (its stores, `chain_whole` on the block without them, 
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Core.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
@@ -100,8 +103,8 @@ theorem claimLast_complete {k : ℕ} (hk : k < 17) {sp blk : E} {n : ℕ} {pre :
     have hbody := splitBody_eq hsb
     have hg : ∀ a ∈ atoms, Good rd [] (fun _ => 0) σ a := fun a ha =>
       hgs (.atom a) (by rw [hbody]; exact List.mem_append_left _ (List.mem_map_of_mem ha))
-    have e0 : σ (.n 0) = sp := by rw [hσ]; exact ev_params rd _ (l := args) hchk (by simp [args])
-    have e1 : σ (.n 1) = blk := by rw [hσ]; exact ev_params rd _ (l := args) hchk (by simp [args])
+    have e0 : σ (.n (valf% «claim_list_last» "state")) = sp := by rw [hσ]; exact ev_params rd _ (l := args) hchk (by simp [args])
+    have e1 : σ (.n (valf% «claim_list_last» "blk")) = blk := by rw [hσ]; exact ev_params rd _ (l := args) hchk (by simp [args])
     have vst : ∀ c : Fin 13, σ ((clSt k).getD c default) =
         cellsOfState (absorbChunks n zeroState pre) false c := by
       intro c
@@ -292,6 +295,18 @@ theorem grp_block {j : ℕ} {f : String} {m c0 st0 ep nb : ℕ}
     cases s <;> simp only [isAtomS, Bool.false_eq_true] at this
     rename_i a
     exact ⟨hat a (by have := cl_mem_atoms hs; rwa [heqA'] at this), trivial⟩
+
+/-! ## `claim_list_tail` -/
+
+/-- **`claim_list_tail` on `rest = g^k`** returns what `claim_list_last__L{k}` does. -/
+theorem tail_rel_of {k : ℕ} (hk : k < 17) {sp blk d0 d1 : E}
+    (h : coreProgram.Rel rd (clNames.getD k "") [sp, blk] [d0, d1]) :
+    coreProgram.Rel rd "claim_list_tail" [sp, blk, gen ^ k] [d0, d1] :=
+  (tail_iff rd _ _).mpr ⟨sp, blk, k, d0, d1, by rw [gen_pow_eq_ofK], hk, rfl, h⟩
+
+/-- `claim_list_tail` and the last groups place nothing and call among themselves. -/
+theorem tail_pure : coreProgram.PureIn ("claim_list_tail" :: clNames) :=
+  Tables.pureIn_of_pureInB (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.Digest

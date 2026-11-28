@@ -8,19 +8,20 @@
 module
 
 public import LeanVM.Core.Value.KeccakSponge
-public import Statement.LeanVmGuest
-public import LeanXmss.Scheme
+import Statement.LeanVmGuest
+import LeanXmss.Scheme
 public import Statement.LeanSphincs
-public import Statement.Fast.Schemes
-public import LeanDa.Scheme
+public import Statement.LeanXmss
+import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
-public import LeanVM.Facts.Verifier
+public import FastFields.QuadExt
+public import FastFields.FieldWords
+import LeanVM.Facts.Verifier
 public import LeanVM.Guest.Batch.Def
 public import LeanDa.WithHash
-public import LeanDa.Commitment
+import LeanDa.Commitment
 public import LeanVM.Guest.WithHash
+import LeanVM.Core.Value.KeccakEval
 
 /-!
 # Baked Keccak constants
@@ -37,7 +38,7 @@ terms, checked here by `decide +kernel` through the evaluator of `KeccakEval` (`
   cells are `AGG_SEED_0 .. AGG_SEED_4` (`FiatShamirState::from_label(RECURSION_AGG_LABEL)
   .capacity_cells()`, `crates/aggregation/src/placeholders.rs`);
 * `paddingCell_eq`, `paddingBlobRoot_eq`, `daPadBlob_cells`: LeanDA's padding blob root, the root
-  of the tree over `128` copies of the zero cell's digest (`root_of_padding_blob`, `padding_merkle_nodes`,
+  of the tree over `128` copies of the zero cell's digest (`root_of_padding_blob`, `blob_merkle_nodes`,
   `crates/lean_da/src/commit.rs`), whose two cells are `DA_PAD_BLOB_0/1` (`hash_to_scalars`,
   `crates/aggregation/src/placeholders.rs`).
 
@@ -47,10 +48,12 @@ Keccak-256 of the 2048-byte zero cell (16 permutations) about 6 s and 2 GB over 
 
 namespace LeanVM.Guest.Value.Keccak
 
-open LeanVM.Core.Value.Keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Core.Value.KeccakEval
+openLeanVM.Core LeanVM.Core.Value
+openLeanVM.Core.Value.Keccak
+
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+openLeanVM.Core.Value.KeccakEval
 
 @[expose] public section
 
@@ -107,8 +110,8 @@ def batchSeedValue : KeccakState :=
     159208925504336485]
 
 /-- **The batching seed's value.** -/
-theorem batchSeed_eq : Node.batchSeed = batchSeedValue := by
-  rw [Node.batchSeed, keccak256_batchLabel, seedInput_eq, keccakF_eq_iff]; decide +kernel
+theorem batchSeed_eq : Batch.batchSeed = batchSeedValue := by
+  rw [Batch.batchSeed, keccak256_batchLabel, seedInput_eq, keccakF_eq_iff]; decide +kernel
 
 /-- `AGG_SEED_0 .. AGG_SEED_4` as the host bakes them (`dsl_u128` of the capacity cells). -/
 def aggSeed : List ℕ :=
@@ -120,8 +123,8 @@ def aggSeed : List ℕ :=
 `seed = [AGG_SEED_0, …, AGG_SEED_4]` (`aggregate_claims`, `LeanVM/Guest/Program/`) is the
 capacity a `cap=seed` duplex step reads. -/
 theorem aggSeed_cells (c : Fin 5) :
-    LeanVM.Core.litField (aggSeed.getD c 0) =
-      cellsOfState Node.batchSeed false ⟨8 + c, by omega⟩ := by
+    LeanVM.Guest.litField (aggSeed.getD c 0) =
+      cellsOfState Batch.batchSeed false ⟨8 + c, by omega⟩ := by
   rw [batchSeed_eq]
   apply E.ext
   intro i

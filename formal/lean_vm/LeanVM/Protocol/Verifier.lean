@@ -1,33 +1,33 @@
 /-
   LeanVM.Protocol.Verifier
 
-  The leanVM verifier (`Statement.LeanVmVerifier`) on its files: decoding the bytecode, the public
+  The leanVM verifier (`Statement.Verifier.Lib`) on its files: decoding the bytecode, the public
   input and the scalar stream.
 -/
 
 module
 
-public import Statement.LeanVmVerifier
-public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import Statement.Verifier.Lib
+import LeanVM.Facts.Verifier
+import Statement.Fast.Keccak
+import FastFields.QuadExt
+import FastFields.FieldWords
 
 /-!
 # The verifier on its files
 
-The verifier is `Statement.LeanVmVerifier`. This module adds the decoders `lake exe leanvm-verify`
+The verifier is `Statement.Verifier.Lib`. This module adds the decoders `lake exe leanvm-verify`
 and `lake exe leanvm-prove` need to run it on the files the Rust prover's proofs are written to
 (`scripts/export-verifier-fixtures-rust.sh`).
 -/
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters
+openLeanVM.Parameters
 
 @[expose] public section
 
-open LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+openLeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 /-!
 ## Decoding the files

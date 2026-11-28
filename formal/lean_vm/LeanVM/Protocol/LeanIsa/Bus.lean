@@ -7,7 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.LeanIsa.Read
+import LeanVM.Protocol.LeanIsa.Read
+public import LeanVM.Protocol.LeanIsa
 
 /-!
 # The leanISA bus as one bus
@@ -28,7 +29,7 @@ ensemble.
 
 namespace LeanVM.Protocol.LeanIsa
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Air.Flat (Component EnsembleWitness Ensemble)
 
 @[expose] public section

@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
 public import LeanVM.Guest.B1.KeccakGkr.KFormMath
+import LeanVM.ToMathlib.Finset
 
 /-!
 # `keccak_form`
@@ -19,9 +20,9 @@ total is `formVal` of the lane weights `f`, the lanes at `π`, and the shifts `s
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr Finset
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
@@ -198,7 +199,7 @@ theorem formCols_isSome {lp : V} {sh f : ℕ → ℕ} :
     exact formCols_isSome (x' :: xs) _ _ (by simp)
 
 theorem sum_xy (G : ℕ → E) : ∑ x ∈ range 5, ∑ y ∈ range 5, G (x + 5 * y) = ∑ l ∈ range 25, G l := by
-  rw [show (25 : ℕ) = 5 * 5 from rfl, sum_range_mul, Finset.sum_comm]
+  rw [show (25 : ℕ) = 5 * 5 from rfl, Finset.sum_range_mul, Finset.sum_comm]
   refine Finset.sum_congr rfl fun x _ ↦ Finset.sum_congr rfl fun y _ ↦ ?_
   rw [add_comm]
 

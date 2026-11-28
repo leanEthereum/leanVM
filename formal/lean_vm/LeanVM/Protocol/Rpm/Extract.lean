@@ -8,8 +8,9 @@
 module
 
 public import LeanVM.Protocol.Rpm.Game
-public import Common.Keccak
+import Common.Keccak
 public import LeanVM.Protocol.WithHash
+public import LeanVM.Protocol.Rpm.Paths
 
 @[expose] public section
 
@@ -32,9 +33,9 @@ the Keccak-256 evaluations of its transcript (`lookupEvaluation (keccakEvaluatio
 
 namespace LeanVM.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open OracleComp OracleSpec
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+openOracleComp OracleSpec
 
 /-- The simulator's bookkeeping on Keccak states. -/
 abbrev KSim := Common.SimState Common.DigestBytes Common.KRest Common.KCap

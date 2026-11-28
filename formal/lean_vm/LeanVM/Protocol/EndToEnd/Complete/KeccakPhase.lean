@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Complete.Table
-public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
+import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 public import LeanVM.Protocol.EndToEnd.Front.KeccakBridge
 public import LeanVM.Protocol.Keccak.Complete
 public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
@@ -46,9 +46,9 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
-open LeanVM.Protocol.KeccakGkr Finset
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+openLeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
@@ -81,7 +81,7 @@ theorem follows_retOK {α β : Type} {R : Commits → α → β → Prop} {Q : �
     cases P <;> simp only [Follows] at h ⊢
     exact fun c ↦ ih c _ _ (h c) fun l a hl ↦ hq (Ev.sample c :: l) a
       (by simpa [VerifierProgram.after] using hl)
-  | grind k ih =>
+  | grind o k ih =>
     intro P cs h hq
     cases P with
     | grind b k' =>

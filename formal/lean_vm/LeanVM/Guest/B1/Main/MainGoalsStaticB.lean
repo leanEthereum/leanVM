@@ -16,16 +16,17 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `main`'s static callees on an honest run, bounded
 
-`MainGoalL1B` … `MainGoalStB`: `MainGoalL1` … `MainGoalSt` with `CompleteAtDTB` within the static
-bounds (`SB`, `SK`, the loops' counts).
+`MainGoalL1B` … `MainGoalStB`: `main_loop0`, `main_loop1`, `main_loop2`, `main_loop3` and
+`statement_digest` complete (`CompleteAtDTB`) at the words `main` passes them, within the static
+bounds (`SB`, `SK`, the loops' counts); `mainGoalL1B` … `mainGoalStB` prove them.
 -/
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Core.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1.Digest
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+openLeanVM.Core.Memory
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+openLeanVM.Guest.B1.Digest
 open LeanVM.Guest.Hints (claimCells cellsOfBytes cellOfBytes)
 open LeanVM.Guest.Coverage (coveragePlan)
 open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns bufL completeAt_of_rel_pureBat)
@@ -85,7 +86,7 @@ theorem mainGoalL1B (hT : TotalLeOn coreProgram fs name% «main_loop0» LoopPre
   (completeAt_of_rel_pureBat mfLoop_pure (by simp [mfLoopSet]) (fun rd _ => mfL1_rel rd _ _ hne) 20
     fun rd t hn hv hb => by
       have := hT rd t _ _ hn (loopPre_gen (Nat.pos_of_ne_zero hne) hl _) hv hb
-      simpa [logG_gen hl] using this).toDTB
+      simpa [logG_gen_pow hl] using this).toDTB
 
 theorem mainGoalL2B (hT : TotalLeOn coreProgram fs name% «main_loop1» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK name% «main_loop1» + fs name% «main_loop1»))
@@ -93,7 +94,7 @@ theorem mainGoalL2B (hT : TotalLeOn coreProgram fs name% «main_loop1» LoopPre
   (completeAt_of_rel_pureBat mfLoop_pure (by simp [mfLoopSet]) (fun rd _ => mfL2_rel rd _ _ hne) 20
     fun rd t hn hv hb => by
       have := hT rd t _ _ hn (loopPre_gen (Nat.pos_of_ne_zero hne) hl _) hv hb
-      simpa [logG_gen hl] using this).toDTB
+      simpa [logG_gen_pow hl] using this).toDTB
 
 /-- **`statement_digest` on the claim lists' digests and the deferred claim**, a bytecode of
 `2^23` words making the deferred claim `24` cells. -/
@@ -120,7 +121,7 @@ theorem mainGoalL3B (hn : NodeRelation bytecode seed s w) (hl : GuestLimits s w)
   intro h0
   have hpos : 0 < (hRawX s w).length := Nat.pos_of_ne_zero h0
   have hb := regions_lt hl
-  have hnl : (hRawX s w).length ≤ rX s w := xRaw_le hl.toDeployedLimits
+  have hnl : (hRawX s w).length ≤ rX s w := xRaw_le hl.signatureClaimsHeld
   have hX : s.claims.xmss.length ≤ rX s w := Nat.le_add_right _ _
   have h := rawX_completeAtB fs cert hc (rawXD fs fp hn (hRawX s w)[0]) (by omega) (by omega) hT 0 hpos
   rw [pow_zero] at h
@@ -135,7 +136,7 @@ theorem mainGoalL4B (hn : NodeRelation bytecode seed s w) (hl : GuestLimits s w)
   intro h0
   have hpos : 0 < (hRawS s w).length := Nat.pos_of_ne_zero h0
   have hb := regions_lt hl
-  have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.toDeployedLimits
+  have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
   have h := rawS_completeAtB fs cert hc (rawSD fs fp hn (hRawS s w)[0]) (by omega) (by omega) hT 0 hpos
   rw [pow_zero, pow_add (a := gen) (hPos seed s w fs fp 2)] at h

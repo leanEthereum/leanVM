@@ -11,6 +11,8 @@ module
 public import LeanVM.Guest.B1.Sig.XmssSegCwC
 public import LeanVM.Guest.B1.Sig.XmssSegArms
 public import LeanVM.Guest.B1.Sig.XmssBound
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The codeword in `main_loop2`, complete
@@ -18,15 +20,15 @@ public import LeanVM.Guest.B1.Sig.XmssBound
 * `armM_c` … `sCodewordT_c`, `sSt_c`, `sStart_c`, `sTip_c`: the codeword with `sW` is the one with
   the clamped step `sWc` (the chains `< 58`, the steps `< 3`, the powers `≤ 12` it uses);
 * `sgState_eq_sSt`: the groups' state, as the soundness proof names it;
-* `sGroupMatch_numBelow`: a dispatch's values are numbered below its end (`armsM_numBelow`,
-  `WotsChainComplete`: the tail's arms `≥ 16` are `armT`'s values or fewer);
+* `armsM_numBelow`, `sGroupMatch_numBelow`: a dispatch's values are numbered below its end (the
+  tail's arms `≥ 16` are `armT`'s values or fewer);
 * `sGroups_complete`: the dispatches complete in sequence, each by the arm of its honest digits;
 * `sCodewordT_complete`: the codeword completes.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -428,10 +430,10 @@ theorem sCodewordT_fst (W : WotsT) (target : E) (d0 : V) (dg : Nat) :
           .atom (.assertEq (sSt W (dg + 70) 15).1 (.n ((sSt W (dg + 70) 15).2.2 + 6)))]))) := by
   have hgs := sGroupsT_eq W dg (dg + 70) 15 0
   simp only [Nat.zero_add] at hgs
-  have hgs' : (sGroupsT W dg 15 0 (.n 0) (.n 0) (dg + 70)).2 = _ := hgs
+  have hgs' : (sGroupsT W dg 15 0 (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "xi")) (dg + 70)).2 = _ := hgs
   have hf := sGroupsT_fst W dg (dg + 70) 15 0
   simp only [Nat.zero_add] at hf
-  have hf' : (sGroupsT W dg 15 0 (.n 0) (.n 0) (dg + 70)).1 = _ := hf
+  have hf' : (sGroupsT W dg 15 0 (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "xi")) (dg + 70)).1 = _ := hf
   unfold sCodewordT
   simp only [List.append_assoc]
   rw [hgs', hf']
@@ -440,7 +442,7 @@ theorem sCodewordT_snd (W : WotsT) (target : E) (d0 : V) (dg : Nat) :
     (sCodewordT W target d0 dg).2.1 = (sSt W (dg + 70) 15).2.2 + 6 + 1 := by
   have hgs := sGroupsT_eq W dg (dg + 70) 15 0
   simp only [Nat.zero_add] at hgs
-  have hgs' : (sGroupsT W dg 15 0 (.n 0) (.n 0) (dg + 70)).2 = _ := hgs
+  have hgs' : (sGroupsT W dg 15 0 (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "xi")) (dg + 70)).2 = _ := hgs
   unfold sCodewordT
   simp only
   rw [hgs']

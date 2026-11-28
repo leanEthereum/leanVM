@@ -1,30 +1,31 @@
 /-
   LeanVM.Guest.B1.Main.MainHonestBudget
 
-  `main`'s completeness on a node's honest run, its callees' trees of honest shape where the
-  budget needs them: its claim lists' digests (`clHonest`), each child's (`ccHonest`),
-  `aggregate_claims` (`aggHonest`); `da_verify`'s and each `verify_sub`'s by given predicates.
+  `main`'s callees' predicates on a node's honest run, trees of honest shape where the budget needs
+  them: its claim lists' digests (`clHonest`), each child's (`ccHonest`), `aggregate_claims`
+  (`aggHonest`); `da_verify`'s and each `verify_sub`'s by given predicates.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonestFull
+public import LeanVM.Guest.B1.Main.MainGoalsHL5T
+public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.B1.Main.MainGoalsHClT
-public import LeanVM.Guest.B1.Main.MainGoalsHAgT
 public import LeanVM.Guest.B1.Main.MainGoalsDvT
+public import LeanVM.Guest.B1.Main.AggAtT
 
 /-!
 # `main` on an honest run, for the budget
 
 `mainPredsH w Pd Pvs`: `main`'s callees' predicates, of honest shape on its claim lists' digests,
 each child's and `aggregate_claims`; `Pd` on `da_verify`'s, `Pvs c` on child `c`'s
-`verify_sub`'s. `main_honest_budget`: `main_honest_fullT` with those.
+`verify_sub`'s.
 -/
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Core.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDT Returns)
 
 @[expose] public section
@@ -33,7 +34,8 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDT Returns)
 def mainPredsH (s : NodeStatement) (w : NodeWitness) (Pd : Tree → Prop) (Pvs : ℕ → Tree → Prop) :
     MainPreds :=
   ⟨clHonest s.claims.xmss.length, clHonest s.claims.sphincs.length, Pd, aggHonest w.children.length,
-    L5Hinted w (fun c => ccHonest (hKid s w c).ex) (fun c => ccHonest (hKid s w c).es) Pvs⟩
+    L5Hinted w (fun c => ccHonest (hKid s w c).ex (hMonoX s w c))
+      (fun c => ccHonest (hKid s w c).es (hMonoS s w c)) Pvs⟩
 
 variable {fs : String → ℕ} {cert : String → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}

@@ -14,7 +14,8 @@ public import LeanVM.Protocol.EndToEnd.Complete.Sizes
 public import LeanVM.Protocol.EndToEnd.Complete.Public
 public import LeanVM.Protocol.EndToEnd.Complete.Facts
 public import LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
-public import LeanVM.Protocol.Whir.Complete.OpeningProof
+import LeanVM.Protocol.Whir.Complete.OpeningProof
+public import LeanVM.Protocol.Whir.Complete.Opening
 
 /-!
 # Assembling the honest run
@@ -52,8 +53,8 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
 
 @[expose] public section
 

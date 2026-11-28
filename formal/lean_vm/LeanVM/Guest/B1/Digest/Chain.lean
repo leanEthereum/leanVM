@@ -29,7 +29,7 @@ thirteen values, a `state=` run) and its blocks' input and output values. `check
 Boolean that the kernel evaluates (`decide +kernel`): every block is a `KECCAK` atom of the list
 in the layouts `inLayout k`, `outLayout B k`, and every input cell is, by an atom of the list,
 the previous output's cell plus the padded message cell (`rateOk`), or the previous output's
-capacity cell (`capOk`). It is sound for every valuation satisfying the atoms:
+capacity cell (`capAt`). It is sound for every valuation satisfying the atoms:
 
 * `chain_final` (`final`): the last output's cells `0`, `1` are the digest of `pre ++` the
   message's bytes, after a prefix `pre` of whole blocks absorbed into the initial state;
@@ -38,10 +38,10 @@ capacity cell (`capOk`). It is sound for every valuation satisfying the atoms:
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-open scoped VDec
+openscopedVDec
 
 @[expose] public section
 
@@ -255,7 +255,7 @@ def padNat (len i : ℕ) : ℕ × ℕ :=
   (a.1 ^^^ b.1, a.2 ^^^ b.2)
 
 theorem word_xor (a b c d : ℕ) : word (a ^^^ c) (b ^^^ d) = word a b + word c d := by
-  simp only [word, ofBits_xor, ofLimbs_add]
+  simp only [word, K.ofBits_xor, add_limbs]
 
 theorem word_byteNat (pos v i : ℕ) :
     word (byteNat pos v i).1 (byteNat pos v i).2 = if i = pos / 16 then byteCell pos v else 0 := by
@@ -542,7 +542,7 @@ theorem srcVal_getD (σ : Val) (msg : List (Option V)) (i : ℕ) :
 
 end ChainSpec
 
-open ChainSpec in
+openChainSpec in
 /-- **A padded chain computes Keccak-256** of `pre ++` its message's bytes, `pre` the whole blocks
 absorbed into the initial state. -/
 theorem chain_final {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = true)
@@ -602,7 +602,7 @@ theorem chain_final {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = tru
   show (σ (s.outV (s.nb - 1) ((0 : Fin 13) : ℕ)), σ (s.outV (s.nb - 1) ((1 : Fin 13) : ℕ))) = _
   rw [hdig, ← cellsBytes_take, ← hm]
 
-open ChainSpec in
+openChainSpec in
 /-- **A chain of whole blocks without padding** (`final=0`) leaves the sponge state after
 `pre ++` its cells' bytes. -/
 theorem chain_whole {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = true)

@@ -10,12 +10,12 @@
 module
 
 public import Statement.LeanIsa
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 
 namespace LeanVM.Semantics
 
-open LeanVM.Parameters
+openLeanVM.Parameters
 
 @[expose] public section
 

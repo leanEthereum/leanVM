@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Digest.ClaimListCBig4
 
-  `claim_list_digest`'s big frame loop `claim_list_digest_loop0`, evaluated: part 4 of `grpcOk`
+  `claim_list_digest`'s big frame loop `claim_list_chain_loop0`, evaluated: part 4 of `grpcOk`
   (kernel evaluation).
 -/
 
@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Digest.ClaimListCBigDefs
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1.Fwd
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 

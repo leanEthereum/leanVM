@@ -1,5 +1,4 @@
 import LeanVM.Cost.Extractor.Replay
-import LeanVM.Cost.Bounds.Replay
 import LeanVMTests.Protocol.Verifier.Compiled
 
 /-!
@@ -13,8 +12,8 @@ on an accepted shape (rate `4`), a rejected rate (`5`), and an empty stream.
 
 namespace LeanVMTests.Cost
 
-open LeanVM.Cost LeanVM.Cost.Extractor LeanVM.Extraction.Fast LeanVM.Protocol.Compile
-open LeanVMTests.Protocol.Verifier.Compiled
+openLeanVM.Cost LeanVM.Cost.Extractor LeanVM.Extraction.Fast LeanVM.Protocol.Compile
+openLeanVMTests.Protocol.Verifier.Compiled
 
 /-- The compiled `afterRootLite`'s value on the bytecode and a stream. -/
 def afterRootRun (s : List LeanVM.Parameters.E) : Option (MachineValue × ℕ) :=
@@ -35,9 +34,5 @@ def afterRootRun (s : List LeanVM.Parameters.E) : Option (MachineValue × ℕ) :
 /-- info: some 3366386 -/
 #guard_msgs in
 #eval (afterRootRun (stream 4 0)).map (·.2)
-
-/-- info: 'LeanVM.Cost.Bounds.afterRootLite_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Cost.Bounds.afterRootLite_cost
 
 end LeanVMTests.Cost

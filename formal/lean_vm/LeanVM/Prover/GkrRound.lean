@@ -12,6 +12,7 @@ public import Statement.Prover.Gkr
 public import LeanVM.Prover.Mle
 public import LeanVM.Prover.Sumcheck
 public import LeanVM.Protocol.EndToEnd.Complete.Gkr
+import LeanVM.ToMathlib.Array
 
 /-!
 # The GKR step's rounds
@@ -20,9 +21,8 @@ public import LeanVM.Protocol.EndToEnd.Complete.Gkr
   and the composition of `Corr` along a script whose results have it (the fresh coordinates of a
   step have `step` entries);
 * `corr_sumcheckBy_lt`: the stateful sumcheck makes the specification's moves when the round's
-  coefficients evaluate as the claim while coordinates remain (the variant of `corr_sumcheckBy`
-  whose invariant need not hold after the last round's claim), and it draws one challenge per
-  round;
+  coefficients evaluate as the claim while coordinates remain (the invariant need not hold after
+  the last round's claim), and it draws one challenge per round;
 * `polyEval_mulLine`, `polyEval_addScaled`, `foldLines`, `foldAdd`: coefficient lists;
 * `multilinearEval_affine`: an extension is affine in any one coordinate;
 * `TabInv`: a folded layer, entry `j + 2^h·b` the layer's extension at the child bits `j`, the
@@ -32,8 +32,8 @@ public import LeanVM.Protocol.EndToEnd.Complete.Gkr
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete Finset
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
+openLeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete Finset
 
 @[expose] public section
 
@@ -44,7 +44,7 @@ def Script.AllRet {α : Type} (P : α → Prop) : Script α → Prop
   | .ret a => P a
   | .send _ k => Script.AllRet P k
   | .sample k => ∀ c, Script.AllRet P (k c)
-  | .grind k => Script.AllRet P k
+  | .grind _ k => Script.AllRet P k
   | .commit _ k => Script.AllRet P k
   | .query k => ∀ rows, Script.AllRet P (k rows)
 
@@ -54,7 +54,7 @@ theorem Script.AllRet.bind {α β : Type} {P : α → Prop} {Q : β → Prop} {f
   | .ret a, h => hk a h
   | .send _ k, h => Script.AllRet.bind hk k h
   | .sample k, h => fun c ↦ Script.AllRet.bind hk (k c) (h c)
-  | .grind k, h => Script.AllRet.bind hk k h
+  | .grind _ k, h => Script.AllRet.bind hk k h
   | .commit _ k, h => Script.AllRet.bind hk k h
   | .query k, h => fun rows ↦ Script.AllRet.bind hk (k rows) (h rows)
 
@@ -76,7 +76,7 @@ theorem Corr.bind_allRet {α γ δ : Type} {P : α → Prop} {S : γ → δ → 
   | .ret a, h => hk a h
   | .send _ k, h => ⟨rfl, Corr.bind_allRet hk k h⟩
   | .sample k, h => fun c ↦ Corr.bind_allRet hk (k c) (h c)
-  | .grind k, h => Corr.bind_allRet hk k h
+  | .grind _ k, h => ⟨rfl, Corr.bind_allRet hk k h⟩
   | .commit _ k, h => ⟨rfl, Corr.bind_allRet hk k h⟩
   | .query k, h => fun rows ↦ Corr.bind_allRet hk (k rows) (h rows)
 
@@ -303,7 +303,7 @@ theorem tabInv_fold {C : List E} {T : Array E} {h r : ℕ} {pre : List E}
       rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hj]
     have hdiv : (j + 2 ^ h * b) / 2 ^ h = b := by
       rw [Nat.add_mul_div_left _ _ (by positivity), Nat.div_eq_of_lt hj, zero_add]
-    rw [foldStride, getD_ofFn _ _ hlt]
+    rw [foldStride, Array.getD_ofFn _ hlt]
     simp only [hmod, hdiv]
     obtain ⟨e0, e1⟩ := tabInv_pair hI hj hb
     rw [e0, e1, show boolPoint h j ++ (pre ++ [c]) ++ boolPoint r b =

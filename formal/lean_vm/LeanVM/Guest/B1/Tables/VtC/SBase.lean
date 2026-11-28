@@ -25,9 +25,9 @@ on a memory defined below `2^κ`, `K < 2^κ`, holds from its equations, its `y` 
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.Verifier
+openLeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
@@ -90,10 +90,10 @@ theorem vtW23_gen : vtW23 = gen ^ 23 := by rw [vtW23_eq, gen_pow_eq_ofK]
 theorem vtW8397_gen : vtW8397 = gen ^ 8397 := by rw [vtW8397_eq, gen_pow_eq_ofK]
 theorem vtW33_gen : vtW33 = gen ^ 33 := by rw [vt_word_g33, gen_pow_eq_ofK]
 theorem vtW30_gen : vtW30 = gen ^ 30 := by rw [vtW30_eq, gen_pow_eq_ofK]
-theorem isInK_gpow' (a : ℕ) : IsInK (gen ^ a) := tb_gen_pow_isInK a
+theorem isInK_gpow' (a : ℕ) : IsInK (gen ^ a) := gen_pow_isInK a
 
 /-- An `ite`'s branches' equations. -/
-theorem vt_goodIte' {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 20) {c : V}
+theorem vt_goodIte' {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 21) {c : V}
     {z nb : List Stmt} (hm : Stmt.ite c z nb ∈ vtPre) : GoodL rd w (vtσ rd w args) (z ++ nb) := by
   have h : ∀ t ∈ z ++ nb, GoodS rd vtSL w (vtσ rd w args) (fixNe t) :=
     fun t ht ↦ vt_good hl _ (vtEvL_mem_ite hm ht)

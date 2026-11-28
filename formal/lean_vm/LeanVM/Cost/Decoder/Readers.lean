@@ -5,6 +5,8 @@ public import LeanVM.Guest.B1.Sig.Bytes
 public import Statement.Theorems
 import all LeanVM.Guest.B1.Sig.Interface
 import all LeanVM.Guest.B1.Main.Interface
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main»
 
 /-!
 # The guest decoder's compiled chain: the cell readers, the seed and the statement
@@ -26,7 +28,7 @@ the logarithm's tables `D` a value: the decoder's top level supplies them.
 
 namespace LeanVM.Cost.Decoder
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.B1 LeanVM.Guest.B1.Main
+openLeanVM.Cost LeanVM.Parameters LeanVM.Guest.B1 LeanVM.Guest.B1.Main
 
 @[expose] public section
 
@@ -39,9 +41,6 @@ cost_compile deferOfCellsC := deferOfCells
 cost_compile fixedOfCellsC := fixedOfCells
 
 /-! ## A signature claim's cells: bit vectors as their numbers -/
-
-theorem kToNat_lane (a : K) : LeanVM.Protocol.Verifier.kToNat a = (K.lane a).toNat := rfl
-cost_rewrite kToNat_lane
 
 theorem cellNat_lt (c : E) : Sig.cellNat c < 2 ^ 128 := by
   rw [← Sig.toNat_cellVal]; exact BitVec.isLt _
@@ -90,8 +89,8 @@ three limbs (three exponentiations); here the power is taken once, in `K`:
 * `xmssRun rd step x n`: the claims of `n` consecutive slots, the address advanced by `step = g^4`
   (one multiplication per slot; `xmssRun_eq`). -/
 
-open LeanVM.Core LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Guest.B1.Digest LeanVM.Node
+openLeanVM.Core LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+openLeanVM.Protocol.Verifier LeanVM.Guest.B1.Digest LeanVM.Node
 
 /-- `p · x`, `x ∈ K`, limb by limb. -/
 def mulK (p : E) (x : K) : E := E.ofLimbs (p.limb 0 * x) (p.limb 1 * x)
@@ -191,14 +190,14 @@ noncomputable def decStmtAt (rd : Reader) (p53 p56 p334 p402 : E) (n0 n3 pick : 
     daDigestAtP rd p334 pick⟩,
    deferOfCells (readCells rd p402 24)⟩
 
-open LeanVM.Extraction.Fast in
+openLeanVM.Extraction.Fast in
 /-- **The statement** (`decStmt`), the logarithm's tables `D` given: the counts (logarithms)
 computed here and passed to `decStmtAt`. -/
 noncomputable def decStmtD (D : DiscreteLogTables) (σ : Val) (rd : Reader) : NodeStatement :=
-  decStmtAt rd (σ (.n 31)) (σ (.n 34)) (σ (.n 364)) (σ (.n 416)) (gLogD D (σ (.n 0)))
-    (gLogD D (σ (.n 3))) (gLogD D (σ (.n 405)))
+  decStmtAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "da_digests"))) (σ (.n (val% «main» "defer_stmt"))) (gLogD D (σ (.n (val% «main» "meta[0]"))))
+    (gLogD D (σ (.n (val% «main» "meta[3]")))) (gLogD D (σ (.n (val% «main» "da_pick"))))
 
-open LeanVM.Extraction.Fast in
+openLeanVM.Extraction.Fast in
 theorem decStmtD_tables : decStmtD discreteLogTables = decStmt := by
   funext σ rd
   unfold decStmtD decStmtAt decStmt

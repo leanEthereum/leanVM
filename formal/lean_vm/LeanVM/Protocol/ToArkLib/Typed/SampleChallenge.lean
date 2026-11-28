@@ -30,9 +30,9 @@ below error one from a statement with no witness that every challenge carries in
 
 namespace LeanVM.Protocol.Typed
 
-open Interaction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
-open OracleComp OracleSpec
-open scoped NNReal ENNReal
+openInteraction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
+openOracleComp OracleSpec
+open scopedNNReal ENNReal
 
 @[expose] public section
 
@@ -51,9 +51,6 @@ abbrev drawErrors (C : Type) (e : ℝ≥0) : Errors (drawTree C) (drawRoles C) :
 /-- The slot of one uniform challenge. -/
 abbrev drawSlot (C : Type) [SampleableType C] : Slot :=
   ⟨drawTree C, drawRoles C, ⟨PUnit.unit, fun _ ↦ ⟨⟩⟩, ($ᵗ C, fun _ ↦ PUnit.unit)⟩
-
-/-- The execution path of one challenge. -/
-abbrev drawPath {C : Type} (c : C) : (drawTree C).ExecutionPath := ⟨c, PUnit.unit⟩
 
 variable {ι : Type} (O : ι → Type) {StmtIn StmtOut W : Type} (C : Type) [SampleableType C]
   (check : StmtIn → Bool) (f : StmtIn → C → StmtOut)

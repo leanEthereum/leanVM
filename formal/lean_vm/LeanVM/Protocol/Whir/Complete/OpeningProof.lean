@@ -6,8 +6,9 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Complete.Levels
-public import LeanVM.Protocol.Verifier.Phases
+import LeanVM.Protocol.Whir.Complete.Levels
+import LeanVM.Protocol.Verifier.Phases
+public import LeanVM.Protocol.Whir.Complete.Opening
 
 /-!
 # Completeness of the stacked opening
@@ -24,7 +25,7 @@ the invariant at level `0`: the claims' batched value is the pairing of the basi
 
 namespace LeanVM.Protocol.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
   LeanVM.Protocol.Whir LeanVM.Protocol.EndToEnd LeanVM.Prover LeanVM.Prover.Enc Finset
 
 @[expose] public section

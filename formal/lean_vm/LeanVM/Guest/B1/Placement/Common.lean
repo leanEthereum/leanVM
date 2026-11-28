@@ -8,13 +8,14 @@ module
 
 public import LeanVM.Guest.B1.Placement.Kappas
 public import LeanVM.Core.Value.Pigeonhole
+public import Statement.LeanDa
 
 /-!
 # Range checks, exponents and stack offsets
 
 Ported from the BLAKE2s-era `B1/Tables/Common` (branch `mumbai`), prefixed `tb`:
 
-* `tb_rc_sound'`, `tb_rc_complete`, `tbRcAux`: `assert log(x) < K` on a memory image of `2^μ`
+* `tb_rc_sound'`: `assert log(x) < K` on a memory image of `2^μ`
   words, `μ ≤ 32` (`rangeCheck_iff`), with a choice of the gadget's auxiliary words for an honest
   valuation.
 * `tb_gen_pow_eq_mul`: products of small g-powers are g-powers of the sums.
@@ -27,8 +28,10 @@ Ported from the BLAKE2s-era `B1/Tables/Common` (branch `mumbai`), prefixed `tb`:
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+openLeanVM.Core
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -54,19 +57,10 @@ theorem tb_rc_sound' {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {K : ℕ
     (by simp only [Set.mem_Iio]; omega) (ofK_injective h2).symm
   exact ⟨i, by omega, by rw [ex, gen_pow_eq_ofK]⟩
 
-/-- The auxiliary words of a passing range check, chosen. -/
-noncomputable def tbRcAux {μ : ℕ} (Lm : MemoryImage μ) (x : E) (K : ℕ) : E × E × E :=
-  open Classical in
-  if h : ∃ y t1 t2 : E, LoadHolds Lm.read x 0 t1 ∧ ofK (Parameters.addressOfIndex (K - 1)) = x * y ∧
-      LoadHolds Lm.read y 0 t2 then
-    (Classical.choose h, Classical.choose (Classical.choose_spec h),
-      Classical.choose (Classical.choose_spec (Classical.choose_spec h)))
-  else (0, 0, 0)
-
 /-- A run of mapped words, entry by entry. -/
 theorem tbReadsAt_map_iff {rd : Reader} {p : E} {l : List ℕ} {f : ℕ → E} :
-    TbReadsAt rd p (l.map f) ↔ ∀ c < l.length, LoadHolds rd p c (f (l.getD c 0)) := by
-  unfold TbReadsAt
+    ReadsAt rd p (l.map f) ↔ ∀ c < l.length, LoadHolds rd p c (f (l.getD c 0)) := by
+  unfold ReadsAt
   constructor
   · intro h c hc
     have := h c (by simpa using hc)
@@ -160,7 +154,7 @@ theorem tb_stackOffsets_length (sizes : List ℕ) : (stackOffsets sizes).1.lengt
 
 /-- `g^33`, as the data writes it: the range check below `SIZE_BITS = 34`. -/
 theorem word_g33 : word 8589934592 0 = ofK (Parameters.addressOfIndex 33) := by
-  rw [tb_word_eOfNat]
+  rw [word_eOfNat]
   show ofK (K.ofBits 8589934592) = ofK (Parameters.addressOfIndex 33)
   rw [show K.ofBits 8589934592 = Parameters.addressOfIndex 33 by decide +kernel]
 

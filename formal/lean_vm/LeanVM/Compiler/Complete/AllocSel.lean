@@ -17,7 +17,7 @@ A fused `match` of calls (`PStmt.dispatch`) shares one frame among its callees. 
 instruction carries `LHint.allocFrameSel nfp x callees` (`emitDispatch_hints`), `x` the cell of
 the selector, the one the jump table read `slot x` reads; assembly resolves it to
 `RHint.allocSel nfp x sizes` with `sizes` the callees' frames in the layout
-(`resolveHint_allocFrameSel`). Both provers' executors (`RHint::AllocSel`, `cpu/execute.rs`) read
+(`resolveHint_allocFrameSel`). Both provers' executors (`RHint::AllocArm`, `cpu/execute.rs`) read
 the selector's word, find its exponent `j` (a discrete logarithm bounded below the order of `g`)
 and reserve `sizes[j]` cells (`RHint.selSize?`).
 
@@ -36,7 +36,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
-/-- **The executors' meaning of a selected allocation** (`RHint::AllocSel`): at the selector word
+/-- **The executors' meaning of a selected allocation** (`RHint::AllocArm`): at the selector word
 `g^j`, `allocSel` reserves `sizes[j]` cells, and a `j` past its list is a fault; no other hint
 reserves by a selector. -/
 def RHint.selSize? (j : ℕ) : RHint → Option ℕ

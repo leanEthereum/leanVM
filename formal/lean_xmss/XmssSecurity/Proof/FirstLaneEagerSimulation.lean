@@ -1,11 +1,23 @@
 module
 
 public import XmssSecurity.Proof.FirstLaneOracleSimulation
-public import XmssSecurity.Proof.EncodingOracleSimulation
 public import XmssSecurity.Proof.RevealProbeOracleSimulation
 public import XmssSecurity.Proof.CappedEncodingMonitor
+public import XmssSecurity.Proof.EncodingActionTrace
 
 @[expose] public section
+
+/-!
+# The first-lane oracle, simulated eagerly
+
+`eagerTraceImpl` answers the first-lane oracle `World` with fresh uniform hash outputs for encoding
+queries and signing attempts and with a presampled table for reveals, and logs each encoding and
+chain action as an `ActionTrace`. A trace's hazards are its encoding queries and probes
+(`hazardCount`), at most a computation's bound on `IsHazardQuery`
+(`simulate_eagerTrace_support_hazardCount_le`). `eagerExperiment` samples the table and runs the
+simulation; it hits (`ExperimentHit`, `CombinedHit`) when the capped encoding monitor hits on the
+trace's encoding actions or the reveal-probe monitor on its chain actions.
+-/
 
 open OracleComp OracleSpec
 
@@ -96,7 +108,7 @@ noncomputable def eagerTraceImpl (table : Index → Digest) :
   (eagerImpl table).withTraceAppend traceFragment
 
 omit [Fintype Index] [DecidableEq Index] in
-theorem simulate_eagerTrace_liftProbComp
+theorem simulate_eagerTrace_liftProbComp {α : Type _}
     (table : Index → Digest) (computation : ProbComp α) :
     (simulateQ (eagerTraceImpl table)
       (liftProbComp (Index := Index) computation)).run =
@@ -113,7 +125,7 @@ theorem simulate_eagerTrace_liftProbComp
     (Log := ActionTrace Index) (QueryImpl.id' unifSpec) computation
 
 omit [Fintype Index] [DecidableEq Index] in
-theorem simulate_eagerTrace_support_hazardCount_le
+theorem simulate_eagerTrace_support_hazardCount_le {α : Type _}
     (table : Index → Digest) (computation : OracleComp (World Index) α)
     (fuel : Nat)
     (hbound : computation.IsQueryBoundP IsHazardQuery fuel)
@@ -189,14 +201,14 @@ def CombinedHit
     RevealProbeOracleSimulation.runObserved table
       AdaptiveRevealMonitor.State.empty trace.chainActions = true
 
-noncomputable def eagerExperiment
+noncomputable def eagerExperiment {α : Type _}
     (computation : OracleComp (World Index) α) :
     ProbComp ((Index → Digest) × (α × ActionTrace Index)) := do
   let table ← RevealProbeOracleSimulation.eagerTableSample
   let result ← (simulateQ (eagerTraceImpl table) computation).run
   pure (table, result)
 
-def ExperimentHit
+def ExperimentHit {α : Type _}
     (result : (Index → Digest) × (α × ActionTrace Index)) : Prop :=
   CombinedHit result.1 result.2.2
 

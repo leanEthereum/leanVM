@@ -10,11 +10,12 @@ module
 public import LeanVM.Guest.B1.Gkr.InterfaceP
 public import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Guest.B1.Sumcheck.MeaningP
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # The GKR walk on the carried sponge
 
-* `gkrRun` (B1-a's, `B1/Sumcheck/Meaning`): equality-mode rounds of four coefficients each, the
+* `gkrRun` (`B1/Sumcheck/Meaning`): equality-mode rounds of four coefficients each, the
   derived `c0 = claim + e·Σ c`, a squeeze per round; `gkr_sumcheck_run`: it is `sumcheck _ 5`
   over the eq factors, as a run.
 * `gkrStep_run`: one step of `step ≤ 2` levels (`gkrStep`), from its combiner, rounds, children
@@ -28,8 +29,8 @@ public import LeanVM.Guest.B1.Sumcheck.MeaningP
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

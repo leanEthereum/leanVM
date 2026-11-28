@@ -74,7 +74,8 @@ hold the jump table. -/
 structure B2HypsG (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E)) (cert : String → V → ℕ) : Prop where
   run : ∀ j, 1 ≤ j → j < nFns → CplRunG FH j
   frame : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
-    HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ I ∈ honestInsts coreProgram fs H hdr T,
+    HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
+      Covers coreProgram fs H C hdr T L → ∀ I ∈ honestInsts coreProgram fs H hdr T,
       ∀ f σ bufs kids, I.t = .node f σ bufs kids → ∀ j, idxOf f = some j → ∀ es vs,
         walk σ (coreOf j).body = .ret es vs →
           FH (honest coreProgram fs H C hdr T) j I.fp σ es vs I.kidFps I.hdr
@@ -277,11 +278,9 @@ include h hname hH
 /-- **Every instance that runs runs**, by induction on the words its subtree allocates. -/
 theorem inst_runs : ∀ n, ∀ I ∈ honestInsts coreProgram fs H hdr T, I.t.total fs < n →
     (I.t.name = "main" → I.fp = 0) → ∀ args rets,
-      I.t.Valid coreProgram (honest coreProgram fs H C hdr T).read args rets →
-        InstRuns (honest coreProgram fs H C hdr T) I args rets
+      I.t.Valid coreProgram L.read args rets → InstRuns L I args rets
   | 0, _, _, hn, _, _, _, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, I, hI, hn, hm, args, rets, hv => by
-    set L := honest coreProgram fs H C hdr T with hL
     rcases hti : I.t with ⟨f, σ, bufs, kids⟩ | ⟨f, σ⟩
     · rw [hti] at hv
       obtain ⟨fn, hf, hpar, es, vs, hw, hrets, hev, hk⟩ := hv
@@ -289,7 +288,7 @@ theorem inst_runs : ∀ n, ∀ I ∈ honestInsts coreProgram fs H hdr T, I.t.tot
       obtain ⟨i, rfl, hi, hn', hfind, hcore, -, h1, hlt⟩ := fn_of_idx hj
       obtain rfl : fn = coreProgram[i] := Option.some.inj (hf.symm.trans hfind)
       have hw' : walk σ (coreOf (i + 1)).body = .ret es vs := by rw [hcore]; exact hw
-      have hF := h.frame hdr rd T hname hH I hI f σ bufs kids hti (i + 1) hj es vs hw'
+      have hF := h.frame hdr rd T hname hH L hL I hI f σ bufs kids hti (i + 1) hj es vs hw'
       have hkv := kidsValid_get hk
       have hkids : I.t.kids = kids := by rw [hti]; rfl
       have hex : ∀ i' : ℕ, ∃ ci : Opcode → ℕ, (∀ (c : Memory.Call) (kfp : ℕ), (calls es)[i']? = some c →
@@ -383,9 +382,9 @@ theorem main_runC (h : B2HypsG FH H C cert) {hdr : E × E} {rd : Reader} {T : Me
     ∃ c : Opcode → ℕ, RunC guestProgram (honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩
       (Registers.final guestProgram) c ∧ ∀ op, c op ≤ weightV (fun f σ ↦ pathCountN f σ op) T := by
   obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := coreProgram) (fs := fs) (H := H) (hdr := hdr) (T := T)
-  have hv : I.t.Valid coreProgram (honest coreProgram fs H C hdr T).read [] [] := by
-    rw [hIt]; exact hH.toHonest.valid_image
-  obtain ⟨r, c, hr, hrun, hle, -⟩ := inst_runs h hname hH _ I hI (Nat.lt_succ_self _) (fun _ => hfp) [] [] hv
+  have hv : I.t.Valid coreProgram L.read [] [] := by
+    rw [hIt]; exact hL.valid hH.toHonest
+  obtain ⟨r, c, hr, hrun, hle, -⟩ := inst_runs h hname hH hL _ I hI (Nat.lt_succ_self _) (fun _ => hfp) [] [] hv
   rw [hIt] at hr hrun hle
   rw [hname] at hr hrun
   simp only [↓reduceIte] at hr
@@ -419,6 +418,21 @@ theorem b2_countG (h : B2HypsG FH H C cert) : ∀ hdr (rd : Reader) (T : Memory.
   have := hle op
   unfold cnt
   omega
+
+/-- **B2**: on the honest memory, `main` runs from its entry to the final registers (`End`'s
+`b2`). -/
+theorem b2_complete (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
+    HonestAt coreProgram fs H C hdr T cert rd [] [] →
+      Reach guestProgram (honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram) :=
+  fun hdr rd T hname hH => b2_completeL h hdr rd T hname hH _ hH.toHonest.covers
+
+/-- **B2, counted**: a halting run on the honest memory executes at most `cnt T op` instructions
+of each opcode (`End`'s `count`). -/
+theorem b2_count (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
+    HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
+      run guestProgram (honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
+        ∀ op, (⟨_, honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op :=
+  fun hdr rd T hname hH => b2_countL h hdr rd T hname hH _ hH.toHonest.covers
 
 end
 end LeanVM.Guest.Compiled.Cpl

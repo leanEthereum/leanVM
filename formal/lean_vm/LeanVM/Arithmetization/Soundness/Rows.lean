@@ -11,8 +11,8 @@ module
 public import LeanVM.Arithmetization.Completeness.Bus
 public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 
 @[expose] public section
 
@@ -72,7 +72,7 @@ reduction-blind one (`executeWithB_free_of_executeWith`).
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+openLeanVM.Parameters LeanVM.Semantics
 open Air.Flat (Component)
 
 /-- The row operations of an opcode table: its circuit's, at the row variable. -/

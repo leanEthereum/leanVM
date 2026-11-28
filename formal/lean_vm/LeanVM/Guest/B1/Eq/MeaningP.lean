@@ -15,8 +15,8 @@ public import LeanVM.Guest.B1.Common.Basic
 For each function of the guest (`LeanVM/Guest/Program/`, G below) its meaning
 on its argument and return words, and `…_Spec`, the statement that its core IR relation is that
 meaning (proved as `…_holds`). The inline helpers `eqtree`, `eqtree_frame`
- have no core function of their own; their expansions are templates of
-`B1/Eq/Templates.lean`.
+ have no core function of their own; their expansions are templates (`eqtreeT` in
+`B1/Eq/EqTree.lean`, `eqfT` in `B1/KeccakGkr/EqFrame.lean`).
 
 | function | meaning |
 | --- | --- |
@@ -32,8 +32,8 @@ With `b1_k = 1 + b_k`, `a_k + b1_k` is the factor `1 + a_k + b_k` of `eqEval`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -142,26 +142,21 @@ def rs_eq_rows_SpecP (P : Program) : Prop :=
     P.Rel rd (rsEqRowsNames.getD n "") args rets ↔ MeaningRsEqRows n rd args rets
 
 /-- **`rs_eq_run(z_vals, point1, count_g)`**:
-`count_g = g^count`, `count < 64`; the words `zs`, `ps` at `z_vals`, `point1` below `count`; it
-allocates a chain whose row `0` (64 words) is ones and whose row `h` (64 words from
-`chain·g^(64·h)`), `1 ≤ h ≤ ⌈count/8⌉`, is the products over the first `min(8h, count)`
-coordinates (`RS_CHUNK = 8` coordinates a row, the last row the remainder's); it returns the last
-row, `chain·g^(64·⌈count/8⌉)`. -/
+`count_g = g^count`, `count < 64`; the words `zs`, `ps` at `z_vals`, `point1` below `count`; its own
+chain, a `HeapBuf` `chain` whose row `0` (64 words) is ones, and whose row `h` (64 words from
+`chain·g^(64·h)`), `1 ≤ h ≤ ⌈count/8⌉`, is the products over the first `min(8h, count)` coordinates
+(`RS_CHUNK = 8` coordinates a row, the last row the remainder's); it returns the last row,
+`chain·g^(64·⌈count/8⌉)`. -/
 def MeaningRsEqRun (rd : Reader) : List E → List E → Prop
   | [z, p1, cg], rets =>
-      ∃ count < 64, cg = gen ^ count ∧ ∃ zs ps : List E, zs.length = count ∧
-        ps.length = count ∧ ReadsAt rd z zs ∧ ReadsAt rd p1 ps ∧ ∃ chain : E,
-        ReadsAt rd chain (List.replicate 64 1) ∧
+      ∃ count < 64, cg = gen ^ count ∧ ∃ chain : E, ∃ zs ps : List E, zs.length = count ∧
+        ps.length = count ∧ ReadsAt rd z zs ∧ ReadsAt rd p1 ps ∧
+        (∀ k < 64, LoadHolds rd chain k 1) ∧
         (∀ h, 1 ≤ h → h ≤ (count + 7) / 8 → ∀ k < 64,
           LoadHolds rd chain (64 * h + k)
             (ringRow 1 (zs.take (min (8 * h) count)) (ps.take (min (8 * h) count)) k)) ∧
         rets = [chain * gen ^ (64 * ((count + 7) / 8))]
   | _, _ => False
-
-/-- `rs_eq_run`'s core IR is its meaning. -/
-def rs_eq_run_SpecP (P : Program) : Prop :=
-  ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd "rs_eq_run" args rets ↔ MeaningRsEqRun rd args rets
 
 /-! ## `fold_final_msg` (TRIAGE #29) -/
 

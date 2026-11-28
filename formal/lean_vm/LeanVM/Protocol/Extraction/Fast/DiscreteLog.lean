@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Parameters.PohligHellman
-public import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Generator
 public import LeanVM.Protocol.Extraction.Fast.Address
 import all LeanVM.Protocol.Extraction.Fast.Address
 
@@ -45,7 +45,7 @@ no `Nat.find`, no classical choice.
 
 namespace LeanVM.Extraction.Fast
 
-open LeanVM.Parameters
+openLeanVM.Parameters
 
 public section
 

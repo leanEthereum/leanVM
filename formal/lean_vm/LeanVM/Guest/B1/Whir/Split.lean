@@ -13,8 +13,8 @@ public import LeanVM.Protocol.Compile.Prog
 /-!
 # `verifyWhir`, split at its terminal
 
-`open_stacked` (`LeanVM/Guest/Program/`, G below) runs
-`verifyWhir` (`Statement/LeanVmVerifier.lean`; `crates/verifier/src/whir.rs`) up to its
+`open_stacked` (`guests/lean_ethereum.py`, G below) runs
+`verifyWhir` (`Statement/Verifier/Whir.lean`; `crates/verifier/src/whir.rs`) up to its
 last `require`, the terminal's check, which `check_opening_terminal` makes.
 
 * `WhirEnd`, `whirLevelsOpen`, `whirOpen`: `whirLevels` and `verifyWhir` without the final
@@ -32,7 +32,7 @@ Only the Statement is imported, so the split builds apart from the guest's proof
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

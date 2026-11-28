@@ -18,7 +18,7 @@ proved on the restriction of a memory to the regions a function's honest words l
 relation loading from those regions (`relIn_of_rel_supp`). A pure function's valid tree reads what
 its memory holds (`eqns_read_pure`), so its relation on such a reader is placed anywhere, of one
 size, on every memory extending it (`relAtIn_uniform_of_supp`). Also the `filterMap`s of events
-over appends (`calls_append`, `allocs_append`, ...) and `mem_calls_taken`.
+over appends (`calls_append`, `allocs_append`, ...).
 -/
 
 namespace LeanVM.Core.Memory
@@ -170,8 +170,8 @@ theorem relAtIn_uniform_of_supp (fs : String → ℕ) (cert : String → V → �
   obtain ⟨t, hn, hv, hb⟩ := Program.Rel.tree hP h
   refine ⟨t.total fs, fun fp rd hext => ?_⟩
   have hv' := hv.transfer t fun q hq => hext _ _ (eqns_read_pure hS t hv (hn ▸ hg) q hq)
-  exact ⟨t, hn, hv', hb, placed_of_pure hS t hv hb (hn ▸ hg) fp, rfl,
-    loadsIn_of_loadsR t R fp (loadsR_of_supp hR t hv), fun _ h => h.elim⟩
+  exact ⟨t, hn, hv', hb, placed_of_pure hS t hv hb (hn ▸ hg) _, rfl,
+    loadsIn_of_loadsR t R _ (loadsR_of_supp hR t hv), fun _ h => h.elim⟩
 
 end Uniform
 

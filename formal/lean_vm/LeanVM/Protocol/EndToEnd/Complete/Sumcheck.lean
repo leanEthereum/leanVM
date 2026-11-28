@@ -9,8 +9,8 @@
 module
 
 public import LeanVM.Protocol.Whir.Complete.Script
-public import LeanVM.Protocol.Whir.Complete.Tables
-public import LeanVM.Protocol.Verifier
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Verifier
 public import Mathlib.Algebra.Polynomial.Degree.Operations
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 import Mathlib.Algebra.Polynomial.BigOperators
@@ -46,8 +46,8 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.Whir.Complete Polynomial
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Protocol.Whir.Complete Polynomial
 
 @[expose] public section
 

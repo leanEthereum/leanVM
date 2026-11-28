@@ -20,7 +20,7 @@ expression, so the code and the price of the whole are what the rule's conclusio
 
 namespace LeanVM.Cost
 
-open LeanVM.Parameters
+openLeanVM.Parameters
 open LeanVM.Protocol.Verifier (carryless)
 
 @[expose] public section
@@ -119,7 +119,7 @@ theorem uint64_shiftLeft_eq (a b : UInt64) :
 
 /-- The price of function `f`'s run on `vs`, if it has one; `0` otherwise. -/
 noncomputable def machineCost (P : MachineProgram) (f : ℕ) (vs : List MachineValue) : ℕ :=
-  open Classical in
+  openClassical in
   if h : ∃ r : MachineValue × ℕ, ∃ n, evaluateFunctionBody P n f vs = some r then (Classical.choose h).2 else 0
 
 theorem RunsBody.unique {P : MachineProgram} {f : ℕ} {vs : List MachineValue} {v v' : MachineValue} {c c' : ℕ}
@@ -193,8 +193,6 @@ variable {α β : Type} [MachineEncoding α] [MachineEncoding β]
 theorem enc_bool (b : Bool) : encodeValue b = MachineValue.ofBool b := rfl
 
 end MachineEncoding
-
-/-! ## Rules -/
 
 /-! ## Dependent functions of `Fin 3`
 
@@ -1288,8 +1286,6 @@ theorem eMul (x y : E) : x * y =
 
 theorem eZero : (0 : E) = E.ofLimbs 0 0 := by
   apply E.ext; intro i; fin_cases i <;> simp [limb_zero]
-
-theorem eOfK (a : K) : ofK a = E.ofLimbs a 0 := ofK_eq_ofLimbs a
 
 /-- `1` of `E`: the limbs `1, 0` (as `E`'s encoding reads it; the generic constructor path does
 not). -/

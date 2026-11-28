@@ -5,11 +5,24 @@ public import XmssSecurity.Proof.RunObservedAppend
 
 @[expose] public section
 
+/-!
+# Capping the first lane's hazards
+
+`enforceHazardBound fuel` runs a first-lane computation with its hazards capped at `fuel`: past the
+budget an encoding query is answered by a locally sampled uniform output instead of an oracle query,
+and a probe is dropped. The capped computation makes at most `fuel` hazard queries
+(`enforceHazardBound_isHazardQueryBoundP`), and its eager simulation is the original one with its
+trace cut by `enforceHazardTrace` (`simulate_eagerTrace_enforceHazardBound`,
+`eagerExperiment_enforceHazardBound_eq_map`), which keeps a trace within budget unchanged
+(`enforceHazardTrace_eq_self_of_count_le`). A combined hit on a prefix persists in every extension
+(`CombinedHit.append_of_prefix`, `CombinedHit.enforce_append_of_prefix`).
+-/
+
 open OracleComp OracleSpec
 
 namespace QueryImpl
 
-theorem simulateQ_stateHandler_trace
+theorem simulateQ_stateHandler_trace {α : Type _}
     {ι : Type} {spec : OracleSpec ι}
     {Log State : Type}
     [EmptyCollection Log] [Append Log] [LawfulAppend Log]
@@ -90,13 +103,13 @@ noncomputable def hazardEnforcementImpl :
         let value ← revealQuery index
         pure (value, fuel)
 
-noncomputable def enforceHazardBound
+noncomputable def enforceHazardBound {α : Type _}
     (fuel : Nat) (computation : OracleComp (World Index) α) :
     OracleComp (World Index) α :=
   Prod.fst <$> (simulateQ hazardEnforcementImpl computation).run fuel
 
 omit [Fintype Index] [DecidableEq Index] in
-theorem liftProbComp_isHazardQueryBoundP (computation : ProbComp α) :
+theorem liftProbComp_isHazardQueryBoundP {α : Type _} (computation : ProbComp α) :
     (liftProbComp (Index := Index) computation).IsQueryBoundP
       IsHazardQuery 0 := by
   unfold liftProbComp
@@ -113,7 +126,7 @@ theorem liftProbComp_isHazardQueryBoundP (computation : ProbComp α) :
     simp [IsHazardQuery]
 
 omit [Fintype Index] [DecidableEq Index] in
-theorem simulate_hazardEnforcementImpl_run_isHazardQueryBoundP
+theorem simulate_hazardEnforcementImpl_run_isHazardQueryBoundP {α : Type _}
     (computation : OracleComp (World Index) α) (fuel : Nat) :
     (simulateQ hazardEnforcementImpl computation).run fuel |>.IsQueryBoundP
       IsHazardQuery fuel := by
@@ -186,7 +199,7 @@ theorem simulate_hazardEnforcementImpl_run_isHazardQueryBoundP
             simpa [IsHazardQuery] using ih value fuel
 
 omit [Fintype Index] [DecidableEq Index] in
-theorem enforceHazardBound_isHazardQueryBoundP
+theorem enforceHazardBound_isHazardQueryBoundP {α : Type _}
     (fuel : Nat) (computation : OracleComp (World Index) α) :
     (enforceHazardBound fuel computation).IsQueryBoundP IsHazardQuery fuel := by
   unfold enforceHazardBound
@@ -367,7 +380,7 @@ theorem simulate_eagerTrace_hazardEnforcementImpl_query
         hazardCount, enforceHazardTrace]
 
 omit [Fintype Index] [DecidableEq Index] in
-theorem simulate_eagerTrace_hazardEnforcementImpl_run
+theorem simulate_eagerTrace_hazardEnforcementImpl_run {α : Type _}
     (table : Index → Digest)
     (computation : OracleComp (World Index) α) (fuel : Nat) :
     (simulateQ (eagerTraceImpl table)
@@ -388,7 +401,7 @@ theorem simulate_eagerTrace_hazardEnforcementImpl_run
   · exact enforceHazardTrace_append
   · exact simulate_eagerTrace_hazardEnforcementImpl_query table
 omit [Fintype Index] [DecidableEq Index] in
-theorem simulate_eagerTrace_enforceHazardBound
+theorem simulate_eagerTrace_enforceHazardBound {α : Type _}
     (table : Index → Digest)
     (computation : OracleComp (World Index) α) (fuel : Nat) :
     (simulateQ (eagerTraceImpl table)
@@ -400,13 +413,13 @@ theorem simulate_eagerTrace_enforceHazardBound
     simulate_eagerTrace_hazardEnforcementImpl_run]
   simp [Functor.map_map, Prod.map]
 
-def enforceEagerResult
+def enforceEagerResult {α : Type _}
     (fuel : Nat)
     (result : (Index → Digest) × (α × ActionTrace Index)) :
     (Index → Digest) × (α × ActionTrace Index) :=
   (result.1, (result.2.1, enforceHazardTrace fuel result.2.2))
 
-theorem eagerExperiment_enforceHazardBound_eq_map
+theorem eagerExperiment_enforceHazardBound_eq_map {α : Type _}
     (computation : OracleComp (World Index) α) (fuel : Nat) :
     eagerExperiment (enforceHazardBound fuel computation) =
       enforceEagerResult fuel <$> eagerExperiment computation := by

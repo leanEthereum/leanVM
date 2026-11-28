@@ -11,7 +11,9 @@ public import LeanVM.Protocol.EndToEnd.Sound.CutRun
 public import LeanVM.Protocol.EndToEnd.Sound.Extractor
 public import LeanVM.Protocol.Compile.Rom.Replay
 public import LeanVM.Protocol.Verifier.Deferred
-public import LeanVM.Protocol.Verifier.Cost
+import LeanVM.Protocol.Verifier.Cost
+public import LeanVM.Protocol.Compile.Cost
+import LeanVM.Protocol.EndToEnd.Sound.Runs
 
 /-!
 # The cut verifier's run
@@ -30,7 +32,7 @@ hold the commitments of the ghost's whole history.
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
   LeanVM.Protocol.KeccakHash
 

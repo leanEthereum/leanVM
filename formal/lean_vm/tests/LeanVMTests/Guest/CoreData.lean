@@ -10,48 +10,54 @@ the data against the expansion (`lake exe test-runs`).
 
 namespace LeanVMTests.Guest.CoreData
 
-open Lean LeanVM.Parameters LeanVM.Guest LeanVM.Core
+openLean LeanVM.Parameters LeanVM.Guest LeanVM.Core
 
 /-! ## Access
 
 By index, by name and against the compiled functions, at the first, a middle and the last
-function, at the two largest (`__loop2`, the raw leanXMSS loop with `verify_lean_xmss` inlined, and
-`sp_wots`) and at `verify_sig_lean_sphincs`, the first function past `sp_wots` (core 21, compiled
-function 22). -/
+function, at the two largest (`__loop2_main`, the raw leanXMSS loop with `verify_lean_xmss` inlined, and
+`sp_wots`) and at `verify_sig_lean_sphincs`, the first function past `sp_wots`; each named by its stable
+name (`idx%`, `fn_idx%`), so another function's change moves none. -/
 
 set_option maxRecDepth 100000
 
 example : coreProgram.length = core_count% := coreProgram_length
 
-example : coreProgram.find? "main" = some Data.core0 :=
-  Program.find?_of_indexOf? (j := 0) (by decide +kernel) rfl
+example : coreProgram.find? "main" = some fn% «main» :=
+  Program.find?_of_indexOf? (j := idx% «main») (by decide +kernel) rfl
 
-example : coreProgram.find? "__loop2" = some Data.core37 :=
-  Program.find?_of_indexOf? (j := 37) (by decide +kernel) rfl
+example : coreProgram.find? "__loop2_main" = some fn% «main_loop2» :=
+  Program.find?_of_indexOf? (j := idx% «main_loop2») (by decide +kernel) rfl
 
-example : coreProgram.find? "sp_wots" = some Data.core20 :=
-  Program.find?_of_indexOf? (j := 20) (by decide +kernel) rfl
+example : coreProgram.find? "sp_wots" = some fn% «sp_wots» :=
+  Program.find?_of_indexOf? (j := idx% «sp_wots») (by decide +kernel) rfl
 
-example : coreProgram.find? "verify_sig_lean_sphincs" = some Data.core21 :=
-  Program.find?_of_indexOf? (j := 21) (by decide +kernel) rfl
+example : coreProgram.find? "verify_sig_lean_sphincs" = some fn% «verify_sig_lean_sphincs» :=
+  Program.find?_of_indexOf? (j := idx% «verify_sig_lean_sphincs») (by decide +kernel) rfl
 
-example : coreProgram.find? "squeeze_point_from__L18" = some Data.core631 :=
-  Program.find?_of_indexOf? (j := 631) (by decide +kernel) rfl
+example : coreProgram.find? "squeeze_point_from__L18" = some fn% «squeeze_point_from__L18» :=
+  Program.find?_of_indexOf? (j := idx% «squeeze_point_from__L18») (by decide +kernel) rfl
 
-example : coreProgram.find? "walk_path__L18_L4" = some Data.core1498 :=
-  Program.find?_of_indexOf? (j := 1498) (by decide +kernel) rfl
+example : coreProgram.find? "level_residual_sum__L18_L8_L4_L78" = some fn% «level_residual_sum__L18_L8_L4_L78» :=
+  Program.find?_of_indexOf? (j := idx% «level_residual_sum__L18_L8_L4_L78») (by decide +kernel) rfl
 
-example : Data.core20.name = Data.f21.name := name_eq_compiled (j := 20) rfl rfl
+example : (fn% «sp_wots»).name = (Data.functions[fn_idx% «sp_wots»]'(by decide +kernel)).name :=
+  name_eq_compiled (j := idx% «sp_wots») rfl (List.getElem?_eq_getElem _)
 
-example : Data.core21.name = Data.f22.name := name_eq_compiled (j := 21) rfl rfl
+example : (fn% «verify_sig_lean_sphincs»).name =
+    (Data.functions[fn_idx% «verify_sig_lean_sphincs»]'(by decide +kernel)).name :=
+  name_eq_compiled (j := idx% «verify_sig_lean_sphincs») rfl (List.getElem?_eq_getElem _)
 
-example : Data.core37.name = Data.f38.name := name_eq_compiled (j := 37) rfl rfl
+example : (fn% «main_loop2»).name = (Data.functions[fn_idx% «main_loop2»]'(by decide +kernel)).name :=
+  name_eq_compiled (j := idx% «main_loop2») rfl (List.getElem?_eq_getElem _)
 
-example : coreProgram.find? "walk_path__L12_L8" = some Data.core1549 :=
-  Program.find?_of_indexOf? (j := 1549) (by decide +kernel) rfl
+example : coreProgram.find? "residual_query_slow__L20_L4_L300" = some fn% «residual_query_slow__L20_L4_L300» :=
+  Program.find?_of_indexOf? (j := idx% «residual_query_slow__L20_L4_L300») (by decide +kernel) rfl
 
-example : Data.core1498.name = Data.f1499.name := name_eq_compiled (j := 1498) rfl rfl
+example : (fn% «level_residual_sum__L18_L8_L4_L78»).name = (Data.functions[fn_idx% «level_residual_sum__L18_L8_L4_L78»]'(by decide +kernel)).name :=
+  name_eq_compiled (j := idx% «level_residual_sum__L18_L8_L4_L78») rfl (List.getElem?_eq_getElem _)
 
-example : Data.core1549.name = Data.f1550.name := name_eq_compiled (j := 1549) rfl rfl
+example : (fn% «residual_query_slow__L20_L4_L300»).name = (Data.functions[fn_idx% «residual_query_slow__L20_L4_L300»]'(by decide +kernel)).name :=
+  name_eq_compiled (j := idx% «residual_query_slow__L20_L4_L300») rfl (List.getElem?_eq_getElem _)
 
 end LeanVMTests.Guest.CoreData

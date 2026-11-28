@@ -10,11 +10,11 @@ module
 
 public import Statement.LeanVm
 public import LeanVM.Protocol.Errors
-public import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.Extraction.Defs
-public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+import LeanVM.Facts.Verifier
+import LeanVM.Protocol.Extraction.Defs
+import Statement.Fast.Keccak
+import FastFields.QuadExt
+import FastFields.FieldWords
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 public import VCVio.EvalDist.ProbabilityNotation
@@ -48,10 +48,10 @@ the adversary's queries, as they stood when the adversary output its proof (`exp
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open OracleComp OracleSpec
-open scoped ENNReal
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+openOracleComp OracleSpec
+open scopedENNReal
 
 @[expose] public section
 

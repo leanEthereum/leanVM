@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Witness
+public import LeanVM.Guest.B1.Whir.Calls
 
 /-!
 # `open_stacked`'s dispatches
@@ -20,7 +20,7 @@ generator runs before the tables are checked.
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+openLeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

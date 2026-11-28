@@ -10,6 +10,9 @@ module
 public import LeanVM.Guest.B1.Whir.Loops
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Bits.QueryWindows
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The squeeze loop
@@ -25,8 +28,8 @@ challenge.
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
+openLeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -47,21 +50,21 @@ def sqLoopA (lv : OsLv) : List Stmt :=
   let pw := osPowSteps 0 (osPowDigits (128 / lv.depth)) 0 33
   let p1 := osMat 3 lv.posOff (33 + osPowLen (128 / lv.depth))
   let p2 := osMat 4 lv.posOff (p1.2.2 + 1)
-  [osMul 6 0 0, osMul 7 6 6, osMul 8 7 0, osMul 9 2 8] ++
-    ((List.range 5).map fun i ↦ osLd (10 + i) 9 i) ++
+  [osMul 6 0 0, osMul 7 6 6, osMul 8 7 0, osMul 9 2 8] ⧺
+    ((List.range 5).map fun i ↦ osLd (10 + i) 9 i) ⧺
     [osCst 15 (word 1 0), osCst 16 (word 0 0), osCst 17 (word 0 0), osCst 18 (word 0 0),
-      osCst 19 (word 0 0), osKeccak [16, 16, 16, 16, 16, 17, 18, 19, 10, 11, 12, 13, 14] 20] ++
-    ((List.range 5).map fun i ↦ osLd (28 + i) 9 (5 + i)) ++
-    pw.1 ++ p1.1 ++ [osMul p1.2.2 p1.2.1 pw.2] ++ p2.1 ++ [osMul p2.2.2 p2.2.1 pw.2] ++
+      osCst 19 (word 0 0), osKeccak [16, 16, 16, 16, 16, 17, 18, 19, 10, 11, 12, 13, 14] 20] ⧺
+    ((List.range 5).map fun i ↦ osLd (28 + i) 9 (5 + i)) ⧺
+    pw.1 ⧺ p1.1 ⧺ [osMul p1.2.2 p1.2.1 pw.2] ⧺ p2.1 ⧺ [osMul p2.2.2 p2.2.1 pw.2] ⧺
     [.call ("decode_query_windows__L" ++ natStr lv.depth ++ "_L" ++ natStr lv.capDepth)
-      [.n 20, .n p1.2.2, .n p2.2.2, .n 5] []]
+      [.n (valf% «level_positions» «_loop0» "nxt[0]"), .n p1.2.2, .n p2.2.2, .n (valf% «level_positions» «_loop0» "tabs")] []]
 
 /-- The value the loop's tail starts at. -/
 def sqLoopE (lv : OsLv) : ℕ :=
   (osMat 4 lv.posOff ((osMat 3 lv.posOff (33 + osPowLen (128 / lv.depth))).2.2 + 1)).2.2 + 1
 
 theorem sqLoopBody_split (lv : OsLv) (name : String) :
-    sqLoopBody lv name = (sqLoopA lv ++ osLoopTailA (sqLoopE lv)) ++
+    sqLoopBody lv name = (sqLoopA lv ++ osLoopTailA (sqLoopE lv)) ⧺
       [.callIf (.n (sqLoopE lv + 2)) name
         (.n (sqLoopE lv + 4) :: (List.range (6 - 1)).map fun i ↦ .n (i + 1)), .ret []] := by
   simp only [sqLoopBody, sqLoopA, sqLoopE, osLoopTail_split, List.append_assoc]
@@ -98,14 +101,14 @@ theorem sqLoop_step (lv : OsLv) (hpw : digitsVal (osPowDigits (128 / lv.depth)) 
     List.nil_append, List.cons_append, Nat.add_zero, and_assoc] at hA
   obtain ⟨m5, m6, m7, m8, l9, l10, l11, l12, l13, c14, c15, c16, c17, c18, hK, s27, s28, s29,
     s30, s31, hpw1, hp1, hmul1, hp2, hmul2, hdc⟩ := hA
-  have hrow : σ (.n 9) = sqz * x ^ 5 := by
+  have hrow : σ (.n (valf% «level_positions» «_loop0» "row")) = sqz * x ^ 5 := by
     rw [m8, m7, m6, m5, h0, h2]; ring
-  set cap := [σ (.n 10), σ (.n 11), σ (.n 12), σ (.n 13), σ (.n 14)]
+  set cap := [σ (.n (valf% «level_positions» «_loop0» "sp[0]")), σ (.n (valf% «level_positions» «_loop0» "sp[1]")), σ (.n (valf% «level_positions» «_loop0» "sp[2]")), σ (.n (valf% «level_positions» «_loop0» "sp[3]")), σ (.n (valf% «level_positions» «_loop0» "sp[4]"))]
   have hout := keccakA_fs (s := (⟨cap, []⟩ : Fs)) hK (by simp) (by
     simp [pendCells, c15, c16, c17, c18, word_zero, cap])
   have e : ∀ c : Fin 13, σ (.n (20 + c.val)) = cellsOfState (⟨cap, []⟩ : Fs).perm false c :=
     fun c ↦ by simpa [osRun] using outs_eq hout c (by simp [osRun])
-  have hw : σ (.n 20) = (⟨cap, []⟩ : Fs).squeeze.1 := by
+  have hw : σ (.n (valf% «level_positions» «_loop0» "nxt[0]")) = (⟨cap, []⟩ : Fs).squeeze.1 := by
     rw [Fs.squeeze, Keccak.challengeOf_cells]; exact e 0
   have hpwv := osPowSteps_val (C := P.Rel rd) (σ := σ) 0 (osPowDigits (128 / lv.depth)) 0 33
     1 (by rw [pow_one]) hpw1
@@ -168,17 +171,6 @@ theorem squeezeN_snoc : ∀ (n : ℕ) (s : Fs), s.squeezeN (n + 1) =
   | n + 1, s => by
     rw [Fs.squeezeN, squeezeN_snoc n s.squeeze.2]
     rfl
-
-theorem squeezeN_getD : ∀ (n : ℕ) (s : Fs) (j : ℕ), j < n →
-    (s.squeezeN n).1.getD j 0 = (s.squeezeN j).2.squeeze.1
-  | 0, _, _, h => absurd h (Nat.not_lt_zero _)
-  | n + 1, s, j, h => by
-    rw [squeezeN_snoc]
-    rcases Nat.lt_or_ge j n with h' | h'
-    · rw [List.getD_append _ _ _ _ (by rw [squeezeN_length]; exact h'), squeezeN_getD n s j h']
-    · obtain rfl : j = n := by omega
-      rw [List.getD_append_right _ _ _ _ (by rw [squeezeN_length]), squeezeN_length, Nat.sub_self]
-      rfl
 
 theorem squeezeN_pend {s : Fs} (hs : s.pend = []) : ∀ n, (s.squeezeN n).2.pend = []
   | 0 => hs

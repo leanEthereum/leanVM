@@ -20,30 +20,39 @@ return words, the Fiat-Shamir sponge as the guest carries it (`Fs`, `B1/Common/S
 
 | function | meaning |
 | --- | --- |
-| `sumcheck_round4` | one plain round of `sumcheck _ 4 [none]` (`sumcheckRoundPoly 4 claim none`, a sample), the sponge in a round record |
-| `gkr_rounds__L{n}` | `n` equality-mode rounds of `sumcheck _ 5` (`sumcheckRoundPoly 5 claim (some e)`), as in `gkrStep 2` |
-| `batch_sumcheck__L23` | `Node.batchRounds`, 23 rounds |
+| `sumcheck_round4` (inlined) | one plain round of `sumcheck _ 4 [none]` (`sumcheckRoundPoly 4 claim none`, a sample), the sponge in a round record |
+| `batch_sumcheck__L23` | `batchRounds`, 23 rounds |
 
 Each round's `fs_grind_squeeze` grinds `ROUND3_GRIND_BITS`, `ROUND5_GRIND_BITS`,
 `ROUND2_GRIND_BITS` bits, all zero as deployed (`grindingBits` of a degree at most `8`): its
-challenge is a plain squeeze (`Fs.grindSqueeze_zero`), and the window table `tabs` each takes is
+challenge is a plain squeeze (`Fs.grindSqueeze`), and the window table `tabs` each takes is
 not read.
 
 A round record (`ROUND_FS = 0`, `ROUND_CURSOR = 5`, `ROUND_CLAIM = 6`, `ROUND_SLOTS = 7`) holds a
-sponge's five capacity cells, a stream cursor and a claim in `ROUND_SLOTS` consecutive words
-(`fs_load`, `fs_store` with stride `1`); the next record is `ROUND_SLOTS` words on.
+sponge's five capacity cells, a stream cursor and a claim in consecutive words (`fs_load`,
+`fs_store` at stride `1`), the next record `7` words on.
 -/
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-- A record's five capacity cells, its fields `stride` words apart from offset `off`. -/
 def CapAt (rd : Reader) (rec : E) (off stride : ℕ) (cap : List E) : Prop :=
   cap.length = 5 ∧ ∀ j (hj : j < cap.length), LoadHolds rd rec (off + j * stride) cap[j]
+
+theorem capAt_mul_gen_pow {rd : Reader} {rec : E} {a off stride : ℕ} {cap : List E} :
+    CapAt rd (rec * gen ^ a) off stride cap ↔ CapAt rd rec (a + off) stride cap := by
+  simp only [CapAt, loadHolds_mul_gen_pow, Nat.add_assoc]
+
+/-- A record holds one capacity at an offset and stride. -/
+theorem capAt_eq {rd : Reader} {rec : E} {off stride : ℕ} {c1 c2 : List E}
+    (h1 : CapAt rd rec off stride c1) (h2 : CapAt rd rec off stride c2) : c1 = c2 :=
+  List.ext_getElem (h1.1.trans h2.1.symm) fun j hj1 hj2 =>
+    loadHolds_unique (h1.2 j hj1) (h2.2 j hj2)
 
 /-! ## `sumcheck_round4` (TRIAGE #30) -/
 
@@ -61,12 +70,11 @@ def MeaningSumcheckRound4 (rd : Reader) : List E → List E → Prop
           s.squeeze.1]
   | _, _ => False
 
-/-- `sumcheck_round4`'s function in `P` is its meaning. -/
-def sumcheck_round4_SpecP (P : Program) : Prop :=
-  ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd "sumcheck_round4" args rets ↔ MeaningSumcheckRound4 rd args rets
+/-! ## GKR rounds (TRIAGE #31)
 
-/-! ## `gkr_rounds` (TRIAGE #31) -/
+`gkr_layer`'s equality-mode rounds of `sumcheck _ 5` (`sumcheckRoundPoly 5 claim (some e)`), as
+in `gkrStep 2`: each `gkr_round`, inlined, so not a function of its own; runs of them between
+round records are `B1/Gkr/Rounds.lean`'s. -/
 
 /-- `MU_CAP + 2`: where the rounds' challenges go in the point buffer. -/
 abbrev gkrChallengeAt : ℕ := 42
@@ -82,54 +90,26 @@ def gkrRun : List (List E) → List E → E → Fs → List E × E × Fs
     (r.1 :: res.1, res.2)
   | _, _, claim, s => ([], claim, s)
 
-/-- **`gkr_rounds(rd, pt, tabs, n)`**: the record at `rd` (consecutive fields) carries a sponge's
-capacity, a cursor and a claim; the `4n` stream words at the cursor are the rounds' coefficients
-`c1 .. c4`, the words `pt[q]`, `q < n`, the previous point's coordinates; the rounds
-(`gkrRun`) store their challenges at `pt[42 + q]`, and the record `rd·g^(7n)`, `n` records on,
-carries the sponge, the cursor `4n` words on and the claim after them. -/
-def MeaningGkrRounds (n : ℕ) (rd : Reader) : List E → List E → Prop
-  | [rec, pt, _], rets =>
-      rets = [0] ∧ ∃ (cap : List E) (cur claim : E) (cs : List (List E)) (es : List E),
-        CapAt rd rec 0 1 cap ∧
-        LoadHolds rd rec 5 cur ∧ LoadHolds rd rec 6 claim ∧
-        cs.length = n ∧ (∀ c ∈ cs, c.length = 4) ∧ ReadsAt rd cur cs.flatten ∧
-        es.length = n ∧ ReadsAt rd pt es ∧
-        let res := gkrRun cs es claim ⟨cap, []⟩
-        ReadsAt rd (pt * gen ^ gkrChallengeAt) res.1 ∧
-        CapAt rd rec (7 * n) 1 res.2.2.cap ∧
-        LoadHolds rd rec (7 * n + 5) (cur * gen ^ (4 * n)) ∧
-        LoadHolds rd rec (7 * n + 6) res.2.1
-  | _, _ => False
-
-/-- `gkr_rounds__L0` (`if const(n != 0)` false): it returns `0` and does nothing else. -/
-def MeaningGkrRounds0 : List E → List E → Prop
-  | [_, _, _], rets => rets = [0]
-  | _, _ => False
-
-/-- The rounds' counts with a specialization of their own, `gkr_rounds__L{n}` (the
-odd round, and `2 r`, `r < 4`, after the loop's eight-round steps). -/
-def gkrRoundsCounts : List ℕ := [1, 2, 4, 6]
-
-/-- `gkr_rounds__L{n}`. -/
-def gkrRoundsName : ℕ → String
-  | 0 => "gkr_rounds__L0"
-  | 1 => "gkr_rounds__L1"
-  | 2 => "gkr_rounds__L2"
-  | 4 => "gkr_rounds__L4"
-  | 6 => "gkr_rounds__L6"
-  | _ => ""
-
-/-- `gkr_rounds__L{n}`'s function in `P` is its meaning, at `n ∈ {1, 2, 4, 6}`, and
-`gkr_rounds__L0`'s returns `0`. -/
-def gkr_rounds_SpecP (P : Program) : Prop :=
-  (∀ n ∈ gkrRoundsCounts, ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd (gkrRoundsName n) args rets ↔ MeaningGkrRounds n rd args rets) ∧
-  ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd "gkr_rounds__L0" args rets ↔ MeaningGkrRounds0 args rets
+/-- **`n` GKR rounds between records**: the record at `rec` carries a sponge's capacity and a
+claim; the `4n` stream words at the cursor `cur` are the rounds' coefficients `c1 .. c4`, the words
+`pt[q]`, `q < n`, the previous point's coordinates; the rounds (`gkrRun`) store their challenges at
+`pt[42 + q]` (and a zero at `pt[42 + n]` when `n` is odd), and the next record `rec·g^7` carries
+the sponge, the cursor `4n` words on and the claim after them. -/
+def GkrRoundsOut (n : ℕ) (rd : Reader) (rec pt cur : E) : Prop :=
+  ∃ (cap : List E) (claim : E) (cs : List (List E)) (es : List E),
+    CapAt rd rec 0 1 cap ∧ LoadHolds rd rec 6 claim ∧
+    cs.length = n ∧ (∀ c ∈ cs, c.length = 4) ∧ ReadsAt rd cur cs.flatten ∧
+    es.length = n ∧ ReadsAt rd pt es ∧
+    let res := gkrRun cs es claim ⟨cap, []⟩
+    ReadsAt rd (pt * gen ^ gkrChallengeAt) res.1 ∧
+    (n % 2 = 1 → LoadHolds rd pt (gkrChallengeAt + n) 0) ∧
+    CapAt rd rec 7 1 res.2.2.cap ∧
+    LoadHolds rd rec 12 (cur * gen ^ (4 * n)) ∧
+    LoadHolds rd rec 13 res.2.1
 
 /-! ## `batch_sumcheck` (TRIAGE #32) -/
 
-/-- `Node.batchRounds` on the carried sponge: per round `g(1)`, `g(∞)` absorbed, the challenge
+/-- `batchRounds` on the carried sponge: per round `g(1)`, `g(∞)` absorbed, the challenge
 squeezed, the degree-2 round folded. The challenges, the final claim, the final sponge. -/
 def bsRun : List (E × E) → E → Fs → (List E × E) × Fs
   | [], claim, s => (([], claim), s)
@@ -141,7 +121,7 @@ def bsRun : List (E × E) → E → Fs → (List E × E) × Fs
 
 /-- **`batch_sumcheck(fs0..fs4, msgs, running, point, tabs, n)`**: from the carried capacity
 (nothing waiting), the `n` rounds' words at `msgs` (`g(1)`, `g(∞)` per round) are
-`Node.batchRounds running rounds` (`bsRun`), its challenges stored at `point`; the function
+`batchRounds running rounds` (`bsRun`), its challenges stored at `point`; the function
 returns the final sponge's capacity and the final claim. -/
 def MeaningBatchSumcheck (n : ℕ) (rd : Reader) : List E → List E → Prop
   | [f0, f1, f2, f3, f4, msgs, running, point, _], rets =>

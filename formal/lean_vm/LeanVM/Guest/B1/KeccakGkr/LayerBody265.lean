@@ -7,15 +7,16 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
+import LeanVM.Compiler.KernelLit
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Core LeanVM.Guest.B1
+openLeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 
-theorem layer_body265 : (fn% «keccak_layer__L0»).body = layerT 0 :=
-  stmtsEqb_sound (by decide +kernel)
+openLeanVM.Compiler.KernelLit in
+kernel_rfl layer_body265 : (fn% «keccak_layer__L0»).body = layerT 0
 
 end
 end LeanVM.Guest.B1.VerifySub

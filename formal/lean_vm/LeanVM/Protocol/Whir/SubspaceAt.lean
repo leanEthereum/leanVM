@@ -6,7 +6,7 @@
 
 module
 
-public import Statement.LeanVmVerifier
+public import Statement.Verifier.Lib
 public import LeanVM.Protocol.Whir.Subspace
 
 /-!
@@ -23,7 +23,7 @@ public import LeanVM.Protocol.Whir.Subspace
 
 namespace LeanVM.Protocol.Whir
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 

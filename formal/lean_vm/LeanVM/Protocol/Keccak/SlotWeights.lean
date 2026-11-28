@@ -7,7 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.Keccak.Candidate
+import LeanVM.Protocol.Keccak.Candidate
+public import LeanVM.Protocol.Keccak.Multilinear
 
 /-!
 # The slot weights
@@ -24,7 +25,7 @@ slot's row by `eq_kernel(slot)`.
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile Finset
+openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile Finset
 
 @[expose] public section
 

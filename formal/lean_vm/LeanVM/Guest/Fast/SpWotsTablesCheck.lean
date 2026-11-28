@@ -3,6 +3,7 @@ module
 public import LeanVM.Guest.Fast.SpWotsStarts
 public import LeanVM.Guest.Fast.SpWotsTables
 public import LeanVM.Guest.Fast.Numbers
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `sp_wots`' chain starts are the literal tables', by evaluation

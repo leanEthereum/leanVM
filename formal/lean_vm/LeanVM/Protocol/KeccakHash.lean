@@ -7,10 +7,10 @@
 module
 
 public import LeanVM.Semantics.Lemmas
-public import LeanVM.Protocol.KeccakAbsorb
+import LeanVM.Protocol.KeccakAbsorb
 public import Statement.Field
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+import FastFields.QuadExt
+import FastFields.FieldWords
 
 /-!
 # Lemmas about the digest encoding
@@ -24,7 +24,7 @@ injectivity of the byte encodings.
 
 namespace LeanVM.Protocol
 
-open LeanVM.Parameters LeanVM.Semantics
+openLeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

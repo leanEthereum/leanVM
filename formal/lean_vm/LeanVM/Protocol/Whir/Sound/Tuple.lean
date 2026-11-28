@@ -10,8 +10,10 @@ module
 
 public import LeanVM.Protocol.Whir.Sound.Sumcheck
 public import LeanVM.Protocol.Whir.NovelBasis
-public import LeanVM.Protocol.ToArkLib.Whir.Johnson
-public import LeanVM.Protocol.Field
+import LeanVM.Protocol.ToArkLib.Whir.Johnson
+import LeanVM.Protocol.Field
+public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
+public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 
 /-!
 # Polynomial tuples and their claims
@@ -40,7 +42,7 @@ domain `D_{κ,R}` (`domain κ R`, `n = 2^(κ+R)` points of `K`), lanes indexed b
 
 namespace LeanVM.Protocol.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Whir Polynomial Finset
+openLeanVM.Parameters LeanVM.Protocol.Whir Polynomial Finset
 
 @[expose] public section
 

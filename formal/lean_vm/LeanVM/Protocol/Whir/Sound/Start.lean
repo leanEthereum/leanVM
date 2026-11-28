@@ -8,8 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Sound.LevelFinal
+import LeanVM.Protocol.Whir.Sound.LevelFinal
 public import LeanVM.Protocol.Whir.Sound.Candidates
+public import LeanVM.Protocol.Whir.Sound.LevelMid
 
 /-!
 # The starting relation
@@ -39,7 +40,7 @@ the lanes, which are the stack's six high bits, and its weight at a point `p` is
 
 namespace LeanVM.Protocol.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   LeanVM.Protocol.Whir LeanVM.Protocol.EndToEnd Finset Polynomial
 
 @[expose] public section

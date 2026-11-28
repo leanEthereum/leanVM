@@ -10,14 +10,14 @@ module
 public import Statement.LeanVmGuest
 public import LeanXmss.Scheme
 public import Statement.LeanSphincs
-public import Statement.Fast.Schemes
 public import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Facts.ClaimBytes
+public import LeanVM.Facts.BytecodeShape
 
 /-!
 # The statement's digest binds
@@ -28,12 +28,13 @@ deferred claim's cells, each as its two lanes (`statement_digest`,
 (`digestBytes`, 32 bytes; `claimBytesOf`, 64; `E.toBytes`, 16). So
 two statements with the same digest are equal, or one of the three Keccak-256
 hashes on the way was given two different inputs with the same output: the pairs
-`collisionCandidates` lists (`statementDigest_binds`, and `digest_binds : StatementDigestBinds`).
+`collisionCandidates` lists (`statementDigest_binds_of_length`, and
+`digest_binds : StatementDigestBinds`).
 
 The deferred claim's cells carry no lengths: `[x] ++ [y]` and `[x, y] ++ []` are the same cells.
 The binding needs the two deferred claims' points to have the same length, which
-`DeferredBytecodeClaim.HasBytecodeShape` gives at one bytecode (`statementDigest_binds_of_length` takes the length
-itself). Nothing else is assumed of the statements.
+`DeferredBytecodeClaim.HasBytecodeShape` gives at one bytecode (`statementDigest_binds`). Nothing
+else is assumed of the statements.
 
 A consumer compares the public input's digest with that of its own statement under the deployed
 seed, while the guest's execution decodes a seed and a statement of that digest
@@ -42,12 +43,9 @@ seed, while the guest's execution decodes a seed and a statement of that digest
 
 namespace LeanVM.Guest.Binding
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
 
 @[expose] public section
-
-/-! ## The bytes each digest hashes (`Statement/LeanVmGuest.lean`) -/
-
 
 /-! ## Fixed-width encodings are injective -/
 
@@ -200,9 +198,9 @@ theorem statementDigest_binds {b : List K} {seed seed' : Digest} {s s' : NodeSta
     (seed = seed' ∧ s = s') ∨ HasCollision (collisionCandidates seed s seed' s') :=
   statementDigest_binds_of_length (hs.trans hs'.symm) h
 
-/-- **`StatementDigestBinds`** (`Statement/LeanVmGuest.lean`): `statementDigest_binds`. -/
+/-- **`StatementDigestBinds`** (`Statement/LeanVmGuest.lean`): `statementDigest_binds_of_length`. -/
 theorem digest_binds : StatementDigestBinds :=
-  fun _ _ _ _ _ hs hs' h ↦ statementDigest_binds hs hs' h
+  fun _ _ _ _ hb h ↦ statementDigest_binds_of_length hb h
 
 /-! ## What a consumer learns -/
 

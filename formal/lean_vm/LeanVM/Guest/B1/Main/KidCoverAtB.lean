@@ -19,8 +19,10 @@ public import LeanVM.Core.Memory.Size
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Core.Memory
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
+
+openLeanVM.Core
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+openLeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (CompleteAtDTB Returns completeAt_of_rel_pureBat)
 
 @[expose] public section

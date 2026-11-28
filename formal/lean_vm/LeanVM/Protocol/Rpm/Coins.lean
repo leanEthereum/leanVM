@@ -8,10 +8,25 @@
 
 module
 
-public import LeanVM.Protocol.LeanVMSound
 public import Statement.LeanVm
-public import Common.Prob
+import Common.Prob
 public import LeanVM.Protocol.WithHash
+public import LeanVM.Protocol.Rom.Statement
+public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
+public import ArkLib.Data.CodingTheory.ReedSolomon
+public import ArkLib.Data.Polynomial.FrobeniusContraction
+public import ArkLib.Data.Polynomial.ResultantDegree
+public import ArkLib.Data.Polynomial.UniversalHenselNumerator
+public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
+public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
+public import Clean.Air.FlatEnsemble
+public import CompPoly.Multilinear.Basic
+public import CompPoly.Multivariate.Eval
+public import CompPoly.Univariate.Lagrange
+public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
+public import Mathlib.Tactic
+public import VCVio.OracleComp.Constructions.SampleableType
+public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 
 @[expose] public section
 
@@ -34,12 +49,12 @@ the best continuation at each answer. Two instances:
   which the proofs run (`detExperiment`, `detRun`).
 -/
 
-open OracleComp OracleSpec
-open scoped ENNReal
+openOracleComp OracleSpec
+open scopedENNReal
 
 namespace LeanVM.Rpm
 
-open LeanVM.Semantics LeanVM.Protocol.Compile
+openLeanVM.Semantics LeanVM.Protocol.Compile
 
 /-- Oracle calls, coins free. -/
 def hashCalls : (unifSpec + KeccakCalls).Domain → ℕ
@@ -154,13 +169,13 @@ noncomputable def loggedPermDet : QueryImpl (Common.permutationOracleSpec Keccak
 no coins. -/
 abbrev DetAdversary : Type := OracleComp (Common.permutationOracleSpec KeccakState) (ProgramAndInput × Proof)
 
-/-- `rpmExperiment` (`Statement/LeanVm.lean`) for a deterministic adversary. -/
+/-- `knowledgeSoundnessExperiment` (`Statement/LeanVm.lean`) for a deterministic adversary. -/
 noncomputable def detExperiment (A : DetAdversary) : ProbComp ExperimentOutcomeWithHash := do
   let (z, perms, transcript) ← (simulateQ loggedPermDet A).run ([], [])
   let verdict ← (simulateQ keccakCallsOverRandomPermutation (verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2)).run' perms
   return ((z, verdict), transcript)
 
-/-- `runAdversaryThen` (`Statement/LeanVm.lean`) for a deterministic adversary, without the transcript. -/
+/-- `runAdversaryThen` (`Protocol/WithHash.lean`) for a deterministic adversary, without the transcript. -/
 noncomputable def detRun {α β : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
     (V : α → OracleComp KeccakCalls β) : ProbComp (α × β) := do
   let (z, perms, _) ← (simulateQ loggedPermDet A).run ([], [])

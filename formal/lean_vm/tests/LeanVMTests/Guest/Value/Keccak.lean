@@ -5,7 +5,7 @@ import LeanVM.Guest.Batch.Def
 /-!
 # Tests: the Keccak library
 
-* The natural-number evaluator (`KeccakEval`) against the Spec's compiled `keccakF` and
+* The natural-number evaluator (`KeccakEval`) against the Spec's compiled `keccakF1600` and
   `keccak256`, and Keccak-256 of the empty string against its published value.
 * **The theorems' hypotheses are the compiler's chain.** `chain` runs the `KECCAK`s exactly as
   `keccak_chain` and `keccak_final` describe them (block `k` reading the previous output plus the
@@ -23,8 +23,8 @@ import LeanVM.Guest.Batch.Def
 
 namespace LeanVMTests.Guest.Value.Keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Core.Value.KeccakEval LeanVM.Guest.Value.Keccak LeanVM.Core.Value.Keccak LeanVM.Guest.Value
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+openLeanVM.Core.Value.KeccakEval LeanVM.Core.Value.Keccak LeanVM.Guest.Value.Keccak LeanVM.Core.Value LeanVM.Guest.Value
 
 /-! ## The evaluator -/
 
@@ -140,10 +140,10 @@ def pending : List (E × ℕ) :=
 
 /-! ## The baked constants -/
 
-#guard toNats LeanVM.Node.batchSeed = toNats batchSeedValue
+#guard toNats LeanVM.Guest.Batch.batchSeed = toNats batchSeedValue
 #guard (List.range 5).all fun c ↦
-  LeanVM.Core.litField (aggSeed.getD c 0) =
-    cellsOfState LeanVM.Node.batchSeed false (Fin.ofNat 13 (8 + c))
+  LeanVM.Guest.litField (aggSeed.getD c 0) =
+    cellsOfState LeanVM.Guest.Batch.batchSeed false (Fin.ofNat 13 (8 + c))
 
 /-! ## Templates -/
 

@@ -1,5 +1,5 @@
 import LeanVM.Protocol.PublicInput
-import LeanVM.Protocol.Spine.Toy
+import LeanVMTests.Protocol.Toy
 
 /-!
 # Public-input phase tests
@@ -43,7 +43,7 @@ them.
 
 namespace LeanVMTests.Protocol.PublicInput
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.PublicInput LeanVM.Protocol.Toy
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.PublicInput LeanVMTests.Protocol.Toy
   CompPoly OracleComp
 
 /-- A column claim is decided by evaluating the column's extension. Spelled with
@@ -277,8 +277,8 @@ example : Typed.Security (phase toy) (Seam.table toy) (Seam.pub toy) pubErrors :
 
 section Refutations
 
-open OracleComp OracleSpec
-open scoped NNReal
+openOracleComp OracleSpec
+open scopedNNReal
 
 /-- Three received claims true of a stack by construction: the three columns of the first
 table at the cube point `0`, each at the value its extension takes there. -/

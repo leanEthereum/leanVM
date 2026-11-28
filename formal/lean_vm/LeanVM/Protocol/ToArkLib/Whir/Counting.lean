@@ -8,8 +8,10 @@
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.PowerBatching
+import LeanVM.Protocol.ToCompPoly.PowerBatching
 public import Mathlib.Data.Fintype.Pi
+public import CompPoly.Multilinear.Basic
+public import Mathlib.Algebra.Polynomial.Roots
 
 /-!
 # Counting lemmas for WHIR
@@ -33,7 +35,7 @@ specification (leanVM `127510d1`, `doc/leanvm/body/b-polynomial-commitment-schem
 
 namespace LeanVM.Protocol.Whir
 
-open Finset
+openFinset
 
 @[expose] public section
 

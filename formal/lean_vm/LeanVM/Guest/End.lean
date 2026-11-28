@@ -9,11 +9,10 @@ module
 public import Statement.LeanVmGuest
 public import LeanXmss.Scheme
 public import Statement.LeanSphincs
-public import Statement.Fast.Schemes
 public import LeanDa.Scheme
 public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Guest.Start
 public import LeanVM.Core
@@ -29,8 +28,8 @@ two cells of the public input's digest at `g^0`, `g^1`, as `main` loads them thr
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

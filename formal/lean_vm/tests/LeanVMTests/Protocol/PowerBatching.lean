@@ -5,7 +5,7 @@
 -/
 
 import LeanVM.Protocol.ToCompPoly.PowerBatching
-import LeanVM.Protocol.ClaimWeights
+import LeanVM.Protocol.Spine.Seams
 import Mathlib.Data.ZMod.Defs
 
 /-!
@@ -17,7 +17,7 @@ while a singleton has no such challenge. Empty batching is the zero claim.
 
 namespace LeanVMTests.Protocol
 
-open LeanVM.Protocol
+openLeanVM.Protocol
 
 #guard powerBatch (fun _ : Fin 1 ↦ (1 : ZMod 5)) 0 = 1
 #guard (∑ j : Fin 1, (1 : ZMod 5) * 0 ^ (j.val + 1)) = 0
@@ -36,8 +36,8 @@ These use the existing `Weight.pair` inner-product definition. A phase-facing ba
 constructor remains the opening phase's responsibility.
 -/
 
-open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp
-open scoped NNReal ENNReal
+openLeanVM.Parameters CompPoly CMlPolynomialEval OracleComp
+open scopedNNReal ENNReal
 
 private def u : E := E.ofLimbs 0 1
 private def q : Column 1 := ⟨#v[K.ofBits 2, K.ofBits 3]⟩

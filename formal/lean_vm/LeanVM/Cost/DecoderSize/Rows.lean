@@ -2,7 +2,6 @@ module
 
 public import LeanVM.Cost.Decoder.GuestPlaces
 public import Statement.CostMachine
-import Mathlib.Data.List.GetD
 
 /-!
 # The size of the guest's table of places, by chunks: the definitions
@@ -29,9 +28,8 @@ def rowSize (r : List ℕ) : ℕ := MachineValue.sizeList (r.map encodeValue) + 
 /-- The sizes of rows `a … a + n - 1` of the guest's table of place codes. -/
 def rowsSize (a n : ℕ) : ℕ := (((guestPlacesList.drop a).take n).map rowSize).sum
 
-/-- The sizes of lists `a … a + n - 1` of `ls`, each list's numbers'. -/
-def namesSize (ls : List (List ℕ)) (a n : ℕ) : ℕ :=
-  (((ls.drop a).take n).map fun l ↦ MachineValue.sizeList (l.map encodeValue)).sum
+/-- The sizes of groups `a … a + n - 1`'s rows: each its longest function's cells and one. -/
+def groupsSize (a n : ℕ) : ℕ := (((guestLaneGroups.drop a).take n).map fun g ↦ groupLen g + 1).sum
 
 theorem sum_drop_take_add {α : Type} (f : α → ℕ) (l : List α) (a n m : ℕ) :
     (((l.drop a).take (n + m)).map f).sum =
@@ -41,31 +39,13 @@ theorem sum_drop_take_add {α : Type} (f : α → ℕ) (l : List α) (a n m : �
 theorem rowsSize_add (a n m : ℕ) : rowsSize a (n + m) = rowsSize a n + rowsSize (a + n) m :=
   sum_drop_take_add rowSize guestPlacesList a n m
 
-theorem namesSize_add (ls : List (List ℕ)) (a n m : ℕ) :
-    namesSize ls a (n + m) = namesSize ls a n + namesSize ls (a + n) m :=
-  sum_drop_take_add _ ls a n m
-
-/-- `rowsSize_add` at numerals: the sums given as hypotheses (`rfl` on numerals), so that no
+/-- `groupsSize_add` at numerals: the sums given as hypotheses (`rfl` on numerals), so that no
 chunk's size is unfolded to match them. -/
-theorem rowsSize_split (a n m b c : ℕ) (hb : b = a + n) (hc : c = n + m) :
-    rowsSize a c = rowsSize a n + rowsSize b m := by
-  subst hb hc; exact rowsSize_add a n m
+theorem groupsSize_split (a n m b c : ℕ) (hb : b = a + n) (hc : c = n + m) :
+    groupsSize a c = groupsSize a n + groupsSize b m := by
+  subst hb hc; exact groupsSize_add a n m
 
-/-- `namesSize_add` at numerals. -/
-theorem namesSize_split (ls : List (List ℕ)) (a n m b c : ℕ) (hb : b = a + n) (hc : c = n + m) :
-    namesSize ls a c = namesSize ls a n + namesSize ls b m := by
-  subst hb hc; exact namesSize_add ls a n m
-
-theorem rowsSize_zero (a : ℕ) : rowsSize a 0 = 0 := by simp [rowsSize]
-
-theorem namesSize_zero (ls : List (List ℕ)) (a : ℕ) : namesSize ls a 0 = 0 := by
-  simp [namesSize]
-
-theorem sizeList_append (l l' : List MachineValue) :
-    MachineValue.sizeList (l ++ l') = MachineValue.sizeList l + MachineValue.sizeList l' := by
-  induction l with
-  | nil => simp [MachineValue.sizeList]
-  | cons v l ih => simp only [List.cons_append, MachineValue.sizeList, ih]; omega
+theorem groupsSize_zero (a : ℕ) : groupsSize a 0 = 0 := by simp [groupsSize]
 
 theorem sizeList_map {α : Type} (f : α → MachineValue) (l : List α) :
     MachineValue.sizeList (l.map f) = (l.map fun x ↦ (f x).size).sum := by

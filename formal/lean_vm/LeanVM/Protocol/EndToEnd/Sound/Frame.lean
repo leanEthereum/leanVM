@@ -10,8 +10,11 @@
 module
 
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
-public import LeanVM.Protocol.Compile.Prover
-public import LeanVM.Protocol.Verifier
+public import CompPoly.Univariate.Basic
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
+public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
+public import VCVio.OracleComp.QueryTracking.WriterCost
 
 /-!
 # Frame rules for the end-to-end assembly
@@ -30,7 +33,7 @@ public import LeanVM.Protocol.Verifier
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

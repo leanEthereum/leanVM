@@ -10,10 +10,13 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Sound.AvailProb
-public import LeanVM.Protocol.Extraction.Halting
-public import LeanVM.Protocol.Extraction.Extract
-public import LeanVM.Protocol.Whir.Params.DescentCheck
+import LeanVM.Protocol.Extraction.Halting
+import LeanVM.Protocol.Extraction.Extract
+import LeanVM.Protocol.Whir.Params.DescentCheck
 public import LeanVM.Protocol.Whir.Params.Iface
+public import LeanVM.Protocol.Extraction.Merkle
+public import LeanVM.Protocol.EndToEnd.Sound.Theorem
+import LeanVM.Protocol.EndToEnd.Sound.Runs
 
 /-!
 # The agreement-set extractor
@@ -39,13 +42,13 @@ execution. The replay is the extracted run's (`replayU_cut`), the words the hist
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.Whir.Params LeanVM.Protocol.EndToEnd.Front
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+openLeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+openLeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
+openLeanVM.Protocol.Whir.Params LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-open Polynomial
+openLeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+openPolynomial
 
 @[expose] public section
 

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.FlatGI
 
-  `completeAt_flatG`'s obligations on the callees, callee by callee.
+  `completeAt_flatGB`'s obligations on the callees, callee by callee.
 -/
 
 module
@@ -18,7 +18,7 @@ they read (`RegionsOk`, `Kid.lins`, `outRegion`), callee by callee.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Core.Memory
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

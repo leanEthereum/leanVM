@@ -8,7 +8,7 @@
 
 module
 
-public import Statement.LeanVmVerifier
+public import Statement.Verifier.Lib
 
 /-!
 # The verifier with a hash of its own
@@ -22,7 +22,7 @@ Each definition here is the statement's with a hash `H : Bytes → m Digest` bes
 
 namespace LeanVM.Protocol.Compile
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 section Run
 
@@ -115,34 +115,47 @@ def runProofWithHash (P : VerifierProgram Bool) (seed : KeccakState) (π : Proof
 
 end Run
 
-/-! ### Reading a `query` in `Id` -/
+/-! ### Runs in `Id` -/
 
 section RunId
 
 variable (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState)
 
-/-- Opening a list of positions consumes one opening per position. -/
-theorem openAllWithHash_length (root : Digest) (height width : ℕ) :
-    ∀ (ps : List ℕ) (os : List Opening) {rows : List (List K)} {rest : List Opening},
-      openAllWithHash (m := Id) H root height width ps os = some (rows, rest) →
-        os = os.take ps.length ++ rest ∧ rows = (os.take ps.length).map Opening.leaf
-  | [], os, rows, rest, h => by
-    simp only [openAllWithHash, pure] at h
-    cases h
-    simp
-  | _ :: _, [], _, _, h => by simp [openAllWithHash, pure] at h
-  | q :: qs, o :: os, rows, rest, h => by
-    simp only [openAllWithHash, bind, pure] at h
-    split at h
-    · obtain ⟨⟨rows', rest'⟩, h', he⟩ := Option.map_eq_some_iff.mp h
-      simp only [Prod.mk.injEq] at he
-      obtain ⟨rfl, rfl⟩ := he
-      obtain ⟨h1, h2⟩ := openAllWithHash_length root height width qs os h'
-      refine ⟨?_, ?_⟩
-      · simp only [List.length_cons, List.take_succ_cons, List.cons_append]
-        exact congrArg (o :: ·) h1
-      · simp [h2]
-    · simp at h
+/-- A sequence's run is the first part's, then the continuation's. -/
+theorem runWithHash_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β)
+    (st : VerifierProgramState) :
+    runWithHash H F (p.bind f) st =
+      (runWithHash H F p st).bind (fun r => runWithHash H F (f r.1) r.2) := by
+  induction p generalizing st with
+  | ret a => rfl
+  | fail => rfl
+  | read k ih =>
+    simp only [VerifierProgram.bind, runWithHash]
+    split
+    · exact ih _ _
+    · rfl
+  | sample k ih => exact ih _ _
+  | grind b k ih =>
+    simp only [VerifierProgram.bind, runWithHash]
+    split
+    · simp only [bind, pure]
+      split
+      · exact ih _
+      · rfl
+    · rfl
+  | commit h w k ih =>
+    simp only [VerifierProgram.bind, runWithHash]
+    split
+    · exact ih _
+    · rfl
+  | query i ps k ih =>
+    simp only [VerifierProgram.bind, runWithHash]
+    split
+    · simp only [bind]
+      split
+      · exact ih _ _
+      · rfl
+    · rfl
 
 /-- **A `query` runs** exactly when its commitment is read, a phase of openings is left, the phase
 is opened, and the continuation runs on the rest. -/
@@ -180,8 +193,8 @@ end LeanVM.Protocol.Compile
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters
-open LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+openLeanVM.Parameters
+openLeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 section Hash
 

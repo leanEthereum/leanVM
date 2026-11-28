@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Da.Tree
 public import LeanVM.Guest.B1.Da.DualMath
 public import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.Value.KeccakConst
+import LeanVM.ToMathlib.Finset
+import LeanDa.WithHashBridge
 
 /-!
 # The claim `da_verify` returns is opened
@@ -28,9 +30,9 @@ the crate) is computed level by level (`treeRoot_range`), and `dualAt` is LeanDA
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Core.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Value.Keccak LeanVM.Guest.Value.Keccak
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Guest.B1.Digest
 
 @[expose] public section
 
@@ -79,15 +81,6 @@ theorem merkleRoot_congr (H : List UInt8 → Common.DigestBytes) :
     refine merkleRoot_congr H d fun i hi => ?_
     simp only [LeanDa.upWithHash]
     rw [h (2 * i) (by rw [pow_succ]; omega), h (2 * i + 1) (by rw [pow_succ]; omega)]
-
-theorem sum_range_mul (g : ℕ → E) (m : ℕ) : ∀ n,
-    ∑ b ∈ Finset.range (n * m), g b = ∑ j ∈ Finset.range n, ∑ e ∈ Finset.range m, g (m * j + e)
-  | 0 => by simp
-  | n + 1 => by
-    rw [Nat.succ_mul, Finset.sum_range_add, sum_range_mul g m n, Finset.sum_range_succ]
-    congr 1
-    refine Finset.sum_congr rfl fun e _ => ?_
-    rw [mul_comm m n]
 
 /-! ## The digests -/
 
@@ -163,6 +156,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
   refine ⟨by rw [hlen]; exact hr1, by rw [hlen]; exact hr, hrows, ?_, ?_⟩
   · -- the commitment
     have hrL : r ≤ 2 ^ L := hL ▸ hr
+    apply LeanDa.toBytes_injective
     rw [LeanVM.Da.commitCells_keccakF1600 _ hrows (by rw [hlen]; exact hr), LeanDa.commitCodewordsWithHash,
       hlen, hL]
     have hlist : (daRows r syms).map (LeanDa.listBlobRootWithHash LeanVM.Da.keccak256Bytes) ++
@@ -189,7 +183,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
       rw [dualAt_eq]
     rw [Finset.sum_congr rfl fun b _ => hfun b, Fin.sum_univ_eq_sum_range (fun b => dualAt z b *
       ((List.range 128).flatMap (syms i)).getD b 0) (2 ^ 14),
-      show 2 ^ 14 = 128 * 128 by norm_num, sum_range_mul _ 128 128]
+      show 2 ^ 14 = 128 * 128 by norm_num, Finset.sum_range_mul 128 128]
     refine (Finset.sum_congr rfl fun h hh => Finset.sum_congr rfl fun e he => ?_).trans (hdot i hi')
     have hh' := Finset.mem_range.mp hh
     have he' := Finset.mem_range.mp he

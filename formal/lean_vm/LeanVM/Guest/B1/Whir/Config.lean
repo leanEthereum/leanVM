@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Data.Placeholders
+public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Whir.MatPlan
 public import LeanVM.Guest.GuestConst
 
@@ -22,8 +22,9 @@ time it reads the row `m_idx` of the per-size tables (`LIG_N_LEVELS`, `LIG_YR_LE
 `ml = m_idx · LIG_MAX_LEVELS + lvl` of the per-level ones that no rate changes (`LIG_FOLDS`,
 `LIG_LOG_MSG_COLS`, …), and, through a `match` on the rate, the rows
 `(r · LIG_N_LOG_SIZES + m_idx) · LIG_MAX_LEVELS + lvl` of those a rate changes (`LIG_QUERIES`,
-`LIG_TREE_DEPTH`, `LIG_CAP_DEPTH`, `LIG_SQUEEZES`). The tables are the deployed placeholders, as
-the placeholders hold them (`Placeholders.LIG_*`, `Guest/Data/Placeholders.lean`); nothing here is trusted:
+`LIG_TREE_DEPTH`, `LIG_CAP_DEPTH`, `LIG_SQUEEZES`, `LIG_POS_OFF`), and the rows `m_idx + r · LIG_N_LOG_SIZES`
+of `LIG_POS_TOTAL`. The tables are the deployed placeholders, as
+the source data holds them (`Data.arr_LIG_*`, `Guest/Data/Consts.lean`); nothing here is trusted:
 the template of the body built from them (`Whir/Template.lean`) is checked equal to the core IR,
 and their facts against the Spec are decided (`Whir/Facts.lean`).
 
@@ -50,6 +51,10 @@ abbrev ligNSizes : Nat := guest_const% LIG_N_LOG_SIZES
 /-- `LIG_N_RATES`. -/
 abbrev ligNRates : Nat := guest_const% LIG_N_RATES
 
+/-- `LIG_LOG_MSG_COLS_CAP`: the stride of a sample's row in `ood_z` and of a level's in
+`basis_d`. -/
+abbrev ligColsCap : Nat := guest_const% LIG_LOG_MSG_COLS_CAP
+
 /-- `YR_LOG_CAP`: the length of `tail_challenges`. -/
 abbrev yrLogCap : Nat := guest_const% YR_LOG_CAP
 
@@ -65,8 +70,7 @@ structure OsLv where
   depth : Nat
   /-- `LIG_LEAF_CELLS`: the cells a leaf hashes. -/
   leafCells : Nat
-  /-- `LIG_POS_OFF`: the level's first slot in `query_positions`, the most any rate draws at the
-  size in the levels before it. -/
+  /-- `LIG_POS_OFF`, at the rate: the level's first slot in `query_positions`. -/
   posOff : Nat
   /-- `LIG_CAP_DEPTH`, at the rate. -/
   capDepth : Nat
@@ -93,21 +97,14 @@ def ligRow (m r lvl : Nat) : Nat := (r * ligNSizes + m) * ligMaxLevels + lvl
 def osLvR (m r lvl : Nat) : OsLv :=
   let i := m * ligMaxLevels + lvl
   let j := ligRow m r lvl
-  let cols := lig Placeholders.LIG_LOG_MSG_COLS i
-  { folds := lig Placeholders.LIG_FOLDS i, foldsOff := lig Placeholders.LIG_FOLDS_OFF i,
-    queries := lig Placeholders.LIG_QUERIES j, depth := lig Placeholders.LIG_TREE_DEPTH j,
-    leafCells := lig Placeholders.LIG_LEAF_CELLS i, posOff := lig Placeholders.LIG_POS_OFF i,
-    capDepth := lig Placeholders.LIG_CAP_DEPTH j, squeezes := lig Placeholders.LIG_SQUEEZES j,
-    logCols := cols, highBits := lig Placeholders.LIG_HIGH_BITS i,
-    prefixLen := lig Placeholders.LIG_RESIDUAL_PREFIX_LEN i,
-    resFoldOff := lig Placeholders.LIG_RESIDUAL_FOLD_OFF i, vanish := cols * (cols + 1) / 2,
-    colsOff := ((List.range lvl).map fun l ↦ lig Placeholders.LIG_LOG_MSG_COLS (m * ligMaxLevels + l)).sum }
-
-/-- The next level's row of `ood_z` and `basis_d` follows this level's message columns. -/
-theorem osLvR_colsOff_succ (m r l : Nat) :
-    (osLvR m r (l + 1)).colsOff = (osLvR m r l).colsOff + (osLvR m r l).logCols := by
-  simp only [osLvR, List.range_succ, List.map_append, List.sum_append, List.map_cons, List.map_nil,
-    List.sum_cons, List.sum_nil, Nat.add_zero]
+  let cols := lig Data.arr_LIG_LOG_MSG_COLS i
+  { folds := lig Data.arr_LIG_FOLDS i, foldsOff := lig Data.arr_LIG_FOLDS_OFF i,
+    queries := lig Data.arr_LIG_QUERIES j, depth := lig Data.arr_LIG_TREE_DEPTH j,
+    leafCells := lig Data.arr_LIG_LEAF_CELLS i, posOff := lig Data.arr_LIG_POS_OFF j,
+    capDepth := lig Data.arr_LIG_CAP_DEPTH j, squeezes := lig Data.arr_LIG_SQUEEZES j,
+    logCols := cols, highBits := lig Data.arr_LIG_HIGH_BITS i,
+    prefixLen := lig Data.arr_LIG_RESIDUAL_PREFIX_LEN i,
+    resFoldOff := lig Data.arr_LIG_RESIDUAL_FOLD_OFF i, vanish := cols * (cols + 1) / 2 }
 
 /-- Level `lvl`'s row of size `m` at the first rate: its rate-free columns are every rate's. -/
 abbrev osLv (m lvl : Nat) : OsLv := osLvR m 0 lvl
@@ -128,10 +125,8 @@ structure OsCfg where
   yrLen : Nat
   /-- `LIG_TOTAL_FOLDS`. -/
   nFolds : Nat
-  /-- `LIG_POS_TOTAL`: the slots of `query_positions` and `query_win_ptrs`. -/
-  posTotal : Nat
-  /-- The non-final levels' message columns: the words of `ood_z` and `basis_d`. -/
-  colsTotal : Nat
+  /-- `LIG_POS_TOTAL`, by rate: every level's query positions. -/
+  posTotal : List Nat
   /-- The compiler's choices of a shifted pointer's source (`osMatPlan`). -/
   plan : List (Nat × Nat × Nat)
   deriving Repr, Inhabited
@@ -145,11 +140,9 @@ def osLevelsR (m r : Nat) : List OsLv := (List.range (osNLevels m)).map (osLvR m
 /-- Size `m`'s configuration. -/
 def osCfg (m : Nat) : OsCfg :=
   { m, levels := osLevelsR m 0, levelsAt := (List.range ligNRates).map (osLevelsR m),
-    yrLevel := lig Placeholders.LIG_YR_LEVEL m, yrLog := lig Placeholders.LIG_YR_LOG_LEN m,
-    yrLen := lig Placeholders.LIG_YR_LEN m, nFolds := lig Placeholders.LIG_TOTAL_FOLDS m,
-    posTotal := lig Placeholders.LIG_POS_TOTAL m,
-    colsTotal := ((List.range (lig Placeholders.LIG_YR_LEVEL m)).map fun l ↦
-      lig Placeholders.LIG_LOG_MSG_COLS (m * ligMaxLevels + l)).sum,
+    yrLevel := lig Data.arr_LIG_YR_LEVEL m, yrLog := lig Data.arr_LIG_YR_LOG_LEN m,
+    yrLen := lig Data.arr_LIG_YR_LEN m, nFolds := lig Data.arr_LIG_TOTAL_FOLDS m,
+    posTotal := (List.range ligNRates).map fun r ↦ lig Data.arr_LIG_POS_TOTAL (m + r * ligNSizes),
     plan := osMatPlan m }
 
 /-- The configuration with the levels `L`. -/
@@ -203,9 +196,6 @@ def natStrAux : Nat → Nat → String
 /-- `toString n`, by a definition the kernel evaluates (`toString` on `Nat` is not exposed to
 importing modules); `natStr_eq` proves them equal. -/
 def natStr (n : Nat) : String := natStrAux (n + 1) n
-
-/-- The name of the loop helper `__loop{n}`. -/
-def loopName (n : Nat) : String := "__loop" ++ natStr n
 
 end
 end LeanVM.Guest.B1.Whir

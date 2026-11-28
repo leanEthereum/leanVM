@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Front.RingSwitch
+import LeanVM.Protocol.EndToEnd.Front.RingSwitch
+public import LeanVM.Protocol.EndToEnd.Claims
+public import ArkLib.Data.CodingTheory.ReedSolomon
 
 /-!
 # The ring claim's weight is multilinear
@@ -24,8 +26,8 @@ the coefficients and the placement.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
-open scoped ENNReal NNReal
+openLeanVM.Parameters LeanVM.Protocol.Verifier
+open scopedENNReal NNReal
 
 @[expose] public section
 

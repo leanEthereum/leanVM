@@ -6,9 +6,10 @@ import re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from symev import IR, parse_atom, VT_LEAN
 
-from anchors import TOT_LO as LO, TOT_HI as HI, LEAF_BETA1, PUSH_TOTAL, PULL_TOTAL, COUNT_TOTAL
-PW = [583 + 13 * t for t in range(6)]   # pad_weight[t] (`vtPadV`)
+LO, HI = 1716, 2285          # the totals' loop
+PW = [686 + 13 * t for t in range(6)]   # pad_weight[t] (`vtPadV`)
 W_BASE = 13                  # fp_w
+LEAF_BETA1 = 1671            # beta + 1
 
 def defs(lo, hi):
     d = {}
@@ -57,7 +58,7 @@ def haves(ps):
         op, args = parse_atom(IR[p])
         if op == 'load':
             assert args[1] == W_BASE, (p, args)
-            L.append(f'  have e{p} := tb_loadHolds_unique a{p} (hw {args[2]} (by norm_num))')
+            L.append(f'  have e{p} := loadHolds_unique a{p} (hw {args[2]} (by norm_num))')
             eqs.append(f'e{p}')
         else:
             holds.append(f'a{p}'); eqs.append(f'a{p}')
@@ -159,7 +160,7 @@ theorem {name}{t} {hyp} :
 {body}
   simp (config := {{ decide := true }}) only [vtPadTable, {DATA_NAME[name]}, List.filter_cons,
     List.filter_nil, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, ↓reduceIte,
-    {'' if beta1 == '1' else 'tb_word_one, '}mul_one, add_zero]
+    {'' if beta1 == '1' else 'word_one, '}mul_one, add_zero]
 ''' + wrap([e + ',' for e in eqs[:-1]] + [eqs[-1] + ']'], '  simp only [', '    ') + ('\n' if beta1 == '1' and sum(1 for x in data if x[1] == t) <= 2 else '\n  ring\n')
         out.append(s)
     return out
@@ -176,7 +177,7 @@ def total_lemma(name, statement, target, leaves, extra_rw='', extra=(), d=None, 
             extra_rw + close)
 
 # ---- the push side ----
-push_total, pull_total, count_total = PUSH_TOTAL, PULL_TOTAL, COUNT_TOTAL
+push_total, pull_total, count_total = 2138, 2184, 2239
 def the_add(v):
     _, op, (a, b) = D[v]; assert op == 'add'; return a, b
 # bus_table_total[PUSH] = ((acc + padding) + (1 + selector_sum)) + leaf
@@ -241,7 +242,7 @@ theorem vt_push_total {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :
 ''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by decide +kernel)'
         for p in sorted(cone(push_total, {fw0, pad0, sel0, leaf0}, set()))) + '\n' +
         '  simp only [Atom.Holds] at ' + ' '.join(f'a{p}' for p in sorted(cone(push_total, {fw0, pad0, sel0, leaf0}, set()))) +
-        '\n  rw [' + ', '.join(f'a{p}' for p in sorted(cone(push_total, {fw0, pad0, sel0, leaf0}, set()), reverse=True)) + ', tb_word_one]\n')
+        '\n  rw [' + ', '.join(f'a{p}' for p in sorted(cone(push_total, {fw0, pad0, sel0, leaf0}, set()), reverse=True)) + ', word_one]\n')
     body.append(f'''/-- `push_padding`'s selector sum is the running sum's copy. -/
 theorem vt_push_sel {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) : σ (.n {sel0}) = σ (.n {SEL0_SRC}) := by
   have a := h.atomAt {SEL0_POS} {atom_text(SEL0_POS)} (by decide +kernel)
@@ -256,34 +257,34 @@ FW_NOTE = "The framework blocks' coordinate values are the first loop's (`coord_
 
 def gen_rest():
     # ---- PushFw: the push side's framework accumulator ----
-    fwP_leaves = {14, 840, 857, 885, 860, 865, 869, 888, 1159, 1545}
-    consts = [def_pos(v, 'const') for v in (841, 842, 843, 858, 861, 886, 889)]
+    fwP_leaves = {14, 835, 852, 880, 855, 860, 864, 883, 1154, 1540}
+    consts = [def_pos(v, 'const') for v in (836, 837, 838, 853, 856, 881, 884)]
     fwP = total_lemma('vt_push_fw', ("The push side's framework accumulator.",
-        f'σ (.n {fw0}) = σ (.n 840) * (σ (.n 14) + (W 0 + W 1 + W 2)) +\n'
-        '      σ (.n 857) * (σ (.n 14) + (W 0 * gen + W 1 * σ (.n 860) + W 2 + W 3 * σ (.n 865) +\n'
-        '        W 4 * σ (.n 869))) +\n'
-        '      σ (.n 885) * (σ (.n 14) + (W 0 * gen ^ 2 + W 1 * σ (.n 888) + W 2)) +\n'
-        '      σ (.n 1159) * σ (.n 1545)'), fw0, fwP_leaves, extra=consts,
-        extra_rw='  simp only [tb_word_one, tb_word_gen, vt_word4]\n')
+        f'σ (.n {fw0}) = σ (.n 835) * (σ (.n 14) + (W 0 + W 1 + W 2)) +\n'
+        '      σ (.n 852) * (σ (.n 14) + (W 0 * gen + W 1 * σ (.n 855) + W 2 + W 3 * σ (.n 860) +\n'
+        '        W 4 * σ (.n 864))) +\n'
+        '      σ (.n 880) * (σ (.n 14) + (W 0 * gen ^ 2 + W 1 * σ (.n 883) + W 2)) +\n'
+        '      σ (.n 1154) * σ (.n 1540)'), fw0, fwP_leaves, extra=consts,
+        extra_rw='  simp only [word_one, word_gen, vt_word4]\n')
     write('PushFw', "`verify_tables`' push side's framework blocks: their fingerprints' accumulator and the\n  bytecode share's public term.",
           'LeanVM.Guest.B1.Tables.Vt.PushPad',
           "# The push side's framework blocks\n\n`vt_push_fw`: the accumulator after the state, memory and bytecode blocks is\n`Σ_f eq_f·(β + Σ_i w_i·coord_i)`, the bytecode block's public slots left out, plus\n`public_eq·S`. " + FW_NOTE,
-          'theorem vt_word4 : word 4 0 = gen ^ 2 := by\n  rw [show (4 : ℕ) = 2 ^ 2 by norm_num, tb_word_two_pow (by norm_num)]\n\n' + fwP)
+          'theorem vt_word4 : word 4 0 = gen ^ 2 := by\n  rw [show (4 : ℕ) = 2 ^ 2 by norm_num, word_two_pow (by norm_num)]\n\n' + fwP)
     # ---- PullTotal ----
-    fwQ_leaves = {14, 1160, 1165, 1179, 1167, 1171, 1173, 1175, 1181, 1185, 1302, 1545}
-    constsQ = [def_pos(v, 'const') for v in (1161, 1162, 1163, 1166, 1180)]
+    fwQ_leaves = {14, 1155, 1160, 1174, 1162, 1166, 1168, 1170, 1176, 1180, 1297, 1540}
+    constsQ = [def_pos(v, 'const') for v in (1156, 1157, 1158, 1161, 1175)]
     fwQ = total_lemma('vt_pull_fw', ("The pull side's framework accumulator.",
-        f'σ (.n {fw1}) = σ (.n 1160) * (σ (.n 14) + (W 0 + W 1 * vtWFinalPc + W 2)) +\n'
-        '      σ (.n 1165) * (σ (.n 14) + (W 0 * gen + W 1 * σ (.n 1167) + W 2 * σ (.n 1171) +\n'
-        '        W 3 * σ (.n 1173) + W 4 * σ (.n 1175))) +\n'
-        '      σ (.n 1179) * (σ (.n 14) + (W 0 * gen ^ 2 + W 1 * σ (.n 1181) + W 2 * σ (.n 1185))) +\n'
-        '      σ (.n 1302) * σ (.n 1545)'), fw1, fwQ_leaves, extra=constsQ,
-        extra_rw='  simp only [tb_word_one, tb_word_gen, vt_word4]\n')
+        f'σ (.n {fw1}) = σ (.n 1155) * (σ (.n 14) + (W 0 + W 1 * vtWFinalPc + W 2)) +\n'
+        '      σ (.n 1160) * (σ (.n 14) + (W 0 * gen + W 1 * σ (.n 1162) + W 2 * σ (.n 1166) +\n'
+        '        W 3 * σ (.n 1168) + W 4 * σ (.n 1170))) +\n'
+        '      σ (.n 1174) * (σ (.n 14) + (W 0 * gen ^ 2 + W 1 * σ (.n 1176) + W 2 * σ (.n 1180))) +\n'
+        '      σ (.n 1297) * σ (.n 1540)'), fw1, fwQ_leaves, extra=constsQ,
+        extra_rw='  simp only [word_one, word_gen, vt_word4]\n')
     # the pull side's running selector sum, over the push side's copies
     D2 = defs(def_pos(sel1, 'copy') - 160, def_pos(sel1, 'copy'))
-    copies = [840, 857, 885] + [c for _, _, c, _ in push_data]
+    copies = [835, 852, 880] + [c for _, _, c, _ in push_data]
     sumQ = total_lemma('vt_pull_sel', ("The pull side's selector sum: the push blocks' copies.",
-        f'σ (.n {sel1}) = σ (.n 840) + σ (.n 857) + σ (.n 885) +\n'
+        f'σ (.n {sel1}) = σ (.n 835) + σ (.n 852) + σ (.n 880) +\n'
         '      (vtPushPadData.map fun x ↦ σ (.n x.2.2.1)).sum'), sel1, set(copies), d=D2,
         extra_rw='  simp only [vtPushPadData, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]\n',
         hyp='{rd : Reader} {σ : Val} (h : VtH rd σ)')
@@ -293,7 +294,7 @@ theorem vt_pull_total {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :
     σ (.n {pull_total}) = σ (.n {fw1}) + σ (.n {pad0}) + (1 + σ (.n {sel1})) + σ (.n {leaf1}) := by
 ''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by decide +kernel)' for p in sorted(tot)) +
         '\n  simp only [Atom.Holds] at ' + ' '.join(f'a{p}' for p in sorted(tot)) +
-        '\n  rw [' + ', '.join(f'a{p}' for p in sorted(tot, reverse=True)) + ', tb_word_one]\n')
+        '\n  rw [' + ', '.join(f'a{p}' for p in sorted(tot, reverse=True)) + ', word_one]\n')
     write('PullTotal', "`verify_tables`' pull side total: its framework blocks' fingerprints (with the final memory and\n  bytecode counts), the push side's padding sum, the selector sum and the GKR pull value.",
           'LeanVM.Guest.B1.Tables.Vt.PushFw',
           "# The pull side's total\n\nThe pull side's blocks mirror the push side's: their eq weights are the push blocks' copies, and\ntheir padding sum is the push side's. `vt_pull_total`: `bus_table_total[PULL]`. " + FW_NOTE,
@@ -316,7 +317,7 @@ theorem vt_count_total {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :
     σ (.n {count_total}) = σ (.n {pad2}) + (1 + σ (.n {sel2})) + σ (.n {leaf2}) := by
 ''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by decide +kernel)' for p in sorted(tot)) +
         '\n  simp only [Atom.Holds] at ' + ' '.join(f'a{p}' for p in sorted(tot)) +
-        '\n  rw [' + ', '.join(f'a{p}' for p in sorted(tot, reverse=True)) + ', tb_word_one]\n')
+        '\n  rw [' + ', '.join(f'a{p}' for p in sorted(tot, reverse=True)) + ', word_one]\n')
     body.append(f'''/-- The count side's selector sum is the running sum's copy. -/
 theorem vt_count_sel {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) : σ (.n {sel2}) = σ (.n {SEL2_SRC}) := by
   have a := h.atomAt {SEL2_POS} {atom_text(SEL2_POS)} (by decide +kernel)

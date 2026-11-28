@@ -11,7 +11,9 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Complete.BusStack
 public import LeanVM.Protocol.EndToEnd.Complete.Facts
-public import LeanVM.Protocol.Verifier
+import LeanVM.Protocol.Verifier
+import LeanVM.Protocol.EndToEnd.Front.LayoutStack
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 
 /-!
 # One side of the leaf decomposition
@@ -34,8 +36,8 @@ blocks added and the side's total. This module states what it computes:
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete Finset
+openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
+openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete Finset
 
 @[expose] public section
 

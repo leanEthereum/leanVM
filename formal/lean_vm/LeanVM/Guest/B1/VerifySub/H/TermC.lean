@@ -23,15 +23,14 @@ public import LeanVM.Guest.B1.Terminal.TermWeight
 `ChildSegs.termPre`: on a memory holding `certify_placement`'s buffers, `open_stacked`'s points
 and the terminal's words (`termLin`), `TermPre` holds of the honest child.
 `ChildSegs.term_via`: the terminal callee, entered (`termOk`), is a call on those words and
-arguments, its precondition and regions holding. `ChildSegs.term_kidB`,
-`ChildSegs.term_kidBW`: it is complete within `termBound` (by a tree within its weights).
+arguments, its precondition and regions holding.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Node LeanVM.Guest.Memory
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Node LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -177,7 +176,7 @@ theorem regionL_of {L : Main.Layout} {q : ℕ × List E} (hq : q ∈ L) {i : ℕ
 `check_opening_terminal` on words `Lin` holding its precondition and its regions, at its honest
 arguments. -/
 theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ)
-    (pv : List (List E × Main.Layout)) (ht : ((S.kids bs sqE).getD 15 noKid pv).taken = true)
+    (pv : List (List E × Main.Layout)) (ht : ((S.kids bs sqE).getD 13 noKid pv).taken = true)
     (Q : String → Main.Layout → List E → (List E → Main.Layout → Prop) → Prop)
     (hQ : ∀ (Lin : Main.Layout) (B : TermBases),
       (∀ rd, Main.MemL rd Lin → TermPre rd S.layout S.bus S.claims S.kOut S.lam S.kc.2.1 S.ctab
@@ -185,15 +184,15 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ)
       (∀ i, TermRegion B S.bus.point.length S.nT (S.layout.tableLogHeights.getD opKeccak 0)
         S.layout.stackLog i → Main.RegionL Lin i) →
       Q "check_opening_terminal" Lin (S.termArgsH B) (Returns [])) :
-    Q ((S.kids bs sqE).getD 15 noKid pv).f ((S.kids bs sqE).getD 15 noKid pv).Lin
-      ((S.kids bs sqE).getD 15 noKid pv).args ((S.kids bs sqE).getD 15 noKid pv).Out := by
+    Q ((S.kids bs sqE).getD 13 noKid pv).f ((S.kids bs sqE).getD 13 noKid pv).Lin
+      ((S.kids bs sqE).getD 13 noKid pv).args ((S.kids bs sqE).getD 13 noKid pv).Out := by
   have hok : S.termOk pv := @of_decide_eq_true _ (Classical.propDecidable _) ht
-  have hLin : ((S.kids bs sqE).getD 15 noKid pv).Lin =
+  have hLin : ((S.kids bs sqE).getD 13 noKid pv).Lin =
       (ChildSegs.cpRes pv).2 ++ (ChildSegs.osRes pv).2 ++ S.termLin bs sqE := by
     show @ite _ _ (Classical.propDecidable _) _ _ = _
     rw [@ite_pos' _ _ (Classical.propDecidable _) _ _ hok]
   obtain ⟨⟨e10, e11, e136, e137, e293, -, hL3⟩, ⟨pb, pb1, -, hL14⟩⟩ := hok
-  have hargs : ((S.kids bs sqE).getD 15 noKid pv).args =
+  have hargs : ((S.kids bs sqE).getD 13 noKid pv).args =
       S.termArgsH (termBases bs sqE e293 pb pb1) := by
     show termArgs (ChildSegs.termB bs sqE pv) _ _ _ _ _ _ _ _ _ _ = _
     simp only [ChildSegs.termB, ChildSegs.termBs, hL3, hL14]
@@ -261,36 +260,6 @@ theorem bus_point_le34 (hbl : bytecode.length = 2 ^ 23) : S.bus.point.length ≤
   rw [hbus]; show S.rG.2.1.length ≤ 34; omega
 
 variable {fs : String → ℕ} {cert : String → V → ℕ}
-
-/-- **The terminal on an honest child, entered, within `termBound`.** -/
-theorem term_kidB (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 6 ≤ κ) (W : VsWordsOs fs)
-    (bs : List ℕ) (sqE : ℕ) (pv : List (List E × Main.Layout))
-    (ht : ((S.kids bs sqE).getD 15 noKid pv).taken = true) :
-    CompleteAtB fs cert κ ((S.kids bs sqE).getD 15 noKid pv).f
-      ((S.kids bs sqE).getD 15 noKid pv).Lin ((S.kids bs sqE).getD 15 noKid pv).args
-      ((S.kids bs sqE).getD 15 noKid pv).Out (termBound fs W.Beqc W.K15 W.Bcs W.Brs) :=
-  S.term_via hbl bs sqE pv ht (fun f L a O ↦ CompleteAtB fs cert κ f L a O
-    (termBound fs W.Beqc W.K15 W.Bcs W.Brs)) fun Lin B hpre hreg ↦
-    check_opening_terminal_completeAtB κ hκ B Lin (nc := S.nT) (by have := S.nT_le hbl; omega) rfl
-      (fun rd _ hm ↦ hpre rd hm) hreg (S.bus_point_le34 hbl) (S.fin hbl) W.hEqc W.hL15 W.hCsF
-      W.hrs
-
-/-- **The terminal on an honest child, entered, within `termBound` by a tree within its
-weights.** -/
-theorem term_kidBW (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 6 ≤ κ) (W : VsWordsOs fs)
-    (bs : List ℕ) (sqE : ℕ) (pv : List (List E × Main.Layout))
-    (ht : ((S.kids bs sqE).getD 15 noKid pv).taken = true) :
-    CompleteAtDTB fs cert κ ((S.kids bs sqE).getD 15 noKid pv).f
-      ((S.kids bs sqE).getD 15 noKid pv).Lin ((S.kids bs sqE).getD 15 noKid pv).args
-      ((S.kids bs sqE).getD 15 noKid pv).Out
-      (fun t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t)
-      (termBound fs W.Beqc W.K15 W.Bcs W.Brs) :=
-  S.term_via hbl bs sqE pv ht (fun f L a O ↦ CompleteAtDTB fs cert κ f L a O
-    (fun t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t)
-    (termBound fs W.Beqc W.K15 W.Bcs W.Brs)) fun Lin B hpre hreg ↦
-    check_opening_terminal_completeAtBW κ hκ B Lin (nc := S.nT) (by have := S.nT_le hbl; omega) rfl
-      (fun rd _ hm ↦ hpre rd hm) hreg (S.bus_point_le34 hbl) (S.fin hbl) W.hEqc W.hL15 W.hCsF
-      W.hrs W.ωv W.Weqc W.W15 W.Wst W.Wcs W.Wrsw W.hEqcW W.hStW W.hCsW W.h15W W.hrswW
 
 end ChildSegs
 

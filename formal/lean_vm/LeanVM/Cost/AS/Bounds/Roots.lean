@@ -9,6 +9,14 @@ import all LeanVM.Protocol.EndToEnd.Sound.SkelBus
 import all LeanVM.Protocol.EndToEnd.Sound.SkelLeaves
 import all LeanVM.Protocol.EndToEnd.Sound.Avail
 import all Statement.LeanVmVerifier
+import all Statement.Verifier.Transcript
+import all Statement.Verifier.Multilinear
+import all Statement.Verifier.Layout
+import all Statement.Verifier.Bus
+import all Statement.Verifier.Whir
+import all Statement.Verifier.Keccak
+import all Statement.Verifier.RingSwitch
+import all Statement.Verifier.Lib
 
 /-!
 # The replay's roots
@@ -21,8 +29,8 @@ roots, each of height at most the stack tree's and width `32` to `64` (`ladderRo
 
 namespace LeanVM.Cost.Bounds.AS
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Verifier
-open LeanVM.Extraction.AS LeanVM.Extraction.Fast LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Verifier
+openLeanVM.Extraction.AS LeanVM.Extraction.Fast LeanVM.Protocol.Compile
 
 public section
 

@@ -2,11 +2,23 @@ module
 
 public import XmssSecurity.Proof.FirstLaneEagerBound
 public import XmssSecurity.Proof.FirstLaneHazardEnforcement
-public import XmssSecurity.Proof.MarginalCoupling
 public import XmssSecurity.Proof.CacheAgreement
 public import VCVio.ProgramLogic.Relational.FromUnary
 
 @[expose] public section
+
+/-!
+# Coupling a budgeted simulation with the first lane, up to a hit
+
+`relTriple_simulateQ_bind_bounded_firstLane` couples a simulation over `StateT` with one into the
+first-lane oracle, simulated eagerly from a fixed table, under a per-query hazard cost and a budget
+that each step consumes. From a step coupling that keeps a state relation and the hazard count
+within the budget used, or else produces a combined hit, and a matching coupling of the final steps,
+it couples the whole runs: outputs equal, states related and at most `countLimit` hazards, or a
+combined hit on the trace cut at `hitLimit` hazards. A hit, once reached, persists through the rest
+of the run (`relTriple_enforcedHit_append`). `CappedExactFirstLaneBound` and `OwnFirstLane` apply
+it.
+-/
 
 open OracleComp OracleSpec
 open OracleComp.ProgramLogic.Relational
@@ -14,7 +26,7 @@ open OracleComp.ProgramLogic.Relational
 namespace XmssSecurity
 
 
-theorem relTriple_enforcedHit_append
+theorem relTriple_enforcedHit_append {Index : Type _} {α : Type _} {β : Type _}
     [Fintype Index] [DecidableEq Index]
     (table : Index → Digest) (limit : Nat)
     (history fragment : FirstLaneOracleSimulation.ActionTrace Index)
@@ -44,7 +56,7 @@ theorem relTriple_enforcedHit_append
         table limit (history ++ fragment) result.2 hhit
   simpa only [id_map] using hmapped
 
-theorem relTriple_simulateQ_bind_bounded_firstLane
+theorem relTriple_simulateQ_bind_bounded_firstLane {ι : Type _} {Index : Type _} {σ₁ : Type _} {σ₂ : Type _} {α : Type _} {β : Type _}
     {spec : OracleSpec ι}
     [Fintype Index] [DecidableEq Index]
     (table : Index → Digest)

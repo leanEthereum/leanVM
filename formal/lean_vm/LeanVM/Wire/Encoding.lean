@@ -8,7 +8,7 @@
 
 module
 
-public import Statement.LeanVmVerifier
+public import Statement.Verifier.Lib
 
 /-!
 # The proof's wire encoding
@@ -27,7 +27,7 @@ The pruning idea, and its formalization on leanerVM's main branch, are scaraven'
 
 namespace LeanVM.Protocol.Compile
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 /-! ## The proof's wire encoding (`crates/verifier/src/wire.rs`)
 
@@ -259,7 +259,7 @@ end LeanVM.Protocol.Compile
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
 /-! ## The proof's wire encoding (`Proof::to_bytes`, `crates/verifier/src/wire.rs`)
 

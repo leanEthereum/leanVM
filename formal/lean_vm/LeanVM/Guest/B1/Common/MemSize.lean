@@ -6,7 +6,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.ExpTables
+import LeanVM.Guest.B1.Common.Basic
 
 /-!
 # The memory's size
@@ -17,7 +18,7 @@ public import LeanVM.Guest.B1.Common.Basic
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 

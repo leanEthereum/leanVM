@@ -1,4 +1,4 @@
-import Statement.LeanVmVerifier
+import Statement.Verifier.Lib
 
 /-!
 # The sponge's permutation input, compiled once per permutation
@@ -9,7 +9,7 @@ rebuilt for each; `duplexInput.fast` builds it once, as an array.
 
 namespace LeanVM.Protocol.Compile
 
-open LeanVM.Semantics
+openLeanVM.Semantics
 
 /-- `duplexInput`, the waiting scalars' lanes built once. -/
 def duplexInput.fast (sp : Sponge) : KeccakState :=

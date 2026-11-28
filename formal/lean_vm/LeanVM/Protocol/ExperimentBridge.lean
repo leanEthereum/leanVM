@@ -2,8 +2,13 @@ module
 
 public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.Compile.Rom.Bridge
-public import LeanVM.Prover.Refine
-public import Common.PiOnly
+import LeanVM.Prover.Refine
+import Common.PiOnly
+public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
+public import Mathlib.Algebra.Algebra.ZMod
+public import Mathlib.Analysis.Complex.ExponentialBounds
+public import Mathlib.LinearAlgebra.Lagrange
+public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 
 @[expose] public section
 
@@ -27,13 +32,13 @@ recorded (`Rpm.runAdversaryThen`).
   two-call one.
 -/
 
-open OracleComp OracleSpec
-open scoped ENNReal
+openOracleComp OracleSpec
+open scopedENNReal
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Compile.Rom
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Compile.Rom
 open Common (RandomPermutationOracles OracleQueryLog PermutationEdges queryPermutation
   loggedOracles lazyRandomPermutationOracles runWithRandomPermutation)
 
@@ -102,9 +107,9 @@ theorem verifier_queryPermutation (prog : LeanIsaProgram) (input : PublicInput) 
 
 theorem prover_queryPermutation (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog)
     (ρ fuel : ℕ) :
-    leanVmHonestProver queryPermutation prog input t ρ fuel =
+    LeanVM.Prover.prove queryPermutation prog input t ρ fuel =
       simulateQ keccakCallsOverQueryPermutation (proverWithHash prog input t ρ fuel) := by
-  rw [leanVmHonestProver, Prover.prove_eq_withHash, proverWithHash, simulateQ_proveWithHash]; rfl
+  rw [Prover.prove_eq_withHash, proverWithHash, simulateQ_proveWithHash]; rfl
 
 /-! ## The adversary's transcript -/
 
@@ -168,7 +173,7 @@ theorem map_soundnessExperiment (A : RandomPermutationAdversary) :
 
 theorem verifierCompletenessExperiment_eq_withHash (prog : LeanIsaProgram) (input : PublicInput)
     (t : Execution prog) (ρ fuel : ℕ) :
-    completenessExperiment leanVmHonestProver prog input t ρ fuel =
+    completenessExperiment prog input t ρ fuel =
       verifierCompletenessExperimentWithHash proverWithHash prog input t ρ fuel := by
   simp only [completenessExperiment, verifierCompletenessExperimentWithHash,
     runWithRandomPermutation, prover_queryPermutation, verifier_queryPermutation]

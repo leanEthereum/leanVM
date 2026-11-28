@@ -26,7 +26,7 @@ schemes it imports (`LeanVM`, `LeanXmss`, `Sphincs`, `LeanDa`).
   instruction checks Keccak-f[1600], the guest's own in-circuit check.)
 -/
 
-open Lean Meta Elab Command
+openLean Meta Elab Command
 
 /-- The prefixes the traversals follow. -/
 def followed : List Name := [`LeanVM, `LeanXmss, `Sphincs, `LeanDa]
@@ -102,6 +102,6 @@ run_meta do
 run_meta do
   let forbidden := ["xmssVerify", "sphincsVerify", "LeanXmss.verify", "Sphincs.verify",
     "verifyDeferred", "verifyDeferredWith", "Verifier.verify", "verifyWith",
-    "MatrixWitness.Opens", "Node.batch"]
+    "MatrixWitness.Opens", "Batch.batch", "Batch.batchWith"]
   let (_, hits) ← traverse ``LeanVM.Guest.End.decode (endsWithAny · forbidden)
   logInfo (showHits hits)

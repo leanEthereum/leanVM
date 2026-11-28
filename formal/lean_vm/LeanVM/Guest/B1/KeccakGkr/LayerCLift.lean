@@ -22,14 +22,14 @@ public import LeanVM.Guest.B1.Bits.GrindPlaced
   claim's record at `out` pointing into `layerBufs`, and the grind's window tables
   (`winTabWords`, at `tbE`).
 * `layer_kids`: on a memory holding both, the eight-round loop and the remainder loop hold,
-  loading from them; `layer_grind`: `grind_check__L3` holds of any word passing the grind.
+  loading from them.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-open LeanVM.Core.Memory LeanVM.Guest.Lift
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Core.Memory LeanVM.Guest.Lift
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
@@ -222,24 +222,6 @@ theorem layer_kids {first : ℕ} (hf : first < 2) (D : LayerData) (CL : ClaimLay
         unfold LayerData.recK; split <;> omega
       rw [this]
       omega
-
-variable {fs : String → ℕ} {cert : String → V → ℕ}
-
-/-- **`grind_check__L3`, placed, on the window tables at `tbE`**, of any word passing the grind. -/
-theorem layer_grind_completeD {κ : ℕ} (hκ : 11 ≤ κ) {L : Main.Layout} {tbE : ℕ}
-    (hq : (tbE, winTabWords) ∈ L) {v : E} (hv : (v.limb 0).lane.toNat % 2 ^ 3 = 0) :
-    CompleteAtD fs cert κ (grindCheckName 3) L [v, ptr tbE] (Returns []) :=
-  grind_check_completeD (bits := 3) (by decide) hκ [v, ptr tbE] [] L
-    fun _ _ hm ↦ ⟨rfl, v, ptr tbE, rfl, winTabs_of_memL hm hq, hv⟩
-
-/-- **`grind_check__L3` holds** of any word passing the grind, on a memory holding the window
-tables at `tbE`. -/
-theorem layer_grind {κ : ℕ} (hκ : 11 ≤ κ) {L : Main.Layout} {tbE : ℕ}
-    (hq : (tbE, winTabWords) ∈ L) {rd : Reader} (hlow : LowDef κ rd) (hm : MemL rd L) {v : E}
-    (hv : (v.limb 0).lane.toNat % 2 ^ 3 = 0) :
-    coreProgram.Rel rd (grindCheckName 3) [v, ptr tbE] [] :=
-  (grind_relAtIn (fs := fun _ ↦ 0) (cert := fun _ _ ↦ 0) (bits := 3) (by decide) hκ
-    (fun _ _ hm' ↦ ⟨rfl, v, ptr tbE, rfl, winTabs_of_memL hm' hq, hv⟩) 0 hlow hm).relAt.rel
 
 end
 end LeanVM.Guest.B1.VerifySub

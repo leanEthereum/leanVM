@@ -34,9 +34,9 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+openLeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash
 open LeanVM.Prover (proveWithHash witness? witness?_spec isSome_witness?_iff corr_honestScript
   runScript_corr runScript_eq_proveM traceSizes traceWitness childFor_trace)
 
@@ -76,14 +76,6 @@ theorem proveWithHash_eq_none
     simp only [hρ, ↓reduceIte]
 
 end Monadic
-
-/-- A strategy that wins every interactive run, committing well-shaped words, wins from the
-start for every choice of the challenges (`Strategy.acceptsFrom_of_runFrom`, stated on `runI`
-so that a concrete program is not unfolded). -/
-theorem acceptsFrom_of_runI {S : Strategy} {P : VerifierProgram Bool}
-    (h1 : ∀ chal, runI P S chal = some true) (h2 : ∀ chal, shapedI P S chal) :
-    S.AcceptsFrom P [] :=
-  Strategy.acceptsFrom_of_runFrom P [] h1 h2
 
 /-- The facts of the leanVM verifier program and the strategy `leanVmProver` the proofs below
 use, on a valid execution within the cap at a valid rate: the strategy wins every interactive run

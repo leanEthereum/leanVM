@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Builds and checks the statement package and the five proof projects as .github/workflows/lean.yml
-# does, one after another, each in its own directory with its own manifest, then lean_vm against
-# this repository's Rust (`leanvm`). The files derived from the guest are not committed: the first
-# build that reads them writes them (`regen-guest.sh`), so `statement`, `lean_vm`, `leanvm` and `lean`
-# need cargo. `lake build` at the root runs it.
+# Builds and checks the statement package (with `fast_fields`, which it requires) and the five proof
+# projects as .github/workflows/lean.yml does, one after another, each in its own directory with its
+# own manifest, then lean_vm against this repository's Rust (`leanvm`). The files derived from the
+# guest are not committed: the first build that reads them writes them (`regen-guest.sh`), so
+# `statement`, `lean_vm`, `leanvm` and `lean` need cargo. `lake build` at the root runs it.
 #
 #   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [leanvm]
 #   (default: all seven; `lean` is the first six, built together first, `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
-# `lake-build.py`, which admits its modules by memory within a systemd scope.
+# `lake-build.py`, which admits its modules by memory within a systemd scope. macOS has neither the
+# cap nor the scope: `lake-build.py`'s budget is the only guard there.
 #
 # The checks after a build read it and write nothing, so they run at once (`bg`), each one's output
 # printed, in order, when all are done (`wait_bg`).
@@ -21,7 +22,7 @@ trap 'kill $(jobs -p) 2> /dev/null || true; rm -rf "$log"' EXIT
 
 step() { printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"; }
 fail() { echo "error: $*" >&2; exit 1; }
-capped() { (ulimit -v "${LEAN_VMEM_KB:-40000000}"; exec "$@"); }
+capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
 cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
 par=$((cores / 4 > 4 ? cores / 4 : 4))  # the differential tests' Lean processes, each
 
@@ -108,21 +109,17 @@ build() {
   fi
 }
 
-# Each theorem after the module $2 depends on Lean's three axioms only, asked from outside (`bg`), in the workspace
-# that built it: its own, or lean_vm's after `together`.
+# Check the listed declarations in the workspace that built them, or in lean_vm's workspace
+# after `together`.
 axioms_in=""
 axioms() { bg "$1: axiom footprint" axioms_of "$@"; }
 axioms_of() {
-  local dir=$1 module=$2 t; shift 2
-  { echo "import $module"; for t in "$@"; do echo "#print axioms $t"; done; } > "$log/axioms-$dir.lean"
-  (cd "${axioms_in:-$dir}" && capped lake env lean "$log/axioms-$dir.lean") | tee "$log/axioms-$dir.txt"
-  for t in "$@"; do
-    grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$log/axioms-$dir.txt" \
-      || fail "$dir: $t depends on more axioms"
-  done
+  local dir=$1 modules=$2 checker="$PWD/tools/axiom-footprint.sh"; shift 2
+  (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$dir" "$modules" "$@")
 }
 
-# The statement: definitions and end statements only, importing Mathlib, VCVio, CompPoly and itself.
+# The statement: definitions and end statements only, importing Mathlib, VCVio, CompPoly, `fast_fields`
+# and itself, and `import all` only of its own generated data (`Statement.Data`).
 # Its generated guest data is heavy, so its modules are admitted by memory.
 lakefiles() {
   once lakefiles || return 0
@@ -134,11 +131,16 @@ lakefiles() {
 
 statement() {
   no_escapes Statement
+  no_escapes fast_fields
   lakefiles
-  step "Statement: imports only Mathlib, VCVio, CompPoly and itself"
-  if grep -rnE '^(public )?(meta )?import ' --include='*.lean' --exclude-dir=.lake Statement \
-      | grep -vE ':[0-9]+:(public )?(meta )?import (Mathlib|VCVio|CompPoly|Statement)\.'; then
-    fail "Statement imports more than Mathlib, VCVio, CompPoly and itself"
+  step "Statement: imports only Mathlib, VCVio, CompPoly, fast_fields and itself"
+  if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake Statement \
+      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields|Statement)\.|all[[:space:]]+Statement\.Data\.)'; then
+    fail "Statement imports more than Mathlib, VCVio, CompPoly, fast_fields and itself, or \`import all\` beyond Statement.Data"
+  fi
+  if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake fast_fields \
+      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'; then
+    fail "fast_fields imports more than Mathlib, CompPoly and itself"
   fi
   cache_get Statement
   export_guest
@@ -153,9 +155,9 @@ common() {
   cache_get common
   build common 'Common'
   axioms common Common Common.indifferentiability Common.transfer Common.transfer2 \
-    Common.keccak256_indifferentiable Common.keccak256_transfer Common.keccak256_transfer2 \
+    Common.keccak256_transfer Common.keccak256_transfer2 \
     Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
-    Common.SeedDuplex.duplex_le Common.SeedDuplex.duplex_ge
+    Common.SeedDuplex.duplex_le
 }
 
 lean_xmss() {
@@ -171,32 +173,29 @@ lean_sphincs() {
   cache_get lean_sphincs
   # The kernel-checked tables (`decide +kernel`) are the heavy modules, each within about 3 GB.
   build lean_sphincs '(Sphincs|FORS)/'
-  axioms lean_sphincs Sphincs Sphincs.leanSphincsStronglyUnforgeable FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
+  axioms lean_sphincs "Sphincs FORS" Sphincs.leanSphincsStronglyUnforgeable FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
 }
 
-# LeanDA's security: Benedikt Wagner's framework, theorems and proofs (b-wagn/fv-pq-da), ported
-# and instantiated with LeanDA.
+# LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),
+# instantiated with LeanDA.
 lean_da() {
   no_escapes lean_da
   cache_get lean_da
   build lean_da '(LeanDa|PqDas)'
-  axioms lean_da LeanDa LeanDa.leanDa_perfectlyComplete_rpm LeanDa.leanDa_positionBinding \
-    LeanDa.leanDa_codeBinding LeanDa.checker_sound LeanDa.commitCodewords_eq_commitCells \
-    LeanDa.dualCodeword_eq_dualCodewordAt LeanDa.membershipChallengeM_id \
-    LeanDa.leanDa_positionBinding_rpm LeanDa.leanDa_codeBinding_rpm \
-    LeanDa.leanDa_codeBinding_rpm_bound
+  axioms lean_da LeanDa LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm \
+    LeanDa.leanDa_membershipSound_rpm LeanDa.commitCodewords_eq_commitCells
 }
 
 # Every lean_vm executable, in one build.
-EXES=(node-vectors guest-core guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove test-runs)
+EXES=(node-vectors guest-core guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs)
 
-# The six projects' targets and lean_vm's executables in one build from lean_vm, whose workspace holds the other
-# five, so that their modules build beside lean_vm's instead of one project after another. The projects' own builds
-# below are then skipped.
+# The projects' targets (`fast_fields`' through the statement's) and lean_vm's executables in one build from
+# lean_vm, whose workspace holds the other six, so that their modules build beside lean_vm's instead of one
+# project after another. The projects' own builds below are then skipped.
 together() {
   local p
   lakefiles
-  for p in Statement common lean_xmss lean_sphincs lean_da lean_vm; do
+  for p in Statement fast_fields common lean_xmss lean_sphincs lean_da lean_vm; do
     no_escapes "$p"
   done
   for p in Statement common lean_xmss lean_sphincs lean_da lean_vm; do
@@ -204,7 +203,7 @@ together() {
   done
   wait_bg
   regen
-  step "all six projects: one build, its modules admitted by memory"
+  step "all seven projects: one build, its modules admitted by memory"
   python3 -I lake-build.py lean_vm LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common \
     @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget \
     @lean-sphincs-security/Sphincs @lean-sphincs-security/FORS @lean-da-security/LeanDa 2>&1 | tee "$log/build.txt"
@@ -254,7 +253,7 @@ leanvm() {
   bg "leanvm: the fold rounds' table is the prover's (whir-fold-table)" \
     cargo run --release --manifest-path lean_vm/scripts/whir-fold-table/Cargo.toml -- \
     lean_vm/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable.lean --check
-  bg "leanvm: the honest hints are the Rust's, and the guest runs on them (guest-diff)" guest_diff
+  bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
   # verification only; key generation and signing are run by hand (`scheme-vectors --xmss-sign`,
   # lean_sphincs' `lake exe signature-kat`)
   bg "leanvm: EthLib's vectors on the statement's verifiers, compiled (scheme-vectors)" \
@@ -268,9 +267,12 @@ leanvm() {
 guest_diff() {
   local gd
   gd=$(mktemp -d)
-  (cd lean_vm && LEANVM_GUEST_DIFF="$gd" cargo test --release \
+  (cd lean_vm && LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" cargo test --release \
     --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored)
-  in_lean_vm .lake/build/bin/guest-diff "$gd"/*.txt
+  in_lean_vm .lake/build/bin/guest-diff "$gd"/diff/*.txt
+  in_lean_vm .lake/build/bin/leanvm-execute "$gd"/exec/*/
+  in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" "$gd"/diff/*.txt
+  in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" --prove "$gd"/diff/leaf.txt
   rm -rf "$gd"
 }
 fuzz_verifier() {
@@ -285,12 +287,13 @@ prover_diff() {
   local pd
   pd=$(mktemp -d)
   lean_vm/scripts/export-prover-traces-rust.sh "$pd" > /dev/null
+  in_lean_vm .lake/build/bin/leanvm-execute "$pd"/*/
   (cd lean_vm && python3 -I scripts/prover-diff.py "$pd" --mutations 40 --jobs "$par" --identical \
     --expected tests/fixtures/verifier)
   rm -rf "$pd"
 }
 
-# `lean`: the six Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the seven Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in

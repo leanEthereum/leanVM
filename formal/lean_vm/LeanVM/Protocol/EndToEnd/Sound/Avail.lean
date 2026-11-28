@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Sound.CutXrun
 public import LeanVM.Protocol.Compile.Rom.Chain
+public import LeanVM.Protocol.Verifier.Cost
 
 /-!
 # What the extractor can read
@@ -25,7 +26,7 @@ answers is the same). `avail_or_hit` says so for every accepted proof.
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
   LeanVM.Protocol.KeccakHash
 

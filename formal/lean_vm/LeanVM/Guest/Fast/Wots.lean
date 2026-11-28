@@ -43,7 +43,7 @@ def cwCellA (lanes : List ℕ) (G dg : ℕ) (base : Array ℕ) (first rest : Arr
 theorem cwCellA_eq (G dg : ℕ) (base : List ℕ) (first rest : List (List ℕ)) (σ : Val) (i : ℕ) :
     cwCellA gLanes G dg base.toArray (tabA first) (tabA rest) σ i = cwCell G dg base first rest σ i := by
   unfold cwCellA cwCell
-  simp only [getD_toArray, logGTWith_gLanes]
+  simp only [List.getD_toArray, logGTWith_gLanes]
   split_ifs <;> simp only [offAtA_tabA]
 
 end

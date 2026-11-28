@@ -22,17 +22,17 @@ public import LeanVM.Guest.B1.Sig.SphincsSig
   (`adrsCell1_add_words23`);
 * `forsTreeRecover_cells`: the statement's FORS tree root of an opening whose secret and path are
   cells' values is `fRootE`'s;
-* `forsSib_eq`, `forsTreeBase_eq`: the siblings and secrets at `SphincsSig`'s positions;
+* `sForsSib_eq`, `forsTreeBase_eq`: the siblings and secrets at `SphincsSig`'s positions;
 * `forsKey_sound`: the FORS key is `forsRecover` of `sForsOpeningOf`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (eOfNat)
-open HashSig HashSig.OverPermutation
-open Sphincs Sphincs.Verification
+openHashSig HashSig.OverPermutation
+openSphincs Sphincs.Verification
 
 @[expose] public section
 

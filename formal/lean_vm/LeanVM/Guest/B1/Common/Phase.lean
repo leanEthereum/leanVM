@@ -7,7 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.WithHash
+public import LeanVM.Protocol.RunWithHash
+import LeanVM.Protocol.WithHash
 
 /-!
 # A phase of openings
@@ -26,7 +27,7 @@ the root (`openAllWithHash`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 @[expose] public section
 

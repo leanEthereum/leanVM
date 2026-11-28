@@ -8,7 +8,9 @@ module
 
 public import LeanVM.Protocol.Field
 public import LeanVM.Protocol.ToCompPoly.BitProductTable
-public import LeanVM.Arithmetization.Bytecode
+import LeanVM.Arithmetization.Bytecode
+public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import Statement.LeanIsa
 
 /-!
 # Fixed public columns
@@ -39,8 +41,8 @@ instance and the compiled verifier; no phase of the oracle protocol imports it.
 
 namespace LeanVM.Protocol
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-open CompPoly CMlPolynomialEval
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+openCompPoly CMlPolynomialEval
 
 @[expose] public section
 

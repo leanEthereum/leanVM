@@ -26,8 +26,8 @@ The Spec's side of `open_stacked`, no guest value in it.
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -60,11 +60,6 @@ theorem RunsWith.bind' {α β : Type} {p : VerifierProgram α} {f : α → Verif
     {r0 r1 r2 : List (Digest × ℕ × ℕ)} {a : α} {b : β}
     (h1 : RunsWith p s xs os1 r0 a s1 r1) (h2 : RunsWith (f a) s1 ys os2 r1 b s2 r2) :
     RunsWith (p.bind f) s (xs ++ ys) (os1 ++ os2) r0 b s2 r2 := RunsWith.bind h1 h2
-
-/-- `RunsTo.bind` on `VerifierProgram.bind`. -/
-theorem RunsTo.bind' {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
-    {s s1 s2 : Fs} {xs ys : List E} {a : α} {b : β} (h1 : RunsTo p s xs a s1)
-    (h2 : RunsTo (f a) s1 ys b s2) : RunsTo (p.bind f) s (xs ++ ys) b s2 := RunsTo.bind h1 h2
 
 theorem RunsWith.of_eq {α : Type} {p : VerifierProgram α} {s s' t t' : Fs} {xs xs' : List E}
     {os os' : List (List Opening)} {r r' q q' : List (Digest × ℕ × ℕ)} {a a' : α}

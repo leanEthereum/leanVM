@@ -1,5 +1,59 @@
 # Changelog
 
+## [0.19.1](https://github.com/leanEthereum/leanVM/compare/bindings-v0.19.0...bindings-v0.19.1) (2026-11-27)
+
+
+### Performance Improvements
+
+* **lean_vrf:** hash whole subtrees in batches ([fdd593c](https://github.com/leanEthereum/leanVM/commit/fdd593cb6c207b21cb824db5bd19311e67e0a8aa))
+
+## [0.19.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.18.0...bindings-v0.19.0) (2026-11-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* `lean_xmss::MAX_CACHED_BOTTOM_TREES` (and its `lean_vm::lean_xmss` re-export) is renamed `DEFAULT_BOTTOM_TREE_CACHE_SIZE`.
+
+### Features
+
+* leanXMSS keys cache 8 bottom trees by default, tunable per key ([3d84ffc](https://github.com/leanEthereum/leanVM/commit/3d84ffc3c866d66f4c632848f8fc6f30a3350f76))
+* PROTOCOL_VERSION ([3f51bd5](https://github.com/leanEthereum/leanVM/commit/3f51bd5cd4ace29196705369cf2934fedc3af922))
+
+
+### Bug Fixes
+
+* **experimental:** type unwritten buffers as MaybeUninit ([20a75c1](https://github.com/leanEthereum/leanVM/commit/20a75c102288b6016b5ff8057f8c51c80a222f77))
+
+
+### Performance Improvements
+
+* **aggregation:** skip the top leanXMSS layer's walk in its hints ([12d9a7d](https://github.com/leanEthereum/leanVM/commit/12d9a7d2da1de41227ca37919705c21522f8849f))
+* **lean_xmss:** hash a signature's chain steps in batches ([c5a6c88](https://github.com/leanEthereum/leanVM/commit/c5a6c88f7c494694815cb06e8b6a63b99e4505cc))
+
+## [0.18.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.17.0...bindings-v0.18.0) (2026-11-24)
+
+
+### Features
+
+* setup picks the experimental prover's CPU tier ([c0fc37f](https://github.com/leanEthereum/leanVM/commit/c0fc37f24d53bf347e2642d5f6ceba687e70ecf3))
+
+
+### Performance Improvements
+
+* faster XMSS key generation and signing ([#859](https://github.com/leanEthereum/leanVM/issues/859)) ([fef5de5](https://github.com/leanEthereum/leanVM/commit/fef5de5088e6abbe17db7f2f9be663e85d4e4c8c))
+
+## [0.17.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.16.0...bindings-v0.17.0) (2026-11-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* the bindings' Sidecar API is replaced by in-process aggregate/from_bytes and setup(threads); the leanvm-sidecar binary and lean_vm's `sidecar` feature are removed.
+
+### Features
+
+* bindings prove in-process with jemalloc and runtime CPU tiers; remove the sidecar ([#848](https://github.com/leanEthereum/leanVM/issues/848)) ([be190e9](https://github.com/leanEthereum/leanVM/commit/be190e90a2797dd2a0778ff483554e6446536c49))
+* **bindings:** .NET bindings, packaged for NuGet as Ethereum.LeanPq ([#854](https://github.com/leanEthereum/leanVM/issues/854)) ([6337032](https://github.com/leanEthereum/leanVM/commit/63370326843afc1246e00f9a70b7527cff205b01))
+
 ## [0.16.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.15.0...bindings-v0.16.0) (2026-11-20)
 
 

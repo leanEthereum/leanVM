@@ -6,11 +6,12 @@
 
 module
 
-public import LeanVM.Protocol.Extraction.AS.Hash
+import LeanVM.Protocol.Extraction.AS.Hash
 public import LeanVM.Protocol.Extraction.Fast.Transcript
-public import LeanVM.Protocol.Extraction.Fast.RunVec
-public import LeanVM.Protocol.Extraction.Fast.AfterRoot
+import LeanVM.Protocol.Extraction.Fast.RunVec
+import LeanVM.Protocol.Extraction.Fast.AfterRoot
 public import LeanVM.Protocol.LeanVMRpmASC
+public import LeanVM.Protocol.Extraction.AS.Forward
 
 /-!
 # The extractor on the transcript's indices
@@ -24,10 +25,10 @@ Wherever the skeleton's extractor returns an execution, it returns it (`extractM
 
 namespace LeanVM.Extraction.AS
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
-open LeanVM.Extraction.Fast Common
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
+openLeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+openLeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 @[expose] public section

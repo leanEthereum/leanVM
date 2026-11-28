@@ -5,6 +5,10 @@ public import LeanVM.Cost.Bounds.Guest.Frames
 public import LeanVM.Cost.Bounds.Guest.Da
 public import LeanVM.Cost.Bounds.Decoder.SelfTest
 public import LeanVM.Cost.Decoder.Witness
+public import LeanVM.Cost.Bounds.Decoder.EntryTable
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.«main»
 
 /-!
 # Bounds on the guest decoder's prices: the witness
@@ -45,37 +49,37 @@ theorem nDirect_cost (D : DiscreteLogTables) (hP : Includes P Decoder.nDirectC.c
     (hG : GLogBound P D G) :
     machineCost P Decoder.nDirectC.costIdx [encodeValue D, σV] ≤ S + G + 11 := by
   rw [Decoder.nDirectC.costEq P hP D σ σV hσ]
-  have := hG (σ (.n 7)); have := hS (.n 7); omega
+  have := hG (σ (.n (val% «main» "meta[7]"))); have := hS (.n (val% «main» "meta[7]")); omega
 
 theorem nKids_cost (D : DiscreteLogTables) (hP : Includes P Decoder.nKidsC.costDeps)
     (hG : GLogBound P D G) :
     machineCost P Decoder.nKidsC.costIdx [encodeValue D, σV] ≤ S + G + 11 := by
   rw [Decoder.nKidsC.costEq P hP D σ σV hσ]
-  have := hG (σ (.n 6)); have := hS (.n 6); omega
+  have := hG (σ (.n (val% «main» "meta[6]"))); have := hS (.n (val% «main» "meta[6]")); omega
 
 theorem lxSlots_cost (D : DiscreteLogTables) (hP : Includes P Decoder.lxSlotsC.costDeps)
     (hG : GLogBound P D G) :
     machineCost P Decoder.lxSlotsC.costIdx [encodeValue D, σV] ≤ S + G + 11 := by
   rw [Decoder.lxSlotsC.costEq P hP D σ σV hσ]
-  have := hG (σ (.n 22)); have := hS (.n 22); omega
+  have := hG (σ (.n (val% «main» "lx_slots_g"))); have := hS (.n (val% «main» "lx_slots_g")); omega
 
 theorem lsSlots_cost (D : DiscreteLogTables) (hP : Includes P Decoder.lsSlotsC.costDeps)
     (hG : GLogBound P D G) :
     machineCost P Decoder.lsSlotsC.costIdx [encodeValue D, σV] ≤ S + G + 11 := by
   rw [Decoder.lsSlotsC.costEq P hP D σ σV hσ]
-  have := hG (σ (.n 23)); have := hS (.n 23); omega
+  have := hG (σ (.n (val% «main» "lean_sphincs_slots_g"))); have := hS (.n (val% «main» "lean_sphincs_slots_g")); omega
 
 theorem nRawX_cost (D : DiscreteLogTables) (hP : Includes P Decoder.nRawXC.costDeps)
     (hG : GLogBound P D G) :
     machineCost P Decoder.nRawXC.costIdx [encodeValue D, σV] ≤ S + G + 11 := by
   rw [Decoder.nRawXC.costEq P hP D σ σV hσ]
-  have := hG (σ (.n 2)); have := hS (.n 2); omega
+  have := hG (σ (.n (val% «main» "meta[2]"))); have := hS (.n (val% «main» "meta[2]")); omega
 
 theorem nRawS_cost (D : DiscreteLogTables) (hP : Includes P Decoder.nRawSC.costDeps)
     (hG : GLogBound P D G) :
     machineCost P Decoder.nRawSC.costIdx [encodeValue D, σV] ≤ S + G + 11 := by
   rw [Decoder.nRawSC.costEq P hP D σ σV hσ]
-  have := hG (σ (.n 5)); have := hS (.n 5); omega
+  have := hG (σ (.n (val% «main» "meta[5]"))); have := hS (.n (val% «main» "meta[5]")); omega
 
 /-- The DA claim (`dvClaimC`): `4·S + 93`. -/
 theorem dvClaim_cost (hP : Includes P Decoder.dvClaimC.costDeps) :
@@ -109,7 +113,7 @@ theorem daWitness_cost (D : DiscreteLogTables) (hP : Includes P Decoder.daWitnes
   rw [Decoder.daWitnessC.costEq P hP D σ σV hσ wD wDV hwD]
   have := nDirect_cost P hσ hS D (by includes) hG
   have := dvClaim_cost P hσ hS (by includes)
-  have := hWD [σ (.n 47)] [σ (.n 369), σ (.n 370), σ (.n 371)] (by simp)
+  have := hWD [σ (.n (val% «main» "byte_bits"))] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))] (by simp)
   have : Decoder.nDirectD D σ < 2 ^ 34 := gLogD_lt D _
   cost_facts [hS]
   limbs_one
@@ -130,8 +134,8 @@ theorem nodeWitnessOf_cost (hP : Includes P Decoder.nodeWitnessOfC.costDeps) (c 
 
 /-- **The counts the witness reads off `main`'s valuation `σ` bounded** (`K`, `N`, `X` at most
 `2^34`): at most `K` children, each region at most `N` slots, at most `X` declared claims and
-`X` raw signatures of each scheme. Every `σ` meets it at `2^34` (`gLogD_lt`); a valid run at `16`, `65535`, `65535`
-(`Bounds/Guest/Valid.lean`). -/
+`X` raw signatures of each scheme. Every `σ` meets it at `2^34` (`gLogD_lt`); a valid run at `16`,
+`2^κ`, `2^κ` (`valid_counts`, `Bounds/Guest/Valid.lean`). -/
 structure CountsWithin (D : DiscreteLogTables) (σ : Val) (K N X : ℕ) : Prop where
   kidsBound : K ≤ 2 ^ 34
   slotsBound : N ≤ 2 ^ 34
@@ -139,8 +143,8 @@ structure CountsWithin (D : DiscreteLogTables) (σ : Val) (K N X : ℕ) : Prop w
   kids : Decoder.nKidsD D σ ≤ K
   xmssSlots : Decoder.lxSlotsD D σ ≤ N
   sphincsSlots : Decoder.lsSlotsD D σ ≤ N
-  xmssClaims : Decoder.gLogD D (σ (.n 0)) ≤ X
-  sphincsClaims : Decoder.gLogD D (σ (.n 3)) ≤ X
+  xmssClaims : Decoder.gLogD D (σ (.n (val% «main» "meta[0]"))) ≤ X
+  sphincsClaims : Decoder.gLogD D (σ (.n (val% «main» "meta[3]"))) ≤ X
   rawXmss : Decoder.nRawXD D σ ≤ X
   rawSphincs : Decoder.nRawSD D σ ≤ X
 
@@ -220,14 +224,14 @@ theorem decWitAt_cost (D : DiscreteLogTables) (hP : Includes P Decoder.decWitAtC
       decWitAtPrice G R S WX WS WD WV WA K N X := by
   rw [Decoder.decWitAtC.costEq P hP D σ σV hσ rd rdV hrd wX wXV hwX wS wSV hwS wD wDV hwD wV wVV
     hwV wA wAV hwA]
-  have h1 := regionTable_cost P hrd hR D (by includes) hG (σ (.n 45)) 0 lx (by norm_num) hlx.le
-  have h2 := regionTable_cost P hrd hR D (by includes) hG (σ (.n 45)) lx ls hlx.le hls
+  have h1 := regionTable_cost P hrd hR D (by includes) hG (σ (.n (val% «main» "cover"))) 0 lx (by norm_num) hlx.le
+  have h2 := regionTable_cost P hrd hR D (by includes) hG (σ (.n (val% «main» "cover"))) lx ls hlx.le hls
   have := decWitTab_cost P hrd hR hσ hS hwX hWX hwS hWS hwD hWD hwV hwA hWA D (by includes) hG
-    K N X hK hN hX nk nrx nrs hnk hnrx hnrs (σ (.n 398)) (σ (.n 31)) (σ (.n 34)) _ _
-    (regionTable_good (rd := rd) D (σ (.n 45)) 0 lx hlx.le)
-    (regionTable_good (rd := rd) D (σ (.n 45)) lx ls hls)
-    ((regionTable_size_le (rd := rd) D (σ (.n 45)) 0 lx).trans hlxN)
-    ((regionTable_size_le (rd := rd) D (σ (.n 45)) lx ls).trans hlsN) (Decoder.l2ArgsD σ)
+    K N X hK hN hX nk nrx nrs hnk hnrx hnrs (σ (.n (val% «main» "written"))) (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) _ _
+    (regionTable_good (rd := rd) D (σ (.n (val% «main» "cover"))) 0 lx hlx.le)
+    (regionTable_good (rd := rd) D (σ (.n (val% «main» "cover"))) lx ls hls)
+    ((regionTable_size_le (rd := rd) D (σ (.n (val% «main» "cover"))) 0 lx).trans hlxN)
+    ((regionTable_size_le (rd := rd) D (σ (.n (val% «main» "cover"))) lx ls).trans hlsN) (Decoder.l2ArgsD σ)
     (by simp [Decoder.l2ArgsD]) hWV
   have := l2ArgsD_cost P hσ hS (by includes)
   have e1 : regionTablePrice G R lx ≤ regionTablePrice G R N := by
@@ -297,7 +301,7 @@ prices, the signatures' readers' `WX`, `WS` given. -/
 
 /-- **The guest decoder's witness** (`decWitNC`), the logarithm's tables `D` and the readers'
 tables `Tb` given, the leanSPHINCS reader `wS` of price at most `WS`, `da_verify`'s witness at its
-frame at most `DW` (`dvWitN_cost` at `S = F + 9`), the counts within `K N X`, each child's cursor
+frame at most `DW` (`dvWitN_cost_maxRows` at `S = F + 9`), the counts within `K N X`, each child's cursor
 length (at `verify_sub`'s frame of its arguments, `subArgsK`) at most `L`: at most
 `decWitNPrice G R S F C L DW WS K N X`. -/
 theorem decWitN_cost (D : DiscreteLogTables) (Tb : ReaderTabs) (hTb : ReaderTabsOK Tb)
@@ -311,8 +315,8 @@ theorem decWitN_cost (D : DiscreteLogTables) (Tb : ReaderTabs) (hTb : ReaderTabs
     (hwS : ∀ a : E, RunsApp P wSV [encodeValue a] (encodeValue (wS a)))
     {WS : ℕ} (hWS : ∀ a : E, appCost P wSV [encodeValue a] ≤ WS) {K N X : ℕ}
     (hc : CountsWithin D σ K N X)
-    (hLk : ∀ c < Decoder.nKidsD D σ, cl (Vn (fn_idx% verify_sub) (Decoder.subArgsK rd σ c) [] (.n 25))
-      (Vn (fn_idx% verify_sub) (Decoder.subArgsK rd σ c) [] (.n 1885)) ≤ L) :
+    (hLk : ∀ c < Decoder.nKidsD D σ, cl (Vn (fn_idx% verify_sub) (Decoder.subArgsK rd σ c) [] (.n (val% «verify_sub» "stream")))
+      (Vn (fn_idx% verify_sub) (Decoder.subArgsK rd σ c) [] (.n (val% «verify_sub» "sumcheck_target~2"))) ≤ L) :
     machineCost P Decoder.decWitNC.costIdx [encodeValue D, encodeValue Tb, σV, rdV, VnV, wXV, wSV,
       clV] ≤ decWitNPrice G R S F C L DW WX WS K N X := by
   rw [Decoder.decWitNC.costEq P hP D Tb σ σV hσ rd rdV hrd Vn VnV hVn wX wXV hwX wS wSV hwS cl clV

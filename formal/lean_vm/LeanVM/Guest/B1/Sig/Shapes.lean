@@ -32,7 +32,7 @@ inputs.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Core LeanVM.Parameters
+openLeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 
@@ -58,15 +58,6 @@ def rangeS (x : V) (bound : E) (b : Nat) : List Stmt :=
 def booleans (base n : Nat) : List Stmt :=
   (List.range n).map fun j => mulS (.n (base + j)) (.n (base + j)) (.n (base + j))
 
-/-- `shifts(bits, 0, n, out)` (`LeanVM/Guest/Program/`): out `l` at `outBase + 3·(n - 1 - l)`,
-over the bits from `bitBase`. -/
-def shifts (bitBase n outBase : Nat) : List Stmt :=
-  copyS (.n outBase) (.n (bitBase + n - 1)) ::
-  (List.range (n - 1)).flatMap fun r' => let r := r' + 1;
-    [cst (outBase + 3 * r - 2) (word 2 0),
-      mulS (.n (outBase + 3 * r - 1)) (.n (outBase + 3 * r - 2)) (.n (outBase + 3 * r - 3)),
-      addS (.n (outBase + 3 * r)) (.n (bitBase + n - 1 - r)) (.n (outBase + 3 * r - 1))]
-
 /-! ## Constants -/
 
 /-- An address's type field, `tag · 2^56`. -/
@@ -75,7 +66,7 @@ def hiMul : Nat := 2 ^ 32
 def stepMul : Nat := 2 ^ 61
 def lxTop : Nat := 2 ^ 55
 
-/-- A 128-bit literal (`lit_field`). -/
+/-- A 128-bit literal (`litField`). -/
 def lit (c : Nat) : E := word (c % 2 ^ 64) (c / 2 ^ 64 % 2 ^ 64)
 
 /-- The digit sum of `k`'s `n` low base-4 digits (`DIGIT_SUMS`). -/
@@ -96,7 +87,7 @@ def KC.isZero : KC → Bool
   | .zero => true
   | _ => false
 
-open scoped Dec in
+open scopedDec in
 /-- Whether a constant is `0x01`, the padding run's first cell. -/
 def isPadOne (c : E) : Bool := decide (c = word 1 0)
 

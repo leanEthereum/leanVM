@@ -7,7 +7,8 @@
 module
 
 public import LeanVM.Protocol.Whir.Sound.Newton
-public import LeanVM.Parameters.Field
+import LeanVM.Parameters.Field
+public import Statement.Field
 
 /-!
 # Newton decoding with nodes in `K`
@@ -20,11 +21,9 @@ a product by a `K` element (`decode1K`). Each is the decoder over `E` on the nod
 
 namespace LeanVM.Protocol.Whir.Sound.Newton
 
-open LeanVM.Parameters
+openLeanVM.Parameters
 
 @[expose] public section
-
-theorem ofK_sub (a b : K) : ofK (a - b) = ofK a - ofK b := map_sub (algebraMap K E) a b
 
 theorem ofK_inv (a : K) : ofK a⁻¹ = (ofK a)⁻¹ := map_inv₀ (algebraMap K E) a
 

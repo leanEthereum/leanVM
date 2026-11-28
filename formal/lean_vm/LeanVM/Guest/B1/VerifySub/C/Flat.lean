@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.Body
 public import LeanVM.Guest.B1.Tables.FlatLift
+import LeanVM.Compiler.KernelLit
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `verify_sub`, flat
@@ -16,20 +18,21 @@ public import LeanVM.Guest.B1.Tables.FlatLift
 (`vs_cflat`: atoms, calls, `callIf`s and one fused `match` of calls, no `ite`), place no address
 by a frame cell (`vs_caddrs`), and `verify_sub` is no loop. `vsEvL`: the evaluation list (each
 `assertNe` read as the product it checks); the checker accepts it from the `6` parameters
-(`vs_chk`).
+(`vs_chk'`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
 
 @[expose] public section
 
 /-- `verify_sub`'s statements before its `ret`. -/
 def vsCPre : List Stmt := vsT.dropLast
 
-theorem vsT_splitPre : vsT = vsCPre ++ [.ret []] := stmtsEqb_sound (by decide +kernel)
+open LeanVM.Compiler.KernelLit in
+kernel_rfl vsT_splitPre : vsT = vsCPre ⧺ [.ret []]
 
 theorem vs_cflat : vsCPre.all Stmt.flat = true := by decide +kernel
 

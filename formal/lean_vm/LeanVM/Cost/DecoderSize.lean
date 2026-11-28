@@ -69,19 +69,24 @@ theorem decoderProgramBodies_filter_places :
       [(guestPlacesTableC.costIdx, guestPlacesTableC.costBody)] := by
   rfl
 
-/-- The bound of `size_ofList_add_length` on bodies `L`, from an upper bound on one body's size at index `i` and
+/-- The bound of `size_ofList_add_length` on bodies `L`, from one body's size at index `i` and
 the others', with `d + 1` bodies up to index `k`: their sizes and two per index without a body.
 Stated for any list: on the program's bodies, a ground term, `rw` and `omega` would evaluate
 them. -/
 theorem bodies_size_bound_of_split (L : List (ℕ × Term)) (i k n r s d : ℕ) (b : Term)
-    (hf : L.filter (fun p ↦ p.1 == i) = [(i, b)]) (hb : b.size ≤ n)
+    (hf : L.filter (fun p ↦ p.1 == i) = [(i, b)]) (hb : b.size = n)
     (hrest : ((L.filter fun p ↦ !(p.1 == i)).map fun p ↦ p.2.size).sum ≤ r)
     (hmax : (L.map (·.1)).foldr max 0 = k) (hs : n + r = s) (hd : d ≤ k) :
     (L.map fun p ↦ p.2.size).sum + 2 * ((L.map (·.1)).foldr max 0 + 1) ≤
       s + 2 * (k - d) + 2 * (d + 1) := by
-  rw [sum_map_filter_add _ (fun p ↦ p.1 == i), hf, hmax, List.map_singleton, List.sum_singleton]
-  dsimp only
+  rw [sum_map_filter_add _ (fun p ↦ p.1 == i), hf, hmax, List.map_singleton, List.sum_singleton,
+    hb]
   omega
+
+/-- The bodies' sizes, the frame cells' literal's but. -/
+@[expose] def otherBodiesSize : ℕ :=
+  (((decoderProgramBodiesOf decTopC.costIdx decTopC.costDeps).filter fun p ↦ !(p.1 == guestLocsTableC.costIdx)).map
+    fun p ↦ p.2.size).sum
 
 /-- **The program's size**, evaluated: the bodies' sizes, the frame cells' literal
 (`guestPlacesTable_size`) and the others (`decide`, which reads the literal's index alone), and two

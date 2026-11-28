@@ -8,11 +8,13 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Flat
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Flat loops
 
-A `mul_range` helper (`__loopN`, parameters `x, N, …`) whose body is a flat block `A` (atoms,
+A `mul_range` helper (`__loopN_f`, parameters `x, N, …`) whose body is a flat block `A` (atoms,
 calls), then `callIf (x·g + N) self [x·g, N, …]` and `ret []`: `loop_sound_flat`, from its call
 relation at `g^k`, the loop ends at some `g^m`, `m > k`, and the body's meaning holds at every
 `g^j`, `k ≤ j < m` (the calls inside interpreted by the program's relation, a call at a finite
@@ -26,8 +28,8 @@ square-and-multiply steps compute `x^e`, `e` the digits' value.
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
+openLeanVM.Core.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -52,7 +54,7 @@ theorem allOk_mono {C C' : CallRel} (hC : CallRel.Le C C') {σ : Val} {ss : List
 first reached there, and the body's meaning `B` holds at every `g^j`, `k ≤ j < m`. -/
 theorem loop_sound_flat {f : String} {fn : Fn} (hf : P.find? f = some fn)
     {A : List Stmt} (hflat : A.all Stmt.flat = true) {c : ℕ} {args : List V}
-    (hb : fn.body = A ++ [.callIf (.n c) f args, .ret []]) {N : E} {rest : List E}
+    (hb : fn.body = A ⧺ [.callIf (.n c) f args, .ret []]) {N : E} {rest : List E}
     {B : E → Prop}
     (hstep : ∀ (σ : Val) (x : E), fn.params.map σ = x :: N :: rest →
       AllOk (P.Rel rd) rd σ A →
@@ -149,7 +151,7 @@ def osLoopTailA (k : ℕ) : List Stmt :=
     osMul (k + 4) 0 (k + 3)]
 
 theorem osLoopTail_split (name : String) (n k : ℕ) :
-    osLoopTail name n k = osLoopTailA k ++
+    osLoopTail name n k = osLoopTailA k ⧺
       [.callIf (.n (k + 2)) name (.n (k + 4) :: (List.range (n - 1)).map fun i ↦ .n (i + 1)),
         .ret []] := rfl
 

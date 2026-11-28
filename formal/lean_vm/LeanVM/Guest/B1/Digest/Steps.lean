@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # Steps: memory, loops, chains between states
@@ -24,10 +25,12 @@ public import LeanVM.Guest.B1.Digest.Range
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-open scoped VDec
+openLeanVM.Core
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+openscopedVDec
 
 @[expose] public section
 
@@ -234,7 +237,7 @@ theorem genMul_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x p : V}
 
 /-! ## Loop helpers -/
 
-/-- **The shape of a `mul_range` helper `f`** (`__loopN`): parameters `.n 0` (the counter `x`),
+/-- **The shape of a `mul_range` helper `f`** (`__loopN_g`): parameters `.n 0` (the counter `x`),
 `.n 1` (the end `N`), …; its body atoms, then `callIf (x·g + N) f [x·g, the other parameters]`. -/
 def loopShape (fn : Fn) (f : String) : Bool :=
   decide (2 ≤ fn.params.length) && decide (fn.params = (List.range fn.params.length).map V.n) &&

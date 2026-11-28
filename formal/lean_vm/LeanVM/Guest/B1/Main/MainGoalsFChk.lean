@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Digest.LoopComplete
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Common.Find
 
 /-!
 # `main`'s first loops, checked
@@ -20,7 +21,7 @@ atoms and one heap hint, no load. `mfLoop_pure`: the two place nothing and call 
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Digest
+openLeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

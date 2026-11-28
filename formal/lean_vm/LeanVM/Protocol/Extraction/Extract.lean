@@ -8,9 +8,9 @@
 module
 
 public import LeanVM.Protocol.Extraction.Merkle
-public import LeanVM.Protocol.Extraction.Run
-public import Statement.LeanVm
-public import LeanVM.Protocol.WithHash
+import LeanVM.Protocol.Extraction.Run
+import Statement.LeanVm
+import LeanVM.Protocol.WithHash
 
 /-!
 # The keys of the extractor's evaluations
@@ -24,8 +24,8 @@ public import LeanVM.Protocol.WithHash
 
 namespace LeanVM.Extraction.ExtractProofs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.MerkleProofs
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.MerkleProofs
 
 @[expose] public section
 

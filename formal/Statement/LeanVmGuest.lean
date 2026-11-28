@@ -5,7 +5,6 @@ public import Statement.LeanXmss
 public import Statement.LeanSphincs
 public import Statement.LeanDa
 public import Statement.Data.Bytecode
-public import Statement.Fast.Schemes
 public import Statement.CostMachine
 
 /-!
@@ -14,43 +13,21 @@ public import Statement.CostMachine
 A node of the aggregation has claims (`NodeStatement`: leanXMSS and leanSPHINCS claims, a DA
 digest, and a claim it defers on the guest program's bytecode) and witnesses (`NodeWitness`: raw
 signatures, a blob matrix, children carrying proofs, the batching's hints). What a valid execution
-of the guest program establishes is that the witnesses hold the claims, `NodeRelation`:
-
-* `SignatureClaimsHeld`: every raw signature verifies, and every leanXMSS and leanSPHINCS claim
-  is a raw signature's or in a child's statement's list;
-* `DaDigestHeld`: the DA digest is that of the blob matrix the node checks, zeros, or a child's;
-* `ChildrenProven`: every child's proof is accepted, for the child's statement, by the deferring
-  verifier, which takes the bytecode's value at the child's point from the witness;
-* `DeferredClaimBatched`: the node's claim on the bytecode batches its children's, and so has the
-  bytecode's shape.
+of the guest program establishes is that the witnesses hold the claims, `NodeRelation`: its
+signatures, its DA digest, its children's proofs, and its deferred claim, the batching of its
+children's.
 
 The node's public input is its statement's digest under a seed (`statementDigest`). After the
 relation: what a decoding of an execution explains (`ExplainsPublicInput`), the binding of the
-statement's digest (`StatementDigestBinds`), and the guest decoder a program computes, with
-**`GuestKnowledgeSoundness`**. The batching program (`Batch.nodeBatchingProgram`), reference
-material, is `LeanVmGuestBatching.lean`'s; the completeness side is `LeanVmGuestCompleteness.lean`.
+statement's digest (`StatementDigestBinds`), the batching's soundness (`BatchingSound`), and the
+guest decoder a program computes, with **`GuestKnowledgeSoundness`**. The batching (`batch`) is
+`LeanVmGuestBatching.lean`'s; the completeness side is `LeanVmGuestCompleteness.lean`.
 
-Transcribed from leanVM: the modules of
-`crates/aggregation/src/` (the statement, its digest, the batching) and
-`formal/lean_vm/LeanVM/Guest/Program/` (the guest program), cited by their items'
-names. The signature schemes are
-`LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
-`LeanDa.lean`'s.
-
-**What the witness gives.** The witness is the knowledge content: "some signature verifies" says
-little (some signature verifies for almost every key and message), so the soundness statement takes
-the decoder that names the witness as a parameter, a program of the cost machine run within a
-budget (`GuestKnowledgeSoundness`). A decoder that output another statement of the same digest
-would exhibit a Keccak-256 collision; what excludes it is that none is known. A claim held through
-a child carries no knowledge by itself: the deferring verifier reads the bytecode only through its
-length and takes the bytecode's value at the child's point from the witness (`Child.freshClaim`),
-which nothing here requires true, so a proof of any program of the guest program's length, under
-the node's seed, is a child of any statement. A child's claims mean something only once its fresh
-claim is true, which needs both the root's deferred claim recomputed, as the deployed outer
-verifier does (`AggregateSound`, `Corollaries.lean`, assumes it), and the batching sound inside the
-circuit at every level, its Keccak behaving as the random permutation of `LeanVM.KnowledgeSoundness`
-(`BatchingSound` is the batching outside the circuit). No end statement gives the latter: that the
-root's statement makes every claim held at the leaves is not proved.
+Transcribed from leanVM's `crates/aggregation/src/` (the statement, its digest, the batching) and
+`formal/lean_vm/LeanVM/Guest/Program/` (the guest program), cited by their items' names. The signature schemes
+are `LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
+`LeanDa.lean`'s. `statement.tex` says why the witness is named by a decoder program, and what a
+claim held through a child does not give.
 -/
 
 @[expose] public section
@@ -92,6 +69,7 @@ structure NodeClaims where
   sphincs : List LeanSphincsClaim
   /-- The DA digest. -/
   daDigest : Digest
+
 /-- A node's statement: its claims and its deferred claim. -/
 structure NodeStatement where
   /-- Its signature and DA claims. -/
@@ -199,10 +177,11 @@ structure NodeWitness where
   /-- The prover's part of the batching of the children's deferred claims. -/
   batchingHints : BatchingHints
 
-/-- The deferred claim has the shape of the bytecode `bytecode`: a point of `log₂` of its length
-(`bytecode_vars`, `crates/aggregation/src/deferred.rs`; `BYTECODE_VARS`, `Guest/Program/`). -/
-def DeferredBytecodeClaim.HasBytecodeShape (bytecode : List K) (claim : DeferredBytecodeClaim) : Prop :=
-  claim.bytecodePoint.length = Nat.log2 bytecode.length
+/-- What the node batches of each child under `seed`: its public input, its proof's claim and its
+statement's deferred claim. -/
+def NodeWitness.childClaims (witness : NodeWitness) (seed : Digest) : List ChildClaims :=
+  witness.children.map fun child ↦
+    ⟨statementDigest seed child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
 /-- What a leaf defers: the bytecode at the all-zero point (`DeferredBytecodeClaim::leaf`,
 `crates/aggregation/src/deferred.rs`; `main`'s leaf branch, `Guest/Program/`). The value is
@@ -210,15 +189,14 @@ the outer verifier's to check. -/
 def DeferredBytecodeClaim.HasZeroPoint (bytecode : List K) (claim : DeferredBytecodeClaim) : Prop :=
   claim.bytecodePoint = List.replicate (Nat.log2 bytecode.length) 0
 
-/-- **The deferred claim is true** of the bytecode `bytecode`: it has the shape, and the value is
-the bytecode's multilinear extension at the point (`DeferredBytecodeClaim::recompute`,
-`crates/aggregation/src/deferred.rs`). The length being `2 ^ len` is part of it: `HasBytecodeShape`
-reads `Nat.log2` of the length, which a bytecode of other length shares, and the extension is of
-`2 ^ len` values. Stronger than `BytecodeClaim.Holds` (the value only). The deployed outer verifier
-checks it of the root's deferred claim (`AggregateProof::verify`,
+/-- **The deferred claim is true** of the bytecode `bytecode`: the bytecode has `2 ^ len` words,
+`len` the point's length (so the point has `log₂` of its length coordinates), and the value
+is the bytecode's multilinear extension at the point (`DeferredBytecodeClaim::recompute`,
+`crates/aggregation/src/deferred.rs`). Stronger than `BytecodeClaim.Holds` (the value only). The
+deployed outer verifier checks it of the root's deferred claim (`AggregateProof::verify`,
 `crates/aggregation/src/proof.rs`). -/
 def DeferredBytecodeClaim.HoldsWithShape (bytecode : List K) (claim : DeferredBytecodeClaim) : Prop :=
-  claim.HasBytecodeShape bytecode ∧ 2 ^ claim.bytecodePoint.length = bytecode.length ∧
+  2 ^ claim.bytecodePoint.length = bytecode.length ∧
     multilinearEval (bytecode.map ofK) claim.bytecodePoint = claim.bytecodeValue
 
 /-! ## What the guest program proves
@@ -237,16 +215,18 @@ def NodeRelation (bytecode : List K) (seed : Digest) (statement : NodeStatement)
     ChildrenProven bytecode seed witness ∧ DeferredClaimBatched bytecode seed statement witness
 
 /-- **Every signature claim is held**: every raw signature verifies its claim (at any leaf
-index), and every leanXMSS claim is a raw signature's claim or in some child's statement's list;
-likewise for leanSPHINCS. Holders need not differ: one raw signature or one child may hold several
-equal claims. -/
+index), and the declared leanXMSS claims are a sub-multiset (`List.Subperm`) of the raw signatures'
+claims and the entries of the children's statements' lists: a claim declared `n` times is held `n`
+times, each raw signature or child's entry holding one (`main`, `child_claims`,
+`child_claims_mono`, `Guest/Program/`: each declared claim has a coverage slot of its own, written
+once, and each holder writes one slot); likewise for leanSPHINCS. -/
 def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   (∀ raw ∈ witness.xmssSignatures, LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
   (∀ raw ∈ witness.sphincsSignatures, Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
-  (∀ claim ∈ statement.claims.xmss, claim ∈ witness.xmssSignatures.map (·.1) ∨
-    ∃ child ∈ witness.children, claim ∈ child.statement.claims.xmss) ∧
-  (∀ claim ∈ statement.claims.sphincs, claim ∈ witness.sphincsSignatures.map (·.1) ∨
-    ∃ child ∈ witness.children, claim ∈ child.statement.claims.sphincs)
+  statement.claims.xmss.Subperm (witness.xmssSignatures.map (·.1) ++
+    (witness.children.map (·.statement.claims.xmss)).flatten) ∧
+  statement.claims.sphincs.Subperm (witness.sphincsSignatures.map (·.1) ++
+    (witness.children.map (·.statement.claims.sphincs)).flatten)
 
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here
 opens; without such a matrix, zero or some child's DA digest (`da_pick`,
@@ -262,43 +242,36 @@ def DaDigestHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
 
 /-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `Guest/Program/`):
 `1` to `LeanDa.maxRows` codewords of `2^14` symbols commit to `root` (the commitment to the matrix they
-form, `LeanDa.commitCells`, over Keccak-f[1600] with LeanDA's digests as 32 bytes), and each is
+form, `LeanDa.commitCells`, over Keccak-f[1600]), and each is
 orthogonal to the dual codeword of `z`, `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` (`LeanDa.dualCodewordAt`,
 which the guest program builds from `z`: `da_vector`, `Guest/Program/`). Only where
 `z` is the root's membership challenge, as the deployed outer verifier derives it (no end statement
-here assumes it), are the rows codewords, except with the membership test's error (`lean_da`'s
-`checker_sound`); the link to `lean_da`'s code binding is not proved. -/
+here assumes it), does this imply LeanDA's relation (`LeanDa.relationWith`, at the deployed
+Keccak-f[1600]); `LeanDa.LeanDaMembershipSound` makes such rows codewords over the model's
+permutation, and no statement composes the two. -/
 def _root_.LeanVM.Da.MatrixWitness.Opens (root : Digest) (z : E)
     (witness : LeanVM.Da.MatrixWitness) : Prop :=
   1 ≤ witness.rows.length ∧ witness.rows.length ≤ LeanDa.maxRows ∧
     (∀ row ∈ witness.rows, row.length = 2 ^ LeanDa.logM) ∧
-    LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows witness.rows) = root.toBytes ∧
+    LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows witness.rows) = root ∧
     ∀ row ∈ witness.rows, LeanDa.innerProduct (LeanDa.dualCodewordAt z) (fun b ↦ row.getD b 0) = 0
 
-/-- **Every child is proven**: its deferred claim has the bytecode's shape, and the deferring
-verifier (`verifyDeferred`, the guest program's `verify_sub`) accepts its proof for its statement's
-digest under the same seed. The deferring verifier reads only the bytecode's length: it takes the
-bytecode's value at the child's point from the witness (`freshClaim`), which the batching folds into
-the node's deferred claim and nothing here checks. -/
+/-- **Every child is proven**: the deferring verifier (`verifyDeferred`, the guest program's
+`verify_sub`) accepts its proof for its statement's digest under the same seed. It reads the
+bytecode only through its length, taking the bytecode's value at the child's point from the witness
+(`freshClaim`), which the batching folds into the node's deferred claim. -/
 def ChildrenProven (bytecode : List K) (seed : Digest) (witness : NodeWitness) : Prop :=
-  ∀ child ∈ witness.children, child.statement.deferredClaim.HasBytecodeShape bytecode ∧
+  ∀ child ∈ witness.children,
     verifyDeferred bytecode seed (statementDigest seed child.statement) child.freshClaim
       child.proof = true
 
-/-- **The deferred claim batches the children's**: without children, the bytecode at the zero
-point; with children, the batching program (`Batch.nodeBatchingProgram`), over Keccak-f[1600],
-accepts the stream of the children's claims (each child's public input, fresh claim and deferred
-claim) and the hints, with the statement's deferred claim as its outcome. Either way the deferred
-claim has the bytecode's shape: the zero point's, or the sumcheck's `log₂ |bytecode|` challenges. -/
+/-- **The deferred claim batches the children's**: the zero point without children, else `batch`'s
+output on the children's claims, with points of `log₂ |bytecode|` coordinates. -/
 def DeferredClaimBatched (bytecode : List K) (seed : Digest) (statement : NodeStatement)
     (witness : NodeWitness) : Prop :=
   if witness.children = [] then statement.deferredClaim.HasZeroPoint bytecode
-  else
-    let children : List ChildClaims := witness.children.map fun child ↦
-      ⟨statementDigest seed child.statement, child.freshClaim, child.statement.deferredClaim⟩
-    Guest.Batch.runBatching (m := Id) keccakF1600
-      (Guest.Batch.nodeBatchingProgram (· = statement.deferredClaim) bytecode children)
-      ⟨Guest.Batch.batchingStream children witness.batchingHints, []⟩ = true
+  else Guest.Batch.batch (Nat.log2 bytecode.length) (witness.childClaims seed)
+    witness.batchingHints = some statement.deferredClaim
 
 end
 
@@ -339,14 +312,12 @@ def HasCollision (pairs : List (List UInt8 × List UInt8)) : Prop :=
   ∃ p ∈ pairs, p.1 ≠ p.2 ∧ keccak256 p.1 = keccak256 p.2
 
 /-- **The statement's digest binds the seed and the statement**: two statements whose deferred
-claims have the shape of one bytecode and whose digests (under two seeds) are equal are the same
-statement under the same seed, or one of the candidate pairs is a Keccak-256 collision. The shape
-fixes the length of the deferred claim's point, which the digest does not record. Proved by
-`LeanVM.Guest.Binding.digest_binds`. -/
+claims' points have the same length and whose digests (under two seeds) are equal are the same
+statement under the same seed, or one of the candidate pairs is a Keccak-256 collision. The
+digest does not record the point's length. Proved by `LeanVM.Guest.Binding.digest_binds`. -/
 def StatementDigestBinds : Prop :=
-  ∀ (bytecode : List K) (seed seed' : Digest) (statement statement' : NodeStatement),
-    statement.deferredClaim.HasBytecodeShape bytecode →
-    statement'.deferredClaim.HasBytecodeShape bytecode →
+  ∀ (seed seed' : Digest) (statement statement' : NodeStatement),
+    statement.deferredClaim.bytecodePoint.length = statement'.deferredClaim.bytecodePoint.length →
     statementDigest seed statement = statementDigest seed' statement' →
     (seed = seed' ∧ statement = statement') ∨
       HasCollision (collisionCandidates seed statement seed' statement')
@@ -359,10 +330,55 @@ end LeanVM.Node
 
 namespace LeanVM.Guest
 
-/-- **The deployed leanISA guest program**, assembled from the generated `Statement/Data/`. -/
-def guestProgram : LeanVM.Semantics.LeanIsaProgram := assemble Data.functions 19 (by decide)
+/-- The deployed guest's instructions from pc `0`, in order: the generated `Statement/Data/`'s
+blocks, joined. Irreducible, so that elaboration never unfolds the whole code. -/
+@[irreducible] def guestCode : Array OffsetInstruction := Data.blocks.flatten.toArray
+
+/-- **The deployed leanISA guest program**: `2^19` slots, the guest's instructions from pc `0`, then
+the padding `SET fp[0] = 0`. -/
+def guestProgram : LeanVM.Semantics.LeanIsaProgram :=
+  ⟨19, by decide, fun i ↦ (guestCode.getD i.val .padding).toLeanIsaInstruction⟩
 
 end LeanVM.Guest
+
+/-! ## The batching on its own -/
+
+namespace LeanVM.Guest.Batch
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
+open scoped ENNReal
+
+/-- The children's claims hold. -/
+def ChildClaimsHold (bytecode : List K) (children : List ChildClaims) : Prop :=
+  ∀ child ∈ children, child.freshClaim.HoldsWithShape bytecode ∧ child.carriedClaim.HoldsWithShape bytecode
+
+/-- A batching adversary: children and hints. -/
+abbrev BatchingAdversary : Type :=
+  OracleComp Common.RandomPermutationOracles (List ChildClaims × BatchingHints)
+
+/-- **The batching game**: the adversary's children and hints, then `batchWith` over `π` on them,
+for the guest program's bytecode; the children and the claim deferred. -/
+def batchingGame (adversary : BatchingAdversary) :
+    OracleComp Common.RandomPermutationOracles (List ChildClaims × Option DeferredBytecodeClaim) := do
+  let (children, hints) ← adversary
+  let deferred ← batchWith Common.queryPermutation (Nat.log2 (bytecodeWords guestProgram).length)
+    children hints
+  pure (children, deferred)
+
+/-- **The batching in the random-permutation model**: for an adversary of at most `Q` queries to `π`
+and `π⁻¹` (its coins free), the batching defers a claim that holds of the guest program's bytecode
+while a child's claim is false with probability at most
+`(Q + 2^9) · 2^-125 + 5 (Q + 2^9)² · 2^-256` (`statement.tex` accounts for `2^9`). -/
+def BatchingSound : Prop :=
+  let bytecode := bytecodeWords guestProgram
+  ∀ (adversary : BatchingAdversary) (Q : ℕ),
+    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
+    Pr{let (children, deferred) ← Common.runWithRandomPermutation (batchingGame adversary)}[
+      (∃ claim ∈ deferred, claim.HoldsWithShape bytecode) ∧ ¬ ChildClaimsHold bytecode children] ≤
+      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+        5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+
+end LeanVM.Guest.Batch
 
 /-! ## The guest decoder a program computes
 
@@ -370,11 +386,7 @@ end LeanVM.Guest
 machine (`CostMachine.lean`), as `KnowledgeSoundness` takes the extractor: `D`, of size at most
 `guestWitnessDecoderSizeBound`, is run on the encoded program and execution
 (`encodeGuestWitnessDecoderInput`) within `guestWitnessDecoderBudget`, and its output is the
-encoding (`encodeValue`) of a decoding that explains the public input. There is no parse: the
-statement names the decoding, and the encoding is injective (`lean_vm`'s
-`LeanVM.Cost.encodeValue_decoded_injective`). `D` may compute the witness by any algorithm; what
-excludes one that chooses is that it is a program (no classical choice) whose only runtime data is
-its input, of bounded size, run within a proved upper bound on the compiled decoder's price. -/
+encoding (`encodeValue`) of a decoding that explains the public input. -/
 
 namespace LeanVM.Cost
 
@@ -452,31 +464,16 @@ namespace LeanVM.Node
 
 open LeanVM.Parameters LeanVM.Semantics
 
-/-! ### The guest decoder's size bound and budget
+/-! ### The guest decoder's size bound and budget (`statement.tex` derives both) -/
 
-`statement.tex` (*Soundness*, the decoder's budget and size bound) has their measurements and
-limits. -/
+/-- **The bound on the guest decoder program's size** (`MachineProgram.size`): the compiled
+decoder's size and a slack of `430`, less than two leanXMSS signatures' encodings. -/
+def guestWitnessDecoderSizeBound : ℕ := 237007
 
-/-- **The bound on the guest decoder program's size** (`MachineProgram.size`): `562213`, the
-compiled decoder's size (`561803`: `lean_vm`'s `Cost/DecoderSize.lean` proves it at most that) and a
-slack of `410`, room for one leanXMSS signature's encoding (`309`) but not two, so no useful table
-of witnesses (hard-coded signatures, matrices or proofs that would mask a bug of the guest program
-on finitely many statements) fits beside the compiled decoder's code. The size counts in full the
-guest program's per-function tables, literals of the compiled decoder; a program written differently
-could hold more. -/
-def guestWitnessDecoderSizeBound : ℕ := 562213
-
-/-- **The guest decoder's budget** on an execution of `program` of `steps` steps on a memory of
-`2^κ` words: the most the decoder's run may cost, in the machine's price (so also the most steps it
-may execute), with `lg = log₂(steps + 1)`,
-`(steps + 1)·(2^21 + 2^13·lg) + (70κ + 374 + 2^23 + 2^14·lg)·2^κ + 2^37·(lg + 16)`: per step, the
-step replayed and filed in a sorted table of function entries; per memory word, the sorted table of
-the memory's addresses and the witness read at the counts the guest program's asserts bound on
-every valid execution (each below the memory's size, `assert_gpow`); and the witness read at the
-cursors and the other counts they bound.
-`lean_vm` proves the compiled decoder's price at most this on every valid execution
-(`decoderPriceWithinBudget`, `Cost/Bounds/Guest/Budget.lean`). The constants are the deployed
-guest program's, and `program` is only ever `LeanVM.Guest.guestProgram`. -/
+/-- **The guest decoder's budget** on an execution of `steps` steps on a memory of `2^κ` words:
+the most the decoder's run may cost, in the machine's price, with `lg = log₂(steps + 1)`,
+`(steps + 1)·(2^21 + 2^13·lg) + (70κ + 374 + 2^23 + 2^14·lg)·2^κ + 2^37·(lg + 16)`. Its constants
+are the deployed guest program's, and `program` is only ever `LeanVM.Guest.guestProgram`. -/
 def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : ℕ :=
   (execution.stepCount + 1) * (2 ^ 21 + 2 ^ 13 * Nat.log2 (execution.stepCount + 1)) +
     (70 * execution.logMemorySize + 374 + 2 ^ 23 + 2 ^ 14 * Nat.log2 (execution.stepCount + 1)) *
@@ -488,9 +485,8 @@ execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program
 `guestWitnessDecoder`, of size at most `guestWitnessDecoderSizeBound`, run on the encoded program
 and execution within its budget, outputs the encoding of a decoding that explains the input
 (`ExplainsPublicInput`: a seed, the node statement the input commits to under it, and a witness
-holding it). A larger program, or a run that fails or exceeds its budget, outputs nothing, so the
-statement fails at that execution (the completeness statements give the guest program valid
-executions). -/
+holding it). A larger program, or a run that fails or exceeds its budget, outputs nothing, which
+fails the statement. -/
 def GuestKnowledgeSoundness (guestWitnessDecoder : Cost.MachineProgram) : Prop :=
   ∀ input (execution : Execution Guest.guestProgram),
     ValidExecution Guest.guestProgram input execution →

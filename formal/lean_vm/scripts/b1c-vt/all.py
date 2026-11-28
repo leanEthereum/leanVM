@@ -8,10 +8,10 @@ after `guest-core` (`regen-guest.sh`, step `vt`):
 
 The generators run in a scratch mirror of `Tables/` (the body dumped by `dump.py` there, nothing
 left in this directory), in dependency order; `--check` writes nothing and fails naming each stale
-module. A module written whole gets a "do not edit" line in its header; four modules are partly
-written (the data definitions of `Vt/FormsData`, `Vt/FormsPad`, `Vt/EvalsT` and `VtC/FData`).
-The generators find the body's landmarks by their shape (`anchors.py`); the rest they read at fixed
-statement positions, so a change to `verify_tables` itself may be a change to them.
+module. A module written whole gets a "do not edit" line in its header; three modules are partly
+written (the data definitions of `Vt/FormsData`, `Vt/FormsPad` and `Vt/EvalsT`).
+The generators read the body at fixed statement positions, so a change to `verify_tables` itself
+is a change to them.
 """
 import os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -26,7 +26,7 @@ JOBS = [
     (['gendiff.py'], ['Vt/FormsDiff'], None),
     (['genbterms.py'], [], None),
     (['genevals.py'], [], None),
-    (['genfdata.py'], [], None),
+    (['genfdata.py'], ['VtC/FDataD'], None),
     (['gensel.py'], ['Vt/SelBlocks'], None),
     (['genshared.py'], ['Vt/SharedT'], None),
     (['gensort.py'], ['Vt/SortT'], None),
@@ -35,7 +35,6 @@ JOBS = [
 ] + [(['mk.py', str(t)], [f'Vt/FormsT{t}'], None) for t in range(5)] + [
     (['-c', 'import mk; mk.gen_t5()'], ['Vt/FormsT5a', 'Vt/FormsT5b', 'Vt/FormsT5'], None),
     (['genair.py'], ['Vt/Air'], None),
-    (['gencshared.py'], ['VtC/SShT'], None),
     (['gencsort.py'], ['VtC/SGrpT'], None),
     (['gentwins.py'], [f'VtC/F{b}' for b in
                        ['Forms0', 'Forms1', 'Forms2', 'Forms3', 'Forms4', 'Forms5', 'Forms5a', 'Forms5b', 'Air']], None),
@@ -44,7 +43,7 @@ JOBS = [
     (['genbglue.py'], [], 'VtC/BGlueGen'),
     (['genstores.py'], [], 'VtC/Stores'),
 ]
-PARTLY = ['Vt/FormsData', 'Vt/FormsPad', 'Vt/EvalsT', 'VtC/FData']
+PARTLY = ['Vt/FormsData', 'Vt/FormsPad', 'Vt/EvalsT']
 
 
 def noted(text):

@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanVm
+import Statement.LeanVm
 public import LeanVM.Protocol.Extraction.Extractor
 public import LeanVM.Protocol.Extraction.Fast.SortedMap
 
@@ -25,8 +25,8 @@ For `N` paths of up to `L` bytes that is `N²·L` for the pairs and `N` per node
 
 namespace LeanVM.Extraction.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash LeanVM.Extraction
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash LeanVM.Extraction
 
 public section
 

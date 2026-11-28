@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Sound.Avail
 public import LeanVM.Protocol.EndToEnd.Sound.Extractor
+import LeanVM.Protocol.Compile.Rom.Step
 
 /-!
 # A fresh hit of the final proof of work is rare
@@ -28,11 +29,11 @@ at `2^-127`. So the verifier's queries hit at most with probability `2^-127` in 
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
   LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-open OracleComp OracleSpec
-open scoped ENNReal
+openOracleComp OracleSpec
+open scopedENNReal
 
 @[expose] public section
 

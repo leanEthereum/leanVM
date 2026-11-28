@@ -9,7 +9,8 @@
 module
 
 public import LeanVM.Protocol.Whir.Sound.Prob
-public import LeanVM.Protocol.ToArkLib.Whir.Counting
+import LeanVM.Protocol.ToArkLib.Whir.Counting
+import LeanVM.Protocol.Field
 
 /-!
 # Uniformity of the query positions
@@ -28,7 +29,7 @@ the two limbs as one 128-bit integer); the chunks
 
 namespace LeanVM.Protocol.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram Finset
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram Finset
   LeanVM.Protocol.Whir
 
 @[expose] public section

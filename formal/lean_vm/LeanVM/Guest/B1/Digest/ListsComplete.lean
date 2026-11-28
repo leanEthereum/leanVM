@@ -11,18 +11,16 @@ public import LeanVM.Guest.B1.Digest.PairComplete
 public import LeanVM.Guest.B1.Digest.Steps
 
 /-!
-# A list digest's returns, and loads
+# A list digest's loads
 
-* `claimListOut_unique`: the cells of `ClaimListOut` are the memory's, so its returns are
-  determined.
 * `good_load_of_any`: a load among an evaluated block's atoms holds where the block's checks do.
 -/
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Guest.B1.Fwd
 
 @[expose] public section
 

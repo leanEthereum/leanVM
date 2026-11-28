@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Program.Config
+import LeanVM.Guest.Data.Consts
 
 /-!
 # The squares of `g`
@@ -23,7 +23,7 @@ local until a shared module has it.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Core.Value
+openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Core.Value
 
 @[expose] public section
 
@@ -67,7 +67,7 @@ theorem tbGSquaresBits_eq : tbGSquaresBits.map K.ofBits = tbSquares tbSizeBits g
 
 theorem length_tbGSquaresBits : tbGSquaresBits.length = tbSizeBits := rfl
 
-/-- **The `g_tbSquares` constants**: word `j < 34` is `g^(2^j)` in `K`. -/
+/-- **The `tbGSquaresBits` constants**: word `j < 34` is `g^(2^j)` in `K`. -/
 theorem ofBits_tbGSquaresBits (j : ℕ) (hj : j < tbSizeBits) :
     K.ofBits (tbGSquaresBits.getD j 0) = g ^ 2 ^ j := by
   have h := congrArg (fun l : List K ↦ l[j]?) tbGSquaresBits_eq

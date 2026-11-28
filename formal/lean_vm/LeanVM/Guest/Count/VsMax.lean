@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.Count.VsMax
 
-  `verify_bus_gkr`'s and `verify_tables`' largest bounds over their depths and heights,
-  `verify_keccak`'s and the terminal's bounds, by the kernel, through the search tree's lookups
-  (`Count.Fast`).
+  `verify_bus_gkr`'s and `verify_tables`' largest bounds at `vsWords` (their count modules' `vbgMaxV`,
+  `vtMaxV`), `verify_keccak`'s and the terminal's bounds, written out by the kernel (`kernel_lit`) through the
+  search tree's lookups (`Count.Fast`), so that no number here changes with the guest.
 -/
 
 module
@@ -13,35 +13,28 @@ public import LeanVM.Guest.Count.VsWords
 public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.B1.KeccakGkr.VkCW
 public import LeanVM.Guest.B1.VerifySub.BoundsB
+public import LeanVM.Compiler.KernelLit
 
 namespace LeanVM.Guest.Count
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
-theorem vbgMax_eq : B1.VerifySub.vbgMax Deployed.fs vsWords.K29 vsWords.R vsWords.K8 = 24554 := by
-  unfold B1.VerifySub.vbgMax
-  dsimp only [vsWords, kGr]
-  rw [← fsFast_eq, ← wSBFast_eq, ← wSKFast_eq]
-  decide +kernel
+theorem vbgMax_eq : B1.Tables.vbgMax B2C.fs vsWords.vbg = vbgMaxV := vbgWordsMax_eq
 
-set_option maxRecDepth 100000 in
-theorem vtMax_eq : B1.VerifySub.vtMax Deployed.fs vsWords.Kf vsWords.Ksh vsWords.K10 = 31081 := by
-  unfold B1.VerifySub.vtMax
-  dsimp only [vsWords]
-  rw [← fsFast_eq, ← wSBFast_eq, ← wSKFast_eq]
-  decide +kernel
+theorem vtMax_eq : B1.Tables.vtMax B2C.fs vsWords.vt = vtMaxV := vtWordsMax_eq
 
-set_option maxRecDepth 100000 in
-theorem vkBound_eq : B1.VerifySub.vkBound = 55936 := by
-  show Deployed.fs "verify_keccak" + 440 + 52647 = 55936
-  rw [← fsFast_eq]; decide +kernel
+/-- `verify_keccak`'s bound. -/
+kernel_lit vkBoundV : ℕ := B1.VerifySub.vkBound
 
-set_option maxRecDepth 100000 in
-theorem termBound_eq : B1.VerifySub.termBound Deployed.fs vsWords.Beqc vsWords.K15 vsWords.Bcs vsWords.Brs = 27129 := by
-  show Deployed.fs "check_opening_terminal" + 177 + 4 * 184 + (32 * 19 + Deployed.fs (name% check_opening_terminal_loop0)) +
-    (Deployed.fs "selector_tables" + 512) + 94 * 157 + (Deployed.fs "ring_switch_weight" + 8529) = 27129
-  rw [← fsFast_eq]; decide +kernel
+theorem vkBound_eq : B1.VerifySub.vkBound = vkBoundV := vkBoundV_eq
+
+/-- The terminal's bound, at the search tree's lookups. -/
+kernel_lit termBoundV : ℕ :=
+  B1.VerifySub.termBound fsFast vsWords.Beqc vsWords.K15 vsWords.Bcs vsWords.Brs
+
+theorem termBound_eq : B1.VerifySub.termBound B2C.fs vsWords.Beqc vsWords.K15 vsWords.Bcs vsWords.Brs =
+    termBoundV := by
+  rw [← termBoundV_eq, fsFast_eq]
 
 end
 end LeanVM.Guest.Count

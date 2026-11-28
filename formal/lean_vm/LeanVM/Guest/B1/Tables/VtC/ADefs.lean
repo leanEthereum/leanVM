@@ -21,17 +21,16 @@ public import LeanVM.Guest.B1.Bits.Tables
 `VtBases`: the caller's buffers' addresses (the cursor, `zeta`, `dims_g`, `table_rows`,
 `g_squares` (the exponent table), `fp_w`, `claim_pool`, `chi`, `gkr_leaves`, `bc_point`; `tabs` is `g_squares`' window section)
 and the first word of `verify_tables`' own buffers. `VtHonest.args`: the 20 arguments. `VtHonest.linL`: the caller's
-buffers' honest words. `vtAllocVars`: the 121 allocations' values, in order (`vt_allocs`, by the
-kernel); `VtHonest.sizes`, `VtHonest.ownW`: their sizes and honest words (each table's two shared
-selector tables at `ssEqW`, `ssGW` words); `VtHonest.ownL`: them at the bump allocator's positions;
-`vt_sizes_sum_le`: their total. `VtWOk`: what the oracle answers (the allocations' pointers, the
-witnesses, the callees' returns).
+buffers' honest words. `vtAllocVars`: the 122 allocations' values, in order (`vt_allocs`, by the
+kernel); `VtHonest.sizes`, `VtHonest.ownW`: their sizes and honest words; `VtHonest.ownL`: them
+at the bump allocator's positions. `VtWOk`: what the oracle answers (the allocations' pointers,
+the witnesses, the callees' returns).
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (termsPure blockSel)
 
 @[expose] public section
@@ -43,7 +42,7 @@ theorem length_expTableWordsW : expTableWordsW.length = 236 + 2 ^ winTabBits := 
   simp [expTableWordsW, expTableWords, length_etWordsN]
 
 /-- **The exponent table holds what `verify_tables` reads of it.** -/
-theorem vt_expTablesAt {rd : Reader} {sq : E} (h : TbReadsAt rd sq expTableWordsW) :
+theorem vt_expTablesAt {rd : Reader} {sq : E} (h : ReadsAt rd sq expTableWordsW) :
     ExpTablesAt rd sq := by
   have hl : expTableWords.length = 236 := by simp [expTableWords, length_etWordsN]
   have hE : ExpTables rd sq := (expTables_iff_words _ _).2 fun o ho ↦ by
@@ -89,18 +88,19 @@ structure VtBases where
   chi : ℕ
   leaves : ℕ
   bcp : ℕ
+  stream : ℕ
   own : ℕ
 
 /-- The allocations' values, in order: the group buffers, `idxc_tab`, `zeta1`, each table's two
 shared selector tables, `block_index_mle`, the framework blocks' bits, the table blocks' digits,
 the zero check's three. -/
 def vtAllocVars : List ℕ :=
-  [33, 34, 35, 36, 664, 699] ++ ((List.range 6).flatMap fun t ↦ [715 + 21 * t, 716 + 21 * t]) ++
-    [827] ++ (List.range 3).map (fun b ↦ vtFwW b + 6) ++
+  [34, 35, 36, 37] ++ ((List.range 6).flatMap fun t ↦ [vtShV t + 11, vtShV t + 15]) ++
+    [767, 802, 822] ++ (List.range 3).map (fun b ↦ vtFwW b + 6) ++
     (List.range 51).map (fun i ↦ (vtPushSel.getD i default).2.2.1) ++
-    (List.range 45).map (fun i ↦ (vtCountSel.getD i default).2.2.1) ++ [2327, 2330, 2351]
+    (List.range 45).map (fun i ↦ (vtCountSel.getD i default).2.2.1) ++ [2316, 2317, 2321, 2337]
 
-theorem vtAllocVars_length : vtAllocVars.length = 121 := by decide
+theorem vtAllocVars_length : vtAllocVars.length = 122 := by decide
 
 /-- **The allocations, by the kernel.** -/
 theorem vt_allocs : (vtPre.filterMap LeanVM.Core.Memory.Stmt.allocSz).map (fun x ↦ x.1) =
@@ -128,7 +128,8 @@ noncomputable def args : List E :=
     (digestHalves H.pi).1, (digestHalves H.pi).2, ofK (addressOfIndex B.zeta), gen ^ H.μ,
     ofK (addressOfIndex B.dims), ofK (addressOfIndex B.rows), ofK (addressOfIndex B.sq),
     ofK (addressOfIndex B.fpw), H.beta, ofK (addressOfIndex B.pool), ofK (addressOfIndex B.chi),
-    ofK (addressOfIndex B.leaves), ofK (addressOfIndex B.sq) * gen ^ winTabAt, ofK (addressOfIndex B.bcp)]
+    ofK (addressOfIndex B.leaves), ofK (addressOfIndex B.sq) * gen ^ winTabAt, ofK (addressOfIndex B.bcp),
+    ofK (addressOfIndex B.stream)]
 
 /-- `dims_g`'s words. -/
 noncomputable def dimsW : List E := gen ^ H.lm :: (vtTauList H.τ).map (gen ^ ·)
@@ -155,35 +156,32 @@ noncomputable def linL : TLay :=
     (B.sq, expTableWordsW), (B.fpw, H.weights), (B.pool, H.poolW), (B.chi, H.chiW),
     (B.leaves, H.values), (B.bcp, H.slots)]
 
-/-- Table `t`'s two shared selector tables' sizes. -/
-def shSizes (t : ℕ) : List ℕ := [ssEqW (H.μ - H.τ t), ssGW (H.μ - H.τ t)]
+/-- The shared tables' sizes, table by table: `8(n + 1)` and `4(n + 1)` words for a run of `n`. -/
+def shSizes : List ℕ := (List.range 6).flatMap fun t ↦ [8 * (H.μ - H.τ t + 1), 4 * (H.μ - H.τ t + 1)]
+
+/-- The shared tables' honest words, table by table. -/
+def shW : List (List E) := (List.range 6).flatMap fun t ↦ [vtShEqW H.point H.τ t, vtShGW H.point H.τ t]
 
 /-- The own buffers' sizes, in allocation order. -/
 def sizes : List ℕ :=
-  [24, 24, 24, 24, 34, H.μ] ++ (List.range 6).flatMap H.shSizes ++ [153, 34, 34, 34] ++
-    List.replicate 96 9 ++ [7 * (H.n + 1), H.n + 1, H.n + 1]
-
-theorem sizes_length : H.sizes.length = 121 := by
-  simp only [sizes, List.length_append, List.length_cons, List.length_nil, List.length_replicate]
-  rw [show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl]
-  simp [shSizes]
-
-/-- Table `t`'s two shared selector tables' honest words. -/
-noncomputable def shW (t : ℕ) : List (List E) :=
-  [vtShEqW H.point (H.τ t), vtShGW H.point (H.τ t)]
+  [24, 24, 24, 24] ++ H.shSizes ++ [34, H.μ, 153, 34, 34, 34] ++ List.replicate 96 9 ++
+    [245, 35, 34, 35]
 
 /-- **The own buffers' honest words**, in allocation order. -/
 noncomputable def ownW : List (List E) :=
-  [vtGKeyW H.lm H.τ, vtGSizeW H.lm H.τ, vtGBaseW H.lm H.τ, vtGOrdW H.lm H.τ, vtIdxcW,
-    H.point.map (1 + ·)] ++ (List.range 6).flatMap H.shW ++ [vtIdxBufW H.point H.lm] ++
+  [vtGKeyW H.lm H.τ, vtGSizeW H.lm H.τ, vtGBaseW H.lm H.τ, vtGOrdW H.lm H.τ] ++ H.shW ++
+    [vtIdxcW, H.point.map (1 + ·), vtIdxBufW H.point H.lm] ++
     (List.range 3).map (fun b ↦ offBits (H.offP.getD b 0)) ++
     (List.range 51).map (fun i ↦ offDigits (H.offP.getD (3 + i) 0)
       (H.τ (vtPushSel.getD i default).2.2.2.1)) ++
     (List.range 45).map (fun i ↦ offDigits (H.offC.getD i 0)
       (H.τ (vtCountSel.getD i default).2.2.2.1)) ++
-    [zcRoundsW H.cap0 H.target (ofK (addressOfIndex B.cur) * gen ^ 13 * gen) H.xsR H.n,
-      zcCprodW H.cap0 H.target H.xsR H.n,
-      (List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))]
+    [(zcRoundsW H.cap0 H.target (ofK (addressOfIndex B.cur) * gen ^ 13 * gen) H.xsR H.n).take 245 ++
+        List.replicate (245 - 7 * (H.n + 1)) 0,
+      (zcCprodW H.cap0 H.target H.xsR H.n).take 35 ++ List.replicate (35 - (H.n + 1)) 0,
+      (zcRkW H.cap0 H.target H.xsR H.n).take 34 ++ List.replicate (34 - H.n) 0,
+      ((List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))).take 35 ++
+        List.replicate (35 - (H.n + 1)) 0]
 
 /-- The own buffers' bases. -/
 def ownB : List ℕ := LeanVM.Core.Memory.bases B.own H.sizes
@@ -217,25 +215,26 @@ theorem vt_sizes_sum_le (H : VtHonest) (hμ : H.μ < 32) :
 /-- **What the oracle answers**: the allocations' pointers, the witnesses, the callees'
 returns. -/
 structure VtWOk (H : VtHonest) (B : VtBases) (w : ℕ → E) : Prop where
-  alloc : ∀ j < 121, w (vtAllocVars.getD j 0) = ofK (addressOfIndex ((H.ownB B).getD j 0))
+  alloc : ∀ j < 122, w (vtAllocVars.getD j 0) = ofK (addressOfIndex ((H.ownB B).getD j 0))
   pads : ∀ t < 6, w (vtPadV t) = paddingWeight (H.point.take (H.τ t)) (vtRw H.rows t) ∧
     w (vtPadV t + 1) = PadLead (H.τ t) (vtRw H.rows t) ∧
     w (vtPadV t + 2) = PadRest (H.τ t) (vtRw H.rows t)
-  w700 : w 700 = 0
-  w2544 : w 2245 = gen ^ H.n
-  hwI : w 859 = indexMle (H.point.take H.lm) ∧ w 887 = indexMle (H.point.take 19)
+  w700 : w 803 = 0
+  w2544 : w 2240 = gen ^ H.n
+  hwI : w 854 = indexMle (H.point.take H.lm) ∧ w 882 = indexMle (H.point.take 19)
   hwF : ∀ b < 3, w (vtFwW b + 10) = blockSel (vtSizesP H.lm H.τ) H.μ b H.point ∧
     w (vtFwW b + 11) = gen ^ H.offP.getD b 0
   hwP : ∀ i < 51, w ((vtPushSel.getD i default).2.2.1 + 1) =
       blockSel (vtSizesP H.lm H.τ) H.μ (3 + i) H.point ∧
-    w ((vtPushSel.getD i default).2.2.1 + 2) = gen ^ H.offP.getD (3 + i) 0
-  hw1 : (List.range 8).map (fun i ↦ w (1577 + i)) = (vtBcR1 (vtF0 (H.args B) H.xs4) H.bcW).1 ++
+    w (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1 + 1) =
+      gen ^ H.offP.getD (3 + i) 0
+  hw1 : (List.range 8).map (fun i ↦ w (1572 + i)) = (vtBcR1 (vtF0 (H.args B) H.xs4) H.bcW).1 ++
     [(H.args B).getD 5 0 * gen ^ 7 * gen ^ 2, (vtBcR1 (vtF0 (H.args B) H.xs4) H.bcW).2.1,
       (vtBcR1 (vtF0 (H.args B) H.xs4) H.bcW).2.2]
-  hw2 : (List.range 8).map (fun i ↦ w (1585 + i)) = (vtBcR2 (vtF0 (H.args B) H.xs4) H.bcW).1 ++
+  hw2 : (List.range 8).map (fun i ↦ w (1580 + i)) = (vtBcR2 (vtF0 (H.args B) H.xs4) H.bcW).1 ++
     [(H.args B).getD 5 0 * gen ^ 7 * gen ^ 2 * gen ^ 2, (vtBcR2 (vtF0 (H.args B) H.xs4) H.bcW).2.1,
       (vtBcR2 (vtF0 (H.args B) H.xs4) H.bcW).2.2]
-  hw3 : (List.range 8).map (fun i ↦ w (1593 + i)) = (vtBcR3 (vtF0 (H.args B) H.xs4) H.bcW).1 ++
+  hw3 : (List.range 8).map (fun i ↦ w (1588 + i)) = (vtBcR3 (vtF0 (H.args B) H.xs4) H.bcW).1 ++
     [(H.args B).getD 5 0 * gen ^ 7 * gen ^ 2 * gen ^ 2 * gen ^ 2,
       (vtBcR3 (vtF0 (H.args B) H.xs4) H.bcW).2.1, (vtBcR3 (vtF0 (H.args B) H.xs4) H.bcW).2.2]
   hwC : ∀ i < 45, w ((vtCountSel.getD i default).2.2.1 + 1) =

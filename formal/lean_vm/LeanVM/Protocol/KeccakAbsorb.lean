@@ -7,7 +7,9 @@
 
 module
 
-public import Statement.Fast.Keccak
+import Statement.Fast.Keccak
+public import Statement.Keccak
+public import Mathlib.Tactic.IntervalCases
 
 /-!
 # Keccak-256 without the monad
@@ -21,7 +23,7 @@ into the rate, then Keccak-f[1600]) and `absorb` (whole blocks, then the padded 
 
 namespace LeanVM.Protocol.KeccakHash
 
-open LeanVM.Parameters LeanVM.Semantics
+openLeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

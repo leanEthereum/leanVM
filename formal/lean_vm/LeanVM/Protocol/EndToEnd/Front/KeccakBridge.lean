@@ -10,13 +10,14 @@ module
 
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Front.TablePhase
-public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaBus
-public import LeanVM.Protocol.EndToEnd.Front.BusTable
+import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaBus
+import LeanVM.Protocol.EndToEnd.Front.BusTable
 public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
 public import LeanVM.Protocol.EndToEnd.Front.KeccakLayout
 public import LeanVM.Protocol.EndToEnd.Sound.Returns
 public import LeanVM.Protocol.EndToEnd.Sound.Frame
 public import LeanVM.Protocol.Keccak.Gkr
+import LeanVM.Protocol.LeanIsa.Read
 
 /-!
 # The Keccak phase on doom
@@ -44,12 +45,12 @@ ring switching starts from (`KeccakOut`).
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa CompPoly CMlPolynomialEval
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa CompPoly CMlPolynomialEval
 open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind RetOK.bind_true)
 open LeanVM.Protocol.TableSumcheck (Data tableOut)
-open Finset
-open scoped NNReal ENNReal
+openFinset
+open scopedNNReal ENNReal
 
 @[expose] public section
 
@@ -62,7 +63,7 @@ theorem retOK_sumcheck (count : ℕ) : ∀ (eqs : List (Option E)) (claim : E),
   | _ :: eqs, _ => RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
       (retOK_sumcheck count eqs _).bind fun r hr ↦ RetOK.ret (by simp [hr])
 
-/-- `keccak_open` returns a slot of six challenges. -/
+/-- `keccakOpen` returns a slot of six challenges. -/
 theorem retOK_keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
     RetOK (fun r : List E × List E × E ↦ r.1.length = qkeccakSlotBits)
       (keccakOpen logSteps claim first count value) :=

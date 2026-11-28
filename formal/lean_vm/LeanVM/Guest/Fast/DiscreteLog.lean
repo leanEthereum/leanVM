@@ -19,8 +19,7 @@ public import LeanVM.Guest.B1.VerifySub.Proof
 Plugged into the readers written over a logarithm:
 
 * `gLog_eq_discreteLog`: `B1.Main.gLog = gLogWith discreteLog`;
-* `cursorLen_eq_discreteLog`: `VerifySub.cursorLen = cursorLenWith discreteLog`. `cursorLen`
-  scans `n ≤ 2^32` for `q = p · gen^n`; `cursorLenWith dl` divides `q` by `p` on `p`'s first
+* `cursorLen` scans `n ≤ 2^32` for `q = p · gen^n`; `cursorLenWith dl` divides `q` by `p` on `p`'s first
   nonzero limb (`limbQuot`), takes `dl` of the quotient and checks `n ≤ 2^32` and `q = p · g^n`
   limb by limb; `cursorLenWith_eq`: given any `DiscreteLogSpec dl`, it is `cursorLen`.
 
@@ -33,8 +32,8 @@ these are plain equations, not `@[csimp]` lemmas.
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
-open LeanVM.Core.Value LeanVM.Guest.B1 LeanVM.Guest.Located
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
+openLeanVM.Core.Value LeanVM.Guest.B1 LeanVM.Guest.Located
 
 @[expose] public section
 
@@ -132,9 +131,6 @@ theorem cursorLenWith_eq {dl : K → Option ℕ} (hdl : DiscreteLogSpec dl) :
         rw [List.find?_eq_none.2 fun n hn h ↦ hex ⟨n, by simpa [Nat.lt_succ_iff] using hn,
           of_decide_eq_true h⟩]
         rfl
-
-theorem cursorLen_eq_discreteLog : VerifySub.cursorLen = cursorLenWith discreteLog :=
-  (cursorLenWith_eq discreteLog_discreteLogSpec).symm
 
 end
 

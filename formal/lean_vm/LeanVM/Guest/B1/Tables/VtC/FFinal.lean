@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Tables.VtC.FFinal
 
   `Vt/AsmForms.lean`'s forms' values and `Vt/AsmFinal.lean`'s final check on the window `VtF`:
-  `termsPure`'s terminal value over the six tables is the guest's `air_acc` (`σ 5647`).
+  `termsPure`'s terminal value over the six tables is the guest's `air_acc` (`σ 5627`).
 -/
 
 module
@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Tables.VtC.FForms4
 public import LeanVM.Guest.B1.Tables.VtC.FForms5
 public import LeanVM.Guest.B1.Tables.VtC.FAir
 public import LeanVM.Guest.B1.Tables.Vt.AsmFinal
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The forms and the final check, on the window
@@ -22,13 +24,13 @@ public import LeanVM.Guest.B1.Tables.Vt.AsmFinal
 What the soundness proof read outside the window becomes hypotheses: the push and count blocks'
 selectors (`vt_sels`'s), the pull blocks' copies of the push ones (`VtPullSelsH`, `vtPullSels*`'s),
 the tables' `g^τ` (`kappa_base`'s frame variables `σ (27 + t)`), `zeta1` (`vt_zeta1`'s) and the
-batching challenge's powers (`vt_xi_pow`'s, statements `2333 ..< 2338`).
+batching challenge's powers (`vt_xi_pow`'s, statements `zc_xi_pows[0] ..< bus_target@1`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+openLeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (accFold_spec accumulateSide_fst blockSel termsPure
   length_tableWeights jumpConstraints_eq refNConstraints)
 
@@ -36,12 +38,12 @@ open LeanVM.Protocol.EndToEnd.Complete (accFold_spec accumulateSide_fst blockSel
 
 /-- The pull blocks' selectors are their push twins' (`vtPullSels0 .. 5`). -/
 def VtPullSelsH (σ : Val) : Prop :=
-  ([σ (.n 1200), σ (.n 1202), σ (.n 1204), σ (.n 1206), σ (.n 1208)] = [σ (.n 907), σ (.n 912), σ (.n 917), σ (.n 922), σ (.n 927)]) ∧
-  ([σ (.n 1210), σ (.n 1212), σ (.n 1214), σ (.n 1216), σ (.n 1218)] = [σ (.n 932), σ (.n 937), σ (.n 942), σ (.n 947), σ (.n 952)]) ∧
-  ([σ (.n 1220), σ (.n 1222), σ (.n 1224)] = [σ (.n 957), σ (.n 962), σ (.n 967)]) ∧
-  ([σ (.n 1226), σ (.n 1228), σ (.n 1230), σ (.n 1232), σ (.n 1234)] = [σ (.n 972), σ (.n 977), σ (.n 982), σ (.n 987), σ (.n 992)]) ∧
-  ([σ (.n 1236), σ (.n 1238), σ (.n 1240), σ (.n 1242), σ (.n 1244)] = [σ (.n 997), σ (.n 1002), σ (.n 1007), σ (.n 1012), σ (.n 1017)]) ∧
-  ([σ (.n 1246), σ (.n 1248), σ (.n 1250), σ (.n 1252), σ (.n 1254), σ (.n 1256), σ (.n 1258), σ (.n 1260), σ (.n 1262), σ (.n 1264), σ (.n 1266), σ (.n 1268), σ (.n 1270), σ (.n 1272), σ (.n 1274), σ (.n 1276), σ (.n 1278), σ (.n 1280), σ (.n 1282), σ (.n 1284), σ (.n 1286), σ (.n 1288), σ (.n 1290), σ (.n 1292), σ (.n 1294), σ (.n 1296), σ (.n 1298), σ (.n 1300)] = [σ (.n 1022), σ (.n 1027), σ (.n 1032), σ (.n 1037), σ (.n 1042), σ (.n 1047), σ (.n 1052), σ (.n 1057), σ (.n 1062), σ (.n 1067), σ (.n 1072), σ (.n 1077), σ (.n 1082), σ (.n 1087), σ (.n 1092), σ (.n 1097), σ (.n 1102), σ (.n 1107), σ (.n 1112), σ (.n 1117), σ (.n 1122), σ (.n 1127), σ (.n 1132), σ (.n 1137), σ (.n 1142), σ (.n 1147), σ (.n 1152), σ (.n 1157)])
+  ([σ (.n (val% «verify_tables» "block_eq_hi[57]")), σ (.n (val% «verify_tables» "block_eq_hi[58]")), σ (.n (val% «verify_tables» "block_eq_hi[59]")), σ (.n (val% «verify_tables» "block_eq_hi[60]")), σ (.n (val% «verify_tables» "block_eq_hi[61]"))] = [σ (.n (val% «verify_tables» "block_eq_hi[3]")), σ (.n (val% «verify_tables» "block_eq_hi[4]")), σ (.n (val% «verify_tables» "block_eq_hi[5]")), σ (.n (val% «verify_tables» "block_eq_hi[6]")), σ (.n (val% «verify_tables» "block_eq_hi[7]"))]) ∧
+  ([σ (.n (val% «verify_tables» "block_eq_hi[62]")), σ (.n (val% «verify_tables» "block_eq_hi[63]")), σ (.n (val% «verify_tables» "block_eq_hi[64]")), σ (.n (val% «verify_tables» "block_eq_hi[65]")), σ (.n (val% «verify_tables» "block_eq_hi[66]"))] = [σ (.n (val% «verify_tables» "block_eq_hi[8]")), σ (.n (val% «verify_tables» "block_eq_hi[9]")), σ (.n (val% «verify_tables» "block_eq_hi[10]")), σ (.n (val% «verify_tables» "block_eq_hi[11]")), σ (.n (val% «verify_tables» "block_eq_hi[12]"))]) ∧
+  ([σ (.n (val% «verify_tables» "block_eq_hi[67]")), σ (.n (val% «verify_tables» "block_eq_hi[68]")), σ (.n (val% «verify_tables» "block_eq_hi[69]"))] = [σ (.n (val% «verify_tables» "block_eq_hi[13]")), σ (.n (val% «verify_tables» "block_eq_hi[14]")), σ (.n (val% «verify_tables» "block_eq_hi[15]"))]) ∧
+  ([σ (.n (val% «verify_tables» "block_eq_hi[70]")), σ (.n (val% «verify_tables» "block_eq_hi[71]")), σ (.n (val% «verify_tables» "block_eq_hi[72]")), σ (.n (val% «verify_tables» "block_eq_hi[73]")), σ (.n (val% «verify_tables» "block_eq_hi[74]"))] = [σ (.n (val% «verify_tables» "block_eq_hi[16]")), σ (.n (val% «verify_tables» "block_eq_hi[17]")), σ (.n (val% «verify_tables» "block_eq_hi[18]")), σ (.n (val% «verify_tables» "block_eq_hi[19]")), σ (.n (val% «verify_tables» "block_eq_hi[20]"))]) ∧
+  ([σ (.n (val% «verify_tables» "block_eq_hi[75]")), σ (.n (val% «verify_tables» "block_eq_hi[76]")), σ (.n (val% «verify_tables» "block_eq_hi[77]")), σ (.n (val% «verify_tables» "block_eq_hi[78]")), σ (.n (val% «verify_tables» "block_eq_hi[79]"))] = [σ (.n (val% «verify_tables» "block_eq_hi[21]")), σ (.n (val% «verify_tables» "block_eq_hi[22]")), σ (.n (val% «verify_tables» "block_eq_hi[23]")), σ (.n (val% «verify_tables» "block_eq_hi[24]")), σ (.n (val% «verify_tables» "block_eq_hi[25]"))]) ∧
+  ([σ (.n (val% «verify_tables» "block_eq_hi[80]")), σ (.n (val% «verify_tables» "block_eq_hi[81]")), σ (.n (val% «verify_tables» "block_eq_hi[82]")), σ (.n (val% «verify_tables» "block_eq_hi[83]")), σ (.n (val% «verify_tables» "block_eq_hi[84]")), σ (.n (val% «verify_tables» "block_eq_hi[85]")), σ (.n (val% «verify_tables» "block_eq_hi[86]")), σ (.n (val% «verify_tables» "block_eq_hi[87]")), σ (.n (val% «verify_tables» "block_eq_hi[88]")), σ (.n (val% «verify_tables» "block_eq_hi[89]")), σ (.n (val% «verify_tables» "block_eq_hi[90]")), σ (.n (val% «verify_tables» "block_eq_hi[91]")), σ (.n (val% «verify_tables» "block_eq_hi[92]")), σ (.n (val% «verify_tables» "block_eq_hi[93]")), σ (.n (val% «verify_tables» "block_eq_hi[94]")), σ (.n (val% «verify_tables» "block_eq_hi[95]")), σ (.n (val% «verify_tables» "block_eq_hi[96]")), σ (.n (val% «verify_tables» "block_eq_hi[97]")), σ (.n (val% «verify_tables» "block_eq_hi[98]")), σ (.n (val% «verify_tables» "block_eq_hi[99]")), σ (.n (val% «verify_tables» "block_eq_hi[100]")), σ (.n (val% «verify_tables» "block_eq_hi[101]")), σ (.n (val% «verify_tables» "block_eq_hi[102]")), σ (.n (val% «verify_tables» "block_eq_hi[103]")), σ (.n (val% «verify_tables» "block_eq_hi[104]")), σ (.n (val% «verify_tables» "block_eq_hi[105]")), σ (.n (val% «verify_tables» "block_eq_hi[106]")), σ (.n (val% «verify_tables» "block_eq_hi[107]"))] = [σ (.n (val% «verify_tables» "block_eq_hi[26]")), σ (.n (val% «verify_tables» "block_eq_hi[27]")), σ (.n (val% «verify_tables» "block_eq_hi[28]")), σ (.n (val% «verify_tables» "block_eq_hi[29]")), σ (.n (val% «verify_tables» "block_eq_hi[30]")), σ (.n (val% «verify_tables» "block_eq_hi[31]")), σ (.n (val% «verify_tables» "block_eq_hi[32]")), σ (.n (val% «verify_tables» "block_eq_hi[33]")), σ (.n (val% «verify_tables» "block_eq_hi[34]")), σ (.n (val% «verify_tables» "block_eq_hi[35]")), σ (.n (val% «verify_tables» "block_eq_hi[36]")), σ (.n (val% «verify_tables» "block_eq_hi[37]")), σ (.n (val% «verify_tables» "block_eq_hi[38]")), σ (.n (val% «verify_tables» "block_eq_hi[39]")), σ (.n (val% «verify_tables» "block_eq_hi[40]")), σ (.n (val% «verify_tables» "block_eq_hi[41]")), σ (.n (val% «verify_tables» "block_eq_hi[42]")), σ (.n (val% «verify_tables» "block_eq_hi[43]")), σ (.n (val% «verify_tables» "block_eq_hi[44]")), σ (.n (val% «verify_tables» "block_eq_hi[45]")), σ (.n (val% «verify_tables» "block_eq_hi[46]")), σ (.n (val% «verify_tables» "block_eq_hi[47]")), σ (.n (val% «verify_tables» "block_eq_hi[48]")), σ (.n (val% «verify_tables» "block_eq_hi[49]")), σ (.n (val% «verify_tables» "block_eq_hi[50]")), σ (.n (val% «verify_tables» "block_eq_hi[51]")), σ (.n (val% «verify_tables» "block_eq_hi[52]")), σ (.n (val% «verify_tables» "block_eq_hi[53]"))])
 
 /-- **The forms' values.** -/
 theorem vt_forms_valF {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
@@ -51,20 +53,20 @@ theorem vt_forms_valF {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
     (hC : ∀ i < 45, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH σ) {weights : List E} (hwl : weights.length = 16)
-    (hW : TbReadsAt rd (σ (.n 13)) weights) {t : ℕ} (ht : t < 6) :
-    ((vtAcc2 (layoutOf bc lm rows) weights (σ (.n 14)) point
-        [σ (.n 862), σ (.n 866)] (σ (.n 1168)) (σ (.n 1182)) (σ (.n 1542))
-        (σ (.n 2142)) (σ (.n 2188)) (σ (.n 2243))).1.getD t []).map
+    (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights) {t : ℕ} (ht : t < 6) :
+    ((vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point
+        [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
+        (σ (.n (val% «verify_tables» "s53.u0.s5#0"))) (σ (.n (val% «verify_tables» "s53.u1.s5#0"))) (σ (.n (val% «verify_tables» "s53.u2.s5#0")))).1.getD t []).map
         (·.evaluate ((vtEvT σ t).getD · 0)) =
       (vtFV.getD t []).map fun v ↦ σ (.n v) := by
   obtain ⟨q0, q1, q2, q3, q4, q5⟩ := hpull
-  have hw : ∀ i < 16, LoadHolds rd (σ (.n 13)) i (weights.getD i 0) :=
+  have hw : ∀ i < 16, LoadHolds rd (σ (.n (val% «verify_tables» "fp_w"))) i (weights.getD i 0) :=
     fun i hi ↦ by
       have := hW i (by omega)
       rwa [← List.getD_eq_getElem _ 0] at this
-  obtain ⟨e0, e1, e2⟩ := vt_forms hbc weights (σ (.n 14)) point
-    [σ (.n 862), σ (.n 866)] (σ (.n 1168)) (σ (.n 1182)) (σ (.n 1542))
-        (σ (.n 2142)) (σ (.n 2188)) (σ (.n 2243)) (fun c ↦ σ (.n c)) hP hC hr ⟨t, ht⟩ ((vtEvT σ t).getD · 0)
+  obtain ⟨e0, e1, e2⟩ := vt_forms hbc weights (σ (.n (val% «verify_tables» "beta"))) point
+    [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
+        (σ (.n (val% «verify_tables» "s53.u0.s5#0"))) (σ (.n (val% «verify_tables» "s53.u1.s5#0"))) (σ (.n (val% «verify_tables» "s53.u2.s5#0"))) (fun c ↦ σ (.n c)) hP hC hr ⟨t, ht⟩ ((vtEvT σ t).getD · 0)
   simp only at e0 e1 e2
   rw [vt_three _ ((vt_forms3_shape bc lm hr _ _ _ _ _ _ _ _ _ _).2 t ht) {}]
   simp only [List.map_cons, List.map_nil, e0, e1, e2]
@@ -94,44 +96,44 @@ theorem vt_forms_valF {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
 `air_acc`. -/
 theorem vt_asm_finalF {rd : Reader} {σ : Val} (hV : VtF rd σ) (bc : List K)
     (hbc : bc.length = 2 ^ 23) {point : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
-    (hkbt : ∀ t < 6, σ (.n (27 + t)) = gen ^ vtHt rows t)
+    (hkbt : ∀ t < 6, σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ vtHt rows t)
     (hP : ∀ i < 51, σ (.n (vtPushPadData.getD i default).2.2.1) =
       blockSel (vtSizesP lm (vtHt rows)) point.length (3 + i) point)
     (hC : ∀ i < 45, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH σ)
-    (hz1 : TbReadsAt rd (σ (.n 699)) (point.map (1 + ·)))
-    (hxi : σ (.n 2311) = 1 ∧ σ (.n 2312) = σ (.n 2298) ∧ σ (.n 2313) = σ (.n 2298) ^ 2 ∧
-      σ (.n 2314) = σ (.n 2298) ^ 3 ∧ σ (.n 2315) = σ (.n 2298) ^ 4)
+    (hz1 : ReadsAt rd (σ (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
+    (hxi : σ (.n (val% «verify_tables» "zc_xi_pows[0]")) = 1 ∧ σ (.n (val% «verify_tables» "zc_xi_pows[1]")) = σ (.n (val% «verify_tables» "nxt[0]@3")) ∧ σ (.n (val% «verify_tables» "zc_xi_pows[2]")) = σ (.n (val% «verify_tables» "nxt[0]@3")) ^ 2 ∧
+      σ (.n (val% «verify_tables» "zc_xi_pows[3]")) = σ (.n (val% «verify_tables» "nxt[0]@3")) ^ 3 ∧ σ (.n (val% «verify_tables» "zc_xi_pows[4]")) = σ (.n (val% «verify_tables» "nxt[0]@3")) ^ 4)
     {weights : List E} (hwl : weights.length = 16)
-    (hW : TbReadsAt rd (σ (.n 13)) weights) {n : ℕ}
-    (hgn : σ (.n 2245) = gen ^ n) (hhn : ∀ t < 6, vtHt rows t ≤ n) (hnp : n ≤ point.length)
+    (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights) {n : ℕ}
+    (hgn : σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n) (hhn : ∀ t < 6, vtHt rows t ≤ n) (hnp : n ≤ point.length)
     {pts : List E} (hpl : pts.length = n)
-    (hcp : ∀ j ≤ n, LoadHolds rd (σ (.n 2330)) j (pts.take j).prod)
-    (hpe : EqPrefix rd (σ (.n 2351)) 1 (σ (.n 16)) (σ (.n 699)) n)
-    (hchi : ∀ i < n, LoadHolds rd (σ (.n 16)) (n - 1 - i) (pts.getD i 0)) :
-    (termsPure ((powers (σ (.n 2298)) 5).take 2) ((powers (σ (.n 2298)) 5).drop 2) pts.reverse
+    (hcp : ∀ j ≤ n, LoadHolds rd (σ (.n (val% «verify_tables» "zc_cprod"))) j (pts.take j).prod)
+    (hpe : EqPrefix rd (σ (.n (val% «verify_tables» "zc_peq"))) 1 (σ (.n (val% «verify_tables» "chi"))) (σ (.n (val% «verify_tables» "zeta1"))) n)
+    (hchi : ∀ i < n, LoadHolds rd (σ (.n (val% «verify_tables» "chi"))) (n - 1 - i) (pts.getD i 0)) :
+    (termsPure ((powers (σ (.n (val% «verify_tables» "nxt[0]@3"))) 5).take 2) ((powers (σ (.n (val% «verify_tables» "nxt[0]@3"))) 5).drop 2) pts.reverse
       (List.zip (vtRows (tableHeightsOf rows)
-        (vtAcc2 (layoutOf bc lm rows) weights (σ (.n 14)) point
-          [σ (.n 862), σ (.n 866)] (σ (.n 1168)) (σ (.n 1182)) (σ (.n 1542))
-        (σ (.n 2142)) (σ (.n 2188)) (σ (.n 2243))).1 point pts) (vtEvsT σ)) 0 0 []).1 =
-      σ (.n 5647) := by
-  set F := (vtAcc2 (layoutOf bc lm rows) weights (σ (.n 14)) point
-    [σ (.n 862), σ (.n 866)] (σ (.n 1168)) (σ (.n 1182)) (σ (.n 1542))
-        (σ (.n 2142)) (σ (.n 2188)) (σ (.n 2243))).1 with hF
+        (vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point
+          [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
+        (σ (.n (val% «verify_tables» "s53.u0.s5#0"))) (σ (.n (val% «verify_tables» "s53.u1.s5#0"))) (σ (.n (val% «verify_tables» "s53.u2.s5#0")))).1 point pts) (vtEvsT σ)) 0 0 []).1 =
+      σ (.n (val% «verify_tables» "air_acc@6")) := by
+  set F := (vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point
+    [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
+        (σ (.n (val% «verify_tables» "s53.u0.s5#0"))) (σ (.n (val% «verify_tables» "s53.u1.s5#0"))) (σ (.n (val% «verify_tables» "s53.u2.s5#0")))).1 with hF
   have hFv : ∀ t < 6, (F.getD t []).map (·.evaluate ((vtEvT σ t).getD · 0)) =
       (vtFV.getD t []).map fun v ↦ σ (.n v) := fun t ht ↦
     vt_forms_valF hV bc hbc hr hP hC hpull hwl hW ht
-  have hF6 := (vt_forms3_shape bc lm hr weights (σ (.n 14)) point
-    [σ (.n 862), σ (.n 866)] (σ (.n 1168)) (σ (.n 1182)) (σ (.n 1542))
-        (σ (.n 2142)) (σ (.n 2188)) (σ (.n 2243))).1
+  have hF6 := (vt_forms3_shape bc lm hr weights (σ (.n (val% «verify_tables» "beta"))) point
+    [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
+        (σ (.n (val% «verify_tables» "s53.u0.s5#0"))) (σ (.n (val% «verify_tables» "s53.u1.s5#0"))) (σ (.n (val% «verify_tables» "s53.u2.s5#0")))).1
   have hH6 : (tableHeightsOf rows).length = 6 := vt_tableHeightsOf_length hr
   set Wt := tableWeights (tableHeightsOf rows) point pts.reverse with hWt
   have hW6 : Wt.length = 6 := by rw [hWt, length_tableWeights, hH6]
   -- the weights
-  have hwt : ∀ t < 6, ∀ {x cp pe : E}, σ (.n 2245) = x * σ (.n (27 + t)) →
-      LoadHolds rd (σ (.n 2330) * x) 0 cp →
-      LoadHolds rd (σ (.n 2351) * σ (.n (27 + t))) 0 pe → Wt.getD t 0 = cp * pe := by
+  have hwt : ∀ t < 6, ∀ {x cp pe : E}, σ (.n (val% «verify_tables» "g_zc_n")) = x * σ (.n ((val% «verify_tables» "kb[2]") + t)) →
+      LoadHolds rd (σ (.n (val% «verify_tables» "zc_cprod")) * x) 0 cp →
+      LoadHolds rd (σ (.n (val% «verify_tables» "zc_peq")) * σ (.n ((val% «verify_tables» "kb[2]") + t))) 0 pe → Wt.getD t 0 = cp * pe := by
     intro t ht x cp pe hx hcpL hpeL
     exact vt_weight_guest hpl hnp hcp hpe hchi hz1 hgn (by rw [hH6]; exact ht) (hhn t ht) hx
       (hkbt t ht) hcpL hpeL
@@ -165,7 +167,7 @@ theorem vt_asm_finalF {rd : Reader} {σ : Val} (hV : VtF rd σ) (bc : List K)
     w0, w1, w2, w3, w4, w5, n0, n1, n2, n3, n4, n5, (vt_constraints _).1, (vt_constraints _).2.1,
     (vt_constraints _).2.2.1, (vt_constraints _).2.2.2.1, (vt_constraints _).2.2.2.2.1,
     (vt_constraints _).2.2.2.2.2, jumpConstraints_eq]
-  rw [vt_air_totalF hV, v0, v1, v2, v3, v4, v5, xp0, xp1, xp2, xp3, xp4, tb_word_one]
+  rw [vt_air_totalF hV, v0, v1, v2, v3, v4, v5, xp0, xp1, xp2, xp3, xp4, word_one]
   simp only [powers, powersFrom, dot, List.take, List.drop, List.zipWith_cons_cons,
     List.zipWith_nil_right, List.foldl_cons, List.foldl_nil]
   ring

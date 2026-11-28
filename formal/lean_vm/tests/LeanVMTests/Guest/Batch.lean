@@ -19,9 +19,9 @@ import LeanVM.Guest.Batch.Rpm
 
 namespace LeanVMTests.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Batch LeanVM.Protocol
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+openLeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+openLeanVM.Guest.Batch LeanVM.Protocol
 
 /-- info: 'LeanVM.Guest.Batch.rounds_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -59,8 +59,8 @@ open LeanVM.Guest.Batch LeanVM.Protocol
 #guard_msgs in
 #print axioms LeanVM.Rpm.detRun_le_rom
 
-/-- The seeding, deployed, is `Node.batchSeed`; no hash answer is carried by a later step. -/
-example : Id.run (batchSeedOf.run keccak256 keccakF1600) = LeanVM.Node.batchSeed ∧
+/-- The seeding, deployed, is `batchSeed`; no hash answer is carried by a later step. -/
+example : Id.run (batchSeedOf.run keccak256 keccakF1600) = LeanVM.Guest.Batch.batchSeed ∧
     batchSeeds.offs = [] :=
   ⟨batchSeedOf_run, rfl⟩
 

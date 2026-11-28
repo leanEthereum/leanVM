@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Cost.Bounds.Guest.Log
 public import LeanVM.Cost.Decoder.Hints
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main»
 
 /-!
 # Bounds on the guest decoder's prices: the cell readers, the seed and the statement
@@ -19,8 +21,8 @@ valuation `σ`, at positions below `2^40` (the decoder's counts are below `2^34`
 
 namespace LeanVM.Cost.Bounds.Guest
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
-open LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
+openLeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
+openLeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
 
 public section
 
@@ -53,7 +55,7 @@ theorem limbs_le_of_lt {x k : ℕ} (hk : 0 < k) (h : x < 2 ^ (64 * k)) : limbCou
     omega
 
 theorem kToNat_lt (a : K) : LeanVM.Protocol.Verifier.kToNat a < 2 ^ 64 := by
-  rw [Decoder.kToNat_lane]; exact UInt64.toNat_lt _
+  rw [LeanVM.Cost.FastLib.kToNatLane]; exact UInt64.toNat_lt _
 
 /-! ## Cells' digests and claims -/
 
@@ -135,9 +137,6 @@ theorem sphincsClaimOf_cost (hP : Includes P Decoder.sphincsClaimOfC.costDeps) (
 
 /-! ## The memory's cells -/
 
-theorem length_readCells (rd : Reader) (p : E) (n : ℕ) : (readCells rd p n).length = n := by
-  simp [readCells]
-
 section Reader
 
 variable {rd : Reader} {rdV : MachineValue}
@@ -195,9 +194,9 @@ theorem daDigestAt_cost (hP : Includes P Decoder.daDigestAtC.costDeps) (k : ℕ)
     (hk : 2 * k + 1 < 2 ^ 40) :
     machineCost P Decoder.daDigestAtC.costIdx [rdV, σV, encodeValue k] ≤ 2 * S + 2 * R + 5995 := by
   rw [Decoder.daDigestAtC.costEq P hP rd rdV hrd σ σV hσ]
-  have := hS (.n 364)
-  have := cellAt_cost P hrd hR (by includes) (σ (.n 364)) (2 * k) (by omega)
-  have := cellAt_cost P hrd hR (by includes) (σ (.n 364)) (2 * k + 1) hk
+  have := hS (.n (val% «main» "da_digests"))
+  have := cellAt_cost P hrd hR (by includes) (σ (.n (val% «main» "da_digests"))) (2 * k) (by omega)
+  have := cellAt_cost P hrd hR (by includes) (σ (.n (val% «main» "da_digests"))) (2 * k + 1) hk
   rw [digestOfCells_cost P (by includes)]
   limbs_one
   omega

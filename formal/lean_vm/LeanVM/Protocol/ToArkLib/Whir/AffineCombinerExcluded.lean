@@ -7,7 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerReducedFactor
+import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerReducedFactor
+public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerYZDegree
+public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerTrivariate
+public import ArkLib.Data.Polynomial.FrobeniusContraction
+public import ArkLib.Data.Polynomial.ResultantDegree
 
 /-!
 # The excluded pairs of one factor
@@ -21,7 +25,7 @@ at most `h (h - 1)` pairs `(α, β) ∈ F²` have `e`-th roots `α'`, `β'` and 
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-open Finset Polynomial
+openFinset Polynomial
 
 @[expose] public section
 

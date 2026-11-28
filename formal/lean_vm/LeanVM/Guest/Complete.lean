@@ -2,8 +2,7 @@
   LeanVM.Guest.Complete
 
   The completeness of the aggregation guest, stated, and assembled from its pieces: `NodeRelation`
-  within the deployed limits, the caps agreeing, no zero challenge where the guest divides, and
-  the node within a budget give a valid execution of the guest that fits the verifier.
+  within the deployed limits, the caps agreeing, and the node within a budget give a valid execution of the guest that fits the verifier.
 -/
 
 module
@@ -16,8 +15,8 @@ public import LeanVM.Guest.ChildShape
 public import LeanVM.Semantics.KeccakCells
 public import LeanVM.Facts.Verifier
 public import Statement.Fast.Keccak
-public import Statement.Fast.QuadExt
-public import Statement.Fast.FieldWords
+public import FastFields.QuadExt
+public import FastFields.FieldWords
 public import Statement.LeanVmGuest
 public import LeanVM.Guest.AcceptableChild
 
@@ -26,8 +25,7 @@ public import LeanVM.Guest.AcceptableChild
 
 **The statement** (`GuestComplete budget`): for every seed, statement `s` and witness `w` with
 `NodeRelation bytecode seed s w`, within the deployed limits (`GuestLimits`), every child one the guest
-accepts (`ChildrenOk`: its openings agreeing in the guest's Merkle caps, no zero challenge where
-the guest divides, ...) and the node within the budget (`budget s w ≤ 2^30`),
+accepts (`ChildrenOk`: its openings agreeing in the guest's Merkle caps, ...) and the node within the budget (`budget s w ≤ 2^30`),
 there is a valid execution of the guest on the statement's digest whose committed size is at most
 `2^30`, the most the verifier admits; the guest has an opening arm for every stack log the
 verifier admits of an execution (`20` to `30`), so no lower bound is needed (the memory is
@@ -50,7 +48,7 @@ placed at the value cells `cert` (`Memory.HonestAt`):
   the discharge of `Honest`);
 * `table`: `main`'s cells hold its jump table (`Memory.tableCells`);
 * `b2`: on the honest memory, `main` runs from its entry at `fp = 1` to the halting registers
-  (the back end's completeness, `Compiled.Cpl.b2_completeG`);
+  (the checker's completeness, `Exec.exec_good` and the certificates);
 * `size`: that run's committed size is at most the tree's cost.
 
 `CompletePiecesWithin` splits the size at a call tree's instruction counts `cnt T op`, and
@@ -62,9 +60,9 @@ of `Completeness`.
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open scoped ENNReal
+openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node
+openLeanVM.Protocol LeanVM.Protocol.KeccakHash
+openscopedENNReal
 
 @[expose] public section
 
@@ -150,8 +148,7 @@ theorem committedSize_eq_sizeOf {n : ℕ} (L : MemoryImage (Memory.logMem n)) (s
 /-! ## The statement -/
 
 /-- **Completeness**, the statement: a witness of `NodeRelation` within the deployed limits, its
-children's openings agreeing in the caps, no zero challenge where the guest divides, and the node
-within the budget give a valid execution of the guest on the statement's digest within the
+children's openings agreeing in the caps, and the node within the budget give a valid execution of the guest on the statement's digest within the
 verifier's committed size. -/
 def GuestComplete (budget : NodeStatement → NodeWitness → ℕ) : Prop :=
   ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w → budget s w ≤ 2 ^ 30 →

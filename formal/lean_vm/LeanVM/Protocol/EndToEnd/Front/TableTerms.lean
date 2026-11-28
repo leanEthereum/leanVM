@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Front.BusSpec
-public import LeanVM.Protocol.Verifier
+import LeanVM.Protocol.Verifier
 
 /-!
 # The table sumcheck's final values
@@ -23,8 +23,8 @@ the history that reads keep.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open scoped ENNReal
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open scopedENNReal
 
 @[expose] public section
 

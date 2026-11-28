@@ -16,6 +16,7 @@ public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
 public import Mathlib.Algebra.Polynomial.Taylor
 public import Mathlib.Algebra.Polynomial.Expand
 public import Mathlib.RingTheory.MvPolynomial.Tower
+import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerHensel
 
 /-!
 # One factor of the interpolant
@@ -53,7 +54,7 @@ The proof is the paper's, in the coordinates `(Y, V, Z)` of its Claim 4.9, over
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-open Finset Polynomial Polynomial.UniversalHenselNumerator
+openFinset Polynomial Polynomial.UniversalHenselNumerator
 
 @[expose] public section
 

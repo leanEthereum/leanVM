@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.Compile.SpecRules.Basic
+import LeanVM.Protocol.Compile.SpecRules.Basic
 
 /-!
 # The returns of the leanVM verifier
@@ -20,7 +20,7 @@ property of the program alone, with no probability, and it composes through `bin
 returns.
 
 The instances bound the column claims the front phases of `verifyExecutionClaims`
-(`LeanVM.Protocol.Verifier.Claims`, the claim-list form of `Statement/LeanVmVerifier.lean`'s
+(`LeanVM.Protocol.Verifier.Claims`, the claim-list form of `Statement/Verifier/Lib.lean`'s
 `verifyExecution`) return:
 
 * `retOK_verifyBusBalance`: the bus phase returns four framework claims (the two memory limbs'
@@ -32,7 +32,7 @@ The instances bound the column claims the front phases of `verifyExecutionClaims
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

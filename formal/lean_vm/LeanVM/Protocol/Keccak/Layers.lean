@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.Keccak.Start
+import LeanVM.Protocol.Keccak.Start
+public import LeanVM.Protocol.Keccak.Candidate
+public import LeanVM.Protocol.Keccak.Layer
 
 /-!
 # The layers
@@ -21,9 +23,9 @@ doom of the claim at depth `12`, on the committed inputs.
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Front
-open scoped ENNReal
+openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+openLeanVM.Protocol.EndToEnd.Front
+open scopedENNReal
 
 @[expose] public section
 
