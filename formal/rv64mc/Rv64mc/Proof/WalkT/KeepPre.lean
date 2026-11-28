@@ -12,7 +12,8 @@
 
   ## Main results
 
-  * `Agree.of_frame`, `Agree.owned`, `Agree.below`, `Agree.trans`, `BcT.keep`, `ProofT.keep`, `OpeningsT.keep`, `Agree.setMem`, `mem_out`, `BaseM.keep`, `mem_call`,
+  * `Agree.of_frame`, `Agree.owned`, `Agree.below_word`, `Agree.trans`, `BcT.keep`, `ProofT.keep`, `OpeningsT.keep`,
+    `Agree.setMem`, `mem_out`, `BaseM.keep`, `mem_call`,
     `BaseM.call`, `BaseM.callKeep`
 -/
 
