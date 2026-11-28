@@ -93,7 +93,7 @@ Family totals are `class count/instructions`.
 | 183 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 78 | D | - | - |
 | 199 | `<[&[verifier::layout::Form]] as alloc::slice::Concat<verifier::layo...` | 80 | D | - | - |
 | 201 | `<alloc::raw_vec::RawVec<alloc::vec::Vec<verifier::layout::Form>>>::...` | 15 | A | Table/Runtime `growOne_vecForm`; with memcpy: Table/RuntimeP8P1 `growOne_vecForm` | env |
-| 202 | `<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_extend...` | 127 | D | - | - |
+| 202 | `<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_extend...` | 127 | A | Table/LayoutP8P5g `specExtendFormW` (windowed, from the functional total `specExtendFormF`, `Proof/Layout/SpecExtendFormF`: `SpecExtendFormT`'s run with each part carrying the clones done (`SpecExtendFormVals.DoneF`, `FormIn [NEXT at entry, H)`) and the terms cloned (`TermsF`, monomials' buffers above the terms' block), monomials by `CloneUsizeF`; the source `fs` `FormIn [lo, hi)` below `NEXT` and apart from the spare slots (`SrcIn`); the new elements hold `fs`, `FormIn [NEXT at entry, NEXT)`; owed by its callers (`concat`, `bytecode`): `SrcIn`) | env; data: isize::MAX / 40 |
 | 206 | `<[core::mem::maybe_uninit::MaybeUninit<verifier::layout::Form>] as ...` | 1 | D | - | - |
 | 212 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 35 | A | Table/TranscriptP8P2g `scalarsIter` (ScalarsIter.spec, windows-free; `Proof/Transcript/ScalarsIterP`, over Table/TranscriptP8P2b `nextScalar`) | keccak tables (`hd`) |
 | 221 | `<alloc::raw_vec::RawVec<(verifier::field::K, alloc::vec::Vec<u16>)>...` | 15 | A | Table/Runtime `growOne_kVecU16`; with memcpy: Table/RuntimeP8P1 `growOne_kVecU16` | env |
