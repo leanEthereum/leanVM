@@ -5643,8 +5643,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     s!"theorem ok{j} : CheckOk {j} := fun i hi ↦ by\n" ++
     s!"  have h : (certOf {j}).cuts.length = {ws.length - 1} := by decide +kernel\n" ++
     s!"  rw [h] at hi\n  interval_cases i\n" ++
-    String.join (ws.map fun w => s!"  · exact w{j}_{w}\n") ++ "\n" ++
-    (if obl.contains j then "" else s!"theorem plain{j} : Plain {j} := by\n  unfold Plain\n  decide +kernel\n\n")
+    String.join (ws.map fun w => s!"  · exact w{j}_{w}\n") ++ "\n"
   let linkText (j : ℕ) : String :=
     let I_j := I[j]!
     let ws := ownW j
@@ -5703,14 +5702,30 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       String.join (js.map fun j =>
         linkText j ++
         if cut j then cutOk j
-        else s!"theorem ok{j} : CheckOk {j} := checkOk_one (by decide +kernel) w{j}_0\n\n" ++
-          if obl.contains j then "" else s!"theorem plain{j} : Plain {j} := plain_of_nil (by decide +kernel)\n\n") ++
+        else s!"theorem ok{j} : CheckOk {j} := checkOk_one (by decide +kernel) w{j}_0\n\n") ++
       "end\nend LeanVM.Guest.Checked\n")
-  let index := ("Checked", checkedHeader "" "Every compiled function checked, and the powers of `g`." ++
-    String.join ((fnFiles ++ powFiles ++ okFiles).map fun (n, _) => s!"public import LeanVM.Guest.Checked.{n}\n") ++
-    "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec\n\n@[expose] public section\n\n" ++
-    okSplit "Every function but `__jump_tables` is checked." "all_ok" "" "CheckOk" "" ""
-      (fun k => s!"ok{k}") (fns.size - 1) ++ "\n\n" ++
+  -- each function's static checks (`Check.StaticOk`) and `Plain`, in modules of `fnBlock` functions: what
+  -- the proofs read off the windows besides the main walk's `CheckOk` (`Checked/Static*`)
+  let plainText (j : ℕ) : String :=
+    if obl.contains j then ""
+    else if cut j then s!"theorem plain{j} : Plain {j} := by\n  unfold Plain\n  decide +kernel\n\n"
+    else s!"theorem plain{j} : Plain {j} := plain_of_nil (by decide +kernel)\n\n"
+  let staticFiles := blocks.zipIdx.map fun (js, b) =>
+    (s!"Static{b}", checkedHeader s!"Static{b}" "Each compiled function's windows' static checks, and its windows' obligations." ++
+      "public import LeanVM.Guest.CheckWinC\npublic import LeanVM.Guest.CheckStatic\nmeta import LeanVM.Guest.KernelLit\n" ++
+      String.join (sigFiles.map fun (n, _) => s!"import LeanVM.Guest.Checked.{n}\n") ++
+      String.join ((js.flatMap fun j => [I[j]!.coreMod, bundleMod j]).eraseDups.map fun n => s!"import {n}\n") ++
+      "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
+      String.join (js.map fun j =>
+        s!"theorem static{j} : StaticOk (coreOf {j}) (certOf {j}) := staticOk_of_all (by decide +kernel)\n\n" ++
+          plainText j) ++
+      "end\nend LeanVM.Guest.Checked\n")
+  let staticIndex := ("Static", checkedHeader "Static" "Every compiled function's windows' static checks and obligations, and the powers of `g`." ++
+    String.join ((staticFiles ++ powFiles).map fun (n, _) => s!"public import LeanVM.Guest.Checked.{n}\n") ++
+    "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
+    "/-- Function `j`'s windows pass their static checks. -/\ndef StaticAt (j : ℕ) : Prop := StaticOk (coreOf j) (certOf j)\n\n" ++
+    okSplit "Every function but `__jump_tables` passes its windows' static checks." "all_static" ""
+      "StaticAt" "" "" (fun k => s!"static{k}") (fns.size - 1) ++ "\n\n" ++
     "/-- The functions whose windows take obligations (`Cut.known`, `Cut.knownIf`, `Cut.sems`): `main`,\n" ++
     "`verify_sub`, the windowed Merkle walk's (`opening_queries`, its loops, `walk_path`, `level_queries`,\n" ++
     "`open_stacked`) and the GKR layers' (`verify_bus_gkr`, its layer loop). -/\n" ++
@@ -5720,9 +5735,15 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       (fns.size - 1) ++ "\n\n" ++
     "/-- Every power of `g` the guest names is one. -/\ntheorem powTree_ok : Data.powTree.OkW :=\n  " ++
     (powTopProof ps powCut 0).1 ++ "\n\nend\nend LeanVM.Guest.Checked\n")
+  -- the main walk: every function's windows (`CheckOk`)
+  let index := ("Checked", checkedHeader "" "Every compiled function checked." ++
+    String.join ((fnFiles ++ okFiles ++ [staticIndex]).map fun (n, _) => s!"public import LeanVM.Guest.Checked.{n}\n") ++
+    "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec\n\n@[expose] public section\n\n" ++
+    okSplit "Every function but `__jump_tables` is checked." "all_ok" "" "CheckOk" "" ""
+      (fun k => s!"ok{k}") (fns.size - 1) ++ "\n\nend\nend LeanVM.Guest.Checked\n")
   let inChecked (n : String) : System.FilePath :=
     if n == "Checked" then ("LeanVM/Guest" : System.FilePath) / "Checked.lean" else checkedDir / (n ++ ".lean")
-  return (fnFiles ++ powFiles ++ sigFiles ++ okFiles ++ [index]).map (fun (n, t) => (inChecked n, t)) ++ packFiles ++
+  return (fnFiles ++ powFiles ++ sigFiles ++ okFiles ++ staticFiles ++ [staticIndex, index]).map (fun (n, t) => (inChecked n, t)) ++ packFiles ++
     sigPacks ++ localFiles
 
 def sharedDir : System.FilePath := "LeanVM/Guest/B2C/Shared"
@@ -7348,12 +7369,12 @@ def existing : IO (List System.FilePath) := do
                 "Layout.lean", "LayoutOk.lean", "Cplc.lean", "LocalPass.lean"].contains e.fileName || gen "CplcOk" e.fileName ||
                 gen "ColAtom" e.fileName || gen "ColJoin" e.fileName || gen "LocalOk" e.fileName || gen "LocalCol" e.fileName ||
                 gen "W" e.fileName || gen "K" e.fileName || gen "GW" e.fileName || gen "GC" e.fileName || gen "GP" e.fileName ||
-                gen "GK" e.fileName || gen "GL" e.fileName ||
+                gen "GK" e.fileName || gen "GL" e.fileName || gen "GR" e.fileName || gen "GU" e.fileName ||
                 gen "Cells" e.fileName || gen "Checked" e.fileName || gen "Cplw" e.fileName || gen "Shared" e.fileName then
               fs := fs.push e.path
   return fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||
       gen "Snaps" e.fileName)).map (·.path) ++
-    (cs.toList.filter fun e => gen "F" e.fileName || gen "G" e.fileName || gen "Fn" e.fileName || gen "Pow" e.fileName || gen "Link" e.fileName ||
+    (cs.toList.filter fun e => gen "F" e.fileName || gen "G" e.fileName || gen "Fn" e.fileName || gen "Pow" e.fileName || gen "Link" e.fileName || gen "Static" e.fileName ||
       gen "X" e.fileName).map (·.path) ++
     (ss.toList.filter fun e => gen "S" e.fileName || gen "H" e.fileName || gen "T" e.fileName ||
       gen "B" e.fileName || gen "N" e.fileName || gen "Fn" e.fileName).map (·.path) ++

@@ -13,6 +13,7 @@ public import LeanVM.Guest.B2C.KFacts
 public import LeanVM.Guest.B2C.Cpl
 public import LeanVM.Guest.Sound
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B2C.CplSem
 
 /-!
 # The frames of the honest memory
@@ -56,11 +57,10 @@ theorem H_eq_kidHdr {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids :
   rfl
 
 /-- **A call site's cells hold its callee frame and target**, on a memory covering the honest writes. -/
-theorem read_siteL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E} {j : ℕ} {G : Glob}
-    {fc : CompiledFunction} {main : Bool}
+theorem read_siteL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E} {j : ℕ}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
+    (hchk : StaticOk (coreOf j) (certOf j))
     {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (hsa : SitesApart j es)
@@ -219,7 +219,7 @@ theorem frameHolds_cover (hsa : ∀ j σ es vs, 1 ≤ j → j < nFns → walk σ
   obtain ⟨n, rfl, hn0, hn1, hf, hc, hfs, hcert, h1, h2⟩ := fn_of_idx hj
   have hS := shareOk_of h1 h2
   have hC := hca _ h1 h2
-  have hchk := End.winOk_of h1 h2
+  have hchk := End.staticOk_of h1 h2
   obtain ⟨es', vs', hw', he, hk⟩ := node_valid ht hj (insts_good T _ hdr hH.valid I hI)
   rw [hw] at hw'
   obtain ⟨rfl, rfl⟩ : es = es' ∧ vs = vs' := by cases hw'; exact ⟨rfl, rfl⟩
@@ -235,7 +235,7 @@ theorem frameHolds_cover (hsa : ∀ j σ es vs, 1 ≤ j → j < nFns → walk σ
     obtain ⟨m, rfl, hm0, hm00, -, -, -, -, hm1, hm2⟩ := fn_of_idx hjc
     have hSc := shareOk_of hm1 hm2
     have hCc := hca _ hm1 hm2
-    have hchkc := End.winOk_of hm1 hm2
+    have hchkc := End.staticOk_of hm1 hm2
     have hgood' : (∃ σJ bufs kids es vs, J.t = .node c.f σJ bufs kids ∧ walk σJ (coreOf (m + 1)).body =
         .ret es vs ∧ ∀ e ∈ es, e.Holds rd σJ) ∨ ∃ σJ, J.t = .phantom c.f σJ := hgood
     refine ⟨?_, ?_, fun k hk ↦ ?_, fun o ho ↦ ?_⟩

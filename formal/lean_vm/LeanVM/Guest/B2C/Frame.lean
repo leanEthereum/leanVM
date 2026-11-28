@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B2C.Static
+public import LeanVM.Guest.CheckStatic
 public import LeanVM.Guest.Value.Tower
 public import LeanVM.Guest.Memory.HonestX
 import Mathlib.Data.List.GetD
@@ -157,7 +158,7 @@ variable {j : ℕ} {G : Glob} {fc : CompiledFunction} {main : Bool}
 
 /-- **Every candidate at a value's cell carries its word.** -/
 theorem cand_val (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
+    (hchk : StaticOk (coreOf j) (certOf j))
     {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) {Ψ : ℕ → E}
@@ -240,7 +241,7 @@ theorem cand_val (hS : ShareOk j) (hC : ChainApart j)
 theorem read_valL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
+    (hchk : StaticOk (coreOf j) (certOf j))
     {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (he : ∀ e ∈ es, e.Holds rd σ)
@@ -292,7 +293,7 @@ theorem cellJ_tmp_listed {u : V} {c : ℕ} (htc : bitN (tmpCells (plumbOf j)) c 
 theorem read_statL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
+    (hchk : StaticOk (coreOf j) (certOf j))
     {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (he : ∀ e ∈ es, e.Holds rd σ)
@@ -359,7 +360,7 @@ theorem read_statL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
 theorem read_tmpL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
+    (hchk : StaticOk (coreOf j) (certOf j))
     {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) {t : V} (htm : t ∈ coreProgram.temps f)
@@ -426,7 +427,7 @@ theorem read_tmpL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
 theorem read_armL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
+    (hchk : StaticOk (coreOf j) (certOf j))
     {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs)
@@ -484,7 +485,7 @@ next table's word at the next selector. -/
 theorem read_chainL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
+    (hchk : StaticOk (coreOf j) (certOf j))
     {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs)
@@ -542,27 +543,6 @@ end Others
 
 section Args
 
-/-- The first window's check places the parameters at cells `2, 3, …`. -/
-theorem checkWin_params {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {main
-    : Bool}
-    (hc : checkWin G f cf C main 0 = true) (hcont : Cont C C.cuts.length) :
-    ∀ m (hm : m < cf.params.length), C.locs.getD cf.params[m].idx 0 = 2 + m := by
-  have hins := (checkWin_parts hc).2
-  unfold checkWin at hc
-  rcases hR : execWinS C.facts f (C.cutAt 0).J (C.cutAt 0).env ((C.succAt 0).drop 1) (C.endAt f 0) with
-    ⟨segs, dead⟩
-  rw [hR] at hc
-  simp only [listSeq_eq, Trie.seq_eq, Bool.and_eq_true] at hc
-  obtain ⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, h0⟩, -⟩ := hc
-  simp only [beq_self_eq_true, Bool.cond_true, Bool.and_eq_true] at h0
-  intro m hm
-  have := runAt_sound h0.1 m hm
-  unfold cellOf at this
-  rcases hg : getF (C.locAt 0) cf.params[m].idx with _ | c
-  · rw [hg, Option.getD_none] at this; omega
-  · rw [hg, Option.getD_some] at this
-    rw [locAt_val hcont (Nat.zero_le _) hins rfl hg, this]
-
 variable {j : ℕ} {G : Glob} {fc : CompiledFunction} {main : Bool}
 
 /-- **A callee's frame holds its arguments** at cells `2 + k`, whether it runs or not, on a memory
@@ -570,14 +550,13 @@ covering the honest writes. -/
 theorem read_argsL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
+    (hchk : StaticOk (coreOf j) (certOf j))
     {J : Inst} (hJ : J ∈ honestInsts coreProgram fs H hdr T) {g : String} (hj : idxOf g = some j)
     (hgood : (∃ σ bufs kids es vs, J.t = .node g σ bufs kids ∧
       walk σ (coreOf j).body = .ret es vs ∧ ∀ e ∈ es, e.Holds rd σ) ∨ ∃ σ, J.t = .phantom g σ)
     (k : ℕ) (hk : k < (coreOf j).params.length) :
     L.read (addressOfIndex (J.fp + (2 + k))) = some (J.t.val (coreOf j).params[k]) := by
-  have hcont := cont_of hchk
-  have hpc := checkWin_params (hchk 0 (Nat.zero_le _)) hcont k hk
+  have hpc := hchk.params k hk
   have hpk : (coreOf j).params[k] ∈ (coreOf j).params ++ Stmt.usesList (coreOf j).body ++
       Stmt.tmpsList (coreOf j).body := List.mem_append_left _ (List.mem_append_left _ (List.getElem_mem hk))
   obtain ⟨hvn, -, hfc, -⟩ := valOk_global hS hpk
@@ -603,7 +582,7 @@ theorem read_argsL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
       rcases hx with ⟨u, hu, rfl⟩ | ⟨p, hp, rfl⟩
       · obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hu
         simp only at hxc ⊢
-        rw [hcert, checkWin_params (hchk 0 (Nat.zero_le _)) hcont m hm] at hxc
+        rw [hcert, hchk.params m hm] at hxc
         obtain rfl : m = k := by omega
         rfl
       · simp only at hxc
@@ -618,7 +597,7 @@ covering the honest writes, whether it runs or not. -/
 theorem read_selfL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
+    (hchk : StaticOk (coreOf j) (certOf j))
     {J : Inst} (hJ : J ∈ honestInsts coreProgram fs H hdr T) {g : String} (hj : idxOf g = some j)
     (hgood : (∃ σ bufs kids es vs, J.t = .node g σ bufs kids ∧
       walk σ (coreOf j).body = .ret es vs ∧ ∀ e ∈ es, e.Holds rd σ) ∨ ∃ σ, J.t = .phantom g σ)
@@ -763,7 +742,7 @@ def SitesApart (j : ℕ) (es : List Ev) : Prop :=
 
 /-- Every candidate at a cell of a call's site, other than that site's, is ruled out. -/
 theorem cand_site (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
+    (hchk : StaticOk (coreOf j) (certOf j))
     {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) {o : ℕ} (ho : o ∈ siteCells (plumbOf j)) (h2 : 2 ≤ o)

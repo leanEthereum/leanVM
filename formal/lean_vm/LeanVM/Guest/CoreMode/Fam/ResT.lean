@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreMode.Fam.LoopTree
 public import LeanVM.Guest.CoreMode.Gen.LoopCheck
 public import LeanVM.Guest.EndExecEntry
 public import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.WinOkOf
 
 /-!
 # The termination facts of the entered instances
@@ -152,7 +153,7 @@ theorem termNode_of {Ks : List Mode.Cert} (h : ∀ K ∈ Ks, TermOk K) : TermNod
   -- the frame's arguments
   have hS := shareOk_of h1 h2
   have hC := chainApart_of (B2C.Cplw.cplOk_all _ h1 h2) (End.winOk_of h1 h2) (B2C.Chained.chainOk_all _ h1 h2)
-  have hchk := End.winOk_of h1 h2
+  have hchk := End.staticOk_of h1 h2
   have hgood : (∃ σJ bufs kids es vs, I.t = .node f σJ bufs kids ∧ walk σJ (coreOf (i + 1)).body = .ret es vs ∧
       ∀ e ∈ es, e.Holds rd σJ) ∨ ∃ σJ, I.t = .phantom f σJ := by
     left

@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Checked
+public import LeanVM.Guest.Checked.Static
 public import LeanVM.Guest.CoreNames
 public import LeanVM.Guest.JumpTable
 public import LeanVM.Guest.CertName
@@ -19,8 +19,8 @@ import LeanVM.Guest.Data.ValNames.«main»
 /-!
 # The checks' facts
 
-What `Sound.lean` reads off the certificates and the kernel's checks (`Checked.all_ok`), none of
-it about the semantics of `KECCAK`: every window of every function passes (`winOk_of`), the jump
+What `Sound.lean` reads off the certificates and the kernel's checks, none of it about the
+semantics of `KECCAK`: every window of every function passes its static checks (`staticOk_of`), the jump
 table the checks read is the one `__jump_tables` writes (`jtHolds_of`), the windows hand nothing
 on but in `main` (after `exponent_tables`, `main_cut`), `verify_sub` (from its calls
 of `verify_tables`, `vs_cut1`, and `check_opening_terminal`, `vs_cut`) and the walks
@@ -60,9 +60,9 @@ theorem coreOf_find {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
   rw [nth_eq h]
   exact coreProgram_find_getElem h
 
-theorem winOk_of {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
-    ∀ i ≤ (certOf j).cuts.length, checkWin glob (fnOf j) (coreOf j) (certOf j) (j == 1) i = true :=
-  Checked.all_ok j h1 h2
+/-- Every window of a function passes its static checks (`Check.StaticOk`). -/
+theorem staticOk_of {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : StaticOk (coreOf j) (certOf j) :=
+  Checked.all_static j h1 h2
 
 theorem jtHolds_of {κ : ℕ} {L : MemoryImage κ} (h : JumpTables L) : JTHolds glob L :=
   JumpTable.jt_of_jumpTables h (PowTree.ok_of_okW Checked.powTree_ok)
