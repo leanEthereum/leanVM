@@ -487,19 +487,19 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (SE : SegE
     · omega
 
 
-/-- The arms of a branch statement (anchor `x`, block `b`, its arms' contexts `cs`): every block of
-an arm's context lands at `ρ` and is inside `b`; holding a `ret`, it is after the anchor and leaves
-nothing of `b` its atoms may rest on after the anchor, the block `c` then holding that `ret`. -/
+/-- The arms of a branch statement (block `b`, its arms' contexts `cs`, starting after `x`): every
+block of an arm's context lands at `ρ` and is inside `b`; holding a `ret`, it starts at or after `x`
+and leaves nothing of `b` its atoms may rest on after `x`, the block `c` then holding that `ret`. -/
 @[expose] def ArmsOk (D : LCert) (P : Spots) (i : ℕ) (c : Ctx) (cs : List Ctx) (x b ρ : ℕ) : Prop :=
   ∀ b', b' < D.lay.nb → (D.lay.blk b').ctx ∈ cs → P.jn b' = ρ ∧ D.lay.Anc b b' ∧
-    (RetIn P (D.lay.blk b').ctx → x < (D.lay.blk b').cs ∧ Clear D P i b x ∧ RetIn P c)
+    (RetIn P (D.lay.blk b').ctx → x ≤ (D.lay.blk b').cs ∧ Clear D P i b x ∧ RetIn P c)
 
 /-- **The join of the statement at `q`**: an arm landed at the join `ρ`, the run goes on in the
 statement's block `b` from there; an arm finished, the block finished. -/
 theorem join_ok (B : Base D code L fp entry F) {G : Glob} {C : Cert} {i x b ρ t j : ℕ} {s : Stmt} {c : Ctx}
     {cs : List Ctx} {rest : List Stmt} (hat : AtL (bodyCtx P.body) 0 P.body t s c)
     (hns : ∀ f args rets, s ≠ .call f args rets) (hj : j = t + size s) (hcsj : ∀ c' ∈ cs, t < c'.a ∧ c'.a ≤ c'.e ∧ c'.e ≤ j)
-    (hb : b < D.lay.nb) (hcb : (D.lay.blk b).ctx = c) (hcs : (D.lay.blk b).cs ≤ x)
+    (hb : b < D.lay.nb) (hcb : (D.lay.blk b).ctx = c)
     (harms : ArmsOk D P i c cs x b ρ) (hA : Ahead D P i b j rest ρ) :
     ArmsJoin (RunR D code P L fp entry Kb G C i) (FinR D code P L fp entry i) c cs j rest := by
   intro c' hc'
@@ -521,7 +521,8 @@ theorem join_ok (B : Base D code L fp entry F) {G : Glob} {C : Cert} {i x b ρ t
   · rintro ⟨hret, b', f, hb', hcb', hcs', hS, hcl⟩
     obtain ⟨-, hanc, hfin⟩ := harms b' hb' (hcb' ▸ hc')
     obtain ⟨hx, hcl', hret'⟩ := hfin (hcb' ▸ hret)
-    exact ⟨hret', b, f, hb, hcb, by omega, hS.up B.lay hb hanc, fun w r hr h1 h2 ↦ hcl' w r hr (by omega) h2⟩
+    exact ⟨hret', b, f, hb, hcb, (Layout.anc_range B.lay b' b hb hanc hb').1.trans hcs', hS.up B.lay hb hanc,
+      fun w r hr h1 h2 ↦ hcl' w r hr (by omega) h2⟩
 
 
 /-- What an `ite`'s transfer needs beyond its check: its zero arm a block, both arms' contexts,
@@ -564,12 +565,10 @@ theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   set bz := sArm0 (D.recAt q)
   set bn := (D.lay.blk bz).hi
   have hxn := anchorJump_lt hjx
-  obtain ⟨hw, rr, hrr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
-  have hcsx : (D.lay.blk st.b).cs ≤ x := by
-    have := (Layout.run_range B.lay hrr).1; rw [hrb] at this; exact this
+  obtain ⟨hw, -⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
   have hsz : q + size (.ite v z n) = q + 1 + sizeL z + sizeL n := by simp only [size]; omega
   have hns : ∀ f args rets, Stmt.ite v z n ≠ .call f args rets := fun _ _ _ ↦ Stmt.noConfusion
-  refine ⟨fun hR ↦ ?_, join_ok B hat hns hsz.symm ?_ hg.blk (hg.ctx.trans hsc) hcsx harms hres⟩
+  refine ⟨fun hR ↦ ?_, join_ok B hat hns hsz.symm ?_ hg.blk (hg.ctx.trans hsc) harms hres⟩
   swap
   · simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro c' (rfl | rfl) <;> exact ⟨by dsimp only; omega, by dsimp only; omega, by dsimp only; omega⟩

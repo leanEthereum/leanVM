@@ -213,7 +213,7 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   have hns : ∀ f args rets, Stmt.match_ v arms ≠ .call f args rets := fun _ _ _ ↦ Stmt.noConfusion
   have hsz : q + 1 + sizeA arms = q + size (.match_ v arms) := by simp only [size]; omega
   refine ⟨fun hR ↦ ?_, join_ok B hat hns hsz (fun c' hc' ↦ by have := armCtxs_bound c' hc'; omega) hg.blk
-    (hg.ctx.trans hsc) hcsx hjoin hA⟩
+    (hg.ctx.trans hsc) hjoin hA⟩
   obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩ := hR
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' := stop_ctl (fun _ ↦ Stmt.noConfusion) hk7 hstop
