@@ -242,6 +242,148 @@ end
 
 end Walk
 
+/-! ## Statement-wise facts
+
+`EachL P` says `P c e q rest s` of every statement `s` of a block and of its arms, at its position
+`q`, in its block's context `c` with deadline `e`, `rest` the statements after it: `AllOkL` is
+`EachL` of the statements' transfers (`allOkL_of_each`). Facts read off positions (`AtL`) give
+one (`eachL_of_at`), and two give their conjunction (`eachL_and`).
+-/
+
+section Each
+
+variable (P : Ctx → ℕ → ℕ → List Stmt → Stmt → Prop)
+
+mutual
+/-- `P` holds of every statement of the block `ss` at position `q` (context `c`, deadline `e`),
+given the statements after it, and of its arms'. -/
+def EachL (c : Ctx) (e : ℕ) : ℕ → List Stmt → Prop
+  | _, [] => True
+  | q, s :: ss => P c e q ss s ∧ EachS q s ∧ EachL c e (q + size s) ss
+
+/-- `P` of the arms of the statement `s` at position `q`, each its own deadline. -/
+def EachS : ℕ → Stmt → Prop
+  | q, .ite _ z n => EachL ⟨q + 1 + sizeL z, q, q + 1⟩ (q + 1 + sizeL z) (q + 1) z ∧
+      EachL ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ (q + 1 + sizeL z + sizeL n) (q + 1 + sizeL z) n
+  | q, .match_ _ arms => EachA q (q + 1) arms
+  | _, .atom _ => True
+  | _, .call .. => True
+  | _, .callIf .. => True
+  | _, .dispatch .. => True
+  | _, .ret _ => True
+
+/-- `P` of the arms `bs` of the branch at `t`, starting at position `a`. -/
+def EachA (t : ℕ) : ℕ → List (List Stmt) → Prop
+  | _, [] => True
+  | a, b :: bs => EachL ⟨a + sizeL b, t, a⟩ (a + sizeL b) a b ∧ EachA t (a + sizeL b) bs
+end
+
+end Each
+
+section EachLemmas
+
+variable {P Q : Ctx → ℕ → ℕ → List Stmt → Stmt → Prop}
+
+mutual
+theorem eachL_imp (h : ∀ c e q rest s, P c e q rest s → Q c e q rest s) :
+    ∀ {c : Ctx} {e q : ℕ} {ss : List Stmt}, EachL P c e q ss → EachL Q c e q ss
+  | _, _, _, [], _ => trivial
+  | _, _, _, _ :: _, ⟨h1, h2, h3⟩ => ⟨h _ _ _ _ _ h1, eachS_imp h h2, eachL_imp h h3⟩
+
+theorem eachS_imp (h : ∀ c e q rest s, P c e q rest s → Q c e q rest s) :
+    ∀ {q : ℕ} {s : Stmt}, EachS P q s → EachS Q q s
+  | _, .ite .., ⟨h1, h2⟩ => ⟨eachL_imp h h1, eachL_imp h h2⟩
+  | _, .match_ .., h1 => eachA_imp h h1
+  | _, .atom _, _ => trivial
+  | _, .call .., _ => trivial
+  | _, .callIf .., _ => trivial
+  | _, .dispatch .., _ => trivial
+  | _, .ret _, _ => trivial
+
+theorem eachA_imp (h : ∀ c e q rest s, P c e q rest s → Q c e q rest s) :
+    ∀ {t a : ℕ} {bs : List (List Stmt)}, EachA P t a bs → EachA Q t a bs
+  | _, _, [], _ => trivial
+  | _, _, _ :: _, ⟨h1, h2⟩ => ⟨eachL_imp h h1, eachA_imp h h2⟩
+end
+
+mutual
+theorem eachL_and : ∀ {c : Ctx} {e q : ℕ} {ss : List Stmt}, EachL P c e q ss → EachL Q c e q ss →
+    EachL (fun c e q rest s ↦ P c e q rest s ∧ Q c e q rest s) c e q ss
+  | _, _, _, [], _, _ => trivial
+  | _, _, _, _ :: _, ⟨h1, h2, h3⟩, ⟨g1, g2, g3⟩ => ⟨⟨h1, g1⟩, eachS_and h2 g2, eachL_and h3 g3⟩
+
+theorem eachS_and : ∀ {q : ℕ} {s : Stmt}, EachS P q s → EachS Q q s →
+    EachS (fun c e q rest s ↦ P c e q rest s ∧ Q c e q rest s) q s
+  | _, .ite .., ⟨h1, h2⟩, ⟨g1, g2⟩ => ⟨eachL_and h1 g1, eachL_and h2 g2⟩
+  | _, .match_ .., h1, g1 => eachA_and h1 g1
+  | _, .atom _, _, _ => trivial
+  | _, .call .., _, _ => trivial
+  | _, .callIf .., _, _ => trivial
+  | _, .dispatch .., _, _ => trivial
+  | _, .ret _, _, _ => trivial
+
+theorem eachA_and : ∀ {t a : ℕ} {bs : List (List Stmt)}, EachA P t a bs → EachA Q t a bs →
+    EachA (fun c e q rest s ↦ P c e q rest s ∧ Q c e q rest s) t a bs
+  | _, _, [], _, _ => trivial
+  | _, _, _ :: _, ⟨h1, h2⟩, ⟨g1, g2⟩ => ⟨eachL_and h1 g1, eachA_and h2 g2⟩
+end
+
+variable {F : Ctx → ℕ → Stmt → Prop}
+
+mutual
+/-- **Facts by position**, statement-wise. -/
+theorem eachL_of_at : ∀ {c : Ctx} {e p : ℕ} {ss : List Stmt}, (∀ q s c', AtL c p ss q s c' → F c' q s) →
+    EachL (fun c' _ q _ s ↦ F c' q s) c e p ss
+  | _, _, _, [], _ => trivial
+  | c, _, p, s :: ss, h => ⟨h p s c (.head c p s ss), eachS_of_at fun q s' c' h' ↦ h q s' c' (.inside h'),
+      eachL_of_at fun q s' c' h' ↦ h q s' c' (.tail h')⟩
+
+theorem eachS_of_at : ∀ {p : ℕ} {s : Stmt}, (∀ q s' c', AtS p s q s' c' → F c' q s') →
+    EachS (fun c' _ q _ s ↦ F c' q s) p s
+  | _, .ite .., h => ⟨eachL_of_at fun q s' c' h' ↦ h q s' c' (.zero h'),
+      eachL_of_at fun q s' c' h' ↦ h q s' c' (.nonzero h')⟩
+  | _, .match_ .., h => eachA_of_at fun q s' c' h' ↦ h q s' c' (.arm h')
+  | _, .atom _, _ => trivial
+  | _, .call .., _ => trivial
+  | _, .callIf .., _ => trivial
+  | _, .dispatch .., _ => trivial
+  | _, .ret _, _ => trivial
+
+theorem eachA_of_at : ∀ {t a : ℕ} {bs : List (List Stmt)}, (∀ q s c', AtA t a bs q s c' → F c' q s) →
+    EachA (fun c' _ q _ s ↦ F c' q s) t a bs
+  | _, _, [], _ => trivial
+  | _, _, _ :: _, h => ⟨eachL_of_at fun q s c' h' ↦ h q s c' (.here h'),
+      eachA_of_at fun q s c' h' ↦ h q s c' (.next h')⟩
+end
+
+variable {CR : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} {R : Ctx → ℕ → List Stmt → Prop}
+  {Fin : Ctx → Prop}
+
+mutual
+/-- **The transfers, statement-wise.** -/
+theorem allOkL_of_each : ∀ {c : Ctx} {e q : ℕ} {ss : List Stmt},
+    EachL (fun c e q rest s ↦ StmtOk CR rd σ kret R Fin c e q rest s) c e q ss → AllOkL CR rd σ kret R Fin c e q ss
+  | _, _, _, [], _ => trivial
+  | _, _, _, _ :: _, ⟨h1, h2, h3⟩ => ⟨h1, allOkS_of_each h2, allOkL_of_each h3⟩
+
+theorem allOkS_of_each : ∀ {q : ℕ} {s : Stmt},
+    EachS (fun c e q rest s ↦ StmtOk CR rd σ kret R Fin c e q rest s) q s → AllOkS CR rd σ kret R Fin q s
+  | _, .ite .., ⟨h1, h2⟩ => ⟨allOkL_of_each h1, allOkL_of_each h2⟩
+  | _, .match_ .., h1 => allOkA_of_each h1
+  | _, .atom _, _ => trivial
+  | _, .call .., _ => trivial
+  | _, .callIf .., _ => trivial
+  | _, .dispatch .., _ => trivial
+  | _, .ret _, _ => trivial
+
+theorem allOkA_of_each : ∀ {t a : ℕ} {bs : List (List Stmt)},
+    EachA (fun c e q rest s ↦ StmtOk CR rd σ kret R Fin c e q rest s) t a bs → AllOkA CR rd σ kret R Fin t a bs
+  | _, _, [], _ => trivial
+  | _, _, _ :: _, ⟨h1, h2⟩ => ⟨allOkL_of_each h1, allOkA_of_each h2⟩
+end
+
+end EachLemmas
+
 end
 
 end LeanVM.Guest.Local
