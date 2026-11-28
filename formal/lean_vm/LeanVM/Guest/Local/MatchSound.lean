@@ -123,7 +123,7 @@ structure ArmChk (D : LCert) (G : Glob) (C : Cert) (st : LCert.St) (q base J : �
   se : (D.lay.blk b).se = p + sizeL arm
   cs : (D.lay.blk b).cs = o
   slot : LCert.slotIs G (base + e) (D.entry + o) = true
-  chain : J = done → ∃ i, D.chainOk G C st q nx b (xXt (D.ext b)) (xJn (D.ext b)) (D.lay.blk b).ce i = true
+  chain : J = done → xDl (D.ext b) ≤ xXt (D.ext b) ∧ ∃ i, D.chainOk G C st q nx b (xXt (D.ext b)) (xJn (D.ext b)) (D.lay.blk b).ce i = true
   join : J ≠ done → xJn (D.ext b) = J ∧ (xXt (D.ext b) = done ∨ xXt (D.ext b) = (D.lay.blk b).ce ∧ (D.lay.blk b).ce = J ∨
     xXt (D.ext b) + 1 = (D.lay.blk b).ce ∧ ∃ n0 n1 n2, D.goesN (xXt (D.ext b)) b J n0 n1 n2 = true)
   empty : arm = [] → D.exitAt (xXt (D.ext b)) (D.lay.blk b).cs = true
@@ -159,7 +159,7 @@ theorem armsOk_spec {st : LCert.St} {q base J : ℕ} {last : Bool} {nx : ℕ} :
       show ArmChk D G C st q base J last nx a (e + 0) (armPos p (arm :: rest) 0) o arm
       refine ⟨hnb, hpar, hbr, by simpa [armPos, sizeA] using hsa, by simpa [armPos, sizeA] using hse, hcs,
         by simpa using hslot, fun hJ ↦ ?_, fun hJ ↦ ?_, fun h0 ↦ ?_, fun h0 ↦ ?_, fun h1 ↦ ?_⟩
-      · rw [Layout.beq_t hJ, Bool.cond_true] at hex; exact ⟨i, hex⟩
+      · rw [Layout.beq_t hJ, Bool.cond_true, Bool.and_eq_true, Nat.ble_eq] at hex; exact ⟨hex.1, i, hex.2⟩
       · rw [Layout.beq_f hJ, Bool.cond_false] at hex
         simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at hex
         obtain ⟨hjn, (hx | hx) | ⟨hx, hg⟩⟩ := hex

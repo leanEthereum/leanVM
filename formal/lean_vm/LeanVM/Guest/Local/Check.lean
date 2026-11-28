@@ -945,10 +945,10 @@ noncomputable def chainOk (G : Check.Glob) (C : Check.Cert) (st : St) (q nx a w 
 block of the statement's (parent, branch, context from `p`), starting at `o` where the last ended,
 its table slot its start; leaving by a return, by falling through into `J`, or by a `JUMP` to `J`
 at its last offset (its nodes three of the side list from `i`), its join `J`; or, its arms chained
-(`J = done`), each leaving by the next `match`'s table jump (`chainOk`, record `nx`); an arm with
-statements a block with statements, one without leaving from its start; one that may return only
-when `last` (the `match` ending a block that may return); the last ending at `J`, or, chained, where
-the next `match`'s arms start. -/
+(`J = done`), each leaving by the next `match`'s table jump (`chainOk`, record `nx`), its atoms'
+deadline by that jump; an arm with statements a block with statements, one without leaving from its
+start; one that may return only when `last` (the `match` ending a block that may return); the last
+ending at `J`, or, chained, where the next `match`'s arms start. -/
 noncomputable def armsOk (G : Check.Glob) (C : Check.Cert) (st : St) (q base J : ℕ) (last : Bool) (nx : ℕ) :
     ℕ → ℕ → ℕ → ℕ → ℕ → List (List Stmt) → Bool
   | _, _, _, o, _, [] => bif Nat.beq J done then Nat.beq o (D.lay.blk (sArm0 nx)).cs else Nat.beq o J
@@ -957,7 +957,7 @@ noncomputable def armsOk (G : Check.Glob) (C : Check.Cert) (st : St) (q base J :
     seqN (D.ext a) fun x ↦
     Nat.blt a D.lay.nb && Nat.beq A.par st.b && Nat.beq A.br q && Nat.beq A.sa p && Nat.beq A.se (p + sizeL arm) &&
       Nat.beq A.cs o && slotIs G (base + e) (D.entry + o) &&
-      (bif Nat.beq J done then D.chainOk G C st q nx a (xXt x) (xJn x) A.ce i
+      (bif Nat.beq J done then Nat.ble (xDl x) (xXt x) && D.chainOk G C st q nx a (xXt x) (xJn x) A.ce i
        else Nat.beq (xJn x) J && (Nat.beq (xXt x) done || Nat.beq (xXt x) A.ce && Nat.beq A.ce J ||
         Nat.beq (xXt x + 1) A.ce && D.goesN (xXt x) a J (D.sideAt i) (D.sideAt (i + 1)) (D.sideAt (i + 2)))) &&
       (bif arm.isEmpty then D.exitAt (xXt x) A.cs else Nat.blt A.sa A.se) &&
