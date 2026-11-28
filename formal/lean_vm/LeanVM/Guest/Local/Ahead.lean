@@ -56,13 +56,11 @@ def MrUp (D : LCert) (body : List Stmt) : Prop :=
     (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms → xMr (D.ext b) = 1 →
     ∃ b' < D.lay.nb, (D.lay.blk b').ctx = d ∧ xMr (D.ext b') = 1
 
-/-- What the walk's proofs still assume of a function's `match`es, until their checks land: the run
-goes straight on to a `match`'s anchor, a `match`'s arm leaves by its exit to a join at or after
+/-- What the walk's proofs still assume of a function's `match`es, until their checks land: a
+`match`'s arm leaves by its exit to a join at or after
 its end, a block branching from a `match` ends by the `match`'s end, and an arm that may return
 makes the `match`'s block one that may. -/
 structure MatchPend (D : LCert) (body : List Stmt) (i : ℕ) : Prop where
-  straight : ∀ q v arms c (st : LCert.St), AtL (bodyCtx body) 0 body q (.match_ v arms) c → D.Good st →
-    st.c = c → D.straight st.lo (D.anchorAt q) = true
   exit : ∀ t v arms d b, AtL (bodyCtx body) 0 body t (.match_ v arms) d → (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms →
     ∀ o, o ≤ D.lay.n → D.exitAt (xXt (D.ext b)) o = true → Exit D (D.spots body) i b o
   arms : ∀ t v arms d r, AtL (bodyCtx body) 0 body t (.match_ v arms) d → (D.lay.blk r).br = t →
@@ -188,6 +186,24 @@ theorem ctlOk_chained_lo {G : Glob} {C : Cert} {st : LCert.St} {q y lo : ℕ} {v
   simp only [Bool.and_eq_true, Nat.beq_eq] at h
   exact h.1.1.1.1.1.2
 
+/-- A `match` goes straight on to its anchor, from a run inside the code (a chained one is checked
+with the run nowhere). -/
+theorem ctlOk_match_straight {G : Glob} {C : Cert} {st : LCert.St} {q y lo : ℕ} {v : V} {arms : List (List Stmt)}
+    (h : D.ctlOk G C st q y (.match_ v arms) = some lo) (hl : st.lo ≤ D.lay.n) (hnd : D.lay.n < done) :
+    D.straight st.lo (sAnchor y) = true := by
+  by_cases h7 : sKind y = 7
+  · have := ctlOk_chained_lo h h7; omega
+  simp only [LCert.ctlOk, seqN_eq] at h
+  obtain ⟨-, h⟩ := guard_some h
+  rw [Layout.beq_f h7, Bool.cond_false] at h
+  split at h
+  · obtain ⟨_, -, h⟩ := bindO_eq_some h
+    obtain ⟨_, -, h⟩ := bindO_eq_some h
+    obtain ⟨h, -⟩ := okThen_some h
+    simp only [Bool.and_eq_true] at h
+    exact h.1.1.1.1.1.1
+  · cases h
+
 theorem ahead_ctl {P : Spots} {i b q o : ℕ} {s : Stmt} {ss : List Stmt} (hs : ∀ a, s ≠ .atom a)
     (h : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q)) : Ahead D P i b q (s :: ss) o := by
   cases s with
@@ -277,14 +293,13 @@ theorem enterOk_first {b0 p lo0 : ℕ} {c0 c : Ctx} (hne : c0 ≠ c) (hp : c.a =
     exact (Option.some.inj hl).symm
 
 /-- **The run ahead along a block's statements**: from the offset the walk is at in position `q`
-(past a cut there), straight on to the next control statement's anchor (a `match`'s by `hmatch`),
+(past a cut there), straight on to the next control statement's anchor,
 or, only atoms left, out of the block (`hend`, past its last atom). -/
 theorem ahead_walk {i b E : ℕ} {c : Ctx} (hb : b < D.lay.nb) (hbc : (D.lay.blk b).ctx = c)
     (hend : ∀ q a (st : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q (.atom a) c → q + 1 = E → D.Good st → st.c = c →
       D.StmtAt G C st q st.lo (.atom a) → D.Next cf.body q st.b c st.lo → st.lo ≤ D.lay.n →
       Exit D (D.spots cf.body) i b st.lo)
-    (hmatch : ∀ q v arms (st : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q (.match_ v arms) c → D.Good st →
-      st.c = c → D.straight st.lo (D.anchorAt q) = true) :
+    (hnd : D.lay.n < done) :
     ∀ (ss : List Stmt) (s : Stmt) (q : ℕ) (st : LCert.St) (lo : ℕ), RestAt cf.body c q (s :: ss) →
       q + sizeL (s :: ss) = E → D.Good st → st.c = c → D.StmtAt G C st q lo s →
       D.Next cf.body q st.b c lo → st.lo ≤ D.lay.n → Ahead D (D.spots cf.body) i b q (s :: ss) st.lo := by
@@ -297,7 +312,7 @@ theorem ahead_walk {i b E : ℕ} {c : Ctx} (hb : b < D.lay.nb) (hbc : (D.lay.blk
       have hlo : lo = st.lo := hs.2.2.2.1
       subst hlo
       exact hend q a st hR.head (by simpa [sizeL, size] using hE) hg hc hs hn hl
-    | match_ v arms => exact ahead_ctl (by simp) (straight_spec hP.spine (hmatch q v arms st hR.head hg hc))
+    | match_ v arms => exact ahead_ctl (by simp) (straight_spec hP.spine (ctlOk_match_straight hs.2.1 hl hnd))
     | _ => exact ahead_ctl (by simp) (straight_spec hP.spine (ctlOk_straight (by simp) hs.2.1))
   | cons s2 ss ih =>
     intro s q st lo hR hE hg hc hs hn hl
@@ -317,7 +332,7 @@ theorem ahead_walk {i b E : ℕ} {c : Ctx} (hb : b < D.lay.nb) (hbc : (D.lay.blk
       obtain ⟨h1, h2, h3⟩ := crossed_spec hP hX2
       exact ahead_mono h1 h2 (ih s2 (q + 1) st2 lo2 hR2 (by simp only [sizeL, size] at hE ⊢; omega) hg2 hc2 hs2
         hn2 (h3 hl))
-    | match_ v arms => exact ahead_ctl (by simp) (straight_spec hP.spine (hmatch q v arms st hR.head hg hc))
+    | match_ v arms => exact ahead_ctl (by simp) (straight_spec hP.spine (ctlOk_match_straight hs.2.1 hl hnd))
     | _ => exact ahead_ctl (by simp) (straight_spec hP.spine (ctlOk_straight (by simp) hs.2.1))
 
 end Walk
@@ -514,8 +529,7 @@ theorem arm_ahead {i b p : ℕ} {l : List Stmt} {cl : Ctx} (hb : b < D.lay.nb) (
     (hfirst : l ≠ [] → rFr (D.recAt p) = (D.lay.blk b).cs)
     (hex : ∀ o, o ≤ D.lay.n → D.exitAt (xXt (D.ext b)) o = true → Exit D (D.spots cf.body) i b o)
     (hempty : l = [] → D.exitAt (xXt (D.ext b)) (D.lay.blk b).cs = true)
-    (hmatch : ∀ q v arms (st : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q (.match_ v arms) cl → D.Good st →
-      st.c = cl → D.straight st.lo (D.anchorAt q) = true) :
+    (hnd : D.lay.n < done) :
     Ahead D (D.spots cf.body) i b p l (D.lay.blk b).cs := by
   have hcs := (blk_le_n hP hb)
   cases l with
@@ -525,7 +539,7 @@ theorem arm_ahead {i b p : ℕ} {l : List Stmt} {cl : Ctx} (hb : b < D.lay.nb) (
     obtain ⟨st, lo, hg, hc, hX, -, -, hs, hn, -⟩ := hP.walks _ _ _ hR.head
     rw [hfirst (List.cons_ne_nil _ _)] at hX
     obtain ⟨h1, h2, h3⟩ := crossed_spec hP hX
-    refine ahead_mono h1 h2 (ahead_walk hP hb hbc (E := cl.e) (fun q a st' hat hq hg' hc' hs' hn' hl' ↦ ?_) hmatch
+    refine ahead_mono h1 h2 (ahead_walk hP hb hbc (E := cl.e) (fun q a st' hat hq hg' hc' hs' hn' hl' ↦ ?_) hnd
       l' s0 p st lo hR (by rw [hce]) hg hc hs hn (h3 (by omega)))
     have hsb : st'.b = b := by
       obtain ⟨hq1, hq2⟩ := at_in hat
@@ -549,16 +563,13 @@ theorem first_enter {p : ℕ} {s : Stmt} {cl : Ctx} (hat : AtL (bodyCtx cf.body)
 
 /-- **The run ahead in an `ite`'s zero arm**, from its start. -/
 theorem ite_aheadZ {st : LCert.St} {q lo i : ℕ} {v : V} {z n : List Stmt} {c : Ctx}
-    (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hI : IteChk D st q z n lo) (hnd : D.lay.n < done)
-    (hmatch : ∀ q' v' arms (st' : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q' (.match_ v' arms)
-      ⟨q + 1 + sizeL z, q, q + 1⟩ → D.Good st' → st'.c = ⟨q + 1 + sizeL z, q, q + 1⟩ →
-      D.straight st'.lo (D.anchorAt q') = true) :
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hI : IteChk D st q z n lo) (hnd : D.lay.n < done) :
     Ahead D (D.spots cf.body) i (D.armZ q) (q + 1) z (D.lay.blk (D.armZ q)).cs := by
   have hctx := (ite_ctx hP hat hI).1
   have hpos : ∀ k (hk : k < z.length), AtL (bodyCtx cf.body) 0 cf.body (q + 1 + sizeL (z.take k)) z[k]
       ⟨q + 1 + sizeL z, q, q + 1⟩ := fun k hk ↦ atL_lift hat (.zero (atL_take z _ (q + 1) k hk))
   refine arm_ahead hP hI.zb hctx rfl hpos (fun hz ↦ ?_) (fun o ho hx ↦ ite_exitZ hP hI hnd ho hx)
-    (fun hz ↦ (hI.zemp hz).2) hmatch
+    (fun hz ↦ (hI.zemp hz).2) hnd
   obtain ⟨s0, z', rfl⟩ := List.exists_cons_of_ne_nil hz
   have h0 := hpos 0 (by simp)
   simp only [List.take_zero, sizeL, Nat.add_zero, List.getElem_cons_zero] at h0
@@ -568,16 +579,13 @@ theorem ite_aheadZ {st : LCert.St} {q lo i : ℕ} {v : V} {z n : List Stmt} {c :
 
 /-- **The run ahead in an `ite`'s nonzero arm**, from its start. -/
 theorem ite_aheadN {st : LCert.St} {q lo i : ℕ} {v : V} {z n : List Stmt} {c : Ctx}
-    (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hI : IteChk D st q z n lo) (hnd : D.lay.n < done)
-    (hmatch : ∀ q' v' arms (st' : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q' (.match_ v' arms)
-      ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ → D.Good st' → st'.c = ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ →
-      D.straight st'.lo (D.anchorAt q') = true) :
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hI : IteChk D st q z n lo) (hnd : D.lay.n < done) :
     Ahead D (D.spots cf.body) i (D.armN q) (q + 1 + sizeL z) n (D.lay.blk (D.armN q)).cs := by
   have hctx := (ite_ctx hP hat hI).2
   have hpos : ∀ k (hk : k < n.length), AtL (bodyCtx cf.body) 0 cf.body (q + 1 + sizeL z + sizeL (n.take k)) n[k]
       ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ := fun k hk ↦ atL_lift hat (.nonzero (atL_take n _ _ k hk))
   refine arm_ahead hP hI.nb hctx rfl hpos (fun hn ↦ ?_) (fun o ho hx ↦ ite_exitN hP hI hnd ho hx)
-    (fun hn ↦ (hI.nemp hn).2) hmatch
+    (fun hn ↦ (hI.nemp hn).2) hnd
   obtain ⟨s0, n', rfl⟩ := List.exists_cons_of_ne_nil hn
   have h0 := hpos 0 (by simp)
   simp only [List.take_zero, sizeL, Nat.add_zero, List.getElem_cons_zero] at h0
@@ -886,8 +894,7 @@ theorem seg_hend {i : ℕ} :
 
 /-- **The run ahead at the body's start**: the walk enters position `0` at offset `0`. -/
 theorem start_ahead
-    (hmatch : ∀ q v arms (st : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q (.match_ v arms) (bodyCtx cf.body) →
-      D.Good st → st.c = bodyCtx cf.body → D.straight st.lo (D.anchorAt q) = true) :
+    (hnd : D.lay.n < done) :
     Ahead D (D.spots cf.body) 0 0 0 (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length 0) 0 := by
   have hR := seg_rest (cf := cf) (C := C) 0
   have hE := seg_end hP (i := 0)
@@ -917,13 +924,12 @@ theorem start_ahead
     obtain ⟨st, lo, hg, hc, hX, -, -, hs, hn, -⟩ := hP.walks _ _ _ hat
     rw [hr] at hX
     obtain ⟨h1, h2, h3⟩ := crossed_spec hP hX
-    exact ahead_mono h1 h2 (ahead_walk hP (Layout.nb_pos hP.lay) hP.root.2 (seg_hend hP) hmatch
+    exact ahead_mono h1 h2 (ahead_walk hP (Layout.nb_pos hP.lay) hP.root.2 (seg_hend hP) hnd
       ss s 0 st lo hR hE hg hc hs hn (h3 (Nat.zero_le _)))
 
 /-- **The run ahead at a cut**: the walk crosses to the cut's offset at its position. -/
 theorem hand_ahead
-    (hmatch : ∀ q v arms (st : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q (.match_ v arms) (bodyCtx cf.body) →
-      D.Good st → st.c = bodyCtx cf.body → D.straight st.lo (D.anchorAt q) = true)
+    (hnd : D.lay.n < done)
     {i : ℕ} (hi : i < C.cuts.length) :
     Ahead D (D.spots cf.body) (i + 1) 0 (sizeL (cf.body.take (C.cutAt (i + 1)).start))
       (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length (i + 1)) ((D.spots cf.body).cutPos (i + 1)) := by
@@ -953,7 +959,7 @@ theorem hand_ahead
     rw [← hpos i hk] at hX
     obtain ⟨hlo, -⟩ := cut_cross hP hk hX
     rw [← hlo]
-    exact ahead_walk hP (Layout.nb_pos hP.lay) hP.root.2 (seg_hend hP) hmatch ss s _ st lo hR hE hg hc
+    exact ahead_walk hP (Layout.nb_pos hP.lay) hP.root.2 (seg_hend hP) hnd ss s _ st lo hR hE hg hc
       hs hn (by rw [hlo]; exact cuts_le_n hP.cuts _ (List.getElem_mem hk))
 
 end Segs
@@ -1012,8 +1018,7 @@ theorem resume_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body 
     obtain ⟨st2, lo2, hg2, hc2, hX2, -, -, hs2, hn2, -⟩ := hP.walks _ _ _ hat'
     rw [hr _ hat'] at hX2
     obtain ⟨h1, h2, h3⟩ := crossed_spec hP hX2
-    exact ahead_mono h1 h2 (ahead_walk hP hg.blk (hg.ctx.trans hsc) hend
-      (fun q v arms st h1 h2 h3 ↦ MP.straight q v arms c st h1 h2 h3) rest' s' _ st2 lo2 hrest rfl hg2 hc2 hs2 hn2
+    exact ahead_mono h1 h2 (ahead_walk hP hg.blk (hg.ctx.trans hsc) hend hnd rest' s' _ st2 lo2 hrest rfl hg2 hc2 hs2 hn2
       (h3 hlo))
   | nil =>
     show Exit _ _ _ _ _
@@ -1166,8 +1171,8 @@ theorem iteObl_of {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
   have hsz : q + 1 + sizeL z + sizeL n = q + size (.ite v z n) := by simp only [size]; omega
   unfold IteObl
   refine ⟨hI.zb, hz, hn',
-    ite_aheadZ hP hat hI hnd fun q' v' arms st' h1 h2 h3 ↦ MP.straight q' v' arms _ st' h1 h2 h3,
-    ite_aheadN hP hat hI hnd fun q' v' arms st' h1 h2 h3 ↦ MP.straight q' v' arms _ st' h1 h2 h3, ?_, ?_⟩
+    ite_aheadZ hP hat hI hnd,
+    ite_aheadN hP hat hI hnd, ?_, ?_⟩
   · rw [hsz, ← hsb]
     exact ite_after hP hnd MP hat hg hsc hI hk hn hrest (hsb ▸ hseg) (hsb ▸ harm)
   -- the blocks of the arms' contexts: the arms, or empty ones sharing their parent and join

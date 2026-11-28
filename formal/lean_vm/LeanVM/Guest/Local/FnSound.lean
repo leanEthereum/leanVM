@@ -250,7 +250,6 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D G f cf C)
     | cons s ss => simp only [sizeL]; have := size_pos s; omega
   have root0 : ∀ {b}, b < D.lay.nb → (D.lay.blk b).ctx = bodyCtx P.body → b = 0 :=
     fun hb hc ↦ blk_root hpass.inj hn hroot hb hc
-  have hmatch := fun i q v arms (st : LCert.St) h1 h2 h3 ↦ (LF.matchPend i).straight q v arms (bodyCtx cf.body) st h1 h2 h3
   refine localOk_run_of (G := G) (R := fun i ↦ RunR D f.code P L fp f.entryPc k G C i)
     (Fin := fun i ↦ FinR D f.code P L fp f.entryPc i) hfind hκ hfp hcert hsem hknown hmain
     (fun j hj ↦ ?_) (fun i hi ↦ ((cutsOk_spec hpass.cuts).2.1 i hi).le) (fun i hi hkn ↦ ?_) (fun i hi hkn hR ↦ ?_)
@@ -282,14 +281,14 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D G f cf C)
     obtain rfl := root0 hb hcb
     have : o = P.cutPos (i + 1) := by rw [ho]; simp [Spots.land]
     subst this
-    exact ahead_go B hb hcb hS hkb hk (hand_ahead hpass (hmatch (i + 1)) hi) hpo
+    exact ahead_go B hb hcb hS hkb hk (hand_ahead hpass hnd hi) hpo
   · obtain ⟨b, o, k', hb, hcb, -, -, -, ⟨-, hlt⟩, -⟩ := hR
     obtain rfl := root0 hb hcb
     have hm := (cutsOk_spec hpass.cuts).1
     have h := hlt rfl
     simp only [P, LCert.spots] at h
     omega
-  · refine ahead_go B (Layout.nb_pos B.lay) hroot.2 (Seen.root B.lay) le_rfl ?_ (start_ahead hpass (hmatch 0))
+  · refine ahead_go B (Layout.nb_pos B.lay) hroot.2 (Seen.root B.lay) le_rfl ?_ (start_ahead hpass hnd)
       fun _ _ _ _ _ _ h ↦ absurd h (Nat.not_lt_zero _)
     simpa using hsafe
 
