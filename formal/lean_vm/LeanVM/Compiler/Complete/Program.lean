@@ -197,10 +197,15 @@ noncomputable def hdrB (I : Inst) (k : ℕ) : E × E :=
   | some (_, _, FS) => if IsInK (FS.kh k).1 ∧ IsInK (FS.kh k).2 then FS.kh k else (0, 0)
   | none => (0, 0)
 
-/-- The jump tables' cells, in `main`'s frame from `tablesBase`. -/
+/-- The word `__jump_tables`' `SET` writes for a slot: its value resolved at that function (entry
+`0`, frame `tablesBase + slots.size`). -/
+def slotWordB (k : KVal) : E :=
+  Guest.OffsetInstruction.immediateWord (resolveK W.layout 0 (W.layout.tablesBase + W.slots.size) k).1
+    (resolveK W.layout 0 (W.layout.tablesBase + W.slots.size) k).2
+
+/-- The jump tables' cells, in `main`'s frame from `tablesBase`: every slot's `SET` word. -/
 def tableB : List (ℕ × E) :=
-  W.slots.toList.zipIdx.filterMap fun q =>
-    (SlotWord W.layout q.1).map fun w => (W.layout.tablesBase + q.2, w)
+  W.slots.toList.zipIdx.map fun q => (W.layout.tablesBase + q.2, W.slotWordB q.1)
 
 /-- **The cells of each frame of the honest memory**: an instance that runs, its frame family's
 words over its placed frame (`main`: then the jump tables); a phantom, its arguments and a

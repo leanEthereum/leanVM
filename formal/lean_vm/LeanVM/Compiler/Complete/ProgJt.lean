@@ -111,33 +111,40 @@ section Jt
 
 variable {κ₀ : ℕ} {W : World κ₀}
 
-theorem mem_tableB {s : ℕ} {k : KVal} {w : E} (hs : W.slots[s]? = some k)
-    (hw : SlotWord W.layout k = some w) : (W.layout.tablesBase + s, w) ∈ W.tableB := by
+/-- A slot's word, where it has one, is its `SET` word. -/
+theorem slotWordB_of {k : KVal} {w : E} (hw : SlotWord W.layout k = some w) : W.slotWordB k = w := by
+  cases k <;> simp_all [SlotWord, World.slotWordB, resolveK]
+
+theorem mem_tableB_all {s : ℕ} {k : KVal} (hs : W.slots[s]? = some k) :
+    (W.layout.tablesBase + s, W.slotWordB k) ∈ W.tableB := by
   unfold World.tableB
-  refine List.mem_filterMap.mpr ⟨(k, s), ?_, by simp [hw]⟩
+  refine List.mem_map.mpr ⟨(k, s), ?_, rfl⟩
   obtain ⟨hlt, hk⟩ := Array.getElem?_eq_some_iff.mp hs
   refine List.mem_iff_getElem.mpr ⟨s, by simpa using hlt, ?_⟩
   simp [hk]
 
+theorem mem_tableB {s : ℕ} {k : KVal} {w : E} (hs : W.slots[s]? = some k)
+    (hw : SlotWord W.layout k = some w) : (W.layout.tablesBase + s, w) ∈ W.tableB := by
+  rw [← slotWordB_of hw]
+  exact mem_tableB_all hs
+
 theorem tableB_off {q : ℕ × E} (hq : q ∈ W.tableB) :
     ∃ s < W.slots.size, q.1 = W.layout.tablesBase + s ∧ ∀ q' ∈ W.tableB, q'.1 = q.1 → q' = q := by
   have key : ∀ {q : ℕ × E}, q ∈ W.tableB → ∃ s k, W.slots[s]? = some k ∧
-      SlotWord W.layout k = some q.2 ∧ q.1 = W.layout.tablesBase + s := by
+      W.slotWordB k = q.2 ∧ q.1 = W.layout.tablesBase + s := by
     intro q hq
     unfold World.tableB at hq
-    obtain ⟨⟨k, s⟩, hm, he⟩ := List.mem_filterMap.mp hq
+    obtain ⟨⟨k, s⟩, hm, rfl⟩ := List.mem_map.mp hq
     obtain ⟨i, hi, hie⟩ := List.mem_iff_getElem.mp hm
     simp only [List.getElem_zipIdx, Array.getElem_toList, Prod.mk.injEq] at hie
     obtain ⟨rfl, rfl⟩ := hie
-    obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp he
-    refine ⟨i, W.slots[i]'(by simpa using hi), by simp, hw, by simp⟩
+    exact ⟨i, W.slots[i]'(by simpa using hi), by simp, rfl, by simp⟩
   obtain ⟨s, k, hs, hw, he⟩ := key hq
   refine ⟨s, (Array.getElem?_eq_some_iff.mp hs).1, he, fun q' hq' he' => ?_⟩
   obtain ⟨s', k', hs', hw', he''⟩ := key hq'
   obtain rfl : s' = s := by omega
   obtain rfl : k' = k := Option.some.inj (hs'.symm.trans hs)
-  have h2 : q'.2 = q.2 := Option.some.inj (hw'.symm.trans hw)
-  exact Prod.ext (by omega) h2
+  exact Prod.ext (by omega) (hw'.symm.trans hw)
 
 /-- **The jump tables are written** on the honest memory of a run of `main`. -/
 theorem jt_honestB (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = "main")
@@ -176,6 +183,52 @@ theorem jt_honestB (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT
       exact hu q' hq' he
   have := hH.toHonest.read_C hI hc
   rwa [hfp, show (addressOfIndex 0 : K) = 1 by rw [addressOfIndex, pow_zero], one_mul] at this
+
+/-- **Every slot's `SET` word is in the honest memory** of a run of `main`, at its table cell. -/
+theorem jt_honest_all (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = "main")
+    (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) :
+    ∀ s k, W.slots[s]? = some k →
+      (W.honestB hdr T).read (addressOfIndex (W.layout.tablesBase + s)) = some (W.slotWordB k) ∧
+        W.layout.tablesBase + s < 2 ^ 30 := by
+  intro s k hs
+  obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := W.core) (fs := W.fsB) (H := W.hdrB) (hdr := hdr) (T := T)
+  have hv := hH.toHonest.valid
+  obtain ⟨σ, bufs, kids, hTn⟩ : ∃ σ bufs kids, T = .node "main" σ bufs kids := by
+    cases T with
+    | phantom f σ => exact hv.elim
+    | node f σ bufs kids =>
+      simp only [Tree.name] at hT
+      subst hT
+      exact ⟨σ, bufs, kids, rfl⟩
+  rw [hTn] at hv
+  obtain ⟨fn, hf, -⟩ := hv
+  obtain ⟨tf, htf, rfl, hnm⟩ := core_find hf
+  obtain ⟨pf, hfo, hpa⟩ := fnOf_of_mem hW htf
+  rw [hnm] at hfo
+  obtain ⟨hbase, hfs⟩ := fsB_main hW hpa hnm
+  have hsz := (placed_size hW htf hpa).1
+  have hslt := (Array.getElem?_eq_some_iff.mp hs).1
+  have hq := mem_tableB_all hs
+  have hc : (W.layout.tablesBase + s, W.slotWordB k) ∈ W.cellsB I := by
+    have he : (if "main" = "main" then W.tableB else ([] : List (ℕ × E))) = W.tableB := by simp
+    rw [cellsB_node (hIt.trans hTn) hfo, he]
+    refine mem_frameB (List.mem_append_right _ hq) (by simp only; omega) (by simp only; omega)
+      fun q' hq' he => ?_
+    rcases List.mem_append.mp hq' with hq' | hq'
+    · obtain ⟨n, hn, rfl⟩ := List.mem_map.mp hq'
+      simp only [List.mem_range] at hn
+      simp only at he
+      omega
+    · obtain ⟨-, -, -, hu⟩ := tableB_off hq
+      exact hu q' hq' he
+  refine ⟨?_, ?_⟩
+  · have := hH.toHonest.read_C hI hc
+    rwa [hfp, show (addressOfIndex 0 : K) = 1 by rw [addressOfIndex, pow_zero], one_mul] at this
+  · have hlt := hH.toHonest.cells.cell_lt hI (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hc))
+    have hw := honest_within hI (by simp only at hlt; omega)
+    have := hH.toHonest.size
+    simp only at hlt
+    omega
 
 end Jt
 
