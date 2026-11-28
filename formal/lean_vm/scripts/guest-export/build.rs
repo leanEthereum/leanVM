@@ -95,11 +95,17 @@ fn main() {
     copy_dir(&crate_dir.join("src"), &out.join("src"));
     copy_dir(&leanvm.join("guests"), &out.join("guests"));
     // The guest source sits at the repository's root, two levels above the crate: the copy reads it beside itself.
-    let guest = out.join("src/guest.rs");
-    let text = std::fs::read_to_string(&guest).unwrap();
     let from = r#"include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../guests/lean_ethereum.py"))"#;
-    assert!(text.contains(from), "the guest source is included from the repository's root");
-    std::fs::write(&guest, text.replace(from, r#"include_str!("../guests/lean_ethereum.py")"#)).unwrap();
+    let mut included = false;
+    for entry in std::fs::read_dir(out.join("src")).unwrap() {
+        let path = entry.unwrap().path();
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        if text.contains(from) {
+            std::fs::write(&path, text.replace(from, r#"include_str!("../guests/lean_ethereum.py")"#)).unwrap();
+            included = true;
+        }
+    }
+    assert!(included, "the guest source is included from the repository's root");
 
     // The crate as this crate's module `aggregation`: `lib.rs` as the module's `mod.rs`, `crate::` paths pointed at
     // the module. The exporters, a child of it, read its submodules' private items, so every top-level item of a

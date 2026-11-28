@@ -5,7 +5,8 @@
 //! gone (a deferred and a fresh claim are a point and a value), and the installed streams are read through
 //! `aggregation/hints.rs`'s test-only `FORGE` hook, which hands this module the node's `Hints` before they are installed.
 //! `LEANVM_GUEST_DIFF=<dir> cargo test --release --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored`
-//! writes `<dir>/<case>.txt`.
+//! writes `<dir>/<case>.txt`, and `<dir>/<case>.proof`: the node proof's inverse rate (one byte), then the proof
+//! (`Proof::to_bytes`).
 //!
 //! The tokens: a field element is its two limbs in hex, a `K` word one hex token, a byte string one hex token, a
 //! list its length then its items; a section starts with its name, which the reader checks.
@@ -28,11 +29,14 @@ thread_local! {
     static INSTALLED: std::cell::RefCell<Vec<(String, Vec<Vec<F128>>)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// Have the next node this thread aggregates record its streams in `INSTALLED`, unchanged.
+/// Have the next node this thread aggregates record its streams in `INSTALLED`, as the prover's elements.
 fn capture_next() {
     FORGE.with(|forge| {
         *forge.borrow_mut() = Some(Box::new(|hints: &mut Hints| {
-            INSTALLED.with(|i| *i.borrow_mut() = hints.0.iter().map(|(n, e)| (n.to_string(), e.clone())).collect());
+            let streams = hints.0.iter().map(|(n, entries)| {
+                (n.to_string(), entries.iter().map(|entry| entry.iter().copied().map(from_scalar).collect()).collect())
+            });
+            INSTALLED.with(|i| *i.borrow_mut() = streams.collect());
         }));
     });
 }
@@ -281,6 +285,9 @@ fn export(
     let dir = std::path::Path::new(&dir);
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(dir.join(format!("{name}.txt")), out.0).unwrap();
+    // The node's proof as Rust wrote it, after its inverse rate: what `guest-run --prove` compares Lean's with.
+    let proof = [vec![LOG_INV_RATE as u8], node.proof.to_bytes()].concat();
+    std::fs::write(dir.join(format!("{name}.proof")), proof).unwrap();
     if let Some(exec_dir) = std::env::var_os("LEANVM_GUEST_EXEC") {
         let public_input = statement_digest(&claim_lists(&claims), claims.da_commitment, &defer);
         export_execution(&std::path::Path::new(&exec_dir).join(name), &streams, public_input);

@@ -129,9 +129,12 @@ pub fn file() -> File {
         .collect();
     let points: Vec<Vec<F128>> = claims.iter().map(|claim| claim.bytecode_point.clone()).collect();
     <StableProver as isa::Prover>::init();
-    let sums = points.iter().map(|point| bytecode_sums::<StableProver>(point)).collect();
+    // Each claim's sums in the batch's order, one after the other.
+    let sums: Vec<F128> = points.iter().flat_map(|point| bytecode_sums::<StableProver>(point)).collect();
     let (hints, batched) = aggregate_deferred_claims::<StableProver>(&public_inputs, &claims, sums);
-    let hint = |name: &str| hints.0.iter().find(|(n, _)| *n == name).unwrap().1.concat();
+    let hint = |name: &str| -> Vec<F128> {
+        hints.0.iter().find(|(n, _)| *n == name).unwrap().1.concat().into_iter().map(from_scalar).collect()
+    };
     let msgs = hint("bc_sumcheck_msgs");
     let star = hint("bc_star_hint");
     assert_eq!(star.len(), 1);
