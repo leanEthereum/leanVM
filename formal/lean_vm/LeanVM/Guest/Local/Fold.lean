@@ -43,12 +43,12 @@ theorem bindO_eq_some {α β : Type} {o : Option α} {k : α → Option β} {b :
   | none => cases h
   | some a => exact ⟨a, rfl, h⟩
 
-/-- `k n`, `n` evaluated first (the kernel would otherwise carry `n` as a growing term). -/
-noncomputable def seqN {β : Type} (n : ℕ) (k : ℕ → β) : β :=
-  Nat.rec (motive := fun _ ↦ β) (k 0) (fun m _ ↦ k (Nat.succ m)) n
+/-- `k n`, `n` evaluated first: the kernel reduces `Nat.rec` on `n` to a numeral, so `k` sees
+`m + 1` of a numeral `m`, not the term `n`. A number built step by step (a position, an offset)
+and passed on unevaluated is a chain the kernel would walk again at each use. -/
+def seqN {β : Type} (n : ℕ) (k : ℕ → β) : β := Nat.rec (motive := fun _ ↦ β) (k 0) (fun m _ ↦ k (m + 1)) n
 
-@[simp] theorem seqN_eq {β : Type} (n : ℕ) (k : ℕ → β) : seqN n k = k n := by
-  cases n <;> rfl
+@[simp] theorem seqN_eq {β : Type} (n : ℕ) (k : ℕ → β) : seqN n k = k n := by cases n <;> rfl
 
 variable {St : Type}
 

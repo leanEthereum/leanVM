@@ -22,13 +22,14 @@ blocks and frame cells in 16.
 * **Offsets** (`PcLane`, 64 bits, a chunked vector in code order, `Packed.Chunks`): the offset's
   block `bid` (its run's `b`, which a check streaming offsets compares with the current run), and
   the completeness walk's justification of the instruction: a rule `tag` and two references `r1`,
-  `r2` (`scripts/cplc`'s 23 rules; their meaning is the completeness check's).
+  `r2` (`B2C/Cplc/Check.lean`'s rules, written by `guest-cert`'s `CplcGen`).
 * **Segments** (`SegRec`, a `PTree` by index in code order): offsets `[start, stop)` without a
   jump, the exit at `stop` (`exitKind`: `exFall`, …), its target, the segment's block, and its
   counts of each of the six opcodes, the exit's `JUMP` included.
 * **Atoms** (`AtomRec`, a `PTree` by position, `Pos.lean`): the atom's kind, its values' frame
   cells (up to five; a `keccak` or frame address's in a side list from `aux`), `aux` (a `load`'s
-  offset, a constant's index), its block, and up to three witness offsets: the instructions its
+  offset, a constant's index; in the local soundness records, a frame address's base node plus
+  one), its block, and up to three witness offsets: the instructions its
   soundness rests on, each of whose run's block an ancestor of the atom's (dominance, `Layout.visits`).
 * **Control statements** (`CtlRec`, a `PTree` by position): the kind, the block, the anchor (the
   `JUMP` implementing it), the callee frame cell `q` and return offset `r`, the target (a callee's

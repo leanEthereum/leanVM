@@ -204,11 +204,181 @@ theorem atA_sub : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {
   | _, _, _ :: _, _, _, _, .next h => by have := atA_sub h; simp only [sizeA]; omega
 end
 
+mutual
+/-- **A position holds one statement, of one context.** -/
+theorem atL_unique : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s s' : Stmt} {d d' : Ctx},
+    AtL c p ss q s d → AtL c p ss q s' d' → s = s' ∧ d = d'
+  | _, _, _, _, _, _, _, _, .head _ _ s0 _, h => by
+    cases h with
+    | head => exact ⟨rfl, rfl⟩
+    | inside h => have := atS_range h; omega
+    | tail h => have := atL_range h; have := size_pos s0; omega
+  | _, _, _, _, _, _, _, _, .inside h1, h => by
+    have := atS_range h1
+    cases h with
+    | head => omega
+    | inside h => exact atS_unique h1 h
+    | tail h => have := atL_range h; omega
+  | _, _, _, _, _, _, _, _, @AtL.tail _ _ s0 _ _ _ _ h1, h => by
+    have := atL_range h1
+    have := size_pos s0
+    cases h with
+    | head => omega
+    | inside h => have := atS_range h; omega
+    | tail h => exact atL_unique h1 h
+
+theorem atS_unique : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s1 s2 : Stmt} {d1 d2 : Ctx},
+    AtS p s q s1 d1 → AtS p s q s2 d2 → s1 = s2 ∧ d1 = d2
+  | _, _, _, _, _, _, _, .zero h1, h => by
+    have := atL_range h1
+    cases h with
+    | zero h => exact atL_unique h1 h
+    | nonzero h => have := atL_range h; omega
+  | _, _, _, _, _, _, _, .nonzero h1, h => by
+    have := atL_range h1
+    cases h with
+    | zero h => have := atL_range h; omega
+    | nonzero h => exact atL_unique h1 h
+  | _, _, _, _, _, _, _, .arm h1, .arm h => atA_unique h1 h
+
+theorem atA_unique : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s1 s2 : Stmt} {d1 d2 : Ctx},
+    AtA t a bs q s1 d1 → AtA t a bs q s2 d2 → s1 = s2 ∧ d1 = d2
+  | _, _, _, _, _, _, _, _, .here h1, h => by
+    have := atL_range h1
+    cases h with
+    | here h => exact atL_unique h1 h
+    | next h => have := atA_range h; omega
+  | _, _, _, _, _, _, _, _, .next h1, h => by
+    have := atA_range h1
+    cases h with
+    | here h => have := atL_range h; omega
+    | next h => exact atA_unique h1 h
+end
+
+theorem sizeL_append : ∀ (l1 l2 : List Stmt), sizeL (l1 ++ l2) = sizeL l1 + sizeL l2
+  | [], l2 => by simp [sizeL]
+  | s :: l1, l2 => by simp only [List.cons_append, sizeL, sizeL_append l1 l2]; omega
+
+theorem take_split {α : Type} (l : List α) {a b : ℕ} (h : a ≤ b) :
+    l.take b = l.take a ++ (l.drop a).take (b - a) := by
+  rw [← List.take_add, Nat.add_sub_cancel' h]
+
+theorem drop_split {α : Type} (l : List α) {a b : ℕ} (h : a ≤ b) :
+    l.drop a = (l.drop a).take (b - a) ++ l.drop b := by
+  conv_lhs => rw [← List.take_append_drop (b - a) (l.drop a)]
+  rw [List.drop_drop, Nat.add_sub_cancel' h]
+
+theorem atL_appL {c c' : Ctx} {q : ℕ} {s : Stmt} {l2 : List Stmt} :
+    ∀ {l1 : List Stmt} {p : ℕ}, AtL c p l1 q s c' → AtL c p (l1 ++ l2) q s c'
+  | _ :: _, _, h => by
+    cases h with
+    | head => exact .head ..
+    | inside h => exact .inside h
+    | tail h => exact .tail (atL_appL h)
+
+theorem atL_appR {c c' : Ctx} {q : ℕ} {s : Stmt} {l2 : List Stmt} :
+    ∀ (l1 : List Stmt) {p : ℕ}, AtL c (p + sizeL l1) l2 q s c' → AtL c p (l1 ++ l2) q s c'
+  | [], p, h => by simpa [sizeL] using h
+  | s0 :: l1, p, h => by
+    have e : p + size s0 + sizeL l1 = p + sizeL (s0 :: l1) := by simp only [sizeL]; omega
+    exact .tail (atL_appR l1 (e ▸ h))
+
+mutual
+/-- A position inside a statement of a block is one of the block. -/
+theorem atL_lift : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : Stmt} {d : Ctx} {q : ℕ} {s' : Stmt} {d' : Ctx},
+    AtL c p ss t s d → AtS t s q s' d' → AtL c p ss q s' d'
+  | _, _, _, _, _, _, _, _, _, .head .., h => .inside h
+  | _, _, _, _, _, _, _, _, _, .inside h1, h => .inside (atS_lift h1 h)
+  | _, _, _, _, _, _, _, _, _, .tail h1, h => .tail (atL_lift h1 h)
+
+theorem atS_lift : ∀ {p : ℕ} {s : Stmt} {t : ℕ} {s1 : Stmt} {d : Ctx} {q : ℕ} {s2 : Stmt} {d' : Ctx},
+    AtS p s t s1 d → AtS t s1 q s2 d' → AtS p s q s2 d'
+  | _, _, _, _, _, _, _, _, .zero h1, h => .zero (atL_lift h1 h)
+  | _, _, _, _, _, _, _, _, .nonzero h1, h => .nonzero (atL_lift h1 h)
+  | _, _, _, _, _, _, _, _, .arm h1, h => .arm (atA_lift h1 h)
+
+theorem atA_lift : ∀ {t a : ℕ} {bs : List (List Stmt)} {u : ℕ} {s1 : Stmt} {d : Ctx} {q : ℕ} {s2 : Stmt}
+    {d' : Ctx}, AtA t a bs u s1 d → AtS u s1 q s2 d' → AtA t a bs q s2 d'
+  | _, _, _, _, _, _, _, _, _, .here h1, h => .here (atL_lift h1 h)
+  | _, _, _, _, _, _, _, _, _, .next h1, h => .next (atA_lift h1 h)
+end
+
+/-- Top-level statement `j` of a block is at its position. -/
+theorem atL_take : ∀ (ss : List Stmt) (c : Ctx) (p j : ℕ) (hj : j < ss.length),
+    AtL c p ss (p + sizeL (ss.take j)) ss[j] c
+  | s :: ss, c, p, 0, _ => by simpa [sizeL] using AtL.head c p s ss
+  | s :: ss, c, p, j + 1, hj => by
+    have := atL_take ss c (p + size s) j (by simpa using hj)
+    rw [List.take_succ_cons, sizeL, ← Nat.add_assoc, List.getElem_cons_succ]
+    exact .tail this
+
+mutual
+/-- A statement ends by its block's end: the context's, or the list's for the top-level block. -/
+theorem atL_end : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx},
+    AtL c p ss q s c' → q + size s ≤ c'.e ∨ (c' = c ∧ q + size s ≤ p + sizeL ss)
+  | _, _, _ :: _, _, _, _, .head .. => .inr ⟨rfl, by simp only [sizeL]; omega⟩
+  | _, _, _ :: _, _, _, _, .inside h => .inl (atS_end h)
+  | _, _, s0 :: _, _, _, _, .tail h => by
+    rcases atL_end h with h | ⟨rfl, h⟩
+    · exact .inl h
+    · exact .inr ⟨rfl, by simp only [sizeL]; omega⟩
+
+theorem atS_end : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx}, AtS p s q s' c' → q + size s' ≤ c'.e
+  | _, .ite .., _, _, _, .zero h => by rcases atL_end h with h | ⟨rfl, h⟩ <;> omega
+  | _, .ite .., _, _, _, .nonzero h => by rcases atL_end h with h | ⟨rfl, h⟩ <;> omega
+  | _, .match_ .., _, _, _, .arm h => atA_end h
+
+theorem atA_end : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx}, AtA t a bs q s c → q + size s ≤ c.e
+  | _, _, _ :: _, _, _, _, .here h => by rcases atL_end h with h | ⟨rfl, h⟩ <;> omega
+  | _, _, _ :: _, _, _, _, .next h => atA_end h
+end
+
+/-- **A statement ends by its context's end**, the top-level block's exact. -/
+theorem atL_size_le {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx} (hc : c.e = p + sizeL ss)
+    (h : AtL c p ss q s c') : q + size s ≤ c'.e := by
+  rcases atL_end h with h | ⟨rfl, h⟩ <;> omega
+
 /-- A top-level statement's context end, when the block's is exact, bounds the position. -/
 theorem atL_e {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx}
     (hc : c.e = p + sizeL ss) (h : AtL c p ss q s c') : q < c'.e ∧ c'.e ≤ p + sizeL ss := by
   have := atL_range h
   rcases atL_ctx h with rfl | h' <;> omega
+
+mutual
+/-- **A position's block from it**: the statements of its block from `q` (its own first), at their
+positions, ending at its context's end inside an arm, or at the list's end. -/
+theorem atL_rest : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx}, c.a ≤ p →
+    AtL c p ss q s c' → ∃ l : List Stmt, (∀ k (hk : k < l.length), AtL c p ss (q + sizeL (l.take k)) l[k] c') ∧
+      ((c.a < c'.a ∧ q + sizeL l = c'.e) ∨ (c' = c ∧ q + sizeL l = p + sizeL ss))
+  | c, p, s :: ss, _, _, _, _, .head .. => ⟨s :: ss, fun k hk ↦ atL_take (s :: ss) c p k hk, .inr ⟨rfl, rfl⟩⟩
+  | _, _, _ :: _, _, _, _, hca, .inside h => by
+    obtain ⟨l, hpos, he⟩ := atS_rest h
+    exact ⟨l, fun k hk ↦ .inside (hpos k hk), .inl ⟨by have := atS_ctx h; omega, he⟩⟩
+  | _, _, s0 :: _, _, _, _, hca, .tail h => by
+    obtain ⟨l, hpos, he⟩ := atL_rest (by omega) h
+    exact ⟨l, fun k hk ↦ .tail (hpos k hk), he.imp_right fun ⟨e1, e2⟩ ↦ ⟨e1, by simp only [sizeL]; omega⟩⟩
+
+theorem atS_rest : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx}, AtS p s q s' c' →
+    ∃ l : List Stmt, (∀ k (hk : k < l.length), AtS p s (q + sizeL (l.take k)) l[k] c') ∧ q + sizeL l = c'.e
+  | _, .ite .., _, _, _, .zero h => by
+    obtain ⟨l, hpos, he⟩ := atL_rest le_rfl h
+    exact ⟨l, fun k hk ↦ .zero (hpos k hk), he.elim (·.2) fun ⟨e1, e2⟩ ↦ by subst e1; exact e2⟩
+  | _, .ite .., _, _, _, .nonzero h => by
+    obtain ⟨l, hpos, he⟩ := atL_rest le_rfl h
+    exact ⟨l, fun k hk ↦ .nonzero (hpos k hk), he.elim (·.2) fun ⟨e1, e2⟩ ↦ by subst e1; exact e2⟩
+  | _, .match_ .., _, _, _, .arm h => by
+    obtain ⟨l, hpos, he⟩ := atA_rest h
+    exact ⟨l, fun k hk ↦ .arm (hpos k hk), he⟩
+
+theorem atA_rest : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx}, AtA t a bs q s c →
+    ∃ l : List Stmt, (∀ k (hk : k < l.length), AtA t a bs (q + sizeL (l.take k)) l[k] c) ∧ q + sizeL l = c.e
+  | _, _, _ :: _, _, _, _, .here h => by
+    obtain ⟨l, hpos, he⟩ := atL_rest le_rfl h
+    exact ⟨l, fun k hk ↦ .here (hpos k hk), he.elim (·.2) fun ⟨e1, e2⟩ ↦ by subst e1; exact e2⟩
+  | _, _, _ :: _, _, _, _, .next h => by
+    obtain ⟨l, hpos, he⟩ := atA_rest h
+    exact ⟨l, fun k hk ↦ .next (hpos k hk), he⟩
+end
 
 /-! ## The positions a path runs -/
 
