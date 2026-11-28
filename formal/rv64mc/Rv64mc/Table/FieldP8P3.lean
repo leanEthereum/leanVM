@@ -11,7 +11,8 @@
   * `eSumU16F`, `eSumU16W`, `eSumRcBitsF`, `eSumRcBitsW`, `eSumEmbedBitsF`, `eSumEmbedBitsW`, `eSumProjectF`,
     `eSumProjectW`, `sumChainF`, `sumChainW`, `eSumNovelF`,
     `eSumNovelW`, `eSumRangeF`, `eSumRangeW`,
-    `eSumBlockF`, `eSumBlockW`, `eSumFormF`, `eSumFormW`
+    `eSumBlockF`, `eSumBlockW`, `eSumFormF`, `eSumFormW`, `eSumLaneF`,
+    `eSumLaneW`
 -/
 
 import Rv64mc.Table.RuntimeT
@@ -24,6 +25,8 @@ import Rv64mc.Proof.Field.ESumNovelW
 import Rv64mc.Proof.Field.ESumRangeW
 import Rv64mc.Proof.Field.ESumBlockW
 import Rv64mc.Proof.Field.ESumFormW
+import Rv64mc.Proof.Field.ESumLaneW
+import Rv64mc.Table.DotT2
 import Rv64mc.Table.FieldT
 import Rv64mc.Gen.Needs
 import Rv64mc.Gen.Link.Verifier.Field.E
@@ -154,6 +157,20 @@ theorem eSumFormW (hd : FieldT.ClmulTable env) :
       Needs.Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0 :=
   ESumFormW.ofT (eSumFormF env hd)
 
+/-- `verify_layer`'s bit-position sum (function 27) computes its sum wherever every `dot` has a value. -/
+theorem eSumLaneF (hd : FieldT.ClmulTable env) :
+    ESumLaneW.SumFnT env (liftProg fns) Idx.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3
+      Needs.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3 :=
+  ESumLaneW.total env _ _ _ Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3.tmpl_eq
+    Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3.wf (by decide) (by decide) (DotT2.dotOwn env hd)
+    (FieldT.eMul env hd)
+
+/-- **Its windowed partial contract.** -/
+theorem eSumLaneW (hd : FieldT.ClmulTable env) :
+    ESumLaneW.specW env (liftProg fns) Idx.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3
+      Needs.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3 :=
+  ESumLaneW.ofT (eSumLaneF env hd)
+
 end Rv64mc.Table.FieldP8P3
 
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumU16F' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -227,3 +244,11 @@ end Rv64mc.Table.FieldP8P3
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumFormW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.FieldP8P3.eSumFormW
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumLaneF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumLaneF
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumLaneW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumLaneW
