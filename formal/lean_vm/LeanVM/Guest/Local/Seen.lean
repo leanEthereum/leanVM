@@ -297,14 +297,14 @@ theorem seen_plain (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pows.O
     (hS : Seen D.lay (OffHolds L fp entry code) b w)
     (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + w), fp⟩) :
     ∃ k', k = k' + 1 ∧ Seen D.lay (OffHolds L fp entry code) b (w + 1) ∧
-      SafeReached guestProgram L k' ⟨addressOfIndex (entry + (w + 1)), fp⟩ := by
+      SafeReached guestProgram L k' ⟨addressOfIndex (entry + (w + 1)), fp⟩ ∧ OffHolds L fp entry code w := by
   have hc := lane_code hD (hD.1 ▸ hw : w < code.length)
   unfold LCert.plainOk at hp
   have go : ∀ k', k = k' + 1 → OffHolds L fp entry code w →
       SafeReached guestProgram L k' ⟨addressOfIndex (entry + w + 1), fp⟩ →
       ∃ k', k = k' + 1 ∧ Seen D.lay (OffHolds L fp entry code) b (w + 1) ∧
-        SafeReached guestProgram L k' ⟨addressOfIndex (entry + (w + 1)), fp⟩ :=
-    fun k' hk' hh hs ↦ ⟨k', hk', hS.hop hY hh (hop_succ w), by rwa [← Nat.add_assoc]⟩
+        SafeReached guestProgram L k' ⟨addressOfIndex (entry + (w + 1)), fp⟩ ∧ OffHolds L fp entry code w :=
+    fun k' hk' hh hs ↦ ⟨k', hk', hS.hop hY hh (hop_succ w), by rwa [← Nat.add_assoc], hh⟩
   generalize insOf (D.lane w) = ins at hc hp
   cases ins with
   | jump oc od of =>
@@ -323,26 +323,42 @@ theorem seen_plain (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pows.O
     exact go k' hk' hh hs
 
 /-- **A straight stretch**: the run falls through it, each offset holding, with as many steps fewer. -/
+theorem seen_straight_holds (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pows.Ok)
+    (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true)
+    (hf : Fetches guestProgram entry code) {b o z k : ℕ} (hz : o ≤ z) (hs : Straight D o z)
+    (hS : Seen D.lay (OffHolds L fp entry code) b o)
+    (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩) :
+    ∃ k', k' ≤ k ∧ Seen D.lay (OffHolds L fp entry code) b z ∧
+      SafeReached guestProgram L k' ⟨addressOfIndex (entry + z), fp⟩ ∧
+      ∀ y, o ≤ y → y < z → OffHolds L fp entry code y := by
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hz
+  have key : ∀ m ≤ n, ∃ k' ≤ k, Seen D.lay (OffHolds L fp entry code) b (o + m) ∧
+      SafeReached guestProgram L k' ⟨addressOfIndex (entry + (o + m)), fp⟩ ∧
+      ∀ y, o ≤ y → y < o + m → OffHolds L fp entry code y := by
+    intro m
+    induction m with
+    | zero => exact fun _ ↦ ⟨k, le_rfl, hS, hk, fun y h1 h2 ↦ absurd h2 (by omega)⟩
+    | succ m ih =>
+      intro hm
+      obtain ⟨k1, hk1, hS1, hs1, hh1⟩ := ih (by omega)
+      obtain ⟨hy, hp⟩ := hs (o + m) (by omega) (by omega)
+      obtain ⟨k2, rfl, hS2, hs2, hh2⟩ := seen_plain hY hD hF henv hfp hn hf hy hp hS1 hs1
+      refine ⟨k2, by omega, hS2, hs2, fun y h1 h2 ↦ ?_⟩
+      by_cases hy' : y < o + m
+      · exact hh1 y h1 hy'
+      · obtain rfl : y = o + m := by omega
+        exact hh2
+  exact key n le_rfl
+
 theorem seen_straight (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pows.Ok)
     (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true)
     (hf : Fetches guestProgram entry code) {b o z k : ℕ} (hz : o ≤ z) (hs : Straight D o z)
     (hS : Seen D.lay (OffHolds L fp entry code) b o)
     (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩) :
     ∃ k', k' ≤ k ∧ Seen D.lay (OffHolds L fp entry code) b z ∧
-      SafeReached guestProgram L k' ⟨addressOfIndex (entry + z), fp⟩ := by
-  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hz
-  have key : ∀ m ≤ n, ∃ k' ≤ k, Seen D.lay (OffHolds L fp entry code) b (o + m) ∧
-      SafeReached guestProgram L k' ⟨addressOfIndex (entry + (o + m)), fp⟩ := by
-    intro m
-    induction m with
-    | zero => exact fun _ ↦ ⟨k, le_rfl, hS, hk⟩
-    | succ m ih =>
-      intro hm
-      obtain ⟨k1, hk1, hS1, hs1⟩ := ih (by omega)
-      obtain ⟨hy, hp⟩ := hs (o + m) (by omega) (by omega)
-      obtain ⟨k2, rfl, hS2, hs2⟩ := seen_plain hY hD hF henv hfp hn hf hy hp hS1 hs1
-      exact ⟨k2, by omega, hS2, hs2⟩
-  exact key n le_rfl
+      SafeReached guestProgram L k' ⟨addressOfIndex (entry + z), fp⟩ :=
+  let ⟨k', h1, h2, h3, _⟩ := seen_straight_holds hY hD hF henv hfp hn hf hz hs hS hk
+  ⟨k', h1, h2, h3⟩
 
 end Nodes
 
