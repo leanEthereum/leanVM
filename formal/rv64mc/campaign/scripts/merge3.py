@@ -26,7 +26,8 @@ def base(p):
 def key(l):
     m = re.match(r'\| \d+ \| (\d+) \|', l) or re.match(r'\| (\d+) \| `', l)
     if m:
-        return ('row', m.group(1))
+        # total-status has two tables keyed by index: the total one and the no-abort one (`BoolB…` theorems)
+        return ('row', m.group(1), 'B' if re.search(r'BoolB\d', l) else 'T')
     return ('b', l.replace('~~', '')[:70])
 
 def sents(l):
