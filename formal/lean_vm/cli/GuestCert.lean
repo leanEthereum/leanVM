@@ -1194,7 +1194,14 @@ def layoutOf (f : CompiledFunction) (cf : Core.Fn) (segs : Array GSeg) : Except 
 
 /-! ### As Lean text -/
 
-def hexOf (n : ℕ) : String := String.ofList (Nat.toDigits 16 n)
+/-- `n` in hexadecimal, as `Nat.toDigits 16` writes it, by halves: `toDigits` divides the whole number once
+per digit, quadratic in its length. -/
+partial def hexOf (n : ℕ) : String :=
+  if n < 2 ^ 256 then String.ofList (Nat.toDigits 16 n) else
+  -- the low half's bits, a multiple of 4: the high half is nonzero
+  let h := (n.log2 + 1) / 8 * 4
+  let lo := hexOf (n &&& (2 ^ h - 1))
+  hexOf (n >>> h) ++ "".pushn '0' (h / 4 - lo.length) ++ lo
 
 /-- The vector of lanes `vs` of `w` bits (`Packed.pack`). -/
 def packV (vs : List ℕ) (w : ℕ) : ℕ := vs.foldr (fun v acc => v + (acc <<< w)) 0
@@ -4581,7 +4588,7 @@ def tableText (vals : Array ℕ) (w b c : ℕ) : String := Id.run do
     let mut n := 0
     for i in [0:B] do
       n := n ||| (vals.getD (k * B + i) 0 <<< (w * i))
-    blocks := blocks.push (if n == 0 then "0" else s!"nat_hex% \"{String.ofList (Nat.toDigits 16 n)}\"")
+    blocks := blocks.push (if n == 0 then "0" else s!"nat_hex% \"{LayoutGen.hexOf n}\"")
   let G := 1 <<< c
   return "[" ++ ", ".intercalate ((List.range ((blocks.size + G - 1) / G)).map fun g =>
     "[" ++ ", ".intercalate (blocks.extract (g * G) (g * G + G)).toList ++ "]") ++ "]"
@@ -4712,14 +4719,15 @@ def tabs (name : String) (cf : Core.Fn) (locs : Array ℕ) (stat : List (ℕ × 
         if rootOk v.idx homes[v.idx]! then kind := kind.insert v.idx kRoot
       for (v, i) in hs do
         if kind.contains v.idx then continue
-        let known (w : ℕ) : Bool :=
+        -- `kind` passed, not captured: a closure holding it would make each `insert` below copy it
+        let known (kind : Std.HashMap ℕ ℕ) (w : ℕ) : Bool :=
           if !shared w then 2 ≤ cell w
           else homes[w]!.q < q || (homes[w]!.q == q && (kind.get? w == some kRoot || homes[w]!.i < i))
         let c := cell v.idx
         let mut done := false
         if let some a := atom then
           if let some u := eqAt a i then
-            if shared u.idx && cell u.idx == c && known u.idx then
+            if shared u.idx && cell u.idx == c && known kind u.idx then
               kind := kind.insert v.idx kEq
               done := true
           if let some y := constAt a i then
@@ -4736,7 +4744,7 @@ def tabs (name : String) (cf : Core.Fn) (locs : Array ℕ) (stat : List (ℕ × 
                     aux := aux.insert v.idx k
                     done := true
           if let some (op, ins) := keyAt a i then
-            if !done && ins.all fun w => 2 ≤ cell w.idx && known w.idx then
+            if !done && ins.all fun w => 2 ≤ cell w.idx && known kind w.idx then
               let kc := B2C.keyCells op (ins.map fun w => cell w.idx)
               for fr in scope do
                 for k in fr do
@@ -6822,7 +6830,8 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
   let vlanes := (List.range locA.size).map fun u => (locA[u]! &&& 65535) ||| (sidOf.getD u 0 <<< 16)
   if locA.any (· ≥ 65536) then throw s!"{f.name}: a cell past 2^16"
   let nBlk := (vlanes.length + 127) / 128
-  let blkT (b : ℕ) : String := s!"nat_hex% \"{LayoutGen.hexOf (LayoutGen.packV ((vlanes.drop (128 * b)).take 128) 32)}\""
+  let vlanesA := vlanes.toArray
+  let blkT (b : ℕ) : String := s!"nat_hex% \"{LayoutGen.hexOf (LayoutGen.packV (vlanesA.extract (128 * b) (128 * b + 128)).toList 32)}\""
   let nGrp := (nBlk + 31) / 32
   let vcDefs := String.join ((List.range nGrp).map fun g =>
     s!"/-- `{f.name}`: its value table's group {g}. -/\nnoncomputable def cplcVc_{g} : List ℕ :=\n  data% [" ++
