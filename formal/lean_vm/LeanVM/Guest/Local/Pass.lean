@@ -13,7 +13,7 @@ public import LeanVM.Guest.Local.RecAt
 /-!
 # A passing local check
 
-`LocalPass D f cf C` is what the soundness proof (`localOk_run`) reads of the local check of
+`LocalPass D G f cf C` is what the soundness proof (`localOk_run`) reads of the local check of
 function `f` (core IR `cf`, certificate `C`) against its certificate `D`: the layout, the code's
 lanes (`LCert.LanesSpec`), the root block, the blocks' contexts (`ctxOk`: one block each, `CtxInj`), the blocks' deadlines (`extOk`), the cuts (`cutsOk`), the header, the cells
 (`Cert.locs`'), the nodes, and every position's walk (`LCert.Walks`).
@@ -35,7 +35,7 @@ def CtxInj (D : LCert) : Prop :=
     b = b'
 
 /-- **What a function's passing local check gives** its soundness proof. -/
-structure LocalPass (D : LCert) (f : CompiledFunction) (cf : Fn) (C : Cert) : Prop where
+structure LocalPass (D : LCert) (G : Glob) (f : CompiledFunction) (cf : Fn) (C : Cert) : Prop where
   lay : D.lay.ok = true
   lanes : D.LanesSpec f.code
   spine : ∀ o < D.lay.n, D.SpineAt o
@@ -47,14 +47,14 @@ structure LocalPass (D : LCert) (f : CompiledFunction) (cf : Fn) (C : Cert) : Pr
   cells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0
   nodes : D.nodesOk C.facts = true
   sorted : D.CutsSorted
-  walks : D.Walks C.facts (bodyAt cf.body) ⟨sizeL cf.body, 0, 0⟩ 0 cf.body
+  walks : D.Walks G C cf.body ⟨sizeL cf.body, 0, 0⟩ 0 cf.body
   start : ∀ s c, AtL ⟨sizeL cf.body, 0, 0⟩ 0 cf.body 0 s c → D.EnterOk 0 ⟨sizeL cf.body, 0, 0⟩ 0 0 c
 
 end
 
 public section
 
-variable {D : LCert} {f : CompiledFunction} {cf : Fn} {C : Cert}
+variable {D : LCert} {G : Glob} {f : CompiledFunction} {cf : Fn} {C : Cert}
 
 /-- What `ctxOk` checks of block `c` and the next: the next's first position after its, or `c`
 holding no statement and the next's first position at or after its, the two sharing their branch,
@@ -251,7 +251,7 @@ theorem cutsSorted_of {C : Cert} {cf : Fn} (h : D.cutsOk C cf = true) : D.CutsSo
   exact sizeL_take_lt (by omega) (h3 j (by omega)).le
 
 /-- **The whole function's check.** -/
-theorem LocalPass.of_ok (hY : D.lay.ok = true) (h : LocalOk D f cf C = true) : LocalPass D f cf C := by
+theorem LocalPass.of_ok (hY : D.lay.ok = true) (h : LocalOk D G f cf C = true) : LocalPass D G f cf C := by
   simp only [LocalOk, LCert.wholeOk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, -⟩, hc⟩, hp⟩, hb⟩ := h
   obtain ⟨⟨d, hd, hhc⟩, hcells⟩ := shapeOk_spec (C := C) hs
@@ -278,8 +278,8 @@ theorem LocalPass.of_ranges (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true
       partsCover 0 0 parts cf.body.length) = true)
     (hcode : AllOf (fun t ↦ (D.codeRange f t.1 t.2.1 t.2.2 && D.spineRange t.1 t.2.1) = true) codes)
     (hpart : AllOf (fun t ↦
-      D.partOk C.facts ((cf.body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) parts) :
-    LocalPass D f cf C := by
+      D.partOk G C ((cf.body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) parts) :
+    LocalPass D G f cf C := by
   simp only [LCert.wholeOk, Bool.and_eq_true] at hw hcov
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, hlen⟩ := hw
   obtain ⟨⟨hrc, hnr⟩, hpc⟩ := hcov
@@ -305,9 +305,9 @@ theorem LocalPass.of_ranges (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true
   exact ⟨hY, hl, hsp, hroot, hx, he, hu, hh, hcells hv, hn, hs, hc,
     fun _ _ hat ↦ enter_first_of_parts hY hs hroot hat parts hpc hpart.mem⟩
 
-theorem LocalPass.inj (h : LocalPass D f cf C) : CtxInj D := ctxOk_inj h.ctx
+theorem LocalPass.inj (h : LocalPass D G f cf C) : CtxInj D := ctxOk_inj h.ctx
 
-theorem LocalPass.chks (h : LocalPass D f cf C) : D.Chks C.facts ⟨sizeL cf.body, 0, 0⟩ 0 cf.body := Walks.chks h.walks
+theorem LocalPass.chks (h : LocalPass D G f cf C) : D.Chks G C ⟨sizeL cf.body, 0, 0⟩ 0 cf.body := Walks.chks h.walks
 
 end
 

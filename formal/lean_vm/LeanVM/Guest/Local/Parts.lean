@@ -115,7 +115,7 @@ variable {D : LCert}
 
 theorem enter_good {st st' : LCert.St} (hst : D.Good st) {b : ℕ} {c : Ctx} {y q : ℕ}
     (h : D.enter st b c y q = some st') : D.Good st' ∧ st'.b = b ∧ st'.c = c := by
-  obtain ⟨b0, cs0, ce0, ⟨e0, t0, a0⟩, dl0, lo0, ci, cr, ax, ak, ar⟩ := st
+  obtain ⟨b0, cs0, ce0, ⟨e0, t0, a0⟩, dl0, lo0, ci, cr, pb, tl, ax, ak, ar⟩ := st
   obtain ⟨e, t, a⟩ := c
   simp only [LCert.enter, Bool.cond_eq_ite, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq, seqN_eq] at h
   split_ifs at h with h1 h2 h3
@@ -131,7 +131,7 @@ theorem enter_good {st st' : LCert.St} (hst : D.Good st) {b : ℕ} {c : Ctx} {y 
     rw [he, ht, ha]
 
 theorem pop_good {st st' : LCert.St} {y : ℕ} (hst : D.Good st) (h : LCert.pop st = some (y, st')) : D.Good st' := by
-  obtain ⟨b, cs, ce, c, dl, lo, ci, cr, ax, ak, ar⟩ := st
+  obtain ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ := st
   cases ak with
   | zero =>
     cases ar with
@@ -145,7 +145,7 @@ theorem pop_good {st st' : LCert.St} {y : ℕ} (hst : D.Good st) (h : LCert.pop 
 
 theorem cross_good {st st' : LCert.St} {q : ℕ} (h : D.cross st q = some st') :
     st'.b = st.b ∧ st'.c = st.c ∧ st'.cs = st.cs ∧ st'.ce = st.ce ∧ st'.dl = st.dl := by
-  obtain ⟨b, cs, ce, c, dl, lo, ci, cr, ax, ak, ar⟩ := st
+  obtain ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ := st
   cases cr with
   | nil => cases h; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   | cons r rs =>
@@ -160,30 +160,79 @@ theorem enter_cross_good {st st2 : LCert.St} (hst : D.Good st) {b : ℕ} {c : Ct
   exact ⟨⟨h1 ▸ hg.blk, by rw [h1, h2]; exact hg.ctx, by rw [h3, h1]; exact hg.cs, by rw [h4, h1]; exact hg.ce,
     by rw [h5, h1]; exact hg.dl⟩, h2.trans hcc⟩
 
-/-- **A step keeps the state its block's.** -/
-theorem step_good {F : Exec.Facts} {st st' : LCert.St} {q : ℕ} {s : Stmt} {c : Ctx} (hst : D.Good st)
-    (h : D.step F st q s c = some st') : D.Good st' ∧ st'.c = c := by
+/-- The state with the run at `lo`, the bounds `pb`, the tail position `tl`, keeps its block. -/
+theorem set_eq (st : LCert.St) (lo : ℕ) (pb) (tl : ℕ) :
+    (st.set lo pb tl).b = st.b ∧ (st.set lo pb tl).c = st.c ∧ (st.set lo pb tl).cs = st.cs ∧
+      (st.set lo pb tl).ce = st.ce ∧ (st.set lo pb tl).dl = st.dl ∧ (st.set lo pb tl).lo = lo ∧
+      (st.set lo pb tl).cr = st.cr ∧ (st.set lo pb tl).pb = pb ∧ (st.set lo pb tl).tl = tl ∧
+      (st.set lo pb tl).ax = st.ax ∧ (st.set lo pb tl).ak = st.ak ∧ (st.set lo pb tl).ar = st.ar ∧
+      (st.set lo pb tl).ci = st.ci := by
+  obtain ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ := st
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+theorem LCert.Good.set {st : LCert.St} (h : D.Good st) (lo : ℕ) (pb) (tl : ℕ) :
+    D.Good (st.set lo pb tl) := by
+  obtain ⟨e1, e2, e3, e4, e5, -⟩ := set_eq st lo pb tl
+  exact ⟨e1 ▸ h.blk, by rw [e1, e2]; exact h.ctx, by rw [e3, e1]; exact h.cs, by rw [e4, e1]; exact h.ce,
+    by rw [e5, e1]; exact h.dl⟩
+
+theorem guard_some {α : Type} {p : Bool} {x : Option α} {y : α} (h : (bif p then none else x) = some y) :
+    p = false ∧ x = some y := by
+  cases p
+  · exact ⟨rfl, h⟩
+  · cases h
+
+theorem cond_some {α : Type} {p : Bool} {x : Option α} {y : α} (h : (bif p then x else none) = some y) :
+    p = true ∧ x = some y := by
+  cases p
+  · cases h
+  · exact ⟨rfl, h⟩
+
+/-- **What a step does**: pops the record `y` of position `q`, at most a tail call's `ret []` due,
+then checks an atom (entering its block, crossing a cut) or a control statement (likewise, then
+resuming at `lo`, the bounds and tail position set). -/
+theorem step_spec {G : Check.Glob} {C : Check.Cert} {st st' : LCert.St} {q : ℕ} {s : Stmt} {c : Ctx}
+    (h : D.step G C st q s c = some st') : ∃ y st1, LCert.pop st = some (y, st1) ∧
+      (st1.tl = 0 ∨ st1.tl = q ∧ LCert.retNil s = true) ∧
+      ((∃ a st2, s = .atom a ∧ rCtl y = 0 ∧ D.enter st1 (AtomRec.ofNat y).blk c y q = some st2 ∧
+          D.cross st2 q = some st' ∧
+          D.atomOk C.facts (AtomRec.ofNat y) st'.cs st'.lim a = true ∧ D.lastOk st' q st'.lo = true) ∨
+        (∃ st2 st3 lo, (∀ a, s ≠ .atom a) ∧ rCtl y = 1 ∧ LCert.kindOk (sKind y) s = true ∧
+          D.enter st1 (sBlk y) c y q = some st2 ∧ D.cross st2 q = some st3 ∧ D.ctlOk G C st3 q y s = some lo ∧
+          st' = st3.set lo (D.pbAfter G C st3 y s) (bif Nat.beq (sKind y) 6 then q + 1 else 0))) := by
   unfold LCert.step at h
   obtain ⟨⟨y, st1⟩, hp, h⟩ := bindO_eq_some h
-  have h1 := pop_good hst hp
+  obtain ⟨hg, h⟩ := guard_some h
+  refine ⟨y, st1, hp, ?_, ?_⟩
+  · simp only [Bool.not_eq_false', Bool.or_eq_true, Bool.and_eq_true, Nat.beq_eq] at hg
+    exact hg
   cases s with
   | atom a =>
-    simp only [Bool.cond_eq_ite] at h
-    split_ifs at h with h0
+    obtain ⟨h0, h⟩ := cond_some h
     obtain ⟨st2, he, h⟩ := bindO_eq_some h
     obtain ⟨st3, hc, h⟩ := bindO_eq_some h
-    cases hb : (D.atomOk F (AtomRec.ofNat y) st3.cs st3.lim a && D.lastOk st3 q st3.lo)
-    · rw [hb] at h; cases h
-    · rw [hb] at h; cases h; exact enter_cross_good h1 he hc
-  | _ =>
-    simp only [Bool.cond_eq_ite] at h
-    split_ifs at h with h0
-    obtain ⟨st2, he, h⟩ := bindO_eq_some h
-    obtain ⟨st3, hc, h⟩ := bindO_eq_some h
-    obtain ⟨lo, -, h⟩ := bindO_eq_some h
+    obtain ⟨hb, h⟩ := cond_some h
     cases h
-    obtain ⟨hg, hcc⟩ := enter_cross_good h1 he hc
-    exact ⟨⟨hg.1, hg.2, hg.3, hg.4, hg.5⟩, hcc⟩
+    rw [Bool.and_eq_true] at hb
+    exact .inl ⟨a, st2, rfl, Nat.eq_of_beq_eq_true h0, he, hc, hb.1, hb.2⟩
+  | _ =>
+    obtain ⟨h0, h⟩ := cond_some h
+    rw [Bool.and_eq_true, Nat.beq_eq] at h0
+    obtain ⟨st2, he, h⟩ := bindO_eq_some h
+    obtain ⟨st3, hc, h⟩ := bindO_eq_some h
+    obtain ⟨lo, hlo, h⟩ := bindO_eq_some h
+    cases h
+    exact .inr ⟨st2, st3, lo, fun _ ↦ Stmt.noConfusion, h0.1, h0.2, he, hc, hlo, rfl⟩
+
+/-- **A step keeps the state its block's.** -/
+theorem step_good {G : Check.Glob} {C : Check.Cert} {st st' : LCert.St} {q : ℕ} {s : Stmt} {c : Ctx}
+    (hst : D.Good st) (h : D.step G C st q s c = some st') : D.Good st' ∧ st'.c = c := by
+  obtain ⟨y, st1, hp, -, h⟩ := step_spec h
+  have h1 := pop_good hst hp
+  rcases h with ⟨a, st2, -, -, he, hc, -⟩ | ⟨st2, st3, lo, -, -, -, he, hc, -, rfl⟩
+  · exact enter_cross_good h1 he hc
+  · obtain ⟨hg, hcc⟩ := enter_cross_good h1 he hc
+    exact ⟨hg.set _ _ _, (set_eq _ _ _ _).2.1.trans hcc⟩
 
 end Good
 
@@ -191,7 +240,7 @@ end Good
 
 section Root
 
-variable {D : LCert} {F : Exec.Facts}
+variable {D : LCert}
 
 /-- Block `0`'s context is the body's. -/
 @[expose] def RootOk (D : LCert) (n : ℕ) : Prop := 0 < D.lay.nb ∧ (D.lay.blk 0).ctx = ⟨n, 0, 0⟩

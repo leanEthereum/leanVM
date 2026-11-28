@@ -117,7 +117,8 @@ def FinR (i : ℕ) (c : Ctx) : Prop :=
 
 /-- What the walk's proofs assume of the function's code and certificate: the layout, the lanes,
 the code fetched at `entry`, the entry the certificate's, the nodes checked against the facts `F`
-(of a frame `fp` whose entry environment holds), and the body's block at position `0`. -/
+(of a frame `fp` whose entry environment holds), the body's block at position `0`, and the paths'
+straightness. -/
 structure Base (F : Exec.Facts) : Prop where
   lay : D.lay.ok = true
   lanes : D.LanesSpec code
@@ -129,6 +130,7 @@ structure Base (F : Exec.Facts) : Prop where
   nodes : D.nodesOk F = true
   /-- The body's block starts the body (`RootOk`). -/
   rootSa : (D.lay.blk 0).sa = 0
+  spine : ∀ o < D.lay.n, D.SpineAt o
 
 end Defs
 
@@ -255,13 +257,13 @@ theorem blk_eq (hinj : CtxInj D) {st : LCert.St} (hg : D.Good st) {q : ℕ} {s :
   simp only [Block.ctx] at *
   omega
 
-variable {C : Cert} {CR : CallRel} {kret : List E → Prop}
+variable {G : Glob} {C : Cert} {CR : CallRel} {kret : List E → Prop}
 
 /-- **An atom's transfer**: it does not move the run, and holds once the run is past its block or
 the block returned, its witnesses before the block's atom limit `al`. -/
 theorem atom_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {i e q : ℕ} {c : Ctx} {rest : List Stmt} {a : Core.Atom}
-    (hat : AtL (bodyCtx P.body) 0 P.body q (.atom a) c) (hchk : D.Chk C.facts q c (.atom a))
+    (hat : AtL (bodyCtx P.body) 0 P.body q (.atom a) c) (hchk : D.Chk G C q c (.atom a))
     (hob : D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) (D.lay.blk (AtomRec.ofNat (D.recAt q)).blk).cs
       (P.al i (AtomRec.ofNat (D.recAt q)).blk) a = true)
     (hle : P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ P.land i (AtomRec.ofNat (D.recAt q)).blk) :
@@ -289,7 +291,7 @@ returned words and the post bounds holding (`hpost`). -/
 theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
     (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {i e q : ℕ} {c : Ctx} {rest : List Stmt}
-    {vs : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.ret vs) c) (hchk : D.Chk C.facts q c (.ret vs))
+    {vs : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.ret vs) c) (hchk : D.Chk G C q c (.ret vs))
     (hal : sBlk (D.recAt q) = 0 ∨ P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce)
     (hpost : PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post) :
     StmtOk CR L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb i)
@@ -302,7 +304,7 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   simp only [LCert.ctlOk, seqN_eq] at hok
   obtain ⟨hok, -⟩ := okThen_some hok
   simp only [Bool.and_eq_true, Nat.beq_eq] at hok
-  obtain ⟨⟨⟨⟨-, hce⟩, hlen⟩, hrun⟩, hj⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨-, hce⟩, -⟩, hlen⟩, hrun⟩, hj⟩, -⟩ := hok
   split at hj
   case h_2 => exact absurd hj Bool.false_ne_true
   rename_i oc od of hjx
@@ -394,7 +396,7 @@ or jumps over it into the nonzero arm as its condition says, and an arm's landin
 block's. -/
 theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {i e q : ℕ} {c : Ctx} {rest z n : List Stmt} {v : V}
-    (hat : AtL (bodyCtx P.body) 0 P.body q (.ite v z n) c) (hchk : D.Chk C.facts q c (.ite v z n))
+    (hat : AtL (bodyCtx P.body) 0 P.body q (.ite v z n) c) (hchk : D.Chk G C q c (.ite v z n))
     (hob : IteObl D P i c q z n rest) :
     StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c e q rest
       (.ite v z n) := by
@@ -403,7 +405,7 @@ theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   simp only [LCert.ctlOk, seqN_eq] at hok
   obtain ⟨hok, -⟩ := okThen_some hok
   simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq, Nat.blt_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, hbn⟩, hpz⟩, hpn⟩, -⟩, -⟩, -⟩, -⟩, hzcs⟩, hncs⟩, -⟩, hj⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, hbn⟩, hpz⟩, hpn⟩, -⟩, -⟩, -⟩, -⟩, hzcs⟩, hncs⟩, -⟩, hj⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hok
   rw [← hsb] at hres harms
   split at hj
   case h_2 => exact absurd hj Bool.false_ne_true
