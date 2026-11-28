@@ -376,11 +376,15 @@ noncomputable def pcRun (D : CD) (P : PowTree) (code : List OffsetInstruction) :
 noncomputable def pcOk (D : CD) (P : PowTree) (f : CompiledFunction) : Bool :=
   pcRun D P f.chunks.flatten 0 0 0 D.T.pcs 0 0 0 0
 
+/-- Offsets `[a, a + n)` of `f`'s code, its whole chunks before `a` dropped unflattened. -/
+def codeRange (f : CompiledFunction) (a n : ℕ) : List OffsetInstruction :=
+  (((f.chunks.drop (Nat.div a chunkSize)).flatten).drop (Nat.mod a chunkSize)).take n
+
 /-- **The check of the offsets `[a, a + n)`** of a large function, `a` a multiple of `64`, from
 the walk's state at `a`: the jumps before it `jn`, the next run `rn`, the current run's end `e`
 and block `B` (at a run's start, `rn` that run and `e = a`). -/
 noncomputable def pcRange (D : CD) (P : PowTree) (f : CompiledFunction) (a n jn rn e B : ℕ) : Bool :=
-  pcRun D P ((f.chunks.flatten.drop a).take n) a 0 0 (D.T.pcs.drop (Nat.div a 64)) jn rn e B
+  pcRun D P (codeRange f a n) a 0 0 (D.T.pcs.drop (Nat.div a 64)) jn rn e B
 
 end
 end LeanVM.Guest.B2C.Cplc

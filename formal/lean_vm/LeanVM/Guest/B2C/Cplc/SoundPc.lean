@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B2C.Cplc.Sound
+import LeanVM.Guest.CheckView
 
 /-!
 # The offsets of a function
@@ -245,11 +246,18 @@ theorem pcOk_sound (hL : D.L.ok = true) (h : pcOk D P f = true) : ∀ i < D.L.n,
   simp only [Nat.zero_add, hget] at this
   exact this
 
+/-- A range's code is the code's slice. -/
+theorem codeRange_eq (hf : f.WellChunked) (a n : ℕ) : codeRange f a n = (f.chunks.flatten.drop a).take n := by
+  rw [B2C.drop_flatten_chunked (by decide) hf a]; rfl
+
 /-- **A range's check justifies its offsets**, from a starting state at a multiple of `64` that
 holds. -/
-theorem pcRange_sound (hL : D.L.ok = true) {a n jn rn e B : ℕ} (ha : a % 64 = 0) (hs : RunAt D.L a rn e B)
-    (h : pcRange D P f a n jn rn e B = true) : ∀ i, a ≤ i → i < a + n → i < D.L.n → OffJust D P f i := by
+theorem pcRange_sound (hL : D.L.ok = true) (hf : f.WellChunked) {a n jn rn e B : ℕ} (ha : a % 64 = 0)
+    (hs : RunAt D.L a rn e B) (h : pcRange D P f a n jn rn e B = true) :
+    ∀ i, a ≤ i → i < a + n → i < D.L.n → OffJust D P f i := by
   intro i h1 h2 hi
+  unfold pcRange at h
+  rw [codeRange_eq hf] at h
   refine offJust_of_lane fun ins hins ↦ ?_
   obtain ⟨hlt, hget⟩ := List.getElem?_eq_some_iff.mp hins
   have hlen : i - a < ((f.chunks.flatten.drop a).take n).length := by
@@ -263,7 +271,7 @@ theorem pcRange_sound (hL : D.L.ok = true) {a n jn rn e B : ℕ} (ha : a % 64 = 
 
 /-- **The checks of consecutive ranges covering the layout justify every offset**: `cutsCover`
 (decided) from `a`, and each range's `pcRange`. -/
-theorem offJust_of_cuts (hL : D.L.ok = true) : ∀ (cuts : List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)) (a : ℕ),
+theorem offJust_of_cuts (hL : D.L.ok = true) (hf : f.WellChunked) : ∀ (cuts : List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)) (a : ℕ),
     cutsCover D.L a cuts = true →
     (∀ c ∈ cuts, pcRange D P f c.1 c.2.1 c.2.2.1 c.2.2.2.1 c.2.2.2.2.1 c.2.2.2.2.2 = true) →
     ∀ i, a ≤ i → i < D.L.n → OffJust D P f i
@@ -275,8 +283,8 @@ theorem offJust_of_cuts (hL : D.L.ok = true) : ∀ (cuts : List (ℕ × ℕ × �
     by_cases hi : i < a + c.2.1
     · have := hr c List.mem_cons_self
       rw [beq_t hc] at this
-      exact pcRange_sound hL (beq_t h64) (runAtB_sound hs) this i h1 hi h2
-    · exact offJust_of_cuts hL cs _ hcs (fun c' hc' ↦ hr c' (List.mem_cons_of_mem _ hc')) i (by omega) h2
+      exact pcRange_sound hL hf (beq_t h64) (runAtB_sound hs) this i h1 hi h2
+    · exact offJust_of_cuts hL hf cs _ hcs (fun c' hc' ↦ hr c' (List.mem_cons_of_mem _ hc')) i (by omega) h2
 
 end Fn
 
