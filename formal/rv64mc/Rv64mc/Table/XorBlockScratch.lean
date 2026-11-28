@@ -38,7 +38,8 @@ noncomputable def bs0 : List (BitVec 8) := List.ofFn (n := 136) fun k => m0.getB
 
 theorem pre0 : XorBlock.Pre env ws0 bs0 (entryRegs stateA blockA 0#64) m0 := by
   refine ⟨by rw [ws0, List.length_ofFn], ⟨by simp only [ws0, List.length_ofFn]; decide, fun k hk => ?_⟩,
-    ⟨.inr (by decide), by decide⟩, by rw [bs0, List.length_ofFn], ⟨by simp only [bs0, List.length_ofFn]; decide, fun k hk => ?_⟩,
+    ⟨.inr (by decide), by decide⟩, by rw [bs0, List.length_ofFn],
+    ⟨by simp only [bs0, List.length_ofFn]; decide, fun k hk => ?_⟩,
     fun b hb k hk => ?_⟩
   · show m0.getMem (stateA + _) = _
     simp only [ws0, List.getElem_ofFn]
