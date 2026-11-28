@@ -110,6 +110,7 @@ def wrap(tool: str, args: list[str]) -> None:
     with open(setup, encoding="utf-8") as file:
         config = json.load(file)
     name = config["name"] + ("" if tool == "lean" else f":{tool}")
+    setup_bytes = os.path.getsize(setup) if tool == "lean" else 0  # Lake writes the module's import closure in it
     kernel = os.environ.get("LAKE_BUILD_KERNEL")
     if tool == "lean" and kernel and config.get("options", {}).get("debug.skipKernelTC") and \
             config["name"] in Path(kernel).read_text(encoding="utf-8").split():
@@ -154,7 +155,7 @@ def wrap(tool: str, args: list[str]) -> None:
                 again = not again_alone and crashed and attempt < RETRIES
                 maxrss = usage.ru_maxrss // 1024 if MAC else usage.ru_maxrss  # KB; macOS counts bytes
                 say(f"done {code} {time.monotonic() - start:.3f} {usage.ru_utime + usage.ru_stime:.3f} {maxrss} "
-                    f"{int(again_alone or again)} {instructions}")
+                    f"{int(again_alone or again)} {instructions} {setup_bytes}")
                 if again_alone:
                     alone = True
                     continue
@@ -426,6 +427,7 @@ class Scheduler:
         self.done = 0
         self.busy = self.cpu = 0.0  # module-seconds, CPU seconds
         self.instructions = 0  # the modules', where counted
+        self.setup_bytes = 0  # the built modules' `.setup.json`s
         self.peak_committed = self.peak_anon = self.peak_used = 0
         self.stop = threading.Event()
 
@@ -488,6 +490,7 @@ class Scheduler:
             self.instructions += instructions
             if code == 0:
                 self.done += 1
+                self.setup_bytes += int(reply[7])
                 # an uncounted run (macOS, a kernel that refuses) keeps the last count
                 known = instructions / 1e9 or self.table.get(run.name, [0.0] * 5)[4]
                 self.table[run.name] = [wall, cpu, maxrss / 1024, max(run.peak, run.anon) / MB, known]
@@ -745,7 +748,8 @@ def main() -> None:
         write_table(seed, seed_rows(pkg, scheduler.table))
     peak = cgroup_file("memory.peak")
     log(f"{scheduler.done} modules in {hms(elapsed)}, {scheduler.cpu / 3600:.2f} CPU-h"
-        + (f", {scheduler.instructions / 1e9:,.0f} G instructions" if scheduler.instructions else "") + "; "
+        + (f", {scheduler.instructions / 1e9:,.0f} G instructions" if scheduler.instructions else "")
+        + f", {scheduler.setup_bytes / 1e9:.2f} GB of setup files; "
         f"{scheduler.busy / max(elapsed, 1):.1f} of {opts.jobs} running on average, the machine's CPU "
         f"{100 * (busy1 - ticks[0]) / max(all1 - ticks[1], 1):.0f}% busy; peak memory: {scheduler.peak_committed / GB:.1f} GB "
         f"committed, {scheduler.peak_anon / GB:.1f} GB anonymous in the modules, {scheduler.peak_used / GB:.1f} GB used on the machine"
