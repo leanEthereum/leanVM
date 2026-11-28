@@ -105,7 +105,7 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
 | 23 | `fac` | `c = J * (E[r1].cell * g^X)^Z` (`M[r2] = (c, J, E[r1].cell, Z)` on ids, offsets added below `2^32`), `E[r1]` live of value `Y` | the next factor `(slot value Y, slot offset X, exponent Z)` of the product before it, `J` the product so far (from the constant `cc.off`), the last `c` the product |
 | 24 | `add` | `A[r1] = (c, X)` | an `add d a b`, `c = pk3 d a b`; `A[r1]` the next `A` row |
 | 25 | `sum` | `A[r1]` live, `= pk3 d a b` (`c`), `E[r2]` live of value `a`, cell `J`, `E[r3]` live of value `b`, cell `X` | at a conditional call on `d`, once: the operands' cells for its guarantee runs |
-| 12 | `pfu` | `PF[r4]` live, of the cell `c` (as kind 7 by `lv`), with at least `Z` offsets; `hv = 1`: `Q[r4]` live with at least `Z` offsets, `c` one of its cells by the witness next (`Ex.mem`); `hv = 2`: `W[r4]` live at `c`, of word value `Y - 1` whose cell is `J` (`ptrIs`, `E[X]`), the run `(J, 1, 0, Z)` next (`pfuEx`) | a pointer fact needed (`preP` at a call, `postP` at a return) at the site, its offsets `[0, Z)` (`rngOf`) |
+| 12 | `pfu` | `PF[r4]` live, of the cell `c` (as kind 7 by `lv % 4`; `lv / 4` a loop's exit slots), with at least `Z` offsets; `hv = 1`: `Q[r4]` live with at least `Z` offsets, `c` one of its cells by the witness next (`Ex.mem`); `hv = 2`: `W[r4]` live at `c`, of word value `Y - 1` whose cell is `J` (`ptrIs`, `E[X]`), the run `(J, 1, 0, Z)` next (`pfuEx`) | a pointer fact needed (`preP` at a call, `postP` at a return) at the site, its offsets `[0, Z)` (`rngOf`) |
 | 26 | `qcov` | the run `(c, r3, J, X)` inside `Q[r1]` (bounds as kind 6), live, at least `Z` offsets | after a pointer run needed (kind 19 `lv = 2`: `prePR` at a call, `postPR` at a return), its offsets `[0, Z)` |
 | 28 | `pfd` | `PF[r4] = (c, J, X)`, `c` as kind 7 by `lv` | a callee's `postP[Z]` at the call, `J` its offsets' count; `PF[r4]` the next `PF` row, `X = defSc` |
 | 29 | `qd` | `Q[r1] = (c, r3, J, X, r4, Y)` | after a callee's `postPR[Z]` (kind 19 `lv = 3`): its row, `r4` its offsets' count; `Q[r1]` the next `Q` row, `Y = defSc` |
@@ -597,7 +597,7 @@ run `Q[r4]` live with at least `Z` offsets, or (`hv = 2`) `W[r4]` live at the ce
 cell is `J` (`E[X]` live, or `X = NONE` its base). -/
 def dPf (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
   natSeq (fld x 149 1048576) fun r4 =>
-    siteCell T p r1 r2 r3 (fld x 297 16) c &&
+    siteCell T p r1 r2 r3 (Nat.mod (fld x 297 16) 4) c &&
       cond (Nat.beq (fld x 301 16) 1)
         (Nat.blt r4 T.nQ && Nat.ble (fld x 369 1048576) (lane T.Q (6 * r4 + 4)) && live (lane T.Q (6 * r4 + 5)) p)
       (cond (Nat.beq (fld x 301 16) 2)
@@ -1379,7 +1379,9 @@ def retItem (m : ℕ) (vs : List V) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
 (kind 7, a witness after it) at the parameters (`hv = 0`) or, the end being parameter `1` and the cell not over the
 counter, at the exit slots (`hv = 1`, `exitSlot`); each run (kind 19, a run witness after it) likewise (`hv / 2`), or,
 `[counter, end)` over a base not over the counter, accumulated: its point at the counter (kind 7, a witness after it),
-the rest from the tail call. -/
+the rest from the tail call; then each own guarantee pointer fact (kind 12, at the parameters, `lv / 4 = 0`, or the exit
+slots, `lv / 4 = 1`) and pointer run (kind 19, `lv = 2`, slots by `hv / 2`, or accumulated: the pointer fact at the
+counter, kind 12). -/
 def loopRetItem (m ip : ℕ) (ei : CIdx) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
   bseq (Nat.beq k 7 && Nat.beq (fld x 169 18446744073709551616) 1 && Nat.beq (fld x 149 1048576) 1048575) fun pt =>
   match cu.pa with
@@ -1399,7 +1401,26 @@ def loopRetItem (m ip : ℕ) (ei : CIdx) (cn : Cn) (cu : Cur) (x k : ℕ) : Out 
           ((sigCellX (retSlot m []) ⟨(0, s.stride) :: s.base.bases, s.base.off⟩ (fld x 297 16) (fld x 109 1048576)
             (fld x 129 1048576) (fld x 25 18446744073709551616) (.wit (fld x 25 18446744073709551616))).map
             fun e => (cn, cu.setRa ra, e)) none)
-    | [] => none
+    | [] => match cu.pp with
+      | (s, offs) :: pp => natSeq (Nat.div (fld x 297 16) 4) fun md =>
+          cond (Nat.beq k 12 && Nat.beq (fld x 369 1048576) (rngOf offs) &&
+              (Nat.beq md 0 || (Nat.beq md 1 && CIdx.beq ei (.val 1) && noSlot0 s)))
+            ((sigCellX (cond (Nat.beq md 0) (retSlot m []) (exitSlot m ip)) s (Nat.mod (fld x 297 16) 4)
+              (fld x 109 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616) (pfuEx x .none)).map
+              fun e => (cn, cu.setPp pp, e)) none
+      | [] => match cu.qa with
+        | (s, offs) :: qa => cond (Nat.beq k 19)
+            (cond (Nat.beq (fld x 297 16) 2 && (Nat.beq (Nat.div (fld x 301 16) 2) 0 ||
+                (Nat.beq (Nat.div (fld x 301 16) 2) 1 && CIdx.beq ei (.val 1) && noSlot0R s)))
+              ((sigRun (cond (Nat.beq (Nat.div (fld x 301 16) 2) 0) (retSlot m []) (exitSlot m ip)) s x
+                (.witQ (fld x 25 18446744073709551616) s.stride (fld x 169 18446744073709551616)
+                  (fld x 233 18446744073709551616) (rngOf offs))).map fun e => (cn, cu.setQa qa, e)) none)
+            (cond (Nat.beq k 12 && Nat.beq (fld x 369 1048576) (rngOf offs) && Nat.blt (fld x 297 16) 4 &&
+                CIdx.beq s.lo (.val 0) && CIdx.beq s.hi ei && noSlot0 s.base)
+              ((sigCellX (retSlot m []) ⟨(0, s.stride) :: s.base.bases, s.base.off⟩ (fld x 297 16) (fld x 109 1048576)
+                (fld x 129 1048576) (fld x 25 18446744073709551616) (pfuEx x .none)).map
+                fun e => (cn, cu.setQa qa, e)) none)
+        | [] => none
 
 /-- **A load `load d ptr off` not a read**: `d` is no key of the reads, `i` keys of `K` below it, the others above
 (`hv = 0`); or `d` is key `i`, whose reads do not name `(ptr, off)` (`hv = 1`). -/
