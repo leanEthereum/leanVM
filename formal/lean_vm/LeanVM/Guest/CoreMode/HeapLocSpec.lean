@@ -90,6 +90,27 @@ theorem okBody_loop {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCe
   rw [(okBody_parts h).2.2.2.2.1] at ht
   cases ht
 
+/-- **The walk of a body**: the fold of its positions, a state before each (`Local.foldL_spec`), then the items at
+its end. -/
+theorem walk_spec {g : G} {ss : List Stmt} {n : ℕ} {ends : List ℕ} {st0 : WS} {p : ℕ} {st : WS}
+    (h : walk g ss n ends st0 = some (p, st)) :
+    p = Local.sizeL ss ∧ ∃ (f : ℕ → WS) (I : List ℕ) (cn : Cn), f 0 = st0 ∧
+      (∀ q s c, Local.AtL ⟨n, 1048575, 0⟩ 0 ss q s c → step g (f q) q s c = some (f (q + 1))) ∧
+      run g n none ⟨n, 1048575, 0⟩ (f p).fr [] (f p).I ⟨(f p).nW, (f p).nR, (f p).nF, (f p).nE, 0⟩ = some (I, cn) ∧
+      st = ⟨I, [], cn.nW, cn.nR, cn.nF, cn.nE⟩ := by
+  unfold walk at h
+  split at h
+  · rename_i p' st1 hf
+    split at h
+    · rename_i I cn hr
+      cases h
+      obtain ⟨hp, f, hf0, hf1, hfs⟩ := Local.foldL_spec ss hf
+      simp only at hp hf1
+      refine ⟨by omega, f, I, cn, hf0, hfs, ?_, rfl⟩
+      rw [hf1]; exact hr
+    · cases h
+  · cases h
+
 end
 
 end LeanVM.Guest.CoreMode.HLoc
