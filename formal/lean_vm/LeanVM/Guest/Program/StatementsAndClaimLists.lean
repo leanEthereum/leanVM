@@ -53,94 +53,68 @@ def statementDigest : GFn where
     B.keccakCells cells st
     return [.v st[0].v, .v st[1].v]
 
-def zeroState (chain : Word) : B Unit := B.inline "zero_state" do
+/-- A list of `n` claims split as `(g^bigs, g^groups, g^rest)`, `n = CLAIM_BIG * bigs + CLAIM_GROUP * groups + rest` with `groups < BIG_GROUPS`; `nG = g^n`. The split is advice; the range checks and the product identity leave it the only solution. -/
+guest_fn listSplit (nG : Word) : Word × Word × Word := do
+  let split ← B.stackBuf 3
+  hint_witness split "signers_split"
+  let bigs := split[0]
+  let groups := split[1]
+  let rest := split[2]
+  assert log rest < CLAIM_GROUP
+  assert log groups < BIG_GROUPS
+  assert_gpow bigs
+  -- Every exponent is small and nonnegative, so this is an identity over the integers: CLAIM_BIG * bigs + CLAIM_GROUP * groups + rest == n.
+  assert bigs ^ CLAIM_BIG * groups ^ CLAIM_GROUP * rest == nG
+  return (bigs, groups, rest)
+
+/-- The KECCAK_STATE heap words from `chain`, zeroed: the state an unpadded absorb starts from. -/
+inline_fn zeroState (chain : Word) : Unit := do
   for k in [0:KECCAK_STATE] do
     chain[GEN ^ k] := 0
 
-/-- A list of n claims as (g^bigs, g^groups, g^rest), n = CLAIM_BIG * bigs + CLAIM_GROUP * groups + rest with groups < BIG_GROUPS. The range checks and the product identity leave that split the only solution. -/
-def listSplit : GFn where
-  name := "list_split"
-  arity := 1
-  rets := 3
-  body ps := do
-    let nG := ps[0]
-    let split ← B.stackBuf 3
-    B.witness "signers_split" (.stack split)
-    let bigs := split[0]
-    let groups := split[1]
-    let rest := split[2]
-    assert log rest < CLAIM_GROUP
-    assert log groups < BIG_GROUPS
-    let _ ← B.assertGpow bigs
-    -- Every exponent is small and nonnegative, so this is an identity over the integers: CLAIM_BIG * bigs + CLAIM_GROUP * groups + rest == n.
-    assert bigs ^ CLAIM_BIG * groups ^ CLAIM_GROUP * rest == nG
-    return [.v bigs.v, .v groups.v, .v rest.v]
+/-- The last `k < CLAIM_GROUP` claims of a list, hinted at `blk`, absorbed into the Keccak state at `state` and padded: returns the list's digest. -/
+guest_fn claimListLast (k : Nat) (state blk : Word) : Word × Word := do
+  let digest ← B.stackBuf 2
+  if k = 0 then
+    keccak_cells [0] digest (state := state[0:KECCAK_STATE]) (len := 0)
+  else
+    for j in [0:k] do
+      hint_witness blk[4 * j : 4 * j + 4] "claims"
+    keccak_cells blk[0 : 4 * k] digest (state := state[0:KECCAK_STATE])
+  return (digest[0], digest[1])
 
-/-- The hash of one scheme's declared claims: 64 bytes a claim, the claimed pubkey then the message it signed. An empty list hashes the empty string, and the padding binds the length. -/
-def claimListDigest : GFn where
-  name := "claim_list_digest"
-  arity := 2
-  rets := 2
-  body ps := do
-    let entriesPtr := ps[0]
-    let nG := ps[1]
-    let digest ← B.stackBuf 2
-    let t0 ← val (nG + 1)
-    let _ ← B.ite t0
-      (do
-        B.keccak (a := .words [.zero, .zero]) (b := .words [.zero, .zero]) (len := some 0) (out := .frame digest))
-      (do
-        let t1 ← callN "list_split" [nG] 3
-        let bigs := t1[0]!
-        let groups := t1[1]!
-        let rest := t1[2]!
-        let chain ← B.heapBufDyn (← val ((bigs * groups * GEN) ^ KECCAK_STATE))
-        zeroState chain
-        B.loopRtF 0 (pure bigs) 2 (pure ([chain.v, entriesPtr.v])) fun xq caps => do
-          let chain := caps[0]
-          let entriesPtr := caps[1]
-          let st ← val (chain * xq ^ KECCAK_STATE)
-          let nxt : Shifted := ⟨st, KECCAK_STATE⟩
-          let blk ← val (entriesPtr * xq ^ (4 * CLAIM_BIG))
-          for j in [0:CLAIM_BIG] do
-            B.witness "claims" (.heap blk.v (4 * j) (4 * j + 4 - 4 * j))
-          B.keccakCells (cells := .cells (.heap blk.v 0 (4 * CLAIM_BIG))) (state := some (.heap st.v 0 KECCAK_STATE)) (final := false) (out := .heap nxt.base.v nxt.exp KECCAK_STATE)
-        let mid ← val (chain * bigs ^ KECCAK_STATE)
-        let midEntries ← val (entriesPtr * bigs ^ (4 * CLAIM_BIG))
-        B.loopRtF 0 (pure groups) 2 (pure ([mid.v, midEntries.v])) fun xq caps => do
-          let mid := caps[0]
-          let midEntries := caps[1]
-          let st ← val (mid * xq ^ KECCAK_STATE)
-          let nxt : Shifted := ⟨st, KECCAK_STATE⟩
-          let blk ← val (midEntries * xq ^ (4 * CLAIM_GROUP))
-          for j in [0:CLAIM_GROUP] do
-            B.witness "claims" (.heap blk.v (4 * j) (4 * j + 4 - 4 * j))
-          B.keccakCells (cells := .cells (.heap blk.v 0 (4 * CLAIM_GROUP))) (state := some (.heap st.v 0 KECCAK_STATE)) (final := false) (out := .heap nxt.base.v nxt.exp KECCAK_STATE)
-        let last ← val (mid * groups ^ KECCAK_STATE)
-        let t2 ← B.targets [none, none]
-        let t3 ← val (midEntries * groups ^ (4 * CLAIM_GROUP))
-        B.dispatchInto rest ((List.range CLAIM_GROUP).map (fun arm => instName "claim_list_last" [.L arm])) [last.v, t3.v] t2
-        let d0 := t2[0]
-        let d1 := t2[1]
-        digest[0] := d0
-        digest[1] := d1)
-    return [.v digest[0].v, .v digest[1].v]
-
-def claimListLast (k : Nat) : GFn where
-  name := instName "claim_list_last" [.L k]
-  arity := 2
-  rets := 2
-  body ps := do
-    let state := ps[0]
-    let blk := ps[1]
-    let digest ← B.stackBuf 2
-    if k = 0 then
-      B.keccakCells (cells := .words [.zero]) (state := some (.heap state.v 0 KECCAK_STATE)) (len := some 0) (out := .frame digest)
-    else
-      for j in [0:k] do
-        B.witness "claims" (.heap blk.v (4 * j) (4 * j + 4 - 4 * j))
-      B.keccakCells (cells := .cells (.heap blk.v 0 (4 * k))) (state := some (.heap state.v 0 KECCAK_STATE)) (out := .frame digest)
-    return [.v digest[0].v, .v digest[1].v]
+/-- The hash of one scheme's declared claims, `g^n` of them at `entriesPtr`: 64 bytes a claim, the claimed pubkey then the message it signed. An empty list hashes the empty string, and the padding binds the length. -/
+guest_fn claimListDigest (entriesPtr nG : Word) : Word × Word := do
+  let digest ← B.stackBuf 2
+  vm_if nG == 1 then
+    keccak [0, 0] [0, 0] digest (len := 0)
+  else
+    let (bigs, groups, rest) ← listSplit.call nG
+    let chain ← B.heapBufDyn (← val ((bigs * groups * GEN) ^ KECCAK_STATE))
+    zeroState chain
+    -- CLAIM_BIG claims a step, absorbed unpadded, each step's state after the one before.
+    for xq in mul_range 1 bigs carrying chain, entriesPtr do
+      let st ← val (chain * xq ^ KECCAK_STATE)
+      let blk ← val (entriesPtr * xq ^ (4 * CLAIM_BIG))
+      for j in [0:CLAIM_BIG] do
+        hint_witness blk[4 * j : 4 * j + 4] "claims"
+      keccak_cells blk[0 : 4 * CLAIM_BIG] st[KECCAK_STATE : 2 * KECCAK_STATE] (state := st[0:KECCAK_STATE]) (final := false)
+    let mid ← val (chain * bigs ^ KECCAK_STATE)
+    let midEntries ← val (entriesPtr * bigs ^ (4 * CLAIM_BIG))
+    -- Then CLAIM_GROUP claims a step.
+    for xq in mul_range 1 groups carrying mid, midEntries do
+      let st ← val (mid * xq ^ KECCAK_STATE)
+      let blk ← val (midEntries * xq ^ (4 * CLAIM_GROUP))
+      for j in [0:CLAIM_GROUP] do
+        hint_witness blk[4 * j : 4 * j + 4] "claims"
+      keccak_cells blk[0 : 4 * CLAIM_GROUP] st[KECCAK_STATE : 2 * KECCAK_STATE] (state := st[0:KECCAK_STATE]) (final := false)
+    let last ← val (mid * groups ^ KECCAK_STATE)
+    -- The rest, fewer than CLAIM_GROUP, and the padding.
+    let (d0, d1) ← vm_dispatch log rest with
+      arm < CLAIM_GROUP => claimListLast arm (last, midEntries * groups ^ (4 * CLAIM_GROUP))
+    digest[0] := d0
+    digest[1] := d1
+  return (digest[0], digest[1])
 
 /-- n of a child's claims, each read at a hinted index into THIS node's table and marked in the coverage table. The index is an offset into the scheme's region (`region`, the coverage table from the scheme's origin) and bounded by that region's size, last_g * GEN, so a child's claim can only ever land on a slot of its own scheme. The bound so written is its own range-check target, last_g. -/
 def childClaims (entriesPtr : Word) (region : Word) (marks : Word) (lastG : Word) (blk : List V) (n : Nat) : B Unit := B.inline "child_claims" do
