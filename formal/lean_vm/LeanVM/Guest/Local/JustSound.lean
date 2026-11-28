@@ -33,7 +33,7 @@ is the instruction at its offset, in a block whose range holds `cs` (`witAt_spec
 **What an atom's witnesses give** (`atomOk_holds`): `LCert.atomOk` true and its witnesses
 holding, the core atom holds under the valuation of the cells `D.cellAt`, case by case as
 `Check.atomOk_sound` (a `KECCAK` through the witness book, `Book.lean`, and `keccakOk_sound`).
-A frame address reads its self cell from the entry environment (`hself`; `selfOf_mem`).
+A frame address reads its self cell from the entry environment's trie (`hself`, from `EnvHolds`).
 -/
 
 namespace LeanVM.Guest.Local
@@ -115,10 +115,10 @@ theorem witAt_spec (hD : D.LanesSpec code) {r : AtomRec} {k cs ce : ℕ} (hce : 
     {ins : OffsetInstruction} (h : D.witAt r k cs ce = some ins) :
     ∃ w, r.wit k = w + 1 ∧ code[w]? = some ins ∧ w < ce ∧
       ∃ rr, D.lay.InRun rr w ∧ D.lay.InRange (D.lay.run rr).b cs := by
-  simp only [LCert.witAt, Bool.cond_eq_ite, Nat.beq_eq, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h
+  simp only [LCert.witAt, seqN_eq, Bool.cond_eq_ite, Nat.beq_eq, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h
   split_ifs at h with h0 h1
   obtain rfl := Option.some.inj h
-  obtain ⟨⟨hc1, hc2⟩, hw⟩ := h1
+  obtain ⟨⟨⟨-, hc1⟩, hc2⟩, hw⟩ := h1
   have hwl : r.wit k - 1 < code.length := by omega
   obtain ⟨hi, rr, hrr, -, hcs, hce'⟩ := hD.2 _ _ (List.getElem?_eq_getElem hwl)
   refine ⟨r.wit k - 1, by omega, by rw [List.getElem?_eq_getElem hwl, hi], hw, rr, hrr, ?_⟩
@@ -262,10 +262,52 @@ theorem selfOf_mem : ∀ {env : List (ℕ × Sym)} {o e : ℕ}, LCert.selfOf env
       | fpg e' => obtain rfl := Option.some.inj h'; exact List.mem_cons_self
       | _ => exact absurd h' (by simp)
 
+/-- A frame pointer through a hinted cell: `DEREF *(fp[h]) ← fp` and `DEREF *(fp[h]) = fp[x]`. -/
+theorem cellIs_bounce {pc pc' h x f : ℕ} (h1 : Guest.Holds L pc fp (.deref h 0 x .cell))
+    (h2 : Guest.Holds L pc' fp (.deref h 0 f .fp)) : CellIs L fp x (.fpg 0) := by
+  have hB := bookW_holds (L := L) (fp := fp) (ws := [witAtom pc (.deref h 0 x .cell), witAtom pc' (.deref h 0 f .fp)])
+    (by
+      intro a ha
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl
+      · exact h1
+      · exact h2)
+  have := bounceOk_sound hB (bounceOk_of (pc := pc) (pc' := pc') List.mem_cons_self
+    (List.mem_cons_of_mem _ List.mem_cons_self))
+  unfold CellIs
+  rw [this, Sym.val, gpow_zero', mul_one]
+
+/-- A bounce the check accepts gives its cell `fp`. -/
+theorem bounceAt_cellIs {D : LCert} {r : AtomRec} {cs ce : ℕ} (hW : WitsHold L fp D r cs ce) {x e : ℕ}
+    (h : D.bounceAt r cs ce x = some e) : CellIs L fp x (.fpg e) := by
+  unfold LCert.bounceAt at h
+  split at h
+  · rename_i hh x' h' f h2 h3
+    simp only [Bool.cond_eq_ite, Bool.and_eq_true, Nat.beq_eq] at h
+    split_ifs at h with hc
+    obtain rfl := Option.some.inj h
+    obtain ⟨rfl, rfl⟩ := hc
+    obtain ⟨pc, hp⟩ := hW 2 _ h2
+    obtain ⟨pc', hp'⟩ := hW 3 _ h3
+    exact cellIs_bounce hp hp'
+  · exact absurd h (by simp)
+
+/-- A frame address's base the check accepts holds its frame address. -/
+theorem selfAt_cellIs {D : LCert} {F : Exec.Facts}
+    (hself : ∀ x e, (Exec.envOf F.env).get x = some (.fpg e) → CellIs L fp x (.fpg e)) {r : AtomRec}
+    {cs ce : ℕ} (hW : WitsHold L fp D r cs ce) {x e : ℕ} (h : D.selfAt F r cs ce x = some e) :
+    CellIs L fp x (.fpg e) := by
+  unfold LCert.selfAt at h
+  split at h
+  · rename_i e' he
+    obtain rfl := Option.some.inj h
+    exact hself _ _ he
+  · exact bounceAt_cellIs hW h
+
 /-- **An atom the local check accepts holds**, under the valuation of its cells, when its
 witnesses do. -/
 theorem atomOk_holds {D : LCert} {F : Exec.Facts} (hF : F.pows.Ok)
-    (hself : ∀ x e, LCert.selfOf F.env x = some e → CellIs L fp x (.fpg e)) {r : AtomRec} {cs ce : ℕ}
+    (hself : ∀ x e, (Exec.envOf F.env).get x = some (.fpg e) → CellIs L fp x (.fpg e)) {r : AtomRec} {cs ce : ℕ}
     (hW : WitsHold L fp D r cs ce) {a : Core.Atom} (h : D.atomOk F r cs ce a = true) :
     a.Holds L.read (fun v ↦ wd L fp (D.cellAt v)) := by
   cases a with
@@ -330,7 +372,7 @@ theorem atomOk_holds {D : LCert} {F : Exec.Facts} (hF : F.pows.Ok)
       obtain ⟨⟨⟨⟨rfl, rfl⟩, hi⟩, ho⟩, -⟩ := hp
       have hk := keccakOk_of (ws := [witAtom pc (.keccak m0 m1 m2 m3 tail b8 cap out iO oO oC)])
         (pc := pc) List.mem_cons_self
-      rw [← LCert.cellsAre_eq hi, ← LCert.cellsAre_eq ho] at hk
+      rw [← keccakInsK_eq, ← LCert.cellsAre_eq hi, ← LCert.cellsAre_eq ho] at hk
       have hB := bookW_holds (L := L) (fp := fp) (ws := [witAtom pc _]) (by
         intro b hb; rw [List.mem_singleton] at hb; subst hb; exact witAtom_holds hh)
       obtain ⟨h1, oc, h2, h3⟩ := keccakOk_sound hB hk
@@ -351,7 +393,7 @@ theorem atomOk_holds {D : LCert} {F : Exec.Facts} (hF : F.pows.Ok)
         · rename_i e2 hk
           obtain ⟨pc', hh'⟩ := hW 1 _ hw1
           have hy := CellIs.of_set (pc := pc') hF hh' hk
-          have hx := hself _ _ hs
+          have hx := selfAt_cellIs hself hW hs
           obtain ⟨vX, vY, hX, hY, hZ⟩ := hh
           unfold CellIs at hx hy
           obtain rfl := Option.some.inj (hX.symm.trans hx)
@@ -401,10 +443,10 @@ theorem lane_run (hD : D.LanesSpec code) {w : ℕ} (hw : w < code.length) :
 theorem anchorJump_spec (hD : D.LanesSpec code) {x b oc od of : ℕ} (hx : x < code.length)
     (h : D.anchorJump x b = some (oc, od, of)) :
     code[x]? = some (.jump oc od of) ∧ ∃ r, D.lay.InRun r x ∧ (D.lay.run r).b = b := by
-  simp only [LCert.anchorJump, Bool.cond_eq_ite, Nat.beq_eq] at h
+  simp only [LCert.anchorJump, Bool.cond_eq_ite, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
   split_ifs at h with hb
   · obtain ⟨r, hr, hbid, -, -⟩ := lane_run hD hx
-    refine ⟨?_, r, hr, hbid ▸ hb⟩
+    refine ⟨?_, r, hr, hbid ▸ hb.2⟩
     rw [lane_code hD hx]
     split at h
     · rename_i oc' od' of' he
@@ -481,21 +523,6 @@ theorem cellIs_mulFpg {pc x y z e1 e2 : ℕ} (hh : Guest.Holds L pc fp (.mul x y
   obtain rfl := Option.some.inj (hY.symm.trans hy)
   rw [hZ, Sym.val, Sym.val, Sym.val, ← ofK_mul, mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex,
     ← pow_add]
-
-/-- A frame pointer through a hinted cell: `DEREF *(fp[h]) ← fp` and `DEREF *(fp[h]) = fp[x]`. -/
-theorem cellIs_bounce {pc pc' h x f : ℕ} (h1 : Guest.Holds L pc fp (.deref h 0 x .cell))
-    (h2 : Guest.Holds L pc' fp (.deref h 0 f .fp)) : CellIs L fp x (.fpg 0) := by
-  have hB := bookW_holds (L := L) (fp := fp) (ws := [witAtom pc (.deref h 0 x .cell), witAtom pc' (.deref h 0 f .fp)])
-    (by
-      intro a ha
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-      rcases ha with rfl | rfl
-      · exact h1
-      · exact h2)
-  have := bounceOk_sound hB (bounceOk_of (pc := pc) (pc' := pc') List.mem_cons_self
-    (List.mem_cons_of_mem _ List.mem_cons_self))
-  unfold CellIs
-  rw [this, Sym.val, gpow_zero', mul_one]
 
 /-- A word stored through a frame cell and read back at the same place: `DEREF fp[q]·g^off ← fp[s]`
 with `fp[s]` known, then `DEREF fp[q]·g^off = fp[d]`. -/

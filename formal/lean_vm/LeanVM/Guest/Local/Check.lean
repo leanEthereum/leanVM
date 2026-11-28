@@ -42,7 +42,10 @@ cell (`ctlOk`).
 
 **Kernel cost.** The state is taken apart by its recursor and rebuilt from its fields
 (`enter`, `pop`): rebuilt from projections, each field would be a chain of projections through
-every earlier state, re-evaluated at each read.
+every earlier state, re-evaluated at each read. A record and the lane a witness names are
+evaluated where they are read (`seqN`): read lazily, each use of a field would shift its chunk
+again. A large function is checked in ranges, each a declaration of its own (`codeRange`,
+`partOk`): one declaration's kernel time grows faster than its positions.
 
 **Status.** A pilot: `ctlOk` checks anchors only, not yet what a call, a branch's targets, a
 `match`'s table, a `ret` or the cut obligations need (`Check.callOk`, `preOk`, `semOk`,
@@ -119,6 +122,14 @@ theorem laneIs_insOf {x : ℕ} : ∀ {ins : OffsetInstruction}, laneIs x ins = t
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
     rw [Nat.beq_eq] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h11
     simp [insOf, h0, h1, h2, h3, h4, h5, h6, h7, h8, h11, bool_of_bit h9, bool_of_bit h10, outOf_outNat]
+
+/-- `keccakIns`, written out for the kernel (`keccakInsK_eq`). -/
+def keccakInsK (m0 m1 m2 m3 tail b8 cap : ℕ) : List ℕ :=
+  [m0, m1, m2, m3, tail, tail + 1, tail + 2, tail + 3, b8, cap, cap + 1, cap + 2, cap + 3]
+
+theorem keccakInsK_eq (m0 m1 m2 m3 tail b8 cap : ℕ) :
+    keccakInsK m0 m1 m2 m3 tail b8 cap = keccakIns m0 m1 m2 m3 tail b8 cap := by
+  simp [keccakInsK, keccakIns, keccakInOff, List.range_succ]
 
 /-- A code lane: the instruction (`insOf`, 168 bits), its run's block (16), the block's `cs`,
 `ce` (20 each). -/
@@ -243,17 +254,19 @@ noncomputable def pop (st : St) : Option (ℕ × St) :=
   St.rec (motive := fun _ ↦ Option (ℕ × St)) (fun b cs ce c ax ak ar ↦
     Nat.rec (motive := fun _ ↦ Option (ℕ × St))
       (List.rec (motive := fun _ ↦ Option (ℕ × St)) none
-        (fun x xs _ ↦ some (Nat.mod x (Nat.pow 2 ctlW), ⟨b, cs, ce, c, Nat.shiftRight x ctlW, stmtC - 1, xs⟩)) ar)
-      (fun k _ ↦ some (Nat.mod ax (Nat.pow 2 ctlW), ⟨b, cs, ce, c, Nat.shiftRight ax ctlW, k, ar⟩)) ak) st
+        (fun x xs _ ↦ seqN (Nat.mod x (Nat.pow 2 ctlW)) fun y ↦ seqN (Nat.shiftRight x ctlW) fun ax ↦
+          some (y, ⟨b, cs, ce, c, ax, stmtC - 1, xs⟩)) ar)
+      (fun k _ ↦ seqN (Nat.mod ax (Nat.pow 2 ctlW)) fun y ↦ seqN (Nat.shiftRight ax ctlW) fun ax ↦
+        some (y, ⟨b, cs, ce, c, ax, k, ar⟩)) ak) st
 
 /-- Witness `k` of an atom record: its instruction, if it is one whose block's range holds the
 block's start `cs` and that lies before the block's end `ce`. -/
 noncomputable def witAt (r : AtomRec) (k cs ce : ℕ) : Option OffsetInstruction :=
-  let w1 := r.wit k
+  seqN (r.wit k) fun w1 ↦
   bif Nat.beq w1 0 then none else
-  let w := w1 - 1
-  let x := D.lane w
-  bif Nat.ble (laneCs x) cs && Nat.blt cs (laneCe x) && Nat.blt w ce then some (insOf x) else none
+  seqN (w1 - 1) fun w ↦ seqN (D.lane w) fun x ↦
+  bif Nat.blt w D.lay.n && Nat.ble (laneCs x) cs && Nat.blt cs (laneCe x) && Nat.blt w ce then some (insOf x)
+  else none
 
 /-- `p` of the witness `k`, `false` without one. -/
 noncomputable def witIs (r : AtomRec) (k cs ce : ℕ) (p : OffsetInstruction → Bool) : Bool :=
@@ -296,6 +309,18 @@ def selfOf (env : List (ℕ × Exec.Sym)) (o : ℕ) : Option ℕ :=
       | .fpg e => some e
       | _ => none) else r) env
 
+/-- `fp[x] = fp` through a bounce, witnesses `2` and `3`: `DEREF *(fp[h]) = fp[x]` and `DEREF *(fp[h]) = fp`. -/
+noncomputable def bounceAt (r : AtomRec) (cs ce x : ℕ) : Option ℕ :=
+  match D.witAt r 2 cs ce, D.witAt r 3 cs ce with
+  | some (.deref h 0 x' .cell), some (.deref h' 0 _ .fp) => bif Nat.beq x' x && Nat.beq h' h then some 0 else none
+  | _, _ => none
+
+/-- A frame address's base `fp[x] = fp·g^e`: a self cell of the entry environment, or a bounce. -/
+noncomputable def selfAt (F : Exec.Facts) (r : AtomRec) (cs ce x : ℕ) : Option ℕ :=
+  match (Exec.envOf F.env).get x with
+  | some (.fpg e) => some e
+  | _ => D.bounceAt r cs ce x
+
 /-- **An atom from its witnesses**, in a block of range `[cs, ce)`. -/
 noncomputable def atomOk (F : Exec.Facts) (r : AtomRec) (cs ce : ℕ) : Atom → Bool
   | .const d x => D.witIs r 0 cs ce (isSet (D.cellAt d) (Check.limbNat x 0) (Check.limbNat x 1))
@@ -320,13 +345,13 @@ noncomputable def atomOk (F : Exec.Facts) (r : AtomRec) (cs ce : ℕ) : Atom →
       | _ => false
   | .keccak ins outs inOdd outOdd => D.witIs r 0 cs ce fun
       | .keccak m0 m1 m2 m3 tail b8 cap out iO oO oC =>
-        (iO == inOdd) && (oO == outOdd) && D.cellsAre ins (keccakIns m0 m1 m2 m3 tail b8 cap) &&
+        (iO == inOdd) && (oO == outOdd) && D.cellsAre ins (keccakInsK m0 m1 m2 m3 tail b8 cap) &&
           D.cellsAre outs (keccakOuts out oC.cellCount) &&
           List.rec (motive := fun _ ↦ Bool) false (fun o _ _ ↦ Nat.beq (D.cellAt o) out) outs
       | _ => false
   | .frameAddr p run => D.witIs r 0 cs ce fun
       | .mul x y z => Nat.beq z (D.cellAt p) &&
-          (match selfOf F.env x, D.witAt r 1 cs ce with
+          (match D.selfAt F r cs ce x, D.witAt r 1 cs ce with
             | some e1, some (.set o k0 k1) => Nat.beq o y && Nat.beq k1 0 &&
                 (match F.symOf k0 0 with
                   | some (.gp e2) => D.runFrom run (e1 + e2)
@@ -338,7 +363,7 @@ noncomputable def atomOk (F : Exec.Facts) (r : AtomRec) (cs ce : ℕ) : Atom →
 /-- A control statement's anchor: a `JUMP` on block `b`'s path. -/
 noncomputable def anchorJump (x b : ℕ) : Option (ℕ × ℕ × ℕ) :=
   let y := D.lane x
-  bif Nat.beq (laneBid y) b then
+  bif Nat.blt x D.lay.n && Nat.beq (laneBid y) b then
     (match insOf y with
       | .jump oc od of => some (oc, od, of)
       | _ => none)
@@ -357,6 +382,7 @@ noncomputable def ctlOk (st : St) (r : CtlRec) : Stmt → Bool
     (match D.anchorJump r.anchor st.b with
       | some (oc, _, _) => Nat.beq oc (D.cellAt c)
       | none => false)
+  | .ret _ => (D.anchorJump r.anchor st.b).isSome && Nat.beq (r.anchor + 1) st.ce
   | _ => (D.anchorJump r.anchor st.b).isSome
 
 /-- The walk's step at position `q`: the statement's record popped, its block entered, the
@@ -378,6 +404,39 @@ noncomputable def bodyOk (F : Exec.Facts) (cf : Fn) : Bool :=
   Option.rec (motive := fun _ ↦ Bool) false
     (fun r ↦ Nat.beq r.1 (sizeL cf.body) && List.rec (motive := fun _ ↦ Bool) true (fun _ _ _ ↦ false) r.2.2)
     (foldL (D.step F) cf.body c 0 ⟨0, B.cs, B.ce, c, 0, 0, D.stmtS⟩ D.ends)
+
+/-! ## Ranges
+
+A large function is checked in ranges, each its own declaration: the code from offset `a` (a leaf
+boundary) on, and the body from a top-level position `p` on. A range starts from a state read off
+the certificate: for the code, the run holding `a`; for the body, block `0` and the records and arm
+ends from `p` (`stAt`). -/
+
+/-- The code's lanes at the `k` offsets from `a` (a multiple of `codeC`), from run `r`, which holds `a`. -/
+noncomputable def codeRange (f : CompiledFunction) (a k r : ℕ) : Bool :=
+  let R := D.lay.run r
+  let B := D.lay.blk R.b
+  Nat.ble R.x a && Nat.blt a (D.lay.rEnd r) && Nat.beq (Nat.mod a codeC) 0 &&
+    List.rec (motive := fun _ ↦ Bool) false
+      (fun x ls _ ↦ seqN R.b fun b ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦ seqN (D.lay.rEnd r) fun e ↦
+        D.codeFrom ((f.code.drop a).take k) a x codeC ls b cs ce e r) (D.code.leaves.drop (Nat.div a codeC))
+
+/-- The walk's state at top-level position `p` of a body of context `c`: block `0`, the records
+from `p`. -/
+noncomputable def stAt (c : Ctx) (p : ℕ) : St :=
+  let B := D.lay.blk 0
+  seqN B.cs fun cs ↦ seqN B.ce fun ce ↦ seqN (Nat.mod p stmtC) fun j ↦
+    List.rec (motive := fun _ ↦ St) ⟨0, cs, ce, c, 0, 0, []⟩
+      (fun x xs _ ↦ Bool.rec (seqN (Nat.shiftRight x (ctlW * j)) fun ax ↦ ⟨0, cs, ce, c, ax, stmtC - j, xs⟩)
+        ⟨0, cs, ce, c, 0, 0, x :: xs⟩ (Nat.beq j 0))
+      (D.stmtS.drop (Nat.div p stmtC))
+
+/-- The body's top-level statements `ss`, from position `p` (`nb` arms before it) to `pN`, in a body
+of `n` positions. -/
+noncomputable def partOk (F : Exec.Facts) (ss : List Stmt) (n p pN nb : ℕ) : Bool :=
+  let c : Ctx := ⟨n, 0, 0⟩
+  Option.rec (motive := fun _ ↦ Bool) false (fun r ↦ Nat.beq r.1 pN)
+    (foldL (D.step F) ss c p (D.stAt c p) (D.ends.drop nb))
 
 end LCert
 
