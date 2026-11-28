@@ -181,6 +181,33 @@ Coverage bounds (kind 6): lower `lv`: 0 `Q.lo = R.lo`; 1 both constant, `R.lo �
 `F[r4] = (Q.hi - 1, R.hi)`; 4 `F[r4] = (Q.hi, R.hi + 1)`; 5 `F[r4] = (k, R.hi)`, `k` constant, `Q.hi - 1 ≤ k`,
 `Q.hi` constant.
 
+## Sub-kinds for returns, ghost reads and pointer-fact reads: meanings
+
+Each: what it means on a path, the walk conditions that pin every field, the soundness argument.
+
+* **Frame run cell at a return** (kind 7, `J = 0`, at a `ret`, `fasItem`). Defines `W[r4]`: on a path reaching the
+  return at `q`, the cell `c` is a frame run cell guaranteed at return, written for the return's guarantees (`FAW`).
+  Pinned: `fas[Z] = (kp, i)` (`nth`, bounded), `r2 = kp`, `r3 = i`, `lv = 0`, `r4 = nW`, `X = factSc q c`, `Y = 0`;
+  `r1` any live row of `kp` or `NONE` (`ptrIs`: `c` is `σ kp · g^i`). Sound: `faOk` (`preBody`) makes `fas[Z]` cell
+  `i` of a frame run defined on every path that returns; the row carries no word and is live from the return to its
+  block's end, a block with a top-level `ret`, so no join takes it as a source.
+* **A read naming a ghost** (kind 7, `J = 1`, `hv = 2`, at a `load d ptr off`, `gwOk`). Defines `E[Vl]`: `σ d` is
+  ghost `Vh`'s word. Pinned: `gw[Z] = (cc, Vh)` (`nth`, bounded), `c` is `cc` over the parameters (`cellV`),
+  `Vl = nE`, `Y = d + 1`, `X = defSc q c`; `ghostRow` checks `E[Vl] = (d, GB + Vh's base, X)` (`Vl < nE`). Sound:
+  `GwOk` (ghost `Vh`'s word is the word at `cc`) and the load (`rd (c.addr σ) = some (σ d)`), as `gwDef_ok`.
+* **A return's equation** (kind 22, `hv = 1`, after the guarantees over values, `eqItem`). No row: `retEq[k] = (a, b)`
+  holds at the slots. Pinned: `k` the equations met (`nth`, bounded; `retFin`: all met), `b` a constant, `X = b.off`,
+  `c` is `a` at `retSlot` (`sigCellX`, its factors next for a product); `r1`, `r4` any live rows of the value `J`
+  (`dRet`: cells `c` and `X`). Sound: `E[r1]` gives `σ J = a`, `E[r4]` gives `σ J = g^X = b`.
+* **A read past a pointer fact's word** (kind 30, `hv = 1`). A witness that `c` is written. The item check pins it:
+  `PF[r1]` live (the word at its cell `a` points to written cells at the offsets `[0, k)`), `W[r2]` live at `a` with
+  the word of the value `v = Y - 1`, `c = v`'s base plus `o < k` (`isBase`). Sound: memory is written once, so the word
+  at `a` is `σ v`.
+* **A return's guarantees over values** (`Cur.pb`, `rb` at a return: `postN`, `postRN` in order, at `nvSlot`):
+  items and witnesses as a return's `post`, `postR`, at the slots the values `nv` (`nth`, bounded).
+* **Continuations in each branch** (`H.dups`): the walk is over `bodyC H.dups f.body`; `walk σ (bodyC ds b) = walk σ b`
+  (`walk_bodyC`).
+
 ## The walk
 
 `Local.foldL (step g)` from the root context `⟨exit, NONE, 0⟩`, over the body with the continuations of the `ite`s
