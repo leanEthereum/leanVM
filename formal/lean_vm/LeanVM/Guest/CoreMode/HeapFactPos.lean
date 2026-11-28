@@ -30,6 +30,8 @@ what a path has written before each position it runs. Here:
 * Branches: `HFact.cond_zero`, `cond_nonzero`, `cond_arm` (a branch's condition on its positions, `runs_zero`,
   `runs_sel`), `eq_of_zero` (`zeroEq`'s equation); joins: `HFact.holds_join_ite`, `holds_join_match` (a fact each
   falling arm establishes by its end holds after the branch), `holds_arm_end` (an arm's top-level fact at its end).
+* At a `ret` (`retC1_ok`'s parts): `HFact.post_at_ret`, `postR_at_ret`, `postP_at_ret` (an own guarantee's instance
+  written at the `ret`'s position is written by the path's events), `retEq_of_eq`, `retV_of_sv`, `retM_of_env`.
 * The facts a statement establishes (`HeapCStmt.lean`'s steps, restated): an atom's writes (`HFact.w_after_load`),
   a call's guarantees at its words (`wAt_call`, `HFact.w_after_post`, `HFact.run_after_postR`), each at `q + 1`.
 -/
@@ -611,6 +613,50 @@ theorem HFact.run_after_postR {c : Ctx} {q : ℕ} {f : String} {args rets : List
     (hms : MsOk (vw σ) ms (slotW ((args ++ rets).map σ))) {r : CRun} (hrr : r ∈ (sigOf f).postR) {R : PRun}
     (hi : instR ms r = some R) : (HFact.run R).Holds rd (WAt sigOf H rd σ ws0 p ss (q + 1)) σ :=
   HFact.run_of_inst hms hi fun _ hx ↦ wAt_call hat hr hs (.inl (.inr ⟨r, hrr, hx⟩))
+
+
+/-! ## The own guarantees at a `ret` -/
+
+/-- **An own `post` cell at a `ret`**: its instance at the slot monomials `ms` (the parameters' and the returned
+words') written at the `ret`'s position gives it written by the path's events (`PostOkC`'s cells). -/
+theorem HFact.post_at_ret {es : List Ev} {vs : List V} (hw : walk σ ss = .ret es vs) {q : ℕ} {ms : List CCell}
+    {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {c c' : CCell} (hi : instC ms c = some c')
+    (hf : (HFact.w c').Holds rd (WAt sigOf H rd σ ws0 p ss q) σ) : WrittenC sigOf H rd σ ws0 es (c.addrW (slotW ws)) :=
+  wAt_ret hw q (HFact.inst_of_w hms hi hf)
+
+/-- **An own `postR` run at a `ret`**, as `post_at_ret`. -/
+theorem HFact.postR_at_ret {es : List Ev} {vs : List V} (hw : walk σ ss = .ret es vs) {q : ℕ} {ms : List CCell}
+    {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {r : CRun} {R : PRun} (hi : instR ms r = some R)
+    (hf : (HFact.run R).Holds rd (WAt sigOf H rd σ ws0 p ss q) σ) : r.F (WrittenC sigOf H rd σ ws0 es) (slotW ws) :=
+  fun x hx ↦ wAt_ret hw q (HFact.inst_of_run hms hi hf x hx)
+
+/-- **An own `postP` pointer fact at a `ret`**, as `post_at_ret`. -/
+theorem HFact.postP_at_ret {es : List Ev} {vs : List V} (hw : walk σ ss = .ret es vs) {q : ℕ} {ms : List CCell}
+    {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {c c' : CCell} (hi : instC ms c = some c') {offs : List ℕ}
+    (hf : (HFact.ptr c' offs).Holds rd (WAt sigOf H rd σ ws0 p ss q) σ) :
+    ∀ x, PtrSet rd (c.addrW (slotW ws)) offs x → WrittenC sigOf H rd σ ws0 es x := fun x hx ↦ by
+  have hc : c'.addr σ = c.addrW (slotW ws) := by rw [addr_eq, CCell.addrW, instC_ok hms hi, CCell.addrW]
+  exact wAt_ret hw q (hf x (hc ▸ hx))
+
+/-- **An own equation at return** (`RetEqOk`'s): its instance an equation that holds. -/
+theorem HFact.retEq_of_eq {W : K → Prop} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws))
+    {a b a' b' : CCell} (ha : instC ms a = some a') (hb : instC ms b = some b') (h : (HFact.eq a' b').Holds rd W σ) :
+    a.valW (slotW ws) = b.valW (slotW ws) := by
+  rw [← instC_ok hms ha, ← instC_ok hms hb]; exact h
+
+/-- **An own word at return** (`RetVOk`'s): its instance a stored word. -/
+theorem HFact.retV_of_sv {W : K → Prop} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws))
+    {c m c' m' : CCell} (hc : instC ms c = some c') (hm : instC ms m = some m') (h : (HFact.sv c' m').Holds rd W σ) :
+    rd (c.addrW (slotW ws)) = some (m.valW (slotW ws)) := by
+  have h' : rd (c'.addr σ) = some (m'.valW (vw σ)) := h
+  rwa [addr_eq, CCell.addrW, instC_ok hms hc, instC_ok hms hm, ← CCell.addrW] at h'
+
+/-- **An own returned word's monomial** (`RetMOk`'s): the returned value's environment row, its monomial the
+instance at the parameters' monomials `ms`. -/
+theorem HFact.retM_of_env {W : K → Prop} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {k : ℕ}
+    {m c c' : CCell} (h : (HFact.env k m).Holds rd W σ) (hc : instC ms c = some c')
+    (he : m.valW (vw σ) = c'.valW (vw σ)) : σ (V.n k) = c.valW (slotW ws) := by
+  rw [← instC_ok hms hc, ← he]; exact HFact.env_valW h
 
 end
 
