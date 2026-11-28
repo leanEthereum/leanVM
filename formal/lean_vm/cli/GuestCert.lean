@@ -1390,8 +1390,31 @@ def soundOf (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (cf_nar
         let powSet (w : ℕ) : Option ℕ := match code[w]! with
           | .mul _ y z => if z == cp then (byW.getD y #[]).find? fun s => dom s && (match code[s]! with | .set _ _ 0 => true | _ => false) else none
           | _ => none
-        (pick (wc cp) fun w => (powSet w).isSome).bind fun w => (powSet w).map fun s => [w, s]
+        -- the frame address's base `fp[x] = fp` through a bounce, when the entry has no such cell:
+        -- `DEREF *(fp[h]) = fp[x]` and `DEREF *(fp[h]) = fp`
+        let bounce (x : ℕ) : List ℕ :=
+          let isLoad (d : ℕ) : Bool := match code[d]! with
+            | .deref _ 0 x' .cell => x' == x
+            | _ => false
+          match (wc x).toList.find? fun d => dom d && isLoad d with
+          | some d => match code[d]! with
+            | .deref h 0 _ .cell =>
+              let isFp (e : ℕ) : Bool := match code[e]! with
+                | .deref h' 0 _ .fp => h' == h
+                | _ => false
+              match (List.range n).find? fun e => dom e && isFp e with
+              | some e => [d, e]
+              | none => []
+            | _ => []
+          | none => []
+        (pick (wc cp) fun w => (powSet w).isSome).bind fun w => (powSet w).map fun s =>
+          [w, s] ++ match code[w]! with
+            | .mul x _ _ => bounce x
+            | _ => []
       | .hint _ => some []
+    if let (.frameAddr _ _, some [w, _]) := (a, wits) then
+      if let .mul x _ _ := code[w]! then
+        undef := undef.push s!"frameAddr base {x} at {w}: writers {(wc x).toList.map fun d => (d, LayoutGen.opIdx code[d]!)}"
     let ws ← match wits with
       | some ws => pure ws
       | none =>
@@ -1492,6 +1515,42 @@ def lcertText (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : 
   let chunkT (x : ℕ) : String := if x == 0 then "0" else s!"nat_hex% \"{hexOf x}\""
   return s!"⟨{layText},\n  {ct},\n  {hc},\n  {vt},\n  {hv},\n  data% {ends},\n  " ++
     s!"[{",\n  ".intercalate (chunks.map chunkT)}]⟩"
+
+/-- The largest code range of a function's local check, a multiple of `Local.codeC`. -/
+def localCode : ℕ := 16384
+
+/-- The positions a body range of a function's local check aims at (a top-level statement is not cut). -/
+def localBody : ℕ := 8000
+
+/-- A large function's ranges: the code's (`Local.LCert.codeRange`: start, count, run) and the body's
+top-level statements' (`Local.LCert.partOk`: first, count, position, end position, arms before), each
+at most `codeMax` offsets or about `bodyMax` positions, and its body's positions; none for a small
+function. -/
+def localParts (cf : Core.Fn) (st : WS) (L : Lay) (codeMax bodyMax : ℕ) :
+    Option (ℕ × List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ × ℕ × ℕ)) := Id.run do
+  let n := L.n
+  let sizes := cf.body.map Local.size
+  let total := sizes.foldl (· + ·) 0
+  if n ≤ codeMax && total ≤ bodyMax then return none
+  let arms (p : ℕ) : ℕ := (st.blocks.toList.drop 1).countP (·.sa < p)
+  let runAt (a : ℕ) : ℕ := ((L.runs.toList.zipIdx.filter fun (r, _) => r.1 ≤ a).getLast?.map (·.2)).getD 0
+  let codes := (List.range ((n + codeMax - 1) / codeMax)).map fun k => (k * codeMax, codeMax, runAt (k * codeMax))
+  let mut parts : Array (ℕ × ℕ × ℕ × ℕ × ℕ) := #[]
+  let mut a := 0
+  let mut p := 0
+  let mut k := 0
+  let mut q := 0
+  for sz in sizes do
+    if k > 0 && q + sz > bodyMax && 4 * q ≥ bodyMax then
+      parts := parts.push (a, k, p, p + q, arms p)
+      a := a + k
+      p := p + q
+      k := 0
+      q := 0
+    k := k + 1
+    q := q + sz
+  parts := parts.push (a, k, p, p + q, arms p)
+  return some (total, codes, parts.toList)
 
 end GuestCert.LayoutGen
 
@@ -5423,6 +5482,8 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   -- each function's completeness certificate: its tables and `Cplc.CD`
   let mut cplcs : Array (String × String × String) := #[]
   let mut cplcCuts : Array (List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)) := #[]
+  -- each function's local soundness certificate (`Local.LCert`) and, if large, its ranges
+  let mut locals : Array (String × Option (ℕ × List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ × ℕ × ℕ))) := #[]
   -- each function's certificate and data, which depend on no other function's, in a task of its own
   let job (cf : Core.Fn) (i : ℕ) : Except String _ := do
     -- the smaller windows, or the larger ones where the sharing check cannot cut the smaller, and
@@ -5480,6 +5541,10 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       unless o.fails.isEmpty do throw s!"{cf.name}: {o.fails.size} offsets unjustified: {o.fails.toList.take 4}"
       cplcs := cplcs.push (o.defs, o.tables, o.cd)
       cplcCuts := cplcCuts.push o.cuts
+      let t ← LayoutGen.soundOf fns[i + 1]! locs lay ws cf.params.length
+      unless t.misses.isEmpty do throw s!"{cf.name}: no witness for {t.misses.toList.take 4}"
+      locals := locals.push (← LayoutGen.lcertText fns[i + 1]! locs lay ws t "layout",
+        LayoutGen.localParts cf ws lay LayoutGen.localCode LayoutGen.localBody)
     if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, cf.name, starts.size)
     for (w, gs, cs) in sp do
       splits := splits.insert (i + 1, w) gs
@@ -5650,6 +5715,44 @@ noncomputable def certs : List Check.Cert :=
           (packPath dir s!"CplcOk{i + 1}", okHeader s!"CplcOk{i + 1}" s!"The kernel's completeness check of `{fns[j]!.name}`'s offsets from {a}." [j] ++
             okNs j (s!"/-- `{fns[j]!.name}`: its offsets from {a} pass. -/\ntheorem cplc_ok_{k} :\n    " ++
               s!"B2C.Cplc.pcRange cplc Data.powTree code {a} {m} {jn} {rn} {e} {B} = true := by decide +kernel\n\n"))).flatten
+  -- the local soundness certificates, by hash pack: the data (`Local`), the kernel's checks (`LocalOk`, a large
+  -- function's ranges in modules of their own, `LocalOk{i}`)
+  let localFiles := ((List.range packCount).filterMap fun k =>
+    let js := ((List.range (n + 1)).drop 1).filter fun j => packOf packCount (keys.getD j "") == k
+    if js.isEmpty || kOnly then none else
+    let dir := s!"P{k}"
+    let small (j : ℕ) : Bool := (locals[j - 1]!).2.isNone
+    let okHeader (m what : String) (js' : List ℕ) : String := packHeader dir m what ++
+      s!"public import {packMod dir "Local"}\n" ++
+      String.join ((js'.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
+      String.join ((js'.map fun j => infos[j]!.coreMod).eraseDups.map fun m => s!"public import {m}\n") ++
+      "public import LeanVM.Guest.Data.Pows\npublic import LeanVM.Guest.CheckView\n\n" ++ asyncOff
+    let thm (j : ℕ) (name what stmt : String) : String :=
+      s!"/-- `{fns[j]!.name}`: {what}. -/\ntheorem {name} :\n    {stmt} = true := by decide +kernel\n\n"
+    -- a large function's checks: its code by ranges with its cells, then each body range
+    let big := (js.filter (!small ·)).flatMap fun j =>
+      match (locals[j - 1]!).2 with
+      | some (nb, codes, parts) =>
+        let codeT := thm j "local_cells_ok" "its cells and its code's length pass"
+            "(lcert.cellsOk cert && Nat.beq code.code.length lcert.lay.n)" ++
+          String.join (codes.zipIdx.map fun ((a, m, r), i) =>
+            thm j s!"local_code_ok_{i}" s!"its code from offset {a} passes" s!"lcert.codeRange code {a} {m} {r}")
+        (j, codeT) :: parts.zipIdx.map fun ((a, m, p, pN, arms), i) =>
+          (j, thm j s!"local_body_ok_{i}" s!"its body from position {p} passes"
+            s!"lcert.partOk (cert.withPows Data.powTree).facts ((core.body.drop {a}).take {m}) {nb} {p} {pN} {arms}")
+      | none => []
+    some <| [(packPath dir "Local", packHeader dir "Local" s!"The local soundness certificates of compiled functions {lnames js} (`Local.LCert`)." ++
+        s!"public import {packMod dir "Layout"}\npublic import LeanVM.Guest.Local.Check\nmeta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.Guest.DataLit\n\n" ++
+        dataOptions ++
+        String.join (js.map fun j =>
+          okNs j (s!"/-- `{fns[j]!.name}`: its local soundness certificate. -/\nnoncomputable def lcert : Local.LCert :=\n  " ++
+            (locals[j - 1]!).1 ++ "\n\n"))),
+      (packPath dir "LocalOk", okHeader "LocalOk" s!"The kernel's local soundness checks of compiled functions {lnames js}." (js.filter small) ++
+        String.join ((js.filter small).map fun j => okNs j
+          (thm j "local_ok" "its local soundness check passes" "Local.LocalOk lcert code core (cert.withPows Data.powTree)")))] ++
+      (big.zipIdx.map fun ((j, t), i) =>
+        (packPath dir s!"LocalOk{i + 1}", okHeader s!"LocalOk{i + 1}" s!"A range of the kernel's local soundness check of `{fns[j]!.name}`." [j] ++
+          okNs j t))).flatten
   let nPow := (powTop (T.pows.toArray.qsort (·.1 < ·.1)) powCut 0).2.length
   let checked := checkedFiles infos packs (oblFnsOf semMap P) wins (T.pows.toArray.qsort (·.1 < ·.1)) nPow splits
     (fun j => !kOnly && !special j)
@@ -5668,7 +5771,7 @@ noncomputable def certs : List Check.Cert :=
       (fun j => infos[j]!.key) ++
     CplK.cplFiles (cplFns.toList.filter (special ·.j)) cplSplits P.length cplGlue (fun j => infos[j]!.key) ++
     [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key) ++ packed ++ layFiles ++
-    cplcFiles
+    cplcFiles ++ localFiles
 
 /-- `text` with the linters off after its imports, unless it turns them off itself: they find nothing
 in a generated module, and each runs in the interpreter on every declaration. -/
@@ -5779,6 +5882,7 @@ def main (args : List String) : IO UInt32 := do
     let only := (args[1]?).map String.toNat!
     let mut tot := (0, 0, 0, 0, 0)
     let mut tot2 := 0
+    let mut wst : Std.HashMap (ℕ × ℕ × ℕ) ℕ := {}
     for (cf, i) in P.zipIdx do
       if only.isSome && only != some (i + 1) then continue
       let r := match certOf false T fns index semMap (i + 1) cf with
@@ -5794,9 +5898,24 @@ def main (args : List String) : IO UInt32 := do
           tot := (tot.1 + 1, tot.2.1, tot.2.2.1 + t.atoms.size, tot.2.2.2.1 + t.ctls.size,
             tot.2.2.2.2 + t.misses.size)
           tot2 := tot2 + t.undef.size
+          -- the anchor cells' writers: (control kind, cell, writer's opcode or 6 for none)
+          let code := fns[i + 1]!.code.toArray
+          for (_, r) in t.ctls do
+            if r % 16 == 8 then
+              let b := (r >>> 4) % (1 <<< 16)
+              let x := (r >>> 20) % (1 <<< 20)
+              let ce := (L.blocks.getD b default).2.2.2.1
+              if x + 1 != ce then IO.println s!"RETMID {i + 1} {cf.name}: ret at {x}, block {b} ends at {ce}"
+            for k in [0:3] do
+              let d := (r >>> (148 + 20 * k)) % (1 <<< 20)
+              let op := if d == 0 then 6 else LayoutGen.opIdx code[d - 1]!
+              let key := (r % 16, k, op)
+              wst := wst.insert key (wst.getD key 0 + 1)
           for u in t.undef do IO.println s!"UNDEF {u}"
           if only.isSome || !t.misses.isEmpty then
             IO.println s!"{i + 1} {cf.name}: {L.blocks.size} blocks, {t.atoms.size} atoms, {t.ctls.size} controls, {t.misses.size} misses {t.misses.toList.take 6}"
+    for ((kd, k, op), c) in wst.toList.mergeSort (fun a b => a.1.1 * 100 + a.1.2.1 * 10 + a.1.2.2 ≤ b.1.1 * 100 + b.1.2.1 * 10 + b.1.2.2) do
+      IO.println s!"WRITER kind {kd} {["od", "of", "oc"][k]!} op {op}: {c}"
     IO.println s!"{tot.1} functions, {tot.2.2.1} atoms, {tot.2.2.2.1} controls, {tot.2.2.2.2} misses, {tot2} undefined anchor cells"
     return 0
   if args.head? == some "--windows" then
