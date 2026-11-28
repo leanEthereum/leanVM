@@ -19,7 +19,7 @@ Everything else exists once, leaves first:
 
 | crate | role |
 | ----- | ---- |
-| `verifier` | the native verifier, the fields, `Proof` and its byte encoding |
+| `verifier` | the native verifier, the fields, `Proof` and its byte encoding; its test `whir_table` derives the WHIR query table |
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `fiat_shamir_prover` | the prover's transcript, for both trees |
 | `isa` | the instruction set, `Program`, the `Prover` trait |
@@ -44,7 +44,7 @@ Rules:
 - `aggregation` derives the guest's constants and a child's witness from the stable tree (`lean_vm_core::leaf`, whose term order the guest's arrays follow).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
 - A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
-- `formal/`'s Rust helpers build against stable, except `whir-fold-table` (only experimental's `pcs` keeps the WHIR security search).
+- `formal/`'s Rust helpers build against stable.
 - `keccak256` is `no_std` without its `std` feature, and so are `lean_xmss` and `lean_sphincs` without their default `std` feature: their `verify` links into a bare-metal program with no allocator (`rust.yml`'s clippy job). Gate on `std` only what holds or builds a `Vec`, a `Mutex` or an `Arc`, or asks the OS for the CPU's features (`keccak256`'s backends, with `lean_xmss`'s `std`).
 
 ## What must change together

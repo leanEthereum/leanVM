@@ -16,7 +16,7 @@ public import Statement.Verifier.Lib
 # The deployed parameters' check
 
 The levels of a shape are the fold certificate's (`AffineCombiner.foldTable`: `(κ, R, k, Aend,
-rounds)` per level, exported from the Rust's `derive_config_with_log_inv_rate`). `shapeOK μ R`
+rounds)` per level, exported from the Rust's `search::levels`). `shapeOK μ R`
 checks, in natural numbers, everything the round-by-round analysis takes of them besides the
 fold rounds' own check (`AffineCombiner.levelOK`, which it includes):
 

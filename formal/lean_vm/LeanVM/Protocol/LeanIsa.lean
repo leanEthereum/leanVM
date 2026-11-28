@@ -622,7 +622,7 @@ def Sizes.Admissible (prog : LeanIsaProgram) (s : Sizes) : Prop :=
 instance (prog : LeanIsaProgram) (s : Sizes) : Decidable (s.Admissible prog) :=
   inferInstanceAs (Decidable (_ ∧ _))
 
-/-- The WHIR rate check (`pcs/src/whir_config.rs`): the inverse rate's logarithm is in
+/-- The WHIR rate check (`crates/verifier/src/lib.rs`, `PcsInverseRate`): the inverse rate's logarithm is in
 `[1, 4]`. A parameter of the commitment, read off the same announcement. -/
 def validRate (ρ : ℕ) : Prop := 1 ≤ ρ ∧ ρ ≤ 4
 

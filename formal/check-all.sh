@@ -248,9 +248,8 @@ leanvm() {
   executables
   step "leanvm: the verifier fixtures, the Rust prover's proofs (export-verifier-fixtures-rust.sh)"
   lean_vm/scripts/export-verifier-fixtures-rust.sh lean_vm/tests/fixtures/verifier
-  bg "leanvm: the fold rounds' table is the prover's (whir-fold-table)" \
-    cargo run --release --manifest-path lean_vm/scripts/whir-fold-table/Cargo.toml -- \
-    lean_vm/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable.lean --check
+  bg "leanvm: the WHIR tables and the fold rounds' certificate are the search's (verifier's whir_table)" \
+    cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
   # verification only; key generation and signing are run by hand (`scheme-vectors --xmss-sign`,
   # lean_sphincs' `lake exe signature-kat`)

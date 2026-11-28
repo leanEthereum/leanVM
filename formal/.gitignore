@@ -20,7 +20,6 @@ __pycache__/
 
 # Agents
 .claude/
-/lean_vm/scripts/whir-fold-table/target/
 
 # What `lean_vm/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
 /Statement/Data/

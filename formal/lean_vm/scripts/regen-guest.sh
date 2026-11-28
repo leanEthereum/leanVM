@@ -16,7 +16,7 @@
 # The `changes` step (`scripts/guest-changes`) lists the functions whose bodies changed, were added or
 # were removed since the last export, with the hand-written modules that read them: the proofs to
 # adapt. Not regenerated here: the verifier fixtures (`scripts/export-verifier-fixtures-rust.sh`,
-# before the differential tests) and the fold rounds' table (`scripts/whir-fold-table`, after a change to
+# before the differential tests) and the fold rounds' table (`crates/verifier/tests/whir_table`, after a change to
 # WHIR's folding).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

@@ -199,7 +199,7 @@ fn fused_encode_matches_replicate_then_transform() {
 
 /// Every lane of the codeword must be exactly the single-lane RS codeword of
 /// that lane's contiguous message block, which is what makes a commitment over
-/// `n_lanes` lanes equal to the `2^log_batch_size`-lane one with a zero tail.
+/// `n_lanes` lanes equal to the `2^INITIAL_FOLDING_FACTOR`-lane one with a zero tail.
 /// The shapes cover the transposing fused first pass, its fallback, and lane
 /// counts that are not powers of two (the padding-free commit's whole point).
 #[test]

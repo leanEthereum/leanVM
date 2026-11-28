@@ -22,7 +22,7 @@ encoding `enc κ R` of a message on `κ` variables (`κ` the variables left afte
 folds), on the domain `D_{κ,R}` of `n = 2^(κ+R)` points (`domain κ R`). All its rounds, and
 the list it starts on, are analysed at the level's final degree `d = 2^κ − 1 + ℓ`, at the
 thresholds `A_j = A − (ℓ − j)`, `0 ≤ j ≤ ℓ`, `A` the threshold of the last round (the Rust's
-`agreement`, `crates/pcs/src/whir_config.rs`).
+`agreement`, `crates/verifier/tests/whir_table/search.rs`).
 
 * `LevelCode`: `κ`, `R`, `ℓ`, `A`, with `κ + R ≤ 64`; `dom`, `n`, `deg`, `thr j`.
 * Lane oracles are indexed by integers, `O : ℕ → Fin n → E` (lane `j` of column `v`), read on `m`
