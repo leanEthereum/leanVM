@@ -671,3 +671,143 @@ end IW
 
 end
 end LeanVM.Compiler.Complete
+
+namespace LeanVM.Compiler.Complete
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Prover.Exec
+
+@[expose] public section
+
+namespace IW
+
+variable {X : IW}
+
+theorem doneEv_cur {l : List Ev} {st st' : MSt} (h : st'.cur = st.cur) : doneEv l st' = doneEv l st := by
+  unfold doneEv; rw [h]
+
+theorem mem_dropLast_append {α : Type} {x : α} {l r : List α} {y : α} (h : x ∈ l) :
+    x ∈ (l ++ y :: r).dropLast := by
+  rw [List.dropLast_append_of_ne_nil (by simp)]
+  exact List.mem_append_left _ h
+
+/-- The step of an atom event of the path, at its index in the run's steps. -/
+theorem Ok.step_at (hX : X.Ok) {evs : List Ev} {e : Ev} (he : e.call? = none) (hp : evs ++ [e] <+: X.es) :
+    ∃ i, (X.T.steps X.W.core [])[i]? = some ⟨X.id, X.σ, X.tf.core.params, evs, e⟩ ∧
+      (X.T.steps X.W.core []).take i = X.pre ++ X.stepsOf evs := by
+  obtain ⟨post, hpost⟩ := hX.place
+  obtain ⟨rest, hrest⟩ := hp
+  have hs : X.stepsOf X.es = X.stepsOf evs ++ (⟨X.id, X.σ, X.tf.core.params, evs, e⟩ : Step) ::
+      weave X.id X.σ X.tf.core.params rest (evs ++ [e]) (X.kss.drop (calls evs).length) := by
+    rw [← hrest, stepsOf, stepsOf, List.append_assoc, weave_append]
+    simp [weave, he]
+  have hT : X.T.steps X.W.core [] = (X.pre ++ X.stepsOf evs) ++
+      ((⟨X.id, X.σ, X.tf.core.params, evs, e⟩ : Step) ::
+        (weave X.id X.σ X.tf.core.params rest (evs ++ [e]) (X.kss.drop (calls evs).length) ++ post)) := by
+    rw [hpost, hs]; simp [List.append_assoc]
+  refine ⟨(X.pre ++ X.stepsOf evs).length, ?_, ?_⟩
+  · rw [hT, List.getElem?_append_right (le_refl _), Nat.sub_self]; rfl
+  · rw [hT, List.take_left']; rfl
+
+/-- **The heap bits of the first core hint firing are on the track**, by (a): the steps before it
+are all done. -/
+theorem Ok.fire_bits (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 : MSt} {a : Track}
+    (hI : X.WInv en nb nxt st a) {as : List Atom} {fl : Bool} (hp : Pass X.cx st st1 as fl)
+    (hpfx : en ++ as.map Ev.atom <+: X.es) :
+    ∀ ptr nbits, bitsFired X.cx (as.flatMap qOf) ptr nbits = true → st1.cq.length ≤ st1.bq.length →
+      ∀ b, X.M (X.fp + ptr) = ofK (g ^ b) → b < maxCells → ∀ j < nbits, a.W (b + j) := by
+  intro ptr nbits hfd hcq b hb hbl j hj
+  have hne : 0 < (as.flatMap qOf).length := by
+    cases h : as.flatMap qOf with
+    | nil => rw [h] at hfd; simp [bitsFired] at hfd
+    | cons _ _ => simp
+  obtain ⟨pre, ch, post, ha, hpre, hch, hbuf⟩ := split_q as 0 hne
+  simp only [List.take_zero] at hpre
+  -- the head is the `log2Ceil`
+  obtain ⟨p, len, fl', dst, rfl, hcp⟩ : ∃ p len fl' dst, ch = .log2Ceil (.heap p 0 len) nbits fl' dst ∧
+      isCell X.cx p ptr = true := by
+    cases h : as.flatMap qOf with
+    | nil => simp [h] at hne
+    | cons c cs =>
+        rw [h] at hfd hch
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at hch
+        subst hch
+        cases c with
+        | log2Ceil bits nb fl'' dst' =>
+            cases bits with
+            | heap p off len' =>
+                simp only [bitsFired, Bool.and_eq_true, beq_iff_eq] at hfd
+                obtain ⟨⟨rfl, rfl⟩, hc⟩ := hfd
+                exact ⟨p, len', fl'', dst', rfl, hc⟩
+            | stack => simp [bitsFired] at hfd
+        | _ => simp [bitsFired] at hfd
+  -- the atoms before it pass with no core hint
+  set stp : MSt := { st with cur := none, hq := st.hq ++ pre.flatMap qOf, cq := st.cq ++ pre.flatMap cOf }
+  have hpass : Pass X.cx st stp pre true := by
+    refine ⟨rfl, fun x hx => hp.done x ?_⟩
+    simp only [↓reduceIte] at hx
+    rw [ha]
+    cases fl
+    · simp only [Bool.false_eq_true, ↓reduceIte, ← List.append_assoc]
+      exact mem_dropLast_append hx
+    · simp only [↓reduceIte, ← List.append_assoc]
+      exact List.mem_append_left _ hx
+  have hpfx' : en ++ pre.map Ev.atom <+: X.es :=
+    List.IsPrefix.trans ⟨(Atom.hint (.log2Ceil (.heap p 0 len) nbits fl' dst) :: post).map Ev.atom,
+      by simp [ha]⟩ hpfx
+  have hW := hX.winv_pass hI hpass hpre hpfx'
+  have hp' : (en ++ pre.map Ev.atom) ++ [Ev.atom (.hint (.log2Ceil (.heap p 0 len) nbits fl' dst))] <+: X.es :=
+    List.IsPrefix.trans ⟨post.map Ev.atom, by simp [ha]⟩ hpfx
+  obtain ⟨i, hi, htake⟩ := hX.step_at rfl hp'
+  have hmod0 := (hX.moded i _ hi).bits p 0 len nbits fl' dst rfl j hj
+  rw [htake] at hmod0
+  have hmod : Written (X.pre ++ X.stepsOf (en ++ pre.map Ev.atom)) (Memory.cellAt X.σ p (0 + j)) := hmod0
+  -- every `HeapBuf` before it fired
+  have hkeep : (X.stepsOf (en ++ pre.map Ev.atom)).filter (X.keep nb) = X.stepsOf (en ++ pre.map Ev.atom) := by
+    apply List.filter_eq_self.mpr
+    intro s hs
+    by_cases hid : s.id = X.id
+    · obtain ⟨-, -, hpre2⟩ := hX.own_step hs hid
+      simp only [keep, hid, beq_self_eq_true, Bool.not_true, Bool.false_or]
+      split
+      · next h e =>
+          cases hb2 : isHeapBufB h
+          · simp
+          · simp only [Bool.not_true, Bool.false_or, decide_eq_true_eq]
+            have h1 : (bufHints s.pre).length < (bufHints (en ++ pre.map Ev.atom)).length := by
+              obtain ⟨t, ht⟩ := hpre2
+              rw [← ht, e]
+              simp [bufHints, List.filterMap_append, hb2]
+            have h2 := hI.bufs
+            have h3 : (bufHints (en ++ pre.map Ev.atom)).length ≤ (bufHints (en ++ as.map Ev.atom)).length := by
+              rw [ha]; simp [bufHints, List.filterMap_append]
+            rw [hp.cq, hp.bq] at hcq
+            have h4 : (bufHints (en ++ as.map Ev.atom)).length = (bufHints en).length + (as.flatMap cOf).length := by
+              rw [bufHints, List.filterMap_append, ← bufHints, ← bufHints, bufHints_atoms, List.length_append]
+            simp only [List.length_append] at hcq
+            omega
+      · rfl
+    · simp [keep, hid]
+  -- the address of bit `j`
+  have he : Ev.atom (.hint (.log2Ceil (.heap p 0 len) nbits fl' dst)) ∈ X.es := hp'.subset (by simp)
+  have hpr : p ∈ X.reads := hint_uses_reads hX he (by simp [hintUses, destUses])
+  have hcell : vcell X.pf.locs p = some ptr := by
+    simpa [isCell, cx] using hcp
+  have hσ : X.σ p = X.M (X.fp + ptr) := (hX.cell p hpr ptr hcell).2.symm
+  obtain ⟨b', hb'0, hb'U⟩ := hX.heapRuns _ (hX.step_mem rfl hp') _ rfl p 0 nbits rfl
+  have hb' : X.σ p = ofK (g ^ b') := hb'0
+  have h63 : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+  have hU := hX.U28
+  have e : b' = b := by
+    have : (ofK (g ^ b') : E) = ofK (g ^ b) := by rw [← hb', hσ, hb]
+    exact gpow_inj (by unfold maxCells at hU; omega) (lt_of_lt_of_le hbl h63) (ofK_injective this)
+  subst e
+  have hd : X.dsteps (en ++ pre.map Ev.atom) stp nb = X.stepsOf (en ++ pre.map Ev.atom) := hkeep
+  refine hW.written _ (b' + j) (by rw [hd]; exact hmod) ?_ (by omega)
+  unfold Memory.cellAt
+  rw [hσ, hb]
+  simp [pow_add]
+
+end IW
+
+end
+end LeanVM.Compiler.Complete
