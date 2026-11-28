@@ -72,7 +72,6 @@ variable {CR : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
 theorem body_of_segs {body : List Stmt} {st : ℕ → ℕ} {m : ℕ} {R : ℕ → Ctx → ℕ → Prop}
     {Fin : ℕ → Ctx → Prop} {Kn : ℕ → Prop}
     (hst0 : st 0 = 0) (hmono : ∀ i < m, st i ≤ st (i + 1))
-    (hFin : ∀ i (c : Ctx), c.t < c.a → ¬ Fin i c)
     (hseg : ∀ i ≤ m, Kn i → AllOkL CR rd σ kret (R i) (Fin i) (bodyCtx body) (segEnd body st m i)
       (sizeL (body.take (st i))) (segOf body st m i))
     (hhand : ∀ i < m, Kn (i + 1) → R i (bodyCtx body) (sizeL (body.take (st (i + 1)))) →
@@ -96,7 +95,7 @@ theorem body_of_segs {body : List Stmt} {st : ℕ → ℕ} {m : ℕ} {R : ℕ �
       rw [hs, he] at hA
       have hsz : sizeL (body.take (st i)) + sizeL (body.drop (st i)) = sizeL body := by
         rw [← sizeL_append, List.take_append_drop]
-      exact (walkL (hFin i) _ _ _ _ hsz hA False hR hend).1
+      exact (walkL _ _ _ _ hsz hA False hR hend).1
     | succ d ih =>
       intro i hi hK hR hpre
       have him : i < m := by omega
@@ -109,14 +108,14 @@ theorem body_of_segs {body : List Stmt} {st : ℕ → ℕ} {m : ℕ} {R : ℕ �
       have hsz : sizeL (body.take (st i)) + sizeL ((body.drop (st i)).take (st (i + 1) - st i)) =
           sizeL (body.take (st (i + 1))) := by rw [← sizeL_append, ← htake]
       -- the segment walked to its end: its statements hold, so the next cut's facts do
-      have h1 := (walkL (hFin i) _ _ _ _ hsz hA True hR fun _ ↦ trivial).1
+      have h1 := (walkL _ _ _ _ hsz hA True hR fun _ ↦ trivial).1
       have hpre' : Stmt.HoldsList CR rd σ (body.take (st (i + 1))) True (fun _ ↦ True) := by
         rw [htake, holdsList_append]
         exact holdsList_mono (fun _ _ _ h ↦ h) _ (fun _ ↦ holdsList_mono (fun _ _ _ h ↦ h) _ id
           (fun _ _ ↦ trivial) h1) (fun _ h ↦ h) hpre
       have hK' := hkn (i + 1) (by omega) (Nat.succ_pos _) hpre'
       -- the segment walked again, the rest of the body its continuation
-      have h2 := (walkL (hFin i) _ _ _ _ hsz hA (Stmt.HoldsList CR rd σ (body.drop (st (i + 1))) False kret)
+      have h2 := (walkL _ _ _ _ hsz hA (Stmt.HoldsList CR rd σ (body.drop (st (i + 1))) False kret)
         hR fun hE ↦ ih (i + 1) (by omega) hK' (hhand i him hK' hE) hpre').1
       rw [drop_split body hle, holdsList_append]
       exact h2
@@ -188,7 +187,6 @@ theorem localOk_run_of {main : Bool} (hfind : Prog.find? cf.name = some cf) (hκ
     (hparams : ∀ m (hm : m < cf.params.length), C.locs.getD cf.params[m].idx 0 = 2 + m)
     (hmono : ∀ i < C.cuts.length, (C.cutAt i).start ≤ (C.cutAt (i + 1)).start)
     {R : ℕ → Ctx → ℕ → Prop} {Fin : ℕ → Ctx → Prop}
-    (hFin : ∀ i (c : Ctx), c.t < c.a → ¬ Fin i c)
     (hseg : ∀ i ≤ C.cuts.length, (MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧
         SemHolds G L fp (C.cutAt i).sems) →
       AllOkL (RL Prog L cert A) L.read (valG L fp C) (RetW L fp C cf.params.length main k) (R i) (Fin i)
@@ -209,7 +207,7 @@ theorem localOk_run_of {main : Bool} (hfind : Prog.find? cf.name = some cf) (hκ
   refine run_of_body hfind hκ hfp hcert hmain hparams ?_
   refine body_of_segs (st := fun i ↦ (C.cutAt i).start) (m := C.cuts.length)
     (Kn := fun i ↦ MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧
-      SemHolds G L fp (C.cutAt i).sems) rfl hmono hFin hseg hhand hend hknown ?_ hstart
+      SemHolds G L fp (C.cutAt i).sems) rfl hmono hseg hhand hend hknown ?_ hstart
   exact ⟨fun _ h ↦ by simp [Cert.cutAt] at h, fun _ h ↦ by simp [Cert.cutAt] at h, hsem⟩
 
 end Fn
