@@ -145,8 +145,8 @@ constant.
   its frame).
 * **Obligations.** A `load` has its item; a `log2Ceil` of heap bits has a read item for each bit it reads
   (`atomFin`); a call or a conditional call meets each of its callee's preconditions, points, runs, pointer facts then
-  pointer runs, in order, at its arguments and the monomials naming its ghosts (`gSlot`), each ghost named
-  (`callFin`); a return meets each own guarantee point, run, `retM` entry,
+  pointer runs, in order, at its arguments and the monomials naming its ghosts (`gSlot`), each ghost named, none
+  naming a word at a cell (`callFin`); a return meets each own guarantee point, run, `retM` entry,
   pointer fact and pointer run, in order, and the other guarantees (`postV`, `retEq`, `postQ`, `postN`, `postRN`) are
   empty (`retFin`). Offsets are ranges `[0, k)`: a needed list's `k` (`rngOf`, `2^20` for another list, no item's
   field), a guaranteed list's (`rngGot`, `0` for another list: no offset). The signature lists a statement consumes are cursors (`Cur`): the needed ones in order, the offered ones
@@ -1742,8 +1742,8 @@ def stepWith (g : G) (q gq : â„•) (c : Local.Ctx) (si : SI) (cu : Cur) (fin : â„
       | none => none
 
 
-/-- A call's obligations: each ghost named (`ga`, `gargsOf`). -/
-def callFin (G : HSig) (ga : List CCell) : Bool := Nat.beq ga.length G.ghosts
+/-- A call's obligations: each ghost named (`ga`, `gargsOf`), none naming a word at a cell (`derKs`). -/
+def callFin (G : HSig) (ga : List CCell) : Bool := Nat.beq ga.length G.ghosts && (derKs ga).isEmpty
 
 /-- A return's obligations: no own guarantee but points, runs, pointer facts and runs, and returned words'
 monomials. -/
