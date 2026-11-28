@@ -2569,6 +2569,58 @@ def lcertText (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : 
   return s!"⟨{layText},\n  {ct},\n  {hc},\n  {vt},\n  {hv},\n  data% {ends},\n  {nt},\n  {hn},\n  {T.nodes.size},\n  {st'},\n  {hs},\n  {xtT},\n  {he},\n  {cutsT},\n  {T.entry},\n  {T.nargs},\n  {T.nret},\n  {T.main},\n  " ++
     s!"[{",\n  ".intercalate (chunks.map chunkT)}]⟩"
 
+/-- The columnar atom test's five lanes (`Local.ColAtom`: the atom lane, three witness words, the
+pointer lane) at each atom of function `f` it tests, in position order; a `keccak`, a frame address
+and a hint are left to the local check. -/
+def colAtomLanes (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : Tab) :
+    Except String (Array (ℕ × ℕ × ℕ × ℕ × ℕ)) := do
+  let code := f.code.toArray
+  let cell (v : Core.V) : ℕ := locs.getD v.idx 0
+  let recOf : Std.HashMap ℕ ℕ := T.atoms.foldl (fun m (q, r) => m.insert q r) {}
+  let mut words : Array ℕ := #[]
+  for o in [0:code.size] do
+    let b := st.owner.getD o 0
+    let (_, _, cs, ce, _) := L.blocks.getD b default
+    words := words.push ((← insEnc code[o]!) ||| b <<< 168 ||| cs <<< 184 ||| ce <<< 204)
+  let done := 2 ^ 20 - 1
+  let dl (b : ℕ) : ℕ := (T.ext.getD b 0) % 2 ^ 20
+  let mut out : Array (ℕ × ℕ × ℕ × ℕ × ℕ) := #[]
+  for (q, b, a) in st.atoms do
+    let ops : Option (List Core.V × ℕ × ℕ) := match a with
+      | .const d c => some ([d], Check.limbNat c 0, Check.limbNat c 1)
+      | .add d x y | .mul d x y => some ([d, x, y], 0, 0)
+      | .copy d x | .assertEq d x | .assertInK d x | .touch d x => some ([d, x], 0, 0)
+      | .load d p off => some ([d, p], off, 0)
+      | .assertNe x i p => some ([x, i, p], 0, 0)
+      | .rangeCheck x y t1 t2 k => some ([x, y, t1, t2, k], 0, 0)
+      | _ => none
+    let some (vs, n0, n1) := ops | continue
+    let A := (vs.zipIdx.foldl (fun acc (v, m) => acc ||| cell v <<< (5 + 16 * m)) (atomKind a + 1)) |||
+      n0 <<< 85 ||| n1 <<< 149
+    let r := recOf.getD q 0
+    let wit (k : ℕ) : ℕ := (r >>> (120 + 20 * k)) % 2 ^ 20
+    let word (k : ℕ) : ℕ := if wit k == 0 then 0 else words[wit k - 1]!
+    let (_, _, csb, _, _) := L.blocks.getD b default
+    -- `LCert.lim`: block `0`'s next cut's offset (the pilot takes the deadline at a chained
+    -- `match`'s cut), another block's deadline
+    let lim := if b != 0 then dl b else match T.cuts.find? (q < ·.1) with
+      | some (_, o) => if o == done then dl 0 else o
+      | none => dl 0
+    let P := wit 0 ||| wit 1 <<< 20 ||| wit 2 <<< 40 ||| csb <<< 60 ||| lim <<< 80 ||| code.size <<< 100
+    out := out.push (A, word 0, word 1, word 2, P)
+  return out
+
+/-- The hexadecimal digits of the lanes `vs` packed in lanes of `d` digits, the first the lowest: each
+lane printed apart, so the cost is linear in the lanes, not quadratic in the number. -/
+def lanesHex (vs : List ℕ) (d : ℕ) : String :=
+  let lane (v : ℕ) : String := let h := hexOf v; String.ofList (List.replicate (d - h.length) '0') ++ h
+  let s := String.join (vs.reverse.map lane)
+  let t := s.dropWhile (· == '0')
+  if t.isEmpty then "0" else t.toString
+
+/-- The lanes of a columnar atom test's module (`ColAtom{c}`): its columns of `256`-bit lanes stay below 2 MB. -/
+def colAtomChunk : ℕ := 32768
+
 /-- The largest code range of a function's local check, a multiple of `Local.codeC`. -/
 def localCode : ℕ := 16384
 
@@ -6580,6 +6632,8 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   let mut cplcCuts : Array (List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)) := #[]
   -- each function's local soundness certificate (`Local.LCert`) and, if large, its ranges
   let mut locals : Array (String × Option (ℕ × List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ × ℕ × ℕ))) := #[]
+  -- each function's columnar atom lanes (`Local.ColAtom`)
+  let mut colAtoms : Array (Array (ℕ × ℕ × ℕ × ℕ × ℕ)) := #[]
   -- each function's certificate and data, which depend on no other function's, in a task of its own
   let job (cf : Core.Fn) (i : ℕ) : Except String _ := do
     -- the smaller windows, or the larger ones where the smaller fail, and for `main` and
@@ -6624,6 +6678,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       unless t.misses.isEmpty do throw s!"{cf.name}: no witness for {t.misses.toList.take 4}"
       locals := locals.push (← LayoutGen.lcertText fns[i + 1]! locs lay ws t "layout",
         LayoutGen.localParts cf ws lay LayoutGen.localCode LayoutGen.localBody)
+      colAtoms := colAtoms.push (← LayoutGen.colAtomLanes fns[i + 1]! locs lay ws t)
     if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, cf.name, starts.size)
     for (w, gs, cs) in sp do
       splits := splits.insert (i + 1, w) gs
@@ -6823,6 +6878,21 @@ noncomputable def certs : List Check.Cert :=
       (big.zipIdx.map fun ((j, t), i) =>
         (packPath dir s!"LocalOk{i + 1}", okHeader s!"LocalOk{i + 1}" s!"A range of the kernel's local soundness check of `{fns[j]!.name}`." [j] ++
           okNs j t)) ++
+      -- the columnar atom tests of the pack's functions, in chunks of `colAtomChunk` lanes
+      (let lanes := (js.flatMap fun j => (colAtoms.getD (j - 1) #[]).toList).toArray
+       let cs := (List.range ((lanes.size + LayoutGen.colAtomChunk - 1) / LayoutGen.colAtomChunk)).map fun c =>
+         lanes.extract (c * LayoutGen.colAtomChunk) (c * LayoutGen.colAtomChunk + LayoutGen.colAtomChunk)
+       cs.zipIdx.map fun (ls, c) =>
+         let col (f : ℕ × ℕ × ℕ × ℕ × ℕ → ℕ) : String := s!"nat_hex% \"{LayoutGen.lanesHex (ls.toList.map f) 64}\""
+         (packPath dir s!"ColAtom{c}", packHeader dir s!"ColAtom{c}" s!"The columnar atom tests of compiled functions {lnames js}, lanes from {c * LayoutGen.colAtomChunk}." ++
+           "public import LeanVM.Guest.Local.ColAtom\nmeta import LeanVM.Guest.Packed.NatLit\n\n" ++ dataOptions ++
+           s!"namespace LeanVM.Guest.Pack.«{dir}».ColAtom{c}\n\n@[expose] public section\n\n" ++
+           s!"noncomputable def atoms : ℕ := {col (·.1)}\n\nnoncomputable def wit0 : ℕ := {col (·.2.1)}\n\n" ++
+           s!"noncomputable def wit1 : ℕ := {col (·.2.2.1)}\n\nnoncomputable def wit2 : ℕ := {col (·.2.2.2.1)}\n\n" ++
+           s!"noncomputable def ptrs : ℕ := {col (·.2.2.2.2)}\n\nend\n\n" ++
+           s!"/-- The atom test passes at every lane. -/\npublic theorem ok :\n    Packed.allOne 256 {ls.size} " ++
+           "(fun k ↦ [atoms, wit0, wit1, wit2, ptrs].getD k 0) Local.ColAtom.atomT.toL = true := by decide +kernel\n\n" ++
+           s!"end LeanVM.Guest.Pack.«{dir}».ColAtom{c}\n")) ++
       -- what each function's passing checks give its soundness proof (`Local.LocalPass`)
       [(packPath dir "LocalPass", packHeader dir "LocalPass" s!"What the local soundness checks of compiled functions {lnames js} give." ++
         s!"public import {packMod dir "LayoutOk"}\npublic import {packMod dir "LocalOk"}\n" ++
@@ -6908,7 +6978,7 @@ def existing : IO (List System.FilePath) := do
         if ← d.path.isDir then
           for e in ← d.path.readDir do
             if ["Bundle.lean", "Cert.lean", "Code.lean", "Sig.lean", "CplwOk.lean", "SharedOk.lean",
-                "Layout.lean", "LayoutOk.lean", "Cplc.lean"].contains e.fileName || gen "CplcOk" e.fileName ||
+                "Layout.lean", "LayoutOk.lean", "Cplc.lean"].contains e.fileName || gen "CplcOk" e.fileName || gen "ColAtom" e.fileName ||
                 gen "Cells" e.fileName || gen "Checked" e.fileName || gen "Cplw" e.fileName || gen "Shared" e.fileName then
               fs := fs.push e.path
   return fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||
