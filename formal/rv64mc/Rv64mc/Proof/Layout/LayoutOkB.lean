@@ -7,8 +7,8 @@
   kappas and `stack_log`, the Keccak shape, and its constant parts: the tables are `tablesRust` (so every opcode is
   below `6`, with `tablesRust`'s widths, paddings and forms) and every bus block's owner is a table's, with at most
   `16` coordinates. Facts of the constant `tablesRust` alone (its forms' column indices below the table's width) are
-  not fields: `tables` carries them to a caller. Only the statement: its proof from `Model.buildLayoutRust`, and its
-  transport to memory through `build_layout`'s second contract, are the plan in track B1e's defence.
+  not fields: `tables` carries them to a caller. Its proof from `Model.buildLayoutRust` is `LayoutOkModel`'s; its
+  transport to memory through `build_layout`'s second contract is the plan in track B1e's defence.
 
   The facts of the constant `tablesRust` that `tables` carries are proved here, by kernel evaluation of the
   constant: every table's opcode below `6`, every flush's form indexing its table's columns only (`FormIdxOk`, what
