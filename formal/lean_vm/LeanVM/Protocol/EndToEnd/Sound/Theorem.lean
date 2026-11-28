@@ -48,7 +48,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifie
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open OracleComp OracleSpec
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

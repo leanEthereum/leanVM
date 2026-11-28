@@ -78,7 +78,7 @@ the order of the final values are checked against `crates/lean_vm_core/src/cpu/m
 namespace LeanVM.Protocol
 
 open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec
-open scopedNNReal
+open scoped NNReal
 
 @[expose] public section
 

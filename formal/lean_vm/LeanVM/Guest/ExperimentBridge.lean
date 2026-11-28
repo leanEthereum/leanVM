@@ -22,7 +22,7 @@ model's oracles; the proofs' run the two calls against the model
 -/
 
 open OracleComp OracleSpec
-open scopedENNReal
+open scoped ENNReal
 
 namespace LeanVM
 

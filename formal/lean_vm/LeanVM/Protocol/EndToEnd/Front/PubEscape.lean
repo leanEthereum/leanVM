@@ -31,7 +31,7 @@ escapes it when it escapes for one candidate:
 namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters OracleComp
-open scopedENNReal NNReal
+open scoped ENNReal NNReal
 
 @[expose] public section
 

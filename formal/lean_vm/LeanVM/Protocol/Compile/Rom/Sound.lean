@@ -86,7 +86,7 @@ namespace LeanVM.Protocol.Compile.Rom
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open OracleComp OracleSpec
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

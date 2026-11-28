@@ -9,7 +9,7 @@ import LeanVM.Protocol.LeanVMRpmAS
   (`one_le_knowledgeSoundnessBound`).
 -/
 
-open scopedENNReal
+open scoped ENNReal
 open OracleComp OracleSpec
 
 namespace LeanVM.Statement.Windows

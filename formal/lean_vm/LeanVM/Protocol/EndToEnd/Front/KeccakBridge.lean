@@ -50,7 +50,7 @@ open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa CompPoly CMlPolynomialEval
 open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind RetOK.bind_true)
 open LeanVM.Protocol.TableSumcheck (Data tableOut)
 open Finset
-open scopedNNReal ENNReal
+open scoped NNReal ENNReal
 
 @[expose] public section
 

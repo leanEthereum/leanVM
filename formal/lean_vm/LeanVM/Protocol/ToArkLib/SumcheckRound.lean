@@ -65,7 +65,7 @@ weights the domain.
 namespace LeanVM.Protocol
 
 open CompPoly OracleComp OracleSpec
-open scopedNNReal
+open scoped NNReal
 
 @[expose] public section
 

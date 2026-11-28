@@ -18,7 +18,7 @@ public import Common.DigestBytes
 
 @[expose] public section
 
-open scopedENNReal
+open scoped ENNReal
 
 namespace LeanVM.Da
 

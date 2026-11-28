@@ -34,7 +34,7 @@ namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.TableSumcheck
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
-open scopedNNReal ENNReal
+open scoped NNReal ENNReal
 
 @[expose] public section
 

@@ -36,7 +36,7 @@ scoped instance (priority := high) eDecEq : DecidableEq E := fun a b =>
     · rintro rfl
       exact ⟨rfl, rfl⟩)
 
-open scopedDec in
+open scoped Dec in
 deriving instance DecidableEq for Atom
 
 end Dec

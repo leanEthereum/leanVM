@@ -31,7 +31,7 @@ namespace LeanVM.Rpm
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
-open scopedENNReal
+open scoped ENNReal
 
 /-! ## The real world of the game -/
 

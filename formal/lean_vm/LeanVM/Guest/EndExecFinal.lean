@@ -50,7 +50,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.Completeness
 open LeanVM.Guest.Bridge (alignA)
 open LeanVM.Prover.Exec
-open scopedENNReal
+open scoped ENNReal
 
 /-! ## Hint invariants in conjunction -/
 

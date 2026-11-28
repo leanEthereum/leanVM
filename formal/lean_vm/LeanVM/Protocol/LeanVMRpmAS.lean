@@ -42,7 +42,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
 open LeanVM.Protocol.Compile.Rom (replayU_mono)
 open OracleComp OracleSpec
-open scopedENNReal
+open scoped ENNReal
 
 /-- **The agreement-set extractor is monotone in its permutation answers**: answers that extend
 the ones it returned an execution on give the same execution. -/

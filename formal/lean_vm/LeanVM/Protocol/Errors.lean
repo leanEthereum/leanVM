@@ -22,7 +22,7 @@ prover and the verifier). The end statements bound the sums in bits:
 
 namespace LeanVM
 
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

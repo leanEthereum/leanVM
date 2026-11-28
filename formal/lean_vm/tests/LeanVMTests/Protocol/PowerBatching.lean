@@ -37,7 +37,7 @@ constructor remains the opening phase's responsibility.
 -/
 
 open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp
-open scopedNNReal ENNReal
+open scoped NNReal ENNReal
 
 private def u : E := E.ofLimbs 0 1
 private def q : Column 1 := ⟨#v[K.ofBits 2, K.ofBits 3]⟩

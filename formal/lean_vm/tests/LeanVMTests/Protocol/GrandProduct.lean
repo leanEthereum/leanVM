@@ -38,7 +38,7 @@ namespace LeanVMTests.Protocol.GrandProduct
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVMTests.Protocol.Toy CompPoly
   CMlPolynomialEval
-open scopedNNReal
+open scoped NNReal
 
 /-- No oracle. -/
 def noO : ∀ i, NoOracle i := fun i ↦ i.elim0

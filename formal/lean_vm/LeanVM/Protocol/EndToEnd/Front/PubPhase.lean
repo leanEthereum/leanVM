@@ -64,7 +64,7 @@ namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash OracleComp CompPoly CMlPolynomialEval
-open scopedENNReal NNReal
+open scoped ENNReal NNReal
 
 @[expose] public section
 

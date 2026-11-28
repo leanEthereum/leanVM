@@ -38,7 +38,7 @@ reach for the question to pass: the final claim holds of the stack.
 namespace LeanVM.Protocol
 
 open LeanVM.Parameters Interaction Interaction.Oracle Typed
-open scopedNNReal
+open scoped NNReal
 
 @[expose] public section
 

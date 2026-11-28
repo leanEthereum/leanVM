@@ -34,7 +34,7 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open scopedTableMem
+open scoped TableMem
 
 @[expose] public section
 

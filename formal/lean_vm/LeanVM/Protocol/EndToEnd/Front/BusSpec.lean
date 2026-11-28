@@ -35,7 +35,7 @@ namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
-open scopedNNReal ENNReal
+open scoped NNReal ENNReal
 
 @[expose] public section
 

@@ -31,7 +31,7 @@ any security of the challenge by `Typed.sample_escape`): the count of bad challe
 namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Protocol OracleComp OracleSpec
-open scopedNNReal ENNReal
+open scoped NNReal ENNReal
 
 @[expose] public section
 

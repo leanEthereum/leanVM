@@ -334,7 +334,7 @@ theorem completeSide :
 
 /-! ## Knowledge soundness -/
 
-open scopedNNReal
+open scoped NNReal
 
 /-- Knowledge soundness of the plain sumcheck on `t₁ · t₂`, at `overE 2` per round; a plain
 definition, so it computes. -/
