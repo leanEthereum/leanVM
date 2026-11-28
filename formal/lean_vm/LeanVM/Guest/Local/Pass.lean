@@ -182,37 +182,40 @@ theorem cutsOk_spec {C : Cert} {cf : Fn} (h : D.cutsOk C cf = true) :
 
 /-- **The whole function's check.** -/
 theorem LocalPass.of_ok (hY : D.lay.ok = true) (h : LocalOk D f cf C = true) : LocalPass D f cf C := by
-  simp only [LocalOk, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hc⟩, -⟩, hv⟩, hn⟩, hb⟩ := h
+  simp only [LocalOk, LCert.wholeOk, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, -⟩, hc⟩, -⟩, hb⟩ := h
   obtain ⟨⟨d, hd, hhc⟩, hcells⟩ := shapeOk_spec (C := C) hs
   have hroot := rootOk_spec hr
   exact ⟨hY, codeOk_spec hY hd hhc hc, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, chks_of_bodyOk hroot hb⟩
 
-/-- **A large function's checks**: the whole-vector checks but the code's, the cells and the
-code's length, the ranges covering the code and the parts the body, each code range and each
-part. -/
-theorem LocalPass.of_ranges (hY : D.lay.ok = true)
-    (hw : (D.shapeOk && D.rootOk (sizeL cf.body) && D.ctxOk && D.extOk && D.cutsOk C cf && D.nodesOk C.facts &&
-      D.headerOk f cf C) = true)
-    (hv : (D.cellsOk C && Nat.beq f.code.length D.lay.n) = true) {codes : List (ℕ × ℕ × ℕ)}
+/-- `p` of every element of a list, unfolding to a conjunction (`⟨h₀, h₁, …, trivial⟩`). -/
+@[reducible] def AllOf {α : Type} (p : α → Prop) (l : List α) : Prop :=
+  List.rec (motive := fun _ ↦ Prop) True (fun a _ r ↦ p a ∧ r) l
+
+theorem AllOf.mem {α : Type} {p : α → Prop} : ∀ {l : List α}, AllOf p l → ∀ a ∈ l, p a
+  | _ :: _, ⟨h, _⟩, _, .head _ => h
+  | _ :: _, ⟨_, hs⟩, _, .tail _ ha => AllOf.mem hs _ ha
+
+/-- **A large function's checks**: the whole-vector checks, the ranges covering the code and the
+parts the body, each code range and each part. -/
+theorem LocalPass.of_ranges (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true) {codes : List (ℕ × ℕ × ℕ)}
     {parts : List (ℕ × ℕ × ℕ × ℕ × ℕ)}
     (hcov : (rangesCover 0 codes D.lay.n && codes.all (fun t ↦ Nat.blt t.2.2 D.lay.nr) &&
       partsCover 0 0 parts cf.body.length) = true)
-    (hcode : ∀ t ∈ codes, (D.codeRange f t.1 t.2.1 t.2.2 && D.spineRange t.1 t.2.1) = true)
-    (hpart : ∀ t ∈ parts,
-      D.partOk C.facts ((cf.body.drop t.1).take (t.2.1 - t.1)) (sizeL cf.body) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) :
+    (hcode : AllOf (fun t ↦ (D.codeRange f t.1 t.2.1 t.2.2 && D.spineRange t.1 t.2.1) = true) codes)
+    (hpart : AllOf (fun t ↦
+      D.partOk C.facts ((cf.body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) parts) :
     LocalPass D f cf C := by
-  simp only [Bool.and_eq_true] at hw hv hcov
-  obtain ⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hn⟩, hh⟩ := hw
+  simp only [LCert.wholeOk, Bool.and_eq_true] at hw hcov
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, hlen⟩ := hw
   obtain ⟨⟨hrc, hnr⟩, hpc⟩ := hcov
   obtain ⟨⟨d, hd, hhc⟩, hcells⟩ := shapeOk_spec (C := C) hs
   have hroot := rootOk_spec hr
-  have hlen : f.code.length = D.lay.n := Nat.eq_of_beq_eq_true hv.2
-  have hl := lanesSpec_of_ranges hY hd hhc hlen hrc fun t ht ↦
-    ⟨Nat.blt_eq.mp (List.all_eq_true.mp hnr t ht), (Bool.and_eq_true _ _ ▸ hcode t ht).1⟩
-  have hc := chks_of_parts (body := cf.body) hroot parts 0 0 hpc hpart
+  have hl := lanesSpec_of_ranges hY hd hhc (Nat.eq_of_beq_eq_true hlen) hrc fun t ht ↦
+    ⟨Nat.blt_eq.mp (List.all_eq_true.mp hnr t ht), (Bool.and_eq_true _ _ ▸ hcode.mem t ht).1⟩
+  have hc := chks_of_parts (body := cf.body) hroot parts 0 0 hpc hpart.mem
   rw [List.drop_zero] at hc
-  exact ⟨hY, hl, hroot, ctxOk_inj hx, he, hu, hh, hcells hv.1, hn, hc⟩
+  exact ⟨hY, hl, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, hc⟩
 
 end
 
