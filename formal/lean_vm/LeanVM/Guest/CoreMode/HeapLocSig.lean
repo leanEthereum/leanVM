@@ -121,10 +121,11 @@ slots' words, a product's from its factors (`hfac`). -/
 theorem sigCellX_valW (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E} (hsl : SlotOk S.σ sl w)
     {cc : CCell} {lv r v off c : ℕ} {nx e : Ex} (hs : sigCellX sl cc lv v off c nx = some e)
     (hc : CellChk T q lv r v off c = true)
-    (hfac : ∀ fl, e = .fac fl cc.off c nx → (dec T c).valW (vw S.σ) = (dec T cc.off).valW (vw S.σ) * facW S.σ fl) :
+    (hfac : lv = 2 → ∀ fl, e = .fac fl cc.off c nx →
+      (dec T c).valW (vw S.σ) = (dec T cc.off).valW (vw S.σ) * facW S.σ fl) :
     (dec T c).valW (vw S.σ) = cc.valW w := by
-  rcases sigCellX_cases hs with ⟨-, ho, fl, -, hf, rfl⟩ | ⟨h2, hs, -⟩
-  · rw [hfac fl rfl, dec_const h0 ho, CCell.valW, CCell.valW, facsOf_prodW hsl hf]
+  rcases sigCellX_cases hs with ⟨h2, ho, fl, -, hf, rfl⟩ | ⟨h2, hs, -⟩
+  · rw [hfac h2 fl rfl, dec_const h0 ho, CCell.valW, CCell.valW, facsOf_prodW hsl hf]
     simp only [prodW, one_mul]; ring
   · unfold sigCell at hs
     unfold CellChk at hc
@@ -150,20 +151,86 @@ theorem sigCellX_valW (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ �
 
 /-! ## Slots at sites -/
 
-theorem slotW_append {l : List E} {b : ℕ} {a : E} (h : l[b]? = some a) (X : List E) : slotW (l ++ X) b = a := by
-  simp [slotW, List.getD, List.getElem?_append_left (List.getElem?_eq_some_iff.mp h).1, h]
+theorem slotW_of {l : List E} {b : ℕ} {a : E} (h : l[b]? = some a) : slotW l b = a := by
+  simp [slotW, List.getD, h]
+
+theorem slotW_append {l : List E} {b : ℕ} {a : E} (h : l[b]? = some a) (X : List E) : slotW (l ++ X) b = a :=
+  slotW_of (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp h).1, h])
+
+theorem argSlot_spec {args : List V} {b n o : ℕ} (h : argSlot args b = some (n, o)) :
+    o = 0 ∧ args[b]? = some (V.n n) := by
+  unfold argSlot at h
+  split at h
+  · rename_i a ha
+    obtain ⟨n', hn, he⟩ := Option.map_eq_some_iff.mp h
+    cases he
+    rw [nth_eq] at ha
+    exact ⟨rfl, by rw [ha, vnum_eq hn]⟩
+  · cases h
 
 /-- **A call's arguments as slots.** -/
 theorem slotOk_arg (σ : Val) (args : List V) (X : List E) : SlotOk σ (argSlot args) (slotW (args.map σ ++ X)) := by
   intro b v o h
-  unfold argSlot at h
+  obtain ⟨rfl, ha⟩ := argSlot_spec h
+  rw [slotW_append (by rw [List.getElem?_map, ha]; rfl), gpow_zero, mul_one]; rfl
+
+/-- **A call's arguments and returned words as slots**, each returned word its callee's monomial where it lists
+one (`RetMOk`). -/
+theorem slotOk_call (σ : Val) {args rets : List V} {G : HSig} (hM : RetMOk G (args.map σ) (rets.map σ)) :
+    SlotOk σ (callSlot args rets G.retM) (slotW ((args ++ rets).map σ)) := by
+  intro b v o h
+  rw [List.map_append]
+  unfold callSlot at h
   split at h
   · rename_i a ha
-    obtain ⟨n, hn, he⟩ := Option.map_eq_some_iff.mp h
-    cases he
+    exact slotOk_arg σ args _ b v o (by unfold argSlot; rw [ha]; exact h)
+  · rename_i ha
     rw [nth_eq] at ha
-    rw [slotW_append (by rw [List.getElem?_map, ha]; rfl), vnum_eq hn, gpow_zero, mul_one]; rfl
-  · cases h
+    have hb : args.length ≤ b := List.getElem?_eq_none_iff.mp ha
+    have hsl : ∀ {a : E}, (rets.map σ)[b - args.length]? = some a → slotW (args.map σ ++ rets.map σ) b = a :=
+      fun h ↦ slotW_of (by rw [List.getElem?_append_right (by simpa using hb), List.length_map]; exact h)
+    split at h
+    · rename_i j cc hf
+      split at h
+      · rename_i a hcb
+        obtain ⟨⟨n, o'⟩, hn, he⟩ := Option.map_eq_some_iff.mp h
+        cases he
+        obtain ⟨rfl, hna⟩ := argSlot_spec hn
+        have hj := List.find?_some hf
+        replace hj : j = b - args.length := beq_t hj
+        have hm := hM j cc (List.mem_of_find?_eq_some hf)
+        rw [hj] at hm
+        rw [hsl hm, CCell.valW, hcb]
+        simp only [prodW, pow_one, mul_one, Nat.zero_add]
+        rw [show slotW (List.map σ args) a = σ (V.n n) from slotW_of (by rw [List.getElem?_map, hna]; rfl)]
+        rfl
+      · cases h
+    · obtain ⟨v', hv', hm⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨n, hn, he⟩ := Option.map_eq_some_iff.mp hm
+      cases he
+      rw [nth_eq] at hv'
+      rw [hsl (by rw [List.getElem?_map, hv']; rfl), vnum_eq hn, gpow_zero, mul_one]; rfl
+
+/-- **A return's parameters and returned words as slots.** -/
+theorem slotOk_ret (σ : Val) (m : ℕ) (vs : List V) :
+    SlotOk σ (retSlot m vs) (slotW ((List.range m).map (vw σ) ++ vs.map σ)) := by
+  intro b v o h
+  unfold retSlot at h
+  cases hb : Nat.blt b m
+  · rw [hb, Bool.cond_false] at h
+    have hb' : m ≤ b := by
+      by_contra hc
+      rw [show Nat.blt b m = true from Nat.blt_eq.mpr (by omega)] at hb
+      cases hb
+    obtain ⟨v', hv', hm⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨n, hn, he⟩ := Option.map_eq_some_iff.mp hm
+    cases he
+    rw [nth_eq] at hv'
+    rw [slotW_of (by rw [List.getElem?_append_right (by simpa using hb'), List.length_map, List.length_range,
+      List.getElem?_map, hv']; rfl), vnum_eq hn, gpow_zero, mul_one]; rfl
+  · rw [hb, Bool.cond_true] at h
+    cases h
+    rw [slotW_append (by rw [List.getElem?_map, List.getElem?_range (blt_t hb)]; rfl), gpow_zero, mul_one]
 
 end
 
