@@ -64,7 +64,7 @@ variable {D : LCert} {code : List OffsetInstruction} {entry Kb : ℕ} {P : Spots
 a `JUMP` on its block's path through a cell `t` in this frame, its condition a power of `g`): each
 arm `e` a block of the `match`'s, of the arm's context, inside the block after the anchor (a
 hop), the jump table's slot `base + e` its start, and its run ahead from there; once the run
-reached the anchor, the jump table holding, the selector `g^e` of an arm and the table load
+reached the anchor, the selector `g^e` of an arm and the table load
 `DEREF *(fp[cell v]·g^base) = fp[t]` having run; the block's run ahead from the join `ρ`, and the
 arms (`ArmsOk`). -/
 def MatchObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
@@ -76,7 +76,7 @@ def MatchObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} 
       (D.lay.blk be).ctx = ⟨armPos (q + 1) arms e + sizeL arms[e], q, armPos (q + 1) arms e⟩ ∧
       (D.lay.blk be).par = sBlk y ∧ G.jt.get (base + e) = some (entry + (D.lay.blk be).cs) ∧
       Layout.Hop D.lay x (D.lay.blk be).cs ∧ Ahead D code P i be (armPos (q + 1) arms e) arms[e] (D.lay.blk be).cs) ∧
-    (PathHolds D.lay (OffHolds L fp entry code) x → JTHolds G L ∧ (∃ e0, CellIs L fp oc (.gp e0)) ∧
+    (PathHolds D.lay (OffHolds L fp entry code) x → (∃ e0, CellIs L fp oc (.gp e0)) ∧
       CellIs L fp of (.fpg 0) ∧ (∃ e < arms.length, CellIs L fp (D.cellAt v) (.gp e)) ∧
       ∃ pc, Guest.Holds L pc fp (.deref (D.cellAt v) base t .cell)) ∧
     Ahead D code P i (sBlk y) (q + 1 + sizeA arms) rest ρ ∧ ArmsOk D P i c q x (sBlk y) ρ
@@ -84,7 +84,8 @@ def MatchObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} 
 /-- **A `match`'s transfer**: the run goes straight to its anchor and through the table into the
 arm its selector picks; an arm's landing or finish is the block's. -/
 theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
-    (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {G : Glob} {CR : CallRel} {kret : List E → Prop}
+    (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {G : Glob} (hjt : JTHolds G L) {CR : CallRel}
+    {kret : List E → Prop}
     {i e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V} {arms : List (List Stmt)}
     (hat : AtL (bodyCtx P.body) 0 P.body q (.match_ v arms) c) (hchk : D.Chk C.facts q c (.match_ v arms))
     (hob : MatchObl D code P G L fp entry i c q v arms rest) :
@@ -102,7 +103,7 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight code o (D.anchorAt q) := hstop
   obtain ⟨k', hk', hSx, hkx⟩ := seen_straight B.lay B.fetch hstop'.1 hstop'.2 hS hk
-  obtain ⟨hjt, ⟨e0, hc⟩, hf, ⟨e, he, hsel⟩, pc, hload⟩ := hfacts hSx.1
+  obtain ⟨⟨e0, hc⟩, hf, ⟨e, he, hsel⟩, pc, hload⟩ := hfacts hSx.1
   obtain ⟨be, hbe, hctx, hpar, hslot, hhop, hAe⟩ := harms e he
   have ht := table_load hjt hload hsel hslot
   obtain ⟨k1, d, f, rfl, hO, hd, hf', -, -, hs⟩ := step_taken B.fetch hw hc (gp_ne_zero e0 fp) hkx
@@ -122,8 +123,8 @@ a `JUMP` on its block's path through a cell `t` into the frame `fp[q']`, its con
 `g`): the frame and its return checked (`frameOk`), the returned words' loads (`loadsOk`) before an
 offset `lo` past the anchor, straight from `x + 1`, from which the block's run goes on; each slot
 `base + e` the entry of a callee `j` of the arm's name and the call's arity, its precondition at
-the frame when the selector is `g^e`; and, once the run reached the anchor, the jump table holding,
-the selector `g^e` of an arm and the table load `DEREF *(fp[cell v]·g^base) = fp[t]` having run. -/
+the frame when the selector is `g^e`; and, once the run reached the anchor, the selector `g^e` of
+an arm and the table load `DEREF *(fp[cell v]·g^base) = fp[t]` having run. -/
 def DispatchObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
     (fp : K) (entry i q : ℕ) (v : V) (fs : List String) (args rets : List V) (rest : List Stmt) : Prop :=
   let y := D.recAt q
@@ -136,15 +137,15 @@ def DispatchObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : �
       args.length = (G.sig j).nargs ∧ rets.length = (G.sig j).nret ∧
       (PathHolds D.lay (OffHolds L fp entry code) x → CellIs L fp (D.cellAt v) (.gp e) → ∀ pv,
         L.read (fp * addressOfIndex q') = some pv → IsInK pv → Pre G L j (pv.limb 0))) ∧
-    (PathHolds D.lay (OffHolds L fp entry code) x → JTHolds G L ∧ (∃ e0, CellIs L fp oc (.gp e0)) ∧
+    (PathHolds D.lay (OffHolds L fp entry code) x → (∃ e0, CellIs L fp oc (.gp e0)) ∧
       (∃ e < fs.length, CellIs L fp (D.cellAt v) (.gp e)) ∧ ∃ pc, Guest.Holds L pc fp (.deref (D.cellAt v) base t .cell))
 
 /-- **A dispatch's transfer**: the run goes straight to its anchor, through the table into the
 callee its selector picks, back at `x + 1`, past the loads of the returned words to `lo`, and on;
 the callee's postcondition is the call relation of the arm's name. -/
 theorem dispatch_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
-    (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {G : Glob} {Prog : Program} {cert : String → Cert}
-    {A : String → K → List E → List E → Prop} {kret : List E → Prop}
+    (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {G : Glob} (hjt : JTHolds G L) {Prog : Program}
+    {cert : String → Cert} {A : String → K → List E → List E → Prop} {kret : List E → Prop}
     (hC : ∀ j, FunSpecLtReached guestProgram L Kb (G.sig j).entry (Pre G L j) (Post Prog G L cert A j))
     {i e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V} {fs : List String} {args rets : List V}
     (hat : AtL (bodyCtx P.body) 0 P.body q (.dispatch v fs args rets) c)
@@ -159,7 +160,7 @@ theorem dispatch_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   obtain ⟨oc, t, q', base, lo, hjx, hfr, hld, hxlo, hstr, hlo, hA, harms, hfacts⟩ := hob
   have hxn := anchorJump_lt hjx
   obtain ⟨hw, -⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
-  obtain ⟨hjt, ⟨e0, hc⟩, ⟨e, he, hsel⟩, pc, hload⟩ := hfacts hSx.1
+  obtain ⟨⟨e0, hc⟩, ⟨e, he, hsel⟩, pc, hload⟩ := hfacts hSx.1
   obtain ⟨j, hslot, hname, hna, hnr, hpre⟩ := harms e he
   obtain ⟨pv, hq, hpK, hret, hargs⟩ := frameOk_spec B hxn hSx.1 hfr
   obtain ⟨k2, hk2, hO, hPost, hs2⟩ := call_step B.fetch hw hc (gp_ne_zero e0 fp) (table_load hjt hload hsel hslot)
