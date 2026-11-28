@@ -49,11 +49,12 @@ inductive SkL (X : SX) : Local.Ctx → ℕ → SkSt → List Stmt → SkSt → P
       SkS X c p st s st1 → SkL X c (p + Local.size s) st1 ss st2 → SkL X c p st (s :: ss) st2
 
 /-- **The skeleton's walk of the arms `bs`** of the branch at `t`, from position `a`: each arm, then
-its closing (`closeArm`, its pend on top). -/
+its closing (`closeArm`, its pend on top, ending where the arm does). -/
 inductive SkA (X : SX) : ℕ → ℕ → SkSt → List (List Stmt) → SkSt → Prop
   | nil {t a : ℕ} {st : SkSt} : SkA X t a st [] st
   | cons {t a : ℕ} {st Z st1 st2 : SkSt} {b : List Stmt} {bs : List (List Stmt)} {P : Pend} {ps : List Pend} :
-      SkL X ⟨a + Local.sizeL b, t, a⟩ a st b Z → Z.stk = P :: ps → closeArm X Z P ps = some st1 →
+      SkL X ⟨a + Local.sizeL b, t, a⟩ a st b Z → Z.stk = P :: ps → P.e = a + Local.sizeL b →
+      closeArm X Z P ps = some st1 →
       SkA X t (a + Local.sizeL b) st1 bs st2 → SkA X t a st (b :: bs) st2
 end
 
@@ -265,7 +266,7 @@ theorem normA_cons {b : List Stmt} {bs : List (List Stmt)} (hb : NormLc X n b) (
     obtain rfl : bs = [] := List.eq_nil_of_length_eq_zero hl
     rw [Local.foldA_nil] at h2; cases h2
     have := hf1f ⟨rfl, rfl⟩; subst this
-    refine ⟨by simp only [Local.sizeA]; omega, N, hZN, hNf, .cons hZ3 hZ4 hN .nil, hNs, by rw [hNe, hZ5]⟩
+    refine ⟨by simp only [Local.sizeA]; omega, N, hZN, hNf, .cons hZ3 hZ4 hPe hN .nil, hNs, by rw [hNe, hZ5]⟩
   · -- the next arm
     obtain ⟨b', bs', rfl⟩ : ∃ b' bs', bs = b' :: bs' := by
       cases bs with
@@ -282,7 +283,7 @@ theorem normA_cons {b : List Stmt} {bs : List (List Stmt)} (hb : NormLc X n b) (
       (fun b'' bs'' hb ↦ by
         cases hb
         exact ⟨P', hNs, by rw [hP'e, heb'], by rw [hP'l, hPl]; simp, by rw [hP'e, hNe, ← hZ5, hZe]⟩)
-    refine ⟨by rw [hr, hr1e]; simp only [Local.sizeA]; omega, R0, h1', h2', .cons hZ3 hZ4 hN (by rw [← hr1e]; exact h3'),
+    refine ⟨by rw [hr, hr1e]; simp only [Local.sizeA]; omega, R0, h1', h2', .cons hZ3 hZ4 hPe hN (by rw [← hr1e]; exact h3'),
       h4', h5'⟩
 
 theorem normL_nil : NormLc X n [] := by
