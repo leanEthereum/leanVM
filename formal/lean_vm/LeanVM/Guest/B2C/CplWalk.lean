@@ -103,11 +103,6 @@ theorem calls_append_none {ebef : List Ev} {ev : Ev} (hc : ev.call? = none) :
     calls (ebef ++ [ev]) = calls ebef := by
   simp [calls, List.filterMap_append, hc]
 
-theorem noRetList_append : ∀ (A B : List Stmt),
-    Stmt.noRetList (A ++ B) = (Stmt.noRetList A && Stmt.noRetList B)
-  | [], _ => by simp [Stmt.noRetList]
-  | a :: A, B => by simp only [List.cons_append, Stmt.noRetList, noRetList_append A B, Bool.and_assoc]
-
 /-! ## Bit sets -/
 
 theorem bitK_eq (s n : ℕ) : bitK s n = s.testBit n := by
@@ -1126,12 +1121,6 @@ theorem posZ_nx (H : WH L j fp X segs wJ wenv σ es vs kfps hdr ck) {st : CW} {W
     {xc : Opcode → ℕ} (hp : PosZ H st W0 n xc) {nx : List (ℕ × FC)} (hn : NxOk L fp X.fs nx) :
     PosZ H { st with nx := nx } W0 n xc :=
   ⟨hp.seg, ⟨hp.ok.env, hp.ok.book, hp.ok.fr, hp.ok.tg, hn⟩, hp.run, hp.fresh, hp.nm, hp.ix⟩
-
-/-- A conditional call's event, `.skip` or `.call` as its condition says. -/
-theorem callIf_ev (c : V) (f : String) (args : List V) :
-    Ev.call? (if σ c = 0 then Ev.skip f args else Ev.call f args []) =
-      some ⟨f, args, [], !(decide (σ c = 0))⟩ := by
-  split_ifs with h <;> simp [Ev.call?, h]
 
 theorem Cnt.le_spec {c c' : Cnt} (h : c.le c' = true) : ∀ op, c.get op ≤ c'.get op := by
   simp only [Cnt.le, Bool.and_eq_true, Nat.ble_eq] at h

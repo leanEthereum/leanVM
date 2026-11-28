@@ -10,15 +10,15 @@ module
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.CplJust
 public import LeanVM.Guest.B2C.CplInv
+public import LeanVM.Guest.B2C.CplPath
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.StmtsAppend
 
 /-!
 # The facts of a path
 
-`clocW_get`: a window's packed cells are the certificate's. `walk_noRetC`, `atom_on_pathC`,
-`atoms_last`: a block without `ret` falls through or is stuck, and on a path that falls through
-every one of its atoms is an event; the last window's statements are such a block and a `ret`.
+`clocW_get`: a window's packed cells are the certificate's. The paths through a block are
+`CplPath.lean`'s.
 `val_cell`, `locC_holds`, `fileB_ok`: on a frame holding what the honest memory puts there
 (`FrameHolds`), each atom of the path holds on its cells, so every book the walk files holds.
 `cxOk`: the context of a window holds.
@@ -92,135 +92,6 @@ theorem clocW_get {C : Cert} {n i : ℕ} (hcont : Cont C n) (hi : i ≤ n)
         from rfl,
       packC_digit _ (fun x hx ↦ Nat.blt_eq.mp (List.all_eq_true.mp hb x hx)) _ hm] at h
     exact h
-
-/-! ## Paths -/
-
-section Walk
-
-variable {σ : Val}
-
-theorem walk_appendC : ∀ (l l' : List Stmt), walk σ (l ++ l') = (walk σ l).seq (walk σ l')
-  | [], l' => by
-      rw [List.nil_append, walk]
-      cases walk σ l' <;> simp [Out.seq, Out.pre]
-  | s :: l, l' => by
-      rw [List.cons_append, walk, walk, walk_appendC l l']
-      cases walk1 σ s <;> cases walk σ l <;> cases walk σ l' <;>
-        simp [Out.seq, Out.pre, List.append_assoc]
-
-theorem pre_noRetC {o : Out} {es : List Ev} (h : (∃ es', o = .fall es') ∨ o = .stuck) :
-    (∃ es', o.pre es = .fall es') ∨ o.pre es = .stuck := by
-  rcases h with ⟨es', rfl⟩ | rfl
-  · exact Or.inl ⟨_, rfl⟩
-  · exact Or.inr rfl
-
-theorem pick_noRetC {x : V} {a r : List V} : ∀ (gs : List String) (j : ℕ),
-    (∃ es, pick σ x a r j gs = .fall es) ∨ pick σ x a r j gs = .stuck
-  | [], _ => Or.inr rfl
-  | g :: gs, j => by
-    unfold pick
-    split_ifs
-    · exact Or.inl ⟨_, rfl⟩
-    · exact pick_noRetC gs (j + 1)
-
-mutual
-theorem walk1_noRetC : ∀ (s : Stmt), Stmt.noRet s = true →
-    (∃ es, walk1 σ s = .fall es) ∨ walk1 σ s = .stuck
-  | .atom _, _ => Or.inl ⟨_, rfl⟩
-  | .ite c z n, h => by
-      simp only [Stmt.noRet, Bool.and_eq_true] at h
-      rw [walk1]
-      split_ifs
-      · exact pre_noRetC (walk_noRetC z h.1)
-      · exact pre_noRetC (walk_noRetC n h.2)
-  | .match_ x arms, h => by
-      rw [walk1]
-      exact walkArms_noRetC x arms 0 h
-  | .call .., _ => Or.inl ⟨_, rfl⟩
-  | .callIf .., _ => Or.inl ⟨_, rfl⟩
-  | .dispatch x gs a r, _ => by rw [walk1]; exact pick_noRetC gs 0
-  | .ret _, h => by simp [Stmt.noRet] at h
-
-/-- **A block without `ret` falls through or is stuck.** -/
-theorem walk_noRetC : ∀ (ss : List Stmt), Stmt.noRetList ss = true →
-    (∃ es, walk σ ss = .fall es) ∨ walk σ ss = .stuck
-  | [], _ => Or.inl ⟨[], rfl⟩
-  | s :: ss, h => by
-      simp only [Stmt.noRetList, Bool.and_eq_true] at h
-      rw [walk]
-      rcases walk1_noRetC s h.1 with ⟨es, h1⟩ | h1
-      · rw [h1]
-        exact pre_noRetC (walk_noRetC ss h.2)
-      · rw [h1]
-        exact Or.inr rfl
-
-theorem walkArms_noRetC (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ), Stmt.noRetArms arms = true →
-    (∃ es, walkArms σ x j arms = .fall es) ∨ walkArms σ x j arms = .stuck
-  | [], _, _ => Or.inr rfl
-  | a :: as, j, h => by
-      simp only [Stmt.noRetArms, Bool.and_eq_true] at h
-      unfold walkArms
-      split_ifs
-      · exact walk_noRetC a h.1
-      · exact walkArms_noRetC x as (j + 1) h.2
-end
-
-/-- **A block's atoms are on a path through it.** -/
-theorem atom_on_pathC {a : Core.Atom} : ∀ {l : List Stmt} {es : List Ev}, walk σ l = .fall es →
-    Stmt.atom a ∈ l → Ev.atom a ∈ es
-  | [], _, _, hm => (List.not_mem_nil hm).elim
-  | s :: l, es, hw, hm => by
-      rw [walk] at hw
-      rcases ho : walk1 σ s with es1 | ⟨es1, vs1⟩ | _
-      · rw [ho] at hw
-        rcases hl : walk σ l with es2 | ⟨es2, vs2⟩ | _
-        · rw [hl] at hw
-          simp only [Out.seq, Out.pre, Out.fall.injEq] at hw
-          subst hw
-          rcases List.mem_cons.mp hm with rfl | hm
-          · simp only [walk1, Out.fall.injEq] at ho
-            subst ho
-            exact List.mem_append_left _ List.mem_cons_self
-          · exact List.mem_append_right _ (atom_on_pathC hl hm)
-        · rw [hl] at hw; simp [Out.seq, Out.pre] at hw
-        · rw [hl] at hw; simp [Out.seq, Out.pre] at hw
-      · rw [ho] at hw; simp [Out.seq] at hw
-      · rw [ho] at hw; simp [Out.seq] at hw
-
-theorem lastOkC_split : ∀ {ss : List Stmt}, lastOkC ss = true →
-    ∃ A vs, ss = A ⧺ [.ret vs] ∧ Stmt.noRetList A = true
-  | [], h => by simp [lastOkC] at h
-  | [.ret vs], _ => ⟨[], vs, rfl, rfl⟩
-  | s :: s' :: ss, h => by
-    have h' : Stmt.noRet s = true ∧ lastOkC (s' :: ss) = true := by
-      cases s <;> simp_all [lastOkC]
-    obtain ⟨A, vs, he, hA⟩ := lastOkC_split h'.2
-    refine ⟨s :: A, vs, by rw [he]; rfl, ?_⟩
-    simp only [Stmt.noRetList, h'.1, hA, Bool.and_self]
-  | [.atom _], h => by simp [lastOkC] at h
-  | [.ite ..], h => by simp [lastOkC] at h
-  | [.match_ ..], h => by simp [lastOkC] at h
-  | [.call ..], h => by simp [lastOkC] at h
-  | [.callIf ..], h => by simp [lastOkC] at h
-  | [.dispatch ..], h => by simp [lastOkC] at h
-
-/-- On a path through the last window's statements, which return, every atom before the `ret`
-is an event. -/
-theorem atoms_last {ss : List Stmt} (h : lastOkC ss = true) {o : Out} (hw : walk σ ss = o)
-    (hs : o ≠ .stuck) {a : Core.Atom} (ha : Stmt.atom a ∈ ss) : Ev.atom a ∈ o.evs := by
-  obtain ⟨A, vs, rfl, hA⟩ := lastOkC_split h
-  rw [walk_appendC] at hw
-  rcases walk_noRetC A hA with ⟨eA, h1⟩ | h1
-  · rw [h1] at hw
-    subst hw
-    simp only [walk, walk1, Out.seq, Out.pre, Out.evs, List.append_nil]
-    rcases List.mem_append.mp ha with ha | ha
-    · exact atom_on_pathC h1 ha
-    · simp at ha
-  · rw [h1] at hw
-    exact absurd hw.symm (by simpa [Out.seq] using hs)
-
-end Walk
 
 /-! ## The atoms of a path hold -/
 

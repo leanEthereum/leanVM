@@ -174,19 +174,6 @@ theorem partEnt_zero {j i : ℕ} (h : cplWin j i 0 = true) :
 
 /-! ## The body returns only at its end -/
 
-theorem lastOkC_append : ∀ (A : List Stmt) {B : List Stmt}, Stmt.noRetList A = true →
-    lastOkC B = true → lastOkC (A ++ B) = true
-  | [], _, _, hB => hB
-  | a :: A, B, hA, hB => by
-    simp only [Stmt.noRetList, Bool.and_eq_true] at hA
-    have ih := lastOkC_append A hA.2 hB
-    cases h : A ++ B with
-    | nil => rw [h] at ih; simp [lastOkC] at ih
-    | cons x xs =>
-      rw [List.cons_append, h]
-      rw [h] at ih
-      cases a <;> simp_all [lastOkC, Stmt.noRet]
-
 /-- **A function the check accepts returns only at its end**: its parts follow one another
 through the body, each but the last returning nowhere. -/
 theorem lastBody {j : ℕ} (hok : CplOk j)
