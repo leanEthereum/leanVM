@@ -56,7 +56,11 @@ noncomputable def bookW (ws : List Exec.Atom) : Book := ws.foldl addW .nil
 
 end
 
-namespace Trie
+end LeanVM.Guest.Local
+
+namespace LeanVM.Guest.Exec.Trie
+
+public section
 
 variable {α : Type} {a : α}
 
@@ -96,7 +100,13 @@ theorem get_set_ne : ∀ {d : ℕ} {t : Trie α} {n m : ℕ}, m ≠ n → (t.set
           · rw [ite_eq_left hm1, ite_eq_left hm1]
           · rw [ite_eq_right hm1, ite_eq_right hm1]; exact get_set_ne (by omega)
 
-end Trie
+end
+
+end LeanVM.Guest.Exec.Trie
+
+namespace LeanVM.Guest.Local
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
 
 public section
 
