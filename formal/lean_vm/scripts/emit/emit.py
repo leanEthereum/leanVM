@@ -50,6 +50,8 @@ class St:
         self.pc, self.out, self.sites, self.sc, self.tbl = 0, [], sites, Scope(), []
         # the chain a `match` chained into the next one leaves for it (`ChainIn`)
         self.chain = None
+        # a tail call was emitted: the next statement must be `ret []` (`St.tail`)
+        self.tail = False
         self.may, self.must, self.bad = w, w, 0
 
 
@@ -422,13 +424,18 @@ class Emitter:
     def emit_l(self, stmts, st):
         for s in stmts:
             self.emit_s(s, st)
-        self.need(st.chain is None, 45, st)
+        self.need(st.chain is None and not st.tail, 45, st)
 
     def emit_s(self, stmt, st):
         s = self.next_site(stmt, st)
         k = stmt[0]
         if st.chain is not None and not (k == 'match' and s['form'] & 2):
             self.push(('fail', 45), st)
+        if st.tail:
+            if k == 'ret' and not stmt[1]:
+                st.tail = False
+            else:
+                self.push(('fail', 46 if k == 'match' else 45), st)
         self.plumbs(s['pre'], st)
         if k == 'a':
             self.emit_atom(s, stmt[1], st)
@@ -519,11 +526,18 @@ class Emitter:
             self.emit_call(s['form'] & 1, f, nfp, en, one, self.cs(args), self.cs(rets), st)
         elif k == 'callIf':
             _, cv, f, args = stmt
+            # a tail call (bit `2`, or the loop tail) is outside `main` and followed by `ret []`
             if s['form'] & 4 and len(s['cells']) >= 2:
+                if s['form'] & 2:
+                    self.need(not self.X.main, 62, st)
                 self.emit_call(s['form'], f, s['cells'][0], s['cells'][1], self.c(cv), self.cs(args), [], st)
+                if s['form'] & 2:
+                    st.tail = True
             elif not s['form'] & 4 and len(s['cells']) >= 4:
                 scale, nfp, en, fpc = s['cells'][:4]
+                self.need(not self.X.main, 62, st)
                 self.emit_tail(f, s['mid'], scale, nfp, en, fpc, self.c(cv), self.cs(args), st)
+                st.tail = True
             else:
                 self.push(('fail', 61), st)
         elif k == 'dispatch':

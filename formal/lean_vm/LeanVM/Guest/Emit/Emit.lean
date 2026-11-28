@@ -54,6 +54,8 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   tail (`lower_call`'s `tail` branch, after `opt.rs`): `SET scale g^fs`, `MUL fp scale nfp`, the
   `mid` plumbing, `SET entry`, the arguments stored into the next frame unless the cell already is
   the next frame's (`fs + 2 + k`), the frame pointer and return registers, `JUMP c entry nfp`.
+  A tail call (the loop tail, or bit `2`), whose callee returns to this function's caller, is
+  outside `main` and followed by `ret []` (`St.tail`, `chainOk`).
 * `dispatch` (`lower_dispatched_call`): the arguments stored, `DEREF nfp 1 0 .fp`, `SET join`,
   `DEREF nfp 0 join`, the slot read, `JUMP one entry nfp`, the returns loaded at the join.
 * `ret` (`lower_return`): the returned values copied into the return area unless already there,
@@ -421,15 +423,17 @@ def join2 (sc0 : Scope) (other st : St) : St :=
 
 /-! ## Statements -/
 
-/-- A pending chain is entered by a `match` next, never by another statement or a block's end. -/
+/-- A pending chain is entered by a `match` next, never by another statement or a block's end; a
+tail call is followed by `ret []`, never by another statement or a block's end. -/
 def chainOk : Core.Stmt → St → St
-  | .match_ _ _, st => st
-  | _, st => need st.chain.isEmpty 45 st
+  | .match_ _ _, st => need (!st.tail) 46 st
+  | .ret [], st => need st.chain.isEmpty 45 { st with tail := false }
+  | _, st => need (st.chain.isEmpty && !st.tail) 45 st
 
 mutual
 /-- **A block.** -/
 noncomputable def emitL (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : List Core.Stmt → St → St
-  | [], st => need st.chain.isEmpty 45 st
+  | [], st => need (st.chain.isEmpty && !st.tail) 45 st
   | s :: ss, st => emitL X loc fs np ss (emitS X loc fs np s (chainOk s st))
 
 /-- **A statement**, consuming its site. -/
@@ -494,9 +498,13 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
       match pop st with
       | (s, st0) =>
         match Nat.beq (Nat.land s.form 4) 4, s.cells, plumbs X s.pre st0 with
-        | true, nfp :: en :: _, st1 => emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] st1
+        | true, nfp :: en :: _, st1 =>
+            bif Nat.beq (Nat.land s.form 2) 2 then
+              { emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] (need (!X.main) 62 st1) with tail := true }
+            else emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] st1
         | false, scale :: nfp :: en :: fpc :: _, st1 =>
-            emitTail X fs f s.mid scale nfp en fpc (cellOf loc c) (cellsOf loc args) st1
+            { emitTail X fs f s.mid scale nfp en fpc (cellOf loc c) (cellsOf loc args) (need (!X.main) 62 st1) with
+              tail := true }
         | _, _, st1 => push (.fail 61) st1
   | .dispatch x fs' args rets, st =>
       match pop st with
@@ -545,7 +553,7 @@ def init (np : ℕ) (main : Bool) (fp0 : ℕ) (sites : List Site) : St :=
   match bif main then 0 else Nat.sub (Nat.shiftLeft 1 (Nat.add 2 np)) 1 with
   | w =>
     match bif has fp0 then setb w fp0 else w with
-    | w' => ⟨0, [], sites, { fp := fp0 }, [], w', w', 0, []⟩
+    | w' => ⟨0, [], sites, { fp := fp0 }, [], w', w', 0, [], false⟩
 
 /-- **The emitter's run** over function `cf` at choices `A` in context `X`. -/
 noncomputable def run (X : Ctx) (cf : Core.Fn) (A : Choices) : St :=
