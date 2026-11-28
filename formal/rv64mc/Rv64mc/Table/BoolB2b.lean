@@ -11,11 +11,14 @@
     contract (`BoolB1a.reserveEB`); `linearTransposeW` its heap use;
   * `instanceWeightsB`: `instance_weights` with no abort under `Fits` of `iwBudget` (`InstanceWeightsB.specB`), over
     the same and the bit-filtered sum's contract with no abort (`BoolB1b.eSumEmbedBitsB`); `instanceWeightsW` its
-    heap use.
+    heap use;
+  * `tryFromFnLanesB`: `try_from_fn` building `verify_layer`'s lane weights with no abort on a slice of at least
+    `25` elements (`TryFromFnB.SpecB`); `tryFromFnLanesW` its heap use (`NEXT` kept).
 
   ## Main results
 
-  * `linearTransposeB`, `linearTransposeW`, `instanceWeightsB`, `instanceWeightsW`
+  * `linearTransposeB`, `linearTransposeW`, `instanceWeightsB`, `instanceWeightsW`, `tryFromFnLanesB`,
+    `tryFromFnLanesW`
 -/
 
 import Rv64mc.Table.BoolB1a
@@ -23,6 +26,8 @@ import Rv64mc.Table.VecT
 import Rv64mc.Table.BoolB1b
 import Rv64mc.Proof.Keccak.InstanceWeightsB
 import Rv64mc.Proof.Keccak.LinearTransposeB
+import Rv64mc.Proof.Keccak.TryFromFnB
+import Rv64mc.Gen.Link.Core
 import Rv64mc.Gen.Link.Verifier.Keccak
 
 namespace Rv64mc.Table.BoolB2b
@@ -93,6 +98,25 @@ theorem instanceWeightsW (hd : FieldT.ClmulTable env)
   InstanceWeightsB.within (instanceWeightsB env hd hemb hnext)
     (fun hE => instanceWeightsB (env.lowerHeap hE) hd hemb hnext)
 
+/-- **`try_from_fn` building `verify_layer`'s lane weights with no abort at the image** (function 142). -/
+theorem tryFromFnLanesB (hd : FieldT.ClmulTable env)
+    (hdat : DataRef.InData env [(Core.Array.TryFromFnNeverShortCircuHc949fc7d.link.d_c8_e5d50e4a,
+      Core.Array.TryFromFnNeverShortCircuHc949fc7d.d_c8_e5d50e4a_words)]) :
+    TryFromFnB.SpecB env (liftProg fns) Idx.Core.Array.TryFromFnNeverShortCircuHc949fc7d
+      Needs.Core.Array.TryFromFnNeverShortCircuHc949fc7d :=
+  TryFromFnB.total env _ _ Core.Array.TryFromFnNeverShortCircuHc949fc7d.link
+    Core.Array.TryFromFnNeverShortCircuHc949fc7d.tmpl_eq Core.Array.TryFromFnNeverShortCircuHc949fc7d.wf hdat
+    (by decide) (by decide) (by decide) (FieldT.eMul env hd) (RuntimeT.panicBoundsCheck env) (CopyUseT.memcpy env)
+
+/-- **`try_from_fn`'s heap use**: `NEXT` kept. -/
+theorem tryFromFnLanesW (hd : FieldT.ClmulTable env)
+    (hdat : DataRef.InData env [(Core.Array.TryFromFnNeverShortCircuHc949fc7d.link.d_c8_e5d50e4a,
+      Core.Array.TryFromFnNeverShortCircuHc949fc7d.d_c8_e5d50e4a_words)]) :
+    HoldsT env (liftProg fns) Idx.Core.Array.TryFromFnNeverShortCircuHc949fc7d
+      Needs.Core.Array.TryFromFnNeverShortCircuHc949fc7d (TryFromFnB.PreB env)
+      (fun _ m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + 0) TryFromFnT.OutT :=
+  TryFromFnB.within (tryFromFnLanesB env hd hdat) (fun hE => tryFromFnLanesB (env.lowerHeap hE) hd hdat)
+
 end Rv64mc.Table.BoolB2b
 
 /-- info: 'Rv64mc.Table.BoolB2b.linearTransposeB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -110,3 +134,11 @@ end Rv64mc.Table.BoolB2b
 /-- info: 'Rv64mc.Table.BoolB2b.instanceWeightsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2b.instanceWeightsW
+
+/-- info: 'Rv64mc.Table.BoolB2b.tryFromFnLanesB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2b.tryFromFnLanesB
+
+/-- info: 'Rv64mc.Table.BoolB2b.tryFromFnLanesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2b.tryFromFnLanesW

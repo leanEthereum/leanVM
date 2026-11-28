@@ -161,9 +161,7 @@ theorem midB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
 
 set_option rv_sym.heap true in
 /-- **The weights' loop with no stop**: `InstanceWeightsT.loopB` over the sum's contract with no abort (its range
-    `0..24`, the iterator, `e` and `powers` on the stack), from its head: the next entry `e` of the table stored at `top - 108`, the iterator over
-    its bits built at `top - 104`, their sum (`E::sum`) stored in the block; back to the head, or on to the exit;
-    one weight fewer left. -/
+    `0..24`, the iterator, `e` and `powers` on the stack). -/
 theorem loopBB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     (hd : DataRef.InData env [(L.d_c64_a72ced70, d_c64_a72ced70_words)])
     {need needS : Nat} (hnS : 528 + needS ≤ need)
