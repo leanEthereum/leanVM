@@ -10,7 +10,8 @@ public import LeanVM.Guest.Bridge.FrameMap
 public import LeanVM.Guest.Bridge.StepRule
 public import LeanVM.Guest.Bridge.JumpCellsPack
 public import LeanVM.Guest.Bridge.JumpCellsSound
-public import LeanVM.Guest.B2C.CplWalk
+public import LeanVM.Guest.B2C.FnIdx
+public import LeanVM.Guest.B2C.CellsHold
 public import LeanVM.Guest.B2C.Table
 public import LeanVM.Guest.SoundFacts
 public import LeanVM.Guest.Mode.SoundOp

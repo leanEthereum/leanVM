@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.CplSem
 public import LeanVM.Guest.JumpTable
+public import LeanVM.Guest.B2C.Table
 import Mathlib.Data.List.GetD
 
 /-!
@@ -51,26 +52,6 @@ theorem ksum_succ (ck : List (Opcode → ℕ)) (n : ℕ) (op : Opcode) :
     simp
 
 /-! ## Functions and calls -/
-
-theorem idxOf_coreOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : idxOf (coreOf j).name = some j := by
-  have hl : j - 1 < coreProgram.length := by
-    have := coreProgram_length
-    have : nFns = fn_count% := rfl
-    omega
-  have hc : coreOf j = coreProgram[j - 1] := by unfold coreOf; exact nth_eq hl
-  unfold idxOf Core.Program.indexOf?
-  rw [hc]
-  have : coreProgram.findIdx? (·.name == coreProgram[j - 1].name) = some (j - 1) := by
-    rw [List.findIdx?_eq_some_iff_getElem]
-    refine ⟨hl, by simp, fun k hk he ↦ ?_⟩
-    have hn := coreProgram_names_nodup
-    have hk' : k < (coreProgram.map (·.name)).length := by simp; omega
-    have hj' : j - 1 < (coreProgram.map (·.name)).length := by simp; omega
-    have := (List.Nodup.getElem_inj_iff hn (hi := hk') (hj := hj')).mp (by simpa using he)
-    omega
-  rw [this]
-  simp only [Option.map_some, Option.some.injEq]
-  omega
 
 /-- A callee the code reaches, by its entry. -/
 theorem calleeC_some {X : CX} (hG : X.G = glob.restrict X.callees) {e j' : ℕ} (h : calleeC X e = some j') :
@@ -450,54 +431,6 @@ theorem self_is (H : WH L j fp X segs wJ wenv σ es vs kfps hdr ck) {ft : Tgt} (
     rw [gpow_zero']
     exact H.ctx.fpOne hself
   · cases hself
-
-/-- A slot of the jump table is one of `main`'s table cells. -/
-theorem tbl_jt_mem {s t : ℕ} (h : glob.jt.get s = some t) : ∃ w, (s, w) ∈ tableCells := by
-  have he := JumpTable.allEntries_get JumpTable.jtOk (show Data.jtTrie.get s = some t from h)
-  rw [Nat.one_mul, Nat.add_zero] at he
-  unfold JumpTable.entryOk at he
-  rw [Bool.and_eq_true] at he
-  obtain ⟨hlt, he⟩ := he
-  have hlen : s - Data.mainCells < Data.f0.instructionCount := by simpa using hlt
-  obtain ⟨o, k0, k1, hins, hmem⟩ := End.f0_instr hlen
-  rw [hins] at he
-  simp only [Bool.and_eq_true, beq_iff_eq] at he
-  obtain ⟨⟨rfl, -⟩, -⟩ := he
-  exact ⟨_, hmem⟩
-
-/-- **Slot `s` of the jump table**, holding `g^e`: the table cell found there. -/
-theorem tbl_slot {κ : ℕ} {L : MemoryImage κ} (hjt : JTHolds glob L)
-    (htab : ∀ q ∈ tableCells, L.read (addressOfIndex q.1) = some q.2) {s e : ℕ} (h : glob.jt.get s =
-        some e) :
-    (tableCells.find? fun q ↦ q.1 == s) = some (s, ofK (addressOfIndex e)) ∧
-      s < Data.mainCells + Data.jtSlots := by
-  obtain ⟨w, hw⟩ := tbl_jt_mem h
-  have hs := tableCells_off hw
-  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp
-    ((List.find?_isSome (p := fun q : ℕ × E ↦ q.1 == s)).mpr ⟨_, hw, by simp⟩)
-  have hq1' : (q.1 == s) = true := List.find?_some (p := fun q : ℕ × E ↦ q.1 == s) hq
-  have hq1 : q.1 = s := beq_iff_eq.mp hq1'
-  have hr := htab q (List.mem_of_find?_eq_some hq)
-  rw [hq1, hjt s e h] at hr
-  refine ⟨?_, hs.2⟩
-  rw [hq]
-  exact congrArg some (Prod.ext hq1 (Option.some.inj hr).symm)
-
-/-- The table word `armWord` at the selector `g^k` is slot `base + k`'s. -/
-theorem tbl_armWord {σ : Val} {x base k e : ℕ} (hk : σ (V.n x) = ofK (addressOfIndex k))
-    (hf : (tableCells.find? fun q ↦ q.1 == base + k) = some (base + k, ofK (addressOfIndex e)))
-    (hlt : base + k < Data.mainCells + Data.jtSlots) : armWord σ x base = ofK (addressOfIndex e) := by
-  simp only [Data.mainCells, Data.jtSlots] at hlt
-  unfold armWord
-  split
-  case isFalse hn => exact absurd ⟨k, by omega, hk⟩ hn
-  rename_i h
-  have hle : Nat.find h ≤ k := Nat.find_min' h ⟨by omega, hk⟩
-  have hsp := (Nat.find_spec h).2
-  have he : Nat.find h = k := gpow_injOn (by simp only [Set.mem_Iio]; omega)
-    (by simp only [Set.mem_Iio]; omega) (ofK_injective (hsp.symm.trans hk))
-  rw [he, hf]
-  rfl
 
 /-- **The table read an arm of a chained `match` sets up holds**, on the arm the path takes. -/
 theorem armTg_ok (H : WH L j fp X segs wJ wenv σ es vs kfps hdr ck) {st : CW} {W0 : Registers K} {n : ℕ}

@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B2C.Cpl
 public import LeanVM.Guest.B2C.CplSpec
-import all LeanVM.Guest.Data.Functions
+public import LeanVM.Guest.B2C.FnIdx
 
 /-!
 # Inverting the walk
@@ -31,14 +31,6 @@ def RC.ok : RC → Bool
   | _ => true
 
 /-! ## Callees by entry -/
-
-theorem functions_lengthC : Data.functions.length = nFns := by decide +kernel
-
-theorem nth_getD {α : Type} : ∀ (l : List α) (n : ℕ) (d : α), listElementOrDefault l n d =
-    l.getD n d
-  | [], _, _ => rfl
-  | _ :: _, 0, _ => rfl
-  | _ :: as, n + 1, d => nth_getD as n d
 
 /-- **A callee the check finds**: a good function entered there, one of the function's callees,
 with its signature. -/

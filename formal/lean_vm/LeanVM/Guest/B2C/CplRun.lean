@@ -123,11 +123,6 @@ end Win
 
 /-! ## A part's context -/
 
-theorem fnOf_memC {j : ℕ} (h : j < nFns) : fnOf j ∈ Data.functions := by
-  unfold fnOf
-  rw [nth_eq (functions_lengthC ▸ h)]
-  exact List.getElem_mem _
-
 /-- The context of part `k` of window `i` of function `j`. -/
 noncomputable def Xp (j i k : ℕ) : CX :=
   cxOf j (index (segsW j i)) (clocW (certOf j) i) (statT (fsN j) (plumbOf j).stat .nil)
