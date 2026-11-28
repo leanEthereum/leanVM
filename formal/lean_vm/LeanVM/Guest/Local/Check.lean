@@ -1315,6 +1315,19 @@ noncomputable def wholeOk (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Bo
   D.shapeOk && D.rootOk (sizeL cf.body) && D.ctxOk && D.extOk && D.cutsOk C cf && D.headerOk f cf C &&
     D.cellsOk C && D.nodesOk C.facts && Nat.beq (chunksLen f.chunks) D.lay.n && chunksFull f.chunks
 
+/-- `wholeOk` but the root block's and the cuts' checks, which walk the whole body: a large
+function's three are separate declarations (`wholeOk_of`). -/
+noncomputable def wholeR (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Bool :=
+  D.shapeOk && D.ctxOk && D.extOk && D.headerOk f cf C && D.cellsOk C && D.nodesOk C.facts &&
+    Nat.beq (chunksLen f.chunks) D.lay.n && chunksFull f.chunks
+
+theorem wholeOk_of {f : CompiledFunction} {cf : Fn} {C : Check.Cert} (hr : D.rootOk (sizeL cf.body) = true)
+    (hc : D.cutsOk C cf = true) (h : D.wholeR f cf C = true) : D.wholeOk f cf C = true := by
+  simp only [wholeR, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
+  simp only [wholeOk, Bool.and_eq_true]
+  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, hr⟩, h2⟩, h3⟩, hc⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩
+
 end LCert
 
 /-- Ranges `(a, k, r)` covering the offsets from `a` to `n`, each starting where the last ended. -/

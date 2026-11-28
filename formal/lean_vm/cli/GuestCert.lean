@@ -2674,11 +2674,16 @@ def lanesHex (vs : List ℕ) (d : ℕ) : String :=
   let t := s.dropWhile (· == '0')
   if t.isEmpty then "0" else t.toString
 
-/-- The lanes of a chunk of the columnar atom check (`Pack/Cols/K*`): its columns of `256`-bit lanes stay below 2 MB. -/
-def colAtomChunk : ℕ := 16384
+/-- The lanes of a chunk of the columnar atom check (`Pack/Cols/K*`), a power of two (its joins'
+networks): its module stays below 4 GB. -/
+def colAtomChunk : ℕ := 8192
 
-/-- The positions and offsets of a batch of small functions' local checks (`Pack/Cols/W*`). -/
-def colRows : ℕ := 130000
+/-- The cost of a batch of small functions' local checks (`Pack/Cols/W*`), by `colCostOf`. -/
+def colCost : ℕ := 400000
+
+/-- A small function's local checks' cost, from its positions and code offsets: the walk's per
+position, the code's per offset, the whole-vector checks' per function, as measured. -/
+def colCostOf (positions offsets : ℕ) : ℕ := 8 * positions + 3 * offsets + 450
 
 /-- The body parts of a large function's local check a module holds (`Pack/Cols/GP*`). -/
 def partGroup : ℕ := 4
@@ -7180,22 +7185,34 @@ noncomputable def certs : List Check.Cert :=
     let mut cur : Array ℕ := #[]
     let mut rows := 0
     for js in packJs do
-      let r := js.foldl (fun a j => a + total j + codeN j) 0
-      if !cur.isEmpty && rows + r > LayoutGen.colRows then
+      let r := js.foldl (fun a j => a + LayoutGen.colCostOf (total j) (codeN j)) 0
+      if !cur.isEmpty && rows + r > LayoutGen.colCost then
         batches := batches.push cur.toList
         cur := #[]
         rows := 0
       cur := cur ++ js.toArray
       rows := rows + r
     unless cur.isEmpty do batches := batches.push cur.toList
+    -- the atoms' chunks over every small function, in the batches' order (`t` an index into `small`),
+    -- each module naming the functions of its segments only
+    let small := batches.toList.flatten
+    let chunks := segsOf small
+    for (segs, c) in chunks.zipIdx do
+      let ts := (segs.map (·.1)).eraseDups
+      let segsL := segs.map fun (t, a, len) => (ts.idxOf t, a, len)
+      let jsL := ts.map fun t => small.getD t 0
+      files := files.push (packPath colDir s!"K{c}",
+        chunkText s!"K{c}" s!"The columnar atom checks of compiled functions {lnames jsL}." jsL segsL)
+    let pieces (t : ℕ) : List (String × ℕ × ℕ × ℕ) := chunks.zipIdx.flatMap fun (segs, c) =>
+      segs.zipIdx.filterMap fun ((t', a, len), i) =>
+        if t' == t then some (s!"K{c}", i, a, len) else none
+    let mut t0 := 0
     for (js, b) in batches.toList.zipIdx do
-      let chunks := segsOf js
-      for (segs, c) in chunks.zipIdx do
-        files := files.push (packPath colDir s!"K{b}_{c}",
-          chunkText s!"K{b}_{c}" s!"The columnar atom checks of compiled functions {lnames js}, chunk {c}." js segs)
-      let pieces (t : ℕ) : List (String × ℕ × ℕ × ℕ) := chunks.zipIdx.flatMap fun (segs, c) =>
-        segs.zipIdx.filterMap fun ((t', a, len), i) => if t' == t then some (s!"K{b}_{c}", i, a, len) else none
+      let tb := t0
+      t0 := t0 + js.length
+      let ks := (chunks.zipIdx.filter fun (segs, _) => segs.any fun (t, _, _) => tb ≤ t && t < tb + js.length).map (·.2)
       let body := String.join (js.zipIdx.map fun (j, t) =>
+        let t := tb + t
         let (len, tot, nn) := shapes[j - 1]!
         okNs j (thm j "local_whole_ok" "its whole-vector checks pass" "lcert.wholeOk code core (cert.withPows Data.powTree)" ++
           thm j "local_cover_ok" "its code and body are one range each"
@@ -7204,7 +7221,7 @@ noncomputable def certs : List Check.Cert :=
           colPart j 0 len 0 tot 0 0 ++ holdThm (pieces t) j ++ passThm j 1 1))
       files := files.push (packPath colDir s!"W{b}", colHeader s!"W{b}"
         s!"The local soundness checks of compiled functions {lnames js}, their atoms by columns." js
-        ((List.range chunks.length).map fun c => colPre ++ s!"K{b}_{c}") ++ body)
+        (ks.map fun c => colPre ++ s!"K{c}") ++ body)
       for j in js do pass := pass.insert j (colPre ++ s!"W{b}")
     -- each large function apart
     for j in ((List.range (n + 1)).drop 1).filter (!isSmall ·) do
@@ -7214,12 +7231,17 @@ noncomputable def certs : List Check.Cert :=
         let codesT := "[" ++ ", ".intercalate (codes.map fun (a, m, r) => s!"({a}, {m}, {r})") ++ "]"
         let partsT := "[" ++ ", ".intercalate (parts.map fun (a, m, p, pN, arms) => s!"({a}, {a + m}, {p}, {pN}, {arms})") ++ "]"
         let mut mods : Array String := #[]
-        files := files.push (packPath colDir s!"GW{j}", colHeader s!"GW{j}" s!"The whole-vector checks of `{fns[j]!.name}`." [j] [] ++
-          okNs j (thm j "local_whole_ok" "its whole-vector checks pass" "lcert.wholeOk code core (cert.withPows Data.powTree)" ++
+        -- the whole-vector checks in three modules: the root block's and the cuts' each walk the whole body
+        files := files.push (packPath colDir s!"GW{j}", colHeader s!"GW{j}" s!"The whole-vector checks of `{fns[j]!.name}` but its root's and cuts'." [j] [] ++
+          okNs j (thm j "local_whole_r" "its whole-vector checks but the root's and the cuts' pass" "lcert.wholeR code core (cert.withPows Data.powTree)" ++
             thm j "local_cover_ok" "its code's and body's ranges cover them"
               (s!"(Local.rangesCover 0 {codesT} lcert.lay.n && {codesT}.all (fun t ↦ Nat.blt t.2.2 lcert.lay.nr) && " ++
                 s!"Local.partsCover 0 0 {partsT} core.body.length)")))
-        mods := mods.push (colPre ++ s!"GW{j}")
+        files := files.push (packPath colDir s!"GR{j}", colHeader s!"GR{j}" s!"The root block's check of `{fns[j]!.name}`." [j] [] ++
+          okNs j (thm j "local_root_ok" "its root block passes" "lcert.rootOk (Local.sizeL core.body)"))
+        files := files.push (packPath colDir s!"GU{j}", colHeader s!"GU{j}" s!"The cuts' check of `{fns[j]!.name}`." [j] [] ++
+          okNs j (thm j "local_cuts_ok" "its cuts pass" "lcert.cutsOk (cert.withPows Data.powTree) core"))
+        mods := mods.push (colPre ++ s!"GW{j}") |>.push (colPre ++ s!"GR{j}") |>.push (colPre ++ s!"GU{j}")
         for ((a, m, r), i) in codes.zipIdx do
           files := files.push (packPath colDir s!"GC{j}_{i}", colHeader s!"GC{j}_{i}" s!"A code range of `{fns[j]!.name}`." [j] [] ++
             okNs j (thm j s!"local_code_ok_{i}" s!"its code from offset {a} passes"
@@ -7240,7 +7262,11 @@ noncomputable def certs : List Check.Cert :=
         let pieces := chunks.zipIdx.flatMap fun (segs, c) => segs.zipIdx.map fun ((_, a, len), i) => (s!"GK{j}_{c}", i, a, len)
         files := files.push (packPath colDir s!"GL{j}", colHeader s!"GL{j}"
           s!"What the local soundness checks of `{fns[j]!.name}` give." [j] mods.toList ++
-          okNs j (holdThm pieces j ++ passThm j codes.length parts.length))
+          okNs j (holdThm pieces j ++
+            s!"/-- `{fns[j]!.name}`: its whole-vector checks pass. -/\ntheorem local_whole_ok :\n" ++
+            "    lcert.wholeOk code core (cert.withPows Data.powTree) = true :=\n" ++
+            "  Local.LCert.wholeOk_of _ local_root_ok local_cuts_ok local_whole_r\n\n" ++
+            passThm j codes.length parts.length))
         pass := pass.insert j (colPre ++ s!"GL{j}")
     return (files.toList, pass)
   let colFiles := colRoute.1
