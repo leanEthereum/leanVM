@@ -3,15 +3,18 @@
 
   `Vec<T>::reserve`'s partial contract (`ReserveSpec`) at the image for each `T` the image keeps, from its proof
   (`Proof/Runtime/Reserve.lean`) and `do_reserve_and_handle`'s instance with `memcpy` proved
-  (`Table/RuntimeP8P1.doReserve`). Left: `alloc`'s two facts about the image (`hnext`, `hend`).
+  (`Table/RuntimeP8P1.doReserve`); both instances of `try_allocate_in` (`Proof/Runtime/TryAllocateIn.lean`), the
+  verifier's over `memset`'s corrected contract. Left: `alloc`'s two facts about the image (`hnext`, `hend`).
 
   ## Main results
 
   * `reserveE`, `reserveOptionE`, `reserveK`, `reserveU8`, `reserveForm`, `reserveUsize`, `reserveBusBlock`
+  * `tryAllocateInRv64`, `tryAllocateIn`
 -/
 
 import Rv64mc.Table.RuntimeP8P1
 import Rv64mc.Proof.Runtime.Reserve
+import Rv64mc.Proof.Runtime.TryAllocateIn
 
 namespace Rv64mc.Table.AllocP8P1
 
@@ -65,6 +68,22 @@ theorem reserveBusBlock :
     Alloc.Vec.VecBusBlock.Reserve.wf
     (RuntimeP8P1.doReserve env hnext hend)
 
+/-- **The guest crate's `try_allocate_in` at the image** (function 3). -/
+theorem tryAllocateInRv64 :
+    TryAllocRv64Spec env (liftProg fns) Idx.Alloc.RawVec.RawVecInner.TryAllocateInInVerifierRv64
+      Needs.Alloc.RawVec.RawVecInner.TryAllocateInInVerifierRv64 :=
+  TryAllocateIn.rv64_ok env _ _ Alloc.RawVec.RawVecInner.TryAllocateInInVerifierRv64.link
+    Alloc.RawVec.RawVecInner.TryAllocateInInVerifierRv64.tmpl_eq Alloc.RawVec.RawVecInner.TryAllocateInInVerifierRv64.wf
+    (by decide) (Table.Runtime.alloc env hnext hend)
+
+/-- **The verifier's `try_allocate_in` at the image** (function 37). -/
+theorem tryAllocateIn :
+    TryAllocSpec env (liftProg fns) Idx.Alloc.RawVec.RawVecInner.TryAllocateInInVerifier
+      Needs.Alloc.RawVec.RawVecInner.TryAllocateInInVerifier :=
+  TryAllocateIn.ok env _ _ Alloc.RawVec.RawVecInner.TryAllocateInInVerifier.link
+    Alloc.RawVec.RawVecInner.TryAllocateInInVerifier.tmpl_eq Alloc.RawVec.RawVecInner.TryAllocateInInVerifier.wf
+    (by decide) (by decide) (Table.Runtime.alloc env hnext hend) (RuntimeP8P1.memset env)
+
 end Rv64mc.Table.AllocP8P1
 
 /-- info: 'Rv64mc.Table.AllocP8P1.reserveE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -94,3 +113,11 @@ end Rv64mc.Table.AllocP8P1
 /-- info: 'Rv64mc.Table.AllocP8P1.reserveBusBlock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.AllocP8P1.reserveBusBlock
+
+/-- info: 'Rv64mc.Table.AllocP8P1.tryAllocateInRv64' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.AllocP8P1.tryAllocateInRv64
+
+/-- info: 'Rv64mc.Table.AllocP8P1.tryAllocateIn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.AllocP8P1.tryAllocateIn
