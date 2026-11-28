@@ -645,13 +645,15 @@ noncomputable def recAtP (p : ℕ) : ℕ :=
 /-- The offset the run is at when a block of context `⟨e, t, a⟩` is entered at position `q` by
 record `y`: its start `cs` at its first position, else (back from a branch statement's arms) the
 join of the branch statement of block `b` ending at `q`, named by an arm of it (`rArm y`) and read
-from its own record: an `ite`'s nonzero arm's end, a `match`'s record `b`. -/
+from its own record, at a position before `q` (so one the walk checked): an `ite`'s nonzero arm's
+end, a `match`'s record `b`. -/
 noncomputable def loIn (b cs a q y : ℕ) : Option ℕ :=
   bif Nat.beq a q then some cs
   else seqN (rArm y) fun r ↦
     let A := D.lay.blk r
     seqN (D.recAtP A.br) fun yb ↦
-    bif Nat.blt 0 r && Nat.blt r D.lay.nb && Nat.beq A.par b && Nat.beq (rCtl yb) 1 && Nat.beq (sBlk yb) b then
+    bif Nat.blt 0 r && Nat.blt r D.lay.nb && Nat.beq A.par b && Nat.blt A.br q && Nat.beq (rCtl yb) 1 &&
+        Nat.beq (sBlk yb) b then
       bif Nat.beq (sKind yb) 1 then
         (let N := D.lay.blk (D.lay.blk (sArm0 yb)).hi
          bif Nat.beq N.se q then some N.ce else none)
@@ -970,10 +972,11 @@ noncomputable def codeRange (f : CompiledFunction) (a k r : ℕ) : Bool :=
         D.codeFrom ((f.code.drop a).take k) a x codeC ls b cs ce e r) (D.code.leaves.drop (Nat.div a codeC))
 
 /-- The walk's state at top-level position `p` of a body of context `c`: block `0`, the run at the
-offset `p`'s record gives, the cuts from `p`, the records from `p`. -/
+offset `p`'s record gives (the body's start at `p = 0`), the cuts from `p`, the records from `p`. -/
 noncomputable def stAt (c : Ctx) (p : ℕ) : St :=
   let B := D.lay.blk 0
-  seqN B.cs fun cs ↦ seqN B.ce fun ce ↦ seqN (xDl (D.ext 0)) fun dl ↦ seqN (rFr (D.recAtP p)) fun lo ↦
+  seqN B.cs fun cs ↦ seqN B.ce fun ce ↦ seqN (xDl (D.ext 0)) fun dl ↦
+  seqN (bif Nat.beq p 0 then cs else rFr (D.recAtP p)) fun lo ↦
   seqN (D.cuts.countP (fun r ↦ Nat.blt r.1 p)) fun ci ↦ seqN (Nat.mod p stmtC) fun j ↦
     let cr := D.cuts.dropWhile (fun r ↦ Nat.blt r.1 p)
     List.rec (motive := fun _ ↦ St) ⟨0, cs, ce, c, dl, lo, ci, cr, 0, 0, []⟩
