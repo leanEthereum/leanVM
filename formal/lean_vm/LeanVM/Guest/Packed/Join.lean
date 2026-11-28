@@ -46,7 +46,6 @@ holds on the sorted columns. -/
 def sortJoinOk (w n : ℕ) (st : List Stage) (K D : ℕ) : Bool :=
   Net.ok w n st && joinOk w n (Net.run w n st K) (Net.run w n st D)
 
-end
 
 variable {w n : ℕ}
 
@@ -126,4 +125,5 @@ theorem join_spec (hw : 2 ≤ w) {st : List Stage} (hs : ∀ g ∈ st, g.s < w) 
   · exact run i j hij hj hab
   · exact (run j i hij hi hab.symm).symm
 
+end
 end LeanVM.Guest.Packed
