@@ -215,7 +215,7 @@ theorem find?_mem {f : String} {fn : Fn} (h : P.find? f = some fn) : fn ∈ P �
 mutual
 /-- **In a valid run started with its entries' words, every instance's parameters hold its
 entries' words**, for a table right of the program. -/
-theorem insts_consts (hT : ConstsOk T P = true) : ∀ (t : Tree) (fp : ℕ) (hdr : E × E)
+theorem insts_consts (hT : ConstsOk T P = true) : ∀ (t : Tree) (fp : ℕ × ℕ) (hdr : E × E)
     {args rets : List E}, t.Valid P rd args rets → (∀ x ∈ T t.name, args[x.1]? = some x.2) →
     ∀ I ∈ t.insts fs lp H fp hdr, ParamsIn T P I.t
   | .node f σ bufs kids, fp, hdr, args, rets, hv, ha, I, hI => by
@@ -236,7 +236,7 @@ theorem insts_consts (hT : ConstsOk T P = true) : ∀ (t : Tree) (fp : ℕ) (hdr
 
 /-- `insts_consts` for the callees: each started with the words its call passes. -/
 theorem instsKids_consts (hT : ConstsOk T P = true) : ∀ (ks : List Tree) (σ : Val)
-    (cs : List Call) (I : Memory.Inst) (j : ℕ) (ps : List ℕ), Tree.KidsValid P rd σ cs ks →
+    (cs : List Call) (I : Memory.Inst) (j : ℕ) (ps : List (ℕ × ℕ)), Tree.KidsValid P rd σ cs ks →
     (∀ c ∈ cs, ∀ x ∈ T c.f, (c.args.map σ)[x.1]? = some x.2) →
     ∀ J ∈ Tree.instsKids fs lp H I j ps ks, ParamsIn T P J.t
   | [], _, _, _, _, _, _, _, J, hJ => by rw [instsKids_nil] at hJ; exact (List.not_mem_nil hJ).elim
