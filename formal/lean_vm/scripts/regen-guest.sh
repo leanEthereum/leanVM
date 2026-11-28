@@ -6,6 +6,7 @@
 #   scripts/regen-guest.sh --check         # write nothing, fail if any file is stale
 #   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core changes vt memory deployed whir count tables decoder backend traced pieces cpleval
 #   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
+#   scripts/regen-guest.sh --mem GB        # the Lean builds' memory budget (lake-build.py's --mem)
 #
 # Run from anywhere; it works in lean_vm. Each step's generator reads only what the steps before it
 # wrote, so a step that fails names what to fix before the rest can run, and `--from` resumes there.
@@ -33,8 +34,9 @@ while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
     --from) from=$2; shift ;;
-    --jobs) jobs=(--jobs "$2"); shift ;;
-    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N]" >&2; exit 2 ;;
+    --jobs) jobs+=(--jobs "$2"); shift ;;
+    --mem) jobs+=(--mem "$2"); shift ;;
+    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--mem GB]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -72,7 +74,7 @@ in_place() {
 # Each step's parts, and the Lean targets they run.
 parts_export=(export) targets_export=()
 parts_programs=(programs) targets_programs=(guest-backend)
-parts_core=(core_ir core_names) targets_core=(guest-core)
+parts_core=(core_ir core_names core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
 parts_deployed=(deployed) targets_deployed=(guest-tables)
@@ -126,9 +128,16 @@ part_core_names() {
   python3 -I scripts/core-names-modulus ${check[@]+"${check[@]}"}
 }
 
+# The names the proofs cite (`val% f "acc"`) are the zkDSL guest's: `guest-core --names` gives a function the ones
+# `scripts/val-names/names.tsv` keeps while its core IR is unchanged (`scripts/val-names/freeze.py`).
 part_core_valnames() {
   step "core: the value names the proofs cite (scripts/val-names/gen.py)"
   python3 -I scripts/val-names/gen.py ${check[@]+"${check[@]}"}
+}
+
+part_core_vsat() {
+  step "core: where verify_sub's obligations sit (VsAt)"
+  python3 -I scripts/vs-at ${check[@]+"${check[@]}"}
 }
 
 part_changes() {
@@ -309,20 +318,18 @@ done
 # Writing, each part starts once the parts whose output it reads are done (`after_<part>`, parts of the
 # steps not selected counting as done), so independent parts run at once; the Lean generators' builds
 # first (`exes`), together. A part's output is printed when it ends; a part whose inputs failed does not run.
-after_exes=(export) after_core_ir=(exes) after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
-after_changes=(core_ir)
-after_vt=(core_ir) after_cert=(core_names core_vsat core_valnames changes vt) after_memory=(core_ir core_valnames)
-after_bridge_align=(cert) after_bridge_checks=(bridge_align)
-after_core_mode_fnreg=(bridge_align) after_core_mode_anylink=(bridge_align) after_core_mode_sigc=(bridge_align)
-after_core_mode_pows=(bridge_align) after_core_mode_glue=(bridge_align)
-after_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue)
-after_res=(core_mode bridge_checks) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
-after_walk_known=(whir_mat_plan) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
-after_count_vsos=(count_gen) after_count_loops=(count_vsos core_mode) after_tables=(count_vsos) after_decoder=(cert)
+after_exes=(export) after_programs=(export) after_core_ir=(exes programs)
+after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir) after_changes=(core_ir)
+after_vt=(core_names core_vsat core_valnames changes) after_count_callees=(vt) after_memory=(count_callees)
+after_deployed=(memory) after_whir_data=(deployed) after_whir_mat_plan=(whir_data) after_whir_queries=(whir_mat_plan)
+after_count_gen=(whir_queries) after_count_vsos=(count_gen) after_tables=(count_vsos) after_decoder=(tables)
+after_backend_obl=(decoder) after_traced=(backend_obl) after_pieces=(traced) after_pieces_test=(pieces)
+after_cpleval=(pieces_test)
+
 part_exes() {
   step "exes: the core IR's generator (guest-core)"
-  # guest-core alone: guest-cert and guest-memory import the data its run writes (`Data/NameStrings`), each built
-  # in its own step
+  # guest-core alone: the other generators (guest-memory, guest-tables, ...) import the data its run writes
+  # (`Data/NameStrings`), each built in its own step
   lakebuild guest-core
 }
 

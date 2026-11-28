@@ -8,6 +8,7 @@
 #   scripts/guest-artifact --check       # write nothing, fail if the exported placeholders, the artefact or (with
 #                                        # --digest) the digest is stale
 #   scripts/guest-artifact --jobs N      # the Lean build's job cap (lake-build.py's --jobs)
+#   scripts/guest-artifact --mem GB      # the Lean build's memory budget (lake-build.py's --mem)
 #
 # The guest's placeholders depend on the bytecode's log size (`placeholder_map`, in Rust), so the size is iterated:
 # export the placeholders at the artefact's current size K (`guest-export --placeholders K`), elaborate and compile the
@@ -23,8 +24,9 @@ while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
     --digest) digest=(--digest ../../guests/lean_ethereum.digest) ;;
-    --jobs) jobs=(--jobs "$2"); shift ;;
-    *) echo "usage: scripts/guest-artifact [--digest] [--check] [--jobs N]" >&2; exit 2 ;;
+    --jobs) jobs+=(--jobs "$2"); shift ;;
+    --mem) jobs+=(--mem "$2"); shift ;;
+    *) echo "usage: scripts/guest-artifact [--digest] [--check] [--jobs N] [--mem GB]" >&2; exit 2 ;;
   esac
   shift
 done

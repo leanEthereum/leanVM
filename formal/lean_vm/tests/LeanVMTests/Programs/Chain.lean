@@ -13,36 +13,30 @@ namespace LeanVMTests.Programs.Chain
 
 open LeanVM.Parameters LeanVM.Core LeanVM.Dsl LeanVMTests.Programs
 
-/-- `mix(value, tag)`: `value` at `tag = 0`, else `value·g + value`. A jump's condition is in `K`,
-here a `g`-power. -/
-def mix : GFn where
-  name := "mix"
-  arity := 2
-  rets := 1
-  body := fun ps => do
-    let value : Word := ⟨ps[0]!⟩
-    let tag : Word := ⟨ps[1]!⟩
-    B.ite0 tag (B.ret [.v value.v])
-    return [.add (← B.mul value (← k (gp 1))).v value.v]
+/-- `mix(value, tag)`: `value` at `tag = 0`, else `value·g + value`. A jump's condition is in `K`, here a `g`-power. -/
+guest_fn mix (value tag : Word) : Ex := do
+  vm_if tag == 0 then
+    vm_return value
+  let vg ← val (value * GEN)
+  return vg + value
 
-/-- The program at `n` loop steps: the digest of 160 bytes (two blocks, the second read in the
-odd layout), then `chain[g^{j+1}] = mix(chain[g^j] + g^j, g^j) + g^j`; published: the chain's end
-and `mix(digest[1], 1)`. -/
+/-- The program at `n` loop steps: the digest of 160 bytes (two blocks, the second read in the odd layout), then `chain[g^{j+1}] = mix(chain[g^j] + g^j, g^j) + g^j`; published: the chain's end and `mix(digest[1], 1)`. -/
 def chain (n : Nat) : TestProgram where
   name := s!"chain{n}"
   program := [("main", [mainOf do
     let digest ← B.stackBuf 2
-    B.keccakCells (.words ((List.replicate 5 [lit 5, lit 7]).flatten.map .const)) (.frame digest)
+    keccak_cells (.words ((List.replicate 5 [lit 5, lit 7]).flatten.map .const)) digest
     let ch ← B.heap (n + 1)
-    B.store ch.p 0 (cell digest 0)
-    B.loopConstF 0 n 1 (pure [ch.p.v]) fun index caps => do
-      let q ← B.mul (cap caps 0) index
-      let s ← B.add (← B.load q 0) index
-      let m ← B.call "mix" [s.v, index.v] 1
-      B.store q 1 (← B.add m[0]! index)
-    let last ← B.load ch.p n
-    let m ← B.call "mix" [(cell digest 1).v, (← k (gp 0)).v] 1
-    publish last m[0]!]),
+    ch[GEN ^ 0] := digest[0]
+    for index in mul_range 1 (GEN ^ n) carrying ch do
+      let q ← val (ch * index)
+      let s ← val (q[GEN ^ 0] + index)
+      let m ← mix.call s index
+      q[GEN] := m + index
+    let last ← val ch[GEN ^ n]
+    let one ← val 1
+    let m ← mix.call digest[1] one
+    publish last m]),
     ("mix", [mix])]
 
 /-- The step counts: the fixture's own and `export-rust.sh`'s chain cases. -/

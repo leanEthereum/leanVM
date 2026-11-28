@@ -12,13 +12,13 @@ public meta import LeanVM.Dsl.Lines
 /-!
 # Support for the guest's functions
 
-The guest is one Lean definition per function of the guest program (`LeanVM.Guest.Program`), each written in the builder's notation (`LeanVM.Dsl.Notation`):
+The guest is one Lean definition per function of the guest program (`LeanVM.Guest.Program`), written in the builder's notation (`LeanVM.Dsl.Notation`; the guide for authors and reviewers is `crates/zkdsl/zkDSL.md`):
 
-* A function is a `GFn`: its core name (`instName f [.L k]` for a member of a `Const` family, whose compile-time parameters are Lean `Nat` arguments), its argument and return cell counts, and its body from the parameters' values `ps`. An `@inline` function is a Lean function returning a `B` action, emitting into its caller's frame.
-* Compile time is Lean: a compile-time parameter or loop counter is a `Nat`, an `unroll` a `for` over a `Nat` range, an `if` on them a Lean `if`.
+* A function is `guest_fn f (d : Nat) (x : Word) : Word × Word := do …`, a `GFn` named from its Lean name (`instName "f" [.L d]` for a member of a `Const` family, whose compile-time parameters are its `Nat` parameters), called as `f.call d x`; an `@inline` function is `inline_fn`, emitting into its caller's frame. Modules not yet rewritten write the `GFn` structure and `B.inline` by hand, and call by core name (`call`, `call1`, `callN`).
+* Compile time is Lean: a compile-time parameter or loop counter is a `Nat`, an `unroll` a `for` over a `Nat` range, an `if` on them a Lean `if`. Runtime control is `vm_if`, `for … in mul_range … carrying …`, `vm_match`, `vm_dispatch`.
 * Runtime values are `Word`s. Arithmetic on them is an `Ex`, lowered where it is bound: `val e` for a word, `fold e` for an `FW` (a value that is a constant for some arguments: the builder folds it). `GEN ^ k` is the constant `g^k`, which shifts a pointer it multiplies; a `Shifted` is such a pointer held without a value.
-* Memory: `r[i]` is cell `i` of a frame run `r : List V` (`B.stackBuf n`), `p[GEN ^ k]` the heap word at `p·g^k` (`B.heapBuf n`), `r[i] := e` and `p[GEN ^ k] := e` write them.
-* `assert a == b`, `assert a != b`, `assert log x < n`; calls by core name (`call`, `call1`); a branch on a runtime value is `B.ite x zero nonzero`, a dispatch `B.dispatchInto`.
+* Memory: `r[i]` is cell `i` of a frame run `r : List V` (`B.stackBuf n`), `p[GEN ^ k]` the heap word at `p·g^k` (`B.heapBuf n`), `r[i] := e` and `p[GEN ^ k] := e` write them, `r[lo:hi]` and `p[lo:hi]` are runs.
+* Advice is `hint_witness` and the other `hint_*` forms; checks are `assert a == b`, `assert a != b`, `assert log x < n`, `assert_gpow`, `assert_in_k`, and write-once writes.
 * Every `do` block of the builder in this namespace records its statements' source lines (`LeanVM.Dsl.Lines`), so a failed `assert` names the file and line of the guest it was written at.
 -/
 

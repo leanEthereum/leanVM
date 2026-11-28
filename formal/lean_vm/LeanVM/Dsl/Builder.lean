@@ -76,6 +76,9 @@ structure St where
   name : String := ""
   /-- The loop helpers made so far, in order. -/
   helpers : Array Elab := #[]
+  /-- The loops lowered so far in this function (not in the helpers it made), which number its
+  helpers' names. -/
+  loopCtr : Nat := 0
   /-- The Keccak padding run set in this scope (the zkDSL lowering's `keccakPad`). -/
   keccakPad : Option (List V) := none
   /-- The constants set in this scope by `const` and `gconst` (the zkDSL lowering's `consts`). -/
@@ -87,6 +90,8 @@ structure St where
   /-- Whether the trace also carries what is advice only to placement and the zkDSL's lowering records: the
   `use` events of aliases and the site values of inlined calls. -/
   faithful : Bool := true
+  /-- The last `match` of this block while nothing has been emitted after it (`B.matchPlaced`): the trace's size after its targets, where its `chain` event goes if the next statement is a `match`, and the output's size after it. -/
+  lastMatch : Option (Nat × Nat) := none
   deriving Inhabited
 
 /-- The builder. -/
@@ -102,10 +107,10 @@ inductive Ty where
   | inK
   deriving DecidableEq, Repr, Inhabited
 
-/-- A runtime value of type `τ`. -/
+/-- A runtime value of type `τ`. It has no decidable equality: a Lean `if` on runtime values is a type error, a runtime branch is written `vm_if` (`LeanVM.Dsl.Notation`). -/
 structure Var (τ : Ty) where
   v : V
-  deriving DecidableEq, Repr, Inhabited
+  deriving Repr, Inhabited
 
 /-- A word. -/
 abbrev Word := Var .word
@@ -113,7 +118,7 @@ abbrev Word := Var .word
 /-- A value a hint wrote: no fact holds of it until a check gives one. -/
 structure Hinted where
   v : V
-  deriving DecidableEq, Repr, Inhabited
+  deriving Repr, Inhabited
 
 /-- Any value, seen as a word. -/
 def Var.word {τ : Ty} (x : Var τ) : Word := ⟨x.v⟩
@@ -187,17 +192,17 @@ def closed {α : Type} (m : B α) : B α :=
   m >>= fun a => get >>= fun st => (if st.pending then anchor else pure ()) >>= fun _ => pure a
 
 /-- Run `m` as a block of its own: its statements are returned, not appended, between an `enter`
-and a `leave` event, with an anchor for a hint left pending; the scope's padding run, constants
-and materialized pointers are the enclosing ones again after it. -/
+and a `leave` event, with an anchor for a hint left pending; the scope's padding run, constants,
+materialized pointers and last `match` are the enclosing ones again after it. -/
 def block {α : Type} (m : B α) : B (α × List Stmt) := do
   let st ← get
-  set { st with out := #[], pending := false }
+  set { st with out := #[], pending := false, lastMatch := none }
   event .enter
   let a ← closed m
   event .leave
   let st' ← get
   set { st' with out := st.out, pending := st.pending, keccakPad := st.keccakPad,
-                 consts := st.consts, mats := st.mats }
+                 consts := st.consts, mats := st.mats, lastMatch := st.lastMatch }
   return (a, st'.out.toList)
 
 /-! ## Arithmetic -/
@@ -432,10 +437,13 @@ def helper (name : String) (arity : Nat) (body : List V → B Unit) (hi : Option
   let core : Core.Fn := ⟨name, ps, st.out.toList⟩
   modify fun s => { s with helpers := (s.helpers.push (finish core st.trace st.lines 0 (true, hi))) ++ st.helpers }
 
-/-- The next loop helper's name: `__loop`, which the back end recognizes, and the function's. -/
+/-- The next loop helper's name, as the compiler names it: `__loop{k}_{f}`, the `k`-th loop lowered
+in the function `f` (an inlined function's loops are its caller's; a helper's own loops are the
+helper's). The back end recognizes a helper by the prefix `__loop`. -/
 def loopName : B String := do
   let st ← get
-  return s!"__loop_{st.name}_{st.helpers.size}"
+  set { st with loopCtr := st.loopCtr + 1 }
+  return s!"__loop{st.loopCtr}_{st.name}"
 
 /-- `for x in mul_range(g^lo, g^hi)` at compile-time bounds `lo < hi`: the helper takes the counter
 and the captured values `caps`, steps the counter by `g`, and calls itself until it reaches the

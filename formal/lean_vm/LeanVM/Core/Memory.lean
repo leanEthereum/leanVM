@@ -313,14 +313,6 @@ theorem CellsOk.append {Is : List Inst} {C₁ C₂ : Inst → List (ℕ × E)} (
     · exact (hx I hI q' hq' q hq he.symm).symm
     · exact h₂.agree I hI q hq q' hq' he
 
-/-- **Every value reads back** at its certificate cell. -/
-theorem Honest.read_value (h : Honest P fs H C hdr T rd args rets) {cert : String → V → ℕ}
-    {dom : Inst → List V} (hC : ∀ I, valueCells cert dom I ⊆ C I) {I : Inst}
-    (hI : I ∈ honestInsts P fs H hdr T) {v : V} (hv : v ∈ dom I) :
-    (honest P fs H C hdr T).read (addressOfIndex I.fp * addressOfIndex (cert I.t.name v)) = some
-        (I.t.val v) :=
-  h.read_C hI (hC I (mem_valueCells hv))
-
 end Honest
 
 end

@@ -58,8 +58,12 @@ def marker (file : String) (l : Nat) : Syntax :=
       #[Syntax.mkApp (mkCIdent `LeanVM.Dsl.B.line) #[Syntax.mkNumLit (toString l), Syntax.mkStrLit file]],
       mkNullNode]
 
-/-- `stx` with a marker before each statement of every `do` sequence in it, but those of a nested
-`do` term, which is elaborated on its own. -/
+/-- Whether a `do` item is a marker (`marker`). -/
+def isMarker (item : Syntax) : Bool :=
+  item.isOfKind ``Lean.Parser.Term.doSeqItem && item[0].isOfKind ``Lean.Parser.Term.doExpr &&
+    (item[0][0].getHead?.map (·.getId.eraseMacroScopes) == some `LeanVM.Dsl.B.line)
+
+/-- `stx` with a marker before each statement of every `do` sequence in it, but those of a nested `do` term, which is elaborated on its own, and those already marked: a notation that turns a sequence written inside it into a `do` term (`vm_if`'s blocks, a loop's body) has it marked once. -/
 partial def mark (file : String) (fm : FileMap) : Syntax → Syntax
   | .node info kind args =>
       if kind == ``Lean.Parser.Term.do then .node info kind args
@@ -69,7 +73,9 @@ partial def mark (file : String) (fm : FileMap) : Syntax → Syntax
         | some i =>
             let items := args[i]!.getArgs.foldl (init := #[]) fun acc item =>
               match item.getPos? with
-              | some pos => (acc.push (marker file (fm.toPosition pos).line)).push item
+              | some pos =>
+                  if isMarker item || acc.back?.any isMarker then acc.push item
+                  else (acc.push (marker file (fm.toPosition pos).line)).push item
               | none => acc.push item
             .node info kind (args.set! i (mkNullNode items))
         | none => .node info kind args

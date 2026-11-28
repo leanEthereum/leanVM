@@ -343,7 +343,8 @@ theorem spec_closed {α : Type} {m : B α} {Q : α → Val → Prop} (h : Spec C
 theorem spec_block {α : Type} {m : B α} {Q : α → Val → Prop} (h : Spec C rd m Q) (st : St) :
     ((B.block m).run st).2.out = st.out ∧ BlockOK C rd Q ((B.block m).run st).1 := by
   refine ⟨rfl, fun σ next kret hh => ?_⟩
-  let st1 : St := { st with out := #[], pending := false, trace := st.trace.push .enter }
+  let st1 : St :=
+    { st with out := #[], pending := false, lastMatch := none, trace := st.trace.push .enter }
   obtain ⟨new, hn, hk⟩ := spec_closed h st1
   have hn' : ((B.closed m).run st1).2.out.toList = new := by rw [hn]; rfl
   exact hk σ next kret (by rw [← hn']; exact hh)
