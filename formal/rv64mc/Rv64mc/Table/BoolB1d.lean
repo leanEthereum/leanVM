@@ -11,6 +11,8 @@
     `16 n + 2070`, the result's slot in a caller's frame.
   * `countingSortUsizeB`, `countingSortUsizeW`: `counting_sort::<usize, _>` with no abort under `Fits` of
     `8 keys + 8 n + 22`, every item a member's index whose key is below `keys`.
+  * `eSumU16B`: `Bytecode::evaluate`'s inner `E::sum` (26) with no abort on indices below the weights' length. No
+    `within` corollary: its one caller, the block value, allocates nothing after it.
 
   ## Main results
 
@@ -25,6 +27,8 @@ import Rv64mc.Proof.Bytecode.IsValidEncodingB
 import Rv64mc.Proof.Bytecode.CountingSortPairsB
 import Rv64mc.Proof.Bytecode.CountingSortUsizeB
 import Rv64mc.Table.BoolB1a2
+import Rv64mc.Proof.Field.ESumU16B
+import Rv64mc.Gen.Link.Verifier.Field.E
 import Rv64mc.Gen.Link.Verifier.Bytecode
 
 namespace Rv64mc.Table.BoolB1d
@@ -47,6 +51,12 @@ theorem isValidEncodingW (ws : List Word) :
   HoldsT.within (Pre := fun e => IsValidEncodingT.PreT e ws) (B := fun _ _ => 0) (isValidEncodingB env ws)
     (fun hE => isValidEncodingB (env.lowerHeap hE) ws) fun _ _ _ _ _ ⟨⟨_, _, _, _, h, _⟩, _⟩ _ =>
       IsValidEncodingB.preB_lower h
+
+theorem eSumU16B :
+    Proof.Field.ESumU16B.SumSafeB env (liftProg fns) Idx.Verifier.Field.E.SumMapIterU16EvaluateCloH33077ef9
+      Needs.Verifier.Field.E.SumMapIterU16EvaluateCloH33077ef9 :=
+  Proof.Field.ESumU16B.total env _ _ _ Verifier.Field.E.SumMapIterU16EvaluateCloH33077ef9.tmpl_eq
+    Verifier.Field.E.SumMapIterU16EvaluateCloH33077ef9.wf (HoldsT.mono_need (RuntimeT.panicBoundsCheck env) (by decide))
 
 section
 variable (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
@@ -113,3 +123,7 @@ end Rv64mc.Table.BoolB1d
 /-- info: 'Rv64mc.Table.BoolB1d.countingSortUsizeW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1d.countingSortUsizeW
+
+/-- info: 'Rv64mc.Table.BoolB1d.eSumU16B' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1d.eSumU16B
