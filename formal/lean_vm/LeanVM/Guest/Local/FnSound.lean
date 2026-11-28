@@ -65,14 +65,15 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : �
     (hchk : D.Chk G C q c s) :
     StmtOk (RL Prog L cert A) L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest s := by
+  have hk7 := chk_ne_chained hchk
   cases s with
   | atom a => exact atom_ok B hinj hcells hat hchk hO.1 hO.2
-  | ite v z n => exact ite_ok B hinj hcells hat hchk hO
-  | ret vs => exact ret_ok B hκ SE hinj hcells hhdr hat hO
+  | ite v z n => exact ite_ok B hinj hcells hat (hk7 (by simp) (by simp)) hchk hO
+  | ret vs => exact ret_ok B hκ SE hinj hcells hhdr hat (hk7 (by simp) (by simp)) hO
   | match_ => exact match_ok B hinj hcells SE.jt hat hchk hO
-  | call => exact call_ok B hκ SE hinj hcells hat hO
-  | dispatch => exact dispatch_ok B hκ SE hinj hcells hat hO
-  | callIf => exact callIf_ok B hκ SE hinj hcells hhdr hat hnext hO
+  | call => exact call_ok B hκ SE hinj hcells hat (hk7 (by simp) (by simp)) hO
+  | dispatch => exact dispatch_ok B hκ SE hinj hcells hat (hk7 (by simp) (by simp)) hO
+  | callIf => exact callIf_ok B hκ SE hinj hcells hhdr hat (hk7 (by simp) (by simp)) hnext hO
 
 /-- **What a statement's transfer still assumes** beyond its check and the walk: a tail call's
 next statement in its segment, and a `match`'s obligations (until their checks). -/

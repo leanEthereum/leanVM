@@ -310,13 +310,14 @@ postcondition is the call relation on the arguments' and returned values. -/
 theorem call_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : SegEnv G L fp C i Kb Prog cert A)
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {e q : ℕ} {c : Ctx} {rest : List Stmt}
     {f : String} {args rets : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.call f args rets) c)
+    (hk7 : sKind (D.recAt q) ≠ 7)
     (hob : CallObl D P G C i c q f args rets rest) :
     StmtOk (RL Prog L cert A) L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.call f args rets) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
   obtain ⟨st, lo, hg, hsc, hsb, hci, hok, hpb, hA⟩ := hob
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  have hstop' := stop_ctl (fun _ ↦ Stmt.noConfusion) hk7 hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   set y := D.recAt q
   set x := sAnchor y with hxdef
@@ -410,6 +411,7 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : S
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
     (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V}
     {f : String} {args : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.callIf v f args) c)
+    (hk7 : sKind (D.recAt q) ≠ 7)
     (hnext : ∀ s rest', rest = s :: rest' → AtL (bodyCtx P.body) 0 P.body (q + 1) s c)
     (hob : CallIfObl D P G C i c q v f args rest) :
     StmtOk (RL Prog L cert A) L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb G C i)
@@ -417,7 +419,7 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : S
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
   obtain ⟨st, hg, hsc, hsb, hci, hok, hpb, hA, htail⟩ := hob
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  have hstop' := stop_ctl (fun _ ↦ Stmt.noConfusion) hk7 hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   set y := D.recAt q
   set x := sAnchor y with hxdef

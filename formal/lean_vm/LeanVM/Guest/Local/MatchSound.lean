@@ -183,7 +183,7 @@ def MatchObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} 
     (fp : K) (entry i : ℕ) (c : Ctx) (q : ℕ) (v : V) (arms : List (List Stmt)) (rest : List Stmt) : Prop :=
   let y := D.recAt q
   let x := sAnchor y
-  ∃ oc t of base ρ, D.anchorJump x (sBlk y) = some (oc, t, of) ∧
+  sKind y ≠ 7 ∧ ∃ oc t of base ρ, D.anchorJump x (sBlk y) = some (oc, t, of) ∧
     (∀ e (he : e < arms.length), ∃ be, be < D.lay.nb ∧
       (D.lay.blk be).ctx = ⟨armPos (q + 1) arms e + sizeL arms[e], q, armPos (q + 1) arms e⟩ ∧
       (D.lay.blk be).par = sBlk y ∧ G.jt.get (base + e) = some (entry + (D.lay.blk be).cs) ∧
@@ -204,7 +204,7 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i) (FinR D code P L fp entry i) c e q rest
       (.match_ v arms) := by
   obtain ⟨st, -, hg, hsc, hsb, -⟩ := hchk
-  obtain ⟨oc, t, of, base, ρ, hjx, harms, hfacts, hA, hjoin⟩ := hob
+  obtain ⟨hk7, oc, t, of, base, ρ, hjx, harms, hfacts, hA, hjoin⟩ := hob
   have hxn := anchorJump_lt hjx
   obtain ⟨hw, rr, hrr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
   have hcsx : (D.lay.blk st.b).cs ≤ sAnchor (D.recAt q) := by
@@ -216,7 +216,7 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hg.ctx.trans hsc) hcsx hjoin hA⟩
   obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩ := hR
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  have hstop' := stop_ctl (fun _ ↦ Stmt.noConfusion) hk7 hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   obtain ⟨⟨e0, hc⟩, hf, ⟨e, he, hsel⟩, pc, hload⟩ := hfacts hSx.1
   obtain ⟨be, hbe, hctx, hpar, hslot, hhop, hAe⟩ := harms e he
@@ -289,13 +289,14 @@ theorem dispatch_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : 
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {kret : List E → Prop}
     {e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V} {fs : List String} {args rets : List V}
     (hat : AtL (bodyCtx P.body) 0 P.body q (.dispatch v fs args rets) c)
+    (hk7 : sKind (D.recAt q) ≠ 7)
     (hob : DispatchObl D P G C i c q v fs args rets rest) :
     StmtOk (RL Prog L cert A) L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.dispatch v fs args rets) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
   obtain ⟨st, lo, hg, hsc, hsb, hci, hok, hpb, hA⟩ := hob
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  have hstop' := stop_ctl (fun _ ↦ Stmt.noConfusion) hk7 hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   set y := D.recAt q
   set x := sAnchor y with hxdef

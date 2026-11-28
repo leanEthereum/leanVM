@@ -135,7 +135,7 @@ theorem ahead_mono {P : Spots} {i b q : ℕ} {ss : List Stmt} {o o' : ℕ} (ho :
     (h : Ahead D P i b q ss o') : Ahead D P i b q ss o := by
   unfold Ahead at h ⊢
   cases hf : firstCtl q ss with
-  | some q' => rw [hf] at h; exact ⟨ho.trans h.1, hs.trans h.2⟩
+  | some q' => rw [hf] at h; exact ⟨h.1, ho.trans h.2.1, hs.trans h.2.2⟩
   | none =>
     rw [hf] at h
     unfold Exit at h ⊢
@@ -205,10 +205,26 @@ theorem ctlOk_match_straight {G : Glob} {C : Cert} {st : LCert.St} {q y lo : ℕ
   · cases h
 
 theorem ahead_ctl {P : Spots} {i b q o : ℕ} {s : Stmt} {ss : List Stmt} (hs : ∀ a, s ≠ .atom a)
-    (h : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q)) : Ahead D P i b q (s :: ss) o := by
+    (hk : sKind (D.recAt q) ≠ 7) (h : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q)) :
+    Ahead D P i b q (s :: ss) o := by
   cases s with
   | atom a => exact absurd rfl (hs a)
-  | _ => exact h
+  | _ => exact ⟨hk, h⟩
+
+/-- A control statement's record kind other than a `match`'s is not a chained `match`'s. -/
+theorem kindOk_ne_chained {k : ℕ} {s : Stmt} (h : LCert.kindOk k s = true) (hs : ∀ v arms, s ≠ .match_ v arms) : k ≠ 7 := by
+  rintro rfl
+  cases s with
+  | match_ v arms => exact hs v arms rfl
+  | _ => simp [LCert.kindOk] at h
+
+/-- A checked control statement other than a `match` is not a chained `match`. -/
+theorem chk_ne_chained {G : Glob} {C : Cert} {q : ℕ} {c : Ctx} {s : Stmt} (h : D.Chk G C q c s)
+    (ha : ∀ a, s ≠ .atom a) (hm : ∀ v arms, s ≠ .match_ v arms) : sKind (D.recAt q) ≠ 7 := by
+  cases s with
+  | atom a => exact absurd rfl (ha a)
+  | match_ v arms => exact absurd rfl (hm v arms)
+  | _ => obtain ⟨-, -, -, -, -, -, hk⟩ := h; exact kindOk_ne_chained hk (by simp)
 
 /-- **What `loIn` accepts past a block's first position**: a branch record before `q`, of the block,
 an `ite` whose nonzero arm ends at `q` (the run at that arm's end) or a `match` with a block of its
@@ -292,6 +308,19 @@ theorem enterOk_first {b0 p lo0 : ℕ} {c0 c : Ctx} (hne : c0 ≠ c) (hp : c.a =
     rw [hp, Layout.beq_t rfl, Bool.cond_true] at hl
     exact (Option.some.inj hl).symm
 
+/-- **At a control statement the walk checked**, from where it entered it, inside the code, the run
+goes straight on to its anchor, not a chained `match`'s. -/
+theorem ahead_stmt {P : Spots} {i b q lo : ℕ} {st : LCert.St} {s : Stmt} {ss : List Stmt}
+    (hs : D.StmtAt G C st q lo s) (hsa : ∀ a, s ≠ .atom a) (hl : st.lo ≤ D.lay.n) (hnd : D.lay.n < done) :
+    Ahead D P i b q (s :: ss) st.lo := by
+  cases s with
+  | atom a => exact absurd rfl (hsa a)
+  | match_ v arms =>
+    refine ahead_ctl hsa (fun h7 ↦ ?_) (straight_spec hP.spine (ctlOk_match_straight hs.2.1 hl hnd))
+    have := ctlOk_chained_lo hs.2.1 h7
+    omega
+  | _ => exact ahead_ctl hsa (kindOk_ne_chained hs.2.2.2 (by simp)) (straight_spec hP.spine (ctlOk_straight (by simp) hs.2.1))
+
 /-- **The run ahead along a block's statements**: from the offset the walk is at in position `q`
 (past a cut there), straight on to the next control statement's anchor,
 or, only atoms left, out of the block (`hend`, past its last atom). -/
@@ -312,8 +341,7 @@ theorem ahead_walk {i b E : ℕ} {c : Ctx} (hb : b < D.lay.nb) (hbc : (D.lay.blk
       have hlo : lo = st.lo := hs.2.2.2.1
       subst hlo
       exact hend q a st hR.head (by simpa [sizeL, size] using hE) hg hc hs hn hl
-    | match_ v arms => exact ahead_ctl (by simp) (straight_spec hP.spine (ctlOk_match_straight hs.2.1 hl hnd))
-    | _ => exact ahead_ctl (by simp) (straight_spec hP.spine (ctlOk_straight (by simp) hs.2.1))
+    | _ => exact ahead_stmt hP hs (by simp) hl hnd
   | cons s2 ss ih =>
     intro s q st lo hR hE hg hc hs hn hl
     cases s with
@@ -332,8 +360,7 @@ theorem ahead_walk {i b E : ℕ} {c : Ctx} (hb : b < D.lay.nb) (hbc : (D.lay.blk
       obtain ⟨h1, h2, h3⟩ := crossed_spec hP hX2
       exact ahead_mono h1 h2 (ih s2 (q + 1) st2 lo2 hR2 (by simp only [sizeL, size] at hE ⊢; omega) hg2 hc2 hs2
         hn2 (h3 hl))
-    | match_ v arms => exact ahead_ctl (by simp) (straight_spec hP.spine (ctlOk_match_straight hs.2.1 hl hnd))
-    | _ => exact ahead_ctl (by simp) (straight_spec hP.spine (ctlOk_straight (by simp) hs.2.1))
+    | _ => exact ahead_stmt hP hs (by simp) hl hnd
 
 end Walk
 

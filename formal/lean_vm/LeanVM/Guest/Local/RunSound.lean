@@ -81,18 +81,11 @@ def Exit (i b o : ℕ) : Prop :=
     ∃ w n0 n1 n2, o ≤ w ∧ Straight D o w ∧ D.goesN w b (P.jn b) n0 n1 n2 = true ∧ Layout.Hop D.lay w (P.jn b)
 
 /-- From `o`, block `b`'s run at position `q`, statements `ss` left, goes straight on to the next
-control statement's anchor, or leaves the block. -/
+control statement's anchor, not a chained `match`'s, or leaves the block. -/
 def Ahead (i b q : ℕ) (ss : List Stmt) (o : ℕ) : Prop :=
   match firstCtl q ss with
-  | some q' => o ≤ D.anchorAt q' ∧ Straight D o (D.anchorAt q')
+  | some q' => sKind (D.recAt q') ≠ 7 ∧ o ≤ D.anchorAt q' ∧ Straight D o (D.anchorAt q')
   | none => Exit D P i b o
-
-/-- Where the run of block `b` at position `q`, `ss` left, is: before the next anchor, straight on
-to it, or landed past the block. -/
-def Stop (i b q : ℕ) (ss : List Stmt) (o : ℕ) : Prop :=
-  match firstCtl q ss with
-  | some q' => o ≤ D.anchorAt q' ∧ Straight D o (D.anchorAt q')
-  | none => o = P.land i b ∧ (b = 0 → i < P.m)
 
 /-- Block `c` holds a `ret` of the body. -/
 def RetIn (c : Ctx) : Prop :=
@@ -104,6 +97,26 @@ def Clear (i b f : ℕ) : Prop :=
 
 variable {κ : ℕ} (L : MemoryImage κ) (fp : K) (entry Kb : ℕ)
 
+/-- **The run at a chain jump** into the chained `match` at `q` (record `y`): the `JUMP` at `o`,
+taken, in this frame, through a cell the jump table at `sBase y` was read into by the selector
+`fp[sD y] = g^e`, `e` below the arms' number `sCount y`; a hop of the layout to the `match`'s first
+arm. -/
+def ChainAt (q o : ℕ) : Prop :=
+  ∃ b0 oc t of e0 e, D.anchorJump o b0 = some (oc, t, of) ∧ CellIs L fp oc (.gp e0) ∧ CellIs L fp of (.fpg 0) ∧
+    CellIs L fp (sD (D.recAt q)) (.gp e) ∧ e < sCount (D.recAt q) ∧
+    (∃ pv, L.read (fp * addressOfIndex (sD (D.recAt q))) = some pv ∧ IsInK pv ∧ ∃ v,
+      L.read (fp * addressOfIndex t) = some v ∧ L.read (pv.limb 0 * addressOfIndex (sBase (D.recAt q))) = some v) ∧
+    Layout.Hop D.lay o (D.lay.blk (sArm0 (D.recAt q))).cs
+
+/-- Where the run of block `b` at position `q`, `ss` left, is: before the next anchor, straight on
+to it; at a chain jump into the next control statement, a chained `match`; or landed past the
+block. -/
+def Stop (i b q : ℕ) (ss : List Stmt) (o : ℕ) : Prop :=
+  match firstCtl q ss with
+  | some q' => if sKind (D.recAt q') = 7 then ChainAt D L fp q' o
+    else o ≤ D.anchorAt q' ∧ Straight D o (D.anchorAt q')
+  | none => o = P.land i b ∧ (b = 0 → i < P.m)
+
 /-- The bounds after the calls before position `q` of the contexts holding it hold: each the
 callee's post bounds on the call's cells (`LCert.pbAfter`). -/
 def Posts (G : Glob) (C : Cert) (q : ℕ) : Prop :=
@@ -113,7 +126,7 @@ def Posts (G : Glob) (C : Cert) (q : ℕ) : Prop :=
 /-- **The run at a position** of segment `i`, the bounds after the calls before it holding. -/
 def RunR (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (ss : List Stmt) : Prop :=
   ∃ b o k, b < D.lay.nb ∧ (D.lay.blk b).ctx = c ∧ Seen D.lay (OffHolds L fp entry code) b o ∧ k ≤ Kb ∧
-    SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩ ∧ Stop D P i b q ss o ∧ Posts D P L fp G C q
+    SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩ ∧ Stop D P L fp i b q ss o ∧ Posts D P L fp G C q
 
 /-- **A block finished**: it holds a `ret`, and the run returned from an offset `f` of it, past
 every offset of it its atoms may rest on. -/
@@ -218,7 +231,7 @@ theorem ahead_go (B : Base D code L fp entry F) {G : Glob} {C : Cert} {i b q o k
   cases hfc : firstCtl q ss with
   | some q' =>
     rw [hfc] at hA
-    exact ⟨b, o, k, hb, hc, hS, hkb, hk, by unfold Stop; rw [hfc]; exact hA, hpo⟩
+    exact ⟨b, o, k, hb, hc, hS, hkb, hk, by unfold Stop; simp only [hfc, hA.1, ↓reduceIte]; exact hA.2, hpo⟩
   | none =>
     rw [hfc] at hA
     have stop : ∀ o', o' = P.land i b → (b = 0 → i < P.m) → ∀ k', k' ≤ k →
@@ -241,6 +254,19 @@ theorem ahead_go (B : Base D code L fp entry F) {G : Glob} {C : Cert} {i b q o k
         exact stop _ hl.symm (fun h ↦ absurd h hb0) k'' (by omega)
           (hS'.hop B.lay hO hh) hs''
 
+
+/-- **At a control statement other than a chained `match`**, the run is before its anchor, straight
+on to it. -/
+theorem stop_ctl {i b q o : ℕ} {s : Stmt} {ss : List Stmt} (hs : ∀ a, s ≠ .atom a) (hk : sKind (D.recAt q) ≠ 7)
+    (h : Stop D P L fp i b q (s :: ss) o) : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := by
+  cases s with
+  | atom a => exact absurd rfl (hs a)
+  | _ => unfold Stop at h; simp only [firstCtl, hk, ↓reduceIte] at h; exact h
+
+/-- **At a chained `match`**, the run is at a chain jump into it. -/
+theorem stop_chain {i b q o : ℕ} {v : V} {arms : List (List Stmt)} {ss : List Stmt} (hk : sKind (D.recAt q) = 7)
+    (h : Stop D P L fp i b q (.match_ v arms :: ss) o) : ChainAt D L fp q o := by
+  unfold Stop at h; simp only [firstCtl, hk, ↓reduceIte] at h; exact h
 
 /-- **The bounds after calls, further on**: from `q` to `q'`, past the calls before `q` of contexts
 holding `q'`, every call from `q` on ending its context by `q'`. -/
@@ -381,13 +407,14 @@ returned words and its bounds after holding on the facts its check names. -/
 theorem ret_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (SE : SegEnv G L fp C i Kb Prog cert A)
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
     (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {e q : ℕ} {c : Ctx} {rest : List Stmt}
-    {vs : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.ret vs) c) (hob : RetObl D P G C i c q vs) :
+    {vs : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.ret vs) c)
+    (hk7 : sKind (D.recAt q) ≠ 7) (hob : RetObl D P G C i c q vs) :
     StmtOk CR L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.ret vs) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
   obtain ⟨st, lo, hg, hsc, hsb, hci, hok, hpb, hal⟩ := hob
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  have hstop' := stop_ctl (fun _ ↦ Stmt.noConfusion) hk7 hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   simp only [LCert.ctlOk, seqN_eq] at hok
   obtain ⟨hok, -⟩ := okThen_some hok
@@ -502,11 +529,12 @@ or jumps over it into the nonzero arm as its condition says, and an arm's landin
 block's. -/
 theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {i e q : ℕ} {c : Ctx} {rest z n : List Stmt} {v : V}
-    (hat : AtL (bodyCtx P.body) 0 P.body q (.ite v z n) c) (hchk : D.Chk G C q c (.ite v z n))
+    (hat : AtL (bodyCtx P.body) 0 P.body q (.ite v z n) c)
+    (hk7 : sKind (D.recAt q) ≠ 7) (hchk : D.Chk G C q c (.ite v z n))
     (hob : IteObl D P i c q z n rest) :
     StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i) (FinR D code P L fp entry i) c e q rest
       (.ite v z n) := by
-  obtain ⟨st, lo, hg, hsc, hsb, hok⟩ := hchk
+  obtain ⟨st, lo, hg, hsc, hsb, hok, -⟩ := hchk
   obtain ⟨hbz, hcz, hcn, haz, han, hres, harms⟩ := hob
   simp only [LCert.ctlOk, seqN_eq] at hok
   obtain ⟨hok, -⟩ := okThen_some hok
@@ -533,7 +561,7 @@ theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     rintro c' (rfl | rfl) <;> exact ⟨by dsimp only; omega, by dsimp only; omega, by dsimp only; omega⟩
   obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩ := hR
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  have hstop' := stop_ctl (fun _ ↦ Stmt.noConfusion) hk7 hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   obtain ⟨k'', c0, d, f0, rfl, hO, hc, hd, hf, hcK, -, -, hs⟩ := step_jump B.fetch hw hkx
   have hσ : valG L fp C v = c0 := by

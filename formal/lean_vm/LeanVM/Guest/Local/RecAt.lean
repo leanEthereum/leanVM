@@ -44,11 +44,12 @@ def LCert.Canon (D : LCert) (st : LCert.St) (q : ℕ) : Prop :=
 
 /-- **Position `q`'s check**, against its record, from a good state of its context (its block
 entered and a cut at `q` passed): an atom's witnesses before the block's limit and the block's
-exit after it, a control statement's check resuming at some offset. -/
+exit after it, a control statement's check resuming at some offset, its record's kind its own. -/
 def LCert.Chk (D : LCert) (G : Check.Glob) (C : Check.Cert) (q : ℕ) (c : Ctx) : Stmt → Prop
   | .atom a => ∃ st, D.Good st ∧ st.c = c ∧ st.b = (AtomRec.ofNat (D.recAt q)).blk ∧
       D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) st.cs st.lim a = true ∧ D.lastOk st q st.lo = true
-  | s => ∃ st lo, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ D.ctlOk G C st q (D.recAt q) s = some lo
+  | s => ∃ st lo, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ D.ctlOk G C st q (D.recAt q) s = some lo ∧
+      kindOk (sKind (D.recAt q)) s = true
 
 /-- Every position's check, in the block `ss` at `p` of context `c`. -/
 def LCert.Chks (D : LCert) (G : Check.Glob) (C : Check.Cert) (c : Ctx) (p : ℕ) (ss : List Stmt) : Prop :=
@@ -531,7 +532,7 @@ theorem chk_of_walk {G : Check.Glob} {C : Check.Cert} {body : List Stmt} {q : �
   obtain ⟨st, lo, hg, hc, -, -, -, hs, -⟩ := h
   cases s with
   | atom a => exact ⟨st, hg, hc, hs.1, hs.2.1, hs.2.2.1⟩
-  | _ => exact ⟨st, lo, hg, hc, hs.1, hs.2.1⟩
+  | _ => exact ⟨st, lo, hg, hc, hs.1, hs.2.1, hs.2.2.2⟩
 
 /-- **The whole body's walk, by position.** -/
 theorem walks_of_bodyOk {G : Check.Glob} {C : Check.Cert} {cf : Fn} (hs : D.CutsSorted)
