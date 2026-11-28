@@ -10,7 +10,8 @@ module
 public import LeanVM.Guest.B2C.Cplc.Skel
 public import LeanVM.Guest.B2C.Cplc.SoundRec
 public import LeanVM.Guest.B2C.Cplc.SoundSeg
-public import LeanVM.Guest.B2C.CplSem
+public import LeanVM.Guest.B2C.CellsHold
+public import LeanVM.Guest.B2C.CplPath
 
 /-!
 # Atom rows

@@ -9,8 +9,9 @@ module
 
 public import LeanVM.Guest.B2C.Cplc.Force
 public import LeanVM.Guest.B2C.Cplc.SkelRun
-public import LeanVM.Guest.B2C.CplWalk
-public import LeanVM.Guest.B2C.CplRun
+public import LeanVM.Guest.B2C.FnIdx
+public import LeanVM.Guest.B2C.CplPath
+public import LeanVM.Guest.B2C.Table
 
 /-!
 # Calls in force

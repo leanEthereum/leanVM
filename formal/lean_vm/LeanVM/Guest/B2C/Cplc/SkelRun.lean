@@ -13,7 +13,8 @@ public import LeanVM.Guest.B2C.Cplc.SoundSegRun
 public import LeanVM.Guest.B2C.Cplc.SoundPc
 public import LeanVM.Guest.B2C.Cplc.SoundRow
 public import LeanVM.Guest.B2C.CplSpec
-public import LeanVM.Guest.B2C.CplSem
+public import LeanVM.Guest.B2C.CellsHold
+public import LeanVM.Guest.B2C.CplPath
 public import LeanVM.Guest.CheckSound
 import Mathlib.Data.List.GetD
 

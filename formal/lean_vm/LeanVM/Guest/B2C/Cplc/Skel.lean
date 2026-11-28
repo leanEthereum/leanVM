@@ -10,7 +10,9 @@ module
 public import LeanVM.Guest.B2C.Cplc.Check
 public import LeanVM.Guest.Local.Fold
 public import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.B2C.CplCheck
+public import LeanVM.Guest.B2C.Tail
+public import LeanVM.Guest.B2C.Types
+public import LeanVM.Guest.Renumber
 
 /-!
 # The skeleton

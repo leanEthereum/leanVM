@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B2C.Cplc.Sound
-public import LeanVM.Guest.B2C.CplJust
+public import LeanVM.Guest.B2C.CellsHold
 
 /-!
 # Atom records and the facts they encode
