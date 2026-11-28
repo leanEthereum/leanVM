@@ -102,7 +102,8 @@ theorem loop_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {need : Nat}
     (hal : top.toNat % 16 = 0) (hW : Windows env top m) {ptr : Word} (ht : TabW env ptr 24#64)
     (he : EListAt m ptr (xs.map Model.limbs)) (hxs : xs.length = 24) (hhi : hi ≤ 24) :
     ∀ k r M, (M = m ∧ r .x1 = ret ∧ r .x2 = top ∧ AbiRegs top regs r ∧ r .x14 = BitVec.ofNat 64 hi ∧ r .x16 = 24#64 ∧
-      (r .x10).toNat < hi ∧ hi - (r .x10).toNat - 1 = k ∧ r .x15 = r .x10 <<< 4 + ptr + 8#64 ∧ (r .x13).setWidth 32 = e ∧
+      (r .x10).toNat < hi ∧ hi - (r .x10).toNat - 1 = k ∧ r .x15 = r .x10 <<< 4 + ptr + 8#64 ∧
+      (r .x13).setWidth 32 = e ∧
       r .x17 = r .x10 ∧ lo ≤ (r .x10).toNat ∧ r .x12 = (bsum e xs lo ((r .x10).toNat + 1)).1 ∧
       r .x11 = (bsum e xs lo ((r .x10).toNat + 1)).2) →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 30, ret, top⟩ :: rest, r, M⟩ := by

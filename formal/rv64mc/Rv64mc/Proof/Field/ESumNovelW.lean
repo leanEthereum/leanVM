@@ -143,8 +143,10 @@ theorem loop_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
     · rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
     · rw [toNat_add_ofNat (by omega)]; omega
     · rw [toNat_add_ofNat (by omega)]; omega
-    · rw [show min cs.length ks.length - (k - 1) = min cs.length ks.length - k + 1 by omega, hs, v0, vk]; exact BitVec.xor_comm _ _
-    · rw [show min cs.length ks.length - (k - 1) = min cs.length ks.length - k + 1 by omega, hs, v8, vk]; exact BitVec.xor_comm _ _
+    · rw [show min cs.length ks.length - (k - 1) = min cs.length ks.length - k + 1 by omega, hs, v0, vk]
+      exact BitVec.xor_comm _ _
+    · rw [show min cs.length ks.length - (k - 1) = min cs.length ks.length - k + 1 by omega, hs, v8, vk]
+      exact BitVec.xor_comm _ _
   -- the return
   · have hk1' : k = 1 := by
       have := congrArg BitVec.toNat hc; rw [BitVec.toNat_add] at this; simp only [BitVec.toNat_ofNat] at this; omega
@@ -154,8 +156,10 @@ theorem loop_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
     · simp only [AbiRegs, Tactic.rf]
       exact ⟨trivial, s2, s3, s4, s5, s6, s7, s8, s9, trivial, trivial, trivial, trivial⟩
     all_goals simp only [Tactic.rf]
-    · rw [← acc_len, show min cs.length ks.length = min cs.length ks.length - 1 + 1 by omega, hs, v0, vk]; exact BitVec.xor_comm _ _
-    · rw [← acc_len, show min cs.length ks.length = min cs.length ks.length - 1 + 1 by omega, hs, v8, vk]; exact BitVec.xor_comm _ _
+    · rw [← acc_len, show min cs.length ks.length = min cs.length ks.length - 1 + 1 by omega, hs, v0, vk]
+      exact BitVec.xor_comm _ _
+    · rw [← acc_len, show min cs.length ks.length = min cs.length ks.length - 1 + 1 by omega, hs, v8, vk]
+      exact BitVec.xor_comm _ _
 
 end Rv64mc.Proof.Field.ESumNovelW
 
