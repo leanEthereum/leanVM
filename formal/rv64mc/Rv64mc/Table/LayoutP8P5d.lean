@@ -10,6 +10,8 @@
   * `constantSelfF`, `constantSelfW`, `colSelfF`, `colSelfW`, `prodSelfF`, `prodSelfW`: `constant`, `col`, `prod`
     return their `Model` forms as `self` values (`col`, `prod` given `clmul_low`'s constant)
   * `sumArr3F`, `sumArr3W`: `<Form>::sum::<[Form; 3]>` computes `Model.formSumRust` (given `clmul_low`'s constant)
+  * `sumMapF`, `sumMapW`: the sum over the mapped triples computes `Model.formSumRust` of `SumMapF.mapF` (given
+    `clmul_low`'s constant and the map's two tables)
 -/
 
 import Rv64mc.Table.LayoutT
@@ -17,6 +19,8 @@ import Rv64mc.Proof.Layout.ColF
 import Rv64mc.Proof.Layout.ProdF
 import Rv64mc.Table.LayoutP8P5c
 import Rv64mc.Proof.Layout.SumArr3F
+import Rv64mc.Proof.Layout.SumMapF
+import Rv64mc.Table.FormT6e
 
 namespace Rv64mc.Table.LayoutP8P5d
 
@@ -92,6 +96,30 @@ theorem sumArr3W (hd : FieldT.ClmulTable env) :
     SumArr3F.specW env (liftProg fns) Idx.Verifier.Layout.Form.SumArrFormN3 Needs.Verifier.Layout.Form.SumArrFormN3 :=
   SumArr3F.ofF (sumArr3F env hnext hend hd)
 
+/-- The sum over `iter().map(|&(a, b, k)| prod(T0[a], T1[b], k))` (function 207) computes `Model.formSumRust` of
+    the mapped triples, total, given `clmul_low`'s constant and its two tables in the static data. -/
+theorem sumMapF (hd : FieldT.ClmulTable env)
+    (hd0 : DataRef.InData env [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_493630ab,
+      Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_493630ab_words)])
+    (hd1 : DataRef.InData env [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_1f281a4e,
+      Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_1f281a4e_words)]) :
+    SumMapF.SpecF env (liftProg fns) Idx.Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64
+      Needs.Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64 :=
+  SumMapF.totalF env _ _ _ Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.tmpl_eq
+    Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.wf hd0 hd1 (by decide) (by decide) (by decide)
+    (Table.FormT6e.prodAl env hnext hend hd) (Table.LayoutP8P5c.formAddF env hnext hend hd)
+    (Table.RuntimeT.panicBoundsCheck env)
+
+/-- **Its windowed partial contract.** -/
+theorem sumMapW (hd : FieldT.ClmulTable env)
+    (hd0 : DataRef.InData env [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_493630ab,
+      Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_493630ab_words)])
+    (hd1 : DataRef.InData env [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_1f281a4e,
+      Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_1f281a4e_words)]) :
+    SumMapF.specW env (liftProg fns) Idx.Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64
+      Needs.Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64 :=
+  SumMapF.ofF (sumMapF env hnext hend hd hd0 hd1)
+
 end Rv64mc.Table.LayoutP8P5d
 
 /-- info: 'Rv64mc.Table.LayoutP8P5d.termSelfF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -133,3 +161,11 @@ end Rv64mc.Table.LayoutP8P5d
 /-- info: 'Rv64mc.Table.LayoutP8P5d.sumArr3W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5d.sumArr3W
+
+/-- info: 'Rv64mc.Table.LayoutP8P5d.sumMapF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5d.sumMapF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5d.sumMapW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5d.sumMapW
