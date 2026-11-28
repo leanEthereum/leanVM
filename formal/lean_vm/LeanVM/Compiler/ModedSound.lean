@@ -158,6 +158,9 @@ def Grows (a a' : Track) : Prop := ∀ c, a.W c → a'.W c
 
 theorem grows_add (a : Track) (P : ℕ → Prop) : Grows a (a.add P) := fun _ h => Or.inl h
 
+theorem MInv.res (h : MInv M fp st a) (b : Bool) : MInv M fp { st with res := b } a :=
+  ⟨h.S, h.H, h.ones⟩
+
 theorem MInv.mono (h : MInv M fp st a) (hw : Grows a a') : MInv M fp st a' :=
   ⟨fun c hc => hw _ (h.S c hc), fun o k hk b hb hm => hw _ (h.H o k hk b hb hm), h.ones⟩
 
@@ -451,16 +454,17 @@ theorem lhintIn_sound {C : LeanVM.Prover.Exec.Ctx} {U : ℕ} {cx : MCx} {fired :
   cases hh with
   | nextFrameAddress => cases hr; obtain ⟨-, rfl⟩ := hat; exact hI
   | loopConst =>
-      cases hr; obtain ⟨-, rfl⟩ := hat; exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
+      cases hr; obtain ⟨-, rfl⟩ := hat; exact (hI.res true).add (grows_alloc _ _ _) (Or.inr rfl)
   | loopBound =>
       obtain ⟨-, rfl⟩ := need_some hr
       obtain ⟨_, _, -, -, -, -, -, rfl⟩ := hat
-      exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
-  | allocFrame => cases hr; obtain ⟨-, rfl⟩ := hat; exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
+      exact (hI.res true).add (grows_alloc _ _ _) (Or.inr rfl)
+  | allocFrame =>
+      cases hr; obtain ⟨-, rfl⟩ := hat; exact (hI.res true).add (grows_alloc _ _ _) (Or.inr rfl)
   | allocFrameSel =>
       obtain ⟨-, rfl⟩ := need_some hr
       obtain ⟨_, _, -, -, -, rfl⟩ := hat
-      exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
+      exact (hI.res true).add (grows_alloc _ _ _) (Or.inr rfl)
   | frameAddress => cases hr; obtain ⟨-, rfl⟩ := hat; exact hI
   | allocFrames =>
       obtain ⟨-, rfl⟩ := need_some hr
@@ -725,6 +729,8 @@ theorem fire_names {cx : MCx} {hs : List LHint} (h : fire cx st hs = some st') :
       ∀ x ∈ st.hq.take (hs.countP isCoreHint), ∀ v ∈ Memory.hintUses x, ∀ c,
         vcell cx.locs v = some c → st1.has c = true := by
   dsimp only [fire] at h
+  split at h
+  · cases h
   split at h
   · next st1 hf =>
     split at h

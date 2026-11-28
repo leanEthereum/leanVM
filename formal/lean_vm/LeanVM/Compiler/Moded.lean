@@ -76,6 +76,8 @@ structure MSt where
   cur : Option Atom := none
   /-- The `HeapBuf` hints fired and not yet paired with their core atom, in order. -/
   bq : List RHint := []
+  /-- A callee's frame reserved on some way so far (no `HeapBuf` hint may fire after it). -/
+  res : Bool := false
   /-- The core `HeapBuf` atoms passed and not yet paired with their hint, in order. -/
   cq : List Core.Hint := []
 
@@ -121,6 +123,7 @@ def joinAll (base : MSt) (ws : List MSt) : MSt :=
         S := sA.foldl (fun m c => m.insert c ()) base.S,
         H := hA.foldl (fun m x => m.insert x ()) base.H,
         ones := oA.foldl (fun m c => m.insert c ()) base.ones,
+        res := base.res || ws.any (·.res),
         aS := sA ++ base.aS, aH := hA ++ base.aH, aO := oA ++ base.aO }
 
 /-! ## Context -/
@@ -230,10 +233,10 @@ def lhintIn (cx : MCx) (fired : List Core.Hint) (st : MSt) : LHint → Option MS
   | .nextFrameAddress => some st
   | .allocLoopFrames ptr _ count _ =>
       match count with
-      | .constant _ => some (st.add ptr)
-      | .bound cell _ => need (st.has cell) (st.add ptr)
-  | .allocFrame ptr _ => some (st.add ptr)
-  | .allocFrameSel ptr sel _ => need (st.has sel) (st.add ptr)
+      | .constant _ => some ({ st with res := true }.add ptr)
+      | .bound cell _ => need (st.has cell) ({ st with res := true }.add ptr)
+  | .allocFrame ptr _ => some ({ st with res := true }.add ptr)
+  | .allocFrameSel ptr sel _ => need (st.has sel) ({ st with res := true }.add ptr)
   | .resolved h => rhintIn cx fired st h
 
 /-- A hint a core hint atom placed (`placeHint`) but a `HeapBuf`'s: resolved, no frame
@@ -274,8 +277,10 @@ def firedSt (st st1 : MSt) (hs : List LHint) : MSt :=
   { st1 with hq := st.hq.drop (hs.countP isCoreHint), bq := st1.bq ++ hs.filterMap bufHint? }
 
 /-- **Hints fire**: the core hints firing are the first of the queue, as many as the core
-hints among `hs`; after them, every value those name held in a cell has it written. -/
+hints among `hs`; after them, every value those name held in a cell has it written. No
+`HeapBuf` hint fires once a callee's frame is reserved. -/
 def fire (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
+  if st.res && !(hs.filterMap bufHint?).isEmpty then none else
   let k := hs.countP isCoreHint
   let fired := st.hq.take k
   match hs.foldlM (lhintIn cx fired) st with
@@ -575,8 +580,8 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
               | none => none
               | some st =>
               let st0 := match c.loop with
-                | some (.bound cell _) => need (st.has cell) (st.add c.nfp)
-                | _ => some (st.add c.nfp)
+                | some (.bound cell _) => need (st.has cell) ({ st with res := true }.add c.nfp)
+                | _ => some ({ st with res := true }.add c.nfp)
               match st0.bind (storeArgs · c.nfp c.args) with
               | some st =>
                   let st := if c.loop.isSome then st.addH c.nfp (2 + n) else st

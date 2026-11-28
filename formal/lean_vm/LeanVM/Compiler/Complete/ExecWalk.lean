@@ -129,7 +129,7 @@ the memory, D/E and C's reservations of the instance's `HeapBuf`s. -/
 structure Ok : Prop where
   /-- The executor's instruction at each instruction of the function is the labelled one. -/
   ops : ∀ pos (h : pos < X.l.code.size), ∃ op, X.C.ops[X.pc0 + pos]? = some op ∧
-    LeanVM.Compiler.OpOf X.l.code[pos].op op
+    LeanVM.Compiler.OpOf X.l.code[pos].op op ∧ OpSmall op
   /-- The table holds every instruction of the program. -/
   opsSize : X.C.ops.size = 2 ^ X.prog.logSize
   /-- The executor's hints at each instruction of the function are the hoisted code's. -/
