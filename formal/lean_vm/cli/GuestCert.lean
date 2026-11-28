@@ -7382,22 +7382,22 @@ noncomputable def certs : List Check.Cert :=
     return (files.toList, pass)
   let colFiles := colRoute.1
   let passMod := colRoute.2
-  -- each function's `LocalPass`, its code, core IR and certificate the program's (`Checked/Link*`), in modules of
-  -- `fnBlock` functions, and every function's (`Checked/LocalPass`)
+  -- each function's `LocalPass`, its code, core IR and certificate the program's (`Checked/Link*`), its view
+  -- `glob` (`Checked/Fn*`'s `link{j}`), in modules of `fnBlock` functions, and every function's (`Checked/LocalPass`)
   let lpBlocks := (List.range ((n + fnBlock - 1) / fnBlock)).map fun b =>
     ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (· ≤ n)
   let lpFiles := if kOnly then [] else lpBlocks.zipIdx.map fun (js, b) =>
     (checkedDir / s!"LocalPass{b}.lean", checkedHeader s!"LocalPass{b}" "Each compiled function's local soundness checks, for the program's code, core IR and certificate." ++
       "public import LeanVM.Guest.Local.Pass\npublic import LeanVM.Guest.CheckWinC\n" ++
       String.join ((List.range ((n + linkBlock - 1) / linkBlock)).map fun c => s!"import LeanVM.Guest.Checked.Link{c}\n") ++
+      s!"import LeanVM.Guest.Checked.Fn{b}\n" ++
       String.join ((js.map fun j => passMod.getD j "").eraseDups.map fun m => s!"import {m}\n") ++
       "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
       String.join (js.map fun j =>
-        "private " ++ linkThm infos s!"localLink{j}" j ++
         s!"theorem localPass{j} : (∃ D, Local.LocalPass D glob (fnOf {j}) (coreOf {j}) (certOf {j})) ∧\n" ++
           s!"    (certOf {j}).facts.fpOne = ({j} == 1) := by\n" ++
           s!"  rw [code{j}, core{j}, cert{j}]\n" ++
-          s!"  exact ⟨⟨_, Fn.«{keys.getD j ""}».local_pass.congr localLink{j}.view.symm⟩, rfl⟩\n\n") ++
+          s!"  exact ⟨⟨_, Fn.«{keys.getD j ""}».local_pass.congr link{j}.view.symm⟩, rfl⟩\n\n") ++
       "end\nend LeanVM.Guest.Checked\n")
   let lpIndex := if kOnly then [] else [(checkedDir / "LocalPass.lean", checkedHeader "LocalPass" "Every compiled function's local soundness checks." ++
     String.join ((List.range lpBlocks.length).map fun b => s!"public import LeanVM.Guest.Checked.LocalPass{b}\n") ++
