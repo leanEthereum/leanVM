@@ -83,12 +83,46 @@ its immediates. -/
 def AtomNames (y : ℕ) (a : Atom) : Bool :=
   Nat.beq (rCtl y) 0 && Nat.beq (fld y 0 4 + 1) (colKindN a) && keysOk y a.vals 0 && immOk y a
 
-/-- **The columns' atom gate**: atom record `y` names its kind; an atom the columns test (`colKind`)
-is named by it with the state's `cs` and `lim`, any other is checked on its witnesses. -/
-noncomputable def LCert.atomColC (D : LCert) (C : Check.Cert) (y : ℕ) (st : LCert.St) (a : Atom) : Bool :=
+/-- **The columns' atom gate**, as stated (`atomColC_eq`): atom record `y` names its kind; an atom
+the columns test (`colKind`) is named by it with the state's `cs` and `lim`, any other is checked on
+its witnesses. -/
+noncomputable def LCert.atomColCS (D : LCert) (C : Check.Cert) (y : ℕ) (st : LCert.St) (a : Atom) : Bool :=
   Nat.beq (fld y 0 4 + 1) (colKindN a) &&
     bif ColAtom.colKind a then AtomNames y a && Nat.beq (rCs y) st.cs && Nat.beq (rLim y) (D.lim st)
     else D.atomAt C y st a
+
+/-- Record `y`'s key at bit `o` is value `v`'s index plus one. -/
+def keyAt (y o : ℕ) (v : V) : Bool := Nat.beq (fld y o 20) (Nat.add v.idx 1)
+
+/-- The gate for an atom of the columns' kind `K`, its keys' and immediates' tests `ks` and `im`. -/
+noncomputable def LCert.colG (D : LCert) (y : ℕ) (st : LCert.St) (K : ℕ) (ks im : Bool) : Bool :=
+  Nat.beq (Nat.add (fld y 0 4) 1) K &&
+    (Nat.beq (fld y 228 1) 0 && Nat.beq (Nat.add (fld y 0 4) 1) K && ks && im && Nat.beq (fld y 181 20) st.cs &&
+      Nat.beq (fld y 201 20) (D.lim st))
+
+/-- **The columns' atom gate** (`atomColCS`), in one dispatch on the atom and the kernel's operations:
+what the walk evaluates. -/
+noncomputable def LCert.atomColC (D : LCert) (C : Check.Cert) (y : ℕ) (st : LCert.St) (a : Atom) : Bool :=
+  Atom.casesOn (motive := fun _ ↦ Bool) a
+    (fun d c ↦ D.colG y st 1 (keyAt y 265 d && true)
+      (Nat.beq (fld y 365 64) (Check.limbNat c 0) && Nat.beq (fld y 429 64) (Check.limbNat c 1)))
+    (fun d a b ↦ D.colG y st 2 (keyAt y 265 d && (keyAt y 285 a && (keyAt y 305 b && true))) true)
+    (fun d a b ↦ D.colG y st 3 (keyAt y 265 d && (keyAt y 285 a && (keyAt y 305 b && true))) true)
+    (fun d s ↦ D.colG y st 4 (keyAt y 265 d && (keyAt y 285 s && true)) true)
+    (fun d p off ↦ D.colG y st 5 (keyAt y 265 d && (keyAt y 285 p && true)) (Nat.beq (fld y 365 64) off))
+    (fun a b ↦ D.colG y st 6 (keyAt y 265 a && (keyAt y 285 b && true)) true)
+    (fun x i p ↦ D.colG y st 7 (keyAt y 265 x && (keyAt y 285 i && (keyAt y 305 p && true))) true)
+    (fun x y' t1 t2 k ↦ D.colG y st 8 (keyAt y 265 x && (keyAt y 285 y' && (keyAt y 305 t1 &&
+      (keyAt y 325 t2 && (keyAt y 345 k && true))))) true)
+    (fun a b ↦ D.colG y st 9 (keyAt y 265 a && (keyAt y 285 b && true)) true)
+    (fun ins outs io oo ↦ Nat.beq (Nat.add (fld y 0 4) 1) 10 && D.atomAt C y st (.keccak ins outs io oo))
+    (fun p run ↦ Nat.beq (Nat.add (fld y 0 4) 1) 11 && D.atomAt C y st (.frameAddr p run))
+    (fun h ↦ Nat.beq (Nat.add (fld y 0 4) 1) 12 && D.atomAt C y st (.hint h))
+    (fun t p ↦ D.colG y st 13 (keyAt y 265 t && (keyAt y 285 p && true)) true)
+
+theorem atomColC_eq (D : LCert) (C : Check.Cert) (y : ℕ) (st : LCert.St) (a : Atom) :
+    D.atomColC C y st a = D.atomColCS C y st a := by
+  cases a <;> rfl
 
 /-- **The atom a record names holds** on its witnesses at its `cs` and `lim`, whatever the facts:
 what the atoms' columnar check gives at position `q`. -/
@@ -116,7 +150,8 @@ theorem atomGate_cols {n : ℕ} (h : D.HoldRange 0 n) {q : ℕ} (hq : q < n) {s 
   unfold LCert.AtomGate
   intro a st hs _ _ _ hok
   subst hs
-  unfold LCert.atomColC at hok
+  rw [atomColC_eq] at hok
+  unfold LCert.atomColCS at hok
   simp only [Bool.and_eq_true] at hok
   cases hk : ColAtom.colKind a
   · rw [hk] at hok
