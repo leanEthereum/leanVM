@@ -104,7 +104,7 @@ theorem sumcheckB (hc : FieldT.ClmulTable env) :
 
 theorem sumcheckW (hc : FieldT.ClmulTable env) :
     HoldsT env (liftProg fns) Idx.Verifier.Transcript.Sumcheck Needs.Verifier.Transcript.Sumcheck (SumcheckB.PreB env)
-      (fun r m r' m' => SumcheckT.PostT env r m r' m' ∧
+      (fun r m r' m' => SumcheckB.PostB env r m r' m' ∧
         (env.next m').toNat ≤ (env.next m).toNat + SumcheckB.scBudget r m)
       SumcheckT.Out :=
   HoldsT.within (Pre := SumcheckB.PreB) (sumcheckB env hd hnext hc)

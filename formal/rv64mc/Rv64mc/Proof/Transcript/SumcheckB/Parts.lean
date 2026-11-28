@@ -9,7 +9,7 @@
 
   ## Main definitions
 
-  * `srpS`, `scBudget`, `SrpW`, `SmpW`, `PolyW`, `LInvB`, `PInvB`, `QInvB`
+  * `srpS`, `scBudget`, `SrpW`, `SmpW`, `PolyW`, `LInvB`, `PInvB`, `QInvB`, `FInvB`, `ERegsB`
 
   ## Main results
 
@@ -83,6 +83,11 @@ def QInvB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
     (M : MachineState) : Prop :=
   PInvB env ret top regs m j R M ∧ M.getMem (regs .x11) = 0#64
 
+/-- The final stores' state: `FInv`, the ground tag `None`'s. -/
+def FInvB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
+    Prop :=
+  FInv env ret top regs m R M ∧ M.getMem (regs .x11) = 0#64
+
 set_option hygiene false in
 /-- A word `top + c` of the frame, as a number. -/
 local macro "tn" : tactic => `(tactic| (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))
@@ -112,7 +117,7 @@ theorem ent_okB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (h16 : top.toNat % 16 = 0) (hW : Windows env top m)
     (hC : Ctx env top regs m) (hfit : Fits env scBudget regs m)
-    (hfin : ∀ R M, FInv env ret top regs m R M →
+    (hfin : ∀ R M, FInvB env ret top regs m R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 164, ret, top⟩ :: rest, R, M⟩)
     (hloop : ∀ R M, LInvB env ret top regs m 0 R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 108, ret, top⟩ :: rest, R, M⟩) :
@@ -140,9 +145,14 @@ theorem ent_okB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
       (by tn) (by tn)
     obtain ⟨b3, -⟩ := base_slot (a := top + 18446744073709551480#64) (v := 0#64) b2 hC.tO hlim (by omega)
       (by tn) (by tn)
-    refine hfin _ _ ⟨rfl, b3, ?_⟩
-    simp (disch := decide) only [SumcheckT.Hdr, getMem_setMem_off, MachineState.getMem_setMem_eq]
-    exact ⟨⟨Or.inl rfl, by decide, Nat.le_refl _⟩, hc.symm⟩
+    have hlay := env.layout
+    refine hfin _ _ ⟨⟨rfl, b3, ?_⟩, ?_⟩
+    · simp (disch := decide) only [SumcheckT.Hdr, getMem_setMem_off, MachineState.getMem_setMem_eq]
+      exact ⟨⟨Or.inl rfl, by decide, Nat.le_refl _⟩, hc.symm⟩
+    · have hT := hwT
+      simp (disch := exact Tactic.ne_of_toNat (by first | (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega) | omega))
+        only [MachineState.getMem_setMem_ne]
+      exact hg
   · rw [SumcheckT.shl4 (n_small hC hc).1]
     have := (n_small hC hc).1
     omega
@@ -293,7 +303,7 @@ theorem push_okB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp :
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (h16 : top.toNat % 16 = 0) (hW : Windows env top m)
     (hC : Ctx env top regs m) (hns : 24 * (regs .x16).toNat ≤ 0xc0000000) {j : Nat}
-    (hfin : ∀ R M, FInv env ret top regs m R M →
+    (hfin : ∀ R M, FInvB env ret top regs m R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 164, ret, top⟩ :: rest, R, M⟩)
     (hloop : ∀ R M, LInvB env ret top regs m (j + 1) R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 108, ret, top⟩ :: rest, R, M⟩) :
@@ -337,13 +347,14 @@ theorem push_okB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp :
     rw [n3] at hn4
     have hj1 : (BitVec.ofNat 64 j + 1#64) = BitVec.ofNat 64 (j + 1) := (BitVec.ofNat_add j 1).symm
     rw [left_step hj] at hc
-  · obtain ⟨e8, e10, e18⟩ := rd_hdr h160 rd4
-    refine hfin _ _ ⟨rfl, b4, hdr_full (e8.trans (r8.trans h8)) (e10.trans (r10.trans h10))
-      (e18.trans (r18.trans hj1)) (left_zero hns hc) hj hns (le_trans hge hk1) (le_trans hk2 hn4) hk3⟩
-  · obtain ⟨e8, e10, e18⟩ := rd_hdr h160 rd4
+  all_goals
     have hg4 : m1.getMem (regs .x11) = 0#64 := by
       rw [keep1_2 _ (by rw [n3, hsp]; have := hB.1.1.1; omega)]
       exact hgP
+  · obtain ⟨e8, e10, e18⟩ := rd_hdr h160 rd4
+    refine hfin _ _ ⟨⟨rfl, b4, hdr_full (e8.trans (r8.trans h8)) (e10.trans (r10.trans h10))
+      (e18.trans (r18.trans hj1)) (left_zero hns hc) hj hns (le_trans hge hk1) (le_trans hk2 hn4) hk3⟩, hg4⟩
+  · obtain ⟨e8, e10, e18⟩ := rd_hdr h160 rd4
     refine hloop _ _ ⟨⟨⟨rfl, rfl, ?_, ofNat_step, hj1, left_step hj, rfl⟩, b4, left_ne hc,
       e8.trans (r8.trans h8), e10.trans (r10.trans h10), e18.trans (r18.trans hj1), hk1, le_trans hk2 hn4, hk3⟩,
       rfl, hg4, by omega⟩
