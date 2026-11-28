@@ -264,12 +264,6 @@ def HintTableStmt : Prop :=
             some (l.code[i].hints.map fun lh =>
               execHint (resolveHint W.layout (W.layout.frame.getD tf.core.name 0) lh))
 
-/-- The reservation of a callee's frame a call emits (`emitCall`). -/
-def callRes (cs : CallSite) : LHint :=
-  match cs.loop with
-  | some count => .allocLoopFrames cs.nfp cs.callee count (argBase + cs.args.length + 1)
-  | none => .allocFrame cs.nfp cs.callee
-
 mutual
 /-- The call sites of a placed block. -/
 def callSites : List PStmt → List CallSite

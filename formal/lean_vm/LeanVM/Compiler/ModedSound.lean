@@ -716,10 +716,12 @@ theorem finish_names {cx : MCx} {at' : Atom} (h : finish cx st = some st') (hc :
   exact this
 
 /-- **The names invariant at a hint**: the core hints firing with an instruction have their
-values' cells written once they fired. -/
+values' cells written once they fired, each placed as the hint pairing with it (`firedOk`), and
+the `HeapBuf` hints fired join their queue, paired. -/
 theorem fire_names {cx : MCx} {hs : List LHint} (h : fire cx st hs = some st') :
     ∃ st1, hs.foldlM (lhintIn cx (st.hq.take (hs.countP isCoreHint))) st = some st1 ∧
-      st' = { st1 with hq := st.hq.drop (hs.countP isCoreHint) } ∧
+      pairBufs cx (firedSt st st1 hs) = some st' ∧
+      firedOk cx hs (st.hq.take (hs.countP isCoreHint)) = true ∧
       ∀ x ∈ st.hq.take (hs.countP isCoreHint), ∀ v ∈ Memory.hintUses x, ∀ c,
         vcell cx.locs v = some c → st1.has c = true := by
   dsimp only [fire] at h
@@ -727,10 +729,9 @@ theorem fire_names {cx : MCx} {hs : List LHint} (h : fire cx st hs = some st') :
   · next st1 hf =>
     split at h
     · next hok =>
-      cases h
       simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
-      refine ⟨st1, hf, rfl, fun x hx v hv c hvc => ?_⟩
-      have := hok.2 x hx
+      refine ⟨st1, hf, h, hok.2, fun x hx v hv c hvc => ?_⟩
+      have := hok.1.2 x hx
       simp only [namesIn, List.all_eq_true] at this
       have := this v hv
       rw [hvc] at this

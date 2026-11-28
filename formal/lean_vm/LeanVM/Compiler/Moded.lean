@@ -9,6 +9,8 @@
 module
 
 public import LeanVM.Compiler.Place
+public import LeanVM.Compiler.HintFor
+public import LeanVM.Compiler.Hoist
 public import LeanVM.Core.Memory.Moded
 
 /-!
@@ -72,6 +74,10 @@ structure MSt where
   hq : List Core.Hint := []
   /-- The core atom the walk is at, its names not checked yet. -/
   cur : Option Atom := none
+  /-- The `HeapBuf` hints fired and not yet paired with their core atom, in order. -/
+  bq : List RHint := []
+  /-- The core `HeapBuf` atoms passed and not yet paired with their hint, in order. -/
+  cq : List Core.Hint := []
 
 namespace MSt
 
@@ -132,6 +138,8 @@ structure MCx where
   locs : VMap Loc
   loadCells : NMap Unit
   mulCells : NMap Unit
+  /-- The hints at each instruction of the function (its hoisted code's). -/
+  hints : Array (List LHint) := #[]
 
 /-- The cells of the core atoms' load destinations and products, added to `acc`. -/
 def atomCells (locs : VMap Loc) (acc : NMap Unit × NMap Unit) : Atom → NMap Unit × NMap Unit
@@ -223,11 +231,42 @@ def lhintIn (cx : MCx) (fired : List Core.Hint) (st : MSt) : LHint → Option MS
   | .allocFrameSel ptr sel _ => need (st.has sel) (st.add ptr)
   | .resolved h => rhintIn cx fired st h
 
-/-- A hint a core hint atom placed (`placeHint`): resolved, and no frame pointer's cell. -/
+/-- A hint a core hint atom placed (`placeHint`) but a `HeapBuf`'s: resolved, no frame
+pointer's cell, no reservation. -/
 def isCoreHint : LHint → Bool
   | .resolved (.cellAddress ..) => false
+  | .resolved (.alloc ..) => false
+  | .resolved (.allocDyn ..) => false
   | .resolved _ => true
   | _ => false
+
+/-- A `HeapBuf`'s hint: a resolved `alloc` or `allocDyn`. -/
+def bufHint? : LHint → Option RHint
+  | .resolved h@(.alloc ..) => some h
+  | .resolved h@(.allocDyn ..) => some h
+  | _ => none
+
+/-- Pair the `HeapBuf` hints fired with the core `HeapBuf` atoms passed, first with first, each
+pair placed as its core hint (`hintForB`); what is left of either. -/
+def pairQ (locs : VMap Loc) : List RHint → List Core.Hint → Option (List RHint × List Core.Hint)
+  | rh :: bq, ch :: cq => if hintForB locs ch rh then pairQ locs bq cq else none
+  | bq, cq => some (bq, cq)
+
+/-- The state with its `HeapBuf` queues paired. -/
+def pairBufs (cx : MCx) (st : MSt) : Option MSt :=
+  (pairQ cx.locs st.bq st.cq).map fun q => { st with bq := q.1, cq := q.2 }
+
+/-- The core hints firing with the hints `hs` are those they place: each core hint among `hs`,
+in order, is the next of `fired` placed (`hintForB`). -/
+def firedOk (cx : MCx) (hs : List LHint) (fired : List Core.Hint) : Bool :=
+  ((hs.filter isCoreHint).zip fired).all fun q => match q.1 with
+    | .resolved rh => hintForB cx.locs q.2 rh
+    | _ => false
+
+/-- The state after the hints `hs` fired from `st` and ran to `st1`: the core hints they fire off
+the queue, their `HeapBuf` hints queued. -/
+def firedSt (st st1 : MSt) (hs : List LHint) : MSt :=
+  { st1 with hq := st.hq.drop (hs.countP isCoreHint), bq := st1.bq ++ hs.filterMap bufHint? }
 
 /-- **Hints fire**: the core hints firing are the first of the queue, as many as the core
 hints among `hs`; after them, every value those name held in a cell has it written. -/
@@ -236,8 +275,9 @@ def fire (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
   let fired := st.hq.take k
   match hs.foldlM (lhintIn cx fired) st with
   | some st1 =>
-      if fired.length == k && fired.all (fun h => namesIn cx st1 (hintUses h)) then
-        some { st1 with hq := st.hq.drop k }
+      if fired.length == k && fired.all (fun h => namesIn cx st1 (hintUses h)) &&
+          firedOk cx hs fired then
+        pairBufs cx (firedSt st st1 hs)
       else none
   | none => none
 
@@ -315,13 +355,19 @@ def finish (cx : MCx) (st : MSt) : Option MSt :=
   | some a => need (namesIn cx st (atomNames a)) { st with cur := none }
   | none => some st
 
-/-- The core hints queued once the walk is at atom `a`. -/
+/-- The core hints queued once the walk is at atom `a`: a hint but a `HeapBuf`'s. -/
 def queued (hq : List Core.Hint) : Atom → List Core.Hint
-  | .hint h => hq ++ [h]
+  | .hint h => if isHeapBufB h then hq else hq ++ [h]
   | _ => hq
 
-/-- The walk is at atom `a`: a hint is queued. -/
-def enter (st : MSt) (a : Atom) : MSt := { st with cur := some a, hq := queued st.hq a }
+/-- The core `HeapBuf` atoms waiting for their hint once the walk is at atom `a`. -/
+def queuedBuf (cq : List Core.Hint) : Atom → List Core.Hint
+  | .hint h => if isHeapBufB h then cq ++ [h] else cq
+  | _ => cq
+
+/-- The walk is at atom `a`: a hint is queued, a `HeapBuf` waits for its hint. -/
+def enter (st : MSt) (a : Atom) : MSt :=
+  { st with cur := some a, hq := queued st.hq a, cq := queuedBuf st.cq a }
 
 /-- Pass every atom up to the next control statement or the block's end. -/
 def drain (cx : MCx) : MSt → List Stmt → Option (MSt × List Stmt)
@@ -402,51 +448,97 @@ def shorter {α : Type} : List α → Nat → Bool
   | [], _ + 1 => true
   | _ :: l, n + 1 => shorter l n
 
+/-- The reservation of a callee's frame a call emits (`emitCall`). -/
+def callRes (cs : CallSite) : LHint :=
+  match cs.loop with
+  | some count => .allocLoopFrames cs.nfp cs.callee count (argBase + cs.args.length + 1)
+  | none => .allocFrame cs.nfp cs.callee
+
+/-- The hints at instruction `pos` of the function. -/
+def hintsAt (cx : MCx) (pos : Nat) : List LHint := cx.hints.getD pos []
+
+/-- No hint at the `n` instructions from `pos`. -/
+def noHints (cx : MCx) (pos n : Nat) : Bool := (List.range n).all fun i => (hintsAt cx (pos + i)).isEmpty
+
+/-- Every `HeapBuf` hint fired is paired with its core atom and every core `HeapBuf` atom passed
+with its hint: what a function's exit needs. -/
+def bufsDone (cx : MCx) (st : MSt) : Bool :=
+  match pairBufs cx st with
+  | some st' => st'.bq.isEmpty && st'.cq.isEmpty
+  | none => false
+
+/-- A way of a branch leaves the `HeapBuf` queues as they were before it, both paired. -/
+def sameBufs (cx : MCx) (base w : MSt) : Bool :=
+  match pairBufs cx base, pairBufs cx w with
+  | some b, some w => w.bq == b.bq && w.cq == b.cq
+  | _, _ => false
+
+/-- The hints at a call's first store: `HeapBuf` hints moved there, then its frame's reservation. -/
+def callStoreHints (hs : List LHint) (c : CallSite) : Option (List LHint) :=
+  match hs.getLast? with
+  | some r => if r == callRes c && (hs.dropLast.all fun h => (bufHint? h).isSome) then
+      some hs.dropLast else none
+  | none => none
+
 mutual
-/-- **A placed statement**, the core statements from here `cs`; `exit`: an arm's exit
-instruction (no source entry). The state after it and the core statements after it. -/
-def chkS (cx : MCx) : PStmt → Bool → List Stmt → MSt → Option (MSt × List Stmt)
-  | .op hs o, exit, cs, st =>
+/-- **A placed statement** at instruction `pos`, the core statements from here `cs`; `exit`: an
+arm's exit instruction (no source entry). The hints are the function's at each instruction
+(`MCx.hints`), the statement's own fields aside. The state after it and the core statements
+after it. -/
+def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (MSt × List Stmt)
+  | .op _ o, pos, exit, cs, st =>
       if exit then
+        if !(hintsAt cx pos).isEmpty then none else
         match drain cx st cs with
         | some (st, []) => (opIn cx none st o).map (·, [])
         | _ => none
-      else stepOp cx st hs o cs
-  | .ite hs c bdest sfp zero hasElse edest one nonzero, _, cs, st =>
+      else stepOp cx st (hintsAt cx pos) o cs
+  | .ite _ c bdest sfp zero hasElse edest one nonzero, pos, _, cs, st =>
+      if !(noHints cx (pos + 1) 1 && (!hasElse || noHints cx (pos + 2 + blockSize zero) 2)) then none
+      else
       match drain cx st cs with
       | some (st, .ite cv z n :: rest) =>
-          match fire cx st hs with
+          match fire cx st (hintsAt cx pos) with
           | some st =>
               if !(st.has c && st.has sfp && cellsIn cx st [cv]) then none else
               let st0 := st.add bdest
-              match chkL cx zero 0 z st0.fresh with
+              match chkL cx zero (pos + 2) 0 z st0.fresh with
               | some stZ =>
                   if hasElse then
                     if !(stZ.has one && stZ.has sfp) then none else
                     let stZ := stZ.add edest
-                    match chkL cx nonzero 0 n st0.fresh with
+                    match chkL cx nonzero (pos + 2 + blockSize zero + 2) 0 n st0.fresh with
                     | some stN =>
+                        if !(sameBufs cx st0 stZ && sameBufs cx st0 stN) then none else
                         some (joinAll st0 [stZ, stN], rest)
                     | none => none
                   else if !n.isEmpty then none
+                  else if !(sameBufs cx st0 stZ) then none
                   else
                     some (joinAll st0 [stZ, st0.fresh], rest)
               | none => none
           | none => none
       | _ => none
-  | .chain hs join x entry one sfp _ stages, _, cs, st =>
+  | .chain _ join x entry one sfp _ stages, pos, _, cs, st =>
+      if !noHints cx (pos + 1) 2 then none else
       match drain cx st cs with
       | some (st, cs@(.match_ _ _ :: _)) =>
-          match fire cx st hs with
+          match fire cx st (hintsAt cx pos) with
           | some st =>
               if !(st.has x && st.has one && st.has sfp) then none else
-              chkStages cx stages cs ((st.add join).add entry)
+              chkStages cx stages (pos + 3) cs ((st.add join).add entry)
           | none => none
       | _ => none
-  | .call hs c, _, cs, st =>
+  | .call _ c, pos, _, cs, st =>
+      let n := c.args.length
+      if !noHints cx (pos + 2) (n + (if c.loop.isSome then 1 else 0) + 3 + c.rets.length - 1) then none
+      else
+      match callStoreHints (hintsAt cx (pos + 1)) c with
+      | none => none
+      | some moved =>
       match drain cx st cs with
       | some (st, s :: rest) =>
-          match fire cx st hs with
+          match fire cx st (hintsAt cx pos) with
           | some st =>
               let ok := match s with
                 | .call f args rets => f == c.callee && cellsIn cx st args &&
@@ -455,38 +547,43 @@ def chkS (cx : MCx) : PStmt → Bool → List Stmt → MSt → Option (MSt × Li
                     args.length == c.args.length && c.rets.isEmpty
                 | _ => false
               if !ok then none else
-              let st := st.add c.entry
+              match fire cx (st.add c.entry) moved with
+              | none => none
+              | some st =>
               let st0 := match c.loop with
                 | some (.bound cell _) => need (st.has cell) (st.add c.nfp)
                 | _ => some (st.add c.nfp)
               match st0.bind (storeArgs · c.nfp c.args) with
               | some st =>
-                  let n := c.args.length
                   let st := if c.loop.isSome then st.addH c.nfp (2 + n) else st
-                  if c.tail && !(st.has 0 && st.has 1) then none else
+                  if c.tail && !(st.has 0 && st.has 1 && bufsDone cx st) then none else
                   let st := (st.addH c.nfp 1).addH c.nfp 0
                   if !st.has c.oc then none else
                   some (readRets st c.nfp n c.rets, rest)
               | none => none
           | none => none
       | _ => none
-  | .loopNext hs callee nfp entry oc one args consts, _, cs, st =>
+  | .loopNext _ callee nfp entry oc one args consts, pos, _, cs, st =>
+      if !noHints cx (pos + 1) (args.length + 4) then none else
       match drain cx st cs with
       | some (st, .callIf cv f as :: rest) =>
-          match fire cx st hs with
+          match fire cx st (hintsAt cx pos) with
           | some st =>
               if !(f == callee && cellsIn cx st (cv :: as) && as.length == args.length) then none else
               let st := st.add entry
               let argsOk := args.zipIdx.all fun (a, k) =>
                 (consts.lookup k).isSome || (st.has a && st.has one)
-              if !(argsOk && st.has nfp && st.has one && st.has 0 && st.has 1 && st.has oc) then none
+              if !(argsOk && st.has nfp && st.has one && st.has 0 && st.has 1 && st.has oc &&
+                  bufsDone cx st) then none
               else some (st, rest)
           | none => none
       | _ => none
-  | .dispatch hs callees nfp joinCell x entry one _ args rets, _, cs, st =>
+  | .dispatch _ callees nfp joinCell x entry one _ args rets, pos, _, cs, st =>
+      if !(noHints cx (pos + 1) (args.length + 4 + rets.length) &&
+          (hintsAt cx pos).getLast? == some (.allocFrameSel nfp x callees)) then none else
       match drain cx st cs with
       | some (st, .dispatch _ fs as rs :: rest) =>
-          match fire cx st (hs ++ [.allocFrameSel nfp x callees]) with
+          match fire cx st (hintsAt cx pos) with
           | some st =>
               if !(fs == callees && cellsIn cx st as && as.length == args.length &&
                   rs.length == rets.length) then none else
@@ -499,64 +596,67 @@ def chkS (cx : MCx) : PStmt → Bool → List Stmt → MSt → Option (MSt × Li
               | none => none
           | none => none
       | _ => none
-  | .ret hs one, _, cs, st =>
+  | .ret _ one, pos, _, cs, st =>
       match drain cx st cs with
       | some (st, .ret vs :: rest) =>
-          match fire cx st hs with
+          match fire cx st (hintsAt cx pos) with
           | some st =>
-              if !(st.has one && st.has 0 && st.has 1 && cellsIn cx st vs) then none
+              if !(st.has one && st.has 0 && st.has 1 && cellsIn cx st vs && bufsDone cx st) then none
               else some (st, rest)
           | none => none
       | _ => none
-  | .halt hs one dest, _, cs, st =>
+  | .halt _ one dest, pos, _, cs, st =>
+      if !noHints cx (pos + 1) 1 then none else
       match drain cx st cs with
       | some (st, .ret vs :: rest) =>
-          match fire cx st hs with
+          match fire cx st (hintsAt cx pos) with
           | some st =>
-              if !(st.has one && cellsIn cx st vs) then none
+              if !(st.has one && cellsIn cx st vs && bufsDone cx st) then none
               else some (st.add dest, rest)
           | none => none
       | _ => none
 
-/-- **A placed block**, the core block `cs`, its last `ex` instructions an arm's exit: the state
-after it, every core statement of the block passed, no core hint unfired. -/
-def chkL (cx : MCx) : List PStmt → Nat → List Stmt → MSt → Option MSt
-  | [], _, cs, st =>
+/-- **A placed block** from instruction `pos`, the core block `cs`, its last `ex` instructions an
+arm's exit: the state after it, every core statement of the block passed, no core hint unfired. -/
+def chkL (cx : MCx) : List PStmt → Nat → Nat → List Stmt → MSt → Option MSt
+  | [], _, _, cs, st =>
       match drain cx st cs with
       | some (st, []) => if st.hq.isEmpty then some st else none
       | _ => none
-  | s :: ps, ex, cs, st =>
-      match chkS cx s (shorter ps ex) cs st with
-      | some (st, cs) => chkL cx ps ex cs st
+  | s :: ps, pos, ex, cs, st =>
+      match chkS cx s pos (shorter ps ex) cs st with
+      | some (st, cs) => chkL cx ps (pos + stmtSize s) ex cs st
       | none => none
 
-/-- The arms of a stage from arm `j` of `n`, each from `base`, the counters threaded through
-`more`: a stage follows (each arm exits through two instructions). The states at the arms'
-ends, in order. -/
-def chkArms (cx : MCx) : List (List PStmt) → List (List Stmt) → Nat → Nat → Bool → MSt →
+/-- The arms of a stage from arm `j` of `n`, from instruction `pos`, each from `base`, the counters
+threaded through `more`: a stage follows (each arm exits through two instructions). The states at
+the arms' ends, in order. -/
+def chkArms (cx : MCx) : List (List PStmt) → List (List Stmt) → Nat → Nat → Nat → Bool → MSt →
     Option (List MSt)
-  | [], [], _, _, _, _ => some []
-  | pa :: pas, a :: as, j, n, more, base =>
+  | [], [], _, _, _, _, _ => some []
+  | pa :: pas, a :: as, pos, j, n, more, base =>
       let ex := if more then 2 else if j + 1 != n then 1 else 0
-      match chkL cx pa ex a base.fresh with
+      match chkL cx pa pos ex a base.fresh with
       | some w =>
-          match chkArms cx pas as (j + 1) n more base with
+          match chkArms cx pas as (pos + blockSize pa) (j + 1) n more base with
           | some ws => some (w :: ws)
           | none => none
       | none => none
-  | _, _, _, _, _, _ => none
+  | _, _, _, _, _, _, _ => none
 
-/-- The stages of a chain, the core statements from its first `match` on `cs`: the state at the
-join and the core statements after the last `match`. -/
-def chkStages (cx : MCx) : List (List (List PStmt)) → List Stmt → MSt → Option (MSt × List Stmt)
-  | [], cs, st => some (st, cs)
-  | pas :: sts, .match_ _ arms :: cs, st =>
+/-- The stages of a chain from instruction `pos`, the core statements from its first `match` on
+`cs`: the state at the join and the core statements after the last `match`. -/
+def chkStages (cx : MCx) : List (List (List PStmt)) → Nat → List Stmt → MSt →
+    Option (MSt × List Stmt)
+  | [], _, cs, st => some (st, cs)
+  | pas :: sts, pos, .match_ _ arms :: cs, st =>
       if pas.length != arms.length then none else
-      match chkArms cx pas arms 0 arms.length (!sts.isEmpty) st with
+      match chkArms cx pas arms pos 0 arms.length (!sts.isEmpty) st with
       | some ws =>
-          chkStages cx sts cs (joinAll st ws)
+          if !(ws.all (sameBufs cx st)) then none else
+          chkStages cx sts (pos + armsSize pas) cs (joinAll st ws)
       | none => none
-  | _, _, _ => none
+  | _, _, _, _ => none
 end
 
 /-! ## The check -/
@@ -574,10 +674,16 @@ def entryS (tf : TracedFn) : MSt :=
     let st := st.addRun 2 tf.core.params.length
     if registeredFn tf then st.add (2 + tf.core.params.length) else st
 
-/-- **The modedness check** of function `tf` placed as `pf`. -/
+/-- **The modedness check** of function `tf` placed as `pf`, on the hints of its hoisted code
+(`hoistFn`, as `compileTraced` runs it), each instruction's at its position. -/
 def modedB (tf : TracedFn) (pf : Placed) : Bool :=
-  let cells := blockCells pf.locs ({}, {}) tf.core.body
-  (chkL ⟨pf.locs, cells.1, cells.2⟩ pf.fn.body 0 tf.core.body (entryS tf)).isSome
+  match hoistFn (sigOf tf).1 pf.fn with
+  | .ok l =>
+      let cells := blockCells pf.locs ({}, {}) tf.core.body
+      l.code.size == blockSize pf.fn.body &&
+        (chkL ⟨pf.locs, cells.1, cells.2, l.code.map (·.hints)⟩ pf.fn.body 0 0 tf.core.body
+          (entryS tf)).isSome
+  | .error _ => false
 
 end
 end LeanVM.Compiler
