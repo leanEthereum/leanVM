@@ -143,11 +143,11 @@ noncomputable def vcGrp (bs : List ℕ) : List ℕ → ℕ → Option (List ℕ 
   List.rec (motive := fun _ ↦ List ℕ → ℕ → Option (List ℕ × ℕ)) (fun ls s ↦ some (ls, s))
     (fun b _ r ls s ↦ Local.bindO (vcBlk 128 b ls s) fun x ↦ r x.1 x.2) bs
 
-/-- **The value table holds the cells `locs`**, value by value, then none; each group but the
-last has `32` blocks; the selector indices count up from `1`. -/
+/-- **The value table holds the cells `locs`**, value by value, then none; each group has `32`
+blocks, the last at most; the selector indices count up from `1`. -/
 noncomputable def vcOk (vc : List (List ℕ)) (locs : List ℕ) : Bool :=
   List.rec (motive := fun _ ↦ List ℕ → ℕ → Bool) (fun ls _ ↦ ls.isEmpty)
-    (fun g gs r ls s ↦ (gs.isEmpty || Nat.beq g.length 32) &&
+    (fun g gs r ls s ↦ (gs.isEmpty || Nat.beq g.length 32) && Nat.ble g.length 32 &&
       Option.rec (motive := fun _ ↦ Bool) false (fun x ↦ r x.1 x.2) (vcGrp g ls s)) vc locs 0
 
 /-! ## The walk -/
