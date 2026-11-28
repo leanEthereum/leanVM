@@ -505,16 +505,10 @@ noncomputable def spineRange (a m : ℕ) : Bool :=
 /-- **The paths are straight**, at every offset. -/
 noncomputable def spineOk : Bool := D.spineRange 0 D.lay.n
 
-/-- A complete tree whose root's left subtree holds `h` leaves, halved at each level (`RTree.get`'s
-reading): a leaf at `h = 0`, else `h` one or even and both subtrees so at `h / 2`. -/
-noncomputable def treeOk : RTree → ℕ → Bool :=
-  RTree.rec (motive := fun _ ↦ ℕ → Bool) (fun _ h ↦ Nat.beq h 0)
-    (fun _ _ rl rr h ↦ Nat.blt 0 h && (Nat.beq h 1 || Nat.beq h (2 * Nat.div h 2)) && rl (Nat.div h 2) &&
-      rr (Nat.div h 2))
-
 /-- **The trees' shapes**: the code's, the cells', the nodes' and the side lists'. -/
 noncomputable def shapeOk : Bool :=
-  treeOk D.code D.hc && treeOk D.cells D.hv && treeOk D.nodes D.hn && treeOk D.side D.hs
+  RTree.treeOk D.code D.hc && RTree.treeOk D.cells D.hv && RTree.treeOk D.nodes D.hn &&
+    RTree.treeOk D.side D.hs
 
 /-- **The root block** of a body of `n` positions: there is one, of context `⟨n, 0, 0⟩` (the walk's
 first state, and `stAt`'s). -/
@@ -539,24 +533,8 @@ noncomputable def headerOk (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : B
   Nat.beq D.entry f.entryPc && Nat.beq D.nargs cf.params.length && Nat.beq D.nret C.nret &&
     (D.main == C.facts.fpOne) && D.runFrom cf.params 2 && endsRet cf.body
 
-/-- The cells from value `v`, against the current leaf `x` (`k` lanes left), the leaves after it;
-past the list, every lane `0`, and a leaf after the list's (so a read past the tree, its last
-leaf's, is `0`). -/
-noncomputable def cellsFrom (cs : List ℕ) : ℕ → ℕ → List ℕ → Bool :=
-  List.rec (motive := fun _ ↦ ℕ → ℕ → List ℕ → Bool)
-    (fun x _ ls ↦ Nat.beq x 0 && !ls.isEmpty && List.rec (motive := fun _ ↦ Bool) true (fun y _ r ↦ Nat.beq y 0 && r) ls)
-    (fun c _ rest x k ls ↦
-      Bool.rec
-        (List.rec (motive := fun _ ↦ Bool) false
-          (fun x' ls' _ ↦ Nat.beq (Nat.mod x' (Nat.pow 2 cellW)) c &&
-            rest (Nat.shiftRight x' cellW) (cellC - 1) ls') ls)
-        (Nat.beq (Nat.mod x (Nat.pow 2 cellW)) c && seqN (k - 1) fun k ↦ rest (Nat.shiftRight x cellW) k ls)
-        (Nat.blt 0 k))
-    cs
-
-/-- **The cells**: value `v`'s is `Cert.locs`'. -/
-noncomputable def cellsOk (C : Check.Cert) : Bool :=
-  List.rec (motive := fun _ ↦ Bool) false (fun x ls _ ↦ cellsFrom C.locs x cellC ls) D.cells.leaves
+/-- **The cells**: value `v`'s is `Cert.locs`' (the cells' tree holds them, `RTree.Holds`). -/
+noncomputable def cellsOk (C : Check.Cert) : Bool := RTree.lanesOk cellW cellC D.cells C.locs
 
 /-! ## Statements -/
 
