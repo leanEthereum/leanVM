@@ -389,9 +389,9 @@ def emit(out_dir, res, check=False):
             if k in R:
                 cells = wrap(f'({lean_cell(c)}, {lean_wit(w)})' for c, w in R[k]['post'])
                 post = (f'\n'
-                        f'def hpost : List (CoreMode.CCell × CoreMode.Wit) :=\n  [{cells}]\n')
+                        f'noncomputable def hpost : List (CoreMode.CCell × CoreMode.Wit) :=\n  [{cells}]\n')
             data += (f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n'
-                     f'def hcert : CoreMode.HCert where\n'
+                     f'noncomputable def hcert : CoreMode.HCert where\n'
                      f'{lean_cert(res[k], R[k]["pre"] if k in R else None)}{post}\nend\nend LeanVM.Guest.Fn.«{k}»\n')
             oks += f'theorem Fn.«{k}».heap_ok : CoreMode.heapOk Fn.«{k}».pows (fun _ ↦ .empty) core hcert = true := by decide +kernel\n'
         ok += (data + '\nend\n\nset_option Elab.async false\nset_option linter.style.nameCheck false\n\n'
@@ -414,7 +414,7 @@ def hc_fns():
     out = set()
     for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'Gen', '*', 'DataC.lean')):
         for blk in open(f, encoding='utf-8').read().split('\nnamespace LeanVM.Guest.Fn.«')[1:]:
-            if '\ndef hcFlag : Bool := true\n' in blk:
+            if 'def hcFlag : Bool := true\n' in blk:
                 out.add(blk.split('»', 1)[0])
     return out
 
@@ -425,7 +425,7 @@ def callc_fns():
     out = set()
     for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'Gen', '*', 'DataC.lean')):
         for blk in open(f, encoding='utf-8').read().split('\nnamespace LeanVM.Guest.Fn.«')[1:]:
-            if '\ndef hcert : CoreMode.HCert' in blk:
+            if 'def hcert : CoreMode.HCert' in blk:
                 out.add(blk.split('»', 1)[0])
     return out
 

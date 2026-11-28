@@ -1313,8 +1313,13 @@ def arm_def(k, r, sel, po, base, ns):
             f'namespace {ns}\n\n@[expose] public section\n\n'
             f'/-- The function at arm {r} of its selector. -/\nnoncomputable def core : Core.Fn := '
             f'CoreMode.selF {sel} {r} Fn.«{k}».core\n\n'
-            f'/-- Arm {r}\'s certificate. -/\ndef hcert : CoreMode.HCert := Fn.«{k}».hcert.arm Fn.«{k}».arm{r}\n\n'
+            f'/-- Arm {r}\'s certificate. -/\nnoncomputable def hcert : CoreMode.HCert := Fn.«{k}».hcert.arm Fn.«{k}».arm{r}\n\n'
             f'end\n\nend {ns}\n')
+
+
+def noncomputable(t):
+    """`t` with its `def`s `noncomputable`: only the kernel reads them, so they are not compiled."""
+    return re.sub(r'^def ', 'noncomputable def ', t, flags=re.M)
 
 
 def data_lit(t):
@@ -1343,7 +1348,7 @@ def emit(R, check):
         imps = sorted({po[c][0] for c in used})
         out[0] = out[0].replace('public import LeanVM.Guest.CoreMode.Defs\n', 'public import LeanVM.Guest.CoreMode.Defs\n' +
                                 ''.join(f'public import LeanVM.Guest.CoreMode.Gen.«{q}».Sig\n' for q in imps))
-        files[os.path.join(GEN, pack, 'DataC.lean')] = data_lit(''.join(out))
+        files[os.path.join(GEN, pack, 'DataC.lean')] = noncomputable(data_lit(''.join(out)))
     sigp = collections.defaultdict(lambda: ([], []))
     for k in R:
         if in_sigs(k, R[k], shared):
@@ -1352,7 +1357,7 @@ def emit(R, check):
         if n.endswith('.csig'):
             sigp[po[c][0]][1].append((c, t))
     for pack, (ks, cps) in sorted(sigp.items()):
-        files[os.path.join(GEN, pack, 'Sig.lean')] = sig_file(pack, ks, R, cps)
+        files[os.path.join(GEN, pack, 'Sig.lean')] = noncomputable(sig_file(pack, ks, R, cps))
     wfiles = windows(R, po, shared)
     files.update(wfiles)
     jt_sym(files)

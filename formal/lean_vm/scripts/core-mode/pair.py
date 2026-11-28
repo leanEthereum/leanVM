@@ -403,7 +403,7 @@ def hints_defs(k, f):
     whole = len(ps) == 1 and ps[0][0] is None
     lit = f'[Fn.«{k}».advice.2.2]' if whole else '[' + ', '.join(f'Data.{n}' for n, _ in ps) + ']'
     return (f"/-- `{k}`: the parts its advice is written in, its windows' hints cut from them. -/\n"
-            f'def pairHints : List (List (ℕ × List Prover.Exec.Hint)) :=\n  {lit}\n\n',
+            f'noncomputable def pairHints : List (List (ℕ × List Prover.Exec.Hint)) :=\n  {lit}\n\n',
             f'theorem pairHints_eq : pairHints.flatten = Fn.«{k}».advice.2.2 :=\n  '
             + ('List.flatten_singleton' if whole else 'by rfl') + '\n')
 
@@ -446,7 +446,7 @@ def render_win(pack, f):
     files = {}
     packed = packed_ctx(k)
     wctx = 'alignCtxP' if packed else 'alignCtx'
-    defs = ''.join(f"/-- `{k}`: the pairing's state at offset {K[0]}. -/\ndef pairK{n} : Bridge.KSt :=\n  {kst(k, f, K)}\n\n"
+    defs = ''.join(f"/-- `{k}`: the pairing's state at offset {K[0]}. -/\nnoncomputable def pairK{n} : Bridge.KSt :=\n  {kst(k, f, K)}\n\n"
                    for n, K in enumerate(ks))
     # the windows' hints cut from the advice's parts (`CoreMode/PairSlice.lean`): none walks the hints before it
     hcut = [hint_cut(f['parts'], K[1]) for K in ks]
