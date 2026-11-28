@@ -144,3 +144,11 @@ end Rv64mc.Proof.Runtime.DropVecs
 /-- info: 'Rv64mc.Proof.Runtime.DropVecs.vecTable_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Proof.Runtime.DropVecs.vecTable_ok
+
+/-- info: 'Rv64mc.Proof.Runtime.DropVecs.vecVecForm_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Runtime.DropVecs.vecVecForm_ok
+
+/-- info: 'Rv64mc.Proof.Runtime.DropVecs.vecBusBlock_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Runtime.DropVecs.vecBusBlock_ok
