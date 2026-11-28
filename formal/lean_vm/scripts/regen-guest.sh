@@ -68,7 +68,7 @@ parts_export=(export) targets_export=()
 parts_core=(core_ir core_names core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
-parts_cert=(cert) targets_cert=(guest-cert)
+parts_cert=(cert emit) targets_cert=(guest-cert)
 parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue core_mode)
 targets_core_mode=()
 parts_bridge=(bridge_align bridge_checks) targets_bridge=()
@@ -130,6 +130,14 @@ part_vt() {
 part_cert() {
   step "cert: the certificates (guest-cert)"
   gen guest-cert
+}
+
+# Writes nothing: the verified emitter, as `scripts/emit/emit.py` transcribes it, at the choices `scripts/emit/gen.py`
+# reads off the code, gives every function's code (`Emit.emitOk`); a change to the compiler fails here, naming each
+# function's first mismatch.
+part_emit() {
+  step "cert: the verified emitter's conformance (scripts/emit/conform.py)"
+  python3 -I scripts/emit/conform.py --quiet
 }
 
 # The core route (`formal/notes/core-mode.md`): its functions' signatures, heap certificates, pairings, frame
