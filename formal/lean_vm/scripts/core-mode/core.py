@@ -543,7 +543,9 @@ def checks(k, j, frame, heap, split=False):
             thm(k, 'core_retv', '(cfun.hc || CoreMode.retVOk cfun funC.sig) = true') + shape(k) +
             thm(k, 'core_calls', 'code.chunks.flatten.all (CoreMode.jumpCallOk cfun) = true') +
             thm(k, 'core_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten = true') +
-            thm(k, 'core_nzrc', 'CoreMode.nzrOk cfun funC.res code.chunks.flatten = true') +
+            # its residual divisors' absence first (`nzrOk_of_or`), else their walk over the code
+            thm(k, 'core_nzrc', 'CoreMode.nzrOk cfun funC.res code.chunks.flatten = true',
+                f'CoreMode.nzrOk_of_or {DK}') +
             thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun',
                 f'Mode.fnSpecC_of\n  {{ heap := {heap}, pair := pair_ok, frame := {frame}, sig := core_sig, retv := core_retv, '
                 f'shape := core_shape, calls := core_calls, jtd := core_jtd, fsig := rfl, fsigs := rfl, fmain := {DK}, '
@@ -1015,7 +1017,7 @@ def main(check=False):
             imps.add(quote(pair_mod(po[k][0], k)))
             imps.add('LeanVM.Guest.CoreMode.Pows.«%s»' % po[k][0])
             if R[k].get('kind') != 'lc':
-                imps.add('LeanVM.Guest.CoreMode.FaRetSplit')
+                imps |= {'LeanVM.Guest.CoreMode.FaRetSplit', 'LeanVM.Guest.CoreMode.NzrNil'}
             if os.path.exists(os.path.join(GEN, po[k][0], 'Ok.lean')):
                 imps.add('LeanVM.Guest.CoreMode.Gen.«%s».Ok' % po[k][0])
             if R[k].get('kind') == 'lc':
