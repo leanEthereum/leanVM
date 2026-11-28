@@ -5115,6 +5115,7 @@ def closeArm (X : Ctx) (st : S) (p : P) (ps : List P) : M S := do
   let J := if own then (if ex == 5 then 0 else if ex == 1 then fl x 44 20 + 1 else if ex == 0 then fl x 20 20 + 1 else 0)
     else fl x 0 20 + 1
   let ch := own && ex == 5
+  unless !st.ch do throw s!"arm of block {st.B} closes in a chained state at segment {st.si}"
   unless (ch || J != 0) do throw s!"arm of block {st.B} at segment {st.si} leaves by exit {ex}"
   unless (p.k == 0 || p.ch == ch) do throw s!"arms of block {p.par} chained and not"
   unless (p.J == 0 || p.J == J) do throw s!"arms of block {p.par} join at {p.J - 1} and {J - 1}"
@@ -5267,6 +5268,7 @@ end
 (index, position, state), and the end, checked as `skelOk` does. -/
 def run (X : Ctx) (body : List Core.Stmt) (ends : List ℕ) (nseg : ℕ) : M (Array (ℕ × ℕ × S)) := do
   chainRow X 0 [] 0
+  unless fl (X.seg 0) 0 20 == 0 do throw s!"segment 0 starts at {fl (X.seg 0) 0 20}, not at the entry"
   let mut st : S := ⟨0, 0, 0, false, false, [], 0, 1, ends, 0, 0, 0⟩
   let mut q := 0
   let mut out := #[]
