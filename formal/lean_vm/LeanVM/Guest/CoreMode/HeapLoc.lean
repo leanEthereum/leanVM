@@ -183,6 +183,10 @@ stream left is a suffix of the stream before, and a step leaving some of it read
 `walkOk_piece_nil` then chain the pieces into `walkOk` of the body (`List.take_append_drop`, `Local.foldL_append`),
 and `items_glue_cons` the items.
 
+A body split at a selector (`HCert.arms`) is `okSplit`: HeapC's shared checks (`splitOk`), and each arm an `okBody`
+certificate of its own, of the function at that arm (`selF`) by the arm's certificate (`armsGo`, chained by
+`armsGo_cons`).
+
 Each test is written with few kernel reduction steps: a statement's dispatch made once per position, a row's
 counter set from the row its item names (a small term), states and frames destructured rather than projected,
 recursors for the merge walk, the stream and the frames, and every kind's check its own small definition (`dLoad`,
@@ -1888,6 +1892,48 @@ def okBody (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : H
 def okLoop (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
     Bool :=
   items T I && okLoopW T pows sigOf f H n ends I
+
+/-- Each arm `r` of a split, from `r`: its certificate (tables, size, arm ends, stream) checks the function at that arm
+(`okBody` of `selF H.sel r f` by `H.arm a`). -/
+def armsGo (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) :
+    ℕ → List HArm → List (Tabs × ℕ × List ℕ × List ℕ) → Bool
+  | _, [], [] => true
+  | r, a :: as, (T, n, ends, I) :: Ts =>
+    okBody T pows sigOf (selF H.sel r f) (H.arm a) n ends I && armsGo pows sigOf f H (r + 1) as Ts
+  | _, _, _ => false
+
+/-- **A body split at a selector** (`HCert.arms`): the split's shared checks (`splitOk`) and each arm's (`armsGo`). -/
+def okSplit (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (Ts : List (Tabs × ℕ × List ℕ × List ℕ)) :
+    Bool :=
+  splitOk f H && armsGo pows sigOf f H 0 H.arms Ts
+
+theorem armsGo_nil (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (r : ℕ) :
+    armsGo pows sigOf f H r [] [] = true := rfl
+
+theorem armsGo_cons {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {r n : ℕ} {a : HArm}
+    {as : List HArm} {T : Tabs} {ends I : List ℕ} {Ts : List (Tabs × ℕ × List ℕ × List ℕ)}
+    (h : okBody T pows sigOf (selF H.sel r f) (H.arm a) n ends I = true)
+    (hs : armsGo pows sigOf f H (r + 1) as Ts = true) :
+    armsGo pows sigOf f H r (a :: as) ((T, n, ends, I) :: Ts) = true := by
+  simp only [armsGo, h, hs, Bool.and_self]
+
+/-- **Every arm checked**: arm `r + i` of `as` by the certificate `Ts[i]`. -/
+theorem armsGo_spec {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} :
+    ∀ {r : ℕ} {as : List HArm} {Ts : List (Tabs × ℕ × List ℕ × List ℕ)}, armsGo pows sigOf f H r as Ts = true →
+      as.length = Ts.length ∧ ∀ i (hi : i < as.length) (hT : i < Ts.length),
+        okBody Ts[i].1 pows sigOf (selF H.sel (r + i) f) (H.arm as[i]) Ts[i].2.1 Ts[i].2.2.1 Ts[i].2.2.2 = true
+  | _, [], [], _ => ⟨rfl, fun i hi => absurd hi (Nat.not_lt_zero i)⟩
+  | _, [], _ :: _, h => by simp [armsGo] at h
+  | _, _ :: _, [], h => by simp [armsGo] at h
+  | r, a :: as, (T, n, ends, I) :: Ts, h => by
+    simp only [armsGo, Bool.and_eq_true] at h
+    obtain ⟨hl, ih⟩ := armsGo_spec h.2
+    refine ⟨by simp [hl], fun i hi hT => ?_⟩
+    cases i with
+    | zero => simpa using h.1
+    | succ i =>
+      have := ih i (by simpa using hi) (by simpa using hT)
+      simpa [Nat.add_assoc, Nat.add_comm 1 i] using this
 
 /-! ## Checks in pieces -/
 
