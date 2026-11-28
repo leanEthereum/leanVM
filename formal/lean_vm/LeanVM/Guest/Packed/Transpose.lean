@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Packed.Col
+public import LeanVM.Guest.Packed.Net
 public import LeanVM.Guest.Packed.TreeCol
 
 /-!
@@ -196,10 +197,6 @@ theorem lane_shiftLeft_mul (x w d i : ℕ) : lane (x <<< (w * d)) w i = if d ≤
     · have : w * i + j < w * d := (mul_add_lt_mul hj).2 (by omega)
       simp [hj]; omega
     · simp [hj]
-
-theorem lane_shiftRight_mul (x w d i : ℕ) : lane (x >>> (w * d)) w i = lane x w (i + d) := by
-  apply Nat.eq_of_testBit_eq; intro j
-  rw [testBit_lane, testBit_lane, Nat.testBit_shiftRight, show w * d + (w * i + j) = w * (i + d) + j by ring]
 
 /-! ## Masks -/
 
