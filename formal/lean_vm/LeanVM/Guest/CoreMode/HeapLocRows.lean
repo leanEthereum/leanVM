@@ -34,6 +34,16 @@ open LeanVM.Guest.Exec (natSeq_eq)
 
 @[expose] public noncomputable section
 
+/-! ## The certificate's lists by index -/
+
+/-- A frame run cell `fasAt` finds is the certificate's. -/
+theorem fasAt_mem {g : G} {i : ℕ} {p : ℕ × ℕ} (h : fasAt g i = some p) : p ∈ g.fas :=
+  (getF_trieFrom g.fas 0 .nil h).resolve_right (by simp [getF_nil])
+
+/-- A residual `resAt` finds is the certificate's. -/
+theorem resAt_mem {g : G} {i : ℕ} {r : CRes} (h : resAt g i = some r) : r ∈ g.res :=
+  (getF_trieFrom g.res 0 .nil h).resolve_right (by simp [getF_nil])
+
 /-! ## Items' checks by kind -/
 
 section

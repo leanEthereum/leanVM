@@ -1268,6 +1268,13 @@ structure G where
 /-- **The branch conditions at a position**: the root's, then the frames'. -/
 def pathG (g : G) (fs : List Fr) : List CCond := g.root ++ pathOf fs
 
+/-- **Residual `i`** of the walk's certificate, from a trie of them (`trieFrom`): a closed term, built once per check,
+where `nth` would walk the list at every item. -/
+def resAt (g : G) (i : ℕ) : Option CRes := Check.getF (trieFrom g.res 0 .nil) i
+
+/-- **Frame run cell `i` guaranteed at return** (`fas[i]`), from a trie of them, as `resAt`. -/
+def fasAt (g : G) (i : ℕ) : Option (ℕ × ℕ) := Check.getF (trieFrom g.fas 0 .nil) i
+
 /-- The walk's state: the items left, the frames, the rows of `W`, `R`, `F`, `E`, `A`, `PF`, `Q`, `EQ` defined. -/
 structure WS where
   I : List ℕ
@@ -1727,7 +1734,7 @@ def nvSlot (nv : List ℕ) (b : ℕ) : Option (ℕ × ℕ) := (nth nv b).map fun
 /-- **A frame run cell guaranteed at return** (kind 7, `J = 0`): `fas[Z] = (kp, i)`, the cell `V.n kp · g^i` (`lv = 0`,
 the value `kp`, the offset `i`), no word, the next `W` row, live at the return (`factSc`). -/
 def fasItem (g : G) (q : ℕ) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
-  match nth g.fas (fld x 369 1048576) with
+  match fasAt g (fld x 369 1048576) with
   | some (kp, i) =>
     cond (Nat.beq (fld x 297 16) 0 && Nat.beq (fld x 109 1048576) kp && Nat.beq (fld x 129 1048576) i &&
         Nat.beq (fld x 149 1048576) cn.nW && Nat.beq (fld x 233 18446744073709551616) (factSc q c) &&
@@ -1952,7 +1959,7 @@ def factJ (g : G) (path : List CCond) (x : ℕ) : Bool :=
     | some (a, b) => sidesOk g.T x a b
     | none => false)
   (cond (Nat.beq (fld x 297 16) 1)
-    (match nth g.res (fld x 109 1048576) with
+    (match resAt g (fld x 109 1048576) with
     | some r => match unU path r with
       | some (.lt a b) => sidesOk g.T x a b
       | _ => false
@@ -1964,7 +1971,7 @@ def factJ (g : G) (path : List CCond) (x : ℕ) : Bool :=
           (match nth g.term (fld x 109 1048576) with
           | some (a, b) => sideOk g.T x (cond (Nat.beq hv 0) a b)
           | none => false)
-          (match nth g.res (fld x 109 1048576) with
+          (match resAt g (fld x 109 1048576) with
           | some r => match unU path r with
             | some (.lt a b) => sideOk g.T x (cond (Nat.beq hv 2) a b)
             | _ => false
@@ -1978,7 +1985,7 @@ def pathY (g : G) (fs : List Fr) (x : ℕ) : List CCond :=
 /-- **A cell in a residual's run** (kind 4): residual `r2`, on the path, is `sub` of the cell `c` in the run of
 `R[r1]`'s base and stride, its bounds the item's sides (`idxOk`). -/
 def subJ (g : G) (path : List CCond) (x : ℕ) : Bool :=
-  match nth g.res (fld x 109 1048576) with
+  match resAt g (fld x 109 1048576) with
   | some r => match unU path r with
     | some (.sub cc q) => natSeq (fld x 89 1048576) fun r1 => natSeq (fld x 305 18446744073709551616) fun Y =>
         cellV g.T (fld x 25 18446744073709551616) cc && cellV g.T (lane g.T.R (5 * r1)) q.base &&
@@ -1997,7 +2004,7 @@ def witOne (g : G) (fs : List Fr) (x cw : ℕ) : Bool :=
 /-- **A cell among cells** (kind 18): residual `r2`, on the path, is `subP` of the cell `c` among cells; those cells,
 whose witnesses come next. -/
 def permJ (g : G) (path : List CCond) (x : ℕ) : Option (List CCell) :=
-  match nth g.res (fld x 109 1048576) with
+  match resAt g (fld x 109 1048576) with
   | some r => match unU path r with
     | some (.subP cc cs) => cond (cellV g.T (fld x 25 18446744073709551616) cc) (some cs) none
     | _ => none
@@ -2110,7 +2117,7 @@ def runC (T : Tabs) (c S lo hi : ℕ) (q : CRun) : Bool :=
 /-- **A run inside a derived run** (kind 18, `lv = 1`): residual `r2`, on the path, is `subR` of the run expected
 `(c0, S, lo, hi)` inside the run `(c, r3, J, X)`. -/
 def subRJ (g : G) (path : List CCond) (x c0 S lo hi : ℕ) : Bool :=
-  match nth g.res (fld x 109 1048576) with
+  match resAt g (fld x 109 1048576) with
   | some r => match unU path r with
     | some (.subR q r') => runC g.T c0 S lo hi q &&
         runC g.T (fld x 25 18446744073709551616) (fld x 129 1048576) (fld x 169 18446744073709551616)

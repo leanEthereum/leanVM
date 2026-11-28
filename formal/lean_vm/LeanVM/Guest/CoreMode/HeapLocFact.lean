@@ -218,7 +218,7 @@ theorem lt_ok {g : G} (h0 : B0 g.T) (hterm : ∀ p ∈ g.term, LtF (vw S.σ) (id
       split at hJ
       · rename_i a' b' hu
         simp only [sidesOk, natSeq_eq, Bool.and_eq_true] at hJ
-        have := unU_ok hP hu (hres r0 (List.mem_of_getElem? (by rw [← nth_eq]; exact hr0)))
+        have := unU_ok hP hu (hres r0 (resAt_mem hr0))
         exact (ltF_congr (side_idx h0 hE h.1 hJ.1) (side_idx h0 hE h.2 hJ.2)).mp this
       · cases hJ
     · cases hJ
@@ -271,7 +271,7 @@ theorem ex_ok {g : G} (h0 : B0 g.T) (hterm : ∀ p ∈ g.term, LtF (vw S.σ) (id
     · rename_i r0 hr0
       split at hJ
       · rename_i a b hu
-        exact hl (unU_ok hP hu (hres r0 (List.mem_of_getElem? (by rw [← nth_eq]; exact hr0)))) _ (hc _) hJ
+        exact hl (unU_ok hP hu (hres r0 (resAt_mem hr0))) _ (hc _) hJ
       · cases hJ
     · cases hJ
 

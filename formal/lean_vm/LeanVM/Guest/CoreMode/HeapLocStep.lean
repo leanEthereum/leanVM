@@ -331,7 +331,7 @@ theorem callIfItem_view {cn : Cn} {cu : Cur} {x k : ℕ} {cv : V} {args : List V
 
 /-- **A return's item** (`retItem`). -/
 inductive RetV (g : G) (q : ℕ) (c : Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (vs : List V) : Cn → Cur → Ex → Prop
-  | fas {kp i : ℕ} : k = 7 → fld x 169 18446744073709551616 = 0 → nth g.fas (fld x 369 1048576) = some (kp, i) →
+  | fas {kp i : ℕ} : k = 7 → fld x 169 18446744073709551616 = 0 → fasAt g (fld x 369 1048576) = some (kp, i) →
       fld x 297 16 = 0 → fld x 109 1048576 = kp → fld x 129 1048576 = i → fld x 149 1048576 = cn.nW →
       fld x 233 18446744073709551616 = factSc q c → fld x 305 18446744073709551616 = 0 →
       RetV g q c cn cu x k vs (cn.setW (cn.nW + 1)) cu .none

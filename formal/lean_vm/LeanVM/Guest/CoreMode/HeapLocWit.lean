@@ -88,7 +88,7 @@ theorem sub_w (h0 : B0 g.T) (hG : GoodAt g.T S q) {fs : List Fr} (hpo : PathOk g
     · rename_i cc qr hu
       simp only [natSeq_eq, Bool.and_eq_true] at hJ
       obtain ⟨⟨⟨⟨hc, hb⟩, hs⟩, hil⟩, hih⟩ := hJ
-      have hres := unU_ok hpo.1 hu (hpo.2 r (List.mem_of_getElem? (by rw [← nth_eq]; exact hr)))
+      have hres := unU_ok hpo.1 hu (hpo.2 r (resAt_mem hr))
       have hR := hG.R _ (blt_t hr1) (hxq ▸ hlv)
       refine hR _ ?_
       rw [addr_eq, CCell.addrW, valW_cellV hc]
@@ -258,7 +258,7 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
       · rename_i cc cs hu
         obtain ⟨hcv, hl⟩ := cond_some hl
         cases hl
-        obtain ⟨c', hc', heq⟩ := unU_ok hpo.1 hu (hpo.2 r (List.mem_of_getElem? (by rw [← nth_eq]; exact hr)))
+        obtain ⟨c', hc', heq⟩ := unU_ok hpo.1 hu (hpo.2 r (resAt_mem hr))
         show S.W q ((dec g.T cw).addr S.σ)
         rw [← hc, addr_eq, CCell.addrW, valW_cellV hcv, ← CCell.addrW, heq]
         exact hall c' hc'
@@ -449,7 +449,7 @@ theorem witRV_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) 
       · rename_i qr r' hu
         simp only [Bool.and_eq_true] at hJ
         have hres := unU_ok (pathY_ok hpo.1 (hg (by unfold GdK; omega))) hu
-          (hpo.2 r (List.mem_of_getElem? (by rw [← nth_eq]; exact hr)))
+          (hpo.2 r (resAt_mem hr))
         obtain ⟨hb, hS, hl, hh⟩ := runC_valW h0 hJ.1 S.σ
         obtain ⟨hb', hS', hl', hh'⟩ := runC_valW h0 hJ.2 S.σ
         have := (runSet_congr hb hl hh (S := S')).mp ha

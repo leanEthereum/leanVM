@@ -374,8 +374,7 @@ theorem ret_def (W : Wk g S.ss) (hp : prodsOk g.T = true) (hnW : g.T.nW ≤ 1048
           S.rd (S.W (fld x 5 1048576)) S.σ
         rw [hc, hv, hY]
         refine ⟨.inr ⟨⟨_, le_rfl, vs, c, hat, hr⟩, (kp, j), ?_, ?_⟩, fun k hk ↦ absurd hk (by omega)⟩
-        · rw [nth_eq, hfas] at hz
-          exact List.mem_of_getElem? hz
+        · exact hfas ▸ fasAt_mem hz
         · rw [hl.1, h109, h129]
       | pre h => rw [preV_cn h] at e2; omega
       | eq => have := bump_idx (bump_k cn1 _) hi (by rw [e1, e2]); omega
