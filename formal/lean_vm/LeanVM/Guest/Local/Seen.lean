@@ -24,7 +24,8 @@ in a block holding `o` would hold `o`. Entering a child block at its start keeps
 
 A justification node the check reads at an offset the run reached (`nodeBy`, `nodeIs`,
 `nonzeroBy`) holds its fact (`nodeBy_cellIs`): the offsets dominating its point dominate the
-offset.
+offset (`ranBy_of_path`). So do the facts a control statement names (`factsAt`): their atoms' book
+and their cells' environment hold (`factsAt_holds`).
 -/
 
 namespace LeanVM.Guest.Local
@@ -137,6 +138,15 @@ section Nodes
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {D : LCert} {code : List OffsetInstruction} {entry : ℕ}
   {F : Exec.Facts}
 
+/-- A point that ran by `x` (`ranBy`): the offsets dominating it dominate `x`. -/
+theorem ranBy_of_path (hY : D.lay.ok = true) (hD : D.LanesSpec code) {x p : ℕ} (hx : x < D.lay.n)
+    (hP : PathHolds D.lay (OffHolds L fp entry code) x) (hr : D.ranBy p x = true) :
+    RanBy D (OffHolds L fp entry code) p := by
+  simp only [LCert.ranBy, Bool.and_eq_true, Nat.blt_eq] at hr
+  intro w hw hwp hpw
+  have hs := lane_sub hY hD hw (by omega) hwp hpw
+  exact offHolds_of_path hD hP (by rw [← hD.1]; exact hw) (by omega) (by omega)
+
 /-- **A node the check reads at an offset the run reached holds its fact.** -/
 theorem nodeBy_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pows.Ok)
     (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true) {x k : ℕ}
@@ -179,6 +189,62 @@ theorem nonzeroBy_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.
     simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
     obtain ⟨⟨ht, rfl⟩, hst⟩ := h
     exact ⟨r.e, sym_one hst ▸ nodeBy_cellIs hY hD hF henv hfp hn hx hP hb ht⟩
+
+/-- **The facts a control statement names hold** where the run reached: their atoms' book and
+their cells' environment (`factsFrom`, from a book and environment that hold). -/
+theorem factsFrom_holds (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pows.Ok)
+    (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true)
+    (hκ : κ ≤ 32) (he : D.entry = entry) {x : ℕ} (hx : x < D.lay.n)
+    (hP : PathHolds D.lay (OffHolds L fp entry code) x) {B : Check.Book} {ψ : Trie Sym} :
+    ∀ (k i : ℕ) (B0 : Check.Book) (ψ0 : Trie Sym), Check.BookHolds L fp B0 → EnvHolds L fp ψ0 →
+      D.factsFrom x k i B0 ψ0 = some (B, ψ) → Check.BookHolds L fp B ∧ EnvHolds L fp ψ
+  | 0, _, B0, ψ0, hB, hψ, h => by
+    obtain ⟨⟩ : some (B0, ψ0) = some (B, ψ) := h
+    exact ⟨hB, hψ⟩
+  | k + 1, i, B0, ψ0, hB, hψ, h => by
+    unfold LCert.factsFrom at h
+    dsimp only at h
+    rw [seqN_eq] at h
+    cases hb : D.nodeBy (D.sideAt i) x with
+    | none => rw [hb] at h; exact absurd h (by simp)
+    | some r =>
+      rw [hb] at h
+      dsimp only at h
+      cases ht : Nat.blt r.tag tagIns
+      · rw [ht] at h
+        dsimp only [cond] at h
+        cases ha : D.atomOf r with
+        | none => rw [ha] at h; exact absurd h (by simp)
+        | some a =>
+          rw [ha] at h
+          dsimp only at h
+          rw [Trie.seq_eq] at h
+          unfold LCert.nodeBy at hb
+          simp only [seqN_eq, Bool.cond_eq_ite, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at hb
+          split_ifs at hb with hc
+          cases hb
+          simp only [node_def] at ht ha
+          have hne : (D.node (D.sideAt i)).tag ≠ tagEntry := fun h0 ↦ by
+            rw [h0] at ht; exact absurd ht (by decide)
+          have hpt := ranBy_of_path hY hD hx hP (hc.2.resolve_left (by simpa only [node_def] using hne))
+          simp only [node_def] at hpt
+          have := node_atom (entry := entry) hY hD hF henv hfp hn hκ he (Nat.blt_eq.mp hc.1) ha hpt
+          exact factsFrom_holds hY hD hF henv hfp hn hκ he hx hP k (i + 1) _ ψ0 (bookHolds_addW hB this) hψ h
+      · rw [ht] at h
+        dsimp only [cond] at h
+        rw [Trie.seq_eq] at h
+        have hc := nodeBy_cellIs hY hD hF henv hfp hn hx hP hb (Nat.blt_eq.mp ht)
+        exact factsFrom_holds hY hD hF henv hfp hn hκ he hx hP k (i + 1) B0 _ hB (hψ.set hc) h
+
+/-- **The facts at side list `i` hold** where the run reached (`factsAt`). -/
+theorem factsAt_holds (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pows.Ok)
+    (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true)
+    (hκ : κ ≤ 32) (he : D.entry = entry) {x i : ℕ} (hx : x < D.lay.n)
+    (hP : PathHolds D.lay (OffHolds L fp entry code) x) {B : Check.Book} {ψ : Trie Sym}
+    (h : D.factsAt x i = some (B, ψ)) : Check.BookHolds L fp B ∧ EnvHolds L fp ψ := by
+  unfold LCert.factsAt at h
+  rw [seqN_eq] at h
+  exact factsFrom_holds hY hD hF henv hfp hn hκ he hx hP _ _ _ _ Check.BookHolds.nil EnvHolds.nil h
 
 end Nodes
 
