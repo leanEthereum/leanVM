@@ -261,13 +261,15 @@ def laneNA (x : ℕ) : ℕ := fld x 241 20
 
 /-- A block's offsets beside its layout record (`LCert.ext`): the deadline `dl` its atoms' witnesses
 lie before (its `ce`, or a tail call's anchor plus one), the offset `xt` its run leaves by (its
-exit `JUMP`, its `ce` falling through, or `done` when it returns), and the join `jn` its run lands
-at past its exit. Slots of `extW` bits: `dl`, `xt`, `jn` of 20 each. -/
-def extW : ℕ := 60
+exit `JUMP`, its `ce` falling through, or `done` when it returns), the join `jn` its run lands
+at past its exit, and whether its run may return (`mr`: a `ret` or a tail call in it or a block
+below it). Slots of `extW` bits: `dl`, `xt`, `jn` of 20 each, `mr` of 1. -/
+def extW : ℕ := 61
 def extC : ℕ := 16
 def xDl (x : ℕ) : ℕ := fld x 0 20
 def xXt (x : ℕ) : ℕ := fld x 20 20
 def xJn (x : ℕ) : ℕ := fld x 40 20
+def xMr (x : ℕ) : ℕ := fld x 60 1
 
 /-- The resume offset after a `ret`, and an exit no run takes. -/
 def done : ℕ := 2 ^ 20 - 1
@@ -623,8 +625,11 @@ noncomputable def cellsOk (C : Check.Cert) : Bool := RTree.lanesOk cellW cellC D
 
 /-- The walk's state: the current block, its range, context and deadline (`xDl`), the offset `lo`
 the run is at (where the block's last control statement resumes, `done` after a `ret`), the
-cuts passed `ci` and the cuts left `cr` (`LCert.cuts`), and the statement records left: the
-current chunk `ax` (`ak` records), the chunks after it. -/
+cuts passed `ci` and the cuts left `cr` (`LCert.cuts`), the bounds the calls so far established
+`pb` (each `(b, h, cell, n)`: `fp[cell] = g^e`, `e < n`, after a call in block `b`, whose
+descendants are below `h`),
+the position `tl` a tail call's `ret []` must be at (`0`: none), and the statement records left:
+the current chunk `ax` (`ak` records), the chunks after it. -/
 structure St where
   b : ℕ
   cs : ℕ
@@ -634,6 +639,8 @@ structure St where
   lo : ℕ
   ci : ℕ
   cr : List (ℕ × ℕ)
+  pb : List (ℕ × ℕ × ℕ × ℕ)
+  tl : ℕ
   ax : ℕ
   ak : ℕ
   ar : List ℕ
@@ -666,7 +673,7 @@ noncomputable def loIn (b cs a q y : ℕ) : Option ℕ :=
 state is taken apart by its recursor and rebuilt from its fields, never from projections of it,
 so a field is never a chain of projections through the earlier states. -/
 noncomputable def enter (st : St) (b : ℕ) (c : Ctx) (y q : ℕ) : Option St :=
-  St.rec (motive := fun _ ↦ Option St) (fun b0 _ _ c0 _ lo0 ci cr ax ak ar ↦
+  St.rec (motive := fun _ ↦ Option St) (fun b0 _ _ c0 _ lo0 ci cr pb tl ax ak ar ↦
     Ctx.rec (motive := fun _ ↦ Option St) (fun e0 t0 a0 ↦
       Ctx.rec (motive := fun _ ↦ Option St) (fun e t a ↦
         bif Nat.beq e0 e && Nat.beq t0 t && Nat.beq a0 a && Nat.beq b0 b then
@@ -677,27 +684,27 @@ noncomputable def enter (st : St) (b : ℕ) (c : Ctx) (y q : ℕ) : Option St :=
             bindO (D.loIn b B.cs a q y) fun lo ↦
             bif Nat.beq (rFr y) lo then
               seqN b fun b ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦ seqN (xDl (D.ext b)) fun dl ↦ seqN lo fun lo ↦
-                some ⟨b, cs, ce, ⟨e, t, a⟩, dl, lo, ci, cr, ax, ak, ar⟩
+                some ⟨b, cs, ce, ⟨e, t, a⟩, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩
             else none
           else none) c) c0) st
 
 /-- The next statement record and the state after it. -/
 noncomputable def pop (st : St) : Option (ℕ × St) :=
-  St.rec (motive := fun _ ↦ Option (ℕ × St)) (fun b cs ce c dl lo ci cr ax ak ar ↦
+  St.rec (motive := fun _ ↦ Option (ℕ × St)) (fun b cs ce c dl lo ci cr pb tl ax ak ar ↦
     Nat.rec (motive := fun _ ↦ Option (ℕ × St))
       (List.rec (motive := fun _ ↦ Option (ℕ × St)) none
         (fun x xs _ ↦ seqN (Nat.mod x (Nat.pow 2 stmtW)) fun y ↦ seqN (Nat.shiftRight x stmtW) fun ax ↦
-          some (y, ⟨b, cs, ce, c, dl, lo, ci, cr, ax, stmtC - 1, xs⟩)) ar)
+          some (y, ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, stmtC - 1, xs⟩)) ar)
       (fun k _ ↦ seqN (Nat.mod ax (Nat.pow 2 stmtW)) fun y ↦ seqN (Nat.shiftRight ax stmtW) fun ax ↦
-        some (y, ⟨b, cs, ce, c, dl, lo, ci, cr, ax, k, ar⟩)) ak) st
+        some (y, ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, k, ar⟩)) ak) st
 
 /-- At position `q`, a cut's: the run goes straight on from `lo` to its offset, now `lo`, the cut
 passed. -/
 noncomputable def cross (st : St) (q : ℕ) : Option St :=
-  St.rec (motive := fun _ ↦ Option St) (fun b cs ce c dl lo ci cr ax ak ar ↦
+  St.rec (motive := fun _ ↦ Option St) (fun b cs ce c dl lo ci cr pb tl ax ak ar ↦
     List.rec (motive := fun _ ↦ Option St) (some st)
       (fun r rs _ ↦ bif Nat.beq r.1 q then
-          bif D.straight lo r.2 then seqN (ci + 1) fun ci ↦ seqN r.2 fun o ↦ some ⟨b, cs, ce, c, dl, o, ci, rs, ax, ak, ar⟩
+          bif D.straight lo r.2 then seqN (ci + 1) fun ci ↦ seqN r.2 fun o ↦ some ⟨b, cs, ce, c, dl, o, ci, rs, pb, tl, ax, ak, ar⟩
           else none
         else some st) cr) st
 
@@ -706,9 +713,12 @@ the block's deadline. -/
 def St.lim (st : St) : ℕ :=
   bif Nat.beq st.b 0 then List.rec (motive := fun _ ↦ ℕ) st.dl (fun r _ _ ↦ r.2) st.cr else st.dl
 
+/-- The state with the run at `lo`, the bounds `pb`, the tail position `tl`. -/
+noncomputable def St.set (st : St) (lo : ℕ) (pb : List (ℕ × ℕ × ℕ × ℕ)) (tl : ℕ) : St :=
+  St.rec (motive := fun _ ↦ St) (fun b cs ce c dl _ ci cr _ _ ax ak ar ↦ ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩) st
+
 /-- The state with the run at `lo`. -/
-noncomputable def St.at (st : St) (lo : ℕ) : St :=
-  St.rec (motive := fun _ ↦ St) (fun b cs ce c dl _ ci cr ax ak ar ↦ ⟨b, cs, ce, c, dl, lo, ci, cr, ax, ak, ar⟩) st
+noncomputable def St.at (st : St) (lo : ℕ) : St := st.set lo st.pb st.tl
 
 /-- Witness `k` of an atom record: its instruction, if it is one whose block's range holds the
 block's start `cs` and that lies before the block's end `ce`. -/
@@ -821,30 +831,68 @@ noncomputable def goesTo (y w b t k : ℕ) : Bool :=
       D.nodeIs (sNode y (k + 2)) w j.2.2 2 0) (D.anchorJump w b)
 
 /-- The call's frame and return at anchor `x` (the jump's `of` is the frame cell `q`): `DEREF
-fp[q]·g^0 ← pc` just before it, run by then (so the callee returns to `x + 1`), `DEREF fp[q]·g^1 ←
-fp` at `a - 1` (`a` of the record) before it, and the arguments stored at `fp[q]·g^(2 + k)` by the
-offsets of the side list from `c`. -/
-noncomputable def frameOk (y x q : ℕ) (args : List V) : Bool :=
+fp[q]·g^0 ← pc` just before it, run by then (so the callee returns to `x + 1`), and `DEREF fp[q]·g^1
+← fp` at `a - 1` (`a` of the record) before it. The arguments' stores are facts of the call's
+(`Check.storesOk`). -/
+noncomputable def frameOk (y x q : ℕ) : Bool :=
   D.ranBy (x - 1) x && (match insOf (D.lane (x - 1)) with
     | .deref q' 0 _ .pc => Nat.beq q' q
     | _ => false) &&
   Nat.blt 0 (sA y) && D.ranBy (sA y - 1) x && (match insOf (D.lane (sA y - 1)) with
     | .deref q' 1 _ .fp => Nat.beq q' q
-    | _ => false) &&
-  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
-    (fun v _ r k ↦ seqN (D.sideAt (sC y + k)) fun w ↦ D.ranBy w x && (match insOf (D.lane w) with
-      | .deref q' o c .cell => Nat.beq q' q && Nat.beq o (2 + k) && Nat.beq c (D.cellAt v)
-      | _ => false) && r (k + 1)) args 0
+    | _ => false)
 
-/-- The returned words read back into their cells by offsets the run passes in the block `[cs, ce)`
-(the side list after the arguments): `DEREF fp[q]·g^(2 + nargs + k) = fp[cell rets[k]]`. -/
-noncomputable def loadsOk (y q nargs cs ce : ℕ) (rets : List V) : Bool :=
-  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
-    (fun v _ r k ↦ seqN (D.sideAt (sC y + nargs + k)) fun w ↦ seqN (D.lane w) fun l ↦
-      Nat.blt w D.lay.n && Nat.ble (laneCs l) cs && Nat.blt cs (laneCe l) && Nat.blt w ce &&
-      (match insOf l with
+/-- The returned words read back from the frame `fp[q]` by the offsets of the side list from `i`,
+each after the anchor `x`: `DEREF fp[q]·g^(2 + nargs + k) = fp[cell rets[k]]`; the offset past them
+all and past `x`, where the call resumes. -/
+noncomputable def loadsTo (i q nargs x : ℕ) (rets : List V) : Option ℕ :=
+  List.rec (motive := fun _ ↦ ℕ → ℕ → Option ℕ) (fun _ lo ↦ some lo)
+    (fun v _ r k lo ↦ seqN (D.sideAt (i + k)) fun w ↦
+      bif Nat.blt x w && Nat.blt w D.lay.n && (match insOf (D.lane w) with
         | .deref q' o c .cell => Nat.beq q' q && Nat.beq o (2 + nargs + k) && Nat.beq c (D.cellAt v)
-        | _ => false) && r (k + 1)) rets 0
+        | _ => false) then r (k + 1) (bif Nat.blt lo (w + 1) then w + 1 else lo) else none) rets 0 (x + 1)
+
+/-- The window checker's context of a control statement's tests after cut `i` (`Check.Cert.fxAt`'s):
+the facts, the memory bounds (`C.mem`'s read once, the cut's `known` read once and `knownIf`), the
+cut's `known` and `sems`. -/
+noncomputable def fxAt (G : Check.Glob) (C : Check.Cert) (i : ℕ) : Check.Fx :=
+  ⟨G.restrict C.callees, C.facts, 0, [], .nil, .nil, 0, 0, false, C.callees, C.post,
+    C.mem.filter Check.memSmall ++ ((C.cutAt i).known.filter Check.memSmall ++ (C.cutAt i).knownIf),
+    (C.cutAt i).known, (C.cutAt i).sems, none, 0, .nil⟩
+
+/-- The bounds `(cell, n)` of `pb` (`St.pb`) after calls in block `b` or an ancestor of it. -/
+def pbAt (pb : List (ℕ × ℕ × ℕ × ℕ)) (b : ℕ) : List (ℕ × ℕ) :=
+  List.rec (motive := fun _ ↦ List (ℕ × ℕ)) []
+    (fun p _ r ↦ bif Nat.ble p.1 b && Nat.blt b p.2.1 then (p.2.2.1, p.2.2.2) :: r else r) pb
+
+/-- The bounds a statement's tests in the current block know: the function's (`C.pre`) and those
+after the calls before it in the block or an ancestor. -/
+def bndAt (C : Check.Cert) (st : St) : List (ℕ × ℕ) := C.pre ++ pbAt st.pb st.b
+
+/-- **A callee's contract**: callee `j` (among the function's callees) at entry `e`, the call
+`f args` into the frame `fp[q]` returning `nrets` words meeting it (`Check.callOk`) on the facts
+`B`, `ψ` named at its anchor, pairs `ne` knows different. -/
+noncomputable def calleeOk (G : Check.Glob) (C : Check.Cert) (st : St) (B : Check.Book)
+    (ψ : Exec.Trie Exec.Sym) (ne : ℕ → ℕ → Bool) (sel : Option (ℕ × ℕ)) (j e : ℕ) (f : String) (q : ℕ)
+    (args : List V) (nrets : ℕ) : Bool :=
+  (G.restrict C.callees).good j && Nat.beq ((G.restrict C.callees).sig j).entry e &&
+    Check.callOk (fxAt G C st.ci) B ψ (bndAt C st) ne sel ((G.restrict C.callees).sig j) f q (args.map D.cellAt)
+      nrets
+
+/-- **A loop's tail call** to `s` at the next frame `fp·g^S`, guarded by `fp[oc]`, on the facts `B`,
+`ψ` named at anchor `x` (`Check.tailOk`'s tests): the callee's name and arity, no returns, its
+bounded arguments and semantic tuples (pairs `neAt oc` knows different), no bounds on memory or
+after, the arguments, the self frame pointer cells and the return registers in the next frame; the
+function returning nothing, not `main`. -/
+noncomputable def tailOk (G : Check.Glob) (C : Check.Cert) (st : St) (B : Check.Book)
+    (ψ : Exec.Trie Exec.Sym) (oc S : ℕ) (s : Check.Sig) (f : String) (args : List V) : Bool :=
+  let X := fxAt G C st.ci
+  let ca := args.map D.cellAt
+  f == s.name && Nat.beq ca.length s.nargs && Nat.beq s.nret 0 && Nat.beq D.nret 0 && !D.main &&
+    Check.preOk X.F ψ X.mem B (bndAt C st) ca s.pre && s.mem.isEmpty && C.post.isEmpty &&
+    Check.semOk B (Check.neAt B oc) none X.sems ca s.sem && Check.tailArgsOk B ψ S 2 ca &&
+    s.env.all (fun p ↦ Exec.Sym.beq p.2 (.fpg 0) && Check.tailEnvOk B ψ S p.1) &&
+    Check.nextHolds B ψ S 0 0 && Check.nextHolds B ψ S 1 1
 
 /-- A control statement's record kind (`sKind`) is its statement's. -/
 def kindOk (k : ℕ) : Stmt → Bool
@@ -869,17 +917,22 @@ straight from `st.lo` to its anchor, a `JUMP` on the block's path; the offset th
 * `ite`: reads its condition's cell, jumps to the nonzero arm (`(blk arm0).hi`, after the zero
   arm, nodes `0`, `1`), the zero arm starting after it and either ending in a `ret` or exiting to
   the join (the nonzero arm's end) by the jump at its last offset `a - 1` (nodes `2` to `4`); both
-  arms' joins the join, their exits these, an empty arm's exit from its start; resumes at the join;
-* `ret`: the last offset of its block, taken (node `2`), to the frame's return registers (`main`:
+  arms' joins the join, their exits these, an empty arm's exit from its start; an arm that may
+  return only when the `ite` ends the block, which may then return; resumes at the join;
+* `ret`: the last offset of its block, which may return, taken (node `2`), to the frame's return registers (`main`:
   to the halting pc in its frame, nodes `0`, `1`), its words in the return cells;
+  its bounds after (`C.post`) on the facts the side list from `c` names;
 * `call` (`callIf` to a returning call): taken (node `2`; a `callIf`: reads its condition), to the
-  callee's entry `g^b` (node `0`) in the frame `fp[of]`, its return registers and arguments stored
-  (`frameOk`), a `call`'s returned words read back (`loadsOk`); resumes after the anchor;
-* `callIf` to a tail call: to the callee's entry `g^b` (node `0`) in the frame `fp·g^a` (node `1`);
+  entry `g^b` (node `0`) of callee `d` in the frame `fp[of]`, its return registers stored
+  (`frameOk`), its contract met on the facts the side list names (`calleeOk`: from `c`, after a
+  `call`'s return loads), a `call`'s returned words read back after the anchor (`loadsTo`); resumes
+  past them;
+* `callIf` to a tail call: to the entry `g^b` (node `0`) of callee `d` in the frame `fp·g^a` (node
+  `1`), the next statement a `ret []`, the next frame set up (`tailOk`, on the facts from `c`);
   resumes after the anchor (the condition zero).
-The callee's contract, a `match`'s and a `dispatch`'s tables, a tail call's next frame and the cut
-obligations are not checked yet: a `match` resumes at the offset its record's `b` gives. -/
-noncomputable def ctlOk (st : St) (q y : ℕ) : Stmt → Option ℕ
+A `match`'s and a `dispatch`'s tables are not checked yet: a `match` resumes at the offset its
+record's `b` gives. -/
+noncomputable def ctlOk (G : Check.Glob) (C : Check.Cert) (st : St) (q y : ℕ) : Stmt → Option ℕ
   | .ite c z n =>
     seqN (sAnchor y) fun x ↦ seqN (sArm0 y) fun bz ↦
     let Z := D.lay.blk bz
@@ -902,59 +955,97 @@ noncomputable def ctlOk (st : St) (q y : ℕ) : Stmt → Option ℕ
       -- statements: its context not empty, so the block the walk enters at its start is it (`ctxOk`)
       (bif z.isEmpty then Nat.beq Z.se Z.sa && D.exitAt (xXt ez) Z.cs else Nat.blt Z.sa Z.se) &&
       (bif n.isEmpty then Nat.beq N.se N.sa && D.exitAt (xXt en) N.cs else Nat.blt N.sa N.se) &&
-      (bif Nat.beq N.se st.c.e then D.exitAt (xXt (D.ext st.b)) N.ce else true)) N.ce
+      (bif Nat.beq N.se st.c.e then D.exitAt (xXt (D.ext st.b)) N.ce else true) &&
+      -- an arm that may return: the block may, the `ite` its last statement, the arms ending it
+      (bif Nat.beq (xMr ez) 1 || Nat.beq (xMr en) 1 then
+        Nat.beq (xMr (D.ext st.b)) 1 && Nat.beq N.ce st.ce && Nat.beq N.se st.c.e else true)) N.ce
   | .ret vs =>
     seqN (sAnchor y) fun x ↦
-    okThen (D.straight st.lo x && Nat.beq (x + 1) st.ce && Nat.beq vs.length D.nret && D.runFrom vs (2 + D.nargs) &&
+    okThen (D.straight st.lo x && Nat.beq (x + 1) st.ce && Nat.beq (xMr (D.ext st.b)) 1 && Nat.beq vs.length D.nret &&
+      D.runFrom vs (2 + D.nargs) &&
       (match D.anchorJump x st.b with
         | some (oc, od, of) => D.nonzeroBy (sNode y 2) x oc &&
             bif D.main then D.nodeIs (sNode y 0) x od 1 (2 ^ 19 - 1) && D.nodeIs (sNode y 1) x of 2 0
             else Nat.beq od 0 && Nat.beq of 1
-        | none => false)) done
-  | .call _ args rets =>
+        | none => false) &&
+      -- its bounds after (`C.post`), on the facts the side list from `c` names
+      (bif C.post.isEmpty then true else
+        Option.rec (motive := fun _ ↦ Bool) false
+          (fun Bψ ↦ C.post.all fun p ↦
+            Check.boundOk C.facts Bψ.2 (fxAt G C st.ci).mem Bψ.1 (bndAt C st) p.1 p.2)
+          (D.factsAt x (sC y)))) done
+  | .call f args rets =>
     seqN (sAnchor y) fun x ↦
-    okThen (D.straight st.lo x && D.lastOk st q (x + 1) &&
-      (match D.anchorJump x st.b with
-        | some (oc, od, of) => D.nonzeroBy (sNode y 2) x oc && D.nodeIs (sNode y 0) x od 1 (sB y) &&
-            D.frameOk y x of args && D.loadsOk y of args.length st.cs st.dl rets
-        | none => false)) (x + 1)
-  | .callIf c _ args =>
+    match D.anchorJump x st.b with
+    | some (oc, od, of) =>
+      bindO (D.loadsTo (sC y) of args.length x rets) fun lo ↦
+      bindO (D.factsAt x (sC y + rets.length)) fun Bψ ↦
+      okThen (D.straight st.lo x && D.straight (x + 1) lo && D.lastOk st q lo && D.nonzeroBy (sNode y 2) x oc &&
+        D.nodeIs (sNode y 0) x od 1 (sB y) && D.frameOk y x of &&
+        D.calleeOk G C st Bψ.1 Bψ.2 (fun _ _ ↦ false) none (sD y) (sB y) f of args rets.length) lo
+    | none => none
+  | .callIf c f args =>
     seqN (sAnchor y) fun x ↦
-    okThen (D.straight st.lo x && D.lastOk st q (x + 1) &&
-      (match D.anchorJump x st.b with
-        | some (oc, od, of) => Nat.beq oc (D.cellAt c) && D.nodeIs (sNode y 0) x od 1 (sB y) &&
-            bif Nat.beq (sKind y) 6 then D.nodeIs (sNode y 1) x of 2 (sA y) else D.frameOk y x of args
-        | none => false)) (x + 1)
+    match D.anchorJump x st.b with
+    | some (oc, od, of) =>
+      bindO (D.factsAt x (sC y)) fun Bψ ↦
+      okThen (D.straight st.lo x && Nat.beq oc (D.cellAt c) && D.nodeIs (sNode y 0) x od 1 (sB y) &&
+        bif Nat.beq (sKind y) 6 then
+          -- a tail call: the next statement, the block's last, `ret []` (`step`), the block's atoms before `x + 1`
+          D.nodeIs (sNode y 1) x of 2 (sA y) && Nat.ble st.lim (x + 1) && Nat.beq (q + 2) st.c.e &&
+            Nat.beq (xMr (D.ext st.b)) 1 &&
+            (G.restrict C.callees).good (sD y) && Nat.beq ((G.restrict C.callees).sig (sD y)).entry (sB y) &&
+            D.tailOk G C st Bψ.1 Bψ.2 oc (sA y) ((G.restrict C.callees).sig (sD y)) f args
+        else D.lastOk st q (x + 1) && D.frameOk y x of &&
+          D.calleeOk G C st Bψ.1 Bψ.2 (Check.neAt Bψ.1 oc) none (sD y) (sB y) f of args 0 &&
+          ((G.restrict C.callees).sig (sD y)).post.isEmpty) (x + 1)
+    | none => none
   | .match_ _ _ => some (sB y)
   | _ =>
     seqN (sAnchor y) fun x ↦
     okThen (D.straight st.lo x && D.lastOk st q (x + 1) && (D.anchorJump x st.b).isSome) (x + 1)
 
+/-- A statement `ret []`. -/
+def retNil : Stmt → Bool
+  | .ret [] => true
+  | _ => false
+
+/-- The bounds after a call of record `y` in the current block, its callee's (`Check.postBnd`) on its
+arguments' and returned words' cells, tagged with the block and its descendants' end, before
+`st.pb`. -/
+noncomputable def pbAfter (G : Check.Glob) (C : Check.Cert) (st : St) (y : ℕ) : Stmt → List (ℕ × ℕ × ℕ × ℕ)
+  | .call _ args rets =>
+    (Check.postBnd ((args ++ rets).map D.cellAt) ((G.restrict C.callees).sig (sD y)).post).map
+      (fun p ↦ (st.b, (D.lay.blk st.b).hi, p)) ++ st.pb
+  | _ => st.pb
+
 /-- The walk's step at position `q`: the statement's record popped, its block entered, a cut at
 `q` passed, the statement checked against it; an atom's witnesses before the block's limit
-(`St.lim`), the block's exit checked after its last atom. -/
-noncomputable def step (F : Exec.Facts) (st : St) (q : ℕ) (s : Stmt) (c : Ctx) : Option St :=
+(`St.lim`), the block's exit checked after its last atom; after a tail call only its `ret []`. -/
+noncomputable def step (G : Check.Glob) (C : Check.Cert) (st : St) (q : ℕ) (s : Stmt) (c : Ctx) : Option St :=
   bindO (pop st) fun (y, st) ↦
+  bif !(Nat.beq st.tl 0 || Nat.beq st.tl q && retNil s) then none else
   match s with
   | .atom a =>
     let r := AtomRec.ofNat y
     bif Nat.beq (rCtl y) 0 then
       bindO (D.enter st r.blk c y q) fun st ↦ bindO (D.cross st q) fun st ↦
-        bif D.atomOk F r st.cs st.lim a && D.lastOk st q st.lo then some st else none
+        bif D.atomOk C.facts r st.cs st.lim a && D.lastOk st q st.lo then some st else none
     else none
   | s => bif Nat.beq (rCtl y) 1 && kindOk (sKind y) s then
       bindO (D.enter st (sBlk y) c y q) fun st ↦ bindO (D.cross st q) fun st ↦
-      bindO (D.ctlOk st q y s) fun lo ↦ some (st.at lo)
+      bindO (D.ctlOk G C st q y s) fun lo ↦
+        some (st.set lo (D.pbAfter G C st y s) (bif Nat.beq (sKind y) 6 then q + 1 else 0))
     else none
 
 /-- **The local check of a function's body.** -/
-noncomputable def bodyOk (F : Exec.Facts) (cf : Fn) : Bool :=
+noncomputable def bodyOk (G : Check.Glob) (C : Check.Cert) (cf : Fn) : Bool :=
   let B := D.lay.blk 0
   seqN (sizeL cf.body) fun n ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦
   let c : Ctx := ⟨n, 0, 0⟩
   Option.rec (motive := fun _ ↦ Bool) false
     (fun r ↦ Nat.beq r.1 n && r.2.2.isEmpty && r.2.1.cr.isEmpty)
-    (foldL (D.step F) cf.body c 0 ⟨0, cs, ce, c, xDl (D.ext 0), 0, 0, D.cuts, 0, 0, D.stmtS⟩ D.ends)
+    (foldL (D.step G C) cf.body c 0 ⟨0, cs, ce, c, xDl (D.ext 0), 0, 0, D.cuts, [], 0, 0, 0, D.stmtS⟩ D.ends)
 
 /-! ## Ranges
 
@@ -980,21 +1071,21 @@ noncomputable def stAt (c : Ctx) (p : ℕ) : St :=
   seqN (bif Nat.beq p 0 then cs else rFr (D.recAtP p)) fun lo ↦
   seqN (D.cuts.countP (fun r ↦ Nat.blt r.1 p)) fun ci ↦ seqN (Nat.mod p stmtC) fun j ↦
     let cr := D.cuts.dropWhile (fun r ↦ Nat.blt r.1 p)
-    List.rec (motive := fun _ ↦ St) ⟨0, cs, ce, c, dl, lo, ci, cr, 0, 0, []⟩
-      (fun x xs _ ↦ Bool.rec (seqN (Nat.shiftRight x (stmtW * j)) fun ax ↦ ⟨0, cs, ce, c, dl, lo, ci, cr, ax, stmtC - j, xs⟩)
-        ⟨0, cs, ce, c, dl, lo, ci, cr, 0, 0, x :: xs⟩ (Nat.beq j 0))
+    List.rec (motive := fun _ ↦ St) ⟨0, cs, ce, c, dl, lo, ci, cr, [], 0, 0, 0, []⟩
+      (fun x xs _ ↦ Bool.rec (seqN (Nat.shiftRight x (stmtW * j)) fun ax ↦ ⟨0, cs, ce, c, dl, lo, ci, cr, [], 0, ax, stmtC - j, xs⟩)
+        ⟨0, cs, ce, c, dl, lo, ci, cr, [], 0, 0, 0, x :: xs⟩ (Nat.beq j 0))
       (D.stmtS.drop (Nat.div p stmtC))
 
 /-- The body's top-level statements `ss`, from position `p` (`nb` arms before it) to `pN`, in a body
 of `n` positions (block `0`'s end, `rootOk`): the walk ends at `pN` where the next part starts (the
 state there `stAt`'s, as `enter` at `pN` checks), or at the body's end with every cut passed. -/
-noncomputable def partOk (F : Exec.Facts) (ss : List Stmt) (p pN nb : ℕ) : Bool :=
+noncomputable def partOk (G : Check.Glob) (C : Check.Cert) (ss : List Stmt) (p pN nb : ℕ) : Bool :=
   seqN (D.lay.blk 0).se fun n ↦
   let c : Ctx := ⟨n, 0, 0⟩
   Option.rec (motive := fun _ ↦ Bool) false
-    (fun r ↦ Nat.beq r.1 pN &&
+    (fun r ↦ Nat.beq r.1 pN && Nat.beq r.2.1.tl 0 &&
       bif Nat.beq pN n then r.2.1.cr.isEmpty else (D.enter r.2.1 0 c (D.recAtP pN) pN).isSome)
-    (foldL (D.step F) ss c p (D.stAt c p) (D.ends.drop nb))
+    (foldL (D.step G C) ss c p (D.stAt c p) (D.ends.drop nb))
 
 /-- **The whole-vector checks**: the trees' shapes, the root block, the blocks' contexts and
 deadlines, the cuts, the header, the cells, the nodes, the code's length. -/
@@ -1019,8 +1110,8 @@ def partsCover : ℕ → ℕ → List (ℕ × ℕ × ℕ × ℕ × ℕ) → ℕ 
 straightness, the body. A large function's is checked by ranges instead: `wholeOk`, the ranges
 covering the code and the body (`rangesCover`, `partsCover`), each code range (`codeRange`,
 `spineRange`) and each part (`partOk`). -/
-noncomputable def LocalOk (D : LCert) (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Bool :=
-  D.wholeOk f cf C && D.codeOk f && D.spineOk && D.bodyOk C.facts cf
+noncomputable def LocalOk (D : LCert) (G : Check.Glob) (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Bool :=
+  D.wholeOk f cf C && D.codeOk f && D.spineOk && D.bodyOk G C cf
 
 end
 
