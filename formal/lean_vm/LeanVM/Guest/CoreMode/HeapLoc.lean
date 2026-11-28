@@ -149,8 +149,8 @@ constant.
   guarantees and returned words' monomials define rows only if the certificate wants them.
 * **Conditional calls.** `callIf c f args` meets `f`'s preconditions at `args` (whatever `c`: stronger than needed);
   then, given the guard's sum `c = a + b` (kind 25, an `A` row from the `add`), it may define the rows of `f`'s
-  guarantee runs whose bounds are the cells of `a` and `b`, either way: entered, `f` guarantees them; not entered,
-  `a = b` and the run is empty.
+  guarantee runs and pointer runs whose bounds are the cells of `a` and `b`, either way: entered, `f` guarantees them;
+  not entered, `a = b` and the run is empty.
 * **Loops** (`okLoop`): the shape `loopShape` (the tail `callIf c f (i' :: ps)`, `i' = i·g`, `c = i' + end`, then
   `ret []`), and the `ret` checked as `tailC` (`loopRetItem`): each own guarantee at the parameters, or, the end
   `ei` being parameter `1` and the guarantee not over the counter (slot `0`), at the exit slots (`exitSlot`: the end
@@ -1210,23 +1210,30 @@ def callItem (q : ℕ) (c : Local.Ctx) (args rets : List V) (retM : List (ℕ ×
     (preItem (argSlot args) cn cu x k)
 
 /-- **A conditional call's items**: its preconditions (`preItem`) in order; then the guard's sum (kind 25: an `A` row
-of the guard, the operands' cells `J`, `X`) and guarantee runs with those bounds, either way (kind 19, `lv = 1`, by
-increasing index `Z`, then its `R` row, kind 21): where the call is not entered, the guard is `0`, the bounds one
-word. -/
+of the guard, the operands' cells `J`, `X`) and guarantee runs and pointer runs with those bounds, either way (kind 19,
+`lv` 1 or 3, by increasing index `Z`, then its `R` row, kind 21, or `Q` row, kind 29): where the call is not entered,
+the guard is `0`, the bounds one word. -/
 def callIfItem (cv : V) (args : List V) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
   cond cu.done
     (cond (Nat.beq k 25)
       (cond (Nat.beq cn.s 0 && vIs cv (Nat.mod (fld x 25 18446744073709551616) 2097152))
         (some (cn.setS (1 + fld x 169 18446744073709551616 + fld x 233 18446744073709551616 * 18446744073709551616), cu,
           .none)) none)
-    (cond (Nat.beq k 19 && Nat.beq (fld x 297 16) 1 && !Nat.beq cn.s 0 &&
+    (cond (Nat.beq k 19 && !Nat.beq cn.s 0 &&
         (Nat.beq cn.s (1 + fld x 169 18446744073709551616 + fld x 233 18446744073709551616 * 18446744073709551616) ||
           Nat.beq cn.s (1 + fld x 233 18446744073709551616 + fld x 169 18446744073709551616 * 18446744073709551616)))
-      (match skipTo cu.rb cu.jb (fld x 369 1048576) with
-      | some (s, rb) => (sigRun (argSlot args) s x (.rdef (fld x 25 18446744073709551616) s.stride
-            (fld x 169 18446744073709551616) (fld x 233 18446744073709551616))).map
-          fun e => (cn, cu.setRb rb (fld x 369 1048576 + 1), e)
-      | none => none) none))
+      (cond (Nat.beq (fld x 297 16) 1)
+        (match skipTo cu.rb cu.jb (fld x 369 1048576) with
+        | some (s, rb) => (sigRun (argSlot args) s x (.rdef (fld x 25 18446744073709551616) s.stride
+              (fld x 169 18446744073709551616) (fld x 233 18446744073709551616))).map
+            fun e => (cn, cu.setRb rb (fld x 369 1048576 + 1), e)
+        | none => none)
+        (match skipTo cu.qb cu.jq (fld x 369 1048576) with
+        | some ((s, offs), qb) => cond (Nat.beq (fld x 297 16) 3)
+          ((sigRun (argSlot args) s x (.qdef (fld x 25 18446744073709551616) s.stride
+            (fld x 169 18446744073709551616) (fld x 233 18446744073709551616) (rngGot offs))).map
+            fun e => (cn, cu.setQb qb (fld x 369 1048576 + 1), e)) none
+        | none => none)) none))
     (preItem (argSlot args) cn cu x k)
 
 /-- **A return's items**, in order: each own guarantee point (kind 7, a witness after it), run (kind 19, a run witness
@@ -1568,7 +1575,8 @@ def step (g : G) (st : WS) (q : ℕ) (s : Stmt) (c : Local.Ctx) : Option WS :=
         ⟨G.pre, G.preR, G.post, 0, G.postR, 0, G.retM, 0, G.preP, G.prePR, G.postP, 0, G.postPR, 0⟩
         (fun _ cu => cu.done && callFin G && (gargsOf g.ga f args).isEmpty) id st
   | .callIf cv f args => match g.sigOf f with
-    | G => stepWith g q c (callIfItem cv args) ⟨G.pre, G.preR, [], 0, G.postR, 0, [], 0, G.preP, G.prePR, [], 0, [], 0⟩
+    | G => stepWith g q c (callIfItem cv args)
+        ⟨G.pre, G.preR, [], 0, G.postR, 0, [], 0, G.preP, G.prePR, [], 0, G.postPR, 0⟩
         (fun _ cu => cu.done && callFin G && (gargsOf g.ga f args).isEmpty) id st
   | .ret vs => match g.lp with
     | some (ip, ei) => stepWith g q c (loopRetItem g.m ip ei)
