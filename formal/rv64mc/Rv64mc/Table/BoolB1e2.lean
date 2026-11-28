@@ -6,6 +6,9 @@
 
   * `qkeccakSlotW`, `isOutputLaneW`: their total contracts' heap use (`NEXT` kept; neither has a stopping set).
   * `stackedBlocksB`, `stackedBlocksW`: `stacked_blocks` with no abort, budget `39 + n (24 n + 79)`.
+  * `stackedBlocksBF`, `stackedBlocksBFW`: the same with track P5b's value (`Model.stackedBlocksRust n`), at every
+    heap end `e₀.lowerHeap h` below an `e₀` whose heap ends at `HEAP_END` (`hend` is of `e₀`, so the family
+    `within` needs is again of this form, `Env.lowerHeap_lowerHeap`).
 
   ## Main results
 
@@ -15,6 +18,8 @@
 import Rv64mc.Table.BoolB1e
 import Rv64mc.Table.LayoutLeafT
 import Rv64mc.Proof.Layout.StackedBlocksB
+import Rv64mc.Proof.Layout.StackedBlocksBF
+import Rv64mc.Table.LayoutP8P5b
 
 namespace Rv64mc.Table.BoolB1e2
 
@@ -53,6 +58,23 @@ theorem stackedBlocksW :
 
 end
 
+theorem stackedBlocksBF (e₀ : Env) (h : Word)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e₀.nextAddr)
+    (hend : e₀.heapEnd = 0x78000000#64) :
+    StackedBlocksBF.SpecBF (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.StackedBlocks
+      Needs.Verifier.Layout.StackedBlocks :=
+  StackedBlocksBF.combine (stackedBlocksB (e₀.lowerHeap h) hnext) (LayoutP8P5b.stackedBlocksF e₀ hnext hend)
+    (by rw [hend]; decide)
+
+theorem stackedBlocksBFW (e₀ : Env) (h : Word)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e₀.nextAddr)
+    (hend : e₀.heapEnd = 0x78000000#64) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.StackedBlocks Needs.Verifier.Layout.StackedBlocks
+      (StackedBlocksB.PreB (e₀.lowerHeap h)) (fun regs m r' m' => StackedBlocksW.PostF (e₀.lowerHeap h) regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + StackedBlocksB.sbBudget regs m)
+      Spec.Runtime.SretVecOut :=
+  StackedBlocksBF.within (stackedBlocksBF e₀ h hnext hend) fun _ => stackedBlocksB _ hnext
+
 end Rv64mc.Table.BoolB1e2
 
 /-- info: 'Rv64mc.Table.BoolB1e2.qkeccakSlotW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -70,3 +92,11 @@ end Rv64mc.Table.BoolB1e2
 /-- info: 'Rv64mc.Table.BoolB1e2.stackedBlocksW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e2.stackedBlocksW
+
+/-- info: 'Rv64mc.Table.BoolB1e2.stackedBlocksBF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e2.stackedBlocksBF
+
+/-- info: 'Rv64mc.Table.BoolB1e2.stackedBlocksBFW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e2.stackedBlocksBFW
