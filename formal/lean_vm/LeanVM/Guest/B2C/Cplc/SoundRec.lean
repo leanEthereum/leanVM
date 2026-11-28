@@ -46,6 +46,11 @@ def RecIs (D : CD) (x : ℕ) : LAtom → Prop
   | .addr p run => kind x = 10 ∧ c0 x = p ∧ run.head? = some (c1 x)
   | .none => kind x = 0
 
+/-- A fixed cell's code in the certificate's `stat` (`statC`). -/
+def pcCode : PC → ℕ
+  | .k k0 k1 => 4 * (k0 + 2 ^ 64 * k1) + 2
+  | .fpg e => 4 * e + 1
+
 end
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : ℕ} {D : CD}
@@ -111,5 +116,53 @@ theorem atomHolds_of {x : ℕ} {la : LAtom} (hr : RecIs D x la) (hl : LHolds L f
     simp only [List.head?_cons, Option.some.injEq] at h1
     rw [h0, ← h1]; exact e
   | none => exact atomHolds_zero hr
+
+/-! ## Fixed cells and the header -/
+
+theorem statHolds_zero {o : ℕ} : StatHolds L fp o 0 :=
+  ⟨fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd rfl h⟩
+
+/-- **A fixed cell holding its word gives its code's meaning.** -/
+theorem statHolds_of {o : ℕ} {p : PC} (hk : ∀ k0 k1, p = .k k0 k1 → k0 < 2 ^ 64)
+    (h : rd L fp o = some (p.word fp)) : StatHolds L fp o (pcCode p) := by
+  cases p with
+  | k k0 k1 =>
+    refine ⟨fun _ ↦ ?_, fun h' ↦ ?_, fun _ ↦ ⟨_, h⟩⟩
+    · simp only [pcCode]
+      rw [code_shr, wordOf_eq (hk k0 k1 rfl)]; exact h
+    · simp only [pcCode, code_land] at h'; cases h'
+  | fpg e =>
+    refine ⟨fun h' ↦ ?_, fun _ ↦ ?_, fun _ ↦ ⟨_, h⟩⟩
+    · simp only [pcCode, code_land1] at h'; cases h'
+    · simp only [pcCode]
+      rw [code_shr1]; exact h
+
+/-- **The fixed cells are in force**, when each nonzero code of the certificate's is that of a
+fixed cell of `Plumb.stat` inside the frame. -/
+theorem stat_of_frame {j : ℕ} {σ : Core.Val} {es : List Memory.Ev} {vs : List Core.V} {kfps : List ℕ}
+    {hdr : E × E} (hF : FrameHolds L j fp σ es vs kfps hdr)
+    (hk : ∀ p ∈ (plumbOf j).stat, ∀ k0 k1, p.2 = .k k0 k1 → k0 < 2 ^ 64)
+    (hs : ∀ o, statC D o = 0 ∨ ∃ p ∈ (plumbOf j).stat, p.1 = o ∧ 2 ≤ o ∧ o < fsN j ∧ statC D o = pcCode p.2) :
+    ∀ o, StatHolds L fp o (statC D o) := by
+  intro o
+  rcases hs o with h | ⟨p, hp, rfl, h2, h3, he⟩
+  · rw [h]; exact statHolds_zero
+  · rw [he]
+    have := hF.stat p hp h2 h3
+    rw [gpow_add] at this
+    exact statHolds_of (hk p hp) this
+
+/-- **The header is in force**: its cells hold words, of `K` but in `main`. -/
+theorem hdr_of_frame {j : ℕ} {σ : Core.Val} {es : List Memory.Ev} {vs : List Core.V} {kfps : List ℕ}
+    {hdr : E × E} (hF : FrameHolds L j fp σ es vs kfps hdr) (hm : D.main = false → j ≠ 1) :
+    ∀ o, o ≤ 1 → ∃ v, rd L fp o = some v ∧ (D.main = false → IsInK v) := by
+  intro o ho
+  rcases Nat.le_one_iff_eq_zero_or_eq_one.mp ho with rfl | rfl
+  · have := hF.hdr0
+    rw [gpow_add] at this
+    exact ⟨_, this, fun h ↦ (hF.hdrK (hm h)).1⟩
+  · have := hF.hdr1
+    rw [gpow_add] at this
+    exact ⟨_, this, fun h ↦ (hF.hdrK (hm h)).2⟩
 
 end LeanVM.Guest.B2C.Cplc
