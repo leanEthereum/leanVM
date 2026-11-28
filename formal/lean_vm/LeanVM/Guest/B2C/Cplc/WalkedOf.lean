@@ -14,9 +14,9 @@ public import LeanVM.Guest.B2C.Cplc.SoundPc
 # What the walk shows
 
 By induction on the walk (`SkS`, `SkL`, `SkA`), from a state whose block has the walk's context:
-the statements' states (`StAt`: block and step), the blocks opened (`ArmOf`: an arm of a branch,
-its record the arm's context, kind and index, its chained read the branch's), the control
-records passed (`WPost`).
+the statements' states (`StAt`: block, selectors named and step; a branch's arms' slots), the
+blocks opened (`ArmOf`: an arm of a branch, its record the arm's context, kind and index, its
+chained read the branch's), the control records passed (`WPost`).
 -/
 
 namespace LeanVM.Guest.B2C.Cplc
@@ -37,22 +37,16 @@ theorem blkOk_spec {b par sa se br kd arm : ℕ} (h : blkOk X b par sa se br kd 
   simp only [Local.Layout.blk, Local.Block.ofNat, Local.Block.ctx, ← bits_fld, ← gv_eq]
   exact ⟨h1, by rw [h2, h3, h4], h5, h6⟩
 
-/-- The arms of a branch: an `ite`'s two blocks, a `match`'s arms. -/
-def armsOf : Stmt → List (List Stmt)
-  | .ite _ z m => [z, m]
-  | .match_ _ arms => arms
-  | _ => []
-
 /-- The kind of a branch's arm `k` (`Local.Block.kind`). -/
 def kindOf : Stmt → ℕ → ℕ
   | .ite .., 0 => Local.kindZero
   | .ite .., _ => Local.kindNonzero
   | _, _ => Local.kindArm
 
-/-- The state at position `q` of statement `s` of context `c`: its block that context's, its step
-passing. -/
-def StAt (X : SX) (q : ℕ) (s : Stmt) (c : Local.Ctx) (st : SkSt) : Prop :=
-  (X.D.L.blk st.B).ctx = c ∧
+/-- The state at position `q` of statement `s` of context `c`: its block that context's, its
+selectors named, its step passing. -/
+def StAt (X : SX) (body : List Stmt) (q : ℕ) (s : Stmt) (c : Local.Ctx) (st : SkSt) : Prop :=
+  (X.D.L.blk st.B).ctx = c ∧ NmOk X body st ∧
     ((∃ a, s = .atom a ∧ ∃ st', atomStep X st q a = some st') ∨ ((∀ a, s ≠ .atom a) ∧ ∃ st', ctlStep X st q s = some st'))
 
 /-- Arm `k`'s chained table read, as the branch `s` at state `st0` names it. -/
@@ -64,9 +58,9 @@ def ChainOf (X : SX) (s : Stmt) (st0 : SkSt) (b k : ℕ) : Prop :=
 
 /-- **Block `b` is an arm** of a branch `s` at a position `Pos` holds (at the state `st0` of its
 parent's block): its record the arm's context, kind and index, its chained read the branch's. -/
-def ArmOf (X : SX) (Pos : ℕ → Stmt → Local.Ctx → Prop) (b : ℕ) : Prop :=
+def ArmOf (X : SX) (body : List Stmt) (Pos : ℕ → Stmt → Local.Ctx → Prop) (b : ℕ) : Prop :=
   (X.D.L.blk b).par < b ∧ ∃ s st0, Pos (X.D.L.blk b).br s (X.D.L.blk st0.B).ctx ∧ st0.B = (X.D.L.blk b).par ∧
-    StAt X (X.D.L.blk b).br s (X.D.L.blk st0.B).ctx st0 ∧ (X.D.L.blk b).arm < (armsOf s).length ∧
+    StAt X body (X.D.L.blk b).br s (X.D.L.blk st0.B).ctx st0 ∧ (X.D.L.blk b).arm < (armsOf s).length ∧
     (X.D.L.blk b).kind = kindOf s (X.D.L.blk b).arm ∧
     (X.D.L.blk b).ctx = ⟨armAt (X.D.L.blk b).br (armsOf s) (X.D.L.blk b).arm +
       Local.sizeL ((armsOf s).getD (X.D.L.blk b).arm []), (X.D.L.blk b).br, armAt (X.D.L.blk b).br (armsOf s) (X.D.L.blk b).arm⟩ ∧
@@ -74,26 +68,88 @@ def ArmOf (X : SX) (Pos : ℕ → Stmt → Local.Ctx → Prop) (b : ℕ) : Prop 
 
 /-- **What a walk from `st` to `st'` shows** of the positions `Pos`, the blocks it opens arms of
 branches at `Br`. -/
-structure WPost (X : SX) (Pos Br : ℕ → Stmt → Local.Ctx → Prop) (st st' : SkSt) : Prop where
+structure WPost (X : SX) (body : List Stmt) (Pos Br : ℕ → Stmt → Local.Ctx → Prop) (st st' : SkSt) : Prop where
   nb : st.nb ≤ st'.nb
   ci : st.ci ≤ st'.ci
-  pos : ∀ q s c, Pos q s c → ∃ st0, st0.B < st'.nb ∧ StAt X q s c st0
-  ctl : ∀ i, st.ci ≤ i → i < st'.ci → ∃ q s c st0, Pos q s c ∧ st0.B < st'.nb ∧ StAt X q s c st0 ∧
-    (∀ a, s ≠ .atom a) ∧ st0.ci = i
-  blk : ∀ b, st.nb ≤ b → b < st'.nb → ArmOf X Br b
+  pos : ∀ q s c, Pos q s c → ∃ st0, st0.B < st'.nb ∧ StAt X body q s c st0 ∧ Slots X s st0
+  ctl : ∀ i, st.ci ≤ i → i < st'.ci → ∃ q s c st0, Pos q s c ∧ st0.B < st'.nb ∧ StAt X body q s c st0 ∧
+    Slots X s st0 ∧ (∀ a, s ≠ .atom a) ∧ st0.ci = i
+  blk : ∀ b, st.nb ≤ b → b < st'.nb → ArmOf X body Br b
+
+variable {body : List Stmt}
 
 theorem ArmOf.mono {P P' : ℕ → Stmt → Local.Ctx → Prop} (h : ∀ q s c, P q s c → P' q s c) {b : ℕ}
-    (hb : ArmOf X P b) : ArmOf X P' b := by
+    (hb : ArmOf X body P b) : ArmOf X body P' b := by
   obtain ⟨h1, s, st0, h2, h3⟩ := hb
   exact ⟨h1, s, st0, h _ _ _ h2, h3⟩
 
 /-- A walk of no position. -/
-theorem WPost.refl {P Q : ℕ → Stmt → Local.Ctx → Prop} (st : SkSt) (hP : ∀ q s c, ¬ P q s c) : WPost X P Q st st where
+theorem WPost.refl {P Q : ℕ → Stmt → Local.Ctx → Prop} (st : SkSt) (hP : ∀ q s c, ¬ P q s c) : WPost X body P Q st st where
   nb := le_rfl
   ci := le_rfl
   pos q s c h := (hP q s c h).elim
   ctl i h1 h2 := by omega
   blk b h1 h2 := by omega
+
+/-! ## Selectors named -/
+
+theorem bitK_setK (m n s : ℕ) : bitK (setK m n) s = (bitK m s || decide (n = s)) := by
+  have h : ∀ x k, bitK x k = x.testBit k := fun x k ↦ by
+    rw [Nat.testBit_eq_decide_div_mod_eq]
+    show Nat.beq (Nat.land (x >>> k) 1) 1 = _
+    rw [show Nat.land (x >>> k) 1 = (x >>> k) &&& 1 from rfl, Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow]
+    cases h : Nat.beq (x / 2 ^ k % 2) 1
+    · simp only [Bool.false_eq, decide_eq_false_iff_not]
+      exact fun h' ↦ by rw [h', Nat.beq_refl] at h; cases h
+    · exact (decide_eq_true (Nat.eq_of_beq_eq_true h)).symm
+  rw [h, h]
+  show (m ||| 1 <<< n).testBit s = _
+  rw [Nat.testBit_or, Nat.one_shiftLeft, Nat.testBit_two_pow]
+
+/-- The selectors `nameV` adds: those of the values `V.n` of `vs`. -/
+theorem nameV_spec (X : SX) : ∀ (vs : List V) (nm s : ℕ), bitK (nameV X vs nm) s = true →
+    bitK nm s = true ∨ ∃ u ∈ vs, u.path = [] ∧ u.tag = 0 ∧ bits (vlane X.vc u.idx) 16 16 = s
+  | [], _, _, h => .inl h
+  | v :: vs, nm, s, h => by
+    have e : nameV X (v :: vs) nm = nameV X vs (bif Nat.beq (bits (vlane X.vc v.idx) 16 16) 0 ||
+        !v.path.isEmpty || !Nat.beq v.tag 0 then nm else setK nm (bits (vlane X.vc v.idx) 16 16)) := by
+      simp only [nameV, natSeq_eq]
+    rw [e] at h
+    rcases nameV_spec X vs _ s h with h | ⟨u, hu, h⟩
+    · cases hc : (Nat.beq (bits (vlane X.vc v.idx) 16 16) 0 || !v.path.isEmpty || !Nat.beq v.tag 0)
+      · rw [hc, Bool.cond_false, bitK_setK, Bool.or_eq_true, decide_eq_true_eq] at h
+        simp only [Bool.or_eq_false_iff, Bool.not_eq_false', List.isEmpty_iff, Nat.beq_eq] at hc
+        rcases h with h | h
+        · exact .inl h
+        · exact .inr ⟨v, List.mem_cons_self, hc.1.2, hc.2, h⟩
+      · rw [hc, Bool.cond_true] at h; exact .inl h
+    · exact .inr ⟨u, List.mem_cons_of_mem _ hu, h⟩
+
+theorem Up.trans {L : Local.Layout} {a b c : ℕ} (h1 : Up L a b) (h2 : Up L b c) : Up L a c := by
+  induction h2 with
+  | refl => exact h1
+  | par h0 _ ih => exact .par h0 ih
+
+/-- `NmOk` of a state with the selectors of one whose block is the same or an ancestor. -/
+theorem NmOk.lift {st st' : SkSt} (h : NmOk X body st) (hnm : st'.nm = st.nm) (hB : Up X.D.L st.B st'.B) :
+    NmOk X body st' := fun s hs ↦ by
+  rw [hnm] at hs
+  obtain ⟨b, q, s', u, hu, h⟩ := h s hs
+  exact ⟨b, q, s', u, hu.trans hB, h⟩
+
+/-- `NmOk` after statement `s` of the state's block names the selectors of `vs`. -/
+theorem NmOk.name {st st' : SkSt} {q : ℕ} {s : Stmt} {vs : List V} (h : NmOk X body st) (hB : st'.B = st.B)
+    (hq : Local.AtL (bodyCtx (Local.sizeL body)) 0 body q s (X.D.L.blk st.B).ctx) (hn : ∀ u ∈ vs, Names s u)
+    (hnm : st'.nm = nameV X vs st.nm) : NmOk X body st' := fun s0 hs ↦ by
+  rw [hnm] at hs
+  rcases nameV_spec X vs _ _ hs with hs | ⟨u, hu, h1, h2, h3⟩
+  · obtain ⟨b, q', s', u, hu, h⟩ := h s0 hs
+    exact ⟨b, q', s', u, hB ▸ hu, h⟩
+  · exact ⟨st.B, q, s, u, hB ▸ .refl, hq, hn u hu, h1, h2, h3⟩
+
+/-- A leaf's arms' slots: none. -/
+theorem slots_nil {s : Stmt} (h : armsOf s = []) (st : SkSt) : Slots X s st := fun k hk ↦ by
+  rw [h] at hk; exact absurd hk (Nat.not_lt_zero _)
 
 /-! ## The steps' effects on the block, the block count and the control cursor -/
 
@@ -102,18 +158,24 @@ theorem atomStep_eff {st st' : SkSt} {q : ℕ} {a : Core.Atom} (h : atomStep X s
   obtain ⟨-, rfl⟩ := atomStep_spec h; exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem leafCtl_eff {st st' : SkSt} {q : ℕ} {s : Stmt} (hs : LeafCtl s) (h : ctlStep X st q s = some st') :
-    st'.B = st.B ∧ st'.nb = st.nb ∧ st'.ci = st.ci + 1 := by
+    st'.B = st.B ∧ st'.nb = st.nb ∧ st'.ci = st.ci + 1 ∧ ∃ vs, (∀ u ∈ vs, Names s u) ∧ st'.nm = nameV X vs st.nm := by
   have h := (ctlStep_spec h).2
   cases s with
-  | call f args rets => obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := call_spec h; exact ⟨rfl, rfl, rfl⟩
+  | call f args rets =>
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := call_spec h
+    exact ⟨rfl, rfl, rfl, rets, fun _ h ↦ h, rfl⟩
   | dispatch v fs args rets =>
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := dispatch_spec h; exact ⟨rfl, rfl, rfl⟩
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := dispatch_spec h
+    exact ⟨rfl, rfl, rfl, rets, fun _ h ↦ h, rfl⟩
   | callIf cv f args =>
     by_cases hk : cKind (gv Local.ctlW X.D.T.ctls st.ci) = ctlTail
-    · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := tail_spec h hk; exact ⟨rfl, rfl, rfl⟩
+    · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := tail_spec h hk
+      exact ⟨rfl, rfl, rfl, [], fun _ h ↦ absurd h List.not_mem_nil, rfl⟩
     · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := callIf_spec h hk
-      exact ⟨rfl, rfl, rfl⟩
-  | ret vs => obtain ⟨_, _, _, _, _, _, _, _, _, rfl⟩ := ret_spec h; exact ⟨rfl, rfl, rfl⟩
+      exact ⟨rfl, rfl, rfl, [], fun _ h ↦ absurd h List.not_mem_nil, rfl⟩
+  | ret vs =>
+    obtain ⟨_, _, _, _, _, _, _, _, _, rfl⟩ := ret_spec h
+    exact ⟨rfl, rfl, rfl, [], fun _ h ↦ absurd h List.not_mem_nil, rfl⟩
   | atom _ => simp [LeafCtl] at hs
   | ite _ _ _ => simp [LeafCtl] at hs
   | match_ _ _ => simp [LeafCtl] at hs
@@ -140,27 +202,33 @@ structure Opened (X : SX) (s : Stmt) (st : SkSt) (q : ℕ) (P : Pend) : Prop whe
   data : ChainData X s st P.ct P.chn
   row : chainRowOk X st.nb P.ct P.chn = true
   blk : blkOk X st.nb st.B (q + 1) P.e q (kindOf s 0) 0 = true
+  nm0 : P.nm0 = st.nm
+  base : P.base = baseOf X s st
+  slot : ∃ a, slotOk X P.base 0 a = true
 
 theorem branch_eff {st A : SkSt} {q : ℕ} {s : Stmt} (h : ctlStep X st q s = some A) (hs : LeafCtl s → False)
     (ha : ∀ a, s ≠ .atom a) :
-    A.B = st.nb ∧ A.nb = st.nb + 1 ∧ A.ci = st.ci + 1 ∧ ∃ P, A.stk = P :: st.stk ∧ Opened X s st q P := by
+    A.B = st.nb ∧ A.nb = st.nb + 1 ∧ A.ci = st.ci + 1 ∧ A.nm = st.nm ∧ ∃ P, A.stk = P :: st.stk ∧ Opened X s st q P := by
   have h := (ctlStep_spec h).2
   cases s with
   | ite x z m =>
     obtain ⟨xs, r, c0, hx, -, -, -, -, ho⟩ := ite_spec h
-    obtain ⟨e, es, -, -, h2, h3, rfl⟩ := openArms_spec ho
-    refine ⟨rfl, rfl, rfl, _, rfl, ⟨rfl, rfl, rfl, rfl, ⟨fun h ↦ by simp at h, fun ⟨_, _, h⟩ ↦ by cases h⟩,
-      ⟨rfl, rfl⟩, h2, ?_⟩⟩
+    obtain ⟨e, es, -, hs, h2, h3, rfl⟩ := openArms_spec ho
+    refine ⟨rfl, rfl, rfl, rfl, _, rfl, ⟨rfl, rfl, rfl, rfl, ⟨fun h ↦ by simp at h, fun ⟨_, _, h⟩ ↦ by cases h⟩,
+      ⟨rfl, rfl⟩, h2, ?_, rfl, rfl, ⟨_, hs⟩⟩⟩
     have : Nat.beq (sTgt xs + 1) 0 = false := rfl
     simpa [this, kindOf] using h3
   | match_ x arms =>
     obtain ⟨-, -, -, hlen, ct, chn, hch, h⟩ := match_spec h
     have hl : arms.length - 1 + 1 = arms.length := by omega
-    rcases h with ⟨-, -, -, -, ho⟩ | ⟨-, xs, r, c0, -, -, -, -, -, ho⟩
-    · obtain ⟨e, es, -, -, h2, h3, rfl⟩ := openArms_spec ho
-      exact ⟨rfl, rfl, rfl, _, rfl, ⟨rfl, rfl, rfl, hl, ⟨fun _ ↦ ⟨x, arms, rfl⟩, fun _ ↦ rfl⟩, hch, h2, by simpa [kindOf] using h3⟩⟩
-    · obtain ⟨e, es, -, -, h2, h3, rfl⟩ := openArms_spec ho
-      exact ⟨rfl, rfl, rfl, _, rfl, ⟨rfl, rfl, rfl, hl, ⟨fun _ ↦ ⟨x, arms, rfl⟩, fun _ ↦ rfl⟩, hch, h2, by simpa [kindOf] using h3⟩⟩
+    rcases h with ⟨hc, -, -, -, ho⟩ | ⟨hc, xs, r, c0, hx, -, -, -, -, ho⟩
+    · obtain ⟨e, es, -, hs, h2, h3, rfl⟩ := openArms_spec ho
+      exact ⟨rfl, rfl, rfl, rfl, _, rfl, ⟨rfl, rfl, rfl, hl, ⟨fun _ ↦ ⟨x, arms, rfl⟩, fun _ ↦ rfl⟩, hch, h2,
+        by simpa [kindOf] using h3, rfl, by simp [baseOf, hc], ⟨_, hs⟩⟩⟩
+    · obtain ⟨e, es, -, hs, h2, h3, rfl⟩ := openArms_spec ho
+      obtain ⟨-, rfl, -⟩ := exitAt_spec hx
+      exact ⟨rfl, rfl, rfl, rfl, _, rfl, ⟨rfl, rfl, rfl, hl, ⟨fun _ ↦ ⟨x, arms, rfl⟩, fun _ ↦ rfl⟩, hch, h2,
+        by simpa [kindOf] using h3, rfl, by simp [baseOf, hc], ⟨_, hs⟩⟩⟩
   | atom a => exact absurd rfl (ha a)
   | call _ _ _ => exact (hs trivial).elim
   | callIf _ _ _ => exact (hs trivial).elim
@@ -169,18 +237,19 @@ theorem branch_eff {st A : SkSt} {q : ℕ} {s : Stmt} (h : ctlStep X st q s = so
 
 /-- An arm closes: the next arm's block opened, or the branch's block back. -/
 theorem closeArm_eff {Z st1 : SkSt} {P : Pend} {ps : List Pend} (h : closeArm X Z P ps = some st1) :
-    st1.ci = Z.ci ∧ ((P.left = 0 ∧ st1.B = P.par ∧ st1.nb = Z.nb ∧ st1.stk = ps) ∨
+    st1.ci = Z.ci ∧ st1.nm = P.nm0 ∧ ((P.left = 0 ∧ st1.B = P.par ∧ st1.nb = Z.nb ∧ st1.stk = ps) ∨
       (P.left ≠ 0 ∧ st1.B = Z.nb ∧ st1.nb = Z.nb + 1 ∧ ∃ P', st1.stk = P' :: ps ∧ P'.par = P.par ∧ P'.q = P.q ∧
         P'.k = P.k + 1 ∧ P'.t = P.t ∧ P'.left = P.left - 1 ∧ P'.ct = P.ct.tail ∧ P'.chn = P.chn ∧
+        P'.nm0 = P.nm0 ∧ P'.base = P.base ∧ (∃ a, slotOk X P.base (P.k + 1) a = true) ∧
         blkOk X Z.nb P.par P.e P'.e P.q (bif Nat.beq P.t 0 then Local.kindArm else Local.kindNonzero) (P.k + 1) = true ∧
         chainRowOk X Z.nb P.ct.tail P.chn = true)) := by
   obtain ⟨_, _, _, _, _, _, _, h⟩ := closeArmB_spec (closeArm_spec h)
   rcases h with ⟨hl, _, rfl⟩ | ⟨hl, _, _, rfl⟩ | ⟨hl, e, es, -, hb, rfl⟩
-  · exact ⟨rfl, .inl ⟨hl, rfl, rfl, rfl⟩⟩
-  · exact ⟨rfl, .inl ⟨hl, rfl, rfl, rfl⟩⟩
+  · exact ⟨rfl, rfl, .inl ⟨hl, rfl, rfl, rfl⟩⟩
+  · exact ⟨rfl, rfl, .inl ⟨hl, rfl, rfl, rfl⟩⟩
   · simp only [Bool.and_eq_true] at hb
-    obtain ⟨⟨⟨-, -⟩, h3⟩, h4⟩ := hb
-    exact ⟨rfl, .inr ⟨hl, rfl, rfl, _, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, h4, h3⟩⟩
+    obtain ⟨⟨⟨-, hs⟩, h3⟩, h4⟩ := hb
+    exact ⟨rfl, rfl, .inr ⟨hl, rfl, rfl, _, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ⟨_, hs⟩, h4, h3⟩⟩
 
 /-! ## The walk's stacks -/
 
@@ -189,12 +258,12 @@ theorem stkS : ∀ {c : Local.Ctx} {p : ℕ} {st st' : SkSt} {s : Stmt}, SkS X c
   | _, _, _, _, _, .atom h => (atomStep_eff h).2.2.2
   | _, _, _, _, _, .ctl hs h => (leafCtl_shape hs h).1
   | _, _, _, _, _, .ite h ha => by
-    obtain ⟨-, -, -, P, hP, hO⟩ := branch_eff h (by simp [LeafCtl]) (fun _ h ↦ Stmt.noConfusion h)
+    obtain ⟨-, -, -, -, P, hP, hO⟩ := branch_eff h (by simp [LeafCtl]) (fun _ h ↦ Stmt.noConfusion h)
     have hl := hO.left
     exact stkA ha (fun h ↦ nomatch h) fun b bs hb ↦ ⟨P, hP, by
       simp only [armsOf, List.length_cons, List.length_nil] at hl; cases hb; simp; omega⟩
   | _, _, _, _, _, .match_ h ha => by
-    obtain ⟨-, -, -, P, hP, hO⟩ := branch_eff h (by simp [LeafCtl]) (fun _ h ↦ Stmt.noConfusion h)
+    obtain ⟨-, -, -, -, P, hP, hO⟩ := branch_eff h (by simp [LeafCtl]) (fun _ h ↦ Stmt.noConfusion h)
     have hl := hO.left
     exact stkA ha (fun h ↦ by subst h; simp [armsOf] at hl) fun b bs hb ↦ ⟨P, hP, by
       subst hb; simp only [armsOf, List.length_cons] at hl; omega⟩
@@ -210,15 +279,15 @@ theorem stkA : ∀ {t a : ℕ} {st st' : SkSt} {bs : List (List Stmt)} {ps : Lis
     obtain ⟨P, hP, hl⟩ := h1 _ _ rfl
     rw [stkL hL, hP] at hZ
     cases hZ
-    rcases (closeArm_eff hN).2 with ⟨hl0, -, -, hs⟩ | ⟨hl0, -, -, P', hs, -, -, -, -, hl', -⟩
+    rcases (closeArm_eff hN).2.2 with ⟨hl0, -, -, hs⟩ | ⟨hl0, -, -, P', hs, -, -, -, -, hl', -⟩
     · exact stkA hrest (fun _ ↦ hs) fun b bs' hb ↦ by subst hb; simp at hl; omega
     · exact stkA hrest (fun hb ↦ by subst hb; simp at hl; omega) fun b bs' hb ↦ ⟨P', hs, by subst hb; simp at hl; omega⟩
 end
 
 /-! ## Gluing walks -/
 
-theorem WPost.congr_end {P Q : ℕ → Stmt → Local.Ctx → Prop} {st st1 st' : SkSt} (h : WPost X P Q st st1)
-    (hnb : st1.nb = st'.nb) (hci : st1.ci = st'.ci) : WPost X P Q st st' where
+theorem WPost.congr_end {P Q : ℕ → Stmt → Local.Ctx → Prop} {st st1 st' : SkSt} (h : WPost X body P Q st st1)
+    (hnb : st1.nb = st'.nb) (hci : st1.ci = st'.ci) : WPost X body P Q st st' where
   nb := hnb ▸ h.nb
   ci := hci ▸ h.ci
   pos q s c hq := hnb ▸ h.pos q s c hq
@@ -226,11 +295,11 @@ theorem WPost.congr_end {P Q : ℕ → Stmt → Local.Ctx → Prop} {st st1 st' 
   blk b h1 h2 := h.blk b h1 (hnb ▸ h2)
 
 /-- A walk, a step opening blocks `[Z.nb, st1.nb)`, a walk. -/
-theorem WPost.glue {P P1 P2 Q Q1 Q2 : ℕ → Stmt → Local.Ctx → Prop} {st Z st1 st' : SkSt} (h1 : WPost X P1 Q1 st Z)
-    (hnb : Z.nb ≤ st1.nb) (hci : st1.ci = Z.ci) (hb : ∀ b, Z.nb ≤ b → b < st1.nb → ArmOf X Q b)
-    (h2 : WPost X P2 Q2 st1 st') (hP : ∀ q s c, P q s c → P1 q s c ∨ P2 q s c) (hP1 : ∀ q s c, P1 q s c → P q s c)
+theorem WPost.glue {P P1 P2 Q Q1 Q2 : ℕ → Stmt → Local.Ctx → Prop} {st Z st1 st' : SkSt} (h1 : WPost X body P1 Q1 st Z)
+    (hnb : Z.nb ≤ st1.nb) (hci : st1.ci = Z.ci) (hb : ∀ b, Z.nb ≤ b → b < st1.nb → ArmOf X body Q b)
+    (h2 : WPost X body P2 Q2 st1 st') (hP : ∀ q s c, P q s c → P1 q s c ∨ P2 q s c) (hP1 : ∀ q s c, P1 q s c → P q s c)
     (hP2 : ∀ q s c, P2 q s c → P q s c) (hQ1 : ∀ q s c, Q1 q s c → Q q s c) (hQ2 : ∀ q s c, Q2 q s c → Q q s c) :
-    WPost X P Q st st' where
+    WPost X body P Q st st' where
   nb := h1.nb.trans (hnb.trans h2.nb)
   ci := h1.ci.trans (hci ▸ h2.ci)
   pos q s c hq := by
@@ -297,17 +366,21 @@ theorem atS_iff_atA {p q : ℕ} {s s' : Stmt} {c' : Local.Ctx} (hs : (∃ x z m,
     · intro h; exact .arm h
 
 /-- The branch of an arms' walk: `sb` at `t` of context `cb`, at state `st0`, its chained data. -/
-structure Branch (X : SX) (sb : Stmt) (t : ℕ) (cb : Local.Ctx) (st0 : SkSt) (ct0 : List ℕ) (chn0 : ℕ) : Prop where
-  st : StAt X t sb cb st0
+structure Branch (X : SX) (body : List Stmt) (sb : Stmt) (t : ℕ) (cb : Local.Ctx) (st0 : SkSt) (ct0 : List ℕ)
+    (chn0 : ℕ) : Prop where
+  st : StAt X body t sb cb st0
   ctx : (X.D.L.blk st0.B).ctx = cb
   data : ChainData X sb st0 ct0 chn0
   kind : (∃ x z m, sb = .ite x z m) ∨ ∃ x arms, sb = .match_ x arms
 
-/-- The state at arm `k`'s start: the branch's pend on top, its block the arm's. -/
-def ArmPre (X : SX) (sb : Stmt) (t : ℕ) (st0 : SkSt) (ct0 : List ℕ) (chn0 k : ℕ) (ps : List Pend) (st : SkSt) : Prop :=
+/-- The state at arm `k`'s start: the branch's pend on top, its block the arm's, its selectors
+named, the arm's slot. -/
+def ArmPre (X : SX) (body : List Stmt) (sb : Stmt) (t : ℕ) (st0 : SkSt) (ct0 : List ℕ) (chn0 k : ℕ) (ps : List Pend)
+    (st : SkSt) : Prop :=
   ∃ P, st.stk = P :: ps ∧ P.par = st0.B ∧ P.q = t ∧ P.k = k ∧ P.left + 1 = ((armsOf sb).drop k).length ∧
     (P.t = 0 ↔ ∃ x arms, sb = .match_ x arms) ∧ P.ct = ct0.drop k ∧ P.chn = chn0 ∧ st.B < st.nb ∧
-    (X.D.L.blk st.B).ctx = ⟨armAt t (armsOf sb) k + Local.sizeL ((armsOf sb).getD k []), t, armAt t (armsOf sb) k⟩
+    (X.D.L.blk st.B).ctx = ⟨armAt t (armsOf sb) k + Local.sizeL ((armsOf sb).getD k []), t, armAt t (armsOf sb) k⟩ ∧
+    P.nm0 = st0.nm ∧ P.base = baseOf X sb st0 ∧ (∃ a, slotOk X P.base k a = true) ∧ NmOk X body st
 
 /-- The branch's position, or `P`'s. -/
 def BrPos (sb : Stmt) (t : ℕ) (cb : Local.Ctx) (P : ℕ → Stmt → Local.Ctx → Prop) (q : ℕ) (s : Stmt)
@@ -318,13 +391,13 @@ theorem kindOf_succ_ite {x : V} {z m : List Stmt} (k : ℕ) : kindOf (.ite x z m
 
 /-- The block a closing arm opens, the next arm of the branch. -/
 theorem armOf_next {sb : Stmt} {t : ℕ} {cb : Local.Ctx} {st0 Z : SkSt} {ct0 : List ℕ} {chn0 k : ℕ} {P P' : Pend}
-    {Q : ℕ → Stmt → Local.Ctx → Prop} (hb : Branch X sb t cb st0 ct0 chn0) (hQ : Q t sb cb) (h0 : st0.B < Z.nb)
+    {Q : ℕ → Stmt → Local.Ctx → Prop} (hb : Branch X body sb t cb st0 ct0 chn0) (hQ : Q t sb cb) (h0 : st0.B < Z.nb)
     (hpar : P.par = st0.B) (hq : P.q = t) (hk : P.k = k) (ht : P.t = 0 ↔ ∃ x arms, sb = .match_ x arms)
     (hct : P.ct = ct0.drop k) (hchn : P.chn = chn0) (hlen : k + 1 < (armsOf sb).length)
     (hPe : P.e = armAt t (armsOf sb) (k + 1))
     (hP'e : P'.e = armAt t (armsOf sb) (k + 1) + Local.sizeL ((armsOf sb).getD (k + 1) []))
     (hblk : blkOk X Z.nb P.par P.e P'.e P.q (bif Nat.beq P.t 0 then Local.kindArm else Local.kindNonzero) (P.k + 1) = true)
-    (hrow : chainRowOk X Z.nb P.ct.tail P.chn = true) : ArmOf X Q Z.nb := by
+    (hrow : chainRowOk X Z.nb P.ct.tail P.chn = true) : ArmOf X body Q Z.nb := by
   obtain ⟨h1, h2, h3, h4⟩ := blkOk_spec hblk
   rw [hpar] at h1
   have hbr : (X.D.L.blk Z.nb).br = t := by
@@ -351,35 +424,42 @@ theorem skA_head_e {t a : ℕ} {st st' : SkSt} {b : List Stmt} {bs : List (List 
   cases h with
   | cons hL hZ hPe _ _ => rw [stkL hL, hs] at hZ; cases hZ; exact hPe
 
+theorem armsOf_leaf {s : Stmt} (h : LeafCtl s) : armsOf s = [] := by
+  cases s <;> first | rfl | simp [LeafCtl] at h
+
 /-- **A branch's walk**, from its arms' (`hwA`). -/
 theorem branch_case {c : Local.Ctx} {p : ℕ} {st A st' : SkSt} {s : Stmt} (h : ctlStep X st p s = some A)
     (hk : (∃ x z m, s = .ite x z m) ∨ ∃ x arms, s = .match_ x arms) (hB : st.B < st.nb)
-    (hc : (X.D.L.blk st.B).ctx = c) (hPe : ∀ P ps, A.stk = P :: ps → P.e = p + 1 + Local.sizeL ((armsOf s).getD 0 []))
-    (hwA : ∀ {ct0 : List ℕ} {chn0 : ℕ}, Branch X s p c st ct0 chn0 → st.B < A.nb →
-      ArmPre X s p st ct0 chn0 0 st.stk A → st'.B = st.B ∧ st'.stk = st.stk ∧
-        WPost X (Local.AtA p (p + 1) (armsOf s)) (BrPos s p c (Local.AtA p (p + 1) (armsOf s))) A st') :
-    st'.B = st.B ∧ WPost X (PosS c p s) (PosS c p s) st st' := by
+    (hc : (X.D.L.blk st.B).ctx = c) (hN : NmOk X body st)
+    (hPe : ∀ P ps, A.stk = P :: ps → P.e = p + 1 + Local.sizeL ((armsOf s).getD 0 []))
+    (hwA : ∀ {ct0 : List ℕ} {chn0 : ℕ}, Branch X body s p c st ct0 chn0 → st.B < A.nb →
+      ArmPre X body s p st ct0 chn0 0 st.stk A → st'.B = st.B ∧ st'.stk = st.stk ∧ st'.nm = st.nm ∧
+        (∀ k', 0 ≤ k' → k' < (armsOf s).length → ∃ a, slotOk X (baseOf X s st) k' a = true) ∧
+        WPost X body (Local.AtA p (p + 1) (armsOf s)) (BrPos s p c (Local.AtA p (p + 1) (armsOf s))) A st') :
+    st'.B = st.B ∧ NmOk X body st' ∧ WPost X body (PosS c p s) (PosS c p s) st st' := by
   have hna : ∀ a, s ≠ .atom a := fun a e ↦ by rcases hk with ⟨_, _, _, h⟩ | ⟨_, _, h⟩ <;> rw [e] at h <;> cases h
   have hnl : LeafCtl s → False := fun hl ↦ by rcases hk with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩ <;> simp [LeafCtl] at hl
-  obtain ⟨hAB, hAnb, hAci, P, hP, hO⟩ := branch_eff h hnl hna
-  have hst : StAt X p s c st := ⟨hc, .inr ⟨hna, A, h⟩⟩
-  have hbr : Branch X s p c st P.ct P.chn := ⟨hst, hc, hO.data, hk⟩
+  obtain ⟨hAB, hAnb, hAci, hAnm, P, hP, hO⟩ := branch_eff h hnl hna
+  have hst : StAt X body p s c st := ⟨hc, hN, .inr ⟨hna, A, h⟩⟩
+  have hbr : Branch X body s p c st P.ct P.chn := ⟨hst, hc, hO.data, hk⟩
   obtain ⟨b1, b2, b3, b4⟩ := blkOk_spec hO.blk
   have hctx : (X.D.L.blk st.nb).ctx =
       ⟨armAt p (armsOf s) 0 + Local.sizeL ((armsOf s).getD 0 []), p, armAt p (armsOf s) 0⟩ := by
     rw [b2, hPe P _ hP]; simp [armAt, Local.sizeA]
-  have hpre : ArmPre X s p st P.ct P.chn 0 st.stk A :=
+  have hNA : NmOk X body A := hN.lift hAnm (by rw [hAB]; exact .par (by omega) (by rw [b1]; exact .refl))
+  have hpre : ArmPre X body s p st P.ct P.chn 0 st.stk A :=
     ⟨P, hP, hO.par, hO.pos, hO.k, by rw [List.drop_zero]; exact hO.left, hO.t, by rw [List.drop_zero], rfl,
-      by rw [hAB, hAnb]; omega, by rw [hAB]; exact hctx⟩
-  obtain ⟨h1, -, hW⟩ := hwA hbr (by rw [hAnb]; omega) hpre
+      by rw [hAB, hAnb]; omega, by rw [hAB]; exact hctx, hO.nm0, hO.base, hO.slot, hNA⟩
+  obtain ⟨h1, -, hnm, hsl, hW⟩ := hwA hbr (by rw [hAnb]; omega) hpre
+  have hsl' : Slots X s st := fun k hk ↦ hsl k (Nat.zero_le _) hk
   have hiff := fun q s' c' ↦ atS_iff_atA (p := p) (q := q) (s' := s') (c' := c') hk
-  refine ⟨h1, ⟨by have := hW.nb; omega, by have := hW.ci; omega, fun q s' c' hq ↦ ?_, fun i hi1 hi2 ↦ ?_,
-    fun b hb1 hb2 ↦ ?_⟩⟩
+  refine ⟨h1, hN.lift hnm (by rw [h1]; exact .refl), ⟨by have := hW.nb; omega, by have := hW.ci; omega,
+    fun q s' c' hq ↦ ?_, fun i hi1 hi2 ↦ ?_, fun b hb1 hb2 ↦ ?_⟩⟩
   · rcases hq with ⟨rfl, rfl, rfl⟩ | hq
-    · exact ⟨st, by have := hW.nb; omega, hst⟩
+    · exact ⟨st, by have := hW.nb; omega, hst, hsl'⟩
     · exact hW.pos q s' c' ((hiff q s' c').mp hq)
   · by_cases hi : i = st.ci
-    · exact ⟨p, s, c, st, .inl ⟨rfl, rfl, rfl⟩, by have := hW.nb; omega, hst, hna, hi.symm⟩
+    · exact ⟨p, s, c, st, .inl ⟨rfl, rfl, rfl⟩, by have := hW.nb; omega, hst, hsl', hna, hi.symm⟩
     · obtain ⟨q, s', c', st0, hq, h2⟩ := hW.ctl i (by omega) hi2
       exact ⟨q, s', c', st0, .inr ((hiff q s' c').mpr hq), h2⟩
   · by_cases hb : b = st.nb
@@ -395,53 +475,67 @@ theorem branch_case {c : Local.Ctx} {p : ℕ} {st A st' : SkSt} {s : Stmt} (h : 
         · exact .inl h
         · exact .inr ((hiff q s' c').mpr h)
 
+/-- The positions of `ss` at `p` in context `c` are `body`'s. -/
+def InBody (body : List Stmt) (P : ℕ → Stmt → Local.Ctx → Prop) : Prop :=
+  ∀ q s c, P q s c → Local.AtL (bodyCtx (Local.sizeL body)) 0 body q s c
+
 /-- What the walk of a block shows (`walkL`). -/
-def WalkLc (X : SX) (ss : List Stmt) : Prop :=
+def WalkLc (X : SX) (body ss : List Stmt) : Prop :=
   ∀ {c : Local.Ctx} {p : ℕ} {st st' : SkSt}, SkL X c p st ss st' → st.B < st.nb → (X.D.L.blk st.B).ctx = c →
-    st'.B = st.B ∧ WPost X (Local.AtL c p ss) (Local.AtL c p ss) st st'
+    NmOk X body st → InBody body (Local.AtL c p ss) →
+    st'.B = st.B ∧ NmOk X body st' ∧ WPost X body (Local.AtL c p ss) (Local.AtL c p ss) st st'
 
 /-- What the walk of a statement shows (`walkS`). -/
-def WalkSc (X : SX) (s : Stmt) : Prop :=
+def WalkSc (X : SX) (body : List Stmt) (s : Stmt) : Prop :=
   ∀ {c : Local.Ctx} {p : ℕ} {st st' : SkSt}, SkS X c p st s st' → st.B < st.nb → (X.D.L.blk st.B).ctx = c →
-    st'.B = st.B ∧ WPost X (PosS c p s) (PosS c p s) st st'
+    NmOk X body st → InBody body (PosS c p s) →
+    st'.B = st.B ∧ NmOk X body st' ∧ WPost X body (PosS c p s) (PosS c p s) st st'
 
 /-- What the walk of a branch's arms from arm `k` shows (`walkA`). -/
-def WalkAc (X : SX) (bs : List (List Stmt)) : Prop :=
+def WalkAc (X : SX) (body : List Stmt) (bs : List (List Stmt)) : Prop :=
   ∀ {t a : ℕ} {st st' : SkSt}, SkA X t a st bs st' →
     ∀ {sb : Stmt} {cb : Local.Ctx} {st0 : SkSt} {ct0 : List ℕ} {chn0 k : ℕ} {ps : List Pend},
-    Branch X sb t cb st0 ct0 chn0 → st0.B < st.nb → bs = (armsOf sb).drop k → a = armAt t (armsOf sb) k →
-    (bs ≠ [] → ArmPre X sb t st0 ct0 chn0 k ps st) → (bs = [] → st.stk = ps ∧ st.B = st0.B) →
-    st'.B = st0.B ∧ st'.stk = ps ∧ WPost X (Local.AtA t a bs) (BrPos sb t cb (Local.AtA t a bs)) st st'
+    Branch X body sb t cb st0 ct0 chn0 → st0.B < st.nb → bs = (armsOf sb).drop k → a = armAt t (armsOf sb) k →
+    InBody body (Local.AtA t a bs) → (bs ≠ [] → ArmPre X body sb t st0 ct0 chn0 k ps st) →
+    (bs = [] → st.stk = ps ∧ st.B = st0.B ∧ st.nm = st0.nm) →
+    st'.B = st0.B ∧ st'.stk = ps ∧ st'.nm = st0.nm ∧
+      (∀ k', k ≤ k' → k' < (armsOf sb).length → ∃ a, slotOk X (baseOf X sb st0) k' a = true) ∧
+      WPost X body (Local.AtA t a bs) (BrPos sb t cb (Local.AtA t a bs)) st st'
 
-theorem walkA_nil : WalkAc X [] := by
-  intro t a st st' h sb cb st0 ct0 chn0 k ps hb h0 hbs ha _ hnil
+theorem walkA_nil : WalkAc X body [] := by
+  intro t a st st' h sb cb st0 ct0 chn0 k ps hb h0 hbs ha _ _ hnil
   cases h
-  obtain ⟨h1, h2⟩ := hnil rfl
-  exact ⟨h2, h1, .refl st fun q s c h ↦ nomatch h⟩
+  obtain ⟨h1, h2, h3⟩ := hnil rfl
+  refine ⟨h2, h1, h3, fun k' hk hk' ↦ ?_, .refl st fun q s c h ↦ nomatch h⟩
+  have := List.drop_eq_nil_iff.mp hbs.symm; omega
 
-theorem walkA_cons {b : List Stmt} {bs' : List (List Stmt)} (hwL : WalkLc X b) (hwA : WalkAc X bs') :
-    WalkAc X (b :: bs') := by
-  intro t a st st' h sb cb st0 ct0 chn0 k ps hb h0 hbs ha hcons _
+theorem walkA_cons {b : List Stmt} {bs' : List (List Stmt)} (hwL : WalkLc X body b) (hwA : WalkAc X body bs') :
+    WalkAc X body (b :: bs') := by
+  intro t a st st' h sb cb st0 ct0 chn0 k ps hb h0 hbs ha hG hcons _
   cases h with
   | cons hL hZ hPe hN hrest =>
   rename_i Z st1 P1 ps1
-  obtain ⟨P, hP, hpar, hq, hk, hleft, ht, hct, hchn, hBnb, hctx⟩ := hcons (by simp)
+  obtain ⟨P, hP, hpar, hq, hk, hleft, ht, hct, hchn, hBnb, hctx, hnm0, hbase, hslot, hNst⟩ := hcons (by simp)
   obtain ⟨hgd, hdrop, hklt⟩ := drop_cons_getD hbs.symm []
   rw [hgd, ← ha] at hctx
-  obtain ⟨hZB, hW1⟩ := hwL hL hBnb hctx
+  obtain ⟨hZB, -, hW1⟩ := hwL hL hBnb hctx hNst fun q s c h ↦ hG q s c (.here h)
   rw [stkL hL, hP] at hZ
   obtain ⟨hPP, hps⟩ := List.cons.inj hZ
   subst hPP hps
-  obtain ⟨hci, hcl⟩ := closeArm_eff hN
+  obtain ⟨hci, h1nm, hcl⟩ := closeArm_eff hN
   rw [← hbs] at hleft
+  have hslk : ∃ a', slotOk X (baseOf X sb st0) k a' = true := by rw [← hbase]; exact hslot
   rcases hcl with ⟨hl0, h1B, h1nb, h1s⟩ | ⟨hl0, h1B, h1nb, P', h1s, h'par, h'q, h'k, h't, h'left, h'ct, h'chn,
-    hblk, hrow⟩
+    h'nm0, h'base, h'slot, hblk, hrow⟩
   · -- the last arm
     have hbs' : bs' = [] := List.eq_nil_of_length_eq_zero (by simp at hleft; omega)
     subst hbs'
     cases hrest
-    refine ⟨by rw [h1B, hpar], h1s, hW1.glue (le_of_eq h1nb.symm) hci (fun b h1 h2 ↦ by omega)
-      (.refl (P := fun _ _ _ ↦ False) (Q := fun _ _ _ ↦ False) _ fun _ _ _ h ↦ h) ?_ ?_ ?_ ?_ ?_⟩
+    refine ⟨by rw [h1B, hpar], h1s, by rw [h1nm, hnm0], fun k' hk1 hk2 ↦ ?_,
+      hW1.glue (le_of_eq h1nb.symm) hci (fun b h1 h2 ↦ by omega)
+        (.refl (P := fun _ _ _ ↦ False) (Q := fun _ _ _ ↦ False) _ fun _ _ _ h ↦ h) ?_ ?_ ?_ ?_ ?_⟩
+    · obtain rfl : k' = k := by have := List.drop_eq_nil_iff.mp hdrop; omega
+      exact hslk
     · intro q s c hq
       cases hq with
       | here h => exact .inl h
@@ -460,15 +554,22 @@ theorem walkA_cons {b : List Stmt} {bs' : List (List Stmt)} (hwL : WalkLc X b) (
     have hP'e : P'.e = armAt t (armsOf sb) (k + 1) + Local.sizeL ((armsOf sb).getD (k + 1) []) := by
       rw [skA_head_e hrest h1s, hgd', ← hPe1, hPe]
     have hZnb : st.nb ≤ Z.nb := hW1.nb
-    have harm : ArmOf X (BrPos sb t cb (Local.AtA t a (b :: b' :: bs''))) Z.nb :=
+    have harm : ArmOf X body (BrPos sb t cb (Local.AtA t a (b :: b' :: bs''))) Z.nb :=
       armOf_next hb (.inl ⟨rfl, rfl, rfl⟩) (by omega) hpar hq hk ht hct hchn hklt' hPe1 hP'e hblk hrow
     have ha' : a + Local.sizeL b = armAt t (armsOf sb) (k + 1) := by rw [armAt_succ, hgd, ha]
-    obtain ⟨hB2, hs2, hW2⟩ := hwA hrest hb (by rw [h1nb]; omega) hdrop.symm ha'
+    have hN1 : NmOk X body st1 := hb.st.2.1.lift (by rw [h1nm, hnm0])
+      (by rw [h1B]; exact .par (by omega) (by rw [(blkOk_spec hblk).1, hpar]; exact .refl))
+    obtain ⟨hB2, hs2, hnm2, hsl2, hW2⟩ := hwA hrest hb (by rw [h1nb]; omega) hdrop.symm ha'
+      (fun q s c h ↦ hG q s c (.next h))
       (fun _ ↦ ⟨P', h1s, by rw [h'par, hpar], by rw [h'q, hq], by rw [h'k, hk],
         by rw [h'left, hdrop]; simp at hleft ⊢; omega, by rw [h't]; exact ht,
         by rw [h'ct, hct, List.tail_drop], by rw [h'chn, hchn], by rw [h1B, h1nb]; omega,
-        by rw [h1B]; obtain ⟨-, b2, -, -⟩ := blkOk_spec hblk; rw [b2, hP'e, hPe1, hq]⟩) (fun h ↦ nomatch h)
-    refine ⟨hB2, hs2, hW1.glue (by rw [h1nb]; omega) hci (fun b' h1 h2 ↦ ?_) hW2 ?_ ?_ ?_ ?_ ?_⟩
+        by rw [h1B]; obtain ⟨-, b2, -, -⟩ := blkOk_spec hblk; rw [b2, hP'e, hPe1, hq],
+        by rw [h'nm0, hnm0], by rw [h'base, hbase], by rw [h'base, ← hk]; exact h'slot, hN1⟩) (fun h ↦ nomatch h)
+    refine ⟨hB2, hs2, hnm2, fun k' hk1 hk2 ↦ ?_, hW1.glue (by rw [h1nb]; omega) hci (fun b' h1 h2 ↦ ?_) hW2 ?_ ?_ ?_ ?_ ?_⟩
+    · rcases Nat.eq_or_lt_of_le hk1 with rfl | hlt
+      · exact hslk
+      · exact hsl2 k' hlt hk2
     · obtain rfl : b' = Z.nb := by rw [h1nb] at h2; omega
       exact harm
     · intro q s c hq
@@ -483,19 +584,24 @@ theorem walkA_cons {b : List Stmt} {bs' : List (List Stmt)} (hwL : WalkLc X b) (
       · exact .inl h
       · exact .inr (.next h)
 
-theorem walkL_nil : WalkLc X [] := by
-  intro c p st st' h hB hc
+theorem walkL_nil : WalkLc X body [] := by
+  intro c p st st' h hB hc hN _
   cases h
-  exact ⟨rfl, .refl st fun q s c' h ↦ nomatch h⟩
+  exact ⟨rfl, hN, .refl st fun q s c' h ↦ nomatch h⟩
 
-theorem walkL_cons {s : Stmt} {ss : List Stmt} (hwS : WalkSc X s) (hwL : WalkLc X ss) : WalkLc X (s :: ss) := by
-  intro c p st st' h hB hc
+theorem walkL_cons {s : Stmt} {ss : List Stmt} (hwS : WalkSc X body s) (hwL : WalkLc X body ss) :
+    WalkLc X body (s :: ss) := by
+  intro c p st st' h hB hc hN hG
   cases h with
   | cons h1 h2 =>
   rename_i st1
-  obtain ⟨e1, hW1⟩ := hwS h1 hB hc
-  obtain ⟨e2, hW2⟩ := hwL h2 (by rw [e1]; have := hW1.nb; omega) (by rw [e1]; exact hc)
-  refine ⟨e2.trans e1, hW1.glue le_rfl rfl (fun b h1 h2 ↦ by omega) hW2 ?_ ?_ ?_ ?_ ?_⟩
+  obtain ⟨e1, hN1, hW1⟩ := hwS h1 hB hc hN fun q s' c' hq ↦ hG q s' c' (by
+    rcases hq with ⟨rfl, rfl, rfl⟩ | hq
+    · exact .head _ _ _ _
+    · exact .inside hq)
+  obtain ⟨e2, hN2, hW2⟩ := hwL h2 (by rw [e1]; have := hW1.nb; omega) (by rw [e1]; exact hc) hN1
+    fun q s' c' hq ↦ hG q s' c' (.tail hq)
+  refine ⟨e2.trans e1, hN2, hW1.glue le_rfl rfl (fun b h1 h2 ↦ by omega) hW2 ?_ ?_ ?_ ?_ ?_⟩
   · intro q s' c' hq
     cases hq with
     | head => exact .inl (.inl ⟨rfl, rfl, rfl⟩)
@@ -512,56 +618,69 @@ theorem walkL_cons {s : Stmt} {ss : List Stmt} (hwS : WalkSc X s) (hwL : WalkLc 
     · exact .inside hq
   · intro q s' c' hq; exact .tail hq
 
-theorem walkS_leaf {s : Stmt} (hs : (∀ a, s ≠ .atom a) → LeafCtl s) : WalkSc X s := by
-  intro c p st st' h hB hc
+theorem walkS_leaf {s : Stmt} (hs : (∀ a, s ≠ .atom a) → LeafCtl s) : WalkSc X body s := by
+  intro c p st st' h hB hc hN hG
+  have hq : Local.AtL (bodyCtx (Local.sizeL body)) 0 body p s (X.D.L.blk st.B).ctx := by
+    rw [hc]; exact hG p s c (.inl ⟨rfl, rfl, rfl⟩)
   cases h with
   | atom h =>
     rename_i a
     obtain ⟨e1, e2, e3, -⟩ := atomStep_eff h
-    refine ⟨e1, ⟨e2.ge, e3.ge, fun q s' c' hq ↦ ?_, fun i h1 h2 ↦ by omega, fun b h1 h2 ↦ by omega⟩⟩
-    rcases hq with ⟨rfl, rfl, rfl⟩ | hq
-    · exact ⟨st, by omega, hc, .inl ⟨a, rfl, st', h⟩⟩
-    · cases hq
+    have hN' : NmOk X body st' := by
+      obtain ⟨-, he⟩ := atomStep_spec h
+      cases hh : Nat.beq (bits (atomRow X.D p) 180 1) 0
+      · rw [hh, Bool.cond_false] at he
+        exact hN.name (by rw [he]) hq (fun _ h ↦ h) (by rw [he])
+      · rw [hh, Bool.cond_true] at he
+        exact hN.lift (by rw [he]) (by rw [he]; exact .refl)
+    refine ⟨e1, hN', ⟨e2.ge, e3.ge, fun q s' c' hq' ↦ ?_, fun i h1 h2 ↦ by omega, fun b h1 h2 ↦ by omega⟩⟩
+    rcases hq' with ⟨rfl, rfl, rfl⟩ | hq'
+    · exact ⟨st, by omega, ⟨hc, hN, .inl ⟨a, rfl, st', h⟩⟩, slots_nil rfl st⟩
+    · cases hq'
   | ctl hl h =>
-    obtain ⟨e1, e2, e3⟩ := leafCtl_eff hl h
+    obtain ⟨e1, e2, e3, vs, hvs, hnm⟩ := leafCtl_eff hl h
     have hna : ∀ a, s ≠ .atom a := fun a h' ↦ by subst h'; simp [LeafCtl] at hl
-    refine ⟨e1, ⟨e2.ge, by omega, fun q s' c' hq ↦ ?_, fun i h1 h2 ↦ ⟨p, s, c, st, .inl ⟨rfl, rfl, rfl⟩,
-      by omega, ⟨hc, .inr ⟨hna, st', h⟩⟩, hna, by omega⟩, fun b h1 h2 ↦ by omega⟩⟩
-    rcases hq with ⟨rfl, rfl, rfl⟩ | hq
-    · exact ⟨st, by omega, hc, .inr ⟨hna, st', h⟩⟩
-    · cases hq <;> simp [LeafCtl] at hl
+    have hsl := slots_nil (X := X) (armsOf_leaf hl) st
+    refine ⟨e1, hN.name e1 hq hvs hnm, ⟨e2.ge, by omega, fun q s' c' hq' ↦ ?_, fun i h1 h2 ↦ ⟨p, s, c, st,
+      .inl ⟨rfl, rfl, rfl⟩, by omega, ⟨hc, hN, .inr ⟨hna, st', h⟩⟩, hsl, hna, by omega⟩, fun b h1 h2 ↦ by omega⟩⟩
+    rcases hq' with ⟨rfl, rfl, rfl⟩ | hq'
+    · exact ⟨st, by omega, ⟨hc, hN, .inr ⟨hna, st', h⟩⟩, hsl⟩
+    · cases hq' <;> simp [LeafCtl] at hl
   | ite h ha => exact absurd (hs fun _ h ↦ Stmt.noConfusion h) (by simp [LeafCtl])
   | match_ h ha => exact absurd (hs fun _ h ↦ Stmt.noConfusion h) (by simp [LeafCtl])
 
 mutual
-theorem walkS : ∀ (s : Stmt), WalkSc X s
+theorem walkS : ∀ (s : Stmt), WalkSc X body s
   | .ite x z m => by
-    have hz : WalkLc X z := walkL z
-    have hm : WalkLc X m := walkL m
-    intro h hB hc
+    have hz : WalkLc X body z := walkL z
+    have hm : WalkLc X body m := walkL m
+    intro h hB hc hN hG
     cases h with
     | ite h ha =>
-      exact branch_case h (.inl ⟨x, z, m, rfl⟩) hB hc (fun P ps hs ↦ by rw [skA_head_e ha hs]; rfl)
+      exact branch_case h (.inl ⟨x, z, m, rfl⟩) hB hc hN (fun P ps hs ↦ by rw [skA_head_e ha hs]; rfl)
         fun hbr h0 hpre ↦ walkA_cons hz (walkA_cons hm walkA_nil) ha hbr h0 (by rw [List.drop_zero]; rfl)
-          (by simp [armAt, Local.sizeA]) (fun _ ↦ hpre) (fun h ↦ nomatch h)
+          (by simp [armAt, Local.sizeA])
+          (fun q s c' hq ↦ hG q s c' (.inr ((atS_iff_atA (.inl ⟨x, z, m, rfl⟩)).mpr hq))) (fun _ ↦ hpre)
+          (fun h ↦ nomatch h)
     | ctl hl _ => simp [LeafCtl] at hl
   | .match_ x arms => by
-    have ha' : WalkAc X arms := walkA arms
-    intro h hB hc
+    have ha' : WalkAc X body arms := walkA arms
+    intro h hB hc hN hG
     cases h with
     | match_ h ha =>
       have hne : arms ≠ [] := by
         intro e; subst e
-        obtain ⟨-, -, -, P, -, hO⟩ := branch_eff h (by simp [LeafCtl]) (fun _ h ↦ Stmt.noConfusion h)
+        obtain ⟨-, -, -, -, P, -, hO⟩ := branch_eff h (by simp [LeafCtl]) (fun _ h ↦ Stmt.noConfusion h)
         have := hO.left; simp [armsOf] at this
-      exact branch_case h (.inr ⟨x, arms, rfl⟩) hB hc (fun P ps hs ↦ by
+      exact branch_case h (.inr ⟨x, arms, rfl⟩) hB hc hN (fun P ps hs ↦ by
           obtain ⟨b0, bs0, rfl⟩ : ∃ b0 bs0, arms = b0 :: bs0 := by
             cases arms with
             | nil => exact absurd rfl hne
             | cons b0 bs0 => exact ⟨b0, bs0, rfl⟩
           rw [skA_head_e ha hs]; rfl)
         fun hbr h0 hpre ↦ ha' ha hbr h0 (by rw [List.drop_zero]; rfl) (by simp [armAt, Local.sizeA])
-          (fun _ ↦ hpre) (fun h ↦ absurd h hne)
+          (fun q s c' hq ↦ hG q s c' (.inr ((atS_iff_atA (.inr ⟨x, arms, rfl⟩)).mpr hq))) (fun _ ↦ hpre)
+          (fun h ↦ absurd h hne)
     | ctl hl _ => simp [LeafCtl] at hl
   | .atom a => walkS_leaf fun h ↦ absurd rfl (h a)
   | .call f args rets => walkS_leaf fun _ ↦ by simp [LeafCtl]
@@ -570,12 +689,12 @@ theorem walkS : ∀ (s : Stmt), WalkSc X s
   | .ret vs => walkS_leaf fun _ ↦ by simp [LeafCtl]
 termination_by structural s => s
 
-theorem walkL : ∀ (ss : List Stmt), WalkLc X ss
+theorem walkL : ∀ (ss : List Stmt), WalkLc X body ss
   | [] => walkL_nil
   | s :: ss => walkL_cons (walkS s) (walkL ss)
 termination_by structural ss => ss
 
-theorem walkA : ∀ (bs : List (List Stmt)), WalkAc X bs
+theorem walkA : ∀ (bs : List (List Stmt)), WalkAc X body bs
   | [] => walkA_nil
   | b :: bs => walkA_cons (walkL b) (walkA bs)
 termination_by structural bs => bs

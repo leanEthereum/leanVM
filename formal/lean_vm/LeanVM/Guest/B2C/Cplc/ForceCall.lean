@@ -344,7 +344,7 @@ theorem force_call (hW : Walked X (coreOf j).body) (hok : X.D.L.ok = true)
   rw [Bool.cond_true]
   simp only [Bool.and_eq_true, Nat.ble_eq] at hc
   obtain ⟨⟨k3, k5⟩, ha⟩ := hc
-  obtain ⟨q, s, c, st, hq, -, hcB, hci, hna, st', hs⟩ := hW.ctl i (hx ▸ h)
+  obtain ⟨q, s, c, st, hq, -, hcB, -, -, hci, hna, st', hs⟩ := hW.ctl i (hx ▸ h)
   obtain ⟨-, hsk⟩ := ctlStep_spec hs
   subst hci
   have hrun : cBlk x = st.B → RunsL σ 0 (coreOf j).body q := fun hb ↦ by

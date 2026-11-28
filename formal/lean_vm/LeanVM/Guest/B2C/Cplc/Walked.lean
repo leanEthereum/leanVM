@@ -23,7 +23,7 @@ body, or an arm its running branch picks. The facts a block cites are in force w
 
 namespace LeanVM.Guest.B2C.Cplc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -32,6 +32,44 @@ def bodyCtx (n : ℕ) : Local.Ctx := ⟨n, 0, 0⟩
 
 /-- Arm `k`'s first position, of the arms `arms` of a `match` at `q`. -/
 def armAt (q : ℕ) (arms : List (List Stmt)) (k : ℕ) : ℕ := q + 1 + Local.sizeA (arms.take k)
+
+/-- Block `b` is `B` or, by the layout's parents, an ancestor of it. -/
+inductive Up (L : Local.Layout) (b : ℕ) : ℕ → Prop
+  | refl : Up L b b
+  | par {B : ℕ} : 0 < B → Up L b (L.blk B).par → Up L b B
+
+/-- The values whose selectors statement `s` may name (`atomStep`, a `call`'s or a `dispatch`'s
+returns). -/
+def Names (s : Stmt) (u : V) : Prop :=
+  match s with
+  | .atom a => u ∈ atomUses a
+  | .call _ _ rets => u ∈ rets
+  | .dispatch _ _ _ rets => u ∈ rets
+  | _ => False
+
+/-- **The selectors state `st` names are named**: each, a value `V.n` of that selector index, by a
+statement of `body` top-level in `st`'s block or an ancestor. -/
+def NmOk (X : SX) (body : List Stmt) (st : SkSt) : Prop :=
+  ∀ s, bitK st.nm s = true → ∃ b q s' u, Up X.D.L b st.B ∧
+    Local.AtL (bodyCtx (Local.sizeL body)) 0 body q s' (X.D.L.blk b).ctx ∧ Names s' u ∧ u.path = [] ∧
+    u.tag = 0 ∧ bits (vlane X.vc u.idx) 16 16 = s
+
+/-- The arms of a branch: an `ite`'s two blocks, a `match`'s arms. -/
+def armsOf : Stmt → List (List Stmt)
+  | .ite _ z m => [z, m]
+  | .match_ _ arms => arms
+  | _ => []
+
+/-- A `match`'s jump table base `+ 1` at state `st` (the chained one's, or its own record's), `0`
+for any other statement. -/
+noncomputable def baseOf (X : SX) (s : Stmt) (st : SkSt) : ℕ :=
+  match s with
+  | .match_ .. => bif st.ch then (st.cn >>> 16) + 1 else cBase (gv Local.ctlW X.D.T.ctls st.ci) + 1
+  | _ => 0
+
+/-- **Each arm of branch `s` at state `st` has its jump table slot** (`slotOk`). -/
+def Slots (X : SX) (s : Stmt) (st : SkSt) : Prop :=
+  ∀ k < (armsOf s).length, ∃ a, slotOk X (baseOf X s st) k a = true
 
 /-- **What the skeleton's walk of `body` shows**, its layout's blocks the body's. -/
 structure Walked (X : SX) (body : List Stmt) : Prop where
@@ -53,17 +91,18 @@ structure Walked (X : SX) (body : List Stmt) : Prop where
         (X.D.L.blk b).br, armAt (X.D.L.blk b).br arms (X.D.L.blk b).arm⟩))
   /-- Every position steps from a state of its block. -/
   pos : ∀ q s c, Local.AtL (bodyCtx (Local.sizeL body)) 0 body q s c → ∃ st, st.B < X.D.L.nb ∧
-    (X.D.L.blk st.B).ctx = c ∧
+    (X.D.L.blk st.B).ctx = c ∧ NmOk X body st ∧ Slots X s st ∧
     ((∃ a, s = .atom a ∧ ∃ st', atomStep X st q a = some st') ∨ ((∀ a, s ≠ .atom a) ∧ ∃ st', ctlStep X st q s = some st'))
   /-- An atom row only at an atom's position. -/
   row : ∀ q, atomRow X.D q ≠ 0 → ∃ a c, Local.AtL (bodyCtx (Local.sizeL body)) 0 body q (.atom a) c
   /-- Every control record a control statement's, the walk's cursor there. -/
   ctl : ∀ i, gv Local.ctlW X.D.T.ctls i ≠ 0 → ∃ q s c st, Local.AtL (bodyCtx (Local.sizeL body)) 0 body q s c ∧
-    st.B < X.D.L.nb ∧ (X.D.L.blk st.B).ctx = c ∧ st.ci = i ∧ (∀ a, s ≠ .atom a) ∧ ∃ st', ctlStep X st q s = some st'
+    st.B < X.D.L.nb ∧ (X.D.L.blk st.B).ctx = c ∧ NmOk X body st ∧ Slots X s st ∧ st.ci = i ∧ (∀ a, s ≠ .atom a) ∧
+    ∃ st', ctlStep X st q s = some st'
   /-- Every chained table read an arm's: arm `k` of a `match` at `q`, its block `b`. -/
   chain : ∀ b, gv wChain X.D.chain b ≠ 0 → 0 < b ∧ b < X.D.L.nb ∧ ∃ q x arms c st k,
     Local.AtL (bodyCtx (Local.sizeL body)) 0 body q (.match_ x arms) c ∧ st.B < X.D.L.nb ∧
-    (X.D.L.blk st.B).ctx = c ∧ (∃ st', ctlStep X st q (.match_ x arms) = some st') ∧ k < arms.length ∧
+    (X.D.L.blk st.B).ctx = c ∧ NmOk X body st ∧ (∃ st', ctlStep X st q (.match_ x arms) = some st') ∧ k < arms.length ∧
     (X.D.L.blk b).par = st.B ∧
     (X.D.L.blk b).ctx = ⟨armAt q arms k + Local.sizeL (arms.getD k []), q, armAt q arms k⟩ ∧
     ∃ ct chn, chainPreS X st.nm x (arms.length - 1 + 1) = some (ct, chn) ∧ chainRowOk X b (ct.drop k) chn = true

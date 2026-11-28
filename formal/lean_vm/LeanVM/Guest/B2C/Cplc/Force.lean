@@ -514,7 +514,7 @@ theorem force_atom (hW : Walked X (coreOf j).body) (hok : X.D.L.ok = true) (hl :
   · exact atomHolds_zero h0
   have hr0 : atomRow X.D a ≠ 0 := fun h ↦ h0 (by rw [h, k0])
   obtain ⟨a', c, hq⟩ := hW.row a hr0
-  obtain ⟨st, -, hc, hstep⟩ := hW.pos a _ c hq
+  obtain ⟨st, -, hc, -, -, hstep⟩ := hW.pos a _ c hq
   rcases hstep with ⟨a'', he, st', hs⟩ | ⟨hn, -⟩
   · cases he
     have hblk : bits (atomRow X.D a) 104 16 = st.B := by
