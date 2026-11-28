@@ -481,13 +481,26 @@ def thm(k, name, stmt, prf=DK):
     return f'theorem Fn.«{k}».{name} : {stmt} := {prf}\n'
 
 
-def shape(k):
-    """`CoreOk.shape`: one kernel evaluation, or a long body's passes apart (`shapeOk_of`)."""
+def conj(i, n, h):
+    """The `i`th of `n` conjuncts (`&&`, to the left) of `h`'s statement."""
+    for _ in range(n - 1 - i):
+        h = f'(Bool.and_eq_true_iff.mp {h}).1'
+    return f'(Bool.and_eq_true_iff.mp {h}).2' if i else h
+
+
+def code_checks(k):
+    """`CoreOk.shape`'s, `calls`' and `jtd`'s passes over the code in one kernel evaluation (`core_code`), each read
+    back from it: `shapeOk`, or a long body's `tgtOk` (its other passes apart, `shapeOk_of`)."""
+    parts = [('core_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten') if long_body(k) else
+             ('core_shape', 'CoreMode.shapeOk cfun code.chunks.flatten'),
+             ('core_calls', 'code.chunks.flatten.all (CoreMode.jumpCallOk cfun)'),
+             ('core_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten')]
+    out = thm(k, 'core_code', '(%s) = true' % ' && '.join(st for _, st in parts))
+    out += ''.join(thm(k, nm, f'{st} = true', conj(i, len(parts), 'core_code')) for i, (nm, st) in enumerate(parts))
     if not long_body(k):
-        return thm(k, 'core_shape', 'CoreMode.shapeOk cfun code.chunks.flatten = true')
+        return out
     return (thm(k, 'core_body', 'CoreMode.bodyCore cfun.fn.body = true') +
-            thm(k, 'core_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten = true') +
-            thm(k, 'core_rest', 'CoreMode.shapeRest cfun = true') +
+            thm(k, 'core_rest', 'CoreMode.shapeRest cfun = true') + out +
             thm(k, 'core_shape', 'CoreMode.shapeOk cfun code.chunks.flatten = true',
                 'CoreMode.shapeOk_of core_body core_tgt core_rest'))
 
@@ -540,9 +553,7 @@ def checks(k, j, frame, heap, split=False):
     (its own heartbeats), hence its frame interface."""
     fa, fap = faret(k)
     return (sig_check(k, split) + fa +
-            thm(k, 'core_retv', '(cfun.hc || CoreMode.retVOk cfun funC.sig) = true') + shape(k) +
-            thm(k, 'core_calls', 'code.chunks.flatten.all (CoreMode.jumpCallOk cfun) = true') +
-            thm(k, 'core_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten = true') +
+            thm(k, 'core_retv', '(cfun.hc || CoreMode.retVOk cfun funC.sig) = true') + code_checks(k) +
             # its residual divisors' absence first (`nzrOk_of_or`), else their walk over the code
             thm(k, 'core_nzrc', 'CoreMode.nzrOk cfun funC.res code.chunks.flatten = true',
                 f'CoreMode.nzrOk_of_or {DK}') +
@@ -890,10 +901,18 @@ def big(k, po):
 
 
 def weight(d):
-    """A check's estimated cost: `20` for one of a `big` function's (`RES_B` for a slice of its residuals), else `1`."""
+    """A check's estimated cost: `20` for one of a `big` function's, each of `core_code`'s passes one (`RES_B` for a
+    slice of its residuals), else `1`."""
     if re.search(r'Fn\.«([^»]+)»', d).group(1) not in BIG:
         return 1
-    return RES_B if d.startswith('theorem res') and 'CoreMode.sliceAll' in d else 20
+    if d.startswith('theorem res') and 'CoreMode.sliceAll' in d:
+        return RES_B
+    return 20 * passes(d)
+
+
+def passes(d):
+    """The checks a declaration makes: `core_code`'s conjuncts, else one."""
+    return d.split(' := ')[0].count(' && ') + 1 if '.core_code : ' in d else 1
 
 
 def decls_of(text):
@@ -957,7 +976,7 @@ def windows_of(ds):
 def split_pack(ds, leaf):
     """`ds` as `(windows, the rest)` when at least `SPLIT_N` of its leaves are a `big` function's, else None."""
     ls = [d for d in ds if leaf(d)]
-    if sum(weight(d) > 1 for d in ls) < SPLIT_N:
+    if sum(passes(d) for d in ls if weight(d) > 1) < SPLIT_N:
         return None
     return windows_of(ls), [d for d in ds if not leaf(d)]
 
