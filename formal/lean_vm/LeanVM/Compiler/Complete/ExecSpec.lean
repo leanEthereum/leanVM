@@ -127,8 +127,8 @@ def ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : String → Bool) (hdr : E 
       W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.size ≤
       LeanVM.Prover.Exec.maxSteps
 
-/-- The hypotheses of `program_complete_traced` on the run, and a memory of at most `2^28`
-words. -/
+/-- The hypotheses of `program_complete_traced` on the run, a memory of at most `2^28` words, and
+`main`'s frame short of it. -/
 structure RunHyps {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T : Tree)
     (M : MemoryImage (logMem (T.total W.fsB))) : Prop where
   main : T.name = "main"
@@ -141,6 +141,8 @@ structure RunHyps {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T : Tree)
   size : T.total W.fsB ≤ 2 ^ 30
   eqns : ∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i
   log28 : logMem (T.total W.fsB) ≤ 28
+  /-- `main`'s frame is not the whole memory (the executor needs a word past it). -/
+  frame : W.fsB "main" < 2 ^ logMem (T.total W.fsB)
 
 /-- **The executor's completeness on the back end's programs.** -/
 def ProgramExecCompleteStmt : Prop :=
