@@ -633,7 +633,7 @@ theorem sitesApart_of_P {j u : ℕ} {es : List Ev} (h : SitesP j u (calls es)) :
   exact hdis _ (ht h0) (he ▸ ht')
 
 /-- **The call sites of a path through a function the check accepts are apart.** -/
-theorem sitesApart_of {j : ℕ} (hok : CplOk j)
+theorem sitesApart_of {j : ℕ} (hok : CplWinOk j)
     (hchk : ∀ i ≤ (certOf j).cuts.length,
       checkWin glob (fnOf j) (coreOf j) (certOf j) (j == 1) i = true)
     {σ : Val} {es : List Ev} {vs : List V} (hw : walk σ (coreOf j).body = .ret es vs) :

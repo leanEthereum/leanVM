@@ -18,7 +18,7 @@ public import LeanVM.Guest.B2C.CplCheck
 # The completeness check
 
 `cplWin j i k`: the check of part `k` of window `i` of function `j`, the walk of its statements
-against the compiled code (`cplRes`); `CplOk j`, every part of every window. They are the checks
+against the compiled code (`cplRes`); `CplWinOk j`, every part of every window. They are the checks
 of `CplCheck.lean` on function `j`'s data in the whole program's context (`cplWin_eq`, by `rfl`),
 which the kernel evaluates on the function's own data and view (`Pack/*/Cplw*`). What the check means of a run, the frame it reads (`FrameHolds`), the
 callees' runs (`KidsRun`) and what it gives (`CplRun`), is `CplSpec.lean`: apart, so that the
@@ -150,15 +150,15 @@ theorem cplWin_eq (j i k : ℕ) : cplWin j i k = cplWinD glob (fnOf j) (coreOf j
     (fsN j) (cplPartsOf j) (listElementOrDefault Data.cplArms j []) (j == 1) i k := rfl
 
 /-- **The completeness check of function `j`**: every part of every window. -/
-noncomputable def CplOk (j : ℕ) : Prop :=
+noncomputable def CplWinOk (j : ℕ) : Prop :=
   ∀ i ≤ (certOf j).cuts.length, ∀ k < nParts j i, cplWin j i k = true
 
 /-- **A function's completeness check from its pack's**, over its data and view (`Check.Link`). -/
-theorem cplOk_of_link {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert} {P : Plumb}
+theorem cplWinOk_of_link {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert} {P : Plumb}
     {fs : ℕ} {ps : List (List (List ℕ))} {acs : List (ℕ × List (List ℕ))} {main : Bool}
     (h : Link j G f cf C) (hP : plumbOf j = P) (hfs : fsN j = fs) (hps : cplPartsOf j = ps)
     (hacs : listElementOrDefault Data.cplArms j [] = acs) (hm : (j == 1) = main)
-    (ok : CplOkD G f cf C P fs ps acs main) : CplOk j := by
+    (ok : CplOkD G f cf C P fs ps acs main) : CplWinOk j := by
   intro i hi k hk
   rw [h.cert] at hi
   have hk' : k < nPartsD ps i := by rw [← hps]; exact hk

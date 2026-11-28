@@ -237,7 +237,7 @@ theorem chain_taken {j : ℕ} {σ : Val} {es : List Ev} {vs : List V} (hj1 : 0 <
     obtain ⟨⟨⟨hx, -⟩, hlen⟩, -⟩ := hm
     subst hx
     obtain ⟨k, hk, hσ⟩ :=
-      EndExec.walk_takes (lastBody (Cplw.cplOk_all _ hj1 hj2) (End.winOk_of (by omega) hj2)) hw hp
+      EndExec.walk_takes (cplOk_all _ hj1 hj2).last hw hp
     have hkt : k < ch.2.2.1.length := hlen ▸ hk
     refine ⟨k, ?_, hσ⟩
     have hone := List.all_eq_true.mp EndExec.chainOneB_true _ (List.mem_range.mpr hj2)

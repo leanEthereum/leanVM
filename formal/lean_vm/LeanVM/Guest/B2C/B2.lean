@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B2C.CplSpec
-public import LeanVM.Guest.B2C.CplAll
+public import LeanVM.Guest.B2C.CplOk
 public import LeanVM.Guest.B2C.Table
 public import LeanVM.Guest.Sound
 public import LeanVM.Guest.Memory.GuestMainFree
@@ -46,9 +46,9 @@ structure B2Hyps : Prop where
         walk σ (coreOf j).body = .ret es vs →
           FrameHolds L j I.fp σ es vs I.kidFps I.hdr
 
-/-- Each function's completeness check gives its run (`cplRun_of`). -/
+/-- Each function's completeness gives its run. -/
 theorem cplRun_of_ok (hok : ∀ j, 1 ≤ j → j < nFns → CplOk j) : ∀ j, 1 ≤ j → j < nFns → CplRun j :=
-  fun j h1 h2 => cplRun_of h1 h2 (hok j h1 h2)
+  fun j h1 h2 => (hok j h1 h2).run
 
 /-! ## Functions and their callees -/
 

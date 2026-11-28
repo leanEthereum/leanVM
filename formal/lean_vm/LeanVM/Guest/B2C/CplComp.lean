@@ -176,7 +176,7 @@ theorem partEnt_zero {j i : ℕ} (h : cplWin j i 0 = true) :
 
 /-- **A function the check accepts returns only at its end**: its parts follow one another
 through the body, each but the last returning nowhere. -/
-theorem lastBody {j : ℕ} (hok : CplOk j)
+theorem lastBody {j : ℕ} (hok : CplWinOk j)
     (hchk : ∀ i ≤ (certOf j).cuts.length,
       checkWin glob (fnOf j) (coreOf j) (certOf j) (j == 1) i = true) :
     lastOkC (coreOf j).body = true := by
@@ -689,7 +689,7 @@ end Comp
 /-- **B2's completeness for one compiled function**: a function the completeness check and the
 soundness windows' checks accept runs, on every path, from its entry to its return within
 `pathMax` and its callees' counts. -/
-theorem cpl_run {j : ℕ} (h1 : 1 ≤ j) (hj : j < nFns) (hok : CplOk j)
+theorem cpl_run {j : ℕ} (h1 : 1 ≤ j) (hj : j < nFns) (hok : CplWinOk j)
     (hchk : ∀ i ≤ (certOf j).cuts.length,
       checkWin glob (fnOf j) (coreOf j) (certOf j) (j == 1) i = true)
     (hpows : (certOf j).facts.pows.Ok) : CplRun j := by

@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.B2C.Frame
 public import LeanVM.Guest.B2C.CplPath
 public import LeanVM.Guest.B2C.CellsHold
-public import LeanVM.Guest.B2C.CplComp
 public import LeanVM.Guest.B2C.Table
 public import LeanVM.Guest.B2C.ChainDefs
 
@@ -349,7 +348,7 @@ end Path
 /-! ## Soundness -/
 
 /-- **The chains' checks give `ChainApart`.** -/
-theorem chainApart_of {j : ℕ} (hok : CplOk j)
+theorem chainApart_of {j : ℕ} (hlast : lastOkC (coreOf j).body = true)
     (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin glob (fnOf j) (coreOf j) (certOf j) (j == 1) i = true)
     (hc : ChainOk j) : ChainApart j := by
   obtain ⟨hfn, hwin⟩ := hc
@@ -437,7 +436,7 @@ theorem chainApart_of {j : ℕ} (hok : CplOk j)
       exact harm k arms[k] t (List.getElem?_eq_getElem hka) hkt v hv
   · -- the next selector picks a slot of the next table
     obtain ⟨arms, arms', hp, hp1, -, -, hjt, -⟩ := hM ch hch
-    have hnr := lastOkC_take (lastBody hok hchk) hp (fun vs h ↦ by cases h)
+    have hnr := lastOkC_take hlast hp (fun vs h ↦ by cases h)
     have hp1lt : ch.1 + 1 < (coreOf j).body.length := (List.getElem?_eq_some_iff.mp hp1).1
     have hsplit : (coreOf j).body = (coreOf j).body.take (ch.1 + 1) ++
         (Stmt.match_ (V.n ch.2.2.2.1) arms' :: (coreOf j).body.drop (ch.1 + 2)) := by

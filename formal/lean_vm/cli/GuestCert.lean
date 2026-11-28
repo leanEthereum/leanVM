@@ -4346,17 +4346,17 @@ def cplFiles (fps : List FnParts) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ 
     size := size + c
   let names := (fps.map fun fp => (fp.j, fp.name)).foldl (fun m (j, s) => m.insert j s) ({} : Std.HashMap ℕ String)
   let mname (js : Array (ℕ × ℕ × ℕ)) : String := let p := js[0]?.getD (0, 0, 0); s!"C_{key p.1}_{p.2.1}_{p.2.2}"
-  -- a function's `CplOk` goes with its parts when they share a module, else in the index
+  -- a function's `CplWinOk` goes with its parts when they share a module, else in the index
   let modOf : Std.HashMap ℕ (List ℕ) := groups.toList.zipIdx.foldl (fun m (js, g) =>
     js.foldl (fun m (j, _, _) => m.insert j ((g :: m.getD j []).eraseDups)) m) {}
   let okText (fp : FnParts) : String :=
     let nw := fp.wins.length
-    s!"theorem ok{fp.j} : CplOk {fp.j} := by\n  intro i hi k hk\n" ++
+    s!"theorem ok{fp.j} : CplWinOk {fp.j} := by\n  intro i hi k hk\n" ++
     s!"  have hc : (certOf {fp.j}).cuts.length = {nw - 1} := by decide +kernel\n  rw [hc] at hi\n  interval_cases i\n" ++
     String.join (fp.costs.zipIdx.map fun (cs, i) =>
       s!"  · have hn : nParts {fp.j} {i} = {cs.length} := by decide +kernel\n    rw [hn] at hk\n    interval_cases k\n" ++
       String.join ((List.range cs.length).map fun k => s!"    · exact cw{fp.j}_{i}_{k}\n")) ++ "\n"
-  -- a function with a split window has its `CplOk` in the index, which sees the split modules
+  -- a function with a split window has its `CplWinOk` in the index, which sees the split modules
   let homeOf (fp : FnParts) : Option ℕ := if splits.toList.any (·.1.1 == fp.j) then none else
     match modOf.getD fp.j [] with
     | [g] => some g
@@ -4422,7 +4422,7 @@ def cplFiles (fps : List FnParts) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ 
     String.join (files.map fun (p, _) => s!"public import LeanVM.Guest.B2C.Cplw.{(p.fileStem.getD "")}\n") ++
     String.join (glue.map fun m => s!"public import {m}\n") ++
     "\nnamespace LeanVM.Guest.B2C.Cplw\n\n@[expose] public section\n\n" ++ oks ++
-    okSplit "**Every compiled function passes the completeness check.**" "cplOk_all" "" "CplOk" ""
+    okSplit "**Every compiled function passes the completeness check.**" "cplWinOk_all" "" "CplWinOk" ""
       "" (fun k => s!"ok{k}") n ++
     "\n\nend\nend LeanVM.Guest.B2C.Cplw\n"
   return files ++ [(("LeanVM/Guest/B2C" : System.FilePath) / "Cplw.lean", index)]
@@ -4503,7 +4503,7 @@ A function whose windows are none of one split `match`, with no chained or separ
 of the pack's modules, in `CplwOk`). Every function has its sharing certificate and check
 (`B2C.ShareL.shareCheckL`) in its pack (`Pack/<dir>/Shared{g}`), a large one's walk in pieces
 (`ShareX.Piece`), with `shareL` in its last module. The glue (`B2C/Cplw/Fn{b}`, `B2C/Shared/Fn{b}`)
-gives `CplOk j` and `ShareOk j` from them by the links of `Checked/Fn{b}` and `Checked/Link{b}`. -/
+gives `CplWinOk j` and `ShareOk j` from them by the links of `Checked/Fn{b}` and `Checked/Link{b}`. -/
 
 namespace B2CPack
 
@@ -4673,8 +4673,8 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (special : ℕ 
         String.join (js.map fun j => s!"theorem ok{j} : {P} {j} :=\n  {proof j}\n\n") ++
         s!"end\nend LeanVM.Guest.B2C.{dir}\n")
     (fs, fs.map fun (p, _) => s!"LeanVM.Guest.B2C.{dir}.{p.fileStem.getD ""}")
-  let (cg, cmods) := glue "Cplw" "Cpl" "CplOk" "Compiled functions pass the completeness check, from their packs' checks."
-    (!special ·) cplHome fun j => s!"cplOk_of_link link{j} plumbEq{j} fsEq{j} partsEq{j} armsEq{j} rfl Fn.«{I[j]!.key}».cplOk"
+  let (cg, cmods) := glue "Cplw" "Cpl" "CplWinOk" "Compiled functions pass the completeness check, from their packs' checks."
+    (!special ·) cplHome fun j => s!"cplWinOk_of_link link{j} plumbEq{j} fsEq{j} partsEq{j} armsEq{j} rfl Fn.«{I[j]!.key}».cplOk"
   let (sg, smods) := glue "Shared" "ShareChecked" "ShareChecked" "Compiled functions pass the sharing check, from their packs' checks."
     (fun _ ↦ true) shareHome fun j => s!"shareChecked_of_link link{j} plumbEq{j} fsEq{j} rfl " ++
       (if j == 1 then "(fun _ ↦ rfl)" else "(fun h ↦ nomatch h)") ++ s!" Fn.«{I[j]!.key}».shareL"

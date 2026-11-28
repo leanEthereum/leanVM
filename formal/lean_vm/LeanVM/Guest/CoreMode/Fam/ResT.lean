@@ -151,7 +151,7 @@ theorem termNode_of {Ks : List Mode.Cert} (h : ∀ K ∈ Ks, TermOk K) : TermNod
   have hfp := inst_fp_lt hr hI
   -- the frame's arguments
   have hS := shareOk_of h1 h2
-  have hC := chainApart_of (B2C.Cplw.cplOk_all _ h1 h2) (End.winOk_of h1 h2) (B2C.Chained.chainOk_all _ h1 h2)
+  have hC := chainApart_of (B2C.cplOk_all _ h1 h2).last (End.winOk_of h1 h2) (B2C.Chained.chainOk_all _ h1 h2)
   have hchk := End.winOk_of h1 h2
   have hgood : (∃ σJ bufs kids es vs, I.t = .node f σJ bufs kids ∧ walk σJ (coreOf (i + 1)).body = .ret es vs ∧
       ∀ e ∈ es, e.Holds rd σJ) ∨ ∃ σJ, I.t = .phantom f σJ := by

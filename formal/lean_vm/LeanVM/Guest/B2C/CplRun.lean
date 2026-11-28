@@ -164,7 +164,7 @@ structure FnH (L : MemoryImage κ) (j fp : ℕ) (σ : Val) (es : List Ev) (vs : 
     (hdr : E × E) (ck : List (Opcode → ℕ)) : Prop where
   j1 : 1 ≤ j
   jn : j < nFns
-  ok : CplOk j
+  ok : CplWinOk j
   chk : ∀ i ≤ (certOf j).cuts.length, checkWin glob (fnOf j) (coreOf j) (certOf j) (j == 1) i = true
   pows : (certOf j).facts.pows.Ok
   le32 : κ ≤ 32
