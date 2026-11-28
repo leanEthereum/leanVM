@@ -190,7 +190,7 @@ Family totals are `class count/instructions`.
 | 114 | `verifier::hash::keccak_f` | 391 | C | Spec/Hash/KeccakF | - |
 | 122 | `verifier::hash::keccak_hash` | 136 | C | Spec/Hash/Keccak (false: Table/DigestScratch); use KeccakHash.specS (Spec/Hash/DigestStack) | - |
 | 123 | `verifier::hash::xor_block` | 430 | A | Table/HashP8P2 `xorBlock`, under the corrected contract `Spec/Hash/XorBlockO` (the block `Owned`; `XorBlock.spec` is false: `Table/XorBlockScratch`) | none |
-| 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/Hash `digestWords` | memcpy (223) |
+| 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/HashP8P2 `digestWordsW` (windowed, `Proof/Bridge/DigestWordsW`, the total precondition); Table/Hash `digestWords` (windows-free, over memcpy (223)) | none |
 
 ### Verifier.Keccak (A 1/196, C 1/132, D 3/1315)
 
