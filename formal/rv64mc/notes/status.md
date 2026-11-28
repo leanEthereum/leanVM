@@ -106,8 +106,8 @@ Family totals are `class count/instructions`.
 | 0 | `_start` | 10 | A | Final/Start `ok`, at the image in Final/End `rv64_sound` | MainSpec (7) |
 | 1 | `verifier_rv64::halt` | 4 | A | Table/Runtime `halt` | none |
 | 2 | `__rustc::rust_begin_unwind` | 2 | A | Table/Runtime `rustBeginUnwind` | none |
-| 4 | `<verifier_rv64::Input>::word` | 12 | A | Table/Runtime `inputWord`; keeping `NEXT`: Table/HashP8P2c `inputWordN` (`InputWordSpecN`) | none |
-| 5 | `<verifier_rv64::Input>::digest` | 92 | C | InputDigestSpec; use InputDigestSpecS (Spec/Runtime/InputStack): the first's frame keeps its own stack and its reader may lie in that stack | - |
+| 4 | `<verifier_rv64::Input>::word` | 12 | A | Table/Runtime `inputWord`; keeping `NEXT`: Table/RuntimeP8P2c `inputWordN` (`InputWordSpecN`) | none |
+| 5 | `<verifier_rv64::Input>::digest` | 92 | A | Table/RuntimeP8P2c `inputDigestS` (the corrected `InputDigestSpecS`, Spec/Runtime/InputStack; `Proof/Runtime/InputDigestP`); the first `InputDigestSpec`'s frame keeps its own stack and its reader may lie in that stack | none |
 | 6 | `<verifier_rv64::Bump as core::alloc::global::GlobalAlloc>::alloc` | 17 | A | Table/Runtime `alloc` | env |
 | 7 | `main` | 287 | C | MainSpec (Final/MainSpec); partial proof: Proof/Walk/Main{Base,Entry,Stream} | - |
 | 223 | `compiler_builtins::mem::memcpy` | 127 | A | Table/RuntimeP8P1 `builtinMemcpy` | none |

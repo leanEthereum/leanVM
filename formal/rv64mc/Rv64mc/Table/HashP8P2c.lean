@@ -2,19 +2,18 @@
   Rv64mc.Table.HashP8P2c
 
   Track P2c's partial contracts at the image: the `NEXT`-keeping second contracts (`Spec/Runtime/KeepsNext.lean`)
-  of `xor_block` (function 123, `Proof.Hash.XorBlockN.ok`), `keccak_f` (function 114, `Proof.Hash.KeccakFP.spec_okN`
-  over `memcpy`'s and `memset`'s partial contracts, its tables an environment fact, `HashT.KeccakTables`) and
-  `Input::word` (function 4, `Proof.Runtime.InputWordN.ok`). `keccak_f`'s also takes `NEXT`'s data reference
+  of `xor_block` (function 123, `Proof.Hash.XorBlockN.ok`) and `keccak_f` (function 114, `Proof.Hash.KeccakFP.spec_okN`
+  over `memcpy`'s and `memset`'s partial contracts, its tables an environment fact, `HashT.KeccakTables`).
+  `keccak_f`'s also takes `NEXT`'s data reference
   (`hnext`, the environment's allocator fact), which puts `NEXT` at a multiple of 8. `keccak_hash` (function 122)
   against its corrected contract `Spec.Hash.KeccakHash.specS`, from `Proof.Hash.KeccakHashP.ok` over them.
 
   ## Main results
 
-  * `next_aligned`, `xorBlockN`, `keccakFN`, `keccakHashS`, `inputWordN`
+  * `next_aligned`, `xorBlockN`, `keccakFN`, `keccakHashS`
 -/
 
 import Rv64mc.Proof.Hash.XorBlockN
-import Rv64mc.Proof.Runtime.InputWordN
 import Rv64mc.Proof.Hash.KeccakFP.Entry
 import Rv64mc.Proof.Hash.KeccakHashP.Entry
 import Rv64mc.Table.RuntimeP8P1
@@ -56,12 +55,6 @@ theorem keccakHashS (hd : HashT.KeccakTables env)
     (Holds.mono_need (RuntimeP8P1.memset env) (by decide)) (fun ws bs => Holds.mono_need (xorBlockN env ws bs)
     (by decide)) (keccakFN env hd hnext)
 
-/-- **`Input::word` at the image** (function 4), keeping `NEXT`. -/
-theorem inputWordN :
-    Spec.Runtime.InputWordSpecN env (liftProg fns) Idx.VerifierRv64.Input.Word Needs.VerifierRv64.Input.Word :=
-  Proof.Runtime.InputWordN.ok VerifierRv64.Input.Word.link VerifierRv64.Input.Word.tmpl_eq VerifierRv64.Input.Word.wf
-    (Table.Runtime.halt env)
-
 end Rv64mc.Table.HashP8P2c
 
 /-- info: 'Rv64mc.Table.HashP8P2c.xorBlockN' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -75,7 +68,3 @@ end Rv64mc.Table.HashP8P2c
 /-- info: 'Rv64mc.Table.HashP8P2c.keccakHashS' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.HashP8P2c.keccakHashS
-
-/-- info: 'Rv64mc.Table.HashP8P2c.inputWordN' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Rv64mc.Table.HashP8P2c.inputWordN
