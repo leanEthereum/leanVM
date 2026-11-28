@@ -8,14 +8,15 @@
 module
 
 public import LeanVM.Guest.Local.CallSound
+public import LeanVM.Guest.Local.MatchSound
 
 /-!
 # A function's run
 
 Each statement's transfer (`stmtOk_of`) comes from its position's check (`LCert.Chk`) and `Obl`,
 what the check does not test yet: an atom's witnesses before its block's limit, an `ite`'s
-`IteObl`, a `ret`'s limit and post bounds, a call's `CallObl`, a conditional call's `CallIfObl`, and
-a `match`'s and a dispatch's transfer itself. `localOk_run` assembles them through
+`IteObl`, a `ret`'s limit and post bounds, a `match`'s `MatchObl`, a call's `CallObl`, a
+conditional call's `CallIfObl`, and a dispatch's transfer itself. `localOk_run` assembles them through
 `localOk_run_of` into `Check.checkWins_run`'s conclusion, the remaining assumptions gathered in
 `LocalFacts`.
 -/
@@ -33,8 +34,8 @@ variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {D : LCert} {code : List Offse
 /-- **What a statement's transfer needs beyond its check**, at position `q` of segment `i`: an
 atom's witnesses before its block's atom limit, at most the block's landing; an `ite`'s
 `IteObl`; a `ret`'s atom limit within its block and the post bounds once its anchor is reached;
-a call's `CallObl` and a conditional call's `CallIfObl`; and, until the check covers them, a
-`match`'s and a dispatch's transfer itself. -/
+a `match`'s `MatchObl`, a call's `CallObl` and a conditional call's `CallIfObl`; and, until the
+check covers it, a dispatch's transfer itself. -/
 def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
     (fp : K) (entry Kb : ℕ) (C : Cert) (CR : CallRel) (nargs : ℕ) (main : Bool) (i : ℕ) (c : Ctx) (e q : ℕ)
     (rest : List Stmt) : Stmt → Prop
@@ -46,6 +47,7 @@ def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : 
   | .ite _ z n => IteObl D code P i c q z n rest
   | .ret _ => P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce ∧
       (PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post)
+  | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
   | .call f args rets => CallObl D code P G L fp entry i q f args rets rest
   | .callIf _ f args => CallIfObl D code P G L fp entry C main i q f args rest
   | s => StmtOk CR L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb i)
@@ -67,7 +69,7 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   | atom a => exact atom_ok B hinj hcells hat hchk hO.1 hO.2.1 hO.2.2
   | ite v z n => exact ite_ok B hinj hcells hat hchk hO
   | ret vs => exact ret_ok B hinj hcells hhdr hat hchk hO.1 hO.2
-  | match_ => exact hO
+  | match_ => exact match_ok B hinj hcells hat hchk hO
   | call => exact call_ok B hinj hcells hC hat hchk hO
   | dispatch => exact hO
   | callIf => exact callIf_ok B hinj hcells hC hat hnext hchk hO
