@@ -19,6 +19,7 @@
 import Rv64mc.Proof.Runtime.FromIterET
 import Rv64mc.Proof.Runtime.FromElemOptB
 import Rv64mc.Proof.Runtime.CloneB
+import Rv64mc.Proof.Runtime.GoalB
 
 namespace Rv64mc.Proof.Runtime.FromIterEB
 
@@ -31,22 +32,6 @@ open Rv64mc.Proof.Runtime.FromIterET (count IterT PreT PostT saved hdr LInv cnt_
 open Rv64mc.Proof.Runtime.AllocB (allocBudget)
 open Rv64mc.Proof.Runtime.ReserveB (ReserveSpecB reserveBudget)
 open Rv64mc.Gen.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter (Link tmpl)
-
-/-- Unfolds the constant in the goal, failing unless the goal mentions it: a syntactic test, as unifying with the
-    goal can exhaust the recursion depth on the executor's terms. -/
-local elab "unfold_in " c:ident : tactic => do
-  let n ← Lean.Elab.realizeGlobalConstNoOverloadWithInfo c
-  let g ← Lean.Elab.Tactic.getMainGoal
-  let t ← Lean.instantiateMVars (← g.getType)
-  unless (t.find? (·.isConstOf n)).isSome do throwError "unfold_in: no {n}"
-  Lean.Elab.Tactic.replaceMainGoal [← g.replaceTargetDefEq (← Lean.Meta.deltaExpand t (· == n))]
-
-/-- Fails unless the goal is `a * b < c`. -/
-local elab "target_mul_lt" : tactic => do
-  let g ← Lean.Elab.Tactic.getMainGoal
-  let t := (← Lean.instantiateMVars (← g.getType)).consumeMData
-  unless t.isAppOfArity ``LT.lt 4 && t.appFn!.appArg!.isAppOf ``HMul.hMul do throwError "target_mul_lt"
-  Lean.Elab.Tactic.replaceMainGoal [← g.replaceTargetDefEq t]
 
 /-- `from_iter`'s budget, from the range's `n` elements: the block and `reserve`'s charge. -/
 def fieBudget (regs : Reg → Word) (m : MachineState) : Nat :=

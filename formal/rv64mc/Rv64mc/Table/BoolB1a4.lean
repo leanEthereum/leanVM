@@ -14,12 +14,15 @@
   * `tryMapClaimsB`: `<[usize; 2]>::try_map` with `verify_bus_balance`'s claim closure with no abort
     (`TryMapB.SpecB`), over `hnext` and `BoolB1a.allocW`;
   * `fromIterEB`: `Vec<E>`'s `spec_from_iter_nested` over `verify_layer`'s products with no abort
-    (`FromIterEB.SpecB`), over `hnext`, the `clmul` table (`hd`), `BoolB1a.allocW` and `BoolB1a.reserveEB`.
+    (`FromIterEB.SpecB`), over `hnext`, the `clmul` table (`hd`), `BoolB1a.allocW` and `BoolB1a.reserveEB`;
+  * `fromElemFormB`: `vec![form; 3]` of an empty `Form` with no abort (`FromElemFormB.SpecB`), over `hnext`, the
+    bound's word in the static data (`hd`), `BoolB1a.allocW` and `BoolB1a.reserveFormB`.
 
   ## Main results
 
   * `placementNextB`, `placementNextW`, `specExtendEB`, `specExtendEW`, `fromIterOptionEB`, `fromIterOptionEW`,
-    `tryMapClaimsB`, `tryMapClaimsW`, `fromIterEB`, `fromIterEW`
+    `tryMapClaimsB`, `tryMapClaimsW`, `fromIterEB`, `fromIterEW`, `fromElemFormB`,
+    `fromElemFormW`
 -/
 
 import Rv64mc.Table.BoolB1a3
@@ -30,6 +33,7 @@ import Rv64mc.Proof.Runtime.FromIterOptB
 import Rv64mc.Proof.Bus.TryMapB
 import Rv64mc.Proof.Runtime.FromIterEB
 import Rv64mc.Table.FieldT
+import Rv64mc.Proof.Layout.FromElemFormB
 
 namespace Rv64mc.Table.BoolB1a4
 
@@ -127,6 +131,27 @@ theorem fromIterEW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.ad
         (env.next m').toNat ≤ (env.next m).toNat + FromIterEB.fieBudget regs m) Spec.Runtime.SretVecOut :=
   FromIterEB.within (fromIterEB env hnext hd) fun hE => fromIterEB (env.lowerHeap hE) hnext hd
 
+theorem fromElemFormB (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hd : DataRef.InData env
+      [(Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal.link.d_c8_51ab739d,
+        Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal.d_c8_51ab739d_words)]) :
+    FromElemFormB.SpecB env (liftProg fns) Idx.Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal
+      Needs.Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal :=
+  FromElemFormB.total env _ _ Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal.link
+    Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal.tmpl_eq
+    Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal.wf hd (by decide) (by decide) (by decide)
+    (BoolB1a.allocW env hnext) (BoolB1a.reserveFormB env hnext) (RuntimeT.handleError env)
+
+theorem fromElemFormW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hd : DataRef.InData env
+      [(Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal.link.d_c8_51ab739d,
+        Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal.d_c8_51ab739d_words)]) :
+    HoldsT env (liftProg fns) Idx.Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal
+      Needs.Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal (FromElemFormB.PreB env)
+      (fun regs m r' m' => FromElemFormT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + FromElemFormB.fefBudget regs m) Spec.Runtime.SretVecOut :=
+  FromElemFormB.within (fromElemFormB env hnext hd) fun hE => fromElemFormB (env.lowerHeap hE) hnext hd
+
 end Rv64mc.Table.BoolB1a4
 
 /-- info: 'Rv64mc.Table.BoolB1a4.placementNextB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -168,3 +193,11 @@ end Rv64mc.Table.BoolB1a4
 /-- info: 'Rv64mc.Table.BoolB1a4.fromIterEW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1a4.fromIterEW
+
+/-- info: 'Rv64mc.Table.BoolB1a4.fromElemFormB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a4.fromElemFormB
+
+/-- info: 'Rv64mc.Table.BoolB1a4.fromElemFormW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a4.fromElemFormW
