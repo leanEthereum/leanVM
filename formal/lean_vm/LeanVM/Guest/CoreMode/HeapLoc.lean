@@ -85,6 +85,7 @@ numeral by its low 64 bits: they hold the cell, so the items at a position hash 
 | 4 | `sub` | `R[r1]` live; its bounds' sides (`sideR`: `r3`, value `Y % 2^21`; `r4`, `Y / 2^21 % 2^21`) | idem; residual `r2`, on the path, is `sub` of the cell `c` in the run of `R[r1]`'s base and stride, the bounds by `idxOk` |
 | 5 | `idx` | `R[r1]`, `F[r2]` live; `c = base * J^S` (`M[r3]`, offsets); `F[r2] = (J, R.hi)`; `R.lo` is `0` or `J`, or `F[r4] = (R.lo, J + 1)` | idem |
 | 6 | `cov` | the run `Q = (c, r3, J, X)` inside `R[r1]` (bounds by `lv`, `hv`, below) | (calls, not yet) |
+| 18 | `perm` | nothing | a witness of the cell `c`: residual `r2`, on the path, is `subP` of `c` among cells (`permJ`), a witness of each next |
 | 27 | `pts` | nothing | in place of a `cov`: the run `(c, r3, J, X)`, constant bounds, then a witness of each of its cells in order (`ptsEx`, `ptsNext`) |
 | 7 | `load` | the cell `c` is the pointer's cell `+ r3` (`ptrIs`: `E[r1]` live, of value `r2`; `r1 = NONE`: the base `r2` `+ r3`), or (`lv = 1`) the constant `r3`, or (`lv = 2`) nothing (a product, its factors next). `r4 ≠ NONE`: `W[r4] = (c, X)` | a `load d ptr r3`, `lv = 0`, `r2 = ptr`; `J = 1`: a witness of `c` follows; `J = 0`: not a read (`notRead`): `hv = 0`, `d` no read's key, `Z` keys of `K` below it; `hv = 1`, `d` key `Z`, its reads not naming `(ptr, r3)`. Or bit `r3 - off` of a `log2Ceil` of heap bits, `lv = 0`, `J = 1`. At a call or a return, a signature cell at the site (`sigCell`): a precondition or own guarantee (`J = 1`, a witness follows), a callee's guarantee `post[Z]` (`J = 0`). `W[r4]` the next `W` row, `X = defSc`. At a loop's `ret`, `hv = 1` the exit slots, or an accumulated run's point (`hv = 0`) |
 | 8 | `mul` | `E[r1] = (d, A * B, X)` (`M[r4]`, offsets added), `E[r2]`, `E[r3]` live, of values `a`, `b` (`c = pk3 d a b`) | a `mul d a b`; `E[r1]` the next `E` row |
@@ -716,7 +717,7 @@ def defItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
   (cond (Nat.beq k 26) (dQcov T x p r1 c r2 r3 X)
   (cond (Nat.beq k 28) (dPfd T x p r1 c r2 r3 X)
   (cond (Nat.beq k 29) (dQd T x p r1 c r2 r3 X)
-  (Nat.beq k 27 || (Nat.beq k 17 && dSrc T x p r1 c r2 r3 X))))))))))))))))))))
+  (Nat.beq k 27 || Nat.beq k 18 || (Nat.beq k 17 && dSrc T x p r1 c r2 r3 X))))))))))))))))))))
 
 /-- **One item**, against the tables. -/
 def item (T : Tabs) (x : ℕ) : Bool :=
@@ -926,7 +927,7 @@ def Cn.setS (cn : Cn) (v : ℕ) : Cn := match cn with | ⟨nW, nR, nF, nE, nA, p
 
 /-- What the next item must be: anything, a witness of the cell `c`, the sources of join row `r` (table `lv`) in
 these arms, a run witness, a guarantee run's row, the factors `(value, offset, exponent)` of a product from `acc` to
-`fin`, then `nx`, or the witnesses of `n` cells from `c`, `S` apart. -/
+`fin`, then `nx`, the witnesses of `n` cells from `c`, `S` apart, or the witnesses of the cells `l`, then `nx`. -/
 inductive Ex where
   | none
   | wit (c : ℕ)
@@ -937,6 +938,7 @@ inductive Ex where
   | witQ (c S lo hi k : ℕ)
   | qdef (c S lo hi k : ℕ)
   | pts (c S n : ℕ)
+  | cells (l : List CCell) (nx : Ex)
 
 /-- Nothing expected. -/
 def Ex.isNone : Ex → Bool
@@ -1402,6 +1404,28 @@ def witOne (g : G) (fs : List Fr) (x cw : ℕ) : Bool :=
   natSeq (Nat.mod x 32) fun k =>
     Nat.blt k 6 && Nat.beq (fld x 25 18446744073709551616) cw && (!Nat.beq k 4 || subJ g (pathOf fs) x)
 
+/-- **A cell among cells** (kind 18): residual `r2`, on the path, is `subP` of the cell `c` among cells; those cells,
+whose witnesses come next. -/
+def permJ (g : G) (path : List CCond) (x : ℕ) : Option (List CCell) :=
+  match nth g.res (fld x 109 1048576) with
+  | some r => match unU path r with
+    | some (.subP cc cs) => cond (cellV g.T (fld x 25 18446744073709551616) cc) (some cs) none
+    | _ => none
+  | none => none
+
+/-- The witnesses of the cells `l` expected, then `nx`. -/
+def cellsEx (l : List CCell) (nx : Ex) : Ex :=
+  match l with
+  | [] => nx
+  | _ :: _ => .cells l nx
+
+/-- **A witness of the cell `cw`**, then `nx`: a read's witness (`witOne`), or a cell among cells (kind 18), their
+witnesses next. -/
+def witAt (g : G) (fs : List Fr) (x cw : ℕ) (nx : Ex) : Option Ex :=
+  cond (witOne g fs x cw) (some nx)
+    (cond (Nat.beq (Nat.mod x 32) 18 && Nat.beq (fld x 25 18446744073709551616) cw)
+      ((permJ g (pathOf fs) x).map fun l => cellsEx l nx) none)
+
 /-- A fact (kind 11), the next `F` row. -/
 def factOne (g : G) (q : ℕ) (c : Local.Ctx) (fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
   cond (Nat.beq (fld x 89 1048576) cn.nF && Nat.beq (fld x 233 18446744073709551616) (factSc q c) &&
@@ -1466,14 +1490,20 @@ def one (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) 
     (cond (Nat.beq (Nat.mod x 32) 13) (eItem true cn cu x)
     (cond (Nat.beq (Nat.mod x 32) 16) (joinOne pp cn cu x)
     (si cn cu x (Nat.mod x 32))))
-  | .wit cw => cond (witOne g fs x cw) (some (cn, cu, .none)) none
+  | .wit cw => (witAt g fs x cw .none).map fun e => (cn, cu, e)
   | .witR c0 S lo hi => cond (Nat.beq (Nat.mod x 32) 6 && Nat.beq (fld x 25 18446744073709551616) c0 &&
       Nat.beq (fld x 129 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
       Nat.beq (fld x 233 18446744073709551616) hi) (some (cn, cu, .none))
     (cond (Nat.beq (Nat.mod x 32) 27 && Nat.beq (fld x 25 18446744073709551616) c0 && Nat.beq (fld x 129 1048576) S &&
         Nat.blt lo 4294967296 && Nat.blt hi 4294967296)
       ((ptsEx c0 S lo hi).map fun e => (cn, cu, e)) none)
-  | .pts c0 S n => cond (witOne g fs x c0) ((ptsNext c0 S n).map fun e => (cn, cu, e)) none
+  | .pts c0 S n => match ptsNext c0 S n with
+    | some nx => (witAt g fs x c0 nx).map fun e => (cn, cu, e)
+    | none => none
+  | .cells l nx => match l with
+    | cc :: l' => cond (cellV g.T (fld x 25 18446744073709551616) cc && witOne g fs x (fld x 25 18446744073709551616))
+        (some (cn, cu, cellsEx l' nx)) none
+    | [] => none
   | .rdef c0 S lo hi => rdefOne q c cn cu x c0 S lo hi
   | .fac l acc fin nx => match l with
     | (v, o, e) :: l' => facOne cn cu x v o e acc fin l' nx
