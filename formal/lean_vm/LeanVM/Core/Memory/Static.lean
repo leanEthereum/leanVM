@@ -52,7 +52,7 @@ phantoms' frames (`Tree.cost`).
 
 namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Memory
 
 @[expose] public section
 

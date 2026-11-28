@@ -29,7 +29,7 @@ satisfies `Bound`, by induction on the instances, a loop helper's iterations one
 
 namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Memory
 
 @[expose] public section
 
