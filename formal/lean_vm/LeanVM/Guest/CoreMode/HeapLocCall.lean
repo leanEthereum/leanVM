@@ -307,6 +307,125 @@ theorem path_call {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hE : GoodE g.
     | ret h1 => cases h1
     | loopRet h1 => cases h1
 
+/-! ## Conditional calls -/
+
+/-- **A conditional call's guard as a sum** (kind 25, kept in the counters' `s`): `1 + J + X·2^64`, the guard's
+word the sum of the cells `J` and `X`. -/
+def SumOk (T : Tabs) (σ : Val) (cv : V) (cn : Cn) : Prop :=
+  cn.s ≠ 0 → ∃ J X, J < 18446744073709551616 ∧ X < 18446744073709551616 ∧ cn.s = 1 + J + X * 18446744073709551616 ∧
+    σ cv = (dec T J).valW (vw σ) + (dec T X).valW (vw σ)
+
+theorem sumOk_congr {σ : Val} {cv : V} {cn cn' : Cn} (he : cn'.s = cn.s) (h : SumOk T σ cv cn) : SumOk T σ cv cn' := by
+  unfold SumOk at *; rw [he]; exact h
+
+theorem fld_lt (x o m : ℕ) (hm : 0 < m) : fld x o m < m := Nat.mod_lt _ hm
+
+theorem def_sum {x p r1 c : ℕ} (h : defItem T x 25 p r1 c = true) :
+    dSum T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+  simp only [defItem, natSeq_eq] at h; exact h
+
+/-- **An item at a conditional call keeps its guard's sum.** -/
+theorem one_sumOk {g : G} (hG : GoodAt g.T S q) {cv : V} {f : String} {args : List V} {c : Ctx} {pp fs : List Fr}
+    {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex}
+    (ho : one g q (some (.callIf cv f args)) c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true)
+    (hxq : fld x 5 1048576 = q) (h : SumOk g.T S.σ cv cn) : SumOk g.T S.σ cv cn' := by
+  cases one_view ho with
+  | rdef => exact sumOk_congr (by simp [Cn.r1, mkCn_eq]) h
+  | fact => exact sumOk_congr (by simp [Cn.f1, mkCn_eq]) h
+  | base => exact sumOk_congr (by simp [Cn.e1, mkCn_eq]) h
+  | joinW => exact sumOk_congr (by simp [Cn.w1, mkCn_eq]) h
+  | joinR => exact sumOk_congr (by simp [Cn.r1, mkCn_eq]) h
+  | stmt _ _ _ hs h' =>
+    have hv := stmtItem_view h'
+    clear h'
+    cases hs
+    cases hv with
+    | callIf h1 hc =>
+      cases h1
+      cases hc with
+      | pre hp => rw [preV_cn hp]; exact h
+      | run => exact h
+      | sum _ _ hk _ hcv =>
+        intro _
+        refine ⟨_, _, fld_lt _ _ _ (by norm_num), fld_lt _ _ _ (by norm_num), by rw [mkCn_eq], ?_⟩
+        have hd := def_sum (item_k hIx hk (by omega))
+        simp only [dSum, Bool.and_eq_true, nmod, ndiv] at hd
+        obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := hd
+        subst hxq
+        have hA : S.σ (V.n (lane g.T.A (2 * fld x 25 1048576) % 2097152)) =
+            vw S.σ (lane g.T.A (2 * fld x 25 1048576) / 2097152 % 2097152) +
+              vw S.σ (lane g.T.A (2 * fld x 25 1048576) / 4398046511104) := by
+          have := hG.A _ (blt_t h1) h3
+          unfold Sem.Hd sumOf at this
+          rwa [HFact.Holds, valW_baseC, valW_baseC] at this
+        rw [vIs_eq hcv, ← beq_t h2, hA, beq_t h2, hG.env h4, hG.env h6, beq_t h5, beq_t h7]
+    | load h1 => cases h1
+    | loadW h1 => cases h1
+    | log2 h1 => cases h1
+    | mul h1 => cases h1
+    | copy h1 => rcases h1 with h1 | h1 <;> cases h1
+    | const h1 => cases h1
+    | add h1 => cases h1
+    | hint h1 => cases h1
+    | call h1 => cases h1
+    | ret h1 => cases h1
+    | loopRet h1 => cases h1
+  | _ => exact h
+
+/-- **At a conditional call**, its guard's sum is kept, and what its items expect is sound, given that each run
+the callee guarantees, at the call's slots, with the guard the sum of its bounds, satisfies `P`. -/
+theorem path_callIf {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {cv : V} {f : String}
+    {args : List V} {w : ℕ → E} (hsl : SlotOk S.σ (argSlot args) w) {P : PRun → Prop}
+    (hP : ∀ s' ∈ (g.sigOf f).postR, ∀ R : PRun, R.stride = s'.stride → R.base.valW (vw S.σ) = s'.base.valW w →
+      R.lo.valW (vw S.σ) = (idxC s'.lo).valW w → R.hi.valW (vw S.σ) = (idxC s'.hi).valW w →
+      S.σ cv = R.lo.valW (vw S.σ) + R.hi.valW (vw S.σ) → P R) {c : Ctx}
+    {pp fs : List Fr} {cn0 : Cn} (hs0 : cn0.s = 0) {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex}
+    (h : Path g q (some (.callIf cv f args)) c pp fs cn0 (curOf g (.callIf cv f args)) .none L cn cu ex)
+    (hI : ∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) : SumOk g.T S.σ cv cn ∧ ExSem g.T S.σ P ex := by
+  induction h with
+  | refl => exact ⟨fun h ↦ absurd hs0 h, trivial⟩
+  | @tail L cn cu ex x cn' cu' ex' hpa ho ih =>
+    have hx := hI x (List.mem_append_right _ (List.mem_singleton_self _))
+    obtain ⟨hS, hex⟩ := ih fun y hy ↦ hI y (List.mem_append_left _ hy)
+    refine ⟨one_sumOk hG ho hx.1 hx.2 hS, exSem_one hp hG.E ho hx.1 hx.2 hex ?_⟩
+    intro s'' cn'' cu'' ex'' hss h
+    have hv := stmtItem_view h
+    clear h
+    cases hss
+    cases hv with
+    | callIf h1 hc =>
+      cases h1
+      cases hc with
+      | pre h =>
+        cases h with
+        | pt _ _ _ _ he => exact exSem_sigCellX_of he trivial
+        | run _ _ _ _ he => exact exSem_sigRun_of he trivial
+      | sum => trivial
+      | @run s' _ _ _ _ hk _ hs0' hJX hsk he =>
+        have hs' : s' ∈ (g.sigOf f).postR := (path_cur hpa).rb _ (skipTo_mem hsk).1
+        obtain ⟨J, X, hJ, hX, hsJ, hsum⟩ := hS hs0'
+        have hlo := fld_lt x 169 18446744073709551616 (by norm_num)
+        have hhi := fld_lt x 233 18446744073709551616 (by norm_num)
+        refine exSem_sigRun h0 hG.E hsl he (hx.2 ▸ def_run (item_k hx.1 hk (by omega))) fun hb hl hh ↦
+          hP s' hs' _ rfl hb hl hh ?_
+        rw [hsum]
+        rcases hJX with e | e
+        · obtain ⟨rfl, rfl⟩ : J = fld x 169 18446744073709551616 ∧ X = fld x 233 18446744073709551616 := by omega
+          rfl
+        · obtain ⟨rfl, rfl⟩ : J = fld x 233 18446744073709551616 ∧ X = fld x 169 18446744073709551616 := by omega
+          exact add_comm _ _
+    | load h1 => cases h1
+    | loadW h1 => cases h1
+    | log2 h1 => cases h1
+    | mul h1 => cases h1
+    | copy h1 => rcases h1 with h1 | h1 <;> cases h1
+    | const h1 => cases h1
+    | add h1 => cases h1
+    | hint h1 => cases h1
+    | call h1 => cases h1
+    | ret h1 => cases h1
+    | loopRet h1 => cases h1
+
 end
 
 end LeanVM.Guest.CoreMode.HLoc
