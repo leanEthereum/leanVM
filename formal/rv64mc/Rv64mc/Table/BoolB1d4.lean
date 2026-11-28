@@ -9,17 +9,24 @@
   * `groupByWordF`, `groupByWordFW`: `group_by_word` with no abort, the groups at most `N`, each nonempty with its
     positions fresh since the entry and apart from the groups' words (`GroupByWordB.SpecF`);
   * `blockMembersB`, `blockMembersW`: `block_members` with no abort under `Fits` of `2100 N + 25200` and a block of
-    at most `2^14` words, every position below `N` and the positions fresh since the entry (`BlockMembersB.SpecB`).
+    at most `2^14` words, every position below `N` and the positions fresh since the entry (`BlockMembersB.SpecB`);
+  * `keccakHashW`: `keccak_hash`'s no-abort contract (`KeccakHashSafeT`, `Table.HashT.keccakHashT`) with its heap
+    use `0`, the digest's slot `Placed` (`KeccakHashB`), over `keccak_f`'s tables (`hd`);
+  * `bytecodeNewB`, `bytecodeNewW`: `Bytecode::new` with no abort under `Fits` of `nbBudget`, with the `Bytecode`
+    every block's positions below `min(len, 2^14)` and fresh since the entry (`BytecodeNewB.SpecB`), over `hd`.
 
   ## Main results
 
-  * `countingSortUsizeE`, `countingSortUsizeEW`, `groupByWordF`, `groupByWordFW`, `blockMembersB`, `blockMembersW`
+  * `countingSortUsizeE`, `countingSortUsizeEW`, `groupByWordF`, `groupByWordFW`, `blockMembersB`, `blockMembersW`,
+    `keccakHashW`, `bytecodeNewB`, `bytecodeNewW`
 -/
 
 import Rv64mc.Table.BoolB1d3
 import Rv64mc.Proof.Bytecode.CountingSortUsizeE
 import Rv64mc.Proof.Bytecode.GroupByWordFreshB
 import Rv64mc.Proof.Bytecode.BlockMembersB
+import Rv64mc.Proof.Bytecode.BytecodeNewB
+import Rv64mc.Table.HashT
 
 namespace Rv64mc.Table.BoolB1d4
 
@@ -79,6 +86,29 @@ theorem blockMembersW :
   HoldsT.within (Pre := BlockMembersB.PreB) (blockMembersB env hnext)
     (fun hE => blockMembersB (env.lowerHeap hE) hnext) fun _ _ _ _ _ h hE => BlockMembersB.preB_lower h hE
 
+omit hnext in
+theorem keccakHashW (hd : Table.HashT.KeccakTables env) :
+    HoldsT env (liftProg fns) Idx.Verifier.Hash.KeccakHash Needs.Verifier.Hash.KeccakHash
+      (Proof.Hash.KeccakHashB.HashPreBP env) (fun _ m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + 0)
+      (fun regs _ => Spec.Hash.DigestOut (regs .x10)) :=
+  Proof.Hash.KeccakHashB.within (Table.HashT.keccakHashT env hd) fun hE => Table.HashT.keccakHashT (env.lowerHeap hE) hd
+
+theorem bytecodeNewB (hd : Table.HashT.KeccakTables env) :
+    BytecodeNewB.SpecB env (liftProg fns) Idx.Verifier.Bytecode.Bytecode.New Needs.Verifier.Bytecode.Bytecode.New :=
+  BytecodeNewB.total env _ _ Verifier.Bytecode.Bytecode.New.link Verifier.Bytecode.Bytecode.New.tmpl_eq
+    Verifier.Bytecode.Bytecode.New.wf (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (fun ws => BoolB1d.isValidEncodingW env ws) (Table.RuntimeT.handleError env)
+    (BoolB1a.allocW env hnext) (BoolB1a.reserveU8W env hnext) (Table.CopyUseT.memcpy env) (keccakHashW env hd)
+    (blockMembersW env hnext)
+
+theorem bytecodeNewW (hd : Table.HashT.KeccakTables env) (ws : List Word) :
+    HoldsT env (liftProg fns) Idx.Verifier.Bytecode.Bytecode.New Needs.Verifier.Bytecode.Bytecode.New
+      (BytecodeNewB.PreB env ws)
+      (fun r m r' m' => BytecodeNewB.PostB env r m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + BytecodeNewB.nbBudget r m) (Spec.Whir.SretOut 64) :=
+  HoldsT.within (Pre := fun e => BytecodeNewB.PreB e ws) (bytecodeNewB env hnext hd ws)
+    (fun hE => bytecodeNewB (env.lowerHeap hE) hnext hd ws) fun _ _ _ _ _ h hE => BytecodeNewB.preB_lower h hE
+
 end
 
 end Rv64mc.Table.BoolB1d4
@@ -106,3 +136,15 @@ end Rv64mc.Table.BoolB1d4
 /-- info: 'Rv64mc.Table.BoolB1d4.blockMembersW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1d4.blockMembersW
+
+/-- info: 'Rv64mc.Table.BoolB1d4.keccakHashW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1d4.keccakHashW
+
+/-- info: 'Rv64mc.Table.BoolB1d4.bytecodeNewB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1d4.bytecodeNewB
+
+/-- info: 'Rv64mc.Table.BoolB1d4.bytecodeNewW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1d4.bytecodeNewW
