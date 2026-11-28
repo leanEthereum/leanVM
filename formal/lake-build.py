@@ -651,6 +651,16 @@ def dev_config(pkg: Path) -> Path:
     return target
 
 
+def no_huge_pages() -> None:
+    """No transparent huge pages for this process and every process it starts (`PR_SET_THP_DISABLE`, inherited across
+    `fork` and kept across `exec`), on Linux: under memory pressure, a `lean` faulting a huge page in compacts memory
+    in the kernel first, synchronously."""
+    if sys.platform == "linux":
+        import ctypes
+
+        ctypes.CDLL(None, use_errno=True).prctl(41, 1, 0, 0, 0)
+
+
 def main() -> None:
     if len(sys.argv) > 2 and sys.argv[1] == "--wrap":
         wrap(sys.argv[2], sys.argv[3:])
@@ -672,6 +682,7 @@ def main() -> None:
     opts = parser.parse_args()
     if opts.dev and opts.seed:
         sys.exit("lake-build: --seed records the real build, not a --dev one")
+    no_huge_pages()
     total = meminfo("MemTotal")
     if limit := cgroup_file("memory.max"):
         text = limit.read_text(encoding="ascii").strip()
