@@ -55,7 +55,7 @@ an entry run of `R` by `preROk`, rows `0` to `|preR| - 1`); `P` rows by `preOk`;
 | `W` write events | 3 | cell, scope, `0` or `v + 1`: the word at the cell is value `v`'s | a load (kind 7), a join (16) |
 | `P` preconditions | 1 | cell | `preOk`: row `k` is `sig.pre[k]` |
 | `R` runs | 5 | base cell, stride, lower bound cell, upper bound cell, scope | `preROk` (entry), a heap hint (15), a join (16), a guarantee run (21) |
-| `F` facts | 4 | `a` cell, `b` cell, scope, `t`: `0` the exponent of `a` below `b`'s, `1` `a` has an exponent (`b` unused) | kind 11 |
+| `F` facts | 4 | `a` cell, `b` cell, scope, `t`: `0` the exponent of `a` below `b`'s, `1` `a` has an exponent (`b` unused), plus `2 * G` under a guard (below) | kind 11 |
 | `M` products | 4 | `C` id, `A` id, `B` id, `S` | `prodsOk` |
 | `E` environment rows | 3 | value, cell, scope | kinds 8, 9, 10, 13, 14 |
 | `B` bases index | 1 | `start * 256 + count` | (decoding) |
@@ -94,7 +94,7 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
 | 8 | `mul` | `E[r1] = (d, A * B, X)` (`M[r4]`, offsets added), `E[r2]`, `E[r3]` live, of values `a`, `b` (`c = pk3 d a b`) | a `mul d a b`; `E[r1]` the next `E` row |
 | 9 | `copy` | `E[r1] = (d, E[r2].cell, X)`, `E[r2]` live of value `s` (`c = pk2 d s`) | a `copy` or `assertEq` of `d` and `s`, either way |
 | 10 | `const` | `E[r1] = (J, c, X)`, `c < 2^32` | a `const J k`, `k = g^c` (`powOf`) |
-| 11 | `fact` | `F[r1] = (a, b, X, t)`, sides by `lv` (below), `t = 1` iff `lv = 4` | `lv` 0: `sig.term[r2]`; 1: residual `r2`, `lt`, on the path; 2: the path has arm `J` of `c`; 4: `a` a side of `sig.term[r2]` (`hv` 0, 1) or of residual `r2`'s `lt` on the path (`hv` 2, 3), first or second; `X = factSc` |
+| 11 | `fact` | `F[r1] = (a, b, X, t)`, sides by `lv` (below), `t % 2 = 1` iff `lv = 4`, `t / 2` the guard `Y` | `lv` 0: `sig.term[r2]`; 1: residual `r2`, `lt`, on the path; 2: the path has arm `J` of `c`; 4: `a` a side of `sig.term[r2]` (`hv` 0, 1) or of residual `r2`'s `lt` on the path (`hv` 2, 3), first or second; `X = factSc` |
 | 13 | `base` | `E[r1]`'s cell is its value's base, its scope `FULL` | `E[r1]` the next `E` row |
 | 14 | `div` | `E[r1] = (q, E[r2].cell / E[r3].cell, X)`, `E[r3]` a constant at most `E[r2]`'s offset (`c = pk3 q d b`) | a `mul d q b` or `mul d b q` |
 | 15 | `hint` | `R[r1] = (ptr cell + r3, 1, 0, J, X)`, ptr of value `c` as in kind 7 (`r2` its row) | a heap hint `(c, r3, J)`; `R[r1]` the next `R` row |
@@ -117,6 +117,11 @@ Fact sides (`lv` 0, 1): `F.a` is the constant `c` (`r3 = NONE`), `E[r3]`'s cell,
 `J`. Path facts (`lv` 2), `m = E[r3]`'s cell, `E[r3]` live of value `c`, arm `J`: `hv` 0
 `(g^(J-1), m)`, 1 `(m, g^(J+1))`; `m = b * g^t` a single base, `t ≤ J`: 2 `(g^(J-t-1), b)`, 3 `(b, g^(J-t+1))`.
 Exponent facts (`lv` 4): `F.a` as for `lv` 0, 1; `F.b` unused.
+
+Guards: kinds 3, 5, 6, 11, 26 and 31 carry a guard `Y`: `0`, or, at a conditional call on the value `v`, `v + 1`
+(`guardOk`, `guardOf`). A fact row of guard `G > 0` has `t = 2 * G` (an order) or `2 * G + 1` (an exponent) and means
+`σ v ≠ 0 →` the fact, justified on the path with `nonzero v`; its readers (`ltF`, `isF`, `hasExp`) accept it under the
+same guard only, which only the conditional call's own items carry.
 
 Coverage bounds (kind 6): lower `lv`: 0 `Q.lo = R.lo`; 1 both constant, `R.lo ≤ Q.lo`; 2 `Q.lo = R.lo + 1` and
 `F[r2] = (R.lo, R.hi)`. Upper `hv`: 0 `Q.hi = R.hi`; 1 both constant, `Q.hi ≤ R.hi`; 2 `F[r4] = (Q.hi, R.hi)`; 3
@@ -269,13 +274,14 @@ def inRun (c rb S lo hi : ℕ) : Bool :=
 /-- `c` is the cell `a` plus the offset `k`, without carry. -/
 def plus (a k c : ℕ) : Bool := Nat.beq (Nat.add a k) c && Nat.ble k (Nat.mod c 4294967296)
 
-/-- Fact row `f` is an order `t = 0`, live at `p`. -/
-def ltF (T : Tabs) (f p : ℕ) : Bool :=
-  Nat.blt f T.nF && Nat.beq (lane T.F (4 * f + 3)) 0 && live (lane T.F (4 * f + 2)) p
+/-- Fact row `f` is an order, live at `p`: `t = 0`, or, under the guard `G > 0`, `t = 2 * G`. -/
+def ltF (T : Tabs) (G f p : ℕ) : Bool :=
+  natSeq (lane T.F (4 * f + 3)) fun t =>
+    Nat.blt f T.nF && (Nat.beq t 0 || (Nat.blt 0 G && Nat.beq t (2 * G))) && live (lane T.F (4 * f + 2)) p
 
-/-- Fact row `f` is `(a, b)`, an order, live at `p`. -/
-def isF (T : Tabs) (f p a b : ℕ) : Bool :=
-  ltF T f p && Nat.beq (lane T.F (4 * f)) a && Nat.beq (lane T.F (4 * f + 1)) b
+/-- Fact row `f` is `(a, b)`, an order, live at `p`, under the guard `G` (`ltF`). -/
+def isF (T : Tabs) (G f p a b : ℕ) : Bool :=
+  ltF T G f p && Nat.beq (lane T.F (4 * f)) a && Nat.beq (lane T.F (4 * f + 1)) b
 
 /-- Environment row `r` is live at `p`, of value `v`. -/
 def isE (T : Tabs) (r p v : ℕ) : Bool :=
@@ -515,22 +521,23 @@ def pathFact (T : Tabs) (p r v j hv a b : ℕ) : Bool :=
 
 /-- Kinds 5 and 6: an item citing the run `R[r1]` (base `rb`, stride `rS`, bounds `rlo`, `rhi`). -/
 def runItem (T : Tabs) (x k p r2 c rb rS rlo rhi : ℕ) : Bool :=
+  natSeq (fld x 305 18446744073709551616) fun G =>
   natSeq (fld x 129 1048576) fun r3 => natSeq (fld x 149 1048576) fun r4 =>
   natSeq (fld x 169 18446744073709551616) fun J =>
   cond (Nat.beq k 5)
     (isM T r3 c rb J rS &&
       Nat.beq (Nat.mod c 4294967296) (Nat.add (Nat.mod rb 4294967296) (Nat.mul rS (Nat.mod J 4294967296))) &&
-      isF T r2 p J rhi &&
-      (Nat.beq rlo 0 || Nat.beq rlo J || (Nat.blt (Nat.mod J 4294967296) 4294967295 && isF T r4 p rlo (Nat.add J 1))))
+      isF T G r2 p J rhi &&
+      (Nat.beq rlo 0 || Nat.beq rlo J || (Nat.blt (Nat.mod J 4294967296) 4294967295 && isF T G r4 p rlo (Nat.add J 1))))
     (natSeq (fld x 233 18446744073709551616) fun qh => natSeq (fld x 297 16) fun lv => natSeq (fld x 301 16) fun hv =>
       Nat.beq k 6 && Nat.beq c rb && Nat.beq r3 rS &&
       cond (Nat.beq lv 0) (Nat.beq J rlo) (cond (Nat.beq lv 1) (Nat.blt J 4294967296 && Nat.ble rlo J)
         (Nat.beq lv 2 && Nat.blt (Nat.mod rlo 4294967296) 4294967295 && Nat.beq J (Nat.add rlo 1) &&
-          isF T r2 p rlo rhi)) &&
+          isF T G r2 p rlo rhi)) &&
       cond (Nat.beq hv 0) (Nat.beq qh rhi) (cond (Nat.beq hv 1) (Nat.blt rhi 4294967296 && Nat.ble qh rhi)
-        (cond (Nat.beq hv 2) (isF T r4 p qh rhi) (cond (Nat.beq hv 3) (Nat.ble 1 (Nat.mod qh 4294967296) && isF T r4 p (Nat.sub qh 1) rhi)
-        (cond (Nat.beq hv 4) (Nat.blt (Nat.mod rhi 4294967296) 4294967295 && isF T r4 p qh (Nat.add rhi 1))
-        (natSeq (lane T.F (4 * r4)) fun fa => Nat.beq hv 5 && ltF T r4 p && Nat.blt qh 4294967296 &&
+        (cond (Nat.beq hv 2) (isF T G r4 p qh rhi) (cond (Nat.beq hv 3) (Nat.ble 1 (Nat.mod qh 4294967296) && isF T G r4 p (Nat.sub qh 1) rhi)
+        (cond (Nat.beq hv 4) (Nat.blt (Nat.mod rhi 4294967296) 4294967295 && isF T G r4 p qh (Nat.add rhi 1))
+        (natSeq (lane T.F (4 * r4)) fun fa => Nat.beq hv 5 && ltF T G r4 p && Nat.blt qh 4294967296 &&
           Nat.blt fa 4294967296 && Nat.ble (Nat.sub qh 1) fa && Nat.beq (lane T.F (4 * r4 + 1)) rhi))))))
 
 /-- Lane `i` of the runs, `Q`'s (`q`) or `R`'s. -/
@@ -548,7 +555,7 @@ def witItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
    Nat.blt r1 (cond q T.nQ T.nR) && live (runLane T q (cond q (i + 5) (i + 4))) p &&
    cond (Nat.beq k 2) (Nat.blt rlo 4294967296 && Nat.blt rhi 4294967296 && inRun c rb rS rlo rhi)
    (cond (Nat.beq k 3)
-     (natSeq (lane T.F (4 * r2)) fun fa => ltF T r2 p && Nat.blt rlo 4294967296 && Nat.blt fa 4294967296 &&
+     (natSeq (lane T.F (4 * r2)) fun fa => ltF T (fld x 305 18446744073709551616) r2 p && Nat.blt rlo 4294967296 && Nat.blt fa 4294967296 &&
        Nat.beq (lane T.F (4 * r2 + 1)) rhi && inRun c rb rS rlo (Nat.add fa 1))
    (cond (Nat.beq k 4)
      (natSeq (fld x 305 18446744073709551616) fun Y =>
@@ -589,11 +596,13 @@ def dPf (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
           live (lane T.PF (3 * r4 + 2)) p))
 
 /-- The word of the cell `m` has an exponent: `m` a constant, or a side of the fact `F[r]` (its first, of an exponent
-fact), live at `p`. -/
-def hasExp (T : Tabs) (p r m : ℕ) : Bool :=
+fact), live at `p`, unguarded or under the guard `G`. -/
+def hasExp (T : Tabs) (G p r m : ℕ) : Bool :=
+  natSeq (lane T.F (4 * r + 3)) fun t =>
   Nat.blt m 4294967296 ||
     (Nat.blt r T.nF && live (lane T.F (4 * r + 2)) p &&
-      (Nat.beq (lane T.F (4 * r)) m || (Nat.beq (lane T.F (4 * r + 3)) 0 && Nat.beq (lane T.F (4 * r + 1)) m)))
+      (Nat.beq (Nat.div t 2) 0 || (Nat.blt 0 G && Nat.beq (Nat.div t 2) G)) &&
+      (Nat.beq (lane T.F (4 * r)) m || (Nat.beq (Nat.mod t 2) 0 && Nat.beq (lane T.F (4 * r + 1)) m)))
 
 set_option linter.unusedVariables false in
 /-- Kind 31: the cell `c` is `Q * J^S`, `Q` the base of `R[r1]` (live) shifted back by its stride `S`, its lower bound
@@ -602,12 +611,13 @@ bases, a lower offset, `hi`'s exponent by `F[r2]`, `J`'s by `F[r4]` unless `J = 
 def dPrep (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
   natSeq (lane T.R (5 * r1)) fun rb => natSeq (lane T.R (5 * r1 + 1)) fun S => natSeq (lane T.R (5 * r1 + 3)) fun hi =>
   natSeq (fld x 169 18446744073709551616) fun J => natSeq (fld x 301 16) fun hv =>
+  natSeq (fld x 305 18446744073709551616) fun G =>
     Nat.blt r1 T.nR && live (lane T.R (5 * r1 + 4)) p && Nat.beq (lane T.R (5 * r1 + 2)) (cond (Nat.beq hv 2) 1 0) &&
       Nat.ble S (Nat.mod rb 4294967296) && isM T r3 c (Nat.sub rb S) J S &&
       Nat.beq (Nat.mod c 4294967296) (Nat.add (Nat.sub (Nat.mod rb 4294967296) S) (Nat.mul S (Nat.mod J 4294967296))) &&
-      cond (Nat.beq hv 0) (Nat.blt (Nat.mod hi 4294967296) 4294967295 && isF T r2 p J (Nat.add hi 1))
+      cond (Nat.beq hv 0) (Nat.blt (Nat.mod hi 4294967296) 4294967295 && isF T G r2 p J (Nat.add hi 1))
         (Nat.beq (Nat.div J 4294967296) (Nat.div hi 4294967296) && Nat.ble (Nat.mod J 4294967296) (Nat.mod hi 4294967296) &&
-          hasExp T p r2 hi && (Nat.beq J hi || hasExp T p (fld x 149 1048576) J))
+          hasExp T G p r2 hi && (Nat.beq J hi || hasExp T G p (fld x 149 1048576) J))
 
 set_option linter.unusedVariables false in
 /-- Kind 30: the cell `c` is the word `Y - 1` of `W[r2]` (live) shifted by an offset below the count of `Q[r1]`
@@ -665,7 +675,8 @@ set_option linter.unusedVariables false in
 def dFact (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
   natSeq (lane T.F (4 * r1)) fun fa => natSeq (lane T.F (4 * r1 + 1)) fun fb =>
     natSeq (fld x 169 18446744073709551616) fun J => natSeq (fld x 297 16) fun lv =>
-     Nat.blt r1 T.nF && Nat.beq (lane T.F (4 * r1 + 2)) X && Nat.beq (lane T.F (4 * r1 + 3)) (cond (Nat.beq lv 4) 1 0) &&
+     Nat.blt r1 T.nF && Nat.beq (lane T.F (4 * r1 + 2)) X &&
+     Nat.beq (lane T.F (4 * r1 + 3)) (cond (Nat.beq lv 4) 1 0 + 2 * fld x 305 18446744073709551616) &&
      cond (Nat.beq lv 2) (pathFact T p r3 c J (fld x 301 16) fa fb)
        (sideR T p r3 c fa && (Nat.beq lv 4 || sideR T p (fld x 149 1048576) J fb))
 
@@ -1552,7 +1563,8 @@ def witAt (g : G) (fs : List Fr) (x cw : ℕ) (nx : Ex) : Option Ex :=
 /-- A fact (kind 11), the next `F` row. -/
 def factOne (g : G) (q : ℕ) (c : Local.Ctx) (fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
   cond (Nat.beq (fld x 89 1048576) cn.nF && Nat.beq (fld x 233 18446744073709551616) (factSc q c) &&
-      factJ g (pathOf fs) x)
+      factJ g (cond (Nat.beq (fld x 305 18446744073709551616) 0) (pathOf fs)
+        (.nonzero (Nat.sub (fld x 305 18446744073709551616) 1) :: pathOf fs)) x)
     (some (cn.setF (fld x 89 1048576 + 1), cu, .none)) none
 
 /-- An item expected to define a guarantee run's row (kind 21), the run `(c0, S, lo, hi)`. -/
@@ -1604,14 +1616,21 @@ def joinOne (pp : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
       none
   | none => none
 
+/-- **An item's guard** `Y` (kinds 3, 5, 6, 11, 26, 31, citing or defining fact rows): none, or the conditional call's
+at `q`, `gq` (its guarded fact rows hold where the call is entered). -/
+def guardOk (gq x : ℕ) : Bool :=
+  natSeq (Nat.mod x 32) fun k =>
+    !(Nat.beq k 3 || Nat.beq k 5 || Nat.beq k 6 || Nat.beq k 11 || Nat.beq k 26 || Nat.beq k 31) ||
+      Nat.beq (fld x 305 18446744073709551616) 0 || Nat.beq (fld x 305 18446744073709551616) gq
+
 /-- Kind 27 for the run of base cell `c0`, stride `S`, constant bounds `lo`, `hi`. -/
 def ptsIs (x c0 S lo hi : ℕ) : Bool :=
   Nat.beq (Nat.mod x 32) 27 && Nat.beq (fld x 25 18446744073709551616) c0 && Nat.beq (fld x 129 1048576) S &&
     Nat.blt lo 4294967296 && Nat.blt hi 4294967296
 
-/-- **One item at `q`**, by what is expected, else its kind: a fact (11), a base row (13), a join (16), or the
-statement's own (`si`). -/
-def one (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (ex : Ex) (x : ℕ) : Out :=
+/-- One item at `q` by what is expected (`one` but the guard). -/
+def oneEx (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (ex : Ex) (x : ℕ) :
+    Out :=
   match ex with
   | .none =>
     cond (Nat.beq (Nat.mod x 32) 11) (factOne g q c fs cn cu x)
@@ -1646,6 +1665,11 @@ def one (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) 
     (cond (ptsIs x c0 S lo hi) ((ptsPEx c0 S lo hi kk).map fun e => (cn, cu, e)) none)
   | .qdef c0 S lo hi kk => qdefOne q c cn cu x c0 S lo hi kk
 
+/-- **One item at `q`**, by what is expected, else its kind: a fact (11), a base row (13), a join (16), or the
+statement's own (`si`). -/
+def one (g : G) (q gq : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (ex : Ex) (x : ℕ) : Out :=
+  cond (guardOk gq x) (oneEx g q si c pp fs cn cu ex x) none
+
 /-- **A position's end**, the stream `I` left: nothing expected, the statement's obligations `fin`, the frames after
 it `fr`. -/
 def posEnd (fr : List Fr) (fin : ℕ → Cur → Bool) (I : List ℕ) (cn : Cn) (cu : Cur) (ex : Ex) : Option WS :=
@@ -1655,23 +1679,23 @@ def posEnd (fr : List Fr) (fin : ℕ → Cur → Bool) (I : List ℕ) (cn : Cn) 
 
 /-- **The items of position `q`** from the counters, lists and expectation given: then nothing expected, the
 statement's obligations `fin` (its items seen, its lists), the frames after it `fr`. -/
-def runGo (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs fr : List Fr) (fin : ℕ → Cur → Bool) :
+def runGo (g : G) (q gq : ℕ) (si : SI) (c : Local.Ctx) (pp fs fr : List Fr) (fin : ℕ → Cur → Bool) :
     List ℕ → Cn → Cur → Ex → Option WS :=
   fun I => List.rec (motive := fun _ => Cn → Cur → Ex → Option WS) (posEnd fr fin [])
     (fun x xs r cn cu ex => cond (Nat.beq (fld x 5 1048576) q)
-      (match one g q si c pp fs cn cu ex x with
+      (match one g q gq si c pp fs cn cu ex x with
       | some (cn', cu', ex') => r cn' cu' ex'
       | none => none)
       (posEnd fr fin (x :: xs) cn cu ex)) I
 
 /-- **A statement's walk** at `q`: the frames popped and advanced, its items (`si`, from the lists `cu`), its
 obligations `fin`, the frames after it `push`. -/
-def stepWith (g : G) (q : ℕ) (c : Local.Ctx) (si : SI) (cu : Cur) (fin : ℕ → Cur → Bool) (push : List Fr → List Fr)
+def stepWith (g : G) (q gq : ℕ) (c : Local.Ctx) (si : SI) (cu : Cur) (fin : ℕ → Cur → Bool) (push : List Fr → List Fr)
     (st : WS) : Option WS :=
   match st with
   | ⟨I, fr, nW, nR, nF, nE, nA, nPF, nQ⟩ => match popF c.t fr with
     | (pp, fs) => match advance c fs with
-      | some fs => runGo g q si c pp fs (push fs) fin I ⟨nW, nR, nF, nE, nA, nPF, nQ, 0, 0⟩ cu .none
+      | some fs => runGo g q gq si c pp fs (push fs) fin I ⟨nW, nR, nF, nE, nA, nPF, nQ, 0, 0⟩ cu .none
       | none => none
 
 
@@ -1687,27 +1711,33 @@ def retFin (G : HSig) : Bool :=
 def branchFr (q : ℕ) (x : V) (ite : Bool) (arms : List (List Stmt)) (c : Local.Ctx) : Fr :=
   ⟨q, vnum x, ite, arms, 0, 0, 1048575, c.a, c.e, [], false⟩
 
+/-- A conditional call's guard as an item's `Y` (kinds 3, 5, 6, 11, 26, 31): its number plus one, else `0`. -/
+def guardOf (cv : V) : ℕ :=
+  match vnum cv with
+  | some n => n + 1
+  | none => 0
+
 /-- **The walk's step** at `q`, by the statement: an atom's items and obligations; a branch's frame pushed; a call's
 or a conditional call's preconditions met, its guarantees defined, no pointer precondition or ghost; a return's own
 guarantees met, no other. Dispatches are not walked. -/
 def step (g : G) (st : WS) (q : ℕ) (s : Stmt) (c : Local.Ctx) : Option WS :=
   match s with
-  | .atom a => stepWith g q c (atomItems g q c a) Cur.e (fun k _ => atomFin a k) id st
-  | .ite x z n => stepWith g q c noItem Cur.e (fun _ _ => true) (branchFr q x true [z, n] c :: ·) st
-  | .match_ x arms => stepWith g q c noItem Cur.e (fun _ _ => true) (branchFr q x false arms c :: ·) st
+  | .atom a => stepWith g q 0 c (atomItems g q c a) Cur.e (fun k _ => atomFin a k) id st
+  | .ite x z n => stepWith g q 0 c noItem Cur.e (fun _ _ => true) (branchFr q x true [z, n] c :: ·) st
+  | .match_ x arms => stepWith g q 0 c noItem Cur.e (fun _ _ => true) (branchFr q x false arms c :: ·) st
   | .call f args rets => match g.sigOf f with
-    | G => stepWith g q c (callItem q c args rets G.retM)
+    | G => stepWith g q 0 c (callItem q c args rets G.retM)
         ⟨G.pre, G.preR, G.post, 0, G.postR, 0, G.retM, 0, G.preP, G.prePR, G.postP, 0, G.postPR, 0⟩
         (fun _ cu => cu.done && callFin G && (gargsOf g.ga f args).isEmpty) id st
   | .callIf cv f args => match g.sigOf f with
-    | G => stepWith g q c (callIfItem cv args)
+    | G => stepWith g q (guardOf cv) c (callIfItem cv args)
         ⟨G.pre, G.preR, [], 0, G.postR, 0, [], 0, G.preP, G.prePR, [], 0, G.postPR, 0⟩
         (fun _ cu => cu.done && callFin G && (gargsOf g.ga f args).isEmpty) id st
   | .ret vs => match g.lp with
-    | some (ip, ei) => stepWith g q c (loopRetItem g.m ip ei)
+    | some (ip, ei) => stepWith g q 0 c (loopRetItem g.m ip ei)
         ⟨g.own.post, g.own.postR, [], 0, [], 0, [], 0, g.own.postP, g.own.postPR, [], 0, [], 0⟩
         (fun _ cu => cu.done && retFin g.own) id st
-    | none => stepWith g q c (retItem g.m vs)
+    | none => stepWith g q 0 c (retItem g.m vs)
         ⟨g.own.post, g.own.postR, [], 0, [], 0, g.own.retM, 0, g.own.postP, g.own.postPR, [], 0, [], 0⟩
         (fun _ cu => cu.done && cu.mb.isEmpty && retFin g.own) id st
   | .dispatch .. => none
@@ -1720,7 +1750,7 @@ the arm ends `es`: the arm ends used, the frames left popped at `exit` with thei
 at (`p + sizeL ss`, `Local.foldL_spec`) and the state after. -/
 def walkFrom (g : G) (ss : List Stmt) (exit p : ℕ) (st : WS) (es : List ℕ) : Option (ℕ × WS) :=
   match Local.foldL (step g) ss (root exit) p st es with
-  | some (p', st', []) => (stepWith g exit (root exit) noItem Cur.e (fun _ _ => true) (fun _ => []) st').map (p', ·)
+  | some (p', st', []) => (stepWith g exit 0 (root exit) noItem Cur.e (fun _ _ => true) (fun _ => []) st').map (p', ·)
   | _ => none
 
 /-- **The walk of a body** `ss` ending at `exit`, from the state `st0`, the arm ends `ends`. -/
@@ -1938,37 +1968,37 @@ theorem posEnd_sim {fr : List Fr} {fin : ℕ → Cur → Bool} {I : List ℕ} {c
   cases hb : (ex.isNone && fin k cu) <;> rw [hb] at h <;> cases h
   exact ⟨rfl, rfl⟩
 
-theorem runGo_sim (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs fr : List Fr) (fin : ℕ → Cur → Bool)
+theorem runGo_sim (g : G) (q gq : ℕ) (si : SI) (c : Local.Ctx) (pp fs fr : List Fr) (fin : ℕ → Cur → Bool)
     (X : List ℕ) : ∀ (I : List ℕ) (cn : Cn) (cu : Cur) (ex : Ex) (w : WS),
-      runGo g q si c pp fs fr fin I cn cu ex = some w →
-        (∃ l, I = l ++ w.I) ∧ (w.I ≠ [] → runGo g q si c pp fs fr fin (I ++ X) cn cu ex = some { w with I := w.I ++ X })
+      runGo g q gq si c pp fs fr fin I cn cu ex = some w →
+        (∃ l, I = l ++ w.I) ∧ (w.I ≠ [] → runGo g q gq si c pp fs fr fin (I ++ X) cn cu ex = some { w with I := w.I ++ X })
   | [], cn, cu, ex, w, h => by
     obtain ⟨hw, -⟩ := posEnd_sim (I := []) h []
     exact ⟨⟨[], by rw [hw]; rfl⟩, fun hn => absurd hw hn⟩
   | x :: xs, cn, cu, ex, w, h => by
-    change cond (Nat.beq (fld x 5 1048576) q) (match one g q si c pp fs cn cu ex x with
-      | some (cn', cu', ex') => runGo g q si c pp fs fr fin xs cn' cu' ex'
+    change cond (Nat.beq (fld x 5 1048576) q) (match one g q gq si c pp fs cn cu ex x with
+      | some (cn', cu', ex') => runGo g q gq si c pp fs fr fin xs cn' cu' ex'
       | none => none) (posEnd fr fin (x :: xs) cn cu ex) = some w at h
     change (∃ l, x :: xs = l ++ w.I) ∧ (w.I ≠ [] → cond (Nat.beq (fld x 5 1048576) q)
-      (match one g q si c pp fs cn cu ex x with
-      | some (cn', cu', ex') => runGo g q si c pp fs fr fin (xs ++ X) cn' cu' ex'
+      (match one g q gq si c pp fs cn cu ex x with
+      | some (cn', cu', ex') => runGo g q gq si c pp fs fr fin (xs ++ X) cn' cu' ex'
       | none => none) (posEnd fr fin (x :: (xs ++ X)) cn cu ex) = some { w with I := w.I ++ X })
     cases hq : Nat.beq (fld x 5 1048576) q
     · rw [hq] at h
       obtain ⟨hw, h'⟩ := posEnd_sim h (x :: (xs ++ X))
       exact ⟨⟨[], by rw [hw]; rfl⟩, fun _ => by rw [Bool.cond_false, h', hw]; rfl⟩
     · rw [hq] at h
-      cases ho : one g q si c pp fs cn cu ex x with
+      cases ho : one g q gq si c pp fs cn cu ex x with
       | none => rw [ho] at h; cases h
       | some t =>
         obtain ⟨cn', cu', ex'⟩ := t
         rw [ho] at h
-        obtain ⟨⟨l, hl⟩, hs⟩ := runGo_sim g q si c pp fs fr fin X xs cn' cu' ex' w h
+        obtain ⟨⟨l, hl⟩, hs⟩ := runGo_sim g q gq si c pp fs fr fin X xs cn' cu' ex' w h
         exact ⟨⟨x :: l, by rw [hl, List.cons_append]⟩, fun hw => hs hw⟩
 
-theorem stepWith_sim (g : G) (q : ℕ) (c : Local.Ctx) (si : SI) (cu : Cur) (fin : ℕ → Cur → Bool)
-    (push : List Fr → List Fr) (X : List ℕ) {st st' : WS} (h : stepWith g q c si cu fin push st = some st') :
-    Sim X st st' (stepWith g q c si cu fin push { st with I := st.I ++ X }) := by
+theorem stepWith_sim (g : G) (q gq : ℕ) (c : Local.Ctx) (si : SI) (cu : Cur) (fin : ℕ → Cur → Bool)
+    (push : List Fr → List Fr) (X : List ℕ) {st st' : WS} (h : stepWith g q gq c si cu fin push st = some st') :
+    Sim X st st' (stepWith g q gq c si cu fin push { st with I := st.I ++ X }) := by
   obtain ⟨I, fr, nW, nR, nF, nE, nA⟩ := st
   unfold stepWith at h ⊢
   dsimp only at h ⊢
@@ -1980,7 +2010,7 @@ theorem stepWith_sim (g : G) (q : ℕ) (c : Local.Ctx) (si : SI) (cu : Cur) (fin
     | none => rw [ha] at h; cases h
     | some fs' =>
       rw [ha] at h
-      exact runGo_sim g q si c pp fs' (push fs') fin X I _ cu .none st' h
+      exact runGo_sim g q gq si c pp fs' (push fs') fin X I _ cu .none st' h
 
 theorem step_sim (g : G) (X : List ℕ) {st st' : WS} {q : ℕ} {s : Stmt} {c : Local.Ctx}
     (h : step g st q s c = some st') : Sim X st st' (step g { st with I := st.I ++ X } q s c) := by
@@ -1988,8 +2018,8 @@ theorem step_sim (g : G) (X : List ℕ) {st st' : WS} {q : ℕ} {s : Stmt} {c : 
   | dispatch => cases h
   | ret vs =>
     dsimp only [step] at h ⊢
-    split at h <;> exact stepWith_sim _ _ _ _ _ _ _ X h
-  | _ => exact stepWith_sim _ _ _ _ _ _ _ X h
+    split at h <;> exact stepWith_sim _ _ _ _ _ _ _ _ X h
+  | _ => exact stepWith_sim _ _ _ _ _ _ _ _ X h
 
 /-- The steps' simulation: the stream after a suffix of the stream before, more of it after a stream left. -/
 theorem simStep (g : G) (X : List ℕ) :
