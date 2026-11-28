@@ -12,7 +12,7 @@
 
   * `qkeccakSlotF`, `qkeccakSlotW`, `isOutputLaneF`, `isOutputLaneW`, `stackedBlocksF`, `stackedBlocksW`,
     `columnKappasF`, `columnKappasW` (given `TABLE_WIDTHS` in the static data, as `LayoutT5a.columnKappas`),
-    `pairF`, `pairW`
+    `pairF`, `pairW`, `termF`, `termW` (`Form::term`'s total contract already carries `Term.Post`)
 -/
 
 import Rv64mc.Table.LayoutLeafT
@@ -103,6 +103,18 @@ theorem pairW :
     PairW.specW env (liftProg fns) Idx.Verifier.Layout.Flushes.Pair Needs.Verifier.Layout.Flushes.Pair :=
   PairW.ofT (pairF env hnext hend)
 
+/-- `Form::term` (function 167) returns the one-term `Form` (`Spec.Layout.Term.Post`), total. -/
+theorem termF : Proof.Layout.TermT.specT env (liftProg fns) Idx.Verifier.Layout.Form.Term :=
+  Table.LayoutT.term env hnext hend
+
+/-- **Its windowed partial contract**, with only `env`'s facts (`Table/Layout.term` takes `alloc`'s and the panic's
+    partial contracts). -/
+theorem termW (ms : List Nat) (c : LeanVM.Parameters.E) (lo q : Word) (cap : Nat) :
+    HoldsW env (liftProg fns) Idx.Verifier.Layout.Form.Term Spec.Layout.Term.need
+      (fun regs m => Spec.Layout.Term.Pre env ms c lo q cap regs m ∧ Proof.Layout.TermT.TermWin env regs m)
+      (Spec.Layout.Term.Post env ms c lo) Spec.Layout.Term.Out :=
+  (termF env hnext hend ms c lo q cap).holds_abort_code
+
 end
 
 end Rv64mc.Table.LayoutP8P5b
@@ -146,3 +158,11 @@ end Rv64mc.Table.LayoutP8P5b
 /-- info: 'Rv64mc.Table.LayoutP8P5b.pairW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5b.pairW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5b.termF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5b.termF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5b.termW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5b.termW

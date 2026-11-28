@@ -217,7 +217,7 @@ Family totals are `class count/instructions`.
 | 157 | `verifier::layout::gpow` | 2 | A | Table/Layout `gpow` | clmul table (via E::pow) |
 | 162 | `verifier::layout::constant` | 14 | A | Table/Layout `constant` | none |
 | 163 | `<verifier::layout::Form>::add_scaled` | 177 | D | - | - |
-| 167 | `<verifier::layout::Form>::term` | 35 | A | Table/Layout `term` | env |
+| 167 | `<verifier::layout::Form>::term` | 35 | A | Table/Layout `term`; windowed Table/LayoutP8P5b `termW` (from the total contract `LayoutT.term`, restated as `termF`, whose post is already `Term.Post`; precondition `Term.Pre` and `TermT.TermWin`) | env |
 | 175 | `verifier::layout::tables` | 222 | D | - | - |
 | 177 | `<verifier::layout::Table>::count_columns` | 12 | A | Table/Layout `countColumns` | data: count_columns table |
 | 179 | `verifier::layout::col` | 34 | A | Table/Layout `col` | clmul table (via E::pow) |
