@@ -38,6 +38,12 @@ noncomputable def LCert.spots (D : LCert) (body : List Stmt) : Spots where
   jn b := xJn (D.ext b)
   al i b := if b = 0 then (D.cuts.getD i (0, xDl (D.ext 0))).2 else xDl (D.ext b)
 
+/-- The zero arm of the `ite` at `q`, by its record. -/
+noncomputable abbrev LCert.armZ (D : LCert) (q : ℕ) : ℕ := sArm0 (D.recAt q)
+
+/-- The nonzero arm of the `ite` at `q`: the block after the zero arm's subtree. -/
+noncomputable abbrev LCert.armN (D : LCert) (q : ℕ) : ℕ := (D.lay.blk (D.armZ q)).hi
+
 /-- `ss` is the rest of a block of context `c` from its position `q`. -/
 def RestAt (body : List Stmt) (c : Ctx) (q : ℕ) (ss : List Stmt) : Prop :=
   ∀ k (hk : k < ss.length), AtL (bodyCtx body) 0 body (q + sizeL (ss.take k)) ss[k] c
@@ -180,6 +186,115 @@ theorem ahead_walk {i b E : ℕ} {c : Ctx} (hb : b < D.lay.nb) (hbc : (D.lay.blk
     | _ => exact ahead_ctl (by simp) (straight_spec hP.spine (ctlOk_straight (by simp) hs.2.1))
 
 end Walk
+
+/-! ## An `ite` -/
+
+/-- **What an `ite`'s check at `q` says** (`LCert.ctlOk`), resuming at `lo`: its arms `armZ`,
+`armN`, their records against the statement's, their exits and joins. -/
+structure IteChk (D : LCert) (st : LCert.St) (q : ℕ) (z n : List Stmt) (lo : ℕ) : Prop where
+  res : lo = (D.lay.blk (D.armN q)).ce
+  zb : D.armZ q < D.lay.nb
+  nb : D.armN q < D.lay.nb
+  zpar : (D.lay.blk (D.armZ q)).par = st.b
+  npar : (D.lay.blk (D.armN q)).par = st.b
+  zbr : (D.lay.blk (D.armZ q)).br = q
+  nbr : (D.lay.blk (D.armN q)).br = q
+  zsa : (D.lay.blk (D.armZ q)).sa = q + 1
+  nsa : (D.lay.blk (D.armN q)).sa = (D.lay.blk (D.armZ q)).se
+  zcs : (D.lay.blk (D.armZ q)).cs = D.anchorAt q + 1
+  ncs : (D.lay.blk (D.armN q)).cs = (D.lay.blk (D.armZ q)).ce
+  zx : (sA (D.recAt q) = 0 ∧ (D.lay.blk (D.armN q)).ce = st.ce ∧ (D.lay.blk (D.armN q)).se = st.c.e ∧
+      xXt (D.ext (D.armZ q)) = done) ∨
+    (sA (D.recAt q) ≠ 0 ∧ sA (D.recAt q) = (D.lay.blk (D.armZ q)).ce ∧ xXt (D.ext (D.armZ q)) = sA (D.recAt q) - 1 ∧
+      D.goesTo (D.recAt q) (sA (D.recAt q) - 1) (D.armZ q) (D.lay.blk (D.armN q)).ce 2 = true)
+  nx : xXt (D.ext (D.armN q)) = (D.lay.blk (D.armN q)).ce ∨ xXt (D.ext (D.armN q)) = done
+  zjn : xJn (D.ext (D.armZ q)) = (D.lay.blk (D.armN q)).ce
+  njn : xJn (D.ext (D.armN q)) = (D.lay.blk (D.armN q)).ce
+  zemp : z = [] → (D.lay.blk (D.armZ q)).se = (D.lay.blk (D.armZ q)).sa ∧
+    D.exitAt (xXt (D.ext (D.armZ q))) (D.lay.blk (D.armZ q)).cs = true
+  zne : z ≠ [] → (D.lay.blk (D.armZ q)).sa < (D.lay.blk (D.armZ q)).se
+  nemp : n = [] → (D.lay.blk (D.armN q)).se = (D.lay.blk (D.armN q)).sa ∧
+    D.exitAt (xXt (D.ext (D.armN q))) (D.lay.blk (D.armN q)).cs = true
+  nne : n ≠ [] → (D.lay.blk (D.armN q)).sa < (D.lay.blk (D.armN q)).se
+  last : (D.lay.blk (D.armN q)).se = st.c.e → D.exitAt (xXt (D.ext st.b)) (D.lay.blk (D.armN q)).ce = true
+
+theorem cond_isEmpty {α : Type} {l : List α} {a b : Bool} (h : (bif l.isEmpty then a else b) = true) :
+    (l = [] → a = true) ∧ (l ≠ [] → b = true) := by
+  cases l with
+  | nil => exact ⟨fun _ ↦ h, (absurd rfl ·)⟩
+  | cons x xs => exact ⟨(nomatch ·), fun _ ↦ h⟩
+
+theorem ite_chk {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt}
+    (h : D.ctlOk st q (D.recAt q) (.ite v z n) = some lo) : IteChk D st q z n lo := by
+  simp only [LCert.ctlOk, seqN_eq] at h
+  obtain ⟨h, hlo⟩ := okThen_some h
+  simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq, Nat.blt_eq] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, -⟩, -⟩, h13⟩, h14⟩, h15⟩, h16⟩,
+    h17⟩, h18⟩, h19⟩ := h
+  obtain ⟨hz1, hz2⟩ := cond_isEmpty h17
+  obtain ⟨hn1, hn2⟩ := cond_isEmpty h18
+  refine ⟨hlo.symm, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, ?_, ?_, h15, h16,
+    fun e ↦ by have := hz1 e; simp only [Bool.and_eq_true, Nat.beq_eq] at this; exact this,
+    fun e ↦ by have := hz2 e; simp only [Nat.blt_eq] at this; exact this,
+    fun e ↦ by have := hn1 e; simp only [Bool.and_eq_true, Nat.beq_eq] at this; exact this,
+    fun e ↦ by have := hn2 e; simp only [Nat.blt_eq] at this; exact this, fun e ↦ ?_⟩
+  · by_cases h0 : sA (D.recAt q) = 0
+    · rw [Layout.beq_t h0, Bool.cond_true] at h13
+      simp only [Bool.and_eq_true, Nat.beq_eq] at h13
+      exact .inl ⟨h0, h13.1.1.2, h13.1.2, h13.2⟩
+    · rw [Layout.beq_f h0, Bool.cond_false] at h13
+      simp only [Bool.and_eq_true, Nat.beq_eq] at h13
+      exact .inr ⟨h0, h13.1.1, h13.1.2, h13.2⟩
+  · exact h14
+  · rwa [Layout.beq_t e, Bool.cond_true] at h19
+
+section Ite
+
+variable (hP : LocalPass D f cf C)
+include hP
+
+/-- **An `ite`'s arms' contexts**: its arms' blocks are the blocks of its arms' positions. -/
+theorem ite_ctx {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt} {c : Ctx}
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hI : IteChk D st q z n lo) :
+    (D.lay.blk (D.armZ q)).ctx = ⟨q + 1 + sizeL z, q, q + 1⟩ ∧
+      (D.lay.blk (D.armN q)).ctx = ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ := by
+  -- a nonempty arm's first position is walked in a block of the arm's context, the arm's by `sa_inj`
+  have arm : ∀ (b p : ℕ) (l : List Stmt) (cl : Ctx), b < D.lay.nb → (D.lay.blk b).sa = p →
+      (D.lay.blk b).sa < (D.lay.blk b).se → cl.a = p → sizeL l + p = cl.e → l ≠ [] →
+      (∀ s0 l', l = s0 :: l' → AtL (bodyCtx cf.body) 0 cf.body p s0 cl) → (D.lay.blk b).ctx = cl := by
+    intro b p l cl hb hsa hne ha he hl hpos
+    obtain ⟨s0, l', rfl⟩ := List.exists_cons_of_ne_nil hl
+    obtain ⟨st1, -, hg1, hc1, -⟩ := hP.walks _ _ _ (hpos s0 l' rfl)
+    have hctx := hg1.ctx.trans hc1
+    have hsz : 0 < sizeL (s0 :: l') := by simp only [sizeL]; have := size_pos s0; omega
+    have h1 := congrArg Ctx.a hctx
+    have h2 := congrArg Ctx.e hctx
+    simp only [Block.ctx] at h1 h2
+    rw [sa_inj hP.ctx hb hg1.blk (by omega) hne (by omega)]
+    exact hctx
+  constructor
+  · by_cases hz : z = []
+    · subst hz
+      obtain ⟨he, -⟩ := hI.zemp rfl
+      show Ctx.mk _ _ _ = _
+      rw [he, hI.zbr, hI.zsa]; simp [sizeL]
+    · exact arm _ (q + 1) z ⟨q + 1 + sizeL z, q, q + 1⟩ hI.zb hI.zsa (hI.zne hz) rfl (by simp only; omega) hz
+        fun s0 l' e ↦ atL_lift hat (.zero (by rw [e]; exact AtL.head _ _ s0 l'))
+  · have hz : (D.lay.blk (D.armZ q)).se = q + 1 + sizeL z := by
+      by_cases hz : z = []
+      · subst hz; rw [(hI.zemp rfl).1, hI.zsa]; simp [sizeL]
+      · have := arm _ (q + 1) z ⟨q + 1 + sizeL z, q, q + 1⟩ hI.zb hI.zsa (hI.zne hz) rfl (by simp only; omega) hz
+          fun s0 l' e ↦ atL_lift hat (.zero (by rw [e]; exact AtL.head _ _ s0 l'))
+        exact congrArg Ctx.e this
+    by_cases hn : n = []
+    · subst hn
+      obtain ⟨he, -⟩ := hI.nemp rfl
+      show Ctx.mk _ _ _ = _
+      rw [he, hI.nbr, hI.nsa, hz]; simp [sizeL]
+    · exact arm _ (q + 1 + sizeL z) n ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ hI.nb (hI.nsa.trans hz)
+        (hI.nne hn) rfl (by simp only; omega) hn fun s0 l' e ↦ atL_lift hat (.nonzero (by rw [e]; exact AtL.head _ _ s0 l'))
+
+end Ite
 
 end
 
