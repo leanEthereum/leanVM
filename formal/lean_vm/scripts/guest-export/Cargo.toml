@@ -53,6 +53,7 @@ default = ["signers-cache"]
 # aggregation's feature: the cached benchmark signers, for the guest-diff cases.
 signers-cache = []
 
+# No LTO, which would compile each binary's whole dependency graph again at its link (the test harness of
+# `guest_diff`'s too): the runs do not need it.
 [profile.release]
-lto = "thin"
 codegen-units = 1

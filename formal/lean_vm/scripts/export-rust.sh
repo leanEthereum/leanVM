@@ -76,7 +76,6 @@ verifier = { path = "$checkout/crates/verifier" }
 fiat_shamir = { package = "fiat_shamir_prover", path = "$checkout/crates/fiat_shamir_prover" }
 
 [profile.release]
-lto = "thin"
 codegen-units = 1
 EOF
 
