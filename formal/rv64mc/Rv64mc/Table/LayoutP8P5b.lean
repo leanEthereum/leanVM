@@ -10,7 +10,8 @@
 
   ## Main results
 
-  * `qkeccakSlotF`, `qkeccakSlotW`, `isOutputLaneF`, `isOutputLaneW`, `stackedBlocksF`, `stackedBlocksW`
+  * `qkeccakSlotF`, `qkeccakSlotW`, `isOutputLaneF`, `isOutputLaneW`, `stackedBlocksF`, `stackedBlocksW`,
+    `columnKappasF`, `columnKappasW` (given `TABLE_WIDTHS` in the static data, as `LayoutT5a.columnKappas`)
 -/
 
 import Rv64mc.Table.LayoutLeafT
@@ -18,6 +19,10 @@ import Rv64mc.Table.AllocT
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Core.HoldsOfHoldsTStop
 import Rv64mc.Proof.Layout.StackedBlocksW
+import Rv64mc.Proof.Layout.ColumnKappasW
+import Rv64mc.Table.AllocP8P1
+import Rv64mc.Table.LayoutT
+import Rv64mc.Table.CopyUseT
 import Rv64mc.Gen.Link.Verifier.Layout
 
 namespace Rv64mc.Table.LayoutP8P5b
@@ -68,6 +73,23 @@ theorem stackedBlocksW :
     StackedBlocksW.specW env (liftProg fns) Idx.Verifier.Layout.StackedBlocks Needs.Verifier.Layout.StackedBlocks :=
   StackedBlocksW.ofT (stackedBlocksF env hnext hend)
 
+/-- `column_kappas` (function 181) returns `Model.columnKappasRust` of the tables' opcodes, total. -/
+theorem columnKappasF (hd : DataRef.InData env [(Verifier.Layout.ColumnKappas.link.d_c48_a47cc263,
+      Verifier.Layout.ColumnKappas.d_c48_a47cc263_words)]) :
+    ColumnKappasW.SpecF env (liftProg fns) Idx.Verifier.Layout.ColumnKappas Needs.Verifier.Layout.ColumnKappas :=
+  ColumnKappasW.total env _ _ Verifier.Layout.ColumnKappas.link Verifier.Layout.ColumnKappas.tmpl_eq
+    Verifier.Layout.ColumnKappas.wf hd (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (Table.LayoutT.keccakShape env) (Table.RuntimeT.alloc env hnext hend)
+    ((Table.AllocT.tryAllocateIn env hnext hend).of_holds (Table.AllocP8P1.tryAllocateIn env hnext hend))
+    (Table.AllocT.reserveUsize env hnext hend) (Table.CopyUseT.memcpy env)
+    (Table.RuntimeT.handleError env) (Table.RuntimeT.panicNounwindFmt env) (Table.RuntimeT.panicBoundsCheck env)
+
+/-- **Its windowed partial contract.** -/
+theorem columnKappasW (hd : DataRef.InData env [(Verifier.Layout.ColumnKappas.link.d_c48_a47cc263,
+      Verifier.Layout.ColumnKappas.d_c48_a47cc263_words)]) :
+    ColumnKappasW.specW env (liftProg fns) Idx.Verifier.Layout.ColumnKappas Needs.Verifier.Layout.ColumnKappas :=
+  ColumnKappasW.ofT (columnKappasF env hnext hend hd)
+
 end
 
 end Rv64mc.Table.LayoutP8P5b
@@ -95,3 +117,11 @@ end Rv64mc.Table.LayoutP8P5b
 /-- info: 'Rv64mc.Table.LayoutP8P5b.stackedBlocksW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5b.stackedBlocksW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5b.columnKappasF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5b.columnKappasF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5b.columnKappasW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5b.columnKappasW

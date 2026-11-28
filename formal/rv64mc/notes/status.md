@@ -222,7 +222,7 @@ Family totals are `class count/instructions`.
 | 177 | `<verifier::layout::Table>::count_columns` | 12 | A | Table/Layout `countColumns` | data: count_columns table |
 | 179 | `verifier::layout::col` | 34 | A | Table/Layout `col` | clmul table (via E::pow) |
 | 180 | `verifier::layout::keccak_shape` | 7 | A | Table/Layout `keccakShape` | none |
-| 181 | `verifier::layout::column_kappas` | 159 | D | - | - |
+| 181 | `verifier::layout::column_kappas` | 159 | A | Table/LayoutP8P5b `columnKappasW` (windowed, from the functional total `columnKappasF`, `Proof/Layout/ColumnKappasW`: `ColumnKappasT`'s post with the length and the elements as `usize`s, `ColumnKappasVals.kapsOf` of the tables' opcodes, which is `Model.columnKappasRust` (`columnKappasRust_eq`); precondition the total one, the opcodes at word 72 of each table, tables and heights apart from `sret`; `try_allocate_in` by its total and partial contracts together, for the zeroed block) | env, `TABLE_WIDTHS` (`EnvFacts.hck`) |
 | 182 | `verifier::layout::stack` | 126 | D | - | - |
 | 184 | `verifier::layout::qkeccak_slot` | 12 | A | Table/Layout `qkeccakSlot`; windowed Table/LayoutP8P5b `qkeccakSlotW` (from the total contract `LayoutLeafT.qkeccakSlot`, whose post is already the partial one, restated as `qkeccakSlotF`) | none |
 | 185 | `verifier::layout::is_output_lane` | 3 | A | Table/Layout `isOutputLane`; windowed Table/LayoutP8P5b `isOutputLaneW` (from the total contract `LayoutLeafT.isOutputLane`, whose post is already the partial one, restated as `isOutputLaneF`) | none |
