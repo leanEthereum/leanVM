@@ -271,7 +271,7 @@ theorem callHolds_of (hF : FrameHolds L j fp σ es vs kfps hdr) (hK : KidsRun L 
     {i x t : ℕ} {c : Call} {e : Ev} (he : e ∈ es) (hc : e.call? = some c)
     (hf : c.f ≠ (coreOf j).name) (htk : c.rets ≠ [] → c.taken = true) (hu : ∀ v ∈ c.args ++ c.rets, v ∈ e.uses)
     (hs : siteOkS X c.args c.rets (cQ x) (X.entry + cR x) t = true)
-    (hin : inFr X (cQ x :: cellsV X (c.args ++ c.rets)) = true)
+    (hin : ∀ d ∈ cQ x :: cellsV X (c.args ++ c.rets), 2 ≤ d ∧ d < X.fs)
     (hfr : frameOk X i (cellsV X (c.args ++ c.rets)) = true)
     (hself : cKind x ≠ ctlDispatch → ∃ na nr, calleeOk X c.f na nr (cTgt x) = true) :
     CallHolds L fp X.D i x := by
@@ -287,7 +287,7 @@ theorem callHolds_of (hF : FrameHolds L j fp σ es vs kfps hdr) (hK : KidsRun L 
   simp only [Bool.and_eq_true, Nat.beq_eq] at hs
   obtain ⟨⟨hsq, hsr⟩, -⟩ := hs
   have hsite : siteOf j c = some s := by rw [← hss]; unfold siteS siteOf; rw [hp.P]
-  have hfr' := inFr_mem hin
+  have hfr' := hin
   have hq := (hF.site i' c kfp s hi' hk hsite).1 (hsq ▸ (hfr' _ List.mem_cons_self).1)
     (by rw [hsq, ← hp.fs]; exact (hfr' _ List.mem_cons_self).2)
   have hnl : ¬ ((coreOf j).loop = true ∧ i' + 1 = (calls es).length) := fun ⟨hlp, he'⟩ ↦
@@ -327,6 +327,91 @@ theorem callHolds_of (hF : FrameHolds L j fp σ es vs kfps hdr) (hK : KidsRun L 
   · obtain ⟨na, nr, hco⟩ := hself hkd
     rw [← gpow_add]
     exact kself o2 (self_of hp ht hco h0 h256 hs1 hs2)
+
+/-- **A call in scope holds.** -/
+theorem force_call (hW : Walked X (coreOf j).body) (hok : X.D.L.ok = true)
+    (hF : FrameHolds L j fp σ es vs kfps hdr) (hK : KidsRun L σ es kfps ck)
+    (hw : walk σ (coreOf j).body = .ret es vs) (hl : lastOkS (coreOf j).body = true)
+    (hp : Pins X j) (hpin : pinOk X = true) (ht : tabsOk X = true) (hv : vcOk X.vc (certOf j).locs = true)
+    {B : ℕ} (hB : Taken X.D.L σ (coreOf j).body B) (i : ℕ) (h : callIn X.D B i ≠ 0) :
+    CallHolds L fp X.D i (callIn X.D B i) := by
+  unfold callIn at h ⊢
+  rw [natSeq_eq, natSeq_eq] at h ⊢
+  generalize hx : gv Local.ctlW X.D.T.ctls i = x at h ⊢
+  cases hc : (Nat.ble ctlCall (cKind x) && Nat.ble (cKind x) ctlCallIf && anc X.D (cBlk x) B)
+  · rw [hc, Bool.cond_false] at h; exact absurd rfl h
+  rw [hc, Bool.cond_true] at h
+  rw [Bool.cond_true]
+  simp only [Bool.and_eq_true, Nat.ble_eq] at hc
+  obtain ⟨⟨k3, k5⟩, ha⟩ := hc
+  obtain ⟨q, s, c, st, hq, -, hcB, hci, hna, st', hs⟩ := hW.ctl i (hx ▸ h)
+  obtain ⟨-, hsk⟩ := ctlStep_spec hs
+  subst hci
+  have hrun : cBlk x = st.B → RunsL σ 0 (coreOf j).body q := fun hb ↦ by
+    rw [hb] at ha
+    have hq' := hq
+    rw [← hcB] at hq'
+    exact Taken.runs hW (fine_of_lastOkS hl) hw (Taken.anc hW hok ha hB) hq'
+  have hns : walk σ (coreOf j).body ≠ .stuck := by rw [hw]; exact Out.noConfusion
+  have hname : ∀ {g : String}, (g == X.name) = false → g ≠ (coreOf j).name := fun hg e ↦ by
+    rw [hp.name, ← e, beq_self_eq_true] at hg; cases hg
+  cases s with
+  | atom a => exact absurd rfl (hna a)
+  | ite c0 z m =>
+    obtain ⟨x', r, c1, hex, -⟩ := ite_spec hsk
+    obtain ⟨-, hr, -, hk, -⟩ := exitAt_spec hex
+    rw [hr, hx] at hk; rw [hk] at k3; exact absurd k3 (by decide)
+  | match_ v arms =>
+    obtain ⟨-, -, -, -, ct, chn, -, h' | ⟨-, x', r, c0, hex, -⟩⟩ := match_spec hsk
+    · have hk := h'.2.1; rw [hx] at hk; rw [hk] at k5; exact absurd k5 (by decide)
+    · obtain ⟨-, hr, -, hk, -⟩ := exitAt_spec hex
+      rw [hr, hx] at hk; rw [hk] at k3; exact absurd k3 (by decide)
+  | ret rs =>
+    obtain ⟨x', r, c0, hex, -⟩ := ret_spec hsk
+    obtain ⟨-, hr, -, hk, -⟩ := exitAt_spec hex
+    rw [hr, hx] at hk; rw [hk] at k5; exact absurd k5 (by decide)
+  | call f args rets =>
+    obtain ⟨x', r, c', hex, -, -, -, -, -, hco, hfn, hsite, hin, hfr, -⟩ := call_spec hsk
+    obtain ⟨-, hr, -, -, -, hb, -⟩ := exitAt_spec hex
+    rw [hx] at hr; subst hr
+    have he : Ev.call f args rets ∈ es := ev_in hq (hrun hb) hw fun _ ↦ List.mem_singleton_self _
+    exact callHolds_of (c := ⟨f, args, rets, true⟩) hF hK hw hl hp hpin ht hv he rfl (hname hfn) (fun _ ↦ rfl)
+      (fun _ hv ↦ hv) hsite (inFr_mem hin) hfr fun _ ↦ ⟨_, _, hco⟩
+  | dispatch v fs args rets =>
+    obtain ⟨x', r, c', hex, -, -, -, -, -, -, -, -, -, -, -, -, hfs, hsite, hin, hfr, -⟩ := dispatch_spec hsk
+    obtain ⟨-, hr, -, hkd, -, hb, -⟩ := exitAt_spec hex
+    rw [hx] at hr; subst hr
+    have hnot := ok_L hq (hrun hb) hns
+    rw [walk1] at hnot
+    obtain ⟨g, hg, hpk⟩ := pick_some fs 0 hnot
+    have he : Ev.call g args rets ∈ es := ev_in hq (hrun hb) hw fun _ ↦ by
+      rw [walk1, hpk]; exact List.mem_singleton_self _
+    have hgn : (g == X.name) = false := by
+      have := List.all_eq_true.1 hfs g hg
+      simpa using this
+    refine callHolds_of (c := ⟨g, args, rets, true⟩) hF hK hw hl hp hpin ht hv he rfl (hname hgn) (fun _ ↦ rfl)
+      (fun _ hv ↦ hv) hsite (fun d hd ↦ inFr_mem hin d ?_) hfr fun hk ↦ absurd hkd hk
+    rcases List.mem_cons.1 hd with rfl | hd
+    · exact List.mem_cons_of_mem _ List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hd))
+  | callIf cv f args =>
+    by_cases hk : cKind (gv Local.ctlW X.D.T.ctls st.ci) = ctlTail
+    · rw [hx] at hk; rw [hk] at k5; exact absurd k5 (by decide)
+    obtain ⟨x', r, c1, c2, hex, -, -, -, -, -, -, -, -, -, -, -, hco, hfn, hsite, hin, hfr, -⟩ := callIf_spec hsk hk
+    obtain ⟨-, hr, -, -, -, hb, -⟩ := exitAt_spec hex
+    rw [hx] at hr; subst hr
+    have hin' : ∀ d ∈ cQ r :: cellsV X (args ++ []), 2 ≤ d ∧ d < X.fs := by
+      rw [List.append_nil]; exact inFr_mem hin
+    have hfr' : frameOk X st.ci (cellsV X (args ++ [])) = true := by rw [List.append_nil]; exact hfr
+    by_cases h0 : σ cv = 0
+    · have he : Ev.skip f args ∈ es := ev_in hq (hrun hb) hw fun _ ↦ by
+        simp only [walk1, h0, ↓reduceIte]; exact List.mem_cons_of_mem _ (List.mem_singleton_self _)
+      exact callHolds_of (c := ⟨f, args, [], false⟩) hF hK hw hl hp hpin ht hv he rfl (hname hfn)
+        (fun h ↦ absurd rfl h) (fun _ hv ↦ by simpa [Ev.uses] using hv) hsite hin' hfr' fun _ ↦ ⟨_, _, hco⟩
+    · have he : Ev.call f args [] ∈ es := ev_in hq (hrun hb) hw fun _ ↦ by
+        simp only [walk1, h0, ↓reduceIte]; exact List.mem_cons_of_mem _ (List.mem_singleton_self _)
+      exact callHolds_of (c := ⟨f, args, [], true⟩) hF hK hw hl hp hpin ht hv he rfl (hname hfn)
+        (fun _ ↦ rfl) (fun _ hv ↦ hv) hsite hin' hfr' fun _ ↦ ⟨_, _, hco⟩
 
 end Call
 
