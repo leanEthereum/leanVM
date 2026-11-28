@@ -39,10 +39,10 @@ noncomputable def LCert.spots (D : LCert) (body : List Stmt) : Spots where
   al i b := if b = 0 then (D.cuts.getD i (0, xDl (D.ext 0))).2 else xDl (D.ext b)
 
 /-- The zero arm of the `ite` at `q`, by its record. -/
-noncomputable abbrev LCert.armZ (D : LCert) (q : ℕ) : ℕ := sArm0 (D.recAt q)
+noncomputable def LCert.armZ (D : LCert) (q : ℕ) : ℕ := sArm0 (D.recAt q)
 
 /-- The nonzero arm of the `ite` at `q`: the block after the zero arm's subtree. -/
-noncomputable abbrev LCert.armN (D : LCert) (q : ℕ) : ℕ := (D.lay.blk (D.armZ q)).hi
+noncomputable def LCert.armN (D : LCert) (q : ℕ) : ℕ := (D.lay.blk (D.armZ q)).hi
 
 /-- `ss` is the rest of a block of context `c` from its position `q`. -/
 def RestAt (body : List Stmt) (c : Ctx) (q : ℕ) (ss : List Stmt) : Prop :=
@@ -246,7 +246,9 @@ theorem ite_chk {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt}
       simp only [Bool.and_eq_true, Nat.beq_eq] at h13
       exact .inr ⟨h0, h13.1.1, h13.1.2, h13.2⟩
   · exact h14
-  · rwa [Layout.beq_t e, Bool.cond_true] at h19
+  · have h19' : (bif Nat.beq (D.lay.blk (D.armN q)).se st.c.e then
+        D.exitAt (xXt (D.ext st.b)) (D.lay.blk (D.armN q)).ce else true) = true := h19
+    rwa [Layout.beq_t e, Bool.cond_true] at h19'
 
 section Ite
 
@@ -293,6 +295,97 @@ theorem ite_ctx {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt} {c : Ctx}
       rw [he, hI.nbr, hI.nsa, hz]; simp [sizeL]
     · exact arm _ (q + 1 + sizeL z) n ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ hI.nb (hI.nsa.trans hz)
         (hI.nne hn) rfl (by simp only; omega) hn fun s0 l' e ↦ atL_lift hat (.nonzero (by rw [e]; exact AtL.head _ _ s0 l'))
+
+/-- A block's range is inside the code's. -/
+theorem blk_le_n {b : ℕ} (hb : b < D.lay.nb) : (D.lay.blk b).cs ≤ (D.lay.blk b).ce ∧ (D.lay.blk b).ce ≤ D.lay.n := by
+  have hY := hP.lay
+  have h := Layout.anc_range hY b 0 (Layout.nb_pos hY) (Layout.anc_root hY hb) hb
+  rw [(Layout.root hY).2.2.2] at h
+  rcases Nat.eq_zero_or_pos b with rfl | h0
+  · rw [(Layout.root hY).2.2.1]; exact ⟨Nat.zero_le _, h.2⟩
+  · exact ⟨(Layout.blk_par hY hb h0).2.2.2.2.1, h.2⟩
+
+/-- A block other than the body's starts after position `0`, or is the body's. -/
+theorem blk_ne_zero {b : ℕ} (h : 0 < (D.lay.blk b).sa) : b ≠ 0 := by
+  rintro rfl
+  have := congrArg Ctx.a hP.root.2
+  simp only [Block.ctx] at this
+  omega
+
+/-- **The zero arm's exit**: its exit jump over the nonzero arm to the join, the arm not returning. -/
+theorem ite_exitZ {st : LCert.St} {q lo i o : ℕ} {z n : List Stmt} (hI : IteChk D st q z n lo)
+    (hnd : D.lay.n < done) (ho : o ≤ D.lay.n) (hx : D.exitAt (xXt (D.ext (D.armZ q))) o = true) :
+    Exit D (D.spots cf.body) i (D.armZ q) o := by
+  have hz0 : D.armZ q ≠ 0 := blk_ne_zero hP (by rw [hI.zsa]; omega)
+  have hn0 : D.armN q ≠ 0 := Nat.pos_iff_ne_zero.mp (lt_of_le_of_lt (Nat.zero_le _) (Layout.self_lt_hi hP.lay hI.zb))
+  unfold Exit
+  simp only [hz0, ↓reduceIte]
+  simp only [LCert.exitAt, Bool.or_eq_true, Nat.beq_eq] at hx
+  have hs := hx.resolve_left (by omega)
+  rcases hI.zx with ⟨-, -, -, he⟩ | ⟨h0, hsz, he, hg⟩
+  · rw [he] at hs
+    have := straight_le hP hs ho
+    unfold done at hnd this; omega
+  · rw [he] at hs
+    obtain ⟨h1, h2⟩ := straight_spec hP.spine hs
+    have hN := blk_le_n hP hI.nb
+    refine .inr ⟨_, _, 2, h1, h2, by simp only [LCert.spots]; rw [hI.zjn]; exact hg, ?_⟩
+    simp only [LCert.spots]
+    rw [hI.zjn]
+    have hncs := hI.ncs
+    refine ⟨by have := hN.1; omega, fun y r h3 h4 hr ↦ ?_⟩
+    have hin : D.lay.InRange (D.armN q) y := ⟨by omega, h4⟩
+    have hs' := Layout.run_sub hP.lay hr hin hI.nb
+    refine ⟨fun a ↦ ?_, fun a ↦ ?_⟩
+    · have := a.1; omega
+    · have := a.2; omega
+
+/-- **The nonzero arm's exit**: straight on to the join, the arm not returning. -/
+theorem ite_exitN {st : LCert.St} {q lo i o : ℕ} {z n : List Stmt} (hI : IteChk D st q z n lo)
+    (hnd : D.lay.n < done) (ho : o ≤ D.lay.n) (hx : D.exitAt (xXt (D.ext (D.armN q))) o = true) :
+    Exit D (D.spots cf.body) i (D.armN q) o := by
+  have hn0 : D.armN q ≠ 0 := Nat.pos_iff_ne_zero.mp (lt_of_le_of_lt (Nat.zero_le _) (Layout.self_lt_hi hP.lay hI.zb))
+  unfold Exit
+  simp only [hn0, ↓reduceIte]
+  simp only [LCert.exitAt, Bool.or_eq_true, Nat.beq_eq] at hx
+  have hs := hx.resolve_left (by omega)
+  rcases hI.nx with he | he
+  · rw [he] at hs
+    obtain ⟨h1, h2⟩ := straight_spec hP.spine hs
+    exact .inl ⟨by simp only [LCert.spots]; rw [hI.njn]; exact h1, by simp only [LCert.spots]; rw [hI.njn]; exact h2⟩
+  · rw [he] at hs
+    have := straight_le hP hs ho
+    unfold done at hnd this; omega
+
+/-- **The run ahead in an arm**, from its block's start: the arm `l` at position `p` of context
+`cl`, walked in block `b` (its first position entered at the block's start, `hfirst`), whose exit
+`hex` gives, an empty arm's exit from its start (`hempty`). -/
+theorem arm_ahead {i b p : ℕ} {l : List Stmt} {cl : Ctx} (hb : b < D.lay.nb) (hbc : (D.lay.blk b).ctx = cl)
+    (hce : cl.e = p + sizeL l)
+    (hpos : ∀ k (hk : k < l.length), AtL (bodyCtx cf.body) 0 cf.body (p + sizeL (l.take k)) l[k] cl)
+    (hfirst : l ≠ [] → rFr (D.recAt p) = (D.lay.blk b).cs)
+    (hex : ∀ o, o ≤ D.lay.n → D.exitAt (xXt (D.ext b)) o = true → Exit D (D.spots cf.body) i b o)
+    (hempty : l = [] → D.exitAt (xXt (D.ext b)) (D.lay.blk b).cs = true)
+    (hmatch : ∀ q v arms (st : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q (.match_ v arms) cl → D.Good st →
+      st.c = cl → D.straight st.lo (D.anchorAt q) = true) :
+    Ahead D (D.spots cf.body) i b p l (D.lay.blk b).cs := by
+  have hcs := (blk_le_n hP hb)
+  cases l with
+  | nil => exact hex _ (by omega) (hempty rfl)
+  | cons s0 l' =>
+    have hR : RestAt cf.body cl p (s0 :: l') := hpos
+    obtain ⟨st, lo, hg, hc, hX, -, hs, hn⟩ := hP.walks _ _ _ hR.head
+    rw [hfirst (List.cons_ne_nil _ _)] at hX
+    obtain ⟨h1, h2, h3⟩ := crossed_spec hP hX
+    refine ahead_mono h1 h2 (ahead_walk hP hb hbc (E := cl.e) (fun q a st' hat hq hg' hc' hs' hn' hl' ↦ ?_) hmatch
+      l' s0 p st lo hR (by rw [hce]) hg hc hs hn (h3 (by omega)))
+    have hsb : st'.b = b := by
+      obtain ⟨hq1, hq2⟩ := at_in hat
+      exact blk_unique hP hg'.blk hb (hg'.ctx.trans hc') hbc hq1 hq2
+    have hlast := hs'.2.2.1
+    unfold LCert.lastOk at hlast
+    rw [hc', ← hq, Layout.beq_t (rfl : q + 1 = q + 1), Bool.cond_true, hsb] at hlast
+    exact hex _ hl' hlast
 
 end Ite
 
