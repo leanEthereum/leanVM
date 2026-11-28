@@ -191,11 +191,12 @@ where
     let go (b cs ce e r : ℕ) : Bool :=
       let y := Nat.mod x (Nat.pow 2 codeW)
       laneIs y ins && Nat.beq (laneBid y) b && Nat.beq (laneCs y) cs && Nat.beq (laneCe y) ce &&
-        rest (o + 1) (Nat.shiftRight x codeW) (k - 1) ls b cs ce e r
+        seqN (o + 1) fun o ↦ seqN (k - 1) fun k ↦ rest o (Nat.shiftRight x codeW) k ls b cs ce e r
     Bool.rec (go b cs ce e r)
       (let R := D.lay.run (r + 1)
        let B := D.lay.blk R.b
-       Nat.beq R.x o && go R.b B.cs B.ce (D.lay.rEnd (r + 1)) (r + 1)) (Nat.beq o e)
+       Nat.beq R.x o && seqN R.b fun b ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦
+         seqN (D.lay.rEnd (r + 1)) fun e ↦ go b cs ce e (r + 1)) (Nat.beq o e)
 
 /-- **The code's lanes**: offset `o`'s is the instruction at `o`, and its run's block and range. -/
 noncomputable def codeOk (f : CompiledFunction) : Bool :=
@@ -203,7 +204,8 @@ noncomputable def codeOk (f : CompiledFunction) : Bool :=
   let B := D.lay.blk R.b
   Nat.beq f.code.length D.lay.n &&
     List.rec (motive := fun _ ↦ Bool) false
-      (fun x ls _ ↦ D.codeFrom f.code 0 x codeC ls R.b B.cs B.ce (D.lay.rEnd 0) 0) (D.code.leaves)
+      (fun x ls _ ↦ seqN R.b fun b ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦ seqN (D.lay.rEnd 0) fun e ↦
+        D.codeFrom f.code 0 x codeC ls b cs ce e 0) (D.code.leaves)
 
 /-- The cells from value `v`, against the current leaf `x` (`k` lanes left), the leaves after it;
 past the list, every lane `0`. -/
@@ -215,7 +217,8 @@ noncomputable def cellsFrom (cs : List ℕ) : ℕ → ℕ → List ℕ → Bool 
         (List.rec (motive := fun _ ↦ Bool) false
           (fun x' ls' _ ↦ Nat.beq (Nat.mod x' (Nat.pow 2 cellW)) c &&
             rest (Nat.shiftRight x' cellW) (cellC - 1) ls') ls)
-        (Nat.beq (Nat.mod x (Nat.pow 2 cellW)) c && rest (Nat.shiftRight x cellW) (k - 1) ls) (Nat.blt 0 k))
+        (Nat.beq (Nat.mod x (Nat.pow 2 cellW)) c && seqN (k - 1) fun k ↦ rest (Nat.shiftRight x cellW) k ls)
+        (Nat.blt 0 k))
     cs
 
 /-- **The cells**: value `v`'s is `Cert.locs`'. -/
@@ -246,7 +249,7 @@ noncomputable def enter (st : St) (b : ℕ) (c : Ctx) : Option St :=
         else
           let B := D.lay.blk b
           bif Nat.blt b D.lay.nb && Nat.beq B.se e && Nat.beq B.br t && Nat.beq B.sa a then
-            some ⟨b, B.cs, B.ce, ⟨e, t, a⟩, ax, ak, ar⟩
+            seqN b fun b ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦ some ⟨b, cs, ce, ⟨e, t, a⟩, ax, ak, ar⟩
           else none) c) c0) st
 
 /-- The next statement record and the state after it. -/
@@ -399,11 +402,12 @@ noncomputable def step (F : Exec.Facts) (st : St) (_q : ℕ) (s : Stmt) (c : Ctx
 
 /-- **The local check of a function's body.** -/
 noncomputable def bodyOk (F : Exec.Facts) (cf : Fn) : Bool :=
-  let c : Ctx := ⟨sizeL cf.body, 0, 0⟩
   let B := D.lay.blk 0
+  seqN (sizeL cf.body) fun n ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦
+  let c : Ctx := ⟨n, 0, 0⟩
   Option.rec (motive := fun _ ↦ Bool) false
-    (fun r ↦ Nat.beq r.1 (sizeL cf.body) && List.rec (motive := fun _ ↦ Bool) true (fun _ _ _ ↦ false) r.2.2)
-    (foldL (D.step F) cf.body c 0 ⟨0, B.cs, B.ce, c, 0, 0, D.stmtS⟩ D.ends)
+    (fun r ↦ Nat.beq r.1 n && List.rec (motive := fun _ ↦ Bool) true (fun _ _ _ ↦ false) r.2.2)
+    (foldL (D.step F) cf.body c 0 ⟨0, cs, ce, c, 0, 0, D.stmtS⟩ D.ends)
 
 /-! ## Ranges
 
