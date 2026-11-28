@@ -44,7 +44,7 @@ Family totals are `class count/instructions`.
 | 16 | `core::panicking::panic_bounds_check` | 2 | A | Table/Runtime `panicBoundsCheck` | none |
 | 17 | `core::panicking::panic_nounwind_fmt` | 2 | A | Table/Runtime `panicNounwindFmt` | none |
 | 37 | `<alloc::raw_vec::RawVecInner>::try_allocate_in @verifier` | 56 | A | Table/AllocP8P1 `tryAllocateIn` (over MemsetSpecO) | env |
-| 38 | `<alloc::vec::Vec<verifier::field::E>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveE` (its partial contract does not say the grown block is 8-aligned, which `next_scalars` 44 needs for the elements' words: a corrected contract is owed, review W8 P2g) | env |
+| 38 | `<alloc::vec::Vec<verifier::field::E>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveE`; Table/AllocP8P2h `reserveEA` (the corrected `ReserveSpecA`, Spec/Runtime/VecReserveAligned: the grown block 8-aligned, which `next_scalars` 44 needs for the elements' words; `Proof/Runtime/ReserveA/`) | env |
 | 39 | `<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<...` | 11 | A | Table/Runtime `doReserve`; with memcpy: Table/RuntimeP8P1 `doReserve` | env |
 | 40 | `<alloc::raw_vec::RawVecInner>::grow_amortized @verifier` | 41 | A | Table/Runtime `growAmortized`; with memcpy: Table/RuntimeP8P1 `growAmortized` | env |
 | 41 | `<alloc::raw_vec::RawVecInner>::finish_grow @verifier` | 66 | A | Table/Runtime `finishGrow`; with memcpy: Table/RuntimeP8P1 `finishGrow` | env |
