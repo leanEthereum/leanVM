@@ -266,46 +266,6 @@ def HintTableStmt : Prop :=
             some (l.code[i].hints.map fun lh =>
               execHint (resolveHint W.layout (W.layout.frame.getD tf.core.name 0) lh))
 
-mutual
-/-- The call sites of a placed block. -/
-def callSites : List PStmt → List CallSite
-  | [] => []
-  | .call _ c :: ss => c :: callSites ss
-  | .ite _ _ _ _ zero _ _ _ nonzero :: ss => callSites zero ++ callSites nonzero ++ callSites ss
-  | .chain _ _ _ _ _ _ _ stages :: ss => callSitesStages stages ++ callSites ss
-  | _ :: ss => callSites ss
-
-/-- The call sites of a chain's stages. -/
-def callSitesStages : List (List (List PStmt)) → List CallSite
-  | [] => []
-  | st :: sts => callSitesArms st ++ callSitesStages sts
-
-/-- The call sites of a stage's arms. -/
-def callSitesArms : List (List PStmt) → List CallSite
-  | [] => []
-  | a :: as => callSites a ++ callSitesArms as
-end
-
-mutual
-/-- The fused dispatches of a placed block: callees, frame pointer cell, selector cell. -/
-def dispatchSites : List PStmt → List (List String × Cell × Cell)
-  | [] => []
-  | .dispatch _ callees nfp _ x _ _ _ _ _ :: ss => (callees, nfp, x) :: dispatchSites ss
-  | .ite _ _ _ _ zero _ _ _ nonzero :: ss => dispatchSites zero ++ dispatchSites nonzero ++ dispatchSites ss
-  | .chain _ _ _ _ _ _ _ stages :: ss => dispatchSitesStages stages ++ dispatchSites ss
-  | _ :: ss => dispatchSites ss
-
-/-- The dispatches of a chain's stages. -/
-def dispatchSitesStages : List (List (List PStmt)) → List (List String × Cell × Cell)
-  | [] => []
-  | st :: sts => dispatchSitesArms st ++ dispatchSitesStages sts
-
-/-- The dispatches of a stage's arms. -/
-def dispatchSitesArms : List (List PStmt) → List (List String × Cell × Cell)
-  | [] => []
-  | a :: as => dispatchSites a ++ dispatchSitesArms as
-end
-
 /-- The `HeapBuf` hints of a path, in order. -/
 def bufHints (es : List Ev) : List Core.Hint :=
   es.filterMap fun e => match e with
