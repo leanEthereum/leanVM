@@ -107,6 +107,18 @@ def fsB (f : String) : ℕ :=
 /-- **The back end's cell** of value `v` of function `f`. -/
 def cellB (f : String) (v : V) : ℕ := (cellP (W.locs f) v).getD 0
 
+variable {W} in
+/-- At a function's name, `World.fsB` is the layout's frame. -/
+theorem fsB_of_find {f : String} (h : ∃ tf ∈ W.p, tf.core.name = f) :
+    W.fsB f = W.layout.frame.getD f 0 := by
+  obtain ⟨tf, htf, rfl⟩ := h
+  unfold World.fsB
+  cases hf : W.p.find? (·.core.name == tf.core.name) with
+  | none =>
+    have := List.find?_eq_none.mp hf tf htf
+    simp at this
+  | some _ => rfl
+
 end
 end LeanVM.Compiler.World
 

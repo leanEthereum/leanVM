@@ -595,17 +595,6 @@ theorem no_main_call (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) {σ : 
     exact wp_pass fun _ _ => wp_estC (blockC _ _ c.f hcf)
   exact hw () st' hrun
 
-/-- At a function's name, `World.fsB` is the layout's frame. -/
-theorem fsB_of_find {f : String} (h : ∃ tf ∈ W.p, tf.core.name = f) :
-    W.fsB f = W.layout.frame.getD f 0 := by
-  obtain ⟨tf, htf, rfl⟩ := h
-  unfold World.fsB
-  cases hf : W.p.find? (·.core.name == tf.core.name) with
-  | none =>
-    have := List.find?_eq_none.mp hf tf htf
-    simp at this
-  | some _ => rfl
-
 theorem tailKey_inj {a b : String} : tailKey a = tailKey b ↔ a = b := by
   unfold tailKey; exact String.append_right_inj _
 
@@ -673,7 +662,7 @@ theorem fsB_fn (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p
   obtain ⟨pre', hs'⟩ := withTables_keep W.slots hsplit hpre
   have hfr := layout_frame (withTables W.fns W.slots).2 (World.nodup hW) hs'
   have hn : (emitFn placed[i].fn).1.name = W.p[i].core.name := hpn.1
-  rw [fsB_of_find ⟨W.p[i], List.getElem_mem hi, rfl⟩]
+  rw [World.fsB_of_find ⟨W.p[i], List.getElem_mem hi, rfl⟩]
   rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hn, hfr]
   rfl
 
@@ -721,7 +710,7 @@ theorem fsB_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
       simp [withTables, he]
       rfl
     · have hfr := layout_frame (withTables W.fns W.slots).2 hndw hsplit0
-      rw [fsB_of_find hex]
+      rw [World.fsB_of_find hex]
       rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hmn]
       rw [show (emitFn pf.fn).1.name = ({ (emitFn pf.fn).1 with
         frameSize := (emitFn pf.fn).1.frameSize + W.slots.size } : Lowered).name from rfl, hfr]
@@ -737,7 +726,7 @@ theorem fsB_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
       simp [withTables, he]
       rfl
     · have hfr := layout_frame (withTables W.fns W.slots).2 hndw hsplit0
-      rw [fsB_of_find hex]
+      rw [World.fsB_of_find hex]
       rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hmn, hfr, hsz]
       rfl
 

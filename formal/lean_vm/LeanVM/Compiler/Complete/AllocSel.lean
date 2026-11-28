@@ -113,13 +113,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 /-- **For every compiled program, a dispatch's hint reserves the frame the honest memory gives its
 call**: at the layout assembly resolves hints with (`World.layout`), when the honest dispatch on
-`x` enters `f`, the selected allocation reserves `World.fsB f` cells, the frame size
-`World.honestB` places that call instance at. -/
+`x` enters `f`, a function of the program, the selected allocation reserves `World.fsB f` cells,
+the frame size `World.honestB` places that call instance at. -/
 theorem allocSel_fsB {κ₀ : ℕ} (W : World κ₀) {σ : Val} {x : V} {args rets : List V}
     {fs : List String} {f : String} (hp : pick σ x args rets 0 fs = .fall [.call f args rets])
+    (hf : ∃ tf ∈ W.p, tf.core.name = f)
     (S ptr sel : Cell) {k : ℕ} (hk : σ x = ofK (addressOfIndex k)) (hkb : k < 2 ^ 64 - 1) :
-    (resolveHint W.layout S (.allocFrameSel ptr sel fs)).selSize? k = some (W.fsB f) :=
-  allocSel_reserves hp W.layout S ptr sel hk hkb
+    (resolveHint W.layout S (.allocFrameSel ptr sel fs)).selSize? k = some (W.fsB f) := by
+  rw [fsB_of_find hf]
+  exact allocSel_reserves hp W.layout S ptr sel hk hkb
 
 end
 end LeanVM.Compiler.World
