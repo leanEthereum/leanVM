@@ -54,10 +54,12 @@ theorem body_val {env : Env} {top : Word} {m M : MachineState} {xs ys : List E} 
     (hx : EListAt m (regs .x10) (xs.map Model.limbs)) (hy : EListAt m (regs .x12) (ys.map Model.limbs))
     (hox : OwnSlice env m top (regs .x10) xs.length) (hoy : OwnSlice env m top (regs .x12) ys.length)
     (hjx : j < xs.length) (hjy : j < ys.length) :
-    ((Model.eMul (M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j) + 8#64))
+    ((Model.eMul (M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j)),
+          M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j) + 8#64))
         (M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j) + 8#64))).1 ^^^
         (Model.limbs (acc xs ys j)).1,
-      (Model.eMul (M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j) + 8#64))
+      (Model.eMul (M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j)),
+          M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j) + 8#64))
         (M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j) + 8#64))).2 ^^^
         (Model.limbs (acc xs ys j)).2) =
       Model.limbs (acc xs ys (j + 1)) := by
