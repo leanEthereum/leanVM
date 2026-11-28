@@ -646,7 +646,7 @@ noncomputable def recAtP (p : ℕ) : ℕ :=
 record `y`: its start `cs` at its first position, else (back from a branch statement's arms) the
 join of the branch statement of block `b` ending at `q`, named by an arm of it (`rArm y`) and read
 from its own record, at a position before `q` (so one the walk checked): an `ite`'s nonzero arm's
-end, a `match`'s record `b`. -/
+end, a `match`'s (kinds `2`, `7`) record `b`. -/
 noncomputable def loIn (b cs a q y : ℕ) : Option ℕ :=
   bif Nat.beq a q then some cs
   else seqN (rArm y) fun r ↦
@@ -657,7 +657,7 @@ noncomputable def loIn (b cs a q y : ℕ) : Option ℕ :=
       bif Nat.beq (sKind yb) 1 then
         (let N := D.lay.blk (D.lay.blk (sArm0 yb)).hi
          bif Nat.beq N.se q then some N.ce else none)
-      else bif Nat.beq A.se q then some (sB yb) else none
+      else bif (Nat.beq (sKind yb) 2 || Nat.beq (sKind yb) 7) && Nat.beq A.se q then some (sB yb) else none
     else none
 
 /-- The state at a statement of block `b`, context `c`, position `q`, record `y`: the same block, or
