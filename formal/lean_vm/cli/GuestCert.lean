@@ -1199,11 +1199,23 @@ def hexOf (n : ℕ) : String := String.ofList (Nat.toDigits 16 n)
 /-- The vector of lanes `vs` of `w` bits (`Packed.pack`). -/
 def packV (vs : List ℕ) (w : ℕ) : ℕ := vs.foldr (fun v acc => v + (acc <<< w)) 0
 
-/-- The packed map of `es` (`Packed.PMap`, salt `0`). -/
+/-- A 64-bit hash of `x`'s words, a packed map's salt (`scripts/packed.py`'s `salt`). -/
+def saltOf (x : ℕ) : ℕ := Id.run do
+  let mut h : UInt64 := 0xcbf29ce484222325
+  let mut x := x
+  while x != 0 do
+    h := (h ^^^ (x % 2 ^ 64).toUInt64) * 0x100000001b3
+    x := x >>> 64
+  h := (h ^^^ (h >>> 33)) * 0xff51afd7ed558ccd
+  return (h ^^^ (h >>> 33)).toNat
+
+/-- The packed map of `es` (`Packed.PMap`), salted by a hash of its slots: the kernel hashes a
+literal by its low 64 bits, so leaves of one salt collide in its caches. -/
 def pmapV (es : List (ℕ × ℕ)) (w : ℕ) : ℕ :=
   let m : Std.HashMap ℕ ℕ := es.foldl (fun m (k, v) => m.insert k v) {}
   let n := es.foldl (fun a (k, _) => max a (k + 1)) 0
-  packV ((List.range n).map fun k => match m.get? k with | some v => v + 1 | none => 0) w <<< 64
+  let s := packV ((List.range n).map fun k => match m.get? k with | some v => v + 1 | none => 0) w
+  if s == 0 then 0 else s <<< 64 ||| saltOf s
 
 /-- The `PTree` of depth `d` of `es`, as a term (`scripts/packed.py`'s `ptree`), a node per line, each child
 indented under its node: Lean's `.ilean` output finds a reference's position by walking its line from the

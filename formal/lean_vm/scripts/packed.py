@@ -7,7 +7,7 @@
   (`CoreMode/Fam/TabDefs.lean`).
 - `pack(values, w)`: the vector whose lane `i` of `w` bits is `values[i]` (`Packed.pack`).
 - `chunks(values, w, c)`: the Lean list of the chunks of `c` lanes of a long vector (`Packed.Chunks`).
-- `pmap(entries, w)`: the packed map of a dict `key -> value`, slots of `w` bits, salt `0` (`Packed.PMap`).
+- `pmap(entries, w)`: the packed map of a dict `key -> value`, slots of `w` bits, salted by `salt` (`Packed.PMap`).
 - `ptree(entries, w, d)`: the Lean term of the `Packed.PTree` of depth `d` of a dict, its leaves `pmap`s.
 """
 
@@ -73,10 +73,23 @@ def chunks(values, w, c):
     return '[' + ', '.join(nat_hex(pack(values[i:i + c], w)) for i in range(0, len(values), c)) + ']'
 
 
+def salt(x):
+    """A 64-bit hash of `x`'s words (`GuestCert`'s `saltOf`): the kernel hashes a literal by its low 64 bits, so
+    packed maps of one salt collide in its caches."""
+    m = (1 << 64) - 1
+    h = 0xcbf29ce484222325
+    while x:
+        h = ((h ^ (x & m)) * 0x100000001b3) & m
+        x >>= 64
+    h = ((h ^ (h >> 33)) * 0xff51afd7ed558ccd) & m
+    return h ^ (h >> 33)
+
+
 def pmap(entries, w):
     """The packed map of `entries`: key `k`'s slot is lane `k` above the 64-bit salt, `v + 1` for the value `v`."""
     n = max(entries, default=-1) + 1
-    return pack([entries[k] + 1 if k in entries else 0 for k in range(n)], w) << 64
+    s = pack([entries[k] + 1 if k in entries else 0 for k in range(n)], w)
+    return s << 64 | salt(s) if s else 0
 
 
 def ptree(entries, w, d):
