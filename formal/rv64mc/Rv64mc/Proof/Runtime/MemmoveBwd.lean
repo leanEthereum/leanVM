@@ -266,7 +266,7 @@ theorem endBit2B_ok (hp : p[i]? = some (tmpl L)) (F : FxBP env top (regs .x10) (
     all_goals (tnorm; assumption)
 
 -- `rv_sym` over the ten paths of the three partial loads runs past the default budget.
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 400000 in
 /-- `load_aligned_end_partial`: the source's bytes from `jw % 8` up to the next source doubleword into the scratch
     doubleword from byte `o` on, a byte, a halfword and a word as the bits of `8 - o` say. -/
 theorem endB_ok (hp : p[i]? = some (tmpl L)) (F : FxBP env top (regs .x10) (regs .x11) (regs .x12).toNat m)
