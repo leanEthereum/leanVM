@@ -82,7 +82,7 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
 | 0 | `ev` | `W[r1]` live, cell `= c` | a witness of the read `c` |
 | 1 | `pre` | `P[r1] = c` | idem |
 | 2 | `runC` | `R[r1]` live, constant bounds, `c` in the run (`inRun`); `hv = 1`: `Q[r1]` in place of `R[r1]` (also kinds 3, 5) | idem; `hv = 1`: a cell of a pointer run (`Ex.mem`) |
-| 3 | `runFC` | `R[r1]`, `F[r2]` live, constant lower bound, `F = (k, R.hi)` with `k` constant, `c` in the run below `k + 1` | idem |
+| 3 | `runFC` | `R[r1]`, `F[r2]` live, constant lower bound, `F = (k, R.hi)` with `k` constant, `c` in the run below `k + 1`; `lv = 1`: `c * g^(S * J) = base * hi^S` (`M[r3]`, offsets), `1 ≤ J`, `J - 1 + lo ≤ k` (`J` indices below the upper bound) | idem |
 | 4 | `sub` | `R[r1]` live; its bounds' sides (`sideR`: `r3`, value `Y % 2^21`; `r4`, `Y / 2^21 % 2^21`) | idem; residual `r2`, on the path, is `sub` of the cell `c` in the run of `R[r1]`'s base and stride, the bounds by `idxOk` |
 | 5 | `idx` | `R[r1]`, `F[r2]` live; `c = base * J^S` (`M[r3]`, offsets); `F[r2] = (J, R.hi)`; `R.lo` is `0` or `J`, or `F[r4] = (R.lo, J + 1)` | idem |
 | 6 | `cov` | the run `Q = (c, r3, J, X)` inside `R[r1]` (bounds by `lv`, `hv`, below) | (calls, not yet) |
@@ -560,8 +560,15 @@ def witItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
    Nat.blt r1 (cond q T.nQ T.nR) && live (runLane T q (cond q (i + 5) (i + 4))) p &&
    cond (Nat.beq k 2) (Nat.blt rlo 4294967296 && Nat.blt rhi 4294967296 && inRun c rb rS rlo rhi)
    (cond (Nat.beq k 3)
-     (natSeq (lane T.F (4 * r2)) fun fa => ltF T (fld x 305 18446744073709551616) r2 p && Nat.blt rlo 4294967296 && Nat.blt fa 4294967296 &&
-       Nat.beq (lane T.F (4 * r2 + 1)) rhi && inRun c rb rS rlo (Nat.add fa 1))
+     (natSeq (lane T.F (4 * r2)) fun fa =>
+       ltF T (fld x 305 18446744073709551616) r2 p && Nat.blt rlo 4294967296 && Nat.blt fa 4294967296 &&
+       Nat.beq (lane T.F (4 * r2 + 1)) rhi &&
+       cond (Nat.beq (fld x 297 16) 0) (inRun c rb rS rlo (Nat.add fa 1))
+         (natSeq (fld x 169 18446744073709551616) fun k =>
+           Nat.beq (fld x 297 16) 1 && Nat.ble 1 k && Nat.ble (Nat.add (Nat.sub k 1) rlo) fa &&
+             isM T (fld x 129 1048576) c rb rhi rS &&
+             Nat.beq (Nat.add (Nat.mod c 4294967296) (Nat.mul rS k))
+               (Nat.add (Nat.mod rb 4294967296) (Nat.mul rS (Nat.mod rhi 4294967296)))))
    (cond (Nat.beq k 4)
      (natSeq (fld x 305 18446744073709551616) fun Y =>
        sideR T p (fld x 129 1048576) (Nat.mod Y 2097152) rlo &&
