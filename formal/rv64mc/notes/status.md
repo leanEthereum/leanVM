@@ -17,6 +17,7 @@ At `8ac1a6c36`. Classes: **A** proved and instantiated at the image (`liftProg G
 * "No open hypothesis": every hypothesis of the Table theorem is discharged by another Table theorem (the panic chain, `grinding_bits`, `E::square`, `Scaled::mul`, ...) or is one of the environment facts `hnext`/`hend` (written `env` below), which are `rfl` at `Rv64mc.env` (checked). The other 47 A functions rest on open leaves: the class-C contracts of `compiler_builtins`' `memcpy`/`memset`/`memmove` (223 to 225), `Vec<E>::reserve` (38), `Sponge::new`, `Scaled::new`, `induced_weight`, `ring_weight`, `eq_above`, `stack_point`, the drops of `Vec<Table>` and `Vec<BusBlock>`, `walk` and `main`; and image data facts not discharged (the `clmul_low` constant `d_c8_d07a1b83` as `DataRef.Words`, written `clmul table`; the `n_constraints`, `count_columns`, WHIR query and `linear_transpose` pi/rho/magic tables).
 * `memcpy`'s and `memmove`'s contracts (`MemcpySpec`, `MemmoveSpec`, 223 and 225) were false of their templates, which keep scratch below the entry's stack pointer (`Table/CopyScratch.lean`, by concrete runs); they now keep only the bytes apart from that stack and ask `CopyApart` of their ranges (`Spec/Runtime/Mem.lean`). For the same reason `Digest::words`' partial `spec` (`Spec/Hash/DigestWords.lean`) asks its digest apart from that stack, so `Table/Hash`'s instance of it states a contract with that precondition. `MemcpySpec` and `MemmoveSpec` stay class C, with a precondition met with bytes to copy (`copySpec_pre_inhabited`) and no run found refuting them (the pinned runs: `copies`, `memcpy_copies_aboveTop`, `memmove_copies_overlap`). `memcpy`'s partial contract under its total precondition and `Windows` follows from the total one (`Table/MemT.memcpyHolds`), but `MemcpySpec`, whose precondition has neither, does not, and no partial caller up to `main` has `Windows`; so the rows below still name `memcpy (223)`. Removing it takes a partial proof of `MemcpySpec`: `MemcpyT`'s, replayed without `Windows` and `WinOk`.
 * `DigestPost`'s frame (`Spec/Hash/Keccak.lean`) keeps every byte outside the digest, the callee's own stack included: false for `keccak_hash` at the image (`Table/DigestScratch.keccakHash_byteFrame_false`: it saves `ra` at `sp - 8` and leaves it there; refuted from the partial contract and a total one stating that slot, `Proof/Hash/KeccakHashSlotT`, since `Core/LocalRun.lean` runs no calls). Corrected second contracts keep only the bytes apart from that stack (`OffStack`): `KeccakHash.specS` (`Spec/Hash/DigestStack.lean`), `HashPair.specS`, `HashLeaf.specS`, `Root.specS` (`Spec/Merkle/MerkleStack.lean`: each has a frame and calls `keccak_hash`), `InputDigestSpecS` (`Spec/Runtime/InputStack.lean`: `Input::digest` saves six registers below its entry's stack pointer; argued from the template, not refuted by a run). Each first contract implies its second (`specS_of_spec`). No partial proof used the first contracts' frames (all five functions are class C), so no caller moves; a proof of any of them, or of a caller, uses the second contract.
+* `MemsetSpec` (224) is false at the image (`Table/MemsetScratch.memset_next_false`: `memset(NEXT's address, 0, 8)` meets `SetPre` and zeroes `NEXT`). Every `Table` theorem taking it as a hypothesis holds vacuously until moved to `MemsetSpecO` (`Spec/Runtime/MemsetOwned.lean`, destination owned): `Table/Runtime` `memset` (229), `Table/Keccak` `linearTranspose` (36), and `Table/Transcript`'s sponge chain from `duplex` up (its `hsb`, though their rows below read `none`). Their call sites pass frame slots or fresh blocks, so the move should be mechanical; not done.
 * Every template proof (`Proof/**` `ok`) has its Table instance, so B is empty. Partial proofs: `main` (stream loop, entry preconditions, `Base`: `Proof/Walk/Main{Base,Entry,Stream}.lean`), `counting_sort::<usize>` (its counting and prefix-sum loops).
 * **End theorem.** `Rv64mc.rv64_sound (hmain : MainSpec env (liftProg Gen.fns) Gen.Start.link.main.idx need) : AllDecode image ∧ Sound image` (`Final/End.lean`) and `Rv64mc.Table.Walk.rv64_sound_of_main (hmain : MainSpec Rv64mc.env (liftProg Gen.fns) Gen.Idx.Main Gen.Needs.Main) : AllDecode image ∧ Sound image`. `MainSpec env p i need := ∀ words, Holds env p i need (MainPre env words) (MainPost words)`, `MainPost`: `a0 = 0 → Verdict words`; `Sound img`: every loaded input whose run halts with `0` decodes to `(bytecode, publicInput, proof)` with `verify bytecode publicInput proof = true`. Its one hypothesis is `main`'s contract, which is class C: nothing below `main` (including `verify_execution`'s Table instance) is composed into the end theorem yet. `#print axioms` (by `lake env lean`) of `rv64_sound`, `rv64_sound_of_main`, `loaded_nonempty` and all 97 Table theorems: `[propext, Classical.choice, Quot.sound]`; the committed `#guard_msgs` guards agree. `kernel_eq` adds `Eq.refl` theorems (no `ofReduceBool`).
 * **Build.** `lake build Rv64mc` green at HEAD (6135 jobs, warm); `git status` clean, no untracked WIP.
@@ -109,12 +110,12 @@ Family totals are `class count/instructions`.
 | 6 | `<verifier_rv64::Bump as core::alloc::global::GlobalAlloc>::alloc` | 17 | A | Table/Runtime `alloc` | env |
 | 7 | `main` | 287 | C | MainSpec (Final/MainSpec); partial proof: Proof/Walk/Main{Base,Entry,Stream} | - |
 | 223 | `compiler_builtins::mem::memcpy` | 127 | C | MemcpySpec | - |
-| 224 | `compiler_builtins::mem::memset` | 38 | C | MemsetSpec (false: a destination at `NEXT` or in the static data); use MemsetSpecO (Spec/Runtime/MemsetOwned) | - |
+| 224 | `compiler_builtins::mem::memset` | 38 | C | MemsetSpec (false: Table/MemsetScratch, a destination at `NEXT`); use MemsetSpecO (Spec/Runtime/MemsetOwned) | - |
 | 225 | `compiler_builtins::mem::memmove` | 268 | C | MemmoveSpec | - |
 | 226 | `memcmp` | 12 | A | Table/Runtime `memcmp` | none |
 | 227 | `memcpy` | 2 | A | Table/Runtime `memcpy` | memcpy (223) |
 | 228 | `memmove` | 2 | A | Table/Runtime `memmove` | memmove (225) |
-| 229 | `memset` | 2 | A | Table/Runtime `memset` | memset (224) |
+| 229 | `memset` | 2 | A | Table/Runtime `memset` | memset (224, its `MemsetSpec` false: Table/MemsetScratch; move to MemsetSpecO) |
 
 ### Verifier (lib.rs) (A 2/85, C 4/996)
 
@@ -131,8 +132,8 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 48 | `verifier::bus::verify_bus_balance` | 949 | C | Spec/Bus/VerifyBusBalance | - |
-| 54 | `verifier::bus::table_sumcheck` | 517 | C | Spec/Bus/TableSumcheck | - |
+| 48 | `verifier::bus::verify_bus_balance` | 949 | C | Spec/Bus/VerifyBusBalance (unprovable: no `ProofSafe`, reads apart from writes missing); use VerifyBusBalance.specR (Spec/Bus/BusR) | - |
+| 54 | `verifier::bus::table_sumcheck` | 517 | C | Spec/Bus/TableSumcheck (unprovable: no `ProofSafe`, transcript may overlap the stack arguments); use TableSumcheck.specR (Spec/Bus/BusR) | - |
 | 130 | `<verifier::bus::ColumnClaim>::on_stack` | 45 | A | Table/Bus `onStack` | stack_point (131) |
 | 150 | `verifier::bus::bus_layout` | 147 | D | - | - |
 | 151 | `verifier::bus::bus_grinding_bits` | 10 | A | Table/Bus `busGrindingBits` | none |
@@ -196,7 +197,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 36 | `verifier::keccak::linear_transpose::<verifier::field::E> @verifier` | 196 | A | Table/Keccak `linearTranspose` | env; memset (224); Vec<E>::reserve (38); data: pi, rho, magic tables |
+| 36 | `verifier::keccak::linear_transpose::<verifier::field::E> @verifier` | 196 | A | Table/Keccak `linearTranspose` | env; memset (224, its `MemsetSpec` false: Table/MemsetScratch; move to MemsetSpecO); Vec<E>::reserve (38); data: pi, rho, magic tables |
 | 60 | `verifier::keccak::verify_keccak` | 626 | D | - | - |
 | 138 | `verifier::keccak::verify_layer` | 481 | D | - | - |
 | 139 | `verifier::keccak::open` | 208 | D | - | - |
@@ -269,7 +270,7 @@ Family totals are `class count/instructions`.
 | 102 | `verifier::multilinear::selector_point` | 67 | A | Table/Multilinear `selectorPoint` | env; Vec<E>::reserve (38) |
 | 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `polyEvalOwn` (Proof/Multilinear/PolyEvalOwn) | none |
 | 131 | `<verifier::multilinear::Placement>::stack_point` | 32 | C | Spec/Multilinear/StackPoint | - |
-| 137 | `verifier::multilinear::eq_kernel` | 102 | C | Spec/Multilinear/EqKernel | - |
+| 137 | `verifier::multilinear::eq_kernel` | 102 | C | Spec/Multilinear/EqKernel (false: slot may overlap the point); use EqKernel.specR (Spec/Multilinear/EqKernelR) | - |
 | 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `indexMleOwn` (Proof/Multilinear/IndexMleOwn) | none |
 | 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `paddingWeightOwn` (Proof/Multilinear/PaddingWeightOwn) | none |
 | 174 | `verifier::multilinear::stack_offsets` | 122 | C | Spec/Multilinear/StackOffsets | - |
