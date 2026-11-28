@@ -63,7 +63,7 @@ theorem specExtendEB (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.
 theorem specExtendEW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
     HoldsT env (liftProg fns) Idx.Alloc.Vec.SpecExtend.VecE.AsSpecExtendRefEIterE.SpecExtend
       Needs.Alloc.Vec.SpecExtend.VecE.AsSpecExtendRefEIterE.SpecExtend (SpecExtendB.SpecExtendPreB env)
-      (fun regs m r' m' => SpecExtendT.PostT env regs m r' m' ∧
+      (fun regs m r' m' => SpecExtendB.PostB env regs m r' m' ∧
         (env.next m').toNat ≤ (env.next m).toNat + SpecExtendB.seBudget regs m) SpecExtendT.OutT :=
   SpecExtendB.within (specExtendEB env hnext) fun hE => specExtendEB (env.lowerHeap hE) hnext
 

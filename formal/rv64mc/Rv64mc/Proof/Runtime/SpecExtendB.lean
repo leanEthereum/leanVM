@@ -3,16 +3,17 @@
 
   `<Vec<E> as SpecExtend<&E, slice::Iter<E>>>::spec_extend` never aborts where `reserve`'s capacity bound holds and
   the heap at entry holds `reserve`'s budget (`SpecExtendPreB`): its only abort is `reserve`'s, called with the
-  source's element count, which `reserve`'s contract with no abort (`ReserveB.ReserveSpecB`) rules out. The proof is
-  `SpecExtendT.total`'s, `reserve` through `ReserveSpecB`.
+  source's element count, which `reserve`'s contract with no abort (`ReserveB.ReserveSpecB`) rules out. Beside
+  `SpecExtendT`'s post it bounds the new capacity as `reserve` does (`CapB`), which a caller that extends again needs
+  for the next budget. The proof is `SpecExtendT.total`'s, `reserve` through `ReserveSpecB`.
 
   ## Main definitions
 
-  * `seBudget`, `SpecExtendPreB`, `SpecB`
+  * `seBudget`, `SpecExtendPreB`, `CapB`, `PostB`, `SpecB`
 
   ## Main results
 
-  * `total`, `preB_lower`, `within`
+  * `total`, `preB_lower`, `within`, `capb_of`, `CapB.keep`
 -/
 
 import Rv64mc.Proof.Runtime.SpecExtendT
@@ -40,9 +41,41 @@ def SpecExtendPreB (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :
       ((regs .x12).toNat - (regs .x11).toNat) / 16 + 8) * 16 < 2 ^ 63 ∧
     Fits env seBudget regs m
 
+/-- The capacity after `reserve` for `k = (a2 - a1) / 16` elements, as `grow_amortized` chooses it:
+    `max(2 cap, len + k, 8)` at most (`ReserveB.ReservePostB`'s). -/
+def CapB (m M : MachineState) (regs : Reg → Word) : Prop :=
+  (vecCap M (regs .x10)).toNat ≤ 2 * (vecCap m (regs .x10)).toNat ∨
+    (vecCap M (regs .x10)).toNat ≤ (vecLen m (regs .x10)).toNat + ((regs .x12).toNat - (regs .x11).toNat) / 16 ∨
+    (vecCap M (regs .x10)).toNat ≤ 8
+
+/-- `PostT`, and the capacity bounded (`CapB`), which a caller chaining budgets needs. -/
+def PostB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
+  PostT env regs m r' m' ∧ CapB m m' regs
+
 /-- **`Vec<E>::spec_extend` from a slice with no abort.** -/
 def SpecB (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsT env p i need (SpecExtendPreB env) (PostT env) OutT
+  HoldsT env p i need (SpecExtendPreB env) (PostB env) OutT
+
+/-- `CapB` from `reserve`'s bound, its entry's header words those of the entry. -/
+theorem capb_of {regs : Reg → Word} {m S M1 : MachineState} {k : Word}
+    (hk : k.toNat = ((regs .x12).toNat - (regs .x11).toNat) / 16)
+    (hc : S.getMem (regs .x10) = m.getMem (regs .x10))
+    (hl : S.getMem (regs .x10 + 16#64) = m.getMem (regs .x10 + 16#64))
+    (hb : (vecCap M1 (regs .x10)).toNat ≤ 2 * (vecCap S (regs .x10)).toNat ∨
+      (vecCap M1 (regs .x10)).toNat ≤ (vecLen S (regs .x10)).toNat + k.toNat ∨ (vecCap M1 (regs .x10)).toNat ≤ 8) :
+    CapB m M1 regs := by
+  unfold CapB
+  simp only [ReserveT.vecCap_eq, ReserveT.vecLen_eq] at hb ⊢
+  rw [hc, hl, hk] at hb
+  exact hb
+
+/-- `CapB` kept by a memory whose header's capacity word is the earlier one's. -/
+theorem CapB.keep {regs : Reg → Word} {m M1 M : MachineState} (h : CapB m M1 regs)
+    (hf : vecCap M (regs .x10) = M1.getMem (regs .x10)) : CapB m M regs := by
+  unfold CapB at h ⊢
+  rw [ReserveT.vecCap_eq M1] at h
+  rw [hf]
+  exact h
 
 /-- `reserve`'s two conjuncts beyond `ReserveSpecT`'s, sealed: the executor's closer does not reach them. -/
 @[irreducible] def ResRoom (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
@@ -121,7 +154,6 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     | (rwa [ReserveT.vecCap_eq, ReserveT.vecLen_eq] at hpre_11)
   -- after `reserve`: the frame's slots kept, the header's words as numbers
   all_goals
-    clear hret1_25
     have hown := hwith_1
     have hR10 : ∀ v : Word, (updReg (Tactic.rf (regs .x0) L.s0.hi (top + 18446744073709551568#64) (regs .x3)
         (regs .x4) (regs .x5) (regs .x6) (regs .x7) (regs .x10) ((regs .x12 - regs .x11) >>> 4) (regs .x10)
@@ -145,6 +177,9 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     have hl0 : (saved m top ret regs).getMem (regs .x10 + 16#64) = m.getMem (regs .x10 + 16#64) :=
       saved_get (by omega) (by rw [hx16]; omega)
     simp only [saved] at hl0
+    have hcb : CapB m m1 regs := capb_of (by rw [ushr4_toNat, BitVec.toNat_sub_of_le (BitVec.le_def.2 hpre_15)])
+      (by rw [← hx0]; exact hcap) hl0 hret1_25
+    clear hret1_25
     have hlen1 : (m1.getMem (regs .x10 + 16#64)).toNat = (m.getMem (regs .x10 + 16#64)).toNat := by
       rw [ReserveT.vecLen_eq, ReserveT.vecLen_eq, hl0] at hret1_16
       rw [hret1_16]
@@ -160,7 +195,8 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     have hsame := hret1_17 (by rw [hz]; exact Nat.zero_le _)
     rw [ReserveT.vecCap_eq, ReserveT.vecCap_eq, vecPtr_eq, vecPtr_eq] at hsame
     refine ⟨?_, hF1.trans (Env.Frame.setMem_out hret1_14.2.1 (Or.inl hA16) hnn16) (Nat.le_refl _)
-      fun b h => Or.inr (Or.inr (Or.inr h)), Env.static_setMem hret1_15 hst16, hv, ?_, Or.inl ⟨?_, ?_⟩⟩
+      fun b h => Or.inr (Or.inr (Or.inr h)), Env.static_setMem hret1_15 hst16, ⟨hv, ?_, Or.inl ⟨?_, ?_⟩⟩,
+      hcb.keep hvc⟩
     · refine ⟨rfl, ?_, ?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ <;>
         (show m1.getMem _ = _
          rw [hk1 _ (by decide)]
@@ -247,7 +283,7 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       vecT_setLen hpre_6 hr1 hc2 (hkeep 8 (by decide) rfl) hret2_14.1 (by rw [hval]; exact key1)
     refine ⟨?_, (hF1.trans hret2_14 (slot_bounds hlim (BitVec.le_refl _)).2.2.le fun b hb => ?_).trans
       (Env.Frame.setMem_out hret2_14.2.1 (Or.inl hA16) hnn16) (Nat.le_refl _)
-      fun b h => Or.inr (Or.inr (Or.inr h)), Env.static_setMem hret2_15 hst16, hv, ?_, ?_⟩
+      fun b h => Or.inr (Or.inr (Or.inr h)), Env.static_setMem hret2_15 hst16, ⟨hv, ?_, ?_⟩, hcb.keep hvc⟩
     · refine ⟨rfl, ?_, ?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ <;>
         (show m2.getMem _ = _
          rw [hk2 _ (by decide), hk1 _ (by decide)]
@@ -295,7 +331,7 @@ theorem preB_lower {env : Env} {need : Nat} {ret top : Word} {regs : Reg → Wor
 theorem within {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : SpecB env p i need)
     (hl : ∀ hE, SpecB (env.lowerHeap hE) p i need) :
     HoldsT env p i need (SpecExtendPreB env)
-      (fun regs m r' m' => PostT env regs m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + seBudget regs m) OutT :=
+      (fun regs m r' m' => PostB env regs m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + seBudget regs m) OutT :=
   HoldsT.within (Pre := SpecExtendPreB) h hl fun _ _ _ _ _ h hE => preB_lower h hE
 
 end Rv64mc.Proof.Runtime.SpecExtendB
