@@ -98,7 +98,7 @@ local macro "slot_w" : tactic => `(tactic| (
 
 /- Both paths (no words, and the words copied) through four calls in one run, and the closers of the budget goals
    tried on every goal: `HashLeafT.total`'s heartbeats do not cover it. -/
-set_option maxHeartbeats 800000 in
+set_option maxHeartbeats 600000 in
 set_option rv_sym.heap true in
 /-- **`hash_leaf` never aborts where the heap holds its budget.** -/
 theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
