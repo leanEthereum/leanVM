@@ -6,8 +6,8 @@ and `loopcc.py` (loop helpers). Here the same pass runs with the rows of its sta
 reads is a table row (`W`, `R`, `F`, `E`, `A`, `PF`, `Q`, `EQ`) live where the entry is, and each step's checks
 become items citing those rows, in walk order (HeapLoc's module doc gives the encoding). Where the item has a choice
 (a witness's kind, a coverage bound, a loop guarantee's slots), it is the one `heapc.py`'s model of the old checks
-accepts, which the item's check mirrors. The functions of `HEAPC` keep the old check; any other function the encoding
-does not cover yet is left out (`--scan` tallies why).
+accepts, which the item's check mirrors. The functions of `HEAPC` keep the old check; every other function must be
+covered, the core route's modules (`core.py`) taking each one's `Fn.«f».heap_okL` (`--scan` tallies why one is not).
 
 Per certificate: the tables, the stream cut at top-level statements into pieces of about `UNIT` positions and items,
 each piece's items (`HLoc.items`) and walk (`HLoc.pieceOk`, the last `HLoc.walkOk`) checked by the kernel, chained
@@ -41,7 +41,8 @@ OUT = os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'CoreMode', 'GenHL')
 HEADER = genfiles.header('core-mode/heaploc.py')
 
 # the functions whose heap check stays `heapOkC`'s (`CoreMode.heapOkC_spec`, in the core route's modules), each with
-# what the items would need to cover it
+# what the items would need to cover it; `callc.py`'s heap windows (`heapwin.py`, `GenW/`, `HeapCWin*.lean`) exist
+# only for these, and go once the list is empty
 HEAPC = {
     'check_opening_terminal': 'a walk split at each of its 9 independent selectors (94 dispatches)',
     'verify_tables': 'a walk split at each of its 18 independent selectors (108 dispatches)',
@@ -2166,8 +2167,9 @@ def main():
     files = files_of(fns)
     existing = [] if only else [os.path.join(dp, f) for dp, _, fs in os.walk(OUT) for f in fs]
     stale = genfiles.sync(files, existing, check)
-    print(f'heaploc: {len(fns)} functions, {len(files)} modules, {len(stale)} stale; left out: {len(why)}',
-          file=sys.stderr)
+    print(f'heaploc: {len(fns)} functions, {len(files)} modules, {len(stale)} stale', file=sys.stderr)
+    if why:
+        sys.exit('heaploc: not covered, outside HEAPC: ' + ', '.join(f'{k} ({w})' for k, w in sorted(why.items())))
     genfiles.fail_if_stale(stale, check, LEAN_VM, 10)
 
 

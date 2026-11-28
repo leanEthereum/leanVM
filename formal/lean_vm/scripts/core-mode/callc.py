@@ -1244,14 +1244,17 @@ GENW = os.path.join(GUEST, 'CoreMode', 'GenW')
 
 
 def windows(R, po, shared=frozenset()):
-    """The heap checks estimated past `heapwin.BUDGET` (the heartbeats, or the memory a module may take), in windows
-    (`heapwin.one`): `GenW/<fn>/`, its `Ok.lean` stating `Fn.«fn».heap_okW` at the callees' signatures `csigs` as
-    `CFun.sigOf` reads them, which `core.py`'s `heap_okC` takes, by path."""
+    """The heap checks of `heaploc.HEAPC`'s functions estimated past `heapwin.BUDGET` (the heartbeats, or the memory a
+    module may take), in windows (`heapwin.one`): `GenW/<fn>/`, its `Ok.lean` stating `Fn.«fn».heap_okW` at the
+    callees' signatures `csigs` as `CFun.sigOf` reads them, which `core.py`'s `heap_okC` takes, by path."""
     import heapwin
     import heap
+    import heaploc
     epo = heap.pack_of()
     files = {}
     for k in sorted(R):
+        if k not in heaploc.HEAPC:
+            continue
         H = R[k]['cert']
         sigs = {I.callee(f): h for f, h in R[k]['cs'].items()}
         sigOf = lambda g, sigs=sigs: sigs.get(I.callee(g), heapwin.C.EMPTY)

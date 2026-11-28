@@ -125,7 +125,6 @@ __pycache__/
 /lean_vm/LeanVM/Guest/CoreMode/Gen/
 /lean_vm/LeanVM/Guest/CoreMode/GenHL/
 /lean_vm/LeanVM/Guest/CoreMode/GenW/
-/lean_vm/LeanVM/Guest/CoreMode/GenWL/
 /lean_vm/LeanVM/Guest/CoreMode/GlueA/
 /lean_vm/LeanVM/Guest/CoreMode/GlueC/
 /lean_vm/LeanVM/Guest/CoreMode/GlueE/

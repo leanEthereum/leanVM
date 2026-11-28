@@ -179,7 +179,6 @@ LeanVM.Guest.CoreMode.Gen.open_stacked__L9.RouteW0	52.4	52.4	3319	1593
 LeanVM.Guest.CoreMode.Gen.sp_wots.Core	100.0	100.0	5500	3800
 LeanVM.Guest.CoreMode.Gen.sp_wots.Ok	10.0	10.0	4300	3100
 LeanVM.Guest.CoreMode.Gen.sp_wots.Route	57.2	57.2	5841	4132
-LeanVM.Guest.CoreMode.GenW.exponent_tables.Ok	20.0	20.0	4500	3300
 LeanVM.Guest.CoreMode.GenW.verify_tables.W72	20.0	20.0	4600	3300
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W0	20.0	20.0	5100	3600
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W1	20.0	20.0	5200	3700
