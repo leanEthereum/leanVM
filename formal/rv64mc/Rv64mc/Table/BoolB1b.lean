@@ -12,6 +12,8 @@
   * `eqEvalB`, `eqEvalW`, `eqEvalSafeB`, `eqEvalSafeW`: `eq_eval` with no abort on slices of one length.
   * `polyEvalW`, `indexMleW`, `paddingWeightW`, `ringPsiW`: their second total contracts (`*OwnT`) already have no
     stopping set; `NEXT` kept.
+  * `eSumRcBitsB`, `eSumRcBitsW`, `eSumEmbedBitsB`, `eSumEmbedBitsW`, `eSumProjectB`, `eSumProjectW`: the
+    `E::sum`s over a range (31, 30, 29) with no abort on a range within the table they index.
 
   ## Main results
 
@@ -26,6 +28,10 @@ import Rv64mc.Proof.Field.ScaledMulB
 import Rv64mc.Proof.Multilinear.ScalerMulB
 import Rv64mc.Proof.Multilinear.DotB
 import Rv64mc.Proof.Multilinear.EqEvalB
+import Rv64mc.Proof.Field.ESumRcBitsB
+import Rv64mc.Proof.Field.ESumEmbedBitsB
+import Rv64mc.Proof.Field.ESumProjectB
+import Rv64mc.Gen.Link.Verifier.Field
 import Rv64mc.Gen.Link.Verifier.Multilinear
 import Rv64mc.Gen.Link.Verifier.RingSwitch
 
@@ -49,6 +55,51 @@ theorem scaledMulW (tabs : List Model.Limbs) :
   HoldsT.within (Pre := fun e => ScaledMulB.MulPreB e tabs) (B := fun _ _ => 0) (scaledMulB env tabs)
     (fun hE => scaledMulB (env.lowerHeap hE) tabs)
     fun _ _ _ _ _ ⟨⟨_, _, _, hn, h, _⟩, _⟩ hE => ScaledMulB.mulPreB_lower h hn (by omega)
+
+theorem eSumRcBitsB :
+    ESumRcBitsB.SumSafeB env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21 :=
+  ESumRcBitsB.total env _ _ _ Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21.tmpl_eq
+    Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21.wf
+    (HoldsT.mono_need (RuntimeT.panicBoundsCheck env) (by decide))
+
+theorem eSumRcBitsW :
+    HoldsT env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21 (ESumRcBitsB.SumPreB env)
+      (fun _ m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + 0) :=
+  HoldsT.within (Pre := ESumRcBitsB.SumPreB) (B := fun _ _ => 0) (eSumRcBitsB env)
+    (fun hE => eSumRcBitsB (env.lowerHeap hE))
+    fun _ _ _ _ _ ⟨⟨_, _, _, hn, h, _⟩, _⟩ hE => ESumRcBitsB.preB_lower h hn (by omega)
+
+theorem eSumEmbedBitsB :
+    ESumEmbedBitsB.SumSafeB env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea :=
+  ESumEmbedBitsB.total env _ _ _ Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea.tmpl_eq
+    Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea.wf
+    (HoldsT.mono_need (RuntimeT.panicBoundsCheck env) (by decide))
+
+theorem eSumEmbedBitsW :
+    HoldsT env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea (ESumEmbedBitsB.SumPreB env)
+      (fun _ m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + 0) :=
+  HoldsT.within (Pre := ESumEmbedBitsB.SumPreB) (B := fun _ _ => 0) (eSumEmbedBitsB env)
+    (fun hE => eSumEmbedBitsB (env.lowerHeap hE))
+    fun _ _ _ _ _ ⟨⟨_, _, _, hn, h, _⟩, _⟩ hE => ESumEmbedBitsB.preB_lower h hn (by omega)
+
+theorem eSumProjectB (hd : ESumProjectT.Tab env Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.link) :
+    ESumProjectB.SumSafeB env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5 :=
+  ESumProjectB.total env _ _ _ Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.tmpl_eq
+    Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.wf hd
+    (HoldsT.mono_need (RuntimeT.panicBoundsCheck env) (by decide))
+
+theorem eSumProjectW (hd : ESumProjectT.Tab env Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.link) :
+    HoldsT env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5 (ESumProjectB.SumPreB env)
+      (fun _ m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + 0) :=
+  HoldsT.within (Pre := ESumProjectB.SumPreB) (B := fun _ _ => 0) (eSumProjectB env hd)
+    (fun hE => eSumProjectB (env.lowerHeap hE) hd)
+    fun _ _ _ _ _ ⟨⟨_, _, _, hn, h, _⟩, _⟩ hE => ESumProjectB.preB_lower h hn (by omega)
 
 section
 variable (hd : FieldT.ClmulTable env)
@@ -249,3 +300,27 @@ end Rv64mc.Table.BoolB1b
 /-- info: 'Rv64mc.Table.BoolB1b.ringPsiW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1b.ringPsiW
+
+/-- info: 'Rv64mc.Table.BoolB1b.eSumRcBitsB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b.eSumRcBitsB
+
+/-- info: 'Rv64mc.Table.BoolB1b.eSumRcBitsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b.eSumRcBitsW
+
+/-- info: 'Rv64mc.Table.BoolB1b.eSumEmbedBitsB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b.eSumEmbedBitsB
+
+/-- info: 'Rv64mc.Table.BoolB1b.eSumEmbedBitsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b.eSumEmbedBitsW
+
+/-- info: 'Rv64mc.Table.BoolB1b.eSumProjectB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b.eSumProjectB
+
+/-- info: 'Rv64mc.Table.BoolB1b.eSumProjectW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b.eSumProjectW
