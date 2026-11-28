@@ -328,32 +328,37 @@ theorem eachA_and : ∀ {t a : ℕ} {bs : List (List Stmt)}, EachA P t a bs → 
   | _, _, _ :: _, ⟨h1, h2⟩, ⟨g1, g2⟩ => ⟨eachL_and h1 g1, eachA_and h2 g2⟩
 end
 
-variable {F : Ctx → ℕ → Stmt → Prop}
+variable {F : Ctx → ℕ → List Stmt → Stmt → Prop}
 
 mutual
-/-- **Facts by position**, statement-wise. -/
-theorem eachL_of_at : ∀ {c : Ctx} {e p : ℕ} {ss : List Stmt}, (∀ q s c', AtL c p ss q s c' → F c' q s) →
-    EachL (fun c' _ q _ s ↦ F c' q s) c e p ss
+/-- **Facts by position**, statement-wise: from each position's statement, the statements after it in
+its block, and the next one's position. -/
+theorem eachL_of_at : ∀ {c : Ctx} {e p : ℕ} {ss : List Stmt},
+    (∀ q s c' rest, AtL c p ss q s c' → (∀ s' rest', rest = s' :: rest' → AtL c p ss (q + size s) s' c') →
+      F c' q rest s) → EachL (fun c' _ q rest s ↦ F c' q rest s) c e p ss
   | _, _, _, [], _ => trivial
-  | c, _, p, s :: ss, h => ⟨h p s c (.head c p s ss), eachS_of_at fun q s' c' h' ↦ h q s' c' (.inside h'),
-      eachL_of_at fun q s' c' h' ↦ h q s' c' (.tail h')⟩
+  | c, _, p, s :: ss, h => ⟨h p s c ss (.head c p s ss) (fun s' rest' hr ↦ .tail (hr ▸ .head c (p + size s) s' rest')),
+      eachS_of_at fun q s' c' rest h1 h2 ↦ h q s' c' rest (.inside h1) fun a b hab ↦ .inside (h2 a b hab),
+      eachL_of_at fun q s' c' rest h1 h2 ↦ h q s' c' rest (.tail h1) fun a b hab ↦ .tail (h2 a b hab)⟩
 
-theorem eachS_of_at : ∀ {p : ℕ} {s : Stmt}, (∀ q s' c', AtS p s q s' c' → F c' q s') →
-    EachS (fun c' _ q _ s ↦ F c' q s) p s
-  | _, .ite .., h => ⟨eachL_of_at fun q s' c' h' ↦ h q s' c' (.zero h'),
-      eachL_of_at fun q s' c' h' ↦ h q s' c' (.nonzero h')⟩
-  | _, .match_ .., h => eachA_of_at fun q s' c' h' ↦ h q s' c' (.arm h')
+theorem eachS_of_at : ∀ {p : ℕ} {s : Stmt},
+    (∀ q s' c' rest, AtS p s q s' c' → (∀ a b, rest = a :: b → AtS p s (q + size s') a c') → F c' q rest s') →
+    EachS (fun c' _ q rest s ↦ F c' q rest s) p s
+  | _, .ite .., h => ⟨eachL_of_at fun q s' c' rest h1 h2 ↦ h q s' c' rest (.zero h1) fun a b hab ↦ .zero (h2 a b hab),
+      eachL_of_at fun q s' c' rest h1 h2 ↦ h q s' c' rest (.nonzero h1) fun a b hab ↦ .nonzero (h2 a b hab)⟩
+  | _, .match_ .., h => eachA_of_at fun q s' c' rest h1 h2 ↦ h q s' c' rest (.arm h1) fun a b hab ↦ .arm (h2 a b hab)
   | _, .atom _, _ => trivial
   | _, .call .., _ => trivial
   | _, .callIf .., _ => trivial
   | _, .dispatch .., _ => trivial
   | _, .ret _, _ => trivial
 
-theorem eachA_of_at : ∀ {t a : ℕ} {bs : List (List Stmt)}, (∀ q s c', AtA t a bs q s c' → F c' q s) →
-    EachA (fun c' _ q _ s ↦ F c' q s) t a bs
+theorem eachA_of_at : ∀ {t a : ℕ} {bs : List (List Stmt)},
+    (∀ q s c' rest, AtA t a bs q s c' → (∀ x y, rest = x :: y → AtA t a bs (q + size s) x c') → F c' q rest s) →
+    EachA (fun c' _ q rest s ↦ F c' q rest s) t a bs
   | _, _, [], _ => trivial
-  | _, _, _ :: _, h => ⟨eachL_of_at fun q s c' h' ↦ h q s c' (.here h'),
-      eachA_of_at fun q s c' h' ↦ h q s c' (.next h')⟩
+  | _, _, _ :: _, h => ⟨eachL_of_at fun q s c' rest h1 h2 ↦ h q s c' rest (.here h1) fun x y hxy ↦ .here (h2 x y hxy),
+      eachA_of_at fun q s c' rest h1 h2 ↦ h q s c' rest (.next h1) fun x y hxy ↦ .next (h2 x y hxy)⟩
 end
 
 variable {CR : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} {R : Ctx → ℕ → List Stmt → Prop}
