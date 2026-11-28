@@ -317,7 +317,7 @@ Family totals are `class count/instructions`.
 | 75 | `verifier::whir::derive_config` | 150 | C | Spec/Whir/DeriveConfig | - |
 | 76 | `<verifier::whir::Subspace>::new` | 80 | C | Spec/Whir/Subspace newSpec | - |
 | 77 | `verifier::whir::sample_queries` | 139 | C | Spec/Whir/Transcript sampleQueriesSpec | - |
-| 79 | `<verifier::whir::Subspace>::at` | 96 | C | Spec/Whir/Subspace atSpec | - |
+| 79 | `<verifier::whir::Subspace>::at` | 96 | A | Table/WhirP8P3c `subspaceAtW` (windowed, `Subspace.AtPre` with `SubspaceAtT.PreT`, from the functional total `subspaceAtF`, `Proof/Whir/SubspaceAtW`); the first `atSpec` stays unproved | env; clmul table |
 | 80 | `verifier::whir::novel_eval` | 35 | C | Spec/Whir/Subspace evalSpec | - |
 | 82 | `verifier::whir::ext_row` | 57 | C | Spec/Whir/ExtRow | - |
 | 83 | `verifier::whir::fold_row` | 104 | A | Table/WhirP8P3b `foldRowW` (windowed, `FoldRow.specR`'s pre with `FoldRowT.PreT`, from the functional total `foldRowF`, `Proof/Whir/FoldRowW`); the first `FoldRow.spec` stays unproved | clmul table |

@@ -8,12 +8,13 @@
 
   ## Main results
 
-  * `stackWeightEvaluateF`, `stackWeightEvaluateW`
+  * `stackWeightEvaluateF`, `stackWeightEvaluateW`, `subspaceAtF`, `subspaceAtW`
 -/
 
 import Rv64mc.Table.WhirP8P3b
 import Rv64mc.Table.MultilinearT6e
 import Rv64mc.Proof.Whir.StackWeightEvaluateW
+import Rv64mc.Proof.Whir.SubspaceAtW
 import Rv64mc.Gen.Link.Verifier
 
 namespace Rv64mc.Table.WhirP8P3c
@@ -39,6 +40,23 @@ theorem stackWeightEvaluateW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link
       Needs.Verifier.StackWeight.Evaluate :=
   StackWeightEvaluateW.ofT (stackWeightEvaluateF env hnext hend hd)
 
+/-- `Subspace::at` (function 79) computes `Model.SubspaceRust.at` into a fresh vector. -/
+theorem subspaceAtF (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) (hd : FieldT.ClmulTable env) :
+    SubspaceAtW.FnT env (liftProg fns) Idx.Verifier.Whir.Subspace.At Needs.Verifier.Whir.Subspace.At :=
+  SubspaceAtW.total env _ _ _ Verifier.Whir.Subspace.At.tmpl_eq Verifier.Whir.Subspace.At.wf
+    (needB := Needs.Verifier.Field.BaseMul) (needS := Needs.Verifier.Field.Spread)
+    (needR := Needs.Verifier.Field.Reduce) (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc)
+    (needH := Needs.Alloc.RawVec.HandleError) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (FieldT.baseMul env hd) (FieldT.spread env) (FieldT.reduce env) (RuntimeT.alloc env hnext hend)
+    (RuntimeT.handleError env)
+
+/-- **Its windowed partial contract** (`Subspace.atSpec`'s with `SubspaceAtT.PreT`). -/
+theorem subspaceAtW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) (hd : FieldT.ClmulTable env) :
+    SubspaceAtW.specW env (liftProg fns) Idx.Verifier.Whir.Subspace.At Needs.Verifier.Whir.Subspace.At :=
+  SubspaceAtW.ofT (subspaceAtF env hnext hend hd)
+
 end Rv64mc.Table.WhirP8P3c
 
 /-- info: 'Rv64mc.Table.WhirP8P3c.stackWeightEvaluateF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -48,3 +66,11 @@ end Rv64mc.Table.WhirP8P3c
 /-- info: 'Rv64mc.Table.WhirP8P3c.stackWeightEvaluateW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.WhirP8P3c.stackWeightEvaluateW
+
+/-- info: 'Rv64mc.Table.WhirP8P3c.subspaceAtF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3c.subspaceAtF
+
+/-- info: 'Rv64mc.Table.WhirP8P3c.subspaceAtW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3c.subspaceAtW
