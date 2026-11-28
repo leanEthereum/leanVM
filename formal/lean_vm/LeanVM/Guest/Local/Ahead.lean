@@ -724,6 +724,157 @@ theorem cut_cross {k : ℕ} (hk : k < D.cuts.length) {st : LCert.St} (hX : D.Cro
 
 end Seg
 
+section Segs
+
+variable (hP : LocalPass D f cf C)
+include hP
+
+omit hP in
+/-- Segment `i`'s statements, at their positions in the body. -/
+theorem seg_rest (i : ℕ) : RestAt cf.body (bodyCtx cf.body) (sizeL (cf.body.take (C.cutAt i).start))
+    (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i) :=
+  fun k hk ↦ atL_seg (atL_take _ _ _ k hk)
+
+/-- Segment `i` ends at its end. -/
+theorem seg_end {i : ℕ} :
+    sizeL (cf.body.take (C.cutAt i).start) + sizeL (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i) =
+      segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i := by
+  unfold segOf segEnd
+  split_ifs with h
+  · rw [← sizeL_append, ← take_split cf.body (starts_mono hP (Nat.le_succ i) (by omega))]
+  · rw [← sizeL_append, List.take_append_drop]
+
+/-- **A segment's run leaves at the next cut**: past its last atom, the walk enters the cut's
+position at the run's offset and crosses to the cut's straight on; the last segment ends in a
+`ret`, never past an atom. -/
+theorem seg_hend {i : ℕ} :
+    ∀ q a (st : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q (.atom a) (bodyCtx cf.body) →
+      q + 1 = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i → D.Good st → st.c = bodyCtx cf.body →
+      D.StmtAt C.facts st q st.lo (.atom a) → D.Next (bodyAt cf.body) q st.b (bodyCtx cf.body) st.lo →
+      st.lo ≤ D.lay.n → Exit D (D.spots cf.body) i 0 st.lo := by
+  intro q a st hat hq hg hc hs hn hl
+  obtain ⟨hlen, -, hlt, hpos⟩ := cutsOk_spec hP.cuts
+  have hq1 := at_in hat
+  have hb0 : st.b = 0 := blk_unique hP hg.blk (Layout.nb_pos hP.lay) (hg.ctx.trans hc) hP.root.2 hq1.1 hq1.2
+  by_cases him : i < C.cuts.length
+  · simp only [segEnd, him, ↓reduceIte] at hq
+    have hk : i < D.cuts.length := by omega
+    have hcut : D.cuts[i].1 = q + 1 := by rw [hpos i hk, hq]
+    have hat' := atL_take cf.body (bodyCtx cf.body) 0 _ (hlt i him)
+    rw [Nat.zero_add, ← hq] at hat'
+    have hr : rFr (D.recAt (q + 1)) = st.lo := by
+      have := hn _ ⟨_, hat'⟩
+      rw [hb0] at this
+      exact enterOk_same hP (Layout.nb_pos hP.lay) hP.root.2 (Nat.zero_le _) (at_in hat').2 this
+    obtain ⟨st', -, -, -, hX, -⟩ := hP.walks _ _ _ hat'
+    rw [← hcut] at hX hr
+    obtain ⟨-, hs'⟩ := cut_cross hP hk hX
+    rw [hr] at hs'
+    obtain ⟨h1, h2⟩ := straight_spec hP.spine hs'
+    unfold Exit
+    have hcp : (D.spots cf.body).cutPos (i + 1) = D.cuts[i].2 := by
+      simp only [LCert.spots, Nat.add_sub_cancel]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
+    simp only [↓reduceIte, hcp]
+    exact ⟨hk, h1, h2⟩
+  · -- the last segment ends the body, in a `ret`
+    simp only [segEnd, him, ↓reduceIte] at hq
+    obtain ⟨vs, hv⟩ := endsRet_last (Bool.and_eq_true _ _ ▸ hP.header).2
+    have hne : cf.body ≠ [] := fun h ↦ by rw [h] at hv; cases hv
+    have hl1 : cf.body.length - 1 < cf.body.length := by
+      have := List.length_pos_of_ne_nil hne; omega
+    have hget : cf.body[cf.body.length - 1] = .ret vs := by
+      rw [List.getLast?_eq_getElem?, List.getElem?_eq_getElem hl1] at hv
+      exact Option.some.inj hv
+    have hat' := atL_take cf.body (bodyCtx cf.body) 0 _ hl1
+    rw [hget, Nat.zero_add] at hat'
+    have hend : sizeL (cf.body.take (cf.body.length - 1)) + 1 = sizeL cf.body := by
+      have hd : cf.body.drop (cf.body.length - 1) = [.ret vs] := by
+        rw [List.drop_eq_getElem_cons hl1, hget, List.drop_eq_nil_of_le (by omega)]
+      conv_rhs => rw [← List.take_append_drop (cf.body.length - 1) cf.body, sizeL_append, hd]
+      simp only [sizeL, size, Nat.add_zero]
+    have heq : q = sizeL (cf.body.take (cf.body.length - 1)) := by
+      rcases Nat.lt_trichotomy q (sizeL (cf.body.take (cf.body.length - 1))) with h | h | h
+      · have := atL_disjoint hat hat' (by simp [bodyCtx]) h; simp only [size] at this; omega
+      · exact h
+      · have := atL_disjoint hat' hat (by simp [bodyCtx]) h; simp only [size] at this; omega
+    rw [← heq] at hat'
+    exact absurd (atL_unique hat hat').1 (by simp)
+
+/-- **The run ahead at the body's start**: the walk enters position `0` at offset `0`. -/
+theorem start_ahead
+    (hmatch : ∀ q v arms (st : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q (.match_ v arms) (bodyCtx cf.body) →
+      D.Good st → st.c = bodyCtx cf.body → D.straight st.lo (D.anchorAt q) = true) :
+    Ahead D (D.spots cf.body) 0 0 0 (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length 0) 0 := by
+  have hR := seg_rest (cf := cf) (C := C) 0
+  have hE := seg_end hP (i := 0)
+  have h0 : sizeL (cf.body.take (C.cutAt 0).start) = 0 := by simp [Cert.cutAt, sizeL]
+  rw [h0] at hR hE
+  cases hseg : segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length 0 with
+  | nil =>
+    -- the body holds statements, the first segment its first ones
+    exfalso
+    obtain ⟨vs, hv⟩ := endsRet_last (Bool.and_eq_true _ _ ▸ hP.header).2
+    obtain ⟨-, hlt, -, -⟩ := cutsOk_spec hP.cuts
+    unfold segOf at hseg
+    split_ifs at hseg with hm
+    · have := hlt 0 hm
+      simp only [Cert.cutAt, Nat.sub_zero, List.drop_zero, List.take_eq_nil_iff] at hseg this
+      rcases hseg with h | h
+      · omega
+      · rw [h] at hv; cases hv
+    · simp only [Cert.cutAt, List.drop_zero] at hseg
+      rw [hseg] at hv; cases hv
+  | cons s ss =>
+    rw [hseg] at hR hE
+    have hat := hR.head
+    have hq := at_in hat
+    have hr : rFr (D.recAt 0) = 0 :=
+      enterOk_same hP (Layout.nb_pos hP.lay) hP.root.2 hq.1 hq.2 (hP.start _ _ hat)
+    obtain ⟨st, lo, hg, hc, hX, -, hs, hn⟩ := hP.walks _ _ _ hat
+    rw [hr] at hX
+    obtain ⟨h1, h2, h3⟩ := crossed_spec hP hX
+    exact ahead_mono h1 h2 (ahead_walk hP (Layout.nb_pos hP.lay) hP.root.2 (seg_hend hP) hmatch
+      ss s 0 st lo hR hE hg hc hs hn (h3 (Nat.zero_le _)))
+
+/-- **The run ahead at a cut**: the walk crosses to the cut's offset at its position. -/
+theorem hand_ahead
+    (hmatch : ∀ q v arms (st : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q (.match_ v arms) (bodyCtx cf.body) →
+      D.Good st → st.c = bodyCtx cf.body → D.straight st.lo (D.anchorAt q) = true)
+    {i : ℕ} (hi : i < C.cuts.length) :
+    Ahead D (D.spots cf.body) (i + 1) 0 (sizeL (cf.body.take (C.cutAt (i + 1)).start))
+      (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length (i + 1)) ((D.spots cf.body).cutPos (i + 1)) := by
+  obtain ⟨hlen, hlt, hle, hpos⟩ := cutsOk_spec hP.cuts
+  have hk : i < D.cuts.length := by omega
+  have hR := seg_rest (cf := cf) (C := C) (i + 1)
+  have hE := seg_end hP (i := i + 1)
+  have hcp : (D.spots cf.body).cutPos (i + 1) = D.cuts[i].2 := by
+    simp only [LCert.spots, Nat.add_sub_cancel]
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
+  rw [hcp]
+  cases hseg : segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length (i + 1) with
+  | nil =>
+    exfalso
+    have h1 := hle i hi
+    unfold segOf at hseg
+    split_ifs at hseg with hm
+    · have := hlt (i + 1) hm
+      simp only [List.take_eq_nil_iff, List.drop_eq_nil_iff] at hseg
+      omega
+    · simp only [List.drop_eq_nil_iff] at hseg
+      omega
+  | cons s ss =>
+    rw [hseg] at hR hE
+    have hat := hR.head
+    obtain ⟨st, lo, hg, hc, hX, -, hs, hn⟩ := hP.walks _ _ _ hat
+    rw [← hpos i hk] at hX
+    obtain ⟨hlo, -⟩ := cut_cross hP hk hX
+    rw [← hlo]
+    exact ahead_walk hP (Layout.nb_pos hP.lay) hP.root.2 (seg_hend hP) hmatch ss s _ st lo hR hE hg hc
+      hs hn (by rw [hlo]; exact cuts_le_n hP.cuts _ (List.getElem_mem hk))
+
+end Segs
+
 end
 
 end LeanVM.Guest.Local
