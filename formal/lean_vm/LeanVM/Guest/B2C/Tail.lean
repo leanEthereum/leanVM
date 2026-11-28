@@ -12,7 +12,8 @@ public import LeanVM.Guest.Check
 # A body's end
 
 `lastOkC`: no statement of a body returns but the last, a `ret`. `tailArgs`: a loop helper's tail
-call's arguments, and `nextCells` the next frame's cells the compiler computes them in. The
+call's arguments (`tailArgsL` without the walk of the body `lastOkC` makes needless), and
+`nextCells` the next frame's cells the compiler computes them in. The
 completeness, sharing and frame checks read them; this module imports none of the guest's data
 (`ViewFirewall.lean`).
 -/
@@ -34,6 +35,13 @@ function itself and `pre` without `ret`; else `[]`. -/
 def tailArgs (fn : Core.Fn) : List V :=
   match fn.body.reverse with
   | .ret [] :: .callIf _ g args :: rpre => bif g == fn.name && Stmt.noRetList rpre.reverse then args else []
+  | _ => []
+
+/-- `tailArgs` read off the last two statements: equal to it on a body `lastOkC` accepts
+(`tailArgs_of_lastOkC`), without the walk of the statements before. -/
+def tailArgsL (fn : Core.Fn) : List V :=
+  match fn.body.reverse with
+  | .ret [] :: .callIf _ g args :: _ => bif g == fn.name then args else []
   | _ => []
 
 /-- The next frame's parameter cells `n + 2 + k` the tail call's arguments `k` (of `ta`) have in the

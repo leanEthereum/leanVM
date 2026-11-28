@@ -641,7 +641,7 @@ def check_defs(f):
         st = re.sub(r'\bcplc\b', 'D', re.sub(r'\blayout\b', 'D.L', st))
         out.append(f'noncomputable def k_{n} {ARGS} : Bool :=\n  {" ".join(st.split())}')
     out.append(f'noncomputable def k_pins {ARGS} : Bool :=\n  Nat.beq code.chunks.flatten.length ni && '
-               'B2C.nextCells cert.locs fs (B2C.tailArgs core) == nx')
+               'B2C.nextCells cert.locs fs (B2C.tailArgsL core) == nx')
     return '\n'.join(out) + '\n'
 
 

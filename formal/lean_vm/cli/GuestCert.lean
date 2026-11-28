@@ -5492,7 +5492,7 @@ noncomputable def certs : List Check.Cert :=
         String.join ((js.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
         String.join ((js.map fun j => coreAt (keys.getD j "")).eraseDups.map fun m => s!"public import {m}\n") ++ "\n" ++ asyncOff ++
         String.join (js.map fun j => okNs j (
-            s!"/-- `{fns[j]!.name}`: its next frame's cells. -/\ntheorem nx_ok :\n    B2C.nextCells cert.locs fs (B2C.tailArgs core) = {nxOf j} := " ++
+            s!"/-- `{fns[j]!.name}`: its next frame's cells. -/\ntheorem nx_ok :\n    B2C.nextCells cert.locs fs (B2C.tailArgsL core) = {nxOf j} := " ++
             "by decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its body returns only at its end. -/\ntheorem last_ok : B2C.Cplc.lastOkS core.body = true := by decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its value table holds its cells. -/\ntheorem vc_ok : B2C.Cplc.vcOk cplcVc cert.locs = true := by decide +kernel\n\n" ++

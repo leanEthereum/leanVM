@@ -289,7 +289,7 @@ noncomputable def sxOf (D : CD) (acs : List (ℕ × List (List ℕ))) (main : Bo
     (f : CompiledFunction) (cf : Core.Fn) (C : Check.Cert) (fs : ℕ) (P : B2C.Plumb) (vc : List (List ℕ))
     (nx : List ℕ) (ni np : ℕ) : SX :=
   ⟨D, cOfL P.pmax, acs, main, V.restrict C.callees, C.callees, cf.name, cf.params.length, C.nret, fs, f.entryPc,
-    P, vc, nx, C.facts.env.map (·.1), ni, B2C.tailArgs cf, np, loopS cf⟩
+    P, vc, nx, C.facts.env.map (·.1), ni, B2C.tailArgsL cf, np, loopS cf⟩
 
 /-- A body returns only at its end (`B2C.lastOkC`). -/
 def lastOkS : List Stmt → Bool

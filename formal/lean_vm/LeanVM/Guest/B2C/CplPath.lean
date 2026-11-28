@@ -162,6 +162,26 @@ theorem noRetList_append : ∀ (A B : List Stmt),
   | [], _ => by simp [Stmt.noRetList]
   | a :: A, B => by simp only [List.cons_append, Stmt.noRetList, noRetList_append A B, Bool.and_assoc]
 
+/-- **A loop helper's tail call's arguments**, on a body that returns only at its end. -/
+theorem tailArgs_of_lastOkC {fn : Core.Fn} (h : lastOkC fn.body = true) : tailArgs fn = tailArgsL fn := by
+  obtain ⟨A, vs, hb, hA⟩ := lastOkC_split h
+  have hr : fn.body.reverse = .ret vs :: A.reverse := by
+    rw [hb]
+    exact List.reverse_append ..
+  unfold tailArgs tailArgsL
+  rw [hr]
+  rcases vs with _ | _
+  · rcases hA' : A.reverse with _ | ⟨s, rpre⟩
+    · rfl
+    · cases s with
+      | callIf c g args =>
+        have e : A = rpre.reverse ++ [.callIf c g args] := by
+          rw [← List.reverse_reverse A, hA', List.reverse_cons]
+        rw [e, noRetList_append, Bool.and_eq_true] at hA
+        simp only [hA.1, Bool.and_true]
+      | _ => rfl
+  · rfl
+
 theorem lastOkC_append : ∀ (A : List Stmt) {B : List Stmt}, Stmt.noRetList A = true →
     lastOkC B = true → lastOkC (A ++ B) = true
   | [], _, _, hB => hB

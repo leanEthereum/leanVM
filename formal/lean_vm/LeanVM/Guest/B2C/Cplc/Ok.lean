@@ -53,7 +53,7 @@ program's (`Link`), its completeness data and frame size, and its next frame's c
 theorem pins_of {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert} {P : B2C.Plumb} {fs : ℕ}
     {main : Bool} {nx : List ℕ} (D : CD) (vc : List (List ℕ)) (ni np : ℕ)
     (hl : Link j G f cf (C.withPows Data.powTree)) (hP : plumbOf j = P) (hfs : fsN j = fs) (hm : (j == 1) = main)
-    (hnx : nextCells C.locs fs (tailArgs cf) = nx) :
+    (hlast : lastOkC cf.body = true) (hnx : nextCells C.locs fs (tailArgsL cf) = nx) :
     Pins (sxOf D (listElementOrDefault Data.cplArms j []) main G f cf C fs P vc nx ni np) j where
   P := hP.symm
   main := hm.symm
@@ -67,9 +67,9 @@ theorem pins_of {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : 
   nret := by rw [hl.cert, withPows_nret]; rfl
   fs := hfs.symm
   entry := by rw [hl.code]; rfl
-  nx := by rw [nxOf, hl.cert, hfs, hl.core, withPows_locs, hnx]; rfl
+  nx := by rw [nxOf, hl.cert, hfs, hl.core, withPows_locs, tailArgs_of_lastOkC hlast, hnx]; rfl
   env := by rw [hl.cert, withPows_env]; rfl
-  ta := by rw [hl.core]; rfl
+  ta := by rw [hl.core, tailArgs_of_lastOkC hlast]; rfl
   acs := rfl
   pmax := by rw [hP]; rfl
   loop := by rw [hl.core]; exact loopS_eq cf
@@ -103,7 +103,7 @@ the links (`pins_of`), the rest from the pack's theorems. -/
 theorem cplcOk_mk {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert} {P : B2C.Plumb} {fs : ℕ}
     {main : Bool} {nx : List ℕ} {D : CD} {vc : List (List ℕ)} {ni np n : ℕ}
     (h1 : 1 ≤ j) (hj : j < nFns) (hl : Link j G f cf (C.withPows Data.powTree)) (hP : plumbOf j = P)
-    (hfs : fsN j = fs) (hm : (j == 1) = main) (hnx : nextCells C.locs fs (tailArgs cf) = nx)
+    (hfs : fsN j = fs) (hm : (j == 1) = main) (hnx : nextCells C.locs fs (tailArgsL cf) = nx)
     (walk : SkelWalk (sxOf D (listElementOrDefault Data.cplArms j []) main G f cf C fs P vc nx ni np) cf.body)
     (hn : Local.sizeL cf.body = n)
     (rows : RowsOn (sxOf D (listElementOrDefault Data.cplArms j []) main G f cf C fs P vc nx ni np) cf.body 0 n)
@@ -115,7 +115,7 @@ theorem cplcOk_mk {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C 
     (segs : f.WellChunked → SegFacts D Data.powTree fs f.chunks.flatten)
     (just : f.WellChunked → ∀ i < D.L.n, OffJust D Data.powTree f i) :
     CplcOk (sxOf D (listElementOrDefault Data.cplArms j []) main G f cf C fs P vc nx ni np) (fnOf j) j := by
-  have pins := pins_of D vc ni np hl hP hfs hm hnx
+  have pins := pins_of D vc ni np hl hP hfs hm (lastOkC_of last) hnx
   obtain ⟨hcode, hcore, hcert, -⟩ := hl
   subst hcode hcore hn
   have hw := CompiledFunction.wellChunked_of_mem (fnOf_memC hj)
