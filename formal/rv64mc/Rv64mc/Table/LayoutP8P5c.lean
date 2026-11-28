@@ -8,12 +8,14 @@
 
   * `cloneUsizeF`, `cloneUsizeW`: `<Vec<usize> as Clone>::clone` copies its source's words
   * `addScaledF`, `addScaledW`: `Form::add_scaled` computes `Model.addScaledRust` (given `clmul_low`'s constant)
+  * `formAddF`, `formAddW`: `<Form as Add>::add` computes `Model.addRust`
 -/
 
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Table.CopyUseT
 import Rv64mc.Proof.Runtime.CloneUsizeF
 import Rv64mc.Proof.Layout.AddScaledF
+import Rv64mc.Proof.Layout.FormAddF
 import Rv64mc.Table.AllocT
 import Rv64mc.Table.FieldT
 import Rv64mc.Table.MemT6a
@@ -56,6 +58,19 @@ theorem addScaledW (hd : FieldT.ClmulTable env) :
       Needs.Verifier.Layout.Form.AddScaled :=
   Proof.Layout.AddScaledF.ofF (addScaledF env hnext hend hd)
 
+/-- `<Form as Add>::add` (function 193) computes `Model.addRust`, total, given `clmul_low`'s constant. -/
+theorem formAddF (hd : FieldT.ClmulTable env) :
+    Proof.Layout.FormAddF.SpecF env (liftProg fns) Idx.Verifier.Layout.Form.AsAdd.Add
+      Needs.Verifier.Layout.Form.AsAdd.Add :=
+  Proof.Layout.FormAddF.totalF env _ _ _ Verifier.Layout.Form.AsAdd.Add.tmpl_eq Verifier.Layout.Form.AsAdd.Add.wf
+    (by decide) (addScaledF env hnext hend hd)
+
+/-- **Its windowed partial contract.** -/
+theorem formAddW (hd : FieldT.ClmulTable env) :
+    Proof.Layout.FormAddF.specW env (liftProg fns) Idx.Verifier.Layout.Form.AsAdd.Add
+      Needs.Verifier.Layout.Form.AsAdd.Add :=
+  Proof.Layout.FormAddF.ofF (formAddF env hnext hend hd)
+
 end Rv64mc.Table.LayoutP8P5c
 
 /-- info: 'Rv64mc.Table.LayoutP8P5c.cloneUsizeF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -73,3 +88,11 @@ end Rv64mc.Table.LayoutP8P5c
 /-- info: 'Rv64mc.Table.LayoutP8P5c.addScaledW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5c.addScaledW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5c.formAddF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5c.formAddF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5c.formAddW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5c.formAddW

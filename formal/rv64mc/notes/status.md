@@ -233,7 +233,7 @@ Family totals are `class count/instructions`.
 | 190 | `verifier::layout::flushes_deref` | 223 | D | - | - |
 | 191 | `verifier::layout::flushes_jump` | 199 | D | - | - |
 | 192 | `verifier::layout::prod` | 43 | A | Table/Layout `prod` | clmul table (via E::pow) |
-| 193 | `<verifier::layout::Form as core::ops::arith::Add>::add` | 25 | D | - | - |
+| 193 | `<verifier::layout::Form as core::ops::arith::Add>::add` | 25 | A | Table/LayoutP8P5c `formAddW` (windowed, from the functional total `formAddF`, `Proof/Layout/FormAddF`: `FormAddT`'s run over `addScaledF` with the weight `ONE`; `self` (`a1`) holding `f`'s terms (`SelfV`), `other`'s terms `os` (`OthV`); the result's slot holds `Model.addRust f ⟨os⟩`, `self`'s value moved with its header) | env; clmul table |
 | 194 | `<verifier::layout::Flushes>::state_derived` | 82 | D | - | owed by its future spec: `npc` and `nfp` allocated after `self`'s buffers (`Flushes::pair`'s `HeldIn` at its call; both callers, `state_step` and `flushes_jump`, meet it) |
 | 195 | `<verifier::layout::Flushes>::bytecode` | 117 | D | - | - |
 | 196 | `<verifier::layout::Flushes>::memory_cols` | 85 | D | - | - |
