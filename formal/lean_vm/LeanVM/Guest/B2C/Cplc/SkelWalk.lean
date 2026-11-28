@@ -24,7 +24,8 @@ without a return (a loop's tail call excluded by its position), the run goes fro
 at the block's start (`AtSt`) to its state at the end, the separately counted arms the path passes
 added (`costW`). A branch's arms are all walked, only the one the path takes run: its start found
 by the branch's jump (its slot or target), its close (`closePicked`) to the join or into the chained
-table every arm closes to.
+table every arm closes to. `body_ret`: the body's statements before its return (and a loop's tail
+call), then the tail call and the return; `cplRun_of`: what the checks give (`CplcOk`) is `CplRun`.
 -/
 
 namespace LeanVM.Guest.B2C.Cplc
@@ -761,6 +762,249 @@ end
 
 end Run
 
+
+/-! ## The body -/
+
+section Body
+
+variable {κ : ℕ} {L : MemoryImage κ} {X : SX} {f : CompiledFunction} {j fp : ℕ} {σ : Val} {es : List Ev}
+  {vs : List V} {kfps : List ℕ} {hdr : E × E} {ck : List (Opcode → ℕ)}
+
+theorem skL_split {c : Local.Ctx} : ∀ {p : ℕ} {st st' : SkSt} (l1 : List Stmt) {l2 : List Stmt},
+    SkL X c p st (l1 ++ l2) st' → ∃ mid, SkL X c p st l1 mid ∧ SkL X c (p + Local.sizeL l1) mid l2 st'
+  | _, st, _, [], _, h => ⟨st, .nil, by simpa [Local.sizeL] using h⟩
+  | _, _, _, s :: l1, _, h => by
+    rw [List.cons_append] at h
+    cases h with
+    | cons h1 h2 =>
+    obtain ⟨mid, hm1, hm2⟩ := skL_split l1 h2
+    exact ⟨mid, .cons h1 hm1, by rwa [Local.sizeL, ← Nat.add_assoc]⟩
+
+theorem atL_prefix {c : Local.Ctx} : ∀ {p : ℕ} (l1 : List Stmt) {l2 : List Stmt} {q : ℕ} {s : Stmt} {c' : Local.Ctx},
+    Local.AtL c p l1 q s c' → Local.AtL c p (l1 ++ l2) q s c'
+  | _, [], _, _, _, _, h => by cases h
+  | _, _ :: _, _, _, _, _, .head .. => .head ..
+  | _, _ :: _, _, _, _, _, .inside h => .inside h
+  | _, _ :: l1, _, _, _, _, .tail h => .tail (atL_prefix l1 h)
+
+theorem runsL_prefix : ∀ {p : ℕ} (l1 : List Stmt) {l2 : List Stmt} {y : ℕ}, Local.RunsL σ p l1 y →
+    Local.RunsL σ p (l1 ++ l2) y
+  | _, [], _, _, h => by simp [Local.RunsL] at h
+  | _, _ :: l1, _, _, h => by
+    simp only [List.cons_append, Local.RunsL] at h ⊢
+    exact h.imp_right fun ⟨hf, h⟩ ↦ ⟨hf, runsL_prefix l1 h⟩
+
+theorem costW_append {acs : List (ℕ × List (List ℕ))} : ∀ (l1 l2 : List Stmt),
+    costW acs σ (l1 ++ l2) = costW acs σ l1 + costW acs σ l2
+  | [], l2 => by rw [List.nil_append, costW, zero_add]
+  | _ :: l1, l2 => by rw [List.cons_append, costW, costW, costW_append l1 l2, add_assoc]
+
+/-- `Plumb.pmax`, field by field. -/
+theorem cnt_pmax (hpm : X.pmax = cOfL (plumbOf j).pmax) (hP : X.P = plumbOf j) (ht : tabsOk X = true) (op : Opcode) :
+    cnt X.pmax op = (plumbOf j).pmax.getD (opIdx op) 0 := by
+  rw [hpm, cnt_cOfL, opF_eq]
+  intro y hy
+  unfold tabsOk at ht
+  simp only [Bool.and_eq_true] at ht
+  have := List.all_eq_true.mp ht.1.1.1.1.1.2 y (by rw [hP]; exact hy)
+  simpa using this
+
+/-- The walk's entry state: the body's block, the run at the entry. -/
+theorem entry_ok (F : ForceH L X j fp σ es vs kfps hdr ck) (ends : List ℕ) :
+    StOk X σ (coreOf j).body (bodyCtx (Local.sizeL (coreOf j).body)) (skEntry ends) := by
+  refine ⟨⟨F.walked.root.2, .inl rfl⟩, Nat.zero_lt_one, F.walked.root.1, fun s hs ↦ ?_, fun h ↦ by cases h⟩
+  have : bitK 0 s = false := by
+    show Nat.beq (Nat.land (0 >>> s) 1) 1 = false
+    rw [Nat.zero_shiftRight]; rfl
+  exact absurd hs (by rw [show (skEntry ends).nm = 0 from rfl, this]; exact Bool.false_ne_true)
+
+theorem entry_at (hpin : pinOk X = true) (ends : List ℕ) (b : Opcode → ℕ) : AtSt L X fp (skEntry ends) b :=
+  atSt_of rfl ⟨0, by rw [show (skEntry ends).si = 0 from rfl, pin_seg0 hpin]; exact RunC.refl _, fun _ ↦ Nat.zero_le _⟩
+
+/-- **The run from the entry to the return** within `b`, at most `Plumb.pmax`, the arms the path
+passes and some callees' counts: `CplRun`'s conclusion. -/
+theorem ret_goal (H : RunH L X f j fp σ es vs kfps hdr ck) {b : Opcode → ℕ} {n : ℕ} (hR : Ret L X j fp b)
+    (hb : ∀ op, b op ≤ cnt X.pmax op + costW X.acs σ (coreOf j).body op + kSum ck n op)
+    (hv : ∀ k (hk : k < vs.length), L.read (addressOfIndex (fp + (2 + (coreOf j).params.length + k))) = some (σ vs[k])) :
+    ∃ (r : Registers K) (c : Opcode → ℕ),
+      (if j = 1 then r = Registers.final guestProgram else retRegs L (addressOfIndex fp) = some r) ∧
+      RunC guestProgram L ⟨addressOfIndex (fnOf j).entryPc, addressOfIndex fp⟩ r c ∧
+      (∀ op, c op ≤ pathCount j σ op + (ck.map (· op)).sum) ∧
+      ∀ k (hk : k < vs.length), L.read (addressOfIndex (fp + (2 + (coreOf j).params.length + k))) = some (σ vs[k]) := by
+  obtain ⟨r, hr, c, hrun, hc⟩ := hR
+  refine ⟨r, c, hr, ?_, fun op ↦ ?_, hv⟩
+  · have e : sReg X.D fp 0 = ⟨addressOfIndex (fnOf j).entryPc, addressOfIndex fp⟩ := by
+      unfold sReg; rw [Nat.add_zero, (pin_spec H.pin).2.1, H.hentry]
+    rw [← e]; exact hrun
+  · have h1 := hc op
+    have h2 := hb op
+    have h3 := kSum_le_sum ck n op
+    unfold pathCount
+    rw [cnt_pmax H.hpmax H.hP H.tabs, H.hacs] at h2
+    omega
+
+/-- **The body runs** from its entry to its return: the walk of its statements before the return (and
+a loop's tail call), then the tail call and the return. -/
+theorem body_ret (H : RunH L X f j fp σ es vs kfps hdr ck) (F : ForceH L X j fp σ es vs kfps hdr ck)
+    (hS : SkelWalk X (coreOf j).body) :
+    ∃ (r : Registers K) (c : Opcode → ℕ),
+      (if j = 1 then r = Registers.final guestProgram else retRegs L (addressOfIndex fp) = some r) ∧
+      RunC guestProgram L ⟨addressOfIndex (fnOf j).entryPc, addressOfIndex fp⟩ r c ∧
+      (∀ op, c op ≤ pathCount j σ op + (ck.map (· op)).sum) ∧
+      ∀ k (hk : k < vs.length), L.read (addressOfIndex (fp + (2 + (coreOf j).params.length + k))) = some (σ vs[k]) := by
+  obtain ⟨hpin, hbo, ends, -, st', hL, -, -, -, hsi, hext⟩ := hS
+  rw [List.drop_zero] at hL
+  have hnb : st'.nb ≤ X.D.L.nb := by
+    simp only [extentOk, Bool.and_eq_true, Nat.beq_eq] at hext
+    omega
+  have hnp : Local.sizeL (coreOf j).body = X.np := by
+    simp only [bodyOk, Bool.and_eq_true, Nat.beq_eq] at hbo
+    exact hbo.1
+  have hS0 := entry_ok F ends
+  generalize hc : bodyCtx (Local.sizeL (coreOf j).body) = c at hL hS0
+  have hw := H.walk
+  -- the statements before the return (and a loop's tail call)
+  have pre : ∀ (A rest : List Stmt), (coreOf j).body = A ++ rest → Stmt.noRetList A = true →
+      (X.loop = true → Local.sizeL A + 2 ≤ X.np) → ∀ {eA erest : List Ev}, walk σ A = .fall eA → es = eA ++ erest →
+      ∃ mid, SkL X c (Local.sizeL A) mid rest st' ∧ mid.B = 0 ∧
+        AtSt L X fp mid (bnd ck mid.c (costW X.acs σ A) (calls eA).length) := by
+    intro A rest hb hA hlp eA erest hwA hes
+    rw [hb] at hL
+    obtain ⟨mid, hLA, hLr⟩ := skL_split A hL
+    rw [Nat.zero_add] at hLr
+    obtain ⟨hp, -⟩ := runL H F A hLA hA (by simpa using hlp) hwA (show es = [] ++ eA ++ erest by simpa using hes) hS0
+      ((siL hLr).trans_lt (by omega)) ((nbL hLr).trans hnb)
+      (fun q s c' h ↦ by have h' := atL_prefix (l2 := rest) A h; rw [← hc, ← hb] at h'; exact h') (fun y hy ↦ by rw [hb]; exact runsL_prefix A hy)
+      (x := 0) (entry_at hpin ends _)
+    exact ⟨mid, hLr, (skL_frame hLA).1, by simpa using hp⟩
+  cases hlp : (coreOf j).loop
+  · -- the body returns at its end
+    obtain ⟨A, vs0, hb, hA⟩ := lastOkC_split (lastOkC_of H.last)
+    have hwb := hw
+    rw [hb, walk_appendC] at hwb
+    rcases walk_noRetC A hA with ⟨eA, hwA⟩ | hwA
+    swap
+    · rw [hwA] at hwb; cases hwb
+    rw [hwA] at hwb
+    have e2 : walk σ [Stmt.ret vs0] = .ret [] vs0 := rfl
+    rw [e2] at hwb
+    simp only [Out.seq, Out.pre, Out.ret.injEq, List.append_nil] at hwb
+    obtain ⟨rfl, rfl⟩ := hwb
+    obtain ⟨mid, hLr, hB, hp⟩ := pre A _ hb hA (fun h ↦ by rw [F.pins.loop, hlp] at h; cases h) hwA
+      (List.append_nil _).symm
+    cases hLr with
+    | cons h1 h2 =>
+    cases h2
+    cases h1 with
+    | ctl _ h =>
+    obtain ⟨_, _, _, _, _, _, _, _, _, hst⟩ := ret_spec (ctlStep_spec h).2
+    have hsn : mid.si < X.D.T.nseg := by rw [hst] at hsi; simp only at hsi; omega
+    obtain ⟨hR, hv⟩ := ret_run H h (by rw [hB]; exact ⟨F.walked.root.2, .inl rfl⟩) hsn
+      (fun v hv ↦ List.mem_append_right _ hv) hp
+    refine ret_goal H (n := (calls eA).length) hR (fun op ↦ ?_) hv
+    rw [hb, costW_append]
+    simp [costW, cost1]
+  · -- a loop helper: its tail call, then `ret []`
+    obtain ⟨A, cv, hb, hA⟩ := tail_split hlp (lastOkC_of H.last)
+    have hwb := hw
+    rw [hb, walk_appendC] at hwb
+    rcases walk_noRetC A hA with ⟨eA, hwA⟩ | hwA
+    swap
+    · rw [hwA] at hwb; cases hwb
+    rw [hwA] at hwb
+    have e2 : walk σ [Stmt.callIf cv (coreOf j).name (tailArgs (coreOf j)), .ret []] =
+        .ret [Ev.inK cv, if σ cv = 0 then Ev.skip (coreOf j).name (tailArgs (coreOf j))
+          else Ev.call (coreOf j).name (tailArgs (coreOf j)) []] [] := rfl
+    rw [e2] at hwb
+    simp only [Out.seq, Out.pre, Out.ret.injEq] at hwb
+    obtain ⟨rfl, rfl⟩ := hwb
+    have hsz : Local.sizeL (coreOf j).body = Local.sizeL A + 2 := by
+      rw [hb, sizeL_append]; rfl
+    obtain ⟨mid, hLr, hB, hp⟩ := pre A _ hb hA (fun _ ↦ by omega) hwA rfl
+    cases hLr with
+    | cons h1 h2 =>
+    cases h2 with
+    | cons h2 h3 =>
+    cases h3
+    cases h1 with
+    | ctl _ h1 =>
+    cases h2 with
+    | ctl _ h2 =>
+    have hT : Taken X.D.L σ (coreOf j).body mid.B := by rw [hB]; exact ⟨F.walked.root.2, .inl rfl⟩
+    obtain ⟨_, _, _, _, _, _, _, _, _, hst'⟩ := ret_spec (ctlStep_spec h2).2
+    rw [hst'] at hsi
+    simp only at hsi
+    by_cases hk : cKind (gv Local.ctlW X.D.T.ctls mid.ci) = ctlTail
+    · obtain ⟨x0, r0, c0, hx, -, -, hsel, -, -, -, -, -, hst2⟩ := tail_spec (ctlStep_spec h1).2 hk
+      obtain ⟨-, -, hin, -, hgap⟩ := tail_spec_end (ctlStep_spec h1).2 hk
+      rw [← (exitAt_spec hx).2.1, hsel] at hin
+      have hsn : mid.si < X.D.T.nseg := by rw [hst2] at hsi; simp only at hsi; omega
+      have hcin := inFr_mem hin _ List.mem_cons_self
+      have hn : (calls (eA ++ [Ev.inK cv, if σ cv = 0 then Ev.skip (coreOf j).name (tailArgs (coreOf j))
+          else Ev.call (coreOf j).name (tailArgs (coreOf j)) []])).length = (calls eA).length + 1 := by
+        by_cases h0 : σ cv = 0 <;> simp only [h0, ↓reduceIte, calls, List.filterMap_append, List.length_append] <;> rfl
+      obtain ⟨hz, hnz⟩ := tail_run H h1 hk hT hsn hcin (rest := []) (by simp) hp
+      have hb' : ∀ n op, cnt X.pmax op + costW X.acs σ A op + kSum ck n op ≤
+          cnt X.pmax op + costW X.acs σ (coreOf j).body op + kSum ck n op := fun n op ↦ by
+        rw [hb, costW_append]
+        simp [costW, cost1]
+      by_cases h0 : σ cv = 0
+      · have hp2 := hz h0 hgap
+        obtain ⟨hR, -⟩ := ret_run H h2 (by rw [hst2]; exact hT) (by omega)
+          (fun v hv ↦ by cases hv) hp2
+        exact ret_goal H hR (hb' _) fun k hk ↦ absurd hk (Nat.not_lt_zero _)
+      · exact ret_goal H (hnz h0 hlp hn) (hb' _) fun k hk ↦ absurd hk (Nat.not_lt_zero _)
+    · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hne, -⟩ := callIf_spec (ctlStep_spec h1).2 hk
+      rw [← H.hname] at hne
+      simp at hne
+
+end Body
+
+
+/-! ## What the checks give -/
+
+/-- **What the completeness skeleton's checks give of function `j`**, `X` its view and `f` its compiled
+code: its pins, the walk of its body, its atom rows, layout, tables and value table, its code fetched,
+its segments and offsets checked. -/
+structure CplcOk (X : SX) (f : CompiledFunction) (j : ℕ) : Prop where
+  j1 : 1 ≤ j
+  jn : j < nFns
+  pins : Pins X j
+  walk : SkelWalk X (coreOf j).body
+  rows : ∀ q a c, Local.AtL (bodyCtx (Local.sizeL (coreOf j).body)) 0 (coreOf j).body q (.atom a) c →
+    atomRowOk X (atomRow X.D q) a = true
+  layout : X.D.L.ok = true
+  tabs : tabsOk X = true
+  vc : vcOk X.vc (certOf j).locs = true
+  last : lastOkS (coreOf j).body = true
+  params : ((coreOf j).params == (List.range (coreOf j).params.length).map V.n) = true
+  fetch : Fetches guestProgram X.D.entry f.chunks.flatten
+  segs : SegFacts X.D Data.powTree X.fs f.chunks.flatten
+  just : ∀ i < f.chunks.flatten.length, OffJust X.D Data.powTree f i
+  len : f.chunks.flatten.length < 2 ^ 20
+
+/-- **A function the completeness skeleton accepts runs** (`CplRun`). -/
+theorem cplRun_of {X : SX} {f : CompiledFunction} {j : ℕ} (h : CplcOk X f j) : CplRun j := by
+  intro κ L _ hjt htab fp hfp σ es vs hw hev kfps hdr hF ck hK
+  have F : ForceH L X j fp σ es vs kfps hdr ck :=
+    ⟨walked_of h.walk h.rows, h.layout, hF, hK, hw, hev, hjt, htab, h.pins, h.walk.pin, h.tabs, h.vc, h.last,
+      h.params, h.j1, h.jn⟩
+  have H : RunH L X f j fp σ es vs kfps hdr ck :=
+    { fetch := h.fetch, segs := h.segs, just := h.just, len := h.len
+      force := fun _ hB ↦ inForce F hB
+      anc := fun _ _ ha hB ↦ Taken.anc F.walked h.layout ha hB
+      main0 := fun hm ↦ hfp (beq_iff_eq.mp (by rw [← h.pins.main, ← (pin_spec h.walk.pin).2.2]; exact hm))
+      frame := hF, kids := hK, jt := hjt, tab := htab, hev := hev, walk := hw, j1 := h.j1, jn := h.jn
+      lastCall := fun hl c hc ↦ by
+        obtain ⟨c', hc', hf, -⟩ := lastCall_tail hw hl (lastOkC_of h.last)
+        rw [hc] at hc'
+        cases hc'
+        exact hf
+      pin := h.walk.pin, vc := h.vc, tabs := h.tabs, last := h.last
+      hP := h.pins.P, hacs := h.pins.acs, hmain := h.pins.main, hcs := h.pins.cs, hname := h.pins.name
+      hnargs := h.pins.nargs, hnret := h.pins.nret, hfs := h.pins.fs, hentry := h.pins.entry, hnx := h.pins.nx
+      henv := h.pins.env, hta := h.pins.ta, hpmax := h.pins.pmax, hG := h.pins.G }
+  exact body_ret H F h.walk
 
 end
 end LeanVM.Guest.B2C.Cplc
