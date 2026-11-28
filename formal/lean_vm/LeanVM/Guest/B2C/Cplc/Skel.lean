@@ -532,12 +532,13 @@ segment leaves to the join, or to the chained table through its block's chained 
 clear), the arm's counts within its cap, then the next arm starts at the next segment from the
 branch's counts, or the walk goes on at the join's segment. A current segment of a block outside
 the arm's is the join's already (the arm ended in a call returning there): the arm adds nothing and
-the cursor stays. The next arm starts at its jump table slot, its chained table read its row. -/
+the cursor stays. No chained `match` comes next: its table jump would leave the arm. The next arm
+starts at its jump table slot, its chained table read its row. -/
 noncomputable def closeArmB (X : SX) (st : SkSt) (p : Pend) (ps : List Pend) (x : ℕ) (own : Bool) : Option SkSt :=
   Local.bindO (bif own then cAdd st.c (sCnt x) else some st.c) fun ca ↦
   natSeq (bif own then (bif Nat.beq (sExit x) Local.exTbl then 0 else sJoin x) else Nat.add (sStart x) 1) fun J ↦
   let ch := own && Nat.beq (sExit x) Local.exTbl
-  bif (ch || !Nat.beq J 0) && (Nat.beq p.k 0 || p.ch == ch) && (Nat.beq p.J 0 || Nat.beq p.J J) &&
+  bif !st.ch && (ch || !Nat.beq J 0) && (Nat.beq p.k 0 || p.ch == ch) && (Nat.beq p.J 0 || Nat.beq p.J J) &&
       (!p.cnt || cLe ca (cOfL (p.caps.headD []))) && (!ch || (!Nat.beq p.chn 0 && Nat.beq (sUsed x) 0)) &&
       Nat.beq (hiOf X.D st.B) st.nb then
     natSeq (cMax p.cm ca) fun cm ↦

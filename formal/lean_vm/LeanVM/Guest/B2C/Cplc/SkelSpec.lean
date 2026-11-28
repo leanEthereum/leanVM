@@ -263,7 +263,7 @@ theorem closeArmB_spec {p : Pend} {ps : List Pend} {x : ℕ} {own : Bool}
     ∃ ca J ch, (bif own then cAdd st.c (sCnt x) else some st.c) = some ca ∧
       J = (bif own then (bif Nat.beq (sExit x) Local.exTbl then 0 else sJoin x) else sStart x + 1) ∧
       ch = (own && Nat.beq (sExit x) Local.exTbl) ∧
-      ((ch || !Nat.beq J 0) && (Nat.beq p.k 0 || p.ch == ch) && (Nat.beq p.J 0 || Nat.beq p.J J) &&
+      (!st.ch && (ch || !Nat.beq J 0) && (Nat.beq p.k 0 || p.ch == ch) && (Nat.beq p.J 0 || Nat.beq p.J J) &&
         (!p.cnt || cLe ca (cOfL (p.caps.headD []))) && (!ch || (!Nat.beq p.chn 0 && Nat.beq (sUsed x) 0)) &&
         Nat.beq (hiOf X.D st.B) st.nb) = true ∧
       ((p.left = 0 ∧ ch = true ∧
