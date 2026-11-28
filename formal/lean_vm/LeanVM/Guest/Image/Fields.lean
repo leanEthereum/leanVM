@@ -47,7 +47,7 @@ namespace LeanVM.Guest.Image
 
 open LeanVM.Guest.Packed
 
-public section
+@[expose] public section
 
 /-- Positions per chunk of a position column. -/
 abbrev posLanes : ℕ := 2 ^ 18

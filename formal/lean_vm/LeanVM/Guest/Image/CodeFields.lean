@@ -28,7 +28,7 @@ namespace LeanVM.Guest.Image
 
 open LeanVM.Guest.Packed
 
-public section
+@[expose] public section
 
 /-- Lanes per chunk of the bytecode's columns. -/
 abbrev codeLanes : ℕ := 2 ^ 17
