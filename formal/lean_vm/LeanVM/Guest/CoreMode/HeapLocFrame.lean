@@ -659,6 +659,104 @@ theorem stk_step (hn : sizeL ss < 1048575) {q : ℕ} {s : Stmt} {c : Ctx} (hq : 
                 by rw [hany, any_take_succ hbi, hbie, Bool.or_false, gemp]⟩⟩
             exact ⟨_, hadv, hin, stk_push hq hin hpwn hcn⟩
 
+/-! ## Along the walk -/
+
+/-- **The stack before each position of the walk.** -/
+theorem walk_frames (hn : sizeL ss < 1048575) {g : G} {F : ℕ → WS} (h0 : (F 0).fr = [])
+    (hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))) :
+    ∀ q, q ≤ sizeL ss → Stk ss q (F q).fr
+  | 0, _ => h0
+  | q + 1, hq => by
+      obtain ⟨s, c, hat⟩ := atL_exists ⟨sizeL ss, 1048575, 0⟩ 0 ss q (Nat.zero_le _) (by omega)
+      obtain ⟨-, fs1, ha, -, hk⟩ := stk_step hn hat (walk_frames hn h0 hs q (by omega))
+      obtain ⟨fs1', I, cn, cu, ha', -, -, he⟩ := step_some (hs q s c hat)
+      rw [ha] at ha'
+      cases ha'
+      show StkAt ss q (F (q + 1)).fr
+      rw [he]; exact hk
+
+/-- **The walk at a position**: the frames popped end there, those advanced are around it, the items and the
+obligations, the state after. -/
+theorem walk_at (hn : sizeL ss < 1048575) {g : G} {F : ℕ → WS} (h0 : (F 0).fr = [])
+    (hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))) {q : ℕ} {s : Stmt} {c : Ctx}
+    (hat : AtB ss q s c) :
+    PopOk ss q (popF c.t (F q).fr).1 ∧ ∃ fs1 I cn cu, InOk ss q fs1 ∧ advance c (popF c.t (F q).fr).2 = some fs1 ∧
+      run g q (some s) c (popF c.t (F q).fr).1 fs1 (F q).I
+        ⟨(F q).nW, (F q).nR, (F q).nF, (F q).nE, (F q).nA, 0, 0⟩ (curOf g s) = some (I, cn, cu) ∧
+      fin g s cn.k cu = true ∧ F (q + 1) = ⟨I, push q s c fs1, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA⟩ := by
+  have hq := hat.range
+  obtain ⟨hp, fs1, ha, hin, -⟩ := stk_step hn hat (walk_frames hn h0 hs q (by have := size_pos s; omega))
+  obtain ⟨fs1', I, cn, cu, ha', hr, hf, he⟩ := step_some (hs q s c hat)
+  rw [ha] at ha'
+  cases ha'
+  exact ⟨hp, fs1, I, cn, cu, hin, ha, hr, hf, he⟩
+
+/-- **At the exit** every frame left ends there. -/
+theorem stk_exit {fs : List Fr} (hs : Stk ss (sizeL ss) fs) : PopOk ss (sizeL ss) fs := by
+  intro f hf
+  obtain ⟨p, hp⟩ : ∃ p, sizeL ss = p + 1 := by
+    cases h : sizeL ss with
+    | zero =>
+      rw [h] at hs
+      have : fs = [] := hs
+      subst this
+      cases hf
+    | succ p => exact ⟨p, rfl⟩
+  rw [hp] at hs
+  obtain ⟨br, ct, h1, h2, h3, h4, h5⟩ := hs.1 f hf
+  have := h1.range
+  exact ⟨br, ct, h1, h2, by omega, by rw [hp]; simpa using h5⟩
+
+/-- **A frame around `q`** is in the arm `j` of `q`. -/
+theorem InOk.arm {q : ℕ} {fs : List Fr} (h : InOk ss q fs) {f : Fr} (hf : f ∈ fs) :
+    ∃ br ct b, AtB ss f.t br ct ∧ IsBr br ∧ f.x = guardN br ∧ f.ite = isIte br ∧ (armsOf br)[f.j]? = some b ∧
+      armSt f.t (armsOf br) f.j ≤ q ∧ q < armSt f.t (armsOf br) f.j + sizeL b := by
+  obtain ⟨br, ct, h1, h2, h3, -, g1, g2, g3, -, -, ⟨hpt, -⟩ | ⟨i, b, hb, hi1, hi2, -, -, gj, -⟩⟩ := h f hf
+  · omega
+  · rw [gj]
+    exact ⟨br, ct, b, h1, h2, g2, g3, hb, hi1, hi2⟩
+
+/-- **A join's frame**: popped with no arm left and no empty arm passed, it lists every arm of its branch, each
+nonempty, with its end and whether it falls through, and its arms end where the branch's subtree does. -/
+theorem PopOk.join {q : ℕ} {pp : List Fr} (h : PopOk ss q pp) {f : Fr} (hf : f ∈ pp) (hr : f.rest = [])
+    (he : f.emp = false) : ∃ br ct, AtB ss f.t br ct ∧ IsBr br ∧ f.t + size br = q ∧ f.pa = ct.a ∧ f.pe = ct.e ∧
+      f.fe = q ∧ (∀ (i : ℕ) (b : List Stmt), (armsOf br)[i]? = some b → b ≠ []) ∧ f.arms = entd (f.t + 1) (armsOf br) := by
+  obtain ⟨br, ct, h1, h2, h3, -, -, -, g4, g5, ⟨-, gr, -, -, garms, -⟩ | ⟨i, b, hb, hi1, hi2, gr, -, -, -, garms,
+    gemp⟩⟩ := h f hf
+  · rw [hr] at gr
+    have hs := size_br h2
+    rw [← gr] at hs
+    refine ⟨br, ct, h1, h2, h3, g4, g5, ?_, fun i b hb ↦ (by rw [← gr] at hb; cases hb), by rw [garms, ← gr]; rfl⟩
+    simp only [Fr.fe, garms]
+    simp only [sizeA] at hs
+    omega
+  · have hd : (armsOf br).drop (i + 1) = [] := by rw [← gr]; exact hr
+    have hlen : (armsOf br).length = i + 1 := by
+      have h1' := List.drop_eq_nil_iff.mp hd
+      have h2' : i < (armsOf br).length := by
+        by_contra hh; rw [List.getElem?_eq_none (by omega)] at hb; cases hb
+      omega
+    have htk : (armsOf br).take (i + 1) = armsOf br := List.take_of_length_le (by omega)
+    obtain ⟨-, hbn⟩ := isEmpty_of_pos (show 0 < sizeL b by omega)
+    refine ⟨br, ct, h1, h2, h3, g4, g5, ?_, fun j b' hb' ↦ ?_, by rw [garms, htk]⟩
+    · simp only [Fr.fe, garms, entd_take_succ hb hbn]
+      have := size_br h2
+      have a1 := sizeA_take_succ hb
+      rw [htk] at a1
+      omega
+    · rcases Nat.lt_or_ge j i with hj | hj
+      · have hm : b' ∈ (armsOf br).take i :=
+          List.mem_of_getElem? (i := j) (by rw [List.getElem?_take]; simpa [hj] using hb')
+        have hx : ((armsOf br).take i).any List.isEmpty = false := by rw [← gemp]; exact he
+        intro hn
+        subst hn
+        exact List.any_eq_false.mp hx [] hm rfl
+      · have hji : j = i := by
+          by_contra hh; rw [List.getElem?_eq_none (by omega)] at hb'; cases hb'
+        subst hji
+        obtain rfl : b = b' := Option.some.inj (hb.symm.trans hb')
+        exact hbn
+
 end
 
 end LeanVM.Guest.CoreMode.HLoc
