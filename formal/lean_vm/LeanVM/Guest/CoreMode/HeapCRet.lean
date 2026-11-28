@@ -80,17 +80,87 @@ theorem getF_keysT : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (getF (keysT 
 
 /-- **The frame run cells a certificate guarantees at return**: each a cell of a `frameAddr` among the atoms,
 its value defined by one of them, or past a nonempty run. -/
+theorem frRun_mem {kp : ℕ} {run : List V} : ∀ {fr : List (ℕ × List V)}, frRun kp fr = some run → (kp, run) ∈ fr
+  | [], h => by cases h
+  | r :: fr, h => by
+    rw [frRun] at h
+    cases hb : Nat.beq r.1 kp with
+    | true =>
+      rw [hb, Bool.cond_true, Option.some.injEq] at h
+      subst h
+      rw [← Nat.eq_of_beq_eq_true hb]
+      exact List.mem_cons_self
+    | false =>
+      rw [hb, Bool.cond_false] at h
+      exact List.mem_cons_of_mem _ (frRun_mem h)
+
+/-- What `faStep` checks of a cell: its run's suffix `s` from it, `run[i]` (the head) defined or the run past. -/
+theorem faStep_spec {D : Trie Unit} {o : Option (List V × Bool)} {k : List V → Bool → Bool}
+    (h : faStep D o k = true) :
+    ∃ s ne, o = some (s, ne) ∧ k s ne = true ∧ (s = [] → ne = true) ∧ ∀ v t, s = v :: t → faDef D v = true := by
+  match o, h with
+  | some ([], ne), h =>
+    rw [faStep, Bool.and_eq_true] at h
+    refine ⟨[], ne, rfl, h.2, fun _ ↦ h.1, ?_⟩
+    intro _ _ h'
+    cases h'
+  | some (v :: t, ne), h =>
+    rw [faStep, Bool.and_eq_true] at h
+    refine ⟨v :: t, ne, rfl, h.2, ?_, ?_⟩
+    · intro h'
+      cases h'
+    · intro v' t' h'
+      cases h'
+      exact h.1
+
+/-- `faGo`'s cells: each a cell of the first run of its `frameAddr`, `run[i]` defined or past a nonempty run. -/
+theorem faGo_spec {D : Trie Unit} {fr : List (ℕ × List V)} : ∀ {l : List (ℕ × ℕ)} {ok : Bool} {kp j : ℕ}
+    {rs : List V} {ne : Bool}, faGo D fr ok kp j rs ne l = true →
+    (ok = true → ∃ run, frRun kp fr = some run ∧ rs = run.drop j ∧ ne = !run.isEmpty) →
+    ∀ p ∈ l, ∃ run, frRun p.1 fr = some run ∧
+      ((∃ v, run[p.2]? = some v ∧ faDef D v = true) ∨ (run ≠ [] ∧ run.length ≤ p.2))
+  | [], _, _, _, _, _, _, _, p, hp => by cases hp
+  | q :: l, ok, kp, j, rs, ne, h, hinv, p, hp => by
+    rw [faGo] at h
+    obtain ⟨s, ne', ho, hk, hnil, hcons⟩ := faStep_spec h
+    have hrun : ∃ run, frRun q.1 fr = some run ∧ s = run.drop q.2 ∧ ne' = !run.isEmpty := by
+      cases hg : (ok && Nat.beq q.1 kp && Nat.ble j q.2) with
+      | true =>
+        rw [hg, Bool.cond_true, Option.some.injEq, Prod.mk.injEq] at ho
+        simp only [Bool.and_eq_true, Nat.ble_eq] at hg
+        obtain ⟨⟨hok, hq⟩, hj⟩ := hg
+        obtain ⟨run, hr, rfl, rfl⟩ := hinv hok
+        rw [Nat.eq_of_beq_eq_true hq]
+        refine ⟨run, hr, ?_, ho.2.symm⟩
+        rw [← ho.1, List.drop_drop, Nat.add_sub_cancel' hj]
+      | false =>
+        rw [hg, Bool.cond_false] at ho
+        obtain ⟨run, hr, hrs⟩ := Option.map_eq_some_iff.mp ho
+        rw [Prod.mk.injEq] at hrs
+        exact ⟨run, hr, hrs.1.symm, hrs.2.symm⟩
+    rcases List.mem_cons.mp hp with rfl | hp
+    · obtain ⟨run, hr, rfl, rfl⟩ := hrun
+      refine ⟨run, hr, ?_⟩
+      cases hd : run.drop p.2 with
+      | nil =>
+        right
+        refine ⟨fun h ↦ ?_, List.drop_eq_nil_iff.mp hd⟩
+        have := hnil hd
+        rw [h] at this
+        cases this
+      | cons v t =>
+        left
+        refine ⟨v, ?_, hcons v t hd⟩
+        rw [← List.head?_drop, hd, List.head?_cons]
+    · exact faGo_spec hk (fun _ ↦ hrun) p hp
+
 theorem faOk_spec {as : List Atom} {fas : List (ℕ × ℕ)} (h : faOk as (dstKeys as) fas = true) :
     ∀ p ∈ fas, (∃ run v, Atom.frameAddr (V.n p.1) run ∈ as ∧ run[p.2]? = some v ∧ ∃ a ∈ as, v ∈ atomDst a) ∨
       ∃ run, Atom.frameAddr (V.n p.1) run ∈ as ∧ run ≠ [] ∧ run.length ≤ p.2 := by
   intro p hp
-  rw [faOk, Exec.listSeq_eq, List.all_eq_true] at h
-  obtain ⟨⟨k, run⟩, hr, hfa⟩ := List.any_eq_true.mp (h p hp)
-  obtain ⟨a, ha, hfr⟩ := List.mem_filterMap.mp hr
-  simp only [Bool.and_eq_true, faCell, Bool.or_eq_true] at hfa
-  obtain ⟨hk, hv⟩ := hfa
-  have hk : k = p.1 := Nat.eq_of_beq_eq_true hk
-  subst hk
+  rw [faOk, Exec.listSeq_eq] at h
+  obtain ⟨run, hr, hv⟩ := faGo_spec h (fun h ↦ by cases h) p hp
+  obtain ⟨a, ha, hfr⟩ := List.mem_filterMap.mp (frRun_mem hr)
   have ha : Atom.frameAddr (V.n p.1) run ∈ as := by
     cases a with
     | frameAddr q run' =>
@@ -101,26 +171,21 @@ theorem faOk_spec {as : List Atom} {fas : List (ℕ × ℕ)} (h : faOk as (dstKe
         obtain ⟨rfl, rfl⟩ := hfr
         rwa [vnum_eq hqn] at ha
     | _ => simp [frOf] at hfr
-  rcases hv with hv | hv
+  rcases hv with ⟨v, hri, hv⟩ | ⟨hne, hle⟩
   · left
-    cases hri : run[p.2]? with
-    | none => rw [hri] at hv; cases hv
-    | some v =>
-      simp only [hri] at hv
-      cases hvn : vnum v with
-      | none => simp only [hvn] at hv; cases hv
-      | some k' =>
-        simp only [hvn] at hv
-        rcases getF_keysT _ _ hv with hm | hm
-        · obtain ⟨v', hv', hv'n⟩ := List.mem_filterMap.mp hm
-          obtain ⟨a', ha', hva'⟩ := List.mem_flatMap.mp hv'
-          refine ⟨run, v, ha, hri, a', ha', ?_⟩
-          rw [vnum_eq hvn, ← vnum_eq hv'n]
-          exact hva'
-        · simp [getF_nil] at hm
-  · right
-    simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff, Nat.ble_eq] at hv
-    exact ⟨run, ha, hv.1, hv.2⟩
+    rw [faDef] at hv
+    cases hvn : vnum v with
+    | none => rw [hvn] at hv; cases hv
+    | some k' =>
+      rw [hvn] at hv
+      rcases getF_keysT _ _ hv with hm | hm
+      · obtain ⟨v', hv', hv'n⟩ := List.mem_filterMap.mp hm
+        obtain ⟨a', ha', hva'⟩ := List.mem_flatMap.mp hv'
+        refine ⟨run, v, ha, hri, a', ha', ?_⟩
+        rw [vnum_eq hvn, ← vnum_eq hv'n]
+        exact hva'
+      · simp [getF_nil] at hm
+  · exact Or.inr ⟨run, ha, hne, hle⟩
 
 /-- No frame run cell guaranteed (`HCert.fas` empty), none among them. -/
 theorem noFAX {H : HCert} (hn : H.fas = []) {σ : Val} {x : K} : ¬ FAX H σ x := by
