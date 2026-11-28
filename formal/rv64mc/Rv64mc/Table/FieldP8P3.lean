@@ -10,7 +10,8 @@
 
   * `eSumU16F`, `eSumU16W`, `eSumRcBitsF`, `eSumRcBitsW`, `eSumEmbedBitsF`, `eSumEmbedBitsW`, `eSumProjectF`,
     `eSumProjectW`, `sumChainF`, `sumChainW`, `eSumNovelF`,
-    `eSumNovelW`, `eSumRangeF`, `eSumRangeW`
+    `eSumNovelW`, `eSumRangeF`, `eSumRangeW`,
+    `eSumBlockF`, `eSumBlockW`
 -/
 
 import Rv64mc.Table.RuntimeT
@@ -21,6 +22,7 @@ import Rv64mc.Proof.Field.ESumProjectW
 import Rv64mc.Proof.Field.SumChainW
 import Rv64mc.Proof.Field.ESumNovelW
 import Rv64mc.Proof.Field.ESumRangeW
+import Rv64mc.Proof.Field.ESumBlockW
 import Rv64mc.Table.FieldT
 import Rv64mc.Gen.Needs
 import Rv64mc.Gen.Link.Verifier.Field.E
@@ -123,6 +125,20 @@ theorem eSumRangeW (hd : FieldT.ClmulTable env)
       Needs.Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0 :=
   ESumRangeW.ofT (eSumRangeF env hd ht)
 
+/-- `Bytecode::evaluate`'s block value (function 24) computes its sum. -/
+theorem eSumBlockF (hd : FieldT.ClmulTable env) :
+    ESumBlockW.SumFnT env (liftProg fns) Idx.Verifier.Field.E.SumMapIterTKVecU16EEvaluH09540813
+      Needs.Verifier.Field.E.SumMapIterTKVecU16EEvaluH09540813 :=
+  ESumBlockW.total env _ _ _ Verifier.Field.E.SumMapIterTKVecU16EEvaluH09540813.tmpl_eq
+    Verifier.Field.E.SumMapIterTKVecU16EEvaluH09540813.wf (by decide) (by decide) (eSumU16F env)
+    (FieldT.baseMul env hd)
+
+/-- **Its windowed partial contract.** -/
+theorem eSumBlockW (hd : FieldT.ClmulTable env) :
+    ESumBlockW.specW env (liftProg fns) Idx.Verifier.Field.E.SumMapIterTKVecU16EEvaluH09540813
+      Needs.Verifier.Field.E.SumMapIterTKVecU16EEvaluH09540813 :=
+  ESumBlockW.ofT (eSumBlockF env hd)
+
 end Rv64mc.Table.FieldP8P3
 
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumU16F' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -180,3 +196,11 @@ end Rv64mc.Table.FieldP8P3
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumRangeW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.FieldP8P3.eSumRangeW
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumBlockF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumBlockF
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumBlockW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumBlockW
