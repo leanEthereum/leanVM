@@ -304,6 +304,7 @@ structure Match (env : Env) (S : SState) (m : MachineData) : Prop where
   aliases : ∀ x r o, S.aliases.lookup x = some (r, o) → x.eval env = env.base r + BitVec.ofInt 64 o
   outside : ∀ a, env.Outside a → m.dmem.get? a = env.mem0.get? a
   vregs : ∀ r v, S.vreg r = some v → m.zmms.get512 r = v.eval env
+  aligned : ∀ r k, (r, k) ∈ S.aligns → (env.base r).toNat % 2 ^ k = 0
   known : ∀ w ∈ S.known, ∀ i < w.n,
     env.mem0.get? (env.base w.r + BitVec.ofNat 64 (w.off + i)) =
       some (byteOf (w.v.eval env) i) := by

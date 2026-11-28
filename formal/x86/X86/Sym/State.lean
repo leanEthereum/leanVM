@@ -54,6 +54,8 @@ structure SState where
   known : List Write := []
   /-- The vector registers, in `RegMm.idx`'s order; `none` (or past the list) is unknown. -/
   vregs : List (Option VSym) := []
+  /-- Facts `(r, k)`: region `r`'s base is a multiple of `2 ^ k`; they allow aligned accesses. -/
+  aligns : List (Nat × Nat) := []
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- How a block ends. -/

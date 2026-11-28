@@ -525,6 +525,10 @@ adds, `Match.withAlias`). -/
 def withAlias (S : SState) (x : Sym) (r : Nat) (o : Int) : SState :=
   { S with aliases := (x, r, o) :: S.aliases }
 
+/-- `S` with region `r`'s base a multiple of `2 ^ k` (a fact a proof adds, `Match.withAlign`). -/
+def withAlign (S : SState) (r k : Nat) : SState :=
+  { S with aligns := (r, k) :: S.aligns }
+
 /-- `S` with the bound `x < B` (a fact a proof adds, `Match.withBound`). -/
 def withBound (S : SState) (x : Sym) (B : Nat) : SState :=
   { S with bounds := (x, B) :: S.bounds }
@@ -948,6 +952,28 @@ def vstore (S : SState) (a : Sym) (v : VSym) : AvxWidth → Option SState
     S.storeAt (mkAdd64 a (.lit 24)) 8 (mkVLane v 3)
   | .W512 => none
 
+/-- Whether an access of `n` bytes at `a` is aligned: at an offset of a region that is a multiple of `n`, the region's
+base a multiple of a power of two that `n` divides (`SState.aligns`). -/
+def aligned (S : SState) (a : Sym) (n : Nat) : Bool :=
+  match S.access a n with
+  | some (r, o) => o % n == 0 && S.aligns.any fun p => p.1 == r && 2 ^ p.2 % n == 0
+  | none => false
+
+/-- A vector operand of an aligned move (`checkAlign`): a memory one must be aligned. -/
+def vreadA (S : SState) {w : AvxWidth} : AvxRegOrMem w → Option VSym
+  | .avx r => S.vreg r.base
+  | .mem a => do
+    let x ← S.addr a
+    if S.aligned x w.bytes then S.vload x w else none
+
+/-- A destination of an aligned move (`checkAlign`): a memory one must be aligned. -/
+def vwriteA (S : SState) {w : AvxWidth} (d : AvxDst w) (u : VSym) : Option SState :=
+  match d with
+  | .avx r => some (S.setVReg r.base (some u))
+  | .mem a => do
+    let x ← S.addr a
+    if S.aligned x w.bytes then S.vstore x u w else none
+
 /-- A vector register or memory operand of width `w` (`AvxRegOrMem.interp`, unaligned); its low `w` bits are the
 value. -/
 def vread (S : SState) {w : AvxWidth} : AvxRegOrMem w → Option VSym
@@ -975,6 +1001,12 @@ def vmov (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState ×
   let S' ← S.vwrite dst (.un .low w v)
   fall S'
 
+/-- An aligned move of width `w` (`VMOVDQA`, `VMOVAPS`). -/
+def vmovA (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let v ← S.vreadA src
+  let S' ← S.vwriteA dst (.un .low w v)
+  fall S'
+
 /-- A binary vector operation, `src2` read first as Kraken does. -/
 def vbin (op : VBin) (dst : AvxDst w) (src1 src2 : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
   let b ← S.vread src2
@@ -994,6 +1026,8 @@ end Step
 def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState × Exit)
   | _, .vmovdqu dst src, S => Step.vmov dst src S
   | _, .vmovups dst src, S => Step.vmov dst src S
+  | _, .vmovdqa dst src, S => Step.vmovA dst src S
+  | _, .vmovaps dst src, S => Step.vmovA dst src S
   | _, .vpand dst a b, S => Step.vbin .and dst a b S
   | _, .vpandn dst a b, S => Step.vbin .andn dst a b S
   | _, .vpor dst a b, S => Step.vbin .or dst a b S

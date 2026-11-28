@@ -186,6 +186,7 @@ theorem match_init [Labels] {env : Env} {regions : List Nat} {known : List (Reg6
   outside a _ := by rw [hmem]
   vregs r v h := by
     cases r <;> simp [SState.vreg, init, allMms, RegMm.idx] at h <;> subst h <;> exact hzmms _
+  aligned r k h := by cases h
   known := by intro w h; cases h
 
 end

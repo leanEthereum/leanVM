@@ -348,7 +348,7 @@ theorem Match.storeSlots (hm : Match env S m) (hwf : env.WF) {a u x : Sym} {n r 
     have := le_toNat_sub k (b + BitVec.ofNat 64 (o + s * X)) n (by omega) (by omega)
     omega
   refine ⟨hm.regs, hm.flags, hm.regions, fun r' b' sz' hb' i hi => ?_, hm.labels,
-    hm.bounds, hm.aliases, fun k hk => ?_, hm.vregs, hm.known⟩
+    hm.bounds, hm.aliases, fun k hk => ?_, hm.vregs, hm.aligned, hm.known⟩
   · have hK : (b' + BitVec.ofNat 64 i).toNat = b'.toNat + i :=
       toNat_add_ofNat b' i (by have := hwf.noWrap r' b' sz' hb'; omega)
     show _ = memByte env ((List.range B).map (slotWrite S.mem r o s n x u) ++ S.mem) r' b' i
@@ -503,7 +503,7 @@ theorem Match.storeAt (hm : Match env S m) (hwf : env.WF) {a u : Sym} {n : Nat} 
       have := le_toNat_sub k (b + BitVec.ofNat 64 o) n (by omega) (by omega)
       omega
     refine ⟨hm.regs, hm.flags, hm.regions, fun r' b' sz' hb' i hi => ?_, hm.labels,
-      hm.bounds, hm.aliases, fun k hk => ?_, hm.vregs, hm.known⟩
+      hm.bounds, hm.aliases, fun k hk => ?_, hm.vregs, hm.aligned, hm.known⟩
     · have hK : (b' + BitVec.ofNat 64 i).toNat = b'.toNat + i :=
         toNat_add_ofNat b' i (by have := hwf.noWrap r' b' sz' hb'; omega)
       by_cases hin : r' = r ∧ o ≤ i ∧ i < o + n

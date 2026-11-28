@@ -313,6 +313,7 @@ theorem Match.setVReg (hm : Match env S m) {w : AvxWidth} (r : AvxReg w) {u : VS
   aliases := hm.aliases
   outside := hm.outside
   known := hm.known
+  aligned := hm.aligned
   vregs r' v' h := by
     rcases S.vreg_setVReg r.base r' (some u) h with ⟨rfl, hv⟩ | ⟨hne, hv⟩
     · cases hv
@@ -381,6 +382,89 @@ theorem Match.vwrite (hm : Match env S m) (hwf : env.WF) {w : AvxWidth} {d : Avx
     rw [hy]
     exact hnext _ hm'
 
+/-! ## Alignment -/
+
+/-- **An alignment the machine state satisfies** may be added. -/
+theorem Match.withAlign (hm : Match env S m) {r k : Nat} (h : (env.base r).toNat % 2 ^ k = 0) :
+    Match env (S.withAlign r k) m :=
+  { hm with
+    aligned := fun r' k' hr => by
+      rcases List.mem_cons.mp hr with hr | hr
+      · cases hr
+        exact h
+      · exact hm.aligned r' k' hr }
+
+/-- An access the symbolic executor finds aligned is aligned. -/
+theorem Match.aligned_ok (hm : Match env S m) (hwf : env.WF) {a : Sym} {n : Nat} (hn : 0 < n)
+    (h : S.aligned a n = true) :
+    isAligned n (a.eval env) = true := by
+  unfold SState.aligned at h
+  split at h
+  · rename_i r o hacc
+    simp only [Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at h
+    obtain ⟨ho, ⟨r', k⟩, hmem, hrk⟩ := h
+    obtain ⟨rfl, hk⟩ := hrk
+    obtain ⟨b, sz, hb, hle, ha⟩ := hm.access hacc
+    have hbase := hm.aligned _ k hmem
+    rw [Env.base_eq hb] at hbase
+    have hnw := hwf.noWrap _ _ _ hb
+    unfold isAligned
+    rw [ha, toNat_add_ofNat _ _ (by omega)]
+    simp only [beq_iff_eq]
+    have hd : n ∣ b.toNat := Nat.dvd_trans (Nat.dvd_of_mod_eq_zero hk) (Nat.dvd_of_mod_eq_zero hbase)
+    exact Nat.mod_eq_zero_of_dvd (Nat.dvd_add hd (Nat.dvd_of_mod_eq_zero ho))
+  · cases h
+
+/-- **An operand of an aligned move is Kraken's.** -/
+theorem Match.vreadA (hm : Match env S m) (hwf : env.WF) {w : AvxWidth} {o : AvxRegOrMem w} {v : VSym}
+    (h : S.vreadA o = some v) (p : Std.Rco Int64) {ret : w.type → MachineData → Effects}
+    {post : MachineState → Prop} (hret : (ret (vlow w (v.eval env)) m).All post) :
+    (o.interp m p ret (checkAlign := true)).All post := by
+  cases o with
+  | avx r => exact hm.vread hwf (show S.vread (AvxRegOrMem.avx r) = some v from h) p hret
+  | mem a =>
+    simp only [SState.vreadA, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨xa, hxa, hv⟩ := h
+    split at hv
+    · rename_i hal
+      have hl := hm.vload hwf hv
+      show (m.loadAvx _ w ret true).All post
+      unfold MachineData.loadAvx
+      rw [hm.addr hxa p, hm.aligned_ok hwf (by cases w <;> decide) hal]
+      simp only [Bool.not_true, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
+      rw [Effects.All_require_read_access, hl]
+      show (ret (BitVec.ofInt w.bits ((vlow w (v.eval env)).toNat : Int)) m).All post
+      rw [BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      exact hret
+    · cases hv
+
+/-- **A destination of an aligned move is Kraken's**, of a value already zero-extended. -/
+theorem Match.vwriteA (hm : Match env S m) (hwf : env.WF) {w : AvxWidth} {d : AvxDst w} {u : VSym}
+    {S' : SState} (h : S.vwriteA d u = some S') {x : w.type} (hu : u.eval env = vext w x)
+    (p : Std.Rco Int64) {next : MachineData → Effects} {post : MachineState → Prop}
+    (hnext : ∀ m', Match env S' m' → (next m').All post) :
+    (m.setAvx d x p next (checkAlign := true)).All post := by
+  cases d with
+  | avx r =>
+    cases h
+    exact hnext _ (hm.setVReg r hu)
+  | mem a =>
+    simp only [SState.vwriteA, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨xa, hxa, hs⟩ := h
+    split at hs
+    · rename_i hal
+      obtain ⟨hl, hm'⟩ := hm.vstore hwf hs
+      rw [hu, vlow_vext] at hm'
+      show (m.storeAvx _ x next true).All post
+      unfold MachineData.storeAvx
+      rw [hm.addr hxa p, hm.aligned_ok hwf (by cases w <;> decide) hal]
+      simp only [Bool.not_true, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
+      rw [Effects.All_require_write_access]
+      obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp hl
+      rw [hy]
+      exact hnext _ hm'
+    · cases hs
+
 /-! ## Instructions -/
 
 /-- **A vector instruction is sound**: where the symbolic executor steps it, the machine reaches a state the
@@ -417,6 +501,18 @@ theorem vmov_ok {w : AvxWidth} (dst : AvxDst w) (src : AvxRegOrMem w) {S S' : SS
   obtain ⟨v, hv, S1, hw, hf⟩ := h
   cases hf
   exact hm.vread hwf hv p (hm.vwrite hwf hw rfl p fun _ h' => done_fall h')
+
+/-- An aligned move. -/
+theorem vmovA_ok {w : AvxWidth} (dst : AvxDst w) (src : AvxRegOrMem w) {S S' : SState} {x : Exit}
+    {m : MachineData} (p : Std.Rco Int64) (hwf : env.WF) (hm : Match env S m)
+    (h : Step.vmovA dst src S = some (S', x)) :
+    (src.interp m p (checkAlign := true)
+      (fun v m => m.setAvx dst v p (checkAlign := true) (fun m' => .done ⟨m', p.upper⟩))).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [Step.vmovA, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨v, hv, S1, hw, hf⟩ := h
+  cases hf
+  exact hm.vreadA hwf hv p (hm.vwriteA hwf hw rfl p fun _ h' => done_fall h')
 
 /-- A binary operation whose value is `F` of the operands. -/
 theorem vbin_ok (op : VBin) {w : AvxWidth} (F : w.type → w.type → w.type)
@@ -493,7 +589,7 @@ theorem ok_vzeroupper {w : AvxWidth} : AvxOk env (w := w) .vzeroupper := by
   refine done_fall ?_
   exact { regs := hm.regs, flags := hm.flags, regions := hm.regions, mem := hm.mem, labels := hm.labels,
           bounds := hm.bounds, aliases := hm.aliases, outside := hm.outside, known := hm.known,
-          vregs := fun r v hv => by
+          aligned := hm.aligned, vregs := fun r v hv => by
             show m.zmms.zeroUpper.get512 r = _
             rw [get512_zeroUpper]
             unfold SState.vreg at hv
@@ -523,6 +619,8 @@ theorem avxOp_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   cases op with
   | vmovdqu dst src => exact vmov_ok dst src p hwf hm h
   | vmovups dst src => exact vmov_ok dst src p hwf hm h
+  | vmovdqa dst src => exact vmovA_ok dst src p hwf hm h
+  | vmovaps dst src => exact vmovA_ok dst src p hwf hm h
   | vpand dst a b => exact vbin_ok .and (· &&& ·) (fun _ _ => rfl) dst a b p hwf hm h
   | vpandn dst a b => exact vbin_ok .andn (fun x y => ~~~x &&& y) (fun _ _ => rfl) dst a b p hwf hm h
   | vpor dst a b => exact vbin_ok .or (· ||| ·) (fun _ _ => rfl) dst a b p hwf hm h

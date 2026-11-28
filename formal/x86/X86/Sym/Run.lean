@@ -420,6 +420,7 @@ theorem Match.withReg (hm : Match env S m) {r : Reg64} {v : Sym}
   aliases := hm.aliases
   outside := hm.outside
   vregs := hm.vregs
+  aligned := hm.aligned
   known := hm.known
 
 /-- **An alias the machine state satisfies** may be added. -/
