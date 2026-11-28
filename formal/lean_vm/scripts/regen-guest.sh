@@ -6,6 +6,7 @@
 #   scripts/regen-guest.sh --check         # write nothing, fail if any file is stale
 #   scripts/regen-guest.sh --from STEP     # resume at STEP: export core changes vt cert bridge core-mode memory res whir count tables decoder
 #   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
+#   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
 #
 # Run from anywhere; it works in lean_vm. Each step's generator reads only what the steps before it
 # wrote, so a step that fails names what to fix before the rest can run, and `--from` resumes there.
@@ -20,13 +21,14 @@
 # WHIR's folding).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-check=() from=export jobs=()
+check=() from=export jobs=() lean_done=
 while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
     --from) from=$2; shift ;;
     --jobs) jobs=(--jobs "$2"); shift ;;
-    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N]" >&2; exit 2 ;;
+    --lean-done) lean_done=$2; shift ;;
+    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--lean-done FILE]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -315,10 +317,22 @@ if [ ${#check[@]} -eq 0 ]; then
       if [ "$rc" -eq 0 ]; then touch "$tmp/$p.ok"; else exit 1; fi
     ) & pids+=($!)
   done
+  # `--lean-done`: once every part that builds with Lake has ended (the rest only run Lean on built modules)
+  watcher=
+  if [ -n "$lean_done" ]; then
+    (
+      for p in exes core_ir cert memory tables decoder; do
+        case " ${todo[*]} " in *" $p "*) ;; *) continue ;; esac
+        until [ -e "$tmp/$p.ok" ] || [ -e "$tmp/$p.failed" ]; do sleep 1; done
+      done
+      touch "$lean_done"
+    ) & watcher=$!
+  fi
   for i in "${!todo[@]}"; do
     wait "${pids[$i]}" || failed+=("${todo[$i]}")
     [ -e "$tmp/${todo[$i]}.out" ] && cat "$tmp/${todo[$i]}.out"
   done
+  [ -z "$watcher" ] || wait "$watcher"
   if [ ${#failed[@]} -gt 0 ]; then
     echo "error: failed: ${failed[*]}" >&2
     exit 1
@@ -356,6 +370,7 @@ if [ ${#targets[@]} -gt 0 ]; then
   python3 -I ../lake-build.py . $(printf '%s\n' "${targets[@]}" | sort -u) ${jobs[@]+"${jobs[@]}"}
 fi
 built=1
+[ -z "$lean_done" ] || touch "$lean_done"
 run_parts "${parts[@]}"
 if [ ${#failed[@]} -gt 0 ]; then
   echo "error: stale or failed: ${failed[*]}" >&2

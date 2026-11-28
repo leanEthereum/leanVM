@@ -1591,7 +1591,9 @@ class Fr:
     def lean(self):
         assert all(not r for r in self.rest)
         b = lambda x: 'true' if x else 'false'  # noqa: E731
-        arms = ', '.join(f'({a}, {e}, {b(f)})' for a, e, f in self.arms)
+        # an arm per line: Lean writes a reference's position in the `.ilean` by walking its line from the start,
+        # so a frame on one line costs time quadratic in its length
+        arms = ','.join(f'\n      ({a}, {e}, {b(f)})' for a, e, f in self.arms)
         return (f'⟨{self.t}, {"none" if self.x is None else f"some {self.x}"}, {b(self.ite)}, '
                 f'[{", ".join("[]" for _ in self.rest)}], {self.nx}, {self.j}, {self.a}, {self.pa}, {self.pe}, '
                 f'[{arms}], {b(self.emp)}⟩')
@@ -1759,7 +1761,8 @@ class Cert:
         self.units = g.n + sum(len(pc.items) for pc in self.ps)
 
     def cut(self, I, cnt, frames):
-        return (f'(HLoc.cut {I} [{", ".join(f.lean() for f in frames)}] '
+        fs = ','.join('\n    ' + f.lean() for f in frames)
+        return (f'(HLoc.cut {I} [{fs}] '
                 + ' '.join(str(cnt[t]) for t in TABLES) + ')')
 
     def data(self):
