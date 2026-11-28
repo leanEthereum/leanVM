@@ -12,10 +12,11 @@ public import LeanVM.Guest.CoreMode.HeapCSpec
 /-!
 # `okBody` and `okLoop` toward `HeapCSpec`
 
-`okBody_parts`, `okLoop_parts`, `entryOk_parts`, `tabsOk_parts`: what `HLoc.okBody` and `HLoc.okLoop` check, one
-conjunct each (`items_mem`, `item_wit`, `item_def` split the item check by kind); `walk_spec`: the walk's states.
-`okBody_params` and `okBody_loop` are `HeapCSpec`'s first two fields, `okLoop_params` the first for `okLoop`;
-`okBody_spec` (`HeapLocSound.lean`) and `okLoop_spec` (`HeapLocLoop.lean`) give the whole.
+`okBody_parts`, `okLoop_parts`, `preBody_parts`, `entryOk_parts`, `tabsOk_parts`: what `HLoc.okBody`, `HLoc.okLoop`
+and a dispatch arm (`HLoc.okArm`) check, one conjunct each (`items_mem`, `item_wit`, `item_def` split the item check
+by kind); `walk_spec`: the walk's states. `okBody_params` and `okBody_loop` are `HeapCSpec`'s first two fields,
+`okLoop_params` the first for `okLoop`; `okBody_spec`, `okSel_spec` (`HeapLocSound.lean`) and `okLoop_spec`
+(`HeapLocLoop.lean`) give the whole.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -82,6 +83,17 @@ theorem walkOk_spec {g : G} {ss : List Stmt} {n : ℕ} {st0 : WS} {ends : List �
     rw [beq_t h.1] at hw
     exact ⟨st, hw, h.2⟩
   · cases h
+
+/-- **What `preBody` checks.** -/
+theorem preBody_parts {f : Fn} {H : HCert} {n : ℕ} (h : preBody T f H n = true) :
+    f.params = (List.range f.params.length).map V.n ∧
+      faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas = true ∧ H.arms = [] ∧ H.sig.term = [] ∧
+      entryOk T n f.params.length H = true := by
+  simp only [preBody, Bool.and_eq_true, List.isEmpty_iff] at h
+  obtain ⟨⟨⟨⟨hp, hfa⟩, ha⟩, ht⟩, he⟩ := h
+  refine ⟨?_, hfa, ha, ht, he⟩
+  rw [List.range_eq_range']
+  exact paramsN_eq _ 0 hp
 
 /-- **What `okBody` checks.** -/
 theorem okBody_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}

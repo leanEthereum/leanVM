@@ -72,7 +72,7 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
     (hrc : r < cnt g.T i) (hd : DefAt W i r q (.call f args rets) c) (hG : GoodAt g.T S q) (hr : S.Runs q)
     (hm : S.HM (q + 1)) : S.Hd (rowF g.T i r) (q + 1) := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, hL1, hL2, hxq, hpa, ho, e1, e2, hst, h11,
-    h13, h16, h9⟩ := hd
+    h13, h16, h9, h10⟩ := hd
   have hIx := W.hI x hx
   have hRM := evM_call hS hat hr hm
   rw [← hsig] at hRM
@@ -97,6 +97,7 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
   | fact hk => exact absurd hk h11
   | base hk => exact absurd hk h13
   | eqn hk hlv => exact absurd hlv (h9 hk)
+  | sel hk hlv => exact absurd hlv (h10 hk)
   | joinW hk => exact absurd hk h16
   | joinR hk => exact absurd hk h16
   | rdef hk h25 hc0 hS' hlo hhi _ =>
@@ -221,7 +222,7 @@ theorem callIf_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T =
     (hd : DefAt W i r q (.callIf cv f args) c) (hG : GoodAt g.T S q) (hr : S.Runs q) :
     S.Hd (rowF g.T i r) (q + 1) := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, hL1, -, hxq, hpa, ho, e1, e2, -, h11,
-    h13, h16, h9⟩ := hd
+    h13, h16, h9, h10⟩ := hd
   have hIx := W.hI x hx
   have hI1 : ∀ y ∈ L1, item g.T y = true ∧ fld y 5 1048576 = q := fun y hy ↦ ⟨W.hI y (hL1 y hy).1, (hL1 y hy).2⟩
   cases one_view ho with
@@ -240,6 +241,7 @@ theorem callIf_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T =
   | fact hk => exact absurd hk h11
   | base hk => exact absurd hk h13
   | eqn hk hlv => exact absurd hlv (h9 hk)
+  | sel hk hlv => exact absurd hlv (h10 hk)
   | joinW hk => exact absurd hk h16
   | joinR hk => exact absurd hk h16
   | qdef hk h25 hc0 hS' hlo hhi hk' _ =>
@@ -310,7 +312,7 @@ theorem ret_def (W : Wk g S.ss) (hp : prodsOk g.T = true) (hnW : g.T.nW ≤ 1048
     {i r q : ℕ} {vs : List V} {c : Ctx} (hi : i ≤ 6) (hrc : r < cnt g.T i) (hd : DefAt W i r q (.ret vs) c)
     (hE : GoodE g.T S q) (hr : S.Runs q) : i = 0 ∧ S.Hd (rowF g.T i r) q := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, hL1, -, hxq, hpa, ho, e1, e2, -, h11,
-    h13, h16, h9⟩ := hd
+    h13, h16, h9, h10⟩ := hd
   have hIx := W.hI x hx
   have hI1 : ∀ y ∈ L1, item g.T y = true ∧ fld y 5 1048576 = q := fun y hy ↦ ⟨W.hI y (hL1 y hy).1, (hL1 y hy).2⟩
   have hs1 : ∀ f args rets, Stmt.ret vs ≠ .call f args rets := fun _ _ _ h ↦ by cases h
@@ -331,6 +333,7 @@ theorem ret_def (W : Wk g S.ss) (hp : prodsOk g.T = true) (hnW : g.T.nW ≤ 1048
   | fact hk => exact absurd hk h11
   | base hk => exact absurd hk h13
   | eqn hk hlv => exact absurd hlv (h9 hk)
+  | sel hk hlv => exact absurd hlv (h10 hk)
   | joinW hk => exact absurd hk h16
   | joinR hk => exact absurd hk h16
   | rdef => exact (path_noCall (S := S) (P := fun _ ↦ False) (Pq := fun _ _ ↦ True) hp hE hs1 hs2 hpa hI1).elim
@@ -377,7 +380,7 @@ theorem noDef (hp : prodsOk g.T = true) {i r q : ℕ} {s : Stmt} {c : Ctx} (hs :
     (hs1 : ∀ f args rets, s ≠ .call f args rets) (hs2 : ∀ cv f args, s ≠ .callIf cv f args)
     (hs3 : ∀ vs, s ≠ .ret vs) (W : Wk g S.ss) (hd : DefAt W i r q s c) (hG : GoodAt g.T S q) : False := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, hL1, -, hxq, hpa, ho, e1, e2, -, h11,
-    h13, h16, h9⟩ := hd
+    h13, h16, h9, h10⟩ := hd
   have hI1 : ∀ y ∈ L1, item g.T y = true ∧ fld y 5 1048576 = q := fun y hy ↦ ⟨W.hI y (hL1 y hy).1, (hL1 y hy).2⟩
   cases one_view ho with
   | wit => omega
@@ -395,6 +398,7 @@ theorem noDef (hp : prodsOk g.T = true) {i r q : ℕ} {s : Stmt} {c : Ctx} (hs :
   | fact hk => exact absurd hk h11
   | base hk => exact absurd hk h13
   | eqn hk hlv => exact absurd hlv (h9 hk)
+  | sel hk hlv => exact absurd hlv (h10 hk)
   | joinW hk => exact absurd hk h16
   | joinR hk => exact absurd hk h16
   | rdef => exact path_noCall (S := S) (P := fun _ ↦ False) (Pq := fun _ _ ↦ True) hp hG.E hs1 hs2 hpa hI1

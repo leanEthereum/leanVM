@@ -14,9 +14,10 @@ public import LeanVM.Guest.CoreMode.HeapLocRows
 
 A fact row `F[r] = (a, b)` (`factOf`: `a`'s exponent below `b`'s, or `a`'s exponent, under a guard) is established
 at a site by its item (kind 11, `dFact`, `factJ`), from the `E` rows live there (`GoodE`) and the branch conditions
-of the frames around it (`pathOf_ok`, where the site runs) with its guard's value nonzero (`factPath`): `fact_ok`
-(`lt_ok`, `ex_ok`), `rows_ok`'s `hfact`. A zero arm's equation (kind 9, `lv = 1`) likewise, from the `E` rows before
-it and the `A` rows live at its site: `eq_ok`, `rows_ok`'s `heq`.
+of the root and of the frames around it (`pathG_ok`, where the site runs) with its guard's value nonzero
+(`factPath`): `fact_ok` (`lt_ok`, `ex_ok`), `rows_ok`'s `hfact`. A zero arm's equation (kind 9, `lv = 1`) likewise,
+from the `E` rows before it and the `A` rows live at its site: `eq_ok`, `rows_ok`'s `heq`; a selector's word (kind 10,
+`lv = 1`) from the path's arm: `sel_ok`, `rows_ok`'s `hsel`.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -76,6 +77,20 @@ theorem pathOf_ok {σ : Val} {ss : List Stmt} {q : ℕ} {fs : List Fr} (hin : In
     have h2' : q < f.t + 1 + sizeA (arms.take f.j) + sizeL b := h2
     exact runs_sel hat f.j h1 (by rw [sizeA_take_succ hb']; omega) hr
   | _ => exact (show False from hbr).elim
+
+/-- **The branch conditions at a run position hold**: the root's, given, and the frames'. -/
+theorem pathG_ok {g : G} {σ : Val} {ss : List Stmt} {q : ℕ} {fs : List Fr} (hroot : ∀ cd ∈ g.root, cd.Holds σ)
+    (hin : InOk ss q fs) (hr : RunsL σ 0 ss q) : ∀ cd ∈ pathG g fs, cd.Holds σ := fun cd hcd ↦
+  (List.mem_append.mp hcd).elim (hroot cd) (pathOf_ok hin hr cd)
+
+/-- **The branch conditions at a site hold**, a statement's where it runs; at the exit, the root's alone. -/
+theorem Site.path_ok {g : G} {S : Sem} {F : ℕ → WS} {q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs : List Fr}
+    (hroot : ∀ cd ∈ g.root, cd.Holds S.σ) (hsite : Site S.ss F q so c pp fs) (hrun : so.isSome → S.Runs q) :
+    ∀ cd ∈ pathG g fs, cd.Holds S.σ := by
+  rcases hsite with ⟨s, rfl, -, -, -, hin⟩ | ⟨-, -, -, -, -, rfl⟩
+  · exact pathG_ok hroot hin (hrun rfl)
+  · intro cd hcd
+    exact hroot cd (by simpa [pathG, pathOf] using hcd)
 
 /-! ## The facts' sides -/
 
@@ -252,19 +267,16 @@ theorem ex_ok {g : G} (h0 : B0 g.T) (hterm : ∀ p ∈ g.term, LtF (vw S.σ) (id
 /-- **A fact holds where it is established**: from the termination facts, the residuals, the `E` rows live at its
 site and the path's conditions there, under its guard. -/
 theorem fact_ok {g : G} (W : Wk g S.ss) (h0 : B0 g.T)
-    (hterm : ∀ p ∈ g.term, LtF (vw S.σ) (idxC p.1) (idxC p.2)) (hres : ∀ r ∈ g.res, r.Holds S.σ) {r : ℕ}
-    {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {x : ℕ} (hf : FactAt W r q so c pp fs x) (hE : GoodE g.T S q)
-    (hrun : so.isSome → S.Runs q) : S.Hd (factOf g.T r) q := by
+    (hterm : ∀ p ∈ g.term, LtF (vw S.σ) (idxC p.1) (idxC p.2)) (hres : ∀ r ∈ g.res, r.Holds S.σ)
+    (hroot : ∀ cd ∈ g.root, cd.Holds S.σ) {r : ℕ} {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {x : ℕ}
+    (hf : FactAt W r q so c pp fs x) (hE : GoodE g.T S q) (hrun : so.isSome → S.Runs q) : S.Hd (factOf g.T r) q := by
   obtain ⟨hsite, hx, hk, hxq, h25, hJ⟩ := hf
-  have hpath : ∀ cd ∈ pathOf fs, cd.Holds S.σ := by
-    rcases hsite with ⟨s, rfl, -, -, -, hin⟩ | ⟨-, -, -, -, -, rfl⟩
-    · exact pathOf_ok hin (hrun rfl)
-    · intro cd hcd; cases hcd
+  have hpath := hsite.path_ok hroot hrun
   subst h25
   have h := def_fact (item_k (W.hI x hx) hk (by omega))
   simp only [dFact, natSeq_eq, Bool.and_eq_true] at h
   obtain ⟨⟨-, ht⟩, h⟩ := h
-  have hP : Gd S (fld x 305 18446744073709551616) → ∀ cd ∈ factPath x fs, cd.Holds S.σ := by
+  have hP : Gd S (fld x 305 18446744073709551616) → ∀ cd ∈ factPath g x fs, cd.Holds S.σ := by
     intro hg
     unfold factPath
     cases hY : Nat.beq (fld x 305 18446744073709551616) 0
@@ -294,15 +306,13 @@ theorem pk3_dec {a b d : ℕ} (ha : a < 2097152) (hb : b < 2097152) :
 
 /-- **A zero arm's equation holds where it is established** (kind 9, `lv = 1`, `EqAt`): `A[r3]` says the path's
 `zero J` is the sum of the two values, so they are one word (characteristic 2), the second's by the `E` row before. -/
-theorem eq_ok {g : G} (W : Wk g S.ss) {r : ℕ} {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {x : ℕ}
-    (hea : EqAt W r q so c pp fs x) (hE : ∀ r' < r, live (lane g.T.E (3 * r' + 2)) q = true → S.Hd (envOf g.T r') q)
+theorem eq_ok {g : G} (W : Wk g S.ss) (hroot : ∀ cd ∈ g.root, cd.Holds S.σ) {r : ℕ} {so : Option Stmt} {c : Ctx}
+    {pp fs : List Fr} {x : ℕ} (hea : EqAt W r q so c pp fs x)
+    (hE : ∀ r' < r, live (lane g.T.E (3 * r' + 2)) q = true → S.Hd (envOf g.T r') q)
     (hA : ∀ r' < g.T.nA, live (lane g.T.A (2 * r' + 1)) q = true → S.Hd (sumOf g.T r') q) (hrun : S.Runs q) :
     S.Hd (envOf g.T r) q := by
   obtain ⟨hsite, hx, hk, hlv, hxq, h89, h109, hz⟩ := hea
-  have hpath : ∀ cd ∈ pathOf fs, cd.Holds S.σ := by
-    rcases hsite with ⟨s, rfl, -, -, -, hin⟩ | ⟨-, -, -, -, -, rfl⟩
-    · exact pathOf_ok hin hrun
-    · intro cd hcd; cases hcd
+  have hpath := hsite.path_ok hroot fun _ ↦ hrun
   have h := def_copy (item_k (W.hI x hx) hk (by omega))
   rw [hxq, h89] at h
   simp only [dCopy, natSeq_eq, hlv, show Nat.beq 1 1 = true from rfl, Bool.not_true, Bool.false_or,
@@ -332,6 +342,15 @@ theorem eq_ok {g : G} (W : Wk g S.ss) {r : ℕ} {so : Option Stmt} {c : Ctx} {pp
   refine HFact.env_of_valW ?_
   rw [beq_t h3, beq_t h5, hab]
   exact hb
+
+/-- **A selector's word holds where it is established** (kind 10, `lv = 1`, `SelAt`): the path's `arm J c`. -/
+theorem sel_ok {g : G} (W : Wk g S.ss) (h0 : B0 g.T) (hroot : ∀ cd ∈ g.root, cd.Holds S.σ) {r : ℕ}
+    {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {x : ℕ} (hsa : SelAt W r q so c pp fs x)
+    (hrun : so.isSome → S.Runs q) : S.Hd (envOf g.T r) q := by
+  obtain ⟨hsite, hx, hk, -, -, rfl, hJ⟩ := hsa
+  obtain ⟨cd, hcd, hcb⟩ := List.any_eq_true.mp hJ
+  obtain rfl := CCond.beq_eq hcb
+  exact (defE_const h0 (S := S) (item_k (W.hI x hx) hk (by omega)) (hsite.path_ok hroot hrun _ hcd)).2.2 _
 
 end
 

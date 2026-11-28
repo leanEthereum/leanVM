@@ -12,10 +12,11 @@ public import LeanVM.Guest.CoreMode.HeapLocFact
 /-!
 # The rows of an accepted body
 
-`okBody_wk`, `okLoop_wk`: the walk of a body `okBody` or `okLoop` accepts (`Wk`). `good_of`: on a path of a walked
-body that does not get stuck, its events holding, from the parameters' words, the termination facts and the
-residuals, every row live at a position the path runs, the calls before having their callees' returned words, holds
-there (`GoodAt`); `body_good` for `okBody`.
+`okBody_wk`, `okLoop_wk`, `okArm_wk`: the walk of a body `okBody`, `okLoop` or `okArm` accepts (`Wk`), from the
+root's conditions (`gRoot`). `good_of`: on a path of a walked body that does not get stuck, its events holding, from
+the parameters' words, the termination facts, the residuals and the root's conditions, every row live at a position
+the path runs, the calls before having their callees' returned words, holds there (`GoodAt`); `body_good` for
+`okBody`, `arm_good` for `okArm`.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -83,6 +84,19 @@ theorem okLoop_wk (h : okLoop T pows sigOf f H n ends I = true) :
   rw [hd]
   exact wk_of hit he hw hdn
 
+/-- **What the walk of `f`'s body reads**, the path holding `R` from the root: `gOf`'s for `[]`, `gArm`'s for an arm. -/
+def gRoot (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (R : List CCond) : G :=
+  { gOf T pows sigOf f H with root := R }
+
+/-- **The walk of a dispatch arm `okArm` accepts**: the function at the arm, from the root `arm x r`. -/
+theorem okArm_wk {x r : ℕ} (h : okArm T pows sigOf f H x r n ends I = true) :
+    n = sizeL (bodyC H.dups (selF x r f).body) ∧
+      ∃ W : Wk (gRoot T pows sigOf (selF x r f) H [.arm x r]) (bodyC H.dups (selF x r f).body),
+        W.F 0 = st0 I H.sig := by
+  obtain ⟨hit, hpre, hw⟩ := okArm_parts h
+  obtain ⟨st, hw, hd⟩ := walkOk_spec hw
+  exact wk_of hit (preBody_parts hpre).2.2.2.2 hw hd
+
 /-- The path of `f`'s body at the memory `rd` and the valuation `σ`, the continuations `H.dups` lists in each
 branch (`bodyC`, walking as the body). -/
 def semOf (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (f : Fn) : Sem :=
@@ -99,12 +113,14 @@ theorem pre_written {rd : Reader} {σ : Val} (hpar : f.params = (List.range f.pa
   rw [e]; exact hx
 
 /-- **On a path of a walked body, the rows live at a position it runs hold there**, its termination facts holding
-at the parameters' words and the calls before having their callees' returned words. -/
-theorem good_of (W : Wk (gOf T pows sigOf f H) (bodyC H.dups f.body)) (hW0 : W.F 0 = st0 I H.sig)
+at the parameters' words, the root's conditions holding (none a zero arm) and the calls before having their callees'
+returned words. -/
+theorem good_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.dups f.body)) (hW0 : W.F 0 = st0 I H.sig)
     (he : entryOk T n f.params.length H = true) (hpar : f.params = (List.range f.params.length).map V.n)
     (hpw : pows.Ok) {rd : Reader} {σ : Val} (hterm : ∀ p ∈ H.sig.term, LtF (vw σ) (idxC p.1) (idxC p.2))
-    (hS : (semOf sigOf H rd σ f).Ok) (hres : ResF H σ) (hgw : GwOk H.sig rd σ) {q : ℕ}
-    (hr : (semOf sigOf H rd σ f).Runs q) (hm : (semOf sigOf H rd σ f).HM q) : GoodAt T (semOf sigOf H rd σ f) q := by
+    (hS : (semOf sigOf H rd σ f).Ok) (hres : ResF H σ) (hroot : ∀ cd ∈ R, cd.Holds σ)
+    (hz0 : ∀ v, CCond.zero v ∉ R) (hgw : GwOk H.sig rd σ) {q : ℕ} (hr : (semOf sigOf H rd σ f).Runs q)
+    (hm : (semOf sigOf H rd σ f).HM q) : GoodAt T (semOf sigOf H rd σ f) q := by
   obtain ⟨ht, hp, hpre, hpr, hpp, hpq, hqr, -⟩ := entryOk_parts he
   obtain ⟨h0, -, hnW⟩ := tabsOk_parts ht
   have hW := pre_written (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) hpar
@@ -114,10 +130,11 @@ theorem good_of (W : Wk (gOf T pows sigOf f H) (bodyC H.dups f.body)) (hW0 : W.F
     HFact.qrng_preRow h0 hpq hqr hr (hW q)
   have rows := rows_ok (S := semOf sigOf H rd σ f) W hnW hP hQR
     (fun i hi r hr q ↦ (entry_rows h0 hpr hpp hpq (hW q) i hi r (hW0 ▸ hr)).1)
-    (fun _ _ _ _ _ _ _ hf hE hrun ↦ fact_ok (S := semOf sigOf H rd σ f) W h0 hterm hres hf hE hrun)
+    (fun _ _ _ _ _ _ _ hf hE hrun ↦ fact_ok (S := semOf sigOf H rd σ f) W h0 hterm hres hroot hf hE hrun)
     (fun _ _ _ _ _ hi hrc hd hG hrun hm ↦ def_ok W hS hgw hpw h0 hp hnW rfl rfl hi hrc hd hG hrun hm)
     (fun _ _ _ _ hrc hd hE hrun _ ↦ (ret_def (i := 0) W hp hnW rfl (by omega) hrc hd hE hrun).2)
-    (fun _ _ _ _ _ _ _ hea hE hA hrun ↦ eq_ok W hea hE hA hrun)
+    (fun _ _ _ _ _ _ _ hea hE hA hrun ↦ eq_ok W hroot hea hE hA hrun)
+    (fun _ _ _ _ _ _ _ hsa hrun ↦ sel_ok W h0 hroot hsa hrun) hz0
   exact goodAt_of (fun i hi r hrc hl ↦ (rows i hi r hrc).1 q (live_iff.mp hl).1 (live_iff.mp hl).2 hr hm)
     (fun k hk ↦ hP k hk q) fun r hr ↦ hQR r hr q
 
@@ -127,7 +144,19 @@ theorem body_good (h : okBody T pows sigOf f H n ends I = true) (hpw : pows.Ok) 
     (hr : (semOf sigOf H rd σ f).Runs q) (hm : (semOf sigOf H rd σ f).HM q) : GoodAt T (semOf sigOf H rd σ f) q := by
   obtain ⟨-, W, hW0⟩ := okBody_wk h
   obtain ⟨-, -, -, -, hterm, he, -⟩ := okBody_parts h
-  exact good_of W hW0 he (okBody_params h) hpw (fun p hp ↦ by rw [hterm] at hp; cases hp) hS hres hgw hr hm
+  exact good_of (R := []) W hW0 he (okBody_params h) hpw (fun p hp ↦ by rw [hterm] at hp; cases hp) hS hres
+    nofun nofun hgw hr hm
+
+/-- **On a path of a dispatch arm `okArm` accepts, the rows live at a position it runs hold there**, the selector's
+word `g^r`. -/
+theorem arm_good {x r : ℕ} (h : okArm T pows sigOf f H x r n ends I = true) (hpw : pows.Ok) {rd : Reader} {σ : Val}
+    (hx : σ (V.n x) = ofK (addressOfIndex r)) (hS : (semOf sigOf H rd σ (selF x r f)).Ok) (hres : ResF H σ)
+    (hgw : GwOk H.sig rd σ) {q : ℕ} (hr : (semOf sigOf H rd σ (selF x r f)).Runs q)
+    (hm : (semOf sigOf H rd σ (selF x r f)).HM q) : GoodAt T (semOf sigOf H rd σ (selF x r f)) q := by
+  obtain ⟨-, W, hW0⟩ := okArm_wk h
+  obtain ⟨hpar, -, -, hterm, he⟩ := preBody_parts (okArm_parts h).2.1
+  exact good_of W hW0 he hpar hpw (fun p hp ↦ by rw [hterm] at hp; cases hp) hS hres
+    (fun cd hcd ↦ by rw [List.mem_singleton.mp hcd]; exact hx) (fun _ h ↦ by simp at h) hgw hr hm
 
 end
 

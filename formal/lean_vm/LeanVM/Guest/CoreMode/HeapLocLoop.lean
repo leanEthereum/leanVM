@@ -332,9 +332,10 @@ theorem loop_ret_ok (h : okLoop T pows sigOf f H n ends I = true) (hpw : pows.Ok
   have hm : (semOf sigOf H rd σ f).HM q := fun e he ↦ hM e (by
     have h' : e ∈ (Memory.walk σ (bodyC H.dups f.body)).evs := before_sub he
     rwa [hw'] at h')
-  have hG := good_of W hW0 he (okLoop_params h) hpw (loop_term h hE) (semOf_ok hw hh) hres hgw hr hm
+  have hG := good_of (R := []) W hW0 he (okLoop_params h) hpw (loop_term h hE) (semOf_ok hw hh) hres nofun nofun hgw
+    hr hm
   obtain ⟨pp, fs, L, cnE, cuE, hin, hst, hI, hfin⟩ := pos_steps W hat
-  have hpo : PathOk (gOf T pows sigOf f H) (semOf sigOf H rd σ f) fs := ⟨pathOf_ok hin hr, hres⟩
+  have hpo : PathOk (gOf T pows sigOf f H) (semOf sigOf H rd σ f) fs := ⟨pathG_ok nofun hin hr, hres⟩
   have hlp' : (gOf T pows sigOf f H).lp = some (ip, ei) := hlp
   simp only [fin, hlp', loopFin, Bool.and_eq_true, List.isEmpty_iff] at hfin
   obtain ⟨hd, hpn, hprn⟩ := hfin
@@ -385,8 +386,8 @@ theorem okLoop_spec (h : okLoop T pows sigOf f H n ends I = true) : HeapCSpec po
   obtain ⟨-, W, hW0⟩ := okLoop_wk h
   obtain ⟨-, -, -, -, -, hrm, hpv, hre, hpq, he, -⟩ := okLoop_parts h
   refine ⟨okLoop_params h, fun _ _ ↦ ⟨hrm, hpv, hre, hpq⟩, fun hpw hself _ _ _ _ hw hh hE hres _ hgw ↦
-    ⟨reads_of W he hw hres fun _ hr hm ↦
-      good_of W hW0 he (okLoop_params h) hpw (loop_term h hE) (semOf_ok hw hh) hres hgw hr hm,
+    ⟨reads_of (R := []) W he hw hres nofun fun _ hr hm ↦
+      good_of (R := []) W hW0 he (okLoop_params h) hpw (loop_term h hE) (semOf_ok hw hh) hres nofun nofun hgw hr hm,
       fun hM ↦ loop_ret_ok h hpw hself hw hh hE hres hgw hM⟩⟩
 
 end

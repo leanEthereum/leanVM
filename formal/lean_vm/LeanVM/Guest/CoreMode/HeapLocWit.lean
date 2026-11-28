@@ -35,7 +35,7 @@ open LeanVM.Guest.Exec (natSeq_eq)
 /-- **What a site's witnesses rest on** besides its live rows: the branch conditions of the frames around it, the
 residuals. -/
 def PathOk (g : G) (S : Sem) (fs : List Fr) : Prop :=
-  (∀ cd ∈ pathOf fs, cd.Holds S.σ) ∧ ∀ r ∈ g.res, r.Holds S.σ
+  (∀ cd ∈ pathG g fs, cd.Holds S.σ) ∧ ∀ r ∈ g.res, r.Holds S.σ
 
 /-- **What the items after an expectation establish** at `q`. -/
 def ExObl (T : Tabs) (S : Sem) (q : ℕ) : Ex → Prop
@@ -71,7 +71,7 @@ theorem exObl_cellsEx {l : List CCell} {nx : Ex} (h : ExObl g.T S q (cellsEx l n
 does. -/
 theorem sub_w (h0 : B0 g.T) (hG : GoodAt g.T S q) {fs : List Fr} (hpo : PathOk g S fs) {x : ℕ}
     (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q) (hk : x % 32 = 4) (hv : fld x 301 16 = 0)
-    (hJ : subJ g (pathOf fs) x = true) : S.Hd (.w (dec g.T (fld x 25 18446744073709551616))) q := by
+    (hJ : subJ g (pathG g fs) x = true) : S.Hd (.w (dec g.T (fld x 25 18446744073709551616))) q := by
   have h := item_wit hIx (by omega)
   rw [hk] at h
   unfold witItem at h

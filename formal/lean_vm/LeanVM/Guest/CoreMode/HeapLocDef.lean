@@ -113,6 +113,7 @@ theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 
     | fact => trivial
     | base => trivial
     | eqn => trivial
+    | sel => trivial
     | joinW => exact exA_srcEx ..
     | joinR => exact exA_srcEx ..
     | stmt _ _ _ hs h =>
@@ -187,7 +188,7 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hp : 
     (hM : prodsOk g.T = true) {i r q : ℕ} {a : Atom} {c : Ctx} (hi : i ≤ 6) (hd : DefAt W i r q (.atom a) c)
     (hG : GoodAt g.T S q) (hr : S.Runs q) : S.Hd (rowF g.T i r) (q + 1) := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, -, -, hxq, hpa, ho, e1, e2, -, h11, h13,
-    h16, h9⟩ := hd
+    h16, h9, h10⟩ := hd
   have hIx := W.hI x hx
   have hev : ∀ e, EvAt S.σ (.atom a) e → e.Holds S.rd S.σ := fun e he ↦ hS.ev hat hr he
   subst hxq
@@ -209,6 +210,7 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hp : 
   | fact hk => exact absurd hk h11
   | base hk => exact absurd hk h13
   | eqn hk hlv => exact absurd hlv (h9 hk)
+  | sel hk hlv => exact absurd hlv (h10 hk)
   | joinW hk => exact absurd hk h16
   | joinR hk => exact absurd hk h16
   | stmt _ _ _ hs hst =>

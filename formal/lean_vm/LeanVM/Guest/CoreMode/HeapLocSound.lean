@@ -17,8 +17,10 @@ public import LeanVM.Guest.CoreMode.HeapCRet
 On a returning path of a body `okBody` accepts (walked as `bodyC`), its events holding: every event's needs are
 written before it (`reads_of`: a load's read, a `log2Ceil`'s heap bits, a call's or an entered conditional call's
 preconditions), and the guarantees, those over values included, the returned words' monomials and the equations hold
-at return (`ret_ok`), the guarantees written by the events or among the frame run cells (`FAW`, `fax_faw`).
-`okBody_spec`: `HeapCSpec`; `okSplit_spec`, a body split at a selector, by its arms (`HeapCSpec.of_arms`).
+at return (`ret_of`), the guarantees written by the events or among the frame run cells (`FAW`, `fax_faw`).
+`okBody_spec`: `HeapCSpec`; `okSplit_spec`, a body split at a selector, by its arms (`HeapCSpec.of_arms`);
+`okSel_spec`, a body checked arm by arm at a dispatch's selector, the certificate shared: each arm's walk from the root
+`arm x r` (`okArm_spec`, `reads_of` and `ret_of` from the root's conditions), the dispatch running (`selRuns_sel`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -147,9 +149,9 @@ theorem semOf_ok {rd : Reader} {σ : Val} {es : List Ev} {vs : List V} (hw : Mem
 
 /-- **Every event's needs are written before it** on a returning path of a walked body, given the rows live at each
 position it runs. -/
-theorem reads_of (W : Wk (gOf T pows sigOf f H) (bodyC H.dups f.body)) (he : entryOk T n f.params.length H = true)
-    {rd : Reader}
-    {σ : Val} {es : List Ev} {vs : List V} (hw : Memory.walk σ f.body = .ret es vs) (hres : ResF H σ)
+theorem reads_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.dups f.body))
+    (he : entryOk T n f.params.length H = true) {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
+    (hw : Memory.walk σ f.body = .ret es vs) (hres : ResF H σ) (hroot : ∀ cd ∈ R, cd.Holds σ)
     (hG : ∀ q, (semOf sigOf H rd σ f).Runs q → (semOf sigOf H rd σ f).HM q → GoodAt T (semOf sigOf H rd σ f) q) :
     ReadsOkP sigOf H rd σ (f.params.map σ) es := by
   obtain ⟨ht, hp, -, -, -, -, -, hK, hk⟩ := entryOk_parts he
@@ -159,7 +161,7 @@ theorem reads_of (W : Wk (gOf T pows sigOf f H) (bodyC H.dups f.body)) (he : ent
   · rwa [walk_bodyC, hw] at key
   have hG := hG q hr hM
   obtain ⟨pp, fs, L, cnE, cuE, hin, hst, hI, hfin⟩ := pos_steps W hat
-  have hpo : PathOk (gOf T pows sigOf f H) (semOf sigOf H rd σ f) fs := ⟨pathOf_ok hin hr, hres⟩
+  have hpo : PathOk (gRoot T pows sigOf f H R) (semOf sigOf H rd σ f) fs := ⟨pathG_ok hroot hin hr, hres⟩
   have hs : ∀ vs, s ≠ .ret vs := by rintro vs rfl; exact hev.elim
   refine ReqOk.mono (fun x hx ↦ Sem.W_wAt (S := semOf sigOf H rd σ f) hat hr hs hx) ?_
   cases s with
@@ -171,21 +173,22 @@ theorem reads_of (W : Wk (gOf T pows sigOf f H) (bodyC H.dups f.body)) (he : ent
     · rename_i d ptr off
       obtain ⟨hsome, rfl⟩ := hx
       have hsome : (readWitT H.readT d ptr off).isSome = true := hsome
-      refine steps_load (g := gOf T pows sigOf f H) h0 hp hG hpo (fun i hv ↦ ?_) hst hI rfl fun hk0 ↦ ?_
-      · cases hn : notRead (gOf T pows sigOf f H) d ptr off i hv
+      refine steps_load (g := gRoot T pows sigOf f H R) h0 hp hG hpo (fun i hv ↦ ?_) hst hI rfl fun hk0 ↦ ?_
+      · cases hn : notRead (gRoot T pows sigOf f H R) d ptr off i hv
         · rfl
         · rw [notRead_none hK hk rfl hn] at hsome; cases hsome
       · simp [fin, atomFin, hk0] at hfin
     · rename_i ptr off len nbits a' b'
       obtain ⟨k, hk', rfl⟩ := hx
       have hfin : Nat.beq cnE.k (min nbits len) = true := hfin
-      exact steps_bits (g := gOf T pows sigOf f H) h0 hp hG hpo hst hI k (Nat.zero_le _) (by rw [beq_t hfin]; exact hk')
+      exact steps_bits (g := gRoot T pows sigOf f H R) h0 hp hG hpo hst hI k (Nat.zero_le _)
+        (by rw [beq_t hfin]; exact hk')
     · exact hx.elim
   | call f' args rets =>
     subst hev
     simp only [fin, Bool.and_eq_true] at hfin
     obtain ⟨hd, h1⟩ := hfin
-    exact callReq_ok rfl (steps_pre (g := gOf T pows sigOf f H) h0 hp hG hpo (gd_zero _)
+    exact callReq_ok rfl (steps_pre (g := gRoot T pows sigOf f H R) h0 hp hG hpo (gd_zero _)
       (slotOk_garg σ args _) call_pre_view hst hI hd) h1
   | callIf cv f' args =>
     rcases hev with rfl | rfl
@@ -195,7 +198,7 @@ theorem reads_of (W : Wk (gOf T pows sigOf f H) (bodyC H.dups f.body)) (he : ent
       split
       · trivial
       · rename_i hcv
-        exact callReq_ok rfl (steps_pre (g := gOf T pows sigOf f H) h0 hp hG hpo (gd_guardOf hcv)
+        exact callReq_ok rfl (steps_pre (g := gRoot T pows sigOf f H R) h0 hp hG hpo (gd_guardOf hcv)
           (slotOk_garg σ args _) callIf_pre_view hst hI hd) h1
   | ite x z n => subst hev; trivial
   | match_ x arms => exact hev.elim
@@ -206,43 +209,44 @@ theorem reads_of (W : Wk (gOf T pows sigOf f H) (bodyC H.dups f.body)) (he : ent
 theorem lpOf_none (h : H.sig.term = []) : lpOf f H = none := by
   unfold lpOf; rw [h]
 
-/-- **The guarantees, returned words' monomials and equations at return** of an accepted body, the calls having
-their callees' returned words: written by the events or, a frame run cell, at return (`FAW`). -/
-theorem ret_ok (h : okBody T pows sigOf f H n ends I = true) (hpw : pows.Ok) {rd : Reader}
-    {σ : Val} {es : List Ev} {vs : List V} (hw : Memory.walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
-    (hres : ResF H σ) (hgw : GwOk H.sig rd σ) (hM : ∀ e ∈ es, EvM sigOf rd σ e) :
+/-- **The guarantees, returned words' monomials and equations at return** of a walked body with no termination fact,
+given the rows live at each position it runs, the calls having their callees' returned words: written by the events
+or, a frame run cell, at return (`FAW`). -/
+theorem ret_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.dups f.body))
+    (hfa : faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas = true) (hterm : H.sig.term = [])
+    (he : entryOk T n f.params.length H = true) (hpar : f.params = (List.range f.params.length).map V.n)
+    {rd : Reader} {σ : Val} {es : List Ev} {vs : List V} (hw : Memory.walk σ f.body = .ret es vs)
+    (hres : ResF H σ) (hroot : ∀ cd ∈ R, cd.Holds σ) (hM : ∀ e ∈ es, EvM sigOf rd σ e)
+    (hG : ∀ q, (semOf sigOf H rd σ f).Runs q → (semOf sigOf H rd σ f).HM q → GoodAt T (semOf sigOf H rd σ f) q) :
     (PostOkC sigOf H rd σ (f.params.map σ) es vs ∧ (H.fas = [] → PostOkW sigOf H rd σ (f.params.map σ) es vs)) ∧
       RetMOk H.sig (f.params.map σ) (vs.map σ) ∧ RetVOk rd H.sig (f.params.map σ ++ vs.map σ) ∧
       RetEqOk H.sig (f.params.map σ ++ vs.map σ) := by
-  have hS := semOf_ok (sigOf := sigOf) (H := H) hw hh
-  obtain ⟨-, W, -⟩ := okBody_wk h
-  obtain ⟨-, -, hfa, -, hterm, he, -⟩ := okBody_parts h
   obtain ⟨ht, hp, -, -⟩ := entryOk_parts he
   obtain ⟨h0, -, -⟩ := tabsOk_parts ht
-  have hlp : (gOf T pows sigOf f H).lp = none := lpOf_none hterm
+  have hlp : (gRoot T pows sigOf f H R).lp = none := lpOf_none hterm
   have hw' : Memory.walk σ (bodyC H.dups f.body) = .ret es vs := by rw [walk_bodyC]; exact hw
   obtain ⟨q, c', hat, hr⟩ := walk_ret ⟨sizeL (bodyC H.dups f.body), 1048575, 0⟩ 0 _ hw'
   have hm : (semOf sigOf H rd σ f).HM q := fun e he ↦ hM e (by
     have h' : e ∈ (Memory.walk σ (bodyC H.dups f.body)).evs := before_sub he
     rwa [hw'] at h')
-  have hG := body_good h hpw hS hres hgw hr hm
+  have hG := hG q hr hm
   obtain ⟨pp, fs, L, cnE, cuE, hin, hst, hI, hfin⟩ := pos_steps W hat
-  have hpo : PathOk (gOf T pows sigOf f H) (semOf sigOf H rd σ f) fs := ⟨pathOf_ok hin hr, hres⟩
+  have hpo : PathOk (gRoot T pows sigOf f H R) (semOf sigOf H rd σ f) fs := ⟨pathG_ok hroot hin hr, hres⟩
   simp only [fin, hlp, retFin, Bool.and_eq_true, List.isEmpty_iff] at hfin
   obtain ⟨⟨⟨⟨hd, hmb⟩, hpb⟩, hrb⟩, ⟨hpv, hpq⟩, hk⟩ := hfin
-  have hcu : curOf (gOf T pows sigOf f H) (.ret vs) = ⟨H.sig.post, H.sig.postR, H.sig.postN, 0, H.sig.postRN, 0,
+  have hcu : curOf (gRoot T pows sigOf f H R) (.ret vs) = ⟨H.sig.post, H.sig.postR, H.sig.postN, 0, H.sig.postRN, 0,
       H.sig.retM, 0, H.sig.postP, H.sig.postPR, [], 0, [], 0⟩ := by
     simp only [curOf, hlp]; rfl
   rw [hcu] at hst
   replace hpv : H.sig.postV = [] := hpv
   replace hpq : H.sig.postQ = [] := hpq
-  have hpre := steps_pre (g := gOf T pows sigOf f H) h0 hp hG hpo (gd_zero _) (slotOk_ret σ f.params.length vs)
+  have hpre := steps_pre (g := gRoot T pows sigOf f H R) h0 hp hG hpo (gd_zero _) (slotOk_ret σ f.params.length vs)
     (ret_pre_view hlp) hst hI hd
-  have hretM := steps_retM (g := gOf T pows sigOf f H) h0 hp hG hpo hlp hst hI hmb
-  have hpn := steps_postN (g := gOf T pows sigOf f H) h0 hp hG hpo hlp (slotOk_nv σ H.sig.nv) hst hI hpb hrb
-  have heq := steps_eq (g := gOf T pows sigOf f H) h0 hp hG hpo hlp hst hI
+  have hretM := steps_retM (g := gRoot T pows sigOf f H R) h0 hp hG hpo hlp hst hI hmb
+  have hpn := steps_postN (g := gRoot T pows sigOf f H R) h0 hp hG hpo hlp (slotOk_nv σ H.sig.nv) hst hI hpb hrb
+  have heq := steps_eq (g := gRoot T pows sigOf f H R) h0 hp hG hpo hlp hst hI
   have hws : f.params.map σ = (List.range f.params.length).map (vw σ) := by
-    conv_lhs => rw [okBody_params h]
+    conv_lhs => rw [hpar]
     rw [List.map_map]; rfl
   have hpost : ∀ Wr : K → Prop, (∀ x, (semOf sigOf H rd σ f).W q x → Wr x) →
       SigOk Wr H.sig.post H.sig.postR ((List.range f.params.length).map (vw σ) ++ vs.map σ) ∧
@@ -270,10 +274,11 @@ theorem ret_ok (h : okBody T pows sigOf f H n ends I = true) (hpw : pows.Ok) {rd
 /-- **`HeapCSpec` from `okBody`.** -/
 theorem okBody_spec (h : okBody T pows sigOf f H n ends I = true) : HeapCSpec pows sigOf f H := by
   obtain ⟨-, W, -⟩ := okBody_wk h
-  obtain ⟨-, -, -, -, -, he, -⟩ := okBody_parts h
+  obtain ⟨-, -, hfa, -, hterm, he, -⟩ := okBody_parts h
   refine ⟨okBody_params h, okBody_loop h, fun hpw _ _ _ _ _ hw hh _ hres _ hgw ↦
-    ⟨reads_of W he hw hres fun _ hr hm ↦ body_good h hpw (semOf_ok hw hh) hres hgw hr hm,
-      fun hM ↦ ret_ok h hpw hw hh hres hgw hM⟩⟩
+    ⟨reads_of (R := []) W he hw hres nofun fun _ hr hm ↦ body_good h hpw (semOf_ok hw hh) hres hgw hr hm,
+      fun hM ↦ ret_of (R := []) W hfa hterm he (okBody_params h) hw hres nofun hM fun _ hr hm ↦
+        body_good h hpw (semOf_ok hw hh) hres hgw hr hm⟩⟩
 
 /-- **`HeapCSpec` from `okSplit`**: each arm's function by its certificate (`armsGo_spec`, `okBody_spec`). -/
 theorem okSplit_spec {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okSplit pows sigOf f H Ts = true) :
@@ -285,6 +290,88 @@ theorem okSplit_spec {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okSp
   have := ha r hr' (hl ▸ hr')
   rw [Nat.zero_add] at this
   exact okBody_spec this
+
+/-! ## Bodies checked arm by arm at a dispatch's selector -/
+
+/-- **A dispatch a path passes picks a callee**: the selector's word is the `g`-power of an index below their
+count. -/
+theorem pick_pow {σ : Val} {y : V} {a r : List V} : ∀ (fs : List String) (j : ℕ), pick σ y a r j fs ≠ .stuck →
+    ∃ i < fs.length, σ y = ofK (addressOfIndex (j + i))
+  | [], _, h => absurd rfl h
+  | f :: fs, j, h => by
+    unfold pick at h
+    split_ifs at h with hy
+    · exact ⟨0, by simp, by simpa using hy⟩
+    · obtain ⟨i, hi, hy'⟩ := pick_pow fs (j + 1) h
+      exact ⟨i + 1, by simpa using hi, by rw [hy']; congr 2; omega⟩
+
+/-- The statement a block that `selRuns` starts with: the dispatch on `V.n x`, or one with no `ret` before a block
+that `selRuns`. -/
+theorem selRuns_cons {x : ℕ} {s : Stmt} {ss : List Stmt} (h : selRuns x (s :: ss) = true) :
+    (∃ fs a r, s = .dispatch (V.n x) fs a r) ∨ (Memory.Stmt.noRet s = true ∧ selRuns x ss = true) := by
+  cases s with
+  | dispatch y fs a r =>
+    have h' : (selIs x y || selRuns x ss) = true := h
+    by_cases hy : y = V.n x
+    · exact .inl ⟨fs, a, r, by rw [hy]⟩
+    · rw [show selIs x y = false from decide_eq_false hy, Bool.false_or] at h'
+      exact .inr ⟨rfl, h'⟩
+  | _ => simp only [selRuns, Bool.and_eq_true] at h; exact .inr h
+
+/-- **The dispatch on `V.n x` runs on a returning walk** (`selRuns`): the selector's word is the `g`-power of an
+index below `n`, where every `dispatch` on it has at most `n` callees (`armLeL`). -/
+theorem selRuns_sel {σ : Val} {x n : ℕ} : ∀ {ss : List Stmt} {es : List Ev} {vs : List V}, selRuns x ss = true →
+    armLeL x n ss = true → Memory.walk σ ss = .ret es vs → ∃ i < n, σ (V.n x) = ofK (addressOfIndex i)
+  | [], _, _, h, _, _ => absurd h Bool.false_ne_true
+  | s :: ss, _, _, h, hle, hw => by
+    have hle' : (armLeS x n s && armLeL x n ss) = true := hle
+    simp only [Bool.and_eq_true] at hle'
+    rcases selRuns_cons h with ⟨fs, a, r, rfl⟩ | ⟨hn, h'⟩
+    · have hne : pick σ (V.n x) a r 0 fs ≠ .stuck := fun h1 ↦ by
+        rw [Memory.walk, show walk1 σ (.dispatch (V.n x) fs a r) = pick σ (V.n x) a r 0 fs by rw [walk1], h1] at hw
+        cases hw
+      have hl : (!selIs x (V.n x) || Nat.ble fs.length n) = true := hle'.1
+      rw [show selIs x (V.n x) = true from decide_eq_true rfl] at hl
+      obtain ⟨i, hi, hx⟩ := pick_pow fs 0 hne
+      exact ⟨i, by simp at hl; omega, by simpa using hx⟩
+    · rw [Memory.walk] at hw
+      rcases Bridge.seq_eq_ret hw with ⟨_, _, -, hw', -⟩ | h1
+      · exact selRuns_sel h' hle'.2 hw'
+      · rcases Memory.walk1_noRet (σ := σ) s hn with ⟨_, h2⟩ | h2 <;> rw [h2] at h1 <;> cases h1
+
+/-- **A dispatch arm `okArm` accepts is sound** where the selector's word is `g^r`: on a returning path of the function
+at the arm, its events holding, every event's needs are written before it and, the calls having their callees'
+returned words, the guarantees, returned words' monomials and equations hold at return. -/
+theorem okArm_spec {x r : ℕ} (h : okArm T pows sigOf f H x r n ends I = true) (hpw : pows.Ok) {σ : Val}
+    {rd : Reader} {es : List Ev} {vs : List V} (hx : σ (V.n x) = ofK (addressOfIndex r))
+    (hw : Memory.walk σ (selL x r f.body) = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ) (hres : ResF H σ)
+    (hgw : GwOk H.sig rd σ) :
+    ReadsOkP sigOf H rd σ (f.params.map σ) es ∧ ((∀ e ∈ es, EvM sigOf rd σ e) →
+      (PostOkC sigOf H rd σ (f.params.map σ) es vs ∧ (H.fas = [] → PostOkW sigOf H rd σ (f.params.map σ) es vs)) ∧
+      RetMOk H.sig (f.params.map σ) (vs.map σ) ∧ RetVOk rd H.sig (f.params.map σ ++ vs.map σ) ∧
+      RetEqOk H.sig (f.params.map σ ++ vs.map σ)) := by
+  obtain ⟨-, W, -⟩ := okArm_wk h
+  obtain ⟨hpar, hfa, -, hterm, he⟩ := preBody_parts (okArm_parts h).2.1
+  have hroot : ∀ cd ∈ [CCond.arm x r], cd.Holds σ := fun cd hcd ↦ by rw [List.mem_singleton.mp hcd]; exact hx
+  have hG := fun q hr hm ↦ arm_good h hpw hx (semOf_ok (f := selF x r f) hw hh) hres hgw (q := q) hr hm
+  exact ⟨reads_of W he hw hres hroot hG, fun hM ↦ ret_of W hfa hterm he hpar hw hres hroot hM hG⟩
+
+/-- **`HeapCSpec` from `okSel`**: on a returning path the dispatch runs, so the selector's word is `g^r` for the
+only `r` below the arm count it can be (`selRuns_sel`, `exists_sel`), and the function at arm `r` walks as the body
+(`walk_sel`), checked by its certificate (`okArm_spec`). -/
+theorem okSel_spec {x : ℕ} {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okSel pows sigOf f H x Ts = true) :
+    HeapCSpec pows sigOf f H := by
+  obtain ⟨h0, hn, hle, hsr, ha⟩ := okSel_parts h
+  obtain ⟨hpar, -, -, hterm, -⟩ := preBody_parts (okArm_parts (ha 0 h0)).2.1
+  refine ⟨hpar, fun ei ht ↦ (by rw [hterm] at ht; cases ht), fun hpw _ σ _ es vs hw hh _ hres _ hgw ↦ ?_⟩
+  obtain ⟨i, hi, hxi⟩ := selRuns_sel (σ := σ) hsr hle hw
+  obtain ⟨r, hr, hu⟩ := exists_sel (σ := σ) x h0 (by omega)
+  obtain rfl := hu i hi hxi
+  have hw' : Memory.walk σ (selL x i f.body) = .ret es vs := by
+    rcases walk_sel hu f.body hle with h' | h'
+    · rw [h', hw]
+    · rw [hw] at h'; cases h'
+  exact okArm_spec (ha i hr) hpw hxi hw' hh hres hgw
 
 end
 
