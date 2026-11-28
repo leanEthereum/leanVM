@@ -4,17 +4,19 @@
   `compiler_builtins`' `memcpy` at the image (`liftProg Gen.fns`), proved (`Proof/Runtime/Memcpy.lean`), and the
   runtime's class-A theorems that took it as a hypothesis, re-instantiated with it: the C wrapper `memcpy`,
   `finish_grow`, and through it `grow_amortized`, `do_reserve_and_handle` and every `grow_one`. Beside the old ones in
-  `Table/Runtime.lean`, which keep their hypotheses. Left: `alloc`'s two facts about the image (`hnext`, `hend`),
-  which `Final/EnvFacts.lean` discharges at `Rv64mc.env`.
+  `Table/Runtime.lean`, which keep their hypotheses. `memset` likewise, against its corrected contract `MemsetSpecO`
+  (`Spec/Runtime/MemsetOwned.lean`: the destination owned), and its C wrapper. Left: `alloc`'s two facts about the
+  image (`hnext`, `hend`), which `Final/EnvFacts.lean` discharges at `Rv64mc.env`.
 
   ## Main results
 
-  * `builtinMemcpy`, `memcpy`, `finishGrow`, `growAmortized`, `doReserve`, `growOne_*`
+  * `builtinMemcpy`, `memcpy`, `builtinMemset`, `memset`, `finishGrow`, `growAmortized`, `doReserve`, `growOne_*`
 -/
 
 import Rv64mc.Table.Runtime
 import Rv64mc.Proof.Runtime.Memcpy
 import Rv64mc.Gen.Tmpl.CompilerBuiltins.Mem.Memcpy
+import Rv64mc.Proof.Runtime.Memset
 
 namespace Rv64mc.Table.RuntimeP8P1
 
@@ -30,6 +32,15 @@ theorem builtinMemcpy :
 /-- **The C wrapper `memcpy` at the image** (function 227). -/
 theorem memcpy : MemcpySpec env (liftProg fns) Idx.Memcpy Needs.Memcpy :=
   Table.Runtime.memcpy env (builtinMemcpy env)
+
+/-- **`compiler_builtins`' `memset` at the image** (function 224), against the corrected `MemsetSpecO`. -/
+theorem builtinMemset :
+    MemsetSpecO env (liftProg fns) Idx.CompilerBuiltins.Mem.Memset Needs.CompilerBuiltins.Mem.Memset :=
+  Holds.mono_need (Proof.Runtime.Memset.ok _ _ _ CompilerBuiltins.Mem.Memset.tmpl_eq) (Nat.zero_le _)
+
+/-- **The C wrapper `memset` at the image** (function 229), against `MemsetSpecO`. -/
+theorem memset : MemsetSpecO env (liftProg fns) Idx.Memset Needs.Memset :=
+  Proof.Runtime.Memset.wrapper_ok Memset.link Memset.tmpl_eq Memset.wf (builtinMemset env)
 
 section
 variable (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
@@ -204,3 +215,11 @@ end Rv64mc.Table.RuntimeP8P1
 /-- info: 'Rv64mc.Table.RuntimeP8P1.doReserve' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.RuntimeP8P1.doReserve
+
+/-- info: 'Rv64mc.Table.RuntimeP8P1.builtinMemset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.RuntimeP8P1.builtinMemset
+
+/-- info: 'Rv64mc.Table.RuntimeP8P1.memset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.RuntimeP8P1.memset
