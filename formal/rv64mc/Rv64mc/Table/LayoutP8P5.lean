@@ -7,12 +7,13 @@
   ## Main results
 
   * `keccakCellLanesF`, `keccakCellLanesW`, `jumpConstraintsF`, `jumpConstraintsW`, `constraintsF`, `constraintsW`,
-    `formEvaluateF` (over track P3's `FieldP8P3.eSumFormF`), `formEvaluateW`
+    `formEvaluateF` (over track P3's `FieldP8P3.eSumFormF`), `formEvaluateW`; the second contracts with an empty
+    monomial's pointer unconstrained: `eSumFormFE`, `eSumFormWE`, `formEvaluateFE`, `formEvaluateWE`
 -/
 
 import Rv64mc.Proof.Layout.KeccakCellLanesW
 import Rv64mc.Proof.Layout.ConstraintsW
-import Rv64mc.Proof.Layout.FormEvaluateW
+import Rv64mc.Proof.Layout.FormEvaluateWE
 import Rv64mc.Table.FieldP8P3
 import Rv64mc.Gen.Link.Verifier.Layout.Form
 import Rv64mc.Table.RuntimeT
@@ -83,6 +84,32 @@ theorem formEvaluateW : FormEvaluateW.specW env (liftProg fns) Idx.Verifier.Layo
     Needs.Verifier.Layout.Form.Evaluate :=
   FormEvaluateW.ofT (formEvaluateF env hd)
 
+
+/-- `Form::evaluate`'s sum (function 33), second contract: an empty monomial's pointer unconstrained. -/
+theorem eSumFormFE : Proof.Field.ESumFormWE.SumFnTE env (liftProg fns)
+    Idx.Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0
+    Needs.Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0 :=
+  Proof.Field.ESumFormWE.total env _ _ _ Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0.tmpl_eq
+    Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0.wf (by decide) (by decide)
+    (Table.FieldT.eMul env hd) (Table.RuntimeT.panicBoundsCheck env)
+
+/-- **Its windowed partial contract.** -/
+theorem eSumFormWE : Proof.Field.ESumFormWE.specWE env (liftProg fns)
+    Idx.Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0
+    Needs.Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0 :=
+  Proof.Field.ESumFormWE.ofT (eSumFormFE env hd)
+
+/-- `Form::evaluate` (function 146), second contract: an empty monomial's pointer unconstrained. -/
+theorem formEvaluateFE : FormEvaluateWE.EvalF env (liftProg fns) Idx.Verifier.Layout.Form.Evaluate
+    Needs.Verifier.Layout.Form.Evaluate :=
+  FormEvaluateWE.total env _ _ _ Verifier.Layout.Form.Evaluate.tmpl_eq Verifier.Layout.Form.Evaluate.wf (by decide)
+    (eSumFormFE env hd)
+
+/-- **Its windowed partial contract.** -/
+theorem formEvaluateWE : FormEvaluateWE.specW env (liftProg fns) Idx.Verifier.Layout.Form.Evaluate
+    Needs.Verifier.Layout.Form.Evaluate :=
+  FormEvaluateWE.ofT (formEvaluateFE env hd)
+
 end
 
 end Rv64mc.Table.LayoutP8P5
@@ -118,3 +145,19 @@ end Rv64mc.Table.LayoutP8P5
 /-- info: 'Rv64mc.Table.LayoutP8P5.formEvaluateW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5.formEvaluateW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.eSumFormFE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.eSumFormFE
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.eSumFormWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.eSumFormWE
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.formEvaluateFE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.formEvaluateFE
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.formEvaluateWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.formEvaluateWE

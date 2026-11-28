@@ -8,10 +8,10 @@
 
   ## Main results
 
-  * `eSum_tval_eq`, `termData_keep`
+  * `eSum_tval_eq`, `termData_keep`, `termDataE_keep` (the same for `ESumFormWE.TermDataE`)
 -/
 
-import Rv64mc.Proof.Field.ESumFormW
+import Rv64mc.Proof.Field.ESumFormWE
 import Rv64mc.Model.Layout
 
 namespace Rv64mc.Proof.Field.ESumFormModel
@@ -76,6 +76,35 @@ theorem termData_keep {env : Env} {m M : MachineState} {top top' q : Word} {ts :
   · rw [kq j hj 8 (by omega)]
     have ho := h.mown j hj
     exact ⟨by rw [hn]; rcases ho.1 with h | h <;> omega, ho.2⟩
+  · rw [kq j hj 24 (by omega)]; exact h.c0 j hj
+  · rw [kq j hj 32 (by omega)]; exact h.c1 j hj
+
+/-- **`TermDataE` is kept**, as `termData_keep`. -/
+theorem termDataE_keep {env : Env} {m M : MachineState} {top top' q : Word} {ts : List (List Word × Model.Limbs)}
+    (h : ESumFormWE.TermDataE env top m q ts) (hoq : ts.length = 0 ∨ env.Owned m top q (40 * ts.length))
+    (hk : ∀ a : Word, a.toNat < (env.next m).toNat ∨ top.toNat ≤ a.toNat → M.getMem a = m.getMem a)
+    (hn : env.next M = env.next m) (ht : top'.toNat ≤ top.toNat) : ESumFormWE.TermDataE env top' M q ts := by
+  have kq : ∀ j, j < ts.length → ∀ o, o + 8 ≤ 40 → M.getMem (q + BitVec.ofNat 64 (40 * j) + BitVec.ofNat 64 o) =
+      m.getMem (q + BitVec.ofNat 64 (40 * j) + BitVec.ofNat 64 o) := fun j hj o ho => by
+    have hoq := hoq.resolve_left (by omega)
+    have hq := hoq.2
+    refine hk _ ?_
+    rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
+    rcases hoq.1 with h | h <;> omega
+  have own : ∀ j (hj : j < ts.length), ∀ b, InRange (m.getMem (q + BitVec.ofNat 64 (40 * j) + 8#64))
+      (8 * ts[j].1.length) b → M.getMem b = m.getMem b := fun j hj b hb => by
+    unfold InRange at hb
+    rcases h.mown j hj with h0 | ho
+    · omega
+    · exact hk b (by rcases ho.1 with h | h <;> omega)
+  refine ⟨h.bnd, fun j hj => ?_, fun j hj => ?_, fun j hj => ?_, fun j hj => ?_, fun j hj => ?_⟩
+  · rw [kq j hj 8 (by omega)]
+    exact (h.mono j hj).keep (own j hj)
+  · rw [kq j hj 16 (by omega)]; exact h.mlen j hj
+  · rw [kq j hj 8 (by omega)]
+    rcases h.mown j hj with h0 | ho
+    · exact .inl h0
+    · exact .inr ⟨by rw [hn]; rcases ho.1 with h | h <;> omega, ho.2⟩
   · rw [kq j hj 24 (by omega)]; exact h.c0 j hj
   · rw [kq j hj 32 (by omega)]; exact h.c1 j hj
 
