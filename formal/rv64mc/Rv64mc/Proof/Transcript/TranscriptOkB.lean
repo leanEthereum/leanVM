@@ -23,7 +23,7 @@
   ## Main results
 
   * `getMem_setMem_frame`, `owned_lt`, `SpongeAt.ground_isSome`, `SpongeT.lower`, `TranscriptAtT.lower`,
-    `nextKeep`
+    `StreamPlaced.frame`, `nextKeep`
 -/
 
 import Rv64mc.Proof.Transcript.NextSafeT
@@ -118,6 +118,25 @@ theorem TranscriptAtT.lower {m : MachineState} {top a hE : Word} (h : Transcript
   · rcases hsp with h0 | hp
     · exact .inl h0
     · exact .inr ⟨Runtime.WinB.InWin.lower hw' hp hn hle, ha'⟩
+
+/-- **`StreamPlaced` across a frame** whose writes miss the proof's address and the stream's words, the transcript
+    owned with its proof: the words read kept, `NEXT` no lower. -/
+theorem StreamPlaced.frame {m m' : MachineState} {top a : Word} {out : Word → Prop} (h : StreamPlaced env m a)
+    (ho : OwnedT env m top a) (hf : env.Frame top out m m') (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
+    (hlim : env.stackLimit.toNat ≤ top.toNat) (hout : ¬ out (a + BitVec.ofNat 64 328))
+    (hq : ∀ k, (k = 8 ∨ k = 16) → ¬ out (m.getMem (a + 328#64) + BitVec.ofNat 64 k)) :
+    StreamPlaced env m' a := by
+  obtain ⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩ := ho
+  simp only [Layouts.Transcript.byteSize, Layouts.Proof.byteSize] at h1 h2 h3 h4
+  have e328 : m'.getMem (a + 328#64) = m.getMem (a + 328#64) :=
+    getMem_owned_out hf hnx hlim ⟨h1, h2⟩ (by omega) hout
+  have e8 := getMem_owned_out hf hnx hlim ⟨h3, h4⟩ (by omega) (hq 8 (by omega))
+  have e16 := getMem_owned_out hf hnx hlim ⟨h3, h4⟩ (by omega) (hq 16 (by omega))
+  have hn := hf.1
+  unfold StreamPlaced Placed at h ⊢
+  rw [e328]
+  rw [e8, e16]
+  omega
 
 /-- **`Transcript::next` keeps the ground tag**: `NextSafeT`'s contract, the tag word kept, since `next` writes only
     its result's slot (apart from the transcript) and the stream offset (at `336`). -/

@@ -10,8 +10,10 @@
   * `absorbB`, `absorbW`: `Sponge::absorb` with no abort when no ground challenge waits.
   * `sampleB`, `sampleW`: `Sponge::sample` with no abort, no ground challenge left waiting.
   * `absorbNonceB`, `absorbNonceW`: `Sponge::absorb_nonce` with no abort when none waits, one left waiting.
-  * `nextScalarB`, `nextScalarW`: `Transcript::next_scalar` with no abort when none waits, none left waiting.
-  * `grindCheckB`, `grindCheckW`: `Transcript::grind_check` with no abort when none waits, none left on zero bits.
+  * `nextScalarB`, `nextScalarW`: `Transcript::next_scalar` with no abort when none waits, none left waiting (the
+    `within` corollary also asks the stream `Placed`, `PreBP`).
+  * `grindCheckB`, `grindCheckW`: `Transcript::grind_check` with no abort when none waits, none left on zero bits
+    (`within` over `PreBP` likewise).
   * `samplesB`, `samplesW`: `Transcript::samples` with no abort under `Fits` of `64 count + 160` (also over
     `hnext`, `NEXT`'s data reference), none left waiting when it sampled; heap use that budget.
 
@@ -96,11 +98,12 @@ theorem nextScalarB :
 
 theorem nextScalarW :
     HoldsT env (liftProg fns) Idx.Verifier.Transcript.Transcript.NextScalar
-      Needs.Verifier.Transcript.Transcript.NextScalar (NextScalarB.PreB env)
+      Needs.Verifier.Transcript.Transcript.NextScalar (NextScalarB.PreBP env)
       (fun r m r' m' => NextScalarB.PostB env r m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + 0)
       (Spec.Transcript.NextScalar.Out Layouts.ResultE.byteSize) :=
-  HoldsT.within (Pre := NextScalarB.PreB) (B := fun _ _ => 0) (nextScalarB env hd)
-    (fun hE => nextScalarB (env.lowerHeap hE) hd) fun _ _ _ _ _ h _ => NextScalarB.preB_lower h (by omega)
+  HoldsT.within (Pre := NextScalarB.PreBP) (B := fun _ _ => 0) (NextScalarB.totalP (nextScalarB env hd))
+    (fun hE => NextScalarB.totalP (nextScalarB (env.lowerHeap hE) hd))
+    fun _ _ _ _ _ h _ => NextScalarB.preBP_lower h (by omega)
 
 theorem grindCheckB :
     GrindCheckB.specB env (liftProg fns) Idx.Verifier.Transcript.Transcript.GrindCheck
@@ -111,11 +114,12 @@ theorem grindCheckB :
 
 theorem grindCheckW :
     HoldsT env (liftProg fns) Idx.Verifier.Transcript.Transcript.GrindCheck
-      Needs.Verifier.Transcript.Transcript.GrindCheck (GrindCheckB.PreB env)
+      Needs.Verifier.Transcript.Transcript.GrindCheck (GrindCheckB.PreBP env)
       (fun r m r' m' => GrindCheckB.PostB env r m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + 0)
       Spec.Transcript.GrindCheck.Out :=
-  HoldsT.within (Pre := GrindCheckB.PreB) (B := fun _ _ => 0) (grindCheckB env hd)
-    (fun hE => grindCheckB (env.lowerHeap hE) hd) fun _ _ _ _ _ h _ => GrindCheckB.preB_lower h (by omega)
+  HoldsT.within (Pre := GrindCheckB.PreBP) (B := fun _ _ => 0) (GrindCheckB.totalP (grindCheckB env hd))
+    (fun hE => GrindCheckB.totalP (grindCheckB (env.lowerHeap hE) hd))
+    fun _ _ _ _ _ h _ => GrindCheckB.preBP_lower h (by omega)
 
 variable (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
 include hnext
