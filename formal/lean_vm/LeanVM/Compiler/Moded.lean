@@ -76,6 +76,8 @@ structure MSt where
   cur : Option Atom := none
   /-- The `HeapBuf` hints fired and not yet paired with their core atom, in order. -/
   bq : List RHint := []
+  /-- A callee's frame reserved on some way so far (no `HeapBuf` hint may fire after it). -/
+  res : Bool := false
   /-- The core `HeapBuf` atoms passed and not yet paired with their hint, in order. -/
   cq : List Core.Hint := []
 
@@ -121,6 +123,7 @@ def joinAll (base : MSt) (ws : List MSt) : MSt :=
         S := sA.foldl (fun m c => m.insert c ()) base.S,
         H := hA.foldl (fun m x => m.insert x ()) base.H,
         ones := oA.foldl (fun m c => m.insert c ()) base.ones,
+        res := base.res || ws.any (·.res),
         aS := sA ++ base.aS, aH := hA ++ base.aH, aO := oA ++ base.aO }
 
 /-! ## Context -/
@@ -190,11 +193,12 @@ def destIn (st : MSt) (d : BitsDest) (pos len : Nat) : Option MSt :=
   | .stack base => some (st.addRun (base + pos) len)
   | .heap ptr => if st.has ptr then some (st.addHRun ptr pos len) else none
 
-/-- A core `log2Ceil` firing (`fired`) reads the `nbits` heap bits through `ptr`. -/
+/-- The first core hint firing (`fired`) is a `log2Ceil` reading the `nbits` heap bits through
+`ptr` (so the steps before it are all on the executor's track when it fires). -/
 def bitsFired (cx : MCx) (fired : List Core.Hint) (ptr nbits : Nat) : Bool :=
-  fired.any fun h => match h with
-    | .log2Ceil (.heap p off _) nb _ _ => off == 0 && nb == nbits && isCell cx p ptr
-    | _ => false
+  match fired with
+  | .log2Ceil (.heap p off _) nb _ _ :: _ => off == 0 && nb == nbits && isCell cx p ptr
+  | _ => false
 
 /-- The `nbits` heap bits a `log2Ceil` reads through `ptr`: written slots, or (a) on the core
 hint `fired` holds of the same pointer, every `HeapBuf` atom passed having its hint fired (so
@@ -230,10 +234,10 @@ def lhintIn (cx : MCx) (fired : List Core.Hint) (st : MSt) : LHint → Option MS
   | .nextFrameAddress => some st
   | .allocLoopFrames ptr _ count _ =>
       match count with
-      | .constant _ => some (st.add ptr)
-      | .bound cell _ => need (st.has cell) (st.add ptr)
-  | .allocFrame ptr _ => some (st.add ptr)
-  | .allocFrameSel ptr sel _ => need (st.has sel) (st.add ptr)
+      | .constant _ => some ({ st with res := true }.add ptr)
+      | .bound cell _ => need (st.has cell) ({ st with res := true }.add ptr)
+  | .allocFrame ptr _ => some ({ st with res := true }.add ptr)
+  | .allocFrameSel ptr sel _ => need (st.has sel) ({ st with res := true }.add ptr)
   | .resolved h => rhintIn cx fired st h
 
 /-- A hint a core hint atom placed (`placeHint`) but a `HeapBuf`'s: resolved, no frame
@@ -274,8 +278,10 @@ def firedSt (st st1 : MSt) (hs : List LHint) : MSt :=
   { st1 with hq := st.hq.drop (hs.countP isCoreHint), bq := st1.bq ++ hs.filterMap bufHint? }
 
 /-- **Hints fire**: the core hints firing are the first of the queue, as many as the core
-hints among `hs`; after them, every value those name held in a cell has it written. -/
+hints among `hs`; after them, every value those name held in a cell has it written. No
+`HeapBuf` hint fires once a callee's frame is reserved. -/
 def fire (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
+  if st.res && !(hs.filterMap bufHint?).isEmpty then none else
   let k := hs.countP isCoreHint
   let fired := st.hq.take k
   match hs.foldlM (lhintIn cx fired) st with
@@ -286,8 +292,24 @@ def fire (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
       else none
   | none => none
 
-/-- Hints fire at a control statement's head: every core hint queued fires there. -/
+/-- A hint an instruction outside a call may carry: no callee frame's reservation. -/
+def opHint : LHint → Bool
+  | .allocLoopFrames .. => false
+  | .allocFrame .. => false
+  | .allocFrameSel .. => false
+  | _ => true
+
+/-- Hints fire at a control statement's head, none a callee frame's reservation: every core hint
+queued fires there. -/
 def fireH (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
+  if !hs.all opHint then none else
+  match fire cx st hs with
+  | some st' => need st'.hq.isEmpty st'
+  | none => none
+
+/-- Hints fire at a fused dispatch's head, its last the callee frame's reservation. -/
+def fireHD (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
+  if !hs.dropLast.all opHint then none else
   match fire cx st hs with
   | some st' => need st'.hq.isEmpty st'
   | none => none
@@ -440,6 +462,7 @@ def opAt (cx : MCx) (st : MSt) (o : LOp) (cs : List Stmt) : Option (MSt × List 
 fire, it runs. -/
 def stepOp (cx : MCx) (st : MSt) (hs : List LHint) (o : LOp) (cs : List Stmt) :
     Option (MSt × List Stmt) :=
+  if !hs.all opHint then none else
   match fill cx (hs.countP isCoreHint) st cs with
   | some (st, cs) =>
       match fire cx st hs with
@@ -488,6 +511,12 @@ def sameBufs (cx : MCx) (base w : MSt) : Bool :=
   match pairBufs cx base, pairBufs cx w with
   | some b, some w => w.bq == b.bq && w.cq == b.cq
   | _, _ => false
+
+/-- The core statements after a call that leaves the frame (a loop's closing call, a tail call)
+begin with the `return`: nothing the core path names after the call is skipped. -/
+def retNext : List Stmt → Bool
+  | .ret _ :: _ => true
+  | _ => false
 
 /-- The hints at a call's first store: `HeapBuf` hints moved there, then its frame's reservation. -/
 def callStoreHints (hs : List LHint) (c : CallSite) : Option (List LHint) :=
@@ -554,6 +583,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       | some moved =>
       match drain cx st cs with
       | some (st, s :: rest) =>
+          if c.tail && !retNext rest then none else
           match fireH cx st (hintsAt cx pos) with
           | some st =>
               let ok := match s with
@@ -567,8 +597,8 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
               | none => none
               | some st =>
               let st0 := match c.loop with
-                | some (.bound cell _) => need (st.has cell) (st.add c.nfp)
-                | _ => some (st.add c.nfp)
+                | some (.bound cell _) => need (st.has cell) ({ st with res := true }.add c.nfp)
+                | _ => some ({ st with res := true }.add c.nfp)
               match st0.bind (storeArgs · c.nfp c.args) with
               | some st =>
                   let st := if c.loop.isSome then st.addH c.nfp (2 + n) else st
@@ -583,6 +613,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       if !noHints cx (pos + 1) (args.length + 4) then none else
       match drain cx st cs with
       | some (st, .callIf cv f as :: rest) =>
+          if !retNext rest then none else
           match fireH cx st (hintsAt cx pos) with
           | some st =>
               if !(f == callee && cellsIn cx st (cv :: as) && as.length == args.length) then none else
@@ -599,7 +630,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
           (hintsAt cx pos).getLast? == some (.allocFrameSel nfp x callees)) then none else
       match drain cx st cs with
       | some (st, .dispatch _ fs as rs :: rest) =>
-          match fireH cx st (hintsAt cx pos) with
+          match fireHD cx st (hintsAt cx pos) with
           | some st =>
               if !(fs == callees && cellsIn cx st as && as.length == args.length &&
                   rs.length == rets.length) then none else
