@@ -8,7 +8,8 @@ public import X86.Ingest
 
 Writes the program of the assembly `ASM` (`target/fv/fv_entry.s`, which `formal/x86/build.sh` writes) under `OUT`
 (default `.`, from `formal/x86`), as `X86.Ingest` says: `X86/Code/F/<Fn>.lean` per function (its blocks `b<k>`, one
-starting at each label and after each branch, call or return, and `code`), `X86/Code/Data.lean` (the data) and
+starting at each label and after each branch, call or return, and `code`; each block's offset `b<k>Offset` with
+`b<k>_in_code`, and each label's index, `<label>_at`, checked by the kernel), `X86/Code/Data.lean` (the data) and
 `X86/Code.lean` (`prog`, the whole program, and `pieces`, which `print-code` lays out in sections). A function's Lean
 name is its demangled path's last two segments, generic arguments dropped, numbered in the assembly's order where two
 agree. A function the proofs assume, or one of the C library's the program calls (`external`), is its label and a
@@ -249,9 +250,29 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
       body := body ++ s!"/-- Block {b}. -/\ndef b{b} : List Directive := {listSrc blk}\n\n"
     let blocks := ", ".intercalate ((List.range starts.size).map (s!"b{·}"))
     let mod := s!"X86.Code.F.{f.short}"
-    let text := header s!"`{f.demangled}` (`{f.sym}`), written by `lake exe ingest`." ["Kraken.X64.Syntax"] ++
+    -- Where each block and label sits in `code`: offsets as literals, checked by the kernel.
+    let mut facts := ""
+    for h : b in [0:starts.size] do
+      facts := facts ++ s!"/-- Block {b}'s index in `code`. -/\nabbrev b{b}Offset : Nat := {starts[b]}\n\n" ++
+        s!"theorem b{b}_in_code : b{b}.IsInfixAt code b{b}Offset :=\n" ++
+        s!"  List.isInfixAt_flatten_of (ls := blocks) (i := {b}) rfl (by decide +kernel)\n\n"
+    let mut seen : Std.HashSet String := {}
+    for h : b in [0:starts.size] do
+      for k in [starts[b]:ends[b]!] do
+        if let some (.label l) := f.prog[k]? then
+          unless seen.contains l do
+            seen := seen.insert l
+            let nm := if l == f.sym then "entry" else
+              "l_" ++ String.ofList ((if l.startsWith s!".L{f.short}_" then (l.drop (f.short.length + 3)).toString
+                else l).toList.map fun c => if c.isAlphanum then c else '_')
+            facts := facts ++ s!"theorem {nm}_at : code[{k}]? = some (.label {l.quote}) :=\n" ++
+              s!"  b{b}_in_code.getElem? (i := {k - starts[b]}) rfl\n\n"
+    let text := header s!"`{f.demangled}` (`{f.sym}`), written by `lake exe ingest`."
+        ["Kraken.X64.Syntax", "X86.Infix"] ++
       s!"namespace {mod}\n\n@[expose] public section\n\n/-- The symbol. -/\ndef sym : String := {f.sym.quote}\n\n" ++
-      body ++ s!"/-- The function. -/\ndef code : List Directive := List.flatten [{blocks}]\n\nend\n\nend {mod}\n"
+      body ++ s!"/-- The blocks. -/\ndef blocks : List (List Directive) := [{blocks}]\n\n" ++
+      "/-- The function. -/\ndef code : List Directive := blocks.flatten\n\n" ++ facts ++
+      s!"end\n\nend {mod}\n"
     writeFile out s!"X86/Code/F/{f.short}.lean" text
     fnMods := fnMods.push f.short
   -- Data.
