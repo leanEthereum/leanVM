@@ -42,7 +42,7 @@ def AggregateSoundCapped (guestWitnessDecoder : LeanVM.Cost.MachineProgram)
       outcome.accepted ∧ outcome.program = LeanVM.Guest.guestProgram ∧
       publicInputDigest outcome.input = statementDigest (deployedSeed LeanVM.Guest.guestProgram) statement ∧
       statement.deferredClaim.HoldsWithShape (bytecodeWords LeanVM.Guest.guestProgram) ∧
-      ¬ ∃ execution, ∃ decoding : SeedStatementAndWitness,
+      ¬ ∃ execution, ∃ decoding : Decoding,
         extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
         Cost.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)

@@ -75,7 +75,7 @@ theorem own_digest (MF : MainFacts C rd σ) :
     unfold decStmt; simp only [gLog_lg]
   have hdef : (decStmt σ rd).deferredClaim.cells = cells := by
     unfold decStmt; simp only; rw [readCells_of_readsAt hreads hlen]; exact deferOfCells_cells hlen
-  have hxd : digestBytes (claimListDigest xmssPublicKeyBytes (decStmt σ rd).claims.xmss) =
+  have hxd : digestBytes (claimListDigest HashSig.PublicKey.toBytes (decStmt σ rd).claims.xmss) =
       cellsBytes [σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1"))] := by
     rw [eX, hx]; exact digestBytes_of_cells hdx
   have hsd : digestBytes (claimListDigest Sphincs.PublicKey.toBytes (decStmt σ rd).claims.sphincs) =
@@ -114,7 +114,7 @@ theorem kid_digest (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ
     ⟨k.xlen, fun j hj i hi => (k.xrec j hj).2.2 i hi⟩
   have hs := sphincs_digest (o := (K c).os) (n := (K c).es) (p := σ (.n (val% «main» "lean_sphincs_table")))
     ⟨k.slen, fun j hj i hi => (k.srec j hj).2.2 i hi⟩
-  have hxd : digestBytes (claimListDigest xmssPublicKeyBytes
+  have hxd : digestBytes (claimListDigest HashSig.PublicKey.toBytes
       ((List.range (K c).ex).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).ox j))) =
       cellsBytes [(K c).cx0, (K c).cx1] := by
     rw [hx]; exact digestBytes_of_cells k.xdig

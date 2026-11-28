@@ -69,7 +69,7 @@ def mkWitness (cs : List Child) (xs : List (LeanXmssClaim × LeanXmss.Signature)
 cost_compile mkWitness := mkWitness
 
 def mkDecoded (seed : LeanVM.Protocol.Digest) (s : NodeStatement) (w : NodeWitness) :
-    SeedStatementAndWitness := ⟨seed, s, w⟩
+    Decoding := ⟨seed, s, w⟩
 cost_compile mkDecoded := mkDecoded
 
 def layerSwap (r : BitVec 128) (σ : LeanXmss.LayerSignature) : LeanXmss.LayerSignature :=
@@ -146,7 +146,7 @@ def witness : NodeWitness := mkWitness [child] (raws (mkKey r p, m) xsig) [] da 
   encodeValue ([] : List (LeanSphincsClaim × Sphincs.Signature)),
   encodeValue da, encodeValue x, encodeValue [(x, x)], encodeValue x] == some (encodeValue witness)
 
-def decoded : SeedStatementAndWitness := mkDecoded digest stmt witness
+def decoded : Decoding := mkDecoded digest stmt witness
 #guard runOn mkDecoded.costDeps mkDecoded.costIdx
   [encodeValue digest, encodeValue stmt, encodeValue witness] == some (encodeValue decoded)
 

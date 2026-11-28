@@ -116,7 +116,7 @@ def hData : MainData where
   nd := (w.daMatrix.map fun _ => 1).getD 0
   pick := daPick s w
   seed := seed
-  xd := claimListDigest xmssPublicKeyBytes s.claims.xmss
+  xd := claimListDigest HashSig.PublicKey.toBytes s.claims.xmss
   sd := claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs
   sdg := statementDigest seed s
   daR := (w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]

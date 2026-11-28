@@ -64,6 +64,10 @@ def littleEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List 
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * index.val) 8)
 
+/-- `root ‖ P`, 32 bytes. -/
+def PublicKey.toBytes (publicKey : PublicKey) : List UInt8 :=
+  littleEndianBytes 16 publicKey.root ++ littleEndianBytes 16 publicKey.parameter
+
 /-- `d_0 || ... || d_{n-1}`, 16 bytes each: a one-time key's chain ends, which its leaf hashes. -/
 def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
   (List.ofFn digests).flatMap (littleEndianBytes 16)
@@ -72,6 +76,9 @@ def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
 `w i + w - 1`, how far a WOTS+C signature opens chain `i`. -/
 def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
   (digest.extractLsb' (winternitzBits * i.val) winternitzBits).toFin
+
+/-- The sum of a word's digits. -/
+def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word i).val
 
 /-- `prefix || address || payload`: the input of both schemes' tweakable hash
 `Truncate_16(H(prefix || address || payload))`. The prefix is a scheme's 16-byte public value

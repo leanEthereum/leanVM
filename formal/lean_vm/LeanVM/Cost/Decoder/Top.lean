@@ -74,27 +74,27 @@ theorem xmssAtFrameT_eq (R : ReaderTabs) (table : Array (CallKey × K)) (rd : Re
 
 /-- The decoding off `main`'s valuation and the entry table. -/
 noncomputable def decTopFrames (D : DiscreteLogTables) (R : ReaderTabs) (rd : Reader) (σ : Val)
-    (table : Array (CallKey × K)) : SeedStatementAndWitness :=
+    (table : Array (CallKey × K)) : Decoding :=
   decoderOutput D σ rd (decWitNStaged D R σ rd (frameAtA table rd) (xmssAtFrameT R table rd)
     (sphincsAtFrameT R table rd σ) (cursorLength D))
 
 /-- The decoding off the reader and the replayed states. -/
 noncomputable def decTopStates (D : DiscreteLogTables) (T : Array (Option FnPre)) (Pw : Array E)
     (R : ReaderTabs) (pcT : SortedMap ℕ (List ℕ)) (rd : Reader) (states : List (Registers K)) :
-    SeedStatementAndWitness :=
+    Decoding :=
   decTopFrames D R rd (mainVal rd) (entryArrayT pcT (preTestAt D T Pw rd) states rd)
 
 /-- The decoding off the address tables and the memory. -/
 noncomputable def decTopTables (D : DiscreteLogTables) (T : Array (Option FnPre)) (Pw : Array E)
     (R : ReaderTabs) (pcT : SortedMap ℕ (List ℕ)) (tabs : Array (ℕ × ℕ) × Array (ℕ × ℕ))
     (prog : LeanVM.Semantics.LeanIsaProgram) {κ : ℕ} (mem : Vector E (2 ^ κ)) :
-        SeedStatementAndWitness :=
+        Decoding :=
   decTopStates D T Pw R pcT (memReader tabs.1 mem) (replayStatesOf tabs.1 tabs.2 prog mem)
 
 /-- **The decoder's top**: the decoding of an execution of `prog`, its memory the vector `mem` of
 `2^κ` words. -/
 noncomputable def decTop (prog : LeanVM.Semantics.LeanIsaProgram) (κ : ℕ) (mem : Vector E (2 ^ κ)) :
-    SeedStatementAndWitness :=
+    Decoding :=
   decTopTables discreteLogTables preTable genPows readerTabs pcTableT (decoderTables prog κ) prog
     mem
 

@@ -52,7 +52,7 @@ and the entry's `13`. -/
 specification's field reads `memoryDecoder t` as stated here (the kernel, matching
 `encodeValue ((fun t ↦ …) t)` with `encodeValue (End.decode t.memory)`, would unfold the
 encoding, then the decoder, before reducing the redex). -/
-noncomputable def memoryDecoder (t : Execution LeanVM.Guest.guestProgram) : SeedStatementAndWitness :=
+noncomputable def memoryDecoder (t : Execution LeanVM.Guest.guestProgram) : Decoding :=
   LeanVM.Guest.End.decode t.memory
 
 /-- **The program computes the deployed decoder**, within any budget covering its price. -/

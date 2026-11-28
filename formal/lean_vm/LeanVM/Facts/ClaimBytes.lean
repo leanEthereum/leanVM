@@ -11,7 +11,7 @@ public import Statement.LeanVmGuest
 /-!
 # A claim's bytes in halves
 
-The statement hashes a claim as its key's bytes (`xmssPublicKeyBytes`: root, then parameter;
+The statement hashes a claim as its key's bytes (`HashSig.PublicKey.toBytes`: root, then parameter;
 `Sphincs.PublicKey.toBytes`: `PK.seed`, then `PK.root`) and its message (`claimBytes`). The guest
 holds either scheme's claim as four cells, the key's two halves then the message's two
 (`claim_cells`, `crates/aggregation/src/statement.rs`); `claimBytesOf a b m` is those bytes, and
@@ -29,14 +29,14 @@ def claimBytesOf (a b : BitVec 128) (message : BitVec 256) : List UInt8 :=
 
 /-- A leanXMSS claim's bytes: its root, its parameter, its message. -/
 theorem claimBytes_xmss (c : LeanXmssClaim) :
-    claimBytes xmssPublicKeyBytes c = claimBytesOf c.1.root c.1.parameter c.2 := rfl
+    claimBytes HashSig.PublicKey.toBytes c = claimBytesOf c.1.root c.1.parameter c.2 := rfl
 
 /-- A leanSPHINCS claim's bytes: `PK.seed`, `PK.root`, its message. -/
 theorem claimBytes_sphincs (c : LeanSphincsClaim) :
     claimBytes Sphincs.PublicKey.toBytes c = claimBytesOf c.1.publicSeed c.1.root c.2 := rfl
 
 theorem claimListPreimage_xmss (l : List LeanXmssClaim) :
-    claimListPreimage xmssPublicKeyBytes l =
+    claimListPreimage HashSig.PublicKey.toBytes l =
       l.flatMap fun c ↦ claimBytesOf c.1.root c.1.parameter c.2 := rfl
 
 theorem claimListPreimage_sphincs (l : List LeanSphincsClaim) :

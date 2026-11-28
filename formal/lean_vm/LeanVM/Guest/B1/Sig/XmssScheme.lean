@@ -395,7 +395,7 @@ theorem decode_lit {dig : Nat → Nat} (hd : ∀ j, dig j < 4)
           58) = 0
       rw [ht]
       exact Nat.div_eq_of_lt (by norm_num at hlt' ⊢; omega)
-    · rw [henc, Codeword.sum, ← hs, ← Fin.sum_univ_eq_sum_range]
+    · rw [henc, HashSig.digitSum, ← hs, ← Fin.sum_univ_eq_sum_range]
   simp only [Codeword.decode]
   split_ifs
   rw [henc]
@@ -426,7 +426,7 @@ theorem decode_some {d : HashSig.Digest} {enc : Encoding} (h : Codeword.decode d
   next hv =>
     cases h
     refine ⟨fun i => digit_val d i, ?_, ?_⟩
-    · rw [← hv.2, Codeword.sum, ← Fin.sum_univ_eq_sum_range]
+    · rw [← hv.2, HashSig.digitSum, ← Fin.sum_univ_eq_sum_range]
       exact Finset.sum_congr rfl fun i _ => (digit_val d i).symm
     · have h1 := hv.1
       have hlt : d.toNat < 4 ^ chainCount := by

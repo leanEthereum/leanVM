@@ -62,7 +62,7 @@ open LeanVM.Parameters LeanVM.Semantics
 /-- **A decoder of memories**: from a memory, a seed, a statement and a witness. The statement's
 decoder is a cost-machine program (`GuestKnowledgeSoundness`, `Statement/LeanVmGuest.lean`); this is
 the proofs' form, which `LeanVM/Guest/DecoderProgram.lean` relates to it. -/
-abbrev MemoryDecoder : Type := ∀ {κ : ℕ}, MemoryImage κ → SeedStatementAndWitness
+abbrev MemoryDecoder : Type := ∀ {κ : ℕ}, MemoryImage κ → Decoding
 
 /-- **Knowledge soundness of the guest program, for a decoder of memories**: from the memory of
 every valid execution of the guest program on a public input, `decode` reads a seed, the node statement the

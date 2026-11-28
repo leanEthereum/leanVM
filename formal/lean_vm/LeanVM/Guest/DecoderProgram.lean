@@ -8,7 +8,7 @@ public import Statement.Theorems
 
 `GuestKnowledgeSoundness D` (`Statement/LeanVmGuest.lean`) takes the decoder as a cost-machine
 program `D`, run within `guestWitnessDecoderBudget` on the encoded execution, its output the encoding of
-a decoding. The proofs read a decoding off an execution (`decoder : Execution guest → SeedStatementAndWitness`;
+a decoding. The proofs read a decoding off an execution (`decoder : Execution guest → Decoding`;
 `guest_knowledge` for `decode`, which reads it off the memory). Two facts relate them:
 
 * **`DecoderProgramSpec D decoder`**: `D`'s size is within `guestWitnessDecoderSizeBound`, and on
@@ -32,7 +32,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Cost
 /-- **What the guest decoder program must satisfy**, for a decoder of executions
 `decoder`: its size is within `guestWitnessDecoderSizeBound`, and on every valid execution of the guest
 it outputs, within its budget, the encoding of `decoder`'s decoding. -/
-structure DecoderProgramSpec (decoderProgram : Cost.MachineProgram) (decoder : Execution guestProgram → SeedStatementAndWitness) :
+structure DecoderProgramSpec (decoderProgram : Cost.MachineProgram) (decoder : Execution guestProgram → Decoding) :
     Prop where
   /-- The size bound. -/
   size : decoderProgram.size ≤ guestWitnessDecoderSizeBound
@@ -43,7 +43,7 @@ structure DecoderProgramSpec (decoderProgram : Cost.MachineProgram) (decoder : E
 
 /-- **The decoder's decodings explain the public input**: on every valid execution of the guest
 on a public input, `decoder`'s decoding explains it (`ExplainsPublicInput`). -/
-def DecoderExplains (decoder : Execution guestProgram → SeedStatementAndWitness) : Prop :=
+def DecoderExplains (decoder : Execution guestProgram → Decoding) : Prop :=
   ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t → ExplainsPublicInput input (decoder t)
 
 /-- `decode`, read off the memory, explains the public input: `guest_knowledge`. -/
@@ -52,7 +52,7 @@ theorem decoderExplains_decode : DecoderExplains fun t ↦ decode t.memory := gu
 /-- **`GuestKnowledgeSoundness` of the decoder program**, from its spec and its decoder's decodings
 explaining the input. -/
 theorem guestKnowledge_of_spec {decoderProgram : Cost.MachineProgram}
-    {decoder : Execution guestProgram → SeedStatementAndWitness} (h : DecoderProgramSpec decoderProgram decoder)
+    {decoder : Execution guestProgram → Decoding} (h : DecoderProgramSpec decoderProgram decoder)
     (hx : DecoderExplains decoder) : GuestKnowledgeSoundness decoderProgram :=
   fun input t hv ↦ ⟨decoder t, h.computes input t hv, hx input t hv⟩
 

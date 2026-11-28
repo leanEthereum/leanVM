@@ -80,7 +80,7 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : String → ℕ}
     hLS hL15 hL16 hCL
   have ha : (hm fs fp seed s w).a77 = gen ^ mfB fs fp seed s w 0 := rfl
   have hn' : (hm fs fp seed s w).nlx = s.claims.xmss.length := rfl
-  have hd : (hm fs fp seed s w).xd = claimListDigest xmssPublicKeyBytes s.claims.xmss := rfl
+  have hd : (hm fs fp seed s w).xd = claimListDigest HashSig.PublicKey.toBytes s.claims.xmss := rfl
   unfold MainGoalClXTB clHonest
   rw [ha, hn', hd, mf_xmss_digest]
   exact key.lowMono (by norm_num)

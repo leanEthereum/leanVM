@@ -401,11 +401,8 @@ them, and the code is the words of digit sum `T = 128`. -/
 
 namespace TargetSum
 
-/-- The digit sum of a word. -/
-def sum (x : Encoding) : Nat := ∑ i, (x i).val
-
 /-- Membership in the code `C`: digit sum `T`. -/
-abbrev Valid (x : Encoding) : Prop := sum x = targetSum
+abbrev Valid (x : Encoding) : Prop := digitSum x = targetSum
 
 /-- `base_2b(D, w, v)` (FIPS 205 Algorithm 4): digit `i` is bits `6 - 2 (i mod 4)` and
 `7 - 2 (i mod 4)` of byte `⌊i / 4⌋` of the digest, each byte's most significant bits first. -/

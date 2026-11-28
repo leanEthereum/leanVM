@@ -175,7 +175,7 @@ instance : MachineDecoding NodeWitness where
       do pure ⟨← decodeValue c, ← decodeValue x, ← decodeValue s, ← decodeValue d, ← decodeValue h⟩
     | _ => none
 
-instance : MachineDecoding SeedStatementAndWitness where
+instance : MachineDecoding Decoding where
   decodeValue
     | .constructor 0 [s, t, w] =>
       do pure ⟨← decodeValue s, ← decodeValue t, ← decodeValue w⟩
@@ -183,7 +183,7 @@ instance : MachineDecoding SeedStatementAndWitness where
 
 /-- **A decoding from its encoding**: a seed, a statement and a witness; `none` on anything
 else. -/
-def decodeDecoded : MachineValue → Option SeedStatementAndWitness := decodeValue
+def decodeDecoded : MachineValue → Option Decoding := decodeValue
 
 /-! ## The parse inverts the encoding -/
 
@@ -346,16 +346,16 @@ instance : LawfulMachineDecoding NodeWitness := ⟨fun ⟨c, x, s, d, h⟩ ↦ b
     ← decodeValue (encodeValue d), ← decodeValue (encodeValue h)⟩ : Option NodeWitness) = _
   simp⟩
 
-instance : LawfulMachineDecoding SeedStatementAndWitness := ⟨fun ⟨s, t, w⟩ ↦ by
-  show (do pure ⟨← decodeValue (encodeValue s), ← decodeValue (encodeValue t), ← decodeValue (encodeValue w)⟩ : Option SeedStatementAndWitness) = _
+instance : LawfulMachineDecoding Decoding := ⟨fun ⟨s, t, w⟩ ↦ by
+  show (do pure ⟨← decodeValue (encodeValue s), ← decodeValue (encodeValue t), ← decodeValue (encodeValue w)⟩ : Option Decoding) = _
   simp⟩
 
 /-- **Decoding a decoding inverts its encoding.** -/
-theorem decodeDecoded_enc (d : SeedStatementAndWitness) : decodeDecoded (encodeValue d) = some d := decodeValue_encodeValue d
+theorem decodeDecoded_enc (d : Decoding) : decodeDecoded (encodeValue d) = some d := decodeValue_encodeValue d
 
 /-- **The encoding of a decoding is injective**: the guest decoder program's output determines the
 decoding `GuestKnowledgeSoundness` names. -/
-theorem encodeValue_decoded_injective : Function.Injective (encodeValue : SeedStatementAndWitness → MachineValue) :=
+theorem encodeValue_decoded_injective : Function.Injective (encodeValue : Decoding → MachineValue) :=
   fun a b h ↦ Option.some.inj (by rw [← decodeDecoded_enc a, h, decodeDecoded_enc])
 
 end

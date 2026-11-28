@@ -77,11 +77,6 @@ structure NodeStatement where
 Each digest is Keccak-256 of its preimage; the preimages are also the inputs of the candidate
 collisions (`collisionCandidates`, below). -/
 
-/-- A leanXMSS key's `32` bytes, its root then its parameter; a leanSPHINCS key's are
-`PK.seed ‖ PK.root` (`Sphincs.PublicKey.toBytes`). -/
-def xmssPublicKeyBytes (publicKey : HashSig.PublicKey) : List UInt8 :=
-  HashSig.littleEndianBytes 16 publicKey.root ++ HashSig.littleEndianBytes 16 publicKey.parameter
-
 /-- A claim as the `64` bytes its list hashes: the key's bytes (`publicKeyBytes`), then the
 message. -/
 def claimBytes {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
@@ -94,7 +89,7 @@ def claimListPreimage {PublicKey : Type} (publicKeyBytes : PublicKey → List UI
     (claims : List (PublicKey × HashSig.Message)) : List UInt8 :=
   claims.flatMap (claimBytes publicKeyBytes)
 
-/-- The digest of a list of leanXMSS claims (`publicKeyBytes = xmssPublicKeyBytes`) or of
+/-- The digest of a list of leanXMSS claims (`publicKeyBytes = HashSig.PublicKey.toBytes`) or of
 leanSPHINCS claims (`Sphincs.PublicKey.toBytes`) (the guest program's `claim_list_digest`,
 `lean_ethereum.py`). -/
 def claimListDigest {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
@@ -115,7 +110,8 @@ def zeroDigest : Digest := Vector.replicate 4 0
 claims' digests, the DA digest, then the deferred claim's cells, each as its two lanes. Each list's
 digest binds its length through Keccak's padding. -/
 def statementPreimage (seed : Digest) (statement : NodeStatement) : List UInt8 :=
-  digestBytes seed ++ digestBytes (claimListDigest xmssPublicKeyBytes statement.claims.xmss) ++
+  digestBytes seed ++
+    digestBytes (claimListDigest HashSig.PublicKey.toBytes statement.claims.xmss) ++
     digestBytes (claimListDigest Sphincs.PublicKey.toBytes statement.claims.sphincs) ++
     digestBytes statement.claims.daDigest ++
     statement.deferredClaim.cells.flatMap E.toBytes
@@ -264,7 +260,7 @@ def NodeRelation (bytecode : List K) (seed : Digest) (statement : NodeStatement)
 /-! ## What a proof of the guest program establishes, its witness named -/
 
 /-- What a decoder names on an execution: a seed, a statement and a witness. -/
-structure SeedStatementAndWitness where
+structure Decoding where
   /-- The seed of the statement's digest. -/
   seed : Digest
   /-- The node statement. -/
@@ -278,8 +274,8 @@ preimage as it is. -/
 def collisionCandidates (seed : Digest) (statement : NodeStatement) (seed' : Digest)
     (statement' : NodeStatement) : List (List UInt8 × List UInt8) :=
   [(statementPreimage seed statement, statementPreimage seed' statement'),
-    (claimListPreimage xmssPublicKeyBytes statement.claims.xmss,
-      claimListPreimage xmssPublicKeyBytes statement'.claims.xmss),
+    (claimListPreimage HashSig.PublicKey.toBytes statement.claims.xmss,
+      claimListPreimage HashSig.PublicKey.toBytes statement'.claims.xmss),
     (claimListPreimage Sphincs.PublicKey.toBytes statement.claims.sphincs,
       claimListPreimage Sphincs.PublicKey.toBytes statement'.claims.sphincs)]
 
@@ -421,7 +417,7 @@ instance : MachineEncoding NodeWitness :=
   ⟨fun w ↦ .constructor 0 [encodeValue w.children, encodeValue w.xmssSignatures,
     encodeValue w.sphincsSignatures, encodeValue w.daMatrix, encodeValue w.batchingHints]⟩
 
-instance : MachineEncoding SeedStatementAndWitness :=
+instance : MachineEncoding Decoding :=
   ⟨fun decoding ↦ .constructor 0 [encodeValue decoding.seed, encodeValue decoding.statement,
     encodeValue decoding.witness]⟩
 
@@ -446,7 +442,7 @@ def guestWitnessDecoderSizeBound : ℕ := 237007
 /-- **The decoding explains the public input `input`**: its seed and statement have the input's
 digest (the statement is the one the input commits to), and its witness holds that statement's
 claims for the guest program (`NodeRelation`). -/
-def ExplainsPublicInput (input : PublicInput) (decoding : SeedStatementAndWitness) : Prop :=
+def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
   statementDigest decoding.seed decoding.statement = publicInputDigest input ∧
     NodeRelation (bytecodeWords Guest.guestProgram) decoding.seed decoding.statement
       decoding.witness
@@ -470,7 +466,7 @@ holding it). -/
 def GuestKnowledgeSoundness (guestWitnessDecoder : Cost.MachineProgram) : Prop :=
   ∀ input (execution : Execution Guest.guestProgram),
     ValidExecution Guest.guestProgram input execution →
-    ∃ decoding : SeedStatementAndWitness,
+    ∃ decoding : Decoding,
       Cost.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
           (Cost.encodeGuestWitnessDecoderInput Guest.guestProgram execution) =

@@ -215,13 +215,11 @@ end TweakableHash
 
 namespace Codeword
 
-/-- The sum of a word's digits. -/
-def sum (x : Encoding) : Nat := ∑ i, (x i).val
-
 /-- A codeword: of its 64 digits (`digestDigits`), the last `64 - v` are zero and the first `v` sum
 to `T`. -/
 abbrev Valid (digest : Digest) : Prop :=
-  digest.toNat / 2 ^ (winternitzBits * chainCount) = 0 ∧ sum (digestDigits digest) = targetSum
+  digest.toNat / 2 ^ (winternitzBits * chainCount) = 0 ∧
+    digitSum (digestDigits digest : Encoding) = targetSum
 
 /-- The word a digest encodes, its first `v` digits, if it is a codeword. -/
 def decode (digest : Digest) : Option Encoding :=

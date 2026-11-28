@@ -26,7 +26,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 /-- **The decoding `decoding` explains the statement `statement`**: it is the deployed seed,
 `statement` and a witness holding `statement`; or the decoded seed and statement, with the deployed
 seed and `statement`, give a Keccak-256 collision among the candidates. -/
-def ExplainsStatement (statement : NodeStatement) (decoding : SeedStatementAndWitness) : Prop :=
+def ExplainsStatement (statement : NodeStatement) (decoding : Decoding) : Prop :=
   (decoding.seed = deployedSeed Guest.guestProgram ∧ decoding.statement = statement ∧
       NodeRelation (bytecodeWords Guest.guestProgram) (deployedSeed Guest.guestProgram) statement
         decoding.witness) ∨
@@ -55,7 +55,7 @@ def AggregateSound (guestWitnessDecoder : LeanVM.Cost.MachineProgram)
       publicInputDigest outcome.input =
         statementDigest (deployedSeed Guest.guestProgram) statement ∧
       statement.deferredClaim.HoldsWithShape (bytecodeWords Guest.guestProgram) ∧
-      ¬ ∃ execution, ∃ decoding : SeedStatementAndWitness,
+      ¬ ∃ execution, ∃ decoding : Decoding,
         extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
         Cost.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
