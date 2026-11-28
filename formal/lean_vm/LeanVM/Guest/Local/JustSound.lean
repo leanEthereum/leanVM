@@ -33,7 +33,7 @@ is the instruction at its offset, in a block whose range holds `cs` (`witAt_spec
 **What an atom's witnesses give** (`atomOk_holds`): `LCert.atomOk` true and its witnesses
 holding, the core atom holds under the valuation of the cells `D.cellAt`, case by case as
 `Check.atomOk_sound` (a `KECCAK` through the witness book, `Book.lean`, and `keccakOk_sound`).
-A frame address reads its self cell from the entry environment's trie (`hself`, from `EnvHolds`).
+A frame address reads its base from a justification node (`LCert.baseAt`), whose fact `hN` gives.
 -/
 
 namespace LeanVM.Guest.Local
@@ -245,23 +245,6 @@ theorem LCert.runFrom_spec {D : LCert} : ∀ {vs : List Core.V} {base : ℕ}, D.
       rw [LCert.runFrom_spec h'.2 i (by simpa using hi)]
       omega
 
-/-- The entry environment's self cell is in it. -/
-theorem selfOf_mem : ∀ {env : List (ℕ × Sym)} {o e : ℕ}, LCert.selfOf env o = some e → (o, .fpg e) ∈ env
-  | [], _, _, h => absurd h (by simp [LCert.selfOf])
-  | p :: env, o, e, h => by
-    have h' : (bif Nat.beq p.1 o then (match p.2 with | .fpg e => some e | _ => none) else LCert.selfOf env o) =
-        some e := h
-    cases hb : Nat.beq p.1 o
-    · rw [hb, Bool.cond_false] at h'
-      exact List.mem_cons_of_mem _ (selfOf_mem h')
-    · rw [hb, Bool.cond_true] at h'
-      obtain ⟨p1, p2⟩ := p
-      rw [Nat.beq_eq] at hb
-      subst hb
-      cases p2 with
-      | fpg e' => obtain rfl := Option.some.inj h'; exact List.mem_cons_self
-      | _ => exact absurd h' (by simp)
-
 /-- A frame pointer through a hinted cell: `DEREF *(fp[h]) ← fp` and `DEREF *(fp[h]) = fp[x]`. -/
 theorem cellIs_bounce {pc pc' h x f : ℕ} (h1 : Guest.Holds L pc fp (.deref h 0 x .cell))
     (h2 : Guest.Holds L pc' fp (.deref h 0 f .fp)) : CellIs L fp x (.fpg 0) := by
@@ -277,37 +260,33 @@ theorem cellIs_bounce {pc pc' h x f : ℕ} (h1 : Guest.Holds L pc fp (.deref h 0
   unfold CellIs
   rw [this, Sym.val, gpow_zero', mul_one]
 
-/-- A bounce the check accepts gives its cell `fp`. -/
-theorem bounceAt_cellIs {D : LCert} {r : AtomRec} {cs ce : ℕ} (hW : WitsHold L fp D r cs ce) {x e : ℕ}
-    (h : D.bounceAt r cs ce x = some e) : CellIs L fp x (.fpg e) := by
-  unfold LCert.bounceAt at h
-  split at h
-  · rename_i hh x' h' f h2 h3
-    simp only [Bool.cond_eq_ite, Bool.and_eq_true, Nat.beq_eq] at h
-    split_ifs at h with hc
-    obtain rfl := Option.some.inj h
-    obtain ⟨rfl, rfl⟩ := hc
-    obtain ⟨pc, hp⟩ := hW 2 _ h2
-    obtain ⟨pc', hp'⟩ := hW 3 _ h3
-    exact cellIs_bounce hp hp'
-  · exact absurd h (by simp)
-
-/-- A frame address's base the check accepts holds its frame address. -/
-theorem selfAt_cellIs {D : LCert} {F : Exec.Facts}
-    (hself : ∀ x e, (Exec.envOf F.env).get x = some (.fpg e) → CellIs L fp x (.fpg e)) {r : AtomRec}
-    {cs ce : ℕ} (hW : WitsHold L fp D r cs ce) {x e : ℕ} (h : D.selfAt F r cs ce x = some e) :
-    CellIs L fp x (.fpg e) := by
-  unfold LCert.selfAt at h
-  split at h
-  · rename_i e' he
-    obtain rfl := Option.some.inj h
-    exact hself _ _ he
-  · exact bounceAt_cellIs hW h
+/-- A frame address's base the check accepts holds its frame address, when the nodes the block may
+read hold (`hN`). -/
+theorem baseAt_cellIs {D : LCert} {cs ce : ℕ}
+    (hN : ∀ k n, D.nodeAt k cs ce = some n → CellIs L fp n.o n.sym) {r : AtomRec} {x e : ℕ}
+    (h : D.baseAt r cs ce x = some e) : CellIs L fp x (.fpg e) := by
+  unfold LCert.baseAt at h
+  cases h0 : Nat.beq r.aux 0
+  · rw [h0, Bool.cond_false] at h
+    cases hn : D.nodeAt (r.aux - 1) cs ce with
+    | none => rw [hn] at h; exact absurd h (by simp)
+    | some n =>
+      rw [hn] at h
+      change (bif Nat.beq n.o x && Nat.beq n.st 2 then some n.e else none) = some e at h
+      cases hc : (Nat.beq n.o x && Nat.beq n.st 2)
+      · rw [hc, Bool.cond_false] at h; exact absurd h (by simp)
+      · rw [hc, Bool.cond_true] at h
+        obtain rfl := Option.some.inj h
+        simp only [Bool.and_eq_true, Nat.beq_eq] at hc
+        obtain ⟨rfl, hst⟩ := hc
+        have := hN _ _ hn
+        rwa [NodeRec.sym, hst] at this
+  · rw [h0, Bool.cond_true] at h; exact absurd h (by simp)
 
 /-- **An atom the local check accepts holds**, under the valuation of its cells, when its
 witnesses do. -/
 theorem atomOk_holds {D : LCert} {F : Exec.Facts} (hF : F.pows.Ok)
-    (hself : ∀ x e, (Exec.envOf F.env).get x = some (.fpg e) → CellIs L fp x (.fpg e)) {r : AtomRec} {cs ce : ℕ}
+    {cs ce : ℕ} (hN : ∀ k n, D.nodeAt k cs ce = some n → CellIs L fp n.o n.sym) {r : AtomRec}
     (hW : WitsHold L fp D r cs ce) {a : Core.Atom} (h : D.atomOk F r cs ce a = true) :
     a.Holds L.read (fun v ↦ wd L fp (D.cellAt v)) := by
   cases a with
@@ -393,7 +372,7 @@ theorem atomOk_holds {D : LCert} {F : Exec.Facts} (hF : F.pows.Ok)
         · rename_i e2 hk
           obtain ⟨pc', hh'⟩ := hW 1 _ hw1
           have hy := CellIs.of_set (pc := pc') hF hh' hk
-          have hx := selfAt_cellIs hself hW hs
+          have hx := baseAt_cellIs hN hs
           obtain ⟨vX, vY, hX, hY, hZ⟩ := hh
           unfold CellIs at hx hy
           obtain rfl := Option.some.inj (hX.symm.trans hx)

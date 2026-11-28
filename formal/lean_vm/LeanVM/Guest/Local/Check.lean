@@ -141,6 +141,45 @@ def stmtC : ℕ := 17
 def cellW : ℕ := 16
 def cellC : ℕ := 256
 
+/-! ## Known cells: justification nodes -/
+
+/-- A node's kinds: a `SET` that ran, an entry fact, a bounce, a product of a frame address by a
+power of `g`, `main`'s power of `g` as its frame address. -/
+def tagSet : ℕ := 0
+def tagEntry : ℕ := 1
+def tagBounce : ℕ := 2
+def tagMulFpg : ℕ := 3
+def tagMain : ℕ := 4
+
+/-- A justification node: the fact `CellIs o (symOfNat st e)`, holding once the run passed its point
+`pt` (an offset; an entry fact holds from the start), from up to two witness offsets `w1`, `w2`
+and two earlier nodes `n1`, `n2`. -/
+structure NodeRec where
+  tag : ℕ
+  o : ℕ
+  st : ℕ
+  e : ℕ
+  pt : ℕ
+  w1 : ℕ
+  w2 : ℕ
+  n1 : ℕ
+  n2 : ℕ
+
+/-- Slots of 177 bits: `tag` 3, `o` 16, `st` 2, `e` 64, `pt` 20, `w1` 20, `w2` 20, `n1` 16, `n2` 16. -/
+def nodeW : ℕ := 177
+/-- Nodes per leaf of the nodes' tree. -/
+def nodeC : ℕ := 8
+
+def NodeRec.ofNat (x : ℕ) : NodeRec :=
+  ⟨fld x 0 3, fld x 3 16, fld x 19 2, fld x 21 64, fld x 85 20, fld x 105 20, fld x 125 20, fld x 145 16,
+    fld x 161 16⟩
+
+/-- A symbolic value from its tag (`0` zero, `1` a power of `g`, `2` a frame address) and exponent. -/
+def symOfNat (st e : ℕ) : Exec.Sym := bif Nat.beq st 0 then .zero else bif Nat.beq st 1 then .gp e else .fpg e
+
+/-- A node's value. -/
+def NodeRec.sym (r : NodeRec) : Exec.Sym := symOfNat r.st r.e
+
 def laneBid (x : ℕ) : ℕ := fld x 168 16
 def laneCs (x : ℕ) : ℕ := fld x 184 20
 def laneCe (x : ℕ) : ℕ := fld x 204 20
@@ -155,6 +194,10 @@ structure LCert where
   hv : ℕ
   /-- The arms' ends, in pre-order (`foldL`). -/
   ends : List ℕ
+  /-- The justification nodes (`NodeRec`), children before parents, and their count. -/
+  nodes : RTree
+  hn : ℕ
+  nn : ℕ
   /-- Each statement's record in position order (an atom's an `AtomRec`, a control statement's a
   `CtlRec`, in slots of `ctlW` bits), in chunks of `stmtC`: the walk pops one at each statement.
   Only the fields the check reads are set: a record's block, an atom's witnesses, a control
@@ -168,6 +211,59 @@ variable (D : LCert)
 noncomputable def lane (o : ℕ) : ℕ := RTree.get codeW codeC D.hc D.code o
 
 noncomputable def cellAt (v : V) : ℕ := RTree.get cellW cellC D.hv D.cells v.idx
+
+/-- Node `k`'s record. -/
+noncomputable def node (k : ℕ) : NodeRec := NodeRec.ofNat (RTree.get nodeW nodeC D.hn D.nodes k)
+
+/-- Offset `w` ran by the time the run reaches offset `p`: `w ≤ p`, its block's range holding `p`. -/
+noncomputable def domBy (w p : ℕ) : Bool := Nat.blt w D.lay.n && Nat.ble w p && Nat.blt p (laneCe (D.lane w))
+
+/-- Node record `c`'s fact holds when the run reaches `p`: an entry fact, or its point ran by `p`. -/
+noncomputable def childAt (c : NodeRec) (p : ℕ) : Bool := Nat.beq c.tag tagEntry || D.domBy c.pt p
+
+/-- **Node `k`**, against the code's lanes, the facts and its children (earlier nodes). -/
+noncomputable def nodeOk (F : Exec.Facts) (k : ℕ) : Bool :=
+  let r := D.node k
+  seqN r.tag fun t ↦
+  bif Nat.beq t tagSet then
+    D.domBy r.w1 r.pt && (match insOf (D.lane r.w1) with
+      | .set o k0 k1 => Nat.beq o r.o && (match F.symOf k0 k1 with
+        | some s => Exec.Sym.beq s r.sym
+        | none => false)
+      | _ => false)
+  else bif Nat.beq t tagEntry then
+    (match (Exec.envOf F.env).get r.o with
+      | some s => Exec.Sym.beq s r.sym
+      | none => false)
+  else bif Nat.beq t tagBounce then
+    Nat.beq r.st 2 && Nat.beq r.e 0 && D.domBy r.w1 r.pt && D.domBy r.w2 r.pt &&
+      (match insOf (D.lane r.w1), insOf (D.lane r.w2) with
+        | .deref h 0 x .cell, .deref h' 0 _ .fp => Nat.beq x r.o && Nat.beq h' h
+        | _, _ => false)
+  else bif Nat.beq t tagMulFpg then
+    let a := D.node r.n1
+    let b := D.node r.n2
+    Nat.blt r.n1 k && Nat.blt r.n2 k && Nat.beq r.st 2 && Nat.beq a.st 2 && Nat.beq b.st 1 &&
+      Nat.beq r.e (a.e + b.e) && D.domBy r.w1 r.pt && D.childAt a r.pt && D.childAt b r.pt &&
+      (match insOf (D.lane r.w1) with
+        | .mul x y z => Nat.beq z r.o && Nat.beq x a.o && Nat.beq y b.o
+        | _ => false)
+  else bif Nat.beq t tagMain then
+    let a := D.node r.n1
+    F.fpOne && Nat.blt r.n1 k && Nat.beq r.st 2 && Nat.beq a.st 1 && Nat.beq a.e r.e && Nat.beq a.o r.o &&
+      D.childAt a r.pt
+  else false
+
+/-- **The nodes**, each against what it cites. -/
+noncomputable def nodesOk (F : Exec.Facts) : Bool := Layout.allBelow (D.nodeOk F) D.nn
+
+/-- Node `k`, if its fact holds in a block of range `[cs, ce)`: an entry fact, or its point an
+offset whose block's range holds `cs`, before `ce` (an offset the block's atoms may rest on). -/
+noncomputable def nodeAt (k cs ce : ℕ) : Option NodeRec :=
+  let r := D.node k
+  bif Nat.blt k D.nn && (Nat.beq r.tag tagEntry || (Nat.blt r.pt D.lay.n &&
+      (seqN (D.lane r.pt) fun y ↦ Nat.ble (laneCs y) cs && Nat.blt cs (laneCe y)) && Nat.blt r.pt ce)) then some r
+  else none
 
 /-! ## Whole-vector checks -/
 
@@ -305,24 +401,11 @@ noncomputable def cellsAre (vs : List V) (cs : List ℕ) : Bool :=
   List.rec (motive := fun _ ↦ List ℕ → Bool) (fun cs ↦ List.rec (motive := fun _ ↦ Bool) true (fun _ _ _ ↦ false) cs)
     (fun v _ r cs ↦ List.rec (motive := fun _ ↦ Bool) false (fun c cs _ ↦ Nat.beq (D.cellAt v) c && r cs) cs) vs cs
 
-/-- The entry environment's exponent of a self cell `fp·g^e`. -/
-def selfOf (env : List (ℕ × Exec.Sym)) (o : ℕ) : Option ℕ :=
-  List.rec (motive := fun _ ↦ Option ℕ) none (fun p _ r ↦ bif Nat.beq p.1 o then
-    (match p.2 with
-      | .fpg e => some e
-      | _ => none) else r) env
-
-/-- `fp[x] = fp` through a bounce, witnesses `2` and `3`: `DEREF *(fp[h]) = fp[x]` and `DEREF *(fp[h]) = fp`. -/
-noncomputable def bounceAt (r : AtomRec) (cs ce x : ℕ) : Option ℕ :=
-  match D.witAt r 2 cs ce, D.witAt r 3 cs ce with
-  | some (.deref h 0 x' .cell), some (.deref h' 0 _ .fp) => bif Nat.beq x' x && Nat.beq h' h then some 0 else none
-  | _, _ => none
-
-/-- A frame address's base `fp[x] = fp·g^e`: a self cell of the entry environment, or a bounce. -/
-noncomputable def selfAt (F : Exec.Facts) (r : AtomRec) (cs ce x : ℕ) : Option ℕ :=
-  match (Exec.envOf F.env).get x with
-  | some (.fpg e) => some e
-  | _ => D.bounceAt r cs ce x
+/-- A frame address's base `fp[x] = fp·g^e`, by the node the record's `aux` names (plus one). -/
+noncomputable def baseAt (r : AtomRec) (cs ce x : ℕ) : Option ℕ :=
+  bif Nat.beq r.aux 0 then none else
+  Option.rec (motive := fun _ ↦ Option ℕ) none
+    (fun n ↦ bif Nat.beq n.o x && Nat.beq n.st 2 then some n.e else none) (D.nodeAt (r.aux - 1) cs ce)
 
 /-- **An atom from its witnesses**, in a block of range `[cs, ce)`. -/
 noncomputable def atomOk (F : Exec.Facts) (r : AtomRec) (cs ce : ℕ) : Atom → Bool
@@ -354,7 +437,7 @@ noncomputable def atomOk (F : Exec.Facts) (r : AtomRec) (cs ce : ℕ) : Atom →
       | _ => false
   | .frameAddr p run => D.witIs r 0 cs ce fun
       | .mul x y z => Nat.beq z (D.cellAt p) &&
-          (match D.selfAt F r cs ce x, D.witAt r 1 cs ce with
+          (match D.baseAt r cs ce x, D.witAt r 1 cs ce with
             | some e1, some (.set o k0 k1) => Nat.beq o y && Nat.beq k1 0 &&
                 (match F.symOf k0 0 with
                   | some (.gp e2) => D.runFrom run (e1 + e2)
@@ -444,9 +527,9 @@ noncomputable def partOk (F : Exec.Facts) (ss : List Stmt) (n p pN nb : ℕ) : B
 
 end LCert
 
-/-- **The local soundness check**: the code's lanes, the cells, the body. -/
+/-- **The local soundness check**: the code's lanes, the cells, the nodes, the body. -/
 noncomputable def LocalOk (D : LCert) (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Bool :=
-  D.codeOk f && D.cellsOk C && D.bodyOk C.facts cf
+  D.codeOk f && D.cellsOk C && D.nodesOk C.facts && D.bodyOk C.facts cf
 
 end
 
