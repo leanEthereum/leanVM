@@ -5109,7 +5109,7 @@ def callee (X : Ctx) (f : String) (na e : ℕ) : M Unit := do
 def closeArm (X : Ctx) (st : S) (p : P) (ps : List P) : M S := do
   let x := X.seg st.si
   let blk := fl x 64 16
-  let own := st.B ≤ blk && blk < X.hi st.B
+  let own := blk == st.B
   let ca := if own then st.c + sCnt x else st.c
   let ex := fl x 40 4
   let J := if own then (if ex == 5 then 0 else if ex == 1 then fl x 44 20 + 1 else if ex == 0 then fl x 20 20 + 1 else 0)
@@ -5157,7 +5157,8 @@ def openArms (X : Ctx) (st : S) (si c0 t n : ℕ) (key : Option (List (List ℕ)
 def exitAt (X : Ctx) (st : S) (k kd : ℕ) : M (ℕ × ℕ) := do
   let x := X.seg st.si
   let r := X.ctl st.ci
-  unless fl x 40 4 == k && fl r 0 4 == kd && fl r 20 20 == fl x 20 20 && fl r 4 16 == st.B && !st.ch && !st.dead do
+  let anc := fl x 64 16 ≤ st.B && st.B < X.hi (fl x 64 16)
+  unless fl x 40 4 == k && fl r 0 4 == kd && fl r 20 20 == fl x 20 20 && fl r 4 16 == st.B && anc && !st.ch && !st.dead do
     throw s!"control statement {st.ci} (kind {fl r 0 4}, anchor {fl r 20 20}, block {fl r 4 16}) against segment {st.si} (exit {fl x 40 4} at {fl x 20 20}) in block {st.B}, wanted {k}/{kd}"
   return (x, r)
 
@@ -5230,7 +5231,8 @@ def step (X : Ctx) (st : S) (s : Core.Stmt) : M S := do
       let w := X.seg (st.si + 2)
       let rr := fl r 56 20
       let yJ := if fl y 40 4 == 1 then fl y 44 20 + 1 else if fl y 40 4 == 0 then fl y 20 20 + 1 else 0
-      unless fl y 0 20 == fl x 20 20 + 1 && yJ == rr + 1 && fl w 0 20 == rr && !bit st.uq (fl r 40 16) && fl x 44 20 == rr do
+      unless fl y 0 20 == fl x 20 20 + 1 && yJ == rr + 1 && fl w 0 20 == rr && !bit st.uq (fl r 40 16) && fl x 44 20 == rr &&
+          fl y 64 16 ≤ st.B && st.B < X.hi (fl y 64 16) do
         throw s!"callIf at {fl x 20 20}"
       unless fl r 96 16 == X.cell cv.idx && inFr X [fl r 96 16] && f != X.name &&
           inFr X (fl r 40 16 :: cellsV args) do throw s!"callIf at {fl x 20 20}: cells"

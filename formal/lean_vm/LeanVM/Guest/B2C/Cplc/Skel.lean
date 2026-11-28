@@ -506,7 +506,7 @@ end Ctl
 
 /-! ## Arms -/
 
-/-- **An arm ends**, its current segment's record `x` (`own`: its block the arm's or inside it): its current segment leaves to the join (or the chained table), the arm's
+/-- **An arm ends**, its current segment's record `x` (`own`: its block the arm's): its current segment leaves to the join (or the chained table), the arm's
 counts within its cap, then the next arm starts at the next segment from the branch's counts, or
 the walk goes on at the join's segment. A current segment of a block outside the arm's is the
 join's already (the arm ended in a call returning there): the arm adds nothing and the cursor
@@ -542,25 +542,29 @@ noncomputable def closeArmB (X : SX) (st : SkSt) (p : Pend) (ps : List Pend) (x 
         st.es
   else none
 
-/-- `closeArmB` at the current segment, whether its block is the arm's (or inside it) decided first. -/
+/-- `closeArmB` at the current segment, whether its block is the arm's decided first: a segment of
+another block runs only past the arm, so the arm's facts never justify it. -/
 noncomputable def closeArm (X : SX) (st : SkSt) (p : Pend) (ps : List Pend) : Option SkSt :=
   natSeq (segR X.D st.si) fun x ↦
   Bool.rec (motive := fun _ ↦ Option SkSt) (closeArmB X st p ps x false) (closeArmB X st p ps x true)
-    (anc X.D st.B (sBlk x))
+    (Nat.beq (sBlk x) st.B)
 
-/-- Every arm ending at or before position `q` ends (`n` arms at most). -/
+/-- Every arm ending at or before position `q` ends (`n` arms at most, none left after). -/
 noncomputable def closeTo (X : SX) (q : ℕ) : ℕ → SkSt → Option SkSt :=
-  Nat.rec (motive := fun _ ↦ SkSt → Option SkSt) (fun st ↦ some st)
+  Nat.rec (motive := fun _ ↦ SkSt → Option SkSt)
+    (fun st ↦ List.rec (motive := fun _ ↦ Option SkSt) (some st) (fun p _ _ ↦ bif Nat.ble p.e q then none else some st)
+      st.stk)
     (fun _ r st ↦ List.rec (motive := fun _ ↦ Option SkSt) (some st)
       (fun p ps _ ↦ bif Nat.ble p.e q then Local.bindO (closeArm X st p ps) r else some st) st.stk)
 
 /-- The current segment ends in exit `k` at the anchor of control statement `ci` (of kind `kd`), a
-statement of the current block: its record, and the control statement's. -/
+statement of the current block, the segment's block the current one or an ancestor (its facts in
+force): its record, and the control statement's. -/
 noncomputable def exitAt (X : SX) (st : SkSt) (k kd : ℕ) : Option (ℕ × ℕ) :=
   natSeq (segR X.D st.si) fun x ↦
   natSeq (gv Local.ctlW X.D.T.ctls st.ci) fun r ↦
   bif Nat.beq (sExit x) k && Nat.beq (cKind r) kd && Nat.beq (bits r 20 20) (sStop x) && Nat.beq (cBlk r) st.B &&
-      !st.ch && !st.dead then
+      anc X.D (sBlk x) st.B && !st.ch && !st.dead then
     some (x, r) else none
 
 /-- A branch's `n + 1` arms open from counts `c0`, the first at segment `si`, its end the next of
@@ -671,7 +675,7 @@ noncomputable def skStep (X : SX) (st : SkSt) (q : ℕ) (s : Stmt) : Option SkSt
       natSeq (segR X.D si) fun w ↦
       listSeq' (cellsV X args) fun cl ↦
       bif Nat.beq (sStart y) (Nat.add (sStop x) 1) && Nat.beq (sJoin y) (Nat.add (cR r) 1) &&
-          Nat.beq (sStart w) (cR r) && !bitK st.uq (cQ r) && Nat.beq (sTgt x) (cR r) &&
+          anc X.D (sBlk y) st.B && Nat.beq (sStart w) (cR r) && !bitK st.uq (cQ r) && Nat.beq (sTgt x) (cR r) &&
           Nat.beq (cSel r) (vcell X cv) && inFr X [cSel r] && cl.all (cellOkS X) &&
           calleeOk X f args.length 0 (cTgt r) && !(f == X.name) &&
           siteOkS X args [] (cQ r) (Nat.add X.entry (cR r)) 0 && inFr X (cQ r :: cl) && frameOk X st.ci cl then
