@@ -15,10 +15,11 @@ public import LeanVM.Guest.B2C.Cplc.Skel
 The skeleton follows the segments (`Local.SegRec`) by their records; `segOk` streams the code, its
 lanes and the segments together (both in code order) and checks each record against the code:
 
-* every offset in `[start, stop)` has a rule (tag `≠ 0`, so `pcOk` justified it) and is no `JUMP`
-  but one whose condition cell holds `0` (an `assert_in_k`, which falls through);
-* a segment's counts are its instructions', the exit's `JUMP` included; its block is its last
-  offset's lane's (`bid`);
+* every offset in `[start, stop)` has a rule (tag `≠ 0`, so `pcOk` justified it), its lane's block
+  (`bid`) the segment's, and is no `JUMP` but one whose condition cell holds `0` (an
+  `assert_in_k`, which falls through);
+* a segment's counts are its instructions', the exit's `JUMP` included; each segment starts at or
+  after the offset past the previous one's exit, at most at its own stop;
 * a fall ends where the next segment starts, at its target; every other exit is the `JUMP` at
   `stop` (with a rule), whose cells say where it goes: `oc` holds a word other than `0` (or is the
   branch's condition cell), `od` holds `g^(entry + t)` (a goto or branch to `t`), a callee's entry,
@@ -26,8 +27,8 @@ lanes and the segments together (both in code order) and checks each record agai
   cell `fp·g^0`), or is a call's callee frame cell, the header's cell `1`, or a self cell of the
   next frame (a loop's tail call);
 * the control statements whose code ends a segment (all but chained `match`es) come in the order
-  of their exits, each at its anchor; a chained `match`'s arms end in a table jump through their
-  block's chained read's target cell.
+  of their exits, each at its anchor, and none is left at the end; a chained `match`'s arms end in a
+  table jump through their block's chained read's target cell.
 
 A cell's word is known from a `SET` into it earlier in the segment (`ev`, the segment's `SET`s,
 each justified by its lane) or from a fixed constant cell (`stat`).
@@ -50,8 +51,9 @@ noncomputable def kOf (D : CD) (ev : List (ℕ × ℕ)) (o : ℕ) : ℕ :=
 noncomputable def gw (D : CD) (P : PowTree) (ev : List (ℕ × ℕ)) (o e : ℕ) : Bool :=
   natSeq (kOf D ev o) fun w ↦ !Nat.beq w 0 && Nat.blt (Nat.sub w 1) (Nat.pow 2 64) && gpEq P (Nat.sub w 1) e
 
-/-- Cell `o` holds a word other than `0`. -/
-noncomputable def nz (D : CD) (ev : List (ℕ × ℕ)) (o : ℕ) : Bool := Nat.blt 1 (kOf D ev o)
+/-- Cell `o` holds a word other than `0` (of one limb, so that it names one). -/
+noncomputable def nz (D : CD) (ev : List (ℕ × ℕ)) (o : ℕ) : Bool :=
+  natSeq (kOf D ev o) fun k ↦ Nat.blt 1 k && Nat.ble k (Nat.pow 2 64)
 
 /-- Cell `o` holds `fp`: the fixed cell `fp·g^0`, or in `main` (at `fp = 0`) a cell holding `1`. -/
 noncomputable def fpc (D : CD) (ev : List (ℕ × ℕ)) (o : ℕ) : Bool :=
@@ -131,19 +133,20 @@ structure SgSt where
   ci : ℕ
   lb : ℕ
 
-/-- Segment `si + 1` comes next: the current one ended with counts `acc` and last block `lb + 1`;
-`none` if they are not its record's. -/
-noncomputable def nextSeg (D : CD) (st : SgSt) (acc lb ci : ℕ) : Option SgSt :=
+/-- Segment `si + 1` comes next, starting at or after offset `p`: the current one ended with counts
+`acc` and last block `lb + 1`; `none` if they are not its record's. -/
+noncomputable def nextSeg (D : CD) (st : SgSt) (p acc lb ci : ℕ) : Option SgSt :=
   bif Nat.beq (bits st.x 80 120) acc && (Nat.beq lb 0 || Nat.beq (Nat.sub lb 1) (sBlk st.x)) then
     natSeq (Nat.add st.si 1) fun si ↦ natSeq (segR D si) fun x ↦ natSeq ci fun ci ↦
-    some ⟨si, x, 0, [], ci, 0⟩
+    bif !Nat.blt si D.T.nseg || Nat.ble p (sStart x) then some ⟨si, x, 0, [], ci, 0⟩ else none
   else none
 
 /-- Falls ending at `pc` end (`n` at most): each at its target, where the next segment starts. -/
 noncomputable def falls (D : CD) (pc : ℕ) : ℕ → SgSt → Option SgSt :=
   Nat.rec (motive := fun _ ↦ SgSt → Option SgSt) (fun st ↦ some st)
     (fun _ r st ↦ bif Nat.blt st.si D.T.nseg && Nat.beq (sExit st.x) Local.exFall && Nat.beq (sStop st.x) pc then
-        (bif Nat.beq (sTgt st.x) pc then Local.bindO (nextSeg D st st.acc st.lb st.ci) fun st' ↦
+        (bif Nat.beq (sTgt st.x) pc && Nat.ble (sStart st.x) pc then
+          Local.bindO (nextSeg D st pc st.acc st.lb st.ci) fun st' ↦
           bif Nat.blt st'.si D.T.nseg && !Nat.beq (sStart st'.x) pc then none else r st'
          else none)
       else some st)
@@ -154,7 +157,7 @@ noncomputable def segStep (D : CD) (P : PowTree) (fs pc : ℕ) (ins : OffsetInst
   Local.bindO (falls D pc 4 st) fun st ↦
   bif !Nat.blt st.si D.T.nseg || Nat.blt pc (sStart st.x) then some st
   else natSeq (bits l 16 6) fun t ↦
-  bif Nat.beq t 0 || Nat.blt (sStop st.x) pc then none
+  bif Nat.beq t 0 || Nat.blt (sStop st.x) pc || !Nat.beq (bits l 0 16) (sBlk st.x) then none
   else natSeq (Nat.add st.acc (opOne ins)) fun acc ↦
   bif Nat.blt pc (sStop st.x) then
     (bif isJ ins && !zc D st.ev ins then none else
@@ -166,7 +169,7 @@ noncomputable def segStep (D : CD) (P : PowTree) (fs pc : ℕ) (ins : OffsetInst
       (fun oc od of ↦
         Prod.rec (motive := fun _ ↦ Option SgSt) (fun c1 c2 ↦ natSeq c1 fun c1 ↦ natSeq c2 fun c2 ↦
           Option.rec (motive := fun _ ↦ Option SgSt) none
-            (fun used ↦ nextSeg D st acc (Nat.add (bits l 0 16) 1) (bif used then Nat.add c1 1 else st.ci))
+            (fun used ↦ nextSeg D st (Nat.add pc 1) acc (Nat.add (bits l 0 16) 1) (bif used then Nat.add c1 1 else st.ci))
             (exitOk D P fs st.ev st.x c2 oc od of)) (ctlNext D 256 st.ci))
       (fun _ _ _ _ _ _ _ _ _ _ _ ↦ none) ins
 
@@ -185,9 +188,11 @@ noncomputable def segRun (D : CD) (P : PowTree) (fs : ℕ) (out : ℕ → SgSt �
         Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ r (Nat.add pc 1) c' (Nat.sub k 1) cs st)
           (segStep D P fs pc ins l st)) code
 
-/-- The walk's end: every segment read (a last fall ends at the code's end). -/
+/-- The walk's end: every segment read (a last fall ends at the code's end), no control statement
+record past the cursor. -/
 noncomputable def segEnd (D : CD) (pc : ℕ) (st : SgSt) : Bool :=
-  Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ !Nat.blt st.si D.T.nseg) (falls D pc 4 st)
+  Option.rec (motive := fun _ ↦ Bool) false
+    (fun st ↦ !Nat.blt st.si D.T.nseg && ptBelow Local.ctlW D.T.ctls st.ci) (falls D pc 4 st)
 
 /-- The first segment's state. -/
 noncomputable def segInit (D : CD) : SgSt := ⟨0, segR D 0, 0, [], 0, 0⟩
