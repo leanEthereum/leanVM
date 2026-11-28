@@ -436,10 +436,18 @@ def opAt (cx : MCx) (st : MSt) (o : LOp) (cs : List Stmt) : Option (MSt × List 
       else plain
   | _ => plain
 
+/-- A hint an instruction outside a call may carry: no callee frame's reservation. -/
+def opHint : LHint → Bool
+  | .allocLoopFrames .. => false
+  | .allocFrame .. => false
+  | .allocFrameSel .. => false
+  | _ => true
+
 /-- **An instruction placement emitted**: the atoms whose hints fire with it passed, its hints
 fire, it runs. -/
 def stepOp (cx : MCx) (st : MSt) (hs : List LHint) (o : LOp) (cs : List Stmt) :
     Option (MSt × List Stmt) :=
+  if !hs.all opHint then none else
   match fill cx (hs.countP isCoreHint) st cs with
   | some (st, cs) =>
       match fire cx st hs with
