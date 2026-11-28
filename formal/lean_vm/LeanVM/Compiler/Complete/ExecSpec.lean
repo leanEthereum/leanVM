@@ -317,30 +317,30 @@ def bufHints (es : List Ev) : List Core.Hint :=
     | _ => none
 
 mutual
-/-- **The iterations of a loop's run**: the instances of a loop helper's chain that run, its own
-and, through its last callee (its closing call), the next iteration's; `1` for a callee that is no
-loop helper, `0` for a phantom (an untaken closing call). -/
-def chainLen (lp : String → Bool) : Tree → ℕ
-  | .node f _ _ kids => 1 + if lp f then chainLenLast lp kids else 0
-  | .phantom .. => 0
+/-- **The iterations of a run of the loop helper `f`**: the instances of its chain that run, each
+of `f` and continued by its last callee (its closing call), the chain ending in a phantom of `f`
+(the untaken closing call); `none` for a tree that is no such chain. -/
+def chainLen (f : String) : Tree → Option ℕ
+  | .node f' _ _ kids => if f' = f then (chainLenLast f kids).map (· + 1) else none
+  | .phantom f' _ => if f' = f then some 0 else none
 
 /-- `chainLen` of the last of a list of subtrees. -/
-def chainLenLast (lp : String → Bool) : List Tree → ℕ
-  | [] => 0
-  | [k] => chainLen lp k
-  | _ :: ks@(_ :: _) => chainLenLast lp ks
+def chainLenLast (f : String) : List Tree → Option ℕ
+  | [] => none
+  | [k] => chainLen f k
+  | _ :: ks@(_ :: _) => chainLenLast f ks
 end
 
-/-- **What a call site reserves for a callee's run**, on the memory `M` at the caller's frame `fp`:
-a callee that is no loop helper for a call site with no loop count (`callRes`' `allocFrame`); a
-loop helper for a loop count, the run of `k` its `chainLen` iterations: a constant count `n` one
-more, a bound in cell `cell` from `g^st` the word `g^(st + chainLen)` there. -/
+/-- **What a call site reserves for a callee's run** `k`, on the memory `M` at the caller's frame
+`fp`: a callee that is no loop helper for a call site with no loop count (`callRes`' `allocFrame`);
+for a loop count, a loop helper whose run `k` is a chain of `L` iterations (`chainLen`): a constant
+count `L + 1`, a bound in cell `cell` from `g^st` the word `g^(st + L)` there. -/
 def LoopRes (lp : String → Bool) (M : ℕ → E) (fp : ℕ) (cs : CallSite) (k : Tree) : Prop :=
   match cs.loop with
   | none => lp cs.callee = false
-  | some (.constant n) => lp cs.callee = true ∧ chainLen lp k + 1 = n
-  | some (.bound cell st) => lp cs.callee = true ∧ M (fp + cell) = ofK (g ^ (st + chainLen lp k)) ∧
-      st + chainLen lp k < LeanVM.Prover.Exec.maxCells
+  | some (.constant n) => lp cs.callee = true ∧ ∃ L, chainLen cs.callee k = some L ∧ L + 1 = n
+  | some (.bound cell st) => lp cs.callee = true ∧ ∃ L, chainLen cs.callee k = some L ∧
+      M (fp + cell) = ofK (g ^ (st + L)) ∧ st + L < LeanVM.Prover.Exec.maxCells
 
 /-- **C. The reservations**: on the honest memory of a run, at an instance of `f` placed as `pf`
 on its path `es`: its `k`-th `HeapBuf` hint, placed as `rh`, a dynamic one's size word `g^sz`,
