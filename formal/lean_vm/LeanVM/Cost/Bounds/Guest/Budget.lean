@@ -319,7 +319,7 @@ theorem decoderPriceWithinBudget : DecoderPriceWithinBudget := fun input t hv �
     (steps_lt_of_valid hv)
   unfold guestWitnessDecoderBudget
   refine h.trans (h2.trans ?_)
-  have hκ : 70 * t.logMemorySize + 374 ≤ 2474 := by have := hv.1.2.1; omega
+  have hκ : 70 * t.logMemorySize + 374 ≤ 2474 := by have : t.logMemorySize ≤ 30 := hv.1.2.1; omega
   have hM : 1 ≤ 2 ^ t.logMemorySize := Nat.one_le_two_pow
   generalize Nat.log2 (t.stepCount + 1) = lg
   generalize 2 ^ t.logMemorySize = M at hM ⊢

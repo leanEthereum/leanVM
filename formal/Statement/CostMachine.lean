@@ -124,8 +124,8 @@ inductive Term where
   | constructor (tag : ℕ) (args : List Term)
   /-- Field `fieldIndex` of a constructor. -/
   | field (fieldIndex : ℕ) (term : Term)
-  /-- On a constructor of tag `k`, alternative `k` with the fields in front of the
-  environment. -/
+  /-- A `match`: `term`'s value is a constructor of tag `k`; run alternative `k`, its fields at
+  positions `0, 1, …` and the environment after them. -/
   | case (term : Term) (alternatives : List Term)
   /-- The body with the value of `term` in front of the environment. -/
   | letIn (term body : Term)
@@ -416,7 +416,7 @@ open Common
 
 /-- **The bound on the extractor program's size** (`MachineProgram.size`): the compiled extractor's
 size and a slack of `120` (`statement.tex`, *The zkVM*, says why). -/
-def leanVmKnowledgeExtractorSizeBound : ℕ := 25380
+def leanVmKnowledgeExtractorSizeBound : ℕ := 25353
 
 /-- **The extractor a program computes**: the program, of size at most
 `leanVmKnowledgeExtractorSizeBound`, run on the encoded statement, transcript and proof
