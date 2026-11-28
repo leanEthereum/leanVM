@@ -350,13 +350,7 @@ theorem loop_step {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Fi
     hrsp1 ▸ hpre.tF.mono (Nat.le_refl _) (by omega)⟩ fun st2 hpc2 hsp2 hQ => ?_
   obtain ⟨hrax, hrdx, hdm2, hsv2⟩ := hQ
   have hf1 : SameOutside st.data.dmem st1.data.dmem (InRange (F m) 8) :=
-    (hm1.sameOutside_only hwf (rs := [1]) (by decide)).mono fun a ⟨r, hr, b, sz, hb, h⟩ => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      subst hr
-      simp only [EL, RL, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero,
-        Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      exact h
+    hm1.sameOutside_one hwf (r := 1) (by decide) rfl
   have hprod : FieldMul.prod st1.data = mulF128 (word128 m.dmem tableAddr) (aV m) (word128 m.dmem (xAt m i)) := by
     have hG : word128 st1.data.dmem tableAddr = word128 m.dmem tableAddr :=
       (hf1.word128 fun t ht => by range_omega).trans (hB.frame.word128 fun t ht => by range_omega)
@@ -395,12 +389,7 @@ theorem loop_step {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Fi
   refine exec_at (hp.block b4_in_code (List.cons_ne_nil _ _)) update hwfA (fun l h => by cases h)
     (by rw [hpc2, Nat.add_assoc, b3_end]) hmA fun st3 hm3 hpc3 => .done _ ?_
   have hf3 : SameOutside st2.data.dmem st3.data.dmem (InRange (yAt m i) 16) :=
-    (hm3.sameOutside_only hwfA (rs := [0]) (by decide)).mono fun a ⟨r, hr, b, sz, hb, h⟩ => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      subst hr
-      simp only [RA, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      exact h
+    hm3.sameOutside_one hwfA (r := 0) (by decide) rfl
   -- The memory before the update, from `m`'s.
   have hpast : ∀ a : BitVec 64, ¬InRange (F m) 8 a → ¬(InRange (y m) (16 * i) a ∨ InRange (F m) 64 a) →
       st2.data.dmem.get? a = m.dmem.get? a := fun a h1 h2 => by

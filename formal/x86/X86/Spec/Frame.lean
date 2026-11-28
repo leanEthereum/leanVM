@@ -175,6 +175,18 @@ theorem Sym.Match.sameOutside_only [Labels] {env : Env} {S : SState} {m : Machin
     cases hb'
     exact ⟨w.r, hr, b, sz, hb, (inRange_iff (hwf.noWrap _ _ _ hb)).mpr ⟨by omega, by omega⟩⟩
 
+/-- **The frame of a block that writes one region**: that region. -/
+theorem Sym.Match.sameOutside_one [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+    {ret : BitVec 64} {S : SState} (hm : Match (Env.ofMachine m R vars ret) S d)
+    (hwf : (Env.ofMachine m R vars ret).WF) {r : Nat} (h : writesOnly S [r] = true) {b : BitVec 64} {sz : Nat}
+    (hr : R[r]? = some (b, sz)) : SameOutside m.dmem d.dmem (InRange b sz) :=
+  (hm.sameOutside_only hwf h).mono fun a ⟨r', hr', b', sz', hb, hin⟩ => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr'
+    subst hr'
+    rw [Env.ofMachine_regions, hr, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact hin
+
 /-- **A block's frame is its environment's regions**, where its writes lie in its regions. -/
 theorem Sym.Match.sameOutside_regions [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WF) (h : writesIn S = true) :
