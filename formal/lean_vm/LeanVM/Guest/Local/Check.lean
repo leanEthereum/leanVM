@@ -684,11 +684,11 @@ noncomputable def goesTo (y w b t k : ℕ) : Bool :=
       D.nodeIs (sNode y (k + 2)) w j.2.2 2 0) (D.anchorJump w b)
 
 /-- The call's frame and return at anchor `x` (the jump's `of` is the frame cell `q`): `DEREF
-fp[q]·g^0 ← pc` just before it (so the callee returns to `x + 1`), `DEREF fp[q]·g^1 ← fp` at
-`a - 1` (`a` of the record) before it, and the arguments stored at `fp[q]·g^(2 + k)` by the
+fp[q]·g^0 ← pc` just before it, run by then (so the callee returns to `x + 1`), `DEREF fp[q]·g^1 ←
+fp` at `a - 1` (`a` of the record) before it, and the arguments stored at `fp[q]·g^(2 + k)` by the
 offsets of the side list from `c`. -/
 noncomputable def frameOk (y x q : ℕ) (args : List V) : Bool :=
-  Nat.blt 0 x && (match insOf (D.lane (x - 1)) with
+  D.ranBy (x - 1) x && (match insOf (D.lane (x - 1)) with
     | .deref q' 0 _ .pc => Nat.beq q' q
     | _ => false) &&
   Nat.blt 0 (sA y) && D.ranBy (sA y - 1) x && (match insOf (D.lane (sA y - 1)) with
