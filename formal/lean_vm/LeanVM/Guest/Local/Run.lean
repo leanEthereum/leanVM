@@ -69,18 +69,18 @@ section Segs
 variable {CR : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
 
 /-- **The body from its segments' walks.** -/
-theorem body_of_segs {body : List Stmt} {st : ℕ → ℕ} {m : ℕ} {R : ℕ → Ctx → ℕ → Prop}
+theorem body_of_segs {body : List Stmt} {st : ℕ → ℕ} {m : ℕ} {R : ℕ → Ctx → ℕ → List Stmt → Prop}
     {Fin : ℕ → Ctx → Prop} {Kn : ℕ → Prop}
     (hst0 : st 0 = 0) (hmono : ∀ i < m, st i ≤ st (i + 1))
     (hseg : ∀ i ≤ m, Kn i → AllOkL CR rd σ kret (R i) (Fin i) (bodyCtx body) (segEnd body st m i)
       (sizeL (body.take (st i))) (segOf body st m i))
-    (hhand : ∀ i < m, Kn (i + 1) → R i (bodyCtx body) (sizeL (body.take (st (i + 1)))) →
-      R (i + 1) (bodyCtx body) (sizeL (body.take (st (i + 1)))))
-    (hend : R m (bodyCtx body) (sizeL body) → False)
+    (hhand : ∀ i < m, Kn (i + 1) → R i (bodyCtx body) (sizeL (body.take (st (i + 1)))) [] →
+      R (i + 1) (bodyCtx body) (sizeL (body.take (st (i + 1)))) (segOf body st m (i + 1)))
+    (hend : R m (bodyCtx body) (sizeL body) [] → False)
     (hkn : ∀ i ≤ m, 0 < i → Stmt.HoldsList CR rd σ (body.take (st i)) True (fun _ ↦ True) → Kn i)
-    (hkn0 : Kn 0) (hstart : R 0 (bodyCtx body) 0) :
+    (hkn0 : Kn 0) (hstart : R 0 (bodyCtx body) 0 (segOf body st m 0)) :
     Stmt.HoldsList CR rd σ body False kret := by
-  have claim : ∀ d i, i + d = m → Kn i → R i (bodyCtx body) (sizeL (body.take (st i))) →
+  have claim : ∀ d i, i + d = m → Kn i → R i (bodyCtx body) (sizeL (body.take (st i))) (segOf body st m i) →
       Stmt.HoldsList CR rd σ (body.take (st i)) True (fun _ ↦ True) →
       Stmt.HoldsList CR rd σ (body.drop (st i)) False kret := by
     intro d
@@ -93,6 +93,7 @@ theorem body_of_segs {body : List Stmt} {st : ℕ → ℕ} {m : ℕ} {R : ℕ �
       have he : segEnd body st i i = sizeL body := by simp [segEnd]
       have hA := hseg i le_rfl hK
       rw [hs, he] at hA
+      rw [hs] at hR
       have hsz : sizeL (body.take (st i)) + sizeL (body.drop (st i)) = sizeL body := by
         rw [← sizeL_append, List.take_append_drop]
       exact (walkL _ _ _ _ hsz hA False hR hend).1
@@ -104,6 +105,7 @@ theorem body_of_segs {body : List Stmt} {st : ℕ → ℕ} {m : ℕ} {R : ℕ �
       have he : segEnd body st m i = sizeL (body.take (st (i + 1))) := by simp [segEnd, him]
       have hA := hseg i him.le hK
       rw [hs, he] at hA
+      rw [hs] at hR
       have htake := take_split body hle
       have hsz : sizeL (body.take (st i)) + sizeL ((body.drop (st i)).take (st (i + 1) - st i)) =
           sizeL (body.take (st (i + 1))) := by rw [← sizeL_append, ← htake]
@@ -186,7 +188,7 @@ theorem localOk_run_of {main : Bool} (hfind : Prog.find? cf.name = some cf) (hκ
     (hmain : main = C.facts.fpOne)
     (hparams : ∀ m (hm : m < cf.params.length), C.locs.getD cf.params[m].idx 0 = 2 + m)
     (hmono : ∀ i < C.cuts.length, (C.cutAt i).start ≤ (C.cutAt (i + 1)).start)
-    {R : ℕ → Ctx → ℕ → Prop} {Fin : ℕ → Ctx → Prop}
+    {R : ℕ → Ctx → ℕ → List Stmt → Prop} {Fin : ℕ → Ctx → Prop}
     (hseg : ∀ i ≤ C.cuts.length, (MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧
         SemHolds G L fp (C.cutAt i).sems) →
       AllOkL (RL Prog L cert A) L.read (valG L fp C) (RetW L fp C cf.params.length main k) (R i) (Fin i)
@@ -194,10 +196,11 @@ theorem localOk_run_of {main : Bool} (hfind : Prog.find? cf.name = some cf) (hκ
         (sizeL (cf.body.take (C.cutAt i).start)) (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i))
     (hhand : ∀ i < C.cuts.length, (MemKnown L fp (C.cutAt (i + 1)).known ∧
         MemIf L fp (C.cutAt (i + 1)).knownIf ∧ SemHolds G L fp (C.cutAt (i + 1)).sems) →
-      R i (bodyCtx cf.body) (sizeL (cf.body.take (C.cutAt (i + 1)).start)) →
-        R (i + 1) (bodyCtx cf.body) (sizeL (cf.body.take (C.cutAt (i + 1)).start)))
-    (hend : R C.cuts.length (bodyCtx cf.body) (sizeL cf.body) → False)
-    (hstart : R 0 (bodyCtx cf.body) 0) :
+      R i (bodyCtx cf.body) (sizeL (cf.body.take (C.cutAt (i + 1)).start)) [] →
+        R (i + 1) (bodyCtx cf.body) (sizeL (cf.body.take (C.cutAt (i + 1)).start))
+          (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length (i + 1)))
+    (hend : R C.cuts.length (bodyCtx cf.body) (sizeL cf.body) [] → False)
+    (hstart : R 0 (bodyCtx cf.body) 0 (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length 0)) :
     BodyHoldsAt Prog L cert A cf.name fp (frameWords L fp 2 cf.params.length)
         (frameWords L fp (2 + cf.params.length) C.nret) ∧ BndHolds L fp C.post ∧
       (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧

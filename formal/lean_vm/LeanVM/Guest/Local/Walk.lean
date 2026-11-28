@@ -16,11 +16,12 @@ public import LeanVM.Guest.CoreLemmas
 
 The window walk (`Check.walk_sound`) follows the run along the executor's segments. The local walk
 follows it along the core body's positions (`Pos.lean`): the run is somewhere, at each position
-`q` of a block of context `c`, described by a predicate `R c q` the soundness proof chooses (the
+`q` of a block of context `c` with the statements `ss` left, described by a predicate `R c q ss`
+the soundness proof chooses (the
 run at the position's code offset, the offsets it passed holding, the steps left). Every
 statement says, in `StmtOk`, how the run gets from its position to the next:
 
-* an atom does not move the run (`R c q → R c (q + 1)`), and holds once the run reaches the
+* an atom does not move the run, and holds once the run reaches the
   block's deadline `e` (the block's end, or the next cut of the body), or the block finishes by a
   return (`Fin c`): the instructions it rests on are on the block's path, which the run passes
   before it leaves the block;
@@ -47,36 +48,37 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 section Defs
 
-variable (CR : CallRel) (rd : Reader) (σ : Val) (kret : List E → Prop) (R : Ctx → ℕ → Prop)
+variable (CR : CallRel) (rd : Reader) (σ : Val) (kret : List E → Prop) (R : Ctx → ℕ → List Stmt → Prop)
   (Fin : Ctx → Prop)
 
 /-- The run is at the start of the arm the selector `x` picks among the arms `bs` (the first
 numbered `j`, starting at position `a`) of the `match` at position `t`. -/
 def Pick (t : ℕ) (x : V) : ℕ → ℕ → List (List Stmt) → Prop
   | _, _, [] => False
-  | j, a, b :: bs => (σ x = ofK (addressOfIndex j) ∧ R ⟨a + sizeL b, t, a⟩ a) ∨ Pick t x (j + 1) (a + sizeL b) bs
+  | j, a, b :: bs => (σ x = ofK (addressOfIndex j) ∧ R ⟨a + sizeL b, t, a⟩ a b) ∨ Pick t x (j + 1) (a + sizeL b) bs
 
 /-- Every arm of the statement at `q` (a context whose branch is `q`) ends at the join `j` of the
 block `c`, or finishes it. -/
-def ArmsJoin (c : Ctx) (q j : ℕ) : Prop :=
-  ∀ c' : Ctx, c'.t = q → q < c'.a → (R c' c'.e → R c j) ∧ (Fin c' → Fin c)
+def ArmsJoin (c : Ctx) (q j : ℕ) (rest : List Stmt) : Prop :=
+  ∀ c' : Ctx, c'.t = q → q < c'.a → (R c' c'.e [] → R c j rest) ∧ (Fin c' → Fin c)
 
 /-- **A statement's transfer**, at position `q` of a block of context `c` whose atoms' deadline
 is `e`, `rest` the statements after it in the block. -/
 def StmtOk (c : Ctx) (e q : ℕ) (rest : List Stmt) : Stmt → Prop
-  | .atom a => (R c q → R c (q + 1)) ∧ (R c e ∨ Fin c → a.Holds rd σ)
+  | .atom a => (R c q (.atom a :: rest) → R c (q + 1) rest) ∧ (R c e [] ∨ Fin c → a.Holds rd σ)
   | .ite x z n =>
-    (R c q → IsInK (σ x) ∧ (σ x = 0 → R ⟨q + 1 + sizeL z, q, q + 1⟩ (q + 1)) ∧
-      (σ x ≠ 0 → R ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ (q + 1 + sizeL z))) ∧
-      ArmsJoin R Fin c q (q + 1 + sizeL z + sizeL n)
-  | .match_ x arms => (R c q → Pick σ R q x 0 (q + 1) arms) ∧ ArmsJoin R Fin c q (q + 1 + sizeA arms)
-  | .call f args rets => R c q → CR f (args.map σ) (rets.map σ) ∧ R c (q + 1)
-  | .dispatch x fs args rets => R c q →
+    (R c q (.ite x z n :: rest) → IsInK (σ x) ∧ (σ x = 0 → R ⟨q + 1 + sizeL z, q, q + 1⟩ (q + 1) z) ∧
+      (σ x ≠ 0 → R ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ (q + 1 + sizeL z) n)) ∧
+      ArmsJoin R Fin c q (q + 1 + sizeL z + sizeL n) rest
+  | .match_ x arms => (R c q (.match_ x arms :: rest) → Pick σ R q x 0 (q + 1) arms) ∧
+      ArmsJoin R Fin c q (q + 1 + sizeA arms) rest
+  | .call f args rets => R c q (.call f args rets :: rest) → CR f (args.map σ) (rets.map σ) ∧ R c (q + 1) rest
+  | .dispatch x fs args rets => R c q (.dispatch x fs args rets :: rest) →
       (∃ (j : ℕ) (_ : j < fs.length), σ x = ofK (addressOfIndex j) ∧ CR fs[j] (args.map σ) (rets.map σ)) ∧
-        R c (q + 1)
-  | .callIf x f args => R c q → IsInK (σ x) ∧ (σ x ≠ 0 → CR f (args.map σ) []) ∧
-      (R c (q + 1) ∨ ((∃ rest', rest = .ret [] :: rest') ∧ Fin c ∧ kret []))
-  | .ret vs => R c q → kret (vs.map σ) ∧ Fin c
+        R c (q + 1) rest
+  | .callIf x f args => R c q (.callIf x f args :: rest) → IsInK (σ x) ∧ (σ x ≠ 0 → CR f (args.map σ) []) ∧
+      (R c (q + 1) rest ∨ ((∃ rest', rest = .ret [] :: rest') ∧ Fin c ∧ kret []))
+  | .ret vs => R c q (.ret vs :: rest) → kret (vs.map σ) ∧ Fin c
 
 mutual
 /-- Every statement of the block `ss` at position `q` (context `c`, deadline `e`) and of its arms
@@ -106,22 +108,22 @@ end
 arrival at the deadline `e` gives, the block's semantics, and the run arrives at `e` or the block
 finishes. -/
 def WalkClaim (ss : List Stmt) : Prop :=
-  ∀ (c : Ctx) (q e : ℕ), q + sizeL ss = e → AllOkL CR rd σ kret R Fin c e q ss → ∀ N : Prop, R c q →
-    (R c e → N) → Stmt.HoldsList CR rd σ ss N kret ∧ (R c e ∨ Fin c)
+  ∀ (c : Ctx) (q e : ℕ), q + sizeL ss = e → AllOkL CR rd σ kret R Fin c e q ss → ∀ N : Prop, R c q ss →
+    (R c e [] → N) → Stmt.HoldsList CR rd σ ss N kret ∧ (R c e [] ∨ Fin c)
 
 end Defs
 
 section Walk
 
-variable {CR : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} {R : Ctx → ℕ → Prop}
+variable {CR : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} {R : Ctx → ℕ → List Stmt → Prop}
   {Fin : Ctx → Prop}
 
 /-- The arm the selector picks: its walk, the arms' semantics, and the run at the arm's end or the
 arm finished. -/
-theorem wk_pick {t : ℕ} {x : V} {N : Prop} (hN : ∀ c' : Ctx, c'.t = t → t < c'.a → R c' c'.e → N) :
+theorem wk_pick {t : ℕ} {x : V} {N : Prop} (hN : ∀ c' : Ctx, c'.t = t → t < c'.a → R c' c'.e [] → N) :
     ∀ (bs : List (List Stmt)) (j a : ℕ), t < a → (∀ b ∈ bs, WalkClaim CR rd σ kret R Fin b) →
       AllOkA CR rd σ kret R Fin t a bs → Pick σ R t x j a bs →
-      Stmt.HoldsArms CR rd σ x j bs N kret ∧ ∃ c' : Ctx, c'.t = t ∧ t < c'.a ∧ (R c' c'.e ∨ Fin c')
+      Stmt.HoldsArms CR rd σ x j bs N kret ∧ ∃ c' : Ctx, c'.t = t ∧ t < c'.a ∧ (R c' c'.e [] ∨ Fin c')
   | [], _, _, _, _, _, h => h.elim
   | b :: bs, j, a, hta, hW, hA, hP => by
     obtain ⟨hAb, hAbs⟩ := hA
@@ -156,13 +158,13 @@ theorem wk_ite (x : V) {z n ss : List Stmt} (ihz : WalkClaim CR rd σ kret R Fin
   set j := q + 1 + sizeL z + sizeL n with hj
   have hjs : q + size (.ite x z n) = j := by simp only [size]; omega
   rw [hjs] at hA
-  have rest : R c j → Stmt.HoldsList CR rd σ ss N kret ∧ (R c e ∨ Fin c) :=
+  have rest : R c j ss → Stmt.HoldsList CR rd σ ss N kret ∧ (R c e [] ∨ Fin c) :=
     fun h ↦ ih c j e (by omega) hA N h hN
   obtain ⟨hK, hz, hn⟩ := hgo hR
   -- an arm walked to its end, then the rest from the join
   have arm : ∀ (b : List Stmt) (cb : Ctx) (a : ℕ), WalkClaim CR rd σ kret R Fin b → cb.t = q → q < cb.a →
-      a = cb.a → a + sizeL b = cb.e → AllOkL CR rd σ kret R Fin cb cb.e a b → R cb a →
-      Stmt.HoldsList CR rd σ b (Stmt.HoldsList CR rd σ ss N kret) kret ∧ (R c e ∨ Fin c) := by
+      a = cb.a → a + sizeL b = cb.e → AllOkL CR rd σ kret R Fin cb cb.e a b → R cb a b →
+      Stmt.HoldsList CR rd σ b (Stmt.HoldsList CR rd σ ss N kret) kret ∧ (R c e [] ∨ Fin c) := by
     intro b cb a ihb ht hta ha hae hAb hRb
     obtain ⟨hl, hr⟩ := ihb cb a cb.e hae hAb _ hRb fun h ↦ (rest ((hjoin cb ht hta).1 h)).1
     exact ⟨hl, hr.elim (fun h ↦ (rest ((hjoin cb ht hta).1 h)).2) fun h ↦ .inr ((hjoin cb ht hta).2 h)⟩
@@ -180,7 +182,7 @@ theorem wk_match (x : V) {arms : List (List Stmt)} {ss : List Stmt}
   simp only [sizeL, size] at he
   have hjs : q + size (.match_ x arms) = q + 1 + sizeA arms := by simp only [size]; omega
   rw [hjs] at hA
-  have rest : R c (q + 1 + sizeA arms) → Stmt.HoldsList CR rd σ ss N kret ∧ (R c e ∨ Fin c) :=
+  have rest : R c (q + 1 + sizeA arms) ss → Stmt.HoldsList CR rd σ ss N kret ∧ (R c e [] ∨ Fin c) :=
     fun h ↦ ih c _ e (by omega) hA N h hN
   obtain ⟨hl, c', ht, hta, hr⟩ := wk_pick (N := Stmt.HoldsList CR rd σ ss N kret)
     (fun c' ht hta h ↦ (rest ((hjoin c' ht hta).1 h)).1) arms 0 (q + 1) (by omega) iha hAa (hgo hR)
