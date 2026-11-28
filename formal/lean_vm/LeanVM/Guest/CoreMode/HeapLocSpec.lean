@@ -131,7 +131,7 @@ theorem walk_spec {g : G} {ss : List Stmt} {n : ℕ} {ends : List ℕ} {st0 : WS
     (h : walk g ss n ends st0 = some (p, st)) :
     p = Local.sizeL ss ∧ ∃ F : ℕ → WS, F 0 = st0 ∧
       (∀ q s c, Local.AtL (root n) 0 ss q s c → step g (F q) q s c = some (F (q + 1))) ∧
-      stepWith g n (root n) noItem Cur.e (fun _ _ => true) (fun _ => []) (F p) = some st := by
+      stepWith g n 0 (root n) noItem Cur.e (fun _ _ => true) (fun _ => []) (F p) = some st := by
   unfold walk walkFrom at h
   split at h
   · rename_i p' st1 hf

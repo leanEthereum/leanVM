@@ -118,13 +118,12 @@ inductive PreV (sl : ℕ → Option (ℕ × ℕ)) (cn : Cn) (cu : Cur) (x k : �
       PreV sl cn cu x k cn (cu.setPa pa) e
   | run {s : CRun} {ra : List CRun} {e : Ex} : cu.pa = [] → cu.ra = s :: ra → k = 19 → fld x 297 16 = 0 →
       sigRun sl s x (.witR (fld x 25 18446744073709551616) s.stride (fld x 169 18446744073709551616)
-        (fld x 233 18446744073709551616)) = some e →
+        (fld x 233 18446744073709551616) .none) = some e →
       PreV sl cn cu x k cn (cu.setRa ra) e
   | pf {s : CCell} {offs : List ℕ} {pp : List (CCell × List ℕ)} {e : Ex} : cu.pa = [] → cu.ra = [] →
       cu.pp = (s, offs) :: pp → k = 12 → fld x 369 1048576 = rngOf offs →
       sigCellX sl s (fld x 297 16) (fld x 109 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
-        (cond (Nat.beq (fld x 301 16) 1) (.mem (fld x 25 18446744073709551616) (fld x 149 1048576) .none) .none) =
-        some e →
+        (pfuEx x .none) = some e →
       PreV sl cn cu x k cn (cu.setPp pp) e
   | q {s : CRun} {offs : List ℕ} {qa : List (CRun × List ℕ)} {e : Ex} : cu.pa = [] → cu.ra = [] → cu.pp = [] →
       cu.qa = (s, offs) :: qa → k = 19 → fld x 297 16 = 2 →
@@ -169,45 +168,45 @@ theorem preItem_view {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x 
         · cases h
 
 /-- **A call's item** (`callItem`). -/
-inductive CallV (q : ℕ) (c : Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (args rets : List V) (retM : List (ℕ × CCell)) :
-    Cn → Cur → Ex → Prop
-  | pre {cn' : Cn} {cu' : Cur} {e : Ex} : PreV (argSlot args) cn cu x k cn' cu' e →
-      CallV q c cn cu x k args rets retM cn' cu' e
+inductive CallV (q : ℕ) (c : Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (args rets : List V) (retM : List (ℕ × CCell))
+    (ga : List CCell) : Cn → Cur → Ex → Prop
+  | pre {cn' : Cn} {cu' : Cur} {e : Ex} : PreV (gSlot args ga) cn cu x k cn' cu' e →
+      CallV q c cn cu x k args rets retM ga cn' cu' e
   | post {s : CCell} {pb : List CCell} {e : Ex} : cu.done = true → k = 7 →
       skipTo cu.pb cu.ib (fld x 369 1048576) = some (s, pb) → fld x 169 18446744073709551616 = 0 →
       fld x 149 1048576 = cn.nW → fld x 233 18446744073709551616 = defSc q c → fld x 305 18446744073709551616 = 0 →
       sigCellX (callSlot args rets retM) s (fld x 297 16) (fld x 109 1048576) (fld x 129 1048576)
         (fld x 25 18446744073709551616) .none = some e →
-      CallV q c cn cu x k args rets retM (cn.setW (cn.nW + 1)) (cu.setPb pb (fld x 369 1048576 + 1)) e
+      CallV q c cn cu x k args rets retM ga (cn.setW (cn.nW + 1)) (cu.setPb pb (fld x 369 1048576 + 1)) e
   | postR {s : CRun} {rb : List CRun} {e : Ex} : cu.done = true → k = 19 → fld x 297 16 = 1 →
       skipTo cu.rb cu.jb (fld x 369 1048576) = some (s, rb) →
       sigRun (callSlot args rets retM) s x (.rdef (fld x 25 18446744073709551616) s.stride
         (fld x 169 18446744073709551616) (fld x 233 18446744073709551616)) = some e →
-      CallV q c cn cu x k args rets retM cn (cu.setRb rb (fld x 369 1048576 + 1)) e
+      CallV q c cn cu x k args rets retM ga cn (cu.setRb rb (fld x 369 1048576 + 1)) e
   | postQ {s : CRun} {offs : List ℕ} {qb : List (CRun × List ℕ)} {e : Ex} : cu.done = true → k = 19 →
       fld x 297 16 ≠ 1 → skipTo cu.qb cu.jq (fld x 369 1048576) = some ((s, offs), qb) → fld x 297 16 = 3 →
       sigRun (callSlot args rets retM) s x (.qdef (fld x 25 18446744073709551616) s.stride
         (fld x 169 18446744073709551616) (fld x 233 18446744073709551616) (rngGot offs)) = some e →
-      CallV q c cn cu x k args rets retM cn (cu.setQb qb (fld x 369 1048576 + 1)) e
+      CallV q c cn cu x k args rets retM ga cn (cu.setQb qb (fld x 369 1048576 + 1)) e
   | postP {s : CCell} {offs : List ℕ} {fb : List (CCell × List ℕ)} {e : Ex} : cu.done = true → k = 28 →
       skipTo cu.fb cu.jf (fld x 369 1048576) = some ((s, offs), fb) →
       fld x 169 18446744073709551616 = rngGot offs → fld x 149 1048576 = cn.nPF →
       fld x 233 18446744073709551616 = defSc q c →
       sigCellX (callSlot args rets retM) s (fld x 297 16) (fld x 109 1048576) (fld x 129 1048576)
         (fld x 25 18446744073709551616) .none = some e →
-      CallV q c cn cu x k args rets retM (cn.setPF (cn.nPF + 1)) (cu.setFb fb (fld x 369 1048576 + 1)) e
+      CallV q c cn cu x k args rets retM ga (cn.setPF (cn.nPF + 1)) (cu.setFb fb (fld x 369 1048576 + 1)) e
   | retM {j : ℕ} {s : CCell} {mb : List (ℕ × CCell)} {v : V} {e : Ex} : cu.done = true → k = 20 →
       skipTo cu.mb cu.kb (fld x 369 1048576) = some ((j, s), mb) → nth rets j = some v →
       fld x 89 1048576 = cn.nE → fld x 233 18446744073709551616 = defSc q c →
       vIs v (fld x 169 18446744073709551616) = true →
       sigCellX (argSlot args) s (fld x 297 16) (fld x 305 18446744073709551616) (fld x 129 1048576)
         (fld x 25 18446744073709551616) .none = some e →
-      CallV q c cn cu x k args rets retM (cn.setE (cn.nE + 1)) (cu.setMb mb (fld x 369 1048576 + 1)) e
+      CallV q c cn cu x k args rets retM ga (cn.setE (cn.nE + 1)) (cu.setMb mb (fld x 369 1048576 + 1)) e
 
 theorem callItem_view {q : ℕ} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ} {args rets : List V}
-    {retM : List (ℕ × CCell)} {cn' : Cn} {cu' : Cur} {e : Ex}
-    (h : callItem q c args rets retM cn cu x k = some (cn', cu', e)) : CallV q c cn cu x k args rets retM cn' cu' e :=
-        by
+    {retM : List (ℕ × CCell)} {ga : List CCell} {cn' : Cn} {cu' : Cur} {e : Ex}
+    (h : callItem q c args rets retM ga cn cu x k = some (cn', cu', e)) :
+    CallV q c cn cu x k args rets retM ga cn' cu' e := by
   unfold callItem at h
   rcases cond_or h with ⟨hd, h⟩ | ⟨-, h⟩
   · rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
@@ -261,10 +260,11 @@ theorem callItem_view {q : ℕ} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ} {args
   · exact .pre (preItem_view h)
 
 /-- **A conditional call's item** (`callIfItem`). -/
-inductive CallIfV (cn : Cn) (cu : Cur) (x k : ℕ) (cv : V) (args : List V) : Cn → Cur → Ex → Prop
-  | pre {cn' : Cn} {cu' : Cur} {e : Ex} : PreV (argSlot args) cn cu x k cn' cu' e → CallIfV cn cu x k cv args cn' cu' e
+inductive CallIfV (cn : Cn) (cu : Cur) (x k : ℕ) (cv : V) (args : List V) (ga : List CCell) : Cn → Cur → Ex → Prop
+  | pre {cn' : Cn} {cu' : Cur} {e : Ex} : PreV (gSlot args ga) cn cu x k cn' cu' e →
+      CallIfV cn cu x k cv args ga cn' cu' e
   | sum : cu.done = true → k = 25 → cn.s = 0 → vIs cv (fld x 25 18446744073709551616 % 2097152) = true →
-      CallIfV cn cu x k cv args
+      CallIfV cn cu x k cv args ga
         (cn.setS (1 + fld x 169 18446744073709551616 + fld x 233 18446744073709551616 * 18446744073709551616)) cu .none
   | run {s : CRun} {rb : List CRun} {e : Ex} : cu.done = true → k = 19 → fld x 297 16 = 1 → cn.s ≠ 0 →
       (cn.s = 1 + fld x 169 18446744073709551616 + fld x 233 18446744073709551616 * 18446744073709551616 ∨
@@ -272,7 +272,7 @@ inductive CallIfV (cn : Cn) (cu : Cur) (x k : ℕ) (cv : V) (args : List V) : Cn
       skipTo cu.rb cu.jb (fld x 369 1048576) = some (s, rb) →
       sigRun (argSlot args) s x (.rdef (fld x 25 18446744073709551616) s.stride (fld x 169 18446744073709551616)
         (fld x 233 18446744073709551616)) = some e →
-      CallIfV cn cu x k cv args cn (cu.setRb rb (fld x 369 1048576 + 1)) e
+      CallIfV cn cu x k cv args ga cn (cu.setRb rb (fld x 369 1048576 + 1)) e
   | runQ {s : CRun} {offs : List ℕ} {qb : List (CRun × List ℕ)} {e : Ex} : cu.done = true → k = 19 →
       fld x 297 16 = 3 → cn.s ≠ 0 →
       (cn.s = 1 + fld x 169 18446744073709551616 + fld x 233 18446744073709551616 * 18446744073709551616 ∨
@@ -280,10 +280,11 @@ inductive CallIfV (cn : Cn) (cu : Cur) (x k : ℕ) (cv : V) (args : List V) : Cn
       skipTo cu.qb cu.jq (fld x 369 1048576) = some ((s, offs), qb) →
       sigRun (argSlot args) s x (.qdef (fld x 25 18446744073709551616) s.stride (fld x 169 18446744073709551616)
         (fld x 233 18446744073709551616) (rngGot offs)) = some e →
-      CallIfV cn cu x k cv args cn (cu.setQb qb (fld x 369 1048576 + 1)) e
+      CallIfV cn cu x k cv args ga cn (cu.setQb qb (fld x 369 1048576 + 1)) e
 
-theorem callIfItem_view {cn : Cn} {cu : Cur} {x k : ℕ} {cv : V} {args : List V} {cn' : Cn} {cu' : Cur} {e : Ex}
-    (h : callIfItem cv args cn cu x k = some (cn', cu', e)) : CallIfV cn cu x k cv args cn' cu' e := by
+theorem callIfItem_view {cn : Cn} {cu : Cur} {x k : ℕ} {cv : V} {args : List V} {ga : List CCell} {cn' : Cn}
+    {cu' : Cur} {e : Ex} (h : callIfItem cv args ga cn cu x k = some (cn', cu', e)) :
+    CallIfV cn cu x k cv args ga cn' cu' e := by
   unfold callIfItem at h
   rcases cond_or h with ⟨hd, h⟩ | ⟨-, h⟩
   · rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
@@ -336,8 +337,8 @@ theorem retItem_view {cn : Cn} {cu : Cur} {x k m : ℕ} {vs : List V} {cn' : Cn}
   · exact .pre (preItem_view h)
 
 /-- **A loop helper's return item** (`loopRetItem`): an own guarantee point at the parameters, or at the exit slots
-(the end parameter `1`, the cell not over the counter); likewise a run; or a run `[counter, end)` accumulated, its
-point at the counter. -/
+(the end parameter `1`, the cell not over the counter); likewise a run, a pointer fact, a pointer run; or a run or a
+pointer run `[counter, end)` accumulated, its point or pointer fact at the counter. -/
 inductive LoopRetV (m ip : ℕ) (ei : CIdx) (cn : Cn) (cu : Cur) (x k : ℕ) : Cn → Cur → Ex → Prop
   | pt {s : CCell} {pa : List CCell} {sl : ℕ → Option (ℕ × ℕ)} {e : Ex} : cu.pa = s :: pa → k = 7 →
       fld x 169 18446744073709551616 = 1 → fld x 149 1048576 = 1048575 →
@@ -348,7 +349,7 @@ inductive LoopRetV (m ip : ℕ) (ei : CIdx) (cn : Cn) (cu : Cur) (x k : ℕ) : C
   | run {s : CRun} {ra : List CRun} {sl : ℕ → Option (ℕ × ℕ)} {e : Ex} : cu.pa = [] → cu.ra = s :: ra → k = 19 →
       fld x 297 16 = 0 → (sl = retSlot m [] ∨ (ei = .val 1 ∧ noSlot0R s = true ∧ sl = exitSlot m ip)) →
       sigRun sl s x (.witR (fld x 25 18446744073709551616) s.stride (fld x 169 18446744073709551616)
-        (fld x 233 18446744073709551616)) = some e →
+        (fld x 233 18446744073709551616) .none) = some e →
       LoopRetV m ip ei cn cu x k cn (cu.setRa ra) e
   | acc {s : CRun} {ra : List CRun} {e : Ex} : cu.pa = [] → cu.ra = s :: ra → k = 7 →
       fld x 169 18446744073709551616 = 1 → fld x 149 1048576 = 1048575 → s.lo = .val 0 → s.hi = ei →
@@ -356,6 +357,24 @@ inductive LoopRetV (m ip : ℕ) (ei : CIdx) (cn : Cn) (cu : Cur) (x k : ℕ) : C
       sigCellX (retSlot m []) ⟨(0, s.stride) :: s.base.bases, s.base.off⟩ (fld x 297 16) (fld x 109 1048576)
         (fld x 129 1048576) (fld x 25 18446744073709551616) (.wit (fld x 25 18446744073709551616)) = some e →
       LoopRetV m ip ei cn cu x k cn (cu.setRa ra) e
+  | pf {s : CCell} {offs : List ℕ} {pp : List (CCell × List ℕ)} {sl : ℕ → Option (ℕ × ℕ)} {e : Ex} : cu.pa = [] →
+      cu.ra = [] → cu.pp = (s, offs) :: pp → k = 12 → fld x 369 1048576 = rngOf offs →
+      (sl = retSlot m [] ∨ (ei = .val 1 ∧ noSlot0 s = true ∧ sl = exitSlot m ip)) →
+      sigCellX sl s (fld x 297 16 % 4) (fld x 109 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
+        (pfuEx x .none) = some e →
+      LoopRetV m ip ei cn cu x k cn (cu.setPp pp) e
+  | q {s : CRun} {offs : List ℕ} {qa : List (CRun × List ℕ)} {sl : ℕ → Option (ℕ × ℕ)} {e : Ex} : cu.pa = [] →
+      cu.ra = [] → cu.pp = [] → cu.qa = (s, offs) :: qa → k = 19 → fld x 297 16 = 2 →
+      (sl = retSlot m [] ∨ (ei = .val 1 ∧ noSlot0R s = true ∧ sl = exitSlot m ip)) →
+      sigRun sl s x (.witQ (fld x 25 18446744073709551616) s.stride (fld x 169 18446744073709551616)
+        (fld x 233 18446744073709551616) (rngOf offs)) = some e →
+      LoopRetV m ip ei cn cu x k cn (cu.setQa qa) e
+  | accQ {s : CRun} {offs : List ℕ} {qa : List (CRun × List ℕ)} {e : Ex} : cu.pa = [] → cu.ra = [] → cu.pp = [] →
+      cu.qa = (s, offs) :: qa → k = 12 → fld x 369 1048576 = rngOf offs → fld x 297 16 < 4 → s.lo = .val 0 →
+      s.hi = ei → noSlot0 s.base = true →
+      sigCellX (retSlot m []) ⟨(0, s.stride) :: s.base.bases, s.base.off⟩ (fld x 297 16) (fld x 109 1048576)
+        (fld x 129 1048576) (fld x 25 18446744073709551616) (pfuEx x .none) = some e →
+      LoopRetV m ip ei cn cu x k cn (cu.setQa qa) e
 
 theorem CIdx.beq_eq : ∀ {a b : CIdx}, CIdx.beq a b = true → a = b
   | .num a, .num b, h => by rw [Nat.eq_of_beq_eq_true h]
@@ -406,15 +425,43 @@ theorem loopRetItem_view {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : �
         cases h
         exact .acc hpa hra (beq_t h1.1.1.1.1.1.1) (beq_t h1.1.1.1.1.1.2) (beq_t h1.1.1.1.1.2)
           (CIdx.beq_eq h1.1.1.2) (CIdx.beq_eq h1.1.2) h1.2 he
-    · cases h
+    · rename_i hra
+      split at h
+      · rename_i s offs pp hpp
+        simp only [natSeq_eq] at h
+        obtain ⟨h1, h⟩ := cond_none h
+        rw [Bool.and_eq_true, Bool.and_eq_true] at h1
+        obtain ⟨e', he, h⟩ := map_some h
+        cases h
+        exact .pf hpa hra hpp (beq_t h1.1.1) (beq_t h1.1.2) (loop_slot (b := fld x 297 16 / 4) h1.2) he
+      · rename_i hpp
+        split at h
+        · rename_i s offs qa hqa
+          rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
+          · obtain ⟨h1, h⟩ := cond_none h
+            rw [Bool.and_eq_true] at h1
+            obtain ⟨e', he, h⟩ := map_some h
+            cases h
+            exact .q hpa hra hpp hqa (beq_t hk) (beq_t h1.1) (loop_slot (b := fld x 301 16 / 2) h1.2) he
+          · obtain ⟨h1, h⟩ := cond_none h
+            simp only [Bool.and_eq_true] at h1
+            obtain ⟨e', he, h⟩ := map_some h
+            cases h
+            exact .accQ hpa hra hpp hqa (beq_t h1.1.1.1.1.1) (beq_t h1.1.1.1.1.2) (blt_t h1.1.1.1.2)
+              (CIdx.beq_eq h1.1.1.2) (CIdx.beq_eq h1.1.2) h1.2 he
+        · cases h
 
 /-- **A witness's outcomes** (`witAt`): a read's witness, a cell among a residual's cells (kind 18, their witnesses
-next), or a cell past the word at a pointer run's cell (kind 30, that cell's membership next). -/
+next), a cell past the word at a pointer run's cell (kind 30, that cell's membership next), or a cell of a run
+extended by the points before it (kind 31, their witnesses next). -/
 theorem witAt_cases {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g fs x cw nx = some e) :
     (witOne g fs x cw = true ∧ e = nx) ∨
       (x % 32 = 18 ∧ fld x 25 18446744073709551616 = cw ∧ ∃ l, permJ g (pathOf fs) x = some l ∧ e = cellsEx l nx) ∨
       (x % 32 = 30 ∧ fld x 25 18446744073709551616 = cw ∧
-        e = .mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx) := by
+        e = .mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx) ∨
+      (x % 32 = 31 ∧ fld x 25 18446744073709551616 = cw ∧
+        e = .pts (lane g.T.R (5 * fld x 89 1048576) - lane g.T.R (5 * fld x 89 1048576 + 1))
+          (lane g.T.R (5 * fld x 89 1048576 + 1)) (cond (Nat.beq (fld x 301 16) 2) 2 1) nx) := by
   unfold witAt at h
   rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
   · exact .inl ⟨h1, (Option.some.inj h).symm⟩
@@ -422,27 +469,40 @@ theorem witAt_cases {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g
   rcases cond_or h with ⟨h18, h⟩ | ⟨-, h⟩
   · obtain ⟨l, hl, rfl⟩ := map_some h
     exact .inr (.inl ⟨beq_t h18, beq_t hc, l, hl, rfl⟩)
-  · obtain ⟨h30, h⟩ := cond_some h
-    exact .inr (.inr ⟨beq_t h30, beq_t hc, h.symm⟩)
+  rcases cond_or h with ⟨h30, h⟩ | ⟨-, h⟩
+  · exact .inr (.inr (.inl ⟨beq_t h30, beq_t hc, (Option.some.inj h).symm⟩))
+  · simp only [natSeq_eq] at h
+    obtain ⟨h31, h⟩ := cond_some h
+    exact .inr (.inr (.inr ⟨beq_t h31, beq_t hc, h.symm⟩))
+
+/-- The path a fact item is justified on (`factOne`): the frames', and its guard's value nonzero if it has one. -/
+def factPath (x : ℕ) (fs : List Fr) : List CCond :=
+  cond (Nat.beq (fld x 305 18446744073709551616) 0) (pathOf fs)
+    (.nonzero (fld x 305 18446744073709551616 - 1) :: pathOf fs)
 
 /-- **One item's outcome** at `q` (statement `s`, context `c`, frames popped `pp`, around `fs`), from the counters
 `cn` and lists `cu`, after `ex`: the counters, lists and expectation after it. -/
 inductive OneV (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) :
     Ex → Cn → Cur → Ex → Prop
   | wit {cw : ℕ} {e : Ex} : witAt g fs x cw .none = some e → OneV g q s c pp fs cn cu x (.wit cw) cn cu e
-  | pts {c0 S n : ℕ} {nx e : Ex} : ptsNext c0 S n = some nx → witAt g fs x c0 nx = some e →
-      OneV g q s c pp fs cn cu x (.pts c0 S n) cn cu e
-  | ptsR {c0 S lo hi : ℕ} {e : Ex} : x % 32 = 27 → fld x 25 18446744073709551616 = c0 → fld x 129 1048576 = S →
-      lo < 4294967296 → hi < 4294967296 → ptsEx c0 S lo hi = some e →
-      OneV g q s c pp fs cn cu x (.witR c0 S lo hi) cn cu e
+  | pts {c0 S n : ℕ} {nx nx' e : Ex} : ptsNext c0 S n nx = some nx' → witAt g fs x c0 nx' = some e →
+      OneV g q s c pp fs cn cu x (.pts c0 S n nx) cn cu e
+  | ptsR {c0 S lo hi : ℕ} {nx e : Ex} : x % 32 = 27 → fld x 25 18446744073709551616 = c0 → fld x 129 1048576 = S →
+      lo < 4294967296 → hi < 4294967296 → ptsEx c0 S lo hi nx = some e →
+      OneV g q s c pp fs cn cu x (.witR c0 S lo hi nx) cn cu e
+  | ptsP {c0 S n kk : ℕ} {e : Ex} : x % 32 = 12 → fld x 25 18446744073709551616 = c0 → fld x 369 1048576 = kk →
+      ptsPNext c0 S n kk = some e → OneV g q s c pp fs cn cu x (.ptsP c0 S n kk) cn cu (pfuEx x e)
+  | ptsQ {c0 S lo hi kk : ℕ} {e : Ex} : x % 32 = 27 → fld x 25 18446744073709551616 = c0 → fld x 129 1048576 = S →
+      lo < 4294967296 → hi < 4294967296 → ptsPEx c0 S lo hi kk = some e →
+      OneV g q s c pp fs cn cu x (.witQ c0 S lo hi kk) cn cu e
   | mem {c0 r : ℕ} {nx : Ex} : (x % 32 = 2 ∨ x % 32 = 3 ∨ x % 32 = 5) → fld x 301 16 = 1 →
       fld x 25 18446744073709551616 = c0 → fld x 89 1048576 = r → OneV g q s c pp fs cn cu x (.mem c0 r nx) cn cu nx
   | cells {cc : CCell} {l : List CCell} {nx : Ex} : cellV g.T (fld x 25 18446744073709551616) cc = true →
       witOne g fs x (fld x 25 18446744073709551616) = true →
       OneV g q s c pp fs cn cu x (.cells (cc :: l) nx) cn cu (cellsEx l nx)
-  | witR {c0 S lo hi : ℕ} : x % 32 = 6 → fld x 25 18446744073709551616 = c0 → fld x 129 1048576 = S →
+  | witR {c0 S lo hi : ℕ} {nx : Ex} : x % 32 = 6 → fld x 25 18446744073709551616 = c0 → fld x 129 1048576 = S →
       fld x 169 18446744073709551616 = lo → fld x 233 18446744073709551616 = hi →
-      OneV g q s c pp fs cn cu x (.witR c0 S lo hi) cn cu .none
+      OneV g q s c pp fs cn cu x (.witR c0 S lo hi nx) cn cu nx
   | rdef {c0 S lo hi : ℕ} : x % 32 = 21 → fld x 89 1048576 = cn.nR → fld x 25 18446744073709551616 = c0 →
       fld x 129 1048576 = S → fld x 169 18446744073709551616 = lo → fld x 233 18446744073709551616 = hi →
       fld x 305 18446744073709551616 = defSc q c →
@@ -466,7 +526,7 @@ inductive OneV (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) (
       fld x 149 1048576 = kk → fld x 305 18446744073709551616 = defSc q c →
       OneV g q s c pp fs cn cu x (.qdef c0 S lo hi kk) (cn.setQ (cn.nQ + 1)) cu .none
   | fact : x % 32 = 11 → fld x 89 1048576 = cn.nF → fld x 233 18446744073709551616 = factSc q c →
-      factJ g (pathOf fs) x = true → OneV g q s c pp fs cn cu x .none (cn.setF (cn.nF + 1)) cu .none
+      factJ g (factPath x fs) x = true → OneV g q s c pp fs cn cu x .none (cn.setF (cn.nF + 1)) cu .none
   | base : x % 32 = 13 → fld x 89 1048576 = cn.nE → OneV g q s c pp fs cn cu x .none (cn.setE (cn.nE + 1)) cu .none
   | joinW {f : Fr} : x % 32 = 16 → frAt (fld x 169 18446744073709551616) pp = some f → f.emp = false → f.rest = [] →
       fld x 233 18446744073709551616 = f.fe + f.pe * 1048576 + f.pa * 1099511627776 → fld x 297 16 = 0 →
@@ -518,9 +578,9 @@ inductive StmtV (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k
       vIs ptr (fld x 25 18446744073709551616) = true → fld x 129 1048576 = off →
       fld x 169 18446744073709551616 = len → StmtV g q s c cn cu x k (cn.setR (cn.nR + 1)) cu .none
   | call {f : String} {args rets : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .call f args rets →
-      CallV q c cn cu x k args rets (g.sigOf f).retM cn' cu' e → StmtV g q s c cn cu x k cn' cu' e
+      CallV q c cn cu x k args rets (g.sigOf f).retM (gargsOf g.ga f args) cn' cu' e → StmtV g q s c cn cu x k cn' cu' e
   | callIf {cv : V} {f : String} {args : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .callIf cv f args →
-      CallIfV cn cu x k cv args cn' cu' e → StmtV g q s c cn cu x k cn' cu' e
+      CallIfV cn cu x k cv args (gargsOf g.ga f args) cn' cu' e → StmtV g q s c cn cu x k cn' cu' e
   | ret {vs : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .ret vs → g.lp = none → RetV cn cu x k g.m vs cn' cu' e →
       StmtV g q s c cn cu x k cn' cu' e
   | loopRet {vs : List V} {ip : ℕ} {ei : CIdx} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .ret vs →
@@ -610,25 +670,34 @@ theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur
 
 /-- **`one` by its views.** -/
 theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex}
-    {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex')) :
+    {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex}
+    (h : one g q (guardAt s) (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex')) :
     OneV g q s c pp fs cn cu x ex cn' cu' ex' := by
-  unfold one rdefOne qdefOne facOne srcOne factOne joinOne at h
+  unfold one at h
+  obtain ⟨-, h⟩ := cond_none h
+  unfold oneEx rdefOne qdefOne facOne srcOne factOne joinOne at h
   cases ex with
   | wit cw =>
     obtain ⟨e', he, h⟩ := map_some h
     cases h
     exact .wit he
-  | witR c0 S lo hi =>
+  | witR c0 S lo hi nx =>
     rcases cond_or h with ⟨h1, h2⟩ | ⟨-, h⟩
     · simp only [Bool.and_eq_true] at h1
       cases h2
       exact .witR (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2)
     · obtain ⟨h1, h⟩ := cond_none h
-      simp only [Bool.and_eq_true] at h1
+      simp only [ptsIs, Bool.and_eq_true] at h1
       obtain ⟨e', he, h⟩ := map_some h
       cases h
       exact .ptsR (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (blt_t h1.1.2) (blt_t h1.2) he
-  | pts c0 S n =>
+  | ptsP c0 S n kk =>
+    obtain ⟨h1, h⟩ := cond_none h
+    simp only [Bool.and_eq_true] at h1
+    obtain ⟨e', he, h⟩ := map_some h
+    cases h
+    exact .ptsP (beq_t h1.1.1) (beq_t h1.1.2) (beq_t h1.2) he
+  | pts c0 S n nx =>
     dsimp only at h
     split at h
     · rename_i nx hn
@@ -686,11 +755,16 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
       exact .src hft (beq_t h1.1.1.1) (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2)
     · cases h
   | witQ c0 S lo hi kk =>
-    obtain ⟨h1, h2⟩ := cond_some h
-    simp only [Bool.and_eq_true] at h1
-    cases h2
-    exact .witQ (beq_t h1.1.1.1.1.1) (beq_t h1.1.1.1.1.2) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2)
-      (beq_t h1.2)
+    rcases cond_or h with ⟨h1, h2⟩ | ⟨-, h⟩
+    · simp only [Bool.and_eq_true] at h1
+      cases h2
+      exact .witQ (beq_t h1.1.1.1.1.1) (beq_t h1.1.1.1.1.2) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2)
+        (beq_t h1.2)
+    · obtain ⟨h1, h⟩ := cond_none h
+      simp only [ptsIs, Bool.and_eq_true] at h1
+      obtain ⟨e', he, h⟩ := map_some h
+      cases h
+      exact .ptsQ (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (blt_t h1.1.2) (blt_t h1.2) he
   | qdef c0 S lo hi kk =>
     obtain ⟨h1, h2⟩ := cond_some h
     simp only [Bool.and_eq_true] at h1
@@ -728,6 +802,11 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
     · cases s with
       | none => cases h
       | some s' => exact .stmt (beq_f hk) (beq_f hk') (beq_f hk'') rfl h
+
+/-- **An item's guard** is none or its site's (`guardOk`). -/
+theorem one_guard {g : G} {q gq : ℕ} {si : SI} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ}
+    {r : Cn × Cur × Ex} (h : one g q gq si c pp fs cn cu ex x = some r) : guardOk gq x = true :=
+  (cond_none h).1
 
 /-! ## Counters -/
 
@@ -814,12 +893,14 @@ theorem stmtV_bump {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {
 
 /-- **An item moves at most one counter, by one.** -/
 theorem one_bump {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex}
-    {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex')) :
-    ∃ j, Bump cn cn' j := by
+    {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex}
+    (h : one g q (guardAt s) (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex')) : ∃ j, Bump cn cn' j := by
   cases one_view h with
   | wit => exact ⟨7, bump_self cn⟩
   | pts => exact ⟨7, bump_self cn⟩
   | ptsR => exact ⟨7, bump_self cn⟩
+  | ptsP => exact ⟨7, bump_self cn⟩
+  | ptsQ => exact ⟨7, bump_self cn⟩
   | mem => exact ⟨7, bump_self cn⟩
   | cells => exact ⟨7, bump_self cn⟩
   | witR => exact ⟨7, bump_self cn⟩
@@ -836,7 +917,8 @@ theorem one_bump {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
   | stmt _ _ _ _ h => exact stmtV_bump (stmtItem_view h)
 
 theorem one_ctr {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex}
-    {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex'))
+    {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex}
+    (h : one g q (guardAt s) (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex'))
     {i : ℕ} (hi : i ≤ 6) : ctr i cn' = ctr i cn ∨ ctr i cn' = ctr i cn + 1 := by
   obtain ⟨j, hj⟩ := one_bump h
   exact bump_ctr hj hi
@@ -848,15 +930,16 @@ inductive Path (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) (
     List ℕ → Cn → Cur → Ex → Prop
   | refl : Path g q s c pp fs cn0 cu0 ex0 [] cn0 cu0 ex0
   | tail {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} :
-      Path g q s c pp fs cn0 cu0 ex0 L cn cu ex → one g q (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex') →
+      Path g q s c pp fs cn0 cu0 ex0 L cn cu ex →
+        one g q (guardAt s) (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex') →
       Path g q s c pp fs cn0 cu0 ex0 (L ++ [x]) cn' cu' ex'
 
 variable {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
 
 theorem Path.head {cn0 : Cn} {cu0 : Cur} {ex0 : Ex} {x : ℕ} {cn1 : Cn} {cu1 : Cur} {ex1 : Ex}
-    (h1 : one g q (siOf g q c s) c pp fs cn0 cu0 ex0 x = some (cn1, cu1, ex1)) {cn : Cn} {cu : Cur} {ex : Ex}
-    {L : List ℕ} (h : Path g q s c pp fs cn1 cu1 ex1 L cn cu ex) : Path g q s c pp fs cn0 cu0 ex0 (x :: L) cn cu ex :=
-        by
+    (h1 : one g q (guardAt s) (siOf g q c s) c pp fs cn0 cu0 ex0 x = some (cn1, cu1, ex1)) {cn : Cn} {cu : Cur}
+    {ex : Ex} {L : List ℕ} (h : Path g q s c pp fs cn1 cu1 ex1 L cn cu ex) :
+    Path g q s c pp fs cn0 cu0 ex0 (x :: L) cn cu ex := by
   induction h with
   | refl => exact .tail .refl h1
   | tail _ h2 ih => exact .tail ih h2
@@ -873,7 +956,8 @@ theorem steps_row {i : ℕ} (hi : i ≤ 6) {r : ℕ} {L : List ℕ} {cn : Cn} {c
     (h : Steps g q s c pp fs L cn cu ex cnE cuE) (h1 : ctr i cn ≤ r) (h2 : r < ctr i cnE) :
     ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L1 L2, x ∈ L ∧ (∀ y ∈ L1, y ∈ L) ∧ (∀ y ∈ L2, y ∈ L) ∧
       Path g q s c pp fs cn cu ex L1 cn1 cu1 ex1 ∧
-      one g q (siOf g q c s) c pp fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧ ctr i cn2 = r + 1 ∧
+      one g q (guardAt s) (siOf g q c s) c pp fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
+      ctr i cn2 = r + 1 ∧
       Steps g q s c pp fs L2 cn2 cu2 ex2 cnE cuE := by
   induction h with
   | nil => omega
@@ -1040,8 +1124,9 @@ theorem walk_row (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr = [])
       ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L1 L2 cnE cuE, x ∈ (F 0).I ∧ (∀ y ∈ L1, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧
         (∀ y ∈ L2, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧
         Path g q (some s) c (popF c.t (F q).fr).1 fs1 (cs (F q)) (curOf g s) .none L1 cn1 cu1 ex1 ∧
-        one g q (stmtItem g q s c) c (popF c.t (F q).fr).1 fs1 cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
-        ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (F q).fr).1 fs1 L2 cn2 cu2 ex2 cnE cuE ∧
+        one g q (guardAt (some s)) (stmtItem g q s c) c (popF c.t (F q).fr).1 fs1 cn1 cu1 ex1 x =
+          some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧ ctr i cn2 = r + 1 ∧
+        Steps g q (some s) c (popF c.t (F q).fr).1 fs1 L2 cn2 cu2 ex2 cnE cuE ∧
         fin g s cnE.k cuE = true := by
   obtain ⟨q, hq, h3, h4⟩ := seg_of (f := fun q ↦ ctr i (cs (F q))) (sizeL ss) (fun q hq ↦ by
     obtain ⟨_, _, _, _, _, _, -, -, -, -, -, hst, -, hc, -⟩ := walk_pos hn h0 hs hq
@@ -1070,13 +1155,14 @@ def cur0 (g : G) : Option Stmt → Cur
 step ending at the state `wX`). -/
 theorem walk_row_all (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr = [])
     (hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))) {wX : WS}
-    (hx : stepWith g (sizeL ss) (root (sizeL ss)) noItem Cur.e (fun _ _ => true) (fun _ => []) (F (sizeL ss)) =
-      some wX) {i r : ℕ} (hi : i ≤ 6) (h1 : ctr i (cs (F 0)) ≤ r) (h2 : r < ctr i (cs wX)) :
+    (hx : stepWith g (sizeL ss) 0 (root (sizeL ss)) noItem Cur.e (fun _ _ => true) (fun _ => [])
+      (F (sizeL ss)) = some wX) {i r : ℕ} (hi : i ≤ 6) (h1 : ctr i (cs (F 0)) ≤ r) (h2 : r < ctr i (cs wX)) :
     ∃ q so c pp fs, Site ss F q so c pp fs ∧
       ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L1 L2 cnE cuE, x ∈ (F 0).I ∧ (∀ y ∈ L1, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧
         (∀ y ∈ L2, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧
         Path g q so c pp fs (cs (F q)) (cur0 g so) .none L1 cn1 cu1 ex1 ∧
-        one g q (siOf g q c so) c pp fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧ ctr i cn2 = r + 1 ∧
+        one g q (guardAt so) (siOf g q c so) c pp fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
+        ctr i cn2 = r + 1 ∧
         Steps g q so c pp fs L2 cn2 cu2 ex2 cnE cuE := by
   have hk := walk_frames hn h0 hs _ le_rfl
   obtain ⟨fs1, L, cnX, cuX, ha, hI, hL, -, hst, -, he⟩ := stepWith_spec (so := none) hx

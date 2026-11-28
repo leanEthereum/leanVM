@@ -487,7 +487,8 @@ theorem writtenC_mono {es es' : List Ev} (h : ∀ e ∈ es, e ∈ es') {x : K} (
   hx.imp id fun ⟨e, he, hw⟩ ↦ ⟨e, h e he, hw⟩
 
 /-- **What is written grows along the positions.** -/
-theorem wAt_mono {q q' : ℕ} (h : q ≤ q') {x : K} (hx : WAt sigOf H rd σ ws0 p ss q x) : WAt sigOf H rd σ ws0 p ss q' x :=
+theorem wAt_mono {q q' : ℕ} (h : q ≤ q') {x : K} (hx : WAt sigOf H rd σ ws0 p ss q x) :
+    WAt sigOf H rd σ ws0 p ss q' x :=
   writtenC_mono (fun _ he ↦ before_mono h he) hx
 
 /-- **A statement's own events are written from the next position**, on a path that does not get stuck. -/

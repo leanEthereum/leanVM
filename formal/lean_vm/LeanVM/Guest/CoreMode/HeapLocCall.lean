@@ -101,11 +101,14 @@ theorem loopRetV_cur {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : ℕ} {
   | pt hpa => exact Cur.sub_setPa (tail_sub hpa)
   | run _ hra => exact Cur.sub_setRa (tail_sub hra)
   | acc _ hra => exact Cur.sub_setRa (tail_sub hra)
+  | pf _ _ hpp => exact Cur.sub_setPp (tail_sub hpp)
+  | q _ _ _ hqa => exact Cur.sub_setQa (tail_sub hqa)
+  | accQ _ _ _ hqa => exact Cur.sub_setQa (tail_sub hqa)
 
 /-- **An item takes entries of the lists.** -/
 theorem one_cur {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ}
-    {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex')) :
-    CurSub cu' cu := by
+    {cn' : Cn} {cu' : Cur} {ex' : Ex}
+    (h : one g q (guardAt s) (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex')) : CurSub cu' cu := by
   cases one_view h with
   | stmt _ _ _ _ h =>
     cases stmtItem_view h with
@@ -146,7 +149,7 @@ def ExSem (T : Tabs) (σ : Val) (P : PRun → Prop) (Pq : PRun → ℕ → Prop)
   | .rdef c0 S lo hi => P ⟨dec T c0, S, dec T lo, dec T hi⟩
   | .qdef c0 S lo hi k => Pq ⟨dec T c0, S, dec T lo, dec T hi⟩ k
   | .fac l acc fin nx => (dec T fin).valW (vw σ) = (dec T acc).valW (vw σ) * facW σ l → ExSem T σ P Pq nx
-  | .cells _ nx | .mem _ _ nx => ExSem T σ P Pq nx
+  | .cells _ nx | .mem _ _ nx | .witR _ _ _ _ nx | .pts _ _ _ nx => ExSem T σ P Pq nx
   | _ => True
 
 variable {T : Tabs} {S : Sem} {q : ℕ}
@@ -155,15 +158,14 @@ theorem exSem_srcEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} 
     ExSem T σ P Pq (srcEx r lv l) := by
   unfold srcEx; split <;> trivial
 
-theorem exSem_sigCellX_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv
-    v off c : ℕ}
-    {nx e : Ex} (hs : sigCellX sl cc lv v off c nx = some e) (hnx : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
+theorem exSem_sigCellX_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell}
+    {lv v off c : ℕ} {nx e : Ex} (hs : sigCellX sl cc lv v off c nx = some e) (hnx : ExSem T σ P Pq nx) :
+    ExSem T σ P Pq e := by
   rcases sigCellX_cases hs with ⟨-, -, fl, -, -, rfl⟩ | ⟨-, -, rfl⟩
   exacts [fun _ ↦ hnx, hnx]
 
-theorem exSem_sigRun_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {s' : CRun} {x :
-    ℕ} {nx e : Ex}
-    (hs : sigRun sl s' x nx = some e) (hnx : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
+theorem exSem_sigRun_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {s' : CRun}
+    {x : ℕ} {nx e : Ex} (hs : sigRun sl s' x nx = some e) (hnx : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
   unfold sigRun at hs
   exact exSem_sigCellX_of (cond_none hs).2 hnx
 
@@ -182,24 +184,38 @@ theorem def_run {x p r1 c : ℕ} (h : defItem T x 19 p r1 c = true) :
 
 /-- **A signature index at a site** (`sigIdx`): the side its item checks is the index at the slots' words. -/
 theorem sigIdx_valW (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E} (hsl : SlotOk S.σ sl w)
-    {i : CIdx} {r v J : ℕ} (hi : sigIdx sl i r v = true) (hs : side T q r v J = true) :
+    {i : CIdx} {r v o J : ℕ} (hi : sigIdx sl i r v o = true) (hs : sideO T q r v o J = true) :
     (dec T J).valW (vw S.σ) = (idxC i).valW w := by
   cases i with
   | num n =>
     simp only [sigIdx, Bool.and_eq_true] at hi
-    rcases side_valW h0 hE hs with ⟨-, -, hd⟩ | ⟨hr, -⟩
+    rcases sideO_valW h0 hE hs with ⟨-, -, hd⟩ | ⟨hr, -⟩
     · rw [hd, ← beq_t hi.2]; rfl
     · exact absurd (beq_t hi.1) hr
   | val b =>
     simp only [sigIdx, Bool.and_eq_true, Bool.not_eq_true'] at hi
     obtain ⟨hr, hi⟩ := hi
     split at hi
-    · rename_i w' hb
-      rcases side_valW h0 hE hs with ⟨hr', -⟩ | ⟨-, hd⟩
+    · rename_i w' so hb
+      simp only [Bool.and_eq_true] at hi
+      rcases sideO_valW h0 hE hs with ⟨hr', -⟩ | ⟨-, hd⟩
       · rw [hr', Nat.beq_refl] at hr; cases hr
-      · rw [hd, beq_t hi, idxC, valW_baseC, hsl b w' 0 hb, gpow_zero, mul_one]
+      · rw [hd, beq_t hi.1, beq_t hi.2, idxC, valW_baseC, hsl b w' so hb]
     · cases hi
-  | mono _ => cases hi
+  | mono cc =>
+    simp only [sigIdx, Bool.and_eq_true, Bool.not_eq_true'] at hi
+    obtain ⟨hr, hi⟩ := hi
+    split at hi
+    · rename_i b hcb
+      split at hi
+      · rename_i w' so hb
+        simp only [Bool.and_eq_true] at hi
+        rcases sideO_valW h0 hE hs with ⟨hr', -⟩ | ⟨-, hd⟩
+        · rw [hr', Nat.beq_refl] at hr; cases hr
+        · rw [hd, beq_t hi.1, beq_t hi.2, idxC, CCell.valW, hcb, prodW, prodW, hsl b w' so hb, pow_one, mul_one,
+            Nat.add_comm, addressOfIndex, addressOfIndex, addressOfIndex, pow_add, ofK_mul, mul_assoc]
+      · cases hi
+    · cases hi
 
 /-- **An expectation after a signature run** (`sigRun`, kind 19), from the run's base and bounds at the slots. -/
 theorem exSem_sigRun (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E} (hsl : SlotOk S.σ sl w)
@@ -242,29 +258,49 @@ theorem exSem_cellsEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop
 
 theorem exSem_witAt {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {g : G} {fs : List Fr} {x cw : ℕ}
     {nx e : Ex} (h : witAt g fs x cw nx = some e) (hn : ExSem g.T σ P Pq nx) : ExSem g.T σ P Pq e := by
-  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, rfl⟩
-  exacts [hn, exSem_cellsEx hn, hn]
+  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩
+  exacts [hn, exSem_cellsEx hn, hn, hn]
 
-theorem exSem_pts {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S n : ℕ} {nx : Ex}
-    (h : ptsNext c S n = some nx) : ExSem T σ P Pq nx := by
+theorem exSem_pts {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S n : ℕ} {nx e : Ex}
+    (h : ptsNext c S n nx = some e) (hn : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
   unfold ptsNext at h
+  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  · cases h; exact hn
+  · obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
+
+theorem exSem_ptsEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S lo hi : ℕ} {nx e : Ex}
+    (h : ptsEx c S lo hi nx = some e) (hn : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
+  unfold ptsEx at h
+  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  · cases h; exact hn
+  · rw [natSeq_eq] at h; obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
+
+theorem exSem_pfuEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} (x : ℕ) {nx : Ex}
+    (hn : ExSem T σ P Pq nx) : ExSem T σ P Pq (pfuEx x nx) := by
+  unfold pfuEx
+  cases Nat.beq (fld x 301 16) 1
+  · cases Nat.beq (fld x 301 16) 2
+    exacts [hn, hn]
+  · exact hn
+
+theorem exSem_ptsP {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S n k : ℕ} {e : Ex}
+    (h : ptsPNext c S n k = some e) : ExSem T σ P Pq e := by
+  unfold ptsPNext at h
   rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
   · cases h; trivial
   · obtain ⟨-, h⟩ := cond_some h; cases h; trivial
 
-theorem exSem_ptsEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S lo hi : ℕ} {e : Ex}
-    (h : ptsEx c S lo hi = some e) : ExSem T σ P Pq e := by
-  unfold ptsEx at h
+theorem exSem_ptsPEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S lo hi k : ℕ} {e : Ex}
+    (h : ptsPEx c S lo hi k = some e) : ExSem T σ P Pq e := by
+  unfold ptsPEx at h
   rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
   · cases h; trivial
   · rw [natSeq_eq] at h; obtain ⟨-, h⟩ := cond_some h; cases h; trivial
 
 theorem exSem_one {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {so : Option Stmt} {c : Ctx}
-    {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} {P : PRun → Prop} {Pq :
-        PRun → ℕ → Prop}
-    (ho : one g q (siOf g q c so) c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true) (hxq : fld x 5
-        1048576 = q)
-    (hex : ExSem g.T S.σ P Pq ex)
+    {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} {P : PRun → Prop}
+    {Pq : PRun → ℕ → Prop} (ho : one g q (guardAt so) (siOf g q c so) c pp fs cn cu ex x = some (cn', cu', ex'))
+    (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q) (hex : ExSem g.T S.σ P Pq ex)
     (hstmt : ∀ s cn'' cu'' ex'', so = some s → stmtItem g q s c cn cu x (x % 32) = some (cn'', cu'', ex'') →
       ExSem g.T S.σ P Pq ex'') : ExSem g.T S.σ P Pq ex' := by
   cases one_view ho with
@@ -281,8 +317,11 @@ theorem exSem_one {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {so : O
   | joinR => exact exSem_srcEx ..
   | stmt _ _ _ hs h => exact hstmt _ _ _ _ hs h
   | wit he => exact exSem_witAt he trivial
-  | pts hn he => exact exSem_witAt he (exSem_pts hn)
-  | ptsR _ _ _ _ _ he => exact exSem_ptsEx he
+  | pts hn he => exact exSem_witAt he (exSem_pts hn hex)
+  | ptsR _ _ _ _ _ he => exact exSem_ptsEx he hex
+  | ptsP _ _ _ he => exact exSem_pfuEx x (exSem_ptsP he)
+  | ptsQ _ _ _ _ _ he => exact exSem_ptsPEx he
+  | witR => exact hex
   | mem => exact hex
   | cells => exact exSem_cellsEx hex
   | _ => trivial
@@ -293,16 +332,18 @@ theorem preV_ex {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl 
   cases h with
   | pt _ _ _ _ he => exact exSem_sigCellX_of he trivial
   | run _ _ _ _ he => exact exSem_sigRun_of he trivial
-  | pf _ _ _ _ _ he => exact exSem_sigCellX_of he (by cases Nat.beq (fld x 301 16) 1 <;> trivial)
+  | pf _ _ _ _ _ he => exact exSem_sigCellX_of he (exSem_pfuEx x trivial)
   | q _ _ _ _ _ _ he => exact exSem_sigRun_of he trivial
 
-theorem loopRetV_ex {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k
-    : ℕ} {cn' : Cn}
-    {cu' : Cur} {e : Ex} (h : LoopRetV m ip ei cn cu x k cn' cu' e) : ExSem T σ P Pq e := by
+theorem loopRetV_ex {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur}
+    {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex} (h : LoopRetV m ip ei cn cu x k cn' cu' e) : ExSem T σ P Pq e := by
   cases h with
   | pt _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
   | run _ _ _ _ _ he => exact exSem_sigRun_of he trivial
   | acc _ _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+  | pf _ _ _ _ _ _ he => exact exSem_sigCellX_of he (exSem_pfuEx x trivial)
+  | q _ _ _ _ _ _ _ he => exact exSem_sigRun_of he trivial
+  | accQ _ _ _ _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he (exSem_pfuEx x trivial)
 
 /-- **Away from calls nothing names a guarantee run**: what a statement other than a call expects is sound for
 any `P`. -/
@@ -333,8 +374,8 @@ theorem path_noCall {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {s : 
 /-- **At a call**, what its items expect is sound, given that each run the callee guarantees, at the call's slots,
 satisfies `P`, and each pointer run, with its offsets' count, `Pq`. -/
 theorem path_call {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {f : String}
-    {args rets : List V} {w : ℕ → E} (hsl : SlotOk S.σ (callSlot args rets (g.sigOf f).retM) w) {P : PRun → Prop} {Pq :
-        PRun → ℕ → Prop}
+    {args rets : List V} {w : ℕ → E} (hsl : SlotOk S.σ (callSlot args rets (g.sigOf f).retM) w) {P : PRun → Prop}
+    {Pq : PRun → ℕ → Prop}
     (hP : ∀ s' ∈ (g.sigOf f).postR, ∀ R : PRun, R.stride = s'.stride → R.base.valW (vw S.σ) = s'.base.valW w →
       R.lo.valW (vw S.σ) = (idxC s'.lo).valW w → R.hi.valW (vw S.σ) = (idxC s'.hi).valW w → P R)
     (hPq : ∀ s' offs, (s', offs) ∈ (g.sigOf f).postPR → ∀ R : PRun, R.stride = s'.stride →
@@ -400,7 +441,8 @@ theorem def_sum {x p r1 c : ℕ} (h : defItem T x 25 p r1 c = true) :
 /-- **An item at a conditional call keeps its guard's sum.** -/
 theorem one_sumOk {g : G} (hG : GoodAt g.T S q) {cv : V} {f : String} {args : List V} {c : Ctx} {pp fs : List Fr}
     {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex}
-    (ho : one g q (siOf g q c (some (.callIf cv f args))) c pp fs cn cu ex x = some (cn', cu', ex'))
+    (ho : one g q (guardAt (some (.callIf cv f args))) (siOf g q c (some (.callIf cv f args))) c pp fs cn cu ex x =
+      some (cn', cu', ex'))
     (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q) (h : SumOk g.T S.σ cv cn) : SumOk g.T S.σ cv cn' := by
   cases one_view ho with
   | rdef => exact sumOk_congr (by cases cn; rfl) h

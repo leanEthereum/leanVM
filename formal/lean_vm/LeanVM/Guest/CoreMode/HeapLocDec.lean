@@ -43,6 +43,11 @@ theorem cond_t {b x y : Bool} (h : cond b x y = true) : (b = true ∧ x = true) 
   cases b <;> simp_all
 
 theorem beq_t {a b : ℕ} (h : Nat.beq a b = true) : a = b := Nat.eq_of_beq_eq_true h
+theorem beq_ne {a b : ℕ} (h : a ≠ b) : Nat.beq a b = false := by
+  cases e : Nat.beq a b
+  · rfl
+  · exact absurd (beq_t e) h
+
 theorem blt_t {a b : ℕ} (h : Nat.blt a b = true) : a < b := Nat.le_of_ble_eq_true h
 theorem ble_t {a b : ℕ} (h : Nat.ble a b = true) : a ≤ b := Nat.le_of_ble_eq_true h
 
@@ -223,6 +228,25 @@ theorem valW_isM (hp : prodsOk T = true) {m c a b S : ℕ} (h : isM T m c a b S 
       ofK_mul]
   rw [valW_dec, valW_dec, valW_dec, this, ho, e]
   ring
+
+/-- **A product row as words, the cell shifted by `d`**: `C·g^d = A · B^S`, `C`'s offset plus `d` `A`'s plus `S`
+times `B`'s. -/
+theorem valW_isM_back (hp : prodsOk T = true) {m c a b S d : ℕ} (h : isM T m c a b S = true)
+    (ho : c % 4294967296 + d = a % 4294967296 + S * (b % 4294967296)) (w : ℕ → E) :
+    (dec T c).valW w * ofK (addressOfIndex d) = (dec T a).valW w * (dec T b).valW w ^ S := by
+  obtain ⟨hm, h1, h2, h3, h4⟩ := isM_spec h
+  have := mergeOk_sound w (prodsOk_mergeOk hp hm)
+  rw [h1, h2, h3, h4] at this
+  have e : ofK (addressOfIndex (c % 4294967296)) * ofK (addressOfIndex d) =
+      ofK (addressOfIndex (a % 4294967296)) * ofK (addressOfIndex (b % 4294967296)) ^ S := by
+    rw [← ofK_mul, addressOfIndex, addressOfIndex, ← pow_add, ho, addressOfIndex, pow_add, ← ofK_pow, ← pow_mul,
+      mul_comm (b % 4294967296) S, ofK_mul]
+  rw [valW_dec, valW_dec, valW_dec, this, mul_assoc, e]
+  ring
+
+/-- A power of `g` cancels. -/
+theorem gpow_cancel {a b : E} {n : ℕ} (h : a * ofK (addressOfIndex n) = b * ofK (addressOfIndex n)) : a = b :=
+  mul_right_cancel₀ (fun h0 ↦ gpow_ne_zero n (ofK_injective (h0.trans ofK_zero.symm))) h
 
 /-- **A product row with a shifted factor**: `C = A · (B·g^X)^S`, its offset `A`'s plus `S` times `B`'s and `X`. -/
 theorem valW_isM_off (hp : prodsOk T = true) {m c a b S X : ℕ} (h : isM T m c a b S = true)

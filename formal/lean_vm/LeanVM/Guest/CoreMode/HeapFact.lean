@@ -71,6 +71,10 @@ inductive HFact where
   | cond (c : CCond)
   /-- The cell `c` written, the word at it value `v - 1`'s if `v ≠ 0` (a written cell with its word). -/
   | wv (c : CCell) (v : ℕ)
+  /-- The word of `c` has an exponent (a side of an order fact, or alone). -/
+  | ex (c : CCell)
+  /-- The fact `f` where the branch condition `c` holds (a fact under a conditional call's guard). -/
+  | imp (c : CCond) (f : HFact)
 
 section
 
@@ -94,6 +98,8 @@ def HFact.Holds : HFact → Prop
   | .subR Q R => ∀ x, RunSet (vw σ) Q.base Q.stride Q.lo Q.hi x → RunSet (vw σ) R.base R.stride R.lo R.hi x
   | .cond c => c.Holds σ
   | .wv c v => W (c.addr σ) ∧ ∀ k, v = k + 1 → rd (c.addr σ) = some (σ (V.n k))
+  | .ex c => ∃ y, rep (c.valW (vw σ)) = some y
+  | .imp c f => c.Holds σ → f.Holds
 
 end
 
@@ -112,14 +118,14 @@ def CSt.HasAt (st : CSt) (n : ℕ) : HFact → Prop
   | .eq a b => (a, b) ∈ st.eqs
   | .dq c R => (c, R) ∈ st.dq
   | .cd e => e ∈ st.cd
-  | .lt .. | .sub .. | .subR .. | .cond _ | .wv .. => False
+  | .lt .. | .sub .. | .subR .. | .cond _ | .wv .. | .ex _ | .imp .. => False
 
 /-- **The state has the fact**, at some key. -/
 def CSt.Has (st : CSt) (f : HFact) : Prop := ∃ n, st.HasAt n f
 
 /-- The facts that are entries of the state. -/
 def HFact.state : HFact → Bool
-  | .lt .. | .sub .. | .subR .. | .cond _ | .wv .. => false
+  | .lt .. | .sub .. | .subR .. | .cond _ | .wv .. | .ex _ | .imp .. => false
   | _ => true
 
 /-- **The trie and key a fact takes** in the state at the key `n`, if one: two facts with the same slot overwrite each
@@ -153,7 +159,7 @@ noncomputable def CSt.putAt (st : CSt) (n : ℕ) : HFact → CSt
   | .eq a b => { st with eqs := (a, b) :: st.eqs }
   | .dq c R => { st with dq := (c, R) :: st.dq }
   | .cd e => { st with cd := e :: st.cd }
-  | .lt .. | .sub .. | .subR .. | .cond _ | .wv .. => st
+  | .lt .. | .sub .. | .subR .. | .cond _ | .wv .. | .ex _ | .imp .. => st
 
 /-- The state with nothing, at the serials `n`, `nr`, `nc`, `nt`. -/
 def CSt.blank (n nr nc nt : ℕ) : CSt := ⟨.nil, .nil, .nil, .nil, .nil, .nil, .nil, .nil, n, nr, nc, nt, [], [], []⟩
@@ -196,8 +202,9 @@ theorem HFact.Holds.mono (hw : ∀ x, W x → W' x) : ∀ {f : HFact}, f.Holds r
   | .dq .., h => fun w hr x hx ↦ hw _ (h w hr x hx)
   | .cd e, h => fun j a ha hj ↦
       CdOk.mono hw (cd := [e]) (fun e' he' ↦ by rw [List.mem_singleton.mp he']; exact h) e List.mem_cons_self j a ha hj
-  | .lt .., h | .sub .., h | .subR .., h | .cond _, h => h
+  | .lt .., h | .sub .., h | .subR .., h | .cond _, h | .ex _, h => h
   | .wv .., h => ⟨hw _ h.1, h.2⟩
+  | .imp .., h => fun hc ↦ HFact.Holds.mono hw (h hc)
 
 /-- **A fact a valid state has holds.** -/
 theorem StOk.factAt {st : CSt} (h : StOk rd W σ st) {n : ℕ} : ∀ {f : HFact}, st.HasAt n f → f.Holds rd W σ
@@ -212,7 +219,7 @@ theorem StOk.factAt {st : CSt} (h : StOk rd W σ st) {n : ℕ} : ∀ {f : HFact}
   | .eq a b, hf => h.eqs (a, b) hf
   | .dq c R, hf => h.dq (c, R) hf
   | .cd e, hf => h.cd e hf
-  | .lt .., hf | .sub .., hf | .subR .., hf | .cond _, hf | .wv .., hf => hf.elim
+  | .lt .., hf | .sub .., hf | .subR .., hf | .cond _, hf | .wv .., hf | .ex _, hf | .imp .., hf => hf.elim
 
 theorem StOk.fact {st : CSt} (h : StOk rd W σ st) {f : HFact} (hf : st.Has f) : f.Holds rd W σ :=
   let ⟨_, hn⟩ := hf; h.factAt hn
@@ -274,7 +281,7 @@ theorem StOk.putAt {st : CSt} (h : StOk rd W σ st) (n : ℕ) : ∀ {f : HFact},
       fun p hp ↦ (List.mem_cons.mp hp).elim (fun e ↦ e ▸ hf) (h.dq p)⟩
   | .cd e, hf => ⟨h.env, h.sc, h.rs, h.ad, h.sv, h.src, h.pf, h.pr,
       fun e' he ↦ (List.mem_cons.mp he).elim (fun h' ↦ h' ▸ hf) (h.cd e'), h.eqs, h.dq⟩
-  | .lt .., _ | .sub .., _ | .subR .., _ | .cond _, _ | .wv .., _ => h
+  | .lt .., _ | .sub .., _ | .subR .., _ | .cond _, _ | .wv .., _ | .ex _, _ | .imp .., _ => h
 
 /-- **The state of facts that hold is valid.** -/
 theorem StOk.viewAt : ∀ {l : List (ℕ × HFact)} {st0 : CSt}, StOk rd W σ st0 → (∀ p ∈ l, p.2.Holds rd W σ) →

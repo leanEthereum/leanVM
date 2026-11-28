@@ -12,9 +12,10 @@ public import LeanVM.Guest.CoreMode.HeapLocRows
 /-!
 # Facts
 
-A fact row `F[r] = (a, b)` (`factOf`: `a`'s exponent below `b`'s) is established at a site by its item (kind 11,
-`dFact`, `factJ`), from the `E` rows live there (`GoodE`) and the branch conditions of the frames around it
-(`pathOf_ok`, where the site runs): `fact_ok`, `rows_ok`'s `hfact`.
+A fact row `F[r] = (a, b)` (`factOf`: `a`'s exponent below `b`'s, or `a`'s exponent, under a guard) is established
+at a site by its item (kind 11, `dFact`, `factJ`), from the `E` rows live there (`GoodE`) and the branch conditions
+of the frames around it (`pathOf_ok`, where the site runs) with its guard's value nonzero (`factPath`): `fact_ok`
+(`lt_ok`, `ex_ok`), `rows_ok`'s `hfact`.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -158,8 +159,97 @@ theorem pathFact_mem (h0 : B0 T) {p r v j hv a b : ℕ} (h : pathFact T p r v j 
     rw [beq_t h.1.2, beq_t h.2, hbc, dec_const h0 (c := j - lane T.E (3 * r + 1) % 4294967296 + 1) (by omega)]
     exact (mem_expFacts (by omega)).2
 
+/-- **An order fact's sides** (`lv` 0, 1, 2), where the path's conditions hold. -/
+theorem lt_ok {g : G} (h0 : B0 g.T) (hterm : ∀ p ∈ g.term, LtF (vw S.σ) (idxC p.1) (idxC p.2))
+    (hres : ∀ r ∈ g.res, r.Holds S.σ) {P : List CCond} (hP : ∀ cd ∈ P, cd.Holds S.σ) (hE : GoodE g.T S q) {x : ℕ}
+    (hq : fld x 5 1048576 = q) (hJ : factJ g P x = true) (h4 : fld x 297 16 ≠ 4)
+    (h : cond (Nat.beq (fld x 297 16) 2) (pathFact g.T (fld x 5 1048576) (fld x 129 1048576)
+      (fld x 25 18446744073709551616) (fld x 169 18446744073709551616) (fld x 301 16)
+      (lane g.T.F (4 * fld x 89 1048576)) (lane g.T.F (4 * fld x 89 1048576 + 1)))
+      (sideR g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
+        (lane g.T.F (4 * fld x 89 1048576)) &&
+        (Nat.beq (fld x 297 16) 4 || sideR g.T (fld x 5 1048576) (fld x 149 1048576)
+          (fld x 169 18446744073709551616) (lane g.T.F (4 * fld x 89 1048576 + 1)))) = true) :
+    LtF (vw S.σ) (dec g.T (lane g.T.F (4 * fld x 89 1048576))) (dec g.T (lane g.T.F (4 * fld x 89 1048576 + 1))) := by
+  subst hq
+  rw [beq_ne h4, Bool.false_or] at h
+  unfold factJ at hJ
+  rcases cond_t hJ with ⟨hl, hJ⟩ | ⟨hl, hJ⟩
+  · rw [beq_t hl] at h
+    simp only [show Nat.beq 0 2 = false from rfl, Bool.cond_false, Bool.and_eq_true] at h
+    split at hJ
+    · rename_i a' b' hab
+      simp only [sidesOk, natSeq_eq, Bool.and_eq_true] at hJ
+      exact (ltF_congr (side_idx h0 hE h.1 hJ.1) (side_idx h0 hE h.2 hJ.2)).mp
+        (hterm (a', b') (List.mem_of_getElem? (by rw [← nth_eq]; exact hab)))
+    · cases hJ
+  rcases cond_t hJ with ⟨hl', hJ⟩ | ⟨hl', hJ⟩
+  · rw [beq_t hl'] at h
+    simp only [show Nat.beq 1 2 = false from rfl, Bool.cond_false, Bool.and_eq_true] at h
+    split at hJ
+    · rename_i r0 hr0
+      split at hJ
+      · rename_i a' b' hu
+        simp only [sidesOk, natSeq_eq, Bool.and_eq_true] at hJ
+        have := unU_ok hP hu (hres r0 (List.mem_of_getElem? (by rw [← nth_eq]; exact hr0)))
+        exact (ltF_congr (side_idx h0 hE h.1 hJ.1) (side_idx h0 hE h.2 hJ.2)).mp this
+      · cases hJ
+    · cases hJ
+  rcases cond_t hJ with ⟨h2, hJ⟩ | ⟨h2, hJ⟩
+  · rw [h2, Bool.cond_true] at h
+    obtain ⟨hisE, hmem⟩ := pathFact_mem h0 h
+    obtain ⟨cd, hcd, hcb⟩ := List.any_eq_true.mp hJ
+    obtain rfl := CCond.beq_eq hcb
+    obtain ⟨h1, h2, h3⟩ := isE_spec hisE
+    have hm : (dec g.T (lane g.T.E (3 * fld x 129 1048576 + 1))).valW (vw S.σ) =
+        ofK (addressOfIndex (fld x 169 18446744073709551616)) := by
+      have := HFact.env_valW (hE _ h1 h3)
+      rw [h2] at this
+      exact this.symm.trans (hP _ hcd)
+    rcases List.mem_append.mp hmem with hp | hp
+    · have := expFacts_ok hm _ hp; exact this
+    · have := baseFacts_ok hm _ hp; exact this
+  · simp only [Bool.and_eq_true] at hJ
+    exact absurd (beq_t hJ.1) h4
+
+/-- **An exponent fact's side** (`lv = 4`): a side of a termination fact or of a residual's order, where the path's
+conditions hold. -/
+theorem ex_ok {g : G} (h0 : B0 g.T) (hterm : ∀ p ∈ g.term, LtF (vw S.σ) (idxC p.1) (idxC p.2))
+    (hres : ∀ r ∈ g.res, r.Holds S.σ) {P : List CCond} (hP : ∀ cd ∈ P, cd.Holds S.σ) (hE : GoodE g.T S q) {x : ℕ}
+    (hq : fld x 5 1048576 = q) (hJ : factJ g P x = true) (h4 : fld x 297 16 = 4)
+    (h : sideR g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
+      (lane g.T.F (4 * fld x 89 1048576)) = true) :
+    ∃ y, rep ((dec g.T (lane g.T.F (4 * fld x 89 1048576))).valW (vw S.σ)) = some y := by
+  subst hq
+  have hl : ∀ {a b : CIdx}, LtF (vw S.σ) (idxC a) (idxC b) → ∀ i ∈ [a, b],
+      idxOk g.T (fld x 129 1048576) (fld x 25 18446744073709551616) (lane g.T.F (4 * fld x 89 1048576)) i = true →
+      ∃ y, rep ((dec g.T (lane g.T.F (4 * fld x 89 1048576))).valW (vw S.σ)) = some y := by
+    intro a b hab i hi hidx
+    obtain ⟨ya, yb, ha, hb, -⟩ := hab
+    rw [← side_idx h0 hE h hidx]
+    rcases List.mem_cons.mp hi with rfl | hi
+    · exact ⟨ya, ha⟩
+    · rw [List.mem_singleton.mp hi]; exact ⟨yb, hb⟩
+  have hc : ∀ {a b : CIdx} (u : Bool), cond u a b ∈ [a, b] := fun u ↦ by cases u <;> simp
+  unfold factJ at hJ
+  simp only [h4, show Nat.beq 4 0 = false from rfl, show Nat.beq 4 1 = false from rfl,
+    show Nat.beq 4 2 = false from rfl, show Nat.beq 4 4 = true from rfl, Bool.cond_false, Bool.true_and,
+    natSeq_eq] at hJ
+  rcases cond_t hJ with ⟨-, hJ⟩ | ⟨-, hJ⟩
+  · split at hJ
+    · rename_i a b hab
+      exact hl (hterm (a, b) (List.mem_of_getElem? (by rw [← nth_eq]; exact hab))) _ (hc _) hJ
+    · cases hJ
+  · split at hJ
+    · rename_i r0 hr0
+      split at hJ
+      · rename_i a b hu
+        exact hl (unU_ok hP hu (hres r0 (List.mem_of_getElem? (by rw [← nth_eq]; exact hr0)))) _ (hc _) hJ
+      · cases hJ
+    · cases hJ
+
 /-- **A fact holds where it is established**: from the termination facts, the residuals, the `E` rows live at its
-site and the path's conditions there. -/
+site and the path's conditions there, under its guard. -/
 theorem fact_ok {g : G} (W : Wk g S.ss) (h0 : B0 g.T)
     (hterm : ∀ p ∈ g.term, LtF (vw S.σ) (idxC p.1) (idxC p.2)) (hres : ∀ r ∈ g.res, r.Holds S.σ) {r : ℕ}
     {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {x : ℕ} (hf : FactAt W r q so c pp fs x) (hE : GoodE g.T S q)
@@ -169,56 +259,33 @@ theorem fact_ok {g : G} (W : Wk g S.ss) (h0 : B0 g.T)
     rcases hsite with ⟨s, rfl, -, -, -, hin⟩ | ⟨-, -, -, -, -, rfl⟩
     · exact pathOf_ok hin (hrun rfl)
     · intro cd hcd; cases hcd
-  subst hxq h25
+  subst h25
   have h := def_fact (item_k (W.hI x hx) hk (by omega))
   simp only [dFact, natSeq_eq, Bool.and_eq_true] at h
-  obtain ⟨-, h⟩ := h
-  show LtF (vw S.σ) (dec g.T (lane g.T.F (3 * fld x 89 1048576))) (dec g.T (lane g.T.F (3 * fld x 89 1048576 + 1)))
-  unfold factJ at hJ
-  rcases cond_t hJ with ⟨hl, hJ⟩ | ⟨hl, hJ⟩
-  · rw [beq_t hl] at h
-    have hs : (sideR g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
-        (lane g.T.F (3 * fld x 89 1048576)) && sideR g.T (fld x 5 1048576) (fld x 149 1048576)
-        (fld x 169 18446744073709551616) (lane g.T.F (3 * fld x 89 1048576 + 1))) = true := h
-    simp only [Bool.and_eq_true] at hs
-    split at hJ
-    · rename_i a b hab
-      simp only [sidesOk, natSeq_eq, Bool.and_eq_true] at hJ
-      exact (ltF_congr (side_idx h0 hE hs.1 hJ.1) (side_idx h0 hE hs.2 hJ.2)).mp
-        (hterm (a, b) (List.mem_of_getElem? (by rw [← nth_eq]; exact hab)))
-    · cases hJ
-  rcases cond_t hJ with ⟨hl', hJ⟩ | ⟨hl', hJ⟩
-  · rw [beq_t hl'] at h
-    have hs : (sideR g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
-        (lane g.T.F (3 * fld x 89 1048576)) && sideR g.T (fld x 5 1048576) (fld x 149 1048576)
-        (fld x 169 18446744073709551616) (lane g.T.F (3 * fld x 89 1048576 + 1))) = true := h
-    simp only [Bool.and_eq_true] at hs
-    split at hJ
-    · rename_i r0 hr0
-      split at hJ
-      · rename_i a b hu
-        simp only [sidesOk, natSeq_eq, Bool.and_eq_true] at hJ
-        have := unU_ok hpath hu (hres r0 (List.mem_of_getElem? (by rw [← nth_eq]; exact hr0)))
-        exact (ltF_congr (side_idx h0 hE hs.1 hJ.1) (side_idx h0 hE hs.2 hJ.2)).mp this
-      · cases hJ
-    · cases hJ
-  · simp only [Bool.and_eq_true] at hJ
-    rw [beq_t hJ.1] at h
-    have hp : pathFact g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
-        (fld x 169 18446744073709551616) (fld x 301 16) (lane g.T.F (3 * fld x 89 1048576))
-        (lane g.T.F (3 * fld x 89 1048576 + 1)) = true := h
-    obtain ⟨hisE, hmem⟩ := pathFact_mem h0 hp
-    obtain ⟨cd, hcd, hcb⟩ := List.any_eq_true.mp hJ.2
-    obtain rfl := CCond.beq_eq hcb
-    obtain ⟨h1, h2, h3⟩ := isE_spec hisE
-    have hm : (dec g.T (lane g.T.E (3 * fld x 129 1048576 + 1))).valW (vw S.σ) =
-        ofK (addressOfIndex (fld x 169 18446744073709551616)) := by
-      have := HFact.env_valW (hE _ h1 h3)
-      rw [h2] at this
-      exact this.symm.trans (hpath _ hcd)
-    rcases List.mem_append.mp hmem with hp | hp
-    · have := expFacts_ok hm _ hp; exact this
-    · have := baseFacts_ok hm _ hp; exact this
+  obtain ⟨⟨-, ht⟩, h⟩ := h
+  have hP : Gd S (fld x 305 18446744073709551616) → ∀ cd ∈ factPath x fs, cd.Holds S.σ := by
+    intro hg
+    unfold factPath
+    cases hY : Nat.beq (fld x 305 18446744073709551616) 0
+    · intro cd hcd
+      rcases List.mem_cons.mp hcd with rfl | hcd
+      · exact hg _ (by have := beq_f hY; omega)
+      · exact hpath cd hcd
+    · exact hpath
+  unfold factOf
+  by_cases h4 : fld x 297 16 = 4
+  · rw [beq_t ht, h4, show Nat.beq 4 4 = true from rfl, Bool.cond_true,
+      show (1 + 2 * fld x 305 18446744073709551616) / 2 = fld x 305 18446744073709551616 by omega,
+      show (1 + 2 * fld x 305 18446744073709551616) % 2 = 1 by omega]
+    rw [h4] at h
+    simp only [show Nat.beq 4 4 = true from rfl, show Nat.beq 4 2 = false from rfl, Bool.cond_false, Bool.true_or,
+      Bool.and_true] at h
+    exact guardF_intro fun hg ↦ ex_ok h0 hterm hres (hP hg) hE hxq hJ h4 h
+  · rw [beq_t ht, beq_ne h4, Bool.cond_false,
+      show (0 + 2 * fld x 305 18446744073709551616) / 2 = fld x 305 18446744073709551616 by omega,
+      show (0 + 2 * fld x 305 18446744073709551616) % 2 = 0 by omega]
+    simp only [↓reduceIte]
+    exact guardF_intro fun hg ↦ lt_ok h0 hterm hres (hP hg) hE hxq hJ h4 h
 
 end
 

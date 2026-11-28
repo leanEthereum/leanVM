@@ -78,6 +78,24 @@ theorem HFact.w_of_runFact {R : PRun} (hR : (HFact.run R).Holds rd W σ) (hlb : 
   rw [rep_const hk, Option.some.injEq] at ha
   exact HFact.w_of_runIdx hR (rep_nil' hlb (by omega)) hb h1 (by omega) (by rw [hc, valW_shift])
 
+/-- **A cell of a run extended by the points before it** (`HLoc` kind `prep`): `c = Q·g^(S·j)`, the run's base
+`Q·g^S`, its lower bound the constant `lo ≤ 1`, `j` at most the upper bound's exponent: for `j ≤ lo` one of the
+points `Q·g^(S·i)`, `i ≤ lo`, else a cell of the run. -/
+theorem HFact.w_of_prep {R : PRun} (hR : (HFact.run R).Holds rd W σ) {Q c : CCell} {lo j yh : ℕ}
+    (hlo : R.lo = ⟨[], lo⟩) (hl1 : lo ≤ 1) (hh : rep (R.hi.valW (vw σ)) = some yh) (hj : j ≤ yh)
+    (hb : R.base.valW (vw σ) = Q.valW (vw σ) * ofK (addressOfIndex R.stride))
+    (hc : c.valW (vw σ) = Q.valW (vw σ) * ofK (addressOfIndex (R.stride * j)))
+    (hq : ∀ i ≤ lo, W ((Q.shift (R.stride * i)).addr σ)) : (HFact.w c).Holds rd W σ := by
+  show W (c.addr σ)
+  by_cases hjl : j ≤ lo
+  · have := hq j hjl
+    rwa [addr_eq, CCell.addrW, valW_shift, ← hc, ← CCell.addrW, ← addr_eq] at this
+  · obtain ⟨k, rfl⟩ : ∃ k, j = k + 1 := ⟨j - 1, by omega⟩
+    refine HFact.w_of_runIdx (j := k) hR (by rw [hlo]; exact rep_const (by norm_num [capE]; omega)) hh (by omega)
+      (by omega) ?_
+    rw [hc, hb, mul_assoc, ← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add, Nat.mul_succ,
+      Nat.add_comm (R.stride * k)]
+
 /-- **A cell of a run at any index `J`** (`HLoc` kind `idx`, `ptIdx`): `c = base · J^S` as words, `J` below the upper
 bound by a fact, past the lower one (`g^0`, `J` itself, or a fact `(lo, J·g)`). -/
 theorem HFact.w_of_idx {R : PRun} (hR : (HFact.run R).Holds rd W σ) {c J : CCell}
@@ -220,7 +238,8 @@ theorem HFact.env_mul {d a b : ℕ} {ma mb m : CCell} (h : σ (V.n d) = σ (V.n 
   HFact.env_of_valW (by rw [hm, valW_mul, ← (HFact.env_valW ha), ← (HFact.env_valW hb)]; exact h)
 
 /-- An environment row by another monomial of the same word. -/
-theorem HFact.env_congr {k : ℕ} {m m' : CCell} (h : (HFact.env k m).Holds rd W σ) (he : m.valW (vw σ) = m'.valW (vw σ)) :
+theorem HFact.env_congr {k : ℕ} {m m' : CCell} (h : (HFact.env k m).Holds rd W σ)
+    (he : m.valW (vw σ) = m'.valW (vw σ)) :
     (HFact.env k m').Holds rd W σ :=
   HFact.env_of_valW ((HFact.env_valW h).trans he)
 

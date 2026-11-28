@@ -85,6 +85,10 @@ theorem def_pf (h : defItem T x 12 p r1 c = true) :
     dPf T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
+theorem def_prep (h : defItem T x 31 p r1 c = true) :
+    dPrep T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
+  simp only [defItem, natSeq_eq] at h; exact h
+
 theorem def_pfd (h : defItem T x 28 p r1 c = true) :
     dPfd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
@@ -116,7 +120,8 @@ structure Wk (g : G) (ss : List Stmt) where
   hfr0 : (F 0).fr = []
   hI0 : (F 0).I = I0
   hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))
-  hx : stepWith g (sizeL ss) (root (sizeL ss)) noItem Cur.e (fun _ _ => true) (fun _ => []) (F (sizeL ss)) = some wX
+  hx : stepWith g (sizeL ss) 0 (root (sizeL ss)) noItem Cur.e (fun _ _ => true) (fun _ => []) (F (sizeL ss)) =
+    some wX
   hI : ∀ x ∈ I0, item g.T x = true
   hc : ∀ i ≤ 6, ctr i (cs wX) = cnt g.T i
   hE : ∀ i ≤ 6, ∀ r < ctr i (cs (F 0)), scOf g.T i r = FULL
@@ -129,14 +134,14 @@ def DefAt (W : Wk g ss) (i r q : ℕ) (s : Stmt) (c : Ctx) : Prop :=
   AtB ss q s c ∧ ∃ fs cn1 cu1 ex1 x cn2 cu2 ex2 L1 L2 cnE cuE, InOk ss q fs ∧ x ∈ W.I0 ∧
     (∀ y ∈ L1, y ∈ W.I0 ∧ fld y 5 1048576 = q) ∧ (∀ y ∈ L2, y ∈ W.I0 ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧
     Path g q (some s) c (popF c.t (W.F q).fr).1 fs (cs (W.F q)) (curOf g s) .none L1 cn1 cu1 ex1 ∧
-    one g q (siOf g q c (some s)) c (popF c.t (W.F q).fr).1 fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
-    ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (W.F q).fr).1 fs L2 cn2 cu2 ex2 cnE cuE ∧ x % 32 ≠ 11 ∧
-    x % 32 ≠ 13 ∧ x % 32 ≠ 16
+    one g q (guardAt (some s)) (siOf g q c (some s)) c (popF c.t (W.F q).fr).1 fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧
+    ctr i cn1 = r ∧ ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (W.F q).fr).1 fs L2 cn2 cu2 ex2 cnE cuE ∧
+    x % 32 ≠ 11 ∧ x % 32 ≠ 13 ∧ x % 32 ≠ 16
 
 /-- **Fact row `r` at the site `q`**: its item (kind 11) and justification. -/
 def FactAt (W : Wk g ss) (r q : ℕ) (so : Option Stmt) (c : Ctx) (pp fs : List Fr) (x : ℕ) : Prop :=
   Site ss W.F q so c pp fs ∧ x ∈ W.I0 ∧ x % 32 = 11 ∧ fld x 5 1048576 = q ∧ fld x 89 1048576 = r ∧
-    factJ g (pathOf fs) x = true
+    factJ g (factPath x fs) x = true
 
 /-- **The origin of row `r` of table `i`, with its key.** -/
 inductive Org (W : Wk g ss) : ℕ → ℕ → ℕ → Prop
@@ -325,6 +330,8 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
   | witR => omega
   | pts => omega
   | ptsR => omega
+  | ptsP => omega
+  | ptsQ => omega
   | mem => omega
   | cells => omega
   | facEnd => omega
@@ -361,8 +368,8 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
     refine ⟨_, .fact ⟨hsite, hx, hk, hxq, rfl, hJ⟩ ?_⟩
     have h := def_fact (item_k hIx hk (by omega))
     simp only [dFact, natSeq_eq, Bool.and_eq_true] at h
-    show lane g.T.F (3 * fld x 89 1048576 + 2) = _
-    rw [beq_t h.1.2, hX]
+    show lane g.T.F (4 * fld x 89 1048576 + 2) = _
+    rw [beq_t h.1.1.2, hX]
   | base hk h25 =>
     obtain rfl := bump_idx (bump_e cn1) hi (by rw [e1, e2])
     obtain rfl : fld x 89 1048576 = r := h25.trans e1

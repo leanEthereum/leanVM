@@ -66,10 +66,10 @@ theorem pk3V_eq {d a b : V} {c : ℕ} (h : pk3V d a b c = true) :
     exact ⟨by congr 1; omega, by congr 1; omega, by congr 1; omega⟩
   · cases h
 
-/-- What may be expected at an atom: nothing, a witness, a join's sources. -/
+/-- What may be expected at an atom: nothing, witnesses, a join's sources. -/
 def ExA : Ex → Prop
-  | .rdef .. | .qdef .. | .witR .. | .witQ .. | .fac .. => False
-  | .cells _ nx | .mem _ _ nx => ExA nx
+  | .rdef .. | .qdef .. | .witR .. | .witQ .. | .fac .. | .ptsP .. => False
+  | .cells _ nx | .mem _ _ nx | .pts _ _ _ nx => ExA nx
   | _ => True
 
 theorem exA_cellsEx {l : List CCell} {nx : Ex} (h : ExA nx) : ExA (cellsEx l nx) := by
@@ -77,20 +77,14 @@ theorem exA_cellsEx {l : List CCell} {nx : Ex} (h : ExA nx) : ExA (cellsEx l nx)
 
 theorem exA_witAt {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g fs x cw nx = some e) (hn : ExA nx) :
     ExA e := by
-  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, rfl⟩
-  exacts [hn, exA_cellsEx hn, hn]
+  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩
+  exacts [hn, exA_cellsEx hn, hn, hn]
 
-theorem exA_ptsNext {c S n : ℕ} {nx : Ex} (h : ptsNext c S n = some nx) : ExA nx := by
+theorem exA_ptsNext {c S n : ℕ} {nx e : Ex} (h : ptsNext c S n nx = some e) (hn : ExA nx) : ExA e := by
   unfold ptsNext at h
   rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
-  · cases h; trivial
-  · obtain ⟨-, h⟩ := cond_some h; cases h; trivial
-
-theorem exA_ptsEx {c S lo hi : ℕ} {e : Ex} (h : ptsEx c S lo hi = some e) : ExA e := by
-  unfold ptsEx at h
-  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
-  · cases h; trivial
-  · rw [Exec.natSeq_eq] at h; obtain ⟨-, h⟩ := cond_some h; cases h; trivial
+  · cases h; exact hn
+  · obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
 
 theorem exA_srcEx (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : ExA (srcEx r lv l) := by
   unfold srcEx; split <;> trivial
@@ -103,8 +97,10 @@ theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 
   | @tail L cn cu ex x cn' cu' ex' _ ho ih =>
     cases one_view ho with
     | wit he => exact exA_witAt he trivial
-    | pts hn he => exact exA_witAt he (exA_ptsNext hn)
-    | ptsR _ _ _ _ _ he => exact exA_ptsEx he
+    | pts hn he => exact exA_witAt he (exA_ptsNext hn ih)
+    | ptsR => exact ih.elim
+    | ptsP => exact ih.elim
+    | ptsQ => exact ih.elim
     | mem => exact ih
     | cells => exact exA_cellsEx ih
     | witR => exact ih.elim
@@ -151,6 +147,8 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM 
   | witQ => omega
   | pts => omega
   | ptsR => omega
+  | ptsP => omega
+  | ptsQ => omega
   | mem => omega
   | cells => omega
   | facEnd => omega

@@ -262,8 +262,8 @@ the frames after it (`step_eq`). -/
 def stmtItem (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
   match s with
   | .atom a => atomItems g q c a cn cu x k
-  | .call f args rets => callItem q c args rets (g.sigOf f).retM cn cu x k
-  | .callIf cv _ args => callIfItem cv args cn cu x k
+  | .call f args rets => callItem q c args rets (g.sigOf f).retM (gargsOf g.ga f args) cn cu x k
+  | .callIf cv f args => callIfItem cv args (gargsOf g.ga f args) cn cu x k
   | .ret vs => match g.lp with
     | some (ip, ei) => loopRetItem g.m ip ei cn cu x k
     | none => retItem g.m vs cn cu x k
@@ -273,6 +273,11 @@ def stmtItem (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k : 
 def siOf (g : G) (q : ℕ) (c : Ctx) : Option Stmt → SI
   | some s => stmtItem g q s c
   | none => noItem
+
+/-- **A site's guard**: a conditional call's (`guardOf`), else `0`. -/
+def guardAt : Option Stmt → ℕ
+  | some (.callIf cv _ _) => guardOf cv
+  | _ => 0
 
 /-- **A statement's lists**: a call's (its callee's preconditions needed, its guarantees offered), a conditional
 call's (its callee's preconditions, its guarantee runs), a return's (the own guarantees needed). -/
@@ -291,8 +296,8 @@ def curOf (g : G) (s : Stmt) : Cur :=
 def fin (g : G) (s : Stmt) : ℕ → Cur → Bool :=
   match s with
   | .atom a => fun k _ => atomFin a k
-  | .call f args _ => fun _ cu => cu.done && callFin (g.sigOf f) && (gargsOf g.ga f args).isEmpty
-  | .callIf _ f args => fun _ cu => cu.done && callFin (g.sigOf f) && (gargsOf g.ga f args).isEmpty
+  | .call f args _ => fun _ cu => cu.done && callFin (g.sigOf f) (gargsOf g.ga f args)
+  | .callIf _ f args => fun _ cu => cu.done && callFin (g.sigOf f) (gargsOf g.ga f args)
   | .ret _ => match g.lp with
     | some _ => fun _ cu => cu.done && retFin g.own
     | none => fun _ cu => cu.done && cu.mb.isEmpty && retFin g.own
@@ -307,7 +312,7 @@ def push (q : ℕ) (s : Stmt) (c : Ctx) : List Fr → List Fr :=
 
 /-- **The walk's step at a statement** other than a dispatch. -/
 theorem step_eq (g : G) (st : WS) (q : ℕ) {s : Stmt} (c : Ctx) (hs : ∀ x fs args rets, s ≠ .dispatch x fs args rets) :
-    step g st q s c = stepWith g q c (stmtItem g q s c) (curOf g s) (fin g s) (push q s c) st := by
+    step g st q s c = stepWith g q (guardAt (some s)) c (stmtItem g q s c) (curOf g s) (fin g s) (push q s c) st := by
   cases s with
   | dispatch => exact absurd rfl (hs _ _ _ _)
   | ret vs => unfold step stmtItem curOf fin; cases g.lp <;> rfl
@@ -523,7 +528,8 @@ inductive Steps (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) 
     List ℕ → Cn → Cur → Ex → Cn → Cur → Prop
   | nil (cn : Cn) (cu : Cur) : Steps g q s c pp fs [] cn cu .none cn cu
   | cons {x : ℕ} {L : List ℕ} {cn cn1 cn' : Cn} {cu cu1 cu' : Cur} {ex ex1 : Ex} :
-      one g q (siOf g q c s) c pp fs cn cu ex x = some (cn1, cu1, ex1) → Steps g q s c pp fs L cn1 cu1 ex1 cn' cu' →
+      one g q (guardAt s) (siOf g q c s) c pp fs cn cu ex x = some (cn1, cu1, ex1) →
+        Steps g q s c pp fs L cn1 cu1 ex1 cn' cu' →
       Steps g q s c pp fs (x :: L) cn cu ex cn' cu'
 
 /-- The counters a position's items start from. -/
@@ -541,7 +547,7 @@ theorem posEnd_spec {fr : List Fr} {fn : ℕ → Cur → Bool} {I : List ℕ} {c
 if any, of another position; then the obligations `fn` met and the state after. -/
 theorem runGo_spec {g : G} {q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs fr : List Fr} {fn : ℕ → Cur → Bool}
     {w : WS} : ∀ {I : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex},
-      runGo g q (siOf g q c so) c pp fs fr fn I cn cu ex = some w →
+      runGo g q (guardAt so) (siOf g q c so) c pp fs fr fn I cn cu ex = some w →
       ∃ L cn' cu', I = L ++ w.I ∧ (∀ x ∈ L, fld x 5 1048576 = q) ∧ (∀ x ∈ w.I.head?, fld x 5 1048576 ≠ q) ∧
         Steps g q so c pp fs L cn cu ex cn' cu' ∧ fn cn'.k cu' = true ∧
         w = ⟨w.I, fr, cn'.nW, cn'.nR, cn'.nF, cn'.nE, cn'.nA, cn'.nPF, cn'.nQ⟩
@@ -549,8 +555,8 @@ theorem runGo_spec {g : G} {q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs fr : Li
     obtain ⟨rfl, hf, rfl⟩ := posEnd_spec h
     exact ⟨[], cn, cu, rfl, fun _ h ↦ (by cases h), fun _ h ↦ (by cases h), .nil cn cu, hf, rfl⟩
   | x :: xs, cn, cu, ex, h => by
-    change cond (Nat.beq (fld x 5 1048576) q) (match one g q (siOf g q c so) c pp fs cn cu ex x with
-      | some (cn', cu', ex') => runGo g q (siOf g q c so) c pp fs fr fn xs cn' cu' ex'
+    change cond (Nat.beq (fld x 5 1048576) q) (match one g q (guardAt so) (siOf g q c so) c pp fs cn cu ex x with
+      | some (cn', cu', ex') => runGo g q (guardAt so) (siOf g q c so) c pp fs fr fn xs cn' cu' ex'
       | none => none) (posEnd fr fn (x :: xs) cn cu ex) = some w at h
     cases hq : Nat.beq (fld x 5 1048576) q
     · rw [hq, Bool.cond_false] at h
@@ -560,7 +566,7 @@ theorem runGo_spec {g : G} {q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs fr : Li
       subst hy
       intro e; rw [e, Nat.beq_refl] at hq; cases hq
     · rw [hq, Bool.cond_true] at h
-      cases ho : one g q (siOf g q c so) c pp fs cn cu ex x with
+      cases ho : one g q (guardAt so) (siOf g q c so) c pp fs cn cu ex x with
       | none => rw [ho] at h; cases h
       | some r =>
         obtain ⟨cn1, cu1, ex1⟩ := r
@@ -574,7 +580,7 @@ theorem runGo_spec {g : G} {q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs fr : Li
 /-- **A step's parts**: the frames popped and advanced, the items of `q` (a prefix of the stream), the obligations,
 the state after. -/
 theorem stepWith_spec {g : G} {q : ℕ} {so : Option Stmt} {c : Ctx} {cu : Cur} {fn : ℕ → Cur → Bool}
-    {ps : List Fr → List Fr} {st st' : WS} (h : stepWith g q c (siOf g q c so) cu fn ps st = some st') :
+    {ps : List Fr → List Fr} {st st' : WS} (h : stepWith g q (guardAt so) c (siOf g q c so) cu fn ps st = some st') :
     ∃ fs1 L cn cu', advance c (popF c.t st.fr).2 = some fs1 ∧ st.I = L ++ st'.I ∧ (∀ x ∈ L, fld x 5 1048576 = q) ∧
       (∀ x ∈ st'.I.head?, fld x 5 1048576 ≠ q) ∧ Steps g q so c (popF c.t st.fr).1 fs1 L (cs st) cu .none cn cu' ∧
       fn cn.k cu' = true ∧ st' = ⟨st'.I, ps fs1, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA, cn.nPF, cn.nQ⟩ := by

@@ -119,6 +119,17 @@ theorem sigCellX_cases {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv v off
   · obtain ⟨hs, h⟩ := cond_some h
     exact .inr ⟨beq_f h2, hs, h.symm⟩
 
+/-- A signature cell's item names a cell (`lv` 0, 1) or a product (`lv = 2`). -/
+theorem sigCellX_lv {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv v off c : ℕ} {nx e : Ex}
+    (h : sigCellX sl cc lv v off c nx = some e) : lv < 4 := by
+  rcases sigCellX_cases h with ⟨rfl, -⟩ | ⟨-, h, -⟩
+  · omega
+  · unfold sigCell at h
+    split at h
+    · simp only [Bool.and_eq_true] at h; have := beq_t h.1; omega
+    · simp only [Bool.and_eq_true] at h; have := beq_t h.1; omega
+    · cases h
+
 /-- **A signature cell at a site** (`sigCellX`): the cell its item checks (`CellChk`) is the signature cell at the
 slots' words, a product's from its factors (`hfac`). -/
 theorem sigCellX_valW (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E} (hsl : SlotOk S.σ sl w)
@@ -176,6 +187,28 @@ theorem slotOk_arg (σ : Val) (args : List V) (X : List E) : SlotOk σ (argSlot 
   intro b v o h
   obtain ⟨rfl, ha⟩ := argSlot_spec h
   rw [slotW_append (by rw [List.getElem?_map, ha]; rfl), gpow_zero, mul_one]; rfl
+
+/-- **A call's arguments and ghosts as slots**: a ghost named by a monomial of one value to the first power, shifted
+(`gSlot`), its word the monomial's. -/
+theorem slotOk_garg (σ : Val) (args : List V) (ga : List CCell) :
+    SlotOk σ (gSlot args ga) (slotW (args.map σ ++ ga.map fun c ↦ c.valW (vw σ))) := by
+  intro b v o h
+  unfold gSlot at h
+  split at h
+  · rename_i a ha
+    exact slotOk_arg σ args _ b v o (by unfold argSlot; rw [ha]; exact h)
+  · rename_i ha
+    rw [nth_eq] at ha
+    have hb : args.length ≤ b := List.getElem?_eq_none_iff.mp ha
+    split at h
+    · rename_i v' o' hg
+      obtain ⟨-, h⟩ := cond_some h
+      cases h
+      rw [nth_eq] at hg
+      rw [slotW_of (by
+        rw [List.getElem?_append_right (by simpa using hb), List.length_map, List.getElem?_map, hg]; rfl)]
+      simp only [CCell.valW, prodW, pow_one, mul_one]
+    · cases h
 
 /-- **A call's arguments and returned words as slots**, each returned word its callee's monomial where it lists
 one (`RetMOk`). -/
