@@ -180,6 +180,43 @@ theorem fireH_cur {cx : MCx} {st st' : MSt} {hs : List LHint} (h : fireH cx st h
     exact ⟨fire_cur h1, by simpa using hq⟩
   · cases h
 
+/-- The path through a branch: the way `σ` takes is entered after the condition, and from its end
+the path goes on after the branch. -/
+theorem PathK.branch {en : List Ev} {as : List Atom} {cv : V} {z n rest : List Stmt} {K : List Ev}
+    (h : X.PathK en (as.map Stmt.atom ++ .ite cv z n :: rest) K) :
+    en ++ as.map .atom ++ [.inK cv] <+: X.es ∧ ∃ Kb, X.PathK (en ++ as.map .atom ++ [.inK cv])
+      (if X.σ cv = 0 then z else n) Kb ∧ ∀ Ez, walk X.σ (if X.σ cv = 0 then z else n) = .fall Ez →
+        ∀ enZ, enZ ++ Kb = X.es → X.PathK enZ rest K := by
+  have h' := h.atoms
+  unfold PathK at h'
+  have hwb : (if X.σ cv = 0 then walk X.σ z else walk X.σ n) = walk X.σ (if X.σ cv = 0 then z else n) := by
+    split <;> rfl
+  rw [walk_cons, walk1, hwb] at h'
+  cases hw : walk X.σ (if X.σ cv = 0 then z else n) with
+  | stuck => rw [hw] at h'; exact h'.elim
+  | ret Ez vs =>
+      rw [hw] at h'
+      simp only [Out.pre, Out.seq] at h'
+      refine ⟨⟨Ez, by rw [← h'.1]; simp⟩, [], ?_, fun _ he => by cases he⟩
+      unfold PathK; rw [hw]; simpa using h'
+  | fall Ez =>
+      rw [hw] at h'
+      simp only [Out.pre, Out.seq] at h'
+      cases hr : walk X.σ rest with
+      | stuck => rw [hr] at h'; exact h'.elim
+      | fall Er =>
+          rw [hr] at h'
+          simp only at h'
+          refine ⟨⟨Ez ++ Er ++ K, by rw [← h']; simp⟩, Er ++ K, ?_, fun _ _ enZ he => ?_⟩
+          · unfold PathK; rw [hw, ← h']; simp
+          · unfold PathK; rw [hr, ← he]; simp
+      | ret Er vs =>
+          rw [hr] at h'
+          simp only at h'
+          refine ⟨⟨Ez ++ Er, by rw [← h'.1]; simp⟩, Er, ?_, fun _ _ enZ he => ?_⟩
+          · unfold PathK; rw [hw, ← h'.1]; simp
+          · unfold PathK; rw [hr]; exact ⟨he, h'.2⟩
+
 end IW
 
 end
