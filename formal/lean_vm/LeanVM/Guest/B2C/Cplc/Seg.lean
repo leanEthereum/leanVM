@@ -214,7 +214,7 @@ def segAt (si acc ci lb : ℕ) (ev : List (ℕ × ℕ)) (_ : ℕ) (st : SgSt) : 
 `64`), from the state `(si, acc, ev, ci, lb)` at `a`, to `out`. -/
 noncomputable def segRange (D : CD) (P : PowTree) (fs : ℕ) (f : CompiledFunction) (a n si acc ci lb : ℕ)
     (ev : List (ℕ × ℕ)) (out : ℕ → SgSt → Bool) : Bool :=
-  segRun D P fs out ((f.chunks.flatten.drop a).take n) a 0 0 (D.T.pcs.drop (Nat.div a 64))
+  segRun D P fs out (codeRange f a n) a 0 0 (D.T.pcs.drop (Nat.div a 64))
     ⟨si, segR D si, acc, ev, ci, lb⟩
 
 end

@@ -651,19 +651,21 @@ theorem segOk_sound {f : CompiledFunction} (h : segOk D P fs f = true) : SegFact
 
 /-- A range's run, from a state at a multiple of `64` that holds. -/
 theorem segRange_run {f : CompiledFunction} {a n si acc ci lb : ℕ} {ev : List (ℕ × ℕ)} {out : ℕ → SgSt → Bool}
-    (ha : a % 64 = 0) (hI : Inv D P fs f.chunks.flatten a ⟨si, segR D si, acc, ev, ci, lb⟩)
+    (hf : f.WellChunked) (ha : a % 64 = 0) (hI : Inv D P fs f.chunks.flatten a ⟨si, segR D si, acc, ev, ci, lb⟩)
     (h : segRange D P fs f a n si acc ci lb ev out = true) :
     ∃ st', Inv D P fs f.chunks.flatten (a + ((f.chunks.flatten.drop a).take n).length) st' ∧
-      out (a + ((f.chunks.flatten.drop a).take n).length) st' = true :=
-  segRun_sound _ a 0 0 _ _ h (.inl ⟨ha, rfl, rfl⟩) (List.take_prefix _ _) hI
+      out (a + ((f.chunks.flatten.drop a).take n).length) st' = true := by
+  unfold segRange at h
+  rw [codeRange_eq hf] at h
+  exact segRun_sound _ a 0 0 _ _ h (.inl ⟨ha, rfl, rfl⟩) (List.take_prefix _ _) hI
 
 /-- **A range's check, not the last**: the next range's starting state holds. -/
 theorem segRange_step {f : CompiledFunction} {a n si acc ci lb si' acc' ci' lb' : ℕ} {ev ev' : List (ℕ × ℕ)}
-    (ha : a % 64 = 0) (hn : a + n ≤ f.chunks.flatten.length)
+    (hf : f.WellChunked) (ha : a % 64 = 0) (hn : a + n ≤ f.chunks.flatten.length)
     (hI : Inv D P fs f.chunks.flatten a ⟨si, segR D si, acc, ev, ci, lb⟩)
     (h : segRange D P fs f a n si acc ci lb ev (segAt si' acc' ci' lb' ev') = true) :
     Inv D P fs f.chunks.flatten (a + n) ⟨si', segR D si', acc', ev', ci', lb'⟩ := by
-  obtain ⟨st', h1, h2⟩ := segRange_run ha hI h
+  obtain ⟨st', h1, h2⟩ := segRange_run hf ha hI h
   have hl : ((f.chunks.flatten.drop a).take n).length = n := by
     rw [List.length_take, List.length_drop]; omega
   rw [hl] at h1 h2
@@ -680,10 +682,11 @@ theorem segRange_step {f : CompiledFunction} {a n si acc ci lb si' acc' ci' lb' 
   exact h1
 
 /-- **The last range's check gives the segments' facts.** -/
-theorem segRange_last {f : CompiledFunction} {a n si acc ci lb : ℕ} {ev : List (ℕ × ℕ)} (ha : a % 64 = 0)
+theorem segRange_last {f : CompiledFunction} {a n si acc ci lb : ℕ} {ev : List (ℕ × ℕ)} (hf : f.WellChunked)
+    (ha : a % 64 = 0)
     (hI : Inv D P fs f.chunks.flatten a ⟨si, segR D si, acc, ev, ci, lb⟩)
     (h : segRange D P fs f a n si acc ci lb ev (segEnd D) = true) : SegFacts D P fs f.chunks.flatten := by
-  obtain ⟨st', h1, h2⟩ := segRange_run ha hI h
+  obtain ⟨st', h1, h2⟩ := segRange_run hf ha hI h
   exact segFacts_of_end h1 h2
 
 /-- Consecutive ranges `(a, n, si, acc, ci, lb, ev)` (`segRange`'s), each at a multiple of `64`,
@@ -699,15 +702,15 @@ def RangesOk (D : CD) (P : PowTree) (fs : ℕ) (f : CompiledFunction) :
 
 /-- **Consecutive ranges' checks give the segments' facts**, from a starting state that holds
 (`inv_init` for the first range at `0`, from the walk's start). -/
-theorem segFacts_of_ranges {f : CompiledFunction} :
+theorem segFacts_of_ranges {f : CompiledFunction} (hf : f.WellChunked) :
     ∀ (cs : List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ))) (c : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ)),
     Inv D P fs f.chunks.flatten c.1 ⟨c.2.2.1, segR D c.2.2.1, c.2.2.2.1, c.2.2.2.2.2.2, c.2.2.2.2.1, c.2.2.2.2.2.1⟩ →
     RangesOk D P fs f (c :: cs) → SegFacts D P fs f.chunks.flatten
-  | [], _, hI, ⟨ha, h⟩ => segRange_last ha hI h
+  | [], _, hI, ⟨ha, h⟩ => segRange_last hf ha hI h
   | c' :: cs, c, hI, ⟨ha, he, hn, h, hr⟩ => by
-    have := segRange_step ha (by omega) hI h
+    have := segRange_step hf ha (by omega) hI h
     rw [← he] at this
-    exact segFacts_of_ranges cs c' this hr
+    exact segFacts_of_ranges hf cs c' this hr
 
 end Stream
 
