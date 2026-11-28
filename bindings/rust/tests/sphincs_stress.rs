@@ -65,6 +65,40 @@ fn unaligned_buffers_match_reference() {
 }
 
 #[test]
+fn aliased_input_buffers_match_reference() {
+    let pk_bytes = KEY.public_key().to_bytes();
+    // Valid signature over `msg == pk`, passed with `pk` and `msg` pointing to the exact same address.
+    let self_sig = KEY.sign(&pk_bytes).to_bytes();
+    assert!(proved_sphincs::verify_bytes(
+        &pk_bytes, &pk_bytes, &self_sig
+    ));
+    assert!(reference_verify(&pk_bytes, &pk_bytes, &self_sig));
+
+    let mut bad_self_sig = self_sig;
+    bad_self_sig[0] ^= 0x80;
+    assert!(!proved_sphincs::verify_bytes(
+        &pk_bytes,
+        &pk_bytes,
+        &bad_self_sig
+    ));
+    assert!(!reference_verify(&pk_bytes, &pk_bytes, &bad_self_sig));
+
+    // `pk` and `msg` aliased directly to sub-slices inside `sig`.
+    for (pk_off, msg_off) in [(0usize, 0usize), (16, 48), (4240, 6552)] {
+        let pk_alias: &[u8; PUBLIC_KEY_LEN] = (&self_sig[pk_off..pk_off + PUBLIC_KEY_LEN])
+            .try_into()
+            .unwrap();
+        let msg_alias: &[u8; MESSAGE_LEN] = (&self_sig[msg_off..msg_off + MESSAGE_LEN])
+            .try_into()
+            .unwrap();
+        assert_eq!(
+            proved_sphincs::verify_bytes(pk_alias, msg_alias, &self_sig),
+            reference_verify(pk_alias, msg_alias, &self_sig)
+        );
+    }
+}
+
+#[test]
 fn single_bit_flips_across_all_regions_rejected() {
     let pk_bytes = KEY.public_key().to_bytes();
     let sig_bytes = VALID_SIG.to_bytes();

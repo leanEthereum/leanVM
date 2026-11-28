@@ -458,3 +458,80 @@ jobs:
           LEANVM_GUEST_DIFF="$RUNNER_TEMP/guest-diff" LEANVM_GUEST_EXEC="$RUNNER_TEMP/guest-exec" \
             scripts/target/release/guest-export --guest-diff
           .lake/build/bin/guest-run --rust "$RUNNER_TEMP/guest-exec" --prove "$RUNNER_TEMP"/guest-diff/node.txt
+
+  native-sphincs-formalization:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Install native ELF and trace tools
+        run: sudo apt-get update && sudo apt-get install -y clang llvm gdb
+      - name: Forbid proof escapes
+        run: python3 -I formal/tools/escape-scan.py formal/native
+      - name: Restore the Lake build
+        id: lake-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            formal/native/.lake
+            !formal/native/.lake/packages/mathlib/.lake
+            formal/Statement/.lake/build
+            formal/fast_fields/.lake/build
+          key: lake-native-sphincs-${{ runner.os }}-${{ hashFiles('formal/native/lean-toolchain', 'formal/native/lake-manifest.json', 'formal/native/lakefile.toml') }}-${{ hashFiles('formal/native/**/*.lean', 'formal/native/rustc/asm/**', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-native-sphincs-${{ runner.os }}-${{ hashFiles('formal/native/lean-toolchain', 'formal/native/lake-manifest.json', 'formal/native/lakefile.toml') }}-
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/native
+          use-github-cache: false
+          build: false
+      - name: Build native leanSPHINCS proofs and empirical runners
+        working-directory: formal/native
+        run: |
+          lake build
+          lake build NativeRustcArm.SphincsVerify.Axioms
+          lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm
+      - name: Check ingestion wrappers and assembly faithfulness
+        working-directory: formal/native
+        run: |
+          ./rustc/ingest/wrappers.sh --check
+          ./rustc/ingest/faithful.sh
+      - name: Check the axiom footprint
+        working-directory: formal/native
+        run: |
+          {
+            echo 'import NativeRustcX64.Sphincs'
+            echo '#print axioms NativeRustcX64.SphincsVerifier.verify_correct'
+            echo '#print axioms NativeRustcX64.SphincsVerifier.verify_confined'
+          } > "$RUNNER_TEMP/axioms_x64.lean"
+          lake env lean "$RUNNER_TEMP/axioms_x64.lean" | tee "$RUNNER_TEMP/axioms_x64.txt"
+          for t in verify_correct verify_confined; do
+            grep -qF "'NativeRustcX64.SphincsVerifier.$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_x64.txt"
+          done
+          {
+            echo 'import NativeRustcArm.Sphincs'
+            echo '#print axioms NativeRustcArm.SphincsVerifier.verify_correct'
+            echo '#print axioms NativeRustcArm.SphincsVerifier.verify_confined'
+          } > "$RUNNER_TEMP/axioms_arm.lean"
+          lake env lean "$RUNNER_TEMP/axioms_arm.lean" | tee "$RUNNER_TEMP/axioms_arm.txt"
+          for t in verify_correct verify_confined; do
+            grep -qF "'NativeRustcArm.SphincsVerifier.$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_arm.txt"
+          done
+      - name: Build native Rust bindings and run empirical validation suite
+        run: |
+          (cd bindings && cargo build --release -p lean-pq-native)
+          formal/native/run/empirical-check.sh --callers native,go
+      - name: Save the Lake build
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            formal/native/.lake
+            !formal/native/.lake/packages/mathlib/.lake
+            formal/Statement/.lake/build
+            formal/fast_fields/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
