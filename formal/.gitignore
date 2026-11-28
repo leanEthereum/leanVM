@@ -34,6 +34,7 @@ __pycache__/
 /lean_vm/LeanVM/Cost/DecoderSize/Rows[0-9]*.lean
 /lean_vm/LeanVM/Guest/Data/
 /lean_vm/LeanVM/Guest/Pack/
+/lean_vm/LeanVM/Guest/Image/Gen/
 /lean_vm/LeanVM/Guest/Checked/
 /lean_vm/LeanVM/Guest/Checked.lean
 /lean_vm/LeanVM/Guest/VsAt.lean
