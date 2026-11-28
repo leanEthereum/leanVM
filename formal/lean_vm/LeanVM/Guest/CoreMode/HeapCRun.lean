@@ -12,7 +12,9 @@ public import LeanVM.Guest.CoreMode.HeapSound
 /-!
 # Words, exponents, runs and monomials
 
-The first part of `heapOkC_sound` (`HeapCSound.lean`): monomials' words over slots (`valW`), exponents (`rep`), a witness of a cell or a run written from a run in scope and the facts (`ptRun_ok`, `runRun_ok`), and a signature at a site as the cells and runs at the slots' words.
+The first part of `heapOkC_sound` (`HeapCSound.lean`): monomials' words over slots (`valW`), exponents (`rep`), a
+witness of a cell or a run written from a run in scope and the facts (`ptRun_ok`, `runRun_ok`), and a signature at a
+site as the cells and runs at the slots' words.
 -/
 
 namespace LeanVM.Guest.CoreMode

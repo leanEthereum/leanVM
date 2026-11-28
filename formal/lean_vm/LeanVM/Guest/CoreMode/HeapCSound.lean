@@ -139,20 +139,27 @@ theorem joinSt_ok {W : K → Prop} {st s : CSt} {bs : List (Bool × CSt × CSt)}
     StOk rd W σ (joinSt bs st s) := by
   have hm : ∀ {α : Type} (g : Bool × CSt × CSt → List (ℕ × α)),
       (false, g b) ∈ bs.map fun b ↦ (b.1, g b) := fun g ↦ List.mem_map.mpr ⟨b, hb, by rw [hb1]⟩
-  have h1 : ScOk W σ (insL (joinE CCell.beq (bs.map fun b ↦ (b.1, rng b.2.2.sc b.2.1.n (b.2.2.n - b.2.1.n)))) st.sc) :=
-    insL_ok (Q := fun c : CCell ↦ W (c.addr σ)) hs.sc (joinE_ok (Q := fun c : CCell ↦ W (c.addr σ)) (fun _ _ h ↦ CCell.beq_eq h)
-      (hm fun b ↦ rng b.2.2.sc b.2.1.n (b.2.2.n - b.2.1.n)) fun p hp ↦ hbs.sc _ _ (rng_mem hp))
+  have h1 : ScOk W σ (insL (joinE CCell.beq (bs.map fun b ↦ (b.1, rng b.2.2.sc b.2.1.n (b.2.2.n - b.2.1.n))))
+      st.sc) :=
+    insL_ok (Q := fun c : CCell ↦ W (c.addr σ)) hs.sc (joinE_ok (Q := fun c : CCell ↦ W (c.addr σ))
+      (fun _ _ h ↦ CCell.beq_eq h) (hm fun b ↦ rng b.2.2.sc b.2.1.n (b.2.2.n - b.2.1.n))
+      fun p hp ↦ hbs.sc _ _ (rng_mem hp))
   have h2 : RsOk W σ (insL (joinE PRun.beq (bs.map fun b ↦ (b.1, rng b.2.2.rs b.2.1.nr (b.2.2.nr - b.2.1.nr))))
       st.rs) :=
-    insL_ok (Q := fun R : PRun ↦ RunF W (vw σ) R.base R.stride R.lo R.hi) hs.rs (joinE_ok (Q := fun R : PRun ↦ RunF W (vw σ) R.base R.stride R.lo R.hi) (fun _ _ h ↦ PRun.beq_eq h)
+    insL_ok (Q := fun R : PRun ↦ RunF W (vw σ) R.base R.stride R.lo R.hi) hs.rs
+      (joinE_ok (Q := fun R : PRun ↦ RunF W (vw σ) R.base R.stride R.lo R.hi) (fun _ _ h ↦ PRun.beq_eq h)
       (hm fun b ↦ rng b.2.2.rs b.2.1.nr (b.2.2.nr - b.2.1.nr)) fun p hp ↦ hbs.rs _ _ (rng_mem hp))
   have h3 : PfOk rd W σ (insL (joinE pfBeq (bs.map fun b ↦ (b.1, rng b.2.2.pf b.2.1.n (b.2.2.n - b.2.1.n)))) st.pf) :=
-    insL_ok (Q := fun p : CCell × List ℕ ↦ ∀ x, PtrSet rd (p.1.addr σ) p.2 x → W x) hs.pf (joinE_ok (Q := fun p : CCell × List ℕ ↦ ∀ x, PtrSet rd (p.1.addr σ) p.2 x → W x) (fun _ _ h ↦ pfBeq_eq h)
+    insL_ok (Q := fun p : CCell × List ℕ ↦ ∀ x, PtrSet rd (p.1.addr σ) p.2 x → W x) hs.pf
+      (joinE_ok (Q := fun p : CCell × List ℕ ↦ ∀ x, PtrSet rd (p.1.addr σ) p.2 x → W x) (fun _ _ h ↦ pfBeq_eq h)
       (hm fun b ↦ rng b.2.2.pf b.2.1.n (b.2.2.n - b.2.1.n)) fun p hp ↦ hbs.pf _ _ (rng_mem hp))
   have h4 : PrOk rd W σ (insL (joinE prBeq (bs.map fun b ↦ (b.1, rng b.2.2.pr b.2.1.nr (b.2.2.nr - b.2.1.nr))))
       st.pr) :=
-    insL_ok (Q := fun p : PRun × List ℕ ↦ ∀ a, RunSet (vw σ) p.1.base p.1.stride p.1.lo p.1.hi a → ∀ x, PtrSet rd a p.2 x → W x)
-      hs.pr (joinE_ok (Q := fun p : PRun × List ℕ ↦ ∀ a, RunSet (vw σ) p.1.base p.1.stride p.1.lo p.1.hi a → ∀ x, PtrSet rd a p.2 x → W x) (fun _ _ h ↦ prBeq_eq h) (hm fun b ↦ rng b.2.2.pr b.2.1.nr (b.2.2.nr - b.2.1.nr))
+    insL_ok (Q := fun p : PRun × List ℕ ↦
+        ∀ a, RunSet (vw σ) p.1.base p.1.stride p.1.lo p.1.hi a → ∀ x, PtrSet rd a p.2 x → W x) hs.pr
+      (joinE_ok (Q := fun p : PRun × List ℕ ↦
+        ∀ a, RunSet (vw σ) p.1.base p.1.stride p.1.lo p.1.hi a → ∀ x, PtrSet rd a p.2 x → W x)
+      (fun _ _ h ↦ prBeq_eq h) (hm fun b ↦ rng b.2.2.pr b.2.1.nr (b.2.2.nr - b.2.1.nr))
       fun p hp ↦ hbs.pr _ _ (rng_mem hp))
   unfold joinSt
   exact ⟨hs.env, h1, h2, hs.ad, hs.sv, hs.src, h3, h4, hs.cd, hs.eqs, hs.dq⟩
