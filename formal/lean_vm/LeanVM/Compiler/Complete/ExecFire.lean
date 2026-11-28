@@ -414,5 +414,184 @@ theorem Ok.core_step (hX : X.Ok) {evs : List Ev} {ch : Core.Hint} {rh : RHint}
 
 end IW
 
+/-! ## The hints at an instruction -/
+
+namespace IW
+
+variable {X : IW}
+
+/-- **What the walk knows while the hints at an instruction fire**, from the track `a` before
+them: `jc` core hints of the queue `qs` and `jb` `HeapBuf` hints fired. -/
+structure FQ (X : IW) (a : Track) (qs : List Core.Hint) (en : List Ev) (nb nxt jc jb : ℕ) (st : MSt)
+    (aj : Track) : Prop where
+  minv : MInv X.M X.fp st aj
+  grows : LeanVM.Compiler.Grows a aj
+  next : aj.next = nxt + ((X.bufs.drop nb).take jb).sum
+  cur : ∀ s, aj.cur s =
+    ((X.pops ++ X.popsOf en ++ (qs.take jc).flatMap (Hint.pops X.rd X.σ)).filter (·.1 == s)).length
+  names : ∀ i < jc, ∀ ch, qs[i]? = some ch → ∀ v ∈ hintUses ch, ∀ c : ℕ,
+    vcell X.pf.locs v = some c → aj.W (X.fp + c)
+  heap : ∀ i < jc, ∀ ch, qs[i]? = some ch → ∀ p off len, Memory.Hint.heapDest ch = some (p, off, len) →
+    ∀ k < len, ∀ b, Memory.cellAt X.σ p (off + k) = addressOfIndex b → b < X.U → aj.W b
+  bufn : ∀ k < jb, ∀ h, (bufHints X.es)[nb + k]? = some h → ∀ v ∈ hintUses h, ∀ c : ℕ,
+    vcell X.pf.locs v = some c → aj.W (X.fp + c)
+
+theorem FQ.mono {a : Track} {qs : List Core.Hint} {en : List Ev} {nb nxt jc jb : ℕ} {st st' : MSt}
+    {aj aj' : Track} (h : X.FQ a qs en nb nxt jc jb st aj) (hg : LeanVM.Compiler.Grows aj aj')
+    (hm : MInv X.M X.fp st' aj') (hn : aj'.next = aj.next) (hc : ∀ s, aj'.cur s = aj.cur s) :
+    X.FQ a qs en nb nxt jc jb st' aj' :=
+  ⟨hm, fun c hc' => hg _ (h.grows c hc'), hn.trans h.next, fun s => (hc s).trans (h.cur s),
+    fun i hi ch hch v hv c hvc => hg _ (h.names i hi ch hch v hv c hvc),
+    fun i hi ch hch p off len hd k hk b hb hbU => hg _ (h.heap i hi ch hch p off len hd k hk b hb hbU),
+    fun k hk hh hb v hv c hvc => hg _ (h.bufn k hk hh hb v hv c hvc)⟩
+
+theorem hintsAt_eq (X : IW) {pos : ℕ} (hpos : pos < X.l.code.size) :
+    hintsAt X.cx pos = X.l.code[pos].hints := by
+  simp [hintsAt, cx, hpos]
+
+/-- The core hint a core placed hint fires with (`firedOk`). -/
+theorem firedOk_at {cx : MCx} {hs1 hs2 : List LHint} {rh : RHint} {fired : List Core.Hint}
+    (hok : firedOk cx (hs1 ++ .resolved rh :: hs2) fired = true)
+    (hc : isCoreHint (.resolved rh) = true) {ch : Core.Hint}
+    (hch : fired[hs1.countP isCoreHint]? = some ch) : hintForB cx.locs ch rh = true := by
+  unfold firedOk at hok
+  rw [List.all_eq_true] at hok
+  have hl : ((hs1 ++ .resolved rh :: hs2).filter isCoreHint)[hs1.countP isCoreHint]? =
+      some (.resolved rh) := by
+    have e : hs1.countP isCoreHint = (hs1.filter isCoreHint).length := List.countP_eq_length_filter
+    rw [List.filter_append, e, List.getElem?_append_right (le_refl _), Nat.sub_self]
+    simp [hc]
+  have hm : (LHint.resolved rh, ch) ∈ ((hs1 ++ .resolved rh :: hs2).filter isCoreHint).zip fired := by
+    rw [List.mem_iff_getElem?]
+    exact ⟨hs1.countP isCoreHint, List.getElem?_zip_eq_some.mpr ⟨hl, hch⟩⟩
+  simpa using hok _ hm
+
+theorem bufHints_mem {es : List Ev} {k : ℕ} {h : Core.Hint} (hk : (bufHints es)[k]? = some h) :
+    Ev.atom (.hint h) ∈ es := by
+  have hm := List.mem_of_getElem? hk
+  unfold bufHints at hm
+  obtain ⟨e, he, hfe⟩ := List.mem_filterMap.mp hm
+  split at hfe
+  · next g =>
+      split at hfe
+      · cases hfe; exact he
+      · cases hfe
+  · cases hfe
+
+theorem bufsOf_cons_buf {lh : LHint} {rh : RHint} (h : bufHint? lh = some rh) (hs : List LHint) :
+    IW.bufsOf (lh :: hs) = rh :: IW.bufsOf hs := by
+  simp [IW.bufsOf, h]
+
+theorem bufsOf_cons_nobuf {lh : LHint} (h : bufHint? lh = none) (hs : List LHint) :
+    IW.bufsOf (lh :: hs) = IW.bufsOf hs := by
+  simp [IW.bufsOf, h]
+
+theorem sum_take_succ' (l : List ℕ) (n : ℕ) (hn : n < l.length) :
+    (l.take (n + 1)).sum = (l.take n).sum + l[n] := by
+  rw [List.take_add_one, List.sum_append, List.getElem?_eq_getElem hn]
+  simp
+
+end IW
+
+/-! ## The fold over the hints -/
+
+namespace IW
+
+variable {X : IW}
+
+section Fold
+
+variable (hX : X.Ok) {a : Track} {qs : List Core.Hint} {en : List Ev} {as : List Atom} {nb nxt pos : ℕ}
+  (hpos : pos < X.l.code.size) (hqs : qs = as.flatMap qOf) (hpfx : en ++ as.map Ev.atom <+: X.es)
+  (hok : firedOk X.cx (hintsAt X.cx pos) qs = true)
+  (hk : (hintsAt X.cx pos).countP isCoreHint = qs.length)
+  (hpair : X.PairsAt pos nb)
+  (hnx : IW.bufsOf (hintsAt X.cx pos) ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum)
+  (hbits : ∀ ptr nbits, bitsFired X.cx qs ptr nbits = true → ∀ b, X.M (X.fp + ptr) = ofK (g ^ b) →
+    b < maxCells → ∀ j < nbits, a.W (b + j))
+include hX hpos hqs hpfx hok hk hpair hnx hbits
+
+set_option linter.unusedSectionVars false in
+/-- One core hint of the fold. -/
+theorem fold_core {hs1 hs2 : List LHint} {rh : RHint} {stj stm : MSt} {aj : Track}
+    (he : hs1 ++ .resolved rh :: hs2 = hintsAt X.cx pos) (hc : isCoreHint (.resolved rh) = true)
+    (e : lhintIn X.cx qs stj (.resolved rh) = some stm)
+    (hq : X.FQ a qs en nb nxt (hs1.countP isCoreHint) (IW.bufsOf hs1).length stj aj) :
+    ∃ am, HintAt X.C X.M X.U X.fp aj (execHint rh) am ∧
+      X.FQ a qs en nb nxt (hs1.countP isCoreHint + 1) (IW.bufsOf hs1).length stm am := by
+  set jc := hs1.countP isCoreHint
+  have hlt : jc < qs.length := by
+    rw [← hk, ← he, List.countP_append, List.countP_cons]; simp only [hc, ↓reduceIte, jc]; omega
+  obtain ⟨pre, ch, post, ha, hpre, hch, hbuf⟩ := split_q as jc (hqs ▸ hlt)
+  rw [← hqs] at hpre hch
+  have hf : hintForB X.pf.locs ch rh = true := firedOk_at (cx := X.cx) (he ▸ hok) hc hch
+  have hp' : (en ++ pre.map Ev.atom) ++ [Ev.atom (.hint ch)] <+: X.es := by
+    refine List.IsPrefix.trans ?_ hpfx
+    rw [ha]; exact ⟨post.map Ev.atom, by simp⟩
+  have hpops : X.popsOf (en ++ pre.map Ev.atom) = X.popsOf en ++ (qs.take jc).flatMap (Hint.pops X.rd X.σ) := by
+    rw [popsOf_atoms, flatMap_pops_qOf, hpre]
+  obtain ⟨am, hat, hm, hg, hnx', hcur, hnames, hheap⟩ := hX.core_step hp' hbuf hf e hq.minv
+    (fun s => by rw [hq.cur s, hpops, List.append_assoc])
+    (fun ptr nbits hfd b hb hbl j hj => hq.grows _ (hbits ptr nbits hfd b hb hbl j hj))
+  refine ⟨am, hat, ⟨hm, fun c h => hg _ (hq.grows c h), hnx'.trans hq.next, ?_, ?_, ?_,
+    fun k hk' h hh v hv c hvc => hg _ (hq.bufn k hk' h hh v hv c hvc)⟩⟩
+  · intro s
+    rw [hcur s, hpops, List.take_add_one, hch]
+    simp [List.flatMap_append, List.append_assoc]
+  · intro i hi ch' hch' v hv c hvc
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
+    · exact hg _ (hq.names i hi ch' hch' v hv c hvc)
+    · rw [hch] at hch'; cases hch'; exact hnames v hv c hvc
+  · intro i hi ch' hch' p off len hd k hk' b hb hbU
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
+    · exact hg _ (hq.heap i hi ch' hch' p off len hd k hk' b hb hbU)
+    · rw [hch] at hch'; cases hch'; exact hheap p off len hd k hk' b hb hbU
+
+set_option linter.unusedSectionVars false in
+/-- One `HeapBuf` hint of the fold: C's reservation at the bump pointer. -/
+theorem fold_buf {hs1 hs2 : List LHint} {rh : RHint} {stj stm : MSt} {aj : Track}
+    (he : hs1 ++ .resolved rh :: hs2 = hintsAt X.cx pos) (hb : bufHint? (.resolved rh) = some rh)
+    (e : lhintIn X.cx qs stj (.resolved rh) = some stm)
+    (hq : X.FQ a qs en nb nxt (hs1.countP isCoreHint) (IW.bufsOf hs1).length stj aj) :
+    ∃ am, HintAt X.C X.M X.U X.fp aj (execHint rh) am ∧
+      X.FQ a qs en nb nxt (hs1.countP isCoreHint) ((IW.bufsOf hs1).length + 1) stm am := by
+  set jb := (IW.bufsOf hs1).length
+  have hbs : IW.bufsOf (hintsAt X.cx pos) = IW.bufsOf hs1 ++ rh :: IW.bufsOf hs2 := by
+    rw [← he]; simp [IW.bufsOf, List.filterMap_append, hb]
+  obtain ⟨ch, hch, hf⟩ := hpair jb rh (by rw [hbs]; simp [jb])
+  have hes := bufHints_mem hch
+  have hlt : nb + jb < X.bufs.length := by
+    rw [← hX.nbufs]; exact (List.getElem?_eq_some_iff.mp hch).1
+  obtain ⟨sz, hsz⟩ : ∃ sz, X.bufs[nb + jb]? = some sz := ⟨_, List.getElem?_eq_getElem hlt⟩
+  have hnext : aj.next = X.I.cur + (X.bufs.take (nb + jb)).sum := by
+    rw [hq.next, hnx (by rw [hbs]; simp), sum_take_add, Nat.add_assoc]
+  have hres := hX.bufRes (nb + jb) ch rh _ sz hch hf
+    (fun v hv c hc => (hX.cell v (hint_uses_reads hX hes hv) c hc).2)
+    (fun d s hds => hX.dyn _ ch sz hch hsz d s hds) (bases_get _ _ _ hlt) hsz
+  rw [← hnext] at hres
+  have hin : HintIn X.M X.fp aj (execHint rh) := by
+    have hrd := LeanVM.Compiler.lhintIn_reads e (hintOf_exec rh) hq.minv
+    cases rh <;> simp_all [bufHint?, execHint, HintReads, HintIn]
+  obtain ⟨am, hat, hn', hc'⟩ := hintAt_of_res (C := X.C) hin hres
+  have hm := LeanVM.Compiler.lhintIn_sound e (hintOf_exec rh) hq.minv hat
+  have hg := hintAt_grows hat
+  refine ⟨am, hat, ⟨hm, fun c h => hg _ (hq.grows c h), ?_, fun s => by rw [hc', hq.cur s],
+    fun i hi ch' hch' v hv c hvc => hg _ (hq.names i hi ch' hch' v hv c hvc),
+    fun i hi ch' hch' p off len hd k hk' b hb' hbU => hg _ (hq.heap i hi ch' hch' p off len hd k hk' b hb' hbU),
+    ?_⟩⟩
+  · have h2 : (X.bufs.drop nb)[jb]'(by simp; omega) = sz := by
+      simp only [List.getElem_drop]
+      exact (List.getElem?_eq_some_iff.mp hsz).2
+    rw [hn', hq.next, sum_take_succ' _ _ (by simp; omega), h2, Nat.add_assoc]
+  · intro k hk' h hh v hv c hvc
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hk' with hk' | rfl
+    · exact hg _ (hq.bufn k hk' h hh v hv c hvc)
+    · rw [hch] at hh; cases hh
+      exact hm.S c (hint_names (cx := X.cx) hf e v hv c hvc)
+
+end Fold
+
+end IW
+
 end
 end LeanVM.Compiler.Complete
