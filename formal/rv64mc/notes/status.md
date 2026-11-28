@@ -109,7 +109,7 @@ Family totals are `class count/instructions`.
 | 4 | `<verifier_rv64::Input>::word` | 12 | A | Table/Runtime `inputWord`; keeping `NEXT`: Table/RuntimeP8P2c `inputWordN` (`InputWordSpecN`) | none |
 | 5 | `<verifier_rv64::Input>::digest` | 92 | A | Table/RuntimeP8P2c `inputDigestS` (the corrected `InputDigestSpecS`, Spec/Runtime/InputStack; `Proof/Runtime/InputDigestP`); the first `InputDigestSpec`'s frame keeps its own stack and its reader may lie in that stack | none |
 | 6 | `<verifier_rv64::Bump as core::alloc::global::GlobalAlloc>::alloc` | 17 | A | Table/Runtime `alloc` | env |
-| 7 | `main` | 287 | C | MainSpec (Final/MainSpec); partial proof: Proof/Walk/Main{Base,Entry,Stream} | - |
+| 7 | `main` | 287 | C | MainSpec (Final/MainSpec); partial proof: Proof/Walk/Main{Base,Entry,Stream}. Obligation (argued, track P2e): at `verify_execution` (step 250) the decoded proof at `sp + 0xb8` has its leaves aligned (`ProofAl`, Spec/Transcript/LeafAligned): each leaf's buffer is `try_allocate_in`'s result at step 182 (alignment `8`, `TryAllocRv64Post`), a fresh block at a multiple of 8 or, for no words, the pointer `8`; or shorter, the copy loop's `sd` stores would trap on a misaligned buffer | - |
 | 223 | `compiler_builtins::mem::memcpy` | 127 | A | Table/RuntimeP8P1 `builtinMemcpy` | none |
 | 224 | `compiler_builtins::mem::memset` | 38 | A | MemsetSpec false (a destination at `NEXT` or in the static data); MemsetSpecO (Spec/Runtime/MemsetOwned): Table/RuntimeP8P1 `builtinMemset` | none |
 | 225 | `compiler_builtins::mem::memmove` | 268 | A | Table/RuntimeP8P1 `builtinMemmove` | none |
@@ -122,12 +122,12 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 42 | `verifier::walk` | 762 | C | Spec/Walk/Execution | - |
+| 42 | `verifier::walk` | 762 | C | Spec/Walk/Execution; Execution.spec does not follow from the aligned callee contracts (track P2e: `ProofBodyAt` asks no leaf alignment, which `Root.specAl` needs); whether it is false is open (an unaligned leaf traps at `ext_row`'s first load before any `Ok`, review W8 P2e R1-1); the aligned route proves Execution.specAl (Spec/Walk/ExecutionAl: `Pre` and `ProofAl` of the proof at `a3`), whose new conjunct `main` discharges (row 7) | - |
 | 47 | `verifier::read_ood` | 50 | C | Spec/Whir/Transcript readOodSpec | - |
-| 66 | `verifier::verify_stacked_opening` | 101 | C | Spec/Whir/StackedOpening spec (false: writes the root); use specR (Spec/Whir/StackedOpeningR) | - |
+| 66 | `verifier::verify_stacked_opening` | 101 | C | Spec/Whir/StackedOpening spec (false: writes the root); specR (Spec/Whir/StackedOpeningR) is false too on an unaligned nonempty leaf (argued, track P2e: it reaches `Transcript::merkle` through `TranscriptAt`); use specAl (Spec/Whir/StackedOpeningAl: `PreR` and `TranscriptAl`) | - |
 | 88 | `verifier::verify_stacked_opening::{closure#1} @verifier` | 83 | C | Spec/Whir/StackedOpening basisSpec | - |
 | 99 | `<verifier::StackWeight>::evaluate` | 83 | A | Table/WhirP8P3c `stackWeightEvaluateW` (windowed, `StackWeight.Pre` with `StackWeightEvaluateT.PreT`, from the functional total `stackWeightEvaluateF`, `Proof/Whir/StackWeightEvaluateW`); Table/Whir `stackWeightEvaluate` (windows-free) takes `RingWeight.spec`, false (argued), so it is vacuous | env; clmul table |
-| 214 | `verifier::verify_execution` | 2 | A | Table/Walk `verifyExecution` | walk (42) |
+| 214 | `verifier::verify_execution` | 2 | A | Table/Walk `verifyExecution` (over walk's Execution.spec, which the aligned route does not prove: re-instantiate over Execution.specAl, row 42) | walk (42) |
 
 ### Verifier.Bus (A 2/55, C 2/1466, D 4/806)
 
@@ -253,7 +253,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 119 | `<verifier::merkle::MerklePath>::root` | 144 | C | Spec/Merkle/Merkle; Root.specS (Spec/Merkle/MerkleStack) is false too, through `hash_leaf`'s allocation, and Root.specA (Spec/Merkle/MerkleAlloc) through `hash_leaf`'s unaligned leaf (argued): use Root.specAl (Spec/Merkle/MerkleAligned) | - |
+| 119 | `<verifier::merkle::MerklePath>::root` | 144 | A | Table/MerkleP8P2e `rootAl` (Root.specAl, Spec/Merkle/MerkleAligned; `Proof/Merkle/RootP`); Root.spec (Spec/Merkle/Merkle) and Root.specS (Spec/Merkle/MerkleStack) are false, through `hash_leaf`'s allocation, and Root.specA (Spec/Merkle/MerkleAlloc) through `hash_leaf`'s unaligned leaf (argued) | keccak tables (`hk`), env (`hnext`, `hend`) |
 | 120 | `verifier::merkle::hash_leaf` | 53 | A | Table/MerkleP8P2d `hashLeafAl` (the corrected `HashLeaf.specAl`, Spec/Merkle/MerkleAligned: `specA`'s with a nonempty leaf aligned; `Proof/Merkle/HashLeafP`); HashLeaf.specS (Spec/Merkle/MerkleStack) is false on a nonempty leaf (it allocates the leaf's bytes, moving `NEXT`), and `specA` on a nonempty unaligned one (argued) | keccak tables (`hk`), env (`hnext`, `hend`) |
 | 121 | `verifier::merkle::hash_pair` | 111 | A | Table/MerkleP8P2d `hashPairS` (the corrected `HashPair.specS`, Spec/Merkle/MerkleStack; `Proof/Merkle/HashPairP`); the first `HashPair.spec`'s frame keeps its own stack | keccak tables (`hk`), env (`hnext`) |
 
@@ -298,7 +298,7 @@ Family totals are `class count/instructions`.
 | 51 | `<verifier::transcript::Transcript>::grind_check` | 42 | A | Table/Transcript `grindCheck`; over MemsetSpecO: Table/TranscriptP8P1 `grindCheck`; with keccak_f proved: Table/TranscriptP8P2b `grindCheck` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 52 | `<verifier::transcript::Sponge>::sample` | 19 | A | Table/Transcript `sample`; over MemsetSpecO: Table/TranscriptP8P1 `sample`; with keccak_f proved: Table/TranscriptP8P2b `sample` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 67 | `<verifier::transcript::Transcript>::finish` | 13 | A | Table/Transcript `finish` | none |
-| 78 | `<verifier::transcript::Transcript>::merkle` | 148 | C | Spec/Transcript/Merkle; Merkle.specR (Spec/Transcript/MerkleR, root apart from the transcript) is itself false by `hash_leaf`'s unaligned-leaf argument (track P2d): its paths carry no leaf alignment, which `Root.specAl` needs; the alignment is to be stated once, as an aligned `PathAt` from the decoder, and may reach 74 and 66 through `TranscriptAt` | - |
+| 78 | `<verifier::transcript::Transcript>::merkle` | 148 | C | Spec/Transcript/Merkle; Merkle.specR (Spec/Transcript/MerkleR, root apart from the transcript) is itself false by `hash_leaf`'s unaligned-leaf argument (track P2d): its paths carry no leaf alignment, which `Root.specAl` needs. Use Merkle.specAl (Spec/Transcript/MerkleAl: `PreR` and `TranscriptAl`, the leaves' alignment stated once of the decoded proof in Spec/Transcript/LeafAligned, track P2e) | - |
 | 85 | `verifier::transcript::sumcheck` | 116 | C | Spec/Transcript/Sumcheck (unmeetable at 3 static sites); use Sumcheck.specS (Spec/Transcript/SumcheckS) | - |
 | 107 | `<verifier::transcript::Transcript>::sumcheck_round_poly` | 159 | C | Spec/Transcript/SumcheckRoundPoly (unmeetable from the static sites); use SumcheckRoundPoly.specS (Spec/Transcript/SumcheckS) | - |
 | 109 | `<verifier::transcript::Transcript>::next_scalar` | 34 | A | Table/Transcript `nextScalar`; over MemsetSpecO: Table/TranscriptP8P1 `nextScalar`; with keccak_f proved: Table/TranscriptP8P2b `nextScalar` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
@@ -313,7 +313,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec (false: writes the root); use whirSpecR (Spec/Whir/StackedOpeningR) | - |
+| 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec (false: writes the root); whirSpecR (Spec/Whir/StackedOpeningR) is false too on an unaligned nonempty leaf (argued, track P2e: it calls `Transcript::merkle` at steps 351 and 710 with its transcript); use whirSpecAl (Spec/Whir/StackedOpeningAl: `WhirPreR` and `TranscriptAl`) | - |
 | 75 | `verifier::whir::derive_config` | 150 | A | Table/WhirP8P3d `deriveConfigW` (windowed, `DeriveConfig.Post` with `DeriveConfigT.PreT` and `PostT`, from the functional total `deriveConfigF`, `Proof/Whir/DeriveConfigW`); the first `DeriveConfig.spec` stays unproved | env; data: WHIR query tables (InData) |
 | 76 | `<verifier::whir::Subspace>::new` | 80 | C | Spec/Whir/Subspace newSpec | - |
 | 77 | `verifier::whir::sample_queries` | 139 | C | Spec/Whir/Transcript sampleQueriesSpec | - |
