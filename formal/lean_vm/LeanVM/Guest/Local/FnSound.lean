@@ -43,10 +43,9 @@ def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : 
   | .atom a =>
     D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) (D.lay.blk (AtomRec.ofNat (D.recAt q)).blk).cs
         (P.al i (AtomRec.ofNat (D.recAt q)).blk) a = true ∧
-      P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ P.land i (AtomRec.ofNat (D.recAt q)).blk ∧
-      P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ code.length
+      P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ P.land i (AtomRec.ofNat (D.recAt q)).blk
   | .ite _ z n => IteObl D P i c q z n rest
-  | .ret _ => P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce ∧
+  | .ret _ => (sBlk (D.recAt q) = 0 ∨ P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce) ∧
       (PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post)
   | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
   | .call f args rets => CallObl D code P G L fp entry i q f args rets rest
@@ -67,7 +66,7 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     StmtOk (RL Prog L cert A) L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb i)
       (FinR D code P L fp entry i) c e q rest s := by
   cases s with
-  | atom a => exact atom_ok B hinj hcells hat hchk hO.1 hO.2.1 hO.2.2
+  | atom a => exact atom_ok B hinj hcells hat hchk hO.1 hO.2
   | ite v z n => exact ite_ok B hinj hcells hat hchk hO
   | ret vs => exact ret_ok B hinj hcells hhdr hat hchk hO.1 hO.2
   | match_ => exact match_ok B hinj hcells hjt hat hchk hO

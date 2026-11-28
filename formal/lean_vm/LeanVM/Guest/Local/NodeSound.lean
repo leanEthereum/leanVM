@@ -296,10 +296,10 @@ offsets the block's atoms may rest on having run (`BlockHolds`), the lanes, the 
 nodes checked. -/
 theorem atomOk_holds_block (hY : D.lay.ok = true) (hD : D.LanesSpec code) {F : Exec.Facts} (hF : F.pows.Ok)
     (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true)
-    {cs ce : ℕ} (hce : ce ≤ code.length) (hB : BlockHolds D.lay (OffHolds L fp entry code) cs ce)
+    {cs ce : ℕ} (hB : BlockHolds D.lay (OffHolds L fp entry code) cs ce)
     {r : AtomRec} {a : Core.Atom} (h : D.atomOk F r cs ce a = true) :
     a.Holds L.read (fun v ↦ wd L fp (D.cellAt v)) :=
-  atomOk_holds hF (fun _ _ hk ↦ nodeAt_cellIs hY hD hF henv hfp hn hB hk) (witsHold_of hD hce hB r) h
+  atomOk_holds hF (fun _ _ hk ↦ nodeAt_cellIs hY hD hF henv hfp hn hB hk) (witsHold_of hD hB r) h
 
 end
 

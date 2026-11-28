@@ -264,15 +264,14 @@ theorem atom_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hat : AtL (bodyCtx P.body) 0 P.body q (.atom a) c) (hchk : D.Chk C.facts q c (.atom a))
     (hob : D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) (D.lay.blk (AtomRec.ofNat (D.recAt q)).blk).cs
       (P.al i (AtomRec.ofNat (D.recAt q)).blk) a = true)
-    (hle : P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ P.land i (AtomRec.ofNat (D.recAt q)).blk)
-    (hal : P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ code.length) :
+    (hle : P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ P.land i (AtomRec.ofNat (D.recAt q)).blk) :
     StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c e q rest
       (.atom a) := by
   obtain ⟨st, hg, hsc, hsb, -⟩ := hchk
   set rb := (AtomRec.ofNat (D.recAt q)).blk
   have hB : BlockHolds D.lay (OffHolds L fp entry code) (D.lay.blk rb).cs (P.al i rb) →
       a.Holds L.read (valG L fp C) := fun hB ↦
-    val_eq_valG hcells ▸ atomOk_holds_block B.lay B.lanes B.pows B.env B.fpOne B.nodes hal hB hob
+    val_eq_valG hcells ▸ atomOk_holds_block B.lay B.lanes B.pows B.env B.fpOne B.nodes hB hob
   refine ⟨fun h ↦ h, fun h ↦ hB ?_⟩
   rcases h with ⟨b, o, k, hb, hcb, hS, -, -, ho, -⟩ | ⟨-, b, f, hb, hcb, -, hS, hcl⟩
   · obtain rfl := (blk_eq hinj hg hat hsc hb hcb).trans hsb
@@ -291,7 +290,7 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
     (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {i e q : ℕ} {c : Ctx} {rest : List Stmt}
     {vs : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.ret vs) c) (hchk : D.Chk C.facts q c (.ret vs))
-    (hal : P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce)
+    (hal : sBlk (D.recAt q) = 0 ∨ P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce)
     (hpost : PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post) :
     StmtOk CR L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb i)
       (FinR D code P L fp entry i) c e q rest (.ret vs) := by
@@ -330,7 +329,17 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   · have := hg.ce
     rw [← hsb] at hal
     change sAnchor (D.recAt q) < w at h1
-    omega
+    rcases hal with h0 | hal
+    · -- the body's block ends the code: no run offset after its last
+      have hY := B.lay
+      have hf := Layout.run_facts hY hr.1
+      have hr0 := Layout.anc_range hY _ 0 (Layout.nb_pos hY) (Layout.anc_root hY hf.2.2.1) hf.2.2.1
+      rw [(Layout.root hY).2.2.2] at hr0
+      have hgce := hg.ce
+      rw [h0, (Layout.root hY).2.2.2] at hgce
+      have := hr.2.2
+      omega
+    · omega
 
 
 /-- The arms of a branch statement (anchor `x`, block `b`, its arms' contexts `cs`): every block of

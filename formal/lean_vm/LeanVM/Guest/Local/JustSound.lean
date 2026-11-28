@@ -111,25 +111,25 @@ variable {D : LCert} {code : List OffsetInstruction}
 
 /-- **A witness the check accepts** is the instruction at its offset, below the block's end, in a
 block whose range holds the block's start. -/
-theorem witAt_spec (hD : D.LanesSpec code) {r : AtomRec} {k cs ce : ℕ} (hce : ce ≤ code.length)
+theorem witAt_spec (hD : D.LanesSpec code) {r : AtomRec} {k cs ce : ℕ}
     {ins : OffsetInstruction} (h : D.witAt r k cs ce = some ins) :
     ∃ w, r.wit k = w + 1 ∧ code[w]? = some ins ∧ w < ce ∧
       ∃ rr, D.lay.InRun rr w ∧ D.lay.InRange (D.lay.run rr).b cs := by
   simp only [LCert.witAt, seqN_eq, Bool.cond_eq_ite, Nat.beq_eq, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h
   split_ifs at h with h0 h1
   obtain rfl := Option.some.inj h
-  obtain ⟨⟨⟨-, hc1⟩, hc2⟩, hw⟩ := h1
-  have hwl : r.wit k - 1 < code.length := by omega
+  obtain ⟨⟨⟨hn, hc1⟩, hc2⟩, hw⟩ := h1
+  have hwl : r.wit k - 1 < code.length := by rw [← hD.1]; omega
   obtain ⟨hi, rr, hrr, -, hcs, hce'⟩ := hD.2 _ _ (List.getElem?_eq_getElem hwl)
   refine ⟨r.wit k - 1, by omega, by rw [List.getElem?_eq_getElem hwl, hi], hw, rr, hrr, ?_⟩
   exact ⟨by rw [← hcs]; exact hc1, by rw [← hce']; exact hc2⟩
 
 /-- **The witnesses of a block's atoms hold** when the offsets they may rest on do. -/
 theorem witsHold_of {κ : ℕ} {L : MemoryImage κ} {fp : K} {entry : ℕ} (hD : D.LanesSpec code)
-    {cs ce : ℕ} (hce : ce ≤ code.length) (hB : BlockHolds D.lay (OffHolds L fp entry code) cs ce)
+    {cs ce : ℕ} (hB : BlockHolds D.lay (OffHolds L fp entry code) cs ce)
     (r : AtomRec) : WitsHold L fp D r cs ce := by
   intro k ins h
-  obtain ⟨w, -, hw, hwc, rr, hrr, hin⟩ := witAt_spec hD hce h
+  obtain ⟨w, -, hw, hwc, rr, hrr, hin⟩ := witAt_spec hD h
   exact ⟨entry + w, hB w rr hrr hin hwc ins hw⟩
 
 theorem witIs_some {r : AtomRec} {k cs ce : ℕ} {p : OffsetInstruction → Bool}
