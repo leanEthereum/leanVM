@@ -315,26 +315,56 @@ include h
 theorem fxAt_congr (i : ℕ) : LCert.fxAt G C i = LCert.fxAt G' C i := by unfold LCert.fxAt; rw [h]
 
 theorem calleeOk_congr : D.calleeOk G C = D.calleeOk G' C := by
-  funext st B ψ ne sel j e f q args nrets
+  funext st p B ψ ne sel j e f q args nrets
   unfold LCert.calleeOk
   rw [h, fxAt_congr h]
 
 theorem tailOk_congr : D.tailOk G C = D.tailOk G' C := by
-  funext st B ψ oc S s f args
+  funext st p B ψ oc S s f args
   unfold LCert.tailOk
   rw [fxAt_congr h]
 
+theorem jt_congr : G.jt = G'.jt := by have := congrArg Glob.jt h; exact this
+
+theorem slotIs_congr : LCert.slotIs G = LCert.slotIs G' := by
+  funext k pc
+  unfold LCert.slotIs
+  rw [jt_congr h]
+
+theorem chainOk_congr : D.chainOk G C = D.chainOk G' C := by
+  funext st q nx a w jn ce i
+  unfold LCert.chainOk
+  rw [fxAt_congr h]
+
+theorem armsOk_congr : D.armsOk G C = D.armsOk G' C := by
+  funext st q base J last nx a e p o i arms
+  induction arms generalizing a e p o i with
+  | nil => rfl
+  | cons arm rest ih => simp only [LCert.armsOk, slotIs_congr h, chainOk_congr h, ih]
+
+theorem dispatchOk_congr : D.dispatchOk G C = D.dispatchOk G' C := by
+  funext st p B ψ base i q v args nrets e fs
+  induction fs generalizing e with
+  | nil => rfl
+  | cons f fs ih =>
+    simp only [LCert.dispatchOk, calleeOk_congr h, ih, h, jt_congr h]
+
 theorem ctlOk_congr : D.ctlOk G C = D.ctlOk G' C := by
   funext st q y s
-  cases s <;> simp only [LCert.ctlOk, calleeOk_congr h, tailOk_congr h, fxAt_congr h, h]
+  cases s <;> simp only [LCert.ctlOk, calleeOk_congr h, tailOk_congr h, fxAt_congr h, armsOk_congr h,
+    dispatchOk_congr h, h]
 
 theorem stmtAt_congr : D.StmtAt G C = D.StmtAt G' C := by
   funext st q lo s
   cases s <;> simp only [LCert.StmtAt, ctlOk_congr h]
 
+theorem pbFrom_congr : D.PbFrom G C = D.PbFrom G' C := by
+  unfold LCert.PbFrom
+  rw [h]
+
 theorem walks_congr : D.Walks G C = D.Walks G' C := by
   unfold LCert.Walks LCert.Walk
-  rw [stmtAt_congr h]
+  rw [stmtAt_congr h, pbFrom_congr h]
 
 /-- **A passing local check over a view of the program** is one over any view agreeing on the
 function's callees. -/

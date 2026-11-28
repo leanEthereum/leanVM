@@ -210,9 +210,9 @@ frame's, the arguments its words from `2`; the callee and the function returning
 function not `main` and without bounds after. -/
 theorem tail_spec (CE : SegEnv G L fp C i Kb Prog cert A) (hF : C.facts.pows.Ok) {B : Book}
     (hB : BookHolds L fp B) {ψ : Trie Sym} (hψ : EnvHolds L fp ψ) {st : LCert.St} (hci : st.ci = i)
-    (hbnd : BndHolds L fp (LCert.bndAt C st)) {oc S j : ℕ} {f : String} {args : List V}
+    {p : ℕ} (hbnd : BndHolds L fp (LCert.bndAt C st p)) {oc S j : ℕ} {f : String} {args : List V}
     (hgood : (G.restrict C.callees).good j = true) (hc : wd L fp oc ≠ 0)
-    (h : D.tailOk G C st B ψ oc S ((G.restrict C.callees).sig j) f args = true) :
+    (h : D.tailOk G C st p B ψ oc S ((G.restrict C.callees).sig j) f args = true) :
     Pre (G.restrict C.callees) L j (fp * addressOfIndex S) ∧ retRegs L (fp * addressOfIndex S) = retRegs L fp ∧
       (args.map D.cellAt).map (wd L fp) = frameWords L (fp * addressOfIndex S) 2 args.length ∧
       f = ((G.restrict C.callees).sig j).name ∧ args.length = ((G.restrict C.callees).sig j).nargs ∧
@@ -263,12 +263,12 @@ theorem tail_spec (CE : SegEnv G L fp C i Kb Prog cert A) (hF : C.facts.pows.Ok)
 variable {P : Spots} {kret : List E → Prop}
 
 /-- **What the walk gives a call's transfer**, at position `q` of context `c` in segment `i`: its
-check in a state of the block, at cut `i`, the bounds after earlier calls holding; and the block's
+check in a state of the block, at cut `i`, the bounds it keeps after earlier calls; and the block's
 run ahead from where the call resumes. -/
-@[expose] def CallObl (D : LCert) (P : Spots) {κ : ℕ} (G : Glob) (C : Cert) (L : MemoryImage κ)
-    (fp : K) (i : ℕ) (c : Ctx) (q : ℕ) (f : String) (args rets : List V) (rest : List Stmt) : Prop :=
+@[expose] def CallObl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (f : String)
+    (args rets : List V) (rest : List Stmt) : Prop :=
   ∃ st lo, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ st.ci = i ∧
-    D.ctlOk G C st q (D.recAt q) (.call f args rets) = some lo ∧ BndHolds L fp (LCert.pbAt st.pb st.b) ∧
+    D.ctlOk G C st q (D.recAt q) (.call f args rets) = some lo ∧ D.PbFrom G C P.body q st.pb ∧
     Ahead D P i (sBlk (D.recAt q)) (q + 1) rest lo
 
 /-- **A call's transfer**: the run goes straight to its anchor, into the callee, back at `x + 1`,
@@ -277,7 +277,7 @@ postcondition is the call relation on the arguments' and returned values. -/
 theorem call_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : SegEnv G L fp C i Kb Prog cert A)
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {e q : ℕ} {c : Ctx} {rest : List Stmt}
     {f : String} {args rets : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.call f args rets) c)
-    (hob : CallObl D P G C L fp i c q f args rets rest) :
+    (hob : CallObl D P G C i c q f args rets rest) :
     StmtOk (RL Prog L cert A) L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.call f args rets) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
@@ -308,7 +308,7 @@ theorem call_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : Seg
   obtain ⟨pv, hq, hpK, hret⟩ := frameOk_spec B hxn hSx.1 hfr
   obtain ⟨hB, hψ⟩ := factsAt_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes hκ B.entry hxn hSx.1 hfx
   obtain ⟨hPre, hname, hna, hnr, hargs, hst, hpr⟩ :=
-    pre_of_callOk CE B.pows hB hψ (CE.pre.append hpb) (fun _ _ h ↦ by simp at h) hgood hco hq hpK
+    pre_of_callOk CE B.pows hB hψ (CE.pre.append (posts_pb hpo hpb)) (fun _ _ h ↦ by simp at h) hgood hco hq hpK
   obtain ⟨k2, hk2, hO, hPost, hs2⟩ :=
     call_step B.fetch hw hc (gp_ne_zero e0 fp) hd hq hret hPre (CE.restrict _) (by omega) hkx
   obtain ⟨hle, hst2⟩ := straight_spec B.spine hstr
@@ -359,14 +359,13 @@ theorem ctlOk_callIf_lo {st : LCert.St} {q y lo : ℕ} {v : V} {f : String} {arg
   · cases h
 
 /-- **What the walk gives a conditional call's transfer**, at position `q` of context `c` in
-segment `i`: its check in a state of the block, at cut `i`, the bounds after earlier calls holding;
+segment `i`: its check in a state of the block, at cut `i`, the bounds it keeps after earlier calls;
 the block's run ahead from past the anchor; a tail call (record kind `6`) followed by `ret []`, the
 block's atoms resting before past its anchor. -/
-@[expose] def CallIfObl (D : LCert) (P : Spots) {κ : ℕ} (G : Glob) (C : Cert) (L : MemoryImage κ) (fp : K) (i : ℕ) (c : Ctx)
-    (q : ℕ) (v : V) (f : String) (args : List V) (rest : List Stmt) : Prop :=
+@[expose] def CallIfObl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (v : V) (f : String) (args : List V) (rest : List Stmt) : Prop :=
   ∃ st, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ st.ci = i ∧
     D.ctlOk G C st q (D.recAt q) (.callIf v f args) = some (sAnchor (D.recAt q) + 1) ∧
-    BndHolds L fp (LCert.pbAt st.pb st.b) ∧ Ahead D P i (sBlk (D.recAt q)) (q + 1) rest (sAnchor (D.recAt q) + 1) ∧
+    D.PbFrom G C P.body q st.pb ∧ Ahead D P i (sBlk (D.recAt q)) (q + 1) rest (sAnchor (D.recAt q) + 1) ∧
     (sKind (D.recAt q) = 6 → (∃ rest', rest = .ret [] :: rest') ∧ P.al i (sBlk (D.recAt q)) ≤ sAnchor (D.recAt q) + 1)
 
 /-- **A conditional call's transfer**: the run goes straight to its anchor; on a zero condition it
@@ -378,7 +377,7 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : S
     (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V}
     {f : String} {args : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.callIf v f args) c)
     (hnext : ∀ s rest', rest = s :: rest' → AtL (bodyCtx P.body) 0 P.body (q + 1) s c)
-    (hob : CallIfObl D P G C L fp i c q v f args rest) :
+    (hob : CallIfObl D P G C i c q v f args rest) :
     StmtOk (RL Prog L cert A) L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.callIf v f args) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
@@ -399,7 +398,7 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : S
   have hxn := anchorJump_lt hjx
   obtain ⟨hw, -⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
   obtain ⟨hB, hψ⟩ := factsAt_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes hκ B.entry hxn hSx.1 hfx
-  have hbnd : BndHolds L fp (LCert.bndAt C st) := CE.pre.append hpb
+  have hbnd : BndHolds L fp (LCert.bndAt C st q) := CE.pre.append (posts_pb hpo hpb)
   have hd := nodeIs_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hSx.1 hnd
   obtain ⟨k1, cv, d, f0, rfl, hO, hc, hd', hf', hcK, -, -, hs⟩ := step_jump B.fetch hw hkx
   have hσ : valG L fp C v = cv := by

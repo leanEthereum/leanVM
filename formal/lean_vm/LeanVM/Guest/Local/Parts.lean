@@ -188,23 +188,24 @@ theorem cond_some {α : Type} {p : Bool} {x : Option α} {y : α} (h : (bif p th
   · cases h
   · exact ⟨rfl, h⟩
 
-/-- **What a step does**: pops the record `y` of position `q`, at most a tail call's `ret []` due,
-then checks an atom (entering its block, crossing a cut) or a control statement (likewise, then
-resuming at `lo`, the bounds and tail position set). -/
+/-- **What a step does**: pops the record `y` of position `q`, the position due next (`St.tl`) none,
+after `q`, or `q` with a `ret []` or a chained `match` there, then checks an atom (entering its
+block, crossing a cut) or a control statement (likewise, then resuming at `lo`, the bounds and the
+position due next set). -/
 theorem step_spec {G : Check.Glob} {C : Check.Cert} {st st' : LCert.St} {q : ℕ} {s : Stmt} {c : Ctx}
     (h : D.step G C st q s c = some st') : ∃ y st1, LCert.pop st = some (y, st1) ∧
-      (st1.tl = 0 ∨ st1.tl = q ∧ LCert.retNil s = true) ∧
+      ((st1.tl = 0 ∨ q < st1.tl) ∨ st1.tl = q ∧ (LCert.retNil s = true ∨ rCtl y = 1 ∧ sKind y = 7)) ∧
       ((∃ a st2, s = .atom a ∧ rCtl y = 0 ∧ D.enter st1 (AtomRec.ofNat y).blk c y q = some st2 ∧
           D.cross st2 q = some st' ∧
           D.atomOk C.facts (AtomRec.ofNat y) st'.cs st'.lim a = true ∧ D.lastOk st' q st'.lo = true) ∨
         (∃ st2 st3 lo, (∀ a, s ≠ .atom a) ∧ rCtl y = 1 ∧ LCert.kindOk (sKind y) s = true ∧
           D.enter st1 (sBlk y) c y q = some st2 ∧ D.cross st2 q = some st3 ∧ D.ctlOk G C st3 q y s = some lo ∧
-          st' = st3.set lo (D.pbAfter G C st3 y s) (bif Nat.beq (sKind y) 6 then q + 1 else 0))) := by
+          st' = st3.set lo (D.pbAfter G C st3 y s) (LCert.tlAfter y q s))) := by
   unfold LCert.step at h
   obtain ⟨⟨y, st1⟩, hp, h⟩ := bindO_eq_some h
   obtain ⟨hg, h⟩ := guard_some h
   refine ⟨y, st1, hp, ?_, ?_⟩
-  · simp only [Bool.not_eq_false', Bool.or_eq_true, Bool.and_eq_true, Nat.beq_eq] at hg
+  · simp only [Bool.not_eq_false', Bool.or_eq_true, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at hg
     exact hg
   cases s with
   | atom a =>

@@ -84,19 +84,29 @@ def LCert.StmtAt (D : LCert) (G : Check.Glob) (C : Check.Cert) (st : LCert.St) (
   | s => st.b = sBlk (D.recAt q) ∧ D.ctlOk G C st q (D.recAt q) s = some lo ∧ rCtl (D.recAt q) = 1 ∧
       kindOk (sKind (D.recAt q)) s = true
 
-/-- A tail call at position `q` (a conditional call of record kind `6`) is followed by `ret []`. -/
+/-- A tail call at position `q` (a conditional call of record kind `6`) is followed by `ret []` or a
+control statement of record kind `7`. -/
 def LCert.TailNext (D : LCert) (body : List Stmt) (q : ℕ) (s : Stmt) : Prop :=
   ∀ v f args, s = .callIf v f args → sKind (D.recAt q) = 6 →
-    ∀ s' c', AtL ⟨sizeL body, 0, 0⟩ 0 body (q + 1) s' c' → s' = .ret []
+    ∀ s' c', AtL ⟨sizeL body, 0, 0⟩ 0 body (q + 1) s' c' →
+      s' = .ret [] ∨ rCtl (D.recAt (q + 1)) = 1 ∧ sKind (D.recAt (q + 1)) = 7
+
+/-- Every bound the walk keeps before position `q` (`St.pb`) is a callee's bound after a call
+before `q`, on the call's cells, tagged with the end of the call's context. -/
+def LCert.PbFrom (D : LCert) (G : Check.Glob) (C : Check.Cert) (body : List Stmt) (q : ℕ)
+    (pb : List (ℕ × ℕ × ℕ)) : Prop :=
+  ∀ x ∈ pb, ∃ q0 f args rets c0, AtL ⟨sizeL body, 0, 0⟩ 0 body q0 (.call f args rets) c0 ∧ q0 < q ∧
+    x.1 = c0.e ∧ x.2 ∈ Check.postBnd ((args ++ rets).map D.cellAt) ((G.restrict C.callees).sig (sD (D.recAt q0))).post
 
 /-- **Position `q`'s walk** in the body: the state its statement is checked in, its block's,
 entered with the run at the record's `rFr`, a cut at `q` crossed, the cuts after `q` left; the
 cuts passed and left all the cuts; the check resuming at `lo`; the next position entered from there; a tail
-call followed by `ret []`. -/
+call followed by `ret []` or a chained `match`; the bounds kept those after earlier calls. -/
 def LCert.Walk (D : LCert) (G : Check.Glob) (C : Check.Cert) (body : List Stmt) (q : ℕ) (c : Ctx) (s : Stmt) :
     Prop :=
   ∃ st lo, D.Good st ∧ st.c = c ∧ D.Crossed (rFr (D.recAt q)) q st.lo ∧ st.cr = D.cuts.filter (q < ·.1) ∧
-    st.ci + st.cr.length = D.cuts.length ∧ D.StmtAt G C st q lo s ∧ D.Next body q st.b c lo ∧ D.TailNext body q s
+    st.ci + st.cr.length = D.cuts.length ∧ D.StmtAt G C st q lo s ∧ D.Next body q st.b c lo ∧ D.TailNext body q s ∧
+    D.PbFrom G C body q st.pb
 
 /-- Every position's walk, in the block `ss` at `p` of context `c` of the body. -/
 def LCert.Walks (D : LCert) (G : Check.Glob) (C : Check.Cert) (body : List Stmt) (c : Ctx) (p : ℕ)
@@ -237,6 +247,50 @@ theorem pop_eq {st st' : LCert.St} {y : ℕ} (h : LCert.pop st = some (y, st')) 
     | cons x xs => simp only [LCert.pop, seqN_eq] at h; cases h; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   | succ k => simp only [LCert.pop, seqN_eq] at h; cases h; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
+theorem pop_pb {st st' : LCert.St} {y : ℕ} (h : LCert.pop st = some (y, st')) : st'.pb = st.pb := by
+  obtain ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ := st
+  cases ak with
+  | zero =>
+    cases ar with
+    | nil => cases h
+    | cons x xs => simp only [LCert.pop, seqN_eq] at h; cases h; rfl
+  | succ k => simp only [LCert.pop, seqN_eq] at h; cases h; rfl
+
+theorem enter_pb {st st' : LCert.St} {b : ℕ} {c : Ctx} {y q : ℕ} (h : D.enter st b c y q = some st') :
+    st'.pb = st.pb := by
+  obtain ⟨b0, cs0, ce0, ⟨e0, t0, a0⟩, dl0, lo0, ci, cr, pb, tl, ax, ak, ar⟩ := st
+  obtain ⟨e, t, a⟩ := c
+  simp only [LCert.enter, Bool.cond_eq_ite, seqN_eq] at h
+  split_ifs at h
+  · cases h; rfl
+  · obtain ⟨lo, -, h⟩ := bindO_eq_some h
+    split_ifs at h
+    cases h; rfl
+
+theorem cross_pb {st st' : LCert.St} {q : ℕ} (h : D.cross st q = some st') : st'.pb = st.pb := by
+  obtain ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ := st
+  cases cr with
+  | nil => cases h; rfl
+  | cons r rs =>
+    simp only [LCert.cross, Bool.cond_eq_ite, Nat.beq_eq, seqN_eq] at h
+    split_ifs at h <;> cases h <;> rfl
+
+/-- **The bounds a step keeps**: those before it, and after a call its callee's. -/
+theorem pbFrom_step {G : Check.Glob} {C : Check.Cert} {body : List Stmt} {q : ℕ} {s : Stmt} {c : Ctx}
+    {st : LCert.St} (hat : AtL ⟨sizeL body, 0, 0⟩ 0 body q s c) (hc : st.c = c) (h : D.PbFrom G C body q st.pb) :
+    D.PbFrom G C body (q + 1) (D.pbAfter G C st (D.recAt q) s) := by
+  intro x hx
+  cases s
+  case call f args rets =>
+    simp only [LCert.pbAfter, List.mem_append, List.mem_map] at hx
+    rcases hx with ⟨b, hb, rfl⟩ | hx
+    · exact ⟨q, f, args, rets, c, hat, Nat.lt_succ_self q, by rw [hc], hb⟩
+    · obtain ⟨q0, f0, a0, r0, c0, h1, h2, h3, h4⟩ := h x hx
+      exact ⟨q0, f0, a0, r0, c0, h1, by omega, h3, h4⟩
+  all_goals
+    obtain ⟨q0, f0, a0, r0, c0, h1, h2, h3, h4⟩ := h x hx
+    exact ⟨q0, f0, a0, r0, c0, h1, by omega, h3, h4⟩
+
 /-- **What `enter` accepts**: the same block and context, the record's `rFr` the run's offset; or
 another block of the context, its offset `loIn`'s; either way the run then at `rFr`. -/
 theorem enter_spec {st st' : LCert.St} {b : ℕ} {c : Ctx} {y q : ℕ} (h : D.enter st b c y q = some st') :
@@ -347,16 +401,18 @@ state it started in, its tail flag none or due here. -/
 theorem step_walk {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {st st' : LCert.St} {q : ℕ} {s : Stmt}
     {c : Ctx} (hI : D.Inv st q) (h : D.step G C st q s c = some st') :
     (∃ st3 lo, D.Good st3 ∧ st3.c = c ∧ D.Crossed (rFr (D.recAt q)) q st3.lo ∧ st3.cr = D.cuts.filter (q < ·.1) ∧
-      st3.ci + st3.cr.length = D.cuts.length ∧ D.StmtAt G C st3 q lo s ∧ st'.b = st3.b ∧ st'.lo = lo) ∧
-    D.Inv st' (q + 1) ∧ st'.c = c ∧ D.EnterOk st.b st.c st.lo q c ∧ (st.tl = 0 ∨ st.tl = q ∧ s = .ret []) ∧
+      st3.ci + st3.cr.length = D.cuts.length ∧ D.StmtAt G C st3 q lo s ∧ st'.b = st3.b ∧ st'.lo = lo ∧
+      st3.pb = st.pb ∧ st'.pb = D.pbAfter G C st3 (D.recAt q) s) ∧
+    D.Inv st' (q + 1) ∧ st'.c = c ∧ D.EnterOk st.b st.c st.lo q c ∧
+      ((st.tl = 0 ∨ q < st.tl) ∨ st.tl = q ∧ (s = .ret [] ∨ rCtl (D.recAt q) = 1 ∧ sKind (D.recAt q) = 7)) ∧
     (∀ v f args, s = .callIf v f args → sKind (D.recAt q) = 6 → st'.tl = q + 1) := by
   have hgd := step_good hI.good h
   obtain ⟨y, st1, hp, htl, h⟩ := step_spec h
   obtain ⟨rfl, hc1, -⟩ := pop_canon hI.canon hp
   obtain ⟨p1, p2, p3, p4, p5, p6⟩ := pop_eq hp
   have hg1 := pop_good hI.good hp
-  have htl' : st.tl = 0 ∨ st.tl = q ∧ s = .ret [] := by
-    rw [← p5]; exact htl.imp_right fun h ↦ ⟨h.1, retNil_eq h.2⟩
+  have htl' : (st.tl = 0 ∨ q < st.tl) ∨ st.tl = q ∧ (s = .ret [] ∨ rCtl (D.recAt q) = 1 ∧ sKind (D.recAt q) = 7) := by
+    rw [← p5]; exact htl.imp_right fun h ↦ ⟨h.1, h.2.imp_left retNil_eq⟩
   have key : ∀ {b : ℕ} {st2 st3 : LCert.St}, D.enter st1 b c (D.recAt q) q = some st2 → D.cross st2 q = some st3 →
       D.Good st3 ∧ st3.c = c ∧ st3.b = b ∧ D.Crossed (rFr (D.recAt q)) q st3.lo ∧
         st3.cr = D.cuts.filter (q < ·.1) ∧ st3.ci + st3.cr.length = D.cuts.length ∧ D.EnterOk st.b st.c st.lo q c ∧
@@ -377,29 +433,30 @@ theorem step_walk {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {st st' 
   have hcrq : D.cuts.filter (q < ·.1) = D.cuts.filter (q + 1 ≤ ·.1) := rfl
   rcases h with ⟨a, st2, rfl, h0, he, hx, hok, hlast⟩ | ⟨st2, st3, lo, hna, h0, hk, he, hx, hlo, rfl⟩
   · obtain ⟨hg, hcc, hbb, hX, hcr3, hci, hE, hcn⟩ := key he hx
-    exact ⟨⟨st', st'.lo, hg, hcc, hX, hcr3, hci, ⟨hbb, hok, hlast, rfl, h0⟩, rfl, rfl⟩,
+    exact ⟨⟨st', st'.lo, hg, hcc, hX, hcr3, hci, ⟨hbb, hok, hlast, rfl, h0⟩, rfl, rfl,
+        by rw [cross_pb hx, enter_pb he, pop_pb hp], rfl⟩,
       ⟨hg, hcn, hcr3.trans hcrq, hci⟩, hcc, hE, htl', fun _ _ _ h ↦ Stmt.noConfusion h⟩
   · obtain ⟨hg, hcc, hbb, hX, hcr3, hci, hE, hcn⟩ := key he hx
-    obtain ⟨e1, -, -, -, -, e6, e7, -, e9, e10, e11, e12, e13⟩ := set_eq st3 lo (D.pbAfter G C st3 (D.recAt q) s)
-      (bif Nat.beq (sKind (D.recAt q)) 6 then q + 1 else 0)
-    refine ⟨⟨st3, lo, hg, hcc, hX, hcr3, hci, ?_, e1, e6⟩,
+    obtain ⟨e1, -, -, -, -, e6, e7, e8, e9, e10, e11, e12, e13⟩ := set_eq st3 lo (D.pbAfter G C st3 (D.recAt q) s)
+      (LCert.tlAfter (D.recAt q) q s)
+    refine ⟨⟨st3, lo, hg, hcc, hX, hcr3, hci, ?_, e1, e6, by rw [cross_pb hx, enter_pb he, pop_pb hp], e8⟩,
       ⟨hgd.1, canon_of_recs hcn e10 e11 e12, (e7.trans hcr3).trans hcrq, by rw [e7, e13]; exact hci⟩, hgd.2, hE,
-      htl', fun _ _ _ _ h6 ↦ by rw [e9, h6]; rfl⟩
+      htl', fun _ _ _ hs h6 ↦ by rw [e9, hs]; simp only [LCert.tlAfter, h6]; rfl⟩
     cases s with
     | atom a => exact absurd rfl (hna a)
     | _ => exact ⟨hbb, hlo, h0, hk⟩
 
 /-- **A fold that returns, from a state the walk keeps at `p`, walks every position** of the body
 (`hAt`: the fold's statements the body's), and the state it leaves entering the position after it
-(`hend`), a tail call never its last (`hlast`). -/
+(`hend`), a tail call its last only before a chained `match` (`hlast`). -/
 theorem walks_of_fold {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {body ss : List Stmt} {c : Ctx}
     {p : ℕ} {st : LCert.St} {es : List ℕ} {x : FoldR LCert.St} (hI : D.Inv st p)
     (h : foldL (D.step G C) ss c p st es = some x)
     (hAt : ∀ q s c', AtL c p ss q s c' → AtL ⟨sizeL body, 0, 0⟩ 0 body q s c')
     (hend : ∀ s' c', AtL ⟨sizeL body, 0, 0⟩ 0 body (p + sizeL ss) s' c' →
       D.EnterOk x.2.1.b x.2.1.c x.2.1.lo (p + sizeL ss) c')
-    (hlast : x.2.1.tl = 0 ∨ c.e = p + sizeL ss) :
-    D.Walks G C body c p ss := by
+    (hlast : x.2.1.tl = 0 ∨ c.e = p + sizeL ss ∨ rCtl (D.recAt (p + sizeL ss)) = 1 ∧ sKind (D.recAt (p + sizeL ss)) = 7)
+    (hpb : D.PbFrom G C body p st.pb) : D.Walks G C body c p ss := by
   obtain ⟨hx1, f, hf0, hf1, hf⟩ := foldL_spec ss h
   have hg : ∀ i, i ≤ sizeL ss → D.Inv (f (p + i)) (p + i) := by
     intro i
@@ -412,11 +469,24 @@ theorem walks_of_fold {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {bod
   have hpos : ∀ q, p ≤ q → q ≤ p + sizeL ss → D.Inv (f q) q := fun q h1 h2 ↦ by
     have := hg (q - p) (by omega)
     rwa [show p + (q - p) = q by omega] at this
+  have hpbs : ∀ i, i ≤ sizeL ss → D.PbFrom G C body (p + i) (f (p + i)).pb := by
+    intro i
+    induction i with
+    | zero => intro _; rw [Nat.add_zero, hf0]; exact hpb
+    | succ i ih =>
+      intro hi
+      obtain ⟨s, c', hat⟩ := atL_exists ss c p (p + i) (by omega) (by omega)
+      obtain ⟨⟨st3, -, -, h2, -, -, -, -, -, -, hp3, hp'⟩, -⟩ := step_walk hs (hg i (by omega)) (hf _ _ _ hat)
+      rw [← Nat.add_assoc, hp']
+      exact pbFrom_step (hAt _ _ _ hat) h2 (hp3 ▸ ih (by omega))
   intro q s c' hat
   have hr := atL_range hat
-  obtain ⟨⟨st3, lo, h1, h2, h3, h4, h4', h5, hb, hl⟩, -, hc', -, -, htl⟩ :=
+  obtain ⟨⟨st3, lo, h1, h2, h3, h4, h4', h5, hb, hl, hp3, -⟩, -, hc', -, -, htl⟩ :=
     step_walk hs (hpos q hr.1 (by omega)) (hf q s c' hat)
-  refine ⟨st3, lo, h1, h2, h3, h4, h4', h5, fun s'' c'' hc'' ↦ ?_, fun v f' args hcall h6 s'' c'' hc'' ↦ ?_⟩
+  have hpbq : D.PbFrom G C body q st3.pb := by
+    have := hpbs (q - p) (by omega)
+    rwa [show p + (q - p) = q by omega, ← hp3] at this
+  refine ⟨st3, lo, h1, h2, h3, h4, h4', h5, fun s'' c'' hc'' ↦ ?_, fun v f' args hcall h6 s'' c'' hc'' ↦ ?_, hpbq⟩
   · rw [← hb, ← hl, ← hc']
     by_cases hq : q + 1 < p + sizeL ss
     · obtain ⟨s2, c2, hat2⟩ := atL_exists ss c p (q + 1) (by omega) hq
@@ -428,17 +498,19 @@ theorem walks_of_fold {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {bod
       have := hend s'' c'' hc''
       rwa [← hf1, hx1] at this
   · have ht := htl v f' args hcall h6
-    have hq : q + 1 < p + sizeL ss := by
-      by_contra hq
-      have he : q + 1 = p + sizeL ss := by omega
-      rcases hlast with h0 | hce
+    by_cases hq : q + 1 < p + sizeL ss
+    swap
+    · have he : q + 1 = p + sizeL ss := by omega
+      rcases hlast with h0 | hce | h7
       · rw [← hf1, hx1, ← he, ht] at h0; omega
-      · subst hcall
+      · exfalso
+        subst hcall
         obtain ⟨-, hok, -⟩ := h5
         have := (ctlOk_tail hok h6).1
         have := (atL_e hce hat).2
         rw [← h2] at this
         omega
+      · rw [he]; exact .inr h7
     obtain ⟨s2, c2, hat2⟩ := atL_exists ss c p (q + 1) (by omega) hq
     obtain ⟨-, -, -, -, ht2, -⟩ := step_walk hs (hpos (q + 1) (by omega) (by omega)) (hf _ _ _ hat2)
     rw [ht] at ht2
@@ -469,7 +541,7 @@ theorem walks_of_bodyOk {G : Check.Glob} {C : Check.Cert} {cf : Fn} (hs : D.Cuts
   obtain ⟨x, hx, -⟩ := option_rec_some h
   obtain ⟨h1, h2⟩ := hroot
   refine walks_of_fold hs ⟨?_, ?_, ?_, by simp⟩ hx (fun _ _ _ hat ↦ hat)
-    (fun _ c' hat ↦ absurd (atL_range hat).2 (by omega)) (.inr (by simp))
+    (fun _ c' hat ↦ absurd (atL_range hat).2 (by omega)) (.inr (by simp)) (fun _ hx ↦ by simp at hx)
   · exact ⟨h1, h2, rfl, rfl, rfl⟩
   · refine .inl ⟨Nat.zero_mod _, rfl, ?_⟩
     show D.stmtS = D.stmtS.drop (0 / stmtC)
@@ -504,6 +576,14 @@ theorem dropWhile_eq_filter (p : ℕ) : ∀ (l : List (ℕ × ℕ)), l.Pairwise 
 
 theorem stAt_cr (hs : D.CutsSorted) (c : Ctx) (p : ℕ) : (D.stAt c p).cr = D.cuts.filter (p ≤ ·.1) := by
   rw [← dropWhile_eq_filter p _ hs]
+  unfold LCert.stAt
+  simp only [seqN_eq]
+  generalize D.stmtS.drop (Nat.div p stmtC) = l
+  cases l with
+  | nil => rfl
+  | cons x xs => cases Nat.beq (p % stmtC) 0 <;> rfl
+
+theorem stAt_pb (c : Ctx) (p : ℕ) : (D.stAt c p).pb = [] := by
   unfold LCert.stAt
   simp only [seqN_eq]
   generalize D.stmtS.drop (Nat.div p stmtC) = l
@@ -554,7 +634,15 @@ theorem walks_of_partOk {G : Check.Glob} {C : Check.Cert} {body : List Stmt} (hs
     have h2 := atL_appR (body.take i) h1
     rwa [List.take_append_drop] at h2
   refine ⟨walks_of_fold hs (stAt_inv hs hroot p) hf
-    (fun _ _ _ hat ↦ lift hat) (fun s' c' hat' ↦ ?_) (.inl hx0), hpN⟩
+    (fun _ _ _ hat ↦ lift hat) (fun s' c' hat' ↦ ?_) ?_ (by rw [stAt_pb]; exact fun _ hx ↦ by simp at hx), hpN⟩
+  swap
+  · rw [hx0, ← hpN]
+    unfold LCert.tlAt
+    rw [seqN_eq, recAtP_eq]
+    cases h7 : (Nat.beq (rCtl (D.recAt pN)) 1 && Nat.beq (sKind (D.recAt pN)) 7)
+    · exact .inl rfl
+    · simp only [Bool.and_eq_true, Nat.beq_eq] at h7
+      exact .inr (.inr h7)
   rw [← hpN] at hat' ⊢
   have hlt : pN < sizeL body := by have := (atL_range hat').2; omega
   have hjl : j < body.length := by

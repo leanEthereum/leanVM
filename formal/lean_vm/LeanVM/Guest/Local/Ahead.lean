@@ -143,9 +143,9 @@ theorem ahead_mono {P : Spots} {i b q : ℕ} {ss : List Stmt} {o o' : ℕ} (ho :
     unfold Exit at h ⊢
     split_ifs at h ⊢
     · exact ⟨h.1, ho.trans h.2.1, hs.trans h.2.2⟩
-    · rcases h with ⟨h1, h2⟩ | ⟨w, y, k, h1, h2, h3, h4⟩
+    · rcases h with ⟨h1, h2⟩ | ⟨w, n0, n1, n2, h1, h2, h3, h4⟩
       · exact .inl ⟨ho.trans h1, hs.trans h2⟩
-      · exact .inr ⟨w, y, k, ho.trans h1, hs.trans h2, h3, h4⟩
+      · exact .inr ⟨w, n0, n1, n2, ho.trans h1, hs.trans h2, h3, h4⟩
 
 /-- A control statement other than a `match` goes straight on to its anchor. -/
 theorem ctlOk_straight {G : Glob} {C : Cert} {st : LCert.St} {q y lo : ℕ} {s : Stmt}
@@ -167,8 +167,26 @@ theorem ctlOk_straight {G : Glob} {C : Cert} {st : LCert.St} {q y lo : ℕ} {s :
       · obtain ⟨_, -, h⟩ := bindO_eq_some h
         simp [hst, LCert.okThen] at h
       · cases h
+    | dispatch v fs args rets =>
+      simp only [LCert.ctlOk, seqN_eq] at h
+      split at h
+      · obtain ⟨_, -, h⟩ := bindO_eq_some h
+        obtain ⟨_, -, h⟩ := bindO_eq_some h
+        obtain ⟨_, -, h⟩ := bindO_eq_some h
+        simp [hst, LCert.okThen] at h
+      · cases h
     | _ => simp [LCert.ctlOk, hst, LCert.okThen] at h
   · rfl
+
+/-- A chained `match` (record kind `7`) is checked with the run nowhere. -/
+theorem ctlOk_chained_lo {G : Glob} {C : Cert} {st : LCert.St} {q y lo : ℕ} {v : V} {arms : List (List Stmt)}
+    (h : D.ctlOk G C st q y (.match_ v arms) = some lo) (h7 : sKind y = 7) : st.lo = done := by
+  simp only [LCert.ctlOk, seqN_eq] at h
+  obtain ⟨-, h⟩ := guard_some h
+  rw [Layout.beq_t h7, Bool.cond_true] at h
+  obtain ⟨h, -⟩ := okThen_some h
+  simp only [Bool.and_eq_true, Nat.beq_eq] at h
+  exact h.1.1.1.1.1.2
 
 theorem ahead_ctl {P : Spots} {i b q o : ℕ} {s : Stmt} {ss : List Stmt} (hs : ∀ a, s ≠ .atom a)
     (h : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q)) : Ahead D P i b q (s :: ss) o := by
@@ -185,7 +203,8 @@ theorem loIn_spec {b cs a q y lo : ℕ} (h : D.loIn b cs a q y = some lo) (ha : 
       ((sKind (D.recAt (D.lay.blk (rArm y)).br) = 1 ∧ (D.lay.blk (D.armN (D.lay.blk (rArm y)).br)).se = q ∧
           lo = (D.lay.blk (D.armN (D.lay.blk (rArm y)).br)).ce) ∨
         ((sKind (D.recAt (D.lay.blk (rArm y)).br) = 2 ∨ sKind (D.recAt (D.lay.blk (rArm y)).br) = 7) ∧
-          (D.lay.blk (rArm y)).se = q ∧ lo = sB (D.recAt (D.lay.blk (rArm y)).br))) := by
+          (D.lay.blk (rArm y)).se = q ∧ sA (D.recAt (D.lay.blk (rArm y)).br) = q ∧
+          lo = sB (D.recAt (D.lay.blk (rArm y)).br))) := by
   unfold LCert.loIn at h
   rw [Layout.beq_f ha, Bool.cond_false, seqN_eq, seqN_eq, recAtP_eq] at h
   generalize hr : rArm y = r at h ⊢
@@ -204,11 +223,12 @@ theorem loIn_spec {b cs a q y lo : ℕ} (h : D.loIn b cs a q y = some lo) (ha : 
     · rw [hN, Bool.cond_true] at h
       exact .inl ⟨hk, Nat.eq_of_beq_eq_true hN, (Option.some.inj h).symm⟩
   · rw [Layout.beq_f hk, Bool.cond_false] at h
-    cases hM : ((Nat.beq (sKind (D.recAt t)) 2 || Nat.beq (sKind (D.recAt t)) 7) && Nat.beq (D.lay.blk r).se q)
+    cases hM : ((Nat.beq (sKind (D.recAt t)) 2 || Nat.beq (sKind (D.recAt t)) 7) && Nat.beq (D.lay.blk r).se q &&
+        Nat.beq (sA (D.recAt t)) q)
     · rw [hM, Bool.cond_false] at h; cases h
     · rw [hM, Bool.cond_true] at h
       simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at hM
-      exact .inr ⟨hM.1, hM.2, (Option.some.inj h).symm⟩
+      exact .inr ⟨hM.1.1, hM.1.2, hM.2, (Option.some.inj h).symm⟩
 
 section Walk
 
@@ -457,7 +477,7 @@ theorem ite_exitZ {st : LCert.St} {q lo i o : ℕ} {z n : List Stmt} (hI : IteCh
   · rw [he] at hs
     obtain ⟨h1, h2⟩ := straight_spec hP.spine hs
     have hN := blk_le_n hP hI.nb
-    refine .inr ⟨_, _, 2, h1, h2, by simp only [LCert.spots]; rw [hI.zjn]; exact hg, ?_⟩
+    refine .inr ⟨_, _, _, _, h1, h2, by simp only [LCert.spots]; rw [hI.zjn]; exact hg, ?_⟩
     simp only [LCert.spots]
     rw [hI.zjn]
     have hncs := hI.ncs

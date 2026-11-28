@@ -18,8 +18,8 @@ Each statement's transfer (`stmtOk_of`) comes from its position's check (`LCert.
 an atom's witnesses before its block's limit, an `ite`'s `IteObl`, a `ret`'s limit and post bounds,
 a `match`'s `MatchObl`, a call's `CallObl`, a dispatch's `DispatchObl` and a conditional call's
 `CallIfObl`. The walk gives them (`obl_of`, with the offsets of `LCert.spots`), but what `Pend`
-still assumes: a `ret`'s post bounds, a call's bounds after earlier calls, cut index and run ahead,
-and a `match`'s and a dispatch's obligations.
+still assumes: a tail call's next statement in its segment, and a `match`'s and a dispatch's
+obligations.
 `localOk_run` assembles the transfers through `localOk_run_of` into `Check.checkWins_run`'s
 conclusion, from what the function's local check gives (`LocalPass`), `Check.checkWins_run`'s
 hypotheses, and `LocalFacts` (`Pend` per statement, `MatchPend`), the run ahead at the body's start
@@ -48,11 +48,11 @@ def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : 
         (P.al i (AtomRec.ofNat (D.recAt q)).blk) a = true ∧
       P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ P.land i (AtomRec.ofNat (D.recAt q)).blk
   | .ite _ z n => IteObl D P i c q z n rest
-  | .ret vs => RetObl D P G C L fp i c q vs
+  | .ret vs => RetObl D P G C i c q vs
   | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
-  | .call f args rets => CallObl D P G C L fp i c q f args rets rest
+  | .call f args rets => CallObl D P G C i c q f args rets rest
   | .dispatch v fs args rets => DispatchObl D code P G L fp entry i q v fs args rets rest
-  | .callIf v f args => CallIfObl D P G C L fp i c q v f args rest
+  | .callIf v f args => CallIfObl D P G C i c q v f args rest
 
 /-- **A statement's transfer** from its check and `Obl`, the callees' contracts and the jump table
 given. -/
@@ -75,22 +75,15 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : �
   | dispatch => exact dispatch_ok B hinj hcells SE.jt SE.callees hat hchk hO
   | callIf => exact callIf_ok B hκ SE hinj hcells hhdr hat hnext hO
 
-/-- **What a statement's transfer still assumes** beyond its check and the walk: a `ret`'s post
-bounds, a call's and a conditional call's state (its cut index, the bounds after earlier calls) and
-run ahead, and a `match`'s and a dispatch's obligations (until their checks). -/
+/-- **What a statement's transfer still assumes** beyond its check and the walk: a tail call's
+next statement in its segment, and a `match`'s and a dispatch's obligations (until their checks). -/
 def Pend (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
-    (fp : K) (entry : ℕ) (C : Cert) (i : ℕ) (c : Ctx) (_ q : ℕ)
+    (fp : K) (entry : ℕ) (_ : Cert) (i : ℕ) (c : Ctx) (_ q : ℕ)
     (rest : List Stmt) : Stmt → Prop
-  | .atom _ | .ite .. => True
-  | .ret vs => ∀ st lo, D.Good st → st.c = c → st.b = sBlk (D.recAt q) →
-      D.ctlOk G C st q (D.recAt q) (.ret vs) = some lo → BndHolds L fp (LCert.pbAt st.pb st.b)
+  | .atom _ | .ite .. | .ret _ | .call .. => True
   | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
-  | .call f args rets => ∀ st lo, D.Good st → st.c = c → st.b = sBlk (D.recAt q) →
-      D.ctlOk G C st q (D.recAt q) (.call f args rets) = some lo → BndHolds L fp (LCert.pbAt st.pb st.b)
   | .dispatch v fs args rets => DispatchObl D code P G L fp entry i q v fs args rets rest
-  | .callIf v f args => ∀ st, D.Good st → st.c = c → st.b = sBlk (D.recAt q) →
-      D.ctlOk G C st q (D.recAt q) (.callIf v f args) = some (sAnchor (D.recAt q) + 1) →
-      BndHolds L fp (LCert.pbAt st.pb st.b) ∧ (sKind (D.recAt q) = 6 → rest ≠ [])
+  | .callIf .. => sKind (D.recAt q) = 6 → rest ≠ []
 
 /-- **What the local soundness proof still assumes** of a function beside `LocalPass`: each
 statement's `Pend` once its cut's facts hold, and `MatchPend`. -/
@@ -131,7 +124,7 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP 
     (hhi : i < C.cuts.length → q < sizeL (cf.body.take (C.cutAt (i + 1)).start))
     (hp : Pend D f.code (D.spots cf.body) G L fp f.entryPc C i c e q rest s) :
     Obl D f.code (D.spots cf.body) G L fp f.entryPc C i c e q rest s := by
-  obtain ⟨st, lo, hg, hsc, -, hcr, hci, hs, hn, htn⟩ := hP.walks _ _ _ hat
+  obtain ⟨st, lo, hg, hsc, -, hcr, hci, hs, hn, htn, hpb⟩ := hP.walks _ _ _ hat
   have hci' : st.ci = i := ci_eq hP hcr hci hi hlo hhi
   have hq := at_in hat
   have hc0 : st.b = 0 ↔ c = bodyCtx cf.body := by
@@ -165,7 +158,7 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP 
     exact iteObl_of hP hnd MP hat hrest (fun h ↦ hseg (hs.1.trans h)) (fun h ↦ harm (by rw [hs.1]; exact h))
       (ite_clear hP MP.mr hat)
   | ret vs =>
-    refine ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, hp st lo hg hsc hs.1 hs.2.1, ?_⟩
+    refine ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, hpb, ?_⟩
     by_cases h0 : sBlk (D.recAt q) = 0
     · exact .inl h0
     · right
@@ -175,14 +168,13 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP 
   | match_ => exact hp
   | call f args rets =>
     obtain ⟨hl, hln⟩ := call_resume hP hs.2.1
-    refine ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, hp st lo hg hsc hs.1 hs.2.1, ?_⟩
+    refine ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, hpb, ?_⟩
     rw [← hs.1]
     exact call_after hP hnd MP hat rfl (fun _ ↦ Stmt.noConfusion) hg hsc hln hn hl hrest hseg harm
   | dispatch => exact hp
   | callIf v f args =>
     have hlo := ctlOk_callIf_lo hs.2.1
     subst hlo
-    obtain ⟨h2, h4⟩ := hp st hg hsc hs.1 hs.2.1
     obtain ⟨hl, hln⟩ := callIf_resume hs.2.1
     have h3 : Ahead D (D.spots cf.body) i (sBlk (D.recAt q)) (q + 1) rest (sAnchor (D.recAt q) + 1) := by
       rw [← hs.1]
@@ -191,9 +183,24 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP 
       by_cases he : q + 1 = st.c.e
       · exact hl he
       · rw [Layout.beq_f he, Bool.cond_false]
-    refine ⟨st, hg, hsc, hs.1, hci', hs.2.1, h2, h3, fun h6 ↦ ?_⟩
-    obtain ⟨s', rest', rfl⟩ := List.exists_cons_of_ne_nil (h4 h6)
-    obtain rfl := htn v f args rfl h6 s' c hrest.head
+    refine ⟨st, hg, hsc, hs.1, hci', hs.2.1, hpb, h3, fun h6 ↦ ?_⟩
+    obtain ⟨s', rest', rfl⟩ := List.exists_cons_of_ne_nil (hp h6)
+    rcases htn v f args rfl h6 s' c hrest.head with rfl | ⟨h1, h7⟩
+    swap
+    · -- a chained `match` is checked with the run nowhere, but the walk enters it past the anchor
+      exfalso
+      have hat1 : AtL (bodyCtx cf.body) 0 cf.body (q + 1) s' c := hrest.head
+      obtain ⟨st2, lo2, hg2, hc2, hX2, -, -, hs2, -⟩ := hP.walks _ _ _ hat1
+      have hr : rFr (D.recAt (q + 1)) = sAnchor (D.recAt q) + 1 :=
+        enterOk_same hP hg.blk (hg.ctx.trans hsc) (at_in hat1).1 (at_in hat1).2 (hn s' c hat1)
+      rw [hr] at hX2
+      have hle := (crossed_spec hP hX2).2.2 hln
+      cases s' with
+      | atom a => rw [hs2.2.2.2.2] at h1; exact absurd h1 (by decide)
+      | match_ v' arms' =>
+        have := ctlOk_chained_lo hs2.2.1 h7
+        unfold done at hnd this; omega
+      | _ => have := hs2.2.2.2; rw [h7] at this; simp [LCert.kindOk] at this
     refine ⟨⟨rest', rfl⟩, ?_⟩
     rw [← hs.1, ← lim_eq hP hg hcr hi hlo hhi]
     exact (ctlOk_tail hs.2.1 h6).2

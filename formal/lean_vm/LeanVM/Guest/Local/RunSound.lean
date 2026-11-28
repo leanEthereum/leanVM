@@ -73,12 +73,12 @@ section Defs
 variable (D : LCert) (code : List OffsetInstruction) (P : Spots)
 
 /-- From `o`, block `b`'s run leaves by its exit: straight on to the next cut (the body, segment
-`i`) or the join, or straight to an exit `JUMP` at `w` taken to the join (nodes `k` to `k + 2` of
-record `y`), the jump a hop of the layout. -/
+`i`) or the join, or straight to an exit `JUMP` at `w` taken to the join (nodes `n0` to
+`n2`), the jump a hop of the layout. -/
 def Exit (i b o : ℕ) : Prop :=
   if b = 0 then i < P.m ∧ o ≤ P.cutPos (i + 1) ∧ Straight D o (P.cutPos (i + 1))
   else (o ≤ P.jn b ∧ Straight D o (P.jn b)) ∨
-    ∃ w y k, o ≤ w ∧ Straight D o w ∧ D.goesTo y w b (P.jn b) k = true ∧ Layout.Hop D.lay w (P.jn b)
+    ∃ w n0 n1 n2, o ≤ w ∧ Straight D o w ∧ D.goesN w b (P.jn b) n0 n1 n2 = true ∧ Layout.Hop D.lay w (P.jn b)
 
 /-- From `o`, block `b`'s run at position `q`, statements `ss` left, goes straight on to the next
 control statement's anchor, or leaves the block. -/
@@ -170,10 +170,10 @@ theorem jump_next (hf : Fetches guestProgram entry code) {w k oc od of t e0 : �
   simp only [Exec.Kind.Regs] at hr
   exact ⟨k', rfl, hh, hr ▸ hs⟩
 
-theorem goesTo_spec {y w b t k : ℕ} (h : D.goesTo y w b t k = true) :
-    ∃ oc od of, D.anchorJump w b = some (oc, od, of) ∧ D.nonzeroBy (sNode y k) w oc = true ∧
-      D.nodeIs (sNode y (k + 1)) w od 1 (D.entry + t) = true ∧ D.nodeIs (sNode y (k + 2)) w of 2 0 = true := by
-  unfold LCert.goesTo at h
+theorem goesN_spec {w b t n0 n1 n2 : ℕ} (h : D.goesN w b t n0 n1 n2 = true) :
+    ∃ oc od of, D.anchorJump w b = some (oc, od, of) ∧ D.nonzeroBy n0 w oc = true ∧
+      D.nodeIs n1 w od 1 (D.entry + t) = true ∧ D.nodeIs n2 w of 2 0 = true := by
+  unfold LCert.goesN at h
   cases hj : D.anchorJump w b with
   | none => rw [hj] at h; exact absurd h Bool.false_ne_true
   | some j =>
@@ -191,13 +191,13 @@ theorem okThen_some {p : Bool} {r lo : ℕ} (h : LCert.okThen p r = some lo) : p
   · cases h
   · exact ⟨rfl, Option.some.inj h⟩
 
-/-- **A taken `goesTo` jump** at an offset the run reached. -/
-theorem goesTo_go (B : Base D code L fp entry F) {y w b t k0 k : ℕ} (h : D.goesTo y w b t k0 = true)
+/-- **A taken `goesN` jump** at an offset the run reached. -/
+theorem goesN_go (B : Base D code L fp entry F) {w b t n0 n1 n2 k : ℕ} (h : D.goesN w b t n0 n1 n2 = true)
     (hP : PathHolds D.lay (OffHolds L fp entry code) w)
     (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + w), fp⟩) :
     ∃ k', k = k' + 1 ∧ OffHolds L fp entry code w ∧
       SafeReached guestProgram L k' ⟨addressOfIndex (entry + t), fp⟩ := by
-  obtain ⟨oc, od, of, hj, hc, hd, hfo⟩ := goesTo_spec h
+  obtain ⟨oc, od, of, hj, hc, hd, hfo⟩ := goesN_spec h
   have hx := anchorJump_lt hj
   have hwc : w < code.length := B.lanes.1 ▸ hx
   obtain ⟨hw, -⟩ := anchorJump_spec B.lanes hwc hj
@@ -233,11 +233,11 @@ theorem ahead_go (B : Base D code L fp entry F) {G : Glob} {C : Cert} {i b q o k
       exact stop _ (by simp [Spots.land, hb0]) (fun _ ↦ hm) k' hk' hS' hs'
     · simp only [hb0, ↓reduceIte] at hA
       have hl : P.land i b = P.jn b := by simp [Spots.land, hb0]
-      rcases hA with ⟨hz, hs⟩ | ⟨w, y, k0, hz, hs, hg, hh⟩
+      rcases hA with ⟨hz, hs⟩ | ⟨w, n0, n1, n2, hz, hs, hg, hh⟩
       · obtain ⟨k', hk', hS', hs'⟩ := B.straight hz hs hS hk
         exact stop _ hl.symm (fun h ↦ absurd h hb0) k' hk' hS' hs'
       · obtain ⟨k', hk', hS', hs'⟩ := B.straight hz hs hS hk
-        obtain ⟨k'', rfl, hO, hs''⟩ := goesTo_go B hg hS'.1 hs'
+        obtain ⟨k'', rfl, hO, hs''⟩ := goesN_go B hg hS'.1 hs'
         exact stop _ hl.symm (fun h ↦ absurd h hb0) k'' (by omega)
           (hS'.hop B.lay hO hh) hs''
 
@@ -272,13 +272,19 @@ theorem posts_succ {G : Glob} {C : Cert} {q : ℕ} {s : Stmt} {c : Ctx} (hpo : P
   posts_in hpo hat hns le_rfl (Nat.le_succ q) (Nat.add_le_add_left (size_pos s) q)
     fun _ _ _ hS h1 h2 ↦ absurd (atS_range hS).1 (by omega)
 
-/-- **The bounds the walk keeps after calls hold** where their contexts hold the position: each
-entry `(e, bound)` from a call before `q` of a context ending at `e`, one of its callee's bounds
-after. -/
+theorem pbAt_eq (pb : List (ℕ × ℕ × ℕ)) (q : ℕ) : LCert.pbAt pb q = (pb.filter (q < ·.1)).map (·.2) := by
+  induction pb with
+  | nil => rfl
+  | cons x xs ih =>
+    change (bif Nat.blt q x.1 then x.2 :: LCert.pbAt xs q else LCert.pbAt xs q) = _
+    rw [ih]
+    by_cases h : q < x.1 <;> simp [h, Nat.blt_eq]
+
+/-- **The bounds the walk keeps after calls hold** at `q` (`LCert.pbAt`), those of calls before it
+whose contexts hold it. -/
 theorem posts_pb {G : Glob} {C : Cert} {q : ℕ} (hpo : Posts D P L fp G C q) {pb : List (ℕ × ℕ × ℕ)}
-    (hpb : ∀ x ∈ pb, ∃ q0 f args rets c0, AtL (bodyCtx P.body) 0 P.body q0 (.call f args rets) c0 ∧ q0 < q ∧
-      x.1 = c0.e ∧ x.2 ∈ postBnd ((args ++ rets).map D.cellAt) ((G.restrict C.callees).sig (sD (D.recAt q0))).post) :
-    BndHolds L fp ((pb.filter (fun x ↦ q < x.1)).map (·.2)) := by
+    (hpb : D.PbFrom G C P.body q pb) : BndHolds L fp (LCert.pbAt pb q) := by
+  rw [pbAt_eq]
   intro p hp
   obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
   obtain ⟨hx, hq⟩ := List.mem_filter.mp hx
@@ -362,12 +368,11 @@ theorem atom_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     · exact absurd hin (hcl w r hr (by omega) hw)
 
 /-- **What the walk gives a `ret`'s transfer**, at position `q` of context `c` in segment `i`: its
-check in a state of the block, at cut `i`, the bounds after earlier calls holding, and its atoms'
+check in a state of the block, at cut `i`, the bounds it keeps after earlier calls, and its atoms'
 limit within the block. -/
-@[expose] def RetObl (D : LCert) (P : Spots) {κ : ℕ} (G : Glob) (C : Cert) (L : MemoryImage κ) (fp : K) (i : ℕ)
-    (c : Ctx) (q : ℕ) (vs : List V) : Prop :=
+@[expose] def RetObl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (vs : List V) : Prop :=
   ∃ st lo, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ st.ci = i ∧
-    D.ctlOk G C st q (D.recAt q) (.ret vs) = some lo ∧ BndHolds L fp (LCert.pbAt st.pb st.b) ∧
+    D.ctlOk G C st q (D.recAt q) (.ret vs) = some lo ∧ D.PbFrom G C P.body q st.pb ∧
     (sBlk (D.recAt q) = 0 ∨ P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce)
 
 /-- **A `ret`'s transfer**: the run goes straight to its anchor, the block's last offset, and
@@ -376,7 +381,7 @@ returned words and its bounds after holding on the facts its check names. -/
 theorem ret_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (SE : SegEnv G L fp C i Kb Prog cert A)
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
     (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {e q : ℕ} {c : Ctx} {rest : List Stmt}
-    {vs : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.ret vs) c) (hob : RetObl D P G C L fp i c q vs) :
+    {vs : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.ret vs) c) (hob : RetObl D P G C i c q vs) :
     StmtOk CR L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.ret vs) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
@@ -404,7 +409,7 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (SE : SegE
         obtain ⟨hB, hψ⟩ := factsAt_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes hκ B.entry hxn hSx.1 hfx
         have := List.all_eq_true.mp hpc p hp
         rw [hci] at this
-        exact boundOk_sound B.pows hψ SE.memIf hB (SE.pre.append hpb) this
+        exact boundOk_sound B.pows hψ SE.memIf hB (SE.pre.append (posts_pb hpo hpb)) this
     · exact absurd hp (by rw [List.isEmpty_iff.mp hpe]; exact List.not_mem_nil)
   obtain ⟨hw, rr, hrr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
   obtain ⟨k'', c0, d, f0, rfl, hO, hc, hd, hf, -, -, -, hs⟩ := step_jump B.fetch hw hkx
