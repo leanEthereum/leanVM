@@ -22,6 +22,8 @@
   * `sumChainB`, `sumChainW` (`sumChainBE`, `sumChainWE`): `<Form>::sum` over the chained `array::IntoIter<Form, 3>`
     and `array::IntoIter<Form, 2>` (203) with no abort, computing `formSumRust` of the two alive ranges, budget
     `chainBudget` (each `add`'s `asBudget` at the running sum).
+  * `layoutLimbB`, `layoutLimbW` (`layoutLimbBE`, `layoutLimbWE`): `layout_limb` (209) with no abort, computing
+    `Model.layoutLimbRust`, budget `limbBudget` (`202` for its calls, and the sum's budget of the Model's list).
 
   ## Main results
 
@@ -32,6 +34,8 @@ import Rv64mc.Table.BoolB1e5
 import Rv64mc.Proof.Runtime.RaiseB
 import Rv64mc.Proof.Layout.SumFlatB
 import Rv64mc.Proof.Layout.SumChainB
+import Rv64mc.Proof.Layout.LayoutLimbB
+import Rv64mc.Table.LayoutP8P5d
 import Rv64mc.Table.BoolB1a
 
 namespace Rv64mc.Table.BoolB1e6
@@ -180,6 +184,31 @@ theorem sumChainW (fs1 fs2 : List LeanVM.Protocol.Verifier.Form) (lo2 hi2 : Word
   SumChainB.within (sumChainB e₀ h hnext hend hd)
     (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact sumChainB e₀ _ hnext hend hd) fs1 fs2 lo2 hi2
 
+/-- `layout_limb` with no abort, computing `Model.layoutLimbRust`. -/
+theorem layoutLimbB :
+    LayoutLimbB.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.LayoutLimb Needs.Verifier.Layout.LayoutLimb :=
+  LayoutLimbB.total (e₀.lowerHeap h) _ _ _ Verifier.Layout.LayoutLimb.tmpl_eq Verifier.Layout.LayoutLimb.wf
+    (needC := Needs.Verifier.Layout.Col) (needP := Needs.Verifier.Layout.Prod)
+    (needS := Needs.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3) (by decide) (by decide) (by decide)
+    (by decide)
+    (LayoutLimbB.constBF_lower (by rw [hend]; decide) (fun v => BoolB1e.constantW (e₀.lowerHeap h) hnext v)
+      (FormT6e.constantAl e₀ hnext hend))
+    (LayoutLimbB.colBF_lower (by rw [hend]; decide) (BoolB1e.colW (e₀.lowerHeap h) hnext hd)
+      (LayoutLimbF.colAF_of (FormT6e.colAl e₀ hnext hend hd) (LayoutP8P5d.colSelfF e₀ hnext hend hd)))
+    (LayoutLimbB.prodSBF_lower (by rw [hend]; decide) (BoolB1e.prodW (e₀.lowerHeap h) hnext hd)
+      (LayoutLimbF.prodAF_of (FormT6e.prodAl e₀ hnext hend hd) (LayoutP8P5d.prodSelfF e₀ hnext hend hd)))
+    (sumFlatB e₀ h hnext hend hd)
+
+/-- Its heap use: `NEXT` at most `limbBudget` higher. -/
+theorem layoutLimbW :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.LayoutLimb Needs.Verifier.Layout.LayoutLimb
+      (LayoutLimbB.PreB (e₀.lowerHeap h))
+      (fun regs m r' m' => LayoutLimbF.PostF (e₀.lowerHeap h) regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + LayoutLimbB.limbBudget regs m)
+      SumArr3T.OutT :=
+  LayoutLimbB.within (layoutLimbB e₀ h hnext hend hd)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact layoutLimbB e₀ _ hnext hend hd)
+
 end
 
 section
@@ -220,6 +249,21 @@ theorem sumChainWE (fs1 fs2 : List LeanVM.Protocol.Verifier.Form) (lo2 hi2 : Wor
       SumArr3T.OutT :=
   HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
     sumChainW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hd fs1 fs2 lo2 hi2
+
+/-- `layout_limb` with no abort, at `env`. -/
+theorem layoutLimbBE :
+    LayoutLimbB.SpecB env (liftProg fns) Idx.Verifier.Layout.LayoutLimb Needs.Verifier.Layout.LayoutLimb :=
+  HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    layoutLimbB (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hd
+
+/-- Its heap use at `env`. -/
+theorem layoutLimbWE :
+    HoldsT env (liftProg fns) Idx.Verifier.Layout.LayoutLimb Needs.Verifier.Layout.LayoutLimb (LayoutLimbB.PreB env)
+      (fun regs m r' m' => LayoutLimbF.PostF env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + LayoutLimbB.limbBudget regs m)
+      SumArr3T.OutT :=
+  HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    layoutLimbW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hd
 
 end
 
@@ -292,3 +336,19 @@ end Rv64mc.Table.BoolB1e6
 /-- info: 'Rv64mc.Table.BoolB1e6.sumChainWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e6.sumChainWE
+
+/-- info: 'Rv64mc.Table.BoolB1e6.layoutLimbB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.layoutLimbB
+
+/-- info: 'Rv64mc.Table.BoolB1e6.layoutLimbW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.layoutLimbW
+
+/-- info: 'Rv64mc.Table.BoolB1e6.layoutLimbBE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.layoutLimbBE
+
+/-- info: 'Rv64mc.Table.BoolB1e6.layoutLimbWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.layoutLimbWE
