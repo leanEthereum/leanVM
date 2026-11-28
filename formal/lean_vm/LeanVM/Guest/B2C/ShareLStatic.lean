@@ -131,7 +131,6 @@ theorem tmpCells_bit {P : Plumb} {c : ℕ} (h : bitN (tmpCells P) c = true) : �
 
 /-- **The static facts.** -/
 theorem staticD_of_check (H : CheckL cf C P fs main mc T) : StaticD cf C P fs main mc := by
-  obtain ⟨n0, f, hp, hf1, hfe, hst⟩ := H.run
   -- an operand's home facts
   have hhome : ∀ {q i v st cx}, Opd cf T q i v st cx → v = V.n v.idx ∧
       (C.locs.getD v.idx 0 < fs ∨ C.locs.getD v.idx 0 ∈ nextCells C.locs fs (tailArgs cf)) ∧
@@ -170,7 +169,7 @@ theorem staticD_of_check (H : CheckL cf C P fs main mc T) : StaticD cf C P fs ma
   -- the step at a position
   have hstep : ∀ {q a cx}, AtL (c0 T) 1 cf.body q (.atom a) cx → listedOk Kf (.atom a) = true := by
     intro q a cx hat
-    exact (step_spec _ (hst q _ cx hat)).1
+    exact H.listed hat
   refine ⟨fun v hv ↦ ?_, fun v hv ↦ ?_, fun t ht ↦ ?_, fun p r rs ha k hk ↦ ?_, fun c hc ↦ free_not_mem H H.sites hc,
     fun a ha ↦ free_not_mem H H.arms (List.mem_map_of_mem ha), fun hm c hc ↦ ?_, H.lists, H.apart⟩
   · -- every value
