@@ -10,12 +10,17 @@
     its bound's word in the static data)
   * `concatFormF`, `concatFormW`: `<[&[Form]] as Concat<Form>>::concat` concatenates its three slices (given its
     bound's word and `spec_extend`'s in the static data)
+  * `countedF`, `countedW`: `Flushes::counted` returns `Model.FlushesRust.counted` (given `clmul_low`'s constant and
+    `concat`'s and `spec_extend`'s bounds' words)
 -/
 
 import Rv64mc.Table.FormT6c
 import Rv64mc.Table.LayoutP8P5c
 import Rv64mc.Proof.Layout.SpecExtendFormF
 import Rv64mc.Proof.Layout.ConcatFormF
+import Rv64mc.Proof.Layout.CountedF
+import Rv64mc.Table.FlushesT6e
+import Rv64mc.Table.LayoutP8P5b
 
 namespace Rv64mc.Table.LayoutP8P5g
 
@@ -72,6 +77,29 @@ theorem concatFormW
       Needs.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat :=
   ConcatFormF.ofF (concatFormF env hnext hend hd hds)
 
+/-- `Flushes::counted` (function 198) returns `Model.FlushesRust.counted`, total, given `clmul_low`'s constant and
+    `concat`'s and `spec_extend`'s bounds' words in the static data. -/
+theorem countedF (hd : FieldT.ClmulTable env)
+    (hdc : DataRef.InData env [(Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.link.d_c8_d6dfd6bc,
+      Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.d_c8_d6dfd6bc_words)])
+    (hds : DataRef.InData env
+      [(Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.link.d_c8_51ab739d,
+        Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.d_c8_51ab739d_words)]) :
+    CountedF.SpecF env (liftProg fns) Idx.Verifier.Layout.Flushes.Counted Needs.Verifier.Layout.Flushes.Counted :=
+  CountedF.totalF env _ _ _ Verifier.Layout.Flushes.Counted.tmpl_eq Verifier.Layout.Flushes.Counted.wf
+    (by decide) (by decide) (by decide) (concatFormF env hnext hend hdc hds) (Table.FormT6e.colAl env hnext hend hd)
+    (Table.FlushesT6e.pairForm env hnext hend) (Table.LayoutP8P5b.pairF env hnext hend)
+
+/-- **Its windowed partial contract.** -/
+theorem countedW (hd : FieldT.ClmulTable env)
+    (hdc : DataRef.InData env [(Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.link.d_c8_d6dfd6bc,
+      Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.d_c8_d6dfd6bc_words)])
+    (hds : DataRef.InData env
+      [(Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.link.d_c8_51ab739d,
+        Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.d_c8_51ab739d_words)]) :
+    CountedF.specW env (liftProg fns) Idx.Verifier.Layout.Flushes.Counted Needs.Verifier.Layout.Flushes.Counted :=
+  CountedF.ofF (countedF env hnext hend hd hdc hds)
+
 end Rv64mc.Table.LayoutP8P5g
 
 /-- info: 'Rv64mc.Table.LayoutP8P5g.specExtendFormF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -89,3 +117,11 @@ end Rv64mc.Table.LayoutP8P5g
 /-- info: 'Rv64mc.Table.LayoutP8P5g.concatFormW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5g.concatFormW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5g.countedF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5g.countedF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5g.countedW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5g.countedW
