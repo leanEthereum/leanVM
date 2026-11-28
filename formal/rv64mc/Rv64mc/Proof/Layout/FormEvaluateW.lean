@@ -3,10 +3,11 @@
 
   `<Form>::evaluate(&self, column)` returns the form's value at the column: a total contract with the value in its
   postcondition (`EvalF`), from which the windowed partial contract follows (`specW`). Beside `FormEvaluateT.PreT` it
-  asks the terms (`a0`, `a1` of them) to hold `ts` (`ESumFormW.TermsAt`, at the caller's stack pointer) and the column
-  (`a2`, `a3`) to hold `cols`, owned unless empty. The value is `ESumFormW.sumL cols ts`, which is
-  `Model.formEvaluateRust` in limbs (`ESumFormW.sumL_eq`). The run is `FormEvaluateT`'s: the iterator stored in the
-  frame, then `E::sum` through its functional contract (`ESumFormW.SumFnT`).
+  asks what track P3's functional contract of its sum (`ESumFormW.SumFnT`, index 33) asks: the terms (`a0`, `a1` of
+  them) hold `ts` (`ESumFormW.TermData`, at the caller's stack pointer) and the column (`a2`, length word `a3`) holds
+  `cs`, owned. The value is `Model.eSum (ts.map (tval cs))`, which is `Model.formEvaluateRust` in limbs for a form's
+  terms (`ESumFormModel.eSum_tval_eq`). The run is `FormEvaluateT`'s: the iterator stored in the frame, then `E::sum`
+  through `SumFnT`, its precondition kept across the frame's stores (`ESumFormModel.termData_keep`).
 
   ## Main definitions
 
@@ -18,39 +19,38 @@
 -/
 
 import Rv64mc.Proof.Layout.FormEvaluateT
-import Rv64mc.Proof.Field.ESumFormW
+import Rv64mc.Proof.Field.ESumFormModel
 
 namespace Rv64mc.Proof.Layout.FormEvaluateW
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV
 open Rv64mc.Proof.Runtime.MemsetT (InWin)
-open Rv64mc.Proof.Field.ESumFormW (TermsAt sumL)
+open Rv64mc.Proof.Field.ESumFormW (TermData tval)
 open Rv64mc.Proof.Layout.FormEvaluateT (PreT stores rd end_toNat)
 open Rv64mc.Gen.Verifier.Layout.Form.Evaluate (Link tmpl)
 
-/-- The functional precondition: `FormEvaluateT`'s, the terms holding `ts` and the column `cols` (owned unless
-    empty). -/
-def PreF (env : Env) (ts : List (List Nat × Model.Limbs)) (cols : List Model.Limbs) (regs : Reg → Word)
+/-- The functional precondition: `FormEvaluateT`'s, the terms holding `ts` and the column `cs`, owned. -/
+def PreF (env : Env) (ts : List (List Word × Model.Limbs)) (cs : List Model.Limbs) (regs : Reg → Word)
     (m : MachineState) : Prop :=
-  PreT env regs m ∧ (regs .x11).toNat = ts.length ∧ TermsAt env m (regs .x2) (regs .x10) ts ∧
-    EListAt m (regs .x12) cols ∧ (regs .x13).toNat = cols.length ∧
-    (cols = [] ∨ env.Owned m (regs .x2) (regs .x12) (16 * cols.length))
+  PreT env regs m ∧ (regs .x11).toNat = ts.length ∧ TermData env (regs .x2) m (regs .x10) ts ∧
+    EListAt m (regs .x12) cs ∧ regs .x13 = BitVec.ofNat 64 cs.length ∧
+    env.Owned m (regs .x2) (regs .x12) (16 * cs.length)
 
 /-- The value's limbs in `a0`, `a1`. -/
-def PostF (ts : List (List Nat × Model.Limbs)) (cols : List Model.Limbs) (_regs : Reg → Word) (_m : MachineState)
+def PostF (ts : List (List Word × Model.Limbs)) (cs : List Model.Limbs) (_regs : Reg → Word) (_m : MachineState)
     (r' : Reg → Word) (_m' : MachineState) : Prop :=
-  r' .x10 = (sumL cols ts).1 ∧ r' .x11 = (sumL cols ts).2
+  r' .x10 = (Model.eSum (ts.map (tval cs))).1 ∧ r' .x11 = (Model.eSum (ts.map (tval cs))).2
 
 /-- **The functional total contract**, or the guest's abort. -/
 def EvalF (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ ts cols, HoldsT env p i need (PreF env ts cols) (PostF ts cols) (Stop := AbortStop)
+  ∀ ts cs, HoldsT env p i need (PreF env ts cs) (PostF ts cs) (Stop := AbortStop)
 
 /-- **The windowed partial contract.** -/
 def specW (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ ts cols, HoldsW env p i need (PreF env ts cols) (PostF ts cols) (fun _ _ _ => False)
+  ∀ ts cs, HoldsW env p i need (PreF env ts cs) (PostF ts cs) (fun _ _ _ => False)
 
 theorem ofT {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : EvalF env p i need) : specW env p i need :=
-  fun ts cols => (h ts cols).holds_abort_code
+  fun ts cs => (h ts cs).holds_abort_code
 
 set_option rv_sym.heap true in
 /-- **`Form::evaluate` returns the form's value.** -/
@@ -58,8 +58,8 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     {need needS : Nat} (hnS : 48 + needS ≤ need)
     (hsum : Field.ESumFormW.SumFnT env p L.sumMapIterTVecUsizeEEEvaluateClosure0.idx needS) :
     EvalF env p i need := by
-  intro ts cols
-  rv_autoT hp with [hL, (by omega : env.stackLimit.toNat + 48 ≤ top.toNat)] using [hsum ts cols]
+  intro ts cs
+  rv_autoT hp with [hL, (by omega : env.stackLimit.toNat + 48 ≤ top.toNat)] using [hsum ts cs]
   all_goals
     have hlay := env.layout
     have hb : (regs .x10).toNat + 40 * (regs .x11).toNat < 2 ^ 64 := by
@@ -67,13 +67,13 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       · rw [h]; omega
       · unfold InWin at h; omega
     have he := end_toNat hb
-    have hn : env.next (stores m top ret (regs .x10) (regs .x10 + (regs .x11 <<< 5 + regs .x11 <<< 3))
-        (regs .x12) (regs .x13)) = env.next m := rd (by omega) (.inl (by omega))
+    have hn : ∀ e, env.next (stores m top ret (regs .x10) (regs .x10 + (regs .x11 <<< 5 + regs .x11 <<< 3))
+        (regs .x12) e) = env.next m := fun _ => rd (by omega) (.inl (by omega))
     have e568 : (top + 18446744073709551568#64).toNat = top.toNat - 48 := by
       rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-    have hk : ∀ a : Word, a.toNat < (env.next m).toNat ∨ top.toNat ≤ a.toNat →
+    have hk : ∀ e (a : Word), a.toNat < (env.next m).toNat ∨ top.toNat ≤ a.toNat →
         (stores m top ret (regs .x10) (regs .x10 + (regs .x11 <<< 5 + regs .x11 <<< 3)) (regs .x12)
-          (regs .x13)).getMem a = m.getMem a := fun a ha => rd (by omega) (by omega)
+          e).getMem a = m.getMem a := fun _ a ha => rd (by omega) (by omega)
   · omega
   · rw [he]; omega
   · rcases hpre_6 with h | ⟨h1, h2, h3, h4⟩
@@ -95,20 +95,14 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       · rw [← hpre_2]; exact h
     rw [rd (by omega) (by have := e 16 (by omega); omega), rd (by omega) (by have := e 8 (by omega); omega)]
     exact hpre_7 j hj
-  · rw [he]; omega
-  · rw [FormEvaluateT.rd_base, hpre_2] at *
-    refine Field.ESumFormW.termsAt_keep hpre_10 ?_ hk hn (by omega)
+  · apply BitVec.eq_of_toNat_eq
+    rw [he, toNat_add_ofNat (by omega)]; omega
+  · simp only [Tactic.rf, Lprog.updReg_apply, reduceCtorEq, ↓reduceIte]
+    rw [FormEvaluateT.rd_base]
+    rw [hpre_2] at hpre_10
+    refine Field.ESumFormModel.termData_keep hpre_10 ?_ (hk _) (hn _) (by omega)
     rcases hpre_6 with h | ⟨-, -, h⟩
     · exact .inl (by omega)
-    · exact .inr (by rw [← hpre_9]; exact h)
-  · rcases hpre_13 with h0 | ho
-    · subst h0; exact ⟨hpre_11.1, fun k hk => absurd hk (by simp)⟩
-    · rw [hpre_2] at ho
-      exact hpre_11.keep fun b hb => hk b (by
-        simp only [InRange, Layouts.E.byteSize] at hb; rcases ho.1 with h | h <;> omega)
-  · rcases hpre_13 with h0 | ho
-    · exact .inl h0
-    · rw [hpre_2] at ho
-      exact .inr ⟨by rw [hn]; rcases ho.1 with h | h <;> omega, ho.2⟩
+    · exact .inr (by rw [← hpre_9, ← hpre_2]; exact h)
 
 end Rv64mc.Proof.Layout.FormEvaluateW

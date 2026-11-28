@@ -164,15 +164,15 @@ Family totals are `class count/instructions`.
 | 21 | `verifier::field::reduce` | 14 | A | Table/Field `reduce` | none |
 | 22 | `verifier::field::clmul_low` | 72 | A | Table/Field `clmulLow` | clmul table |
 | 23 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 67 | D | - | - |
-| 24 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 60 | D | - | - |
+| 24 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 60 | A | Table/FieldP8P3 `eSumBlockW` (windowed, from `eSumBlockF`, `Proof/Field/ESumBlockW`; the inner sum through `eSumU16F`) | clmul table |
 | 25 | `<verifier::field::E as core::ops::arith::Mul>::mul` | 61 | A | Table/Field `eMul` | clmul table |
 | 26 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 30 | A | Table/FieldP8P3 `eSumU16W` (windowed, from the functional total `eSumU16F`, `Proof/Field/ESumU16W`) | none |
-| 27 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 79 | D | - | - |
+| 27 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 79 | A | Table/FieldP8P3 `eSumLaneW` (windowed, from `eSumLaneF`, `Proof/Field/ESumLaneW`; the sum where every `dot` has a value) | clmul table; the caller owes `lacc`'s relation to `atLocalRust` and the zip length word `n = 25` |
 | 29 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 51 | A | Table/FieldP8P3 `eSumProjectW` (windowed, from `eSumProjectF`, `Proof/Field/ESumProjectW`) | data: RMFE_PROJECT table (InData) |
 | 30 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 36 | A | Table/FieldP8P3 `eSumEmbedBitsW` (`Spec/Field/ESumBits`'s contract windowed, with the safety precondition; from `eSumEmbedBitsF`, `Proof/Field/ESumEmbedBitsW`; `ESumBits.spec` itself, windows-free, is not proved) | none |
 | 31 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 35 | A | Table/FieldP8P3 `eSumRcBitsW` (windowed, from `eSumRcBitsF`, `Proof/Field/ESumRcBitsW`) | none |
 | 32 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::op...` | 69 | A | Table/FieldP8P3 `eSumRangeW` (windowed, from `eSumRangeF`, `Proof/Field/ESumRangeW`; the inner sum through `eSumProjectF`) | clmul table; data: RMFE_PROJECT table (InData) |
-| 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | A | Table/LayoutP8P5 `eSumFormW` (windowed, from the functional total `eSumFormF`, `Proof/Field/ESumFormW`: `sumL cols ts`) | clmul table |
+| 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | A | Table/FieldP8P3 `eSumFormW` (windowed, from `eSumFormF`, `Proof/Field/ESumFormW`) | clmul table |
 | 34 | `<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<allo...` | 32 | A | Table/FieldP8P3 `sumChainW` (windowed, from `sumChainF`, `Proof/Field/SumChainW`) | none |
 | 35 | `<verifier::field::E>::sum::<core::iter::adapters::copied::Copied<co...` | 19 | A | Table/Field `eSumCopied` | none |
 | 53 | `verifier::field::powers` | 87 | A | Table/FieldP8P0 `powersW` (windowed, `Proof/Bridge/PowersW`, of `Spec/Field/Powers`'s post) | env; clmul table |
@@ -189,10 +189,10 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 46 | `<verifier::hash::Digest>::from_halves` | 61 | A | Table/Hash `digestFromHalves` | none |
 | 56 | `<verifier::hash::Digest>::halves` | 19 | A | Table/Hash `digestHalves`; with memcpy: Table/HashP8P1 `digestHalves` | none |
-| 114 | `verifier::hash::keccak_f` | 391 | C | Spec/Hash/KeccakF | - |
+| 114 | `verifier::hash::keccak_f` | 391 | A | Table/HashP8P2 `keccakFW` (windowed, `Proof/Bridge/KeccakFW`), from the functional total contract `keccakFT2` (`Proof/Hash/KeccakF/`) | env; keccak tables (`Final/EnvFacts` `hk`); the windows-free `KeccakF.spec`, which `duplex` (113) and `Table/TranscriptP8P1` take as a hypothesis, is not proved |
 | 122 | `verifier::hash::keccak_hash` | 136 | C | Spec/Hash/Keccak (false: Table/DigestScratch); use KeccakHash.specS (Spec/Hash/DigestStack) | - |
-| 123 | `verifier::hash::xor_block` | 430 | C | Spec/Hash/Keccak; use XorBlock.specR (Spec/Hash/XorBlockR): block owned, apart from its stack | - |
-| 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/Hash `digestWords`; with memcpy: Table/HashP8P1 `digestWords` | none |
+| 123 | `verifier::hash::xor_block` | 430 | A | Table/HashP8P2 `xorBlock`, under the corrected contract `XorBlock.specR` (`Spec/Hash/XorBlockR`, the block `Owned`; `XorBlock.spec` is false: `Table/XorBlockScratch`) | none |
+| 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/HashP8P1 `digestWords` (windows-free, with memcpy proved); Table/HashP8P2 `digestWordsW` (windowed, `Proof/Bridge/DigestWordsW`); Table/Hash `digestWords` (over memcpy (223)) | none |
 
 ### Verifier.Keccak (A 1/196, C 1/132, D 3/1315)
 
@@ -212,7 +212,7 @@ Family totals are `class count/instructions`.
 | 49 | `<verifier::layout::Table>::n_constraints` | 11 | A | Table/Layout `nConstraints` | data: n_constraints table |
 | 57 | `<verifier::layout::Layout>::committed` | 21 | A | Table/Layout `committed` | none |
 | 145 | `<verifier::layout::Table>::constraints` | 11 | A | Table/LayoutP8P5 `constraintsW` (windowed, from the functional total `constraintsF`, `Proof/Layout/ConstraintsW`: a new vector of `Model.TableRust.constraints`; for opcode `4` the columns owned) | env; clmul table |
-| 146 | `<verifier::layout::Form>::evaluate` | 16 | A | Table/LayoutP8P5 `formEvaluateW` (windowed, from the functional total `formEvaluateF`, `Proof/Layout/FormEvaluateW`: the value `ESumFormW.sumL`, which is `Model.formEvaluateRust` in limbs (`sumL_eq`); the terms' values (`TermsAt`, monomials owned) and the column owned) | clmul table |
+| 146 | `<verifier::layout::Form>::evaluate` | 16 | A | Table/LayoutP8P5 `formEvaluateW` (windowed, from the functional total `formEvaluateF`, `Proof/Layout/FormEvaluateW`, over P3's `eSumFormF`: the value `Model.eSum (ts.map (tval cs))`, which is `Model.formEvaluateRust` in limbs (`Proof/Field/ESumFormModel.eSum_tval_eq`); the terms' values (`TermData`, monomials owned) and the column owned) | clmul table |
 | 148 | `verifier::layout::jump_constraints` | 67 | A | Table/LayoutP8P5 `jumpConstraintsW` (windowed, from the functional total `jumpConstraintsF`, `Proof/Layout/JumpConstraintsW`: a new vector of `Model.jumpConstraintsRust`'s two constraints; the columns owned) | env; clmul table |
 | 157 | `verifier::layout::gpow` | 2 | A | Table/Layout `gpow` | clmul table (via E::pow) |
 | 162 | `verifier::layout::constant` | 14 | A | Table/Layout `constant` | none |

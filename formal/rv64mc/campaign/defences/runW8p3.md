@@ -17,7 +17,7 @@ Paths below are relative to `formal/rv64mc/`.
 
 * Only new Lean files: every Lean file my commits touch is added by them (`git show --name-status` of the seven commits lists `A` for each Lean file, `M` only for `README.md`, `notes/status.md` and my own new files). No trusted statement, existing spec or proof changed.
 * No `sorry`, `admit`, `axiom`, `native_decide`, `bv_decide`, `implemented_by`, `maxHeartbeats` (grep over the nine files: empty). No line over 120 characters (counted in characters), no en- or em-dashes.
-* Every `Table` theorem (`Table/FieldP8P3.lean`, 18 theorems) has `#guard_msgs in #print axioms` pinning `[propext, Classical.choice, Quot.sound]`.
+* Every `Table` theorem (`Table/FieldP8P3.lean`, 14 theorems: seven functions, `F` and `W` each) has `#guard_msgs in #print axioms` pinning `[propext, Classical.choice, Quot.sound]`.
 * Evidence, after the last edit, from `formal/rv64mc`: `campaign/scripts/lean-slot.sh --timeout 3600 lake build Rv64mc.Proof.Field.ESumFilterW Rv64mc.Proof.Field.ESumU16W Rv64mc.Proof.Field.ESumRcBitsW Rv64mc.Proof.Field.ESumEmbedBitsW Rv64mc.Proof.Field.ESumProjectW Rv64mc.Proof.Field.SumChainW Rv64mc.Proof.Field.ESumNovelW Rv64mc.Proof.Field.ESumRangeW Rv64mc.Table.FieldP8P3` gives `Build completed successfully (5160 jobs).`; the only warnings are the pre-existing module-system ones (`Proof/Field/Reverse.lean`, `ESumBlockT.lean`). P4's merged modules were not rebuilt by me (under review on their own branch; they only add files).
 
 ## The one decision: functional total contracts, then `holds_abort_code`
@@ -81,3 +81,58 @@ Every `SumPreT` conjunct is the one the caller's total proof already discharges 
 * The `bit32_and` lemma: the code's `sext.w ((zext.w x13) >>> (x17 & 31)) & 1` versus `Model.bit32 e z`, for `z < 32` (`ESumFilterW.lean`).
 * `ESumRangeW.rd5_c`: the inner sum's capture is read through the stored reference `top - 120 ↦ top - 128 ↦ x8`.
 * The merge `63d320988`: `README.md`'s three bullets were merged by inserting P4's added text into ours; check none of P4's wording was lost.
+
+# Batch 2
+
+Same branch. Base `9016439c1`, merged first as `199d18ff3` (the batch-1 merge with P4 and B0). Head `99646e8aa`. Commits:
+
+* `43a6a1031` the block value (24): `Proof/Field/ESumBlockW.lean`
+* `0a7c0dcb7` `Form::evaluate`'s sum (33): `Proof/Field/ESumFormW.lean`
+* `3258d29fc` `verify_layer`'s lane sum (27): `Proof/Field/ESumLaneW.lean`
+* `99646e8aa` style: a line within 120 columns
+
+Each commit also extends `Table/FieldP8P3.lean` (now 20 theorems, `F` and `W` for ten functions, each pinned by `#guard_msgs`), `notes/status.md` (rows 24, 33, 27 now A) and the README's `Proof/` bullet. The recipe is batch 1's: a functional total contract over the existing total proof, then `holds_abort_code`. The batch-1 claims (only new Lean files, no forbidden tactic, lines within 120 characters, no dashes) hold for these files too. The one difference is the `maxHeartbeats` raises below.
+
+Evidence, after the last edit: `campaign/scripts/lean-slot.sh --timeout 3600 lake build Rv64mc.Table.FieldP8P3` gives `Build completed successfully (5218 jobs).`. Its only warnings are the pre-existing module-system ones (`ESumBlockT.lean`, `Reverse.lean`). `lean-check.sh` of each of the three new files prints nothing beyond the time.
+
+## `maxHeartbeats` (two raises, with a reason and a measurement)
+
+* `ESumBlockW.loop_ok`: `400000`. A single symbolic run covers three calls: the inner sum through `ESumU16W.SumFnT` (its value precondition, `HalvesAt` over three frame stores, is discharged in place) and two `base_mul`s with posts. Measured: the default `200000` times out (`(deterministic) timeout at whnf, maximum number of heartbeats (200000)`); `400000` passes.
+* `ESumLaneW.loop_ok`: `800000`. It is one run over `dot` (`DotOwnT.specT` at the chunk, ten precondition goals in each of the two branches of the chunk's length) and `E::mul`. Measured: `400000` times out at the same place; `800000` passes (`lean-check`: about 20 s, 4.5 GB).
+* I did not split these proofs. `rv_symT` produces every branch in one declaration, and the budget is per declaration. The comments say why, without numbers.
+
+A second slowdown came from the context, not from the budget: `rv_symT` slows down sharply when the context holds hypotheses about `List` elements (`block[j]'h`, `BlockData`, `EListAt`). Those facts are packed into a `PLift` before the run and unpacked after it, as `ESumRangeT.entry_ok` already does.
+
+## 24 `Bytecode::evaluate`'s block value (`ESumBlockW`)
+
+* `BlockData env top m q block`: a bound, then for each member its word, its positions (`Spec.Walk.HalvesAt`), their count word and their `Owned` region. `PreF`: `ESumBlockT.SumPreT`, the end `= q + 32 |block|`, `BlockData` at the entry sp, the weights `EListAt` with their length word and `Owned`. `PostF`: `Model.eSum (block.map (bterm lw))`, where `bterm lw (w, pos) = eMulK (eSum (ESumU16W.terms pos lw)) w`.
+* New lemmas: `kept'` (a frame keeps any word below `NEXT`, not only one 8 bytes below), `getByte_kept` and `HalvesAt.kept`. A byte owned by the caller has its doubleword below `NEXT` or at or above the top, because the top is 8-aligned. This keeps the positions' `u16`s through the three iterator stores and the calls, even though they are only 2-aligned.
+* The inner sum is called through 26's functional contract (`eSumU16F`) and `base_mul` through its post.
+* Site: `Bytecode::evaluate` (161, class C) calls 24 with a block of `bc.blocks` and `eq_kernel`'s low weights. `Walk.BlockAt` / `MemberAt` (`LiveVecAt`, so `Live`, so owned) give `BlockData`; `BlockData.bnd` follows from `LiveVecAt`'s `VecAt` bound. User: `Model.blockValueRust`, which is the same sum in E through `eSum_eq`, `mulKE`, `foldl_add_eq_add_sum`.
+
+## 33 `Form::evaluate`'s sum (`ESumFormW`)
+
+* `TermData env top m q ts`: a bound, then for each term its monomial's indices (`WordsAt`), their count word, their `Owned` region and the coefficient's limbs. `PreF`: `ESumFormT.SumPreT`, the end `= q + 40 |ts|`, `TermData` at the entry sp, the column `EListAt` with its length word and `Owned`. `PostF`: `eSum (ts.map (tval cs))`, where `tval cs (mono, c0) = mono.foldl (fun acc i ↦ eMul acc (cs.getD i.toNat eZero)) c0`. That is `Model.termValue` in limbs, with the column read `getD … 0`, as `formEvaluateRust` reads it. An index past the column panics.
+* The proof keeps `ESumFormT`'s three parts: `after` (adds the term's value), `inner` (carries the running product in `a0`, `a1` across the `E::mul` calls) and `outer` (carries the sum in `s2`, `s0`). `inner` gets the term's value through a continuation (`hafter`); `outer` derives its index from `OInv`'s count, so `inner` stays generic in `(mono, c0)`.
+* Site: `Form::evaluate` 146 (class D, P4's list), `self.terms` and `column`. User: `formEvaluateRust`.
+
+## 27 `verify_layer`'s lane sum (`ESumLaneW`)
+
+* `PreF env n c vs zs bs`: `ESumLaneT.SumPreT`; the zip's length word `n`; the chunk size `(getMem (+16)).toNat = c` (a natural number, so that `c` needs no bound); `vs`, `bs` (`n ≤ |bs|`, `Owned`) and `zs` as `EListAt` with their length words. `PostF`: `∀ s, lacc c vs zs bs n = some s → result = s`. Here `lacc` is the limbs sum of `bs[j] * dot(zs, chunk c vs j)` for `j < n`, with `chunk c vs j = (vs.drop (c j)).take c`; it is `none` wherever a `dot` is (`Model.dotRust` at different lengths, where `dot` panics).
+* **Why conditional**: `DotOwnT.specT`'s `Dot.Post` is itself conditional on `dotRust = some`. The loop invariant is "where the sum so far has a value, `s1`, `s0` hold it" (`lacc_succ` peels one term).
+* `dot` is called at `zs` and `chunk c vs (n - k)` (`chunk_at`: `EListAt` of a chunk from `OwnSliceT.EListAt.drop` and `Whir.EListAt.take`). The chunk's length word is checked in both branches of the code's `min`.
+* Site: `VerifyLayer` 309, with `c = 64`, `claim.weights`, `eq_lane` and `eq_z` (both from `eq_kernel`, heap, so owned). User: `atLocalRust` (`Model/KeccakGkr.lean:475`). **Bridge owed to the caller**: `atLocalRust` zips `chunksRust 64 weights` with `eqLane` and uses `mapM`; relating that to `lacc` with `n = min(#chunks, |eq_lane|)` is a list lemma (`chunksRust`'s element `i` is `chunk 64 weights i`), not done here.
+
+## Not done (batch 2)
+
+These were not attempted, for time:
+
+* **83 `fold_row`, against `FoldRow.specR`**. It folds the row in place: each round writes the buffer and the next round reads it. A functional version needs the buffer's list (`foldRowRound`'s intermediate lists) carried through `E::mul` and `base_mul` frames whose `Out` is the buffer. That is an `EListAt`-under-stores invariant per pair, which none of the sums needed. As with 30, it would be a windowed form `HoldsW (FoldRowT.PreT ∧ PreR) Post Out`, since `specR` has no window.
+* **103 `ring_weight`, then 99 and 100**: the same obstacle. `ringWeightRust` threads `(product, values)`, with the values squared in a buffer, over two loops.
+* **79 `Subspace::at`** and **75 `derive_config`**: not started.
+
+## Where to look hardest (batch 2)
+
+* `ESumLaneW.PostF` is conditional, unlike the other sums. A caller must show every `dot` defined, by equal lengths: the chunks of 64 against `eq_z` of 64 elements.
+* The packing in `ESumBlockW.loop_ok`: the step fact `hs` inside `hpk` is stated with `M.getMem (R .x22 - 24)` (the word as the code reloads it after the inner call) and proved before the run by `kw` (`kept` through `MemOk`).
+* `ESumFormW.outer`'s `hpk` derives `R' .x20 = R .x20` from `OInv`'s count and fixed `d`, so the term the continuation receives is the one `outer` started.

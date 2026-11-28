@@ -1,247 +1,200 @@
 /-
   Rv64mc.Proof.Field.ESumFormW
 
-  `Form::evaluate`'s sum (`E::sum` over the terms mapped to their monomials' products, index 33) computes it: a total
-  contract with the sum in its postcondition (`SumFnT`), from which the windowed partial contract follows (`specW`).
-  Beside `ESumFormT.SumPreT` it asks the terms to hold `ts` (`TermsAt`: each monomial's indices, below `2 ^ 64`, and
-  coefficient, the monomial owned unless empty) and the column `cols` (`EListAt`, its length, owned unless empty).
-  The sum is `sumL cols ts`: `Model.eSum` of each term's coefficient times its monomial's column entries
-  (`termL`), in limbs; `sumL_eq` is `Model.formEvaluateRust` in `E`. The loops are `ESumFormT`'s, their invariants
-  carrying the sum so far and the term's product so far.
+  `E::sum` over `self.terms.iter().map(|(monomial, c)| monomial.iter().fold(*c, |acc, &i| acc * column[i]))`
+  (`Form::evaluate`'s sum, index 33) computes its sum: a total contract with the sum in its postcondition
+  (`SumFnT`), from which the windowed partial contract follows (`specW`). Beside `ESumFormT`'s safety precondition it
+  asks the terms to be `ts` (`TermData`: each monomial's indices (`WordsAt`), their count, owned by the caller, and
+  the coefficient) and the column to be `cs` (`EListAt`, its length word, owned by the caller), so that the calls keep
+  them. The sum is `Model.eSum` of each term's product (`tval`, `Model.Layout.termValue` in limbs); an index past the
+  column panics. The loops are `ESumFormT`'s: the outer one carries the sum of the terms before the index in `s2`,
+  `s0`, the inner one the running product in `a0`, `a1`; `E::mul` through its total contract, whose postcondition is
+  the product.
 
   ## Main definitions
 
-  * `termL`, `sumL`, `TermsAt`, `PreF`, `PostF`, `SumFnT`, `specW`
+  * `pprod`, `tval`, `TermData`, `PreF`, `PostF`, `SumFnT`, `specW`
 
   ## Main results
 
-  * `sumL_eq`, `after`, `inner`, `outer`, `total`, `ofT`
+  * `after`, `inner`, `outer`, `total`, `ofT`
 -/
 
 import Rv64mc.Proof.Field.ESumFormT
-import Rv64mc.Core.HoldsOfHoldsTStop
-import Rv64mc.Model.Layout
+import Rv64mc.Proof.Field.ESumNovelW
+import Rv64mc.Proof.Field.ESumRcBitsW
 
 namespace Rv64mc.Proof.Field.ESumFormW
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV
 open Rv64mc.Proof.Runtime (Aborts)
 open Rv64mc.Proof.Runtime.MemsetT (InWin)
 open Rv64mc.Proof.Field.ESumWinT (TabW)
-open Rv64mc.Proof.Field.KInvT (dropPost)
-open Rv64mc.Proof.Field.ESumFormT (TermsW SumPreT Mem OInv IInv call_back kept count_toNat off_eq)
+open Rv64mc.Proof.Field.ESumNovelW (owned_keeps)
+open Rv64mc.Proof.Field.ESumFormT (TermsW SumPreT Mem call_back kept count_toNat OInv IInv off_eq)
 open Rv64mc.Gen.Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0 (Link tmpl)
 
-/-- A term's value in limbs: its coefficient times its monomial's column entries, in order. -/
-def termL (cols : List Model.Limbs) (t : List Nat × Model.Limbs) : Model.Limbs :=
-  t.1.foldl (fun acc i => Model.eMul acc (cols.getD i Model.eZero)) t.2
+/-- The product of `c0` and the column's entries at the first `k` indices. -/
+def pprod (cs : List Model.Limbs) (mono : List Word) (c0 : Model.Limbs) (k : Nat) : Model.Limbs :=
+  (mono.take k).foldl (fun acc i => Model.eMul acc (cs.getD i.toNat Model.eZero)) c0
 
-/-- The terms' sum in limbs. -/
-def sumL (cols : List Model.Limbs) (ts : List (List Nat × Model.Limbs)) : Model.Limbs :=
-  Model.eSum (ts.map (termL cols))
+/-- A term's value: its coefficient times the column's entries at its monomial's indices. -/
+def tval (cs : List Model.Limbs) (t : List Word × Model.Limbs) : Model.Limbs := pprod cs t.1 t.2 t.1.length
 
-theorem sumL_eq (f : Form) (cols : List E) :
-    sumL (cols.map Model.limbs) (f.terms.map fun t => (t.1, Model.limbs t.2)) =
-      Model.limbs (Model.formEvaluateRust f cols) := by
-  have g : ∀ k, (cols.map Model.limbs).getD k Model.eZero = Model.limbs (cols.getD k 0) := fun k => by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getD_eq_getElem?_getD]
-    cases cols[k]? <;> simp [Model.limbs_zero]
-  have ht : ∀ (ms : List Nat) (c : E), ms.foldl (fun acc i => Model.eMul acc (Model.limbs (cols.getD i 0)))
-      (Model.limbs c) = Model.limbs (ms.foldl (fun acc i => acc * cols.getD i 0) c) := by
-    intro ms; induction ms with
-    | nil => intro c; rfl
-    | cons i ms ih => intro c; simp only [List.foldl_cons, Model.eMul_eq, ih]
-  have hm : (f.terms.map fun t => (t.1, Model.limbs t.2)).map (termL (cols.map Model.limbs)) =
-      (f.terms.map (Model.termValue (cols.getD · 0))).map Model.limbs := by
-    rw [List.map_map, List.map_map]
-    apply List.map_congr_left
-    intro t _
-    simp only [Function.comp, termL, g, ht, Model.termValue]
-  unfold sumL Model.formEvaluateRust
-  rw [hm, Model.eSum_eq]
-  rfl
+theorem pprod_succ {cs : List Model.Limbs} {mono : List Word} {c0 : Model.Limbs} {k : Nat} (hk : k < mono.length) :
+    pprod cs mono c0 (k + 1) = Model.eMul (pprod cs mono c0 k) (cs.getD mono[k].toNat Model.eZero) := by
+  rw [pprod, List.take_add_one, List.foldl_append, List.getElem?_eq_getElem hk]; rfl
 
-/-- **The terms `ts` from `q`**: each one's monomial length and indices (each below `2 ^ 64`), its coefficient's
-    limbs, and its monomial owned at `top` unless empty. -/
-def TermsAt (env : Env) (m : MachineState) (top q : Word) (ts : List (List Nat × Model.Limbs)) : Prop :=
-  ∀ j (h : j < ts.length),
-    (m.getMem (q + BitVec.ofNat 64 (40 * j) + 16#64)).toNat = ts[j].1.length ∧
-    WordsAt m (m.getMem (q + BitVec.ofNat 64 (40 * j) + 8#64)) (ts[j].1.map (BitVec.ofNat 64)) ∧
-    (∀ i ∈ ts[j].1, i < 2 ^ 64) ∧
-    m.getMem (q + BitVec.ofNat 64 (40 * j) + 24#64) = ts[j].2.1 ∧
-    m.getMem (q + BitVec.ofNat 64 (40 * j) + 32#64) = ts[j].2.2 ∧
-    (ts[j].1 = [] ∨ env.Owned m top (m.getMem (q + BitVec.ofNat 64 (40 * j) + 8#64)) (8 * ts[j].1.length))
+/-- The sum of the first `j` terms' values. -/
+def osum (cs : List Model.Limbs) (ts : List (List Word × Model.Limbs)) (j : Nat) : Model.Limbs :=
+  ((ts.map (tval cs)).take j).foldl Model.eAdd Model.eZero
 
-/-- The functional precondition: `SumPreT`, the terms holding `ts`, the column holding `cols` (owned unless empty). -/
-def PreF (env : Env) (ts : List (List Nat × Model.Limbs)) (cols : List Model.Limbs) (regs : Reg → Word)
+theorem osum_succ {cs : List Model.Limbs} {ts : List (List Word × Model.Limbs)} {j : Nat} (hj : j < ts.length) :
+    osum cs ts (j + 1) = Model.eAdd (osum cs ts j) (tval cs ts[j]) := by
+  have hj' : j < (ts.map (tval cs)).length := by simp [hj]
+  rw [osum, List.take_add_one, List.foldl_append, List.getElem?_eq_getElem hj']
+  simp [osum]
+
+theorem osum_len (cs : List Model.Limbs) (ts : List (List Word × Model.Limbs)) :
+    osum cs ts ts.length = Model.eSum (ts.map (tval cs)) := by
+  rw [osum, show ts.length = (ts.map (tval cs)).length by simp, List.take_length]; rfl
+
+/-- **The terms at `q`** (`40` bytes each: the monomial's capacity, pointer and length, the coefficient's limbs) hold
+    `ts`, each monomial owned by the caller at `top`. -/
+structure TermData (env : Env) (top : Word) (m : MachineState) (q : Word) (ts : List (List Word × Model.Limbs)) :
+    Prop where
+  bnd : q.toNat + 40 * ts.length < 2 ^ 64
+  mono : ∀ j (h : j < ts.length), WordsAt m (m.getMem (q + BitVec.ofNat 64 (40 * j) + 8#64)) ts[j].1
+  mlen : ∀ j (h : j < ts.length), m.getMem (q + BitVec.ofNat 64 (40 * j) + 16#64) = BitVec.ofNat 64 ts[j].1.length
+  mown : ∀ j (h : j < ts.length),
+    env.Owned m top (m.getMem (q + BitVec.ofNat 64 (40 * j) + 8#64)) (8 * ts[j].1.length)
+  c0 : ∀ j (h : j < ts.length), m.getMem (q + BitVec.ofNat 64 (40 * j) + 24#64) = ts[j].2.1
+  c1 : ∀ j (h : j < ts.length), m.getMem (q + BitVec.ofNat 64 (40 * j) + 32#64) = ts[j].2.2
+
+/-- The functional precondition: `ESumFormT`'s, the terms `ts` (`TermData`, the end after them) and the column `cs`
+    (`EListAt`, its length word, owned by the caller). -/
+def PreF (env : Env) (ts : List (List Word × Model.Limbs)) (cs : List Model.Limbs) (regs : Reg → Word)
     (m : MachineState) : Prop :=
   SumPreT env regs m ∧
-    (m.getMem (regs .x10 + 8#64)).toNat - (m.getMem (regs .x10)).toNat = 40 * ts.length ∧
-    TermsAt env m (regs .x2) (m.getMem (regs .x10)) ts ∧
-    EListAt m (m.getMem (regs .x10 + 16#64)) cols ∧ (m.getMem (regs .x10 + 24#64)).toNat = cols.length ∧
-    (cols = [] ∨ env.Owned m (regs .x2) (m.getMem (regs .x10 + 16#64)) (16 * cols.length))
+    m.getMem (regs .x10 + 8#64) = m.getMem (regs .x10) + BitVec.ofNat 64 (40 * ts.length) ∧
+    TermData env (regs .x2) m (m.getMem (regs .x10)) ts ∧ EListAt m (m.getMem (regs .x10 + 16#64)) cs ∧
+    m.getMem (regs .x10 + 24#64) = BitVec.ofNat 64 cs.length ∧
+    env.Owned m (regs .x2) (m.getMem (regs .x10 + 16#64)) (16 * cs.length)
 
 /-- The sum's limbs in `a0`, `a1`. -/
-def PostF (ts : List (List Nat × Model.Limbs)) (cols : List Model.Limbs) (_regs : Reg → Word) (_m : MachineState)
+def PostF (ts : List (List Word × Model.Limbs)) (cs : List Model.Limbs) (_regs : Reg → Word) (_m : MachineState)
     (r' : Reg → Word) (_m' : MachineState) : Prop :=
-  r' .x10 = (sumL cols ts).1 ∧ r' .x11 = (sumL cols ts).2
+  r' .x10 = (Model.eSum (ts.map (tval cs))).1 ∧ r' .x11 = (Model.eSum (ts.map (tval cs))).2
 
-/-- **The functional total contract**, or the guest's abort. -/
+/-- **The functional total contract.** -/
 def SumFnT (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ ts cols, HoldsT env p i need (PreF env ts cols) (PostF ts cols) (Stop := AbortStop)
+  ∀ ts cs, HoldsT env p i need (PreF env ts cs) (PostF ts cs) (Stop := AbortStop)
 
 /-- **The windowed partial contract.** -/
 def specW (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ ts cols, HoldsW env p i need (PreF env ts cols) (PostF ts cols) (fun _ _ _ => False)
+  ∀ ts cs, HoldsW env p i need (PreF env ts cs) (PostF ts cs) (fun _ _ _ => False)
 
 theorem ofT {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : SumFnT env p i need) : specW env p i need :=
-  fun ts cols => (h ts cols).holds_abort_code
+  fun ts cs => (h ts cs).holds_abort_code
 
-/-- The sum of the first `j + 1` terms. -/
-theorem sumL_succ {cols : List Model.Limbs} {ts : List (List Nat × Model.Limbs)} {j : Nat} (hj : j < ts.length) :
-    sumL cols (ts.take (j + 1)) = Model.eAdd (sumL cols (ts.take j)) (termL cols ts[j]) := by
-  rw [sumL, sumL, List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some, List.map_append,
-    Model.eSum, Model.eSum, List.foldl_append]
-  rfl
-
-/-- A term's product over the first `k + 1` indices. -/
-theorem prod_succ {cols : List Model.Limbs} {ms : List Nat} {c : Model.Limbs} {k : Nat} (hk : k < ms.length) :
-    (ms.take (k + 1)).foldl (fun acc i => Model.eMul acc (cols.getD i Model.eZero)) c =
-      Model.eMul ((ms.take k).foldl (fun acc i => Model.eMul acc (cols.getD i Model.eZero)) c)
-        (cols.getD ms[k] Model.eZero) := by
-  rw [List.take_add_one, List.getElem?_eq_getElem hk, Option.toList_some, List.foldl_append]
-  rfl
-
-/-- Term `j`, or a default past the end. -/
-abbrev tm (ts : List (List Nat × Model.Limbs)) (j : Nat) : List Nat × Model.Limbs := ts.getD j ([], Model.eZero)
-
-/-- A term's product over its first `r` indices. -/
-def pre (cols : List Model.Limbs) (t : List Nat × Model.Limbs) (r : Nat) : Model.Limbs :=
-  (t.1.take r).foldl (fun acc i => Model.eMul acc (cols.getD i Model.eZero)) t.2
-
-/-- The outer loop's head: `OInv`, and the sum of the terms before `x20` in `(x18, x8)`. -/
-def OInvF (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (q c cl : Word)
-    (ts : List (List Nat × Model.Limbs)) (cols : List Model.Limbs) (d : Nat) (R : Reg → Word) (M : MachineState) :
-    Prop :=
-  OInv env ret top regs m q c cl ts.length d R M ∧ R .x18 = (sumL cols (ts.take (R .x20).toNat)).1 ∧
-    R .x8 = (sumL cols (ts.take (R .x20).toNat)).2
-
-/-- The inner loop's head: `IInv`, the sum so far, and the term's product over its indices before `x24` in
-    `(x10, x11)`. -/
-def IInvF (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (q c cl : Word)
-    (ts : List (List Nat × Model.Limbs)) (cols : List Model.Limbs) (d : Nat) (mp : Word) (k : Nat)
-    (R : Reg → Word) (M : MachineState) : Prop :=
-  IInv env ret top regs m q c cl ts.length d mp (tm ts (R .x20).toNat).1.length k R M ∧
-    R .x18 = (sumL cols (ts.take (R .x20).toNat)).1 ∧ R .x8 = (sumL cols (ts.take (R .x20).toNat)).2 ∧
-    R .x10 = (pre cols (tm ts (R .x20).toNat) ((tm ts (R .x20).toNat).1.length - k)).1 ∧
-    R .x11 = (pre cols (tm ts (R .x20).toNat) ((tm ts (R .x20).toNat).1.length - k)).2
-
-/-- The continuation, with the sum. -/
-abbrev ContF (env : Env) (p : Lprog (Op Reg) Reg) (Q : State rvIsa → Prop) (ts : List (List Nat × Model.Limbs))
-    (cols : List Model.Limbs) (ret top : Word) (rest : List Frame) (regs : Reg → Word) (m : MachineState) : Prop :=
-  ∀ r' m', HoldsT.post env (PostF ts cols) (fun _ _ _ => False) ret top regs m r' m' →
-    rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩
+/-- The outer loop's head: `ESumFormT.OInv`, the sum of the terms before the index `x20` in `s2`, `s0`. -/
+def OInvF (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (ts : List (List Word × Model.Limbs))
+    (cs : List Model.Limbs) (q c cl : Word) (d : Nat) (R : Reg → Word) (M : MachineState) : Prop :=
+  OInv env ret top regs m q c cl ts.length d R M ∧ R .x18 = (osum cs ts (R .x20).toNat).1 ∧
+    R .x8 = (osum cs ts (R .x20).toNat).2
 
 set_option rv_sym.heap true in
-/-- **The step to the next term** (instruction 27), the term's value in `(x10, x11)`: added to the sum, then the
-    return after the last term, or the outer loop's head with one term fewer (`hnext`). -/
+/-- **The step to the next term** (instruction 27), the term's value in `a0`, `a1`: added to the sum, the index
+    advanced, then the return after the last term, or the outer loop's head with one term fewer (`hnext`). -/
 theorem after (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
+    {ts : List (List Word × Model.Limbs)} {cs : List Model.Limbs}
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    {ts : List (List Nat × Model.Limbs)} {cols : List Model.Limbs}
-    (hk : ∀ r' m', HoldsT.post env (PostF ts cols) (fun _ _ _ => False) ret top regs m r' m' →
+    (hk : ∀ r' m', HoldsT.post env (PostF ts cs) (fun _ _ _ => False) ret top regs m r' m' →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     (hlim : env.stackLimit.toNat + 80 ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
-    {q c cl : Word} {d : Nat} (hnext : ∀ R M, 2 ≤ d → OInvF env ret top regs m q c cl ts cols (d - 1) R M →
+    {q c cl : Word} {d : Nat} (hnext : ∀ R M, 2 ≤ d → OInvF env ret top regs m ts cs q c cl (d - 1) R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 62, ret, top⟩ :: rest, R, M⟩) :
-    ∀ R M, OInv env ret top regs m q c cl ts.length d R M →
-      R .x18 = (sumL cols (ts.take (R .x20).toNat)).1 → R .x8 = (sumL cols (ts.take (R .x20).toNat)).2 →
-      R .x10 = (termL cols (tm ts (R .x20).toNat)).1 → R .x11 = (termL cols (tm ts (R .x20).toNat)).2 →
+    ∀ R M, OInvF env ret top regs m ts cs q c cl d R M → (hj : (R .x20).toNat < ts.length) →
+      R .x10 = (tval cs ts[(R .x20).toNat]).1 → R .x11 = (tval cs ts[(R .x20).toNat]).2 →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 54, ret, top⟩ :: rest, R, M⟩ := by
-  intro R M hI h18 h8 h10 h11
-  obtain ⟨-, -, -, -, -, -, -, h21, h20, hd1, hM⟩ := id hI
+  intro R M hI hj h10 h11
+  obtain ⟨⟨-, -, -, -, -, -, -, h21, h20, hd1, hM⟩, h18, h8⟩ := id hI
   have hx20 : (R .x20 + 1#64).toNat = (R .x20).toNat + 1 := toNat_add_ofNat (by have := (R .x21).isLt; omega)
-  have hj : (R .x20).toNat < ts.length := by omega
-  have hs := sumL_succ (cols := cols) hj
-  rw [← List.getD_eq_getElem _ ([], Model.eZero) hj] at hs
-  rv_introT hI
-  have hx := fun (h : (R .x20).toNat + 1 = ts.length) => List.take_of_length_le (l := ts) (Nat.le_of_eq h.symm)
+  have hs := osum_succ (cs := cs) hj
+  rw [← hx20] at hs
+  have hI' : OInv env ret top regs m q c cl ts.length d R M ∧ R .x18 = (osum cs ts (R .x20).toNat).1 ∧
+      R .x8 = (osum cs ts (R .x20).toNat).2 ∧ R .x10 = (tval cs ts[(R .x20).toNat]).1 ∧
+      R .x11 = (tval cs ts[(R .x20).toNat]).2 := ⟨hI.1, h18, h8, h10, h11⟩
+  clear hI h18 h8 h10 h11
+  rv_introT hI'
   rv_symT hp stop [62] with [hlim]
-  · have hj1 : (R .x20).toNat + 1 = ts.length := by have := congrArg BitVec.toNat hc; rw [hx20] at this; omega
-    rw [← hx hj1, hs]; simp only [Model.eAdd]; rw [h10, h18]; exact BitVec.xor_comm _ _
-  · have hj1 : (R .x20).toNat + 1 = ts.length := by have := congrArg BitVec.toNat hc; rw [hx20] at this; omega
-    rw [← hx hj1, hs]; simp only [Model.eAdd]; rw [h11, h8]; exact BitVec.xor_comm _ _
-  have hd2 : 2 ≤ d := Nat.le_of_not_lt fun h => hc (BitVec.eq_of_toNat_eq (by omega))
-  refine hnext _ _ hd2 ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, h21, ?_, by omega, hM⟩, ?_, ?_⟩ <;> simp only [Tactic.rf]
-  · omega
-  · rw [hx20, hs]; simp only [Model.eAdd]; rw [h10, h18]; exact BitVec.xor_comm _ _
-  · rw [hx20, hs]; simp only [Model.eAdd]; rw [h11, h8]; exact BitVec.xor_comm _ _
+  · have hz : (R .x20).toNat + 1 = ts.length := by have := congrArg BitVec.toNat hc; omega
+    rw [← osum_len, ← hz, osum_succ hj]; exact BitVec.xor_comm _ _
+  · have hz : (R .x20).toNat + 1 = ts.length := by have := congrArg BitVec.toNat hc; omega
+    rw [← osum_len, ← hz, osum_succ hj]; exact BitVec.xor_comm _ _
+  · have hd2 : 2 ≤ d := Nat.le_of_not_lt fun h => hc (BitVec.eq_of_toNat_eq (by omega))
+    refine hnext _ _ hd2 ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, h21, ?_, by omega, hM⟩, ?_, ?_⟩
+    all_goals simp only [Tactic.rf]
+    · omega
+    · rw [hs]; exact BitVec.xor_comm _ _
+    · rw [hs]; exact BitVec.xor_comm _ _
 
-/-- A word the caller owns, read through `MemOk` at an offset of an owned object. -/
-theorem kept_at {env : Env} {ret top : Word} {regs : Reg → Word} {m M : MachineState} (hM : Mem env ret top regs m M)
-    (hlim : env.stackLimit.toNat ≤ top.toNat) {a : Word} {n o : Nat} (ho : env.Owned m top a n) (hon : o + 8 ≤ n) :
-    M.getMem (a + BitVec.ofNat 64 o) = m.getMem (a + BitVec.ofNat 64 o) :=
-  kept hM hlim (by rw [toNat_add_ofNat (by have := ho.2; omega)]; rcases ho.1 with h | h <;> omega)
+/-- The inner loop's head: `ESumFormT.IInv` over the monomial `mono`, the outer sum, and the product of `c0` and the
+    entries at the indices before the next in `a0`, `a1`. -/
+def IInvF (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (ts : List (List Word × Model.Limbs))
+    (cs : List Model.Limbs) (q c cl : Word) (d : Nat) (mp : Word) (mono : List Word) (c0 : Model.Limbs) (k : Nat)
+    (R : Reg → Word) (M : MachineState) : Prop :=
+  IInv env ret top regs m q c cl ts.length d mp mono.length k R M ∧ R .x18 = (osum cs ts (R .x20).toNat).1 ∧
+    R .x8 = (osum cs ts (R .x20).toNat).2 ∧ R .x10 = (pprod cs mono c0 (mono.length - k)).1 ∧
+    R .x11 = (pprod cs mono c0 (mono.length - k)).2
 
-/-- A column entry below the length, read through `MemOk` at the code's address `c + (x << 4)`. -/
-theorem col_val {env : Env} {ret top : Word} {regs : Reg → Word} {m M : MachineState} (hM : Mem env ret top regs m M)
-    (hlim : env.stackLimit.toNat ≤ top.toNat) {c : Word} {cols : List Model.Limbs} (hcols : EListAt m c cols)
-    (hco : cols = [] ∨ env.Owned m top c (16 * cols.length)) {x : Word} (hx : x.toNat < cols.length) :
-    M.getMem (c + x <<< 4) = (cols.getD x.toNat Model.eZero).1 ∧
-      M.getMem (c + x <<< 4 + 8#64) = (cols.getD x.toNat Model.eZero).2 := by
-  have ho := hco.resolve_left (List.ne_nil_of_length_pos (by omega))
-  have hb := hcols.1
-  simp only [Layouts.E.byteSize] at hb
-  have es : x <<< 4 = BitVec.ofNat 64 (16 * x.toNat) := by
-    apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_shiftLeft]; simp only [Nat.shiftLeft_eq, BitVec.toNat_ofNat]
-    omega
-  have h' := hcols.2 _ hx
-  simp only [EAt, Layouts.E.c0, Layouts.E.c1, Layouts.E.byteSize, BitVec.add_zero] at h'
-  rw [List.getD_eq_getElem _ _ hx, es]
-  refine ⟨?_, ?_⟩
-  · rw [show c + BitVec.ofNat 64 (16 * x.toNat) = c + BitVec.ofNat 64 (16 * x.toNat + 0) from rfl,
-      kept_at hM hlim ho (by omega)]
-    exact h'.1
-  · rw [BitVec.add_assoc, ← BitVec.ofNat_add, kept_at hM hlim ho (by omega), BitVec.ofNat_add, ← BitVec.add_assoc]
-    exact h'.2
+/-- The column's entry at an index below its length, both limbs, as the code addresses it. -/
+theorem col_val {M : MachineState} {c : Word} {cs : List Model.Limbs} (he : EListAt M c cs) {z : Word}
+    (hz : z < BitVec.ofNat 64 cs.length) :
+    M.getMem (c + z <<< 4) = (cs.getD z.toNat Model.eZero).1 ∧
+      M.getMem (c + z <<< 4 + 8#64) = (cs.getD z.toNat Model.eZero).2 := by
+  rw [BitVec.add_comm c]; exact ESumRcBitsW.entry_val he hz
 
 set_option rv_sym.heap true in
 /-- **The inner loop**, from its head: the index read and checked against the column's length (`panic_bounds_check`
-    past it), the column's entry, `E::mul` into the product, then back to the head (one index fewer) or the step to
-    the next term. -/
+    past it), the column's entry, `E::mul` of the product and it, then back to the head (one index fewer) or the step
+    to the next term (`hafter`, with the term's value). -/
 theorem inner (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     {need needU needP : Nat} (hnU : 80 + needU ≤ need) (hnP : 80 + needP ≤ need)
     (hmul : Field.EMulT.specT env p L.mul.idx needU) (hpanic : Aborts env p L.panicBoundsCheck.idx needP)
+    {ts : List (List Word × Model.Limbs)} {cs : List Model.Limbs}
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
-    {ts : List (List Nat × Model.Limbs)} {cols : List Model.Limbs} {q c cl mp : Word} {d : Nat}
-    (htab : TabW env c cl) (hwm : InWin env mp (8 * (tm ts (ts.length - d)).1.length)) (ham : mp.toNat % 8 = 0)
-    (hwords : WordsAt m mp ((tm ts (ts.length - d)).1.map (BitVec.ofNat 64)))
-    (hbnd : ∀ x ∈ (tm ts (ts.length - d)).1, x < 2 ^ 64)
-    (hown : env.Owned m top mp (8 * (tm ts (ts.length - d)).1.length))
-    (hcols : EListAt m c cols) (hcl : cl.toNat = cols.length)
-    (hcown : cols = [] ∨ env.Owned m top c (16 * cols.length))
-    (hafter : ∀ R M, OInv env ret top regs m q c cl ts.length d R M →
-      R .x18 = (sumL cols (ts.take (R .x20).toNat)).1 → R .x8 = (sumL cols (ts.take (R .x20).toNat)).2 →
-      R .x10 = (termL cols (tm ts (R .x20).toNat)).1 → R .x11 = (termL cols (tm ts (R .x20).toNat)).2 →
+    (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
+    {q c cl mp : Word} {d : Nat} {mono : List Word} {c0 : Model.Limbs} (htab : TabW env c cl)
+    (hwm : InWin env mp (8 * mono.length)) (ham : mp.toNat % 8 = 0) (hmw : WordsAt m mp mono)
+    (hmo : env.Owned m top mp (8 * mono.length)) (hce : EListAt m c cs) (hcl : cl = BitVec.ofNat 64 cs.length)
+    (hco : env.Owned m top c (16 * cs.length))
+    (hafter : ∀ R M, OInvF env ret top regs m ts cs q c cl d R M →
+      R .x10 = (pprod cs mono c0 mono.length).1 → R .x11 = (pprod cs mono c0 mono.length).2 →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 54, ret, top⟩ :: rest, R, M⟩) :
-    ∀ k R M, IInvF env ret top regs m q c cl ts cols d mp k R M →
+    ∀ k R M, IInvF env ret top regs m ts cs q c cl d mp mono c0 k R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 80, ret, top⟩ :: rest, R, M⟩ := by
-  refine Total.loop (I := rvIsa) (IInvF env ret top regs m q c cl ts cols d mp) fun k R M hI ih => ?_
+  refine Total.loop (I := rvIsa) (IInvF env ret top regs m ts cs q c cl d mp mono c0) fun k R M hI ih => ?_
   have hlay := env.layout
   obtain ⟨⟨⟨-, -, -, -, -, h22, h9, h21, h20, hd1, hM⟩, h23, hk1, hkl, h24⟩, h18, h8, h10, h11⟩ := id hI
-  have hj : (R .x20).toNat = ts.length - d := by omega
-  rw [hj] at hkl h24 h18 h8 h10 h11
   have hlim : env.stackLimit.toNat + 80 ≤ top.toNat := by omega
   have hwl := hwm.lt
-  have hd := hwm.dword (x := R .x24) (o := 8 * ((tm ts (ts.length - d)).1.length - k)) hW ham h24 (by omega) (by omega)
-  -- the index the head reads
-  have hlt : (tm ts (ts.length - d)).1.length - k < ((tm ts (ts.length - d)).1.map (BitVec.ofNat 64)).length := by
-    rw [List.length_map]; omega
-  have e24 : R .x24 = mp + BitVec.ofNat 64 (8 * ((tm ts (ts.length - d)).1.length - k)) :=
-    BitVec.eq_of_toNat_eq (by rw [h24, toNat_add_ofNat (by have := hwords.1; rw [List.length_map] at this; omega)])
-  have vk : M.getMem (R .x24) = BitVec.ofNat 64 (tm ts (ts.length - d)).1[(tm ts (ts.length - d)).1.length - k] := by
-    rw [e24, kept_at hM (by omega) hown (by omega), hwords.2 _ hlt, List.getElem_map]
+  have hd := hwm.dword (x := R .x24) (o := 8 * (mono.length - k)) hW ham h24 (by omega) (by omega)
+  have hjm : mono.length - k < mono.length := by omega
+  have e24 : R .x24 = mp + BitVec.ofNat 64 (8 * (mono.length - k)) :=
+    BitVec.eq_of_toNat_eq (by rw [h24, toNat_add_ofNat (by omega)])
+  have vi : M.getMem (R .x24) = mono[mono.length - k] := by
+    rw [e24, ← (hmw.keep (owned_keeps hM.1 hnx (by omega) hmo)).2 _ hjm]
+  have hcM := hce.keep (owned_keeps hM.1 hnx (by omega) hco)
+  have hs := pprod_succ (cs := cs) (c0 := c0) hjm
+  have hpk : PLift (EListAt M c cs ∧ M.getMem (R .x24) = mono[mono.length - k] ∧
+      pprod cs mono c0 (mono.length - k + 1) =
+        Model.eMul (pprod cs mono c0 (mono.length - k)) (cs.getD mono[mono.length - k].toNat Model.eZero)) :=
+    ⟨⟨hcM, vi, hs⟩⟩
+  clear hcM vi hs hmw hce hmo hco e24
   rv_introT hI
   rv_symT hp stop [54, 80] with [hL, hlim] using [hmul, hpanic]
   any_goals first
@@ -250,38 +203,28 @@ theorem inner (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     | exact (htab.entry hW hc).2.1
     | exact (htab.entry hW hc).2.2
   all_goals
-    have hM1 := call_back hret2_14 keep2_1 hret2_18 hret2_15 hlim hM
-    have hx : (M.getMem (R .x24)).toNat < cols.length := by rw [← hcl]; exact hc_1
-    have hcv := col_val hM (by omega) hcols hcown hx
-    have hi : (M.getMem (R .x24)).toNat = (tm ts (ts.length - d)).1[(tm ts (ts.length - d)).1.length - k] := by
-      rw [vk, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hbnd _ (List.getElem_mem _))]
-    have hps := prod_succ (cols := cols) (ms := (tm ts (ts.length - d)).1) (c := (tm ts (ts.length - d)).2)
-      (k := (tm ts (ts.length - d)).1.length - k) (by omega)
+    obtain ⟨hcM, vi, hs⟩ := hpk.down
+    have hM1 := call_back hret2_14 keep2_1 (by assumption) hret2_15 hlim hM
+    rw [vi] at hc_1
+    have hv := col_val hcM (hcl ▸ hc_1)
   -- back to the head, one index fewer
   · have hk2 : 2 ≤ k := Nat.le_of_not_lt fun h => hc (BitVec.eq_of_toNat_eq (by
       rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega))
     refine ih (k - 1) _ _ (by omega) ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, h21, h20, hd1, hM1⟩, ?_, by omega,
-      ?_, ?_⟩, rfl, rfl, ?_, ?_⟩
+      by omega, ?_⟩, ?_, ?_, ?_, ?_⟩
     all_goals simp only [Tactic.rf]
     · rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-    · rw [hj]; omega
-    · rw [hj]; rw [toNat_add_ofNat (by omega)]; omega
-    · rw [hj, hcv.1, hcv.2, hi, pre, pre, show (tm ts (ts.length - d)).1.length - (k - 1) =
-        (tm ts (ts.length - d)).1.length - k + 1 by omega, hps, Prod.mk.eta]
-    · rw [hj, hcv.1, hcv.2, hi, pre, pre, show (tm ts (ts.length - d)).1.length - (k - 1) =
-        (tm ts (ts.length - d)).1.length - k + 1 by omega, hps, Prod.mk.eta]
+    · rw [toNat_add_ofNat (by omega)]; omega
+    all_goals rw [vi, show mono.length - (k - 1) = mono.length - k + 1 by omega, hs, hv.1, hv.2]
   -- the step to the next term
   · have hk1' : k = 1 := by
       have := congrArg BitVec.toNat hc; rw [BitVec.toNat_add] at this; simp only [BitVec.toNat_ofNat] at this; omega
     subst hk1'
-    have ht : termL cols (tm ts (ts.length - d)) =
-        pre cols (tm ts (ts.length - d)) ((tm ts (ts.length - d)).1.length - 1 + 1) := by
-      rw [termL, pre, show (tm ts (ts.length - d)).1.length - 1 + 1 = (tm ts (ts.length - d)).1.length by omega,
-        List.take_length]
-    refine hafter _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, h21, h20, hd1, hM1⟩ rfl rfl ?_ ?_ <;>
-      simp only [Tactic.rf]
-    · rw [hj, hcv.1, hcv.2, hi, ht, pre, pre, hps, Prod.mk.eta]
-    · rw [hj, hcv.1, hcv.2, hi, ht, pre, pre, hps, Prod.mk.eta]
+    refine hafter _ _ ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, h21, h20, hd1, hM1⟩, by simp only [Tactic.rf],
+      by simp only [Tactic.rf]⟩ ?_ ?_
+    all_goals simp only [Tactic.rf]
+    all_goals rw [show pprod cs mono c0 mono.length = pprod cs mono c0 (mono.length - 1 + 1) by congr 1; omega, hs,
+      vi, hv.1, hv.2]
 
 set_option rv_sym.heap true in
 /-- **The outer loop**, from its head: the term's monomial length and coefficient read, then the inner loop from its
@@ -289,19 +232,20 @@ set_option rv_sym.heap true in
 theorem outer (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     {need needU needP : Nat} (hnU : 80 + needU ≤ need) (hnP : 80 + needP ≤ need)
     (hmul : Field.EMulT.specT env p L.mul.idx needU) (hpanic : Aborts env p L.panicBoundsCheck.idx needP)
+    {ts : List (List Word × Model.Limbs)} {cs : List Model.Limbs}
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    {ts : List (List Nat × Model.Limbs)} {cols : List Model.Limbs}
-    (hk : ∀ r' m', HoldsT.post env (PostF ts cols) (fun _ _ _ => False) ret top regs m r' m' →
+    (hk : ∀ r' m', HoldsT.post env (PostF ts cs) (fun _ _ _ => False) ret top regs m r' m' →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
-    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
+    (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
     {q c cl : Word} (htab : TabW env c cl) (hwq : InWin env q (40 * ts.length)) (haq : q.toNat % 8 = 0)
-    (hoq : env.Owned m top q (40 * ts.length)) (hts : TermsW env m q ts.length) (hta : TermsAt env m top q ts)
-    (hcols : EListAt m c cols) (hcl : cl.toNat = cols.length)
-    (hcown : cols = [] ∨ env.Owned m top c (16 * cols.length)) :
-    ∀ d R M, OInvF env ret top regs m q c cl ts cols d R M →
+    (hoq : env.Owned m top q (40 * ts.length)) (hts : TermsW env m q ts.length) (htd : TermData env top m q ts)
+    (hce : EListAt m c cs) (hcl : cl = BitVec.ofNat 64 cs.length) (hco : env.Owned m top c (16 * cs.length)) :
+    ∀ d R M, OInvF env ret top regs m ts cs q c cl d R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 62, ret, top⟩ :: rest, R, M⟩ := by
-  refine Total.loop (I := rvIsa) (OInvF env ret top regs m q c cl ts cols) fun d R M hI ih => ?_
+  refine Total.loop (I := rvIsa) (OInvF env ret top regs m ts cs q c cl) fun d R M hI ih => ?_
   have hlay := env.layout
   obtain ⟨⟨-, -, -, -, -, -, -, h21, h20, hd1, hM⟩, h18, h8⟩ := id hI
   have hlim : env.stackLimit.toNat + 80 ≤ top.toNat := by omega
@@ -318,92 +262,90 @@ theorem outer (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   have k16 := ko 16 (by omega)
   have k24 := ko 24 (by omega)
   have k32 := ko 32 (by omega)
-  obtain ⟨tl, tw, tb, tc1, tc2, tow⟩ := hta _ hj
-  have hg : tm ts (R .x20).toNat = ts[(R .x20).toNat] := List.getD_eq_getElem _ _ hj
+  rw [htd.c0 _ hj] at k24
+  rw [htd.c1 _ hj] at k32
+  rw [htd.mlen _ hj] at k16
+  have hpk : PLift (∀ R' M', OInvF env ret top regs m ts cs q c cl d R' M' →
+      R' .x10 = (pprod cs ts[(R .x20).toNat].1 ts[(R .x20).toNat].2 ts[(R .x20).toNat].1.length).1 →
+      R' .x11 = (pprod cs ts[(R .x20).toNat].1 ts[(R .x20).toNat].2 ts[(R .x20).toNat].1.length).2 →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 54, ret, top⟩ :: rest, R', M'⟩) :=
+    ⟨fun R' M' h' h10 h11 => by
+      have he : R' .x20 = R .x20 := BitVec.eq_of_toNat_eq (by have := h'.1.2.2.2.2.2.2.2.2.1; omega)
+      have := hafter R' M' h' (by rw [he]; exact hj)
+      simp only [he] at this
+      exact this h10 h11⟩
+  clear hafter
   rv_introT hI
   rv_symT hp stop [54, 80] with [hL, hlim]
   any_goals (rw [hoff]; first
     | exact (hwq.dword_add hW haq et (by omega) (by omega)).1
     | exact (hwq.dword_add hW haq et (by omega) (by omega)).2)
-  all_goals rw [hoff, k8, k16, k24, k32] at *
+  all_goals rw [hoff] at *
   -- an empty monomial: the step to the next term
-  · have hl0 : ts[(R .x20).toNat].1 = [] := List.eq_nil_of_length_eq_zero (by rw [← tl, hc]; rfl)
-    refine hafter _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, h21, h20, hd1, hM⟩ rfl rfl ?_ ?_ <;>
-      simp only [Tactic.rf, hg, termL, hl0, List.foldl_nil]
-    · exact tc1
-    · exact tc2
+  · rw [k16] at hc
+    have hb := (htd.mono _ hj).1
+    have h0 : ts[(R .x20).toNat].1.length = 0 := by
+      have := congrArg BitVec.toNat hc; rw [BitVec.toNat_ofNat] at this; simp at this; omega
+    refine hpk.down _ _ ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, h21, h20, hd1, hM⟩, rfl, rfl⟩ ?_ ?_
+    all_goals simp only [Tactic.rf]
+    all_goals rw [h0]
+    · rw [k24]; rfl
+    · rw [k32]; rfl
   -- the inner loop from the monomial's first index
-  · have hne : (m.getMem (q + BitVec.ofNat 64 (40 * (R .x20).toNat) + 16#64)).toNat ≠ 0 := fun h =>
-      hc (BitVec.eq_of_toNat_eq h)
+  · rw [k8, k16, k24, k32]
+    rw [k16] at hc
+    have hne : (m.getMem (q + BitVec.ofNat 64 (40 * (R .x20).toNat) + 16#64)).toNat ≠ 0 := by
+      rw [htd.mlen _ hj]; exact fun h => hc (BitVec.eq_of_toNat_eq h)
     obtain ⟨hwm, ham⟩ := (hts _ hj).resolve_left hne
-    have hjd : (R .x20).toNat = ts.length - d := by omega
-    have hg2 : tm ts (ts.length - d) = ts[(R .x20).toNat] := by rw [← hjd]; exact hg
-    have hown := tow.resolve_left fun h => hne (by rw [tl, h]; rfl)
+    rw [htd.mlen _ hj, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (htd.mono _ hj).1; omega)] at hwm
     have := hwm.lt
-    refine inner env p i L hp hL hnU hnP hmul hpanic hstop hstk hal hW htab (by rw [hg2, ← tl]; exact hwm) ham
-      (by rw [hg2]; exact tw) (by rw [hg2]; exact tb) (by rw [hg2]; exact hown) hcols hcl hcown hafter _ _ _
-      ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, h21, h20, hd1, hM⟩, rfl, ?_, ?_, ?_⟩, rfl, rfl, ?_, ?_⟩ <;>
-      simp only [Tactic.rf, hg, pre]
-    · omega
-    · rw [tl]
-    · rw [tl]; simp
-    · rw [tl, Nat.sub_self, List.take_zero, List.foldl_nil]; exact tc1
-    · rw [tl, Nat.sub_self, List.take_zero, List.foldl_nil]; exact tc2
+    have hl1 : 1 ≤ ts[(R .x20).toNat].1.length := by
+      have h1 := hne; rw [htd.mlen _ hj, BitVec.toNat_ofNat] at h1
+      have h2 := (htd.mono _ hj).1
+      rw [Nat.mod_eq_of_lt (by omega)] at h1; omega
+    exact inner env p i L hp hL hnU hnP hmul hpanic hstop hstk hal hW hnx htab hwm ham (htd.mono _ hj)
+      (htd.mown _ hj) hce hcl hco hpk.down _ _ _
+      ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, h21, h20, hd1, hM⟩,
+        by simp only [Tactic.rf]; rw [BitVec.toNat_ofNat]; omega,
+        hl1, le_rfl, by simp only [Tactic.rf]; omega⟩, rfl, rfl,
+        by simp only [Tactic.rf, Nat.sub_self]; rfl, by simp only [Tactic.rf, Nat.sub_self]; rfl⟩
 
-/-- **`TermsAt` is kept** by a change that keeps every word a caller at `top` owns and `NEXT`, for a callee at a
-    lower `top'`. -/
-theorem termsAt_keep {env : Env} {m M : MachineState} {top top' q : Word} {ts : List (List Nat × Model.Limbs)}
-    (h : TermsAt env m top q ts) (hoq : ts.length = 0 ∨ env.Owned m top q (40 * ts.length))
-    (hk : ∀ a : Word, a.toNat < (env.next m).toNat ∨ top.toNat ≤ a.toNat → M.getMem a = m.getMem a)
-    (hn : env.next M = env.next m) (ht : top'.toNat ≤ top.toNat) : TermsAt env M top' q ts := by
-  intro j hj
-  obtain ⟨tl, tw, tb, tc1, tc2, tow⟩ := h j hj
-  have hoq := hoq.resolve_left (by omega)
-  have hq := hoq.2
-  have kq : ∀ o, o + 8 ≤ 40 → M.getMem (q + BitVec.ofNat 64 (40 * j) + BitVec.ofNat 64 o) =
-      m.getMem (q + BitVec.ofNat 64 (40 * j) + BitVec.ofNat 64 o) := fun o ho => by
-    refine hk _ ?_
-    rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
-    rcases hoq.1 with h | h <;> omega
-  have k8 := kq 8 (by omega)
-  have k16 := kq 16 (by omega)
-  have k24 := kq 24 (by omega)
-  have k32 := kq 32 (by omega)
-  rw [k8, k16, k24, k32]
-  refine ⟨tl, ?_, tb, tc1, tc2, ?_⟩
-  · rcases tow with h0 | ho
-    · rw [h0] at tw ⊢; exact ⟨tw.1, fun k hk => absurd hk (by simp)⟩
-    · refine tw.keep fun b hb => hk b ?_
-      unfold InRange at hb; rw [List.length_map] at hb
-      rcases ho.1 with h | h <;> omega
-  · rcases tow with h0 | ho
-    · exact .inl h0
-    · exact .inr ⟨by rw [hn]; rcases ho.1 with h | h <;> omega, ho.2⟩
+end Rv64mc.Proof.Field.ESumFormW
+
+namespace Rv64mc.Proof.Field.ESumFormW
+
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV
+open Rv64mc.Proof.Runtime (Aborts)
+open Rv64mc.Proof.Field.ESumFormT (count_toNat)
+open Rv64mc.Gen.Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0 (Link tmpl)
 
 set_option rv_sym.heap true in
-/-- **`Form::evaluate`'s sum computes it**: none for no terms, else the terms' count, then the outer loop from the
-    first term. -/
+/-- **`Form::evaluate`'s sum computes its sum**: none for no terms, else the terms' count, then the outer loop from
+    the first term. -/
 theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     {need needU needP : Nat} (hnU : 80 + needU ≤ need) (hnP : 80 + needP ≤ need)
     (hmul : Field.EMulT.specT env p L.mul.idx needU) (hpanic : Aborts env p L.panicBoundsCheck.idx needP) :
     SumFnT env p i need := by
-  intro ts cols
+  intro ts cs
   rv_autoT hp stop [62] with [hL]
-  any_goals
-    have h0 : ts = [] := List.eq_nil_of_length_eq_zero (by rw [hc] at hpre_15; omega)
-    subst h0; rfl
+  all_goals
+    have hbd := hpre_16.bnd
+    have hlen : (m.getMem (regs .x10 + 8#64)).toNat - (m.getMem (regs .x10)).toNat = 40 * ts.length := by
+      rw [hpre_15, toNat_add_ofNat (by omega)]; omega
+  · obtain rfl : ts = [] := List.eq_nil_of_length_eq_zero (by rw [← hc] at hlen; omega)
+    rfl
+  · obtain rfl : ts = [] := List.eq_nil_of_length_eq_zero (by rw [← hc] at hlen; omega)
+    rfl
   have hn := count_toNat hpre_10 hpre_11
+  rw [hlen, show 40 * ts.length / 40 = ts.length by omega] at hn hpre_13
   obtain ⟨hwq, haq, hoq⟩ := hpre_12.resolve_left (Ne.symm hc)
-  rw [hpre_15] at hwq hoq hpre_13 hn
-  have hn' : 40 * ts.length / 40 = ts.length := by omega
-  rw [hn'] at hpre_13 hn
+  rw [hlen] at hwq hoq
   rw [hpre_2] at hoq hpre_16 hpre_19
-  have hl1 : 1 ≤ ts.length := by
-    by_contra h; exact hc (BitVec.eq_of_toNat_eq (by omega))
-  refine outer env p i L hp hL hnU hnP hmul hpanic hk hstop hpre_3 hpre_20 hpre_21 hpre_14 hwq haq hoq hpre_13
-    hpre_16 hpre_17 hpre_18 hpre_19 ts.length _ _
+  refine outer env p i L hp hL hnU hnP hmul hpanic hk hstop hpre_3 hpre_21 hpre_22 hpre_5 hpre_14 hwq haq hoq hpre_13
+    hpre_16 hpre_17 hpre_18 ⟨hpre_19, hpre_20⟩ ts.length _ _
     ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp only [Tactic.rf]; exact hn, by simp only [Tactic.rf]; simp,
-      by omega, ?_⟩, ?_, ?_⟩
+      by have : ts.length ≠ 0 := fun h => hc (by apply BitVec.eq_of_toNat_eq; omega)
+         omega, ?_⟩, ?_, ?_⟩
   · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩ <;> rv_closeT
   all_goals simp only [Tactic.rf]; rfl
 
