@@ -338,10 +338,11 @@ theorem endsRetR_of_falls {σ : Val} : ∀ {ss : List Stmt}, Falls (Memory.walk 
     | dispatch _ _ _ _ => exact ih
 
 /-- **A join after an `ite`**: a fact each falling branch has at its end, where it runs to its end. -/
-theorem joinD_ite {t : ℕ} {x : V} {z n : List Stmt} {c : Ctx} (hat : S.At t (.ite x z n) c) {φ : HFact}
-    (hz : endsRetR z = false → S.ArmF (t + 1) (t + 1 + sizeL z) → S.HM (t + 1 + sizeL z) →
+theorem joinD_ite {t : ℕ} {x : V} {z n : List Stmt} {c : Ctx} (hat : S.At t (.ite x z n) c) (hz0 : z ≠ [])
+    (hn0 : n ≠ []) {φ : HFact}
+    (hz : endsRetR z = false → S.Runs (t + 1) → S.ArmF (t + 1) (t + 1 + sizeL z) → S.HM (t + 1 + sizeL z) →
       S.Hd φ (t + 1 + sizeL z))
-    (hn : endsRetR n = false → S.ArmF (t + 1 + sizeL z) (t + 1 + sizeL z + sizeL n) →
+    (hn : endsRetR n = false → S.Runs (t + 1 + sizeL z) → S.ArmF (t + 1 + sizeL z) (t + 1 + sizeL z + sizeL n) →
       S.HM (t + 1 + sizeL z + sizeL n) → S.Hd φ (t + 1 + sizeL z + sizeL n)) :
     S.Runs t → Falls (walk1 S.σ (.ite x z n)) → S.HM (t + size (.ite x z n)) →
       S.Hd φ (t + size (.ite x z n)) := by
@@ -350,16 +351,26 @@ theorem joinD_ite {t : ℕ} {x : V} {z n : List Stmt} {c : Ctx} (hat : S.At t (.
   have hf := falls_ite hf
   by_cases h0 : S.σ x = 0
   · have hfz := hf.1 h0
+    have hra : S.Runs (t + 1) := by
+      obtain ⟨s, ss, rfl⟩ := List.exists_cons_of_ne_nil hz0
+      refine runsL_lift hat hr ?_
+      simp only [RunsS]
+      exact .inr (.inl ⟨h0, .inl (runsS_self _ _ s)⟩)
     exact Hd.mono (by omega)
-      (hz (endsRetR_of_falls hfz) (armF_zero hat hr h0 hfz) (hm.mono (by omega)))
+      (hz (endsRetR_of_falls hfz) hra (armF_zero hat hr h0 hfz) (hm.mono (by omega)))
   · have hfn := hf.2 h0
+    have hra : S.Runs (t + 1 + sizeL z) := by
+      obtain ⟨s, ss, rfl⟩ := List.exists_cons_of_ne_nil hn0
+      refine runsL_lift hat hr ?_
+      simp only [RunsS]
+      exact .inr (.inr ⟨h0, .inl (runsS_self _ _ s)⟩)
     exact Hd.mono (by omega)
-      (hn (endsRetR_of_falls hfn) (armF_nonzero hat hr h0 hfn) (hm.mono (by omega)))
+      (hn (endsRetR_of_falls hfn) hra (armF_nonzero hat hr h0 hfn) (hm.mono (by omega)))
 
 /-- **A join after a `match` of nonempty arms**: a fact each falling arm has at its end, where it runs to its end. -/
 theorem joinD_match {t : ℕ} {x : V} {arms : List (List Stmt)} {c : Ctx} (hat : S.At t (.match_ x arms) c)
     (hne : ∀ (i : ℕ) (b : List Stmt), arms[i]? = some b → 0 < sizeL b) {φ : HFact}
-    (ha : ∀ (i : ℕ) (b : List Stmt), arms[i]? = some b → endsRetR b = false →
+    (ha : ∀ (i : ℕ) (b : List Stmt), arms[i]? = some b → endsRetR b = false → S.Runs (t + 1 + sizeA (arms.take i)) →
       S.ArmF (t + 1 + sizeA (arms.take i)) (t + 1 + sizeA (arms.take i) + sizeL b) →
       S.HM (t + 1 + sizeA (arms.take i) + sizeL b) → S.Hd φ (t + 1 + sizeA (arms.take i) + sizeL b)) :
     S.Runs t → Falls (walk1 S.σ (.match_ x arms)) → S.HM (t + size (.match_ x arms)) →
@@ -370,8 +381,15 @@ theorem joinD_match {t : ℕ} {x : V} {arms : List (List Stmt)} {c : Ctx} (hat :
   obtain ⟨i, b, hb, -, hfb, hrun⟩ := walkArms_falls_runs (a := t + 1) hf
   have hle := sizeA_take_le arms (i + 1)
   rw [sizeA_take_succ hb] at hle
+  have hra : S.Runs (t + 1 + sizeA (arms.take i)) := by
+    cases b with
+    | nil => exact absurd (hne i [] hb) (by simp [sizeL])
+    | cons s ss =>
+      refine runsL_lift hat hr ?_
+      simp only [RunsS]
+      exact .inr (hrun _ (.inl (runsS_self _ _ s)))
   exact Hd.mono (by omega)
-    (ha i b hb (endsRetR_of_falls hfb) (armF_arm hat hr hb (hne i b hb) hrun hfb) (hm.mono (by omega)))
+    (ha i b hb (endsRetR_of_falls hfb) hra (armF_arm hat hr hb (hne i b hb) hrun hfb) (hm.mono (by omega)))
 
 end Sem
 

@@ -131,10 +131,16 @@ inductive PreV (sl : ℕ → Option (ℕ × ℕ)) (cn : Cn) (cu : Cur) (x k : �
       sigRun sl s x (.witQ (fld x 25 18446744073709551616) s.stride (fld x 169 18446744073709551616)
         (fld x 233 18446744073709551616) (qNeed offs)) = some e →
       PreV sl cn cu x k cn (cu.setQa qa) e
+  | kill : k = 18 → fld x 297 16 = 6 →
+      PreV sl cn cu x k cn ((((cu.setPa []).setRa []).setPp []).setQa []) .none
 
 theorem preItem_view {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
     (h : preItem sl cn cu x k = some (cn', cu', e)) : PreV sl cn cu x k cn' cu' e := by
   unfold preItem at h
+  rcases cond_or h with ⟨hk, h⟩ | ⟨-, h⟩
+  · simp only [Bool.and_eq_true] at hk
+    cases h
+    exact .kill (beq_t hk.1) (beq_t hk.2)
   split at h
   · rename_i s pa hpa
     obtain ⟨h1, h⟩ := cond_none h
@@ -209,12 +215,45 @@ inductive CallV (q : ℕ) (c : Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (args rets 
       sigCellX (argSlot args) s (fld x 297 16) (fld x 305 18446744073709551616) (fld x 129 1048576)
         (fld x 25 18446744073709551616) .none = some e →
       CallV q c cn cu x k args rets retM retEq ga (cn.setE (cn.nE + 1)) (cu.setMb mb (fld x 369 1048576 + 1)) e
+  | deadW : k = 18 → fld x 297 16 = 7 → fld x 233 18446744073709551616 = defSc q c → fld x 301 16 = 0 →
+      fld x 89 1048576 = cn.nW → CallV q c cn cu x k args rets retM retEq ga (cn.setW (cn.nW + 1)) cu .none
+  | deadR : k = 18 → fld x 297 16 = 7 → fld x 233 18446744073709551616 = defSc q c → fld x 301 16 = 1 →
+      fld x 89 1048576 = cn.nR → CallV q c cn cu x k args rets retM retEq ga (cn.setR (cn.nR + 1)) cu .none
+  | drun : k = 21 → fld x 301 16 = 1 → fld x 89 1048576 = cn.nR →
+      fld x 305 18446744073709551616 = defSc q c →
+      CallV q c cn cu x k args rets retM retEq ga (cn.setR (cn.nR + 1)) cu
+        (.witR (fld x 25 18446744073709551616) (fld x 129 1048576) (fld x 169 18446744073709551616)
+          (fld x 233 18446744073709551616) .none)
 
 theorem callItem_view {q : ℕ} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ} {args rets : List V}
     {retM : List (ℕ × CCell)} {retEq : List (CCell × CCell)} {ga : List CCell} {cn' : Cn} {cu' : Cur} {e : Ex}
     (h : callItem q c args rets retM retEq ga cn cu x k = some (cn', cu', e)) :
     CallV q c cn cu x k args rets retM retEq ga cn' cu' e := by
   unfold callItem at h
+  rcases cond_or h with ⟨hk, h⟩ | ⟨hk18, h⟩
+  · simp only [Bool.and_eq_true] at hk
+    unfold deadItem at h
+    obtain ⟨hX, h⟩ := cond_none h
+    have h7 : Nat.beq (fld x 297 16) 7 = true ∧ Nat.beq (fld x 233 18446744073709551616) (defSc q c) = true :=
+      ⟨hk.2, hX⟩
+    replace hk := hk.1
+    rcases cond_or h with ⟨h0, h⟩ | ⟨-, h⟩
+    · simp only [Bool.and_eq_true] at h0
+      cases h
+      rw [beq_t h0.2]
+      exact .deadW (beq_t hk) (beq_t h7.1) (beq_t h7.2) (beq_t h0.1) (beq_t h0.2)
+    · obtain ⟨h1, h⟩ := cond_some h
+      simp only [Bool.and_eq_true] at h1
+      cases h
+      rw [beq_t h1.2]
+      exact .deadR (beq_t hk) (beq_t h7.1) (beq_t h7.2) (beq_t h1.1) (beq_t h1.2)
+  rcases cond_or h with ⟨hk, h⟩ | ⟨hk21, h⟩
+  · unfold drunItem at h
+    obtain ⟨h1, h⟩ := cond_some h
+    simp only [Bool.and_eq_true] at h1
+    cases h
+    rw [beq_t h1.1.2]
+    exact .drun (beq_t hk) (beq_t h1.1.1) (beq_t h1.1.2) (beq_t h1.2)
   rcases cond_or h with ⟨hd, h⟩ | ⟨-, h⟩
   · rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
     · split at h
@@ -1089,6 +1128,9 @@ theorem stmtV_ctr {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x
     | postP => exact bump_ctr (bump_pf cn) hi
     | eqd => exact bump_ctr (bump_eq cn) hi
     | retM => exact bump_ctr (bump_e cn) hi
+    | deadW => exact bump_ctr (bump_w cn) hi
+    | deadR => exact bump_ctr (bump_r cn) hi
+    | drun => exact bump_ctr (bump_r cn) hi
   | callIf _ h =>
     cases h with
     | pre h => rw [preV_cn h]; exact bump_ctr (bump_self cn) hi

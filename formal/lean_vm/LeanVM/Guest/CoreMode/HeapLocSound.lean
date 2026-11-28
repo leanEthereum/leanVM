@@ -51,6 +51,9 @@ theorem call_pre_view {g : G} {q : ℕ} {f : String} {args rets : List V} {c : C
     | postP h => exact .inr (.inl h)
     | eqd h => exact .inr (.inl h)
     | retM h => exact .inr (.inl h)
+    | deadW => exact .inr (.inr ⟨rfl, rfl, rfl, rfl⟩)
+    | deadR => exact .inr (.inr ⟨rfl, rfl, rfl, rfl⟩)
+    | drun => exact .inr (.inr ⟨rfl, rfl, rfl, rfl⟩)
   | load h1 => cases h1
   | loadW h1 => cases h1
   | loadE h1 => cases h1
@@ -291,6 +294,41 @@ theorem okSplit_spec {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okSp
   have := ha r hr' (hl ▸ hr')
   rw [Nat.zero_add] at this
   exact okBody_spec this
+
+/-! ## Bodies with dispatches walked as matches -/
+
+/-- A block of one call falls through with its event. -/
+theorem walk_call1 (σ : Val) (f : String) (args rets : List V) :
+    Memory.walk σ [.call f args rets] = .fall [.call f args rets] := by
+  rw [Memory.walk, Memory.walk1, Memory.walk]; rfl
+
+/-- **A match of one call per callee is the dispatch**: the first arm whose index the selector's word is. -/
+theorem walkArms_disp (σ : Val) (x : V) (args rets : List V) : ∀ (j : ℕ) (fs : List String),
+    Memory.walkArms σ x j (fs.map fun f => [Stmt.call f args rets]) = pick σ x args rets j fs
+  | j, [] => by rw [List.map_nil, Memory.walkArms, pick]
+  | j, f :: fs => by
+    rw [List.map_cons, Memory.walkArms, pick, walk_call1, walkArms_disp σ x args rets (j + 1) fs]
+
+theorem walk1_dispS (σ : Val) (s : Stmt) : Memory.walk1 σ (dispS s) = Memory.walk1 σ s := by
+  cases s with
+  | dispatch x fs args rets =>
+    show Memory.walk1 σ (.match_ x (fs.map fun f => [.call f args rets])) = _
+    rw [Memory.walk1, Memory.walk1]
+    exact walkArms_disp σ x args rets 0 fs
+  | _ => rfl
+
+/-- **A body's dispatches as matches walk as the body.** -/
+theorem walk_dispL (σ : Val) : ∀ ss : List Stmt, Memory.walk σ (dispL ss) = Memory.walk σ ss
+  | [] => rfl
+  | s :: ss => by
+    show Memory.walk σ (dispS s :: dispL ss) = _
+    rw [Memory.walk, Memory.walk, walk1_dispS, walk_dispL σ ss]
+
+/-- **`HeapCSpec` from `okDisp`**: the function with its dispatches as matches meets it (`okBody_spec`), and walks as
+the function (`walk_dispL`), of the same name and parameters. -/
+theorem okDisp_spec (h : okDisp T pows sigOf f H n ends I = true) : HeapCSpec pows sigOf f H := by
+  have h' := okBody_spec (f := dispF f) h
+  exact ⟨h'.params, h'.loop, fun hpw hs σ _ _ _ hw ↦ h'.sound hpw hs ((walk_dispL σ f.body).trans hw)⟩
 
 /-! ## Bodies checked arm by arm at a dispatch's selector -/
 

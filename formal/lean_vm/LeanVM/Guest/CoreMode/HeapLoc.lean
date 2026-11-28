@@ -284,6 +284,28 @@ Each: what it means on a path, the walk conditions that pin every field, the sou
   * Kind 30, `hv = 2`: as `hv = 0`, the offset `c.off` in `QR[r1]`'s `[a, b)` (`r1 < nQR`) in place of below
     `Q[r1].k`. Sound: as `hv = 0`, with `QR[r1]`'s range.
 
+## Bodies with dispatches walked as matches: meanings
+
+* **A dispatch as a match** (`okDisp`, `dispF`): `okBody` of the function with each top-level `dispatch x fs args rets`
+  read as `match_ x` of the arms `[call fs[j] args rets]` (`dispL`), which have its events (`walk_dispL`): arm `j`'s
+  call meets `fs[j]`'s preconditions under `arm x j`, its guarantees every arm gives are joined after the branch.
+* **A dead arm's needs** (kind 18, `lv = 6`, in `preItem`, `dDead`). Its needed lists dropped. Pinned by the item
+  check (`deadOk`, `r2`, `r3`, `r4`): `E[r4]` live at `p`, of the value `v` and the constant cell `j` (a selector's
+  word, kind 10 `lv = 1`: the path has `arm v j`), `E[r2]` live at `p` of the value `v` and the cell `m`, `F[r3]`
+  live at `p`, the order `(m, h)` unguarded, `h` a constant at most `j`. Sound: no path runs `p` (`dead_false`).
+* **A dead arm's row** (kind 18, `lv = 7`, at a call, `deadItem`). Defines `W[r1]` (`hv = 0`) or `R[r1]` (`hv = 1`)
+  of scope `X = defSc`, any content, the next of its table. Pinned: `deadOk` as above. Sound: its scope begins past
+  `p`, which no path runs.
+* **A run witnessed at a call** (kind 21, `hv = 1`, `drunItem`). Defines `R[r1] = (c, r3, J, X)` of scope `Y = defSc`
+  (`dRdef`); the witness of that run next, at the call's position. Sound: the run is written before the call
+  (`steps_obl`), so after it.
+* **A source by an arm's selector** (kind 17, `lv = 1`, `hv = 1`, `srcSub`; `hv = 2`, of points, `srcPts`). The source
+  of the join row `R[r1] = (b, S, lo, m + d)` in the arm `[a, e)` of a dispatch on `v`: `E[r3]` of scope ending at
+  the arm, live at `a`, of the value `v` and the constant cell `j` (its selector's word), `E[r4]` live at `a`, of the
+  value `v` and the cell `m`, `d = Z`; `hv = 1` a row `R[r2]` of the arm, the same base and stride, constant bounds
+  around `[lo, d + j)`; `hv = 2` the `n = Vl` rows `W[r2 + i]` of the arm at the cells `b + S·i`, `lo = 0`,
+  `d + j ≤ n`. Sound: where the arm runs to its end, `v` is `g^j` and `m`'s word `v`'s, so `m + d` is `g^(d + j)`.
+
 ## Bodies checked arm by arm at a dispatch's selector: meanings
 
 * **A dispatch split** (`okSel x Ts`, `n = |Ts|` arms, the certificate `H` shared). Pinned (`selOk`): `0 < n ≤ 2^32`;
@@ -1045,16 +1067,70 @@ def dJoin (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
     (Nat.blt r1 T.nW && Nat.beq (lane T.W (3 * r1 + 1)) X && Nat.beq (lane T.W (3 * r1 + 2)) 0)
     (Nat.blt r1 T.nR && Nat.beq (lane T.R (5 * r1 + 4)) X)
 
+/-- **A source by an arm's selector** (kind 17, `lv = 1`, `hv = 1`): in the arm `[a, e)` (`c = e + a * 2^20`) of a
+dispatch on the value `v`, `E[r3]` live at `a`, of scope ending at the arm, of the value `v` and the constant cell `j`
+(a selector's word: `v` is `g^j` there), `E[r4]` live at `a`, of the value `v` and the cell `m`; the join row `R[r1]`
+of upper bound `m` plus `d` (`Z`), its lower bound a constant; the source `R[r2]`, of scope ending at the arm, the same
+base and stride, constant bounds around `[R[r1].lo, d + j)`. -/
+def srcSub (T : Tabs) (x r1 c r2 r3 : ℕ) : Bool :=
+  natSeq (fld x 149 1048576) fun r4 => natSeq (fld x 369 1048576) fun d =>
+  natSeq (lane T.E (3 * r3)) fun v => natSeq (lane T.E (3 * r3 + 1)) fun j =>
+    Nat.blt r1 T.nR && Nat.blt r2 T.nR && Nat.blt r3 T.nE && Nat.blt j 4294967296 &&
+    Nat.beq (Nat.div (lane T.E (3 * r3 + 2)) 1048576) c && live (lane T.E (3 * r3 + 2)) (Nat.div c 1048576) &&
+    isE T r4 (Nat.div c 1048576) v && plus (lane T.E (3 * r4 + 1)) d (lane T.R (5 * r1 + 3)) &&
+    Nat.beq (lane T.R (5 * r2)) (lane T.R (5 * r1)) && Nat.beq (lane T.R (5 * r2 + 1)) (lane T.R (5 * r1 + 1)) &&
+    Nat.blt (lane T.R (5 * r1 + 2)) 4294967296 && Nat.ble (lane T.R (5 * r2 + 2)) (lane T.R (5 * r1 + 2)) &&
+    Nat.blt (lane T.R (5 * r2 + 3)) 4294967296 && Nat.ble (d + j) (lane T.R (5 * r2 + 3)) &&
+    Nat.beq (Nat.div (lane T.R (5 * r2 + 4)) 1048576) c
+
+/-- `W` rows `r`, … `r + n - 1`: of scope ending `c`, row `r + i` of the cell `b` plus `S * i` (without carry). -/
+def ptsGo (T : Tabs) (c b S r : ℕ) (n : ℕ) : Bool :=
+  Nat.rec (motive := fun _ => Bool) true (fun i acc => acc && Nat.blt (r + i) T.nW &&
+    plus b (S * i) (lane T.W (3 * (r + i))) && Nat.beq (Nat.div (lane T.W (3 * (r + i) + 1)) 1048576) c) n
+
+/-- **A source by an arm's selector, of points** (kind 17, `lv = 1`, `hv = 2`): as `srcSub`, the join row's lower
+bound `0`, the source `n` (`Vl`) consecutive `W` rows from `r2` of scope ending at the arm, the cells of the join
+row's base and stride at the indices below `n`, `d + j ≤ n`. -/
+def srcPts (T : Tabs) (x r1 c r2 r3 : ℕ) : Bool :=
+  natSeq (fld x 149 1048576) fun r4 => natSeq (fld x 369 1048576) fun d => natSeq (fld x 389 4294967296) fun n =>
+  natSeq (lane T.E (3 * r3)) fun v => natSeq (lane T.E (3 * r3 + 1)) fun j =>
+    Nat.blt r1 T.nR && Nat.blt r3 T.nE && Nat.blt j 4294967296 &&
+    Nat.beq (Nat.div (lane T.E (3 * r3 + 2)) 1048576) c && live (lane T.E (3 * r3 + 2)) (Nat.div c 1048576) &&
+    isE T r4 (Nat.div c 1048576) v && plus (lane T.E (3 * r4 + 1)) d (lane T.R (5 * r1 + 3)) &&
+    Nat.beq (lane T.R (5 * r1 + 2)) 0 &&
+    Nat.ble (d + j) n && ptsGo T c (lane T.R (5 * r1)) (lane T.R (5 * r1 + 1)) r2 n
+
 set_option linter.unusedVariables false in
 /-- Kind 17. -/
 def dSrc (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
   cond (Nat.beq (fld x 297 16) 0)
     (Nat.blt r1 T.nW && Nat.blt r2 T.nW && Nat.beq (lane T.W (3 * r2)) (lane T.W (3 * r1)) &&
       Nat.beq (Nat.div (lane T.W (3 * r2 + 1)) 1048576) c)
-    (Nat.blt r1 T.nR && Nat.blt r2 T.nR && Nat.beq (lane T.R (5 * r2)) (lane T.R (5 * r1)) &&
-      Nat.beq (lane T.R (5 * r2 + 1)) (lane T.R (5 * r1 + 1)) &&
-        Nat.beq (lane T.R (5 * r2 + 2)) (lane T.R (5 * r1 + 2)) &&
-      Nat.beq (lane T.R (5 * r2 + 3)) (lane T.R (5 * r1 + 3)) && Nat.beq (Nat.div (lane T.R (5 * r2 + 4)) 1048576) c)
+    (cond (Nat.beq (fld x 301 16) 0)
+      (Nat.blt r1 T.nR && Nat.blt r2 T.nR && Nat.beq (lane T.R (5 * r2)) (lane T.R (5 * r1)) &&
+        Nat.beq (lane T.R (5 * r2 + 1)) (lane T.R (5 * r1 + 1)) &&
+          Nat.beq (lane T.R (5 * r2 + 2)) (lane T.R (5 * r1 + 2)) &&
+        Nat.beq (lane T.R (5 * r2 + 3)) (lane T.R (5 * r1 + 3)) &&
+        Nat.beq (Nat.div (lane T.R (5 * r2 + 4)) 1048576) c)
+      (cond (Nat.beq (fld x 301 16) 1) (srcSub T x r1 c r2 r3) (srcPts T x r1 c r2 r3)))
+
+/-- **The path cannot be at `p`**: `E[r4]` live at `p`, of the value `v` and the constant cell `j` (`v` is `g^j`),
+`E[r2]` live at `p`, of the value `v` and the cell `m`, `F[r3]` live at `p`, the order `(m, h)` unguarded, `h` a
+constant at most `j`. -/
+def deadOk (T : Tabs) (p r2 r3 r4 : ℕ) : Bool :=
+  natSeq (lane T.E (3 * r4)) fun v => natSeq (lane T.E (3 * r4 + 1)) fun j =>
+    isE T r4 p v && Nat.blt j 4294967296 && isE T r2 p v &&
+      isF T 0 r3 p (lane T.E (3 * r2 + 1)) (lane T.F (4 * r3 + 1)) && Nat.ble (lane T.F (4 * r3 + 1)) j
+
+set_option linter.unusedVariables false in
+/-- Kind 18, `lv` 6 or 7: a dead arm's (`deadOk`, `r4` the selector's word's row); `lv = 7` a row `W[r1]`
+(`hv = 0`) or `R[r1]` (`hv = 1`) of scope `X`. -/
+def dDead (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  deadOk T p r2 r3 (fld x 149 1048576) &&
+    (Nat.beq (fld x 297 16) 6 ||
+      (Nat.beq (fld x 297 16) 7 && cond (Nat.beq (fld x 301 16) 0)
+        (Nat.blt r1 T.nW && Nat.beq (lane T.W (3 * r1 + 1)) X)
+        (Nat.beq (fld x 301 16) 1 && Nat.blt r1 T.nR && Nat.beq (lane T.R (5 * r1 + 4)) X)))
 
 set_option linter.unusedVariables false in
 /-- Kind 27 with `lv = 1`: `E[r1]`, `E[r2]` live, of the one value `Y`, cells `X` and `J`. -/
@@ -1089,7 +1165,8 @@ def defItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
   (cond (Nat.beq k 30) (dPfr T x p r1 c r2 r3 X)
   (cond (Nat.beq k 31) (cond (Nat.beq (fld x 301 16) 3) (dApp T x p r1 c r2 r3 X) (dPrep T x p r1 c r2 r3 X))
   (cond (Nat.beq k 27) (!Nat.beq (fld x 297 16) 1 || dEmpty T x p r1 c r2 r3 X)
-    (Nat.beq k 18 || (Nat.beq k 17 && dSrc T x p r1 c r2 r3 X)))))))))))))))))))))))
+    (cond (Nat.beq k 18) (!Nat.ble 6 (fld x 297 16) || dDead T x p r1 c r2 r3 X)
+      (Nat.beq k 17 && dSrc T x p r1 c r2 r3 X)))))))))))))))))))))))
 
 /-- **One item**, against the tables. -/
 def item (T : Tabs) (x : ℕ) : Bool :=
@@ -1639,8 +1716,9 @@ abbrev Out := Option (Cn × Cur × Ex)
 def Cur.done (cu : Cur) : Bool := cu.pa.isEmpty && cu.ra.isEmpty && cu.pp.isEmpty && cu.qa.isEmpty
 
 /-- **A needed point or run's items**: the next point of `pa` (kind 7, a witness after it), else the next run of `ra`
-(kind 19, a run witness after it), at the slots `sl`. -/
+(kind 19, a run witness after it), at the slots `sl`; or, at a dead arm (kind 18, `lv = 6`, `dDead`), none left. -/
 def preItem (sl : ℕ → Option (ℕ × ℕ)) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
+  cond (Nat.beq k 18 && Nat.beq (fld x 297 16) 6) (some (cn, (((cu.setPa []).setRa []).setPp []).setQa [], .none)) <|
   match cu.pa with
   | s :: pa => cond (Nat.beq k 7 && Nat.beq (fld x 169 18446744073709551616) 1 && Nat.beq (fld x 149 1048576) 1048575)
       ((sigCellX sl s (fld x 297 16) (fld x 109 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
@@ -1662,12 +1740,32 @@ def preItem (sl : ℕ → Option (ℕ × ℕ)) (cn : Cn) (cu : Cur) (x k : ℕ) 
               (fld x 233 18446744073709551616) (qNeed offs))).map fun e => (cn, cu.setQa qa, e)) none
         | [] => none
 
-/-- **A call's items**: its preconditions (`preItem`) in order; then any returned word's monomial (kind 20, the next `E`
+/-- **A dead arm's row** (kind 18, `lv = 7`, `dDead`): the next row of `W` (`hv = 0`) or `R` (`hv = 1`), of scope
+`defSc`. -/
+def deadItem (q : ℕ) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
+  cond (Nat.beq (fld x 233 18446744073709551616) (defSc q c))
+    (cond (Nat.beq (fld x 301 16) 0 && Nat.beq (fld x 89 1048576) cn.nW)
+      (some (cn.setW (fld x 89 1048576 + 1), cu, .none))
+      (cond (Nat.beq (fld x 301 16) 1 && Nat.beq (fld x 89 1048576) cn.nR)
+        (some (cn.setR (fld x 89 1048576 + 1), cu, .none)) none)) none
+
+/-- **A run witnessed at a call** (kind 21, `hv = 1`, `dRdef`): `R[r1] = (c, r3, J, X)`, the next `R` row, of scope
+`defSc`, its witness next, at the call's position. -/
+def drunItem (q : ℕ) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
+  cond (Nat.beq (fld x 301 16) 1 && Nat.beq (fld x 89 1048576) cn.nR &&
+      Nat.beq (fld x 305 18446744073709551616) (defSc q c))
+    (some (cn.setR (fld x 89 1048576 + 1), cu, .witR (fld x 25 18446744073709551616) (fld x 129 1048576)
+      (fld x 169 18446744073709551616) (fld x 233 18446744073709551616) .none)) none
+
+/-- **A call's items**: a dead arm's (kind 18, `deadItem`), a run witnessed there (kind 21, `drunItem`); its
+preconditions (`preItem`) in order; then any returned word's monomial (kind 20, the next `E`
 row), guarantee point (kind 7, `J = 0`, the next `W` row) or guarantee run (kind 19, `lv = 1`, then its `R` row, kind
 21), each by its index `Z`, increasing, and any equation `retEq[Z]` with a constant right side (kind 28, `hv = 1`, the
 next `EQ` row). -/
 def callItem (q : ℕ) (c : Local.Ctx) (args rets : List V) (retM : List (ℕ × CCell)) (retEq : List (CCell × CCell))
     (ga : List CCell) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
+  cond (Nat.beq k 18 && Nat.beq (fld x 297 16) 7) (deadItem q c cn cu x) <|
+  cond (Nat.beq k 21) (drunItem q c cn cu x) <|
   cond cu.done
     (cond (Nat.beq k 7)
       (match skipTo cu.pb cu.ib (fld x 369 1048576) with
@@ -2650,6 +2748,28 @@ theorem okArm_parts {T : Tabs} {pows : PowTree} {sigOf : String → HSig} {f : F
   simp only [okArm, okArmW, Bool.and_eq_true] at h
   exact ⟨h.1, h.2.1, h.2.2⟩
 
+/-! ## Bodies with dispatches walked as matches -/
+
+/-- **A dispatch as the walk reads it**: `match_ x` of one call per callee, which has its events (`walk_dispL`). -/
+def dispS : Stmt → Stmt
+  | .dispatch x fs args rets => .match_ x (fs.map fun f => [.call f args rets])
+  | s => s
+
+/-- A body's top-level dispatches as matches (`dispS`). -/
+def dispL (ss : List Stmt) : List Stmt := ss.map dispS
+
+theorem dispL_append (a b : List Stmt) : dispL (a ++ b) = dispL a ++ dispL b := List.map_append ..
+
+/-- The function with its top-level dispatches as matches. -/
+def dispF (f : Fn) : Fn := ⟨f.name, f.params, dispL f.body⟩
+
+/-- **A body with dispatches**: `okBody` of the function with its top-level dispatches as matches (`dispF`): each
+arm the call of its callee, its preconditions under the arm's condition, the guarantees every arm gives joined after
+the branch. -/
+def okDisp (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
+    Bool :=
+  okBody T pows sigOf (dispF f) H n ends I
+
 /-! ## Checks in pieces -/
 
 theorem items_cons (T : Tabs) (x : ℕ) (a : List ℕ) : items T (x :: a) = (item T x && items T a) := by
@@ -2901,6 +3021,9 @@ theorem walkOk_chunkNext {g : G} {F : List Stmt → List Stmt} {exit p a : ℕ} 
 
 /-- A body with no continuation listed in a branch is its statements. -/
 theorem bodyC_nil (ss : List Stmt) : bodyC [] ss = ss := rfl
+
+/-- The body a body with dispatches is walked as, no continuation listed in a branch: its dispatches as matches. -/
+theorem bodyC_dispF (f : Fn) : bodyC [] (dispF f).body = dispL f.body := rfl
 
 /-- The body a split arm's walk reads, no continuation listed in a branch: the function's at the arm. -/
 theorem bodyC_selF (x r : ℕ) (f : Fn) : bodyC [] (selF x r f).body = selL x r f.body := rfl

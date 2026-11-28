@@ -419,6 +419,25 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
       simp only [dRet, natSeq_eq, Bool.and_eq_true, nmod, hk] at h
       have h4 : Nat.beq (lane g.T.E (3 * fld x 89 1048576 + 2)) (fld x 233 18446744073709551616) = true := h.2
       exact beq_t h4
+    | deadW hk hlv hX hv0 h85 =>
+      refine .inl ?_
+      obtain rfl := bump_idx (bump_w cn) hi he
+      show lane g.T.W (3 * cn.nW + 1) = _
+      rw [← h85, ← hX]
+      exact ((dDead_parts (def_dead (item_k hI hk (by omega)) (by omega))).2.1 hlv hv0).2
+    | deadR hk hlv hX hv1 h85 =>
+      refine .inl ?_
+      obtain rfl := bump_idx (bump_r cn) hi he
+      show lane g.T.R (5 * cn.nR + 4) = _
+      rw [← h85, ← hX]
+      exact ((dDead_parts (def_dead (item_k hI hk (by omega)) (by omega))).2.2 hlv hv1).2
+    | drun hk _ h89 hY =>
+      refine .inl ?_
+      obtain rfl := bump_idx (bump_r cn) hi he
+      show lane g.T.R (5 * cn.nR + 4) = _
+      have h := def_rdef (item_k hI hk (by omega))
+      simp only [dRdef, Bool.and_eq_true] at h
+      rw [← h89, beq_t h.2, hY]
   | callIf _ hc =>
     cases hc with
     | pre h => rw [preV_cn h] at he; omega
@@ -603,7 +622,7 @@ theorem org_bound (W : Wk g ss) {i r k : ℕ} (h : Org W i r k) :
 /-- **A join's source** (kind 17, `lv = i`): a row of the join's table whose fact gives the join row's (a cell with no
 word for `W`), of the scope ending `c`. -/
 theorem src_row {T : Tabs} {x p r1 c r2 r3 X i : ℕ} (h : dSrc T x p r1 c r2 r3 X = true) (hlv : fld x 297 16 = i)
-    (hi : i ≤ 1) (hz : i = 0 → lane T.W (3 * r1 + 2) = 0) : r2 < cnt T i ∧
+    (hi : i ≤ 1) (hz : i = 0 → lane T.W (3 * r1 + 2) = 0) (hv : i = 1 → fld x 301 16 = 0) : r2 < cnt T i ∧
       (∀ rd W σ, (rowF T i r2).Holds rd W σ → (rowF T i r1).Holds rd W σ) ∧ scOf T i r2 / 1048576 = c := by
   unfold dSrc at h
   rw [hlv] at h
@@ -615,7 +634,8 @@ theorem src_row {T : Tabs} {x p r1 c r2 r3 X i : ℕ} (h : dSrc T x p r1 c r2 r3
     simp only [rowF, HFact.Holds] at hf ⊢
     rw [← beq_t h'.1.2, hz rfl]
     exact ⟨hf.1, fun k hk ↦ absurd hk (by omega)⟩
-  · have h' : (Nat.blt r1 T.nR && Nat.blt r2 T.nR && Nat.beq (lane T.R (5 * r2)) (lane T.R (5 * r1)) &&
+  · rw [hv rfl] at h
+    have h' : (Nat.blt r1 T.nR && Nat.blt r2 T.nR && Nat.beq (lane T.R (5 * r2)) (lane T.R (5 * r1)) &&
         Nat.beq (lane T.R (5 * r2 + 1)) (lane T.R (5 * r1 + 1)) && Nat.beq (lane T.R (5 * r2 + 2)) (lane T.R (5 * r1 +
             2)) &&
         Nat.beq (lane T.R (5 * r2 + 3)) (lane T.R (5 * r1 + 3)) &&
@@ -630,12 +650,13 @@ theorem src_row {T : Tabs} {x p r1 c r2 r3 X i : ℕ} (h : dSrc T x p r1 c r2 r3
 theorem joinD {S : Sem} {t : ℕ} {br : Stmt} {ct : Ctx} (hat : S.At t br ct) (hbr : IsBr br)
     (hne : ∀ (j : ℕ) (b : List Stmt), (armsOf br)[j]? = some b → b ≠ []) {φ : HFact}
     (ha : ∀ (j : ℕ) (b : List Stmt), (armsOf br)[j]? = some b → endsRetR b = false →
+      S.Runs (armSt t (armsOf br) j) →
       S.ArmF (armSt t (armsOf br) j) (armSt t (armsOf br) j + sizeL b) → S.HM (armSt t (armsOf br) j + sizeL b) →
       S.Hd φ (armSt t (armsOf br) j + sizeL b)) :
     S.Runs t → Falls (walk1 S.σ br) → S.HM (t + size br) → S.Hd φ (t + size br) := by
   cases br with
   | ite x z n =>
-    refine Sem.joinD_ite hat (ha 0 z rfl) ?_
+    refine Sem.joinD_ite hat (hne 0 z rfl) (hne 1 n rfl) (ha 0 z rfl) ?_
     have := ha 1 n rfl
     simp only [armSt, armsOf, List.take, sizeA, Nat.add_zero] at this
     exact this
@@ -657,7 +678,7 @@ statement's), what a defined row is (`hdef`: the rows live at its statement) and
 is (`hfret`: the `E` rows live at the return, which runs), an equation (`heq`: the `E` rows before it and the
 `A` rows live at its site, which runs) and a selector's word (`hsel`: its site, if a statement's, run), the root
 holding no zero arm (`hz0`). -/
-theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
+theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575) (h0 : B0 g.T)
     (hP : ∀ k < g.T.nP, ∀ q, S.Hd (.w (dec g.T (lane g.T.P k))) q)
     (hQR : ∀ r < g.T.nQR, ∀ q, S.Hd (qrngOf g.T r) q)
     (hE : ∀ i ≤ 7, ∀ r < ctr i (cs (W.F 0)), ∀ q, S.Hd (rowF g.T i r) q)
@@ -738,27 +759,85 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
     have hq' := hsite.bounds.1
     have hb := hat.blk
     rw [hsc, hfe, hpe, hpa, ← hq]
-    refine Sem.rowOk_join hn hat (joinD hat hbr hne fun j b hb' hb0 harm hm ↦ ?_)
+    refine Sem.rowOk_join hn hat (joinD hat hbr hne fun j b hb' hb0 hra harm hm ↦ ?_)
     have hmem : (armSt f.t (armsOf br) j, armSt f.t (armsOf br) j + sizeL b, true) ∈ f.arms := by
       have := mem_entd (f.t + 1) hb' (hne j b hb')
       rw [hb0, ← harms] at this
       exact this
     obtain ⟨y, hy, hk, h25, h297, h105⟩ := steps_src hst _ hmem rfl
     dsimp only at h105
-    obtain ⟨hr2, hrow, hsc2⟩ := src_row (def_src (item_k (W.hI y (hL y hy).1) hk (by omega))) h297 hi1
-      fun h ↦ by rw [h25]; exact hz h
+    have hd := def_src (item_k (W.hI y (hL y hy).1) hk (by omega))
     have hend := armSt_end (t := f.t) hb'
     have hsz := size_br hbr
     have hst1 : f.t + 1 ≤ armSt f.t (armsOf br) j := by unfold armSt; omega
-    obtain ⟨e1, e2⟩ := src_lanes (hsc2.trans h105) (by omega)
-    rw [h25] at hrow
-    refine hrow _ _ _ ?_
-    have hok := (below i _ (by omega) hr2 fun k' hk' ↦ ?_).2
-    · rw [e1, e2] at hok
-      exact hok harm hm
-    · have := (org_bound W hk').2.2 hi1 (by rw [e1]; omega)
-      rw [e1, e2] at this
+    have hkk : armSt f.t (armsOf br) j * 3145728 + 1048576 < q * 3145728 + 1048575 - f.pa := by
+      have := sizeL_pos (hne j b hb')
       omega
+    -- a row of `W` or `R` of scope ending at the arm holds at its end
+    have hsrc : ∀ i' r', i' ≤ 1 → r' < cnt g.T i' → scOf g.T i' r' / 1048576 =
+        armSt f.t (armsOf br) j + sizeL b + armSt f.t (armsOf br) j * 1048576 →
+        S.Hd (rowF g.T i' r') (armSt f.t (armsOf br) j + sizeL b) := fun i' r' hi' hr' hsc' ↦ by
+      obtain ⟨e1, e2⟩ := src_lanes hsc' (by omega)
+      have hok := (below i' r' (by omega) hr' fun k' hk' ↦ ?_).2
+      · rw [e1, e2] at hok
+        exact hok harm hm
+      · have := (org_bound W hk').2.2 hi' (by rw [e1]; omega)
+        rw [e1, e2] at this
+        omega
+    -- an `E` row live at the arm's start, of scope ending at the arm, holds at its end
+    have hsel : ∀ r', r' < g.T.nE → lane g.T.E (3 * r' + 2) / 1048576 =
+        armSt f.t (armsOf br) j + sizeL b + armSt f.t (armsOf br) j * 1048576 →
+        live (lane g.T.E (3 * r' + 2)) (armSt f.t (armsOf br) j) = true →
+        S.Hd (envOf g.T r') (armSt f.t (armsOf br) j + sizeL b) := fun r' hr' hsc' hl ↦ by
+      obtain ⟨e1, e2⟩ := src_lanes hsc' (by omega)
+      have hl' := (live_iff.mp hl).1
+      have hok := (below 3 r' (by omega) hr' fun k' hk' ↦ ?_).2
+      · simp only [scOf] at hok
+        rw [e1, e2] at hok
+        exact hok harm hm
+      · have := (org_bound W hk').1
+        simp only [scOf] at this
+        have : sLo (lane g.T.E (3 * r' + 2)) * 3145728 ≤ armSt f.t (armsOf br) j * 3145728 :=
+          Nat.mul_le_mul_right _ hl'
+        omega
+    have hca : (armSt f.t (armsOf br) j + sizeL b + armSt f.t (armsOf br) j * 1048576) / 1048576 =
+        armSt f.t (armsOf br) j := by omega
+    by_cases hv0 : i = 0 ∨ fld y 301 16 = 0
+    · obtain ⟨hr2, hrow, hsc2⟩ := src_row hd h297 hi1 (fun h ↦ by rw [h25]; exact hz h) fun h ↦ by omega
+      rw [h25] at hrow
+      exact hrow _ _ _ (hsrc i _ hi1 hr2 (hsc2.trans h105))
+    obtain rfl : i = 1 := by omega
+    -- a source by an arm's selector is a match's (`srcEx` at a `dispL` arm): its start runs, x's row there holds
+    have hx4 : ∀ r', r' < g.T.nE → live (lane g.T.E (3 * r' + 2)) (armSt f.t (armsOf br) j) = true →
+        (envOf g.T r').Holds S.rd (S.W (armSt f.t (armsOf br) j)) S.σ := fun r' hr' hl ↦ by
+      have hl' := live_iff.mp hl
+      refine (below 3 r' (by omega) hr' fun k' hk' ↦ ?_).1 _ hl'.1 hl'.2 hra (hm.mono (by omega))
+      have := (org_bound W hk').1
+      simp only [scOf] at this
+      have : sLo (lane g.T.E (3 * r' + 2)) * 3145728 ≤ armSt f.t (armsOf br) j * 3145728 :=
+        Nat.mul_le_mul_right _ hl'.1
+      omega
+    unfold dSrc at hd
+    rw [h297] at hd
+    by_cases hv1 : fld y 301 16 = 1
+    · rw [hv1] at hd
+      have hd' : srcSub g.T y (fld y 89 1048576) (fld y 25 18446744073709551616) (fld y 109 1048576)
+          (fld y 129 1048576) = true := hd
+      obtain ⟨hr2, hr3, he3, hl3, hsc2, hr4, hl4, hsem⟩ := srcSub_parts h0 hd'
+      rw [h25] at hsem
+      rw [h105, hca] at hl3 hl4
+      exact hsem _ _ _ (hsel _ hr3 (he3.trans h105) hl3) (hx4 _ hr4 hl4) (hsrc 1 _ le_rfl hr2 (hsc2.trans h105))
+    · have hd' : srcPts g.T y (fld y 89 1048576) (fld y 25 18446744073709551616) (fld y 109 1048576)
+          (fld y 129 1048576) = true := by
+        have hb0 : Nat.beq (fld y 301 16) 0 = false := beq_ne (by omega)
+        have hb1 : Nat.beq (fld y 301 16) 1 = false := beq_ne hv1
+        rw [hb0, hb1] at hd
+        exact hd
+      obtain ⟨hr3, he3, hl3, hr4, hl4, hws, hsem⟩ := srcPts_parts h0 hd'
+      rw [h25] at hsem
+      rw [h105, hca] at hl3 hl4
+      exact hsem _ _ _ (hsel _ hr3 (he3.trans h105) hl3) (hx4 _ hr4 hl4) fun i' hi' ↦
+        hsrc 0 _ (by omega) (hws i' hi').1 ((hws i' hi').2.trans h105)
   | @dflt _ _ q s c hd hsc =>
     rw [hsc]
     exact Sem.rowOk_def hn hd.1 fun hrq hm ↦ hdef _ _ _ _ _ hi hr hd

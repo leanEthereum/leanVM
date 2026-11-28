@@ -94,6 +94,8 @@ theorem preV_cur {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x k : 
   | run _ hra => exact Cur.sub_setRa (tail_sub hra)
   | pf _ _ hpp => exact Cur.sub_setPp (tail_sub hpp)
   | q _ _ _ hqa => exact Cur.sub_setQa (tail_sub hqa)
+  | kill => exact (Cur.sub_setQa nil_sub).trans ((Cur.sub_setPp nil_sub).trans ((Cur.sub_setRa nil_sub).trans
+      (Cur.sub_setPa nil_sub)))
 
 theorem loopRetV_cur {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
     (h : LoopRetV m ip ei cn cu x k cn' cu' e) : CurSub cu' cu := by
@@ -121,6 +123,9 @@ theorem one_cur {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} 
       | postP _ _ hs => exact Cur.sub_setFb (skipTo_mem hs).2
       | eqd => exact .refl _
       | retM _ _ hs => exact Cur.sub_setMb (skipTo_mem hs).2
+      | deadW => exact .refl _
+      | deadR => exact .refl _
+      | drun => exact .refl _
     | callIf _ h =>
       cases h with
       | pre h => exact preV_cur h
@@ -354,6 +359,7 @@ theorem preV_ex {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl 
   | run _ _ _ _ he => exact exSem_sigRun_of he trivial
   | pf _ _ _ _ _ he => exact exSem_sigCellX_of he (exSem_pfuEx x trivial)
   | q _ _ _ _ _ _ he => exact exSem_sigRun_of he trivial
+  | kill => trivial
 
 theorem loopRetV_ex {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur}
     {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex} (h : LoopRetV m ip ei cn cu x k cn' cu' e) : ExSem T σ P Pq e := by
@@ -426,6 +432,9 @@ theorem path_call {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hE : GoodE g.
       | postP _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
       | eqd _ _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
       | retM _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+      | deadW => trivial
+      | deadR => trivial
+      | drun => trivial
       | @postR s' _ _ _ hk _ hsk he =>
         have hs' : s' ∈ (g.sigOf f).postR := (path_cur hpa).rb _ (skipTo_mem hsk).1
         exact exSem_sigRun h0 hE hsl he (hx.2 ▸ def_run (item_k hx.1 hk (by omega))) fun hb hl hh ↦

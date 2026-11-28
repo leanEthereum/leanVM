@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLocCall
+public import LeanVM.Guest.CoreMode.HeapLocWit
 
 /-!
 # Rows defined by calls
@@ -69,10 +70,11 @@ theorem evM_call (hS : S.Ok) {q : ℕ} {f : String} {args rets : List V} {c : Ct
 
 /-- **The row a call's item defines holds after it.** -/
 theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = true) (hnW : g.T.nW ≤ 1048575)
-    (hsig : g.sigOf = S.sigOf) {i r q : ℕ} {f : String} {args rets : List V} {c : Ctx} (hi : i ≤ 7)
+    (hsig : g.sigOf = S.sigOf) (hres : ∀ r ∈ g.res, r.Holds S.σ) (hroot : ∀ cd ∈ g.root, cd.Holds S.σ) {i r q : ℕ}
+    {f : String} {args rets : List V} {c : Ctx} (hi : i ≤ 7)
     (hrc : r < cnt g.T i) (hd : DefAt W i r q (.call f args rets) c) (hG : GoodAt g.T S q) (hr : S.Runs q)
     (hm : S.HM (q + 1)) : S.Hd (rowF g.T i r) (q + 1) := by
-  obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, hL1, hL2, hxq, hpa, ho, e1, e2, hst, h11,
+  obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, hin, hx, hL1, hL2, hxq, hpa, ho, e1, e2, hst, h11,
     h13, h16, h9, h10⟩ := hd
   have hIx := W.hI x hx
   have hev := evM_call hS hat hr hm
@@ -133,6 +135,20 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
       | pre h => rw [preV_cn h] at e2; omega
       | postR => omega
       | postQ => omega
+      | deadW hk hlv =>
+        exact (dead_false h0 hG (dDead_parts (def_dead (hxq ▸ item_k hIx hk (by omega)) (by omega))).1).elim
+      | deadR hk hlv =>
+        exact (dead_false h0 hG (dDead_parts (def_dead (hxq ▸ item_k hIx hk (by omega)) (by omega))).1).elim
+      | drun hk _ h89 =>
+        obtain rfl := bump_idx (bump_r cn1) hi (by rw [e1, e2])
+        obtain rfl : fld x 89 1048576 = r := h89.trans e1
+        have hpo : PathOk g S fs :=
+          ⟨fun cd hcd ↦ (List.mem_append.mp hcd).elim (hroot cd) (pathOf_ok hin hr cd), hres⟩
+        have hob := steps_obl h0 hp hG hpo hst (gd_zero S) hI2
+        have h := def_rdef (item_k hIx hk (by omega))
+        show (HFact.run (runOf g.T (fld x 89 1048576))).Holds S.rd (S.W (q + 1)) S.σ
+        rw [dRdef_run h]
+        exact hob.1.mono (Nat.le_succ q)
       | @postP s' offs fb e _ hk hsk hJ h85 _ he hv1 =>
         obtain rfl := bump_idx (bump_pf cn1) hi (by rw [e1, e2])
         obtain rfl : fld x 149 1048576 = r := h85.trans e1
@@ -442,11 +458,12 @@ theorem noDef (hp : prodsOk g.T = true) {i r q : ℕ} {s : Stmt} {c : Ctx} (hs :
 /-- **Every row a statement defines holds after it** (`rows_ok`'s `hdef`). -/
 theorem def_ok (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hpw : g.pows.Ok) (h0 : B0 g.T)
     (hp : prodsOk g.T = true) (hnW : g.T.nW ≤ 1048575) (hsig : g.sigOf = S.sigOf) (hfas : g.fas = S.H.fas)
+    (hres : ∀ r ∈ g.res, r.Holds S.σ) (hroot : ∀ cd ∈ g.root, cd.Holds S.σ)
     {i r q : ℕ} {s : Stmt} {c : Ctx} (hi : i ≤ 7) (hrc : r < cnt g.T i) (hd : DefAt W i r q s c)
     (hG : GoodAt g.T S q) (hr : S.Runs q) (hm : S.HM (q + 1)) : S.Hd (rowF g.T i r) (q + 1) := by
   cases s with
   | atom a => exact atom_def W hS hgw hpw h0 hp hi hd hG hr
-  | call f args rets => exact call_def W hS h0 hp hnW hsig hi hrc hd hG hr hm
+  | call f args rets => exact call_def W hS h0 hp hnW hsig hres hroot hi hrc hd hG hr hm
   | callIf cv f args => exact callIf_def W hS h0 hp hsig hi hd hG hr
   | ret vs => exact (ret_def W hp hnW hfas hi hrc hd hG.E hr).2.mono (Nat.le_succ q)
   | _ => exact (noDef hp (fun _ h ↦ by cases h) (fun _ _ _ h ↦ by cases h) (fun _ _ _ h ↦ by cases h)

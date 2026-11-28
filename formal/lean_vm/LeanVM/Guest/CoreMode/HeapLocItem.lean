@@ -676,6 +676,133 @@ theorem defR_hint (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T 
   rw [one_mul, mul_assoc, ← ofK_mul, addressOfIndex, addressOfIndex, ← pow_add, ← addressOfIndex, limb0_mul_ofK]
   rfl
 
+
+/-! ## Dead arms and sources by an arm's selector -/
+
+/-- A constant cell's word has its exponent. -/
+theorem rep_dec_const (h0 : B0 T) {c : ℕ} (hc : c < 4294967296) (w : ℕ → E) : rep ((dec T c).valW w) = some c := by
+  rw [dec_const h0 hc, valW_const]
+  exact rep_of (by unfold capE; omega)
+
+/-- A kind 18 item of `lv` 6 or 7 passes `dDead`. -/
+theorem def_dead {x p r1 c : ℕ} (h : defItem T x 18 p r1 c = true) (hlv : 6 ≤ fld x 297 16) :
+    dDead T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
+  simp only [defItem, natSeq_eq] at h
+  have h' : (!Nat.ble 6 (fld x 297 16) || dDead T x p r1 c (fld x 109 1048576) (fld x 129 1048576)
+    (fld x 233 18446744073709551616)) = true := h
+  have hb : Nat.ble 6 (fld x 297 16) = true := Nat.ble_eq.mpr hlv
+  rw [hb] at h'
+  simpa using h'
+
+/-- **What `dDead` checks**: the arm dead (`deadOk`), and a row of `W` or `R` of scope `X` at `lv = 7`. -/
+theorem dDead_parts {x p r1 c r2 r3 X : ℕ} (h : dDead T x p r1 c r2 r3 X = true) :
+    deadOk T p r2 r3 (fld x 149 1048576) = true ∧
+      (fld x 297 16 = 7 → fld x 301 16 = 0 → r1 < T.nW ∧ lane T.W (3 * r1 + 1) = X) ∧
+      (fld x 297 16 = 7 → fld x 301 16 = 1 → r1 < T.nR ∧ lane T.R (5 * r1 + 4) = X) := by
+  unfold dDead at h
+  simp only [Bool.and_eq_true, Bool.or_eq_true] at h
+  refine ⟨h.1, fun h7 h0 ↦ ?_, fun h7 h1 ↦ ?_⟩
+  · rcases h.2 with h6 | ⟨-, h'⟩
+    · rw [h7] at h6; cases h6
+    · rw [h0, show Nat.beq 0 0 = true from rfl, Bool.cond_true] at h'
+      simp only [Bool.and_eq_true] at h'
+      exact ⟨blt_t h'.1, beq_t h'.2⟩
+  · rcases h.2 with h6 | ⟨-, h'⟩
+    · rw [h7] at h6; cases h6
+    · rw [h1, show Nat.beq 1 0 = false from rfl, Bool.cond_false] at h'
+      simp only [Bool.and_eq_true] at h'
+      exact ⟨blt_t h'.1.2, beq_t h'.2⟩
+
+/-- **A dead arm's rows contradict** where they are live (`deadOk`): its selector's word is `g^j` and its cell `m`'s,
+`m`'s exponent below a constant at most `j`. -/
+theorem dead_false (h0 : B0 T) (hG : GoodAt T S q) {r2 r3 r4 : ℕ} (h : deadOk T q r2 r3 r4 = true) : False := by
+  simp only [deadOk, natSeq_eq, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨h4, hj⟩, h2⟩, hf⟩, hle⟩ := h
+  have hj := blt_t hj
+  have hle := ble_t hle
+  have e4 := hG.env h4
+  have e2 := hG.env h2
+  obtain ⟨hF, ha, -⟩ := isF_spec hf
+  obtain ⟨hr3, ht, hl⟩ := ltF_spec hF
+  have hfa := hG.F _ hr3 hl
+  have ht0 : lane T.F (4 * r3 + 3) = 0 := by omega
+  simp only [Sem.Hd, factOf, ht0, Nat.zero_div, guardF, Nat.zero_mod, ite_true, HFact.Holds, LtF] at hfa
+  obtain ⟨ya, yb, hya, hyb, hlt⟩ := hfa
+  rw [ha, ← e2, e4, rep_dec_const h0 hj] at hya
+  rw [rep_dec_const h0 (by omega)] at hyb
+  cases hya; cases hyb; omega
+
+/-- **A source by an arm's selector** (`srcSub`): its rows, and, the selector's word `g^j` (`E[r3]`), the source's
+run gives the join row's. -/
+theorem srcSub_parts (h0 : B0 T) {x r1 c r2 r3 : ℕ} (h : srcSub T x r1 c r2 r3 = true) :
+    r2 < T.nR ∧ r3 < T.nE ∧ lane T.E (3 * r3 + 2) / 1048576 = c ∧
+      live (lane T.E (3 * r3 + 2)) (c / 1048576) = true ∧ lane T.R (5 * r2 + 4) / 1048576 = c ∧
+      fld x 149 1048576 < T.nE ∧ live (lane T.E (3 * fld x 149 1048576 + 2)) (c / 1048576) = true ∧
+      ∀ rd W σ, (envOf T r3).Holds rd W σ → (envOf T (fld x 149 1048576)).Holds rd W σ →
+        (rowF T 1 r2).Holds rd W σ → (rowF T 1 r1).Holds rd W σ := by
+  simp only [srcSub, natSeq_eq, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, hj⟩, he⟩, hl⟩, h4⟩, hb⟩, hbase⟩, hS⟩, hlo1⟩, hlo⟩, hhi2⟩, hhi⟩, hsc⟩ := h
+  obtain ⟨h4n, h4v, h4l⟩ := isE_spec h4
+  refine ⟨blt_t h2, blt_t h3, beq_t he, hl, beq_t hsc, h4n, h4l, fun rd W σ h3' h4' h2' ↦ ?_⟩
+  have hv := HFact.env_valW h3'
+  rw [dec_const h0 (blt_t hj), valW_const] at hv
+  have hm := HFact.env_valW h4'
+  rw [h4v, hv] at hm
+  have hd : fld x 369 1048576 < 1048576 := Nat.mod_lt _ (by norm_num)
+  simp only [rowF, HFact.Holds, runOf, RunF, RunSet] at h2' ⊢
+  rw [beq_t hbase, beq_t hS] at h2'
+  intro y ⟨ylo, yhi, jj, hylo, hyhi, hle, hlt, hy⟩
+  rw [rep_dec_const h0 (blt_t hlo1)] at hylo
+  rw [dec_plus hb, valW_shift, ← hm, ← gpow_add, rep_of (by have := blt_t hj; unfold capE; omega)] at hyhi
+  cases hylo; cases hyhi
+  have := ble_t hlo
+  have := ble_t hhi
+  exact h2' y ⟨_, _, jj, rep_dec_const h0 (by have := blt_t hlo1; omega) _, rep_dec_const h0 (blt_t hhi2) _,
+    by omega, by omega, hy⟩
+
+/-- `W` rows `r`, … `r + n - 1` (`ptsGo`). -/
+theorem ptsGo_spec {c b S r : ℕ} : ∀ {n : ℕ}, ptsGo T c b S r n = true → ∀ i < n,
+    r + i < T.nW ∧ plus b (S * i) (lane T.W (3 * (r + i))) = true ∧ lane T.W (3 * (r + i) + 1) / 1048576 = c
+  | 0, _, i, hi => absurd hi (Nat.not_lt_zero i)
+  | n + 1, h, i, hi => by
+    have h' : (ptsGo T c b S r n && Nat.blt (r + n) T.nW && plus b (S * n) (lane T.W (3 * (r + n))) &&
+      Nat.beq (Nat.div (lane T.W (3 * (r + n) + 1)) 1048576) c) = true := h
+    simp only [Bool.and_eq_true] at h'
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
+    · exact ptsGo_spec h'.1.1.1 i hi
+    · exact ⟨blt_t h'.1.1.2, h'.1.2, beq_t h'.2⟩
+
+/-- **A source by an arm's selector, of points** (`srcPts`): its rows, and, the selector's word `g^j` (`E[r3]`), the
+points' rows give the join row's run. -/
+theorem srcPts_parts (h0 : B0 T) {x r1 c r2 r3 : ℕ} (h : srcPts T x r1 c r2 r3 = true) :
+    r3 < T.nE ∧ lane T.E (3 * r3 + 2) / 1048576 = c ∧ live (lane T.E (3 * r3 + 2)) (c / 1048576) = true ∧
+      fld x 149 1048576 < T.nE ∧ live (lane T.E (3 * fld x 149 1048576 + 2)) (c / 1048576) = true ∧
+      (∀ i < fld x 389 4294967296, r2 + i < T.nW ∧ lane T.W (3 * (r2 + i) + 1) / 1048576 = c) ∧
+      ∀ rd W σ, (envOf T r3).Holds rd W σ → (envOf T (fld x 149 1048576)).Holds rd W σ →
+        (∀ i < fld x 389 4294967296, (rowF T 0 (r2 + i)).Holds rd W σ) → (rowF T 1 r1).Holds rd W σ := by
+  simp only [srcPts, natSeq_eq, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h3⟩, hj⟩, he⟩, hl⟩, h4⟩, hb⟩, hlo⟩, hn⟩, hgo⟩ := h
+  have hg := ptsGo_spec hgo
+  obtain ⟨h4n, h4v, h4l⟩ := isE_spec h4
+  refine ⟨blt_t h3, beq_t he, hl, h4n, h4l, fun i hi ↦ ⟨(hg i hi).1, (hg i hi).2.2⟩, fun rd W σ h3' h4' hw ↦ ?_⟩
+  have hv := HFact.env_valW h3'
+  rw [dec_const h0 (blt_t hj), valW_const] at hv
+  have hm := HFact.env_valW h4'
+  rw [h4v, hv] at hm
+  have hd : fld x 369 1048576 < 1048576 := Nat.mod_lt _ (by norm_num)
+  simp only [rowF, HFact.Holds, runOf, RunF, RunSet]
+  intro y ⟨ylo, yhi, jj, hylo, hyhi, hle, hlt, hy⟩
+  rw [beq_t hlo, rep_dec_const h0 (by norm_num)] at hylo
+  rw [dec_plus hb, valW_shift, ← hm, ← gpow_add, rep_of (by have := blt_t hj; unfold capE; omega)] at hyhi
+  cases hylo; cases hyhi
+  have hjn : jj < fld x 389 4294967296 := by have := ble_t hn; omega
+  have hW := hw jj hjn
+  simp only [rowF, HFact.Holds] at hW
+  have hw1 := hW.1
+  rw [dec_plus (hg jj hjn).2.1, addr_eq, CCell.addrW, valW_shift] at hw1
+  rw [hy]
+  exact hw1
+
 end
 
 end LeanVM.Guest.CoreMode.HLoc

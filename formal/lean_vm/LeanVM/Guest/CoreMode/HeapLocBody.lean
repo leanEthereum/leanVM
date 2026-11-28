@@ -129,10 +129,10 @@ theorem good_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.dup
     HFact.w_preRow hpre hk (hW q)
   have hQR : ∀ r < T.nQR, ∀ q, (semOf sigOf H rd σ f).Hd (qrngOf T r) q := fun r hr q ↦
     HFact.qrng_preRow h0 hpq hqr hr (hW q)
-  have rows := rows_ok (S := semOf sigOf H rd σ f) W hnW hP hQR
+  have rows := rows_ok (S := semOf sigOf H rd σ f) W hnW h0 hP hQR
     (fun i hi r hr q ↦ (entry_rows h0 hpr hpp hpq (hW q) i hi r (hW0 ▸ hr)).1)
     (fun _ _ _ _ _ _ _ hf hE hrun ↦ fact_ok (S := semOf sigOf H rd σ f) W h0 hterm hres hroot hf hE hrun)
-    (fun _ _ _ _ _ hi hrc hd hG hrun hm ↦ def_ok W hS hgw hpw h0 hp hnW rfl rfl hi hrc hd hG hrun hm)
+    (fun _ _ _ _ _ hi hrc hd hG hrun hm ↦ def_ok W hS hgw hpw h0 hp hnW rfl rfl (fun r hr ↦ hres r hr) (fun cd hcd ↦ hroot cd hcd) hi hrc hd hG hrun hm)
     (fun _ _ _ _ hrc hd hE hrun _ ↦ (ret_def (i := 0) W hp hnW rfl (by omega) hrc hd hE hrun).2)
     (fun _ _ _ _ _ _ _ hea hE hA hrun ↦ eq_ok W hroot hea hE hA hrun)
     (fun _ _ _ _ _ _ _ hsa hrun ↦ sel_ok W h0 hroot hsa hrun) hz0

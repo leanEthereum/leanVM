@@ -799,6 +799,8 @@ theorem steps_pre (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) 
           rcases List.mem_cons.mp hy with rfl | hy
           · exact q_need h0 hG hsl hx.1 hx.2 hk he hob
           · exact ihq y hy
+        | kill hk hlv =>
+          exact (dead_false h0 hG (dDead_parts (def_dead (hx.2 ▸ item_k hx.1 hk (by omega)) (by omega))).1).elim
       · exact needOk_done hd'
       · rw [NeedOk, ← h1, ← h2, ← h3, ← h4]; exact ih
     | _ => exact ih
