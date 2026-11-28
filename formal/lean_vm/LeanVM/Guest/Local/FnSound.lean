@@ -107,12 +107,11 @@ def CutKn {κ : ℕ} (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i : �
   MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧ SemHolds G L fp (C.cutAt i).sems
 
 /-- **What the local soundness proof still assumes** of a function beside `LocalPass` (each to
-come from its check): the run ahead at the body's start and at each cut, the cuts' starts in
-order, and each statement's `Obl` once its cut's facts hold. -/
+come from its check): the run ahead at the body's start and at each cut, and each statement's
+`Obl` once its cut's facts hold. -/
 structure LocalFacts (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob)
     (L : MemoryImage κ) (fp : K) (entry : ℕ) (C : Cert) (main : Bool) : Prop where
   cuts : P.m = C.cuts.length
-  mono : ∀ i < P.m, (C.cutAt i).start ≤ (C.cutAt (i + 1)).start
   start : Ahead D P 0 0 0 (segOf P.body (fun i ↦ (C.cutAt i).start) P.m 0) 0
   hand : ∀ i < P.m, Ahead D P (i + 1) 0 (sizeL (P.body.take (C.cutAt (i + 1)).start))
     (segOf P.body (fun i ↦ (C.cutAt i).start) P.m (i + 1)) (P.cutPos (i + 1))
@@ -172,7 +171,7 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D f cf C) (hP : P
     fun hb hc ↦ blk_root hpass.inj hn hroot hb hc
   refine localOk_run_of (G := G) (R := fun i ↦ RunR D f.code P L fp f.entryPc k i)
     (Fin := fun i ↦ FinR D f.code P L fp f.entryPc i) hfind hκ hfp hcert hsem hknown hmain
-    (fun j hj ↦ ?_) LF.mono (fun i hi hkn ↦ ?_) (fun i hi hkn hR ↦ ?_) (fun hR ↦ ?_) ?_
+    (fun j hj ↦ ?_) (fun i hi ↦ ((cutsOk_spec hpass.cuts).2.1 i hi).le) (fun i hi hkn ↦ ?_) (fun i hi hkn hR ↦ ?_) (fun hR ↦ ?_) ?_
   · have := LCert.runFrom_spec hpar j hj
     rw [← hpass.cells, this]
   · have hE := eachL_and (LF.obl i hi hkn)
