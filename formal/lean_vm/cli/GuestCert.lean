@@ -2579,7 +2579,10 @@ def lcertText (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : 
   for w in T.side do fits w 20 "a side list's offset"
   let (st', hs) := rtreeText T.side.toList Local.sideW Local.sideC
   let ends := (L.blocks.toList.drop 1).map fun (_, _, _, _, _, se, _) => se
-  let recs := (((← atomsLim L T) ++ T.ctls).qsort (·.1 < ·.1)).map (·.2)
+  -- each slot its position, then its record (`Local.slotRec`)
+  let recs ← (((← atomsLim L T) ++ T.ctls).qsort (·.1 < ·.1)).mapM fun (q, r) => do
+    fits q Local.stmtP "a position"; fits r (Local.stmtW - Local.stmtP) "a statement record"
+    pure (q ||| r <<< Local.stmtP)
   let chunks := (List.range ((recs.size + Local.stmtC - 1) / Local.stmtC)).map fun k =>
     packV (recs.extract (Local.stmtC * k) (Local.stmtC * k + Local.stmtC)).toList Local.stmtW
   let chunkT (x : ℕ) : String := if x == 0 then "0" else s!"nat_hex% \"{hexOf x}\""

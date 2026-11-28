@@ -33,8 +33,8 @@ open LeanVM.Guest.Packed (fld)
 
 @[expose] public section
 
-/-- The record of position `q`: slot `q % stmtC` of chunk `q / stmtC`. -/
-noncomputable def LCert.recAt (D : LCert) (q : ℕ) : ℕ := fld (D.stmtS.getD (q / stmtC) 0) (stmtW * (q % stmtC)) stmtW
+/-- The record of position `q`: of slot `q % stmtC` of chunk `q / stmtC`. -/
+noncomputable def LCert.recAt (D : LCert) (q : ℕ) : ℕ := slotRec (fld (D.stmtS.getD (q / stmtC) 0) (stmtW * (q % stmtC)) stmtW)
 
 /-- The records a state has left are those from position `q` on, or none. -/
 def LCert.Canon (D : LCert) (st : LCert.St) (q : ℕ) : Prop :=
@@ -231,10 +231,10 @@ theorem recAtP_eq (p : ℕ) : D.recAtP p = D.recAt p := by
       rw [List.getElem?_eq_none (by have := congrArg List.length hd; simp at this; omega)]
       rfl
     rw [this]
-    show (0 : ℕ) = Nat.mod (Nat.shiftRight 0 (stmtW * (p % stmtC))) (Nat.pow 2 stmtW)
+    show (0 : ℕ) = slotRec (Nat.mod (Nat.shiftRight 0 (stmtW * (p % stmtC))) (Nat.pow 2 stmtW))
     rw [show Nat.shiftRight 0 (stmtW * (p % stmtC)) = 0 from Nat.zero_shiftRight _]
     generalize Nat.pow 2 stmtW = m
-    exact (Nat.zero_mod m).symm
+    rw [show Nat.mod 0 m = 0 from Nat.zero_mod m, slotRec_zero]
   | cons x xs => rw [(getD_drop hd).1]; rfl
 
 /-! ## The walk, position by position -/

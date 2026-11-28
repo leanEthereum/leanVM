@@ -192,9 +192,23 @@ def codeW : ℕ := 261
 def codeC : ℕ := 16
 /-- Statement records per chunk of `LCert.stmtS`. -/
 def stmtC : ℕ := 17
-/-- A statement record's slot: an `AtomRec` or a control statement's fields (`sKind`, …) below
-bit `229`, then the fields every record has (`rFr`, `rArm`). -/
-def stmtW : ℕ := 265
+/-- A statement's slot in `LCert.stmtS`: its position in `stmtP` bits, then its record (`slotRec`):
+an `AtomRec` or a control statement's fields (`sKind`, …) below bit `229`, then the fields every
+record has (`rFr`, `rArm`). -/
+def stmtW : ℕ := 285
+/-- A slot's first bits, its position, which no check reads. The kernel hashes a numeral by its low
+64 bits, which the records of one kind of statement on the same cells share: led by the position,
+the slots, and the walk's rests of a chunk (`St.ax`), hash apart in the kernel's caches. -/
+def stmtP : ℕ := 20
+
+/-- The record in slot `x`. Irreducible: the elaborator would otherwise unfold the shift of an
+open slot. -/
+@[irreducible] def slotRec (x : ℕ) : ℕ := Nat.shiftRight x stmtP
+
+theorem slotRec_zero : slotRec 0 = 0 := by
+  unfold slotRec
+  exact Nat.zero_shiftRight _
+
 def cellW : ℕ := 16
 def cellC : ℕ := 256
 
@@ -243,7 +257,7 @@ def NodeRec.ofNat (x : ℕ) : NodeRec :=
   ⟨fld x 40 5, fld x 45 16, fld x 61 2, fld x 63 64, fld x 0 20, fld x 20 20, fld x 127 20, fld x 147 20,
     fld x 167 16, fld x 183 16⟩
 
-/-- A control statement's soundness record, in a slot of `stmtW` bits of `LCert.stmtS`: `kind` 4
+/-- A control statement's soundness record, in its slot of `LCert.stmtS` (`slotRec`): `kind` 4
 bits (`Cplc.ctlIte`, …), `blk` 16 and `anchor` 20 (where `CtlRec` has them), its first arm's block
 `arm0` 16, six node indices `node k` of 16 bits, and three numbers `a`, `b`, `c` of 20 bits and
 `d` of 16, by kind (`LCert.ctlOk`): a call's frame store `a`, callee entry `b`, side list `c`,
@@ -361,7 +375,7 @@ structure LCert where
   nret : ℕ
   main : Bool
   /-- Each statement's record in position order (an atom's an `AtomRec`, a control statement's a
-  `sKind`'s, in slots of `stmtW` bits), in chunks of `stmtC`: the walk pops one at each statement.
+  `sKind`'s, each after its position in a slot of `stmtW` bits), in chunks of `stmtC`: the walk pops one at each statement.
   Only the fields the check reads are set: a record's block, an atom's witnesses, a control
   statement's anchor and (an `ite`'s) zero arm. -/
   stmtS : List ℕ
@@ -682,7 +696,8 @@ structure St where
 
 /-- The record at position `p`, in its chunk `x` of the chunks from `p`'s. -/
 noncomputable def recAtP (p : ℕ) : ℕ :=
-  List.rec (motive := fun _ ↦ ℕ) 0 (fun x _ _ ↦ Nat.mod (Nat.shiftRight x (stmtW * Nat.mod p stmtC)) (Nat.pow 2 stmtW))
+  List.rec (motive := fun _ ↦ ℕ) 0
+    (fun x _ _ ↦ slotRec (Nat.mod (Nat.shiftRight x (stmtW * Nat.mod p stmtC)) (Nat.pow 2 stmtW)))
     (D.stmtS.drop (Nat.div p stmtC))
 
 /-- The offset the run is at when a block of context `⟨e, t, a⟩` is entered at position `q` by
@@ -725,15 +740,16 @@ noncomputable def enter (st : St) (b : ℕ) (c : Ctx) (y q : ℕ) : Option St :=
             else none
           else none) c) c0) st
 
-/-- The next statement record and the state after it. -/
+/-- The next statement record and the state after it. The record is left a term of its slot
+(`slotRec`), so the kernel's caches hash its fields by the slot's position. -/
 noncomputable def pop (st : St) : Option (ℕ × St) :=
   St.rec (motive := fun _ ↦ Option (ℕ × St)) (fun b cs ce c dl lo ci cr pb tl ax ak ar ↦
     Nat.rec (motive := fun _ ↦ Option (ℕ × St))
       (List.rec (motive := fun _ ↦ Option (ℕ × St)) none
         (fun x xs _ ↦ seqN (Nat.mod x (Nat.pow 2 stmtW)) fun y ↦ seqN (Nat.shiftRight x stmtW) fun ax ↦
-          some (y, ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, stmtC - 1, xs⟩)) ar)
+          some (slotRec y, ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, stmtC - 1, xs⟩)) ar)
       (fun k _ ↦ seqN (Nat.mod ax (Nat.pow 2 stmtW)) fun y ↦ seqN (Nat.shiftRight ax stmtW) fun ax ↦
-        some (y, ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, k, ar⟩)) ak) st
+        some (slotRec y, ⟨b, cs, ce, c, dl, lo, ci, cr, pb, tl, ax, k, ar⟩)) ak) st
 
 /-- At position `q`, a cut's: the run goes straight on from `lo` to its offset, now `lo`, the cut
 passed. -/
