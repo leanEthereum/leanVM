@@ -292,8 +292,6 @@ def fire (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
       else none
   | none => none
 
-/-- Hints fire at a control statement's head, none a callee frame's reservation: every core hint
-queued fires there. -/
 /-- A hint an instruction outside a call may carry: no callee frame's reservation. -/
 def opHint : LHint → Bool
   | .allocLoopFrames .. => false
@@ -301,6 +299,8 @@ def opHint : LHint → Bool
   | .allocFrameSel .. => false
   | _ => true
 
+/-- Hints fire at a control statement's head, none a callee frame's reservation: every core hint
+queued fires there. -/
 def fireH (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
   if !hs.all opHint then none else
   match fire cx st hs with
