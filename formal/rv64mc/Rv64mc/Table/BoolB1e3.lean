@@ -8,6 +8,8 @@
   * `stackedBlocksBFE`, `stackedBlocksBFEW`: `stacked_blocks` with no abort and its value (`StackedBlocksBF`), at a
     plain `env` through `Env.raise` (`Env.raise_lowerHeap`, `HoldsT.of_heapEnd_le`).
   * `stackB`, `stackW`: `stack` with no abort, budget `stBudget`.
+  * `columnKappasB`, `columnKappasW`: `column_kappas` with no abort, budget `ckBudget` (given `TABLE_WIDTHS` in the
+    static data, as `LayoutT5a.columnKappas`; no `hlo`).
 
   ## Main results
 
@@ -17,6 +19,7 @@
 import Rv64mc.Table.BoolB1e2
 import Rv64mc.Table.BoolB1a2
 import Rv64mc.Proof.Layout.StackB
+import Rv64mc.Proof.Layout.ColumnKappasB
 import Rv64mc.Gen.Link.Verifier.Layout
 
 namespace Rv64mc.Table.BoolB1e3
@@ -52,6 +55,24 @@ theorem stackW :
         (env.next m').toNat ≤ (env.next m).toNat + StackB.stBudget regs m) (Spec.Whir.SretOut 32) :=
   StackB.within (stackB env hnext hlo) fun hE => stackB (env.lowerHeap hE) hnext hlo
 
+omit hlo in
+theorem columnKappasB (hd : DataRef.InData env [(Verifier.Layout.ColumnKappas.link.d_c48_a47cc263,
+      Verifier.Layout.ColumnKappas.d_c48_a47cc263_words)]) :
+    ColumnKappasB.SpecB env (liftProg fns) Idx.Verifier.Layout.ColumnKappas Needs.Verifier.Layout.ColumnKappas :=
+  ColumnKappasB.total env _ _ Verifier.Layout.ColumnKappas.link Verifier.Layout.ColumnKappas.tmpl_eq
+    Verifier.Layout.ColumnKappas.wf hd (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (fun hs => BoolB1e.keccakShapeW env hs) (BoolB1a.allocW env hnext)
+    (BoolB1a2.tryAllocateInW env hnext) (BoolB1a.reserveUsizeW env hnext) (BoolB1a.memcpyN env)
+    (RuntimeT.handleError env) (RuntimeT.panicNounwindFmt env) (RuntimeT.panicBoundsCheck env)
+
+omit hlo in
+theorem columnKappasW (hd : DataRef.InData env [(Verifier.Layout.ColumnKappas.link.d_c48_a47cc263,
+      Verifier.Layout.ColumnKappas.d_c48_a47cc263_words)]) :
+    HoldsT env (liftProg fns) Idx.Verifier.Layout.ColumnKappas Needs.Verifier.Layout.ColumnKappas
+      (ColumnKappasB.PreB env) (fun regs m r' m' => ColumnKappasT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + ColumnKappasB.ckBudget regs m) Spec.Runtime.SretVecOut :=
+  ColumnKappasB.within (columnKappasB env hnext hd) fun hE => columnKappasB (env.lowerHeap hE) hnext hd
+
 end Rv64mc.Table.BoolB1e3
 
 /-- info: 'Rv64mc.Table.BoolB1e3.stackedBlocksBFE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -69,3 +90,11 @@ end Rv64mc.Table.BoolB1e3
 /-- info: 'Rv64mc.Table.BoolB1e3.stackW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e3.stackW
+
+/-- info: 'Rv64mc.Table.BoolB1e3.columnKappasB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e3.columnKappasB
+
+/-- info: 'Rv64mc.Table.BoolB1e3.columnKappasW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e3.columnKappasW
