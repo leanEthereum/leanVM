@@ -194,6 +194,119 @@ theorem run_of_post {rd : Reader} {σ : Val} {W : K → Prop} {G : HSig} {ws : L
     (hh : R.hi.valW (vw σ) = (idxC s'.hi).valW (slotW ws)) : (HFact.run R).Holds rd W σ :=
   fun x hx ↦ hW x (.inl (.inr ⟨s', hs', by rw [CRun.Set, ← hS]; exact (runSet_congr hb hl hh).mp hx⟩))
 
+/-! ## Along the items -/
+
+/-- **An item keeps what is expected sound**, a statement's own item by `hstmt`. -/
+theorem exSem_one {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {so : Option Stmt} {c : Ctx}
+    {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} {P : PRun → Prop}
+    (ho : one g q so c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q)
+    (hex : ExSem g.T S.σ P ex)
+    (hstmt : ∀ s cn'' cu'' ex'', so = some s → stmtItem g q s c cn cu x (x % 32) = some (cn'', cu'', ex'') →
+      ExSem g.T S.σ P ex'') : ExSem g.T S.σ P ex' := by
+  cases one_view ho with
+  | facEnd hk hY hX hZ hJ hfin =>
+    have := fac_valW (q := q) hp hE (hxq ▸ item_k hIx hk (by omega))
+    rw [hY, hX, hZ, hJ, hfin] at this
+    exact hex (by rw [this]; simp only [facW, mul_one])
+  | facMid _ hk hY hX hZ hJ =>
+    have := fac_valW (q := q) hp hE (hxq ▸ item_k hIx hk (by omega))
+    rw [hY, hX, hZ, hJ] at this
+    exact fun hf ↦ hex (by rw [hf, this]; simp only [facW]; ring)
+  | src => exact exSem_srcEx ..
+  | joinW => exact exSem_srcEx ..
+  | joinR => exact exSem_srcEx ..
+  | stmt _ _ _ hs h => exact hstmt _ _ _ _ hs h
+  | _ => trivial
+
+theorem loopRetItem_ex {σ : Val} {P : PRun → Prop} {cn : Cn} {cu : Cur} {x k m ip : ℕ} {ei : CIdx} {cn' : Cn}
+    {cu' : Cur} {e : Ex} (h : loopRetItem cn cu x k m ip ei = some (cn', cu', e)) : ExSem T σ P e := by
+  unfold loopRetItem at h
+  simp only [natSeq_eq, bseq_eq] at h
+  split at h
+  · obtain ⟨-, h⟩ := cond_none h
+    obtain ⟨e', he, h⟩ := map_some h
+    cases h
+    exact exSem_sigCellX_of he trivial
+  · split at h
+    · rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩ <;> obtain ⟨-, h⟩ := cond_none h <;> obtain ⟨e', he, h⟩ := map_some h <;>
+        cases h
+      · exact exSem_sigRun_of he trivial
+      · exact exSem_sigCellX_of he trivial
+    · cases h
+
+/-- **Away from calls nothing names a guarantee run**: what a statement other than a call expects is sound for
+any `P`. -/
+theorem path_noCall {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {s : Stmt}
+    (hs : ∀ f args rets, s ≠ .call f args rets) (hs' : ∀ cv f args, s ≠ .callIf cv f args) {c : Ctx}
+    {pp fs : List Fr} {cn0 : Cn} {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} {P : PRun → Prop}
+    (h : Path g q (some s) c pp fs cn0 (curOf g s) .none L cn cu ex)
+    (hI : ∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) : ExSem g.T S.σ P ex := by
+  induction h with
+  | refl => trivial
+  | @tail L cn cu ex x cn' cu' ex' _ ho ih =>
+    have hx := hI x (List.mem_append_right _ (List.mem_singleton_self _))
+    refine exSem_one hp hE ho hx.1 hx.2 (ih fun y hy ↦ hI y (List.mem_append_left _ hy)) ?_
+    intro s'' cn'' cu'' ex'' hss h
+    cases hss
+    cases stmtItem_view h with
+    | load => cases Nat.beq (fld x 169 18446744073709551616) 1 <;> trivial
+    | loadW => cases Nat.beq (fld x 169 18446744073709551616) 1 <;> trivial
+    | call h1 => exact absurd h1 (hs _ _ _)
+    | callIf h1 => exact absurd h1 (hs' _ _ _)
+    | ret _ _ h =>
+      cases h with
+      | pre h =>
+        cases h with
+        | pt _ _ _ _ he => exact exSem_sigCellX_of he trivial
+        | run _ _ _ _ he => exact exSem_sigRun_of he trivial
+      | retM _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+    | loopRet _ _ h => exact loopRetItem_ex h
+    | _ => trivial
+
+/-- **At a call**, what its items expect is sound, given that each run the callee guarantees, at the call's slots,
+satisfies `P`. -/
+theorem path_call {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {f : String}
+    {args rets : List V} {w : ℕ → E} (hsl : SlotOk S.σ (callSlot args rets (g.sigOf f).retM) w) {P : PRun → Prop}
+    (hP : ∀ s' ∈ (g.sigOf f).postR, ∀ R : PRun, R.stride = s'.stride → R.base.valW (vw S.σ) = s'.base.valW w →
+      R.lo.valW (vw S.σ) = (idxC s'.lo).valW w → R.hi.valW (vw S.σ) = (idxC s'.hi).valW w → P R) {c : Ctx}
+    {pp fs : List Fr} {cn0 : Cn} {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex}
+    (h : Path g q (some (.call f args rets)) c pp fs cn0 (curOf g (.call f args rets)) .none L cn cu ex)
+    (hI : ∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) : ExSem g.T S.σ P ex := by
+  induction h with
+  | refl => trivial
+  | @tail L cn cu ex x cn' cu' ex' hpa ho ih =>
+    have hx := hI x (List.mem_append_right _ (List.mem_singleton_self _))
+    refine exSem_one hp hE ho hx.1 hx.2 (ih fun y hy ↦ hI y (List.mem_append_left _ hy)) ?_
+    intro s'' cn'' cu'' ex'' hss h
+    have hv := stmtItem_view h
+    clear h
+    cases hss
+    cases hv with
+    | call h1 hc =>
+      cases h1
+      cases hc with
+      | pre h =>
+        cases h with
+        | pt _ _ _ _ he => exact exSem_sigCellX_of he trivial
+        | run _ _ _ _ he => exact exSem_sigRun_of he trivial
+      | post _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+      | retM _ _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+      | @postR s' _ _ _ _ hk hsk _ he =>
+        have hs' : s' ∈ (g.sigOf f).postR := (path_cur hpa).rb _ (skipTo_mem hsk).1
+        exact exSem_sigRun h0 hE hsl he (hx.2 ▸ def_run (item_k hx.1 hk (by omega))) fun hb hl hh ↦
+          hP s' hs' _ rfl hb hl hh
+    | load h1 => cases h1
+    | loadW h1 => cases h1
+    | log2 h1 => cases h1
+    | mul h1 => cases h1
+    | copy h1 => rcases h1 with h1 | h1 <;> cases h1
+    | const h1 => cases h1
+    | add h1 => cases h1
+    | hint h1 => cases h1
+    | callIf h1 => cases h1
+    | ret h1 => cases h1
+    | loopRet h1 => cases h1
+
 end
 
 end LeanVM.Guest.CoreMode.HLoc
