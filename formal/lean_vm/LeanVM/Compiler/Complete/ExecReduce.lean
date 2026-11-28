@@ -56,7 +56,7 @@ theorem program_exec_complete_of (hB : HintTableStmt) (hC : ReserveStmt) (hD : H
   obtain ⟨ν, c, hc, hcle, hr0, hr1, hmf, ht⟩ :=
     hA hB hC hD p a hp W hWp hW hs keyed hdr T M hR streams hE
   have htot : (reT W T ν).total W.fsB = T.total W.fsB := total_retemp _ _
-  obtain ⟨-, -, -, -, hbud⟩ := hE ν
+  obtain ⟨-, -, -, -, -, hbud⟩ := hE ν
   obtain ⟨n, hn, hcn⟩ := hc
   have hκ28 : logMem ((reT W T ν).total W.fsB) ≤ 28 := by rw [htot]; exact hR.log28
   have hκ23 : 23 ≤ logMem ((reT W T ν).total W.fsB) := le_max_left _ _

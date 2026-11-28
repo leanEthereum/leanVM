@@ -112,7 +112,7 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
   have htot : (reT W T ν).total W.fsB = T.total W.fsB := total_retemp _ _
   obtain ⟨c1, hc1, hle1⟩ := program_complete W hWc hCond keyed hdr rd (reT W T ν) hT' hH
   obtain ⟨hc0, hseg0⟩ := hP W hWc hdr rd (reT W T ν) hT' hH
-  obtain ⟨hm, hx, hst, hhr, -⟩ := hE ν
+  obtain ⟨hm, hx, hst, hhr, hdy, -⟩ := hE ν
   -- the root instance
   obtain ⟨I, rest, hins, hIt, hIfp, hIcur, hIhdr⟩ := head_insts (fs := W.fsB) (lp := W.core.loop)
     (H := W.hdrB) (reT W T ν) (0, (reT W T ν).block W.fsB W.core.loop) hdr
@@ -162,7 +162,7 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
       have hIt' : I.t = .node "main" σ bufs kids := by rw [hIt, hTc]
       have hIT := inst_tracked (T := reT W T ν) hA hB hC hD hp hWp hW hs
         (by rw [reT, name_retemp]; exact hR.main) hH hκ hm hx hst
-        (by rw [htot]; exact hhr) (by rw [hP']; exact hCtx) _ I hI (Nat.lt_succ_self _) "main" σ bufs
+        (by rw [htot]; exact hhr) hdy (by rw [hP']; exact hCtx) _ I hI (Nat.lt_succ_self _) "main" σ bufs
         kids hIt' [] [] []
       have hpre : InstPre W (reT W T ν) I [] [] (a0.addRun W.layout.tablesBase W.slots.size) := by
         refine ⟨?_, fun _ => rfl, ?_, ?_, ?_⟩
