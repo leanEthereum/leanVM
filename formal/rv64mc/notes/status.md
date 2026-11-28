@@ -173,7 +173,7 @@ Family totals are `class count/instructions`.
 | 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | D | - | - |
 | 34 | `<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<allo...` | 32 | D | - | - |
 | 35 | `<verifier::field::E>::sum::<core::iter::adapters::copied::Copied<co...` | 19 | A | Table/Field `eSumCopied` | none |
-| 53 | `verifier::field::powers` | 87 | C | Spec/Field/Powers | - |
+| 53 | `verifier::field::powers` | 87 | A | Table/FieldP8P0 `powersW` (windowed, `Proof/Bridge/PowersW`, of `Spec/Field/Powers`'s post) | env; clmul table |
 | 95 | `<verifier::field::Scaled>::mul` | 177 | A | Table/Field `scaledMul` | none |
 | 96 | `<verifier::field::Scaled>::new` | 222 | C | Spec/Field/Scaled newSpec | - |
 | 104 | `<verifier::field::E>::square` | 36 | A | Table/Field `eSquare` | none |
@@ -265,7 +265,7 @@ Family totals are `class count/instructions`.
 | 93 | `<verifier::multilinear::Scaler>::new` | 9 | A | Table/Multilinear `scalerNew` | Scaled::new (96) |
 | 94 | `<verifier::multilinear::Scaler>::mul` | 17 | A | Table/Multilinear `scalerMul` | none |
 | 98 | `verifier::multilinear::eq_eval` | 40 | A | Table/Field `eqEval` | clmul table |
-| 101 | `<verifier::multilinear::Placement>::eq_above` | 34 | C | Spec/Multilinear/EqAbove | - |
+| 101 | `<verifier::multilinear::Placement>::eq_above` | 34 | A | Table/MultilinearP8P0 `eqAboveW` (windowed, `Proof/Bridge/EqAboveW`, of `Spec/Multilinear/EqAbove`'s post) | env; clmul table |
 | 102 | `verifier::multilinear::selector_point` | 67 | A | Table/Multilinear `selectorPoint` | env; Vec<E>::reserve (38) |
 | 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval` | none |
 | 131 | `<verifier::multilinear::Placement>::stack_point` | 32 | C | Spec/Multilinear/StackPoint | - |
