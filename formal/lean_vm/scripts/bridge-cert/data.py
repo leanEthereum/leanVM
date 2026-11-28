@@ -487,7 +487,7 @@ def bundles():
         plumb = set()
         if pl:
             pt = pl.group(1)
-            st = re.search(r'^  stat := (.*)$', pt, re.M)
+            st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line (`GuestCert.listLines`)
             if st:
                 plumb |= set(int(x) for x in re.findall(r'\((\d+), \(\.', st.group(1)))
             si = re.search(r'^  sites := (.*)$', pt, re.M)

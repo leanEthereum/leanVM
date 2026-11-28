@@ -1853,6 +1853,11 @@ structure CertOut where
 
 def listText (l : List String) : String := "[" ++ ", ".intercalate l ++ "]"
 
+/-- `listText` an element per line, each after `ind`, for a list of many references: Lean's `.ilean` output finds a
+reference's position by walking its line from the start, so such a list on one line costs time quadratic in its
+length. -/
+def listLines (ind : String) (l : List String) : String := "[" ++ (",\n" ++ ind).intercalate l ++ "]"
+
 def pairText (p : ℕ × ℕ) : String := s!"({p.1}, {p.2})"
 
 def tripText (p : ℕ × ℕ × ℕ) : String := s!"({p.1}, {p.2.1}, {p.2.2})"
@@ -1911,8 +1916,8 @@ def certOf (coarse : Bool) (T : Tables) (fns : Array CompiledFunction) (index : 
   let cuts ← planCuts coarse F f cf locs marks spine uses segMap pre
     (fun g => (semMap.getD g []).any (·.1 ≥ 2)) forced entered
   let cutT := listText (cuts.map fun c =>
-    s!"⟨{c.J}, {listText (c.env.map fun (o, s) => s!"({o}, {symText s})")}, {c.start},\n      " ++
-    s!"{listText (c.facts.map fun (k, a) => s!"({k}, {atomText a})")},\n      " ++
+    s!"⟨{c.J}, {listLines "        " (c.env.map fun (o, s) => s!"({o}, {symText s})")}, {c.start},\n      " ++
+    s!"{listLines "        " (c.facts.map fun (k, a) => s!"({k}, {atomText a})")},\n      " ++
     s!"{listText (c.bnd.map pairText)}, {listText (c.known.map tripText)}, " ++
     s!"{listText (c.knownIf.map tripText)}, {listText (c.sems.map tagText)}⟩")
   let envT := listText (F.env.map fun (o, s) => s!"({o}, {symText s})")
@@ -3337,7 +3342,7 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
     out.armCosts, out.entered, pd) <|
     s!"/-- `{f.name}`. -/
 noncomputable def plumb{j} : B2C.Plumb where
-  stat := {listText stat}
+  stat := {listLines "    " stat}
   sites := {listText sites}
   arms := {listText (arms.map tripText)}
   tmps := {listText (tmps.map vc)}
