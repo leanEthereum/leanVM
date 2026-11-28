@@ -18,12 +18,11 @@ import LeanVM.Guest.Local.Check
 
 `lake exe guest-cert` writes, for each compiled function, named by its stable name (`Data.Names`)
 in namespace `Fn.«name»`: its certificate, the executor's facts and the frame cell of each core
-value (`cert`, `Check.Cert`), a copy of its code (`code`), what a caller knows of it (`sig`) and the
-kernel's checks of its windows over its own view of the program, its callees' signatures (`w{i}`,
-`Check.checkWinCF`). They go into packs by a hash of the stable name (`packOf`, `packCount` of
-them): `Pack/P{k}/Bundle.lean` (code and certificates), `Checked.lean` (checks) and `Sig.lean`
-(signatures, which callers import); a function whose checks pass one module's budget has a pack of
-its own, `Pack/<name>/`, its checks in modules `Checked{w}`, its signature in its hash's pack.
+value (`cert`, `Check.Cert`), a copy of its code (`code`) and what a caller knows of it (`sig`). They
+go into packs by a hash of the stable name (`packOf`, `packCount` of them): `Pack/P{k}/Bundle.lean`
+(code and certificates) and `Sig.lean` (signatures, which callers import); a function whose windows
+pass one module's budget (`largeOf`) has a bundle of its own, `Pack/<name>/`, its signature in its
+hash's pack.
 `Data/Cert.lean` lists the certificates, `Data/Pows` the jump table and the powers of `g` the guest
 names; the completeness data (`Data/Plumb`, `CplArms`), lists of references to the packs' (each
 function's `plumb`, `fs` in its `Bundle.lean`), the frame sizes; each function's sharing certificate
@@ -45,20 +44,13 @@ matching each core atom with the first instruction that fits the cells known so 
 compiler emits them in order; a constant takes the cell of the instruction that uses it, and a
 frame run (`addr`) its consecutive cells.
 
-A `match` of many straight-line arms (`__loop2_main`'s dispatches on a codeword, `256` inlined arms)
-naming more values than one kernel evaluation should hold (`groupVals`) is a window of its own:
-its soundness checks are split into groups of `armGroup` arms, sized by the values they name
-(`splitOf`; `Check.checkWinS`), the window's check from its groups' in a module (`Checked/F*`) that
-checks the groups too when they fit it (`groupsPerFile`), else imports them from modules of their
-own (`Checked/G*`), what the groups share
-computed once (`Checked/X*`, `B2C.winPre`), chained `match`es (`__loop2_main`'s, whose arms jump to
-the next one's) as well. The kernel's time on one
-declaration grows faster than its work, so many small checks beat one large one. A certificate too
-large for one module has its cells in modules of their own (`Pack/<name>/Cells{k}`). The checks
-of a function's windows over its view import its pack's data and core IR and its callees'
-signature packs only, so an edit of a function that keeps its length rebuilds its pack, the links
-to `WinOk` (`Checked/Link*`, `Checked/Fn*`, `Check.Link`), and the packs of the callers whose
-signatures it changes.
+Each function's windows (the certificate's cuts) pass their static checks (`Check.StaticOk`,
+`Checked/Static*`), what the proofs read off them besides the local soundness checks. The kernel's
+time on one declaration grows faster than its work, so many small checks beat one large one. A
+certificate too large for one module has its cells in modules of their own
+(`Pack/<name>/Cells{k}`). An edit of a function that keeps its length rebuilds its pack, the links
+(`Checked/Link*`, `Checked/Fn*`, `Check.Link`), and the packs of the callers whose signatures it
+changes.
 -/
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
@@ -5324,26 +5316,22 @@ def splitOf (maxG : ℕ) (cf : Core.Fn) (start stop lo : ℕ) (ins : List ℕ) (
       if ok then gs else []
   | _ => []
 
-/-- The cost of the windows a module of checks holds at most: their instructions, and
-`winFixed` each. Each module costs the kernel about a second to import, so a module holds several
-windows (`perFile`), functions together, the windows of a function in order. -/
+/-- The cost of a function's windows past which its bundle is its own (`largeOf`): their instructions,
+and `winFixed` each. -/
 def maxChecked : ℕ := 6400
 
-/-- The instructions of a window whose check is a module of its own, at a larger budget. -/
+/-- A function with a window of more instructions has a bundle of its own. -/
 def bigWin : ℕ := 2000
 
-/-- What a window costs a module of checks besides its instructions. -/
+/-- What a window costs besides its instructions (`maxChecked`). -/
 def winFixed : ℕ := 100
 
-/-- The windows (parts, groups of arms) a module of checks holds at most. -/
+/-- A function with more windows has a bundle of its own. -/
 def perFile : ℕ := 8
 
 /-- The checks a pack's module of sharing checks (`Shared*`) holds at
 most, within its budget: most are light, so the count binds and the module is mostly its import. -/
 def packPerFile : ℕ := 24
-
-/-- The groups of arms of a split window (`splitOf`) a module checks. -/
-def groupsPerFile : ℕ := perFile
 
 /-- The subtrees of the power tree a module checks. -/
 def powsPerFile : ℕ := 16
@@ -5367,10 +5355,6 @@ def checkedHeader (mod what : String) (root : String := "LeanVM.Guest.Checked") 
 module
 
 "
-
-/-- A split window's module of checks, by its function's stable name (not its index, which an edit elsewhere
-moves) and the window. -/
-def checkedName (k : String) (w : ℕ) : String := s!"F_{k}_{w}"
 
 def powName (k : ℕ) : String := if k < 10 then s!"Pow0{k}" else s!"Pow{k}"
 
@@ -5411,8 +5395,8 @@ def fnBlock : ℕ := 50
 /-- The functions per module of `Checked/Link*.lean`. -/
 def linkBlock : ℕ := 100
 
-/-- Function `j`'s windows, but those of one `match` split by arms (`Checked/`), pass one module's
-budget (`maxChecked`, `perFile`, a window over `bigWin`): its pack is its own. -/
+/-- Function `j`'s windows, but those of one `match` split by arms (`splitOf`), pass the budget
+(`maxChecked`, `perFile`, a window over `bigWin`): its pack is its own. -/
 def largeOf (wins : Array (ℕ × ℕ × ℕ)) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))))
     (j : ℕ) : Bool :=
   let ws := wins.toList.filter fun (j', w, _) => j' == j && !splits.contains (j, w)
@@ -5467,88 +5451,11 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
   let fns := Data.functions.toArray
   -- a function cut in windows has its `CheckOk` from its windows'
   let cut (j : ℕ) : Bool := wins.any fun (j', w, _) => j' == j && w > 0
-  -- a large window's kernel check passes the default budget (the executor and walk of many
-  -- instructions)
-  let big (j w : ℕ) : Bool :=
-    ((wins.find? fun x => x.1 == j && x.2.1 == w).map (·.2.2)).getD 0 > bigWin
-  let gText (g : ℕ × ℕ × List (ℕ × ℕ)) : String :=
-    s!"({g.1}, {g.2.1}, {listText (g.2.2.map pairText)})"
-  let splitFiles (j w : ℕ) (gs : List (ℕ × ℕ × List (ℕ × ℕ))) : List (String × String) :=
-    let xname := s!"X_{I[j]!.key}_{w}"
-    let xfile := (xname, checkedHeader xname "What the groups of arms of a window of one `match` compute alike, once." ++
-      "public import LeanVM.Guest.B2C.SplitPre\npublic meta import LeanVM.Guest.B2C.WinLit\nimport all LeanVM.Guest.Data.Functions\n\n" ++
-      "namespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.B2C\n\n@[expose] public section\n\n" ++
-      s!"/-- `{fns[j]!.name}`, window {w}: what its groups of arms compute alike. -/\n" ++
-      s!"win_lit x{j}_{w} {j} {w}\n\nend\nend LeanVM.Guest.Checked\n")
-    let chunks := chunksOf groupsPerFile gs.zipIdx
-    -- groups that fit one module are checked in the window's
-    let one := chunks.length == 1
-    let cname (k : ℕ) : String := s!"G_{I[j]!.key}_{w}_{k}"
-    let groupText (c : List ((ℕ × ℕ × List (ℕ × ℕ)) × ℕ)) : String :=
-      String.join (c.map fun (g, k) =>
-        s!"/-- `{fns[j]!.name}`, window {w}, arms {g.1} to {g.2.1 - 1}. -/\n" ++
-        s!"theorem wg{j}_{w}_{k} : checkWinS glob {j} (coreOf {j}) (certOf {j}) {j == 1} {w} {g.1} {g.2.1}\n" ++
-        s!"    {listText (g.2.2.map pairText)} = true :=\n  checkWinS_of_pre x{j}_{w}_eq (by decide +kernel)\n\n")
-    let gfiles := if one then [] else chunks.map fun (c, k) =>
-      (cname k, checkedHeader (cname k) "The kernel's checks of groups of arms of a window of one `match`." ++
-        s!"public import LeanVM.Guest.Checked.{xname}\nimport all LeanVM.Guest.Data.Functions\n\n" ++ asyncOff ++
-        "namespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
-        groupText c ++ "end\nend LeanVM.Guest.Checked\n")
-    let n := gs.length
-    let pats := " | ".intercalate ((List.range n).map fun _ => "rfl")
-    let wfile := (checkedName I[j]!.key w, checkedHeader (checkedName I[j]!.key w)
-        "The kernel's check of a window of one `match`, by groups of its arms." ++
-      "public import LeanVM.Guest.CheckSplit\n" ++
-      (if one then s!"public import LeanVM.Guest.Checked.{xname}\n" else "") ++ "import all LeanVM.Guest.Data.Functions\n" ++
-      (if one then "\n" ++ asyncOff
-        else String.join (chunks.map fun (_, k) => s!"public import LeanVM.Guest.Checked.{cname k}\n") ++ "\n") ++
-      "namespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
-      (if one then groupText (chunks.headD ([], 0)).1 else "") ++
-      s!"/-- `{fns[j]!.name}`, window {w}: one `match`, by {n} groups of arms. -/\n" ++
-      s!"theorem w{j}_{w} : WinOk {j} {w} :=\n  winOk_of_split {listText (gs.map gText)}\n" ++
-      s!"    {gText gs.head!} List.mem_cons_self (by decide +kernel) (by decide +kernel) fun g hg ↦ by\n" ++
-      s!"      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg\n" ++
-      s!"      rcases hg with {pats}\n" ++
-      String.join ((List.range n).map fun k => s!"      · exact wg{j}_{w}_{k}\n") ++
-      "\nend\nend LeanVM.Guest.Checked\n")
-    [xfile] ++ gfiles ++ [wfile]
-  let splitWins := wins.toList.filter fun (j, w, _) => splits.contains (j, w)
-  let fnFiles := splitWins.flatMap fun (j, w, _) => splitFiles j w (splits.getD (j, w) [])
-  let ownW (j : ℕ) : List ℕ := (wins.toList.filter fun (j', w, _) => j' == j && !splits.contains (j, w)).map (·.2.1)
   let alone (j : ℕ) : Bool := largeOf wins splits j
   let dirOf (j : ℕ) : String := if alone j then I[j]!.key else hashDir I[j]!.key
   let bundleMod (j : ℕ) : String := packMod (dirOf j) "Bundle"
   let sigMod (j : ℕ) : String := packMod (hashDir I[j]!.key) "Sig"
-  let winText (j w : ℕ) : String :=
-    (if big j w then "set_option maxHeartbeats 1000000 in\n" else "") ++
-    s!"/-- `{fns[j]!.name}`, window {w}. -/\ntheorem w{w} : checkWinCF {viewText I j} code\n" ++
-    s!"    {coreRef I[j]!.key} (cert.withPows Data.powTree) {j == 1} {w} = true := by\n  decide +kernel\n\n"
-  let calleeSigs (js : List ℕ) : List String := (js.flatMap fun j => I[j]!.callees.map sigMod).eraseDups
-  let checkImports : String := "public import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n"
-  -- a large function's windows, in modules of at most `maxChecked`, a large window alone
-  let mut groups : Array (ℕ × Array ℕ) := #[]
-  let mut size := 0
-  for (j, w, l) in wins do
-    if splits.contains (j, w) || !alone j then continue
-    let one := l > bigWin
-    let fresh := match groups.back? with
-      | some (j', ws) => j' != j || size + l + winFixed > maxChecked || one || ws.size ≥ perFile
-      | none => true
-    if fresh then
-      groups := groups.push (j, #[])
-      size := 0
-    groups := groups.modify (groups.size - 1) fun (j, ws) => (j, ws.push w)
-    size := if one then maxChecked + 1 else size + l + winFixed
-  let locName (ws : Array ℕ) : String := s!"Checked{ws[0]!}"
-  let localFiles := groups.toList.map fun (j, ws) =>
-    let key := I[j]!.key
-    (packPath key (locName ws), packHeader key (locName ws)
-        "The kernel's checks of windows of a compiled function, over its view of the program." ++
-      checkImports ++ s!"public import {I[j]!.coreMod}\npublic import {bundleMod j}\n" ++
-      String.join ((calleeSigs [j]).map fun m => s!"public import {m}\n") ++ "\n" ++ asyncOff ++
-      s!"namespace {fnNs key}\n\nopen LeanVM.Guest LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
-      String.join (ws.toList.map (winText j)) ++ s!"end\nend {fnNs key}\n")
-  -- the packs: their functions' code and certificates, and a hash pack's checks
+  -- the packs: their functions' code and certificates
   let names (js : List ℕ) : String := match js with
     | [] => ""
     | [j] => s!"`{fns[j]!.name}`"
@@ -5562,16 +5469,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
         let k := I[j]!.key
         s!"namespace {fnNs k}\n\nopen LeanVM.Guest LeanVM.Guest.Exec\n\n" ++ dataOptions ++
           "@[expose] public section\n\n" ++ natLits (I[j]!.code ++ I[j]!.cert ++ I[j]!.b2c) ++ s!"\nend\nend {fnNs k}\n\n")
-    let cs := js.filter fun j => !alone j && !(ownW j).isEmpty
-    let checked := packHeader dir "Checked"
-        s!"The kernel's checks of the windows of compiled functions {names cs}, over their views of the program." ++
-      checkImports ++ String.join ((cs.map fun j => I[j]!.coreMod).eraseDups.map fun m => s!"public import {m}\n") ++
-      s!"public import {packMod dir "Bundle"}\n" ++
-      String.join ((calleeSigs cs).map fun m => s!"public import {m}\n") ++ "\n" ++ asyncOff ++
-      String.join (cs.map fun j =>
-        s!"namespace {fnNs I[j]!.key}\n\nopen LeanVM.Guest LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
-          String.join ((ownW j).map (winText j)) ++ s!"end\nend {fnNs I[j]!.key}\n\n")
-    [(packPath dir "Bundle", bundle)] ++ (if cs.isEmpty then [] else [(packPath dir "Checked", checked)])
+    [(packPath dir "Bundle", bundle)]
   -- the signatures, by hash
   let sigPacks := (List.range packCount).filterMap fun k =>
     let js := ((List.range I.size).drop 1).filter fun j => packOf packCount I[j]!.key == k
@@ -5601,20 +5499,6 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       String.join (is.map fun i =>
         s!"theorem powT{i}_ok : Data.powT{i}.OkW := Exec.PowTree.okW_of_okMB (by decide +kernel)\n\n") ++
       "end\nend LeanVM.Guest.Checked\n")
-  -- each function's `CheckOk` and `Plain`, in modules of `fnBlock` consecutive functions, its
-  -- windows over its view linked to `WinOk` there (`Check.Link`)
-  let cutOk (j : ℕ) : String :=
-    let ws := (wins.toList.filter (·.1 == j)).map (·.2.1)
-    s!"theorem ok{j} : CheckOk {j} := fun i hi ↦ by\n" ++
-    s!"  have h : (certOf {j}).cuts.length = {ws.length - 1} := by decide +kernel\n" ++
-    s!"  rw [h] at hi\n  interval_cases i\n" ++
-    String.join (ws.map fun w => s!"  · exact w{j}_{w}\n") ++ "\n"
-  let linkText (j : ℕ) : String :=
-    let I_j := I[j]!
-    let ws := ownW j
-    linkThm I s!"link{j}" j ++
-      String.join (ws.map fun w =>
-        s!"theorem w{j}_{w} : WinOk {j} {w} := link{j}.win rfl Fn.«{I_j.key}».w{w}\n\n")
   -- each function is its bundle's code, core IR and certificate, and its signature `glob`'s, once
   -- (`Checked/Link*`), in modules of `linkBlock` functions
   let callees := ((List.range fns.size).flatMap fun j => if j == 0 then [] else I[j]!.callees).eraseDups
@@ -5643,27 +5527,18 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       "end\nend LeanVM.Guest.Checked\n")
   let blocks := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>
     ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (· < fns.size))
+  -- each function's view of the program linked to `glob` (`Check.Link`, `link{j}`, public: `B2C/CplcFn/Fn*`,
+  -- `B2C/Shared/Fn*`, `Checked/LocalPass*` read them), in modules of `fnBlock` consecutive functions
   let okFiles := blocks.zipIdx.map fun (js, b) =>
-    let pubs := js.flatMap fun j => (splitWins.filter (·.1 == j)).map fun (_, w, _) => checkedName I[j]!.key w
-    let privs := (js.flatMap fun j =>
-      let I_j := I[j]!
-      let locs := if alone j then (groups.toList.filter (·.1 == j)).map fun (_, ws) => packMod I_j.key (locName ws)
-        else [packMod (dirOf j) "Checked"]
-      if (ownW j).isEmpty then [] else locs).eraseDups
-    -- what the links' statements name (`link{j}`, public: `B2C/CplcFn/Fn*`, `B2C/Shared/Fn*` read them)
+    -- what the links' statements name
     let linked := (js.flatMap fun j =>
       [I[j]!.coreMod, bundleMod j] ++ I[j]!.callees.map sigMod).eraseDups
-    (s!"Fn{b}", checkedHeader s!"Fn{b}" "Each compiled function checked, every window, and its windows' obligations." ++
+    (s!"Fn{b}", checkedHeader s!"Fn{b}" "Each compiled function's view of the program linked to the program." ++
       "public import LeanVM.Guest.CheckWinC\nmeta import LeanVM.Guest.KernelLit\n" ++
       String.join (sigFiles.map fun (n, _) => s!"import LeanVM.Guest.Checked.{n}\n") ++
-      String.join (pubs.map fun n => s!"public import LeanVM.Guest.Checked.{n}\n") ++
       String.join (linked.map fun n => s!"public import {n}\n") ++
-      String.join (privs.map fun n => s!"import {n}\n") ++
       "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
-      String.join (js.map fun j =>
-        linkText j ++
-        if cut j then cutOk j
-        else s!"theorem ok{j} : CheckOk {j} := checkOk_one (by decide +kernel) w{j}_0\n\n") ++
+      String.join (js.map fun j => linkThm I s!"link{j}" j) ++
       "end\nend LeanVM.Guest.Checked\n")
   -- the powers of `g` alone, so that what reads them imports none of the functions' checks
   let powTree := ("PowTree", checkedHeader "PowTree" "Every power of `g` the guest names is one." ++
@@ -5701,16 +5576,8 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     okSplit "No other function takes anything from obligations." "all_plain" "j ∉ oblFns → " "Plain"
       "hn " " hn" (fun k => if obl.contains k then "fun hn ↦ absurd (by decide) hn" else s!"fun _ ↦ plain{k}")
       (fns.size - 1) ++ "\n\nend\nend LeanVM.Guest.Checked\n")
-  -- the main walk: every function's windows (`CheckOk`)
-  let index := ("Checked", checkedHeader "" "Every compiled function checked." ++
-    String.join ((fnFiles ++ okFiles ++ [staticIndex]).map fun (n, _) => s!"public import LeanVM.Guest.Checked.{n}\n") ++
-    "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec\n\n@[expose] public section\n\n" ++
-    okSplit "Every function but `__jump_tables` is checked." "all_ok" "" "CheckOk" "" ""
-      (fun k => s!"ok{k}") (fns.size - 1) ++ "\n\nend\nend LeanVM.Guest.Checked\n")
-  let inChecked (n : String) : System.FilePath :=
-    if n == "Checked" then ("LeanVM/Guest" : System.FilePath) / "Checked.lean" else checkedDir / (n ++ ".lean")
-  return (fnFiles ++ powFiles ++ [powTree] ++ sigFiles ++ okFiles ++ staticFiles ++ [staticIndex, index]).map (fun (n, t) => (inChecked n, t)) ++ packFiles ++
-    sigPacks ++ localFiles
+  return (powFiles ++ [powTree] ++ sigFiles ++ okFiles ++ staticFiles ++ [staticIndex]).map
+    (fun (n, t) => (checkedDir / (n ++ ".lean"), t)) ++ packFiles ++ sigPacks
 
 def sharedDir : System.FilePath := "LeanVM/Guest/B2C/Shared"
 
@@ -7580,6 +7447,9 @@ def existing : IO (List System.FilePath) := do
   let ss ← if ← sharedDir.isDir then sharedDir.readDir else pure #[]
   let ks ← if ← CplK.chainedDir.isDir then CplK.chainedDir.readDir else pure #[]
   let gs ← if ← cplcFnDir.isDir then cplcFnDir.readDir else pure #[]
+  -- the main walk's index, which this no longer writes
+  let walk : System.FilePath := ("LeanVM/Guest" : System.FilePath) / "Checked.lean"
+  let old := if ← walk.pathExists then [walk] else []
   -- the functions' modules this writes, beside their core IR (`guest-core`)
   let mut fs : Array System.FilePath := #[]
   for root in [fnRoot, packRoot] do
@@ -7594,7 +7464,7 @@ def existing : IO (List System.FilePath) := do
                 gen "GK" e.fileName || gen "GL" e.fileName || gen "GR" e.fileName || gen "GU" e.fileName ||
                 gen "Cells" e.fileName || gen "Checked" e.fileName || gen "Shared" e.fileName then
               fs := fs.push e.path
-  return fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||
+  return old ++ fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||
       gen "Snaps" e.fileName)).map (·.path) ++
     (cs.toList.filter fun e => gen "F" e.fileName || gen "G" e.fileName || gen "Fn" e.fileName || gen "Pow" e.fileName || gen "Link" e.fileName || gen "Static" e.fileName ||
       gen "X" e.fileName).map (·.path) ++
