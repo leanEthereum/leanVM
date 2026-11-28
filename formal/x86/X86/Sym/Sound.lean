@@ -5,11 +5,13 @@ public import X86.Sym.Sound.Shift
 public import X86.Sym.Sound.Control
 public import X86.Sym.Sound.Carry
 public import X86.Sym.Sound.Bit
+public import X86.Sym.Sound.Vec
 
 /-!
 # The symbolic executor is sound
 
-`Sym.exec_sound`: where the symbolic executor runs a block `ds` placed at directive `k` of the
+`Sym.exec_sound`: where the symbolic executor runs a block `ds` (scalar and vector instructions, `stepOp_ok` and
+`avxOp_ok`) placed at directive `k` of the
 program from a symbolic state `S` to `S'` with exit `x`, the machine, from any state `S`
 describes at the block's address, inevitably reaches a state `S'` describes, at the pc `x` says
 (`PcOk`, with the address after the block for a fall-through or an untaken branch). A block that
@@ -86,7 +88,10 @@ theorem stepD_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfix
       cases aw with
       | W64 => exact stepOp_ok op S S' x m ⟨Host.addrOf k, Host.addrOf k.succ⟩ hwf hm h hret
       | _ => cases h
-    | avx _ _ _ => cases h
+    | avx aw w op =>
+      cases aw with
+      | W64 => exact avxOp_ok op S S' x m ⟨Host.addrOf k, Host.addrOf k.succ⟩ hwf hm h
+      | _ => cases h
   | byteArray _ => cases h
   | word _ _ => cases h
 
@@ -140,8 +145,8 @@ theorem allRegs_map_getElem? (f : Reg64 → Option Sym) (r : Reg64) :
 
 /-- The symbolic state `init` describes a machine state whose registers not in `known` are their
 atoms, whose registers in `known` are their given values, whose flags are the environment's, whose
-memory is the environment's, with regions of the sizes `regions` gives, where the bounds and
-aliases hold. -/
+memory and vector registers are the environment's, with regions of the sizes `regions` gives, where the
+bounds and aliases hold. -/
 theorem match_init [Labels] {env : Env} {regions : List Nat} {known : List (Reg64 × Sym)}
     {labels : List (Label × Nat)} {bounds : List (Sym × Nat)} {aliases : List (Sym × Nat × Int)}
     {m : MachineData}
@@ -154,7 +159,7 @@ theorem match_init [Labels] {env : Env} {regions : List Nat} {known : List (Reg6
     (hbounds : ∀ x n, (x, n) ∈ bounds → (x.eval env).toNat < n)
     (haliases : ∀ x r o, aliases.lookup x = some (r, o) →
       x.eval env = env.base r + BitVec.ofInt 64 o)
-    (hmem : m.dmem = env.mem0) :
+    (hmem : m.dmem = env.mem0) (hzmms : ∀ r, m.zmms.get512 r = env.zmms r) :
     Match env (init regions known labels bounds aliases) m where
   regs r v h := by
     unfold SState.reg init at h
@@ -179,6 +184,8 @@ theorem match_init [Labels] {env : Env} {regions : List Nat} {known : List (Reg6
   bounds := hbounds
   aliases := haliases
   outside a _ := by rw [hmem]
+  vregs r v h := by
+    cases r <;> simp [SState.vreg, init, allMms, RegMm.idx] at h <;> subst h <;> exact hzmms _
   known := by intro w h; cases h
 
 end

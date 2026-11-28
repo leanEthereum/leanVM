@@ -6,7 +6,7 @@ meta import Lean.Elab.Deriving.ToExpr
 /-!
 # Symbolic values
 
-Symbolic 64-bit values `Sym` and booleans `SBool` of the symbolic executor
+Symbolic 64-bit values `Sym`, vector values `VSym` and booleans `SBool` of the symbolic executor
 (`X86.Sym.exec`); their meaning is `X86.Sym.Basic`'s. Their decidable
 equality is `X86.Sym.State`'s. An operation of width `w` computes on the low `w` bits of
 its operands and zero-extends its result, the way Kraken's instructions of width `w` compute;
@@ -71,6 +71,34 @@ inductive CmpOp
   | sbbC (c : Bool) | sbbV (c : Bool)
   deriving DecidableEq, Repr, Lean.ToExpr
 
+/-- A vector operation of a given width on two values: each one's value is Kraken's expression for an instruction's
+(`AvxOperation.interp`), an immediate operand as its low byte. -/
+inductive VBin
+  | and | andn | or | xor
+  /-- `BitVec.unpackLanes c high` (`VPUNPCKL*`, `VPUNPCKH*`, `VMOVLHPS`). -/
+  | unpack (c : Nat) (high : Bool)
+  /-- The sums of the 64-bit lanes (`VPADDQ`). -/
+  | addq
+  | shuffleBytes
+  | permute128 (imm : Nat)
+  | clmul (imm : Nat)
+  | gf2p8affine (imm : Nat)
+  | blendWords (imm : Nat)
+  deriving DecidableEq, Repr, Lean.ToExpr
+
+/-- A vector operation of a given width on one value, an immediate operand as its low byte. -/
+inductive VUn
+  /-- The low bits of the width, zero-extended (a move). -/
+  | low
+  /-- Each 64-bit lane shifted left, right (`VPSLLQ`, `VPSRLQ`). -/
+  | shlq (n : Nat) | shrq (n : Nat)
+  /-- Each 128-bit lane shifted left by bytes (`VPSLLDQ`). -/
+  | shlBytes (n : Nat)
+  | shuffleDwords (imm : Nat)
+  /-- The 64-bit lanes permuted (`VPERMQ`). -/
+  | permq (imm : Nat)
+  deriving DecidableEq, Repr, Lean.ToExpr
+
 mutual
 
 /-- A symbolic 64-bit value. -/
@@ -98,6 +126,19 @@ inductive Sym
   | un (op : UnOp) (w : Width) (a : Sym)
   | tern (op : TernOp) (w : Width) (a b c : Sym)
   | ite (c : SBool) (a b : Sym)
+  /-- The 64-bit lane `k` of a vector. -/
+  | vlane (v : VSym) (k : Nat)
+  deriving Repr, Lean.ToExpr
+
+/-- A symbolic 512-bit vector register value. An operation of width `w` computes on the low `w` bits of its
+operands and zero-extends its result, the way Kraken's VEX instructions of width `w` compute. -/
+inductive VSym
+  /-- The register's value in the environment. -/
+  | reg (r : RegMm)
+  /-- The four 64-bit lanes, the first lowest, zero above them. -/
+  | lanes4 (a b c d : Sym)
+  | bin (op : VBin) (w : AvxWidth) (a b : VSym)
+  | un (op : VUn) (w : AvxWidth) (a : VSym)
   deriving Repr, Lean.ToExpr
 
 /-- A symbolic boolean. -/

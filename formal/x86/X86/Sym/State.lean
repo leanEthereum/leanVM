@@ -14,7 +14,7 @@ namespace X86
 
 @[expose] public section
 
-deriving instance DecidableEq for Sym, SBool
+deriving instance DecidableEq for Sym, VSym, SBool
 
 /-- Symbolic CF, ZF, SF and OF; `none` is unknown (PF and AF are always unknown). -/
 structure SFlags where
@@ -52,6 +52,8 @@ structure SState where
   aliases : List (Sym × Nat × Int) := []
   /-- Symbolic descriptions of initial memory, independent of the actual writes in `mem`. -/
   known : List Write := []
+  /-- The vector registers, in `RegMm.idx`'s order; `none` (or past the list) is unknown. -/
+  vregs : List (Option VSym) := []
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- How a block ends. -/

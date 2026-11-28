@@ -34,6 +34,8 @@ structure Env where
   vars : Nat → BitVec 64 := fun _ => 0
   /-- The return address `call` pushes (`Sym.retAddr`). -/
   ret : BitVec 64 := 0
+  /-- The vector registers (`VSym.reg`). -/
+  zmms : RegMm → BitVec 512 := fun _ => 0
 
 /-- The low `w.bits` bits of a 64-bit value, as Kraken reads a register of width `w`. -/
 def low (w : Width) (x : BitVec 64) : w.type := x.setWidth w.bits
@@ -141,6 +143,35 @@ def CmpOp.apply : CmpOp → (w : Width) → BitVec 64 → BitVec 64 → Bool
   | .sbbV c, w, x, y => (low w x - low w y - (c : w.type)).signed !=
     (low w x).signed - (low w y).signed - (c : Nat)
 
+/-- The low `w.bits` bits of a vector register, as Kraken reads a register of width `w` (`RegZmms.get`). -/
+def vlow (w : AvxWidth) (x : BitVec 512) : w.type := x.take w.bits
+
+/-- A vector of width `w` zero-extended to a register, as a VEX instruction writes it (`RegZmms.set`). -/
+def vext (w : AvxWidth) (v : w.type) : BitVec 512 := v.zeroExtend 512
+
+/-- A binary vector operation's value. -/
+def VBin.apply : VBin → (w : AvxWidth) → BitVec 512 → BitVec 512 → BitVec 512
+  | .and, w, x, y => vext w (vlow w x &&& vlow w y)
+  | .andn, w, x, y => vext w (~~~vlow w x &&& vlow w y)
+  | .or, w, x, y => vext w (vlow w x ||| vlow w y)
+  | .xor, w, x, y => vext w (vlow w x ^^^ vlow w y)
+  | .unpack c high, w, x, y => vext w (BitVec.unpackLanes c high (vlow w x) (vlow w y))
+  | .addq, w, x, y => vext w (BitVec.packedBinOp 64 (· + ·) (vlow w x) (vlow w y))
+  | .shuffleBytes, w, x, y => vext w ((vlow w x).shuffleBytes (vlow w y))
+  | .permute128 imm, w, x, y => vext w (BitVec.permute128 (vlow w x) (vlow w y) (BitVec.ofNat 8 imm))
+  | .clmul imm, w, x, y => vext w (BitVec.clmulLanes (vlow w x) (vlow w y) (BitVec.ofNat 8 imm))
+  | .gf2p8affine imm, w, x, y => vext w (BitVec.gf2p8affine (vlow w x) (vlow w y) (BitVec.ofNat 8 imm))
+  | .blendWords imm, w, x, y => vext w ((vlow w x).blendWords (vlow w y) (BitVec.ofNat 8 imm))
+
+/-- A unary vector operation's value. -/
+def VUn.apply : VUn → (w : AvxWidth) → BitVec 512 → BitVec 512
+  | .low, w, x => vext w (vlow w x)
+  | .shlq n, w, x => vext w ((vlow w x).mapLanes 64 (fun v => if n < 64 then v <<< n else 0#64))
+  | .shrq n, w, x => vext w ((vlow w x).mapLanes 64 (fun v => if n < 64 then v >>> n else 0#64))
+  | .shlBytes n, w, x => vext w ((vlow w x).shiftBytesLeft n)
+  | .shuffleDwords imm, w, x => vext w ((vlow w x).shuffleDwords (BitVec.ofNat 8 imm))
+  | .permq imm, w, x => vext w (BitVec.ofLanes _ 64 fun i => (vlow w x).lane 64 ((imm >>> (2 * i)) % 4))
+
 variable [Labels]
 
 mutual
@@ -160,6 +191,14 @@ def Sym.eval (env : Env) : Sym → BitVec 64
   | .un op w a => op.apply w (a.eval env)
   | .tern op w a b c => op.apply w (a.eval env) (b.eval env) (c.eval env)
   | .ite c a b => if c.eval env then a.eval env else b.eval env
+  | .vlane v k => (v.eval env).extractLsb' (64 * k) 64
+
+/-- A symbolic vector's value in an environment. -/
+def VSym.eval (env : Env) : VSym → BitVec 512
+  | .reg r => env.zmms r
+  | .lanes4 a b c d => ((d.eval env ++ c.eval env) ++ (b.eval env ++ a.eval env)).zeroExtend 512
+  | .bin op w a b => op.apply w (a.eval env) (b.eval env)
+  | .un op w a => op.apply w (a.eval env)
 
 /-- A symbolic boolean's value in an environment. -/
 def SBool.eval (env : Env) : SBool → Bool
@@ -180,7 +219,7 @@ end
 
 -- The equation lemmas of the evaluation functions, generated here once rather than in each
 -- importer that unfolds them.
-attribute [local simp] BinOp.apply TernOp.apply UnOp.apply CmpOp.apply Sym.eval SBool.eval
+attribute [local simp] BinOp.apply TernOp.apply UnOp.apply CmpOp.apply Sym.eval VSym.eval SBool.eval
 
 namespace Sym
 
@@ -204,6 +243,23 @@ def allRegs : List Reg64 :=
 
 /-- The symbolic value of a register, if known. -/
 def SState.reg (S : SState) (r : Reg64) : Option Sym := (S.regs[r.idx]?).getD none
+
+/-- The index of a vector register. -/
+def _root_.RegMm.idx : RegMm → Nat
+  | .mm0 => 0 | .mm1 => 1 | .mm2 => 2 | .mm3 => 3 | .mm4 => 4 | .mm5 => 5 | .mm6 => 6 | .mm7 => 7
+  | .mm8 => 8 | .mm9 => 9 | .mm10 => 10 | .mm11 => 11 | .mm12 => 12 | .mm13 => 13 | .mm14 => 14 | .mm15 => 15
+  | .mm16 => 16 | .mm17 => 17 | .mm18 => 18 | .mm19 => 19 | .mm20 => 20 | .mm21 => 21 | .mm22 => 22
+  | .mm23 => 23 | .mm24 => 24 | .mm25 => 25 | .mm26 => 26 | .mm27 => 27 | .mm28 => 28 | .mm29 => 29
+  | .mm30 => 30 | .mm31 => 31
+
+/-- The vector registers, in `RegMm.idx`'s order. -/
+def allMms : List RegMm :=
+  [.mm0, .mm1, .mm2, .mm3, .mm4, .mm5, .mm6, .mm7, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13, .mm14, .mm15,
+    .mm16, .mm17, .mm18, .mm19, .mm20, .mm21, .mm22, .mm23, .mm24, .mm25, .mm26, .mm27, .mm28, .mm29, .mm30,
+    .mm31]
+
+/-- The symbolic value of a vector register, if known. -/
+def SState.vreg (S : SState) (r : RegMm) : Option VSym := (S.vregs[r.idx]?).getD none
 
 /-- The newest write covering byte `i` of region `r`: its value and the byte's index in it. -/
 def findWrite (r i : Nat) : List Write → Option (Sym × Nat)
@@ -247,6 +303,7 @@ structure Match (env : Env) (S : SState) (m : MachineData) : Prop where
   bounds : ∀ x n, (x, n) ∈ S.bounds → (x.eval env).toNat < n
   aliases : ∀ x r o, S.aliases.lookup x = some (r, o) → x.eval env = env.base r + BitVec.ofInt 64 o
   outside : ∀ a, env.Outside a → m.dmem.get? a = env.mem0.get? a
+  vregs : ∀ r v, S.vreg r = some v → m.zmms.get512 r = v.eval env
   known : ∀ w ∈ S.known, ∀ i < w.n,
     env.mem0.get? (env.base w.r + BitVec.ofNat 64 (w.off + i)) =
       some (byteOf (w.v.eval env) i) := by
@@ -270,6 +327,7 @@ def Env.ofMachine (m : MachineData) (regions : List (BitVec 64 × Nat))
     (vars : Nat → BitVec 64 := fun _ => 0) (ret : BitVec 64 := 0) : Env where
   regs r := m.regs.get64 r
   flags := m.status
+  zmms r := m.zmms.get512 r
   mem0 := m.dmem
   regions := regions
   vars := vars
@@ -282,6 +340,7 @@ def init (regions : List Nat) (known : List (Reg64 × Sym) := [])
     (labels : List (Label × Nat) := []) (bounds : List (Sym × Nat) := [])
     (aliases : List (Sym × Nat × Int) := []) : SState where
   regs := allRegs.map fun r => some ((known.lookup r).getD (.reg r))
+  vregs := allMms.map fun r => some (.reg r)
   flags := ⟨some .flagCF, some .flagZF, some .flagSF, some .flagOF⟩
   mem := []
   regions := regions

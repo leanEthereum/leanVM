@@ -165,7 +165,7 @@ theorem match_ofMachine [Labels] {m : MachineData} {regions : List (BitVec 64 ×
     (fun x r o h => lookup_of_allOf (P := fun x (ro : Nat × Int) =>
       x.eval (Env.ofMachine m regions vars ret) = (Env.ofMachine m regions vars ret).base ro.1 +
         BitVec.ofInt 64 ro.2) (fun _ _ h => by simpa using h) haliases h)
-    rfl
+    rfl (fun _ => rfl)
 
 /-- The environment of a machine state without regions is well formed. -/
 theorem Env.wf_nil (m : MachineData) (vars : Nat → BitVec 64 := fun _ => 0)
@@ -419,6 +419,7 @@ theorem Match.withReg (hm : Match env S m) {r : Reg64} {v : Sym}
   bounds := hm.bounds
   aliases := hm.aliases
   outside := hm.outside
+  vregs := hm.vregs
   known := hm.known
 
 /-- **An alias the machine state satisfies** may be added. -/

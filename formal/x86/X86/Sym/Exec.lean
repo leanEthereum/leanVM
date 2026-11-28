@@ -896,10 +896,138 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .nopalign _ _, S => fall S
   | _, _, _ => none
 
+/-! ## Vector instructions
+
+A vector register is a `VSym` whose low bits of the instruction's width are the operand; a vector in memory is its
+64-bit lanes, loaded and stored as 8-byte scalars (`vload`, `vstore`), so the scalar memory model places them and
+forwards a store to a later load. -/
+
+/-- The 64-bit lane `k` of a vector; a lane of `lanes4` is that lane's value. -/
+def mkVLane (v : VSym) (k : Nat) : Sym :=
+  match v, k with
+  | .lanes4 a _ _ _, 0 => a
+  | .lanes4 _ b _ _, 1 => b
+  | .lanes4 _ _ c _, 2 => c
+  | .lanes4 _ _ _ d, 3 => d
+  | v, k => .vlane v k
+
+/-- An immediate's low byte. -/
+def immByte (c : ConstExpr) : Option Nat := do
+  let k ← constInt c
+  some (k.toBitVec.take 8).toNat
+
+namespace SState
+
+/-- Vector register `r` set to `v` (`none`: unknown); the list padded to every register. -/
+def setVReg (S : SState) (r : RegMm) (v : Option VSym) : SState :=
+  { S with vregs := (S.vregs ++ List.replicate (32 - S.vregs.length) none).set r.idx v }
+
+/-- A vector of width `w` loaded at `a`, its 64-bit lanes from the lowest. -/
+def vload (S : SState) (a : Sym) : AvxWidth → Option VSym
+  | .W128 => do
+    let x ← S.loadAt a 8
+    let y ← S.loadAt (mkAdd64 a (.lit 8)) 8
+    some (.lanes4 x y (.lit 0) (.lit 0))
+  | .W256 => do
+    let x ← S.loadAt a 8
+    let y ← S.loadAt (mkAdd64 a (.lit 8)) 8
+    let z ← S.loadAt (mkAdd64 a (.lit 16)) 8
+    let t ← S.loadAt (mkAdd64 a (.lit 24)) 8
+    some (.lanes4 x y z t)
+  | .W512 => none
+
+/-- The low `w` bits of `v` stored at `a`, lane by lane. -/
+def vstore (S : SState) (a : Sym) (v : VSym) : AvxWidth → Option SState
+  | .W128 => do
+    let S ← S.storeAt a 8 (mkVLane v 0)
+    S.storeAt (mkAdd64 a (.lit 8)) 8 (mkVLane v 1)
+  | .W256 => do
+    let S ← S.storeAt a 8 (mkVLane v 0)
+    let S ← S.storeAt (mkAdd64 a (.lit 8)) 8 (mkVLane v 1)
+    let S ← S.storeAt (mkAdd64 a (.lit 16)) 8 (mkVLane v 2)
+    S.storeAt (mkAdd64 a (.lit 24)) 8 (mkVLane v 3)
+  | .W512 => none
+
+/-- A vector register or memory operand of width `w` (`AvxRegOrMem.interp`, unaligned); its low `w` bits are the
+value. -/
+def vread (S : SState) {w : AvxWidth} : AvxRegOrMem w → Option VSym
+  | .avx r => S.vreg r.base
+  | .mem a => do
+    let x ← S.addr a
+    S.vload x w
+
+/-- A write of width `w` of a value already zero-extended (`MachineData.setAvx`, unaligned). -/
+def vwrite (S : SState) {w : AvxWidth} (d : AvxDst w) (u : VSym) : Option SState :=
+  match d with
+  | .avx r => some (S.setVReg r.base (some u))
+  | .mem a => do
+    let x ← S.addr a
+    S.vstore x u w
+
+end SState
+
+namespace Step
+variable {w : AvxWidth}
+
+/-- A move of width `w`, unaligned. -/
+def vmov (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let v ← S.vread src
+  let S' ← S.vwrite dst (.un .low w v)
+  fall S'
+
+/-- A binary vector operation, `src2` read first as Kraken does. -/
+def vbin (op : VBin) (dst : AvxDst w) (src1 src2 : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let b ← S.vread src2
+  let a ← S.vread src1
+  let S' ← S.vwrite dst (.bin op w a b)
+  fall S'
+
+/-- A unary vector operation. -/
+def vun (op : VUn) (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.vread src
+  let S' ← S.vwrite dst (.un op w a)
+  fall S'
+
+end Step
+
+/-- One vector instruction's symbolic step (64-bit addresses). -/
+def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState × Exit)
+  | _, .vmovdqu dst src, S => Step.vmov dst src S
+  | _, .vmovups dst src, S => Step.vmov dst src S
+  | _, .vpand dst a b, S => Step.vbin .and dst a b S
+  | _, .vpandn dst a b, S => Step.vbin .andn dst a b S
+  | _, .vpor dst a b, S => Step.vbin .or dst a b S
+  | _, .vpxor dst a b, S => Step.vbin .xor dst a b S
+  | _, .vxorps dst a b, S => Step.vbin .xor dst a b S
+  | _, .vpunpcklbw dst a b, S => Step.vbin (.unpack 8 false) dst a b S
+  | _, .vpunpckhbw dst a b, S => Step.vbin (.unpack 8 true) dst a b S
+  | _, .vpunpcklwd dst a b, S => Step.vbin (.unpack 16 false) dst a b S
+  | _, .vpunpckhwd dst a b, S => Step.vbin (.unpack 16 true) dst a b S
+  | _, .vpunpckldq dst a b, S => Step.vbin (.unpack 32 false) dst a b S
+  | _, .vpunpckhdq dst a b, S => Step.vbin (.unpack 32 true) dst a b S
+  | _, .vpunpcklqdq dst a b, S => Step.vbin (.unpack 64 false) dst a b S
+  | _, .vpunpckhqdq dst a b, S => Step.vbin (.unpack 64 true) dst a b S
+  | _, .vmovlhps dst a b, S => Step.vbin (.unpack 64 false) dst a b S
+  | _, .vpaddq dst a b, S => Step.vbin .addq dst a b S
+  | _, .vpshufb dst a b, S => Step.vbin .shuffleBytes dst a b S
+  | _, .vperm2i128 dst a b imm, S => do Step.vbin (.permute128 (← immByte imm)) dst a b S
+  | _, .vpclmulqdq dst a b imm, S => do Step.vbin (.clmul (← immByte imm)) dst a b S
+  | _, .vgf2p8affineqb dst a b imm, S => do Step.vbin (.gf2p8affine (← immByte imm)) dst a b S
+  | _, .vpblendw dst a b imm, S => do Step.vbin (.blendWords (← immByte imm)) dst a b S
+  | _, .vpsllq dst a imm, S => do Step.vun (.shlq (← immByte imm)) dst a S
+  | _, .vpsrlq dst a imm, S => do Step.vun (.shrq (← immByte imm)) dst a S
+  | _, .vpslldq dst a imm, S => do Step.vun (.shlBytes (← immByte imm)) dst a S
+  | _, .vpshufd dst a imm, S => do Step.vun (.shuffleDwords (← immByte imm)) dst a S
+  | _, .vpermq dst a imm, S => do Step.vun (.permq (← immByte imm)) dst a S
+  | _, .vzeroupper, S =>
+    fall { S with vregs := S.vregs.mapIdx fun i v => if i < 16 then v.map (.un .low .W128) else v }
+  | _, _, _ => none
+
 /-- One directive's symbolic step: a label is a no-op, data is not code, only 64-bit addresses. -/
 def stepD : Directive → SState → Option (SState × Exit)
   | .label _, S => some (S, .fall)
   | .instr (.regular .W64 _ op), S => stepOp op S
+  | .instr (.avx .W64 _ op), S => stepAvx op S
   | _, _ => none
 
 /-- **The symbolic executor**: the block `ds` run on `S`, and how it ends. Only its last directive
