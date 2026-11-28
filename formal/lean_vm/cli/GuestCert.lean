@@ -7107,9 +7107,9 @@ noncomputable def certs : List Check.Cert :=
           ((if skSmall j then s!"/-- `{fns[j]!.name}`: its skeleton passes. -/\ntheorem skel_ok :\n    B2C.Cplc.skelOk {sxOf j} core.body cplcEnds = true := " ++
             "by decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its atom rows pass. -/\ntheorem rows_ok :\n    B2C.Cplc.rowsOk {sxOf j} " ++
-            "(Local.sizeL core.body) core.body 0 cplcEnds 0 (Local.sizeL core.body) = true := by decide +kernel\n\n" else "") ++
+            "(B2C.Cplc.sizeLR core.body) core.body 0 cplcEnds 0 (B2C.Cplc.sizeLR core.body) = true := by decide +kernel\n\n" else "") ++
             s!"/-- `{fns[j]!.name}`: its instruction count. -/\ntheorem ni_ok : code.chunks.flatten.length = {fns[j]!.instructionCount} := " ++
-            "by decide +kernel\n\n" ++
+            "by rw [← B2C.Cplc.lenFlat_eq]; decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its parameters are its first values. -/\ntheorem params_ok :\n    (core.params == (List.range core.params.length).map Core.V.n) = true := by decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its fixed cells', next frame's and callees' tables. -/\ntheorem tabs_ok : B2C.Cplc.tabsOk {sxOf j} = true := by decide +kernel\n\n")))] ++
       -- the function-wide checks that read no table but the value table, apart from the skeletons'
@@ -7120,11 +7120,12 @@ noncomputable def certs : List Check.Cert :=
         String.join (js.map fun j => okNs j (
             s!"/-- `{fns[j]!.name}`: its next frame's cells. -/\ntheorem nx_ok :\n    B2C.nextCells cert.locs fs (B2C.tailArgsL core) = {nxOf j} := " ++
             "by decide +kernel\n\n" ++
-            s!"/-- `{fns[j]!.name}`: its body returns only at its end. -/\ntheorem last_ok : B2C.Cplc.lastOkS core.body = true := by decide +kernel\n\n" ++
+            s!"/-- `{fns[j]!.name}`: its body returns only at its end. -/\ntheorem last_ok : B2C.Cplc.lastOkS core.body = true := " ++
+            "by rw [← B2C.Cplc.lastOkR_eq]; decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its value table holds its cells. -/\ntheorem vc_ok : B2C.Cplc.vcOk cplcVc cert.locs = true := by decide +kernel\n\n" ++
             (if skSmall j then "" else
               s!"/-- `{fns[j]!.name}`: its body's positions. -/\ntheorem size_ok : Local.sizeL core.body = {cplcNp.getD (j - 1) 0} := " ++
-              "by decide +kernel\n\n" ++
+              "by rw [← B2C.Cplc.sizeLR_eq]; decide +kernel\n\n" ++
               s!"/-- `{fns[j]!.name}`: its arms' ends. -/\ntheorem ends_ok : cplcEnds.length = {cplcNEnds.getD (j - 1) 0} := by decide +kernel\n\n"))))] ++
       (((js.filter (!skSmall ·)).flatMap fun j => (cplcSkParts[j - 1]!).zipIdx.map fun ((t, rs), k) => (j, k, t, rs)).zipIdx.map
         fun ((j, k, t, rs), i) =>
@@ -7157,7 +7158,7 @@ noncomputable def certs : List Check.Cert :=
         if i + 1 == K then s!"(walkFrom_last {F}.skel_ok_{i} {F}.size_ok {hp i})"
         else s!"(walkFrom_piece {F}.skel_ok_{i} {F}.size_ok {hp i} (by rw [{F}.ends_ok])\n      {rest})") ""
       s!"(skelWalk_of_pieces {F}.skel_ok_0 {F}.size_ok\n      {chain})"
-    let rows := if skSmall j then s!"(rowsOn_all {F}.rows_ok)" else
+    let rows := if skSmall j then s!"(rowsOn_allR {F}.rows_ok)" else
       let rs := (cplcSkParts.getD (j - 1) []).zipIdx.flatMap fun ((_, ms), i) =>
         (List.range ms.length).map fun m => s!"{F}.rows_ok_{i}_{m}"
       "(" ++ rs.foldr (fun r acc => s!"rowsFrom_step {r} rfl {F}.size_ok\n      ({acc})") "rowsFrom_end" ++ " rfl)"

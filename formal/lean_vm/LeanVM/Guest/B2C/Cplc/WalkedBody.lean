@@ -249,7 +249,7 @@ theorem fold_walk {n p : ℕ} {ss : List Stmt} {A f : SkSt} {r : Local.FoldR SkS
 
 theorem skelWalk_of_skelOk {body : List Stmt} {ends : List ℕ} (h : skelOk X body ends = true) : SkelWalk X body := by
   unfold skelOk at h
-  simp only [natSeq_eq, Bool.and_eq_true] at h
+  simp only [natSeq_eq, sizeLR_eq, Bool.and_eq_true] at h
   obtain ⟨hpin, hbo, h⟩ := h
   refine ⟨hpin, hbo, ends, rfl, ?_⟩
   generalize hr : Local.foldL (skFold X (Local.sizeL body)) body _ 0 _ ends = r at h
@@ -424,6 +424,11 @@ theorem RowsOn.trans {body : List Stmt} {lo mid hi : ℕ} (h1 : RowsOn X body lo
 theorem rowsOn_all {body : List Stmt} {es : List ℕ}
     (h : rowsOk X (Local.sizeL body) body 0 es 0 (Local.sizeL body) = true) : RowsOn X body 0 (Local.sizeL body) :=
   fun _ _ _ hq hl hh ↦ rowsOk_spec h hq hl hh
+
+/-- A body's rows, checked whole on its size by the recursors. -/
+theorem rowsOn_allR {body : List Stmt} {es : List ℕ}
+    (h : rowsOk X (sizeLR body) body 0 es 0 (sizeLR body) = true) : RowsOn X body 0 (Local.sizeL body) := by
+  rw [sizeLR_eq] at h; exact rowsOn_all h
 
 /-- **A range of a piece's rows**, the piece's statements `m` from the `a`-th. -/
 theorem rowsOn_piece {body : List Stmt} {n a m p p' : ℕ} {es : List ℕ} {lo hi : ℕ}

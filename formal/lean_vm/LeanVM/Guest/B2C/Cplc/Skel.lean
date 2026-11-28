@@ -298,6 +298,121 @@ def lastOkS : List Stmt → Bool
   | [.ret _] => true
   | s :: ss => Stmt.noRet s && lastOkS ss
 
+/-! ### The body's walks by the recursors
+
+The kernel reduces a structural recursion through its `brecOn`, several times the steps of the
+recursor's own: the checks of a whole body walk it by `Stmt.rec` (`sizeLR`, `lastOkR`), each equal to
+the structural function its spec reads (`sizeLR_eq`, `lastOkR_eq`). -/
+
+/-- `Local.size`, `Local.sizeL` and `Local.sizeA` by the recursors. -/
+noncomputable def sizeR (s : Stmt) : ℕ :=
+  Stmt.rec (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
+    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
+    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) s
+
+@[inherit_doc sizeR]
+noncomputable def sizeLR (ss : List Stmt) : ℕ :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
+    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
+    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) ss
+
+@[inherit_doc sizeR]
+noncomputable def sizeAR (bs : List (List Stmt)) : ℕ :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
+    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
+    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) bs
+
+/-- `Stmt.noRet`, `Stmt.noRetList` and `Stmt.noRetArms` by the recursors. -/
+noncomputable def noRetR (s : Stmt) : Bool :=
+  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ ↦ false) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) s
+
+@[inherit_doc noRetR]
+noncomputable def noRetLR (ss : List Stmt) : Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ ↦ false) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) ss
+
+@[inherit_doc noRetR]
+noncomputable def noRetAR (bs : List (List Stmt)) : Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ ↦ false) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) bs
+
+/-- A `ret`. -/
+def isRet : Stmt → Bool
+  | .ret _ => true
+  | _ => false
+
+/-- `lastOkS` by the recursors. -/
+noncomputable def lastOkR (ss : List Stmt) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) false (fun s ss r ↦ Bool.rec (noRetR s && r) (isRet s) ss.isEmpty) ss
+
+mutual
+theorem sizeR_eq : ∀ s : Stmt, sizeR s = Local.size s
+  | .ite _ z n => by
+    show Nat.succ (Nat.add (sizeLR z) (sizeLR n)) = _
+    rw [sizeLR_eq z, sizeLR_eq n, Local.size]; rfl
+  | .match_ _ arms => by
+    show Nat.succ (sizeAR arms) = _
+    rw [sizeAR_eq arms, Local.size]
+  | .atom _ => rfl
+  | .call .. => rfl
+  | .callIf .. => rfl
+  | .dispatch .. => rfl
+  | .ret _ => rfl
+
+theorem sizeLR_eq : ∀ ss : List Stmt, sizeLR ss = Local.sizeL ss
+  | [] => rfl
+  | s :: ss => by
+    show Nat.add (sizeR s) (sizeLR ss) = _
+    rw [sizeR_eq s, sizeLR_eq ss, Local.sizeL]; rfl
+
+theorem sizeAR_eq : ∀ bs : List (List Stmt), sizeAR bs = Local.sizeA bs
+  | [] => rfl
+  | b :: bs => by
+    show Nat.add (sizeLR b) (sizeAR bs) = _
+    rw [sizeLR_eq b, sizeAR_eq bs, Local.sizeA]; rfl
+end
+
+mutual
+theorem noRetR_eq : ∀ s : Stmt, noRetR s = Stmt.noRet s
+  | .ite _ z n => by
+    show (noRetLR z && noRetLR n) = _
+    rw [noRetLR_eq z, noRetLR_eq n, Stmt.noRet]
+  | .match_ _ arms => by
+    show noRetAR arms = _
+    rw [noRetAR_eq arms, Stmt.noRet]
+  | .atom _ => rfl
+  | .call .. => rfl
+  | .callIf .. => rfl
+  | .dispatch .. => rfl
+  | .ret _ => rfl
+
+theorem noRetLR_eq : ∀ ss : List Stmt, noRetLR ss = Stmt.noRetList ss
+  | [] => rfl
+  | s :: ss => by
+    show (noRetR s && noRetLR ss) = _
+    rw [noRetR_eq s, noRetLR_eq ss, Stmt.noRetList]
+
+theorem noRetAR_eq : ∀ bs : List (List Stmt), noRetAR bs = Stmt.noRetArms bs
+  | [] => rfl
+  | b :: bs => by
+    show (noRetLR b && noRetAR bs) = _
+    rw [noRetLR_eq b, noRetAR_eq bs, Stmt.noRetArms]
+end
+
+theorem lastOkR_eq : ∀ ss : List Stmt, lastOkR ss = lastOkS ss
+  | [] => rfl
+  | [s] => by
+    show isRet s = lastOkS [s]
+    cases s <;> simp [isRet, lastOkS]
+  | s :: t :: ts => by
+    show (noRetR s && lastOkR (t :: ts)) = lastOkS (s :: t :: ts)
+    rw [noRetR_eq, lastOkR_eq (t :: ts)]
+    cases s <;> rfl
+
 /-- No key of `t` (slots of `w` bits) at or past `n`: each leaf, holding the keys `r + s·k`, has
 no slot `k` with `r + s·k ≥ n`. -/
 noncomputable def ptBelow (w : ℕ) (t : PTree) (n : ℕ) : Bool :=
@@ -466,6 +581,15 @@ theorem lenR_eq {α : Type} (l : List α) : lenR l = l.length := by
   induction l with
   | nil => rfl
   | cons _ l ih => show Nat.succ (lenR l) = _; rw [ih]; rfl
+
+/-- The length of `ls.flatten`, by the recursors. -/
+noncomputable def lenFlat {α : Type} (ls : List (List α)) : ℕ :=
+  List.rec (motive := fun _ ↦ ℕ) 0 (fun l _ r ↦ Nat.add (lenR l) r) ls
+
+theorem lenFlat_eq {α : Type} (ls : List (List α)) : lenFlat ls = ls.flatten.length := by
+  induction ls with
+  | nil => rfl
+  | cons l ls ih => show Nat.add (lenR l) (lenFlat ls) = _; rw [ih, lenR_eq, List.flatten_cons, List.length_append]; rfl
 
 /-- `keccakRowOk` on the cells `ci ++ co` of a `KECCAK`'s inputs and outputs, from the two lists: the kernel
 walks neither a joined list nor its `take` and `drop`. -/
@@ -794,7 +918,7 @@ noncomputable def extentOk (D : CD) (n ci nb : ℕ) : Bool :=
 read. -/
 noncomputable def skelOk (X : SX) (body : List Stmt) (ends : List ℕ) : Bool :=
   pinOk X &&
-  natSeq (Local.sizeL body) fun n ↦ bodyOk X n &&
+  natSeq (sizeLR body) fun n ↦ bodyOk X n &&
   Option.rec (motive := fun _ ↦ Bool) false
     (fun r ↦ Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ st.dead && st.stk.isEmpty && r.2.2.isEmpty && st.es.isEmpty &&
         Nat.beq (Nat.add st.si 1) X.D.T.nseg && extentOk X.D n st.ci st.nb)
