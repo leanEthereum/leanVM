@@ -119,7 +119,8 @@ theorem mbuf_of_taQ {regs r' : Reg → Word} {m m' M0 : MachineState} {a : Word}
     frame's words other than the result's and the reader's kept, `NEXT` within the heap. -/
 theorem dig_ret {ret top : Word} {regs R' : Reg → Word} {m M M0 m1 : MachineState}
     (hM : Mem env ret top regs m M) (hlim : env.stackLimit.toNat + 416 ≤ top.toNat) (htop : top.toNat ≤ 0xc0000000)
-    (hal : top.toNat % 16 = 0) (hf : env.Frame (top + 18446744073709551200#64) (DigestOut R' M) M m1) (hst : env.Static m1)
+    (hal : top.toNat % 16 = 0) (hf : env.Frame (top + 18446744073709551200#64) (DigestOut R' M) M m1)
+    (hst : env.Static m1)
     (hc : m1.code = M.code) (h10 : R' .x10 = top + 18446744073709551352#64)
     (h11 : R' .x11 = top + 18446744073709551272#64) (hg : Grow env M0 M) :
     Mem env ret top regs m m1 ∧ Grow env M0 m1 ∧
