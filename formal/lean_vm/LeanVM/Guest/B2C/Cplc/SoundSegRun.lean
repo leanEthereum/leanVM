@@ -77,9 +77,9 @@ def ExitRun {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ) (fp : ℕ) (
   (sExit x = Local.exTCall ∧ used = true ∧ bits r 20 20 = sStop x ∧ cKind r = ctlDispatch ∧ od = cTgt r ∧
     of = cQ r ∧ ∃ d q, rd L fp od = some d ∧ IsInK d ∧ rd L fp of = some q ∧ IsInK q ∧
       RunC prog L (sReg D fp (sStop x)) ⟨d.limb 0, q.limb 0⟩ jOne) ∨
-  (sExit x = Local.exTbl ∧ used = true ∧ bits r 20 20 = sStop x ∧ cKind r = ctlMatch ∧ od = cTgt r ∧
+  (sExit x = Local.exTbl ∧ used = true ∧ sUsed x ≠ 0 ∧ bits r 20 20 = sStop x ∧ cKind r = ctlMatch ∧ od = cTgt r ∧
     ∃ d, rd L fp od = some d ∧ IsInK d ∧ RunC prog L (sReg D fp (sStop x)) ⟨d.limb 0, addressOfIndex fp⟩ jOne) ∨
-  (sExit x = Local.exTbl ∧ used = false ∧ gv wChain D.chain (sBlk x) ≠ 0 ∧
+  (sExit x = Local.exTbl ∧ used = false ∧ sUsed x = 0 ∧ gv wChain D.chain (sBlk x) ≠ 0 ∧
     od = bits (gv wChain D.chain (sBlk x)) 0 16 ∧
     ∃ d, rd L fp od = some d ∧ IsInK d ∧ RunC prog L (sReg D fp (sStop x)) ⟨d.limb 0, addressOfIndex fp⟩ jOne) ∨
   (sExit x = Local.exRet ∧ used = true ∧ bits r 20 20 = sStop x ∧ cKind r = ctlRet ∧ D.main = false ∧
@@ -374,8 +374,8 @@ theorem exit_run (hfe : Fetches prog D.entry f.chunks.flatten) {x r : ℕ} {used
   have hS := hF.stat
   have hJr := @jump_run κ L fp D prog f hfe _ _ _ _ hins
   rcases exitOk_some he with ⟨hk, rfl, h1, h2, h3⟩ | ⟨hk, rfl, ha, hkr, hoc, h2, h3⟩ |
-    ⟨hk, rfl, ha, hkr, h2, hof⟩ | ⟨hk, rfl, ha, hkr, h1, hod, hof⟩ | ⟨hk, rfl, ha, hkr, h1, hod, h3⟩ |
-    ⟨hk, rfl, hch, h1, hod, h3⟩ | ⟨hk, rfl, ha, hkr, hmn, h1, hod, hof⟩ | ⟨hk, rfl, ha, hkr, hmn, h1, h2, h3⟩ |
+    ⟨hk, rfl, ha, hkr, h2, hof⟩ | ⟨hk, rfl, ha, hkr, h1, hod, hof⟩ | ⟨hk, rfl, hu, ha, hkr, h1, hod, h3⟩ |
+    ⟨hk, rfl, hu, hch, h1, hod, h3⟩ | ⟨hk, rfl, ha, hkr, hmn, h1, hod, hof⟩ | ⟨hk, rfl, ha, hkr, hmn, h1, h2, h3⟩ |
     ⟨hk, rfl, ha, hkr, hoc, h2, h3, h4⟩
   · -- a goto
     obtain ⟨c, hc, hcK, hc0⟩ := nz_sound hS hK h1
@@ -409,13 +409,13 @@ theorem exit_run (hfe : Fetches prog D.entry f.chunks.flatten) {x r : ℕ} {used
     have := hJr hc hcK hd hdK (fpc_sound hS hK hm h3) (inK_ofK _)
     simp only [hc0, ↓reduceIte] at this
     rw [limb0] at this
-    exact .inr <| .inr <| .inr <| .inr <| .inl ⟨hk, rfl, ha, hkr, hod, d, hd, hdK, this⟩
+    exact .inr <| .inr <| .inr <| .inr <| .inl ⟨hk, rfl, hu, ha, hkr, hod, d, hd, hdK, this⟩
   · -- a chained arm's table jump
     obtain ⟨c, hc, hcK, hc0⟩ := nz_sound hS hK h1
     have := hJr hc hcK hd hdK (fpc_sound hS hK hm h3) (inK_ofK _)
     simp only [hc0, ↓reduceIte] at this
     rw [limb0] at this
-    exact .inr <| .inr <| .inr <| .inr <| .inr <| .inl ⟨hk, rfl, hch, hod, d, hd, hdK, this⟩
+    exact .inr <| .inr <| .inr <| .inr <| .inr <| .inl ⟨hk, rfl, hu, hch, hod, d, hd, hdK, this⟩
   · -- a return
     obtain ⟨c, hc, hcK, hc0⟩ := nz_sound hS hK h1
     have := hJr hc hcK hd hdK hg hgK

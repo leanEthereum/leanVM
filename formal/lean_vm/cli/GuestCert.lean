@@ -5120,6 +5120,7 @@ def closeArm (X : Ctx) (st : S) (p : P) (ps : List P) : M S := do
   unless (p.J == 0 || p.J == J) do throw s!"arms of block {p.par} join at {p.J - 1} and {J - 1}"
   unless (!p.cnt || cLe ca (cOf (p.caps.headD []))) do throw s!"arm {p.k} of block {p.par} past its cap"
   unless (!ch || p.chn != 0) do throw s!"arms of block {p.par} end in a table jump, no chain"
+  unless (!ch || fl x 200 1 == 0) do throw s!"arm of block {st.B} ends in segment {st.si}, a match's own table jump"
   let cm := cMax p.cm ca
   let um := p.um ||| st.uq
   let si := if own then st.si + 1 else st.si
@@ -5346,9 +5347,10 @@ def segSim (code : Array OffsetInstruction) (lanes : Array ℕ) (seg : ℕ → �
           of == fl r 40 16 then some true else none)
       else if k == 4 then (if atA && kr == 4 && nz ev oc && od == fl r 76 20 && of == fl r 40 16 then some true else none)
       else if k == 5 then
-        (if atA && kr == 2 then (if nz ev oc && od == fl r 76 20 && fpc ev of then some true else none)
-         else let ch := chain (fl x 64 16)
-           if ch != 0 && nz ev oc && od == ch &&& 65535 && fpc ev of then some false else none)
+        (if fl x 200 1 == 0 then
+           let ch := chain (fl x 64 16)
+           if ch != 0 && nz ev oc && od == ch &&& 65535 && fpc ev of then some false else none
+         else if atA && kr == 2 && nz ev oc && od == fl r 76 20 && fpc ev of then some true else none)
       else if k == 6 then (if atA && kr == 8 && !main && nz ev oc && od == 0 && of == 1 then some true else none)
       else if k == 7 then (if atA && kr == 8 && main && nz ev oc && gw ev od 524287 && kOf ev of == 2 then some true else none)
       else if k == 8 then (if atA && kr == 6 && oc == fl r 96 16 && gw ev od entry && fs ≤ of && nx (of - fs) == 3 then some true else none)
@@ -5564,6 +5566,8 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
     | _ => 3)) ({} : Std.HashMap ℕ ℕ)
   -- the segments (`Local.SegRec`) in code order: the executor's, cut after each branch
   let mut segRows : Std.HashMap ℕ ℕ := {}
+  -- a table jump is its `match`'s own (`sUsed`) where a `match` is anchored, else its block's chained read
+  let matchAt := ctls.foldl (fun (m : Std.HashSet ℕ) g => if g.kind == 2 then m.insert g.anchor else m) {}
   for s in segs.qsort (·.start < ·.start) do
     let (r, e) := LayoutGen.offs s
     let mut a := s.start
@@ -5573,7 +5577,8 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
       -- its block: its last instruction's (its exit's, or before a fall the one before it)
       let o := if k != 0 then b else if a < b then b - 1 else a
       a ||| (b <<< 20) ||| (k <<< 40) ||| (t <<< 44) ||| (ws.owner.getD o 0 <<< 64) |||
-        (List.range 6).foldl (fun x i => x ||| (cnt[i]! <<< (80 + 20 * i))) 0
+        (List.range 6).foldl (fun x i => x ||| (cnt[i]! <<< (80 + 20 * i))) 0 |||
+        (if k == 5 && matchAt.contains b then 1 <<< 200 else 0)
     for k in [0:s.items.size] do
       match s.items[k]! with
       -- the exit is the segment's last item if it is a jump; one before (an `assert_in_k`) falls through

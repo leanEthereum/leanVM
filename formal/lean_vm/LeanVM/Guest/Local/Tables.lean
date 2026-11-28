@@ -24,8 +24,9 @@ blocks and frame cells in 16.
   the completeness walk's justification of the instruction: a rule `tag` and two references `r1`,
   `r2` (`B2C/Cplc/Check.lean`'s rules, written by `guest-cert`'s `CplcGen`).
 * **Segments** (`SegRec`, a `PTree` by index in code order): offsets `[start, stop)` without a
-  jump, the exit at `stop` (`exitKind`: `exFall`, …), its target, the segment's block, and its
-  counts of each of the six opcodes, the exit's `JUMP` included.
+  jump, the exit at `stop` (`exitKind`: `exFall`, …), its target, the segment's block, its
+  counts of each of the six opcodes, the exit's `JUMP` included, and whether a table jump is its
+  `match`'s (`used`) or its block's chained read.
 * **Atoms** (`AtomRec`, by position, `Pos.lean`, in blocks of `atomB` positions, `blkGet`, so that
   a walk in position order reads each block once): the atom's kind, its values' frame
   cells (up to five; a `keccak` or frame address's in a side list from `aux`), `aux` (a `load`'s
@@ -80,13 +81,17 @@ structure SegRec where
   blk : ℕ
   /-- The count of opcode `k < 6`. -/
   count : ℕ → ℕ
+  /-- A table jump's: `1` if it is its control statement's `match`, `0` if it is its block's
+  chained read. -/
+  used : ℕ
 
-/-- Slots of 201 bits: `start` 20, `stop` 20, `exitKind` 4, `target` 20, `blk` 16, six counts of
-20. -/
-def segW : ℕ := 201
+/-- Slots of 202 bits: `start` 20, `stop` 20, `exitKind` 4, `target` 20, `blk` 16, six counts of
+20, `used` 1. -/
+def segW : ℕ := 202
 
 def SegRec.ofNat (x : ℕ) : SegRec :=
-  ⟨fld x 0 20, fld x 20 20, fld x 40 4, fld x 44 20, fld x 64 16, fun k ↦ fld x (80 + 20 * k) 20⟩
+  ⟨fld x 0 20, fld x 20 20, fld x 40 4, fld x 44 20, fld x 64 16, fun k ↦ fld x (80 + 20 * k) 20,
+    fld x 200 1⟩
 
 /-- An atom. -/
 structure AtomRec where

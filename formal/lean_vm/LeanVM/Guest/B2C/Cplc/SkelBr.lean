@@ -90,7 +90,7 @@ theorem exitRun_br (h : ExitRun prog L fp D fs x r true oc od of) (hx : sExit x 
 
 theorem exitRun_tbl (h : ExitRun prog L fp D fs x r true oc od of) (hx : sExit x = Local.exTbl) :
     ∃ d, rd L fp (cTgt r) = some d ∧ IsInK d ∧ RunC prog L (sReg D fp (sStop x)) ⟨d.limb 0, addressOfIndex fp⟩ jOne := by
-  rcases h with ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨-, -, -, -, rfl, h⟩ | ⟨-, hu, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩
+  rcases h with ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨-, -, -, -, -, rfl, h⟩ | ⟨-, hu, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩
   all_goals first
     | exact h
     | cases hu

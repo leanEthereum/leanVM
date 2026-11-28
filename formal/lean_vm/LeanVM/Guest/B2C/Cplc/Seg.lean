@@ -28,7 +28,8 @@ lanes and the segments together (both in code order) and checks each record agai
   next frame (a loop's tail call);
 * the control statements whose code ends a segment (all but chained `match`es) come in the order
   of their exits, each at its anchor, and none is left at the end; a chained `match`'s arms end in a
-  table jump through their block's chained read's target cell.
+  table jump through their block's chained read's target cell, a segment whose `sUsed` is clear,
+  where a `match`'s own table jump sets it.
 
 A cell's word is known from a `SET` into it earlier in the segment (`ev`, the segment's `SET`s,
 each justified by its lane) or from a fixed constant cell (`stat`).
@@ -62,8 +63,8 @@ noncomputable def fpc (D : CD) (ev : List (ℕ × ℕ)) (o : ℕ) : Bool :=
   Nat.beq (statC D o) 1 || (D.main && Nat.beq (kOf D ev o) 2)
 
 /-- **The exit of segment `x` by the `JUMP` `oc od of`**, against the control statement `r` (or,
-a chained arm's table jump, its block's chained read), the segment's `SET`s `ev`: whether it is
-`r`'s (the control statement cursor moves on). -/
+a chained arm's table jump, `sUsed` clear, its block's chained read), the segment's `SET`s `ev`:
+whether it is `r`'s (the control statement cursor moves on). -/
 noncomputable def exitOk (D : CD) (P : PowTree) (fs : ℕ) (ev : List (ℕ × ℕ)) (x r oc od of : ℕ) : Option Bool :=
   natSeq (sExit x) fun k ↦
   natSeq (cKind r) fun kr ↦
@@ -79,11 +80,11 @@ noncomputable def exitOk (D : CD) (P : PowTree) (fs : ℕ) (ev : List (ℕ × �
   else bif Nat.beq k Local.exTCall then
     (bif at_ && Nat.beq kr ctlDispatch && nz D ev oc && Nat.beq od (cTgt r) && Nat.beq of (cQ r) then some true else none)
   else bif Nat.beq k Local.exTbl then
-    (bif at_ && Nat.beq kr ctlMatch then
-      (bif nz D ev oc && Nat.beq od (cTgt r) && fpc D ev of then some true else none)
-     else
+    (bif Nat.beq (sUsed x) 0 then
       let c := gv wChain D.chain (sBlk x)
-      bif !Nat.beq c 0 && nz D ev oc && Nat.beq od (bits c 0 16) && fpc D ev of then some false else none)
+      bif !Nat.beq c 0 && nz D ev oc && Nat.beq od (bits c 0 16) && fpc D ev of then some false else none
+     else
+      bif at_ && Nat.beq kr ctlMatch && nz D ev oc && Nat.beq od (cTgt r) && fpc D ev of then some true else none)
   else bif Nat.beq k Local.exRet then
     (bif at_ && Nat.beq kr ctlRet && !D.main && nz D ev oc && Nat.beq od 0 && Nat.beq of 1 then some true else none)
   else bif Nat.beq k Local.exFinal then

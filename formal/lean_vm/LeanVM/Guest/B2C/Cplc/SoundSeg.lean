@@ -255,9 +255,9 @@ theorem exitOk_some (h : exitOk D P fs ev x r oc od of = some used) :
       gw D P ev od (cTgt r) = true ∧ of = cQ r) ∨
     (sExit x = Local.exTCall ∧ used = true ∧ bits r 20 20 = sStop x ∧ cKind r = ctlDispatch ∧
       nz D ev oc = true ∧ od = cTgt r ∧ of = cQ r) ∨
-    (sExit x = Local.exTbl ∧ used = true ∧ bits r 20 20 = sStop x ∧ cKind r = ctlMatch ∧ nz D ev oc = true ∧
-      od = cTgt r ∧ fpc D ev of = true) ∨
-    (sExit x = Local.exTbl ∧ used = false ∧ gv wChain D.chain (sBlk x) ≠ 0 ∧ nz D ev oc = true ∧
+    (sExit x = Local.exTbl ∧ used = true ∧ sUsed x ≠ 0 ∧ bits r 20 20 = sStop x ∧ cKind r = ctlMatch ∧
+      nz D ev oc = true ∧ od = cTgt r ∧ fpc D ev of = true) ∨
+    (sExit x = Local.exTbl ∧ used = false ∧ sUsed x = 0 ∧ gv wChain D.chain (sBlk x) ≠ 0 ∧ nz D ev oc = true ∧
       od = bits (gv wChain D.chain (sBlk x)) 0 16 ∧ fpc D ev of = true) ∨
     (sExit x = Local.exRet ∧ used = true ∧ bits r 20 20 = sStop x ∧ cKind r = ctlRet ∧ D.main = false ∧
       nz D ev oc = true ∧ od = 0 ∧ of = 1) ∨
@@ -290,15 +290,15 @@ theorem exitOk_some (h : exitOk D P fs ev x r oc od of = some used) :
     obtain ⟨h1, h2, h3, h4, h5⟩ := hb
     exact .inr <| .inr <| .inr <| .inl ⟨beq_t hk, rfl, beq_t h1, beq_t h2, h3, beq_t h4, beq_t h5⟩
   rcases cond_some h with ⟨hk, h⟩ | ⟨-, h⟩
-  · rcases cond_some h with ⟨ha, h⟩ | ⟨-, h⟩
-    · obtain ⟨hb, rfl⟩ := cond_sn h
-      simp only [Bool.and_eq_true, and_assoc] at hb ha
-      exact .inr <| .inr <| .inr <| .inr <| .inl ⟨beq_t hk, rfl, beq_t ha.1, beq_t ha.2, hb.1,
-        beq_t hb.2.1, hb.2.2⟩
+  · rcases cond_some h with ⟨hu, h⟩ | ⟨hu, h⟩
     · obtain ⟨hb, rfl⟩ := cond_sn h
       simp only [Bool.and_eq_true, Bool.not_eq_true', and_assoc] at hb
-      exact .inr <| .inr <| .inr <| .inr <| .inr <| .inl ⟨beq_t hk, rfl, beq_f hb.1, hb.2.1, beq_t hb.2.2.1,
-        hb.2.2.2⟩
+      exact .inr <| .inr <| .inr <| .inr <| .inr <| .inl ⟨beq_t hk, rfl, beq_t hu, beq_f hb.1, hb.2.1,
+        beq_t hb.2.2.1, hb.2.2.2⟩
+    · obtain ⟨hb, rfl⟩ := cond_sn h
+      simp only [Bool.and_eq_true, and_assoc] at hb
+      obtain ⟨h1, h2, h3, h4, h5⟩ := hb
+      exact .inr <| .inr <| .inr <| .inr <| .inl ⟨beq_t hk, rfl, beq_f hu, beq_t h1, beq_t h2, h3, beq_t h4, h5⟩
   rcases cond_some h with ⟨hk, h⟩ | ⟨-, h⟩
   · obtain ⟨hb, rfl⟩ := cond_sn h
     simp only [Bool.and_eq_true, Bool.not_eq_true', and_assoc] at hb
@@ -324,7 +324,7 @@ theorem exitOk_used (h : exitOk D P fs ev x r oc od of = some true) : bits r 20 
   have hne : ∀ k, cKind r = k → k ≠ 0 → r ≠ 0 := fun k hk h0 hr ↦ by
     rw [hr] at hk; exact h0 (by rw [← hk]; rfl)
   rcases exitOk_some h with ⟨-, h2, -⟩ | ⟨-, -, ha, hk, -⟩ | ⟨-, -, ha, hk, -⟩ | ⟨-, -, ha, hk, -⟩ |
-    ⟨-, -, ha, hk, -⟩ | ⟨-, h2, -⟩ | ⟨-, -, ha, hk, -⟩ | ⟨-, -, ha, hk, -⟩ | ⟨-, -, ha, hk, -⟩
+    ⟨-, -, -, ha, hk, -⟩ | ⟨-, h2, -⟩ | ⟨-, -, ha, hk, -⟩ | ⟨-, -, ha, hk, -⟩ | ⟨-, -, ha, hk, -⟩
   · cases h2
   · exact ⟨ha, hne _ hk (by decide)⟩
   · refine ⟨ha, ?_⟩
