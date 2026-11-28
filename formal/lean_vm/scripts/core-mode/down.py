@@ -16,6 +16,7 @@ import resgen
 import carry
 import carrywit
 import termcall
+import loopcheck
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import genfiles  # noqa: E402
 import coredata  # noqa: E402
@@ -95,12 +96,19 @@ def windows(F, f, k):
     return ns + [cur]
 
 
+# a range of at least `PIECE_BYTES` bytes of core IR and `2 * PIECE` functions has its walk checked by pieces of `PIECE`
+# functions: the kernel's cost of one evaluation grows faster than its length (its caches), while each piece pays the
+# tables and the range's start once, which costs a range of small functions more than it saves
+PIECE, PIECE_BYTES = 30, 3_000_000
+
+
 def render():
     F, carried, up, own, kc = carry.lists()
     gbits, nzbits = carrywit.carry_hints(F, carried, up, own, kc)
     expw, exp_by = carrywit.exp_hints(termcall.carry_list())
     keys = coredata.keys(os.path.join(resgen.ROOT, 'Data'))
     names = dict(coredata.name_strings(os.path.join(resgen.ROOT, 'Data'))[0])
+    sizes = loopcheck.sizes()
     files = tables(carried, up, own, kc, exp_by)
     mod = 'LeanVM.Guest.CoreMode.Gen.DownTab'
     t = [header(mod, 'The tables of the facts carried to callees (`Res.DownT`).')]
@@ -142,10 +150,25 @@ def render():
                      '  %s\n\n' % (what, w, a, packed.ntree(items, packed.bits)))
         hints = '⟨witAt gW%d j, witAt nzW%d j, witAt expW%d j⟩' % (a, a, a)
         ns = windows(F, names[keys[a]], resgen.DOWN_WINDOWS[a]) if a in resgen.DOWN_WINDOWS else None
-        if ns is None:
+        heavy = m >= 2 * PIECE and sum(sizes.get(names[keys[j]], 0) for j in range(a, a + m)) >= PIECE_BYTES
+        if ns is None and not heavy:
             t.append('/-- Every family\'s check, one walk of each function\'s body. -/\n'
                      'theorem down_%d : RangeOk (fun j fn ↦ downH downT fn %s) %d %d := by\n'
                      '  unfold RangeOk; decide +kernel\n\n' % (a, hints, a, m))
+        elif ns is None:
+            # the range's walk by pieces of `PIECE` functions, each its own kernel check, chained
+            cuts = list(range(a, a + m, PIECE))
+            for b in cuts:
+                n = min(PIECE, a + m - b)
+                t.append('/-- Every family\'s check, one walk of each function\'s body, functions %d to %d. -/\n'
+                         'theorem down_%d_%d : RangeOk (fun j fn ↦ downH downT fn %s) %d %d := by\n'
+                         '  unfold RangeOk; decide +kernel\n\n' % (b, b + n - 1, a, b, hints, b, n))
+            chain = 'down_%d_%d' % (a, a)
+            for b in cuts[1:]:
+                chain = '(%s.append (m := %d) down_%d_%d)' % (chain, min(PIECE, a + m - b), a, b)
+            t.append('/-- Every family\'s check, one walk of each function\'s body. -/\n'
+                     'theorem down_%d : RangeOk (fun j fn ↦ downH downT fn %s) %d %d :=\n  %s\n\n'
+                     % (a, hints, a, m, chain))
         else:
             # one function's walk in windows (`Res.downWins`), joined in `DownOk`
             assert m == 1, (a, m)
