@@ -441,7 +441,7 @@ theorem walked_of {body : List Stmt} (hS : SkelWalk X body)
       obtain ⟨ct, chn, hpre, hrow⟩ := hch
       rcases hstep with ⟨a, ha, -⟩ | ⟨-, st'', h⟩
       · cases ha
-      · exact ⟨_, x, arms, _, sb, _, hpos, by omega, rfl, hN, ⟨st'', h⟩, harm, hsB.symm, hctx, ct, chn, hpre, hrow⟩
+      · exact ⟨_, x, arms, _, sb, hpos, by omega, rfl, hN, ⟨st'', h⟩, harm, hsB.symm, hctx, ct, chn, hpre, hrow⟩
     | ite x z m =>
       have : gv wChain X.D.chain b = 0 := by simpa [ChainOf, chainRowOk] using hch
       exact absurd this h0

@@ -100,12 +100,14 @@ structure Walked (X : SX) (body : List Stmt) : Prop where
     st.B < X.D.L.nb ∧ (X.D.L.blk st.B).ctx = c ∧ NmOk X body st ∧ Slots X s st ∧ st.ci = i ∧ (∀ a, s ≠ .atom a) ∧
     ∃ st', ctlStep X st q s = some st'
   /-- Every chained table read an arm's: arm `k` of a `match` at `q`, its block `b`. -/
-  chain : ∀ b, gv wChain X.D.chain b ≠ 0 → 0 < b ∧ b < X.D.L.nb ∧ ∃ q x arms c st k,
+  chain : ∀ b, gv wChain X.D.chain b ≠ 0 → 0 < b ∧ b < X.D.L.nb ∧ ∃ q x arms c st,
     Local.AtL (bodyCtx (Local.sizeL body)) 0 body q (.match_ x arms) c ∧ st.B < X.D.L.nb ∧
-    (X.D.L.blk st.B).ctx = c ∧ NmOk X body st ∧ (∃ st', ctlStep X st q (.match_ x arms) = some st') ∧ k < arms.length ∧
-    (X.D.L.blk b).par = st.B ∧
-    (X.D.L.blk b).ctx = ⟨armAt q arms k + Local.sizeL (arms.getD k []), q, armAt q arms k⟩ ∧
-    ∃ ct chn, chainPreS X st.nm x (arms.length - 1 + 1) = some (ct, chn) ∧ chainRowOk X b (ct.drop k) chn = true
+    (X.D.L.blk st.B).ctx = c ∧ NmOk X body st ∧ (∃ st', ctlStep X st q (.match_ x arms) = some st') ∧
+    (X.D.L.blk b).arm < arms.length ∧ (X.D.L.blk b).par = st.B ∧
+    (X.D.L.blk b).ctx = ⟨armAt q arms (X.D.L.blk b).arm + Local.sizeL (arms.getD (X.D.L.blk b).arm []), q,
+      armAt q arms (X.D.L.blk b).arm⟩ ∧
+    ∃ ct chn, chainPreS X st.nm x (arms.length - 1 + 1) = some (ct, chn) ∧
+      chainRowOk X b (ct.drop (X.D.L.blk b).arm) chn = true
   /-- Every atom's row passes (`rowsOk`). -/
   rows : ∀ q a c, Local.AtL (bodyCtx (Local.sizeL body)) 0 body q (.atom a) c → atomRowOk X (atomRow X.D q) a = true
 

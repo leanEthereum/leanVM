@@ -203,16 +203,16 @@ the frame, its fall-through the next segment. -/
 theorem tail_spec_end {cv : V} {f : String} {args : List V} (h : skStep X st q (.callIf cv f args) = some st')
     (hk : cKind (gv Local.ctlW X.D.T.ctls st.ci) = ctlTail) :
     X.loop = true ∧ q + 2 = X.np ∧ inFr X [cSel (gv Local.ctlW X.D.T.ctls st.ci)] = true ∧
-      sStart (segR X.D (st.si + 1)) = sStop (segR X.D st.si) + 1 := by
+      (cellsV X args).all (cellOkS X) = true ∧ sStart (segR X.D (st.si + 1)) = sStop (segR X.D st.si) + 1 := by
   simp only [skStep, natSeq_eq, hk] at h
   simp only [show Nat.beq ctlTail ctlTail = true from Nat.beq_refl _, Bool.cond_true] at h
   obtain ⟨⟨x, r⟩, hx, h⟩ := Local.bindO_eq_some h
   obtain ⟨c, hc, h⟩ := Local.bindO_eq_some h
   obtain ⟨hb, -⟩ := cond_none h
   simp only [Bool.and_eq_true, Nat.beq_eq, and_assoc] at hb
-  obtain ⟨-, -, -, -, -, -, -, h8, h9, h10, -, h11⟩ := hb
+  obtain ⟨-, -, -, -, -, -, -, h8, h9, h10, hcl, h11⟩ := hb
   rw [(exitAt_spec hx).1] at h11
-  exact ⟨h8, h9, h10, h11⟩
+  exact ⟨h8, h9, h10, hcl, h11⟩
 
 /-- **A conditional call**: its segment branches on its condition to the callee, else to the next
 segment, which leaves to the return point, the segment after. -/
