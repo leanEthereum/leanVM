@@ -4,9 +4,10 @@
   `verifier::whir::novel_basis(what, count)` computes `Model.novelBasisRust` (`FnT`): from `NovelBasisT.PreT` and
   `Subspace.BasisPre` (`what` a live slice of `K`s), it ends with `NovelBasisT.PostT` and `Subspace.BasisPost` (the
   slot a fresh vector of the basis truncated to `count`, wherever the model has one), the model's answer existing and
-  the vector's capacity nonzero (`PostW`), writing at most the slot, or the run ends with `a0 = 2`; and so its windowed partial contract (`specW`, by `holds_abort_code`). `NovelBasisT`'s
-  parts re-run with values (`NovelBasisW/`): `what` and the basis carried through every part (`Cts`), the products'
-  buffer filled one word a pass, the basis grown by `reserve` and the `memcpy` of the products.
+  the vector's capacity nonzero (`PostW`), writing at most the slot, or the run ends with `a0 = 2`; and so its
+  windowed partial contract (`specW`, by `holds_abort_code`). `NovelBasisT`'s parts re-run with values
+  (`NovelBasisW/`): `what` and the basis carried through every part (`Cts`), the products' buffer filled one word a
+  pass, the basis grown by `reserve` and the `memcpy` of the products.
 
   ## Main definitions
 
