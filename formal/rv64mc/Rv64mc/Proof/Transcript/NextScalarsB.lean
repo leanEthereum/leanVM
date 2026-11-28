@@ -284,6 +284,7 @@ theorem store_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp :
   · exact hinv_43
   · exact hinv_44
 
+-- the iterator's call and the three exits, one through `reserve`, do not fit the default
 set_option maxHeartbeats 1000000 in
 set_option rv_sym.heap true in
 /-- **The loop**, from its head: the iterator's call, then the exit, or the element stored (after `reserve` where
@@ -491,7 +492,8 @@ def CallInvB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineStat
     (M : MachineState) : Prop :=
   CallInv env ret top regs m R M ∧ M.getMem (regs .x11) = 0#64 ∧ (env.next M).toNat ≤ (env.next m).toNat
 
-set_option maxHeartbeats 1000000 in
+-- the iterator's call, `alloc` and the eleven stores before the loop do not fit the default
+set_option maxHeartbeats 400000 in
 set_option rv_sym.heap true in
 /-- The iterator's first call. -/
 theorem first_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
