@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Program.FiatShamir
+public import LeanVM.Guest.Program.FieldPacking
 
 /-!
 # Bits, logs, and the exponent
@@ -99,9 +99,9 @@ def log2CeilInTheExponent (floor : Nat) (nbits : Nat) : GFn where
   body ps := do
     let gN := ps[0]
     let gSquares := ps[1]
-    let bits ← B.heapBufDyn (← val (GEN ^ nbits))
-    B.hintBitsExpTo (.heap bits.v 0 nbits) gN nbits
-    let gLog ← hinted (B.hintLog2Ceil (.heap bits.v 0 nbits) nbits floor)
+    let bits ← B.stackBuf SIZE_BITS  -- nbits = SIZE_BITS at both callers
+    B.hintBitsExpTo (.stack bits) gN nbits
+    let gLog ← hinted (B.hintLog2Ceil (.stack bits) nbits floor)
     assert log gLog < SIZE_BITS
     assert log (gLog / GEN ^ floor) < SIZE_BITS
     call "assert_small_g_power" [gSquares[gLog] / gN, gSquares]
@@ -245,29 +245,22 @@ def decodeQueryWindows (depth : Nat) (capDepth : Nat) : GFn where
     return []
 
 /-- The permutation that absorbs a grinding nonce must leave its third lane, the first of `word`, its second cell, with the low nbits zero (transcript::grind_check, 0 < nbits < 64). That lane is rebuilt from windows of its bits at and above nbits only, which IS the claim, and the word less it must be Y times a K element, which pins the rebuilt lane as its first. The windows are WIN_TAB_BITS wide but the top one, each range checked and read as its bit pattern, then joined by Horner in x, which is GEN: no shift leaves the limb. The honest prover searches the u64 nonces while verification permits the full field: each candidate still costs one permutation and passes with probability 2^-nbits. -/
-def grindCheck (nbits : Nat) : GFn where
-  name := instName "grind_check" [.L nbits]
-  arity := 2
-  rets := 0
-  body ps := do
-    let word := ps[0]
-    let tabs := ps[1]
-    let nWin := (BASE_FIELD_BITS - nbits + WIN_TAB_BITS - 1) / WIN_TAB_BITS
-    let top := BASE_FIELD_BITS - nbits - WIN_TAB_BITS * (nWin - 1)
-    let wins ← B.stackBuf 6
-    B.hintWindowsExp (.stack wins[0:nWin - 1]) word nbits WIN_TAB_BITS (nWin - 1) 0
-    B.hintWindowsExp (.stack wins[0:nWin - 1 + 1]) word (nbits + WIN_TAB_BITS * (nWin - 1)) top 1 (nWin - 1)
-    let w := wins[nWin - 1]
-    assertWindow w top
-    let mut lane : Shifted ← Shifted.of <$> val tabs[w]
-    for i in [1:nWin] do
-      let w := wins[nWin - 1 - i]
-      assertWindow w WIN_TAB_BITS
-      lane ← Shifted.of <$> val (lane * GEN ^ WIN_TAB_BITS + tabs[w])
-    lane := ⟨lane.base, lane.exp + nbits⟩
-    let high ← val ((word + lane) * Y_INV)
-    B.assertInK high (← val lane)
-    return []
+def grindCheck (word : Word) (tabs : Word) (nbits : Nat) : B Unit := B.inline "grind_check" do
+  let nWin := (BASE_FIELD_BITS - nbits + WIN_TAB_BITS - 1) / WIN_TAB_BITS
+  let top := BASE_FIELD_BITS - nbits - WIN_TAB_BITS * (nWin - 1)
+  let wins ← B.stackBuf 6
+  B.hintWindowsExp (.stack wins[0:nWin - 1]) word nbits WIN_TAB_BITS (nWin - 1) 0
+  B.hintWindowsExp (.stack wins[0:nWin - 1 + 1]) word (nbits + WIN_TAB_BITS * (nWin - 1)) top 1 (nWin - 1)
+  let w := wins[nWin - 1]
+  assertWindow w top
+  let mut lane : Shifted ← Shifted.of <$> val tabs[w]
+  for i in [1:nWin] do
+    let w := wins[nWin - 1 - i]
+    assertWindow w WIN_TAB_BITS
+    lane ← Shifted.of <$> val (lane * GEN ^ WIN_TAB_BITS + tabs[w])
+  lane := ⟨lane.base, lane.exp + nbits⟩
+  let high ← val ((word + lane) * Y_INV)
+  B.assertInK high (← val lane)
 
 end
 end LeanVM.Guest.Program

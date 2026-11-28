@@ -38,48 +38,56 @@ def daVerify : GFn where
     let topLeaves := t0[1]!
     let cellFactors := t0[2]!
     let offsets := t0[3]!
-    -- A blob's region: its tree, then its running sum, a fresh write-once cell per column.
-    let blobs ← B.heapBufDyn (← val (nBlobG ^ DA_REGION))
-    let rowbase ← B.heapBufDyn nBlobG
-    B.loopRtF 0 (pure nBlobG) 2 (pure ([blobs.v, rowbase.v])) fun xi caps => do
-      let blobs := caps[0]
-      let rowbase := caps[1]
-      let base ← val (blobs * xi ^ DA_REGION)
-      rowbase[xi] := base
-      base[GEN ^ DA_SUM] := 0
-    B.loopConstF 0 DA_CELLS 6 (pure ([nBlobG.v, rowbase.v, zs.v, topLeaves.v, cellFactors.v, offsets.v])) fun xb caps => do
-      let nBlobG := caps[0]
-      let rowbase := caps[1]
-      let zs := caps[2]
-      let topLeaves := caps[3]
-      let cellFactors := caps[4]
-      let offsets := caps[5]
-      call "da_verify_column" [xb, nBlobG, rowbase, zs, topLeaves, cellFactors, offsets]
-      pure ()
+    let weights ← call1 "da_weights" [topLeaves, cellFactors, zs, offsets]
     let roots ← B.heapBufDyn (← val (GEN ^ 128))
-    B.loopRtF 0 (pure nBlobG) 2 (pure ([rowbase.v, roots.v])) fun xi caps => do
-      let rowbase := caps[0]
+    B.loopRtF 0 (pure nBlobG) 2 (pure ([weights.v, roots.v])) fun xi caps => do
+      let weights := caps[0]
       let roots := caps[1]
-      let base ← val rowbase[xi]
-      assert base[GEN ^ 640] == 0
-      let t0 ← callN (instName "da_levels" [.L DA_CELLS, .L DA_BLOCK_BITS]) [base] 2
+      let t0 ← callN "da_verify_blob" [weights] 2
       let b0 := t0[0]!
       let b1 := t0[1]!
       let slot ← val (roots * xi ^ 2)
       slot[GEN ^ 0] := b0
       slot[GEN ^ 1] := b1
-    B.loopRtF 0 (pure gapG) 2 (pure ([roots.v, nBlobG.v])) fun xd caps => do
-      let roots := caps[0]
-      let nBlobG := caps[1]
-      let pad ← val (roots * nBlobG ^ 2 * xd ^ 2)
-      pad[GEN ^ 0] := lit DA_PAD_BLOB_0
-      pad[GEN ^ 1] := lit DA_PAD_BLOB_1
+    call "da_pad" [roots, nBlobG, gapG]
     let t1 ← callN (instName "da_levels" [.L DA_MAX_ROWS, .L DA_LOG_MAX_ROWS]) [roots] 2
     let r0 := t1[0]!
     let r1 := t1[1]!
     let commitment ← B.stackBuf 2
     B.keccak [r0, r1] (.words [.cell (← val byteBits[nBlobG]).v, .zero]) commitment
     return [.v commitment[0].v, .v commitment[1].v, .v z.v]
+
+/-- Column h's weights, once for every blob: the tree inside a cell expanded from the column's leaf of the tree above, its factors shifted by the column's offsets. Unrolled, so each pointer is into a callee's frame placed by this function. -/
+def daWeights : GFn where
+  name := "da_weights"
+  arity := 4
+  rets := 1
+  body ps := do
+    let topLeaves := ps[0]
+    let cellFactors := ps[1]
+    let zs := ps[2]
+    let offsets := ps[3]
+    let weights ← B.heapBuf DA_CELLS
+    for h in [0:DA_CELLS] do
+      weights[GEN ^ h] := (← call1 (instName "da_expand" [.L (LOG_CELL_SYMBOLS - 1), .L LOG_CELL_SYMBOLS]) [topLeaves[GEN ^ h], cellFactors, zs, offsets * GEN ^ (LOG_CELL_SYMBOLS * h)])
+    return [.v weights.v]
+
+/-- The padding rows' roots, past the n blobs' own. -/
+def daPad : GFn where
+  name := "da_pad"
+  arity := 3
+  rets := 0
+  body ps := do
+    let roots := ps[0]
+    let nBlobG := ps[1]
+    let gapG := ps[2]
+    B.loopRtF 0 (pure gapG) 2 (pure ([roots.v, nBlobG.v])) fun xd caps => do
+      let roots := caps[0]
+      let nBlobG := caps[1]
+      let pad ← val (roots * nBlobG ^ 2 * xd ^ 2)
+      pad[GEN ^ 0] := lit DA_PAD_BLOB_0
+      pad[GEN ^ 1] := lit DA_PAD_BLOB_1
+    return []
 
 /-- g^(DA_MAX_ROWS - n) padding rows, for n_blob_g = g^n with 1 <= n <= DA_MAX_ROWS. -/
 def daPadding : GFn where
@@ -94,37 +102,32 @@ def daPadding : GFn where
       B.copy (wordOf rc) (← val (GEN ^ DA_MAX_ROWS / nBlobG))
     return [.into t0]
 
-/-- Column log(xb) of every blob: its weights expand the tree inside a cell from the column's leaf of the tree above; a cell's digest is leaf log(xb) of its blob's tree, and its inner product with the weights joins its blob's running sum. -/
-def daVerifyColumn : GFn where
-  name := "da_verify_column"
-  arity := 7
-  rets := 0
+/-- One blob, cell by cell: cell log(xb)'s digest is leaf log(xb) of the blob's tree, and its inner product with the column's weights joins the running sum. Returns the blob's root. Its region: its tree, then its running sum, a fresh write-once cell per column. -/
+def daVerifyBlob : GFn where
+  name := "da_verify_blob"
+  arity := 1
+  rets := 2
   body ps := do
-    let xb := ps[0]
-    let nBlobG := ps[1]
-    let rowbase := ps[2]
-    let zs := ps[3]
-    let topLeaves := ps[4]
-    let cellFactors := ps[5]
-    let offsets := ps[6]
-    let lvals ← call1 (instName "da_expand" [.L (LOG_CELL_SYMBOLS - 1), .L LOG_CELL_SYMBOLS]) [topLeaves[xb], cellFactors, zs, offsets * xb ^ LOG_CELL_SYMBOLS]
-    let xb2 ← val (xb * xb)
-    B.loopRtF 0 (pure nBlobG) 4 (pure ([lvals.v, rowbase.v, xb.v, xb2.v])) fun xi caps => do
-      let lvals := caps[0]
-      let rowbase := caps[1]
-      let xb := caps[2]
-      let xb2 := caps[3]
-      let t0 ← callN "da_verify_cell" [lvals] 3
+    let weights := ps[0]
+    let base ← B.heapBuf DA_REGION
+    base[GEN ^ DA_SUM] := 0
+    B.loopConstF 0 DA_CELLS 2 (pure ([weights.v, base.v])) fun xb caps => do
+      let weights := caps[0]
+      let base := caps[1]
+      let t0 ← callN "da_verify_cell" [weights[xb]] 3
       let d0 := t0[0]!
       let d1 := t0[1]!
       let s := t0[2]!
-      let base ← val rowbase[xi]
       let chain ← val (base * xb)
-      chain[GEN ^ 513] := chain[GEN ^ DA_SUM] + s
-      let leaf ← val (base * xb2)
+      chain[GEN ^ (DA_SUM + 1)] := chain[GEN ^ DA_SUM] + s
+      let leaf ← val (base * (xb * xb))
       leaf[GEN ^ 0] := d0
       leaf[GEN ^ 1] := d1
-    return []
+    assert base[GEN ^ (DA_SUM + DA_CELLS)] == 0
+    let t1 ← callN (instName "da_levels" [.L DA_CELLS, .L DA_BLOCK_BITS]) [base] 2
+    let b0 := t1[0]!
+    let b1 := t1[1]!
+    return [.v b0.v, .v b1.v]
 
 /-- A symbol is a word of E, so the hash and the inner product read the hinted cell as is. -/
 def daVerifyCell : GFn where
