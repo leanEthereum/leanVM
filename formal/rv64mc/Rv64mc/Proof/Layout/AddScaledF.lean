@@ -8,13 +8,19 @@
   monomial (`memcmp`) gets the weighted coefficient (`AddScaledVals.selfV_coef`), any other is cloned
   (`CloneUsizeF`) and inserted there (`AddScaledVals.selfV_store`), as `Model.addTermRust` does.
 
+  The weight's limbs are read from the two stack slots the prologue saves them in (`WtOk`, part of the outer
+  loop's invariant `OInvF`); `PreF`'s conjuncts past `AddScaledT.PreT` are sealed (`Hide`, `ExtraF`) for the run
+  of the entry (`totalS`).
+
   ## Main definitions
 
-  * `OthV`, `PreF`, `PostF`, `SpecF`, `OInvF`
+  * `OthV`, `step`, `PreF`, `PostF`, `SpecF`, `specW`, `WtOk`, `OInvF`, `ExtraF`
 
   ## Main results
 
-  * `exitF`, `storeF`, `moveF`, `insF`, `at116F`, `at108F`, `outerF`, `totalF`
+  * `after_cm_vals`, `grow_vals`, `merge_vals`: the values across the clone and the product, `grow_one`, the
+    coefficient's stores
+  * `exitF`, `storeF`, `moveF`, `insF`, `at116F`, `at108F`, `outerF`, `totalS`, `totalF`
 -/
 
 import Rv64mc.Proof.Layout.AddScaledT
