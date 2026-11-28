@@ -15,7 +15,8 @@ into `okBody`, `okLoop` or, for a split, each arm's `okBody` into `okSplit`, or,
 arm `r`'s `okArm` into `okSel` (the arm solved at the root `arm x r`, `x`'s monomial `g^r`, its word's row kind 10
 `lv = 1`; `sel_certs`): `Fn.«f».heap_okL`. The modules are `GenHL/` (this script's alone): a pack's functions share
 modules `GenHL/<pack>/Heap<i>.lean`, each of about `BUDGET` units; a function over `BUDGET` has its own,
-`GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks) and `Ok.lean` (the chain).
+`GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks, of about `PIECES` units) and
+`Ok.lean` (the chain).
 
 Usage (from formal/lean_vm): python3 -I scripts/core-mode/heaploc.py [--check] [--scan] [--fn NAME,...]
 [--pack PACK,...] (`--fn` and `--pack` write those functions' modules only, removing none)
@@ -56,6 +57,8 @@ HEAPC = {
 # a piece's and a module's size, in positions plus items
 UNIT = 1500
 BUDGET = 15000
+# a long function's pieces' modules' size: a module's imports cost as much as a few pieces
+PIECES = 45000
 
 M20, M21, M32 = 2 ** 20, 2 ** 21, 2 ** 32
 NONE = M20 - 1              # no row, no position
@@ -1977,14 +1980,14 @@ def files_of(fns):
 
 
 def big(files, pack, f):
-    """A function over `BUDGET`: its data, its checks in modules of about `BUDGET` units, its chain."""
+    """A function over `BUDGET`: its data, its checks in modules of about `PIECES` units, its chain."""
     d = os.path.join(OUT, pack, f.k)
     data = lean_mod(pack, f.k, 'Data')
     files[os.path.join(d, 'Data.lean')] = module(data, f'`{f.k}`\'s lean items and tables.', f.imports,
                                                        f.data())
     groups, cur, acc = [], [], 0
     for ns, u, ds in f.checks():
-        if cur and acc + u > BUDGET:
+        if cur and acc + u > PIECES:
             groups.append(cur)
             cur, acc = [], 0
         cur.append((ns, ds))
