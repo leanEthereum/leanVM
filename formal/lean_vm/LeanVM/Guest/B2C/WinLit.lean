@@ -20,8 +20,8 @@ head normal form, field by field: it runs the executor on the window inside `Ker
 as the kernel's own check of it. `win_lit x j i` runs the executor (`Exec.pass`, whose
 compiled form is `passC` by `@[csimp]`) in compiled code instead, on the window's code, facts and
 environment read off their normal forms (`ofE`), indexes and links the segments the same way
-(`index`, `linkedWeak`), and writes the result back as a term (`ToExpr`); the other fields are the
-kernel's normal forms (`KernelLit.nf`). It adds, as `kernel_lit` does,
+(`index`, `linkedWeak`), and writes the result back as a term (`ToExpr`); the window's statements are
+the kernel's normal form (`KernelLit.nf`). It adds, as `kernel_lit` does,
 
 * `def x : WinPre := v`, `v` constructors and literals only;
 * `theorem x_eq : winPre j i = x`, by `rfl`,
@@ -240,10 +240,8 @@ syntax (name := winLit) (docComment)? "win_lit " ident ppSpace num ppSpace num :
     let segsE := segE.foldr (fun p l ↦ mkApp3 (mkConst ``List.cons [Level.zero]) segTy p.2 l)
       (mkApp (mkConst ``List.nil [Level.zero]) segTy)
     let idxE := trieE segTy (fun s ↦ byStart.getD s.start (toExpr s)) idx
-    let field (f : Name) : TermElabM Expr := do
-      nfOf (← `(($(mkIdent f) (winPre $j $i))))
-    let v := mkAppN (mkConst ``WinPre.mk) #[segsE, idxE, ← field ``WinPre.stat, ← field ``WinPre.nv,
-      ← field ``WinPre.pst, ← field ``WinPre.wst, toExpr lw]
+    let wst ← nfOf (← `((winPre $j $i).wst))
+    let v := mkAppN (mkConst ``WinPre.mk) #[segsE, idxE, wst, toExpr lw]
     let e ← Term.elabTerm (← `(winPre $j $i)) none
     Term.synthesizeSyntheticMVarsNoPostponing
     return (← instantiateMVars e, v)

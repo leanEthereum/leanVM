@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CheckWinC
+public import LeanVM.Guest.B2C.SplitPre
 public import LeanVM.Guest.CheckSound
 public import LeanVM.Guest.TrieFacts
 
@@ -34,6 +35,9 @@ group's cells are the window's on every value it covers (`locAtR_agree`: both tr
 the certificate's cells, `get_set_eq` reading a trie exactly), so the walk is the window's walk on
 the group's arms (`chkL_atoms_congr`); the arms' walks of the groups together are the window's
 `chkArms` (`armsThen_of_groups`, which `chkL_of_groups` and `chainL_of_groups` share).
+
+`checkWinSP` is a group's check from its window's common part (`B2C.winPre`), which the kernel
+checked once per window (`Checked/X{j}_{i}`): `checkWinS_of_pre` gives the group's `checkWinS`.
 -/
 
 namespace LeanVM.Guest.Check
@@ -849,6 +853,39 @@ theorem winOk_of_split {j i : ℕ} (gs : List (ℕ × ℕ × List (ℕ × ℕ)))
     (h : ∀ g ∈ gs, checkWinS glob j (coreOf j) (certOf j) (j == 1) i g.1 g.2.1 g.2.2 = true) :
     WinOk j i :=
   winOk_of_C (checkWinC_of_split gs g0 hg0 hcov hp h)
+
+/-! ## Groups from the window's common part -/
+
+/-- `checkWinS` of function `j`'s window `i` from the window's common part `p`. -/
+noncomputable def checkWinSP (p : WinPre) (j : ℕ) (main : Bool) (i lo hi : ℕ) (rs : List (ℕ × ℕ)) :
+    Bool :=
+  matchAtoms lo hi p.wst &&
+  ((certOf j).locAtR i rs).seq fun loc ↦
+    !(i == 0) && (certOf j).rsFit i rs &&
+    covOk loc (selStmts lo hi p.wst) && p.lw &&
+    (match segAt ((certOf j).fxAt glob (fnOf j) (coreOf j) main i p.segs p.idx loc)
+        ((certOf j).cutAt i).J (bookOf ((certOf j).cutAt i).facts .nil) ((certOf j).cutAt i).bnd with
+      | some st => st.seg.env.sub Sym.beq (envOf ((certOf j).cutAt i).env) &&
+          winEnd (certOf j) i p.idx
+            (chkWinS ((certOf j).fxAt glob (fnOf j) (coreOf j) main i p.segs p.idx loc) lo hi
+              ((certOf j).cutAt i).env ((certOf j).selAt i) ((certOf j).succAt i) p.wst st)
+      | none => false)
+
+theorem checkWinS_eq_pre (j : ℕ) (main : Bool) (i lo hi : ℕ) (rs : List (ℕ × ℕ)) :
+    checkWinS glob j (coreOf j) (certOf j) main i lo hi rs = checkWinSP (winPre j i) j main i lo hi rs := by
+  unfold checkWinS checkWinSP winPre winSegs
+  generalize execWinCS (certOf j).facts (fnOf j) ((certOf j).cutAt i).J ((certOf j).cutAt i).env
+    (((certOf j).succAt i).drop 1) ((certOf j).endAt (fnOf j) i) = R
+  cases R
+  simp only [listSeq_eq, Exec.Trie.seq_eq]
+  rfl
+
+/-- **A soundness group from the window's common part**, which the kernel checked once. -/
+theorem checkWinS_of_pre {j i lo hi : ℕ} {main : Bool} {rs : List (ℕ × ℕ)} {p : WinPre}
+    (hp : winPre j i = p) (h : checkWinSP p j main i lo hi rs = true) :
+    checkWinS glob j (coreOf j) (certOf j) main i lo hi rs = true := by
+  rw [checkWinS_eq_pre, hp]
+  exact h
 
 end
 end LeanVM.Guest.Check

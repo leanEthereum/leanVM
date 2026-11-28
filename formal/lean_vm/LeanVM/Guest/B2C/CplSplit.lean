@@ -12,6 +12,7 @@ public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.CplSem
 public import LeanVM.Guest.B2C.ShareFacts
 public import LeanVM.Guest.CheckSplit
+public import LeanVM.Guest.B2C.SplitPre
 
 /-!
 # Completeness windows split by arms
@@ -1183,6 +1184,40 @@ theorem cplWin_of_split {j i : ℕ} (gs : List (ℕ × ℕ × ℕ × ℕ × ℕ 
         rw [hpe] at hend
         exact (partEnd_one hn hi hend).2)
     exact partEnd_of_one hn hi hnx hp hgood
+
+/-! ## The completeness walk's groups -/
+
+/-- `cplWinS` from the window's common part `p`. -/
+noncomputable def cplWinSP (p : WinPre) (j i lo hi gm gn am an : ℕ) : Bool :=
+  Nat.beq (nParts j i) 1 && Nat.beq (partM j i 0) 0 && Nat.blt i (certOf j).cuts.length &&
+  match partStmts j i 0 with
+  | [.match_ v (a0 :: as)] =>
+    matchAtoms lo hi [.match_ v (a0 :: as)] &&
+      (clocG (certOf j) i gm gn am an).seq fun loc ↦
+      (partC j i 0).seq fun c ↦ natSeq (partU j i 0) fun u ↦ natSeq (partJ j i 0) fun J ↦
+      (stmtsVals (selStmts lo hi [.match_ v (a0 :: as)])).all (fun x ↦ (loc.get? x.idx).isSome) &&
+      nextSelOk (cxOf j p.idx loc (statT (fsN j) (plumbOf j).stat .nil) (plumbOf j).nv (stopOf j i 0)) v &&
+      match getF p.idx J with
+      | some s => bif Nat.beq s.start J then
+          partEnd j i 0 (cwSplit (cxOf j p.idx loc (statT (fsN j) (plumbOf j).stat .nil) (plumbOf j).nv (stopOf j i 0))
+            lo hi (partEnt j i 0) v (a0 :: as) ⟨s, s.items, .nil, [], [], [], c, u, some J, 0⟩)
+        else false
+      | none => false
+  | _ => false
+
+theorem cplWinS_eq_pre (j i lo hi gm gn am an : ℕ) :
+    cplWinS j i lo hi gm gn am an = cplWinSP (winPre j i) j i lo hi gm gn am an := by
+  unfold cplWinS cplWinSP winPre winSegs
+  generalize execWinCS (certOf j).facts (fnOf j) ((certOf j).cutAt i).J ((certOf j).cutAt i).env
+    (((certOf j).succAt i).drop 1) ((certOf j).endAt (fnOf j) i) = R
+  cases R
+  simp only [listSeq_eq, Exec.Trie.seq_eq, CLoc.seq_eq, Cnt.seq_eq, natSeq_eq]
+
+/-- **A completeness group from the window's common part**, which the kernel checked once. -/
+theorem cplWinS_of_pre {j i lo hi gm gn am an : ℕ} {p : WinPre} (hp : winPre j i = p)
+    (h : cplWinSP p j i lo hi gm gn am an = true) : cplWinS j i lo hi gm gn am an = true := by
+  rw [cplWinS_eq_pre, hp]
+  exact h
 
 end
 end LeanVM.Guest.B2C

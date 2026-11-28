@@ -4392,7 +4392,7 @@ def cplFiles (fps : List FnParts) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ 
     let gfiles := if one then [] else chunks.map fun (c, k) =>
       (cplwDir / (gname k ++ ".lean"), header ("B2C.Cplw." ++ gname k)
         "The kernel's completeness checks of groups of arms of a window of one `match`." ++
-        s!"public import LeanVM.Guest.Checked.X_{key j}_{w}\nimport all LeanVM.Guest.Data.Functions\n\n" ++ asyncOff ++
+        s!"public import LeanVM.Guest.B2C.CplSplit\npublic import LeanVM.Guest.Checked.X_{key j}_{w}\nimport all LeanVM.Guest.Data.Functions\n\n" ++ asyncOff ++
         "namespace LeanVM.Guest.B2C.Cplw\n\n@[expose] public section\n\n" ++
         groupText c ++ "end\nend LeanVM.Guest.B2C.Cplw\n")
     let nG := gs.length
