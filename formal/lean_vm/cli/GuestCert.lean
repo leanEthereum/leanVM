@@ -3253,13 +3253,21 @@ namespace GuestCert
 /-- The functions whose top-level `match`es have their arms counted separately (`Data.cplArms`). -/
 def armedFns : List String := [LeanVM.Guest.Data.N.«main_loop2»]
 
+/-- A function's call sites `(args, rets, q, r, target)`, table jumps and chained `match`es, as its
+`B2C.Plumb` lists them. -/
+structure PlumbD where
+  sites : List (List ℕ × List ℕ × ℕ × ℕ × ℕ) := []
+  arms : List (ℕ × ℕ × ℕ) := []
+  chains : List (ℕ × ℕ × List ℕ × ℕ × ℕ) := []
+  deriving Inhabited
+
 /-- The completeness data of function `j`: the fixed cells, call sites, table jumps, temporaries
 and runs, as a `B2C.Plumb` literal; fails if the completeness walk does. -/
 def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap ℕ (List ℕ))
     (expTable : Std.HashMap ℕ ℕ) (j : ℕ) (cf : Core.Fn) (locs : List ℕ) (segs : Array GSeg)
     (fsz : ℕ) : Except String (String × List (ℕ × Cpl.PC) × List (ℕ × ℕ) × List (ℕ × ℕ) ×
       Array (ℕ × Pos × List ℕ × ℕ × ℕ) × (ℕ → List Core.Stmt → GSeg → ℕ → ℕ) ×
-      Array (ℕ × List (List ℕ)) × Std.HashMap ℕ (ℕ × List ℕ)) := do
+      Array (ℕ × List (List ℕ)) × Std.HashMap ℕ (ℕ × List ℕ) × PlumbD) := do
   let f := fns[j]!
   let F := factsOf T f (j == 1)
   let vcells : Std.HashSet ℕ := locs.foldl (·.insert ·) {}
@@ -3366,8 +3374,10 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
     | .atom a => (LeanVM.Guest.Memory.atomUses a).foldl (fun s v =>
         if v.path.isEmpty && v.tag == 0 then s ||| (1 <<< v.idx) else s) s
     | _ => s) 0
+  let pd : PlumbD := ⟨(byKey.toList.mergeSort (fun a b => a.2.2.1 ≤ b.2.2.1)).map fun ((a, r), (q, rp, tg)) =>
+    (a, r, q, rp, tg.getD 0), arms, chains⟩
   return (·, statL, tmps.map (fun v => (v.idx, cell v.idx)), runs.map (fun v => (v.idx, cell v.idx)),
-    out.marks, fun t => Cpl.midStop ctx st0 (out.flight.getD t ({}, {})), out.armCosts, out.entered) <|
+    out.marks, fun t => Cpl.midStop ctx st0 (out.flight.getD t ({}, {})), out.armCosts, out.entered, pd) <|
     s!"/-- `{f.name}`. -/
 noncomputable def plumb{j} : B2C.Plumb where
   stat := {listText stat}
@@ -5020,6 +5030,10 @@ structure P where
   par : ℕ
   u0 : ℕ
   um : ℕ
+  nm0 : ℕ
+  base : ℕ
+  ct : List ℕ
+  chn : ℕ
 
 structure S where
   si : ℕ
@@ -5032,6 +5046,8 @@ structure S where
   nb : ℕ
   es : List ℕ
   uq : ℕ
+  nm : ℕ
+  cn : ℕ
   deriving Inhabited
 
 structure Ctx where
@@ -5041,8 +5057,46 @@ structure Ctx where
   pmax : ℕ
   acs : List (ℕ × List (List ℕ))
   main : Bool
+  /-- A value's cell and selector index `+ 1`. -/
+  cell : ℕ → ℕ
+  sid : ℕ → ℕ
+  name : String
+  nargs : ℕ
+  fs : ℕ
+  entry : ℕ
+  pd : PlumbD
+  jt : Std.HashMap ℕ ℕ
+  callee : ℕ → Option (String × ℕ)
+  chainRow : ℕ → ℕ
 
 abbrev M := Except String
+
+def selOk (X : Ctx) (nm : ℕ) (v : Core.V) : Bool :=
+  v.path.isEmpty && v.tag == 0 && (v.idx < X.nargs || (X.sid v.idx != 0 && (nm >>> X.sid v.idx) % 2 == 1))
+
+def nameV (X : Ctx) (vs : List Core.V) (nm : ℕ) : ℕ :=
+  vs.foldl (fun nm v => if X.sid v.idx == 0 then nm else nm ||| (1 <<< X.sid v.idx)) nm
+
+def inFr (X : Ctx) (cs : List ℕ) : Bool := cs.all fun c => 2 ≤ c && c < X.fs
+
+def slot (X : Ctx) (base k s : ℕ) : M Unit := do
+  unless base == 0 || X.jt.get? (base - 1 + k) == some (X.entry + s) do
+    throw s!"slot {base - 1 + k} holds {X.jt.get? (base - 1 + k)}, not arm {k} at {X.entry + s}"
+
+def chainRow (X : Ctx) (b : ℕ) (ct : List ℕ) (chn : ℕ) : M Unit := do
+  let want := if chn == 0 then 0 else ct.headD 0 ||| (chn <<< 16)
+  unless X.chainRow b == want do throw s!"block {b}'s chain row {X.chainRow b}, not {want}"
+
+def site (X : Ctx) (args rets : List Core.V) (q r t : ℕ) : M Unit := do
+  match X.pd.sites.find? (fun s => s.1 == args.map (·.idx) && s.2.1 == rets.map (·.idx)) with
+  | some (_, _, q', r', t') =>
+    unless q' == q && r' == r && t' == t do throw s!"site {(q', r', t')}, the code's {(q, r, t)}"
+  | none => throw "no site"
+
+def callee (X : Ctx) (f : String) (na e : ℕ) : M Unit := do
+  match X.callee e with
+  | some (g, n) => unless g == f && n == na do throw s!"callee at {e} is {g}/{n}, not {f}/{na}"
+  | none => throw s!"no callee at {e}"
 
 def closeArm (X : Ctx) (st : S) (p : P) (ps : List P) : M S := do
   let x := X.seg st.si
@@ -5057,20 +5111,24 @@ def closeArm (X : Ctx) (st : S) (p : P) (ps : List P) : M S := do
   unless (p.k == 0 || p.ch == ch) do throw s!"arms of block {p.par} chained and not"
   unless (p.J == 0 || p.J == J) do throw s!"arms of block {p.par} join at {p.J - 1} and {J - 1}"
   unless (!p.cnt || cLe ca (cOf (p.caps.headD []))) do throw s!"arm {p.k} of block {p.par} past its cap"
+  unless (!ch || p.chn != 0) do throw s!"arms of block {p.par} end in a table jump, no chain"
   let cm := cMax p.cm ca
   let um := p.um ||| st.uq
   let si := if own then st.si + 1 else st.si
   if p.left == 0 then
     let c := if p.cnt then p.cj else cm
-    if ch then return { st with si, c, ch := true, stk := ps, B := p.par, uq := um }
+    if ch then return { st with si, c, ch := true, stk := ps, B := p.par, uq := um, nm := p.nm0, cn := p.chn }
     unless fl (X.seg si) 0 20 + 1 == J do throw s!"join {J - 1} not at segment {si}"
-    return { st with si, c, ch := false, stk := ps, B := p.par, uq := um }
+    return { st with si, c, ch := false, stk := ps, B := p.par, uq := um, nm := p.nm0, cn := 0 }
   match st.es with
   | e' :: es' =>
     unless (p.t == 0 || fl (X.seg si) 0 20 + 1 == p.t) do throw s!"nonzero arm not at segment {si}"
+    let ct := p.ct.drop 1
+    slot X p.base (p.k + 1) (fl (X.seg si) 0 20)
+    chainRow X st.nb ct p.chn
     let c := if p.cnt then 0 else p.c0
-    let p' : P := { p with e := e', left := p.left - 1, cm, J, caps := p.caps.drop 1, ch, k := p.k + 1, um }
-    return { st with si, c, ch := false, stk := p' :: ps, B := st.nb, nb := st.nb + 1, es := es', uq := p.u0 }
+    let p' : P := { p with e := e', left := p.left - 1, cm, J, caps := p.caps.drop 1, ch, k := p.k + 1, um, ct }
+    return { st with si, c, ch := false, stk := p' :: ps, B := st.nb, nb := st.nb + 1, es := es', uq := p.u0, nm := p.nm0, cn := 0 }
   | [] => throw "no arm ends left"
 
 partial def closeTo (X : Ctx) (q : ℕ) (st : S) : M S := do
@@ -5078,48 +5136,85 @@ partial def closeTo (X : Ctx) (q : ℕ) (st : S) : M S := do
   | p :: ps => if p.e ≤ q then closeTo X q (← closeArm X st p ps) else return st
   | [] => return st
 
-def openArms (st : S) (si c0 t n : ℕ) (key : Option (List (List ℕ))) : M S := do
+def openArms (X : Ctx) (st : S) (si c0 t n : ℕ) (key : Option (List (List ℕ))) (base : ℕ) (ct : List ℕ) (chn : ℕ) : M S := do
+  slot X base 0 (fl (X.seg si) 0 20)
+  chainRow X st.nb ct chn
   match st.es with
   | e :: es =>
     let c := if key.isSome then 0 else c0
-    let p : P := { e, left := n, c0 := c, cj := c0, cm := 0, J := 0, t, caps := key.getD [], cnt := key.isSome, ch := false, k := 0, par := st.B, u0 := st.uq, um := 0 }
-    return { st with si, c, ci := st.ci + 1, ch := false, stk := p :: st.stk, B := st.nb, nb := st.nb + 1, es }
+    let p : P := ⟨e, n, c, c0, 0, 0, t, key.getD [], key.isSome, false, 0, st.B, st.uq, 0, st.nm, base, ct, chn⟩
+    return { st with si, c, ci := st.ci + 1, ch := false, stk := p :: st.stk, B := st.nb, nb := st.nb + 1, es, cn := 0 }
   | [] => throw "no arm ends left"
 
 def exitAt (X : Ctx) (st : S) (k kd : ℕ) : M (ℕ × ℕ) := do
   let x := X.seg st.si
   let r := X.ctl st.ci
-  unless fl x 40 4 == k && fl r 0 4 == kd && fl r 20 20 == fl x 20 20 && !st.ch && !st.dead do
-    throw s!"control statement {st.ci} (kind {fl r 0 4}, anchor {fl r 20 20}) against segment {st.si} (exit {fl x 40 4} at {fl x 20 20}), wanted {k}/{kd}"
+  unless fl x 40 4 == k && fl r 0 4 == kd && fl r 20 20 == fl x 20 20 && fl r 4 16 == st.B && !st.ch && !st.dead do
+    throw s!"control statement {st.ci} (kind {fl r 0 4}, anchor {fl r 20 20}, block {fl r 4 16}) against segment {st.si} (exit {fl x 40 4} at {fl x 20 20}) in block {st.B}, wanted {k}/{kd}"
   return (x, r)
+
+def chainPre (X : Ctx) (nm : ℕ) (v : Core.V) (n : ℕ) : M (List ℕ × ℕ) := do
+  match X.pd.chains.find? (·.2.1 == v.idx) with
+  | some (_, _, ts, y, b) =>
+    unless ts.length == n && selOk X nm (Core.V.n y) && inFr X (X.cell y :: ts) do throw s!"chained match on {v.idx}"
+    return (ts, X.cell y ||| (b <<< 16))
+  | none => return ([], 0)
 
 def step (X : Ctx) (st : S) (s : Core.Stmt) : M S := do
   let bit (u n : ℕ) : Bool := (u >>> n) % 2 == 1
-  let next (x : ℕ) (c : ℕ) (cells : List ℕ) : M S := do
+  let cellsV (vs : List Core.V) : List ℕ := vs.map (X.cell ·.idx)
+  let next (x : ℕ) (c : ℕ) (r : ℕ) (cells : List ℕ) (nm : ℕ) : M S := do
     unless fl (X.seg (st.si + 1)) 0 20 == fl x 20 20 + 1 do throw s!"no segment after the call at {fl x 20 20}"
+    unless fl r 56 20 == fl x 20 20 + 1 && fl x 44 20 == fl r 56 20 do throw s!"call at {fl x 20 20}: return offset {fl r 56 20}"
     if cells.any (bit st.uq) || (cells.length == 2 && cells[0]! == cells[1]!) then throw s!"call at {fl x 20 20}: a site cell set up twice"
-    return { st with si := st.si + 1, c, ci := st.ci + 1, uq := cells.foldl (fun u q => u ||| (1 <<< q)) st.uq }
+    return { st with si := st.si + 1, c, ci := st.ci + 1, uq := cells.foldl (fun u q => u ||| (1 <<< q)) st.uq, nm }
   match s with
-  | .atom _ => return st
-  | .ite .. =>
-    let (x, _) ← exitAt X st 2 1
+  | .atom a => return { st with nm := nameV X (LeanVM.Guest.Memory.atomUses a) st.nm }
+  | .ite c .. =>
+    let (x, r) ← exitAt X st 2 1
     unless fl (X.seg (st.si + 1)) 0 20 == fl x 20 20 + 1 do throw s!"no zero arm after the branch at {fl x 20 20}"
-    openArms st (st.si + 1) (st.c + sCnt x) (fl x 44 20 + 1) 1 none
+    unless fl r 96 16 == X.cell c.idx && inFr X [fl r 96 16] do throw s!"ite at {fl x 20 20}: condition cell"
+    openArms X st (st.si + 1) (st.c + sCnt x) (fl x 44 20 + 1) 1 none 0 [] 0
   | .match_ v arms =>
     let key := (X.acs.find? (·.1 == v.idx)).map (·.2)
+    unless selOk X st.nm v do throw s!"match on {v.idx}: selector not named"
+    let (ct, chn) ← chainPre X st.nm v arms.length
     if st.ch then
-      unless fl (X.ctl st.ci) 0 4 == 7 do throw s!"control statement {st.ci}: no chained match"
-      openArms st st.si st.c 0 (arms.length - 1) key
+      let r := X.ctl st.ci
+      unless fl r 0 4 == 7 && fl r 4 16 == st.B do throw s!"control statement {st.ci}: no chained match"
+      unless X.cell v.idx == st.cn &&& 65535 do throw s!"chained match on {v.idx}: selector cell {X.cell v.idx}, chain's {st.cn &&& 65535}"
+      openArms X st st.si st.c 0 (arms.length - 1) key ((st.cn >>> 16) + 1) ct chn
     else
-      let (x, _) ← exitAt X st 5 2
-      openArms st (st.si + 1) (st.c + sCnt x) 0 (arms.length - 1) key
-  | .call .. => let (x, r) ← exitAt X st 3 3; next x (st.c + sCnt x) [fl r 40 16]
-  | .dispatch .. => let (x, r) ← exitAt X st 4 4; next x (st.c + sCnt x) [fl r 40 16, fl r 76 20]
-  | .callIf .. =>
+      let (x, r) ← exitAt X st 5 2
+      unless fl r 96 16 == X.cell v.idx && inFr X [fl r 96 16, fl r 76 20] &&
+          X.pd.arms.any (fun a => a.1 == v.idx && a.2.1 == fl r 76 20 && a.2.2 == fl r 112 20) do
+        throw s!"match on {v.idx} at {fl x 20 20}: its table read"
+      openArms X st (st.si + 1) (st.c + sCnt x) 0 (arms.length - 1) key (fl r 112 20 + 1) ct chn
+  | .call f args rets =>
+    let (x, r) ← exitAt X st 3 3
+    callee X f args.length (fl r 76 20)
+    site X args rets (fl r 40 16) (X.entry + fl r 56 20) 0
+    unless inFr X (fl r 40 16 :: cellsV (args ++ rets)) && f != X.name do throw s!"call at {fl x 20 20}: cells"
+    next x (st.c + sCnt x) r [fl r 40 16] (nameV X rets st.nm)
+  | .dispatch v fs args rets =>
+    let (x, r) ← exitAt X st 4 4
+    unless fl r 96 16 == X.cell v.idx && selOk X st.nm v do throw s!"dispatch at {fl x 20 20}: selector"
+    for (g, k) in fs.zipIdx do
+      match X.jt.get? (fl r 112 20 + k) with
+      | some pc => callee X g args.length pc
+      | none => throw s!"dispatch at {fl x 20 20}: no slot {fl r 112 20 + k}"
+    site X args rets (fl r 40 16) (X.entry + fl r 56 20) (fl r 76 20)
+    unless inFr X (fl r 76 20 :: fl r 40 16 :: fl r 96 16 :: cellsV (args ++ rets)) && fs.all (· != X.name) do
+      throw s!"dispatch at {fl x 20 20}: cells"
+    next x (st.c + sCnt x) r [fl r 40 16, fl r 76 20] (nameV X rets st.nm)
+  | .callIf cv f args =>
     if fl (X.ctl st.ci) 0 4 == 6 then
-      let (x, _) ← exitAt X st 8 6
+      let (x, r) ← exitAt X st 8 6
       let c := st.c + sCnt x
       unless cLe c X.pmax do throw "tail call past pmax"
+      unless fl r 96 16 == X.cell cv.idx && f == X.name && args.length == X.nargs && !X.main &&
+          (X.pd.sites.find? (fun s => s.1 == args.map (·.idx) && s.2.1.isEmpty)).isNone do
+        throw s!"tail call at {fl x 20 20}"
       return { st with si := st.si + 1, c, ci := st.ci + 1 }
     else
       let (x, r) ← exitAt X st 3 5
@@ -5127,13 +5222,19 @@ def step (X : Ctx) (st : S) (s : Core.Stmt) : M S := do
       let w := X.seg (st.si + 2)
       let rr := fl r 56 20
       let yJ := if fl y 40 4 == 1 then fl y 44 20 + 1 else if fl y 40 4 == 0 then fl y 20 20 + 1 else 0
-      unless fl y 0 20 == fl x 20 20 + 1 && yJ == rr + 1 && fl w 0 20 == rr && !bit st.uq (fl r 40 16) do
+      unless fl y 0 20 == fl x 20 20 + 1 && yJ == rr + 1 && fl w 0 20 == rr && !bit st.uq (fl r 40 16) && fl x 44 20 == rr do
         throw s!"callIf at {fl x 20 20}"
+      unless fl r 96 16 == X.cell cv.idx && inFr X [fl r 96 16] && f != X.name &&
+          inFr X (fl r 40 16 :: cellsV args) do throw s!"callIf at {fl x 20 20}: cells"
+      callee X f args.length (fl r 76 20)
+      site X args [] (fl r 40 16) (X.entry + rr) 0
       return { st with si := st.si + 2, c := st.c + sCnt x + sCnt y, ci := st.ci + 1, uq := st.uq ||| (1 <<< fl r 40 16) }
-  | .ret _ =>
+  | .ret vs =>
     let (x, _) ← exitAt X st (if X.main then 7 else 6) 8
     let c := st.c + sCnt x
     unless cLe c X.pmax do throw "return past pmax"
+    unless cellsV vs == (List.range vs.length).map (2 + X.nargs + ·) && inFr X (cellsV vs) do
+      throw s!"return cells {cellsV vs}"
     return { st with c, ci := st.ci + 1, dead := true }
 
 mutual
@@ -5153,7 +5254,8 @@ end
 /-- The walk over a body: the state at each top-level statement with the arms before it closed
 (index, position, state), and the end, checked as `skelOk` does. -/
 def run (X : Ctx) (body : List Core.Stmt) (ends : List ℕ) (nseg : ℕ) : M (Array (ℕ × ℕ × S)) := do
-  let mut st : S := ⟨0, 0, 0, false, false, [], 0, 1, ends, 0⟩
+  chainRow X 0 [] 0
+  let mut st : S := ⟨0, 0, 0, false, false, [], 0, 1, ends, 0, 0, 0⟩
   let mut q := 0
   let mut out := #[]
   for (s, i) in body.zipIdx do
@@ -5182,12 +5284,14 @@ structure Out where
   cuts : List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)
   tables : String
   cd : String
+  /-- Its value table (`Cplc.vlane`), as definitions and `cplcVc`. -/
+  vc : String
 
 /-- Function `j`'s certificate, from its frame size `fsz`, its values' cells `locs`, its fixed
 cells `statL`, its segments and its layout's walk `ws`. -/
 def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap ℕ (List ℕ)) (j : ℕ) (cf : Core.Fn)
     (fsz : ℕ) (locs : List ℕ) (statL : List (ℕ × Cpl.PC)) (segs : Array GSeg) (lay : LayoutGen.Lay) (ws : LayoutGen.WS)
-    (acs : List (ℕ × List (List ℕ))) :
+    (acs : List (ℕ × List (List ℕ))) (pd : PlumbD) (jt : Std.HashMap ℕ ℕ) (calleeOf : Std.HashMap ℕ (String × ℕ)) :
     Except String Out := do
   let f := fns[j]!
   let main := j == 1
@@ -5259,6 +5363,16 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
         unless [od, of].all (fun x => (cellKW c b x).isSome) do fails := fails.push s!"branch@{o} b{b} {od} {of}"
         lanes := lanes.set! o (b ||| (42 <<< 16) ||| (cw b od <<< 22) ||| (cw b of <<< 43))
       | _ => pure ()
+  -- each chained `match`'s arms: the next table read (`Plumb.chains`), as the skeleton checks it
+  for g in ctls do
+    if [2, 7].contains g.kind then
+      if let some (_, _, ts, y, b) := pd.chains.find? (fun ch => some ch.2.1 == g.sel.map (·.idx)) then
+        let armBs := ((List.range blocks.size).filter fun x => g.arm0 ≤ x && blocks[x]!.par == g.blk &&
+          blocks[x]!.kind == Local.kindArm && x != g.blk).take ts.length
+        for (bk, t) in armBs.zip ts do
+          let row := t ||| (cell (Core.V.n y) <<< 16) ||| (b <<< 32)
+          if (chainRow.get? bk).any (· != row) then throw s!"{f.name}: chain arm {bk} reads two ways"
+          chainRow := chainRow.insert bk row
   -- the records: atoms by position (`Local.AtomRec`), their constants and `KECCAK` cells by `aux`
   let mut atomRow : Std.HashMap ℕ ℕ := {}
   let mut cstIx : Std.HashMap ℕ ℕ := {}
@@ -5393,8 +5507,23 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
     (a, min rangeMax (n - a), jn, st)
   let ends := armEndsL 0 cf.body #[]
   -- the skeleton's walk, compiled: it fails here first; its states cut a large body
+  -- the value table: each value's cell and selector index `+ 1` (`Cplc.vlane`), the selectors numbered in order
+  let sels : List ℕ := ((ctls.toList.filterMap fun g => if [2, 4, 7].contains g.kind then g.sel.map (·.idx) else none) ++
+    pd.chains.map (·.2.2.2.1)).eraseDups.mergeSort
+  let sidOf : Std.HashMap ℕ ℕ := sels.zipIdx.foldl (fun m (v, k) => m.insert v (k + 1)) {}
+  let vlanes := (List.range locA.size).map fun u => (locA[u]! &&& 65535) ||| (sidOf.getD u 0 <<< 16)
+  if locA.any (· ≥ 65536) then throw s!"{f.name}: a cell past 2^16"
+  let nBlk := (vlanes.length + 127) / 128
+  let blkT (b : ℕ) : String := s!"nat_hex% \"{LayoutGen.hexOf (LayoutGen.packV ((vlanes.drop (128 * b)).take 128) 32)}\""
+  let nGrp := (nBlk + 31) / 32
+  let vcDefs := String.join ((List.range nGrp).map fun g =>
+    s!"/-- `{f.name}`: its value table's group {g}. -/\nnoncomputable def cplcVc_{g} : List ℕ :=\n  data% [" ++
+      ", ".intercalate (((List.range nBlk).drop (32 * g)).take 32 |>.map blkT) ++ "]\n\n")
+  let vcT := vcDefs ++ s!"/-- `{f.name}`: its value table (`B2C.Cplc.vlane`). -/\nnoncomputable def cplcVc : List (List ℕ) :=\n  " ++
+    s!"[{", ".intercalate ((List.range nGrp).map fun g => s!"cplcVc_{g}")}]\n\n"
   let X : Sim.Ctx := ⟨fun i => segRows.getD i 0, fun i => ctlRow.getD i 0, fun b => (ws.blocks[b]?.map (·.hi)).getD 0,
-    Sim.cOf (List.replicate 6 (2 ^ 23)), acs, main⟩
+    Sim.cOf (List.replicate 6 (2 ^ 23)), acs, main, (locA.getD · 0), (sidOf.getD · 0), cf.name, cf.params.length, fsz,
+    f.entryPc, pd, jt, calleeOf.get?, (chainRow.getD · 0)⟩
   let bounds ← match Sim.run X cf.body ends.toList segRows.size with
     | .ok b => pure b
     | .error e => throw s!"{f.name}: its skeleton fails at {e}"
@@ -5415,11 +5544,11 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
       let b := if k + 1 < starts.size then starts[k + 1]! else cf.body.length
       let outT := if k + 1 < starts.size then
           let (_, _, s1) := bounds[b]!
-          s!"(B2C.Cplc.partEnd {s1.si} {s1.c} {s1.ci} {s1.ch} {s1.nb} {s1.es.length} {s1.uq})"
+          s!"(B2C.Cplc.partEnd {s1.si} {s1.c} {s1.ci} {s1.ch} {s1.nb} {s1.es.length} {s1.uq} {s1.nm} {s1.cn})"
         else "(B2C.Cplc.lastEnd cplc.T.nseg)"
       skParts := skParts ++ [s!"{npos} ((core.body.drop {a}).take {b - a}) {p} {s0.si} {s0.c} {s0.ci} {s0.ch} {s0.nb} " ++
-        s!"(cplcEnds.drop {nE - s0.es.length}) {s0.uq} {outT}"]
-  return ⟨lanes, fails, String.join defs.toList, s!"[{", ".intercalate (ends.toList.map toString)}]", skParts, cuts, tablesT, cdT⟩
+        s!"(cplcEnds.drop {nE - s0.es.length}) {s0.uq} {s0.nm} {s0.cn} {outT}"]
+  return ⟨lanes, fails, String.join defs.toList, s!"[{", ".intercalate (ends.toList.map toString)}]", skParts, cuts, tablesT, cdT, vcT⟩
 
 end CplcGen
 
@@ -5436,6 +5565,9 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   let mut frames : Array ℕ := #[0]
   let selfByEntry : Std.HashMap ℕ (List ℕ) := (fns.toList.drop 1).foldl (fun m f =>
     m.insert f.entryPc ((factsOf T f false).env.map (·.1))) {}
+  let jtab := jumpTable fns[0]!
+  let calleeOf : Std.HashMap ℕ (String × ℕ) :=
+    P.zipIdx.foldl (fun m (cf, i) => m.insert fns[i + 1]!.entryPc (cf.name, cf.params.length)) {}
   let expTable : Std.HashMap ℕ ℕ := logTable.fold (fun m k e => m.insert e k) {}
   let mut shares : Array (ℕ × ShareX.Out) := #[]
   let mut cplFns : Array CplK.FnParts := #[]
@@ -5457,7 +5589,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
     let attempt (coarse : Bool) := do
       let (c, sizes, fsz, locs, segs, (starts, los, _, insW), offs, entW) ←
         certOf coarse T fns index semMap (i + 1) cf
-      let (pt, statL, _, _, marks, stopAt, acs, ent) ← if kOnly then pure default else
+      let (pt, statL, _, _, marks, stopAt, acs, ent, pd) ← if kOnly then pure default else
         plumbOfFn T fns selfByEntry expTable (i + 1) cf locs segs fsz
       let sh ← if kOnly then pure none else some <$> ShareX.tabs cf.name cf locs.toArray statL
       let nw := starts.size
@@ -5469,12 +5601,12 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
         | gs => some (w, gs, match splitOf maxGroup cf a b los[w]! ((insW[w]!).map (·.1)) cplVals with
           | [] => gs
           | cs => cs)
-      pure (c, sizes, fsz, locs, segs, starts, offs, pt, marks, stopAt, acs, sh, sp, entW, ent, statL)
+      pure (c, sizes, fsz, locs, segs, starts, offs, pt, marks, stopAt, acs, sh, sp, entW, ent, statL, pd)
     let r ← if i + 1 == 1 || cf.name == vsName then attempt true
       else match attempt false with
         | .ok r => pure r
         | .error _ => attempt true
-    let (_, sizes, _, _, segs, starts, offs, _, marks, stopAt, _, _, _, entW, ent, _) := r
+    let (_, sizes, _, _, segs, starts, offs, _, marks, stopAt, _, _, _, entW, ent, _, _) := r
     let parts ← if kOnly then pure none else some <$>
       (CplK.partsOf (i + 1) fns[i + 1]! (factsOf T fns[i + 1]! (i == 0)) cf segs starts offs sizes marks stopAt ent
         entW)
@@ -5487,15 +5619,15 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       let i := w + k * certWorkers
       job Pa[i]! i).toArray
   for (cf, i) in P.zipIdx do
-    let ((c, sizes, fsz, locs, segs, starts, _, pt, _, _, acs, sh, sp, _, ent, statL), parts) ←
+    let ((c, sizes, fsz, locs, segs, starts, _, pt, _, _, acs, sh, sp, _, ent, statL, pd), parts) ←
       tasks[i % certWorkers]!.get[i / certWorkers]!
     certs := certs.push c
     let (lay, ws) ← LayoutGen.layoutWith fns[i + 1]! cf segs
     layouts := layouts.push (LayoutGen.layoutText lay)
     unless kOnly do
-      let o ← CplcGen.gen T fns selfByEntry (i + 1) cf fsz locs statL segs lay ws acs.toList
+      let o ← CplcGen.gen T fns selfByEntry (i + 1) cf fsz locs statL segs lay ws acs.toList pd jtab calleeOf
       unless o.fails.isEmpty do throw s!"{cf.name}: {o.fails.size} offsets unjustified: {o.fails.toList.take 4}"
-      cplcs := cplcs.push (o.defs, o.tables, o.cd)
+      cplcs := cplcs.push (o.defs ++ o.vc, o.tables, o.cd)
       cplcEndsOf := cplcEndsOf.push o.ends
       cplcSkParts := cplcSkParts.push o.skParts
       cplcCuts := cplcCuts.push o.cuts
@@ -5623,7 +5755,10 @@ noncomputable def certs : List Check.Cert :=
   let small (j : ℕ) : Bool := (cplcCuts.getD (j - 1) []).isEmpty
   let skSmall (j : ℕ) : Bool := (cplcSkParts.getD (j - 1) []).isEmpty
   let sxOf (j : ℕ) : String := "⟨cplc, B2C.Cplc.cOfL plumb.pmax, " ++
-    (if armed j then "Data.cplArms.getD " ++ toString j ++ " []" else "[]") ++ s!", {j == 1}⟩"
+    (if armed j then "Data.cplArms.getD " ++ toString j ++ " []" else "[]") ++ s!", {j == 1},\n      " ++
+    s!"(Check.Glob.restrict (Check.Glob.ofSigs {viewList infos j} Data.jtTrie globSem) cert.callees),\n      " ++
+    s!"cert.callees, {coreRef (keys.getD j "")}.name, {coreRef (keys.getD j "")}.params.length, cert.nret, fs, code.entryPc, plumb, cplcVc,\n      " ++
+    s!"B2C.nextCells cert.locs fs (B2C.tailArgs {coreRef (keys.getD j "")})⟩"
   let okNs (j : ℕ) (body : String) : String :=
     s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++ body ++ s!"end\nend {fnNs (keys.getD j "")}\n\n"
   let cplcFiles := ((List.range packCount).filterMap fun k =>
@@ -5636,7 +5771,10 @@ noncomputable def certs : List Check.Cert :=
       "public import LeanVM.Guest.Data.Pows\n\n" ++ asyncOff
     let skHeader (m what : String) (js' : List ℕ) : String := packHeader dir m what ++
       s!"public import {packMod dir "Cplc"}\npublic import LeanVM.Guest.B2C.Cplc.Skel\npublic import LeanVM.Guest.Data.CplArms\n" ++
+      "public import LeanVM.Guest.Data.Pows\n" ++
       String.join ((js'.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
+      String.join ((js'.flatMap fun j => infos[j]!.callees.map fun c => packMod (hashDir infos[c]!.key) "Sig").eraseDups.map
+        fun m => s!"public import {m}\n") ++
       String.join ((js'.map fun j => coreAt (keys.getD j "")).eraseDups.map fun m => s!"public import {m}\n") ++ "\n" ++ asyncOff
     some <| [(packPath dir "Cplc", packHeader dir "Cplc" s!"The completeness certificates of compiled functions {lnames js} (`B2C.Cplc.CD`)." ++
         s!"public import {packMod dir "Layout"}\npublic import LeanVM.Guest.B2C.Cplc.Check\nmeta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.Guest.DataLit\n\n" ++
@@ -5656,7 +5794,8 @@ noncomputable def certs : List Check.Cert :=
         String.join (js.map fun j => okNs j
           ((if skSmall j then s!"/-- `{fns[j]!.name}`: its skeleton passes. -/\ntheorem skel_ok :\n    B2C.Cplc.skelOk {sxOf j} core.body cplcEnds = true := " ++
             "by decide +kernel\n\n" else "") ++
-            s!"/-- `{fns[j]!.name}`: its body returns only at its end. -/\ntheorem last_ok : B2C.Cplc.lastOkS core.body = true := by decide +kernel\n\n")))] ++
+            s!"/-- `{fns[j]!.name}`: its body returns only at its end. -/\ntheorem last_ok : B2C.Cplc.lastOkS core.body = true := by decide +kernel\n\n" ++
+            s!"/-- `{fns[j]!.name}`: its value table holds its cells. -/\ntheorem vc_ok : B2C.Cplc.vcOk cplcVc cert.locs = true := by decide +kernel\n\n")))] ++
       (((js.filter (!skSmall ·)).flatMap fun j => (cplcSkParts[j - 1]!).zipIdx.map fun (t, k) => (j, k, t)).zipIdx.map
         fun ((j, k, t), i) =>
           (packPath dir s!"CplcSk{i + 1}", skHeader s!"CplcSk{i + 1}" s!"The kernel's completeness skeleton of `{fns[j]!.name}`, piece {k}." [j] ++
