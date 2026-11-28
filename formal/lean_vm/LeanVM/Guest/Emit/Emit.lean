@@ -155,8 +155,10 @@ def bad1 (st : St) : St := { st with bad := Nat.succ st.bad }
 /-- Cell `c` written on this path. -/
 def wrt (c : ℕ) (st : St) : St := { st with may := setb st.may c, must := setb st.must c }
 
-/-- Cell `c` written here for the first time on every path. -/
-def freshW (c : ℕ) (st : St) : St := bif bit st.may c then bad1 st else wrt c st
+/-- Cell `c` written here for the first time on every path; no cell (`0`, a hinted value the code
+never reads, which the compiler places nowhere) is no write. -/
+def freshW (c : ℕ) (st : St) : St :=
+  bif has c then (bif bit st.may c then bad1 st else wrt c st) else st
 
 /-- Cells `cs` written fresh. -/
 def freshL : List ℕ → St → St := List.rec (fun st ↦ st) (fun c _ r st ↦ r (freshW c st))
@@ -176,13 +178,19 @@ def wArith (a b c : ℕ) (st : St) : St :=
   | true, true, false => freshW c st
   | _, _, _ => bad1 st
 
-/-- A `SET o k`: fresh, or an identical `SET` dominating. -/
+/-- A `SET o k`: fresh, a check of the constant in a cell written on every path, or an identical
+`SET` dominating. -/
 noncomputable def wSet (o : ℕ) (k : Imm) (st : St) : St :=
-  bif bit st.may o then (bif availSet st.sc o k then st else bad1 st) else wrt o st
+  bif bit st.must o then st
+  else bif bit st.may o then (bif availSet st.sc o k then st else bad1 st) else wrt o st
 
 /-- A `DEREF`'s frame side `o3`: a store when written on every path, a load when on none. -/
 def wDeref (o3 : ℕ) (st : St) : St :=
   bif bit st.must o3 then st else bif bit st.may o3 then bad1 st else wrt o3 st
+
+/-- `KECCAK`'s outputs `cs`, each a store when written on every path: the output is a function of
+the inputs, so a written output cell is a check. -/
+def wDerefL : List ℕ → St → St := List.rec (fun st ↦ st) (fun c _ r st ↦ r (wDeref c st))
 
 /-- What an instruction does to the freshness bookkeeping. -/
 noncomputable def eff : EInstr → St → St
@@ -192,10 +200,10 @@ noncomputable def eff : EInstr → St → St
   | .deref o1 _ o3 .cell, st => wDeref o3 (rdC o1 st)
   | .deref o1 _ _ .fp, st => rdC o1 st
   | .deref o1 _ _ .pc, st => rdC o1 st
-  | .slot x _ d, st => wDeref d (rdC x st)
+  | .slot x _ d, st => freshW d (rdC x st)
   | .jump oc od of, st => rdC of (rdC od (rdC oc st))
   | .keccak m0 m1 m2 m3 t b8 cap out _ _ oc, st =>
-      freshL (keccakOuts out oc.cellCount) (rdL (keccakIns m0 m1 m2 m3 t b8 cap) st)
+      wDerefL (keccakOuts out oc.cellCount) (rdL (keccakIns m0 m1 m2 m3 t b8 cap) st)
   | .fail _, st => st
 
 /-- File a `DEREF` of mode `cell` under its frame side (`FnLower::deref`, `Scope::load_cells`). -/

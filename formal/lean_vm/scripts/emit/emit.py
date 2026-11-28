@@ -92,6 +92,8 @@ class Emitter:
             self.push(('fail', why), st)
 
     def fresh_w(self, c, st):
+        if c == 0:
+            return
         if bit(st.may, c):
             st.bad += 1
         else:
@@ -128,6 +130,8 @@ class Emitter:
         return i is not None and i[0] == 'mul' and i[3] == d and (i[1], i[2]) in ((a, b), (b, a))
 
     def w_set(self, o, k, st):
+        if bit(st.must, o):
+            return
         if bit(st.may, o):
             if not self.avail_set(st.sc, o, k):
                 st.bad += 1
@@ -156,14 +160,14 @@ class Emitter:
                 self.w_deref(i[3], st)
         elif k == 'slot':
             self.rd(i[1], st)
-            self.w_deref(i[3], st)
+            self.fresh_w(i[3], st)
         elif k == 'jump':
             self.rd(i[1], st), self.rd(i[2], st), self.rd(i[3], st)
         elif k == 'keccak':
             for c in keccak_ins(*i[1:8]):
                 self.rd(c, st)
             for j in range(i[11]):
-                self.fresh_w(i[8] + j, st)
+                self.w_deref(i[8] + j, st)
 
     def put(self, i, st):
         self.eff(i, st)
