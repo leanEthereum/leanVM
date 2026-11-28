@@ -51,8 +51,8 @@ def armsOf (t : ℕ) : Stmt → List Ctx
   | _ => []
 
 /-- What the walk's proofs still assume of a function's `match`es, until their checks land: the run
-goes straight on to a `match`'s anchor, a `match`'s arm leaves by its exit, and a block branching
-from a `match` ends by the `match`'s end. -/
+goes straight on to a `match`'s anchor, a `match`'s arm leaves by its exit to a join at or after
+its end, and a block branching from a `match` ends by the `match`'s end. -/
 structure MatchPend (D : LCert) (body : List Stmt) (i : ℕ) : Prop where
   straight : ∀ q v arms c (st : LCert.St), AtL (bodyCtx body) 0 body q (.match_ v arms) c → D.Good st →
     st.c = c → D.straight st.lo (D.anchorAt q) = true
@@ -60,6 +60,8 @@ structure MatchPend (D : LCert) (body : List Stmt) (i : ℕ) : Prop where
     ∀ o, o ≤ D.lay.n → D.exitAt (xXt (D.ext b)) o = true → Exit D (D.spots body) i b o
   arms : ∀ t v arms d r, AtL (bodyCtx body) 0 body t (.match_ v arms) d → (D.lay.blk r).br = t →
     (D.lay.blk r).se ≤ t + size (.match_ v arms)
+  join : ∀ t v arms d b, AtL (bodyCtx body) 0 body t (.match_ v arms) d → (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms →
+    (D.lay.blk b).ce ≤ xJn (D.ext b)
 
 /-- `ss` is the rest of a block of context `c` from its position `q`. -/
 def RestAt (body : List Stmt) (c : Ctx) (q : ℕ) (ss : List Stmt) : Prop :=
@@ -1061,6 +1063,26 @@ theorem iteObl_of {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
       have := hI.zcs; unfold LCert.anchorAt at this; omega
   · rcases hmem with h | h <;> rw [h] at h1 <;> simp only at h1 <;> omega
   · rcases hmem with h | h <;> rw [h] at h2 <;> simp only [size] at h2 hend <;> omega
+
+/-- **An arm lands at or after its end**: its join, the `ite`'s nonzero arm's end (a `match`'s by
+`MatchPend.join`). -/
+theorem arm_join {i b q : ℕ} {s : Stmt} (MP : MatchPend D cf.body i) (hb : b < D.lay.nb) (hb0 : b ≠ 0)
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q s (D.lay.blk b).ctx) : (D.lay.blk b).ce ≤ xJn (D.ext b) := by
+  obtain ⟨hq1, hq2⟩ := at_in hat
+  rcases atL_arm hat with h | ⟨t, s', d', h1, h2⟩
+  · exact absurd (blk_unique hP hb (Layout.nb_pos hP.lay) rfl (hP.root.2.trans h.symm) hq1 hq2) hb0
+  · cases s' with
+    | ite v z n =>
+      obtain ⟨st, lo, -, -, -, -, hs, -⟩ := hP.walks _ _ _ h1
+      have hI := ite_chk hs.2.1
+      obtain ⟨hz, hn⟩ := ite_ctx hP h1 hI
+      have hN := blk_le_n hP hI.nb
+      simp only [armsOf, List.mem_cons, List.not_mem_nil, or_false] at h2
+      rcases h2 with h2 | h2
+      · rw [blk_unique hP hb hI.zb h2 hz (h2 ▸ hq1) (h2 ▸ hq2), hI.zjn, ← hI.ncs]; exact hN.1
+      · rw [blk_unique hP hb hI.nb h2 hn (h2 ▸ hq1) (h2 ▸ hq2), hI.njn]
+    | match_ v arms => exact MP.join t v arms d' b h1 h2
+    | _ => simp [armsOf] at h2
 
 end After
 

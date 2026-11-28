@@ -9,17 +9,21 @@ module
 
 public import LeanVM.Guest.Local.MatchSound
 public import LeanVM.Guest.Local.Pass
+public import LeanVM.Guest.Local.Ahead
 
 /-!
 # A function's run
 
-Each statement's transfer (`stmtOk_of`) comes from its position's check (`LCert.Chk`) and `Obl`,
-what the check does not test yet: an atom's witnesses before its block's limit, an `ite`'s
-`IteObl`, a `ret`'s limit and post bounds, a `match`'s `MatchObl`, a call's `CallObl`, a
-dispatch's `DispatchObl` and a conditional call's `CallIfObl`. `localOk_run` assembles them through
-`localOk_run_of` into `Check.checkWins_run`'s conclusion, from what the function's local check
-gives (`LocalPass`), `Check.checkWins_run`'s hypotheses, and the remaining assumptions gathered in
-`LocalFacts`.
+Each statement's transfer (`stmtOk_of`) comes from its position's check (`LCert.Chk`) and `Obl`:
+an atom's witnesses before its block's limit, an `ite`'s `IteObl`, a `ret`'s limit and post bounds,
+a `match`'s `MatchObl`, a call's `CallObl`, a dispatch's `DispatchObl` and a conditional call's
+`CallIfObl`. The walk gives the atoms', the `ite`s' and the `ret`s' (`obl_of`, with the offsets of
+`LCert.spots`), but what `Pend` still assumes: an `ite` arm holding a `ret` leaving nothing of its
+block after the anchor, a `ret`'s post bounds, and the other control statements' obligations.
+`localOk_run` assembles the transfers through `localOk_run_of` into `Check.checkWins_run`'s
+conclusion, from what the function's local check gives (`LocalPass`), `Check.checkWins_run`'s
+hypotheses, and `LocalFacts` (`Pend` per statement, `MatchPend`), the run ahead at the body's start
+and at each cut from the walk (`start_ahead`, `hand_ahead`).
 -/
 
 namespace LeanVM.Guest.Local
@@ -78,23 +82,104 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
 def CutKn {κ : ℕ} (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i : ℕ) : Prop :=
   MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧ SemHolds G L fp (C.cutAt i).sems
 
-/-- **What the local soundness proof still assumes** of a function beside `LocalPass` (each to
-come from its check): the run ahead at the body's start and at each cut, and each statement's
-`Obl` once its cut's facts hold. -/
-structure LocalFacts (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob)
+/-- **What a statement's transfer still assumes** beyond its check and the walk: an `ite` arm
+holding a `ret` leaving nothing of the block after the anchor (until `mayRet`), a `ret`'s post
+bounds, and a `match`'s, a call's, a dispatch's and a conditional call's obligations (until their
+checks). -/
+def Pend (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
+    (fp : K) (entry : ℕ) (C : Cert) (main : Bool) (i : ℕ) (c : Ctx) (_ q : ℕ)
+    (rest : List Stmt) : Stmt → Prop
+  | .atom _ => True
+  | .ite _ z n => RetIn P ⟨q + 1 + sizeL z, q, q + 1⟩ ∨ RetIn P ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ →
+      Clear D P i (sBlk (D.recAt q)) (sAnchor (D.recAt q))
+  | .ret _ => PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post
+  | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
+  | .call f args rets => CallObl D code P G L fp entry i q f args rets rest
+  | .dispatch v fs args rets => DispatchObl D code P G L fp entry i q v fs args rets rest
+  | .callIf _ f args => CallIfObl D code P G L fp entry C main i q f args rest
+
+/-- **What the local soundness proof still assumes** of a function beside `LocalPass`: each
+statement's `Pend` once its cut's facts hold, and `MatchPend`. -/
+structure LocalFacts (D : LCert) (code : List OffsetInstruction) (body : List Stmt) {κ : ℕ} (G : Glob)
     (L : MemoryImage κ) (fp : K) (entry : ℕ) (C : Cert) (main : Bool) : Prop where
-  cuts : P.m = C.cuts.length
-  start : Ahead D P 0 0 0 (segOf P.body (fun i ↦ (C.cutAt i).start) P.m 0) 0
-  hand : ∀ i < P.m, Ahead D P (i + 1) 0 (sizeL (P.body.take (C.cutAt (i + 1)).start))
-    (segOf P.body (fun i ↦ (C.cutAt i).start) P.m (i + 1)) (P.cutPos (i + 1))
-  obl : ∀ i ≤ P.m, CutKn G L fp C i →
-    EachL (Obl D code P G L fp entry C main i) (bodyCtx P.body)
-      (segEnd P.body (fun i ↦ (C.cutAt i).start) P.m i) (sizeL (P.body.take (C.cutAt i).start))
-      (segOf P.body (fun i ↦ (C.cutAt i).start) P.m i)
+  pend : ∀ i ≤ C.cuts.length, CutKn G L fp C i →
+    EachL (Pend D code (D.spots body) G L fp entry C main i) (bodyCtx body)
+      (segEnd body (fun i ↦ (C.cutAt i).start) C.cuts.length i) (sizeL (body.take (C.cutAt i).start))
+      (segOf body (fun i ↦ (C.cutAt i).start) C.cuts.length i)
+  matchPend : ∀ i, MatchPend D body i
 
 section Fn
 
 variable {f : CompiledFunction} {cf : Fn}
+
+/-- **The code is shorter than `done`**: it fits in the guest program, of `2^19` words. -/
+theorem n_lt_done_of_fetch {entry : ℕ} (hD : D.LanesSpec f.code) (hf : Fetches guestProgram entry f.code) :
+    D.lay.n < done := by
+  rcases Nat.eq_zero_or_pos D.lay.n with h0 | h0
+  · rw [h0]; unfold done; norm_num
+  have hc : D.lay.n - 1 < f.code.length := by rw [← hD.1]; omega
+  have := (hf _ _ (List.getElem?_eq_getElem hc)).2
+  have h19 : guestProgram.logSize = 19 := rfl
+  rw [h19] at this
+  unfold done
+  norm_num at this ⊢
+  omega
+
+/-- **A statement's `Obl` from the walk** and what it still assumes (`Pend`), at position `q` of
+segment `i`, the statements after it in its block `rest`, ending at the block's end or the
+segment's. -/
+theorem obl_of (hP : LocalPass D f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP : MatchPend D cf.body i)
+    (hi : i ≤ C.cuts.length) {main : Bool} {c : Ctx} {e q : ℕ} {rest : List Stmt} {s : Stmt}
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q s c) (hrest : RestAt cf.body c (q + size s) rest)
+    (hend : (0 < c.a ∧ q + size s + sizeL rest = c.e) ∨
+      (c = bodyCtx cf.body ∧ q + size s + sizeL rest = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i))
+    (hlo : sizeL (cf.body.take (C.cutAt i).start) ≤ q)
+    (hhi : i < C.cuts.length → q < sizeL (cf.body.take (C.cutAt (i + 1)).start))
+    (hp : Pend D f.code (D.spots cf.body) G L fp f.entryPc C main i c e q rest s) :
+    Obl D f.code (D.spots cf.body) G L fp f.entryPc C main i c e q rest s := by
+  obtain ⟨st, lo, hg, hsc, -, hcr, hs, -⟩ := hP.walks _ _ _ hat
+  have hq := at_in hat
+  have hc0 : st.b = 0 ↔ c = bodyCtx cf.body := by
+    constructor
+    · intro h; rw [← hsc, ← hg.ctx, h, hP.root.2]; rfl
+    · intro h
+      exact blk_unique hP hg.blk (Layout.nb_pos hP.lay) (hg.ctx.trans hsc) (h ▸ hP.root.2) hq.1 hq.2
+  have hseg : st.b = 0 → q + size s + sizeL rest = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i :=
+    fun h ↦ by
+      rcases hend with ⟨ha, -⟩ | ⟨-, he⟩
+      · have := hc0.mp h; rw [this] at ha; exact absurd ha (lt_irrefl 0)
+      · exact he
+  have harm : st.b ≠ 0 → q + size s + sizeL rest = c.e := fun h ↦ by
+    rcases hend with ⟨-, he⟩ | ⟨hc, -⟩
+    · exact he
+    · exact absurd (hc0.mpr hc) h
+  have hext : ∀ b, b < D.lay.nb → xDl (D.ext b) ≤ (D.lay.blk b).ce := fun b hb ↦
+    Nat.ble_eq.mp (Layout.allBelow_iff.mp hP.ext b hb)
+  have hatb : AtL (bodyCtx cf.body) 0 cf.body q s (D.lay.blk st.b).ctx := by rw [hg.ctx, hsc]; exact hat
+  cases s with
+  | atom a =>
+    obtain ⟨hb, hok, -, -, -⟩ := hs
+    rw [hg.cs, lim_eq hP hg hcr hi hlo hhi, hb] at hok
+    refine ⟨hok, ?_⟩
+    rw [← hb]
+    by_cases h0 : st.b = 0
+    · simp [Spots.land, LCert.spots, h0]
+    · simp only [Spots.land, LCert.spots, h0, ↓reduceIte]
+      exact (hext _ hg.blk).trans (arm_join hP MP hg.blk h0 hatb)
+  | ite v z n =>
+    exact iteObl_of hP hnd MP hat hrest (fun h ↦ hseg (hs.1.trans h)) (fun h ↦ harm (by rw [hs.1]; exact h)) hp
+  | ret vs =>
+    refine ⟨?_, hp⟩
+    by_cases h0 : sBlk (D.recAt q) = 0
+    · exact .inl h0
+    · right
+      simp only [LCert.spots, h0, ↓reduceIte]
+      rw [← hs.1]
+      exact hext _ hg.blk
+  | match_ => exact hp
+  | call => exact hp
+  | dispatch => exact hp
+  | callIf => exact hp
 
 /-- The run's block of the body's context is the body's. -/
 theorem blk_root (hinj : CtxInj D) {n : ℕ} (hn : 0 < n)
@@ -107,8 +192,8 @@ theorem blk_root (hinj : CtxInj D) {n : ℕ} (hn : 0 < n)
 
 /-- **A function's run from its local check**: `Check.checkWins_run`'s conclusion, from what its
 local check gives (`LocalPass`), `Check.checkWins_run`'s hypotheses and `LocalFacts`. -/
-theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D f cf C) (hP : P.body = cf.body)
-    (LF : LocalFacts D f.code P G L fp f.entryPc C main) (hf : f ∈ Data.functions)
+theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D f cf C)
+    (LF : LocalFacts D f.code cf.body G L fp f.entryPc C main) (hf : f ∈ Data.functions)
     (hfind : Prog.find? cf.name = some cf) (hpows : C.facts.pows.Ok) (hκ : κ ≤ 32)
     (hfp : C.facts.fpOne = true → fp = 1) (hcert : cert cf.name = C)
     (hC : ∀ j, FunSpecLtReached guestProgram L k (G.sig j).entry (Pre G L j) (Post Prog G L cert A j))
@@ -122,18 +207,14 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D f cf C) (hP : P
       InMem κ fp ∧ cf.params.map (valG L fp C) = frameWords L fp 2 cf.params.length ∧
       Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C) cf.body False
         (fun rs ↦ rs = frameWords L fp (2 + cf.params.length) C.nret) := by
-  obtain ⟨body, m, cutPos, jn, al⟩ := P
-  dsimp only at hP
-  subst hP
-  have hm : m = C.cuts.length := LF.cuts
-  subst hm
-  set P : Spots := ⟨cf.body, C.cuts.length, cutPos, jn, al⟩
+  set P := D.spots cf.body
   have hhdr := hpass.header
   simp only [LCert.headerOk, Bool.and_eq_true, Nat.beq_eq, beq_iff_eq] at hhdr
   obtain ⟨⟨⟨⟨⟨hent, hna⟩, hnr⟩, hm⟩, hpar⟩, hends⟩ := hhdr
   have hroot := hpass.root
   have B : Base D f.code L fp f.entryPc C.facts :=
     ⟨hpass.lay, hpass.lanes, guest_fetches hf, hent, hpows, henv, hfp, hpass.nodes, congrArg Ctx.a hroot.2⟩
+  have hnd := n_lt_done_of_fetch hpass.lanes B.fetch
   have h3 : D.nargs = cf.params.length ∧ D.nret = C.nret ∧ D.main = main := ⟨hna, hnr, hm.trans hmain.symm⟩
   have hn : 0 < sizeL cf.body := by
     cases h : cf.body with
@@ -141,30 +222,46 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D f cf C) (hP : P
     | cons s ss => simp only [sizeL]; have := size_pos s; omega
   have root0 : ∀ {b}, b < D.lay.nb → (D.lay.blk b).ctx = bodyCtx P.body → b = 0 :=
     fun hb hc ↦ blk_root hpass.inj hn hroot hb hc
+  have hmatch := fun i q v arms (st : LCert.St) h1 h2 h3 ↦ (LF.matchPend i).straight q v arms (bodyCtx cf.body) st h1 h2 h3
   refine localOk_run_of (G := G) (R := fun i ↦ RunR D f.code P L fp f.entryPc k i)
     (Fin := fun i ↦ FinR D f.code P L fp f.entryPc i) hfind hκ hfp hcert hsem hknown hmain
-    (fun j hj ↦ ?_) (fun i hi ↦ ((cutsOk_spec hpass.cuts).2.1 i hi).le) (fun i hi hkn ↦ ?_) (fun i hi hkn hR ↦ ?_) (fun hR ↦ ?_) ?_
+    (fun j hj ↦ ?_) (fun i hi ↦ ((cutsOk_spec hpass.cuts).2.1 i hi).le) (fun i hi hkn ↦ ?_) (fun i hi hkn hR ↦ ?_)
+    (fun hR ↦ ?_) ?_
   · have := LCert.runFrom_spec hpar j hj
     rw [← hpass.cells, this]
-  · have hE := eachL_and (LF.obl i hi hkn)
+  · have hE := eachL_and (LF.pend i hi hkn)
       (eachL_of_at (Nat.zero_le _) (F := fun c' q rest s ↦ AtL (bodyCtx cf.body) 0 cf.body q s c' ∧
           (∀ s' rest', rest = s' :: rest' → AtL (bodyCtx cf.body) 0 cf.body (q + size s) s' c') ∧
-          D.Chk C.facts q c' s)
-        fun q s c' rest h hn _ ↦
+          D.Chk C.facts q c' s ∧
+          (Pend D f.code P G L fp f.entryPc C main i c' 0 q rest s → Obl D f.code P G L fp f.entryPc C main i c' 0 q rest s))
+        fun q s c' rest h hn h3 ↦
           have seg := fun {q s} ↦ atL_seg (body := cf.body) (st := fun i ↦ (C.cutAt i).start) (m := C.cuts.length)
             (i := i) (q := q) (s := s) (c' := c')
-          ⟨seg h, fun s' rest' hr ↦ by subst hr; have := seg (hn 0 (by simp)); rwa [List.take_zero, sizeL, Nat.add_zero, List.getElem_cons_zero] at this, hpass.chks q s c' (seg h)⟩)
+          have hr := atL_range h
+          have he := seg_end hpass (i := i)
+          ⟨seg h, fun s' rest' hr ↦ by
+            subst hr
+            have := seg (hn 0 (by simp))
+            rwa [List.take_zero, sizeL, Nat.add_zero, List.getElem_cons_zero] at this,
+          hpass.chks q s c' (seg h),
+          obl_of hpass hnd (LF.matchPend i) hi (seg h) (fun k hk ↦ seg (hn k hk))
+            (h3.imp id fun ⟨e1, e2⟩ ↦ ⟨e1, e2.trans he⟩) hr.1
+            (fun him ↦ by simp only [segEnd, him, ↓reduceIte] at he; omega)⟩)
     exact allOkL_of_each
-      (eachL_imp (fun _ _ _ _ _ h ↦ stmtOk_of B hpass.inj hpass.cells hjt h3 hC h.1 h.2.1 h.2.2.1 h.2.2.2) hE)
+      (eachL_imp (fun _ _ _ _ _ h ↦ stmtOk_of B hpass.inj hpass.cells hjt h3 hC (h.2.2.2.2 h.1) h.2.1 h.2.2.1
+        h.2.2.2.1) hE)
   · obtain ⟨b, o, k', hb, hcb, hS, hkb, hk, ho, -⟩ := hR
     obtain rfl := root0 hb hcb
     have : o = P.cutPos (i + 1) := by rw [ho]; simp [Spots.land]
     subst this
-    exact ahead_go B hb hcb hS hkb hk (LF.hand i hi)
+    exact ahead_go B hb hcb hS hkb hk (hand_ahead hpass (hmatch (i + 1)) hi)
   · obtain ⟨b, o, k', hb, hcb, -, -, -, -, hlt⟩ := hR
     obtain rfl := root0 hb hcb
-    exact lt_irrefl _ (hlt rfl)
-  · refine ahead_go B (Layout.nb_pos B.lay) hroot.2 (Seen.root B.lay) le_rfl ?_ LF.start
+    have hm := (cutsOk_spec hpass.cuts).1
+    have h := hlt rfl
+    simp only [P, LCert.spots] at h
+    omega
+  · refine ahead_go B (Layout.nb_pos B.lay) hroot.2 (Seen.root B.lay) le_rfl ?_ (start_ahead hpass (hmatch 0))
     simpa using hsafe
 
 end Fn
