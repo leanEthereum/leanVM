@@ -1,0 +1,45 @@
+/-
+  Rv64mc.Table.FieldP8P3
+
+  The `E::sum` closures' functional total contracts and windowed partial contracts at the image
+  (`liftProg Gen.fns`): each function's functional total theorem at its index with the generated link, the stack
+  `Gen.Needs` gives and its callees' total theorems, and the windowed partial contract from it by `ofT`. Left as
+  hypotheses: the environment's facts the callees take.
+
+  ## Main results
+
+  * `eSumU16F`, `eSumU16W`
+-/
+
+import Rv64mc.Table.RuntimeT
+import Rv64mc.Proof.Field.ESumU16W
+import Rv64mc.Gen.Link.Verifier.Field.E
+
+namespace Rv64mc.Table.FieldP8P3
+
+open MachineChecked.RiscV.Lift Rv64mc.Gen Rv64mc.Proof.Field
+
+variable (env : Env)
+
+/-- `Bytecode::evaluate`'s inner sum (function 26) computes its sum. -/
+theorem eSumU16F :
+    ESumU16W.SumFnT env (liftProg fns) Idx.Verifier.Field.E.SumMapIterU16EvaluateCloH33077ef9
+      Needs.Verifier.Field.E.SumMapIterU16EvaluateCloH33077ef9 :=
+  ESumU16W.total env _ _ _ Verifier.Field.E.SumMapIterU16EvaluateCloH33077ef9.tmpl_eq
+    Verifier.Field.E.SumMapIterU16EvaluateCloH33077ef9.wf (HoldsT.mono_need (RuntimeT.panicBoundsCheck env) (by decide))
+
+/-- **Its windowed partial contract.** -/
+theorem eSumU16W :
+    ESumU16W.specW env (liftProg fns) Idx.Verifier.Field.E.SumMapIterU16EvaluateCloH33077ef9
+      Needs.Verifier.Field.E.SumMapIterU16EvaluateCloH33077ef9 :=
+  ESumU16W.ofT (eSumU16F env)
+
+end Rv64mc.Table.FieldP8P3
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumU16F' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumU16F
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumU16W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumU16W
