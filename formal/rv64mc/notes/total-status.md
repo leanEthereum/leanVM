@@ -439,3 +439,18 @@ Second contracts toward `MainSpecB` (`Core/HoldsB.lean`, the recipe in `notes/to
 | 6 | 173 | `<alloc::vec::Vec<usize>>::reserve @verifier` | 10 | C | yes | Proof/Runtime/ReserveB | BoolB1a.reserveUsizeB, reserveUsizeW | hnext |
 | 6 | 178 | `<alloc::vec::Vec<verifier::layout::BusBlock>>::reserve @verifier` | 10 | C | yes | Proof/Runtime/ReserveB | BoolB1a.reserveBusBlockB, reserveBusBlockW | hnext |
 | 7 | 116 | `verifier::whir::novel_basis` | 108 | C | yes | Proof/Whir/NovelBasisB (track B0; `memcpy` keeping `NEXT` by Proof/Runtime/MemcpyNextB) | BoolB1a.novelBasisB, novelBasisW | hnext; clmul table |
+| 2 | 3 | `<alloc::raw_vec::RawVecInner>::try_allocate_in @verifier_rv64` | 47 | C | yes | Proof/Runtime/TryAllocateInB (`Ok`, under `count * size + align ≤ 2^63` and `Fits`) | BoolB1a2.tryAllocateInRv64B, tryAllocateInRv64W | hnext |
+| 2 | 37 | `<alloc::raw_vec::RawVecInner>::try_allocate_in @verifier` | 56 | C | yes | Proof/Runtime/TryAllocateInB (`Ok`, the zeroed bytes included) | BoolB1a2.tryAllocateInB, tryAllocateInW | hnext |
+| 5 | 62 | `<alloc::raw_vec::RawVec<verifier::bus::ColumnClaim>>::grow_one @ver...` | 15 | A | yes | Proof/Runtime/GrowOneB (under `(3 cap + 9) size < 2^63`, `align ≤ size`, `Fits`; `CapBound`) | BoolB1a2.growOneColumnClaimB, growOneColumnClaimW | hnext |
+| 5 | 65 | `<alloc::raw_vec::RawVec<(verifier::StackWeight, verifier::field::E)...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneStackClaimB, growOneStackClaimW | hnext |
+| 5 | 81 | `<alloc::raw_vec::RawVec<verifier::whir::GluedClaim>>::grow_one @ver...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneGluedClaimB, growOneGluedClaimW | hnext |
+| 5 | 91 | `<alloc::raw_vec::RawVec<verifier::field::E>>::grow_one @verifier` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneEB, growOneEW | hnext |
+| 5 | 92 | `<alloc::raw_vec::RawVec<verifier::whir::FoldRound>>::grow_one @veri...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneFoldRoundB, growOneFoldRoundW | hnext |
+| 5 | 118 | `<alloc::raw_vec::RawVec<verifier::field::K>>::grow_one @verifier` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneKB, growOneKW | hnext |
+| 5 | 125 | `<alloc::raw_vec::RawVec<u64>>::grow_one @verifier` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneU64B, growOneU64W | hnext |
+| 5 | 129 | `<alloc::raw_vec::RawVec<usize>>::grow_one @verifier` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneUsizeB, growOneUsizeW | hnext |
+| 5 | 147 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<verifier::field::E>, alloc...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneVecEVecEB, growOneVecEVecEW | hnext |
+| 5 | 166 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<usize>, verifier::field::E...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneVecUsizeEB, growOneVecUsizeEW | hnext |
+| 5 | 201 | `<alloc::raw_vec::RawVec<alloc::vec::Vec<verifier::layout::Form>>>::...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneVecFormB, growOneVecFormW | hnext |
+| 5 | 221 | `<alloc::raw_vec::RawVec<(verifier::field::K, alloc::vec::Vec<u16>)>...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneKVecU16B, growOneKVecU16W | hnext |
+| 5 | 222 | `<alloc::raw_vec::RawVec<u16>>::grow_one @verifier` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneU16B, growOneU16W | hnext |
