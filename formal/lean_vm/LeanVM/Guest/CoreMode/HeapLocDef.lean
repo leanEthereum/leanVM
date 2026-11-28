@@ -1,0 +1,204 @@
+/-
+  LeanVM.Guest.CoreMode.HeapLocDef
+
+  The rows an atom of the lean heap walk defines hold after it: a load's cell, a product's, quotient's, copy's or
+  constant's monomial, a sum, a heap hint's run.
+-/
+
+module
+
+public import LeanVM.Guest.CoreMode.HeapLocRows
+
+/-!
+# Rows defined by atoms
+
+On a path that does not get stuck and whose events hold (`Sem.Ok`), the row an atom's item defines holds from the next
+position (`atom_def`, `rows_ok`'s `hdef` at an atom), from the rows live at the atom (`GoodAt`): a `load`'s cell
+written (`W`), the monomial of a `mul`'s product or quotient, of a `copy`'s or `assertEq`'s value, of a `const`
+(`E`), an `add`'s sum (`A`), a heap hint's run (`R`).
+-/
+
+namespace LeanVM.Guest.CoreMode.HLoc
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Guest.Local
+
+@[expose] public noncomputable section
+
+/-- **A path of a body that does not get stuck, its events holding.** -/
+structure Sem.Ok (S : Sem) : Prop where
+  ns : Memory.walk S.σ S.ss ≠ .stuck
+  hold : ∀ e ∈ (Memory.walk S.σ S.ss).evs, e.Holds S.rd S.σ
+
+/-- An event a run statement makes holds. -/
+theorem Sem.Ok.ev {S : Sem} (hS : S.Ok) {q : ℕ} {s : Stmt} {c : Ctx} (hat : S.At q s c) (hr : S.Runs q) {e : Ev}
+    (he : EvAt S.σ s e) : e.Holds S.rd S.σ := by
+  refine hS.hold e ?_
+  rw [← walkP_evs 0]
+  exact List.mem_map.mpr ⟨_, mem_walkP hat hr (walkP_ne_stuck hS.ns) he, rfl⟩
+
+theorem vIs_eq {v : V} {k : ℕ} (h : vIs v k = true) : v = V.n k := by
+  unfold vIs at h
+  split at h
+  · rename_i n hn; rw [vnum_eq hn, beq_t h]
+  · cases h
+
+theorem pk2V_eq {d s : V} {c : ℕ} (h : pk2V d s c = true) : d = V.n (c % 2097152) ∧ s = V.n (c / 2097152) := by
+  unfold pk2V at h
+  split at h
+  · rename_i d' s' hd hs
+    simp only [Bool.and_eq_true] at h
+    have h1 := blt_t h.1.1; have h2 := blt_t h.1.2; have h3 := beq_t h.2
+    unfold pk2 at h3
+    rw [vnum_eq hd, vnum_eq hs]
+    exact ⟨by congr 1; omega, by congr 1; omega⟩
+  · cases h
+
+theorem pk3V_eq {d a b : V} {c : ℕ} (h : pk3V d a b c = true) :
+    d = V.n (c % 2097152) ∧ a = V.n (c / 2097152 % 2097152) ∧ b = V.n (c / 4398046511104) := by
+  unfold pk3V at h
+  split at h
+  · rename_i d' a' b' hd ha hb
+    simp only [Bool.and_eq_true] at h
+    have h1 := blt_t h.1.1.1; have h2 := blt_t h.1.1.2; have h3 := blt_t h.1.2; have h4 := beq_t h.2
+    unfold pk3 at h4
+    rw [vnum_eq hd, vnum_eq ha, vnum_eq hb]
+    exact ⟨by congr 1; omega, by congr 1; omega, by congr 1; omega⟩
+  · cases h
+
+/-- What may be expected at an atom: nothing, a witness, a join's sources. -/
+def ExA : Ex → Prop
+  | .none => True
+  | .wit _ => True
+  | .src .. => True
+  | _ => False
+
+theorem exA_srcEx (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : ExA (srcEx r lv l) := by
+  unfold srcEx; split <;> trivial
+
+/-- **At an atom** nothing but a witness or a join's sources is expected. -/
+theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 : Cn} {cu0 : Cur} {cn : Cn} {cu : Cur}
+    {ex : Ex} (h : Path g q (some (.atom a)) c pp fs cn0 cu0 .none cn cu ex) : ExA ex := by
+  induction h with
+  | refl => trivial
+  | @tail cn cu ex x cn' cu' ex' _ ho ih =>
+    cases one_view ho with
+    | wit => trivial
+    | witR => exact ih.elim
+    | rdef => exact ih.elim
+    | facEnd => exact ih.elim
+    | facMid => exact ih.elim
+    | src => exact exA_srcEx ..
+    | fact => trivial
+    | base => trivial
+    | joinW => exact exA_srcEx ..
+    | joinR => exact exA_srcEx ..
+    | stmt _ _ _ hs h =>
+      cases hs
+      cases stmtItem_view h with
+      | load => cases Nat.beq (fld x 169 18446744073709551616) 1 <;> trivial
+      | loadW => cases Nat.beq (fld x 169 18446744073709551616) 1 <;> trivial
+      | log2 => trivial
+      | mul => trivial
+      | copy => trivial
+      | const => trivial
+      | add => trivial
+      | hint => trivial
+      | call hs => cases hs
+      | callIf hs => cases hs
+      | ret hs => cases hs
+      | loopRet hs => cases hs
+
+variable {g : G} {S : Sem}
+
+/-- **The row an atom's item defines holds after it**, from the rows live at the atom. -/
+theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM : prodsOk g.T = true) {i r q : ℕ}
+    {a : Atom} {c : Ctx} (hi : i ≤ 4) (hd : DefAt W i r q (.atom a) c) (hG : GoodAt g.T S q) (hr : S.Runs q) :
+    S.Hd (rowF g.T i r) (q + 1) := by
+  obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, cnE, cuE, -, hx, -, hxq, hpa, ho, e1, e2, -, h11, h13, h16⟩ :=
+    hd
+  have hIx := W.hI x hx
+  have hev : ∀ e, EvAt S.σ (.atom a) e → e.Holds S.rd S.σ := fun e he ↦ hS.ev hat hr he
+  subst hxq
+  cases one_view ho with
+  | wit => omega
+  | witR => omega
+  | facEnd => omega
+  | facMid => omega
+  | src => omega
+  | rdef => exact (path_atom hpa).elim
+  | fact hk => exact absurd hk h11
+  | base hk => exact absurd hk h13
+  | joinW hk => exact absurd hk h16
+  | joinR hk => exact absurd hk h16
+  | stmt _ _ _ hs hst =>
+    cases hs
+    cases stmtItem_view hst with
+    | load => have := bump_idx (bump_k1 cn1) hi (by rw [e1, e2]); omega
+    | log2 => have := bump_idx (bump_k1 cn1) hi (by rw [e1, e2]); omega
+    | @loadW d ptr off hs hk _ hlv hptr hoff _ hn h85 _ =>
+      cases hs
+      obtain rfl := bump_idx (bump_wk cn1) hi (by rw [e1, e2])
+      obtain rfl : fld x 85 1048576 = r := h85.trans e1
+      have hl := defW_load hG (item_k hIx hk (by omega)) hlv
+      obtain ⟨-, hc, -⟩ := hl.2 hn
+      show S.W (fld x 5 1048576 + 1) ((dec g.T (lane g.T.W (2 * fld x 85 1048576))).addr S.σ)
+      rw [hc, hl.1, ← vIs_eq hptr, hoff]
+      exact wAt_after hat hr hS.ns (e := .atom (.load d ptr off)) rfl rfl
+    | @mul d a' b hs h25 _ hk =>
+      cases hs
+      obtain rfl := bump_idx (bump_e1 cn1) hi (by rw [e1, e2])
+      obtain rfl : fld x 25 1048576 = r := h25.trans e1
+      have hm : S.σ d = S.σ a' * S.σ b := hev _ rfl
+      rcases hk with ⟨hk, hpk⟩ | ⟨hk, hpk | hpk⟩
+      · obtain ⟨rfl, rfl, rfl⟩ := pk3V_eq hpk
+        exact (defE_mul hM hG (item_k hIx hk (by omega)) hm).2.2 _
+      · obtain ⟨rfl, rfl, rfl⟩ := pk3V_eq hpk
+        exact (defE_div h0 hG (item_k hIx hk (by omega)) hm).2.2 _
+      · obtain ⟨rfl, rfl, rfl⟩ := pk3V_eq hpk
+        exact (defE_div h0 hG (item_k hIx hk (by omega)) (by rw [hm, mul_comm])).2.2 _
+    | @copy d s0 hs hk h25 _ hpk =>
+      obtain rfl := bump_idx (bump_e1 cn1) hi (by rw [e1, e2])
+      obtain rfl : fld x 25 1048576 = r := h25.trans e1
+      have heq : S.σ d = S.σ s0 := by
+        rcases hs with hs | hs <;> cases hs
+        · exact hev _ rfl
+        · exact char2_eq (hev _ rfl)
+      rcases hpk with hpk | hpk <;> obtain ⟨rfl, rfl⟩ := pk2V_eq hpk
+      · exact (defE_copy hG (item_k hIx hk (by omega)) heq).2.2 _
+      · exact (defE_copy hG (item_k hIx hk (by omega)) heq.symm).2.2 _
+    | @const d e hs hk h25 _ hd hpow =>
+      cases hs
+      obtain rfl := bump_idx (bump_e1 cn1) hi (by rw [e1, e2])
+      obtain rfl : fld x 25 1048576 = r := h25.trans e1
+      have he : S.σ d = e := hev _ rfl
+      rw [vIs_eq hd, powOf_ok hp hpow] at he
+      exact (defE_const h0 (item_k hIx hk (by omega)) he).2.2 _
+    | @add d a' b hs hk _ h25 _ hpk =>
+      cases hs
+      obtain rfl := bump_idx (bump_a1 cn1) hi (by rw [e1, e2])
+      obtain rfl : fld x 25 1048576 = r := h25.trans e1
+      have hsum : S.σ d = S.σ a' + S.σ b := hev _ rfl
+      have h := def_add (item_k hIx hk (by omega))
+      simp only [dAdd, Bool.and_eq_true] at h
+      obtain ⟨rfl, rfl, rfl⟩ := pk3V_eq hpk
+      show S.σ (V.n (lane g.T.A (2 * fld x 25 1048576) % 2097152)) =
+        (baseC (lane g.T.A (2 * fld x 25 1048576) / 2097152 % 2097152)).valW (vw S.σ) +
+          (baseC (lane g.T.A (2 * fld x 25 1048576) / 4398046511104)).valW (vw S.σ)
+      rw [beq_t h.1.2, valW_baseC, valW_baseC]
+      exact hsum
+    | @hint h ptr off len hs hh hk h25 _ hptr hoff hlen =>
+      cases hs
+      obtain rfl := bump_idx (bump_r1 cn1) hi (by rw [e1, e2])
+      obtain rfl : fld x 25 1048576 = r := h25.trans e1
+      refine (defR_hint h0 hG (item_k hIx hk (by omega))).2.2 _ fun k hk' ↦ ?_
+      rw [← vIs_eq hptr, hoff]
+      exact wAt_after hat hr hS.ns (e := .atom (.hint h)) rfl ⟨ptr, off, len, hh, k, hlen ▸ hk', rfl⟩
+    | call hs => cases hs
+    | callIf hs => cases hs
+    | ret hs => cases hs
+    | loopRet hs => cases hs
+
+end
+
+end LeanVM.Guest.CoreMode.HLoc

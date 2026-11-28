@@ -119,7 +119,8 @@ def DefAt (W : Wk g ss) (i r q : ℕ) (s : Stmt) (c : Ctx) : Prop :=
   AtB ss q s c ∧ ∃ fs cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, InOk ss q fs ∧ x ∈ W.I0 ∧ (∀ y ∈ L2, y ∈ W.I0) ∧
     fld x 5 1048576 = q ∧ Path g q (some s) c (popF c.t (W.F q).fr).1 fs (cs (W.F q)) (curOf g s) .none cn1 cu1 ex1 ∧
     one g q (some s) c (popF c.t (W.F q).fr).1 fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
-    ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (W.F q).fr).1 fs L2 cn2 cu2 ex2 cnE cuE
+    ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (W.F q).fr).1 fs L2 cn2 cu2 ex2 cnE cuE ∧ x % 32 ≠ 11 ∧
+    x % 32 ≠ 13 ∧ x % 32 ≠ 16
 
 /-- **Fact row `r` at the site `q`**: its item (kind 11) and justification. -/
 def FactAt (W : Wk g ss) (r q : ℕ) (so : Option Stmt) (c : Ctx) (pp fs : List Fr) (x : ℕ) : Prop :=
@@ -147,6 +148,12 @@ theorem bump_idx {cn cn' : Cn} {j i : ℕ} (h : Bump cn cn' j) (hi : i ≤ 4) (h
   split at this
   · assumption
   · omega
+
+theorem bump_wk (cn : Cn) : Bump cn (mkCn (cn.nW + 1) cn.nR cn.nF cn.nE cn.nA (cn.k + 1) cn.s) 0 :=
+  bump_of cn _ _ _ _ _ _ _ 0 rfl rfl rfl rfl rfl
+
+theorem bump_a1 (cn : Cn) : Bump cn (mkCn cn.nW cn.nR cn.nF cn.nE (cn.nA + 1) 1 cn.s) 4 :=
+  bump_of cn _ _ _ _ _ _ _ 4 rfl rfl rfl rfl rfl
 
 theorem frAt_mem {t : ℕ} : ∀ {fs : List Fr} {f : Fr}, frAt t fs = some f → f ∈ fs
   | [], _, h => by cases h
@@ -214,7 +221,7 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
   cases stmtItem_view hv with
   | load => have := bump_idx (bump_k1 cn) hi he; omega
   | loadW _ hk _ _ _ _ _ hn h85 hX =>
-    obtain rfl := bump_idx (bump_of cn _ _ _ _ _ _ _ 0 rfl rfl rfl rfl rfl) hi he
+    obtain rfl := bump_idx (bump_wk cn) hi he
     have := dLoad_sc (def_load (item_k hI hk (by omega))) hn
     rw [h85, hX] at this
     exact this
@@ -245,7 +252,7 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
     simp only [dConst, Bool.and_eq_true] at h
     exact beq_t h.1.1.1.2
   | add _ hk _ h25 hX =>
-    obtain rfl := bump_idx (bump_of cn _ _ _ _ _ _ _ 4 rfl rfl rfl rfl rfl) hi he
+    obtain rfl := bump_idx (bump_a1 cn) hi he
     show lane g.T.A (2 * cn.nA + 1) = _
     rw [← h25, ← hX]
     have h := def_add (item_k hI hk (by omega))
@@ -313,8 +320,8 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
   | rdef hk h25 _ _ _ _ h305 =>
     obtain rfl := bump_idx (bump_r1 cn1) hi (by rw [e1, e2])
     rcases hsite with ⟨s, rfl, hat, rfl, -, hin⟩ | ⟨-, rfl, -⟩
-    · refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, _, _, _, L2, cnE, cuE, hin, hx, hL2, hxq, hpa, ho, e1, e2, hst⟩
-        ?_⟩
+    · refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, _, _, _, L2, cnE, cuE, hin, hx, hL2, hxq, hpa, ho, e1, e2, hst,
+        by omega, by omega, by omega⟩ ?_⟩
       obtain rfl : fld x 25 1048576 = r := h25.trans e1
       have h := def_rdef (item_k hIx hk (by omega))
       simp only [dRdef, Bool.and_eq_true] at h
@@ -358,11 +365,11 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
     simp only [Bool.and_eq_true] at h'
     show lane g.T.R (5 * cn1.nR + 4) = _
     rw [← h25, beq_t h'.2, hX]
-  | stmt _ _ _ hs hst' =>
+  | stmt h11 h13 h16 hs hst' =>
     rcases hsite with ⟨s, rfl, hat, rfl, -, hin⟩ | ⟨-, rfl, -⟩
     · cases hs
       refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, cn2, cu2, ex2, L2, cnE, cuE, hin, hx, hL2, hxq, hpa, ho, e1, e2,
-        hst⟩ ?_⟩
+        hst, h11, h13, h16⟩ ?_⟩
       rw [← e1]
       exact stmt_sc hIx hxq hst' hi (by rw [e1, e2]) (by rw [e1]; exact hr) hnW
     · cases hs
@@ -446,7 +453,7 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
     (hfact : ∀ r q so c pp fs x, FactAt W r q so c pp fs x →
       (∀ r' < g.T.nE, live (lane g.T.E (3 * r' + 2)) q = true → S.Hd (envOf g.T r') q) → (so.isSome → S.Runs q) →
       S.Hd (factOf g.T r) q)
-    (hdef : ∀ i r q s c, DefAt W i r q s c → GoodAt g.T S q → S.Runs q → S.HM (q + 1) →
+    (hdef : ∀ i r q s c, i ≤ 4 → DefAt W i r q s c → GoodAt g.T S q → S.Runs q → S.HM (q + 1) →
       S.Hd (rowF g.T i r) (q + 1)) :
     ∀ i ≤ 4, ∀ r < cnt g.T i, S.RowOk (rowF g.T i r) (scOf g.T i r) := by
   have hn : sizeL S.ss < 1048576 := by have := W.hn; omega
@@ -525,7 +532,7 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
       omega
   | @dflt _ _ q s c hd hsc =>
     rw [hsc]
-    exact Sem.rowOk_def hn hd.1 fun hrq hm ↦ hdef _ _ _ _ _ hd
+    exact Sem.rowOk_def hn hd.1 fun hrq hm ↦ hdef _ _ _ _ _ hi hd
       (goodAt_of (liveAt q (by omega) hrq (hm.mono (by omega))) fun k hk ↦ hP k hk q) hrq hm
 
 end
