@@ -305,6 +305,44 @@ theorem LocalPass.of_ranges (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true
   exact ⟨hY, hl, hsp, hroot, hx, he, hu, hh, hcells hv, hn, hs, hc,
     fun _ _ hat ↦ enter_first_of_parts hY hs hroot hat parts hpc hpart.mem⟩
 
+section Congr
+
+variable {G' : Glob} (h : G.restrict C.callees = G'.restrict C.callees)
+include h
+
+/-! The local check reads the program's view only through the function's callees. -/
+
+theorem fxAt_congr (i : ℕ) : LCert.fxAt G C i = LCert.fxAt G' C i := by unfold LCert.fxAt; rw [h]
+
+theorem calleeOk_congr : D.calleeOk G C = D.calleeOk G' C := by
+  funext st B ψ ne sel j e f q args nrets
+  unfold LCert.calleeOk
+  rw [h, fxAt_congr h]
+
+theorem tailOk_congr : D.tailOk G C = D.tailOk G' C := by
+  funext st B ψ oc S s f args
+  unfold LCert.tailOk
+  rw [fxAt_congr h]
+
+theorem ctlOk_congr : D.ctlOk G C = D.ctlOk G' C := by
+  funext st q y s
+  cases s <;> simp only [LCert.ctlOk, calleeOk_congr h, tailOk_congr h, fxAt_congr h, h]
+
+theorem stmtAt_congr : D.StmtAt G C = D.StmtAt G' C := by
+  funext st q lo s
+  cases s <;> simp only [LCert.StmtAt, ctlOk_congr h]
+
+theorem walks_congr : D.Walks G C = D.Walks G' C := by
+  unfold LCert.Walks LCert.Walk
+  rw [stmtAt_congr h]
+
+/-- **A passing local check over a view of the program** is one over any view agreeing on the
+function's callees. -/
+theorem LocalPass.congr (hp : LocalPass D G f cf C) : LocalPass D G' f cf C :=
+  { hp with walks := walks_congr h ▸ hp.walks }
+
+end Congr
+
 theorem LocalPass.inj (h : LocalPass D G f cf C) : CtxInj D := ctxOk_inj h.ctx
 
 theorem LocalPass.chks (h : LocalPass D G f cf C) : D.Chks G C ⟨sizeL cf.body, 0, 0⟩ 0 cf.body := Walks.chks h.walks
