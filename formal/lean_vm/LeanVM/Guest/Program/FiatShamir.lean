@@ -61,11 +61,11 @@ def fsGrindSqueeze (sp : List V) (rate : List V) (k : Nat) (cursor : Shifted) (t
     let full ← fsPerm sp rate 4
     let nonceRate ← B.stackBuf 8
     nxt ← fsAbsorbNonce full nonceRate 0 (← val cursor[GEN ^ 0])
-    grindCheck nxt[1] (← val tabs) bits
+    grindCheck nxt[1] tabs bits
     cur := ⟨cursor.base, cursor.exp + 1⟩
   else
     nxt ← fsAbsorbNonce sp rate k (← val cursor[GEN ^ 0])
-    grindCheck nxt[1] (← val tabs) bits
+    grindCheck nxt[1] tabs bits
     cur := ⟨cursor.base, cursor.exp + 1⟩
   return (nxt, nxt[0], cur)
 

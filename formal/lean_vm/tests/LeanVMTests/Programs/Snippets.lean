@@ -68,8 +68,7 @@ def daMembership : TestProgram := snippet "da_membership" do
 def grindCheck : TestProgram := snippet "grind_check" do
   let w ← hint_witness "w"
   let t ← call1 exponentTables []
-  let tab ← val (t * GEN ^ WIN_TAB_AT)
-  call (LeanVM.Guest.Program.grindCheck 3) [w, tab]
+  LeanVM.Guest.Program.grindCheck w ⟨t, WIN_TAB_AT⟩ 3
 
 /-- `list_split` of a hinted count. -/
 def listSplit : TestProgram := snippet "list_split" do
