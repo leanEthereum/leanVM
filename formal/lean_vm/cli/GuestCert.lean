@@ -1875,7 +1875,8 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
   let mut atoms : Array (ℕ × ℕ) := #[]
   for (q, b, a) in st.atoms do
     let csb := cs b
-    let ceb := ce b
+    -- the atoms' deadline: a chained arm's table jump runs only once the arm has landed
+    let ceb := if st.chainArms.contains b then ce b - 1 else ce b
     let dom (w : ℕ) : Bool := cs (owner w) ≤ csb && csb < ce (owner w) && w < ceb
     -- the dominating candidate among `ws` that `p` accepts, preferring one of the block's own
     let pick (ws : Array ℕ) (p : ℕ → Bool) : Option ℕ :=
@@ -2425,6 +2426,10 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
     let l ← if cutPs.contains q then do
         let o := max l segMax
         unless straight l o do misses := misses.push s!"cut at {q}: atoms' witnesses up to {o} past {l}"
+        -- at a chained `match` the atoms before rest before the first arm of the `match` it chains from
+        if l == done then
+          let a := ((chainPrev.get? q).bind ctlAt.get?).map (cs ·.arm0) |>.getD 0
+          unless segMax ≤ a do misses := misses.push s!"cut at {q}: atoms' witnesses past the chain's arms"
         cutL := cutL.push (q, o)
         segMax := 0
         lo := lo.set! 0 o
@@ -2456,8 +2461,8 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
         r := resume.getD c.pos (c.anchor + 1)
         unless straight (c.anchor + 1) r do misses := misses.push s!"ctl {c.kind} at {c.anchor}: its loads not straight to {r}"
         if c.kind == 6 then
-          unless q + 2 == se b && ((ctlAt.get? (q + 1)).map (·.kind)) == some 8 do
-            misses := misses.push s!"tail call at {q}: no return next"
+          unless q + 2 == se b && ((ctlAt.get? (q + 1)).map (·.kind)) == some 8 && !cutPs.contains (q + 1) do
+            misses := misses.push s!"tail call at {q}: no return next, or a cut there"
     lo := lo.set! b r
     prev := b
     -- the block's last position: its exit
@@ -2473,8 +2478,9 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
     pure (q, r ||| fr[q]! <<< 229 ||| arm[q]! <<< 249)
   let atomsT ← tagged atoms
   let ctlsT ← tagged ctls
-  -- a block's deadline: its end, a tail call's anchor plus one
+  -- a block's deadline: its end, a tail call's anchor plus one, a chained arm's table jump
   let dl : Std.HashMap ℕ ℕ := st.ctls.foldl (fun m c => if c.kind == 6 then m.insert c.blk (c.anchor + 1) else m) {}
+  let dl := st.chainArms.fold (fun m b => m.insert b xt[b]!) dl
   -- whether a block's run may return: a `ret` or a tail call in it or a block below it
   let mut mr : Array Bool := Array.replicate nb false
   for c in st.ctls do

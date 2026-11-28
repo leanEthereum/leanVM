@@ -723,7 +723,7 @@ noncomputable def cross (st : St) (q : ℕ) : Option St :=
 
 /-- The offset the current block's atoms' witnesses lie before: the next cut's in the body, else
 the block's deadline. A cut at a chained `match` (offset `done`) gives the start of the first arm
-of the `match` it chains from (`sPrev` of the cut's record), which the run is past at its chain jump. -/
+of the `match` it chains from (`sPrev` of the cut's record), past the chain's anchor. -/
 noncomputable def lim (st : St) : ℕ :=
   bif Nat.beq st.b 0 then
     List.rec (motive := fun _ ↦ ℕ) st.dl
