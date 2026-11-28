@@ -205,6 +205,31 @@ theorem chks_of_partOk {F : Exec.Facts} {n : ℕ} (hroot : RootOk D n) {ss : Lis
     obtain ⟨x, hf, -⟩ := option_rec_some h
     exact chks_of_fold (stAt_good hroot p) (stAt_canon _ p) hf, (steps_of_partOk hroot h).2⟩
 
+theorem chks_append {F : Exec.Facts} {c : Ctx} {p : ℕ} {l1 l2 : List Stmt} (h1 : D.Chks F c p l1)
+    (h2 : D.Chks F c (p + sizeL l1) l2) : D.Chks F c p (l1 ++ l2) := fun q s c' hat ↦
+  (atL_append l1 hat).elim (h1 q s c') (h2 q s c')
+
+/-- **Parts covering the body, by position**: from statement `i` at position `p` on. -/
+theorem chks_of_parts {F : Exec.Facts} {body : List Stmt} {n : ℕ} (hroot : RootOk D n) :
+    ∀ (ts : List (ℕ × ℕ × ℕ × ℕ × ℕ)) (i p : ℕ), partsCover i p ts body.length = true →
+      (∀ t ∈ ts, D.partOk F ((body.drop t.1).take (t.2.1 - t.1)) n t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) →
+      D.Chks F ⟨n, 0, 0⟩ p (body.drop i)
+  | [], i, p, hc, _ => by
+    simp only [partsCover, Nat.beq_eq] at hc
+    subst hc
+    rw [List.drop_length]
+    intro q s c' hat
+    nomatch hat
+  | t :: ts, i, p, hc, hall => by
+    obtain ⟨i', j, p', pN, nb⟩ := t
+    simp only [partsCover, Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq] at hc
+    obtain ⟨⟨⟨rfl, hij⟩, rfl⟩, hc⟩ := hc
+    obtain ⟨hs, hpN⟩ := chks_of_partOk hroot (hall _ List.mem_cons_self)
+    have ih := chks_of_parts hroot ts j pN hc (fun t ht ↦ hall t (List.mem_cons_of_mem _ ht))
+    have e : (body.drop i').drop (j - i') = body.drop j := by rw [List.drop_drop]; congr 1; omega
+    rw [← List.take_append_drop (j - i') (body.drop i'), e]
+    exact chks_append hs (hpN ▸ ih)
+
 end
 
 end LeanVM.Guest.Local
