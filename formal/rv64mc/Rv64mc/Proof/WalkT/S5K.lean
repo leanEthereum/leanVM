@@ -79,7 +79,8 @@ theorem saK {p : Lprog (Op Reg) Reg} {j needS : Nat} (hsa : Transcript.SampleT.s
     unfold Transcript.SampleT.PostT at hP
     rw [e10] at hP
     unfold SaQ
-    exact hT.sample hC hH hlim hf hc hst (fun a h => by unfold Rv64mc.Spec.Transcript.Sample.Out at h; rwa [e10] at h) hP
+    exact hT.sample hC hH hlim hf hc hst
+      (fun a h => by unfold Rv64mc.Spec.Transcript.Sample.Out at h; rwa [e10] at h) hP
 
 /-- `Digest::halves`' arguments at label 392: the slot `sp + 0x2c0`, the public input, `T5`. -/
 @[irreducible] def HvP (env : Env) (ret top : Word) (regs : Reg → Word) (m Ms : MachineState)
