@@ -48,9 +48,8 @@ def SumSpecB (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 
 set_option rv_sym.heap true in
 /-- **The inner loop** (`ESumFormW.inner` with no abort: every index below the column's length), from its head:
-    the index read and checked against the column's length (`panic_bounds_check`
-    past it), the column's entry, `E::mul` of the product and it, then back to the head (one index fewer) or the step
-    to the next term (`hafter`, with the term's value). -/
+    the index read and checked against the column's length, the column's entry, `E::mul` of the product and it,
+    then back to the head (one index fewer) or the step to the next term (`hafter`, with the term's value). -/
 theorem innerB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     {need needU needP : Nat} (hnU : 80 + needU ≤ need) (hnP : 80 + needP ≤ need)
     (hmul : Field.EMulT.specT env p L.mul.idx needU) (hpanic : Aborts env p L.panicBoundsCheck.idx needP)
