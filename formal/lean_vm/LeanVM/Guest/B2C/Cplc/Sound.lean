@@ -208,7 +208,7 @@ theorem cstEq_sound (hF : InForce L fp D P B) {o r k0 k1 : ℕ} (h : cstEq D B o
   unfold cstEq at h
   simp only [Nat.add_eq, Nat.mul_eq, Nat.sub_eq, Nat.pow_eq] at h
   cases hr : Nat.beq r 0
-  · rw [hr, Bool.cond_false, natSeq_eq] at h
+  · rw [hr, Bool.cond_false] at h
     have hA := atom_of hF (r - 1)
     generalize atomIn D B (r - 1) = x at h hA
     simp only [Bool.or_eq_true, Bool.and_eq_true, and_assoc] at h
@@ -283,7 +283,7 @@ theorem same_sound (hF : InForce L fp D P B) {a b r : ℕ} (h : same D B a b r =
     ∃ v, rd L fp a = some v ∧ rd L fp b = some v := by
   unfold same at h
   cases hab : Nat.beq a b
-  · rw [hab, Bool.cond_false, natSeq_eq] at h
+  · rw [hab, Bool.cond_false] at h
     have hA := atom_of hF (Nat.sub r 1)
     generalize atomIn D B (Nat.sub r 1) = x at h hA
     simp only [Bool.and_eq_true, Bool.not_eq_true', and_assoc] at h
@@ -302,7 +302,7 @@ theorem eqv_sound (hF : InForce L fp D P B) {a b r : ℕ} (h : eqv D B a b r = t
     rd L fp a = rd L fp b := by
   unfold eqv at h
   cases hr : Nat.beq r 0
-  · rw [hr, Bool.cond_false, natSeq_eq] at h
+  · rw [hr, Bool.cond_false] at h
     have hA := atom_of hF (Nat.sub r 1)
     generalize atomIn D B (Nat.sub r 1) = x at h hA
     simp only [Bool.and_eq_true] at h
@@ -437,7 +437,7 @@ theorem holds_mulK {pc a b d e1 e2 : ℕ} (ha : rd L fp a = some (ofK (addressOf
 
 theorem xor_sound (hF : InForce L fp D P B) {pc t r1 r2 a b d : ℕ}
     (h : instrOk D P pc B t r1 r2 (.xor a b d) = true) : Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.xor a b d) := by
-  simp only [instrOk, natSeq_eq, Bool.and_eq_true] at h
+  simp only [instrOk, Bool.and_eq_true] at h
   have hA := atom_of hF (Nat.sub r1 1)
   generalize atomIn D B (Nat.sub r1 1) = x at h hA
   obtain ⟨⟨⟨-, -⟩, h1⟩, h2⟩ := h
@@ -455,7 +455,7 @@ theorem keccak_sound (hF : InForce L fp D P B) {pc t r1 r2 m0 m1 m2 m3 tail b8 c
     (h : instrOk D P pc B t r1 r2 (.keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC) = true)
     (hc : ∀ c ∈ keccakIns m0 m1 m2 m3 tail b8 cap, c < 65536) :
     Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC) := by
-  simp only [instrOk, natSeq_eq, Bool.and_eq_true] at h
+  simp only [instrOk, Bool.and_eq_true] at h
   have hA := atom_of hF (Nat.sub r1 1)
   generalize atomIn D B (Nat.sub r1 1) = x at h hA
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, h1⟩, h2⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, h3⟩, h4⟩, h5⟩ := h
@@ -476,12 +476,11 @@ theorem keccak_sound (hF : InForce L fp D P B) {pc t r1 r2 m0 m1 m2 m3 tail b8 c
 theorem mul_sound (hF : InForce L fp D P B) {pc t r1 r2 a b d : ℕ}
     (h : instrOk D P pc B t r1 r2 (.mul a b d) = true) : Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.mul a b d) := by
   simp only [instrOk] at h
-  rw [natSeq_eq] at h
   have hA := atom_of hF (Nat.sub r1 1)
   generalize atomIn D B (Nat.sub r1 1) = x at h hA
   simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.add_eq, Nat.sub_eq, or_assoc, and_assoc] at h
   rcases h with ⟨-, -, h1, h2, h3⟩ | ⟨-, -, h1, h2, h3⟩ | ⟨-, -, h1, h2, h3⟩ | ⟨-, -, h1, h2, h3⟩ |
-    ⟨-, h1, h2⟩ | ⟨-, h1, h2, h3⟩
+    ⟨-, h1, h2⟩ | ⟨-, h1, h2, h4, -, h6, h7, h8⟩
   · obtain ⟨va, vb, e1, e2, e3⟩ := hA.2.2.1 (beq_t h1)
     rw [beq_t h2] at e3
     exact mul_pair h3 e1 e2 e3
@@ -494,21 +493,19 @@ theorem mul_sound (hF : InForce L fp D P B) {pc t r1 r2 a b d : ℕ}
   · -- a product by a frame address
     have hd := hA.2.2.2.2.2.2.2.2.2 (beq_t h1)
     rw [beq_t h2] at hd
-    obtain ⟨kw, -, h3⟩ := natSeq_ex h3
-    obtain ⟨k0, hk0, h3⟩ := natSeq_ex h3
     obtain ⟨e1, he1, h3⟩ := natSeq_ex h3
     simp only [Bool.and_eq_true, Bool.not_eq_true', Nat.ble_eq] at h3
     obtain ⟨⟨⟨⟨h4, -⟩, h6⟩, h7⟩, h8⟩ := h3
-    have hk : k0 < 2 ^ 64 := hk0 ▸ bits_lt _ _ _
+    have hk : bits (kwOf D B b r2) 0 64 < 2 ^ 64 := bits_lt _ _ _
     have hb := cstEq_sound hF h8 hk
     rw [gpEq_sound hF.pows h7] at hb
     have ha : rd L fp a = some (ofK (addressOfIndex (fp + (e1 - 1)))) := by
       have hne := beq_f h4
       rw [natSeq_eq] at he1
       cases hw : Nat.beq (gv wXw D.xw pc) 0
-      · rw [hw, Bool.cond_false, natSeq_eq] at he1
-        have hy := atom_of hF (Nat.sub (gv wXw D.xw pc) 1)
-        generalize atomIn D B (Nat.sub (gv wXw D.xw pc) 1) = y at he1 hy
+      · rw [hw, Bool.cond_false] at he1
+        have hy := atom_of hF (gv wXw D.xw pc - 1)
+        generalize atomIn D B (gv wXw D.xw pc - 1) = y at he1 hy
         cases hc : (Nat.beq (kind y) 10 && Nat.beq (c0 y) a)
         · rw [hc, Bool.cond_false] at he1; exact absurd he1 hne
         · rw [hc, Bool.cond_true] at he1
@@ -516,7 +513,7 @@ theorem mul_sound (hF : InForce L fp D P B) {pc t r1 r2 a b d : ℕ}
           have := hy.2.2.2.2.2.2.2.2.2 (beq_t hc.1)
           rw [beq_t hc.2] at this
           rw [he1]; simpa using this
-      · rw [hw, Bool.cond_true, natSeq_eq] at he1
+      · rw [hw, Bool.cond_true] at he1
         cases hc : Nat.beq (Nat.land (statC D a) 3) 1
         · rw [hc, Bool.cond_false] at he1; exact absurd he1 hne
         · rw [hc, Bool.cond_true] at he1
@@ -529,10 +526,7 @@ theorem mul_sound (hF : InForce L fp D P B) {pc t r1 r2 a b d : ℕ}
     have hb := cstEq_sound hF h1 (by norm_num)
     rw [imm1] at hb
     exact ⟨v, 1, e1, hb, by rw [mul_one]; exact e2⟩
-  · rw [natSeq_eq, natSeq_eq, natSeq_eq, natSeq_eq] at h3
-    simp only [Bool.and_eq_true, Nat.ble_eq] at h3
-    obtain ⟨⟨⟨⟨h4, -⟩, h6⟩, h7⟩, h8⟩ := h3
-    have hb := cstEq_sound hF h8 (bits_lt _ _ _)
+  · have hb := cstEq_sound hF h8 (bits_lt _ _ _)
     rw [gpEq_sound hF.pows h7] at hb
     have ha := (hF.stat a).2.1 (beq_t h4)
     have hd := (hF.nx (d - D.fs)).2 (beq_t h2)
@@ -572,19 +566,15 @@ theorem derefCell_sound (hF : InForce L fp D P B) {pc t r1 r2 o1 o2 o3 : ℕ}
   rcases h with ⟨-, h⟩ | ⟨-, h⟩ | ⟨⟨-, ho⟩, h⟩ | ⟨⟨⟨-, ho1⟩, ho2⟩, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ |
     ⟨⟨⟨-, ho⟩, hs⟩, hk⟩ | ⟨⟨⟨-, h1⟩, h2⟩, h⟩
   · -- a load
-    rw [natSeq_eq] at h
     have hA := atom_of hF (Nat.sub r1 1)
     generalize atomIn D B (Nat.sub r1 1) = x at h hA
-    simp only [Bool.and_eq_true] at h
     obtain ⟨⟨⟨⟨-, h1⟩, h2⟩, h3⟩, h4⟩ := h
     obtain ⟨pv, vd, e1, hK, e2, e3⟩ := hA.2.2.2.2.1 (beq_t h1)
     rw [beq_t h3] at e1; rw [beq_t h2] at e2; rw [beq_t h4] at e3
     exact deref_holds e1 hK e2 e3
   · -- a range check's table read
-    rw [natSeq_eq] at h
     have hA := atom_of hF (Nat.sub r1 1)
     generalize atomIn D B (Nat.sub r1 1) = x at h hA
-    simp only [Bool.and_eq_true, Bool.or_eq_true] at h
     obtain ⟨⟨⟨-, h1⟩, h2⟩, h3⟩ := h
     obtain ⟨vx, vy, v1, v2, ex, kx, ey, ky, e1, e2, rx, ry, -⟩ := hA.2.2.2.2.2.2.1 (beq_t h1)
     rw [beq_t h2]
@@ -612,7 +602,7 @@ theorem derefCell_sound (hF : InForce L fp D P B) {pc t r1 r2 o1 o2 o3 : ℕ}
     rw [← beq_t h4] at hq3
     exact deref_holds hq (inK_ofK _) hq3 (frame_read ek)
   · -- a callee's return address
-    simp only [natSeq_eq, Bool.and_eq_true, Bool.not_eq_true', Nat.add_eq, Nat.sub_eq] at h
+    simp only [Bool.not_eq_true', Nat.add_eq, Nat.sub_eq] at h
     obtain ⟨⟨⟨⟨-, h1⟩, h2⟩, h3⟩, h4, h5⟩ := h
     obtain ⟨kfp, hq, hpc, -⟩ := hF.call _ (beq_f h1)
     rw [beq_t h2] at hq
@@ -624,15 +614,13 @@ theorem derefCell_sound (hF : InForce L fp D P B) {pc t r1 r2 o1 o2 o3 : ℕ}
     rw [beq_t h3]
     exact deref_holds hq (inK_ofK _) e3 (frame_read hpc)
   · -- a table read
-    rw [natSeq_eq] at h
-    simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+    simp only [Bool.not_eq_true'] at h
     obtain ⟨⟨⟨⟨-, h1⟩, h2⟩, h3⟩, h4⟩ := h
     obtain ⟨p, w, ep, kp, ew, kw, er⟩ := hF.tab _ (beq_f h1)
     rw [beq_t h3] at ep; rw [beq_t h2] at ew; rw [beq_t h4] at er
     exact deref_holds ep kp ew er
   · -- a chained arm's table read
-    rw [natSeq_eq] at h
-    simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+    simp only [Bool.not_eq_true'] at h
     obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
     obtain ⟨p, w, ep, kp, ew, kw, er⟩ := hF.chain _ (beq_f h1)
     rw [beq_t h3] at ep; rw [beq_t h2] at ew; rw [beq_t h4] at er
@@ -662,17 +650,14 @@ theorem derefFp_sound (hF : InForce L fp D P B) {pc t r1 r2 o1 o2 o3 : ℕ}
     Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.deref o1 o2 o3 .fp) := by
   simp only [instrOk, Bool.or_eq_true, Bool.and_eq_true] at h
   rcases h with ⟨⟨⟨-, ho⟩, h⟩, hk⟩ | ⟨⟨⟨-, ho⟩, hk⟩, h⟩
-  · rw [natSeq_eq] at h
-    simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+  · simp only [Bool.not_eq_true'] at h
     obtain ⟨⟨-, h1⟩, h2⟩ := h
     obtain ⟨kfp, hq, -, hfp, -⟩ := hF.call _ (beq_f h1)
     obtain ⟨v, hv⟩ := known_sound hF hk
     rw [beq_t h2] at hq
     rw [beq_t ho]
     exact deref_holds hq (inK_ofK _) hv (frame_read hfp)
-  · rw [natSeq_eq] at h
-    simp only [Bool.and_eq_true] at h
-    obtain ⟨h1, h2⟩ := h
+  · obtain ⟨h1, h2⟩ := h
     obtain ⟨v, hv⟩ := known_sound hF hk
     have e1 := (hF.stat o1).2.1 (beq_t h1)
     have e2 := (hF.stat (Nat.shiftRight (statC D o1) 2)).2.1 (by rw [beq_t h2]; rfl)
@@ -683,7 +668,7 @@ theorem derefFp_sound (hF : InForce L fp D P B) {pc t r1 r2 o1 o2 o3 : ℕ}
 theorem derefPc_sound (hF : InForce L fp D P B) {pc t r1 r2 o1 o2 o3 : ℕ}
     (h : instrOk D P pc B t r1 r2 (.deref o1 o2 o3 .pc) = true) :
     Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.deref o1 o2 o3 .pc) := by
-  simp only [instrOk, Bool.and_eq_true, natSeq_eq, Bool.not_eq_true', Nat.add_eq, Nat.sub_eq] at h
+  simp only [instrOk, Bool.and_eq_true, Bool.not_eq_true', Nat.add_eq, Nat.sub_eq] at h
   obtain ⟨⟨⟨-, ho⟩, ⟨⟨⟨-, h1⟩, h2⟩, h3⟩⟩, hk⟩ := h
   obtain ⟨kfp, hq, hpc, -⟩ := hF.call _ (beq_f h1)
   obtain ⟨v, hv⟩ := known_sound hF hk
@@ -716,7 +701,7 @@ theorem instrOk_canon {pc t r1 r2 : ℕ} {ins : OffsetInstruction} (h : instrOk 
     simp only [instrOk, Bool.and_eq_true, Nat.blt_eq] at h
     exact h.2
   | keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC =>
-    simp only [instrOk, natSeq_eq, Bool.and_eq_true, Nat.blt_eq, Nat.add_eq] at h
+    simp only [instrOk, Bool.and_eq_true, Nat.blt_eq, Nat.add_eq] at h
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, h0⟩, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, -⟩, -⟩, -⟩ := h
     simp only [Canon, keccakIns_eq, List.mem_cons, List.mem_nil_iff, or_false]
     rintro c (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;> omega

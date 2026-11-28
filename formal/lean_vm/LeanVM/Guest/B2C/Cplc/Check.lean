@@ -31,7 +31,9 @@ by its position plus one, a control statement by its index plus one, an arm bloc
 scope at block `B` when its block `b` has `b ≤ B < hi b` (`hi` from the layout's blocks).
 
 A number of more than 63 bits (a record, a block of a table) is never cased (`natSeq`): the kernel
-keys the result by the number's low word, and records sharing it make its caches collide.
+keys the result by the number's low word, and records sharing it make its caches collide. It is
+read in place instead, bound by `let` to the term that names it (`atomIn D B a`), which the kernel
+evaluates once and finds again by that term.
 
 `pcOk` walks the code, the lanes and the layout's runs together with loose numbers as state: each
 offset's block is its run's, and each offset of tag `0` carries no obligation (no path runs it,
@@ -92,7 +94,7 @@ def wJw : ℕ := 22
 def wXw : ℕ := 24
 
 /-- Block `b`'s `hi`. -/
-noncomputable def hiOf (D : CD) (b : ℕ) : ℕ := natSeq (gv Local.blockW D.L.blocks b) fun x ↦ bits x 16 16
+noncomputable def hiOf (D : CD) (b : ℕ) : ℕ := bits (gv Local.blockW D.L.blocks b) 16 16
 
 /-- Block `b`, one of the layout's, is `B` or an ancestor of it. -/
 noncomputable def anc (D : CD) (b B : ℕ) : Bool := Nat.blt b D.L.nb && Nat.ble b B && Nat.blt B (hiOf D b)
@@ -105,8 +107,7 @@ noncomputable def atomRow (D : CD) (q : ℕ) : ℕ := gvB Local.atomW Local.atom
 /-- The atom at position `a`'s record (`Local.AtomRec`), if its block encloses `B` (else `0`,
 kind none). -/
 noncomputable def atomIn (D : CD) (B a : ℕ) : ℕ :=
-  natSeq (atomRow D a) fun x ↦
-  bif anc D (bits x 104 16) B then x else 0
+  bif anc D (bits (atomRow D a) 104 16) B then atomRow D a else 0
 
 def kind (x : ℕ) : ℕ := bits x 0 4
 def c0 (x : ℕ) : ℕ := bits x 4 16
@@ -125,8 +126,9 @@ noncomputable def wideOf (D : CD) (x : ℕ) : ℕ := gvB wWide wideB D.wide (aux
 /-- The word of cell `o` in block `B` by reference `r`: a fixed constant (`r = 0`), the constant
 atom at position `r - 1`, or `1` for its `ne` atom; `0` otherwise. -/
 noncomputable def kwOf (D : CD) (B o r : ℕ) : ℕ :=
-  bif Nat.beq r 0 then natSeq (gv wStat D.stat o) (fun s ↦ bif Nat.beq (Nat.land s 3) 2 then Nat.shiftRight s 2 else 0)
-  else natSeq (atomIn D B (Nat.sub r 1)) fun y ↦
+  bif Nat.beq r 0 then (let s := gv wStat D.stat o; bif Nat.beq (Nat.land s 3) 2 then Nat.shiftRight s 2 else 0)
+  else
+    let y := atomIn D B (Nat.sub r 1)
     bif Nat.beq (kind y) 1 then cstOf D y else bif Nat.beq (kind y) 6 then 1 else 0
 
 /-- `{x, y} = {a, b}`. -/
@@ -144,7 +146,7 @@ position `r - 1` (`const` on `o`, or `ne` with `o` its product cell, `1`). -/
 noncomputable def cstEq (D : CD) (B o r k0 k1 : ℕ) : Bool :=
   bif Nat.beq r 0 then Nat.beq (statC D o) (Nat.add (Nat.mul 4 (Nat.add k0 (Nat.mul (Nat.pow 2 64) k1))) 2)
   else
-    natSeq (atomIn D B (Nat.sub r 1)) fun x ↦
+    let x := atomIn D B (Nat.sub r 1)
     (Nat.beq (kind x) 1 && Nat.beq (c0 x) o && Nat.beq (cstOf D x) (Nat.add k0 (Nat.mul (Nat.pow 2 64) k1))) ||
     (Nat.beq (kind x) 6 && Nat.beq (c2 x) o && Nat.beq k0 1 && Nat.beq k1 0)
 
@@ -163,12 +165,16 @@ noncomputable def known (D : CD) (B o r : ℕ) : Bool :=
 /-- Cells `a`, `b` hold one word: one cell known, or a `same` atom. -/
 noncomputable def same (D : CD) (B a b r : ℕ) : Bool :=
   bif Nat.beq a b then known D B a r
-  else natSeq (atomIn D B (Nat.sub r 1)) fun x ↦ !Nat.beq r 0 && Nat.beq (kind x) 4 && pairEq (c0 x) (c1 x) a b
+  else
+    let x := atomIn D B (Nat.sub r 1)
+    !Nat.beq r 0 && Nat.beq (kind x) 4 && pairEq (c0 x) (c1 x) a b
 
 /-- One cell, or a `same` atom (`r ≠ 0`). -/
 noncomputable def eqv (D : CD) (B a b r : ℕ) : Bool :=
   bif Nat.beq r 0 then Nat.beq a b
-  else natSeq (atomIn D B (Nat.sub r 1)) fun x ↦ Nat.beq (kind x) 4 && pairEq (c0 x) (c1 x) a b
+  else
+    let x := atomIn D B (Nat.sub r 1)
+    Nat.beq (kind x) 4 && pairEq (c0 x) (c1 x) a b
 
 /-- `k0` is the bits of `g^e`. -/
 noncomputable def gpEq (P : PowTree) (k0 e : ℕ) : Bool :=
@@ -199,20 +205,20 @@ def cCallee (x : ℕ) : ℕ := bits x 132 16
 /-- Control statement `i`'s record, if it is a call (`call`, `dispatch`, `callIf`) whose block
 encloses `B` (else `0`). -/
 noncomputable def callIn (D : CD) (B i : ℕ) : ℕ :=
-  natSeq (gv Local.ctlW D.T.ctls i) fun x ↦
+  let x := gv Local.ctlW D.T.ctls i
   natSeq (cKind x) fun k ↦
   bif Nat.ble ctlCall k && Nat.ble k ctlCallIf && anc D (cBlk x) B then x else 0
 
 /-- Control statement `i`'s record, if it reads a jump table (a `match` through a table, a
 `dispatch`) and its block encloses `B` (else `0`). -/
 noncomputable def tabIn (D : CD) (B i : ℕ) : ℕ :=
-  natSeq (gv Local.ctlW D.T.ctls i) fun x ↦
+  let x := gv Local.ctlW D.T.ctls i
   natSeq (cKind x) fun k ↦
   bif (Nat.beq k ctlMatch || Nat.beq k ctlDispatch) && anc D (cBlk x) B then x else 0
 
 /-- Arm block `a`'s chained table read, if `a` encloses `B` (else `0`). -/
 noncomputable def chainIn (D : CD) (B a : ℕ) : ℕ :=
-  natSeq (gv wChain D.chain a) fun x ↦ bif anc D a B then x else 0
+  bif anc D a B then gv wChain D.chain a else 0
 
 /-- A list of cells packed, `16` bits each, the first lowest. -/
 noncomputable def packL (cs : List ℕ) : ℕ :=
@@ -228,54 +234,54 @@ noncomputable def nxC (D : CD) (o : ℕ) : ℕ := gv wNx D.nx o
 noncomputable def instrOk (D : CD) (P : PowTree) (pc B t r1 r2 : ℕ) : OffsetInstruction → Bool
   | .set o k0 k1 => (Nat.beq t 1 || Nat.beq t 2) && cstEq D B o r1 k0 k1 && Nat.blt k0 18446744073709551616
   | .xor a b d =>
-    natSeq (atomIn D B (Nat.sub r1 1)) fun x ↦
+    let x := atomIn D B (Nat.sub r1 1)
     Nat.beq t 3 && !Nat.beq r1 0 && Nat.beq (kind x) 2 && perm3 a b d (c0 x) (c1 x) (c2 x)
   | .mul a b d =>
-    natSeq (atomIn D B (Nat.sub r1 1)) fun x ↦
+    let x := atomIn D B (Nat.sub r1 1)
     (Nat.beq t 10 && !Nat.beq r1 0 && Nat.beq (kind x) 3 && Nat.beq (c0 x) d && pairEq (c1 x) (c2 x) a b) ||
     (Nat.beq t 11 && !Nat.beq r1 0 && Nat.beq (kind x) 6 && Nat.beq (c2 x) d && pairEq (c0 x) (c1 x) a b) ||
     (Nat.beq t 12 && !Nat.beq r1 0 && Nat.beq (kind x) 7 && Nat.beq (c4 x) d && pairEq (c0 x) (c1 x) a b) ||
     (Nat.beq t 13 && !Nat.beq r1 0 && Nat.beq (kind x) 10 && Nat.beq (c0 x) d &&
-      (natSeq (kwOf D B b r2) fun kw ↦
-       natSeq (bits kw 0 64) fun k0 ↦
+      (let kw := kwOf D B b r2
+       let k0 := bits kw 0 64
        -- `fp[a] = fp·g^(e1)`, as `e1 + 1` (`0`: none): a fixed cell, or the frame address atom `xw`
        natSeq (natSeq (gv wXw D.xw pc) fun w ↦
          bif Nat.beq w 0 then
-           (natSeq (statC D a) fun sa ↦ bif Nat.beq (Nat.land sa 3) 1 then Nat.add (Nat.shiftRight sa 2) 1 else 0)
-         else (natSeq (atomIn D B (Nat.sub w 1)) fun y ↦
+           (let sa := statC D a; bif Nat.beq (Nat.land sa 3) 1 then Nat.add (Nat.shiftRight sa 2) 1 else 0)
+         else (let y := atomIn D B (Nat.sub w 1)
            bif Nat.beq (kind y) 10 && Nat.beq (c0 y) a then Nat.add (c1 y) 1 else 0)) fun e1 ↦
        !Nat.beq e1 0 && Nat.beq (Nat.shiftRight kw 64) 0 &&
          Nat.ble e1 (Nat.add (c1 x) 1) && gpEq P k0 (Nat.sub (Nat.add (c1 x) 1) e1) && cstEq D B b r2 k0 0)) ||
     (Nat.beq t 14 && cstEq D B b r1 1 0 && same D B a d r2) ||
     (Nat.beq t 18 && Nat.ble D.fs d && Nat.beq (nxC D (Nat.sub d D.fs)) 3 &&
-      (natSeq (statC D a) fun sa ↦
-       natSeq (Nat.shiftRight sa 2) fun e1 ↦
-       natSeq (kwOf D B b r1) fun kw ↦
-       natSeq (bits kw 0 64) fun k0 ↦
+      (let sa := statC D a
+       let e1 := Nat.shiftRight sa 2
+       let kw := kwOf D B b r1
+       let k0 := bits kw 0 64
        Nat.beq (Nat.land sa 3) 1 && Nat.beq (Nat.shiftRight kw 64) 0 && Nat.ble e1 D.fs && gpEq P k0 (Nat.sub D.fs e1) &&
          cstEq D B b r1 k0 0))
   | .deref o1 o2 o3 .cell =>
-    (Nat.beq t 20 && (natSeq (atomIn D B (Nat.sub r1 1)) fun x ↦
+    (Nat.beq t 20 && (let x := atomIn D B (Nat.sub r1 1)
       !Nat.beq r1 0 && Nat.beq (kind x) 5 && Nat.beq (c0 x) o3 && Nat.beq (c1 x) o1 && Nat.beq (aux x) o2)) ||
-    (Nat.beq t 21 && (natSeq (atomIn D B (Nat.sub r1 1)) fun x ↦
+    (Nat.beq t 21 && (let x := atomIn D B (Nat.sub r1 1)
       !Nat.beq r1 0 && Nat.beq (kind x) 7 && Nat.beq o2 0 &&
         ((Nat.beq (c0 x) o1 && Nat.beq (c2 x) o3) || (Nat.beq (c1 x) o1 && Nat.beq (c3 x) o3)))) ||
-    ((Nat.beq t 22 || Nat.beq t 25) && Nat.blt o2 D.ff && (natSeq (callIn D B (Nat.sub r1 1)) fun x ↦
+    ((Nat.beq t 22 || Nat.beq t 25) && Nat.blt o2 D.ff && (let x := callIn D B (Nat.sub r1 1)
       natSeq (gv wFrame D.frame (Nat.add (Nat.mul (Nat.sub r1 1) D.ff) o2)) fun f ↦
       !Nat.beq r1 0 && !Nat.beq x 0 && Nat.beq (cQ x) o1 && Nat.beq (Nat.land f 3) 1 &&
         eqv D B (Nat.shiftRight f 2) o3 r2)) ||
-    (Nat.beq t 23 && Nat.blt 0 o2 && Nat.blt o2 256 && (natSeq (callIn D B (Nat.sub r1 1)) fun x ↦
+    (Nat.beq t 23 && Nat.blt 0 o2 && Nat.blt o2 256 && (let x := callIn D B (Nat.sub r1 1)
       natSeq (Nat.mul (cCallee x) 256) fun c ↦
       !Nat.beq r1 0 && !Nat.beq x 0 && !Nat.beq (cKind x) ctlDispatch && Nat.beq (cQ x) o1 && Nat.beq o3 o1 &&
         Nat.beq (gv wSelf D.self c) (Nat.add (cTgt x) 2) && Nat.beq (gv wSelf D.self (Nat.add c o2)) 1)) ||
-    (Nat.beq t 24 && (natSeq (callIn D B (Nat.sub r1 1)) fun x ↦
+    (Nat.beq t 24 && (let x := callIn D B (Nat.sub r1 1)
       !Nat.beq r1 0 && !Nat.beq x 0 && Nat.beq (cQ x) o1 && Nat.beq o2 0 &&
-        (natSeq (atomIn D B (Nat.sub r2 1)) fun r2x ↦
-         natSeq (bif Nat.beq r2 0 then bits (statC D o3) 2 64 else bif Nat.beq (kind r2x) 1 then bits (cstOf D r2x) 0 64 else 1) fun k0 ↦
+        (let r2x := atomIn D B (Nat.sub r2 1)
+         let k0 := bif Nat.beq r2 0 then bits (statC D o3) 2 64 else bif Nat.beq (kind r2x) 1 then bits (cstOf D r2x) 0 64 else 1
          gpEq P k0 (Nat.add D.entry (cR x)) && cstEq D B o3 r2 k0 0))) ||
-    (Nat.beq t 26 && (natSeq (tabIn D B (Nat.sub r1 1)) fun x ↦
+    (Nat.beq t 26 && (let x := tabIn D B (Nat.sub r1 1)
       !Nat.beq r1 0 && !Nat.beq x 0 && Nat.beq (cTgt x) o3 && Nat.beq (cSel x) o1 && Nat.beq (cBase x) o2)) ||
-    (Nat.beq t 27 && (natSeq (chainIn D B r1) fun x ↦
+    (Nat.beq t 27 && (let x := chainIn D B r1
       !Nat.beq x 0 && Nat.beq (bits x 0 16) o3 && Nat.beq (bits x 16 16) o1 && Nat.beq (bits x 32 32) o2)) ||
     (Nat.beq t 28 && Nat.beq o2 0 && Nat.beq (statC D o1) (Nat.add (Nat.mul 4 o3) 1) && known D B o3 r1) ||
     (Nat.beq t 29 && Nat.ble D.fs o1 && Nat.beq (nxC D (Nat.sub o1 D.fs)) 3 &&
@@ -283,17 +289,17 @@ noncomputable def instrOk (D : CD) (P : PowTree) (pc B t r1 r2 : ℕ) : OffsetIn
        (Nat.beq (Nat.land n 3) 1 && eqv D B (Nat.shiftRight n 2) o3 r1) ||
        (Nat.beq (Nat.land n 3) 2 && Nat.beq (Nat.shiftRight n 2) o3 && Nat.ble o3 1)))
   | .deref o1 o2 o3 .fp =>
-    (Nat.beq t 30 && Nat.beq o2 1 && (natSeq (callIn D B (Nat.sub r1 1)) fun x ↦
+    (Nat.beq t 30 && Nat.beq o2 1 && (let x := callIn D B (Nat.sub r1 1)
       !Nat.beq r1 0 && !Nat.beq x 0 && Nat.beq (cQ x) o1) && known D B o3 r2) ||
     (Nat.beq t 31 && Nat.beq o2 0 && known D B o3 r1 &&
-      (natSeq (statC D o1) fun s ↦
+      (let s := statC D o1
        Nat.beq (Nat.land s 3) 1 && Nat.beq (statC D (Nat.shiftRight s 2)) 1))
   | .deref o1 o2 o3 .pc =>
-    Nat.beq t 32 && Nat.beq o2 0 && (natSeq (callIn D B (Nat.sub r1 1)) fun x ↦
+    Nat.beq t 32 && Nat.beq o2 0 && (let x := callIn D B (Nat.sub r1 1)
       !Nat.beq r1 0 && !Nat.beq x 0 && Nat.beq (cQ x) o1 && Nat.beq (cR x) (Nat.add pc 2)) &&
       known D B o3 r2
   | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC =>
-    natSeq (atomIn D B (Nat.sub r1 1)) fun x ↦
+    let x := atomIn D B (Nat.sub r1 1)
     Nat.beq t 40 && !Nat.beq r1 0 && Nat.beq (kind x) 9 && Nat.beq (c0 x) out &&
       Nat.blt m0 65536 && Nat.blt m1 65536 && Nat.blt m2 65536 && Nat.blt m3 65536 &&
       Nat.blt (Nat.add tail 3) 65536 && Nat.blt b8 65536 && Nat.blt (Nat.add cap 3) 65536 &&
@@ -306,16 +312,16 @@ noncomputable def cellK (D : CD) (B o w : ℕ) : Bool :=
   natSeq (bits w 0 3) fun k ↦
   natSeq (bits w 3 18) fun r ↦
   (Nat.beq k 0 && Nat.ble o 1 && !D.main) ||
-  (Nat.beq k 1 && (natSeq (statC D o) fun s ↦ Nat.beq (Nat.land s 3) 1 || (Nat.beq (Nat.land s 3) 2 && Nat.beq (Nat.shiftRight s 66) 0))) ||
-  (Nat.beq k 2 && (natSeq (atomIn D B r) fun x ↦
+  (Nat.beq k 1 && (let s := statC D o; Nat.beq (Nat.land s 3) 1 || (Nat.beq (Nat.land s 3) 2 && Nat.beq (Nat.shiftRight s 66) 0))) ||
+  (Nat.beq k 2 && (let x := atomIn D B r
     natSeq (kind x) fun q ↦
     (Nat.beq q 1 && Nat.beq (c0 x) o && Nat.blt (cstOf D x) (Nat.pow 2 64)) ||
     (Nat.beq q 7 && (Nat.beq (c0 x) o || Nat.beq (c1 x) o)) ||
     (Nat.beq q 8 && (Nat.beq (c0 x) o || Nat.beq (c1 x) o)) ||
     (Nat.beq q 10 && Nat.beq (c0 x) o) || (Nat.beq q 6 && Nat.beq (c2 x) o))) ||
-  (Nat.beq k 3 && (natSeq (callIn D B r) fun x ↦ !Nat.beq x 0 && Nat.beq (cQ x) o)) ||
-  (Nat.beq k 4 && (natSeq (tabIn D B r) fun x ↦ !Nat.beq x 0 && Nat.beq (cTgt x) o)) ||
-  (Nat.beq k 5 && (natSeq (chainIn D B r) fun x ↦ !Nat.beq x 0 && Nat.beq (bits x 0 16) o)) ||
+  (Nat.beq k 3 && (let x := callIn D B r; !Nat.beq x 0 && Nat.beq (cQ x) o)) ||
+  (Nat.beq k 4 && (let x := tabIn D B r; !Nat.beq x 0 && Nat.beq (cTgt x) o)) ||
+  (Nat.beq k 5 && (let x := chainIn D B r; !Nat.beq x 0 && Nat.beq (bits x 0 16) o)) ||
   (Nat.beq k 6 && Nat.ble D.fs o && Nat.beq (nxC D (Nat.sub o D.fs)) 3)
 
 /-- A jump's cells `od`, `of` hold words of `K` by its lane's references `w1`, `w2`, and, unless
@@ -351,10 +357,8 @@ noncomputable def pcAt (D : CD) (P : PowTree) (ins : OffsetInstruction)
     (r : ℕ → ℕ → ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → Bool) (pc cur k : ℕ) (cs : List ℕ) (jn rn e B : ℕ) : Bool :=
   bif Nat.beq k 0 then
     List.rec (motive := fun _ ↦ Bool) false
-      (fun c cs' _ ↦ natSeq (Nat.land c 18446744073709551615) fun l ↦
-        natSeq (Nat.shiftRight c 64) fun c' ↦ pcLane D P ins r pc l c' 63 cs' jn rn e B) cs
-  else natSeq (Nat.land cur 18446744073709551615) fun l ↦
-    natSeq (Nat.shiftRight cur 64) fun c' ↦ pcLane D P ins r pc l c' (Nat.sub k 1) cs jn rn e B
+      (fun c cs' _ ↦ pcLane D P ins r pc (Nat.land c 18446744073709551615) (Nat.shiftRight c 64) 63 cs' jn rn e B) cs
+  else pcLane D P ins r pc (Nat.land cur 18446744073709551615) (Nat.shiftRight cur 64) (Nat.sub k 1) cs jn rn e B
 
 /-- **Every offset of the code passes its lane**, its block that of the layout's run holding it:
 at the current run's end `e`, run `rn` starts (its block `B`, its end the next run's start). -/
