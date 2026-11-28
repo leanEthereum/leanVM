@@ -28,8 +28,8 @@ names; the completeness data (`Data/Plumb`, `CplArms`), lists of references to t
 function's `plumb`, `fs` in its `Bundle.lean`), the frame sizes; each function's sharing certificate
 (`ShareX`, in its pack's `Shared*`); and the modules the kernel decides the checks in (the packs'
 `Shared*` over each function's data (`B2CPack`), and `Checked/`, `B2C/Shared/`, which link them or
-check what is not in the packs); each function's layout along its core blocks (`Local.Layout`) in
-its hash pack's `Layout.lean`, and the kernel's check of it in `LayoutOk.lean`; its completeness
+check what is not in the packs); each function's layout along its core blocks (`Local.Layout`)
+and the kernel's check of it in its hash pack's `Layout.lean`; its completeness
 certificate (`B2C.Cplc.CD`: its shared tables
 `Local.Tables`, each offset's justification by a static fact of its block's scope, `CplcGen`) in
 `Cplc.lean`, and the kernel's check of it in `CplcOk.lean`. `lake exe guest-cert --check` writes nothing
@@ -5420,27 +5420,24 @@ noncomputable def cert0 : Check.Cert where
 noncomputable def certs : List Check.Cert :=
 " ++ "\n".intercalate rows ++ " []
 " ++ tail
-  -- the layouts, by hash pack: the data (`Layout`), the kernel's checks (`LayoutOk`)
+  -- the layouts and the kernel's checks of them, by hash pack (`Layout`)
   let lnames (js : List ℕ) : String := match js with
     | [j] => s!"`{fns[j]!.name}`"
     | j :: js => s!"`{fns[j]!.name}` and {js.length} more"
     | [] => ""
-  let layFiles := ((List.range packCount).filterMap fun k =>
+  let layFiles := (List.range packCount).filterMap fun k =>
     let js := ((List.range (n + 1)).drop 1).filter fun j => packOf packCount (keys.getD j "") == k
     if js.isEmpty then none else
     let dir := s!"P{k}"
-    some [(packPath dir "Layout", packHeader dir "Layout" s!"The layouts of compiled functions {lnames js} (`Local.Layout`)." ++
-        "public import LeanVM.Guest.Local.Layout\nmeta import LeanVM.Guest.Packed.NatLit\n\n" ++ dataOptions ++
-        String.join (js.map fun j =>
-          s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++
-          s!"/-- `{fns[j]!.name}`: its layout. -/\nnoncomputable def layout : Local.Layout :=\n  " ++
-          layouts[j - 1]! ++ s!"\n\nend\nend {fnNs (keys.getD j "")}\n\n")),
-      (packPath dir "LayoutOk", packHeader dir "LayoutOk" s!"The kernel's checks of the layouts of compiled functions {lnames js}." ++
-        s!"public import {packMod dir "Layout"}\n\n" ++ asyncOff ++
-        String.join (js.map fun j =>
-          s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++
-          s!"/-- `{fns[j]!.name}`: its layout passes. -/\ntheorem layout_ok : layout.ok = true := by decide +kernel\n\n" ++
-          s!"end\nend {fnNs (keys.getD j "")}\n\n"))]).flatten
+    some (packPath dir "Layout", packHeader dir "Layout"
+        s!"The layouts of compiled functions {lnames js} (`Local.Layout`), and the kernel's checks of them." ++
+      "public import LeanVM.Guest.Local.Layout\nmeta import LeanVM.Guest.Packed.NatLit\n\n" ++ dataOptions ++ asyncOff ++
+      String.join (js.map fun j =>
+        s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++
+        s!"/-- `{fns[j]!.name}`: its layout. -/\nnoncomputable def layout : Local.Layout :=\n  " ++
+        layouts[j - 1]! ++ "\n\n" ++
+        s!"/-- `{fns[j]!.name}`: its layout passes. -/\ntheorem layout_ok : layout.ok = true := by decide +kernel\n\n" ++
+        s!"end\nend {fnNs (keys.getD j "")}\n\n"))
   -- the completeness certificates, by hash pack: the data (`Cplc`), the kernel's checks (`CplcOk`), which read
   -- each function's code from its bundle
   let bundleOf : Std.HashMap ℕ String := packs.foldl (fun m (dir, js) => js.foldl (fun m j => m.insert j dir) m) {}
@@ -5568,7 +5565,7 @@ noncomputable def certs : List Check.Cert :=
   let glueFiles := if kOnly then [] else cplcBlocks.map fun (js, b) =>
     let mods := js.flatMap fun j =>
       let d := hashDir (keys.getD j "")
-      [packMod d "CplcSk", packMod d "CplcSkFn", packMod d "CplcOk", packMod d "LayoutOk"] ++
+      [packMod d "CplcSk", packMod d "CplcSkFn", packMod d "CplcOk", packMod d "Layout"] ++
         piecesOf j "CplcSk" (fun j' => if skSmall j' then 0 else (cplcSkParts.getD (j' - 1) []).length) ++
         piecesOf j "CplcOk" (fun j' => (cplcCuts.getD (j' - 1) []).length)
     (cplcFnDir / s!"Fn{b}.lean",

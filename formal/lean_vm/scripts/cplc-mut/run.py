@@ -353,16 +353,16 @@ class Fn:
                 cache[n] = parse(src[n], defs)
             return cache[n]
 
-        # the family's checks: the theorems of its `LayoutOk`, `CplcOk*` and `CplcSk*` modules on the certificate
+        # the family's checks: the theorems of its `Layout`, `CplcOk*` and `CplcSk*` modules on the certificate
         self.thms, imps = [], set()
         for path in sorted(glob.glob(os.path.join(self.dir, '*.lean'))):
-            if re.fullmatch(r'(LayoutOk|CplcOk\d*|CplcSk(?:\d+|Fn)?)\.lean', os.path.basename(path)):
+            if re.fullmatch(r'(Layout|CplcOk\d*|CplcSk(?:\d+|Fn)?)\.lean', os.path.basename(path)):
                 text = open(path).read()
                 body = namespace(text, name)
                 if body:
                     imps |= set(re.findall(r'^public import (\S+)$', text, re.M))
                     self.thms += THM.findall(body)
-        self.imports = sorted(i for i in imps if not re.search(r'\.(LayoutOk|CplcOk\d*|CplcSk(?:\d+|Fn)?)$', i))
+        self.imports = sorted(i for i in imps if not re.search(r'\.(CplcOk\d*|CplcSk(?:\d+|Fn)?)$', i))
         sxs = {sx for _, st in self.thms for sx in sx_texts(st)}
         if len(sxs) != 1:
             sys.exit(f'{name}: no one skeleton context')
