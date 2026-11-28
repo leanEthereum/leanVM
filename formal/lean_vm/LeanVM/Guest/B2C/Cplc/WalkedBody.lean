@@ -363,7 +363,7 @@ theorem rowsOk_spec {n : ℕ} {ss : List Stmt} {p : ℕ} {es : List ℕ} {a b : 
 
 theorem chain0 (h : pinOk X = true) : gv wChain X.D.chain 0 = 0 := by
   simp only [pinOk, Bool.and_eq_true] at h
-  have := h.1.2
+  have := h.1.1.2
   simpa [chainRowOk] using this
 
 /-- **A body the skeleton walks is walked**, its atom rows passing. -/

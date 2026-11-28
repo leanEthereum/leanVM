@@ -737,10 +737,10 @@ noncomputable def skFold (X : SX) (n : ℕ) (st : SkSt) (q : ℕ) (s : Stmt) (_ 
   | _ => ctlStep X st q s
 
 /-- What every piece checks of the function: the certificate's frame size, entry and `main` the
-function's, the body's block no chained arm. -/
+function's, the body's block no chained arm, the first segment starting at the entry. -/
 noncomputable def pinOk (X : SX) : Bool :=
   (X.main || Nat.beq X.D.fs X.fs) && Nat.beq X.D.entry X.entry && X.D.main == X.main && chainRowOk X 0 [] 0 &&
-    Nat.beq X.D.L.n X.ni
+    Nat.beq X.D.L.n X.ni && Nat.beq (sStart (segR X.D 0)) 0
 
 /-- The body's block: its record, the context `⟨n, 0, 0⟩` of a body of `n` positions, `X.np`. -/
 noncomputable def bodyOk (X : SX) (n : ℕ) : Bool := Nat.beq n X.np && blkOk X 0 0 0 n 0 Local.kindBody 0

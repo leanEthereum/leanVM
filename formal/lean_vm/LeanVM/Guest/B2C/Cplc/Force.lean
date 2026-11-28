@@ -413,7 +413,7 @@ theorem fine_of_lastOkS : ∀ {ss : List Stmt}, lastOkS ss = true → Fine ss
 theorem pinOk_spec {X : SX} (h : pinOk X = true) :
     (X.main = true ∨ X.D.fs = X.fs) ∧ X.D.entry = X.entry ∧ X.D.main = X.main := by
   simp only [pinOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, Nat.beq_eq] at h
-  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2⟩
+  exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2⟩
 
 theorem tabsOk_spec {X : SX} (h : tabsOk X = true) :
     ptBelow wStat X.D.stat X.fs = true ∧ statRun X X.fs 0 X.P.stat = true ∧

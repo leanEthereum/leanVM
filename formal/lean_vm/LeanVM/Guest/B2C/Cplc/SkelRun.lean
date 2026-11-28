@@ -201,7 +201,12 @@ theorem inFr_mem : ∀ {cs : List ℕ}, inFr X cs = true → ∀ c ∈ cs, 2 ≤
 theorem pin_spec (h : pinOk X = true) :
     (X.main = true ∨ X.D.fs = X.fs) ∧ X.D.entry = X.entry ∧ X.D.main = X.main := by
   simp only [pinOk, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq, beq_iff_eq] at h
-  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2⟩
+  exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2⟩
+
+/-- The first segment starts at the entry. -/
+theorem pin_seg0 (h : pinOk X = true) : sStart (segR X.D 0) = 0 := by
+  simp only [pinOk, Bool.and_eq_true, Nat.beq_eq] at h
+  exact h.2
 
 theorem entryOf_core {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : entryOf (coreOf j).name = (fnOf j).entryPc := by
   unfold entryOf
