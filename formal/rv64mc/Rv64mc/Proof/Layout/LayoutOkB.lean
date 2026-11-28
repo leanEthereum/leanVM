@@ -10,16 +10,25 @@
   not fields: `tables` carries them to a caller. Only the statement: its proof from `Model.buildLayoutRust`, and its
   transport to memory through `build_layout`'s second contract, are the plan in track B1e's defence.
 
+  The facts of the constant `tablesRust` that `tables` carries are proved here, by kernel evaluation of the
+  constant: every table's opcode below `6`, every flush's form indexing its table's columns only (`FormIdxOk`, what
+  `Form::evaluate`'s no-abort contract asks, `ESumFormB.IdxOk`), every count column a column, every flush at most `16`
+  coordinates.
+
   ## Main definitions
 
-  * `kappasOf`, `LayoutOk`
+  * `kappasOf`, `LayoutOk`, `FormIdxOk`
+
+  ## Main results
+
+  * `tablesRust_opcode`, `tablesRust_idxOk`, `tablesRust_countColumns`, `tablesRust_coords`
 -/
 
 import Rv64mc.Model.Walk
 
 namespace Rv64mc.Proof.Layout.LayoutOkB
 
-open Rv64mc.Model
+open Rv64mc.Model LeanVM.Protocol.Verifier
 
 /-- The column kappas `build_layout` computes for a layout's sizes (`column_kappas`). -/
 def kappasOf (l : LayoutRust) : List ℕ :=
@@ -39,4 +48,24 @@ structure LayoutOk (l : LayoutRust) : Prop where
   tables : l.tables = tablesRust
   blocks : ∀ b ∈ l.push ++ l.pull ++ l.count, b.owner < 6 ∧ b.coordinates.length ≤ 16
 
+/-- **A form reads only the first `w` columns**: every monomial index below `w`. -/
+def FormIdxOk (w : ℕ) (f : Form) : Prop := ∀ t ∈ f.terms, ∀ i ∈ t.1, i < w
+
+instance (w : ℕ) (f : Form) : Decidable (FormIdxOk w f) := by unfold FormIdxOk; infer_instance
+
+theorem tablesRust_opcode : ∀ t ∈ tablesRust, t.opcode < 6 := by decide +kernel
+
+theorem tablesRust_idxOk : ∀ t ∈ tablesRust, ∀ c ∈ t.flushes.push ++ t.flushes.pull, ∀ f ∈ c, FormIdxOk t.width f := by
+  decide +kernel
+
+theorem tablesRust_countColumns : ∀ t ∈ tablesRust, ∀ l ∈ t.countColumns, l < t.width := by decide +kernel
+
+theorem tablesRust_coords : ∀ t ∈ tablesRust, ∀ c ∈ t.flushes.push ++ t.flushes.pull, c.length ≤ 16 := by
+  decide +kernel
+
 end Rv64mc.Proof.Layout.LayoutOkB
+
+/-- info: 'Rv64mc.Proof.Layout.LayoutOkB.tablesRust_idxOk' depends on axioms: [propext, Classical.choice,
+Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Layout.LayoutOkB.tablesRust_idxOk
