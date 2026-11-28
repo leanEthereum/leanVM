@@ -184,7 +184,7 @@ open LeanVM.Guest.Exec (natSeq PowTree)
 def bseq {α : Type} (b : Bool) (k : Bool → α) : α := cond b (k true) (k false)
 
 /-- Lanes per chunk of a table. -/
-def chunk : ℕ := 32
+def chunk : ℕ := 128
 
 /-- A table: chunks of `chunk` lanes as the leaves of a binary tree routed by the chunk index's low bits (an even
 index left, as `k / 2`); a missing chunk a leaf `0`. -/
@@ -192,11 +192,16 @@ inductive LT where
   | leaf (m : ℕ)
   | node (l r : LT)
 
+/-- The leaf of a table holding its chunk `k`. -/
+def leafAt (t : LT) (k : ℕ) : ℕ :=
+  LT.rec (motive := fun _ => ℕ → ℕ) (fun m _ => m)
+    (fun _ _ gl gr k => cond (Nat.beq (Nat.mod k 2) 0) (gl (Nat.div k 2)) (gr (Nat.div k 2))) t k
+
+/-- **A cursor at lane `i`**: the lanes of `i`'s chunk from `i` on, lane `i` the low 64 bits. -/
+def cur (t : LT) (i : ℕ) : ℕ := Nat.shiftRight (leafAt t (Nat.div i 128)) (Nat.mul 64 (Nat.mod i 128))
+
 /-- Lane `i` (64 bits) of a table. -/
-def lane (t : LT) (i : ℕ) : ℕ :=
-  natSeq (Nat.mod i 32) fun j =>
-  LT.rec (motive := fun _ => ℕ → ℕ) (fun m _ => Packed.lane m 64 j)
-    (fun _ _ gl gr k => cond (Nat.beq (Nat.mod k 2) 0) (gl (Nat.div k 2)) (gr (Nat.div k 2))) t (Nat.div i 32)
+def lane (t : LT) (i : ℕ) : ℕ := Nat.mod (cur t i) 18446744073709551616
 
 /-- The tables of a function's items, and their row counts. -/
 structure Tabs where
@@ -282,9 +287,166 @@ def mergeOk (T : Tabs) (m : ℕ) : Bool :=
   natSeq (lane T.B (lane T.M (4 * m + 2))) fun b =>
     mergeGo T a b c (lane T.M (4 * m + 3)) (Nat.mod c 256) 0 0 0
 
-/-- **Every product row**, each by its merge walk. -/
-def prodsOk (T : Tabs) : Bool :=
-  Nat.rec (motive := fun _ => Bool) true (fun m r => r && mergeOk T m) T.nM
+/-- The cursor `u` at lane `i` moved to lane `i + 1`: shifted, or the next chunk's leaf (`adv_cur`). -/
+def adv (t : LT) (i u : ℕ) : ℕ :=
+  cond (Nat.beq (Nat.mod (i + 1) 128) 0) (cur t (i + 1)) (Nat.div u 18446744073709551616)
+
+/-- Entry `j` of bases with `n` entries, at the cursor `u`, or `2^52` past the end. -/
+def ent (n j u : ℕ) : ℕ := cond (Nat.blt j n) (Nat.mod u 18446744073709551616) 4503599627370496
+
+/-- **`mergeGo` reading the entries by cursors** `uc`, `ua`, `ub` (`mergeGoC_eq`): the lanes of `BE` read in order,
+one chunk at a time. -/
+def mergeGoC (T : Tabs) (a b c S : ℕ) (n : ℕ) : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool :=
+  Nat.rec (motive := fun _ => ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool)
+    (fun _ ia ib _ _ _ => Nat.beq ia (Nat.mod a 256) && Nat.beq ib (Nat.mod b 256))
+    (fun _ r ic ia ib uc ua ub =>
+      cond (Nat.beq (Nat.div (ent (Nat.mod a 256) ia ua) 2048) (Nat.div (ent (Nat.mod c 256) ic uc) 2048))
+        (cond (Nat.beq (Nat.div (ent (Nat.mod b 256) ib ub) 2048) (Nat.div (ent (Nat.mod c 256) ic uc) 2048))
+          (Nat.beq (Nat.mod (ent (Nat.mod c 256) ic uc) 2048)
+              (Nat.add (Nat.mod (ent (Nat.mod a 256) ia ua) 2048) (Nat.mul S (Nat.mod (ent (Nat.mod b 256) ib ub) 2048))) &&
+            r (ic + 1) (ia + 1) (ib + 1) (adv T.BE (Nat.div c 256 + ic) uc) (adv T.BE (Nat.div a 256 + ia) ua)
+              (adv T.BE (Nat.div b 256 + ib) ub))
+          (Nat.blt (Nat.div (ent (Nat.mod c 256) ic uc) 2048) (Nat.div (ent (Nat.mod b 256) ib ub) 2048) &&
+            Nat.beq (ent (Nat.mod c 256) ic uc) (ent (Nat.mod a 256) ia ua) &&
+            r (ic + 1) (ia + 1) ib (adv T.BE (Nat.div c 256 + ic) uc) (adv T.BE (Nat.div a 256 + ia) ua) ub))
+        (Nat.beq (Nat.div (ent (Nat.mod b 256) ib ub) 2048) (Nat.div (ent (Nat.mod c 256) ic uc) 2048) &&
+          Nat.blt (Nat.div (ent (Nat.mod c 256) ic uc) 2048) (Nat.div (ent (Nat.mod a 256) ia ua) 2048) &&
+          Nat.beq (Nat.mod (ent (Nat.mod c 256) ic uc) 2048) (Nat.mul S (Nat.mod (ent (Nat.mod b 256) ib ub) 2048)) &&
+          r (ic + 1) ia (ib + 1) (adv T.BE (Nat.div c 256 + ic) uc) ua (adv T.BE (Nat.div b 256 + ib) ub))) n
+
+/-- A product row `(C, A, B, S)` by its merge walk (`mergeOk`'s, by cursors). -/
+def mergeRow (T : Tabs) (C A B S : ℕ) : Bool :=
+  natSeq (lane T.B C) fun c => natSeq (lane T.B A) fun a => natSeq (lane T.B B) fun b =>
+    mergeGoC T a b c S (Nat.mod c 256) 0 0 0 (cur T.BE (Nat.div c 256)) (cur T.BE (Nat.div a 256))
+      (cur T.BE (Nat.div b 256))
+
+/-- The `n` product rows from row `m`, the cursor `u` at its first lane. -/
+def prodsGo (T : Tabs) (n : ℕ) : ℕ → ℕ → Bool :=
+  Nat.rec (motive := fun _ => ℕ → ℕ → Bool) (fun _ _ => true)
+    (fun _ r m u => mergeRow T (Nat.mod u 18446744073709551616) (Nat.mod (Nat.div u 18446744073709551616) 18446744073709551616)
+        (Nat.mod (Nat.div u 340282366920938463463374607431768211456) 18446744073709551616)
+        (Nat.mod (Nat.div u 6277101735386680763835789423207666416102355444464034512896) 18446744073709551616) &&
+      r (m + 1) (cond (Nat.beq (Nat.mod (m + 1) 32) 0) (cur T.M (4 * (m + 1)))
+        (Nat.div u 115792089237316195423570985008687907853269984665640564039457584007913129639936))) n
+
+/-- **Every product row**, each by its merge walk (`prodsOk_mergeOk`): the rows of `M` and the entries of `BE` read
+in order by cursors. -/
+def prodsOk (T : Tabs) : Bool := prodsGo T T.nM 0 (cur T.M 0)
+
+/-! ### The cursors' reads -/
+
+theorem lane_cur (t : LT) (i : ℕ) : lane t i = Nat.mod (cur t i) 18446744073709551616 := rfl
+
+theorem cur_succ (t : LT) {i : ℕ} (h : Nat.mod (i + 1) 128 ≠ 0) :
+    cur t (i + 1) = Nat.div (cur t i) 18446744073709551616 := by
+  have h' : (i + 1) % 128 ≠ 0 := h
+  have hd : Nat.div (i + 1) 128 = Nat.div i 128 := by show (i + 1) / 128 = i / 128; omega
+  have hm : Nat.mod (i + 1) 128 = Nat.mod i 128 + 1 := by show (i + 1) % 128 = i % 128 + 1; omega
+  unfold cur
+  rw [hd, hm]
+  show _ >>> (64 * (i % 128 + 1)) = (_ >>> (64 * (i % 128))) / 18446744073709551616
+  rw [Nat.mul_add, Nat.shiftRight_add, Nat.shiftRight_eq_div_pow]
+
+theorem adv_cur (t : LT) (i : ℕ) : adv t i (cur t i) = cur t (i + 1) := by
+  unfold adv
+  cases h : Nat.beq (Nat.mod (i + 1) 128) 0
+  · exact (cur_succ t (Nat.ne_of_beq_eq_false h)).symm
+  · rfl
+
+theorem ent_cur (T : Tabs) (b j : ℕ) :
+    ent (Nat.mod b 256) j (cur T.BE (Nat.div b 256 + j)) = entry T b j := by
+  unfold ent entry
+  rw [lane_cur]
+  rfl
+
+theorem mergeGo_succ (T : Tabs) (a b c S n ic ia ib : ℕ) :
+    mergeGo T a b c S (n + 1) ic ia ib =
+      cond (Nat.beq (Nat.div (entry T a ia) 2048) (Nat.div (entry T c ic) 2048))
+        (cond (Nat.beq (Nat.div (entry T b ib) 2048) (Nat.div (entry T c ic) 2048))
+          (Nat.beq (Nat.mod (entry T c ic) 2048)
+              (Nat.add (Nat.mod (entry T a ia) 2048) (Nat.mul S (Nat.mod (entry T b ib) 2048))) &&
+            mergeGo T a b c S n (ic + 1) (ia + 1) (ib + 1))
+          (Nat.blt (Nat.div (entry T c ic) 2048) (Nat.div (entry T b ib) 2048) && Nat.beq (entry T c ic) (entry T a ia) &&
+            mergeGo T a b c S n (ic + 1) (ia + 1) ib))
+        (Nat.beq (Nat.div (entry T b ib) 2048) (Nat.div (entry T c ic) 2048) &&
+          Nat.blt (Nat.div (entry T c ic) 2048) (Nat.div (entry T a ia) 2048) &&
+          Nat.beq (Nat.mod (entry T c ic) 2048) (Nat.mul S (Nat.mod (entry T b ib) 2048)) &&
+          mergeGo T a b c S n (ic + 1) ia (ib + 1)) := by
+  delta mergeGo
+  simp only [Exec.natSeq_eq]
+
+theorem mergeGoC_succ (T : Tabs) (a b c S n ic ia ib uc ua ub : ℕ) :
+    mergeGoC T a b c S (n + 1) ic ia ib uc ua ub =
+      cond (Nat.beq (Nat.div (ent (Nat.mod a 256) ia ua) 2048) (Nat.div (ent (Nat.mod c 256) ic uc) 2048))
+        (cond (Nat.beq (Nat.div (ent (Nat.mod b 256) ib ub) 2048) (Nat.div (ent (Nat.mod c 256) ic uc) 2048))
+          (Nat.beq (Nat.mod (ent (Nat.mod c 256) ic uc) 2048)
+              (Nat.add (Nat.mod (ent (Nat.mod a 256) ia ua) 2048) (Nat.mul S (Nat.mod (ent (Nat.mod b 256) ib ub) 2048))) &&
+            mergeGoC T a b c S n (ic + 1) (ia + 1) (ib + 1) (adv T.BE (Nat.div c 256 + ic) uc)
+              (adv T.BE (Nat.div a 256 + ia) ua) (adv T.BE (Nat.div b 256 + ib) ub))
+          (Nat.blt (Nat.div (ent (Nat.mod c 256) ic uc) 2048) (Nat.div (ent (Nat.mod b 256) ib ub) 2048) &&
+            Nat.beq (ent (Nat.mod c 256) ic uc) (ent (Nat.mod a 256) ia ua) &&
+            mergeGoC T a b c S n (ic + 1) (ia + 1) ib (adv T.BE (Nat.div c 256 + ic) uc)
+              (adv T.BE (Nat.div a 256 + ia) ua) ub))
+        (Nat.beq (Nat.div (ent (Nat.mod b 256) ib ub) 2048) (Nat.div (ent (Nat.mod c 256) ic uc) 2048) &&
+          Nat.blt (Nat.div (ent (Nat.mod c 256) ic uc) 2048) (Nat.div (ent (Nat.mod a 256) ia ua) 2048) &&
+          Nat.beq (Nat.mod (ent (Nat.mod c 256) ic uc) 2048) (Nat.mul S (Nat.mod (ent (Nat.mod b 256) ib ub) 2048)) &&
+          mergeGoC T a b c S n (ic + 1) ia (ib + 1) (adv T.BE (Nat.div c 256 + ic) uc) ua
+            (adv T.BE (Nat.div b 256 + ib) ub)) := rfl
+
+/-- **The merge walk by cursors** is `mergeGo`, the cursors at the entries' lanes. -/
+theorem mergeGoC_eq (T : Tabs) (a b c S : ℕ) : ∀ (n ic ia ib : ℕ),
+    mergeGoC T a b c S n ic ia ib (cur T.BE (Nat.div c 256 + ic)) (cur T.BE (Nat.div a 256 + ia))
+      (cur T.BE (Nat.div b 256 + ib)) = mergeGo T a b c S n ic ia ib
+  | 0, _, _, _ => rfl
+  | n + 1, ic, ia, ib => by
+    rw [mergeGoC_succ, mergeGo_succ, ent_cur, ent_cur, ent_cur, adv_cur, adv_cur, adv_cur]
+    simp only [Nat.add_assoc, mergeGoC_eq T a b c S n]
+
+theorem mergeOk_row (T : Tabs) (m : ℕ) :
+    mergeOk T m = mergeRow T (lane T.M (4 * m)) (lane T.M (4 * m + 1)) (lane T.M (4 * m + 2)) (lane T.M (4 * m + 3)) := by
+  unfold mergeOk mergeRow
+  simp only [Exec.natSeq_eq]
+  rw [← mergeGoC_eq]
+  simp only [Nat.add_zero]
+
+theorem ndiv_ndiv (x a b : ℕ) : Nat.div (Nat.div x a) b = Nat.div x (a * b) := Nat.div_div_eq_div_mul x a b
+
+theorem prodsGo_spec (T : Tabs) : ∀ (n m : ℕ), Nat.mod (4 * m) 128 + 3 < 128 →
+    prodsGo T n m (cur T.M (4 * m)) = true → ∀ k, m ≤ k → k < m + n → mergeOk T k = true
+  | 0, m, _, _, k, h1, h2 => by omega
+  | n + 1, m, hm, h, k, h1, h2 => by
+    change (mergeRow T _ _ _ _ && prodsGo T n (m + 1) _) = true at h
+    rw [Bool.and_eq_true] at h
+    have hm' : (4 * m) % 128 + 3 < 128 := hm
+    have c1 : cur T.M (4 * m + 1) = Nat.div (cur T.M (4 * m)) 18446744073709551616 :=
+      cur_succ T.M (by show (4 * m + 1) % 128 ≠ 0; omega)
+    have c2 : cur T.M (4 * m + 1 + 1) = Nat.div (cur T.M (4 * m + 1)) 18446744073709551616 :=
+      cur_succ T.M (by show (4 * m + 1 + 1) % 128 ≠ 0; omega)
+    have c3 : cur T.M (4 * m + 2 + 1) = Nat.div (cur T.M (4 * m + 2)) 18446744073709551616 :=
+      cur_succ T.M (by show (4 * m + 2 + 1) % 128 ≠ 0; omega)
+    rcases Nat.eq_or_lt_of_le h1 with rfl | h1
+    · rw [mergeOk_row, lane_cur, lane_cur, lane_cur, lane_cur, show 4 * m + 3 = 4 * m + 2 + 1 from rfl, c3,
+        show 4 * m + 2 = 4 * m + 1 + 1 from rfl, c2, c1]
+      simp only [ndiv_ndiv, Nat.reduceMul]
+      exact h.1
+    · refine prodsGo_spec T n (m + 1) (by show (4 * (m + 1)) % 128 + 3 < 128; omega) ?_ k (by omega) (by omega)
+      have hn : cond (Nat.beq (Nat.mod (m + 1) 32) 0) (cur T.M (4 * (m + 1)))
+          (Nat.div (cur T.M (4 * m)) 115792089237316195423570985008687907853269984665640564039457584007913129639936) =
+          cur T.M (4 * (m + 1)) := by
+        cases hb : Nat.beq (Nat.mod (m + 1) 32) 0
+        · have hb' : (m + 1) % 32 ≠ 0 := Nat.ne_of_beq_eq_false hb
+          have h4 : cur T.M (4 * m + 3 + 1) = Nat.div (cur T.M (4 * m + 3)) 18446744073709551616 :=
+            cur_succ T.M (by show (4 * m + 3 + 1) % 128 ≠ 0; omega)
+          rw [show 4 * (m + 1) = 4 * m + 3 + 1 by omega, h4, show 4 * m + 3 = 4 * m + 2 + 1 from rfl, c3,
+            show 4 * m + 2 = 4 * m + 1 + 1 from rfl, c2, c1]
+          simp only [ndiv_ndiv, Nat.reduceMul, Bool.cond_false]
+        · rfl
+      rw [← hn]
+      exact h.2
+
+/-- **The product rows' merge walks**: `prodsOk` checks `mergeOk` of every row below `nM`. -/
+theorem prodsOk_mergeOk {T : Tabs} (h : prodsOk T = true) {m : ℕ} (hm : m < T.nM) : mergeOk T m = true :=
+  prodsGo_spec T T.nM 0 (by decide) h m (Nat.zero_le _) (by omega)
 
 /-- Product row `m` is `(C, A, B, S)` on the bases of the cells `c`, `a`, `b`. -/
 def isM (T : Tabs) (m c a b S : ℕ) : Bool :=
