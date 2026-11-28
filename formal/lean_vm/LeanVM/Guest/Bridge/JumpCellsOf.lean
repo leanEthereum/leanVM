@@ -42,7 +42,7 @@ theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2
   unfold jcData jcDataD at hd
   simp only [Bool.and_eq_true] at hd
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hstat, harms⟩, hsites⟩, huniq⟩, hextra⟩, hblock⟩, hloop⟩, -⟩, -⟩ := hd
-  have hcont := Check.cont_of (End.winOk_of h1 h2)
+  have hcont := (End.staticOk_of h1 h2).cont
   have hwc : walk e.σ (coreOf (i0 + 1)).body = .ret (e.pre ++ e.es) vs := by rw [hcore]; exact hw
   have hes : ∀ es' vs', walk e.σ e.fn.body = .ret es' vs' → es' = e.pre ++ e.es := fun es' vs' h' ↦ by
     rw [hw] at h'; exact (Out.ret.inj h').1.symm

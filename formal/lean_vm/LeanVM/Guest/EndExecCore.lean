@@ -18,6 +18,7 @@ public import LeanVM.Guest.EndExecLoop
 public import LeanVM.Guest.EndExecChain
 public import LeanVM.Guest.EndExecCoreResAll
 public import LeanVM.Guest.EndExecCoreSt
+import LeanVM.Guest.WinOkOf
 
 /-!
 # The core route's honest frames
@@ -265,7 +266,7 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
   unfold jcData jcDataD at hd
   simp only [Bool.and_eq_true] at hd
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hstat, harms⟩, -⟩, -⟩, hextra⟩, hblock⟩, -⟩, -⟩, -⟩ := hd
-  have hcont := Check.cont_of (End.winOk_of (by omega) hj2)
+  have hcont := (End.staticOk_of (by omega) hj2).cont
   have hstatB : ∀ {o : ℕ} {w : PC}, (o, w) ∈ (plumbOf j).stat →
       cellAt L fp o = some (w.word fp) ∧ (∀ a b, w = .k a b → a < 2 ^ 64 ∧ b < 2 ^ 64) := by
     intro o w hm

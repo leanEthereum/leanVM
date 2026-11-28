@@ -14,6 +14,7 @@ public import LeanVM.Guest.B2C.FrameAll
 public import LeanVM.Guest.B2C.KFacts
 public import LeanVM.Guest.B2C.Chained
 public import LeanVM.Guest.B2C.Chain
+import LeanVM.Guest.WinOkOf
 
 /-!
 # B2's completeness at the deployed instance

@@ -12,11 +12,12 @@ public import LeanVM.Guest.B2C.ShareFacts
 /-!
 # The local sharing check, unpacked
 
-`shareCheckL` holding gives (`checkL_spec`): its once-per-function parts, the parameters'
-occurrences, and the walk's step at every position from a pre-order sequence of states. From
-those: every operand of a statement (`Opd`) passes `occOk` with some next number
-(`opd_occ`), so its value is numbered (`opd_lt`); every value number has a home where `homeOk`
-holds (`home_exists`); every anchor is checked at its position (`anchor_exists`).
+`shareCheckL` holding gives its once-per-function parts, the parameters' occurrences, and the
+walk's step at every position from a pre-order sequence of states (`walkL_spec`, `WalkL`). From
+those, position by position (`checkL_spec`, `CheckL`, what the soundness proofs read): every operand
+of a statement (`Opd`) passes `occOk` with some next number (`opd_occ`), so its value is numbered
+(`opd_lt`); every value number has a home where `homeOk` holds (`home_exists`); every anchor is
+checked at its position (`anchor_exists`); every position lists its temporaries and runs.
 -/
 
 namespace LeanVM.Guest.B2C.ShareL
@@ -161,8 +162,9 @@ def Opd (cf : Core.Fn) (T : Tabs) (q i : ℕ) (v : V) (st : Stmt) (cx : Ctx) : P
   ((q = 0 ∧ st = .ret cf.params ∧ cx = c0 T) ∨ (1 ≤ q ∧ AtL (c0 T) 1 cf.body q st cx)) ∧
     (ownVals st)[i]? = some v
 
-/-- **What the check says**, unpacked. -/
-structure CheckL (cf : Core.Fn) (C : Cert) (P : Plumb) (fs : ℕ) (main : Bool) (mc : ℕ) (T : Tabs) : Prop where
+/-- **What the walk says**: the once-per-function parts, and the step at every position from a
+sequence of states. -/
+structure WalkL (cf : Core.Fn) (C : Cert) (P : Plumb) (fs : ℕ) (main : Bool) (mc : ℕ) (T : Tabs) : Prop where
   lists : listsOk P fs = true
   apart : apartOkL C P main mc = true
   sites : freeOk T (siteCells P) = true
@@ -177,7 +179,7 @@ structure CheckL (cf : Core.Fn) (C : Cert) (P : Plumb) (fs : ℕ) (main : Bool) 
     f T.e = (C.locs.length, T.nat) ∧
     ∀ q s c', AtL (c0 T) 1 cf.body q s c' → step (fnK cf C P fs main mc T) (f q) q s c' = some (f (q + 1))
 
-theorem checkL_spec (h : shareCheckL cf C P fs main mc T = true) : CheckL cf C P fs main mc T := by
+theorem walkL_spec (h : shareCheckL cf C P fs main mc T = true) : WalkL cf C P fs main mc T := by
   unfold shareCheckL staticL at h
   simp only [Bool.and_eq_true, allR_eq, List.all_eq_true, Nat.blt_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hl, ha⟩, hs⟩, har⟩, hst⟩, ht⟩, hlo⟩, hnv⟩, hp⟩, h⟩ := h
@@ -209,7 +211,7 @@ section Facts
 variable {cf : Core.Fn} {C : Cert} {P : Plumb} {fs : ℕ} {main : Bool} {mc : ℕ} {T : Tabs}
 
 /-- The walk's counters at a position: before it, and after. -/
-theorem steps_mono (H : CheckL cf C P fs main mc T) {f : ℕ → ℕ × ℕ}
+theorem steps_mono (H : WalkL cf C P fs main mc T) {f : ℕ → ℕ × ℕ}
     (hst : ∀ q s c', AtL (c0 T) 1 cf.body q s c' → step (fnK cf C P fs main mc T) (f q) q s c' = some (f (q + 1)))
     {q : ℕ} (h1 : 1 ≤ q) (h2 : q < T.e) : (f q).1 ≤ (f (q + 1)).1 ∧ (f q).2 ≤ (f (q + 1)).2 := by
   obtain ⟨s, c', hat⟩ := atL_exists (c0 T) 1 cf.body q h1 (by rw [H.e] at h2; omega)
@@ -230,7 +232,7 @@ theorem mono_le {g : ℕ → ℕ} {lo : ℕ} : ∀ (d : ℕ), (∀ q, lo ≤ q �
         exact ⟨(ih d le_rfl).1.trans hd, le_rfl⟩
 
 /-- **Every operand passes `occOk`**, with a next number at most the number of values. -/
-theorem opd_occ (H : CheckL cf C P fs main mc T) {q i : ℕ} {v : V} {st : Stmt} {cx : Ctx}
+theorem WalkL.opd_occ (H : WalkL cf C P fs main mc T) {q i : ℕ} {v : V} {st : Stmt} {cx : Ctx}
     (h : Opd cf T q i v st cx) : ∃ n n', n' ≤ C.locs.length ∧
       occOk (fnK cf C P fs main mc T) st q i cx v n = some n' := by
   obtain ⟨n0, f, hp, hf1, hfe, hst⟩ := H.run
@@ -256,14 +258,8 @@ theorem opd_occ (H : CheckL cf C P fs main mc T) {q i : ℕ} {v : V} {st : Stmt}
     rw [Nat.zero_add] at hoc
     exact ⟨m, m', hm'.trans this, hoc⟩
 
-/-- **Every operand's value is numbered.** -/
-theorem opd_lt (H : CheckL cf C P fs main mc T) {q i : ℕ} {v : V} {st : Stmt} {cx : Ctx}
-    (h : Opd cf T q i v st cx) : v.idx < C.locs.length := by
-  obtain ⟨n, n', hn', ho⟩ := opd_occ H h
-  rcases (occOk_spec _ ho).2 with ⟨h1, rfl, -⟩ | ⟨h1, rfl, -⟩ <;> omega
-
 /-- **Every value has a home**, where `homeOk` holds. -/
-theorem home_exists (H : CheckL cf C P fs main mc T) {u : ℕ} (hu : u < C.locs.length) :
+theorem WalkL.home_exists (H : WalkL cf C P fs main mc T) {u : ℕ} (hu : u < C.locs.length) :
     ∃ q i v st cx, Opd cf T q i v st cx ∧ v.idx = u ∧
       homeOk (fnK cf C P fs main mc T) st q i cx u (vlane (fnK cf C P fs main mc T) u) = true := by
   obtain ⟨n0, f, hp, hf1, hfe, hst⟩ := H.run
@@ -283,7 +279,7 @@ theorem home_exists (H : CheckL cf C P fs main mc T) {u : ℕ} (hu : u < C.locs.
     exact ⟨q, k, v, s, c', ⟨.inr ⟨hq1, hat⟩, hv⟩, hvu, hh⟩
 
 /-- **Every anchor is checked at its position.** -/
-theorem anchor_exists (H : CheckL cf C P fs main mc T) {m : ℕ} (hm : m < T.nat) :
+theorem WalkL.anchor_exists (H : WalkL cf C P fs main mc T) {m : ℕ} (hm : m < T.nat) :
     ∃ st cx, AtL (c0 T) 1 cf.body (aP (T.aLane m)) st cx ∧
       anchorOk (fnK cf C P fs main mc T) st cx (T.aLane m) = true := by
   obtain ⟨n0, f, hp, hf1, hfe, hst⟩ := H.run
@@ -299,7 +295,70 @@ theorem anchor_exists (H : CheckL cf C P fs main mc T) {m : ℕ} (hm : m < T.nat
   have hpq' : aP (T.aLane m) = q := hpq
   exact ⟨s, c', by rw [hpq']; exact hat, hok⟩
 
+/-- The listed temporaries and runs at every position. -/
+theorem WalkL.listed (H : WalkL cf C P fs main mc T) {q : ℕ} {s : Stmt} {cx : Ctx}
+    (hat : AtL (c0 T) 1 cf.body q s cx) : listedOk (fnK cf C P fs main mc T) s = true := by
+  obtain ⟨n0, f, -, -, -, hst⟩ := H.run
+  exact (step_spec _ (hst q s cx hat)).1
+
 end Facts
+
+/-! ## The check, position by position -/
+
+section Check
+
+variable {cf : Core.Fn} {C : Cert} {P : Plumb} {fs : ℕ} {main : Bool} {mc : ℕ} {T : Tabs}
+
+/-- **What the check says**, position by position: the once-per-function parts; every operand
+passes `occOk`; every value has a home where `homeOk` holds; every anchor holds at its position;
+every position lists its temporaries and runs. The walk gives it (`checkL_spec`); so may any check
+that establishes these facts otherwise, such as one over the image's columns. -/
+structure CheckL (cf : Core.Fn) (C : Cert) (P : Plumb) (fs : ℕ) (main : Bool) (mc : ℕ) (T : Tabs) : Prop where
+  lists : listsOk P fs = true
+  apart : apartOkL C P main mc = true
+  sites : freeOk T (siteCells P) = true
+  arms : freeOk T (P.arms.map fun a ↦ a.2.1) = true
+  stat : statOk T P.stat = true
+  tmps : tmpsOk T P.tmps = true
+  locs : locsOk T C.locs = true
+  nv : T.nv = C.locs.length
+  params : ∀ v ∈ cf.params, vCell (T.vLane v.idx) < fs
+  e : T.e = 1 + sizeL cf.body
+  occ : ∀ {q i : ℕ} {v : V} {st : Stmt} {cx : Ctx}, Opd cf T q i v st cx → ∃ n n', n' ≤ C.locs.length ∧
+    occOk (fnK cf C P fs main mc T) st q i cx v n = some n'
+  home : ∀ {u : ℕ}, u < C.locs.length → ∃ q i v st cx, Opd cf T q i v st cx ∧ v.idx = u ∧
+    homeOk (fnK cf C P fs main mc T) st q i cx u (vlane (fnK cf C P fs main mc T) u) = true
+  anchor : ∀ {m : ℕ}, m < T.nat → ∃ st cx, AtL (c0 T) 1 cf.body (aP (T.aLane m)) st cx ∧
+    anchorOk (fnK cf C P fs main mc T) st cx (T.aLane m) = true
+  listed : ∀ {q : ℕ} {s : Stmt} {cx : Ctx}, AtL (c0 T) 1 cf.body q s cx → listedOk (fnK cf C P fs main mc T) s = true
+
+theorem checkL_spec (h : shareCheckL cf C P fs main mc T = true) : CheckL cf C P fs main mc T :=
+  have H := walkL_spec h
+  ⟨H.lists, H.apart, H.sites, H.arms, H.stat, H.tmps, H.locs, H.nv, H.params, H.e, H.opd_occ, H.home_exists,
+    H.anchor_exists, H.listed⟩
+
+/-- **Every operand passes `occOk`**, with a next number at most the number of values. -/
+theorem opd_occ (H : CheckL cf C P fs main mc T) {q i : ℕ} {v : V} {st : Stmt} {cx : Ctx}
+    (h : Opd cf T q i v st cx) : ∃ n n', n' ≤ C.locs.length ∧
+      occOk (fnK cf C P fs main mc T) st q i cx v n = some n' := H.occ h
+
+/-- **Every operand's value is numbered.** -/
+theorem opd_lt (H : CheckL cf C P fs main mc T) {q i : ℕ} {v : V} {st : Stmt} {cx : Ctx}
+    (h : Opd cf T q i v st cx) : v.idx < C.locs.length := by
+  obtain ⟨n, n', hn', ho⟩ := H.occ h
+  rcases (occOk_spec _ ho).2 with ⟨h1, rfl, -⟩ | ⟨h1, rfl, -⟩ <;> omega
+
+/-- **Every value has a home**, where `homeOk` holds. -/
+theorem home_exists (H : CheckL cf C P fs main mc T) {u : ℕ} (hu : u < C.locs.length) :
+    ∃ q i v st cx, Opd cf T q i v st cx ∧ v.idx = u ∧
+      homeOk (fnK cf C P fs main mc T) st q i cx u (vlane (fnK cf C P fs main mc T) u) = true := H.home hu
+
+/-- **Every anchor is checked at its position.** -/
+theorem anchor_exists (H : CheckL cf C P fs main mc T) {m : ℕ} (hm : m < T.nat) :
+    ∃ st cx, AtL (c0 T) 1 cf.body (aP (T.aLane m)) st cx ∧
+      anchorOk (fnK cf C P fs main mc T) st cx (T.aLane m) = true := H.anchor hm
+
+end Check
 
 end
 end LeanVM.Guest.B2C.ShareL
