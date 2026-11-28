@@ -145,7 +145,7 @@ constant.
   witnessed, the rest guaranteed by the tail call.
 * **Branches.** An `ite` or a `match` pushes its frame (`push`).
 
-At the entry (`tabsOk`): no `S` row, id `0` no base, `n < 2^20 - 1`. At the end (`walk`): the arm ends all used, the
+At the entry (`tabsOk`): no `S` row, id `0` no base, `n < 2^20 - 1`, no `W` row `NONE`. At the end (`walk`): the arm ends all used, the
 walk at `exit`, the frames left popped at `exit` with their joins, the stream used up, and the counters at the
 tables' counts.
 
@@ -1142,9 +1142,10 @@ def done (T : Tabs) (st : WS) : Bool :=
     Nat.beq st.nA T.nA
 
 /-- **The tables' own checks**: no `S` row (none is justified yet), bases id `0` no base (a cell below `2^32` the
-constant `off`), and a body of `n < 2^20 - 1` positions (scopes' 20-bit lanes, `NONE` no position). -/
+constant `off`), a body of `n < 2^20 - 1` positions (scopes' 20-bit lanes, `NONE` no position), and no `W` row
+`NONE` (no row). -/
 def tabsOk (T : Tabs) (n : ℕ) : Bool :=
-  Nat.beq T.nS 0 && Nat.beq (Nat.mod (lane T.B 0) 256) 0 && Nat.blt n 1048575
+  Nat.beq T.nS 0 && Nat.beq (Nat.mod (lane T.B 0) 256) 0 && Nat.blt n 1048575 && Nat.ble T.nW 1048575
 
 /-- **The tables' entry checks** (`tabsOk`), the products, the preconditions' and entry runs' rows. -/
 def entryOk (T : Tabs) (n m : ℕ) (H : HCert) : Bool :=
