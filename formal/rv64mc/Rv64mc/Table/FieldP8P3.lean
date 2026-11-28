@@ -9,7 +9,7 @@
   ## Main results
 
   * `eSumU16F`, `eSumU16W`, `eSumRcBitsF`, `eSumRcBitsW`, `eSumEmbedBitsF`, `eSumEmbedBitsW`, `eSumProjectF`,
-    `eSumProjectW`
+    `eSumProjectW`, `sumChainF`, `sumChainW`
 -/
 
 import Rv64mc.Table.RuntimeT
@@ -17,6 +17,8 @@ import Rv64mc.Proof.Field.ESumU16W
 import Rv64mc.Proof.Field.ESumRcBitsW
 import Rv64mc.Proof.Field.ESumEmbedBitsW
 import Rv64mc.Proof.Field.ESumProjectW
+import Rv64mc.Proof.Field.SumChainW
+import Rv64mc.Gen.Needs
 import Rv64mc.Gen.Link.Verifier.Field.E
 
 namespace Rv64mc.Table.FieldP8P3
@@ -78,6 +80,16 @@ theorem eSumProjectW (hd : ESumProjectT.Tab env Verifier.Field.E.SumMapFilterRan
       Needs.Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5 :=
   ESumProjectW.ofT (eSumProjectF env hd)
 
+/-- `verify_bus_balance`'s ones padding (function 34) computes its sum. -/
+theorem sumChainF : SumChainW.SumFnT env (liftProg fns) Idx.Verifier.Field.E.SumChainIntoIterEIntoIterE
+    Needs.Verifier.Field.E.SumChainIntoIterEIntoIterE :=
+  fun xs ys => HoldsT.mono_need (SumChainW.total Verifier.Field.E.SumChainIntoIterEIntoIterE.tmpl_eq xs ys) (by decide)
+
+/-- **Its windowed partial contract.** -/
+theorem sumChainW : SumChainW.specW env (liftProg fns) Idx.Verifier.Field.E.SumChainIntoIterEIntoIterE
+    Needs.Verifier.Field.E.SumChainIntoIterEIntoIterE :=
+  SumChainW.ofT (sumChainF env)
+
 end Rv64mc.Table.FieldP8P3
 
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumU16F' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -111,3 +123,11 @@ end Rv64mc.Table.FieldP8P3
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumProjectW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.FieldP8P3.eSumProjectW
+
+/-- info: 'Rv64mc.Table.FieldP8P3.sumChainF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.sumChainF
+
+/-- info: 'Rv64mc.Table.FieldP8P3.sumChainW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.sumChainW
