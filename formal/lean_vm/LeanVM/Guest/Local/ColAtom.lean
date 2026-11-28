@@ -21,11 +21,13 @@ immediate. Here the same reads are five lanes of `atomW` bits, and `atomT` the t
 * lane `0`, the **atom lane** (`AtomLaneOf`): its kind (`Image.atomKind`'s numbering, 5 bits),
   its operands' cells in the constructor's order (16 bits each, at `cellO m`), its immediates
   (a constant's limbs, 64 bits each at `n0O` and `n1O`, or a load's offset at `n0O`);
-* lanes `1` to `3`, the **witness words**: witness `k`'s code lane's low `witW` bits (the
+* lanes `1` to `3`, the **witness words**: in their low `witW` bits witness `k`'s code lane's (the
   instruction, `insOf`, and its run's block and range, `laneBid`, `laneCs`, `laneCe`), read
-  through the CODE table (`Cols.codeData`), whatever it is when there is no witness;
+  through the CODE table (`Cols.codeData`), whatever they are when there is no witness; above
+  them the CODE join's key (`ColJoin`);
 * lane `4`, the **pointer lane**: the atom record's witnesses (`AtomRec.wit`, `w + 1` or `0`, 20
-  bits each), `cs`, `lim` and the code's length `n` (20 bits each).
+  bits each), `cs`, `lim` and the code's length `n` (20 bits each), then the function's index
+  in the joins' list of certificates (`ColJoin.tO`).
 
 `atomOk_of`: when `atomT` holds on lanes meaning that, the local check's `atomOk` accepts the
 atom. A `keccak`, a frame address and a hint are not tested here (`colKind`): their positions
@@ -159,11 +161,11 @@ def AtomLaneOf (cell : V → ℕ) (A : ℕ) : Atom → Prop
   | _ => False
 
 /-- **The lanes of an atom record's reads**: the pointer lane holds the record's witnesses, `cs`,
-`lim` and the code's length; each witness word is its witness's code lane, read in the CODE
+`lim` and the code's length; each witness word holds its witness's code lane, read in the CODE
 table. -/
 structure ReadsOf (D : LCert) (r : AtomRec) (cs lim : ℕ) (x : ℕ → ℕ) : Prop where
   wit : ∀ k < 3, fld (x 4) (20 * k) 20 = r.wit k
-  word : ∀ k < 3, r.wit k ≠ 0 → x (1 + k) = fld (Cols.codeData D (r.wit k - 1)) 0 witW
+  word : ∀ k < 3, r.wit k ≠ 0 → fld (x (1 + k)) 0 witW = fld (Cols.codeData D (r.wit k - 1)) 0 witW
   cs : fld (x 4) 60 20 = cs
   lim : fld (x 4) 80 20 = lim
   n : fld (x 4) 100 20 = D.lay.n
@@ -209,8 +211,9 @@ theorem witAt_of (R : ReadsOf D r cs lim x) {k : ℕ} (hk : k < 3) (h : (witOk k
   rw [R.n] at h1
   rw [R.lim] at h4
   have hw := R.word k hk h0
-  rw [hw, Cols.codeData, fld_word (by decide)] at h2 h3
-  rw [hw, insOf_fld, Cols.codeData]
+  rw [← fld_word (show 184 + 20 ≤ witW by decide), hw, Cols.codeData, fld_word (by decide)] at h2
+  rw [← fld_word (show 204 + 20 ≤ witW by decide), hw, Cols.codeData, fld_word (by decide)] at h3
+  rw [← insOf_fld, hw, insOf_fld, Cols.codeData]
   simp only [LCert.witAt, seqN_eq]
   have e0 : Nat.beq (r.wit k) 0 = false := beq_false_iff.mpr h0
   rw [e0]
