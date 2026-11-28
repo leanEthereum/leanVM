@@ -111,7 +111,7 @@ theorem dec_single {m : ℕ} (hb : lane T.B (m / 4294967296) % 256 = 1)
     dec T m = ⟨[(lane T.BE (lane T.B (m / 4294967296) / 256) / 2048, 1)], m % 4294967296⟩ ∧
       dec T (m / 4294967296 * 4294967296) = baseC (lane T.BE (lane T.B (m / 4294967296) / 256) / 2048) := by
   have hbs : basesL T (lane T.B (m / 4294967296)) = [(lane T.BE (lane T.B (m / 4294967296) / 256) / 2048, 1)] := by
-    simp [basesL, hb, ent, he]
+    simp [basesL, hb, entB, he]
   refine ⟨by simp only [dec, hbs], ?_⟩
   simp only [dec, baseC]
   rw [show m / 4294967296 * 4294967296 / 4294967296 = m / 4294967296 by omega,
@@ -168,14 +168,13 @@ theorem fact_ok {g : G} (W : Wk g S.ss) (h0 : B0 g.T)
   have h := def_fact (item_k (W.hI x hx) hk (by omega))
   simp only [dFact, natSeq_eq, Bool.and_eq_true] at h
   obtain ⟨-, h⟩ := h
-  show LtF (vw S.σ) (dec g.T (lane g.T.F (3 * fld x 25 1048576))) (dec g.T (lane g.T.F (3 * fld x 25 1048576 + 1)))
+  show LtF (vw S.σ) (dec g.T (lane g.T.F (3 * fld x 89 1048576))) (dec g.T (lane g.T.F (3 * fld x 89 1048576 + 1)))
   unfold factJ at hJ
-  simp only [natSeq_eq] at hJ
   rcases cond_t hJ with ⟨hl, hJ⟩ | ⟨hl, hJ⟩
   · rw [beq_t hl] at h
-    have hs : (side g.T (fld x 5 1048576) (fld x 65 1048576) (fld x 105 18446744073709551616)
-        (lane g.T.F (3 * fld x 25 1048576)) && side g.T (fld x 5 1048576) (fld x 85 1048576)
-        (fld x 169 18446744073709551616) (lane g.T.F (3 * fld x 25 1048576 + 1))) = true := h
+    have hs : (side g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
+        (lane g.T.F (3 * fld x 89 1048576)) && side g.T (fld x 5 1048576) (fld x 149 1048576)
+        (fld x 169 18446744073709551616) (lane g.T.F (3 * fld x 89 1048576 + 1))) = true := h
     simp only [Bool.and_eq_true] at hs
     split at hJ
     · rename_i a b hab
@@ -185,9 +184,9 @@ theorem fact_ok {g : G} (W : Wk g S.ss) (h0 : B0 g.T)
     · cases hJ
   rcases cond_t hJ with ⟨hl', hJ⟩ | ⟨hl', hJ⟩
   · rw [beq_t hl'] at h
-    have hs : (side g.T (fld x 5 1048576) (fld x 65 1048576) (fld x 105 18446744073709551616)
-        (lane g.T.F (3 * fld x 25 1048576)) && side g.T (fld x 5 1048576) (fld x 85 1048576)
-        (fld x 169 18446744073709551616) (lane g.T.F (3 * fld x 25 1048576 + 1))) = true := h
+    have hs : (side g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
+        (lane g.T.F (3 * fld x 89 1048576)) && side g.T (fld x 5 1048576) (fld x 149 1048576)
+        (fld x 169 18446744073709551616) (lane g.T.F (3 * fld x 89 1048576 + 1))) = true := h
     simp only [Bool.and_eq_true] at hs
     split at hJ
     · rename_i r0 hr0
@@ -200,14 +199,14 @@ theorem fact_ok {g : G} (W : Wk g S.ss) (h0 : B0 g.T)
     · cases hJ
   · simp only [Bool.and_eq_true] at hJ
     rw [beq_t hJ.1] at h
-    have hp : pathFact g.T (fld x 5 1048576) (fld x 65 1048576) (fld x 105 18446744073709551616)
-        (fld x 169 18446744073709551616) (fld x 301 16) (lane g.T.F (3 * fld x 25 1048576))
-        (lane g.T.F (3 * fld x 25 1048576 + 1)) = true := h
+    have hp : pathFact g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
+        (fld x 169 18446744073709551616) (fld x 301 16) (lane g.T.F (3 * fld x 89 1048576))
+        (lane g.T.F (3 * fld x 89 1048576 + 1)) = true := h
     obtain ⟨hisE, hmem⟩ := pathFact_mem h0 hp
     obtain ⟨cd, hcd, hcb⟩ := List.any_eq_true.mp hJ.2
     obtain rfl := CCond.beq_eq hcb
     obtain ⟨h1, h2, h3⟩ := isE_spec hisE
-    have hm : (dec g.T (lane g.T.E (3 * fld x 65 1048576 + 1))).valW (vw S.σ) =
+    have hm : (dec g.T (lane g.T.E (3 * fld x 129 1048576 + 1))).valW (vw S.σ) =
         ofK (addressOfIndex (fld x 169 18446744073709551616)) := by
       have := HFact.env_valW (hE _ h1 h3)
       rw [h2] at this

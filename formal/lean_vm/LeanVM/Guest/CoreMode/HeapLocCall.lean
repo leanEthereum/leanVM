@@ -54,25 +54,16 @@ theorem preV_cur {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x k : 
   | pt hpa => exact ⟨tail_sub hpa, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h⟩
   | run _ hra => exact ⟨nil_sub, tail_sub hra, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h⟩
 
-theorem loopRetItem_cu {cn : Cn} {cu : Cur} {x k m ip : ℕ} {ei : CIdx} {cn' : Cn} {cu' : Cur} {e : Ex}
-    (h : loopRetItem cn cu x k m ip ei = some (cn', cu', e)) : CurSub cu' cu := by
-  unfold loopRetItem at h
-  simp only [natSeq_eq, bseq_eq] at h
-  split at h
-  · rename_i s pa hpa
-    obtain ⟨-, h⟩ := cond_none h
-    obtain ⟨e', -, h⟩ := map_some h
-    cases h
-    exact ⟨tail_sub hpa, fun _ h ↦ h, nil_sub, nil_sub, nil_sub⟩
-  · split at h
-    · rename_i s ra hra
-      rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩ <;> obtain ⟨-, h⟩ := cond_none h <;> obtain ⟨e', -, h⟩ := map_some h <;>
-        cases h <;> exact ⟨nil_sub, tail_sub hra, nil_sub, nil_sub, nil_sub⟩
-    · cases h
+theorem loopRetV_cur {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
+    (h : LoopRetV m ip ei cn cu x k cn' cu' e) : CurSub cu' cu := by
+  cases h with
+  | pt hpa => exact ⟨tail_sub hpa, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h⟩
+  | run _ hra => exact ⟨nil_sub, tail_sub hra, nil_sub, nil_sub, nil_sub⟩
+  | acc _ hra => exact ⟨nil_sub, tail_sub hra, nil_sub, nil_sub, nil_sub⟩
 
 /-- **An item takes entries of the lists.** -/
 theorem one_cur {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ}
-    {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q s c pp fs cn cu ex x = some (cn', cu', ex')) : CurSub cu' cu := by
+    {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex')) : CurSub cu' cu := by
   cases one_view h with
   | stmt _ _ _ _ h =>
     cases stmtItem_view h with
@@ -91,7 +82,7 @@ theorem one_cur {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} 
       cases h with
       | pre h => exact preV_cur h
       | retM _ _ hmb => exact ⟨nil_sub, nil_sub, nil_sub, nil_sub, tail_sub hmb⟩
-    | loopRet _ _ h => exact loopRetItem_cu h
+    | loopRet _ _ h => exact loopRetV_cur h
     | _ => exact .refl _
   | _ => exact .refl _
 
@@ -124,7 +115,6 @@ theorem exSem_sigCellX_of {σ : Val} {P : PRun → Prop} {sl : ℕ → Option (�
 theorem exSem_sigRun_of {σ : Val} {P : PRun → Prop} {sl : ℕ → Option (ℕ × ℕ)} {s' : CRun} {x : ℕ} {nx e : Ex}
     (hs : sigRun sl s' x nx = some e) (hnx : ExSem T σ P nx) : ExSem T σ P e := by
   unfold sigRun at hs
-  simp only [natSeq_eq] at hs
   exact exSem_sigCellX_of (cond_none hs).2 hnx
 
 /-- An expectation after a signature cell, from the cell's word. -/
@@ -137,7 +127,7 @@ theorem exSem_sigCellX (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ 
   · exact hnx (sigCellX_valW h0 hE hsl hs hc fun h ↦ absurd h h2)
 
 theorem def_run {x p r1 c : ℕ} (h : defItem T x 19 p r1 c = true) :
-    dRun T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dRun T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 /-- **A signature index at a site** (`sigIdx`): the side its item checks is the index at the slots' words. -/
@@ -164,20 +154,19 @@ theorem sigIdx_valW (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × 
 /-- **An expectation after a signature run** (`sigRun`, kind 19), from the run's base and bounds at the slots. -/
 theorem exSem_sigRun (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E} (hsl : SlotOk S.σ sl w)
     {P : PRun → Prop} {s' : CRun} {x : ℕ} {nx e : Ex} (hs : sigRun sl s' x nx = some e)
-    (hd : dRun T x q (fld x 25 1048576) (fld x 105 18446744073709551616) (fld x 45 1048576) (fld x 65 1048576)
+    (hd : dRun T x q (fld x 89 1048576) (fld x 25 18446744073709551616) (fld x 109 1048576) (fld x 129 1048576)
       (fld x 233 18446744073709551616) = true)
-    (hnx : (dec T (fld x 105 18446744073709551616)).valW (vw S.σ) = s'.base.valW w →
+    (hnx : (dec T (fld x 25 18446744073709551616)).valW (vw S.σ) = s'.base.valW w →
       (dec T (fld x 169 18446744073709551616)).valW (vw S.σ) = (idxC s'.lo).valW w →
       (dec T (fld x 233 18446744073709551616)).valW (vw S.σ) = (idxC s'.hi).valW w → ExSem T S.σ P nx) :
     ExSem T S.σ P e := by
   unfold sigRun at hs
-  simp only [natSeq_eq] at hs
   obtain ⟨hidx, hs⟩ := cond_none hs
   simp only [Bool.and_eq_true] at hidx
   unfold dRun at hd
   simp only [natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at hd
   obtain ⟨⟨hb, hlo⟩, hhi⟩ := hd
-  refine exSem_sigCellX h0 hE hsl (r := fld x 25 1048576) hs ?_ fun hv ↦
+  refine exSem_sigCellX h0 hE hsl (r := fld x 89 1048576) hs ?_ fun hv ↦
     hnx hv (sigIdx_valW h0 hE hsl hidx.1 hlo) (sigIdx_valW h0 hE hsl hidx.2 hhi)
   unfold CellChk
   cases hodd : Nat.beq (Nat.mod (fld x 301 16) 2) 1
@@ -199,7 +188,7 @@ theorem run_of_post {rd : Reader} {σ : Val} {W : K → Prop} {G : HSig} {ws : L
 /-- **An item keeps what is expected sound**, a statement's own item by `hstmt`. -/
 theorem exSem_one {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {so : Option Stmt} {c : Ctx}
     {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} {P : PRun → Prop}
-    (ho : one g q so c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q)
+    (ho : one g q (siOf g q c so) c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q)
     (hex : ExSem g.T S.σ P ex)
     (hstmt : ∀ s cn'' cu'' ex'', so = some s → stmtItem g q s c cn cu x (x % 32) = some (cn'', cu'', ex'') →
       ExSem g.T S.σ P ex'') : ExSem g.T S.σ P ex' := by
@@ -218,21 +207,12 @@ theorem exSem_one {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {so : O
   | stmt _ _ _ hs h => exact hstmt _ _ _ _ hs h
   | _ => trivial
 
-theorem loopRetItem_ex {σ : Val} {P : PRun → Prop} {cn : Cn} {cu : Cur} {x k m ip : ℕ} {ei : CIdx} {cn' : Cn}
-    {cu' : Cur} {e : Ex} (h : loopRetItem cn cu x k m ip ei = some (cn', cu', e)) : ExSem T σ P e := by
-  unfold loopRetItem at h
-  simp only [natSeq_eq, bseq_eq] at h
-  split at h
-  · obtain ⟨-, h⟩ := cond_none h
-    obtain ⟨e', he, h⟩ := map_some h
-    cases h
-    exact exSem_sigCellX_of he trivial
-  · split at h
-    · rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩ <;> obtain ⟨-, h⟩ := cond_none h <;> obtain ⟨e', he, h⟩ := map_some h <;>
-        cases h
-      · exact exSem_sigRun_of he trivial
-      · exact exSem_sigCellX_of he trivial
-    · cases h
+theorem loopRetV_ex {σ : Val} {P : PRun → Prop} {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn}
+    {cu' : Cur} {e : Ex} (h : LoopRetV m ip ei cn cu x k cn' cu' e) : ExSem T σ P e := by
+  cases h with
+  | pt _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+  | run _ _ _ _ _ he => exact exSem_sigRun_of he trivial
+  | acc _ _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
 
 /-- **Away from calls nothing names a guarantee run**: what a statement other than a call expects is sound for
 any `P`. -/
@@ -260,7 +240,7 @@ theorem path_noCall {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {s : 
         | pt _ _ _ _ he => exact exSem_sigCellX_of he trivial
         | run _ _ _ _ he => exact exSem_sigRun_of he trivial
       | retM _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
-    | loopRet _ _ h => exact loopRetItem_ex h
+    | loopRet _ _ h => exact loopRetV_ex h
     | _ => trivial
 
 /-- **At a call**, what its items expect is sound, given that each run the callee guarantees, at the call's slots,
@@ -321,20 +301,20 @@ theorem sumOk_congr {σ : Val} {cv : V} {cn cn' : Cn} (he : cn'.s = cn.s) (h : S
 theorem fld_lt (x o m : ℕ) (hm : 0 < m) : fld x o m < m := Nat.mod_lt _ hm
 
 theorem def_sum {x p r1 c : ℕ} (h : defItem T x 25 p r1 c = true) :
-    dSum T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dSum T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 /-- **An item at a conditional call keeps its guard's sum.** -/
 theorem one_sumOk {g : G} (hG : GoodAt g.T S q) {cv : V} {f : String} {args : List V} {c : Ctx} {pp fs : List Fr}
     {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex}
-    (ho : one g q (some (.callIf cv f args)) c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true)
+    (ho : one g q (siOf g q c (some (.callIf cv f args))) c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true)
     (hxq : fld x 5 1048576 = q) (h : SumOk g.T S.σ cv cn) : SumOk g.T S.σ cv cn' := by
   cases one_view ho with
-  | rdef => exact sumOk_congr (by simp [Cn.r1, mkCn_eq]) h
-  | fact => exact sumOk_congr (by simp [Cn.f1, mkCn_eq]) h
-  | base => exact sumOk_congr (by simp [Cn.e1, mkCn_eq]) h
-  | joinW => exact sumOk_congr (by simp [Cn.w1, mkCn_eq]) h
-  | joinR => exact sumOk_congr (by simp [Cn.r1, mkCn_eq]) h
+  | rdef => exact sumOk_congr (by cases cn; rfl) h
+  | fact => exact sumOk_congr (by cases cn; rfl) h
+  | base => exact sumOk_congr (by cases cn; rfl) h
+  | joinW => exact sumOk_congr (by cases cn; rfl) h
+  | joinR => exact sumOk_congr (by cases cn; rfl) h
   | stmt _ _ _ hs h' =>
     have hv := stmtItem_view h'
     clear h'
@@ -347,14 +327,14 @@ theorem one_sumOk {g : G} (hG : GoodAt g.T S q) {cv : V} {f : String} {args : Li
       | run => exact h
       | sum _ _ hk _ hcv =>
         intro _
-        refine ⟨_, _, fld_lt _ _ _ (by norm_num), fld_lt _ _ _ (by norm_num), by rw [mkCn_eq], ?_⟩
+        refine ⟨_, _, fld_lt _ _ _ (by norm_num), fld_lt _ _ _ (by norm_num), by cases cn; rfl, ?_⟩
         have hd := def_sum (item_k hIx hk (by omega))
         simp only [dSum, Bool.and_eq_true, nmod, ndiv] at hd
         obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := hd
         subst hxq
-        have hA : S.σ (V.n (lane g.T.A (2 * fld x 25 1048576) % 2097152)) =
-            vw S.σ (lane g.T.A (2 * fld x 25 1048576) / 2097152 % 2097152) +
-              vw S.σ (lane g.T.A (2 * fld x 25 1048576) / 4398046511104) := by
+        have hA : S.σ (V.n (lane g.T.A (2 * fld x 89 1048576) % 2097152)) =
+            vw S.σ (lane g.T.A (2 * fld x 89 1048576) / 2097152 % 2097152) +
+              vw S.σ (lane g.T.A (2 * fld x 89 1048576) / 4398046511104) := by
           have := hG.A _ (blt_t h1) h3
           unfold Sem.Hd sumOf at this
           rwa [HFact.Holds, valW_baseC, valW_baseC] at this

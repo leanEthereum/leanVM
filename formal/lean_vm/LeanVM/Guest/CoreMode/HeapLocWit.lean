@@ -40,7 +40,7 @@ theorem exObl_srcEx (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : ExObl g.T S q
 /-- **An item discharges what was expected before it**, given what is expected after it. -/
 theorem one_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hS0 : g.T.nS = 0) (hG : GoodAt g.T S q) {so : Option Stmt}
     {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex}
-    (ho : one g q so c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q)
+    (ho : one g q (siOf g q c so) c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q)
     (h : ExObl g.T S q ex') : ExObl g.T S q ex := by
   subst hxq
   cases one_view ho with
@@ -76,20 +76,19 @@ theorem steps_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hS0 : g.T.nS = 0) (hG
 expectation `nx`, after a product base's factors. -/
 theorem sigRun_valW (h0 : B0 g.T) (hE : GoodE g.T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E}
     (hsl : SlotOk S.σ sl w) {s' : CRun} {x : ℕ} {nx e : Ex} (hs : sigRun sl s' x nx = some e)
-    (hd : dRun g.T x q (fld x 25 1048576) (fld x 105 18446744073709551616) (fld x 45 1048576) (fld x 65 1048576)
+    (hd : dRun g.T x q (fld x 89 1048576) (fld x 25 18446744073709551616) (fld x 109 1048576) (fld x 129 1048576)
       (fld x 233 18446744073709551616) = true) (ho : ExObl g.T S q e) :
-    (dec g.T (fld x 105 18446744073709551616)).valW (vw S.σ) = s'.base.valW w ∧
+    (dec g.T (fld x 25 18446744073709551616)).valW (vw S.σ) = s'.base.valW w ∧
       (dec g.T (fld x 169 18446744073709551616)).valW (vw S.σ) = (idxC s'.lo).valW w ∧
       (dec g.T (fld x 233 18446744073709551616)).valW (vw S.σ) = (idxC s'.hi).valW w ∧ ExObl g.T S q nx := by
   unfold sigRun at hs
-  simp only [natSeq_eq] at hs
   obtain ⟨hidx, hs⟩ := cond_none hs
   simp only [Bool.and_eq_true] at hidx
   unfold dRun at hd
   simp only [natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at hd
   obtain ⟨⟨hb, hlo⟩, hhi⟩ := hd
-  have hc : CellChk g.T q (cond (Nat.beq (Nat.mod (fld x 301 16) 2) 1) 2 0) (fld x 25 1048576)
-      (Nat.mod (fld x 305 18446744073709551616) 2097152) (fld x 85 1048576) (fld x 105 18446744073709551616) = true := by
+  have hc : CellChk g.T q (cond (Nat.beq (Nat.mod (fld x 301 16) 2) 1) 2 0) (fld x 89 1048576)
+      (Nat.mod (fld x 305 18446744073709551616) 2097152) (fld x 149 1048576) (fld x 25 18446744073709551616) = true := by
     unfold CellChk
     cases hodd : Nat.beq (Nat.mod (fld x 301 16) 2) 1
     · rcases hb with hb | hb
@@ -131,7 +130,7 @@ theorem steps_pre (h0 : B0 g.T) (hp : prodsOk g.T = true) (hS0 : g.T.nS = 0) (hG
             have hdl := def_load (item_k hx.1 hk (by omega))
             simp only [dLoad, natSeq_eq, Bool.and_eq_true] at hdl
             have hval := sigCellX_valW h0 hG.E hsl he (hx.2 ▸ hdl.1) fun _ fl he' ↦ by rw [he'] at hob; exact hob.1
-            have hw : S.Hd (.w (dec g.T (fld x 105 18446744073709551616))) q := by
+            have hw : S.Hd (.w (dec g.T (fld x 25 18446744073709551616))) q := by
               rcases sigCellX_cases he with ⟨-, -, fl, -, -, rfl⟩ | ⟨-, -, rfl⟩
               exacts [hob.2, hob]
             show S.W q (y.addrW w)

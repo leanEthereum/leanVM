@@ -49,10 +49,10 @@ theorem ble_t {a b : ℕ} (h : Nat.ble a b = true) : a ≤ b := Nat.le_of_ble_eq
 /-! ## Cells -/
 
 /-- A bases entry `value * 2048 + exp` as a base. -/
-def ent (x : ℕ) : ℕ × ℕ := (x / 2048, x % 2048)
+def entB (x : ℕ) : ℕ × ℕ := (x / 2048, x % 2048)
 
 /-- The bases a `B` lane `start * 256 + count` names: the `count` entries of `BE` from `start`. -/
-def basesL (T : Tabs) (b : ℕ) : List (ℕ × ℕ) := (List.range (b % 256)).map fun j ↦ ent (lane T.BE (b / 256 + j))
+def basesL (T : Tabs) (b : ℕ) : List (ℕ × ℕ) := (List.range (b % 256)).map fun j ↦ entB (lane T.BE (b / 256 + j))
 
 /-- **The monomial a cell names**: the bases its id interns, its offset. -/
 def dec (T : Tabs) (c : ℕ) : CCell := ⟨basesL T (lane T.B (c / 4294967296)), c % 4294967296⟩
@@ -97,19 +97,19 @@ theorem dec_isBase {c v off : ℕ} (h : isBase T c v off = true) : dec T c = ⟨
   simp only [isBase, natSeq_eq, Bool.and_eq_true, nmod, ndiv, nadd, nmul] at h
   obtain ⟨⟨h1, h2⟩, h3⟩ := h
   have h1 := beq_t h1; have h2 := beq_t h2; have h3 := beq_t h3
-  simp only [dec, basesL, h1, h3, List.range_one, List.map_cons, List.map_nil, Nat.add_zero, h2, ent]
+  simp only [dec, basesL, h1, h3, List.range_one, List.map_cons, List.map_nil, Nat.add_zero, h2, entB]
   congr 3 <;> omega
 
 /-! ## Product rows -/
 
 /-- The entries of the bases `b` from `i`. -/
-def tl (T : Tabs) (b i : ℕ) : List (ℕ × ℕ) := (List.range (b % 256 - i)).map fun j ↦ ent (lane T.BE (b / 256 + (i + j)))
+def tl (T : Tabs) (b i : ℕ) : List (ℕ × ℕ) := (List.range (b % 256 - i)).map fun j ↦ entB (lane T.BE (b / 256 + (i + j)))
 
 theorem tl_zero (b : ℕ) : tl T b 0 = basesL T b := by simp [tl, basesL]
 
 theorem tl_end {b i : ℕ} (h : b % 256 ≤ i) : tl T b i = [] := by simp [tl, Nat.sub_eq_zero_of_le h]
 
-theorem tl_succ {b i : ℕ} (h : i < b % 256) : tl T b i = ent (entry T b i) :: tl T b (i + 1) := by
+theorem tl_succ {b i : ℕ} (h : i < b % 256) : tl T b i = entB (entry T b i) :: tl T b (i + 1) := by
   have e : b % 256 - i = (b % 256 - (i + 1)) + 1 := by omega
   have he : entry T b i = lane T.BE (b / 256 + i) := by
     simp only [entry, nmod, ndiv, nadd, show Nat.blt i (b % 256) = true from Nat.ble_eq ▸ h, Bool.cond_true]
@@ -123,7 +123,7 @@ theorem tl_succ {b i : ℕ} (h : i < b % 256) : tl T b i = ent (entry T b i) :: 
 theorem mergeGo_zero (a b c S ic ia ib : ℕ) :
     mergeGo T a b c S 0 ic ia ib = (Nat.beq ia (a % 256) && Nat.beq ib (b % 256)) := rfl
 
-theorem mergeGo_succ (a b c S n ic ia ib : ℕ) : mergeGo T a b c S (n + 1) ic ia ib =
+theorem mergeGo_step (a b c S n ic ia ib : ℕ) : mergeGo T a b c S (n + 1) ic ia ib =
     cond (Nat.beq (entry T a ia / 2048) (entry T c ic / 2048))
       (cond (Nat.beq (entry T b ib / 2048) (entry T c ic / 2048))
         (Nat.beq (entry T c ic % 2048) (entry T a ia % 2048 + S * (entry T b ib % 2048)) &&
@@ -141,7 +141,7 @@ theorem mergeGo_le {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), mergeGo T a b c S n
     simp only [Bool.and_eq_true] at h
     exact ⟨(beq_t h.1).le, (beq_t h.2).le⟩
   | n + 1, ic, ia, ib, h => by
-    rw [mergeGo_succ] at h
+    rw [mergeGo_step] at h
     rcases cond_t h with ⟨-, h⟩ | ⟨-, h⟩
     · rcases cond_t h with ⟨-, h⟩ | ⟨-, h⟩ <;> simp only [Bool.and_eq_true] at h
       · have := mergeGo_le n _ _ _ h.2; omega
@@ -149,8 +149,8 @@ theorem mergeGo_le {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), mergeGo T a b c S n
     · simp only [Bool.and_eq_true] at h
       have := mergeGo_le n _ _ _ h.2; omega
 
-theorem ent_pow (w : ℕ → E) (x : ℕ) : prodW w [ent x] = w (x / 2048) ^ (x % 2048) := by
-  simp [prodW, ent]
+theorem entB_pow (w : ℕ → E) (x : ℕ) : prodW w [entB x] = w (x / 2048) ^ (x % 2048) := by
+  simp [prodW, entB]
 
 /-- **The merge walk's equation**: the entries of `C` from `ic` are those of `A` times those of `B` to the `S`. -/
 theorem mergeGo_sound (w : ℕ → E) {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), mergeGo T a b c S n ic ia ib = true →
@@ -162,7 +162,7 @@ theorem mergeGo_sound (w : ℕ → E) {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), 
     simp [prodW]
   | n + 1, ic, ia, ib, h, hn => by
     have hc := tl_succ (T := T) (b := c) (i := ic) (by omega)
-    rw [mergeGo_succ] at h
+    rw [mergeGo_step] at h
     rcases cond_t h with ⟨hA, h⟩ | ⟨-, h⟩
     · have hA := beq_t hA
       rcases cond_t h with ⟨hB, h⟩ | ⟨-, h⟩
@@ -172,7 +172,7 @@ theorem mergeGo_sound (w : ℕ → E) {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), 
         have hE := beq_t hE
         have hl := mergeGo_le n _ _ _ hr
         rw [hc, tl_succ (b := a) (by omega), tl_succ (b := b) (by omega), prodW, prodW, prodW,
-          mergeGo_sound w n _ _ _ hr (by omega), ent, ent, ent]
+          mergeGo_sound w n _ _ _ hr (by omega), entB, entB, entB]
         simp only
         rw [hA, hB, hE, pow_add, pow_mul]
         ring
@@ -180,13 +180,13 @@ theorem mergeGo_sound (w : ℕ → E) {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), 
         obtain ⟨⟨-, hE⟩, hr⟩ := h
         have hE := beq_t hE
         have hl := mergeGo_le n _ _ _ hr
-        rw [hc, tl_succ (b := a) (by omega), prodW, prodW, mergeGo_sound w n _ _ _ hr (by omega), ent, ent, hE]
+        rw [hc, tl_succ (b := a) (by omega), prodW, prodW, mergeGo_sound w n _ _ _ hr (by omega), entB, entB, hE]
         ring
     · simp only [Bool.and_eq_true] at h
       obtain ⟨⟨⟨hB, -⟩, hE⟩, hr⟩ := h
       have hB := beq_t hB; have hE := beq_t hE
       have hl := mergeGo_le n _ _ _ hr
-      rw [hc, tl_succ (b := b) (by omega), prodW, prodW, mergeGo_sound w n _ _ _ hr (by omega), ent, ent]
+      rw [hc, tl_succ (b := b) (by omega), prodW, prodW, mergeGo_sound w n _ _ _ hr (by omega), entB, entB]
       simp only
       rw [hB, hE, pow_mul]
       ring
@@ -199,18 +199,6 @@ theorem mergeOk_sound (w : ℕ → E) {m : ℕ} (h : mergeOk T m = true) :
   simp only [mergeOk, natSeq_eq, nmod] at h
   have := mergeGo_sound w _ 0 0 0 h (by omega)
   rwa [tl_zero, tl_zero, tl_zero] at this
-
-theorem prodsOk_rec : ∀ N : ℕ, Nat.rec (motive := fun _ ↦ Bool) true (fun m r ↦ r && mergeOk T m) N = true →
-    ∀ m < N, mergeOk T m = true
-  | 0, _, _, h => absurd h (Nat.not_lt_zero _)
-  | N + 1, h, m, hm => by
-    simp only [Bool.and_eq_true] at h
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hm with hm | rfl
-    · exact prodsOk_rec N h.1 m hm
-    · exact h.2
-
-theorem prodsOk_spec (h : prodsOk T = true) {m : ℕ} (hm : m < T.nM) : mergeOk T m = true :=
-  prodsOk_rec T.nM h m hm
 
 theorem isM_spec {m c a b S : ℕ} (h : isM T m c a b S = true) :
     m < T.nM ∧ lane T.M (4 * m) = c / 4294967296 ∧ lane T.M (4 * m + 1) = a / 4294967296 ∧
@@ -226,7 +214,7 @@ theorem valW_isM (hp : prodsOk T = true) {m c a b S : ℕ} (h : isM T m c a b S 
     (ho : c % 4294967296 = a % 4294967296 + S * (b % 4294967296)) (w : ℕ → E) :
     (dec T c).valW w = (dec T a).valW w * (dec T b).valW w ^ S := by
   obtain ⟨hm, h1, h2, h3, h4⟩ := isM_spec h
-  have := mergeOk_sound w (prodsOk_spec hp hm)
+  have := mergeOk_sound w (prodsOk_mergeOk hp hm)
   rw [h1, h2, h3, h4] at this
   have e : ofK (addressOfIndex (a % 4294967296 + S * (b % 4294967296))) =
       ofK (addressOfIndex (a % 4294967296)) * ofK (addressOfIndex (b % 4294967296)) ^ S := by
@@ -240,7 +228,7 @@ theorem valW_isM_off (hp : prodsOk T = true) {m c a b S X : ℕ} (h : isM T m c 
     (ho : c % 4294967296 = a % 4294967296 + S * (b % 4294967296 + X)) (w : ℕ → E) :
     (dec T c).valW w = (dec T a).valW w * ((dec T b).valW w * ofK (addressOfIndex X)) ^ S := by
   obtain ⟨hm, h1, h2, h3, h4⟩ := isM_spec h
-  have := mergeOk_sound w (prodsOk_spec hp hm)
+  have := mergeOk_sound w (prodsOk_mergeOk hp hm)
   rw [h1, h2, h3, h4] at this
   have e : ofK (addressOfIndex (a % 4294967296 + S * (b % 4294967296 + X))) =
       ofK (addressOfIndex (a % 4294967296)) * (ofK (addressOfIndex (b % 4294967296)) * ofK (addressOfIndex X)) ^ S := by
@@ -252,7 +240,7 @@ theorem valW_isM_off (hp : prodsOk T = true) {m c a b S X : ℕ} (h : isM T m c 
 /-! ## Signature cells at the slots -/
 
 theorem basesIs_spec {m gh : ℕ} : ∀ (l : List (ℕ × ℕ)) (j : ℕ), basesIs T m gh l j = true →
-    (List.range l.length).map (fun i ↦ ent (lane T.BE (j + i))) = l.map (fun be ↦ (slotV m be.1, be.2)) ∧
+    (List.range l.length).map (fun i ↦ entB (lane T.BE (j + i))) = l.map (fun be ↦ (slotV m be.1, be.2)) ∧
       ∀ be ∈ l, be.1 < m + gh
   | [], _, _ => ⟨rfl, fun _ h ↦ by cases h⟩
   | be :: l, j, h => by
@@ -260,8 +248,8 @@ theorem basesIs_spec {m gh : ℕ} : ∀ (l : List (ℕ × ℕ)) (j : ℕ), bases
     obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
     have h1 := blt_t h1; have h3 : be.2 < 2048 := blt_t h3; have h4 := beq_t h4
     obtain ⟨ih1, ih2⟩ := basesIs_spec l (j + 1) h5
-    have he : ent (lane T.BE (j + 0)) = (slotV m be.1, be.2) := by
-      rw [Nat.add_zero, h4, ent]
+    have he : entB (lane T.BE (j + 0)) = (slotV m be.1, be.2) := by
+      rw [Nat.add_zero, h4, entB]
       exact Prod.ext (by simp only; omega) (by simp only; omega)
     refine ⟨?_, fun x hx ↦ ?_⟩
     · rw [List.length_cons, List.range_succ_eq_map, List.map_cons, List.map_map, List.map_cons, he, ← ih1]

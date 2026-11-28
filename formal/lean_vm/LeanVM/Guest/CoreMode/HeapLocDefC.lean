@@ -73,12 +73,12 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
   | joinW hk => exact absurd hk h16
   | joinR hk => exact absurd hk h16
   | rdef hk h25 hc0 hS' hlo hhi _ =>
-    obtain rfl := bump_idx (bump_r1 cn1) hi (by rw [e1, e2])
-    obtain rfl : fld x 25 1048576 = r := h25.trans e1
+    obtain rfl := bump_idx (bump_r cn1) hi (by rw [e1, e2])
+    obtain rfl : fld x 89 1048576 = r := h25.trans e1
     have hex := path_call (P := fun R ↦ (HFact.run R).Holds S.rd (S.W (q + 1)) S.σ) h0 hp hG.E hsl
       (fun s' hs' _ hR hb hl hh ↦ run_of_post hW hs' hR hb hl hh) hpa hI1
     have h := def_rdef (item_k hIx hk (by omega))
-    show (HFact.run (runOf g.T (fld x 25 1048576))).Holds S.rd (S.W (q + 1)) S.σ
+    show (HFact.run (runOf g.T (fld x 89 1048576))).Holds S.rd (S.W (q + 1)) S.σ
     rw [dRdef_run h, hc0, hS', hlo, hhi]
     exact hex
   | stmt _ _ _ hs h' =>
@@ -92,25 +92,25 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
       | pre h => rw [preV_cn h] at e2; omega
       | postR => omega
       | @post s' pb e _ _ hk hsk _ h85 _ he =>
-        obtain rfl := bump_idx (bump_w1 cn1) hi (by rw [e1, e2])
-        obtain rfl : fld x 85 1048576 = r := h85.trans e1
+        obtain rfl := bump_idx (bump_w cn1) hi (by rw [e1, e2])
+        obtain rfl : fld x 149 1048576 = r := h85.trans e1
         have hs' : s' ∈ (g.sigOf f).post := (path_cur hpa).pb _ (skipTo_mem hsk).1
         have hdl := def_load (item_k hIx hk (by omega))
         simp only [dLoad, natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at hdl
         obtain ⟨hc, hw⟩ := hdl
-        have hrow : lane g.T.W (2 * fld x 85 1048576) = fld x 105 18446744073709551616 := by
+        have hrow : lane g.T.W (2 * fld x 149 1048576) = fld x 25 18446744073709551616 := by
           rcases hw with hw | hw
-          · exact absurd (beq_t hw) (by have : fld x 85 1048576 < g.T.nW := hrc; omega)
+          · exact absurd (beq_t hw) (by have : fld x 149 1048576 < g.T.nW := hrc; omega)
           · exact beq_t hw.1.2
         have hval := sigCellX_valW h0 hG.E hsl he (hxq ▸ hc) fun h2 fl hfl ↦ by
           subst hfl
           exact (steps_fac hp hG.E (sigCellX_fac_ne he h2) hst hI2).1
-        show S.W (q + 1) ((dec g.T (lane g.T.W (2 * fld x 85 1048576))).addr S.σ)
+        show S.W (q + 1) ((dec g.T (lane g.T.W (2 * fld x 149 1048576))).addr S.σ)
         rw [hrow, addr_eq, CCell.addrW, hval]
         exact hW _ (.inl (.inl ⟨s', hs', rfl⟩))
       | @retM j s' mb v e _ _ hk hsk hnth h25 _ hvJ he =>
-        obtain rfl := bump_idx (bump_e1 cn1) hi (by rw [e1, e2])
-        obtain rfl : fld x 25 1048576 = r := h25.trans e1
+        obtain rfl := bump_idx (bump_e cn1) hi (by rw [e1, e2])
+        obtain rfl : fld x 89 1048576 = r := h25.trans e1
         have hjs : (j, s') ∈ (g.sigOf f).retM := (path_cur hpa).mb _ (skipTo_mem hsk).1
         have hdr := def_iret (item_k hIx hk (by omega))
         simp only [dRet, natSeq_eq, Bool.and_eq_true] at hdr
@@ -122,7 +122,7 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
         have hret := hRM j s' hjs
         rw [nth_eq] at hnth
         rw [List.getElem?_map, hnth, Option.map_some, Option.some.injEq, vIs_eq hvJ] at hret
-        show (envOf g.T (fld x 25 1048576)).Holds S.rd (S.W (q + 1)) S.σ
+        show (envOf g.T (fld x 89 1048576)).Holds S.rd (S.W (q + 1)) S.σ
         unfold envOf
         refine HFact.env_of_valW ?_
         rw [beq_t hJ, beq_t hcell, hval]
@@ -168,12 +168,12 @@ theorem callIf_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T =
   | joinW hk => exact absurd hk h16
   | joinR hk => exact absurd hk h16
   | rdef hk h25 hc0 hS' hlo hhi _ =>
-    obtain rfl := bump_idx (bump_r1 cn1) hi (by rw [e1, e2])
-    obtain rfl : fld x 25 1048576 = r := h25.trans e1
+    obtain rfl := bump_idx (bump_r cn1) hi (by rw [e1, e2])
+    obtain rfl : fld x 89 1048576 = r := h25.trans e1
     have hex := (path_callIf (P := fun R ↦ (HFact.run R).Holds S.rd (S.W (q + 1)) S.σ) h0 hp hG
       (slotOk_arg S.σ args []) (fun s' hs' R hR hb hl hh hsum ↦ ?_) rfl hpa hI1).2
     · have h := def_rdef (item_k hIx hk (by omega))
-      show (HFact.run (runOf g.T (fld x 25 1048576))).Holds S.rd (S.W (q + 1)) S.σ
+      show (HFact.run (runOf g.T (fld x 89 1048576))).Holds S.rd (S.W (q + 1)) S.σ
       rw [dRdef_run h, hc0, hS', hlo, hhi]
       exact hex
     · by_cases h0' : S.σ cv = 0
@@ -193,9 +193,7 @@ theorem callIf_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T =
       cases hc with
       | pre h => rw [preV_cn h] at e2; omega
       | sum =>
-        have := bump_idx (bump_of cn1 cn1.nW cn1.nR cn1.nF cn1.nE cn1.nA cn1.k
-          (1 + fld x 169 18446744073709551616 + fld x 233 18446744073709551616 * 18446744073709551616) 5 rfl rfl rfl
-          rfl rfl) hi (by rw [e1, e2])
+        have := bump_idx (bump_s cn1 _) hi (by rw [e1, e2])
         omega
       | run => omega
     | load h1 => cases h1
@@ -235,7 +233,7 @@ theorem noDef (hp : prodsOk g.T = true) {i r q : ℕ} {s : Stmt} {c : Ctx} (hs :
       cases h with
       | pre h => rw [preV_cn h] at e2; omega
       | retM => omega
-    | loopRet _ _ h => rw [loopRetItem_cn h] at e2; omega
+    | loopRet _ _ h => rw [loopRetV_cn h] at e2; omega
     | load h1 => exact hs _ h1
     | loadW h1 => exact hs _ h1
     | log2 h1 => exact hs _ h1

@@ -32,9 +32,6 @@ open LeanVM.Guest.Local
 
 @[expose] public noncomputable section
 
-/-- The root context of a body of `n` positions. -/
-def root (n : ℕ) : Ctx := ⟨n, 1048575, 0⟩
-
 /-- **A path of a body**: the callees' signatures, the certificate, the memory, the valuation, the parameters' words
 and the body. -/
 structure Sem where

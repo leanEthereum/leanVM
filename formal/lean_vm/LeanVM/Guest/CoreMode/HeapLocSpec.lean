@@ -10,11 +10,12 @@ public import LeanVM.Guest.CoreMode.HeapLocItem
 public import LeanVM.Guest.CoreMode.HeapCSpec
 
 /-!
-# `okBody` toward `HeapCSpec`
+# `okBody` and `okLoop` toward `HeapCSpec`
 
-`okBody_parts`, `entryOk_parts`, `tabsOk_parts`: what `HLoc.okBody` checks, one conjunct each (`items_mem`, `item_wit`, `item_def` split the item
-check by kind). `okBody_params` and `okBody_loop` are `HeapCSpec`'s first two fields; `okBody_spec` (`HeapLocSound.lean`) gives
-the whole.
+`okBody_parts`, `okLoop_parts`, `entryOk_parts`, `tabsOk_parts`: what `HLoc.okBody` and `HLoc.okLoop` check, one
+conjunct each (`items_mem`, `item_wit`, `item_def` split the item check by kind); `walk_spec`: the walk's states.
+`okBody_params` and `okBody_loop` are `HeapCSpec`'s first two fields; `okBody_spec` (`HeapLocSound.lean`) gives the
+whole.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -39,7 +40,7 @@ theorem items_mem : ∀ {L : List ℕ}, items T L = true → ∀ x ∈ L, item T
 
 /-- A witness item (kind below 7) passes `witItem`. -/
 theorem item_wit {x : ℕ} (h : item T x = true) (hk : x % 32 < 7) :
-    witItem T x (x % 32) (fld x 5 1048576) (fld x 25 1048576) (fld x 105 18446744073709551616) = true := by
+    witItem T x (x % 32) (fld x 5 1048576) (fld x 89 1048576) (fld x 25 18446744073709551616) = true := by
   simp only [item, natSeq_eq] at h
   have e : Nat.blt (Nat.mod x 32) 7 = true := Nat.ble_eq ▸ hk
   rw [e, Bool.cond_true] at h
@@ -47,7 +48,7 @@ theorem item_wit {x : ℕ} (h : item T x = true) (hk : x % 32 < 7) :
 
 /-- Any other item passes `defItem`. -/
 theorem item_def {x : ℕ} (h : item T x = true) (hk : 7 ≤ x % 32) :
-    defItem T x (x % 32) (fld x 5 1048576) (fld x 25 1048576) (fld x 105 18446744073709551616) = true := by
+    defItem T x (x % 32) (fld x 5 1048576) (fld x 89 1048576) (fld x 25 18446744073709551616) = true := by
   simp only [item, natSeq_eq] at h
   have e : Nat.blt (Nat.mod x 32) 7 = false := by
     cases e : Nat.blt (Nat.mod x 32) 7
@@ -56,37 +57,57 @@ theorem item_def {x : ℕ} (h : item T x = true) (hk : 7 ≤ x % 32) :
   rw [e, Bool.cond_false] at h
   exact h
 
-/-- The walk's data of a body. -/
-def gOf (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) : G :=
-  ⟨T, pows, H.readT, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs, none⟩
-
 /-- **What `entryOk` checks.** -/
 theorem entryOk_parts {n m : ℕ} {H : HCert} (h : entryOk T n m H = true) :
     tabsOk T n = true ∧ prodsOk T = true ∧ preOk T m H.sig.pre = true ∧
-      preROk T m H.sig.ghosts H.sig.preR = true := by
+      preROk T m H.sig.ghosts H.sig.preR = true ∧ T.nK = H.reads.length ∧ keysGo T H.reads 0 0 = true := by
   simp only [entryOk, Bool.and_eq_true] at h
-  exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
+  exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, beq_t h.1.2, h.2⟩
 
 /-- **What `tabsOk` checks.** -/
-theorem tabsOk_parts {n : ℕ} (h : tabsOk T n = true) : T.nS = 0 ∧ B0 T ∧ n < 1048575 := by
+theorem tabsOk_parts {n : ℕ} (h : tabsOk T n = true) : T.nS = 0 ∧ B0 T ∧ n < 1048575 ∧ T.nW ≤ 1048575 := by
   simp only [tabsOk, Bool.and_eq_true] at h
-  exact ⟨beq_t h.1.1, by simpa [B0, nmod] using beq_t h.1.2, blt_t h.2⟩
+  exact ⟨beq_t h.1.1.1, by simpa [B0, nmod] using beq_t h.1.1.2, blt_t h.1.2, ble_t h.2⟩
+
+/-- **A walk reaching the body's end** from its start. -/
+theorem walkOk_spec {g : G} {ss : List Stmt} {n : ℕ} {st0 : WS} {ends : List ℕ} (h : walkOk g ss n 0 st0 ends = true) :
+    ∃ st, walk g ss n ends st0 = some (n, st) ∧ done g.T st = true := by
+  unfold walkOk at h
+  split at h
+  · rename_i p st hw
+    simp only [Bool.and_eq_true] at h
+    rw [beq_t h.1] at hw
+    exact ⟨st, hw, h.2⟩
+  · cases h
 
 /-- **What `okBody` checks.** -/
 theorem okBody_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okBody T pows sigOf f H n ends I = true) :
     items T I = true ∧ paramsN f.params 0 = true ∧ H.fas = [] ∧ H.dups = [] ∧ H.arms = [] ∧ H.sig.term = [] ∧
       entryOk T n f.params.length H = true ∧ ∃ st, walk (gOf T pows sigOf f H) f.body n ends
-        ⟨I, [], 0, H.sig.preR.length, 0, 0, 0⟩ = some (n, st) ∧ done T st = true := by
-  simp only [okBody, okBodyW, natSeq_eq, Bool.and_eq_true, List.isEmpty_iff, Exec.Trie.seq_eq] at h
+        (cut I [] 0 H.sig.preR.length 0 0 0) = some (n, st) ∧ done T st = true := by
+  simp only [okBody, okBodyW, preBody, Bool.and_eq_true, List.isEmpty_iff] at h
   obtain ⟨hit, ⟨⟨⟨⟨⟨⟨hp, hfa⟩, hd⟩, ha⟩, ht⟩, he⟩, hw⟩⟩ := h
-  refine ⟨hit, hp, hfa, hd, ha, ht, he, ?_⟩
-  split at hw
-  · rename_i p st hwk
-    simp only [Bool.and_eq_true] at hw
-    rw [← beq_t hw.1] at hwk ⊢
-    exact ⟨st, hwk, hw.2⟩
-  · cases hw
+  exact ⟨hit, hp, hfa, hd, ha, ht, he, walkOk_spec hw⟩
+
+/-- **What `okLoop` checks.** -/
+theorem okLoop_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
+    (h : okLoop T pows sigOf f H n ends I = true) :
+    items T I = true ∧ paramsN f.params 0 = true ∧ H.fas = [] ∧ H.dups = [] ∧ H.arms = [] ∧ H.sig.retM = [] ∧
+      H.sig.postV = [] ∧ H.sig.retEq = [] ∧ H.sig.postQ = [] ∧ entryOk T n f.params.length H = true ∧
+      (∃ ip ei endc, lpOf f H = some (ip, ei) ∧ endOf ei = some endc ∧ (loopShape f endc).isSome = true) ∧
+      ∃ st, walk (gOf T pows sigOf f H) f.body n ends (cut I [] 0 H.sig.preR.length 0 0 0) = some (n, st) ∧
+        done T st = true := by
+  simp only [okLoop, okLoopW, preLoop, Bool.and_eq_true, List.isEmpty_iff] at h
+  obtain ⟨hit, ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hp, hfa⟩, hd⟩, ha⟩, hrm⟩, hpv⟩, hre⟩, hpq⟩, he⟩, hl⟩, hw⟩⟩ := h
+  refine ⟨hit, hp, hfa, hd, ha, hrm, hpv, hre, hpq, he, ?_, walkOk_spec hw⟩
+  split at hl
+  · rename_i ip ei hlp
+    split at hl
+    · rename_i endc hend
+      exact ⟨ip, ei, endc, hlp, hend, hl⟩
+    · cases hl
+  · cases hl
 
 /-- **`HeapCSpec.params`** from `okBody`. -/
 theorem okBody_params {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
@@ -101,26 +122,22 @@ theorem okBody_loop {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCe
   rw [(okBody_parts h).2.2.2.2.2.1] at ht
   cases ht
 
-/-- **The walk of a body**: the fold of its positions, a state before each (`Local.foldL_spec`), then the items at
-its end. -/
+/-- **The walk of a body**: the fold of its positions, a state before each (`Local.foldL_spec`), then the exit's
+step. -/
 theorem walk_spec {g : G} {ss : List Stmt} {n : ℕ} {ends : List ℕ} {st0 : WS} {p : ℕ} {st : WS}
     (h : walk g ss n ends st0 = some (p, st)) :
-    p = Local.sizeL ss ∧ ∃ (f : ℕ → WS) (I : List ℕ) (cn : Cn) (cu : Cur), f 0 = st0 ∧
-      (∀ q s c, Local.AtL ⟨n, 1048575, 0⟩ 0 ss q s c → step g (f q) q s c = some (f (q + 1))) ∧
-      run g n none ⟨n, 1048575, 0⟩ (f p).fr [] (f p).I ⟨(f p).nW, (f p).nR, (f p).nF, (f p).nE, (f p).nA, 0, 0⟩
-        Cur.e = some (I, cn, cu) ∧
-      st = ⟨I, [], cn.nW, cn.nR, cn.nF, cn.nE, cn.nA⟩ := by
-  unfold walk at h
+    p = Local.sizeL ss ∧ ∃ F : ℕ → WS, F 0 = st0 ∧
+      (∀ q s c, Local.AtL (root n) 0 ss q s c → step g (F q) q s c = some (F (q + 1))) ∧
+      stepWith g n (root n) noItem Cur.e (fun _ _ => true) (fun _ => []) (F p) = some st := by
+  unfold walk walkFrom at h
   split at h
   · rename_i p' st1 hf
-    split at h
-    · rename_i I cn cu hr
-      cases h
-      obtain ⟨hp, f, hf0, hf1, hfs⟩ := Local.foldL_spec ss hf
-      simp only at hp hf1
-      refine ⟨by omega, f, I, cn, cu, hf0, hfs, ?_, rfl⟩
-      rw [hf1]; exact hr
-    · cases h
+    obtain ⟨st', hx, he⟩ := Option.map_eq_some_iff.mp h
+    cases he
+    obtain ⟨hp, F, hF0, hF1, hFs⟩ := Local.foldL_spec ss hf
+    simp only at hp hF1
+    refine ⟨by omega, F, hF0, hFs, ?_⟩
+    rw [hF1]; exact hx
   · cases h
 
 end

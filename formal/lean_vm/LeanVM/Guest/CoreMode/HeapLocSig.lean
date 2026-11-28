@@ -63,13 +63,13 @@ theorem facsOf_prodW {σ : Val} {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → 
 variable {T : Tabs} {S : Sem} {q : ℕ}
 
 theorem def_fac {x p r1 c : ℕ} (h : defItem T x 23 p r1 c = true) :
-    dFac T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dFac T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 /-- **A factor's item** (kind 23): its product the product so far times the factor. -/
 theorem fac_valW (hp : prodsOk T = true) (hE : GoodE T S q) {x : ℕ}
-    (h : defItem T x 23 q (fld x 25 1048576) (fld x 105 18446744073709551616) = true) :
-    (dec T (fld x 105 18446744073709551616)).valW (vw S.σ) = (dec T (fld x 169 18446744073709551616)).valW (vw S.σ) *
+    (h : defItem T x 23 q (fld x 89 1048576) (fld x 25 18446744073709551616) = true) :
+    (dec T (fld x 25 18446744073709551616)).valW (vw S.σ) = (dec T (fld x 169 18446744073709551616)).valW (vw S.σ) *
       (vw S.σ (fld x 305 18446744073709551616) * ofK (addressOfIndex (fld x 233 18446744073709551616))) ^
         fld x 369 1048576 := by
   have h := def_fac h

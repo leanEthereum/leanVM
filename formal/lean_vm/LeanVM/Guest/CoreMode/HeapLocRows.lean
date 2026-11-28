@@ -38,56 +38,56 @@ section
 variable {T : Tabs} {x p r1 c : ℕ}
 
 theorem def_load (h : defItem T x 7 p r1 c = true) :
-    dLoad T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dLoad T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 theorem def_mul (h : defItem T x 8 p r1 c = true) :
-    dMul T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dMul T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 theorem def_copy (h : defItem T x 9 p r1 c = true) :
-    dCopy T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dCopy T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 theorem def_const (h : defItem T x 10 p r1 c = true) :
-    dConst T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dConst T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 theorem def_fact (h : defItem T x 11 p r1 c = true) :
-    dFact T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dFact T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 theorem def_div (h : defItem T x 14 p r1 c = true) :
-    dDiv T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dDiv T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 theorem def_hint (h : defItem T x 15 p r1 c = true) :
-    dHint T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dHint T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 theorem def_join (h : defItem T x 16 p r1 c = true) :
-    dJoin T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dJoin T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 theorem def_src (h : defItem T x 17 p r1 c = true) :
-    dSrc T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dSrc T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 theorem def_iret (h : defItem T x 20 p r1 c = true) :
-    dRet T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dRet T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 theorem def_rdef (h : defItem T x 21 p r1 c = true) :
-    dRdef T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dRdef T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 theorem def_add (h : defItem T x 24 p r1 c = true) :
-    dAdd T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+    dAdd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
 /-- An item of kind `k` at least `7` passes its kind's check. -/
 theorem item_k {x k : ℕ} (h : item T x = true) (hk : x % 32 = k) (h7 : 7 ≤ k) :
-    defItem T x k (fld x 5 1048576) (fld x 25 1048576) (fld x 105 18446744073709551616) = true :=
+    defItem T x k (fld x 5 1048576) (fld x 89 1048576) (fld x 25 18446744073709551616) = true :=
   hk ▸ item_def h (hk ▸ h7)
 
 end
@@ -100,15 +100,13 @@ structure Wk (g : G) (ss : List Stmt) where
   F : ℕ → WS
   I0 : List ℕ
   nR0 : ℕ
-  cnX : Cn
-  cuX : Cur
+  wX : WS
   hn : sizeL ss < 1048575
   hF0 : F 0 = ⟨I0, [], 0, nR0, 0, 0, 0⟩
   hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))
-  hx : run g (sizeL ss) none ⟨sizeL ss, 1048575, 0⟩ (F (sizeL ss)).fr [] (F (sizeL ss)).I (cs (F (sizeL ss)))
-    Cur.e = some ([], cnX, cuX)
+  hx : stepWith g (sizeL ss) (root (sizeL ss)) noItem Cur.e (fun _ _ => true) (fun _ => []) (F (sizeL ss)) = some wX
   hI : ∀ x ∈ I0, item g.T x = true
-  hc : ∀ i ≤ 4, ctr i cnX = cnt g.T i
+  hc : ∀ i ≤ 4, ctr i (cs wX) = cnt g.T i
   hR0 : ∀ r < nR0, lane g.T.R (5 * r + 4) = FULL
 
 variable {g : G} {ss : List Stmt}
@@ -119,13 +117,13 @@ def DefAt (W : Wk g ss) (i r q : ℕ) (s : Stmt) (c : Ctx) : Prop :=
   AtB ss q s c ∧ ∃ fs cn1 cu1 ex1 x cn2 cu2 ex2 L1 L2 cnE cuE, InOk ss q fs ∧ x ∈ W.I0 ∧
     (∀ y ∈ L1, y ∈ W.I0 ∧ fld y 5 1048576 = q) ∧ (∀ y ∈ L2, y ∈ W.I0 ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧
     Path g q (some s) c (popF c.t (W.F q).fr).1 fs (cs (W.F q)) (curOf g s) .none L1 cn1 cu1 ex1 ∧
-    one g q (some s) c (popF c.t (W.F q).fr).1 fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
+    one g q (siOf g q c (some s)) c (popF c.t (W.F q).fr).1 fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
     ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (W.F q).fr).1 fs L2 cn2 cu2 ex2 cnE cuE ∧ x % 32 ≠ 11 ∧
     x % 32 ≠ 13 ∧ x % 32 ≠ 16
 
 /-- **Fact row `r` at the site `q`**: its item (kind 11) and justification. -/
 def FactAt (W : Wk g ss) (r q : ℕ) (so : Option Stmt) (c : Ctx) (pp fs : List Fr) (x : ℕ) : Prop :=
-  Site ss W.F q so c pp fs ∧ x ∈ W.I0 ∧ x % 32 = 11 ∧ fld x 5 1048576 = q ∧ fld x 25 1048576 = r ∧
+  Site ss W.F q so c pp fs ∧ x ∈ W.I0 ∧ x % 32 = 11 ∧ fld x 5 1048576 = q ∧ fld x 89 1048576 = r ∧
     factJ g (pathOf fs) x = true
 
 /-- **The origin of row `r` of table `i`, with its key.** -/
@@ -149,12 +147,6 @@ theorem bump_idx {cn cn' : Cn} {j i : ℕ} (h : Bump cn cn' j) (hi : i ≤ 4) (h
   split at this
   · assumption
   · omega
-
-theorem bump_wk (cn : Cn) : Bump cn (mkCn (cn.nW + 1) cn.nR cn.nF cn.nE cn.nA (cn.k + 1) cn.s) 0 :=
-  bump_of cn _ _ _ _ _ _ _ 0 rfl rfl rfl rfl rfl
-
-theorem bump_a1 (cn : Cn) : Bump cn (mkCn cn.nW cn.nR cn.nF cn.nE (cn.nA + 1) 1 cn.s) 4 :=
-  bump_of cn _ _ _ _ _ _ _ 4 rfl rfl rfl rfl rfl
 
 theorem frAt_mem {t : ℕ} : ∀ {fs : List Fr} {f : Fr}, frAt t fs = some f → f ∈ fs
   | [], _, h => by cases h
@@ -207,7 +199,7 @@ theorem Site.popOk {F : ℕ → WS} {q : ℕ} {so : Option Stmt} {c : Ctx} {pp f
   rcases h with ⟨-, -, -, -, h, -⟩ | ⟨-, -, -, -, h, -⟩ <;> exact h
 
 theorem dLoad_sc {T : Tabs} {x p r1 c r2 r3 X : ℕ} (h : dLoad T x p r1 c r2 r3 X = true)
-    (hn : fld x 85 1048576 ≠ 1048575) : lane T.W (2 * fld x 85 1048576 + 1) = X := by
+    (hn : fld x 149 1048576 ≠ 1048575) : lane T.W (2 * fld x 149 1048576 + 1) = X := by
   simp only [dLoad, natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at h
   rcases h.2 with h | h
   · exact absurd (beq_t h) hn
@@ -220,15 +212,15 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
     scOf g.T i (ctr i cn) = defSc q c := by
   subst hq
   cases stmtItem_view hv with
-  | load => have := bump_idx (bump_k1 cn) hi he; omega
+  | load => have := bump_idx (bump_k cn _) hi he; omega
   | loadW _ hk _ _ _ _ _ hn h85 hX =>
     obtain rfl := bump_idx (bump_wk cn) hi he
     have := dLoad_sc (def_load (item_k hI hk (by omega))) hn
     rw [h85, hX] at this
     exact this
-  | log2 => have := bump_idx (bump_k1 cn) hi he; omega
+  | log2 => have := bump_idx (bump_k cn _) hi he; omega
   | mul _ h25 hX hk =>
-    obtain rfl := bump_idx (bump_e1 cn) hi he
+    obtain rfl := bump_idx (bump_e cn) hi he
     show lane g.T.E (3 * cn.nE + 2) = _
     rw [← h25, ← hX]
     rcases hk with ⟨hk, -⟩ | ⟨hk, -⟩
@@ -239,28 +231,28 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
       simp only [dDiv, natSeq_eq, Bool.and_eq_true] at h
       exact beq_t h.1.1.1.1.1.2
   | copy _ hk h25 hX =>
-    obtain rfl := bump_idx (bump_e1 cn) hi he
+    obtain rfl := bump_idx (bump_e cn) hi he
     show lane g.T.E (3 * cn.nE + 2) = _
     rw [← h25, ← hX]
     have h := def_copy (item_k hI hk (by omega))
     simp only [dCopy, Bool.and_eq_true] at h
     exact beq_t h.1.1.1.2
   | const _ hk h25 hX =>
-    obtain rfl := bump_idx (bump_e1 cn) hi he
+    obtain rfl := bump_idx (bump_e cn) hi he
     show lane g.T.E (3 * cn.nE + 2) = _
     rw [← h25, ← hX]
     have h := def_const (item_k hI hk (by omega))
     simp only [dConst, Bool.and_eq_true] at h
     exact beq_t h.1.1.1.2
   | add _ hk _ h25 hX =>
-    obtain rfl := bump_idx (bump_a1 cn) hi he
+    obtain rfl := bump_idx (bump_a cn) hi he
     show lane g.T.A (2 * cn.nA + 1) = _
     rw [← h25, ← hX]
     have h := def_add (item_k hI hk (by omega))
     simp only [dAdd, Bool.and_eq_true] at h
     exact beq_t h.2
   | hint _ _ hk h25 hX =>
-    obtain rfl := bump_idx (bump_r1 cn) hi he
+    obtain rfl := bump_idx (bump_r cn) hi he
     show lane g.T.R (5 * cn.nR + 4) = _
     rw [← h25, ← hX]
     have h := def_hint (item_k hI hk (by omega))
@@ -270,29 +262,29 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
     cases hc with
     | pre h => rw [preV_cn h] at he; omega
     | post _ _ hk _ _ h85 hX =>
-      obtain rfl := bump_idx (bump_w1 cn) hi he
+      obtain rfl := bump_idx (bump_w cn) hi he
       have := dLoad_sc (def_load (item_k hI hk (by omega))) (by have : cn.nW < g.T.nW := hr; omega)
       rw [h85, hX] at this
       exact this
     | postR => omega
     | retM _ _ hk _ _ h25 hX =>
-      obtain rfl := bump_idx (bump_e1 cn) hi he
+      obtain rfl := bump_idx (bump_e cn) hi he
       show lane g.T.E (3 * cn.nE + 2) = _
       rw [← h25, ← hX]
       have h := def_iret (item_k hI hk (by omega))
       simp only [dRet, natSeq_eq, Bool.and_eq_true, nmod, hk] at h
-      have h4 : Nat.beq (lane g.T.E (3 * fld x 25 1048576 + 2)) (fld x 233 18446744073709551616) = true := h.2
+      have h4 : Nat.beq (lane g.T.E (3 * fld x 89 1048576 + 2)) (fld x 233 18446744073709551616) = true := h.2
       exact beq_t h4
   | callIf _ hc =>
     cases hc with
     | pre h => rw [preV_cn h] at he; omega
-    | sum => have := bump_idx (bump_of cn _ _ _ _ _ _ _ 5 rfl rfl rfl rfl rfl) hi he; omega
+    | sum => have := bump_idx (bump_s cn _) hi he; omega
     | run => omega
   | ret _ _ hr =>
     cases hr with
     | pre h => rw [preV_cn h] at he; omega
     | retM => omega
-  | loopRet _ _ h => rw [loopRetItem_cn h] at he; omega
+  | loopRet _ _ h => rw [loopRetV_cn h] at he; omega
 
 /-- **Every row of a walk has an origin.** -/
 theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 4) (hr : r < cnt g.T i) :
@@ -307,7 +299,7 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
       | 1, _ => exact ⟨rfl, hlt⟩
     obtain ⟨rfl, h⟩ := this
     exact ⟨0, .entry h⟩
-  have h2 : r < ctr i W.cnX := by rw [W.hc i hi]; exact hr
+  have h2 : r < ctr i (cs W.wX) := by rw [W.hc i hi]; exact hr
   obtain ⟨q, so, c, pp, fs, hsite, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, hx, hL1, hL2, hxq, hpa, ho, e1,
     e2, hst⟩ := walk_row_all W.hn h0 W.hs W.hx hi (by omega) h2
   rw [hI0] at hx hL1 hL2
@@ -319,49 +311,49 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
   | facMid => omega
   | src => omega
   | rdef hk h25 _ _ _ _ h305 =>
-    obtain rfl := bump_idx (bump_r1 cn1) hi (by rw [e1, e2])
+    obtain rfl := bump_idx (bump_r cn1) hi (by rw [e1, e2])
     rcases hsite with ⟨s, rfl, hat, rfl, -, hin⟩ | ⟨-, rfl, -⟩
     · refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, _, _, _, L1, L2, cnE, cuE, hin, hx, hL1, hL2, hxq, hpa, ho, e1, e2, hst,
         by omega, by omega, by omega⟩ ?_⟩
-      obtain rfl : fld x 25 1048576 = r := h25.trans e1
+      obtain rfl : fld x 89 1048576 = r := h25.trans e1
       have h := def_rdef (item_k hIx hk (by omega))
       simp only [dRdef, Bool.and_eq_true] at h
-      show lane g.T.R (5 * fld x 25 1048576 + 4) = _
+      show lane g.T.R (5 * fld x 89 1048576 + 4) = _
       rw [beq_t h.2, h305]
     · rcases path_exit hpa with h | ⟨_, _, _, h⟩ <;> cases h
   | fact hk h25 hX hJ =>
-    obtain rfl := bump_idx (bump_f1 cn1) hi (by rw [e1, e2])
-    obtain rfl : fld x 25 1048576 = r := h25.trans e1
+    obtain rfl := bump_idx (bump_f cn1) hi (by rw [e1, e2])
+    obtain rfl : fld x 89 1048576 = r := h25.trans e1
     refine ⟨_, .fact ⟨hsite, hx, hk, hxq, rfl, hJ⟩ ?_⟩
     have h := def_fact (item_k hIx hk (by omega))
     simp only [dFact, natSeq_eq, Bool.and_eq_true] at h
-    show lane g.T.F (3 * fld x 25 1048576 + 2) = _
+    show lane g.T.F (3 * fld x 89 1048576 + 2) = _
     rw [beq_t h.1.2, hX]
   | base hk h25 =>
-    obtain rfl := bump_idx (bump_e1 cn1) hi (by rw [e1, e2])
-    obtain rfl : fld x 25 1048576 = r := h25.trans e1
+    obtain rfl := bump_idx (bump_e cn1) hi (by rw [e1, e2])
+    obtain rfl : fld x 89 1048576 = r := h25.trans e1
     obtain ⟨-, h1, h2⟩ := defE_base (item_k hIx hk (by omega))
     exact ⟨0, .base h1 h2⟩
   | joinW hk hf hemp hrest hX hlv h25 =>
-    obtain rfl := bump_idx (bump_w1 cn1) hi (by rw [e1, e2])
+    obtain rfl := bump_idx (bump_w cn1) hi (by rw [e1, e2])
     subst e1
     refine ⟨_, .join (by omega) hsite (frAt_mem hf) hrest hemp ?_ hL2 hst⟩
     have h := def_join (item_k hIx hk (by omega))
     unfold dJoin at h
     rw [hlv] at h
-    have h' : (Nat.blt (fld x 25 1048576) g.T.nW && Nat.beq (lane g.T.W (2 * fld x 25 1048576 + 1))
+    have h' : (Nat.blt (fld x 89 1048576) g.T.nW && Nat.beq (lane g.T.W (2 * fld x 89 1048576 + 1))
       (fld x 233 18446744073709551616)) = true := h
     simp only [Bool.and_eq_true] at h'
     show lane g.T.W (2 * cn1.nW + 1) = _
     rw [← h25, beq_t h'.2, hX]
   | joinR hk hf hemp hrest hX hlv h25 =>
-    obtain rfl := bump_idx (bump_r1 cn1) hi (by rw [e1, e2])
+    obtain rfl := bump_idx (bump_r cn1) hi (by rw [e1, e2])
     subst e1
     refine ⟨_, .join (by omega) hsite (frAt_mem hf) hrest hemp ?_ hL2 hst⟩
     have h := def_join (item_k hIx hk (by omega))
     unfold dJoin at h
     rw [hlv] at h
-    have h' : (Nat.blt (fld x 25 1048576) g.T.nR && Nat.beq (lane g.T.R (5 * fld x 25 1048576 + 4))
+    have h' : (Nat.blt (fld x 89 1048576) g.T.nR && Nat.beq (lane g.T.R (5 * fld x 89 1048576 + 4))
       (fld x 233 18446744073709551616)) = true := h
     simp only [Bool.and_eq_true] at h'
     show lane g.T.R (5 * cn1.nR + 4) = _

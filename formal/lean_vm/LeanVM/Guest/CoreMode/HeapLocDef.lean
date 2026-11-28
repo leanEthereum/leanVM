@@ -134,21 +134,21 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM 
   | stmt _ _ _ hs hst =>
     cases hs
     cases stmtItem_view hst with
-    | load => have := bump_idx (bump_k1 cn1) hi (by rw [e1, e2]); omega
-    | log2 => have := bump_idx (bump_k1 cn1) hi (by rw [e1, e2]); omega
+    | load => have := bump_idx (bump_k cn1 _) hi (by rw [e1, e2]); omega
+    | log2 => have := bump_idx (bump_k cn1 _) hi (by rw [e1, e2]); omega
     | @loadW d ptr off hs hk _ hlv hptr hoff _ hn h85 _ =>
       cases hs
       obtain rfl := bump_idx (bump_wk cn1) hi (by rw [e1, e2])
-      obtain rfl : fld x 85 1048576 = r := h85.trans e1
+      obtain rfl : fld x 149 1048576 = r := h85.trans e1
       have hl := defW_load hG (item_k hIx hk (by omega)) hlv
       obtain ⟨-, hc, -⟩ := hl.2 hn
-      show S.W (fld x 5 1048576 + 1) ((dec g.T (lane g.T.W (2 * fld x 85 1048576))).addr S.σ)
+      show S.W (fld x 5 1048576 + 1) ((dec g.T (lane g.T.W (2 * fld x 149 1048576))).addr S.σ)
       rw [hc, hl.1, ← vIs_eq hptr, hoff]
       exact wAt_after hat hr hS.ns (e := .atom (.load d ptr off)) rfl rfl
     | @mul d a' b hs h25 _ hk =>
       cases hs
-      obtain rfl := bump_idx (bump_e1 cn1) hi (by rw [e1, e2])
-      obtain rfl : fld x 25 1048576 = r := h25.trans e1
+      obtain rfl := bump_idx (bump_e cn1) hi (by rw [e1, e2])
+      obtain rfl : fld x 89 1048576 = r := h25.trans e1
       have hm : S.σ d = S.σ a' * S.σ b := hev _ rfl
       rcases hk with ⟨hk, hpk⟩ | ⟨hk, hpk | hpk⟩
       · obtain ⟨rfl, rfl, rfl⟩ := pk3V_eq hpk
@@ -158,8 +158,8 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM 
       · obtain ⟨rfl, rfl, rfl⟩ := pk3V_eq hpk
         exact (defE_div h0 hG (item_k hIx hk (by omega)) (by rw [hm, mul_comm])).2.2 _
     | @copy d s0 hs hk h25 _ hpk =>
-      obtain rfl := bump_idx (bump_e1 cn1) hi (by rw [e1, e2])
-      obtain rfl : fld x 25 1048576 = r := h25.trans e1
+      obtain rfl := bump_idx (bump_e cn1) hi (by rw [e1, e2])
+      obtain rfl : fld x 89 1048576 = r := h25.trans e1
       have heq : S.σ d = S.σ s0 := by
         rcases hs with hs | hs <;> cases hs
         · exact hev _ rfl
@@ -169,28 +169,28 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM 
       · exact (defE_copy hG (item_k hIx hk (by omega)) heq.symm).2.2 _
     | @const d e hs hk h25 _ hd hpow =>
       cases hs
-      obtain rfl := bump_idx (bump_e1 cn1) hi (by rw [e1, e2])
-      obtain rfl : fld x 25 1048576 = r := h25.trans e1
+      obtain rfl := bump_idx (bump_e cn1) hi (by rw [e1, e2])
+      obtain rfl : fld x 89 1048576 = r := h25.trans e1
       have he : S.σ d = e := hev _ rfl
       rw [vIs_eq hd, powOf_ok hp hpow] at he
       exact (defE_const h0 (item_k hIx hk (by omega)) he).2.2 _
     | @add d a' b hs hk _ h25 _ hpk =>
       cases hs
-      obtain rfl := bump_idx (bump_a1 cn1) hi (by rw [e1, e2])
-      obtain rfl : fld x 25 1048576 = r := h25.trans e1
+      obtain rfl := bump_idx (bump_a cn1) hi (by rw [e1, e2])
+      obtain rfl : fld x 89 1048576 = r := h25.trans e1
       have hsum : S.σ d = S.σ a' + S.σ b := hev _ rfl
       have h := def_add (item_k hIx hk (by omega))
       simp only [dAdd, Bool.and_eq_true] at h
       obtain ⟨rfl, rfl, rfl⟩ := pk3V_eq hpk
-      show S.σ (V.n (lane g.T.A (2 * fld x 25 1048576) % 2097152)) =
-        (baseC (lane g.T.A (2 * fld x 25 1048576) / 2097152 % 2097152)).valW (vw S.σ) +
-          (baseC (lane g.T.A (2 * fld x 25 1048576) / 4398046511104)).valW (vw S.σ)
+      show S.σ (V.n (lane g.T.A (2 * fld x 89 1048576) % 2097152)) =
+        (baseC (lane g.T.A (2 * fld x 89 1048576) / 2097152 % 2097152)).valW (vw S.σ) +
+          (baseC (lane g.T.A (2 * fld x 89 1048576) / 4398046511104)).valW (vw S.σ)
       rw [beq_t h.1.2, valW_baseC, valW_baseC]
       exact hsum
     | @hint h ptr off len hs hh hk h25 _ hptr hoff hlen =>
       cases hs
-      obtain rfl := bump_idx (bump_r1 cn1) hi (by rw [e1, e2])
-      obtain rfl : fld x 25 1048576 = r := h25.trans e1
+      obtain rfl := bump_idx (bump_r cn1) hi (by rw [e1, e2])
+      obtain rfl : fld x 89 1048576 = r := h25.trans e1
       refine (defR_hint h0 hG (item_k hIx hk (by omega))).2.2 _ fun k hk' ↦ ?_
       rw [← vIs_eq hptr, hoff]
       exact wAt_after hat hr hS.ns (e := .atom (.hint h)) rfl ⟨ptr, off, len, hh, k, hlen ▸ hk', rfl⟩

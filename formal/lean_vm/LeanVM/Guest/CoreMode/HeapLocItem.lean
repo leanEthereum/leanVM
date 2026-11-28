@@ -210,7 +210,7 @@ theorem witItem_w (h0 : B0 T) (hp : prodsOk T = true) (hS : T.nS = 0) (hG : Good
             obtain ⟨-, j, hj1, hj2, hc⟩ := dec_inRun (T := T) hin
             have hF := hG.F _ (blt_t hr2) hlv2
             rw [factOf, beq_t hb, dec_const h0 hfa] at hF
-            exact HFact.w_of_runFact hR (by simp [runOf, dec_const h0 hlo]) (k := lane T.F (3 * fld x 45 1048576))
+            exact HFact.w_of_runFact hR (by simp [runOf, dec_const h0 hlo]) (k := lane T.F (3 * fld x 109 1048576))
               (by unfold capE; omega) hF (by simp [runOf, dec_const h0 hlo]; exact hj1) (by simp at hj2; omega)
               hc
         · rw [e2, Bool.cond_true] at h
@@ -243,7 +243,7 @@ the case `lv` (lower) and `hv` (upper). `R.lo + 1` (`lv = 2`), `X - 1` (`hv = 3`
 carry. -/
 theorem cov_run (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : witItem T x 6 q r1 c = true)
  :
-    S.Hd (.run ⟨dec T c, fld x 65 1048576, dec T (fld x 169 18446744073709551616),
+    S.Hd (.run ⟨dec T c, fld x 129 1048576, dec T (fld x 169 18446744073709551616),
       dec T (fld x 233 18446744073709551616)⟩) q := by
   unfold witItem runItem at h
   simp only [natSeq_eq, show Nat.beq 6 0 = false from rfl, show Nat.beq 6 1 = false from rfl,
@@ -369,16 +369,16 @@ theorem defE_div (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x
   have hd := hG.env h4
   rw [dec_plus h7, valW_shift] at hd
   rw [beq_t h3]
-  refine gpow_cancel (n := lane T.E (3 * fld x 65 1048576 + 1)) ?_
+  refine gpow_cancel (n := lane T.E (3 * fld x 129 1048576 + 1)) ?_
   rw [← hd, ← hb]
   exact hev.symm
 
 /-- **A load's cell** (kind 7, a pointer's, `lv = 0`): the pointer's cell plus `r3`; `W[r4]`, if one, that cell
 of scope `X`. -/
 theorem defW_load (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c = true) (hlv : fld x 297 16 = 0) :
-    (dec T c).addr S.σ = cellAt S.σ (V.n (fld x 45 1048576)) (fld x 65 1048576) ∧
-      (fld x 85 1048576 ≠ 1048575 → fld x 85 1048576 < T.nW ∧ lane T.W (2 * fld x 85 1048576) = c ∧
-        lane T.W (2 * fld x 85 1048576 + 1) = fld x 233 18446744073709551616) := by
+    (dec T c).addr S.σ = cellAt S.σ (V.n (fld x 109 1048576)) (fld x 129 1048576) ∧
+      (fld x 149 1048576 ≠ 1048575 → fld x 149 1048576 < T.nW ∧ lane T.W (2 * fld x 149 1048576) = c ∧
+        lane T.W (2 * fld x 149 1048576 + 1) = fld x 233 18446744073709551616) := by
   unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 7 7 = true from rfl, Bool.cond_true, Bool.and_eq_true, Bool.or_eq_true] at h
   obtain ⟨hc, hw⟩ := h
@@ -403,7 +403,7 @@ theorem goodAt_of (h : ∀ i ≤ 4, ∀ r < cnt T i, live (scOf T i r) q = true 
 cells, of scope `X`. -/
 theorem defR_hint (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 15 q r1 c = true) :
     r1 < T.nR ∧ lane T.R (5 * r1 + 4) = fld x 233 18446744073709551616 ∧
-      ∀ W : K → Prop, (∀ k < fld x 169 18446744073709551616, W (cellAt S.σ (V.n c) (fld x 65 1048576 + k))) →
+      ∀ W : K → Prop, (∀ k < fld x 169 18446744073709551616, W (cellAt S.σ (V.n c) (fld x 129 1048576 + k))) →
         (HFact.run (runOf T r1)).Holds S.rd W S.σ := by
   unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 15 7 = false from rfl, show Nat.beq 15 8 = false from rfl,
