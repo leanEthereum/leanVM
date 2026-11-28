@@ -248,9 +248,8 @@ def DaDigestHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
       ∃ child ∈ witness.children, child.statement.claims.daDigest = statement.claims.daDigest
 
 /-- **Every child is proven**: the deferring verifier (`verifyDeferred`, the guest program's
-`verify_sub`) accepts its proof for its statement's digest under the same seed. It reads the
-bytecode only through its length, taking the bytecode's value at the child's point from the witness
-(`freshClaim`), which the batching folds into the node's deferred claim. -/
+`verify_sub`) accepts its proof with its `freshClaim` for its statement's digest under the same
+seed. The batching folds the fresh claims into the node's deferred claim. -/
 def ChildrenProven (bytecode : List K) (seed : Digest) (witness : NodeWitness) : Prop :=
   ∀ child ∈ witness.children,
     verifyDeferred bytecode seed (statementDigest seed child.statement) child.freshClaim
@@ -370,11 +369,8 @@ end LeanVM.Guest.Batch
 
 /-! ## The guest decoder a program computes
 
-`GuestKnowledgeSoundness` takes the decoder that names the witness as a program `D` of the cost
-machine (`CostMachine.lean`), as `KnowledgeSoundness` takes the extractor: `D`, of size at most
-`guestWitnessDecoderSizeBound`, is run on the encoded program and execution
-(`encodeGuestWitnessDecoderInput`) within `guestWitnessDecoderBudget`, and its output is the
-encoding (`encodeValue`) of a decoding that explains the public input. -/
+The decoder that names the witness is a program of the cost machine (`CostMachine.lean`), as the
+extractor is (`LeanVM.extractorComputedBy`); `GuestKnowledgeSoundness` says what it must output. -/
 
 namespace LeanVM.Cost
 
@@ -455,13 +451,12 @@ open LeanVM.Parameters LeanVM.Semantics
 /-! ### The guest decoder's size bound and budget (`statement.tex` derives both) -/
 
 /-- **The bound on the guest decoder program's size** (`MachineProgram.size`): the compiled
-decoder's size and a slack of `430`, less than two leanXMSS signatures' encodings. -/
+decoder's size and a slack of `430` (`statement.tex`, *Soundness*, says why). -/
 def guestWitnessDecoderSizeBound : ℕ := 237007
 
 /-- **The decoding explains the public input `input`**: its seed and statement have the input's
 digest (the statement is the one the input commits to), and its witness holds that statement's
-claims for the guest program (`NodeRelation`). `GuestKnowledgeSoundness` (below) says this of what
-the decoder program outputs on every valid execution. -/
+claims for the guest program (`NodeRelation`). -/
 def ExplainsPublicInput (input : PublicInput) (decoding : SeedStatementAndWitness) : Prop :=
   statementDigest decoding.seed decoding.statement = publicInputDigest input ∧
     NodeRelation (bytecodeWords Guest.guestProgram) decoding.seed decoding.statement
@@ -482,8 +477,7 @@ execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program
 `guestWitnessDecoder`, of size at most `guestWitnessDecoderSizeBound`, run on the encoded program
 and execution within its budget, outputs the encoding of a decoding that explains the input
 (`ExplainsPublicInput`: a seed, the node statement the input commits to under it, and a witness
-holding it). A larger program, or a run that fails or exceeds its budget, outputs nothing, which
-fails the statement. -/
+holding it). -/
 def GuestKnowledgeSoundness (guestWitnessDecoder : Cost.MachineProgram) : Prop :=
   ∀ input (execution : Execution Guest.guestProgram),
     ValidExecution Guest.guestProgram input execution →

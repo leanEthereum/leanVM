@@ -8,47 +8,24 @@ public import Statement.Data.AdviceHints
 /-!
 # The guest's prover, from a node's statement and witness
 
-`guestProve π guest s w ρ fuel` proves the guest program's run on the statement `s` from the
-witness `w`: it makes the run's advice (`guestAdvice`), runs the guest on it with the executor
-(`guestExecution`, `Prover/Execute.lean`), then proves the execution with the honest prover
-(`LeanVM.Prover.prove`). `guest` is the guest program, `guestProgram`; it is an argument so that a
-run may pass an equal program whose instructions read faster.
+`guestProve` proves the guest program's run on a node from its statement `s` and witness `w`: the
+witness streams (`guestStreams`), the executor's advice (`guestAdvice`), the executor's run on it
+(`guestExecution`), then the honest prover (`LeanVM.Prover.prove`). Nothing about the advice is
+trusted (`Prover/Execute.lean`).
 
-It is the Rust's `aggregate` (`crates/aggregation/src/node.rs`) on its normal form, not all of it.
-What `aggregate` computes from its inputs is given here: the statement `s` (the claims it publishes
-and its deferred claim), the children's fresh claims (`c.freshClaim`, which `aggregate` reads off
-its replay of the child's proof, `verifier::replay_unchecked`, and which this checks in its own
-replay, `childQueries`: a child whose fresh claim or proof the deferring verifier rejects gets no
-query hints), each child's carried claim (`child_defer`: `c.statement.deferredClaim`, which
-`aggregate` rebuilds from the child proof's `bytecode_point` and its `bytecode_sums`), the
+The streams are the pushes of the Rust's `aggregate` (`crates/aggregation/src/`: `node.rs`,
+`hints.rs`, `child.rs`, `deferred.rs`) on its normal form (statement.tex, "The prover from the
+witness"). What `aggregate` computes, this reads off `s` and `w`: the children's fresh claims
+(`c.freshClaim`; `aggregate` reads them off `verifier::replay_unchecked`, where `childQueries`
+replays with the deferring verifier), each child's carried claim (`c.statement.deferredClaim`,
+which `aggregate` rebuilds from the child proof's `bytecode_point` and `bytecode_sums`), the
 batching's hints (`w.batchingHints`, `aggregate_deferred_claims`), a leaf's deferred value
-(`DeferredBytecodeClaim::leaf`), a blob matrix's membership challenge (`da_challenge`: the
-`DaClaim`'s `membershipChallenge`, which `aggregate` computes from the matrix's commitment) and the
-slot of the DA digest the node publishes (`da_pick`: `daPick`, from the statement's DA digest, which
-`aggregate` derives from the requested `OutputClaims`, its blobs and its children's claims). The raw
-signatures are taken in the witness's order, repeats included, where `aggregate` sorts them on their
-claims and keeps the first of each (`sorted_claims`). On the statement and witness an `aggregate`
-run builds, its raw signatures so sorted and deduplicated, and of children whose proofs the
-deferring verifier accepts (the Rust's replay checks nothing), the streams are the Rust's, entry for
-entry (`guest-diff` checks it on real aggregations).
-
-The advice is `main`'s frame size and the compiler's hints by `pc`, generated data
-(`Statement/Data/AdviceHints*.lean`, the compiler's `CompiledProgram::export_hints`,
-`crates/isa/src/export_hints.rs`), and the witness streams (`guestStreams`): what the guest pops
-with `hint_witness`, each stream's entries in the order it pops them. They are the pushes of
-`aggregate` (`crates/aggregation/src/`: `node.rs`, `hints.rs`, `child.rs`, `deferred.rs`), grouped
-by stream as `Hints::push` does (`honestPushes`, in the order the Rust makes them). Where the Rust
-replays a child's proof (`verifier::replay_unchecked`), this runs the deferring verifier
-(`deferringVerifierProgram`) and records its queries. A signature's hints are its scheme's own
+(`s.deferredClaim`, `DeferredBytecodeClaim::leaf`, which the guest does not check), a blob matrix's
+membership challenge (`DaClaim.membershipChallenge`) and the DA digest's slot (`daPick`). The raw
+signatures are taken in the witness's order, repeats included, where `aggregate` sorts and
+deduplicates them (`sorted_claims`). On normal-form inputs the streams are the Rust's, entry for
+entry (`guest-diff` checks it on real aggregations). A signature's hints are its scheme's own
 definitions over Keccak-f[1600].
-
-Nothing about the advice is trusted: an execution the executor returns is valid whatever the
-advice. Choices the witness does not fix are made as the Rust makes them:
-
-* **Coverage slots** (`coverage.rs`, `take_slot`): each claim a node makes, its raw signatures'
-  first, in the witness's order, then every child's, child by child, takes its declared slot if
-  it is still free, else the next duplicate slot.
-* **A leaf's deferred value** (`leaf_defer`) is the statement's, which the guest does not check.
 -/
 
 @[expose] public section
@@ -327,7 +304,8 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
       (recordQueries (k rows)).bind fun r ↦ .ret (r.1, (i, ps) :: r.2)
 
 /-- The queries the deferring verifier makes on a child's proof (`verifyDeferred` over the bytecode
-`bytecode` and the seed `seed`), each with the height of the commitment it opens. -/
+`bytecode` and the seed `seed`), each with the height of the commitment it opens; none if it
+rejects the proof or its fresh claim. -/
 def childQueries (bytecode : List K) (seed : Digest) (c : Child) : List (ℕ × List ℕ) :=
   match Id.run (Compile.run (m := Id) keccakF1600
       (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
@@ -545,8 +523,9 @@ def guestStreams (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : No
     Prover.Streams :=
   Prover.group (Prover.honestPushes bytecode seed s w)
 
-/-- **The guest's advice** on a node: `main`'s frame size and the compiler's hints, generated
-(`Statement/Data/AdviceHints*.lean`), and the witness streams. -/
+/-- **The guest's advice** on a node: `main`'s frame size and the compiler's hints by `pc`,
+generated (`Statement/Data/AdviceHints*.lean`, from `CompiledProgram::export_hints`,
+`crates/isa/src/export_hints.rs`), and the witness streams. -/
 def guestAdvice (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
     Exec.Advice :=
   ⟨Data.adviceMainFrame, Data.adviceHints, guestStreams bytecode seed s w⟩

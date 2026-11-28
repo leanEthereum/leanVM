@@ -9,23 +9,11 @@ The verifier touches the proof through five operations of its `Transcript`
 (`crates/verifier/src/transcript.rs`): `next_scalar`, `sample`, `grind_check`, a root read
 as two scalars, and `merkle`. It computes everything else from their results; `VerifierProgram α`
 is the free monad over them, run (`run`, `runProof`) as the deployed non-interactive verifier: the
-challenges squeezed out of a duplex sponge and the rows authenticated by Merkle paths.
+challenges squeezed out of the duplex sponge below, and the rows authenticated by Merkle paths,
+which come from a separate channel that the sponge does not absorb.
 
-The sponge is the duplex below (`Sponge`, `absorb`, `squeeze`, `absorbNonce`, `seedInput`),
-which LeanDA's membership challenges use too, over Keccak-f[1600] in the deployed verifier. A proof of work absorbs its nonce with
-the tag `4` and permutes at once; the permutation's third lane is the proof of work, and its first
-two lanes the challenge the next `sample` returns (`ground`). The Rust asserts that nothing is
-absorbed while that challenge waits (`Sponge::absorb`, `transcript.rs`); `run` rejects there.
-Merkle openings come from a separate channel that the sponge does not absorb: each query's
-opening is its position, the leaf's words, hashed as bytes, then one sibling per level, the
-position's bit at the level choosing the side.
-
-The proof is the Rust verifier's `Proof` (`transcript.rs`): the scalar stream, and the Merkle
-openings grouped in phases, one phase per opened commitment, each query's opening (`MerklePath`,
-`crates/verifier/src/merkle.rs`: position, leaf, siblings) in the order the verifier samples
-the queries; the proof's wire encoding (`wire.rs`, a compression layer formalized in `lean_vm`)
-needs the phases. A phase is checked as `Transcript::merkle` checks it (`transcript.rs`):
-its shape, then its positions, then its roots.
+The proof is the Rust verifier's `Proof` (`statement.tex`, *The proof*); its openings are grouped
+in phases, which its wire encoding (`wire.rs`, a compression layer formalized in `lean_vm`) needs.
 -/
 
 @[expose] public section
@@ -42,8 +30,7 @@ zero lane, then its tag), zeroes the rest of the rate, keeps the capacity, and e
 absorbing a fifth scalar permutes the four waiting first. A challenge is the first two lanes of a
 permutation of its own, except after a grind: a nonce is absorbed and permuted at once, that
 permutation's third lane is the proof of work and its first two the next challenge, kept until it is
-squeezed (`ground`). The sponge starts at `π` of the IV's and the public input's words, the other
-lanes zero (`Sponge::new`, `transcript.rs`). -/
+squeezed (`ground`). The initial state is `spongeSeedWith`'s (`Lib.lean`). -/
 
 namespace LeanVM.Protocol.Compile
 

@@ -9,9 +9,7 @@ public import Statement.LeanVmGuestProver
 The guest program's completeness on the nodes within the deployed limits (`DeployedLimits`) whose
 children the verifier accepts, unless a child's proof exhibits a Keccak-256 collision in its Merkle
 openings (`OpeningsCollide`), its execution made from the statement and the witness
-(`GuestExecutionComplete`). The soundness side is `LeanVmGuest.lean`. `lean_ethereum.py` is
-`guests/lean_ethereum.py` and `aggregation/<module>.rs` is
-`crates/aggregation/src/<module>.rs`.
+(`GuestExecutionComplete`). The soundness side is `LeanVmGuest.lean`.
 -/
 
 @[expose] public section
@@ -38,19 +36,13 @@ structure DeployedLimits (statement : NodeStatement) (witness : NodeWitness) : P
   /-- At most `512` raw leanSPHINCS signatures. -/
   atMost512Sphincs : witness.sphincsSignatures.length ≤ 512
 
-/-! ## The guest program's completeness
-
-The guest program runs every node within the deployed limits, in at most `2^30` committed words,
-whatever proofs its children carry, as long as `NodeRelation` has the verifier accept them, unless
-a child's proof exhibits a Keccak-256 collision in its Merkle openings (`OpeningsCollide`). -/
+/-! ## The guest program's completeness -/
 
 namespace Completeness
 
 /-! ### A collision in a child's openings
 
-The guest program writes each node of a level's Merkle cap once, so two openings of one phase
-meeting at a node must give it one digest. Two that give it different digests, both climbing to
-the phase's root (`openPhase`), hash different bytes to one digest at some level of their climbs. -/
+Why this is the alternative: statement.tex, "The hypothesis and the alternative". -/
 
 /-- **The bytes an opening's climb hashes at `level`** (`climb`): the node it has reached there and
 the sibling its path carries, the left one first. -/

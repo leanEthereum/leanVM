@@ -12,22 +12,11 @@ random-permutation model (`RandomPermutation.lean`; `statement.tex`, *The settin
 `LeanVM.KnowledgeSoundness` and `LeanVM.Completeness`, proved by `LeanVM.knowledgeSoundness_holds`
 and `completeness_holds` (`statement.tex` says how they reach this model).
 
-The verifier (`leanVmVerifier π`) and the honest prover are written over a permutation `π` in any
-monad, Keccak-256 the sponge over `π` (`keccak256With π`); in the model `π` is
-`Common.queryPermutation`, and with Keccak-f[1600] in `Id` they are the deployed ones. The
-adversary (`RandomPermutationAdversary`) flips private coins and queries `π` and `π⁻¹`, every query
-and its answer recorded in order (`Common.loggedOracles`, `Common.OracleQueryLog`), its coins not
-counted (`Common.permutationCallCost`); a Keccak-256 evaluation is a sequence of forward queries,
-which it makes itself. The experiment (`knowledgeSoundnessExperiment`) is one game: the adversary,
-then the verifier on its statement and proof, run against the lazily sampled permutation from no
-edge (`Common.runWithRandomPermutation`).
-
-**Knowledge soundness** is stated for a straight-line extractor (`StraightLineExtractor`), which
-reads the statement, the proof and the adversary's transcript, and nothing else;
-`Statement.Theorems` states it for the extractor a cost-machine program computes
-(`LeanVM.extractorComputedBy`, `CostMachine.lean`). **Completeness** is stated for one honest
-prover, `LeanVM.Prover.prove` (`Statement/Prover/Prove.lean`). A proof is the Rust verifier's
-`Proof`; its wire encoding is a compression layer, formalized in `lean_vm` (`statement.tex`).
+The verifier (`leanVmVerifier π`) and the honest prover (`LeanVM.Prover.prove`) are written over a
+permutation `π` in any monad: in the model `π` is `Common.queryPermutation`, and with
+Keccak-f[1600] in `Id` they are the deployed ones. `Statement.Theorems` states knowledge soundness
+for the extractor a cost-machine program computes (`LeanVM.extractorComputedBy`,
+`CostMachine.lean`).
 -/
 
 @[expose] public section

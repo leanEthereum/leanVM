@@ -6,13 +6,11 @@ public import Statement.Fast.Keccak
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share
 
-Read before the two schemes: the sizes and types both schemes use, the shape of
-their tweakable hash `Truncate_16(H(prefix ‖ address ‖ payload))` (`hasherInput`, `truncateHash`:
-`prefixed_hasher` and `truncate` of each scheme crate's `lib.rs`), each scheme laying out its own address;
-the hash `H`, Keccak-256 over a permutation `π` of the Keccak state in any monad (`keccakHash`), and
-the hash chains and Merkle paths every chain and path of both schemes instantiates (`walkChain`,
-`foldPath`: the crate's shared `path_fold`), and leanXMSS's Merkle trees (`buildTree`; namespace
-`HashSig.OverPermutation`).
+The sizes and types both schemes use; their tweakable hash's input and truncation (`hasherInput`,
+`truncateHash`), each scheme laying out its own address; and, over a permutation `π` in any monad
+(namespace `HashSig.OverPermutation`), the hash `H` (`keccakHash`), the hash chains and Merkle paths
+every chain and path of both schemes instantiates (`walkChain`, `foldPath`), and leanXMSS's Merkle
+trees (`buildTree`).
 -/
 
 @[expose] public section
@@ -23,8 +21,7 @@ namespace HashSig
 
 /-! ## The sizes and types both schemes share -/
 
-/-- `n`: a digest's bits (`128`, `16` bytes: `N`, each scheme crate's `lib.rs`, both schemes'
-`N`). -/
+/-- `n`: a digest's bits (`128`, `16` bytes: both scheme crates' `N`). -/
 def digestBits : Nat := 128
 /-- `w`: the bits of a Winternitz digit (`2`). -/
 def winternitzBits : Nat := 2
@@ -49,7 +46,7 @@ abbrev ChainStep := Fin (chainLength - 1)
 /-- A hash call's input bytes. -/
 abbrev HashInput := List UInt8
 
-/-- `Truncate_16` (`truncate`, each scheme crate's `lib.rs`): keep the first 16 bytes of a
+/-- `Truncate_16` (`truncate`, `crates/keccak256/src/lib.rs`): keep the first 16 bytes of a
 hash output, the low 128 bits of the little-endian bit vector. -/
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
@@ -78,9 +75,9 @@ def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
   (digest.extractLsb' (winternitzBits * i.val) winternitzBits).toFin
 
 /-- `prefix || address || payload`: the input of both schemes' tweakable hash
-`Truncate_16(H(prefix || address || payload))`, the bytes a `hasher(prefix, address)` absorbs before
-the payload (`hasher`, `lib.rs`). The prefix is a scheme's 16-byte public value (leanXMSS's
-public parameter `P`), the address each scheme's own. -/
+`Truncate_16(H(prefix || address || payload))`, the bytes a `prefixed_hasher(prefix, address)`
+absorbs before the payload (`crates/keccak256/src/lib.rs`, each scheme's `hasher`). The prefix is
+a scheme's 16-byte public value (leanXMSS's public parameter `P`), the address each scheme's own. -/
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
   littleEndianBytes 16 hashPrefix ++ address ++ payload
 
@@ -125,7 +122,7 @@ def nodePayload (left right : Digest) : HashInput :=
 /-- Fold the leaf at index `leafIndex` and its path, the sibling at level `l` being
 `siblingAtLevel l`, up `levels` levels: the node at level `l + 1` is
 `node l (leafIndex / 2^(l + 1))` of its children in index order (`path_fold`,
-each scheme crate's `lib.rs`, both schemes' Merkle paths). -/
+`crates/keccak256/src/lib.rs`, both schemes' Merkle paths). -/
 def foldPath {m : Type → Type} [Monad m] (node : Nat → Nat → HashInput → m Digest)
     (leafIndex : Nat) (siblingAtLevel : Nat → Digest) : Nat → Digest → m Digest
   | 0, value => pure value

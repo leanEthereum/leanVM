@@ -8,39 +8,31 @@ public import Statement.LeanVm
 **The machine.** A first-order functional language with prices. A program is an array of function
 bodies; a body reads its arguments and the values it binds by position, calls functions by index,
 applies closures, builds and inspects constructors, and runs priced primitive operations on natural
-numbers and arrays. Values are immutable. A program carries its literals, and its size counts them
-in full (`MachineProgram.size`); its only runtime data is its input.
-
-`runMachineProgram program fuel input` runs function `0` of `program` on `input`: its value and its
-price, the sum of its steps' prices, or `none` when the run misuses a value (a primitive on the
-wrong kind of value, a missing variable, field, alternative or function) or nests more than `fuel`
-calls. A misuse is a failure, never undefined behavior. `outputWithin program sizeBound budget
-input` is the value if `program`'s size is at most `sizeBound` and the price at most `budget`: a
-program's two resources, in one place. Each call costs at least `1`, so the fuel never fails a run
-of price at most `budget`.
+numbers and arrays. Values are immutable. A program carries its literals, counted in its size
+(`Term.size`); its only runtime data is its input. A run is `runMachineProgram`; a program's two
+resources, size and price, are bounded in one place, `outputWithin`.
 
 **Why the prices are honest** (trusted, not a hypothesis: they give the budgets of
-`KnowledgeSoundness (extractorComputedBy P)` and `GuestKnowledgeSoundness` their meaning). Each step
-is priced by the algorithm that computes it on a 64-bit machine, at least `1`. The environment is a
-stack frame, read in place: a position costs `1`; a `let` pushes one value, a `case` the fields it
-binds and a closure's application the captured values it puts in front of the arguments, each at `1`
-per value; a call's frame is written by its argument terms, each of price at least `1`. A
-constructor, a closure and a new array cost `1` and their entries; a field and an array's entry cost
-`1`, read in place: values are immutable, so they are shared, not copied (an array's update copies
-it). A natural number is held in limbs of 64 bits (`limbCount`) and knows their count: an operation
-on natural numbers costs the limbs it reads or writes, the larger count (`linearlyPricedResult`),
-and a product, quotient, remainder or carry-less product the product of its operands' limb counts,
-at least the limbs it writes (`quadraticallyPricedResult`, schoolbook). An array's entry is read at
-`1` whatever its index: an array of `2^64` entries or more costs at least `2^64` to build, so a
-two-limb index is a constant factor off at most. The unit is a word operation: on one-limb operands
-each operation is a few instructions of a 64-bit CPU (one, and a comparison for a shift by `64` or
-more, a truncated subtraction or a division by `0`), the carry-less product x86-64's PCLMULQDQ or
-ARMv8's PMULL; on more limbs, a constant number per limb or pair of limbs.
+`KnowledgeSoundness (extractorComputedBy P)` and `GuestKnowledgeSoundness` their meaning;
+`statement.tex`, *The zkVM*). Each step is priced by the algorithm that computes it on a 64-bit
+machine, at least `1`. The environment is a stack frame, read in place: a position costs `1`; a
+`let` pushes one value, a `case` the fields it binds and a closure's application the captured values
+it puts in front of the arguments, each at `1` per value; a call's frame is written by its argument
+terms, each of price at least `1`. A constructor, a closure and a new array cost `1` and their
+entries; a field and an array's entry cost `1`, read in place: values are immutable, so they are
+shared, not copied (an array's update copies it). A natural number is held in limbs of 64 bits
+(`limbCount`) and knows their count: an operation on natural numbers costs its limbs
+(`linearlyPricedResult`), and a product, quotient, remainder or carry-less product is priced as
+schoolbook (`quadraticallyPricedResult`). An array's entry is read at `1` whatever its index: an
+array of `2^64` entries or more costs at least `2^64` to build, so a two-limb index is a constant
+factor off at most. The unit is a word operation: on one-limb operands each operation is a few
+instructions of a 64-bit CPU (one, and a comparison for a shift by `64` or more, a truncated
+subtraction or a division by `0`), the carry-less product x86-64's PCLMULQDQ or ARMv8's PMULL; on
+more limbs, a constant number per limb or pair of limbs.
 
-**The extractor a program computes** (`LeanVM.extractorComputedBy P`, at the end): `P` run on the
-encoded statement, transcript and proof within its size bound and budget, its output parsed as an
-execution (`decodeExecution`). The guest decoder is a program of the same machine
-(`LeanVmGuest.lean`). `statement.tex` says what the size bounds and budgets exclude.
+**The extractor a program computes** is `LeanVM.extractorComputedBy P`, at the end. The guest
+decoder is a program of the same machine (`LeanVmGuest.lean`). `statement.tex` says what the size
+bounds and budgets exclude.
 -/
 
 namespace LeanVM.Cost
@@ -76,8 +68,7 @@ def MachineValue.toList? : MachineValue → Option (List MachineValue)
 /-- The limbs of 64 bits of a natural number, at least one. -/
 def limbCount (n : ℕ) : ℕ := n.log2 / 64 + 1
 
-/-- The primitive operations, on natural numbers and arrays. None reads a constructor's tag or a
-closure's function index as a number (see the section *Size* below). -/
+/-- The primitive operations, on natural numbers and arrays. -/
 inductive PrimitiveOperation where
   /-- `and`, `or`, `xor`, the shifts, `+`, truncated `−`, `=`, `<`. -/
   | bitwiseAnd | bitwiseOr | bitwiseXor | shiftLeft | shiftRight | add | truncatedSubtract
@@ -236,7 +227,10 @@ termination_by n _ _ => (n, 0)
 
 end
 
-/-- **A run**: function `0` on the input `input`, with `fuel` nested calls at most below it. -/
+/-- **A run**: function `0` on the input `input`, with `fuel` nested calls at most below it: its
+value and price, the sum of its steps' prices, or `none` when the run misuses a value (a primitive
+on the wrong kind of value, a missing variable, field, alternative or function) or nests deeper. A
+misuse is a failure, never undefined behavior. -/
 def runMachineProgram (program : MachineProgram) (fuel : ℕ) (input : MachineValue) : Option
     (MachineValue × ℕ) :=
   evaluateFunctionBody program (fuel + 1) 0 [input]
@@ -244,8 +238,9 @@ def runMachineProgram (program : MachineProgram) (fuel : ℕ) (input : MachineVa
 /-! ## Size
 
 A constructor's tag and a closure's function index count one with their node, whatever their
-number, and so do a term's positions and function indices (`position`, `field`, `call`, `closure`).
-That is sound because the machine reads them only by bounded lookups, never as data: a tag selects
+number, and so do a term's positions, field indices and function indices (`position`, `field`,
+`call`, `closure`). That is sound because the machine reads them only by bounded lookups, never as
+data: a position or a field index is looked up in the environment or the fields; a tag selects
 one of a `case`'s alternatives, which the program lists, or is compared with a constant (a list's
 `nil` and `cons` in `arrayOfList`, `MachineValue.toList?`); a function index is looked up in the
 program (`P[f]?`); no primitive operation (`PrimitiveOperation.apply`) takes a tag or an index as
@@ -253,8 +248,7 @@ a number. -/
 
 mutual
 
-/-- A value's size: one per constructor, array and closure, and a natural number's limbs (a
-literal counts in full; a tag or a function index counts with its node). -/
+/-- A value's size: one per constructor, array and closure, and a natural number's limbs. -/
 def MachineValue.size : MachineValue → ℕ
   | .nat n => limbCount n
   | .constructor _ fs => MachineValue.sizeList fs + 1
@@ -270,8 +264,7 @@ end
 
 mutual
 
-/-- A term's size: one per node, literals by their size (a position, a tag or a function index
-counts with its node). -/
+/-- A term's size: one per node, and literals by their size. -/
 def Term.size : Term → ℕ
   | .position _ => 1
   | .literal v => v.size + 1
@@ -293,7 +286,8 @@ def MachineProgram.size (program : MachineProgram) : ℕ := (program.toList.map 
 
 /-- **The output within a size bound and a budget**: `program`'s value on `input` if `program`'s
 size is at most `sizeBound` (`MachineProgram.size`) and its run costs at most `budget`; `none`
-otherwise. -/
+otherwise. Each call costs at least `1`, so the fuel `budget` never fails a run of price at most
+`budget`. -/
 def outputWithin (program : MachineProgram) (sizeBound budget : ℕ) (input : MachineValue) :
     Option MachineValue :=
   if MachineProgram.size program ≤ sizeBound then
@@ -412,8 +406,7 @@ def decodeExecution (program : Semantics.LeanIsaProgram) : MachineValue → Opti
 extractor's run may cost, in the machine's price,
 `2^max(58, 2μ + 9) + (N + 2^30)·(D + 2)²·(2^15 + 2D)`, `D = log₂(N + 2) + 1`. `lean_vm` proves the
 compiled extractor's price within it at every shape the replay admits (stack log-size `16` to `30`,
-rate exponent `1` to `4`, memory and program log-sizes at most `30`). A proof announcing no layout
-is given the budget of `μ = 0`. -/
+rate exponent `1` to `4`, memory and program log-sizes at most `30`). -/
 def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ :=
   2 ^ max 58 (2 * stackLog + 9) +
     (permutationQueryCount + 2 ^ 30) * (Nat.log2 (permutationQueryCount + 2) + 3) ^ 2 *
@@ -439,7 +432,7 @@ open Common
 @[expose] public section
 
 /-- **The bound on the extractor program's size** (`MachineProgram.size`): the compiled extractor's
-size and a slack of `120`, less than one leanXMSS signature's encoding. -/
+size and a slack of `120` (`statement.tex`, *The zkVM*, says why). -/
 def leanVmKnowledgeExtractorSizeBound : ℕ := 25380
 
 /-- **The extractor a program computes**: the program, of size at most

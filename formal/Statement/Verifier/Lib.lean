@@ -8,17 +8,9 @@ public import Statement.Verifier.RingSwitch
 /-!
 # The leanVM verifier (`lib.rs`; `layout.rs`; `transcript.rs`)
 
-`leanVmVerifierProgram bytecode publicInput` is `verify_execution` in the verifier language, one
-`VerifierProgram` function per numbered step of the Rust's `walk` (the steps of `verifyExecution`).
-The program returns `true` where the Rust returns `Ok`; `Transcript::finish`, the check that the
-proof is consumed, is `runProof`'s.
-
-**The seed.** The sponge starts at Keccak-f of `IV ‖ public_input ‖ 0^17`, `IV` the Keccak-256 hash
-of `TAG ‖ bytecode`, the tag `"leanvm-v1"` naming the proof system's version and the bytecode as its
-little-endian words. The seed's input has the capacity lanes zero, Keccak-256's initial state, and
-nothing separates its domain from a Keccak-256 block: in the random-permutation model the
-transcript's duplex calls and Keccak-256's sponge calls query the one permutation from states of the
-same kind. This is harmless for the end statements, which are proved for exactly this experiment.
+`leanVmVerifierProgram` is `verify_execution` in the verifier language, one `VerifierProgram`
+function per numbered step of the Rust's `walk` (the steps of `verifyExecution`). The seed and the
+check that the proof is consumed are the compiled verifier's (`verifyWith`, `runProof`).
 -/
 
 @[expose] public section
@@ -173,8 +165,12 @@ little-endian words (`Bytecode::new`, `bytecode.rs`). -/
 def fiatShamirIvWith (bytecode : List K) : m Digest :=
   keccak256With π (versionTag ++ bytecode.flatMap K.toBytes)
 
-/-- The sponge's initial state over the permutation `π`: `π` of the IV's and the public input's
-words, the other lanes zero (`Sponge::new`, `transcript.rs`). -/
+/-- The sponge's initial state over the permutation `π`: `π` of `seedInput` on the IV hashed from
+the bytecode and the public input (`Sponge::new`, `transcript.rs`). As in Keccak-256's initial
+state, its input's capacity lanes are zero, and nothing separates its domain from a Keccak-256
+block: in the random-permutation model the duplex and Keccak-256 query the one permutation from
+states of the same kind. This is harmless for the end statements, which are proved for exactly this
+experiment. -/
 def spongeSeedWith (bytecode : List K) (publicInput : Digest) : m KeccakState := do
   let fiatShamirIv ← fiatShamirIvWith π bytecode
   π (seedInput fiatShamirIv publicInput)
@@ -229,7 +225,7 @@ namespace LeanVM.Protocol.Verifier
 open LeanVM.Parameters LeanVM.Protocol.Compile
 
 /-- The announced layout and rate exponent of a stream, read by the program's own
-`readAnnouncedSizes` (reads only absorb: no hash or permutation is consulted for a value). -/
+`readAnnouncedSizes` (`runPure`). -/
 def announcedLayoutAndRate (bytecode : List K) (stream : List E) : Option (Layout × ℕ) :=
   (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, stream, [], []⟩).map (·.1)
 

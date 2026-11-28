@@ -27,9 +27,9 @@ not stated here: the deployed argument is leanVM, whose relation is over the dep
 Keccak-f[1600], not `relationWith` over the model's permutation, so it cannot be that argument.
 
 The file: LeanDA (`LeanDa`: the code, the commitment, the membership test, the deployed
-algorithms), its relation (the root's challenge drawn by the deployed duplex), the games in the
-random-permutation model (the hash Keccak-256 over `π`, the membership challenge the deployed
-duplex over `π`; no random oracle, no argument), and the end statements (last section).
+algorithms), its relation (`relationWith`), the games in the random-permutation model (Keccak-256
+and the membership challenge over `π`; no random oracle, no argument), and the end statements
+(last section).
 -/
 
 @[expose] public section
@@ -91,19 +91,11 @@ specified in `doc/leanvm/body/10-ethereum.tex`
   root's in the tree over the blob roots: the path of leaf `128 i + j` in the one tree of depth
   `7 + logMaxRows` that the two make (`BlobMatrix::merkle_path_for_cell`, `openCellWith`), checked
   by `verify_cell` (`verifyCellWith`), which climbs it and then hashes in the row count.
-* **Membership** (`verifier/src/da.rs`, the guest program's `da_vector`). One challenge `z ∈ E` gives
-  the dual codeword `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` on the domain (Annex D, eq. dual-product,
-  at the challenges `z^(2^j)`), with `Ŵ_j` the normalized subspace polynomial of the span of
-  `e_0 … e_(j-1)`. A matrix passes when every row is orthogonal to `L` (the guest program's
-  `da_verify`). The challenge is drawn
-  from the root by leanVM's transcript (`membership_challenge`, `verifier/src/da.rs`): its
-  sponge over Keccak-f[1600] seeded with the label's hash as its IV and the root as its public
-  input (`verifier/src/transcript.rs`, `Verifier/Transcript.lean`'s `Sponge`), then a `10`-bit grind
-  whose nonce is the smallest valid one, not sent, and the ground challenge it draws
-  (`absorbNonce`, `transcript.rs`); the end statements draw it by this duplex over the
-  permutation (`membershipChallengeWith`). A root none of whose `2^64` nonces is valid has no
-  challenge (the Rust search never ends); the relation then asks every row to be a codeword
-  (`membershipCheckOpt`), which keeps an honest matrix's relation true for every function `π`.
+* **Membership** (`verifier/src/da.rs`, the guest program's `da_vector`). The root's challenge
+  `z ∈ E` (`membershipChallengeWith`) gives the dual codeword `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))`
+  on the domain (Annex D, eq. dual-product, at the challenges `z^(2^j)`), with `Ŵ_j` the
+  normalized subspace polynomial of the span of `e_0 … e_(j-1)`. A matrix passes when every row
+  is orthogonal to `L` (the guest program's `da_verify`).
 
 The row count `r` is a parameter: the crate takes `1 ≤ r ≤ maxRows` (`BlobMatrix::build` rejects any
 other count with a `BlobCountError`, `commit.rs`, `lib.rs`);
@@ -284,14 +276,15 @@ def verifyCellWith (r : ℕ) (commitment : Digest) (position : Fin (r * cellsPer
 
 /-! ### The membership challenge (`verifier/src/da.rs`)
 
-Drawn from the root by the duplex sponge of the leanVM verifier (`Verifier/Transcript.lean`: `Sponge`,
-`seedInput`, `absorbNonce`, `squeeze`), over the permutation `π`
-(`verifier/src/transcript.rs`), after a grind whose nonce is not sent: the smallest valid
-one, which anyone deriving the challenge finds. -/
+The root's challenge is drawn by leanVM's transcript (`membership_challenge`): its duplex sponge
+(`Verifier/Transcript.lean`: `Sponge`, `seedInput`, `absorbNonce`, `squeeze`;
+`verifier/src/transcript.rs`) over the permutation `π`, Keccak-f[1600] in the deployed verifier,
+seeded with the label's hash as its IV and the root as its public input, then a grind whose nonce
+is not sent: the smallest valid one, which anyone deriving the challenge finds, and the ground
+challenge it draws. -/
 
-/-- `MEMBERSHIP_GRINDING_BITS` (`verifier/src/da.rs`): `grinding_bits(2^13 - 1)`, the bits
-that bring the membership test's error `(2^13 - 1) / 2^128` to `2^-125`,
-`⌈log₂ (2^13 - 1)⌉ - (128 - 125) = 10` (`transcript.rs`). -/
+/-- `MEMBERSHIP_GRINDING_BITS` (`verifier/src/da.rs`): `grinding_bits(2^13 - 1)` (`grindingBits`,
+`transcript.rs`), the grind for the membership test's error `(2^13 - 1) / 2^128`. -/
 def membershipGrindingBits : ℕ := 10
 
 /-- A nonce's proof of work is valid when its low `membershipGrindingBits` bits are zero
@@ -320,10 +313,8 @@ def grindWith : ℕ → ℕ → m (Option E)
 
 end Search
 
-/-- **The challenge `z` of a root** (`membership_challenge`, `verifier/src/da.rs`): the
-transcript's sponge seeded with the label's hash as its IV and the root as its public input
-(`Sponge::new`), then the challenge of the smallest nonce `0, 1, …` whose proof of work is valid
-(`grindWith`), or none if no `u64` nonce is valid. -/
+/-- **The challenge `z` of a root** (`membership_challenge`, `verifier/src/da.rs`), as this
+section draws it: the seeded sponge (`Sponge::new`), then `grindWith` from nonce `0`. -/
 def membershipChallengeWith (root : Digest) : m (Option E) := do
   let iv ← keccak256With π membershipLabel
   let state ← π (seedInput iv root)
@@ -377,9 +368,8 @@ def IsCodewordMatrix {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) : Prop :
   ∃ message : Fin r → Payload, cells = encodeMatrix message
 
 /-- **LeanDA's relation**, over a permutation `π` in any monad: the cells commit to the root and
-pass the membership test on the root's challenge, drawn by the deployed duplex
-(`membershipChallengeWith`), the hash Keccak-256 over `π`. In the games `π` is the model's
-(`queryPermutation`). -/
+pass the membership test on the root's challenge (`membershipChallengeWith`), the hash
+Keccak-256 over `π`. In the games `π` is the model's (`queryPermutation`). -/
 noncomputable def relationWith {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) {r : ℕ}
     (root : Digest) (cells : Fin (r * cellsPerRow) → Cell) : m Bool := do
   let z ← membershipChallengeWith π root
@@ -414,8 +404,7 @@ abbrev MembershipAdversary (r : ℕ) :=
   OracleComp RandomPermutationOracles (Digest × (Fin (r * cellsPerRow) → Cell))
 
 /-- **The membership game**: the adversary, then the relation's check of its root and matrix
-(`relationWith` over `π`: the commitment and the membership test on the root's challenge); the
-verdict and the matrix. -/
+(`relationWith` over `π`); the verdict and the matrix. -/
 noncomputable def membershipGame (r : ℕ) (adversary : MembershipAdversary r) :
     OracleComp RandomPermutationOracles (Bool × (Fin (r * cellsPerRow) → Cell)) := do
   let (root, cells) ← adversary
