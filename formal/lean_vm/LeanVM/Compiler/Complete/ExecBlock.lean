@@ -70,15 +70,15 @@ def ksOf (ck : List (Opcode → ℕ)) (nc : ℕ) : List Kid := (X.I.kidFps.zip c
 /-- **The walk after a piece**: the state at the check's state `st'`, the core block after it
 `cs'`, `nb1` `HeapBuf` hints fired, the track grown from the instance's entry, `Q` of the calls
 done. -/
-def Mid (a0 : Track) (st' : MSt) (cs' : List Stmt) (K : List Ev) (nb1 : ℕ) (Q : ℕ → Prop) (a' : Track) :
+def Mid (st' : MSt) (cs' : List Stmt) (K : List Ev) (nb1 : ℕ) (Q : ℕ → Prop) (a' : Track) :
     Prop :=
-  ∃ en' nc', X.At en' nb1 nc' st' a' ∧ LeanVM.Compiler.Grows a0 a' ∧ X.PathK en' cs' K ∧ Q nc'
+  ∃ en' nc', X.At en' nb1 nc' st' a' ∧ X.PathK en' cs' K ∧ Q nc'
 
 /-- **A placed statement runs tracked**: from a track holding the walk's state, its instructions
 having their meaning on the honest memory, a tracked segment leaving it with the state after it
 held (past its last instruction, or by an arm's exit), or (by the frame's return or `main`'s end)
 the instance's run done (`fin`). -/
-def TS (ck : List (Opcode → ℕ)) (a0 : Track) (fin : Track → Prop) (s : PStmt) : Prop :=
+def TS (ck : List (Opcode → ℕ)) (fin : Track → Prop) (s : PStmt) : Prop :=
   ∀ (pos : ℕ) (exit : Bool) (cs csk csk' : List Stmt) (st st' : MSt)
     (next : List Stmt → List Kid → Prop) (kj : List Kid → E → E → Prop) (kret khalt : Prop)
     (en : List Ev) (nb nc : ℕ) (a : Track) (K : List Ev) (Fpost : List RHint),
@@ -86,7 +86,7 @@ def TS (ck : List (Opcode → ℕ)) (a0 : Track) (fin : Track → Prop) (s : PSt
     chkS X.cx s pos exit csk st = some (st', csk') →
     cplS X.prog X.Γ (addressOfIndex X.fp) X.σ s cs pos (X.ksOf ck nc) next kj kret khalt →
     (∃ as : List Atom, cs = as.map .atom ++ csk) →
-    X.At en nb nc st a → LeanVM.Compiler.Grows a0 a → X.PathK en csk K →
+    X.At en nb nc st a → X.PathK en csk K →
     X.PairsL nb (pbS X.cx X.σ s csk pos ++ Fpost) →
     nb + (pbS X.cx X.σ s csk pos).length + Fpost.length = X.bufs.length →
     ((opsS X.σ s csk).2.2 = true → st'.res = true → Fpost = []) →
@@ -94,14 +94,14 @@ def TS (ck : List (Opcode → ℕ)) (a0 : Track) (fin : Track → Prop) (s : PSt
     (exit = true → (∃ h o, s = .op h o) → st'.hq = []) →
     X.TOut (X.pc0 + pos) a (pos + stmtSize s)
       (fun a' => (opsS X.σ s csk).2.2 = true ∧ (∃ as : List Atom, (opsS X.σ s cs).2.1 = as.map .atom ++ csk') ∧
-        X.Mid a0 st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
+        X.Mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
           (fun nc' => next (opsS X.σ s cs).2.1 (X.ksOf ck nc')) a')
-      (fun d f a' => X.Mid a0 st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
+      (fun d f a' => X.Mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
           (fun nc' => kj (X.ksOf ck nc') d f) a')
       (fun a' => kret ∧ fin a') (fun a' => khalt ∧ fin a')
 
 /-- **A placed block runs tracked.** -/
-def TL (ck : List (Opcode → ℕ)) (a0 : Track) (fin : Track → Prop) (ps : List PStmt) : Prop :=
+def TL (ck : List (Opcode → ℕ)) (fin : Track → Prop) (ps : List PStmt) : Prop :=
   ∀ (pos ex : ℕ) (cs csk : List Stmt) (st st' : MSt)
     (next : List Kid → Prop) (kj : List Kid → E → E → Prop) (kret khalt : Prop)
     (en : List Ev) (nb nc : ℕ) (a : Track) (K : List Ev) (Fpost : List RHint),
@@ -109,15 +109,15 @@ def TL (ck : List (Opcode → ℕ)) (a0 : Track) (fin : Track → Prop) (ps : Li
     chkL X.cx ps pos ex csk st = some st' →
     cplL X.prog X.Γ (addressOfIndex X.fp) X.σ ps cs pos (X.ksOf ck nc) next kj kret khalt →
     (∃ as : List Atom, cs = as.map .atom ++ csk) →
-    X.At en nb nc st a → LeanVM.Compiler.Grows a0 a → X.PathK en csk K →
+    X.At en nb nc st a → X.PathK en csk K →
     X.PairsL nb (pbL X.cx X.σ ps csk pos ++ Fpost) →
     nb + (pbL X.cx X.σ ps csk pos).length + Fpost.length = X.bufs.length →
     ((opsL X.σ ps csk).2 = true → st'.res = true → Fpost = []) →
     ((opsL X.σ ps csk).2 = false → Fpost = []) →
     X.TOut (X.pc0 + pos) a (pos + blockSize ps)
-      (fun a' => (opsL X.σ ps csk).2 = true ∧ X.Mid a0 st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
+      (fun a' => (opsL X.σ ps csk).2 = true ∧ X.Mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
           (fun nc' => next (X.ksOf ck nc')) a')
-      (fun d f a' => X.Mid a0 st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
+      (fun d f a' => X.Mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
           (fun nc' => kj (X.ksOf ck nc') d f) a')
       (fun a' => kret ∧ fin a') (fun a' => khalt ∧ fin a')
 
@@ -219,9 +219,9 @@ theorem calls_atomsEv (en : List Ev) (as : List Atom) : calls (en ++ as.map .ato
 
 variable (X)
 
-theorem tl_nil (hX : X.Ok) (hD : DrainStmt) (ck : List (Opcode → ℕ)) (a0 : Track) (fin : Track → Prop) :
-    X.TL ck a0 fin [] := by
-  intro pos ex cs csk st st' next kj kret khalt en nb nc a K Fpost hat hc hcpl hcur hA hg hp hpr hlen hF1 hF2
+theorem tl_nil (hX : X.Ok) (hD : DrainStmt) (ck : List (Opcode → ℕ)) (fin : Track → Prop) :
+    X.TL ck fin [] := by
+  intro pos ex cs csk st st' next kj kret khalt en nb nc a K Fpost hat hc hcpl hcur hA hp hpr hlen hF1 hF2
   simp only [chkL] at hc
   split at hc
   · next st1 h1 =>
@@ -238,7 +238,7 @@ theorem tl_nil (hX : X.Ok) (hD : DrainStmt) (ck : List (Opcode → ℕ)) (a0 : T
     have eas : as' = as := List.map_injective_iff.mpr (fun _ _ h => Stmt.atom.inj h) (by simpa using he.symm)
     subst eas
     simp only [cplL] at hcpl
-    refine (TOut.refl (X := X) (e := pos) ⟨rfl, en ++ as'.map .atom, nc, ⟨hI, ?_, ?_⟩, hg, ?_, hcpl⟩).cast_e
+    refine (TOut.refl (X := X) (e := pos) ⟨rfl, en ++ as'.map .atom, nc, ⟨hI, ?_, ?_⟩, ?_, hcpl⟩).cast_e
       (by simp [blockSize])
     · rw [calls_atomsEv]; exact hA.calls
     · exact fun h => hb.2 (hA.res h) |>.2
@@ -329,10 +329,10 @@ theorem chkL_exits_hq {cx : MCx} : ∀ (ss : List PStmt) (pos ex : ℕ) (st st' 
             cases hf : finish cx st <;> simp [drain, hf] at h1
       · cases h
 
-theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {a0 : Track} {fin : Track → Prop}
-    {s : PStmt} {ss : List PStmt} (hs : X.TS ck a0 fin s) (hss : X.TL ck a0 fin ss) :
-    X.TL ck a0 fin (s :: ss) := by
-  intro pos ex cs csk st st' next kj kret khalt en nb nc a K Fpost hat hc hcpl hcur hA hg hp hpr hlen hF1 hF2
+theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin : Track → Prop}
+    {s : PStmt} {ss : List PStmt} (hs : X.TS ck fin s) (hss : X.TL ck fin ss) :
+    X.TL ck fin (s :: ss) := by
+  intro pos ex cs csk st st' next kj kret khalt en nb nc a K Fpost hat hc hcpl hcur hA hp hpr hlen hF1 hF2
   simp only [chkL] at hc
   split at hc
   swap
@@ -342,11 +342,11 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {a0 : 
   simp only [cplL] at hcpl
   obtain ⟨hlf, hlr⟩ := look_stmt s pos _ csk st st1 csk1 h1 hp.ns
   -- the arm's exit: the block ends at the state the check reaches from `st1`
-  have hkj : ∀ nb1 d f a1, X.Mid a0 st1 csk1 K nb1
+  have hkj : ∀ nb1 d f a1, X.Mid st1 csk1 K nb1
       (fun nc' => (if ss.isEmpty then kj else fun _ _ _ => False) (X.ksOf ck nc') d f) a1 →
-      X.Mid a0 st' [] K nb1 (fun nc' => kj (X.ksOf ck nc') d f) a1 := by
+      X.Mid st' [] K nb1 (fun nc' => kj (X.ksOf ck nc') d f) a1 := by
     intro nb1 d f a1 hm
-    obtain ⟨en1, nc1, hA1, hg1, hp1, hk⟩ := hm
+    obtain ⟨en1, nc1, hA1, hp1, hk⟩ := hm
     cases ss with
     | cons _ _ => simp at hk
     | nil =>
@@ -366,7 +366,7 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {a0 : 
         have eas : as' = as :=
           List.map_injective_iff.mpr (fun _ _ h => Stmt.atom.inj h) (by simpa using he.symm)
         subst eas
-        refine ⟨en1 ++ as'.map .atom, nc1, ⟨hI, ?_, ?_⟩, hg1, ?_, hk⟩
+        refine ⟨en1 ++ as'.map .atom, nc1, ⟨hI, ?_, ?_⟩, ?_, hk⟩
         · rw [calls_atomsEv]; exact hA1.calls
         · exact fun h => hb.2 (hA1.res h) |>.2
         · unfold PathK; rw [walk]; simpa using hP
@@ -401,15 +401,15 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {a0 : 
     have T1 := hs pos (shorter ss ex) cs csk csk1 st st1
       (fun cs' ks' => cplL X.prog X.Γ (addressOfIndex X.fp) X.σ ss cs' (pos + stmtSize s) ks' next kj kret khalt)
       (if ss.isEmpty then kj else fun _ _ _ => False) kret khalt en nb nc a K
-      (pbL X.cx X.σ ss csk1 (pos + stmtSize s) ++ Fpost) hat.1 h1 hcpl hcur hA hg hp
+      (pbL X.cx X.σ ss csk1 (pos + stmtSize s) ++ Fpost) hat.1 h1 hcpl hcur hA hp
       (by rw [← List.append_assoc, ← epb]; exact hpr)
       (by rw [epb, List.length_append] at hlen; rw [List.length_append]; omega)
       (fun _ hr => hres1 hr) (fun h => absurd h (by simp [hfo])) hexit
     refine (T1.bind (e2 := pos + blockSize (s :: ss)) (fun a1 hn => ?_) (fun d f a1 hk => ?_)).mono
       (fun _ h => h) (fun _ _ _ h => h) (fun _ h => h) (fun _ h => h)
-    · obtain ⟨-, ⟨as1, has1⟩, en1, nc1, hA1, hg1, hp1, hk1⟩ := hn
+    · obtain ⟨-, ⟨as1, has1⟩, en1, nc1, hA1, hp1, hk1⟩ := hn
       have T2 := hss (pos + stmtSize s) ex _ csk1 st1 st' next kj kret khalt en1
-        (nb + (pbS X.cx X.σ s csk pos).length) nc1 a1 K Fpost hat.2 hc hk1 ⟨as1, has1⟩ hA1 hg1 hp1
+        (nb + (pbS X.cx X.σ s csk pos).length) nc1 a1 K Fpost hat.2 hc hk1 ⟨as1, has1⟩ hA1 hp1
         (by have := hpr; rw [epb, List.append_assoc] at this; exact this.drop)
         (by rw [epb, List.length_append] at hlen; omega)
         (fun h r => hF1 (by rw [eol]; exact h) r) (fun h => hF2 (by rw [eol]; exact h))
@@ -423,18 +423,18 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {a0 : 
     · have := hkj _ d f a1 hk
       cases ss with
       | nil => simpa [pbL, hfo] using this
-      | cons _ _ => obtain ⟨_, _, _, _, _, h⟩ := hk; simp at h
+      | cons _ _ => obtain ⟨_, _, _, _, h⟩ := hk; simp at h
   · have hfo' : (opsS X.σ s csk).2.2 = false := by simpa using hfo
     have epb : pbL X.cx X.σ (s :: ss) csk pos = pbS X.cx X.σ s csk pos := by simp [pbL, hfo']
     have eol : (opsL X.σ (s :: ss) csk).2 = false := by simp [opsL, hfo']
     have hFp : Fpost = [] := hF2 eol
     have T1 := hs pos (shorter ss ex) cs csk csk1 st st1
       (fun cs' ks' => cplL X.prog X.Γ (addressOfIndex X.fp) X.σ ss cs' (pos + stmtSize s) ks' next kj kret khalt)
-      (if ss.isEmpty then kj else fun _ _ _ => False) kret khalt en nb nc a K Fpost hat.1 h1 hcpl hcur hA hg hp
+      (if ss.isEmpty then kj else fun _ _ _ => False) kret khalt en nb nc a K Fpost hat.1 h1 hcpl hcur hA hp
       (by rw [← epb]; exact hpr) (by rw [epb] at hlen; exact hlen)
       (fun h => absurd h (by simp [hfo'])) (fun _ => hFp) hexit
     refine ((T1.noFall (e' := pos + blockSize (s :: ss))
-      (N' := fun a' => (opsL X.σ (s :: ss) csk).2 = true ∧ X.Mid a0 st' [] K
+      (N' := fun a' => (opsL X.σ (s :: ss) csk).2 = true ∧ X.Mid st' [] K
         (nb + (pbL X.cx X.σ (s :: ss) csk pos).length) (fun nc' => next (X.ksOf ck nc')) a')
       (fun a1 hn => absurd hn.1 (by simp [hfo'])))).mono (fun _ h => h) (fun d f a1 hk => ?_)
       (fun _ h => h) (fun _ h => h)

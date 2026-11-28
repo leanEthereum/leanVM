@@ -28,6 +28,7 @@ is a tracked segment (`TSeg`) to its return whose track holds `InstPost`:
   jump tables' cells written;
 * every address written by the steps before it (`Written pre`, in execution order `Tree.steps`)
   is on the track, and after it those of its own steps too;
+* (but `main`) its return registers, which its caller sets, within the program and the cells;
 * after it, its returned values' cells written, the track only grown.
 
 `pre` and `pops` are the instance's place in the run's steps and pops: the instance's steps
@@ -55,6 +56,10 @@ structure InstPre (I : Memory.Inst) (pre : List Step) (pops : List Pop) (a : Tra
   entry : ∀ tf ∈ W.p, tf.core.name = I.t.name → ∀ c, (entryS tf).has c = true → a.W (I.fp + c)
   tables : ∀ s < W.slots.size, a.W (W.layout.tablesBase + s)
   written : ∀ x b, Written pre x → x = addressOfIndex b → b < 2 ^ logMem (T.total W.fsB) → a.W b
+  /-- Its return registers (but `main`'s), the caller's place to go on, within the program and the
+  cells. -/
+  ret : I.t.name ≠ "main" → ∃ rpc rfp, retRegs (W.honestB hdr T) (addressOfIndex I.fp) =
+    some ⟨g ^ rpc, g ^ rfp⟩ ∧ rpc < C.ops.size ∧ rfp < maxCells
 
 /-- **What an instance's run gives at its return**, from the track `a` at its entry. -/
 structure InstPost (I : Memory.Inst) (id : List ℕ) (pre : List Step) (pops : List Pop) (a a' : Track) :
@@ -71,7 +76,7 @@ structure InstPost (I : Memory.Inst) (id : List ℕ) (pre : List Step) (pops : L
 def InstTracked (I : Memory.Inst) (id : List ℕ) (pre : List Step) (pops : List Pop) : Prop :=
   (∃ post, T.steps W.core [] = pre ++ I.t.steps W.core id ++ post) →
   (∃ post, T.pops W.core (W.honestB hdr T).read = pops ++ I.t.pops W.core (W.honestB hdr T).read ++ post) →
-  ∀ a, InstPre W T I pre pops a →
+  ∀ a, InstPre W hdr T C I pre pops a →
     ∃ n pc' fp' a', TSeg W.prog (W.honestB hdr T) C n (W.ent I.t.name) I.fp a pc' fp' a' ∧
       (if I.t.name = "main" then (⟨g ^ pc', g ^ fp'⟩ : Registers K) = Registers.final W.prog
         else retRegs (W.honestB hdr T) (addressOfIndex I.fp) = some ⟨g ^ pc', g ^ fp'⟩) ∧
