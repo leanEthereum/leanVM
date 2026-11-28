@@ -1735,7 +1735,8 @@ def lcertText (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : 
     lanes := lanes.push ((← insEnc code[o]!) ||| b <<< 168 ||| cs <<< 184 ||| ce <<< 204 ||| T.acts[o]! <<< 224)
   for c in locs do fits c 16 "a cell"
   let (ct, hc) := rtreeText lanes.toList Local.codeW Local.codeC
-  let (vt, hv) := rtreeText locs Local.cellW Local.cellC
+  -- a zero leaf after the cells (`LCert.cellsOk`)
+  let (vt, hv) := rtreeText (locs ++ List.replicate (Local.cellC + 1) 0) Local.cellW Local.cellC
   let (nt, hn) := rtreeText (← T.nodes.toList.mapM nodeNat) Local.nodeW Local.nodeC
   for w in T.side do fits w 20 "a side list's offset"
   let (st', hs) := rtreeText T.side.toList Local.sideW Local.sideC

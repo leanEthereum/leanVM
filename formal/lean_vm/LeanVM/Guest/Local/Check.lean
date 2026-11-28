@@ -540,10 +540,11 @@ noncomputable def headerOk (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : B
     (D.main == C.facts.fpOne) && D.runFrom cf.params 2 && endsRet cf.body
 
 /-- The cells from value `v`, against the current leaf `x` (`k` lanes left), the leaves after it;
-past the list, every lane `0`. -/
+past the list, every lane `0`, and a leaf after the list's (so a read past the tree, its last
+leaf's, is `0`). -/
 noncomputable def cellsFrom (cs : List ℕ) : ℕ → ℕ → List ℕ → Bool :=
   List.rec (motive := fun _ ↦ ℕ → ℕ → List ℕ → Bool)
-    (fun x _ ls ↦ Nat.beq x 0 && List.rec (motive := fun _ ↦ Bool) true (fun y _ r ↦ Nat.beq y 0 && r) ls)
+    (fun x _ ls ↦ Nat.beq x 0 && !ls.isEmpty && List.rec (motive := fun _ ↦ Bool) true (fun y _ r ↦ Nat.beq y 0 && r) ls)
     (fun c _ rest x k ls ↦
       Bool.rec
         (List.rec (motive := fun _ ↦ Bool) false
