@@ -1732,16 +1732,22 @@ def Src.ofNodes (C : NCtx) (s : NSt) (entry : ℕ) (ns : List ℕ) : Src := Id.r
     | .instr _ (.deref o1 _ _ .cell) => o1 == w
     | _ => false, C.F.pows.get?⟩
 
-/-- **The facts test `t` rests on at anchor `x`**: its nodes (added), if it passes over the facts
-holding there and again over those nodes' book and environment alone. -/
+/-- **The facts test `t` rests on at anchor `x`**: its result and nodes (added), if it gives one over
+the facts holding there and the same over those nodes' book and environment alone. -/
+def factsForO {α : Type} [BEq α] (C : NCtx) (s : NSt) (entry x : ℕ) (byK byU byQ : Std.HashMap ℕ (Array ℕ))
+    (t : TM (Option α)) : Option (α × List ℕ) × NSt :=
+  match (t.run (Src.atAnchor C s entry x byK byU byQ)).run #[] with
+  | (none, _) => (none, s)
+  | (some a, mks) =>
+    let (ns, s') := ((mks.toList.mapM id).run C).run s
+    let ns := ns.eraseDups
+    if ((t.run (Src.ofNodes C s' entry ns)).run #[]).1 == some a then (some (a, ns), s') else (none, s)
+
+/-- `factsForO` of a test that passes or fails. -/
 def factsFor (C : NCtx) (s : NSt) (entry x : ℕ) (byK byU byQ : Std.HashMap ℕ (Array ℕ)) (t : TM Bool) :
     Option (List ℕ) × NSt :=
-  let (ok, mks) := (t.run (Src.atAnchor C s entry x byK byU byQ)).run #[]
-  if !ok then (none, s) else
-  let (ns, s') := ((mks.toList.mapM id).run C).run s
-  let ns := ns.eraseDups
-  let (ok', _) := (t.run (Src.ofNodes C s' entry ns)).run #[]
-  if ok' then (some ns, s') else (none, s)
+  let (r, s') := factsForO C s entry x byK byU byQ (do pure (if ← t then some () else none))
+  (r.map (·.2), s')
 
 /-- What a call's tests read of a callee (`Check.Sig`), and its index. -/
 structure GSig where
@@ -1818,7 +1824,7 @@ layout `L`, the layout walk's state `st` and its frame cells `locs`, and its jus
 witness of an atom is an instruction whose run's block's range holds the atom's block's start and that
 lies before the block's end; a control statement names the nodes of the cells its jumps read. -/
 def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (cf : Core.Fn)
-    (starts : List ℕ) (sigAt : ℕ → Option GSig) (ob : GOb) : Except String Tab := do
+    (starts : List ℕ) (sigAt : ℕ → Option GSig) (ob : GOb) (jt : ℕ → Option ℕ) : Except String Tab := do
   let code := f.code.toArray
   let n := code.size
   let locA := locs.toArray
@@ -1997,7 +2003,44 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
   let mut side : Array ℕ := #[]
   let entry := f.entryPc
   let hiOf (b : ℕ) : ℕ := (L.blocks.getD b default).2.1
-  -- the bounds after the calls so far, `(position, block, cell, n)` (`Local.LCert.St.pb`)
+  -- each block's exit `xt` (its exit `JUMP`, its `ce` falling through to the join, `done` when it
+  -- returns) and join `jn`, from the branch statements naming its arms
+  let nb := L.blocks.size
+  let done := Local.done
+  let par (b : ℕ) : ℕ := (L.blocks.getD b default).1
+  let br (b : ℕ) : ℕ := (L.blocks.getD b default).2.2.2.2.2.2.1
+  let retBlk : Std.HashSet ℕ := st.ctls.foldl (fun m c => if c.kind == 8 then m.insert c.blk else m) {}
+  let mut xt : Array ℕ := Array.replicate nb done
+  let mut jn : Array ℕ := Array.replicate nb 0
+  for c in st.ctls do
+    if c.kind == 1 then
+      let bz := c.arm0
+      let bn := hiOf bz
+      jn := (jn.set! bz (ce bn)).set! bn (ce bn)
+      xt := (xt.set! bz (if c.zret then done else ce bz - 1)).set! bn (ce bn)
+    else if c.kind == 2 || c.kind == 7 || c.kind == 9 then
+      let mut a := c.arm0
+      while a < nb && par a == c.blk && br a == c.pos do
+        let x := if retBlk.contains a then done
+          else if st.chainArms.contains a || ce a != c.jn then ce a - 1 else ce a
+        xt := xt.set! a x
+        -- a chained arm lands at its own exit, the next `match`'s table jump
+        jn := jn.set! a (if st.chainArms.contains a then x else c.jn)
+        a := hiOf a
+  let ctlByPos : Std.HashMap ℕ CtlG := st.ctls.foldl (fun m c => m.insert c.pos c) {}
+  let se (b : ℕ) : ℕ := (L.blocks.getD b default).2.2.2.2.2.1
+  -- the arms of the `match` `c`, in order
+  let armsOf (c : CtlG) : List ℕ := Id.run do
+    let mut a := c.arm0
+    let mut r : Array ℕ := #[]
+    while a < nb && par a == c.blk && br a == c.pos do
+      r := r.push a
+      a := hiOf a
+    return r.toList
+  -- a chained `match`'s predecessor and table base, by its position
+  let mut chainPrev : Std.HashMap ℕ ℕ := {}
+  let mut chainBase : Std.HashMap ℕ ℕ := {}
+  -- the bounds after the calls so far, `(position, context end, cell, n)` (`Local.LCert.St.pb`)
   let mut pbs : Array (ℕ × ℕ × ℕ × ℕ) := #[]
   -- where a call resumes: past its anchor and the loads of its returned words
   let mut resume : Std.HashMap ℕ ℕ := {}
@@ -2012,10 +2055,17 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
     let ci := cutIdx c.pos
     let (known, _, sems) := cutOb ci
     let mem := memAt ci
-    let bnd := ob.pre ++ ((pbs.filter fun (q', b', _, _) => q' < c.pos && b' ≤ c.blk && c.blk < hiOf b').map
+    let bnd := ob.pre ++ ((pbs.filter fun (q', e', _, _) => q' < c.pos && c.pos < e').map
       fun (_, _, cl, k) => (cl, k)).toList.reverse
     -- the facts test `t` rests on at the anchor, as the side list `[k, nodes…]`
     let facts (t : TM Bool) (nst : NSt) : Option (List ℕ) × NSt := factsFor nctx nst entry x byK byU byQ t
+    let arms := armsOf c
+    let chained := st.chainArms.contains c.arm0
+    -- a `match`'s end, and the record fields a chained one keeps (`Local.sPrev`, `sBase`, `sCount`)
+    let qe := match arms.getLast? with
+      | some b => se b
+      | none => c.pos + 1
+    let mut pre7 := 0
     let mut bad : Array String := #[]
     -- node `k`: a power of `g` at `o` (`want` its exponent), or a frame address `fp·g^e`, by the time
     -- the run reaches `y`
@@ -2113,7 +2163,7 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
         | some l => side := (side.push l.length) ++ l.toArray
         | none => bad := bad.push s!"the callee's contract ({g.name})"
         if c.kind == 3 then
-          for (cl, k) in Check.postBnd ((c.args ++ c.rets).map cell) g.post do pbs := pbs.push (c.pos, c.blk, cl, k)
+          for (cl, k) in Check.postBnd ((c.args ++ c.rets).map cell) g.post do pbs := pbs.push (c.pos, se c.blk, cl, k)
     | 6, some (.jump oc od of) =>
       let (r0, s1) := gpAt od x (fun _ => true) nst
       let (r1, s2) := fpgAt of x s1
@@ -2139,7 +2189,163 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
         match r with
         | some l => side := (side.push l.length) ++ l.toArray
         | none => bad := bad.push s!"the tail call's contract ({g.name})"
-    | 2, _ | 7, _ | 9, _ => bb := c.jn
+    | 2, some (.jump oc t of) =>
+      bb := if chained then done else c.jn
+      let (r2, s1) := gpAt oc x (fun _ => true) nst
+      let (r1, s2) := fpgAt of x s1
+      nst := s2
+      match r2, r1 with
+      | some (k2, _), some (k1, 0) => ns := (ns.set! 2 k2).set! 1 k1
+      | _, _ => bad := bad.push "the table jump's condition or frame"
+      let sel := cell c.sel.get!
+      cc := side.size
+      let (r, s1) := facts (do match ← Tests.tableBase t sel with
+        | some _ => Tests.boundOk mem bnd sel arms.length
+        | none => pure false) nst
+      nst := s1
+      match r with
+      | some l => side := (side.push l.length) ++ l.toArray
+      | none => bad := bad.push "the table or the selector's bound"
+      a := qe
+      -- each arm's exit: a `JUMP` to the join (its condition, target and frame nodes); chained, the
+      -- next `match`'s table jump (its condition and frame nodes, then its facts: the table, the bound)
+      let nx := ctlByPos.get? qe
+      for b in arms do
+        let w := xt[b]!
+        if chained then
+          match code[w]?, nx with
+          | some (.jump oc' t' of'), some n =>
+            let (r2, s1) := gpAt oc' w (fun _ => true) nst
+            let (r1, s2) := fpgAt of' w s1
+            nst := s2
+            let sel' := cell n.sel.get!
+            let n' := (armsOf n).length
+            let (r, s3) := factsForO nctx nst entry w byK byU byQ (do
+              match ← Tests.tableBase t' sel' with
+              | some b => if ← Tests.boundOk mem bnd sel' n' then pure (some b) else pure none
+              | none => pure none)
+            nst := s3
+            match r2, r1, r with
+            | some (k2, _), some (k1, 0), some (b', l) =>
+              side := (side ++ #[k2, k1, l.length]) ++ l.toArray
+              match chainBase.get? qe with
+              | some b0 => if b0 != b' then bad := bad.push s!"arm {b}: another table"
+              | none => chainBase := chainBase.insert qe b'
+            | _, _, _ => bad := bad.push s!"arm {b}'s table jump"
+          | _, _ => bad := bad.push s!"arm {b}: no table jump into a chained match"
+        else
+          let mut es : Array ℕ := #[0, 0, 0]
+          if w != done && w + 1 == ce b then
+            if let .jump oc' od' of' := code[w]! then
+              let (r2, s1) := gpAt oc' w (fun _ => true) nst
+              let (r3, s2) := gpAt od' w (· == entry + c.jn) s1
+              let (r4, s3) := fpgAt of' w s2
+              nst := s3
+              match r2, r3, r4 with
+              | some (k2, _), some (k3, _), some (k4, 0) => es := #[k2, k3, k4]
+              | _, _, _ => bad := bad.push s!"arm {b}'s exit"
+          side := side ++ es
+      if chained then chainPrev := chainPrev.insert qe c.pos
+    | 4, some (.jump oc t of) =>
+      let (r2, s1) := gpAt oc x (fun _ => true) nst
+      nst := s1
+      match r2 with
+      | some (k2, _) => ns := ns.set! 2 k2
+      | none => bad := bad.push "the dispatch's condition"
+      -- its frame: `DEREF fp[q]·g^0 ← fp[c]`, `fp[c] = g^(entry + x + 1)`, and `DEREF fp[q]·g^1 ← fp`
+      match (byQ.getD of #[]).toList.reverse.find? fun w => ranBy w x && match code[w]! with
+          | .deref _ 1 _ .fp => true
+          | _ => false with
+      | some w => a := w + 1
+      | none => bad := bad.push "the frame's fp store"
+      let pcs := (byQ.getD of #[]).toList.reverse.filterMap fun w =>
+        if ranBy w x then match code[w]! with
+          | .deref _ 0 c' .cell => some (w, c')
+          | _ => none
+        else none
+      let mut pcOk := false
+      for (w, c') in pcs do
+        unless pcOk do
+          let (r0, s1) := gpAt c' x (· == entry + x + 1) nst
+          if let some (k0, _) := r0 then
+            nst := s1
+            ns := ns.set! 0 k0
+            bb := w + 1
+            pcOk := true
+      unless pcOk do bad := bad.push "the frame's return pc"
+      cc := side.size
+      match loads of c.args.length c.rets with
+      | some (ws, lo) => side := side ++ ws.toArray; resume := resume.insert c.pos lo
+      | none => bad := bad.push "a return load"
+      let sel := cell c.sel.get!
+      let args := c.args.map cell
+      -- the table's slots' callees, each meeting its contract at its arm
+      let test : TM (Option (List ℕ)) := do
+        match ← Tests.tableBase t sel with
+        | none => pure none
+        | some base =>
+          unless ← Tests.boundOk mem bnd sel c.fs.length do return none
+          let mut js : Array ℕ := #[]
+          for (fn, e) in c.fs.zipIdx do
+            match (jt (base + e)).bind sigAt with
+            | none => return none
+            | some g =>
+              unless ← Tests.andT (callTest g fn of args c.rets.length (fun _ _ => pure false) (some (sel, e)) mem bnd
+                  known sems) (pure g.post.isEmpty) do return none
+              js := js.push g.j
+          return some js.toList
+      let (r, s1) := factsForO nctx nst entry x byK byU byQ test
+      nst := s1
+      match r with
+      | some (js, l) => side := (side ++ js.toArray).push l.length ++ l.toArray
+      | none => bad := bad.push "the dispatch's callees"
+    | 7, _ =>
+      bb := if chained then done else c.jn
+      a := qe
+      dd := cell c.sel.get!
+      match chainPrev.get? c.pos, chainBase.get? c.pos with
+      | some p, some b => pre7 := p ||| b <<< 48 ||| arms.length <<< 80
+      | _, _ => bad := bad.push "the match it chains from"
+      cc := side.size
+      -- each arm's exit: a `JUMP` to the join (its condition, target and frame nodes); chained, the
+      -- next `match`'s table jump (its condition and frame nodes, then its facts: the table, the bound)
+      let nx := ctlByPos.get? qe
+      for b in arms do
+        let w := xt[b]!
+        if chained then
+          match code[w]?, nx with
+          | some (.jump oc' t' of'), some n =>
+            let (r2, s1) := gpAt oc' w (fun _ => true) nst
+            let (r1, s2) := fpgAt of' w s1
+            nst := s2
+            let sel' := cell n.sel.get!
+            let n' := (armsOf n).length
+            let (r, s3) := factsForO nctx nst entry w byK byU byQ (do
+              match ← Tests.tableBase t' sel' with
+              | some b => if ← Tests.boundOk mem bnd sel' n' then pure (some b) else pure none
+              | none => pure none)
+            nst := s3
+            match r2, r1, r with
+            | some (k2, _), some (k1, 0), some (b', l) =>
+              side := (side ++ #[k2, k1, l.length]) ++ l.toArray
+              match chainBase.get? qe with
+              | some b0 => if b0 != b' then bad := bad.push s!"arm {b}: another table"
+              | none => chainBase := chainBase.insert qe b'
+            | _, _, _ => bad := bad.push s!"arm {b}'s table jump"
+          | _, _ => bad := bad.push s!"arm {b}: no table jump into a chained match"
+        else
+          let mut es : Array ℕ := #[0, 0, 0]
+          if w != done && w + 1 == ce b then
+            if let .jump oc' od' of' := code[w]! then
+              let (r2, s1) := gpAt oc' w (fun _ => true) nst
+              let (r3, s2) := gpAt od' w (· == entry + c.jn) s1
+              let (r4, s3) := fpgAt of' w s2
+              nst := s3
+              match r2, r3, r4 with
+              | some (k2, _), some (k3, _), some (k4, 0) => es := #[k2, k3, k4]
+              | _, _, _ => bad := bad.push s!"arm {b}'s exit"
+          side := side ++ es
+      if chained then chainPrev := chainPrev.insert qe c.pos
     | _, _ => pure ()
     for m in bad do misses := misses.push s!"ctl {c.kind} at {x} (block {c.blk}): {m}"
     fits c.blk 16 "a block"; fits x 20 "an anchor"; fits c.arm0 16 "an arm"; fits a 20 "a record's a"
@@ -2149,30 +2355,8 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
     for (k, i) in ns.toList.zipIdx do
       fits k 16 "a node index"
       r := r ||| (k <<< (56 + 16 * i))
+    r := r ||| (pre7 <<< 56)
     ctls := ctls.push (c.pos, r)
-  -- each block's exit `xt` (its exit `JUMP`, its `ce` falling through to the join, `done` when it
-  -- returns) and join `jn`, from the branch statements naming its arms
-  let nb := L.blocks.size
-  let done := Local.done
-  let par (b : ℕ) : ℕ := (L.blocks.getD b default).1
-  let br (b : ℕ) : ℕ := (L.blocks.getD b default).2.2.2.2.2.2.1
-  let retBlk : Std.HashSet ℕ := st.ctls.foldl (fun m c => if c.kind == 8 then m.insert c.blk else m) {}
-  let mut xt : Array ℕ := Array.replicate nb done
-  let mut jn : Array ℕ := Array.replicate nb 0
-  for c in st.ctls do
-    if c.kind == 1 then
-      let bz := c.arm0
-      let bn := hiOf bz
-      jn := (jn.set! bz (ce bn)).set! bn (ce bn)
-      xt := (xt.set! bz (if c.zret then done else ce bz - 1)).set! bn (ce bn)
-    else if c.kind == 2 || c.kind == 7 || c.kind == 9 then
-      let mut a := c.arm0
-      while a < nb && par a == c.blk && br a == c.pos do
-        jn := jn.set! a c.jn
-        let x := if retBlk.contains a then done
-          else if st.chainArms.contains a || ce a != c.jn then ce a - 1 else ce a
-        xt := xt.set! a x
-        a := hiOf a
   -- the offsets that act: anchors and exit `JUMP`s; each offset's next one that acts
   let mut act : Array Bool := Array.replicate n false
   for c in st.ctls do
@@ -2209,7 +2393,6 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
   let straight (o t : ℕ) : Bool := o == t || (o < t && t ≤ na[o]!)
   let exitAt (x lo : ℕ) : Bool := lo == done || straight lo x
   let sa (b : ℕ) : ℕ := (L.blocks.getD b default).2.2.2.2.1
-  let se (b : ℕ) : ℕ := (L.blocks.getD b default).2.2.2.2.2.1
   let total := Local.sizeL cf.body
   let blkOfRec : Std.HashMap ℕ ℕ := (st.atoms.foldl (fun m (q, b, _) => m.insert q b) {}) |>
     fun m => st.ctls.foldl (fun m c => m.insert c.pos c.blk) m
@@ -2267,7 +2450,7 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
           last := a
           a := hiOf a
         lastArm := lastArm.set! b last
-        r := c.jn
+        r := if st.chainArms.contains c.arm0 then done else c.jn
       else if c.kind == 8 then r := done
       else
         r := resume.getD c.pos (c.anchor + 1)
@@ -6421,7 +6604,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       cplcs := cplcs.push (o.defs, o.tables, o.cd)
       cplcCuts := cplcCuts.push o.cuts
       let t ← LayoutGen.soundOf (factsOf T fns[i + 1]! (i == 0)) fns[i + 1]! locs lay ws cf (starts.toList.drop 1)
-        sigs.get? (obOf fns[i + 1]! semMap obs)
+        sigs.get? (obOf fns[i + 1]! semMap obs) T.jt.get?
       unless t.misses.isEmpty do throw s!"{cf.name}: no witness for {t.misses.toList.take 4}"
       locals := locals.push (← LayoutGen.lcertText fns[i + 1]! locs lay ws t "layout",
         LayoutGen.localParts cf ws lay LayoutGen.localCode LayoutGen.localBody)
@@ -6779,7 +6962,7 @@ def main (args : List String) : IO UInt32 := do
     match r >>= fun (_, _, _, locs, segs, (ws, _, _, _, obs), _, _) => do
         let (L, st) ← LayoutGen.layoutWith fns[j]! cf segs
         let t ← LayoutGen.soundOf (factsOf T fns[j]! (j == 1)) fns[j]! locs L st cf (ws.toList.drop 1)
-          (sigsOf T fns P semMap).get? (obOf fns[j]! semMap obs)
+          (sigsOf T fns P semMap).get? (obOf fns[j]! semMap obs) T.jt.get?
         unless t.misses.isEmpty do throw s!"no witness for {t.misses.toList.take 4}"
         let text ← LayoutGen.lcertText fns[j]! locs L st t (LayoutGen.layoutText L)
         -- each top-level statement's index, position and the arms before it; each run's start
@@ -6820,7 +7003,7 @@ def main (args : List String) : IO UInt32 := do
       | .ok (_, _, _, locs, segs, (ws, _, _, _, obs), _, _) =>
         match LayoutGen.layoutWith fns[i + 1]! cf segs >>= fun (L, st) =>
             (LayoutGen.soundOf (factsOf T fns[i + 1]! (i == 0)) fns[i + 1]! locs L st cf (ws.toList.drop 1)
-              sigs.get? (obOf fns[i + 1]! semMap obs)).map
+              sigs.get? (obOf fns[i + 1]! semMap obs) T.jt.get?).map
               fun t => (L, t) with
         | .error e => IO.println s!"{i + 1} {cf.name}: {e}"
         | .ok (L, t) =>
