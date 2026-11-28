@@ -1,0 +1,418 @@
+/-
+  LeanVM.Guest.CoreMode.HeapLocDec
+
+  The lean heap check's packed data decoded: the monomial a cell names, a product row's equation, a signature cell
+  interned at the slots.
+-/
+
+module
+
+public import LeanVM.Guest.CoreMode.HeapLoc
+public import LeanVM.Guest.CoreMode.HeapFactWit
+
+/-!
+# The lean heap check's cells, decoded
+
+A cell of `HLoc` (`HeapLoc.lean`) is `id * 2^32 + off`, its bases the entries of `BE` that the lane `id` of `B` names.
+Here the decoding (`dec`) and what each packed test says of it:
+
+* `dec_plus` (`plus`: the same bases, the offset plus `k`), `dec_const` (a cell below `2^32` is a constant, given
+  `B0`: id `0` interns no base), `dec_inRun` (`inRun`: a cell of the run at constant bounds);
+* `valW_isM`: a product row, its merge walk passing (`prodsOk`), is an equation of words (`mergeGo_sound`);
+* `dec_isBase` (`isBase`), `dec_cellIs` (`cellIs`: a signature cell at the slots `slotV`), `valW_cellIs` and
+  `valW_idxIs` (its word, at the parameters' and ghosts' words);
+* the entry rows: `preOk_spec`, `preROk_spec`.
+-/
+
+namespace LeanVM.Guest.CoreMode.HLoc
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Guest.Exec (natSeq natSeq_eq)
+
+@[expose] public noncomputable section
+
+/-! ## Arithmetic as written -/
+
+theorem ndiv (a b : ℕ) : Nat.div a b = a / b := rfl
+theorem nmod (a b : ℕ) : Nat.mod a b = a % b := rfl
+theorem nadd (a b : ℕ) : Nat.add a b = a + b := rfl
+theorem nmul (a b : ℕ) : Nat.mul a b = a * b := rfl
+theorem nsub (a b : ℕ) : Nat.sub a b = a - b := rfl
+
+theorem cond_t {b x y : Bool} (h : cond b x y = true) : (b = true ∧ x = true) ∨ (b = false ∧ y = true) := by
+  cases b <;> simp_all
+
+theorem beq_t {a b : ℕ} (h : Nat.beq a b = true) : a = b := Nat.eq_of_beq_eq_true h
+theorem blt_t {a b : ℕ} (h : Nat.blt a b = true) : a < b := Nat.le_of_ble_eq_true h
+theorem ble_t {a b : ℕ} (h : Nat.ble a b = true) : a ≤ b := Nat.le_of_ble_eq_true h
+
+/-! ## Cells -/
+
+/-- A bases entry `value * 2048 + exp` as a base. -/
+def ent (x : ℕ) : ℕ × ℕ := (x / 2048, x % 2048)
+
+/-- The bases a `B` lane `start * 256 + count` names: the `count` entries of `BE` from `start`. -/
+def basesL (T : Tabs) (b : ℕ) : List (ℕ × ℕ) := (List.range (b % 256)).map fun j ↦ ent (lane T.BE (b / 256 + j))
+
+/-- **The monomial a cell names**: the bases its id interns, its offset. -/
+def dec (T : Tabs) (c : ℕ) : CCell := ⟨basesL T (lane T.B (c / 4294967296)), c % 4294967296⟩
+
+/-- Id `0` interns no base: a cell below `2^32` is a constant. -/
+def B0 (T : Tabs) : Prop := lane T.B 0 % 256 = 0
+
+variable {T : Tabs}
+
+theorem dec_const (h0 : B0 T) {c : ℕ} (hc : c < 4294967296) : dec T c = ⟨[], c⟩ := by
+  have h1 : c / 4294967296 = 0 := Nat.div_eq_of_lt hc
+  have h0' : lane T.B 0 % 256 = 0 := h0
+  simp only [dec, basesL, h1, h0', List.range_zero, List.map_nil, Nat.mod_eq_of_lt hc]
+
+theorem plus_spec {a k c : ℕ} (h : plus a k c = true) : a + k = c ∧ k ≤ c % 4294967296 := by
+  simp only [plus, Bool.and_eq_true] at h
+  exact ⟨beq_t h.1, ble_t h.2⟩
+
+/-- **A cell plus an offset, without carry**: the same bases, the offset added. -/
+theorem dec_plus {a k c : ℕ} (h : plus a k c = true) : dec T c = (dec T a).shift k := by
+  obtain ⟨h1, h2⟩ := plus_spec h
+  have e1 : c / 4294967296 = a / 4294967296 := by omega
+  have e2 : c % 4294967296 = a % 4294967296 + k := by omega
+  simp only [dec, CCell.shift, e1, e2]
+
+/-- **A cell of a run at constant bounds** (`inRun`). -/
+theorem dec_inRun {c rb S lo hi : ℕ} (h : inRun c rb S lo hi = true) :
+    0 < S ∧ ∃ j, lo ≤ j ∧ j < hi ∧ dec T c = (dec T rb).shift (S * j) := by
+  simp only [inRun, natSeq_eq, Bool.and_eq_true, nmod, ndiv, nsub] at h
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+  have h1 := beq_t h1; have h2 := ble_t h2; have h3 := blt_t h3; have h4 := beq_t h4
+  have h5 := ble_t h5; have h6 := blt_t h6
+  refine ⟨h3, (c % 4294967296 - rb % 4294967296) / S, h5, h6, ?_⟩
+  have e : S * ((c % 4294967296 - rb % 4294967296) / S) = c % 4294967296 - rb % 4294967296 :=
+    Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero h4)
+  simp only [dec, CCell.shift, h1, e]
+  congr 1
+  omega
+
+/-- **A cell interning one base** (`isBase`). -/
+theorem dec_isBase {c v off : ℕ} (h : isBase T c v off = true) : dec T c = ⟨[(v, 1)], off⟩ := by
+  simp only [isBase, natSeq_eq, Bool.and_eq_true, nmod, ndiv, nadd, nmul] at h
+  obtain ⟨⟨h1, h2⟩, h3⟩ := h
+  have h1 := beq_t h1; have h2 := beq_t h2; have h3 := beq_t h3
+  simp only [dec, basesL, h1, h3, List.range_one, List.map_cons, List.map_nil, Nat.add_zero, h2, ent]
+  congr 3 <;> omega
+
+/-! ## Product rows -/
+
+/-- The entries of the bases `b` from `i`. -/
+def tl (T : Tabs) (b i : ℕ) : List (ℕ × ℕ) := (List.range (b % 256 - i)).map fun j ↦ ent (lane T.BE (b / 256 + (i + j)))
+
+theorem tl_zero (b : ℕ) : tl T b 0 = basesL T b := by simp [tl, basesL]
+
+theorem tl_end {b i : ℕ} (h : b % 256 ≤ i) : tl T b i = [] := by simp [tl, Nat.sub_eq_zero_of_le h]
+
+theorem tl_succ {b i : ℕ} (h : i < b % 256) : tl T b i = ent (entry T b i) :: tl T b (i + 1) := by
+  have e : b % 256 - i = (b % 256 - (i + 1)) + 1 := by omega
+  have he : entry T b i = lane T.BE (b / 256 + i) := by
+    simp only [entry, nmod, ndiv, nadd, show Nat.blt i (b % 256) = true from Nat.ble_eq ▸ h, Bool.cond_true]
+  rw [tl, e, List.range_succ_eq_map, List.map_cons, List.map_map, tl, he, Nat.add_zero]
+  congr 1
+  refine List.map_congr_left fun j _ ↦ ?_
+  simp only [Function.comp_apply]
+  congr 3
+  omega
+
+theorem mergeGo_zero (a b c S ic ia ib : ℕ) :
+    mergeGo T a b c S 0 ic ia ib = (Nat.beq ia (a % 256) && Nat.beq ib (b % 256)) := rfl
+
+theorem mergeGo_succ (a b c S n ic ia ib : ℕ) : mergeGo T a b c S (n + 1) ic ia ib =
+    cond (Nat.beq (entry T a ia / 2048) (entry T c ic / 2048))
+      (cond (Nat.beq (entry T b ib / 2048) (entry T c ic / 2048))
+        (Nat.beq (entry T c ic % 2048) (entry T a ia % 2048 + S * (entry T b ib % 2048)) &&
+          mergeGo T a b c S n (ic + 1) (ia + 1) (ib + 1))
+        (Nat.blt (entry T c ic / 2048) (entry T b ib / 2048) && Nat.beq (entry T c ic) (entry T a ia) &&
+          mergeGo T a b c S n (ic + 1) (ia + 1) ib))
+      (Nat.beq (entry T b ib / 2048) (entry T c ic / 2048) && Nat.blt (entry T c ic / 2048) (entry T a ia / 2048) &&
+        Nat.beq (entry T c ic % 2048) (S * (entry T b ib % 2048)) && mergeGo T a b c S n (ic + 1) ia (ib + 1)) := by
+  simp only [mergeGo, natSeq_eq]; rfl
+
+theorem mergeGo_le {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), mergeGo T a b c S n ic ia ib = true →
+    ia ≤ a % 256 ∧ ib ≤ b % 256
+  | 0, ic, ia, ib, h => by
+    rw [mergeGo_zero] at h
+    simp only [Bool.and_eq_true] at h
+    exact ⟨(beq_t h.1).le, (beq_t h.2).le⟩
+  | n + 1, ic, ia, ib, h => by
+    rw [mergeGo_succ] at h
+    rcases cond_t h with ⟨-, h⟩ | ⟨-, h⟩
+    · rcases cond_t h with ⟨-, h⟩ | ⟨-, h⟩ <;> simp only [Bool.and_eq_true] at h
+      · have := mergeGo_le n _ _ _ h.2; omega
+      · have := mergeGo_le n _ _ _ h.2; omega
+    · simp only [Bool.and_eq_true] at h
+      have := mergeGo_le n _ _ _ h.2; omega
+
+theorem ent_pow (w : ℕ → E) (x : ℕ) : prodW w [ent x] = w (x / 2048) ^ (x % 2048) := by
+  simp [prodW, ent]
+
+/-- **The merge walk's equation**: the entries of `C` from `ic` are those of `A` times those of `B` to the `S`. -/
+theorem mergeGo_sound (w : ℕ → E) {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), mergeGo T a b c S n ic ia ib = true →
+    ic + n = c % 256 → prodW w (tl T c ic) = prodW w (tl T a ia) * prodW w (tl T b ib) ^ S
+  | 0, ic, ia, ib, h, hn => by
+    rw [mergeGo_zero] at h
+    simp only [Bool.and_eq_true] at h
+    rw [tl_end (by omega), tl_end (beq_t h.1).ge, tl_end (beq_t h.2).ge]
+    simp [prodW]
+  | n + 1, ic, ia, ib, h, hn => by
+    have hc := tl_succ (T := T) (b := c) (i := ic) (by omega)
+    rw [mergeGo_succ] at h
+    rcases cond_t h with ⟨hA, h⟩ | ⟨-, h⟩
+    · have hA := beq_t hA
+      rcases cond_t h with ⟨hB, h⟩ | ⟨-, h⟩
+      · have hB := beq_t hB
+        simp only [Bool.and_eq_true] at h
+        obtain ⟨hE, hr⟩ := h
+        have hE := beq_t hE
+        have hl := mergeGo_le n _ _ _ hr
+        rw [hc, tl_succ (b := a) (by omega), tl_succ (b := b) (by omega), prodW, prodW, prodW,
+          mergeGo_sound w n _ _ _ hr (by omega), ent, ent, ent]
+        simp only
+        rw [hA, hB, hE, pow_add, pow_mul]
+        ring
+      · simp only [Bool.and_eq_true] at h
+        obtain ⟨⟨-, hE⟩, hr⟩ := h
+        have hE := beq_t hE
+        have hl := mergeGo_le n _ _ _ hr
+        rw [hc, tl_succ (b := a) (by omega), prodW, prodW, mergeGo_sound w n _ _ _ hr (by omega), ent, ent, hE]
+        ring
+    · simp only [Bool.and_eq_true] at h
+      obtain ⟨⟨⟨hB, -⟩, hE⟩, hr⟩ := h
+      have hB := beq_t hB; have hE := beq_t hE
+      have hl := mergeGo_le n _ _ _ hr
+      rw [hc, tl_succ (b := b) (by omega), prodW, prodW, mergeGo_sound w n _ _ _ hr (by omega), ent, ent]
+      simp only
+      rw [hB, hE, pow_mul]
+      ring
+
+/-- **A product row**: its merge walk gives the bases' equation. -/
+theorem mergeOk_sound (w : ℕ → E) {m : ℕ} (h : mergeOk T m = true) :
+    prodW w (basesL T (lane T.B (lane T.M (4 * m)))) =
+      prodW w (basesL T (lane T.B (lane T.M (4 * m + 1)))) *
+        prodW w (basesL T (lane T.B (lane T.M (4 * m + 2)))) ^ lane T.M (4 * m + 3) := by
+  simp only [mergeOk, natSeq_eq, nmod] at h
+  have := mergeGo_sound w _ 0 0 0 h (by omega)
+  rwa [tl_zero, tl_zero, tl_zero] at this
+
+theorem prodsOk_rec : ∀ N : ℕ, Nat.rec (motive := fun _ ↦ Bool) true (fun m r ↦ r && mergeOk T m) N = true →
+    ∀ m < N, mergeOk T m = true
+  | 0, _, _, h => absurd h (Nat.not_lt_zero _)
+  | N + 1, h, m, hm => by
+    simp only [Bool.and_eq_true] at h
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hm with hm | rfl
+    · exact prodsOk_rec N h.1 m hm
+    · exact h.2
+
+theorem prodsOk_spec (h : prodsOk T = true) {m : ℕ} (hm : m < T.nM) : mergeOk T m = true :=
+  prodsOk_rec T.nM h m hm
+
+theorem isM_spec {m c a b S : ℕ} (h : isM T m c a b S = true) :
+    m < T.nM ∧ lane T.M (4 * m) = c / 4294967296 ∧ lane T.M (4 * m + 1) = a / 4294967296 ∧
+      lane T.M (4 * m + 2) = b / 4294967296 ∧ lane T.M (4 * m + 3) = S := by
+  simp only [isM, Bool.and_eq_true, ndiv] at h
+  exact ⟨blt_t h.1.1.1.1, beq_t h.1.1.1.2, beq_t h.1.1.2, beq_t h.1.2, beq_t h.2⟩
+
+theorem valW_dec (w : ℕ → E) (c : ℕ) :
+    (dec T c).valW w = prodW w (basesL T (lane T.B (c / 4294967296))) * ofK (addressOfIndex (c % 4294967296)) := rfl
+
+/-- **A product row as words**: `C = A · B^S`, its offset `A`'s plus `S` times `B`'s. -/
+theorem valW_isM (hp : prodsOk T = true) {m c a b S : ℕ} (h : isM T m c a b S = true)
+    (ho : c % 4294967296 = a % 4294967296 + S * (b % 4294967296)) (w : ℕ → E) :
+    (dec T c).valW w = (dec T a).valW w * (dec T b).valW w ^ S := by
+  obtain ⟨hm, h1, h2, h3, h4⟩ := isM_spec h
+  have := mergeOk_sound w (prodsOk_spec hp hm)
+  rw [h1, h2, h3, h4] at this
+  have e : ofK (addressOfIndex (a % 4294967296 + S * (b % 4294967296))) =
+      ofK (addressOfIndex (a % 4294967296)) * ofK (addressOfIndex (b % 4294967296)) ^ S := by
+    rw [addressOfIndex, addressOfIndex, addressOfIndex, pow_add, ← ofK_pow, ← pow_mul, mul_comm (b % 4294967296) S,
+      ofK_mul]
+  rw [valW_dec, valW_dec, valW_dec, this, ho, e]
+  ring
+
+/-! ## Signature cells at the slots -/
+
+theorem basesIs_spec {m gh : ℕ} : ∀ (l : List (ℕ × ℕ)) (j : ℕ), basesIs T m gh l j = true →
+    (List.range l.length).map (fun i ↦ ent (lane T.BE (j + i))) = l.map (fun be ↦ (slotV m be.1, be.2)) ∧
+      ∀ be ∈ l, be.1 < m + gh
+  | [], _, _ => ⟨rfl, fun _ h ↦ by cases h⟩
+  | be :: l, j, h => by
+    simp only [basesIs, Bool.and_eq_true, nadd, nmul] at h
+    obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
+    have h1 := blt_t h1; have h3 : be.2 < 2048 := blt_t h3; have h4 := beq_t h4
+    obtain ⟨ih1, ih2⟩ := basesIs_spec l (j + 1) h5
+    have he : ent (lane T.BE (j + 0)) = (slotV m be.1, be.2) := by
+      rw [Nat.add_zero, h4, ent]
+      exact Prod.ext (by simp only; omega) (by simp only; omega)
+    refine ⟨?_, fun x hx ↦ ?_⟩
+    · rw [List.length_cons, List.range_succ_eq_map, List.map_cons, List.map_map, List.map_cons, he, ← ih1]
+      congr 1
+      · refine List.map_congr_left fun i _ ↦ ?_
+        simp only [Function.comp_apply]; rw [show j + (i + 1) = j + 1 + i by omega]
+    · rcases List.mem_cons.mp hx with rfl | hx
+      exacts [h1, ih2 x hx]
+
+/-- **A cell interning a signature cell at the slots** (`cellIs`): its bases the signature's, slot `b` the value
+`slotV m b`. -/
+theorem dec_cellIs {m gh c : ℕ} {cc : CCell} (h : cellIs T m gh c cc = true) :
+    dec T c = ⟨cc.bases.map (fun be ↦ (slotV m be.1, be.2)), cc.off⟩ ∧ cc.off < 4294967296 ∧
+      ∀ be ∈ cc.bases, be.1 < m + gh := by
+  simp only [cellIs, natSeq_eq, Bool.and_eq_true, nmod, ndiv] at h
+  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+  have h1 := beq_t h1; have h2 := blt_t h2; have h3 := beq_t h3
+  obtain ⟨hb, hl⟩ := basesIs_spec cc.bases _ h4
+  refine ⟨?_, h2, hl⟩
+  simp only [dec, basesL, h3, h1, hb]
+
+theorem prodW_slotV (w : ℕ → E) (m : ℕ) : ∀ l : List (ℕ × ℕ),
+    prodW w (l.map (fun be ↦ (slotV m be.1, be.2))) = prodW (fun b ↦ w (slotV m b)) l
+  | [] => rfl
+  | (b, e) :: l => by simp only [List.map_cons, prodW, prodW_slotV w m l]
+
+/-- The parameters' and ghosts' words as slots: slot `b` is the value `slotV m b`. -/
+theorem slotW_slotV (σ : Val) (m : ℕ) (G : HSig) {b : ℕ} (hb : b < m + G.ghosts) :
+    slotW ((List.range m).map (vw σ) ++ ownG G σ) b = vw σ (slotV m b) := by
+  simp only [slotW, slotV, ownG, nadd, nsub, List.getD_eq_getElem?_getD]
+  by_cases h : b < m
+  · have h' : Nat.blt b m = true := Nat.ble_eq ▸ h
+    rw [h', Bool.cond_true, List.getElem?_append_left (by simpa using h)]
+    simp [h]
+  · have h' : Nat.blt b m = false := by
+      cases hb' : Nat.blt b m
+      · rfl
+      · exact absurd (blt_t hb') h
+    rw [h', Bool.cond_false, List.getElem?_append_right (by simpa using h)]
+    simp only [List.length_map, List.length_range]
+    rw [List.getElem?_map, List.getElem?_range (by omega)]
+    simp
+
+/-- **A signature cell's word at the slots**: the word of the cell interning it. -/
+theorem valW_cellIs {m gh c : ℕ} {cc : CCell} (h : cellIs T m gh c cc = true) (σ : Val) (G : HSig)
+    (hg : gh ≤ G.ghosts) : (dec T c).valW (vw σ) = cc.valW (slotW ((List.range m).map (vw σ) ++ ownG G σ)) := by
+  obtain ⟨hd, -, hl⟩ := dec_cellIs h
+  rw [hd, CCell.valW, CCell.valW, prodW_slotV]
+  simp only
+  rw [prodW_congr (w := fun b ↦ vw σ (slotV m b)) fun be hbe ↦ (slotW_slotV σ m G (by have := hl be hbe; omega)).symm]
+
+/-- **A signature index's word at the slots** (`idxIs`). -/
+theorem valW_idxIs (h0 : B0 T) {m gh c : ℕ} {i : CIdx} (h : idxIs T m gh c i = true) (σ : Val) (G : HSig)
+    (hg : gh ≤ G.ghosts) : (dec T c).valW (vw σ) = (idxC i).valW (slotW ((List.range m).map (vw σ) ++ ownG G σ)) := by
+  cases i with
+  | num n =>
+    simp only [idxIs, Bool.and_eq_true] at h
+    have h1 := blt_t h.1; have h2 := beq_t h.2
+    rw [h2, dec_const h0 h1]; rfl
+  | val v => exact valW_cellIs h σ G hg
+  | mono cc => exact valW_cellIs h σ G hg
+
+/-! ## Entry rows -/
+
+theorem preOk_rec {m : ℕ} : ∀ (pre : List CCell) (k : ℕ),
+    List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true) (fun cc _ r k ↦ cellIs T m 0 (lane T.P k) cc && r (k + 1))
+      pre k = true → ∀ i c, pre[i]? = some c → cellIs T m 0 (lane T.P (k + i)) c = true
+  | [], _, _, _, _, hc => by cases hc
+  | cc :: pre, k, h, i, c, hc => by
+    simp only [Bool.and_eq_true] at h
+    cases i with
+    | zero => cases hc; exact h.1
+    | succ i => rw [show k + (i + 1) = k + 1 + i by omega]; exact preOk_rec pre (k + 1) h.2 i c hc
+
+/-- **The preconditions' rows**: `P[k]` interns `pre[k]` at the parameters. -/
+theorem preOk_spec {m : ℕ} {pre : List CCell} (h : preOk T m pre = true) :
+    T.nP = pre.length ∧ ∀ k c, pre[k]? = some c → cellIs T m 0 (lane T.P k) c = true := by
+  simp only [preOk, Bool.and_eq_true] at h
+  refine ⟨beq_t h.1, fun k c hc ↦ ?_⟩
+  have := preOk_rec pre 0 h.2 k c hc
+  rwa [Nat.zero_add] at this
+
+/-- The fields of entry run `R[k]`, `preR[k]` at the slots. -/
+def RunIs (T : Tabs) (m gh k : ℕ) (q : CRun) : Prop :=
+  cellIs T m gh (lane T.R (5 * k)) q.base = true ∧ lane T.R (5 * k + 1) = q.stride ∧
+    idxIs T m gh (lane T.R (5 * k + 2)) q.lo = true ∧ idxIs T m gh (lane T.R (5 * k + 3)) q.hi = true ∧
+    lane T.R (5 * k + 4) = FULL
+
+theorem preROk_rec {m gh : ℕ} : ∀ (preR : List CRun) (k : ℕ),
+    List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
+      (fun q _ r k ↦ cellIs T m gh (lane T.R (5 * k)) q.base && Nat.beq (lane T.R (5 * k + 1)) q.stride &&
+        idxIs T m gh (lane T.R (5 * k + 2)) q.lo && idxIs T m gh (lane T.R (5 * k + 3)) q.hi &&
+        Nat.beq (lane T.R (5 * k + 4)) FULL && r (k + 1)) preR k = true →
+    ∀ i q, preR[i]? = some q → RunIs T m gh (k + i) q
+  | [], _, _, _, _, hc => by cases hc
+  | q :: preR, k, h, i, c, hc => by
+    simp only [Bool.and_eq_true] at h
+    cases i with
+    | zero =>
+      cases hc
+      exact ⟨h.1.1.1.1.1, beq_t h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, beq_t h.1.2⟩
+    | succ i => rw [show k + (i + 1) = k + 1 + i by omega]; exact preROk_rec preR (k + 1) h.2 i c hc
+
+/-- **The entry runs' rows**: `R[k]` interns `preR[k]` at the parameters and ghosts, live everywhere. -/
+theorem preROk_spec {m gh : ℕ} {preR : List CRun} (h : preROk T m gh preR = true) {k : ℕ} {q : CRun}
+    (hq : preR[k]? = some q) : RunIs T m gh k q := by
+  have := preROk_rec preR 0 h k q hq
+  rwa [Nat.zero_add] at this
+
+/-- The words of the parameters `0, …, m - 1` and the ghosts: the slots of the own signature. -/
+def slotsOf (σ : Val) (m : ℕ) (G : HSig) : List E := (List.range m).map (vw σ) ++ ownG G σ
+
+/-- **A precondition row is written** where the own preconditions are. -/
+theorem HFact.w_preRow {m : ℕ} {G : HSig} (h : preOk T m G.pre = true) {k : ℕ} (hk : k < T.nP) {rd : Reader}
+    {σ : Val} {W : K → Prop} (hW : ∀ x, PreSet rd G (slotsOf σ m G) x → W x) :
+    (HFact.w (dec T (lane T.P k))).Holds rd W σ := by
+  obtain ⟨hn, hc⟩ := preOk_spec h
+  obtain ⟨c, hkc⟩ : ∃ c, G.pre[k]? = some c := ⟨G.pre[k], List.getElem?_eq_getElem (by omega)⟩
+  show W ((dec T (lane T.P k)).addr σ)
+  rw [addr_eq, CCell.addrW, valW_cellIs (hc k c hkc) σ G (Nat.zero_le _)]
+  exact hW _ (.inl (.inl ⟨c, List.mem_of_getElem? hkc, rfl⟩))
+
+/-- The run an `R` row names. -/
+def runOf (T : Tabs) (r : ℕ) : PRun :=
+  ⟨dec T (lane T.R (5 * r)), lane T.R (5 * r + 1), dec T (lane T.R (5 * r + 2)), dec T (lane T.R (5 * r + 3))⟩
+
+/-- **An entry run row is written** where the own preconditions are. -/
+theorem HFact.run_preRow (h0 : B0 T) {m : ℕ} {G : HSig} (h : preROk T m G.ghosts G.preR = true) {k : ℕ}
+    (hk : k < G.preR.length) {rd : Reader} {σ : Val} {W : K → Prop}
+    (hW : ∀ x, PreSet rd G (slotsOf σ m G) x → W x) :
+    (HFact.run (runOf T k)).Holds rd W σ ∧ lane T.R (5 * k + 4) = FULL := by
+  obtain ⟨q, hkq⟩ : ∃ q, G.preR[k]? = some q := ⟨G.preR[k], List.getElem?_eq_getElem hk⟩
+  obtain ⟨hb, hs, hl, hh, hf⟩ := preROk_spec h hkq
+  refine ⟨fun x hx ↦ hW x (.inl (.inr ⟨q, List.mem_of_getElem? hkq, ?_⟩)), hf⟩
+  have := (runSet_congr (valW_cellIs hb σ G le_rfl) (valW_idxIs h0 hl σ G le_rfl) (valW_idxIs h0 hh σ G le_rfl)
+    (S := lane T.R (5 * k + 1))).mp hx
+  rw [hs] at this
+  exact this
+
+/-! ## Scopes -/
+
+/-- A scope's first live position, its end, and its block's start. -/
+def sLo (s : ℕ) : ℕ := s % 1048576
+def sHi (s : ℕ) : ℕ := s / 1048576 % 1048576
+def sBlk (s : ℕ) : ℕ := s / 1099511627776
+
+theorem live_iff {s p : ℕ} : live s p = true ↔ sLo s ≤ p ∧ p < sHi s := by
+  simp only [live, Bool.and_eq_true, nmod, ndiv, sLo, sHi]
+  exact ⟨fun h ↦ ⟨ble_t h.1, blt_t h.2⟩, fun h ↦ ⟨Nat.ble_eq ▸ h.1, Nat.ble_eq ▸ h.2⟩⟩
+
+/-- The scope `lo + hi·2^20 + b·2^40`, its lanes in range. -/
+theorem scope_lanes {lo hi b : ℕ} (hl : lo < 1048576) (hh : hi < 1048576) :
+    sLo (lo + hi * 1048576 + b * 1099511627776) = lo ∧ sHi (lo + hi * 1048576 + b * 1099511627776) = hi ∧
+      sBlk (lo + hi * 1048576 + b * 1099511627776) = b := by
+  simp only [sLo, sHi, sBlk]
+  refine ⟨by omega, by omega, by omega⟩
+
+theorem full_lanes : sLo FULL = 0 ∧ sHi FULL = 1048575 ∧ sBlk FULL = 0 := by
+  simp only [FULL, sLo, sHi, sBlk]; decide
+
+/-- A source's scope (`src`, kind 17): its end and block. -/
+theorem src_lanes {s e a : ℕ} (h : s / 1048576 = e + a * 1048576) (he : e < 1048576) : sHi s = e ∧ sBlk s = a := by
+  simp only [sHi, sBlk]
+  refine ⟨by omega, by omega⟩
+
+end
+
+end LeanVM.Guest.CoreMode.HLoc
