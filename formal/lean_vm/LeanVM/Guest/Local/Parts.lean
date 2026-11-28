@@ -191,7 +191,7 @@ theorem steps_of_fold {ss : List Stmt} {c : Ctx} {p : ℕ} {st : LCert.St} {es :
   rwa [show p + (q - p) = q by omega] at this
 
 /-- Block `0`'s context is the body's. -/
-def RootOk (D : LCert) (n : ℕ) : Prop := 0 < D.lay.nb ∧ (D.lay.blk 0).ctx = ⟨n, 0, 0⟩
+@[expose] def RootOk (D : LCert) (n : ℕ) : Prop := 0 < D.lay.nb ∧ (D.lay.blk 0).ctx = ⟨n, 0, 0⟩
 
 theorem option_rec_some {α : Type} {g : α → Bool} {o : Option α}
     (h : Option.rec (motive := fun _ ↦ Bool) false g o = true) : ∃ x, o = some x ∧ g x = true := by
