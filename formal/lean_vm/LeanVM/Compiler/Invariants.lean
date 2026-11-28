@@ -68,6 +68,7 @@ def RHint.cells : RHint → List Cell
   | .windowsExp value dest skip _ _ count => value :: dest.cells (skip + count)
   | .fieldLimbs value base len => [value, base + len - 1]
   | .inverse value dst => [value, dst]
+  | .cellAddress ptr cell => [ptr, cell]
 
 def LHint.cells : LHint → List Cell
   | .nextFrameAddress => []

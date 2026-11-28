@@ -587,8 +587,8 @@ theorem emitDeref_fat {ptr off dst : Cell} (hp2 : 2 ≤ ptr) (hd2 : 2 ≤ dst) (
     subst h1 h2
     exact ⟨rfl, rfl, rfl, rfl⟩
 
-/-- **The frame's own pointer**: in `main` the pooled `1`, else the cell read back from a one-cell
-buffer whose word is the address of that cell, `g^(fp + o)`. -/
+/-- **The frame's own pointer**: in `main` the pooled `1`, else the cell read back through a cell
+whose word is the address of that cell, `g^(fp + o)`, as its hint gives it. -/
 theorem selfFp_fat (hok : I.Ok) (hmain : ctx.isMain = true → I.fp = 0) (h2 : 2 ≤ st.next) :
     FAt ctx I C st selfFp (fun o C' st' => 2 ≤ o ∧ o < st'.next ∧ st'.locs = st.locs ∧
       st'.rest = st.rest ∧ (∀ Ψ, C' Ψ → Ψ o = I.fpw) ∧ KeepB C C' st.next) := by
@@ -614,7 +614,7 @@ theorem selfFp_fat (hok : I.Ok) (hmain : ctx.isMain = true → I.fp = 0) (h2 : 2
         (fun Ψ hΨ hp => hp.setSelfFp (o := st.next + 1) hΨ.2)
         (fun hs => { hs with selfFp := fun o' h => by cases h; exact ⟨le_trans h2 (Nat.le_succ _), Nat.lt_succ_self _⟩ })
       refine ⟨_, hc₂, fun _ h => h.1.1, ?_, LocsLe.refl _,
-        EmitsW.of_ops (ops := [.op (st.pending.push (.resolved (.alloc st.next 1))).toList
+        EmitsW.of_ops (ops := [.op (st.pending.push (.resolved (.cellAddress st.next (st.next + 1)))).toList
           (.deref st.next 0 0 .fp), .op (#[] : Array LHint).toList
           (.deref st.next 0 (st.next + 1) .cell)]) (by simp) fun hz hops s hs => ?_, ?_⟩
       · exact le_trans (Nat.le_succ _) (Nat.le_succ _)

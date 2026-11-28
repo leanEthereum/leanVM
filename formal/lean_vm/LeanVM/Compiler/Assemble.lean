@@ -10,6 +10,7 @@ module
 public import LeanVM.Compiler.Emit
 public import LeanVM.Core.Word
 public import LeanVM.Compiler.Pow
+public import LeanVM.Guest.Compiled
 
 /-!
 # Assembly

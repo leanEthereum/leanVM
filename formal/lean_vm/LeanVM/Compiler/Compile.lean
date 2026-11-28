@@ -9,15 +9,16 @@ module
 public import LeanVM.Compiler.Trace
 public import LeanVM.Compiler.Consts
 public import LeanVM.Compiler.Assemble
+public import LeanVM.Compiler.Hoist
 
 /-!
 # The compiler
 
-`compileTraced` is the back end of the Rust compiler's `compile` (`crates/zkdsl_compiler/src/lib.rs` at leanVM `6363526c0`) as three functions, from the traced core functions a program elaborates to (`Dsl.Program.traced`, its allocation trace with it):
+`compileTraced` is the back end of the Rust compiler's `compile` (`crates/zkdsl_compiler/src/lib.rs` at leanVM `6363526c0`) as four functions, from the traced core functions a program elaborates to (`Dsl.Program.traced`, its allocation trace with it):
 
-    List TracedFn ─withConstTable→ List TracedFn ─placeProgram→ List PFn ─emitFn→ List Lowered, jump table slots ─assemble→ Assembled
+    List TracedFn ─withConstTable→ List TracedFn ─placeProgram→ List PFn ─emitFn→ List Lowered, jump table slots ─hoistFn→ List Lowered ─assemble→ Assembled
 
-`lowerProgram` checks the loop helpers' constant parameters (`ConstsOk`) before it places the program. `cli/GuestBackend.lean` runs it compiled on the elaborated guest and compares the result with `Statement/Data/`, instruction for instruction.
+`lowerProgram` checks the loop helpers' constant parameters (`ConstsOk`) before it places the program. `cli/GuestBackend.lean` runs it compiled on the elaborated guest and compares the result with `Statement/Data/`, instruction for instruction. `hoistFn` moves hints only (`Compiler.Hoist`): the code `lowerProgram` gives, the one the soundness and completeness theorems are about, is the code assembled (`compileTraced_code`), with the hints in the order of the core memory model. The witness streams' names are checked last (`checkStreams`).
 -/
 
 namespace LeanVM.Compiler
@@ -49,11 +50,59 @@ def lowerProgram (p : List TracedFn) : Except String (List Lowered × Array KVal
       if !slotsHold slots (fillsOf fns) tables.shared then .error "a jump table slot written twice"
       else .ok (fns.map fun pf => (emitFn pf.fn).1, slots)
 
+/-- `lowerProgram` with the placed functions, not yet emitted. -/
+def lowerPlaced (p : List TracedFn) : Except String (List Placed × Array KVal) :=
+  if !ConstsOk (constsOf (loopTable p)) (p.map (·.core)) then
+    .error "a constant parameter that a call does not pass as its word"
+  else
+  match placeProgram p with
+  | .error e => .error e
+  | .ok (fns, tables) =>
+      let slots := tableSlots tables.len (fillsOf fns).toArray tables.entries
+      if !slotsHold slots (fillsOf fns) tables.shared then .error "a jump table slot written twice"
+      else .ok (fns, slots)
+
+theorem lowerProgram_eq (p : List TracedFn) :
+    lowerProgram p = (lowerPlaced p).map fun r => (r.1.map fun pf => (emitFn pf.fn).1, r.2) := by
+  unfold lowerProgram lowerPlaced
+  split
+  · rfl
+  · split
+    · rfl
+    · dsimp only
+      split <;> rfl
+
 /-- The back end: the core functions of a program, each with its source and its trace, to the
-assembled program, its loop helpers' constant parameters found (`withConstTable`). -/
-def compileTraced (p : List TracedFn) : Except String Assembled := do
-  let (fns, slots) ← lowerProgram (withConstTable p)
-  return assemble fns slots
+assembled program, its loop helpers' constant parameters found (`withConstTable`), its `HeapBuf`
+reservations hoisted (`hoistFns`) and its witness streams' names checked. -/
+def compileTraced (p : List TracedFn) : Except String Assembled :=
+  match lowerPlaced (withConstTable p) with
+  | .error e => .error e
+  | .ok r =>
+      match hoistFns (sigTable (withConstTable p)) (r.1.map (·.fn)) with
+      | .error e => .error e
+      | .ok fns =>
+          match checkStreams fns with
+          | .error e => .error e
+          | .ok () => .ok (assemble fns r.2)
+
+/-- **The code `compileTraced` assembles is `lowerProgram`'s**, its hints aside. -/
+theorem compileTraced_code {p : List TracedFn} {a : Assembled} (h : compileTraced p = .ok a) :
+    ∃ fns slots fns', lowerProgram (withConstTable p) = .ok (fns, slots) ∧
+      fns'.map opsKey = fns.map opsKey ∧ a = assemble fns' slots := by
+  unfold compileTraced at h
+  split at h
+  · cases h
+  · next r hl =>
+    split at h
+    · cases h
+    · next fns hf =>
+      split at h
+      · cases h
+      · cases h
+        refine ⟨_, r.2, fns, by rw [lowerProgram_eq, hl]; rfl, ?_, rfl⟩
+        rw [hoistFns_ops hf, List.map_map, List.map_map]
+        rfl
 
 end
 end LeanVM.Compiler

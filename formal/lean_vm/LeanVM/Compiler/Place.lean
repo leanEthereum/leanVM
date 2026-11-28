@@ -273,15 +273,18 @@ def emitDeref (ptr : Cell) (off : Nat) (dst : Cell) : P Unit := do
   emitOp (.deref ptr off dst .cell)
   modify fun s => { s with scope.loads := s.scope.loads.insertIfNew (ptr, off) dst }
 
-/-- A cell holding this frame's pointer (`self_fp`): in `main` the cell holding `1`; else read
-back from a one-cell buffer the pointer is stored to. -/
+/-- A cell holding this frame's pointer (`self_fp`): in `main` the cell holding `1`; else a fresh
+cell `o`, with a fresh `q` that a hint sets to the address of `o` (`RHint::CellAddress`): a `DEREF`
+through `q` writes `fp` there and a second reads it back into `o`, which pins `o` to `fp` whatever
+address the hint gave. Nothing is reserved. -/
 def selfFp : P Cell := do
   if (← read).isMain then return ← oneCell
   match (← get).scope.selfFp with
   | some o => pure o
   | none =>
       let q ← fresh
-      pushHint (.resolved (.alloc q 1))
+      -- `o` is the next fresh cell, `q + 1`.
+      pushHint (.resolved (.cellAddress q (q + 1)))
       emitOp (.deref q 0 0 .fp)
       let o ← fresh
       emitOp (.deref q 0 o .cell)

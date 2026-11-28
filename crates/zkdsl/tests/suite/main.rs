@@ -3,6 +3,7 @@
 mod common;
 
 mod disassemble;
+mod fixes;
 mod inputs;
 mod vm;
 mod vm_proofs;

@@ -61,12 +61,13 @@ All memory is **write-once**: a second write of the same value is a no-op, of a 
 
 - **Frame runs** (`StackBuf`): `let runs ← B.stackBuf n`, `n` consecutive frame cells of the function's frame. `runs[i]` reads cell `i` (free), `runs[i] := e` writes it (one instruction), `runs[lo:hi]` is the slice, a hint's destination or a Keccak operand. `B.addr runs` names a run as a pointer.
 - **Heap buffers** (`HeapBuf`): `let p ← B.heapBuf n` (a `Word`), `B.heap n` (a `HeapBuf n`), `B.heapBufDyn size` (size in the exponent of a runtime value). Indices are in the exponent: `p[GEN ^ k]` is word `k`, one `DEREF` with the offset folded; `p[i]` for a runtime word `i` is the word at `p·i`, one more `MUL`; `p[GEN ^ k * i]` both. `p[i] := e` stores. Each access with a runtime part recomputes `p·i`, so a body that touches several words around `p·i` makes the pointer once: `let q ← val (fib * i)`, then `q[GEN ^ 2] := q[GEN ^ 0] * q[GEN]`. `p[lo:hi]` is the heap run of words `lo ..< hi` (a hint's destination, a Keccak operand or output). `HeapBuf.slice`, `get`, `put` check a compile-time offset against the static size.
+- **Where a buffer is reserved.** The executors reserve memory with a bump pointer, and the memory model of the back end's proofs (`formal/lean_vm/LeanVM/Core/Memory/Alloc.lean`) places each call's frame, then its `HeapBuf`s in the order it allocates them, then its callees' subtrees. So the back end moves the allocation hint of a `HeapBuf` some run allocates after a call to just before the function's first call (before the statement holding it, a branch or a chain of `match`es, when the call is in one), changing no instruction (`LeanVM/Compiler/Hoist.lean`). One that no run allocates after a call stays, such as one in a branch arm before the call, or in another arm of the call's branch. A buffer that moves must be allocated on every run that reaches the function's first call, its size known there: a `HeapBuf` some run allocates after a call inside a branch or past a `return`, one sized by a value computed after the first call, and one that would move ahead of a buffer that stays are compile errors; allocate it before the statement holding the first call, or move the code from it on into a function of its own.
 
 ### Advice and checks
 
 Advice is what the prover writes; nothing constrains it until the program checks it, and a reviewer finds, for every piece of advice, the check that pins it.
 
-- Advice reads: `let s ← hint_witness "lx_path"` (a stream's next entry into a fresh cell), `hint_witness his "lx_index"` (into a frame run or a heap run), `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`, and the `B.hint*` forms the notation does not abbreviate (`B.hintDigitsExp`, `B.hintWindowsExp`). Every name starts `hint`.
+- Advice reads: `let s ← hint_witness "lx_path"` (a stream's next entry into a fresh cell), `hint_witness his "lx_index"` (into a frame run or a heap run), `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`, and the `B.hint*` forms the notation does not abbreviate (`B.hintDigitsExp`, `B.hintWindowsExp`). Every name starts `hint`. A stream's name is a non-empty string with no whitespace, one word of the hints' text form (the back end rejects others).
 - Checks: `assert a == b`, `assert a != b`, `assert log x < n` (a range check at a constant bound), `assert log x < log b` (at a runtime bound `b`), `assert_gpow x`, `assert_in_k a b`, and write-once writes. Range-check every hinted value used as a loop bound or a `match` selector first: nothing else bounds it.
 
 ### Runtime branches, `match` and dispatch
@@ -80,7 +81,7 @@ else
 
 - `vm_if a == b then … else …` tests `a + b = 0` (one `XOR`, one conditional `JUMP`); `== 0` tests `a` itself; `!=` swaps the blocks; `else` is optional. Each block is a scope of its own: a cell written only in one block is not reused after the join, and a compile-time `let mut` cannot be reassigned inside it (a type error).
 - `vm_match log x into t = [_, _] with | 0 => … | 1 => …` runs arm `j` at `x = g^j` (so the selector is `log x`), through a jump table (3 cycles whatever the arm count); the arms are written `0, 1, 2, …` in order and there is no default. `for j < n => body` writes `n` arms from one body. `into t = [_, c]` names the targets, the cells every arm writes: `_` a fresh cell, `c` an existing cell (written again, so asserted); after the `match`, `t[0], t[1]` are its values.
-- `let (a, b) ← vm_dispatch log x with j < n => f j (u, v)` is a `match` whose arm `j` calls `f j` on `(u, v)`, fused: the callee frame is built once. `f` is a `guest_fn` family; its values are returned as `f.call`'s. `vm_dispatch log x into t = [c, _] with …` writes existing cells among the targets, or calls a family not written with `guest_fn`.
+- `let (a, b) ← vm_dispatch log x with j < n => f j (u, v)` is a `match` whose arm `j` calls `f j` on `(u, v)`, fused: the callee frame is built once. `f` is a `guest_fn` family; its values are returned as `f.call`'s. `vm_dispatch log x into t = [c, _] with …` writes existing cells among the targets, or calls a family not written with `guest_fn`. The selector `x` is a value, made before the arguments are lowered, as an unfused `match` runs its selector before the arm that makes them.
 
 **Placement only.** Two things the back end needs about a `match` change where its values are placed, never what the program computes, and the notation infers both from the program's shape (`Dsl/Placement.lean`): a `match` followed in its block by another `match`, nothing emitted between them, is chained into it (each arm ends in the next dispatch); and the arms of a `match` that hash read the Keccak padding constants from cells set before the `match`, unless it is chained from the one before. A reviewer can ignore both; a rewrite that moves a statement between two matches changes the placement (and so the bytecode), not the meaning.
 
@@ -142,6 +143,7 @@ p[GEN] := b        -- m[1] = b
 
 A test program declares its public input and streams as Lean data (`TestProgram.publicInput`, `streams`), written beside its compilation as `<name>.inputs`.
 
+
 ## Assertions
 
 | construct | cost | meaning |
@@ -154,6 +156,7 @@ A test program declares its public input and streams as Lean data (`TestProgram.
 | `assert_gpow x` | 1 `DEREF` | `x = g^e` with `e` below the memory size |
 
 A failed assertion stops witness generation, which reports its function and the Lean file and line of the statement that emitted it: the guest's `do` blocks record every statement's position (`LeanVM/Dsl/Lines.lean`, in the namespace `LeanVM.Guest.Program`), and a test program marks a line by hand (`B.line 5`).
+
 
 ## Cost cheat sheet
 
