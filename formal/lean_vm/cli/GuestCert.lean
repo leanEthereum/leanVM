@@ -5018,6 +5018,8 @@ structure P where
   ch : Bool
   k : ℕ
   par : ℕ
+  u0 : ℕ
+  um : ℕ
 
 structure S where
   si : ℕ
@@ -5029,6 +5031,7 @@ structure S where
   B : ℕ
   nb : ℕ
   es : List ℕ
+  uq : ℕ
   deriving Inhabited
 
 structure Ctx where
@@ -5055,18 +5058,19 @@ def closeArm (X : Ctx) (st : S) (p : P) (ps : List P) : M S := do
   unless (p.J == 0 || p.J == J) do throw s!"arms of block {p.par} join at {p.J - 1} and {J - 1}"
   unless (!p.cnt || cLe ca (cOf (p.caps.headD []))) do throw s!"arm {p.k} of block {p.par} past its cap"
   let cm := cMax p.cm ca
+  let um := p.um ||| st.uq
   let si := if own then st.si + 1 else st.si
   if p.left == 0 then
     let c := if p.cnt then p.cj else cm
-    if ch then return { st with si, c, ch := true, stk := ps, B := p.par }
+    if ch then return { st with si, c, ch := true, stk := ps, B := p.par, uq := um }
     unless fl (X.seg si) 0 20 + 1 == J do throw s!"join {J - 1} not at segment {si}"
-    return { st with si, c, ch := false, stk := ps, B := p.par }
+    return { st with si, c, ch := false, stk := ps, B := p.par, uq := um }
   match st.es with
   | e' :: es' =>
     unless (p.t == 0 || fl (X.seg si) 0 20 + 1 == p.t) do throw s!"nonzero arm not at segment {si}"
     let c := if p.cnt then 0 else p.c0
-    let p' : P := { p with e := e', left := p.left - 1, cm, J, caps := p.caps.drop 1, ch, k := p.k + 1 }
-    return { st with si, c, ch := false, stk := p' :: ps, B := st.nb, nb := st.nb + 1, es := es' }
+    let p' : P := { p with e := e', left := p.left - 1, cm, J, caps := p.caps.drop 1, ch, k := p.k + 1, um }
+    return { st with si, c, ch := false, stk := p' :: ps, B := st.nb, nb := st.nb + 1, es := es', uq := p.u0 }
   | [] => throw "no arm ends left"
 
 partial def closeTo (X : Ctx) (q : ℕ) (st : S) : M S := do
@@ -5078,7 +5082,7 @@ def openArms (st : S) (si c0 t n : ℕ) (key : Option (List (List ℕ))) : M S :
   match st.es with
   | e :: es =>
     let c := if key.isSome then 0 else c0
-    let p : P := { e, left := n, c0 := c, cj := c0, cm := 0, J := 0, t, caps := key.getD [], cnt := key.isSome, ch := false, k := 0, par := st.B }
+    let p : P := { e, left := n, c0 := c, cj := c0, cm := 0, J := 0, t, caps := key.getD [], cnt := key.isSome, ch := false, k := 0, par := st.B, u0 := st.uq, um := 0 }
     return { st with si, c, ci := st.ci + 1, ch := false, stk := p :: st.stk, B := st.nb, nb := st.nb + 1, es }
   | [] => throw "no arm ends left"
 
@@ -5090,9 +5094,11 @@ def exitAt (X : Ctx) (st : S) (k kd : ℕ) : M (ℕ × ℕ) := do
   return (x, r)
 
 def step (X : Ctx) (st : S) (s : Core.Stmt) : M S := do
-  let next (x : ℕ) (c : ℕ) : M S := do
+  let bit (u n : ℕ) : Bool := (u >>> n) % 2 == 1
+  let next (x : ℕ) (c : ℕ) (cells : List ℕ) : M S := do
     unless fl (X.seg (st.si + 1)) 0 20 == fl x 20 20 + 1 do throw s!"no segment after the call at {fl x 20 20}"
-    return { st with si := st.si + 1, c, ci := st.ci + 1 }
+    if cells.any (bit st.uq) || (cells.length == 2 && cells[0]! == cells[1]!) then throw s!"call at {fl x 20 20}: a site cell set up twice"
+    return { st with si := st.si + 1, c, ci := st.ci + 1, uq := cells.foldl (fun u q => u ||| (1 <<< q)) st.uq }
   match s with
   | .atom _ => return st
   | .ite .. =>
@@ -5107,8 +5113,8 @@ def step (X : Ctx) (st : S) (s : Core.Stmt) : M S := do
     else
       let (x, _) ← exitAt X st 5 2
       openArms st (st.si + 1) (st.c + sCnt x) 0 (arms.length - 1) key
-  | .call .. => let (x, _) ← exitAt X st 3 3; next x (st.c + sCnt x)
-  | .dispatch .. => let (x, _) ← exitAt X st 4 4; next x (st.c + sCnt x)
+  | .call .. => let (x, r) ← exitAt X st 3 3; next x (st.c + sCnt x) [fl r 40 16]
+  | .dispatch .. => let (x, r) ← exitAt X st 4 4; next x (st.c + sCnt x) [fl r 40 16, fl r 76 20]
   | .callIf .. =>
     if fl (X.ctl st.ci) 0 4 == 6 then
       let (x, _) ← exitAt X st 8 6
@@ -5121,8 +5127,9 @@ def step (X : Ctx) (st : S) (s : Core.Stmt) : M S := do
       let w := X.seg (st.si + 2)
       let rr := fl r 56 20
       let yJ := if fl y 40 4 == 1 then fl y 44 20 + 1 else if fl y 40 4 == 0 then fl y 20 20 + 1 else 0
-      unless fl y 0 20 == fl x 20 20 + 1 && yJ == rr + 1 && fl w 0 20 == rr do throw s!"callIf at {fl x 20 20}"
-      return { st with si := st.si + 2, c := st.c + sCnt x + sCnt y, ci := st.ci + 1 }
+      unless fl y 0 20 == fl x 20 20 + 1 && yJ == rr + 1 && fl w 0 20 == rr && !bit st.uq (fl r 40 16) do
+        throw s!"callIf at {fl x 20 20}"
+      return { st with si := st.si + 2, c := st.c + sCnt x + sCnt y, ci := st.ci + 1, uq := st.uq ||| (1 <<< fl r 40 16) }
   | .ret _ =>
     let (x, _) ← exitAt X st (if X.main then 7 else 6) 8
     let c := st.c + sCnt x
@@ -5146,7 +5153,7 @@ end
 /-- The walk over a body: the state at each top-level statement with the arms before it closed
 (index, position, state), and the end, checked as `skelOk` does. -/
 def run (X : Ctx) (body : List Core.Stmt) (ends : List ℕ) (nseg : ℕ) : M (Array (ℕ × ℕ × S)) := do
-  let mut st : S := ⟨0, 0, 0, false, false, [], 0, 1, ends⟩
+  let mut st : S := ⟨0, 0, 0, false, false, [], 0, 1, ends, 0⟩
   let mut q := 0
   let mut out := #[]
   for (s, i) in body.zipIdx do
@@ -5408,10 +5415,10 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
       let b := if k + 1 < starts.size then starts[k + 1]! else cf.body.length
       let outT := if k + 1 < starts.size then
           let (_, _, s1) := bounds[b]!
-          s!"(B2C.Cplc.partEnd {s1.si} {s1.c} {s1.ci} {s1.ch} {s1.nb} {s1.es.length})"
+          s!"(B2C.Cplc.partEnd {s1.si} {s1.c} {s1.ci} {s1.ch} {s1.nb} {s1.es.length} {s1.uq})"
         else "(B2C.Cplc.lastEnd cplc.T.nseg)"
       skParts := skParts ++ [s!"{npos} ((core.body.drop {a}).take {b - a}) {p} {s0.si} {s0.c} {s0.ci} {s0.ch} {s0.nb} " ++
-        s!"(cplcEnds.drop {nE - s0.es.length}) {outT}"]
+        s!"(cplcEnds.drop {nE - s0.es.length}) {s0.uq} {outT}"]
   return ⟨lanes, fails, String.join defs.toList, s!"[{", ".intercalate (ends.toList.map toString)}]", skParts, cuts, tablesT, cdT⟩
 
 end CplcGen
@@ -5645,10 +5652,11 @@ noncomputable def certs : List Check.Cert :=
         String.join ((js.filter small).map fun j => okNs j
           s!"/-- `{fns[j]!.name}`: its offsets pass. -/\ntheorem cplc_ok : B2C.Cplc.pcOk cplc Data.powTree code = true := by decide +kernel\n\n"))] ++
       -- the skeletons, a large body's in pieces, a module each
-      [(packPath dir "CplcSk", skHeader "CplcSk" s!"The kernel's completeness skeletons of compiled functions {lnames js}." (js.filter skSmall) ++
-        String.join ((js.filter skSmall).map fun j => okNs j
-          (s!"/-- `{fns[j]!.name}`: its skeleton passes. -/\ntheorem skel_ok :\n    B2C.Cplc.skelOk {sxOf j} core.body cplcEnds = true := " ++
-            "by decide +kernel\n\n")))] ++
+      [(packPath dir "CplcSk", skHeader "CplcSk" s!"The kernel's completeness skeletons of compiled functions {lnames js}." js ++
+        String.join (js.map fun j => okNs j
+          ((if skSmall j then s!"/-- `{fns[j]!.name}`: its skeleton passes. -/\ntheorem skel_ok :\n    B2C.Cplc.skelOk {sxOf j} core.body cplcEnds = true := " ++
+            "by decide +kernel\n\n" else "") ++
+            s!"/-- `{fns[j]!.name}`: its body returns only at its end. -/\ntheorem last_ok : B2C.Cplc.lastOkS core.body = true := by decide +kernel\n\n")))] ++
       (((js.filter (!skSmall ·)).flatMap fun j => (cplcSkParts[j - 1]!).zipIdx.map fun (t, k) => (j, k, t)).zipIdx.map
         fun ((j, k, t), i) =>
           (packPath dir s!"CplcSk{i + 1}", skHeader s!"CplcSk{i + 1}" s!"The kernel's completeness skeleton of `{fns[j]!.name}`, piece {k}." [j] ++

@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B2C.Cplc.Check
 public import LeanVM.Guest.Local.Fold
+public import LeanVM.Guest.CoreLemmas
 
 /-!
 # The skeleton
@@ -32,9 +33,12 @@ branches whose arms are open (`Pend`):
 * the `ite`'s nonzero arm starts at its branch's target; the join's segment is the next;
 * the return's counts are within `Plumb.pmax`.
 
+A call's callee frame pointer cell (and a dispatch's target cell) is one no call on the path set up
+before (`uq`, joined at joins), so the frames in flight are apart (`SitesApart`); `lastOkS` is
+`lastOkC`.
+
 Not yet here (the design's §3.2): the call sites, callees and arities, the jump tables' slots
-(`armsOk`, `tcOk`), the set-up site cells `uq`, the return cells, the selectors' names, the
-atom rows against the IR, and `lastOkC`.
+(`armsOk`, `tcOk`), the return cells, the selectors' names, and the atom rows against the IR.
 -/
 
 namespace LeanVM.Guest.B2C.Cplc
@@ -120,6 +124,9 @@ structure Pend where
   k : ℕ
   /-- The branch's block. -/
   par : ℕ
+  /-- The set-up site cells at the branch, and the union of the closed arms'. -/
+  u0 : ℕ
+  um : ℕ
 
 /-- The walk's state. -/
 structure SkSt where
@@ -136,6 +143,8 @@ structure SkSt where
   nb : ℕ
   /-- The arms' ends not yet entered, in the order `Local.foldL` enters the arms. -/
   es : List ℕ
+  /-- The cells of the callee frame pointers and dispatch targets set up on the path, a bit set. -/
+  uq : ℕ
 
 /-- What the walk reads beside the certificate: `Plumb.pmax`, the arms counted apart
 (`Data.cplArms`: selector value, each arm's caps), and whether the function is `main`. -/
@@ -154,10 +163,23 @@ def listSeq' {α : Type} {β : Sort _} (l : List α) (k : List α → β) : β :
 
 /-- A state, its fields evaluated first: a state built from the last one's fields would otherwise
 hold a chain of projections back to the walk's start. -/
-noncomputable def skMk (si c ci : ℕ) (ch dead : Bool) (stk : List Pend) (B nb : ℕ) (es : List ℕ) : Option SkSt :=
-  natSeq si fun si ↦ natSeq c fun c ↦ natSeq ci fun ci ↦ natSeq B fun B ↦ natSeq nb fun nb ↦
+noncomputable def skMk (si c ci : ℕ) (ch dead : Bool) (stk : List Pend) (B nb : ℕ) (es : List ℕ) (uq : ℕ) :
+    Option SkSt :=
+  natSeq si fun si ↦ natSeq c fun c ↦ natSeq ci fun ci ↦ natSeq B fun B ↦ natSeq nb fun nb ↦ natSeq uq fun uq ↦
   boolSeq ch fun ch ↦ boolSeq dead fun dead ↦ listSeq' stk fun stk ↦ listSeq' es fun es ↦
-  some ⟨si, c, ci, ch, dead, stk, B, nb, es⟩
+  some ⟨si, c, ci, ch, dead, stk, B, nb, es, uq⟩
+
+/-- Bit `n` of `s`. -/
+def bitK (s n : ℕ) : Bool := Nat.beq (Nat.land (Nat.shiftRight s n) 1) 1
+
+/-- `s` with bit `n` set. -/
+def setK (s n : ℕ) : ℕ := Nat.lor s (Nat.shiftLeft 1 n)
+
+/-- A body returns only at its end (`B2C.lastOkC`). -/
+def lastOkS : List Stmt → Bool
+  | [] => false
+  | [.ret _] => true
+  | s :: ss => Stmt.noRet s && lastOkS ss
 
 /-- **An arm ends**, its current segment's record `x` (`own`: its block the arm's or inside it): its current segment leaves to the join (or the chained table), the arm's
 counts within its cap, then the next arm starts at the next segment from the branch's counts, or
@@ -171,11 +193,12 @@ noncomputable def closeArmB (X : SX) (st : SkSt) (p : Pend) (ps : List Pend) (x 
   bif (ch || !Nat.beq J 0) && (Nat.beq p.k 0 || p.ch == ch) && (Nat.beq p.J 0 || Nat.beq p.J J) &&
       (!p.cnt || cLe ca (cOfL (p.caps.headD []))) then
     natSeq (cMax p.cm ca) fun cm ↦
+    natSeq (Nat.lor p.um st.uq) fun um ↦
     natSeq (bif own then Nat.add st.si 1 else st.si) fun si ↦
     bif Nat.beq p.left 0 then
-      (bif ch then skMk si (bif p.cnt then p.cj else cm) st.ci true false ps p.par st.nb st.es
+      (bif ch then skMk si (bif p.cnt then p.cj else cm) st.ci true false ps p.par st.nb st.es um
        else natSeq (segR X.D si) fun y ↦
-         bif Nat.beq (Nat.add (sStart y) 1) J then skMk si (bif p.cnt then p.cj else cm) st.ci false false ps p.par st.nb st.es
+         bif Nat.beq (Nat.add (sStart y) 1) J then skMk si (bif p.cnt then p.cj else cm) st.ci false false ps p.par st.nb st.es um
          else none)
     else
       List.rec (motive := fun _ ↦ Option SkSt) none
@@ -183,8 +206,8 @@ noncomputable def closeArmB (X : SX) (st : SkSt) (p : Pend) (ps : List Pend) (x 
           natSeq (segR X.D si) fun y ↦
           bif Nat.beq p.t 0 || Nat.beq (Nat.add (sStart y) 1) p.t then
             skMk si (bif p.cnt then 0 else p.c0) st.ci false false
-              (⟨e', Nat.sub p.left 1, p.c0, p.cj, cm, J, p.t, p.caps.tail, p.cnt, ch, Nat.add p.k 1, p.par⟩ :: ps) st.nb
-              (Nat.add st.nb 1) es'
+              (⟨e', Nat.sub p.left 1, p.c0, p.cj, cm, J, p.t, p.caps.tail, p.cnt, ch, Nat.add p.k 1, p.par, p.u0, um⟩ :: ps) st.nb
+              (Nat.add st.nb 1) es' p.u0
           else none)
         st.es
   else none
@@ -214,10 +237,10 @@ noncomputable def exitAt (X : SX) (st : SkSt) (k kd : ℕ) : Option (ℕ × ℕ)
 noncomputable def openArms (st : SkSt) (si c0 t n : ℕ) (key : Option (List (List ℕ))) : Option SkSt :=
   List.rec (motive := fun _ ↦ Option SkSt) none
     (fun e es _ ↦ Option.rec (motive := fun _ ↦ Option SkSt)
-      (skMk si c0 (Nat.add st.ci 1) false false (⟨e, n, c0, c0, 0, 0, t, [], false, false, 0, st.B⟩ :: st.stk)
-        st.nb (Nat.add st.nb 1) es)
-      (fun caps ↦ skMk si 0 (Nat.add st.ci 1) false false (⟨e, n, 0, c0, 0, 0, t, caps, true, false, 0, st.B⟩ :: st.stk)
-        st.nb (Nat.add st.nb 1) es)
+      (skMk si c0 (Nat.add st.ci 1) false false (⟨e, n, c0, c0, 0, 0, t, [], false, false, 0, st.B, st.uq, 0⟩ :: st.stk)
+        st.nb (Nat.add st.nb 1) es st.uq)
+      (fun caps ↦ skMk si 0 (Nat.add st.ci 1) false false (⟨e, n, 0, c0, 0, 0, t, caps, true, false, 0, st.B, st.uq, 0⟩ :: st.stk)
+        st.nb (Nat.add st.nb 1) es st.uq)
       key) st.es
 
 /-- The arms' caps of the `match` on value `v`, if counted apart. -/
@@ -246,23 +269,26 @@ noncomputable def skStep (X : SX) (st : SkSt) (s : Stmt) : Option SkSt :=
       Local.bindO (cAdd st.c (sCnt x)) fun c0 ↦
       openArms st (Nat.add st.si 1) c0 0 (Nat.sub arms.length 1) (armKey X.acs v)
   | .call .. =>
-    Local.bindO (exitAt X st Local.exCall ctlCall) fun (x, _) ↦
+    Local.bindO (exitAt X st Local.exCall ctlCall) fun (x, r) ↦
     Local.bindO (cAdd st.c (sCnt x)) fun c ↦
     natSeq (Nat.add st.si 1) fun si ↦
     natSeq (segR X.D si) fun y ↦
-    bif Nat.beq (sStart y) (Nat.add (sStop x) 1) then skMk si c (Nat.add st.ci 1) false false st.stk st.B st.nb st.es else none
+    bif Nat.beq (sStart y) (Nat.add (sStop x) 1) && !bitK st.uq (cQ r) then
+      skMk si c (Nat.add st.ci 1) false false st.stk st.B st.nb st.es (setK st.uq (cQ r)) else none
   | .dispatch .. =>
-    Local.bindO (exitAt X st Local.exTCall ctlDispatch) fun (x, _) ↦
+    Local.bindO (exitAt X st Local.exTCall ctlDispatch) fun (x, r) ↦
     Local.bindO (cAdd st.c (sCnt x)) fun c ↦
     natSeq (Nat.add st.si 1) fun si ↦
     natSeq (segR X.D si) fun y ↦
-    bif Nat.beq (sStart y) (Nat.add (sStop x) 1) then skMk si c (Nat.add st.ci 1) false false st.stk st.B st.nb st.es else none
+    bif Nat.beq (sStart y) (Nat.add (sStop x) 1) && !bitK st.uq (cQ r) && !bitK st.uq (cTgt r) &&
+        !Nat.beq (cQ r) (cTgt r) then
+      skMk si c (Nat.add st.ci 1) false false st.stk st.B st.nb st.es (setK (setK st.uq (cQ r)) (cTgt r)) else none
   | .callIf .. =>
     natSeq (gv Local.ctlW X.D.T.ctls st.ci) fun r ↦
     bif Nat.beq (cKind r) ctlTail then
       Local.bindO (exitAt X st Local.exTail ctlTail) fun (x, _) ↦
       Local.bindO (cAdd st.c (sCnt x)) fun c ↦
-      bif cLe c X.pmax then skMk (Nat.add st.si 1) c (Nat.add st.ci 1) false false st.stk st.B st.nb st.es else none
+      bif cLe c X.pmax then skMk (Nat.add st.si 1) c (Nat.add st.ci 1) false false st.stk st.B st.nb st.es st.uq else none
     else
       -- the call taken, or not: the code after the branch leaves to the return point
       Local.bindO (exitAt X st Local.exCall ctlCallIf) fun (x, r) ↦
@@ -272,13 +298,13 @@ noncomputable def skStep (X : SX) (st : SkSt) (s : Stmt) : Option SkSt :=
       natSeq (Nat.add st.si 2) fun si ↦
       natSeq (segR X.D si) fun w ↦
       bif Nat.beq (sStart y) (Nat.add (sStop x) 1) && Nat.beq (sJoin y) (Nat.add (cR r) 1) &&
-          Nat.beq (sStart w) (cR r) then
-        skMk si c2 (Nat.add st.ci 1) false false st.stk st.B st.nb st.es
+          Nat.beq (sStart w) (cR r) && !bitK st.uq (cQ r) then
+        skMk si c2 (Nat.add st.ci 1) false false st.stk st.B st.nb st.es (setK st.uq (cQ r))
       else none
   | .ret _ =>
     Local.bindO (exitAt X st (bif X.main then Local.exFinal else Local.exRet) ctlRet) fun (x, _) ↦
     Local.bindO (cAdd st.c (sCnt x)) fun c ↦
-    bif cLe c X.pmax then skMk st.si c (Nat.add st.ci 1) false true st.stk st.B st.nb st.es else none
+    bif cLe c X.pmax then skMk st.si c (Nat.add st.ci 1) false true st.stk st.B st.nb st.es st.uq else none
 
 /-- The step `Local.foldL` takes. -/
 noncomputable def skFold (X : SX) (n : ℕ) (st : SkSt) (q : ℕ) (s : Stmt) (_ : Local.Ctx) : Option SkSt :=
@@ -293,22 +319,22 @@ noncomputable def skelOk (X : SX) (body : List Stmt) (ends : List ℕ) : Bool :=
     (fun r ↦ Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ st.dead && st.stk.isEmpty && r.2.2.isEmpty && st.es.isEmpty &&
         Nat.beq (Nat.add st.si 1) X.D.T.nseg)
       (closeTo X n n r.2.1))
-    (Local.foldL (skFold X n) body ⟨n, 0, 0⟩ 0 ⟨0, 0, 0, false, false, [], 0, 1, ends⟩ ends)
+    (Local.foldL (skFold X n) body ⟨n, 0, 0⟩ 0 ⟨0, 0, 0, false, false, [], 0, 1, ends, 0⟩ ends)
 
 /-- **The skeleton over top-level statements `ss`** of a body of `n` positions, from position `p`
 and the state `(si, c, ci, ch, nb)` with no arm open and the arms' ends `es` (at the top level, the
-current block is the body): every arm closed at the end, `out` the state and the ends left. A
+current block is the body): every arm closed at the end, `out` the state and the ends left, `uq` the set-up site cells. A
 large body is checked in such pieces, each ending in the next one's start. -/
-noncomputable def skelPart (X : SX) (n : ℕ) (ss : List Stmt) (p si c ci : ℕ) (ch : Bool) (nb : ℕ) (es : List ℕ)
+noncomputable def skelPart (X : SX) (n : ℕ) (ss : List Stmt) (p si c ci : ℕ) (ch : Bool) (nb : ℕ) (es : List ℕ) (uq : ℕ)
     (out : SkSt → List ℕ → Bool) : Bool :=
   Option.rec (motive := fun _ ↦ Bool) false
     (fun r ↦ Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ out st r.2.2) (closeTo X r.1 n r.2.1))
-    (Local.foldL (skFold X n) ss ⟨n, 0, 0⟩ p ⟨si, c, ci, ch, false, [], 0, nb, es⟩ es)
+    (Local.foldL (skFold X n) ss ⟨n, 0, 0⟩ p ⟨si, c, ci, ch, false, [], 0, nb, es, uq⟩ es)
 
 /-- A piece's end: the next piece's start. -/
-def partEnd (si c ci : ℕ) (ch : Bool) (nb ne : ℕ) (st : SkSt) (rest : List ℕ) : Bool :=
+def partEnd (si c ci : ℕ) (ch : Bool) (nb ne uq : ℕ) (st : SkSt) (rest : List ℕ) : Bool :=
   !st.dead && st.stk.isEmpty && Nat.beq st.si si && Nat.beq st.c c && Nat.beq st.ci ci && st.ch == ch &&
-    Nat.beq st.nb nb && Nat.beq st.es.length ne && Nat.beq rest.length ne
+    Nat.beq st.nb nb && Nat.beq st.es.length ne && Nat.beq rest.length ne && Nat.beq st.uq uq
 
 /-- The last piece's end: after the return, every arm and segment read. -/
 def lastEnd (nseg : ℕ) (st : SkSt) (rest : List ℕ) : Bool :=
