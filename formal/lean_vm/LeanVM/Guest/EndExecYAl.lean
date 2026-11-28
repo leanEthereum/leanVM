@@ -43,14 +43,13 @@ theorem advAl_alignA : AdvAl alignA := by
   intro f fn hf off ins hins
   obtain ⟨j, hj⟩ := B2C.idxOf_of_find hf
   obtain ⟨-, -, -, -, -, -, -, -, -, h2⟩ := B2C.fn_of_idx hj
-  have hok := progAl.ok f fn hf
+  have hok := (progAl.ok f fn hf).1
   rw [alignA_of hj] at hins hok ⊢
-  rw [alignOk, AlignCtx.seq_eq] at hok
-  simp only [Bool.and_eq_true, Nat.beq_eq] at hok
+  simp only [alignPre, Bool.and_eq_true, Nat.beq_eq] at hok
   obtain ⟨hd, hlen⟩ := adviceOf_fns h2
   have hoff : off < (fnOf j).code.length := (List.getElem?_eq_some_iff.mp hins).1
   show ((adviceOf j).2.2.lookup ((ctxOf j).entry + off)).getD [] = _
-  have he : (adviceOf j).1 = (ctxOf j).entry := hok.1.1.1.2
+  have he : (adviceOf j).1 = (ctxOf j).entry := hok.1.1.2
   rw [lookup_getD]
   exact (Mode.hintsAt_fns (d := adviceOf j) Mode.adviceFns_ok (List.mem_of_getElem? hd) (by omega)
     (by omega)).symm

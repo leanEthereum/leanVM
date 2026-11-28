@@ -68,8 +68,7 @@ theorem traceRef {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
   have hname : I.t.name = "main" := by rw [hIt]; exact hr.name
   have hal0 : alOf A "main" 0 = some fn.body := by
     rw [hname] at hf
-    change alignAt (A "main").X (A "main").body (A "main").code (A "main").d 0 = some fn.body
-    rw [alignAt_zero (hP.ok _ _ hf), hP.body _ _ hf]
+    rw [(hP.spec hf).zero, hP.body _ _ hf]
   have h0 := refOk_init (M := memOf r.img) (ent := entOf A) (al := alOf A) htr hfp (by rw [hname]; exact hal0)
   rw [hname, hmain] at h0
   obtain ⟨tr, -, htr', -⟩ := refTrace (stepRule_of hP honest_closed hJ) hN h0
@@ -120,7 +119,7 @@ theorem entry_of_atPc {A : String → FnAl} (hP : ProgAl guestProgram coreProgra
       ∀ f' ∈ Data.functions, f'.entryPc = pc → B2C.entryOf e.I.t.name = pc := by
   obtain ⟨off, rfl, p, hal, -⟩ := hat
   obtain ⟨cf, hcf, hent, hentry, hlen⟩ := hL _ _ hE.find
-  obtain ⟨ins, -, -, -, -, hins, -⟩ := alignAt_step (hP.ok _ _ hE.find) (show alignAt _ _ _ _ off = some p from hal)
+  obtain ⟨ins, hins⟩ := hP.code_at hE.find hal
   have hoff : off < cf.instructionCount :=
     lt_of_lt_of_le (List.getElem?_eq_some_iff.mp hins).1 hlen
   refine ⟨by rw [hent]; exact guest_pc_lt hcf hoff, fun f' hf' hpc ↦ ?_⟩

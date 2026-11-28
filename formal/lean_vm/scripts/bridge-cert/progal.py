@@ -42,7 +42,7 @@ def contexts():
 
 
 def align_ok(ctx_mod):
-    """The module proving the check of the functions whose context `ctx_mod` holds: `core-mode/pair.py`'s, from their
+    """The module proving the alignment of the functions whose context `ctx_mod` holds: `core-mode/pair.py`'s, from their
     pairings, by the bridge's pack (a function with a context of its own apart)."""
     return 'LeanVM.Guest.CoreMode.AlignOk.«' + ctx_mod.split('.Align.«')[-1].split('.AlignCtx.«')[-1].split('»')[0] + '»'
 
@@ -208,7 +208,7 @@ end LeanVM.Guest.Bridge
                          f'theorem tab{j} : (Bridge.extraOf {j}, Bridge.entsOf {j}, Bridge.adviceOf {j}) = '
                          f'({cells}, {ents}, Data.adviceFn{j}) :=\n  Bridge.tab_of tabK{j}{ens}\n')
             body.append(f'theorem ok{j} : Bridge.FnAlOk {j} := Bridge.fnAlOk_of Checked.code{j} Checked.core{j} '
-                        f'Checked.cert{j} {pe} tab{j} rfl Fn.«{k}».alignOk\n')
+                        f'Checked.cert{j} {pe} tab{j} rfl Fn.«{k}».aligned\n')
         files[os.path.join(OUT, f'{tmod}.lean')] = (
             HEAD(mod=f'LeanVM.Guest.Bridge.ProgAl.{tmod}',
                         what=f"The alignment tables' entries of the functions of `Checked.{mod}`.")

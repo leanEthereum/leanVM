@@ -238,7 +238,7 @@ theorem hint_off {r : Ref} {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) {s
   have hE := htr.track.ents e List.mem_cons_self
   obtain ⟨-, hat⟩ := htr.linked.top
   obtain ⟨off, hpc, p, hal', -, -, -⟩ := hat
-  obtain ⟨ins, -, -, -, -, hins, -⟩ := alignAt_step (progAl.ok _ _ hE.find) hal'
+  obtain ⟨ins, hins⟩ := progAl.code_at hE.find hal'
   have hsize := (ctx_of_spec hC).1
   have hh : (C.hints[s.pc]?).getD [] = Mode.hintsAt Data.adviceHints s.pc :=
     Mode.ctx_hints hC Mode.adviceHints_incr (by rw [← hsize]; exact hpcS)

@@ -210,8 +210,7 @@ theorem refTrack_mainA {A : String → FnAl} (hP : ProgAl guestProgram coreProgr
   have hname : I.t.name = "main" := by rw [hIt]; exact hr.name
   have hal0 : alOf A "main" 0 = some fn.body := by
     rw [hname] at hf
-    change alignAt (A "main").X (A "main").body (A "main").code (A "main").d 0 = some fn.body
-    rw [alignAt_zero (hP.ok _ _ hf), hP.body _ _ hf]
+    rw [(hP.spec hf).zero, hP.body _ _ hf]
   have h0 := refOk_init (M := memOf r.img) (ent := entOf A) (al := alOf A) htr hfp (by rw [hname]; exact hal0)
   rw [hname, hmain] at h0
   have hen : entOf A (Ent.enter coreProgram I fn).I.t.name = mainEntry := by
@@ -295,7 +294,7 @@ theorem keepY_alloc {A : String → FnAl} (hP : ProgAl guestProgram coreProgram 
   have hE := htr.track.ents e0 List.mem_cons_self
   obtain ⟨-, hat⟩ := htr.linked.top
   obtain ⟨off, hpc, p, hal', -, -, -⟩ := hat
-  obtain ⟨ins, -, -, -, -, hins, -⟩ := alignAt_step (hP.ok _ _ hE.find) hal'
+  obtain ⟨ins, hins⟩ := hP.code_at hE.find hal'
   obtain ⟨pc', fp', done', e', st', hr', hts', hcur', hch', hnc', off', hpc0, hk'⟩ :=
     hCA r hr _ _ _ _ _ _ htr hch hnc hstep hne1
   rw [← hd.regs] at hr'
@@ -348,7 +347,7 @@ theorem hints_len {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
   have hE := htr.track.ents e List.mem_cons_self
   obtain ⟨-, hat⟩ := htr.linked.top
   obtain ⟨off, hpc, p, hal', -, -, -⟩ := hat
-  obtain ⟨ins, -, -, -, -, hins, -⟩ := alignAt_step (hP.ok _ _ hE.find) hal'
+  obtain ⟨ins, hins⟩ := hP.code_at hE.find hal'
   have hsize := (ctx_of_spec hC).1
   have hpcE : s.pc = (A e.I.t.name).X.entry + off := hpc
   have hh : (C.hints[s.pc]?).getD [] = Mode.hintsAt Data.adviceHints s.pc :=

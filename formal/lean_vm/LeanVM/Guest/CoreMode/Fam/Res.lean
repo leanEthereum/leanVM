@@ -33,7 +33,7 @@ namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx)
-open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf alignAt alignAt_step)
+open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf)
 open LeanVM.Prover.Exec
 
 @[expose] public section
@@ -89,8 +89,7 @@ theorem res_of_top {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : S
   have hent : entryOf e.I.t.name = K.F.entry := by
     obtain ⟨off, hpcoff, p, hal, -⟩ := hat
     obtain ⟨cf, hcf, hcent, hcentry, hlen⟩ := hL _ _ hE.find
-    obtain ⟨ins, -, -, -, -, hins, -⟩ :=
-      alignAt_step (hP.ok _ _ hE.find) (show alignAt _ _ _ _ off = some p from hal)
+    obtain ⟨ins, hins⟩ := hP.code_at hE.find hal
     have hoff : off < cf.instructionCount := lt_of_lt_of_le (List.getElem?_eq_some_iff.mp hins).1 hlen
     rw [hcent] at hpcoff
     have heq : cf.entryPc = f.entryPc := by

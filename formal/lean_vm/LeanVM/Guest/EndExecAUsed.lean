@@ -127,7 +127,7 @@ theorem hintsUsed_alignA (hS : SizesAt alignA) (hR : AllocReady alignA) (hW : Wi
   -- the hints at the pc are the function's
   obtain ⟨-, hat⟩ := htr.linked.top
   obtain ⟨off, hpc, q, hal', -, -, -⟩ := hat
-  obtain ⟨ins, -, -, -, -, hins, -⟩ := alignAt_step (progAl.ok _ _ hE.find) hal'
+  obtain ⟨ins, hins⟩ := progAl.code_at hE.find hal'
   have hh : (C.hints[s.pc]?).getD [] = Mode.hintsAt Data.adviceHints s.pc :=
     Mode.ctx_hints hC Mode.adviceHints_incr (by rw [← (ctx_of_spec hC).1]; exact hpcS)
   have hhs : (C.hints[s.pc]?).getD [] = hintsAtOff (alignA e.I.t.name) off := by

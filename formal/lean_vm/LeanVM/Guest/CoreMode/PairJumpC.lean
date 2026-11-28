@@ -30,7 +30,7 @@ theorem writtenC_prefix {l l' : List Ev} {x : K} (h : WrittenC sigOf H rd σ ws0
   writtenC_left h
 
 /-- **Atoms that are no heap events** write nothing: what is written after them was before. -/
-theorem writtenC_skips {p p' : List Stmt} (hn : Skips p p') {es : List Ev} {vs : List V}
+theorem writtenC_skips {p p' : List Stmt} (hn : Skips stopL p p') {es : List Ev} {vs : List V}
     (hp : walk σ p = .ret es vs) :
     ∃ evs es', es = evs ++ es' ∧ walk σ p' = .ret es' vs ∧ (∀ e ∈ evs, EvM sigOf rd σ e) ∧
       ∀ pre x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x := by

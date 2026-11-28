@@ -14,7 +14,7 @@ public import LeanVM.Guest.EndExecCUsed
 
 `hintWitness_cur`: at a state of the tracks, a witness hint, after the hints of its pc before it,
 meets `HintOk`. The state's track frame (`YCur`) moves past the atoms its offset's hints consume
-(`alignAt_step`); the hint is the `j`-th flow hint of its pc, so it compiles the `j`-th flow atom
+(`AlignSpec.step`); the hint is the `j`-th flow hint of its pc, so it compiles the `j`-th flow atom
 (`forall₂_split`), and the frame past the atoms before it (`moves_atoms`) has that atom at its
 position. Its entry is then the next of its stream after the entries done (`TrackOk.witness_next`),
 the honest pushes' at the cursor, which the hints before it moved by the entries those atoms pop
@@ -148,7 +148,7 @@ theorem witness_core {A : String → FnAl} (hP : ProgAl guestProgram coreProgram
   obtain ⟨done, st, htr, hcur⟩ := (hY r s hon.1.2.2).2 hge hon.2.2.1
   obtain ⟨e, st', rfl, hE, hfp, hat⟩ := htr.top
   obtain ⟨off, hpc, p, hal', as0, hpops, hpos0⟩ := hat
-  obtain ⟨ins, z, tabs, rr, as, hins, -, hpos, hpair, -⟩ := alignAt_step (hP.ok _ _ hE.find) hal'
+  obtain ⟨ins, as, q, hins, hpos, hpair, -⟩ := (hP.spec hE.find).step hal'
   have hpcE : s.pc = (A e.I.t.name).X.entry + off := hpc
   have hh : (C.hints[s.pc]?).getD [] = Mode.hintsAt Data.adviceHints s.pc :=
     Mode.ctx_hints hC Mode.adviceHints_incr (pc_lt_of_hints hC hne)
@@ -157,7 +157,7 @@ theorem witness_core {A : String → FnAl} (hP : ProgAl guestProgram coreProgram
   obtain ⟨A1, a, A2, hA, hp1, ha⟩ := forall₂_split hpair
   obtain ⟨as1, as2, rfl, has1⟩ := filter_split hA
   have hb2 : ∀ x ∈ ([] : List Atom), flowAtom x = false := fun _ h ↦ nomatch h
-  have hposE : e.pos = (as0 ++ as1 ++ []).map Stmt.atom ++ (.atom a :: (as2.map Stmt.atom ++ z.pos)) := by
+  have hposE : e.pos = (as0 ++ as1 ++ []).map Stmt.atom ++ (.atom a :: (as2.map Stmt.atom ++ q)) := by
     rw [hpos0, hpos]; simp
   obtain ⟨e1, hm1, hI1, hfn1, hp1', -⟩ := moves_atoms (P := coreProgram) (rd := r.rd0)
     (Is := honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (as0 ++ as1 ++ []) (done := done) (st := st') hposE

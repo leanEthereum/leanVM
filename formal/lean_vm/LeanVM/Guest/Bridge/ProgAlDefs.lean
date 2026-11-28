@@ -16,7 +16,7 @@ public import LeanVM.Guest.CoreMode.GlueG
 
 `alignA f` is `fnAl j` for the compiled index `j` of `f` (`idxOf`), `fnAl 0` (`__jump_tables`, whose check nothing reads) for a name not in the program. `fnAl j`: the check's context `ctxOf j`, the body `(coreOf j).body`, the code `(fnOf j).code` and the advice `Data.adviceFn{j}` (`alignAdvice`). `ctxOf j` is `AlignCtx.ofData` of the function's own data: its certificate's cells (`certOf j`), its hint-only cells (`extraOf j`, the generated `alignExtras`; the tables are tries, read in a few steps), its entry, whether it is `main` (`j = 1`), its plumbing (`plumbOf j`), the program's powers of `g` and jump table, its callees with their entries (`entsOf j`: the generated `alignCallees`, by index), the halting pc (`CoreMode.haltPc`) and its length. The generated checks (`Bridge/Align*/`) state each function's context by its pack's data; `fnAlOk_of` equates the two.
 
-`FnAlOk j`: function `j` passes its check; `ProgAl/All.lean` proves it of every function.
+`FnAlOk j`: function `j` aligns with its body (`Aligned`, from its pairing: `CoreMode.aligned_of_pairOk`); `ProgAl/All.lean` proves it of every function.
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -53,8 +53,8 @@ noncomputable def fnAl (j : ℕ) : FnAl := ⟨ctxOf j, (coreOf j).body, (fnOf j)
 /-- **The deployed guest's alignment, by name.** -/
 noncomputable def alignA (f : String) : FnAl := fnAl ((B2C.idxOf f).getD 0)
 
-/-- Compiled function `j` passes its alignment check. -/
-def FnAlOk (j : ℕ) : Prop := alignOk (ctxOf j) (coreOf j).body (fnOf j).code (adviceOf j) = true
+/-- Compiled function `j` aligns with its body. -/
+def FnAlOk (j : ℕ) : Prop := Aligned (ctxOf j) (coreOf j).body (fnOf j).code (adviceOf j)
 
 end
 
@@ -78,13 +78,13 @@ theorem tab_of {j : ℕ} {cs : List ℕ} {ex : List (ℕ × ℕ)} {en : List (St
   simp only [Prod.mk.injEq] at h
   rw [entsOf, h.1, h.2.1, h.2.2, hen]
 
-/-- **A function's check from its pack's**, by its code, core IR, certificate, plumbing and tables. -/
+/-- **A function's alignment from its pack's**, by its code, core IR, certificate, plumbing and tables. -/
 theorem fnAlOk_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {P : B2C.Plumb}
     {ex : List (ℕ × ℕ)} {en : List (String × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {main : Bool}
     (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : B2C.plumbOf j = P)
     (ht : (extraOf j, entsOf j, adviceOf j) = (ex, en, d)) (hm : (j == 1) = main)
-    (h : alignOk (AlignCtx.ofData C.locs ex f.entryPc main P Data.powTree Data.jtTrie en alignHalt f.instructionCount)
-      cf.body f.code d = true) : FnAlOk j := by
+    (h : Aligned (AlignCtx.ofData C.locs ex f.entryPc main P Data.powTree Data.jtTrie en alignHalt f.instructionCount)
+      cf.body f.code d) : FnAlOk j := by
   simp only [Prod.mk.injEq] at ht
   obtain ⟨hex, hen, hd⟩ := ht
   have hl : (certOf j).locs = C.locs := by rw [hC]; cases C; rfl

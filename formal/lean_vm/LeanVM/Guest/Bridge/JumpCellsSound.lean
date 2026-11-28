@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Bridge.AlignRun
+public import LeanVM.Guest.Bridge.AlignSpec
 public import LeanVM.Guest.Memory.StaticSound
 public import LeanVM.Guest.Bridge.Track
 import LeanVM.Guest.StmtsAppend
@@ -325,6 +325,11 @@ theorem zok_stmts {body : List Stmt} {z : Zip} (hz : ZOk body z) {t : Stmt} (ht 
     exact blockAt_stmts body _ (List.mem_of_mem_drop ht)
   · rw [hup] at ht
     exact zUp_stmts body _ ht
+
+/-- A head statement is one of the body's. -/
+theorem HeadIn.mem {body : List Stmt} {s : Stmt} {rest : List Stmt} (h : HeadIn body s rest) : s ∈ stmtsOf body := by
+  obtain ⟨z, ss, hz, hcur, -⟩ := h
+  exact zok_stmts hz (by rw [Zip.pos_head hcur]; exact List.mem_cons_self)
 
 /-! ## A loop helper's last call -/
 

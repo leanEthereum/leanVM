@@ -318,10 +318,9 @@ theorem curFacts_frame {f : String} {j : ℕ} (hj : B2C.idxOf f = some j) :
 /-- A frame's function's advice by increasing pcs from its entry. -/
 theorem hintsUp_frame {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) :
     HintsUp (alignA f).d (alignA f).X.entry := by
-  have hok := progAl.ok _ _ hf
-  rw [alignOk, AlignCtx.seq_eq] at hok
-  simp only [Bool.and_eq_true, Nat.beq_eq, List.all_eq_true, Nat.ble_eq] at hok
-  exact ⟨hok.1.1.1.2, hok.1.1.2, hok.1.2⟩
+  have hok := (progAl.ok _ _ hf).1
+  simp only [alignPre, Bool.and_eq_true, Nat.beq_eq, List.all_eq_true, Nat.ble_eq] at hok
+  exact ⟨hok.1.1.2, hok.1.2, hok.2⟩
 
 /-- **A jump through a next frame is a loop helper's.** -/
 theorem loop_of_nextAt {f : String} {j : ℕ} (hj : B2C.idxOf f = some j) {off oc od of : ℕ}
@@ -536,7 +535,7 @@ theorem curArith_alignA : CurArith alignA := by
       · unfold bufJumpOk at h
         simp only [hz0, Bool.false_and, Bool.false_or, Bool.and_eq_true] at h
         obtain ⟨⟨⟨⟨-, -⟩, -⟩, harm⟩, hpc'⟩ := h
-        rcases htgt with ht | ⟨z, x, arms, ss, a, k, hz, hzc, ha, hax, hk, hjt⟩
+        rcases htgt with ht | ⟨x, arms, rest, a, k, hin, ha, hax, hk, hjt⟩
         · rw [ht] at hpc'
           simp only [List.all_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff, decide_eq_false_iff_not, not_lt] at hpc'
           refine nb_skip hU hlt' fun q hq ⟨hq1, hq2⟩ ↦ ?_
@@ -546,10 +545,9 @@ theorem curArith_alignA : CurArith alignA := by
         · rw [ha] at harm; cases harm
     have hpt : pendAt (alignA e.I.t.name).X (alignA e.I.t.name).code (alignA e.I.t.name).d
         (pc' - entOf alignA e.I.t.name) = false := by
-      rcases htgt with ht | ⟨z, x, arms, ss, a, k, hz, hzc, ha, hax, hk, hjt⟩
+      rcases htgt with ht | ⟨x, arms, rest, a, k, hin, ha, hax, hk, hjt⟩
       · exact hF.tgt off oc od of hins pc' ht
-      · have hmem : Stmt.match_ x arms ∈ stmtsOf (alignA e.I.t.name).body :=
-          zok_stmts hz (by rw [Zip.pos, hzc]; simp)
+      · have hmem : Stmt.match_ x arms ∈ stmtsOf (alignA e.I.t.name).body := hin.mem
         have ha' : (od, a) ∈ armsOf (B2C.plumbOf j) := by
           rw [alignA_of hj] at ha; exact arms_ofData ha
         exact hF.arm _ hmem x arms rfl od a k pc' ha' hax hk hjt

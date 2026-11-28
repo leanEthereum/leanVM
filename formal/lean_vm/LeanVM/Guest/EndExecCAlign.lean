@@ -50,23 +50,19 @@ theorem pairJ_of_find {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn
 theorem pairOk_alignA : PairOk alignA := fun f fn j hf hj ↦ by
   obtain ⟨j', hj', hA, hP, hb, -⟩ := pairJ_of_find hf
   obtain rfl : j = j' := Option.some.inj (hj.symm.trans hj')
-  have hok := Bridge.progAl.ok f fn hf
+  have hok := (Bridge.progAl.ok f fn hf).1
   rw [hA] at hok ⊢
-  change (ctxOf _).seq (fun X ↦ X.locOk && _ && _ && _ && _) = true at hok
-  rw [Bridge.AlignCtx.seq_eq] at hok
-  simp only [Bool.and_eq_true] at hok
+  simp only [Bridge.alignPre, Bool.and_eq_true] at hok
   rw [← hb]
-  exact ⟨hP.1, fun i hx hi ↦ Bridge.locAt_ofData hok.1.1.1.1 hx hi⟩
+  exact ⟨hP.1, fun i hx hi ↦ Bridge.locAt_ofData hok.1.1.1 hx hi⟩
 
 /-- **The deployed alignment reads the advice's hints.** -/
 theorem hintsAl_alignA : HintsAl alignA := fun f fn hf off hoff ↦ by
   obtain ⟨j, -, hA, ⟨-, ha, hl⟩, -, hj⟩ := pairJ_of_find hf
-  have hok := Bridge.progAl.ok f fn hf
+  have hok := (Bridge.progAl.ok f fn hf).1
   rw [hA] at hok hoff ⊢
-  change (ctxOf j).seq (fun X ↦ X.locOk && Nat.beq (adviceOf j).1 X.entry && _ && _ && _) = true at hok
-  rw [Bridge.AlignCtx.seq_eq] at hok
-  simp only [Bool.and_eq_true, Nat.beq_eq] at hok
-  have he : (adviceOf j).1 = (ctxOf j).entry := hok.1.1.1.2
+  simp only [Bridge.alignPre, Bool.and_eq_true, Nat.beq_eq] at hok
+  have he : (adviceOf j).1 = (ctxOf j).entry := hok.1.1.2
   have hlen : (fnOf j).code.length = (fnOf j).instructionCount :=
     CompiledFunction.length_code (CompiledFunction.wellChunked_of_mem (B2C.fnOf_memC hj))
   change off < (fnOf j).code.length at hoff

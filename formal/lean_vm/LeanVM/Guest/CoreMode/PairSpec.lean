@@ -16,9 +16,11 @@ public import LeanVM.Guest.Bridge.JumpCellsSound
 `formal/notes/core-mode.md`, the pairing. The core route reads the pairing only through `PairSpec X H O S body code d pa`: `pa o` is the body position at offset `o` (the statements left to run), `pa 0` the body, and at an offset with a position (`StepAt`) its hints consume the position's head atoms (the flow ones compiling its flow hints one for one, the others no stores, `stopS`), then
 
 * an instruction other than a jump (`PlainAt`): a `DEREF o1 o2 o3 .cell` consuming a `load` at its cells past reads, the oracle naming it a read or a store, the next offset past it and atoms that are no heap events; or nothing, the next offset at the same position, the oracle naming neither (a `DEREF` reading the jump table, `jtd`, may be in `O`);
-* a jump (`JumpAt`), the oracle naming neither: never taken, the next offset at the same position; a forward jump in the frame, its target at the same position; or, past reads, a jump by the head statement (`HeadAt`), a statement of the body (`HeadIn`), each successor at the side it enters past atoms that are no heap events (`Lands`).
+* a jump (`JumpAt`), the oracle naming neither: never taken, the next offset at the same position; a forward jump in the frame, its target at the same position; or, past reads, a jump by the head statement (`Bridge.HeadAt stopL`), a statement of the body (`HeadIn`), each successor at the side it enters past atoms that are no heap events (`Lands stopL`).
 
 Every statement is about positions, none about the pass's zippers, so any check of the pairing can meet it. `pairOk_spec`: the pass meets it at its positions (`pairAt`).
+
+It refines the bridge's interface (`Bridge.AlignSpec`): its positions meet that one (`PairSpec.align`), atoms that are no heap events nor reads being no flow hints, so a function whose pairing passes aligns with its body (`aligned_of_pairOk`) at the pairing's positions.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -30,35 +32,6 @@ open LeanVM.Guest.Check (getF)
 
 /-! ## The interface -/
 
-/-- **`p` is atoms that are no heap events, then `p'`.** -/
-def Skips (p p' : List Stmt) : Prop := ∃ as : List Atom, (∀ a ∈ as, stopL a = false) ∧ p = as.map Stmt.atom ++ p'
-
-/-- **Offset `o` is at `p`**, past atoms that are no heap events. -/
-def Lands (pa : ℕ → Option (List Stmt)) (o : ℕ) (p : List Stmt) : Prop := ∃ p', Skips p p' ∧ pa o = some p'
-
-/-- **`s` is a statement of the body**, at a cursor into it, `rest` what runs after it. -/
-def HeadIn (body : List Stmt) (s : Stmt) (rest : List Stmt) : Prop :=
-  ∃ z ss, ZOk body z ∧ z.cur = s :: ss ∧ rest = (z.next ss).pos
-
-/-- **A `JUMP oc od of` at offset `i` by its head statement `s`**, `rest` after it: the cells it reads,
-its successors at the sides they enter. -/
-def HeadAt (X : AlignCtx) (pa : ℕ → Option (List Stmt)) (i oc od of : ℕ) : Stmt → List Stmt → Prop
-  | .ite c zb nb, rest => X.locAt c.idx = oc ∧ X.selfAt of = true ∧ ∃ t o, X.pcAt od = some t ∧
-      X.fwdOff i t = some o ∧ Lands pa (i + 1) (zb ++ rest) ∧ Lands pa o (nb ++ rest)
-  | .match_ x arms, rest => X.nzAt oc = true ∧ X.selfAt of = true ∧ ∃ a, getF X.arms od = some a ∧ a.1 = x.idx ∧
-      ∀ j (hj : j < arms.length), ∃ t, getF X.jt (a.2 + j) = some t ∧ X.entry + i < t ∧
-        Lands pa (t - X.entry) (arms[j] ++ rest)
-  | .call f args rets, rest => X.nzAt oc = true ∧ ∃ s t o, X.siteAt of args rets = some s ∧ X.pcAt od = some t ∧
-      X.entOk t f = true ∧ X.fwdOff i s.r = some o ∧ Lands pa o rest
-  | .callIf c f args, rest => X.locAt c.idx = oc ∧ ∃ t, X.pcAt od = some t ∧ X.entOk t f = true ∧ ∃ p, Skips rest p ∧
-      pa (i + 1) = some p ∧ ((X.nextAt of = true ∧ retNil p = true) ∨
-        (X.nextAt of = false ∧ ∃ s, X.siteAt of args [] = some s ∧ s.r = X.entry + i + 1))
-  | .dispatch _ _ args rets, rest => X.nzAt oc = true ∧ od ≠ 0 ∧ ∃ s o, X.siteAt of args rets = some s ∧
-      s.tgt = od ∧ X.fwdOff i s.r = some o ∧ Lands pa o rest
-  | .ret _, _ => X.nzAt oc = true ∧
-      if X.main then X.selfAt of = true ∧ X.pcAt od = some X.halt else od = 0 ∧ of = 1
-  | .atom _, _ => False
-
 /-- **A `JUMP oc od of` at offset `i`**, at `p` past its hints: never taken, the next offset at `p`; a
 forward jump in the frame, its target at `p`; or, past reads, by the head statement. -/
 def JumpAt (X : AlignCtx) (H : HCert) (body : List Stmt) (pa : ℕ → Option (List Stmt)) (i oc od of : ℕ)
@@ -67,7 +40,7 @@ def JumpAt (X : AlignCtx) (H : HCert) (body : List Stmt) (pa : ℕ → Option (L
   (X.zeroAt oc = false ∧ fwdJ X i oc od of = true ∧ X.nzAt oc = true ∧ X.selfAt of = true ∧
     ∃ t o, X.pcAt od = some t ∧ X.fwdOff i t = some o ∧ pa o = some p) ∨
   (X.zeroAt oc = false ∧ fwdJ X i oc od of = false ∧ ∃ (bs : List Atom) (s : Stmt) (rest : List Stmt), (∀ a ∈ bs, stopS H.readT a = false) ∧
-    p = bs.map Stmt.atom ++ s :: rest ∧ HeadIn body s rest ∧ HeadAt X pa i oc od of s rest)
+    p = bs.map Stmt.atom ++ s :: rest ∧ HeadIn body s rest ∧ HeadAt stopL X pa i oc od of s rest)
 
 /-- **An instruction other than a jump** at offset `i`, at `p` past its hints: a `DEREF` of mode `cell`
 consuming the `load` at its cells past reads, the oracle naming it a read or a store; or nothing, the
@@ -104,11 +77,6 @@ end
 public section
 
 /-! ## What it gives -/
-
-/-- A head statement is one of the body's. -/
-theorem HeadIn.mem {body : List Stmt} {s : Stmt} {rest : List Stmt} (h : HeadIn body s rest) : s ∈ stmtsOf body := by
-  obtain ⟨z, ss, hz, hcur, -⟩ := h
-  exact zok_stmts hz (by rw [Zip.pos_head hcur]; exact List.mem_cons_self)
 
 namespace PairSpec
 
@@ -153,7 +121,7 @@ theorem head {i oc od of : ℕ} {pos : List Stmt} (hat : pa i = some pos) (hins 
     ∃ (as bs : List Atom) (s : Stmt) (rest : List Stmt), pos = (as ++ bs).map Stmt.atom ++ s :: rest ∧
       (∀ a ∈ as, flowAtom a = false → stopS H.readT a = false) ∧ (∀ a ∈ bs, stopS H.readT a = false) ∧
       List.Forall₂ (Pairs X) (as.filter flowAtom) (((d.2.2.lookup (X.entry + i)).getD []).filter isaFlowHint) ∧
-      HeadIn body s rest ∧ HeadAt X pa i oc od of s rest := by
+      HeadIn body s rest ∧ HeadAt stopL X pa i oc od of s rest := by
   obtain ⟨as, p, hpos, hq, hpairs, hj⟩ := hs.jump hat hins
   rcases hj with ⟨hz', -⟩ | ⟨-, hf', -⟩ | ⟨-, -, bs, s, rest, hbs, hp, hin, hh⟩
   · rw [hz] at hz'; cases hz'
@@ -165,7 +133,7 @@ end PairSpec
 /-! ## The pass meets it -/
 
 /-- The normalization skips atoms that are no heap events. -/
-theorem skips_nL {P : PairCtx} {z c : Zip} (h : P.nL z = some c) : Skips z.pos c.pos := by
+theorem skips_nL {P : PairCtx} {z c : Zip} (h : P.nL z = some c) : Skips stopL z.pos c.pos := by
   obtain ⟨as, has, hp, -⟩ := normG_pos _ _ h
   exact ⟨as, has, hp⟩
 
@@ -230,6 +198,54 @@ theorem pairOk_spec {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body : Li
     rcases hcase with ⟨hnj, hc⟩ | ⟨oc, od, of, zs, rfl, hO, hS, -, hzsok, ⟨bs, hzpos, hbs⟩, tabs, r, hr, h1, h2, h3⟩
     · exact Or.inl ⟨hnj, hc⟩
     · exact Or.inr ⟨oc, od, of, rfl, hO, hS, jumpAt_of hzsok hzpos hbs hr h1 h2 h3⟩
+
+end
+
+public section
+
+/-! ## The bridge's interface -/
+
+theorem stopL_flow {a : Atom} (h : stopL a = false) : flowAtom a = false := by
+  simp only [stopL, Bool.or_eq_false_iff] at h
+  exact h.1
+
+theorem stopS_flow {R : Exec.Trie (List (ℕ × ℕ × Wit))} {a : Atom} (h : stopS R a = false) :
+    flowAtom a = false := by
+  simp only [stopS, Bool.or_eq_false_iff] at h
+  exact h.1
+
+/-- **The pairing's positions meet the bridge's interface**: the atoms its steps pass are no flow hints. -/
+theorem PairSpec.align {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body : List Stmt}
+    {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {pa : ℕ → Option (List Stmt)}
+    (hs : PairSpec X H O S body code d pa) : AlignSpec X body code d pa where
+  zero := hs.zero
+  step {i pos} hat := by
+    obtain ⟨ins, as, p, hins, hpos, -, hpairs, hcase⟩ := hs.step hat
+    rcases hcase with ⟨hnj, hc⟩ | ⟨oc, od, of, rfl, -, -, hj⟩
+    · refine ⟨ins, as, p, hins, hpos, hpairs, Or.inl ⟨hnj, ?_⟩⟩
+      rcases hc with ⟨o1, o2, o3, bs, dv, pv, off, cs, p', -, hp, hbs, hcs, -, hat', -⟩ | ⟨hat', -⟩
+      · refine ⟨p', ⟨bs ++ .load dv pv off :: cs, fun a ha ↦ ?_, by rw [hp]; simp⟩, hat'⟩
+        simp only [List.mem_append, List.mem_cons] at ha
+        rcases ha with ha | rfl | ha
+        · exact stopS_flow (hbs a ha)
+        · rfl
+        · exact stopL_flow (hcs a ha)
+      · exact Lands.of_eq _ hat'
+    · rcases hj with ⟨hz, hat'⟩ | ⟨hz, hf, hnz, hsf, t, o, ht, ho, hat'⟩ | ⟨hz, hf, bs, s, rest, hbs, hp, hin, hh⟩
+      · exact ⟨_, as, p, hins, hpos, hpairs, Or.inr ⟨oc, od, of, rfl, Or.inl ⟨hz, Lands.of_eq _ hat'⟩⟩⟩
+      · exact ⟨_, as, p, hins, hpos, hpairs,
+          Or.inr ⟨oc, od, of, rfl, Or.inr (Or.inl ⟨hz, hf, hnz, hsf, t, o, ht, ho, Lands.of_eq _ hat'⟩)⟩⟩
+      · refine ⟨_, as ++ bs, s :: rest, hins, by rw [hpos, hp, List.map_append, List.append_assoc], ?_,
+          Or.inr ⟨oc, od, of, rfl, Or.inr (Or.inr ⟨hz, hf, s, rest, rfl, hin, hh.mono fun _ ↦ stopL_flow⟩)⟩⟩
+        have hb : bs.filter flowAtom = [] := List.filter_eq_nil_iff.mpr fun a ha ↦ by simp [stopS_flow (hbs a ha)]
+        rw [List.filter_append, hb, List.append_nil]
+        exact hpairs
+
+/-- **A function whose pairing passes aligns with its body**, at the pairing's positions. -/
+theorem aligned_of_pairOk {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body : List Stmt}
+    {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
+    (h : pairOk X H O S body code d = true) : Aligned X body code d :=
+  ⟨(pairOk_iff.mp h).1, _, (pairOk_spec h).align⟩
 
 end
 

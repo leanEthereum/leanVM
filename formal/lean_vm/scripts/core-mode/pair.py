@@ -1,6 +1,6 @@
 """The order-aware pairing of the core route (`formal/notes/core-mode.md`): inference and checks.
 
-The pass mirrors `CoreMode.pairOk` (`LeanVM/Guest/CoreMode/PairDefs.lean`), `Bridge.alignOk`'s pass with the heap events
+The pass mirrors `CoreMode.pairOk` (`LeanVM/Guest/CoreMode/PairDefs.lean`), the alignment's pass with the heap events
 consumed in order: the normalization stops at every `load` atom besides the flow hints; a `DEREF` of mode `cell`
 consumes the head `load` at its cells (pointer cell, offset, word cell), skipping reads before it (a read's cell is
 written, so a read the compiler shares with an earlier `load`'s `DEREF` needs none of its own), and records its offset
@@ -524,17 +524,16 @@ end
 
 
 def render_align(name, fs):
-    """The alignment checks (`Bridge.alignOk`) of the functions `fs` from their pairings (`CoreMode.alignOk_of_pairOk`),
-    each body below the normalization's fuel by the kernel."""
-    mods = ['LeanVM.Guest.CoreMode.PairAlign'] + [
+    """The alignments (`Bridge.Aligned`) of the functions `fs`, at their pairings' positions (`CoreMode.aligned_of_pairOk`)."""
+    mods = ['LeanVM.Guest.CoreMode.PairSpec'] + [
         f'LeanVM.Guest.CoreMode.Gen.«{p}».«{k}».Ok' if w else f'LeanVM.Guest.CoreMode.Gen.«{p}».Pair' for k, p, w in fs]
-    thms = ''.join(f'theorem Fn.«{k}».alignOk :\n    Bridge.alignOk Fn.«{k}».alignCtx Fn.«{k}».core.body Fn.«{k}».code.code '
-                   f'Fn.«{k}».advice = true :=\n  CoreMode.alignOk_of_pairOk (by decide +kernel) Fn.«{k}».pair_ok\n'
+    thms = ''.join(f'theorem Fn.«{k}».aligned :\n    Bridge.Aligned Fn.«{k}».alignCtx Fn.«{k}».core.body Fn.«{k}».code.code '
+                   f'Fn.«{k}».advice :=\n  CoreMode.aligned_of_pairOk Fn.«{k}».pair_ok\n'
                    for k, _, _ in fs)
     return {os.path.join(GUEST, 'CoreMode', 'AlignOk', f'{name}.lean'): ''.join([
         HEADER(mod=f'LeanVM.Guest.CoreMode.AlignOk.«{name}»',
                what=(f"`{fs[0][0]}` and {len(fs) - 1} more align with their bodies" if len(fs) > 1 else
-                     f"`{fs[0][0]}` aligns with its body") + " (the hint bridge's check), from the pairing."),
+                     f"`{fs[0][0]}` aligns with its body") + " (what the hint bridge reads), from the pairing."),
         ''.join(f'public import {m}\n' for m in sorted(set(mods))),
         '\nset_option Elab.async false\nset_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\n'
         'public section\n\n', thms, '\nend\n\nend LeanVM.Guest\n'])}
@@ -552,7 +551,7 @@ def emit(out, check):
             packs[po[k][0]].append(f)
     for pack, fs in sorted(packs.items()):
         files.update(render_pack(pack, fs))
-    # the hint bridge's alignment checks from the pairings: by the bridge's pack, a function with a context of its own
+    # the hint bridge's alignments from the pairings: by the bridge's pack, a function with a context of its own
     # (`Bridge/AlignCtx/<k>/`) apart
     aligns = collections.defaultdict(list)
     for k in sorted(out):

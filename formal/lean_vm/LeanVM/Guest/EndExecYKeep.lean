@@ -48,8 +48,7 @@ theorem refTrack_main {A : String → FnAl} (hP : ProgAl guestProgram coreProgra
   have hname : I.t.name = "main" := by rw [hIt]; exact hr.name
   have hal0 : alOf A "main" 0 = some fn.body := by
     rw [hname] at hf
-    change alignAt (A "main").X (A "main").body (A "main").code (A "main").d 0 = some fn.body
-    rw [alignAt_zero (hP.ok _ _ hf), hP.body _ _ hf]
+    rw [(hP.spec hf).zero, hP.body _ _ hf]
   have h0 := refOk_init (M := memOf r.img) (ent := entOf A) (al := alOf A) htr hfp (by rw [hname]; exact hal0)
   rw [hname, hmain] at h0
   exact ⟨_, h0⟩
@@ -143,7 +142,7 @@ theorem keepY_cur {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
   obtain ⟨done, st, htr, hc⟩ := hYs.2 (by omega) hon.2.2.1
   obtain ⟨e0, st', rfl, hE, -, hat⟩ := htr.top
   obtain ⟨off, hpc, p, hal', -, -, -⟩ := hat
-  obtain ⟨ins, -, -, -, -, hins, -⟩ := alignAt_step (hP.ok _ _ hE.find) hal'
+  obtain ⟨ins, hins⟩ := hP.code_at hE.find hal'
   obtain ⟨as, hpair, pc', fp', ts', hr', -, hts', hdone⟩ :=
     stepD_of hP honest_closed htr (hJ r hr _ _ _ _ _ htr) hstep hne1
   rw [← hd.regs] at hr'

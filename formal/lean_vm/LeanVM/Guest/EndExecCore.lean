@@ -253,7 +253,7 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
     (hlocs : (certOf j).locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)) = true)
     (hF : FrameHolds L j fp σ es vs kfps hdr) (hwc : walk σ (coreOf j).body = .ret es vs)
     (hjt : Check.JTHolds glob L) (htab : End.JumpTables L)
-    (hsel : ∀ x arms rest pre es' vs', CoreMode.HeadIn (coreOf j).body (.match_ x arms) rest →
+    (hsel : ∀ x arms rest pre es' vs', HeadIn (coreOf j).body (.match_ x arms) rest →
       walk σ (coreOf j).body = .ret (pre ++ es') vs' → walk σ (.match_ x arms :: rest) = .ret es' vs' →
       CoreMode.Rd L fp ((ctxOf j).locAt x.idx) = some (σ x))
     (hdsel : ∀ x fs args rets, Stmt.dispatch x fs args rets ∈ stmtsOf (coreOf j).body →
@@ -390,7 +390,7 @@ namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx cellJ namedOf)
-open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf alignAt alignAt_step)
+open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf)
 open LeanVM.Prover.Exec
 
 public section
@@ -458,8 +458,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   have hentK : entryOf e.I.t.name = K.F.entry := by
     obtain ⟨off, hpcoff, p, hal, -⟩ := hat
     obtain ⟨cf, hcf, hcent, hcentry, hlen⟩ := hL _ _ hE.find
-    obtain ⟨ins, -, -, -, -, hins, -⟩ :=
-      alignAt_step (hP.ok _ _ hE.find) (show alignAt _ _ _ _ off = some p from hal)
+    obtain ⟨ins, hins⟩ := hP.code_at hE.find hal
     have hoff : off < cf.instructionCount := lt_of_lt_of_le (List.getElem?_eq_some_iff.mp hins).1 hlen
     rw [hcent] at hpcoff
     have heq : cf.entryPc = f.entryPc := by
