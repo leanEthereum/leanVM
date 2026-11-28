@@ -29,7 +29,7 @@ Everything else exists once, leaves first:
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
 | `claims` | `AggregateClaims`, `OutputClaims` and their byte form |
 | `aggregation` | recursive aggregation, generic over the prover |
-| `fv_entry` | the stable prover's aggregation as one function from bytes to bytes, the x86 proofs' subject: `formal/x86/build.sh` builds it, `formal/x86/reach.py` lists what it reaches |
+| `fv_entry` | the stable prover's aggregation as one function from bytes to bytes, the x86 proofs' subject: `formal/x86/build.sh` builds it from rustc's assembly, `formal/x86/reach.py` lists what it reaches, and in `formal/x86` `lake exe ingest` writes it as a Kraken program, which `lake exe print-code` and `link_check.py` check against the binary |
 | `lean_vm` | the public API, the only crate a user imports |
 
 - `guests/lean_ethereum.py`: the guest, in zkDSL.
