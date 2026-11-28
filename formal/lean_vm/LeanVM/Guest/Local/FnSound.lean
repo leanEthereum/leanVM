@@ -106,12 +106,11 @@ theorem atL_seg {body : List Stmt} {st : ℕ → ℕ} {m i q : ℕ} {s : Stmt} {
 def CutKn {κ : ℕ} (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i : ℕ) : Prop :=
   MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧ SemHolds G L fp (C.cutAt i).sems
 
-/-- **What the local soundness proof still assumes** of a function beside `LocalPass` (each a
-check to come, then a lemma): contexts naming one block, the run ahead at the body's start and at
-each cut, the cuts' starts in order, and each statement's `Obl` once its cut's facts hold. -/
+/-- **What the local soundness proof still assumes** of a function beside `LocalPass` (each to
+come from its check): the run ahead at the body's start and at each cut, the cuts' starts in
+order, and each statement's `Obl` once its cut's facts hold. -/
 structure LocalFacts (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob)
     (L : MemoryImage κ) (fp : K) (entry : ℕ) (C : Cert) (main : Bool) : Prop where
-  inj : CtxInj D
   cuts : P.m = C.cuts.length
   mono : ∀ i < P.m, (C.cutAt i).start ≤ (C.cutAt (i + 1)).start
   start : Ahead D P 0 0 0 (segOf P.body (fun i ↦ (C.cutAt i).start) P.m 0) 0
@@ -170,7 +169,7 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D f cf C) (hP : P
     | nil => rw [h] at hends; exact absurd hends (by decide)
     | cons s ss => simp only [sizeL]; have := size_pos s; omega
   have root0 : ∀ {b}, b < D.lay.nb → (D.lay.blk b).ctx = bodyCtx P.body → b = 0 :=
-    fun hb hc ↦ blk_root LF.inj hn hroot hb hc
+    fun hb hc ↦ blk_root hpass.inj hn hroot hb hc
   refine localOk_run_of (G := G) (R := fun i ↦ RunR D f.code P L fp f.entryPc k i)
     (Fin := fun i ↦ FinR D f.code P L fp f.entryPc i) hfind hκ hfp hcert hsem hknown hmain
     (fun j hj ↦ ?_) LF.mono (fun i hi hkn ↦ ?_) (fun i hi hkn hR ↦ ?_) (fun hR ↦ ?_) ?_
@@ -185,7 +184,7 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D f cf C) (hP : P
             (i := i) (q := q) (s := s) (c' := c')
           ⟨seg h, fun s' rest' hr ↦ seg (hn s' rest' hr), hpass.chks q s c' (seg h)⟩)
     exact allOkL_of_each
-      (eachL_imp (fun _ _ _ _ _ h ↦ stmtOk_of B LF.inj hpass.cells hjt h3 hC h.1 h.2.1 h.2.2.1 h.2.2.2) hE)
+      (eachL_imp (fun _ _ _ _ _ h ↦ stmtOk_of B hpass.inj hpass.cells hjt h3 hC h.1 h.2.1 h.2.2.1 h.2.2.2) hE)
   · obtain ⟨b, o, k', hb, hcb, hS, hkb, hk, ho, -⟩ := hR
     obtain rfl := root0 hb hcb
     have : o = P.cutPos (i + 1) := by rw [ho]; simp [Spots.land]

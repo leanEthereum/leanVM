@@ -229,7 +229,7 @@ theorem call_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     StmtOk (RL Prog L cert A) L.read (valG L fp C) kret (RunR D code P L fp entry Kb i)
       (FinR D code P L fp entry i) c e q rest (.call f args rets) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
-  obtain ⟨st, hg, hsc, hsb, hok⟩ := hchk
+  obtain ⟨st, lo', hg, hsc, hsb, hok⟩ := hchk
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
@@ -237,6 +237,9 @@ theorem call_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   set x := sAnchor y with hxdef
   obtain ⟨j, lo, hentry, hname, hna, hnr, hpre, hxlo, hstr, hlo, hA⟩ := hob
   simp only [LCert.ctlOk, seqN_eq] at hok
+  obtain ⟨hok, -⟩ := okThen_some hok
+  rw [Bool.and_eq_true] at hok
+  obtain ⟨-, hok⟩ := hok
   split at hok
   case h_2 => exact absurd hok Bool.false_ne_true
   rename_i oc od q' hjx
@@ -255,7 +258,7 @@ theorem call_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   refine ⟨?_, ahead_go B hb hcb hS3 (by omega) hs3 (hsb ▸ hA)⟩
   have hσ := val_eq_valG (L := L) (fp := fp) hcells
   have hrets : (rets.map D.cellAt).map (wd L fp) = frameWords L (pv.limb 0) (2 + args.length) rets.length := by
-    have hs := loads_spec (y := y) (q := q') (nargs := args.length) (cs := st.cs) (ce := st.ce) rets 0 hld
+    have hs := loads_spec (y := y) (q := q') (nargs := args.length) (cs := st.cs) (ce := st.dl) rets 0 hld
     have hBH := (hS3.2 st.b (anc_self B.lay hb)).2
     have := words_eq (L := L) (fp := fp) (cs := rets.map D.cellAt) (fp' := pv.limb 0) (o := 2 + args.length)
       fun i hi ↦ by
@@ -314,7 +317,7 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     StmtOk (RL Prog L cert A) L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb i)
       (FinR D code P L fp entry i) c e q rest (.callIf v f args) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
-  obtain ⟨st, hg, hsc, hsb, hok⟩ := hchk
+  obtain ⟨st, lo', hg, hsc, hsb, hok⟩ := hchk
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
@@ -322,6 +325,9 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   set x := sAnchor y with hxdef
   obtain ⟨j, hentry, hname, hna, hnr, hA, hkind⟩ := hob
   simp only [LCert.ctlOk, seqN_eq] at hok
+  obtain ⟨hok, -⟩ := okThen_some hok
+  rw [Bool.and_eq_true] at hok
+  obtain ⟨-, hok⟩ := hok
   split at hok
   case h_2 => exact absurd hok Bool.false_ne_true
   rename_i oc od q' hjx

@@ -28,20 +28,22 @@ open LeanVM.Guest.Core
 @[expose] public section
 
 /-- The record of position `q`: slot `q % stmtC` of chunk `q / stmtC`. -/
-noncomputable def LCert.recAt (D : LCert) (q : ℕ) : ℕ := fld (D.stmtS.getD (q / stmtC) 0) (ctlW * (q % stmtC)) ctlW
+noncomputable def LCert.recAt (D : LCert) (q : ℕ) : ℕ := fld (D.stmtS.getD (q / stmtC) 0) (stmtW * (q % stmtC)) stmtW
 
 /-- The records a state has left are those from position `q` on, or none. -/
 def LCert.Canon (D : LCert) (st : LCert.St) (q : ℕ) : Prop :=
   (q % stmtC = 0 ∧ st.ak = 0 ∧ st.ar = D.stmtS.drop (q / stmtC)) ∨
-    (q % stmtC ≠ 0 ∧ st.ak = stmtC - q % stmtC ∧ st.ax = D.stmtS.getD (q / stmtC) 0 >>> (ctlW * (q % stmtC)) ∧
+    (q % stmtC ≠ 0 ∧ st.ak = stmtC - q % stmtC ∧ st.ax = D.stmtS.getD (q / stmtC) 0 >>> (stmtW * (q % stmtC)) ∧
       st.ar = D.stmtS.drop (q / stmtC + 1)) ∨
     (st.ak = 0 ∧ st.ar = [])
 
-/-- **Position `q`'s check**, against its record, from a good state of its context. -/
+/-- **Position `q`'s check**, against its record, from a good state of its context (its block
+entered and a cut at `q` passed): an atom's witnesses before the block's limit and the block's
+exit after it, a control statement's check resuming at some offset. -/
 def LCert.Chk (D : LCert) (F : Exec.Facts) (q : ℕ) (c : Ctx) : Stmt → Prop
   | .atom a => ∃ st, D.Good st ∧ st.c = c ∧ st.b = (AtomRec.ofNat (D.recAt q)).blk ∧
-      D.atomOk F (AtomRec.ofNat (D.recAt q)) st.cs st.ce a = true
-  | s => ∃ st, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ D.ctlOk st q (D.recAt q) s = true
+      D.atomOk F (AtomRec.ofNat (D.recAt q)) st.cs st.lim a = true ∧ D.lastOk st q st.lo = true
+  | s => ∃ st lo, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ D.ctlOk st q (D.recAt q) s = some lo
 
 /-- Every position's check, in the block `ss` at `p` of context `c`. -/
 def LCert.Chks (D : LCert) (F : Exec.Facts) (c : Ctx) (p : ℕ) (ss : List Stmt) : Prop :=
@@ -75,7 +77,7 @@ theorem mod_stmtC_lt (q : ℕ) : q % stmtC < stmtC := Nat.mod_lt _ (by unfold st
 
 theorem pop_canon {st st' : LCert.St} {y q : ℕ} (hc : D.Canon st q) (h : LCert.pop st = some (y, st')) :
     y = D.recAt q ∧ D.Canon st' (q + 1) ∧ st'.b = st.b ∧ st'.cs = st.cs ∧ st'.ce = st.ce ∧ st'.c = st.c := by
-  obtain ⟨b, cs, ce, c, ax, ak, ar⟩ := st
+  obtain ⟨b, cs, ce, c, dl, lo, ci, cr, ax, ak, ar⟩ := st
   rcases hc with ⟨hq, hk, hr⟩ | ⟨hq, hk, hx, hr⟩ | ⟨hk, hr⟩
   · simp only at hk hr
     subst hk hr
@@ -97,8 +99,8 @@ theorem pop_canon {st st' : LCert.St} {y q : ℕ} (hc : D.Canon st q) (h : LCert
     rw [hk] at h
     simp only [LCert.pop, seqN_eq] at h
     obtain ⟨rfl, rfl⟩ := h
-    have hsh : D.stmtS.getD (q / stmtC) 0 >>> (ctlW * (q % stmtC)) >>> ctlW =
-        D.stmtS.getD (q / stmtC) 0 >>> (ctlW * (q % stmtC + 1)) := by
+    have hsh : D.stmtS.getD (q / stmtC) 0 >>> (stmtW * (q % stmtC)) >>> stmtW =
+        D.stmtS.getD (q / stmtC) 0 >>> (stmtW * (q % stmtC + 1)) := by
       rw [← Nat.shiftRight_add, Nat.mul_succ]
     refine ⟨rfl, ?_, rfl, rfl, rfl, rfl⟩
     by_cases hl : q % stmtC + 1 = stmtC
@@ -112,12 +114,25 @@ theorem pop_canon {st st' : LCert.St} {y q : ℕ} (hc : D.Canon st q) (h : LCert
     subst hk hr
     simp [LCert.pop] at h
 
-theorem enter_recs {st st' : LCert.St} {b : ℕ} {c : Ctx} (h : D.enter st b c = some st') :
+theorem enter_recs {st st' : LCert.St} {b : ℕ} {c : Ctx} {y q : ℕ} (h : D.enter st b c y q = some st') :
     st'.ax = st.ax ∧ st'.ak = st.ak ∧ st'.ar = st.ar := by
-  obtain ⟨b0, cs0, ce0, ⟨e0, t0, a0⟩, ax, ak, ar⟩ := st
+  obtain ⟨b0, cs0, ce0, ⟨e0, t0, a0⟩, dl0, lo0, ci, cr, ax, ak, ar⟩ := st
   obtain ⟨e, t, a⟩ := c
   simp only [LCert.enter, Bool.cond_eq_ite, seqN_eq] at h
-  split_ifs at h <;> cases h <;> exact ⟨rfl, rfl, rfl⟩
+  split_ifs at h
+  · cases h; exact ⟨rfl, rfl, rfl⟩
+  · obtain ⟨lo, -, h⟩ := bindO_eq_some h
+    split_ifs at h
+    cases h; exact ⟨rfl, rfl, rfl⟩
+
+theorem cross_recs {st st' : LCert.St} {q : ℕ} (h : D.cross st q = some st') :
+    st'.ax = st.ax ∧ st'.ak = st.ak ∧ st'.ar = st.ar := by
+  obtain ⟨b, cs, ce, c, dl, lo, ci, cr, ax, ak, ar⟩ := st
+  cases cr with
+  | nil => cases h; exact ⟨rfl, rfl, rfl⟩
+  | cons r rs =>
+    simp only [LCert.cross, Bool.cond_eq_ite, Nat.beq_eq, seqN_eq] at h
+    split_ifs at h <;> cases h <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem canon_of_recs {st st' : LCert.St} {q : ℕ} (h : D.Canon st q) (hx : st'.ax = st.ax)
     (hk : st'.ak = st.ak) (hr : st'.ar = st.ar) : D.Canon st' q := by
@@ -131,24 +146,40 @@ theorem step_chk {F : Exec.Facts} {st st' : LCert.St} {q : ℕ} {s : Stmt} {c : 
   obtain ⟨⟨x, st1⟩, hp, h⟩ := bindO_eq_some h
   obtain ⟨rfl, hc1, -⟩ := pop_canon hc hp
   have hg1 := pop_good hst hp
-  have key : ∀ (b : ℕ) (k : LCert.St → Bool),
-      bindO (D.enter st1 b c) (fun st ↦ bif k st then some st else none) = some st' →
-      D.Good st' ∧ st'.c = c ∧ st'.b = b ∧ k st' = true ∧ D.Canon st' (q + 1) := by
-    intro b k h
-    obtain ⟨st2, he, hk⟩ := bindO_eq_some h
-    cases hb : k st2
-    · rw [hb] at hk; cases hk
-    · rw [hb] at hk; cases hk
-      obtain ⟨hg, hbb, hcc⟩ := enter_good hg1 he
-      obtain ⟨h1, h2, h3⟩ := enter_recs he
-      exact ⟨hg, hcc, hbb, hb, canon_of_recs hc1 h1 h2 h3⟩
+  have key : ∀ {b : ℕ} {st2 st3 : LCert.St}, D.enter st1 b c (D.recAt q) q = some st2 → D.cross st2 q = some st3 →
+      D.Good st3 ∧ st3.c = c ∧ st3.b = b ∧ D.Canon st3 (q + 1) := by
+    intro b st2 st3 he hx
+    obtain ⟨hg, hcc⟩ := enter_cross_good hg1 he hx
+    obtain ⟨h1, h2, h3⟩ := enter_recs he
+    obtain ⟨h4, h5, h6⟩ := cross_recs hx
+    exact ⟨hg, hcc, (cross_good hx).1.trans (enter_good hg1 he).2.1,
+      canon_of_recs hc1 (h4.trans h1) (h5.trans h2) (h6.trans h3)⟩
   cases s with
   | atom a =>
-    obtain ⟨hg, hcc, hbb, hk, hcn⟩ := key _ _ h
-    exact ⟨⟨st', hg, hcc, hbb, hk⟩, hcn⟩
+    dsimp only at h
+    cases hr : Nat.beq (rCtl (D.recAt q)) 0
+    · rw [hr] at h; cases h
+    rw [hr] at h
+    obtain ⟨st2, he, h⟩ := bindO_eq_some h
+    obtain ⟨st3, hx, h⟩ := bindO_eq_some h
+    obtain ⟨hg, hcc, hbb, hcn⟩ := key he hx
+    cases hb : (D.atomOk F (AtomRec.ofNat (D.recAt q)) st3.cs st3.lim a && D.lastOk st3 q st3.lo)
+    · rw [hb] at h; cases h
+    · rw [hb] at h; cases h
+      rw [Bool.and_eq_true] at hb
+      exact ⟨⟨st', hg, hcc, hbb, hb.1, hb.2⟩, hcn⟩
   | _ =>
-    obtain ⟨hg, hcc, hbb, hk, hcn⟩ := key _ _ h
-    exact ⟨⟨st', hg, hcc, hbb, hk⟩, hcn⟩
+    dsimp only at h
+    simp only [Bool.cond_eq_ite] at h
+    split_ifs at h
+    obtain ⟨st2, he, h⟩ := bindO_eq_some h
+    obtain ⟨st3, hx, h⟩ := bindO_eq_some h
+    obtain ⟨lo, hlo, h⟩ := bindO_eq_some h
+    cases h
+    obtain ⟨hg, hcc, hbb, hcn⟩ := key he hx
+    refine ⟨⟨st3, lo, hg, hcc, hbb, hlo⟩, ?_⟩
+    obtain ⟨b, cs, ce, c, dl, lo', ci, cr, ax, ak, ar⟩ := st3
+    exact hcn
 
 /-- **A fold that returns from a canonical state checks every position against its record.** -/
 theorem chks_of_fold {F : Exec.Facts} {ss : List Stmt} {c : Ctx} {p : ℕ} {st : LCert.St} {es : List ℕ}

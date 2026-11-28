@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.Local.Seen
 public import LeanVM.Guest.Local.Run
-public import LeanVM.Guest.Local.RecAt
+public import LeanVM.Guest.Local.Pass
 
 /-!
 # The run predicates
@@ -179,6 +179,11 @@ theorem anchorJump_lt {x b : ℕ} {j : ℕ × ℕ × ℕ} (h : D.anchorJump x b 
   by_contra hx
   simp [LCert.anchorJump, Nat.blt_eq, hx] at h
 
+theorem okThen_some {p : Bool} {r lo : ℕ} (h : LCert.okThen p r = some lo) : p = true ∧ r = lo := by
+  cases p
+  · cases h
+  · exact ⟨rfl, Option.some.inj h⟩
+
 /-- **A taken `goesTo` jump** at an offset the run reached. -/
 theorem goesTo_go (B : Base D code L fp entry F) {y w b t k0 k : ℕ} (h : D.goesTo y w b t k0 = true)
     (hP : PathHolds D.lay (OffHolds L fp entry code) w)
@@ -239,41 +244,6 @@ theorem at_in {body : List Stmt} {q : ℕ} {s : Stmt} {c : Ctx} (h : AtL (bodyCt
   · simp only [bodyCtx]; omega
   · omega
 
-/-- Distinct blocks holding statements have distinct contexts. -/
-@[expose] def CtxInj (D : LCert) : Prop :=
-  ∀ b b', b < D.lay.nb → b' < D.lay.nb → (D.lay.blk b).ctx = (D.lay.blk b').ctx → (D.lay.blk b).sa < (D.lay.blk b).se →
-    b = b'
-
-/-- **Contexts name one block** when, in block order, a block's first position is before the next
-block's, or the block holds no statement and its first position is at most the next's (what
-`ctxOk` checks). -/
-theorem ctxInj_of (h : ∀ c, c + 1 < D.lay.nb → (D.lay.blk c).sa < (D.lay.blk (c + 1)).sa ∨
-    ((D.lay.blk c).sa = (D.lay.blk c).se ∧ (D.lay.blk c).sa ≤ (D.lay.blk (c + 1)).sa)) : CtxInj D := by
-  have mono : ∀ a d, a + d < D.lay.nb → (D.lay.blk a).sa ≤ (D.lay.blk (a + d)).sa := by
-    intro a d
-    induction d with
-    | zero => intro _; exact le_rfl
-    | succ d ih =>
-      intro hd
-      have := h (a + d) (by omega)
-      have := ih (by omega)
-      rw [← Nat.add_assoc]; omega
-  have lt : ∀ b b', b < b' → b' < D.lay.nb → (D.lay.blk b).sa < (D.lay.blk b).se →
-      (D.lay.blk b).sa < (D.lay.blk b').sa := by
-    intro b b' hbb hb' hs
-    have h1 := h b (by omega)
-    have h2 := mono (b + 1) (b' - (b + 1)) (by omega)
-    rw [show b + 1 + (b' - (b + 1)) = b' by omega] at h2
-    omega
-  intro b b' hb hb' hc hs
-  have ha := congrArg Ctx.a hc
-  have he := congrArg Ctx.e hc
-  simp only [Block.ctx] at ha he
-  rcases Nat.lt_trichotomy b b' with hlt | rfl | hlt
-  · exact absurd ha (Nat.ne_of_lt (lt b b' hlt hb' hs))
-  · rfl
-  · exact absurd ha.symm (Nat.ne_of_lt (lt b' b hlt hb (by omega)))
-
 /-- The block of a checked statement is the run's block of its context. -/
 theorem blk_eq (hinj : CtxInj D) {st : LCert.St} (hg : D.Good st) {q : ℕ} {s : Stmt} {c : Ctx}
     (hat : AtL (bodyCtx P.body) 0 P.body q s c) (hc : st.c = c) {b : ℕ} (hb : b < D.lay.nb)
@@ -327,12 +297,14 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     StmtOk CR L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb i)
       (FinR D code P L fp entry i) c e q rest (.ret vs) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
-  obtain ⟨st, hg, hsc, hsb, hok⟩ := hchk
+  obtain ⟨st, lo, hg, hsc, hsb, hok⟩ := hchk
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
-  simp only [LCert.ctlOk, seqN_eq, Bool.and_eq_true, Nat.beq_eq] at hok
-  obtain ⟨⟨⟨hce, hlen⟩, hrun⟩, hj⟩ := hok
+  simp only [LCert.ctlOk, seqN_eq] at hok
+  obtain ⟨hok, -⟩ := okThen_some hok
+  simp only [Bool.and_eq_true, Nat.beq_eq] at hok
+  obtain ⟨⟨⟨⟨-, hce⟩, hlen⟩, hrun⟩, hj⟩ := hok
   split at hj
   case h_2 => exact absurd hj Bool.false_ne_true
   rename_i oc od of hjx
@@ -418,10 +390,12 @@ theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hob : IteObl D P i c q z n rest) :
     StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c e q rest
       (.ite v z n) := by
-  obtain ⟨st, hg, hsc, hsb, hok⟩ := hchk
+  obtain ⟨st, lo, hg, hsc, hsb, hok⟩ := hchk
   obtain ⟨hbz, hcz, hcn, haz, han, hres, harms⟩ := hob
-  simp only [LCert.ctlOk, seqN_eq, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq, Nat.blt_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hbn, hpz⟩, hpn⟩, -⟩, -⟩, -⟩, -⟩, hzcs⟩, hncs⟩, -⟩, hj⟩, -⟩ := hok
+  simp only [LCert.ctlOk, seqN_eq] at hok
+  obtain ⟨hok, -⟩ := okThen_some hok
+  simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq, Nat.blt_eq] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, hbn⟩, hpz⟩, hpn⟩, -⟩, -⟩, -⟩, -⟩, hzcs⟩, hncs⟩, -⟩, hj⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hok
   rw [← hsb] at hres harms
   split at hj
   case h_2 => exact absurd hj Bool.false_ne_true

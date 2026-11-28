@@ -91,7 +91,7 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hob : MatchObl D code P G L fp entry i c q v arms rest) :
     StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c e q rest
       (.match_ v arms) := by
-  obtain ⟨st, hg, hsc, hsb, -⟩ := hchk
+  obtain ⟨st, -, hg, hsc, hsb, -⟩ := hchk
   obtain ⟨oc, t, of, base, ρ, hjx, harms, hfacts, hA, hjoin⟩ := hob
   have hxn := anchorJump_lt hjx
   obtain ⟨hw, rr, hrr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
@@ -153,7 +153,7 @@ theorem dispatch_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     StmtOk (RL Prog L cert A) L.read (valG L fp C) kret (RunR D code P L fp entry Kb i)
       (FinR D code P L fp entry i) c e q rest (.dispatch v fs args rets) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
-  obtain ⟨st, hg, hsc, hsb, -⟩ := hchk
+  obtain ⟨st, -, hg, hsc, hsb, -⟩ := hchk
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
