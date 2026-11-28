@@ -39,8 +39,8 @@ theorem res_out {top a : Word} (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
 
 /-- **A buffer `try_allocate_in` returned**, `n` elements of `s` bytes, is `MBuf` after any memory whose `NEXT` is at
     most the call's. -/
-theorem mbuf_ta {Mp M X : MachineState} {n p c : Word} {s : Nat} (hnp : (env.next Mp).toNat ≤ (env.next M).toNat)
-    (h : n.toNat * s < 2 ^ 63 ∧ ((n.toNat * s = 0 ∧ c = 0#64 ∧ p = 8#64) ∨
+theorem mbuf_ta {Mp M X : MachineState} {n p c a : Word} {s : Nat} (hnp : (env.next Mp).toNat ≤ (env.next M).toNat)
+    (h : n.toNat * s < 2 ^ 63 ∧ ((n.toNat * s = 0 ∧ c = 0#64 ∧ p = a) ∨
       (n.toNat * s ≠ 0 ∧ c = n ∧ env.Fresh M X p (n.toNat * s) ∧ p.toNat % 8 = 0))) :
     MBuf env Mp X p (s * n.toNat) := by
   rw [Nat.mul_comm]
