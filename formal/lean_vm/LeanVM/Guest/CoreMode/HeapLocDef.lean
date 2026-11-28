@@ -77,8 +77,9 @@ theorem exA_cellsEx {l : List CCell} {nx : Ex} (h : ExA nx) : ExA (cellsEx l nx)
 
 theorem exA_witAt {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g fs x cw nx = some e) (hn : ExA nx) :
     ExA e := by
-  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, rfl⟩
-  exacts [hn, exA_cellsEx hn, hn, hn, hn]
+  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, -, rfl⟩ |
+    ⟨-, -, -, rfl⟩
+  exacts [hn, exA_cellsEx hn, hn, hn, hn, hn]
 
 theorem exA_ptsNext {c S n : ℕ} {nx e : Ex} (h : ptsNext c S n nx = some e) (hn : ExA nx) : ExA e := by
   unfold ptsNext at h

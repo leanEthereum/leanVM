@@ -88,9 +88,13 @@ theorem def_pf (h : defItem T x 12 p r1 c = true) :
     dPf T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
-theorem def_prep (h : defItem T x 31 p r1 c = true) :
+theorem def_prep (h : defItem T x 31 p r1 c = true) (hv : fld x 301 16 ≠ 3) :
     dPrep T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
-  simp only [defItem, natSeq_eq] at h; exact h
+  simp only [defItem, natSeq_eq, beq_ne hv, Bool.cond_false] at h; exact h
+
+theorem def_app (h : defItem T x 31 p r1 c = true) (hv : fld x 301 16 = 3) :
+    dApp T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
+  simp only [defItem, natSeq_eq, hv, show Nat.beq 3 3 = true from rfl, Bool.cond_true] at h; exact h
 
 theorem def_empty (h : defItem T x 27 p r1 c = true) (hlv : fld x 297 16 = 1) :
     dEmpty T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
@@ -148,7 +152,7 @@ def DefAt (W : Wk g ss) (i r q : ℕ) (s : Stmt) (c : Ctx) : Prop :=
 /-- **Fact row `r` at the site `q`**: its item (kind 11) and justification. -/
 def FactAt (W : Wk g ss) (r q : ℕ) (so : Option Stmt) (c : Ctx) (pp fs : List Fr) (x : ℕ) : Prop :=
   Site ss W.F q so c pp fs ∧ x ∈ W.I0 ∧ x % 32 = 11 ∧ fld x 5 1048576 = q ∧ fld x 89 1048576 = r ∧
-    factJ g (factPath g x fs) x = true
+    factJ g (pathY g fs x) x = true
 
 /-- **`E` row `r`, a zero arm's equation at the site `q`** (kind 9, `lv = 1`, `eqOne`): its item, citing an `E` row
 before it, the path having `zero J`. -/

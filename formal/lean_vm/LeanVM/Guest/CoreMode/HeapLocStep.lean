@@ -500,14 +500,17 @@ theorem loopRetItem_view {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : �
 
 /-- **A witness's outcomes** (`witAt`): a read's witness, a cell among a residual's cells (kind 18, their witnesses
 next), a cell past the word at a pointer run's cell (kind 30, that cell's membership next) or at a pointer fact's
-cell (kind 30, `hv = 1`), or a cell of a run extended by the points before it (kind 31, their witnesses next). -/
+cell (kind 30, `hv = 1`), a cell of a run extended by the point after it (kind 31, `hv = 3`, its witness next) or by
+the points before it (kind 31, their witnesses next). -/
 theorem witAt_cases {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g fs x cw nx = some e) :
     (witOne g fs x cw = true ∧ e = nx) ∨
       (x % 32 = 18 ∧ fld x 25 18446744073709551616 = cw ∧ ∃ l, permJ g (pathG g fs) x = some l ∧ e = cellsEx l nx) ∨
       (x % 32 = 30 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 ≠ 1 ∧
         e = .mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx) ∨
       (x % 32 = 30 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 = 1 ∧ e = nx) ∨
-      (x % 32 = 31 ∧ fld x 25 18446744073709551616 = cw ∧
+      (x % 32 = 31 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 = 3 ∧
+        e = .pts (fld x 233 18446744073709551616) 1 1 nx) ∨
+      (x % 32 = 31 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 ≠ 3 ∧
         e = .pts (lane g.T.R (5 * fld x 89 1048576) - lane g.T.R (5 * fld x 89 1048576 + 1))
           (lane g.T.R (5 * fld x 89 1048576 + 1)) (cond (Nat.beq (fld x 301 16) 2) 2 1) nx) := by
   unfold witAt at h
@@ -522,8 +525,10 @@ theorem witAt_cases {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g
     · exact .inr (.inr (.inr (.inl ⟨beq_t h30, beq_t hc, beq_t h1, (Option.some.inj h).symm⟩)))
     · exact .inr (.inr (.inl ⟨beq_t h30, beq_t hc, beq_f h1, (Option.some.inj h).symm⟩))
   · simp only [natSeq_eq] at h
-    obtain ⟨h31, h⟩ := cond_some h
-    exact .inr (.inr (.inr (.inr ⟨beq_t h31, beq_t hc, h.symm⟩)))
+    obtain ⟨h31, h⟩ := cond_none h
+    rcases cond_or h with ⟨h3, h⟩ | ⟨h3, h⟩
+    · exact .inr (.inr (.inr (.inr (.inl ⟨beq_t h31, beq_t hc, beq_t h3, (Option.some.inj h).symm⟩))))
+    · exact .inr (.inr (.inr (.inr (.inr ⟨beq_t h31, beq_t hc, beq_f h3, (Option.some.inj h).symm⟩))))
 
 /-- **A run witness's outcomes** (`witROne`) for the run `(c0, S, lo, hi)`, then `nx`: inside a run in scope
 (kind 6), empty (kind 27, `lv = 1`), point by point (kind 27), inside a derived run (kind 18, `lv = 1`), split at a
@@ -535,7 +540,7 @@ inductive WitRV (g : G) (q : ℕ) (fs : List Fr) (x c0 S lo hi : ℕ) (nx : Ex) 
       fld x 169 18446744073709551616 = lo → fld x 233 18446744073709551616 = hi → WitRV g q fs x c0 S lo hi nx nx
   | pts {e : Ex} : x % 32 = 27 → fld x 25 18446744073709551616 = c0 → fld x 129 1048576 = S → lo < 4294967296 →
       hi < 4294967296 → ptsEx c0 S lo hi nx = some e → WitRV g q fs x c0 S lo hi nx e
-  | der : x % 32 = 18 → fld x 297 16 = 1 → subRJ g (pathG g fs) x c0 S lo hi = true →
+  | der : x % 32 = 18 → fld x 297 16 = 1 → subRJ g (pathY g fs x) x c0 S lo hi = true →
       WitRV g q fs x c0 S lo hi nx (.witR (fld x 25 18446744073709551616) (fld x 129 1048576)
         (fld x 169 18446744073709551616) (fld x 233 18446744073709551616) nx)
   | cat : x % 32 = 18 → fld x 297 16 = 2 → catJ g.T q x c0 S hi = true →
@@ -593,12 +598,6 @@ theorem witROne_view {g : G} {q : ℕ} {fs : List Fr} {cn : Cn} {cu : Cur} {x c0
   exact ⟨rfl, rfl, .rebase (beq_t h1.1.1.1.1.1.1) (beq_t h1.1.1.1.1.1.2) (beq_t h1.1.1.1.1.2) (blt_t h1.1.1.1.2)
     (blt_t h1.1.1.2) (ble_t h1.1.2) h1.2⟩
 
-/-- The path a fact item is justified on (`factOne`): the root's and the frames' (`pathG`), and its guard's value
-nonzero if it has one. -/
-def factPath (g : G) (x : ℕ) (fs : List Fr) : List CCond :=
-  cond (Nat.beq (fld x 305 18446744073709551616) 0) (pathG g fs)
-    (.nonzero (fld x 305 18446744073709551616 - 1) :: pathG g fs)
-
 /-- **One item's outcome** at `q` (statement `s`, context `c`, frames popped `pp`, around `fs`), from the counters
 `cn` and lists `cu`, after `ex`: the counters, lists and expectation after it. -/
 inductive OneV (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) :
@@ -644,7 +643,7 @@ inductive OneV (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) (
       fld x 149 1048576 = kk → fld x 305 18446744073709551616 = defSc q c →
       OneV g q s c pp fs cn cu x (.qdef c0 S lo hi kk) (cn.setQ (cn.nQ + 1)) cu .none
   | fact : x % 32 = 11 → fld x 89 1048576 = cn.nF → fld x 233 18446744073709551616 = factSc q c →
-      factJ g (factPath g x fs) x = true → OneV g q s c pp fs cn cu x .none (cn.setF (cn.nF + 1)) cu .none
+      factJ g (pathY g fs x) x = true → OneV g q s c pp fs cn cu x .none (cn.setF (cn.nF + 1)) cu .none
   | base : x % 32 = 13 → fld x 89 1048576 = cn.nE → OneV g q s c pp fs cn cu x .none (cn.setE (cn.nE + 1)) cu .none
   | eqn : x % 32 = 9 → fld x 297 16 = 1 → fld x 89 1048576 = cn.nE → fld x 109 1048576 < cn.nE →
       fld x 233 18446744073709551616 = factSc q c →

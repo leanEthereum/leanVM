@@ -116,12 +116,12 @@ theorem witOne_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {
 /-- **A cell of a run extended by the points before it** (kind 31, `dPrep`): the run `R[r1]` live, the points before
 it written (`hq`, its witnesses' obligation), under the item's guard. -/
 theorem prep_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {x : ℕ} (hIx : item g.T x = true)
-    (hxq : fld x 5 1048576 = q) (hk : x % 32 = 31) (hg : Gd S (fld x 305 18446744073709551616))
+    (hxq : fld x 5 1048576 = q) (hk : x % 32 = 31) (hv : fld x 301 16 ≠ 3) (hg : Gd S (fld x 305 18446744073709551616))
     (hq : ∀ j < cond (Nat.beq (fld x 301 16) 2) 2 1, S.W q (((dec g.T (lane g.T.R (5 * fld x 89 1048576) -
       lane g.T.R (5 * fld x 89 1048576 + 1))).shift (lane g.T.R (5 * fld x 89 1048576 + 1) * j)).addr S.σ)) :
     S.Hd (.w (dec g.T (fld x 25 18446744073709551616))) q := by
   subst hxq
-  have hd := def_prep (item_k hIx hk (by omega))
+  have hd := def_prep (item_k hIx hk (by omega)) hv
   simp only [dPrep, natSeq_eq, Bool.and_eq_true] at hd
   obtain ⟨⟨⟨⟨⟨⟨hr1, hlv⟩, hlo⟩, hS⟩, hM⟩, ho⟩, hJ⟩ := hd
   have hS := ble_t hS
@@ -174,6 +174,39 @@ theorem prep_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {x 
   rw [hc, (rep_spec hyj).2, ← ofK_pow, addressOfIndex, addressOfIndex, ← pow_mul, mul_comm yj]
   rfl
 
+/-- **A cell of a run extended by the point after it** (kind 31, `hv = 3`, `dApp`): the run `R[r1]` live, of lower
+bound `0`, the point after it `X` written (`hX`, its witness's obligation), under the item's guard. -/
+theorem app_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {x : ℕ} (hIx : item g.T x = true)
+    (hxq : fld x 5 1048576 = q) (hk : x % 32 = 31) (hv : fld x 301 16 = 3) (hg : Gd S (fld x 305 18446744073709551616))
+    (hX : S.W q ((dec g.T (fld x 233 18446744073709551616)).addr S.σ)) :
+    S.Hd (.w (dec g.T (fld x 25 18446744073709551616))) q := by
+  subst hxq
+  have hd := def_app (item_k hIx hk (by omega)) hv
+  simp only [dApp, natSeq_eq, Bool.and_eq_true] at hd
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hr1, hlv⟩, hlo⟩, hM⟩, ho⟩, hhi⟩, hF⟩, hMX⟩, hoX⟩ := hd
+  have hR := hG.R _ (blt_t hr1) hlv
+  have hc := valW_isM hp hM (by simpa only [nmod, nadd, nmul] using beq_t ho) (vw S.σ)
+  have hXv := valW_isM hp hMX (by simpa only [nmod, nadd, nmul] using beq_t hoX) (vw S.σ)
+  have hF := hG.lt hF hg
+  rw [nadd, dec_succ (nc_of hhi)] at hF
+  obtain ⟨yj, yb, hyj, hyb, hjb⟩ := hF
+  have hyh := rep_of_shift hyb (by omega)
+  have hpow : ∀ {y : ℕ} {J : ℕ}, rep ((dec g.T J).valW (vw S.σ)) = some y →
+      (dec g.T (lane g.T.R (5 * fld x 89 1048576))).valW (vw S.σ) * (dec g.T J).valW (vw S.σ) ^
+        lane g.T.R (5 * fld x 89 1048576 + 1) = (dec g.T (lane g.T.R (5 * fld x 89 1048576))).valW (vw S.σ) *
+          ofK (addressOfIndex (lane g.T.R (5 * fld x 89 1048576 + 1) * y)) := fun hy ↦ by
+    rw [(rep_spec hy).2, ← ofK_pow, addressOfIndex, addressOfIndex, ← pow_mul, mul_comm _ (lane g.T.R _)]
+  rcases Nat.lt_or_ge yj (yb - 1) with hlt | hge
+  · refine HFact.w_of_runIdx (R := runOf g.T (fld x 89 1048576)) hR ?_ hyh (Nat.zero_le _) hlt ?_
+    · show rep ((dec g.T (lane g.T.R (5 * fld x 89 1048576 + 2))).valW (vw S.σ)) = some 0
+      rw [beq_t hlo, dec_const h0 (by norm_num)]
+      exact rep_const (by norm_num [capE])
+    · rw [hc, hpow hyj]
+      rfl
+  · show S.W _ _
+    rwa [addr_eq, CCell.addrW, hc, hpow hyj, show yj = yb - 1 by omega, ← hpow hyh, ← hXv, ← CCell.addrW,
+      ← addr_eq]
+
 /-- **A read past a stored word** (kind 30): `W[r2]` live at `q` stores the value `Y - 1`'s word, and the cell `c`
 is that word's address plus `c`'s offset; the pointer run's or pointer fact's part (`hv`) for the caller. -/
 theorem pfr_parts (hG : GoodAt g.T S q) {x r1 c : ℕ} (h : defItem g.T x 30 q r1 c = true) :
@@ -213,7 +246,7 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
     {x cw : ℕ} {nx e : Ex} (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q) (hg : GdX S (x % 32) x)
     (h : witAt g fs x cw nx = some e) (he : ExObl g.T S q e) : S.Hd (.w (dec g.T cw)) q ∧ ExObl g.T S q nx := by
   rcases witAt_cases h with ⟨h1, rfl⟩ | ⟨hk, hc, l, hl, rfl⟩ | ⟨hk, hc, hv, rfl⟩ | ⟨hk, hc, hv, rfl⟩ |
-    ⟨hk, hc, rfl⟩
+    ⟨hk, hc, hv, rfl⟩ | ⟨hk, hc, hv, rfl⟩
   · exact ⟨witOne_w h0 hp hG hpo hIx hxq hg h1, he⟩
   · obtain ⟨hall, hnx⟩ := exObl_cellsEx he
     refine ⟨?_, hnx⟩
@@ -250,9 +283,14 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
     rw [beq_t hcell] at hpf
     rw [← hc]
     exact ⟨hpf _ ⟨_, hw, _, List.mem_range.mpr (blt_t hoff), hb⟩, he⟩
+  · obtain ⟨hX, hnx⟩ := he
+    have hX := hX 0 Nat.one_pos
+    rw [Nat.mul_zero, shift_zero] at hX
+    rw [← hc]
+    exact ⟨app_w h0 hp hG hIx hxq hk hv (hg (by unfold GdK; omega)) hX, hnx⟩
   · obtain ⟨hq, hnx⟩ := he
     rw [← hc]
-    exact ⟨prep_w h0 hp hG hIx hxq hk (hg (by unfold GdK; omega)) hq, hnx⟩
+    exact ⟨prep_w h0 hp hG hIx hxq hk hv (hg (by unfold GdK; omega)) hq, hnx⟩
 
 /-- **The witnesses of a run's cells from `c`, `S` apart** (`ptsNext`): the first written, the rest and `nx` from
 what is expected after it. -/
@@ -395,7 +433,7 @@ theorem witRV_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) 
     rw [← e1, hl, Option.some.injEq] at hh
     omega
   | pts _ _ _ hlo hhi hpe => exact ptsEx_obl h0 hlo hhi hpe he
-  | der _ _ hJ =>
+  | der hk _ hJ =>
     obtain ⟨hrun, hnx⟩ := he
     refine ⟨fun a ha ↦ hrun a ?_, hnx⟩
     unfold subRJ at hJ
@@ -404,7 +442,8 @@ theorem witRV_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) 
       split at hJ
       · rename_i qr r' hu
         simp only [Bool.and_eq_true] at hJ
-        have hres := unU_ok hpo.1 hu (hpo.2 r (List.mem_of_getElem? (by rw [← nth_eq]; exact hr)))
+        have hres := unU_ok (pathY_ok hpo.1 (hg (by unfold GdK; omega))) hu
+          (hpo.2 r (List.mem_of_getElem? (by rw [← nth_eq]; exact hr)))
         obtain ⟨hb, hS, hl, hh⟩ := runC_valW h0 hJ.1 S.σ
         obtain ⟨hb', hS', hl', hh'⟩ := runC_valW h0 hJ.2 S.σ
         have := (runSet_congr hb hl hh (S := S')).mp ha
