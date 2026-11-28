@@ -14,8 +14,8 @@ public import LeanVM.Guest.CoreMode.HeapLocRows
 
 On a path that does not get stuck and whose events hold (`Sem.Ok`), the row an atom's item defines holds from the next
 position (`atom_def`, `rows_ok`'s `hdef` at an atom), from the rows live at the atom (`GoodAt`): a `load`'s cell
-written (`W`), the monomial of a `mul`'s product or quotient, of a `copy`'s or `assertEq`'s value, of a `const`
-(`E`), an `add`'s sum (`A`), a heap hint's run (`R`).
+written (`W`, `load_row`), the monomial of a `mul`'s product or quotient, of a `copy`'s or `assertEq`'s value, of a
+`const`, a read naming a ghost's value (`E`, `ghost_row`), an `add`'s sum (`A`), a heap hint's run (`R`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -77,8 +77,8 @@ theorem exA_cellsEx {l : List CCell} {nx : Ex} (h : ExA nx) : ExA (cellsEx l nx)
 
 theorem exA_witAt {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g fs x cw nx = some e) (hn : ExA nx) :
     ExA e := by
-  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩
-  exacts [hn, exA_cellsEx hn, hn, hn]
+  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, rfl⟩
+  exacts [hn, exA_cellsEx hn, hn, hn, hn]
 
 theorem exA_ptsNext {c S n : ℕ} {nx e : Ex} (h : ptsNext c S n nx = some e) (hn : ExA nx) : ExA e := by
   unfold ptsNext at h
@@ -119,6 +119,7 @@ theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 
       cases stmtItem_view h with
       | load => cases Nat.beq (fld x 169 18446744073709551616) 1 <;> trivial
       | loadW => cases Nat.beq (fld x 169 18446744073709551616) 1 <;> trivial
+      | loadG => trivial
       | log2 => trivial
       | mul => trivial
       | copy => trivial
@@ -132,10 +133,58 @@ theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 
 
 variable {g : G} {S : Sem}
 
+/-- **A load's `W` row** (kind 7, `W[r4]`): its cell written after the load, its word the loaded value's. -/
+theorem load_row {q : ℕ} (hS : S.Ok) (hG : GoodAt g.T S q) {d ptr : V} {off : ℕ} {c : Ctx}
+    (hat : S.At q (.atom (.load d ptr off)) c) (hr : S.Runs q) {x : ℕ}
+    (hI : defItem g.T x 7 q (fld x 89 1048576) (fld x 25 18446744073709551616) = true) (hlv : fld x 297 16 = 0)
+    (hptr : vIs ptr (fld x 109 1048576) = true) (hoff : fld x 129 1048576 = off) (hn : fld x 149 1048576 ≠ 1048575)
+    (hY : fld x 305 18446744073709551616 = 0 ∨ vIs d (fld x 305 18446744073709551616 - 1) = true) :
+    S.Hd (rowF g.T 0 (fld x 149 1048576)) (q + 1) := by
+  have hl := defW_load hG.E hI hlv
+  obtain ⟨-, hc, -, hv⟩ := hl.2 hn
+  have hld : LoadHolds S.rd (S.σ ptr) off (S.σ d) := hS.ev hat hr rfl
+  show (HFact.wv (dec g.T (lane g.T.W (3 * fld x 149 1048576))) (lane g.T.W (3 * fld x 149 1048576 + 2))).Holds
+    S.rd (S.W (q + 1)) S.σ
+  rw [hc, hv]
+  refine ⟨?_, fun k hk ↦ ?_⟩
+  · rw [hl.1, ← vIs_eq hptr, hoff]
+    exact .inl (wAt_after hat hr hS.ns (e := .atom (.load d ptr off)) rfl rfl)
+  · rcases hY with hY | hY
+    · omega
+    · rw [hk, Nat.add_sub_cancel] at hY
+      rw [hl.1, ← vIs_eq hptr, hoff, ← vIs_eq hY]
+      exact hld.2
+
+/-- **A read naming a ghost's `E` row** (kind 7, `hv = 2`, `E[Vl]`): the loaded value is ghost `Vh`'s word, the
+word at own parameter word `gw[Z]`'s cell (`GwOk`). -/
+theorem ghost_row {q : ℕ} (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hG : GoodAt g.T S q) {d ptr : V} {off : ℕ} {c : Ctx}
+    (hat : S.At q (.atom (.load d ptr off)) c) (hr : S.Runs q) {cn : Cn} {x : ℕ}
+    (hI : defItem g.T x 7 q (fld x 89 1048576) (fld x 25 18446744073709551616) = true) (hlv : fld x 297 16 = 0)
+    (hptr : vIs ptr (fld x 109 1048576) = true) (hoff : fld x 129 1048576 = off) (hv : fld x 301 16 = 2)
+    (hY : fld x 305 18446744073709551616 = 0 ∨ vIs d (fld x 305 18446744073709551616 - 1) = true)
+    (hg : gwOk g cn x = true) : ∀ W, (envOf g.T (fld x 389 4294967296)).Holds S.rd W S.σ := by
+  obtain ⟨hY0, -, he, hb, -⟩ := dLoad_ghost (def_load hI) hv
+  obtain ⟨-, cc, hz, hcv⟩ := gwOk_spec hg
+  have hld : LoadHolds S.rd (S.σ ptr) off (S.σ d) := hS.ev hat hr rfl
+  have hd : d = V.n (fld x 305 18446744073709551616 - 1) := vIs_eq (hY.resolve_left (by omega))
+  intro W
+  unfold envOf
+  rw [he, dec_isBase hb, show (⟨[(GB + fld x 421 4294967296, 1)], 0⟩ : CCell) =
+    baseC (GB + fld x 421 4294967296) from rfl]
+  refine HFact.env_of_valW ?_
+  rw [valW_baseC]
+  show S.σ (V.n (fld x 305 18446744073709551616 - 1)) = _
+  rw [← hd]
+  refine (hgw cc _ (by rw [nth_eq] at hz; exact List.mem_of_getElem? hz) _ ?_).symm
+  have hA : cc.addrW (vw S.σ) = (dec g.T (fld x 25 18446744073709551616)).addr S.σ := by
+    rw [addr_eq, CCell.addrW, CCell.addrW, valW_cellV hcv]
+  rw [hA, (defW_load hG.E hI hlv).1, ← vIs_eq hptr, hoff]
+  exact hld.2
+
 /-- **The row an atom's item defines holds after it**, from the rows live at the atom. -/
-theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM : prodsOk g.T = true) {i r q : ℕ}
-    {a : Atom} {c : Ctx} (hi : i ≤ 6) (hd : DefAt W i r q (.atom a) c) (hG : GoodAt g.T S q) (hr : S.Runs q) :
-    S.Hd (rowF g.T i r) (q + 1) := by
+theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hp : g.pows.Ok) (h0 : B0 g.T)
+    (hM : prodsOk g.T = true) {i r q : ℕ} {a : Atom} {c : Ctx} (hi : i ≤ 6) (hd : DefAt W i r q (.atom a) c)
+    (hG : GoodAt g.T S q) (hr : S.Runs q) : S.Hd (rowF g.T i r) (q + 1) := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, -, -, hxq, hpa, ho, e1, e2, -, h11, h13,
     h16⟩ := hd
   have hIx := W.hI x hx
@@ -169,20 +218,16 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM 
       cases hs
       obtain rfl := bump_idx (bump_wk cn1) hi (by rw [e1, e2])
       obtain rfl : fld x 149 1048576 = r := h85.trans e1
-      have hl := defW_load hG (item_k hIx hk (by omega)) hlv
-      obtain ⟨-, hc, -, hv⟩ := hl.2 hn
-      have hld : LoadHolds S.rd (S.σ ptr) off (S.σ d) := hev _ rfl
-      show (HFact.wv (dec g.T (lane g.T.W (3 * fld x 149 1048576))) (lane g.T.W (3 * fld x 149 1048576 + 2))).Holds
-        S.rd (S.W (fld x 5 1048576 + 1)) S.σ
-      rw [hc, hv]
-      refine ⟨?_, fun k hk ↦ ?_⟩
-      · rw [hl.1, ← vIs_eq hptr, hoff]
-        exact wAt_after hat hr hS.ns (e := .atom (.load d ptr off)) rfl rfl
-      · rcases hY with hY | hY
-        · omega
-        · rw [hk, Nat.add_sub_cancel] at hY
-          rw [hl.1, ← vIs_eq hptr, hoff, ← vIs_eq hY]
-          exact hld.2
+      exact load_row hS hG hat hr (item_k hIx hk (by omega)) hlv hptr hoff hn hY
+    | @loadG d ptr off hs hk _ hlv hptr hoff _ hv hn h85 _ hY hg =>
+      cases hs
+      have h2 := ghost_ctr cn1 hi
+      rw [e1, e2] at h2
+      rcases (by split at h2 <;> omega : i = 0 ∨ i = 3) with rfl | rfl
+      · obtain rfl : fld x 149 1048576 = r := h85.trans e1
+        exact load_row hS hG hat hr (item_k hIx hk (by omega)) hlv hptr hoff hn hY
+      · obtain rfl : fld x 389 4294967296 = r := (gwOk_spec hg).1.trans e1
+        exact ghost_row hS hgw hG hat hr (item_k hIx hk (by omega)) hlv hptr hoff hv hY hg _
     | @mul d a' b hs h25 _ hk =>
       cases hs
       obtain rfl := bump_idx (bump_e cn1) hi (by rw [e1, e2])
@@ -231,7 +276,7 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM 
       obtain rfl : fld x 89 1048576 = r := h25.trans e1
       refine (defR_hint h0 hG (item_k hIx hk (by omega))).2.2 _ fun k hk' ↦ ?_
       rw [← vIs_eq hptr, hoff]
-      exact wAt_after hat hr hS.ns (e := .atom (.hint h)) rfl ⟨ptr, off, len, hh, k, hlen ▸ hk', rfl⟩
+      exact .inl (wAt_after hat hr hS.ns (e := .atom (.hint h)) rfl ⟨ptr, off, len, hh, k, hlen ▸ hk', rfl⟩)
     | call hs => cases hs
     | callIf hs => cases hs
     | ret hs => cases hs

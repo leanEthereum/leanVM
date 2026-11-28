@@ -266,7 +266,7 @@ def stmtItem (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k : 
   | .callIf cv f args => callIfItem cv args (gargsOf g.ga f args) cn cu x k
   | .ret vs => match g.lp with
     | some (ip, ei) => loopRetItem g.m ip ei cn cu x k
-    | none => retItem g.m vs cn cu x k
+    | none => retItem g q c vs cn cu x k
   | _ => none
 
 /-- The own items of a site: its statement's, none at the exit. -/
@@ -289,7 +289,8 @@ def curOf (g : G) (s : Stmt) : Cur :=
     | G => ⟨G.pre, G.preR, [], 0, G.postR, 0, [], 0, G.preP, G.prePR, [], 0, G.postPR, 0⟩
   | .ret _ => match g.lp with
     | some _ => ⟨g.own.post, g.own.postR, [], 0, [], 0, [], 0, g.own.postP, g.own.postPR, [], 0, [], 0⟩
-    | none => ⟨g.own.post, g.own.postR, [], 0, [], 0, g.own.retM, 0, g.own.postP, g.own.postPR, [], 0, [], 0⟩
+    | none => ⟨g.own.post, g.own.postR, g.own.postN, 0, g.own.postRN, 0, g.own.retM, 0, g.own.postP, g.own.postPR, [],
+        0, [], 0⟩
   | _ => Cur.e
 
 /-- **A statement's obligations** after its items. -/
@@ -299,8 +300,8 @@ def fin (g : G) (s : Stmt) : ℕ → Cur → Bool :=
   | .call f args _ => fun _ cu => cu.done && callFin (g.sigOf f) (gargsOf g.ga f args)
   | .callIf _ f args => fun _ cu => cu.done && callFin (g.sigOf f) (gargsOf g.ga f args)
   | .ret _ => match g.lp with
-    | some _ => fun _ cu => cu.done && retFin g.own
-    | none => fun _ cu => cu.done && cu.mb.isEmpty && retFin g.own
+    | some _ => fun _ cu => cu.done && loopFin g.own
+    | none => fun k cu => cu.done && cu.mb.isEmpty && cu.pb.isEmpty && cu.rb.isEmpty && retFin g.own k
   | _ => fun _ _ => true
 
 /-- **The frames after a statement**: a branch's pushed. -/

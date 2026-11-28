@@ -16,10 +16,11 @@ public import LeanVM.Guest.CoreMode.HeapLocFact
 `ExObl`: what the items after an expectation establish at `q` (`steps_obl`), given the rows live there, the
 branch conditions and residuals (`PathOk`) and the site's guard (`Gd`): a witness's cell written (`witAt_w`: kinds 0
 to 5, `witItem_w`, kind 4 through a residual, `sub_w`; kind 18 among a residual's cells; kind 30 past the word at a
-pointer run's cell; kind 31 a cell of a run or a point before it, `prep_w`), a run written (kind 6, `cov_run`; kind
-27 point by point, `ptsEx_obl`, `pts_obl`), a cell of a pointer run (`.mem`), a pointer fact (kind 12, `pf_obl`), a
-pointer run (kind 26; kind 27 cell by cell, `ptsPEx_obl`, `ptsP_obl`), a product's word its factors' (kind 23). So
-each point, run, pointer fact and pointer run a statement needs is written at its slots (`steps_pre`).
+pointer run's cell or at a pointer fact's, `pfr_parts`; kind 31 a cell of a run or a point before it, `prep_w`), a
+run written (kind 6, `cov_run`; kind 27 point by point, `ptsEx_obl`, `pts_obl`), a cell of a pointer run (`.mem`), a
+pointer fact (kind 12, `pf_obl`), a pointer run (kind 26; kind 27 cell by cell, `ptsPEx_obl`, `ptsP_obl`), a
+product's word its factors' (kind 23). So each point, run, pointer fact and pointer run a statement needs is written
+at its slots (`steps_pre`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -175,11 +176,43 @@ theorem prep_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {x 
   rw [hc, (rep_spec hyj).2, ← ofK_pow, addressOfIndex, addressOfIndex, ← pow_mul, mul_comm yj]
   rfl
 
+/-- **A read past a stored word** (kind 30): `W[r2]` live at `q` stores the value `Y - 1`'s word, and the cell `c`
+is that word's address plus `c`'s offset; the pointer run's or pointer fact's part (`hv`) for the caller. -/
+theorem pfr_parts (hG : GoodAt g.T S q) {x r1 c : ℕ} (h : defItem g.T x 30 q r1 c = true) :
+    cond (Nat.beq (fld x 301 16) 1)
+      (Nat.blt r1 g.T.nPF && live (lane g.T.PF (3 * r1 + 2)) q &&
+        Nat.blt (c % 4294967296) (lane g.T.PF (3 * r1 + 1)) &&
+        Nat.beq (lane g.T.PF (3 * r1)) (lane g.T.W (3 * fld x 109 1048576)))
+      (Nat.blt r1 g.T.nQ && live (lane g.T.Q (6 * r1 + 5)) q &&
+        Nat.blt (c % 4294967296) (lane g.T.Q (6 * r1 + 4))) = true ∧
+      S.rd ((dec g.T (lane g.T.W (3 * fld x 109 1048576))).addr S.σ) =
+        some (S.σ (V.n (fld x 305 18446744073709551616 - 1))) ∧
+      (dec g.T c).addr S.σ =
+        (S.σ (V.n (fld x 305 18446744073709551616 - 1))).limb 0 * addressOfIndex (c % 4294967296) := by
+  unfold defItem dPfr at h
+  simp only [natSeq_eq, show Nat.beq 30 7 = false from rfl, show Nat.beq 30 8 = false from rfl,
+    show Nat.beq 30 9 = false from rfl, show Nat.beq 30 10 = false from rfl, show Nat.beq 30 11 = false from rfl,
+    show Nat.beq 30 13 = false from rfl, show Nat.beq 30 14 = false from rfl, show Nat.beq 30 15 = false from rfl,
+    show Nat.beq 30 19 = false from rfl, show Nat.beq 30 20 = false from rfl, show Nat.beq 30 22 = false from rfl,
+    show Nat.beq 30 21 = false from rfl, show Nat.beq 30 23 = false from rfl, show Nat.beq 30 24 = false from rfl,
+    show Nat.beq 30 25 = false from rfl, show Nat.beq 30 16 = false from rfl, show Nat.beq 30 12 = false from rfl,
+    show Nat.beq 30 26 = false from rfl, show Nat.beq 30 28 = false from rfl, show Nat.beq 30 29 = false from rfl,
+    show Nat.beq 30 30 = true from rfl, Bool.or_false, Bool.cond_false, Bool.cond_true] at h
+  rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨hpq, hr2⟩, hlw⟩, hY⟩, hYl⟩, hbase⟩ := h
+  have hY := blt_t hY
+  refine ⟨hpq, (hG.W _ (blt_t hr2) hlw).2 (fld x 305 18446744073709551616 - 1) (by rw [beq_t hYl]; omega), ?_⟩
+  rw [dec_isBase hbase, addr_eq, CCell.addrW, CCell.valW]
+  simp only [prodW, pow_one, mul_one]
+  rw [limb0_mul_ofK]
+  rfl
+
 /-- **A witness, then `nx`** (`witAt`): the cell `cw` written at `q`, from what is expected after it. -/
 theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {fs : List Fr} (hpo : PathOk g S fs)
     {x cw : ℕ} {nx e : Ex} (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q) (hg : GdX S (x % 32) x)
     (h : witAt g fs x cw nx = some e) (he : ExObl g.T S q e) : S.Hd (.w (dec g.T cw)) q ∧ ExObl g.T S q nx := by
-  rcases witAt_cases h with ⟨h1, rfl⟩ | ⟨hk, hc, l, hl, rfl⟩ | ⟨hk, hc, rfl⟩ | ⟨hk, hc, rfl⟩
+  rcases witAt_cases h with ⟨h1, rfl⟩ | ⟨hk, hc, l, hl, rfl⟩ | ⟨hk, hc, hv, rfl⟩ | ⟨hk, hc, hv, rfl⟩ |
+    ⟨hk, hc, rfl⟩
   · exact ⟨witOne_w h0 hp hG hpo hIx hxq hg h1, he⟩
   · obtain ⟨hall, hnx⟩ := exObl_cellsEx he
     refine ⟨?_, hnx⟩
@@ -197,28 +230,19 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
       · cases hl
     · cases hl
   · obtain ⟨⟨hr1, hlv, hin⟩, hnx⟩ := he
-    refine ⟨?_, hnx⟩
-    have hd := item_k hIx hk (by omega)
-    unfold defItem dPfr at hd
-    simp only [natSeq_eq, show Nat.beq 30 7 = false from rfl, show Nat.beq 30 8 = false from rfl,
-      show Nat.beq 30 9 = false from rfl, show Nat.beq 30 10 = false from rfl, show Nat.beq 30 11 = false from rfl,
-      show Nat.beq 30 13 = false from rfl, show Nat.beq 30 14 = false from rfl, show Nat.beq 30 15 = false from rfl,
-      show Nat.beq 30 19 = false from rfl, show Nat.beq 30 20 = false from rfl, show Nat.beq 30 22 = false from rfl,
-      show Nat.beq 30 21 = false from rfl, show Nat.beq 30 23 = false from rfl, show Nat.beq 30 24 = false from rfl,
-      show Nat.beq 30 25 = false from rfl, show Nat.beq 30 16 = false from rfl, show Nat.beq 30 12 = false from rfl,
-      show Nat.beq 30 26 = false from rfl, show Nat.beq 30 28 = false from rfl, show Nat.beq 30 29 = false from rfl,
-      show Nat.beq 30 30 = true from rfl, Bool.or_false, Bool.cond_false, Bool.cond_true,
-      Bool.and_eq_true] at hd
-    obtain ⟨⟨⟨⟨⟨⟨⟨-, -⟩, hoff⟩, hr2⟩, hlw⟩, hY⟩, hYl⟩, hbase⟩ := hd
-    have hY := blt_t hY
-    have hw := (hG.W _ (blt_t hr2) (hxq ▸ hlw)).2 (fld x 305 18446744073709551616 - 1) (by rw [beq_t hYl]; omega)
-    have hQ := hG.Q _ hr1 hlv
+    obtain ⟨hpq, hw, hb⟩ := pfr_parts hG (hxq ▸ item_k hIx hk (by omega))
+    rw [Bool.eq_false_iff.mpr fun h ↦ hv (beq_t h), Bool.cond_false, Bool.and_eq_true] at hpq
     rw [← hc]
-    refine hQ _ hin _ ⟨_, hw, fld x 25 18446744073709551616 % 4294967296, List.mem_range.mpr (blt_t hoff), ?_⟩
-    rw [dec_isBase hbase, addr_eq, CCell.addrW, CCell.valW]
-    simp only [prodW, pow_one, mul_one]
-    rw [limb0_mul_ofK]
-    rfl
+    exact ⟨hG.Q _ hr1 hlv _ hin _ ⟨_, hw, _, List.mem_range.mpr (blt_t hpq.2), hb⟩, hnx⟩
+  · obtain ⟨hpq, hw, hb⟩ := pfr_parts hG (hxq ▸ item_k hIx hk (by omega))
+    rw [hv, show Nat.beq 1 1 = true from rfl, Bool.cond_true, Bool.and_eq_true, Bool.and_eq_true,
+      Bool.and_eq_true] at hpq
+    obtain ⟨⟨⟨hr1, hlv⟩, hoff⟩, hcell⟩ := hpq
+    have hpf := hG.PF _ (blt_t hr1) (hxq ▸ hlv)
+    unfold Sem.Hd pfOf HFact.Holds at hpf
+    rw [beq_t hcell] at hpf
+    rw [← hc]
+    exact ⟨hpf _ ⟨_, hw, _, List.mem_range.mpr (blt_t hoff), hb⟩, he⟩
   · obtain ⟨hq, hnx⟩ := he
     rw [← hc]
     exact ⟨prep_w h0 hp hG hIx hxq hk (hg (by rw [hk]; exact .inr (.inr (.inr (.inr (.inr rfl)))))) hq, hnx⟩
@@ -474,7 +498,7 @@ theorem pt_need (h0 : B0 g.T) (hG : GoodAt g.T S q) {sl : ℕ → Option (ℕ ×
     S.W q (cc.addrW w) := by
   have hdl := def_load (item_k hIx hk (by omega))
   simp only [dLoad, natSeq_eq, Bool.and_eq_true] at hdl
-  obtain ⟨hval, hw⟩ := sigCell_obl h0 hG hsl he (hxq ▸ hdl.1) hob
+  obtain ⟨hval, hw⟩ := sigCell_obl h0 hG hsl he (hxq ▸ hdl.1.1) hob
   rw [CCell.addrW, ← hval, ← CCell.addrW, ← addr_eq]
   exact hw
 

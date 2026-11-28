@@ -128,8 +128,12 @@ theorem one_cur {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} 
       | runQ _ _ _ _ _ hs => exact Cur.sub_setQb (skipTo_mem hs).2
     | ret _ _ h =>
       cases h with
+      | fas => exact .refl _
       | pre h => exact preV_cur h
       | retM _ hmb => exact Cur.sub_setMb (tail_sub hmb)
+      | pb _ _ hpb => exact Cur.sub_setPb (tail_sub hpb)
+      | rb _ _ _ hrb => exact Cur.sub_setRb (tail_sub hrb)
+      | eq => exact .refl _
     | loopRet _ _ h => exact loopRetV_cur h
     | _ => exact .refl _
   | _ => exact .refl _
@@ -258,8 +262,8 @@ theorem exSem_cellsEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop
 
 theorem exSem_witAt {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {g : G} {fs : List Fr} {x cw : ℕ}
     {nx e : Ex} (h : witAt g fs x cw nx = some e) (hn : ExSem g.T σ P Pq nx) : ExSem g.T σ P Pq e := by
-  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩
-  exacts [hn, exSem_cellsEx hn, hn, hn]
+  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, rfl⟩
+  exacts [hn, exSem_cellsEx hn, hn, hn, hn]
 
 theorem exSem_pts {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S n : ℕ} {nx e : Ex}
     (h : ptsNext c S n nx = some e) (hn : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
@@ -366,8 +370,12 @@ theorem path_noCall {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {s : 
     | callIf h1 => exact absurd h1 (hs' _ _ _)
     | ret _ _ h =>
       cases h with
+      | fas => trivial
       | pre h => exact preV_ex h
       | retM _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+      | pb _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+      | rb _ _ _ _ _ _ he => exact exSem_sigRun_of he trivial
+      | eq _ _ _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
     | loopRet _ _ h => exact loopRetV_ex h
     | _ => trivial
 
@@ -411,6 +419,7 @@ theorem path_call {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hE : GoodE g.
           hPq s' offs hs' _ rfl hb hl hh
     | load h1 => cases h1
     | loadW h1 => cases h1
+    | loadG h1 => cases h1
     | log2 h1 => cases h1
     | mul h1 => cases h1
     | copy h1 => rcases h1 with h1 | h1 <;> cases h1
@@ -478,6 +487,7 @@ theorem one_sumOk {g : G} (hG : GoodAt g.T S q) {cv : V} {f : String} {args : Li
         rw [vIs_eq hcv, ← beq_t h2, hA, beq_t h2, hG.env h4, hG.env h6, beq_t h5, beq_t h7]
     | load h1 => cases h1
     | loadW h1 => cases h1
+    | loadG h1 => cases h1
     | log2 h1 => cases h1
     | mul h1 => cases h1
     | copy h1 => rcases h1 with h1 | h1 <;> cases h1
@@ -548,6 +558,7 @@ theorem path_callIf {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt
           exact add_comm _ _
     | load h1 => cases h1
     | loadW h1 => cases h1
+    | loadG h1 => cases h1
     | log2 h1 => cases h1
     | mul h1 => cases h1
     | copy h1 => rcases h1 with h1 | h1 <;> cases h1

@@ -178,6 +178,7 @@ theorem steps_loopRet (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S
           · exact ihq y hy
       | load h1 => cases h1
       | loadW h1 => cases h1
+      | loadG h1 => cases h1
       | log2 h1 => cases h1
       | mul h1 => cases h1
       | copy h1 => rcases h1 with h1 | h1 <;> cases h1
@@ -334,27 +335,28 @@ theorem loop_term (h : okLoop T pows sigOf f H n ends I = true) {σ : Val} (hE :
 its return items' (`steps_loopRet`) on its path (`loop_post`). -/
 theorem loop_ret_ok (h : okLoop T pows sigOf f H n ends I = true) (hpw : pows.Ok) (hself : sigOf f.name = H.sig)
     {rd : Reader} {σ : Val} {es : List Ev} {vs : List V} (hw : Memory.walk σ f.body = .ret es vs)
-    (hh : ∀ e ∈ es, e.Holds rd σ) (hE : EntryF H (f.params.map σ)) (hres : ResF H σ)
+    (hh : ∀ e ∈ es, e.Holds rd σ) (hE : EntryF H (f.params.map σ)) (hres : ResF H σ) (hgw : GwOk H.sig rd σ)
     (hM : ∀ e ∈ es, EvM sigOf rd σ e) :
     (PostOkC sigOf H rd σ (f.params.map σ) es vs ∧ (H.fas = [] → PostOkW sigOf H rd σ (f.params.map σ) es vs)) ∧
       RetMOk H.sig (f.params.map σ) (vs.map σ) ∧ RetVOk rd H.sig (f.params.map σ ++ vs.map σ) ∧
       RetEqOk H.sig (f.params.map σ ++ vs.map σ) := by
   obtain ⟨ip, ei, endc, c, prest, hlp, hend, hs, hps, hb, -, -⟩ := okLoop_shape h
   obtain ⟨-, W, hW0⟩ := okLoop_wk h
-  obtain ⟨-, -, -, -, -, hrm, hpv, hre, hpq, he, -⟩ := okLoop_parts h
+  obtain ⟨-, -, hfa, -, -, hrm, hpv, hre, hpq, he, -⟩ := okLoop_parts h
   obtain ⟨ht, hp, -⟩ := entryOk_parts he
   obtain ⟨h0, -, -⟩ := tabsOk_parts ht
   obtain ⟨rfl, es1, -, hes, hi', hc⟩ := Res.loop_tail hs hps hb hw hh
-  obtain ⟨q, c', hat, hr⟩ := walk_ret ⟨sizeL f.body, 1048575, 0⟩ 0 f.body hw
+  have hw' : Memory.walk σ (bodyC H.dups f.body) = .ret es [] := by rw [walk_bodyC]; exact hw
+  obtain ⟨q, c', hat, hr⟩ := walk_ret ⟨sizeL (bodyC H.dups f.body), 1048575, 0⟩ 0 _ hw'
   have hm : (semOf sigOf H rd σ f).HM q := fun e he ↦ hM e (by
-    have h' : e ∈ (Memory.walk σ f.body).evs := before_sub he
-    rwa [hw] at h')
-  have hG := good_of W hW0 he (okLoop_params h) hpw (loop_term h hE) (semOf_ok hw hh) hres hr hm
+    have h' : e ∈ (Memory.walk σ (bodyC H.dups f.body)).evs := before_sub he
+    rwa [hw'] at h')
+  have hG := good_of W hW0 he (okLoop_params h) hpw (loop_term h hE) (semOf_ok hw hh) hres hgw hr hm
   obtain ⟨pp, fs, L, cnE, cuE, hin, hst, hI, hfin⟩ := pos_steps W hat
   have hpo : PathOk (gOf T pows sigOf f H) (semOf sigOf H rd σ f) fs := ⟨pathOf_ok hin hr, hres⟩
   have hlp' : (gOf T pows sigOf f H).lp = some (ip, ei) := hlp
-  simp only [fin, hlp', retFin, Bool.and_eq_true, List.isEmpty_iff] at hfin
-  obtain ⟨hd, ⟨-, hpn⟩, hprn⟩ := hfin
+  simp only [fin, hlp', loopFin, Bool.and_eq_true, List.isEmpty_iff] at hfin
+  obtain ⟨hd, hpn, hprn⟩ := hfin
   replace hpn : H.sig.postN = [] := hpn
   replace hprn : H.sig.postRN = [] := hprn
   have hcu : curOf (gOf T pows sigOf f H) (.ret []) =
@@ -376,7 +378,7 @@ theorem loop_ret_ok (h : okLoop T pows sigOf f H n ends I = true) (hpw : pows.Ok
     .inr ⟨.call f.name (V.n ip :: prest) [], by simp [hes, h0], by
       simp only [EvW, hself, List.append_nil]
       exact hx.imp_right .inl⟩
-  have key := loop_post (fun x hx ↦ wAt_ret hw q hx) hn (fun b hb ↦ by
+  have key := loop_post (fun x hx ↦ wAt_ret hw' q (hx.resolve_right fun h ↦ noFAX hfa h.2)) hn (fun b hb ↦ by
       rw [hws0]
       cases b
       exacts [absurd rfl hb, rfl]) rfl (by rw [hws0]; exact hi')
@@ -401,10 +403,10 @@ theorem loop_ret_ok (h : okLoop T pows sigOf f H n ends I = true) (hpw : pows.Ok
 theorem okLoop_spec (h : okLoop T pows sigOf f H n ends I = true) : HeapCSpec pows sigOf f H := by
   obtain ⟨-, W, hW0⟩ := okLoop_wk h
   obtain ⟨-, -, -, -, -, hrm, hpv, hre, hpq, he, -⟩ := okLoop_parts h
-  refine ⟨okLoop_params h, fun _ _ ↦ ⟨hrm, hpv, hre, hpq⟩, fun hpw hself _ _ _ _ hw hh hE hres _ _ ↦
+  refine ⟨okLoop_params h, fun _ _ ↦ ⟨hrm, hpv, hre, hpq⟩, fun hpw hself _ _ _ _ hw hh hE hres _ hgw ↦
     ⟨reads_of W he hw hres fun _ hr hm ↦
-      good_of W hW0 he (okLoop_params h) hpw (loop_term h hE) (semOf_ok hw hh) hres hr hm,
-      fun hM ↦ loop_ret_ok h hpw hself hw hh hE hres hM⟩⟩
+      good_of W hW0 he (okLoop_params h) hpw (loop_term h hE) (semOf_ok hw hh) hres hgw hr hm,
+      fun hM ↦ loop_ret_ok h hpw hself hw hh hE hres hgw hM⟩⟩
 
 end
 

@@ -15,8 +15,12 @@ public import LeanVM.Guest.CoreMode.HeapFactPos
 
 A row of `HLoc`'s tables `W`, `R`, `F`, `E` names a fact (`HFact`) and a scope lane `lo + hi·2^20 + b·2^40`. Its
 meaning (`Sem.RowOk`), on a path of the body `ss` whose calls have their callees' returned words (`Sem.HM`): the fact
-holds at each position of `[lo, hi)` the path runs, against what is written there (`WAt`); and, if the block `[b, hi)`
-runs to its end (`Sem.ArmF`: each of its top-level statements runs and falls through), at its end. Here:
+holds at each position of `[lo, hi)` the path runs, against what is written there (`Sem.W`: by the events before it,
+`WAt`, or, once the path has run a return, the frame run cells guaranteed at return, `FAX`); and, if the block
+`[b, hi)` runs to its end (`Sem.ArmF`: each of its top-level statements runs and falls through), at its end. Here:
+
+* `runsL_stop`: no position past a statement that does not fall through runs, so the frame run cells are written
+  only at a return (`Sem.W_wAt`);
 
 * `rowOk_def`, `rowOk_fact`, `rowOk_join`: a row defined by a statement (scope `defSc`), a fact at a position
   (`factSc`), a join after a branch (`fe + pe·2^20 + pa·2^40`), each from what holds where it is established;
@@ -32,6 +36,112 @@ open LeanVM.Guest.Local
 
 @[expose] public noncomputable section
 
+section
+
+variable {σ : Val}
+
+mutual
+/-- **A statement that does not fall through ends the path**: the positions the path runs are before its subtree's
+end, and its block does not fall through. -/
+theorem runsL_stop : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : Stmt} {c' : Ctx},
+    AtL c p ss t s c' → RunsL σ p ss t → ¬ Falls (walk1 σ s) →
+      (∀ q, RunsL σ p ss q → q < t + size s) ∧ ¬ Falls (Memory.walk σ ss)
+  | _, p, s :: ss, _, _, _, .head .., _, hs =>
+      ⟨fun q hq ↦ by
+        simp only [RunsL] at hq
+        rcases hq with hq | ⟨hf, -⟩
+        · exact (runsS_range hq).2
+        · exact absurd hf hs, fun hf ↦ hs (falls_seq hf).1⟩
+  | _, p, s :: ss, t, s', c', .inside h, hr, hs => by
+      have := atS_range h
+      simp only [RunsL] at hr
+      rcases hr with hr | ⟨-, hr⟩
+      · obtain ⟨hq, hf⟩ := runsS_stop h hr hs
+        refine ⟨fun q hq' ↦ ?_, fun h' ↦ hf (falls_seq h').1⟩
+        simp only [RunsL] at hq'
+        rcases hq' with hq' | ⟨hf', -⟩
+        exacts [hq q hq', absurd hf' hf]
+      · have := runsL_range hr; omega
+  | _, p, s :: ss, t, s', c', .tail h, hr, hs => by
+      have := atL_range h
+      simp only [RunsL] at hr
+      rcases hr with hr | ⟨-, hr⟩
+      · have := runsS_range hr; omega
+      · obtain ⟨hq, hf⟩ := runsL_stop h hr hs
+        refine ⟨fun q hq' ↦ ?_, fun h' ↦ hf (falls_seq h').2⟩
+        simp only [RunsL] at hq'
+        rcases hq' with hq' | ⟨-, hq'⟩
+        · have := runsS_range hq'; omega
+        · exact hq q hq'
+
+theorem runsS_stop : ∀ {p : ℕ} {s0 : Stmt} {t : ℕ} {s : Stmt} {c' : Ctx},
+    AtS p s0 t s c' → RunsS σ p s0 t → ¬ Falls (walk1 σ s) →
+      (∀ q, RunsS σ p s0 q → q < t + size s) ∧ ¬ Falls (walk1 σ s0)
+  | p, .ite x z n, t, s, c', .zero h, hr, hs => by
+      have := atL_range h
+      simp only [RunsS] at hr
+      rcases hr with rfl | ⟨h0, hr⟩ | ⟨-, hr⟩
+      · omega
+      · obtain ⟨hq, hf⟩ := runsL_stop h hr hs
+        refine ⟨fun q hq' ↦ ?_, fun h' ↦ hf ((falls_ite h').1 h0)⟩
+        simp only [RunsS] at hq'
+        rcases hq' with rfl | ⟨-, hq'⟩ | ⟨h1, -⟩
+        · omega
+        · exact hq q hq'
+        · exact absurd h0 h1
+      · have := runsL_range hr; omega
+  | p, .ite x z n, t, s, c', .nonzero h, hr, hs => by
+      have := atL_range h
+      simp only [RunsS] at hr
+      rcases hr with rfl | ⟨-, hr⟩ | ⟨h0, hr⟩
+      · omega
+      · have := runsL_range hr; omega
+      · obtain ⟨hq, hf⟩ := runsL_stop h hr hs
+        refine ⟨fun q hq' ↦ ?_, fun h' ↦ hf ((falls_ite h').2 h0)⟩
+        simp only [RunsS] at hq'
+        rcases hq' with rfl | ⟨h1, -⟩ | ⟨-, hq'⟩
+        · omega
+        · exact absurd h1 h0
+        · exact hq q hq'
+  | p, .match_ x arms, t, s, c', .arm h, hr, hs => by
+      have := atA_range h
+      simp only [RunsS] at hr
+      rcases hr with rfl | hr
+      · omega
+      · obtain ⟨hq, hf⟩ := runsA_stop h hr hs
+        refine ⟨fun q hq' ↦ ?_, hf⟩
+        simp only [RunsS] at hq'
+        rcases hq' with rfl | hq'
+        · omega
+        · exact hq q hq'
+
+theorem runsA_stop : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stmt} {c' : Ctx} {x : V} {j : ℕ},
+    AtA t0 a bs t s c' → RunsA σ x j a bs t → ¬ Falls (walk1 σ s) →
+      (∀ q, RunsA σ x j a bs q → q < t + size s) ∧ ¬ Falls (walkArms σ x j bs)
+  | _, a, b :: bs, t, s, c', x, j, .here h, hr, hs => by
+      have := atL_range h
+      simp only [RunsA] at hr
+      rcases hr with ⟨h0, hr⟩ | ⟨-, hr⟩
+      · obtain ⟨hq, hf⟩ := runsL_stop h hr hs
+        refine ⟨fun q hq' ↦ ?_, fun h' ↦ hf (by rwa [walkArms, ite_eq_left h0] at h')⟩
+        simp only [RunsA] at hq'
+        rcases hq' with ⟨-, hq'⟩ | ⟨h1, -⟩
+        exacts [hq q hq', absurd h0 h1]
+      · have := runsA_range hr; omega
+  | _, a, b :: bs, t, s, c', x, j, .next h, hr, hs => by
+      have := atA_range h
+      simp only [RunsA] at hr
+      rcases hr with ⟨-, hr⟩ | ⟨h0, hr⟩
+      · have := runsL_range hr; omega
+      · obtain ⟨hq, hf⟩ := runsA_stop h hr hs
+        refine ⟨fun q hq' ↦ ?_, fun h' ↦ hf (by rwa [walkArms, ite_eq_right h0] at h')⟩
+        simp only [RunsA] at hq'
+        rcases hq' with ⟨h1, -⟩ | ⟨-, hq'⟩
+        exacts [absurd h1 h0, hq q hq']
+end
+
+end
+
 /-- **A path of a body**: the callees' signatures, the certificate, the memory, the valuation, the parameters' words
 and the body. -/
 structure Sem where
@@ -46,14 +156,18 @@ namespace Sem
 
 variable (S : Sem)
 
-/-- Written when the path reaches `q`. -/
-def W (q : ℕ) : K → Prop := WAt S.sigOf S.H S.rd S.σ S.ws0 0 S.ss q
-
 /-- The path runs position `q`. -/
 def Runs (q : ℕ) : Prop := RunsL S.σ 0 S.ss q
 
 /-- Position `q` holds `s`, top-level in a block of context `c`. -/
 def At (q : ℕ) (s : Stmt) (c : Ctx) : Prop := AtL (root (sizeL S.ss)) 0 S.ss q s c
+
+/-- The path has run a return by `q`. -/
+def RetBy (q : ℕ) : Prop := ∃ p ≤ q, ∃ vs c, S.At p (.ret vs) c ∧ S.Runs p
+
+/-- **Written when the path reaches `q`**: by the events before `q`, or, once the path has run a return, a frame run
+cell guaranteed at return. -/
+def W (q : ℕ) (x : K) : Prop := WAt S.sigOf S.H S.rd S.σ S.ws0 0 S.ss q x ∨ (S.RetBy q ∧ FAX S.H S.σ x)
 
 /-- The calls before `q` have their callees' returned words. -/
 def HM (q : ℕ) : Prop := ∀ e ∈ Before S.σ 0 S.ss q, EvM S.sigOf S.rd S.σ e
@@ -74,8 +188,23 @@ variable {S}
 
 theorem HM.mono {q q' : ℕ} (h : q ≤ q') (hm : S.HM q') : S.HM q := fun e he ↦ hm e (before_mono h he)
 
+theorem W.mono {q q' : ℕ} (h : q ≤ q') {x : K} (hx : S.W q x) : S.W q' x :=
+  hx.imp (wAt_mono h) fun ⟨⟨p, hp, hr⟩, hf⟩ ↦ ⟨⟨p, hp.trans h, hr⟩, hf⟩
+
 theorem Hd.mono {φ : HFact} {q q' : ℕ} (h : q ≤ q') (hf : S.Hd φ q) : S.Hd φ q' :=
-  HFact.Holds.mono (fun _ hx ↦ wAt_mono h hx) hf
+  HFact.Holds.mono (fun _ hx ↦ W.mono h hx) hf
+
+/-- **Before a run position other than a return, what is written is by the events.** -/
+theorem W_wAt {q : ℕ} {s : Stmt} {c : Ctx} (hat : S.At q s c) (hr : S.Runs q) (hs : ∀ vs, s ≠ .ret vs) {x : K}
+    (hx : S.W q x) : WAt S.sigOf S.H S.rd S.σ S.ws0 0 S.ss q x := by
+  refine hx.resolve_right fun h ↦ ?_
+  obtain ⟨⟨p, hp, vs, c', hat', hr'⟩, -⟩ := h
+  rcases Nat.lt_or_ge p q with hlt | hge
+  · have := (runsL_stop hat' hr' fun ⟨_, h⟩ ↦ by cases h).1 q hr
+    simp only [size] at this
+    omega
+  · obtain rfl : p = q := le_antisymm hp hge
+    exact hs vs (atL_unique hat hat').1
 
 theorem root_e : (root (sizeL S.ss)).e = 0 + sizeL S.ss := by simp [root]
 

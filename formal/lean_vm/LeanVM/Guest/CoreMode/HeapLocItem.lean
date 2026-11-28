@@ -570,17 +570,17 @@ theorem defE_div (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x
 
 /-- **A load's cell** (kind 7, a pointer's, `lv = 0`): the pointer's cell plus `r3`; `W[r4]`, if one, that cell
 of scope `X`. -/
-theorem defW_load (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c = true) (hlv : fld x 297 16 = 0) :
+theorem defW_load (hE : GoodE T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c = true) (hlv : fld x 297 16 = 0) :
     (dec T c).addr S.σ = cellAt S.σ (V.n (fld x 109 1048576)) (fld x 129 1048576) ∧
       (fld x 149 1048576 ≠ 1048575 → fld x 149 1048576 < T.nW ∧ lane T.W (3 * fld x 149 1048576) = c ∧
         lane T.W (3 * fld x 149 1048576 + 1) = fld x 233 18446744073709551616 ∧
         lane T.W (3 * fld x 149 1048576 + 2) = fld x 305 18446744073709551616) := by
   unfold defItem dLoad at h
   simp only [natSeq_eq, show Nat.beq 7 7 = true from rfl, Bool.cond_true, Bool.and_eq_true, Bool.or_eq_true] at h
-  obtain ⟨hc, hw⟩ := h
+  obtain ⟨⟨hc, hw⟩, -⟩ := h
   rw [hlv, show Nat.beq 0 1 = false from rfl, show Nat.beq 0 2 = false from rfl, Bool.cond_false,
     Bool.false_or] at hc
-  refine ⟨ptrIs_addr hG.E hc, fun hn ↦ ?_⟩
+  refine ⟨ptrIs_addr hE hc, fun hn ↦ ?_⟩
   rcases hw with hw | hw
   · exact absurd (beq_t hw) hn
   · exact ⟨blt_t hw.1.1.1, beq_t hw.1.1.2, beq_t hw.1.2, beq_t hw.2⟩

@@ -84,13 +84,14 @@ theorem walkOk_spec {g : G} {ss : List Stmt} {n : ℕ} {st0 : WS} {ends : List �
 /-- **What `okBody` checks.** -/
 theorem okBody_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okBody T pows sigOf f H n ends I = true) :
-    items T I = true ∧ paramsN f.params 0 = true ∧ H.fas = [] ∧ H.dups = [] ∧ H.arms = [] ∧ H.sig.term = [] ∧
-      entryOk T n f.params.length H = true ∧ ∃ st, walk (gOf T pows sigOf f H) f.body n ends
+    items T I = true ∧ paramsN f.params 0 = true ∧ faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas = true ∧
+      H.arms = [] ∧ H.sig.term = [] ∧ entryOk T n f.params.length H = true ∧
+      ∃ st, walk (gOf T pows sigOf f H) (bodyC H.dups f.body) n ends
         (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length) = some (n, st) ∧
         done T st = true := by
   simp only [okBody, okBodyW, preBody, Bool.and_eq_true, List.isEmpty_iff] at h
-  obtain ⟨hit, ⟨⟨⟨⟨⟨⟨hp, hfa⟩, hd⟩, ha⟩, ht⟩, he⟩, hw⟩⟩ := h
-  exact ⟨hit, hp, hfa, hd, ha, ht, he, walkOk_spec hw⟩
+  obtain ⟨hit, ⟨⟨⟨⟨⟨hp, hfa⟩, ha⟩, ht⟩, he⟩, hw⟩⟩ := h
+  exact ⟨hit, hp, hfa, ha, ht, he, walkOk_spec hw⟩
 
 /-- **What `okLoop` checks.** -/
 theorem okLoop_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
@@ -128,7 +129,7 @@ theorem okLoop_params {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : H
 theorem okBody_loop {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okBody T pows sigOf f H n ends I = true) (ei : CIdx) (ht : H.sig.term = [(.val 0, ei)]) :
     H.sig.retM = [] ∧ H.sig.postV = [] ∧ H.sig.retEq = [] ∧ H.sig.postQ = [] := by
-  rw [(okBody_parts h).2.2.2.2.2.1] at ht
+  rw [(okBody_parts h).2.2.2.2.1] at ht
   cases ht
 
 /-- **The walk of a body**: the fold of its positions, a state before each (`Local.foldL_spec`), then the exit's
