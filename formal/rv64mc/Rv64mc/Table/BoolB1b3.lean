@@ -12,11 +12,14 @@
     (`ConcatSliceEB.SpecB`), over the same.
   * `stackPointB`: `Placement::stack_point` with no abort under `Fits` of `stBudget` (`StackPointB.specB`), over
     `hnext`, `BoolB1bI.selectorPointW` and `concatSliceEW`.
+  * `eSumRangeB`: `verify_layer`'s projected term (`E::sum` 32) with no abort under `ESumRangeB.Room`
+    (`ESumRangeB.SumSafeB`), over the clmul table, `RMFE_PROJECT` (`ht`) and `BoolB1b.eSumProjectB`; with no
+    `hnext`. It keeps `NEXT` (`eSumRangeW`).
 
   ## Main results
 
   * `powersB`, `powersW`, `concatVecEB`, `concatVecEW`, `concatSliceEB`, `concatSliceEW`,
-    `stackPointB`, `stackPointW`
+    `stackPointB`, `stackPointW`, `eSumRangeB`, `eSumRangeW`
 -/
 
 import Rv64mc.Table.BoolB1a4
@@ -25,6 +28,7 @@ import Rv64mc.Proof.Field.PowersB
 import Rv64mc.Proof.Runtime.ConcatVecEB
 import Rv64mc.Proof.Runtime.ConcatSliceEB
 import Rv64mc.Proof.Multilinear.StackPointB
+import Rv64mc.Proof.Field.ESumRangeB
 
 namespace Rv64mc.Table.BoolB1b3
 
@@ -99,6 +103,25 @@ theorem stackPointW :
   HoldsT.within (Pre := StackPointB.PreB) (B := StackPointB.stBudget) (stackPointB env hnext)
     (fun hE => stackPointB (env.lowerHeap hE) hnext) fun _ _ _ _ _ h hE => StackPointB.preB_lower h hE
 
+omit hnext in
+/-- **`verify_layer`'s projected term with no abort** (function 32). -/
+theorem eSumRangeB (hd : FieldT.ClmulTable env)
+    (ht : ESumProjectT.Tab env Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.link) :
+    ESumRangeB.SumSafeB env (liftProg fns) Idx.Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0
+      Needs.Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0 :=
+  ESumRangeB.total env _ _ _ Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0.tmpl_eq
+    Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0.wf (by decide) (by decide) (by decide)
+    (BoolB1b.eSumProjectB env ht) (FieldT.eMul env hd) (RuntimeT.panicBoundsCheck env)
+
+omit hnext in
+theorem eSumRangeW (hd : FieldT.ClmulTable env)
+    (ht : ESumProjectT.Tab env Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.link) :
+    HoldsT env (liftProg fns) Idx.Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0
+      Needs.Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0 (ESumRangeB.SumPreB env)
+      (fun _ m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + 0) :=
+  HoldsT.within (Pre := ESumRangeB.SumPreB) (B := fun _ _ => 0) (eSumRangeB env hd ht)
+    (fun hE => eSumRangeB (env.lowerHeap hE) hd ht) fun _ _ _ _ _ h hE => ESumRangeB.preB_lower h hE
+
 end Rv64mc.Table.BoolB1b3
 
 /-- info: 'Rv64mc.Table.BoolB1b3.powersB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -132,3 +155,11 @@ end Rv64mc.Table.BoolB1b3
 /-- info: 'Rv64mc.Table.BoolB1b3.stackPointW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1b3.stackPointW
+
+/-- info: 'Rv64mc.Table.BoolB1b3.eSumRangeB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b3.eSumRangeB
+
+/-- info: 'Rv64mc.Table.BoolB1b3.eSumRangeW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b3.eSumRangeW
