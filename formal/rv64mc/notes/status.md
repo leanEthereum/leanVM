@@ -315,7 +315,7 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec (false: writes the root); use whirSpecR (Spec/Whir/StackedOpeningR) | - |
 | 75 | `verifier::whir::derive_config` | 150 | A | Table/WhirP8P3d `deriveConfigW` (windowed, `DeriveConfig.Post` with `DeriveConfigT.PreT` and `PostT`, from the functional total `deriveConfigF`, `Proof/Whir/DeriveConfigW`); the first `DeriveConfig.spec` stays unproved | env; data: WHIR query tables (InData) |
-| 76 | `<verifier::whir::Subspace>::new` | 80 | C | Spec/Whir/Subspace newSpec | - |
+| 76 | `<verifier::whir::Subspace>::new` | 80 | A | Table/WhirP8P3f `subspaceNewW` (windowed, from `SubspaceNewT.PreT` alone, from the functional total `subspaceNewF`, `Proof/Whir/SubspaceNewW`; post `Subspace.NewPost` with `PostT`); the first `newSpec` stays unproved | env; clmul table |
 | 77 | `verifier::whir::sample_queries` | 139 | C | Spec/Whir/Transcript sampleQueriesSpec | - |
 | 79 | `<verifier::whir::Subspace>::at` | 96 | A | Table/WhirP8P3c `subspaceAtW` (windowed, `Subspace.AtPre` with `SubspaceAtT.PreT`, from the functional total `subspaceAtF`, `Proof/Whir/SubspaceAtW`); the first `atSpec` stays unproved | env; clmul table |
 | 80 | `verifier::whir::novel_eval` | 35 | A | Table/WhirP8P3e `novelEvalW` (windowed, `Subspace.EvalPre` with `NovelEvalT.PreT`, from the functional total `novelEvalF`, `Proof/Whir/NovelEvalW`); the first `evalSpec` stays unproved | env; clmul table |
@@ -325,5 +325,5 @@ Family totals are `class count/instructions`.
 | 89 | `<verifier::whir::GluedWeight>::evaluate` | 31 | A | Table/Whir `gluedWeightEvaluate` | clmul table; induced_weight (97) |
 | 97 | `verifier::whir::induced_weight` | 115 | C | Spec/Whir/InducedWeight | - |
 | 116 | `verifier::whir::novel_basis` | 108 | A | Table/WhirP8P3e `novelBasisW` (windowed, `Subspace.BasisPre` with `NovelBasisT.PreT`, from the functional total `novelBasisF`, `Proof/Whir/NovelBasisW`; its post adds that the Model's answer exists on a return and the capacity is at least 1); the first `basisSpec` stays unproved | env; clmul table |
-| 126 | `verifier::whir::subspace_roots` | 165 | A | Table/WhirP8P3f `subspaceRootsW` (windowed, `Subspace.RootsPre` with `SubspaceRootsT.PreT`, from the functional total `subspaceRootsF`, `Proof/Whir/SubspaceRootsW`; its post adds that the Model's answer exists); the first `rootsSpec` stays unproved | env; clmul table |
+| 126 | `verifier::whir::subspace_roots` | 165 | A | Table/WhirP8P3f `subspaceRootsW` (windowed, from `SubspaceRootsT.PreT` alone, from the functional total `subspaceRootsF`, `Proof/Whir/SubspaceRootsW`; its post adds that the Model's answer exists); the first `rootsSpec` stays unproved | env; clmul table |
 | 128 | `verifier::whir::whir_queries` | 21 | A | Table/Whir `whirQueries` | data: WHIR query tables (InData) |

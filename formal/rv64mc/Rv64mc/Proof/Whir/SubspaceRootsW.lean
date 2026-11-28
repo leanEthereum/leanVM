@@ -2,7 +2,7 @@
   Rv64mc.Proof.Whir.SubspaceRootsW
 
   `verifier::whir::subspace_roots(log_n)` computes `Model.subspaceRootsRust` (`FnT`): from `SubspaceRootsT.PreT`
-  and `Subspace.RootsPre`, it ends with `SubspaceRootsT.PostT`, `Subspace.RootsPost` (the slot a fresh vector of the
+  alone (`log_n` anything), it ends with `SubspaceRootsT.PostT`, `Subspace.RootsPost` (the slot a fresh vector of the
   model's roots) and the model's answer existing (`PostW`), writing at most the slot, or the run ends with `a0 = 2`;
   and so its windowed partial contract (`specW`, by `holds_abort_code`). `SubspaceRootsT`'s seven parts re-run with
   values (`SubspaceRootsW/`): `roots` and the layer carried through every part, apart from each other, with the
@@ -10,11 +10,11 @@
 
   ## Main definitions
 
-  * `PreF`, `FnT`, `specW`
+  * `FnT`, `specW`
 
   ## Main results
 
-  * `rts_one`, `total_raw`, `total`, `ofT`
+  * `one_at`, `chain_one`, `total_raw`, `total`, `ofT`
 -/
 
 import Rv64mc.Proof.Whir.SubspaceRootsW.Fin
@@ -142,17 +142,14 @@ theorem total_raw (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp 
         hret3_14.getMem_below_next (by rw [hn]; omega) (by rw [hn]; omega) (fun h => h)]
       exact hc1
 
-/-- The precondition: `SubspaceRootsT.PreT` and `Subspace.RootsPre`. -/
-def PreF (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
-  PreT env regs m ∧ Spec.Whir.Subspace.RootsPre env regs m
-
-/-- **`subspace_roots`' functional total contract.** -/
+/-- **`subspace_roots`' functional total contract**, from `SubspaceRootsT.PreT` alone (`Subspace.RootsPre`'s bound
+    on `log_n` is not needed). -/
 def FnT (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsT env p i need (PreF env) (PostW env) (SretOut Layouts.Vec.byteSize) (Stop := AbortStop)
+  HoldsT env p i need (PreT env) (PostW env) (SretOut Layouts.Vec.byteSize) (Stop := AbortStop)
 
 /-- **`subspace_roots`' windowed partial contract.** -/
 def specW (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsW env p i need (PreF env) (PostW env) (SretOut Layouts.Vec.byteSize)
+  HoldsW env p i need (PreT env) (PostW env) (SretOut Layouts.Vec.byteSize)
 
 theorem ofT {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : FnT env p i need) : specW env p i need :=
   h.holds_abort_code
@@ -168,10 +165,7 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (hsp : Field.SpreadT.specT env p L.spread.idx needS) (hrd : Field.ReduceT.specT env p L.reduce.idx needD)
     (hmm : MemmoveSpecT env p L.memmove.idx needM) (hgo : GrowOneSpecT env 8 8 p L.growOne.idx needG)
     (hpn : Aborts env p L.panicNounwindFmt.idx needP) : FnT env p i need :=
-  Isa.TContract.mono
-    (total_raw env p i L hp hL hnR hnA hnH hnB hnS hnD hnM hnG hnP hres hal hhe hbm hsp hrd hmm hgo hpn)
-    (fun _ _ _ _ ⟨⟨h1, h2, h3, h4, hP, h5⟩, hw⟩ => ⟨⟨h1, h2, h3, h4, hP.1, h5⟩, hw⟩)
-    (fun _ _ _ _ _ _ _ h => h) fun _ _ _ _ _ _ _ h => h
+  total_raw env p i L hp hL hnR hnA hnH hnB hnS hnD hnM hnG hnP hres hal hhe hbm hsp hrd hmm hgo hpn
 
 end Rv64mc.Proof.Whir.SubspaceRootsW
 
