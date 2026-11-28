@@ -6,6 +6,12 @@
 # functions' addresses; libc called through the PLT, so those calls are direct; no tracing spans; built for size
 # but the crates whose speed it needs (the field lanes, the Keccak permutation and GKR, the transcript, the pool); with
 # full debug information, which maps the binary back to the source, and which changes the code a little.
+#
+# The binary is linked from rustc's assembly of the whole program after LTO, target/fv/fv_entry.s, which the proofs
+# read: rustc's own object can differ from its assembly (it did, in one function's registers). Its mergeable sections
+# of constants and strings are made plain (and renamed: LLVM takes `.rodata.cst16` for mergeable), so the linker places each whole and a reference into one stays a section
+# and an offset (`link_check.py`). `asm-object.sh` assembles it with rustc's assembler, and rustc's link command
+# (target/fv/link-args) links that object in place of rustc's.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -20,8 +26,16 @@ small=()
 for crate in verifier aggregation isa claims lean_xmss lean_sphincs lean_da fv_entry stable_lean_vm_core stable_pcs; do
   small+=(--config "profile.release.package.$crate.opt-level=\"s\"")
 done
-RUSTFLAGS="${flags[*]}" CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_DEBUG=2 \
-  cargo +nightly build --release -p fv_entry --bin fv_entry "${small[@]}" \
-  --target x86_64-unknown-linux-gnu -Z build-std=std,panic_abort --target-dir target/fv-build
 mkdir -p target/fv
-cp target/fv-build/x86_64-unknown-linux-gnu/release/fv_entry target/fv/fv_entry
+RUSTFLAGS="${flags[*]}" CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_DEBUG=2 \
+  cargo +nightly rustc --release -p fv_entry --bin fv_entry "${small[@]}" \
+  --target x86_64-unknown-linux-gnu -Z build-std=std,panic_abort --target-dir target/fv-build \
+  -- --emit=asm,link --print "link-args=$PWD/target/fv/link-args"
+# rustc's object, its first argument, and the assembly beside it.
+object=$(grep -o '"[^"]*\.rcgu\.o"' target/fv/link-args | head -1 | tr -d '"')
+sed -E 's/\.section\s+\.rodata\.([^,]*),"aMS?",@progbits,[0-9]+/.section .rodata.plain.\1,"a",@progbits/' \
+  "$(dirname "$object")/fv_entry.s" > target/fv/fv_entry.s
+formal/x86/asm-object.sh target/fv/fv_entry.s target/fv/fv_entry.o
+link=$(sed -e "s#\"$object\"#\"$PWD/target/fv/fv_entry.o\"#" \
+  -e "s#\"-o\" \"[^\"]*\"#\"-o\" \"$PWD/target/fv/fv_entry\"#" target/fv/link-args)
+eval "$link"
