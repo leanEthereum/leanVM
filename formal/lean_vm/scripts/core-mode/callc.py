@@ -7,7 +7,7 @@ not grow.
 
 `results()` returns `{name: dict(pass, sig, cs)}` for the functions whose certificate is complete, and the reasons of the
 others. Usage: python3 -I scripts/core-mode/callc.py --emit [--check] [--why]"""
-import os, re, sys, collections
+import os, re, sys, collections, contextlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, '..'))
@@ -776,9 +776,10 @@ def exp_bounds(h, args, body, np, expc, k=None, acc=None):
                 acc.add((a, B))
 
 
-def infer_one(k, S, allow=None, hcsig=None):
+def infer_one(k, S, allow=None, hcsig=None, sel=None):
     """`hcsig`: callees whose contract is their own heap signature (`callhc.py`), by stable name: their signature
-    as is (`CFun.hcs`), no translation."""
+    as is (`CFun.hcs`), no translation. `sel = (x, n)`: each arm `r` of the parameter selector `V.n x` solved at the
+    root `arm x r` (`heapc.at_sel`, `HLoc.okArm`), the arms' certificates returned unmerged and unchecked (`certs`)."""
     EM = _em()
     params, body = CORE[k]
     np = len(params)
@@ -842,10 +843,11 @@ def infer_one(k, S, allow=None, hcsig=None):
     if dr:
         raise No('own signature dropped')
     sigOf = lambda g: sigs.get(I.callee(g), EM.C.EMPTY)
-    sp = split_of(k)
+    sp = sel or split_of(k)
     certs = []
     for r in (range(sp[1]) if sp else [None]):
-        with I.at_arm(k, (sp[0], r) if sp else None):
+        with I.at_arm(k, (sp[0], r) if sp else None), \
+                (EM.C.at_sel(sp[0], r) if sel else contextlib.nullcontext()):
             G0 = own.clone()
             I.SIGS[k] = G0
             P = I.Pass(k, G0).run()
@@ -860,6 +862,8 @@ def infer_one(k, S, allow=None, hcsig=None):
                 raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
                          str((list(pas.fails) + [('miss',) + m for m in Sv.miss])[0])[:60])
         certs.append(H)
+    if sel:
+        return dict(certs=certs, cs=hs)
     H = split_merge(k, certs, sp[0]) if sp else certs[0]
     # the callees' ghost words, those `hpArgOk` names
     for g, ks, ms in H.gargs:

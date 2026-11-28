@@ -123,7 +123,8 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
   (`c = pk3 d a b`). A `mul d a b`; `E[r1]` the next `E` row (also where `d` has a row: a second row of `d`).
 * 9 `copy`: `E[r1] = (d, E[r2].cell, X)`, `E[r2]` live of value `s` (`c = pk2 d s`). A `copy` or `assertEq` of `d`
   and `s`, either way. `lv = 1`: a zero arm's equation (below).
-* 10 `const`: `E[r1] = (J, c, X)`, `c < 2^32`. A `const J k`, `k = g^c` (`powOf`).
+* 10 `const`: `E[r1] = (J, c, X)`, `c < 2^32`. A `const J k`, `k = g^c` (`powOf`); `lv = 1`: a selector's word
+  (below).
 * 11 `fact`: `F[r1] = (a, b, X, t)`, sides by `lv` (below), `t % 2 = 1` iff `lv = 4`, `t / 2` the guard `Y`. `lv`
   0: `sig.term[r2]`; 1: residual `r2`, `lt`, on the path; 2: the path has arm `J` of `c`; 4: `a` a side of
   `sig.term[r2]` (`hv` 0, 1) or of residual `r2`'s `lt` on the path (`hv` 2, 3), first or second; `X = factSc`.
@@ -256,6 +257,22 @@ Each: what it means on a path, the walk conditions that pin every field, the sou
   * Kind 30, `hv = 2`: as `hv = 0`, the offset `c.off` in `QR[r1]`'s `[a, b)` (`r1 < nQR`) in place of below
     `Q[r1].k`. Sound: as `hv = 0`, with `QR[r1]`'s range.
 
+## Bodies checked arm by arm at a dispatch's selector: meanings
+
+* **A dispatch split** (`okSel x Ts`, `n = |Ts|` arms, the certificate `H` shared). Pinned (`selOk`): `0 < n ≤ 2^32`;
+  every `match` and `dispatch` on `V.n x` of at most `n` arms (`armLeL`); a top-level `dispatch` on `V.n x` with no
+  `ret` at any depth in a statement before it (`selRuns`); arm `r` checked by `okArm` with `Ts[r]`. Sound: on a
+  returning walk the dispatch runs, so `σ (V.n x) = g^i` for an `i` below its arm count, at most `n`; `exists_sel` gives
+  the `r < n` that is the only such index below `n`, so `i = r`; the body at arm `r` walks as the body (`walk_sel`), and
+  its reads are `H`'s.
+* **An arm's walk** (`okArm`): `okBody` of `selF x r f` by `H`, the walk's path holding `arm x r` from the root
+  (`G.root`, by `gArm`; `pathG` wherever the path is read: path facts, residuals `under` it). Sound: given
+  `σ (V.n x) = g^r` (`CCond.Holds`), which the split supplies. A root never holds a `zero` condition: a zero arm's
+  equation (`eqOne`) is live in its arm only, which a root's condition would not bound.
+* **A selector's word** (kind 10, `lv = 1`, a free item, `selOne`). Defines `E[r1] = (J, c, X)`: `σ (V.n J) = g^c`.
+  Pinned: the path has `arm J c`, `r1 = nE`, `X = factSc q ctx`; the item check as kind 10 (`c < 2^32`). Sound: the
+  path's condition (`CCond.Holds`), live where the path is.
+
 ## The walk
 
 `Local.foldL (step g)` from the root context `⟨exit, NONE, 0⟩`, over the body with the continuations of the `ite`s
@@ -264,8 +281,9 @@ and the counters of `W`, `R`, `F`, `E`, `A`, `PF`, `Q`. At position `q`, stateme
 
 * **Frames.** The frames of branches the walk has left are popped (`popF`: those above the one at `c.t`), and the one
   at `c.t` enters its next nonempty arm when `c.a` changed (`Fr.enter`: the arms between are empty, passed, and mark
-  the frame `emp`). Each frame on the stack is then an enclosing branch with the arm the walk is in: the path
-  (`pathOf`: `zero x`/`nonzero x` for an `ite`'s arms, `arm x j` for a `match`'s, `x` the guard's value number).
+  the frame `emp`). Each frame on the stack is then an enclosing branch with the arm the walk is in: the path, after
+  the root's conditions (`pathG`), the frames' (`pathOf`: `zero x`/`nonzero x` for an `ite`'s arms, `arm x j` for a
+  `match`'s, `x` the guard's value number).
   Each arm entered is recorded with its start, end and whether it falls through (no top-level `ret`).
 * **Items at `q`.** Every item of position `q` is consumed in order (`runGo`, each by `one`): the joins of the
   frames popped here (a join needs no `emp` and every arm entered; its sources one per falling-through arm, latest
@@ -327,7 +345,8 @@ a chunk's end (`walkOk_chunkNext`). A split's arm reads `F` of them, `F = selL x
 
 A body split at a selector (`HCert.arms`) is `okSplit`: HeapC's shared checks (`splitOk`), and each arm an `okBody`
 certificate of its own, of the function at that arm (`selF`) by the arm's certificate (`armsGo`, chained by
-`armsGo_cons`).
+`armsGo_cons`). A body checked arm by arm at a dispatch's selector is `okSel`: the selector's checks (`selOk`), and
+each arm an `okArm` certificate of the shared `H` (`okArms`, chained by `okArms_cons`), read at the arm as a split's.
 
 Each test is written with few kernel reduction steps: a statement's dispatch made once per position, a row's
 counter set from the row its item names (a small term), states and frames destructured rather than projected,
@@ -1151,7 +1170,8 @@ def ftArms (l : List (ℕ × ℕ × Bool)) : List (ℕ × ℕ × Bool) :=
   List.rec (motive := fun _ => List (ℕ × ℕ × Bool)) [] (fun a l r => cond a.2.2 (a :: l) r) l
 
 /-- What the walk reads; `lp` a loop helper's tail: its next counter's value and its end; `fas` the frame run cells
-guaranteed at return. -/
+guaranteed at return; `root` the branch conditions holding from the root (`gArm`: a dispatch arm's), never a `zero`
+condition (a zero arm's equation, `eqOne`, holds only inside its arm). -/
 structure G where
   T : Tabs
   pows : PowTree
@@ -1164,6 +1184,10 @@ structure G where
   lp : Option (ℕ × CIdx)
   reads : List (ℕ × List (ℕ × ℕ × Wit))
   fas : List (ℕ × ℕ)
+  root : List CCond
+
+/-- **The branch conditions at a position**: the root's, then the frames'. -/
+def pathG (g : G) (fs : List Fr) : List CCond := g.root ++ pathOf fs
 
 /-- The walk's state: the items left, the frames, the rows of `W`, `R`, `F`, `E`, `A` defined. -/
 structure WS where
@@ -1863,7 +1887,7 @@ def subJ (g : G) (path : List CCond) (x : ℕ) : Bool :=
 def witOne (g : G) (fs : List Fr) (x cw : ℕ) : Bool :=
   natSeq (Nat.mod x 32) fun k =>
     Nat.blt k 6 && Nat.beq (fld x 301 16) 0 && Nat.beq (fld x 25 18446744073709551616) cw &&
-      (!Nat.beq k 4 || subJ g (pathOf fs) x)
+      (!Nat.beq k 4 || subJ g (pathG g fs) x)
 
 /-- **A cell among cells** (kind 18): residual `r2`, on the path, is `subP` of the cell `c` among cells; those cells,
 whose witnesses come next. -/
@@ -1886,7 +1910,7 @@ run extended by the points before it (kind 31), their witnesses next. -/
 def witAt (g : G) (fs : List Fr) (x cw : ℕ) (nx : Ex) : Option Ex :=
   cond (witOne g fs x cw) (some nx)
     (cond (Nat.beq (fld x 25 18446744073709551616) cw)
-      (cond (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathOf fs) x).map fun l => cellsEx l nx)
+      (cond (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathG g fs) x).map fun l => cellsEx l nx)
         (cond (Nat.beq (Nat.mod x 32) 30)
           (cond (Nat.beq (fld x 301 16) 1) (some nx)
             (some (.mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx)))
@@ -1898,8 +1922,8 @@ def witAt (g : G) (fs : List Fr) (x cw : ℕ) (nx : Ex) : Option Ex :=
 /-- A fact (kind 11), the next `F` row. -/
 def factOne (g : G) (q : ℕ) (c : Local.Ctx) (fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
   cond (Nat.beq (fld x 89 1048576) cn.nF && Nat.beq (fld x 233 18446744073709551616) (factSc q c) &&
-      factJ g (cond (Nat.beq (fld x 305 18446744073709551616) 0) (pathOf fs)
-        (.nonzero (Nat.sub (fld x 305 18446744073709551616) 1) :: pathOf fs)) x)
+      factJ g (cond (Nat.beq (fld x 305 18446744073709551616) 0) (pathG g fs)
+        (.nonzero (Nat.sub (fld x 305 18446744073709551616) 1) :: pathG g fs)) x)
     (some (cn.setF (fld x 89 1048576 + 1), cu, .none)) none
 
 /-- An item expected to define a guarantee run's row (kind 21), the run `(c0, S, lo, hi)`. -/
@@ -2030,7 +2054,7 @@ def witROne (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi 
       Nat.beq (fld x 129 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
       Nat.beq (fld x 233 18446744073709551616) hi) (some (cn, cu, nx))
   (cond (ptsIs x c0 S lo hi) ((ptsEx c0 S lo hi nx).map fun e => (cn, cu, e))
-  (cond (Nat.beq k 18 && Nat.beq lv 1 && subRJ g (pathOf fs) x c0 S lo hi)
+  (cond (Nat.beq k 18 && Nat.beq lv 1 && subRJ g (pathG g fs) x c0 S lo hi)
     (some (cn, cu, .witR (fld x 25 18446744073709551616) (fld x 129 1048576) (fld x 169 18446744073709551616)
       (fld x 233 18446744073709551616) nx))
   (cond (Nat.beq k 18 && Nat.beq lv 2 && catJ g.T q x c0 S hi)
@@ -2050,10 +2074,16 @@ def witROne (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi 
 
 /-- **An equation of a zero arm** (kind 9, `lv = 1`): the path has `zero J`, the next `E` row, live from `q`, of the
 cell of a row defined before it (`r2 < nE`). -/
-def eqOne (q : ℕ) (c : Local.Ctx) (fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
+def eqOne (g : G) (q : ℕ) (c : Local.Ctx) (fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
   cond (Nat.beq (fld x 89 1048576) cn.nE && Nat.blt (fld x 109 1048576) cn.nE &&
       Nat.beq (fld x 233 18446744073709551616) (factSc q c) &&
-      (pathOf fs).any (CCond.beq (.zero (fld x 169 18446744073709551616))))
+      (pathG g fs).any (CCond.beq (.zero (fld x 169 18446744073709551616))))
+    (some (cn.setE (fld x 89 1048576 + 1), cu, .none)) none
+
+/-- **A selector's word** (kind 10, `lv = 1`): the path has `arm J c`, the next `E` row, live from `q`. -/
+def selOne (g : G) (q : ℕ) (c : Local.Ctx) (fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
+  cond (Nat.beq (fld x 89 1048576) cn.nE && Nat.beq (fld x 233 18446744073709551616) (factSc q c) &&
+      (pathG g fs).any (CCond.beq (.arm (fld x 169 18446744073709551616) (fld x 25 18446744073709551616))))
     (some (cn.setE (fld x 89 1048576 + 1), cu, .none)) none
 
 /-- One item at `q` by what is expected (`one` but the guard). -/
@@ -2064,8 +2094,9 @@ def oneEx (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn
     cond (Nat.beq (Nat.mod x 32) 11) (factOne g q c fs cn cu x)
     (cond (Nat.beq (Nat.mod x 32) 13) (eItem true cn cu x)
     (cond (Nat.beq (Nat.mod x 32) 16) (joinOne pp cn cu x)
-    (cond (Nat.beq (Nat.mod x 32) 9 && Nat.beq (fld x 297 16) 1) (eqOne q c fs cn cu x)
-    (si cn cu x (Nat.mod x 32)))))
+    (cond (Nat.beq (Nat.mod x 32) 9 && Nat.beq (fld x 297 16) 1) (eqOne g q c fs cn cu x)
+    (cond (Nat.beq (Nat.mod x 32) 10 && Nat.beq (fld x 297 16) 1) (selOne g q c fs cn cu x)
+    (si cn cu x (Nat.mod x 32))))))
   | .wit cw => (witAt g fs x cw .none).map fun e => (cn, cu, e)
   | .witR c0 S lo hi nx => witROne g q fs cn cu x c0 S lo hi nx
   | .runs c0 S lo hi d n nx => match runsNext c0 S lo hi d n nx with
@@ -2282,7 +2313,12 @@ def lpOf (f : Fn) (H : HCert) : Option (ℕ × CIdx) :=
 
 /-- What the walk of `f`'s body reads. -/
 def gOf (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) : G :=
-  ⟨T, pows, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs, lpOf f H, H.reads, H.fas⟩
+  ⟨T, pows, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs, lpOf f H, H.reads, H.fas, []⟩
+
+/-- What the walk of `f`'s body at arm `r` of the selector `V.n x` reads: `gOf`'s, the path holding `arm x r` from the
+root. -/
+def gArm (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x r : ℕ) : G :=
+  ⟨T, pows, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs, lpOf f H, H.reads, H.fas, [.arm x r]⟩
 
 /-- A body with calls and returns but its walk: its parameters `V.n 0, …`, its frame run cells at return (`faOk`), no
 split or termination fact, its tables' entry checks. -/
@@ -2368,6 +2404,92 @@ theorem armsGo_spec {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCe
     | succ i =>
       have := ih i (by simpa using hi) (by simpa using hT)
       simpa [Nat.add_assoc, Nat.add_comm 1 i] using this
+
+/-! ## Bodies checked arm by arm at a dispatch's selector -/
+
+/-- **The dispatch on `V.n x` runs on every returning walk**: a top-level `dispatch` on it, every statement before it
+without a `ret` at any depth (`Memory.Stmt.noRet`). -/
+def selRuns (x : ℕ) (ss : List Stmt) : Bool :=
+  List.rec (motive := fun _ => Bool) false
+    (fun s _ r => match s with
+      | .dispatch y .. => selIs x y || r
+      | s => Memory.Stmt.noRet s && r) ss
+
+/-- **`okArm` but its items**: `preBody` of the function at arm `r` of the selector `V.n x` (`selF`) and the walk of its
+body, the path holding `arm x r` from the root (`gArm`). -/
+def okArmW (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x r n : ℕ) (ends I : List ℕ) :
+    Bool :=
+  preBody T (selF x r f) H n && walkOk (gArm T pows sigOf (selF x r f) H x r) (bodyC H.dups (selF x r f).body) n 0
+    (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length) ends
+
+/-- **An arm of a dispatch's selector**: its items one by one and `okArmW`. -/
+def okArm (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x r n : ℕ) (ends I : List ℕ) :
+    Bool :=
+  items T I && okArmW T pows sigOf f H x r n ends I
+
+/-- Each arm `r` of the selector `V.n x`, from `r`, checked by its certificate (tables, size, arm ends, stream). -/
+def okArms (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x : ℕ) :
+    ℕ → List (Tabs × ℕ × List ℕ × List ℕ) → Bool
+  | _, [] => true
+  | r, (T, n, ends, I) :: Ts => okArm T pows sigOf f H x r n ends I && okArms pows sigOf f H x (r + 1) Ts
+
+/-- **A body's selector `V.n x` of `n` arms**: `0 < n ≤ 2^32`, every `match` and `dispatch` on it of at most `n` arms,
+its dispatch run on every returning walk (`selRuns`). -/
+def selOk (f : Fn) (x n : ℕ) : Bool :=
+  Nat.blt 0 n && Nat.ble n 4294967296 && armLeL x n f.body && selRuns x f.body
+
+/-- **A body checked arm by arm at a dispatch's selector** `V.n x`, the certificate `H` shared: the selector's checks
+(`selOk`), each arm's (`okArms`). -/
+def okSel (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x : ℕ)
+    (Ts : List (Tabs × ℕ × List ℕ × List ℕ)) : Bool :=
+  selOk f x Ts.length && okArms pows sigOf f H x 0 Ts
+
+theorem okArms_nil (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x r : ℕ) :
+    okArms pows sigOf f H x r [] = true := rfl
+
+theorem okArms_cons {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {x r n : ℕ} {T : Tabs}
+    {ends I : List ℕ} {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okArm T pows sigOf f H x r n ends I = true)
+    (hs : okArms pows sigOf f H x (r + 1) Ts = true) : okArms pows sigOf f H x r ((T, n, ends, I) :: Ts) = true := by
+  simp only [okArms, h, hs, Bool.and_self]
+
+theorem okSel_of {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {x : ℕ}
+    {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : selOk f x Ts.length = true)
+    (ha : okArms pows sigOf f H x 0 Ts = true) : okSel pows sigOf f H x Ts = true := by
+  rw [okSel, h, ha, Bool.and_self]
+
+/-- **Every arm checked**: arm `r + i` by the certificate `Ts[i]`. -/
+theorem okArms_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {x : ℕ} :
+    ∀ {r : ℕ} {Ts : List (Tabs × ℕ × List ℕ × List ℕ)}, okArms pows sigOf f H x r Ts = true →
+      ∀ i (hi : i < Ts.length),
+        okArm Ts[i].1 pows sigOf f H x (r + i) Ts[i].2.1 Ts[i].2.2.1 Ts[i].2.2.2 = true
+  | _, [], _, i, hi => absurd hi (Nat.not_lt_zero i)
+  | r, (T, n, ends, I) :: Ts, h, i, hi => by
+    simp only [okArms, Bool.and_eq_true] at h
+    cases i with
+    | zero => exact h.1
+    | succ i =>
+      have := okArms_parts h.2 i (by simpa using hi)
+      simpa [Nat.add_assoc, Nat.add_comm 1 i] using this
+
+/-- **A body checked arm by arm**, unfolded: the selector's checks, and arm `r` by `Ts[r]` for every `r < |Ts|`. -/
+theorem okSel_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {x : ℕ}
+    {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okSel pows sigOf f H x Ts = true) :
+    0 < Ts.length ∧ Ts.length ≤ 4294967296 ∧ armLeL x Ts.length f.body = true ∧ selRuns x f.body = true ∧
+      ∀ r (hr : r < Ts.length),
+        okArm Ts[r].1 pows sigOf f H x r Ts[r].2.1 Ts[r].2.2.1 Ts[r].2.2.2 = true := by
+  simp only [okSel, selOk, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq] at h
+  obtain ⟨⟨⟨⟨h0, hn⟩, hle⟩, hs⟩, ha⟩ := h
+  exact ⟨h0, hn, hle, hs, fun r hr => by simpa using okArms_parts ha r hr⟩
+
+/-- **An arm**, unfolded: its items, `preBody` of the function at the arm and the walk of its body from the root
+`arm x r`. -/
+theorem okArm_parts {T : Tabs} {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {x r n : ℕ}
+    {ends I : List ℕ} (h : okArm T pows sigOf f H x r n ends I = true) :
+    items T I = true ∧ preBody T (selF x r f) H n = true ∧
+      walkOk (gArm T pows sigOf (selF x r f) H x r) (bodyC H.dups (selF x r f).body) n 0
+        (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length) ends = true := by
+  simp only [okArm, okArmW, Bool.and_eq_true] at h
+  exact ⟨h.1, h.2.1, h.2.2⟩
 
 /-! ## Checks in pieces -/
 
@@ -2591,8 +2713,8 @@ theorem walkOk_chunk {g : G} {F : List Stmt → List Stmt} (hF : ∀ a b, F (a +
   have hs : L.drop a ++ R = (L.drop a).take k ++ ((L.drop a).drop k ++ R) := by
     rw [← List.append_assoc, List.take_append_drop]
   unfold walkOk walkFrom
-  rw [hd, hs, hF ((L.drop a).take k), Local.foldL_append, show glue (P :: Q :: Ps) = P.dropLast ++ glue (Q :: Ps) from rfl,
-    foldL_glue hp hz, Local.bindO_some]
+  rw [hd, hs, hF ((L.drop a).take k), Local.foldL_append,
+    show glue (P :: Q :: Ps) = P.dropLast ++ glue (Q :: Ps) from rfl, foldL_glue hp hz, Local.bindO_some]
 
 /-- **A walk past a piece of a chunk leaving no stream** (`walkOk_chunk`). -/
 theorem walkOk_chunk_nil {g : G} {F : List Stmt → List Stmt} (hF : ∀ a b, F (a ++ b) = F a ++ F b)
@@ -2603,7 +2725,8 @@ theorem walkOk_chunk_nil {g : G} {F : List Stmt → List Stmt} (hF : ∀ a b, F 
   have hs : L.drop a ++ R = (L.drop a).take k ++ ((L.drop a).drop k ++ R) := by
     rw [← List.append_assoc, List.take_append_drop]
   unfold walkOk walkFrom
-  rw [hd, hs, hF ((L.drop a).take k), Local.foldL_append, Local.foldL_ends es' (pieceOk_spec hp), Local.bindO_some, List.nil_append]
+  rw [hd, hs, hF ((L.drop a).take k), Local.foldL_append, Local.foldL_ends es' (pieceOk_spec hp), Local.bindO_some,
+    List.nil_append]
 
 /-- **The next chunk**: past the end of the chunk `L`, the walk is the next chunk `M`'s from its start. -/
 theorem walkOk_chunkNext {g : G} {F : List Stmt → List Stmt} {exit p a : ℕ} {L M R : List Stmt} {st : WS}
