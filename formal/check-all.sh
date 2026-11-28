@@ -232,6 +232,8 @@ lean_vm() {
     LeanVM.Wire.roundTrip LeanVM.Wire.oneEncoding LeanVM.Wire.proveWithHash_wireDecodable
   executables
   bg "lean_vm: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
+  bg "lean_vm: the completeness checks reject their certificates' mutants (cplc-mut)" \
+    in_lean_vm python3 -I scripts/cplc-mut/run.py --set fixed --no-build
   bg "lean_vm: the Rust vectors' costly checks (node-vectors)" in_lean_vm .lake/build/bin/node-vectors
   # The tests' runs too slow for the interpreter (`tests/LeanVMTests/Runs.lean`), compiled; `lake env`
   # for the `.olean` it reads.

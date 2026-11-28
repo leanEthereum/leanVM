@@ -46,8 +46,7 @@ the table jumps `(selector value, target cell, table base)`, the range checks' t
 the frame runs' values with their cells `(value, cell)`, the most instructions of each opcode
 (in `Opcode`'s order) a path through the function's code runs (`pmax`), and the chained `match`es `(p, x, ts, y, b)`: top-level statement `p` of the
 body is a `match` on `V.n x` whose arm `k` ends in the table jump through cell `ts[k]`, from the
-table at base `b`, into the arms of the next `match`, on `V.n y` (`chains`); and the bit set of the
-values the body's top-level atoms name (`nv`, `B2C.nvOf` of the body, checked once in `cplWin`). -/
+table at base `b`, into the arms of the next `match`, on `V.n y` (`chains`). -/
 structure Plumb where
   stat : List (ℕ × PC) := []
   sites : List Site := []
@@ -56,7 +55,6 @@ structure Plumb where
   runs : List (ℕ × ℕ) := []
   pmax : List ℕ := []
   chains : List (ℕ × ℕ × List ℕ × ℕ × ℕ) := []
-  nv : ℕ := 0
   /-- The cells past the frame holding the next frame's address `fp·g^fs`: its self cells, where a loop
   helper computes it. -/
   nxt : List ℕ := []

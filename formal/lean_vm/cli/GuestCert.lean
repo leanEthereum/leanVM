@@ -24,13 +24,13 @@ them): `Pack/P{k}/Bundle.lean` (code and certificates), `Checked.lean` (checks) 
 (signatures, which callers import); a function whose checks pass one module's budget has a pack of
 its own, `Pack/<name>/`, its checks in modules `Checked{w}`, its signature in its hash's pack.
 `Data/Cert.lean` lists the certificates, `Data/Pows` the jump table and the powers of `g` the guest
-names; the completeness data (`Data/Plumb`, `CplParts`, `CplArms`), lists of references to the
-packs' (each function's `plumb`, `fs`, `parts`, `arms` in its `Bundle.lean`), the frame sizes; each
-function's sharing certificate (`ShareX`, in its pack's `Shared*`); and the modules the kernel decides
-the checks in (the packs' `Cplw*`, `Shared*` over each function's data and view (`B2CPack`), and
-`Checked/`, `B2C/Shared/`, `B2C/Cplw/`, which link them or check what is not in the packs); each
-function's layout along its core blocks (`Local.Layout`) in its hash pack's `Layout.lean`, and the
-kernel's check of it in `LayoutOk.lean`; its completeness certificate (`B2C.Cplc.CD`: its shared tables
+names; the completeness data (`Data/Plumb`, `CplArms`), lists of references to the packs' (each
+function's `plumb`, `fs` in its `Bundle.lean`), the frame sizes; each function's sharing certificate
+(`ShareX`, in its pack's `Shared*`); and the modules the kernel decides the checks in (the packs'
+`Shared*` over each function's data (`B2CPack`), and `Checked/`, `B2C/Shared/`, which link them or
+check what is not in the packs); each function's layout along its core blocks (`Local.Layout`) in
+its hash pack's `Layout.lean`, and the kernel's check of it in `LayoutOk.lean`; its completeness
+certificate (`B2C.Cplc.CD`: its shared tables
 `Local.Tables`, each offset's justification by a static fact of its block's scope, `CplcGen`) in
 `Cplc.lean`, and the kernel's check of it in `CplcOk.lean`. `lake exe guest-cert --check` writes nothing
 and fails when the files differ. Run it from `lean_vm`.
@@ -44,11 +44,10 @@ frame run (`addr`) its consecutive cells.
 
 A `match` of many straight-line arms (`__loop2_main`'s dispatches on a codeword, `256` inlined arms)
 naming more values than one kernel evaluation should hold (`groupVals`) is a window of its own:
-its soundness and completeness checks are split into groups of `armGroup` arms, sized by the values
-they name, the completeness check's smaller (`splitOf`, `cplVals`; `Check.checkWinS`,
-`B2C.cplWinS`), the window's check from its groups' in a module (`Checked/F*`, `B2C/Cplw/E*`) that
+its soundness checks are split into groups of `armGroup` arms, sized by the values they name
+(`splitOf`; `Check.checkWinS`), the window's check from its groups' in a module (`Checked/F*`) that
 checks the groups too when they fit it (`groupsPerFile`), else imports them from modules of their
-own (`Checked/G*`, `B2C/Cplw/D*`), what the groups share
+own (`Checked/G*`), what the groups share
 computed once (`Checked/X*`, `B2C.winPre`), chained `match`es (`__loop2_main`'s, whose arms jump to
 the next one's) as well. The kernel's time on one
 declaration grows faster than its work, so many small checks beat one large one. A certificate too
@@ -1621,11 +1620,6 @@ def maxGroup : ℕ := 32
 values). -/
 def bigArms : ℕ := 64
 
-/-- The values the arms of a group of the completeness check (`B2C.cplWinS`) name at most
-(`armGroup`): its kernel time grows faster than its values, so its groups are smaller than the
-soundness check's, whose time grows with its values and whose fixed part is the larger. -/
-def cplVals : ℕ := 1024
-
 /-- The arms per group of a split `match` whose arms name `vals` values of their own, `n` arms:
 the largest power of two, at most `maxG`, whose arms name at most `gv` values on average. -/
 def armGroup (maxG gv vals n : ℕ) : ℕ :=
@@ -2170,13 +2164,6 @@ structure Out where
   arms : Array (ℕ × ℕ × ℕ) := #[]
   /-- The most instructions of each opcode a path to a return passes. -/
   best : List ℕ := [0, 0, 0, 0, 0, 0]
-  /-- Before each top-level statement: its index, the position, the counts and set-up cells
-  there, and whether the walk stands at a segment's start (`1`: after a statement a part may
-  follow, `2`: after another, `0`: not at a start). -/
-  marks : Array (ℕ × Pos × List ℕ × ℕ × ℕ) := #[]
-  /-- The callee frames and table reads in flight before each top-level atom after another
-  statement. -/
-  flight : Std.HashMap ℕ (Std.HashMap ℕ (List (ℕ × FC)) × Std.HashMap ℕ (ℕ × ℕ)) := {}
   /-- Each separately counted `match`: its selector and each arm's counts to the join. -/
   armCosts : Array (ℕ × List (List ℕ)) := #[]
   /-- The chained top-level `match`es `(p, x, ts, y, b)` (`B2C.Plumb.chains`). -/
@@ -2521,21 +2508,6 @@ def countRest (s : GSeg) (i : ℕ) (cnt : List ℕ) : List ℕ :=
     | .ins (.jump ..) => bump c 4
     | _ => c) cnt
 
-/-- Where a part of statements `ss` may stop inside segment `s`, from item `i`, with the callee
-frames and table reads `fl` in flight: the first item their facts (and the fixed cells of `st`) do
-not justify, before any branch. -/
-def midStop (c : Ctx) (st : St) (fl : Std.HashMap ℕ (List (ℕ × FC)) × Std.HashMap ℕ (ℕ × ℕ))
-    (ss : List Core.Stmt) (s : GSeg) (i : ℕ) : ℕ := Id.run do
-  let st := (lookahead c { st with frames := fl.1, targets := fl.2 } ss).1
-  let mut k := i
-  repeat
-    match s.items[k]? with
-    | some (.ins (.instr pc ins)) => if justify c st pc ins then k := k + 1 else break
-    | some (.ins (.jump oc od of)) => if cellK c st oc && cellK c st od && cellK c st of then k := k + 1 else break
-    | some (.fact _) => k := k + 1
-    | _ => break
-  return k
-
 mutual
 partial def block (ss : List Core.Stmt) (p : Pos) (st : St) (top : Bool := false)
     (chainSel : Option ℕ := none) : M (Option (Pos × St)) := do
@@ -2548,26 +2520,13 @@ partial def block (ss : List Core.Stmt) (p : Pos) (st : St) (top : Bool := false
   -- whether the walk passed items since it last stood at a segment's start
   let mut moved := p.2 != 0
   let mut nTop := 0
-  let mut prevOk := false
-  let mut prevAtom := false
   -- the next `match` entered from the arms of a chained one: its selector cell and arms
   let mut entered : Option (ℕ × List ℕ) := none
   repeat
     if top then
-      let fl := if moved then 0 else if prevOk then 1 else 2
-      modify fun o => { o with marks := o.marks.push (nTop, p, st.cnt, st.uq, fl) }
-      if !prevAtom then
-        modify fun o => { o with flight := o.flight.insert nTop (st.frames, st.targets) }
       if let some e := entered then
         modify fun o => { o with entered := o.entered.insert nTop e }
     nTop := nTop + 1
-    prevAtom := match ss with
-      | .atom _ :: _ => true
-      | _ => false
-    prevOk := match ss with
-      | .ite .. :: _ | .match_ .. :: _ | .callIf .. :: _ => true
-      | .call _ _ [] :: _ | .dispatch _ _ _ [] :: _ => true
-      | _ => false
     match ss with
     | [] =>
       -- an arm of a chained `match` ends in the next one's table jump through selector cell `o`
@@ -3266,7 +3225,6 @@ and runs, as a `B2C.Plumb` literal; fails if the completeness walk does. -/
 def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap ℕ (List ℕ))
     (expTable : Std.HashMap ℕ ℕ) (j : ℕ) (cf : Core.Fn) (locs : List ℕ) (segs : Array GSeg)
     (fsz : ℕ) : Except String (String × List (ℕ × Cpl.PC) × List (ℕ × ℕ) × List (ℕ × ℕ) ×
-      Array (ℕ × Pos × List ℕ × ℕ × ℕ) × (ℕ → List Core.Stmt → GSeg → ℕ → ℕ) ×
       Array (ℕ × List (List ℕ)) × Std.HashMap ℕ (ℕ × List ℕ) × PlumbD) := do
   let f := fns[j]!
   let F := factsOf T f (j == 1)
@@ -3369,15 +3327,10 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
             throw s!"{f.name}: value {v.idx} of statement {s} at chain target {cell v.idx}"
   let pmax := out.best
   let statL := plumb.toList.mergeSort (·.1 ≤ ·.1)
-  -- the values the body's top-level atoms name (`B2C.nvOf`)
-  let nv := cf.body.foldl (fun s st => match st with
-    | .atom a => (LeanVM.Guest.Memory.atomUses a).foldl (fun s v =>
-        if v.path.isEmpty && v.tag == 0 then s ||| (1 <<< v.idx) else s) s
-    | _ => s) 0
   let pd : PlumbD := ⟨(byKey.toList.mergeSort (fun a b => a.2.2.1 ≤ b.2.2.1)).map fun ((a, r), (q, rp, tg)) =>
     (a, r, q, rp, tg.getD 0), arms, chains⟩
   return (·, statL, tmps.map (fun v => (v.idx, cell v.idx)), runs.map (fun v => (v.idx, cell v.idx)),
-    out.marks, fun t => Cpl.midStop ctx st0 (out.flight.getD t ({}, {})), out.armCosts, out.entered, pd) <|
+    out.armCosts, out.entered, pd) <|
     s!"/-- `{f.name}`. -/
 noncomputable def plumb{j} : B2C.Plumb where
   stat := {listText stat}
@@ -3387,7 +3340,6 @@ noncomputable def plumb{j} : B2C.Plumb where
   runs := {listText (runs.map vc)}
   pmax := {listText (pmax.map toString)}
 " ++ (if chains.isEmpty then "" else s!"  chains := {listText (chains.map chainText)}
-") ++ (if nv == 0 then "" else s!"  nv := 0x{String.ofList (Nat.toDigits 16 nv)}
 ") ++ (if nxt.isEmpty then "" else s!"  nxt := {listText (nxt.map toString)}
 ")
 
@@ -3537,7 +3489,7 @@ structure FnInfo where
   cert : String
   cellMods : List String
   sig : String
-  /-- Its completeness and sharing data (`plumb`, `fs`, `parts`, `arms`). -/
+  /-- Its completeness and sharing data (`plumb`, `fs`). -/
   b2c : String
   deriving Inhabited
 
@@ -3699,7 +3651,7 @@ def winFixed : ℕ := 100
 /-- The windows (parts, groups of arms) a module of checks holds at most. -/
 def perFile : ℕ := 8
 
-/-- The checks a pack's module of completeness or sharing checks (`Cplw*`, `Shared*`) holds at
+/-- The checks a pack's module of sharing checks (`Shared*`) holds at
 most, within its budget: most are light, so the count binds and the module is mostly its import. -/
 def packPerFile : ℕ := 24
 
@@ -3797,12 +3749,11 @@ function's view of the program, in its pack's `Checked` (`packsOf`), a large fun
 of its own pack (`Pack/<name>/Checked{w}`, named after their first window), a window of one `match`
 split by arms in modules of `Checked/`; the packs' data and signatures; each function as its pack
 has it (`Checked/Link*`); the links of the windows over views to `WinOk` and each function's
-`CheckOk` (`Checked/Fn*`), and each subtree of the power tree's checks; with the completeness and
-sharing data (`b2c`), each function's data as `B2C` has it, the completeness parts of those whose
-completeness checks are in their packs (`packed`, `B2CPack`) (`Checked/Link*`). -/
+`CheckOk` (`Checked/Fn*`), and each subtree of the power tree's checks; with the sharing data
+(`b2c`), each function's data as `B2C` has it (`Checked/Link*`). -/
 def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : List ℕ) (wins : Array (ℕ × ℕ × ℕ))
     (ps : Array (ℕ × ℕ)) (nPow : ℕ) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))))
-    (packed : ℕ → Bool) (b2c : Bool) : List (System.FilePath × String) := Id.run do
+    (b2c : Bool) : List (System.FilePath × String) := Id.run do
   let fns := Data.functions.toArray
   -- a function cut in windows has its `CheckOk` from its windows'
   let cut (j : ℕ) : Bool := wins.any fun (j', w, _) => j' == j && w > 0
@@ -3978,7 +3929,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
   let sigFiles := (chunksOf linkBlock ((List.range (fns.size - 1)).map (· + 1))).map fun (js, c) =>
     let n := s!"Link{c / linkBlock}"
     (n, checkedHeader n "Compiled functions as their packs have them, and their signatures as `glob` has them." ++
-      "public import LeanVM.Guest.CheckWinC\npublic import LeanVM.Guest.B2C.Cpl\n" ++
+      "public import LeanVM.Guest.CheckWinC\npublic import LeanVM.Guest.B2C.Defs\n" ++
       "meta import LeanVM.Guest.KernelLit\nimport all LeanVM.Guest.Data.Functions\n" ++
       String.join ((js.map fun j => [bundleMod j, sigMod j, I[j]!.coreMod]).flatten.eraseDups.map
         fun m => s!"public import {m}\n") ++
@@ -3996,10 +3947,6 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
         (if b2c then
           s!"kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb\n\n" ++
           s!"kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs\n\n"
-        else "") ++
-        (if packed j then
-          s!"kernel_rfl partsEq{j} : B2C.cplPartsOf {j} = Fn.«{k}».parts\n\n" ++
-          s!"kernel_rfl armsEq{j} : listElementOrDefault Data.cplArms {j} [] = Fn.«{k}».arms\n\n"
         else "")) ++
       "end\nend LeanVM.Guest.Checked\n")
   let blocks := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>
@@ -4011,7 +3958,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       let locs := if alone j then (groups.toList.filter (·.1 == j)).map fun (_, ws) => packMod I_j.key (locName ws)
         else [packMod (dirOf j) "Checked"]
       if (ownW j).isEmpty then [] else locs).eraseDups
-    -- what the links' statements name (`link{j}`, public: `B2C/Cplw/Fn*`, `B2C/Shared/Fn*` read them)
+    -- what the links' statements name (`link{j}`, public: `B2C/CplcFn/Fn*`, `B2C/Shared/Fn*` read them)
     let linked := (js.flatMap fun j =>
       [I[j]!.coreMod, bundleMod j] ++ I[j]!.callees.map sigMod).eraseDups
     (s!"Fn{b}", checkedHeader s!"Fn{b}" "Each compiled function checked, every window, and its windows' obligations." ++
@@ -4048,6 +3995,9 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
 
 def sharedDir : System.FilePath := "LeanVM/Guest/B2C/Shared"
 
+/-- The completeness glue, each function's `CplOk` from its pack's checks (`B2C/CplcFn/Fn{b}`). -/
+def cplcFnDir : System.FilePath := "LeanVM/Guest/B2C/CplcFn"
+
 /-- The index of the sharing checks, `B2C/Shared.lean`: every function's `ShareChecked` from the glue
 modules `glue` (`B2C/Shared/Fn*`, `B2CPack`). -/
 def sharedIndex (n : ℕ) (glue : List String) : System.FilePath × String :=
@@ -4059,201 +4009,7 @@ def sharedIndex (n : ℕ) (glue : List String) : System.FilePath × String :=
 
 namespace CplK
 
-/-!
-## The completeness walk's parts
-
-`B2C.cplWin j i k` walks part `k` of window `i` of function `j` by its own kernel evaluation,
-from the data `Data.cplParts` gives it (`[s, J, x, m, set, d, jp, b, u]`): its first statement
-`s` in the window, the code offset `J` of the segment it starts at, the most instructions of each
-opcode a path passes up to there, and the callee frame pointer and dispatch target cells set up
-on the paths there (a bit set). The data are the completeness walk's (`Cpl.block`'s marks), the
-same counts the kernel's walk takes. A part starts at a segment's start after a statement the
-kernel's walk may stop after (`ite`, `match_`, a call or dispatch returning nothing, a `callIf`),
-never between a `match` or `dispatch` and the top-level atom naming its selector; a costly window
-whose statements are mostly atoms is cut inside its first segment, after the items the earlier
-statements' facts justify (`Cpl.midStop`). A window is
-cut in parts so that each part's walk is cheap enough (`partCost`), and the checks are grouped in
-modules (`modCost`).
--/
-
-/-- The most a part may cost (instructions passed, plus `stmtCost` per statement). -/
-def partCost : ℕ := 3000
-
-/-- What a statement costs the walk besides its instructions. -/
-def stmtCost : ℕ := 2
-
-/-- The most a module of checks may cost (its parts' costs and windows' instructions). Each module
-costs the kernel about a second to import, so a module holds several parts (`perFile`), functions
-together. -/
-def modCost : ℕ := 8000
-
-/-- A part this costly has a module of its own. -/
-def heavyCost : ℕ := 4000
-
-/-- The functions each part of which has a module of its own: their parts take minutes each, far
-more than their costs say (`verify_tables`: 5 to 6 minutes on h2), so a module of several would only
-delay the build's end. -/
-def heavyFns : List String := ["verify_tables"]
-
-/-- One function's parts: per window, its parts' data and their costs. -/
-structure FnParts where
-  j : ℕ
-  name : String
-  wins : List (List (List ℕ))
-  costs : List (List ℕ)
-  /-- The windows' instructions. -/
-  sizes : List ℕ := []
-
-/-- The selectors of the `match`es and dispatches of a statement. -/
-partial def selectors : Core.Stmt → List Core.V
-  | .ite _ z n => z.flatMap selectors ++ n.flatMap selectors
-  | .match_ v arms => v :: arms.flatMap (·.flatMap selectors)
-  | .dispatch v _ _ _ => [v]
-  | _ => []
-
-/-- The statements a part may not start at: between the last top-level atom before a `match` or
-dispatch naming its selector and it. -/
-def forbidden (body : Array Core.Stmt) (nargs : ℕ) : Std.HashSet ℕ := Id.run do
-  let mut out : Std.HashSet ℕ := {}
-  for t in [0:body.size] do
-    for v in selectors body[t]! do
-      if v.idx < nargs then continue
-      let d? := (List.range t).reverse.find? fun d => match body[d]! with
-        | .atom a => (Memory.atomUses a).contains v
-        | _ => false
-      if let some d := d? then
-        for m in [d + 1:t + 1] do out := out.insert m
-  return out
-
-/-- The counts and set-up cells at code offset `J` from a mark at statement `a`: the mark's, and
-the items of its segment before `J`. -/
-def atOffset (segMap : Std.HashMap ℕ GSeg) (entry J : ℕ) (m : ℕ × Pos × List ℕ × ℕ × ℕ) :
-    List ℕ × ℕ :=
-  let (_, (sg, i), cnt, uq, _) := m
-  if i == 0 && sg == J then (cnt, uq) else
-    match segMap.get? sg with
-    | some s =>
-      -- each instruction's pc: an executed instruction carries it, a `JUMP` follows the last
-      let pcs := (s.items.toList.foldl (fun (acc : List (Option ℕ) × ℕ) it => match it with
-        | .ins (.instr pc _) => (some pc :: acc.1, pc + 1)
-        | .ins (.jump ..) | .branch .. => (some acc.2 :: acc.1, acc.2 + 1)
-        | _ => (none :: acc.1, acc.2)) ([], entry + s.start)).1.reverse
-      let before := ((s.items.toList.zip pcs).drop i).filter fun (_, pc) => match pc with
-        | some pc => pc < entry + J
-        | none => false
-      (Cpl.countRest ⟨s.start, s.env, (before.map (·.1)).toArray, s.exit⟩ 0 cnt, uq)
-    | none => (cnt, uq)
-
-/-- The instructions a path passes up to a mark. -/
-def insAt (m : ℕ × Pos × List ℕ × ℕ × ℕ) : ℕ := m.2.2.1.foldl (· + ·) 0
-
-/-- **The parts of function `j`'s windows** (`starts` their first statements, `offs` their code
-offsets, `sizes` their instructions), from the completeness walk's marks. -/
-def partsOf (j : ℕ) (f : CompiledFunction) (F : GFacts) (cf : Core.Fn) (segs : Array GSeg) (starts : Array ℕ)
-    (wins0 : List (ℕ × List (ℕ × Sym) × ℕ)) (sizes : List ℕ) (marks : Array (ℕ × Pos × List ℕ × ℕ × ℕ))
-    (stopAt : ℕ → List Core.Stmt → GSeg → ℕ → ℕ) (ent : Std.HashMap ℕ (ℕ × List ℕ))
-    (entW : List (ℕ × ℕ × List ℕ)) : Except String FnParts := do
-  let segMap := segs.foldl (fun m s => m.insert s.start s) ({} : Std.HashMap ℕ GSeg)
-  let offs := wins0.map (·.1)
-  let body := cf.body.toArray
-  let bad := forbidden body cf.params.length
-  let nw := starts.size
-  let zero : List ℕ := [0, 0, 0, 0, 0, 0]
-  let mut wins : Array (List (List ℕ)) := #[]
-  let mut costs : Array (List ℕ) := #[]
-  for w in [0:nw] do
-    let a := starts[w]!
-    let b := if w + 1 < nw then starts[w + 1]! else body.size
-    -- an entered window starts at the chained `match` the completeness walk enters there
-    match entW.find? (·.1 == w), ent.get? a with
-    | some (_, sel, succ), some e => unless e == (sel, succ) do
-        throw s!"{f.name}: window {w} entered at {sel} {succ}, the completeness walk at {e}"
-    | none, none => pure ()
-    | _, _ => throw s!"{f.name}: window {w} entered in one walk only"
-    let (c0, u0) := if w == 0 then (zero, 0) else
-      match marks[a]? with
-      | some m => atOffset segMap f.entryPc (offs.getD w 0) m
-      | none => (zero, 0)
-    let cost (s e : ℕ) : ℕ :=
-      let ins (t : ℕ) : ℕ := (marks[t]?.map insAt).getD (insAt (marks.back?.getD (0, (0, 0), zero, 0, 0)))
-      (ins e - ins s) + stmtCost * (e - s)
-    let cands := (List.range (b - a)).filterMap fun d =>
-      let t := a + d
-      if d == 0 || bad.contains t then none
-      else match marks[t]? with
-        | some (_, (_, 0), _, _, 1) => some t
-        | _ => none
-    -- as many parts as the window's cost needs, each cut at the start nearest its share
-    let total := cost a b
-    let n := (total + partCost - 1) / partCost
-    let mut cuts : Array ℕ := #[]
-    for k in [1:n] do
-      let goal := total * k / n
-      let prev := cuts.back?.getD a
-      let best := (cands.filter (prev < ·)).foldl (fun (o : Option ℕ) t => match o with
-        | some u => if (if cost a t ≥ goal then cost a t - goal else goal - cost a t) <
-            (if cost a u ≥ goal then cost a u - goal else goal - cost a u) then some t else some u
-        | none => some t) none
-      if let some t := best then cuts := cuts.push t
-    -- a part starts at each chained `match` entered from the one before
-    let entCuts := (List.range (b - a)).filterMap fun d =>
-      if d != 0 && ent.contains (a + d) then some (a + d) else none
-    cuts := ((cuts.toList ++ entCuts).eraseDups.mergeSort (· ≤ ·)).toArray
-    -- each part: its first statement, segment and counts and set-up cells there
-    let starts0 : List (ℕ × ℕ × List ℕ × ℕ) := (a, offs.getD w 0, c0, u0) :: cuts.toList.map fun t =>
-      match marks[t]? with
-      | some (_, (sg, _), cnt, uq, _) => (t, sg, cnt, uq)
-      | none => (t, 0, zero, 0)
-    let ends0 := cuts.toList ++ [b]
-    let stmtsOf (x y : ℕ) : List Core.Stmt := (body.toList.drop x).take (y - x)
-    let mut ps : List (List ℕ) := []
-    let mut partCosts : List ℕ := []
-    for ((sa, J, cS, uS), se) in starts0.zip ends0 do
-      let pc := cost sa se + sizes.getD w 0
-      ps := ps ++ [(sa - a) :: (if sa == a then 0 else J) :: cS ++ [uS] ++ (match ent.get? sa with
-        | some (o, succ) => [0, 1, o] ++ succ
-        | none => [])]
-      -- a costly part that is mostly a run of atoms walked inside one segment from the part's start:
-      -- cut that run inside the segment, by statements
-      let isAtom (x : ℕ) : Bool := match body[x]? with
-        | some (.atom _) => true
-        | _ => false
-      let runs := (List.range (se - sa)).filterMap fun d =>
-        let x := sa + d
-        let fresh := x == sa || (match marks[x]? with
-          | some (_, (_, 0), _, _, _) => true
-          | _ => false)
-        if isAtom x && (x == sa || !isAtom (x - 1)) && fresh then
-          some (x, ((List.range (se - x)).takeWhile fun e => isAtom (x + e)).length)
-        else none
-      let best := runs.foldl (fun (o : Option (ℕ × ℕ)) r => match o with
-        | some q => if r.2 > q.2 then some r else some q
-        | none => some r) none
-      let mut mids : Array (ℕ × ℕ) := #[]
-      if let some (t0, len) := best then
-        if pc > partCost && 2 * len ≥ se - sa && t0 == sa then
-          -- the window's own segments, as the kernel's walk has them
-          let (J0, env0, e0) := wins0.getD w (0, [], f.instructionCount)
-          let segW := execG F f J0 e0 (env0.foldl (fun m (o, s) => m.insert o s) {})
-          if let some s0 := segW.find? (·.start == J) then
-            let nm := (pc + partCost - 1) / partCost
-            let mut prevS := sa
-            let mut prevM := 0
-            for k in [1:nm] do
-              let s := t0 + len * k / nm
-              if s ≤ prevS || bad.contains s then continue
-              let m := stopAt t0 (stmtsOf prevS s) s0 prevM
-              if m ≤ prevM || m ≥ s0.items.size then continue
-              mids := mids.push (s, m)
-              prevS := s
-              prevM := m
-            ps := ps ++ mids.toList.map fun (s, m) =>
-              let cnt := Cpl.countRest ⟨s0.start, s0.env, (s0.items.toList.take m).toArray, s0.exit⟩ 0 cS
-              (s - a) :: J :: cnt ++ [uS, m]
-      partCosts := partCosts ++ (List.range (mids.size + 1)).map fun _ => pc / (mids.size + 1)
-    wins := wins.push (if ps.length == 1 && c0 == zero && u0 == 0 && !ent.contains a then [] else ps)
-    costs := costs.push partCosts
-  return ⟨j, f.name, wins.toList, costs.toList, sizes⟩
+/-! ## The separately counted `match`es' data (`Data/CplArms.lean`) -/
 
 def header (mod what : String) : String :=
   s!"/-
@@ -4266,8 +4022,6 @@ def header (mod what : String) : String :=
 module
 
 "
-
-def cplwDir : System.FilePath := "LeanVM/Guest/B2C/Cplw"
 
 def partText (p : List ℕ) : String := listText (p.map toString)
 
@@ -4298,7 +4052,7 @@ def armsText (rows : List (Array (ℕ × List (List ℕ)))) (armFn : ℕ) (armMa
     "public import LeanVM.Guest.Code\n\n/-!\nFunction `j`'s entry is a list of `(x, costs)`: the `match` on the renumbered value `x` has its\n" ++
     "arms counted separately, arm `k` at most `costs[k]` instructions of each opcode (in `Opcode`'s\n" ++
     "order) from its segment to the join, the callees' apart. Every other `match` counts its arms by\n" ++
-    "their maximum. Checked by `B2C.cplWin`.\n-/\n\nnamespace LeanVM.Guest.Data\n\nset_option maxRecDepth 100000\n\n@[expose] public section\n\n" ++
+    "their maximum. Read by the local completeness checks (`B2C.Cplc`).\n-/\n\nnamespace LeanVM.Guest.Data\n\nset_option maxRecDepth 100000\n\n@[expose] public section\n\n" ++
     defs ++
     "/-- The function whose `match`es count their arms separately (`0`: none). -/\n" ++
     s!"def armFn : ℕ := {armFn}\n\n" ++
@@ -4319,113 +4073,6 @@ def armsFile (P : List Core.Fn) (rows : List (Array (ℕ × List (List ℕ)))) :
     | [j] => (List.range 6).map fun k => armMaxW (rows.getD j #[]) k ((P.getD (j - 1) default).body)
     | _ => List.replicate 6 0
   return armsText rows armFn armMax
-
-/-- The decide modules `B2C/Cplw/C*.lean` of the functions `fps` whose checks stay out of the packs
-(`B2CPack`), and the index `B2C/Cplw.lean` of the `n` functions, the packs' through the modules
-`glue`. -/
-def cplFiles (fps : List FnParts) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ)))) (n : ℕ)
-    (glue : List String) (key : ℕ → String) : List (System.FilePath × String) := Id.run do
-  -- the checks, in modules of consecutive parts
-  -- a heavy part (a costly one, or one of `heavyFns`) has a module of its own
-  -- a window of more than 2000 instructions (`bigWin`: `__loop2_main`'s chained `match`es) is checked
-  -- in a module of its own at 1M heartbeats, as its soundness check (`Checked`)
-  let bigSet : Std.HashSet (ℕ × ℕ) := fps.foldl (fun h fp =>
-    fp.sizes.zipIdx.foldl (fun h (sz, i) => if sz > 2000 then h.insert (fp.j, i) else h) h) {}
-  let bigWin (j i : ℕ) : Bool := bigSet.contains (j, i)
-  let items := fps.flatMap fun fp => (fp.costs.zipIdx.flatMap fun (cs, i) =>
-    if splits.contains (fp.j, i) then [] else
-    cs.zipIdx.map fun (c, k) =>
-      (fp.j, i, k, if heavyCost ≤ c || heavyFns.contains fp.name || bigWin fp.j i then modCost else c))
-  let mut groups : Array (Array (ℕ × ℕ × ℕ)) := #[#[]]
-  let mut size := 0
-  for (j, i, k, c) in items do
-    if (size + c > modCost || (groups.back!).size ≥ perFile) && size > 0 then
-      groups := groups.push #[]
-      size := 0
-    groups := groups.modify (groups.size - 1) (·.push (j, i, k))
-    size := size + c
-  let names := (fps.map fun fp => (fp.j, fp.name)).foldl (fun m (j, s) => m.insert j s) ({} : Std.HashMap ℕ String)
-  let mname (js : Array (ℕ × ℕ × ℕ)) : String := let p := js[0]?.getD (0, 0, 0); s!"C_{key p.1}_{p.2.1}_{p.2.2}"
-  -- a function's `CplWinOk` goes with its parts when they share a module, else in the index
-  let modOf : Std.HashMap ℕ (List ℕ) := groups.toList.zipIdx.foldl (fun m (js, g) =>
-    js.foldl (fun m (j, _, _) => m.insert j ((g :: m.getD j []).eraseDups)) m) {}
-  let okText (fp : FnParts) : String :=
-    let nw := fp.wins.length
-    s!"theorem ok{fp.j} : CplWinOk {fp.j} := by\n  intro i hi k hk\n" ++
-    s!"  have hc : (certOf {fp.j}).cuts.length = {nw - 1} := by decide +kernel\n  rw [hc] at hi\n  interval_cases i\n" ++
-    String.join (fp.costs.zipIdx.map fun (cs, i) =>
-      s!"  · have hn : nParts {fp.j} {i} = {cs.length} := by decide +kernel\n    rw [hn] at hk\n    interval_cases k\n" ++
-      String.join ((List.range cs.length).map fun k => s!"    · exact cw{fp.j}_{i}_{k}\n")) ++ "\n"
-  -- a function with a split window has its `CplWinOk` in the index, which sees the split modules
-  let homeOf (fp : FnParts) : Option ℕ := if splits.toList.any (·.1.1 == fp.j) then none else
-    match modOf.getD fp.j [] with
-    | [g] => some g
-    | _ => none
-  let files := groups.toList.zipIdx.map fun (js, g) =>
-    (cplwDir / (mname js ++ ".lean"), header ("B2C.Cplw." ++ mname js)
-      "The kernel's completeness checks of parts of windows of compiled functions." ++
-      "public import LeanVM.Guest.B2C.Cpl\npublic import Mathlib.Tactic.IntervalCases\nimport all LeanVM.Guest.Data.Functions\n\n" ++
-      asyncOff ++ "namespace LeanVM.Guest.B2C.Cplw\n\n@[expose] public section\n\n" ++
-      String.join (js.toList.map fun (j, i, k) =>
-        (if bigWin j i then "set_option maxHeartbeats 1000000 in\n" else "") ++
-        s!"/-- `{names.getD j ""}`, window {i}, part {k}. -/\n" ++
-        s!"theorem cw{j}_{i}_{k} : cplWin {j} {i} {k} = true := by decide +kernel\n\n") ++
-      String.join ((fps.filter fun fp => homeOf fp == some g).map okText) ++
-      "end\nend LeanVM.Guest.B2C.Cplw\n")
-  -- a window of one split `match`: a module per group of arms, and one for the window
-  let gArgs (g : ℕ × ℕ × List (ℕ × ℕ)) : String :=
-    let r (k : ℕ) : ℕ × ℕ := g.2.2.getD k (0, 0)
-    s!"{g.1} {g.2.1} {(r 1).1} {(r 1).2} {(r 0).1} {(r 0).2}"
-  let gTup (g : ℕ × ℕ × List (ℕ × ℕ)) : String :=
-    let r (k : ℕ) : ℕ × ℕ := g.2.2.getD k (0, 0)
-    s!"({g.1}, {g.2.1}, {(r 1).1}, {(r 1).2}, {(r 0).1}, {(r 0).2})"
-  let splitFiles := (splits.toList.mergeSort (fun a b => a.1 ≤ b.1)).flatMap fun ((j, w), gs) =>
-    let chunks := chunksOf groupsPerFile gs.zipIdx
-    -- groups that fit one module are checked in the window's
-    let one := chunks.length == 1
-    let gname (k : ℕ) : String := s!"D_{key j}_{w}_{k}"
-    let groupText (c : List ((ℕ × ℕ × List (ℕ × ℕ)) × ℕ)) : String :=
-      String.join (c.map fun (g, k) =>
-        s!"/-- `{names.getD j ""}`, window {w}, arms {g.1} to {g.2.1 - 1}. -/\n" ++
-        s!"theorem cg{j}_{w}_{k} : cplWinS {j} {w} {gArgs g} = true :=\n" ++
-        s!"  cplWinS_of_pre Checked.x{j}_{w}_eq (by decide +kernel)\n\n")
-    let gfiles := if one then [] else chunks.map fun (c, k) =>
-      (cplwDir / (gname k ++ ".lean"), header ("B2C.Cplw." ++ gname k)
-        "The kernel's completeness checks of groups of arms of a window of one `match`." ++
-        s!"public import LeanVM.Guest.B2C.CplSplit\npublic import LeanVM.Guest.Checked.X_{key j}_{w}\nimport all LeanVM.Guest.Data.Functions\n\n" ++ asyncOff ++
-        "namespace LeanVM.Guest.B2C.Cplw\n\n@[expose] public section\n\n" ++
-        groupText c ++ "end\nend LeanVM.Guest.B2C.Cplw\n")
-    let nG := gs.length
-    let pats := " | ".intercalate ((List.range nG).map fun _ => "rfl")
-    let wname := s!"E_{key j}_{w}"
-    let wfile := (cplwDir / (wname ++ ".lean"), header ("B2C.Cplw." ++ wname)
-        "The kernel's completeness check of a window of one `match`, by groups of its arms." ++
-      "public import LeanVM.Guest.B2C.CplSplit\n" ++
-      (if one then s!"public import LeanVM.Guest.Checked.X_{key j}_{w}\n" else "") ++ "import all LeanVM.Guest.Data.Functions\n" ++
-      (if one then "\n" ++ asyncOff
-        else String.join (chunks.map fun (_, k) => s!"public import LeanVM.Guest.B2C.Cplw.{gname k}\n") ++ "\n") ++
-      "namespace LeanVM.Guest.B2C.Cplw\n\n@[expose] public section\n\n" ++
-      (if one then groupText (chunks.headD ([], 0)).1 else "") ++
-      s!"/-- `{names.getD j ""}`, window {w}: one `match`, by {nG} groups of arms. -/\n" ++
-      s!"theorem cw{j}_{w}_0 : cplWin {j} {w} 0 = true :=\n" ++
-      s!"  cplWin_of_split {listText (gs.map gTup)}\n" ++
-      s!"    {gTup gs.head!} List.mem_cons_self (by decide +kernel) (by decide +kernel) fun g hg ↦ by\n" ++
-      s!"      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg\n" ++
-      s!"      rcases hg with {pats}\n" ++
-      String.join ((List.range nG).map fun k => s!"      · exact cg{j}_{w}_{k}\n") ++
-      "\nend\nend LeanVM.Guest.B2C.Cplw\n")
-    gfiles ++ [wfile]
-  let files := files ++ splitFiles
-  let oks := String.join ((fps.filter fun fp => (homeOf fp).isNone).map okText)
-  let index := header "B2C.Cplw" "Every compiled function passes the completeness check, part by part of every window." ++
-    "public import Mathlib.Tactic.IntervalCases\n" ++
-    String.join (files.map fun (p, _) => s!"public import LeanVM.Guest.B2C.Cplw.{(p.fileStem.getD "")}\n") ++
-    String.join (glue.map fun m => s!"public import {m}\n") ++
-    "\nnamespace LeanVM.Guest.B2C.Cplw\n\n@[expose] public section\n\n" ++ oks ++
-    okSplit "**Every compiled function passes the completeness check.**" "cplWinOk_all" "" "CplWinOk" ""
-      "" (fun k => s!"ok{k}") n ++
-    "\n\nend\nend LeanVM.Guest.B2C.Cplw\n"
-  return files ++ [(("LeanVM/Guest/B2C" : System.FilePath) / "Cplw.lean", index)]
 
 /-! ## The chained `match`es' checks
 
@@ -4495,103 +4142,27 @@ theorem chainOk_all : ∀ j, 1 ≤ j → j < nFns → ChainOk j := fun j _ hj �
 
 end CplK
 
-/-! ## The completeness and sharing checks in the packs
+/-! ## The sharing checks in the packs
 
-A function whose windows are none of one split `match`, with no chained or separately counted
-`match`es (`special`, `__loop2_main` today), has its completeness check over its own data and view
-(`B2C.cplWinD`) in its pack (`Pack/<dir>/Cplw{g}`), with `cplOk` there (or, its checks in several
-of the pack's modules, in `CplwOk`). Every function has its sharing certificate and check
-(`B2C.ShareL.shareCheckL`) in its pack (`Pack/<dir>/Shared{g}`), a large one's walk in pieces
-(`ShareX.Piece`), with `shareL` in its last module. The glue (`B2C/Cplw/Fn{b}`, `B2C/Shared/Fn{b}`)
-gives `CplWinOk j` and `ShareOk j` from them by the links of `Checked/Fn{b}` and `Checked/Link{b}`. -/
+Every function has its sharing certificate and check (`B2C.ShareL.shareCheckL`) in its pack
+(`Pack/<dir>/Shared{g}`), a large one's walk in pieces (`ShareX.Piece`), with `shareL` in its last
+module. The glue (`B2C/Shared/Fn{b}`) gives `ShareChecked j` from them by the links of
+`Checked/Fn{b}` and `Checked/Link{b}`. -/
 
 namespace B2CPack
-
-/-- The interval proof of a function's check from its windows' and parts' theorems:
-`cases[i] = (parts, name of part k)`. -/
-def caseProof (count : String) (wins : List (String × List String)) : String :=
-  s!"  have hc : {count} = {wins.length - 1} := by decide +kernel\n  rw [hc] at hi\n  interval_cases i\n" ++
-  String.join (wins.map fun (np, ks) =>
-    (if np.isEmpty then s!"  · exact {ks.headD ""}\n" else
-    s!"  · have hn : {np} = {ks.length} := by decide +kernel\n    rw [hn] at hk\n    interval_cases k\n" ++
-      String.join (ks.map fun t => s!"    · exact {t}\n")))
-
-/-- What the pack's checks of a function read: its view, code, core IR and certificate. -/
-def args (I : Array FnInfo) (j : ℕ) : String :=
-  s!"{viewText I j} code {coreRef I[j]!.key} (cert.withPows Data.powTree)"
 
 /-- The most cost (`ShareX.Out.cost`, `statCost`, `Piece.cost`) of the sharing checks one module
 decides. -/
 def maxShareL : ℕ := 48000
 
-/-- The pack modules and the glue of the completeness checks of the functions not `special`
-(`fps` their parts, `CplK.FnParts`) and of every function's sharing check (`shares`). -/
-def files (I : Array FnInfo) (packs : List (String × List ℕ)) (special : ℕ → Bool)
-    (fps : List CplK.FnParts) (shares : Array (ℕ × ShareX.Out)) (mainCells : ℕ) :
-    List (System.FilePath × String) × List String × List String := Id.run do
+/-- The pack modules and the glue of every function's sharing check (`shares`). -/
+def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array (ℕ × ShareX.Out))
+    (mainCells : ℕ) : List (System.FilePath × String) × List String := Id.run do
   let fns := Data.functions.toArray
-  let fpOf : Std.HashMap ℕ CplK.FnParts := fps.foldl (fun m fp => m.insert fp.j fp) {}
-  let bigSet (j i : ℕ) : Bool := match fpOf.get? j with
-    | some fp => fp.sizes.getD i 0 > 2000
-    | none => false
   let mut out : Array (System.FilePath × String) := #[]
-  -- the module of each function's `cplOk`
-  let mut cplHome : Std.HashMap ℕ String := {}
-  let imports (dir : String) (js : List ℕ) (sigs : Bool) : String :=
-    "public import LeanVM.Guest.Data.Pows\npublic import Mathlib.Tactic.IntervalCases\n" ++
-    String.join ((js.map fun j => I[j]!.coreMod).eraseDups.map fun m => s!"public import {m}\n") ++
-    s!"public import {packMod dir "Bundle"}\n" ++
-    (if sigs then String.join ((js.flatMap fun j => I[j]!.callees.map fun c => packMod (hashDir I[c]!.key) "Sig").eraseDups.map
-      fun m => s!"public import {m}\n") else "") ++ "\n" ++ asyncOff
   let ns (j : ℕ) (body : String) : String :=
     s!"namespace {fnNs I[j]!.key}\n\nopen LeanVM.Guest LeanVM.Guest.Check LeanVM.Guest.B2C\n\n" ++
       s!"@[expose] public section\n\n{body}end\nend {fnNs I[j]!.key}\n\n"
-  for (dir, js) in packs do
-    let js := js.filter fun j => !special j
-    if js.isEmpty then continue
-    -- completeness: each part a theorem, modules of at most `modCost`
-    let items := js.flatMap fun j => match fpOf.get? j with
-      | none => []
-      | some fp => fp.costs.zipIdx.flatMap fun (cs, i) => cs.zipIdx.map fun (c, k) =>
-        (j, i, k, if CplK.heavyCost ≤ c || CplK.heavyFns.contains fp.name || bigSet j i then CplK.modCost else c)
-    let mut groups : Array (Array (ℕ × ℕ × ℕ)) := #[#[]]
-    let mut size := 0
-    for (j, i, k, c) in items do
-      if (size + c > CplK.modCost || (groups.back!).size ≥ packPerFile) && size > 0 then
-        groups := groups.push #[]
-        size := 0
-      groups := groups.modify (groups.size - 1) (·.push (j, i, k))
-      size := size + c
-    let mods := groups.toList.zipIdx.map fun (g, n) => (s!"Cplw{n}", g)
-    let modsOf (j : ℕ) : List String := (mods.filter fun (_, g) => g.any (·.1 == j)).map (·.1)
-    let cplOkText (j : ℕ) : String := match fpOf.get? j with
-      | none => ""
-      | some fp =>
-        let main := j == 1
-        s!"/-- `{fns[j]!.name}`: every part of every window. -/\n" ++
-        s!"theorem cplOk : CplOkD {args I j} plumb fs parts arms {main} := by\n  intro i hi k hk\n" ++
-        caseProof "(cert.withPows Data.powTree).cuts.length" (fp.costs.zipIdx.map fun (cs, i) =>
-          (s!"nPartsD parts {i}", (List.range cs.length).map fun k => s!"cw{i}_{k}")) ++ "\n"
-    let several := js.filter fun j => (modsOf j).length > 1
-    for (m, g) in mods do
-      let gjs := (g.toList.map (·.1)).eraseDups
-      out := out.push (packPath dir m, packHeader dir m
-          "The kernel's completeness checks of parts of windows of compiled functions, over their data and views." ++
-        "public import LeanVM.Guest.B2C.CplCheck\n" ++ imports dir gjs true ++
-        String.join (gjs.map fun j => ns j (String.join ((g.toList.filter (·.1 == j)).map fun (_, i, k) =>
-          (if bigSet j i then "set_option maxHeartbeats 1000000 in\n" else "") ++
-          s!"/-- `{fns[j]!.name}`, window {i}, part {k}. -/\n" ++
-          s!"theorem cw{i}_{k} : cplWinD {args I j} plumb fs parts arms {j == 1} {i} {k} = true := by\n" ++
-          "  decide +kernel\n\n") ++ if several.contains j then "" else cplOkText j)))
-      for j in gjs do
-        unless several.contains j do cplHome := cplHome.insert j (packMod dir m)
-    unless several.isEmpty do
-      out := out.push (packPath dir "CplwOk", packHeader dir "CplwOk"
-          "Compiled functions pass the completeness check, from their parts' checks in several modules." ++
-        "public import LeanVM.Guest.B2C.CplCheck\npublic import Mathlib.Tactic.IntervalCases\n" ++
-        String.join ((several.flatMap modsOf).eraseDups.map fun m => s!"public import {packMod dir m}\n") ++ "\n" ++
-        String.join (several.map fun j => ns j (cplOkText j)))
-      for j in several do cplHome := cplHome.insert j (packMod dir "CplwOk")
   -- sharing: every function's certificate and check (`B2C.ShareL.shareCheckL`), in modules of at
   -- most `maxShareL` cost; a large function's walk in pieces (`ShareX.Piece`), its certificate in
   -- its first module, its check from the pieces' in its last
@@ -4659,11 +4230,11 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (special : ℕ 
       for j in gjs do
         if (modsOf j).getLast? == some m then shareHome := shareHome.insert j (packMod dir m)
   -- the glue, in blocks of `fnBlock` functions as `Checked/Fn{b}`
-  let blocks (keep : ℕ → Bool) := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>
-    ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter fun j => j < fns.size && keep j).zipIdx
-  let glue (dir fam P what : String) (keep : ℕ → Bool) (home : Std.HashMap ℕ String) (proof : ℕ → String) :
+  let blocks := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>
+    ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (· < fns.size)).zipIdx
+  let glue (dir fam P what : String) (home : Std.HashMap ℕ String) (proof : ℕ → String) :
       List (System.FilePath × String) × List String :=
-    let fs := (blocks keep).filterMap fun (js, b) => if js.isEmpty then none else
+    let fs := blocks.filterMap fun (js, b) => if js.isEmpty then none else
       some (("LeanVM/Guest/B2C" : System.FilePath) / dir / s!"Fn{b}.lean",
         s!"/-\n  LeanVM.Guest.B2C.{dir}.Fn{b}\n\n  Generated by `lake exe guest-cert` (lean_vm/cli/GuestCert.lean); do not edit.\n" ++
         s!"  {what}\n-/\n\nmodule\n\npublic import LeanVM.Guest.B2C.{fam}\n" ++
@@ -4673,12 +4244,10 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (special : ℕ 
         String.join (js.map fun j => s!"theorem ok{j} : {P} {j} :=\n  {proof j}\n\n") ++
         s!"end\nend LeanVM.Guest.B2C.{dir}\n")
     (fs, fs.map fun (p, _) => s!"LeanVM.Guest.B2C.{dir}.{p.fileStem.getD ""}")
-  let (cg, cmods) := glue "Cplw" "Cpl" "CplWinOk" "Compiled functions pass the completeness check, from their packs' checks."
-    (!special ·) cplHome fun j => s!"cplWinOk_of_link link{j} plumbEq{j} fsEq{j} partsEq{j} armsEq{j} rfl Fn.«{I[j]!.key}».cplOk"
   let (sg, smods) := glue "Shared" "ShareChecked" "ShareChecked" "Compiled functions pass the sharing check, from their packs' checks."
-    (fun _ ↦ true) shareHome fun j => s!"shareChecked_of_link link{j} plumbEq{j} fsEq{j} rfl " ++
+    shareHome fun j => s!"shareChecked_of_link link{j} plumbEq{j} fsEq{j} rfl " ++
       (if j == 1 then "(fun _ ↦ rfl)" else "(fun h ↦ nomatch h)") ++ s!" Fn.«{I[j]!.key}».shareL"
-  return (out.toList ++ cg ++ sg, cmods, smods)
+  return (out.toList ++ sg, smods)
 
 end B2CPack
 
@@ -5708,11 +5277,8 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
     P.zipIdx.foldl (fun m (cf, i) => m.insert fns[i + 1]!.entryPc (cf.name, cf.params.length)) {}
   let expTable : Std.HashMap ℕ ℕ := logTable.fold (fun m k e => m.insert e k) {}
   let mut shares : Array (ℕ × ShareX.Out) := #[]
-  let mut cplFns : Array CplK.FnParts := #[]
   let mut armRows : Array (Array (ℕ × List (List ℕ))) := #[#[]]
   let mut splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))) := {}
-  -- the completeness check's groups of the same windows, smaller (`cplVals`)
-  let mut cplSplits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))) := {}
   let mut chainedFns : Array (ℕ × String × ℕ) := #[]
   let mut layouts : Array String := #[]
   -- each function's completeness certificate: its tables and `Cplc.CD`
@@ -5730,9 +5296,9 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
     -- the smaller windows, or the larger ones where the smaller fail, and for `main` and
     -- `verify_sub`, whose windows `Sound`'s obligations name
     let attempt (coarse : Bool) := do
-      let (c, sizes, fsz, locs, segs, (starts, los, _, insW), offs, entW) ←
+      let (c, sizes, fsz, locs, segs, (starts, los, _, insW), _, _) ←
         certOf coarse T fns index semMap (i + 1) cf
-      let (pt, statL, _, _, marks, stopAt, acs, ent, pd) ← if kOnly then pure default else
+      let (pt, statL, _, _, acs, ent, pd) ← if kOnly then pure default else
         plumbOfFn T fns selfByEntry expTable (i + 1) cf locs segs fsz
       let sh ← if kOnly then pure none else some <$> ShareX.tabs cf.name cf locs.toArray statL
       let nw := starts.size
@@ -5741,19 +5307,12 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
         let b := if w + 1 < nw then starts[w + 1]! else cf.body.length
         match splitOf maxGroup cf a b los[w]! ((insW[w]!).map (·.1)) with
         | [] => none
-        | gs => some (w, gs, match splitOf maxGroup cf a b los[w]! ((insW[w]!).map (·.1)) cplVals with
-          | [] => gs
-          | cs => cs)
-      pure (c, sizes, fsz, locs, segs, starts, offs, pt, marks, stopAt, acs, sh, sp, entW, ent, statL, pd)
-    let r ← if i + 1 == 1 || cf.name == vsName then attempt true
+        | gs => some (w, gs)
+      pure (c, sizes, fsz, locs, segs, starts, pt, acs, sh, sp, ent, statL, pd)
+    if i + 1 == 1 || cf.name == vsName then attempt true
       else match attempt false with
         | .ok r => pure r
         | .error _ => attempt true
-    let (_, sizes, _, _, segs, starts, offs, _, marks, stopAt, _, _, _, entW, ent, _, _) := r
-    let parts ← if kOnly then pure none else some <$>
-      (CplK.partsOf (i + 1) fns[i + 1]! (factsOf T fns[i + 1]! (i == 0)) cf segs starts offs sizes marks stopAt ent
-        entW)
-    pure (r, parts)
   -- `certWorkers` tasks, the `w`-th computing functions `w`, `w + certWorkers`, ... in order; read back in
   -- order, so the first error is still the first function's
   let Pa := P.toArray
@@ -5762,7 +5321,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       let i := w + k * certWorkers
       job Pa[i]! i).toArray
   for (cf, i) in P.zipIdx do
-    let ((c, sizes, fsz, locs, segs, starts, _, pt, _, _, acs, sh, sp, _, ent, statL, pd), parts) ←
+    let (c, sizes, fsz, locs, segs, starts, pt, acs, sh, sp, ent, statL, pd) ←
       tasks[i % certWorkers]!.get[i / certWorkers]!
     certs := certs.push c
     let (lay, ws) ← LayoutGen.layoutWith fns[i + 1]! cf segs
@@ -5780,11 +5339,8 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       cplcCuts := cplcCuts.push o.cuts
       segCutsOf := segCutsOf.push o.segCuts
     if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, cf.name, starts.size)
-    for (w, gs, cs) in sp do
-      splits := splits.insert (i + 1, w) gs
-      cplSplits := cplSplits.insert (i + 1, w) cs
+    for (w, gs) in sp do splits := splits.insert (i + 1, w) gs
     armRows := armRows.push acs
-    if let some fp := parts then cplFns := cplFns.push fp
     plumbs := plumbs.push pt
     if let some o := sh then shares := shares.push (i + 1, o)
     frames := frames.push fsz
@@ -5793,23 +5349,10 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   -- (`Fn/<name>/Cells{k}`), by windows
   let mut fnFiles : Array (System.FilePath × String) := #[]
   let mut infos : Array FnInfo := #[default]
-  -- the functions whose completeness checks stay out of the packs (`B2CPack`)
-  let armed (j : ℕ) : Bool := !(armRows.getD j #[]).isEmpty
-  let special (j : ℕ) : Bool := splits.toList.any (·.1.1 == j) || armed j || chainedFns.any (·.1 == j)
-  let fpOf : Std.HashMap ℕ CplK.FnParts := cplFns.foldl (fun m fp => m.insert fp.j fp) {}
   let b2cText (j : ℕ) : String :=
     let pt := (plumbs.getD (j - 1) "").replace s!"noncomputable def plumb{j} :" "noncomputable def plumb :"
     let fsz := if j == 1 then frames[1]! + fns[0]!.instructionCount else max 2 frames[j]!
-    let parts := match fpOf.get? j with
-      | some fp => if fp.wins.all (·.isEmpty) then "[]"
-        else "[" ++ ",\n   ".intercalate (fp.wins.map fun (w : List (List ℕ)) => listText (w.map CplK.partText)) ++ "]"
-      | none => "[]"
-    pt ++ s!"\n/-- `{fns[j]!.name}`: its frame size (`B2C.fsN`). -/\ndef fs : ℕ := {fsz}\n\n" ++
-      s!"/-- `{fns[j]!.name}`: its completeness walk's parts (`Data.cplParts`). -/\n" ++
-      s!"noncomputable def parts : List (List (List ℕ)) := data% {parts}\n\n" ++
-      (if armed j then "" else
-        s!"/-- `{fns[j]!.name}`: no `match` with its arms counted apart (`Data.cplArms`). -/\n" ++
-        "def arms : List (ℕ × List (List ℕ)) := []\n")
+    pt ++ s!"\n/-- `{fns[j]!.name}`: its frame size (`B2C.fsN`). -/\ndef fs : ℕ := {fsz}\n"
   for (c, i) in certs.zipIdx do
     let j := i + 1
     let key := keys.getD j ""
@@ -5848,16 +5391,6 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
     bundles ++ preamble ++ "/-- `__jump_tables`: nothing. -/\ndef plumb0 : B2C.Plumb := {}\n\n" ++
     "/-- The completeness data, by compiled function index (`Fn.«name».plumb`). -/\nnoncomputable def plumbs : List B2C.Plumb :=\n" ++
     refRows ("plumb0" :: (List.range n).map fun i => s!"Fn.«{infos[i + 1]!.key}».plumb") 4 ++ " []\n" ++ tail
-  let partsIndex := header "CplParts" "The parts of the completeness walk's windows, and what each part's start is handed." ++
-    bundles ++ "\n/-!\nPart `k` of window `i` of function `j` is `[s, J, x, m, c, d, jp, b, u, mo]`: it starts at the\n" ++
-    "window's statement `s` and code offset `J` (the window's start for the first part), with the\n" ++
-    "counts of each opcode (in `Opcode`'s order) the walk's paths pass at most up to there, and the\n" ++
-    "bit set `u` of the callee frame pointer and dispatch target cells they set up, and, for a part\n" ++
-    "starting inside the segment at `J`, the number `mo` of its items before (`0` if absent). A window\n" ++
-    "of one part with nothing handed on is `[]`. Checked by `B2C.cplWin`.\n-/\n" ++ preamble ++
-    "/-- The parts of each window, by function (`Fn.«name».parts`) and window. -/\n" ++
-    "noncomputable def cplParts : List (List (List (List ℕ))) :=\n  [] ::\n" ++
-    refRows ((List.range n).map fun i => s!"Fn.«{infos[i + 1]!.key}».parts") 4 ++ " []\n" ++ tail
   let names := "cert0" :: (List.range n).map fun i => s!"Fn.«{infos[i + 1]!.key}».cert"
   let rows := (List.range ((names.length + 3) / 4)).map fun r =>
     "  " ++ " ".intercalate (((names.drop (4 * r)).take 4).map (· ++ " ::"))
@@ -6022,7 +5555,6 @@ noncomputable def certs : List Check.Cert :=
       s!"    {if skSmall j then "rfl" else s!"{F}.size_ok"} {rows}\n" ++
       s!"    {F}.layout_ok {F}.tabs_ok {F}.vc_ok {F}.last_ok {F}.params_ok {F}.ni_ok (by decide)\n" ++
       s!"    {segs}\n    {just}\n\n"
-  let cplcFnDir : System.FilePath := "LeanVM/Guest/B2C/CplcFn"
   let cplcBlocks := ((List.range ((n + fnBlock - 1) / fnBlock)).map fun b =>
     ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (· ≤ n)).zipIdx
   let glueFiles := if kOnly then [] else cplcBlocks.map fun (js, b) =>
@@ -6049,19 +5581,18 @@ noncomputable def certs : List Check.Cert :=
       "\n\nend\nend LeanVM.Guest.B2C.CplcFn\n")]
   let nPow := (powTop (T.pows.toArray.qsort (·.1 < ·.1)) powCut 0).2.length
   let checked := checkedFiles infos packs (oblFnsOf semMap P) wins (T.pows.toArray.qsort (·.1 < ·.1)) nPow splits
-    (fun j => !kOnly && !special j) !kOnly
+    !kOnly
   let kFiles := (([("Pows", powsFile T), ("GTab", gtabFile),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
       [("Cert", index)]).map fun (n, t) => (dataDir / (n ++ ".lean"), t)) ++ fnFiles.toList ++ checked ++ layFiles
   if kOnly then return kFiles
   let armsText ← CplK.armsFile P armRows.toList
-  let (packed, cplGlue, shareGlue) := B2CPack.files infos packs special cplFns.toList shares frames[1]!
+  let (packed, shareGlue) := B2CPack.files infos packs shares frames[1]!
   return (([("Pows", powsFile T), ("GTab", gtabFile),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
-      [("Cert", index), ("Plumb", plumbIndex), ("CplParts", partsIndex)]).map fun (n, t) =>
+      [("Cert", index), ("Plumb", plumbIndex)]).map fun (n, t) =>
     (dataDir / (n ++ ".lean"), t)) ++ fnFiles.toList ++ checked ++
     [sharedIndex P.length shareGlue] ++
-    CplK.cplFiles (cplFns.toList.filter (special ·.j)) cplSplits P.length cplGlue (fun j => infos[j]!.key) ++
     [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key) ++ packed ++ layFiles ++
     cplcFiles ++ glueFiles ++ glueIndex
 
@@ -6087,10 +5618,8 @@ def existing : IO (List System.FilePath) := do
   let ds ← dataDir.readDir
   let cs ← if ← checkedDir.isDir then checkedDir.readDir else pure #[]
   let ss ← if ← sharedDir.isDir then sharedDir.readDir else pure #[]
-  let ws ← if ← CplK.cplwDir.isDir then CplK.cplwDir.readDir else pure #[]
   let ks ← if ← CplK.chainedDir.isDir then CplK.chainedDir.readDir else pure #[]
-  let gs ← if ← System.FilePath.isDir "LeanVM/Guest/B2C/CplcFn" then System.FilePath.readDir "LeanVM/Guest/B2C/CplcFn"
-    else pure #[]
+  let gs ← if ← cplcFnDir.isDir then cplcFnDir.readDir else pure #[]
   -- the functions' modules this writes, beside their core IR (`guest-core`)
   let mut fs : Array System.FilePath := #[]
   for root in [fnRoot, packRoot] do
@@ -6098,9 +5627,9 @@ def existing : IO (List System.FilePath) := do
       for d in ← root.readDir do
         if ← d.path.isDir then
           for e in ← d.path.readDir do
-            if ["Bundle.lean", "Cert.lean", "Code.lean", "Sig.lean", "CplwOk.lean", "SharedOk.lean",
+            if ["Bundle.lean", "Cert.lean", "Code.lean", "Sig.lean", "SharedOk.lean",
                 "Layout.lean", "LayoutOk.lean", "Cplc.lean", "CplcSkFn.lean"].contains e.fileName || gen "CplcSk" e.fileName || gen "CplcOk" e.fileName ||
-                gen "Cells" e.fileName || gen "Checked" e.fileName || gen "Cplw" e.fileName || gen "Shared" e.fileName then
+                gen "Cells" e.fileName || gen "Checked" e.fileName || gen "Shared" e.fileName then
               fs := fs.push e.path
   return fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||
       gen "Snaps" e.fileName)).map (·.path) ++
@@ -6108,8 +5637,6 @@ def existing : IO (List System.FilePath) := do
       gen "X" e.fileName).map (·.path) ++
     (ss.toList.filter fun e => gen "S" e.fileName || gen "H" e.fileName || gen "T" e.fileName ||
       gen "B" e.fileName || gen "N" e.fileName || gen "Fn" e.fileName).map (·.path) ++
-    (ws.toList.filter fun e => gen "C" e.fileName || gen "D" e.fileName || gen "E" e.fileName ||
-      gen "Fn" e.fileName).map (·.path) ++
     (ks.toList.filter fun e => gen "K" e.fileName).map (·.path) ++
     (gs.toList.filter fun e => gen "Fn" e.fileName).map (·.path)
 
@@ -6177,7 +5704,7 @@ def main (args : List String) : IO UInt32 := do
   unless check do
     IO.FS.createDirAll checkedDir
     IO.FS.createDirAll sharedDir
-    IO.FS.createDirAll CplK.cplwDir
+    IO.FS.createDirAll cplcFnDir
     IO.FS.createDirAll CplK.chainedDir
   let paths := fs.map (·.1)
   let stale := (← existing).filter fun p => !paths.contains p &&

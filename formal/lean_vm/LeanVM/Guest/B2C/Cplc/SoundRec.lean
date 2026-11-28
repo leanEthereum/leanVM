@@ -20,7 +20,7 @@ consecutive from its cell `0` (their number its cell `2`, the odd flags its cell
 thirteen inputs, a frame address's first cell. Then a fact that holds gives its record's meaning
 (`atomHolds_of`); a record of kind `0` (an atom the check does not file) means nothing
 (`atomHolds_zero`). With `Scope.scope_atom` (an atom in scope is an event of the path) and
-`CplSem.locC_holds` (a filed atom of the path holds on its cells), this gives `InForce.atom` from
+`locC_holds` (`CellsHold.lean`) (a filed atom of the path holds on its cells), this gives `InForce.atom` from
 the check of the atom rows against the core IR.
 -/
 

@@ -10,8 +10,8 @@ module
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.Frame
 public import LeanVM.Guest.B2C.KFacts
-public import LeanVM.Guest.B2C.Cpl
 public import LeanVM.Guest.Sound
+import LeanVM.Guest.B2C.CplPath
 import LeanVM.Guest.StmtsAppend
 
 /-!

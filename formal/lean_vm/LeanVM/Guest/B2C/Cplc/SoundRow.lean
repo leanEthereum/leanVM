@@ -23,7 +23,7 @@ row's block. A row of a kind it accepts (`atomRow_rec`):
 * encodes `locC loc a` (`SoundRec.RecIs`), for any window cells `loc` giving each value the value
   table's cell;
 * is a fact the old walk filed (`fileB`): its cells in the frame (`inFrame`), or on values alone
-  in the frame or the next frame's cells (`nxtAtom`), so `CplSem.locC_holds` applies to it.
+  in the frame or the next frame's cells (`nxtAtom`), so `locC_holds` (`CellsHold.lean`) applies to it.
 
 The value table holds the certificate's cells (`vcOk_sound`): with `locAll` (every value's cell
 from a list, `LocOk` for `(certOf j).locs`, `locAll_ok`), the rows are `locC` on `cellJ`
