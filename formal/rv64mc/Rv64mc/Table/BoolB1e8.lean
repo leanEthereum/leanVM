@@ -8,6 +8,10 @@
   * `specExtendFormB`, `specExtendFormW` (`specExtendFormBE`, `specExtendFormWE`): `Vec<Form>::spec_extend` from a
     slice (202) with no abort, cloning its source, under `Fits` of `seBudget fs` (`reserve`'s charge and the source's
     clones from their Model values), and its heap use that budget; given its bound's word in the static data.
+  * `concatFormB`, `concatFormW` (`concatFormBE`, `concatFormWE`): `<[&[Form]] as Concat<Form>>::concat` (199) with
+    no abort, concatenating its slices, under `Fits` of `ccBudget fs0 fs1 fs2` (the result's block and three
+    `spec_extend`s, from the slices' Model values), and its heap use that budget; given its bound's word and
+    `spec_extend`'s.
 
   ## Main results
 
@@ -17,6 +21,7 @@
 import Rv64mc.Table.BoolB1e7
 import Rv64mc.Table.LayoutP8P5g
 import Rv64mc.Proof.Layout.SpecExtendFormB
+import Rv64mc.Proof.Layout.ConcatFormB
 
 namespace Rv64mc.Table.BoolB1e8
 
@@ -54,6 +59,29 @@ theorem specExtendFormW (fs : List LeanVM.Protocol.Verifier.Form) :
   SpecExtendFormB.within (specExtendFormB e₀ h hnext hend hds)
     (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact specExtendFormB e₀ _ hnext hend hds) fs
 
+variable (hdc : DataRef.InData e₀ [(Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.link.d_c8_d6dfd6bc,
+    Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.d_c8_d6dfd6bc_words)])
+include hdc
+
+/-- `<[&[Form]] as Concat<Form>>::concat` with no abort, concatenating its slices. -/
+theorem concatFormB :
+    ConcatFormB.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+      Needs.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat :=
+  ConcatFormB.total (e₀.lowerHeap h) _ _ Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.link
+    Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.tmpl_eq Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.wf hdc
+    (by decide) (by decide) (by decide) (BoolB1a.allocW _ hnext) (specExtendFormW e₀ h hnext hend hds)
+    (RuntimeT.handleError _)
+
+/-- Its heap use: `NEXT` at most `ccBudget fs0 fs1 fs2` higher. -/
+theorem concatFormW (fs0 fs1 fs2 : List LeanVM.Protocol.Verifier.Form) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+      Needs.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat (ConcatFormB.PreB (e₀.lowerHeap h) fs0 fs1 fs2)
+      (fun regs m r' m' => ConcatFormF.PostF (e₀.lowerHeap h) fs0 fs1 fs2 regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + ConcatFormB.ccBudget fs0 fs1 fs2)
+      Spec.Runtime.SretVecOut :=
+  ConcatFormB.within (concatFormB e₀ h hnext hend hds hdc)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact concatFormB e₀ _ hnext hend hds hdc) fs0 fs1 fs2
+
 end
 
 section
@@ -81,6 +109,27 @@ theorem specExtendFormWE (fs : List LeanVM.Protocol.Verifier.Form) :
   HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
     specExtendFormW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds fs
 
+variable (hdc : DataRef.InData env [(Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.link.d_c8_d6dfd6bc,
+    Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.d_c8_d6dfd6bc_words)])
+include hdc
+
+/-- `<[&[Form]] as Concat<Form>>::concat` with no abort, at `env`. -/
+theorem concatFormBE :
+    ConcatFormB.SpecB env (liftProg fns) Idx.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+      Needs.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat :=
+  fun fs0 fs1 fs2 => HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    concatFormB (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds hdc fs0 fs1 fs2
+
+/-- Its heap use at `env`: `NEXT` at most `ccBudget fs0 fs1 fs2` higher. -/
+theorem concatFormWE (fs0 fs1 fs2 : List LeanVM.Protocol.Verifier.Form) :
+    HoldsT env (liftProg fns) Idx.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat
+      Needs.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat (ConcatFormB.PreB env fs0 fs1 fs2)
+      (fun regs m r' m' => ConcatFormF.PostF env fs0 fs1 fs2 regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + ConcatFormB.ccBudget fs0 fs1 fs2)
+      Spec.Runtime.SretVecOut :=
+  HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    concatFormW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds hdc fs0 fs1 fs2
+
 end
 
 end Rv64mc.Table.BoolB1e8
@@ -100,3 +149,19 @@ end Rv64mc.Table.BoolB1e8
 /-- info: 'Rv64mc.Table.BoolB1e8.specExtendFormWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e8.specExtendFormWE
+
+/-- info: 'Rv64mc.Table.BoolB1e8.concatFormB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.concatFormB
+
+/-- info: 'Rv64mc.Table.BoolB1e8.concatFormW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.concatFormW
+
+/-- info: 'Rv64mc.Table.BoolB1e8.concatFormBE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.concatFormBE
+
+/-- info: 'Rv64mc.Table.BoolB1e8.concatFormWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.concatFormWE
