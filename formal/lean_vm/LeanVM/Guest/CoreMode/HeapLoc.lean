@@ -88,7 +88,7 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
   kinds 3, 5). Idem; `hv = 1`: a cell of a pointer run (`Ex.mem`).
 * 3 `runFC`: `R[r1]`, `F[r2]` live, constant lower bound, `F = (k, R.hi)` with `k` constant, `c` in the run below
   `k + 1`; `lv = 1`: `c * g^(S * J) = base * hi^S` (`M[r3]`, offsets), `1 ≤ J`, `J - 1 + lo ≤ k` (`J` indices below
-  the upper bound). Idem.
+  the upper bound). Idem. `hv = 2`: a run witnessed next in place of `R[r1]` (below).
 * 4 `sub`: `R[r1]` live; its bounds' sides (`sideR`: `r3`, value `Y % 2^21`; `r4`, `Y / 2^21 % 2^21`). Idem;
   residual `r2`, on the path, is `sub` of the cell `c` in the run of `R[r1]`'s base and stride, the bounds by
   `idxOk`.
@@ -218,6 +218,12 @@ Each: what it means on a path, the walk conditions that pin every field, the sou
   (`walk_bodyC`).
 
 ## Sub-kinds for runs split, merged, derived or empty, and for offset ranges: meanings
+
+* **A cell of a run witnessed next** (kind 3, `hv = 2`, `derItem`, where a witness of the cell `c` is expected). Pinned
+  by the item check: kind 3's membership (`lv` 0 or 1, `F[r2]` live under the guard `Y`, its first side a constant
+  `k`) in the run `Q = (X, r4, Z, F[r2].b)` in place of `R[r1]`'s: lower bound the constant `Z`, upper bound the
+  fact's second side. The walk: a witness of `Q` next. Sound: `c` is a cell of `Q` for the exponent of its upper
+  bound the fact gives, and `Q`'s cells are written by its witness.
 
 * **A cell of a run extended by the point after it** (kind 31, `hv = 3`, `dApp`, where a witness of the cell `c` is
   expected). Pinned by the item check: `R[r1]` live, of base `rb`, stride `S`, lower bound `0`, upper bound `hi`;
@@ -730,12 +736,26 @@ def runItem (T : Tabs) (x k p r2 c rb rS rlo rhi : ℕ) : Bool :=
 /-- Lane `i` of the runs, `Q`'s (`q`) or `R`'s. -/
 def runLane (T : Tabs) (q : Bool) (i : ℕ) : ℕ := cond q (lane T.Q i) (lane T.R i)
 
+/-- Kind 3 with `hv = 2`, a cell of a run witnessed next: kind 3's membership in the run of base cell `X`, stride
+`r4`, the constant lower bound `Z`, the upper bound `F[r2]`'s second side. -/
+def derItem (T : Tabs) (x p r2 c : ℕ) : Bool :=
+  natSeq (fld x 233 18446744073709551616) fun rb => natSeq (fld x 149 1048576) fun rS =>
+  natSeq (fld x 369 1048576) fun rlo => natSeq (lane T.F (4 * r2)) fun fa => natSeq (lane T.F (4 * r2 + 1)) fun rhi =>
+    ltF T (fld x 305 18446744073709551616) r2 p && Nat.blt fa 4294967296 &&
+    cond (Nat.beq (fld x 297 16) 0) (inRun c rb rS rlo (Nat.add fa 1))
+      (natSeq (fld x 169 18446744073709551616) fun k =>
+        Nat.beq (fld x 297 16) 1 && Nat.ble 1 k && Nat.ble (Nat.add (Nat.sub k 1) rlo) fa &&
+          isM T (fld x 129 1048576) c rb rhi rS &&
+          Nat.beq (Nat.add (Nat.mod c 4294967296) (Nat.mul rS k))
+            (Nat.add (Nat.mod rb 4294967296) (Nat.mul rS (Nat.mod rhi 4294967296))))
+
 /-- Kinds 0 to 6: the witnesses. -/
 def witItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
   cond (Nat.beq k 0) (Nat.blt r1 T.nW && Nat.beq (lane T.W (3 * r1)) c && live (lane T.W (3 * r1 + 1)) p)
   (cond (Nat.beq k 1) (Nat.blt r1 T.nP && Nat.beq (lane T.P r1) c)
   (natSeq (fld x 109 1048576) fun r2 =>
-  bseq (Nat.beq (fld x 301 16) 1 && !Nat.beq k 6) fun q =>
+  cond (Nat.beq k 3 && Nat.beq (fld x 301 16) 2) (derItem T x p r2 c)
+  (bseq (Nat.beq (fld x 301 16) 1 && !Nat.beq k 6) fun q =>
   natSeq (cond q (6 * r1) (5 * r1)) fun i =>
   (natSeq (runLane T q i) fun rb => natSeq (runLane T q (i + 1)) fun rS =>
    natSeq (runLane T q (i + 2)) fun rlo => natSeq (runLane T q (i + 3)) fun rhi =>
@@ -755,7 +775,7 @@ def witItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
      (natSeq (fld x 305 18446744073709551616) fun Y =>
        sideR T p (fld x 129 1048576) (Nat.mod Y 2097152) rlo &&
          sideR T p (fld x 149 1048576) (Nat.mod (Nat.div Y 2097152) 2097152) rhi)
-     (runItem T x k p r2 c rb rS rlo rhi))))))
+     (runItem T x k p r2 c rb rS rlo rhi)))))))
 
 /-! Each kind's check its own definition: the kernel instantiates a definition's whole body at each use. -/
 
@@ -1947,8 +1967,9 @@ def cellsEx (l : List CCell) (nx : Ex) : Ex :=
   | _ :: _ => .cells l nx
 
 /-- **A witness of the cell `cw`**, then `nx`: a read's witness (`witOne`), a cell among cells (kind 18), their
-witnesses next, a cell past the word at a pointer run's cell (kind 30), that cell's membership next, or a cell of a
-run extended by the points before it (kind 31), their witnesses next. -/
+witnesses next, a cell past the word at a pointer run's cell (kind 30), that cell's membership next, a cell of a
+run extended by the points before it (kind 31), their witnesses next, or a cell of a run witnessed next (kind 3,
+`hv = 2`). -/
 def witAt (g : G) (fs : List Fr) (x cw : ℕ) (nx : Ex) : Option Ex :=
   cond (witOne g fs x cw) (some nx)
     (cond (Nat.beq (fld x 25 18446744073709551616) cw)
@@ -1960,7 +1981,10 @@ def witAt (g : G) (fs : List Fr) (x cw : ℕ) (nx : Ex) : Option Ex :=
           (cond (Nat.beq (fld x 301 16) 3) (some (.pts (fld x 233 18446744073709551616) 1 1 nx))
           (natSeq (lane g.T.R (5 * fld x 89 1048576 + 1)) fun S =>
             some (.pts (Nat.sub (lane g.T.R (5 * fld x 89 1048576)) S) S (cond (Nat.beq (fld x 301 16) 2) 2 1) nx)))
-          none))) none)
+          (cond (Nat.beq (Nat.mod x 32) 3 && Nat.beq (fld x 301 16) 2)
+            (some (.witR (fld x 233 18446744073709551616) (fld x 149 1048576) (fld x 369 1048576)
+              (lane g.T.F (4 * fld x 109 1048576 + 1)) nx))
+            none)))) none)
 
 /-- A fact (kind 11), the next `F` row. -/
 def factOne (g : G) (q : ℕ) (c : Local.Ctx) (fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
