@@ -407,8 +407,9 @@ def leafAt (t : LT) (k : ℕ) : ℕ :=
   LT.rec (motive := fun _ => ℕ → ℕ) (fun m _ => m)
     (fun _ _ gl gr k => cond (Nat.beq (Nat.mod k 2) 0) (gl (Nat.div k 2)) (gr (Nat.div k 2))) t k
 
-/-- **A cursor at lane `i`**: the lanes of `i`'s chunk from `i` on, lane `i` the low 64 bits. -/
-def cur (t : LT) (i : ℕ) : ℕ := Nat.shiftRight (leafAt t (Nat.div i 128)) (Nat.mul 64 (Nat.mod i 128))
+/-- **A cursor at lane `i`**: the lanes of `i`'s chunk from `i` on, lane `i` the low 64 bits. The chunk index is
+evaluated first, so the reads of one chunk share the kernel's cached `leafAt`. -/
+def cur (t : LT) (i : ℕ) : ℕ := natSeq (Nat.div i 128) fun k => Nat.shiftRight (leafAt t k) (Nat.mul 64 (Nat.mod i 128))
 
 /-- Lane `i` (64 bits) of a table. -/
 def lane (t : LT) (i : ℕ) : ℕ := Nat.mod (cur t i) 18446744073709551616
@@ -572,7 +573,7 @@ theorem cur_succ (t : LT) {i : ℕ} (h : Nat.mod (i + 1) 128 ≠ 0) :
   have hd : Nat.div (i + 1) 128 = Nat.div i 128 := by show (i + 1) / 128 = i / 128; omega
   have hm : Nat.mod (i + 1) 128 = Nat.mod i 128 + 1 := by show (i + 1) % 128 = i % 128 + 1; omega
   unfold cur
-  rw [hd, hm]
+  rw [Exec.natSeq_eq, Exec.natSeq_eq, hd, hm]
   show _ >>> (64 * (i % 128 + 1)) = (_ >>> (64 * (i % 128))) / 18446744073709551616
   rw [Nat.mul_add, Nat.shiftRight_add, Nat.shiftRight_eq_div_pow]
 
