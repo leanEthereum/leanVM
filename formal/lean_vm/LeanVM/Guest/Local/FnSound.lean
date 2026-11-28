@@ -17,9 +17,9 @@ public import LeanVM.Guest.Local.Ahead
 Each statement's transfer (`stmtOk_of`) comes from its position's check (`LCert.Chk`) and `Obl`:
 an atom's witnesses before its block's limit, an `ite`'s `IteObl`, a `ret`'s limit and post bounds,
 a `match`'s `MatchObl`, a call's `CallObl`, a dispatch's `DispatchObl` and a conditional call's
-`CallIfObl`. The walk gives the atoms', the `ite`s' and the `ret`s' (`obl_of`, with the offsets of
-`LCert.spots`), but what `Pend` still assumes: an `ite` arm holding a `ret` leaving nothing of its
-block after the anchor, a `ret`'s post bounds, and the other control statements' obligations.
+`CallIfObl`. The walk gives them (`obl_of`, with the offsets of `LCert.spots`), but what `Pend`
+still assumes: a `ret`'s post bounds, a call's bounds after earlier calls, cut index and run ahead,
+and a `match`'s and a dispatch's obligations.
 `localOk_run` assembles the transfers through `localOk_run_of` into `Check.checkWins_run`'s
 conclusion, from what the function's local check gives (`LocalPass`), `Check.checkWins_run`'s
 hypotheses, and `LocalFacts` (`Pend` per statement, `MatchPend`), the run ahead at the body's start
@@ -77,16 +77,13 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : �
   | dispatch => exact dispatch_ok B hinj hcells CE.jt CE.callees hat hchk hO
   | callIf => exact callIf_ok B hκ CE hinj hcells hhdr hat hnext hO
 
-/-- **What a statement's transfer still assumes** beyond its check and the walk: an `ite` arm
-holding a `ret` leaving nothing of the block after the anchor (until `mayRet`), a `ret`'s post
-bounds, and a `match`'s, a call's, a dispatch's and a conditional call's obligations (until their
-checks). -/
+/-- **What a statement's transfer still assumes** beyond its check and the walk: a `ret`'s post
+bounds, a call's and a conditional call's state (its cut index, the bounds after earlier calls) and
+run ahead, and a `match`'s and a dispatch's obligations (until their checks). -/
 def Pend (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
     (fp : K) (entry : ℕ) (C : Cert) (i : ℕ) (c : Ctx) (_ q : ℕ)
     (rest : List Stmt) : Stmt → Prop
-  | .atom _ => True
-  | .ite _ z n => RetIn P ⟨q + 1 + sizeL z, q, q + 1⟩ ∨ RetIn P ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ →
-      Clear D P i (sBlk (D.recAt q)) (sAnchor (D.recAt q))
+  | .atom _ | .ite .. => True
   | .ret _ => PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post
   | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
   | .call f args rets => ∀ st lo, D.Good st → st.c = c → st.b = sBlk (D.recAt q) →
@@ -168,7 +165,8 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP 
     · simp only [Spots.land, LCert.spots, h0, ↓reduceIte]
       exact (hext _ hg.blk).trans (arm_join hP MP hg.blk h0 hatb)
   | ite v z n =>
-    exact iteObl_of hP hnd MP hat hrest (fun h ↦ hseg (hs.1.trans h)) (fun h ↦ harm (by rw [hs.1]; exact h)) hp
+    exact iteObl_of hP hnd MP hat hrest (fun h ↦ hseg (hs.1.trans h)) (fun h ↦ harm (by rw [hs.1]; exact h))
+      (ite_clear hP MP.mr hat)
   | ret vs =>
     refine ⟨?_, hp⟩
     by_cases h0 : sBlk (D.recAt q) = 0

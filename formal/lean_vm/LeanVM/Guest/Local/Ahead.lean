@@ -50,9 +50,16 @@ def armsOf (t : ℕ) : Stmt → List Ctx
   | .match_ _ arms => armCtxs t (t + 1) arms
   | _ => []
 
+/-- An arm that may return makes its `match`'s block one that may. -/
+def MrUp (D : LCert) (body : List Stmt) : Prop :=
+  ∀ t v arms d b, AtL (bodyCtx body) 0 body t (.match_ v arms) d → b < D.lay.nb →
+    (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms → xMr (D.ext b) = 1 →
+    ∃ b' < D.lay.nb, (D.lay.blk b').ctx = d ∧ xMr (D.ext b') = 1
+
 /-- What the walk's proofs still assume of a function's `match`es, until their checks land: the run
 goes straight on to a `match`'s anchor, a `match`'s arm leaves by its exit to a join at or after
-its end, and a block branching from a `match` ends by the `match`'s end. -/
+its end, a block branching from a `match` ends by the `match`'s end, and an arm that may return
+makes the `match`'s block one that may. -/
 structure MatchPend (D : LCert) (body : List Stmt) (i : ℕ) : Prop where
   straight : ∀ q v arms c (st : LCert.St), AtL (bodyCtx body) 0 body q (.match_ v arms) c → D.Good st →
     st.c = c → D.straight st.lo (D.anchorAt q) = true
@@ -62,6 +69,7 @@ structure MatchPend (D : LCert) (body : List Stmt) (i : ℕ) : Prop where
     (D.lay.blk r).se ≤ t + size (.match_ v arms)
   join : ∀ t v arms d b, AtL (bodyCtx body) 0 body t (.match_ v arms) d → (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms →
     (D.lay.blk b).ce ≤ xJn (D.ext b)
+  mr : MrUp D body
 
 /-- `ss` is the rest of a block of context `c` from its position `q`. -/
 def RestAt (body : List Stmt) (c : Ctx) (q : ℕ) (ss : List Stmt) : Prop :=
@@ -326,6 +334,7 @@ structure IteChk (D : LCert) (st : LCert.St) (q : ℕ) (z n : List Stmt) (lo : �
   last : (D.lay.blk (D.armN q)).se = st.c.e → D.exitAt (xXt (D.ext st.b)) (D.lay.blk (D.armN q)).ce = true
   mr : xMr (D.ext (D.armZ q)) = 1 ∨ xMr (D.ext (D.armN q)) = 1 →
     xMr (D.ext st.b) = 1 ∧ (D.lay.blk (D.armN q)).ce = st.ce ∧ (D.lay.blk (D.armN q)).se = st.c.e
+  anchor : (D.anchorJump (D.anchorAt q) st.b).isSome = true
 
 theorem cond_isEmpty {α : Type} {l : List α} {a b : Bool} (h : (bif l.isEmpty then a else b) = true) :
     (l = [] → a = true) ∧ (l ≠ [] → b = true) := by
@@ -338,7 +347,7 @@ theorem ite_chk {G : Glob} {C : Cert} {st : LCert.St} {q lo : ℕ} {v : V} {z n 
   simp only [LCert.ctlOk, seqN_eq] at h
   obtain ⟨h, hlo⟩ := okThen_some h
   simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq, Nat.blt_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, -⟩, -⟩, h13⟩, h14⟩, h15⟩, h16⟩,
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, -⟩, h12⟩, h13⟩, h14⟩, h15⟩, h16⟩,
     h17⟩, h18⟩, h19⟩, h20⟩ := h
   obtain ⟨hz1, hz2⟩ := cond_isEmpty h17
   obtain ⟨hn1, hn2⟩ := cond_isEmpty h18
@@ -346,7 +355,7 @@ theorem ite_chk {G : Glob} {C : Cert} {st : LCert.St} {q lo : ℕ} {v : V} {z n 
     fun e ↦ by have := hz1 e; simp only [Bool.and_eq_true, Nat.beq_eq] at this; exact this,
     fun e ↦ by have := hz2 e; simp only [Nat.blt_eq] at this; exact this,
     fun e ↦ by have := hn1 e; simp only [Bool.and_eq_true, Nat.beq_eq] at this; exact this,
-    fun e ↦ by have := hn2 e; simp only [Nat.blt_eq] at this; exact this, fun e ↦ ?_, fun e ↦ ?_⟩
+    fun e ↦ by have := hn2 e; simp only [Nat.blt_eq] at this; exact this, fun e ↦ ?_, fun e ↦ ?_, ?_⟩
   · by_cases h0 : sA (D.recAt q) = 0
     · rw [Layout.beq_t h0, Bool.cond_true] at h13
       simp only [Bool.and_eq_true, Nat.beq_eq] at h13
@@ -364,6 +373,10 @@ theorem ite_chk {G : Glob} {C : Cert} {st : LCert.St} {q lo : ℕ} {v : V} {z n 
     rw [show (Nat.beq (xMr (D.ext (D.armZ q))) 1 || Nat.beq (xMr (D.ext (D.armN q))) 1) = true by
       simpa only [Bool.or_eq_true, Nat.beq_eq] using e, Bool.cond_true] at h20'
     simpa only [Bool.and_eq_true, Nat.beq_eq, and_assoc] using h20'
+  · show (D.anchorJump (sAnchor (D.recAt q)) st.b).isSome = true
+    cases hj : D.anchorJump (sAnchor (D.recAt q)) st.b with
+    | none => rw [hj] at h12; exact absurd h12 Bool.false_ne_true
+    | some _ => rfl
 
 section Ite
 
@@ -1008,8 +1021,8 @@ theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
       exact block_exit hP hnd hg.blk hb (by rw [hg.ctx, hsc]; exact hat)
         (fun t v arms d h1 h2 ↦ MP.exit t v arms d st.b h1 h2) _ hNce hx
 
-/-- **What an `ite`'s transfer needs beyond its check**, from the walk: all of `IteObl` but that an
-arm holding a `ret` leaves nothing of the block after the anchor (`hclear`, until `mayRet`). -/
+/-- **What an `ite`'s transfer needs beyond its check**, from the walk: `IteObl`, given that an arm
+holding a `ret` leaves nothing of the block after the anchor (`hclear`, `ite_clear`). -/
 theorem iteObl_of {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) {q : ℕ} {v : V}
     {z n rest : List Stmt} {c : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c)
     (hrest : RestAt cf.body c (q + size (.ite v z n)) rest)
@@ -1106,6 +1119,148 @@ theorem arm_join {i b q : ℕ} {s : Stmt} (MP : MatchPend D cf.body i) (hb : b <
     | _ => simp [armsOf] at h2
 
 end After
+
+section Ret
+
+/-- A `ret`'s check: its block may return. -/
+theorem ctlOk_ret_mr {st : LCert.St} {q y lo : ℕ} {vs : List V} (h : D.ctlOk G C st q y (.ret vs) = some lo) :
+    xMr (D.ext st.b) = 1 := by
+  simp only [LCert.ctlOk, seqN_eq] at h
+  obtain ⟨h, -⟩ := okThen_some h
+  simp only [Bool.and_eq_true, Nat.beq_eq] at h
+  exact h.1.1.1.1.2
+
+mutual
+/-- **A block holding a `ret` may return**: the `ret`'s block may, and each arm that may makes its
+statement's block one that may (`IteChk.mr`, `MrUp`), up to the block of the statements `ss` at
+`p` of context `c` of the body. -/
+theorem mr_of_retL (hP : LocalPass D G f cf C) (hmm : MrUp D cf.body) :
+    ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c0 : Ctx},
+    AtL c p ss q s c0 → (∃ vs, s = .ret vs) →
+    (∀ q' s' c', AtL c p ss q' s' c' → AtL (bodyCtx cf.body) 0 cf.body q' s' c') →
+    ∃ b < D.lay.nb, (D.lay.blk b).ctx = c ∧ xMr (D.ext b) = 1
+  | _, _, _, _, _, _, .head .., ⟨vs, rfl⟩, hE => by
+    obtain ⟨st, lo, hg, hsc, -, -, -, hs, -⟩ := hP.walks _ _ _ (hE _ _ _ (.head ..))
+    exact ⟨st.b, hg.blk, hg.ctx.trans hsc, ctlOk_ret_mr hs.2.1⟩
+  | _, _, _, _, _, _, .inside h, hr, hE =>
+    mr_of_retS hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.inside h')) (hE _ _ _ (.head ..))
+  | _, _, _, _, _, _, .tail h, hr, hE => mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.tail h'))
+
+theorem mr_of_retS (hP : LocalPass D G f cf C) (hmm : MrUp D cf.body) :
+    ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c0 d : Ctx},
+    AtS p s q s' c0 → (∃ vs, s' = .ret vs) →
+    (∀ q' s'' c', AtS p s q' s'' c' → AtL (bodyCtx cf.body) 0 cf.body q' s'' c') →
+    AtL (bodyCtx cf.body) 0 cf.body p s d → ∃ b < D.lay.nb, (D.lay.blk b).ctx = d ∧ xMr (D.ext b) = 1
+  | p, .ite v z n, q, _, _, _, .zero h, hr, hE, hat => by
+    obtain ⟨bA, hbA, hcA, hmA⟩ := mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.zero h'))
+    obtain ⟨st, lo, hg, hsc, -, -, -, hs, -⟩ := hP.walks _ _ _ hat
+    have hI := ite_chk hs.2.1
+    have hq := atL_range h
+    rw [blk_unique hP (q := q) hbA hI.zb hcA (ite_ctx hP hat hI).1 (by simp only; omega) (by simp only; omega)] at hmA
+    exact ⟨st.b, hg.blk, hg.ctx.trans hsc, (hI.mr (.inl hmA)).1⟩
+  | p, .ite v z n, q, _, _, _, .nonzero h, hr, hE, hat => by
+    obtain ⟨bA, hbA, hcA, hmA⟩ := mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.nonzero h'))
+    obtain ⟨st, lo, hg, hsc, -, -, -, hs, -⟩ := hP.walks _ _ _ hat
+    have hI := ite_chk hs.2.1
+    have hq := atL_range h
+    rw [blk_unique hP (q := q) hbA hI.nb hcA (ite_ctx hP hat hI).2 (by simp only; omega) (by simp only; omega)] at hmA
+    exact ⟨st.b, hg.blk, hg.ctx.trans hsc, (hI.mr (.inr hmA)).1⟩
+  | _, .match_ v arms, _, _, _, _, .arm h, hr, hE, hat => by
+    obtain ⟨d', hd', bA, hbA, hcA, hmA⟩ := mr_of_retA hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.arm h'))
+    exact hmm _ v arms _ bA hat hbA (hcA ▸ hd') hmA
+
+theorem mr_of_retA (hP : LocalPass D G f cf C) (hmm : MrUp D cf.body) :
+    ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c0 : Ctx},
+    AtA t a bs q s c0 → (∃ vs, s = .ret vs) →
+    (∀ q' s' c', AtA t a bs q' s' c' → AtL (bodyCtx cf.body) 0 cf.body q' s' c') →
+    ∃ d ∈ armCtxs t a bs, ∃ b < D.lay.nb, (D.lay.blk b).ctx = d ∧ xMr (D.ext b) = 1
+  | _, _, _ :: _, _, _, _, .here h, hr, hE =>
+    ⟨_, List.mem_cons_self, mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.here h'))⟩
+  | _, _, _ :: _, _, _, _, .next h, hr, hE => by
+    obtain ⟨d, hd, hb⟩ := mr_of_retA hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.next h'))
+    exact ⟨d, List.mem_cons_of_mem _ hd, hb⟩
+end
+
+variable (hP : LocalPass D G f cf C)
+include hP
+
+/-- Block `b`'s atom limit is at most its end. -/
+theorem al_le_ce {i b : ℕ} (hb : b < D.lay.nb) : (D.spots cf.body).al i b ≤ (D.lay.blk b).ce := by
+  have hext : xDl (D.ext b) ≤ (D.lay.blk b).ce := Nat.ble_eq.mp (Layout.allBelow_iff.mp hP.ext b hb)
+  simp only [LCert.spots]
+  split_ifs with h0
+  · subst h0
+    rw [(Layout.root hP.lay).2.2.2]
+    by_cases hi : i < D.cuts.length
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
+      exact cuts_le_n hP.cuts _ (List.getElem_mem hi)
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega), Option.getD_none,
+        ← (Layout.root hP.lay).2.2.2]
+      exact hext
+  · exact hext
+
+/-- **An `ite` arm holding a `ret` leaves nothing of the block after the anchor**: its arms may
+return, so the `ite` ends its block, the arms ending at the block's end, and every offset after
+the anchor up to the block's atom limit is in an arm, inside a block whose range does not hold the
+block's start. -/
+theorem ite_clear (hmm : MrUp D cf.body) {i q : ℕ} {v : V} {z n : List Stmt} {c : Ctx}
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c)
+    (hret : RetIn (D.spots cf.body) ⟨q + 1 + sizeL z, q, q + 1⟩ ∨
+      RetIn (D.spots cf.body) ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩) :
+    Clear D (D.spots cf.body) i (sBlk (D.recAt q)) (sAnchor (D.recAt q)) := by
+  obtain ⟨st, lo, hg, hsc, -, -, -, hs, -⟩ := hP.walks _ _ _ hat
+  have hI := ite_chk hs.2.1
+  obtain ⟨hz, hn⟩ := ite_ctx hP hat hI
+  have hsz : size (.ite v z n) = 1 + sizeL z + sizeL n := by simp only [size]; omega
+  -- a `ret` in an arm, the arm's block may return
+  have arm : ∀ (b : ℕ) (d : Ctx) (l : List Stmt), b < D.lay.nb → (D.lay.blk b).ctx = d → d.e = d.a + sizeL l →
+      (∀ q' s' c', AtL d d.a l q' s' c' → AtL (bodyCtx cf.body) 0 cf.body q' s' c') →
+      (∀ q0 s0 c0, AtL (bodyCtx cf.body) 0 cf.body q0 s0 c0 → d.a ≤ q0 → q0 < d.e → AtL d d.a l q0 s0 c0) →
+      RetIn (D.spots cf.body) d → xMr (D.ext b) = 1 := by
+    intro b d l hb hcb hde hE hloc ⟨q0, vs, c0, h1, h2, h0⟩
+    obtain ⟨bA, hbA, hcA, hmA⟩ := mr_of_retL hP hmm (hloc _ _ _ h0 h1 h2) ⟨vs, rfl⟩ hE
+    rwa [blk_unique hP hbA hb hcA hcb h1 h2] at hmA
+  have loc : ∀ q0 s0 c0, AtL (bodyCtx cf.body) 0 cf.body q0 s0 c0 → q < q0 → q0 < q + size (.ite v z n) →
+      AtS q (.ite v z n) q0 s0 c0 := by
+    intro q0 s0 c0 h0 h1 h2
+    obtain ⟨s1, c1, hS⟩ := atS_exists (.ite v z n) q q0 h1 h2
+    obtain ⟨rfl, rfl⟩ := atL_unique (atL_lift hat hS) h0
+    exact hS
+  have hmr : xMr (D.ext (D.armZ q)) = 1 ∨ xMr (D.ext (D.armN q)) = 1 := by
+    rcases hret with h | h
+    · refine .inl (arm _ _ z hI.zb hz rfl (fun _ _ _ h' ↦ atL_lift hat (.zero h')) ?_ h)
+      intro q0 s0 c0 h0 h1 h2
+      cases loc q0 s0 c0 h0 (by dsimp only at h1; omega) (by dsimp only at h2; omega) with
+      | zero h' => exact h'
+      | nonzero h' => have := atL_range h'; simp only at h2; omega
+    · refine .inr (arm _ _ n hI.nb hn rfl (fun _ _ _ h' ↦ atL_lift hat (.nonzero h')) ?_ h)
+      intro q0 s0 c0 h0 h1 h2
+      cases loc q0 s0 c0 h0 (by dsimp only at h1; omega) (by dsimp only at h2; omega) with
+      | zero h' => have := atL_range h'; simp only at h1; omega
+      | nonzero h' => exact h'
+  obtain ⟨-, hNce, -⟩ := hI.mr hmr
+  -- the block's start is at or before the anchor, on its path
+  obtain ⟨j, hj⟩ := Option.isSome_iff_exists.mp hI.anchor
+  have hxn := anchorJump_lt hj
+  obtain ⟨-, rx, hrx, hrb⟩ := anchorJump_spec hP.lanes (by rw [← hP.lanes.1]; exact hxn) hj
+  have hcsx := (Layout.run_range hP.lay hrx).1
+  rw [hrb] at hcsx
+  have hal := al_le_ce hP (i := i) hg.blk
+  rw [← hs.1]
+  intro w r hr hxw hwal hin
+  have hZ := hI.zcs
+  have hN := hI.ncs
+  have hce := hg.ce
+  unfold LCert.anchorAt at hZ hcsx
+  have hin' := hin
+  by_cases hwz : w < (D.lay.blk (D.armZ q)).ce
+  · have := Layout.run_sub hP.lay hr ⟨by omega, hwz⟩ hI.zb
+    exact absurd hin.1 (by omega)
+  · have := Layout.run_sub hP.lay hr ⟨by omega, by omega⟩ hI.nb
+    have := (blk_le_n hP hI.zb).1
+    exact absurd hin.1 (by omega)
+
+end Ret
 
 end
 
