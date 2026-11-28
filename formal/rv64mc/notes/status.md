@@ -255,7 +255,7 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 119 | `<verifier::merkle::MerklePath>::root` | 144 | C | Spec/Merkle/Merkle; Root.specS (Spec/Merkle/MerkleStack) is false too, through `hash_leaf`'s allocation: use Root.specA (Spec/Merkle/MerkleAlloc) | - |
 | 120 | `verifier::merkle::hash_leaf` | 53 | C | Spec/Merkle/Merkle; HashLeaf.specS (Spec/Merkle/MerkleStack) is false on a nonempty leaf (it allocates the leaf's bytes, moving `NEXT`): use HashLeaf.specA (Spec/Merkle/MerkleAlloc) | - |
-| 121 | `verifier::merkle::hash_pair` | 111 | C | Spec/Merkle/Merkle; use HashPair.specS (Spec/Merkle/MerkleStack): the first's frame keeps its own stack | - |
+| 121 | `verifier::merkle::hash_pair` | 111 | A | Table/MerkleP8P2d `hashPairS` (the corrected `HashPair.specS`, Spec/Merkle/MerkleStack; `Proof/Merkle/HashPairP`); the first `HashPair.spec`'s frame keeps its own stack | keccak tables (`hk`), env (`hnext`) |
 
 ### Verifier.Multilinear (A 8/336, C 6/546)
 
