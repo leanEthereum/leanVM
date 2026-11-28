@@ -16,7 +16,7 @@ A list's rows `F a` (lanes of `W` bits) packed into one column by consing each r
 column built so far copies the column at every row: time and memory quadratic in its length. A
 **binary counter** of blocks keeps it to a few operations per row and `O(n log n)` bits moved:
 slot `j` of the counter is empty (`0`) or a block of `2^j` rows; a row goes into slot `0`, and a
-full slot merges with what arrives (its rows first) and carries to the next slot (`ctrPush`).
+full slot merges with what arrives (its rows first) and carries to the next slot (`ctrPush`, `ctrPush_spec`).
 `ctrWalk` pushes every row, in one tail-recursive pass over the list, and `ctrJoin` joins the
 slots, the latest rows in slot `0`. `listCol_eq`: `listCol W F L` is the column of `L.map F` and
 its length, when every row is a nonzero lane (an empty slot is `0`).
@@ -30,7 +30,7 @@ namespace LeanVM.Guest.Packed
 @[expose] public section
 
 /-- Push block `x` (`2^j` rows, `W` bits) into the counter `c` from slot `j` on: an empty slot takes
-it, a full one, earlier rows, merges with it and carries (`push_spec`). -/
+it, a full one, earlier rows, merges with it and carries (`ctrPush_spec`). -/
 def ctrPush : List ℕ → ℕ → ℕ → List ℕ := fun c ↦
   List.rec (motive := fun _ ↦ ℕ → ℕ → List ℕ) (fun x _ ↦ [x])
     (fun s rest ih x W ↦
@@ -62,8 +62,6 @@ def Ctr (W : ℕ) : ℕ → List ℕ → List ℕ → Prop
   | j, s :: c, B => ∃ B1 B2, B = B1 ++ B2 ∧ Ctr W (j + 1) c B1 ∧
       ((s = 0 ∧ B2 = []) ∨ (s = packL W B2 ∧ B2.length = 2 ^ j ∧ ∀ x ∈ B2, 0 < x ∧ x < 2 ^ W))
 
-end
-
 variable {W : ℕ}
 
 theorem packL_pos {L : List ℕ} (hne : L ≠ []) (h : ∀ x ∈ L, 0 < x) : 0 < packL W L := by
@@ -72,7 +70,7 @@ theorem packL_pos {L : List ℕ} (hne : L ≠ []) (h : ∀ x ∈ L, 0 < x) : 0 <
   have := h x List.mem_cons_self
   omega
 
-theorem push_spec : ∀ (c : List ℕ) (j : ℕ) (B X : List ℕ), Ctr W j c B → X.length = 2 ^ j →
+theorem ctrPush_spec : ∀ (c : List ℕ) (j : ℕ) (B X : List ℕ), Ctr W j c B → X.length = 2 ^ j →
     (∀ y ∈ X, 0 < y ∧ y < 2 ^ W) → Ctr W j (ctrPush c (packL W X) (W * 2 ^ j)) (B ++ X)
   | [], j, B, X, hc, hl, hX => by
     have hB : B = [] := hc
@@ -93,24 +91,24 @@ theorem push_spec : ∀ (c : List ℕ) (j : ℕ) (B X : List ℕ), Ctr W j c B �
         show 0 :: ctrPush c (packL W B2 + packL W X <<< (W * 2 ^ j)) (2 * (W * 2 ^ j)) = _
         rw [Nat.shiftLeft_eq, show 2 * (W * 2 ^ j) = W * (2 ^ j * 2) by ring]
       rw [e]
-      refine ⟨B1 ++ (B2 ++ X), [], by simp, push_spec c (j + 1) B1 (B2 ++ X) h1 ?_ ?_, Or.inl ⟨rfl, rfl⟩⟩
+      refine ⟨B1 ++ (B2 ++ X), [], by simp, ctrPush_spec c (j + 1) B1 (B2 ++ X) h1 ?_ ?_, Or.inl ⟨rfl, rfl⟩⟩
       · rw [List.length_append, hl, hl2, pow_succ]; ring
       · intro y hy
         rcases List.mem_append.1 hy with hy | hy
         · exact hB2 y hy
         · exact hX y hy
 
-theorem walk_spec {F : ℕ → ℕ} (hF : ∀ a, 0 < F a ∧ F a < 2 ^ W) :
+theorem ctrWalk_spec {F : ℕ → ℕ} (hF : ∀ a, 0 < F a ∧ F a < 2 ^ W) :
     ∀ (L c B : List ℕ), Ctr W 0 c B → Ctr W 0 (ctrWalk W F L c) (B ++ L.map F)
   | [], c, B, hc => by show Ctr W 0 c (B ++ []); simpa using hc
   | a :: L, c, B, hc => by
     show Ctr W 0 (ctrWalk W F L (ctrPush c (F a) W)) _
-    have h := push_spec c 0 B [F a] hc rfl (by simpa using hF a)
+    have h := ctrPush_spec c 0 B [F a] hc rfl (by simpa using hF a)
     rw [show packL W [F a] = F a by simp [packL, pack], pow_zero, Nat.mul_one] at h
-    have := walk_spec hF L _ _ h
+    have := ctrWalk_spec hF L _ _ h
     simpa using this
 
-theorem join_spec : ∀ (c : List ℕ) (j : ℕ) (B A : List ℕ), Ctr W j c B →
+theorem ctrJoin_spec : ∀ (c : List ℕ) (j : ℕ) (B A : List ℕ), Ctr W j c B →
     ctrJoin c (W * 2 ^ j) (2 ^ j) (packL W A) A.length = (packL W (B ++ A), (B ++ A).length)
   | [], _, B, A, hc => by
     have hB : B = [] := hc
@@ -121,7 +119,7 @@ theorem join_spec : ∀ (c : List ℕ) (j : ℕ) (B A : List ℕ), Ctr W j c B �
     have hk : Nat.mul 2 (2 ^ j) = 2 ^ (j + 1) := by show 2 * 2 ^ j = _; rw [pow_succ]; ring
     rcases h2 with ⟨rfl, rfl⟩ | ⟨rfl, hl2, hB2⟩
     · show ctrJoin c (Nat.mul 2 (W * 2 ^ j)) (Nat.mul 2 (2 ^ j)) (packL W A) A.length = _
-      rw [hw, hk, join_spec c (j + 1) B1 A h1]; simp
+      rw [hw, hk, ctrJoin_spec c (j + 1) B1 A h1]; simp
     · have hne : B2 ≠ [] := fun h ↦ by simp [h] at hl2; exact (Nat.two_pow_pos j).ne' hl2.symm
       have hpos := packL_pos (W := W) hne fun x hx ↦ (hB2 x hx).1
       have hb : Nat.beq (packL W B2) 0 = false := Bool.eq_false_iff.2 fun h ↦ hpos.ne' (Nat.eq_of_beq_eq_true h)
@@ -132,13 +130,13 @@ theorem join_spec : ∀ (c : List ℕ) (j : ℕ) (B A : List ℕ), Ctr W j c B �
       have e1 : packL W B2 + packL W A <<< (W * 2 ^ j) = packL W (B2 ++ A) := by
         rw [packL_append, hl2, Nat.shiftLeft_eq]
       have e2 : A.length + 2 ^ j = (B2 ++ A).length := by rw [List.length_append, hl2, Nat.add_comm]
-      rw [hw, hk, e1, e2, join_spec c (j + 1) B1 (B2 ++ A) h1, List.append_assoc]
+      rw [hw, hk, e1, e2, ctrJoin_spec c (j + 1) B1 (B2 ++ A) h1, List.append_assoc]
 
 /-- **A list's column, by a binary counter**, when every row is a nonzero lane. -/
 theorem listCol_eq {F : ℕ → ℕ} (hF : ∀ a, 0 < F a ∧ F a < 2 ^ W) (L : List ℕ) :
     listCol W F L = (packL W (L.map F), L.length) := by
-  have h := walk_spec hF L [] [] rfl
-  have := join_spec (ctrWalk W F L []) 0 _ [] h
+  have h := ctrWalk_spec hF L [] [] rfl
+  have := ctrJoin_spec (ctrWalk W F L []) 0 _ [] h
   simp only [pow_zero, Nat.mul_one, List.nil_append, List.append_nil, List.length_map] at this
   exact this
 
@@ -151,4 +149,5 @@ theorem catR_eq : ∀ Ls : List (List ℕ),
       L.length + (catR W (Ls.map fun L ↦ (packL W L, L.length))).2) = _
     rw [catR_eq Ls, List.flatten_cons, packL_append, Nat.shiftLeft_eq, List.length_append]
 
+end
 end LeanVM.Guest.Packed
