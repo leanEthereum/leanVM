@@ -290,6 +290,7 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
   -- Data.
   let mut dataSrc := ""
   let mut dataPieces : Array String := #[]
+  let mut dataLens : Array Nat := #[]
   for h : k in [0:items.size] do
     let (item, ds) := items[k]
     let mut dirs : Array (String × String) :=
@@ -308,6 +309,7 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
           let p ← try Kraken.X64.Parser.parse src catch e => throw <| IO.userError s!"{item.label}: {src}: {e}"
           let [dir] := p | throw <| IO.userError s!"{item.label}: {src}"
           dirs := dirs.push (← IO.ofExcept (directiveSrc env dir), src)
+    dataLens := dataLens.push dirs.size
     let doc := s!"/-- `{item.label}`. -/\n"
     if dirs.size ≤ dataChunk then
       dataSrc := dataSrc ++ doc ++ s!"def d{k} : List Directive := {listSrc dirs}\n\n"
@@ -329,18 +331,114 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
   let fnPieces := fnMods.map fun s => s!"⟨\".text.\" ++ X86.Code.F.{s}.sym, true, 4, X86.Code.F.{s}.code⟩"
   let trapPieces := (traps.toList.zipIdx.filter fun (t, _) => !external.contains t).map fun (t, k) =>
     s!"⟨{(".text." ++ t).quote}, true, 4, trap{k}⟩"
-  let all := ", ".intercalate ((fnMods.map (s!"X86.Code.F.{·}.code")).toList ++
-    (List.range traps.size).map (s!"trap{·}") ++ (List.range items.size).map (s!"X86.Code.Data.d{·}"))
+  -- The program's pieces: their terms, lengths and labels (with their indices in the piece).
+  let mut parts : Array (String × Nat × Array (String × Nat)) := #[]
+  for h : q in [0:core.size] do
+    let f := core[q]
+    let labs := (f.prog.zipIdx.filterMap fun (d, j) => match d with | .label l => some (l, j) | _ => none)
+    parts := parts.push (s!"X86.Code.F.{fnMods[q]!}.code", f.prog.size, labs)
+  for h : k in [0:traps.size] do
+    parts := parts.push (s!"trap{k}", 2, #[(traps[k], 0)])
+  for h : k in [0:items.size] do
+    parts := parts.push (s!"X86.Code.Data.d{k}", dataLens[k]!, #[(items[k].1.label, 0)])
+  let mut offs : Array Nat := #[]
+  let mut off := 0
+  for (_, n, _) in parts do
+    offs := offs.push off
+    off := off + n
+  let suffixes := String.join ((List.range (parts.size + 1)).reverse.map fun q =>
+    if q = parts.size then s!"/-- The pieces from {q} on. -/\ndef ps{q} : List (List Directive) := []\n\n"
+    else s!"def ps{q} : List (List Directive) := {parts[q]!.1} :: ps{q + 1}\n\n")
   let pieces := ",\n  ".intercalate (fnPieces.toList ++ trapPieces ++ dataPieces.toList)
   writeFile out "X86/Code.lean" <|
     header ("The program, written by `lake exe ingest`: `prog` and its sections, `pieces` (`print-code`); the " ++
       "C library's functions are traps in `prog`, undefined in `pieces`.")
       ("Kraken.X64.Syntax" :: "X86.Code.Data" :: (fnMods.map (s!"X86.Code.F.{·}")).toList) ++
-    s!"namespace X86.Code\n\n@[expose] public section\n\n{trapDefs}/-- The program. -/\n" ++
-    s!"def prog : Program := List.flatten [{all}]\n\n" ++
+    s!"namespace X86.Code\n\n@[expose] public section\n\n{trapDefs}{suffixes}/-- The program. -/\n" ++
+    "def prog : Program := ps0.flatten\n\n" ++
     "/-- A section: its name, whether it is code, the log of its alignment and its directives. -/\n" ++
     "structure Piece where\n  name : String\n  code : Bool\n  align : Nat\n  dirs : List Directive\n\n" ++
     s!"/-- The program's sections, as `print-code` writes them. -/\ndef pieces : List Piece := [\n  {pieces}]\n\n" ++
+    "end\n\nend X86.Code\n"
+  -- Where each piece sits, block after block as for a function's blocks, each function's placement, and the
+  -- labels' tree with its check.
+  let mut placed := ""
+  for h : q in [0:parts.size] do
+    placed := placed ++ s!"abbrev p{q}Offset : Nat := {offs[q]!}\n\n"
+  for h : q in [0:parts.size] do
+    let (term, n, _) := parts[q]
+    let next := if q + 1 < parts.size then s!"p{q + 1}Offset" else s!"{offs[q]! + n}"
+    let drop := if q = 0 then "rfl" else
+      s!"List.drop_succ_of (a := {parts[q - 1]!.1}) (t := ps{q}) p{q - 1}_drop"
+    let sum := if q = 0 then "rfl" else
+      s!"(List.sum_take_succ (List.getElem?_of_drop (a := {parts[q - 1]!.1}) p{q - 1}_drop) p{q - 1}_sum).trans " ++
+        s!"p{q - 1}_end"
+    placed := placed ++ s!"theorem p{q}_end : p{q}Offset + {term}.length = {next} := by decide +kernel\n\n" ++
+      s!"theorem p{q}_drop : ps0.drop {q} = ps{q} :=\n  {drop}\n\n" ++
+      s!"theorem p{q}_sum : ((ps0.take {q}).map List.length).sum = p{q}Offset :=\n  {sum}\n\n" ++
+      s!"theorem p{q}_in : {term}.IsInfixAt prog p{q}Offset :=\n" ++
+      s!"  List.isInfixAt_flatten_of (List.getElem?_of_drop (a := {term}) p{q}_drop) p{q}_sum\n\n"
+  -- The tree: each label's key, its bytes base 256, to its position, balanced.
+  let mut keyed : Array (Nat × Nat × String) := #[]
+  for h : q in [0:parts.size] do
+    for (l, j) in parts[q].2.2 do
+      keyed := keyed.push (l.toUTF8.data.foldl (fun acc b => acc * 256 + b.toNat) 0, offs[q]! + j, l)
+  let sorted := keyed.qsort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2.1 < b.2.1)
+  for h : q in [1:sorted.size] do
+    if sorted[q]!.1 == sorted[q - 1]!.1 then
+      throw <| IO.userError s!"label {sorted[q]!.2.2} defined twice"
+  let rec tree (lo hi : Nat) (fuel : Nat) : String :=
+    match fuel with
+    | 0 => ".leaf"
+    | fuel + 1 =>
+      if lo ≥ hi then ".leaf" else
+        let mid := (lo + hi) / 2
+        let (k, p, _) := sorted[mid]!
+        s!"(.node {tree lo mid fuel} {k} {p} {tree (mid + 1) hi fuel})"
+  let mut placedFns := ""
+  for h : q in [0:core.size] do
+    placedFns := placedFns ++ s!"/-- Where `{core[q].demangled}` sits in the program. -/\n" ++
+      s!"abbrev _root_.X86.Code.F.{fnMods[q]!}.offset : Nat := p{q}Offset\n\n" ++
+      s!"/-- `{core[q].demangled}` is placed where it sits. -/\n" ++
+      s!"theorem _root_.X86.Code.F.{fnMods[q]!}.placed [Host] (h : Host.prog = prog) :\n" ++
+      s!"    Placed X86.Code.F.{fnMods[q]!}.code X86.Code.F.{fnMods[q]!}.offset :=\n" ++
+      s!"  Placed.of_labelsAt (by rw [h]; exact labels_ok) (by rw [h]; exact p{q}_in)\n\n"
+  -- The check piece by piece, each its own declaration so that the kernel's caches stay small, in modules of
+  -- about equal numbers of labels that build in parallel; chained from the last piece.
+  writeFile out "X86/Code/LabelTree.lean" <|
+    header "The program's labels' tree (`X86.Labels`), written by `lake exe ingest`." ["X86.Labels"] ++
+    s!"namespace X86.Code\n\n@[expose] public section\n\n" ++
+    s!"/-- Each label's key to its position (not compiled: only the kernel reads it). -/\n" ++
+    s!"noncomputable def labelTree : LabelTree :=\n  {tree 0 sorted.size 64}\n\nend\n\nend X86.Code\n"
+  let chunks := 16
+  let perChunk := (sorted.size + chunks - 1) / chunks
+  let mut chunkOf : Array Nat := #[]
+  let mut seen := 0
+  for (_, _, labs) in parts do
+    chunkOf := chunkOf.push (min (chunks - 1) (seen / perChunk))
+    seen := seen + labs.size
+  for c in [0:chunks] do
+    let mut body := ""
+    for h : q in [0:parts.size] do
+      if chunkOf[q]! == c then
+        body := body ++
+          s!"theorem c{q}_ok : labelsAt labelTree {offs[q]!} {parts[q].1} = true := by decide +kernel\n\n"
+    writeFile out s!"X86/Code/LabelCheck/C{c}.lean" <|
+      header s!"Part {c} of the labels' check (`X86.Code.Placed`), written by `lake exe ingest`."
+        ["X86.Code", "X86.Code.LabelTree"] ++
+      s!"namespace X86.Code\n\npublic section\n\n{body}end\n\nend X86.Code\n"
+  let mut checks := s!"theorem l{parts.size}_ok : labelsAt labelTree {off} (ps{parts.size}).flatten = true := rfl\n\n"
+  for q in (List.range parts.size).reverse do
+    checks := checks ++
+      s!"theorem l{q}_ok : labelsAt labelTree p{q}Offset (ps{q}).flatten = true :=\n" ++
+      s!"  labelsAt_flatten_cons c{q}_ok p{q}_end l{q + 1}_ok\n\n"
+  writeFile out "X86/Code/Placed.lean" <|
+    header ("Where each function sits in the program, written by `lake exe ingest`: the pieces' offsets, block " ++
+      "after block, and the labels' tree, checked once (`X86.Labels`).")
+      (["X86.Code", "X86.Labels", "X86.Code.LabelTree"] ++ (List.range chunks).map (s!"X86.Code.LabelCheck.C{·}")) ++
+    s!"namespace X86.Code\n\n@[expose] public section\n\n" ++
+    placed ++ checks ++ "/-- Every label is found at its own position. -/\n" ++
+    "theorem labels_ok : labelsAt labelTree 0 prog = true :=\n  l0_ok\n\n" ++ placedFns ++
     "end\n\nend X86.Code\n"
   IO.println s!"{core.size} functions, {traps.size} traps, {items.size} data items"
 
