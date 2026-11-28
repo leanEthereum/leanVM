@@ -14,16 +14,22 @@
     (`SumcheckRoundPolyB.specB`), over `hd`, `hnext` and the clmul table (`hc`), its callees `nextScalarsWL`,
     `BoolB1c.nextScalarW`, `BoolB1a.allocW`, `eSumCopiedW`, `eMulW`, `BoolB1b3.concatVecEW`,
     `TranscriptT.grindingBits` and `BoolB1c.grindCheckB`; `sumcheckRoundPolyW` with its heap use `srpBudget`.
+  * `polySafeW`: `poly_eval`'s safety (`PolyEvalSafeT.polySafe`) keeps `NEXT`, over the clmul table.
+  * `sumcheckB`: `verifier::transcript::sumcheck` with no abort under `Fits` of `scBudget` (`SumcheckB.specB`), over
+    `hd`, `hnext` and `hc`, its callees `BoolB1a.allocW`, `sumcheckRoundPolyW`, `BoolB1c.sampleW` and `polySafeW`;
+    `sumcheckW` with its heap use `scBudget`.
 
   ## Main results
 
-  * `nextScalarsBL`, `nextScalarsWL`, `eSumCopiedW`, `eMulW`, `sumcheckRoundPolyB`, `sumcheckRoundPolyW`
+  * `nextScalarsBL`, `nextScalarsWL`, `eSumCopiedW`, `eMulW`, `sumcheckRoundPolyB`, `sumcheckRoundPolyW`,
+    `polySafeW`, `sumcheckB`, `sumcheckW`
 -/
 
 import Rv64mc.Table.BoolB1c3
 import Rv64mc.Table.BoolB1b3
 import Rv64mc.Table.TranscriptT7b
 import Rv64mc.Proof.Transcript.SumcheckRoundPolyB
+import Rv64mc.Proof.Transcript.SumcheckB
 
 namespace Rv64mc.Table.BoolB1c4
 
@@ -43,6 +49,14 @@ theorem eMulW (hc : FieldT.ClmulTable env) :
     SumcheckRoundPolyB.MulW env (liftProg fns) Idx.Verifier.Field.E.AsMul.Mul Needs.Verifier.Field.E.AsMul.Mul :=
   HoldsT.within (Pre := fun _ _ _ => True) (B := fun _ _ => 0) (FieldT.eMul env hc)
     (fun hE => FieldT.eMul (env.lowerHeap hE) hc) fun _ _ _ _ _ _ _ => trivial
+
+/-- **`poly_eval`'s safety keeps `NEXT`** (budget `0`), `PolyEvalSafeT.polySafe` through `HoldsT.within`. -/
+theorem polySafeW (hc : FieldT.ClmulTable env) :
+    SumcheckB.PolyW env (liftProg fns) Idx.Verifier.Multilinear.PolyEval Needs.Verifier.Multilinear.PolyEval :=
+  HoldsT.within (Pre := fun e regs m => Multilinear.OwnSliceT.OwnSlice e m (regs .x2) (regs .x10) (regs .x11).toNat)
+    (B := fun _ _ => 0) (Multilinear.PolyEvalSafeT.polySafe (MultilinearT6e.polyEvalOwn env hc))
+    (fun hE => Multilinear.PolyEvalSafeT.polySafe (MultilinearT6e.polyEvalOwn (env.lowerHeap hE) hc))
+    fun _ _ _ _ _ ⟨⟨⟨_, ht⟩, _, _, hn, ho, _⟩, _⟩ _ => Multilinear.OwnSliceB.lower ho (by rw [ht]; omega) hn (by omega)
 
 variable (hd : HashT.KeccakTables env) (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
 include hd hnext
@@ -81,6 +95,21 @@ theorem sumcheckRoundPolyW (hc : FieldT.ClmulTable env) :
     (fun hE => sumcheckRoundPolyB (env.lowerHeap hE) hd hnext hc)
     fun _ _ _ _ _ h hE => SumcheckRoundPolyB.preB_lower h hE
 
+/-- **`verifier::transcript::sumcheck` with no abort** (function 85). -/
+theorem sumcheckB (hc : FieldT.ClmulTable env) :
+    SumcheckB.specB env (liftProg fns) Idx.Verifier.Transcript.Sumcheck Needs.Verifier.Transcript.Sumcheck :=
+  SumcheckB.total env _ _ _ Verifier.Transcript.Sumcheck.tmpl_eq Verifier.Transcript.Sumcheck.wf (by decide)
+    (by decide) (by decide) (by decide) (BoolB1a.allocW env hnext) (sumcheckRoundPolyW env hd hnext hc)
+    (BoolB1c.sampleW env hd) (polySafeW env hc)
+
+theorem sumcheckW (hc : FieldT.ClmulTable env) :
+    HoldsT env (liftProg fns) Idx.Verifier.Transcript.Sumcheck Needs.Verifier.Transcript.Sumcheck (SumcheckB.PreB env)
+      (fun r m r' m' => SumcheckT.PostT env r m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + SumcheckB.scBudget r m)
+      SumcheckT.Out :=
+  HoldsT.within (Pre := SumcheckB.PreB) (sumcheckB env hd hnext hc)
+    (fun hE => sumcheckB (env.lowerHeap hE) hd hnext hc) fun _ _ _ _ _ h hE => SumcheckB.preB_lower h hE
+
 end Rv64mc.Table.BoolB1c4
 
 /-- info: 'Rv64mc.Table.BoolB1c4.eSumCopiedW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -106,3 +135,15 @@ end Rv64mc.Table.BoolB1c4
 /-- info: 'Rv64mc.Table.BoolB1c4.sumcheckRoundPolyW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1c4.sumcheckRoundPolyW
+
+/-- info: 'Rv64mc.Table.BoolB1c4.polySafeW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1c4.polySafeW
+
+/-- info: 'Rv64mc.Table.BoolB1c4.sumcheckB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1c4.sumcheckB
+
+/-- info: 'Rv64mc.Table.BoolB1c4.sumcheckW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1c4.sumcheckW
