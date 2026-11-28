@@ -650,39 +650,33 @@ theorem block_exit {i b q : ℕ} {s : Stmt} (hnd : D.lay.n < done) (MF : MatchFa
     | match_ v arms => exact MF.exit i t v arms d' b h1 hb h2 (sa_lt_se rfl hq1 hq2)
     | _ => simp [armsOf] at h2
 
-/-- **Past an `ite`**, the next position of its block is entered with the run at the join (the
-nonzero arm's end): from the `ite` itself when its arms are empty, else from its last arm position
-by `loIn`, whose branch record is the `ite`'s (a `match`'s would end elsewhere, `hqe`). -/
-theorem ite_resume {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt} {c : Ctx} {s' : Stmt}
-    (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hg : D.Good st) (hsc : st.c = c)
-    (hI : IteChk D st q z n lo) (hk : sKind (D.recAt q) = 1) (hn : D.Next cf.body q st.b c lo)
-    (hat' : AtL (bodyCtx cf.body) 0 cf.body (q + size (.ite v z n)) s' c)
+/-- **Past a branch statement with arm positions**, the next position of its block is entered from
+its last arm position by `loIn`, whose branch record is the statement's: the run at an `ite`'s
+nonzero arm's end, or at a `match`'s join (its record's `b`); a branch record of another statement
+of the block ends elsewhere (`hqe` for a `match`'s). -/
+theorem branch_next {q : ℕ} {s s' : Stmt} {c : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body q s c)
+    (hat' : AtL (bodyCtx cf.body) 0 cf.body (q + size s) s' c) (h1 : 1 < size s)
     (hqe : ∀ t v' arms d, AtL (bodyCtx cf.body) 0 cf.body t (.match_ v' arms) d →
       sA (D.recAt t) = t + size (.match_ v' arms)) :
-    rFr (D.recAt (q + size (.ite v z n))) = (D.lay.blk (D.armN q)).ce := by
+    rFr (D.recAt (q + size s)) =
+      if sKind (D.recAt q) = 1 then (D.lay.blk (D.armN q)).ce else sB (D.recAt q) := by
   have hcq := at_in hat
   have hcq' := at_in hat'
-  have hsz : size (.ite v z n) = sizeL z + sizeL n + 1 := rfl
-  by_cases h0 : sizeL z + sizeL n = 0
-  · rw [hsz, h0, Nat.zero_add] at hat' hcq' ⊢
-    rw [← hI.res]
-    exact enterOk_same hP hg.blk (hg.ctx.trans hsc) hcq'.1 hcq'.2 (hn s' c hat')
-  -- the last arm position, in a context inside the `ite`
-  obtain ⟨s0, c0, hS⟩ := atS_exists (.ite v z n) q (q + size (.ite v z n) - 1) (by rw [hsz]; omega)
-    (by rw [hsz]; omega)
+  -- the last arm position, in a context inside the statement
+  obtain ⟨s0, c0, hS⟩ := atS_exists s q (q + size s - 1) (by omega) (by omega)
   have hat0 := atL_lift hat hS
   have hc0 := atS_ctx hS
   obtain ⟨st0, lo0, -, -, -, -, -, -, hn0, -⟩ := hP.walks _ _ _ hat0
-  have hE := hn0 s' c (by rwa [Nat.sub_add_cancel (by rw [hsz]; omega)])
-  rw [Nat.sub_add_cancel (by rw [hsz]; omega)] at hE
+  have hE := hn0 s' c (by rwa [Nat.sub_add_cancel (by omega)])
+  rw [Nat.sub_add_cancel (by omega)] at hE
   obtain ⟨b', hE | ⟨-, hb', hbc', hl⟩⟩ := hE
   · exact absurd (congrArg Ctx.a hE.2.1) (by omega)
   obtain ⟨htq, hctl, hsb, hkind⟩ := loIn_spec hl (by omega)
-  generalize ht : (D.lay.blk (rArm (D.recAt (q + size (.ite v z n))))).br = t at htq hctl hsb hkind
+  generalize ht : (D.lay.blk (rArm (D.recAt (q + size s)))).br = t at htq hctl hsb hkind
   -- the branch record's position is a control statement of the block
   obtain ⟨s2, c2, hat2⟩ := atL_exists cf.body (bodyCtx cf.body) 0 t (Nat.zero_le _)
     (by have := (atL_range hat').2; omega)
-  obtain ⟨st2, lo2, hg2, hc2, -, -, -, hs2, hn2, -⟩ := hP.walks _ _ _ hat2
+  obtain ⟨st2, lo2, hg2, hc2, -, -, -, hs2, -⟩ := hP.walks _ _ _ hat2
   have hctx2 : c2 = c := by
     cases s2 with
     | atom a => exact absurd (hs2.2.2.2.2.symm.trans hctl) (by decide)
@@ -690,28 +684,47 @@ theorem ite_resume {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt} {c : C
   rw [hctx2] at hat2
   have ht2 := at_in hat2
   -- `t` is `q`: both statements of the block end at the same position
-  have same : ∀ m, t + m = q + size (.ite v z n) → t + m ≤ t + size s2 → t = q := by
+  have same : ∀ m, t + m = q + size s → t + m ≤ t + size s2 → t = q := by
     intro m hm hle
     rcases Nat.lt_trichotomy t q with h | rfl | h
     · have := atL_disjoint hat2 hat ht2.1 h; omega
     · rfl
     · have := atL_disjoint hat hat2 hcq.1 h; omega
-  rcases hkind with ⟨hk1, hse, hlo⟩ | ⟨hk2, -, hsA, -⟩
+  rcases hkind with ⟨hk1, hse, hlo⟩ | ⟨hk2, -, hsA, hlo⟩
   · cases s2 with
     | ite v2 z2 n2 =>
       have hI2 := ite_chk hs2.2.1
       have := congrArg Ctx.e (ite_ctx hP hat2 hI2).2
       simp only [Block.ctx] at this
       obtain rfl := same (1 + sizeL z2 + sizeL n2) (by rw [← hse, this]; omega) (by simp only [size]; omega)
-      exact hlo
+      simp only [hk1, ↓reduceIte]; exact hlo
     | atom a => exact absurd (hs2.2.2.2.2.symm.trans hctl) (by decide)
     | _ => have := hs2.2.2.2; rw [hk1] at this; simp [LCert.kindOk] at this
   · cases s2 with
     | match_ v2 arms =>
       obtain rfl := same (size (.match_ v2 arms)) (by rw [← hqe t v2 arms c hat2, hsA]) le_rfl
-      rcases hk2 with hk2 | hk2 <;> rw [hk2] at hk <;> simp at hk
+      have : sKind (D.recAt t) ≠ 1 := by rcases hk2 with hk2 | hk2 <;> rw [hk2] <;> decide
+      simp only [this, ↓reduceIte]; exact hlo
     | atom a => exact absurd (hs2.2.2.2.2.symm.trans hctl) (by decide)
     | _ => have := hs2.2.2.2; rcases hk2 with hk2 | hk2 <;> rw [hk2] at this <;> simp [LCert.kindOk] at this
+
+/-- **Past an `ite`**, the next position of its block is entered with the run at the join (the
+nonzero arm's end): from the `ite` itself when its arms are empty, else from its last arm position
+(`branch_next`). -/
+theorem ite_resume {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt} {c : Ctx} {s' : Stmt}
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hg : D.Good st) (hsc : st.c = c)
+    (hI : IteChk D st q z n lo) (hk : sKind (D.recAt q) = 1) (hn : D.Next cf.body q st.b c lo)
+    (hat' : AtL (bodyCtx cf.body) 0 cf.body (q + size (.ite v z n)) s' c)
+    (hqe : ∀ t v' arms d, AtL (bodyCtx cf.body) 0 cf.body t (.match_ v' arms) d →
+      sA (D.recAt t) = t + size (.match_ v' arms)) :
+    rFr (D.recAt (q + size (.ite v z n))) = (D.lay.blk (D.armN q)).ce := by
+  have hcq' := at_in hat'
+  have hsz : size (.ite v z n) = sizeL z + sizeL n + 1 := rfl
+  by_cases h0 : sizeL z + sizeL n = 0
+  · rw [hsz, h0, Nat.zero_add] at hat' hcq' ⊢
+    rw [← hI.res]
+    exact enterOk_same hP hg.blk (hg.ctx.trans hsc) hcq'.1 hcq'.2 (hn s' c hat')
+  · rw [branch_next hP hat hat' (by omega) hqe]; simp only [hk, ↓reduceIte]
 
 end Ite
 
