@@ -75,11 +75,11 @@ def MatchObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} 
     (∀ e (he : e < arms.length), ∃ be, be < D.lay.nb ∧
       (D.lay.blk be).ctx = ⟨armPos (q + 1) arms e + sizeL arms[e], q, armPos (q + 1) arms e⟩ ∧
       (D.lay.blk be).par = sBlk y ∧ G.jt.get (base + e) = some (entry + (D.lay.blk be).cs) ∧
-      Layout.Hop D.lay x (D.lay.blk be).cs ∧ Ahead D code P i be (armPos (q + 1) arms e) arms[e] (D.lay.blk be).cs) ∧
+      Layout.Hop D.lay x (D.lay.blk be).cs ∧ Ahead D P i be (armPos (q + 1) arms e) arms[e] (D.lay.blk be).cs) ∧
     (PathHolds D.lay (OffHolds L fp entry code) x → (∃ e0, CellIs L fp oc (.gp e0)) ∧
       CellIs L fp of (.fpg 0) ∧ (∃ e < arms.length, CellIs L fp (D.cellAt v) (.gp e)) ∧
       ∃ pc, Guest.Holds L pc fp (.deref (D.cellAt v) base t .cell)) ∧
-    Ahead D code P i (sBlk y) (q + 1 + sizeA arms) rest ρ ∧ ArmsOk D P i c q x (sBlk y) ρ
+    Ahead D P i (sBlk y) (q + 1 + sizeA arms) rest ρ ∧ ArmsOk D P i c q x (sBlk y) ρ
 
 /-- **A `match`'s transfer**: the run goes straight to its anchor and through the table into the
 arm its selector picks; an arm's landing or finish is the block's. -/
@@ -101,8 +101,8 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   refine ⟨fun hR ↦ ?_, join_ok B hg.1 (hg.2.1.trans hsc) hcsx hjoin hA⟩
   obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩ := hR
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight code o (D.anchorAt q) := hstop
-  obtain ⟨k', hk', hSx, hkx⟩ := seen_straight B.lay B.fetch hstop'.1 hstop'.2 hS hk
+  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   obtain ⟨⟨e0, hc⟩, hf, ⟨e, he, hsel⟩, pc, hload⟩ := hfacts hSx.1
   obtain ⟨be, hbe, hctx, hpar, hslot, hhop, hAe⟩ := harms e he
   have ht := table_load hjt hload hsel hslot
@@ -131,8 +131,8 @@ def DispatchObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : �
   let x := sAnchor y
   let Bk := D.lay.blk (sBlk y)
   ∃ oc t q' base lo, D.anchorJump x (sBlk y) = some (oc, t, q') ∧ D.frameOk y x q' args = true ∧
-    D.loadsOk y q' args.length Bk.cs Bk.ce rets = true ∧ x < lo ∧ Straight code (x + 1) lo ∧
-    (∀ k < rets.length, D.sideAt (sC y + args.length + k) < lo) ∧ Ahead D code P i (sBlk y) (q + 1) rest lo ∧
+    D.loadsOk y q' args.length Bk.cs Bk.ce rets = true ∧ x < lo ∧ Straight D (x + 1) lo ∧
+    (∀ k < rets.length, D.sideAt (sC y + args.length + k) < lo) ∧ Ahead D P i (sBlk y) (q + 1) rest lo ∧
     (∀ e (he : e < fs.length), ∃ j, G.jt.get (base + e) = some (G.sig j).entry ∧ fs[e] = (G.sig j).name ∧
       args.length = (G.sig j).nargs ∧ rets.length = (G.sig j).nret ∧
       (PathHolds D.lay (OffHolds L fp entry code) x → CellIs L fp (D.cellAt v) (.gp e) → ∀ pv,
@@ -155,8 +155,8 @@ theorem dispatch_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
   obtain ⟨st, hg, hsc, hsb, -⟩ := hchk
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight code o (D.anchorAt q) := hstop
-  obtain ⟨k', hk', hSx, hkx⟩ := seen_straight B.lay B.fetch hstop'.1 hstop'.2 hS hk
+  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   obtain ⟨oc, t, q', base, lo, hjx, hfr, hld, hxlo, hstr, hlo, hA, harms, hfacts⟩ := hob
   have hxn := anchorJump_lt hjx
   obtain ⟨hw, -⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
@@ -165,7 +165,7 @@ theorem dispatch_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   obtain ⟨pv, hq, hpK, hret, hargs⟩ := frameOk_spec B hxn hSx.1 hfr
   obtain ⟨k2, hk2, hO, hPost, hs2⟩ := call_step B.fetch hw hc (gp_ne_zero e0 fp) (table_load hjt hload hsel hslot)
     hq hret (hpre hSx.1 hsel pv hq hpK) (hC j) (by omega) hkx
-  obtain ⟨k3, hk3, hS3, hs3⟩ := seen_straight B.lay B.fetch (by omega) hstr (hSx.hop B.lay hO (hop_succ _))
+  obtain ⟨k3, hk3, hS3, hs3⟩ := B.straight (by omega) hstr (hSx.hop B.lay hO (hop_succ _))
     (by rw [← Nat.add_assoc]; exact hs2)
   refine ⟨?_, ahead_go B hb hcb hS3 (by omega) hs3 (hsb ▸ hA)⟩
   have hσ := val_eq_valG (L := L) (fp := fp) hcells

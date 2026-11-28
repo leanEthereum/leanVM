@@ -76,23 +76,23 @@ variable (D : LCert) (code : List OffsetInstruction) (P : Spots)
 `i`) or the join, or straight to an exit `JUMP` at `w` taken to the join (nodes `k` to `k + 2` of
 record `y`) over the blocks `ts`. -/
 def Exit (i b o : ℕ) : Prop :=
-  if b = 0 then i < P.m ∧ o ≤ P.cutPos (i + 1) ∧ Straight code o (P.cutPos (i + 1))
-  else (o ≤ P.jn b ∧ Straight code o (P.jn b)) ∨
-    ∃ w y k ts, o ≤ w ∧ Straight code o w ∧ D.goesTo y w b (P.jn b) k = true ∧
+  if b = 0 then i < P.m ∧ o ≤ P.cutPos (i + 1) ∧ Straight D o (P.cutPos (i + 1))
+  else (o ≤ P.jn b ∧ Straight D o (P.jn b)) ∨
+    ∃ w y k ts, o ≤ w ∧ Straight D o w ∧ D.goesTo y w b (P.jn b) k = true ∧
       Layout.hopOk D.lay w (P.jn b) ts = true
 
 /-- From `o`, block `b`'s run at position `q`, statements `ss` left, goes straight on to the next
 control statement's anchor, or leaves the block. -/
 def Ahead (i b q : ℕ) (ss : List Stmt) (o : ℕ) : Prop :=
   match firstCtl q ss with
-  | some q' => o ≤ D.anchorAt q' ∧ Straight code o (D.anchorAt q')
-  | none => Exit D code P i b o
+  | some q' => o ≤ D.anchorAt q' ∧ Straight D o (D.anchorAt q')
+  | none => Exit D P i b o
 
 /-- Where the run of block `b` at position `q`, `ss` left, is: before the next anchor, straight on
 to it, or landed past the block. -/
 def Stop (i b q : ℕ) (ss : List Stmt) (o : ℕ) : Prop :=
   match firstCtl q ss with
-  | some q' => o ≤ D.anchorAt q' ∧ Straight code o (D.anchorAt q')
+  | some q' => o ≤ D.anchorAt q' ∧ Straight D o (D.anchorAt q')
   | none => o = P.land i b ∧ (b = 0 → i < P.m)
 
 /-- Block `c` holds a `ret` of the body. -/
@@ -108,7 +108,7 @@ variable {κ : ℕ} (L : MemoryImage κ) (fp : K) (entry Kb : ℕ)
 /-- **The run at a position** of segment `i`. -/
 def RunR (i : ℕ) (c : Ctx) (q : ℕ) (ss : List Stmt) : Prop :=
   ∃ b o k, b < D.lay.nb ∧ (D.lay.blk b).ctx = c ∧ Seen D.lay (OffHolds L fp entry code) b o ∧ k ≤ Kb ∧
-    SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩ ∧ Stop D code P i b q ss o
+    SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩ ∧ Stop D P i b q ss o
 
 /-- **A block finished**: it holds a `ret`, and the run returned from an offset `f` of it, past
 every offset of it its atoms may rest on. -/
@@ -139,6 +139,14 @@ public section
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {D : LCert} {code : List OffsetInstruction} {entry Kb : ℕ}
   {P : Spots} {F : Exec.Facts}
+
+/-- **A straight stretch** (`seen_straight`). -/
+theorem Base.straight (B : Base D code L fp entry F) {b o z k : ℕ} (hz : o ≤ z) (hs : Straight D o z)
+    (hS : Seen D.lay (OffHolds L fp entry code) b o)
+    (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩) :
+    ∃ k', k' ≤ k ∧ Seen D.lay (OffHolds L fp entry code) b z ∧
+      SafeReached guestProgram L k' ⟨addressOfIndex (entry + z), fp⟩ :=
+  seen_straight B.lay B.lanes B.pows B.env B.fpOne B.nodes B.fetch hz hs hS hk
 
 theorem gp_ne_zero (e : ℕ) (fp : K) : (Sym.gp e).val fp ≠ 0 := fun h ↦
   gpow_ne_zero e (ofK_injective (h.trans ofK_zero.symm))
@@ -191,7 +199,7 @@ theorem goesTo_go (B : Base D code L fp entry F) {y w b t k0 k : ℕ} (h : D.goe
 when no control statement is left. -/
 theorem ahead_go (B : Base D code L fp entry F) {i b q o k : ℕ} {c : Ctx} {ss : List Stmt} (hb : b < D.lay.nb)
     (hc : (D.lay.blk b).ctx = c) (hS : Seen D.lay (OffHolds L fp entry code) b o) (hkb : k ≤ Kb)
-    (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩) (hA : Ahead D code P i b q ss o) :
+    (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩) (hA : Ahead D P i b q ss o) :
     RunR D code P L fp entry Kb i c q ss := by
   unfold Ahead at hA
   cases hfc : firstCtl q ss with
@@ -208,14 +216,14 @@ theorem ahead_go (B : Base D code L fp entry F) {i b q o k : ℕ} {c : Ctx} {ss 
     by_cases hb0 : b = 0
     · simp only [hb0, ↓reduceIte] at hA
       obtain ⟨hm, hz, hs⟩ := hA
-      obtain ⟨k', hk', hS', hs'⟩ := seen_straight B.lay B.fetch hz hs hS hk
+      obtain ⟨k', hk', hS', hs'⟩ := B.straight hz hs hS hk
       exact stop _ (by simp [Spots.land, hb0]) (fun _ ↦ hm) k' hk' hS' hs'
     · simp only [hb0, ↓reduceIte] at hA
       have hl : P.land i b = P.jn b := by simp [Spots.land, hb0]
       rcases hA with ⟨hz, hs⟩ | ⟨w, y, k0, ts, hz, hs, hg, hh⟩
-      · obtain ⟨k', hk', hS', hs'⟩ := seen_straight B.lay B.fetch hz hs hS hk
+      · obtain ⟨k', hk', hS', hs'⟩ := B.straight hz hs hS hk
         exact stop _ hl.symm (fun h ↦ absurd h hb0) k' hk' hS' hs'
-      · obtain ⟨k', hk', hS', hs'⟩ := seen_straight B.lay B.fetch hz hs hS hk
+      · obtain ⟨k', hk', hS', hs'⟩ := B.straight hz hs hS hk
         obtain ⟨k'', rfl, hO, hs''⟩ := goesTo_go B hg hS'.1 hs'
         exact stop _ hl.symm (fun h ↦ absurd h hb0) k'' (by omega)
           (hS'.hop B.lay hO (Layout.hopOk_hop B.lay hh)) hs''
@@ -321,8 +329,8 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
   obtain ⟨st, hg, hsc, hsb, hok⟩ := hchk
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight code o (D.anchorAt q) := hstop
-  obtain ⟨k', hk', hSx, hkx⟩ := seen_straight B.lay B.fetch hstop'.1 hstop'.2 hS hk
+  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   simp only [LCert.ctlOk, seqN_eq, Bool.and_eq_true, Nat.beq_eq] at hok
   obtain ⟨⟨⟨hce, hlen⟩, hrun⟩, hj⟩ := hok
   split at hj
@@ -365,7 +373,7 @@ def ArmsOk (D : LCert) (P : Spots) (i : ℕ) (c : Ctx) (q x b ρ : ℕ) : Prop :
 statement's block `b` from there; an arm finished, the block finished. -/
 theorem join_ok (B : Base D code L fp entry F) {i q x b ρ j : ℕ} {c : Ctx} {rest : List Stmt}
     (hb : b < D.lay.nb) (hcb : (D.lay.blk b).ctx = c) (hcs : (D.lay.blk b).cs ≤ x)
-    (harms : ArmsOk D P i c q x b ρ) (hA : Ahead D code P i b j rest ρ) :
+    (harms : ArmsOk D P i c q x b ρ) (hA : Ahead D P i b j rest ρ) :
     ArmsJoin (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c q j rest := by
   intro c' ht ha
   constructor
@@ -390,15 +398,15 @@ theorem join_ok (B : Base D code L fp entry F) {i q x b ρ j : ℕ} {c : Ctx} {r
 
 /-- What an `ite`'s transfer needs beyond its check: its zero arm a block, both arms' contexts,
 each arm's run ahead from its start, the block's run ahead from the join, and the arms. -/
-def IteObl (D : LCert) (code : List OffsetInstruction) (P : Spots) (i : ℕ) (c : Ctx) (q : ℕ) (z n rest : List Stmt) :
+def IteObl (D : LCert) (P : Spots) (i : ℕ) (c : Ctx) (q : ℕ) (z n rest : List Stmt) :
     Prop :=
   let y := D.recAt q
   let bz := sArm0 y
   let bn := (D.lay.blk bz).hi
   bz < D.lay.nb ∧ (D.lay.blk bz).ctx = ⟨q + 1 + sizeL z, q, q + 1⟩ ∧
     (D.lay.blk bn).ctx = ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ ∧
-    Ahead D code P i bz (q + 1) z (D.lay.blk bz).cs ∧ Ahead D code P i bn (q + 1 + sizeL z) n (D.lay.blk bn).cs ∧
-    Ahead D code P i (sBlk y) (q + 1 + sizeL z + sizeL n) rest (D.lay.blk bn).ce ∧
+    Ahead D P i bz (q + 1) z (D.lay.blk bz).cs ∧ Ahead D P i bn (q + 1 + sizeL z) n (D.lay.blk bn).cs ∧
+    Ahead D P i (sBlk y) (q + 1 + sizeL z + sizeL n) rest (D.lay.blk bn).ce ∧
     ArmsOk D P i c q (sAnchor y) (sBlk y) (D.lay.blk bn).ce
 
 /-- **An `ite`'s transfer**: the run goes straight to its anchor, falls through into the zero arm
@@ -407,7 +415,7 @@ block's. -/
 theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {i e q : ℕ} {c : Ctx} {rest z n : List Stmt} {v : V}
     (hat : AtL (bodyCtx P.body) 0 P.body q (.ite v z n) c) (hchk : D.Chk C.facts q c (.ite v z n))
-    (hob : IteObl D code P i c q z n rest) :
+    (hob : IteObl D P i c q z n rest) :
     StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c e q rest
       (.ite v z n) := by
   obtain ⟨st, hg, hsc, hsb, hok⟩ := hchk
@@ -430,8 +438,8 @@ theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   refine ⟨fun hR ↦ ?_, join_ok B hg.1 (hg.2.1.trans hsc) hcsx harms hres⟩
   obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩ := hR
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight code o (D.anchorAt q) := hstop
-  obtain ⟨k', hk', hSx, hkx⟩ := seen_straight B.lay B.fetch hstop'.1 hstop'.2 hS hk
+  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   obtain ⟨k'', c0, d, f0, rfl, hO, hc, hd, hf, hcK, -, -, hs⟩ := step_jump B.fetch hw hkx
   have hσ : valG L fp C v = c0 := by
     simp only [valG, ← hcells, ← hoc, wd, hc, Option.getD_some]

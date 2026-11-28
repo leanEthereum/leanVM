@@ -20,7 +20,8 @@ from the block's start). A fall-through or a jump that is a hop of the layout (`
 offsets it skips in blocks whose ranges hold neither end) keeps it (`Seen.hop`): a skipped offset
 in a block holding `o` would hold `o`. Entering a child block at its start keeps it
 (`Seen.enter`), and so does leaving for an enclosing block (`Seen.up`). The run falls through a
-`Straight` stretch of instructions other than `JUMP`s (`seen_straight`).
+`Straight` stretch, where no offset acts: each an instruction other than a `JUMP`, or a `JUMP`
+whose condition a node says is zero (`seen_straight`).
 
 A justification node the check reads at an offset the run reached (`nodeBy`, `nodeIs`,
 `nonzeroBy`) holds its fact (`nodeBy_cellIs`): the offsets dominating its point dominate the
@@ -39,9 +40,9 @@ block enclosing it, those before `o` its atoms may rest on. -/
 def Seen (Y : Layout) (Hd : ℕ → Prop) (b o : ℕ) : Prop :=
   PathHolds Y Hd o ∧ ∀ a, Y.Anc a b → (Y.blk a).cs ≤ o ∧ BlockHolds Y Hd (Y.blk a).cs o
 
-/-- The offsets `[o, z)` are instructions other than `JUMP`s. -/
-def Straight (code : List OffsetInstruction) (o z : ℕ) : Prop :=
-  ∀ y, o ≤ y → y < z → ∃ ins, code[y]? = some ins ∧ ins.isJump = false
+/-- From `o` the run goes straight on to `z`: no offset of `[o, z)` acts, each an instruction other
+than a `JUMP` or a `JUMP` whose condition its zero node says is zero (`plainOk`). -/
+def Straight (D : LCert) (o z : ℕ) : Prop := ∀ y, o ≤ y → y < z → y < D.lay.n ∧ D.plainOk y (D.lane y) = true
 
 end
 
@@ -110,28 +111,6 @@ theorem Seen.root (hY : Y.ok = true) : Seen Y Hd 0 0 := by
   exact ⟨le_rfl, fun w _ _ _ hw ↦ absurd hw (Nat.not_lt_zero _)⟩
 
 end Layout
-
-section Run
-
-variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {entry : ℕ} {code : List OffsetInstruction} {Y : Layout}
-
-/-- **A straight stretch**: the run falls through it, each offset holding, with as many steps fewer. -/
-theorem seen_straight (hY : Y.ok = true) (hf : Fetches guestProgram entry code) {b o z k : ℕ}
-    (hz : o ≤ z) (hs : Straight code o z) (hS : Seen Y (OffHolds L fp entry code) b o)
-    (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩) :
-    ∃ k', k' ≤ k ∧ Seen Y (OffHolds L fp entry code) b z ∧
-      SafeReached guestProgram L k' ⟨addressOfIndex (entry + z), fp⟩ := by
-  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hz
-  obtain ⟨k', rfl, hh, hk'⟩ := step_straight hf n (fun i hi ↦ hs (o + i) (by omega) (by omega)) hk
-  refine ⟨k', by omega, ?_, hk'⟩
-  have : ∀ i ≤ n, Seen Y (OffHolds L fp entry code) b (o + i) := by
-    intro i
-    induction i with
-    | zero => intro _; exact hS
-    | succ i ih => intro hi; exact (ih (by omega)).hop hY (hh i (by omega)) (hop_succ _)
-  exact this n le_rfl
-
-end Run
 
 section Nodes
 
@@ -245,6 +224,61 @@ theorem factsAt_holds (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pow
   unfold LCert.factsAt at h
   rw [seqN_eq] at h
   exact factsFrom_holds hY hD hF henv hfp hn hκ he hx hP _ _ _ _ Check.BookHolds.nil EnvHolds.nil h
+
+/-- **An offset that does not act** (`plainOk`), the run at it having passed what `Seen` says: it
+holds, and the run falls through to the next offset with a step fewer. -/
+theorem seen_plain (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pows.Ok)
+    (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true)
+    (hf : Fetches guestProgram entry code) {b w k : ℕ} (hw : w < D.lay.n) (hp : D.plainOk w (D.lane w) = true)
+    (hS : Seen D.lay (OffHolds L fp entry code) b w)
+    (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k', k = k' + 1 ∧ Seen D.lay (OffHolds L fp entry code) b (w + 1) ∧
+      SafeReached guestProgram L k' ⟨addressOfIndex (entry + (w + 1)), fp⟩ := by
+  have hc := lane_code hD (hD.1 ▸ hw : w < code.length)
+  unfold LCert.plainOk at hp
+  have go : ∀ k', k = k' + 1 → OffHolds L fp entry code w →
+      SafeReached guestProgram L k' ⟨addressOfIndex (entry + w + 1), fp⟩ →
+      ∃ k', k = k' + 1 ∧ Seen D.lay (OffHolds L fp entry code) b (w + 1) ∧
+        SafeReached guestProgram L k' ⟨addressOfIndex (entry + (w + 1)), fp⟩ :=
+    fun k' hk' hh hs ↦ ⟨k', hk', hS.hop hY hh (hop_succ w), by rwa [← Nat.add_assoc]⟩
+  generalize insOf (D.lane w) = ins at hc hp
+  cases ins with
+  | jump oc od of =>
+    cases hb : D.nodeBy (laneZn (D.lane w)) w with
+    | none => rw [hb] at hp; exact absurd hp Bool.false_ne_true
+    | some r =>
+      rw [hb] at hp
+      simp only [Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq] at hp
+      obtain ⟨⟨ht, rfl⟩, hst⟩ := hp
+      have h0 := nodeBy_cellIs hY hD hF henv hfp hn hw hS.1 hb ht
+      rw [NodeRec.sym, hst] at h0
+      obtain ⟨k', hk', hh, hs⟩ := step_zero hf hc h0 hk
+      exact go k' hk' hh hs
+  | _ =>
+    obtain ⟨k', hk', hh, hs⟩ := step_plain hf hc rfl hk
+    exact go k' hk' hh hs
+
+/-- **A straight stretch**: the run falls through it, each offset holding, with as many steps fewer. -/
+theorem seen_straight (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pows.Ok)
+    (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true)
+    (hf : Fetches guestProgram entry code) {b o z k : ℕ} (hz : o ≤ z) (hs : Straight D o z)
+    (hS : Seen D.lay (OffHolds L fp entry code) b o)
+    (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩) :
+    ∃ k', k' ≤ k ∧ Seen D.lay (OffHolds L fp entry code) b z ∧
+      SafeReached guestProgram L k' ⟨addressOfIndex (entry + z), fp⟩ := by
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hz
+  have key : ∀ m ≤ n, ∃ k' ≤ k, Seen D.lay (OffHolds L fp entry code) b (o + m) ∧
+      SafeReached guestProgram L k' ⟨addressOfIndex (entry + (o + m)), fp⟩ := by
+    intro m
+    induction m with
+    | zero => exact fun _ ↦ ⟨k, le_rfl, hS, hk⟩
+    | succ m ih =>
+      intro hm
+      obtain ⟨k1, hk1, hS1, hs1⟩ := ih (by omega)
+      obtain ⟨hy, hp⟩ := hs (o + m) (by omega) (by omega)
+      obtain ⟨k2, rfl, hS2, hs2⟩ := seen_plain hY hD hF henv hfp hn hf hy hp hS1 hs1
+      exact ⟨k2, by omega, hS2, hs2⟩
+  exact key n le_rfl
 
 end Nodes
 

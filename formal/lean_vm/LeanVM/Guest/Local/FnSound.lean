@@ -45,7 +45,7 @@ def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : 
         (P.al i (AtomRec.ofNat (D.recAt q)).blk) a = true ∧
       P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ P.land i (AtomRec.ofNat (D.recAt q)).blk ∧
       P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ code.length
-  | .ite _ z n => IteObl D code P i c q z n rest
+  | .ite _ z n => IteObl D P i c q z n rest
   | .ret _ => P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce ∧
       (PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post)
   | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
@@ -114,8 +114,8 @@ structure LocalFacts (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ
   inj : CtxInj D
   cuts : P.m = C.cuts.length
   mono : ∀ i < P.m, (C.cutAt i).start ≤ (C.cutAt (i + 1)).start
-  start : Ahead D code P 0 0 0 (segOf P.body (fun i ↦ (C.cutAt i).start) P.m 0) 0
-  hand : ∀ i < P.m, Ahead D code P (i + 1) 0 (sizeL (P.body.take (C.cutAt (i + 1)).start))
+  start : Ahead D P 0 0 0 (segOf P.body (fun i ↦ (C.cutAt i).start) P.m 0) 0
+  hand : ∀ i < P.m, Ahead D P (i + 1) 0 (sizeL (P.body.take (C.cutAt (i + 1)).start))
     (segOf P.body (fun i ↦ (C.cutAt i).start) P.m (i + 1)) (P.cutPos (i + 1))
   obl : ∀ i ≤ P.m, CutKn G L fp C i →
     EachL (Obl D code P G L fp entry C main i) (bodyCtx P.body)

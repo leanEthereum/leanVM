@@ -211,8 +211,8 @@ def CallObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (
     rets.length = (G.sig j).nret ∧
     (PathHolds D.lay (OffHolds L fp entry code) x → ∀ oc od q' pv, code[x]? = some (.jump oc od q') →
       L.read (fp * addressOfIndex q') = some pv → IsInK pv → Pre G L j (pv.limb 0)) ∧
-    x < lo ∧ Straight code (x + 1) lo ∧ (∀ k < rets.length, D.sideAt (sC y + args.length + k) < lo) ∧
-    Ahead D code P i (sBlk y) (q + 1) rest lo
+    x < lo ∧ Straight D (x + 1) lo ∧ (∀ k < rets.length, D.sideAt (sC y + args.length + k) < lo) ∧
+    Ahead D P i (sBlk y) (q + 1) rest lo
 
 variable {P : Spots} {C : Cert} {kret : List E → Prop}
 
@@ -231,8 +231,8 @@ theorem call_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
   obtain ⟨st, hg, hsc, hsb, hok⟩ := hchk
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight code o (D.anchorAt q) := hstop
-  obtain ⟨k', hk', hSx, hkx⟩ := seen_straight B.lay B.fetch hstop'.1 hstop'.2 hS hk
+  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   set y := D.recAt q
   set x := sAnchor y with hxdef
   obtain ⟨j, lo, hentry, hname, hna, hnr, hpre, hxlo, hstr, hlo, hA⟩ := hob
@@ -250,7 +250,7 @@ theorem call_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   obtain ⟨pv, hq, hpK, hret, hargs⟩ := frameOk_spec B hxn hSx.1 hfr
   obtain ⟨k2, hk2, hO, hPost, hs2⟩ :=
     call_step B.fetch hw hc (gp_ne_zero e0 fp) hd hq hret (hpre hSx.1 oc od q' pv hw hq hpK) (hC j) (by omega) hkx
-  obtain ⟨k3, hk3, hS3, hs3⟩ := seen_straight B.lay B.fetch (by omega) hstr (hSx.hop B.lay hO (hop_succ x))
+  obtain ⟨k3, hk3, hS3, hs3⟩ := B.straight (by omega) hstr (hSx.hop B.lay hO (hop_succ x))
     (by rw [← Nat.add_assoc]; exact hs2)
   refine ⟨?_, ahead_go B hb hcb hS3 (by omega) hs3 (hsb ▸ hA)⟩
   have hσ := val_eq_valG (L := L) (fp := fp) hcells
@@ -289,7 +289,7 @@ def CallIfObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ}
   let y := D.recAt q
   let x := sAnchor y
   ∃ j, (G.sig j).entry = sB y ∧ f = (G.sig j).name ∧ args.length = (G.sig j).nargs ∧ (G.sig j).nret = 0 ∧
-    Ahead D code P i (sBlk y) (q + 1) rest (x + 1) ∧
+    Ahead D P i (sBlk y) (q + 1) rest (x + 1) ∧
     if sKind y = 6 then
       (∃ rest', rest = .ret [] :: rest') ∧ C.nret = 0 ∧ main = false ∧ P.al i (sBlk y) ≤ x + 1 ∧
       (PathHolds D.lay (OffHolds L fp entry code) x → BndHolds L fp C.post ∧
@@ -316,8 +316,8 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
   obtain ⟨st, hg, hsc, hsb, hok⟩ := hchk
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' : o ≤ D.anchorAt q ∧ Straight code o (D.anchorAt q) := hstop
-  obtain ⟨k', hk', hSx, hkx⟩ := seen_straight B.lay B.fetch hstop'.1 hstop'.2 hS hk
+  have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
+  obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   set y := D.recAt q
   set x := sAnchor y with hxdef
   obtain ⟨j, hentry, hname, hna, hnr, hA, hkind⟩ := hob
