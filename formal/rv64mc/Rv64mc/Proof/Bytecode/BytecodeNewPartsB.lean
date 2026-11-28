@@ -12,10 +12,11 @@
 
   ## Main results
 
-  * `BPos.mono_lo`, `tailB`
+  * `BPos.mono_lo`, `BPos.posW`, `tailB`
 -/
 
 import Rv64mc.Proof.Bytecode.BytecodeNewLoopB
+import Rv64mc.Proof.Field.ESumBlocksB
 
 namespace Rv64mc.Proof.Bytecode.BytecodeNewB
 
@@ -46,11 +47,11 @@ def PreB (env : Env) (ws : List Word) (regs : Reg → Word) (m : MachineState) :
   PreT env ws regs m ∧ Fits env nbBudget regs m
 
 /-- The postcondition with no abort: the total one, and with the `Bytecode` every block's positions below
-    `min(len, 2^14)` and fresh since the entry. -/
+    `min(len, 2^14)` and fresh since the entry, and its length word (`+ 0x18`) the slice's length. -/
 def PostB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
   PostT env regs m r' m' ∧ (m'.getMem (regs .x10) = 18446744073709551615#64 ∨
-    BPos env (env.next m).toNat (min (regs .x12).toNat (2 ^ 14)) m' (vecPtr m' (regs .x10))
-      (vecLen m' (regs .x10)).toNat)
+    (BPos env (env.next m).toNat (min (regs .x12).toNat (2 ^ 14)) m' (vecPtr m' (regs .x10))
+      (vecLen m' (regs .x10)).toNat ∧ m'.getMem (regs .x10 + 24#64) = regs .x12))
 
 /-- **`Bytecode::new` with no abort**, for every slice of words. -/
 def SpecB (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -62,6 +63,23 @@ theorem BPos.mono_lo {env : Env} {lo lo' bound : Nat} {M : MachineState} {a : Wo
   rcases h j hj e he with h0 | ⟨p1, p2, p3⟩
   · exact .inl h0
   · exact .inr ⟨by omega, p2, p3⟩
+
+/-- **`BPos` gives `ESumBlocksB.PosW`** (what `Bytecode::evaluate`'s `PreB` asks of the blocks) from any stack
+    top, in the same memory. -/
+theorem BPos.posW {env : Env} {lo bound : Nat} {M : MachineState} {a top : Word} {n : Nat}
+    (h : BPos env lo bound M a n) : Field.ESumBlocksB.PosW env M top a 0 n bound := by
+  intro j _ hj
+  have := (env.next M).isLt
+  have hE : ∀ e, e < (M.getMem (a + BitVec.ofNat 64 (24 * j) + 16#64)).toNat →
+      EPos env lo bound M (M.getMem (a + BitVec.ofNat 64 (24 * j) + 8#64) + BitVec.ofNat 64 (32 * e)) :=
+    fun e he => h j hj e he
+  refine ⟨fun e he t ht => ?_, fun e he => ?_⟩
+  · rcases hE e he with ⟨h0, -⟩ | ⟨-, -, p3⟩
+    · exact absurd ht (by rw [h0]; exact Nat.not_lt_zero _)
+    · exact p3 t ht
+  · rcases hE e he with ⟨h0, h1⟩ | ⟨-, p2, -⟩
+    · exact ⟨.inl (by rw [h0]; omega), by rw [h0]; omega⟩
+    · exact ⟨.inl p2, by omega⟩
 
 attribute [local irreducible] PostT PostB in
 set_option rv_sym.heap true in
@@ -168,7 +186,7 @@ theorem tailB {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
         · exact .inl h0
         · exact .inr ⟨by omega, by unfold Env.Live; omega, b3⟩
       unfold PostB
-      refine ⟨?_, .inr ?_⟩
+      refine ⟨?_, .inr ⟨?_, ?_⟩⟩
       · unfold PostT
         right
         have ec : ∀ (X : MachineState), X.getMem (rvCapAt (regs .x10)) = X.getMem (regs .x10) :=
@@ -198,5 +216,7 @@ theorem tailB {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
         · rw [h0]; exact BPos.zero
         · exact (hbp.keep_after hbl hfr b3 le_rfl (by omega) (fun b hb => hkM b (by omega) (by omega)) hnx).mono_lo
             (by omega)
+      · -- the length word
+        exact MachineState.getMem_setMem_eq
 
 end Rv64mc.Proof.Bytecode.BytecodeNewB
