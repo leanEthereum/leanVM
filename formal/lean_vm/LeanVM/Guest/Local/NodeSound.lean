@@ -174,6 +174,102 @@ theorem node_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) {F : Exec.Fac
     rw [sym_two hst]
     exact cellIs_main (hfp hf1) ha
 
+/-- **An atom node whose point ran holds its atom** (`atomOf`): an instruction that ran, a copy, an
+equality, a range check, the nodes checked. -/
+theorem node_atom (hY : D.lay.ok = true) (hD : D.LanesSpec code) {F : Exec.Facts} (hF : F.pows.Ok)
+    (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true)
+    (hκ : κ ≤ 32) (he : D.entry = entry) {k : ℕ} (hk : k < D.nn) {a : Exec.Atom}
+    (ha : D.atomOf (D.node k) = some a) (hpt : RanBy D (OffHolds L fp entry code) (D.node k).pt) : a.Holds L fp := by
+  have h := Layout.allBelow_iff.1 hn k hk
+  have ran : ∀ w, D.domBy w (D.node k).pt = true → OffHolds L fp entry code w := fun w hw ↦ by
+    obtain ⟨h1, h2, h3⟩ := domBy_spec hw
+    exact hpt w h1 h2 h3
+  have code_at : ∀ w, D.domBy w (D.node k).pt = true → code[w]? = some (insOf (D.lane w)) := fun w hw ↦
+    lane_code hD (by rw [← hD.1]; exact (domBy_spec hw).1)
+  have child : ∀ j, j < k → D.childAt (D.node j) (D.node k).pt = true → CellIs L fp (D.node j).o (D.node j).sym := by
+    intro j hj hc
+    simp only [LCert.childAt, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq, Nat.blt_eq] at hc
+    exact node_cellIs hY hD hF henv hfp hn j (by omega) hc.1 (hc.2.imp_right (ranBy_of_domBy hY hD hpt))
+  unfold LCert.nodeOk at h
+  unfold LCert.atomOf at ha
+  simp only [seqN_eq, node_def, Bool.cond_eq_ite, Nat.beq_eq] at h ha
+  obtain ⟨r, hr⟩ : ∃ r, D.node k = r := ⟨_, rfl⟩
+  simp only [hr] at h ha ran code_at child ⊢
+  split_ifs at ha with h5 h6 h7 h8
+  · -- an instruction that ran
+    obtain rfl := Option.some.inj ha
+    simp (config := { decide := true }) only [h5, tagSet, tagEntry, tagBounce, tagMulFpg, tagMain, tagIns, ↓reduceIte] at h
+    rw [he]
+    exact witAtom_holds (ran _ h _ (code_at _ h))
+  · -- a copy: `MUL` by a cell known `1`
+    obtain rfl := Option.some.inj ha
+    simp (config := { decide := true }) only [h6, tagSet, tagEntry, tagBounce, tagMulFpg, tagMain, tagIns, tagCopy, ↓reduceIte] at h
+    simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
+    obtain ⟨⟨⟨hn1, hd⟩, hca⟩, ⟨hst, he0⟩, hm⟩ := h
+    have hc := child _ hn1 hca
+    rw [sym_one hst, he0] at hc
+    have hO := ran _ hd _ (code_at _ hd)
+    split at hm
+    · rename_i x y z hins
+      rw [hins] at hO
+      simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at hm
+      obtain ⟨rfl, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ := hm
+      · obtain ⟨vX, vY, hX, hY, hZ⟩ := hO
+        unfold CellIs at hc
+        obtain rfl := Option.some.inj (hY.symm.trans hc)
+        refine ⟨vX, hX, ?_⟩
+        rw [hZ]
+        simp [Sym.val, addressOfIndex]
+      · obtain ⟨vX, vY, hX, hY, hZ⟩ := hO
+        unfold CellIs at hc
+        obtain rfl := Option.some.inj (hX.symm.trans hc)
+        refine ⟨vY, hY, ?_⟩
+        rw [hZ]
+        simp [Sym.val, addressOfIndex]
+    · exact absurd hm Bool.false_ne_true
+  · -- an equality: `XOR` into a cell known `0`
+    obtain rfl := Option.some.inj ha
+    simp (config := { decide := true }) only [h7, tagSet, tagEntry, tagBounce, tagMulFpg, tagMain, tagIns, tagCopy, tagEq, ↓reduceIte] at h
+    simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
+    obtain ⟨⟨⟨hn1, hd⟩, hca⟩, hst, hm⟩ := h
+    have hc := child _ hn1 hca
+    have hO := ran _ hd _ (code_at _ hd)
+    split at hm
+    · rename_i x y z hins
+      rw [hins] at hO
+      simp only [Bool.and_eq_true, Nat.beq_eq] at hm
+      obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hm
+      obtain ⟨vX, vY, hX, hY, hZ⟩ := hO
+      have hz : (D.node r.n1).sym = .zero := by simp [NodeRec.sym, symOfNat, hst]
+      unfold CellIs at hc
+      rw [hz, hZ] at hc
+      exact ⟨vX, hX, by rw [hY, eq_of_add_eq_zero (Option.some.inj hc)]⟩
+    · exact absurd hm Bool.false_ne_true
+  · -- a range check
+    split at ha
+    · rename_i x y z hins2
+      obtain rfl := Option.some.inj ha
+      simp (config := { decide := true }) only [h8, tagSet, tagEntry, tagBounce, tagMulFpg, tagMain, tagIns, tagCopy, tagEq, tagRange, ↓reduceIte] at h
+      simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
+      obtain ⟨⟨⟨hn1, hd1⟩, hca⟩, ⟨⟨⟨⟨hst, hlt⟩, hre⟩, hd2⟩, hd3⟩, hm⟩ := h
+      have hc := child _ hn1 hca
+      rw [sym_one hst] at hc
+      have hO1 := ran _ hd1 _ (code_at _ hd1)
+      have hO2 := ran _ hd2 _ (code_at _ hd2)
+      have hO3 := ran _ hd3 _ (code_at _ hd3)
+      rw [hins2] at hm hO2
+      split at hm
+      · rename_i x1 t1 x2 y2 z2 y3 t2 hi1 hi2 hi3
+        cases hi2
+        simp only [Bool.and_eq_true, Nat.beq_eq] at hm
+        obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩ := hm
+        rw [hi1] at hO1
+        rw [hi3] at hO3
+        rw [hre]
+        exact range_holds (pc1 := entry + r.w2) hκ hO1 hO2 hO3 hc hlt
+      · exact absurd hm Bool.false_ne_true
+    · exact absurd ha (by simp)
+
 /-- **A node a block's atoms may read holds its fact**, under `BlockHolds`. -/
 theorem nodeAt_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) {F : Exec.Facts} (hF : F.pows.Ok)
     (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true)

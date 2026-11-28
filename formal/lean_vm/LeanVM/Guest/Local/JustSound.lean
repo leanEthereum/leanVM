@@ -454,13 +454,12 @@ theorem single_get (o : ℕ) (s : Sym) : (single o s).get o = some s := Trie.get
 theorem envHolds_of_cellIs {o : ℕ} {s : Sym} (h : CellIs L fp o s) : EnvHolds L fp (single o s) :=
   EnvHolds.nil.set h
 
-/-- **A range check bounds both its cells**: `DEREF *(fp[x])`, `MUL fp[z] = fp[x]·fp[y]`,
-`DEREF *(fp[y])` with `fp[z] = g^m` give `fp[x] = g^e`, `fp[y] = g^e'`, `e, e' ≤ m`
-(`rangeFact_holds`). -/
-theorem range_bound (hκ : κ ≤ 32) {pc0 pc1 pc2 x y z t1 t2 m : ℕ}
+/-- **A range check's atom**: `DEREF *(fp[x])`, `MUL fp[z] = fp[x]·fp[y]`, `DEREF *(fp[y])` with
+`fp[z] = g^m` give `fp[x] = g^e`, `fp[y] = g^e'`, `e + e' + 1 = m + 1` (`rangeFact_holds`). -/
+theorem range_holds (hκ : κ ≤ 32) {pc0 pc1 pc2 x y z t1 t2 m : ℕ}
     (h0 : Guest.Holds L pc0 fp (.deref x 0 t1 .cell)) (h1 : Guest.Holds L pc1 fp (.mul x y z))
     (h2 : Guest.Holds L pc2 fp (.deref y 0 t2 .cell)) (hz : CellIs L fp z (.gp m)) (hm : m < 2 ^ 63) :
-    BndHolds L fp [(x, m + 1), (y, m + 1)] := by
+    (Atom.range x y (m + 1)).Holds L fp := by
   have hprev : ∀ p ∈ [(pc1, OffsetInstruction.mul x y z), (pc0, .deref x 0 t1 .cell)],
       Guest.Holds L p.1 fp p.2 := by
     intro p hp
@@ -473,7 +472,14 @@ theorem range_bound (hκ : κ ≤ 32) {pc0 pc1 pc2 x y z t1 t2 m : ℕ}
       [.range x y (m + 1)] := by
     simp only [rangeFact, single_get, Sym.expo, and_self, ite_true, hm]
   rw [hr] at this
-  obtain ⟨e, e', hs, hx, hy⟩ := this _ List.mem_cons_self
+  exact this _ List.mem_cons_self
+
+/-- **A range check bounds both its cells** by `m + 1` (`range_holds`). -/
+theorem range_bound (hκ : κ ≤ 32) {pc0 pc1 pc2 x y z t1 t2 m : ℕ}
+    (h0 : Guest.Holds L pc0 fp (.deref x 0 t1 .cell)) (h1 : Guest.Holds L pc1 fp (.mul x y z))
+    (h2 : Guest.Holds L pc2 fp (.deref y 0 t2 .cell)) (hz : CellIs L fp z (.gp m)) (hm : m < 2 ^ 63) :
+    BndHolds L fp [(x, m + 1), (y, m + 1)] := by
+  obtain ⟨e, e', hs, hx, hy⟩ := range_holds hκ h0 h1 h2 hz hm
   intro p hp
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl
