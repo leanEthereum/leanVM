@@ -605,8 +605,9 @@ noncomputable def cutsFrom : List Stmt → ℕ → ℕ → List ℕ → List (�
           else rest (k + 1) (p + size s) ts ps) ts)
 
 /-- **The cuts** (`LCert.cuts`): one per `Cert.cuts`, at its start's position, the starts
-increasing. -/
-noncomputable def cutsOk (C : Check.Cert) (cf : Fn) : Bool := cutsFrom cf.body 0 0 (C.cuts.map (·.start)) D.cuts
+increasing, each offset in the code. -/
+noncomputable def cutsOk (C : Check.Cert) (cf : Fn) : Bool :=
+  cutsFrom cf.body 0 0 (C.cuts.map (·.start)) D.cuts && D.cuts.all (fun r ↦ Nat.ble r.2 D.lay.n)
 
 /-- **The header**: the entry, the numbers of parameters and returns, `main`, as the code, the core
 function and the certificate have them; the parameters in the cells from `2`; the body ending in a

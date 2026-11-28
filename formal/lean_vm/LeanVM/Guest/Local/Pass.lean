@@ -196,7 +196,7 @@ theorem cutsOk_spec {C : Cert} {cf : Fn} (h : D.cutsOk C cf = true) :
     D.cuts.length = C.cuts.length ∧ (∀ i < C.cuts.length, (C.cutAt i).start < (C.cutAt (i + 1)).start) ∧
       (∀ i < C.cuts.length, (C.cutAt (i + 1)).start < cf.body.length) ∧
       ∀ i (hi : i < D.cuts.length), D.cuts[i].1 = sizeL (cf.body.take (C.cutAt (i + 1)).start) := by
-  obtain ⟨h1, h2, h3, h4⟩ := cutsFrom_spec cf.body 0 0 _ _ h
+  obtain ⟨h1, h2, h3, h4⟩ := cutsFrom_spec cf.body 0 0 _ _ (Bool.and_eq_true _ _ ▸ h).1
   simp only [List.length_map] at h1
   have hat : ∀ i (hi : i < C.cuts.length), (C.cutAt (i + 1)).start = (C.cuts.map (·.start))[i]'(by simpa) := by
     intro i hi
@@ -224,6 +224,12 @@ theorem sizeL_take_lt {l : List Stmt} {a b : ℕ} (hab : a < b) (hb : b ≤ l.le
   rw [hu, sizeL]
   have := size_pos u
   omega
+
+/-- **The cuts' offsets are in the code.** -/
+theorem cuts_le_n {C : Cert} {cf : Fn} (h : D.cutsOk C cf = true) : ∀ r ∈ D.cuts, r.2 ≤ D.lay.n := by
+  have := (Bool.and_eq_true _ _ ▸ h).2
+  simp only [List.all_eq_true, Nat.ble_eq] at this
+  exact this
 
 /-- **The cuts' positions strictly increase.** -/
 theorem cutsSorted_of {C : Cert} {cf : Fn} (h : D.cutsOk C cf = true) : D.CutsSorted := by
