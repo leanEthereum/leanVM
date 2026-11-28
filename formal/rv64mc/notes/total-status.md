@@ -454,3 +454,6 @@ Second contracts toward `MainSpecB` (`Core/HoldsB.lean`, the recipe in `notes/to
 | 5 | 201 | `<alloc::raw_vec::RawVec<alloc::vec::Vec<verifier::layout::Form>>>::...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneVecFormB, growOneVecFormW | hnext |
 | 5 | 221 | `<alloc::raw_vec::RawVec<(verifier::field::K, alloc::vec::Vec<u16>)>...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneKVecU16B, growOneKVecU16W | hnext |
 | 5 | 222 | `<alloc::raw_vec::RawVec<u16>>::grow_one @verifier` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneU16B, growOneU16W | hnext |
+| 7 | 58 | `<verifier::field::E as alloc::vec::spec_from_elem::SpecFromElem>::f...` | 72 | C | yes | Proof/Runtime/FromElemB (under `Fits` of `64 n + 160`; `reserve` through `ReserveSpecB`) | BoolB1a3.fromElemEB, fromElemEW | hnext |
+| 5 | 55 | `<alloc::vec::Vec<verifier::field::E> as core::clone::Clone>::clone ...` | 49 | C | yes | Proof/Runtime/CloneB (under `Fits` of `16 len + 7`; the size check passes from the source's `BufT`) | BoolB1a3.cloneEB, cloneEW | hnext |
+| 5 | 165 | `<alloc::vec::Vec<usize> as core::clone::Clone>::clone @verifier` | 49 | D | yes | Proof/Runtime/CloneB | BoolB1a3.cloneUsizeB, cloneUsizeW | hnext |
