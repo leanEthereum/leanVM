@@ -8,13 +8,15 @@
 
   ## Main results
 
-  * `eSumU16F`, `eSumU16W`, `eSumRcBitsF`, `eSumRcBitsW`, `eSumEmbedBitsF`, `eSumEmbedBitsW`
+  * `eSumU16F`, `eSumU16W`, `eSumRcBitsF`, `eSumRcBitsW`, `eSumEmbedBitsF`, `eSumEmbedBitsW`, `eSumProjectF`,
+    `eSumProjectW`
 -/
 
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Proof.Field.ESumU16W
 import Rv64mc.Proof.Field.ESumRcBitsW
 import Rv64mc.Proof.Field.ESumEmbedBitsW
+import Rv64mc.Proof.Field.ESumProjectW
 import Rv64mc.Gen.Link.Verifier.Field.E
 
 namespace Rv64mc.Table.FieldP8P3
@@ -62,6 +64,20 @@ theorem eSumEmbedBitsW :
       Needs.Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea :=
   ESumEmbedBitsW.ofT (eSumEmbedBitsF env)
 
+/-- `verify_layer`'s functional term (function 29) computes its sum. -/
+theorem eSumProjectF (hd : ESumProjectT.Tab env Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.link) :
+    ESumProjectW.SumFnT env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5 :=
+  ESumProjectW.total env _ _ _ Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.tmpl_eq
+    Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.wf hd
+    (HoldsT.mono_need (RuntimeT.panicBoundsCheck env) (by decide))
+
+/-- **Its windowed partial contract.** -/
+theorem eSumProjectW (hd : ESumProjectT.Tab env Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.link) :
+    ESumProjectW.specW env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5 :=
+  ESumProjectW.ofT (eSumProjectF env hd)
+
 end Rv64mc.Table.FieldP8P3
 
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumU16F' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -87,3 +103,11 @@ end Rv64mc.Table.FieldP8P3
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumEmbedBitsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.FieldP8P3.eSumEmbedBitsW
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumProjectF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumProjectF
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumProjectW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumProjectW
