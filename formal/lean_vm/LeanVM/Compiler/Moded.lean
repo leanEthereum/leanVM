@@ -1,0 +1,572 @@
+/-
+  LeanVM.Compiler.Moded
+
+  The back end's modedness check (`modedB`): a placed function's instructions read only frame
+  cells the executor has written by then, by the executor's own rules, its loads of values not
+  yet known tied to their core load events.
+-/
+
+module
+
+public import LeanVM.Compiler.Place
+public import LeanVM.Core.Memory.Moded
+
+/-!
+# The modedness check
+
+The executor (`Prover/Execute.lean`) writes a cell once and fails on reading an unwritten one;
+`ExecuteTrack.lean` reduces its completeness to a track of surely written cells along the
+reference run (`TRun`). For a function's own frame the track is static: `modedB` walks the placed
+body and the core body together and keeps, at each instruction, the cells it has surely written
+(`MSt.S`), the heap slots `(ptr cell, offset)` it has surely written through a pointer cell
+(`MSt.H`), and the cells holding `1` (`MSt.ones`), by the executor's rules:
+
+* `SET` writes its cell; `XOR` needs both inputs and writes its output; `MUL` needs two of its
+  three cells, a solve for a factor only by a nonzero other factor: the cell of `1` (a copy, an
+  `assert ==`), a range check's pointer (in `K`), or a core `mul`'s own factor, which hypothesis
+  (a) (`Core.Memory.Tree.Moded`) makes nonzero whenever the solved factor is not known;
+* a `DEREF` needs its pointer cell; through a written slot it writes its destination, of a
+  written destination it writes the slot; a `DEREF` of the core load `load d p off` it comes from
+  (by the source map), its destination `d`'s cell and its pointer and offset those of `p`, `off`,
+  writes its destination: either `d` is known, so its cell is written, or (a) makes the slot
+  written; any other `DEREF` links two cells and writes neither (range checks, touches);
+* hints by `HintAt`'s inputs and outputs, a `log2Ceil` over heap bits through written slots or by
+  (a) on its core hint; a call's arguments written before it, its returns after it; a `return`
+  has its return cells written; at a join, the cells written on every way in.
+
+After each core atom's instructions (a hint's: once it fires) every value it names (`atomNames`)
+held in a cell has that cell written. So a value known at the core level (`Step.Named`) is in a
+written cell at every instruction after it, which is what lets the soundness proof use (a).
+
+**Alignment.** The walk goes through the core block alongside: an instruction only a core atom
+justifies (a `DEREF` writing an unwritten destination, a `MUL` solving for a factor) is of the
+first atom from the walk's on that matches its cells (`seek`), every atom before it done (its
+values' cells written, which holds only once its instructions ran); a hint firing passes the
+atoms up to the core hint it is (`fill`); a control statement or a block's end passes the rest
+(`drain`). No source map is needed: the alignment is checked, not trusted, since what the
+soundness proof uses of an atom (its values' cells written once it is done, its cells those of
+the instruction) is what the walk checks of it.
+-/
+
+namespace LeanVM.Compiler
+
+open LeanVM.Core LeanVM.Core.Memory
+
+@[expose] public section
+
+/-! ## State -/
+
+/-- **The check's state.** -/
+structure MSt where
+  /-- Frame cells surely written. -/
+  S : NMap Unit := {}
+  /-- Heap slots `(ptr cell, offset)` surely written. -/
+  H : PMap Unit := {}
+  /-- Frame cells holding `1`. -/
+  ones : NMap Unit := {}
+  /-- What `S`, `H`, `ones` gained since the branch being walked began (joins intersect them). -/
+  aS : List Cell := []
+  aH : List (Cell × Nat) := []
+  aO : List Cell := []
+  /-- The core hints placed and not fired yet, in order. -/
+  hq : List Core.Hint := []
+  /-- The core atom the walk is at, its names not checked yet. -/
+  cur : Option Atom := none
+
+namespace MSt
+
+def has (st : MSt) (c : Cell) : Bool := st.S.contains c
+
+def hasH (st : MSt) (o k : Nat) : Bool := st.H.contains (o, k)
+
+def add (st : MSt) (c : Cell) : MSt := { st with S := st.S.insert c (), aS := c :: st.aS }
+
+def addH (st : MSt) (o k : Nat) : MSt := { st with H := st.H.insert (o, k) (), aH := (o, k) :: st.aH }
+
+def addOne (st : MSt) (c : Cell) : MSt := { st with ones := st.ones.insert c (), aO := c :: st.aO }
+
+def addRun (st : MSt) (b len : Nat) : MSt := (List.range len).foldl (fun st k => st.add (b + k)) st
+
+def addHRun (st : MSt) (o lo len : Nat) : MSt :=
+  (List.range len).foldl (fun st k => st.addH o (lo + k)) st
+
+def hasRun (st : MSt) (b len : Nat) : Bool := (List.range len).all fun k => st.has (b + k)
+
+/-- The state for a branch: nothing gained yet. -/
+def fresh (st : MSt) : MSt := { st with aS := [], aH := [], aO := [] }
+
+end MSt
+
+/-- `some st` when `b` holds. -/
+def need (b : Bool) (st : MSt) : Option MSt := if b then some st else none
+
+/-! ## Joins -/
+
+/-- The state at a join of the ways `ws` (each walked from `base.fresh`): `base` with what every
+way gained. -/
+def joinAll (base : MSt) (ws : List MSt) : MSt :=
+  match ws with
+  | [] => base
+  | w :: rest =>
+      let sA := w.aS.filter fun c => rest.all (·.has c)
+      let hA := w.aH.filter fun x => rest.all (·.hasH x.1 x.2)
+      let oA := w.aO.filter fun c => rest.all (·.ones.contains c)
+      { base with
+        S := sA.foldl (fun m c => m.insert c ()) base.S,
+        H := hA.foldl (fun m x => m.insert x ()) base.H,
+        ones := oA.foldl (fun m c => m.insert c ()) base.ones,
+        aS := sA ++ base.aS, aH := hA ++ base.aH, aO := oA ++ base.aO }
+
+/-! ## Context -/
+
+/-- The cell of a value held in one. -/
+def vcell (locs : VMap Loc) (v : V) : Option Cell :=
+  match locs[v]? with
+  | some (.cell n) => some n
+  | _ => none
+
+/-- What the walk reads of the function: its values' places; the cells of its loads'
+destinations and of its products (`mul`, a range check's `k`), where an instruction may be one
+of a core atom's (a filter before looking for the atom). -/
+structure MCx where
+  locs : VMap Loc
+  loadCells : NMap Unit
+  mulCells : NMap Unit
+
+/-- The cells of the core atoms' load destinations and products, added to `acc`. -/
+def atomCells (locs : VMap Loc) (acc : NMap Unit × NMap Unit) : Atom → NMap Unit × NMap Unit
+  | .load d _ _ => match vcell locs d with
+      | some c => (acc.1.insert c (), acc.2)
+      | none => acc
+  | .mul d _ _ => match vcell locs d with
+      | some c => (acc.1, acc.2.insert c ())
+      | none => acc
+  | .rangeCheck _ _ _ _ k => match vcell locs k with
+      | some c => (acc.1, acc.2.insert c ())
+      | none => acc
+  | _ => acc
+
+mutual
+/-- `atomCells` over a block. -/
+def blockCells (locs : VMap Loc) : NMap Unit × NMap Unit → List Stmt → NMap Unit × NMap Unit
+  | acc, [] => acc
+  | acc, s :: ss => blockCells locs (stmtCells locs acc s) ss
+
+/-- `atomCells` over a statement. -/
+def stmtCells (locs : VMap Loc) (acc : NMap Unit × NMap Unit) : Stmt → NMap Unit × NMap Unit
+  | .atom a => atomCells locs acc a
+  | .ite _ z n => blockCells locs (blockCells locs acc z) n
+  | .match_ _ arms => armsCells locs acc arms
+  | _ => acc
+
+/-- `atomCells` over arms. -/
+def armsCells (locs : VMap Loc) : NMap Unit × NMap Unit → List (List Stmt) → NMap Unit × NMap Unit
+  | acc, [] => acc
+  | acc, a :: as => armsCells locs (blockCells locs acc a) as
+end
+
+/-- Value `v` is held in cell `c`. -/
+def isCell (cx : MCx) (v : V) (c : Cell) : Bool := vcell cx.locs v == some c
+
+/-- Every value of `vs` held in a cell has it written. -/
+def namesIn (cx : MCx) (st : MSt) (vs : List V) : Bool :=
+  vs.all fun v => match vcell cx.locs v with
+    | some c => st.has c
+    | none => true
+
+/-! ## Hints -/
+
+/-- A hint's run of `len` cells from position `pos` of its destination, written. -/
+def destIn (st : MSt) (d : BitsDest) (pos len : Nat) : Option MSt :=
+  match d with
+  | .stack base => some (st.addRun (base + pos) len)
+  | .heap ptr => if st.has ptr then some (st.addHRun ptr pos len) else none
+
+/-- The `nbits` heap bits a `log2Ceil` reads through `ptr`: written slots, or (a) on the core
+hint `fired` holds of the same pointer. -/
+def bitsOk (cx : MCx) (st : MSt) (fired : List Core.Hint) (ptr nbits : Nat) : Bool :=
+  (List.range nbits).all (fun j => st.hasH ptr j) ||
+    fired.any fun h => match h with
+      | .log2Ceil (.heap p off _) nb _ _ => off == 0 && nb == nbits && isCell cx p ptr
+      | _ => false
+
+/-- **What a resolved hint needs and writes**, the core hints firing with it `fired`. -/
+def rhintIn (cx : MCx) (fired : List Core.Hint) (st : MSt) : RHint → Option MSt
+  | .frameAddress _ => some st
+  | .allocFrames ptr _ bound _ _ => need (st.has bound) (st.add ptr)
+  | .alloc ptr _ => some (st.add ptr)
+  | .allocDyn ptr size => need (st.has size) (st.add ptr)
+  | .allocSel ptr sel _ => need (st.has sel) (st.add ptr)
+  | .witnessStack _ base len => some (st.addRun base len)
+  | .witnessHeap _ ptr lo len => need (st.has ptr) (st.addHRun ptr lo len)
+  | .log2Ceil bits dst nbits _ =>
+      need (match bits with
+        | .stack base => st.hasRun base nbits
+        | .heap ptr => st.has ptr && bitsOk cx st fired ptr nbits) (st.add dst)
+  | .bitDecompose value bits nbits => if st.has value then destIn st bits 0 nbits else none
+  | .bitDecomposeExp value bits nbits => if st.has value then destIn st bits 0 nbits else none
+  | .digitDecomposeExp value dst _ ndigits _ _ startCell =>
+      if st.has value && startCell.all st.has then destIn st dst 0 ndigits else none
+  | .windowsExp value dest skip _ _ count => if st.has value then destIn st dest skip count else none
+  | .fieldLimbs value base len => need (st.has value) (st.addRun base len)
+  | .inverse value dst => need (st.has value) (st.add dst)
+  | .cellAddress ptr _ => some (st.add ptr)
+
+/-- What a hint before layout needs and writes. -/
+def lhintIn (cx : MCx) (fired : List Core.Hint) (st : MSt) : LHint → Option MSt
+  | .nextFrameAddress => some st
+  | .allocLoopFrames ptr _ count _ =>
+      match count with
+      | .constant _ => some (st.add ptr)
+      | .bound cell _ => need (st.has cell) (st.add ptr)
+  | .allocFrame ptr _ => some (st.add ptr)
+  | .allocFrameSel ptr sel _ => need (st.has sel) (st.add ptr)
+  | .resolved h => rhintIn cx fired st h
+
+/-- A hint a core hint atom placed (`placeHint`): resolved, and no frame pointer's cell. -/
+def isCoreHint : LHint → Bool
+  | .resolved (.cellAddress ..) => false
+  | .resolved _ => true
+  | _ => false
+
+/-- **Hints fire**: the core hints firing are the first of the queue, as many as the core
+hints among `hs`; after them, every value those name held in a cell has it written. -/
+def fire (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
+  let k := hs.countP isCoreHint
+  let fired := st.hq.take k
+  match hs.foldlM (lhintIn cx fired) st with
+  | some st =>
+      if fired.length == k && fired.all (fun h => namesIn cx st (hintUses h)) then
+        some { st with hq := st.hq.drop k }
+      else none
+  | none => none
+
+/-! ## Instructions -/
+
+/-- A `DEREF` of `ptr` at `off` into `dst` is the core load `cur`, with its cells. -/
+def loadOk (cx : MCx) (cur : Option Atom) (ptr off dst : Cell) : Bool :=
+  match cur with
+  | some (.load d p o) => isCell cx d dst && (match cx.locs[p]? with
+      | some (.cell n) => n == ptr && off == o
+      | some (.shifted n ex) => n == ptr && off == ex + o
+      | none => false)
+  | _ => false
+
+/-- A `MUL x · y = z` solving for `x` (`left`) or `y` is the core atom `a` on these cells: a
+`mul` (then (a) makes the other factor nonzero), or a range check's `k = x · y` solved for `y`
+(`x` a pointer). -/
+def solveAtom (cx : MCx) (left : Bool) (x y z : Cell) : Atom → Bool
+  | .mul d a b => isCell cx d z && isCell cx a x && isCell cx b y
+  | .rangeCheck xv yv _ _ k => !left && isCell cx xv x && isCell cx yv y && isCell cx k z
+  | _ => false
+
+/-- A `MUL x · y = z` may solve for `x` (`left`) or `y` with the other factor: it holds `1`, or
+the product is the core atom `cur`'s (`solveAtom`). -/
+def solveOk (cx : MCx) (st : MSt) (cur : Option Atom) (left : Bool) (x y z : Cell) : Bool :=
+  st.ones.contains (if left then y else x) || cur.any (solveAtom cx left x y z)
+
+/-- **What an instruction needs and writes**, of the core atom `cur`. -/
+def opIn (cx : MCx) (cur : Option Atom) (st : MSt) : LOp → Option MSt
+  | .mulNextFrame a b _ => need (st.has a && st.has b) st
+  | .setNextFrame .. => some st
+  | .set o k =>
+      let st := st.add o
+      match k with
+      | .const 1 0 => some (st.addOne o)
+      | _ => some st
+  | .xor a b c => need (st.has a && st.has b) (st.add c)
+  | .mul x y z =>
+      need ((st.has x && st.has y) || (st.has z && st.has y && solveOk cx st cur true x y z) ||
+          (st.has z && st.has x && solveOk cx st cur false x y z))
+        (((st.add x).add y).add z)
+  | .deref o1 o2 o3 mode =>
+      if !st.has o1 then none
+      else match mode with
+        | .cell =>
+            if st.has o3 then some (st.addH o1 o2)
+            else if st.hasH o1 o2 then some (st.add o3)
+            else if loadOk cx cur o1 o2 o3 then some ((st.add o3).addH o1 o2)
+            else some st
+        | _ => some (st.addH o1 o2)
+  | .jump c d f => need (st.has c && st.has d && st.has f) st
+  | .slot x _ dst => need (st.has x) (st.add dst)
+  | .keccak m0 m1 m2 m3 tail b8 cap out _ _ oc =>
+      need (st.has m0 && st.has m1 && st.has m2 && st.has m3 && st.hasRun tail 4 && st.has b8 &&
+        st.hasRun cap 4) (st.addRun out oc.cellCount)
+
+/-! ## The core walk -/
+
+/-- The atom the walk is at is done: a hint was queued (`enter`); any other has the
+cells of its values written. -/
+def finish (cx : MCx) (st : MSt) : Option MSt :=
+  match st.cur with
+  | some (.hint _) => some { st with cur := none }
+  | some a => need (namesIn cx st (atomNames a)) { st with cur := none }
+  | none => some st
+
+/-- The core hints queued once the walk is at atom `a`. -/
+def queued (hq : List Core.Hint) : Atom → List Core.Hint
+  | .hint h => hq ++ [h]
+  | _ => hq
+
+/-- The walk is at atom `a`: a hint is queued. -/
+def enter (st : MSt) (a : Atom) : MSt := { st with cur := some a, hq := queued st.hq a }
+
+/-- Pass every atom up to the next control statement or the block's end. -/
+def drain (cx : MCx) : MSt → List Stmt → Option (MSt × List Stmt)
+  | st, .atom a :: cs =>
+      match finish cx st with
+      | some st => drain cx (enter st a) cs
+      | none => none
+  | st, cs => (finish cx st).map (·, cs)
+
+/-- Pass atoms until `k` core hints are queued. -/
+def fill (cx : MCx) (k : Nat) : MSt → List Stmt → Option (MSt × List Stmt)
+  | st, cs =>
+      if k ≤ st.hq.length then some (st, cs)
+      else match cs with
+        | .atom a :: cs =>
+            match finish cx st with
+            | some st => fill cx k (enter st a) cs
+            | none => none
+        | _ => none
+
+/-- Pass atoms of `cs` up to the first one `p` holds of. -/
+def seekNext (cx : MCx) (p : Atom → Bool) : MSt → List Stmt → Option (MSt × List Stmt)
+  | st, .atom a :: cs =>
+      match finish cx st with
+      | some st => if p a then some (enter st a, cs) else seekNext cx p (enter st a) cs
+      | none => none
+  | _, _ => none
+
+/-- **The core atom an instruction is of**: the walk's, or the first of the next ones `p` holds
+of, every atom before it done. -/
+def seek (cx : MCx) (p : Atom → Bool) (st : MSt) (cs : List Stmt) : Option (MSt × List Stmt) :=
+  if st.cur.any p then some (st, cs) else seekNext cx p st cs
+
+/-- An instruction, run: one that only a core atom justifies (a `DEREF` writing an unwritten
+destination, a `MUL` solving for a factor) is of the atom `seek` finds, the others of none. -/
+def opAt (cx : MCx) (st : MSt) (o : LOp) (cs : List Stmt) : Option (MSt × List Stmt) :=
+  let plain := (opIn cx none st o).map (·, cs)
+  let atom (p : Atom → Bool) := match seek cx p st cs with
+    | some (st', cs') => (opIn cx st'.cur st' o).map (·, cs')
+    | none => plain
+  match o with
+  | .deref o1 o2 o3 .cell =>
+      if st.has o1 && !st.has o3 && !st.hasH o1 o2 && cx.loadCells.contains o3 then
+        atom fun a => loadOk cx (some a) o1 o2 o3
+      else plain
+  | .mul x y z =>
+      if !(st.has x && st.has y) && st.has z && cx.mulCells.contains z &&
+          !(st.has y && st.ones.contains y) && !(st.has x && st.ones.contains x) then
+        atom fun a => (st.has y && solveAtom cx true x y z a) || (st.has x && solveAtom cx false x y z a)
+      else plain
+  | _ => plain
+
+/-- **An instruction placement emitted**: the atoms whose hints fire with it passed, its hints
+fire, it runs. -/
+def stepOp (cx : MCx) (st : MSt) (hs : List LHint) (o : LOp) (cs : List Stmt) :
+    Option (MSt × List Stmt) :=
+  match fill cx (hs.countP isCoreHint) st cs with
+  | some (st, cs) =>
+      match fire cx st hs with
+      | some st => opAt cx st o cs
+      | none => none
+  | none => none
+
+/-- The arguments' stores into a callee frame through `nfp`, from slot `2`. -/
+def storeArgs (st : MSt) (nfp : Cell) (args : List Cell) : Option MSt :=
+  need (args.all st.has) ((List.range args.length).foldl (fun st k => st.addH nfp (2 + k)) st)
+
+/-- The returned words read back through `nfp`, from slot `2 + nargs`. -/
+def readRets (st : MSt) (nfp nargs : Nat) (rets : List Cell) : MSt :=
+  rets.zipIdx.foldl (fun st (r, i) => (st.add r).addH nfp (2 + nargs + i)) st
+
+/-- The value list `vs` held in cells, those cells written. -/
+def cellsIn (cx : MCx) (st : MSt) (vs : List V) : Bool := namesIn cx st vs
+
+/-- Whether a list has fewer than `n` elements. -/
+def shorter {α : Type} : List α → Nat → Bool
+  | _, 0 => false
+  | [], _ + 1 => true
+  | _ :: l, n + 1 => shorter l n
+
+mutual
+/-- **A placed statement**, the core statements from here `cs`; `exit`: an arm's exit
+instruction (no source entry). The state after it and the core statements after it. -/
+def chkS (cx : MCx) : PStmt → Bool → List Stmt → MSt → Option (MSt × List Stmt)
+  | .op hs o, exit, cs, st =>
+      if exit then
+        match drain cx st cs with
+        | some (st, []) => (opIn cx none st o).map (·, [])
+        | _ => none
+      else stepOp cx st hs o cs
+  | .ite hs c bdest sfp zero hasElse edest one nonzero, _, cs, st =>
+      match drain cx st cs with
+      | some (st, .ite cv z n :: rest) =>
+          match fire cx st hs with
+          | some st =>
+              if !(st.has c && st.has sfp && cellsIn cx st [cv]) then none else
+              let st0 := st.add bdest
+              match chkL cx zero 0 z st0.fresh with
+              | some stZ =>
+                  if hasElse then
+                    if !(stZ.has one && stZ.has sfp) then none else
+                    let stZ := stZ.add edest
+                    match chkL cx nonzero 0 n st0.fresh with
+                    | some stN =>
+                        some (joinAll st0 [stZ, stN], rest)
+                    | none => none
+                  else if !n.isEmpty then none
+                  else
+                    some (joinAll st0 [stZ, st0.fresh], rest)
+              | none => none
+          | none => none
+      | _ => none
+  | .chain hs join x entry one sfp _ stages, _, cs, st =>
+      match drain cx st cs with
+      | some (st, cs@(.match_ _ _ :: _)) =>
+          match fire cx st hs with
+          | some st =>
+              if !(st.has x && st.has one && st.has sfp) then none else
+              chkStages cx stages cs ((st.add join).add entry)
+          | none => none
+      | _ => none
+  | .call hs c, _, cs, st =>
+      match drain cx st cs with
+      | some (st, s :: rest) =>
+          let ok := match s with
+            | .call f args rets => f == c.callee && cellsIn cx st args && args.length == c.args.length &&
+                rets.length == c.rets.length
+            | .callIf cv f args => f == c.callee && cellsIn cx st (cv :: args) &&
+                args.length == c.args.length && c.rets.isEmpty
+            | _ => false
+          if !ok then none else
+          match fire cx st hs with
+          | some st =>
+              let st := st.add c.entry
+              let st0 := match c.loop with
+                | some (.bound cell _) => need (st.has cell) (st.add c.nfp)
+                | _ => some (st.add c.nfp)
+              match st0.bind (storeArgs · c.nfp c.args) with
+              | some st =>
+                  let n := c.args.length
+                  let st := if c.loop.isSome then st.addH c.nfp (2 + n) else st
+                  if c.tail && !(st.has 0 && st.has 1) then none else
+                  let st := (st.addH c.nfp 1).addH c.nfp 0
+                  if !st.has c.oc then none else
+                  some (readRets st c.nfp n c.rets, rest)
+              | none => none
+          | none => none
+      | _ => none
+  | .loopNext hs callee nfp entry oc one args consts, _, cs, st =>
+      match drain cx st cs with
+      | some (st, .callIf cv f as :: rest) =>
+          if !(f == callee && cellsIn cx st (cv :: as) && as.length == args.length) then none else
+          match fire cx st hs with
+          | some st =>
+              let st := st.add entry
+              let argsOk := args.zipIdx.all fun (a, k) =>
+                (consts.lookup k).isSome || (st.has a && st.has one)
+              if !(argsOk && st.has nfp && st.has one && st.has 0 && st.has 1 && st.has oc) then none
+              else some (st, rest)
+          | none => none
+      | _ => none
+  | .dispatch hs callees nfp joinCell x entry one _ args rets, _, cs, st =>
+      match drain cx st cs with
+      | some (st, .dispatch _ fs as rs :: rest) =>
+          if !(fs == callees && cellsIn cx st as && as.length == args.length &&
+              rs.length == rets.length) then none else
+          match fire cx st (hs ++ [.allocFrameSel nfp x callees]) with
+          | some st =>
+              match storeArgs st nfp args with
+              | some st =>
+                  let st := ((st.addH nfp 1).add joinCell).addH nfp 0
+                  if !(st.has x && st.has one) then none else
+                  let st := st.add entry
+                  some (readRets st nfp args.length rets, rest)
+              | none => none
+          | none => none
+      | _ => none
+  | .ret hs one, _, cs, st =>
+      match drain cx st cs with
+      | some (st, .ret vs :: rest) =>
+          match fire cx st hs with
+          | some st =>
+              if !(st.has one && st.has 0 && st.has 1 && cellsIn cx st vs) then none
+              else some (st, rest)
+          | none => none
+      | _ => none
+  | .halt hs one dest, _, cs, st =>
+      match drain cx st cs with
+      | some (st, .ret vs :: rest) =>
+          match fire cx st hs with
+          | some st =>
+              if !(st.has one && cellsIn cx st vs) then none
+              else some (st.add dest, rest)
+          | none => none
+      | _ => none
+
+/-- **A placed block**, the core block `cs`, its last `ex` instructions an arm's exit: the state
+after it, every core statement of the block passed, no core hint unfired. -/
+def chkL (cx : MCx) : List PStmt → Nat → List Stmt → MSt → Option MSt
+  | [], _, cs, st =>
+      match drain cx st cs with
+      | some (st, []) => if st.hq.isEmpty then some st else none
+      | _ => none
+  | s :: ps, ex, cs, st =>
+      match chkS cx s (shorter ps ex) cs st with
+      | some (st, cs) => chkL cx ps ex cs st
+      | none => none
+
+/-- The arms of a stage from arm `j` of `n`, each from `base`, the counters threaded through
+`more`: a stage follows (each arm exits through two instructions). The states at the arms'
+ends, in order. -/
+def chkArms (cx : MCx) : List (List PStmt) → List (List Stmt) → Nat → Nat → Bool → MSt →
+    Option (List MSt)
+  | [], [], _, _, _, _ => some []
+  | pa :: pas, a :: as, j, n, more, base =>
+      let ex := if more then 2 else if j + 1 != n then 1 else 0
+      match chkL cx pa ex a base.fresh with
+      | some w =>
+          match chkArms cx pas as (j + 1) n more base with
+          | some ws => some (w :: ws)
+          | none => none
+      | none => none
+  | _, _, _, _, _, _ => none
+
+/-- The stages of a chain, the core statements from its first `match` on `cs`: the state at the
+join and the core statements after the last `match`. -/
+def chkStages (cx : MCx) : List (List (List PStmt)) → List Stmt → MSt → Option (MSt × List Stmt)
+  | [], cs, st => some (st, cs)
+  | pas :: sts, .match_ _ arms :: cs, st =>
+      if pas.length != arms.length then none else
+      match chkArms cx pas arms 0 arms.length (!sts.isEmpty) st with
+      | some ws =>
+          chkStages cx sts cs (joinAll st ws)
+      | none => none
+  | _, _, _ => none
+end
+
+/-! ## The check -/
+
+/-- A registered loop helper: its frames reserved in one run, its own pointer in the cell past
+its arguments. -/
+def registeredFn (tf : TracedFn) : Bool := isLoopName tf.core.name && tf.loop.1
+
+/-- The cells written when a function starts: its header and, but in `main`, its arguments
+(its caller's stores) and a registered loop helper's own pointer. -/
+def entryS (tf : TracedFn) : MSt :=
+  let st : MSt := ({} : MSt).addRun 0 2
+  if tf.core.name == "main" then st
+  else
+    let st := st.addRun 2 tf.core.params.length
+    if registeredFn tf then st.add (2 + tf.core.params.length) else st
+
+/-- **The modedness check** of function `tf` placed as `pf`. -/
+def modedB (tf : TracedFn) (pf : Placed) : Bool :=
+  let cells := blockCells pf.locs ({}, {}) tf.core.body
+  (chkL ⟨pf.locs, cells.1, cells.2⟩ pf.fn.body 0 tf.core.body (entryS tf)).isSome
+
+end
+end LeanVM.Compiler
