@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.Ref
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
 public import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.Memory.HonestX
 

@@ -12,6 +12,7 @@ public import LeanVM.Guest.EndExecAReady
 public import LeanVM.Guest.Memory.Scope
 public import LeanVM.Guest.Checked.PowTree
 public import LeanVM.Guest.B1.Placement.Common
+public import LeanVM.Guest.B1.Whir.Finish
 
 /-!
 # Dynamic sizes are powers of `g`

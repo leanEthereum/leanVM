@@ -11,7 +11,7 @@ module
 public import LeanVM.Guest.Bridge.StepRule
 public import LeanVM.Guest.Bridge.TrackHonest
 public import LeanVM.Prover.ExecuteComplete
-public import LeanVM.Guest.EndExec
+public import LeanVM.Guest.EndExecDefs
 public import LeanVM.Guest.EndExecEntry
 
 /-!

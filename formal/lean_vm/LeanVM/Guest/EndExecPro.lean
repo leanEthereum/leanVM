@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.EndExec
+public import LeanVM.Guest.EndExecDefs
 public import LeanVM.Guest.Mode.JumpTables
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
