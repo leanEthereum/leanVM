@@ -66,7 +66,6 @@ theorem eq_lanes (a : List (BitVec 64)) (h : a.length = 25) :
   match a, h with
   | [_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _], _ => rfl
 
-set_option maxRecDepth 4000 in
 /-- θ over 25 lanes. -/
 theorem thetaR_eq {t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 t24 :
     BitVec 64} {a : List (BitVec 64)}
@@ -78,7 +77,6 @@ theorem thetaR_eq {t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17
     List.foldl_cons, List.foldl_nil, List.getD_cons_succ, List.getD_cons_zero, List.set_cons_succ,
     List.set_cons_zero, Nat.reduceAdd, Nat.reduceMul, Nat.reduceMod, R25]
 
-set_option maxRecDepth 4000 in
 /-- ρ and π over 25 lanes. -/
 theorem piR_eq {t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 t24 :
     BitVec 64} {a : List (BitVec 64)}
@@ -95,7 +93,6 @@ theorem piR_eq {t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t1
     List.getD_cons_succ, List.getD_cons_zero, List.replicate_succ, List.replicate_zero, List.set_cons_succ,
     List.set_cons_zero]
 
-set_option maxRecDepth 4000 in
 /-- χ over 25 lanes, from `b` into any 25 lanes. -/
 theorem chiR_eq (b : List (BitVec 64)) {a : List (BitVec 64)} (ha : a.length = 25) :
     chiR b a =

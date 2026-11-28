@@ -32,7 +32,7 @@ local macro "mem_close " F:term:max hM:term:max : tactic => `(tactic| (
   all_goals (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)))
 
 -- one run through χ's 160 instructions, then fifty lanes matched with the Model's
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 1500000 in
 set_option rv_sym.heap true in
 /-- χ and ι, from `ChiF` to `PostChiF`. -/
 theorem r3_ok (C : CtxF env p i L needC Q ws ret top rest regs m) {k : Nat} (hk24 : k ≤ 24)

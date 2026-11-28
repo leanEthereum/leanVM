@@ -53,7 +53,7 @@ local macro "mem_close " F:term:max hM:term:max : tactic => `(tactic| (
   all_goals (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)))
 
 -- `rv_autoT` to `memcpy`'s return, then one run of 37 instructions to the round loop's head
-set_option maxHeartbeats 600000 in
+set_option maxHeartbeats 800000 in
 set_option rv_sym.heap true in
 /-- **`keccak_f` keeps its functional total contract**, with its `0x290`-byte frame and `memcpy`'s and `memset`'s
     stack. -/

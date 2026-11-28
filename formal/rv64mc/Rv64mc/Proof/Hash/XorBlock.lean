@@ -31,7 +31,8 @@ open Rv64mc.Gen.Verifier.Hash.XorBlock (Link tmpl)
     (r' : Reg → Word) (m' : MachineState) : Prop :=
   XorBlock.Post ws bs regs m r' m'
 
-set_option maxRecDepth 10000 in
+-- the default recursion depth is too small for the block's byte loads
+set_option maxRecDepth 2000 in
 set_option rv_sym.heap true in
 /-- `xor_block` to `SPost`: `rv_auto` to the return, whose frame, static data and lanes are closed here. -/
 theorem ok_sealed (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))

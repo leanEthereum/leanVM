@@ -5,11 +5,12 @@
   contract, whose precondition lets the block overlap the 16 bytes below the stack pointer, is false at the image:
   `xorBlock_spec_false`, a concrete run the kernel evaluates (`Isa.lrunReturns`, `Contract.not_of_lrun`) from
   `stackTop`, with the block at `stackTop - 8` and the state at `stackTop + 0x100`, from `scrambled` memory, which
-  returns with lane `0` other than `Model.xorBlockRust`'s. `XorBlock.specR` (`Spec.Hash.XorBlockR`) asks the block `Owned` too.
+  returns with lane `0` other than `Model.xorBlockRust`'s; `xorBlock_spec_false'` is the literal negation at the
+  image. `XorBlock.specR` (`Spec.Hash.XorBlockR`) asks the block `Owned` too.
 
   ## Main results
 
-  * `xorBlock_spec_false`
+  * `xorBlock_spec_false`, `xorBlock_spec_false'`
 -/
 
 import Rv64mc.Table.CopyScratch
@@ -75,8 +76,18 @@ theorem xorBlock_spec_false {need : Nat} (hn : stackLimit.toNat + need ≤ stack
     (by rw [Proof.Hash.XorBlockLanes.length_xorBlockRust, ws0, List.length_ofFn]; decide), Option.getD_some]
   simpa [entryRegs] using this
 
+/-- `Spec.Hash.XorBlock.spec` is false at the image. -/
+theorem xorBlock_spec_false' :
+    ¬ Spec.Hash.XorBlock.spec Rv64mc.env (liftProg Gen.fns) Gen.Idx.Verifier.Hash.XorBlock
+      Gen.Needs.Verifier.Hash.XorBlock :=
+  fun h => xorBlock_spec_false (by decide) (h _ _)
+
 end Rv64mc.Table.XorBlockScratch
 
 /-- info: 'Rv64mc.Table.XorBlockScratch.xorBlock_spec_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.XorBlockScratch.xorBlock_spec_false
+
+/-- info: 'Rv64mc.Table.XorBlockScratch.xorBlock_spec_false'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.XorBlockScratch.xorBlock_spec_false'
