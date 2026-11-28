@@ -142,28 +142,26 @@ def KnowledgeSoundness (extractor : StraightLineExtractor) : Prop :=
 
 /-! ### Completeness -/
 
-/-- **The completeness experiment in the random-permutation model**: the honest prover's proof
-(`LeanVM.Prover.prove`, `Statement/Prover/Prove.lean`, at the rate exponent `ρ`, trying
-`nonceAttemptsPerProofOfWork` nonces per proof of work), then the verifier's verdict on it, both
-over `π`, run against the lazily sampled permutation; no proof is a failure. -/
+/-- **The completeness experiment in the random-permutation model**: the prover `prover`, then the
+verifier's verdict on its proof of `program` on `input`, both over `π`, run against the lazily
+sampled permutation; no proof is a failure. -/
 noncomputable def completenessExperiment (program : LeanIsaProgram) (input : PublicInput)
-    (execution : Execution program) (ρ nonceAttemptsPerProofOfWork : ℕ) : ProbComp Bool :=
+    (prover : OracleComp RandomPermutationOracles (Option Proof)) : ProbComp Bool :=
   Common.runWithRandomPermutation do
-    match ← Prover.prove queryPermutation program input execution ρ
-        nonceAttemptsPerProofOfWork with
+    match ← prover with
     | none => pure false
     | some proof => leanVmVerifier queryPermutation program input proof
 
 /-- **Completeness in the random-permutation model**: trying `2^35` nonces per proof of work, the
-honest prover's (`LeanVM.Prover.prove`) proof of an execution within the verifier's size cap is
+honest prover's (`LeanVM.Prover.prove`, `Statement/Prover/Prove.lean`) proof of an execution within the verifier's size cap is
 rejected with probability at most `2^-256`. Within that cap the widest grind is the bus's,
 `busGrindingBits` of a push tree of depth at most `30`, `27` bits, and `2^35 = 2^27 · 2^8` nonces
 miss a `27`-bit proof of work with probability at most `2^-320`. -/
 def Completeness : Prop :=
   ∀ (program : LeanIsaProgram) (input : PublicInput) (execution : Execution program) (ρ : ℕ),
     ValidExecution program input execution → execution.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-    Pr{let v ← completenessExperiment program input execution ρ (2 ^ 35)}[
-        v = false] ≤
+    Pr{let v ← completenessExperiment program input
+        (Prover.prove queryPermutation program input execution ρ (2 ^ 35))}[v = false] ≤
       (2 : ℝ≥0∞)⁻¹ ^ 256
 
 end LeanVM

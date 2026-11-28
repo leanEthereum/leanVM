@@ -85,11 +85,8 @@ def GuestProverComplete : Prop :=
     DeployedLimits statement witness →
     (∀ ρ : ℕ, 1 ≤ ρ ∧ ρ ≤ 4 →
       let input := PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) statement)
-      Pr{let accepted ← Common.runWithRandomPermutation (do
-          match ← guestProve Common.queryPermutation guestProgram statement witness ρ
-              (2 ^ 35) with
-          | none => pure false
-          | some proof => leanVmVerifier Common.queryPermutation guestProgram input proof)}[
+      Pr{let accepted ← completenessExperiment guestProgram input
+          (guestProve Common.queryPermutation guestProgram statement witness ρ (2 ^ 35))}[
           accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256) ∨
     ∃ child ∈ witness.children, OpeningsCollide child.proof
 
