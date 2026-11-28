@@ -5,6 +5,9 @@
 
   * `cellLanesW`: `keccak_cell_lanes` (208, no abort already: `LayoutP8P5.keccakCellLanesF`) with its lanes and
     `NEXT` kept, from the returned array `Placed`.
+  * `addScaledB`, `addScaledW`: `Form::add_scaled` (163) with no abort, computing `addScaledRust`, under `Fits` of
+    `asBudget f os`, and its heap use that budget; at every heap end `e₀.lowerHeap h` below an `e₀` whose heap ends
+    at `HEAP_END` (`hend`, which the functional `clone` of track P5 needs), as `BoolB1e2.stackedBlocksBF`.
 
   ## Main results
 
@@ -12,7 +15,12 @@
 -/
 
 import Rv64mc.Table.LayoutP8P5
+import Rv64mc.Table.LayoutP8P5c
+import Rv64mc.Table.BoolB1a2
+import Rv64mc.Table.BoolB1a3
+import Rv64mc.Table.BoolB1c4
 import Rv64mc.Proof.Layout.KeccakCellLanesB
+import Rv64mc.Proof.Layout.AddScaledB
 
 namespace Rv64mc.Table.BoolB1e5
 
@@ -30,8 +38,45 @@ theorem cellLanesW (odd : Bool) :
     (fun hE => KeccakCellLanesB.totalP (LayoutP8P5.keccakCellLanesF (env.lowerHeap hE)) odd)
     fun _ _ _ _ _ h _ => KeccakCellLanesB.preBP_lower h (by omega)
 
+section
+variable (e₀ : Env) (h : Word) (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e₀.nextAddr)
+  (hend : e₀.heapEnd = 0x78000000#64) (hd : FieldT.ClmulTable e₀)
+include hnext hend hd
+
+/-- `Form::add_scaled` with no abort, computing `addScaledRust`, given `clmul_low`'s constant. -/
+theorem addScaledB :
+    AddScaledB.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.AddScaled
+      Needs.Verifier.Layout.Form.AddScaled :=
+  AddScaledB.total (e₀.lowerHeap h) _ _ Verifier.Layout.Form.AddScaled.link Verifier.Layout.Form.AddScaled.tmpl_eq
+    Verifier.Layout.Form.AddScaled.wf (by decide) (by decide) (by decide) (by decide) (by decide)
+    (fun _ => RuntimeT.memcmp _) (fun _ => FieldT.eMul _ hd) (BoolB1c4.eMulW _ hd)
+    (AddScaledInsB.cloneBF_lower (by rw [hend]; decide) (BoolB1a3.cloneUsizeW _ hnext)
+      (LayoutP8P5c.cloneUsizeF e₀ hnext hend))
+    (BoolB1a2.growOneVecUsizeEW _ hnext) (fun _ => MemT6a.memmoveWrapT _)
+
+/-- Its heap use: `NEXT` at most `asBudget f os` higher. -/
+theorem addScaledW (f : LeanVM.Protocol.Verifier.Form) (os : List (List Nat × LeanVM.Parameters.E))
+    (w : LeanVM.Parameters.E) (lo lo2 hi2 : Word) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.AddScaled Needs.Verifier.Layout.Form.AddScaled
+      (AddScaledB.PreB (e₀.lowerHeap h) f os w lo lo2 hi2)
+      (fun regs m r' m' => AddScaledF.PostF (e₀.lowerHeap h) f os w lo regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + AddScaledBudgetB.asBudget f os)
+      AddScaledT.OutT :=
+  AddScaledB.within (addScaledB e₀ h hnext hend hd)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact addScaledB e₀ _ hnext hend hd) f os w lo lo2 hi2
+
+end
+
 end Rv64mc.Table.BoolB1e5
 
 /-- info: 'Rv64mc.Table.BoolB1e5.cellLanesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e5.cellLanesW
+
+/-- info: 'Rv64mc.Table.BoolB1e5.addScaledB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e5.addScaledB
+
+/-- info: 'Rv64mc.Table.BoolB1e5.addScaledW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e5.addScaledW
