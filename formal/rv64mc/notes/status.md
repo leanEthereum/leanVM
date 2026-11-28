@@ -189,7 +189,7 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 46 | `<verifier::hash::Digest>::from_halves` | 61 | A | Table/Hash `digestFromHalves` | none |
 | 56 | `<verifier::hash::Digest>::halves` | 19 | A | Table/Hash `digestHalves`; with memcpy: Table/HashP8P1 `digestHalves` | none |
-| 114 | `verifier::hash::keccak_f` | 391 | A | Table/HashP8P2 `keccakFW` (windowed, `Proof/Bridge/KeccakFW`), from the functional total contract `keccakFT2` (`Proof/Hash/KeccakF/`) | env; keccak tables (`Final/EnvFacts` `hk`); the windows-free `KeccakF.spec`, which `duplex` (113) and `Table/TranscriptP8P1` take as a hypothesis, is not proved |
+| 114 | `verifier::hash::keccak_f` | 391 | A | Table/HashP8P2b `keccakF` (windows-free `KeccakF.spec`, `Proof/Hash/KeccakFP/`); windowed: Table/HashP8P2 `keccakFW`, from the functional total contract `keccakFT2` (`Proof/Hash/KeccakF/`) | keccak tables (`Final/EnvFacts` `hk`) |
 | 122 | `verifier::hash::keccak_hash` | 136 | C | Spec/Hash/Keccak (false: Table/DigestScratch); use KeccakHash.specS (Spec/Hash/DigestStack) | - |
 | 123 | `verifier::hash::xor_block` | 430 | A | Table/HashP8P2 `xorBlock`, under the corrected contract `XorBlock.specR` (`Spec/Hash/XorBlockR`, the block `Owned`; `XorBlock.spec` is false: `Table/XorBlockScratch`) | none |
 | 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/HashP8P1 `digestWords` (windows-free, with memcpy proved); Table/HashP8P2 `digestWordsW` (windowed, `Proof/Bridge/DigestWordsW`); Table/Hash `digestWords` (over memcpy (223)) | none |
@@ -292,22 +292,22 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 43 | `<verifier::transcript::Transcript>::new` | 20 | A | Table/Transcript `new` | Sponge::new (213) |
+| 43 | `<verifier::transcript::Transcript>::new` | 20 | A | Table/Transcript `new`; with Sponge::new proved: Table/TranscriptP8P2b `transcriptNew` | keccak tables (`hk`) (the old theorem: Sponge::new (213)) |
 | 44 | `<verifier::transcript::Transcript>::next_scalars` | 97 | C | Spec/Transcript/NextScalars | - |
 | 50 | `verifier::transcript::grinding_bits` | 88 | A | Table/Transcript `grindingBits` | none |
-| 51 | `<verifier::transcript::Transcript>::grind_check` | 42 | A | Table/Transcript `grindCheck`; over MemsetSpecO: Table/TranscriptP8P1 `grindCheck` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
-| 52 | `<verifier::transcript::Sponge>::sample` | 19 | A | Table/Transcript `sample`; over MemsetSpecO: Table/TranscriptP8P1 `sample` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
+| 51 | `<verifier::transcript::Transcript>::grind_check` | 42 | A | Table/Transcript `grindCheck`; over MemsetSpecO: Table/TranscriptP8P1 `grindCheck`; with keccak_f proved: Table/TranscriptP8P2b `grindCheck` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
+| 52 | `<verifier::transcript::Sponge>::sample` | 19 | A | Table/Transcript `sample`; over MemsetSpecO: Table/TranscriptP8P1 `sample`; with keccak_f proved: Table/TranscriptP8P2b `sample` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 67 | `<verifier::transcript::Transcript>::finish` | 13 | A | Table/Transcript `finish` | none |
 | 78 | `<verifier::transcript::Transcript>::merkle` | 148 | C | Spec/Transcript/Merkle; use Merkle.specR (Spec/Transcript/MerkleR): root apart from the transcript | - |
 | 85 | `verifier::transcript::sumcheck` | 116 | C | Spec/Transcript/Sumcheck (unmeetable at 3 static sites); use Sumcheck.specS (Spec/Transcript/SumcheckS) | - |
 | 107 | `<verifier::transcript::Transcript>::sumcheck_round_poly` | 159 | C | Spec/Transcript/SumcheckRoundPoly (unmeetable from the static sites); use SumcheckRoundPoly.specS (Spec/Transcript/SumcheckS) | - |
-| 109 | `<verifier::transcript::Transcript>::next_scalar` | 34 | A | Table/Transcript `nextScalar`; over MemsetSpecO: Table/TranscriptP8P1 `nextScalar` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
+| 109 | `<verifier::transcript::Transcript>::next_scalar` | 34 | A | Table/Transcript `nextScalar`; over MemsetSpecO: Table/TranscriptP8P1 `nextScalar`; with keccak_f proved: Table/TranscriptP8P2b `nextScalar` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 111 | `<verifier::transcript::Transcript>::next` | 19 | A | Table/Transcript `next` | none |
-| 112 | `<verifier::transcript::Sponge>::absorb` | 43 | A | Table/Transcript `absorb`; over MemsetSpecO: Table/TranscriptP8P1 `absorb` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
-| 113 | `<verifier::transcript::Sponge>::duplex` | 68 | A | Table/Transcript `duplex`; over MemsetSpecO: Table/TranscriptP8P1 `duplex` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
-| 132 | `<verifier::transcript::Transcript>::samples` | 68 | A | Table/Transcript `samples`; over MemsetSpecO, with memcpy and reserve: Table/TranscriptP8P1 `samples` | env; keccak_f |
-| 149 | `<verifier::transcript::Sponge>::absorb_nonce` | 21 | A | Table/Transcript `absorbNonce`; over MemsetSpecO: Table/TranscriptP8P1 `absorbNonce` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
-| 213 | `<verifier::transcript::Sponge>::new` | 37 | C | Spec/Transcript/SpongeNew | - |
+| 112 | `<verifier::transcript::Sponge>::absorb` | 43 | A | Table/Transcript `absorb`; over MemsetSpecO: Table/TranscriptP8P1 `absorb`; with keccak_f proved: Table/TranscriptP8P2b `absorb` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
+| 113 | `<verifier::transcript::Sponge>::duplex` | 68 | A | Table/Transcript `duplex`; over MemsetSpecO: Table/TranscriptP8P1 `duplex`; with keccak_f proved: Table/TranscriptP8P2b `duplex` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
+| 132 | `<verifier::transcript::Transcript>::samples` | 68 | A | Table/Transcript `samples`; over MemsetSpecO, with memcpy and reserve: Table/TranscriptP8P1 `samples`; with keccak_f proved: Table/TranscriptP8P2b `samples` | env; keccak tables (`hk`) (the P8P1 theorem: env; keccak_f) |
+| 149 | `<verifier::transcript::Sponge>::absorb_nonce` | 21 | A | Table/Transcript `absorbNonce`; over MemsetSpecO: Table/TranscriptP8P1 `absorbNonce`; with keccak_f proved: Table/TranscriptP8P2b `absorbNonce` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
+| 213 | `<verifier::transcript::Sponge>::new` | 37 | A | Table/TranscriptP8P2b `spongeNew` (`Proof/Transcript/SpongeNewP`, windows-free `SpongeNew.spec`) | keccak tables (`hk`) |
 
 ### Verifier.Whir (A 2/52, C 11/1977, D 1/79)
 
