@@ -1,5 +1,5 @@
 """Writes the guest's images (`LeanVM/Guest/Image/Gen/`): the core IR's records as a range tree (`Core{k}.lean`, its
-subtrees, and `Core.lean`), the walk tying them to the core IR in slices (`CoreOk{k}.lean`) and its join
+subtrees, and `Core.lean`), its columns (`Pos*.lean`, `Occ*.lean`, by `cols.py`), the walk tying them to the core IR in slices (`CoreOk{k}.lean`) and its join
 (`CoreOk.lean`); the bytecode's records likewise (`Code{k}.lean`, `Code.lean`, `CodeOk{k}.lean`, `CodeOk.lean`).
 
     python3 -I scripts/image/gen.py [--check]
@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..'))
 import bytecode  # noqa: E402
+import cols  # noqa: E402
 import core  # noqa: E402
 import genfiles  # noqa: E402
 
@@ -104,6 +105,7 @@ def slice_thm(k, a, b, pieces, last):
 def core_files():
     recs, pieces, last = core.image()
     files = tree_files('Core', 'the core IR\'s image', recs)
+    files.update(cols.col_files(recs, GEN, head))
     cuts = core.slices(pieces, SLICE)
     bounds = list(zip(cuts, cuts[1:] + [len(pieces)]))
     groups, n = [[]], 0
