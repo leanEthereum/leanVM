@@ -6105,7 +6105,7 @@ noncomputable def certs : List Check.Cert :=
     -- a large function's checks: its code by ranges with its cells, then each body range
     let big := (js.filter (!small ·)).flatMap fun j =>
       match (locals[j - 1]!).2 with
-      | some (nb, codes, parts) =>
+      | some (_, codes, parts) =>
         let codesT := "[" ++ ", ".intercalate (codes.map fun (a, m, r) => s!"({a}, {m}, {r})") ++ "]"
         let partsT := "[" ++ ", ".intercalate (parts.map fun (a, m, p, pN, arms) => s!"({a}, {a + m}, {p}, {pN}, {arms})") ++ "]"
         let codeT := thm j "local_whole_ok" "its whole-vector checks pass"
@@ -6118,7 +6118,7 @@ noncomputable def certs : List Check.Cert :=
               s!"(lcert.codeRange code {a} {m} {r} && lcert.spineRange {a} {m})")
         (j, codeT) :: parts.zipIdx.map fun ((a, m, p, pN, arms), i) =>
           (j, thm j s!"local_body_ok_{i}" s!"its body from position {p} passes"
-            s!"lcert.partOk (cert.withPows Data.powTree).facts ((core.body.drop {a}).take ({a + m} - {a})) {nb} {p} {pN} {arms}")
+            s!"lcert.partOk (cert.withPows Data.powTree).facts ((core.body.drop {a}).take ({a + m} - {a})) {p} {pN} {arms}")
       | none => []
     some <| [(packPath dir "Local", packHeader dir "Local" s!"The local soundness certificates of compiled functions {lnames js} (`Local.LCert`)." ++
         s!"public import {packMod dir "Layout"}\npublic import LeanVM.Guest.Local.Check\nmeta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.Guest.DataLit\n\n" ++
@@ -6131,7 +6131,42 @@ noncomputable def certs : List Check.Cert :=
           (thm j "local_ok" "its local soundness check passes" "Local.LocalOk lcert code core (cert.withPows Data.powTree)")))] ++
       (big.zipIdx.map fun ((j, t), i) =>
         (packPath dir s!"LocalOk{i + 1}", okHeader s!"LocalOk{i + 1}" s!"A range of the kernel's local soundness check of `{fns[j]!.name}`." [j] ++
-          okNs j t))).flatten
+          okNs j t)) ++
+      -- what each function's passing checks give its soundness proof (`Local.LocalPass`)
+      [(packPath dir "LocalPass", packHeader dir "LocalPass" s!"What the local soundness checks of compiled functions {lnames js} give." ++
+        s!"public import {packMod dir "LayoutOk"}\npublic import {packMod dir "LocalOk"}\n" ++
+        String.join ((List.range big.length).map fun i => s!"public import {packMod dir s!"LocalOk{i + 1}"}\n") ++
+        "public import LeanVM.Guest.Local.Pass\n\n" ++
+        String.join (js.map fun j => okNs j (s!"/-- `{fns[j]!.name}`: what its local soundness checks give. -/\n" ++
+          "theorem local_pass : Local.LocalPass lcert code core (cert.withPows Data.powTree) :=\n  " ++
+          match (locals[j - 1]!).2 with
+          | some (_, codes, parts) =>
+            let names (pre : String) (k : ℕ) : String :=
+              (List.range k).foldr (fun i t => s!"(And.intro {pre}{i} {t})") "trivial"
+            s!"Local.LocalPass.of_ranges layout_ok local_whole_ok local_cover_ok\n    " ++
+              s!"{names "local_code_ok_" codes.length}\n    {names "local_body_ok_" parts.length}\n\n"
+          | none => "Local.LocalPass.of_ok layout_ok local_ok\n\n")))]).flatten
+  -- each function's `LocalPass`, its code, core IR and certificate the program's (`Checked/Link*`), in modules of
+  -- `fnBlock` functions, and every function's (`Checked/LocalPass`)
+  let lpBlocks := (List.range ((n + fnBlock - 1) / fnBlock)).map fun b =>
+    ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (· ≤ n)
+  let lpFiles := if kOnly then [] else lpBlocks.zipIdx.map fun (js, b) =>
+    (checkedDir / s!"LocalPass{b}.lean", checkedHeader s!"LocalPass{b}" "Each compiled function's local soundness checks, for the program's code, core IR and certificate." ++
+      "public import LeanVM.Guest.Local.Pass\npublic import LeanVM.Guest.Glob\n" ++
+      String.join ((js.map fun j => s!"import LeanVM.Guest.Checked.Link{(j - 1) / linkBlock}").eraseDups.map (· ++ "\n")) ++
+      String.join ((js.map fun j => packMod (hashDir (keys.getD j "")) "LocalPass").eraseDups.map fun m => s!"import {m}\n") ++
+      "\nnamespace LeanVM.Guest.Checked\n\n@[expose] public section\n\n" ++
+      String.join (js.map fun j =>
+        s!"theorem localPass{j} : ∃ D, Local.LocalPass D (fnOf {j}) (coreOf {j}) (certOf {j}) := by\n" ++
+          s!"  rw [code{j}, core{j}, cert{j}]\n  exact ⟨_, Fn.«{keys.getD j ""}».local_pass⟩\n\n") ++
+      "end\nend LeanVM.Guest.Checked\n")
+  let lpIndex := if kOnly then [] else [(checkedDir / "LocalPass.lean", checkedHeader "LocalPass" "Every compiled function's local soundness checks." ++
+    String.join ((List.range lpBlocks.length).map fun b => s!"public import LeanVM.Guest.Checked.LocalPass{b}\n") ++
+    "\nnamespace LeanVM.Guest.Checked\n\n@[expose] public section\n\n" ++
+    "/-- What function `j`'s local soundness checks give, for some local certificate. -/\n" ++
+    "def LocalPassAt (j : ℕ) : Prop := ∃ D, Local.LocalPass D (fnOf j) (coreOf j) (certOf j)\n\n" ++
+    okSplit "Every function but `__jump_tables` passes its local soundness checks." "localOk_of" "" "LocalPassAt" "" ""
+      (fun k => s!"localPass{k}") n ++ "\n\nend\nend LeanVM.Guest.Checked\n")]
   let nPow := (powTop (T.pows.toArray.qsort (·.1 < ·.1)) powCut 0).2.length
   let checked := checkedFiles infos packs (oblFnsOf semMap P) wins (T.pows.toArray.qsort (·.1 < ·.1)) nPow splits
     (fun j => !kOnly && !special j)
@@ -6150,7 +6185,7 @@ noncomputable def certs : List Check.Cert :=
       (fun j => infos[j]!.key) ++
     CplK.cplFiles (cplFns.toList.filter (special ·.j)) cplSplits P.length cplGlue (fun j => infos[j]!.key) ++
     [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key) ++ packed ++ layFiles ++
-    cplcFiles ++ localFiles
+    cplcFiles ++ localFiles ++ lpFiles ++ lpIndex
 
 /-- `text` with the linters off after its imports, unless it turns them off itself: they find nothing
 in a generated module, and each runs in the interpreter on every declaration. -/
