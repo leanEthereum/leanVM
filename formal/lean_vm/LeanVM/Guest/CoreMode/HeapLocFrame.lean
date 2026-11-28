@@ -398,6 +398,267 @@ theorem stk_push {q : ℕ} {s : Stmt} {c : Ctx} (hq : AtB ss q s c) {fs : List F
     · obtain ⟨rfl, -⟩ := atL_unique hq (show AtB ss q br ct by rw [show q = t by omega]; exact ht)
       exact absurd hb hs
 
+/-! ## The step -/
+
+theorem mem_tw {α : Type} {p : α → Bool} : ∀ {l : List α} {x : α}, x ∈ l.takeWhile p → p x = true
+  | [], _, h => by cases h
+  | y :: l, x, h => by
+      cases hy : p y
+      · simp [List.takeWhile, hy] at h
+      · simp only [List.takeWhile, hy, List.mem_cons] at h
+        rcases h with rfl | h
+        · exact hy
+        · exact mem_tw h
+
+theorem dw_nil {α : Type} {p : α → Bool} : ∀ {l : List α}, (∀ x ∈ l, p x = true) → l.dropWhile p = []
+  | [], _ => rfl
+  | y :: l, h => by
+      simp only [List.dropWhile, h y List.mem_cons_self]
+      exact dw_nil fun x hx ↦ h x (List.mem_cons_of_mem _ hx)
+
+theorem dw_head {α : Type} {p : α → Bool} : ∀ {l : List α} {a : α} {r : List α}, l.dropWhile p = a :: r →
+    p a = false
+  | [], _, _, h => by cases h
+  | y :: l, a, r, h => by
+      cases hy : p y
+      · simp only [List.dropWhile, hy, List.cons.injEq] at h
+        rw [← h.1]; exact hy
+      · simp only [List.dropWhile, hy] at h
+        exact dw_head h
+
+theorem notAt_true {t : ℕ} {f : Fr} (h : (!Nat.beq f.t t) = true) : f.t ≠ t := fun e ↦ by
+  rw [e, Nat.beq_refl] at h; cases h
+
+theorem notAt_false {t : ℕ} {f : Fr} (h : (!Nat.beq f.t t) = false) : f.t = t := by
+  cases e : Nat.beq f.t t
+  · rw [e] at h; cases h
+  · exact Nat.eq_of_beq_eq_true e
+
+theorem notAt_of_ne {t : ℕ} {f : Fr} (h : f.t ≠ t) : (!Nat.beq f.t t) = true := by
+  cases e : Nat.beq f.t t
+  · rfl
+  · exact absurd (Nat.eq_of_beq_eq_true e) h
+
+theorem isEmpty_of_pos {b : List Stmt} (h : 0 < sizeL b) : b.isEmpty = false ∧ b ≠ [] := by
+  cases b with
+  | nil => simp [sizeL] at h
+  | cons _ _ => exact ⟨rfl, List.cons_ne_nil _ _⟩
+
+/-- **A step's parts**: the frames popped and advanced, the items of `q`, the obligations, the frame pushed. -/
+theorem step_some {g : G} {st : WS} {q : ℕ} {s : Stmt} {c : Ctx} {st' : WS} (h : step g st q s c = some st') :
+    ∃ fs1 I cn cu, advance c (popF c.t st.fr).2 = some fs1 ∧
+      run g q (some s) c (popF c.t st.fr).1 fs1 st.I ⟨st.nW, st.nR, st.nF, st.nE, st.nA, 0, 0⟩ (curOf g s) =
+        some (I, cn, cu) ∧ fin g s cn.k cu = true ∧
+      st' = ⟨I, push q s c fs1, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA⟩ := by
+  unfold step at h
+  split at h
+  · cases h
+  · rcases hp : popF c.t st.fr with ⟨pp, fs0⟩
+    rw [hp] at h
+    dsimp only at h
+    cases ha : advance c fs0 with
+    | none => rw [ha] at h; cases h
+    | some fs1 =>
+      rw [ha] at h
+      dsimp only at h
+      cases hr : run g q (some s) c pp fs1 st.I ⟨st.nW, st.nR, st.nF, st.nE, st.nA, 0, 0⟩
+          (curOf g s) with
+      | none => rw [hr] at h; cases h
+      | some r =>
+        obtain ⟨I, cn, cu⟩ := r
+        rw [hr] at h
+        dsimp only at h
+        cases hf : fin g s cn.k cu
+        · rw [hf] at h; cases h
+        · rw [hf, Bool.cond_true] at h
+          cases h
+          exact ⟨fs1, I, cn, cu, rfl, hr, hf, rfl⟩
+
+/-- **The frames at a position**: those popped end there (`PopOk`), the rest advanced are around it (`InOk`), and
+the stack after it (`StkAt`). -/
+theorem stk_step (hn : sizeL ss < 1048575) {q : ℕ} {s : Stmt} {c : Ctx} (hq : AtB ss q s c) {fs : List Fr}
+    (hs : Stk ss q fs) : PopOk ss q (popF c.t fs).1 ∧ ∃ fs1, advance c (popF c.t fs).2 = some fs1 ∧
+      InOk ss q fs1 ∧ StkAt ss q (push q s c fs1) := by
+  have hqn := hq.range
+  have hsp := size_pos s
+  cases q with
+  | zero =>
+    have : fs = [] := hs
+    subst this
+    refine ⟨fun f hf ↦ ?_, [], rfl, fun f hf ↦ ?_,
+      stk_push hq (fun f hf ↦ ?_) List.Pairwise.nil fun _ _ _ _ _ h _ ↦ absurd h (Nat.not_lt_zero _)⟩
+    · simp [popF] at hf
+    · cases hf
+    · cases hf
+  | succ p =>
+    have hs : StkAt ss p fs := hs
+    obtain ⟨hall, hpw, hcomp⟩ := hs
+    rw [popF_eq]
+    have hsplit : fs.takeWhile (fun f ↦ !Nat.beq f.t c.t) ++ fs.dropWhile (fun f ↦ !Nat.beq f.t c.t) = fs :=
+      List.takeWhile_append_dropWhile
+    have hmt : ∀ f ∈ fs.takeWhile (fun f ↦ !Nat.beq f.t c.t), f ∈ fs := fun f hf ↦ by
+      rw [← hsplit]; exact List.mem_append_left _ hf
+    have hmd : ∀ f ∈ fs.dropWhile (fun f ↦ !Nat.beq f.t c.t), f ∈ fs := fun f hf ↦ by
+      rw [← hsplit]; exact List.mem_append_right _ hf
+    have hpw' := hpw
+    rw [← hsplit] at hpw'
+    obtain ⟨-, hpw2, hpw12⟩ := List.pairwise_append.mp hpw'
+    -- a branch around `q` is at `c.t` or around it
+    have hct : ∀ t br ct, AtB ss t br ct → t < p + 1 → p + 1 < t + size br → t ≤ c.t ∧ c.t < p + 1 := by
+      intro t br ct ht h1 h2
+      obtain ⟨-, i, b, -, -, -, ⟨he, -⟩ | ⟨he, hl⟩⟩ := AtB.around ht hq h1 h2
+      · omega
+      · unfold armSt at he; omega
+    -- the frame of a dropped branch is not taken
+    have hdrop : ∀ f ∈ fs, f.t = c.t → f ∈ fs.dropWhile (fun f ↦ !Nat.beq f.t c.t) := by
+      intro f hf he
+      rw [← hsplit] at hf
+      rcases List.mem_append.mp hf with hf | hf
+      · have hm := mem_tw hf
+        exact absurd he (notAt_true hm)
+      · exact hf
+    have hpop : PopOk ss (p + 1) (fs.takeWhile fun f ↦ !Nat.beq f.t c.t) := by
+      intro f hf
+      have hm := mem_tw hf
+      have hne := notAt_true hm
+      obtain ⟨br, ct, h1, h2, h3, h4, h5⟩ := hall f (hmt f hf)
+      refine ⟨br, ct, h1, h2, ?_, by simpa using h5⟩
+      by_contra hne'
+      obtain ⟨hle, hcq⟩ := hct _ _ _ h1 (by omega) (by omega)
+      obtain ⟨br0, ct0, h0, h01, h02⟩ := hq.parent (by omega)
+      obtain ⟨g, hg, hgt⟩ := hcomp _ _ _ h0 (AtB.around h0 hq h01 h02).1 (by omega) (by omega)
+      have := hpw12 f hf g (hdrop g hg hgt)
+      omega
+    refine ⟨hpop, ?_⟩
+    -- the frames of the rest around `q`, and the completeness of what is advanced
+    have hfin : ∀ g'' g' rest, fs.dropWhile (fun f ↦ !Nat.beq f.t c.t) = g' :: rest → g''.t = c.t →
+        (∃ br ct, AtB ss c.t br ct ∧ IsBr br ∧ c.t < p + 1 ∧ p + 1 < c.t + size br ∧ FrAt c.t br ct (p + 1) g'') →
+        InOk ss (p + 1) (g'' :: rest) ∧ (g'' :: rest).Pairwise (fun a b ↦ b.t < a.t) ∧
+          ∀ t br ct, AtB ss t br ct → IsBr br → t < p + 1 → p + 1 < t + size br → ∃ f ∈ g'' :: rest, f.t = t := by
+      intro g'' g' rest hd hgt hg''
+      rw [hd] at hpw2 hmd
+      obtain ⟨hlt, hpwr⟩ := List.pairwise_cons.mp hpw2
+      have hdh := dw_head hd
+      have hg'c : g'.t = c.t := notAt_false hdh
+      refine ⟨fun f hf ↦ ?_, List.pairwise_cons.mpr ⟨fun f hf ↦ by rw [hgt, ← hg'c]; exact hlt f hf, hpwr⟩,
+        fun t br ct ht hb h1 h2 ↦ ?_⟩
+      · rcases List.mem_cons.mp hf with rfl | hf
+        · rw [hgt]; exact hg''
+        · have hft := hlt f hf
+          obtain ⟨br, ct, h1, h2, h3, h4, h5⟩ := hall f (hmd f (List.mem_cons_of_mem _ hf))
+          obtain ⟨br0, ct0, h0, h01, h02⟩ := hq.parent (show c.t ≠ 1048575 by omega)
+          have hnest := AtB.nest h1 h0 (by omega) (by omega)
+          refine ⟨br, ct, h1, h2, by omega, by omega, frAt_move h5 (by omega) fun i b hb hl hh ↦ ?_⟩
+          obtain ⟨-, i', b', hb', hl', hh', ⟨he, -⟩ | ⟨he, -⟩⟩ := AtB.around h1 hq (by omega) (by omega)
+          · omega
+          · have := arm_unique hb hb' hl hh (by omega) (by omega)
+            subst this
+            rw [hb] at hb'; cases hb'
+            exact ⟨by omega, hh'⟩
+      · obtain ⟨f, hf, rfl⟩ := hcomp t br ct ht hb (by omega) (by omega)
+        rw [← hsplit] at hf
+        rcases List.mem_append.mp hf with hf | hf
+        · obtain ⟨br', ct', h1', -, h3', -⟩ := hpop f hf
+          obtain ⟨rfl, rfl⟩ := atL_unique ht h1'
+          omega
+        · rw [hd] at hf
+          rcases List.mem_cons.mp hf with rfl | hf
+          · exact ⟨g'', List.mem_cons_self .., by rw [hgt, hg'c]⟩
+          · exact ⟨f, List.mem_cons_of_mem _ hf, rfl⟩
+    by_cases hc : c.t = 1048575
+    · have hd : fs.dropWhile (fun f ↦ !Nat.beq f.t c.t) = [] := dw_nil fun f hf ↦ by
+        obtain ⟨br, ct, h1, -, h3, -⟩ := hall f hf
+        exact notAt_of_ne (by omega)
+      rw [hd]
+      refine ⟨[], rfl, fun f hf ↦ (by cases hf), stk_push hq (fun f hf ↦ (by cases hf)) List.Pairwise.nil ?_⟩
+      intro t br ct ht _ h1 h2
+      have := hct t br ct ht h1 h2
+      omega
+    · obtain ⟨br0, ct0, h0, h01, h02⟩ := hq.parent hc
+      obtain ⟨hbr0, k, bk, hbk, hk1, hk2, hcc⟩ := AtB.around h0 hq h01 h02
+      have hcak : c.a = armSt c.t (armsOf br0) k ∧ c.e = armSt c.t (armsOf br0) k + sizeL bk := by
+        rcases hcc with ⟨-, he⟩ | ⟨he, -⟩
+        · rw [he]; exact ⟨rfl, rfl⟩
+        · unfold armSt at he; omega
+      obtain ⟨hca, hce⟩ := hcak
+      obtain ⟨hbke, hbkn⟩ := isEmpty_of_pos (show 0 < sizeL bk by omega)
+      obtain ⟨g, hg, hgt⟩ := hcomp _ _ _ h0 hbr0 (by omega) (by omega)
+      cases hd : fs.dropWhile (fun f ↦ !Nat.beq f.t c.t) with
+      | nil => have := hdrop g hg hgt; rw [hd] at this; cases this
+      | cons g' rest =>
+        have hdh := dw_head hd
+        have hg'c : g'.t = c.t := notAt_false hdh
+        have hg'm : g' ∈ fs := hmd g' (by rw [hd]; exact List.mem_cons_self ..)
+        obtain ⟨br', ct', h0', -, -, -, hfr⟩ := hall g' hg'm
+        rw [hg'c] at h0' hfr
+        obtain ⟨rfl, rfl⟩ := atL_unique h0' h0
+        have hA0 : armSt c.t (armsOf br') 0 = c.t + 1 := by simp [armSt, sizeA]
+        have hlen : k < (armsOf br').length := by
+          by_contra hh; rw [List.getElem?_eq_none (by omega)] at hbk; cases hbk
+        have hent : ∀ (m d : ℕ), m + d = k → g'.rest = (armsOf br').drop m → g'.nx = m → g'.a ≠ c.a →
+            armSt c.t (armsOf br') m = armSt c.t (armsOf br') k →
+            advance c (g' :: rest) = some (⟨g'.t, g'.x, g'.ite, (armsOf br').drop (k + 1), k + 1, k, c.a, g'.pa,
+              g'.pe, (c.a, c.e, !endsRetR bk) :: g'.arms, g'.emp || decide (0 < d)⟩ :: rest) ∧
+            entd (c.t + 1) ((armsOf br').take (k + 1)) =
+              (c.a, c.e, !endsRetR bk) :: entd (c.t + 1) ((armsOf br').take m) ∧
+            ((armsOf br').take k).any List.isEmpty =
+              (((armsOf br').take m).any List.isEmpty || decide (0 < d)) := by
+          intro m d hmd hr hnx hga hA
+          have hz : ∀ j b', m ≤ j → j < m + d → (armsOf br')[j]? = some b' → b' = [] :=
+            fun j b' h1 h2 hb ↦ arm_empty hA h1 (by omega) hb
+          obtain ⟨hg1, hg2⟩ := take_gap (a := c.t + 1) d (by omega) hz
+          rw [hmd] at hg1 hg2
+          refine ⟨?_, ?_, hg2⟩
+          · have := enter_spec c.a c.e (armsOf br') d g' m hr hnx (b := bk) (by rw [hmd]; exact hbk) hbkn hz
+            rw [hmd] at this
+            rw [advance_enter hg'c hga, this]
+            rfl
+          · rw [entd_take_succ hbk hbkn, hg1, hca, hce]; rfl
+        have hfr' := hfr
+        obtain ⟨g1, g2, g3, g4, g5, ⟨hpt, gr, gnx, ga, garms, gemp⟩ |
+          ⟨i, bi, hbi, hi1, hi2, gr, gnx, gj, ga, garms, gemp⟩⟩ := hfr
+        · -- no arm entered: `q` opens arm `k`, the arms before it empty
+          have hAk : armSt c.t (armsOf br') k = p + 1 := by unfold armSt at hk1 ⊢; omega
+          obtain ⟨hadv, harms, hany⟩ := hent 0 k (by omega) (by simpa using gr) gnx (by rw [ga, hca]; omega)
+            (by rw [hA0, hAk]; omega)
+          obtain ⟨hin, hpwn, hcn⟩ := hfin
+            ⟨g'.t, g'.x, g'.ite, (armsOf br').drop (k + 1), k + 1, k, c.a, g'.pa, g'.pe, (c.a, c.e, !endsRetR bk) :: g'.arms, g'.emp || decide (0 < k)⟩
+            g' rest hd hg'c ⟨br', ct', h0, hbr0, h01, h02, hg'c, g2, g3, g4, g5,
+            .inr ⟨k, bk, hbk, hk1, hk2, rfl, rfl, rfl, hca, by rw [harms, garms]; simp [entd],
+              by rw [hany, gemp]; simp⟩⟩
+          exact ⟨_, hadv, hin, stk_push hq hin hpwn hcn⟩
+        · obtain ⟨hbie, -⟩ := isEmpty_of_pos (show 0 < sizeL bi by omega)
+          by_cases hga : g'.a = c.a
+          · -- `q` in the arm the frame is in
+            have hik : i = k := arm_unique hbi hbk hi1 hi2 (by rw [← hca, ← hga, ga]; exact hi1) (by omega)
+            subst hik
+            obtain rfl : bi = bk := Option.some.inj (hbi.symm.trans hbk)
+            obtain ⟨hin, hpwn, hcn⟩ := hfin g' g' rest hd hg'c ⟨br', ct', h0, hbr0, h01, h02, hg'c, g2, g3, g4, g5,
+              .inr ⟨i, bi, hbi, by omega, hk2, gr, gnx, gj, ga, garms, gemp⟩⟩
+            exact ⟨_, advance_same hg'c hga, hin, stk_push hq hin hpwn hcn⟩
+          · -- `q` opens a later arm `k`, the arms between empty
+            have hAk : armSt c.t (armsOf br') k = p + 1 := by
+              by_contra hne
+              have := arm_unique hbi hbk hi1 hi2 (by omega) (by omega)
+              subst this
+              exact hga (by rw [ga, hca])
+            have hik : i < k := by
+              rcases Nat.lt_trichotomy i k with h | rfl | h
+              · exact h
+              · exact absurd (by rw [ga, hca]) hga
+              · have := armSt_lt (t := c.t) hbk h; omega
+            have hA : armSt c.t (armsOf br') (i + 1) = armSt c.t (armsOf br') k := by
+              have a1 := sizeA_take_succ hbi
+              have a2 := sizeA_take_mono (armsOf br') (show i + 1 ≤ k by omega)
+              unfold armSt at hi2 hAk ⊢; omega
+            obtain ⟨hadv, harms, hany⟩ := hent (i + 1) (k - (i + 1)) (by omega) gr gnx hga hA
+            obtain ⟨hin, hpwn, hcn⟩ := hfin
+              ⟨g'.t, g'.x, g'.ite, (armsOf br').drop (k + 1), k + 1, k, c.a, g'.pa, g'.pe, (c.a, c.e, !endsRetR bk) :: g'.arms, g'.emp || decide (0 < k - (i + 1))⟩
+              g' rest hd hg'c ⟨br', ct', h0, hbr0, h01, h02, hg'c, g2, g3, g4, g5,
+              .inr ⟨k, bk, hbk, hk1, hk2, rfl, rfl, rfl, hca, by rw [harms, garms],
+                by rw [hany, any_take_succ hbi, hbie, Bool.or_false, gemp]⟩⟩
+            exact ⟨_, hadv, hin, stk_push hq hin hpwn hcn⟩
+
 end
 
 end LeanVM.Guest.CoreMode.HLoc
