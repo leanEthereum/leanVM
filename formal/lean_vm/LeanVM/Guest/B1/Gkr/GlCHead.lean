@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCRound
-public import LeanVM.Guest.B1.Gkr.Layer
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
+public import LeanVM.Guest.B1.Gkr.GlT
+public import LeanVM.Guest.B1.Gkr.EvalC
 
 /-!
 # A radix-four layer's prefix, completely

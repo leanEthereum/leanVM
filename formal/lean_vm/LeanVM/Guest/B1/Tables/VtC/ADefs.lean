@@ -9,11 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtC.AHon
 public import LeanVM.Guest.B1.Tables.VtC.ABuf
-public import LeanVM.Guest.B1.Tables.VtC.BMain
-public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.Memory.Straight
-public import LeanVM.Guest.B1.Tables.VtC.FData
 public import LeanVM.Guest.B1.Bits.Tables
+public import LeanVM.Guest.B1.Tables.VtC.BAll
 
 /-!
 # The honest memory

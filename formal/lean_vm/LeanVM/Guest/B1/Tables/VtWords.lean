@@ -14,6 +14,8 @@ public import LeanVM.Guest.B1.Tables.FlatLiftT
 public import LeanVM.Guest.Budget.Static
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.SizeTotal
+public import Statement.LeanVmGuest
 
 /-!
 # `verify_tables`' words

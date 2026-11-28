@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Budget.FinalP
 public import LeanVM.Guest.B1.Main.MainHonestE
+public import LeanVM.Guest.Budget.Final
 
 /-!
 # `main` within the budget, with its pops, every node exact

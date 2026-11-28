@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.VerifySub.ChildPopsHon
 public import LeanVM.Guest.B1.VerifySub.GroupOrderBlock
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
+public import LeanVM.Guest.B1.Tables.VtC.AWeight
 
 /-!
 # `verify_sub`'s pops

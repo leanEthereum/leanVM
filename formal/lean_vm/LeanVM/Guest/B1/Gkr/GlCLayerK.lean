@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Gkr.GlCMid
 public import LeanVM.Guest.B1.Gkr.GlCTail
+public import LeanVM.Guest.B1.Gkr.GlCHead
 
 /-!
 # The layer bodies' kernel facts

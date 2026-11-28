@@ -7,11 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.CMatch
-public import LeanVM.Guest.B1.VerifySub.CompleteB
-public import LeanVM.Guest.B1.Place.OsFinal
-public import LeanVM.Guest.ChildShape
-public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.B1.VerifySub.CSig
 
 /-!
 # `verify_sub` by its callees' trees

@@ -14,6 +14,8 @@ public import LeanVM.Guest.B1.Gkr.SpecInv
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+public import LeanVM.Guest.B1.Gkr.GlCLoop
+public import LeanVM.Guest.B1.Gkr.GlCHead
 
 /-!
 # A radix-four layer, completely

@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Main.MainGoalsDvT
 public import LeanVM.Guest.B1.Main.MainCoverLemmas
 public import LeanVM.Guest.B1.Main.MainGoalsHAgTB
 public import LeanVM.Guest.B1.Da.DvAtP
+public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 
 /-!
 # `da_verify` and `aggregate_claims`, route R

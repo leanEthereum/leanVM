@@ -10,6 +10,7 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.Tables.Vt.SpecTotals
 public import LeanVM.Guest.B1.Sumcheck.Run
+public import LeanVM.Guest.B1.Gkr.Spec
 
 /-!
 # The table phase and the public input phase

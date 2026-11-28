@@ -7,10 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.B1.Tables.Vt.SpecWeights
-public import LeanVM.Guest.B1.Gkr.Spec
 public import LeanVM.Protocol.EndToEnd.Complete.Table
+public import LeanVM.Guest.B1.Common.Run
 
 /-!
 # Runs of the table loop

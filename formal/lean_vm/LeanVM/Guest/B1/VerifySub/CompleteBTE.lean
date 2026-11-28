@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Bits.BusGrindPlacedE
 public import LeanVM.Guest.B1.Bits.Log2PlacedAll
 public import LeanVM.Guest.Budget.BoundedE
 public import LeanVM.Guest.Exact.Kids
+public import LeanVM.Guest.B1.VerifySub.CompleteB
+public import LeanVM.Guest.B1.VerifySub.CMatch
 
 /-!
 # `verify_sub`, every node exact

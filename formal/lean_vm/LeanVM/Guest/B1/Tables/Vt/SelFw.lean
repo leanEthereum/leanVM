@@ -6,11 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.SelBlock
-public import LeanVM.Guest.B1.Selectors.BlockSelector
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Tables.Vt.SelMath
 
 /-!
 # The framework blocks' selectors

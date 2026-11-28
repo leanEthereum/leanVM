@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Tables.FlatLiftT
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+public import LeanVM.Guest.B1.Gkr.VbgMem
+public import LeanVM.Guest.B1.Gkr.VbgBound
 
 /-!
 # `verify_bus_gkr`, placed

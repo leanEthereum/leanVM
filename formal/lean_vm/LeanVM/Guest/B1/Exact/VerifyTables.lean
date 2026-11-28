@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Exact.Padding
 public import LeanVM.Guest.B1.Exact.SharedTables
 public import LeanVM.Guest.B1.Exact.GPower
 public import LeanVM.Guest.B1.Exact.VtOwn
+public import LeanVM.Guest.B1.VerifySub.CompleteB
 
 /-!
 # `verify_tables`, every node exact

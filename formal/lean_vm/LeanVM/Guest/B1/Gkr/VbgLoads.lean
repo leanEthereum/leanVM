@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.VbgMem
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+public import LeanVM.Guest.B1.Gkr.VbgC
 
 /-!
 # Pointers and loads
