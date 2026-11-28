@@ -110,6 +110,26 @@ def insOf (x : ℕ) : OffsetInstruction :=
   else .keccak (fld x 3 20) (fld x 23 20) (fld x 43 20) (fld x 63 20) (fld x 83 20) (fld x 103 20)
     (fld x 123 20) (fld x 143 20) (Nat.beq (fld x 163 1) 1) (Nat.beq (fld x 164 1) 1) (outOf (fld x 165 2))
 
+/-- `insOf` with its operands evaluated first, for an instruction that enters a book. A lane's
+numeral is hashed by its low limb, which lanes of one instruction share, so an operand left as a
+field of the lane would make each of the kernel's cache lookups on it compare it with every such
+lane's. -/
+def insOfS (x : ℕ) : OffsetInstruction :=
+  seqN (fld x 0 3) fun t ↦ seqN (fld x 3 20) fun a ↦ seqN (fld x 23 20) fun b ↦ seqN (fld x 43 20) fun c ↦
+  bif Nat.beq t 0 then .xor a b c
+  else bif Nat.beq t 1 then .mul a b c
+  else bif Nat.beq t 2 then seqN (fld x 23 64) fun k0 ↦ seqN (fld x 87 64) fun k1 ↦ .set a k0 k1
+  else bif Nat.beq t 3 then seqN (fld x 23 40) fun b ↦ seqN (fld x 63 20) fun c ↦ seqN (fld x 83 2) fun m ↦
+    .deref a b c (modeOf m)
+  else bif Nat.beq t 4 then .jump a b c
+  else seqN (fld x 63 20) fun m3 ↦ seqN (fld x 83 20) fun tl ↦ seqN (fld x 103 20) fun b8 ↦
+    seqN (fld x 123 20) fun cap ↦ seqN (fld x 143 20) fun out ↦ seqN (fld x 163 1) fun iO ↦
+    seqN (fld x 164 1) fun oO ↦ seqN (fld x 165 2) fun oC ↦
+    .keccak a b c m3 tl b8 cap out (Nat.beq iO 1) (Nat.beq oO 1) (outOf oC)
+
+theorem insOfS_eq (x : ℕ) : insOfS x = insOf x := by
+  simp only [insOfS, insOf, seqN_eq]
+
 def modeNat : DerefMode → ℕ
   | .cell => 0
   | .pc => 1
@@ -463,14 +483,16 @@ noncomputable def nodeBy (k x : ℕ) : Option NodeRec :=
   let r := NodeRec.ofNat y
   bif Nat.blt k D.nn && (Nat.beq r.tag tagEntry || D.ranBy r.pt x) then some r else none
 
-/-- The atom of an atom node (`tagIns` and after); a known cell's node is none. -/
+/-- The atom of an atom node (`tagIns` and after), its numbers evaluated first (`insOfS`); a known
+cell's node is none. -/
 noncomputable def atomOf (r : NodeRec) : Option Exec.Atom :=
-  bif Nat.beq r.tag tagIns then some (witAtom (D.entry + r.w1) (insOf (D.lane r.w1)))
-  else bif Nat.beq r.tag tagCopy then some (.copy r.o r.e)
-  else bif Nat.beq r.tag tagEq then some (.eq r.o r.e)
+  seqN r.o fun o ↦ seqN r.e fun e ↦
+  bif Nat.beq r.tag tagIns then seqN r.w1 fun w ↦ seqN (D.entry + w) fun pc ↦ some (witAtom pc (insOfS (D.lane w)))
+  else bif Nat.beq r.tag tagCopy then some (.copy o e)
+  else bif Nat.beq r.tag tagEq then some (.eq o e)
   else bif Nat.beq r.tag tagRange then
-    (match insOf (D.lane r.w2) with
-      | .mul _ y _ => some (.range r.o y r.e)
+    (match insOfS (D.lane r.w2) with
+      | .mul _ y _ => some (.range o y e)
       | _ => none)
   else none
 

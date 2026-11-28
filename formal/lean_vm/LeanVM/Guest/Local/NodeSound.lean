@@ -192,7 +192,7 @@ theorem node_atom (hY : D.lay.ok = true) (hD : D.LanesSpec code) {F : Exec.Facts
     exact node_cellIs hY hD hF henv hfp hn j (by omega) hc.1 (hc.2.imp_right (ranBy_of_domBy hY hD hpt))
   unfold LCert.nodeOk at h
   unfold LCert.atomOf at ha
-  simp only [seqN_eq, node_def, Bool.cond_eq_ite, Nat.beq_eq] at h ha
+  simp only [seqN_eq, insOfS_eq, node_def, Bool.cond_eq_ite, Nat.beq_eq] at h ha
   obtain ⟨r, hr⟩ : ∃ r, D.node k = r := ⟨_, rfl⟩
   simp only [hr] at h ha ran code_at child ⊢
   split_ifs at ha with h5 h6 h7 h8
