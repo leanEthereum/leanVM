@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Local.Fold
 public import LeanVM.Guest.B2C.ShareDefs
-public import LeanVM.Guest.B2C.CplCheck
+public import LeanVM.Guest.B2C.Tail
 public import LeanVM.Guest.Packed.Lanes
 
 /-!
