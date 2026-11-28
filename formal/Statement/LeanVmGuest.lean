@@ -32,7 +32,7 @@ material, is `LeanVmGuestBatching.lean`'s; the completeness side is `LeanVmGuest
 
 Transcribed from leanVM: the modules of
 `crates/aggregation/src/` (the statement, its digest, the batching) and
-`guests/lean_ethereum.py` (the guest program), cited by their items'
+`formal/lean_vm/LeanVM/Guest/Program/` (the guest program), cited by their items'
 names. The signature schemes are
 `LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
 `LeanDa.lean`'s.
@@ -77,7 +77,7 @@ structure DaClaim where
   /-- The commitment to the matrix's codewords. -/
   daRoot : Digest
   /-- The membership challenge `z`, which the guest program reads as a hint (`da_challenge`,
-  `lean_ethereum.py`); the deployed outer verifier derives it from the root
+  `Guest/Program/`); the deployed outer verifier derives it from the root
   (`membership_challenge`, `crates/verifier/src/da.rs`). -/
   membershipChallenge : E
   deriving DecidableEq, Inhabited
@@ -125,19 +125,19 @@ def claimListPreimage {PublicKey : Type} (publicKeyBytes : PublicKey → List UI
 
 /-- The digest of a list of leanXMSS claims (`publicKeyBytes = xmssPublicKeyBytes`) or of
 leanSPHINCS claims (`Sphincs.PublicKey.toBytes`) (`claim_list_digest`,
-`crates/aggregation/src/statement.rs`, `lean_ethereum.py`). -/
+`crates/aggregation/src/statement.rs`, `Guest/Program/`). -/
 def claimListDigest {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
     (claims : List (PublicKey × HashSig.Message)) : Digest :=
   keccak256 (claimListPreimage publicKeyBytes claims)
 
 /-- A DA claim's digest, which a statement carries: Keccak-256 of the root, then the challenge as
 its two limbs and two zero words, little-endian (`digest`, `crates/verifier/src/da.rs`; the
-guest program's `keccak([root_0, root_1], [z, 0])`, `lean_ethereum.py`). -/
+guest program's `keccak([root_0, root_1], [z, 0])`, `Guest/Program/`). -/
 def daClaimDigest (claim : DaClaim) : Digest :=
   keccak256 (digestBytes claim.daRoot ++ E.toBytes claim.membershipChallenge ++ List.replicate 16 0)
 
 /-- The DA digest of a statement without a DA claim: zeros (`digest(None)`,
-`crates/verifier/src/da.rs`; `own_da`'s zero cells, `lean_ethereum.py`). -/
+`crates/verifier/src/da.rs`; `ownDa`'s zero cells, `Guest/Program/`). -/
 def zeroDigest : Digest := Vector.replicate 4 0
 
 /-- The bytes `statementDigest seed statement` hashes: the seed, the leanXMSS and leanSPHINCS
@@ -150,7 +150,7 @@ def statementPreimage (seed : Digest) (statement : NodeStatement) : List UInt8 :
     statement.deferredClaim.cells.flatMap E.toBytes
 
 /-- **The statement's digest under `seed`**, a node's public input (`statement_digest`,
-`crates/aggregation/src/statement.rs`, `lean_ethereum.py`). The cells carry no lengths: the
+`crates/aggregation/src/statement.rs`, `Guest/Program/`). The cells carry no lengths: the
 digest tells two deferred claims apart only at one shape. -/
 def statementDigest (seed : Digest) (statement : NodeStatement) : Digest :=
   keccak256 (statementPreimage seed statement)
@@ -200,12 +200,12 @@ structure NodeWitness where
   batchingHints : BatchingHints
 
 /-- The deferred claim has the shape of the bytecode `bytecode`: a point of `log₂` of its length
-(`bytecode_vars`, `crates/aggregation/src/deferred.rs`; `BYTECODE_VARS`, `lean_ethereum.py`). -/
+(`bytecode_vars`, `crates/aggregation/src/deferred.rs`; `BYTECODE_VARS`, `Guest/Program/`). -/
 def DeferredBytecodeClaim.HasBytecodeShape (bytecode : List K) (claim : DeferredBytecodeClaim) : Prop :=
   claim.bytecodePoint.length = Nat.log2 bytecode.length
 
 /-- What a leaf defers: the bytecode at the all-zero point (`DeferredBytecodeClaim::leaf`,
-`crates/aggregation/src/deferred.rs`; `main`'s leaf branch, `lean_ethereum.py`). The value is
+`crates/aggregation/src/deferred.rs`; `main`'s leaf branch, `Guest/Program/`). The value is
 the outer verifier's to check. -/
 def DeferredBytecodeClaim.HasZeroPoint (bytecode : List K) (claim : DeferredBytecodeClaim) : Prop :=
   claim.bytecodePoint = List.replicate (Nat.log2 bytecode.length) 0
@@ -250,7 +250,7 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
 
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here
 opens; without such a matrix, zero or some child's DA digest (`da_pick`,
-`lean_ethereum.py`). -/
+`Guest/Program/`). -/
 def DaDigestHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   match witness.daMatrix with
   | some (claim, matrix) =>
@@ -260,11 +260,11 @@ def DaDigestHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
     statement.claims.daDigest = zeroDigest ∨
       ∃ child ∈ witness.children, child.statement.claims.daDigest = statement.claims.daDigest
 
-/-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `lean_ethereum.py`):
+/-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `Guest/Program/`):
 `1` to `LeanDa.maxRows` codewords of `2^14` symbols commit to `root` (the commitment to the matrix they
 form, `LeanDa.commitCells`, over Keccak-f[1600] with LeanDA's digests as 32 bytes), and each is
 orthogonal to the dual codeword of `z`, `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` (`LeanDa.dualCodewordAt`,
-which the guest program builds from `z`: `da_vector`, `lean_ethereum.py`). Only where
+which the guest program builds from `z`: `da_vector`, `Guest/Program/`). Only where
 `z` is the root's membership challenge, as the deployed outer verifier derives it (no end statement
 here assumes it), are the rows codewords, except with the membership test's error (`lean_da`'s
 `checker_sound`); the link to `lean_da`'s code binding is not proved. -/

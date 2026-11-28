@@ -12,7 +12,7 @@ language (`Batch.nodeBatchingProgram`). Reference material: a first reading take
 the batching of `crates/aggregation/src/deferred.rs` and looks things up here.
 
 Transcribed from leanVM: the modules of
-`crates/aggregation/src/` and `guests/lean_ethereum.py`,
+`crates/aggregation/src/` and `formal/lean_vm/LeanVM/Guest/Program/`,
 cited by their items' names.
 -/
 
@@ -32,13 +32,13 @@ abbrev DeferredBytecodeClaim : Type := BytecodeClaim
 /-- The cells a deferred claim is hashed and absorbed as, and a proof's claim on the bytecode
 exported as: the point, then the value (`DeferredBytecodeClaim::cells`,
 `crates/aggregation/src/deferred.rs`; the guest program's `defer_stmt`, and `verify_sub`'s
-`defer_out`, `lean_ethereum.py`). -/
+`defer_out`, `Guest/Program/`). -/
 def DeferredBytecodeClaim.cells (claim : DeferredBytecodeClaim) : List E :=
   claim.bytecodePoint ++ [claim.bytecodeValue]
 
 /-! ## The batching program
 
-The batching of the children's deferred claims (`aggregate_claims`, `lean_ethereum.py`;
+The batching of the children's deferred claims (`aggregate_claims`, `Guest/Program/`;
 `aggregate_deferred_claims`, `crates/aggregation/src/deferred.rs`), as a program of the verifier's
 language (`VerifierProgram`): the cells absorbed before the challenge (`cellsBeforeChallenge`: the
 count `n` as `g^n`, then each child's words, each padded with zeros to a whole rate), then a proof of
@@ -58,7 +58,7 @@ structure ChildClaims where
   carriedClaim : DeferredBytecodeClaim
 
 /-- The words the batching absorbs of a child: its public input's two cells, its proof's claim,
-the claim its statement defers (`AGG_CHILD_WORDS`, `lean_ethereum.py`). -/
+the claim its statement defers (`AGG_CHILD_WORDS`, `Guest/Program/`). -/
 def ChildClaims.words (child : ChildClaims) : List E :=
   [(digestHalves child.publicInput).1, (digestHalves child.publicInput).2] ++
     DeferredBytecodeClaim.cells child.freshClaim ++ child.carriedClaim.cells
@@ -99,7 +99,7 @@ def _root_.LeanVM.Node.padToRate (words : List E) : List E :=
   words ++ List.replicate (zerosToWholeRate words.length) 0
 
 /-- **The lambdas of one challenge `λ`**: child `i`'s pair `(λ^(2i), λ^(2i+1))`, for its fresh
-claim and its carried one (`lean_ethereum.py`, `crates/aggregation/src/deferred.rs`). -/
+claim and its carried one (`Guest/Program/`, `crates/aggregation/src/deferred.rs`). -/
 def lambdaPowers (challenge : E) (childCount : ℕ) : List (E × E) :=
   (List.range childCount).map fun i ↦ (challenge ^ (2 * i), challenge ^ (2 * i + 1))
 
