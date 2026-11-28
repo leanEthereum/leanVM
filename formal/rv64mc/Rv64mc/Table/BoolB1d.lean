@@ -8,7 +8,7 @@
   * `isValidEncodingB`, `isValidEncodingW`: `is_valid_encoding_of_a_leanisa_program` with no abort under its total
     precondition; it does not allocate (budget `0`).
   * `countingSortPairsB`, `countingSortPairsW`: `counting_sort::<(u64, u16), _>` with no abort under `Fits` of
-    `16 n + 2070`, the result's slot in a caller's frame.
+    `16 n + 2070`, the result's slot in a caller's frame; every sorted element one of the items.
   * `countingSortUsizeB`, `countingSortUsizeW`: `counting_sort::<usize, _>` with no abort under `Fits` of
     `8 keys + 8 n + 22`, every item a member's index whose key is below `keys`.
   * `eSumU16B`: `Bytecode::evaluate`'s inner `E::sum` (26) with no abort on indices below the weights' length. No
@@ -74,7 +74,7 @@ theorem countingSortPairsB :
 theorem countingSortPairsW :
     HoldsT env (liftProg fns) Idx.Verifier.Bytecode.CountingSortTU64U16EGroupByWordClosure2
       Needs.Verifier.Bytecode.CountingSortTU64U16EGroupByWordClosure2 (CountingSortPairsB.PreB env)
-      (fun r m r' m' => Proof.Runtime.CloneT.ClonePostT env 16 r m r' m' ∧
+      (fun r m r' m' => CountingSortPairsB.PostB env r m r' m' ∧
         (env.next m').toNat ≤ (env.next m).toNat + CountingSortPairsB.csBudget r m) Spec.Runtime.SretVecOut :=
   HoldsT.within (Pre := CountingSortPairsB.PreB) (countingSortPairsB env hnext)
     (fun hE => countingSortPairsB (env.lowerHeap hE) hnext) fun _ _ _ _ _ h hE => CountingSortPairsB.preB_lower h hE

@@ -98,14 +98,14 @@ theorem mul_ofNat (a b : Nat) : BitVec.ofNat 64 a * BitVec.ofNat 64 b = BitVec.o
   simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
   rw [← Nat.mul_mod]
 
-theorem add_ofNat (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 (a + b) := by
+theorem ofNat_add_ofNat (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 (a + b) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
   rw [← Nat.add_mod]
 
 /-- A register the entry computes from the length is the invariant's. -/
 local macro "num_entry" : tactic => `(tactic| (
-  repeat (first | rw [shl_ofNat (by omega)] | rw [mul_ofNat] | rw [add_ofNat] | rw [sub_ofNat (by omega) (by omega)])
+  repeat (first | rw [shl_ofNat (by omega)] | rw [mul_ofNat] | rw [ofNat_add_ofNat] | rw [sub_ofNat (by omega) (by omega)])
   congr 1; omega))
 
 set_option hygiene false in
@@ -116,7 +116,7 @@ local macro "ab_close" : tactic => `(tactic| (guard_target = False; first
 
 /-- A register the back edge steps is the invariant's at the next word. -/
 local macro "num_close" : tactic => `(tactic| (first
-  | exact (add_ofNat _ _).trans (congrArg _ (by omega))
+  | exact (ofNat_add_ofNat _ _).trans (congrArg _ (by omega))
   | exact (dec_ofNat (by omega) (by omega)).trans (congrArg _ (by omega))))
 
 -- The body's paths through the unrolled zero tests of slots `7` to `15`, each with its bounds checks' closers, exceed

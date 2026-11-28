@@ -2,24 +2,28 @@
   Rv64mc.Proof.Bytecode.CountingSortPairsB
 
   `counting_sort::<(u64, u16), group_by_word::{closure#2}>(items, 256, key)` never aborts (`total`): its total
-  contract `CountingSortPairsT.SpecT` with no stopping set, under `PreB`: `CountingSortPairsT.PreT`, the result's
-  slot at or above the stack pointer (a caller's frame, so apart from the items), and `Fits` of `csBudget`, the
-  `starts` block's `2056` bytes and the sorted copy's `16 n`, each with `7` bytes of rounding.
+  contract `CountingSortPairsT.SpecT` with no stopping set and every sorted element one of the items (`PostB`,
+  `ElemsFrom`: its word and its `u16` at `+ 8`, what `group_by_word` needs of its positions), under `PreB`:
+  `CountingSortPairsT.PreT`, the result's slot at or above the stack pointer (a caller's frame, so apart from the
+  items), and `Fits` of `csBudget`, the `starts` block's `2056` bytes and the sorted copy's `16 n`, each with `7`
+  bytes of rounding.
 
   The one abort `Fits` does not rule out is the placing loop's bounds check on `sorted[starts[k]]`. It passes
   because the parts track what the `starts` block holds (`StartsB.StartsAt`) against the items' keys (`keyOf`, read
   from the entry's memory, which the run keeps: `item_keep`): after the counting loop the counts (`cntG`), after the
   prefix sums the keys below (`preG`), in the placing loop those and the keys `k` placed so far (`plcG`), which is
   below the item count while an item of key `k` is still to be placed (`StartsB.place_lt`). `memset`'s byte contract
-  gives the zeroed block; `NEXT` stays at the block's end until the copy's `alloc` (`CommonB`).
+  gives the zeroed block; `NEXT` stays at the block's end until the copy's `alloc` (`CommonB`). The copy starts as the
+  items (`memcpy`'s bytes, `dword_of_bytes`) and each placing step writes an item over one element (`elems_step`).
 
   ## Main definitions
 
-  * `csBudget`, `PreB`, `SpecB`, `keyOf`, `CommonB`, `LInv1B`, `LInv2B`, `LInv3B`
+  * `csBudget`, `PreB`, `itemW`, `itemH`, `ElemsFrom`, `PostB`, `SpecB`, `keyOf`, `CommonB`, `LInv1B`, `LInv2B`,
+    `LInv3B`
 
   ## Main results
 
-  * `item_keep`, `loop1`, `loop2`, `loop3`, `tail`, `total`, `preB_lower`
+  * `item_keep`, `elems_step`, `exitB`, `loop1`, `loop2`, `loop3`, `tail`, `total`, `preB_lower`
 -/
 
 import Rv64mc.Proof.Bytecode.CountingSortPairsT
@@ -52,9 +56,27 @@ def csBudget (regs : Reg → Word) (_m : MachineState) : Nat := 16 * (regs .x12)
 def PreB (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
   PreT env regs m ∧ (regs .x2).toNat ≤ (regs .x10).toNat ∧ Fits env csBudget regs m
 
-/-- **This `counting_sort` with no abort**: `SpecT`'s postcondition, a vector of the items' length. -/
+/-- Item `j`'s word in `m`. -/
+def itemW (m : MachineState) (regs : Reg → Word) (j : Nat) : Word := m.getMem (regs .x11 + BitVec.ofNat 64 (16 * j))
+
+/-- Item `j`'s `u16` in `m`, at `+ 8`. -/
+def itemH (m : MachineState) (regs : Reg → Word) (j : Nat) : BitVec 16 :=
+  m.getHalfword (regs .x11 + BitVec.ofNat 64 (16 * j) + 8#64)
+
+/-- **Every element of the `n` from `P` in `M` is one of the items in `m`**: its word and its `u16`. -/
+def ElemsFrom (m M : MachineState) (regs : Reg → Word) (P : Word) : Prop :=
+  ∀ c, c < (regs .x12).toNat → ∃ j, j < (regs .x12).toNat ∧
+    M.getMem (P + BitVec.ofNat 64 (16 * c)) = itemW m regs j ∧
+    M.getHalfword (P + BitVec.ofNat 64 (16 * c) + 8#64) = itemH m regs j
+
+/-- The postcondition with no abort: `SpecT`'s, a vector of the items' length, and every element one of the
+    items. -/
+def PostB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
+  ClonePostT env 16 regs m r' m' ∧ ElemsFrom m m' regs (vecPtr m' (regs .x10))
+
+/-- **This `counting_sort` with no abort**: a vector of the items' length, every element one of the items. -/
 def SpecB (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsT env p i need (PreB env) (ClonePostT env 16) SretVecOut
+  HoldsT env p i need (PreB env) (PostB env) SretVecOut
 
 /-- Item `j`'s key in `m`: the byte of its word the pass sorts on. -/
 def keyOf (m : MachineState) (regs : Reg → Word) (j : Nat) : Nat :=
@@ -95,6 +117,88 @@ theorem item_word {env : Env} {m M : MachineState} {top x : Word} {regs : Reg �
   subst e
   exact item_keep hF hsr hlim hnx (by rw [toNat_add_ofNat (by have := hI.2.1; omega)]; have := hI.2.1; omega)
 
+theorem align_self {a : Word} (h : a.toNat % 8 = 0) : alignToDword a = a :=
+  BitVec.eq_of_toNat_eq (by rw [toNat_alignToDword]; omega)
+
+theorem byteOffset_zero {a : Word} (h : a.toNat % 8 = 0) : byteOffset a = 0 := by
+  rw [byteOffset_eq_toNat_mod]; exact h
+
+/-- Halfwords at two aligned addresses whose doublewords agree. -/
+theorem half_of_dword {m M : MachineState} {a b : Word} (ha : a.toNat % 8 = 0) (hb : b.toNat % 8 = 0)
+    (h : M.getMem a = m.getMem b) : M.getHalfword a = m.getHalfword b := by
+  simp only [MachineState.getHalfword, align_self ha, align_self hb, byteOffset_zero ha, byteOffset_zero hb, h]
+
+/-- Doublewords at two aligned addresses whose bytes agree. -/
+theorem dword_of_bytes {m M : MachineState} {a b : Word} (ha : a.toNat % 8 = 0) (hb : b.toNat % 8 = 0)
+    (h : ∀ k, k < 8 → M.getByte (a + BitVec.ofNat 64 k) = m.getByte (b + BitVec.ofNat 64 k)) :
+    M.getMem a = m.getMem b :=
+  eq_of_forall_extractByte fun k hk => by rw [← getByte_aligned ha hk, ← getByte_aligned hb hk]; exact h k hk
+
+theorem extract_replace0 (w : Word) (h : BitVec 16) : extractHalfword (replaceHalfword w 0 h) 0 = h := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp [extractHalfword, replaceHalfword, hi]
+
+/-- The halfword the placing loop stores: the item's, through its sign extension. -/
+theorem half_ext (h : BitVec 16) : BitVec.truncate 16 ((UnOp.sext Width.b2).eval (BitVec.zeroExtend 64 h)) = h := by
+  simp only [UnOp.eval, Width.bits, BitVec.truncate_eq_setWidth]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp [BitVec.getLsbD_signExtend, hi]
+  intro; omega
+
+/-- **One placing step keeps `ElemsFrom`**: element `v` becomes item `j`; the store into the block apart. -/
+theorem elems_step {m M : MachineState} {regs : Reg → Word} {P A Sa it w : Word} {h : BitVec 16} {v j : Nat}
+    (hE : ElemsFrom m M regs P) (hP8 : P.toNat % 8 = 0) (hPn : P.toNat + 16 * (regs .x12).toNat < 2 ^ 64)
+    (hv : v < (regs .x12).toNat) (eA : A.toNat = P.toNat + 16 * v) (hj : j < (regs .x12).toNat)
+    (hit : it = itemW m regs j) (hh : h = itemH m regs j) (hSa : Sa.toNat + 8 ≤ P.toNat) :
+    ElemsFrom m (((M.setMem A it).setMem (A + 8#64) (replaceHalfword ((M.setMem A it).getMem (A + 8#64))
+      (byteOffset (A + 8#64) / 2) h)).setMem Sa w) regs P := by
+  intro c hc
+  have ea : (P + BitVec.ofNat 64 (16 * c)).toNat = P.toNat + 16 * c := toNat_add_ofNat (by omega)
+  have ea8 : (P + BitVec.ofNat 64 (16 * c) + 8#64).toNat = P.toNat + 16 * c + 8 := by
+    rw [toNat_add_ofNat (by omega), ea]
+  have eA8 : (A + 8#64).toNat = P.toNat + 16 * v + 8 := by rw [toNat_add_ofNat (by omega), eA]
+  have a8 : (P + BitVec.ofNat 64 (16 * c) + 8#64).toNat % 8 = 0 := by rw [ea8]; omega
+  by_cases e : c = v
+  · subst e
+    have hA : P + BitVec.ofNat 64 (16 * c) = A := BitVec.eq_of_toNat_eq (by rw [ea, eA])
+    refine ⟨j, hj, ?_, ?_⟩
+    · rw [hA, MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq, hit]
+    · rw [← hh, hA]
+      rw [hA] at a8
+      simp only [MachineState.getHalfword, align_self a8, byteOffset_zero a8]
+      rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
+      exact extract_replace0 _ h
+  · obtain ⟨j', hj', h1, h2⟩ := hE c hc
+    refine ⟨j', hj', ?_, ?_⟩
+    · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
+      exact h1
+    · rw [← h2]
+      simp only [MachineState.getHalfword, align_self a8]
+      rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
+
+set_option rv_sym.heap true in
+/-- **The return**, from instruction 174, the result's header written: `exit` with `PostB`. -/
+theorem exitB {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
+    (_hL : L.WF p) {Q : State rvIsa → Prop} {ret top S : Word} {rest : List Frame} {regs : Reg → Word}
+    {m : MachineState}
+    (hk : ∀ r' m', HoldsT.post env (PostB env) SretVecOut ret top regs m r' m' →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
+    (hstk : env.stackLimit.toNat + 80 ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0) :
+    ∀ R M, Common env m top ret S regs R M → (∀ r, PostB env regs m r M) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 174, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M hI hPost
+  have hlay := env.layout
+  rv_introT hI
+  rv_symT hp with [_hL]
+  exact ⟨⟨rfl, hI_16, hI_17, hI_18, hI_19, hI_20, hI_21, hI_22, hI_23, rfl, rfl, rfl, rfl⟩, hI_24, hI_25, hPost _⟩
+
 /-- What every part after `memset` keeps, beyond `Common`: `NEXT` at the block's end, the block at most `7` bytes
     above the entry's `NEXT`. -/
 def CommonB (env : Env) (m : MachineState) (top ret S : Word) (regs : Reg → Word) (R : Reg → Word)
@@ -122,7 +226,7 @@ def LInv3B (env : Env) (m : MachineState) (top ret S P : Word) (regs : Reg → W
   Common env m top ret S regs R M ∧ R .x21 = P ∧ R .x11 = (regs .x13 <<< 61) >>> 58 ∧
     (env.next m).toNat ≤ P.toNat ∧ P.toNat + 16 * (regs .x12).toNat ≤ (env.next M).toNat ∧ P.toNat % 8 = 0 ∧
     M.getMem (regs .x10) = regs .x12 ∧ M.getMem (regs .x10 + 8#64) = P ∧ M.getMem (regs .x10 + 16#64) = regs .x12 ∧
-    S.toNat + 2056 ≤ P.toNat ∧
+    S.toNat + 2056 ≤ P.toNat ∧ ElemsFrom m M regs P ∧
     ∃ j, j + k + 1 = (regs .x12).toNat ∧ (R .x9).toNat = (regs .x11).toNat + 16 * j ∧
       StartsAt 256 M S (plcG (keyOf m regs) (regs .x12).toNat j)
 
@@ -249,7 +353,7 @@ theorem loop3 {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
     (hL : L.WF p) {need needP : Nat} (hn : 80 ≤ need) (hnP : 80 + needP ≤ need)
     (hpb : Aborts env p L.panicBoundsCheck.idx needP)
     {Q : State rvIsa → Prop} {ret top S P : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hk : ∀ r' m', HoldsT.post env (ClonePostT env 16) SretVecOut ret top regs m r' m' →
+    (hk : ∀ r' m', HoldsT.post env (PostB env) SretVecOut ret top regs m r' m' →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     (hstop : ∀ fr st r' m', False → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
@@ -261,7 +365,7 @@ theorem loop3 {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
   refine Total.loop (I := rvIsa) (LInv3B env m top ret S P regs) fun k R M hI ih => ?_
   have hlay := env.layout
   obtain ⟨⟨-, -, -, -, -, -, -, -, -, -, -, hS1, hS2, hS8, hsl, hF, hSt, hcode⟩, -, -, hP1, hP2, hP8, hh0, hh8, hh16,
-    hSP, j, hj, hx9, hst⟩ := id hI
+    hSP, hEl, j, hj, hx9, hst⟩ := id hI
   have hI0' := hI0
   obtain ⟨a1, a2, a3⟩ := hI0
   have hnM := hF.2.1
@@ -293,6 +397,18 @@ theorem loop3 {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
     have h1 := (hst.store_ne hS (a := A) (v := v) (.inr hA)).store_ne hS (a := A') (v := v') (.inr hA')
     rw [addrK, h1 _ (by omega), add_ofNat, hkey]
     exact (h1.store hS (by omega)).congr fun c _ => plcG_step _ _ j c
+  have hiw : MachineState.getMem M (R .x9) = itemW m regs j :=
+    item_word hF hsr (by omega) hnx hI0' (by omega) hx9
+  have hih : BitVec.truncate 16 ((UnOp.sext Width.b2).eval (BitVec.zeroExtend 64
+      (MachineState.getHalfword M (R .x9 + 8#64)))) = itemH m regs j := by
+    have ej : (regs .x11 + BitVec.ofNat 64 (16 * j)).toNat = (regs .x11).toNat + 16 * j :=
+      toNat_add_ofNat (by omega)
+    have e9w : R .x9 = regs .x11 + BitVec.ofNat 64 (16 * j) := BitVec.eq_of_toNat_eq (by rw [hx9, ej])
+    have ej8 : (regs .x11 + BitVec.ofNat 64 (16 * j) + 8#64).toNat = (regs .x11).toNat + 16 * j + 8 := by
+      rw [toNat_add_ofNat (by omega), ej]
+    rw [half_ext, e9w]
+    exact half_of_dword (by rw [ej8]; omega) (by rw [ej8]; omega)
+      (item_keep hF hsr (by omega) hnx (by rw [ej8]; omega))
   rv_introT hI
   rv_symT hp stop [130, 174] with [hL] using [hpb]
   -- the bounds check on `sorted[starts[k]]`: `starts[k]` is below the item count
@@ -335,25 +451,33 @@ theorem loop3 {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
       rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
     have e22 : (regs .x11 + regs .x12 <<< 4).toNat = (regs .x11).toNat + 16 * (regs .x12).toNat := by
       rw [BitVec.toNat_add, hs]; omega
+    have hEl' := fun w => elems_step (Sa := S + (MachineState.getMem M (R .x9) >>> (regs .x13 <<< 61 >>> 58 &&&
+      63#64).toNat &&& 255#64) <<< 3) (w := w) (j := j) hEl hP8 (by omega) hC eA (by omega) hiw hih
+      (by rw [eS]; omega)
   · -- back to the head
     have hk0 : k ≠ 0 := fun h0 => hc (BitVec.eq_of_toNat_eq (by rw [e9, e22]; omega))
     refine ih (k - 1) _ _ (by omega) ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hS1,
       by rw [(nX _ _).2.2.2.2, (nH _).2.2.2.2, m5]; exact hS2, hS8, (nX _ _).1, (nX _ _).2.1, (nX _ _).2.2.1,
       (nX _ _).2.2.2.1⟩, rfl, rfl, hP1, by rw [(nX _ _).2.2.2.2, (nH _).2.2.2.2, m5]; exact hP2, hP8, ?_, ?_, ?_,
-      hSP, j + 1, by omega, ?_, hst3 _ _ _ _ (by rw [eA]; omega) (by rw [eA8]; omega)⟩
+      hSP, ?_, j + 1, by omega, ?_, hst3 _ _ _ _ (by rw [eA]; omega) (by rw [eA8]; omega)⟩
     · rw [k30, k20, k10]; exact hh0
     · rw [k3 _ _ 8 (by omega), k2 _ 8 (by omega), k1 _ 8 (by omega)]; exact hh8
     · rw [k3 _ _ 16 (by omega), k2 _ 16 (by omega), k1 _ 16 (by omega)]; exact hh16
+    · exact hEl' _
     · simp only [Tactic.rf]; rw [e9]; omega
   · -- past the last item
     have hn8 : (regs .x12).toNat * 16 < 2 ^ 63 := by omega
-    refine exit hp hL hk (by omega) hW h16 _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hS1,
+    refine exitB hp hL hk (by omega) hW h16 _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hS1,
       by rw [(nX _ _).2.2.2.2, (nH _).2.2.2.2, m5]; exact hS2, hS8, (nX _ _).1, (nX _ _).2.1, (nX _ _).2.2.1,
-      (nX _ _).2.2.2.1⟩ fun r => post_ok hwin hal ?_ ?_ ?_
-      (.inr ⟨hP1', hP1, by rw [(nX _ _).2.2.2.2, (nH _).2.2.2.2, m5]; omega, hP8⟩) hn8
+      (nX _ _).2.2.2.1⟩ fun r => ⟨post_ok hwin hal ?_ ?_ ?_
+      (.inr ⟨hP1', hP1, by rw [(nX _ _).2.2.2.2, (nH _).2.2.2.2, m5]; omega, hP8⟩) hn8, ?_⟩
     · rw [k30, k20, k10]; exact hh0
     · rw [k3 _ _ 8 (by omega), k2 _ 8 (by omega), k1 _ 8 (by omega)]; exact hh8
     · rw [k3 _ _ 16 (by omega), k2 _ 16 (by omega), k1 _ 16 (by omega)]; exact hh16
+    · unfold vecPtr
+      rw [show (BitVec.ofNat 64 Layouts.Vec.ptr : Word) = BitVec.ofNat 64 8 from rfl, k3 _ _ 8 (by omega),
+        k2 _ 8 (by omega), k1 _ 8 (by omega), hh8]
+      exact hEl' _
 
 set_option rv_sym.heap true in
 /-- **From instruction 100**: the sorted copy (`alloc` within the budget, `memcpy`) and the result's header, then
@@ -366,7 +490,7 @@ theorem tail {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i
     (hcp : MemcpySpecT env p L.memcpy.idx needM)
     (hpb : Aborts env p L.panicBoundsCheck.idx needP) (hhe : Aborts env p L.handleError.idx needH)
     {Q : State rvIsa → Prop} {ret top S : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hk : ∀ r' m', HoldsT.post env (ClonePostT env 16) SretVecOut ret top regs m r' m' →
+    (hk : ∀ r' m', HoldsT.post env (PostB env) SretVecOut ret top regs m r' m' →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     (hstop : ∀ fr st r' m', False → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
@@ -399,9 +523,9 @@ theorem tail {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i
     have hn0 : (regs .x12).toNat = 0 := by rw [hc]; rfl
     obtain ⟨s1, f1, st1, c1, nx1, r0, r8, r16⟩ := hdr3 (v0 := 0#64) (v1 := 8#64) (v2 := 0#64) (by omega) hown hwin
       (fun b hb => hb) hI_24 hI_25 hI_26 ⟨hI_15, hI_16, hI_17, hI_18, hI_19, hI_20, hI_21, hI_22, hI_23⟩
-    exact exit hp hL hk (by omega) hW h16 _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hI_12,
+    exact exitB hp hL hk (by omega) hW h16 _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hI_12,
       by rw [nx1]; exact hI_13, hI_14, s1, f1, st1, c1⟩ fun r =>
-      post_ok hwin hal8 (by rw [r0, hc]) r8 (by rw [r16, hc]) (.inl hn0) (by omega)
+      ⟨post_ok hwin hal8 (by rw [r0, hc]) r8 (by rw [r16, hc]) (.inl hn0) (by omega), fun c hc => by omega⟩
   · -- `alloc`'s `Fits`: the sorted copy's share of the budget
     simp only [allocBudget, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]
     rw [hs]; omega
@@ -467,11 +591,45 @@ theorem tail {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i
       sB.keep fun b hb => keep3_2 _ (.inl (by rw [nx2, addr_toNat hS hb]; omega)) fun hb' => by
         have := hcout _ hb'; rw [addr_toNat hS hb] at this; omega
     have sD := sC.store_ne hS (a := regs .x10 + 16#64) (v := regs .x12) (.inr (by rw [e16]; omega))
+    have hPn : (r1 .x10).toNat + 16 * (regs .x12).toNat < 2 ^ 32 := by omega
+    have hIn : (regs .x11).toNat + 16 * (regs .x12).toNat < 2 ^ 32 := by omega
+    have hd : ∀ c, c < (regs .x12).toNat → ∀ d, d ≤ 8 → d % 8 = 0 →
+        (MachineState.setMem m3 (regs .x10 + 16#64) (regs .x12)).getMem (r1 .x10 + BitVec.ofNat 64 (16 * c + d)) =
+          m.getMem (regs .x11 + BitVec.ofNat 64 (16 * c + d)) := by
+      intro c hc d hd8 hd0
+      have eP : (r1 .x10 + BitVec.ofNat 64 (16 * c + d)).toNat = (r1 .x10).toNat + (16 * c + d) :=
+        toNat_add_ofNat (by omega)
+      have eI : (regs .x11 + BitVec.ofNat 64 (16 * c + d)).toNat = (regs .x11).toNat + (16 * c + d) :=
+        toNat_add_ofNat (by omega)
+      rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [eP, e16]; omega)),
+        dword_of_bytes (m := ((m1.setMem (regs .x10) (regs .x12)).setMem (regs .x10 + 8#64) (r1 .x10)).setMem
+          (regs .x10 + 16#64) 0#64) (b := regs .x11 + BitVec.ofNat 64 (16 * c + d))
+          (by rw [eP]; omega) (by rw [eI]; omega) fun k hk => by
+            rw [BitVec.add_assoc, BitVec.add_assoc, add_ofNat]
+            exact hret3_17 _ (by rw [hs]; omega),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [eI, e16]; omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [eI, e8]; omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [eI]; omega)),
+        keep1_2 _ (.inl (by rw [eI]; omega))]
+      exact item_keep hI_24 hsr (by omega) hnx (by rw [eI]; omega)
     refine loop3 (S := S) (P := r1 .x10) hp hL hn hnP hpb hk hstop hstk hnx hW h16 ⟨a1, by omega, a3⟩ hown hwin hal8
       hsr ((regs .x12).toNat - 1) _ _
       ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hI_12, by rw [nx4]; omega, hI_14, s4, f4, st4, c4⟩, rfl,
-        rfl, by omega, by rw [nx4]; omega, hret1_17, q0, q8, MachineState.getMem_setMem_eq, by omega, 0, by omega,
-        by simp only [Tactic.rf]; omega, sD⟩
+        rfl, by omega, by rw [nx4]; omega, hret1_17, q0, q8, MachineState.getMem_setMem_eq, by omega, ?_, 0,
+        by omega, by simp only [Tactic.rf]; omega, sD⟩
+    intro c hc
+    refine ⟨c, hc, ?_, ?_⟩
+    · have := hd c hc 0 (by omega) (by omega)
+      rw [Nat.add_zero] at this
+      exact this
+    · have hc8 : r1 .x10 + BitVec.ofNat 64 (16 * c) + 8#64 = r1 .x10 + BitVec.ofNat 64 (16 * c + 8) := by
+        rw [BitVec.add_assoc, add_ofNat]
+      have hi8 : regs .x11 + BitVec.ofNat 64 (16 * c) + 8#64 = regs .x11 + BitVec.ofNat 64 (16 * c + 8) := by
+        rw [BitVec.add_assoc, add_ofNat]
+      unfold itemH
+      rw [hc8, hi8]
+      exact half_of_dword (by rw [toNat_add_ofNat (by omega)]; omega) (by rw [toNat_add_ofNat (by omega)]; omega)
+        (hd c hc 8 (by omega) (by omega))
 
 set_option rv_sym.heap true in
 /-- **This `counting_sort` never aborts**, with 80 bytes of stack beyond its callees'. -/
