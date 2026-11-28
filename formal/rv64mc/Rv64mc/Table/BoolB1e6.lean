@@ -18,6 +18,10 @@
   * `sumFlatB`, `sumFlatW` (`sumFlatBE`, `sumFlatWE`): `<Form>::sum` over the flattened `Option<[Option<Form>; 3]>`
     (211) with no abort, computing `formSumRust` of the present `Form`s, budget `flatBudget` (each `add`'s
     `asBudget` at the running sum), over `add`'s with its ghosts chosen by the state and `memcpy` keeping `NEXT`.
+  * `partialDropFormN`: `partial_drop` over `Form`s keeps `NEXT`.
+  * `sumChainB`, `sumChainW` (`sumChainBE`, `sumChainWE`): `<Form>::sum` over the chained `array::IntoIter<Form, 3>`
+    and `array::IntoIter<Form, 2>` (203) with no abort, computing `formSumRust` of the two alive ranges, budget
+    `chainBudget` (each `add`'s `asBudget` at the running sum).
 
   ## Main results
 
@@ -27,6 +31,7 @@
 import Rv64mc.Table.BoolB1e5
 import Rv64mc.Proof.Runtime.RaiseB
 import Rv64mc.Proof.Layout.SumFlatB
+import Rv64mc.Proof.Layout.SumChainB
 import Rv64mc.Table.BoolB1a
 
 namespace Rv64mc.Table.BoolB1e6
@@ -141,6 +146,40 @@ theorem sumFlatW (os : List (Option LeanVM.Protocol.Verifier.Form)) (lo2 hi2 : W
   SumFlatB.within (sumFlatB e₀ h hnext hend hd)
     (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact sumFlatB e₀ _ hnext hend hd) os lo2 hi2
 
+omit hnext hend hd in
+/-- `partial_drop` over `Form`s keeps `NEXT` (`HoldsT.within`, budget `0`). -/
+theorem partialDropFormN (env : Env) :
+    SumChainB.DropN env (liftProg fns) Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2.link.partialDrop.idx
+      0 :=
+  HoldsT.within (Pre := fun _ _ _ => True) (B := fun _ _ => 0)
+    (Rv64mc.Proof.Runtime.DropT.partialDropForm_total env _ _ _
+      Core.Array.Iter.IterInner.SliceMaybeUninitForm.AsPartialDrop.PartialDrop.tmpl_eq 0)
+    (fun hE => Rv64mc.Proof.Runtime.DropT.partialDropForm_total (env.lowerHeap hE) _ _ _
+      Core.Array.Iter.IterInner.SliceMaybeUninitForm.AsPartialDrop.PartialDrop.tmpl_eq 0)
+    fun _ _ _ _ _ _ _ => trivial
+
+/-- The sum over the chained `array::IntoIter<Form, 3>` and `array::IntoIter<Form, 2>` with no abort, computing
+    `formSumRust`. -/
+theorem sumChainB :
+    SumChainB.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2
+      Needs.Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2 :=
+  SumChainB.total (e₀.lowerHeap h) _ _ _ Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2.tmpl_eq
+    Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2.wf (needA := Needs.Verifier.Layout.Form.AsAdd.Add)
+    (needM := Needs.Memcpy) (by decide) (by decide) (BoolB1a.memcpyN _)
+    (FormAddGB.specGB_of fun f os lo lo2 hi2 => BoolB1e5.formAddW e₀ h hnext hend hd f os lo lo2 hi2)
+    (partialDropFormN _)
+
+/-- Its heap use: `NEXT` at most `chainBudget fs1 fs2` higher. -/
+theorem sumChainW (fs1 fs2 : List LeanVM.Protocol.Verifier.Form) (lo2 hi2 : Word) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2
+      Needs.Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2
+      (SumChainB.PreB (e₀.lowerHeap h) fs1 fs2 lo2 hi2)
+      (fun regs m r' m' => SumChainF.PostF (e₀.lowerHeap h) fs1 fs2 regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + SumChainB.chainBudget fs1 fs2 regs m)
+      SumArr3T.OutT :=
+  SumChainB.within (sumChainB e₀ h hnext hend hd)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact sumChainB e₀ _ hnext hend hd) fs1 fs2 lo2 hi2
+
 end
 
 section
@@ -164,6 +203,23 @@ theorem sumFlatWE (os : List (Option LeanVM.Protocol.Verifier.Form)) (lo2 hi2 : 
       SumArr3T.OutT :=
   HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
     sumFlatW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hd os lo2 hi2
+
+/-- The sum over the chained iterators with no abort, at `env`. -/
+theorem sumChainBE :
+    SumChainB.SpecB env (liftProg fns) Idx.Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2
+      Needs.Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2 :=
+  fun fs1 fs2 lo2 hi2 => HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    sumChainB (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hd fs1 fs2 lo2 hi2
+
+/-- Its heap use at `env`. -/
+theorem sumChainWE (fs1 fs2 : List LeanVM.Protocol.Verifier.Form) (lo2 hi2 : Word) :
+    HoldsT env (liftProg fns) Idx.Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2
+      Needs.Verifier.Layout.Form.SumChainIntoIterFormN3IntoIterFormN2 (SumChainB.PreB env fs1 fs2 lo2 hi2)
+      (fun regs m r' m' => SumChainF.PostF env fs1 fs2 regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + SumChainB.chainBudget fs1 fs2 regs m)
+      SumArr3T.OutT :=
+  HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    sumChainW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hd fs1 fs2 lo2 hi2
 
 end
 
@@ -216,3 +272,23 @@ end Rv64mc.Table.BoolB1e6
 /-- info: 'Rv64mc.Table.BoolB1e6.sumFlatWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e6.sumFlatWE
+
+/-- info: 'Rv64mc.Table.BoolB1e6.partialDropFormN' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.partialDropFormN
+
+/-- info: 'Rv64mc.Table.BoolB1e6.sumChainB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.sumChainB
+
+/-- info: 'Rv64mc.Table.BoolB1e6.sumChainW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.sumChainW
+
+/-- info: 'Rv64mc.Table.BoolB1e6.sumChainBE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.sumChainBE
+
+/-- info: 'Rv64mc.Table.BoolB1e6.sumChainWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.sumChainWE
