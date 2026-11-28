@@ -95,6 +95,83 @@ theorem atA_le : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c
 
 variable {D : LCert} {code : List OffsetInstruction} {entry Kb : ℕ} {P : Spots} {G : Glob} {C : Cert}
 
+/-! ## What a `match`'s arms' check says -/
+
+/-- Arm `k` of a branch from its first arm's block `a`: the block after arm `k - 1`'s subtree. -/
+noncomputable def LCert.armBlk (D : LCert) (a : ℕ) : ℕ → ℕ
+  | 0 => a
+  | k + 1 => D.armBlk (D.lay.blk a).hi k
+
+/-- Where the first `k` arms of a branch from block `a` at offset `o` end, contiguous: arm `k`'s
+start. -/
+noncomputable def LCert.armsEnd (D : LCert) (a o : ℕ) : ℕ → ℕ
+  | 0 => o
+  | k + 1 => D.armsEnd (D.lay.blk a).hi (D.lay.blk a).ce k
+
+/-- **What `armsOk` says of an arm**, block `b`, arm `e` of the table at `base`, at position `p`,
+from offset `o`: a block of the `match` at `q` (parent the walk's block, branch `q`), its context
+the arm's, starting at `o`, its table slot its start; its exit a chain jump into the next `match`
+(record `nx`) when the arms are chained (`J = done`), else its join `J`, reached by a return, a
+fall-through or a jump; an arm without statements leaving from its start; one that may return only
+when `last`. -/
+structure ArmChk (D : LCert) (G : Glob) (C : Cert) (st : LCert.St) (q base J : ℕ) (last : Bool) (nx b e p o : ℕ)
+    (arm : List Stmt) : Prop where
+  blk : b < D.lay.nb
+  par : (D.lay.blk b).par = st.b
+  br : (D.lay.blk b).br = q
+  sa : (D.lay.blk b).sa = p
+  se : (D.lay.blk b).se = p + sizeL arm
+  cs : (D.lay.blk b).cs = o
+  slot : LCert.slotIs G (base + e) (D.entry + o) = true
+  chain : J = done → ∃ i, D.chainOk G C st q nx b (xXt (D.ext b)) (xJn (D.ext b)) (D.lay.blk b).ce i = true
+  join : J ≠ done → xJn (D.ext b) = J ∧ (xXt (D.ext b) = done ∨ xXt (D.ext b) = (D.lay.blk b).ce ∧ (D.lay.blk b).ce = J ∨
+    xXt (D.ext b) + 1 = (D.lay.blk b).ce ∧ ∃ n0 n1 n2, D.goesN (xXt (D.ext b)) b J n0 n1 n2 = true)
+  empty : arm = [] → D.exitAt (xXt (D.ext b)) (D.lay.blk b).cs = true
+  ne : arm ≠ [] → (D.lay.blk b).sa < (D.lay.blk b).se
+  mr : xMr (D.ext b) = 1 → last = true
+
+/-- **What `armsOk` says**: each arm's `ArmChk`, the arms contiguous from `o`, ending at the join or,
+chained, where the next `match`'s arms start. -/
+theorem armsOk_spec {st : LCert.St} {q base J : ℕ} {last : Bool} {nx : ℕ} :
+    ∀ (arms : List (List Stmt)) (a e p o i : ℕ), D.armsOk G C st q base J last nx a e p o i arms = true →
+      (∀ k (hk : k < arms.length), ArmChk D G C st q base J last nx (D.armBlk a k) (e + k) (armPos p arms k)
+        (D.armsEnd a o k) arms[k]) ∧
+      (J = done → D.armsEnd a o arms.length = (D.lay.blk (sArm0 nx)).cs) ∧ (J ≠ done → D.armsEnd a o arms.length = J)
+  | [], a, e, p, o, i, h => by
+    simp only [LCert.armsOk] at h
+    refine ⟨fun k hk ↦ absurd hk (Nat.not_lt_zero _), fun hJ ↦ ?_, fun hJ ↦ ?_⟩
+    · rw [Layout.beq_t hJ, Bool.cond_true, Nat.beq_eq] at h; exact h
+    · rw [Layout.beq_f hJ, Bool.cond_false, Nat.beq_eq] at h; exact h
+  | arm :: rest, a, e, p, o, i, h => by
+    simp only [LCert.armsOk, seqN_eq, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hnb, hpar⟩, hbr⟩, hsa⟩, hse⟩, hcs⟩, hslot⟩, hex⟩, hemp⟩, hmr⟩, hrest⟩ := h
+    have ih := armsOk_spec rest _ _ _ _ _ hrest
+    refine ⟨fun k hk ↦ ?_, ih.2.1, ih.2.2⟩
+    cases k with
+    | succ k =>
+      have := ih.1 k (by simpa using hk)
+      rw [show e + 1 + k = e + (k + 1) by omega] at this
+      have hp : armPos p (arm :: rest) (k + 1) = armPos (p + sizeL arm) rest k := by
+        simp only [armPos, List.take_succ_cons, sizeA]; omega
+      rw [hp, ← hse]
+      exact this
+    | zero =>
+      show ArmChk D G C st q base J last nx a (e + 0) (armPos p (arm :: rest) 0) o arm
+      refine ⟨hnb, hpar, hbr, by simpa [armPos, sizeA] using hsa, by simpa [armPos, sizeA] using hse, hcs,
+        by simpa using hslot, fun hJ ↦ ?_, fun hJ ↦ ?_, fun h0 ↦ ?_, fun h0 ↦ ?_, fun h1 ↦ ?_⟩
+      · rw [Layout.beq_t hJ, Bool.cond_true] at hex; exact ⟨i, hex⟩
+      · rw [Layout.beq_f hJ, Bool.cond_false] at hex
+        simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at hex
+        obtain ⟨hjn, (hx | hx) | ⟨hx, hg⟩⟩ := hex
+        · exact ⟨hjn, .inl hx⟩
+        · exact ⟨hjn, .inr (.inl hx)⟩
+        · exact ⟨hjn, .inr (.inr ⟨hx, _, _, _, hg⟩)⟩
+      · subst h0
+        simpa using hemp
+      · rw [show arm.isEmpty = false from by simpa using h0, Bool.cond_false, Nat.blt_eq] at hemp
+        exact hemp
+      · rw [Layout.beq_t h1, Bool.cond_true] at hmr; exact hmr
+
 /-- **What a `match`'s transfer needs beyond its check**, at position `q` (record `y`, anchor `x`
 a `JUMP` on its block's path through a cell `t` in this frame, its condition a power of `g`): each
 arm `e` a block of the `match`'s, of the arm's context, inside the block after the anchor (a
