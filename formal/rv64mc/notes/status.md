@@ -244,7 +244,7 @@ Family totals are `class count/instructions`.
 | 204 | `<verifier::layout::Form>::sum::<[verifier::layout::Form; 3]> @verifier` | 63 | D | - | - |
 | 205 | `<verifier::layout::Flushes>::state_step` | 23 | D | - | - |
 | 207 | `<verifier::layout::Form>::sum::<core::iter::adapters::map::Map<core...` | 84 | D | - | - |
-| 208 | `verifier::layout::keccak_cell_lanes` | 59 | D | - | - |
+| 208 | `verifier::layout::keccak_cell_lanes` | 59 | A | Table/LayoutP8P5 `keccakCellLanesW` (windowed, from the functional total `keccakCellLanesF`, `Proof/Layout/KeccakCellLanesW`: the thirteen cells' lanes, `Model.keccakCellLanesRust`) | none |
 | 209 | `verifier::layout::layout_limb` | 117 | D | - | - |
 | 210 | `<verifier::layout::Flushes>::memory_if` | 68 | D | - | - |
 | 211 | `<verifier::layout::Form>::sum::<core::iter::adapters::flatten::Flat...` | 70 | D | - | - |
