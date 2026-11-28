@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B2C.Cplc.WalkedOf
+public import LeanVM.Guest.B2C.Cplc.SoundRow
 
 /-!
 # A walked body
@@ -405,7 +406,8 @@ theorem rowsOk_spec {n : ℕ} {ss : List Stmt} {p : ℕ} {es : List ℕ} {a b : 
   obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp h
   obtain ⟨-, f, -, -, hf⟩ := Local.foldL_spec ss hr
   have := hf q (.atom t) c hq
-  simp only [rowStep, Nat.ble_eq_true_of_le ha, Nat.blt_eq.mpr hb, Bool.and_self, Bool.cond_true] at this
+  simp only [rowStep, Nat.ble_eq_true_of_le ha, Nat.blt_eq.mpr hb, Bool.and_self, Bool.cond_true,
+    atomRowOkF_eq] at this
   revert this
   cases atomRowOk X (atomRow X.D q) t <;> simp
 

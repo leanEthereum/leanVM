@@ -459,10 +459,34 @@ its cells in the frame (`fileB`'s). Its block is the skeleton's (`atomStep`). -/
 noncomputable def atomRowOk (row : ℕ) (a : Core.Atom) : Bool :=
   Nat.beq (bits row 0 4) 0 || kindRowOk X row a (cellsL (lanesV X (atomUses a)))
 
+/-- The length of `l`, by the recursor. -/
+def lenR {α : Type} (l : List α) : ℕ := List.rec (motive := fun _ ↦ ℕ) 0 (fun _ _ r ↦ Nat.succ r) l
+
+theorem lenR_eq {α : Type} (l : List α) : lenR l = l.length := by
+  induction l with
+  | nil => rfl
+  | cons _ l ih => show Nat.succ (lenR l) = _; rw [ih]; rfl
+
+/-- `keccakRowOk` on the cells `ci ++ co` of a `KECCAK`'s inputs and outputs, from the two lists: the kernel
+walks neither a joined list nor its `take` and `drop`. -/
+noncomputable def keccakRowOkF (row : ℕ) (ci co : List ℕ) (lay : ℕ) : Bool :=
+  natSeq (co.headD 0) fun o ↦
+  inFr X ci && inFr X co && consec o co && Nat.beq (rowKC row) (kc 9 [o, lay, lenR co]) &&
+    Nat.beq (wideOf X.D row) (packL ci)
+
+/-- `atomRowOk` as the walks run it (`atomRowOkF_eq`): a `KECCAK`'s inputs and outputs apart. -/
+noncomputable def atomRowOkF (row : ℕ) (a : Core.Atom) : Bool :=
+  Nat.beq (bits row 0 4) 0 ||
+    match a with
+    | .keccak ins outs inOdd outOdd =>
+      keccakRowOkF X row (cellsL (lanesV X ins)) (cellsL (lanesV X outs))
+        (Nat.add (bif inOdd then 1 else 0) (bif outOdd then 2 else 0))
+    | a => kindRowOk X row a (cellsL (lanesV X (atomUses a)))
+
 /-- The step of `rowsOk`: an atom at a position in `[a, b)` passes `atomRowOk`. -/
 noncomputable def rowStep (a b : ℕ) (u : Unit) (q : ℕ) (s : Stmt) (_ : Local.Ctx) : Option Unit :=
   match s with
-  | .atom t => bif Nat.ble a q && Nat.blt q b then (bif atomRowOk X (atomRow X.D q) t then some u else none) else some u
+  | .atom t => bif Nat.ble a q && Nat.blt q b then (bif atomRowOkF X (atomRow X.D q) t then some u else none) else some u
   | _ => some u
 
 /-- **The atom rows of positions `[a, b)`** among the statements `ss` from position `p`, of a body
