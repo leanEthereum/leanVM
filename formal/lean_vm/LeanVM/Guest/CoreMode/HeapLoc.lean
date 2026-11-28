@@ -215,7 +215,7 @@ Each: what it means on a path, the walk conditions that pin every field, the sou
 * **A run inside a derived run** (kind 18, `lv = 1`, where a run `Q = (c0, S, lo, hi)` is expected, `subRJ`). A
   witness of `Q`. Pinned: residual `r2` (`nth`, bounded), on the path (`unU`), is `subR q r` with `q` the run `Q` and
   `r` the run `(c, r3, J, X)` (`runC`: base `cellV`, stride, each bound a constant, a value's base or a monomial,
-  `idxC`); a witness of `(c, r3, J, X)` next. Sound: `subR q r` holds on the path (`Holds`): `q`'s cells are `r`'s,
+  `idxV`); a witness of `(c, r3, J, X)` next. Sound: `subR q r` holds on the path (`Holds`): `q`'s cells are `r`'s,
   which the next witness gives written.
 * **A run split at a symbolic index** (kind 18, `lv = 2`, `catJ`, where `Q = (c0, S, lo, hi)` is expected). A
   witness of `Q`. Pinned: `k = J`, `h = X`, `c` the second part's base: `M[r1]` says `kh = k · h` (ids; `kh`'s id
@@ -241,13 +241,15 @@ Each: what it means on a path, the walk conditions that pin every field, the sou
 * **A second row of a value**: at a `mul d x y` or a `copy`/`assertEq` of `x` and `y` the certificate lists
   (`HCert.eqs`), a kind 8 or kind 9 row of `d` (or `y`) of the other side's cell, as any other row of those kinds.
 * **An equation of a zero arm** (kind 9, `lv = 1`, among a position's free items, `eqOne`). Defines `E[r1]`: on the
-  path, `σ a = σ b`. Pinned: `r1 = nE`, `X = factSc q c`, the path has `zero J`; the item check: `c = pk2 a b`,
-  `E[r1] = (a, E[r2].cell, X)`, `E[r2]` live of value `b`, `A[r3]` live, `pk3 J a b` or `pk3 J b a`. Sound: the sum
-  `σ J = σ a + σ b` is `0` on the path, and the field has characteristic 2.
+  path, `σ a = σ b`. Pinned: `r1 = nE`, `r2 < nE` (a row defined before: two such rows at one position, live there
+  from it, could otherwise name each other's cell, or one its own), `X = factSc q c`, the path has `zero J`; the item
+  check: `c = pk2 a b`, `E[r1] = (a, E[r2].cell, X)`, `E[r2]` live of value `b`, `A[r3]` live, `pk3 J a b` or
+  `pk3 J b a`. Sound: the sum `σ J = σ a + σ b` is `0` on the path, and the field has characteristic 2.
 * **Offset ranges** (table `QR`, 2 lanes, `nQR` rows, `preQROk`). Row `k`: `QR[k] = (a, b)`, the entry pointer run
   `Q[k]`'s pointers point to written cells at the offsets `[a, b)`: `prePR[k]`'s list is that range (else `(0, 0)`).
-  Sound: `prePR`'s meaning at entry. A needed pointer run's offsets `[a, b)` are expected as `qNeed` (`b` for
-  `a = 0`, as `rngOf`; `a · 2^20 + b` for `a > 0`); its coverage (kind 26) matches `Vl · 2^20 + Z`.
+  Sound: `prePR`'s meaning at entry. A needed pointer run's offsets `[a, b)`, `b < 2^20`, are expected as `qNeed`
+  (`b` for `a = 0`, as `rngOf`; `a · 2^20 + b` for `a > 0`; another list as `2^52`, which no `Vl · 2^20 + Z` is); its
+  coverage (kind 26) matches `Vl · 2^20 + Z`.
   * Kind 26, `Vl > 0`: the needed offsets `[Vl, Z)`, within `Q[r1]`'s `[0, Q.k)` (`Z ≤ Q.k`, unchanged).
   * Kind 26, `Vh = 1`: the offsets by `QR[r1]` (`r1 < nQR`): `QR.a ≤ Vl`, `Z ≤ QR.b` in place of `Z ≤ Q.k`.
   * Kind 30, `hv = 2`: as `hv = 0`, the offset `c.off` in `QR[r1]`'s `[a, b)` (`r1 < nQR`) in place of below
@@ -1046,13 +1048,13 @@ def rngAB (l : List ℕ) : ℕ × ℕ :=
   | a :: _ => cond (isRange l a) (a, a + l.length) (0, 0)
   | [] => (0, 0)
 
-/-- A needed pointer run's offsets: `[0, k)` as `k` (`rngOf`), `[a, b)` with `0 < a` as `a * 2^20 + b`, another list
-as `2^40` (no item's). -/
+/-- A needed pointer run's offsets: `[0, k)` as `k` (`rngOf`), `[a, b)` with `0 < a` as `a * 2^20 + b`, both with
+`b < 2^20`; another list as `2^52`, above every item's `Vl * 2^20 + Z`. -/
 def qNeed (l : List ℕ) : ℕ :=
-  cond (isRange l 0) l.length
+  cond (isRange l 0 && Nat.blt l.length 1048576) l.length
     (match l with
-    | a :: _ => cond (isRange l a) (a * 1048576 + (a + l.length)) 1099511627776
-    | [] => 1099511627776)
+    | a :: _ => cond (isRange l a && Nat.blt (a + l.length) 1048576) (a * 1048576 + (a + l.length)) 4503599627370496
+    | [] => 4503599627370496)
 
 /-- **The entry pointer runs' offset ranges**: `QR[k]` is `prePR[k]`'s range (`rngAB`), `nQR` of them. -/
 def preQROk (T : Tabs) (prePR : List (CRun × List ℕ)) : Bool :=
@@ -1954,14 +1956,14 @@ def ptsIs (x c0 S lo hi : ℕ) : Bool :=
     Nat.blt lo 4294967296 && Nat.blt hi 4294967296
 
 /-- A run bound's cell `f` is the residual's index `i`: a constant, a value's base, or a monomial. -/
-def idxC (T : Tabs) (f : ℕ) : CIdx → Bool
+def idxV (T : Tabs) (f : ℕ) : CIdx → Bool
   | .num n => Nat.blt n 4294967296 && Nat.beq f n
   | .val w => cellV T f ⟨[(w, 1)], 0⟩
   | .mono cc => cellV T f cc
 
 /-- The run `(c, S, lo, hi)` is the residual's run `q`. -/
 def runC (T : Tabs) (c S lo hi : ℕ) (q : CRun) : Bool :=
-  cellV T c q.base && Nat.beq S q.stride && idxC T lo q.lo && idxC T hi q.hi
+  cellV T c q.base && Nat.beq S q.stride && idxV T lo q.lo && idxV T hi q.hi
 
 /-- **A run inside a derived run** (kind 18, `lv = 1`): residual `r2`, on the path, is `subR` of the run expected
 `(c0, S, lo, hi)` inside the run `(c, r3, J, X)`. -/
@@ -2037,9 +2039,11 @@ def witROne (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi 
       plus c0 (Nat.mul S (fld x 369 1048576)) (fld x 25 18446744073709551616))
     (some (cn, cu, .witR (fld x 25 18446744073709551616) S (fld x 169 18446744073709551616) hi nx)) none)))))))
 
-/-- **An equation of a zero arm** (kind 9, `lv = 1`): the path has `zero J`, the next `E` row, live from `q`. -/
+/-- **An equation of a zero arm** (kind 9, `lv = 1`): the path has `zero J`, the next `E` row, live from `q`, of the
+cell of a row defined before it (`r2 < nE`). -/
 def eqOne (q : ℕ) (c : Local.Ctx) (fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
-  cond (Nat.beq (fld x 89 1048576) cn.nE && Nat.beq (fld x 233 18446744073709551616) (factSc q c) &&
+  cond (Nat.beq (fld x 89 1048576) cn.nE && Nat.blt (fld x 109 1048576) cn.nE &&
+      Nat.beq (fld x 233 18446744073709551616) (factSc q c) &&
       (pathOf fs).any (CCond.beq (.zero (fld x 169 18446744073709551616))))
     (some (cn.setE (fld x 89 1048576 + 1), cu, .none)) none
 
