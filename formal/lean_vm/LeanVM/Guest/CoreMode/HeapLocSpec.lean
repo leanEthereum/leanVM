@@ -13,8 +13,8 @@ public import LeanVM.Guest.CoreMode.HeapCSpec
 # `okBody` toward `HeapCSpec`
 
 `okBody_parts`, `entryOk_parts`, `tabsOk_parts`: what `HLoc.okBody` checks, one conjunct each (`items_mem`, `item_wit`, `item_def` split the item
-check by kind). `okBody_params` and `okBody_loop` are `HeapCSpec`'s first two fields; its soundness field is the
-walk's (`HeapLocRow.lean`, `HeapLocItem.lean`).
+check by kind). `okBody_params` and `okBody_loop` are `HeapCSpec`'s first two fields; `okBody_spec` (`HeapLocSound.lean`) gives
+the whole.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
