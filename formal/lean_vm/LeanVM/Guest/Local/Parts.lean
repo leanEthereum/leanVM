@@ -118,23 +118,25 @@ section Good
 
 variable {D : LCert}
 
-theorem enter_good {st st' : LCert.St} (hst : D.Good st) {b : ℕ} {c : Ctx} (h : D.enter st b c = some st') :
-    D.Good st' ∧ st'.b = b ∧ st'.c = c := by
-  obtain ⟨b0, cs0, ce0, ⟨e0, t0, a0⟩, ax, ak, ar⟩ := st
+theorem enter_good {st st' : LCert.St} (hst : D.Good st) {b : ℕ} {c : Ctx} {y q : ℕ}
+    (h : D.enter st b c y q = some st') : D.Good st' ∧ st'.b = b ∧ st'.c = c := by
+  obtain ⟨b0, cs0, ce0, ⟨e0, t0, a0⟩, dl0, lo0, ci, cr, ax, ak, ar⟩ := st
   obtain ⟨e, t, a⟩ := c
   simp only [LCert.enter, Bool.cond_eq_ite, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq, seqN_eq] at h
-  split_ifs at h with h1 h2
+  split_ifs at h with h1 h2 h3
   · obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩ := h1
     cases h
     exact ⟨hst, rfl, rfl⟩
-  · cases h
-    obtain ⟨⟨⟨hb, he⟩, ht⟩, ha⟩ := h2
+  · obtain ⟨lo, -, h⟩ := bindO_eq_some h
+    split_ifs at h
+    cases h
+    obtain ⟨⟨⟨hb, he⟩, ht⟩, ha⟩ := h3
     refine ⟨⟨hb, ?_, rfl, rfl⟩, rfl, rfl⟩
     show Ctx.mk _ _ _ = _
     rw [he, ht, ha]
 
 theorem pop_good {st st' : LCert.St} {y : ℕ} (hst : D.Good st) (h : LCert.pop st = some (y, st')) : D.Good st' := by
-  obtain ⟨b, cs, ce, c, ax, ak, ar⟩ := st
+  obtain ⟨b, cs, ce, c, dl, lo, ci, cr, ax, ak, ar⟩ := st
   cases ak with
   | zero =>
     cases ar with
@@ -146,23 +148,48 @@ theorem pop_good {st st' : LCert.St} {y : ℕ} (hst : D.Good st) (h : LCert.pop 
     simp only [LCert.pop, seqN_eq] at h
     cases h; exact hst
 
-theorem bindO_enter_good {st1 st' : LCert.St} (hst : D.Good st1) {b : ℕ} {c : Ctx} {k : LCert.St → Bool}
-    (h : bindO (D.enter st1 b c) (fun st ↦ bif k st then some st else none) = some st') :
-    D.Good st' ∧ st'.c = c := by
-  obtain ⟨st2, he, hk⟩ := bindO_eq_some h
-  cases hb : k st2
-  · rw [hb] at hk; cases hk
-  · rw [hb] at hk; cases hk
-    have := enter_good hst he
-    exact ⟨this.1, this.2.2⟩
+theorem cross_good {st st' : LCert.St} {q : ℕ} (h : D.cross st q = some st') :
+    st'.b = st.b ∧ st'.c = st.c ∧ st'.cs = st.cs ∧ st'.ce = st.ce := by
+  obtain ⟨b, cs, ce, c, dl, lo, ci, cr, ax, ak, ar⟩ := st
+  cases cr with
+  | nil => cases h; exact ⟨rfl, rfl, rfl, rfl⟩
+  | cons r rs =>
+    simp only [LCert.cross, Bool.cond_eq_ite, Nat.beq_eq, seqN_eq] at h
+    split_ifs at h <;> cases h <;> exact ⟨rfl, rfl, rfl, rfl⟩
+
+theorem enter_cross_good {st st2 : LCert.St} (hst : D.Good st) {b : ℕ} {c : Ctx} {y q : ℕ}
+    (he : D.enter st b c y q = some st2) {st3 : LCert.St} (hc : D.cross st2 q = some st3) :
+    D.Good st3 ∧ st3.c = c := by
+  obtain ⟨hg, -, hcc⟩ := enter_good hst he
+  obtain ⟨h1, h2, h3, h4⟩ := cross_good hc
+  exact ⟨⟨h1 ▸ hg.1, by rw [h1, h2]; exact hg.2.1, by rw [h3, h1]; exact hg.2.2.1, by rw [h4, h1]; exact hg.2.2.2⟩,
+    h2.trans hcc⟩
 
 /-- **A step keeps the state its block's.** -/
 theorem step_good {F : Exec.Facts} {st st' : LCert.St} {q : ℕ} {s : Stmt} {c : Ctx} (hst : D.Good st)
     (h : D.step F st q s c = some st') : D.Good st' ∧ st'.c = c := by
   unfold LCert.step at h
-  obtain ⟨⟨x, st1⟩, hp, h⟩ := bindO_eq_some h
+  obtain ⟨⟨y, st1⟩, hp, h⟩ := bindO_eq_some h
   have h1 := pop_good hst hp
-  cases s <;> exact bindO_enter_good h1 h
+  cases s with
+  | atom a =>
+    simp only [Bool.cond_eq_ite] at h
+    split_ifs at h with h0
+    obtain ⟨st2, he, h⟩ := bindO_eq_some h
+    obtain ⟨st3, hc, h⟩ := bindO_eq_some h
+    cases hb : (D.atomOk F (AtomRec.ofNat y) st3.cs st3.lim a && D.lastOk st3 q st3.lo)
+    · rw [hb] at h; cases h
+    · rw [hb] at h; cases h; exact enter_cross_good h1 he hc
+  | _ =>
+    simp only [Bool.cond_eq_ite] at h
+    split_ifs at h with h0
+    obtain ⟨st2, he, h⟩ := bindO_eq_some h
+    obtain ⟨st3, hc, h⟩ := bindO_eq_some h
+    obtain ⟨lo, -, h⟩ := bindO_eq_some h
+    cases h
+    obtain ⟨hg, hcc⟩ := enter_cross_good h1 he hc
+    obtain ⟨b, cs, ce, c, dl, lo', ci, cr, ax, ak, ar⟩ := st3
+    exact ⟨hg, hcc⟩
 
 end Good
 
@@ -224,7 +251,7 @@ theorem steps_of_partOk {n : ℕ} (hroot : RootOk D n) {ss : List Stmt} {p pN nb
     (h : D.partOk F ss n p pN nb = true) : D.Steps F ⟨n, 0, 0⟩ p ss ∧ pN = p + sizeL ss := by
   simp only [LCert.partOk] at h
   obtain ⟨x, hf, hx⟩ := option_rec_some h
-  have hx' : x.1 = pN := Nat.eq_of_beq_eq_true hx
+  have hx' : x.1 = pN := Nat.eq_of_beq_eq_true (Bool.and_eq_true _ _ ▸ hx).1
   exact ⟨steps_of_fold (stAt_good hroot p) hf, by rw [← hx']; exact (foldL_spec ss hf).1⟩
 
 theorem steps_append {c : Ctx} {p : ℕ} {l1 l2 : List Stmt} (h1 : D.Steps F c p l1)

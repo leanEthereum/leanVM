@@ -113,9 +113,10 @@ theorem codeAt_spec (hY : D.lay.ok = true) {ins : OffsetInstruction}
     LaneSpec D o ins ∧ ∃ b' cs' ce' e' r', RunI D r' (o + 1) b' cs' ce' e' ∧
       rest (o + 1) (Nat.shiftRight x codeW) (k - 1) ls b' cs' ce' e' r' = true := by
   have hy : Nat.mod x (Nat.pow 2 codeW) = D.lane o := by
+    have key : ∀ w, Nat.mod x (Nat.pow 2 w) = lane x w 0 := fun w ↦ by rw [lane_zero_right]; rfl
     have := hl.1 0 hk
     rw [Nat.add_zero] at this
-    rw [← this, lane_zero_right]; rfl
+    rw [key, this]
   have go : ∀ b cs ce e r, r < D.lay.nr → (D.lay.run r).x ≤ o → o < e → e = D.lay.rEnd r →
       b = (D.lay.run r).b → cs = (D.lay.blk b).cs → ce = (D.lay.blk b).ce →
       ((((laneIs (Nat.mod x (Nat.pow 2 codeW)) ins = true ∧ laneBid (Nat.mod x (Nat.pow 2 codeW)) = b) ∧
