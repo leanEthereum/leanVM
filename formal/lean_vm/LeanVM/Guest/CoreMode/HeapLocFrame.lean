@@ -281,7 +281,7 @@ def curOf (g : G) (s : Stmt) : Cur :=
   | .call f _ _ => match g.sigOf f with
     | G => ⟨G.pre, G.preR, G.post, 0, G.postR, 0, G.retM, 0, G.preP, G.prePR, G.postP, 0, G.postPR, 0⟩
   | .callIf _ f _ => match g.sigOf f with
-    | G => ⟨G.pre, G.preR, [], 0, G.postR, 0, [], 0, G.preP, G.prePR, [], 0, [], 0⟩
+    | G => ⟨G.pre, G.preR, [], 0, G.postR, 0, [], 0, G.preP, G.prePR, [], 0, G.postPR, 0⟩
   | .ret _ => match g.lp with
     | some _ => ⟨g.own.post, g.own.postR, [], 0, [], 0, [], 0, g.own.postP, g.own.postPR, [], 0, [], 0⟩
     | none => ⟨g.own.post, g.own.postR, [], 0, [], 0, g.own.retM, 0, g.own.postP, g.own.postPR, [], 0, [], 0⟩
@@ -750,7 +750,8 @@ theorem stk_step (hn : sizeL ss < 1048575) {q : ℕ} {s : Stmt} {c : Ctx} (hq : 
           obtain ⟨hadv, harms, hany⟩ := hent 0 k (by omega) (by simpa using gr) gnx (by rw [ga, hca]; omega)
             (by rw [hA0, hAk]; omega)
           obtain ⟨hin, hpwn, hcn⟩ := hfin
-            ⟨g'.t, g'.x, g'.ite, (armsOf br').drop (k + 1), k + 1, k, c.a, g'.pa, g'.pe, (c.a, c.e, !endsRetR bk) :: g'.arms, g'.emp || decide (0 < k)⟩
+            ⟨g'.t, g'.x, g'.ite, (armsOf br').drop (k + 1), k + 1, k, c.a, g'.pa, g'.pe, (c.a, c.e, !endsRetR bk) ::
+                g'.arms, g'.emp || decide (0 < k)⟩
             g' rest hd hg'c ⟨br', ct', h0, hbr0, h01, h02, hg'c, g2, g3, g4, g5,
             .inr ⟨k, bk, hbk, hk1, hk2, rfl, rfl, rfl, hca, by rw [harms, garms]; simp [entd],
               by rw [hany, gemp]; simp⟩⟩
@@ -781,7 +782,8 @@ theorem stk_step (hn : sizeL ss < 1048575) {q : ℕ} {s : Stmt} {c : Ctx} (hq : 
               unfold armSt at hi2 hAk ⊢; omega
             obtain ⟨hadv, harms, hany⟩ := hent (i + 1) (k - (i + 1)) (by omega) gr gnx hga hA
             obtain ⟨hin, hpwn, hcn⟩ := hfin
-              ⟨g'.t, g'.x, g'.ite, (armsOf br').drop (k + 1), k + 1, k, c.a, g'.pa, g'.pe, (c.a, c.e, !endsRetR bk) :: g'.arms, g'.emp || decide (0 < k - (i + 1))⟩
+              ⟨g'.t, g'.x, g'.ite, (armsOf br').drop (k + 1), k + 1, k, c.a, g'.pa, g'.pe, (c.a, c.e, !endsRetR bk) ::
+                  g'.arms, g'.emp || decide (0 < k - (i + 1))⟩
               g' rest hd hg'c ⟨br', ct', h0, hbr0, h01, h02, hg'c, g2, g3, g4, g5,
               .inr ⟨k, bk, hbk, hk1, hk2, rfl, rfl, rfl, hca, by rw [harms, garms],
                 by rw [hany, any_take_succ hbi, hbie, Bool.or_false, gemp]⟩⟩
@@ -858,7 +860,8 @@ theorem InOk.arm {q : ℕ} {fs : List Fr} (h : InOk ss q fs) {f : Fr} (hf : f �
 nonempty, with its end and whether it falls through, and its arms end where the branch's subtree does. -/
 theorem PopOk.join {q : ℕ} {pp : List Fr} (h : PopOk ss q pp) {f : Fr} (hf : f ∈ pp) (hr : f.rest = [])
     (he : f.emp = false) : ∃ br ct, AtB ss f.t br ct ∧ IsBr br ∧ f.t + size br = q ∧ f.pa = ct.a ∧ f.pe = ct.e ∧
-      f.fe = q ∧ (∀ (i : ℕ) (b : List Stmt), (armsOf br)[i]? = some b → b ≠ []) ∧ f.arms = entd (f.t + 1) (armsOf br) := by
+      f.fe = q ∧ (∀ (i : ℕ) (b : List Stmt), (armsOf br)[i]? = some b → b ≠ []) ∧ f.arms = entd (f.t + 1) (armsOf br)
+          := by
   obtain ⟨br, ct, h1, h2, h3, -, -, -, g4, g5, ⟨-, gr, -, -, garms, -⟩ | ⟨i, b, hb, hi1, hi2, gr, -, -, -, garms,
     gemp⟩⟩ := h f hf
   · rw [hr] at gr

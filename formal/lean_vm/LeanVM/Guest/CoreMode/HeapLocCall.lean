@@ -122,6 +122,7 @@ theorem one_cur {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} 
       | pre h => exact preV_cur h
       | sum => exact .refl _
       | run _ _ _ _ _ hs => exact Cur.sub_setRb (skipTo_mem hs).2
+      | runQ _ _ _ _ _ hs => exact Cur.sub_setQb (skipTo_mem hs).2
     | ret _ _ h =>
       cases h with
       | pre h => exact preV_cur h
@@ -145,6 +146,7 @@ def ExSem (T : Tabs) (σ : Val) (P : PRun → Prop) (Pq : PRun → ℕ → Prop)
   | .rdef c0 S lo hi => P ⟨dec T c0, S, dec T lo, dec T hi⟩
   | .qdef c0 S lo hi k => Pq ⟨dec T c0, S, dec T lo, dec T hi⟩ k
   | .fac l acc fin nx => (dec T fin).valW (vw σ) = (dec T acc).valW (vw σ) * facW σ l → ExSem T σ P Pq nx
+  | .cells _ nx | .mem _ _ nx => ExSem T σ P Pq nx
   | _ => True
 
 variable {T : Tabs} {S : Sem} {q : ℕ}
@@ -153,12 +155,14 @@ theorem exSem_srcEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} 
     ExSem T σ P Pq (srcEx r lv l) := by
   unfold srcEx; split <;> trivial
 
-theorem exSem_sigCellX_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv v off c : ℕ}
+theorem exSem_sigCellX_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv
+    v off c : ℕ}
     {nx e : Ex} (hs : sigCellX sl cc lv v off c nx = some e) (hnx : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
   rcases sigCellX_cases hs with ⟨-, -, fl, -, -, rfl⟩ | ⟨-, -, rfl⟩
   exacts [fun _ ↦ hnx, hnx]
 
-theorem exSem_sigRun_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {s' : CRun} {x : ℕ} {nx e : Ex}
+theorem exSem_sigRun_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {s' : CRun} {x :
+    ℕ} {nx e : Ex}
     (hs : sigRun sl s' x nx = some e) (hnx : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
   unfold sigRun at hs
   exact exSem_sigCellX_of (cond_none hs).2 hnx
@@ -232,9 +236,34 @@ theorem run_of_post {rd : Reader} {σ : Val} {W : K → Prop} {G : HSig} {ws : L
 /-! ## Along the items -/
 
 /-- **An item keeps what is expected sound**, a statement's own item by `hstmt`. -/
+theorem exSem_cellsEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {l : List CCell} {nx : Ex}
+    (h : ExSem T σ P Pq nx) : ExSem T σ P Pq (cellsEx l nx) := by
+  unfold cellsEx; split <;> exact h
+
+theorem exSem_witAt {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {g : G} {fs : List Fr} {x cw : ℕ}
+    {nx e : Ex} (h : witAt g fs x cw nx = some e) (hn : ExSem g.T σ P Pq nx) : ExSem g.T σ P Pq e := by
+  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, rfl⟩
+  exacts [hn, exSem_cellsEx hn, hn]
+
+theorem exSem_pts {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S n : ℕ} {nx : Ex}
+    (h : ptsNext c S n = some nx) : ExSem T σ P Pq nx := by
+  unfold ptsNext at h
+  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  · cases h; trivial
+  · obtain ⟨-, h⟩ := cond_some h; cases h; trivial
+
+theorem exSem_ptsEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S lo hi : ℕ} {e : Ex}
+    (h : ptsEx c S lo hi = some e) : ExSem T σ P Pq e := by
+  unfold ptsEx at h
+  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  · cases h; trivial
+  · rw [natSeq_eq] at h; obtain ⟨-, h⟩ := cond_some h; cases h; trivial
+
 theorem exSem_one {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {so : Option Stmt} {c : Ctx}
-    {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} {P : PRun → Prop} {Pq : PRun → ℕ → Prop}
-    (ho : one g q (siOf g q c so) c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q)
+    {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} {P : PRun → Prop} {Pq :
+        PRun → ℕ → Prop}
+    (ho : one g q (siOf g q c so) c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true) (hxq : fld x 5
+        1048576 = q)
     (hex : ExSem g.T S.σ P Pq ex)
     (hstmt : ∀ s cn'' cu'' ex'', so = some s → stmtItem g q s c cn cu x (x % 32) = some (cn'', cu'', ex'') →
       ExSem g.T S.σ P Pq ex'') : ExSem g.T S.σ P Pq ex' := by
@@ -251,6 +280,11 @@ theorem exSem_one {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {so : O
   | joinW => exact exSem_srcEx ..
   | joinR => exact exSem_srcEx ..
   | stmt _ _ _ hs h => exact hstmt _ _ _ _ hs h
+  | wit he => exact exSem_witAt he trivial
+  | pts hn he => exact exSem_witAt he (exSem_pts hn)
+  | ptsR _ _ _ _ _ he => exact exSem_ptsEx he
+  | mem => exact hex
+  | cells => exact exSem_cellsEx hex
   | _ => trivial
 
 /-- A needed point, run, pointer fact or pointer run's item expects a witness or nothing. -/
@@ -259,10 +293,11 @@ theorem preV_ex {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl 
   cases h with
   | pt _ _ _ _ he => exact exSem_sigCellX_of he trivial
   | run _ _ _ _ he => exact exSem_sigRun_of he trivial
-  | pf _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+  | pf _ _ _ _ _ he => exact exSem_sigCellX_of he (by cases Nat.beq (fld x 301 16) 1 <;> trivial)
   | q _ _ _ _ _ _ he => exact exSem_sigRun_of he trivial
 
-theorem loopRetV_ex {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn}
+theorem loopRetV_ex {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k
+    : ℕ} {cn' : Cn}
     {cu' : Cur} {e : Ex} (h : LoopRetV m ip ei cn cu x k cn' cu' e) : ExSem T σ P Pq e := by
   cases h with
   | pt _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
@@ -298,7 +333,8 @@ theorem path_noCall {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {s : 
 /-- **At a call**, what its items expect is sound, given that each run the callee guarantees, at the call's slots,
 satisfies `P`, and each pointer run, with its offsets' count, `Pq`. -/
 theorem path_call {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {f : String}
-    {args rets : List V} {w : ℕ → E} (hsl : SlotOk S.σ (callSlot args rets (g.sigOf f).retM) w) {P : PRun → Prop} {Pq : PRun → ℕ → Prop}
+    {args rets : List V} {w : ℕ → E} (hsl : SlotOk S.σ (callSlot args rets (g.sigOf f).retM) w) {P : PRun → Prop} {Pq :
+        PRun → ℕ → Prop}
     (hP : ∀ s' ∈ (g.sigOf f).postR, ∀ R : PRun, R.stride = s'.stride → R.base.valW (vw S.σ) = s'.base.valW w →
       R.lo.valW (vw S.σ) = (idxC s'.lo).valW w → R.hi.valW (vw S.σ) = (idxC s'.hi).valW w → P R)
     (hPq : ∀ s' offs, (s', offs) ∈ (g.sigOf f).postPR → ∀ R : PRun, R.stride = s'.stride →
@@ -321,7 +357,7 @@ theorem path_call {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hE : GoodE g.
       cases h1
       cases hc with
       | pre h => exact preV_ex h
-      | post _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+      | post _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
       | postP _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
       | retM _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
       | @postR s' _ _ _ hk _ hsk he =>
@@ -383,6 +419,7 @@ theorem one_sumOk {g : G} (hG : GoodAt g.T S q) {cv : V} {f : String} {args : Li
       cases hc with
       | pre hp => rw [preV_cn hp]; exact h
       | run => exact h
+      | runQ => exact h
       | sum _ hk _ hcv =>
         intro _
         refine ⟨_, _, fld_lt _ _ _ (by norm_num), fld_lt _ _ _ (by norm_num), by cases cn; rfl, ?_⟩
@@ -411,12 +448,17 @@ theorem one_sumOk {g : G} (hG : GoodAt g.T S q) {cv : V} {f : String} {args : Li
   | _ => exact h
 
 /-- **At a conditional call**, its guard's sum is kept, and what its items expect is sound, given that each run
-the callee guarantees, at the call's slots, with the guard the sum of its bounds, satisfies `P`. -/
+the callee guarantees, at the call's slots, with the guard the sum of its bounds, satisfies `P`, and each pointer run,
+with its offsets' count, `Pq`. -/
 theorem path_callIf {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {cv : V} {f : String}
     {args : List V} {w : ℕ → E} (hsl : SlotOk S.σ (argSlot args) w) {P : PRun → Prop} {Pq : PRun → ℕ → Prop}
     (hP : ∀ s' ∈ (g.sigOf f).postR, ∀ R : PRun, R.stride = s'.stride → R.base.valW (vw S.σ) = s'.base.valW w →
       R.lo.valW (vw S.σ) = (idxC s'.lo).valW w → R.hi.valW (vw S.σ) = (idxC s'.hi).valW w →
-      S.σ cv = R.lo.valW (vw S.σ) + R.hi.valW (vw S.σ) → P R) {c : Ctx}
+      S.σ cv = R.lo.valW (vw S.σ) + R.hi.valW (vw S.σ) → P R)
+    (hPq : ∀ s' offs, (s', offs) ∈ (g.sigOf f).postPR → ∀ R : PRun, R.stride = s'.stride →
+      R.base.valW (vw S.σ) = s'.base.valW w → R.lo.valW (vw S.σ) = (idxC s'.lo).valW w →
+      R.hi.valW (vw S.σ) = (idxC s'.hi).valW w → S.σ cv = R.lo.valW (vw S.σ) + R.hi.valW (vw S.σ) →
+      Pq R (rngGot offs)) {c : Ctx}
     {pp fs : List Fr} {cn0 : Cn} (hs0 : cn0.s = 0) {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex}
     (h : Path g q (some (.callIf cv f args)) c pp fs cn0 (curOf g (.callIf cv f args)) .none L cn cu ex)
     (hI : ∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) : SumOk g.T S.σ cv cn ∧ ExSem g.T S.σ P Pq ex := by
@@ -443,6 +485,19 @@ theorem path_callIf {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt
         have hhi := fld_lt x 233 18446744073709551616 (by norm_num)
         refine exSem_sigRun h0 hG.E hsl he (hx.2 ▸ def_run (item_k hx.1 hk (by omega))) fun hb hl hh ↦
           hP s' hs' _ rfl hb hl hh ?_
+        rw [hsum]
+        rcases hJX with e | e
+        · obtain ⟨rfl, rfl⟩ : J = fld x 169 18446744073709551616 ∧ X = fld x 233 18446744073709551616 := by omega
+          rfl
+        · obtain ⟨rfl, rfl⟩ : J = fld x 233 18446744073709551616 ∧ X = fld x 169 18446744073709551616 := by omega
+          exact add_comm _ _
+      | @runQ s' offs _ _ _ hk _ hs0' hJX hsk he =>
+        have hs' : (s', offs) ∈ (g.sigOf f).postPR := (path_cur hpa).qb _ (skipTo_mem hsk).1
+        obtain ⟨J, X, hJ, hX, hsJ, hsum⟩ := hS hs0'
+        have hlo := fld_lt x 169 18446744073709551616 (by norm_num)
+        have hhi := fld_lt x 233 18446744073709551616 (by norm_num)
+        refine exSem_sigRun h0 hG.E hsl he (hx.2 ▸ def_run (item_k hx.1 hk (by omega))) fun hb hl hh ↦
+          hPq s' offs hs' _ rfl hb hl hh ?_
         rw [hsum]
         rcases hJX with e | e
         · obtain ⟨rfl, rfl⟩ : J = fld x 169 18446744073709551616 ∧ X = fld x 233 18446744073709551616 := by omega

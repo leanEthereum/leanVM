@@ -80,20 +80,25 @@ theorem pathOf_ok {σ : Val} {ss : List Stmt} {q : ℕ} {fs : List Fr} (hin : In
 variable {T : Tabs} {S : Sem} {q : ℕ}
 
 /-- A side of a fact against the index it is checked to be (`idxOk`). -/
-theorem side_idx (h0 : B0 T) (hE : GoodE T S q) {r v f : ℕ} {i : CIdx} (hs : side T q r v f = true)
-    (hi : idxOk r v i = true) : (idxC i).valW (vw S.σ) = (dec T f).valW (vw S.σ) := by
+theorem side_idx (h0 : B0 T) (hE : GoodE T S q) {r v f : ℕ} {i : CIdx} (hs : sideR T q r v f = true)
+    (hi : idxOk T r v f i = true) : (idxC i).valW (vw S.σ) = (dec T f).valW (vw S.σ) := by
+  unfold sideR at hs
   cases i with
   | num n =>
     simp only [idxOk, Bool.and_eq_true] at hi
+    rw [beq_t hi.1, show Nat.beq 1048575 1048574 = false from rfl, Bool.false_or] at hs
     rcases side_valW h0 hE hs with ⟨-, -, hd⟩ | ⟨hr, -⟩
     · rw [hd, ← beq_t hi.2]; rfl
-    · exact absurd (beq_t hi.1) hr
+    · exact absurd rfl hr
   | val w =>
     simp only [idxOk, Bool.and_eq_true, Bool.not_eq_true'] at hi
+    rw [hi.1.2, Bool.false_or] at hs
     rcases side_valW h0 hE hs with ⟨hr, -⟩ | ⟨-, hd⟩
-    · rw [hr] at hi; cases hi.1
+    · rw [hr] at hi; cases hi.1.1
     · rw [hd, ← beq_t hi.2, idxC, valW_baseC]
-  | mono _ => cases hi
+  | mono cc =>
+    simp only [idxOk, Bool.and_eq_true] at hi
+    exact (valW_cellV hi.2 S.σ).symm
 
 theorem mem_expFacts {M : CCell} {e : ℕ} (he : e + 1 < 4294967296) :
     (0 < e → (⟨[], e - 1⟩, M) ∈ expFacts M e) ∧ (M, ⟨[], e + 1⟩) ∈ expFacts M e := by
@@ -172,27 +177,27 @@ theorem fact_ok {g : G} (W : Wk g S.ss) (h0 : B0 g.T)
   unfold factJ at hJ
   rcases cond_t hJ with ⟨hl, hJ⟩ | ⟨hl, hJ⟩
   · rw [beq_t hl] at h
-    have hs : (side g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
-        (lane g.T.F (3 * fld x 89 1048576)) && side g.T (fld x 5 1048576) (fld x 149 1048576)
+    have hs : (sideR g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
+        (lane g.T.F (3 * fld x 89 1048576)) && sideR g.T (fld x 5 1048576) (fld x 149 1048576)
         (fld x 169 18446744073709551616) (lane g.T.F (3 * fld x 89 1048576 + 1))) = true := h
     simp only [Bool.and_eq_true] at hs
     split at hJ
     · rename_i a b hab
-      simp only [Bool.and_eq_true] at hJ
+      simp only [sidesOk, natSeq_eq, Bool.and_eq_true] at hJ
       exact (ltF_congr (side_idx h0 hE hs.1 hJ.1) (side_idx h0 hE hs.2 hJ.2)).mp
         (hterm (a, b) (List.mem_of_getElem? (by rw [← nth_eq]; exact hab)))
     · cases hJ
   rcases cond_t hJ with ⟨hl', hJ⟩ | ⟨hl', hJ⟩
   · rw [beq_t hl'] at h
-    have hs : (side g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
-        (lane g.T.F (3 * fld x 89 1048576)) && side g.T (fld x 5 1048576) (fld x 149 1048576)
+    have hs : (sideR g.T (fld x 5 1048576) (fld x 129 1048576) (fld x 25 18446744073709551616)
+        (lane g.T.F (3 * fld x 89 1048576)) && sideR g.T (fld x 5 1048576) (fld x 149 1048576)
         (fld x 169 18446744073709551616) (lane g.T.F (3 * fld x 89 1048576 + 1))) = true := h
     simp only [Bool.and_eq_true] at hs
     split at hJ
     · rename_i r0 hr0
       split at hJ
       · rename_i a b hu
-        simp only [Bool.and_eq_true] at hJ
+        simp only [sidesOk, natSeq_eq, Bool.and_eq_true] at hJ
         have := unU_ok hpath hu (hres r0 (List.mem_of_getElem? (by rw [← nth_eq]; exact hr0)))
         exact (ltF_congr (side_idx h0 hE hs.1 hJ.1) (side_idx h0 hE hs.2 hJ.2)).mp this
       · cases hJ

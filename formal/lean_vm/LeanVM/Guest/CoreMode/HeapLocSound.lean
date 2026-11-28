@@ -70,6 +70,7 @@ theorem callIf_pre_view {g : G} {q : ℕ} {cv : V} {f : String} {args : List V} 
     | pre h => exact .inl h
     | sum => exact .inr (.inr ⟨rfl, rfl, rfl, rfl⟩)
     | run h => exact .inr (.inl h)
+    | runQ h => exact .inr (.inl h)
   | load h1 => cases h1
   | loadW h1 => cases h1
   | log2 h1 => cases h1
@@ -138,16 +139,17 @@ theorem semOf_ok {rd : Reader} {σ : Val} {es : List Ev} {vs : List V} (hw : Mem
 /-- **Every event's needs are written before it** on a returning path of a walked body, given the rows live at each
 position it runs. -/
 theorem reads_of (W : Wk (gOf T pows sigOf f H) f.body) (he : entryOk T n f.params.length H = true) {rd : Reader}
-    {σ : Val} {es : List Ev} {vs : List V} (hw : Memory.walk σ f.body = .ret es vs)
+    {σ : Val} {es : List Ev} {vs : List V} (hw : Memory.walk σ f.body = .ret es vs) (hres : ResF H σ)
     (hG : ∀ q, (semOf sigOf H rd σ f).Runs q → (semOf sigOf H rd σ f).HM q → GoodAt T (semOf sigOf H rd σ f) q) :
     ReadsOkP sigOf H rd σ (f.params.map σ) es := by
   obtain ⟨ht, hp, -, -, -, -, hK, hk⟩ := entryOk_parts he
-  obtain ⟨hS0, h0, -, -⟩ := tabsOk_parts ht
+  obtain ⟨h0, -, -⟩ := tabsOk_parts ht
   have key := readsOkP_of_pos (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) (ws0 := f.params.map σ) (p := 0)
     (ss := f.body) ⟨sizeL f.body, 1048575, 0⟩ fun q s c' hat hr e hev hM ↦ ?_
   · rwa [hw] at key
   have hG := hG q hr hM
-  obtain ⟨pp, fs, L, cnE, cuE, hst, hI, hfin⟩ := pos_steps W hat
+  obtain ⟨pp, fs, L, cnE, cuE, hin, hst, hI, hfin⟩ := pos_steps W hat
+  have hpo : PathOk (gOf T pows sigOf f H) (semOf sigOf H rd σ f) fs := ⟨pathOf_ok hin hr, hres⟩
   show ReqOk sigOf H rd σ ((semOf sigOf H rd σ f).W q) e
   cases s with
   | atom a =>
@@ -158,7 +160,7 @@ theorem reads_of (W : Wk (gOf T pows sigOf f H) f.body) (he : entryOk T n f.para
     · rename_i d ptr off
       obtain ⟨hsome, rfl⟩ := hx
       have hsome : (readWitT H.readT d ptr off).isSome = true := hsome
-      refine steps_load (g := gOf T pows sigOf f H) h0 hp hS0 hG (fun i hv ↦ ?_) hst hI rfl fun hk0 ↦ ?_
+      refine steps_load (g := gOf T pows sigOf f H) h0 hp hG hpo (fun i hv ↦ ?_) hst hI rfl fun hk0 ↦ ?_
       · cases hn : notRead (gOf T pows sigOf f H) d ptr off i hv
         · rfl
         · rw [notRead_none hK hk rfl hn] at hsome; cases hsome
@@ -166,13 +168,13 @@ theorem reads_of (W : Wk (gOf T pows sigOf f H) f.body) (he : entryOk T n f.para
     · rename_i ptr off len nbits a' b'
       obtain ⟨k, hk', rfl⟩ := hx
       have hfin : Nat.beq cnE.k (min nbits len) = true := hfin
-      exact steps_bits (g := gOf T pows sigOf f H) h0 hp hS0 hG hst hI k (Nat.zero_le _) (by rw [beq_t hfin]; exact hk')
+      exact steps_bits (g := gOf T pows sigOf f H) h0 hp hG hpo hst hI k (Nat.zero_le _) (by rw [beq_t hfin]; exact hk')
     · exact hx.elim
   | call f' args rets =>
     subst hev
     simp only [fin, Bool.and_eq_true] at hfin
     obtain ⟨⟨hd, h1⟩, h2⟩ := hfin
-    exact callReq_ok rfl (steps_pre (g := gOf T pows sigOf f H) h0 hp hS0 hG (slotOk_arg σ args []) call_pre_view hst
+    exact callReq_ok rfl (steps_pre (g := gOf T pows sigOf f H) h0 hp hG hpo (slotOk_arg σ args []) call_pre_view hst
       hI hd) h1 h2
   | callIf cv f' args =>
     rcases hev with rfl | rfl
@@ -181,7 +183,7 @@ theorem reads_of (W : Wk (gOf T pows sigOf f H) f.body) (he : entryOk T n f.para
       obtain ⟨⟨hd, h1⟩, h2⟩ := hfin
       split
       · trivial
-      · exact callReq_ok rfl (steps_pre (g := gOf T pows sigOf f H) h0 hp hS0 hG (slotOk_arg σ args [])
+      · exact callReq_ok rfl (steps_pre (g := gOf T pows sigOf f H) h0 hp hG hpo (slotOk_arg σ args [])
           callIf_pre_view hst hI hd) h1 h2
   | ite x z n => subst hev; trivial
   | match_ x arms => exact hev.elim
@@ -204,14 +206,15 @@ theorem ret_ok (h : okBody T pows sigOf f H n ends I = true) (hpw : pows.Ok) {rd
   obtain ⟨-, W, -⟩ := okBody_wk h
   obtain ⟨-, -, -, -, -, hterm, he, -⟩ := okBody_parts h
   obtain ⟨ht, hp, -, -⟩ := entryOk_parts he
-  obtain ⟨hS0, h0, -⟩ := tabsOk_parts ht
+  obtain ⟨h0, -, -⟩ := tabsOk_parts ht
   have hlp : (gOf T pows sigOf f H).lp = none := lpOf_none hterm
   obtain ⟨q, c', hat, hr⟩ := walk_ret ⟨sizeL f.body, 1048575, 0⟩ 0 f.body hw
   have hm : (semOf sigOf H rd σ f).HM q := fun e he ↦ hM e (by
     have h' : e ∈ (Memory.walk σ f.body).evs := before_sub he
     rwa [hw] at h')
   have hG := body_good h hpw hS hres hr hm
-  obtain ⟨pp, fs, L, cnE, cuE, hst, hI, hfin⟩ := pos_steps W hat
+  obtain ⟨pp, fs, L, cnE, cuE, hin, hst, hI, hfin⟩ := pos_steps W hat
+  have hpo : PathOk (gOf T pows sigOf f H) (semOf sigOf H rd σ f) fs := ⟨pathOf_ok hin hr, hres⟩
   simp only [fin, hlp, retFin, Bool.and_eq_true, List.isEmpty_iff] at hfin
   obtain ⟨⟨hd, hmb⟩, ⟨⟨⟨⟨hpv, hre⟩, hpq⟩, hpn⟩, hprn⟩⟩ := hfin
   have hcu : curOf (gOf T pows sigOf f H) (.ret vs) =
@@ -223,9 +226,9 @@ theorem ret_ok (h : okBody T pows sigOf f H n ends I = true) (hpw : pows.Ok) {rd
   replace hpq : H.sig.postQ = [] := hpq
   replace hpn : H.sig.postN = [] := hpn
   replace hprn : H.sig.postRN = [] := hprn
-  have hpre := steps_pre (g := gOf T pows sigOf f H) h0 hp hS0 hG (slotOk_ret σ f.params.length vs) (ret_pre_view hlp)
+  have hpre := steps_pre (g := gOf T pows sigOf f H) h0 hp hG hpo (slotOk_ret σ f.params.length vs) (ret_pre_view hlp)
     hst hI hd
-  have hretM := steps_retM (g := gOf T pows sigOf f H) h0 hp hS0 hG hlp hst hI hmb
+  have hretM := steps_retM (g := gOf T pows sigOf f H) h0 hp hG hpo hlp hst hI hmb
   have hws : f.params.map σ = (List.range f.params.length).map (vw σ) := by
     conv_lhs => rw [okBody_params h]
     rw [List.map_map]; rfl
@@ -257,7 +260,8 @@ theorem okBody_spec (h : okBody T pows sigOf f H n ends I = true) : HeapCSpec po
   obtain ⟨-, W, -⟩ := okBody_wk h
   obtain ⟨-, -, -, -, -, -, he, -⟩ := okBody_parts h
   refine ⟨okBody_params h, okBody_loop h, fun hpw _ _ _ _ _ hw hh _ hres _ _ ↦
-    ⟨reads_of W he hw fun _ hr hm ↦ body_good h hpw (semOf_ok hw hh) hres hr hm, fun hM ↦ ret_ok h hpw hw hh hres hM⟩⟩
+    ⟨reads_of W he hw hres fun _ hr hm ↦ body_good h hpw (semOf_ok hw hh) hres hr hm, fun hM ↦ ret_ok h hpw hw hh hres
+        hM⟩⟩
 
 end
 

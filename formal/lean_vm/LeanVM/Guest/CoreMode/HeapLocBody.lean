@@ -60,7 +60,7 @@ theorem wk_of {g : G} {ss : List Stmt} {n m : ℕ} {ends I : List ℕ} {st : WS}
     (he : entryOk g.T n m H = true) (hw : walk g ss n ends (st0 I H.sig) = some (n, st)) (hd : done g.T st = true) :
     n = sizeL ss ∧ ∃ W : Wk g ss, W.F 0 = st0 I H.sig := by
   obtain ⟨ht, -, -, hpr, hpp, hpq, -⟩ := entryOk_parts he
-  obtain ⟨-, h0, hn, -⟩ := tabsOk_parts ht
+  obtain ⟨h0, hn, -⟩ := tabsOk_parts ht
   obtain ⟨hp, F, hF0, hs, hx⟩ := walk_spec hw
   obtain ⟨-, hc⟩ := done_spec hd
   subst hp
@@ -103,7 +103,7 @@ theorem good_of (W : Wk (gOf T pows sigOf f H) f.body) (hW0 : W.F 0 = st0 I H.si
     (hS : (semOf sigOf H rd σ f).Ok) (hres : ResF H σ) {q : ℕ} (hr : (semOf sigOf H rd σ f).Runs q)
     (hm : (semOf sigOf H rd σ f).HM q) : GoodAt T (semOf sigOf H rd σ f) q := by
   obtain ⟨ht, hp, hpre, hpr, hpp, hpq, -⟩ := entryOk_parts he
-  obtain ⟨-, h0, -, hnW⟩ := tabsOk_parts ht
+  obtain ⟨h0, -, hnW⟩ := tabsOk_parts ht
   have hW := pre_written (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) hpar
   have hP : ∀ k < T.nP, ∀ q, (semOf sigOf H rd σ f).Hd (.w (dec T (lane T.P k))) q := fun k hk q ↦
     HFact.w_preRow hpre hk (hW q)

@@ -145,7 +145,8 @@ inductive Org (W : Wk g ss) : ℕ → ℕ → ℕ → Prop
   | fact {r q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {x : ℕ} : FactAt W r q so c pp fs x →
       scOf g.T 2 r = factSc q c → Org W 2 r (q * 3145728 + 1048576)
   | join {i r q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {f : Fr} {L : List ℕ} {cn : Cn} {cu : Cur}
-      {cnE : Cn} {cuE : Cur} : i ≤ 1 → Site ss W.F q so c pp fs → f ∈ pp → f.rest = [] → f.emp = false →
+      {cnE : Cn} {cuE : Cur} : i ≤ 1 → (i = 0 → lane g.T.W (3 * r + 2) = 0) → Site ss W.F q so c pp fs → f ∈ pp →
+      f.rest = [] → f.emp = false →
       scOf g.T i r = f.fe + f.pe * 1048576 + f.pa * 1099511627776 → (∀ y ∈ L, y ∈ W.I0 ∧ fld y 5 1048576 = q) →
       Steps g q so c pp fs L cn cu (srcEx r i f.arms) cnE cuE → Org W i r (q * 3145728 + 1048575 - f.pa)
   | dflt {i r q : ℕ} {s : Stmt} {c : Ctx} : DefAt W i r q s c → scOf g.T i r = defSc q c →
@@ -169,7 +170,8 @@ theorem frAt_mem {t : ℕ} : ∀ {fs : List Fr} {f : Fr}, frAt t fs = some f →
     · rw [hb] at h; exact List.mem_cons_of_mem _ (frAt_mem h)
     · rw [hb] at h; cases h; exact List.mem_cons_self ..
 
-theorem srcEx_cases (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : srcEx r lv l = .none ∨ ∃ r' lv' l', srcEx r lv l = .src r' lv' l' := by
+theorem srcEx_cases (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : srcEx r lv l = .none ∨ ∃ r' lv' l', srcEx r lv l = .src r'
+    lv' l' := by
   unfold srcEx; split
   · exact .inl rfl
   · exact .inr ⟨_, _, _, rfl⟩
@@ -211,11 +213,11 @@ theorem Site.popOk {F : ℕ → WS} {q : ℕ} {so : Option Stmt} {c : Ctx} {pp f
   rcases h with ⟨-, -, -, -, h, -⟩ | ⟨-, -, -, -, h, -⟩ <;> exact h
 
 theorem dLoad_sc {T : Tabs} {x p r1 c r2 r3 X : ℕ} (h : dLoad T x p r1 c r2 r3 X = true)
-    (hn : fld x 149 1048576 ≠ 1048575) : lane T.W (2 * fld x 149 1048576 + 1) = X := by
+    (hn : fld x 149 1048576 ≠ 1048575) : lane T.W (3 * fld x 149 1048576 + 1) = X := by
   simp only [dLoad, natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at h
   rcases h.2 with h | h
   · exact absurd (beq_t h) hn
-  · exact beq_t h.2
+  · exact beq_t h.1.2
 
 /-- **A row a statement's item defines** has the scope `defSc`. -/
 theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
@@ -225,7 +227,7 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
   subst hq
   cases stmtItem_view hv with
   | load => have := bump_idx (bump_k cn _) hi he; omega
-  | loadW _ hk _ _ _ _ _ hn h85 hX =>
+  | loadW _ hk _ _ _ _ _ hn h85 hX _ =>
     obtain rfl := bump_idx (bump_wk cn) hi he
     have := dLoad_sc (def_load (item_k hI hk (by omega))) hn
     rw [h85, hX] at this
@@ -273,7 +275,7 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
   | call _ hc =>
     cases hc with
     | pre h => rw [preV_cn h] at he; omega
-    | post _ hk _ _ h85 hX =>
+    | post _ hk _ _ h85 hX _ =>
       obtain rfl := bump_idx (bump_w cn) hi he
       have := dLoad_sc (def_load (item_k hI hk (by omega))) (by have : cn.nW < g.T.nW := hr; omega)
       rw [h85, hX] at this
@@ -299,6 +301,7 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
     | pre h => rw [preV_cn h] at he; omega
     | sum => have := bump_idx (bump_s cn _) hi he; omega
     | run => omega
+    | runQ => omega
   | ret _ _ hr =>
     cases hr with
     | pre h => rw [preV_cn h] at he; omega
@@ -320,13 +323,18 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
   cases one_view ho with
   | wit => omega
   | witR => omega
+  | pts => omega
+  | ptsR => omega
+  | mem => omega
+  | cells => omega
   | facEnd => omega
   | facMid => omega
   | src => omega
   | rdef hk h25 _ _ _ _ h305 =>
     obtain rfl := bump_idx (bump_r cn1) hi (by rw [e1, e2])
     rcases hsite with ⟨s, rfl, hat, rfl, -, hin⟩ | ⟨-, rfl, -⟩
-    · refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, _, _, _, L1, L2, cnE, cuE, hin, hx, hL1, hL2, hxq, hpa, ho, e1, e2, hst,
+    · refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, _, _, _, L1, L2, cnE, cuE, hin, hx, hL1, hL2, hxq, hpa, ho, e1, e2,
+        hst,
         by omega, by omega, by omega⟩ ?_⟩
       obtain rfl : fld x 89 1048576 = r := h25.trans e1
       have h := def_rdef (item_k hIx hk (by omega))
@@ -338,7 +346,8 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
   | qdef hk h25 _ _ _ _ _ h305 =>
     obtain rfl := bump_idx (bump_q cn1) hi (by rw [e1, e2])
     rcases hsite with ⟨s, rfl, hat, rfl, -, hin⟩ | ⟨-, rfl, -⟩
-    · refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, _, _, _, L1, L2, cnE, cuE, hin, hx, hL1, hL2, hxq, hpa, ho, e1, e2, hst,
+    · refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, _, _, _, L1, L2, cnE, cuE, hin, hx, hL1, hL2, hxq, hpa, ho, e1, e2,
+        hst,
         by omega, by omega, by omega⟩ ?_⟩
       obtain rfl : fld x 89 1048576 = r := h25.trans e1
       have h := def_qd (item_k hIx hk (by omega))
@@ -362,19 +371,20 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
   | joinW hk hf hemp hrest hX hlv h25 =>
     obtain rfl := bump_idx (bump_w cn1) hi (by rw [e1, e2])
     subst e1
-    refine ⟨_, .join (by omega) hsite (frAt_mem hf) hrest hemp ?_ hL2 hst⟩
     have h := def_join (item_k hIx hk (by omega))
     unfold dJoin at h
     rw [hlv] at h
-    have h' : (Nat.blt (fld x 89 1048576) g.T.nW && Nat.beq (lane g.T.W (2 * fld x 89 1048576 + 1))
-      (fld x 233 18446744073709551616)) = true := h
+    have h' : (Nat.blt (fld x 89 1048576) g.T.nW && Nat.beq (lane g.T.W (3 * fld x 89 1048576 + 1))
+      (fld x 233 18446744073709551616) && Nat.beq (lane g.T.W (3 * fld x 89 1048576 + 2)) 0) = true := h
     simp only [Bool.and_eq_true] at h'
-    show lane g.T.W (2 * cn1.nW + 1) = _
-    rw [← h25, beq_t h'.2, hX]
+    refine ⟨_, .join (by omega) (fun _ ↦ by show lane g.T.W (3 * cn1.nW + 2) = 0; rw [← h25]; exact beq_t h'.2) hsite
+        (frAt_mem hf) hrest hemp ?_ hL2 hst⟩
+    show lane g.T.W (3 * cn1.nW + 1) = _
+    rw [← h25, beq_t h'.1.2, hX]
   | joinR hk hf hemp hrest hX hlv h25 =>
     obtain rfl := bump_idx (bump_r cn1) hi (by rw [e1, e2])
     subst e1
-    refine ⟨_, .join (by omega) hsite (frAt_mem hf) hrest hemp ?_ hL2 hst⟩
+    refine ⟨_, .join (by omega) (fun h ↦ by omega) hsite (frAt_mem hf) hrest hemp ?_ hL2 hst⟩
     have h := def_join (item_k hIx hk (by omega))
     unfold dJoin at h
     rw [hlv] at h
@@ -412,7 +422,7 @@ theorem org_bound (W : Wk g ss) {i r k : ℕ} (h : Org W i r k) :
     obtain ⟨h1, -, -⟩ := scope_lanes (lo := q) (hi := c.e) (b := c.a) (by omega) (by omega)
     rw [hsc, factSc, h1]
     exact ⟨by omega, fun h ↦ by omega, fun h ↦ by omega⟩
-  | @join _ _ q _ _ _ _ f _ _ _ _ _ hi hsite hfp hrest hemp hsc _ _ =>
+  | @join _ _ q _ _ _ _ f _ _ _ _ _ hi _ hsite hfp hrest hemp hsc _ _ =>
     obtain ⟨br, ct, hat, -, hq, hpa, hpe, hfe, -, -⟩ := hsite.popOk.join hfp hrest hemp
     have hs := atL_sub_e hat (Nat.zero_add _).symm
     have hb := hat.blk
@@ -426,25 +436,31 @@ theorem org_bound (W : Wk g ss) {i r k : ℕ} (h : Org W i r k) :
     rw [hsc, defSc, h1, h2, h3]
     exact ⟨by omega, fun _ ↦ .inr (by omega), fun _ _ ↦ by omega⟩
 
-/-- **A join's source** (kind 17, `lv = i`): a row of the join's table with the join row's fact, of the scope ending
-`c`. -/
+/-- **A join's source** (kind 17, `lv = i`): a row of the join's table whose fact gives the join row's (a cell with no
+word for `W`), of the scope ending `c`. -/
 theorem src_row {T : Tabs} {x p r1 c r2 r3 X i : ℕ} (h : dSrc T x p r1 c r2 r3 X = true) (hlv : fld x 297 16 = i)
-    (hi : i ≤ 1) : r2 < cnt T i ∧ rowF T i r2 = rowF T i r1 ∧ scOf T i r2 / 1048576 = c := by
+    (hi : i ≤ 1) (hz : i = 0 → lane T.W (3 * r1 + 2) = 0) : r2 < cnt T i ∧
+      (∀ rd W σ, (rowF T i r2).Holds rd W σ → (rowF T i r1).Holds rd W σ) ∧ scOf T i r2 / 1048576 = c := by
   unfold dSrc at h
   rw [hlv] at h
   rcases (by omega : i = 0 ∨ i = 1) with rfl | rfl
-  · have h' : (Nat.blt r1 T.nW && Nat.blt r2 T.nW && Nat.beq (lane T.W (2 * r2)) (lane T.W (2 * r1)) &&
-        Nat.beq (Nat.div (lane T.W (2 * r2 + 1)) 1048576) c) = true := h
+  · have h' : (Nat.blt r1 T.nW && Nat.blt r2 T.nW && Nat.beq (lane T.W (3 * r2)) (lane T.W (3 * r1)) &&
+        Nat.beq (Nat.div (lane T.W (3 * r2 + 1)) 1048576) c) = true := h
     simp only [Bool.and_eq_true] at h'
-    exact ⟨blt_t h'.1.1.2, by simp only [rowF]; rw [beq_t h'.1.2], beq_t h'.2⟩
+    refine ⟨blt_t h'.1.1.2, fun rd W σ hf ↦ ?_, beq_t h'.2⟩
+    simp only [rowF, HFact.Holds] at hf ⊢
+    rw [← beq_t h'.1.2, hz rfl]
+    exact ⟨hf.1, fun k hk ↦ absurd hk (by omega)⟩
   · have h' : (Nat.blt r1 T.nR && Nat.blt r2 T.nR && Nat.beq (lane T.R (5 * r2)) (lane T.R (5 * r1)) &&
-        Nat.beq (lane T.R (5 * r2 + 1)) (lane T.R (5 * r1 + 1)) && Nat.beq (lane T.R (5 * r2 + 2)) (lane T.R (5 * r1 + 2)) &&
+        Nat.beq (lane T.R (5 * r2 + 1)) (lane T.R (5 * r1 + 1)) && Nat.beq (lane T.R (5 * r2 + 2)) (lane T.R (5 * r1 +
+            2)) &&
         Nat.beq (lane T.R (5 * r2 + 3)) (lane T.R (5 * r1 + 3)) &&
         Nat.beq (Nat.div (lane T.R (5 * r2 + 4)) 1048576) c) = true := h
     simp only [Bool.and_eq_true] at h'
     refine ⟨blt_t h'.1.1.1.1.1.2, ?_, beq_t h'.2⟩
     simp only [rowF, runOf]
     rw [beq_t h'.1.1.1.1.2, beq_t h'.1.1.1.2, beq_t h'.1.1.2, beq_t h'.1.2]
+    exact fun _ _ _ h ↦ h
 
 /-- **A join after a branch**: a fact each falling arm has at its end, where it runs to its end. -/
 theorem joinD {S : Sem} {t : ℕ} {br : Stmt} {ct : Ctx} (hat : S.At t br ct) (hbr : IsBr br)
@@ -524,7 +540,7 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
         obtain ⟨-, h2, -⟩ := scope_lanes (lo := q' + 1) (hi := c'.e) (b := c'.a) (by omega) (by omega)
         rw [show lane g.T.E (3 * r' + 2) = _ from hsc', defSc, h2] at this
         omega
-  | @join _ _ q _ _ _ _ f L _ _ _ _ hi1 hsite hfp hrest hemp hsc hL hst =>
+  | @join _ _ q _ _ _ _ f L _ _ _ _ hi1 hz hsite hfp hrest hemp hsc hL hst =>
     obtain ⟨br, ct, hat, hbr, hq, hpa, hpe, hfe, hne, harms⟩ := hsite.popOk.join hfp hrest hemp
     have hq' := hsite.bounds.1
     have hb := hat.blk
@@ -537,12 +553,13 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
     obtain ⟨y, hy, hk, h25, h297, h105⟩ := steps_src hst _ hmem rfl
     dsimp only at h105
     obtain ⟨hr2, hrow, hsc2⟩ := src_row (def_src (item_k (W.hI y (hL y hy).1) hk (by omega))) h297 hi1
+      fun h ↦ by rw [h25]; exact hz h
     have hend := armSt_end (t := f.t) hb'
     have hsz := size_br hbr
     have hst1 : f.t + 1 ≤ armSt f.t (armsOf br) j := by unfold armSt; omega
     obtain ⟨e1, e2⟩ := src_lanes (hsc2.trans h105) (by omega)
     rw [h25] at hrow
-    rw [← hrow]
+    refine hrow _ _ _ ?_
     have hok := (below i _ (by omega) hr2 fun k' hk' ↦ ?_).2
     · rw [e1, e2] at hok
       exact hok harm hm

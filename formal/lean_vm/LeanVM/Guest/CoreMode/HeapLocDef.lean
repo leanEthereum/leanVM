@@ -68,10 +68,29 @@ theorem pk3V_eq {d a b : V} {c : ℕ} (h : pk3V d a b c = true) :
 
 /-- What may be expected at an atom: nothing, a witness, a join's sources. -/
 def ExA : Ex → Prop
-  | .none => True
-  | .wit _ => True
-  | .src .. => True
-  | _ => False
+  | .rdef .. | .qdef .. | .witR .. | .witQ .. | .fac .. => False
+  | .cells _ nx | .mem _ _ nx => ExA nx
+  | _ => True
+
+theorem exA_cellsEx {l : List CCell} {nx : Ex} (h : ExA nx) : ExA (cellsEx l nx) := by
+  unfold cellsEx; split <;> exact h
+
+theorem exA_witAt {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g fs x cw nx = some e) (hn : ExA nx) :
+    ExA e := by
+  rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, rfl⟩
+  exacts [hn, exA_cellsEx hn, hn]
+
+theorem exA_ptsNext {c S n : ℕ} {nx : Ex} (h : ptsNext c S n = some nx) : ExA nx := by
+  unfold ptsNext at h
+  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  · cases h; trivial
+  · obtain ⟨-, h⟩ := cond_some h; cases h; trivial
+
+theorem exA_ptsEx {c S lo hi : ℕ} {e : Ex} (h : ptsEx c S lo hi = some e) : ExA e := by
+  unfold ptsEx at h
+  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  · cases h; trivial
+  · rw [Exec.natSeq_eq] at h; obtain ⟨-, h⟩ := cond_some h; cases h; trivial
 
 theorem exA_srcEx (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : ExA (srcEx r lv l) := by
   unfold srcEx; split <;> trivial
@@ -83,7 +102,11 @@ theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 
   | refl => trivial
   | @tail L cn cu ex x cn' cu' ex' _ ho ih =>
     cases one_view ho with
-    | wit => trivial
+    | wit he => exact exA_witAt he trivial
+    | pts hn he => exact exA_witAt he (exA_ptsNext hn)
+    | ptsR _ _ _ _ _ he => exact exA_ptsEx he
+    | mem => exact ih
+    | cells => exact exA_cellsEx ih
     | witR => exact ih.elim
     | witQ => exact ih.elim
     | rdef => exact ih.elim
@@ -126,6 +149,10 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM 
   | wit => omega
   | witR => omega
   | witQ => omega
+  | pts => omega
+  | ptsR => omega
+  | mem => omega
+  | cells => omega
   | facEnd => omega
   | facMid => omega
   | src => omega
@@ -140,15 +167,24 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM 
     cases stmtItem_view hst with
     | load => have := bump_idx (bump_k cn1 _) hi (by rw [e1, e2]); omega
     | log2 => have := bump_idx (bump_k cn1 _) hi (by rw [e1, e2]); omega
-    | @loadW d ptr off hs hk _ hlv hptr hoff _ hn h85 _ =>
+    | @loadW d ptr off hs hk _ hlv hptr hoff _ hn h85 _ hY =>
       cases hs
       obtain rfl := bump_idx (bump_wk cn1) hi (by rw [e1, e2])
       obtain rfl : fld x 149 1048576 = r := h85.trans e1
       have hl := defW_load hG (item_k hIx hk (by omega)) hlv
-      obtain ⟨-, hc, -⟩ := hl.2 hn
-      show S.W (fld x 5 1048576 + 1) ((dec g.T (lane g.T.W (2 * fld x 149 1048576))).addr S.σ)
-      rw [hc, hl.1, ← vIs_eq hptr, hoff]
-      exact wAt_after hat hr hS.ns (e := .atom (.load d ptr off)) rfl rfl
+      obtain ⟨-, hc, -, hv⟩ := hl.2 hn
+      have hld : LoadHolds S.rd (S.σ ptr) off (S.σ d) := hev _ rfl
+      show (HFact.wv (dec g.T (lane g.T.W (3 * fld x 149 1048576))) (lane g.T.W (3 * fld x 149 1048576 + 2))).Holds
+        S.rd (S.W (fld x 5 1048576 + 1)) S.σ
+      rw [hc, hv]
+      refine ⟨?_, fun k hk ↦ ?_⟩
+      · rw [hl.1, ← vIs_eq hptr, hoff]
+        exact wAt_after hat hr hS.ns (e := .atom (.load d ptr off)) rfl rfl
+      · rcases hY with hY | hY
+        · omega
+        · rw [hk, Nat.add_sub_cancel] at hY
+          rw [hl.1, ← vIs_eq hptr, hoff, ← vIs_eq hY]
+          exact hld.2
     | @mul d a' b hs h25 _ hk =>
       cases hs
       obtain rfl := bump_idx (bump_e cn1) hi (by rw [e1, e2])

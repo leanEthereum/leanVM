@@ -103,7 +103,8 @@ theorem dec_isBase {c v off : ℕ} (h : isBase T c v off = true) : dec T c = ⟨
 /-! ## Product rows -/
 
 /-- The entries of the bases `b` from `i`. -/
-def tl (T : Tabs) (b i : ℕ) : List (ℕ × ℕ) := (List.range (b % 256 - i)).map fun j ↦ entB (lane T.BE (b / 256 + (i + j)))
+def tl (T : Tabs) (b i : ℕ) : List (ℕ × ℕ) := (List.range (b % 256 - i)).map fun j ↦ entB (lane T.BE (b / 256 + (i +
+    j)))
 
 theorem tl_zero (b : ℕ) : tl T b 0 = basesL T b := by simp [tl, basesL]
 
@@ -300,6 +301,16 @@ theorem valW_cellIs {m gh c : ℕ} {cc : CCell} (h : cellIs T m gh c cc = true) 
   rw [hd, CCell.valW, CCell.valW, prodW_slotV]
   simp only
   rw [prodW_congr (w := fun b ↦ vw σ (slotV m b)) fun be hbe ↦ (slotW_slotV σ m G (by have := hl be hbe; omega)).symm]
+
+/-- **A monomial over values** (`cellV`): the cell's word is the monomial's at the values' words. -/
+theorem valW_cellV {c : ℕ} {cc : CCell} (h : cellV T c cc = true) (σ : Val) :
+    (dec T c).valW (vw σ) = cc.valW (vw σ) := by
+  obtain ⟨hd, -, hl⟩ := dec_cellIs h
+  rw [hd, CCell.valW, CCell.valW, prodW_slotV]
+  congr 1
+  refine prodW_congr fun be hbe ↦ ?_
+  have := hl be hbe
+  simp only [slotV, show Nat.blt be.1 2097152 = true from Nat.blt_eq.mpr (by omega), Bool.cond_true]
 
 /-- **A signature index's word at the slots** (`idxIs`). -/
 theorem valW_idxIs (h0 : B0 T) {m gh c : ℕ} {i : CIdx} (h : idxIs T m gh c i = true) (σ : Val) (G : HSig)

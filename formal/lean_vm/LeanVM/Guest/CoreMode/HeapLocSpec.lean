@@ -66,9 +66,9 @@ theorem entryOk_parts {n m : ℕ} {H : HCert} (h : entryOk T n m H = true) :
   exact ⟨h.1.1.1.1.1.1.1, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, beq_t h.1.2, h.2⟩
 
 /-- **What `tabsOk` checks.** -/
-theorem tabsOk_parts {n : ℕ} (h : tabsOk T n = true) : T.nS = 0 ∧ B0 T ∧ n < 1048575 ∧ T.nW ≤ 1048575 := by
+theorem tabsOk_parts {n : ℕ} (h : tabsOk T n = true) : B0 T ∧ n < 1048575 ∧ T.nW ≤ 1048575 := by
   simp only [tabsOk, Bool.and_eq_true] at h
-  exact ⟨beq_t h.1.1.1, by simpa [B0, nmod] using beq_t h.1.1.2, blt_t h.1.2, ble_t h.2⟩
+  exact ⟨by simpa [B0, nmod] using beq_t h.1.1, blt_t h.1.2, ble_t h.2⟩
 
 /-- **A walk reaching the body's end** from its start. -/
 theorem walkOk_spec {g : G} {ss : List Stmt} {n : ℕ} {st0 : WS} {ends : List ℕ} (h : walkOk g ss n 0 st0 ends = true) :
