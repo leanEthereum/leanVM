@@ -292,7 +292,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 43 | `<verifier::transcript::Transcript>::new` | 20 | A | Table/Transcript `new` | Sponge::new (213) |
+| 43 | `<verifier::transcript::Transcript>::new` | 20 | A | Table/Transcript `new`; with Sponge::new proved: Table/TranscriptP8P2b `transcriptNew` | keccak tables (`hk`) (the old theorem: Sponge::new (213)) |
 | 44 | `<verifier::transcript::Transcript>::next_scalars` | 97 | C | Spec/Transcript/NextScalars | - |
 | 50 | `verifier::transcript::grinding_bits` | 88 | A | Table/Transcript `grindingBits` | none |
 | 51 | `<verifier::transcript::Transcript>::grind_check` | 42 | A | Table/Transcript `grindCheck`; over MemsetSpecO: Table/TranscriptP8P1 `grindCheck`; with keccak_f proved: Table/TranscriptP8P2b `grindCheck` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
@@ -307,7 +307,7 @@ Family totals are `class count/instructions`.
 | 113 | `<verifier::transcript::Sponge>::duplex` | 68 | A | Table/Transcript `duplex`; over MemsetSpecO: Table/TranscriptP8P1 `duplex`; with keccak_f proved: Table/TranscriptP8P2b `duplex` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 132 | `<verifier::transcript::Transcript>::samples` | 68 | A | Table/Transcript `samples`; over MemsetSpecO, with memcpy and reserve: Table/TranscriptP8P1 `samples`; with keccak_f proved: Table/TranscriptP8P2b `samples` | env; keccak tables (`hk`) (the P8P1 theorem: env; keccak_f) |
 | 149 | `<verifier::transcript::Sponge>::absorb_nonce` | 21 | A | Table/Transcript `absorbNonce`; over MemsetSpecO: Table/TranscriptP8P1 `absorbNonce`; with keccak_f proved: Table/TranscriptP8P2b `absorbNonce` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
-| 213 | `<verifier::transcript::Sponge>::new` | 37 | C | Spec/Transcript/SpongeNew | - |
+| 213 | `<verifier::transcript::Sponge>::new` | 37 | A | Table/TranscriptP8P2b `spongeNew` (`Proof/Transcript/SpongeNewP`, windows-free `SpongeNew.spec`) | keccak tables (`hk`) |
 
 ### Verifier.Whir (A 2/52, C 11/1977, D 1/79)
 

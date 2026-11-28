@@ -4,15 +4,19 @@
   The sponge chain of `Table/TranscriptP8P1` with `keccak_f`'s windows-free contract proved
   (`Table/HashP8P2b.keccakF`): `Sponge::duplex`, `absorb`, `sample`, `absorb_nonce`, `next_scalar`, `grind_check`
   and `samples`, each over environment facts only: `keccak_f`'s tables (`HashT.KeccakTables`), and for `samples`
-  `alloc`'s two facts about the image (`hnext`, `hend`).
+  `alloc`'s two facts about the image (`hnext`, `hend`). Then `Sponge::new`, proved windows-free over `keccak_f`, and
+  `Transcript::new` over it.
 
   ## Main results
 
   * `duplex`, `absorb`, `sample`, `absorbNonce`, `nextScalar`, `grindCheck`, `samples`
+  * `spongeNew` (from `Proof/Transcript/SpongeNewP.lean`), `transcriptNew` (`Table/Transcript.new` over it)
 -/
 
 import Rv64mc.Table.TranscriptP8P1
 import Rv64mc.Table.HashP8P2b
+import Rv64mc.Table.HashP8P1
+import Rv64mc.Proof.Transcript.SpongeNewP
 
 namespace Rv64mc.Table.TranscriptP8P2b
 
@@ -57,6 +61,18 @@ theorem samples (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr 
     Spec.Transcript.Samples.spec env (liftProg fns) 132 Needs.Verifier.Transcript.Transcript.Samples :=
   TranscriptP8P1.samples env (HashP8P2b.keccakF env hd) hnext hend
 
+/-- **`Sponge::new` at the image** (function 213), windows-free. -/
+theorem spongeNew : Spec.Transcript.SpongeNew.spec env (liftProg fns) Idx.Verifier.Transcript.Sponge.New
+    Needs.Verifier.Transcript.Sponge.New :=
+  Proof.Transcript.SpongeNewP.ok env _ _ _ Verifier.Transcript.Sponge.New.tmpl_eq Verifier.Transcript.Sponge.New.wf
+    (by decide) (by decide) (by decide) (by decide) (HashP8P1.digestWords env) (RuntimeP8P1.memset env)
+    (HashP8P2b.keccakF env hd) (RuntimeP8P1.memcpy env)
+
+/-- **`Transcript::new` at the image** (function 43), over `Sponge::new` proved. -/
+theorem transcriptNew : Spec.Transcript.New.spec env (liftProg fns) Idx.Verifier.Transcript.Transcript.New
+    Needs.Verifier.Transcript.Transcript.New :=
+  Table.Transcript.new env (spongeNew env hd)
+
 end Rv64mc.Table.TranscriptP8P2b
 
 /-- info: 'Rv64mc.Table.TranscriptP8P2b.duplex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -86,3 +102,11 @@ end Rv64mc.Table.TranscriptP8P2b
 /-- info: 'Rv64mc.Table.TranscriptP8P2b.samples' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.TranscriptP8P2b.samples
+
+/-- info: 'Rv64mc.Table.TranscriptP8P2b.spongeNew' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.TranscriptP8P2b.spongeNew
+
+/-- info: 'Rv64mc.Table.TranscriptP8P2b.transcriptNew' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.TranscriptP8P2b.transcriptNew
