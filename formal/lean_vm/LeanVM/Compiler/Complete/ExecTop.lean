@@ -164,8 +164,8 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
         (by rw [reT, name_retemp]; exact hR.main) hH hκ hm hx hst
         (by rw [htot]; exact hhr) hdy (by rw [hP']; exact hCtx) _ I hI (Nat.lt_succ_self _) "main" σ bufs
         kids hIt' [] [] []
-      have hpre : InstPre W (reT W T ν) I [] [] (a0.addRun W.layout.tablesBase W.slots.size) := by
-        refine ⟨?_, fun _ => rfl, ?_, ?_, ?_⟩
+      have hpre : InstPre W hdr (reT W T ν) C I [] [] (a0.addRun W.layout.tablesBase W.slots.size) := by
+        refine ⟨?_, fun _ => rfl, ?_, ?_, ?_, fun hn => absurd (by rw [hIt']; rfl) hn⟩
         · show a.mainFrame = I.cur
           rw [hIcur, hmf]
         · intro tf' _ hn' c hc
