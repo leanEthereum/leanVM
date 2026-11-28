@@ -254,7 +254,10 @@ def collect():
 
 
 def _collect():
-    res = {k: heap.Fn(k).run() for k in heap.scope_fns()}
+    from pmap import pmap
+    # each function on its own, in worker processes (`pmap.py`)
+    scope = heap.scope_fns()
+    res = dict(zip(scope, pmap(lambda k: heap.Fn(k).run(), scope)))
     ok = sorted(k for k, f in res.items() if f.fail is None)
     reads = {k: set(res[k].wit) for k in ok}
     # bodies with calls, by the check with calls (`callc.py`)
@@ -278,11 +281,11 @@ def _collect():
     pows = AL.pow_table()
     jt = AL.jump_table(pows)
     entry_by_name = {F['name']: F['entry'] for F in fns.values()}
-    out, fails = {}, {}
-    for k in ok:
+
+    def one(k):
+        """`k`'s entry, or why it has none."""
         if k not in fns or k not in texts:
-            fails[k] = 'no compiled code'
-            continue
+            return None, 'no compiled code'
         F, B = fns[k], bundles[k]
         A = advice[F['entry']]
         body = body_of(texts[k])
@@ -295,12 +298,17 @@ def _collect():
             extra, _ = AL.align(F, AL.body_of(texts[k]), A, B['locs'], B['plumb'], pows, jt, ents)
             O, S, states = pair(F, body, A, B['locs'], extra, pows, jt, ents, reads[k], cuts)
         except (Fail, AL.Fail) as e:
-            fails[k] = str(e)
-            continue
-        out[k] = dict(key=k, entry=F['entry'], O=O, S=S, states=[states[c] for c in cuts], n=n, j=A['j'], jt0=jt0_of(F),
-                      parts=A['parts'],
-                      bpack=B['pack'], loads=count_loads(body), reads=len(reads[k]), locs=B['locs'], extra=dict(extra),
-                      kind='c' if k in CR else ('lc' if k in LCR else 'm1'))
+            return None, str(e)
+        return dict(key=k, entry=F['entry'], O=O, S=S, states=[states[c] for c in cuts], n=n, j=A['j'], jt0=jt0_of(F),
+                    parts=A['parts'],
+                    bpack=B['pack'], loads=count_loads(body), reads=len(reads[k]), locs=B['locs'], extra=dict(extra),
+                    kind='c' if k in CR else ('lc' if k in LCR else 'm1')), None
+    out, fails = {}, {}
+    for k, (r, e) in zip(ok, pmap(one, ok)):
+        if e is None:
+            out[k] = r
+        else:
+            fails[k] = e
     return out, fails
 
 

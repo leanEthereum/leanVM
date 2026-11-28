@@ -456,49 +456,68 @@ def body_of(text):
     return outline(core_body(text))
 
 
+def pmap(f, xs):
+    """`scripts/core-mode/pmap.py`'s `pmap`: `[f(x) for x in xs]` in forked worker processes."""
+    import importlib.util
+    import sys
+    m = sys.modules.get('pmap')
+    if m is None:
+        spec = importlib.util.spec_from_file_location(
+            'pmap', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'core-mode', 'pmap.py'))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        sys.modules['pmap'] = m
+    return m.pmap(f, xs)
+
+
 @functools.cache
 def bundles():
-    """Each compiled function's code, certificate cells, self frame pointer cells and plumbing cells, by stable name."""
-    out = {}
+    """Each compiled function's code, certificate cells, self frame pointer cells and plumbing cells, by stable name,
+    each function's in a worker process (`pmap`)."""
     cells_texts = {}
     for p in glob.glob(ROOT + '/Pack/*/Cells*.lean'):
         key = os.path.basename(os.path.dirname(p))
         cells_texts.setdefault(key, []).append(read_text(p))
-    for key, (pack, blk) in bundle_blocks().items():
-        text = blk + ''.join(cells_texts.get(key, []))
-        ds = defs(text)
-        cache = {}
+    items = [(key, pack, blk, ''.join(cells_texts.get(key, []))) for key, (pack, blk) in bundle_blocks().items()]
+    return {it[0]: b for it, b in zip(items, pmap(_bundle, items))}
 
-        def env(n, ds=ds, cache=cache):
-            if n not in cache:
-                cache[n] = parse(ds[n])
-            return cache[n]
-        _, entry, cnt, _ = code_of(blk)
-        code = [i[0] for ch in chunks_of(blk) for i in ch]
-        assert len(code) == cnt, (key, len(code), cnt)
-        cert = re.search(r'noncomputable def cert : Check\.Cert where\n(.*?)\n(?:/--|\Z)', blk, re.S).group(1)
-        cl = re.search(r'^  cells := (.*)$', cert, re.M).group(1)
-        locs = []
-        for w in as_list(parse(cl), env):
-            locs += as_list(w, env)
-        fe = re.search(r'^  facts := \{ env := \[([^\]]*)\]', cert, re.M)
-        selfs = [int(x) for x in re.findall(r'\((\d+), \(', fe.group(1))] if fe else []
-        pl = re.search(r'noncomputable def plumb : B2C\.Plumb where\n(.*?)\n(?:/--|\Z)', blk, re.S)
-        plumb = set()
-        if pl:
-            pt = pl.group(1)
-            st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line (`GuestCert.listLines`)
-            if st:
-                plumb |= set(int(x) for x in re.findall(r'\((\d+), \(\.', st.group(1)))
-            si = re.search(r'^  sites := (.*)$', pt, re.M)
-            if si:
-                for m in re.finditer(r'⟨\[[^\]]*\], \[[^\]]*\], (\d+), (\d+), (\d+)⟩', si.group(1)):
-                    plumb |= {int(m.group(1)), int(m.group(3))}
-            ar = re.search(r'^  arms := (.*)$', pt, re.M)
-            if ar:
-                plumb |= set(int(m.group(2)) for m in re.finditer(r'\((\d+), (\d+), (\d+)\)', ar.group(1)))
-        out[key] = dict(key=key, pack=pack, entry=entry, count=cnt, code=code, locs=locs, plumb=plumb, env=selfs)
-    return out
+
+def _bundle(item):
+    """`bundles`' entry of one function."""
+    key, pack, blk, cells = item
+    text = blk + cells
+    ds = defs(text)
+    cache = {}
+
+    def env(n, ds=ds, cache=cache):
+        if n not in cache:
+            cache[n] = parse(ds[n])
+        return cache[n]
+    _, entry, cnt, _ = code_of(blk)
+    code = [i[0] for ch in chunks_of(blk) for i in ch]
+    assert len(code) == cnt, (key, len(code), cnt)
+    cert = re.search(r'noncomputable def cert : Check\.Cert where\n(.*?)\n(?:/--|\Z)', blk, re.S).group(1)
+    cl = re.search(r'^  cells := (.*)$', cert, re.M).group(1)
+    locs = []
+    for w in as_list(parse(cl), env):
+        locs += as_list(w, env)
+    fe = re.search(r'^  facts := \{ env := \[([^\]]*)\]', cert, re.M)
+    selfs = [int(x) for x in re.findall(r'\((\d+), \(', fe.group(1))] if fe else []
+    pl = re.search(r'noncomputable def plumb : B2C\.Plumb where\n(.*?)\n(?:/--|\Z)', blk, re.S)
+    plumb = set()
+    if pl:
+        pt = pl.group(1)
+        st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line (`GuestCert.listLines`)
+        if st:
+            plumb |= set(int(x) for x in re.findall(r'\((\d+), \(\.', st.group(1)))
+        si = re.search(r'^  sites := (.*)$', pt, re.M)
+        if si:
+            for m in re.finditer(r'⟨\[[^\]]*\], \[[^\]]*\], (\d+), (\d+), (\d+)⟩', si.group(1)):
+                plumb |= {int(m.group(1)), int(m.group(3))}
+        ar = re.search(r'^  arms := (.*)$', pt, re.M)
+        if ar:
+            plumb |= set(int(m.group(2)) for m in re.finditer(r'\((\d+), (\d+), (\d+)\)', ar.group(1)))
+    return dict(key=key, pack=pack, entry=entry, count=cnt, code=code, locs=locs, plumb=plumb, env=selfs)
 
 
 @functools.cache

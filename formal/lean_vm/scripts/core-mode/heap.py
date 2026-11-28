@@ -433,7 +433,9 @@ def callc_fns():
 def main():
     only = sys.argv[sys.argv.index('--fn') + 1] if '--fn' in sys.argv else None
     ks = [only] if only else sorted(set(scope_fns()) - hc_fns() - callc_fns())
-    res = {k: Fn(k).run() for k in ks}
+    # each function on its own, in worker processes (`pmap.py`)
+    from pmap import pmap
+    res = dict(zip(ks, pmap(lambda k: Fn(k).run(), ks)))
     if '--emit' in sys.argv:
         emit(sys.argv[sys.argv.index('--emit') + 1], res, '--check' in sys.argv)
     ok = [k for k, f in res.items() if f.fail is None]
