@@ -608,7 +608,7 @@ def gen():
             pe = f'Checked.plumbEq{j}' if hp else f'Bridge.ProgAl.plumbEq{j}'
             fe = f'Checked.fsEq{j}'
             if j not in fsq:
-                body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs\n')
+                body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n')
                 fe = f'fsEq{j}'
             body.append(f'theorem fok{j} : Bridge.FrJ {j} := Bridge.frJ_of Checked.code{j} Checked.core{j} Checked.cert{j} {pe} '
                         f'Bridge.ProgAl.tab{j} rfl {fe} Fn.«{k}».frOk\n')

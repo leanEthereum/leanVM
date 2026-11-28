@@ -367,11 +367,12 @@ def jt0_of(F):
 
 def kst(k, f, K):
     """`AL.kst`, a registered table jump's slot from the function's first (`Fn.«k».jt0`): the states stay put when the
-    jump table moves."""
+    jump table moves. The slots a line each, apart from the long list before them: Lean's `.ilean` output finds a
+    reference's position by walking its line from the start."""
     i, _, cur, pend, tabs = K
     c = 'none' if cur is None else f'some ({AL.cur_lit(cur)})'
     pe = ', '.join(f'({o}, ({AL.cur_lit(z)}))' for o, z in pend)
-    ta = ', '.join(f'(Fn.«{k}».jt0 + {b - f["jt0"]}, ({AL.cur_lit(z)}), {m})' for b, z, m in tabs)
+    ta = ''.join(f'\n    (Fn.«{k}».jt0 + {b - f["jt0"]}, ({AL.cur_lit(z)}), {m}),' for b, z, m in tabs)[:-1]
     return f'⟨{i}, {c}, [{pe}], [{ta}]⟩'
 
 
@@ -402,7 +403,7 @@ def hints_defs(k, f):
     whole = len(ps) == 1 and ps[0][0] is None
     lit = f'[Fn.«{k}».advice.2.2]' if whole else '[' + ', '.join(f'Data.{n}' for n, _ in ps) + ']'
     return (f"/-- `{k}`: the parts its advice is written in, its windows' hints cut from them. -/\n"
-            f'def pairHints : List (List (ℕ × List Prover.Exec.Hint)) :=\n  {lit}\n\n',
+            f'noncomputable def pairHints : List (List (ℕ × List Prover.Exec.Hint)) :=\n  {lit}\n\n',
             f'theorem pairHints_eq : pairHints.flatten = Fn.«{k}».advice.2.2 :=\n  '
             + ('List.flatten_singleton' if whole else 'by rfl') + '\n')
 
@@ -445,7 +446,7 @@ def render_win(pack, f):
     files = {}
     packed = packed_ctx(k)
     wctx = 'alignCtxP' if packed else 'alignCtx'
-    defs = ''.join(f"/-- `{k}`: the pairing's state at offset {K[0]}. -/\ndef pairK{n} : Bridge.KSt :=\n  {kst(k, f, K)}\n\n"
+    defs = ''.join(f"/-- `{k}`: the pairing's state at offset {K[0]}. -/\nnoncomputable def pairK{n} : Bridge.KSt :=\n  {kst(k, f, K)}\n\n"
                    for n, K in enumerate(ks))
     # the windows' hints cut from the advice's parts (`CoreMode/PairSlice.lean`): none walks the hints before it
     hcut = [hint_cut(f['parts'], K[1]) for K in ks]

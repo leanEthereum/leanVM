@@ -19,7 +19,8 @@ What the kernel evaluates for `child_claim_list_any` (`ChildList`): `claimOk` (o
 `recordsOk` (the records at their layout), `cclOk` (`child_claim_list_last__L{k}`), `anyOk` (a
 frame loop of `m` claims), split for the big loop `child_claim_list_any_loop0` into `anyHead` and
 the windows `anyWin i` (four blocks and nine records each, four to a module `ChildListAny{q}`),
-which `anyOk_of_parts` puts back together. Only definitions and the gluing.
+which `anyOk_of_parts` puts back together. Only definitions and the gluing, and `rcOf_sound`, what
+one record's atoms give, which `main`'s proofs read too.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -212,6 +213,20 @@ records
 noncomputable def anyWin (i : ℕ) : Bool :=
   any136Spec.blocksFrom any136Atoms (4 * i) 4 &&
     recordsWin any136Atoms (anyP 21) 22 15 136 (9 * i) 9
+
+theorem rcOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x k : V}
+    (h : rcOf atoms x = some k) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
+    ∃ y t1 t2 : E, LoadHolds rd (σ x) 0 t1 ∧ σ k = σ x * y ∧ LoadHolds rd y 0 t2 := by
+  obtain ⟨a, ha, hs⟩ := List.exists_of_findSome?_eq_some h
+  have := hat a ha
+  cases a <;> simp only [reduceCtorEq] at hs
+  rename_i x' y t1 t2 k'
+  split at hs
+  · rename_i hd
+    obtain rfl := Option.some.inj hs
+    subst hd
+    exact ⟨σ y, σ t1, σ t2, this⟩
+  · exact absurd hs (by simp)
 
 end
 end LeanVM.Guest.B1.Digest

@@ -28,8 +28,8 @@ names; the completeness data (`Data/Plumb`, `CplArms`), lists of references to t
 function's `plumb`, `fs` in its `Bundle.lean`), the frame sizes; each function's sharing certificate
 (`ShareX`, in its pack's `Shared*`); and the modules the kernel decides the checks in (the packs'
 `Shared*` over each function's data (`B2CPack`), and `Checked/`, `B2C/Shared/`, which link them or
-check what is not in the packs); each function's layout along its core blocks (`Local.Layout`) in
-its hash pack's `Layout.lean`, and the kernel's check of it in `LayoutOk.lean`; its completeness
+check what is not in the packs); each function's layout along its core blocks (`Local.Layout`)
+and the kernel's check of it in its hash pack's `Layout.lean`; its completeness
 certificate (`B2C.Cplc.CD`: its shared tables
 `Local.Tables`, each offset's justification by a static fact of its block's scope, `CplcGen`) in
 `Cplc.lean`, and the kernel's check of it in `CplcOk.lean`; its local soundness certificate
@@ -1205,14 +1205,18 @@ def pmapV (es : List (ℕ × ℕ)) (w : ℕ) : ℕ :=
   let n := es.foldl (fun a (k, _) => max a (k + 1)) 0
   packV ((List.range n).map fun k => match m.get? k with | some v => v + 1 | none => 0) w <<< 64
 
-/-- The `PTree` of depth `d` of `es`, as a term (`scripts/packed.py`'s `ptree`). -/
+/-- The `PTree` of depth `d` of `es`, as a term (`scripts/packed.py`'s `ptree`), a node per line, each child
+indented under its node: Lean's `.ilean` output finds a reference's position by walking its line from the
+start, so a tree on one line costs time quadratic in its length. -/
 partial def ptreeText (es : List (ℕ × ℕ)) (w d : ℕ) : String :=
-  let rec go (r level : ℕ) : String :=
+  let rec go (r level : ℕ) (ind : String) : String :=
     if level == d then
       let m := pmapV ((es.filter fun (k, _) => k % 2 ^ d == r).map fun (k, v) => (k >>> d, v)) w
       if m == 0 then "(.leaf 0)" else s!"(.leaf nat_hex% \"{hexOf m}\")"
-    else s!"(.node {go r (level + 1)} {go (r ||| (1 <<< level)) (level + 1)})"
-  go 0 0
+    else
+      let sub := ind ++ "  "
+      s!"(.node\n{sub}{go r (level + 1) sub}\n{sub}{go (r ||| (1 <<< level)) (level + 1) sub})"
+  go 0 0 "  "
 
 /-- The depth giving leaves of about `per` entries. -/
 def depthFor (count per : ℕ) : ℕ := Id.run do
@@ -3511,6 +3515,11 @@ structure CertOut where
 
 def listText (l : List String) : String := "[" ++ ", ".intercalate l ++ "]"
 
+/-- `listText` an element per line, each after `ind`, for a list of many references: Lean's `.ilean` output finds a
+reference's position by walking its line from the start, so such a list on one line costs time quadratic in its
+length. -/
+def listLines (ind : String) (l : List String) : String := "[" ++ (",\n" ++ ind).intercalate l ++ "]"
+
 def pairText (p : ℕ × ℕ) : String := s!"({p.1}, {p.2})"
 
 def tripText (p : ℕ × ℕ × ℕ) : String := s!"({p.1}, {p.2.1}, {p.2.2})"
@@ -3570,8 +3579,8 @@ def certOf (coarse : Bool) (T : Tables) (fns : Array CompiledFunction) (index : 
   let cuts ← planCuts coarse F f cf locs marks spine uses segMap pre
     (fun g => (semMap.getD g []).any (·.1 ≥ 2)) forced entered
   let cutT := listText (cuts.map fun c =>
-    s!"⟨{c.J}, {listText (c.env.map fun (o, s) => s!"({o}, {symText s})")}, {c.start},\n      " ++
-    s!"{listText (c.facts.map fun (k, a) => s!"({k}, {atomText a})")},\n      " ++
+    s!"⟨{c.J}, {listLines "        " (c.env.map fun (o, s) => s!"({o}, {symText s})")}, {c.start},\n      " ++
+    s!"{listLines "        " (c.facts.map fun (k, a) => s!"({k}, {atomText a})")},\n      " ++
     s!"{listText (c.bnd.map pairText)}, {listText (c.known.map tripText)}, " ++
     s!"{listText (c.knownIf.map tripText)}, {listText (c.sems.map tagText)}⟩")
   let envT := listText (F.env.map fun (o, s) => s!"({o}, {symText s})")
@@ -5012,7 +5021,7 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
     out.armCosts, out.entered, pd) <|
     s!"/-- `{f.name}`. -/
 noncomputable def plumb{j} : B2C.Plumb where
-  stat := {listText stat}
+  stat := {listLines "    " stat}
   sites := {listText sites}
   arms := {listText (arms.map tripText)}
   tmps := {listText (tmps.map vc)}
@@ -5253,7 +5262,7 @@ glue names it (`CoreMode/GlueA/<pack>.lean`'s `Fn.«k».idx`, which its `Sig` mo
 def viewChunks (I : Array FnInfo) (j : ℕ) : List (List ℕ × String) :=
   let cs := I[j]!.callees
   ((List.range ((cs.length + viewChunk - 1) / viewChunk)).map fun k => (cs.drop (viewChunk * k)).take viewChunk).map
-    fun l => (l, listText (l.map fun c => s!"(Fn.«{I[c]!.key}».idx, Fn.«{I[c]!.key}».sig)"))
+    fun l => (l, listLines "      " (l.map fun c => s!"(Fn.«{I[c]!.key}».idx, Fn.«{I[c]!.key}».sig)"))
 
 def viewList (I : Array FnInfo) (j : ℕ) : String :=
   match viewChunks I j with
@@ -5359,13 +5368,16 @@ module
 def powName (k : ℕ) : String := if k < 10 then s!"Pow0{k}" else s!"Pow{k}"
 
 /-- A proof of `motive j` for `j` from `lo` to `lo + n`, by halving the range, `lb : lo ≤ j` and
-`ub : j < lo + n` named: `leaf k` at `j = k` (`at_of_bounds`). -/
-partial def okTree (motive : String) (leaf : ℕ → String) (lo n : ℕ) (lb ub : String) : String :=
+`ub : j < lo + n` named: `leaf k` at `j = k` (`at_of_bounds`). A branch per line, indented by `ind`:
+Lean writes a reference's position in the `.ilean` by walking its line from the start, so a proof on
+one line costs time quadratic in its length. -/
+partial def okTree (motive : String) (leaf : ℕ → String) (lo n : ℕ) (lb ub : String) (ind := "  ") : String :=
   if n ≤ 1 then s!"(at_of_bounds (P := {motive}) {lb} {ub} {leaf lo})"
   else
     let m := lo + n / 2
-    s!"(if hb{m} : j < {m} then {okTree motive leaf lo (n / 2) lb s!"hb{m}"} else " ++
-      s!"{okTree motive leaf m (n - n / 2) s!"(Nat.le_of_not_lt hb{m})" ub})"
+    let sub := ind ++ "  "
+    s!"(if hb{m} : j < {m} then\n{sub}{okTree motive leaf lo (n / 2) lb s!"hb{m}" sub}\n{ind}else\n{sub}" ++
+      s!"{okTree motive leaf m (n - n / 2) s!"(Nat.le_of_not_lt hb{m})" ub sub})"
 
 /-- The functions per declaration of an index's `∀ j` proofs (`okSplit`): one `okTree` over many
 more times out in the elaborator. -/
@@ -5505,7 +5517,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
   let sigFiles := (chunksOf linkBlock ((List.range (fns.size - 1)).map (· + 1))).map fun (js, c) =>
     let n := s!"Link{c / linkBlock}"
     (n, checkedHeader n "Compiled functions as their packs have them, and their signatures as `glob` has them." ++
-      "public import LeanVM.Guest.CheckWinC\npublic import LeanVM.Guest.B2C.Defs\n" ++
+      "public import LeanVM.Guest.CheckWinC\npublic import LeanVM.Guest.B2C.Defs\npublic import LeanVM.Guest.Bridge.Idx\n" ++
       "meta import LeanVM.Guest.KernelLit\nimport all LeanVM.Guest.Data.Functions\n" ++
       String.join ((js.map fun j => [bundleMod j, sigMod j, I[j]!.coreMod]).flatten.eraseDups.map
         fun m => s!"public import {m}\n") ++
@@ -5513,16 +5525,16 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       String.join (js.map fun j =>
         let k := I[j]!.key
         let C := s!"(Fn.«{k}».cert.withPows Data.powTree)"
-        s!"kernel_rfl code{j} : fnOf {j} = Fn.«{k}».code\n\n" ++
-        s!"kernel_rfl core{j} : coreOf {j} = {coreRef k}\n\n" ++
-        s!"kernel_rfl cert{j} : certOf {j} = {C}\n\n" ++
+        s!"kernel_rfl code{j} : fnOf {j} = Fn.«{k}».code using Bridge.fnOf_of_idx\n\n" ++
+        s!"kernel_rfl core{j} : coreOf {j} = {coreRef k} using Bridge.coreOf_of_idx\n\n" ++
+        s!"kernel_rfl cert{j} : certOf {j} = {C} using Bridge.certOf_of_idx\n\n" ++
         (if callees.contains j then
           s!"kernel_rfl sigBody{j} : sigFrom Fn.«{k}».code {coreRef k} {C} = Fn.«{k}».sig\n\n" ++
           s!"theorem sig{j} : glob.sig {j} = Fn.«{k}».sig := sig_of_link code{j} core{j} cert{j} sigBody{j}\n\n"
         else "") ++
         (if b2c then
-          s!"kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb\n\n" ++
-          s!"kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs\n\n"
+          s!"kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n\n" ++
+          s!"kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n\n"
         else "")) ++
       "end\nend LeanVM.Guest.Checked\n")
   let blocks := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>
@@ -5551,8 +5563,8 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
   -- the proofs read off the windows besides the main walk's `CheckOk` (`Checked/Static*`)
   let plainText (j : ℕ) : String :=
     if obl.contains j then ""
-    else if cut j then s!"theorem plain{j} : Plain {j} := by\n  unfold Plain\n  decide +kernel\n\n"
-    else s!"theorem plain{j} : Plain {j} := plain_of_nil (by decide +kernel)\n\n"
+    else if cut j then s!"theorem plain{j} : Plain {j} := by\n  unfold Plain\n  rw [cert{j}]\n  decide +kernel\n\n"
+    else s!"theorem plain{j} : Plain {j} := plain_of_nil (by rw [cert{j}]; decide +kernel)\n\n"
   let staticFiles := blocks.zipIdx.map fun (js, b) =>
     (s!"Static{b}", checkedHeader s!"Static{b}" "Each compiled function's windows' static checks, and its windows' obligations." ++
       "public import LeanVM.Guest.CheckWinC\npublic import LeanVM.Guest.CheckStatic\nmeta import LeanVM.Guest.KernelLit\n" ++
@@ -5560,7 +5572,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       String.join ((js.flatMap fun j => [I[j]!.coreMod, bundleMod j]).eraseDups.map fun n => s!"import {n}\n") ++
       "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
       String.join (js.map fun j =>
-        s!"theorem static{j} : StaticOk (coreOf {j}) (certOf {j}) := staticOk_of_all (by decide +kernel)\n\n" ++
+        s!"theorem static{j} : StaticOk (coreOf {j}) (certOf {j}) :=\n  staticOk_of_all (by rw [core{j}, cert{j}]; decide +kernel)\n\n" ++
           plainText j) ++
       "end\nend LeanVM.Guest.Checked\n")
   let staticIndex := ("Static", checkedHeader "Static" "Every compiled function's windows' static checks and obligations, and the powers of `g`." ++
@@ -7005,27 +7017,24 @@ noncomputable def cert0 : Check.Cert where
 noncomputable def certs : List Check.Cert :=
 " ++ "\n".intercalate rows ++ " []
 " ++ tail
-  -- the layouts, by hash pack: the data (`Layout`), the kernel's checks (`LayoutOk`)
+  -- the layouts and the kernel's checks of them, by hash pack (`Layout`)
   let lnames (js : List ℕ) : String := match js with
     | [j] => s!"`{fns[j]!.name}`"
     | j :: js => s!"`{fns[j]!.name}` and {js.length} more"
     | [] => ""
-  let layFiles := ((List.range packCount).filterMap fun k =>
+  let layFiles := (List.range packCount).filterMap fun k =>
     let js := ((List.range (n + 1)).drop 1).filter fun j => packOf packCount (keys.getD j "") == k
     if js.isEmpty then none else
     let dir := s!"P{k}"
-    some [(packPath dir "Layout", packHeader dir "Layout" s!"The layouts of compiled functions {lnames js} (`Local.Layout`)." ++
-        "public import LeanVM.Guest.Local.Layout\nmeta import LeanVM.Guest.Packed.NatLit\n\n" ++ dataOptions ++
-        String.join (js.map fun j =>
-          s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++
-          s!"/-- `{fns[j]!.name}`: its layout. -/\nnoncomputable def layout : Local.Layout :=\n  " ++
-          layouts[j - 1]! ++ s!"\n\nend\nend {fnNs (keys.getD j "")}\n\n")),
-      (packPath dir "LayoutOk", packHeader dir "LayoutOk" s!"The kernel's checks of the layouts of compiled functions {lnames js}." ++
-        s!"public import {packMod dir "Layout"}\n\n" ++ asyncOff ++
-        String.join (js.map fun j =>
-          s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++
-          s!"/-- `{fns[j]!.name}`: its layout passes. -/\ntheorem layout_ok : layout.ok = true := by decide +kernel\n\n" ++
-          s!"end\nend {fnNs (keys.getD j "")}\n\n"))]).flatten
+    some (packPath dir "Layout", packHeader dir "Layout"
+        s!"The layouts of compiled functions {lnames js} (`Local.Layout`), and the kernel's checks of them." ++
+      "public import LeanVM.Guest.Local.Layout\nmeta import LeanVM.Guest.Packed.NatLit\n\n" ++ dataOptions ++ asyncOff ++
+      String.join (js.map fun j =>
+        s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++
+        s!"/-- `{fns[j]!.name}`: its layout. -/\nnoncomputable def layout : Local.Layout :=\n  " ++
+        layouts[j - 1]! ++ "\n\n" ++
+        s!"/-- `{fns[j]!.name}`: its layout passes. -/\ntheorem layout_ok : layout.ok = true := by decide +kernel\n\n" ++
+        s!"end\nend {fnNs (keys.getD j "")}\n\n"))
   -- the completeness certificates, by hash pack: the data (`Cplc`), the kernel's checks (`CplcOk`), which read
   -- each function's code from its bundle
   let bundleOf : Std.HashMap ℕ String := packs.foldl (fun m (dir, js) => js.foldl (fun m j => m.insert j dir) m) {}
@@ -7153,7 +7162,7 @@ noncomputable def certs : List Check.Cert :=
   let glueFiles := if kOnly then [] else cplcBlocks.map fun (js, b) =>
     let mods := js.flatMap fun j =>
       let d := hashDir (keys.getD j "")
-      [packMod d "CplcSk", packMod d "CplcSkFn", packMod d "CplcOk", packMod d "LayoutOk"] ++
+      [packMod d "CplcSk", packMod d "CplcSkFn", packMod d "CplcOk", packMod d "Layout"] ++
         piecesOf j "CplcSk" (fun j' => if skSmall j' then 0 else (cplcSkParts.getD (j' - 1) []).length) ++
         piecesOf j "CplcOk" (fun j' => (cplcCuts.getD (j' - 1) []).length)
     (cplcFnDir / s!"Fn{b}.lean",
@@ -7197,7 +7206,7 @@ noncomputable def certs : List Check.Cert :=
   let codeN (j : ℕ) : ℕ := (shapes.getD (j - 1) default).2.2
   let imports (js : List ℕ) : String :=
     String.join ((js.map fun j => hashDir (keys.getD j "")).eraseDups.map fun d =>
-      s!"public import {packMod d "Local"}\npublic import {packMod d "LayoutOk"}\n") ++
+      s!"public import {packMod d "Local"}\npublic import {packMod d "Layout"}\n") ++
     String.join ((js.map fun j => bundleOf.getD j (hashDir (keys.getD j ""))).eraseDups.map fun d =>
       s!"public import {packMod d "Bundle"}\n") ++
     String.join ((js.map fun j => infos[j]!.coreMod).eraseDups.map fun m => s!"public import {m}\n") ++

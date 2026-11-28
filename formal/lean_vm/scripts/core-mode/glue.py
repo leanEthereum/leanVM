@@ -47,7 +47,8 @@ def main(check=False):
     for f in glob.glob(os.path.join(GUEST, 'Bridge', 'ProgAl', 'Tab*.lean')):
         mod = 'LeanVM.Guest.Bridge.ProgAl.' + os.path.basename(f)[:-5]
         for j, ex, en in re.findall(r'^theorem tab(\d+) : \(Bridge\.extraOf \1, Bridge\.entsOf \1, Bridge\.adviceOf \1\) = '
-                                    r'\((\[[^\]]*\]), (\[.*\]), Data\.adviceFn\1\) :=$', open(f, encoding='utf-8').read(), re.M):
+                                    r'\((\[[^\]]*\]), (\[.*?\]), Data\.adviceFn\1\) :=$', open(f, encoding='utf-8').read(),
+                                    re.M | re.S):  # the entries a line each (`progal.py`)
             tab[int(j)] = (mod, ex, en)
         for j in re.findall(r'^kernel_rfl plumbEq(\d+) :', open(f, encoding='utf-8').read(), re.M):
             plumb.setdefault(int(j), ('Bridge.ProgAl', mod))
@@ -74,7 +75,7 @@ def main(check=False):
         a = [header(f'LeanVM.Guest.CoreMode.GlueA.«{pack}»', 'The advice of the pack\'s functions, by stable key.'),
              'public import Statement.Data.AdviceHints\n\nset_option linter.all false\nset_option linter.style.nameCheck false\n']
         c = [header(f'LeanVM.Guest.CoreMode.GlueC.«{pack}»', 'The code of the pack\'s functions, the program\'s.'),
-             f'public import LeanVM.Guest.SoundFacts\npublic import LeanVM.Guest.CoreMode.GlueA.«{pack}»\n',
+             f'public import LeanVM.Guest.SoundBase\npublic import LeanVM.Guest.CoreMode.GlueA.«{pack}»\n',
              ''.join(f'public import {m}\n' for m in sorted({link[adv[name[k]]] for k in ks if adv[name[k]] in link} |
                                                              {m for k in ks if tied(adv[name[k]])
                                                               for m in (tab[adv[name[k]]][0], plumb[adv[name[k]]][1])})),

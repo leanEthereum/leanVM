@@ -453,8 +453,31 @@ def heap_spec(k, prf):
     return f'CoreMode.HLoc.{HL[k][1]}_spec Fn.«{k}».heap_okL'
 
 
+def inst(prf):
+    """`prf` with the fields of its structure instance, on a line of its own (`\n  { `), a line each: Lean's `.ilean`
+    output finds a reference's position by walking its line from the start."""
+    i = prf.index('\n  { ') + 3
+    d, out, last = 0, [], i
+    for p in range(i, len(prf)):
+        c = prf[p]
+        if c in '([{⟨':
+            d += 1
+        elif c in ')]}⟩':
+            d -= 1
+            if d == 0:
+                break
+        elif c == ',' and d == 1:
+            assert prf[p + 1] == ' ', prf
+            out.append(prf[last:p + 1])
+            last = p + 2
+    return prf[:i] + '\n    '.join(out + [prf[last:]])
+
+
 def thm(k, name, stmt, prf=DK):
-    """A theorem of function `k`'s, `Fn.«k».name`: its statement and proof see `k`'s namespace."""
+    """A theorem of function `k`'s, `Fn.«k».name`: its statement and proof see `k`'s namespace; a proof by a structure
+    instance a field a line (`inst`)."""
+    if '\n  { ' in prf:
+        prf = inst(prf)
     return f'theorem Fn.«{k}».{name} : {stmt} := {prf}\n'
 
 
@@ -883,8 +906,9 @@ def core_leaf(d):
 
 
 def route_leaf(d):
-    """A check of `Route` that cites none of the pack's others (`res<i>_…`, `hon<i>_…`)."""
-    return d.count('\n') == 1 and not re.search(r'\b(?:res|hon)\d+_\w', d.split(' : ', 1)[1])
+    """A check of `Route` on one line, but for the arguments after a long literal (`lanes`), that cites none of the
+    pack's others (`res<i>_…`, `hon<i>_…`)."""
+    return re.sub(r'\n    (?=\()', ' ', d).count('\n') == 1 and not re.search(r'\b(?:res|hon)\d+_\w', d.split(' : ', 1)[1])
 
 
 def slices(name, part, stmt, p, l, n, b, unfold=None, cuts=None, wrap=None, hints=None):
@@ -976,7 +1000,7 @@ def main(check=False):
     BIG.update(k for k in R if big(k, po))
     for p, ks in sorted(packs.items()):
         imps = {'LeanVM.Guest.Mode.InvCert', 'LeanVM.Guest.CoreMode.Small',
-                'LeanVM.Guest.SoundFacts', 'LeanVM.Guest.Exec'}
+                'LeanVM.Guest.SoundBase', 'LeanVM.Guest.Exec'}
         # what only the assemblies read: the heap checks' and a long loop helper's windows
         pimps = set()
         body = []
@@ -1111,12 +1135,13 @@ def main(check=False):
                 walk = 'rw [← CoreMode.stmtsAll_eq]; decide +kernel'
                 # the cells read from a lane vector checked against the certificate's (`CoreMode.lanesEq`), at the data the
                 # glue states (`CoreMode.FnV.of_tie`)
-                lanes = f'(L := {cell_lanes(k)}) (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) (by decide +kernel)'
+                # (the vector a line of its own: the references after it would be found walking past it)
+                lanes = f'(L := {cell_lanes(k)})\n    (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) (by decide +kernel)'
                 prf = {'ptr': f'CoreMode.all_ptrCellB_of_P {lanes} (by {walk})',
                        'ret': f'CoreMode.all_retCellB_of_P {lanes} (by {walk})',
                        # the atoms remembered cut to those using a selector (`CoreMode.keepIn`)
                        'sel': f'by rw [CoreMode.selGo_of_keepL (j := {x}) (ps := {fn}.params) (B := {fn}.body) '
-                              f'{sel_bits(heap.CORE[k][1])} {lanes} (by decide +kernel), Bool.true_or]',
+                              f'{sel_bits(heap.CORE[k][1])}\n    {lanes} (by decide +kernel), Bool.true_or]',
                        'rest': f'CoreMode.honRest_of_L {lanes.replace(" (by decide +kernel)", "")} (by decide +kernel)'}
                 for nm, st, doc in parts:
                     hons.append(f'theorem hon{i}_{nm} : {st} = true := {prf.get(nm, "by decide +kernel")}\n')

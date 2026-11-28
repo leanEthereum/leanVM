@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.Bridge.Defs
+public import LeanVM.Guest.Bridge.ListTrie
 public import LeanVM.Guest.Check
 public import LeanVM.Guest.NameIx
 import LeanVM.Guest.StmtsAppend
@@ -117,18 +118,6 @@ noncomputable def trieGo {α : Type} : List (ℕ × α) → Trie α → Trie α
 
 /-- A list's entries as a trie, a later entry winning over an earlier one of its key. -/
 noncomputable def trieOf {α : Type} (l : List (ℕ × α)) : Trie α := trieGo l .nil
-
-/-- The entries at even positions. -/
-def evens {α : Type} : List α → List α
-  | a :: _ :: l => a :: evens l
-  | l => l
-
-/-- **A list as a trie**, entry `i` at key `i`, within `d` levels: built by halves, not by stores,
-and evaluated. -/
-def buildT {α : Type} : ℕ → List α → Trie α
-  | 0, _ => .nil
-  | _ + 1, [] => .nil
-  | d + 1, a :: l => (buildT d (evens l)).seq fun lt ↦ (buildT d (evens l.tail)).seq fun rt ↦ .node (some a) lt rt
 
 /-- The width of a packed cell. -/
 def cellBits : ℕ := 20

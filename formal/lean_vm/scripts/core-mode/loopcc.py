@@ -236,7 +236,7 @@ def emit(R, check):
             # runs of witnesses (`emitc.lwits`)
             text = text.replace('public import LeanVM.Guest.CoreMode.Defs\n',
                                 'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.WitOf\n', 1)
-        files[os.path.join(GEN, pack, 'DataLC.lean')] = text
+        files[os.path.join(GEN, pack, 'DataLC.lean')] = callc.noncomputable(text)
     have = glob.glob(os.path.join(GEN, '*', 'DataLC.lean'))
     stale = genfiles.sync(files, have, check)
     print('loopcc: %d functions, %d files, %d lines' % (len(R), len(files), sum(t.count('\n') for t in files.values())) +

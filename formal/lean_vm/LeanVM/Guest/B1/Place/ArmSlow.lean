@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmData
+public import LeanVM.Guest.B1.Place.ArmDataDefs
 public import LeanVM.Guest.B1.Place.ArmXT
 public import LeanVM.Guest.B1.Place.ArmMuteDef
 

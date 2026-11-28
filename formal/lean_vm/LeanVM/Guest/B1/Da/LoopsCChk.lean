@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.B1.Da.VerifyDefs
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_pad_loop0»
 import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
