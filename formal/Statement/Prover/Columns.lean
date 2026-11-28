@@ -7,7 +7,7 @@ public import Statement.Prover.Witness
 
 From the rows of a run (`rowsOf`, `Witness.lean`) and the verifier's layout of its sizes
 (`buildLayout`): every column of the instance as an array, by the verifier's global column number
-(`colsOf`), the `KECCAK` states computed once per row for `QKECCAK` and the output lanes; and the
+(`colsOf`), the `KECCAK` states computed once per row for `qkeccak` and the output lanes; and the
 stack, each column written at its placement.
 `witness?` puts them together.
 -/
@@ -50,10 +50,9 @@ def outStates (R : Array (Array K)) (mids : Array KeccakState) : Array KeccakSta
   let zOut := segment 1 (segment 0 zeroState)
   Array.ofFn (n := mids.size) fun x ↦ if x.val < R.size then segment 1 mids[x] else zOut
 
-/-- `QKECCAK` of the `KECCAK` table at the height `2^h`: slot `l < 25` of step `x` is input lane
+/-- `qkeccak` of the `KECCAK` table at the height `2^h`: slot `l < 25` of step `x` is input lane
 `l` of row `x`, slot `25 + l` lane `l` of its state after twelve rounds, slot `50 + k` its cell of
-the column `k`, `pc` through `out_all` (`spare_local` and `qkeccak_slot`,
-`crates/verifier/src/layout.rs`). -/
+the column `k`, `pc` through `out_all`. -/
 def qkeccakColumn (R : Array (Array K)) (h : ℕ) (mids : Array KeccakState) : Array K :=
   let p := 2 ^ h
   Array.ofFn (n := 2 ^ (h + 6)) fun i ↦
@@ -63,15 +62,15 @@ def qkeccakColumn (R : Array (Array K)) (h : ℕ) (mids : Array KeccakState) : A
     else if k < 50 then laneK (mids.getD x zeroState) (k - 25)
     else cellAt R x (k - 50)
 
-/-- The opcode table of a global column from `5` on (by `GLOBAL_COLUMN_BASES`). -/
+/-- The opcode table of a global column from `5` on (by `globalColumnBases`). -/
 def tableIndexOf (c : ℕ) : ℕ :=
   if c < 18 then 0 else if c < 31 then 1 else if c < 38 then 2 else if c < 52 then 3
   else if c < 66 then 4 else 5
 
-/-- The column of global number `c`: the memory's two limbs and finalize counts `0 … 2`, `BYTECODE_FINAL_COUNTERS`
-`3`, `QKECCAK` `4`, then column `c - base` of the opcode table `c` falls in, the `KECCAK` output lanes
-(its columns `40 … 64`) derived from the twelve-round states `mids`, through the twenty-four-round
-states `outs`. -/
+/-- The column of global number `c`: the memory's two limbs and finalize counts `0 … 2`,
+`bytecodeFinalCounters` `3`, `qkeccak` `4`, then column `c - base` of the opcode table `c` falls
+in, the `KECCAK` output lanes (its columns `40 … 64`) derived from the twelve-round states `mids`,
+through the twenty-four-round states `outs`. -/
 def columnAt {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
     (mids outs : Array KeccakState) (c : ℕ) : Array K :=
   if c = 0 then Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb 0
@@ -87,7 +86,7 @@ def columnAt {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
     else tableColumn (acc.tabs.getD j #[]) (logs.getD j 0) i
 
 /-- **Every column of the instance**, by its global column number (`158` of them); the
-`KECCAK` states computed once per row, for `QKECCAK` and the output lanes. -/
+`KECCAK` states computed once per row, for `qkeccak` and the output lanes. -/
 def colsOf {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ) : Array (Array K) :=
   let mids := midStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)
   let outs := outStates (acc.tabs.getD 5 #[]) mids
@@ -96,8 +95,8 @@ def colsOf {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ) : Ar
 /-! ## The stack -/
 
 /-- **The stack**: every placed column written from its placement's index on, over `2 ^ stackLog`
-zeros (`Placement.stack_point`'s cells); a column with a `q_keccak` slot writes again cells of
-`QKECCAK`. -/
+zeros (`Placement.stackPoint`'s cells); a column with a `q_keccak` slot writes again cells of
+`qkeccak`. -/
 def stackArray (layout : Layout) (cols : Array (Array K)) : Array K :=
   (layout.placements.zip cols.toList).foldl (init := Array.replicate (2 ^ layout.stackLog) 0)
     fun stack (placement?, col) ↦ match placement? with
@@ -126,7 +125,7 @@ def buildWitness {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (layout : Layout
 
 /-- **The prover's data of an execution**: `none` unless the trace has the public boundary of
 `input`, its run ends in the final state, its committed size is at most `2^30`, and its sizes pass
-`build_layout`. -/
+`buildLayout`. -/
 def witness? (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) : Option Witness :=
   if boundaryOK input t then
     let memIdx := powIndex t.logMemorySize

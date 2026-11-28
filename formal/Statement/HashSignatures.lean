@@ -21,7 +21,7 @@ namespace HashSig
 
 /-! ## The sizes and types both schemes share -/
 
-/-- `n`: a digest's bits (`128`, `16` bytes: both scheme crates' `N`). -/
+/-- `n`: a digest's bits (`128`, `16` bytes, in both schemes). -/
 def digestBits : Nat := 128
 /-- `w`: the bits of a Winternitz digit (`2`). -/
 def winternitzBits : Nat := 2
@@ -46,13 +46,12 @@ abbrev ChainStep := Fin (chainLength - 1)
 /-- A hash call's input bytes. -/
 abbrev HashInput := List UInt8
 
-/-- `Truncate_16` (`truncate`, `crates/keccak256/src/lib.rs`): keep the first 16 bytes of a
-hash output, the low 128 bits of the little-endian bit vector. -/
+/-- `Truncate_16`: keep the first 16 bytes of a hash output, the low 128 bits of the
+little-endian bit vector. -/
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
 
-/-- leanXMSS's public key `pk = (root, P)` (`LeanXmssPublicKey`,
-`crates/lean_xmss/src/scheme.rs`); leanSPHINCS's is `Sphincs.PublicKey`. -/
+/-- leanXMSS's public key `pk = (root, P)`; leanSPHINCS's is `Sphincs.PublicKey`. -/
 structure PublicKey where
   /-- The Merkle root over the key's one-time public keys. -/
   root : Digest
@@ -75,9 +74,8 @@ def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
   (digest.extractLsb' (winternitzBits * i.val) winternitzBits).toFin
 
 /-- `prefix || address || payload`: the input of both schemes' tweakable hash
-`Truncate_16(H(prefix || address || payload))`, the bytes a `prefixed_hasher(prefix, address)`
-absorbs before the payload (`crates/keccak256/src/lib.rs`, each scheme's `hasher`). The prefix is
-a scheme's 16-byte public value (leanXMSS's public parameter `P`), the address each scheme's own. -/
+`Truncate_16(H(prefix || address || payload))`. The prefix is a scheme's 16-byte public value
+(leanXMSS's public parameter `P`), the address each scheme's own. -/
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
   littleEndianBytes 16 hashPrefix ++ address ++ payload
 
@@ -121,8 +119,8 @@ def nodePayload (left right : Digest) : HashInput :=
 
 /-- Fold the leaf at index `leafIndex` and its path, the sibling at level `l` being
 `siblingAtLevel l`, up `levels` levels: the node at level `l + 1` is
-`node l (leafIndex / 2^(l + 1))` of its children in index order (`path_fold`,
-`crates/keccak256/src/lib.rs`, both schemes' Merkle paths). -/
+`node l (leafIndex / 2^(l + 1))` of its children in index order. Both schemes' Merkle paths fold
+this way. -/
 def foldPath {m : Type → Type} [Monad m] (node : Nat → Nat → HashInput → m Digest)
     (leafIndex : Nat) (siblingAtLevel : Nat → Digest) : Nat → Digest → m Digest
   | 0, value => pure value

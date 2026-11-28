@@ -23,7 +23,7 @@ checks a relation on the words it reads, so all nondeterminism is the choice of 
 
 namespace LeanVM.Parameters
 
-/-- The six instructions, in bus-code order (`crates/lean_vm_core/src/tables.rs`). -/
+/-- The six instructions, in bus-code order. -/
 inductive Opcode
   /-- `XOR`: an addition in `E`. -/
   | xor
@@ -48,16 +48,13 @@ def Opcode.busCode : Opcode → K
   | .jump => addressOfIndex 4
   | .keccak => addressOfIndex 5
 
-/-- The least memory log-size, `2^1` cells, the public input's two (`MIN_LOG_MEMORY`,
-`crates/verifier/src/layout.rs`). -/
+/-- The least memory log-size, `2^1` cells, the public input's two. -/
 def minLogMem : ℕ := 1
 
-/-- The greatest memory log-size, `2^30` cells (`crates/verifier/src/layout.rs`,
-`MAX_LOG_MEMORY`). -/
+/-- The greatest memory log-size, `2^30` cells. -/
 def maxLogMem : ℕ := 30
 
-/-- The greatest bytecode log-size, in instructions (`crates/verifier/src/layout.rs`,
-`MAX_LOG_BYTECODE`). -/
+/-- The greatest bytecode log-size, in instructions. -/
 def maxLogBytecode : ℕ := 30
 
 end LeanVM.Parameters
@@ -107,8 +104,8 @@ inductive DerefMode
   deriving DecidableEq
 
 /-- How many of a `KECCAK`'s thirteen output cells it writes, from the first on: the first, the
-first two (a 256-bit digest), or all thirteen (a state a later block reads) (`OutCells`,
-`crates/isa/src/lib.rs`). The program fixes it, never the prover. -/
+first two (a 256-bit digest), or all thirteen (a state a later block reads). The program fixes
+it, never the prover. -/
 inductive KeccakOutputCells
   /-- The first output cell. -/
   | one
@@ -118,8 +115,7 @@ inductive KeccakOutputCells
   | all
   deriving DecidableEq
 
-/-- The number of output cells written: `1`, `2` or `13` (`OutCells::cells`,
-`crates/isa/src/lib.rs`). -/
+/-- The number of output cells written: `1`, `2` or `13`. -/
 def KeccakOutputCells.cellCount : KeccakOutputCells → ℕ
   | .one => 1
   | .two => 2
@@ -173,8 +169,7 @@ noncomputable def LeanIsaProgram.fetch (program : LeanIsaProgram) (pc : K) : Opt
 /-! ## `KECCAK`
 
 How the 25 lanes of a Keccak state are held in thirteen memory words, two lanes to a word, in the
-words' limbs `0` and `1`, one lane per limb (specification §2, the `KECCAK` paragraph;
-`keccak_cell_lanes`, `crates/verifier/src/layout.rs`, which both provers import):
+words' limbs `0` and `1`, one lane per limb (specification §2, the `KECCAK` paragraph):
 
 * even layout: cell `c < 8` holds lanes `(2c, 2c + 1)`, cell `8` holds `(16, ·)`;
 * odd layout: cell `0` holds `(·, 0)`, cell `1 ≤ c ≤ 8` holds `(2c − 1, 2c)`;
@@ -183,8 +178,7 @@ words' limbs `0` and `1`, one lane per limb (specification §2, the `KECCAK` par
 A limb `·` holds no lane: it is ignored when read and zero when written. -/
 
 /-- The lanes cell `c` holds in limbs `0` and `1`, in the layout `odd`; `none` marks a limb that
-holds no lane (`keccak_cell_lanes`, `layout.rs`, which the verifier's flushes read
-too). -/
+holds no lane. -/
 def cellLanes (odd : Bool) (c : ℕ) : Option ℕ × Option ℕ :=
   if 9 ≤ c ∨ (odd ∧ 1 ≤ c) then (some (2 * c - 1), some (2 * c))
   else if odd then (none, some 0)
@@ -192,7 +186,7 @@ def cellLanes (odd : Bool) (c : ℕ) : Option ℕ × Option ℕ :=
   else (some (2 * c), some (2 * c + 1))
 
 /-- The state thirteen cells hold in the layout `odd`: lane `l` is the limb of the cell that holds
-it (`state_of_cells`, `crates/lean_vm_core/src/keccak.rs`). -/
+it. -/
 def stateOfCells (cells : Fin 13 → E) (odd : Bool) : KeccakState :=
   (List.finRange 13).foldl (fun s (c : Fin 13) ↦
     let (lo, hi) := cellLanes odd c.val
@@ -203,17 +197,16 @@ def stateOfCells (cells : Fin 13 → E) (odd : Bool) : KeccakState :=
       | some l => s.setIfInBounds l (cells c |>.limb 1).lane
       | none => s) (Vector.replicate 25 0)
 
-/-- The thirteen cells holding a state in the layout `odd`, a limb holding no lane zero
-(`cells_of_state`, `crates/lean_vm_core/src/keccak.rs`). -/
+/-- The thirteen cells holding a state in the layout `odd`, a limb holding no lane zero. -/
 def cellsOfState (s : KeccakState) (odd : Bool) (c : Fin 13) : E :=
   let limb := fun (l : Option ℕ) ↦ match l with
     | some l => K.ofLane (Keccak.lane s l)
     | none => 0
   E.ofLimbs (limb (cellLanes odd c).1) (limb (cellLanes odd c).2)
 
-/-- What `KECCAK` checks: the first `outCells.cellCount` cells written are those cells, in the layout `outOdd`, of Keccak-f[1600] of
-the state the cells read hold in the layout `inOdd`; nothing is asked of a cell past them, which
-the instruction does not write (`crates/lean_vm_core/src/cpu/execute.rs`). -/
+/-- What `KECCAK` checks: the first `outCells.cellCount` cells written are those cells, in the
+layout `outOdd`, of Keccak-f[1600] of the state the cells read hold in the layout `inOdd`; nothing
+is asked of a cell past them, which the instruction does not write. -/
 def KeccakCellsRelation (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E) (outOdd : Bool)
     (outCells : KeccakOutputCells) : Prop :=
   ∀ c : Fin 13, c.val < outCells.cellCount →
@@ -225,8 +218,7 @@ instance {input : Fin 13 → E} {inOdd : Bool} {output : Fin 13 → E} {outOdd :
   unfold KeccakCellsRelation; infer_instance
 
 /-- The address of read cell `c` relative to the frame: `o_m₀, …, o_m₃`, then `g^k · o_tail`
-(`k < 4`), `o_b8`, then `g^k · o_cap` (`k < 4`) (`flushes_keccak`'s `address`,
-`layout.rs`). -/
+(`k < 4`), `o_b8`, then `g^k · o_cap` (`k < 4`). -/
 def keccakInputCellOffset (om : Fin 4 → K) (otail ob8 ocap : K) (c : Fin 13) : K :=
   if h : c.val < 4 then om ⟨c.val, h⟩
   else if c.val < 8 then g ^ (c.val - 4) * otail
@@ -277,12 +269,10 @@ def derefSource : DerefMode → Registers K → E → E
 
 /-- Execute an instruction with the memory reader `read`: read its words, check its relation, and
 return the next registers; `none` if a read or a check fails. A taken `JUMP` moves to any elements
-`(d, f)` of `K`, as in the specification and the verifier; the Rust executor also requires both to
-be powers `g^k`, the target's `k` inside the bytecode and the frame's below `MAX_CELLS = 2^28`, its
-own address space: it finds `k` in its table of powers or by a discrete logarithm bounded below the
-bound (`crates/lean_vm_core/src/cpu/execute.rs`, `cpu/hints.rs`), and
-stops after `MAX_STEPS` (`2^30 / 7`: `2^30` committed words over the narrowest table's `7` columns,
-`execute.rs`) steps, which nothing here bounds: those are the executor's limits, not the statement's. -/
+`(d, f)` of `K`, as in the specification and the verifier. The deployed executor also requires
+both to be powers `g^k`, the target's `k` inside the bytecode and the frame's below `2^28`, its own
+address space, and stops after `2^30 / 7` steps (`2^30` committed words over the narrowest table's
+`7` columns); nothing here bounds either: those are the executor's limits, not the statement's. -/
 def executeWith (read : K → Option E) (registers : Registers K) :
     LeanIsaInstruction → Option (Registers K)
   | .xor oA oB oC => do
@@ -353,11 +343,10 @@ def Registers.final (program : LeanIsaProgram) : Registers K := ⟨program.pcFin
 
 /-- `n` steps from `r`, halting in the final state: `none` if a step fails or the machine halts
 first. The machine halts when both registers are the final state's, checked before each step, as
-the specification's loop (`doc/leanvm/body/02-vm-specification.tex`, §2) and the Rust's
-(`crates/lean_vm_core/src/cpu/execute.rs`) do: the last slot reached in another frame executes
-like any other slot, and a step that falls through it, to `g^(2^logSize)`, which is no bytecode
-address, fails. At `logSize = 0` the initial and final states coincide, and the only run is of
-zero steps. -/
+the specification's loop does (`doc/leanvm/body/02-vm-specification.tex`, §2): the last slot
+reached in another frame executes like any other slot, and a step that falls through it, to
+`g^(2^logSize)`, which is no bytecode address, fails. At `logSize = 0` the initial and final
+states coincide, and the only run is of zero steps. -/
 noncomputable def run {κ : ℕ} (program : LeanIsaProgram) (memory : MemoryImage κ) :
     ℕ → Registers K → Option (Registers K)
   | 0, r => some r
@@ -417,26 +406,24 @@ open LeanVM.Parameters LeanVM.Semantics
 /-! ## The bytecode encoding (specification §8.1) -/
 
 /-- The `DEREF` store-mode flags `(f_pc, f_fp)`: `cell ↦ (0, 0)`, `pc ↦ (1, 0)`, `fp ↦ (0, 1)`
-(`crates/isa/src/lib.rs`; specification §7.4). -/
+(specification §7.4). -/
 def derefFlags : DerefMode → K × K
   | .cell => (0, 0)
   | .pc => (1, 0)
   | .fp => (0, 1)
 
-/-- A layout flag as the bytecode carries it: `0` or `1` (`encode`,
-`crates/isa/src/program.rs`). -/
+/-- A layout flag as the bytecode carries it: `0` or `1`. -/
 def layoutFlagWord (b : Bool) : K := if b then 1 else 0
 
 /-- `KECCAK`'s output flags `(out_two, out_all)`: whether output cell `1` is written, and whether
-cells `2` to `12` are: `one ↦ (0, 0)`, `two ↦ (1, 0)`, `all ↦ (1, 1)` (`OutCells::flags`,
-`crates/isa/src/lib.rs`; `encode`, `crates/isa/src/program.rs`). -/
+cells `2` to `12` are: `one ↦ (0, 0)`, `two ↦ (1, 0)`, `all ↦ (1, 1)`. -/
 def keccakOutputFlags (outCells : KeccakOutputCells) : K × K :=
   (layoutFlagWord (outCells != .one), layoutFlagWord (outCells == .all))
 
 /-- The bus entry of an instruction, `(opcode, op₁, …, op₁₂)`: slots 3 to 15 of specification
-§8.1, the thirteen public columns of `encode` (`crates/isa/src/program.rs`): offsets as
-g-powers, a `SET` immediate as its two limbs, the `DEREF` store-mode flags and `KECCAK`'s
-layout and output flags as `0` or `1`, unused slots zero. -/
+§8.1, the thirteen public columns: offsets as g-powers, a `SET` immediate as its two limbs, the
+`DEREF` store-mode flags and `KECCAK`'s layout and output flags as `0` or `1`, unused slots
+zero. -/
 def busEntry : LeanIsaInstruction → Vector K 13
   | .xor oA oB oC => #v[Opcode.xor.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .mulNative oA oB oC => #v[Opcode.mulNative.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -451,8 +438,8 @@ def busEntry : LeanIsaInstruction → Vector K 13
         layoutFlagWord inOdd, layoutFlagWord outOdd, (keccakOutputFlags outCells).1,
         (keccakOutputFlags outCells).2]
 
-/-- The sixteen slots of an instruction (specification §8.1; `OPCODE_SLOT = 3`,
-`crates/isa/src/program.rs`): the entry at slots 3 to 15, zero at slots 0 to 2. -/
+/-- The sixteen slots of an instruction (specification §8.1): the entry at slots 3 to 15, zero
+at slots 0 to 2. -/
 def instructionSlots (i : LeanIsaInstruction) : Vector K 16 :=
   let e := busEntry i
   #v[0, 0, 0, e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12]]
@@ -469,9 +456,7 @@ def bytecodeWords (program : LeanIsaProgram) : List K :=
   (List.finRange 16).flatMap fun s ↦
     (List.finRange (2 ^ program.logSize)).map fun i ↦ (instructionSlots (program.instructions i))[s]
 
-/-- The public input as the verifier reads it: its four lanes, the digest's four words
-(`public_input_bytes`, `crates/lean_vm_core/src/cpu/mod.rs`; `Digest::halves`,
-`crates/verifier/src/hash.rs`). -/
+/-- The public input as the verifier reads it: its four lanes, the digest's four words. -/
 def publicInputDigest (input : PublicInput) : Digest :=
   #v[(input.lanes 0).lane, (input.lanes 1).lane, (input.lanes 2).lane, (input.lanes 3).lane]
 
@@ -503,8 +488,7 @@ inductive OffsetInstruction
   /-- `KECCAK`: the thirteen cells `fp[m0], …, fp[m3]`, `fp[tail + k]` (`k < 4`), `fp[b8]`,
   `fp[cap + k]` (`k < 4`), in that order, hold a Keccak state in the layout `inOdd`, and the
   cells `fp[out + k]` (`k < outCells.cellCount`) hold the first `outCells.cellCount` of the
-  thirteen cells of its Keccak-f[1600] in the layout `outOdd` (`KeccakCellsRelation`;
-  `Op::Keccak`, `crates/isa/src/lib.rs`). -/
+  thirteen cells of its Keccak-f[1600] in the layout `outOdd` (`KeccakCellsRelation`). -/
   | keccak (m0 m1 m2 m3 tail b8 cap out : ℕ) (inOdd outOdd : Bool) (outCells : KeccakOutputCells)
   deriving DecidableEq
 

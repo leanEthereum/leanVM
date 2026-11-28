@@ -4,13 +4,14 @@ public import Statement.Verifier.Layout
 public import Statement.Verifier.Transcript
 
 /-!
-# Sumcheck, the bus and the table sumcheck (`transcript.rs`, `bus.rs`)
+# Sumcheck, the bus and the table sumcheck
 
-## Sumcheck rounds (`transcript.rs`)
+## Sumcheck rounds
 
 A round polynomial of `count` coefficients is sent with one coefficient left out, which the
-verifier derives from the running claim: in plain mode (`eq_factor = None`) `q(0) + q(1) = claim`
-fixes `c1`; in equality mode (`eq_factor = r`) `(1 + r)·q(0) + r·q(1) = claim` fixes `c0`
+verifier derives from the running claim: in plain mode (no equality factor)
+`q(0) + q(1) = claim` fixes `c1`; in equality mode (equality factor `r`)
+`(1 + r)·q(0) + r·q(1) = claim` fixes `c0`
 (characteristic two). Each round's challenge follows a grind for the degree of the whole round
 polynomial, the equality factor included: `grindingBits (count - 1 + [eq])`, zero bits at every
 round the verifier runs (`count ≤ 5`).
@@ -24,14 +25,14 @@ open LeanVM.Parameters
 open LeanVM.Semantics
 open LeanVM.Protocol.Compile
 
-/-- Fail on `none`: a pure step that returns a `Result` in the Rust. -/
+/-- Fail on `none`: lift a pure step that can fail into the verifier. -/
 def liftOption {α : Type} : Option α → VerifierProgram α
   | none => VerifierProgram.fail
   | some a => VerifierProgram.ret a
 
-/-- `Transcript::sumcheck_round_poly(count, claim, eq_factor)`: read a round polynomial of `count`
-coefficients, deriving the one the claim fixes, then grind for its degree; its coefficients,
-constant first (`transcript.rs`). -/
+/-- Read a round polynomial of `count` coefficients, deriving the one the claim fixes, then grind
+for its degree; its coefficients, constant first. The last argument is the equality factor,
+`none` in plain mode. -/
 def sumcheckRoundPoly (count : ℕ) (claim : E) : Option E → VerifierProgram (List E)
   | none => do
     let constant ← VerifierProgram.readScalar
@@ -43,9 +44,8 @@ def sumcheckRoundPoly (count : ℕ) (claim : E) : Option E → VerifierProgram (
     VerifierProgram.grindProofOfWork (grindingBits (count - 1 + 1))
     return (claim + eqFactor * sumE tail) :: tail
 
-/-- `sumcheck(transcript, claim, count, equalities)`: one round per entry of `equalities`, each
-reading its polynomial and sampling its challenge; the challenges in order, and the final claim
-(`transcript.rs`). -/
+/-- One round per entry of `equalities`, each reading its polynomial and sampling its challenge;
+the challenges in order, and the final claim. -/
 def sumcheck (claim : E) (count : ℕ) : List (Option E) → VerifierProgram (List E × E)
   | [] => return ([], claim)
   | equality :: equalities => do
@@ -55,7 +55,7 @@ def sumcheck (claim : E) (count : ℕ) : List (Option E) → VerifierProgram (Li
     return (challenge :: point, final)
 
 /-!
-## The bus phase (`bus.rs`)
+## The bus phase
 
 After a grind for the push tree's depth, the fingerprint is sixteen independent slot weights and
 `β`. The three GKR trees (push, pull, count) are batched, their roots read as `shared, count`
@@ -67,12 +67,11 @@ framework blocks are evaluated outright, its table blocks accumulate into the ow
 side, and the side's total is the GKR value less the framework and the padding.
 -/
 
-/-- `N_TREES`: the trees the bus GKR batches, push, pull and count (`bus.rs`). -/
+/-- The trees the bus GKR batches: push, pull and count. -/
 def nTrees : ℕ := 3
 
-/-- `bus_grinding_bits(mu)`: the grind before the fingerprint, unequal push and pull multisets
-passing the product check with probability at most `2^mu / |E|`, `mu` the push depth
-(`bus.rs`). -/
+/-- The grind before the fingerprint, unequal push and pull multisets passing the product check
+with probability at most `2^mu / |E|`, `mu` the push depth. -/
 def busGrindingBits (mu : ℕ) : ℕ := grindingBits (2 ^ mu)
 
 /-- The state of the GKR walk: the push, pull and count trees' values at `point`. -/
@@ -82,9 +81,9 @@ structure GkrState where
   /-- The point they are at. -/
   point : List E
 
-/-- One step of `step` levels of the GKR walk (`bus.rs`): a grind and the combiner, the
-sumcheck, every tree's children, then a grind for the children's degree `step` in `y`, doubled on
-the `last` layer, whose `y` the table sumcheck's zerocheck reads too. -/
+/-- One step of `step` levels of the GKR walk: a grind and the combiner, the sumcheck, every
+tree's children, then a grind for the children's degree `step` in `y`, doubled on the `last`
+layer, whose `y` the table sumcheck's zerocheck reads too. -/
 def gkrStep (step : ℕ) (last : Bool) (state : GkrState) : VerifierProgram GkrState := do
   VerifierProgram.grindProofOfWork (grindingBits (nTrees - 1))
   let combiner ← VerifierProgram.sampleChallenge
@@ -101,8 +100,8 @@ def gkrStep (step : ℕ) (last : Bool) (state : GkrState) : VerifierProgram GkrS
   let values := children.map (multilinearEval · y)
   return ⟨values, y ++ x⟩
 
-/-- The `while layer > 0` loop: one level when the remaining depth is odd, two otherwise; the
-step that ends the walk is the last. -/
+/-- The GKR walk down the remaining depth: one level when it is odd, two otherwise; the step
+that ends the walk is the last. -/
 def gkrLayers : ℕ → GkrState → VerifierProgram GkrState
   | 0, s => return s
   | 1, s => do
@@ -116,18 +115,18 @@ def gkrLayers : ℕ → GkrState → VerifierProgram GkrState
       let s ← gkrStep 2 (n = 0) s
       gkrLayers n s
 
-/-- `verify_gkr_grand_products(depth)`: the count root, the GKR point, and the three trees'
-values there (`bus.rs`). -/
+/-- The GKR walk over trees of depth `depth`: the count root, the GKR point, and the three
+trees' values there. -/
 def verifyGkrGrandProducts (depth : ℕ) : VerifierProgram (E × List E × List E) := do
   let shared ← VerifierProgram.readScalar
   let count ← VerifierProgram.readScalar
   let s ← gkrLayers depth ⟨[shared, shared, count], []⟩
   return (count, s.point, s.values)
 
-/-- `BusResult` (`bus.rs`): the framework columns' claims, the point the bytecode sumcheck
-leaves the stacked bytecode at (the summary's `bytecode_point`, the claim an aggregate defers), the
-GKR point (which the table sumcheck reuses), each table's form per side (`forms[table][side]`), and
-the three sides' totals. -/
+/-- What the bus phase returns: the framework columns' claims, the point the bytecode sumcheck
+leaves the stacked bytecode at (the claim an aggregate defers), the GKR point (which the table
+sumcheck reuses), each table's form per side (`forms[table][side]`), and the three sides'
+totals. -/
 structure BusResult where
   /-- The framework columns' claims. -/
   claims : List ColumnClaim
@@ -141,26 +140,25 @@ structure BusResult where
   totals : List E
   deriving Inhabited
 
-/-- The three framework fingerprints of a side (`framework`, `bus.rs`; the Rust hoists
-`memory_index` and `bytecode_index`, `bus.rs`, pure values inlined here), each its tuple's
-coordinates weighted by the slot weights: the boundary state, the memory cell (the two limbs of
-`memory`), and the bytecode tuple, the program's share of it `bytecodeShare`. -/
+/-- The three framework fingerprints of a side, each its tuple's coordinates weighted by the
+slot weights: the boundary state, the memory cell (the two limbs of `memory`), and the bytecode
+tuple, the program's share of it `bytecodeShare`. -/
 def fingerprints (weights memory memoryLow bytecodeLow : List E) (bytecodeShare : E)
     (pc memoryCount bytecodeCount : E) : List E :=
   [dot (weights.take 3) [sepState, pc, gpow 0],
     dot (weights.take 5) ([sepMem, indexMle memoryLow, memoryCount] ++ memory),
     dot (weights.take 3) [sepBytecode, indexMle bytecodeLow, bytecodeCount] + bytecodeShare]
 
-/-- One table block's form on a side: `side_beta` plus the block's fingerprint, one tuple slot at
-a time (`bus.rs`). -/
+/-- One table block's form on a side: `sideBeta` plus the block's fingerprint, one tuple slot at
+a time. -/
 def blockForm (block : BusBlock) (sideWeights : List E) (sideBeta : E) : Form :=
   block.coordinates.zipIdx.foldl
     (fun form (coordinate, slot) ↦ form.addScaled coordinate (sideWeights.getD slot 0))
     (Form.const sideBeta)
 
-/-- One side of the leaf decomposition (`bus.rs`): the forms with the side's table
-blocks added, and the side's total. A table's form is summed over its padding rows too, whose
-leaves hold `1` instead: the difference, `padding_rows`, is public. -/
+/-- One side of the leaf decomposition: the forms with the side's table blocks added, and the
+side's total. A table's form is summed over its padding rows too, whose leaves hold `1` instead:
+the difference, `paddingRows`, is public. -/
 def accumulateSide (forms : List (List Form)) (side : ℕ) (blocks : List BusBlock)
     (sideLayout : BusLayout) (frameworkFingerprints sideWeights : List E) (sideBeta : E)
     (point : List E) (treeValue : E) : List (List Form) × E :=
@@ -177,11 +175,11 @@ def accumulateSide (forms : List (List Form)) (side : ℕ) (blocks : List BusBlo
   let onesPadding := sumE (frameworkSelectors ++ tableSelectors) + 1
   (forms, treeValue + known + onesPadding + paddingRows)
 
-/-- The bytecode's share and its sumcheck (`bus.rs`): the program's share of a bytecode
-leaf, `Σ_x weights[x]·P(bytecode_low, x)` over the stacked bytecode's slots, reduced by a
-sumcheck over `x`, its low bit first, to one value of `P`, read from the proof. The share, the
-point `(bytecode_low, x)` and the value; the sumcheck's end is checked here (`BytecodeShare`), the
-value against `P` by the caller's `bytecodeValue` (`BytecodeValue`). -/
+/-- The bytecode's share and its sumcheck: the program's share of a bytecode leaf,
+`Σ_x weights[x]·P(bytecodeLow, x)` over the stacked bytecode's slots, reduced by a sumcheck over
+`x`, its low bit first, to one value of `P`, read from the proof. The share, the point
+`(bytecodeLow, x)` and the value; the sumcheck's end is checked here, the value against `P` by
+the caller's `bytecodeValue`. -/
 def bytecodeShare (weights bytecodeLow : List E) : VerifierProgram (E × List E × E) := do
   let share ← VerifierProgram.readScalar
   let (slotPoint, claim) ← sumcheck share 3 (List.replicate busBits none)
@@ -189,9 +187,10 @@ def bytecodeShare (weights bytecodeLow : List E) : VerifierProgram (E × List E 
   VerifierProgram.require (claim = dot (eqKernel slotPoint) weights * value)
   return (share, bytecodeLow ++ slotPoint, value)
 
-/-- `verify_bus_balance(layout, transcript)` (`bus.rs`). **Where the verifier meets the
-fixed polynomial**, the stacked bytecode's multilinear extension: the proof claims its value at the
-point the bytecode sumcheck leaves (`bus.rs`), and `bytecodeValue` checks the claim. The
+/-- The bus phase: the grind, the fingerprint, the GKR walk, the framework claims and the leaf
+decomposition of each side. **Where the verifier meets the fixed polynomial**, the stacked
+bytecode's multilinear extension: the proof claims its value at the point the bytecode sumcheck
+leaves, and `bytecodeValue` checks the claim. The
 deployed verifier evaluates the polynomial (`computedBytecodeValue`); the verifier inside an
 aggregate holds the point and the value to a claim it hands on (`claimedBytecodeValue`). -/
 def verifyBusBalance (bytecodeValue : List K → List E → E → VerifierProgram Unit)
@@ -229,24 +228,24 @@ def verifyBusBalance (bytecodeValue : List K → List E → E → VerifierProgra
   return ⟨claims, bytecodePoint, point, forms3, [total0, total1, total2]⟩
 
 /-!
-## The table sumcheck (`bus.rs`)
+## The table sumcheck
 
 One plain-mode sumcheck over `max` of the tables' log-heights, its challenges reversed the point;
 the terminal claim is `Σ weight · (constraints + forms)`, and a table of log-height `h` has its
 evaluations at the point's first `h` coordinates.
 -/
 
-/-- The tables' weights at the point (`bus.rs`): coordinate `v` contributes
-`1 + equality_point[v] + r_v` to a table taller than `v`, and `r_v` to the others. -/
+/-- The tables' weights at the point: coordinate `v` contributes `1 + equalityPoint[v] + r_v`
+to a table taller than `v`, and `r_v` to the others. -/
 def tableWeights (heights : List ℕ) (equalityPoint point : List E) : List E :=
   point.zipIdx.foldl (fun weights (challenge, coord) ↦
     let equality := 1 + equalityPoint.getD coord 0 + challenge
     List.zipWith (fun weight height ↦ weight * if coord < height then equality else challenge)
       weights heights) (heights.map fun _ ↦ 1)
 
-/-- The per-table loops of `table_sumcheck` (`bus.rs`): read each table's row
-evaluations, add its weighted terms to `final`, and collect its point and evaluations. The Rust
-reads every table's evaluations before it sums the terms: the same reads, in the same order. -/
+/-- The per-table loop of `tableSumcheck`: read each table's row evaluations, add its weighted
+terms to `final`, and collect its point and evaluations. Summing as it reads gives the same reads,
+in the same order, as reading every table first. -/
 def tableTerms (constraintPowers formPowers point : List E) :
     List (Table × ℕ × List Form × E) → ℕ → E → VerifierProgram (E × List (List E × List E))
   | [], _, final => return (final, [])
@@ -260,9 +259,8 @@ def tableTerms (constraintPowers formPowers point : List E) :
       (cursor + table.nConstraints) final
     return (final, (point.take height, evaluations) :: rows)
 
-/-- `table_sumcheck(tables, table_log_heights, bus_forms, constraint_powers, form_powers,
-equality_point, target, transcript)` (`bus.rs`): each table's point and its columns'
-evaluations there. -/
+/-- The table sumcheck from `target`: each table's point and its columns' evaluations
+there. -/
 def tableSumcheck (heights : List ℕ) (busForms : List (List Form))
     (constraintPowers formPowers equalityPoint : List E) (target : E) : VerifierProgram
     (List (List E × List E)) := do

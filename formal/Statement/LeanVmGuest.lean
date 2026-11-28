@@ -23,8 +23,7 @@ relation: the binding of the statement's digest (`StatementDigestBinds`), the ba
 (`ExplainsPublicInput`) and **`GuestKnowledgeSoundness`**. The batching (`batch`) is
 `LeanVmGuestBatching.lean`'s; the completeness side is `LeanVmGuestCompleteness.lean`.
 
-Transcribed from leanVM's `crates/aggregation/src/` (the statement, its digest, the batching) and
-`guests/lean_ethereum.py` (the guest program), cited by their items' names. The signature schemes
+The guest program is `guests/lean_ethereum.py`, cited by its items' names. The signature schemes
 are `LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
 `LeanDa.lean`'s. `statement.tex` says why the witness is named by a decoder program, and what a
 claim held through a child does not give.
@@ -39,29 +38,25 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-! ## The claims -/
 
-/-- A leanXMSS key and a message it signed, at a leaf index the claim does not record
-(`LeanXmssClaim`, `crates/aggregation/src/lib.rs`). -/
+/-- A leanXMSS key and a message it signed, at a leaf index the claim does not record. -/
 abbrev LeanXmssClaim : Type := HashSig.PublicKey × HashSig.Message
 
-/-- A leanSPHINCS key and a message it signed (`LeanSphincsClaim`,
-`crates/aggregation/src/lib.rs`). -/
+/-- A leanSPHINCS key and a message it signed. -/
 abbrev LeanSphincsClaim : Type := Sphincs.PublicKey × HashSig.Message
 
-/-- **A DA claim**: a blob matrix's commitment (an aggregate's claims' `da_commitment`,
-`crates/aggregation/src/proof.rs`) and the membership challenge whose dual codeword its rows are
-orthogonal to. A statement carries the claim's digest (`daClaimDigest`). -/
+/-- **A DA claim**: a blob matrix's commitment and the membership challenge whose dual codeword
+its rows are orthogonal to. A statement carries the claim's digest (`daClaimDigest`). -/
 structure DaClaim where
   /-- The commitment to the matrix's codewords. -/
   daRoot : Digest
   /-- The membership challenge `z`, which the guest program reads as a hint (`da_challenge`,
   `lean_ethereum.py`); the deployed outer verifier derives it from the root
-  (`membership_challenge`, `crates/verifier/src/da.rs`). -/
+  (`LeanDa.membershipChallengeWith`). -/
   membershipChallenge : E
   deriving DecidableEq, Inhabited
 
 /-- A node's claims: leanXMSS claims, leanSPHINCS claims, and its DA digest: a DA claim's
-`daClaimDigest`, or `zeroDigest` without one (`verifier::da::digest`,
-`crates/verifier/src/da.rs`). -/
+`daClaimDigest`, or `zeroDigest` without one. -/
 structure NodeClaims where
   /-- The leanXMSS claims. -/
   xmss : List LeanXmssClaim
@@ -74,8 +69,7 @@ structure NodeClaims where
 structure NodeStatement where
   /-- Its signature and DA claims. -/
   claims : NodeClaims
-  /-- The claim on the bytecode it defers to its parent: its value at a point
-  (`DeferredBytecodeClaim`, `crates/aggregation/src/deferred.rs`). -/
+  /-- The claim on the bytecode it defers to its parent: its value at a point. -/
   deferredClaim : BytecodeClaim
 
 /-! ## The statement's digest
@@ -83,15 +77,13 @@ structure NodeStatement where
 Each digest is Keccak-256 of its preimage; the preimages are also the inputs of the candidate
 collisions (`collisionCandidates`, below). -/
 
-/-- A leanXMSS key's `32` bytes, its root then its parameter (`LeanXmssPublicKey::to_bytes`,
-`crates/lean_xmss/src/scheme.rs`); a leanSPHINCS key's are `PK.seed ‖ PK.root`
-(`Sphincs.PublicKey.toBytes`). -/
+/-- A leanXMSS key's `32` bytes, its root then its parameter; a leanSPHINCS key's are
+`PK.seed ‖ PK.root` (`Sphincs.PublicKey.toBytes`). -/
 def xmssPublicKeyBytes (publicKey : HashSig.PublicKey) : List UInt8 :=
   HashSig.littleEndianBytes 16 publicKey.root ++ HashSig.littleEndianBytes 16 publicKey.parameter
 
-/-- A claim as the `64` bytes its list hashes: the key's bytes (`to_bytes`, by `publicKeyBytes`),
-then the message (`claim_cells`, `lean_xmss_claim_cells`, `lean_sphincs_claim_cells`,
-`crates/aggregation/src/statement.rs`). -/
+/-- A claim as the `64` bytes its list hashes: the key's bytes (`publicKeyBytes`), then the
+message. -/
 def claimBytes {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
     (claim : PublicKey × HashSig.Message) : List UInt8 :=
   publicKeyBytes claim.1 ++ HashSig.littleEndianBytes 32 claim.2
@@ -103,20 +95,20 @@ def claimListPreimage {PublicKey : Type} (publicKeyBytes : PublicKey → List UI
   claims.flatMap (claimBytes publicKeyBytes)
 
 /-- The digest of a list of leanXMSS claims (`publicKeyBytes = xmssPublicKeyBytes`) or of
-leanSPHINCS claims (`Sphincs.PublicKey.toBytes`) (`claim_list_digest`,
-`crates/aggregation/src/statement.rs`, `lean_ethereum.py`). -/
+leanSPHINCS claims (`Sphincs.PublicKey.toBytes`) (the guest program's `claim_list_digest`,
+`lean_ethereum.py`). -/
 def claimListDigest {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
     (claims : List (PublicKey × HashSig.Message)) : Digest :=
   keccak256 (claimListPreimage publicKeyBytes claims)
 
 /-- A DA claim's digest, which a statement carries: Keccak-256 of the root, then the challenge as
-its two limbs and two zero words, little-endian (`digest`, `crates/verifier/src/da.rs`; the
-guest program's `keccak([root_0, root_1], [z, 0])`, `lean_ethereum.py`). -/
+its two limbs and two zero words, little-endian (the guest program's
+`keccak([root_0, root_1], [z, 0])`, `lean_ethereum.py`). -/
 def daClaimDigest (claim : DaClaim) : Digest :=
   keccak256 (digestBytes claim.daRoot ++ E.toBytes claim.membershipChallenge ++ List.replicate 16 0)
 
-/-- The DA digest of a statement without a DA claim: zeros (`digest(None)`,
-`crates/verifier/src/da.rs`; `own_da`'s zero cells, `lean_ethereum.py`). -/
+/-- The DA digest of a statement without a DA claim: zeros (`own_da`'s zero cells,
+`lean_ethereum.py`). -/
 def zeroDigest : Digest := Vector.replicate 4 0
 
 /-- The bytes `statementDigest seed statement` hashes: the seed, the leanXMSS and leanSPHINCS
@@ -129,8 +121,8 @@ def statementPreimage (seed : Digest) (statement : NodeStatement) : List UInt8 :
     statement.deferredClaim.cells.flatMap E.toBytes
 
 /-- **The statement's digest under `seed`**, a node's public input (`statement_digest`,
-`crates/aggregation/src/statement.rs`, `lean_ethereum.py`). The cells carry no lengths: the
-digest tells two deferred claims apart only at one shape. -/
+`lean_ethereum.py`). The cells carry no lengths: the digest tells two deferred claims apart only
+at one shape. -/
 def statementDigest (seed : Digest) (statement : NodeStatement) : Digest :=
   keccak256 (statementPreimage seed statement)
 
@@ -184,18 +176,16 @@ def NodeWitness.childClaims (witness : NodeWitness) (seed : Digest) : List Child
   witness.children.map fun child ↦
     ⟨statementDigest seed child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
-/-- What a leaf defers: the bytecode at the all-zero point (`DeferredBytecodeClaim::leaf`,
-`crates/aggregation/src/deferred.rs`; `main`'s leaf branch, `lean_ethereum.py`). The value is
-the outer verifier's to check. -/
+/-- What a leaf defers: the bytecode at the all-zero point (`main`'s leaf branch,
+`lean_ethereum.py`). The value is the outer verifier's to check. -/
 def _root_.LeanVM.Protocol.Verifier.BytecodeClaim.HasZeroPoint (bytecode : List K)
     (claim : BytecodeClaim) : Prop :=
   claim.bytecodePoint = List.replicate (Nat.log2 bytecode.length) 0
 
 /-- **The deferred claim is true** of the bytecode `bytecode`: the bytecode has `2 ^ len` words,
 `len` the point's length (so the point has `log₂` of its length coordinates), and the value
-is the bytecode's multilinear extension at the point (`DeferredBytecodeClaim::recompute`,
-`crates/aggregation/src/deferred.rs`). The deployed outer verifier checks it of the root's deferred
-claim (`AggregateProof::verify`, `crates/aggregation/src/proof.rs`). -/
+is the bytecode's multilinear extension at the point. The deployed outer verifier checks it of
+the root's deferred claim. -/
 def _root_.LeanVM.Protocol.Verifier.BytecodeClaim.HoldsWithShape (bytecode : List K)
     (claim : BytecodeClaim) : Prop :=
   2 ^ claim.bytecodePoint.length = bytecode.length ∧
@@ -219,15 +209,15 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
   statement.claims.sphincs.Subperm (witness.sphincsSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.sphincs)).flatten)
 
-/-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `lean_ethereum.py`):
-`1` to `LeanDa.maxRows` codewords of `2^14` symbols commit to `root` (the commitment to the matrix they
-form, `LeanDa.commitCells`, over Keccak-f[1600]), and each is
-orthogonal to the dual codeword of `z`, `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` (`LeanDa.dualCodewordAt`,
-which the guest program builds from `z`: `da_vector`, `lean_ethereum.py`). Only where
-`z` is the root's membership challenge, as the deployed outer verifier derives it (no end statement
-here assumes it), does this imply LeanDA's relation (`LeanDa.relationWith`, at the deployed
-Keccak-f[1600]); `LeanDa.LeanDaMembershipSound` makes such rows codewords over the model's
-permutation, and no statement composes the two. -/
+/-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `lean_ethereum.py`): `1` to
+`LeanDa.maxRows` codewords of `2^14` symbols commit to `root` (the commitment to the matrix they
+form, `LeanDa.commitCells`, over Keccak-f[1600]), and each is orthogonal to the dual codeword of
+`z`, `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` (`LeanDa.dualCodewordAt`, which the guest program builds
+from `z`: `da_vector`, `lean_ethereum.py`). Only where `z` is the root's membership challenge, as
+the deployed outer verifier derives it (no end statement here assumes it), does this imply
+LeanDA's relation (`LeanDa.relationWith`, at the deployed Keccak-f[1600]);
+`LeanDa.LeanDaMembershipSound` makes such rows codewords over the model's permutation, and no
+statement composes the two. -/
 def _root_.LeanVM.Da.MatrixWitness.Opens (root : Digest) (z : E)
     (witness : LeanVM.Da.MatrixWitness) : Prop :=
   1 ≤ witness.rows.length ∧ witness.rows.length ≤ LeanDa.maxRows ∧
@@ -309,8 +299,7 @@ def StatementDigestBinds : Prop :=
     (seed = seed' ∧ statement = statement') ∨
       HasCollision (collisionCandidates seed statement seed' statement')
 
-/-- The guest program's deployed seed: its Fiat-Shamir IV (`fs_seed`,
-`crates/aggregation/src/guest.rs`). -/
+/-- The guest program's deployed seed: its Fiat-Shamir IV. -/
 abbrev deployedSeed (guest : LeanIsaProgram) : Digest := fiatShamirIv (bytecodeWords guest)
 
 end LeanVM.Node

@@ -111,8 +111,7 @@ def committedSizeOf (logSize κ : ℕ) (count : Opcode → ℕ) : ℕ :=
     13 * height .xor + 13 * height .mulNative + 7 * height .setConstant + 14 * height .deref +
     14 * height .jump + 28 * keccakHeight + 2 ^ 6 * keccakHeight
 
-/-- The greatest committed size the verifier admits, `2^30` (`MAX_STACKED_LOG`,
-`crates/verifier/src/layout.rs`). -/
+/-- The greatest committed size the verifier admits, `2^30`. -/
 def maxCommitted : ℕ := 2 ^ 30
 
 /-! ## The rows -/
@@ -125,7 +124,7 @@ def limbsIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) 
 
 /-- The cells an instruction reads, in the order its row's reads carry them (`readAddrs`,
 computed): a `KECCAK`'s thirteen cells read, then the output cells it writes, the first
-`outCells.cellCount` (a cell it does not write keeps its count, `execute.rs`). -/
+`outCells.cellCount` (a cell it does not write keeps its count). -/
 def addrsIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) (fp : K) :
     LeanIsaInstruction → List K
   | .xor oA oB oC | .mulNative oA oB oC | .jump oA oB oC => [fp * oA, fp * oB, fp * oC]
