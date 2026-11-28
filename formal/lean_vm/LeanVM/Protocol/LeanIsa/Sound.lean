@@ -116,9 +116,8 @@ theorem keccakRowsValid_witnessOf (h : (leanIsaInstance prog s).aux q) :
   rw [hin]
   refine (column_outCol_of_aux prog s q h l (Fin.castLE (s.rows_le 5) x)).trans ?_
   simp only [KeccakRegion.state, Nat.zero_add]
-  congr 3
-  funext l'
-  exact (column_inCol prog s q l' _).symm
+  exact congrArg (fun f ↦ stateLanes (keccakF1600 (laneState f)) l)
+    (funext fun l' ↦ (column_inCol prog s q l' _).symm)
 
 /-! ## The witness agrees with its stack -/
 
