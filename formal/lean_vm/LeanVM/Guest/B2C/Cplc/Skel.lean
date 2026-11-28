@@ -11,6 +11,7 @@ public import LeanVM.Guest.B2C.Cplc.Check
 public import LeanVM.Guest.Local.Fold
 public import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.B2C.Tail
+public import LeanVM.Guest.CheckView
 public import LeanVM.Guest.B2C.Types
 public import LeanVM.Guest.Renumber
 
@@ -279,6 +280,16 @@ def loopS (fn : Core.Fn) : Bool :=
   match fn.body.reverse with
   | .ret [] :: .callIf _ g _ :: _ => g == fn.name
   | _ => false
+
+/-- The context the pack of function `f` (core IR `cf`, certificate `C`) checks it in: its
+certificate `D`, the arms it counts apart `acs`, whether it is `main`, its view `V` of its callees,
+its frame size `fs`, completeness data `P`, value table `vc`, next frame's cells `nx`, and its
+numbers of instructions `ni` and of body positions `np`. -/
+noncomputable def sxOf (D : CD) (acs : List (ℕ × List (List ℕ))) (main : Bool) (V : Check.Glob)
+    (f : CompiledFunction) (cf : Core.Fn) (C : Check.Cert) (fs : ℕ) (P : B2C.Plumb) (vc : List (List ℕ))
+    (nx : List ℕ) (ni np : ℕ) : SX :=
+  ⟨D, cOfL P.pmax, acs, main, V.restrict C.callees, C.callees, cf.name, cf.params.length, C.nret, fs, f.entryPc,
+    P, vc, nx, C.facts.env.map (·.1), ni, B2C.tailArgs cf, np, loopS cf⟩
 
 /-- A body returns only at its end (`B2C.lastOkC`). -/
 def lastOkS : List Stmt → Bool

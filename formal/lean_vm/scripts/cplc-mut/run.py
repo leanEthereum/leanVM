@@ -3,7 +3,7 @@
 certificate the checks accept is either declared soundness-neutral (`rule`, `TRIAGED`) or a gap in the checker.
 
 For each function, from its generated certificate (`Guest/Pack/*/Cplc.lean`, its layout, value table and arms' ends,
-and the skeleton's literals in `CplcSk.lean`), a mutant changes one thing: a field of a record (an atom, a segment,
+and the skeleton's context in `CplcSk.lean`, `B2C.Cplc.sxOf`), a mutant changes one thing: a field of a record (an atom, a segment,
 a control statement, a block, a run, an offset's lane, a value's lane, an entry of the certificate's own tables) to
 its value `± 1`, `0`, its width's most or a sentinel of its kind (the code's length, the body's positions, the
 blocks' number, the frame size, each `+ 1`); a record dropped, duplicated (shifting the rest, or over the next),
@@ -363,12 +363,12 @@ class Fn:
                     imps |= set(re.findall(r'^public import (\S+)$', text, re.M))
                     self.thms += THM.findall(body)
         self.imports = sorted(i for i in imps if not re.search(r'\.(LayoutOk|CplcOk\d*|CplcSk(?:\d+|Fn)?)$', i))
-        sxs = {sx for _, st in self.thms for sx in re.findall(r'⟨cplc,.*?⟩(?= )', st, re.S)}
+        sxs = {sx for _, st in self.thms for sx in sx_texts(st)}
         if len(sxs) != 1:
-            sys.exit(f'{name}: no one skeleton literal')
+            sys.exit(f'{name}: no one skeleton context')
         self.sxText = sxs.pop()
         lean = lambda *p: os.path.join(ROOT, 'LeanVM', 'Guest', *p)
-        self.sx = dict(zip(struct_fields(lean('B2C', 'Cplc', 'Skel.lean'), 'SX'), split_args(self.sxText[1:-1])))
+        self.sx = dict(zip(SX_ARGS, split_args(self.sxText[len(SX_HEAD):-1], ' ')))
         cd = dict(zip(struct_fields(lean('B2C', 'Cplc', 'Check.lean'), 'CD'), defs('cplc')))
         L = dict(zip(struct_fields(lean('Local', 'Layout.lean'), 'Layout'), defs('layout')))
         T = dict(zip(struct_fields(lean('Local', 'Tables.lean'), 'Tables'), defs('tables')))
@@ -397,6 +397,23 @@ class Fn:
 
 THM = re.compile(r'theorem (\w+) :\s*((?:(?!:=).)*?) = true := by decide \+kernel', re.S)
 
+SX_HEAD = '(B2C.Cplc.sxOf '
+SX_ARGS = ['D', 'acs', 'main', 'V', 'f', 'cf', 'C', 'fs', 'P', 'vc', 'nx', 'ni', 'np']
+
+
+def sx_texts(s):
+    """The skeleton's contexts `(B2C.Cplc.sxOf …)` in a statement."""
+    out, i = [], s.find(SX_HEAD)
+    while i >= 0:
+        depth = 0
+        for j in range(i, len(s)):
+            depth += (s[j] in '([⟨{') - (s[j] in ')]⟩}')
+            if depth == 0:
+                break
+        out.append(s[i:j + 1])
+        i = s.find(SX_HEAD, j)
+    return out
+
 
 def struct_fields(path, name):
     """The fields of structure `name` in `path`, in order."""
@@ -405,20 +422,20 @@ def struct_fields(path, name):
     return [n for line in body.split('\n') if ':' in line for n in line.split(':')[0].split()]
 
 
-def split_args(s):
-    """The top-level arguments of an anonymous constructor's text."""
+def split_args(s, sep=','):
+    """The top-level arguments of an anonymous constructor's text (`sep` ','), or of an application's (' ')."""
     out, depth, cur = [], 0, ''
     for ch in s:
         if ch in '([⟨{':
             depth += 1
         elif ch in ')]⟩}':
             depth -= 1
-        if ch == ',' and depth == 0:
+        if (ch.isspace() if sep == ' ' else ch == sep) and depth == 0:
             out.append(cur.strip())
             cur = ''
         else:
             cur += ch
-    return out + [cur.strip()]
+    return [a for a in out + [cur.strip()] if a]
 
 
 # ## Mutants: a description, the overrides of `CD`'s fields and of the value table, ends, next frame and count
@@ -618,7 +635,7 @@ def check_defs(f):
     instruction count; `k_pins` the theorems pinning the last two (`ni_ok`, `nx_ok`)."""
     sx = dict(f.sx, D='D', vc='V', nx='nx', ni='ni')
     out = ['open LeanVM.Guest B2C.Cplc CplcMut', '',
-           f'noncomputable def mSx {ARGS} : SX := ⟨{", ".join(sx.values())}⟩']
+           f'noncomputable def mSx {ARGS} : SX := {SX_HEAD}{" ".join(sx.values())})']
     for n, st in f.thms:
         st = re.sub(r'\bcplcEnds\b', 'E', re.sub(r'\bcplcVc\b', 'V', st.replace(f.sxText, '(mSx D V E nx ni)')))
         st = re.sub(r'\bcplc\b', 'D', re.sub(r'\blayout\b', 'D.L', st))

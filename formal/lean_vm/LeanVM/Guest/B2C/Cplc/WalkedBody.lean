@@ -96,6 +96,33 @@ theorem atA_exists : ∀ (bs : List (List Stmt)) (t a q : ℕ), a ≤ q → q < 
       exact ⟨s, c, .next h⟩
 end
 
+/-- A statement of a block past its first `a` statements' positions is one of the rest's. -/
+theorem atL_drop {c : Local.Ctx} : ∀ {p : ℕ} {ss : List Stmt} (a : ℕ) {q : ℕ} {s : Stmt} {c' : Local.Ctx},
+    Local.AtL c p ss q s c' → p + Local.sizeL (ss.take a) ≤ q →
+      Local.AtL c (p + Local.sizeL (ss.take a)) (ss.drop a) q s c'
+  | _, _, 0, _, _, _, h, _ => h
+  | _, [], _ + 1, _, _, _, h, _ => nomatch h
+  | p, s0 :: ss, a + 1, q, s, c', h, hq => by
+    have e : p + Local.sizeL ((s0 :: ss).take (a + 1)) = p + Local.size s0 + Local.sizeL (ss.take a) := by
+      simp only [List.take_succ_cons, Local.sizeL]; omega
+    rw [e] at hq ⊢
+    cases h with
+    | head => have := Local.size_pos s0; omega
+    | inside h => have := Local.atS_range h; omega
+    | tail h => exact atL_drop a h hq
+
+/-- A statement of a block before its first `m` statements' end is one of theirs. -/
+theorem atL_take {c : Local.Ctx} : ∀ {p : ℕ} {ss : List Stmt} (m : ℕ) {q : ℕ} {s : Stmt} {c' : Local.Ctx},
+    Local.AtL c p ss q s c' → q < p + Local.sizeL (ss.take m) → Local.AtL c p (ss.take m) q s c'
+  | _, _, 0, _, _, _, h, hq => by have := (Local.atL_range h).1; simp [Local.sizeL] at hq; omega
+  | _, [], _ + 1, _, _, _, h, _ => nomatch h
+  | p, s0 :: ss, m + 1, q, s, c', h, hq => by
+    simp only [List.take_succ_cons, Local.sizeL] at hq ⊢
+    cases h with
+    | head => exact .head ..
+    | inside h => exact .inside h
+    | tail h => exact .tail (atL_take m h (by omega))
+
 theorem sizeL_append : ∀ (l1 l2 : List Stmt), Local.sizeL (l1 ++ l2) = Local.sizeL l1 + Local.sizeL l2
   | [], l2 => by simp [Local.sizeL]
   | s :: l1, l2 => by simp only [List.cons_append, Local.sizeL, sizeL_append l1 l2]; omega
@@ -279,31 +306,30 @@ theorem drop_eq_drop {E : List ℕ} {i j : ℕ} (h : E.length - i = E.length - j
   · rw [List.drop_eq_nil_of_le hi, List.drop_eq_nil_of_le (by omega)]
 
 /-- **The last piece**: from its start, the rest of the body walked to an accepted end. -/
-theorem walkFrom_last {body : List Stmt} {a m p si c ci : ℕ} {ch : Bool} {nb : ℕ} {es : List ℕ} {uq nm cn : ℕ}
-    (h : skelPart X (Local.sizeL body) ((body.drop a).take m) p si c ci ch nb es uq nm cn
-      (lastEnd X.D (Local.sizeL body)) = true)
-    (hp : p = Local.sizeL (body.take a)) (hm : body.length ≤ a + m) :
+theorem walkFrom_last {body : List Stmt} {n a p si c ci : ℕ} {ch : Bool} {nb : ℕ} {es : List ℕ} {uq nm cn : ℕ}
+    (h : skelPart X n (body.drop a) p si c ci ch nb es uq nm cn (lastEnd X.D n) = true)
+    (hn : Local.sizeL body = n) (hp : Local.sizeL (body.take a) = p) :
     WalkFrom X body a p ⟨si, c, ci, ch, false, [], 0, nb, es, uq, nm, cn⟩ := by
-  have ht : (body.drop a).take m = body.drop a := List.take_of_length_le (by simp; omega)
-  rw [ht] at h
-  have hs : p + Local.sizeL (body.drop a) = Local.sizeL body := by
-    rw [hp, ← sizeL_append, List.take_append_drop]
+  subst hn hp
+  have hs : Local.sizeL (body.take a) + Local.sizeL (body.drop a) = Local.sizeL body := by
+    rw [← sizeL_append, List.take_append_drop]
   obtain ⟨-, -, st', hL, -, -, hout⟩ := skelPart_walk h hs.le
   simp only [lastEnd, Bool.and_eq_true, Nat.beq_eq, List.isEmpty_iff] at hout
   obtain ⟨⟨⟨⟨⟨hd, hs'⟩, he⟩, -⟩, hsi⟩, hx⟩ := hout
-  exact ⟨hp, st', hL, hd, hs', he, hsi, hx⟩
+  exact ⟨rfl, st', hL, hd, hs', he, hsi, hx⟩
 
 /-- **A piece before another**: from its start, the piece's statements walked to the next piece's
 start (`partEnd`, its ends `E.drop k'` of length `ne`), then the next's walk. -/
-theorem walkFrom_piece {body : List Stmt} {a m p si c ci : ℕ} {ch : Bool} {nb : ℕ} {E : List ℕ} {k uq nm cn : ℕ}
+theorem walkFrom_piece {body : List Stmt} {n a m p si c ci : ℕ} {ch : Bool} {nb : ℕ} {E : List ℕ} {k uq nm cn : ℕ}
     {p' si' c' ci' : ℕ} {ch' : Bool} {nb' ne k' uq' nm' cn' : ℕ}
-    (h : skelPart X (Local.sizeL body) ((body.drop a).take m) p si c ci ch nb (E.drop k) uq nm cn
+    (h : skelPart X n ((body.drop a).take m) p si c ci ch nb (E.drop k) uq nm cn
       (partEnd si' c' ci' ch' nb' ne uq' nm' cn') = true)
-    (hp : p = Local.sizeL (body.take a)) (hne : E.length - k' = ne)
-    (hn : WalkFrom X body (a + m) p' ⟨si', c', ci', ch', false, [], 0, nb', E.drop k', uq', nm', cn'⟩) :
+    (hn : Local.sizeL body = n) (hp : Local.sizeL (body.take a) = p) (hne : E.length - k' = ne)
+    (hw : WalkFrom X body (a + m) p' ⟨si', c', ci', ch', false, [], 0, nb', E.drop k', uq', nm', cn'⟩) :
     WalkFrom X body a p ⟨si, c, ci, ch, false, [], 0, nb, E.drop k, uq, nm, cn⟩ := by
-  obtain ⟨hp', st'', hL', hend⟩ := hn
-  have hpp : p' = p + Local.sizeL ((body.drop a).take m) := by rw [hp', hp, sizeL_take_add]
+  subst hn hp
+  obtain ⟨hp', st'', hL', hend⟩ := hw
+  have hpp : p' = Local.sizeL (body.take a) + Local.sizeL ((body.drop a).take m) := by rw [hp', sizeL_take_add]
   obtain ⟨-, -, st', hL, hs, ⟨m0, hm0⟩, hout⟩ := skelPart_walk h (by rw [← hpp, hp']; exact sizeL_take_le _ _)
   simp only [partEnd, Bool.and_eq_true, Bool.not_eq_true', Nat.beq_eq, List.isEmpty_iff, beq_iff_eq] at hout
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hd, -⟩, hsi⟩, hc⟩, hci⟩, hch⟩, hnb⟩, hl1⟩, -⟩, huq⟩, hnm⟩, hcn⟩ := hout
@@ -314,12 +340,20 @@ theorem walkFrom_piece {body : List Stmt} {a m p si c ci : ℕ} {ch : Bool} {nb 
   have hst : st' = ⟨si', c', ci', ch', false, [], 0, nb', E.drop k', uq', nm', cn'⟩ := by
     rw [skSt_eta st', hsi, hc, hci, hch, hd, hs, hB, hnb, hes, huq, hnm, hcn]
   rw [hst] at hL
-  refine ⟨hp, st'', ?_, hend⟩
+  refine ⟨rfl, st'', ?_, hend⟩
   have e : (body.drop a).take m ++ body.drop (a + m) = body.drop a := by
     rw [show body.drop (a + m) = (body.drop a).drop m by simp [List.drop_drop]]
     exact List.take_append_drop _ _
   rw [← e]
   exact skL_append hL (by rw [← hpp]; exact hL')
+
+/-- **A body walked in pieces**: the first piece's pins and the walk from the entry. -/
+theorem skelWalk_of_pieces {body ss : List Stmt} {n si c ci : ℕ} {ch : Bool} {nb : ℕ} {es E : List ℕ} {uq nm cn : ℕ}
+    {out : SkSt → List ℕ → Bool} (h : skelPart X n ss 0 si c ci ch nb es uq nm cn out = true)
+    (hn : Local.sizeL body = n) (hw : WalkFrom X body 0 0 (skEntry E)) : SkelWalk X body := by
+  unfold skelPart at h
+  simp only [Bool.and_eq_true] at h
+  exact ⟨h.1.1, hn ▸ h.1.2, E, hw⟩
 
 /-! ## What the walk shows -/
 
@@ -360,6 +394,42 @@ theorem rowsOk_spec {n : ℕ} {ss : List Stmt} {p : ℕ} {es : List ℕ} {a b : 
   simp only [rowStep, Nat.ble_eq_true_of_le ha, Nat.blt_eq.mpr hb, Bool.and_self, Bool.cond_true] at this
   revert this
   cases atomRowOk X (atomRow X.D q) t <;> simp
+
+/-- The atom rows of the body's positions `[lo, hi)` pass. -/
+def RowsOn (X : SX) (body : List Stmt) (lo hi : ℕ) : Prop :=
+  ∀ q t c, Local.AtL (bodyCtx (Local.sizeL body)) 0 body q (.atom t) c → lo ≤ q → q < hi →
+    atomRowOk X (atomRow X.D q) t = true
+
+theorem RowsOn.trans {body : List Stmt} {lo mid hi : ℕ} (h1 : RowsOn X body lo mid) (h2 : RowsOn X body mid hi) :
+    RowsOn X body lo hi := fun q t c hq hl hh ↦
+  if hm : q < mid then h1 q t c hq hl hm else h2 q t c hq (by omega) hh
+
+/-- **A body's rows**, checked whole. -/
+theorem rowsOn_all {body : List Stmt} {es : List ℕ}
+    (h : rowsOk X (Local.sizeL body) body 0 es 0 (Local.sizeL body) = true) : RowsOn X body 0 (Local.sizeL body) :=
+  fun _ _ _ hq hl hh ↦ rowsOk_spec h hq hl hh
+
+/-- **A range of a piece's rows**, the piece's statements `m` from the `a`-th. -/
+theorem rowsOn_piece {body : List Stmt} {n a m p p' : ℕ} {es : List ℕ} {lo hi : ℕ}
+    (h : rowsOk X n ((body.drop a).take m) p es lo hi = true) (hn : Local.sizeL body = n)
+    (hp : Local.sizeL (body.take a) = p) (hp' : Local.sizeL (body.take (a + m)) = p') (hlo : p ≤ lo) (hhi : hi ≤ p') :
+    RowsOn X body lo hi := by
+  intro q t c hq hl hh
+  subst hn hp hp'
+  rw [sizeL_take_add] at hhi
+  have hd := atL_drop a hq (by omega)
+  rw [Nat.zero_add] at hd
+  exact rowsOk_spec h (atL_take m hd (by omega)) hl hh
+
+/-- **A range of the last piece's rows**, the statements from the `a`-th. -/
+theorem rowsOn_last {body : List Stmt} {n a p : ℕ} {es : List ℕ} {lo hi : ℕ}
+    (h : rowsOk X n (body.drop a) p es lo hi = true) (hn : Local.sizeL body = n)
+    (hp : Local.sizeL (body.take a) = p) (hlo : p ≤ lo) : RowsOn X body lo hi := by
+  intro q t c hq hl hh
+  subst hn hp
+  have hd := atL_drop a hq (by omega)
+  rw [Nat.zero_add] at hd
+  exact rowsOk_spec h hd hl hh
 
 theorem chain0 (h : pinOk X = true) : gv wChain X.D.chain 0 = 0 := by
   simp only [pinOk, Bool.and_eq_true] at h

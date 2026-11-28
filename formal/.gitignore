@@ -75,6 +75,8 @@ __pycache__/
 /lean_vm/LeanVM/Guest/B1/Whir/MatPlan.lean
 /lean_vm/LeanVM/Guest/B2C/Chained/
 /lean_vm/LeanVM/Guest/B2C/Chained.lean
+/lean_vm/LeanVM/Guest/B2C/CplcFn/
+/lean_vm/LeanVM/Guest/B2C/CplcFn.lean
 /lean_vm/LeanVM/Guest/B2C/Cplw/
 /lean_vm/LeanVM/Guest/B2C/Cplw.lean
 /lean_vm/LeanVM/Guest/B2C/Shared/

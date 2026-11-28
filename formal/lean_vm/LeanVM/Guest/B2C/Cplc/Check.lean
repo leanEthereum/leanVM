@@ -386,5 +386,18 @@ and block `B` (at a run's start, `rn` that run and `e = a`). -/
 noncomputable def pcRange (D : CD) (P : PowTree) (f : CompiledFunction) (a n jn rn e B : ℕ) : Bool :=
   pcRun D P (codeRange f a n) a 0 0 (D.T.pcs.drop (Nat.div a 64)) jn rn e B
 
+/-- The run state at offset `pc` (`RunAt`), decided (a few lookups): a range's starting state. -/
+noncomputable def runAtB (L : Local.Layout) (pc rn e B : ℕ) : Bool :=
+  (Nat.beq pc e && Nat.blt rn L.nr && Nat.beq (L.run rn).x pc) ||
+  (Nat.blt 0 rn && Nat.blt (rn - 1) L.nr && Nat.ble (L.run (rn - 1)).x pc && Nat.blt pc (L.rEnd (rn - 1)) &&
+    Nat.beq e (L.rEnd (rn - 1)) && Nat.beq B (L.run (rn - 1)).b)
+
+/-- Consecutive ranges `(a, n, jn, rn, e, B)` (`pcRange`'s) from offset `a`, each starting at a
+multiple of `64` in its run state, the last reaching the layout's end. -/
+noncomputable def cutsCover (L : Local.Layout) : ℕ → List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) → Bool
+  | a, [] => Nat.ble L.n a
+  | a, c :: cs => Nat.beq c.1 a && Nat.beq (a % 64) 0 && runAtB L a c.2.2.2.1 c.2.2.2.2.1 c.2.2.2.2.2 &&
+      cutsCover L (a + c.2.1) cs
+
 end
 end LeanVM.Guest.B2C.Cplc
