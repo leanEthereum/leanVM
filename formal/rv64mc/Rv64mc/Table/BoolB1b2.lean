@@ -16,6 +16,8 @@
   * `eqAboveB`, `eqAboveW`: `Placement::eq_above` on a window within the point, under `Fits` of `eqAboveBudget`.
   * `multilinearEvalKB`, `multilinearEvalKW`: `multilinear_eval::<K>` under `Fits` of `mlkBudget`, over `hfe` and
     `hres`.
+  * `multilinearEvalEB`, `multilinearEvalEW`: `multilinear_eval::<E>` under `Fits` of `mleBudget` (the latter under
+    `PreBP`, the table and the point `Placed`), over `hfe` and `hres`.
 
   ## Main results
 
@@ -26,7 +28,7 @@ import Rv64mc.Table.BoolB1b
 import Rv64mc.Proof.Multilinear.EqKernelB
 import Rv64mc.Proof.Multilinear.SelectorPointB
 import Rv64mc.Proof.Multilinear.EqAboveB
-import Rv64mc.Proof.Multilinear.MultilinearEvalKB
+import Rv64mc.Proof.Multilinear.MultilinearEvalEB
 import Rv64mc.Table.BoolB0
 import Rv64mc.Gen.Link.Alloc.Vec
 
@@ -207,6 +209,24 @@ theorem multilinearEvalKW :
     (fun hE => multilinearEvalKB (env.lowerHeap hE) hdiv hfe hres hnext hd)
     fun _ _ _ _ _ h hE => MultilinearEvalKB.preB_lower h hE
 
+theorem multilinearEvalEB :
+    MultilinearEvalEB.specB env (liftProg fns) Idx.Verifier.Multilinear.MultilinearEvalE
+      Needs.Verifier.Multilinear.MultilinearEvalE :=
+  MultilinearEvalEB.total env _ _ _ Verifier.Multilinear.MultilinearEvalE.tmpl_eq
+    Verifier.Multilinear.MultilinearEvalE.wf (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (allocW env hnext) (reserveW env hres hnext) (scalerNewW env hdiv hfe hnext) (BoolB1b.scalerMulSafeW env hd)
+    (RuntimeT.panicBoundsCheck env) (RuntimeT.handleError env)
+
+theorem multilinearEvalEW :
+    HoldsT env (liftProg fns) Idx.Verifier.Multilinear.MultilinearEvalE Needs.Verifier.Multilinear.MultilinearEvalE
+      (MultilinearEvalEB.PreBP env)
+      (fun regs m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + MultilinearEvalEB.mleBudget regs m)
+      (Spec.Whir.SretOut 24) :=
+  HoldsT.within (Pre := MultilinearEvalEB.PreBP) (B := MultilinearEvalEB.mleBudget)
+    (MultilinearEvalEB.totalP (multilinearEvalEB env hdiv hfe hres hnext hd))
+    (fun hE => MultilinearEvalEB.totalP (multilinearEvalEB (env.lowerHeap hE) hdiv hfe hres hnext hd))
+    fun _ _ _ _ _ h hE => MultilinearEvalEB.preB_lower h hE
+
 end
 
 end Rv64mc.Table.BoolB1b2
@@ -270,3 +290,11 @@ end Rv64mc.Table.BoolB1b2
 /-- info: 'Rv64mc.Table.BoolB1b2.multilinearEvalKW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1b2.multilinearEvalKW
+
+/-- info: 'Rv64mc.Table.BoolB1b2.multilinearEvalEB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b2.multilinearEvalEB
+
+/-- info: 'Rv64mc.Table.BoolB1b2.multilinearEvalEW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b2.multilinearEvalEW
