@@ -217,16 +217,16 @@ Family totals are `class count/instructions`.
 | 157 | `verifier::layout::gpow` | 2 | A | Table/Layout `gpow` | clmul table (via E::pow) |
 | 162 | `verifier::layout::constant` | 14 | A | Table/Layout `constant` | none |
 | 163 | `<verifier::layout::Form>::add_scaled` | 177 | D | - | - |
-| 167 | `<verifier::layout::Form>::term` | 35 | A | Table/Layout `term` | env |
+| 167 | `<verifier::layout::Form>::term` | 35 | A | Table/Layout `term`; windowed Table/LayoutP8P5b `termW` (from the total contract `LayoutT.term`, restated as `termF`, whose post is already `Term.Post`; precondition `Term.Pre` and `TermT.TermWin`) | env |
 | 175 | `verifier::layout::tables` | 222 | D | - | - |
 | 177 | `<verifier::layout::Table>::count_columns` | 12 | A | Table/Layout `countColumns` | data: count_columns table |
 | 179 | `verifier::layout::col` | 34 | A | Table/Layout `col` | clmul table (via E::pow) |
 | 180 | `verifier::layout::keccak_shape` | 7 | A | Table/Layout `keccakShape` | none |
-| 181 | `verifier::layout::column_kappas` | 159 | D | - | - |
+| 181 | `verifier::layout::column_kappas` | 159 | A | Table/LayoutP8P5b `columnKappasW` (windowed, from the functional total `columnKappasF`, `Proof/Layout/ColumnKappasW`: `ColumnKappasT`'s post with the length and the elements as `usize`s, `ColumnKappasVals.kapsOf` of the tables' opcodes, which is `Model.columnKappasRust` (`columnKappasRust_eq`); precondition the total one, the opcodes at word 72 of each table, tables and heights apart from `sret`; `try_allocate_in` by its total and partial contracts together, for the zeroed block) | env, `TABLE_WIDTHS` (`EnvFacts.hck`) |
 | 182 | `verifier::layout::stack` | 126 | D | - | - |
-| 184 | `verifier::layout::qkeccak_slot` | 12 | A | Table/Layout `qkeccakSlot` | none |
-| 185 | `verifier::layout::is_output_lane` | 3 | A | Table/Layout `isOutputLane` | none |
-| 186 | `verifier::layout::stacked_blocks` | 90 | D | - | - |
+| 184 | `verifier::layout::qkeccak_slot` | 12 | A | Table/Layout `qkeccakSlot`; windowed Table/LayoutP8P5b `qkeccakSlotW` (from the total contract `LayoutLeafT.qkeccakSlot`, whose post is already the partial one, restated as `qkeccakSlotF`) | none |
+| 185 | `verifier::layout::is_output_lane` | 3 | A | Table/Layout `isOutputLane`; windowed Table/LayoutP8P5b `isOutputLaneW` (from the total contract `LayoutLeafT.isOutputLane`, whose post is already the partial one, restated as `isOutputLaneF`) | none |
+| 186 | `verifier::layout::stacked_blocks` | 90 | A | Table/LayoutP8P5b `stackedBlocksW` (windowed, from the functional total `stackedBlocksF`, `Proof/Layout/StackedBlocksW`: `StackedBlocksT`'s post with the length and the elements as `usize`s, `Model.stackedBlocksRust columns`; precondition the total one) | env |
 | 187 | `verifier::layout::flushes_keccak` | 370 | D | - | - |
 | 188 | `verifier::layout::flushes_arith` | 261 | D | - | - |
 | 189 | `verifier::layout::flushes_set` | 111 | D | - | - |
@@ -234,12 +234,12 @@ Family totals are `class count/instructions`.
 | 191 | `verifier::layout::flushes_jump` | 199 | D | - | - |
 | 192 | `verifier::layout::prod` | 43 | A | Table/Layout `prod` | clmul table (via E::pow) |
 | 193 | `<verifier::layout::Form as core::ops::arith::Add>::add` | 25 | D | - | - |
-| 194 | `<verifier::layout::Flushes>::state_derived` | 82 | D | - | - |
+| 194 | `<verifier::layout::Flushes>::state_derived` | 82 | D | - | owed by its future spec: `npc` and `nfp` allocated after `self`'s buffers (`Flushes::pair`'s `HeldIn` at its call; both callers, `state_step` and `flushes_jump`, meet it) |
 | 195 | `<verifier::layout::Flushes>::bytecode` | 117 | D | - | - |
 | 196 | `<verifier::layout::Flushes>::memory_cols` | 85 | D | - | - |
 | 197 | `<verifier::layout::Flushes>::memory` | 41 | D | - | - |
 | 198 | `<verifier::layout::Flushes>::counted` | 65 | D | - | - |
-| 200 | `<verifier::layout::Flushes>::pair` | 54 | D | - | - |
+| 200 | `<verifier::layout::Flushes>::pair` | 54 | A | Table/LayoutP8P5b `pairW` (windowed, from the functional total `pairF`, `Proof/Layout/PairW`, derived from `PairT`'s total contract: `self` holding the Model's `Flushes` `fl` (`FlushesIn`, each coordinate vector `FormInKeep.CoordsIn` of its `Form`s in a region below `NEXT` apart from both buffers) holds `Model.FlushesRust.pair fl ps qs`) | env |
 | 203 | `<verifier::layout::Form>::sum::<core::iter::adapters::chain::Chain<...` | 146 | D | - | - |
 | 204 | `<verifier::layout::Form>::sum::<[verifier::layout::Form; 3]> @verifier` | 63 | D | - | - |
 | 205 | `<verifier::layout::Flushes>::state_step` | 23 | D | - | - |
