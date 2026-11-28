@@ -15,6 +15,9 @@
   * `merkleB`, `merkleW`: `Transcript::merkle` with no abort where the root is `Placed` and the heap holds
     `merkleBudget` (`q (32 w + 32) + 16 q + 7`), also over `log2_strict`'s tables (`hdat`); heap use that budget
     (`within` over `PreBP`: the stream and the queries `Placed` besides).
+  * `shuntScalarsB`, `shuntScalarsW`: the `GenericShunt` over `verify_gkr_grand_products`' `next_scalars` closure
+    (171) with no abort when no ground challenge waits, the stream `Placed`, the size word owned and `Fits` of
+    `next_scalars`' budget at `1 << size`; heap use that budget.
 
   ## Main results
 
@@ -26,6 +29,7 @@ import Rv64mc.Table.BoolB1c2
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Proof.Transcript.NextScalarsB
 import Rv64mc.Proof.Transcript.MerkleB
+import Rv64mc.Proof.Bus.ShuntScalarsB
 import Rv64mc.Gen.Link.Core
 import Rv64mc.Gen.Link.Verifier.Transcript
 
@@ -101,6 +105,23 @@ theorem merkleW
     (fun hE => MerkleB.totalP (merkleB (env.lowerHeap hE) hd hnext hdat))
     fun _ _ _ _ _ h hE => MerkleB.preBP_lower h hE
 
+theorem shuntScalarsB :
+    Bus.ShuntScalarsB.specB env (liftProg fns)
+      Idx.Core.Iter.Adapters.GenericShuntMapRangeUsizH358d5da0.AsIterator.Next
+      Needs.Core.Iter.Adapters.GenericShuntMapRangeUsizH358d5da0.AsIterator.Next :=
+  Bus.ShuntScalarsB.total env _ _ _ Core.Iter.Adapters.GenericShuntMapRangeUsizH358d5da0.AsIterator.Next.tmpl_eq
+    Core.Iter.Adapters.GenericShuntMapRangeUsizH358d5da0.AsIterator.Next.wf (by decide)
+    (nextScalarsB env hd hnext)
+
+theorem shuntScalarsW :
+    HoldsT env (liftProg fns) Idx.Core.Iter.Adapters.GenericShuntMapRangeUsizH358d5da0.AsIterator.Next
+      Needs.Core.Iter.Adapters.GenericShuntMapRangeUsizH358d5da0.AsIterator.Next (Bus.ShuntScalarsB.PreB env)
+      (fun r m r' m' => Bus.ShuntScalarsB.PostB env r m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + Bus.ShuntScalarsB.shuntBudget r m)
+      Bus.ShuntScalarsT.OutT :=
+  HoldsT.within (Pre := Bus.ShuntScalarsB.PreB) (shuntScalarsB env hd hnext)
+    (fun hE => shuntScalarsB (env.lowerHeap hE) hd hnext) fun _ _ _ _ _ h hE => Bus.ShuntScalarsB.preB_lower h hE
+
 end Rv64mc.Table.BoolB1c3
 
 /-- info: 'Rv64mc.Table.BoolB1c3.scalarsIterB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -130,3 +151,11 @@ end Rv64mc.Table.BoolB1c3
 /-- info: 'Rv64mc.Table.BoolB1c3.merkleW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1c3.merkleW
+
+/-- info: 'Rv64mc.Table.BoolB1c3.shuntScalarsB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1c3.shuntScalarsB
+
+/-- info: 'Rv64mc.Table.BoolB1c3.shuntScalarsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1c3.shuntScalarsW
