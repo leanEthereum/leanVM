@@ -122,7 +122,7 @@ theorem code_put {st fin : Emit.St} {i : EInstr} (hA : Agrees E fin) (hg : Grows
 
 /-- **One emitted instruction other than a `JUMP`**: the code's there holds, and the run is at
 the state after it with a step fewer. -/
-theorem sim_put (hE : EnvOk E) {st fin : Emit.St} {k : ℕ} {i : EInstr} (hS : Sim E st k)
+theorem put_sim (hE : EnvOk E) {st fin : Emit.St} {k : ℕ} {i : EInstr} (hS : Sim E st k)
     (hA : Agrees E fin) (hg : Grows (put i st) fin) (hj : ∀ a b c, i ≠ .jump a b c) :
     ∃ ins k', E.code[st.pc]? = some ins ∧ instrOk E.X ins i = true ∧ k = k' + 1 ∧
       Guest.Holds E.L (E.X.entry + st.pc) E.fp ins ∧ Sim E (put i st) k' := by
@@ -214,7 +214,7 @@ theorem set_sim (hE : EnvOk E) {st fin : Emit.St} {k : ℕ} {o : ℕ} {im : Imm}
     (hA : Agrees E fin) (hg : Grows (put (.set o im) st) fin) :
     ∃ k' w, k = k' + 1 ∧ E.L.read (E.fp * addressOfIndex o) = some w ∧ ImmIs E.X w im ∧
       Sim E (put (.set o im) st) k' := by
-  obtain ⟨ins, k', -, hok, rfl, hh, hS'⟩ := sim_put hE hS hA hg (fun _ _ _ h ↦ EInstr.noConfusion h)
+  obtain ⟨ins, k', -, hok, rfl, hh, hS'⟩ := put_sim hE hS hA hg (fun _ _ _ h ↦ EInstr.noConfusion h)
   obtain ⟨k0, k1, rfl, him⟩ := instrOk_set hE.pows hok
   exact ⟨k', _, rfl, hh, him, hS'⟩
 
@@ -223,7 +223,7 @@ theorem deref_sim (hE : EnvOk E) {st fin : Emit.St} {k : ℕ} {a b c : ℕ} {m :
     (hA : Agrees E fin) (hg : Grows (put (.deref a b c m) st) fin) :
     ∃ k', k = k' + 1 ∧ Guest.Holds E.L (E.X.entry + st.pc) E.fp (.deref a b c m) ∧
       Sim E (put (.deref a b c m) st) k' := by
-  obtain ⟨ins, k', -, hok, rfl, hh, hS'⟩ := sim_put hE hS hA hg (fun _ _ _ h ↦ EInstr.noConfusion h)
+  obtain ⟨ins, k', -, hok, rfl, hh, hS'⟩ := put_sim hE hS hA hg (fun _ _ _ h ↦ EInstr.noConfusion h)
   obtain rfl := instrOk_deref hok
   exact ⟨k', rfl, hh, hS'⟩
 
@@ -282,7 +282,7 @@ theorem emitCall_sim (hE : EnvOk E) {form : ℕ} {f : String} {nfp en oc : ℕ} 
     (hg : Grows (emitCall form f nfp en oc args rets st) fin) (hnt : Nat.beq (Nat.land form 2) 2 = false)
     {P Q : K → Prop} (hC : ∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q)
     (hP : ∀ pv, CallFrame E nfp args (Nat.beq (Nat.land form 1) 1) pv → P pv) :
-    ∃ c k', E.L.read (E.fp * addressOfIndex oc) = some c ∧ IsInK c ∧
+    ∃ c k', has oc = true ∧ E.L.read (E.fp * addressOfIndex oc) = some c ∧ IsInK c ∧
       (c ≠ 0 → ∃ pv, Q pv ∧ args.map (wd E.L E.fp) = frameWords E.L pv 2 args.length ∧
         rets.map (wd E.L E.fp) = frameWords E.L pv (2 + args.length) rets.length) ∧
       Sim E (emitCall form f nfp en oc args rets st) k' := by
@@ -312,7 +312,7 @@ theorem emitCall_sim (hE : EnvOk E) {form : ℕ} {f : String} {nfp en oc : ℕ} 
   have g2 : Grows s2 fin := (keeps_freshW nfp s2).grows.trans (hs3 ▸ g3)
   have g1 : Grows s1 fin := (grows_put (.set en (.entry f)) s1).trans (hs2 ▸ g2)
   -- the test, the entry, the arguments
-  obtain ⟨-, e1⟩ := need_eq hA (hs1 ▸ g1)
+  obtain ⟨hoc, e1⟩ := need_eq hA (hs1 ▸ g1)
   rw [e1] at hs1
   subst hs1
   obtain ⟨k2, w, rfl, hen, ⟨e, he, rfl⟩, hS2⟩ := set_sim hE hS hA (hs2 ▸ g2)
@@ -365,13 +365,180 @@ theorem emitCall_sim (hE : EnvOk E) {form : ℕ} {f : String} {nfp en oc : ℕ} 
       exact ⟨k2', hk2'.le, hs8 ▸ hS7.put_at (by have := hS7.le; omega) hs2, fun _ ↦ hQ⟩
   -- the returned words
   obtain ⟨k9, -, hS9, hld⟩ := derefsFrom_sim hE nfp (2 + args.length) rets hS8 hA hg
-  refine ⟨c, k9, hc, hcK, fun hc0 ↦ ⟨f'.limb 0, hQ hc0, ?_, ?_⟩, hS9⟩
+  refine ⟨c, k9, hoc, hc, hcK, fun hc0 ↦ ⟨f'.limb 0, hQ hc0, ?_, ?_⟩, hS9⟩
   · exact words_eq fun i hi ↦ hframe.stored i hi
   · refine words_eq fun i hi ↦ ?_
     obtain ⟨pc, hh⟩ := hld i hi
     obtain ⟨p', v, hp', -, hv, h4⟩ := deref_cell hh
     obtain rfl := Option.some.inj (hp'.symm.trans hp)
     exact ⟨v, hv, h4⟩
+
+/-! ## Plumbing, pops and the call's claim -/
+
+/-- **The run through plumbing** (the plumbing's step lemma, a hypothesis here). -/
+def PlumbsSim (E : Env) : Prop :=
+  ∀ (ps : List Plumb) (st fin : Emit.St) (k : ℕ), Sim E st k → Agrees E fin → Grows (plumbs ps st) fin →
+    ∃ k', k' ≤ k ∧ Sim E (plumbs ps st) k'
+
+theorem Sim.pop {st : Emit.St} {k : ℕ} (h : Sim E st k) : Sim E (Emit.pop st).2 k :=
+  h.keep (keeps_pop st) (by unfold Emit.pop; cases st.sites <;> rfl)
+
+/-- A state that emitted a `fail` agrees with no code. -/
+theorem push_fail_absurd {st : Emit.St} {w : ℕ} (hA : Agrees E (push (.fail w) st)) : False :=
+  hA.no_fail w (by simp [push])
+
+/-- **What a call of `f` with `na` arguments and `nr` returns may assume of its callee**: a
+contract from `P` to `Q` at `f`'s entry, `Q` at a frame giving the call relation on the frame's
+words, and `P` at any frame a call sets up (`CallFrame`), the facts `Kn` known and the call's scope
+holding. -/
+def CalleeOk (E : Env) (Kn : Prop) (f : String) (na nr : ℕ) : Prop :=
+  ∃ P Q : K → Prop, (∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q) ∧
+    (∀ pv, Q pv → E.CR f (frameWords E.L pv 2 na) (frameWords E.L pv (2 + na) nr)) ∧
+    ∀ (sc : Scope) (nfp : ℕ) (args : List ℕ) (loop : Bool) (pv : K), Kn → ScopeHolds E sc →
+      args.length = na → CallFrame E nfp args loop pv → P pv
+
+theorem land_one_two (x : ℕ) : Nat.beq (Nat.land (Nat.land x 1) 2) 2 = false := by
+  show Nat.beq ((x &&& 1) &&& 2) 2 = false
+  rw [Nat.and_assoc, show (1 &&& 2 : ℕ) = 0 from rfl, Nat.and_zero]
+  rfl
+
+/-- The words of the cells of values `vs`: their values. -/
+theorem map_σ (vs : List Core.V) : vs.map E.σ = (cellsOf E.loc vs).map (wd E.L E.fp) := by
+  simp only [cellsOf, List.map_map]
+  rfl
+
+/-- **A call's claim**: its callee's contract given (`CalleeOk`), the plumbing's run. -/
+theorem stmtSim_call (hE : EnvOk E) (hpl : PlumbsSim E) {Kn : Prop} {f : String} {args rets : List Core.V}
+    (hcal : CalleeOk E Kn f args.length rets.length) : StmtSim E Kn (.call f args rets) := by
+  intro st k hKn hS hA N hN
+  obtain ⟨P, Q, hspec, hrel, hpre⟩ := hcal
+  revert hA hN
+  simp only [Env.S, emitS]
+  generalize hp : Emit.pop st = p
+  obtain ⟨s, st0⟩ := p
+  dsimp only
+  have hS0 : Sim E st0 k := by have := hS.pop; rw [hp] at this; exact this
+  have hpl0 := hpl s.pre st0
+  generalize plumbs s.pre st0 = st1 at hpl0
+  cases hc : s.cells with
+  | nil => intro hA; exact (push_fail_absurd hA).elim
+  | cons nfp cs =>
+    cases cs with
+    | nil => intro hA; exact (push_fail_absurd hA).elim
+    | cons en cs' =>
+      dsimp only
+      intro hA hN
+      obtain ⟨k1, -, hS1⟩ := hpl0 _ k hS0 hA (grows_emitCall _ _ _ _ _ _ _ st1)
+      obtain ⟨c, k', hone, hc, -, hcall, hSf⟩ := emitCall_sim hE hS1 hA (Grows.refl _) (land_one_two s.form) hspec
+        fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) hf
+      have hc0 : c ≠ 0 := by
+        have h1 := hS1.scope.one hone
+        unfold CellIs at h1
+        rw [Option.some.inj (hc.symm.trans h1)]
+        exact gp_ne_zero 0 E.fp
+      obtain ⟨pv, hQ, ha, hr⟩ := hcall hc0
+      refine ⟨?_, hN k' hSf⟩
+      rw [map_σ, map_σ, ha, hr, cellsOf_length, cellsOf_length]
+      exact hrel pv hQ
+
+/-! ## A return -/
+
+theorem instrOk_mul {X : Emit.Ctx} {ins : OffsetInstruction} {a b c : ℕ}
+    (h : instrOk X ins (.mul a b c) = true) : ins = .mul a b c ∨ ins = .mul b a c := by
+  cases ins with
+  | mul x y z =>
+    simp only [instrOk, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at h
+    obtain ⟨rfl, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ := h
+    · exact .inl rfl
+    · exact .inr rfl
+  | _ => simp [instrOk] at h
+
+theorem frameWords_succ {κ : ℕ} (L : MemoryImage κ) (fp : K) (o n : ℕ) :
+    frameWords L fp o (n + 1) = wd L fp o :: frameWords L fp (o + 1) n := by
+  apply List.ext_getElem (by simp [frameWords])
+  intro i h1 h2
+  cases i with
+  | zero => simp only [frameWords, List.getElem_map, List.getElem_range, List.getElem_cons_zero, Nat.add_zero]
+  | succ i =>
+    simp only [frameWords, List.getElem_map, List.getElem_range, List.getElem_cons_succ]
+    rw [show o + (i + 1) = o + 1 + i by omega]
+
+/-- One copy of a returned cell into the return area. -/
+theorem retCopy_sim (hE : EnvOk E) {c o : ℕ} {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hA : Agrees E fin)
+    (hg : Grows (bif Nat.beq c o then st else put (.mul c st.sc.one o) (need (has st.sc.one) 83 st)) fin) :
+    ∃ k1, k1 ≤ k ∧ Sim E (bif Nat.beq c o then st else put (.mul c st.sc.one o) (need (has st.sc.one) 83 st)) k1 ∧
+      wd E.L E.fp c = wd E.L E.fp o := by
+  cases hb : Nat.beq c o
+  · rw [hb, Bool.cond_false] at hg
+    rw [Bool.cond_false]
+    obtain ⟨h1, e1⟩ := need_eq hA ((grows_put _ _).trans hg)
+    rw [e1] at hg ⊢
+    obtain ⟨ins, k1, -, hok, rfl, hh, hS1⟩ := put_sim hE hS hA hg (fun _ _ _ h ↦ EInstr.noConfusion h)
+    have hone := wd_one (hS.scope.one h1)
+    refine ⟨k1, by omega, hS1, ?_⟩
+    rcases instrOk_mul hok with rfl | rfl
+    · obtain ⟨vA, vB, hA', hB', hC'⟩ := hh
+      rw [wd_of hC', ← wd_of hA', ← wd_of hB', hone, mul_one]
+    · obtain ⟨vA, vB, hA', hB', hC'⟩ := hh
+      rw [wd_of hC', ← wd_of hA', ← wd_of hB', hone, one_mul]
+  · rw [Bool.cond_true]
+    exact ⟨k, le_rfl, hS, by rw [Nat.eq_of_beq_eq_true hb]⟩
+
+theorem retCopies_cons (o c : ℕ) (cs : List ℕ) (st : Emit.St) : retCopies o (c :: cs) st =
+    retCopies (o + 1) cs (bif Nat.beq c o then st else put (.mul c st.sc.one o) (need (has st.sc.one) 83 st)) := by
+  rw [retCopies]
+
+/-- **A return's copies**: the returned cells' words are then the frame's from `o`. -/
+theorem retCopies_sim (hE : EnvOk E) : ∀ (o : ℕ) (cs : List ℕ) {st fin : Emit.St} {k : ℕ},
+    Sim E st k → Agrees E fin → Grows (retCopies o cs st) fin →
+    ∃ k', k' ≤ k ∧ Sim E (retCopies o cs st) k' ∧ cs.map (wd E.L E.fp) = frameWords E.L E.fp o cs.length
+  | o, [], st, fin, k, hS, _, _ => ⟨k, le_rfl, hS, by simp [frameWords]⟩
+  | o, c :: cs, st, fin, k, hS, hA, hg => by
+    rw [retCopies_cons] at hg ⊢
+    obtain ⟨k1, hk1, hS1, hw⟩ := retCopy_sim hE hS hA ((grows_retCopies (o + 1) cs _).trans hg)
+    obtain ⟨k2, hk2, hS2, hws⟩ := retCopies_sim hE (o + 1) cs hS1 hA hg
+    refine ⟨k2, by omega, hS2, ?_⟩
+    rw [List.map_cons, List.length_cons, frameWords_succ, hw, hws]
+
+/-- **A return's claim**, outside `main`: the returned words are the frame's from `2 + np`, and the
+run, taking the `JUMP` to the frame's return registers with fewer steps than `Kb`, gives `kret` of
+them (`Local.RetW`: the words the return area's, back to the caller, the bounds after). -/
+theorem stmtSim_ret (hE : EnvOk E) (hpl : PlumbsSim E) (hmain : E.X.main = false) {Kn : Prop} {vs : List Core.V}
+    (hkret : ∀ k' < E.Kb, ∀ r, retRegs E.L E.fp = some r → SafeReached guestProgram E.L k' r →
+      E.kret (frameWords E.L E.fp (2 + E.np) vs.length)) : StmtSim E Kn (.ret vs) := by
+  intro st k hKn hS hA N _
+  revert hA
+  simp only [Env.S, emitS, hmain]
+  generalize hp : Emit.pop st = p
+  obtain ⟨s, st0⟩ := p
+  dsimp only
+  intro hA
+  have hS0 : Sim E st0 k := by have := hS.pop; rw [hp] at this; exact this
+  generalize hs1 : plumbs s.pre st0 = s1 at hA
+  generalize hs2 : retCopies (Nat.add 2 E.np) (cellsOf E.loc vs) s1 = s2 at hA
+  generalize hs3 : plumbs s.mid s2 = s3 at hA
+  have g3 : Grows s3 (put (.jump s3.sc.one 0 1) (need (has s3.sc.one) 82 s3)) :=
+    ((Grows.refl s3).need (has s3.sc.one) 82).put (.jump s3.sc.one 0 1)
+  have g2 : Grows s2 _ := (show Grows s2 s3 by rw [← hs3]; exact grows_plumbs _ _).trans g3
+  have g1 : Grows s1 _ := (show Grows s1 s2 by rw [← hs2]; exact grows_retCopies _ _ _).trans g2
+  obtain ⟨k1, -, hS1⟩ := hpl s.pre st0 _ k hS0 hA (by rw [hs1]; exact g1)
+  rw [hs1] at hS1
+  obtain ⟨k2, -, hS2, hws⟩ := retCopies_sim hE (Nat.add 2 E.np) (cellsOf E.loc vs) hS1 hA (by rw [hs2]; exact g2)
+  rw [hs2] at hS2
+  obtain ⟨k3, -, hS3⟩ := hpl s.mid s2 _ k2 hS2 hA (by rw [hs3]; exact g3)
+  rw [hs3] at hS3
+  obtain ⟨h1, e1⟩ := need_eq hA (grows_put _ _)
+  rw [e1] at hA
+  have hw := code_jump hS3 hA (Grows.refl _)
+  have hone := hS3.scope.one h1
+  unfold CellIs at hone
+  obtain ⟨k4, d, f', rfl, -, hd, hf', -, -, hs⟩ :=
+    step_taken hE.fetch hw hone (gp_ne_zero 0 E.fp) hS3.safe
+  have hr : retRegs E.L E.fp = some ⟨d.limb 0, f'.limb 0⟩ := retRegs_eq_some_iff.mpr ⟨d, f', by simpa using hd, by simpa using hf', rfl⟩
+  have := hkret k4 (by have := hS3.le; omega) _ hr hs
+  show E.kret (vs.map E.σ)
+  rw [map_σ, hws, cellsOf_length]
+  exact this
 
 end
 
