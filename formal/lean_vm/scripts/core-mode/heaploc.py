@@ -22,6 +22,7 @@ Usage (from formal/lean_vm): python3 -I scripts/core-mode/heaploc.py [--check] [
 import bisect
 import collections
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1498,27 +1499,61 @@ class Piece:
         self.i, self.p, self.e0, self.items = i, p, e0, items
 
 
-def pieces(g, body):
-    """Cuts at top-level statements, every `UNIT` positions and items, with the counters and frames at each cut."""
+def chunks_of(path, k, n):
+    """`k`'s body of `n` statements as `guest-core` writes it in the module `path`: its chunks `(name, first
+    statement, statements)` (`core.c0 ++ core.c1 ++ …`), or the whole body as one (`core.body`)."""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    a = text.index(f'namespace LeanVM.Guest.Fn.«{k}»\n')
+    sec = text[a:text.index(f'end LeanVM.Guest.Fn.«{k}»\n', a)]
+    body = re.search(r'noncomputable def body : List Core\.Stmt := data% (c\d+(?: \+\+ c\d+)*)\n', sec)
+    if body is None:
+        return [('core.body', 0, n)]
+    cs = re.findall(r'statements (\d+) to (\d+) of the body\. -/\nnoncomputable def (c\d+) ', sec)
+    assert [c for _, _, c in cs] == body.group(1).split(' ++ '), k
+    assert int(cs[-1][1]) + 1 == n, k
+    return [(f'core.{c}', int(lo), int(hi) - int(lo) + 1) for lo, hi, c in cs]
+
+
+def sel_starts(ss, x, r):
+    """`(a, i)` for each statement `a` of the body `ss`: the walk's top-level statement `i` of the body at arm `r` of
+    the selector `x` (`selL`) its arm starts at."""
+    out, i = [], 0
+    for a, s in enumerate(ss):
+        out.append((a, i))
+        i += len(I.sel_body([s], x, r))
+    return out
+
+
+def pieces(g, body, starts=None, forced=()):
+    """Cuts at top-level statements, every `UNIT` positions and items, with the counters and frames at each cut. A
+    piece starts at a statement `a` of the function's body, at the walk's top-level statement `i` (`starts`, by
+    default the walk's own), and at each statement of `forced`."""
     tops, n = g.tops, g.n
+    starts = starts or [(i, i) for i in range(len(tops))]
+    pos = lambda i: tops[i][0] if i < len(tops) else n
     load = collections.Counter({q: len(v) for q, v in g.items.items()})
-    cuts, acc = [0], 0
-    for i in range(1, len(tops)):
-        acc += tops[i][0] - tops[i - 1][0] + sum(load[q] for q in range(tops[i - 1][0], tops[i][0]))
-        if acc >= UNIT:
-            cuts.append(i)
+    cuts, acc = [starts[0]], 0
+    for (_, i0), (a, i) in zip(starts, starts[1:]):
+        acc += pos(i) - pos(i0) + sum(load[q] for q in range(pos(i0), pos(i)))
+        if acc >= UNIT or a in forced:
+            if i >= len(tops):
+                raise Unsup('chunk-tail')
+            cuts.append((a, i))
             acc = 0
     out = []
-    for j, i in enumerate(cuts):
+    for j, (a, i) in enumerate(cuts):
         p, e0 = tops[i]
-        pe = tops[cuts[j + 1]][0] if j + 1 < len(cuts) else n + 1
+        pe = pos(cuts[j + 1][1]) if j + 1 < len(cuts) else n + 1
         out.append(Piece(i, p, e0, [x for q in range(p, pe) for x in g.items.get(q, [])]))
+        out[-1].a = a
     frames = frames_at_tops(body, n)
     cnt = dict(W=0, R=len(g.H.sig.preR), F=0, E=0, A=0, PF=len(g.H.sig.preP), Q=len(g.H.sig.prePR))
     for j, pc in enumerate(out):
         pc.cnt, pc.frames = dict(cnt), frames[pc.i]
         pc.e1 = out[j + 1].e0 if j + 1 < len(out) else len(g.ends)
         pc.i1 = out[j + 1].i if j + 1 < len(out) else None
+        pc.a1 = out[j + 1].a if j + 1 < len(out) else None
         pc.p1 = out[j + 1].p if j + 1 < len(out) else None
         for x in pc.items:
             for d in row_defs(x):
@@ -1542,10 +1577,22 @@ def hexes(xs):
 class Cert:
     """One `okBody`/`okLoop` certificate as Lean, in namespace `ns`: its data, its checks, its chain."""
 
-    def __init__(self, k, ns, g, body, fn, cert, loop):
-        self.k, self.ns, self.g, self.fn, self.cert, self.loop = k, ns, g, fn, cert, loop
+    def __init__(self, k, ns, g, body, fn, cert, loop, chunks, sel=None):
+        """`chunks`: the function's body's (`chunks_of`), from which each piece reads its statements when there are
+        several and the certificate lists no continuation in a branch (`HCert.dups`); `sel = (xl, x, r, ss)`: the body
+        at arm `r` of the selector `x` (in Lean `xl`) of the function's body `ss` (`selL`), each piece the arm of its
+        own statements."""
+        self.k, self.ns, self.g, self.fn, self.cert, self.loop, self.sel = k, ns, g, fn, cert, loop, sel
         self.body = f'({fn}).body' if loop else f'(CoreMode.bodyC ({cert}).dups ({fn}).body)'
-        self.ps = pieces(g, body)
+        # a body written whole is cheap to slice; a split's arm is read at its arm (`selL`) piece by piece
+        self.chunks = chunks if sel or (len(chunks) > 1 and (loop or not g.H.dups)) else None
+        assert not (sel and g.H.dups)
+        if self.chunks is None:
+            self.ps = pieces(g, body)
+        else:
+            self.ps = pieces(g, body, sel and sel_starts(sel[3], sel[1], sel[2]), {c[1] for c in chunks})
+            for pc in self.ps:
+                pc.ci = max(i for i, c in enumerate(chunks) if c[1] <= pc.a)
         # piece `j`'s stream: its items, then the first item after it (none after the last with items)
         nxt = None
         for pc in reversed(self.ps):
@@ -1576,6 +1623,20 @@ class Cert:
                    nats(f'items{j}' for j in range(self.last + 1)))
         return out
 
+    def F(self, t):
+        """The walk's statements of the statements `t`: at the arm (`selL`), or themselves."""
+        return f'(Memory.selL {self.sel[0]} {self.sel[2]} ({t}))' if self.sel else f'({t})'
+
+    def slice(self, pc):
+        """A piece's statements: from its chunk, the next ones up to the next piece's (the last, the rest), or from
+        the body."""
+        if self.chunks is None:
+            sl = f'{self.body}.drop {pc.i}'
+            return f'(({sl}).take {pc.i1 - pc.i})' if pc.i1 is not None else f'({sl})'
+        L, a0, _ = self.chunks[pc.ci]
+        sl = f'{L}.drop {pc.a - a0}'
+        return self.F(f'({sl}).take {pc.a1 - pc.a}' if pc.a1 is not None else f'{sl} ++ []')
+
     def checks(self):
         """The kernel's checks of each piece: `(units, declarations)`."""
         g, wk = self.g, f'(HLoc.gOf tabs pows sigOf {self.fn} {self.cert})'
@@ -1588,15 +1649,15 @@ class Cert:
                 I0 = f'items{j}' if j <= self.last else '[]'
                 I1 = '[]' if j >= self.last else f'[{pc.next}]'
                 c1 = self.ps[j + 1]
-                ds.append(f'theorem piece{j} : HLoc.pieceOk {wk} {g.n} (({self.body}.drop {pc.i}).take '
-                          f'{pc.i1 - pc.i}) {pc.p} {self.cut(I0, pc.cnt, pc.frames)} ends{j} {pc.p1} '
+                ds.append(f'theorem piece{j} : HLoc.pieceOk {wk} {g.n} {self.slice(pc)} {pc.p} '
+                          f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} {pc.p1} '
                           f'{self.cut(I1, c1.cnt, c1.frames)} = true := by\n  decide +kernel')
                 if j < self.last:
                     ds.append(f'theorem next{j} : (HLoc.glue {nats(f"items{i}" for i in range(j + 1, self.last + 1))})'
                               f'.head? = some {pc.next} := by decide +kernel')
             else:
                 I0 = f'items{j}' if j <= self.last else '[]'
-                ds.append(f'theorem piece{j} : HLoc.walkOk {wk} ({self.body}.drop {pc.i}) {g.n} {pc.p} '
+                ds.append(f'theorem piece{j} : HLoc.walkOk {wk} {self.slice(pc)} {g.n} {pc.p} '
                           f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true := by\n  decide +kernel')
             out.append(((pc.p1 if pc.p1 is not None else g.n) - pc.p + len(pc.items), ds))
         return out
@@ -1610,19 +1671,41 @@ class Cert:
         for f in ('preR', 'preP', 'prePR'):
             out.append(f'theorem n_{f} : ({self.cert}).sig.{f}.length = {len(getattr(sig, f))} := by decide +kernel')
         steps = []
+        F = f'(F := Memory.selL {self.sel[0]} {self.sel[2]})' if self.sel else '(F := fun l ↦ l)'
+        hF = f'(HLoc.selL_append {self.sel[0]} {self.sel[2]})' if self.sel else '(fun _ _ ↦ rfl)'
         for j, pc in enumerate(self.ps):
             if pc.i1 is None:
                 break
-            if j < self.last:
-                steps.append(f'refine (HLoc.walkOk_piece (a\' := {pc.i1}) piece{j} next{j} rfl).trans ?_')
-            else:
-                if j == self.last:
-                    steps.append('rw [HLoc.glue_one]')
-                steps.append(f'refine (HLoc.walkOk_piece_nil (a\' := {pc.i1}) piece{j} rfl).trans ?_')
+            nil = '' if j < self.last else '_nil'
+            nx = f' next{j}' if j < self.last else ''
+            if j == self.last:
+                steps.append('rw [HLoc.glue_one]')
+            if self.chunks is None:
+                steps.append(f'refine (HLoc.walkOk_piece{nil} (a\' := {pc.i1}) piece{j}{nx} rfl).trans ?_')
+                continue
+            L, a0, m = self.chunks[pc.ci]
+            steps.append(f'refine (HLoc.walkOk_chunk{nil} {F} {hF} (a\' := {pc.a1 - a0}) piece{j}{nx} rfl).trans ?_')
+            if pc.a1 == a0 + m:
+                steps.append(f'refine (HLoc.walkOk_chunkNext {F} end{pc.ci}).trans ?_')
         steps += (['rw [HLoc.glue_one]'] if self.last == len(self.ps) - 1 else []) + [f'exact piece{len(self.ps) - 1}']
         head = f'tabs pows sigOf {self.fn} {self.cert} {g.n} ends items'
-        out.append(f'theorem walk : HLoc.{nm}W {head} = true := by\n'
-                   f'  rw [HLoc.{nm}W, pre, n_preR, n_preP, n_prePR, Bool.true_and, HLoc.walkOk_drop0, items, ends]\n' +
+        start = ['HLoc.walkOk_drop0']
+        if self.chunks is not None:
+            start = ['chunks']
+            if not self.loop:
+                out.append(f'theorem dups : ({self.cert}).dups = [] := by decide +kernel')
+                start = ['dups', 'HLoc.bodyC_selF' if self.sel else 'HLoc.bodyC_nil'] + start
+            cs = self.chunks
+            rhs = f'{cs[0][0]}.drop 0 ++ ' + ''.join(f'({c} ++ ' for c, _, _ in cs[1:]) + '[]' + ')' * (len(cs) - 1)
+            out.append(f'/-- The body\'s chunks. -/\ntheorem chunks : Core.Fn.body core = {rhs} := by\n'
+                       f'  show core.body = _\n'
+                       f'  simp only [{"core.body, List.append_assoc, " if len(cs) > 1 else ""}'
+                       'List.append_nil, List.drop_zero]')
+            out += [f'theorem end{i} : ({c}.drop {m}).isEmpty = true := by decide +kernel'
+                    for i, (c, _, m) in enumerate(cs[:-1])]
+        rws = ', '.join([f'HLoc.{nm}W', 'pre', 'n_preR', 'n_preP', 'n_prePR', 'Bool.true_and', *start, 'items',
+                         'ends'])
+        out.append(f'theorem walk : HLoc.{nm}W {head} = true := by\n  rw [{rws}]\n' +
                    ''.join(f'  {s}\n' for s in steps).rstrip('\n'))
         glued = 'rfl'
         for j in range(self.last, -1, -1):
@@ -1774,6 +1857,7 @@ def walk(H, sigOf, params, body):
 def collect(only=None):
     """The functions every certificate of which the encoding covers, as `Function`s; the others' reasons."""
     import heap
+    import callc
     po = heap.pack_of()
     gens = collections.defaultdict(list)
     why = {}
@@ -1798,12 +1882,14 @@ def collect(only=None):
         if loop and os.path.exists(os.path.join(GEN, pack, 'DataC.lean')):
             imports.add(lean_mod(pack, 'DataC', root='Gen'))
         split = gs[0][0] is not None
+        chunks = chunks_of(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', pack, mod + '.lean'), k, len(I.CORE[k][1]))
         certs = []
         for r, g, body, _ in gs:
             ns = f'LeanVM.Guest.Fn.«{k}».HeapLoc' + (f'.Arm{r}' if split else '')
             fn, cert = ('core', 'hcert') if not split else \
                 (f'(selF hcert.sel {r} core)', f'(hcert.arm hcert.arms[{r}]!)')
-            certs.append(Cert(k, ns, g, body, fn, cert, loop))
+            certs.append(Cert(k, ns, g, body, fn, cert, loop, chunks,
+                              ('hcert.sel', callc.split_of(k)[0], r, I.CORE[k][1]) if split else None))
         out.append(Function(k, certs, split, (pack, mod), imports))
     return out, why
 

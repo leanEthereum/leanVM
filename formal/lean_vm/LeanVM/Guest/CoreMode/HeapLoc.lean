@@ -318,6 +318,13 @@ stream left is a suffix of the stream before, and a step leaving some of it read
 `walkOk_piece_nil` then chain the pieces into `walkOk` of the body (`List.take_append_drop`, `Local.foldL_append`),
 and `items_glue_cons` the items.
 
+A piece reads its statements from the chunk of the body holding them, never through the body's prefix: `guest-core`
+writes a long body as chunks `c0 ++ c1 ++ …`, and the kernel reaches a statement deep in it through every chunk's
+`++` before it. The walk of the body is that of `c0.drop 0 ++ (c1 ++ (… ++ []))` (a rewriting, `chunks`); a piece
+the next statements of its chunk from its `a`-th (`walkOk_chunk`, `walkOk_chunk_nil`), the next chunk's start past
+a chunk's end (`walkOk_chunkNext`). A split's arm reads `F` of them, `F = selL x r` distributing over `++`
+(`selL_append`); a body whose `ite`s' continuations `H.dups` lists reads the body's statements (`walkOk_piece`).
+
 A body split at a selector (`HCert.arms`) is `okSplit`: HeapC's shared checks (`splitOk`), and each arm an `okBody`
 certificate of its own, of the function at that arm (`selF`) by the arm's certificate (`armsGo`, chained by
 `armsGo_cons`).
@@ -2560,6 +2567,55 @@ theorem walkOk_piece_nil {g : G} {exit p p' a k a' : ℕ} {ss : List Stmt} {st s
   unfold walkOk walkFrom
   rw [hd, ← List.take_append_drop k (ss.drop a), Local.foldL_append, List.take_append_drop,
     Local.foldL_ends es' (pieceOk_spec hp), Local.bindO_some, List.nil_append]
+
+/-- A block at an arm of a selector, in two parts: each part's at the arm (`selL` statement by statement). -/
+theorem selL_append (x r : ℕ) : ∀ a b : List Stmt, selL x r (a ++ b) = selL x r a ++ selL x r b
+  | [], _ => rfl
+  | s :: a, b => by
+    rw [List.cons_append, show selL x r (s :: (a ++ b)) = selS x r s ++ selL x r (a ++ b) from rfl,
+      show selL x r (s :: a) = selS x r s ++ selL x r a from rfl, selL_append x r a b, List.append_assoc]
+
+/-! ### Pieces read from the body's chunks (the module doc's Pieces) -/
+
+/-- **A walk past a piece of a chunk**: the walk over `F` of the chunk `L` from its `a`-th statement and the chunks
+`R` after it, the piece the next `k` of `L`'s, is the walk from where the piece ends, `L` from its `a'`-th. -/
+theorem walkOk_chunk {g : G} {F : List Stmt → List Stmt} (hF : ∀ a b, F (a ++ b) = F a ++ F b)
+    {exit p p' h a k a' : ℕ} {L R : List Stmt} {P Q : List ℕ} {Ps : List (List ℕ)} {es es' : List ℕ}
+    {fr fr' : List Fr} {nW nR nF nE nA nP nQ nW' nR' nF' nE' nA' nP' nQ' : ℕ}
+    (hp : pieceOk g exit (F ((L.drop a).take k)) p (cut P fr nW nR nF nE nA nP nQ) es p'
+      (cut [h] fr' nW' nR' nF' nE' nA' nP' nQ') = true)
+    (hz : (glue (Q :: Ps)).head? = some h) (ha : a + k = a') :
+    walkOk g (F (L.drop a ++ R)) exit p (cut (glue (P :: Q :: Ps)) fr nW nR nF nE nA nP nQ) (es ++ es') =
+      walkOk g (F (L.drop a' ++ R)) exit p' (cut (glue (Q :: Ps)) fr' nW' nR' nF' nE' nA' nP' nQ') es' := by
+  have hd : L.drop a' = (L.drop a).drop k := by rw [List.drop_drop, ← ha, Nat.add_comm]
+  have hs : L.drop a ++ R = (L.drop a).take k ++ ((L.drop a).drop k ++ R) := by
+    rw [← List.append_assoc, List.take_append_drop]
+  unfold walkOk walkFrom
+  rw [hd, hs, hF ((L.drop a).take k), Local.foldL_append, show glue (P :: Q :: Ps) = P.dropLast ++ glue (Q :: Ps) from rfl,
+    foldL_glue hp hz, Local.bindO_some]
+
+/-- **A walk past a piece of a chunk leaving no stream** (`walkOk_chunk`). -/
+theorem walkOk_chunk_nil {g : G} {F : List Stmt → List Stmt} (hF : ∀ a b, F (a ++ b) = F a ++ F b)
+    {exit p p' a k a' : ℕ} {L R : List Stmt} {st st' : WS} {es es' : List ℕ}
+    (hp : pieceOk g exit (F ((L.drop a).take k)) p st es p' st' = true) (ha : a + k = a') :
+    walkOk g (F (L.drop a ++ R)) exit p st (es ++ es') = walkOk g (F (L.drop a' ++ R)) exit p' st' es' := by
+  have hd : L.drop a' = (L.drop a).drop k := by rw [List.drop_drop, ← ha, Nat.add_comm]
+  have hs : L.drop a ++ R = (L.drop a).take k ++ ((L.drop a).drop k ++ R) := by
+    rw [← List.append_assoc, List.take_append_drop]
+  unfold walkOk walkFrom
+  rw [hd, hs, hF ((L.drop a).take k), Local.foldL_append, Local.foldL_ends es' (pieceOk_spec hp), Local.bindO_some, List.nil_append]
+
+/-- **The next chunk**: past the end of the chunk `L`, the walk is the next chunk `M`'s from its start. -/
+theorem walkOk_chunkNext {g : G} {F : List Stmt → List Stmt} {exit p a : ℕ} {L M R : List Stmt} {st : WS}
+    {es : List ℕ} (hL : (L.drop a).isEmpty = true) :
+    walkOk g (F (L.drop a ++ (M ++ R))) exit p st es = walkOk g (F (M.drop 0 ++ R)) exit p st es := by
+  rw [List.isEmpty_iff.mp hL, List.nil_append, List.drop_zero]
+
+/-- A body with no continuation listed in a branch is its statements. -/
+theorem bodyC_nil (ss : List Stmt) : bodyC [] ss = ss := rfl
+
+/-- The body a split arm's walk reads, no continuation listed in a branch: the function's at the arm. -/
+theorem bodyC_selF (x r : ℕ) (f : Fn) : bodyC [] (selF x r f).body = selL x r f.body := rfl
 
 /-- The walk from the body's start, as from its `0`-th statement. -/
 theorem walkOk_drop0 (g : G) (ss : List Stmt) (exit p : ℕ) (st : WS) (es : List ℕ) :
