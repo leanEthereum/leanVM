@@ -33,14 +33,14 @@ variable {env : Env} {ret top : Word} {regs : Reg → Word} {m : MachineState}
 
 /-- `clone`'s precondition at label 353: from `walk`'s stack pointer into `sp + 0x458`, the source slice `BufT`, and
     `St5`. -/
-def ClP (env : Env) (ret top : Word) (regs : Reg → Word) (m Ms : MachineState) (c0 q0 c q l : Word)
+@[irreducible] def ClP (env : Env) (ret top : Word) (regs : Reg → Word) (m Ms : MachineState) (c0 q0 c q l : Word)
     (r : Reg → Word) (M : MachineState) : Prop :=
   r .x2 = sp top ∧ r .x10 = top + 18446744073709551464#64 ∧ BufT env M (r .x12) (r .x11) 16 ∧
     St5 env ret top regs m Ms c0 q0 M c q l
 
 /-- `clone`'s postcondition at label 353: `St5` kept, the clone at `sp + 0x458` a `Vec<E>`, every other word of the
     frame kept. -/
-def ClQ (env : Env) (ret top : Word) (regs : Reg → Word) (m Ms : MachineState) (c0 q0 c q l : Word)
+@[irreducible] def ClQ (env : Env) (ret top : Word) (regs : Reg → Word) (m Ms : MachineState) (c0 q0 c q l : Word)
     (_r : Reg → Word) (M : MachineState) (_r' : Reg → Word) (M' : MachineState) : Prop :=
   St5 env ret top regs m Ms c0 q0 M' c q l ∧ VecT env M' (top + 18446744073709551464#64) 16 ∧
     ∀ a : Word, top.toNat - 1264 ≤ a.toNat → ¬ InRange (top + 18446744073709551464#64) 24 a →
@@ -58,15 +58,19 @@ theorem clSealed {p : Lprog (Op Reg) Reg} {j needC : Nat} (hcl : CloneSpecT env 
   refine Isa.TContract.mono hcl (fun ret' top' r M' ⟨⟨he, h2', h3', h4', hcp, h6'⟩, hW'⟩ =>
     ⟨⟨he, h2', h3', h4', ?_, h6'⟩, hW'⟩) (fun ret' top' r M' r' m' hpre ⟨⟨ha, hf, hst, hP⟩, hc⟩ => ?_)
     (fun _ _ _ _ _ _ _ h => h)
-  · obtain ⟨e2, e10, hb, -⟩ := hcp
+  · unfold ClP at hcp
+    obtain ⟨e2, e10, hb, -⟩ := hcp
     have esp : (sp top).toNat = top.toNat - 1264 := by tn
     refine ⟨⟨.inr (by rw [e2, e10, es, esp]; omega), by rw [e10, es]; simp only [Layouts.Vec.byteSize]; omega⟩, ?_,
       by rw [e10, es]; omega, hb⟩
     unfold Runtime.MemsetT.InWin; rw [e10, es]; simp only [Layouts.Vec.byteSize]; right; omega
-  · obtain ⟨e2, e10, -, hS⟩ := hpre.1.2.2.2.2.1
+  · have hcp := hpre.1.2.2.2.2.1
+    unfold ClP at hcp
+    obtain ⟨e2, e10, -, hS⟩ := hcp
     have e2' : top' = sp top := hpre.1.1.2.symm.trans e2
     subst e2'
     refine ⟨⟨ha, hf, hst, ?_⟩, hc⟩
+    unfold ClQ
     have hO : ∀ a, SretVecOut r M' a → top.toNat - 152 ≤ a.toNat ∧ a.toNat < top.toNat - 128 := fun a h => by
       unfold SretVecOut InRange at h; rw [e10, es] at h; simp only [Layouts.Vec.byteSize] at h; omega
     obtain ⟨hS', rd, -⟩ := hS.callK hC hH hlim hf hc hst (fun a h => by have := hO a h; omega)
