@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B2C.Cpl
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.CplExec
+public import LeanVM.Guest.B2C.CellsHold
 public import LeanVM.Guest.CheckSound
 
 /-!
@@ -30,43 +31,9 @@ open LeanVM.Guest.Check
 
 @[expose] public section
 
-theorem gpow_addC (a b : ℕ) : addressOfIndex (a + b) = addressOfIndex a * addressOfIndex b := by
-  simp [Parameters.addressOfIndex, pow_add]
-
-theorem isInK_ofK (a : K) : IsInK (ofK a) := (isInK_iff _).mpr ⟨a, rfl⟩
-
-theorem imm_one : OffsetInstruction.immediateWord 1 0 = 1 := (imm_of_ofBits rfl).trans ofK_one
-
 section Sem
 
 variable {κ : ℕ} (L : MemoryImage κ) (fp : ℕ)
-
-/-- The word of frame cell `o`. -/
-noncomputable abbrev rdc (o : ℕ) : Option E := L.read (addressOfIndex fp * addressOfIndex o)
-
-/-- **What a fact on frame cells says.** -/
-def LHolds : LAtom → Prop
-  | .const d x => rdc L fp d = some x
-  | .add d a b => ∃ va vb, rdc L fp a = some va ∧ rdc L fp b = some vb ∧ rdc L fp d = some (va + vb)
-  | .mul d a b => ∃ va vb, rdc L fp a = some va ∧ rdc L fp b = some vb ∧ rdc L fp d = some (va * vb)
-  | .same a b => ∃ v, rdc L fp a = some v ∧ rdc L fp b = some v
-  | .load d p off => ∃ pv vd, rdc L fp p = some pv ∧ IsInK pv ∧ rdc L fp d = some vd ∧
-      L.read (pv.limb 0 * addressOfIndex off) = some vd
-  | .ne x i p => ∃ vx vi, rdc L fp x = some vx ∧ rdc L fp i = some vi ∧
-      rdc L fp p = some (vx * vi) ∧ vx * vi = 1
-  | .range x y t1 t2 k => ∃ vx vy v1 v2, rdc L fp x = some vx ∧ IsInK vx ∧ rdc L fp y = some vy ∧
-      IsInK vy ∧ rdc L fp t1 = some v1 ∧ rdc L fp t2 = some v2 ∧
-      L.read (vx.limb 0 * addressOfIndex 0) = some v1 ∧ L.read (vy.limb 0 * addressOfIndex 0) =
-          some v2 ∧
-      rdc L fp k = some (vx * vy)
-  | .inK a b => ∃ va vb, rdc L fp a = some va ∧ IsInK va ∧ rdc L fp b = some vb ∧ IsInK vb
-  | .keccak ins outs inOdd outOdd => ∃ oc : KeccakOutputCells, outs.length = oc.cellCount ∧
-      ∃ input output : Fin 13 → E,
-      (∀ c : Fin 13, rdc L fp (ins.getD c 0) = some (input c)) ∧
-      (∀ c : Fin 13, c.val < oc.cellCount → rdc L fp (outs.getD c 0) = some (output c)) ∧
-      KeccakCellsRelation input inOdd output outOdd oc
-  | .addr p run => ∃ c0 rest, run = c0 :: rest ∧ rdc L fp p = some (ofK (addressOfIndex (fp + c0)))
-  | .none => True
 
 /-- The facts filed in a book hold, under their keys. -/
 def BookOk (B : BookC) : Prop := ∀ o a, a ∈ lookC B o → LHolds L fp a ∧ o ∈ keysC a
