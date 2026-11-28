@@ -376,6 +376,102 @@ theorem atomOk_holds {D : LCert} {F : Exec.Facts} (hF : F.pows.Ok)
 
 end Facts
 
+/-! ## Control statements' facts -/
+
+section Ctl
+
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {D : LCert} {code : List OffsetInstruction} {entry : ℕ}
+
+/-- An offset of the code is its lane's instruction. -/
+theorem lane_code (hD : D.LanesSpec code) {w : ℕ} (hw : w < code.length) :
+    code[w]? = some (insOf (D.lane w)) := by
+  rw [List.getElem?_eq_getElem hw, (hD.2 w _ (List.getElem?_eq_getElem hw)).1]
+
+/-- An offset of the code is in its lane's run, block and range. -/
+theorem lane_run (hD : D.LanesSpec code) {w : ℕ} (hw : w < code.length) :
+    ∃ r, D.lay.InRun r w ∧ laneBid (D.lane w) = (D.lay.run r).b ∧
+      laneCs (D.lane w) = (D.lay.blk (D.lay.run r).b).cs ∧ laneCe (D.lane w) = (D.lay.blk (D.lay.run r).b).ce :=
+  (hD.2 w _ (List.getElem?_eq_getElem hw)).2
+
+/-- **A control statement's anchor** is a `JUMP` of the code, on block `b`'s path. -/
+theorem anchorJump_spec (hD : D.LanesSpec code) {x b oc od of : ℕ} (hx : x < code.length)
+    (h : D.anchorJump x b = some (oc, od, of)) :
+    code[x]? = some (.jump oc od of) ∧ ∃ r, D.lay.InRun r x ∧ (D.lay.run r).b = b := by
+  simp only [LCert.anchorJump, Bool.cond_eq_ite, Nat.beq_eq] at h
+  split_ifs at h with hb
+  · obtain ⟨r, hr, hbid, -, -⟩ := lane_run hD hx
+    refine ⟨?_, r, hr, hbid ▸ hb⟩
+    rw [lane_code hD hx]
+    split at h
+    · rename_i oc' od' of' he
+      obtain ⟨⟨⟩⟩ := h
+      rw [he]
+    · exact absurd h (by simp)
+
+/-- **An offset dominating `p`, by its lane**: before `p`, its block's range holding `p`. -/
+theorem offHolds_of_path (hD : D.LanesSpec code) {p : ℕ} (hP : PathHolds D.lay (OffHolds L fp entry code) p)
+    {w : ℕ} (hn : w < code.length) (hw : w < p) (hce : p < laneCe (D.lane w)) : OffHolds L fp entry code w := by
+  obtain ⟨r, hr, -, -, he⟩ := lane_run hD hn
+  exact hP w r hr hw (he ▸ hce)
+
+/-- A cell a `SET` that ran defines, of an immediate the powers name. -/
+theorem cellIs_of_off {F : Exec.Facts} (hF : F.pows.Ok) {w o k0 k1 : ℕ} {s : Sym}
+    (hO : OffHolds L fp entry code w) (hw : code[w]? = some (.set o k0 k1)) (hs : F.symOf k0 k1 = some s) :
+    CellIs L fp o s :=
+  CellIs.of_set (pc := entry + w) hF (hO _ hw) hs
+
+/-- A one-entry environment, at a depth that fits its key. -/
+noncomputable def single (o : ℕ) (s : Sym) : Trie Sym := (Trie.nil : Trie Sym).set s (o + 1) o
+
+theorem single_get (o : ℕ) (s : Sym) : (single o s).get o = some s := Trie.get_set_self Nat.lt_two_pow_self
+
+/-- **A known cell, as an environment** (for the window checker's lemmas that read one). -/
+theorem envHolds_of_cellIs {o : ℕ} {s : Sym} (h : CellIs L fp o s) : EnvHolds L fp (single o s) :=
+  EnvHolds.nil.set h
+
+/-- **A range check bounds both its cells**: `DEREF *(fp[x])`, `MUL fp[z] = fp[x]·fp[y]`,
+`DEREF *(fp[y])` with `fp[z] = g^m` give `fp[x] = g^e`, `fp[y] = g^e'`, `e, e' ≤ m`
+(`rangeFact_holds`). -/
+theorem range_bound (hκ : κ ≤ 32) {pc0 pc1 pc2 x y z t1 t2 m : ℕ}
+    (h0 : Guest.Holds L pc0 fp (.deref x 0 t1 .cell)) (h1 : Guest.Holds L pc1 fp (.mul x y z))
+    (h2 : Guest.Holds L pc2 fp (.deref y 0 t2 .cell)) (hz : CellIs L fp z (.gp m)) (hm : m < 2 ^ 63) :
+    BndHolds L fp [(x, m + 1), (y, m + 1)] := by
+  have hprev : ∀ p ∈ [(pc1, OffsetInstruction.mul x y z), (pc0, .deref x 0 t1 .cell)],
+      Guest.Holds L p.1 fp p.2 := by
+    intro p hp
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact h1
+    · exact h0
+  have := rangeFact_holds hκ (envHolds_of_cellIs hz) hprev h2
+  have hr : rangeFact (single z (.gp m)) y [(pc1, .mul x y z), (pc0, .deref x 0 t1 .cell)] =
+      [.range x y (m + 1)] := by
+    simp only [rangeFact, single_get, Sym.expo, and_self, ite_true, hm]
+  rw [hr] at this
+  obtain ⟨e, e', hs, hx, hy⟩ := this _ List.mem_cons_self
+  intro p hp
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl
+  · exact ⟨e, by simp only; omega, hx⟩
+  · exact ⟨e', by simp only; omega, hy⟩
+
+/-- The valuation of the cells is `valG` when the cells are `Cert.locs`' (what `cellsOk` checks). -/
+theorem val_eq_valG {C : Cert} (h : ∀ v : Core.V, D.cellAt v = C.locs.getD v.idx 0) :
+    (fun v ↦ wd L fp (D.cellAt v)) = valG L fp C := by
+  funext v; rw [h]; rfl
+
+end Ctl
+
+/-! ## More of the window checker's tests on the witness book -/
+
+theorem envStoresOk_of {ws : List Exec.Atom} {q : ℕ} {env : List (ℕ × Sym)}
+    (h : ∀ p ∈ env, p.2 = .fpg 0 ∧ ∃ pc, .instr pc (.deref q p.1 q .cell) ∈ ws) :
+    envStoresOk (bookW ws) q env = true := by
+  refine List.all_eq_true.mpr fun p hp ↦ ?_
+  obtain ⟨h1, pc, h2⟩ := h p hp
+  rw [Bool.and_eq_true, h1]
+  exact ⟨by simp [Sym.beq], loadOk_of h2⟩
+
 end
 
 end LeanVM.Guest.Local
