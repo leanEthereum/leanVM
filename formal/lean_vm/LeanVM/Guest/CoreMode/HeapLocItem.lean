@@ -66,12 +66,15 @@ def rowF (T : Tabs) : ℕ → ℕ → HFact
   | 3, r => envOf T r
   | _, r => sumOf T r
 
+/-- **The `E` rows live at `q` hold there.** -/
+def GoodE (T : Tabs) (S : Sem) (q : ℕ) : Prop := ∀ r < T.nE, live (lane T.E (3 * r + 2)) q = true → S.Hd (envOf T r) q
+
 /-- **The rows live at `q` hold there.** -/
 structure GoodAt (T : Tabs) (S : Sem) (q : ℕ) : Prop where
   W : ∀ r < T.nW, live (lane T.W (2 * r + 1)) q = true → S.Hd (.w (dec T (lane T.W (2 * r)))) q
   R : ∀ r < T.nR, live (lane T.R (5 * r + 4)) q = true → S.Hd (.run (runOf T r)) q
   F : ∀ r < T.nF, live (lane T.F (3 * r + 2)) q = true → S.Hd (factOf T r) q
-  E : ∀ r < T.nE, live (lane T.E (3 * r + 2)) q = true → S.Hd (envOf T r) q
+  E : GoodE T S q
   A : ∀ r < T.nA, live (lane T.A (2 * r + 1)) q = true → S.Hd (sumOf T r) q
   P : ∀ k < T.nP, S.Hd (.w (dec T (lane T.P k))) q
 
@@ -100,11 +103,14 @@ theorem isF_spec {f p a b : ℕ} (h : isF T f p a b = true) :
   exact ⟨blt_t h.1.1.1, beq_t h.1.1.2, beq_t h.1.2, h.2⟩
 
 /-- An `E` row live at `q`: its value's word is its cell's. -/
-theorem GoodAt.env (hG : GoodAt T S q) {r v : ℕ} (h : isE T r q v = true) :
+theorem GoodE.env (hE : GoodE T S q) {r v : ℕ} (h : isE T r q v = true) :
     vw S.σ v = (dec T (lane T.E (3 * r + 1))).valW (vw S.σ) := by
   obtain ⟨h1, h2, h3⟩ := isE_spec h
-  have := HFact.env_valW (hG.E r h1 h3)
+  have := HFact.env_valW (hE r h1 h3)
   rwa [h2] at this
+
+theorem GoodAt.env (hG : GoodAt T S q) {r v : ℕ} (h : isE T r q v = true) :
+    vw S.σ v = (dec T (lane T.E (3 * r + 1))).valW (vw S.σ) := hG.E.env h
 
 /-- An `F` row live at `q`, of sides `a`, `b`. -/
 theorem GoodAt.lt (hG : GoodAt T S q) {f a b : ℕ} (h : isF T f q a b = true) :
@@ -133,7 +139,7 @@ theorem ptrIs_addr (hG : GoodAt T S q) {r v off c : ℕ} (h : ptrIs T q r v off 
   rw [addr_eq, CCell.addrW, ptrIs_valW hG h, cellAt, limb0_mul_ofK]; rfl
 
 /-- **A fact's side** (`side`): the constant `v`, or the cell of a live row of the value `v`. -/
-theorem side_valW (h0 : B0 T) (hG : GoodAt T S q) {r v f : ℕ} (h : side T q r v f = true) :
+theorem side_valW (h0 : B0 T) (hG : GoodE T S q) {r v f : ℕ} (h : side T q r v f = true) :
     (r = 1048575 ∧ v < 4294967296 ∧ dec T f = ⟨[], v⟩) ∨
       (r ≠ 1048575 ∧ (dec T f).valW (vw S.σ) = vw S.σ v) := by
   unfold side at h
