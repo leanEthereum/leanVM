@@ -13,11 +13,11 @@ public import LeanVM.Guest.Packed.Join
 # Tests of lane fields
 
 A family's predicate at a lane compares fields of a few lanes (`LNum.fld k o b`: bits `[o, o + b)`
-of lane `k`) and constants: equal, at most, and the connectives (`LTest`). `LTest.holds x t` is its
+of lane `k`), constants and their sums: equal, at most, and the connectives (`LTest`). `LTest.holds x t` is its
 meaning on lanes `x`, plain `Bool` arithmetic on `fld`s, which proofs unfold; `LTest.toL t` is the
 lane expression a column check evaluates (`Packed.allOne`). `LTest.toL_spec`: they agree on every
 lane, when the test `fits` the width `w` (each field inside the lane and narrower than `w`, each
-constant below `2^(w-1)`, so that `LExp.le`'s comparison of the low `w - 1` bits compares them
+constant and sum below `2^(w-1)` (`LNum.bnd`), so that `LExp.le`'s comparison of the low `w - 1` bits compares them
 whole). `fits` is a `Bool`, decided once per test.
 -/
 
@@ -25,10 +25,11 @@ namespace LeanVM.Guest.Packed
 
 @[expose] public section
 
-/-- A number read at a lane: a field of lane `k`, or a constant. -/
+/-- A number read at a lane: a field of lane `k`, a constant, or a sum. -/
 inductive LNum where
   | fld (k o b : ℕ)
   | cst (c : ℕ)
+  | add (a b : LNum)
 
 /-- A test of lane numbers. -/
 inductive LTest where
@@ -45,16 +46,25 @@ namespace LNum
 def val (x : ℕ → ℕ) : LNum → ℕ
   | fld k o b => Packed.fld (x k) o b
   | cst c => c
+  | add a b => a.val x + b.val x
 
 /-- Its lane expression. -/
 def toL : LNum → LExp
   | fld k o b => .low (.shr (.var k) o) b
   | cst c => .cst c
+  | add a b => .add a.toL b.toL
+
+/-- A bound it is below, whatever the lanes. -/
+def bnd : LNum → ℕ
+  | fld _ _ b => 2 ^ b
+  | cst c => c + 1
+  | add a b => a.bnd + b.bnd
 
 /-- Inside a lane of `w` bits, and below `2^(w-1)`. -/
 def fits (w : ℕ) : LNum → Bool
   | fld _ o b => Nat.ble (o + b) w && Nat.blt b w
   | cst c => Nat.blt c (2 ^ (w - 1))
+  | add a b => a.fits w && b.fits w && Nat.ble (a.bnd + b.bnd) (2 ^ (w - 1))
 
 end LNum
 
@@ -141,12 +151,12 @@ theorem beq_toNat (a b : ℕ) : (Nat.beq a b).toNat = if a = b then 1 else 0 := 
     rw [ite_eq_right h, this]; rfl
 
 theorem LNum.toL_spec (hw : 2 ≤ w) (x : ℕ → ℕ) : ∀ a : LNum, a.fits w = true →
-    LExp.evalLane w x a.toL = a.val x ∧ a.val x < 2 ^ (w - 1)
+    LExp.evalLane w x a.toL = a.val x ∧ a.val x < 2 ^ (w - 1) ∧ a.val x < a.bnd
   | fld k o b, h => by
     simp only [fits, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h
     have hv : Packed.fld (x k) o b < 2 ^ (w - 1) :=
       Nat.lt_of_lt_of_le (fld_lt _ _ _) (Nat.pow_le_pow_right (by decide) (by omega))
-    refine ⟨?_, hv⟩
+    refine ⟨?_, hv, fld_lt _ _ _⟩
     simp only [toL, val, LExp.evalLane]
     rw [show Packed.fld (x k) o b = x k >>> o % 2 ^ b from rfl]
     apply Nat.eq_of_testBit_eq
@@ -158,7 +168,15 @@ theorem LNum.toL_spec (hw : 2 ≤ w) (x : ℕ → ℕ) : ∀ a : LNum, a.fits w 
   | cst c, h => by
     simp only [fits, Nat.blt_eq] at h
     have hc : c < 2 ^ w := Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by decide) (by omega))
-    exact ⟨by simp [toL, val, LExp.evalLane, Nat.mod_eq_of_lt hc], h⟩
+    exact ⟨by simp [toL, val, LExp.evalLane, Nat.mod_eq_of_lt hc], h, by simp [val, bnd]⟩
+  | add a b, h => by
+    simp only [fits, Bool.and_eq_true, Nat.ble_eq] at h
+    obtain ⟨ea, la, ba⟩ := LNum.toL_spec hw x a h.1.1
+    obtain ⟨eb, lb, bb⟩ := LNum.toL_spec hw x b h.1.2
+    refine ⟨?_, ?_, ?_⟩
+    · simp only [toL, val, LExp.evalLane, ea, eb, Nat.mod_eq_of_lt la, Nat.mod_eq_of_lt lb]
+    · simp only [val]; omega
+    · simp only [val, bnd]; omega
 
 /-- **A test's lane expression is its meaning**, `1` or `0`, on every lane, when it fits. -/
 theorem LTest.toL_spec (hw : 2 ≤ w) (x : ℕ → ℕ) : ∀ t : LTest, t.fits w = true →
@@ -167,8 +185,8 @@ theorem LTest.toL_spec (hw : 2 ≤ w) (x : ℕ → ℕ) : ∀ t : LTest, t.fits 
     simp [toL, holds, LExp.evalLane, Nat.mod_eq_of_lt (Nat.one_lt_two_pow (by omega) : 1 < 2 ^ w)]
   | eq a b, h => by
     simp only [fits, Bool.and_eq_true] at h
-    obtain ⟨ea, la⟩ := LNum.toL_spec hw x a h.1
-    obtain ⟨eb, lb⟩ := LNum.toL_spec hw x b h.2
+    obtain ⟨ea, la, -⟩ := LNum.toL_spec hw x a h.1
+    obtain ⟨eb, lb, -⟩ := LNum.toL_spec hw x b h.2
     simp only [toL, LExp.eqE, LExp.evalLane, ea, eb, Nat.mod_eq_of_lt la, Nat.mod_eq_of_lt lb, holds,
       beq_toNat]
     by_cases he : a.val x = b.val x
@@ -178,8 +196,8 @@ theorem LTest.toL_spec (hw : 2 ≤ w) (x : ℕ → ℕ) : ∀ t : LTest, t.fits 
       · simp [he, Nat.not_le.mpr h1]
   | le a b, h => by
     simp only [fits, Bool.and_eq_true] at h
-    obtain ⟨ea, la⟩ := LNum.toL_spec hw x a h.1
-    obtain ⟨eb, lb⟩ := LNum.toL_spec hw x b h.2
+    obtain ⟨ea, la, -⟩ := LNum.toL_spec hw x a h.1
+    obtain ⟨eb, lb, -⟩ := LNum.toL_spec hw x b h.2
     simp only [toL, LExp.evalLane, ea, eb, Nat.mod_eq_of_lt la, Nat.mod_eq_of_lt lb, holds, ble_toNat]
   | and s t, h => by
     simp only [fits, Bool.and_eq_true] at h
