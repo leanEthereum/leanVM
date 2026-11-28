@@ -4,6 +4,7 @@ public import LeanVM.Guest.ExecDecodable
 public import LeanVM.Guest.Mode.HintsData
 public import LeanVM.Guest.Data.Pows
 public import LeanVM.Guest.CoreMode.GlueG
+public import LeanVM.Guest.CoreMode.LenFlat
 
 /-!
 # What each certificate contributes
@@ -29,6 +30,18 @@ halting pc, its termination facts' cells. -/
 noncomputable def staticB (K : Cert) : Bool :=
   K.F.len == K.code.length && 0 < K.code.length && 0 < K.F.entry && K.E.jtLo == CoreMode.jtLo &&
     K.E.jtHi == CoreMode.jtHi && K.E.halt == CoreMode.haltPc && termFr K.F.sig
+
+/-- `staticB` with the code's length `n` given. -/
+noncomputable def staticBN (K : Cert) (n : ℕ) : Bool :=
+  K.F.len == n && 0 < n && 0 < K.F.entry && K.E.jtLo == CoreMode.jtLo &&
+    K.E.jtHi == CoreMode.jtHi && K.E.halt == CoreMode.haltPc && termFr K.F.sig
+
+/-- **`staticB` of a certificate whose code is chunks flattened**, its length their lengths summed by the recursor
+(`CoreMode.lenFlat`): what the kernel evaluates instead of the flattened list's length. -/
+theorem staticB_of_flat {E : Env} {F : Fun} {L : List (List OffsetInstruction)}
+    (h : staticBN ⟨E, F, L.flatten⟩ (CoreMode.lenFlat L) = true) : staticB ⟨E, F, L.flatten⟩ = true := by
+  rw [CoreMode.lenFlat_eq] at h
+  exact h
 
 /-- **A certificate's static facts**: `staticB`, and the guest's powers and jump table. -/
 structure CertSt (K : Cert) : Prop where

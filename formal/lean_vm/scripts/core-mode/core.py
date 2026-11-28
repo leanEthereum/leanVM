@@ -417,7 +417,9 @@ def res_count(k, po):
 
 
 DK = '(by decide +kernel)'
-LEN = '(by rw [List.length_flatten]; decide +kernel)'
+# a number equal to, or a bound of, the code's length: its chunks' lengths summed by the recursor (`CoreMode/LenFlat.lean`)
+LEN = '(CoreMode.eq_lenFlat (by decide +kernel))'
+LEN_LE = '(CoreMode.le_lenFlat (by decide +kernel))'
 K = '⟨envC, funC, code.chunks.flatten⟩'
 
 
@@ -508,7 +510,7 @@ def code_checks(k):
 def common(k):
     """The fields every route's check shares: the advice's hints, the code fetched, its operands, the powers (by key: its
     index in the program only in the glue, `GlueA`, `GlueC`)."""
-    return (f'hints := Mode.hintsEq_of_fn (j := Fn.«{k}».idx) {DK} {DK} {DK} rfl, '
+    return (f'hints := Mode.hintsEq_of_fn (j := Fn.«{k}».idx) {DK} {DK} {LEN_LE} rfl, '
             f'fetch := Exec.guest_fetches Fn.«{k}».code_mem, '
             f'small := Mode.smallOps_of (CoreMode.offSmall_of_mem (f := code) Fn.«{k}».code_mem), '
             f'pows := Exec.PowTree.ok_of_okW Fn.«{k}».pows_ok, fpows := Exec.PowTree.ok_of_okW Fn.«{k}».fpows_ok')
@@ -560,7 +562,7 @@ def checks(k, j, frame, heap, split=False):
             thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun',
                 f'Mode.fnSpecC_of\n  {{ heap := {heap}, pair := pair_ok, frame := {frame}, sig := core_sig, retv := core_retv, '
                 f'shape := core_shape, calls := core_calls, jtd := core_jtd, fsig := rfl, fsigs := rfl, fmain := {DK}, '
-                f'fhalt := {DK}, xhalt := {DK}, fentry := rfl, flen := {DK}, xentry := {DK}, dhints := rfl, {common(k)}, '
+                f'fhalt := {DK}, xhalt := {DK}, fentry := rfl, flen := {LEN}, xentry := {DK}, dhints := rfl, {common(k)}, '
                 f'faret := {fap}, nzrc := core_nzrc }}'))
 
 
@@ -623,7 +625,7 @@ def heap_win_arms(k):
 
 def loop_tail(k, frame):
     return (f'pair := pair_ok, frame := {frame}, sig := loop_sig, shape := loop_shape, sigE := rfl, fsig := rfl, fentry := rfl, '
-            f'flen := {DK}, xentry := {DK}, xlen := {DK}, dhints := rfl, {common(k)}, hc := rfl, hcs := rfl')
+            f'flen := {LEN}, xentry := {DK}, xlen := {LEN}, dhints := rfl, {common(k)}, hc := rfl, hcs := rfl')
 
 
 def cfun_lc(k, j, frame):
@@ -848,7 +850,7 @@ def loop_long(k, j, frame):
     out = ''.join(thm(k, 'loop_' + n, st, LEN if n.endswith('len') else DK) for n, st in parts)
     out += thm(k, 'loop_hints', f'∀ i < {code}.length, Mode.hintsAt Data.adviceHints (funC.entry + i) = '
                f'Mode.hintsAt cfun.frame.hints (funC.entry + i)',
-               f'Mode.hintsEq_of_fn (K := {K}) (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) {DK} {DK} {DK} rfl')
+               f'Mode.hintsEq_of_fn (K := {K}) (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) {DK} {DK} {LEN_LE} rfl')
     out += thm(k, 'loop_fetch', f'Exec.Fetches guestProgram funC.entry {code}',
                f'Exec.guest_fetches Fn.«{k}».code_mem')
     out += thm(k, 'loop_small', f'∀ i (hi : i < {code}.length), CoreMode.SmallOps {code}[i]',
@@ -1025,7 +1027,7 @@ def main(check=False):
             LONG[k] = (cimps, rimps_, hons_, thms)
     BIG.update(k for k in R if big(k, po))
     for p, ks in sorted(packs.items()):
-        imps = {'LeanVM.Guest.Mode.InvCert', 'LeanVM.Guest.CoreMode.Small',
+        imps = {'LeanVM.Guest.Mode.InvCert', 'LeanVM.Guest.CoreMode.Small', 'LeanVM.Guest.CoreMode.LenFlat',
                 'LeanVM.Guest.SoundBase', 'LeanVM.Guest.Exec'}
         # what only the assemblies read: the heap checks' and a long loop helper's windows
         pimps = set()
