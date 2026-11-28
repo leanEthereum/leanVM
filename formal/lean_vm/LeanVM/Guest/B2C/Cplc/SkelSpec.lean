@@ -55,7 +55,7 @@ theorem exitAt_spec {k kd x r : ℕ} (h : exitAt X st k kd = some (x, r)) :
 theorem atomStep_spec {a : Core.Atom} (h : atomStep X st q a = some st') :
     (atomRow X.D q = 0 ∨ bits (atomRow X.D q) 104 16 = st.B) ∧
       st' = ⟨st.si, st.c, st.ci, st.ch, st.dead, st.stk, st.B, st.nb, st.es, st.uq,
-        bif Nat.beq (bits (atomRow X.D q) 180 1) 0 then st.nm else nameL (lanesV X (atomUses a)) st.nm, st.cn⟩ := by
+        bif Nat.beq (bits (atomRow X.D q) 180 1) 0 then st.nm else nameV X (atomUses a) st.nm, st.cn⟩ := by
   unfold atomStep at h
   obtain ⟨hb, h⟩ := cond_none h
   simp only [Bool.or_eq_true, Nat.beq_eq] at hb
@@ -194,9 +194,25 @@ theorem tail_spec {cv : V} {f : String} {args : List V} (h : skStep X st q (.cal
   obtain ⟨hb, h⟩ := cond_none h
   simp only [Bool.and_eq_true, Nat.beq_eq, Bool.not_eq_true', beq_iff_eq, Option.isNone_iff_eq_none, and_assoc] at hb
   simp only [skMk_eq, Option.some.injEq] at h
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hb
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, -⟩ := hb
   rw [← (exitAt_spec hx).2.1] at h2
   exact ⟨x, r, c, hx, hc, h1, h2, h3, h4, h5, h6, h7, h.symm⟩
+
+/-- **A loop's tail call** is its loop's, its body's last but one position, its condition's cell in
+the frame, its fall-through the next segment. -/
+theorem tail_spec_end {cv : V} {f : String} {args : List V} (h : skStep X st q (.callIf cv f args) = some st')
+    (hk : cKind (gv Local.ctlW X.D.T.ctls st.ci) = ctlTail) :
+    X.loop = true ∧ q + 2 = X.np ∧ inFr X [cSel (gv Local.ctlW X.D.T.ctls st.ci)] = true ∧
+      sStart (segR X.D (st.si + 1)) = sStop (segR X.D st.si) + 1 := by
+  simp only [skStep, natSeq_eq, hk] at h
+  simp only [show Nat.beq ctlTail ctlTail = true from Nat.beq_refl _, Bool.cond_true] at h
+  obtain ⟨⟨x, r⟩, hx, h⟩ := Local.bindO_eq_some h
+  obtain ⟨c, hc, h⟩ := Local.bindO_eq_some h
+  obtain ⟨hb, -⟩ := cond_none h
+  simp only [Bool.and_eq_true, Nat.beq_eq, and_assoc] at hb
+  obtain ⟨-, -, -, -, -, -, -, h8, h9, h10, -, h11⟩ := hb
+  rw [(exitAt_spec hx).1] at h11
+  exact ⟨h8, h9, h10, h11⟩
 
 /-- **A conditional call**: its segment branches on its condition to the callee, else to the next
 segment, which leaves to the return point, the segment after. -/

@@ -5083,7 +5083,7 @@ def selOk (X : Ctx) (nm : ℕ) (v : Core.V) : Bool :=
   v.path.isEmpty && v.tag == 0 && (v.idx < X.nargs || (X.sid v.idx != 0 && (nm >>> X.sid v.idx) % 2 == 1))
 
 def nameV (X : Ctx) (vs : List Core.V) (nm : ℕ) : ℕ :=
-  vs.foldl (fun nm v => if X.sid v.idx == 0 then nm else nm ||| (1 <<< X.sid v.idx)) nm
+  vs.foldl (fun nm v => if X.sid v.idx == 0 || !v.path.isEmpty || v.tag != 0 then nm else nm ||| (1 <<< X.sid v.idx)) nm
 
 def inFr (X : Ctx) (cs : List ℕ) : Bool := cs.all fun c => 2 ≤ c && c < X.fs
 
@@ -5222,7 +5222,8 @@ def step (X : Ctx) (st : S) (s : Core.Stmt) : M S := do
       let c := st.c + sCnt x
       unless cLe c X.pmax do throw "tail call past pmax"
       unless fl r 96 16 == X.cell cv.idx && f == X.name && args.length == X.nargs && !X.main &&
-          (X.pd.sites.find? (fun s => s.1 == args.map (·.idx) && s.2.1.isEmpty)).isNone do
+          (X.pd.sites.find? (fun s => s.1 == args.map (·.idx) && s.2.1.isEmpty)).isNone &&
+          inFr X [fl r 96 16] && fl (X.seg (st.si + 1)) 0 20 == fl x 20 20 + 1 do
         throw s!"tail call at {fl x 20 20}"
       return { st with si := st.si + 1, c, ci := st.ci + 1 }
     else
@@ -5708,6 +5709,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   let mut cplcEndsOf : Array String := #[]
   let mut cplcSkParts : Array (List (String × List String)) := #[]
   let mut cplcNx : Array (List ℕ) := #[]
+  let mut cplcNp : Array ℕ := #[]
   -- each function's certificate and data, which depend on no other function's, in a task of its own
   let job (cf : Core.Fn) (i : ℕ) : Except String _ := do
     -- the smaller windows, or the larger ones where the smaller fail, and for `main` and
@@ -5757,6 +5759,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       cplcEndsOf := cplcEndsOf.push o.ends
       cplcSkParts := cplcSkParts.push o.skParts
       cplcNx := cplcNx.push o.nx
+      cplcNp := cplcNp.push (Local.sizeL cf.body)
       cplcCuts := cplcCuts.push o.cuts
       segCutsOf := segCutsOf.push o.segCuts
     if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, cf.name, starts.size)
@@ -5887,7 +5890,8 @@ noncomputable def certs : List Check.Cert :=
     (if armed j then "Data.cplArms.getD " ++ toString j ++ " []" else "[]") ++ s!", {j == 1},\n      " ++
     s!"(Check.Glob.restrict (Check.Glob.ofSigs {viewList infos j} Data.jtTrie globSem) cert.callees),\n      " ++
     s!"cert.callees, {coreRef (keys.getD j "")}.name, {coreRef (keys.getD j "")}.params.length, cert.nret, fs, code.entryPc, plumb, cplcVc,\n      " ++
-    s!"{nxOf j},\n      cert.facts.env.map (·.1), {fns[j]!.instructionCount}, B2C.tailArgs {coreRef (keys.getD j "")}⟩"
+    s!"{nxOf j},\n      cert.facts.env.map (·.1), {fns[j]!.instructionCount}, B2C.tailArgs {coreRef (keys.getD j "")},\n      " ++
+    s!"{cplcNp.getD (j - 1) 0}, B2C.Cplc.loopS {coreRef (keys.getD j "")}⟩"
   let okNs (j : ℕ) (body : String) : String :=
     s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++ body ++ s!"end\nend {fnNs (keys.getD j "")}\n\n"
   let cplcFiles := ((List.range packCount).filterMap fun k =>
