@@ -429,6 +429,8 @@ class Gen:
             self.prep(st, c, w, q, ctx, out)
         elif k == 'app':
             self.app(st, c, w, q, ctx, out)
+        elif k == 'der':
+            self.der(st, c, w, q, ctx, out)
         elif k == 'run':
             R, r = st.rs.get(w[1]), st.rr.get(w[1])
             if r is None:
@@ -503,6 +505,34 @@ class Gen:
                         r3=self.mrow(c, base, J, S), r4=self.mrow(X, base, hi, S), c=self.cell(c), J=self.cell(J),
                         X=self.cell(X), Y=self.guard))
         self._wit(st, X, w[2], q, ctx, out)
+
+    def der(self, st, c, w, q, ctx, out):
+        """Kind 3, `hv = 2`: `c` in the run `Q` witnessed next (`der`), by kind 3's membership (`lv` 0 or 1) in `Q`,
+        its lower bound a constant, its upper bound the fact's."""
+        _, Q, res, ws = w
+        base, S, lo, hi = Q
+        F = self.X.facts(st.env, res)
+        if lo[0] or lo[1] >= M20 or not 0 < S < M20:
+            raise Unsup('der')
+
+        def fact_to(k):
+            p = next((p for p in F if not p[0][0] and k <= p[0][1] < M32 and p[1] == hi), None)
+            return None if p is None else self.fact(st, p[0], p[1], q, ctx, res)
+        it = None
+        if C.ptConst(F, Q, c):
+            r2 = fact_to((c[1] - base[1]) // S)
+            it = None if r2 is None else dict(r2=r2)
+        if it is None and C.ptBack(F, Q, c):
+            k = C.backK(Q, c)
+            r2 = fact_to(k - 1 + lo[1])
+            it = None if r2 is None else dict(lv=1, r2=r2, J=k, r3=self.mrow(C.cshift(c, S * k), base, hi, S))
+        if it is None:
+            raise Unsup('der')
+        out.append(dict(kind=K.RUN_FC, hv=2, c=self.cell(c), X=self.cell(base), r4=S, Z=lo[1], Y=self.guard, **it))
+        cur = Wits(list(ws))
+        out.extend(self.run_wits(st, Q, cur.next(), cur, q, ctx))
+        if cur.peek() is not None:
+            raise Unsup('der')
 
     def exp_row(self, st, m, F, q, ctx, res):
         """A fact row giving the cell `m` an exponent (`hasExp`): none for a constant, a fact with `m` a side, or an
