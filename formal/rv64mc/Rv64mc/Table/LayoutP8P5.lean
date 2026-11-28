@@ -6,10 +6,13 @@
 
   ## Main results
 
-  * `keccakCellLanesF`, `keccakCellLanesW`
+  * `keccakCellLanesF`, `keccakCellLanesW`, `jumpConstraintsF`, `jumpConstraintsW`, `constraintsF`, `constraintsW`
 -/
 
 import Rv64mc.Proof.Layout.KeccakCellLanesW
+import Rv64mc.Proof.Layout.ConstraintsW
+import Rv64mc.Table.RuntimeT
+import Rv64mc.Table.FieldT
 import Rv64mc.Gen.Needs
 import Rv64mc.Gen.Link.Verifier.Layout
 
@@ -29,6 +32,37 @@ theorem keccakCellLanesW : KeccakCellLanesW.specW env (liftProg fns) Idx.Verifie
     Needs.Verifier.Layout.KeccakCellLanes :=
   KeccakCellLanesW.ofT (keccakCellLanesF env)
 
+section
+variable (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+  (hend : env.heapEnd = 0x78000000#64) (hd : Table.FieldT.ClmulTable env)
+include hnext hend hd
+
+/-- `jump_constraints` (function 148) returns `Model.jumpConstraintsRust columns`. -/
+theorem jumpConstraintsF : JumpConstraintsW.JumpF env (liftProg fns) Idx.Verifier.Layout.JumpConstraints
+    Needs.Verifier.Layout.JumpConstraints :=
+  JumpConstraintsW.total env _ _ Verifier.Layout.JumpConstraints.link Verifier.Layout.JumpConstraints.tmpl_eq
+    Verifier.Layout.JumpConstraints.wf (by decide) (by decide) (by decide) (by decide)
+    (Table.RuntimeT.alloc env hnext hend) (Table.FieldT.eMul env hd) (Table.RuntimeT.panicNounwindFmt env)
+    (Table.RuntimeT.panicBoundsCheck env)
+
+/-- **Its windowed partial contract.** -/
+theorem jumpConstraintsW : JumpConstraintsW.specW env (liftProg fns) Idx.Verifier.Layout.JumpConstraints
+    Needs.Verifier.Layout.JumpConstraints :=
+  JumpConstraintsW.ofT (jumpConstraintsF env hnext hend hd)
+
+/-- `Table::constraints` (function 145) returns `Model.TableRust.constraints`. -/
+theorem constraintsF : ConstraintsW.ConstraintsF env (liftProg fns) Idx.Verifier.Layout.Table.Constraints
+    Needs.Verifier.Layout.Table.Constraints :=
+  ConstraintsW.total env _ _ Verifier.Layout.Table.Constraints.link Verifier.Layout.Table.Constraints.tmpl_eq
+    Verifier.Layout.Table.Constraints.wf fun cs => (jumpConstraintsF env hnext hend hd cs).mono_need (by decide)
+
+/-- **Its windowed partial contract.** -/
+theorem constraintsW : ConstraintsW.specW env (liftProg fns) Idx.Verifier.Layout.Table.Constraints
+    Needs.Verifier.Layout.Table.Constraints :=
+  ConstraintsW.ofT (constraintsF env hnext hend hd)
+
+end
+
 end Rv64mc.Table.LayoutP8P5
 
 /-- info: 'Rv64mc.Table.LayoutP8P5.keccakCellLanesF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -38,3 +72,19 @@ end Rv64mc.Table.LayoutP8P5
 /-- info: 'Rv64mc.Table.LayoutP8P5.keccakCellLanesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5.keccakCellLanesW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.jumpConstraintsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.jumpConstraintsF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.jumpConstraintsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.jumpConstraintsW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.constraintsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.constraintsF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.constraintsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.constraintsW

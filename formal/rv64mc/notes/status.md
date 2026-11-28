@@ -211,9 +211,9 @@ Family totals are `class count/instructions`.
 | 45 | `verifier::layout::build_layout` | 509 | C | Spec/Layout/BuildLayout; use BuildLayout.specR (Spec/Layout/BuildLayoutR): slot in the frame | - |
 | 49 | `<verifier::layout::Table>::n_constraints` | 11 | A | Table/Layout `nConstraints` | data: n_constraints table |
 | 57 | `<verifier::layout::Layout>::committed` | 21 | A | Table/Layout `committed` | none |
-| 145 | `<verifier::layout::Table>::constraints` | 11 | D | - | - |
+| 145 | `<verifier::layout::Table>::constraints` | 11 | A | Table/LayoutP8P5 `constraintsW` (windowed, from the functional total `constraintsF`, `Proof/Layout/ConstraintsW`: a new vector of `Model.TableRust.constraints`; for opcode `4` the columns owned) | env; clmul table |
 | 146 | `<verifier::layout::Form>::evaluate` | 16 | D | - | - |
-| 148 | `verifier::layout::jump_constraints` | 67 | D | - | - |
+| 148 | `verifier::layout::jump_constraints` | 67 | A | Table/LayoutP8P5 `jumpConstraintsW` (windowed, from the functional total `jumpConstraintsF`, `Proof/Layout/JumpConstraintsW`: a new vector of `Model.jumpConstraintsRust`'s two constraints; the columns owned) | env; clmul table |
 | 157 | `verifier::layout::gpow` | 2 | A | Table/Layout `gpow` | clmul table (via E::pow) |
 | 162 | `verifier::layout::constant` | 14 | A | Table/Layout `constant` | none |
 | 163 | `<verifier::layout::Form>::add_scaled` | 177 | D | - | - |
