@@ -133,7 +133,7 @@ variable {κ : ℕ} {L : MemoryImage κ} {G : Glob} {f : CompiledFunction} {cf :
 
 /-- The words a function returns and what its return does: the frame's return words, back to the
 caller with fewer than `k` steps left (but `main`), its post bounds after (`Check.RetWords`). -/
-def RetW (L : MemoryImage κ) (fp : K) (C : Cert) (nargs : ℕ) (main : Bool) (k : ℕ) (rs : List E) : Prop :=
+@[expose] def RetW (L : MemoryImage κ) (fp : K) (C : Cert) (nargs : ℕ) (main : Bool) (k : ℕ) (rs : List E) : Prop :=
   rs = frameWords L fp (2 + nargs) C.nret ∧
     (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
     BndHolds L fp C.post

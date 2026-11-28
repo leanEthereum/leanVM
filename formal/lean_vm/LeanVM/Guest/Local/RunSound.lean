@@ -214,6 +214,109 @@ theorem ahead_go (B : Base D code L fp entry F) {i b q o k : ℕ} {c : Ctx} {ss 
         exact stop _ hl.symm (fun h ↦ absurd h hb0) k'' (by omega)
           (hS'.hop B.lay hO (Layout.hopOk_hop B.lay hh)) hs''
 
+
+/-! ## Transfers from the check -/
+
+/-- A position lies in its block's interval. -/
+theorem at_in {body : List Stmt} {q : ℕ} {s : Stmt} {c : Ctx} (h : AtL (bodyCtx body) 0 body q s c) :
+    c.a ≤ q ∧ q < c.e := by
+  have hr := atL_range h
+  rcases atL_ctx h with rfl | h'
+  · simp only [bodyCtx]; omega
+  · omega
+
+/-- Distinct blocks holding statements have distinct contexts. -/
+def CtxInj (D : LCert) : Prop :=
+  ∀ b b', b < D.lay.nb → b' < D.lay.nb → (D.lay.blk b).ctx = (D.lay.blk b').ctx → (D.lay.blk b).sa < (D.lay.blk b).se →
+    b = b'
+
+/-- The block of a checked statement is the run's block of its context. -/
+theorem blk_eq (hinj : CtxInj D) {st : LCert.St} (hg : D.Good st) {q : ℕ} {s : Stmt} {c : Ctx}
+    (hat : AtL (bodyCtx P.body) 0 P.body q s c) (hc : st.c = c) {b : ℕ} (hb : b < D.lay.nb)
+    (hcb : (D.lay.blk b).ctx = c) : b = st.b := by
+  have hi := at_in hat
+  have he : (D.lay.blk st.b).ctx = c := hg.2.1.trans hc
+  refine (hinj st.b b hg.1 hb (he.trans hcb.symm) ?_).symm
+  have := congrArg Ctx.a he
+  have := congrArg Ctx.e he
+  simp only [Block.ctx] at *
+  omega
+
+variable {C : Cert} {CR : CallRel} {kret : List E → Prop}
+
+/-- **An atom's transfer**: it does not move the run, and holds once the run is past its block or
+the block returned, its witnesses before the block's atom limit `al`. -/
+theorem atom_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
+    (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {i e q : ℕ} {c : Ctx} {rest : List Stmt} {a : Core.Atom}
+    (hat : AtL (bodyCtx P.body) 0 P.body q (.atom a) c) (hchk : D.Chk C.facts q c (.atom a))
+    (hob : D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) (D.lay.blk (AtomRec.ofNat (D.recAt q)).blk).cs
+      (P.al i (AtomRec.ofNat (D.recAt q)).blk) a = true)
+    (hle : P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ P.land i (AtomRec.ofNat (D.recAt q)).blk)
+    (hal : P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ code.length) :
+    StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c e q rest
+      (.atom a) := by
+  obtain ⟨st, hg, hsc, hsb, -⟩ := hchk
+  set rb := (AtomRec.ofNat (D.recAt q)).blk
+  have hB : BlockHolds D.lay (OffHolds L fp entry code) (D.lay.blk rb).cs (P.al i rb) →
+      a.Holds L.read (valG L fp C) := fun hB ↦
+    val_eq_valG hcells ▸ atomOk_holds_block B.lay B.lanes B.pows B.env B.fpOne B.nodes hal hB hob
+  refine ⟨fun h ↦ h, fun h ↦ hB ?_⟩
+  rcases h with ⟨b, o, k, hb, hcb, hS, -, -, ho, -⟩ | ⟨-, b, f, hb, hcb, -, hS, hcl⟩
+  · obtain rfl := (blk_eq hinj hg hat hsc hb hcb).trans hsb
+    rw [← ho] at hle
+    exact (hS.2 _ (anc_self B.lay hb)).2.mono hle
+  · obtain rfl := (blk_eq hinj hg hat hsc hb hcb).trans hsb
+    intro w r hr hin hw
+    by_cases hwf : w < f + 1
+    · exact (hS.2 _ (anc_self B.lay hb)).2 w r hr hin hwf
+    · exact absurd hin (hcl w r hr (by omega) hw)
+
+/-- **A `ret`'s transfer**: the run goes straight to its anchor, the block's last offset, and
+returns from it to the frame's return registers (`main`: halts), the return cells holding the
+returned words and the post bounds holding (`hpost`). -/
+theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
+    (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
+    (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {i e q : ℕ} {c : Ctx} {rest : List Stmt}
+    {vs : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.ret vs) c) (hchk : D.Chk C.facts q c (.ret vs))
+    (hal : P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce)
+    (hpost : PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post) :
+    StmtOk CR L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb i)
+      (FinR D code P L fp entry i) c e q rest (.ret vs) := by
+  intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
+  obtain ⟨st, hg, hsc, hsb, hok⟩ := hchk
+  obtain rfl := blk_eq hinj hg hat hsc hb hcb
+  have hstop' : o ≤ D.anchorAt q ∧ Straight code o (D.anchorAt q) := hstop
+  obtain ⟨k', hk', hSx, hkx⟩ := seen_straight B.lay B.fetch hstop'.1 hstop'.2 hS hk
+  simp only [LCert.ctlOk, seqN_eq, Bool.and_eq_true, Nat.beq_eq] at hok
+  obtain ⟨⟨⟨hce, hlen⟩, hrun⟩, hj⟩ := hok
+  split at hj
+  case h_2 => exact absurd hj Bool.false_ne_true
+  rename_i oc od of hjx
+  have hxn := anchorJump_lt hjx
+  obtain ⟨hw, rr, hrr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
+  obtain ⟨k'', c0, d, f0, rfl, hO, hc, hd, hf, -, -, -, hs⟩ := step_jump B.fetch hw hkx
+  have hcs : (D.lay.blk st.b).cs ≤ D.anchorAt q := by
+    have := (Layout.run_range B.lay hrr).1; rw [hrb] at this; exact this
+  unfold RetW
+  refine ⟨⟨?_, fun hm ↦ ?_, hpost hSx.1⟩, ⟨_, vs, c, (at_in hat).1, (at_in hat).2, hat⟩, st.b, D.anchorAt q, hb, hcb,
+    hcs, hSx.hop B.lay hO (hop_succ _), fun w r hr h1 h2 ↦ ?_⟩
+  · have hr := LCert.runFrom_spec hrun
+    apply List.ext_getElem (by simp [frameWords, hlen, hhdr.2.1])
+    intro j h1 h2
+    simp only [List.getElem_map, frameWords, List.getElem_range, valG]
+    rw [← hcells, hr j (by simpa using h1), hhdr.1]
+  · rw [hhdr.2.2, hm] at hj
+    simp only [Bool.cond_false, Bool.and_eq_true, Nat.beq_eq] at hj
+    obtain ⟨hnz, rfl, rfl⟩ := hj
+    obtain ⟨e0, hc'⟩ := nonzeroBy_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hSx.1 hnz
+    obtain rfl := Option.some.inj (hc.symm.trans hc')
+    simp only [gp_ne_zero, ↓reduceIte] at hs
+    exact ⟨k'', by omega, _, regs_ret (entry := entry) hd hf, hs⟩
+  · have := hg.2.2.2
+    rw [← hsb] at hal
+    change sAnchor (D.recAt q) < w at h1
+    omega
+
 end
 
 end LeanVM.Guest.Local
