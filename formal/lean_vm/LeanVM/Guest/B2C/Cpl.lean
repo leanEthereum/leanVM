@@ -68,9 +68,6 @@ noncomputable def partStmts (j i k : ℕ) : List Core.Stmt :=
     (((certOf j).stmtsAt (coreOf j) i).drop (partS j i k)).take (partS j i (k + 1) - partS j i k)
   else ((certOf j).stmtsAt (coreOf j) i).drop (partS j i k)
 
-/-- The next frame's cells where function `j`'s tail call's arguments are computed. -/
-noncomputable def nxOf (j : ℕ) : List ℕ := nextCells (certOf j).locs (fsN j) (tailArgs (coreOf j))
-
 /-- The context of window `i` of function `j`. -/
 noncomputable def cxOf (j : ℕ) (idx : Trie Exec.Seg) (loc : CLoc) (stat : Trie PC) (nv : ℕ)
     (stop : Option (ℕ × ℕ)) : CX :=

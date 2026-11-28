@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Guest.B2C.Frame
+public import LeanVM.Guest.B2C.CplPath
+public import LeanVM.Guest.B2C.CellsHold
 public import LeanVM.Guest.B2C.CplComp
 public import LeanVM.Guest.B2C.Table
 public import LeanVM.Guest.B2C.ChainDefs
@@ -371,7 +373,7 @@ theorem chainApart_of {j : ℕ} (hok : CplOk j)
     simp only [chainWin, hne, Bool.false_or, Bool.and_eq_true, natSeq_eq, CLoc.seq_eq] at h
     obtain ⟨hb, hpar, hst⟩ := h
     have hl : LocOk j (clocW (certOf j) i) := fun v c h ↦
-      clocW_get hcont hi (checkWin_cpl (hchk i hi)).2.1 rfl hb h
+      clocW_get hcont hi (checkWin_ins (hchk i hi)) rfl hb h
     refine ⟨fun h0 ↦ ?_, chainStmts_spec hl hpw hst⟩
     subst h0
     simp only [show Nat.beq 0 0 = true from rfl, Bool.cond_true] at hpar

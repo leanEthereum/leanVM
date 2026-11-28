@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B2C.Cpl
+public import LeanVM.Guest.B2C.Tail
 public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.B2C.Count
 

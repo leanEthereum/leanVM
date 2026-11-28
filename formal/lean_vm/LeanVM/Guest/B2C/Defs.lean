@@ -16,6 +16,7 @@ public import LeanVM.Guest.Glob
 public import LeanVM.Guest.Frames
 public import LeanVM.Guest.Data.Plumb
 public import LeanVM.Guest.Data.CplArms
+public import LeanVM.Guest.B2C.Tail
 
 /-!
 # The honest memory's frames
@@ -262,6 +263,9 @@ def jtSets (op : Opcode) : ℕ := if op = .setConstant then Data.jtSlots else 0
 /-- **The instructions of opcode `op` a run on the honest memory of `T` executes at most**: its
 path's count, per instance that runs, and the jump table. -/
 noncomputable def cnt (T : Tree) (op : Opcode) : ℕ := weightV (fun f σ ↦ pathCountN f σ op) T + jtSets op
+
+/-- The next frame's cells where function `j`'s tail call's arguments are computed. -/
+noncomputable def nxOf (j : ℕ) : List ℕ := nextCells (certOf j).locs (fsN j) (tailArgs (coreOf j))
 
 end
 end LeanVM.Guest.B2C
