@@ -427,6 +427,8 @@ class Gen:
             out.append(self.member(st, a, P[0], qr, w[2], q, ctx, 1))
         elif k in ('prep', 'prep2'):
             self.prep(st, c, w, q, ctx, out)
+        elif k == 'app':
+            self.app(st, c, w, q, ctx, out)
         elif k == 'run':
             R, r = st.rs.get(w[1]), st.rr.get(w[1])
             if r is None:
@@ -485,6 +487,22 @@ class Gen:
         self._wit(st, Qc, w[2], q, ctx, out)
         if two:
             self._wit(st, base, w[3], q, ctx, out)
+
+    def app(self, st, c, w, q, ctx, out):
+        """Kind 31, `hv = 3`: `c` in a run of lower bound `0` extended by the point after it (`app`), that point's
+        witness next."""
+        R, r, res = st.rs.get(w[1]), st.rr.get(w[1]), w[-1]
+        if R is None or r is None:
+            raise Unsup('run-norow')
+        F = self.X.facts(st.env, res)
+        if not C.appIdx(F, R, c) or not R[3][1] + 1 < M32:
+            raise Unsup('app')
+        base, S, lo, hi = R
+        J, X = C.idxOf(base, c, S), C.appQ(R)
+        out.append(dict(kind=K.PREP, hv=3, r1=r, r2=self.fact(st, J, C.cshift(hi, 1), q, ctx, res),
+                        r3=self.mrow(c, base, J, S), r4=self.mrow(X, base, hi, S), c=self.cell(c), J=self.cell(J),
+                        X=self.cell(X), Y=self.guard))
+        self._wit(st, X, w[2], q, ctx, out)
 
     def exp_row(self, st, m, F, q, ctx, res):
         """A fact row giving the cell `m` an exponent (`hasExp`): none for a constant, a fact with `m` a side, or an
@@ -810,7 +828,7 @@ class Gen:
             rs = self.X.resAt(i)
             if rs is not None and rs[0] == 'subR' and run_is(Q, rs[1]) and run_is(R, rs[2]):
                 return dict(kind=K.PERM, lv=1, r2=i, c=self.cell(R[0]), r3=R[1], J=self.cell(R[2]),
-                            X=self.cell(R[3]))
+                            X=self.cell(R[3]), Y=self.guard)
         raise Unsup('subR')
 
     def one_word(self, st, q, a, b):
