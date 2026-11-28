@@ -318,12 +318,12 @@ Family totals are `class count/instructions`.
 | 76 | `<verifier::whir::Subspace>::new` | 80 | C | Spec/Whir/Subspace newSpec | - |
 | 77 | `verifier::whir::sample_queries` | 139 | C | Spec/Whir/Transcript sampleQueriesSpec | - |
 | 79 | `<verifier::whir::Subspace>::at` | 96 | A | Table/WhirP8P3c `subspaceAtW` (windowed, `Subspace.AtPre` with `SubspaceAtT.PreT`, from the functional total `subspaceAtF`, `Proof/Whir/SubspaceAtW`); the first `atSpec` stays unproved | env; clmul table |
-| 80 | `verifier::whir::novel_eval` | 35 | C | Spec/Whir/Subspace evalSpec | - |
+| 80 | `verifier::whir::novel_eval` | 35 | A | Table/WhirP8P3e `novelEvalW` (windowed, `Subspace.EvalPre` with `NovelEvalT.PreT`, from the functional total `novelEvalF`, `Proof/Whir/NovelEvalW`); the first `evalSpec` stays unproved | env; clmul table |
 | 82 | `verifier::whir::ext_row` | 57 | A | Table/WhirP8P3d `extRowW` (windowed, `ExtRow.Pre` with `ExtRowT.PreT`, post `ExtRow.Post` with `ExtRowT.PostT`, from the functional total `extRowF`, `Proof/Whir/ExtRowW`); the first `ExtRow.spec` stays unproved | env |
 | 83 | `verifier::whir::fold_row` | 104 | A | Table/WhirP8P3b `foldRowW` (windowed, `FoldRow.specR`'s pre with `FoldRowT.PreT`, from the functional total `foldRowF`, `Proof/Whir/FoldRowW`); the first `FoldRow.spec` stays unproved | clmul table |
 | 86 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 79 | D | - | - |
 | 89 | `<verifier::whir::GluedWeight>::evaluate` | 31 | A | Table/Whir `gluedWeightEvaluate` | clmul table; induced_weight (97) |
 | 97 | `verifier::whir::induced_weight` | 115 | C | Spec/Whir/InducedWeight | - |
-| 116 | `verifier::whir::novel_basis` | 108 | C | Spec/Whir/Subspace basisSpec | - |
+| 116 | `verifier::whir::novel_basis` | 108 | A | Table/WhirP8P3e `novelBasisW` (windowed, `Subspace.BasisPre` with `NovelBasisT.PreT`, from the functional total `novelBasisF`, `Proof/Whir/NovelBasisW`; its post adds that the Model's answer exists on a return and the capacity is at least 1); the first `basisSpec` stays unproved | env; clmul table |
 | 126 | `verifier::whir::subspace_roots` | 165 | C | Spec/Whir/Subspace rootsSpec | - |
 | 128 | `verifier::whir::whir_queries` | 21 | A | Table/Whir `whirQueries` | data: WHIR query tables (InData) |
