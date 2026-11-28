@@ -7,17 +7,21 @@
   * `placementNextB`: `GenericShunt::next` over `build_layout`'s placements with no abort
     (`PlacementNextB.SpecB`), with no hypothesis; it keeps `NEXT`;
   * `specExtendEB`: `Vec<E>::spec_extend` from a slice with no abort (`SpecExtendB.SpecB`), over `NEXT`'s data
-    reference (`hnext`) and `BoolB1a.reserveEB`.
+    reference (`hnext`) and `BoolB1a.reserveEB`;
+  * `fromIterOptionEB`: `Vec<Option<E>>`'s `spec_from_iter_nested` over `xs.iter().map(Some)` with no abort
+    (`FromIterOptB.FromIterSpecB`), over `hnext` and the bound's word in the static data (`hd`), `BoolB1a.allocW` and
+    `BoolB1a.reserveOptionEB`.
 
   ## Main results
 
-  * `placementNextB`, `placementNextW`, `specExtendEB`, `specExtendEW`
+  * `placementNextB`, `placementNextW`, `specExtendEB`, `specExtendEW`, `fromIterOptionEB`, `fromIterOptionEW`
 -/
 
 import Rv64mc.Table.BoolB1a3
 import Rv64mc.Table.LayoutLeafT
 import Rv64mc.Proof.Layout.PlacementNextB
 import Rv64mc.Proof.Runtime.SpecExtendB
+import Rv64mc.Proof.Runtime.FromIterOptB
 
 namespace Rv64mc.Table.BoolB1a4
 
@@ -55,6 +59,31 @@ theorem specExtendEW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.
         (env.next m').toNat ≤ (env.next m).toNat + SpecExtendB.seBudget regs m) SpecExtendT.OutT :=
   SpecExtendB.within (specExtendEB env hnext) fun hE => specExtendEB (env.lowerHeap hE) hnext
 
+theorem fromIterOptionEB (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hd : DataRef.InData env
+      [(Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter.link.d_c8_131d94e1,
+        Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter.d_c8_131d94e1_words)]) :
+    FromIterOptB.FromIterSpecB env (liftProg fns)
+      Idx.Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter
+      Needs.Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter :=
+  FromIterOptB.total env _ _ Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter.link
+    Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter.tmpl_eq
+    Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter.wf hd
+    (by decide) (by decide) (by decide)
+    (BoolB1a.allocW env hnext) (BoolB1a.reserveOptionEB env hnext) (RuntimeT.handleError env)
+
+theorem fromIterOptionEW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hd : DataRef.InData env
+      [(Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter.link.d_c8_131d94e1,
+        Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter.d_c8_131d94e1_words)]) :
+    HoldsT env (liftProg fns)
+      Idx.Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter
+      Needs.Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter
+      (FromIterOptB.FromIterPreB env)
+      (fun regs m r' m' => FromIterOptT.FromIterPostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + FromIterOptB.fioBudget regs m) Spec.Runtime.SretVecOut :=
+  FromIterOptB.within (fromIterOptionEB env hnext hd) fun hE => fromIterOptionEB (env.lowerHeap hE) hnext hd
+
 end Rv64mc.Table.BoolB1a4
 
 /-- info: 'Rv64mc.Table.BoolB1a4.placementNextB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -72,3 +101,11 @@ end Rv64mc.Table.BoolB1a4
 /-- info: 'Rv64mc.Table.BoolB1a4.specExtendEW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1a4.specExtendEW
+
+/-- info: 'Rv64mc.Table.BoolB1a4.fromIterOptionEB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a4.fromIterOptionEB
+
+/-- info: 'Rv64mc.Table.BoolB1a4.fromIterOptionEW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a4.fromIterOptionEW
