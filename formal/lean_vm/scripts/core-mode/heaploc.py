@@ -3,9 +3,9 @@ of items, and the kernel's checks of them in pieces, from `heapc.py`'s pass.
 
 `heapc.py` runs `heapOkC` step for step on the certificates of `callc.py` (bodies with calls, each arm of a split)
 and `loopcc.py` (loop helpers). Here the same pass runs with the rows of its state's entries: each entry a check
-reads is a table row (`W`, `R`, `F`, `E`, `A`, `PF`, `Q`) live where the entry is, and each step's checks become
-items citing those rows, in walk order (HeapLoc's module doc gives the encoding). Where the item has a choice (a
-witness's kind, a coverage bound, a loop guarantee's slots), it is the one `heapc.py`'s model of the old checks
+reads is a table row (`W`, `R`, `F`, `E`, `A`, `PF`, `Q`, `EQ`) live where the entry is, and each step's checks
+become items citing those rows, in walk order (HeapLoc's module doc gives the encoding). Where the item has a choice
+(a witness's kind, a coverage bound, a loop guarantee's slots), it is the one `heapc.py`'s model of the old checks
 accepts, which the item's check mirrors. A function the encoding does not cover yet is left out (`--scan` tallies
 why).
 
@@ -69,7 +69,7 @@ class K:
 DEF_R4 = {K.LOAD: 'W', K.PFD: 'PF'}
 DEF_R1 = {K.HINT: 'R', K.RDEF: 'R', K.FACT: 'F', K.MUL: 'E', K.COPY: 'E', K.CONST: 'E', K.BASE: 'E', K.DIV: 'E',
           K.IRET: 'E', K.ADD: 'A', K.QD: 'Q'}
-TABLES = ('W', 'R', 'F', 'E', 'A', 'PF', 'Q')
+TABLES = ('W', 'R', 'F', 'E', 'A', 'PF', 'Q', 'EQ')
 
 
 class Unsup(Exception):
@@ -208,6 +208,7 @@ class Gen:
         self.fas_pend, self.fas_its = {}, []            # at a return: serial -> (index, kp, i); their items
         self.eq_rows = collections.defaultdict(list)    # value -> [(E row, monomial, live from, live to)]
         self.rview = {}                                 # R row -> its run, where not the walk's (`run`)
+        self.eqs = []                                   # (EQ row, a, b, live from, live to): a callee's equations
         self.trow = None                                # at an arm, the selector's base row (kind 13)
 
     # -- encoding
@@ -819,7 +820,8 @@ class Gen:
             _, kk, h, res = w
             kh = C.cmul(kk, h)
             eq = None if kh == Q[3] else self.one_word(st, q, Q[3], kh)
-            if kh != Q[3] and eq is None:
+            er = None if kh == Q[3] or eq is not None else self.eq_of(q, kh, Q[3])
+            if kh != Q[3] and eq is None and er is None:
                 raise Unsup('catM')
             F = self.X.facts(st.env, res)
             c2 = C.cmul(Q[0], C.cpow(kk, Q[1]))
@@ -828,6 +830,8 @@ class Gen:
                       r4=self.exp_row(st, h, F, q, ctx, res), Y=self.guard)
             if eq is not None:
                 it.update(hv=1, Vl=eq[1], Vh=eq[2])
+            elif er is not None:
+                it.update(hv=2, Vl=er)
             first = self.run_wits(st, (Q[0], Q[1], Q[2], kk), ws.next(), ws, q, ctx)
             return [it] + first + self.run_wits(st, (c2, Q[1], ((), 0), h), ws.next(), ws, q, ctx)
         if k == 'cat':
@@ -888,6 +892,10 @@ class Gen:
             if ra and rb:
                 return (v,) + tuple(self.brow(v, q) if r is None else r for r in (ra[0], rb[0]))
         return None
+
+    def eq_of(self, q, a, b):
+        """An `EQ` row live at `q` of the monomials `a` and `b`, either way (`isEq`), or `None`."""
+        return next((r for r, x, y, lo, hi in self.eqs if lo <= q < hi and {x, y} == {a, b}), None)
 
     def empty_run(self, st, Q, q):
         """Kind 27, `lv = 1`: `Q`'s bounds the cells of two live rows of one value."""
@@ -1120,6 +1128,16 @@ class Gen:
             for f in self.srun(before, call_slot, r, Q, q, 3, k):
                 self.emit(q, **f)
             st.rq[nr0 + len(G.postR) + k] = self.qdef(q, Q, offs, sc)
+        for k, (a, b) in enumerate(G.retEq):
+            ca = C.instC(ms, a)
+            if b[0] or b[1] >= M32 or ca is None:
+                continue
+            lv, row, v, off, facs = self.sref(before, call_slot, a, q)
+            r = self.row('EQ', (self.cell(ca), b[1], sc))
+            self.emit(q, kind=K.PFD, hv=1, r1=row, r2=v, r3=off, r4=r, c=self.cell(ca), lv=lv, X=sc, Z=k, J=b[1])
+            for f in facs:
+                self.emit(q, **f)
+            self.eqs.append((r, ca, b, q + 1, ctx[0]))
 
     def rdef(self, q, Q, sc, out=None):
         """Kind 21: the guarantee run `Q`'s `R` row."""
@@ -1482,9 +1500,9 @@ class Gen:
         rows = self.rows
         flat = lambda t: [x for r in rows[t] for x in r]  # noqa: E731
         lanes = dict(W=flat('W'), P=rows['P'], R=flat('R'), F=flat('F'), M=flat('M'), E=flat('E'), B=B, BE=BE,
-                     A=flat('A'), K=self.keys, PF=flat('PF'), Q=flat('Q'), QR=flat('QR'))
+                     A=flat('A'), K=self.keys, PF=flat('PF'), Q=flat('Q'), QR=flat('QR'), EQ=flat('EQ'))
         counts = [len(rows['W']), len(rows['P']), len(rows['R']), len(rows['F']), len(rows['E']), len(rows['M']),
-                  len(rows['A']), len(self.keys), len(rows['PF']), len(rows['Q']), len(rows['QR'])]
+                  len(rows['A']), len(self.keys), len(rows['PF']), len(rows['Q']), len(rows['QR']), len(rows['EQ'])]
         return lanes, counts
 
 
@@ -1519,7 +1537,8 @@ def row_defs(x):
     k = field(x, 'kind')
     if k in DEF_R4:
         r = field(x, 'r4')
-        out = [(DEF_R4[k], r)] if r != NONE else []
+        t = 'EQ' if k == K.PFD and field(x, 'hv') == 1 else DEF_R4[k]
+        out = [(t, r)] if r != NONE else []
         if k == K.LOAD and field(x, 'J') == 1 and field(x, 'hv') == 2:
             out.append(('E', field(x, 'Vl')))
         return out
@@ -1659,7 +1678,7 @@ def pieces(g, body, starts=None, forced=()):
         out.append(Piece(i, p, e0, [x for q in range(p, pe) for x in g.items.get(q, [])]))
         out[-1].a = a
     frames = frames_at_tops(body, n)
-    cnt = dict(W=0, R=len(g.H.sig.preR), F=0, E=0, A=0, PF=len(g.H.sig.preP), Q=len(g.H.sig.prePR))
+    cnt = dict(W=0, R=len(g.H.sig.preR), F=0, E=0, A=0, PF=len(g.H.sig.preP), Q=len(g.H.sig.prePR), EQ=0)
     for j, pc in enumerate(out):
         pc.cnt, pc.frames = dict(cnt), frames[pc.i]
         pc.e1 = out[j + 1].e0 if j + 1 < len(out) else len(g.ends)
@@ -1671,7 +1690,7 @@ def pieces(g, body, starts=None, forced=()):
                 assert d[1] == cnt[d[0]], (j, d, cnt)
                 cnt[d[0]] += 1
     lanes, counts = g.tabs()
-    assert [cnt[t] for t in TABLES] == [counts[i] for i in (0, 2, 3, 4, 6, 8, 9)], (cnt, counts)
+    assert [cnt[t] for t in TABLES] == [counts[i] for i in (0, 2, 3, 4, 6, 8, 9, 11)], (cnt, counts)
     return out
 
 
