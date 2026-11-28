@@ -711,7 +711,7 @@ def openStacked (mIdx : Nat) : GFn where
         fs3 := t1[5]!
         fs4 := t1[6]!
         cursor := Shifted.of t1[7]!
-        grindCheck powOod tabs OOD_GRIND_BITS
+        grindCheck powOod (Shifted.of tabs) OOD_GRIND_BITS
         levelRoots[GEN ^ (2 * lvl + 2)] := sent[GEN ^ 0]
         levelRoots[GEN ^ (2 * lvl + 3)] := sent[GEN ^ 1]
         oodRow := ⟨oodZ, (lvl + 1) * LIG_LOG_MSG_COLS_CAP⟩
@@ -736,7 +736,7 @@ def openStacked (mIdx : Nat) : GFn where
         fs3 := sp[11]
         fs4 := sp[12]
       -- The nonce, a raw transport word, is bound by its DS_POW_NONCE absorb above; its permutation draws the first query word, word0.
-      grindCheck pow0 tabs QUERY_GRIND_BITS
+      grindCheck pow0 (Shifted.of tabs) QUERY_GRIND_BITS
       let t1 ← B.targets [none, none, none, none, none]
       B.dispatchInto rateSel ((List.range LIG_N_RATES).map (fun arm => instName "level_positions" [.L (arrInt LIG_TREE_DEPTH (ml + arm * LIG_RATE_STRIDE)), .L (arrInt LIG_CAP_DEPTH (ml + arm * LIG_RATE_STRIDE))])) [word0.v, fs0.v, fs1.v, fs2.v, fs3.v, fs4.v, levelPos.v, levelWins.v, tabs.v, squeezesG.v] t1
       fs0 := t1[0]
