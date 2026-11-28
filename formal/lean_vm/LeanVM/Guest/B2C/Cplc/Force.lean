@@ -437,7 +437,9 @@ theorem statRun_spec (X : SX) : ∀ (k o : ℕ) (ps : List (ℕ × B2C.PC)), sta
         (fun p ps' _ ↦ bif Nat.beq p.1 o then
             Nat.beq s (bif Nat.ble 2 o then
               B2C.PC.rec (motive := fun _ ↦ ℕ) (fun k0 k1 ↦ Nat.add (Nat.mul 4 (Nat.add k0 (Nat.mul (Nat.pow 2 64) k1))) 2)
-                (fun e ↦ Nat.add (Nat.mul 4 e) 1) p.2 else 0) && statRun X k (Nat.add o 1) ps'
+                (fun e ↦ Nat.add (Nat.mul 4 e) 1) p.2 else 0) &&
+              B2C.PC.rec (motive := fun _ ↦ Bool) (fun k0 _ ↦ Nat.blt k0 18446744073709551616) (fun _ ↦ true) p.2 &&
+              statRun X k (Nat.add o 1) ps'
           else Nat.beq s 0 && statRun X k (Nat.add o 1) (p :: ps')) ps) := rfl
     rw [e, natSeq_eq] at h
     rcases Nat.eq_or_lt_of_le h1 with rfl | hlt
@@ -448,9 +450,9 @@ theorem statRun_spec (X : SX) : ∀ (k o : ℕ) (ps : List (ℕ × B2C.PC)), sta
         · simp only [hp, Bool.cond_false, Bool.and_eq_true] at h; exact .inl (beq_t h.1)
         · simp only [hp, Bool.cond_true, Bool.and_eq_true, pcRec_eq] at h
           cases h2 : Nat.ble 2 o
-          · rw [h2, Bool.cond_false] at h; exact .inl (beq_t h.1)
+          · rw [h2, Bool.cond_false] at h; exact .inl (beq_t h.1.1)
           · rw [h2, Bool.cond_true] at h
-            exact .inr ⟨p, List.mem_cons_self, beq_t hp, Nat.le_of_ble_eq_true h2, beq_t h.1⟩
+            exact .inr ⟨p, List.mem_cons_self, beq_t hp, Nat.le_of_ble_eq_true h2, beq_t h.1.1⟩
     · cases ps with
       | nil =>
         simp only [Bool.and_eq_true] at h
