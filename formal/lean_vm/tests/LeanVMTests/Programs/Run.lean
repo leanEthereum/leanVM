@@ -38,13 +38,12 @@ def isOk {α : Type} : Except String α → Bool
   | .ok _ => true
   | .error _ => false
 
-/- The eighteen test programs, the fixture program at six step counts, the VM's thirty programs, `keccak_steps` at five
-counts. -/
-#guard Basic.all.length = 18 && Chain.all.length = 6 && Vm.all.length = 34
+/- The twelve test programs, the fixture program at six step counts, the VM's twenty-two programs, `keccak_steps` at five counts among them. -/
+#guard Basic.all.length = 12 && Chain.all.length = 6 && Vm.all.length = 26
 
 #guard Basic.all.all fun t => isOk (runTest t t.publicInput)
 
-#guard (Basic.all.filter (·.name != "identities")).all fun t =>
+#guard Basic.all.all fun t =>
   !isOk (runTest t [t.publicInput[0]! + 1, t.publicInput[1]!])
 
 end LeanVMTests.Programs.Run

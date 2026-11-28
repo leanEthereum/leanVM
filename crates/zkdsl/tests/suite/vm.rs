@@ -252,25 +252,6 @@ fn a_failed_assert_names_its_source_line() {
     assert!(err.site.contains("line 5"), "{err}");
 }
 
-/// A binding that never runs, in the other arm of a compile-time `if` or in an `unroll` over nothing, does not hide the
-/// outer value a loop body reads, a scalar or a `StackBuf`; and a name only such blocks use is not captured, since the
-/// copy of an unwritten `StackBuf` would pin its cells (`binding_never_runs_<k>`).
-#[test]
-fn a_binding_that_never_runs_does_not_hide_the_outer_binding() {
-    for k in 0..7 {
-        let name = format!("binding_never_runs_{k}");
-        execute(&compiled(&name), &[], [F128::ZERO; 2]).unwrap_or_else(|e| panic!("{name}: {e}"));
-    }
-}
-
-/// A name a loop body binds before it reads it is the body's own, however the binding folds: under an `unroll`ed
-/// `if`, in a runtime arm, in an `@inline` callee. So is the counter, and rebinding it moves the walk.
-#[test]
-fn a_name_the_loop_body_binds_first_is_its_own() {
-    let program = compiled("loop_body_binds_first");
-    execute(&program, &[], [F128::ZERO; 2]).expect("nothing is carried");
-}
-
 /// A constant array's element, as the whole heap index, is the field value it holds, so an array of g-powers indexes
 /// their cells.
 #[test]

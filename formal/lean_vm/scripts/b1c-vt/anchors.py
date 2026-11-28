@@ -53,7 +53,7 @@ PUSH_TOTAL, PULL_TOTAL, COUNT_TOTAL = (nums(IR[_k + j])[2] for j in (6, 7, 9))
 assert [nums(IR[_k + j])[1] for j in (6, 7, 9)] == list(XI)
 
 # `zc_cprod`, the last argument of the zero-check's loop.
-CPROD = nums(_only([IR[p] for p in _P if '"__loop9"' in IR[p]], '__loop9'))[-1]
+CPROD = nums(_only([IR[p] for p in _P if '"__loop0_verify_tables"' in IR[p]], '__loop0_verify_tables'))[-1]
 
 # The forms' window: from the statement after `eq_prefix_chain` (whose first argument is `zc_peq`)
 # to the final check, the last `assertEq`, against the sumcheck's claim; the cursor `CUR` read at
