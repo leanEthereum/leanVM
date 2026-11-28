@@ -227,7 +227,7 @@ Gaps a total contract here leaves, for a later proof that needs more than it giv
 | 1 | 228 | `memmove` | 2 | A | yes | Proof/Runtime/MemWrappersT | MemT6a.memmoveWrapT (RuntimeT.memmove over MemT6a.memmoveT) | none |
 | 1 | 229 | `memset` | 2 | A | yes | Proof/Runtime/MemsetT, MemsetBytesT | RuntimeT.memset, VecT.memset | none |
 | 2 | 3 | `<alloc::raw_vec::RawVecInner>::try_allocate_in @verifier_rv64` | 47 | C | yes | Proof/Runtime/TryAllocateInT | AllocT.tryAllocateInRv64 | env |
-| 2 | 5 | `<verifier_rv64::Input>::digest` | 92 | C | yes | Proof/Runtime/InputDigestT (safety; writes at most `DigestOut`, the reader kept `ReaderT`; cut after the calls and after the stores) | RuntimeT6f.inputDigest | none |
+| 2 | 5 | `<verifier_rv64::Input>::digest` | 92 | C | yes | Proof/Runtime/InputDigestT (safety; writes at most `DigestOut`, the reader kept `ReaderT`; cut after the calls and after the stores); second contract Proof/Runtime/InputDigestBT (`InputDigestBSpecT`: the reader `ReaderB`, its slice in the input window and ending at or below the heap's start, whatever its length) | RuntimeT6f.inputDigest, RuntimeT7i.inputDigestB | none |
 | 2 | 13 | `core::panicking::panic_fmt` | 2 | A | yes | Proof/Runtime/PanicsT | RuntimeT.panicFmt | none |
 | 2 | 17 | `core::panicking::panic_nounwind_fmt` | 2 | A | yes | Proof/Runtime/PanicsT | RuntimeT.panicNounwindFmt | none |
 | 2 | 19 | `verifier::field::base_mul` | 8 | A | yes | Proof/Field/BaseMulT | FieldT.baseMul | clmul table |

@@ -55,7 +55,8 @@ theorem rdLenS (top : Word) : inputLenAt (top + 18446744073709551272#64) = top +
 theorem sbDgOut {top : Word} {r : Reg → Word} {M : MachineState} {a : Word} (htop : 416 ≤ top.toNat)
     (hal : top.toNat % 16 = 0) (e10 : r .x10 = top + 18446744073709551432#64)
     (e11 : r .x11 = top + 18446744073709551272#64) (h : DigestOut r M a) :
-    top.toNat ≤ a.toNat + 344 ∧ a.toNat + 152 < top.toNat ∧ (a.toNat + 328 < top.toNat ∨ top.toNat ≤ a.toNat + 184) := by
+    top.toNat ≤ a.toNat + 344 ∧ a.toNat + 152 < top.toNat ∧
+      (a.toNat + 328 < top.toNat ∨ top.toNat ≤ a.toNat + 184) := by
   have e432 : (top + 18446744073709551432#64).toNat = top.toNat - 184 := by tn
   have e272 : (top + 18446744073709551272#64).toNat = top.toNat - 344 := by tn
   have e280 : (top + 18446744073709551280#64).toNat = top.toNat - 336 := by tn
@@ -123,7 +124,8 @@ theorem sbCpOut {a : Word} {r : Reg → Word} {M : MachineState} {b : Word} (ha 
 /-- **`memcpy`'s contract at step 227**, into the heap: nothing of the copy is needed. -/
 theorem sbCpSealed {p : Lprog (Op Reg) Reg} {j needM : Nat} (hcp : MemcpySpecT env p j needM) {top a : Word}
     (hlim : env.stackLimit.toNat + 416 ≤ top.toNat) (htop : top.toNat ≤ 0xc0000000) (hal : top.toNat % 16 = 0)
-    (hna : 0xa0000000 ≤ env.nextAddr.toNat) (ha1 : 0x10000000 ≤ a.toNat) (ha2 : a.toNat + 32 ≤ env.heapEnd.toNat) :
+    (hna : 0xa0000000 ≤ env.nextAddr.toNat) (ha1 : 0x10000000 ≤ a.toNat)
+    (ha2 : a.toNat + 32 ≤ env.heapEnd.toNat) :
     HoldsT env p j needM (SbCpPre top a) (fun _ _ _ _ => True) CopyOut := by
   have hlay := env.layout
   have e432 : (top + 18446744073709551432#64).toNat = top.toNat - 184 := by tn
@@ -136,7 +138,8 @@ theorem sbCpSealed {p : Lprog (Op Reg) Reg} {j needM : Nat} (hcp : MemcpySpecT e
   unfold CopyPreT CopyPre NoWrap OffStack
   rw [e10, e11, e12, e2, e432, esp]
   simp only [BitVec.toNat_ofNat]
-  refine ⟨⟨by omega, by omega, fun _ _ => ?_⟩, .inr ⟨.inl ⟨ha1, ha2⟩, .inl (by omega), ?_, .inr (by omega)⟩⟩
+  refine ⟨⟨by omega, by omega, fun _ _ => ?_⟩,
+    .inr ⟨.inl ⟨ha1, ha2⟩, .inl (by omega), ?_, .inr (by omega)⟩⟩
   · unfold InRange; rw [e432]; omega
   · rw [inWindow_iff, e432]; omega
 
@@ -146,7 +149,8 @@ theorem Fr.keepSR {ret top : Word} {regs R R' : Reg → Word} {m M0 M X : Machin
     (h : Fr env ret top regs m M0 R M) (h2 : R' .x2 = sp top) (hM : Mem env ret top regs m X)
     (hn : (env.next M).toNat ≤ (env.next X).toNat) (htop : 416 ≤ top.toNat)
     (hR : ReaderB env (top + 18446744073709551272#64) X)
-    (hk : ∀ b : Word, b.toNat < (env.next M0).toNat ∨ (top.toNat ≤ b.toNat + 328 ∧ b.toNat + 264 < top.toNat) →
+    (hk : ∀ b : Word, b.toNat < (env.next M0).toNat ∨
+        (top.toNat ≤ b.toNat + 328 ∧ b.toNat + 264 < top.toNat) →
       X.getMem b = M.getMem b) :
     Fr env ret top regs m M0 R' X := by
   obtain ⟨-, -, -, hBc, hG, hBy, hN⟩ := h

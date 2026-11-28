@@ -43,7 +43,8 @@ theorem wordsAt_self (M : MachineState) (a : Word) (n : Nat) (h : a.toNat + 8 * 
     WordsAt M a (List.ofFn fun k : Fin n => M.getMem (a + BitVec.ofNat 64 (8 * k.val))) :=
   ⟨by simpa using h, fun k hk => by simp⟩
 
-/-- `Bytecode::new`'s precondition at `main`'s call: the result at `sp + 0xe8`, the `n` words after the input's first. -/
+/-- `Bytecode::new`'s precondition at `main`'s call: the result at `sp + 0xe8`, the `n` words after the input's
+first. -/
 theorem newPre {top n : Word} {R : Reg → Word} {M : MachineState} (hlim : env.stackLimit.toNat + 416 ≤ top.toNat)
     (htop : top.toNat ≤ 0xc0000000) (hal : top.toNat % 16 = 0) (h2 : R .x2 = top + 18446744073709551200#64)
     (h10 : R .x10 = top + 18446744073709551432#64) (h11 : R .x11 = 268435464#64) (h12 : R .x12 = n)

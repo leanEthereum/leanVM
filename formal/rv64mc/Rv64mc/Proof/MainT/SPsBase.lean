@@ -43,7 +43,8 @@ theorem Grow.ofKeepS {M0 M X : MachineState} (h : Grow env M0 M) (hn : (env.next
 theorem Fr.keepS {ret top : Word} {regs R R' : Reg → Word} {m M0 M X : MachineState}
     (h : Fr env ret top regs m M0 R M) (h2 : R' .x2 = sp top) (hM : Mem env ret top regs m X)
     (hn : (env.next M).toNat ≤ (env.next X).toNat) (htop : 416 ≤ top.toNat)
-    (hk : ∀ b : Word, b.toNat < (env.next M0).toNat ∨ (top.toNat ≤ b.toNat + 344 ∧ b.toNat + 264 < top.toNat) →
+    (hk : ∀ b : Word, b.toNat < (env.next M0).toNat ∨
+        (top.toNat ≤ b.toNat + 344 ∧ b.toNat + 264 < top.toNat) →
       X.getMem b = M.getMem b) :
     Fr env ret top regs m M0 R' X := by
   obtain ⟨-, -, hRB, hBc, hG, hBy, hN⟩ := h
@@ -110,7 +111,8 @@ theorem st7_get (ha : a.toNat + 56 < 2 ^ 64) :
       (st7 M a v0 v1 v2 v3 v4 v5 v6).getMem (a + 32#64) = v4 ∧
       (st7 M a v0 v1 v2 v3 v4 v5 v6).getMem (a + 40#64) = v5 := by
   have t : ∀ c : Nat, c < 56 → (a + BitVec.ofNat 64 c).toNat = a.toNat + c := fun c hc => toNat_add_ofNat (by omega)
-  have n : ∀ c d : Nat, c < 56 → d < 56 → c ≠ d → a + BitVec.ofNat 64 c ≠ a + BitVec.ofNat 64 d := fun c d hc hd h =>
+  have n : ∀ c d : Nat, c < 56 → d < 56 → c ≠ d → a + BitVec.ofNat 64 c ≠ a + BitVec.ofNat 64 d :=
+    fun c d hc hd h =>
     Tactic.ne_of_toNat (by rw [t c hc, t d hd]; omega)
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [MachineState.getMem_setMem_ne (n 8 48 (by omega) (by omega) (by omega)),

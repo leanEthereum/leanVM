@@ -3,9 +3,10 @@
 
   `main`'s part `SSb` (labels 219 to 231): one sibling of path `i`, `Input::digest` (5) from the reader at `sp + 0x48`
   into the slot `sp + 0xe8`, `memcpy` of its `32` bytes to `s10` in the siblings' buffer, then the siblings loop's head
-  with one sibling fewer (`ISb … j`) or, none left, path `i` read (`IPs`). The digest writes only the reader's two words
-  and the slot (`sbDgOut`), and gives the reader back `ReaderB`; the copy writes `[s10, s10 + 32)`, inside the siblings'
-  buffer (`ISb`'s destination equation `s10 + 32 (j + 1) = s11 + 32 s3`), above every buffer `Fr` and `Ph` read.
+  with one sibling fewer (`ISb … j`) or, none left, path `i` read (`IPs`). The digest writes only the reader's two
+  words and the slot (`sbDgOut`), and gives the reader back `ReaderB`; the copy writes `[s10, s10 + 32)`, inside the
+  siblings' buffer (`ISb`'s destination equation `s10 + 32 (j + 1) = s11 + 32 s3`), above every buffer `Fr` and `Ph`
+  read.
 
   ## Main results
 
@@ -38,15 +39,16 @@ theorem isb_next' {k i j : Nat} {ret top : Word} {regs R R' : Reg → Word} {m M
     (hd1 : ∀ a, out1 a → top.toNat ≤ a.toNat + 344 ∧ a.toNat + 152 < top.toNat ∧
       (a.toNat + 328 < top.toNat ∨ top.toNat ≤ a.toNat + 184))
     (hc1 : M1.code = M.code) (hs1 : env.Static M1) (hR1 : SbDgPost env top M1)
-    (hf2 : env.Frame (sp top) out2 M1 M2) (hd2 : ∀ a, out2 a → (R .x26).toNat ≤ a.toNat ∧ a.toNat < (R .x26).toNat + 32)
+    (hf2 : env.Frame (sp top) out2 M1 M2)
+    (hd2 : ∀ a, out2 a → (R .x26).toNat ≤ a.toNat ∧ a.toNat < (R .x26).toNat + 32)
     (hc2 : M2.code = M1.code) (hs2 : env.Static M2)
     (h2 : R' .x2 = sp top) (h8 : R' .x8 = R .x8) (h9 : R' .x9 = R .x9) (h19 : R' .x19 = R .x19)
     (h20 : R' .x20 = R .x20) (h21 : R' .x21 = R .x21) (h22 : R' .x22 = R .x22)
     (h24 : R' .x24 = R .x24 + 18446744073709551615#64) (h26 : R' .x26 = R .x26 + 32#64) (h27 : R' .x27 = R .x27) :
     (R .x24 + 18446744073709551615#64 ≠ 0#64 → ISb k i j env ret top regs m R' M2) ∧
       (R .x24 + 18446744073709551615#64 = 0#64 → IPs k i env ret top regs m R' M2) := by
-  obtain ⟨M0, Mh, Mp, hF, ⟨hPL, hk, hkph, hi, hin, hD, hGh, hN0h, hPh, hDP, hGp, hQ⟩, hb1, hb2, h24', -, hj, h26'⟩ :=
-    hI
+  obtain ⟨M0, Mh, Mp, hF, ⟨hPL, hk, hkph, hi, hin, hD, hGh, hN0h, hPh, hDP, hGp, hQ⟩, hb1, hb2, h24', -, hj,
+    h26'⟩ := hI
   obtain ⟨hnm, hheap⟩ := hC.numsS
   have hlay := env.layout
   have htop := hW.top_le
@@ -57,8 +59,9 @@ theorem isb_next' {k i j : Nat} {ret top : Word} {regs R R' : Reg → Word} {m M
   obtain ⟨hQ1, hQ2, hQ3⟩ := hQ.resolve_left (by omega)
   have hGpn := hGp.1
   obtain ⟨hs1', hs2', hs3'⟩ := hb2.resolve_left (by omega)
-  obtain ⟨hM1, rd1⟩ := hMem.call_at slots (F := 416) (by decide) hlim esp hf1 (fun a ha => by have := hd1 a ha; omega)
-    (fun a ha ho => hf1.getMem_above (by omega) (BitVec.le_def.1 ha) ho) hc1 hs1
+  obtain ⟨hM1, rd1⟩ := hMem.call_at slots (F := 416) (by decide) hlim esp hf1
+    (fun a ha => by have := hd1 a ha; omega) (fun a ha ho => hf1.getMem_above (by omega) (BitVec.le_def.1 ha) ho)
+    hc1 hs1
   have hn1 := hf1.1
   have hnxM1 : (env.next M1).toNat ≤ env.heapEnd.toNat := hf1.2.1
   have hn2 := hf2.1
@@ -85,18 +88,25 @@ theorem isb_next' {k i j : Nat} {ret top : Word} {regs R R' : Reg → Word} {m M
   have hPL' : PL env top M0 M2 :=
     hPL.keepS (by omega) (by omega) fun b h1 h2 => frame b (by omega) fun ho => by have := hd1 b ho; omega
   have g240 : M2.getMem (top + 18446744073709551240#64) = M.getMem (top + 18446744073709551240#64) :=
-    frame _ (by tn) fun ho => by have := hd1 _ ho; have : (top + 18446744073709551240#64).toNat = top.toNat - 376 := by tn
-                                 omega
+    frame _ (by tn) fun ho => by
+      have := hd1 _ ho
+      have : (top + 18446744073709551240#64).toNat = top.toNat - 376 := by tn
+      omega
   have g248 : M2.getMem (top + 18446744073709551248#64) = M.getMem (top + 18446744073709551248#64) :=
-    frame _ (by tn) fun ho => by have := hd1 _ ho; have : (top + 18446744073709551248#64).toNat = top.toNat - 368 := by tn
-                                 omega
+    frame _ (by tn) fun ho => by
+      have := hd1 _ ho
+      have : (top + 18446744073709551248#64).toNat = top.toNat - 368 := by tn
+      omega
   have g264 : M2.getMem (top + 18446744073709551264#64) = M.getMem (top + 18446744073709551264#64) :=
-    frame _ (by tn) fun ho => by have := hd1 _ ho; have : (top + 18446744073709551264#64).toNat = top.toNat - 352 := by tn
-                                 omega
+    frame _ (by tn) fun ho => by
+      have := hd1 _ ho
+      have : (top + 18446744073709551264#64).toNat = top.toNat - 352 := by tn
+      omega
   have hGh' : Grow env Mh M2 := hGh.ofKeepS (by omega) fun b hb => below b (by omega)
   have hGp' : Grow env Mp M2 := hGp.ofKeepS (by omega) fun b hb => below b hb
   have hPA' : PA env top M0 Mh Mp k i R' M2 := by
-    refine ⟨hPL', by rw [g264]; exact hk, by rw [g240]; exact hkph, by rw [h9]; exact hi, by rw [h20]; exact hin, ?_⟩
+    refine ⟨hPL', by rw [g264]; exact hk, by rw [g240]; exact hkph, by rw [h9]; exact hi, by rw [h20]; exact hin,
+      ?_⟩
     rw [g240, g248, h8, h20]
     exact ⟨hD, hGh', hN0h, hPh, hDP, hGp', .inr ⟨hQ1, hQ2, hQ3⟩⟩
   have hb1' : MBuf env Mp M2 (R' .x21) (8 * (R' .x22).toNat) := by rw [h21, h22]; exact hb1.grow (by omega)

@@ -79,7 +79,8 @@ def MCtx (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
 def MPart (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) (pc : Nat) (I : Inv) (outs : List (Nat × Inv)) :
     Prop :=
   ∀ {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState},
-    (∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩) →
+    (∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩) →
     env.stackLimit.toNat + need ≤ top.toNat → top.toNat % 16 = 0 → Windows env top m → regs .x2 = top →
     MCtx env regs m → (∀ o ∈ outs, Goes env p i Q ret top rest regs m o.1 o.2) →
     Goes env p i Q ret top rest regs m pc I

@@ -142,8 +142,8 @@ theorem ctx_of {ret top : Word} {regs R r : Reg → Word} {m M : MachineState} (
     rw [BitVec.add_assoc]; rfl
   have q32 : top + 18446744073709551384#64 + 32#64 = top + 18446744073709551416#64 := by rw [BitVec.add_assoc]; rfl
   have q40 : top + 18446744073709551384#64 + 40#64 = top + 18446744073709551424#64 := by rw [BitVec.add_assoc]; rfl
-  obtain ⟨g8, g16, g32, g40⟩ := st6P_get (M := M) (top := top) (v0 := R .x19) (v1 := R .x20) (v2 := R .x18) (v3 := R .x11)
-    (v4 := M.getMem (top + 18446744073709551248#64)) (v5 := R .x9)
+  obtain ⟨g8, g16, g32, g40⟩ := st6P_get (M := M) (top := top) (v0 := R .x19) (v1 := R .x20) (v2 := R .x18)
+    (v3 := R .x11) (v4 := M.getMem (top + 18446744073709551248#64)) (v5 := R .x9)
   have hGX : Grow env M (st6P M top (R .x19) (R .x20) (R .x18) (R .x11) (M.getMem (top + 18446744073709551248#64))
       (R .x9)) := ⟨by rw [hn], fun b hb => hk b (.inl (by omega))⟩
   unfold VePre
@@ -190,9 +190,12 @@ theorem x254_of {ret top : Word} {regs R R' : Reg → Word} {m M M2 : MachineSta
   obtain ⟨M0, hF, -⟩ := hI
   have hMem := hF.2.1
   have esp : (sp top).toNat = top.toNat - 416 := by tn
-  obtain ⟨h1, -⟩ := hMem.slot slots (F := 416) (a := top + 18446744073709551384#64) (v := R .x19) hlim (by tn) (by tn)
-  obtain ⟨h2', -⟩ := h1.slot slots (F := 416) (a := top + 18446744073709551392#64) (v := R .x20) hlim (by tn) (by tn)
-  obtain ⟨h3, -⟩ := h2'.slot slots (F := 416) (a := top + 18446744073709551400#64) (v := R .x18) hlim (by tn) (by tn)
+  obtain ⟨h1, -⟩ := hMem.slot slots (F := 416) (a := top + 18446744073709551384#64) (v := R .x19) hlim
+    (by tn) (by tn)
+  obtain ⟨h2', -⟩ := h1.slot slots (F := 416) (a := top + 18446744073709551392#64) (v := R .x20) hlim
+    (by tn) (by tn)
+  obtain ⟨h3, -⟩ := h2'.slot slots (F := 416) (a := top + 18446744073709551400#64) (v := R .x18) hlim
+    (by tn) (by tn)
   obtain ⟨h4, -⟩ := h3.slot slots (F := 416) (a := top + 18446744073709551408#64) (v := R .x11) hlim (by tn) (by tn)
   obtain ⟨h5, -⟩ := h4.slot slots (F := 416) (a := top + 18446744073709551416#64)
     (v := M.getMem (top + 18446744073709551248#64)) hlim (by tn) (by tn)

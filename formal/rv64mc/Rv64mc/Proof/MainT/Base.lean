@@ -71,7 +71,8 @@ theorem Grow.frame {M X Y : MachineState} {sp : Word} {out : Word → Prop} (h :
 
 /-- **The bytecode kept** by a memory that grew and keeps its `64` bytes. -/
 theorem BcT.keepG {top a : Word} {M X : MachineState} (h : BcT env M top a) (hg : Grow env M X)
-    (hk : ∀ b : Word, a.toNat ≤ b.toNat → b.toNat < a.toNat + 64 → X.getMem b = M.getMem b) : BcT env X top a := by
+    (hk : ∀ b : Word, a.toNat ≤ b.toNat → b.toNat < a.toNat + 64 → X.getMem b = M.getMem b) :
+    BcT env X top a := by
   obtain ⟨hw, hal, ho, hv, hb⟩ := h
   have ha := ho.2
   simp only [Layouts.Bytecode.byteSize] at ha

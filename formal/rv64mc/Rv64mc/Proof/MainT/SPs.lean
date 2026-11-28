@@ -37,7 +37,8 @@ theorem ips_next' {k i : Nat} {ret top a : Word} {regs R R' : Reg → Word} {m M
     (h20 : R' .x20 = R .x20) (hae : a = R .x8 + (R .x9 <<< 6 - R .x9 <<< 3))
     (hM : (env.next m).toNat ≤ a.toNat → a.toNat + 56 ≤ (env.next M).toNat → Mem env ret top regs m X)
     (hn : a.toNat + 56 ≤ env.heapEnd.toNat → env.next X = env.next M)
-    (hk : a.toNat + 56 < 2 ^ 64 → ∀ b : Word, b.toNat < a.toNat ∨ a.toNat + 56 ≤ b.toNat → X.getMem b = M.getMem b)
+    (hk : a.toNat + 56 < 2 ^ 64 → ∀ b : Word, b.toNat < a.toNat ∨ a.toNat + 56 ≤ b.toNat →
+      X.getMem b = M.getMem b)
     (hr : a.toNat + 56 < 2 ^ 64 → X.getMem (a + 8#64) = R .x21 ∧ X.getMem (a + 16#64) = R .x22 ∧
       X.getMem (a + 32#64) = R .x27 ∧ X.getMem (a + 40#64) = R .x19) :
     (R .x9 + 1#64 = R .x20 → IPe k env ret top regs m R' X) ∧
@@ -104,7 +105,8 @@ theorem ips_next {k i : Nat} {ret top : Word} {regs R R' : Reg → Word} {m M : 
     (hC : MCtx env regs m) (h2 : R' .x2 = sp top) (h8 : R' .x8 = R .x8) (h9 : R' .x9 = R .x9 + 1#64)
     (h20 : R' .x20 = R .x20) :
     (R .x9 + 1#64 = R .x20 → IPe k env ret top regs m R'
-        (st7 M (R .x8 + (R .x9 <<< 6 - R .x9 <<< 3)) (R .x23) (R .x21) (R .x22) (R .x25) (R .x27) (R .x19) (R .x18))) ∧
+        (st7 M (R .x8 + (R .x9 <<< 6 - R .x9 <<< 3)) (R .x23) (R .x21) (R .x22) (R .x25) (R .x27) (R .x19)
+          (R .x18))) ∧
       (R .x9 + 1#64 ≠ R .x20 → IPa k (i + 1) env ret top regs m R'
         (st7 M (R .x8 + (R .x9 <<< 6 - R .x9 <<< 3)) (R .x23) (R .x21) (R .x22) (R .x25) (R .x27) (R .x19) (R .x18))) :=
   have hMem : Mem env ret top regs m M := by obtain ⟨_, _, _, hF, _⟩ := hI; exact hF.2.1
@@ -112,7 +114,8 @@ theorem ips_next {k i : Nat} {ret top : Word} {regs R R' : Reg → Word} {m M : 
     (fun h => st7_next h) (fun h b hb => st7_keep h hb) (fun h => st7_get h)
 
 /-- **`SPs`**: path `i`'s header stored, then `IPa k (i + 1)` or `IPe k`. -/
-theorem sPs (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) {need : Nat} (hn : 416 ≤ need) : SPs env p i need := by
+theorem sPs (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) {need : Nat}
+    (hn : 416 ≤ need) : SPs env p i need := by
   intro k i' Q ret top rest regs m hstop hstk hal hW h2 hC houts R M hI
   have gA : Goes env p i Q ret top rest regs m 336 (IPa k (i' + 1)) := houts (336, IPa k (i' + 1)) (by simp)
   have gE : Goes env p i Q ret top rest regs m 234 (IPe k) := houts (234, IPe k) (by simp)

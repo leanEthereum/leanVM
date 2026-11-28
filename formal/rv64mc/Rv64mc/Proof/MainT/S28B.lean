@@ -99,7 +99,8 @@ theorem taP_at {top : Word} {R : Reg → Word} {M : MachineState} (h2 : R .x2 = 
   unfold TaP TryAllocRv64Pre SretWin
   rw [h2, h10, h12]
   simp only [tryAllocBytes]
-  exact ⟨⟨⟨.inr (by omega), by omega⟩, by decide, by decide, hs, hs'⟩, .inr ⟨by omega, by omega⟩, by omega⟩
+  exact ⟨⟨⟨.inr (by omega), by omega⟩, by decide, by decide, hs, hs'⟩, .inr ⟨by omega, by omega⟩,
+    by omega⟩
 
 theorem taPtrAt_eq (a : Word) : taPtrAt a = a + 16#64 := rfl
 
