@@ -2,44 +2,69 @@
   Rv64mc.Proof.Multilinear.DotOwn
 
   `dot`'s second partial contract (`specOwn`), beside `Dot.spec`: the same postcondition (`Dot.Post`), from slices
-  each owned by the caller (`DotOwnT.PreT`: `Env.Owned`, below `NEXT` or at or above the stack pointer, and a
-  nonempty one in a window and 8-byte aligned) where `Dot.Pre` asks them allocated before (`Env.Live`). Callers
+  each none or owned by the caller (`PreOwn`, by `OwnSliceT.OwnSlice`: `Env.Owned`, below `NEXT` or at or above the
+  stack pointer, in a window and 8-byte aligned) where `Dot.Pre` asks them allocated before (`Env.Live`). Callers
   pass slices in their frames (`verify_bus_balance::{closure#2}` steps 47, 80, 99, `verify_keccak` step 578), where
-  `Dot.Pre` cannot hold. It is the total contract's precondition (`DotOwnT.specT`), so a caller's total proof
-  discharges both at once; `Dot.Pre` does not imply it (`Live` says nothing of alignment).
+  `Dot.Pre` cannot hold, and possibly empty vectors whose pointer their callees' contracts do not state. The total
+  contract's precondition `DotOwnT.PreT` implies `PreOwn` (`preOwn_of_preT`), so a caller's total proof discharges
+  both. `Dot.Pre` does not imply it (`Live` says nothing of alignment).
 
-  The proof is `Dot.ok`'s: the elements read by `DotOwnT.body_val` (through `EListAt.load_owned`) in place of
-  `Dot.body_val`, and the end pointer's bound from the window (`own_bound`) in place of `live_bound`.
+  The proof is `Dot.ok`'s: the elements read by `OwnSlice.load` in place of `EListAt.load`, the end pointer's bound
+  from the window (`OwnSlice.end_lt`) in place of `live_bound`.
 
   ## Main definitions
 
-  * `specOwn`
+  * `PreOwn`, `specOwn`
 
   ## Main results
 
-  * `own_bound`, `loop`, `ok`
+  * `preOwn_of_preT`, `body_val`, `loop`, `ok`
 -/
 
 import Rv64mc.Proof.Multilinear.Dot
-import Rv64mc.Proof.Multilinear.DotOwnT
+import Rv64mc.Proof.Multilinear.OwnSliceT
 
 namespace Rv64mc.Proof.Multilinear.DotOwn
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Spec.Multilinear.Dot Rv64mc.Proof.Multilinear
 open Rv64mc.Proof.Multilinear.Dot (acc acc_succ dotRust_acc step_limbs Inv)
-open Rv64mc.Proof.Multilinear.DotOwnT (PreT)
-open Rv64mc.Proof.Runtime.MemsetT (InWin)
+open Rv64mc.Proof.Multilinear.OwnSliceT (OwnSlice)
 open Rv64mc.Gen.Verifier.Multilinear.Dot (Link tmpl)
+
+/-- The precondition: the slices' elements, each slice none or owned by the caller, in a window and aligned. -/
+def PreOwn (env : Env) (xs ys : List E) (regs : Reg → Word) (m : MachineState) : Prop :=
+  SliceArgs EListAt m (regs .x10) (regs .x11) (xs.map Model.limbs) ∧
+    SliceArgs EListAt m (regs .x12) (regs .x13) (ys.map Model.limbs) ∧
+    OwnSlice env m (regs .x2) (regs .x10) xs.length ∧ OwnSlice env m (regs .x2) (regs .x12) ys.length
 
 /-- **`dot`'s contract over owned slices**, function `i` of `p` with `need` bytes of stack. -/
 def specOwn (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ xs ys, Holds env p i need (PreT env xs ys) (Post xs ys)
+  ∀ xs ys, Holds env p i need (PreOwn env xs ys) (Post xs ys)
 
-/-- A nonempty slice in a window ends below the stack window's end, with room for the end pointer. -/
-theorem own_bound {env : Env} {q : Word} {n : Nat} (hn : n ≠ 0)
-    (hw : n = 0 ∨ (InWin env q (16 * n) ∧ q.toNat % 8 = 0)) : q.toNat + 16 * n + 8 < 2 ^ 64 := by
-  have := env.layout; have := env.heapEnd.isLt
-  rcases hw with h | ⟨h | h, _⟩ <;> omega
+/-- The total contract's precondition gives `PreOwn`. -/
+theorem preOwn_of_preT {env : Env} {xs ys : List E} {regs : Reg → Word} {m : MachineState}
+    (h : DotOwnT.PreT env xs ys regs m) : PreOwn env xs ys regs m :=
+  ⟨h.1, h.2.1, h.2.2.2.2.1.imp_right fun hw => ⟨by simpa using h.2.2.1, hw⟩,
+    h.2.2.2.2.2.imp_right fun hw => ⟨by simpa using h.2.2.2.1, hw⟩⟩
+
+/-- What one pass computes, from the elements the loop loads through the frame, the slices `OwnSlice`. -/
+theorem body_val {env : Env} {top : Word} {m M : MachineState} {xs ys : List E} {regs : Reg → Word} {j : Nat}
+    (hf : env.Frame top Tactic.F m M) (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
+    (hlim : env.stackLimit.toNat ≤ top.toNat)
+    (hx : EListAt m (regs .x10) (xs.map Model.limbs)) (hy : EListAt m (regs .x12) (ys.map Model.limbs))
+    (hox : OwnSlice env m top (regs .x10) xs.length) (hoy : OwnSlice env m top (regs .x12) ys.length)
+    (hjx : j < xs.length) (hjy : j < ys.length) :
+    ((Model.eMul (M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j) + 8#64))
+        (M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j) + 8#64))).1 ^^^
+        (Model.limbs (acc xs ys j)).1,
+      (Model.eMul (M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j) + 8#64))
+        (M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j) + 8#64))).2 ^^^
+        (Model.limbs (acc xs ys j)).2) =
+      Model.limbs (acc xs ys (j + 1)) := by
+  have ex := OwnSlice.load (j := j) (by simpa using hox) hf hnx hlim hx (by simpa using hjx)
+  have ey := OwnSlice.load (j := j) (by simpa using hoy) hf hnx hlim hy (by simpa using hjy)
+  simp only [List.getElem_map] at ex ey
+  rw [ex.1, ex.2, ey.1, ey.2, acc_succ hjx hjy, step_limbs]
 
 /-- **The loop**, from its head with `k + 1` elements to go. -/
 theorem loop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (xs ys : List E)
@@ -52,8 +77,7 @@ theorem loop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (xs ys : 
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hst : env.Static m)
     (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
     (hx : EListAt m (regs .x10) (xs.map Model.limbs)) (hy : EListAt m (regs .x12) (ys.map Model.limbs))
-    (hox : env.Owned m top (regs .x10) (Layouts.E.byteSize * xs.length))
-    (hoy : env.Owned m top (regs .x12) (Layouts.E.byteSize * ys.length))
+    (hox : OwnSlice env m top (regs .x10) xs.length) (hoy : OwnSlice env m top (regs .x12) ys.length)
     (hq : (regs .x12).toNat + 16 * (List.map Model.limbs xs).length + 8 < 2 ^ 64) (hlen : xs.length = ys.length) :
     ∀ k j R M, j + k + 1 = xs.length → Inv env xs ys ret top regs m j R M →
       rvIsa.SafeN p sp1Ctx G n Q ⟨⟨i, 30, ret, top⟩ :: rest, R, M⟩ := by
@@ -69,7 +93,7 @@ theorem loop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (xs ys : 
     rw [dotRust_acc hlen, Option.some.injEq] at hv
     subst hv
     rw [show xs.length = j + 1 by omega,
-      ← DotOwnT.body_val hinv_14 hnx hlim hx hy hox hoy (by omega) (by omega)]
+      ← body_val hinv_14 hnx hlim hx hy hox hoy (by omega) (by omega)]
     exact ⟨rfl, rfl⟩
   | succ k ih =>
     intro j R M hj hinv
@@ -79,8 +103,8 @@ theorem loop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (xs ys : 
       rv_close
       · exact step_ptr _ _
       · exact step_ptr _ _
-      · rw [← DotOwnT.body_val hinv_14 hnx hlim hx hy hox hoy (by omega) (by omega)]
-      · rw [← DotOwnT.body_val hinv_14 hnx hlim hx hy hox hoy (by omega) (by omega)]
+      · rw [← body_val hinv_14 hnx hlim hx hy hox hoy (by omega) (by omega)]
+      · rw [← body_val hinv_14 hnx hlim hx hy hox hoy (by omega) (by omega)]
     exact absurd ((end_iff hq (by simp; omega)).1 hc) (by simp; omega)
 
 /-- **`dot` keeps its contract over owned slices.** -/
@@ -99,10 +123,9 @@ theorem ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]?
     have h0 : xs.length = 0 := by simpa using (len_zero (by simp; omega)).1 hc
     simp [acc, h0, Model.limbs_zero, Model.eZero]
   have h0 : xs.length ≠ 0 := fun h => hc ((len_zero (by simp; omega)).2 (by simpa using h))
-  have hq := own_bound (by omega) hpre_15
+  have hq := OwnSlice.end_lt hpre_11 (by omega)
   refine loop env p i L xs ys hp hL hnM hmul hk (by assumption) hpre_3 hpre_4 hpre_5 hpre_7 hpre_9
-    (by rw [← hpre_2]; exact ⟨hpre_10, hpre_11⟩) (by rw [← hpre_2]; exact ⟨hpre_12, hpre_13⟩)
-    (by simpa [hlen] using hq) hlen (xs.length - 1) 0 _ _ (by omega) ?_
+    (hpre_2 ▸ hpre_10) (hpre_2 ▸ hpre_11) (by simpa [hlen] using hq) hlen (xs.length - 1) 0 _ _ (by omega) ?_
   rv_close
   all_goals first
     | exact start_ptr _
