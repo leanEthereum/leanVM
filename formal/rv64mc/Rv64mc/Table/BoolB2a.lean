@@ -1,0 +1,95 @@
+/-
+  Rv64mc.Table.BoolB2a
+
+  `MainSpecB`'s second contracts of wave 8's track B2a (WHIR and the ring switch) at the image, each over every `env`
+  with environment facts that do not read the heap's end, with its `within` corollary:
+
+  * `whirQueriesW`: `whir_queries`' total contract's heap use (`NEXT` kept; it has no stopping set).
+  * `deriveConfigB`, `deriveConfigW`: `derive_config` with no abort, budget `dcBudget`.
+  * `deriveConfigBF`, `deriveConfigBFW`: the same with its value (`Model.deriveConfigRust`, `DeriveConfigW.PostW`),
+    at every heap end `e₀.lowerHeap h` below an `e₀` whose heap ends at `HEAP_END`.
+
+  ## Main results
+
+  * the theorems above
+-/
+
+import Rv64mc.Table.BoolB1a2
+import Rv64mc.Table.WhirP8P3d
+import Rv64mc.Proof.Whir.DeriveConfigB
+
+namespace Rv64mc.Table.BoolB2a
+
+open MachineChecked.RiscV.Lift Rv64mc.Gen Rv64mc.Proof.Whir Rv64mc.Proof.Runtime
+
+variable (env : Env)
+
+theorem whirQueriesW
+    (hdata : DataRef.InData env (Verifier.Whir.WhirQueries.tables Verifier.Whir.WhirQueries.link)) :
+    HoldsT env (liftProg fns) Idx.Verifier.Whir.WhirQueries Needs.Verifier.Whir.WhirQueries (fun _ _ => True)
+      (fun r m r' m' => Spec.Whir.WhirQueries.Post env r m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + 0) :=
+  HoldsT.within (Pre := fun _ _ _ => True) (B := fun _ _ => 0) (WhirT.whirQueries env hdata)
+    (fun hE => WhirT.whirQueries (env.lowerHeap hE) hdata) fun _ _ _ _ _ _ _ => trivial
+
+section
+variable (hdata : DataRef.InData env (Verifier.Whir.WhirQueries.tables Verifier.Whir.WhirQueries.link))
+  (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+include hdata hnext
+
+theorem deriveConfigB :
+    DeriveConfigB.specB env (liftProg fns) Idx.Verifier.Whir.DeriveConfig Needs.Verifier.Whir.DeriveConfig :=
+  DeriveConfigB.total env _ _ _ Verifier.Whir.DeriveConfig.tmpl_eq Verifier.Whir.DeriveConfig.wf
+    (needQ := Needs.Verifier.Whir.WhirQueries) (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc)
+    (needG := Needs.Alloc.RawVec.RawVecUsize.GrowOne) (needP := Needs.Core.Panicking.PanicNounwindFmt)
+    (by decide) (by decide) (by decide) (by decide) (whirQueriesW env hdata) (BoolB1a.allocW env hnext)
+    (BoolB1a2.growOneUsizeW env hnext) (RuntimeT.panicNounwindFmt env)
+
+theorem deriveConfigW :
+    HoldsT env (liftProg fns) Idx.Verifier.Whir.DeriveConfig Needs.Verifier.Whir.DeriveConfig
+      (DeriveConfigB.PreB env) (fun regs m r' m' => DeriveConfigT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + DeriveConfigB.dcBudget)
+      (Spec.Whir.SretOut Layouts.ResultWhirConfig.byteSize) :=
+  DeriveConfigB.within (deriveConfigB env hdata hnext) fun hE => deriveConfigB (env.lowerHeap hE) hdata hnext
+
+end
+
+theorem deriveConfigBF (e₀ : Env) (h : Word)
+    (hdata : DataRef.InData e₀ (Verifier.Whir.WhirQueries.tables Verifier.Whir.WhirQueries.link))
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e₀.nextAddr)
+    (hend : e₀.heapEnd = 0x78000000#64) :
+    DeriveConfigB.SpecBF (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Whir.DeriveConfig
+      Needs.Verifier.Whir.DeriveConfig :=
+  DeriveConfigB.combine (deriveConfigB (e₀.lowerHeap h) hdata hnext) (WhirP8P3d.deriveConfigF e₀ hdata hnext hend)
+    (by rw [hend]; decide)
+
+theorem deriveConfigBFW (e₀ : Env) (h : Word)
+    (hdata : DataRef.InData e₀ (Verifier.Whir.WhirQueries.tables Verifier.Whir.WhirQueries.link))
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e₀.nextAddr)
+    (hend : e₀.heapEnd = 0x78000000#64) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Whir.DeriveConfig Needs.Verifier.Whir.DeriveConfig
+      (DeriveConfigB.PreB (e₀.lowerHeap h)) (fun regs m r' m' => DeriveConfigW.PostW (e₀.lowerHeap h) regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + DeriveConfigB.dcBudget)
+      (Spec.Whir.SretOut Layouts.ResultWhirConfig.byteSize) :=
+  DeriveConfigB.withinF (deriveConfigBF e₀ h hdata hnext hend) fun _ => deriveConfigB _ hdata hnext
+
+end Rv64mc.Table.BoolB2a
+
+/-- info: 'Rv64mc.Table.BoolB2a.whirQueriesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.whirQueriesW
+
+/-- info: 'Rv64mc.Table.BoolB2a.deriveConfigB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.deriveConfigB
+
+/-- info: 'Rv64mc.Table.BoolB2a.deriveConfigW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.deriveConfigW
+
+/-- info: 'Rv64mc.Table.BoolB2a.deriveConfigBF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.deriveConfigBF
+
+/-- info: 'Rv64mc.Table.BoolB2a.deriveConfigBFW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.deriveConfigBFW
