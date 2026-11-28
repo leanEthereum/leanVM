@@ -1642,14 +1642,20 @@ class Piece:
 
 def chunks_of(path, k, n):
     """`k`'s body of `n` statements as `guest-core` writes it in the module `path`: its chunks `(name, first
-    statement, statements)` (`core.c0 ++ core.c1 ++ …`), or the whole body as one (`core.body`)."""
-    with open(path, encoding='utf-8') as f:
-        text = f.read()
-    a = text.index(f'namespace LeanVM.Guest.Fn.«{k}»\n')
-    sec = text[a:text.index(f'end LeanVM.Guest.Fn.«{k}»\n', a)]
+    statement, statements)` (`core.c0 ++ core.c1 ++ …`, defined there or in a module of its pack it imports), or the
+    whole body as one (`core.body`)."""
+    def section(path):
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        a = text.find(f'namespace LeanVM.Guest.Fn.«{k}»\n')
+        return text, (text[a:text.index(f'end LeanVM.Guest.Fn.«{k}»\n', a)] if a >= 0 else '')
+    text, sec = section(path)
     body = re.search(r'noncomputable def body : List Core\.Stmt := data% (c\d+(?: \+\+ c\d+)*)\n', sec)
     if body is None:
         return [('core.body', 0, n)]
+    pack = os.path.basename(os.path.dirname(path))
+    for m in re.findall(rf'^public import LeanVM\.Guest\.Pack\.«?{re.escape(pack)}»?\.(\w+)$', text, re.M):
+        sec += section(os.path.join(os.path.dirname(path), m + '.lean'))[1]
     cs = re.findall(r'statements (\d+) to (\d+) of the body\. -/\nnoncomputable def (c\d+) ', sec)
     assert [c for _, _, c in cs] == body.group(1).split(' ++ '), k
     assert int(cs[-1][1]) + 1 == n, k
