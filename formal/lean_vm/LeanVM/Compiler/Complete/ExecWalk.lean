@@ -172,6 +172,10 @@ structure Ok : Prop where
   place : ∃ post, X.T.steps X.W.core [] = X.pre ++ X.stepsOf X.es ++ post
   /-- The instance's place in the run's pops. -/
   pplace : ∃ post, X.T.pops X.W.core X.rd = X.pops ++ X.popsOf X.es ++ post
+  /-- No step before the instance is its own or its subtree's. -/
+  preId : ∀ s ∈ X.pre, ¬ X.id <+: s.id
+  /-- The callees' steps are not the instance's own. -/
+  kidIds : ∀ l ∈ X.kss, ∀ s ∈ l, s.id ≠ X.id
   /-- (a) -/
   moded : X.T.Moded X.W.core
   /-- (b) -/
