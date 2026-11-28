@@ -51,6 +51,18 @@ end
 
 public section
 
+/-- A position of a segment is one of the body. -/
+theorem atL_seg {body : List Stmt} {st : ℕ → ℕ} {m i q : ℕ} {s : Stmt} {c c' : Ctx}
+    (h : AtL c (sizeL (body.take (st i))) (segOf body st m i) q s c') : AtL c 0 body q s c' := by
+  have hb : AtL c (0 + sizeL (body.take (st i))) (body.drop (st i)) q s c' := by
+    rw [Nat.zero_add]
+    unfold segOf at h
+    split_ifs at h
+    · rw [← List.take_append_drop (st (i + 1) - st i) (body.drop (st i))]; exact atL_appL h
+    · exact h
+  rw [← List.take_append_drop (st i) body]
+  exact atL_appR _ hb
+
 section Segs
 
 variable {CR : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}

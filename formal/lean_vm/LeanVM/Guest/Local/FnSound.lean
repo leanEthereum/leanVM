@@ -74,18 +74,6 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   | dispatch => exact dispatch_ok B hinj hcells hjt hC hat hchk hO
   | callIf => exact callIf_ok B hinj hcells hC hat hnext hchk hO
 
-/-- A position of a segment is one of the body. -/
-theorem atL_seg {body : List Stmt} {st : ℕ → ℕ} {m i q : ℕ} {s : Stmt} {c c' : Ctx}
-    (h : AtL c (sizeL (body.take (st i))) (segOf body st m i) q s c') : AtL c 0 body q s c' := by
-  have hb : AtL c (0 + sizeL (body.take (st i))) (body.drop (st i)) q s c' := by
-    rw [Nat.zero_add]
-    unfold segOf at h
-    split_ifs at h
-    · rw [← List.take_append_drop (st (i + 1) - st i) (body.drop (st i))]; exact atL_appL h
-    · exact h
-  rw [← List.take_append_drop (st i) body]
-  exact atL_appR _ hb
-
 /-- The cut facts of cut `i` (`Check.checkWins_run`'s `hknown`). -/
 def CutKn {κ : ℕ} (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i : ℕ) : Prop :=
   MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧ SemHolds G L fp (C.cutAt i).sems

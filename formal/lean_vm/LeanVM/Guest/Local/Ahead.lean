@@ -610,6 +610,120 @@ theorem ite_resume {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt} {c : C
 
 end Ite
 
+/-! ## The body's segments -/
+
+theorem sizeL_take_mono {l : List Stmt} {a b : ℕ} (h : a ≤ b) : sizeL (l.take a) ≤ sizeL (l.take b) := by
+  rw [take_split l h, sizeL_append]; omega
+
+theorem filter_eq_drop {α : Type} {p : α → Bool} : ∀ (l : List α) (i : ℕ),
+    (∀ k (hk : k < l.length), p l[k] = true ↔ i ≤ k) → l.filter p = l.drop i
+  | [], _, _ => by simp
+  | a :: l, i, h => by
+    rcases Nat.eq_zero_or_pos i with rfl | hi
+    · exact List.filter_eq_self.mpr fun x hx ↦ by
+        obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hx
+        exact (h k hk).mpr (Nat.zero_le _)
+    · have ha : p a = false := by
+        have := h 0 (by simp)
+        simp only [List.getElem_cons_zero] at this
+        cases hp : p a
+        · rfl
+        · exact absurd (this.mp hp) (by omega)
+      rw [List.filter_cons_of_neg (by simp [ha]), filter_eq_drop l (i - 1) fun k hk ↦ by
+        have := h (k + 1) (by simpa using hk)
+        simp only [List.getElem_cons_succ] at this
+        rw [this]; omega]
+      obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
+      rfl
+
+/-- **The cuts' positions strictly increase**, so a cut position names one cut. -/
+theorem cut_unique (hs : D.CutsSorted) {r r' : ℕ × ℕ} (h : r ∈ D.cuts) (h' : r' ∈ D.cuts) (he : r.1 = r'.1) :
+    r = r' := by
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem h
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem h'
+  rcases Nat.lt_trichotomy i j with hij | rfl | hij
+  · have := List.pairwise_iff_getElem.mp hs i j hi hj hij; omega
+  · rfl
+  · have := List.pairwise_iff_getElem.mp hs j i hj hi hij; omega
+
+/-- The last top-level statement of a body that `endsRet` is a `ret`. -/
+theorem endsRet_last : ∀ {ss : List Stmt}, endsRet ss = true → ∃ vs, ss.getLast? = some (.ret vs)
+  | [], h => absurd h (by decide)
+  | [s], h => by
+    cases s with
+    | ret vs => exact ⟨vs, rfl⟩
+    | _ => exact absurd h (by simp [endsRet])
+  | s :: s' :: ss, h => by
+    have : endsRet (s' :: ss) = true := h
+    obtain ⟨vs, hv⟩ := endsRet_last this
+    exact ⟨vs, by rw [List.getLast?_cons_cons]; exact hv⟩
+
+section Seg
+
+variable (hP : LocalPass D f cf C)
+include hP
+
+theorem starts_mono {a b : ℕ} (hab : a ≤ b) (hb : b ≤ C.cuts.length) : (C.cutAt a).start ≤ (C.cutAt b).start := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hab
+  induction d with
+  | zero => exact le_rfl
+  | succ d ih =>
+    have := (cutsOk_spec hP.cuts).2.1 (a + d) (by omega)
+    have := ih (by omega)
+    rw [← Nat.add_assoc]; omega
+
+/-- **The cuts after a position of segment `i`** are the cuts from `i`. -/
+theorem cuts_after {i q : ℕ} (hi : i ≤ C.cuts.length) (h1 : sizeL (cf.body.take (C.cutAt i).start) ≤ q)
+    (h2 : i < C.cuts.length → q < sizeL (cf.body.take (C.cutAt (i + 1)).start)) :
+    D.cuts.filter (q < ·.1) = D.cuts.drop i := by
+  obtain ⟨hl, -, -, hpos⟩ := cutsOk_spec hP.cuts
+  refine filter_eq_drop _ _ fun k hk ↦ ?_
+  rw [decide_eq_true_iff, hpos k hk]
+  constructor
+  · intro h
+    by_contra hki
+    have := sizeL_take_mono (l := cf.body) (starts_mono hP (show k + 1 ≤ i by omega) hi)
+    omega
+  · intro hik
+    have := h2 (by omega)
+    have := sizeL_take_mono (l := cf.body) (starts_mono hP (show i + 1 ≤ k + 1 by omega) (by omega))
+    omega
+
+/-- **The walk's atom limit** in segment `i`: the spots' `al`. -/
+theorem lim_eq {st : LCert.St} {i q : ℕ} (hg : D.Good st) (hcr : st.cr = D.cuts.filter (q < ·.1))
+    (hi : i ≤ C.cuts.length) (h1 : sizeL (cf.body.take (C.cutAt i).start) ≤ q)
+    (h2 : i < C.cuts.length → q < sizeL (cf.body.take (C.cutAt (i + 1)).start)) :
+    st.lim = (D.spots cf.body).al i st.b := by
+  unfold LCert.St.lim
+  rw [hcr, cuts_after hP hi h1 h2, hg.dl]
+  simp only [LCert.spots]
+  by_cases hb : st.b = 0
+  · rw [Layout.beq_t hb, Bool.cond_true, hb]
+    simp only [↓reduceIte]
+    cases hd : D.cuts.drop i with
+    | nil =>
+      have : D.cuts.length ≤ i := by have := congrArg List.length hd; simp at this; omega
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none this]
+      rfl
+    | cons r rs =>
+      have h0 : D.cuts[i]? = some r := by
+        have := congrArg (·[0]?) hd
+        simpa [List.getElem?_drop] using this
+      rw [List.getD_eq_getElem?_getD, h0]
+      rfl
+  · rw [Layout.beq_f hb, Bool.cond_false]
+    simp only [hb, ↓reduceIte]
+
+/-- **At a cut's position**, the walk crosses to the cut's offset, straight on from the record's `rFr`. -/
+theorem cut_cross {k : ℕ} (hk : k < D.cuts.length) {st : LCert.St} (hX : D.Crossed (rFr (D.recAt D.cuts[k].1)) D.cuts[k].1 st.lo) :
+    st.lo = D.cuts[k].2 ∧ D.straight (rFr (D.recAt D.cuts[k].1)) D.cuts[k].2 = true := by
+  rcases hX with ⟨hm, hs⟩ | ⟨-, hno⟩
+  · have := cut_unique hP.sorted hm (List.getElem_mem hk) rfl
+    rw [← this]; exact ⟨rfl, hs⟩
+  · exact absurd rfl (hno _ (List.getElem_mem hk))
+
+end Seg
+
 end
 
 end LeanVM.Guest.Local
