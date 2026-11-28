@@ -173,6 +173,57 @@ theorem atA_ctx : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {
       have := atA_ctx h (by omega); simp only [sizeA]; omega
 end
 
+mutual
+/-- **A position holds one statement, of one context.** -/
+theorem atL_unique : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s s' : Stmt} {d d' : Ctx},
+    AtL c p ss q s d → AtL c p ss q s' d' → s = s' ∧ d = d'
+  | _, _, _, _, _, _, _, _, .head _ _ s0 _, h => by
+    cases h with
+    | head => exact ⟨rfl, rfl⟩
+    | inside h => have := atS_range h; omega
+    | tail h => have := atL_range h; have := size_pos s0; omega
+  | _, _, _, _, _, _, _, _, .inside h1, h => by
+    have := atS_range h1
+    cases h with
+    | head => omega
+    | inside h => exact atS_unique h1 h
+    | tail h => have := atL_range h; omega
+  | _, _, _, _, _, _, _, _, @AtL.tail _ _ s0 _ _ _ _ h1, h => by
+    have := atL_range h1
+    have := size_pos s0
+    cases h with
+    | head => omega
+    | inside h => have := atS_range h; omega
+    | tail h => exact atL_unique h1 h
+
+theorem atS_unique : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s1 s2 : Stmt} {d1 d2 : Ctx},
+    AtS p s q s1 d1 → AtS p s q s2 d2 → s1 = s2 ∧ d1 = d2
+  | _, _, _, _, _, _, _, .zero h1, h => by
+    have := atL_range h1
+    cases h with
+    | zero h => exact atL_unique h1 h
+    | nonzero h => have := atL_range h; omega
+  | _, _, _, _, _, _, _, .nonzero h1, h => by
+    have := atL_range h1
+    cases h with
+    | zero h => have := atL_range h; omega
+    | nonzero h => exact atL_unique h1 h
+  | _, _, _, _, _, _, _, .arm h1, .arm h => atA_unique h1 h
+
+theorem atA_unique : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s1 s2 : Stmt} {d1 d2 : Ctx},
+    AtA t a bs q s1 d1 → AtA t a bs q s2 d2 → s1 = s2 ∧ d1 = d2
+  | _, _, _, _, _, _, _, _, .here h1, h => by
+    have := atL_range h1
+    cases h with
+    | here h => exact atL_unique h1 h
+    | next h => have := atA_range h; omega
+  | _, _, _, _, _, _, _, _, .next h1, h => by
+    have := atA_range h1
+    cases h with
+    | here h => have := atL_range h; omega
+    | next h => exact atA_unique h1 h
+end
+
 /-- A top-level statement's context end, when the block's is exact, bounds the position. -/
 theorem atL_e {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx}
     (hc : c.e = p + sizeL ss) (h : AtL c p ss q s c') : q < c'.e ∧ c'.e ≤ p + sizeL ss := by
