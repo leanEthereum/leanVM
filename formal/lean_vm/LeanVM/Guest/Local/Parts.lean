@@ -97,6 +97,16 @@ theorem atL_append {c : Ctx} {l2 : List Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx} :
         have e : p + size s + sizeL l1 = p + sizeL (s :: l1) := by simp only [sizeL]; omega
         rwa [e] at h
 
+/-- **Statements of one block are disjoint**: an earlier one ends by a later one's position. -/
+theorem atL_disjoint {c : Ctx} {p : ℕ} {ss : List Stmt} {t q : ℕ} {s s' : Stmt} {d : Ctx}
+    (ht : AtL c p ss t s d) (hq : AtL c p ss q s' d) (hd : d.a ≤ t) (htq : t < q) : t + size s ≤ q := by
+  by_contra h
+  obtain ⟨s2, d2, h2⟩ := atS_exists s t q htq (by omega)
+  have he := (atL_unique (atL_lift ht h2) hq).2
+  have := atS_ctx h2
+  rw [he] at this
+  omega
+
 /-! ## Good states -/
 
 section Good

@@ -252,6 +252,26 @@ theorem atL_appR {c c' : Ctx} {q : ℕ} {s : Stmt} {l2 : List Stmt} :
     have e : p + size s0 + sizeL l1 = p + sizeL (s0 :: l1) := by simp only [sizeL]; omega
     exact .tail (atL_appR l1 (e ▸ h))
 
+mutual
+/-- A position inside a statement of a block is one of the block. -/
+theorem atL_lift : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : Stmt} {d : Ctx} {q : ℕ} {s' : Stmt} {d' : Ctx},
+    AtL c p ss t s d → AtS t s q s' d' → AtL c p ss q s' d'
+  | _, _, _, _, _, _, _, _, _, .head .., h => .inside h
+  | _, _, _, _, _, _, _, _, _, .inside h1, h => .inside (atS_lift h1 h)
+  | _, _, _, _, _, _, _, _, _, .tail h1, h => .tail (atL_lift h1 h)
+
+theorem atS_lift : ∀ {p : ℕ} {s : Stmt} {t : ℕ} {s1 : Stmt} {d : Ctx} {q : ℕ} {s2 : Stmt} {d' : Ctx},
+    AtS p s t s1 d → AtS t s1 q s2 d' → AtS p s q s2 d'
+  | _, _, _, _, _, _, _, _, .zero h1, h => .zero (atL_lift h1 h)
+  | _, _, _, _, _, _, _, _, .nonzero h1, h => .nonzero (atL_lift h1 h)
+  | _, _, _, _, _, _, _, _, .arm h1, h => .arm (atA_lift h1 h)
+
+theorem atA_lift : ∀ {t a : ℕ} {bs : List (List Stmt)} {u : ℕ} {s1 : Stmt} {d : Ctx} {q : ℕ} {s2 : Stmt}
+    {d' : Ctx}, AtA t a bs u s1 d → AtS u s1 q s2 d' → AtA t a bs q s2 d'
+  | _, _, _, _, _, _, _, _, _, .here h1, h => .here (atL_lift h1 h)
+  | _, _, _, _, _, _, _, _, _, .next h1, h => .next (atA_lift h1 h)
+end
+
 /-- Top-level statement `j` of a block is at its position. -/
 theorem atL_take : ∀ (ss : List Stmt) (c : Ctx) (p j : ℕ) (hj : j < ss.length),
     AtL c p ss (p + sizeL (ss.take j)) ss[j] c
