@@ -71,7 +71,8 @@ section
 variable (hd : Table.FieldT.ClmulTable env)
 include hd
 
-/-- `Form::evaluate` (function 146) returns the form's value (`Model.formEvaluateRust`, by `ESumFormModel.eSum_tval_eq`). -/
+/-- `Form::evaluate` (function 146) returns the form's value (`Model.formEvaluateRust`, by
+    `ESumFormModel.eSum_tval_eq`). -/
 theorem formEvaluateF : FormEvaluateW.EvalF env (liftProg fns) Idx.Verifier.Layout.Form.Evaluate
     Needs.Verifier.Layout.Form.Evaluate :=
   FormEvaluateW.total env _ _ _ Verifier.Layout.Form.Evaluate.tmpl_eq Verifier.Layout.Form.Evaluate.wf (by decide)
