@@ -20,7 +20,7 @@ public import LeanVM.Prover.ExecuteComplete
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Node
 open LeanVM.Guest.End (Budget work hdrOf bytecode mainEntry)
 open LeanVM.Guest.Budget (MainCompleteP)
 

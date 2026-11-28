@@ -20,10 +20,10 @@ public import LeanVM.Guest.Hints
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.VerifySub (runId_query runId_query_none queryStepsOf_query)
-openLeanVM.Node
+open LeanVM.Node
 
 @[expose] public section
 

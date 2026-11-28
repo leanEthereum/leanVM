@@ -19,9 +19,9 @@ import LeanVM.Guest.Batch.Rpm
 
 namespace LeanVMTests.Guest.Batch
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-openLeanVM.Guest.Batch LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Guest.Batch LeanVM.Protocol
 
 /-- info: 'LeanVM.Guest.Batch.rounds_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

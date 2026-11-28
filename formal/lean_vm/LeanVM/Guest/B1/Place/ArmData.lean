@@ -28,8 +28,8 @@ kernel, the body once per arm (`bodyOk_rate`: it is the same at every rate).
 
 namespace LeanVM.Guest.B1.Arm
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
@@ -145,7 +145,7 @@ theorem lvFacts_iff (c : OsCfg) (l : ℕ) :
   rw [lp_mem, lq_mem, lr_mem]
   exact Iff.rfl
 
-open scopedLeanVM.Guest.B1.Whir.TableMem in
+open scoped LeanVM.Guest.B1.Whir.TableMem in
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 2048 in
 instance (S : OqShape) (c : OsCfg) (l : ℕ) : Decidable (LvFactsS S c l) := by

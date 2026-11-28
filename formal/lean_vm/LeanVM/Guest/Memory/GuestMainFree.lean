@@ -18,8 +18,8 @@ No callee of any function is `main` (`mainFree_all`).
 namespace LeanVM.Guest
 
 
-openLeanVM.Core
-openCore Memory Core.Memory
+open LeanVM.Core
+open Core Memory Core.Memory
 
 @[expose] public section
 

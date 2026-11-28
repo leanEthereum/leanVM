@@ -51,13 +51,13 @@ most `2^30`, the most the verifier admits, the honest prover
 
 namespace LeanVM
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-openLeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
-openLeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
-openLeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
+open LeanVM.Protocol.KeccakHash
 open Air.Flat (EnsembleWitness)
 open LeanVM.Protocol.Rom (cacheOf map_run_simulateQ_loggedRO_nil map_run_simulateQ_loggedRO)
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

@@ -53,7 +53,7 @@ validity (`rowsStep_deployed`).
 
 namespace LeanVM.Arithmetization
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 open Air.Flat (Component EnsembleWitness)
 
 variable {prog : LeanIsaProgram} {κ : ℕ} {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}

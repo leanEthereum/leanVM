@@ -27,8 +27,8 @@ of the ladder's first level (`commitStackPure`, `commitPure`). Every permutation
 
 namespace LeanVM.Cost.Extractor
 
-openLeanVM.Cost LeanVM.Parameters LeanVM.Extraction LeanVM.Extraction.Fast
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Semantics LeanVM.Cost.FastLib
+open LeanVM.Cost LeanVM.Parameters LeanVM.Extraction LeanVM.Extraction.Fast
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Semantics LeanVM.Cost.FastLib
 
 public section
 

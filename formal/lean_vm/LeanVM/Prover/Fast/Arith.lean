@@ -24,7 +24,7 @@ compile as the word-level computations.
 
 namespace LeanVM.Prover.Fast
 
-openLeanVM.Parameters CompPoly.Extension
+open LeanVM.Parameters CompPoly.Extension
 
 /-- The product in `E`. -/
 def mulE (x y : E) : E := x * y

@@ -9,13 +9,13 @@ import LeanVM.Protocol.LeanVMRpmAS
   (`one_le_knowledgeSoundnessBound`).
 -/
 
-open scopedENNReal
-openOracleComp OracleSpec
+open scoped ENNReal
+open OracleComp OracleSpec
 
 namespace LeanVM.Statement.Windows
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest.Batch
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest.Batch
 
 /-! ## Query counts -/
 

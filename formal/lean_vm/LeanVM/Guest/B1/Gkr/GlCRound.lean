@@ -24,9 +24,9 @@ public import LeanVM.Guest.B1.Sumcheck.Gkr
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Guest.B1 LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1 LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 

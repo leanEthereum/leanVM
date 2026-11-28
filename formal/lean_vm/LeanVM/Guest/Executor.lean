@@ -27,8 +27,8 @@ bytecode only through its length, `2^23` words. The proofs are about these; `Sta
 
 namespace LeanVM.Guest
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
-openLeanVM.Prover LeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
+open LeanVM.Prover LeanVM.Prover.Exec
 
 /-- The bytecode's words as the honest streams read them: its length. -/
 def bytecodeShape : List K := List.replicate (2 ^ 23) 0

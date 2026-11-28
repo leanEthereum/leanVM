@@ -21,10 +21,10 @@ obligations as the unbounded form (`vk_obl`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-openLeanVM.Core.Memory LeanVM.Guest.B1.Fwd
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.KeccakGkr
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakGkr
 
 @[expose] public section
 
@@ -54,7 +54,7 @@ theorem VkData.sizes_sum {D : VkData} (h : D.Ok) : D.sizes.sum = D.τ + 412 := b
 
 variable {cert : String → V → ℕ}
 
-openVkData in
+open VkData in
 set_option maxRecDepth 20000 in
 
 end

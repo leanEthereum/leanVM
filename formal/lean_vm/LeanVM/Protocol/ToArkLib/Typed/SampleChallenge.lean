@@ -30,9 +30,9 @@ below error one from a statement with no witness that every challenge carries in
 
 namespace LeanVM.Protocol.Typed
 
-openInteraction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
-openOracleComp OracleSpec
-open scopedNNReal ENNReal
+open Interaction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
+open OracleComp OracleSpec
+open scoped NNReal ENNReal
 
 @[expose] public section
 

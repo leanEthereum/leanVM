@@ -18,8 +18,8 @@ worker is within it.
 
 namespace LeanVM.Cost.Bounds.AS
 
-openLeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
-openLeanVM.Protocol.Whir.Sound LeanVM.Protocol.Verifier
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Protocol.Whir.Sound LeanVM.Protocol.Verifier
 
 public section
 

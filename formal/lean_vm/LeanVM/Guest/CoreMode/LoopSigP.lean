@@ -29,7 +29,7 @@ consistent with a memory agreeing with it (`rdW_img`) and reads its written cell
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 open LeanVM.Prover.Exec (St Mem maxCells gpow_inj Mem.get_of_written Agree refMem refRd_img)
 open LeanVM.Guest.Mode (IdxVal RW HW PW PtrW MonoVal BaseVal LTF TermAt Names)
 

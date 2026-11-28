@@ -27,7 +27,7 @@ CompPoly's `lagrangeBasis` (`fingerprintWeights`).
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol.Verifier CompPoly CMlPolynomialEval
 
 @[expose] public section
 

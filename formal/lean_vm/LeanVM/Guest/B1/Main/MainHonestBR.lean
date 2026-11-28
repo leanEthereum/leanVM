@@ -19,8 +19,8 @@ public import LeanVM.Guest.B1.Main.MainAtR
 
 namespace LeanVM.Guest.B1.Main
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTBR KidsDTBR Returns)
 
 @[expose] public section

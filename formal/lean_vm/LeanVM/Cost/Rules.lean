@@ -20,7 +20,7 @@ expression, so the code and the price of the whole are what the rule's conclusio
 
 namespace LeanVM.Cost
 
-openLeanVM.Parameters
+open LeanVM.Parameters
 open LeanVM.Protocol.Verifier (carryless)
 
 @[expose] public section
@@ -119,7 +119,7 @@ theorem uint64_shiftLeft_eq (a b : UInt64) :
 
 /-- The price of function `f`'s run on `vs`, if it has one; `0` otherwise. -/
 noncomputable def machineCost (P : MachineProgram) (f : ℕ) (vs : List MachineValue) : ℕ :=
-  openClassical in
+  open Classical in
   if h : ∃ r : MachineValue × ℕ, ∃ n, evaluateFunctionBody P n f vs = some r then (Classical.choose h).2 else 0
 
 theorem RunsBody.unique {P : MachineProgram} {f : ℕ} {vs : List MachineValue} {v v' : MachineValue} {c c' : ℕ}

@@ -51,7 +51,7 @@ rejected.
 
 namespace LeanVM.Guest.CoreMode.Test
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 section
 

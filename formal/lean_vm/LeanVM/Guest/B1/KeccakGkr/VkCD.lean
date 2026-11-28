@@ -23,9 +23,9 @@ with any relation); the slot's rounds return the oracle's words.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Fwd Finset
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Fwd Finset
 
 @[expose] public section
 

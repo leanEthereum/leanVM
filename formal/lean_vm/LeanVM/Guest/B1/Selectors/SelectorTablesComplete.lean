@@ -30,8 +30,8 @@ as return; the buffer then holds the opening point's tables (by soundness).
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 

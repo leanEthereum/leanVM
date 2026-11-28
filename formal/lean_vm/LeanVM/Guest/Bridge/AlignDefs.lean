@@ -25,7 +25,7 @@ The kernel evaluates by substitution, sharing nothing between a term's copies, s
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (PowTree Trie natSeq)
 open LeanVM.Guest.Check (getF setF)
 

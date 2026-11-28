@@ -46,9 +46,9 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Prover (Script)
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
-openLeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+open LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 

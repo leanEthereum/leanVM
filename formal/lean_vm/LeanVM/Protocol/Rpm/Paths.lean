@@ -28,8 +28,8 @@ is bytes `136 … 199`, the message `keccakUnpad`'s). The two bookkeepings corre
 
 namespace LeanVM.Rpm
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile
 
 /-- The simulator's bookkeeping on byte states. -/
 abbrev KSimB := Common.SimState Common.DigestBytes Common.KRest Common.KCap

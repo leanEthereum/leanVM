@@ -56,7 +56,7 @@ phase, where `ζ` is drawn (§5.5).
 
 namespace LeanVM.Protocol
 
-openLeanVM.Parameters CompPoly CPoly CMlPolynomialEval
+open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval
 
 @[expose] public section
 

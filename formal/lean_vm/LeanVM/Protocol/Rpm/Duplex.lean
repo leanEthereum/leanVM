@@ -35,10 +35,10 @@ answers `hist`, and each of its outcomes satisfies `Q` with the answers at its e
 
 namespace LeanVM.Rpm
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanVM.Prover (Tree buildTreeWithHash parentsWithHash levelsWithHash searchM findNonceM)
-openOracleComp OracleSpec
+open OracleComp OracleSpec
 
 /-! ## The discipline -/
 

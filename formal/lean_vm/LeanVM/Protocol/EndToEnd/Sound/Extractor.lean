@@ -35,13 +35,13 @@ public import Mathlib.Tactic
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-openLeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-openLeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-openLeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-openOracleComp OracleSpec
-open scopedENNReal
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open OracleComp OracleSpec
+open scoped ENNReal
 
 @[expose] public section
 

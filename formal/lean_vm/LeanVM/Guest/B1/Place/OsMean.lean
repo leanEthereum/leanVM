@@ -31,9 +31,9 @@ named callee's meaning and `X` (for the body, `OsXOk`: its loads fixed), `Sp` fo
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-openLeanVM.Protocol.Verifier hiding Layout
+open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Whir (AllOk StmtOk)
 
 @[expose] public section

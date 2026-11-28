@@ -27,8 +27,8 @@ that tree exact on `rd0` (`ExactAt`), extended by the words its hints write to t
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Node
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Node
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (hdrOf bytecode work publicInputOf)
 open LeanVM.Guest.B1 (LowDef)
 open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
@@ -97,7 +97,7 @@ structure Ref.Ok (r : Ref) : Prop where
 
 section
 
-openLeanVM.Guest.End LeanVM.Guest.B2C
+open LeanVM.Guest.End LeanVM.Guest.B2C
 
 /-- **Every node within the budget has a reference run**, given the exactness still open
 (`Budget.MainExactHyp`). -/

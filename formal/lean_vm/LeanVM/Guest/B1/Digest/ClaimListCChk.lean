@@ -31,7 +31,7 @@ but its checks of `bigs`, `groups`, `rest`, `n_g` (`DEREF`s) and of `list_split`
 
 namespace LeanVM.Guest.B1.Digest
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 

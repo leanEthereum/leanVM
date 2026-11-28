@@ -36,9 +36,9 @@ equality weights of `(r_low, r_pack)`, the reading of every claim on the committ
 
 namespace LeanVM.Protocol.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.EndToEnd.Front Finset
-open scopedENNReal
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Front Finset
+open scoped ENNReal
 
 @[expose] public section
 

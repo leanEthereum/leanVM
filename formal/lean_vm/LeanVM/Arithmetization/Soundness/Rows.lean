@@ -72,7 +72,7 @@ reduction-blind one (`executeWithB_free_of_executeWith`).
 
 namespace LeanVM.Arithmetization
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 open Air.Flat (Component)
 
 /-- The row operations of an opcode table: its circuit's, at the row variable. -/

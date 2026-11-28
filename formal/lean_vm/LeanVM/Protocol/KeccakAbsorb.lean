@@ -23,7 +23,7 @@ into the rate, then Keccak-f[1600]) and `absorb` (whole blocks, then the padded 
 
 namespace LeanVM.Protocol.KeccakHash
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

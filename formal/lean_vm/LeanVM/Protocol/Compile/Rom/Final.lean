@@ -53,8 +53,8 @@ factor is the proof of work's result on its third lane, `1`.
 
 namespace LeanVM.Protocol.Compile.Rom
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-open scopedENNReal
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open scoped ENNReal
 
 @[expose] public section
 

@@ -36,9 +36,9 @@ are named as definitions before a guard uses them.
 
 namespace LeanVMTests.Protocol.GrandProduct
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVMTests.Protocol.Toy CompPoly
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVMTests.Protocol.Toy CompPoly
   CMlPolynomialEval
-open scopedNNReal
+open scoped NNReal
 
 /-- No oracle. -/
 def noO : ∀ i, NoOracle i := fun i ↦ i.elim0

@@ -38,7 +38,7 @@ Written from the specification (the Keccak reduction's first claim, `verify_kecc
 
 namespace LeanVM.Protocol
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
@@ -167,7 +167,7 @@ theorem card_forall_zeroOnHi_cons_le {ι : Type} (δ : ι → ℕ → E) {n : �
 
 end KeccakZero
 
-openKeccakZero
+open KeccakZero
 
 /-! ## The Keccak region along a point -/
 

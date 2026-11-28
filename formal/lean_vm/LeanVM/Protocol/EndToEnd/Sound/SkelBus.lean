@@ -20,7 +20,7 @@ a transcript operation (`computedBytecodeValue`).
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
 
 @[expose] public section

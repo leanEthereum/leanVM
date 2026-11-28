@@ -23,7 +23,7 @@ import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.Digest
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (LowDef CompleteAtD Returns)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

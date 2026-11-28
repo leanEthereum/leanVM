@@ -22,7 +22,7 @@ inputs' opening (`corr_input`).
 
 namespace LeanVM.Prover.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 

@@ -42,7 +42,7 @@ All of it is characteristic two: `E` has `1 + 1 = 0`.
 
 namespace LeanVM.Protocol.Whir.Complete
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd Finset
 
 @[expose] public section
 

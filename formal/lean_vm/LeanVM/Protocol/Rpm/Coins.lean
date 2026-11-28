@@ -49,12 +49,12 @@ the best continuation at each answer. Two instances:
   which the proofs run (`detExperiment`, `detRun`).
 -/
 
-openOracleComp OracleSpec
-open scopedENNReal
+open OracleComp OracleSpec
+open scoped ENNReal
 
 namespace LeanVM.Rpm
 
-openLeanVM.Semantics LeanVM.Protocol.Compile
+open LeanVM.Semantics LeanVM.Protocol.Compile
 
 /-- Oracle calls, coins free. -/
 def hashCalls : (unifSpec + KeccakCalls).Domain → ℕ

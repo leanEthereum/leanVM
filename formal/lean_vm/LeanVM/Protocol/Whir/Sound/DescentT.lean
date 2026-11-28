@@ -26,8 +26,8 @@ values with one-error decoding (`descendTraceA_eq`).
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
-openLeanVM.Prover Polynomial Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open LeanVM.Prover Polynomial Finset
 
 @[expose] public section
 

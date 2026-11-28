@@ -34,8 +34,8 @@ same inputs.
 
 namespace LeanVMTests.Protocol.Verifier.Helpers
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-openLeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 /-! ## Inputs, as the driver draws them -/
 

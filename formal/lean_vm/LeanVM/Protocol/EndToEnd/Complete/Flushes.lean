@@ -44,8 +44,8 @@ over `K` (`refNF_eq_clNF`), once per table and side. No mismatch.
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-openLeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
-openLeanVM.Protocol.LeanIsa CompPoly CPoly
+open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa CompPoly CPoly
 
 @[expose] public section
 

@@ -18,13 +18,13 @@ word-sized.
 
 namespace LeanVM.Cost.Bounds.Guest
 
-openLeanVM.Cost LeanVM.Cost.Bounds
+open LeanVM.Cost LeanVM.Cost.Bounds
 
 public section
 
 section Meta
 
-openLean Meta Elab Tactic
+open Lean Meta Elab Tactic
 
 /-- The arguments of the `limbCount`s in `e` (no loose bound variables). -/
 meta partial def limbArgs (e : Expr) (acc : Array Expr := #[]) : Array Expr :=

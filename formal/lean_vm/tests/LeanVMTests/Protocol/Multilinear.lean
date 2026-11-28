@@ -18,7 +18,7 @@ from the generic lemmas, to show they need no lemma of their own.
 
 namespace LeanVMTests.Protocol
 
-openLeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
 
 @[expose] public section
 

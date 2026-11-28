@@ -18,7 +18,7 @@ compiler. A wrong vector is a mutation each check rejects (`K.ofBits 0x1A â‰  â€
 
 namespace LeanVMTests.Parameters.FieldWords
 
-openLeanVM.Parameters
+open LeanVM.Parameters
 
 public section
 

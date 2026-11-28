@@ -34,9 +34,9 @@ sumcheck family when, for each `acc`, `x ↦ F q (acc ++ [x])` is a polynomial o
 
 namespace LeanVM.Protocol.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Polynomial
-open scopedENNReal
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Polynomial
+open scoped ENNReal
 
 @[expose] public section
 

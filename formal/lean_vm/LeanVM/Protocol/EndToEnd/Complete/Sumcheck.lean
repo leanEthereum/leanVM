@@ -46,8 +46,8 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Prover (Script)
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.Whir.Complete Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Whir.Complete Polynomial
 
 @[expose] public section
 

@@ -24,9 +24,9 @@ powers below `maxCells` by `EndExecYPtr` (`ptr_pow`, and `WitPtrRes` for those n
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Bridge (alignA alignA_of)
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 public section
 

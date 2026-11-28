@@ -23,8 +23,8 @@ import LeanVM.ToMathlib.Finset
 
 namespace LeanVM.Prover.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
-openPolynomial
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+open Polynomial
 
 @[expose] public section
 

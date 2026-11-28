@@ -36,7 +36,7 @@ Points are counted in `Vector F κ` with the finite-type instance of VCVio
 
 namespace LeanVM.Protocol.Whir
 
-openFinset CompPoly CMlPolynomialEval
+open Finset CompPoly CMlPolynomialEval
 
 @[expose] public section
 

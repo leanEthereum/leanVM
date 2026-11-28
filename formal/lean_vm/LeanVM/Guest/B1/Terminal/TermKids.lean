@@ -33,11 +33,11 @@ placed, within its bound (`termKids_completeB`, `Terminal/TermCompleteB`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-openLeanVM.Protocol.Verifier hiding gpow
-openLeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Protocol.Verifier hiding gpow
+open LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (MemL RegionL)
-openFinset
+open Finset
 
 @[expose] public section
 

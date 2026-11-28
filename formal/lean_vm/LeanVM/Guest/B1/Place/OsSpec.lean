@@ -26,11 +26,11 @@ its trees within `Bnd` of its name on the arguments the arm passes it (`osArgsOk
 namespace LeanVM.Guest.B1
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Guest.B1.Whir
-openLeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Verifier hiding Layout
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Guest.B1.Whir
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL)
 
 @[expose] public section

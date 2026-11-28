@@ -26,7 +26,7 @@ coordinate it is a nonzero quadratic, with at most two roots (`round_bad`, `RomS
 
 namespace LeanVM.Guest.Batch
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

@@ -45,7 +45,7 @@ public meta section
 
 namespace LeanVM.Guest.ValRef
 
-openLean Elab Term
+open Lean Elab Term
 
 /-- The value of `LeanVM.Guest.Data.ValNames.{ns}.«f/name»`. -/
 def lookup (ns : Name) (f : Ident) (n : TSyntax `str) : TermElabM Expr := do

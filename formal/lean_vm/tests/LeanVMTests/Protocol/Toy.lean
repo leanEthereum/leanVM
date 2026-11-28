@@ -29,7 +29,7 @@ the degree bound is 2.
 
 namespace LeanVMTests.Protocol.Toy
 
-openLeanVM.Parameters LeanVM.Protocol CompPoly CPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol CompPoly CPoly CMlPolynomialEval
 
 @[expose] public section
 

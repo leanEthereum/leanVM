@@ -55,9 +55,9 @@ code of it is copied.
 
 namespace LeanVM.Extraction
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash
-openCompPoly
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash
+open CompPoly
 
 /-! ### 1. The announced sizes and the stack's root -/
 
@@ -169,9 +169,9 @@ end LeanVM.Extraction
 
 namespace LeanVM.Extraction
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash
-openCompPoly
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash
+open CompPoly
 
 /-- The stack of `2^μ` words whose lane `u` is `cs[u]`: cell `i` is entry `i mod 2^κ` of lane
 `⌊i / 2^κ⌋`, `κ = μ − 6` (of a decoded lane's `2^(κ+1)` coefficients, its low part). -/
@@ -235,9 +235,9 @@ end LeanVM.Extraction
 
 namespace LeanVM
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-openCommon
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Common
 
 /-! ## The transcript's extractor -/
 

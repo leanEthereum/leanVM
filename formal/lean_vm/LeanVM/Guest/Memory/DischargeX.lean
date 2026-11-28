@@ -31,7 +31,7 @@ header too, which the memory holds as the root's frame does (`DischargeHyps.fixe
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

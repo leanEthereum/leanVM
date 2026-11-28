@@ -37,10 +37,10 @@ Along a history whose walk ends at the runner's node (`Hs.walk h = S`), they are
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Compile.Rom LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Verifier
-openOracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier
+open OracleComp OracleSpec
 
 @[expose] public section
 

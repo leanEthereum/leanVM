@@ -28,9 +28,9 @@ specializations.
 
 namespace LeanVM.Guest.B1.Da
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
-openLeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (CompleteAtDTB completeAt_flatOutDTB flatCalls flatMap_loadsEv noLoadIte)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 

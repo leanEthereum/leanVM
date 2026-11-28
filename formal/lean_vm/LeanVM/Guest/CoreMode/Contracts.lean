@@ -51,7 +51,7 @@ end LeanVM.Guest.Exec.Trie
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Exec LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Exec LeanVM.Core.Memory
 open LeanVM.Guest.Check (getF)
 
 variable {κ : ℕ}

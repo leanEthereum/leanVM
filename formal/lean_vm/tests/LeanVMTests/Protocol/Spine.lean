@@ -20,9 +20,9 @@ procedures and the kernel computes degrees.
 
 namespace LeanVMTests.Protocol.Spine
 
-openLeanVM.Parameters LeanVM.Protocol LeanVMTests.Protocol.Toy CompPoly CPoly OracleComp
+open LeanVM.Parameters LeanVM.Protocol LeanVMTests.Protocol.Toy CompPoly CPoly OracleComp
   Interaction Interaction.Oracle Interaction.Oracle.Security Typed
-open scopedNNReal
+open scoped NNReal
 
 /-! ## The toy instance is honest -/
 

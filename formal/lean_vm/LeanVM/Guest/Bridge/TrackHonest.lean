@@ -21,7 +21,7 @@ The honest memory's tree, its temporaries re-chosen, pops the same (`pops_retemp
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Node
 open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode KFactsAll CntRetemp)
 open LeanVM.Guest.Budget (MainCompleteP)
 open LeanVM.Guest.B1 (LowDef)

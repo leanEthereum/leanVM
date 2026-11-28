@@ -24,7 +24,7 @@ calling itself, `relIn_of_flat` at `C = relN rd n` gives the induction on the de
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 
 @[expose] public section
 

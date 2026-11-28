@@ -25,8 +25,8 @@ loading from `R` only. `ptrIn_ofK`: a run from `g^b` lies in `R` when `b ..< b +
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Guest.Lift
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Guest.Lift
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

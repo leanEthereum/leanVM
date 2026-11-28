@@ -44,7 +44,7 @@ pinned in its own body (`upChk`).
 
 namespace LeanVM.Guest.Res
 
-openLeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (spine allocOf loadPtr ptrOk blockAll)
 
 @[expose] public section

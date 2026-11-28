@@ -24,7 +24,7 @@ a body smaller than the fuel (`blkSize body < X.fuel`) suffices. `alignOk_of_pai
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Bridge
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Bridge
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 
 @[expose] public section

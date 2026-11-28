@@ -28,9 +28,9 @@ The instance's columns are given as arrays `cols`, indexed by the verifier's glo
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
-openLeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete
 open LeanVM.Protocol (Column)
 
 @[expose] public section

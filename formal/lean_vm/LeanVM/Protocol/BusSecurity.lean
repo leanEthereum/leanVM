@@ -53,8 +53,8 @@ Written from the specification and the protocol's relations; nothing is transcri
 
 namespace LeanVM.Protocol
 
-openLeanVM.Parameters CompPoly CMlPolynomialEval OracleComp OracleSpec
-open scopedNNReal
+open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp OracleSpec
+open scoped NNReal
 
 @[expose] public section
 

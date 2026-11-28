@@ -18,7 +18,7 @@ public import LeanVM.Guest.WithHash
 
 namespace LeanVM.Da
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

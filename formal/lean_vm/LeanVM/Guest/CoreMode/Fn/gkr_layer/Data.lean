@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_layer
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

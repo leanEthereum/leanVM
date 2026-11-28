@@ -44,10 +44,10 @@ from the facts it names (`AllocGaps`).
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
-openLeanVM.Core hiding Hint
-openLeanVM.Guest.Bridge hiding St
-openLeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core hiding Hint
+open LeanVM.Guest.Bridge hiding St
+open LeanVM.Prover.Exec
 open LeanVM.Guest.End (mainEntry)
 
 @[expose] public section

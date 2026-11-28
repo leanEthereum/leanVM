@@ -31,7 +31,7 @@ final degree `d = 2^κ - 1 + k` and threshold `A = Aend - (k - j)` (`roundN`, `r
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openFinset
+open Finset
 
 @[expose] public section
 

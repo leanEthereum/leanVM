@@ -15,7 +15,7 @@ advice's there (`ctx_hints`), the advice's pcs increasing (`adviceHints_incr`), 
 
 namespace LeanVM.Guest.Mode
 
-openLeanVM.Semantics LeanVM.Prover.Exec
+open LeanVM.Semantics LeanVM.Prover.Exec
 
 public section
 

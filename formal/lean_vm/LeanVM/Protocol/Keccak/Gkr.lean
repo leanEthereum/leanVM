@@ -47,9 +47,9 @@ input at `inst` passes every check here (the phase drawing `inst` charges that, 
 
 namespace LeanVM.Protocol.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
-open scopedENNReal
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
+open scoped ENNReal
 
 @[expose] public section
 

@@ -42,9 +42,9 @@ calls, and its completeness is stated under any call relation holding of every h
 namespace LeanVM.Guest.B1.Sig
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
-openHashSig HashSig.OverPermutation
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open HashSig HashSig.OverPermutation
 
 @[expose] public section
 

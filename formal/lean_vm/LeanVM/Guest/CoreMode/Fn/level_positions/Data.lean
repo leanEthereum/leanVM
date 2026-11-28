@@ -14,7 +14,7 @@ import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

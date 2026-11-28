@@ -25,8 +25,8 @@ first forward answers gives the same digest (`keccak256_of_lookupEvaluation`).
 
 namespace LeanVM.Extraction.AS
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.KeccakHash Common
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash Common
 
 @[expose] public section
 

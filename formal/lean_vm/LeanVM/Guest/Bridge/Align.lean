@@ -16,7 +16,7 @@ public import LeanVM.Guest.Bridge.AlignRun
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Core
+open LeanVM.Core
 open LeanVM.Guest.Exec (natSeq_eq)
 
 public section

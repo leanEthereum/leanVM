@@ -16,9 +16,9 @@ public import LeanVM.Guest.Count.Deployed
 
 namespace LeanVM.Guest.Budget
 
-openLeanVM.Guest.Completeness
+open LeanVM.Guest.Completeness
 
-openLeanVM.Node
+open LeanVM.Node
 open LeanVM.Guest.End (GuestCompleteWithin bytecode bytecode_length)
 
 @[expose] public section

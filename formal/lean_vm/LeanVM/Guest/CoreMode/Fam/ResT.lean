@@ -31,10 +31,10 @@ entry is function `j`'s.
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Res (termChk endOfFn bodyOf entL ProgOk CtrOk endVal)
 open LeanVM.Guest.B2C (idxOf entryOf fn_of_idx idxOf_of_find shareOk_of chainApart_of read_argsL)
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

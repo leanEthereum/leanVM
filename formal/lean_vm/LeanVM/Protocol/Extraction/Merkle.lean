@@ -34,8 +34,8 @@ import LeanVM.Protocol.WithHash
 
 namespace LeanVM.Extraction.MerkleProofs
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-openLeanVM.Extraction
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Extraction
 
 public section
 

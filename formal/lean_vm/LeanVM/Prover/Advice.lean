@@ -22,7 +22,7 @@ advice.
 
 namespace LeanVM.Prover.AdviceText
 
-openLeanVM.Parameters LeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Prover.Exec
 
 /-- A hexadecimal digit's value. -/
 def hexDigitOf? (c : Char) : Option ℕ :=

@@ -29,8 +29,8 @@ roots, each of height at most the stack tree's and width `32` to `64` (`ladderRo
 
 namespace LeanVM.Cost.Bounds.AS
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Verifier
-openLeanVM.Extraction.AS LeanVM.Extraction.Fast LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Verifier
+open LeanVM.Extraction.AS LeanVM.Extraction.Fast LeanVM.Protocol.Compile
 
 public section
 

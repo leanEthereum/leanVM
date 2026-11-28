@@ -32,9 +32,9 @@ agree, which they do at the root at the latest: there the bytes differ and the d
 
 namespace LeanVM.Guest.Child
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Node
-openLeanVM.Guest.Completeness LeanVM.Guest.B1.VerifySub
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Node
+open LeanVM.Guest.Completeness LeanVM.Guest.B1.VerifySub
 
 @[expose] public section
 

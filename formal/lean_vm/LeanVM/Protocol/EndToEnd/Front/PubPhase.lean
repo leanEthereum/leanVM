@@ -62,9 +62,9 @@ predicate holds of every stack (`aux_none`).
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.KeccakHash OracleComp CompPoly CMlPolynomialEval
-open scopedENNReal NNReal
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakHash OracleComp CompPoly CMlPolynomialEval
+open scoped ENNReal NNReal
 
 @[expose] public section
 

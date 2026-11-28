@@ -21,7 +21,7 @@ holds at every honest instance (`Res.insts_down` from the root).
 
 namespace LeanVM.Guest.Res
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 public section
 
@@ -33,7 +33,7 @@ end LeanVM.Guest.Res
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 public section
 

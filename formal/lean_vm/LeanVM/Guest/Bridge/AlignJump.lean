@@ -16,7 +16,7 @@ The checks a jump passed (`ite_step`, `call_step`, `callIf_step`, `ret_step`: wh
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Check (getF)
 
 public section

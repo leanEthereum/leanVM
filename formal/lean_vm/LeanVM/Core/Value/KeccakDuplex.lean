@@ -33,8 +33,8 @@ cells (zeros past them) and whose cells `8..12` are `sp`'s last five.
 
 namespace LeanVM.Core.Value.Keccak
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Core.Value.KeccakEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core.Value.KeccakEval
 
 @[expose] public section
 

@@ -18,8 +18,8 @@ for its frame predicate `guestQ` (`frameSpec_guest`).
 
 namespace LeanVM.Guest.Mode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
-openLeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

@@ -26,9 +26,9 @@ tree over the cell index has the top leaves (`topLeaf_eq`).
 
 namespace LeanVM.Guest.B1.Da
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (eOfNat gen)
-openLeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 
 @[expose] public section
 

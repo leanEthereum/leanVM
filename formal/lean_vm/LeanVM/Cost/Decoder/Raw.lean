@@ -19,8 +19,8 @@ at the tables built (`xmssRawT_eq`, `sphincsRawT_eq`).
 
 namespace LeanVM.Cost.Decoder
 
-openLeanVM.Cost LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
-openLeanVM.Protocol.Verifier LeanVM.Node LeanVM.Extraction.Fast LeanVM.Guest.Fast
+open LeanVM.Cost LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
+open LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Extraction.Fast LeanVM.Guest.Fast
 
 @[expose] public section
 

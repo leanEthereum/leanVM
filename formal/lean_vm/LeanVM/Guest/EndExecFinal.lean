@@ -45,12 +45,12 @@ the cells the hints use (`hintsUsed_alignA`), the hint tracks' invariant `YFin` 
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Node
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Guest.Completeness
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Node
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Guest.Completeness
 open LeanVM.Guest.Bridge (alignA)
-openLeanVM.Prover.Exec
-open scopedENNReal
+open LeanVM.Prover.Exec
+open scoped ENNReal
 
 /-! ## Hint invariants in conjunction -/
 

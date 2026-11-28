@@ -18,7 +18,7 @@ are the exponents of its operands (`OpOf`).
 
 namespace LeanVM.Prover.Exec
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

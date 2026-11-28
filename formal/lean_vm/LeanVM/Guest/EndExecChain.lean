@@ -20,8 +20,8 @@ import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Bridge
-openLeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Bridge
+open LeanVM.Guest.B2C
 
 public section
 

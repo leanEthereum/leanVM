@@ -16,8 +16,8 @@ reads the same frames by the functions' indices (`fn_idx%`, `Guest/CoreRef.lean`
 
 namespace LeanVM.Guest.Fast
 
-openLeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Da LeanVM.Protocol.Verifier
-openLeanVM.Guest.B1.Main
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Da LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Main
 
 @[expose] public section
 

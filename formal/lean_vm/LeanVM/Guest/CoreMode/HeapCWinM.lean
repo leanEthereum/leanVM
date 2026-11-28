@@ -23,7 +23,7 @@ summaries and end at stated serials; consecutive arm windows chain (`armsWins_ch
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq)
 
 @[expose] public section

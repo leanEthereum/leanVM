@@ -31,8 +31,8 @@ public section
 
 namespace LeanVM.Wire
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile
 
 /-! ## The transcribed decoding is the one with a hash -/
 

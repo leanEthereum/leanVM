@@ -27,10 +27,10 @@ from an iteration on, its frames at any `fp` and the rest at any `c` past them, 
 namespace LeanVM.Guest.Memory
 
 
-openLeanVM.Core LeanVM.Core.Memory
-openLeanVM.Core.Memory
+open LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Core.Memory
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -355,7 +355,7 @@ end LeanVM.Guest.Memory
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

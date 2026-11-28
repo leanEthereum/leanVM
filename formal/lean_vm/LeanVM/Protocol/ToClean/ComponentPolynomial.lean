@@ -78,7 +78,7 @@ Clean's semantics of a flat component at `42fe4b26` (`Clean/Air/FlatComponent.le
 
 namespace Expression
 
-openCPoly
+open CPoly
 
 variable {F : Type} [Field F] [DecidableEq F]
 
@@ -171,7 +171,7 @@ end Expression
 
 namespace LeanVM.Protocol
 
-openCPoly Air.Flat
+open CPoly Air.Flat
 
 variable {F : Type} [FiniteField F] [DecidableEq F] {σ : Type}
 

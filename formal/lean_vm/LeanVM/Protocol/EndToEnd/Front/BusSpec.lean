@@ -33,9 +33,9 @@ keep it. This module specifies, in the calculus of `LeanVM.Protocol.Compile.Spec
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openOracleComp OracleSpec
-open scopedNNReal ENNReal
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open OracleComp OracleSpec
+open scoped NNReal ENNReal
 
 @[expose] public section
 

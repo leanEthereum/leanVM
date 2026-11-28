@@ -23,7 +23,7 @@ under divisibility (`yzDeg_le_of_dvd`).
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openPolynomial
+open Polynomial
 
 @[expose] public section
 

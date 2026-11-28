@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Selectors.InterfaceP
 
 namespace LeanVM.Guest.CoreMode.Own.column_selector
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

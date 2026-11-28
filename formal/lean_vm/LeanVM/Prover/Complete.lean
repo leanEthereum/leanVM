@@ -34,11 +34,11 @@ apply.
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-openLeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash
-openOracleComp OracleSpec
-open scopedENNReal
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash
+open OracleComp OracleSpec
+open scoped ENNReal
 
 /-! ## No proof is a rejection -/
 

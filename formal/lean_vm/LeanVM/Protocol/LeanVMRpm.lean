@@ -54,10 +54,10 @@ Every theorem depends only on `propext`, `Classical.choice` and `Quot.sound` (`L
 
 namespace LeanVM.Rpm
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-openOracleComp OracleSpec
-open scopedENNReal
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open OracleComp OracleSpec
+open scoped ENNReal
 
 /-! ## The duplex discipline on bytes -/
 

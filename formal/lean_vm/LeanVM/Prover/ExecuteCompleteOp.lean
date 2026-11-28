@@ -17,7 +17,7 @@ executor's instruction succeeds, keeps `Fine`, extends the memory and moves to t
 
 namespace LeanVM.Prover.Exec
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

@@ -45,11 +45,11 @@ jump, `FrameHolds.site`).
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
-openLeanVM.Core hiding Hint
-openLeanVM.Guest.Bridge hiding St
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Core hiding Hint
+open LeanVM.Guest.Bridge hiding St
 open LeanVM.Guest.Check (getF)
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

@@ -22,9 +22,9 @@ the last one `7n` on) and the running products (of the `35` at `w 2317`).
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Protocol.Verifier
-openLeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 

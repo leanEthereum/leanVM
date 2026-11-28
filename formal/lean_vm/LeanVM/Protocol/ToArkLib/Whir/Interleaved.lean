@@ -39,7 +39,7 @@ of distinct interleaved codewords that the Johnson bound consumes.
 
 namespace LeanVM.Protocol.Whir
 
-openFinset
+open Finset
 
 @[expose] public section
 

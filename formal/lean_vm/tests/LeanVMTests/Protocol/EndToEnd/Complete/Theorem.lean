@@ -16,10 +16,10 @@ verifier's tables' bus and constraints the instance's.
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Theorem
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-openLeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
-openLeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-openLeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
 open Air.Flat (EnsembleWitness)
 
 -- Matching a statement against a theorem must not unfold the simulation into the scripts.

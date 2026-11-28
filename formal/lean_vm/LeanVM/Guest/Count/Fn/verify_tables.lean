@@ -18,7 +18,7 @@ public import LeanVM.Compiler.KernelLit
 
 namespace LeanVM.Guest.Count
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
 
 @[expose] public section
 

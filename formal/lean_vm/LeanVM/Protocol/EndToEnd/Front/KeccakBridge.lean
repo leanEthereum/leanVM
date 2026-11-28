@@ -45,12 +45,12 @@ ring switching starts from (`KeccakOut`).
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa CompPoly CMlPolynomialEval
 open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind RetOK.bind_true)
 open LeanVM.Protocol.TableSumcheck (Data tableOut)
-openFinset
-open scopedNNReal ENNReal
+open Finset
+open scoped NNReal ENNReal
 
 @[expose] public section
 

@@ -35,7 +35,7 @@ code per level (`codes i`: message variables `κ_i` after its folds, rate, folds
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   LeanVM.Protocol.Whir LeanVM.Protocol.EndToEnd Finset
 
 @[expose] public section

@@ -38,7 +38,7 @@ tail and the function.
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
 

@@ -22,7 +22,7 @@ by `Bridge.slice_rest` and `pairGo_append`).
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest.Bridge
+open LeanVM.Guest.Bridge
 open LeanVM.Core (Stmt)
 open LeanVM.Guest.Exec (Trie)
 

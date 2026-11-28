@@ -28,7 +28,7 @@ template uses `coreRunB`, which assumes no adjacency.
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Core
+open LeanVM.Core
 
 @[expose] public section
 
@@ -71,7 +71,7 @@ end
 
 public meta section
 
-openLean Elab Term Meta
+open Lean Elab Term Meta
 
 /-- `idxs% «f__L» lo hi`: the list of `idx% «f__L{k}»`, `lo ≤ k < hi`, the positions in
 `coreProgram` of a family's specializations by their stable names. -/

@@ -31,7 +31,7 @@ The candidates are `LeanVM.Protocol.EndToEnd.Candidates`: the stack's block `u` 
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Whir
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Whir
   LeanVM.Protocol.EndToEnd
 
 @[expose] public section

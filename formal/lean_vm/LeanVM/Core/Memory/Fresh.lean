@@ -35,7 +35,7 @@ block's, and its returned values are uses (`walk_within`).
 
 namespace LeanVM.Core.Memory
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

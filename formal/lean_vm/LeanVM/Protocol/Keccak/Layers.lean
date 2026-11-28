@@ -23,9 +23,9 @@ doom of the claim at depth `12`, on the committed inputs.
 
 namespace LeanVM.Protocol.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.EndToEnd.Front
-open scopedENNReal
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Front
+open scoped ENNReal
 
 @[expose] public section
 

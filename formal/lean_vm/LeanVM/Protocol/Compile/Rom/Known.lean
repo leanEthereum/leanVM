@@ -38,7 +38,7 @@ final inequality (`LeanVM.Protocol.Compile.Rom.Final`) uses.
 
 namespace LeanVM.Protocol.Compile.Rom
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 
 @[expose] public section
 

@@ -22,21 +22,21 @@ level builds once (`readerTabsC`) and passes.
 
 namespace LeanVM.Cost.Decoder
 
-openLeanVM.Cost LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
-openLeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Cost LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
+open LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 
 /-! ## Each callee's witness off its frame, keyed by index -/
 
-openLeanVM.Guest.Fast in
+open LeanVM.Guest.Fast in
 /-- The leanXMSS signature `main_loop2`'s iteration on `args` checks (index `37`: the check is
 inline there), the readers' tables `R` given. -/
 noncomputable def xmssAtFrame (R : ReaderTabs) (Vn : NFrames) (args : List E) :
     LeanXmss.Signature :=
   xmssSigOfA R.xmss (Vn (fn_idx% main_loop2) args [])
 
-openLeanVM.Guest.Fast in
+open LeanVM.Guest.Fast in
 /-- The leanSPHINCS signature checked at slot address `p` (`verify_sig_lean_sphincs`), off
 its frame and its three `sp_wots` frames, the readers' tables `R` given. -/
 noncomputable def sphincsAtFrame (R : ReaderTabs) (σ : Val) (Vn : NFrames) (p : E) :
@@ -45,20 +45,20 @@ noncomputable def sphincsAtFrame (R : ReaderTabs) (σ : Val) (Vn : NFrames) (p :
   sphincsSigOfA R.sphincs s (Vn (fn_idx% sp_wots) (spWotsArgs s 0) (spWotsRets s 0))
     (Vn (fn_idx% sp_wots) (spWotsArgs s 1) (spWotsRets s 1)) (Vn (fn_idx% sp_wots) (spWotsArgs s 2) (spWotsRets s 2))
 
-openLeanVM.Guest.Fast in
+open LeanVM.Guest.Fast in
 /-- The DA matrix `da_verify` checks on the call's words, the logarithm's tables `D`
 given. -/
 noncomputable def daAtFrame (D : LeanVM.Extraction.Fast.DiscreteLogTables) (Vn : NFrames)
     (args rets : List E) : LeanVM.Da.MatrixWitness :=
   dvWitND D (Vn (fn_idx% da_verify) args rets) Vn
 
-openLeanVM.Guest.Fast in
+open LeanVM.Guest.Fast in
 /-- A child's proof at its `verify_sub` call's words, the readers' tables `R` given. -/
 noncomputable def proofAtFrame (R : ReaderTabs) (rd : Reader) (Vn : NFrames) (cl : E → E → ℕ)
     (args : List E) : LeanVM.Protocol.Compile.Proof :=
   vsPiOfA R.whir rd (Vn (fn_idx% verify_sub) args []) Vn cl
 
-openLeanVM.Guest.Fast in
+open LeanVM.Guest.Fast in
 /-- The batching's hints at `aggregate_claims`' call's words. -/
 noncomputable def hintsAtFrame (rd : Reader) (Vn : NFrames) (args : List E) : BatchingHints :=
   aggHints rd (Vn (fn_idx% aggregate_claims) args [])

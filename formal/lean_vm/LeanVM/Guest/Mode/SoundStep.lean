@@ -11,8 +11,8 @@ The words an instruction leaves (`mul_vals`, `set_vals`, `deref_vals`,
 
 namespace LeanVM.Guest.Mode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
-openLeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

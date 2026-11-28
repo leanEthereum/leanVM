@@ -25,8 +25,8 @@ namespace LeanVM.Guest.B1
 
 
 
-openLeanVM.Core
-openLeanVM.Core
+open LeanVM.Core
+open LeanVM.Core
 /-- A binary trie of values, branching on a key's bits from the low end. -/
 inductive KeyTrie (α : Type) where
   | leaf (vs : List α)

@@ -22,7 +22,7 @@ public meta section
 
 namespace LeanVM.Guest.CoreMode.Fam.ParamRef
 
-openLean Elab Term
+open Lean Elab Term
 
 /-- The elements of a list literal. -/
 partial def listElems (e : Expr) : List Expr :=

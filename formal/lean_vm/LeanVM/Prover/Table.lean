@@ -25,11 +25,11 @@ public import LeanVM.Prover.Sumcheck
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete Finset
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete Finset
 open LeanVM.Protocol.EndToEnd (boolPoint)
 open LeanVM.Protocol.EndToEnd.Complete (coeffsOf hSumcheck)
-openLeanVM.Protocol.EndToEnd.Complete
+open LeanVM.Protocol.EndToEnd.Complete
 
 @[expose] public section
 

@@ -40,10 +40,10 @@ as random oracles.
 
 namespace LeanVM.Guest.Batch
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-openLeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Rom LeanVM.Node OracleComp OracleSpec
-open scopedENNReal
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Rom LeanVM.Node OracleComp OracleSpec
+open scoped ENNReal
 
 @[expose] public section
 
@@ -369,7 +369,7 @@ end Cert
 
 section Costs
 
-openVerifierProgram
+open VerifierProgram
 
 theorem costs_require (q : Prop) (inst : Decidable q) {n : ℕ} :
     Costs 0 (@VerifierProgram.require q inst) n fun _ ↦ q :=

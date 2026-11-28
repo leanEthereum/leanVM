@@ -38,8 +38,8 @@ change, and this file's references with them (a renaming, the proofs unchanged).
 
 namespace LeanVM.Cost.Bounds
 
-openLeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters
-openLeanVM.Extraction LeanVM.Extraction.Fast
+open LeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Extraction LeanVM.Extraction.Fast
 
 public section
 
@@ -115,7 +115,7 @@ theorem digestOfScalars_cost (hP : Includes P digestOfScalarsC.costDeps) (s : E 
 
 /-! ## The ladder -/
 
-openLeanVM.Parameters.Whir in
+open LeanVM.Parameters.Whir in
 theorem length_levelsFrom : ∀ (fuel rem pf pr red : ℕ), (levelsFrom fuel rem pf pr red).length ≤ fuel
   | 0, _, _, _, _ => by simp [levelsFrom]
   | fuel + 1, rem, pf, pr, red => by
@@ -127,7 +127,7 @@ theorem length_levelsFrom : ∀ (fuel rem pf pr red : ℕ), (levelsFrom fuel rem
       simp only [List.length_cons]
       omega
 
-openLeanVM.Parameters.Whir in
+open LeanVM.Parameters.Whir in
 /-- The ladder's levels after the first: at most `44` per level. -/
 theorem levelsFrom_cost (hP : Includes P Auto.LeanVM.Parameters.Whir.levelsFrom.c228.costDeps) :
     ∀ (fuel rem pf pr red : ℕ), fuel < 2 ^ 64 → rem < 2 ^ 64 → pr + pf + 4 * fuel < 2 ^ 63 →
@@ -151,7 +151,7 @@ theorem levelsFrom_cost (hP : Includes P Auto.LeanVM.Parameters.Whir.levelsFrom.
     · simp only [h5, ↓reduceIte, show 4 ≤ rem by omega]
       omega
 
-openLeanVM.Parameters.Whir in
+open LeanVM.Parameters.Whir in
 theorem shape_cost (hP : Includes P shapeC.costDeps) (μ R : ℕ) (hμ : μ ≤ 64) (hR : R ≤ 2 ^ 32) :
     machineCost P shapeC.costIdx [encodeValue μ, encodeValue R] ≤ 44 * μ + 31 := by
   rw [shapeC.costEq P hP]
@@ -160,17 +160,17 @@ theorem shape_cost (hP : Includes P shapeC.costDeps) (μ R : ℕ) (hμ : μ ≤ 
   rw [limbs_of_lt (by omega : μ < 2 ^ 64), limbs_of_lt (by simp [initialFold])]
   omega
 
-openLeanVM.Parameters.Whir in
+open LeanVM.Parameters.Whir in
 theorem queryTable_rows : ∀ r ∈ queryTable, r.length = 15 ∧ ∀ q ∈ r, q.length ≤ 6 := by
   decide +kernel
 
-openLeanVM.Parameters.Whir in
+open LeanVM.Parameters.Whir in
 theorem queryTable_row_length (i : ℕ) : (queryTable.getD i []).length ≤ 15 := by
   rcases List.getD_mem_or queryTable i [] with h | h
   · exact le_of_eq (queryTable_rows _ h).1
   · rw [h]; simp
 
-openLeanVM.Parameters.Whir in
+open LeanVM.Parameters.Whir in
 theorem queryTable_queries_length (i j : ℕ) : ((queryTable.getD i []).getD j []).length ≤ 6 := by
   rcases List.getD_mem_or (queryTable.getD i []) j [] with h | h
   · rcases List.getD_mem_or queryTable i [] with h' | h'
@@ -178,7 +178,7 @@ theorem queryTable_queries_length (i j : ℕ) : ((queryTable.getD i []).getD j [
     · rw [h'] at h; simp at h
   · rw [h]; simp
 
-openLeanVM.Parameters.Whir in
+open LeanVM.Parameters.Whir in
 /-- The ladder of a shape: at most `3496`. -/
 theorem ladder_cost (hP : Includes P ladderC.costDeps) (μ R : ℕ) (hμ : μ < 2 ^ 64)
     (hR : R < 2 ^ 64) : machineCost P ladderC.costIdx [encodeValue μ, encodeValue R] ≤ 3496 := by
@@ -219,7 +219,7 @@ theorem ladder_cost (hP : Includes P ladderC.costDeps) (μ R : ℕ) (hμ : μ < 
     · simp only [he, ↓reduceIte]; omega
   · split_ifs <;> simp_all
 
-openLeanVM.Parameters.Whir in
+open LeanVM.Parameters.Whir in
 theorem ladder_head {μ R : ℕ} {lv : Level} {rest : List Level}
     (h : ladder μ R = some (lv :: rest)) : lv.fold = initialFold ∧ lv.logInvRate = R := by
   unfold ladder at h
@@ -268,15 +268,15 @@ theorem log2Strict_cost (hP : Includes P log2StrictC.costDeps) (v : ℕ) (hv : v
 
 /-! ## The `KECCAK` slots -/
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem globalColumnBases_length : globalColumnBases.length = 6 := by
   rw [FastLib.globalColumnBasesLit]; rfl
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem keccakBase : globalColumnBases.getD opKeccak 0 = 66 := by
   rw [FastLib.globalColumnBasesLit]; rfl
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 /-- A column's `KECCAK` slot: at most `2522`. -/
 theorem keccakSlot_cost (hP : Includes P keccakSlotC.costDeps) (c : ℕ) (hc : c < 2 ^ 64) :
     machineCost P keccakSlotC.costIdx [encodeValue c] ≤ 2522 := by
@@ -372,7 +372,7 @@ theorem offsetsInv_step (sizes : List ℕ) (hs : ∀ x ∈ sizes, x ≤ 40) (acc
     · dsimp only; omega
   · dsimp only; omega
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem stackOffsets_bounds (sizes : List ℕ) (hn : sizes.length ≤ 200)
     (hs : ∀ x ∈ sizes, x ≤ 40) :
     (∀ x ∈ (stackOffsets sizes).1, x < 2 ^ 63) ∧ (stackOffsets sizes).2 ≤ 64 := by
@@ -402,7 +402,7 @@ theorem stackOffsets_bounds (sizes : List ℕ) (hn : sizes.length ≤ 200)
     omega
   · exact bitLength_lt (by omega)
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 /-- **The stack's offsets** of at most `200` blocks of at most `2^40` cells: at most `973716067`
 (`≈ 2^29.86`). -/
 theorem stackOffsets_cost (hP : Includes P stackOffsetsC.costDeps) (sizes : List ℕ)
@@ -484,7 +484,7 @@ theorem stackOffsets_cost (hP : Includes P stackOffsetsC.costDeps) (sizes : List
 
 /-! ## The placements -/
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem keccakOutputColumns_facts :
     keccakOutputColumns.length = 25 ∧ ∀ x ∈ keccakOutputColumns, x < 2 ^ 64 := by
   rw [FastLib.keccakOutputColumnsLit]
@@ -492,7 +492,7 @@ theorem keccakOutputColumns_facts :
   simp only [List.mem_map, List.mem_range] at hx
   omega
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem keccakSlot_lt {c v : ℕ} (h : keccakSlot c = some v) : v < 64 := by
   unfold keccakSlot at h
   split_ifs at h
@@ -503,7 +503,7 @@ theorem keccakSlot_lt {c v : ℕ} (h : keccakSlot c = some v) : v < 64 := by
     obtain ⟨hk', -⟩ := List.idxOf?_eq_some_iff.1 hk
     simp at hk'; omega
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 /-- The test whether a column is placed in a block of its own: at most `3597`. -/
 theorem placementsLam0_cost (hP : Includes P placementsOfC.lam0.costDeps) (c : ℕ) (hc : c < 2 ^ 64) :
     machineCost P placementsOfC.lam0.costIdx [encodeValue c] ≤ 3597 := by
@@ -522,7 +522,7 @@ theorem placementsLam0_cost (hP : Includes P placementsOfC.lam0.costDeps) (c : �
   cases keccakSlot c <;> simp only [Option.isNone_none, Option.isNone_some, ↓reduceIte,
     Bool.false_eq_true] <;> omega
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 /-- **The placements** of at most `200` columns of log-sizes at most `40`: at most `977100324`. -/
 theorem placementsOf_cost (hP : Includes P placementsOfC.costDeps) (kappas : List ℕ)
     (hn : kappas.length ≤ 200) (hk : ∀ x ∈ kappas, x ≤ 40) :
@@ -652,7 +652,7 @@ theorem placementsOf_cost (hP : Includes P placementsOfC.costDeps) (kappas : Lis
 
 /-! ## The layout -/
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem log2Ceil_le {r : ℕ} (h : r ≤ 2 ^ 30) : log2Ceil r ≤ 30 := by
   unfold log2Ceil bitLength
   split
@@ -660,11 +660,11 @@ theorem log2Ceil_le {r : ℕ} (h : r ≤ 2 ^ 30) : log2Ceil r ≤ 30 := by
   · have : Nat.log2 (r - 1) < 30 := (Nat.log2_lt (by omega)).2 (by omega)
     omega
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem log2Ceil_lt {r : ℕ} (h : r < 2 ^ 64) : log2Ceil r ≤ 64 := by
   unfold log2Ceil; exact bitLength_lt (by omega)
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem log2Strict_le {v k : ℕ} (hv : v < 2 ^ 64) (h : log2Strict v = some k) : k ≤ 64 := by
   unfold log2Strict at h
   split_ifs at h
@@ -672,13 +672,13 @@ theorem log2Strict_le {v k : ℕ} (hv : v < 2 ^ 64) (h : log2Strict v = some k) 
   have := bitLength_lt hv
   omega
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem tableLogFloors_eq : tableLogFloors = [0, 0, 0, 0, 0, 9] := rfl
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem qkeccakSlotBits_eq : qkeccakSlotBits = 6 := by decide +kernel
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 /-- The tables' log-heights from their row counts. -/
 theorem heights_facts (rows : List ℕ) (hr : ∀ r ∈ rows, r ≤ 2 ^ 30) :
     (List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows tableLogFloors).length ≤ 6 ∧
@@ -700,7 +700,7 @@ theorem heights_facts (rows : List ℕ) (hr : ∀ r ∈ rows, r ≤ 2 ^ 30) :
   refine ⟨by simp [tableLogFloors_eq], key rows tableLogFloors hr (by
     rw [tableLogFloors_eq]; intro f hf; simp at hf; omega)⟩
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem columnKappas_facts (logMemory logBytecode : ℕ) (heights : List ℕ) (hm : logMemory ≤ 30)
     (hb : logBytecode ≤ 30) (hh : ∀ i, heights.getD i 0 ≤ 30) :
     (columnKappas logMemory logBytecode heights).length = 158 ∧
@@ -713,7 +713,7 @@ theorem columnKappas_facts (logMemory logBytecode : ℕ) (heights : List ℕ) (h
   rcases hx with (rfl | rfl | rfl | rfl | rfl | rfl) | ⟨p, -, -, rfl⟩
   all_goals first | omega | (have := hh opKeccak; omega) | (have := hh p.2; omega)
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 /-- **The layout's fields**: `8` per bytecode word, then at most `977122709`. -/
 theorem buildLayoutLite_cost (hP : Includes P buildLayoutLiteC.costDeps) (bytecode : List K)
     (logMemory : ℕ) (tableRows : List ℕ) (hb : bytecode.length < 2 ^ 63) (hm : logMemory < 2 ^ 64)
@@ -826,7 +826,7 @@ theorem buildLayoutLite_cost (hP : Includes P buildLayoutLiteC.costDeps) (byteco
 theorem kToNat_lt (a : K) : LeanVM.Protocol.Verifier.kToNat a < 2 ^ 64 := by
   rw [FastLib.kToNatLane]; exact UInt64.toNat_lt _
 
-openLeanVM.Protocol.Verifier in
+open LeanVM.Protocol.Verifier in
 theorem buildLayoutLite_stackLog {bytecode : List K} {logMemory : ℕ} {tableRows : List ℕ}
     {L : LayoutLite} (h : buildLayoutLite bytecode logMemory tableRows = some L) :
     L.stackLog ≤ 64 := by

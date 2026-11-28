@@ -59,8 +59,8 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Prover (Script)
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd Finset
 
 @[expose] public section
 

@@ -31,9 +31,9 @@ theirs (`Data.encT`), both generated (`Memory/GuestCallees`) and checked once (`
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Core.Memory
+open LeanVM.Core.Memory
 
-openLeanVM.Core
+open LeanVM.Core
 
 @[expose] public section
 

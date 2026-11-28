@@ -16,7 +16,7 @@ import LeanVM.Guest.Exact.SpWots.C1
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Core
+open LeanVM.Core
 
 public section
 

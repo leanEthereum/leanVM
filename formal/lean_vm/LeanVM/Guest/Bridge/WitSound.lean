@@ -21,7 +21,7 @@ offset `0` or written through from offset `0` by a heap hint on it.
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B2C
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B2C
 
 public section
 

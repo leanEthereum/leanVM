@@ -15,7 +15,7 @@ import LeanVM.Guest.B1.Whir.RateFree
 
 namespace LeanVM.Guest.Count
 
-openLeanVM.Core LeanVM.Guest.B1.Whir
+open LeanVM.Core LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

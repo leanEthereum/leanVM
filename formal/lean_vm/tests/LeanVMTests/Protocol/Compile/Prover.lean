@@ -19,7 +19,7 @@ zero-bit proof of work passes at the first nonce; the nonce found is the smalles
 
 namespace LeanVMTests.Protocol.Compile.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.KeccakHash
 
 /-- The word `n`. -/

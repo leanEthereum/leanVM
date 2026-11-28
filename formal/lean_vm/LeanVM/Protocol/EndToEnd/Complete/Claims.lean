@@ -39,8 +39,8 @@ An output lane's true value is that of the instance's derived column (`LeanIsa.d
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete CompPoly CMlPolynomialEval
 
 @[expose] public section
 

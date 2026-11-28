@@ -28,7 +28,7 @@ import LeanVM.ToMathlib.List
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Complete Finset
 open LeanVM.Protocol.EndToEnd (boolPoint)
 open LeanVM.Protocol.EndToEnd.Complete (consPart formPart FormsDeg2
   multilinearEval_boolPoint_getD)

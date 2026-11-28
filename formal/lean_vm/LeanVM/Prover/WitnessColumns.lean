@@ -28,9 +28,9 @@ run's skeletons, a child's witness by `childFor_trace`), `traceSizes` the sizes 
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
-openLeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
-openLeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Halting
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
+open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Halting
 open Air.Flat (EnsembleWitness)
 
 @[expose] public section

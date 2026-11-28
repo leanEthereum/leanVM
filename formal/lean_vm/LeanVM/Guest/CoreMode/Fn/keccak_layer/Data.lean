@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
 
 namespace LeanVM.Guest.CoreMode.Own.keccak_layer
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

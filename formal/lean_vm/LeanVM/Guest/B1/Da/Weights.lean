@@ -23,9 +23,9 @@ weights are the dual codeword of `z` (`WeightsAt`).
 
 namespace LeanVM.Guest.B1.Da
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Protocol.Verifier
-openLeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 
 @[expose] public section
 

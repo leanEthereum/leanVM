@@ -43,7 +43,7 @@ for `LeanVM.Protocol.Compile`, next to `Strategy`, for the honest provers of the
 
 namespace LeanVM.Prover.Script
 
-openLeanVM.Parameters LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.Compile
 
 @[expose] public section
 
@@ -121,7 +121,7 @@ end LeanVM.Prover.Script
 
 namespace LeanVM.Protocol.Whir.Complete
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover
 
 @[expose] public section
 

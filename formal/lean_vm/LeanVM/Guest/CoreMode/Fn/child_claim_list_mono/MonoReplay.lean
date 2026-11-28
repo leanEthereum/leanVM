@@ -31,9 +31,9 @@ end (`monoFramesU`, `monoFrames_sound` keeping every record), and the end equal 
 
 namespace LeanVM.Guest.Res
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
-openLeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

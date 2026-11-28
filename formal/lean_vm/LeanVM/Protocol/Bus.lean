@@ -92,8 +92,8 @@ the leaves, the decomposition), the verifier
 
 namespace LeanVM.Protocol
 
-openLeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec
-open scopedNNReal
+open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec
+open scoped NNReal
 
 @[expose] public section
 

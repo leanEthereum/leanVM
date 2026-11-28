@@ -19,7 +19,7 @@ public import LeanVM.Guest.Bridge.AlignRun
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Bridge
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Bridge
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 
 public section

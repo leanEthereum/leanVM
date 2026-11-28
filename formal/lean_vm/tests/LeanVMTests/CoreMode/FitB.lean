@@ -11,7 +11,7 @@ matching accepted one, so the check is not vacuous.
 
 namespace LeanVM.Guest.CoreMode.Test
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 /-- A callee's mode signature: its header and first argument written at entry, nothing else. -/
 def gNone : Mode.Sig :=

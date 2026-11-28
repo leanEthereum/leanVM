@@ -32,11 +32,11 @@ layout (`layer_kids`), placed by `completeAtDTB_of_relIn`; `completeAt_flatOutFB
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-openLeanVM.Core.Memory LeanVM.Guest.Lift LeanVM.Guest.B1.Fwd
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Lift LeanVM.Guest.B1.Fwd
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
-openLeanVM.Protocol.KeccakGkr
+open LeanVM.Protocol.KeccakGkr
 
 @[expose] public section
 

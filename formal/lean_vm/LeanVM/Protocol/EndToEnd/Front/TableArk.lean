@@ -32,9 +32,9 @@ the rounds' family. This module reads them as doom transitions:
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.TableSumcheck
-openCompPoly CMlPolynomialEval OracleComp OracleSpec
-open scopedNNReal ENNReal
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.TableSumcheck
+open CompPoly CMlPolynomialEval OracleComp OracleSpec
+open scoped NNReal ENNReal
 
 @[expose] public section
 

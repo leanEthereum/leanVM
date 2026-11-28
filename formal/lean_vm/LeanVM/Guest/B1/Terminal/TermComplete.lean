@@ -34,10 +34,10 @@ honest buffers (`termOwn`) need (`TermFacts`); without such a memory the stateme
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-openLeanVM.Protocol
-openLeanVM.Protocol.Verifier hiding gpow
-openLeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Protocol
+open LeanVM.Protocol.Verifier hiding gpow
+open LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section

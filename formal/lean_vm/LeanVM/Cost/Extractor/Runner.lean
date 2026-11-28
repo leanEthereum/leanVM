@@ -19,8 +19,8 @@ The extractor's compiled modules form one import chain: this module follows the 
 
 namespace LeanVM.Cost.Extractor
 
-openLeanVM.Cost LeanVM.Parameters LeanVM.Extraction LeanVM.Extraction.Fast
-openLeanVM.Protocol.Compile LeanVM.Semantics LeanVM.Cost.FastLib
+open LeanVM.Cost LeanVM.Parameters LeanVM.Extraction LeanVM.Extraction.Fast
+open LeanVM.Protocol.Compile LeanVM.Semantics LeanVM.Cost.FastLib
 
 public section
 
@@ -53,7 +53,7 @@ recomputed per cell and limb):
 * `keccakRoundShared`: `Keccak.round` with `cAt` written out; θ, ρπ and χ each built once per round;
 * `executeWithShared`: `executeWith` with Keccak-f of the input cells bound once per instruction. -/
 
-openLeanVM.Semantics.Keccak in
+open LeanVM.Semantics.Keccak in
 /-- `Keccak.round`, `cAt` written out. -/
 @[expose] def keccakRoundShared (a : KeccakState) (rc : UInt64) : KeccakState :=
   let c : Vector UInt64 5 := Vector.ofFn fun x ↦

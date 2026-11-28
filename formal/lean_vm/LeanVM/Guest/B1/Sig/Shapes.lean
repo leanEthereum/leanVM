@@ -32,7 +32,7 @@ inputs.
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Core LeanVM.Parameters
+open LeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 
@@ -87,7 +87,7 @@ def KC.isZero : KC → Bool
   | .zero => true
   | _ => false
 
-open scopedDec in
+open scoped Dec in
 /-- Whether a constant is `0x01`, the padding run's first cell. -/
 def isPadOne (c : E) : Bool := decide (c = word 1 0)
 

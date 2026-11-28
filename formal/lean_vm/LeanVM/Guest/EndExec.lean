@@ -45,13 +45,13 @@ honest-children forms are in `EndExecHonest.lean`.
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Node
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Node
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (hdrOf bytecode work publicInputOf)
 open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
-openLeanVM.Guest.Mode
-openLeanVM.Prover.Exec
-open scopedENNReal
+open LeanVM.Guest.Mode
+open LeanVM.Prover.Exec
+open scoped ENNReal
 
 @[expose] public section
 

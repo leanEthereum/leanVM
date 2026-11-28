@@ -36,8 +36,8 @@ bits: `tabs` is passed along, never read.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -325,14 +325,14 @@ def remLoopName : ℕ → String
   | 1 => name% «keccak_layer__L1_loop1»
   | _ => name% «keccak_layer__L0_loop1»
 
-openLeanVM.Compiler.KernelLit in
+open LeanVM.Compiler.KernelLit in
 kernel_rfl pack8_body456 : (fn% «keccak_layer__L1_loop0»).body = pack8T name% «keccak_layer__L1_loop0»
-openLeanVM.Compiler.KernelLit in
+open LeanVM.Compiler.KernelLit in
 kernel_rfl pack8_body458 : (fn% «keccak_layer__L0_loop0»).body = pack8T name% «keccak_layer__L0_loop0»
-openLeanVM.Compiler.KernelLit in
+open LeanVM.Compiler.KernelLit in
 kernel_rfl packRem_body457 : (fn% «keccak_layer__L1_loop1»).body = packRemT
     name% «keccak_layer__L1_loop1»
-openLeanVM.Compiler.KernelLit in
+open LeanVM.Compiler.KernelLit in
 kernel_rfl packRem_body459 : (fn% «keccak_layer__L0_loop1»).body = packRemT
     name% «keccak_layer__L0_loop1»
 

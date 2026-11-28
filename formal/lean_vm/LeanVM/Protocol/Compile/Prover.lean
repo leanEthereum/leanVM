@@ -80,7 +80,7 @@ reduces the position to its low `height` bits.
 
 namespace LeanVM.Protocol.Compile
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
 
 @[expose] public section
 

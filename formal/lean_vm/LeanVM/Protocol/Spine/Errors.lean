@@ -22,8 +22,8 @@ schedules and the errors charged to each challenge are in `LeanVM.Protocol.Spine
 
 namespace LeanVM.Protocol
 
-openLeanVM.Parameters
-open scopedNNReal
+open LeanVM.Parameters
+open scoped NNReal
 
 @[expose] public section
 

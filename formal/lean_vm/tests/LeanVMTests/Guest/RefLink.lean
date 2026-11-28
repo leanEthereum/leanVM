@@ -24,7 +24,7 @@ digits do not sum to `128`, and its completeness contract's hypotheses are satis
 
 namespace LeanVMTests.Guest.RefLink
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.Ref
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.Ref
 
 /-- `verify_merkle_cap__L2`, the function the mutants are checked against. -/
 noncomputable abbrev f := Fn.«verify_merkle_cap__L2».core
@@ -69,7 +69,7 @@ example : Linked Fn.«verify_merkle_cap__L4».core (mutant (mapCmd fun
 
 namespace Mini
 
-openLeanVM.Core
+open LeanVM.Core
 
 /-- The names of a function `(a, b)`: a hinted `x` with `log x < 2`, `m` the argument it selects,
 `o` the first cell of a `KECCAK` of `m` and `a`, asserted to be `b`. -/
@@ -257,7 +257,7 @@ end Mini
 
 namespace Sponge
 
-openLeanVM.Core
+open LeanVM.Core
 
 /-- The names: the argument, nine message cells, the state before block `b`, the two outputs. -/
 inductive SN where
@@ -308,8 +308,8 @@ end Sponge
 
 namespace SpWots
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1.Sig
-openLeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1.Sig
+open LeanVM.Protocol.Verifier
 
 example (rd : Reader) : ¬ MeaningSpWots rd [] [] := by
   rintro ⟨_, _, _, _, _, h, -⟩

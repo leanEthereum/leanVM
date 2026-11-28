@@ -41,7 +41,7 @@ bit-spreading square needs many more operations): a square is `mulKNat a a`.
 
 namespace LeanVM.Cost
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier BF64 BinaryField
+open LeanVM.Parameters LeanVM.Protocol.Verifier BF64 BinaryField
 
 @[expose] public section
 

@@ -33,7 +33,7 @@ relativised escape count (`card_foldBadR_le`), with no hypothesis beyond admissi
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openFinset Polynomial
+open Finset Polynomial
 
 @[expose] public section
 

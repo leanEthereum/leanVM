@@ -18,7 +18,7 @@ What the pass records is apart from the rest (`alignGo_acc`), so a state is its 
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 
 public section

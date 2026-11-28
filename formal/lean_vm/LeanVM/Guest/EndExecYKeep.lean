@@ -21,10 +21,10 @@ cursor by (`count_pairs`, `filter_flow`).
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
-openLeanVM.Core hiding Hint
-openLeanVM.Guest.Bridge hiding St
-openLeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Core hiding Hint
+open LeanVM.Guest.Bridge hiding St
+open LeanVM.Prover.Exec
 open LeanVM.Guest.End (mainEntry)
 
 public section

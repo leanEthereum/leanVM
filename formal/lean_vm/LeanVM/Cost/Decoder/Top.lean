@@ -26,8 +26,8 @@ once and passed down:
 
 namespace LeanVM.Cost.Decoder
 
-openLeanVM.Cost LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Located
-openLeanVM.Guest.B1 LeanVM.Guest.Fast LeanVM.Extraction.Fast LeanVM.Node
+open LeanVM.Cost LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Located
+open LeanVM.Guest.B1 LeanVM.Guest.Fast LeanVM.Extraction.Fast LeanVM.Node
 
 attribute [local instance] lexOrd
 

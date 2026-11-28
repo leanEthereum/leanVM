@@ -17,7 +17,7 @@ public import LeanVM.Guest.CoreRef
 
 namespace LeanVM.Guest.B1.Main
 
-openLeanVM.Core.Memory
+open LeanVM.Core.Memory
 
 @[expose] public section
 

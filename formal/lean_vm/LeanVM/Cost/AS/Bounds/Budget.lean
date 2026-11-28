@@ -26,8 +26,8 @@ descent's worst price, level 0's stack and `2^55` are within `2^max(58, 2μ + 9)
 
 namespace LeanVM.Cost.Bounds.AS
 
-openLeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Parameters
-openLeanVM.Protocol.Whir.Sound LeanVM.Extraction.AS
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Parameters
+open LeanVM.Protocol.Whir.Sound LeanVM.Extraction.AS
 
 public section
 

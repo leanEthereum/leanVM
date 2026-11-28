@@ -47,9 +47,9 @@ every challenge drawn after it and before the opening faces a single candidate."
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram
-openCompPoly CMlPolynomialEval
-open scopedENNReal
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram
+open CompPoly CMlPolynomialEval
+open scoped ENNReal
 
 @[expose] public section
 

@@ -23,7 +23,7 @@ the core IR by ranges (`RangeOk`, `CoreMode/Gen/LoopCheck*.lean`).
 
 namespace LeanVM.Guest.Res
 
-openLeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

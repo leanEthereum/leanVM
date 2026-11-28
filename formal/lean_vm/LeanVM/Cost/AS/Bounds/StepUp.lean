@@ -41,8 +41,8 @@ import LeanVM.Protocol.Extraction.Merkle
 
 namespace LeanVM.Cost.Bounds.AS
 
-openLeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
-openLeanVM.Protocol.Whir.Sound LeanVM.Prover
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Protocol.Whir.Sound LeanVM.Prover
 
 public section
 

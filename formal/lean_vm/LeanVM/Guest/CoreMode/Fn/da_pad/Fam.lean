@@ -15,7 +15,7 @@ import LeanVM.Guest.Data.ValNames.«da_pad»
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 
@@ -33,7 +33,7 @@ end LeanVM.Guest.CoreMode
 
 namespace LeanVM.Guest.CoreMode.Own.da_pad
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

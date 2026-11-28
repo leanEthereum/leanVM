@@ -35,7 +35,7 @@ specification (leanVM `127510d1`, `doc/leanvm/body/b-polynomial-commitment-schem
 
 namespace LeanVM.Protocol.Whir
 
-openFinset
+open Finset
 
 @[expose] public section
 

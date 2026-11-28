@@ -13,7 +13,7 @@ import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Core LeanVM.Guest.B1
+open LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 

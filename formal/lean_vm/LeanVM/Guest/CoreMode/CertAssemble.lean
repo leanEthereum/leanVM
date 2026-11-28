@@ -15,7 +15,7 @@ termination fact. `mainOk_guest`: `main`'s certificate starts as the prologue le
 
 namespace LeanVM.Guest.Mode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.EndExec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.EndExec
 
 @[expose] public section
 

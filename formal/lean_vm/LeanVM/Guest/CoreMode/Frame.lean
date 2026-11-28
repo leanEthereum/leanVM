@@ -50,7 +50,7 @@ weaker state.
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.Exec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Exec
 open LeanVM.Prover.Exec (Hint)
 
 @[expose] public section

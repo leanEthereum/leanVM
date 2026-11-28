@@ -54,7 +54,7 @@ verifier.
 
 namespace LeanVM.Protocol.Compile
 
-openLeanVM.Parameters
+open LeanVM.Parameters
 
 @[expose] public section
 

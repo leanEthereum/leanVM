@@ -22,7 +22,7 @@ The proof follows the pass along the path. Its environment is valid (`EnvOk`: ea
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF setF limbNat getF_eq setF_eq)
 open LeanVM.Guest.Value (eq_ofLimbs ofLimbs_mul_ofK ofLimbs_limb0)

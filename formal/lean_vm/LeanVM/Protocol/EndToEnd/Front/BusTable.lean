@@ -24,9 +24,9 @@ identities (`TableFid`) for every read of the right shape.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier
-open scopedNNReal ENNReal
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier
+open scoped NNReal ENNReal
 
 @[expose] public section
 
@@ -82,7 +82,7 @@ noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
 
 section LeanIsa
 
-openLeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.LeanIsa
 
 variable (prog : LeanIsaProgram) (s : Sizes) (input' : PublicInput)
 

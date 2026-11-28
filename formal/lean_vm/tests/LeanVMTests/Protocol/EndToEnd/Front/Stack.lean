@@ -16,8 +16,8 @@ import LeanVM.Protocol.EndToEnd.Complete.BusSide
 
 namespace LeanVMTests.Protocol.EndToEnd.Front.Stack
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 
 /-- Blocks named by their index, with ties among the sizes. -/
 def sizes : List ℕ := [1, 3, 0, 3, 2, 1]

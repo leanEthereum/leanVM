@@ -23,8 +23,8 @@ by a frame cell (`vs_caddrs`), and `verify_sub` is no loop. `vsEvL`: the evaluat
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-openLeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
 
 @[expose] public section
 

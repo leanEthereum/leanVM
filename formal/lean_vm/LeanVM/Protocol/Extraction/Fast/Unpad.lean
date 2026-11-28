@@ -20,8 +20,8 @@ the result and compares: about `3·|bs|`.
 
 namespace LeanVM.Extraction.Fast
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile Common
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile Common
 
 public section
 

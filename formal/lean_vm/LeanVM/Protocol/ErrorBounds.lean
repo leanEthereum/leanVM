@@ -22,7 +22,7 @@ With `V = verifierQueries = 13708`:
 
 namespace LeanVM
 
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

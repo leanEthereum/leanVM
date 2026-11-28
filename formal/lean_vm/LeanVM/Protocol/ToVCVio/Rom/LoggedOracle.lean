@@ -37,8 +37,8 @@ order-aware potential on logs is a bound about `randomOracle`
 
 namespace LeanVM.Protocol
 
-openOracleComp OracleSpec MeasureTheory
-open scopedENNReal
+open OracleComp OracleSpec MeasureTheory
+open scoped ENNReal
 
 @[expose] public section
 

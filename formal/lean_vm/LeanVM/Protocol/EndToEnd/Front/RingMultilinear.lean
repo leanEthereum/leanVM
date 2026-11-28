@@ -26,8 +26,8 @@ the coefficients and the placement.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier
-open scopedENNReal NNReal
+open LeanVM.Parameters LeanVM.Protocol.Verifier
+open scoped ENNReal NNReal
 
 @[expose] public section
 

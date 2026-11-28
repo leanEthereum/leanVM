@@ -17,7 +17,7 @@ heap cell written (`HeapRd`).
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 open LeanVM.Prover.Exec (Mem maxCells gpow_inj Mem.le_trans Mem.get_of_written Fine refMem refRd_img runOp
   Agree)
 open LeanVM.Guest.Mode (Names written_of_get written_mono names_inj Reads ZNz opOfOff)

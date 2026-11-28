@@ -15,8 +15,8 @@ import all LeanVM.Guest.Data.Functions
 namespace LeanVM.Guest.Memory
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

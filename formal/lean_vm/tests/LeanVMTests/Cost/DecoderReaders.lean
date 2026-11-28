@@ -23,8 +23,8 @@ is a run, compiled (`lake exe test-runs`).
 
 namespace LeanVMTests.Cost.DecoderReaders
 
-openLeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Core LeanVM.Guest.Fast
-openLeanVM.Protocol.Verifier
+open LeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Core LeanVM.Guest.Fast
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 

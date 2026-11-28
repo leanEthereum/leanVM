@@ -16,16 +16,16 @@ restates) applies to it (`longTrace_complete`). The negative case: a `KECCAK` ta
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Small
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-openLeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-openLeanVMTests.Arithmetization.Completeness.Fixture
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+open LeanVMTests.Arithmetization.Completeness.Fixture
 
 /-! ## Statement locks -/
 
 section Locks
 
-openLeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ maxMu) :

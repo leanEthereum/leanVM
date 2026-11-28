@@ -12,7 +12,7 @@ public import LeanVM.Guest.Pack.sp_wots.Core
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Guest.Ref
+open LeanVM.Guest.Ref
 
 public section
 

@@ -62,9 +62,9 @@ The bound is a statement on the program `leanVmVerifierProgram` as transcribed i
 
 namespace LeanVM.Protocol.Verifier
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
-openLeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash
-openOracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash
+open OracleComp OracleSpec
 
 @[expose] public section
 

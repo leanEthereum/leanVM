@@ -49,7 +49,7 @@ end LeanVM.Guest.Bridge
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest.Bridge
+open LeanVM.Guest.Bridge
 open LeanVM.Guest.Exec (Trie)
 
 public section

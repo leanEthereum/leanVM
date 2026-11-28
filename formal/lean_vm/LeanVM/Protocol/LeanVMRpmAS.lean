@@ -38,11 +38,11 @@ Then `knowledgeSoundnessRomAS` and the transfer, within the statement's bound
 
 namespace LeanVM
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
 open LeanVM.Protocol.Compile.Rom (replayU_mono)
-openOracleComp OracleSpec
-open scopedENNReal
+open OracleComp OracleSpec
+open scoped ENNReal
 
 /-- **The agreement-set extractor is monotone in its permutation answers**: answers that extend
 the ones it returned an execution on give the same execution. -/

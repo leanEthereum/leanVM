@@ -30,7 +30,7 @@ its pack's.
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

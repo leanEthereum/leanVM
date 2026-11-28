@@ -18,7 +18,7 @@ The second part of `frameSpec_core` (`CoreSound.lean`): the hints' heap cells an
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Bridge (AlignCtx Zip ZOk fwdJ flowAtom isaFlowHint stmtsOf stmtsSub zok_stmts Pairs fwdOff_eq
   walk_ret_cons walk_atom_cons pre_eq_ret)
 open LeanVM.Guest.Check (getF)

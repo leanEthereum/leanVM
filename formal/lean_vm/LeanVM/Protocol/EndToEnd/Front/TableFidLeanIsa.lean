@@ -48,10 +48,10 @@ instance's, at `fl = none` the reduction-blind instance's.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-openLeanVM.Protocol.LeanIsa LeanVM.Protocol.TableSumcheck CompPoly CPoly CMlPolynomialEval
-openFinset
-open scopedNNReal ENNReal
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.TableSumcheck CompPoly CPoly CMlPolynomialEval
+open Finset
+open scoped NNReal ENNReal
 
 @[expose] public section
 
@@ -641,7 +641,7 @@ theorem μBus_ne_zero : (leanIsaWith prog s fl).μBus ≠ 0 := by
 
 section LeanIsaSpec
 
-openLeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile
 
 /-- **The bytecode's length**: `2 ^ (logBytecode + busBits)` words. -/
 theorem bytecode_length_leanIsa :

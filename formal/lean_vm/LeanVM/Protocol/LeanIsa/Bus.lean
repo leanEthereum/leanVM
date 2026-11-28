@@ -29,7 +29,7 @@ ensemble.
 
 namespace LeanVM.Protocol.LeanIsa
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Air.Flat (Component EnsembleWitness Ensemble)
 
 @[expose] public section
