@@ -13,16 +13,18 @@
   `nsAt (count + 1)`'s bound `71 + (48 count + 151) count`, quadratic in `count`. The proof is `NextScalarsT`'s, the
   iterator through its heap use (`ScalarsIterB`, budget `0`), `alloc` through `AllocB`'s, `reserve` through
   `ReserveSpecBW`; the invariants carry the tag, `len + left = count` and the heap bound (`CallInvB`, `LInvB`,
-  `SInvB`, `FinInvB`).
+  `SInvB`, `FinInvB`). `specBL` adds that an `Ok` vector holds at most `count` elements (`LenOk`, from `len + left =
+  count`), what a caller's budget over the result's length reads (`sumcheck_round_poly`'s `concat`).
 
   ## Main definitions
 
-  * `nsAt`, `nsBudget`, `PreB`, `PostB`, `specB`, `PostKB`, `IterW`, `CallInvB`, `LInvB`, `SInvB`, `FinInvB`
+  * `nsAt`, `nsBudget`, `PreB`, `PostB`, `specB`, `LenOk`, `PostBL`, `specBL`, `PostKB`, `IterW`, `CallInvB`,
+    `LInvB`, `SInvB`, `FinInvB`
 
   ## Main results
 
   * `nsAt_one`, `nsAt_mono`, `nsAt_step`, `nsAt_le`, `le_nsBudget`, `sret_tag`, `fin_ok`, `store_ok`, `loop`,
-    `first_ok`, `kept`, `total`, `preB_lower`
+    `first_ok`, `kept`, `totalL`, `total`, `preB_lower`
 -/
 
 import Rv64mc.Proof.Transcript.NextScalarsT
@@ -93,9 +95,21 @@ def PostB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Wor
 def specB (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   HoldsT env p i need (PreB env) (PostB env) (NextScalar.Out Layouts.ResultVecE.byteSize)
 
-/-- What the run gives: `NextScalarsT.PostK`, the tag `None`'s. -/
+/-- Unless the slot holds `Err`, the vector's length at most the count. -/
+def LenOk (regs : Reg → Word) (m' : MachineState) : Prop :=
+  m'.getMem (regs .x10) ≠ 18446744073709551615#64 → (m'.getMem (regs .x10 + 16#64)).toNat ≤ (regs .x12).toNat
+
+/-- `PostB` and `LenOk`. -/
+def PostBL (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
+  PostB env regs m r' m' ∧ LenOk regs m'
+
+/-- **`Transcript::next_scalars` with no abort and its length bounded**: `PreB` to `PostBL`. -/
+def specBL (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  HoldsT env p i need (PreB env) (PostBL env) (NextScalar.Out Layouts.ResultVecE.byteSize)
+
+/-- What the run gives: `NextScalarsT.PostK`, the tag `None`'s, `LenOk`. -/
 def PostKB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
-  PostK env regs m r' m' ∧ m'.getMem (regs .x11) = 0#64
+  PostK env regs m r' m' ∧ m'.getMem (regs .x11) = 0#64 ∧ LenOk regs m'
 
 /-- The iterator's contract as taken here: from `PreBP` (its ground tag and stream unfolded), its postcondition and
     its heap use `0` (`ScalarsIterB` through `HoldsT.within`). -/
@@ -119,10 +133,10 @@ theorem sret_tag {env : Env} {M : MachineState} {a T v0 v1 v2 : Word} (hw : InWi
     MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [e8]; omega)),
     MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
 
-/-- `NextScalarsT.FinInv`, the tag `None`'s. -/
+/-- `NextScalarsT.FinInv`, the tag `None`'s, the length at most the count. -/
 def FinInvB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word)
     (M : MachineState) : Prop :=
-  FinInv env ret top regs m R M ∧ M.getMem (regs .x11) = 0#64
+  FinInv env ret top regs m R M ∧ M.getMem (regs .x11) = 0#64 ∧ (R .x19).toNat ≤ (regs .x12).toNat
 
 set_option rv_sym.heap true in
 /-- From the exit: `Ok` of the vector or the residual's error into the slot, the return. -/
@@ -160,11 +174,10 @@ theorem fin_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   · exact (sret_spongeT hwS hsT hC.apST hlT).2.2.2
   · intro _; exact vecT_stores hwS haS hinv_33 hinv_34 hinv_35
   · rw [sret_tag hwS hC.apST]; exact hinv_36
-  · exact Tactic.frame_out (Tactic.frame_out (Tactic.frame_out hinv_9 o0 n0) o8 n8) o16 n16
-  · exact (sret_spongeT hwS hsT hC.apST hlT).2.2.1
-  · exact (sret_spongeT hwS hsT hC.apST hlT).2.2.2
-  · intro h; exact absurd rfl h
-  · rw [sret_tag hwS hC.apST]; exact hinv_36
+  · refine ⟨?_, Tactic.frame_out (Tactic.frame_out (Tactic.frame_out hinv_9 o0 n0) o8 n8) o16 n16, ?_,
+      ⟨sret_spongeT hwS hsT hC.apST hlT, fun h => absurd ?_ h⟩, by rw [sret_tag hwS hC.apST]; exact hinv_36,
+      fun h => absurd ?_ h⟩
+    all_goals rv_closeT
 
 /-- The loop's head, `k` items left: `NextScalarsT.LInv`, the tag `None`'s, the length and the items left summing to
     the count, the heap used since the entry within `nsAt` of the length. -/
@@ -285,7 +298,7 @@ theorem store_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp :
   · exact hinv_44
 
 -- the iterator's call and the three exits, one through `reserve`, do not fit the default
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 800000 in
 set_option rv_sym.heap true in
 /-- **The loop**, from its head: the iterator's call, then the exit, or the element stored (after `reserve` where
     the vector is full) and back to the head, one item fewer left. -/
@@ -379,7 +392,8 @@ theorem loop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
   rv_symT hp stop [92, 146] with [hL, (by omega : env.stackLimit.toNat + 192 ≤ top.toNat)] using [hres']
   -- the exit: `None`
   · refine fin_ok env p i L hp hk hstk (by omega) hnx hal hW hC _ _
-      ⟨⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hB1⟩, ?_, ?_, ?_⟩, hg1⟩
+      ⟨⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hB1⟩, ?_, ?_, ?_⟩, hg1, ?ln⟩
+    case ln => simp only [Tactic.rf]; omega
     iterate 8 · rv_closeT
     all_goals simp only [Tactic.rf]
     · exact (hdr_of_vecT hV).1
@@ -550,7 +564,8 @@ theorem first_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp :
   have hnM1 := hret1_14.1
   rv_symT hp stop [104, 146] with [hL, (by omega : env.stackLimit.toNat + 192 ≤ top.toNat)] using [hac, hhe]
   · refine fin_ok env p i L hp hk hstk (by omega) hnx hal hW hC _ _
-      ⟨⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hB1⟩, ?_, ?_, ?_⟩, hg1⟩
+      ⟨⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hB1⟩, ?_, ?_, ?_⟩, hg1, ?ln⟩
+    case ln => simp only [Tactic.rf]; exact Nat.zero_le _
     iterate 8 · rv_closeT
     · exact Or.inl (by simp only [Tactic.rf]; rw [hc]; rfl)
     · simp only [Tactic.rf]; rw [hc]; decide
@@ -691,7 +706,23 @@ theorem kept (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
   all_goals simp (disch := decide) only [getMem_setMem_off, MachineState.getMem_setMem_eq, Tactic.rf]
 
 /-- **`Transcript::next_scalars` never aborts with no ground challenge waiting and the heap holding its budget**,
-    from `kept` and `NextScalar.Out`'s frame (`TranscriptAtT.frameS`). -/
+    and returns at most `count` elements, from `kept` and `NextScalar.Out`'s frame (`TranscriptAtT.frameS`). -/
+theorem totalL (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    {need needI needA needR needH : Nat} (hnI : 192 + needI ≤ need) (hnA : 192 + needA ≤ need)
+    (hnR : 192 + needR ≤ need) (hnH : 192 + needH ≤ need) (hsi : IterW env p L.next.idx needI)
+    (hac : HoldsT env p L.alloc.idx needA (fun regs m => AllocPre regs m ∧ Fits env allocBudget regs m)
+      (fun regs m r' m' => AllocPost env regs m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + allocBudget regs m))
+    (hres : ReserveSpecBW env 8 16 p L.reserve.idx needR) (hhe : Aborts env p L.handleError.idx needH) :
+    specBL env p i need :=
+  Isa.TContract.mono (kept env p i L hp hL hnI hnA hnR hnH hsi hac hres hhe) (fun _ _ _ _ h => h)
+    (fun _ top regs m _ _ ⟨⟨he, hs, _, hn, hP, _⟩, _⟩ ⟨⟨ha, hf, hst', ⟨hK, hV⟩, hg, hl⟩, hc⟩ => by
+      have hT := hP.1.1.1.frameS hK (he.2 ▸ hP.1.1.2.1) hf hn (by omega) (NextScalarT.out_miss hP.1.1).1
+        (NextScalarT.out_miss hP.1.1).2
+      exact ⟨⟨ha, hf, hst', ⟨⟨hT.1, he.2 ▸ hT.2.1, hT.2.2, hV⟩, hg⟩, hl⟩, hc⟩)
+    fun _ _ _ _ _ _ _ h => h
+
+/-- **`Transcript::next_scalars` never aborts with no ground challenge waiting and the heap holding its budget**:
+    `totalL`, the length dropped. -/
 theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     {need needI needA needR needH : Nat} (hnI : 192 + needI ≤ need) (hnA : 192 + needA ≤ need)
     (hnR : 192 + needR ≤ need) (hnH : 192 + needH ≤ need) (hsi : IterW env p L.next.idx needI)
@@ -699,12 +730,8 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       (fun regs m r' m' => AllocPost env regs m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + allocBudget regs m))
     (hres : ReserveSpecBW env 8 16 p L.reserve.idx needR) (hhe : Aborts env p L.handleError.idx needH) :
     specB env p i need :=
-  Isa.TContract.mono (kept env p i L hp hL hnI hnA hnR hnH hsi hac hres hhe) (fun _ _ _ _ h => h)
-    (fun _ top regs m _ _ ⟨⟨he, hs, _, hn, hP, _⟩, _⟩ ⟨⟨ha, hf, hst', ⟨hK, hV⟩, hg⟩, hc⟩ => by
-      have hT := hP.1.1.1.frameS hK (he.2 ▸ hP.1.1.2.1) hf hn (by omega) (NextScalarT.out_miss hP.1.1).1
-        (NextScalarT.out_miss hP.1.1).2
-      exact ⟨⟨ha, hf, hst', ⟨hT.1, he.2 ▸ hT.2.1, hT.2.2, hV⟩, hg⟩, hc⟩)
-    fun _ _ _ _ _ _ _ h => h
+  Isa.TContract.mono (totalL env p i L hp hL hnI hnA hnR hnH hsi hac hres hhe) (fun _ _ _ _ h => h)
+    (fun _ _ _ _ _ _ _ ⟨⟨ha, hf, hst', hP⟩, hc⟩ => ⟨⟨ha, hf, hst', hP.1⟩, hc⟩) fun _ _ _ _ _ _ _ h => h
 
 variable {env : Env}
 
@@ -729,3 +756,7 @@ end Rv64mc.Proof.Transcript.NextScalarsB
 /-- info: 'Rv64mc.Proof.Transcript.NextScalarsB.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Proof.Transcript.NextScalarsB.total
+
+/-- info: 'Rv64mc.Proof.Transcript.NextScalarsB.totalL' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Transcript.NextScalarsB.totalL

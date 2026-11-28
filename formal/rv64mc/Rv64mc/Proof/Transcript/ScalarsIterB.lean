@@ -63,7 +63,7 @@ local macro "rd_ne" : tactic => `(tactic| (
   omega))
 
 -- one `rv_symT` run over both outcomes of the result's tag, each with its three stores, does not fit the default
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 600000 in
 set_option rv_sym.heap true in
 /-- From `next_scalar`'s return: the result's tag read, `Some` of the scalar or the error into the residual. -/
 theorem tail (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
