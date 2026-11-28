@@ -91,8 +91,6 @@ def ExitRun {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ) (fp : ℕ) (
       RunC prog L (sReg D fp (sStop x))
         (if c = 0 then sReg D fp (sStop x + 1) else ⟨addressOfIndex D.entry, addressOfIndex (fp + fs)⟩) jOne))
 
-end
-
 /-! ## Counts -/
 
 section Counts
@@ -471,5 +469,7 @@ theorem seg_run (hfe : Fetches prog D.entry f.chunks.flatten) {si : ℕ} (hS : S
     exact ⟨r, used, oc, od, of, he, hu⟩
 
 end Run
+
+end
 
 end LeanVM.Guest.B2C.Cplc
