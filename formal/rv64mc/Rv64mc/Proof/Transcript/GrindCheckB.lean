@@ -3,7 +3,7 @@
 
   `Transcript::grind_check` never aborts when no ground challenge waits (`specB`): `GrindCheckT`'s total contract with
   no stopping set, under `PreB`, `GrindCheckT.PreT`, the ground state `none` (`TranscriptOkB.Ground`: `absorb_nonce`'s
-  `absorb` asserts it) and the stream `Placed` (for `HoldsT.within`), returning `GrindCheckT.PostT` with the ground
+  `absorb` asserts it), returning `GrindCheckT.PostT` with the ground
   state kept `none` on zero bits (no nonce, no permutation). After a grind of nonzero bits the protocol samples next,
   which takes any ground state (`SampleB`), so no caller reads it there. The proof is `GrindCheckT`'s, the
   invariants carrying the tag (`MidInvB`, `TailInvB`) over `TranscriptOkB.nextKeep` and `AbsorbNonceB`. It does not
@@ -11,11 +11,12 @@
 
   ## Main definitions
 
-  * `PreB`, `PostB`, `specB`, `PostKB`, `MidInvB`, `TailInvB`
+  * `PreB`, `PreBP` (the stream `Placed` besides, for `HoldsT.within`), `PostB`, `specB`, `PostKB`, `MidInvB`,
+    `TailInvB`
 
   ## Main results
 
-  * `tail_ok`, `mid_ok`, `kept`, `total`, `preB_lower`
+  * `tail_ok`, `mid_ok`, `kept`, `total`, `totalP`, `preBP_lower`
 -/
 
 import Rv64mc.Proof.Transcript.GrindCheckT
@@ -31,9 +32,13 @@ open Rv64mc.Proof.Transcript.TranscriptOkB (Ground StreamPlaced)
 open Rv64mc.Proof.Transcript.GrindCheckT (PreT PostT out_miss)
 open Rv64mc.Gen.Verifier.Transcript.Transcript.GrindCheck (Link tmpl)
 
-/-- The precondition with no abort: `GrindCheckT.PreT`, no ground challenge waiting, the stream `Placed`. -/
+/-- The precondition with no abort: `GrindCheckT.PreT`, no ground challenge waiting. -/
 def PreB (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
-  PreT env regs m ∧ Ground m (regs .x10) false ∧ StreamPlaced env m (regs .x10)
+  PreT env regs m ∧ Ground m (regs .x10) false
+
+/-- `PreB` and the stream `Placed`, for `HoldsT.within`. -/
+def PreBP (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
+  PreB env regs m ∧ StreamPlaced env m (regs .x10)
 
 /-- The postcondition with no abort: `GrindCheckT.PostT`, and on zero bits no ground challenge waiting. -/
 def PostB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
@@ -202,7 +207,7 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (hnx : NextSafeT.specT env p L.next.idx needN) (han : AbsorbNonceB.specB env p L.absorbNonce.idx needA) :
     specB env p i need :=
   Isa.TContract.mono (kept env p i L hp hL hnN hnA hnx han)
-    (fun _ _ _ _ ⟨⟨he, hs, hst, hn, ⟨hP, hg, _⟩, hal⟩, hW⟩ => ⟨⟨he, hs, hst, hn, ⟨hP, hg⟩, hal⟩, hW⟩)
+    (fun _ _ _ _ h => h)
     (fun _ top regs m _ _ ⟨⟨he, hs, _, hn, ⟨hP, _⟩, _⟩, _⟩ ⟨⟨ha, hf, hst', hK, hz⟩, hc⟩ => by
       have hT := hP.1.frameS hK (he.2 ▸ hP.2) hf hn (by omega) (out_miss hP).1 (out_miss hP).2
       exact ⟨⟨ha, hf, hst', ⟨hT.1, he.2 ▸ hT.2.1, hT.2.2⟩, hz⟩, hc⟩)
@@ -210,13 +215,19 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
 
 variable {env : Env}
 
-/-- `PreB` at a heap end no lower than `NEXT`: the transcript and its proof owned, the stream `Placed`. -/
-theorem preB_lower {need : Nat} {ret top : Word} {regs : Reg → Word} {m : MachineState} {hE : Word}
-    (h : HoldsT.pre env need (PreB env) ret top regs m) (hle : (env.next m).toNat ≤ hE.toNat) :
-    PreB (env.lowerHeap hE) regs m := by
-  obtain ⟨⟨⟨-, ht⟩, hs, -, hn, ⟨⟨hT, hO⟩, hg, hsp⟩, -⟩, -⟩ := h
+/-- **`Transcript::grind_check` never aborts from `PreBP`**: `total`, its precondition strengthened. -/
+theorem totalP {p : Lprog (Op Reg) Reg} {i need : Nat} (h : specB env p i need) :
+    HoldsT env p i need (PreBP env) (PostB env) GrindCheck.Out :=
+  Isa.TContract.mono h (fun _ _ _ _ ⟨⟨he, hs, hst, hn, ⟨hP, _⟩, hal⟩, hW⟩ => ⟨⟨he, hs, hst, hn, hP, hal⟩, hW⟩)
+    (fun _ _ _ _ _ _ _ h => h) fun _ _ _ _ _ _ _ h => h
+
+/-- `PreBP` at a heap end no lower than `NEXT`: the transcript and its proof owned, the stream `Placed`. -/
+theorem preBP_lower {need : Nat} {ret top : Word} {regs : Reg → Word} {m : MachineState} {hE : Word}
+    (h : HoldsT.pre env need (PreBP env) ret top regs m) (hle : (env.next m).toNat ≤ hE.toNat) :
+    PreBP (env.lowerHeap hE) regs m := by
+  obtain ⟨⟨⟨-, ht⟩, hs, -, hn, ⟨⟨⟨hT, hO⟩, hg⟩, hsp⟩, -⟩, -⟩ := h
   have hlim : env.stackLimit.toNat ≤ (regs .x2).toNat := by rw [ht]; omega
-  exact ⟨⟨TranscriptOkB.TranscriptAtT.lower hT hO hsp hlim hn hle, hO⟩, hg, hsp⟩
+  exact ⟨⟨⟨TranscriptOkB.TranscriptAtT.lower hT hO hsp hlim hn hle, hO⟩, hg⟩, hsp⟩
 
 end Rv64mc.Proof.Transcript.GrindCheckB
 

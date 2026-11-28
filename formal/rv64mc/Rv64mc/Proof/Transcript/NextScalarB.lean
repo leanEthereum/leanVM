@@ -3,17 +3,18 @@
 
   `Transcript::next_scalar` never aborts when no ground challenge waits (`specB`): `NextScalarT`'s total contract with
   no stopping set, under `PreB`, `NextScalarT.PreT`, the ground state `none` (`TranscriptOkB.Ground`: `observe`'s
-  `absorb` asserts it) and the stream `Placed` (for `HoldsT.within`), returning `NextScalarT.PostT` with the ground
-  state still `none`. `next` keeps the tag (`TranscriptOkB.nextKeep`), `absorb` keeps it `none` (`AbsorbB`). The
-  proof is `NextScalarT`'s, the invariants carrying the tag (`MidInvB`, `TailInvB`). It does not allocate.
+  `absorb` asserts it), returning `NextScalarT.PostT` with the ground state still `none`. `next` keeps the tag
+  (`TranscriptOkB.nextKeep`), `absorb` keeps it `none` (`AbsorbB`). The proof is `NextScalarT`'s, the invariants
+  carrying the tag (`MidInvB`, `TailInvB`). It does not allocate.
 
   ## Main definitions
 
-  * `PreB`, `PostB`, `specB`, `PostKB`, `MidInvB`, `TailInvB`
+  * `PreB`, `PreBP` (the stream `Placed` besides, for `HoldsT.within`), `PostB`, `specB`, `PostKB`, `MidInvB`,
+    `TailInvB`
 
   ## Main results
 
-  * `tail_ok`, `mid_ok`, `kept`, `total`, `preB_lower`
+  * `tail_ok`, `mid_ok`, `kept`, `total`, `totalP`, `preBP_lower`
 -/
 
 import Rv64mc.Proof.Transcript.NextScalarT
@@ -29,9 +30,13 @@ open Rv64mc.Proof.Transcript.TranscriptOkB (Ground StreamPlaced)
 open Rv64mc.Proof.Transcript.NextScalarT (PreT PostT)
 open Rv64mc.Gen.Verifier.Transcript.Transcript.NextScalar (Link tmpl)
 
-/-- The precondition with no abort: `NextScalarT.PreT`, no ground challenge waiting, the stream `Placed`. -/
+/-- The precondition with no abort: `NextScalarT.PreT`, no ground challenge waiting. -/
 def PreB (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
-  PreT env regs m ∧ Ground m (regs .x11) false ∧ StreamPlaced env m (regs .x11)
+  PreT env regs m ∧ Ground m (regs .x11) false
+
+/-- `PreB` and the stream `Placed`, for `HoldsT.within`. -/
+def PreBP (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
+  PreB env regs m ∧ StreamPlaced env m (regs .x11)
 
 /-- The postcondition with no abort: `NextScalarT.PostT`, no ground challenge waiting. -/
 def PostB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
@@ -217,7 +222,7 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (hnx : NextSafeT.specT env p L.next.idx needN) (hab : AbsorbB.specB env p L.absorb.idx needA) :
     specB env p i need :=
   Isa.TContract.mono (kept env p i L hp hL hnN hnA hnx hab)
-    (fun _ _ _ _ ⟨⟨he, hs, hst, hn, ⟨hP, hg, _⟩, hal⟩, hW⟩ => ⟨⟨he, hs, hst, hn, ⟨hP, hg⟩, hal⟩, hW⟩)
+    (fun _ _ _ _ h => h)
     (fun _ top regs m _ _ ⟨⟨he, hs, _, hn, ⟨hP, _⟩, _⟩, _⟩ ⟨⟨ha, hf, hst', hK, hg⟩, hc⟩ => by
       have hT := hP.1.1.frameS hK (he.2 ▸ hP.1.2.1) hf hn (by omega) (NextScalarT.out_miss hP.1).1
         (NextScalarT.out_miss hP.1).2
@@ -226,15 +231,22 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
 
 variable {env : Env}
 
-/-- `PreB` at a heap end no lower than `NEXT`: the transcript and its proof owned, the stream `Placed`, the slot
+/-- **`Transcript::next_scalar` never aborts from `PreBP`**: `total`, its precondition strengthened. -/
+theorem totalP {p : Lprog (Op Reg) Reg} {i need : Nat} (h : specB env p i need) :
+    HoldsT env p i need (PreBP env) (PostB env) (NextScalar.Out Layouts.ResultE.byteSize) :=
+  Isa.TContract.mono h (fun _ _ _ _ ⟨⟨he, hs, hst, hn, ⟨hP, _⟩, hal⟩, hW⟩ => ⟨⟨he, hs, hst, hn, hP, hal⟩, hW⟩)
+    (fun _ _ _ _ _ _ _ h => h) fun _ _ _ _ _ _ _ h => h
+
+/-- `PreBP` at a heap end no lower than `NEXT`: the transcript and its proof owned, the stream `Placed`, the slot
     owned. -/
-theorem preB_lower {need : Nat} {ret top : Word} {regs : Reg → Word} {m : MachineState} {hE : Word}
-    (h : HoldsT.pre env need (PreB env) ret top regs m) (hle : (env.next m).toNat ≤ hE.toNat) :
-    PreB (env.lowerHeap hE) regs m := by
-  obtain ⟨⟨⟨-, ht⟩, hs, -, hn, ⟨⟨⟨hT, hO, hw, ha, hA1, hA2⟩, hos⟩, hg, hsp⟩, -⟩, -⟩ := h
+theorem preBP_lower {need : Nat} {ret top : Word} {regs : Reg → Word} {m : MachineState} {hE : Word}
+    (h : HoldsT.pre env need (PreBP env) ret top regs m) (hle : (env.next m).toNat ≤ hE.toNat) :
+    PreBP (env.lowerHeap hE) regs m := by
+  obtain ⟨⟨⟨-, ht⟩, hs, -, hn, ⟨⟨⟨⟨hT, hO, hw, ha, hA1, hA2⟩, hos⟩, hg⟩, hsp⟩, -⟩, -⟩ := h
   have hlim : env.stackLimit.toNat ≤ (regs .x2).toNat := by rw [ht]; omega
-  exact ⟨⟨⟨TranscriptOkB.TranscriptAtT.lower hT hO hsp hlim hn hle, hO,
-    Runtime.WinB.InWin.lower hw (Multilinear.OwnSliceB.placed_of_owned hos hlim) hn hle, ha, hA1, hA2⟩, hos⟩, hg, hsp⟩
+  exact ⟨⟨⟨⟨TranscriptOkB.TranscriptAtT.lower hT hO hsp hlim hn hle, hO,
+    Runtime.WinB.InWin.lower hw (Multilinear.OwnSliceB.placed_of_owned hos hlim) hn hle, ha, hA1, hA2⟩, hos⟩, hg⟩,
+    hsp⟩
 
 end Rv64mc.Proof.Transcript.NextScalarB
 
