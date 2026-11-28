@@ -10,9 +10,19 @@
   end is again one of `e₀` (`Env.lowerHeap_lowerHeap`), and `e₀.lowerHeap e₀.heapEnd = e₀` (`Env.lowerHeap_self`),
   so a `Table` theorem stated at every `e₀.lowerHeap h` serves both the caller at `e₀` and `within`'s family.
 
+  A caller stated at a plain `env` (B0's recipe) reaches that form through `Env.raise`: where the static data start at
+  or above `HEAP_END` (at the image they start at the heap's end, `HEAP_END`), `env` is `env.raise.lowerHeap
+  env.heapEnd` once its heap end is at most `HEAP_END` (`Env.raise_lowerHeap`), which `Windows` gives inside every
+  contract (`HoldsT.of_heapEnd_le`).
+
+  ## Main definitions
+
+  * `Env.raise`
+
   ## Main results
 
   * `Env.lowerHeap_self`, `Env.lowerHeap_lowerHeap`, `Windows.raise`, `InWin.raise`, `HoldsT.of_holds_lower`
+  * `Env.raise_heapEnd`, `Env.raise_lowerHeap`, `HoldsT.of_heapEnd_le`
 -/
 
 import Rv64mc.Core.HoldsB
@@ -33,6 +43,22 @@ theorem Env.lowerHeap_lowerHeap (e : Env) (h hE : Word) :
   congr 1
   dsimp only
   split_ifs <;> first | rfl | (exfalso; omega)
+
+/-- `env` with its heap ending at `HEAP_END`, where its static data start no lower. -/
+def Env.raise (env : Env) (hlo : 0x78000000 ≤ env.staticLo.toNat) : Env :=
+  { env with
+    heapEnd := 0x78000000#64
+    layout := by have := env.layout; exact ⟨hlo, this.2⟩ }
+
+theorem Env.raise_heapEnd (env : Env) (hlo : 0x78000000 ≤ env.staticLo.toNat) :
+    (env.raise hlo).heapEnd = 0x78000000#64 := rfl
+
+/-- **The bridge**: an `env` whose heap ends at most at `HEAP_END` is a lower end of its raise. -/
+theorem Env.raise_lowerHeap (env : Env) (hlo : 0x78000000 ≤ env.staticLo.toNat)
+    (he : env.heapEnd.toNat ≤ 0x78000000) : (env.raise hlo).lowerHeap env.heapEnd = env := by
+  have he' : env.heapEnd.toNat ≤ (0x78000000#64 : Word).toNat := he
+  cases env
+  simp only [Env.lowerHeap, Env.raise, he', ↓reduceIte]
 
 /-- `Windows` at the higher end, where that end is at most `HEAP_END`. -/
 theorem Windows.raise {e₀ : Env} {h top : Word} {m : MachineState} (hw : Windows (e₀.lowerHeap h) top m)
@@ -70,6 +96,11 @@ theorem of_holds_lower (ht : HoldsT (e₀.lowerHeap h) p f need Pre Post Out Sto
         hpre _ _ hP (he.2 ▸ hw), hal⟩⟩)
     (fun _ _ _ _ _ _ _ ⟨⟨⟨ha, hf, hs, hq⟩, hc⟩, ⟨_, _, _, hq'⟩⟩ => ⟨⟨ha, hf, hs, hq, hq'⟩, hc⟩)
     fun _ _ _ _ _ _ _ h => h
+
+/-- **A contract that needs the heap's end at most `HEAP_END`** holds: `Windows`, in every precondition, gives it. -/
+theorem of_heapEnd_le {env : Env} (h : env.heapEnd.toNat ≤ 0x78000000 → HoldsT env p f need Pre Post Out Stop) :
+    HoldsT env p f need Pre Post Out Stop :=
+  fun Q ret top rest regs m hp => h hp.2.heapEnd_le Q ret top rest regs m hp
 
 end HoldsT
 
