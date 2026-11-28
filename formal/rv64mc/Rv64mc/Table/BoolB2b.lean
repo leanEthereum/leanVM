@@ -8,15 +8,20 @@
 
   * `linearTransposeB`: `linear_transpose::<E>` with no abort on a slice of `1600` elements under `Fits` of
     `ltBudget` (`LinearTransposeB.SpecB`), over `alloc`'s heap use (`BoolB1a.allocW`) and `Vec<E>::reserve`'s second
-    contract (`BoolB1a.reserveEB`); `linearTransposeW` its heap use.
+    contract (`BoolB1a.reserveEB`); `linearTransposeW` its heap use;
+  * `instanceWeightsB`: `instance_weights` with no abort under `Fits` of `iwBudget` (`InstanceWeightsB.specB`), over
+    the same and the bit-filtered sum's contract with no abort (`BoolB1b.eSumEmbedBitsB`); `instanceWeightsW` its
+    heap use.
 
   ## Main results
 
-  * `linearTransposeB`, `linearTransposeW`
+  * `linearTransposeB`, `linearTransposeW`, `instanceWeightsB`, `instanceWeightsW`
 -/
 
 import Rv64mc.Table.BoolB1a
 import Rv64mc.Table.VecT
+import Rv64mc.Table.BoolB1b
+import Rv64mc.Proof.Keccak.InstanceWeightsB
 import Rv64mc.Proof.Keccak.LinearTransposeB
 import Rv64mc.Gen.Link.Verifier.Keccak
 
@@ -60,6 +65,34 @@ theorem linearTransposeW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_N
   LinearTransposeB.within (linearTransposeB env hnext hpi hrhoD hrho hmagic)
     (fun hE => linearTransposeB (env.lowerHeap hE) hnext hpi hrhoD hrho hmagic) ws
 
+/-- **`instance_weights` with no abort at the image** (function 140). -/
+theorem instanceWeightsB (hd : FieldT.ClmulTable env)
+    (hemb : DataRef.InData env [(Verifier.Keccak.InstanceWeights.link.d_c64_a72ced70,
+      Verifier.Keccak.InstanceWeights.d_c64_a72ced70_words)])
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    InstanceWeightsB.specB env (liftProg fns) Idx.Verifier.Keccak.InstanceWeights
+      Needs.Verifier.Keccak.InstanceWeights :=
+  InstanceWeightsB.total env _ _ _ Verifier.Keccak.InstanceWeights.tmpl_eq Verifier.Keccak.InstanceWeights.wf hemb
+    (needU := Needs.Verifier.Field.E.AsMul.Mul) (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc)
+    (needH := Needs.Alloc.RawVec.HandleError) (needR := Needs.Alloc.Vec.VecE.Reserve)
+    (needS := Needs.Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea)
+    (by decide) (by decide) (by decide) (by decide) (by decide)
+    (fun hE => FieldT.eMul (env.lowerHeap hE) hd) (BoolB1a.allocW env hnext) (RuntimeT.handleError env)
+    (BoolB1a.reserveEB env hnext) (BoolB1b.eSumEmbedBitsB env)
+
+/-- **`instance_weights`' heap use**: `NEXT` at most `iwBudget` higher. -/
+theorem instanceWeightsW (hd : FieldT.ClmulTable env)
+    (hemb : DataRef.InData env [(Verifier.Keccak.InstanceWeights.link.d_c64_a72ced70,
+      Verifier.Keccak.InstanceWeights.d_c64_a72ced70_words)])
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    HoldsT env (liftProg fns) Idx.Verifier.Keccak.InstanceWeights Needs.Verifier.Keccak.InstanceWeights
+      (InstanceWeightsB.PreB env)
+      (fun regs m r' m' => InstanceWeightsT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + InstanceWeightsB.iwBudget)
+      Spec.Keccak.InstanceWeights.Out :=
+  InstanceWeightsB.within (instanceWeightsB env hd hemb hnext)
+    (fun hE => instanceWeightsB (env.lowerHeap hE) hd hemb hnext)
+
 end Rv64mc.Table.BoolB2b
 
 /-- info: 'Rv64mc.Table.BoolB2b.linearTransposeB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -69,3 +102,11 @@ end Rv64mc.Table.BoolB2b
 /-- info: 'Rv64mc.Table.BoolB2b.linearTransposeW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2b.linearTransposeW
+
+/-- info: 'Rv64mc.Table.BoolB2b.instanceWeightsB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2b.instanceWeightsB
+
+/-- info: 'Rv64mc.Table.BoolB2b.instanceWeightsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2b.instanceWeightsW
