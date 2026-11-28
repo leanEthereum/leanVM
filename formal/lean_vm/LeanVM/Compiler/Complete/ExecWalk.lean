@@ -178,8 +178,8 @@ structure Ok : Prop where
   kidIds : ∀ l ∈ X.kss, ∀ s ∈ l, s.id ≠ X.id
   /-- (a) -/
   moded : X.T.Moded X.W.core
-  /-- (b) -/
-  exact : X.T.Exact X.W.core X.rd
+  /-- (b), at the instance's events. -/
+  exactI : ∀ e ∈ X.es, e.Exact X.rd X.σ
   /-- (c) -/
   streamsOf : StreamsOf (X.T.pops X.W.core X.rd) X.streams
   /-- The executor's streams. -/
