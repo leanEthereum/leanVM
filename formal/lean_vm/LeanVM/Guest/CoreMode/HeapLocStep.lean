@@ -1,0 +1,669 @@
+/-
+  LeanVM.Guest.CoreMode.HeapLocStep
+
+  The lean heap walk's items one by one: what each takes, the counters it moves and what it expects next.
+-/
+
+module
+
+public import LeanVM.Guest.CoreMode.HeapLocFrame
+public import LeanVM.Guest.CoreMode.HeapLocDec
+
+/-!
+# One item
+
+`HLoc.one` (`HeapLoc.lean`) takes one item at a position, by what the previous one expects and its kind. Here, its
+outcomes as views (`OneV`, `StmtV`, `CallV`, `CallIfV`, `RetV`, `LoopRetV`, `PreV`), each constructor a case of the
+checker with the fields it checked, and:
+
+* `one_bump`: an item moves at most one of the counters of `W`, `R`, `F`, `E`, `A`, by one (`Bump`);
+* `Path`: the items of a position so far, from the walk's counters; `steps_row`: the item of a chain that defines a
+  row of a table, between the counters at the chain's ends, with the items before it and after it.
+-/
+
+namespace LeanVM.Guest.CoreMode.HLoc
+
+open LeanVM.Guest.Core LeanVM.Guest.Local
+open LeanVM.Guest.Exec (natSeq natSeq_eq)
+
+@[expose] public noncomputable section
+
+theorem mkCn_eq (a b c d e k s : ℕ) : mkCn a b c d e k s = ⟨a, b, c, d, e, k, s⟩ := by
+  simp only [mkCn, natSeq_eq]
+
+theorem cond_none {α : Type} {b : Bool} {x : Option α} {r : α} (h : cond b x none = some r) :
+    b = true ∧ x = some r := by
+  cases b
+  · cases h
+  · exact ⟨rfl, h⟩
+
+theorem cond_some {α : Type} {b : Bool} {a r : α} (h : cond b (some a) none = some r) : b = true ∧ a = r := by
+  obtain ⟨h1, h2⟩ := cond_none h
+  exact ⟨h1, Option.some.inj h2⟩
+
+theorem cond_or {α : Type} {b : Bool} {x y : Option α} {r : α} (h : cond b x y = some r) :
+    (b = true ∧ x = some r) ∨ (b = false ∧ y = some r) := by
+  cases b
+  · exact .inr ⟨rfl, h⟩
+  · exact .inl ⟨rfl, h⟩
+
+theorem bseq_eq {α : Type} (b : Bool) (k : Bool → α) : bseq b k = k b := by cases b <;> rfl
+
+theorem beq_f {a b : ℕ} (h : Nat.beq a b = false) : a ≠ b := fun e ↦ by rw [e, Nat.beq_refl] at h; cases h
+
+/-! ## The views -/
+
+theorem map_some {α β : Type} {f : α → β} {o : Option α} {r : β} (h : o.map f = some r) : ∃ a, o = some a ∧ f a = r := by
+  cases o with
+  | none => cases h
+  | some a => exact ⟨a, rfl, Option.some.inj h⟩
+
+/-- **A needed point or run's item** (`preItem`). -/
+inductive PreV (sl : ℕ → Option (ℕ × ℕ)) (cn : Cn) (cu : Cur) (x k : ℕ) : Cn → Cur → Ex → Prop
+  | pt {s : CCell} {pa : List CCell} {e : Ex} : cu.pa = s :: pa → k = 7 → fld x 169 18446744073709551616 = 1 →
+      fld x 85 1048576 = 1048575 →
+      sigCellX sl s (fld x 297 16) (fld x 45 1048576) (fld x 65 1048576) (fld x 105 18446744073709551616)
+        (.wit (fld x 105 18446744073709551616)) = some e →
+      PreV sl cn cu x k cn ⟨pa, cu.ra, cu.pb, cu.ib, cu.rb, cu.jb, cu.mb, cu.kb⟩ e
+  | run {s : CRun} {ra : List CRun} {e : Ex} : cu.pa = [] → cu.ra = s :: ra → k = 19 → fld x 297 16 = 0 →
+      sigRun sl s x (.witR (fld x 105 18446744073709551616) s.stride (fld x 169 18446744073709551616)
+        (fld x 233 18446744073709551616)) = some e →
+      PreV sl cn cu x k cn ⟨[], ra, cu.pb, cu.ib, cu.rb, cu.jb, cu.mb, cu.kb⟩ e
+
+theorem preItem_view {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
+    (h : preItem sl cn cu x k = some (cn', cu', e)) : PreV sl cn cu x k cn' cu' e := by
+  unfold preItem at h
+  simp only [natSeq_eq] at h
+  split at h
+  · rename_i s pa hpa
+    obtain ⟨h1, h⟩ := cond_none h
+    simp only [Bool.and_eq_true] at h1
+    obtain ⟨e', he, h⟩ := map_some h
+    cases h
+    exact .pt hpa (beq_t h1.1.1) (beq_t h1.1.2) (beq_t h1.2) he
+  · rename_i hpa
+    split at h
+    · rename_i s ra hra
+      obtain ⟨h1, h⟩ := cond_none h
+      simp only [Bool.and_eq_true] at h1
+      obtain ⟨e', he, h⟩ := map_some h
+      cases h
+      exact .run hpa hra (beq_t h1.1) (beq_t h1.2) he
+    · cases h
+
+/-- **A call's item** (`callItem`). -/
+inductive CallV (q : ℕ) (c : Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (args rets : List V) (retM : List (ℕ × CCell)) :
+    Cn → Cur → Ex → Prop
+  | pre {cn' : Cn} {cu' : Cur} {e : Ex} : PreV (argSlot args) cn cu x k cn' cu' e →
+      CallV q c cn cu x k args rets retM cn' cu' e
+  | post {s : CCell} {pb : List CCell} {e : Ex} : cu.pa = [] → cu.ra = [] → k = 7 →
+      skipTo cu.pb cu.ib (fld x 369 1048576) = some (s, pb) → fld x 169 18446744073709551616 = 0 →
+      fld x 85 1048576 = cn.nW → fld x 233 18446744073709551616 = defSc q c →
+      sigCellX (callSlot args rets retM) s (fld x 297 16) (fld x 45 1048576) (fld x 65 1048576)
+        (fld x 105 18446744073709551616) .none = some e →
+      CallV q c cn cu x k args rets retM cn.w1 ⟨[], [], pb, fld x 369 1048576 + 1, cu.rb, cu.jb, cu.mb, cu.kb⟩ e
+  | postR {s : CRun} {rb : List CRun} {e : Ex} : cu.pa = [] → cu.ra = [] → k = 19 →
+      skipTo cu.rb cu.jb (fld x 369 1048576) = some (s, rb) → fld x 297 16 = 1 →
+      sigRun (callSlot args rets retM) s x (.rdef (fld x 105 18446744073709551616) s.stride
+        (fld x 169 18446744073709551616) (fld x 233 18446744073709551616)) = some e →
+      CallV q c cn cu x k args rets retM cn ⟨[], [], cu.pb, cu.ib, rb, fld x 369 1048576 + 1, cu.mb, cu.kb⟩ e
+  | retM {j : ℕ} {s : CCell} {mb : List (ℕ × CCell)} {v : V} {e : Ex} : cu.pa = [] → cu.ra = [] → k = 20 →
+      skipTo cu.mb cu.kb (fld x 369 1048576) = some ((j, s), mb) → nth rets j = some v →
+      fld x 25 1048576 = cn.nE → fld x 233 18446744073709551616 = defSc q c →
+      vIs v (fld x 169 18446744073709551616) = true →
+      sigCellX (argSlot args) s (fld x 297 16) (fld x 305 18446744073709551616) (fld x 65 1048576)
+        (fld x 105 18446744073709551616) .none = some e →
+      CallV q c cn cu x k args rets retM cn.e1 ⟨[], [], cu.pb, cu.ib, cu.rb, cu.jb, mb, fld x 369 1048576 + 1⟩ e
+
+theorem callItem_view {q : ℕ} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ} {args rets : List V}
+    {retM : List (ℕ × CCell)} {cn' : Cn} {cu' : Cur} {e : Ex}
+    (h : callItem q c cn cu x k args rets retM = some (cn', cu', e)) : CallV q c cn cu x k args rets retM cn' cu' e := by
+  unfold callItem at h
+  simp only [natSeq_eq] at h
+  split at h
+  · rename_i hpa hra
+    rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
+    · split at h
+      · rename_i s pb hs
+        obtain ⟨h1, h⟩ := cond_none h
+        simp only [Bool.and_eq_true] at h1
+        obtain ⟨e', he, h⟩ := map_some h
+        cases h
+        exact .post hpa hra (beq_t hk) hs (beq_t h1.1.1) (beq_t h1.1.2) (beq_t h1.2) he
+      · cases h
+    rcases cond_or h with ⟨hk', h⟩ | ⟨hk', h⟩
+    · split at h
+      · rename_i s rb hs
+        obtain ⟨h1, h⟩ := cond_none h
+        obtain ⟨e', he, h⟩ := map_some h
+        cases h
+        exact .postR hpa hra (beq_t hk') hs (beq_t h1) he
+      · cases h
+    obtain ⟨hk'', h⟩ := cond_none h
+    split at h
+    · rename_i j s mb hs
+      split at h
+      · rename_i v hv
+        obtain ⟨h1, h⟩ := cond_none h
+        simp only [Bool.and_eq_true] at h1
+        obtain ⟨e', he, h⟩ := map_some h
+        cases h
+        exact .retM hpa hra (beq_t hk'') hs hv (beq_t h1.1.1) (beq_t h1.1.2) h1.2 he
+      · cases h
+    · cases h
+  · exact .pre (preItem_view h)
+
+/-- **A conditional call's item** (`callIfItem`). -/
+inductive CallIfV (cn : Cn) (cu : Cur) (x k : ℕ) (cv : V) (args : List V) : Cn → Cur → Ex → Prop
+  | pre {cn' : Cn} {cu' : Cur} {e : Ex} : PreV (argSlot args) cn cu x k cn' cu' e → CallIfV cn cu x k cv args cn' cu' e
+  | sum : cu.pa = [] → cu.ra = [] → k = 25 → cn.s = 0 → vIs cv (fld x 105 18446744073709551616 % 2097152) = true →
+      CallIfV cn cu x k cv args (mkCn cn.nW cn.nR cn.nF cn.nE cn.nA cn.k
+        (1 + fld x 169 18446744073709551616 + fld x 233 18446744073709551616 * 18446744073709551616)) cu .none
+  | run {s : CRun} {rb : List CRun} {e : Ex} : cu.pa = [] → cu.ra = [] → k = 19 → fld x 297 16 = 1 → cn.s ≠ 0 →
+      (cn.s = 1 + fld x 169 18446744073709551616 + fld x 233 18446744073709551616 * 18446744073709551616 ∨
+        cn.s = 1 + fld x 233 18446744073709551616 + fld x 169 18446744073709551616 * 18446744073709551616) →
+      skipTo cu.rb cu.jb (fld x 369 1048576) = some (s, rb) →
+      sigRun (argSlot args) s x (.rdef (fld x 105 18446744073709551616) s.stride (fld x 169 18446744073709551616)
+        (fld x 233 18446744073709551616)) = some e →
+      CallIfV cn cu x k cv args cn ⟨[], [], cu.pb, cu.ib, rb, fld x 369 1048576 + 1, cu.mb, cu.kb⟩ e
+
+theorem callIfItem_view {cn : Cn} {cu : Cur} {x k : ℕ} {cv : V} {args : List V} {cn' : Cn} {cu' : Cur} {e : Ex}
+    (h : callIfItem cn cu x k cv args = some (cn', cu', e)) : CallIfV cn cu x k cv args cn' cu' e := by
+  unfold callIfItem at h
+  simp only [natSeq_eq] at h
+  split at h
+  · rename_i hpa hra
+    rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
+    · obtain ⟨h1, h⟩ := cond_some h
+      simp only [Bool.and_eq_true] at h1
+      cases h
+      exact .sum hpa hra (beq_t hk) (beq_t h1.1) h1.2
+    · obtain ⟨h1, h⟩ := cond_none h
+      simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at h1
+      split at h
+      · rename_i s rb hs
+        obtain ⟨e', he, h⟩ := map_some h
+        cases h
+        exact .run hpa hra (beq_t h1.1.1.1) (beq_t h1.1.1.2) (beq_f h1.1.2)
+          (h1.2.imp beq_t beq_t) hs he
+      · cases h
+  · exact .pre (preItem_view h)
+
+/-- **A return's item** (`retItem`). -/
+inductive RetV (cn : Cn) (cu : Cur) (x k m : ℕ) (vs : List V) : Cn → Cur → Ex → Prop
+  | pre {cn' : Cn} {cu' : Cur} {e : Ex} : PreV (retSlot m vs) cn cu x k cn' cu' e → RetV cn cu x k m vs cn' cu' e
+  | retM {j : ℕ} {s : CCell} {mb : List (ℕ × CCell)} {v : V} {e : Ex} : cu.pa = [] → cu.ra = [] →
+      cu.mb = (j, s) :: mb → nth vs j = some v → k = 22 → vIs v (fld x 169 18446744073709551616) = true →
+      sigCellX (retSlot m []) s (fld x 297 16) (fld x 305 18446744073709551616) (fld x 65 1048576)
+        (fld x 105 18446744073709551616) .none = some e →
+      RetV cn cu x k m vs cn ⟨[], [], [], 0, [], 0, mb, 0⟩ e
+
+theorem retItem_view {cn : Cn} {cu : Cur} {x k m : ℕ} {vs : List V} {cn' : Cn} {cu' : Cur} {e : Ex}
+    (h : retItem cn cu x k m vs = some (cn', cu', e)) : RetV cn cu x k m vs cn' cu' e := by
+  unfold retItem at h
+  split at h
+  · rename_i hpa hra
+    split at h
+    · rename_i j s mb hmb
+      split at h
+      · rename_i v hv
+        obtain ⟨h1, h⟩ := cond_none h
+        simp only [Bool.and_eq_true] at h1
+        obtain ⟨e', he, h⟩ := map_some h
+        cases h
+        exact .retM hpa hra hmb hv (beq_t h1.1) h1.2 he
+      · cases h
+    · cases h
+  · exact .pre (preItem_view h)
+
+/-- A loop's return item leaves the counters. -/
+theorem loopRetItem_cn {cn : Cn} {cu : Cur} {x k m ip : ℕ} {ei : CIdx} {cn' : Cn} {cu' : Cur} {e : Ex}
+    (h : loopRetItem cn cu x k m ip ei = some (cn', cu', e)) : cn' = cn := by
+  unfold loopRetItem at h
+  simp only [natSeq_eq, bseq_eq] at h
+  split at h
+  · obtain ⟨-, h⟩ := cond_none h
+    obtain ⟨e', -, h⟩ := map_some h
+    cases h; rfl
+  · split at h
+    · rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+      · obtain ⟨-, h⟩ := cond_none h
+        obtain ⟨e', -, h⟩ := map_some h
+        cases h; rfl
+      · obtain ⟨-, h⟩ := cond_none h
+        obtain ⟨e', -, h⟩ := map_some h
+        cases h; rfl
+    · cases h
+
+
+/-- **One item's outcome** at `q` (statement `s`, context `c`, frames popped `pp`, around `fs`), from the counters
+`cn` and lists `cu`, after `ex`: the counters, lists and expectation after it. -/
+inductive OneV (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) :
+    Ex → Cn → Cur → Ex → Prop
+  | wit {cw : ℕ} : x % 32 < 6 → fld x 105 18446744073709551616 = cw → OneV g q s c pp fs cn cu x (.wit cw) cn cu .none
+  | witR {c0 S lo hi : ℕ} : x % 32 = 6 → fld x 105 18446744073709551616 = c0 → fld x 65 1048576 = S →
+      fld x 169 18446744073709551616 = lo → fld x 233 18446744073709551616 = hi →
+      OneV g q s c pp fs cn cu x (.witR c0 S lo hi) cn cu .none
+  | rdef {c0 S lo hi : ℕ} : x % 32 = 21 → fld x 25 1048576 = cn.nR → fld x 105 18446744073709551616 = c0 →
+      fld x 65 1048576 = S → fld x 169 18446744073709551616 = lo → fld x 233 18446744073709551616 = hi →
+      fld x 305 18446744073709551616 = defSc q c → OneV g q s c pp fs cn cu x (.rdef c0 S lo hi) cn.r1 cu .none
+  | facEnd {v o e acc fin : ℕ} {nx : Ex} : x % 32 = 23 → fld x 305 18446744073709551616 = v →
+      fld x 233 18446744073709551616 = o → fld x 369 1048576 = e → fld x 169 18446744073709551616 = acc →
+      fld x 105 18446744073709551616 = fin → OneV g q s c pp fs cn cu x (.fac [(v, o, e)] acc fin nx) cn cu nx
+  | facMid {v o e acc fin : ℕ} {l : List (ℕ × ℕ × ℕ)} {nx : Ex} : l ≠ [] → x % 32 = 23 →
+      fld x 305 18446744073709551616 = v → fld x 233 18446744073709551616 = o → fld x 369 1048576 = e →
+      fld x 169 18446744073709551616 = acc →
+      OneV g q s c pp fs cn cu x (.fac ((v, o, e) :: l) acc fin nx) cn cu (.fac l (fld x 105 18446744073709551616) fin nx)
+  | src {r lv a e : ℕ} {b : Bool} {arms l : List (ℕ × ℕ × Bool)} : ftArms arms = (a, e, b) :: l → x % 32 = 17 →
+      fld x 25 1048576 = r → fld x 297 16 = lv → fld x 105 18446744073709551616 = e + a * 1048576 →
+      OneV g q s c pp fs cn cu x (.src r lv arms) cn cu (srcEx r lv l)
+  | fact : x % 32 = 11 → fld x 25 1048576 = cn.nF → fld x 233 18446744073709551616 = factSc q c →
+      factJ g (pathOf fs) x = true → OneV g q s c pp fs cn cu x .none cn.f1 cu .none
+  | base : x % 32 = 13 → fld x 25 1048576 = cn.nE → OneV g q s c pp fs cn cu x .none cn.e1 cu .none
+  | joinW {f : Fr} : x % 32 = 16 → frAt (fld x 169 18446744073709551616) pp = some f → f.emp = false → f.rest = [] →
+      fld x 233 18446744073709551616 = f.fe + f.pe * 1048576 + f.pa * 1099511627776 → fld x 297 16 = 0 →
+      fld x 25 1048576 = cn.nW → OneV g q s c pp fs cn cu x .none cn.w1 cu (srcEx cn.nW 0 f.arms)
+  | joinR {f : Fr} : x % 32 = 16 → frAt (fld x 169 18446744073709551616) pp = some f → f.emp = false → f.rest = [] →
+      fld x 233 18446744073709551616 = f.fe + f.pe * 1048576 + f.pa * 1099511627776 → fld x 297 16 = 1 →
+      fld x 25 1048576 = cn.nR → OneV g q s c pp fs cn cu x .none cn.r1 cu (srcEx cn.nR 1 f.arms)
+  | stmt {s' : Stmt} {cn' : Cn} {cu' : Cur} {ex' : Ex} : x % 32 ≠ 11 → x % 32 ≠ 13 → x % 32 ≠ 16 → s = some s' →
+      stmtItem g q s' c cn cu x (x % 32) = some (cn', cu', ex') → OneV g q s c pp fs cn cu x .none cn' cu' ex'
+
+/-- **A statement's item** (`stmtItem`), by the statement. -/
+inductive StmtV (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) : Cn → Cur → Ex → Prop
+  | load {d ptr : V} {off : ℕ} : s = .atom (.load d ptr off) → k = 7 → cn.k = 0 → fld x 297 16 = 0 →
+      vIs ptr (fld x 45 1048576) = true → fld x 65 1048576 = off →
+      (fld x 169 18446744073709551616 = 1 ∨ (fld x 169 18446744073709551616 = 0 ∧ readWitT g.rd d ptr off = none)) →
+      fld x 85 1048576 = 1048575 →
+      StmtV g q s c cn cu x k cn.k1 cu (cond (Nat.beq (fld x 169 18446744073709551616) 1)
+        (.wit (fld x 105 18446744073709551616)) .none)
+  | loadW {d ptr : V} {off : ℕ} : s = .atom (.load d ptr off) → k = 7 → cn.k = 0 → fld x 297 16 = 0 →
+      vIs ptr (fld x 45 1048576) = true → fld x 65 1048576 = off →
+      (fld x 169 18446744073709551616 = 1 ∨ (fld x 169 18446744073709551616 = 0 ∧ readWitT g.rd d ptr off = none)) →
+      fld x 85 1048576 = cn.nW → fld x 233 18446744073709551616 = defSc q c →
+      StmtV g q s c cn cu x k (mkCn (cn.nW + 1) cn.nR cn.nF cn.nE cn.nA (cn.k + 1) cn.s) cu
+        (cond (Nat.beq (fld x 169 18446744073709551616) 1) (.wit (fld x 105 18446744073709551616)) .none)
+  | log2 {ptr : V} {off len nbits a : ℕ} {b : V} : s = .atom (.hint (.log2Ceil (.heap ptr off len) nbits a b)) →
+      k = 7 → cn.k < min nbits len → fld x 297 16 = 0 → vIs ptr (fld x 45 1048576) = true →
+      fld x 65 1048576 = off + cn.k → fld x 169 18446744073709551616 = 1 → fld x 85 1048576 = 1048575 →
+      StmtV g q s c cn cu x k cn.k1 cu (.wit (fld x 105 18446744073709551616))
+  | mul {d a b : V} : s = .atom (.mul d a b) → fld x 25 1048576 = cn.nE → fld x 233 18446744073709551616 = defSc q c →
+      ((k = 8 ∧ pk3V d a b (fld x 105 18446744073709551616) = true) ∨
+        (k = 14 ∧ (pk3V a d b (fld x 105 18446744073709551616) = true ∨
+          pk3V b d a (fld x 105 18446744073709551616) = true))) →
+      StmtV g q s c cn cu x k cn.e1 cu .none
+  | copy {d s0 : V} : (s = .atom (.copy d s0) ∨ s = .atom (.assertEq d s0)) → k = 9 → fld x 25 1048576 = cn.nE →
+      fld x 233 18446744073709551616 = defSc q c →
+      (pk2V d s0 (fld x 105 18446744073709551616) = true ∨ pk2V s0 d (fld x 105 18446744073709551616) = true) →
+      StmtV g q s c cn cu x k cn.e1 cu .none
+  | const {d : V} {e : LeanVM.Parameters.E} : s = .atom (.const d e) → k = 10 → fld x 25 1048576 = cn.nE →
+      fld x 233 18446744073709551616 = defSc q c → vIs d (fld x 169 18446744073709551616) = true →
+      powOf g.pows e = some (fld x 105 18446744073709551616) → StmtV g q s c cn cu x k cn.e1 cu .none
+  | add {d a b : V} : s = .atom (.add d a b) → k = 24 → cn.k = 0 → fld x 25 1048576 = cn.nA →
+      fld x 233 18446744073709551616 = defSc q c → pk3V d a b (fld x 105 18446744073709551616) = true →
+      StmtV g q s c cn cu x k (mkCn cn.nW cn.nR cn.nF cn.nE (cn.nA + 1) 1 cn.s) cu .none
+  | hint {h : Hint} {ptr : V} {off len : ℕ} : s = .atom (.hint h) → hintHeap h = some (ptr, off, len) → k = 15 →
+      fld x 25 1048576 = cn.nR → fld x 233 18446744073709551616 = defSc q c →
+      vIs ptr (fld x 105 18446744073709551616) = true → fld x 65 1048576 = off →
+      fld x 169 18446744073709551616 = len → StmtV g q s c cn cu x k cn.r1 cu .none
+  | call {f : String} {args rets : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .call f args rets →
+      CallV q c cn cu x k args rets (g.sigOf f).retM cn' cu' e → StmtV g q s c cn cu x k cn' cu' e
+  | callIf {cv : V} {f : String} {args : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .callIf cv f args →
+      CallIfV cn cu x k cv args cn' cu' e → StmtV g q s c cn cu x k cn' cu' e
+  | ret {vs : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .ret vs → g.lp = none → RetV cn cu x k g.m vs cn' cu' e →
+      StmtV g q s c cn cu x k cn' cu' e
+  | loopRet {vs : List V} {ip : ℕ} {ei : CIdx} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .ret vs →
+      g.lp = some (ip, ei) → loopRetItem cn cu x k g.m ip ei = some (cn', cu', e) → StmtV g q s c cn cu x k cn' cu' e
+
+theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur}
+    {e : Ex} (h : stmtItem g q s c cn cu x k = some (cn', cu', e)) : StmtV g q s c cn cu x k cn' cu' e := by
+  unfold stmtItem at h
+  simp only [natSeq_eq] at h
+  split at h
+  · obtain ⟨h1, h⟩ := cond_none h
+    simp only [Bool.and_eq_true, Bool.or_eq_true, Option.isNone_iff_eq_none] at h1
+    obtain ⟨⟨⟨⟨⟨hk, hck⟩, hlv⟩, hp⟩, ho⟩, hJ⟩ := h1
+    have hJ' := hJ.imp beq_t fun h ↦ And.intro (beq_t h.1) h.2
+    rcases cond_or h with ⟨h2, h⟩ | ⟨h2, h⟩
+    · cases h
+      exact .load rfl (beq_t hk) (beq_t hck) (beq_t hlv) hp (beq_t ho) hJ' (beq_t h2)
+    · obtain ⟨h3, h⟩ := cond_some h
+      simp only [Bool.and_eq_true] at h3
+      cases h
+      exact .loadW rfl (beq_t hk) (beq_t hck) (beq_t hlv) hp (beq_t ho) hJ' (beq_t h3.1) (beq_t h3.2)
+  · obtain ⟨h1, h⟩ := cond_some h
+    simp only [Bool.and_eq_true] at h1
+    cases h
+    exact .log2 rfl (beq_t h1.1.1.1.1.1.1) (blt_t h1.1.1.1.1.1.2) (beq_t h1.1.1.1.1.2) h1.1.1.1.2 (beq_t h1.1.1.2)
+      (beq_t h1.1.2) (beq_t h1.2)
+  · obtain ⟨h1, h⟩ := cond_some h
+    simp only [Bool.and_eq_true, Bool.or_eq_true] at h1
+    cases h
+    exact .mul rfl (beq_t h1.1.1) (beq_t h1.1.2)
+      (h1.2.imp (fun h ↦ ⟨beq_t h.1, h.2⟩) fun h ↦ ⟨beq_t h.1, h.2⟩)
+  · obtain ⟨h1, h⟩ := cond_some h
+    simp only [Bool.and_eq_true, Bool.or_eq_true] at h1
+    cases h
+    exact .copy (.inl rfl) (beq_t h1.1.1.1) (beq_t h1.1.1.2) (beq_t h1.1.2) h1.2
+  · obtain ⟨h1, h⟩ := cond_some h
+    simp only [Bool.and_eq_true, Bool.or_eq_true] at h1
+    cases h
+    exact .copy (.inr rfl) (beq_t h1.1.1.1) (beq_t h1.1.1.2) (beq_t h1.1.2) h1.2
+  · obtain ⟨h1, h⟩ := cond_some h
+    simp only [Bool.and_eq_true] at h1
+    cases h
+    refine .const rfl (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) h1.1.2 ?_
+    have h2 := h1.2
+    split at h2
+    · rename_i n hn; rw [hn, beq_t h2]
+    · cases h2
+  · obtain ⟨h1, h⟩ := cond_some h
+    simp only [Bool.and_eq_true] at h1
+    cases h
+    exact .add rfl (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2) h1.2
+  · exact .call rfl (callItem_view h)
+  · exact .callIf rfl (callIfItem_view h)
+  · split at h
+    · rename_i ip ei hlp
+      exact .loopRet rfl hlp h
+    · rename_i hlp
+      exact .ret rfl hlp (retItem_view h)
+  · split at h
+    · rename_i ptr off len hh
+      obtain ⟨h1, h⟩ := cond_some h
+      simp only [Bool.and_eq_true] at h1
+      cases h
+      exact .hint rfl hh (beq_t h1.1.1.1.1.1) (beq_t h1.1.1.1.1.2) (beq_t h1.1.1.1.2) h1.1.1.2 (beq_t h1.1.2)
+        (beq_t h1.2)
+    · cases h
+  · cases h
+
+/-- **`one` by its views.** -/
+theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex}
+    {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q s c pp fs cn cu ex x = some (cn', cu', ex')) :
+    OneV g q s c pp fs cn cu x ex cn' cu' ex' := by
+  unfold one at h
+  rw [natSeq_eq] at h
+  cases ex with
+  | wit cw =>
+    obtain ⟨h1, h2⟩ := cond_some h
+    simp only [Bool.and_eq_true] at h1
+    cases h2
+    exact .wit (blt_t h1.1) (beq_t h1.2)
+  | witR c0 S lo hi =>
+    obtain ⟨h1, h2⟩ := cond_some h
+    simp only [Bool.and_eq_true] at h1
+    cases h2
+    exact .witR (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2)
+  | rdef c0 S lo hi =>
+    obtain ⟨h1, h2⟩ := cond_some h
+    simp only [Bool.and_eq_true] at h1
+    cases h2
+    exact .rdef (beq_t h1.1.1.1.1.1.1) (beq_t h1.1.1.1.1.1.2) (beq_t h1.1.1.1.1.2) (beq_t h1.1.1.1.2)
+      (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2)
+  | fac l acc fin nx =>
+    match l, h with
+    | [], h => cases h
+    | (v, o, e) :: l', h =>
+      obtain ⟨h1, h2⟩ := cond_none h
+      simp only [Bool.and_eq_true] at h1
+      match l', h2 with
+      | [], h2 =>
+        obtain ⟨h3, h4⟩ := cond_some h2
+        cases h4
+        exact .facEnd (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2) (beq_t h3)
+      | _ :: _, h2 =>
+        rw [natSeq_eq] at h2
+        cases h2
+        exact .facMid (List.cons_ne_nil _ _) (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2)
+          (beq_t h1.2)
+  | src r lv arms =>
+    dsimp only at h
+    split at h
+    · rename_i a e b l hft
+      obtain ⟨h1, h2⟩ := cond_some h
+      simp only [Bool.and_eq_true] at h1
+      cases h2
+      exact .src hft (beq_t h1.1.1.1) (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2)
+    · cases h
+  | none =>
+    dsimp only at h
+    rw [natSeq_eq] at h
+    rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
+    · obtain ⟨h1, h2⟩ := cond_some h
+      simp only [Bool.and_eq_true] at h1
+      cases h2
+      exact .fact (beq_t hk) (beq_t h1.1.1) (beq_t h1.1.2) h1.2
+    rcases cond_or h with ⟨hk', h⟩ | ⟨hk', h⟩
+    · obtain ⟨h1, h2⟩ := cond_some h
+      cases h2
+      exact .base (beq_t hk') (beq_t h1)
+    rcases cond_or h with ⟨hk'', h⟩ | ⟨hk'', h⟩
+    · split at h
+      · rename_i f hf
+        rw [natSeq_eq] at h
+        obtain ⟨h1, h⟩ := cond_none h
+        simp only [Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_iff] at h1
+        rcases cond_or h with ⟨hl, h⟩ | ⟨hl, h⟩
+        · obtain ⟨h2, h3⟩ := cond_some h
+          cases h3
+          rw [beq_t h2]
+          exact .joinW (beq_t hk'') hf h1.1.1 h1.1.2 (beq_t h1.2) (beq_t hl) (beq_t h2)
+        · obtain ⟨h2, h3⟩ := cond_some h
+          simp only [Bool.and_eq_true] at h2
+          cases h3
+          rw [beq_t h2.2]
+          exact .joinR (beq_t hk'') hf h1.1.1 h1.1.2 (beq_t h1.2) (beq_t h2.1) (beq_t h2.2)
+      · cases h
+    · cases s with
+      | none => cases h
+      | some s' => exact .stmt (beq_f hk) (beq_f hk') (beq_f hk'') rfl h
+
+/-! ## Counters -/
+
+/-- Counter `i` of the walk: `0` `W`, `1` `R`, `2` `F`, `3` `E`, else `A`. -/
+def ctr (i : ℕ) (cn : Cn) : ℕ :=
+  match i with
+  | 0 => cn.nW
+  | 1 => cn.nR
+  | 2 => cn.nF
+  | 3 => cn.nE
+  | _ => cn.nA
+
+/-- **`cn'` is `cn` with the counter `j` one more** (`j ≤ 4`), or none (`j = 5`). -/
+def Bump (cn cn' : Cn) (j : ℕ) : Prop := ∀ i ≤ 4, ctr i cn' = ctr i cn + if i = j then 1 else 0
+
+theorem bump_ctr {cn cn' : Cn} {j : ℕ} (h : Bump cn cn' j) {i : ℕ} (hi : i ≤ 4) :
+    ctr i cn' = ctr i cn ∨ ctr i cn' = ctr i cn + 1 := by
+  rw [h i hi]; split <;> simp
+
+theorem bump_of (cn : Cn) (nW nR nF nE nA k s : ℕ) (j : ℕ) (hW : nW = cn.nW + if 0 = j then 1 else 0)
+    (hR : nR = cn.nR + if 1 = j then 1 else 0) (hF : nF = cn.nF + if 2 = j then 1 else 0)
+    (hE : nE = cn.nE + if 3 = j then 1 else 0) (hA : nA = cn.nA + if 4 = j then 1 else 0) :
+    Bump cn (mkCn nW nR nF nE nA k s) j := by
+  intro i hi
+  rw [mkCn_eq]
+  match i, hi with
+  | 0, _ => exact hW
+  | 1, _ => exact hR
+  | 2, _ => exact hF
+  | 3, _ => exact hE
+  | 4, _ => exact hA
+
+theorem bump_self (cn : Cn) : Bump cn cn 5 := by
+  intro i hi
+  have : i ≠ 5 := by omega
+  simp [this]
+
+theorem bump_w1 (cn : Cn) : Bump cn cn.w1 0 := bump_of cn _ _ _ _ _ _ _ 0 rfl rfl rfl rfl rfl
+theorem bump_r1 (cn : Cn) : Bump cn cn.r1 1 := bump_of cn _ _ _ _ _ _ _ 1 rfl rfl rfl rfl rfl
+theorem bump_f1 (cn : Cn) : Bump cn cn.f1 2 := bump_of cn _ _ _ _ _ _ _ 2 rfl rfl rfl rfl rfl
+theorem bump_e1 (cn : Cn) : Bump cn cn.e1 3 := bump_of cn _ _ _ _ _ _ _ 3 rfl rfl rfl rfl rfl
+theorem bump_k1 (cn : Cn) : Bump cn cn.k1 5 := bump_of cn _ _ _ _ _ _ _ 5 rfl rfl rfl rfl rfl
+
+theorem preV_cn {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
+    (h : PreV sl cn cu x k cn' cu' e) : cn' = cn := by cases h <;> rfl
+
+theorem stmtV_bump {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur}
+    {e : Ex} (h : StmtV g q s c cn cu x k cn' cu' e) : ∃ j, Bump cn cn' j := by
+  cases h with
+  | load => exact ⟨5, bump_k1 cn⟩
+  | loadW => exact ⟨0, bump_of cn _ _ _ _ _ _ _ 0 rfl rfl rfl rfl rfl⟩
+  | log2 => exact ⟨5, bump_k1 cn⟩
+  | mul => exact ⟨3, bump_e1 cn⟩
+  | copy => exact ⟨3, bump_e1 cn⟩
+  | const => exact ⟨3, bump_e1 cn⟩
+  | add => exact ⟨4, bump_of cn _ _ _ _ _ _ _ 4 rfl rfl rfl rfl rfl⟩
+  | hint => exact ⟨1, bump_r1 cn⟩
+  | call _ h =>
+    cases h with
+    | pre h => rw [preV_cn h]; exact ⟨5, bump_self cn⟩
+    | post => exact ⟨0, bump_w1 cn⟩
+    | postR => exact ⟨5, bump_self cn⟩
+    | retM => exact ⟨3, bump_e1 cn⟩
+  | callIf _ h =>
+    cases h with
+    | pre h => rw [preV_cn h]; exact ⟨5, bump_self cn⟩
+    | sum => exact ⟨5, bump_of cn _ _ _ _ _ _ _ 5 rfl rfl rfl rfl rfl⟩
+    | run => exact ⟨5, bump_self cn⟩
+  | ret _ _ h =>
+    cases h with
+    | pre h => rw [preV_cn h]; exact ⟨5, bump_self cn⟩
+    | retM => exact ⟨5, bump_self cn⟩
+  | loopRet _ _ h => rw [loopRetItem_cn h]; exact ⟨5, bump_self cn⟩
+
+/-- **An item moves at most one counter, by one.** -/
+theorem one_bump {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex}
+    {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q s c pp fs cn cu ex x = some (cn', cu', ex')) :
+    ∃ j, Bump cn cn' j := by
+  cases one_view h with
+  | wit => exact ⟨5, bump_self cn⟩
+  | witR => exact ⟨5, bump_self cn⟩
+  | rdef => exact ⟨1, bump_r1 cn⟩
+  | facEnd => exact ⟨5, bump_self cn⟩
+  | facMid => exact ⟨5, bump_self cn⟩
+  | src => exact ⟨5, bump_self cn⟩
+  | fact => exact ⟨2, bump_f1 cn⟩
+  | base => exact ⟨3, bump_e1 cn⟩
+  | joinW => exact ⟨0, bump_w1 cn⟩
+  | joinR => exact ⟨1, bump_r1 cn⟩
+  | stmt _ _ _ _ h => exact stmtV_bump (stmtItem_view h)
+
+theorem one_ctr {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex}
+    {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q s c pp fs cn cu ex x = some (cn', cu', ex')) {i : ℕ}
+    (hi : i ≤ 4) : ctr i cn' = ctr i cn ∨ ctr i cn' = ctr i cn + 1 := by
+  obtain ⟨j, hj⟩ := one_bump h
+  exact bump_ctr hj hi
+
+/-! ## Chains of items -/
+
+/-- **The items of a position so far**: a chain of `one` steps from `(cn0, cu0, ex0)`. -/
+inductive Path (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) (cn0 : Cn) (cu0 : Cur) (ex0 : Ex) :
+    Cn → Cur → Ex → Prop
+  | refl : Path g q s c pp fs cn0 cu0 ex0 cn0 cu0 ex0
+  | tail {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} :
+      Path g q s c pp fs cn0 cu0 ex0 cn cu ex → one g q s c pp fs cn cu ex x = some (cn', cu', ex') →
+      Path g q s c pp fs cn0 cu0 ex0 cn' cu' ex'
+
+variable {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
+
+theorem Path.head {cn0 : Cn} {cu0 : Cur} {ex0 : Ex} {x : ℕ} {cn1 : Cn} {cu1 : Cur} {ex1 : Ex}
+    (h1 : one g q s c pp fs cn0 cu0 ex0 x = some (cn1, cu1, ex1)) {cn : Cn} {cu : Cur} {ex : Ex}
+    (h : Path g q s c pp fs cn1 cu1 ex1 cn cu ex) : Path g q s c pp fs cn0 cu0 ex0 cn cu ex := by
+  induction h with
+  | refl => exact .tail .refl h1
+  | tail _ h2 ih => exact .tail ih h2
+
+theorem steps_ctr_le {i : ℕ} (hi : i ≤ 4) {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} {cnE : Cn} {cuE : Cur}
+    (h : Steps g q s c pp fs L cn cu ex cnE cuE) : ctr i cn ≤ ctr i cnE := by
+  induction h with
+  | nil => exact le_rfl
+  | cons h1 _ ih => rcases one_ctr h1 hi with e | e <;> omega
+
+/-- **The item defining a row**: in a chain of items, the one that moves counter `i` from `r` to `r + 1`, with the
+items before it and after it. -/
+theorem steps_row {i : ℕ} (hi : i ≤ 4) {r : ℕ} {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} {cnE : Cn} {cuE : Cur}
+    (h : Steps g q s c pp fs L cn cu ex cnE cuE) (h1 : ctr i cn ≤ r) (h2 : r < ctr i cnE) :
+    ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L2, x ∈ L ∧ Path g q s c pp fs cn cu ex cn1 cu1 ex1 ∧
+      one g q s c pp fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧ ctr i cn2 = r + 1 ∧
+      Steps g q s c pp fs L2 cn2 cu2 ex2 cnE cuE := by
+  induction h with
+  | nil => omega
+  | @cons x L cn cn1 cn' cu cu1 cu' ex ex1 ho hs ih =>
+    rcases one_ctr ho hi with e | e
+    · obtain ⟨a, b, d, y, e1, e2, e3, L2, hy, hp, h3, h4, h5, h6⟩ := ih (by omega) h2
+      exact ⟨a, b, d, y, e1, e2, e3, L2, List.mem_cons_of_mem _ hy, hp.head ho, h3, h4, h5, h6⟩
+    · by_cases hr : ctr i cn = r
+      · exact ⟨cn, cu, ex, x, cn1, cu1, ex1, L, List.mem_cons_self .., .refl, ho, hr, by omega, hs⟩
+      · obtain ⟨a, b, d, y, e1, e2, e3, L2, hy, hp, h3, h4, h5, h6⟩ := ih (by omega) h2
+        exact ⟨a, b, d, y, e1, e2, e3, L2, List.mem_cons_of_mem _ hy, hp.head ho, h3, h4, h5, h6⟩
+
+/-- Between monotone counts, a row's step. -/
+theorem seg_of {f : ℕ → ℕ} : ∀ (N : ℕ), (∀ q < N, f q ≤ f (q + 1)) → ∀ r, f 0 ≤ r → r < f N →
+    ∃ q < N, f q ≤ r ∧ r < f (q + 1)
+  | 0, _, r, h1, h2 => by omega
+  | N + 1, hm, r, h1, h2 => by
+    by_cases h : r < f N
+    · obtain ⟨q, hq, h3, h4⟩ := seg_of N (fun q hq ↦ hm q (by omega)) r h1 h
+      exact ⟨q, by omega, h3, h4⟩
+    · exact ⟨N, by omega, by omega, h2⟩
+
+/-! ## Along the walk -/
+
+/-- The counters a position's items start from. -/
+def cs (st : WS) : Cn := ⟨st.nW, st.nR, st.nF, st.nE, st.nA, 0, 0⟩
+
+theorem ctr_cs {i : ℕ} (hi : i ≤ 4) (I : List ℕ) (fr : List Fr) (cn : Cn) :
+    ctr i (cs ⟨I, fr, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA⟩) = ctr i cn := by
+  match i, hi with
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ => rfl
+
+variable {ss : List Stmt}
+
+/-- **A position of the walk**: its frames, its items (a prefix of the stream, each of the position), a chain of
+`one` steps from the walk's counters and the statement's lists, its obligations, the state after. -/
+theorem walk_pos (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr = [])
+    (hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))) {q : ℕ} (hq : q < sizeL ss) :
+    ∃ s c fs1 L cnE cuE, AtB ss q s c ∧ PopOk ss q (popF c.t (F q).fr).1 ∧ InOk ss q fs1 ∧
+      (F q).I = L ++ (F (q + 1)).I ∧ (∀ x ∈ L, fld x 5 1048576 = q) ∧
+      Steps g q (some s) c (popF c.t (F q).fr).1 fs1 L (cs (F q)) (curOf g s) .none cnE cuE ∧
+      fin g s cnE.k cuE = true ∧ (∀ i ≤ 4, ctr i (cs (F (q + 1))) = ctr i cnE) ∧
+      (F (q + 1)).fr = push q s c fs1 := by
+  obtain ⟨s, c, hat⟩ := atL_exists ⟨sizeL ss, 1048575, 0⟩ 0 ss q (Nat.zero_le _) (by omega)
+  obtain ⟨hp, fs1, I, cn, cu, hin, -, hr, hf, he⟩ := walk_at hn h0 hs hat
+  obtain ⟨L, hI, hL, -, hst⟩ := run_spec hr
+  refine ⟨s, c, fs1, L, cn, cu, hat, hp, hin, by rw [he]; exact hI, hL, hst, hf, fun i hi ↦ ?_, by rw [he]⟩
+  rw [he]; exact ctr_cs hi _ _ _
+
+/-- The stream left at a position is a suffix of the whole. -/
+theorem walk_suffix (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr = [])
+    (hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))) :
+    ∀ q, q ≤ sizeL ss → ∀ x ∈ (F q).I, x ∈ (F 0).I
+  | 0, _, _, hx => hx
+  | q + 1, hq, x, hx => by
+    obtain ⟨-, -, -, L, -, -, -, -, -, hI, -⟩ := walk_pos hn h0 hs (show q < sizeL ss by omega)
+    exact walk_suffix hn h0 hs q (by omega) x (by rw [hI]; exact List.mem_append_right _ hx)
+
+/-- **The rows defined before the exit**: counter `i` moves from `r` to `r + 1` at one item of one position. -/
+theorem walk_row (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr = [])
+    (hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))) {i r : ℕ} (hi : i ≤ 4)
+    (h1 : ctr i (cs (F 0)) ≤ r) (h2 : r < ctr i (cs (F (sizeL ss)))) :
+    ∃ q s c fs1, AtB ss q s c ∧ PopOk ss q (popF c.t (F q).fr).1 ∧ InOk ss q fs1 ∧
+      ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, x ∈ (F 0).I ∧ fld x 5 1048576 = q ∧
+        Path g q (some s) c (popF c.t (F q).fr).1 fs1 (cs (F q)) (curOf g s) .none cn1 cu1 ex1 ∧
+        one g q (some s) c (popF c.t (F q).fr).1 fs1 cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
+        ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (F q).fr).1 fs1 L2 cn2 cu2 ex2 cnE cuE ∧
+        fin g s cnE.k cuE = true := by
+  obtain ⟨q, hq, h3, h4⟩ := seg_of (f := fun q ↦ ctr i (cs (F q))) (sizeL ss) (fun q hq ↦ by
+    obtain ⟨_, _, _, _, _, _, -, -, -, -, -, hst, -, hc, -⟩ := walk_pos hn h0 hs hq
+    rw [hc i hi]; exact steps_ctr_le hi hst) r h1 h2
+  obtain ⟨s, c, fs1, L, cnE, cuE, hat, hp, hin, hI, hL, hst, hf, hc, -⟩ := walk_pos hn h0 hs hq
+  rw [hc i hi] at h4
+  obtain ⟨cn1, cu1, ex1, x, cn2, cu2, ex2, L2, hx, hpa, ho, e1, e2, hst2⟩ := steps_row hi hst h3 h4
+  have hx' : x ∈ (F 0).I := walk_suffix hn h0 hs q (by omega) x (by rw [hI]; exact List.mem_append_left _ hx)
+  exact ⟨q, s, c, fs1, hat, hp, hin, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, cnE, cuE, hx', hL x hx, hpa, ho, e1, e2,
+    hst2, hf⟩
+
+end
+
+end LeanVM.Guest.CoreMode.HLoc
