@@ -670,7 +670,7 @@ theorem memcmpVal_self : ∀ xs : List (BitVec 8), memcmpVal xs xs = 0
 
 /-- `memcmp` of equal-length strings is zero only when they are equal, and then its sign extension too. -/
 theorem memcmpVal_ne : ∀ xs ys : List (BitVec 8), xs.length = ys.length → xs ≠ ys →
-    UnOp.eval (.sext .b4) (memcmpVal xs ys + 0#64) ≠ 0
+    UnOp.eval (.sext .b4) (memcmpVal xs ys) ≠ 0
   | [], [], _, h => absurd rfl h
   | x :: xs, y :: ys, hl, h => by
     simp only [memcmpVal]
@@ -679,7 +679,7 @@ theorem memcmpVal_ne : ∀ xs ys : List (BitVec 8), xs.length = ys.length → xs
       subst hxy
       exact memcmpVal_ne xs ys (by simpa using hl) (fun e => h (by rw [e]))
     · next hxy =>
-      simp only [UnOp.eval, BitVec.add_zero]
+      simp only [UnOp.eval]
       intro e
       have h32 : (x.setWidth 64 - y.setWidth 64).setWidth 32 ≠ 0 := by
         intro e'
@@ -786,5 +786,56 @@ theorem cloneV_move {env : Env} {lo a S : Word} {M M' : MachineState} {mo : List
       rcases hbuf with ⟨e1, e2⟩ | hb'
       · rw [e1, e2]; exact h2
       · right; left; rcases hr with h | h <;> omega
+
+/-- **`add_scaled`'s monomial test**: the sign-extended `memcmp` of two monomials of the same length is zero
+    exactly when they are equal. -/
+theorem cmp_iff {M : MachineState} {T o lo hi lo2 hi2 : Word} {x y : List Nat × E} (hx : TermIn lo hi M T x)
+    (hy : TermIn lo2 hi2 M o y) (hbx : ∀ i ∈ x.1, i < 2 ^ 64) (hby : ∀ i ∈ y.1, i < 2 ^ 64)
+    (hl : M.getMem (T + 16#64) = M.getMem (o + 16#64))
+    (ha1 : x.1.length = 0 ∨ (M.getMem (T + 8#64)).toNat % 8 = 0)
+    (ha2 : y.1.length = 0 ∨ (M.getMem (o + 8#64)).toNat % 8 = 0) :
+    UnOp.eval (.sext .b4) (memcmpVal (bytesFrom M (M.getMem (T + 8#64)) (M.getMem (T + 16#64) <<< 3).toNat)
+      (bytesFrom M (M.getMem (o + 8#64)) (M.getMem (T + 16#64) <<< 3).toNat)) = 0 ↔ x.1 = y.1 := by
+  obtain ⟨q1, c1, hv1, -, -⟩ := hx
+  obtain ⟨q2, c2, hv2, -, -⟩ := hy
+  have hl1 : M.getMem (T + 16#64) = BitVec.ofNat 64 x.1.length := hv1.len_eq
+  have hl2 : M.getMem (o + 16#64) = BitVec.ofNat 64 y.1.length := hv2.len_eq
+  have hc1 := hv1.cap_lt
+  have hc2 := hv2.cap_lt
+  have hle1 := hv1.len_le
+  have hle2 := hv2.len_le
+  have ex : (BitVec.ofNat 64 x.1.length).toNat = x.1.length := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have ey : (BitVec.ofNat 64 y.1.length).toNat = y.1.length := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hlen : x.1.length = y.1.length := by
+    have := congrArg BitVec.toNat (hl1.symm.trans (hl.trans hl2))
+    rwa [ex, ey] at this
+  have h8 : (M.getMem (T + 16#64) <<< 3).toNat = 8 * x.1.length := by
+    have hx8 : x.1.length * 2 ^ 3 < 2 ^ 64 := by
+      have := hv1.elems.1; simp only [List.length_map] at this; omega
+    rw [hl1, BitVec.toNat_shiftLeft, ex, Nat.shiftLeft_eq, Nat.mod_eq_of_lt hx8]; omega
+  rw [h8]
+  have hq1 : M.getMem (T + 8#64) = q1 := hv1.ptr_eq
+  have hq2 : M.getMem (o + 8#64) = q2 := hv2.ptr_eq
+  have hw1 := hv1.elems
+  have hw2 := hv2.elems
+  simp only [UsizesAt, WordsAt, List.length_map, List.getElem_map] at hw1 hw2
+  rcases Nat.eq_zero_or_pos x.1.length with h0 | h0
+  · have e1 : x.1 = [] := List.eq_nil_of_length_eq_zero h0
+    have e2 : y.1 = [] := List.eq_nil_of_length_eq_zero (by omega)
+    rw [e1, e2]
+    simp [bytesFrom, memcmpVal, UnOp.eval, Width.bits]
+  rw [hq1] at ha1 ⊢
+  rw [hq2] at ha2 ⊢
+  have hb := bytes_iff (M := M) (q1 := q1) (q2 := q2) hlen (ha1.resolve_left (by omega))
+    (ha2.resolve_left (by omega)) hw1.1 (by rw [hlen]; exact hw2.1) hbx hby hw1.2 hw2.2
+  constructor
+  · intro h
+    by_contra hne
+    exact memcmpVal_ne _ _ (by simp [bytesFrom]) (fun e => hne (hb.1 e)) h
+  · intro h
+    rw [hb.2 h, memcmpVal_self]
+    simp [UnOp.eval, Width.bits]
 
 end Rv64mc.Proof.Layout.AddScaledVals

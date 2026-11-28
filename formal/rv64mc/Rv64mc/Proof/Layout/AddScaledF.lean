@@ -764,4 +764,334 @@ theorem insF {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (t
       hsv3 hlo3 hcv3 (by simp only [Tactic.rf]; rw [hprod]) (by simp only [Tactic.rf]; rw [hprod]) hal
       (hacc' trivial) hwt3
 
+/-! ## After the search: the term there equal, or the insertion -/
+
+theorem acc_succ {os : List (List Nat × E)} {wt : E} {init : List (List Nat × E)} {t : Nat} (ht : t < os.length) :
+    (os.take (t + 1)).foldl (step wt) init = step wt ((os.take t).foldl (step wt) init) os[t] := by
+  rw [List.take_add_one, List.getElem?_eq_getElem ht, Option.toList_some, List.foldl_append, List.foldl_cons,
+    List.foldl_nil]
+
+/-- **The values after the coefficient added**: `self` holding `acc` with term `j`'s coefficient `c' + w c`. -/
+theorem merge_vals {M m2 : MachineState} {top a lo T o : Word} {acc : List (List Nat × E)} {j : Nat}
+    {co wt : E} (hSV : SelfV env lo a M acc) (hj : j < acc.length)
+    (hT : T = vecPtr M a + BitVec.ofNat 64 (40 * j)) (hwt : WtOk M top wt)
+    (hco : M.getMem (o + 24#64) = (Model.limbs co).1 ∧ M.getMem (o + 32#64) = (Model.limbs co).2)
+    (hk : ∀ b : Word, b.toNat < (env.next M).toNat → m2.getMem b = M.getMem b)
+    (hhdr : ∀ i, i < 3 → m2.getMem (a + BitVec.ofNat 64 (8 * i)) = M.getMem (a + BitVec.ofNat 64 (8 * i)))
+    (hn : (env.next M).toNat ≤ (env.next m2).toNat)
+    (hha : a.toNat + 24 ≤ (vecPtr M a).toNat ∨ (vecPtr M a).toNat + 40 * (vecCap M a).toNat ≤ a.toNat)
+    (ha : a.toNat + 24 < 2 ^ 64)
+    (hN : env.next ((m2.setMem (T + 24#64) (M.getMem (T + 24#64) ^^^
+        (Model.eMul (M.getMem (top + 18446744073709551472#64), M.getMem (top + 18446744073709551480#64))
+          (M.getMem (o + 24#64), M.getMem (o + 32#64))).1)).setMem (T + 32#64) (M.getMem (T + 32#64) ^^^
+        (Model.eMul (M.getMem (top + 18446744073709551472#64), M.getMem (top + 18446744073709551480#64))
+          (M.getMem (o + 24#64), M.getMem (o + 32#64))).2)) = env.next m2) :
+    SelfV env lo a ((m2.setMem (T + 24#64) (M.getMem (T + 24#64) ^^^
+        (Model.eMul (M.getMem (top + 18446744073709551472#64), M.getMem (top + 18446744073709551480#64))
+          (M.getMem (o + 24#64), M.getMem (o + 32#64))).1)).setMem (T + 32#64) (M.getMem (T + 32#64) ^^^
+        (Model.eMul (M.getMem (top + 18446744073709551472#64), M.getMem (top + 18446744073709551480#64))
+          (M.getMem (o + 24#64), M.getMem (o + 32#64))).2))
+      (acc.set j (acc[j].1, acc[j].2 + wt * co)) := by
+  obtain ⟨-, -, -, -, hterms⟩ := selfV_parts hSV
+  have hSV2 := selfV_keep hSV hk hhdr hn
+  have hp2 : vecPtr m2 a = vecPtr M a := hhdr 1 (by omega)
+  have hc2 : vecCap m2 a = vecCap M a := hhdr 0 (by omega)
+  obtain ⟨-, -, -, -, he⟩ := id (hterms j hj)
+  unfold EAt at he
+  simp only [Layouts.VecUsizeE.f1, Layouts.E.c0, Layouts.E.c1] at he
+  rw [BitVec.add_assoc (vecPtr M a + _) (BitVec.ofNat 64 24) (BitVec.ofNat 64 8),
+    show (BitVec.ofNat 64 24 + BitVec.ofNat 64 8 : Word) = 32#64 from rfl,
+    show (BitVec.ofNat 64 0 : Word) = 0#64 from rfl, BitVec.add_zero] at he
+  have e1 : (Model.limbs acc[j].2).1 ^^^ (Model.limbs (wt * co)).1 = (Model.limbs (acc[j].2 + wt * co)).1 := by
+    rw [← Model.eAdd_eq]; rfl
+  have e2 : (Model.limbs acc[j].2).2 ^^^ (Model.limbs (wt * co)).2 = (Model.limbs (acc[j].2 + wt * co)).2 := by
+    rw [← Model.eAdd_eq]; rfl
+  rw [hT, he.1, he.2, hwt.1, hwt.2, hco.1, hco.2, Model.eMul_eq, e1, e2, ← hp2] at hN ⊢
+  exact selfV_coef hSV2 hj rfl (by rw [hp2, hc2]; exact hha) ha hN
+
+set_option rv_sym.heap true in
+/-- **A term at the index**, from instruction 58 (pc 116), the index `w` below the length: an equal monomial
+    (`memcmp`) gets the weighted coefficient (`E::mul`), then the next of `other`'s terms (25) or the return; else
+    the insertion (87). -/
+theorem at116F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    {need needM needE : Nat} (hnM : 144 + needM ≤ need) (hnE : 144 + needE ≤ need)
+    (hcmp : MemcmpSpecT env p L.memcmp.idx needM) (hmul : Field.EMulT.specT env p L.mul.idx needE)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    {f : Form} {os : List (List Nat × E)} {wt : E} {lo lo2 hi2 : Word}
+    (hk : ∀ r' m', HoldsT.post env (PostF env f os wt lo) OutT ret top regs m r' m' →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
+    (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hA : Args env m top regs) {k t : Nat} {o e : Word}
+    (hO : OthV env lo2 hi2 (regs .x10) (regs .x11) m os) (hlen : (regs .x12).toNat = os.length)
+    (ht : t < os.length)
+    (h50 : 0 < k → ∀ R M, OInvF env m top ret regs f os wt lo (k - 1) R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 50, ret, top⟩ :: rest, R, M⟩)
+    (h174 : ∀ (R : Reg → Word) (M : MachineState) (o' n w : Word),
+      R .x2 = top + 18446744073709551472#64 → R .x18 = regs .x10 → R .x19 = o' → R .x23 = 1#64 → R .x25 = n →
+      R .x27 = w → R .x21 = w <<< 3 → R .x8 = w <<< 5 → R .x22 = e → R .x26 = o + 40#64 →
+      R .x12 = M.getMem (o' + 16#64) →
+      w.toNat ≤ n.toNat → MemOk env m top ret regs M → KeptOrFresh env m M (regs .x10) → FormT env M (regs .x10) →
+      M.getMem (regs .x10 + 16#64) = n → VecT env M o' 8 → InWin env o' 40 →
+      ∀ (acc : List (List Nat × E)) (mo : List Nat) (co : E),
+      SelfV env lo (regs .x10) M acc → lo.toNat ≤ (env.next M).toNat → TermIn lo2 hi2 M o' (mo, co) →
+      hi2.toNat ≤ (env.next M).toNat → (∀ i ∈ mo, i < 2 ^ 64) → acc.length = n.toNat →
+      acc.insertIdx w.toNat (mo, wt * co) = (os.take (t + 1)).foldl (step wt) f.terms → WtOk M top wt →
+      o'.toNat + 40 ≤ (env.next M).toNat →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 174, ret, top⟩ :: rest, R, M⟩) :
+    ∀ R M (w : Word), SKeep (top + 18446744073709551472#64) (regs .x10) o e (M.getMem (regs .x10 + 8#64))
+        (M.getMem (regs .x10 + 16#64)) R → R .x27 = w → R .x26 = o + 40#64 → R .x21 = w <<< 3 → R .x8 = w <<< 5 →
+      w.toNat < (M.getMem (regs .x10 + 16#64)).toNat →
+      o.toNat = (regs .x11).toNat + 40 * t → t + k + 1 = (regs .x12).toNat →
+      e.toNat = (regs .x11).toNat + 40 * (regs .x12).toNat → MemOk env m top ret regs M →
+      FormT env M (regs .x10) → KeptOrFresh env m M (regs .x10) →
+      SelfV env lo (regs .x10) M ((os.take t).foldl (step wt) f.terms) → lo.toNat ≤ (env.next M).toNat →
+      WtOk M top wt →
+      w.toNat = Model.partitionPointRust ((os.take t).foldl (step wt) f.terms)
+        (fun x => decide (x.1 < (os[t]'(by omega)).1)) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 116, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M w ⟨k2, k18, k19, k22, k23, k24, k25⟩ k27 k26 k21 k8 hw ho htk he hM hF hkf hSV hloN hwt hidx
+  have hR := And.intro k2 (And.intro k18 (And.intro k19 (And.intro k22 (And.intro k23 (And.intro k24 (And.intro k25
+    (And.intro k27 (And.intro k26 (And.intro k21 k8)))))))))
+  clear k2 k18 k19 k22 k23 k24 k25 k27 k26 k21 k8
+  have hlay := env.layout
+  obtain ⟨hstk, hW, h16, -, -, -, hsrc, -, -, -⟩ := id hA
+  have := hW.nextAddr_ge
+  have hW1 := hW.heapEnd_le
+  have hcM : M.code = m.code := hM.2.2.2
+  have hnM := hM.2.1.2.1
+  have hnm := hM.2.1.1
+  have hS : env.Static M := hM.2.2.1
+  have hsrc' : (regs .x11).toNat ≥ 0x10000000 ∧ (regs .x11).toNat + 40 * (regs .x12).toNat ≤ (env.next m).toNat := by
+    rcases hsrc with h | ⟨h1, h2, -⟩
+    · omega
+    · unfold Env.Live at h2; omega
+  have hoe : o = regs .x11 + BitVec.ofNat 64 (40 * t) := BitVec.eq_of_toNat_eq (by rw [ho, toNat_add_ofNat (by omega)])
+  have hVo : VecT env M o 8 := hoe ▸ oth_terms hA hM t (by omega)
+  have hoW : InWin env o 40 := .inl ⟨by omega, by omega⟩
+  have hlo := vecT_lt hVo
+  have wo8 : inWindow (o + 8#64) 8 = true := inWin_word hVo.1 (by decide) hW1 this
+  have wo16 : inWindow (o + 16#64) 8 = true := inWin_word hVo.1 (by decide) hW1 this
+  have wo24 : inWindow (o + 24#64) 8 = true := inWin_word hoW (by decide) hW1 this
+  have wo32 : inWindow (o + 32#64) 8 = true := inWin_word hoW (by decide) hW1 this
+  have hao := hVo.2.1.2.1
+  have hlt := vecT_lt hF.1
+  have hl := hF.1.2.2
+  rw [vecLen_eq, vecCap_eq] at hl
+  have hn40 : 40 * (M.getMem (regs .x10 + 16#64)).toNat < 2 ^ 64 := by
+    have := hF.1.2.1.2.2.2; rw [rvCapAt_eq] at this; omega
+  have hterms := hF.2
+  rw [vecPtr_eq, vecLen_eq] at hterms
+  have hT := termT hterms hw hn40
+  have e40 := sh40' (x := w) (by omega)
+  obtain ⟨hP1, hP2, hP8⟩ := (buf_foot hF.1).resolve_left (by omega)
+  have eT : (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3)).toNat =
+      (M.getMem (regs .x10 + 8#64)).toNat + 40 * w.toNat := by rw [BitVec.toNat_add, e40]; omega
+  have hTW : InWin env (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3)) 40 := .inl ⟨by omega, by omega⟩
+  have hTl := vecT_lt hT
+  have wT8 := inWin_word (k := 8) hT.1 (by decide) hW1 this
+  have wT16 := inWin_word (k := 16) hT.1 (by decide) hW1 this
+  have wT24 := inWin_word (k := 24) hTW (by decide) hW1 this
+  have wT32 := inWin_word (k := 32) hTW (by decide) hW1 this
+  have hTa := hT.2.1.2.1
+  obtain ⟨hb1, -, -⟩ := vecT_buf hT
+  rw [vecLen_eq, vecPtr_eq] at hb1
+  obtain ⟨hb2, -, -⟩ := vecT_buf hVo
+  rw [vecLen_eq, vecPtr_eq] at hb2
+  have hM' : True → MemOk env m top ret regs M := fun _ => hM
+  have hkf' : True → KeptOrFresh env m M (regs .x10) := fun _ => hkf
+  have hF' : True → FormT env M (regs .x10) := fun _ => hF
+  have hVo' : True → VecT env M o 8 := fun _ => hVo
+  have hA' : True → Args env m top regs := fun _ => hA
+  have hT' : True → VecT env M (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3)) 8 := fun _ => hT
+  have hlo8 : (M.getMem (o + 16#64)).toNat * 8 < 2 ^ 63 := by
+    have h1 := (vecT_buf hVo).2
+    rw [vecLen_eq, vecCap_eq] at h1
+    have h2 := hVo.2.1.2.2.2
+    rw [rvCapAt_eq] at h2
+    omega
+  have hoN : o.toNat + 40 ≤ (env.next M).toNat := by omega
+  have haN : (regs .x10 + 16#64).toNat < (env.next M).toNat ∨ top.toNat - 144 ≤ (regs .x10 + 16#64).toNat := by
+    obtain ⟨-, -, -, hx2, -, hown, -⟩ := hA
+    rw [hx2] at hown
+    rw [toNat_add_ofNat (by omega)]
+    rcases hown.1 with h | h <;> omega
+  have haN8 : (regs .x10 + 8#64).toNat < (env.next M).toNat ∨ top.toNat - 144 ≤ (regs .x10 + 8#64).toNat := by
+    obtain ⟨-, -, -, hx2, -, hown, -⟩ := hA
+    rw [hx2] at hown
+    rw [toNat_add_ofNat (by omega)]
+    rcases hown.1 with h | h <;> omega
+  have e40o : (o + 40#64).toNat = (regs .x11).toNat + 40 * (t + 1) := by rw [toNat_add_ofNat (by omega)]; omega
+  -- the values
+  set acc := (os.take t).foldl (step wt) f.terms with hacc0
+  have e40w : w <<< 5 + w <<< 3 = BitVec.ofNat 64 (40 * w.toNat) := sh40 (by omega)
+  obtain ⟨hlenA, -, -, -, htermsA⟩ := selfV_parts hSV
+  rw [vecLen_eq] at hlenA
+  have hwA : w.toNat < acc.length := by omega
+  have hTA : TermIn lo (env.next M) M (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3)) acc[w.toNat] := by
+    rw [e40w, ← vecPtr_eq]; exact htermsA _ hwA
+  have hSepA := hSV.2 _ hwA
+  have hOt : TermIn lo2 hi2 M o os[t] := by rw [hoe]; exact oth_term hA hM hO hlen ht
+  have hbdo : ∀ i ∈ os[t].1, i < 2 ^ 64 := hO.2.2.1 _ (List.getElem_mem ht)
+  have hhi2 : hi2.toNat ≤ (env.next M).toNat := le_trans hO.2.1 hnm
+  have hbdA : ∀ i ∈ acc[w.toNat].1, i < 2 ^ 64 := hSepA.1
+  have hal : acc.length = (M.getMem (regs .x10 + 16#64)).toNat := hlenA.symm
+  have hins : (∀ h : w.toNat < acc.length, acc[w.toNat].1 ≠ os[t].1) →
+      acc.insertIdx w.toNat (os[t].1, wt * os[t].2) = (os.take (t + 1)).foldl (step wt) f.terms := fun hm => by
+    rw [acc_succ ht, ← hacc0]; unfold step; rw [addTerm_eq_insert hidx.symm hm]
+  have hlenw : (M.getMem (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3) + 16#64)) =
+      BitVec.ofNat 64 acc[w.toNat].1.length := by
+    obtain ⟨_, _, hv, -, -⟩ := hTA; exact hv.len_eq
+  have hleno : M.getMem (o + 16#64) = BitVec.ofNat 64 os[t].1.length := by
+    obtain ⟨_, _, hv, -, -⟩ := hOt; exact hv.len_eq
+  have hown' : (regs .x10).toNat + 24 ≤ (env.next m).toNat ∨ top.toNat ≤ (regs .x10).toNat := by
+    obtain ⟨-, -, -, hx2, -, hown, -⟩ := hA; rw [hx2] at hown; exact hown.1
+  have hha : (regs .x10).toNat + 24 ≤ (vecPtr M (regs .x10)).toNat ∨
+      (vecPtr M (regs .x10)).toNat + 40 * (vecCap M (regs .x10)).toNat ≤ (regs .x10).toNat := by
+    have h := hdr_apart hA hM hkf hF.1
+    rw [vecPtr_eq, vecCap_eq]
+    rcases h with h | h
+    · omega
+    · unfold PairT.Apart at h; omega
+  have hal1 : acc[w.toNat].1.length = 0 ∨
+      (M.getMem (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3) + 8#64)).toNat % 8 = 0 := by
+    rcases hb1 with h | ⟨-, -, h⟩
+    · left
+      obtain ⟨_, _, hv, -, -⟩ := hTA
+      have := hv.len_le; have := hv.cap_lt
+      rw [hlenw, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h; exact h
+    · exact .inr h
+  have hal2 : os[t].1.length = 0 ∨ (M.getMem (o + 8#64)).toNat % 8 = 0 := by
+    rcases hb2 with h | ⟨-, -, h⟩
+    · left
+      obtain ⟨_, _, hv, -, -⟩ := hOt
+      have := hv.len_le; have := hv.cap_lt
+      rw [hleno, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h; exact h
+    · exact .inr h
+  have hb1' := fun (_ : True) => hb1
+  have hb2' := fun (_ : True) => hb2
+  have hoW' := fun (_ : True) => hoW
+  have hTW' := fun (_ : True) => hTW
+  have hSV' : True → SelfV env lo (regs .x10) M acc := fun _ => hSV
+  have hwt' : True → WtOk M top wt := fun _ => hwt
+  have hOt' : True → TermIn lo2 hi2 M o os[t] := fun _ => hOt
+  have hTA' : True → TermIn lo (env.next M) M (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3)) acc[w.toNat] :=
+    fun _ => hTA
+  have hins' := fun (_ : True) => hins
+  clear hM hkf hF hVo hA hsrc hterms hT hb1 hb2 hoW hTW hsrc' hSV hwt hOt hTA hins htermsA hSepA hO
+  rv_introT hR
+  rv_symT hp stop [174, 50, 324] with [hL] using [hcmp, hmul]
+  · exact wo16
+  · -- lengths differ: the insertion
+    have hm : ∀ h : w.toNat < acc.length, acc[w.toNat].1 ≠ os[t].1 := fun _ e => hc (by rw [hlenw, hleno, e])
+    exact h174 _ _ o (M.getMem (regs .x10 + 16#64)) w rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (by omega)
+      (hM' trivial) (hkf' trivial) (hF' trivial) rfl (hVo' trivial) (hoW' trivial) acc os[t].1 os[t].2
+      (hSV' trivial) hloN (hOt' trivial) hhi2 hbdo hal (hins' trivial hm) (hwt' trivial) hoN
+  · exact wo8
+  · -- `memcmp`'s two strings, each in its buffer
+    rw [hc]
+    have h8 : (M.getMem (o + 16#64) <<< 3).toNat = (M.getMem (o + 16#64)).toNat * 8 := by
+      rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega)]
+    rw [h8]
+    have hb1 := hb1' trivial
+    rw [hc] at hb1
+    have hb2 := hb2' trivial
+    rcases Nat.eq_zero_or_pos (M.getMem (o + 16#64)).toNat with h0 | h0
+    · left; omega
+    · right
+      rcases hb1 with h | ⟨h1, h2, -⟩
+      · omega
+      rcases hb2 with h | ⟨h3, h4, -⟩
+      · omega
+      unfold Env.Live at h2 h4
+      exact ⟨.inl ⟨h1, by omega⟩, .inl ⟨h3, by omega⟩⟩
+  · -- the monomials differ: the insertion
+    obtain ⟨hm1, n1, hkf1, hF1, k1⟩ := call0 hstk (hA' trivial) (hM' trivial) (hkf' trivial) (hF' trivial) hret1_14
+      hret1_15 hret1_17
+    have go := k1 (o + 16#64) (.inl (by rw [toNat_add_ofNat (by omega)]; omega))
+    have hm : ∀ h : w.toNat < acc.length, acc[w.toNat].1 ≠ os[t].1 := fun _ e =>
+      hc ((cmp_iff (hTA' trivial) (hOt' trivial) hbdA hbdo hc_1 hal1 hal2).2 e)
+    have hkM : ∀ b : Word, b.toNat < (env.next M).toNat → m1.getMem b = M.getMem b := fun b hb => k1 b (.inl hb)
+    have hhdr1 : ∀ i, i < 3 → m1.getMem (regs .x10 + BitVec.ofNat 64 (8 * i)) =
+        M.getMem (regs .x10 + BitVec.ofNat 64 (8 * i)) := fun i hi =>
+      k1 _ (by rw [toNat_add_ofNat (by omega)]; rcases hown' with h | h <;> omega)
+    have hOt1 : TermIn lo2 hi2 m1 o os[t] := by
+      have hmn := termIn_mono (hOt' trivial)
+      refine termIn_copy (hOt' trivial) (fun o' ho' _ => hkM _ (by rw [toNat_add_ofNat (by omega)]; omega))
+        (fun k hk' => hkM _ ?_)
+      have := hmn.2.resolve_left (by omega)
+      rw [toNat_add_ofNat (by omega)]; omega
+    exact h174 _ _ o (M.getMem (regs .x10 + 16#64)) w rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+      (by rw [go]; exact hc_1) (by omega) hm1 hkf1 hF1 (k1 _ haN)
+      (vecT_keep (hVo' trivial) n1 fun b _ h2 => k1 b (.inl (by omega))) (hoW' trivial) acc os[t].1 os[t].2
+      (selfV_keep (hSV' trivial) hkM hhdr1 n1) (by omega) hOt1 (by omega) hbdo hal
+      (hins' trivial hm) (wtOk_keep (hwt' trivial) (by omega) fun b h1 _ => k1 b (.inr (by omega))) (by omega)
+  · exact wo24
+  · exact wo32
+  all_goals
+    obtain ⟨hm1, n1, hkf1, hF1, k1⟩ := call0 hstk (hA' trivial) (hM' trivial) (hkf' trivial) (hF' trivial) hret1_14
+      hret1_15 hret1_17
+    obtain ⟨hm2, n2, hkf2, hF2, k2⟩ := call0 hstk (hA' trivial) hm1 hkf1 hF1 hret2_14 hret2_15 hret2_18
+    have g8 : m2.getMem (regs .x10 + 8#64) = M.getMem (regs .x10 + 8#64) :=
+      (k2 _ (haN8.imp (fun h => by omega) id)).trans (k1 _ haN8)
+    have g16 : m2.getMem (regs .x10 + 16#64) = M.getMem (regs .x10 + 16#64) :=
+      (k2 _ (haN.imp (fun h => by omega) id)).trans (k1 _ haN)
+    obtain ⟨hm3, n3, hF3, hkf3, g8'⟩ := coef_mem (j := w.toNat)
+      (T := M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3))
+      (v1 := M.getMem (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3) + 24#64) ^^^
+        (Model.eMul (M.getMem (top + 18446744073709551472#64), M.getMem (top + 18446744073709551480#64))
+          (M.getMem (o + 24#64), M.getMem (o + 32#64))).1)
+      (v2 := M.getMem (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3) + 32#64) ^^^
+        (Model.eMul (M.getMem (top + 18446744073709551472#64), M.getMem (top + 18446744073709551480#64))
+          (M.getMem (o + 24#64), M.getMem (o + 32#64))).2)
+      hstk (hA' trivial) hm2 hkf2 hF2 (by rw [g8]; exact eT) (by rw [g16]; exact hw)
+    have hmeq : acc[w.toNat].1 = os[t].1 :=
+      (cmp_iff (hTA' trivial) (hOt' trivial) hbdA hbdo hc_1 hal1 hal2).1 hc_2
+    have hk12 : ∀ b : Word, b.toNat < (env.next M).toNat → m2.getMem b = M.getMem b := fun b hb =>
+      (k2 b (.inl (by omega))).trans (k1 b (.inl hb))
+    have hhdr2 : ∀ i, i < 3 → m2.getMem (regs .x10 + BitVec.ofNat 64 (8 * i)) =
+        M.getMem (regs .x10 + BitVec.ofNat 64 (8 * i)) := fun i hi => by
+      have e : (regs .x10 + BitVec.ofNat 64 (8 * i)).toNat = (regs .x10).toNat + 8 * i := toNat_add_ofNat (by omega)
+      exact (k2 _ (by rw [e]; rcases hown' with h | h <;> omega)).trans
+        (k1 _ (by rw [e]; rcases hown' with h | h <;> omega))
+    have hco : M.getMem (o + 24#64) = (Model.limbs os[t].2).1 ∧ M.getMem (o + 32#64) = (Model.limbs os[t].2).2 := by
+      obtain ⟨_, _, -, -, he⟩ := hOt' trivial
+      unfold EAt at he
+      simp only [Layouts.VecUsizeE.f1, Layouts.E.c0, Layouts.E.c1] at he
+      rw [BitVec.add_assoc o (BitVec.ofNat 64 24) (BitVec.ofNat 64 8),
+        show (BitVec.ofNat 64 24 + BitVec.ofNat 64 8 : Word) = 32#64 from rfl,
+        show (BitVec.ofNat 64 0 : Word) = 0#64 from rfl, BitVec.add_zero] at he
+      exact he
+    have hSV3 := merge_vals (top := top) (T := M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3)) (o := o)
+      (co := os[t].2) (wt := wt) (hSV' trivial) hwA (by rw [e40w, vecPtr_eq]) (hwt' trivial) hco hk12 hhdr2
+      (by omega) hha (vecT_lt (hF' trivial).1) n3
+    have hacc' : acc.set w.toNat (acc[w.toNat].1, acc[w.toNat].2 + wt * os[t].2) =
+        (os.take (t + 1)).foldl (step wt) f.terms := by
+      rw [acc_succ ht, ← hacc0]; unfold step; rw [addTerm_eq_set hwA hidx.symm hmeq, hmeq]
+    rw [hacc'] at hSV3
+    have hwt3 : WtOk ((m2.setMem (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3) + 24#64)
+        (M.getMem (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3) + 24#64) ^^^
+          (Model.eMul (M.getMem (top + 18446744073709551472#64), M.getMem (top + 18446744073709551480#64))
+            (M.getMem (o + 24#64), M.getMem (o + 32#64))).1)).setMem
+        (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3) + 32#64)
+        (M.getMem (M.getMem (regs .x10 + 8#64) + (w <<< 5 + w <<< 3) + 32#64) ^^^
+          (Model.eMul (M.getMem (top + 18446744073709551472#64), M.getMem (top + 18446744073709551480#64))
+            (M.getMem (o + 24#64), M.getMem (o + 32#64))).2)) top wt := by
+      refine wtOk_keep (hwt' trivial) (by omega) fun b h1 h2 => ?_
+      have ne : ∀ y : Word, b.toNat ≠ y.toNat → b ≠ y := fun y hby e => hby (by rw [e])
+      rw [MachineState.getMem_setMem_ne (ne _ (by rw [toNat_add_ofNat (by omega)]; omega)),
+        MachineState.getMem_setMem_ne (ne _ (by rw [toNat_add_ofNat (by omega)]; omega)),
+        k2 b (.inr (by omega)), k1 b (.inr (by omega))]
+  · -- equal: the coefficient added, then the next of `other`'s terms
+    have hk0 : 0 < k := by
+      rcases Nat.eq_zero_or_pos k with h | h
+      · exact absurd (BitVec.eq_of_toNat_eq (by rw [e40o, he]; omega)) hc
+      · exact h
+    exact h50 hk0 _ _ ⟨rfl, rfl, rfl, (g8'.trans g8).symm, he, t + 1, by omega, e40o, hm3, hF3, hkf3, hSV3, hwt3⟩
+  · -- the last of `other`'s terms: the return
+    have hk0 : k = 0 := by
+      rcases Nat.eq_zero_or_pos k with h | h
+      · exact h
+      · exact absurd (by rw [hc]) (show (o + 40#64).toNat ≠ e.toNat by omega)
+    rw [show t + 1 = os.length by omega, List.take_length] at hSV3
+    exact exitF hp hk (hA' trivial) _ _ rfl hm3 hF3 hkf3 hSV3
+
 end Rv64mc.Proof.Layout.AddScaledF
