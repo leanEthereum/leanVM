@@ -5,7 +5,7 @@
   contract, whose precondition lets the block overlap the 16 bytes below the stack pointer, is false at the image:
   `xorBlock_spec_false`, a concrete run the kernel evaluates (`Isa.lrunReturns`, `Contract.not_of_lrun`) from
   `stackTop`, with the block at `stackTop - 8` and the state at `stackTop + 0x100`, from `scrambled` memory, which
-  returns with lane `0` other than `Model.xorBlockRust`'s. `Spec.Hash.XorBlockO` asks the block `Owned` too.
+  returns with lane `0` other than `Model.xorBlockRust`'s. `XorBlock.specR` (`Spec.Hash.XorBlockR`) asks the block `Owned` too.
 
   ## Main results
 

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Hash.XorBlock
 
-  `verifier::hash::xor_block` keeps its corrected contract (`Spec.Hash.XorBlockO.spec`), over any program holding
+  `verifier::hash::xor_block` keeps its corrected contract (`Spec.Hash.XorBlock.specR`), over any program holding
   its template, with its 16-byte frame: 136 byte loads, assembled eight to a lane and XORed into the first 17 lanes
   of the state, with `s0` saved below the stack pointer. `rv_auto` runs to the return (instruction 859) with the
   postcondition sealed (`SPost`), so that its closer does not search the 18 stores; the frame and the static data
@@ -13,7 +13,7 @@
   * `ok_sealed`, `ok`
 -/
 
-import Rv64mc.Spec.Hash.XorBlockO
+import Rv64mc.Spec.Hash.XorBlockR
 import Rv64mc.Proof.Hash.XorBlockLanes
 import Rv64mc.Core.ReprBytes
 import Rv64mc.Gen.Tmpl.Verifier.Hash.XorBlock
@@ -23,7 +23,7 @@ import Rv64mc.Core.HoldsOfHoldsTStop
 
 namespace Rv64mc.Proof.Hash.XorBlock
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Hash Rv64mc.Spec.Hash.XorBlockO
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Hash Rv64mc.Spec.Hash.XorBlock
 open Rv64mc.Gen.Verifier.Hash.XorBlock (Link tmpl)
 
 /-- `XorBlock.Post`, sealed from the executor's closer. -/
@@ -36,7 +36,7 @@ set_option rv_sym.heap true in
 /-- `xor_block` to `SPost`: `rv_auto` to the return, whose frame, static data and lanes are closed here. -/
 theorem ok_sealed (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
     {need : Nat} (hn : 16 ≤ need) (ws : List Word) (bs : List (BitVec 8)) :
-    Holds env p i need (Pre env ws bs) (SPost ws bs) XorBlock.Out := by
+    Holds env p i need (PreR env ws bs) (SPost ws bs) XorBlock.Out := by
   rv_auto hp stop [859]
   have hlim : env.stackLimit.toNat ≤ top.toNat := Nat.le_trans (Nat.le_add_right _ _) hpre_3
   have hO : env.Owned m top (regs .x10) stateBytes := ⟨hpre_2 ▸ hpre_8, hpre_9⟩
@@ -92,7 +92,7 @@ theorem ok_sealed (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp 
 
 /-- **`xor_block` keeps its corrected contract.** -/
 theorem ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) {need : Nat}
-    (hn : 16 ≤ need) : spec env p i need := fun ws bs =>
+    (hn : 16 ≤ need) : specR env p i need := fun ws bs =>
   Holds.mono (ok_sealed env p i L hp hn ws bs) (fun _ _ h => h) (fun _ _ _ _ _ h => by unfold SPost at h; exact h)
     fun _ _ _ _ h => h
 

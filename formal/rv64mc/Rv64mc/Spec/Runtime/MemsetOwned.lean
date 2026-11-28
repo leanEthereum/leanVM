@@ -5,9 +5,10 @@
   wrap (`SetPre`), but `Holds`' postcondition keeps `NEXT` growing (`Env.Frame`) and the static data (`env.Static`),
   and `memset(env.nextAddr, 0, 8)` would zero `NEXT` (an address the machine accepts: it lies in the stack window),
   and a destination in the static data would overwrite it: false of the template, as `memcpy`'s was before
-  `CopyApart`. The corrected precondition adds that a nonempty destination is owned (`Env.Owned`: below `NEXT` or at
-  or above the stack pointer), which every call site meets (a fresh block, or a slot of the caller's frame) and
-  `MemsetT.MemsetPreT`'s windows imply. The first contract implies the second (`memsetSpecO_of_spec`).
+  `CopyApart` (`Table/MemsetScratch.memset_next_false` refutes it by a concrete run). The corrected precondition
+  adds that a nonempty destination is owned (`Env.Owned`: below `NEXT` or at or above the stack pointer), which
+  every call site meets (a fresh block, or a slot of the caller's frame). The first contract implies the second
+  (`memsetSpecO_of_spec`).
 
   ## Main definitions
 
