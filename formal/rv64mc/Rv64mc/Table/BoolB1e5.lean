@@ -12,6 +12,9 @@
   * `sumArr3B`, `sumArr3W`: `<Form>::sum::<[Form; 3]>` (204) with no abort, computing `formSumRust`, budget
     `sum3Budget f0 f1 f2` (the three `add`s' at the running sums), over `add`'s with its ghosts chosen by the state
     (`FormAddGB.specGB_of formAddW`).
+  * `sumMapB`, `sumMapW`: the sum over `iter().map(|&(a, b, k)| prod(T0[a], T1[b], k))` (207) with no abort,
+    computing `formSumRust`, where every triple's table indices are below `2`, budget `mapBudget` (per pass `prod`'s
+    `70` and `add`'s at the running sum), given the two tables in the static data (as `LayoutP8P5d.sumMapF`).
 
   ## Main results
 
@@ -27,6 +30,9 @@ import Rv64mc.Proof.Layout.KeccakCellLanesB
 import Rv64mc.Proof.Layout.AddScaledB
 import Rv64mc.Proof.Layout.FormAddB
 import Rv64mc.Proof.Layout.SumArr3B
+import Rv64mc.Proof.Layout.SumMapB
+import Rv64mc.Table.BoolB1e
+import Rv64mc.Table.FormT6e
 
 namespace Rv64mc.Table.BoolB1e5
 
@@ -107,6 +113,36 @@ theorem sumArr3W (f0 f1 f2 : LeanVM.Protocol.Verifier.Form) (lo2 hi2 : Word) :
   SumArr3B.within (sumArr3B e₀ h hnext hend hd)
     (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact sumArr3B e₀ _ hnext hend hd) f0 f1 f2 lo2 hi2
 
+section
+variable (hd0 : DataRef.InData e₀ [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_493630ab,
+    Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_493630ab_words)])
+  (hd1 : DataRef.InData e₀ [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_1f281a4e,
+    Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_1f281a4e_words)])
+include hd0 hd1
+
+/-- The sum over the mapped triples with no abort, computing `formSumRust`. -/
+theorem sumMapB :
+    SumMapB.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64
+      Needs.Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64 :=
+  SumMapB.total (e₀.lowerHeap h) _ _ _ Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.tmpl_eq
+    Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.wf hd0 hd1 (by decide) (by decide) (by decide)
+    (SumMapB.prodBF_lower (by rw [hend]; decide) (BoolB1e.prodW _ hnext hd) (FormT6e.prodAl e₀ hnext hend hd))
+    (FormAddGB.specGB_of fun f os lo lo2 hi2 => formAddW e₀ h hnext hend hd f os lo lo2 hi2)
+    (RuntimeT.panicBoundsCheck _)
+
+/-- Its heap use: `NEXT` at most `mapBudget` of all the passes higher. -/
+theorem sumMapW (lane : List (Nat × Nat × Nat)) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64
+      Needs.Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64 (SumMapB.PreB (e₀.lowerHeap h) lane)
+      (fun regs m r' m' => SumMapF.PostF (e₀.lowerHeap h) lane regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤
+          ((e₀.lowerHeap h).next m).toNat + SumMapB.mapBudget (SumMapF.mapF lane) lane.length)
+      SumArr3T.OutT :=
+  SumMapB.within (sumMapB e₀ h hnext hend hd hd0 hd1)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact sumMapB e₀ _ hnext hend hd hd0 hd1) lane
+
+end
+
 end
 
 end Rv64mc.Table.BoolB1e5
@@ -138,3 +174,11 @@ end Rv64mc.Table.BoolB1e5
 /-- info: 'Rv64mc.Table.BoolB1e5.sumArr3W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e5.sumArr3W
+
+/-- info: 'Rv64mc.Table.BoolB1e5.sumMapB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e5.sumMapB
+
+/-- info: 'Rv64mc.Table.BoolB1e5.sumMapW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e5.sumMapW
