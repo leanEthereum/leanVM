@@ -345,7 +345,7 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
 /-- The arms of a branch statement (anchor `x`, block `b`, its arms' contexts `cs`): every block of
 an arm's context lands at `ρ` and is inside `b`; holding a `ret`, it is after the anchor and leaves
 nothing of `b` its atoms may rest on after the anchor, the block `c` then holding that `ret`. -/
-def ArmsOk (D : LCert) (P : Spots) (i : ℕ) (c : Ctx) (cs : List Ctx) (x b ρ : ℕ) : Prop :=
+@[expose] def ArmsOk (D : LCert) (P : Spots) (i : ℕ) (c : Ctx) (cs : List Ctx) (x b ρ : ℕ) : Prop :=
   ∀ b', b' < D.lay.nb → (D.lay.blk b').ctx ∈ cs → P.jn b' = ρ ∧ D.lay.Anc b b' ∧
     (RetIn P (D.lay.blk b').ctx → x < (D.lay.blk b').cs ∧ Clear D P i b x ∧ RetIn P c)
 
@@ -377,7 +377,7 @@ theorem join_ok (B : Base D code L fp entry F) {i x b ρ j : ℕ} {c : Ctx} {cs 
 
 /-- What an `ite`'s transfer needs beyond its check: its zero arm a block, both arms' contexts,
 each arm's run ahead from its start, the block's run ahead from the join, and the arms. -/
-def IteObl (D : LCert) (P : Spots) (i : ℕ) (c : Ctx) (q : ℕ) (z n rest : List Stmt) :
+@[expose] def IteObl (D : LCert) (P : Spots) (i : ℕ) (c : Ctx) (q : ℕ) (z n rest : List Stmt) :
     Prop :=
   let y := D.recAt q
   let bz := sArm0 y

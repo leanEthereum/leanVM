@@ -985,6 +985,83 @@ theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
       exact block_exit hP hnd hg.blk hb (by rw [hg.ctx, hsc]; exact hat)
         (fun t v arms d h1 h2 ↦ MP.exit t v arms d st.b h1 h2) _ hNce hx
 
+/-- **What an `ite`'s transfer needs beyond its check**, from the walk: all of `IteObl` but that an
+arm holding a `ret` leaves nothing of the block after the anchor (`hclear`, until `mayRet`). -/
+theorem iteObl_of {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) {q : ℕ} {v : V}
+    {z n rest : List Stmt} {c : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c)
+    (hrest : RestAt cf.body c (q + size (.ite v z n)) rest)
+    (hseg : sBlk (D.recAt q) = 0 →
+      q + size (.ite v z n) + sizeL rest = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i)
+    (harm : sBlk (D.recAt q) ≠ 0 → q + size (.ite v z n) + sizeL rest = c.e)
+    (hclear : RetIn (D.spots cf.body) ⟨q + 1 + sizeL z, q, q + 1⟩ ∨
+        RetIn (D.spots cf.body) ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ →
+      Clear D (D.spots cf.body) i (sBlk (D.recAt q)) (sAnchor (D.recAt q))) :
+    IteObl D (D.spots cf.body) i c q z n rest := by
+  obtain ⟨st, lo, hg, hsc, -, -, hs, hn⟩ := hP.walks _ _ _ hat
+  have hI := ite_chk hs.2.1
+  have hk : sKind (D.recAt q) = 1 := Nat.eq_of_beq_eq_true hs.2.2.2
+  obtain ⟨hz, hn'⟩ := ite_ctx hP hat hI
+  have hsb : st.b = sBlk (D.recAt q) := hs.1
+  have hq := at_in hat
+  have hsz : q + 1 + sizeL z + sizeL n = q + size (.ite v z n) := by simp only [size]; omega
+  unfold IteObl
+  refine ⟨hI.zb, hz, hn',
+    ite_aheadZ hP hat hI hnd fun q' v' arms st' h1 h2 h3 ↦ MP.straight q' v' arms _ st' h1 h2 h3,
+    ite_aheadN hP hat hI hnd fun q' v' arms st' h1 h2 h3 ↦ MP.straight q' v' arms _ st' h1 h2 h3, ?_, ?_⟩
+  · rw [hsz, ← hsb]
+    exact ite_after hP hnd MP hat hg hsc hI hk hn hrest (hsb ▸ hseg) (hsb ▸ harm)
+  -- the blocks of the arms' contexts: the arms, or empty ones sharing their parent and join
+  intro b' hb' hmem
+  have share : ∀ bk, bk < D.lay.nb → (D.lay.blk bk).ctx = (D.lay.blk b').ctx → (D.lay.blk bk).par = st.b →
+      xJn (D.ext bk) = (D.lay.blk (D.armN q)).ce → xJn (D.ext b') = (D.lay.blk (D.armN q)).ce ∧
+        (D.lay.blk b').par = st.b := by
+    intro bk hbk hc hpar hjn
+    have ha := congrArg Ctx.a hc
+    have he := congrArg Ctx.e hc
+    simp only [Block.ctx] at ha he
+    have hle : (D.lay.blk b').sa ≤ (D.lay.blk b').se := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
+      rcases hmem with h | h <;> have h1 := congrArg Ctx.a h <;> have h2 := congrArg Ctx.e h <;>
+        simp only [Block.ctx] at h1 h2 <;> omega
+    by_cases hne : (D.lay.blk b').sa < (D.lay.blk b').se
+    · obtain rfl := sa_inj hP.ctx hb' hbk ha.symm hne (by omega)
+      exact ⟨hjn, hpar⟩
+    · rcases Nat.lt_or_ge bk b' with hlt | hge
+      · obtain ⟨-, h2, h3, -⟩ := ctx_share hP.ctx (b' - bk) bk (by omega)
+          (by rw [Nat.add_sub_cancel' hlt.le]; omega) (by rw [Nat.add_sub_cancel' hlt.le]; omega)
+        rw [Nat.add_sub_cancel' hlt.le] at h2 h3
+        exact ⟨h3 ▸ hjn, h2 ▸ hpar⟩
+      · obtain ⟨-, h2, h3, -⟩ := ctx_share hP.ctx (bk - b') b' (by omega)
+          (by rw [Nat.add_sub_cancel' hge]; omega) (by rw [Nat.add_sub_cancel' hge]; omega)
+        rw [Nat.add_sub_cancel' hge] at h2 h3
+        exact ⟨h3.trans hjn, h2.trans hpar⟩
+  have hb0' : b' ≠ 0 := fun h0 ↦ by
+    have := congrArg Ctx.a hP.root.2
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rw [← h0] at this
+    rcases hmem with h | h <;> rw [h] at this <;> simp only at this <;> omega
+  have hzN := (blk_le_n hP hI.zb).1
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
+  obtain ⟨hjn, hpar⟩ : xJn (D.ext b') = (D.lay.blk (D.armN q)).ce ∧ (D.lay.blk b').par = st.b := by
+    rcases hmem with h | h
+    · exact share _ hI.zb (hz.trans h.symm) hI.zpar hI.zjn
+    · exact share _ hI.nb (hn'.trans h.symm) hI.npar hI.njn
+  refine ⟨hjn, hsb ▸ anc_of_par hP hb' hb0' hpar, fun hret ↦ ?_⟩
+  obtain ⟨q'', vs, c'', h1, h2, hat''⟩ := hret
+  have hend := atL_size_le (c := bodyCtx cf.body) (Nat.zero_add _).symm hat
+  have hret' : RetIn (D.spots cf.body) ⟨q + 1 + sizeL z, q, q + 1⟩ ∨
+      RetIn (D.spots cf.body) ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ := by
+    rcases hmem with h | h
+    · exact .inl (by rw [← h]; exact ⟨q'', vs, c'', h1, h2, hat''⟩)
+    · exact .inr (by rw [← h]; exact ⟨q'', vs, c'', h1, h2, hat''⟩)
+  refine ⟨?_, hclear hret', q'', vs, c'', ?_, ?_, hat''⟩
+  · rcases hmem with h | h
+    · rw [blk_unique hP hb' hI.zb h hz (h ▸ h1) (h ▸ h2), hI.zcs]; unfold LCert.anchorAt; omega
+    · rw [blk_unique hP hb' hI.nb h hn' (h ▸ h1) (h ▸ h2), hI.ncs]
+      have := hI.zcs; unfold LCert.anchorAt at this; omega
+  · rcases hmem with h | h <;> rw [h] at h1 <;> simp only at h1 <;> omega
+  · rcases hmem with h | h <;> rw [h] at h2 <;> simp only [size] at h2 hend <;> omega
+
 end After
 
 end
