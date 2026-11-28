@@ -1762,17 +1762,17 @@ class Cert:
     def data(self):
         """The tables, each piece's items and ends."""
         lanes, counts = self.g.tabs()
-        out = [f'/-- `{self.k}`\'s tables. -/\ndef tabs : HLoc.Tabs := data% ⟨' +
+        out = [f'/-- `{self.k}`\'s tables. -/\nnoncomputable def tabs : HLoc.Tabs := data% ⟨' +
                ', '.join(lt(v) for v in lanes.values()) + ', ' + ', '.join(map(str, counts)) + '⟩']
         for j, pc in enumerate(self.ps):
             if j <= self.last:
                 its = pc.items + ([pc.next] if j < self.last else [])
-                out.append(f'def items{j} : List ℕ := data% {hexes(its)}')
-            out.append(f'def ends{j} : List ℕ := data% {nats(self.g.ends[pc.e0:pc.e1])}')
+                out.append(f'noncomputable def items{j} : List ℕ := data% {hexes(its)}')
+            out.append(f'noncomputable def ends{j} : List ℕ := data% {nats(self.g.ends[pc.e0:pc.e1])}')
         n = len(self.ps)
-        out.append('/-- The arms\' ends. -/\ndef ends : List ℕ := ' +
+        out.append('/-- The arms\' ends. -/\nnoncomputable def ends : List ℕ := ' +
                    ' ++ ('.join(f'ends{j}' for j in range(n)) + ')' * (n - 1))
-        out.append('/-- The stream. -/\ndef items : List ℕ := HLoc.glue ' +
+        out.append('/-- The stream. -/\nnoncomputable def items : List ℕ := HLoc.glue ' +
                    nats(f'items{j}' for j in range(self.last + 1)))
         return out
 
