@@ -183,7 +183,7 @@ section Known
 variable {κ : ℕ} {L : MemoryImage κ} {fp : ℕ} {D : CD} {P : PowTree}
 
 theorem kOf_nil (o : ℕ) : kOf D [] o =
-    natSeq (statC D o) fun s ↦ bif Nat.beq (Nat.land s 3) 2 then Nat.add (Nat.shiftRight s 2) 1 else 0 := rfl
+    bif Nat.beq (Nat.land (statC D o) 3) 2 then Nat.add (Nat.shiftRight (statC D o) 2) 1 else 0 := rfl
 
 theorem kOf_cons (p : ℕ × ℕ) (ev : List (ℕ × ℕ)) (o : ℕ) :
     kOf D (p :: ev) o = bif Nat.beq p.1 o then p.2 else kOf D ev o := rfl
@@ -192,7 +192,7 @@ theorem kOf_cons (p : ℕ × ℕ) (ev : List (ℕ × ℕ)) (o : ℕ) :
 theorem kOf_sound (hS : ∀ o, StatHolds L fp o (statC D o)) : ∀ {ev : List (ℕ × ℕ)}, KnownEv L fp ev →
     ∀ {o w : ℕ}, kOf D ev o = w + 1 → rd L fp o = some (wordOf w)
   | [], _, o, w, h => by
-    rw [kOf_nil, natSeq_eq] at h
+    rw [kOf_nil] at h
     cases hb : Nat.beq (Nat.land (statC D o) 3) 2
     · rw [hb, Bool.cond_false] at h; cases h
     · rw [hb, Bool.cond_true] at h
@@ -231,7 +231,6 @@ variable {ev : List (ℕ × ℕ)}
 theorem nz_sound (hS : ∀ o, StatHolds L fp o (statC D o)) (hK : KnownEv L fp ev) {o : ℕ} (h : nz D ev o = true) :
     ∃ c, rd L fp o = some c ∧ IsInK c ∧ c ≠ 0 := by
   unfold nz at h
-  rw [natSeq_eq] at h
   simp only [Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq, Nat.pow_eq] at h
   obtain ⟨h1, h2⟩ := h
   have hw := kOf_sound hS hK (show kOf D ev o = (kOf D ev o - 1) + 1 by omega)
@@ -245,7 +244,6 @@ theorem nz_sound (hS : ∀ o, StatHolds L fp o (statC D o)) (hK : KnownEv L fp e
 theorem gw_sound (hS : ∀ o, StatHolds L fp o (statC D o)) (hK : KnownEv L fp ev) (hP : P.Ok) {o e : ℕ}
     (h : gw D P ev o e = true) : rd L fp o = some (ofK (addressOfIndex e)) := by
   unfold gw at h
-  rw [natSeq_eq] at h
   simp only [Bool.and_eq_true, Bool.not_eq_true', Nat.blt_eq, Nat.sub_eq, Nat.pow_eq] at h
   obtain ⟨⟨h1, h2⟩, h3⟩ := h
   have hw := kOf_sound hS hK (show kOf D ev o = (kOf D ev o - 1) + 1 by have := beq_f h1; omega)

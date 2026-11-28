@@ -163,9 +163,7 @@ theorem ctlNext_zero (ci : ℕ) : ctlNext D 0 ci = (ci, 0) := rfl
 
 theorem ctlNext_succ (n ci : ℕ) : ctlNext D (n + 1) ci =
     bif Nat.beq (cKind (gv Local.ctlW D.T.ctls ci)) ctlChained then ctlNext D n (ci + 1)
-    else (ci, gv Local.ctlW D.T.ctls ci) := by
-  rw [show ctlNext D (n + 1) ci = natSeq (gv Local.ctlW D.T.ctls ci) (fun x ↦
-    bif Nat.beq (cKind x) ctlChained then ctlNext D n (Nat.add ci 1) else (ci, x)) from rfl, natSeq_eq]
+    else (ci, gv Local.ctlW D.T.ctls ci) := rfl
 
 /-- `ctlNext` skips chained records only, and gives the record it stops at, or none. -/
 theorem ctlNext_spec : ∀ (n ci : ℕ), ci ≤ (ctlNext D n ci).1 ∧
@@ -536,12 +534,14 @@ theorem segRun_cons_eq (out : ℕ → SgSt → Bool) (ins : OffsetInstruction) (
     (pc cur k : ℕ) (cs : List ℕ) (st : SgSt) : segRun D P fs out (ins :: code) pc cur k cs st =
       bif Nat.beq k 0 then
         List.rec (motive := fun _ ↦ Bool) false
-          (fun c cs' _ ↦ natSeq (Nat.land c 18446744073709551615) fun l ↦ natSeq (Nat.shiftRight c 64) fun c' ↦
-            Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ segRun D P fs out code (Nat.add pc 1) c' 63 cs' st)
-              (segStep D P fs pc ins l st)) cs
-      else natSeq (Nat.land cur 18446744073709551615) fun l ↦ natSeq (Nat.shiftRight cur 64) fun c' ↦
+          (fun c cs' _ ↦
+            Option.rec (motive := fun _ ↦ Bool) false
+              (fun st ↦ segRun D P fs out code (Nat.add pc 1) (Nat.shiftRight c 64) 63 cs' st)
+              (segStep D P fs pc ins (Nat.land c 18446744073709551615) st)) cs
+      else
         Option.rec (motive := fun _ ↦ Bool) false
-          (fun st ↦ segRun D P fs out code (Nat.add pc 1) c' (Nat.sub k 1) cs st) (segStep D P fs pc ins l st) := rfl
+          (fun st ↦ segRun D P fs out code (Nat.add pc 1) (Nat.shiftRight cur 64) (Nat.sub k 1) cs st)
+          (segStep D P fs pc ins (Nat.land cur 18446744073709551615) st) := rfl
 
 theorem orec_true {α : Type} {f : α → Bool} {o : Option α} (h : Option.rec (motive := fun _ ↦ Bool) false f o = true) :
     ∃ a, o = some a ∧ f a = true := by
@@ -563,7 +563,7 @@ theorem segRun_cons {out : ℕ → SgSt → Bool} {ins : OffsetInstruction} {cod
     | nil => rw [hcs'] at h; cases h
     | cons c t =>
       rw [hcs'] at h
-      simp only [natSeq_eq] at h
+      dsimp only at h
       obtain ⟨hc1, ht⟩ := drop_cons (hcs ▸ hcs')
       have hl : Nat.land c 18446744073709551615 = lnOf D pc := by
         rw [lnOf, lane_chunk, hj, Nat.mul_zero, shr, Nat.pow_zero, Nat.div_one, hc1, ← mask64]
@@ -578,7 +578,7 @@ theorem segRun_cons {out : ℕ → SgSt → Bool} {ins : OffsetInstruction} {cod
       · rw [h2, ht]
   · have hk : Nat.beq (64 - pc % 64) 0 = false := Local.Layout.beq_f (by omega)
     rw [hk, Bool.cond_false] at h
-    simp only [natSeq_eq, Nat.sub_eq, Nat.add_eq] at h
+    simp only [Nat.sub_eq, Nat.add_eq] at h
     have hl : Nat.land (Nat.shiftRight (D.T.pcs.getD (pc / 64) 0) (64 * (pc % 64))) 18446744073709551615 =
         lnOf D pc := by rw [lnOf, lane_chunk, ← mask64]
     rw [hl] at h

@@ -44,16 +44,18 @@ open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Packed
 latest first), or a fixed constant. -/
 noncomputable def kOf (D : CD) (ev : List (ℕ × ℕ)) (o : ℕ) : ℕ :=
   List.rec (motive := fun _ ↦ ℕ)
-    (natSeq (statC D o) fun s ↦ bif Nat.beq (Nat.land s 3) 2 then Nat.add (Nat.shiftRight s 2) 1 else 0)
+    (let s := statC D o; bif Nat.beq (Nat.land s 3) 2 then Nat.add (Nat.shiftRight s 2) 1 else 0)
     (fun p _ r ↦ bif Nat.beq p.1 o then p.2 else r) ev
 
 /-- Cell `o` holds `g^e`. -/
 noncomputable def gw (D : CD) (P : PowTree) (ev : List (ℕ × ℕ)) (o e : ℕ) : Bool :=
-  natSeq (kOf D ev o) fun w ↦ !Nat.beq w 0 && Nat.blt (Nat.sub w 1) (Nat.pow 2 64) && gpEq P (Nat.sub w 1) e
+  let w := kOf D ev o
+  !Nat.beq w 0 && Nat.blt (Nat.sub w 1) (Nat.pow 2 64) && gpEq P (Nat.sub w 1) e
 
 /-- Cell `o` holds a word other than `0` (of one limb, so that it names one). -/
 noncomputable def nz (D : CD) (ev : List (ℕ × ℕ)) (o : ℕ) : Bool :=
-  natSeq (kOf D ev o) fun k ↦ Nat.blt 1 k && Nat.ble k (Nat.pow 2 64)
+  let k := kOf D ev o
+  Nat.blt 1 k && Nat.ble k (Nat.pow 2 64)
 
 /-- Cell `o` holds `fp`: the fixed cell `fp·g^0`, or in `main` (at `fp = 0`) a cell holding `1`. -/
 noncomputable def fpc (D : CD) (ev : List (ℕ × ℕ)) (o : ℕ) : Bool :=
@@ -79,7 +81,8 @@ noncomputable def exitOk (D : CD) (P : PowTree) (fs : ℕ) (ev : List (ℕ × �
   else bif Nat.beq k Local.exTbl then
     (bif at_ && Nat.beq kr ctlMatch then
       (bif nz D ev oc && Nat.beq od (cTgt r) && fpc D ev of then some true else none)
-     else natSeq (gv wChain D.chain (sBlk x)) fun c ↦
+     else
+      let c := gv wChain D.chain (sBlk x)
       bif !Nat.beq c 0 && nz D ev oc && Nat.beq od (bits c 0 16) && fpc D ev of then some false else none)
   else bif Nat.beq k Local.exRet then
     (bif at_ && Nat.beq kr ctlRet && !D.main && nz D ev oc && Nat.beq od 0 && Nat.beq of 1 then some true else none)
@@ -95,7 +98,8 @@ noncomputable def exitOk (D : CD) (P : PowTree) (fs : ℕ) (ev : List (ℕ × �
 `match`), and its index. -/
 noncomputable def ctlNext (D : CD) (fuel ci : ℕ) : ℕ × ℕ :=
   Nat.rec (motive := fun _ ↦ ℕ → ℕ × ℕ) (fun ci ↦ (ci, 0))
-    (fun _ r ci ↦ natSeq (gv Local.ctlW D.T.ctls ci) fun x ↦
+    (fun _ r ci ↦
+      let x := gv Local.ctlW D.T.ctls ci
       bif Nat.beq (cKind x) ctlChained then r (Nat.add ci 1) else (ci, x)) fuel ci
 
 /-- An instruction's opcode in `Opcode`'s order, as a count of one in its `20`-bit field. -/
@@ -137,7 +141,7 @@ structure SgSt where
 `acc` and last block `lb + 1`; `none` if they are not its record's. -/
 noncomputable def nextSeg (D : CD) (st : SgSt) (p acc lb ci : ℕ) : Option SgSt :=
   bif Nat.beq (bits st.x 80 120) acc && (Nat.beq lb 0 || Nat.beq (Nat.sub lb 1) (sBlk st.x)) then
-    natSeq (Nat.add st.si 1) fun si ↦ natSeq (segR D si) fun x ↦ natSeq ci fun ci ↦
+    natSeq (Nat.add st.si 1) fun si ↦ let x := segR D si; natSeq ci fun ci ↦
     bif !Nat.blt si D.T.nseg || Nat.ble p (sStart x) then some ⟨si, x, 0, [], ci, 0⟩ else none
   else none
 
@@ -158,7 +162,8 @@ noncomputable def segStep (D : CD) (P : PowTree) (fs pc : ℕ) (ins : OffsetInst
   bif !Nat.blt st.si D.T.nseg || Nat.blt pc (sStart st.x) then some st
   else natSeq (bits l 16 6) fun t ↦
   bif Nat.beq t 0 || Nat.blt (sStop st.x) pc || !Nat.beq (bits l 0 16) (sBlk st.x) then none
-  else natSeq (Nat.add st.acc (opOne ins)) fun acc ↦
+  else
+  let acc := Nat.add st.acc (opOne ins)
   bif Nat.blt pc (sStop st.x) then
     (bif isJ ins && !zc D st.ev ins then none else
       natSeq (Nat.add (bits l 0 16) 1) fun lb ↦ listSeq' (evAdd st.ev ins) fun ev ↦
@@ -167,7 +172,7 @@ noncomputable def segStep (D : CD) (P : PowTree) (fs pc : ℕ) (ins : OffsetInst
     OffsetInstruction.rec (motive := fun _ ↦ Option SgSt) (fun _ _ _ ↦ none) (fun _ _ _ ↦ none) (fun _ _ _ ↦ none)
       (fun _ _ _ _ ↦ none)
       (fun oc od of ↦
-        Prod.rec (motive := fun _ ↦ Option SgSt) (fun c1 c2 ↦ natSeq c1 fun c1 ↦ natSeq c2 fun c2 ↦
+        Prod.rec (motive := fun _ ↦ Option SgSt) (fun c1 c2 ↦ natSeq c1 fun c1 ↦
           Option.rec (motive := fun _ ↦ Option SgSt) none
             (fun used ↦ nextSeg D st (Nat.add pc 1) acc (Nat.add (bits l 0 16) 1) (bif used then Nat.add c1 1 else st.ci))
             (exitOk D P fs st.ev st.x c2 oc od of)) (ctlNext D 256 st.ci))
@@ -181,12 +186,12 @@ noncomputable def segRun (D : CD) (P : PowTree) (fs : ℕ) (out : ℕ → SgSt �
     (fun ins _ r pc cur k cs st ↦
       bif Nat.beq k 0 then
         List.rec (motive := fun _ ↦ Bool) false
-          (fun c cs' _ ↦ natSeq (Nat.land c 18446744073709551615) fun l ↦ natSeq (Nat.shiftRight c 64) fun c' ↦
-            Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ r (Nat.add pc 1) c' 63 cs' st)
-              (segStep D P fs pc ins l st)) cs
-      else natSeq (Nat.land cur 18446744073709551615) fun l ↦ natSeq (Nat.shiftRight cur 64) fun c' ↦
-        Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ r (Nat.add pc 1) c' (Nat.sub k 1) cs st)
-          (segStep D P fs pc ins l st)) code
+          (fun c cs' _ ↦
+            Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ r (Nat.add pc 1) (Nat.shiftRight c 64) 63 cs' st)
+              (segStep D P fs pc ins (Nat.land c 18446744073709551615) st)) cs
+      else
+        Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ r (Nat.add pc 1) (Nat.shiftRight cur 64) (Nat.sub k 1) cs st)
+          (segStep D P fs pc ins (Nat.land cur 18446744073709551615) st)) code
 
 /-- The walk's end: every segment read (a last fall ends at the code's end), no control statement
 record past the cursor. -/
