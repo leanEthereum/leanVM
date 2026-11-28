@@ -21,12 +21,13 @@
 
   ## Main results
 
-  * `fin_ok`, `inner`, `app`, `outer`, `total`
+  * `preB_lower`, `fin_ok`, `inner`, `app`, `outer`, `total`
 -/
 
 import Rv64mc.Proof.Whir.NovelBasisT
 import Rv64mc.Proof.Runtime.AllocB
 import Rv64mc.Proof.Runtime.ReserveB
+import Rv64mc.Proof.Runtime.WinB
 
 namespace Rv64mc.Proof.Whir.NovelBasisB
 
@@ -38,14 +39,39 @@ open Rv64mc.Proof.Whir.VecWordT (vecT_stores shl3)
 open Rv64mc.Proof.Whir.NovelBasisT
 open Rv64mc.Proof.Runtime.AllocB (allocBudget)
 open Rv64mc.Proof.Runtime.ReserveB (reserveBudget ReserveSpecBW)
+open Rv64mc.Proof.Runtime.WinB (Placed)
 open Rv64mc.Gen.Verifier.Whir.NovelBasis (Link tmpl)
 
 /-- `novel_basis`'s budget, from `count` (`a3`) and `what`'s length (`a2`). -/
 def nbBudget (regs : Reg → Word) (_m : MachineState) : Nat := 400 * (regs .x13).toNat + 160 * (regs .x12).toNat + 16
 
-/-- The precondition with no abort: `PreT`, `count ≤ 2^len(what)`, `Fits`. -/
+/-- The precondition with no abort: `PreT`, `count ≤ 2^len(what)`, `Fits`, and `what`, unless empty, allocated
+    before the entry or on the stack (`Placed`, for `HoldsT.within`). -/
 def PreB (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
-  PreT env regs m ∧ (regs .x13).toNat ≤ 2 ^ (regs .x12).toNat ∧ Fits env nbBudget regs m
+  PreT env regs m ∧ (regs .x13).toNat ≤ 2 ^ (regs .x12).toNat ∧ Fits env nbBudget regs m ∧
+    ((regs .x12).toNat = 0 ∨ Placed env m (regs .x11) (8 * (regs .x12).toNat))
+
+/-- `PreB` at the heap end `hE ≥ NEXT + nbBudget`: the slot `Owned` (below `NEXT` or above the stack pointer),
+    `what` `Placed`. -/
+theorem preB_lower {env : Env} {need : Nat} {ret top : Word} {regs : Reg → Word} {m : MachineState} {hE : Word}
+    (h : HoldsT.pre env need (PreB env) ret top regs m) (hle : (env.next m).toNat + nbBudget regs m = hE.toNat) :
+    PreB (env.lowerHeap hE) regs m := by
+  obtain ⟨⟨⟨-, ht⟩, hs, -, hn, ⟨⟨hw, ha, ho, hk⟩, hp, hf, hpl⟩, -⟩, -⟩ := h
+  have hhE : hE.toNat ≤ env.heapEnd.toNat := by unfold Fits at hf; omega
+  have hge : (env.next m).toNat ≤ hE.toNat := by omega
+  refine ⟨⟨Runtime.WinB.InWin.lower hw ?_ hn hge, ha, ho, ?_⟩, hp, ?_, hpl⟩
+  · rcases ho.1 with h1 | h1
+    · exact .inl h1
+    · rw [ht] at h1
+      exact .inr (show env.stackLimit.toNat ≤ (regs .x10).toNat by omega)
+  · rcases hk with h0 | ⟨hw', ha'⟩
+    · exact .inl h0
+    rcases hpl with h0 | hp'
+    · exact .inl h0
+    · exact .inr ⟨Runtime.WinB.InWin.lower hw' hp' hn hge, ha'⟩
+  · unfold Fits
+    rw [Env.lowerHeap_heapEnd hhE]
+    exact Nat.le_of_eq hle
 
 /-- **`novel_basis` with no abort.** -/
 def specB (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -487,11 +513,11 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (hpn : Aborts env p L.panicNounwindFmt.idx needP) (hpf : Aborts env p L.panicFmt.idx needQ) :
     specB env p i need := by
   rv_autoT hp stop [2] with [hL, (by omega : env.stackLimit.toNat + 144 ≤ top.toNat)]
-  have hfin := fin_ok env p i L hp hL hnQ hpf hstop hk hpre_3 hpre_13 hpre_14 hpre_6 hpre_7
+  have hfin := fin_ok env p i L hp hL hnQ hpf hstop hk hpre_3 hpre_14 hpre_15 hpre_6 hpre_7
     (hpre_2 ▸ ⟨hpre_8, hpre_9⟩)
-  have hout := outer env p i L hp hL hnR hnA hnH hres hac hhe hstop hpre_3 hpre_13 hpre_14 hpre_12 hfin
-    fun k n c X hn2 hnc hcn hX hl => inner env p i L hp hL hnB hbm hpre_3 hpre_13 hpre_14
-      (app env p i L hp hL hnR hnM hres hcp hpre_3 hpre_13 hpre_14 hpre_12 hpre_11 hn2 hnc hcn hX hfin hl)
+  have hout := outer env p i L hp hL hnR hnA hnH hres hac hhe hstop hpre_3 hpre_14 hpre_15 hpre_12 hfin
+    fun k n c X hn2 hnc hcn hX hl => inner env p i L hp hL hnB hbm hpre_3 hpre_14 hpre_15
+      (app env p i L hp hL hnR hnM hres hcp hpre_3 hpre_14 hpre_15 hpre_12 hpre_11 hn2 hnc hcn hX hfin hl)
   rv_symT hp stop [68, 162] with [hL, (by omega : env.stackLimit.toNat + 144 ≤ top.toNat)] using [hac, hpn]
   · -- `alloc`'s `Fits`: the first block
     have := hpre_12
@@ -507,7 +533,7 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     simp only [allocBudget, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte,
       show (8#64 : Word).toNat = 8 from rfl] at hab
   all_goals
-    have hB := entry_bv (by omega) hret1_16 (by have := hpre_14.next_ge; omega) hret1_17 hret1_18 hn1
+    have hB := entry_bv (by omega) hret1_16 (by have := hpre_15.next_ge; omega) hret1_17 hret1_18 hn1
   · refine hfin _ _ ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩, hB⟩,
       Nat.le_trans (by rw [hc] at hpre_11; simpa using hpre_11) hB.1⟩
     all_goals rv_closeT

@@ -12,14 +12,18 @@
     most `87` bytes higher; `boxNewUninitBudget` with no precondition, aborting only on a heap that cannot hold `87`
     bytes (`BudgetStop`, from `Table.AllocT.boxNewUninit` too, which takes `heapEnd = 0x78000000`).
 
+  * `memcpyW`: `memcpy` keeps `NEXT` (`HoldsT.within` on its total contract, which has no stop, the destination
+    `Placed`): the shape a caller's `hcp` takes (`NovelBasisB.total`).
+
   ## Main results
 
-  * `allocB`, `foldRowB`, `foldRowW`, `boxNewUninitB`, `boxNewUninitW`, `boxNewUninitBudget`
+  * `allocB`, `foldRowB`, `foldRowW`, `boxNewUninitB`, `boxNewUninitW`, `boxNewUninitBudget`, `memcpyW`
 -/
 
 import Rv64mc.Table.FieldT
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Table.AllocT
+import Rv64mc.Table.CopyUseT
 import Rv64mc.Proof.Runtime.BoxNewUninitB
 import Rv64mc.Proof.Runtime.AllocB
 import Rv64mc.Proof.Whir.FoldRowB
@@ -73,6 +77,23 @@ theorem boxNewUninitBudget (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d
       (Stop := BudgetStop env BoxNewUninitB.boxBudget) :=
   BoxNewUninitB.budgetT (Table.AllocT.boxNewUninit env hnext hend) (boxNewUninitB env hnext)
 
+theorem memcpyW :
+    HoldsT env (liftProg fns) Idx.Memcpy Needs.Memcpy
+      (fun regs m => Spec.Runtime.CopyPreT false env regs m ∧
+        ((regs .x12).toNat = 0 ∨ WinB.Placed env m (regs .x10) (regs .x12).toNat))
+      (fun regs m r' m' => Spec.Runtime.CopyPostT env regs m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + 0)
+      Spec.Runtime.CopyOut :=
+  HoldsT.within (B := fun _ _ => 0)
+    (Pre := fun e regs m => Spec.Runtime.CopyPreT false e regs m ∧
+      ((regs .x12).toNat = 0 ∨ WinB.Placed e m (regs .x10) (regs .x12).toNat))
+    ((Table.CopyUseT.memcpy env).contract.mono (fun _ _ _ _ ⟨⟨h1, h2, h3, h4, ⟨hp, _⟩, h5⟩, hw⟩ =>
+      ⟨⟨h1, h2, h3, h4, hp, h5⟩, hw⟩) (fun _ _ _ _ _ _ _ h => h) fun _ _ _ _ _ _ _ h => h)
+    (fun hE => ((Table.CopyUseT.memcpy (env.lowerHeap hE)).contract.mono
+      (fun _ _ _ _ ⟨⟨h1, h2, h3, h4, ⟨hp, _⟩, h5⟩, hw⟩ => ⟨⟨h1, h2, h3, h4, hp, h5⟩, hw⟩)
+      (fun _ _ _ _ _ _ _ h => h) fun _ _ _ _ _ _ _ h => h))
+    fun _ _ _ _ _ ⟨⟨_, _, _, hn, ⟨hc, hpl⟩, _⟩, _⟩ hE =>
+      ⟨WinB.CopyPreT.lower hc hpl hn (by omega), hpl⟩
+
 end Rv64mc.Table.BoolB0
 
 /-- info: 'Rv64mc.Table.BoolB0.allocB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -94,3 +115,11 @@ end Rv64mc.Table.BoolB0
 /-- info: 'Rv64mc.Table.BoolB0.boxNewUninitBudget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB0.boxNewUninitBudget
+
+/-- info: 'Rv64mc.Table.BoolB0.boxNewUninitB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB0.boxNewUninitB
+
+/-- info: 'Rv64mc.Table.BoolB0.memcpyW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB0.memcpyW
