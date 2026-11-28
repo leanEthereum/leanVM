@@ -2,12 +2,13 @@
   Rv64mc.Proof.Bus.BusBalT.Fin
 
   The epilogue of `verify_bus_balance` (instruction 69) and the error paths' stores into the result before it:
-  `fin_ok` from `FInv` (`BaseM` and the result's `ResOk`); `err_ok` runs each error path's stores (`XInv`), after which
-  the result's first word is the niche `-1`, so `ResOk` holds vacuously.
+  `fin_ok` from `FInv` (`BaseM` and the result's `ResOk` and `ClaimsFresh`); `err_ok` runs each error path's stores
+  (`XInv`), after which the result's first word is the niche `-1`, so `ResOk` and `ClaimsFresh` hold vacuously.
+  `FormFoot` and `FPiece` (the bus forms' heap pieces), which `ClaimsFresh` names, are defined here.
 
   ## Main definitions
 
-  * `FInv`, `XInv`
+  * `FormFoot`, `FPiece`, `ClaimsFresh`, `FInv`, `XInv`
 
   ## Main results
 
@@ -24,10 +25,35 @@ open Rv64mc.Proof.Runtime.MemsetT (InWin)
 open Rv64mc.Proof.Transcript.SpongeReprT Rv64mc.Proof.Transcript.TranscriptReprT
 open Rv64mc.Gen.Verifier.Bus.VerifyBusBalance (Link tmpl)
 
-/-- The epilogue (instruction 69): the stack pointer, `BaseM`, the result's `ResOk`. -/
+/-- **The `Form` at `h`'s heap**: its terms' buffer and each term's monomial's buffer. -/
+def FormFoot (M : MachineState) (h b : Word) : Prop :=
+  InRange (vecPtr M h) (40 * (vecCap M h).toNat) b ∨
+    ∃ t, t < (vecLen M h).toNat ∧ InRange (vecPtr M (vecPtr M h + BitVec.ofNat 64 (40 * t)))
+      (8 * (vecCap M (vecPtr M h + BitVec.ofNat 64 (40 * t))).toNat) b
+
+/-- **A piece of the forms** at `P` (`n` `Vec<Form>`s): its buffer, an element's buffer (its `Form`s' headers), a
+    `Form`'s heap. -/
+def FPiece (M : MachineState) (P : Word) (n : Nat) (b : Word) : Prop :=
+  InRange P (24 * n) b ∨
+    (∃ i, i < n ∧ InRange (vecPtr M (P + BitVec.ofNat 64 (24 * i)))
+      (24 * (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat) b) ∨
+    ∃ i s, i < n ∧ s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat ∧
+      FormFoot M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)) b
+
+/-- **The claims fresh, unless `Err`**: at the result `a` whose first word is not the niche `-1`, the claims'
+    capacity `0`, or their buffer at or above `NEXT` at the entry `m` and apart from every piece of the forms (the
+    vector at `a + 72`). -/
+def ClaimsFresh (env : Env) (m M : MachineState) (a : Word) : Prop :=
+  M.getMem a ≠ 18446744073709551615#64 →
+    (vecCap M a).toNat = 0 ∨ ((env.next m).toNat ≤ (vecPtr M a).toNat ∧
+      ∀ b, FPiece M (vecPtr M (a + 72#64)) (vecLen M (a + 72#64)).toNat b →
+        ¬ InRange (vecPtr M a) (48 * (vecCap M a).toNat) b)
+
+/-- The epilogue (instruction 69): the stack pointer, `BaseM`, the result's `ResOk` and `ClaimsFresh`. -/
 def FInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
     Prop :=
-  R .x2 = top + 18446744073709550464#64 ∧ BaseM env ret top regs m M ∧ ResOk env M (regs .x10)
+  R .x2 = top + 18446744073709550464#64 ∧ BaseM env ret top regs m M ∧ ResOk env M (regs .x10) ∧
+    ClaimsFresh env m M (regs .x10)
 
 set_option rv_sym.heap true in
 /-- **The epilogue and the return.** -/
@@ -42,7 +68,7 @@ theorem fin_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 138, ret, top⟩ :: rest, R, M⟩ := by
   intro R M hI
   have hlim : env.stackLimit.toNat + 1152 ≤ top.toNat := by omega
-  obtain ⟨hR, ⟨hM, hT, hO, hP⟩, hRes⟩ := hI
+  obtain ⟨hR, ⟨hM, hT, hO, hP⟩, hRes, -⟩ := hI
   rv_introT hR
   rv_symT hp with [hlim]
   · obtain ⟨hF, -, hst, -, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, -⟩ := hM
@@ -76,12 +102,15 @@ def XInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     (pc = 704 → R .x10 = 18446744073709551615#64) ∧ (pc = 1800 → R .x11 = 8#64 ∨ R .x11 = 16#64)
 
 set_option hygiene false in
-/-- An error path's end at the epilogue: `BaseM` by `bres` and `ResOk` from the first word's niche. -/
+/-- An error path's end at the epilogue: `BaseM` by `bres`, `ResOk` and `ClaimsFresh` from the first word's
+    niche. -/
 local macro "err_fin" : tactic => `(tactic| (
-  refine hfin _ _ ⟨?_, ?_, fun h => absurd ?_ h⟩
+  refine hfin _ _ ⟨?_, ?_, fun h => absurd ?_ h, fun h => absurd ?_ h⟩
   · rfl
   · repeat (first | apply bres hC hlim (by omega) | apply bres0 hC hlim)
     exact hX.down
+  · repeat (first | rw [MachineState.getMem_setMem_eq] | rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by
+      simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))])
   · repeat (first | rw [MachineState.getMem_setMem_eq] | rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by
       simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))])))
 

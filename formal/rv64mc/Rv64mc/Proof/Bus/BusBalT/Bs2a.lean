@@ -243,7 +243,7 @@ theorem bs2a_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
     exact hnext _ _ ⟨⟨rfl, rfl, rfl, rfl, y18, y24, y26, y27, y20, y21, y25, rfl, hB2,
       cmem_keep hCm hlim (kF _ _ (by omega) (by omega)) (kF _ _ (by omega) (by omega))
         (kF _ _ (by omega) (by omega)) nF,
-      claimsT_keep hCl nF (fun b h3 h4 => kF (top.toNat - 648) (top.toNat - 624) (by omega) (by omega) b
+      claimsC_keep hCl nF (fun b h3 h4 => kF (top.toNat - 648) (top.toNat - 624) (by omega) (by omega) b
         (by revert h3; tn) (by revert h4; tn)) hlo, hSl.mono nF⟩, hV2⟩
 
 end Rv64mc.Proof.Bus.BusBalT

@@ -2,10 +2,10 @@
   Rv64mc.Proof.Bus.BusBalT.Keep
 
   What `verify_bus_balance`'s parts from the second claims part on keep across calls and stores: a call's keep fact
-  as `FR` over a frame range or over the heap below `NEXT` (`fr_kp`, `hp_kp`), the claims (`claimsT_keep`, and after
-  `grow_one`, `claims_grown`), and the
-  frame-only facts every invariant from instruction 182 to 364 states (`CMem`: `BL3`, the weights, `PtOk`, the
-  values, `memory`), kept by `FR` over the words they read (`cmem_keep`).
+  as `FR` over a frame range or over the heap below `NEXT` (`fr_kp`, `hp_kp`), the claims (`claimsT_keep`,
+  `claimsC_keep`, and after `grow_one`, `claims_grown`), and the frame-only facts every invariant from
+  instruction 182 to 364 states (`CMem`: `BL3`, the weights, `PtOk`, the values, `memory`), kept by `FR` over the
+  words they read (`cmem_keep`).
 
   ## Main definitions
 
@@ -13,7 +13,7 @@
 
   ## Main results
 
-  * `fr_kp`, `hp_kp`, `vecT_len`, `claimsT_keep`, `cmem_keep`, `claims_grown`
+  * `fr_kp`, `hp_kp`, `vecT_len`, `claimsT_keep`, `claimsC_keep`, `cmem_keep`, `claims_grown`
 -/
 
 import Rv64mc.Proof.Bus.BusBalT.Cuts
@@ -82,6 +82,16 @@ theorem claimsT_keep {C : Word} (h : ClaimsT env X C) (hn : (env.next X).toNat �
     refine Layout.FormReprT.vecT_keep (hP j hj) hn fun b h3 h4 => hhp b ?_
     rw [e] at h3 h4
     omega
+
+/-- **`ClaimsC` kept** where the claims' header's words and the heap below `NEXT` are, `NEXT` no lower. -/
+theorem claimsC_keep {C : Word} (h : ClaimsC env m X C) (hn : (env.next X).toNat ≤ (env.next Y).toNat)
+    (hhd : ∀ b : Word, C.toNat ≤ b.toNat → b.toNat < C.toNat + 24 → Y.getMem b = X.getMem b)
+    (hhp : ∀ b : Word, b.toNat < (env.next X).toNat → Y.getMem b = X.getMem b) : ClaimsC env m Y C := by
+  have hlt := Layout.FormReprT.vecT_lt h.1.1
+  have eP : vecPtr Y C = vecPtr X C := by
+    rw [Runtime.VecHdrT.vecPtr_eq, Runtime.VecHdrT.vecPtr_eq]
+    exact hhd _ (by rw [toNat_add_ofNat (by omega)]; omega) (by rw [toNat_add_ofNat (by omega)]; omega)
+  exact ⟨claimsT_keep h.1 hn hhd hhp, by rw [eP]; exact h.2⟩
 
 /-- The frame-only facts of the invariants from instruction 182 to 364: `BL3`, the weights at `sp + 0x1c8` a vector
     of sixteen `E`s, `PtOk`, the values `SlOk`, `memory` at `sp + 0x1e0`. -/

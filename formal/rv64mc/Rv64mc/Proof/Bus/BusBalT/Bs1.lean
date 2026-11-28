@@ -101,7 +101,7 @@ def BS1Inv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState)
     R .x24 = m.getMem (regs .x11 + 32#64) ∧ R .x26 = m.getMem (regs .x11 + 40#64) ∧
     R .x27 = m.getMem (regs .x11 + 56#64) ∧ R .x20 = m.getMem (regs .x11 + 64#64) ∧
     R .x21 = m.getMem (regs .x11 + 80#64) ∧ R .x25 = m.getMem (regs .x11 + 88#64) ∧ R .x9 = 4#64 ∧
-    BaseM env ret top regs m M ∧ CMem env top m M (regs .x11) ∧ ClaimsT env M (top + 18446744073709550968#64) ∧
+    BaseM env ret top regs m M ∧ CMem env top m M (regs .x11) ∧ ClaimsC env m M (top + 18446744073709550968#64) ∧
     SlOk env M (R .x19) 4#64
 
 set_option rv_sym.heap true in
@@ -212,7 +212,7 @@ theorem bs1_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
         (bs_slot hO hlim (c := 18446744073709550640#64) (by decide) (by decide) hB2),
       cmem_keep hCm hlim (kF _ _ (by omega) (.inl (by omega))) (kF _ _ (by omega) (.inr (.inl ⟨by omega, by omega⟩)))
         (kF _ _ (by omega) (.inr (.inl ⟨by omega, by omega⟩))) nF,
-      claimsT_keep hCl nF (fun b h3 h4 => kF (top.toNat - 648) (top.toNat - 624) (by omega)
+      claimsC_keep hCl nF (fun b h3 h4 => kF (top.toNat - 648) (top.toNat - 624) (by omega)
         (.inr (.inl ⟨by omega, by omega⟩)) b (by omega) (by omega)) fun b hb => K b (.inl hb),
       _, hv.mono (by simp (disch := decide) only [next_slot hlim]; exact le_rfl)⟩
   · unfold SlPost at hret1_16

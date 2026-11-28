@@ -263,11 +263,11 @@ theorem ar_bm {t b : Nat} (ht : 1152 ≤ t) :
 /-- **`BInv`'s memory facts** at a later memory agreeing on `[sp + 0xa0, sp + 0x258)` and below `NEXT`, `NEXT` no
     lower. -/
 theorem binv_mem (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) {a : Word} {Y : MachineState}
-    (hCm : CMem env top m M a) (hCl : ClaimsT env M (top + 18446744073709550968#64))
+    (hCm : CMem env top m M a) (hCl : ClaimsC env m M (top + 18446744073709550968#64))
     (hV : VecT env M (top + 18446744073709551040#64) 16) (hF : FR (top.toNat - 992) (top.toNat - 552) M Y)
     (hH : ∀ b : Word, b.toNat < (env.next M).toNat → Y.getMem b = M.getMem b)
     (hn : (env.next M).toNat ≤ (env.next Y).toNat) :
-    CMem env top m Y a ∧ ClaimsT env Y (top + 18446744073709550968#64) ∧
+    CMem env top m Y a ∧ ClaimsC env m Y (top + 18446744073709550968#64) ∧
       VecT env Y (top + 18446744073709551040#64) 16 := by
   have ht : 1152 ≤ top.toNat := Nat.le_trans (Nat.le_add_left _ _) hlim
   have eC : (top + 18446744073709550968#64).toNat = top.toNat - 648 := by tn
@@ -275,7 +275,7 @@ theorem binv_mem (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) {a : Word} {
   refine ⟨cmem_keep hCm hlim (fun x h1 h2 => hF x h1 ((ar_bm ht).2.2.1 h1 h2))
       (fun x h1 h2 => hF x ((ar_bm ht).2.2.2.1 h1 h2).1 ((ar_bm ht).2.2.2.1 h1 h2).2)
       (fun x h1 h2 => hF x ((ar_bm ht).2.2.2.2 h1 h2).1 ((ar_bm ht).2.2.2.2 h1 h2).2) hn,
-    claimsT_keep hCl hn (fun b h1 h2 => ?_) hH, hF.vecT hV hn ?_ ?_⟩
+    claimsC_keep hCl hn (fun b h1 h2 => ?_) hH, hF.vecT hV hn ?_ ?_⟩
   · rw [eC] at h1 h2
     exact hF b ((ar_bm ht).1 h1 h2).1 ((ar_bm ht).1 h1 h2).2
   · rw [eT]; exact (ar_bm (b := 0) ht).2.1.1

@@ -106,7 +106,7 @@ theorem pd_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   have e144' : (M.getMem (top + 18446744073709550976#64) + BitVec.ofNat 64 (48 * 3)).toNat =
       (M.getMem (top + 18446744073709550976#64)).toNat + 144 := eA6 144 (by omega)
   refine hnext _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, y1, y2, y3, y4, y5, y6, ?_,
-    (fun (h : CMem env top m _ (regs .x11)) (hc : ClaimsT env _ _) =>
+    (fun (h : CMem env top m _ (regs .x11)) (hc : ClaimsC env m _ _) =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2, hc⟩) ?_ ?_⟩
   · refine (?_ : BQ env ret top regs m (M.getMem (top + 18446744073709550976#64)) 192 _).1
     refine bq_slot hO hlim (c := 18446744073709550984#64) (by decide) (by decide) ?_
@@ -119,7 +119,8 @@ theorem pd_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     exact ⟨hB, hClf, hP2⟩
   · exact cmem_keep ⟨hL3, hWv, hWl, hPt, hVa, hMe⟩ hlim (fun x h1 h2 => by rd2) (fun x h1 h2 => by rd2)
       (fun x h1 h2 => by rd2) (by nx2)
-  · refine ⟨vecT_len hCl.1 (by rd2) (by rd2) ?_ (by nx2), fun j hj => ?_⟩
+  · refine ⟨?_, by rw [Runtime.VecHdrT.vecPtr_eq]; rd2; exact hClf⟩
+    refine ⟨vecT_len hCl.1 (by rd2) (by rd2) ?_ (by nx2), fun j hj => ?_⟩
     · rd2
       rw [Runtime.VecHdrT.vecCap_eq] at hCc
       exact hCc

@@ -101,7 +101,7 @@ theorem pe_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       (kF _ _ (by omega) (.inl (by omega))) (kF _ _ (by omega) (.inl (by omega))) nF
     have eC : (top + 18446744073709550968#64).toNat = top.toNat - 648 := by tn
     exact hnext _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, y1, y2, y3, y4, y5, y6, hB2', hL3', hWv', hWl', hPt', hVa', hMe',
-      claimsT_keep hCl nF (fun b h3 h4 => K b (.inr ⟨by omega, by omega⟩)) fun b hb => K b (.inl hb)⟩
+      claimsC_keep hCl nF (fun b h3 h4 => K b (.inr ⟨by omega, by omega⟩)) fun b hb => K b (.inl hb)⟩
 
 /-- **The second claims part**, from `C1Inv` (instruction 182) to `C2Inv` (instruction 266): the third and fourth
     claims pushed, the two `index_mle`s. -/
