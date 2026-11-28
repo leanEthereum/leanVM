@@ -48,6 +48,7 @@ structure LocalPass (D : LCert) (f : CompiledFunction) (cf : Fn) (C : Cert) : Pr
   nodes : D.nodesOk C.facts = true
   sorted : D.CutsSorted
   walks : D.Walks C.facts (bodyAt cf.body) ⟨sizeL cf.body, 0, 0⟩ 0 cf.body
+  start : ∀ s c, AtL ⟨sizeL cf.body, 0, 0⟩ 0 cf.body 0 s c → D.EnterOk 0 ⟨sizeL cf.body, 0, 0⟩ 0 0 c
 
 end
 
@@ -252,7 +253,8 @@ theorem LocalPass.of_ok (hY : D.lay.ok = true) (h : LocalOk D f cf C = true) : L
   have hs := cutsSorted_of hu
   have hsp : ∀ o < D.lay.n, D.SpineAt o := fun o ho ↦ by
     simpa using spineRange_spec hd hhc (codeOk_leaves hc) hp o ho
-  exact ⟨hY, codeOk_spec hY hd hhc hc, hsp, hroot, hx, he, hu, hh, hcells hv, hn, hs, walks_of_bodyOk hs hroot hb⟩
+  exact ⟨hY, codeOk_spec hY hd hhc hc, hsp, hroot, hx, he, hu, hh, hcells hv, hn, hs, walks_of_bodyOk hs hroot hb,
+    fun _ _ hat ↦ enter_first_of_bodyOk hs hroot hb hat⟩
 
 /-- `p` of every element of a list, unfolding to a conjunction (`⟨h₀, h₁, …, trivial⟩`). -/
 @[reducible] def AllOf {α : Type} (p : α → Prop) (l : List α) : Prop :=
@@ -294,7 +296,8 @@ theorem LocalPass.of_ranges (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true
     rwa [show t.1 + (o - t.1) = o by omega] at this
   have hc := walks_of_parts (body := cf.body) hs hroot parts 0 0 (by simp [sizeL]) hpc hpart.mem
   rw [List.drop_zero] at hc
-  exact ⟨hY, hl, hsp, hroot, hx, he, hu, hh, hcells hv, hn, hs, hc⟩
+  exact ⟨hY, hl, hsp, hroot, hx, he, hu, hh, hcells hv, hn, hs, hc,
+    fun _ _ hat ↦ enter_first_of_parts hY hs hroot hat parts hpc hpart.mem⟩
 
 theorem LocalPass.inj (h : LocalPass D f cf C) : CtxInj D := ctxOk_inj h.ctx
 

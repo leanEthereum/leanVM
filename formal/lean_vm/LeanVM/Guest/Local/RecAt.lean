@@ -449,6 +449,15 @@ theorem walks_of_fold {F : Exec.Facts} (hs : D.CutsSorted) {At : ℕ → Ctx →
     have := hend c'' hc''
     rwa [← hf1, hx1] at this
 
+/-- A fold that returns enters its first position from its first state. -/
+theorem enter_first {F : Exec.Facts} (hs : D.CutsSorted) {ss : List Stmt} {c : Ctx} {p : ℕ} {st : LCert.St}
+    {es : List ℕ} {x : FoldR LCert.St} (hst : D.Good st) (hc : D.Canon st p) (hcr : st.cr = D.cuts.filter (p ≤ ·.1))
+    (h : foldL (D.step F) ss c p st es = some x) {s : Stmt} {c' : Ctx} (hat : AtL c p ss p s c') :
+    D.EnterOk st.b st.c st.lo p c' := by
+  obtain ⟨-, f, hf0, -, hf⟩ := foldL_spec ss h
+  have := (step_walk hs (hf0 ▸ hst) (hf0 ▸ hc) (hf0 ▸ hcr) (hf p s c' hat)).2.2.2.2.2
+  rwa [hf0] at this
+
 theorem chk_of_walk {F : Exec.Facts} {At : ℕ → Ctx → Prop} {q : ℕ} {c : Ctx} {s : Stmt} (h : D.Walk F At q c s) :
     D.Chk F q c s := by
   obtain ⟨st, lo, hg, hc, -, -, hs, -⟩ := h
@@ -470,6 +479,20 @@ theorem walks_of_bodyOk {F : Exec.Facts} {cf : Fn} (hs : D.CutsSorted) (hroot : 
   obtain ⟨h1, h2⟩ := hroot
   refine walks_of_fold hs ?_ ?_ ?_ hx (fun q s c' c'' hat h ↦ bodyAt_eq hat h)
     fun c' ⟨s, hat⟩ ↦ absurd (atL_range hat).2 (by omega)
+  · exact ⟨h1, h2, rfl, rfl, rfl⟩
+  · refine .inl ⟨Nat.zero_mod _, rfl, ?_⟩
+    show D.stmtS = D.stmtS.drop (0 / stmtC)
+    rw [Nat.zero_div, List.drop_zero]
+  · exact (List.filter_eq_self.mpr fun r _ ↦ by simp).symm
+
+/-- **The whole body's first position** is entered from block `0` at offset `0`. -/
+theorem enter_first_of_bodyOk {F : Exec.Facts} {cf : Fn} (hs : D.CutsSorted) (hroot : RootOk D (sizeL cf.body))
+    (h : D.bodyOk F cf = true) {s : Stmt} {c : Ctx} (hat : AtL ⟨sizeL cf.body, 0, 0⟩ 0 cf.body 0 s c) :
+    D.EnterOk 0 ⟨sizeL cf.body, 0, 0⟩ 0 0 c := by
+  simp only [LCert.bodyOk, seqN_eq] at h
+  obtain ⟨x, hx, -⟩ := option_rec_some h
+  obtain ⟨h1, h2⟩ := hroot
+  refine enter_first hs ?_ ?_ ?_ hx hat
   · exact ⟨h1, h2, rfl, rfl, rfl⟩
   · refine .inl ⟨Nat.zero_mod _, rfl, ?_⟩
     show D.stmtS = D.stmtS.drop (0 / stmtC)
@@ -534,6 +557,58 @@ theorem walks_of_partOk {F : Exec.Facts} {body : List Stmt} (hs : D.CutsSorted) 
   obtain ⟨st', he⟩ := hx2
   rw [recAtP_eq] at he
   exact enterOk_of_enter he
+
+theorem stAt_zero (hY : D.lay.ok = true) (c : Ctx) : (D.stAt c 0).b = 0 ∧ (D.stAt c 0).c = c ∧ (D.stAt c 0).lo = 0 := by
+  have h0 : (D.lay.blk 0).cs = 0 := (Layout.root hY).2.2.1
+  unfold LCert.stAt
+  simp only [seqN_eq, Nat.beq_refl, Bool.cond_true, h0]
+  generalize D.stmtS.drop (Nat.div 0 stmtC) = l
+  cases l with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons x xs => cases Nat.beq (0 % stmtC) 0 <;> exact ⟨rfl, rfl, rfl⟩
+
+/-- **Parts covering the body from its start** enter its first position from block `0` at
+offset `0`. -/
+theorem enter_first_of_parts {F : Exec.Facts} {body : List Stmt} (hY : D.lay.ok = true) (hs : D.CutsSorted)
+    (hroot : RootOk D (sizeL body)) {s : Stmt} {c : Ctx} (hat : AtL ⟨sizeL body, 0, 0⟩ 0 body 0 s c) :
+    ∀ (ts : List (ℕ × ℕ × ℕ × ℕ × ℕ)), partsCover 0 0 ts body.length = true →
+      (∀ t ∈ ts, D.partOk F ((body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) →
+      D.EnterOk 0 ⟨sizeL body, 0, 0⟩ 0 0 c
+  | [], hc, _ => by
+    simp only [partsCover, Nat.beq_eq] at hc
+    have h0 : body = [] := List.length_eq_zero_iff.mp hc.symm
+    subst h0
+    exact absurd (atL_range hat).2 (by simp [sizeL])
+  | t :: ts, hc, hall => by
+    obtain ⟨i', j, p', pN, nb⟩ := t
+    simp only [partsCover, Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq] at hc
+    obtain ⟨⟨⟨rfl, -⟩, rfl⟩, hc⟩ := hc
+    have h := hall _ List.mem_cons_self
+    have hn : (D.lay.blk 0).se = sizeL body := congrArg Ctx.e hroot.2
+    simp only [LCert.partOk, seqN_eq, hn] at h
+    obtain ⟨x, hf, hx⟩ := option_rec_some h
+    by_cases hj : j = 0
+    · subst hj
+      have hpN : pN = 0 := by
+        rw [Bool.and_eq_true, Nat.beq_eq] at hx
+        rw [← hx.1, (foldL_spec _ hf).1]
+        simp [sizeL]
+      subst hpN
+      exact enter_first_of_parts hY hs hroot hat ts hc fun t ht ↦ hall t (List.mem_cons_of_mem _ ht)
+    · obtain ⟨b0, c0, l0⟩ := stAt_zero (D := D) hY ⟨sizeL body, 0, 0⟩
+      have hat' : AtL ⟨sizeL body, 0, 0⟩ 0 ((body.drop 0).take (j - 0)) 0 s c := by
+        cases body with
+        | nil => simp [sizeL] at hat; exact absurd (atL_range hat).2 (by simp [sizeL])
+        | cons s0 body' =>
+          cases j with
+          | zero => exact absurd rfl hj
+          | succ j =>
+            cases hat with
+            | head => exact .head ..
+            | inside h => exact absurd (atS_range h).1 (Nat.lt_irrefl _)
+            | tail h => have := atL_range h; have := size_pos s0; omega
+      have := enter_first hs (stAt_good hroot 0) (stAt_canon _ 0) (stAt_cr hs _ 0) hf hat'
+      rwa [b0, c0, l0] at this
 
 theorem Walks.chks {F : Exec.Facts} {At : ℕ → Ctx → Prop} {c : Ctx} {p : ℕ} {ss : List Stmt}
     (h : D.Walks F At c p ss) : D.Chks F c p ss := fun q s c' hat ↦ chk_of_walk (h q s c' hat)
