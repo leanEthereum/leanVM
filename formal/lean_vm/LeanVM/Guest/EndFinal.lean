@@ -11,6 +11,7 @@ module
 
 public import LeanVM.Guest.EndSound
 public import LeanVM.Guest.Located.ReplayFast
+public import LeanVM.Guest.Located.ReplayUnfolds
 
 /-!
 # The guest's soundness
