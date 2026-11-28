@@ -81,7 +81,7 @@ Family totals are `class count/instructions`.
 | 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | D | - | - |
 | 159 | `<verifier::layout::Form as alloc::vec::spec_from_elem::SpecFromElem...` | 188 | D | - | - |
 | 160 | `<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_from_e...` | 75 | D | - | - |
-| 165 | `<alloc::vec::Vec<usize> as core::clone::Clone>::clone @verifier` | 49 | D | - | - |
+| 165 | `<alloc::vec::Vec<usize> as core::clone::Clone>::clone @verifier` | 49 | A | Table/LayoutP8P5c `cloneUsizeW` (windowed, from the functional total `cloneUsizeF`, `Proof/Runtime/CloneUsizeF`: `CloneT`'s total contract with the source's words `ws` copied into the result's buffer; the source apart from the result's slot, which is written before `memcpy` reads the source) | env |
 | 166 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<usize>, verifier::field::E...` | 15 | A | Table/Runtime `growOne_vecUsizeE`; with memcpy: Table/RuntimeP8P1 `growOne_vecUsizeE` | env |
 | 168 | `<alloc::vec::Vec<verifier::layout::Form> as core::clone::Clone>::cl...` | 142 | D | - | - |
 | 169 | `<alloc::vec::Vec<verifier::layout::Form>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveForm` | env |
