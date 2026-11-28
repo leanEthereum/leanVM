@@ -253,8 +253,8 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
     (hlocs : (certOf j).locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)) = true)
     (hF : FrameHolds L j fp σ es vs kfps hdr) (hwc : walk σ (coreOf j).body = .ret es vs)
     (hjt : Check.JTHolds glob L) (htab : End.JumpTables L)
-    (hsel : ∀ zs x arms ss pre es' vs', ZOk (coreOf j).body zs → zs.cur = .match_ x arms :: ss →
-      walk σ (coreOf j).body = .ret (pre ++ es') vs' → walk σ zs.pos = .ret es' vs' →
+    (hsel : ∀ x arms rest pre es' vs', CoreMode.HeadIn (coreOf j).body (.match_ x arms) rest →
+      walk σ (coreOf j).body = .ret (pre ++ es') vs' → walk σ (.match_ x arms :: rest) = .ret es' vs' →
       CoreMode.Rd L fp ((ctxOf j).locAt x.idx) = some (σ x))
     (hdsel : ∀ x fs args rets, Stmt.dispatch x fs args rets ∈ stmtsOf (coreOf j).body →
       CoreMode.Rd L fp ((ctxOf j).locAt x.idx) = some (σ x)) :
@@ -739,8 +739,10 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       rw [hloc]
       simpa [CoreMode.Rd, addressOfIndex, pow_add] using this
     refine Bridge.jumpF_of hj1 (fun h ↦ hfpL.trans (hroot h)) hj0 (List.all_eq_true.mpr hlocs) hF (by rw [hc0, hfn]; exact hw)
-      (End.jtHolds_of hJT) hJT (fun zs x arms ss pre' es' vs' hz hcur hb' hp' ↦ ?_) (fun x fs args rets hm ↦ ?_)
-    · have hm : Stmt.match_ x arms ∈ Bridge.stmtsOf (coreOf j).body :=
+      (End.jtHolds_of hJT) hJT (fun x arms rest pre' es' vs' hin hb' hp' ↦ ?_) (fun x fs args rets hm ↦ ?_)
+    · obtain ⟨zs, ss, hz, hcur, rfl⟩ := hin
+      rw [← Bridge.Zip.pos_head hcur] at hp'
+      have hm : Stmt.match_ x arms ∈ Bridge.stmtsOf (coreOf j).body :=
         Bridge.zok_stmts hz (by rw [Bridge.Zip.pos, hcur]; exact List.mem_append_left _ List.mem_cons_self)
       have hnl : CoreMode.loopBC Cf.fn = false := by
         cases hl : CoreMode.loopBC Cf.fn

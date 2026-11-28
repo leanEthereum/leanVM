@@ -18,13 +18,10 @@ public import LeanVM.Guest.Bridge.StepRule
 `Bridge/AlignJump.lean`'s lemmas for the pairing's pass (`jumpStepH`, `headStepH`), for any body:
 
 * what a jump passed (`jumpH_zero`, `jumpH_fwd`, `headH_ite`, `headH_ret`, `headH_call`, `headH_callIf`,
-  `headH_dispatch`; `jumpH_match` is `PairSound`'s), and that the head statement past the reads is one
-  of these (`headH_stmt`);
-* the position at a jump (`pair_jump`): its hints' atoms, then the reads before the head statement,
-  then the head's zipper, with the successors the pass records;
-* the side the run takes, by positions (`side_ite`, `side_arm`): the path's events from the head
-  statement to the side's normalized position are the branch's condition and atoms that write nothing,
-  so they add nothing to `Written`.
+  `headH_dispatch`, `headH_match_nz`; `jumpH_match` is `PairSound`'s), and that the head statement past the
+  reads is one of these (`headH_stmt`), which `PairSpec.lean` states by positions (`JumpAt`);
+* the side the run takes, by positions (`side_ite`, `side_arm`): the path's events from a branch are its
+  condition, then the side its valuation picks; from a `match`, the arm its selector picks.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -180,82 +177,30 @@ theorem headH_match_nz {P : PairCtx} {i oc od of : ℕ} {tabs : List (ℕ × Zip
   · rw [ha] at h; cases h
   · exact ⟨_, rfl⟩
 
-/-! ## The position at a jump -/
-
-variable {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body : List Stmt} {code : List OffsetInstruction}
-  {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
-
-/-- An offset the pass reaches is one of the code's. -/
-theorem pairAt_lt (hok : pairOk X H O S body code d = true) {o : ℕ} {pos : List Stmt}
-    (hat : pairAt (PairCtx.ofH X H O S) body code d o = some pos) : o < code.length := by
-  obtain ⟨ins, -, -, hins, -⟩ := pairAt_step hok hat
-  exact (List.getElem?_eq_some_iff.mp hins).1
-
-/-- **Past an instruction other than a jump**: the next offset's position, after atoms. -/
-theorem pair_next (hok : pairOk X H O S body code d = true) {pos : List Stmt}
-    (hat : pairAt (PairCtx.ofH X H O S) body code d i = some pos)
-    (hnj : ∀ oc od of, code[i]? ≠ some (.jump oc od of)) :
-    ∃ (pos' : List Stmt) (bs : List Atom), pairAt (PairCtx.ofH X H O S) body code d (i + 1) = some pos' ∧
-      pos = bs.map Stmt.atom ++ pos' := by
-  obtain ⟨ins, z, as, hins, -, hpos, -, -, hcase⟩ := pairAt_step hok hat
-  rcases hcase with ⟨-, ⟨o1, o2, o3, bs, dv, pv, off, cs, pos', -, hz, -, -, -, hat', -⟩ | ⟨hat', -⟩⟩ |
-    ⟨oc, od, of, -, rfl, -⟩
-  · exact ⟨pos', as ++ bs ++ .load dv pv off :: cs, hat', by rw [hpos, hz]; simp⟩
-  · exact ⟨z.pos, as, hat', hpos⟩
-  · exact absurd hins (hnj oc od of)
-
-/-- **At a jump the pass reaches**: its hints' atoms (the flow ones compiling its flow hints), the
-reads before the head statement, the jump's step from there, its successors recorded. -/
-theorem pair_jump (hok : pairOk X H O S body code d = true) {pos : List Stmt}
-    (hat : pairAt (PairCtx.ofH X H O S) body code d i = some pos) (hins : code[i]? = some (.jump oc od of)) :
-    ∃ (as bs : List Atom) (z zs : Zip) (tabs : List (ℕ × Zip × ℕ)) (r : Option Zip × List (ℕ × Zip)),
-      pos = as.map Stmt.atom ++ z.pos ∧ z.pos = bs.map Stmt.atom ++ zs.pos ∧
-      (∀ a ∈ as, flowAtom a = false → stopS H.readT a = false) ∧ (∀ a ∈ bs, stopS H.readT a = false) ∧
-      List.Forall₂ (Pairs X) (as.filter flowAtom) (((d.2.2.lookup (X.entry + i)).getD []).filter isaFlowHint) ∧
-      ZOk body z ∧ ZOk body zs ∧
-      jumpStepH (PairCtx.ofH X H O S) i oc od of tabs z zs = some r ∧
-      (∀ z1 ∈ r.1, pairAt (PairCtx.ofH X H O S) body code d (i + 1) = some z1.pos) ∧
-      (∀ p ∈ r.2, pairAt (PairCtx.ofH X H O S) body code d p.1 = some p.2.pos) ∧
-      ∀ x arms ss a, zs.cur = .match_ x arms :: ss → X.zeroAt oc = false →
-        fwdJ X i oc od of = false → getF X.arms od = some a →
-        ∀ j < arms.length, ∃ t, getF X.jt (a.2 + j) = some t ∧ X.entry + i < t ∧ ∃ c',
-          (PairCtx.ofH X H O S).nL (zs.enter (.match_ x arms) ss j) = some c' ∧
-          pairAt (PairCtx.ofH X H O S) body code d (t - X.entry) = some c'.pos := by
-  obtain ⟨ins, z, as, hins', hzok, hpos, hq, hpairs, hcase⟩ := pairAt_step hok hat
-  rw [hins] at hins'
-  cases hins'
-  rcases hcase with ⟨hnj, -⟩ | ⟨oc', od', of', zs, heq, -, -, hzs, hzsok, ⟨bs, hzpos, hbs⟩, tabs, r, hr, h1, h2, h3⟩
-  · exact absurd rfl (hnj oc od of)
-  simp only [OffsetInstruction.jump.injEq] at heq
-  obtain ⟨rfl, rfl, rfl⟩ := heq
-  exact ⟨as, bs, z, zs, tabs, r, hpos, hzpos, hq, hbs, hpairs, hzok, hzsok, hr, h1, h2, h3⟩
-
 /-! ## The events on the way, by positions -/
 
 variable {σ : Val}
 
-/-- **A branch's side, by positions**: the path from the head `ite` is its condition, then the side
-its valuation picks entered. -/
-theorem side_ite {c : V} {zb nb ss : List Stmt} (hz : zs.cur = .ite c zb nb :: ss) {es : List Ev} {vs : List V}
-    (hp : walk σ zs.pos = .ret es vs) :
-    ∃ es', es = .inK c :: es' ∧ walk σ (zs.enter (.ite c zb nb) ss (if σ c = 0 then 0 else 1)).pos = .ret es' vs := by
-  rw [Zip.pos_head hz, walk_ite_cons] at hp
+/-- **A branch's side, by positions**: the path from an `ite` is its condition, then the side its
+valuation picks. -/
+theorem side_ite {c : V} {zb nb rest : List Stmt} {es : List Ev} {vs : List V}
+    (hp : walk σ (.ite c zb nb :: rest) = .ret es vs) :
+    ∃ es', es = .inK c :: es' ∧ walk σ ((if σ c = 0 then zb else nb) ++ rest) = .ret es' vs := by
+  rw [walk_ite_cons] at hp
   obtain ⟨es', hes', rfl⟩ := pre_eq_ret hp
-  refine ⟨es', rfl, ?_⟩
-  rw [Zip.enter_pos]
-  by_cases h0 : σ c = 0 <;> simp only [h0, ↓reduceIte] at hes' ⊢ <;> simpa [subBlock] using hes'
+  exact ⟨es', rfl, hes'⟩
 
-/-- **A `match`'s arm, by positions**: the path from the head `match` is the arm its selector picks
-entered, the selector `g^k`. -/
-theorem side_arm {x : V} {arms : List (List Stmt)} {ss : List Stmt} (hz : zs.cur = .match_ x arms :: ss)
-    {es : List Ev} {vs : List V} (hp : walk σ zs.pos = .ret es vs) :
-    ∃ k < arms.length, σ x = ofK (g ^ k) ∧ walk σ (zs.enter (.match_ x arms) ss k).pos = .ret es vs := by
-  rw [Zip.pos_head hz, walk_match_cons] at hp
+/-- **A `match`'s arm, by positions**: the path from a `match` is the arm its selector picks, the
+selector `g^k`. -/
+theorem side_arm {x : V} {arms : List (List Stmt)} {rest : List Stmt} {es : List Ev} {vs : List V}
+    (hp : walk σ (.match_ x arms :: rest) = .ret es vs) :
+    ∃ k, ∃ hk : k < arms.length, σ x = ofK (g ^ k) ∧ walk σ (arms[k] ++ rest) = .ret es vs := by
+  rw [walk_match_cons] at hp
   obtain ⟨k, hk, hxk, hwa⟩ := walkArms_take arms 0 (seq_ne_stuck hp)
   refine ⟨k, hk, by simpa [addressOfIndex] using hxk, ?_⟩
-  rw [Zip.enter_pos, walk_append]
+  rw [walk_append]
   rw [hwa] at hp
-  simpa [subBlock, List.getD_eq_getElem?_getD, hk] using hp
+  exact hp
 
 end
 

@@ -38,7 +38,7 @@ is all of it but those two, the facts its ghost words (`V.n (GB + j)`, never nam
 
 `CoreAt img Cf code i s`: frame `s.fp` at offset `i`: the frame walk's state there holds (`AtF`), the
 entry cells are written, and for every honest valuation of the frame, its path splits at the
-pairing's position at `i` (`pairAt`), every cell written by the events before it (`Written`) being
+pairing's position at `i` (`CFun.posAt`), every cell written by the events before it (`Written`) being
 written in `s.mem` (`WrK`).
 
 `frameSpec_core`: from the kernel's checks (`CoreOk`: `heapOk`, `postOk`, `pairOk`, `frameOk`, the
@@ -97,6 +97,10 @@ def CFun.posts (Cf : CFun) : List CCell :=
 /-- The pairing's context. -/
 noncomputable def CFun.P (Cf : CFun) : PairCtx := PairCtx.ofH Cf.X Cf.H Cf.frame.O Cf.frame.S
 
+/-- **The body position at each offset of `code`**, the pairing's (`PairSpec`). -/
+noncomputable def CFun.posAt (Cf : CFun) (code : List OffsetInstruction) : ℕ → Option (List Stmt) :=
+  pairAt Cf.P Cf.fn.body code Cf.d
+
 /-- The address `y` is a cell written in `m`. -/
 def WrK (m : Mem) (y : K) : Prop := ∃ x, y = g ^ x ∧ x < maxCells ∧ m.written x = true
 
@@ -121,10 +125,10 @@ structure JumpF (img : MemoryImage κ) (X : AlignCtx) (body : List Stmt) (fp : �
   cond : ∀ es vs, walk σ body = .ret es vs → ∀ c, Ev.inK c ∈ es → Rd img fp (X.locAt c.idx) = some (σ c)
   arm : ∀ x arms, Stmt.match_ x arms ∈ stmtsOf body → ∀ od a, Check.getF X.arms od = some a → a.1 = x.idx →
     ∀ k t, σ x = ofK (g ^ k) → Check.getF X.jt (a.2 + k) = some t → Rd img fp od = some (ofK (g ^ t))
-  /-- A `match` the path reaches, at a cursor `zs` from which the path's events are its last ones: its selector at
-  its cell. -/
-  sel : ∀ zs x arms ss pre es vs, ZOk body zs → zs.cur = .match_ x arms :: ss → walk σ body = .ret (pre ++ es) vs →
-    walk σ zs.pos = .ret es vs → Rd img fp (X.locAt x.idx) = some (σ x)
+  /-- A `match` of the body the path reaches, `rest` after it, from which the path's events are its last ones:
+  its selector at its cell. -/
+  sel : ∀ x arms rest pre es vs, HeadIn body (.match_ x arms) rest → walk σ body = .ret (pre ++ es) vs →
+    walk σ (.match_ x arms :: rest) = .ret es vs → Rd img fp (X.locAt x.idx) = some (σ x)
   /-- A dispatch's selector at its cell. -/
   dsel : ∀ es vs, walk σ body = .ret es vs → ∀ x fs args rets, Stmt.dispatch x fs args rets ∈ stmtsOf body →
     Rd img fp (X.locAt x.idx) = some (σ x)
@@ -234,12 +238,12 @@ structure HonF (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop e
 
 /-- **The core route's frame predicate, in a memory**: frame `fp` at offset `i` in memory `m`: the
 frame walk's state there holds (`AtF`), the entry cells are written, and for every honest valuation
-of the frame, its path splits at the pairing's position at `i` (`pairAt`), the calls before it having their
+of the frame, its path splits at the pairing's position at `i` (`CFun.posAt`), the calls before it having their
 callees' returned words (`EvM`), every cell written by the events before it (`WrittenC`, pointer facts read on
 the reference) being written in `m` (`WrK`). -/
 def CoreIn (img : MemoryImage κ) (Cf : CFun) (code : List OffsetInstruction) (i : ℕ) (m : Mem) (fp : ℕ) : Prop :=
   AtF img Cf.frame code i (Mode.stOf m fp) ∧ (∀ o ∈ Cf.frame.sig.entry, m.written (fp + o) = true) ∧
-    ∀ σ, HonF img Cf fp σ → ∃ pos pre es vs rd, rd = img.read ∧ pairAt Cf.P Cf.fn.body code Cf.d i = some pos ∧
+    ∀ σ, HonF img Cf fp σ → ∃ pos pre es vs rd, rd = img.read ∧ Cf.posAt code i = some pos ∧
       walk σ Cf.fn.body = .ret (pre ++ es) vs ∧ walk σ pos = .ret es vs ∧ (∀ e ∈ pre ++ es, e.Holds rd σ) ∧
       (∀ e ∈ pre, EvM Cf.sigOf rd σ e) ∧ ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y → WrK m y
 
@@ -1523,6 +1527,11 @@ structure CoreOk (K : Mode.Cert) (Cf : CFun) : Prop where
   faret : faRetOk Cf K.code = true
   /-- The frame walk's residual divisors among the mode certificate's nonzero residuals. -/
   nzrc : nzrOk Cf K.F.res K.code = true
+
+/-- **The pairing meets its interface** at the core route's positions. -/
+theorem CoreOk.spec {K : Mode.Cert} {Cf : CFun} (h : CoreOk K Cf) :
+    PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.fn.body K.code Cf.d (Cf.posAt K.code) :=
+  pairOk_spec h.pair
 
 end
 

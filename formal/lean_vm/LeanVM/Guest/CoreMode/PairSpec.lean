@@ -105,6 +105,7 @@ public section
 
 /-! ## What it gives -/
 
+/-- A head statement is one of the body's. -/
 theorem HeadIn.mem {body : List Stmt} {s : Stmt} {rest : List Stmt} (h : HeadIn body s rest) : s ∈ stmtsOf body := by
   obtain ⟨z, ss, hz, hcur, -⟩ := h
   exact zok_stmts hz (by rw [Zip.pos_head hcur]; exact List.mem_cons_self)
@@ -163,6 +164,7 @@ end PairSpec
 
 /-! ## The pass meets it -/
 
+/-- The normalization skips atoms that are no heap events. -/
 theorem skips_nL {P : PairCtx} {z c : Zip} (h : P.nL z = some c) : Skips z.pos c.pos := by
   obtain ⟨as, has, hp, -⟩ := normG_pos _ _ h
   exact ⟨as, has, hp⟩
