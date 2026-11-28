@@ -37,7 +37,7 @@
 
   ## Main definitions
 
-  * `Inv`, `Goes`, `Part`, `K`, `LayW`, `BlkW`, `ClaimsW`, `BusResW`, `ClaimsV`, `RowsV`, `Scl`
+  * `Inv`, `Goes`, `Part`, `K`, `G`, `Hdr`, `LayW`, `BlkW`, `ClaimsW`, `BusResW`, `ClaimsV`, `RowsV`, `Scl`
   * the cuts `I14`, `I23`, `I73`, `I85`, `I129`, `I138`, `I252`, `I285`, `I524`, `I541`, `I661`, `I665`, `I691`,
     `I702` and the exits `X712`, `X192`, `X236`, `X201`
   * the part statements `S0` to `S10`, `P45`, `P48`, `P66`, `E712`, `E192`, `E236`
@@ -148,6 +148,13 @@ def W3 (env : Env) (top : Word) (M : MachineState) : Prop :=
     BusFormsT env M (M.getMem (top + 18446744073709550472#64)) (M.getMem (top + 18446744073709550480#64)).toNat ∧
     BufT env M (M.getMem (top + 18446744073709550480#64)) (M.getMem (top + 18446744073709550472#64)) 24
 
+/-- **The memory part of `K`, `LayS` and `W3`.** -/
+def G (env : Env) (ret top : Word) (regs : Reg → Word) (m M : MachineState) : Prop :=
+  BaseM env ret top regs m M ∧ OpeningsT env M (regs .x13) ∧ LayS env top regs M ∧ W3 env top M
+
+/-- The stack claims' header: the 24 bytes at `sp + 0x458`. -/
+def Hdr (top b : Word) : Prop := InRange (top + 18446744073709551464#64) 24 b
+
 /-! ## The cuts -/
 
 /-- Step 14 (pc 28), the prologue done: the stack pointer, the arguments, the saved slots. -/
@@ -245,11 +252,16 @@ def I661 : Inv := fun env ret top regs m R M =>
       Runtime.ExtendDesugaredT.Away M (top + 18446744073709551464#64) q (48 * n.toNat)
 
 /-- Step 665 (pc 1330), `extend_desugared` returned: the `Layout`, `W3`, the stack claims' vector at `sp + 0x458`
-    `VecT`, each of its claims' weight `WeightT` (`Scl`). -/
+    `VecT`, each of its claims' weight `WeightT` (`Scl`); and a memory `M0` where `G` holds that `M` changes only in
+    the header (`Hdr`), the stack below `sp`, what was allocated since and `NEXT`, with the buffer allocated since
+    `M0` when it has room: what lets `S9`'s store into the buffer keep `K`, `LayS` and `W3`. -/
 def I665 : Inv := fun env ret top regs m R M =>
   K env ret top regs m R M ∧ LayS env top regs M ∧ W3 env top M ∧ VecT env M (top + 18446744073709551464#64) 80 ∧
     Scl env M (sp top) (vecCap M (top + 18446744073709551464#64)) (vecPtr M (top + 18446744073709551464#64))
-      (vecLen M (top + 18446744073709551464#64))
+      (vecLen M (top + 18446744073709551464#64)) ∧
+    ∃ M0, G env ret top regs m M0 ∧ env.Frame (sp top) (Hdr top) M0 M ∧
+      ((vecLen M (top + 18446744073709551464#64)).toNat < (vecCap M (top + 18446744073709551464#64)).toNat →
+        (env.next M0).toNat ≤ (vecPtr M (top + 18446744073709551464#64)).toNat)
 
 /-- Step 691 (pc 1382), before `verify_stacked_opening`: the `Layout`, `W3`, the stack claims' slice (pointer `s5`,
     count `s6`, capacity at `sp + 0x458`) `Scl`, `s7 = -1`; the stream offsets (`s3`, `s4`) any. -/
