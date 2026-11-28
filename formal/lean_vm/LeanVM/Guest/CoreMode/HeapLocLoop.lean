@@ -178,7 +178,7 @@ theorem steps_loopRet (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S
           · exact ihq y hy
       | load h1 => cases h1
       | loadW h1 => cases h1
-      | loadG h1 => cases h1
+      | loadE h1 => cases h1
       | log2 h1 => cases h1
       | mul h1 => cases h1
       | copy h1 => rcases h1 with h1 | h1 <;> cases h1

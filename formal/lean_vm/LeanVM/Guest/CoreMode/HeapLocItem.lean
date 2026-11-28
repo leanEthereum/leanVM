@@ -584,7 +584,7 @@ theorem defW_load (hE : GoodE T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c = 
         lane T.W (3 * fld x 149 1048576 + 2) = fld x 305 18446744073709551616) := by
   unfold defItem dLoad at h
   simp only [natSeq_eq, show Nat.beq 7 7 = true from rfl, Bool.cond_true, Bool.and_eq_true, Bool.or_eq_true] at h
-  obtain ⟨⟨hc, hw⟩, -⟩ := h
+  obtain ⟨⟨⟨hc, hw⟩, -⟩, -⟩ := h
   rw [hlv, show Nat.beq 0 1 = false from rfl, show Nat.beq 0 2 = false from rfl, Bool.cond_false,
     Bool.false_or] at hc
   refine ⟨ptrIs_addr hE hc, fun hn ↦ ?_⟩

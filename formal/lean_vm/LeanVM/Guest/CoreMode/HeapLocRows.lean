@@ -253,7 +253,7 @@ theorem Site.popOk {F : ℕ → WS} {q : ℕ} {so : Option Stmt} {c : Ctx} {pp f
 theorem dLoad_sc {T : Tabs} {x p r1 c r2 r3 X : ℕ} (h : dLoad T x p r1 c r2 r3 X = true)
     (hn : fld x 149 1048576 ≠ 1048575) : lane T.W (3 * fld x 149 1048576 + 1) = X := by
   simp only [dLoad, natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at h
-  rcases h.1.2 with h | h
+  rcases h.1.1.2 with h | h
   · exact absurd (beq_t h) hn
   · exact beq_t h.1.2
 
@@ -265,10 +265,27 @@ theorem dLoad_ghost {T : Tabs} {x p r1 c r2 r3 X : ℕ} (h : dLoad T x p r1 c r2
       isBase T (lane T.E (3 * fld x 389 4294967296 + 1)) (GB + fld x 421 4294967296) 0 = true ∧
       lane T.E (3 * fld x 389 4294967296 + 2) = X := by
   simp only [dLoad, natSeq_eq, Bool.and_eq_true] at h
-  have h2 := h.2
+  have h2 := h.1.2
   rw [hv, show Nat.beq 2 2 = true from rfl, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h2
   simp only [ghostRow, Nat.add_eq, Bool.and_eq_true] at h2
   exact ⟨blt_t h2.1, blt_t h2.2.1.1.1, beq_t h2.2.1.1.2, h2.2.1.2, beq_t h2.2.2⟩
+
+/-- **A read taking the word stored at its cell** (kind 7, `hv = 3`, `storedRow`): `W[Vh]` live at `p` at the cell
+`c`, of the word of value `u`, `E[Z]` live of value `u`; `E[Vl]` is the value `Y - 1`'s, of `E[Z]`'s cell, of scope
+`X`. -/
+theorem dLoad_stored {T : Tabs} {x p r1 c r2 r3 X : ℕ} (h : dLoad T x p r1 c r2 r3 X = true) (hv : fld x 301 16 = 3) :
+    0 < fld x 305 18446744073709551616 ∧ fld x 421 4294967296 < T.nW ∧ lane T.W (3 * fld x 421 4294967296) = c ∧
+      live (lane T.W (3 * fld x 421 4294967296 + 1)) p = true ∧ 0 < lane T.W (3 * fld x 421 4294967296 + 2) ∧
+      isE T (fld x 369 1048576) p (lane T.W (3 * fld x 421 4294967296 + 2) - 1) = true ∧
+      lane T.E (3 * fld x 389 4294967296) = fld x 305 18446744073709551616 - 1 ∧
+      lane T.E (3 * fld x 389 4294967296 + 1) = lane T.E (3 * fld x 369 1048576 + 1) ∧
+      lane T.E (3 * fld x 389 4294967296 + 2) = X := by
+  simp only [dLoad, natSeq_eq, Bool.and_eq_true] at h
+  have h3 := h.2
+  rw [hv, show Nat.beq 3 3 = true from rfl, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h3
+  simp only [storedRow, natSeq_eq, Bool.and_eq_true] at h3
+  obtain ⟨hY, ⟨⟨⟨⟨⟨⟨⟨⟨hw, hc⟩, hl⟩, hu⟩, hz⟩, -⟩, hd⟩, hb⟩, hX⟩⟩ := h3
+  exact ⟨blt_t hY, blt_t hw, beq_t hc, hl, blt_t hu, hz, beq_t hd, beq_t hb, beq_t hX⟩
 
 /-- **What `gwOk` checks**: the read's cell is own parameter word `gw[Z] = (cc, Vh)`'s, its row the next `E` row. -/
 theorem gwOk_spec {g : G} {cn : Cn} {x : ℕ} (h : gwOk g cn x = true) :
@@ -295,16 +312,19 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
     have := dLoad_sc (def_load (item_k hI hk (by omega))) hn
     rw [h85, hX] at this
     exact .inl this
-  | loadG _ hk _ _ _ _ _ hv2 hn h85 hX _ hg =>
+  | loadE _ hk _ _ _ _ _ hrow hE hn h85 hX _ =>
     have hd := def_load (item_k hI hk (by omega))
-    have h2 := ghost_ctr cn hi
+    have h2 := loadE_ctr cn hi
     rw [he] at h2
     rcases (by split at h2 <;> omega : i = 0 ∨ i = 3) with rfl | rfl
     · have := dLoad_sc hd hn
       rw [h85, hX] at this
       exact .inl this
-    · obtain ⟨-, -, -, -, h5⟩ := dLoad_ghost hd hv2
-      rw [(gwOk_spec hg).1, hX] at h5
+    · have h5 : lane g.T.E (3 * fld x 389 4294967296 + 2) = fld x 233 18446744073709551616 := by
+        rcases hrow with ⟨h2, -⟩ | h3
+        · exact (dLoad_ghost hd h2).2.2.2.2
+        · exact (dLoad_stored hd h3).2.2.2.2.2.2.2.2
+      rw [hE, hX] at h5
       exact .inl h5
   | log2 => have := bump_idx (bump_k cn _) hi he; omega
   | mul _ h25 hX hk =>

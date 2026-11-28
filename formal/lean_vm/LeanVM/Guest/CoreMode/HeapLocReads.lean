@@ -196,7 +196,7 @@ theorem steps_load (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q)
           have := read_w h0 hp hG hpo hx.1 hx.2 hk hlv hst (gd_zero S) hI'
           rwa [← vIs_eq hptr, hoff] at this
         · rw [hrd] at hJ; cases hJ
-      | loadG hs hk _ hlv hptr hoff _ _ _ _ _ _ _ =>
+      | loadE hs hk _ hlv hptr hoff _ _ _ _ _ _ _ =>
         cases hs
         have := read_w h0 hp hG hpo hx.1 hx.2 hk hlv hst (gd_zero S) hI'
         rwa [← vIs_eq hptr, hoff] at this
@@ -257,7 +257,7 @@ theorem steps_bits (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q)
           rwa [← vIs_eq hptr, hoff] at this
       | load h1 => cases h1
       | loadW h1 => cases h1
-      | loadG h1 => cases h1
+      | loadE h1 => cases h1
       | mul h1 => cases h1
       | copy h1 => rcases h1 with h1 | h1 <;> cases h1
       | const h1 => cases h1
@@ -322,7 +322,7 @@ theorem steps_retM (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q)
       | loopRet _ hl => rw [hlp] at hl; cases hl
       | load => exact keep rfl
       | loadW => exact keep rfl
-      | loadG => exact keep rfl
+      | loadE => exact keep rfl
       | log2 => exact keep rfl
       | mul => exact keep rfl
       | copy => exact keep rfl
@@ -380,7 +380,7 @@ theorem steps_postN (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q
       | loopRet _ hl => rw [hlp] at hl; cases hl
       | load h1 => cases h1
       | loadW h1 => cases h1
-      | loadG h1 => cases h1
+      | loadE h1 => cases h1
       | log2 h1 => cases h1
       | mul h1 => cases h1
       | copy h1 => rcases h1 with h1 | h1 <;> cases h1
@@ -453,7 +453,7 @@ theorem steps_eq (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {
       | loopRet _ hl => rw [hlp] at hl; cases hl
       | load h1 => cases h1
       | loadW h1 => cases h1
-      | loadG h1 => cases h1
+      | loadE h1 => cases h1
       | log2 h1 => cases h1
       | mul h1 => cases h1
       | copy h1 => rcases h1 with h1 | h1 <;> cases h1

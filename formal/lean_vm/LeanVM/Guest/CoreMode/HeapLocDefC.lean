@@ -152,7 +152,7 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
         have hs' : s' ∈ (g.sigOf f).post := (path_cur hpa).pb _ (skipTo_mem hsk).1
         have hdl := def_load (item_k hIx hk (by omega))
         simp only [dLoad, natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at hdl
-        obtain ⟨⟨hc, hw⟩, -⟩ := hdl
+        obtain ⟨⟨⟨hc, hw⟩, -⟩, -⟩ := hdl
         obtain ⟨hrow, hvl⟩ : lane g.T.W (3 * fld x 149 1048576) = fld x 25 18446744073709551616 ∧
             lane g.T.W (3 * fld x 149 1048576 + 2) = fld x 305 18446744073709551616 := by
           rcases hw with hw | hw
@@ -188,7 +188,7 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
         exact hret
     | load h1 => cases h1
     | loadW h1 => cases h1
-    | loadG h1 => cases h1
+    | loadE h1 => cases h1
     | log2 h1 => cases h1
     | mul h1 => cases h1
     | copy h1 => rcases h1 with h1 | h1 <;> cases h1
@@ -295,7 +295,7 @@ theorem callIf_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T =
       | runQ => omega
     | load h1 => cases h1
     | loadW h1 => cases h1
-    | loadG h1 => cases h1
+    | loadE h1 => cases h1
     | log2 h1 => cases h1
     | mul h1 => cases h1
     | copy h1 => rcases h1 with h1 | h1 <;> cases h1
@@ -365,7 +365,7 @@ theorem ret_def (W : Wk g S.ss) (hp : prodsOk g.T = true) (hnW : g.T.nW ≤ 1048
     | loopRet _ _ h => rw [loopRetV_cn h] at e2; omega
     | load h1 => cases h1
     | loadW h1 => cases h1
-    | loadG h1 => cases h1
+    | loadE h1 => cases h1
     | log2 h1 => cases h1
     | mul h1 => cases h1
     | copy h1 => rcases h1 with h1 | h1 <;> cases h1
@@ -410,7 +410,7 @@ theorem noDef (hp : prodsOk g.T = true) {i r q : ℕ} {s : Stmt} {c : Ctx} (hs :
     | loopRet h1 => exact hs3 _ h1
     | load h1 => exact hs _ h1
     | loadW h1 => exact hs _ h1
-    | loadG h1 => exact hs _ h1
+    | loadE h1 => exact hs _ h1
     | log2 h1 => exact hs _ h1
     | mul h1 => exact hs _ h1
     | copy h1 => rcases h1 with h1 | h1 <;> exact hs _ h1

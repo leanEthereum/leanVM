@@ -679,12 +679,11 @@ inductive StmtV (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k
       (fld x 305 18446744073709551616 = 0 ∨ vIs d (fld x 305 18446744073709551616 - 1) = true) →
       StmtV g q s c cn cu x k ((cn.setW (cn.nW + 1)).setK 1) cu
         (cond (Nat.beq (fld x 169 18446744073709551616) 1) (.wit (fld x 25 18446744073709551616)) .none)
-  | loadG {d ptr : V} {off : ℕ} : s = .atom (.load d ptr off) → k = 7 → cn.k = 0 → fld x 297 16 = 0 →
+  | loadE {d ptr : V} {off : ℕ} : s = .atom (.load d ptr off) → k = 7 → cn.k = 0 → fld x 297 16 = 0 →
       vIs ptr (fld x 109 1048576) = true → fld x 129 1048576 = off → fld x 169 18446744073709551616 = 1 →
-      fld x 301 16 = 2 → fld x 149 1048576 ≠ 1048575 → fld x 149 1048576 = cn.nW →
-      fld x 233 18446744073709551616 = defSc q c →
+      (fld x 301 16 = 2 ∧ gwOk g cn x = true ∨ fld x 301 16 = 3) → fld x 389 4294967296 = cn.nE →
+      fld x 149 1048576 ≠ 1048575 → fld x 149 1048576 = cn.nW → fld x 233 18446744073709551616 = defSc q c →
       (fld x 305 18446744073709551616 = 0 ∨ vIs d (fld x 305 18446744073709551616 - 1) = true) →
-      gwOk g cn x = true →
       StmtV g q s c cn cu x k (((cn.setW (cn.nW + 1)).setK 1).setE (cn.nE + 1)) cu
         (.wit (fld x 25 18446744073709551616))
   | log2 {ptr : V} {off len nbits a : ℕ} {b : V} : s = .atom (.hint (.log2Ceil (.heap ptr off len) nbits a b)) →
@@ -747,7 +746,8 @@ theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur
         simp only [Bool.and_eq_true, Bool.or_eq_true] at h3
         rw [bseq_eq] at h
         obtain ⟨h4, h⟩ := cond_some h
-        cases hg : (Nat.beq (fld x 169 18446744073709551616) 1 && Nat.beq (fld x 301 16) 2)
+        cases hg : (Nat.beq (fld x 169 18446744073709551616) 1 &&
+            (Nat.beq (fld x 301 16) 2 || Nat.beq (fld x 301 16) 3))
         · rw [hg] at h
           cases h
           rw [beq_t h3.1.1]
@@ -755,16 +755,22 @@ theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur
             (beq_t h3.1.2) (h3.2.imp_left beq_t)
         · rw [hg, Bool.not_true, Bool.false_or] at h4
           rw [hg] at h
-          simp only [Bool.and_eq_true] at hg
-          have hE : fld x 389 4294967296 = cn.nE := by
-            unfold gwOk at h4
-            split at h4
-            · simp only [Bool.and_eq_true] at h4; exact beq_t h4.1.2
-            · cases h4
+          simp only [Bool.and_eq_true, Bool.or_eq_true] at hg
+          obtain ⟨hv, hE⟩ : (fld x 301 16 = 2 ∧ gwOk g cn x = true ∨ fld x 301 16 = 3) ∧
+              fld x 389 4294967296 = cn.nE := by
+            rcases hg.2 with hv | hv
+            · rw [hv, Bool.cond_true] at h4
+              refine ⟨.inl ⟨beq_t hv, h4⟩, ?_⟩
+              unfold gwOk at h4
+              split at h4
+              · simp only [Bool.and_eq_true] at h4; exact beq_t h4.1.2
+              · cases h4
+            · rw [beq_t hv, show Nat.beq 3 2 = false from rfl, Bool.cond_false] at h4
+              exact ⟨.inr (beq_t hv), beq_t h4⟩
           cases h
           rw [beq_t h3.1.1, hE, beq_t hg.1]
-          exact .loadG rfl (beq_t hk) (beq_t hck) (beq_t hlv) hp (beq_t ho) (beq_t hg.1) (beq_t hg.2) (beq_f h2)
-            (beq_t h3.1.1) (beq_t h3.1.2) (h3.2.imp_left beq_t) h4
+          exact .loadE rfl (beq_t hk) (beq_t hck) (beq_t hlv) hp (beq_t ho) (beq_t hg.1) hv hE (beq_f h2)
+            (beq_t h3.1.1) (beq_t h3.1.2) (h3.2.imp_left beq_t)
     · unfold bitItem at h
       obtain ⟨h1, h⟩ := cond_some h
       simp only [Bool.and_eq_true] at h1
@@ -1028,8 +1034,8 @@ theorem preV_cn {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x k : �
 theorem loopRetV_cn {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
     (h : LoopRetV m ip ei cn cu x k cn' cu' e) : cn' = cn := by cases h <;> rfl
 
-/-- A read naming a ghost moves the counters of `W` and `E`, by one each. -/
-theorem ghost_ctr (cn : Cn) {i : ℕ} (hi : i ≤ 6) :
+/-- A read defining an `E` row moves the counters of `W` and `E`, by one each. -/
+theorem loadE_ctr (cn : Cn) {i : ℕ} (hi : i ≤ 6) :
     ctr i (((cn.setW (cn.nW + 1)).setK 1).setE (cn.nE + 1)) = ctr i cn + if i = 0 ∨ i = 3 then 1 else 0 := by
   obtain ⟨⟩ := cn; match i, hi with | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ => rfl
 
@@ -1039,7 +1045,7 @@ theorem stmtV_ctr {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x
   cases h with
   | load => exact bump_ctr (bump_k cn 1) hi
   | loadW => exact bump_ctr (bump_wk cn) hi
-  | loadG => rw [ghost_ctr cn hi]; split <;> simp
+  | loadE => rw [loadE_ctr cn hi]; split <;> simp
   | log2 => exact bump_ctr (bump_k cn _) hi
   | mul => exact bump_ctr (bump_e cn) hi
   | copy => exact bump_ctr (bump_e cn) hi

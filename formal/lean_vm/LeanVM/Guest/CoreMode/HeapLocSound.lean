@@ -52,7 +52,7 @@ theorem call_pre_view {g : G} {q : ℕ} {f : String} {args rets : List V} {c : C
     | retM h => exact .inr (.inl h)
   | load h1 => cases h1
   | loadW h1 => cases h1
-  | loadG h1 => cases h1
+  | loadE h1 => cases h1
   | log2 h1 => cases h1
   | mul h1 => cases h1
   | copy h1 => rcases h1 with h1 | h1 <;> cases h1
@@ -80,7 +80,7 @@ theorem callIf_pre_view {g : G} {q : ℕ} {cv : V} {f : String} {args : List V} 
     | runQ h => exact .inr (.inl h)
   | load h1 => cases h1
   | loadW h1 => cases h1
-  | loadG h1 => cases h1
+  | loadE h1 => cases h1
   | log2 h1 => cases h1
   | mul h1 => cases h1
   | copy h1 => rcases h1 with h1 | h1 <;> cases h1
@@ -111,7 +111,7 @@ theorem ret_pre_view {g : G} (hlp : g.lp = none) {q : ℕ} {vs : List V} {c : Ct
   | loopRet _ hl => rw [hlp] at hl; cases hl
   | load h1 => cases h1
   | loadW h1 => cases h1
-  | loadG h1 => cases h1
+  | loadE h1 => cases h1
   | log2 h1 => cases h1
   | mul h1 => cases h1
   | copy h1 => rcases h1 with h1 | h1 <;> cases h1

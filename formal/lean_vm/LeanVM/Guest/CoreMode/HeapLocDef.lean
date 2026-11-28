@@ -15,7 +15,8 @@ public import LeanVM.Guest.CoreMode.HeapLocRows
 On a path that does not get stuck and whose events hold (`Sem.Ok`), the row an atom's item defines holds from the next
 position (`atom_def`, `rows_ok`'s `hdef` at an atom), from the rows live at the atom (`GoodAt`): a `load`'s cell
 written (`W`, `load_row`), the monomial of a `mul`'s product or quotient, of a `copy`'s or `assertEq`'s value, of a
-`const`, a read naming a ghost's value (`E`, `ghost_row`), an `add`'s sum (`A`), a heap hint's run (`R`).
+`const`, of a read naming a ghost or taking the word stored at its cell (`E`, `ghost_row`, `stored_row`), an `add`'s
+sum (`A`), a heap hint's run (`R`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -122,7 +123,7 @@ theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 
       cases stmtItem_view h with
       | load => cases Nat.beq (fld x 169 18446744073709551616) 1 <;> trivial
       | loadW => cases Nat.beq (fld x 169 18446744073709551616) 1 <;> trivial
-      | loadG => trivial
+      | loadE => trivial
       | log2 => trivial
       | mul => trivial
       | copy => trivial
@@ -184,6 +185,28 @@ theorem ghost_row {q : ℕ} (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hG : GoodA
   rw [hA, (defW_load hG.E hI hlv).1, ← vIs_eq hptr, hoff]
   exact hld.2
 
+/-- **A read taking the word stored at its cell** (kind 7, `hv = 3`, `E[Vl]`): memory is written once, so the loaded
+value is the value `u` whose word `W[Vh]` says is at the cell, of `E[Z]`'s cell. -/
+theorem stored_row {q : ℕ} (hS : S.Ok) (hG : GoodAt g.T S q) {d ptr : V} {off : ℕ} {c : Ctx}
+    (hat : S.At q (.atom (.load d ptr off)) c) (hr : S.Runs q) {x : ℕ}
+    (hI : defItem g.T x 7 q (fld x 89 1048576) (fld x 25 18446744073709551616) = true) (hlv : fld x 297 16 = 0)
+    (hptr : vIs ptr (fld x 109 1048576) = true) (hoff : fld x 129 1048576 = off) (hv : fld x 301 16 = 3)
+    (hY : fld x 305 18446744073709551616 = 0 ∨ vIs d (fld x 305 18446744073709551616 - 1) = true) :
+    ∀ W, (envOf g.T (fld x 389 4294967296)).Holds S.rd W S.σ := by
+  obtain ⟨hY0, hw, hc, hl, hu, hz, he, hb, -⟩ := dLoad_stored (def_load hI) hv
+  have hld : LoadHolds S.rd (S.σ ptr) off (S.σ d) := hS.ev hat hr rfl
+  have hd : d = V.n (fld x 305 18446744073709551616 - 1) := vIs_eq (hY.resolve_left (by omega))
+  have hW := (hG.W _ hw hl).2 (lane g.T.W (3 * fld x 421 4294967296 + 2) - 1) (by omega)
+  rw [hc, (defW_load hG.E hI hlv).1, ← vIs_eq hptr, hoff] at hW
+  have hdu := Option.some.inj (hld.2.symm.trans hW)
+  intro W
+  unfold envOf
+  rw [he, hb]
+  refine HFact.env_of_valW ?_
+  rw [← hG.env hz]
+  show S.σ (V.n (fld x 305 18446744073709551616 - 1)) = S.σ (V.n _)
+  rw [← hd, hdu]
+
 /-- **The row an atom's item defines holds after it**, from the rows live at the atom. -/
 theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hp : g.pows.Ok) (h0 : B0 g.T)
     (hM : prodsOk g.T = true) {i r q : ℕ} {a : Atom} {c : Ctx} (hi : i ≤ 6) (hd : DefAt W i r q (.atom a) c)
@@ -224,15 +247,17 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hp : 
       obtain rfl := bump_idx (bump_wk cn1) hi (by rw [e1, e2])
       obtain rfl : fld x 149 1048576 = r := h85.trans e1
       exact load_row hS hG hat hr (item_k hIx hk (by omega)) hlv hptr hoff hn hY
-    | @loadG d ptr off hs hk _ hlv hptr hoff _ hv hn h85 _ hY hg =>
+    | @loadE d ptr off hs hk _ hlv hptr hoff _ hv hE hn h85 _ hY =>
       cases hs
-      have h2 := ghost_ctr cn1 hi
+      have h2 := loadE_ctr cn1 hi
       rw [e1, e2] at h2
       rcases (by split at h2 <;> omega : i = 0 ∨ i = 3) with rfl | rfl
       · obtain rfl : fld x 149 1048576 = r := h85.trans e1
         exact load_row hS hG hat hr (item_k hIx hk (by omega)) hlv hptr hoff hn hY
-      · obtain rfl : fld x 389 4294967296 = r := (gwOk_spec hg).1.trans e1
-        exact ghost_row hS hgw hG hat hr (item_k hIx hk (by omega)) hlv hptr hoff hv hY hg _
+      · obtain rfl : fld x 389 4294967296 = r := hE.trans e1
+        rcases hv with ⟨hv, hg⟩ | hv
+        · exact ghost_row hS hgw hG hat hr (item_k hIx hk (by omega)) hlv hptr hoff hv hY hg _
+        · exact stored_row hS hG hat hr (item_k hIx hk (by omega)) hlv hptr hoff hv hY _
     | @mul d a' b hs h25 _ hk =>
       cases hs
       obtain rfl := bump_idx (bump_e cn1) hi (by rw [e1, e2])

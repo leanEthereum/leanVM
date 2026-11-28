@@ -434,7 +434,7 @@ theorem path_call {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hE : GoodE g.
           hPq s' offs hs' _ rfl hb hl hh
     | load h1 => cases h1
     | loadW h1 => cases h1
-    | loadG h1 => cases h1
+    | loadE h1 => cases h1
     | log2 h1 => cases h1
     | mul h1 => cases h1
     | copy h1 => rcases h1 with h1 | h1 <;> cases h1
@@ -502,7 +502,7 @@ theorem one_sumOk {g : G} (hG : GoodAt g.T S q) {cv : V} {f : String} {args : Li
         rw [vIs_eq hcv, ← beq_t h2, hA, beq_t h2, hG.env h4, hG.env h6, beq_t h5, beq_t h7]
     | load h1 => cases h1
     | loadW h1 => cases h1
-    | loadG h1 => cases h1
+    | loadE h1 => cases h1
     | log2 h1 => cases h1
     | mul h1 => cases h1
     | copy h1 => rcases h1 with h1 | h1 <;> cases h1
@@ -573,7 +573,7 @@ theorem path_callIf {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt
           exact add_comm _ _
     | load h1 => cases h1
     | loadW h1 => cases h1
-    | loadG h1 => cases h1
+    | loadE h1 => cases h1
     | log2 h1 => cases h1
     | mul h1 => cases h1
     | copy h1 => rcases h1 with h1 | h1 <;> cases h1

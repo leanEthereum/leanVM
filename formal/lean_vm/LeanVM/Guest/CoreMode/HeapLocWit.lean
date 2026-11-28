@@ -684,7 +684,7 @@ theorem pt_need (h0 : B0 g.T) (hG : GoodAt g.T S q) {sl : ℕ → Option (ℕ ×
     S.W q (cc.addrW w) := by
   have hdl := def_load (item_k hIx hk (by omega))
   simp only [dLoad, natSeq_eq, Bool.and_eq_true] at hdl
-  obtain ⟨hval, hw⟩ := sigCell_obl h0 hG hsl he (hxq ▸ hdl.1.1) hob
+  obtain ⟨hval, hw⟩ := sigCell_obl h0 hG hsl he (hxq ▸ hdl.1.1.1) hob
   rw [CCell.addrW, ← hval, ← CCell.addrW, ← addr_eq]
   exact hw
 
