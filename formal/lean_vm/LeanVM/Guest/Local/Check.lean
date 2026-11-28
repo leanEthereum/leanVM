@@ -1162,11 +1162,12 @@ def tlAfter (y q : ℕ) : Stmt → ℕ
   | .match_ _ arms => bif Nat.beq (sB y) done then q + 1 + sizeA arms else 0
   | _ => 0
 
-/-- The walk's step at position `q`: the statement's record popped, its block entered, a cut at
-`q` passed, the statement checked against it; an atom's witnesses before the block's limit
-(`lim`), the block's exit checked after its last atom; after a tail call only its `ret []`, after
-a chained `match` (past its arms' statements) only the one it chains into. -/
-noncomputable def step (G : Check.Glob) (C : Check.Cert) (st : St) (q : ℕ) (s : Stmt) (c : Ctx) : Option St :=
+/-- The walk's step at position `q`, an atom accepted by `ok` (its record, the state it is checked in,
+the atom): the statement's record popped, its block entered, a cut at `q` passed, the statement checked
+against it; the block's exit checked after its last atom; after a tail call only its `ret []`,
+after a chained `match` (past its arms' statements) only the one it chains into. -/
+noncomputable def stepA (ok : ℕ → St → Atom → Bool) (G : Check.Glob) (C : Check.Cert) (st : St) (q : ℕ)
+    (s : Stmt) (c : Ctx) : Option St :=
   bindO (pop st) fun (y, st) ↦
   bif !(Nat.beq st.tl 0 || Nat.blt q st.tl || Nat.beq st.tl q && (retNil s || Nat.beq (rCtl y) 1 && Nat.beq (sKind y) 7))
   then none else
@@ -1175,13 +1176,20 @@ noncomputable def step (G : Check.Glob) (C : Check.Cert) (st : St) (q : ℕ) (s 
     let r := AtomRec.ofNat y
     bif Nat.beq (rCtl y) 0 then
       bindO (D.enter st r.blk c y q) fun st ↦ bindO (D.cross st q) fun st ↦
-        bif D.atomOk C.facts r st.cs (D.lim st) a && D.lastOk st q st.lo then some st else none
+        bif ok y st a && D.lastOk st q st.lo then some st else none
     else none
   | s => bif Nat.beq (rCtl y) 1 && kindOk (sKind y) s then
       bindO (D.enter st (sBlk y) c y q) fun st ↦ bindO (D.cross st q) fun st ↦
       bindO (D.ctlOk G C st q y s) fun lo ↦
         some (st.set lo (D.pbAfter G C st y s) (tlAfter y q s))
     else none
+
+/-- An atom of record `y` holds on its witnesses, before the block's limit (`lim`), imply it (`atomOk`). -/
+noncomputable def atomAt (C : Check.Cert) (y : ℕ) (st : St) (a : Atom) : Bool :=
+  D.atomOk C.facts (AtomRec.ofNat y) st.cs (D.lim st) a
+
+/-- **The walk's step**, an atom checked against its witnesses (`atomAt`). -/
+noncomputable def step (G : Check.Glob) (C : Check.Cert) : St → ℕ → Stmt → Ctx → Option St := D.stepA (D.atomAt C) G C
 
 /-- **The local check of a function's body.** -/
 noncomputable def bodyOk (G : Check.Glob) (C : Check.Cert) (cf : Fn) : Bool :=
@@ -1230,13 +1238,17 @@ noncomputable def stAt (c : Ctx) (p : ℕ) : St :=
 /-- The body's top-level statements `ss`, from position `p` (`nb` arms before it) to `pN`, in a body
 of `n` positions (block `0`'s end, `rootOk`): the walk ends at `pN` where the next part starts (the
 state there `stAt`'s, as `enter` at `pN` checks), or at the body's end with every cut passed. -/
-noncomputable def partOk (G : Check.Glob) (C : Check.Cert) (ss : List Stmt) (p pN nb : ℕ) : Bool :=
+noncomputable def partOkA (ok : ℕ → St → Atom → Bool) (G : Check.Glob) (C : Check.Cert) (ss : List Stmt)
+    (p pN nb : ℕ) : Bool :=
   seqN (D.lay.blk 0).se fun n ↦
   let c : Ctx := ⟨n, 0, 0⟩
   Option.rec (motive := fun _ ↦ Bool) false
     (fun r ↦ Nat.beq r.1 pN && Nat.beq r.2.1.tl (D.tlAt pN) &&
       bif Nat.beq pN n then r.2.1.cr.isEmpty else (D.enter r.2.1 0 c (D.recAtP pN) pN).isSome)
-    (foldL (D.step G C) ss c p (D.stAt c p) (D.ends.drop nb))
+    (foldL (D.stepA ok G C) ss c p (D.stAt c p) (D.ends.drop nb))
+
+/-- `partOkA` with each atom checked against its witnesses. -/
+noncomputable def partOk (G : Check.Glob) (C : Check.Cert) : List Stmt → ℕ → ℕ → ℕ → Bool := D.partOkA (D.atomAt C) G C
 
 /-- **The whole-vector checks**: the trees' shapes, the root block, the blocks' contexts and
 deadlines, the cuts, the header, the cells, the nodes, the code's length. -/

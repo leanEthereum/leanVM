@@ -394,6 +394,16 @@ theorem ctlOk_tail {G : Check.Glob} {C : Check.Cert} {st : LCert.St} {q y lo : �
 theorem retNil_eq {s : Stmt} (h : LCert.retNil s = true) : s = .ret [] := by
   rcases s with _ | _ | _ | _ | _ | _ | _ | _ <;> first | rfl | cases h
 
+/-- **An atom's gate**: at position `q`, an atom `ok` accepts in a state of its record's block (the
+cuts after `q` left) is checked against its witnesses (`atomAt`). `step`'s gate is `atomAt` itself;
+a gate that accepts every atom leaves the atoms to a check of its own. -/
+@[expose] def LCert.AtomGate (D : LCert) (C : Check.Cert) (ok : ℕ → LCert.St → Atom → Bool) (q : ℕ) (s : Stmt) : Prop :=
+  ∀ a st, s = .atom a → D.Good st → st.cr = D.cuts.filter (q < ·.1) → st.b = (AtomRec.ofNat (D.recAt q)).blk →
+    ok (D.recAt q) st a = true → D.atomAt C (D.recAt q) st a = true
+
+theorem atomGate_atomAt {C : Check.Cert} {q : ℕ} {s : Stmt} : D.AtomGate C (D.atomAt C) q s :=
+  fun _ _ _ _ _ _ h ↦ h
+
 /-- What the walk keeps of its state before position `q`: its block's, canonical at `q`, the cuts
 from `q` left, the cuts passed and left all the cuts. -/
 structure LCert.Inv (D : LCert) (st : LCert.St) (q : ℕ) : Prop where
@@ -407,7 +417,8 @@ structure LCert.Inv (D : LCert) (st : LCert.St) (q : ℕ) : Prop where
 at that block and resume offset, a tail call's `ret []` due next; the position entered from the
 state it started in, its tail flag none or due here. -/
 theorem step_walk {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {st st' : LCert.St} {q : ℕ} {s : Stmt}
-    {c : Ctx} (hI : D.Inv st q) (h : D.step G C st q s c = some st') :
+    {c : Ctx} {ok : ℕ → LCert.St → Atom → Bool} (hI : D.Inv st q) (hA : D.AtomGate C ok q s)
+    (h : D.stepA ok G C st q s c = some st') :
     (∃ st3 lo, D.Good st3 ∧ st3.c = c ∧ D.Crossed (rFr (D.recAt q)) q st3.lo ∧ st3.cr = D.cuts.filter (q < ·.1) ∧
       st3.ci + st3.cr.length = D.cuts.length ∧ D.StmtAt G C st3 q lo s ∧ st'.b = st3.b ∧ st'.lo = lo ∧
       st3.pb = st.pb ∧ st'.pb = D.pbAfter G C st3 (D.recAt q) s) ∧
@@ -441,7 +452,7 @@ theorem step_walk {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {st st' 
   have hcrq : D.cuts.filter (q < ·.1) = D.cuts.filter (q + 1 ≤ ·.1) := rfl
   rcases h with ⟨a, st2, rfl, h0, he, hx, hok, hlast⟩ | ⟨st2, st3, lo, hna, h0, hk, he, hx, hlo, rfl⟩
   · obtain ⟨hg, hcc, hbb, hX, hcr3, hci, hE, hcn⟩ := key he hx
-    exact ⟨⟨st', st'.lo, hg, hcc, hX, hcr3, hci, ⟨hbb, hok, hlast, rfl, h0⟩, rfl, rfl,
+    exact ⟨⟨st', st'.lo, hg, hcc, hX, hcr3, hci, ⟨hbb, hA a st' rfl hg hcr3 hbb hok, hlast, rfl, h0⟩, rfl, rfl,
         by rw [cross_pb hx, enter_pb he, pop_pb hp], rfl⟩,
       ⟨hg, hcn, hcr3.trans hcrq, hci⟩, hcc, hE, htl', fun _ _ _ h ↦ Stmt.noConfusion h⟩
   · obtain ⟨hg, hcc, hbb, hX, hcr3, hci, hE, hcn⟩ := key he hx
@@ -458,8 +469,9 @@ theorem step_walk {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {st st' 
 (`hAt`: the fold's statements the body's), and the state it leaves entering the position after it
 (`hend`), a tail call its last only before a chained `match` (`hlast`). -/
 theorem walks_of_fold {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {body ss : List Stmt} {c : Ctx}
-    {p : ℕ} {st : LCert.St} {es : List ℕ} {x : FoldR LCert.St} (hI : D.Inv st p)
-    (h : foldL (D.step G C) ss c p st es = some x)
+    {p : ℕ} {st : LCert.St} {es : List ℕ} {x : FoldR LCert.St} {ok : ℕ → LCert.St → Atom → Bool}
+    (hI : D.Inv st p) (hA : ∀ q s c', AtL c p ss q s c' → D.AtomGate C ok q s)
+    (h : foldL (D.stepA ok G C) ss c p st es = some x)
     (hAt : ∀ q s c', AtL c p ss q s c' → AtL ⟨sizeL body, 0, 0⟩ 0 body q s c')
     (hend : ∀ s' c', AtL ⟨sizeL body, 0, 0⟩ 0 body (p + sizeL ss) s' c' →
       D.EnterOk x.2.1.b x.2.1.c x.2.1.lo (p + sizeL ss) c')
@@ -473,7 +485,7 @@ theorem walks_of_fold {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {bod
     | succ i ih =>
       intro hi
       obtain ⟨s, c', hat⟩ := atL_exists c p ss (p + i) (by omega) (by omega)
-      exact (step_walk hs (ih (by omega)) (hf _ _ _ hat)).2.1
+      exact (step_walk hs (ih (by omega)) (hA _ _ _ hat) (hf _ _ _ hat)).2.1
   have hpos : ∀ q, p ≤ q → q ≤ p + sizeL ss → D.Inv (f q) q := fun q h1 h2 ↦ by
     have := hg (q - p) (by omega)
     rwa [show p + (q - p) = q by omega] at this
@@ -484,13 +496,13 @@ theorem walks_of_fold {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {bod
     | succ i ih =>
       intro hi
       obtain ⟨s, c', hat⟩ := atL_exists c p ss (p + i) (by omega) (by omega)
-      obtain ⟨⟨st3, -, -, h2, -, -, -, -, -, -, hp3, hp'⟩, -⟩ := step_walk hs (hg i (by omega)) (hf _ _ _ hat)
+      obtain ⟨⟨st3, -, -, h2, -, -, -, -, -, -, hp3, hp'⟩, -⟩ := step_walk hs (hg i (by omega)) (hA _ _ _ hat) (hf _ _ _ hat)
       rw [← Nat.add_assoc, hp']
       exact pbFrom_step (hAt _ _ _ hat) h2 (hp3 ▸ ih (by omega))
   intro q s c' hat
   have hr := atL_range hat
   obtain ⟨⟨st3, lo, h1, h2, h3, h4, h4', h5, hb, hl, hp3, -⟩, -, hc', -, -, htl⟩ :=
-    step_walk hs (hpos q hr.1 (by omega)) (hf q s c' hat)
+    step_walk hs (hpos q hr.1 (by omega)) (hA _ _ _ hat) (hf q s c' hat)
   have hpbq : D.PbFrom G C body q st3.pb := by
     have := hpbs (q - p) (by omega)
     rwa [show p + (q - p) = q by omega, ← hp3] at this
@@ -498,7 +510,7 @@ theorem walks_of_fold {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {bod
   · rw [← hb, ← hl, ← hc']
     by_cases hq : q + 1 < p + sizeL ss
     · obtain ⟨s2, c2, hat2⟩ := atL_exists c p ss (q + 1) (by omega) hq
-      obtain ⟨-, -, -, hE, -⟩ := step_walk hs (hpos (q + 1) (by omega) (by omega)) (hf _ _ _ hat2)
+      obtain ⟨-, -, -, hE, -⟩ := step_walk hs (hpos (q + 1) (by omega) (by omega)) (hA _ _ _ hat2) (hf _ _ _ hat2)
       rw [(atL_unique (hAt _ _ _ hat2) hc'').2.symm]
       exact hE
     · have he : q + 1 = p + sizeL ss := by omega
@@ -520,18 +532,18 @@ theorem walks_of_fold {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {bod
         omega
       · rw [he]; exact .inr h7
     obtain ⟨s2, c2, hat2⟩ := atL_exists c p ss (q + 1) (by omega) hq
-    obtain ⟨-, -, -, -, ht2, -⟩ := step_walk hs (hpos (q + 1) (by omega) (by omega)) (hf _ _ _ hat2)
+    obtain ⟨-, -, -, -, ht2, -⟩ := step_walk hs (hpos (q + 1) (by omega) (by omega)) (hA _ _ _ hat2) (hf _ _ _ hat2)
     rw [ht] at ht2
     obtain ⟨rfl, -⟩ := atL_unique (hAt _ _ _ hat2) hc''
     exact (ht2.resolve_left (by omega)).2
 
 /-- A fold that returns enters its first position from its first state. -/
 theorem enter_first {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {ss : List Stmt} {c : Ctx} {p : ℕ}
-    {st : LCert.St} {es : List ℕ} {x : FoldR LCert.St} (hI : D.Inv st p)
-    (h : foldL (D.step G C) ss c p st es = some x) {s : Stmt} {c' : Ctx}
-    (hat : AtL c p ss p s c') : D.EnterOk st.b st.c st.lo p c' := by
+    {st : LCert.St} {es : List ℕ} {x : FoldR LCert.St} {ok : ℕ → LCert.St → Atom → Bool} (hI : D.Inv st p)
+    (h : foldL (D.stepA ok G C) ss c p st es = some x) {s : Stmt} {c' : Ctx}
+    (hat : AtL c p ss p s c') (hA : D.AtomGate C ok p s) : D.EnterOk st.b st.c st.lo p c' := by
   obtain ⟨-, f, hf0, -, hf⟩ := foldL_spec ss h
-  have := (step_walk hs (hf0 ▸ hI) (hf p s c' hat)).2.2.2.1
+  have := (step_walk hs (hf0 ▸ hI) hA (hf p s c' hat)).2.2.2.1
   rwa [hf0] at this
 
 theorem chk_of_walk {G : Check.Glob} {C : Check.Cert} {body : List Stmt} {q : ℕ} {c : Ctx} {s : Stmt}
@@ -548,7 +560,8 @@ theorem walks_of_bodyOk {G : Check.Glob} {C : Check.Cert} {cf : Fn} (hs : D.Cuts
   simp only [LCert.bodyOk, seqN_eq] at h
   obtain ⟨x, hx, -⟩ := option_rec_some h
   obtain ⟨h1, h2⟩ := hroot
-  refine walks_of_fold hs ⟨?_, ?_, ?_, by simp⟩ hx (fun _ _ _ hat ↦ hat)
+  refine walks_of_fold (ok := D.atomAt C) hs ⟨?_, ?_, ?_, by simp⟩ (fun _ _ _ _ ↦ atomGate_atomAt) hx
+    (fun _ _ _ hat ↦ hat)
     (fun _ c' hat ↦ absurd (atL_range hat).2 (by omega)) (.inr (by simp)) (fun _ hx ↦ by simp at hx)
   · exact ⟨h1, h2, rfl, rfl, rfl⟩
   · refine .inl ⟨Nat.zero_mod _, rfl, ?_⟩
@@ -563,7 +576,7 @@ theorem enter_first_of_bodyOk {G : Check.Glob} {C : Check.Cert} {cf : Fn} (hs : 
   simp only [LCert.bodyOk, seqN_eq] at h
   obtain ⟨x, hx, -⟩ := option_rec_some h
   obtain ⟨h1, h2⟩ := hroot
-  refine enter_first hs ⟨?_, ?_, ?_, by simp⟩ hx hat
+  refine enter_first (ok := D.atomAt C) hs ⟨?_, ?_, ?_, by simp⟩ hx hat atomGate_atomAt
   · exact ⟨h1, h2, rfl, rfl, rfl⟩
   · refine .inl ⟨Nat.zero_mod _, rfl, ?_⟩
     show D.stmtS = D.stmtS.drop (0 / stmtC)
@@ -622,12 +635,13 @@ theorem stAt_inv {n : ℕ} (hs : D.CutsSorted) (hroot : RootOk D n) (p : ℕ) : 
 
 /-- **A part's walk, by position**, and its end: the top-level statements `[i, j)` of the body. -/
 theorem walks_of_partOk {G : Check.Glob} {C : Check.Cert} {body : List Stmt} (hs : D.CutsSorted)
-    (hroot : RootOk D (sizeL body)) {i j p pN nb : ℕ} (hp : p = sizeL (body.take i)) (hij : i ≤ j)
-    (h : D.partOk G C ((body.drop i).take (j - i)) p pN nb = true) :
+    (hroot : RootOk D (sizeL body)) {ok : ℕ → LCert.St → Atom → Bool}
+    (hA : ∀ q s c', AtL ⟨sizeL body, 0, 0⟩ 0 body q s c' → D.AtomGate C ok q s) {i j p pN nb : ℕ}
+    (hp : p = sizeL (body.take i)) (hij : i ≤ j) (h : D.partOkA ok G C ((body.drop i).take (j - i)) p pN nb = true) :
     D.Walks G C body ⟨sizeL body, 0, 0⟩ p ((body.drop i).take (j - i)) ∧
       pN = p + sizeL ((body.drop i).take (j - i)) := by
   have hn : (D.lay.blk 0).se = sizeL body := congrArg Ctx.e hroot.2
-  simp only [LCert.partOk, seqN_eq, hn] at h
+  simp only [LCert.partOkA, seqN_eq, hn] at h
   obtain ⟨x, hf, hx⟩ := option_rec_some h
   rw [Bool.and_eq_true, Bool.and_eq_true, Nat.beq_eq, Nat.beq_eq] at hx
   obtain ⟨⟨hx1, hx0⟩, hx2⟩ := hx
@@ -641,7 +655,7 @@ theorem walks_of_partOk {G : Check.Glob} {C : Check.Cert} {body : List Stmt} (hs
       exact atL_appL hat
     have h2 := atL_appR (body.take i) h1
     rwa [List.take_append_drop] at h2
-  refine ⟨walks_of_fold hs (stAt_inv hs hroot p) hf
+  refine ⟨walks_of_fold hs (stAt_inv hs hroot p) (fun q s c' hat ↦ hA q s c' (lift hat)) hf
     (fun _ _ _ hat ↦ lift hat) (fun s' c' hat' ↦ ?_) ?_ (by rw [stAt_pb]; exact fun _ hx ↦ by simp at hx), hpN⟩
   swap
   · rw [hx0, ← hpN]
@@ -677,9 +691,10 @@ theorem stAt_zero (hY : D.lay.ok = true) (c : Ctx) : (D.stAt c 0).b = 0 ∧ (D.s
 /-- **Parts covering the body from its start** enter its first position from block `0` at
 offset `0`. -/
 theorem enter_first_of_parts {G : Check.Glob} {C : Check.Cert} {body : List Stmt} (hY : D.lay.ok = true) (hs : D.CutsSorted)
-    (hroot : RootOk D (sizeL body)) {s : Stmt} {c : Ctx} (hat : AtL ⟨sizeL body, 0, 0⟩ 0 body 0 s c) :
+    (hroot : RootOk D (sizeL body)) {ok : ℕ → LCert.St → Atom → Bool} {s : Stmt} {c : Ctx}
+    (hat : AtL ⟨sizeL body, 0, 0⟩ 0 body 0 s c) (hA : D.AtomGate C ok 0 s) :
     ∀ (ts : List (ℕ × ℕ × ℕ × ℕ × ℕ)), partsCover 0 0 ts body.length = true →
-      (∀ t ∈ ts, D.partOk G C ((body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) →
+      (∀ t ∈ ts, D.partOkA ok G C ((body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) →
       D.EnterOk 0 ⟨sizeL body, 0, 0⟩ 0 0 c
   | [], hc, _ => by
     simp only [partsCover, Nat.beq_eq] at hc
@@ -692,7 +707,7 @@ theorem enter_first_of_parts {G : Check.Glob} {C : Check.Cert} {body : List Stmt
     obtain ⟨⟨⟨rfl, -⟩, rfl⟩, hc⟩ := hc
     have h := hall _ List.mem_cons_self
     have hn : (D.lay.blk 0).se = sizeL body := congrArg Ctx.e hroot.2
-    simp only [LCert.partOk, seqN_eq, hn] at h
+    simp only [LCert.partOkA, seqN_eq, hn] at h
     obtain ⟨x, hf, hx⟩ := option_rec_some h
     by_cases hj : j = 0
     · subst hj
@@ -701,7 +716,7 @@ theorem enter_first_of_parts {G : Check.Glob} {C : Check.Cert} {body : List Stmt
         rw [← hx.1.1, (foldL_spec _ hf).1]
         simp [sizeL]
       subst hpN
-      exact enter_first_of_parts hY hs hroot hat ts hc fun t ht ↦ hall t (List.mem_cons_of_mem _ ht)
+      exact enter_first_of_parts hY hs hroot hat hA ts hc fun t ht ↦ hall t (List.mem_cons_of_mem _ ht)
     · obtain ⟨b0, c0, l0⟩ := stAt_zero (D := D) hY ⟨sizeL body, 0, 0⟩
       have hat' : AtL ⟨sizeL body, 0, 0⟩ 0 ((body.drop 0).take (j - 0)) 0 s c := by
         cases body with
@@ -714,7 +729,7 @@ theorem enter_first_of_parts {G : Check.Glob} {C : Check.Cert} {body : List Stmt
             | head => exact .head ..
             | inside h => exact absurd (atS_range h).1 (Nat.lt_irrefl _)
             | tail h => have := atL_range h; have := size_pos s0; omega
-      have := enter_first hs (stAt_inv hs hroot 0) hf hat'
+      have := enter_first hs (stAt_inv hs hroot 0) hf hat' hA
       rwa [b0, c0, l0] at this
 
 theorem Walks.chks {G : Check.Glob} {C : Check.Cert} {body : List Stmt} {c : Ctx} {p : ℕ} {ss : List Stmt}
@@ -725,9 +740,10 @@ theorem walks_append {G : Check.Glob} {C : Check.Cert} {body : List Stmt} {c : C
   fun q s c' hat ↦ (atL_append l1 hat).elim (h1 q s c') (h2 q s c')
 
 /-- **Parts covering the body, by position**: from statement `i` at position `p` on. -/
-theorem walks_of_parts {G : Check.Glob} {C : Check.Cert} {body : List Stmt} (hs : D.CutsSorted) (hroot : RootOk D (sizeL body)) :
+theorem walks_of_parts {G : Check.Glob} {C : Check.Cert} {body : List Stmt} (hs : D.CutsSorted) (hroot : RootOk D (sizeL body))
+    {ok : ℕ → LCert.St → Atom → Bool} (hA : ∀ q s c', AtL ⟨sizeL body, 0, 0⟩ 0 body q s c' → D.AtomGate C ok q s) :
     ∀ (ts : List (ℕ × ℕ × ℕ × ℕ × ℕ)) (i p : ℕ), p = sizeL (body.take i) → partsCover i p ts body.length = true →
-      (∀ t ∈ ts, D.partOk G C ((body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) →
+      (∀ t ∈ ts, D.partOkA ok G C ((body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) →
       D.Walks G C body ⟨sizeL body, 0, 0⟩ p (body.drop i)
   | [], i, p, _, hc, _ => by
     simp only [partsCover, Nat.beq_eq] at hc
@@ -739,10 +755,10 @@ theorem walks_of_parts {G : Check.Glob} {C : Check.Cert} {body : List Stmt} (hs 
     obtain ⟨i', j, p', pN, nb⟩ := t
     simp only [partsCover, Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq] at hc
     obtain ⟨⟨⟨rfl, hij⟩, rfl⟩, hc⟩ := hc
-    obtain ⟨hw, hpN⟩ := walks_of_partOk (i := i') (j := j) (pN := pN) (nb := nb) hs hroot hp hij
+    obtain ⟨hw, hpN⟩ := walks_of_partOk (i := i') (j := j) (pN := pN) (nb := nb) hs hroot hA hp hij
       (hall _ List.mem_cons_self)
     have hpN' : pN = sizeL (body.take j) := by rw [hpN, hp, take_split body hij, sizeL_append]
-    have ih := walks_of_parts hs hroot ts j pN hpN' hc (fun t ht ↦ hall t (List.mem_cons_of_mem _ ht))
+    have ih := walks_of_parts hs hroot hA ts j pN hpN' hc (fun t ht ↦ hall t (List.mem_cons_of_mem _ ht))
     have e : (body.drop i').drop (j - i') = body.drop j := by rw [List.drop_drop]; congr 1; omega
     rw [← List.take_append_drop (j - i') (body.drop i'), e]
     exact walks_append hw (hpN ▸ ih)

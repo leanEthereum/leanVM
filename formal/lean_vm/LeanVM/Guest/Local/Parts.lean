@@ -178,16 +178,16 @@ theorem cond_some {α : Type} {p : Bool} {x : Option α} {y : α} (h : (bif p th
 after `q`, or `q` with a `ret []` or a chained `match` there, then checks an atom (entering its
 block, crossing a cut) or a control statement (likewise, then resuming at `lo`, the bounds and the
 position due next set). -/
-theorem step_spec {G : Check.Glob} {C : Check.Cert} {st st' : LCert.St} {q : ℕ} {s : Stmt} {c : Ctx}
-    (h : D.step G C st q s c = some st') : ∃ y st1, LCert.pop st = some (y, st1) ∧
+theorem step_spec {ok : ℕ → LCert.St → Atom → Bool} {G : Check.Glob} {C : Check.Cert} {st st' : LCert.St}
+    {q : ℕ} {s : Stmt} {c : Ctx} (h : D.stepA ok G C st q s c = some st') : ∃ y st1, LCert.pop st = some (y, st1) ∧
       ((st1.tl = 0 ∨ q < st1.tl) ∨ st1.tl = q ∧ (LCert.retNil s = true ∨ rCtl y = 1 ∧ sKind y = 7)) ∧
       ((∃ a st2, s = .atom a ∧ rCtl y = 0 ∧ D.enter st1 (AtomRec.ofNat y).blk c y q = some st2 ∧
           D.cross st2 q = some st' ∧
-          D.atomOk C.facts (AtomRec.ofNat y) st'.cs (D.lim st') a = true ∧ D.lastOk st' q st'.lo = true) ∨
+          ok y st' a = true ∧ D.lastOk st' q st'.lo = true) ∨
         (∃ st2 st3 lo, (∀ a, s ≠ .atom a) ∧ rCtl y = 1 ∧ LCert.kindOk (sKind y) s = true ∧
           D.enter st1 (sBlk y) c y q = some st2 ∧ D.cross st2 q = some st3 ∧ D.ctlOk G C st3 q y s = some lo ∧
           st' = st3.set lo (D.pbAfter G C st3 y s) (LCert.tlAfter y q s))) := by
-  unfold LCert.step at h
+  unfold LCert.stepA at h
   obtain ⟨⟨y, st1⟩, hp, h⟩ := bindO_eq_some h
   obtain ⟨hg, h⟩ := guard_some h
   refine ⟨y, st1, hp, ?_, ?_⟩
@@ -212,8 +212,8 @@ theorem step_spec {G : Check.Glob} {C : Check.Cert} {st st' : LCert.St} {q : ℕ
     exact .inr ⟨st2, st3, lo, fun _ ↦ Stmt.noConfusion, h0.1, h0.2, he, hc, hlo, rfl⟩
 
 /-- **A step keeps the state its block's.** -/
-theorem step_good {G : Check.Glob} {C : Check.Cert} {st st' : LCert.St} {q : ℕ} {s : Stmt} {c : Ctx}
-    (hst : D.Good st) (h : D.step G C st q s c = some st') : D.Good st' ∧ st'.c = c := by
+theorem step_good {ok : ℕ → LCert.St → Atom → Bool} {G : Check.Glob} {C : Check.Cert} {st st' : LCert.St}
+    {q : ℕ} {s : Stmt} {c : Ctx} (hst : D.Good st) (h : D.stepA ok G C st q s c = some st') : D.Good st' ∧ st'.c = c := by
   obtain ⟨y, st1, hp, -, h⟩ := step_spec h
   have h1 := pop_good hst hp
   rcases h with ⟨a, st2, -, -, he, hc, -⟩ | ⟨st2, st3, lo, -, -, -, he, hc, -, rfl⟩

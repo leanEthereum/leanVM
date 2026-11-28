@@ -292,15 +292,17 @@ theorem AllOf.mem {α : Type} {p : α → Prop} : ∀ {l : List α}, AllOf p l �
   | _ :: _, ⟨h, _⟩, _, .head _ => h
   | _ :: _, ⟨_, hs⟩, _, .tail _ ha => AllOf.mem hs _ ha
 
-/-- **A large function's checks**: the whole-vector checks, the ranges covering the code and the
-parts the body, each code range and each part. -/
-theorem LocalPass.of_ranges (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true) {codes : List (ℕ × ℕ × ℕ)}
+/-- **A large function's checks**, its atoms through the gate `ok`: the whole-vector checks, the
+ranges covering the code and the parts the body, each code range and each part. -/
+theorem LocalPass.of_rangesA {ok : ℕ → LCert.St → Atom → Bool}
+    (hA : ∀ q s c, AtL ⟨sizeL cf.body, 0, 0⟩ 0 cf.body q s c → D.AtomGate C ok q s)
+    (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true) {codes : List (ℕ × ℕ × ℕ)}
     {parts : List (ℕ × ℕ × ℕ × ℕ × ℕ)}
     (hcov : (rangesCover 0 codes D.lay.n && codes.all (fun t ↦ Nat.blt t.2.2 D.lay.nr) &&
       partsCover 0 0 parts cf.body.length) = true)
     (hcode : AllOf (fun t ↦ (D.codeRange f t.1 t.2.1 t.2.2 && D.spineRange t.1 t.2.1) = true) codes)
     (hpart : AllOf (fun t ↦
-      D.partOk G C ((cf.body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) parts) :
+      D.partOkA ok G C ((cf.body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) parts) :
     LocalPass D G f cf C := by
   simp only [LCert.wholeOk, Bool.and_eq_true] at hw hcov
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, hlen⟩ := hw
@@ -322,10 +324,22 @@ theorem LocalPass.of_ranges (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true
     obtain ⟨t, ht, h1, h2⟩ := rangesCover_find codes 0 o D.lay.n hrc (Nat.zero_le _) ho
     have := spineRange_spec hd hhc hlv (hcode' t ht).2 (o - t.1) (by omega)
     rwa [show t.1 + (o - t.1) = o by omega] at this
-  have hc := walks_of_parts (body := cf.body) hs hroot parts 0 0 (by simp [sizeL]) hpc hpart.mem
+  have hc := walks_of_parts (body := cf.body) hs hroot hA parts 0 0 (by simp [sizeL]) hpc hpart.mem
   rw [List.drop_zero] at hc
   exact ⟨hY, hl, hsp, hroot, hx, he, hu, hh, hcells hv, hn, hs, hc,
-    fun _ _ hat ↦ enter_first_of_parts hY hs hroot hat parts hpc hpart.mem⟩
+    fun _ _ hat ↦ enter_first_of_parts hY hs hroot hat (hA _ _ _ hat) parts hpc hpart.mem⟩
+
+/-- **A large function's checks**: the whole-vector checks, the ranges covering the code and the
+parts the body, each code range and each part. -/
+theorem LocalPass.of_ranges (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true) {codes : List (ℕ × ℕ × ℕ)}
+    {parts : List (ℕ × ℕ × ℕ × ℕ × ℕ)}
+    (hcov : (rangesCover 0 codes D.lay.n && codes.all (fun t ↦ Nat.blt t.2.2 D.lay.nr) &&
+      partsCover 0 0 parts cf.body.length) = true)
+    (hcode : AllOf (fun t ↦ (D.codeRange f t.1 t.2.1 t.2.2 && D.spineRange t.1 t.2.1) = true) codes)
+    (hpart : AllOf (fun t ↦
+      D.partOk G C ((cf.body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) parts) :
+    LocalPass D G f cf C :=
+  LocalPass.of_rangesA (ok := D.atomAt C) (fun _ _ _ _ ↦ atomGate_atomAt) hY hw hcov hcode hpart
 
 section Congr
 
