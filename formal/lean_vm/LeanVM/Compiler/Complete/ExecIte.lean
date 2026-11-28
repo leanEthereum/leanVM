@@ -217,6 +217,53 @@ theorem PathK.branch {en : List Ev} {as : List Atom} {cv : V} {z n rest : List S
           · unfold PathK; rw [hw, ← h'.1]; simp
           · unfold PathK; rw [hr]; exact ⟨he, h'.2⟩
 
+theorem chkL_cur {cx : MCx} : ∀ (ps : List PStmt) (pos ex : ℕ) (cs : List Stmt) (st st' : MSt),
+    chkL cx ps pos ex cs st = some st' → st'.cur = none
+  | [], pos, ex, cs, st, st', h => by
+      simp only [chkL] at h
+      split at h
+      · next st1 h1 =>
+        simp only [Option.ite_none_right_eq_some, Option.some.injEq] at h
+        obtain ⟨-, rfl⟩ := h
+        exact drain_cur h1
+      · cases h
+  | s :: ps, pos, ex, cs, st, st', h => by
+      simp only [chkL] at h
+      split at h
+      · exact chkL_cur ps _ ex _ _ st' h
+      · cases h
+
+theorem Ok.ops_le (hX : X.Ok) : X.C.ops.size ≤ 2 ^ 63 := by
+  rw [hX.opsSize]
+  exact (Nat.pow_le_pow_right (by norm_num) X.W.prog.logSize_le).trans (by unfold maxLogBytecode; norm_num)
+
+/-- A tracked segment's end is within the program and the cells. -/
+theorem TSeg.bound {n pc fp pc' fp' : ℕ} {a a' : Track} (h : TSeg X.prog X.L X.C n pc fp a pc' fp' a')
+    (hn : 0 < n) : pc' < X.C.ops.size ∧ fp' < maxCells := by
+  induction h with
+  | refl => omega
+  | @step k pc fp pc1 fp1 pc' fp' a a1 a2 a' op hop hh ho hs hpc hfp hrest ih =>
+      cases k with
+      | zero => cases hrest; exact ⟨hpc, hfp⟩
+      | succ k => exact ih (Nat.succ_pos k)
+
+/-- A tracked segment before a piece. -/
+theorem TOut.pre {n pc pc1 e : ℕ} {a a1 : Track} {N : Track → Prop} {kj : E → E → Track → Prop}
+    {kr kh : Track → Prop} (hs : TSeg X.prog X.L X.C n pc X.fp a pc1 X.fp a1)
+    (hg : LeanVM.Compiler.Grows a a1) (h : X.TOut pc1 a1 e N kj kr kh) : X.TOut pc a e N kj kr kh := by
+  obtain ⟨m, pc', fp', a', hs2, hg2, hx⟩ := h
+  exact ⟨n + m, pc', fp', a', hs.trans hs2, grows_trans hg hg2, hx⟩
+
+/-- A jump to an instruction of the function at the frame lands there. -/
+theorem tgt_land (hX : X.Ok) {q pc' fp' : ℕ} (hq : X.pc0 + q < X.C.ops.size)
+    (h1 : g ^ pc' = (X.Γ.tgt q).limb 0) (h2 : g ^ fp' = (ofK (addressOfIndex X.fp)).limb 0)
+    (hpc : pc' < X.C.ops.size) (hfp : fp' < maxCells) : pc' = X.pc0 + q ∧ fp' = X.fp := by
+  have hle := hX.ops_le
+  have hm : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+  rw [tgt_limb] at h1
+  rw [limb_ofK] at h2
+  exact ⟨gpow_inj (by omega) (by omega) h1, gpow_inj (by omega) (by have := hX.fp_lt; omega) h2⟩
+
 end IW
 
 end
