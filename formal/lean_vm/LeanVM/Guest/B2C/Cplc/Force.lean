@@ -11,7 +11,7 @@ public import LeanVM.Guest.B2C.Cplc.Walked
 public import LeanVM.Guest.B2C.Cplc.Scope
 public import LeanVM.Parameters.Generator
 public import LeanVM.Guest.B2C.Cplc.SoundRow
-public import LeanVM.Guest.Checked
+public import LeanVM.Guest.Checked.PowTree
 
 /-!
 # Taken blocks

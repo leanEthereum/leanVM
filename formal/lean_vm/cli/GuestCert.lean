@@ -3974,8 +3974,15 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
         else s!"theorem ok{j} : CheckOk {j} := checkOk_one (by decide +kernel) w{j}_0\n\n" ++
           if obl.contains j then "" else s!"theorem plain{j} : Plain {j} := plain_of_nil (by decide +kernel)\n\n") ++
       "end\nend LeanVM.Guest.Checked\n")
+  -- the powers of `g` alone, so that what reads them imports none of the functions' checks
+  let powTree := ("PowTree", checkedHeader "PowTree" "Every power of `g` the guest names is one." ++
+    "public import LeanVM.Guest.Pow\npublic import LeanVM.Guest.Data.Pows\n" ++
+    String.join (powFiles.map fun (n, _) => s!"import LeanVM.Guest.Checked.{n}\n") ++
+    "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec\n\n@[expose] public section\n\n" ++
+    "/-- Every power of `g` the guest names is one. -/\ntheorem powTree_ok : Data.powTree.OkW :=\n  " ++
+    (powTopProof ps powCut 0).1 ++ "\n\nend\nend LeanVM.Guest.Checked\n")
   let index := ("Checked", checkedHeader "" "Every compiled function checked, and the powers of `g`." ++
-    String.join ((fnFiles ++ powFiles ++ okFiles).map fun (n, _) => s!"public import LeanVM.Guest.Checked.{n}\n") ++
+    String.join ((fnFiles ++ powFiles ++ [powTree] ++ okFiles).map fun (n, _) => s!"public import LeanVM.Guest.Checked.{n}\n") ++
     "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec\n\n@[expose] public section\n\n" ++
     okSplit "Every function but `__jump_tables` is checked." "all_ok" "" "CheckOk" "" ""
       (fun k => s!"ok{k}") (fns.size - 1) ++ "\n\n" ++
@@ -3985,12 +3992,10 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     s!"def oblFns : List ℕ := {listText (obl.map toString)}\n\n" ++
     okSplit "No other function takes anything from obligations." "all_plain" "j ∉ oblFns → " "Plain"
       "hn " " hn" (fun k => if obl.contains k then "fun hn ↦ absurd (by decide) hn" else s!"fun _ ↦ plain{k}")
-      (fns.size - 1) ++ "\n\n" ++
-    "/-- Every power of `g` the guest names is one. -/\ntheorem powTree_ok : Data.powTree.OkW :=\n  " ++
-    (powTopProof ps powCut 0).1 ++ "\n\nend\nend LeanVM.Guest.Checked\n")
+      (fns.size - 1) ++ "\n\nend\nend LeanVM.Guest.Checked\n")
   let inChecked (n : String) : System.FilePath :=
     if n == "Checked" then ("LeanVM/Guest" : System.FilePath) / "Checked.lean" else checkedDir / (n ++ ".lean")
-  return (fnFiles ++ powFiles ++ sigFiles ++ okFiles ++ [index]).map (fun (n, t) => (inChecked n, t)) ++ packFiles ++
+  return (fnFiles ++ powFiles ++ [powTree] ++ sigFiles ++ okFiles ++ [index]).map (fun (n, t) => (inChecked n, t)) ++ packFiles ++
     sigPacks ++ localFiles
 
 def sharedDir : System.FilePath := "LeanVM/Guest/B2C/Shared"
