@@ -6,6 +6,7 @@
 
   * `qkeccakSlotW`, `isOutputLaneW`: their total contracts' heap use (`NEXT` kept; neither has a stopping set).
   * `stackedBlocksB`, `stackedBlocksW`: `stacked_blocks` with no abort, budget `39 + n (24 n + 79)`.
+  * `busLayoutB`, `busLayoutW`: `bus_layout` with no abort, budget `72 n + 106` for `n` sizes.
   * `stackedBlocksBF`, `stackedBlocksBFW`: the same with track P5b's value (`Model.stackedBlocksRust n`), at every
     heap end `e₀.lowerHeap h` below an `e₀` whose heap ends at `HEAP_END` (`hend` is of `e₀`, so the family
     `within` needs is again of this form, `Env.lowerHeap_lowerHeap`).
@@ -20,6 +21,8 @@ import Rv64mc.Table.LayoutLeafT
 import Rv64mc.Proof.Layout.StackedBlocksB
 import Rv64mc.Proof.Layout.StackedBlocksBF
 import Rv64mc.Table.LayoutP8P5b
+import Rv64mc.Proof.Bus.BusLayoutB
+import Rv64mc.Gen.Link.Verifier.Bus
 
 namespace Rv64mc.Table.BoolB1e2
 
@@ -55,6 +58,19 @@ theorem stackedBlocksW :
       (StackedBlocksB.PreB env) (fun regs m r' m' => ColumnKappasT.PostT env regs m r' m' ∧
         (env.next m').toNat ≤ (env.next m).toNat + StackedBlocksB.sbBudget regs m) Spec.Runtime.SretVecOut :=
   StackedBlocksB.within (stackedBlocksB env hnext) fun hE => stackedBlocksB (env.lowerHeap hE) hnext
+
+theorem busLayoutB :
+    Proof.Bus.BusLayoutB.SpecB env (liftProg fns) Idx.Verifier.Bus.BusLayout Needs.Verifier.Bus.BusLayout :=
+  Proof.Bus.BusLayoutB.total env _ _ Verifier.Bus.BusLayout.link Verifier.Bus.BusLayout.tmpl_eq
+    Verifier.Bus.BusLayout.wf (by decide) (by decide) (by decide) (by decide) (BoolB1a.memcpyN env) (by decide)
+    (RuntimeT.splitOffAssertFailed env) (by decide) (BoolB1e.stackOffsetsW env hnext) (RuntimeT.handleError env)
+    (BoolB1a.allocW env hnext) (BoolB1a.reserveUsizeW env hnext)
+
+theorem busLayoutW :
+    HoldsT env (liftProg fns) Idx.Verifier.Bus.BusLayout Needs.Verifier.Bus.BusLayout (Proof.Bus.BusLayoutB.PreB env)
+      (fun regs m r' m' => Proof.Bus.BusLayoutT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + Proof.Bus.BusLayoutB.blBudget regs m) (Spec.Whir.SretOut 56) :=
+  Proof.Bus.BusLayoutB.within (busLayoutB env hnext) fun hE => busLayoutB (env.lowerHeap hE) hnext
 
 end
 
@@ -100,3 +116,11 @@ end Rv64mc.Table.BoolB1e2
 /-- info: 'Rv64mc.Table.BoolB1e2.stackedBlocksBFW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e2.stackedBlocksBFW
+
+/-- info: 'Rv64mc.Table.BoolB1e2.busLayoutB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e2.busLayoutB
+
+/-- info: 'Rv64mc.Table.BoolB1e2.busLayoutW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e2.busLayoutW
