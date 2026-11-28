@@ -45,14 +45,19 @@ HEADER = genfiles.header('core-mode/heaploc.py')
 # what the items would need to cover it; `callc.py`'s heap windows (`heapwin.py`, `GenW/`, `HeapCWin*.lean`) exist
 # only for these, and go once the list is empty
 HEAPC = {
-    'check_opening_terminal': 'a walk split at each of its 9 independent selectors (94 dispatches)',
-    'verify_tables': 'a walk split at each of its 18 independent selectors (108 dispatches)',
+    'check_opening_terminal': "an arm reading the guarantees of an earlier dispatch's arm on its selector (`condSt`)",
     'verify_sub': 'a walk split at its two selectors that are no parameters, and a constant ghost word at a call',
     'rs_eq_run': 'kind 18 `lv = 5` rebasing backward with constant bounds (`Q.hi` below `R.hi`)',
     'shared_selector_tables': "a bound between monomials from its dispatch on a product, which no arm's root gives",
     'verify_keccak': "a table of runs at words, for the runs a callee's `postQ` promotes at a load",
     'verify_bus_gkr': 'kind 18 `lv = 1` with `Q` inside `R` by coverage bounds (as kind 6), not only by a `subR`',
 }
+
+# while a function of `DISPL` is walked: its top-level dispatches as matches
+DISP_ON = False
+
+# the functions whose top-level dispatches the walk reads as matches of their calls (`HLoc.okDisp`, `disp_low`)
+DISPL = {'verify_tables'}
 
 # a piece's and a module's size, in positions plus items
 UNIT = 1500
@@ -89,6 +94,18 @@ TABLES = ('W', 'R', 'F', 'E', 'A', 'PF', 'Q', 'EQ')
 
 class Unsup(Exception):
     """A function the encoding does not cover: the reason first."""
+
+
+class DMatch(tuple):
+    """A top-level `dispatch x fs args rets` as the walk reads it (`HLoc.dispL`): `match_ x` of one call per callee,
+    the dispatch last."""
+    __slots__ = ()
+
+
+def disp_low(ss):
+    """`HLoc.dispL`: each top-level dispatch as a `match` of its calls."""
+    return [DMatch(('match', s[1], [[('call', f, s[3], s[4])] for f in s[2]], s)) if s[0] == 'dispatch' else s
+            for s in ss]
 
 
 def item(**f):
@@ -1154,6 +1171,267 @@ class Gen:
                 self.emit(q, **f)
             self.eqs.append((r, ca, b, q + 1, ctx[0]))
 
+    def disp(self, st, s, p, ctx):
+        """A top-level `dispatch x fs args rets` at `p`, walked as `match_ x` of one call per callee (`HLoc.dispL`):
+        arm `j` the call of `fs[j]` at `p + 1 + j`, its preconditions under `arm x j` by the dispatch's witnesses for
+        arm `j`, then the guarantees every arm gives (`heapc.py`'s dispatch, `meet`) as rows of each arm, joined after
+        the branch; an arm a fact rules out (`armSkip`) dead (kind 18, `lv = 6`), its rows of the joins free (kind 16,
+        `hv = 1`). The state after is the dispatch's."""
+        _, x, fs, args, rets = s[3]
+        n = len(fs)
+        X = self.X
+        ws = C.nth(self.H.calls, st.nc)
+        if ws is None:
+            raise Unsup('disp-wits')
+        vps, i = C.vpHead(ws)
+        if vps:
+            raise Unsup('disp-vp')
+        abs_, i = C.abHead(ws, i)
+        if any(b[1] != 0 or b[4] != 1 or b[3][0] or b[3][1] >= M20 for b in abs_):
+            raise Unsup('disp-abx')
+        blk_rows = {}                   # block index -> per arm (row, start, end)
+        mx = C.mono(st.env, x)
+        ma = C.monos(st.env, args)
+        post = st.copy()
+        self.P.dispatch(post, x, fs, args, rets)
+        if any(k not in st.pf for k in post.pf) or any(k not in st.pr for k in post.pr):
+            raise Unsup('disp-ptr')
+        cells = [(k, post.sc[k]) for k in range(st.n, post.n) if k in post.sc]
+        if any(k in post.sv for k, _ in cells):
+            # a word stored at a guaranteed cell: a join row has none
+            raise Unsup('disp-sv')
+        runs = [(k, post.rs[k]) for k in range(st.nr, post.nr - len(abs_)) if k in post.rs]
+        vals = sorted((v, m) for v, m in post.env.items() if v not in st.env)
+        if any(v not in rets for v, _ in vals):
+            raise Unsup('disp-env')
+        dead_blk = {}
+        sel_rows = {}
+        srcs = {('W', k): [] for k, _ in cells}
+        srcs.update({('R', k): [] for k, _ in runs})
+        # the returned words' monomials are not joined: no `E` row of a value past a dispatch
+        vals = []
+        srcs.update({('E', v): [] for v, _ in vals})
+        for j, g in enumerate(fs):
+            q = p + 1 + j
+            actx = (q + 1, None, q)
+            sc = def_scope(q, actx)
+            self.ends.append(q + 1)
+            G = X.sigOf(g)
+            i2 = C.armSkip(X, st, mx, j, ws, i)
+            if i2 is not None:
+                res = ws[i][1]
+                i = i2
+
+                def dead(j=j, q=q, actx=actx, res=res):
+                    F = X.facts(st.env, res)
+                    h = next((f[1] for f in F if f[0] == mx and not f[1][0] and f[1][1] <= j), None)
+                    if h is None:
+                        raise Unsup('disp-dead')
+                    fr = self.fact(st, mx, h, q, actx, res)
+                    sr = self.row('E', (x, self.cell(((), j)), scope(q, q + 1, q)))
+                    self.emit(q, kind=K.CONST, lv=1, r1=sr, J=x, c=j, X=scope(q, q + 1, q))
+                    return dict(r2=self.erow(st, x, q), r3=fr, r4=sr)
+                d = self.P.under(('arm', x, j), dead)
+                self.emit(q, kind=K.PERM, lv=6, **d)
+                for k, c in cells:
+                    r = self.row('W', (self.cell(c), sc, 0))
+                    self.emit(q, kind=K.PERM, lv=7, hv=0, r1=r, X=sc, **d)
+                    srcs[('W', k)].append((r, q, q + 1))
+                for k, R in runs:
+                    r = self.row('R', (self.cell(R[0]), R[1], self.cell(R[2]), self.cell(R[3]), sc))
+                    self.emit(q, kind=K.PERM, lv=7, hv=1, r1=r, X=sc, **d)
+                    srcs[('R', k)].append((r, q, q + 1))
+                for t, blk in enumerate(abs_):
+                    hiM = C.cshift(mx, blk[3][1])
+                    r = self.row('R', (self.cell(blk[0]), blk[2], self.cell(((), 0)), self.cell(hiM), sc))
+                    self.emit(q, kind=K.PERM, lv=7, hv=1, r1=r, X=sc, **d)
+                    dead_blk.setdefault(t, []).append((r, q, q + 1, None))
+                continue
+            if abs_:
+                sel_rows[j] = self.row('E', (x, self.cell(((), j)), scope(q, q + 1, q)))
+                self.emit(q, kind=K.CONST, lv=1, r1=sel_rows[j], J=x, c=j, X=scope(q, q + 1, q))
+            sj = C.condSt(mx, j, st.cd, st)
+            if (sj.n, sj.nr) != (st.n, st.nr):
+                # an earlier dispatch's arm's guarantees on this selector (`condSt`): no row holds them
+                raise Unsup('disp-cond')
+            ga, gsl = self.ghosts(G, g, args)
+            its = []
+            wsj = Wits(ws)
+            wsj.i = i
+            self.P.under(('arm', x, j), lambda: self.need(sj, its, q, actx, gsl, G.pre, G.preR, wsj, ma + ga,
+                                                           G.preP, G.prePR, last=False))
+            i = wsj.i
+            arm_post, arm_pts = [], []
+            for t, blk in enumerate(abs_):
+                bq, _, bS, bhi, _ = blk
+                d = bhi[1]
+                Qj = C.abArmR(j, blk)
+                w0 = ws[i] if i < len(ws) else None
+                if w0 is not None and w0[0] == 'run' and w0[1] >= st.nr and not w0[2]:
+                    # the callee's guarantee run `z`, covering the arm's run by constant bounds
+                    z = w0[1] - st.nr
+                    gR = C.instR(ma + C.monos(st.env, rets), G.postR[z]) if z < len(G.postR) else None
+                    if gR is None or gR[0] != Qj[0] or gR[1] != Qj[1] or gR[2][0] or gR[3][0] or \
+                            gR[2][1] > 0 or gR[3][1] < Qj[3][1]:
+                        raise Unsup('disp-ab-post')
+                    arm_post.append((t, z, gR))
+                    i += 1
+                    continue
+                serials = [w[1] if w[0] == 'ev' else None for w in ws[i + 1:i + 1 + Qj[3][1]]] \
+                    if C.constR(Qj) else []
+                if w0 is not None and w0[0] == 'pts' and C.constR(Qj) and Qj[2][1] == 0 and serials and \
+                        all(u is not None and u >= st.n for u in serials):
+                    npts = Qj[3][1]
+                    msj0 = ma + C.monos(st.env, rets)
+                    zs = []
+                    for u in range(npts):
+                        c = C.cshift(bq, bS * u)
+                        z = next((z for z, cc in enumerate(G.post) if C.instC(msj0, cc) == c), None)
+                        if z is None or serials[u] is None or serials[u] < st.n:
+                            raise Unsup('disp-ab-pts', j, t, u, c, z, serials, st.n, ws[i:i + 1 + n])
+                        zs.append(z)
+                    arm_pts.append((t, zs))
+                    i += 1 + npts
+                    continue
+                ab_its = []
+
+                def wits(Qj=Qj):
+                    return self.run_wits(sj, Qj, wsj.next(), wsj, q, actx)
+                try:
+                    wsj.i = i
+                    ab_its = self.P.under(('arm', x, j), wits)
+                    i = wsj.i
+                except Unsup:
+                    # a block an arm does not witness: no row of it after the dispatch
+                    blk_rows[t] = None
+                    i = C.abArm(X, sj, ma, g, rets, j, [blk], ws, i)
+                    continue
+                r = self.row('R', (self.cell(bq), bS, self.cell(((), 0)), self.cell(Qj[3]), sc))
+                self.emit(q, kind=K.RDEF, hv=1, r1=r, c=self.cell(bq), r3=bS, J=self.cell(((), 0)), X=self.cell(Qj[3]),
+                          Y=sc)
+                for f in ab_its:
+                    self.emit(q, **f)
+                if blk_rows.get(t, 0) is not None:
+                    blk_rows.setdefault(t, []).append((r, q, q + 1, j))
+            for f in its:
+                self.emit(q, **f)
+            # this arm's rows of the joins: the callee's guarantees and returned words' monomials at the call
+            nA = len(args)
+            retm = dict(G.retM)
+            envj = dict(st.env)
+            for z, (jr, cc) in enumerate(G.retM):
+                m = C.instC(ma, cc)
+                if m is not None and jr < len(rets) and rets[jr] not in envj:
+                    envj[rets[jr]] = m
+            msj = ma + [C.mono(envj, r) for r in rets]
+            before = Before(dict(st.env), st.re)
+            arg_slot = lambda b: (args[b], 0) if b < nA else None  # noqa: E731
+
+            def call_slot(b, retm=retm):
+                if b < nA:
+                    return args[b], 0
+                jj = b - nA
+                if jj in retm:
+                    cc = retm[jj]
+                    return (args[cc[0][0][0]], cc[1]) if len(cc[0]) == 1 and cc[0][0][1] == 1 and \
+                        cc[0][0][0] < nA else None
+                return (rets[jj], 0) if jj < len(rets) else None
+            for v, m in vals:
+                jr = rets.index(v)
+                z = next((z for z, (j2, cc) in enumerate(G.retM) if j2 == jr and C.instC(ma, cc) == m), None)
+                if z is None:
+                    raise Unsup('disp-retm')
+                lv, row, vs, off, facs = self.sref(before, arg_slot, G.retM[z][1], q)
+                r = self.row('E', (v, self.cell(m), sc))
+                self.emit(q, kind=K.IRET, r1=r, r2=row, r3=off, c=self.cell(m), J=v, Y=vs, lv=lv, X=sc, Z=z)
+                for f in facs:
+                    self.emit(q, **f)
+                srcs[('E', v)].append((r, q, q + 1))
+            wpost = []
+            for k, c in cells:
+                z = next((z for z, cc in enumerate(G.post) if C.instC(msj, cc) == c), None)
+                if z is None:
+                    raise Unsup('disp-post')
+                wpost.append((z, ('W', k)))
+            for t, zs in arm_pts:
+                wpost += [(z, ('P', t, u)) for u, z in enumerate(zs)]
+            if len({z for z, _ in wpost}) != len(wpost):
+                raise Unsup('disp-post-dup')
+            pts_first = {}
+            for z, key in sorted(wpost):
+                cc = G.post[z]
+                c = C.instC(msj, cc)
+                lv, row, v, off, facs = self.sref(before, call_slot, cc, q)
+                r = self.row('W', (self.cell(c), sc, 0))
+                self.emit(q, kind=K.LOAD, r1=row, r2=v, r3=off, r4=r, c=self.cell(c), J=0, lv=lv, X=sc, Z=z)
+                for f in facs:
+                    self.emit(q, **f)
+                if key[0] == 'W':
+                    srcs[key].append((r, q, q + 1))
+                else:
+                    t, u = key[1], key[2]
+                    if u == 0:
+                        pts_first[t] = r
+                    elif r != pts_first[t] + u:
+                        raise Unsup('disp-ab-rows')
+            for t, zs in arm_pts:
+                if blk_rows.get(t, 0) is not None:
+                    blk_rows.setdefault(t, []).append((pts_first[t], q, q + 1, j, len(zs)))
+            want = sorted([(next((z for z, rr in enumerate(G.postR) if C.instR(msj, rr) == R), None), ('R', k), R)
+                           for k, R in runs] + [(z, ('B', t), gR) for t, z, gR in arm_post],
+                          key=lambda u: (-1 if u[0] is None else u[0]))
+            for z, key, R in want:
+                if z is None:
+                    raise Unsup('disp-postR')
+                for f in self.srun(before, call_slot, G.postR[z], R, q, 1, z):
+                    self.emit(q, **f)
+                r = self.rdef(q, R, sc)
+                if key[0] == 'R':
+                    srcs[key].append((r, q, q + 1))
+                elif blk_rows.get(key[1], 0) is not None:
+                    blk_rows.setdefault(key[1], []).append((r, q, q + 1, j))
+        if i != len(ws):
+            raise Unsup('disp-wits-left')
+        e, b0 = ctx[0], ctx[2]
+        fe = p + 1 + n
+        jsc = scope(fe, e, b0)
+        for t, blk in enumerate(abs_):
+            if blk_rows.get(t) is None:
+                continue
+            k = post.nr - len(abs_) + t
+            Rb = post.rs[k]
+            r = self.row('R', (self.cell(Rb[0]), Rb[1], self.cell(Rb[2]), self.cell(Rb[3]), jsc))
+            post.rr[k] = r
+            its = [dict(kind=K.JOIN, r1=r, lv=1, J=p, X=jsc)]
+            for u in sorted(blk_rows[t] + dead_blk.get(t, []), key=lambda u: -u[1]):
+                rr, a0, ea, j = u[:4]
+                if j is None:
+                    its.append(dict(kind=K.SRC, r1=r, r2=rr, lv=1, c=ea + a0 * M20))
+                elif len(u) == 4:
+                    its.append(dict(kind=K.SRC, hv=1, r1=r, r2=rr, r3=sel_rows[j], r4=self.erow(st, x, p),
+                                    lv=1, c=ea + a0 * M20, Z=blk[3][1]))
+                else:
+                    its.append(dict(kind=K.SRC, hv=2, r1=r, r2=rr, r3=sel_rows[j], r4=self.erow(st, x, p),
+                                    lv=1, c=ea + a0 * M20, Z=blk[3][1], Vl=u[4]))
+            self.pending.append(its)
+        for (tb, key), ss in srcs.items():
+            if tb == 'W':
+                r = self.row('W', (self.rows['W'][ss[0][0]][0], jsc, 0))
+                post.rw[key] = ('W', r)
+                lv = 0
+            elif tb in ('R', 'B'):
+                r = self.row('R', tuple(self.rows['R'][ss[0][0]][:4]) + (jsc,))
+                post.rr[key] = r
+                lv = 1
+            else:
+                r = self.row('E', (key, self.rows['E'][ss[0][0]][1], jsc))
+                post.re[key] = r
+                lv = 2
+            self.pending.append([dict(kind=K.JOIN, r1=r, lv=lv, J=p, X=jsc)] +
+                                [dict(kind=K.SRC, r1=r, r2=rr, lv=lv, c=ea + a0 * M20) for rr, a0, ea in
+                                 reversed(ss)])
+        return post, fe
+
     def rdef(self, q, Q, sc, out=None):
         """Kind 21: the guarantee run `Q`'s `R` row."""
         rr = self.row('R', (self.cell(Q[0]), Q[1], self.cell(Q[2]), self.cell(Q[3]), sc))
@@ -1368,6 +1646,8 @@ class Gen:
                 out = C.joinSt([a[:3] for a in arms], st, s2)
                 self.join(st, out, arms, en, e, b0, p)
                 st, p = out, en
+            elif isinstance(s, DMatch):
+                st, p = self.disp(st, s, p, ctx)
             elif k == 'match':
                 q, cur, arms = p + 1, st, []
                 for j, arm in enumerate(s[2]):
@@ -1464,6 +1744,10 @@ class Gen:
         m = len(self.params)
         if getattr(self.H, 'arms', None):
             raise Unsup('arms')
+        if DISP_ON:
+            if self.H.dups:
+                raise Unsup('disp-dups')
+            body = disp_low(body)
         if self.H.dups:
             body = C.dupB(self.H.dups, body)
         self.body = body
@@ -1561,7 +1845,9 @@ def row_defs(x):
             out.append(('E', field(x, 'Vl')))
         return out
     if k == K.JOIN:
-        return [('W' if field(x, 'lv') == 0 else 'R', field(x, 'r1'))]
+        return [(('W', 'R', 'E')[field(x, 'lv')], field(x, 'r1'))]
+    if k == K.PERM and field(x, 'lv') == 7:
+        return [(('W', 'R')[field(x, 'hv')], field(x, 'r1'))]
     if k in DEF_R1:
         return [(DEF_R1[k], field(x, 'r1'))]
     return []
@@ -1733,17 +2019,18 @@ def hexes(xs):
 class Cert:
     """One `okBody`/`okLoop` certificate as Lean, in namespace `ns`: its data, its checks, its chain."""
 
-    def __init__(self, k, ns, g, body, fn, cert, loop, chunks, sel=None, arm=False):
+    def __init__(self, k, ns, g, body, fn, cert, loop, chunks, sel=None, arm=False, disp=False):
         """`chunks`: the function's body's (`chunks_of`), from which each piece reads its statements when there are
         several and the certificate lists no continuation in a branch (`HCert.dups`); `sel = (xl, x, r, ss)`: the body
         at arm `r` of the selector `x` (in Lean `xl`) of the function's body `ss` (`selL`), each piece the arm of its
         own statements; `arm`: an arm of a dispatch's selector (`HLoc.okArm`, `fn` the function and `cert` the
         certificate shared)."""
         self.k, self.ns, self.g, self.fn, self.cert, self.loop, self.sel = k, ns, g, fn, cert, loop, sel
-        self.arm = arm
+        self.arm, self.disp = arm, disp
         self.body = f'({fn}).body' if loop else f'(CoreMode.bodyC ({cert}).dups ({fn}).body)'
-        # a body written whole is cheap to slice; a split's arm is read at its arm (`selL`) piece by piece
-        self.chunks = chunks if sel or (len(chunks) > 1 and (loop or not g.H.dups)) else None
+        # a body written whole is cheap to slice; a split's arm is read at its arm (`selL`) piece by piece, a body
+        # with dispatches at `dispL`
+        self.chunks = chunks if sel or disp or (len(chunks) > 1 and (loop or not g.H.dups)) else None
         assert not (sel and g.H.dups)
         if self.chunks is None:
             self.ps = pieces(g, body)
@@ -1784,6 +2071,8 @@ class Cert:
 
     def F(self, t):
         """The walk's statements of the statements `t`: at the arm (`selL`), or themselves."""
+        if self.disp:
+            return f'(HLoc.dispL ({t}))'
         return f'(Memory.selL {self.sel[0]} {self.sel[2]} ({t}))' if self.sel else f'({t})'
 
     def slice(self, pc):
@@ -1854,6 +2143,8 @@ class Cert:
         steps = []
         F = f'(F := Memory.selL {self.sel[0]} {self.sel[2]})' if self.sel else '(F := fun l ↦ l)'
         hF = f'(HLoc.selL_append {self.sel[0]} {self.sel[2]})' if self.sel else '(fun _ _ ↦ rfl)'
+        if self.disp:
+            F, hF = '(F := HLoc.dispL)', 'HLoc.dispL_append'
         for j, pc in enumerate(self.ps):
             if pc.i1 is None:
                 break
@@ -1876,7 +2167,8 @@ class Cert:
         if self.chunks is not None:
             start = ['chunks']
             if not self.loop:
-                start = ['dups', 'HLoc.bodyC_selF' if self.sel else 'HLoc.bodyC_nil'] + start
+                start = ['dups', 'HLoc.bodyC_selF' if self.sel else 'HLoc.bodyC_dispF' if self.disp else
+                         'HLoc.bodyC_nil'] + start
         rws = ', '.join([f'HLoc.{nm}W', 'pre', 'n_preR', 'n_preP', 'n_prePR', 'Bool.true_and', *start, 'items',
                          'ends'])
         out.append(f'theorem walk : HLoc.{nm}W {head} = true := by\n  rw [{rws}]\n' +
@@ -1898,10 +2190,11 @@ def namespace(ns, decls, header=''):
 class Function:
     """A function's certificates (one, or one per arm of a split) and its final theorem, `Fn.«k».heap_okL`."""
 
-    def __init__(self, k, certs, split, po, imports, sel=None):
+    def __init__(self, k, certs, split, po, imports, sel=None, disp=False):
         """`split`: one certificate per arm, of a split (`HLoc.okSplit`) or, `sel = (x, n)`, of a dispatch's selector
         (`HLoc.okSel`)."""
         self.k, self.certs, self.split, self.po, self.imports, self.sel = k, certs, split, po, imports, sel
+        self.disp = disp
         self.units = sum(c.units for c in certs)
         self.ns = f'LeanVM.Guest.Fn.«{k}»'
 
@@ -1950,7 +2243,7 @@ class Function:
                      f'  rw [HLoc.okSplit, HeapLoc.split, Bool.true_and]\n  exact {chain}']
         else:
             c = self.certs[0]
-            nm = 'okLoop' if c.loop else 'okBody'
+            nm = 'okLoop' if c.loop else 'okDisp' if self.disp else 'okBody'
             final = [f'/-- `{self.k}`\'s heap check. -/\ntheorem heap_okL : HLoc.{nm} HeapLoc.tabs pows HeapLoc.sigOf '
                      f'core hcert {c.g.n} HeapLoc.ends HeapLoc.items = true :=\n  HeapLoc.ok']
         return out + [namespace(self.ns, final)]
@@ -2098,7 +2391,7 @@ def functions(only=None):
             H = R[k]['cert']
             sigs = {I.callee(f): h for f, h in R[k]['cs'].items()}
             sigOf = (lambda g, sigs=sigs, k=k, G=H.sig: G if I.callee(g) == k else sigs.get(I.callee(g), C.EMPTY))
-            sel = None if loop else sel_of(k, H)
+            sel = None if loop or k in DISPL else sel_of(k, H)
             if getattr(H, 'arms', None):
                 for r in range(len(H.arms)):
                     with I.at_arm(k, (H.sel, r)):
@@ -2137,8 +2430,13 @@ def collect(only=None):
         try:
             if isinstance(H, Exception):
                 raise H
-            with C.at_sel(sel[0], r) if sel else contextlib.nullcontext():
-                g = walk(H, sigOf, params, body)
+            global DISP_ON
+            DISP_ON = k in DISPL
+            try:
+                with C.at_sel(sel[0], r) if sel else contextlib.nullcontext():
+                    g = walk(H, sigOf, params, body)
+            finally:
+                DISP_ON = False
             gens[k].append((r, g, g.body, loop))
         except Unsup as e:
             why[k] = str(e.args[0])
@@ -2166,9 +2464,12 @@ def collect(only=None):
                 continue
             fn, cert = ('core', 'hcert') if not split else \
                 (f'(selF hcert.sel {r} core)', f'(hcert.arm hcert.arms[{r}]!)')
+            if k in DISPL:
+                certs.append(Cert(k, ns, g, body, '(HLoc.dispF core)', cert, loop, chunks, disp=True))
+                continue
             certs.append(Cert(k, ns, g, body, fn, cert, loop, chunks,
                               ('hcert.sel', callc.split_of(k)[0], r, I.CORE[k][1]) if split else None))
-        out.append(Function(k, certs, split, (pack, mod), imports, sel))
+        out.append(Function(k, certs, split, (pack, mod), imports, sel, disp=k in DISPL))
     return out, why
 
 
