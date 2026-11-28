@@ -447,7 +447,7 @@ theorem set_sound (hF : InForce L fp D P B) {pc t r1 r2 o k0 k1 : ℕ}
     (h : instrOk D P pc B t r1 r2 (.set o k0 k1) = true) (hk : k0 < 2 ^ 64) :
     Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.set o k0 k1) := by
   simp only [instrOk, Bool.and_eq_true] at h
-  exact cstEq_sound hF h.2 hk
+  exact cstEq_sound hF h.1.2 hk
 
 theorem keccak_sound (hF : InForce L fp D P B) {pc t r1 r2 m0 m1 m2 m3 tail b8 cap out : ℕ}
     {inOdd outOdd : Bool} {oC : KeccakOutputCells}
@@ -457,7 +457,7 @@ theorem keccak_sound (hF : InForce L fp D P B) {pc t r1 r2 m0 m1 m2 m3 tail b8 c
   simp only [instrOk, natSeq_eq, Bool.and_eq_true] at h
   have hA := atom_of hF (Nat.sub r1 1)
   generalize atomIn D B (Nat.sub r1 1) = x at h hA
-  obtain ⟨⟨⟨⟨⟨⟨-, -⟩, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, h1⟩, h2⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, h3⟩, h4⟩, h5⟩ := h
   obtain ⟨inO, outO, ho, oc, hoc, input, output, hin, hout, hrel⟩ := hA.2.2.2.2.2.2.2.2.1 (beq_t h1)
   obtain rfl : oc = oC := Core.cellCount_injective (by rw [hoc, beq_t h4])
   have hio : inO = inOdd ∧ outO = outOdd := by

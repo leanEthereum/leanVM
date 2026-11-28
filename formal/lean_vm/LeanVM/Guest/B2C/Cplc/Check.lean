@@ -208,7 +208,7 @@ noncomputable def nxC (D : CD) (o : ℕ) : ℕ := gv wNx D.nx o
 /-- **A non-jump instruction at offset `pc` of block `B` holds by its rule `t` and references
 `r1`, `r2`** (and `xw` at `pc` for the rare third). -/
 noncomputable def instrOk (D : CD) (P : PowTree) (pc B t r1 r2 : ℕ) : OffsetInstruction → Bool
-  | .set o k0 k1 => (Nat.beq t 1 || Nat.beq t 2) && cstEq D B o r1 k0 k1
+  | .set o k0 k1 => (Nat.beq t 1 || Nat.beq t 2) && cstEq D B o r1 k0 k1 && Nat.blt k0 18446744073709551616
   | .xor a b d =>
     natSeq (atomIn D B (Nat.sub r1 1)) fun x ↦
     Nat.beq t 3 && !Nat.beq r1 0 && Nat.beq (kind x) 2 && perm3 a b d (c0 x) (c1 x) (c2 x)
@@ -277,6 +277,8 @@ noncomputable def instrOk (D : CD) (P : PowTree) (pc B t r1 r2 : ℕ) : OffsetIn
   | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC =>
     natSeq (atomIn D B (Nat.sub r1 1)) fun x ↦
     Nat.beq t 40 && !Nat.beq r1 0 && Nat.beq (kind x) 9 && Nat.beq (c0 x) out &&
+      Nat.blt m0 65536 && Nat.blt m1 65536 && Nat.blt m2 65536 && Nat.blt m3 65536 &&
+      Nat.blt (Nat.add tail 3) 65536 && Nat.blt b8 65536 && Nat.blt (Nat.add cap 3) 65536 &&
       Nat.beq (c1 x) (Nat.add (bif inOdd then 1 else 0) (bif outOdd then 2 else 0)) &&
       Nat.beq (c2 x) oC.cellCount && Nat.beq (gv wWide D.wide (aux x)) (packL (keccakIns m0 m1 m2 m3 tail b8 cap))
   | .jump .. => false
