@@ -85,7 +85,9 @@ theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 
     cases one_view ho with
     | wit => trivial
     | witR => exact ih.elim
+    | witQ => exact ih.elim
     | rdef => exact ih.elim
+    | qdef => exact ih.elim
     | facEnd => exact ih.elim
     | facMid => exact ih.elim
     | src => exact exA_srcEx ..
@@ -113,7 +115,7 @@ variable {g : G} {S : Sem}
 
 /-- **The row an atom's item defines holds after it**, from the rows live at the atom. -/
 theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM : prodsOk g.T = true) {i r q : ℕ}
-    {a : Atom} {c : Ctx} (hi : i ≤ 4) (hd : DefAt W i r q (.atom a) c) (hG : GoodAt g.T S q) (hr : S.Runs q) :
+    {a : Atom} {c : Ctx} (hi : i ≤ 6) (hd : DefAt W i r q (.atom a) c) (hG : GoodAt g.T S q) (hr : S.Runs q) :
     S.Hd (rowF g.T i r) (q + 1) := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, -, -, hxq, hpa, ho, e1, e2, -, h11, h13,
     h16⟩ := hd
@@ -123,10 +125,12 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM 
   cases one_view ho with
   | wit => omega
   | witR => omega
+  | witQ => omega
   | facEnd => omega
   | facMid => omega
   | src => omega
   | rdef => exact (path_atom hpa).elim
+  | qdef => exact (path_atom hpa).elim
   | fact hk => exact absurd hk h11
   | base hk => exact absurd hk h13
   | joinW hk => exact absurd hk h16

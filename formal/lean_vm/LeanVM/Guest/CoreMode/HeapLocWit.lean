@@ -29,6 +29,7 @@ open LeanVM.Guest.Exec (natSeq_eq)
 def ExObl (T : Tabs) (S : Sem) (q : ℕ) : Ex → Prop
   | .wit c => S.Hd (.w (dec T c)) q
   | .witR c0 S' lo hi => S.Hd (.run ⟨dec T c0, S', dec T lo, dec T hi⟩) q
+  | .witQ c0 S' lo hi k => k < 1048576 ∧ S.Hd (.ptrRun ⟨dec T c0, S', dec T lo, dec T hi⟩ (List.range k)) q
   | .fac l acc fin nx => (dec T fin).valW (vw S.σ) = (dec T acc).valW (vw S.σ) * facW S.σ l ∧ ExObl T S q nx
   | _ => True
 
@@ -51,6 +52,10 @@ theorem one_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hS0 : g.T.nS = 0) (hG :
     have := cov_run h0 hG (hk ▸ item_wit hIx (by omega))
     rw [hc, hS, hlo, hhi] at this
     exact this
+  | witQ hk hc hS hlo hhi hZ =>
+    have := qcov_ptr h0 hG (item_k hIx hk (by omega))
+    rw [hc, hS, hlo, hhi, hZ] at this
+    exact ⟨hZ ▸ fld_lt _ _ _ (by norm_num), this⟩
   | facEnd hk hY hX hZ hJ hfin =>
     have := fac_valW hp hG.E (item_k hIx hk (by omega))
     rw [hY, hX, hZ, hJ, hfin] at this
@@ -101,53 +106,99 @@ theorem sigRun_valW (h0 : B0 g.T) (hE : GoodE g.T S q) {sl : ℕ → Option (ℕ
   rcases sigCellX_cases hs with ⟨-, -, fl, -, -, rfl⟩ | ⟨-, -, rfl⟩
   exacts [ho.2, ho]
 
-/-- **The points and runs a statement needs are written at its slots**: each one its items take from `pa`, `ra`
-(`PreV`), all taken by the end (`fin`). -/
+/-- **What a statement's needed lists say** at the slots' words `w`: each point, run, pointer fact and pointer run
+written at `q`. -/
+def NeedOk (S : Sem) (q : ℕ) (w : ℕ → E) (cu : Cur) : Prop :=
+  (∀ y ∈ cu.pa, S.W q (y.addrW w)) ∧ (∀ y ∈ cu.ra, y.F (S.W q) w) ∧
+    (∀ y ∈ cu.pp, ∀ x, PtrSet S.rd (y.1.addrW w) y.2 x → S.W q x) ∧
+    (∀ y ∈ cu.qa, ∀ a, y.1.Set w a → ∀ x, PtrSet S.rd a y.2 x → S.W q x)
+
+theorem needOk_done {w : ℕ → E} {cu : Cur} (h : cu.done = true) : NeedOk S q w cu := by
+  obtain ⟨h1, h2, h3, h4⟩ := Cur.done_spec h
+  rw [NeedOk, h1, h2, h3, h4]
+  exact ⟨fun _ h ↦ (by cases h), fun _ h ↦ (by cases h), fun _ h ↦ (by cases h), fun _ h ↦ (by cases h)⟩
+
+/-- **The points, runs, pointer facts and pointer runs a statement needs are written at its slots**: each one its
+items take from its needed lists (`PreV`), all taken by the end. -/
 theorem steps_pre (h0 : B0 g.T) (hp : prodsOk g.T = true) (hS0 : g.T.nS = 0) (hG : GoodAt g.T S q) {s : Stmt}
     {c : Ctx} {pp fs : List Fr} {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E} (hsl : SlotOk S.σ sl w)
     (hv : ∀ cn cu x cn' cu' e, stmtItem g q s c cn cu x (x % 32) = some (cn', cu', e) →
-      PreV sl cn cu x (x % 32) cn' cu' e ∨ (cu.pa = [] ∧ cu.ra = []) ∨ (cu'.pa = cu.pa ∧ cu'.ra = cu.ra)) :
+      PreV sl cn cu x (x % 32) cn' cu' e ∨ cu.done = true ∨
+        (cu'.pa = cu.pa ∧ cu'.ra = cu.ra ∧ cu'.pp = cu.pp ∧ cu'.qa = cu.qa)) :
     ∀ {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} {cnE : Cn} {cuE : Cur},
       Steps g q (some s) c pp fs L cn cu ex cnE cuE → (∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) →
-      cuE.pa = [] → cuE.ra = [] → (∀ y ∈ cu.pa, S.W q (y.addrW w)) ∧ ∀ y ∈ cu.ra, y.F (S.W q) w
-  | _, _, _, _, _, _, .nil _ _, _, ha, hr => by rw [ha, hr]; exact ⟨fun _ h ↦ (by cases h), fun _ h ↦ (by cases h)⟩
-  | _, cn, cu, _, _, _, .cons (x := x) (cn1 := cn1) (cu1 := cu1) (ex1 := ex1) ho hst, hI, ha, hr => by
+      cuE.done = true → NeedOk S q w cu
+  | _, _, _, _, _, _, .nil _ _, _, hd => needOk_done hd
+  | _, cn, cu, _, _, _, .cons (x := x) (cn1 := cn1) (cu1 := cu1) (ex1 := ex1) ho hst, hI, hd => by
     have hx := hI _ (List.mem_cons_self ..)
     have hI' : ∀ y ∈ _, item g.T y = true ∧ fld y 5 1048576 = q := fun y hy ↦ hI y (List.mem_cons_of_mem _ hy)
-    obtain ⟨iha, ihr⟩ := steps_pre h0 hp hS0 hG hsl hv hst hI' ha hr
-    have keep : cu1 = cu → (∀ y ∈ cu.pa, S.W q (y.addrW w)) ∧ ∀ y ∈ cu.ra, y.F (S.W q) w := by
-      rintro rfl; exact ⟨iha, ihr⟩
+    have ih := steps_pre h0 hp hS0 hG hsl hv hst hI' hd
+    have hob := steps_obl h0 hp hS0 hG hst hI'
+    have hcell : ∀ {cc : CCell} {lv v off : ℕ} {nx e : Ex}, sigCellX sl cc lv v off (fld x 25 18446744073709551616) nx =
+        some e → CellChk g.T q lv (fld x 89 1048576) v off (fld x 25 18446744073709551616) = true →
+        ExObl g.T S q e → (dec g.T (fld x 25 18446744073709551616)).valW (vw S.σ) = cc.valW w ∧ ExObl g.T S q nx :=
+      fun he hc hob ↦ ⟨sigCellX_valW h0 hG.E hsl he hc fun _ fl he' ↦ by rw [he'] at hob; exact hob.1, by
+        rcases sigCellX_cases he with ⟨-, -, fl, -, -, rfl⟩ | ⟨-, -, rfl⟩
+        exacts [hob.2, hob]⟩
     cases one_view ho with
     | stmt _ _ _ hss h =>
       cases hss
-      rcases hv _ _ _ _ _ _ h with h | ⟨h1, h2⟩ | ⟨h1, h2⟩
+      rcases hv _ _ _ _ _ _ h with h | hd' | ⟨h1, h2, h3, h4⟩
       · cases h with
         | @pt s' pa e hpa hk _ _ he =>
-          refine ⟨fun y hy ↦ ?_, ihr⟩
+          rw [Cur.setPa_eq] at ih
+          obtain ⟨iha, ihr, ihp, ihq⟩ := ih
+          refine ⟨fun y hy ↦ ?_, ihr, ihp, ihq⟩
           rw [hpa] at hy
           rcases List.mem_cons.mp hy with rfl | hy
-          · have hob := steps_obl h0 hp hS0 hG hst hI'
-            have hdl := def_load (item_k hx.1 hk (by omega))
+          · have hdl := def_load (item_k hx.1 hk (by omega))
             simp only [dLoad, natSeq_eq, Bool.and_eq_true] at hdl
-            have hval := sigCellX_valW h0 hG.E hsl he (hx.2 ▸ hdl.1) fun _ fl he' ↦ by rw [he'] at hob; exact hob.1
-            have hw : S.Hd (.w (dec g.T (fld x 25 18446744073709551616))) q := by
-              rcases sigCellX_cases he with ⟨-, -, fl, -, -, rfl⟩ | ⟨-, -, rfl⟩
-              exacts [hob.2, hob]
+            obtain ⟨hval, hw⟩ := hcell he (hx.2 ▸ hdl.1) hob
             show S.W q (y.addrW w)
             rw [CCell.addrW, ← hval, ← CCell.addrW, ← addr_eq]
             exact hw
           · exact iha y hy
         | @run s' ra e hpa hra hk hlv he =>
-          refine ⟨fun y hy ↦ (by rw [hpa] at hy; cases hy), fun y hy ↦ ?_⟩
+          rw [Cur.setRa_eq] at ih
+          obtain ⟨iha, ihr, ihp, ihq⟩ := ih
+          refine ⟨iha, fun y hy ↦ ?_, ihp, ihq⟩
           rw [hra] at hy
           rcases List.mem_cons.mp hy with rfl | hy
-          · obtain ⟨hb, hl, hh, hw⟩ := sigRun_valW h0 hG.E hsl he (hx.2 ▸ def_run (item_k hx.1 hk (by omega)))
-              (steps_obl h0 hp hS0 hG hst hI')
+          · obtain ⟨hb, hl, hh, hw⟩ := sigRun_valW h0 hG.E hsl he (hx.2 ▸ def_run (item_k hx.1 hk (by omega))) hob
             exact fun z hz ↦ hw z ((runSet_congr hb hl hh).mpr hz)
           · exact ihr y hy
-      · rw [h1, h2]; exact ⟨fun _ h ↦ (by cases h), fun _ h ↦ (by cases h)⟩
-      · refine ⟨fun y hy ↦ iha y (h1 ▸ hy), fun y hy ↦ ihr y (h2 ▸ hy)⟩
-    | _ => exact keep rfl
+        | @pf s' offs pp' e hpa hra hpp hk hZ he =>
+          rw [Cur.setPp_eq] at ih
+          obtain ⟨iha, ihr, ihp, ihq⟩ := ih
+          refine ⟨iha, ihr, fun y hy ↦ ?_, ihq⟩
+          rw [hpp] at hy
+          rcases List.mem_cons.mp hy with rfl | hy
+          · have hd := def_pf (item_k hx.1 hk (by omega))
+            simp only [dPf, natSeq_eq, Bool.and_eq_true] at hd
+            obtain ⟨⟨⟨⟨hc, hr4⟩, hcl⟩, hle⟩, hlv⟩ := hd
+            obtain ⟨hval, -⟩ := hcell he (hx.2 ▸ (siteCell_eq .. ▸ hc)) hob
+            have hF := hG.PF _ (blt_t hr4) (hx.2 ▸ hlv)
+            have hZl : fld x 369 1048576 < 1048576 := fld_lt _ _ _ (by norm_num)
+            intro z hz
+            refine hF z ?_
+            rw [beq_t hcl, addr_eq, CCell.addrW, hval, ← CCell.addrW]
+            exact ptrSet_mono (fun o ho ↦ List.mem_range.mpr (lt_of_lt_of_le (rngOf_lt hZ.symm hZl ho)
+              (ble_t hle))) hz
+          · exact ihp y hy
+        | @q s' offs qa' e hpa hra hpp hqa hk hlv he =>
+          rw [Cur.setQa_eq] at ih
+          obtain ⟨iha, ihr, ihp, ihq⟩ := ih
+          refine ⟨iha, ihr, ihp, fun y hy ↦ ?_⟩
+          rw [hqa] at hy
+          rcases List.mem_cons.mp hy with rfl | hy
+          · obtain ⟨hb, hl, hh, hZ, hw⟩ := sigRun_valW h0 hG.E hsl he (hx.2 ▸ def_run (item_k hx.1 hk (by omega))) hob
+            intro a ha z hz
+            exact hw a ((runSet_congr hb hl hh).mpr ha) z
+              (ptrSet_mono (fun o ho ↦ List.mem_range.mpr (rngOf_lt rfl hZ ho)) hz)
+          · exact ihq y hy
+      · exact needOk_done hd'
+      · rw [NeedOk, ← h1, ← h2, ← h3, ← h4]; exact ih
+    | _ => exact ih
 
 end
 

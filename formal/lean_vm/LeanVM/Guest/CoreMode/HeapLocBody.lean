@@ -29,40 +29,56 @@ open LeanVM.Guest.Exec (natSeq natSeq_eq PowTree)
 variable {T : Tabs} {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
 
 theorem done_spec {st : WS} (h : done T st = true) :
-    st.I = [] ∧ st.nW = T.nW ∧ st.nR = T.nR ∧ st.nF = T.nF ∧ st.nE = T.nE ∧ st.nA = T.nA := by
+    st.I = [] ∧ ∀ i ≤ 6, ctr i (cs st) = cnt T i := by
   simp only [done, Bool.and_eq_true, List.isEmpty_iff] at h
-  exact ⟨h.1.1.1.1.1, beq_t h.1.1.1.1.2, beq_t h.1.1.1.2, beq_t h.1.1.2, beq_t h.1.2, beq_t h.2⟩
+  refine ⟨h.1.1.1.1.1.1.1, fun i hi ↦ ?_⟩
+  match i, hi with
+  | 0, _ => exact beq_t h.1.1.1.1.1.1.2
+  | 1, _ => exact beq_t h.1.1.1.1.1.2
+  | 2, _ => exact beq_t h.1.1.1.1.2
+  | 3, _ => exact beq_t h.1.1.1.2
+  | 4, _ => exact beq_t h.1.1.2
+  | 5, _ => exact beq_t h.1.2
+  | 6, _ => exact beq_t h.2
 
-/-- **The walk of a body** from its entry state to its end, every item checked and the entry runs' rows full. -/
+/-- The walk's entry state: the stream, the entry runs, pointer facts and pointer runs. -/
+def st0 (I : List ℕ) (G : HSig) : WS := cut I [] 0 G.preR.length 0 0 0 G.preP.length G.prePR.length
+
+/-- **The entry rows** of a walk from `st0`: each a precondition at the parameters and ghosts (`preROk`, `prePOk`,
+`preQOk`), live everywhere. -/
+theorem entry_rows {m : ℕ} {G : HSig} (h0 : B0 T) (hr : preROk T m G.ghosts G.preR = true)
+    (hp : prePOk T m G.ghosts G.preP = true) (hq : preQOk T m G.ghosts G.prePR = true) {rd : Reader} {σ : Val}
+    {W : K → Prop} (hW : ∀ x, PreSet rd G (slotsOf σ m G) x → W x) {I : List ℕ} :
+    ∀ i ≤ 6, ∀ r < ctr i (cs (st0 I G)), (rowF T i r).Holds rd W σ ∧ scOf T i r = FULL
+  | 1, _, _, h => HFact.run_preRow h0 hr h hW
+  | 5, _, _, h => HFact.ptr_preRow hp h hW
+  | 6, _, _, h => HFact.ptrRun_preRow h0 hq h hW
+  | 0, _, _, h | 2, _, _, h | 3, _, _, h | 4, _, _, h => absurd h (Nat.not_lt_zero _)
+
+/-- **The walk of a body** from its entry state to its end, every item checked and the entry rows live everywhere. -/
 theorem wk_of {g : G} {ss : List Stmt} {n m : ℕ} {ends I : List ℕ} {st : WS} (hit : items g.T I = true)
-    (he : entryOk g.T n m H = true)
-    (hw : walk g ss n ends (cut I [] 0 H.sig.preR.length 0 0 0) = some (n, st)) (hd : done g.T st = true) :
-    n = sizeL ss ∧ ∃ W : Wk g ss, W.I0 = I ∧ W.nR0 = H.sig.preR.length := by
-  obtain ⟨ht, -, -, hpr, -⟩ := entryOk_parts he
+    (he : entryOk g.T n m H = true) (hw : walk g ss n ends (st0 I H.sig) = some (n, st)) (hd : done g.T st = true) :
+    n = sizeL ss ∧ ∃ W : Wk g ss, W.F 0 = st0 I H.sig := by
+  obtain ⟨ht, -, -, hpr, hpp, hpq, -⟩ := entryOk_parts he
   obtain ⟨-, h0, hn, -⟩ := tabsOk_parts ht
   obtain ⟨hp, F, hF0, hs, hx⟩ := walk_spec hw
-  obtain ⟨hI, h1, h2, h3, h4, h5⟩ := done_spec hd
+  obtain ⟨-, hc⟩ := done_spec hd
   subst hp
-  refine ⟨rfl, ⟨F, I, H.sig.preR.length, st, hn, hF0, hs, hx, fun x hx ↦ items_mem hit x hx, fun i hi ↦ ?_,
-    fun r hr ↦ ?_⟩, rfl, rfl⟩
-  · match i, hi with
-    | 0, _ => exact h1
-    | 1, _ => exact h2
-    | 2, _ => exact h3
-    | 3, _ => exact h4
-    | 4, _ => exact h5
-  · exact (HFact.run_preRow h0 hpr hr (rd := fun _ ↦ none) (σ := fun _ ↦ 0) (W := fun _ ↦ True)
-      fun _ _ ↦ trivial).2
+  refine ⟨rfl, ⟨F, I, st, hn, by rw [hF0]; rfl, by rw [hF0]; rfl, hs, hx, fun x hx ↦ items_mem hit x hx, hc,
+    fun i hi r hr ↦ ?_⟩, hF0⟩
+  rw [hF0] at hr
+  exact (entry_rows h0 hpr hpp hpq (rd := fun _ ↦ none) (σ := fun _ ↦ 0) (W := fun _ ↦ True) (fun _ _ ↦ trivial)
+    i hi r hr).2
 
 /-- **The walk of a body `okBody` accepts.** -/
 theorem okBody_wk (h : okBody T pows sigOf f H n ends I = true) :
-    n = sizeL f.body ∧ ∃ W : Wk (gOf T pows sigOf f H) f.body, W.I0 = I ∧ W.nR0 = H.sig.preR.length := by
+    n = sizeL f.body ∧ ∃ W : Wk (gOf T pows sigOf f H) f.body, W.F 0 = st0 I H.sig := by
   obtain ⟨hit, -, -, -, -, -, he, st, hw, hd⟩ := okBody_parts h
   exact wk_of hit he hw hd
 
 /-- **The walk of a loop helper `okLoop` accepts.** -/
 theorem okLoop_wk (h : okLoop T pows sigOf f H n ends I = true) :
-    n = sizeL f.body ∧ ∃ W : Wk (gOf T pows sigOf f H) f.body, W.I0 = I ∧ W.nR0 = H.sig.preR.length := by
+    n = sizeL f.body ∧ ∃ W : Wk (gOf T pows sigOf f H) f.body, W.F 0 = st0 I H.sig := by
   obtain ⟨hit, -, -, -, -, -, -, -, -, he, -, st, hw, hd⟩ := okLoop_parts h
   exact wk_of hit he hw hd
 
@@ -81,18 +97,18 @@ theorem pre_written {rd : Reader} {σ : Val} (hpar : f.params = (List.range f.pa
 
 /-- **On a path of a walked body, the rows live at a position it runs hold there**, its termination facts holding
 at the parameters' words and the calls before having their callees' returned words. -/
-theorem good_of (W : Wk (gOf T pows sigOf f H) f.body) (hR0 : W.nR0 = H.sig.preR.length)
+theorem good_of (W : Wk (gOf T pows sigOf f H) f.body) (hW0 : W.F 0 = st0 I H.sig)
     (he : entryOk T n f.params.length H = true) (hpar : f.params = (List.range f.params.length).map V.n)
     (hpw : pows.Ok) {rd : Reader} {σ : Val} (hterm : ∀ p ∈ H.sig.term, LtF (vw σ) (idxC p.1) (idxC p.2))
     (hS : (semOf sigOf H rd σ f).Ok) (hres : ResF H σ) {q : ℕ} (hr : (semOf sigOf H rd σ f).Runs q)
     (hm : (semOf sigOf H rd σ f).HM q) : GoodAt T (semOf sigOf H rd σ f) q := by
-  obtain ⟨ht, hp, hpre, hpr, -⟩ := entryOk_parts he
+  obtain ⟨ht, hp, hpre, hpr, hpp, hpq, -⟩ := entryOk_parts he
   obtain ⟨-, h0, -, hnW⟩ := tabsOk_parts ht
   have hW := pre_written (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) hpar
   have hP : ∀ k < T.nP, ∀ q, (semOf sigOf H rd σ f).Hd (.w (dec T (lane T.P k))) q := fun k hk q ↦
     HFact.w_preRow hpre hk (hW q)
   have rows := rows_ok (S := semOf sigOf H rd σ f) W hnW hP
-    (fun r hr q ↦ (HFact.run_preRow h0 hpr (hR0 ▸ hr) (hW q)).1)
+    (fun i hi r hr q ↦ (entry_rows h0 hpr hpp hpq (hW q) i hi r (hW0 ▸ hr)).1)
     (fun _ _ _ _ _ _ _ hf hE hrun ↦ fact_ok (S := semOf sigOf H rd σ f) W h0 hterm hres hf hE hrun)
     (fun _ _ _ _ _ hi hrc hd hG hrun hm ↦ def_ok W hS hpw h0 hp hnW rfl hi hrc hd hG hrun hm)
   exact goodAt_of (fun i hi r hrc hl ↦ (rows i hi r hrc).1 q (live_iff.mp hl).1 (live_iff.mp hl).2 hr hm)
@@ -102,9 +118,9 @@ theorem good_of (W : Wk (gOf T pows sigOf f H) f.body) (hR0 : W.nR0 = H.sig.preR
 theorem body_good (h : okBody T pows sigOf f H n ends I = true) (hpw : pows.Ok) {rd : Reader} {σ : Val}
     (hS : (semOf sigOf H rd σ f).Ok) (hres : ResF H σ) {q : ℕ} (hr : (semOf sigOf H rd σ f).Runs q)
     (hm : (semOf sigOf H rd σ f).HM q) : GoodAt T (semOf sigOf H rd σ f) q := by
-  obtain ⟨-, W, -, hR0⟩ := okBody_wk h
+  obtain ⟨-, W, hW0⟩ := okBody_wk h
   obtain ⟨-, -, -, -, -, hterm, he, -⟩ := okBody_parts h
-  exact good_of W hR0 he (okBody_params h) hpw (fun p hp ↦ by rw [hterm] at hp; cases hp) hS hres hr hm
+  exact good_of W hW0 he (okBody_params h) hpw (fun p hp ↦ by rw [hterm] at hp; cases hp) hS hres hr hm
 
 end
 

@@ -29,7 +29,8 @@ open LeanVM.Guest.Exec (natSeq_eq PowTree)
 
 theorem call_pre_view {g : G} {q : ℕ} {f : String} {args rets : List V} {c : Ctx} :
     ∀ cn cu x cn' cu' e, stmtItem g q (.call f args rets) c cn cu x (x % 32) = some (cn', cu', e) →
-      PreV (argSlot args) cn cu x (x % 32) cn' cu' e ∨ (cu.pa = [] ∧ cu.ra = []) ∨ (cu'.pa = cu.pa ∧ cu'.ra = cu.ra) := by
+      PreV (argSlot args) cn cu x (x % 32) cn' cu' e ∨ cu.done = true ∨
+        (cu'.pa = cu.pa ∧ cu'.ra = cu.ra ∧ cu'.pp = cu.pp ∧ cu'.qa = cu.qa) := by
   intro cn cu x cn' cu' e h
   have hv := stmtItem_view h
   clear h
@@ -38,9 +39,11 @@ theorem call_pre_view {g : G} {q : ℕ} {f : String} {args rets : List V} {c : C
     cases h1
     cases hc with
     | pre h => exact .inl h
-    | post h1 h2 => exact .inr (.inl ⟨h1, h2⟩)
-    | postR h1 h2 => exact .inr (.inl ⟨h1, h2⟩)
-    | retM h1 h2 => exact .inr (.inl ⟨h1, h2⟩)
+    | post h => exact .inr (.inl h)
+    | postR h => exact .inr (.inl h)
+    | postQ h => exact .inr (.inl h)
+    | postP h => exact .inr (.inl h)
+    | retM h => exact .inr (.inl h)
   | load h1 => cases h1
   | loadW h1 => cases h1
   | log2 h1 => cases h1
@@ -55,7 +58,8 @@ theorem call_pre_view {g : G} {q : ℕ} {f : String} {args rets : List V} {c : C
 
 theorem callIf_pre_view {g : G} {q : ℕ} {cv : V} {f : String} {args : List V} {c : Ctx} :
     ∀ cn cu x cn' cu' e, stmtItem g q (.callIf cv f args) c cn cu x (x % 32) = some (cn', cu', e) →
-      PreV (argSlot args) cn cu x (x % 32) cn' cu' e ∨ (cu.pa = [] ∧ cu.ra = []) ∨ (cu'.pa = cu.pa ∧ cu'.ra = cu.ra) := by
+      PreV (argSlot args) cn cu x (x % 32) cn' cu' e ∨ cu.done = true ∨
+        (cu'.pa = cu.pa ∧ cu'.ra = cu.ra ∧ cu'.pp = cu.pp ∧ cu'.qa = cu.qa) := by
   intro cn cu x cn' cu' e h
   have hv := stmtItem_view h
   clear h
@@ -64,8 +68,8 @@ theorem callIf_pre_view {g : G} {q : ℕ} {cv : V} {f : String} {args : List V} 
     cases h1
     cases hc with
     | pre h => exact .inl h
-    | sum => exact .inr (.inr ⟨rfl, rfl⟩)
-    | run h1 h2 => exact .inr (.inl ⟨h1, h2⟩)
+    | sum => exact .inr (.inr ⟨rfl, rfl, rfl, rfl⟩)
+    | run h => exact .inr (.inl h)
   | load h1 => cases h1
   | loadW h1 => cases h1
   | log2 h1 => cases h1
@@ -80,8 +84,8 @@ theorem callIf_pre_view {g : G} {q : ℕ} {cv : V} {f : String} {args : List V} 
 
 theorem ret_pre_view {g : G} (hlp : g.lp = none) {q : ℕ} {vs : List V} {c : Ctx} :
     ∀ cn cu x cn' cu' e, stmtItem g q (.ret vs) c cn cu x (x % 32) = some (cn', cu', e) →
-      PreV (retSlot g.m vs) cn cu x (x % 32) cn' cu' e ∨ (cu.pa = [] ∧ cu.ra = []) ∨
-        (cu'.pa = cu.pa ∧ cu'.ra = cu.ra) := by
+      PreV (retSlot g.m vs) cn cu x (x % 32) cn' cu' e ∨ cu.done = true ∨
+        (cu'.pa = cu.pa ∧ cu'.ra = cu.ra ∧ cu'.pp = cu.pp ∧ cu'.qa = cu.qa) := by
   intro cn cu x cn' cu' e h
   have hv := stmtItem_view h
   clear h
@@ -90,7 +94,7 @@ theorem ret_pre_view {g : G} (hlp : g.lp = none) {q : ℕ} {vs : List V} {c : Ct
     cases h1
     cases hr with
     | pre h => exact .inl h
-    | retM h1 h2 => exact .inr (.inl ⟨h1, h2⟩)
+    | retM h => exact .inr (.inl h)
   | loopRet _ hl => rw [hlp] at hl; cases hl
   | load h1 => cases h1
   | loadW h1 => cases h1
@@ -103,20 +107,22 @@ theorem ret_pre_view {g : G} (hlp : g.lp = none) {q : ℕ} {vs : List V} {c : Ct
   | call h1 => cases h1
   | callIf h1 => cases h1
 
-/-- **A call's needs met**: its callee's preconditions written at its arguments, no pointer precondition or ghost. -/
+/-- **A call's needs met**: its callee's preconditions written at its arguments, no ghost. -/
 theorem callReq_ok {sigOf : String → HSig} {H : HCert} {rd : Reader} {σ : Val} {W : K → Prop} {f : String}
-    {args : List V} (hpre : (∀ y ∈ (sigOf f).pre, W (y.addrW (slotW (args.map σ ++ [])))) ∧
-      ∀ y ∈ (sigOf f).preR, y.F W (slotW (args.map σ ++ [])))
+    {args : List V} {ws : ℕ → E} (hws : ws = slotW (args.map σ ++ []))
+    (hpre : (∀ y ∈ (sigOf f).pre, W (y.addrW ws)) ∧ (∀ y ∈ (sigOf f).preR, y.F W ws) ∧
+      (∀ y ∈ (sigOf f).preP, ∀ x, PtrSet rd (y.1.addrW ws) y.2 x → W x) ∧
+      (∀ y ∈ (sigOf f).prePR, ∀ a, y.1.Set ws a → ∀ x, PtrSet rd a y.2 x → W x))
     (hcf : callFin (sigOf f) = true) (hga : (gargsOf H.gargs f args).isEmpty = true) :
     CallReq sigOf H rd σ W f args := by
+  subst hws
   have hga' : gargsOf H.gargs f args = [] := List.isEmpty_iff.mp hga
-  simp only [callFin, Bool.and_eq_true, List.isEmpty_iff] at hcf
-  obtain ⟨⟨hpp, hppr⟩, hgh⟩ := hcf
-  refine ⟨fun k hk ↦ by simp [callDers, hga', derKs, nubN] at hk, fun _ ↦ ⟨by rw [hga', beq_t hgh]; rfl, ?_, ?_⟩⟩
-  · rw [gargsW, hga', List.map_nil]; exact hpre
-  · intro x hx
-    rw [hpp, hppr] at hx
-    rcases hx with ⟨_, h, _⟩ | ⟨_, h, _⟩ <;> cases h
+  obtain ⟨h1, h2, h3, h4⟩ := hpre
+  refine ⟨fun k hk ↦ by simp [callDers, hga', derKs, nubN] at hk, fun _ ↦ ⟨by rw [hga', beq_t hcf]; rfl, ?_, ?_⟩⟩
+  · rw [gargsW, hga', List.map_nil]; exact ⟨h1, h2⟩
+  · rw [gargsW, hga', List.map_nil]
+    rintro x (⟨y, hy, hx⟩ | ⟨y, hy, a, ha, hx⟩)
+    exacts [h3 y hy x hx, h4 y hy a ha x hx]
 
 variable {T : Tabs} {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
 
@@ -135,7 +141,7 @@ theorem reads_of (W : Wk (gOf T pows sigOf f H) f.body) (he : entryOk T n f.para
     {σ : Val} {es : List Ev} {vs : List V} (hw : Memory.walk σ f.body = .ret es vs)
     (hG : ∀ q, (semOf sigOf H rd σ f).Runs q → (semOf sigOf H rd σ f).HM q → GoodAt T (semOf sigOf H rd σ f) q) :
     ReadsOkP sigOf H rd σ (f.params.map σ) es := by
-  obtain ⟨ht, hp, -, -, hK, hk⟩ := entryOk_parts he
+  obtain ⟨ht, hp, -, -, -, -, hK, hk⟩ := entryOk_parts he
   obtain ⟨hS0, h0, -, -⟩ := tabsOk_parts ht
   have key := readsOkP_of_pos (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) (ws0 := f.params.map σ) (p := 0)
     (ss := f.body) ⟨sizeL f.body, 1048575, 0⟩ fun q s c' hat hr e hev hM ↦ ?_
@@ -164,19 +170,19 @@ theorem reads_of (W : Wk (gOf T pows sigOf f H) f.body) (he : entryOk T n f.para
     · exact hx.elim
   | call f' args rets =>
     subst hev
-    simp only [fin, Cur.done, Bool.and_eq_true, List.isEmpty_iff] at hfin
-    obtain ⟨⟨⟨hpa, hra⟩, h1⟩, h2⟩ := hfin
-    exact callReq_ok (steps_pre (g := gOf T pows sigOf f H) h0 hp hS0 hG (slotOk_arg σ args []) call_pre_view hst hI
-      hpa hra) h1 (List.isEmpty_iff.mpr h2)
+    simp only [fin, Bool.and_eq_true] at hfin
+    obtain ⟨⟨hd, h1⟩, h2⟩ := hfin
+    exact callReq_ok rfl (steps_pre (g := gOf T pows sigOf f H) h0 hp hS0 hG (slotOk_arg σ args []) call_pre_view hst
+      hI hd) h1 h2
   | callIf cv f' args =>
     rcases hev with rfl | rfl
     · trivial
-    · simp only [fin, Cur.done, Bool.and_eq_true, List.isEmpty_iff] at hfin
-      obtain ⟨⟨⟨hpa, hra⟩, h1⟩, h2⟩ := hfin
+    · simp only [fin, Bool.and_eq_true] at hfin
+      obtain ⟨⟨hd, h1⟩, h2⟩ := hfin
       split
       · trivial
-      · exact callReq_ok (steps_pre (g := gOf T pows sigOf f H) h0 hp hS0 hG (slotOk_arg σ args []) callIf_pre_view
-          hst hI hpa hra) h1 (List.isEmpty_iff.mpr h2)
+      · exact callReq_ok rfl (steps_pre (g := gOf T pows sigOf f H) h0 hp hS0 hG (slotOk_arg σ args [])
+          callIf_pre_view hst hI hd) h1 h2
   | ite x z n => subst hev; trivial
   | match_ x arms => exact hev.elim
   | ret vs' => exact hev.elim
@@ -195,7 +201,7 @@ theorem ret_ok (h : okBody T pows sigOf f H n ends I = true) (hpw : pows.Ok) {rd
       RetMOk H.sig (f.params.map σ) (vs.map σ) ∧ RetVOk rd H.sig (f.params.map σ ++ vs.map σ) ∧
       RetEqOk H.sig (f.params.map σ ++ vs.map σ) := by
   have hS := semOf_ok (sigOf := sigOf) (H := H) hw hh
-  obtain ⟨-, W, -, -⟩ := okBody_wk h
+  obtain ⟨-, W, -⟩ := okBody_wk h
   obtain ⟨-, -, -, -, -, hterm, he, -⟩ := okBody_parts h
   obtain ⟨ht, hp, -, -⟩ := entryOk_parts he
   obtain ⟨hS0, h0, -⟩ := tabsOk_parts ht
@@ -206,20 +212,19 @@ theorem ret_ok (h : okBody T pows sigOf f H n ends I = true) (hpw : pows.Ok) {rd
     rwa [hw] at h')
   have hG := body_good h hpw hS hres hr hm
   obtain ⟨pp, fs, L, cnE, cuE, hst, hI, hfin⟩ := pos_steps W hat
-  simp only [fin, hlp, Cur.done, retFin, Bool.and_eq_true, List.isEmpty_iff] at hfin
-  obtain ⟨⟨⟨hpa, hra⟩, hmb⟩, ⟨⟨⟨⟨⟨⟨hpp, hppr⟩, hpv⟩, hre⟩, hpq⟩, hpn⟩, hprn⟩⟩ := hfin
-  have hcu : curOf (gOf T pows sigOf f H) (.ret vs) = ⟨H.sig.post, H.sig.postR, [], 0, [], 0, H.sig.retM, 0⟩ := by
+  simp only [fin, hlp, retFin, Bool.and_eq_true, List.isEmpty_iff] at hfin
+  obtain ⟨⟨hd, hmb⟩, ⟨⟨⟨⟨hpv, hre⟩, hpq⟩, hpn⟩, hprn⟩⟩ := hfin
+  have hcu : curOf (gOf T pows sigOf f H) (.ret vs) =
+      ⟨H.sig.post, H.sig.postR, [], 0, [], 0, H.sig.retM, 0, H.sig.postP, H.sig.postPR, [], 0, [], 0⟩ := by
     simp only [curOf, hlp]; rfl
   rw [hcu] at hst
-  replace hpp : H.sig.postP = [] := hpp
-  replace hppr : H.sig.postPR = [] := hppr
   replace hpv : H.sig.postV = [] := hpv
   replace hre : H.sig.retEq = [] := hre
   replace hpq : H.sig.postQ = [] := hpq
   replace hpn : H.sig.postN = [] := hpn
   replace hprn : H.sig.postRN = [] := hprn
   have hpre := steps_pre (g := gOf T pows sigOf f H) h0 hp hS0 hG (slotOk_ret σ f.params.length vs) (ret_pre_view hlp)
-    hst hI hpa hra
+    hst hI hd
   have hretM := steps_retM (g := gOf T pows sigOf f H) h0 hp hS0 hG hlp hst hI hmb
   have hws : f.params.map σ = (List.range f.params.length).map (vw σ) := by
     conv_lhs => rw [okBody_params h]
@@ -229,11 +234,11 @@ theorem ret_ok (h : okBody T pows sigOf f H n ends I = true) (hpw : pows.Ok) {rd
   rw [hws] at wr ⊢
   have hsig : SigOk (WrittenC sigOf H rd σ ((List.range f.params.length).map (vw σ)) es) H.sig.post H.sig.postR
       ((List.range f.params.length).map (vw σ) ++ vs.map σ) :=
-    ⟨fun y hy ↦ wr _ (hpre.1 y hy), fun r hr' z hz ↦ wr _ (hpre.2 r hr' z hz)⟩
-  have hptr : ∀ {W' : K → Prop}, PtrOk W' rd H.sig.postP H.sig.postPR
-      ((List.range f.params.length).map (vw σ) ++ vs.map σ) := fun x hx ↦ by
-    rw [hpp, hppr] at hx
-    rcases hx with ⟨_, h, _⟩ | ⟨_, h, _⟩ <;> cases h
+    ⟨fun y hy ↦ wr _ (hpre.1 y hy), fun r hr' z hz ↦ wr _ (hpre.2.1 r hr' z hz)⟩
+  have hptr : PtrOk (WrittenC sigOf H rd σ ((List.range f.params.length).map (vw σ)) es) rd H.sig.postP H.sig.postPR
+      ((List.range f.params.length).map (vw σ) ++ vs.map σ) := by
+    rintro x (⟨y, hy, hx⟩ | ⟨y, hy, a, ha, hx⟩)
+    exacts [wr _ (hpre.2.2.1 y hy x hx), wr _ (hpre.2.2.2 y hy a ha x hx)]
   have hq : ∀ {W' : K → Prop} x, QSet rd H.sig.postQ ((List.range f.params.length).map (vw σ) ++ vs.map σ) x →
       W' x := fun x hx ↦ by
     rw [hpq] at hx
@@ -241,14 +246,15 @@ theorem ret_ok (h : okBody T pows sigOf f H n ends I = true) (hpw : pows.Ok) {rd
     cases h
   have hn : ∀ {W' : K → Prop}, SigOk W' H.sig.postN H.sig.postRN (H.sig.nv.map (vw σ)) := by
     rw [hpn, hprn]; exact ⟨fun _ h ↦ (by cases h), fun _ h ↦ (by cases h)⟩
-  refine ⟨⟨⟨⟨fun y hy ↦ .inl (hsig.1 y hy), fun r hr' z hz ↦ .inl (hsig.2 r hr' z hz)⟩, hptr, hq, hn⟩,
+  refine ⟨⟨⟨⟨fun y hy ↦ .inl (hsig.1 y hy), fun r hr' z hz ↦ .inl (hsig.2 r hr' z hz)⟩, fun x hx ↦ .inl (hptr x hx),
+    hq, hn⟩,
     fun _ ↦ ⟨hsig, hptr, hq, hn⟩⟩, fun k c hkc ↦ hretM (k, c) hkc, ?_, ?_⟩
   · intro i m him; rw [hpv] at him; cases him
   · intro p hp'; rw [hre] at hp'; cases hp'
 
 /-- **`HeapCSpec` from `okBody`.** -/
 theorem okBody_spec (h : okBody T pows sigOf f H n ends I = true) : HeapCSpec pows sigOf f H := by
-  obtain ⟨-, W, -, -⟩ := okBody_wk h
+  obtain ⟨-, W, -⟩ := okBody_wk h
   obtain ⟨-, -, -, -, -, -, he, -⟩ := okBody_parts h
   refine ⟨okBody_params h, okBody_loop h, fun hpw _ _ _ _ _ hw hh _ hres _ _ ↦
     ⟨reads_of W he hw fun _ hr hm ↦ body_good h hpw (semOf_ok hw hh) hres hr hm, fun hM ↦ ret_ok h hpw hw hh hres hM⟩⟩

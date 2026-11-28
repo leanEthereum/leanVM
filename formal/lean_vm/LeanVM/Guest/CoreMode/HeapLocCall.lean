@@ -36,52 +36,96 @@ structure CurSub (cu cu0 : Cur) : Prop where
   pb : ∀ y ∈ cu.pb, y ∈ cu0.pb
   rb : ∀ y ∈ cu.rb, y ∈ cu0.rb
   mb : ∀ y ∈ cu.mb, y ∈ cu0.mb
+  pp : ∀ y ∈ cu.pp, y ∈ cu0.pp
+  qa : ∀ y ∈ cu.qa, y ∈ cu0.qa
+  fb : ∀ y ∈ cu.fb, y ∈ cu0.fb
+  qb : ∀ y ∈ cu.qb, y ∈ cu0.qb
 
-theorem CurSub.refl (cu : Cur) : CurSub cu cu := ⟨fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h⟩
+theorem CurSub.refl (cu : Cur) : CurSub cu cu := ⟨fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h,
+  fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h⟩
 
 theorem CurSub.trans {a b c : Cur} (h1 : CurSub a b) (h2 : CurSub b c) : CurSub a c :=
   ⟨fun y h ↦ h2.pa y (h1.pa y h), fun y h ↦ h2.ra y (h1.ra y h), fun y h ↦ h2.pb y (h1.pb y h),
-    fun y h ↦ h2.rb y (h1.rb y h), fun y h ↦ h2.mb y (h1.mb y h)⟩
+    fun y h ↦ h2.rb y (h1.rb y h), fun y h ↦ h2.mb y (h1.mb y h), fun y h ↦ h2.pp y (h1.pp y h),
+    fun y h ↦ h2.qa y (h1.qa y h), fun y h ↦ h2.fb y (h1.fb y h), fun y h ↦ h2.qb y (h1.qb y h)⟩
 
 theorem nil_sub {α : Type} {l : List α} : ∀ y ∈ ([] : List α), y ∈ l := fun _ h ↦ by cases h
 
 theorem tail_sub {α : Type} {l t : List α} {a : α} (h : l = a :: t) : ∀ y ∈ t, y ∈ l :=
   fun _ hy ↦ h ▸ List.mem_cons_of_mem _ hy
 
+/-! Setting one list to entries of its own keeps the lists entries of the old. -/
+
+theorem Cur.sub_setPa {cu : Cur} {l : List CCell} (h : ∀ y ∈ l, y ∈ cu.pa) : CurSub (cu.setPa l) cu := by
+  rw [Cur.setPa_eq]; exact ⟨h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h,
+    fun _ h ↦ h, fun _ h ↦ h⟩
+theorem Cur.sub_setRa {cu : Cur} {l : List CRun} (h : ∀ y ∈ l, y ∈ cu.ra) : CurSub (cu.setRa l) cu := by
+  rw [Cur.setRa_eq]; exact ⟨fun _ h ↦ h, h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h,
+    fun _ h ↦ h, fun _ h ↦ h⟩
+theorem Cur.sub_setPb {cu : Cur} {l : List CCell} {i : ℕ} (h : ∀ y ∈ l, y ∈ cu.pb) : CurSub (cu.setPb l i) cu := by
+  rw [Cur.setPb_eq]; exact ⟨fun _ h ↦ h, fun _ h ↦ h, h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h,
+    fun _ h ↦ h, fun _ h ↦ h⟩
+theorem Cur.sub_setRb {cu : Cur} {l : List CRun} {i : ℕ} (h : ∀ y ∈ l, y ∈ cu.rb) : CurSub (cu.setRb l i) cu := by
+  rw [Cur.setRb_eq]; exact ⟨fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h,
+    fun _ h ↦ h, fun _ h ↦ h⟩
+theorem Cur.sub_setMb {cu : Cur} {l : List (ℕ × CCell)} {i : ℕ} (h : ∀ y ∈ l, y ∈ cu.mb) :
+    CurSub (cu.setMb l i) cu := by
+  rw [Cur.setMb_eq]; exact ⟨fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, h, fun _ h ↦ h, fun _ h ↦ h,
+    fun _ h ↦ h, fun _ h ↦ h⟩
+theorem Cur.sub_setPp {cu : Cur} {l : List (CCell × List ℕ)} (h : ∀ y ∈ l, y ∈ cu.pp) : CurSub (cu.setPp l) cu := by
+  rw [Cur.setPp_eq]; exact ⟨fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, h, fun _ h ↦ h,
+    fun _ h ↦ h, fun _ h ↦ h⟩
+theorem Cur.sub_setQa {cu : Cur} {l : List (CRun × List ℕ)} (h : ∀ y ∈ l, y ∈ cu.qa) : CurSub (cu.setQa l) cu := by
+  rw [Cur.setQa_eq]; exact ⟨fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, h,
+    fun _ h ↦ h, fun _ h ↦ h⟩
+theorem Cur.sub_setFb {cu : Cur} {l : List (CCell × List ℕ)} {i : ℕ} (h : ∀ y ∈ l, y ∈ cu.fb) :
+    CurSub (cu.setFb l i) cu := by
+  rw [Cur.setFb_eq]; exact ⟨fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h,
+    fun _ h ↦ h, h, fun _ h ↦ h⟩
+theorem Cur.sub_setQb {cu : Cur} {l : List (CRun × List ℕ)} {i : ℕ} (h : ∀ y ∈ l, y ∈ cu.qb) :
+    CurSub (cu.setQb l i) cu := by
+  rw [Cur.setQb_eq]; exact ⟨fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h,
+    fun _ h ↦ h, fun _ h ↦ h, h⟩
+
 theorem preV_cur {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
     (h : PreV sl cn cu x k cn' cu' e) : CurSub cu' cu := by
   cases h with
-  | pt hpa => exact ⟨tail_sub hpa, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h⟩
-  | run _ hra => exact ⟨nil_sub, tail_sub hra, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h⟩
+  | pt hpa => exact Cur.sub_setPa (tail_sub hpa)
+  | run _ hra => exact Cur.sub_setRa (tail_sub hra)
+  | pf _ _ hpp => exact Cur.sub_setPp (tail_sub hpp)
+  | q _ _ _ hqa => exact Cur.sub_setQa (tail_sub hqa)
 
 theorem loopRetV_cur {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
     (h : LoopRetV m ip ei cn cu x k cn' cu' e) : CurSub cu' cu := by
   cases h with
-  | pt hpa => exact ⟨tail_sub hpa, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h⟩
-  | run _ hra => exact ⟨nil_sub, tail_sub hra, nil_sub, nil_sub, nil_sub⟩
-  | acc _ hra => exact ⟨nil_sub, tail_sub hra, nil_sub, nil_sub, nil_sub⟩
+  | pt hpa => exact Cur.sub_setPa (tail_sub hpa)
+  | run _ hra => exact Cur.sub_setRa (tail_sub hra)
+  | acc _ hra => exact Cur.sub_setRa (tail_sub hra)
 
 /-- **An item takes entries of the lists.** -/
 theorem one_cur {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ}
-    {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex')) : CurSub cu' cu := by
+    {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex')) :
+    CurSub cu' cu := by
   cases one_view h with
   | stmt _ _ _ _ h =>
     cases stmtItem_view h with
     | call _ h =>
       cases h with
       | pre h => exact preV_cur h
-      | post _ _ _ hs => exact ⟨nil_sub, nil_sub, (skipTo_mem hs).2, fun _ h ↦ h, fun _ h ↦ h⟩
-      | postR _ _ _ hs => exact ⟨nil_sub, nil_sub, fun _ h ↦ h, (skipTo_mem hs).2, fun _ h ↦ h⟩
-      | retM _ _ _ hs => exact ⟨nil_sub, nil_sub, fun _ h ↦ h, fun _ h ↦ h, (skipTo_mem hs).2⟩
+      | post _ _ hs => exact Cur.sub_setPb (skipTo_mem hs).2
+      | postR _ _ _ hs => exact Cur.sub_setRb (skipTo_mem hs).2
+      | postQ _ _ _ hs => exact Cur.sub_setQb (skipTo_mem hs).2
+      | postP _ _ hs => exact Cur.sub_setFb (skipTo_mem hs).2
+      | retM _ _ hs => exact Cur.sub_setMb (skipTo_mem hs).2
     | callIf _ h =>
       cases h with
       | pre h => exact preV_cur h
       | sum => exact .refl _
-      | run _ _ _ _ _ _ hs => exact ⟨nil_sub, nil_sub, fun _ h ↦ h, (skipTo_mem hs).2, fun _ h ↦ h⟩
+      | run _ _ _ _ _ hs => exact Cur.sub_setRb (skipTo_mem hs).2
     | ret _ _ h =>
       cases h with
       | pre h => exact preV_cur h
-      | retM _ _ hmb => exact ⟨nil_sub, nil_sub, nil_sub, nil_sub, tail_sub hmb⟩
+      | retM _ hmb => exact Cur.sub_setMb (tail_sub hmb)
     | loopRet _ _ h => exact loopRetV_cur h
     | _ => exact .refl _
   | _ => exact .refl _
@@ -95,33 +139,35 @@ theorem path_cur {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
 
 /-! ## Expectations -/
 
-/-- **What an expectation promises**: a guarantee run's row satisfies `P`, once a product base's factors give its
-word. -/
-def ExSem (T : Tabs) (σ : Val) (P : PRun → Prop) : Ex → Prop
+/-- **What an expectation promises**: a guarantee run's row satisfies `P`, a guarantee pointer run's row (the run,
+its offsets' count) `Pq`, once a product base's factors give its word. -/
+def ExSem (T : Tabs) (σ : Val) (P : PRun → Prop) (Pq : PRun → ℕ → Prop) : Ex → Prop
   | .rdef c0 S lo hi => P ⟨dec T c0, S, dec T lo, dec T hi⟩
-  | .fac l acc fin nx => (dec T fin).valW (vw σ) = (dec T acc).valW (vw σ) * facW σ l → ExSem T σ P nx
+  | .qdef c0 S lo hi k => Pq ⟨dec T c0, S, dec T lo, dec T hi⟩ k
+  | .fac l acc fin nx => (dec T fin).valW (vw σ) = (dec T acc).valW (vw σ) * facW σ l → ExSem T σ P Pq nx
   | _ => True
 
 variable {T : Tabs} {S : Sem} {q : ℕ}
 
-theorem exSem_srcEx {σ : Val} {P : PRun → Prop} (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : ExSem T σ P (srcEx r lv l) := by
+theorem exSem_srcEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) :
+    ExSem T σ P Pq (srcEx r lv l) := by
   unfold srcEx; split <;> trivial
 
-theorem exSem_sigCellX_of {σ : Val} {P : PRun → Prop} {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv v off c : ℕ}
-    {nx e : Ex} (hs : sigCellX sl cc lv v off c nx = some e) (hnx : ExSem T σ P nx) : ExSem T σ P e := by
+theorem exSem_sigCellX_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv v off c : ℕ}
+    {nx e : Ex} (hs : sigCellX sl cc lv v off c nx = some e) (hnx : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
   rcases sigCellX_cases hs with ⟨-, -, fl, -, -, rfl⟩ | ⟨-, -, rfl⟩
   exacts [fun _ ↦ hnx, hnx]
 
-theorem exSem_sigRun_of {σ : Val} {P : PRun → Prop} {sl : ℕ → Option (ℕ × ℕ)} {s' : CRun} {x : ℕ} {nx e : Ex}
-    (hs : sigRun sl s' x nx = some e) (hnx : ExSem T σ P nx) : ExSem T σ P e := by
+theorem exSem_sigRun_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {s' : CRun} {x : ℕ} {nx e : Ex}
+    (hs : sigRun sl s' x nx = some e) (hnx : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
   unfold sigRun at hs
   exact exSem_sigCellX_of (cond_none hs).2 hnx
 
 /-- An expectation after a signature cell, from the cell's word. -/
 theorem exSem_sigCellX (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E}
-    (hsl : SlotOk S.σ sl w) {P : PRun → Prop} {cc : CCell} {lv r v off c : ℕ} {nx e : Ex}
+    (hsl : SlotOk S.σ sl w) {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {cc : CCell} {lv r v off c : ℕ} {nx e : Ex}
     (hs : sigCellX sl cc lv v off c nx = some e) (hc : CellChk T q lv r v off c = true)
-    (hnx : (dec T c).valW (vw S.σ) = cc.valW w → ExSem T S.σ P nx) : ExSem T S.σ P e := by
+    (hnx : (dec T c).valW (vw S.σ) = cc.valW w → ExSem T S.σ P Pq nx) : ExSem T S.σ P Pq e := by
   rcases sigCellX_cases hs with ⟨-, -, fl, -, -, rfl⟩ | ⟨h2, -, rfl⟩
   · exact fun hf ↦ hnx (sigCellX_valW h0 hE hsl hs hc fun _ fl' he ↦ by cases he; exact hf)
   · exact hnx (sigCellX_valW h0 hE hsl hs hc fun h ↦ absurd h h2)
@@ -153,13 +199,13 @@ theorem sigIdx_valW (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × 
 
 /-- **An expectation after a signature run** (`sigRun`, kind 19), from the run's base and bounds at the slots. -/
 theorem exSem_sigRun (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E} (hsl : SlotOk S.σ sl w)
-    {P : PRun → Prop} {s' : CRun} {x : ℕ} {nx e : Ex} (hs : sigRun sl s' x nx = some e)
+    {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {s' : CRun} {x : ℕ} {nx e : Ex} (hs : sigRun sl s' x nx = some e)
     (hd : dRun T x q (fld x 89 1048576) (fld x 25 18446744073709551616) (fld x 109 1048576) (fld x 129 1048576)
       (fld x 233 18446744073709551616) = true)
     (hnx : (dec T (fld x 25 18446744073709551616)).valW (vw S.σ) = s'.base.valW w →
       (dec T (fld x 169 18446744073709551616)).valW (vw S.σ) = (idxC s'.lo).valW w →
-      (dec T (fld x 233 18446744073709551616)).valW (vw S.σ) = (idxC s'.hi).valW w → ExSem T S.σ P nx) :
-    ExSem T S.σ P e := by
+      (dec T (fld x 233 18446744073709551616)).valW (vw S.σ) = (idxC s'.hi).valW w → ExSem T S.σ P Pq nx) :
+    ExSem T S.σ P Pq e := by
   unfold sigRun at hs
   obtain ⟨hidx, hs⟩ := cond_none hs
   simp only [Bool.and_eq_true] at hidx
@@ -187,11 +233,11 @@ theorem run_of_post {rd : Reader} {σ : Val} {W : K → Prop} {G : HSig} {ws : L
 
 /-- **An item keeps what is expected sound**, a statement's own item by `hstmt`. -/
 theorem exSem_one {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {so : Option Stmt} {c : Ctx}
-    {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} {P : PRun → Prop}
+    {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} {P : PRun → Prop} {Pq : PRun → ℕ → Prop}
     (ho : one g q (siOf g q c so) c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q)
-    (hex : ExSem g.T S.σ P ex)
+    (hex : ExSem g.T S.σ P Pq ex)
     (hstmt : ∀ s cn'' cu'' ex'', so = some s → stmtItem g q s c cn cu x (x % 32) = some (cn'', cu'', ex'') →
-      ExSem g.T S.σ P ex'') : ExSem g.T S.σ P ex' := by
+      ExSem g.T S.σ P Pq ex'') : ExSem g.T S.σ P Pq ex' := by
   cases one_view ho with
   | facEnd hk hY hX hZ hJ hfin =>
     have := fac_valW (q := q) hp hE (hxq ▸ item_k hIx hk (by omega))
@@ -207,8 +253,17 @@ theorem exSem_one {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {so : O
   | stmt _ _ _ hs h => exact hstmt _ _ _ _ hs h
   | _ => trivial
 
-theorem loopRetV_ex {σ : Val} {P : PRun → Prop} {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn}
-    {cu' : Cur} {e : Ex} (h : LoopRetV m ip ei cn cu x k cn' cu' e) : ExSem T σ P e := by
+/-- A needed point, run, pointer fact or pointer run's item expects a witness or nothing. -/
+theorem preV_ex {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur}
+    {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex} (h : PreV sl cn cu x k cn' cu' e) : ExSem T σ P Pq e := by
+  cases h with
+  | pt _ _ _ _ he => exact exSem_sigCellX_of he trivial
+  | run _ _ _ _ he => exact exSem_sigRun_of he trivial
+  | pf _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+  | q _ _ _ _ _ _ he => exact exSem_sigRun_of he trivial
+
+theorem loopRetV_ex {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn}
+    {cu' : Cur} {e : Ex} (h : LoopRetV m ip ei cn cu x k cn' cu' e) : ExSem T σ P Pq e := by
   cases h with
   | pt _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
   | run _ _ _ _ _ he => exact exSem_sigRun_of he trivial
@@ -218,9 +273,9 @@ theorem loopRetV_ex {σ : Val} {P : PRun → Prop} {m ip : ℕ} {ei : CIdx} {cn 
 any `P`. -/
 theorem path_noCall {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {s : Stmt}
     (hs : ∀ f args rets, s ≠ .call f args rets) (hs' : ∀ cv f args, s ≠ .callIf cv f args) {c : Ctx}
-    {pp fs : List Fr} {cn0 : Cn} {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} {P : PRun → Prop}
+    {pp fs : List Fr} {cn0 : Cn} {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} {P : PRun → Prop} {Pq : PRun → ℕ → Prop}
     (h : Path g q (some s) c pp fs cn0 (curOf g s) .none L cn cu ex)
-    (hI : ∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) : ExSem g.T S.σ P ex := by
+    (hI : ∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) : ExSem g.T S.σ P Pq ex := by
   induction h with
   | refl => trivial
   | @tail L cn cu ex x cn' cu' ex' _ ho ih =>
@@ -235,23 +290,23 @@ theorem path_noCall {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {s : 
     | callIf h1 => exact absurd h1 (hs' _ _ _)
     | ret _ _ h =>
       cases h with
-      | pre h =>
-        cases h with
-        | pt _ _ _ _ he => exact exSem_sigCellX_of he trivial
-        | run _ _ _ _ he => exact exSem_sigRun_of he trivial
-      | retM _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+      | pre h => exact preV_ex h
+      | retM _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
     | loopRet _ _ h => exact loopRetV_ex h
     | _ => trivial
 
 /-- **At a call**, what its items expect is sound, given that each run the callee guarantees, at the call's slots,
-satisfies `P`. -/
+satisfies `P`, and each pointer run, with its offsets' count, `Pq`. -/
 theorem path_call {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {f : String}
-    {args rets : List V} {w : ℕ → E} (hsl : SlotOk S.σ (callSlot args rets (g.sigOf f).retM) w) {P : PRun → Prop}
+    {args rets : List V} {w : ℕ → E} (hsl : SlotOk S.σ (callSlot args rets (g.sigOf f).retM) w) {P : PRun → Prop} {Pq : PRun → ℕ → Prop}
     (hP : ∀ s' ∈ (g.sigOf f).postR, ∀ R : PRun, R.stride = s'.stride → R.base.valW (vw S.σ) = s'.base.valW w →
-      R.lo.valW (vw S.σ) = (idxC s'.lo).valW w → R.hi.valW (vw S.σ) = (idxC s'.hi).valW w → P R) {c : Ctx}
+      R.lo.valW (vw S.σ) = (idxC s'.lo).valW w → R.hi.valW (vw S.σ) = (idxC s'.hi).valW w → P R)
+    (hPq : ∀ s' offs, (s', offs) ∈ (g.sigOf f).postPR → ∀ R : PRun, R.stride = s'.stride →
+      R.base.valW (vw S.σ) = s'.base.valW w → R.lo.valW (vw S.σ) = (idxC s'.lo).valW w →
+      R.hi.valW (vw S.σ) = (idxC s'.hi).valW w → Pq R (rngGot offs)) {c : Ctx}
     {pp fs : List Fr} {cn0 : Cn} {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex}
     (h : Path g q (some (.call f args rets)) c pp fs cn0 (curOf g (.call f args rets)) .none L cn cu ex)
-    (hI : ∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) : ExSem g.T S.σ P ex := by
+    (hI : ∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) : ExSem g.T S.σ P Pq ex := by
   induction h with
   | refl => trivial
   | @tail L cn cu ex x cn' cu' ex' hpa ho ih =>
@@ -265,16 +320,18 @@ theorem path_call {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hE : GoodE g.
     | call h1 hc =>
       cases h1
       cases hc with
-      | pre h =>
-        cases h with
-        | pt _ _ _ _ he => exact exSem_sigCellX_of he trivial
-        | run _ _ _ _ he => exact exSem_sigRun_of he trivial
-      | post _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
-      | retM _ _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
-      | @postR s' _ _ _ _ hk hsk _ he =>
+      | pre h => exact preV_ex h
+      | post _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+      | postP _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+      | retM _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+      | @postR s' _ _ _ hk _ hsk he =>
         have hs' : s' ∈ (g.sigOf f).postR := (path_cur hpa).rb _ (skipTo_mem hsk).1
         exact exSem_sigRun h0 hE hsl he (hx.2 ▸ def_run (item_k hx.1 hk (by omega))) fun hb hl hh ↦
           hP s' hs' _ rfl hb hl hh
+      | @postQ s' offs _ _ _ hk _ hsk _ he =>
+        have hs' : (s', offs) ∈ (g.sigOf f).postPR := (path_cur hpa).qb _ (skipTo_mem hsk).1
+        exact exSem_sigRun h0 hE hsl he (hx.2 ▸ def_run (item_k hx.1 hk (by omega))) fun hb hl hh ↦
+          hPq s' offs hs' _ rfl hb hl hh
     | load h1 => cases h1
     | loadW h1 => cases h1
     | log2 h1 => cases h1
@@ -307,10 +364,11 @@ theorem def_sum {x p r1 c : ℕ} (h : defItem T x 25 p r1 c = true) :
 /-- **An item at a conditional call keeps its guard's sum.** -/
 theorem one_sumOk {g : G} (hG : GoodAt g.T S q) {cv : V} {f : String} {args : List V} {c : Ctx} {pp fs : List Fr}
     {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex}
-    (ho : one g q (siOf g q c (some (.callIf cv f args))) c pp fs cn cu ex x = some (cn', cu', ex')) (hIx : item g.T x = true)
-    (hxq : fld x 5 1048576 = q) (h : SumOk g.T S.σ cv cn) : SumOk g.T S.σ cv cn' := by
+    (ho : one g q (siOf g q c (some (.callIf cv f args))) c pp fs cn cu ex x = some (cn', cu', ex'))
+    (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q) (h : SumOk g.T S.σ cv cn) : SumOk g.T S.σ cv cn' := by
   cases one_view ho with
   | rdef => exact sumOk_congr (by cases cn; rfl) h
+  | qdef => exact sumOk_congr (by cases cn; rfl) h
   | fact => exact sumOk_congr (by cases cn; rfl) h
   | base => exact sumOk_congr (by cases cn; rfl) h
   | joinW => exact sumOk_congr (by cases cn; rfl) h
@@ -325,7 +383,7 @@ theorem one_sumOk {g : G} (hG : GoodAt g.T S q) {cv : V} {f : String} {args : Li
       cases hc with
       | pre hp => rw [preV_cn hp]; exact h
       | run => exact h
-      | sum _ _ hk _ hcv =>
+      | sum _ hk _ hcv =>
         intro _
         refine ⟨_, _, fld_lt _ _ _ (by norm_num), fld_lt _ _ _ (by norm_num), by cases cn; rfl, ?_⟩
         have hd := def_sum (item_k hIx hk (by omega))
@@ -355,13 +413,13 @@ theorem one_sumOk {g : G} (hG : GoodAt g.T S q) {cv : V} {f : String} {args : Li
 /-- **At a conditional call**, its guard's sum is kept, and what its items expect is sound, given that each run
 the callee guarantees, at the call's slots, with the guard the sum of its bounds, satisfies `P`. -/
 theorem path_callIf {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {cv : V} {f : String}
-    {args : List V} {w : ℕ → E} (hsl : SlotOk S.σ (argSlot args) w) {P : PRun → Prop}
+    {args : List V} {w : ℕ → E} (hsl : SlotOk S.σ (argSlot args) w) {P : PRun → Prop} {Pq : PRun → ℕ → Prop}
     (hP : ∀ s' ∈ (g.sigOf f).postR, ∀ R : PRun, R.stride = s'.stride → R.base.valW (vw S.σ) = s'.base.valW w →
       R.lo.valW (vw S.σ) = (idxC s'.lo).valW w → R.hi.valW (vw S.σ) = (idxC s'.hi).valW w →
       S.σ cv = R.lo.valW (vw S.σ) + R.hi.valW (vw S.σ) → P R) {c : Ctx}
     {pp fs : List Fr} {cn0 : Cn} (hs0 : cn0.s = 0) {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex}
     (h : Path g q (some (.callIf cv f args)) c pp fs cn0 (curOf g (.callIf cv f args)) .none L cn cu ex)
-    (hI : ∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) : SumOk g.T S.σ cv cn ∧ ExSem g.T S.σ P ex := by
+    (hI : ∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) : SumOk g.T S.σ cv cn ∧ ExSem g.T S.σ P Pq ex := by
   induction h with
   | refl => exact ⟨fun h ↦ absurd hs0 h, trivial⟩
   | @tail L cn cu ex x cn' cu' ex' hpa ho ih =>
@@ -376,12 +434,9 @@ theorem path_callIf {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt
     | callIf h1 hc =>
       cases h1
       cases hc with
-      | pre h =>
-        cases h with
-        | pt _ _ _ _ he => exact exSem_sigCellX_of he trivial
-        | run _ _ _ _ he => exact exSem_sigRun_of he trivial
+      | pre h => exact preV_ex h
       | sum => trivial
-      | @run s' _ _ _ _ hk _ hs0' hJX hsk he =>
+      | @run s' _ _ _ hk _ hs0' hJX hsk he =>
         have hs' : s' ∈ (g.sigOf f).postR := (path_cur hpa).rb _ (skipTo_mem hsk).1
         obtain ⟨J, X, hJ, hX, hsJ, hsum⟩ := hS hs0'
         have hlo := fld_lt x 169 18446744073709551616 (by norm_num)

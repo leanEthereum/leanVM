@@ -81,6 +81,18 @@ theorem def_rdef (h : defItem T x 21 p r1 c = true) :
     dRdef T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
+theorem def_pf (h : defItem T x 12 p r1 c = true) :
+    dPf T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
+  simp only [defItem, natSeq_eq] at h; exact h
+
+theorem def_pfd (h : defItem T x 28 p r1 c = true) :
+    dPfd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
+  simp only [defItem, natSeq_eq] at h; exact h
+
+theorem def_qd (h : defItem T x 29 p r1 c = true) :
+    dQd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
+  simp only [defItem, natSeq_eq] at h; exact h
+
 theorem def_add (h : defItem T x 24 p r1 c = true) :
     dAdd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
@@ -95,19 +107,19 @@ end
 /-! ## Walks -/
 
 /-- **A walk of the body `ss`** (`walk_spec`): the state before each position, the steps, the exit's items, every
-item checked, the counters at the tables' counts, the entry runs' rows. -/
+item checked, the counters at the tables' counts, the entry rows live everywhere. -/
 structure Wk (g : G) (ss : List Stmt) where
   F : ℕ → WS
   I0 : List ℕ
-  nR0 : ℕ
   wX : WS
   hn : sizeL ss < 1048575
-  hF0 : F 0 = ⟨I0, [], 0, nR0, 0, 0, 0⟩
+  hfr0 : (F 0).fr = []
+  hI0 : (F 0).I = I0
   hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))
   hx : stepWith g (sizeL ss) (root (sizeL ss)) noItem Cur.e (fun _ _ => true) (fun _ => []) (F (sizeL ss)) = some wX
   hI : ∀ x ∈ I0, item g.T x = true
-  hc : ∀ i ≤ 4, ctr i (cs wX) = cnt g.T i
-  hR0 : ∀ r < nR0, lane g.T.R (5 * r + 4) = FULL
+  hc : ∀ i ≤ 6, ctr i (cs wX) = cnt g.T i
+  hE : ∀ i ≤ 6, ∀ r < ctr i (cs (F 0)), scOf g.T i r = FULL
 
 variable {g : G} {ss : List Stmt}
 
@@ -128,7 +140,7 @@ def FactAt (W : Wk g ss) (r q : ℕ) (so : Option Stmt) (c : Ctx) (pp fs : List 
 
 /-- **The origin of row `r` of table `i`, with its key.** -/
 inductive Org (W : Wk g ss) : ℕ → ℕ → ℕ → Prop
-  | entry {r : ℕ} : r < W.nR0 → Org W 1 r 0
+  | entry {i r : ℕ} : i ≤ 6 → r < ctr i (cs (W.F 0)) → Org W i r 0
   | base {r : ℕ} : scOf g.T 3 r = FULL → (∀ rd V σ, (envOf g.T r).Holds rd V σ) → Org W 3 r 0
   | fact {r q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {x : ℕ} : FactAt W r q so c pp fs x →
       scOf g.T 2 r = factSc q c → Org W 2 r (q * 3145728 + 1048576)
@@ -141,7 +153,7 @@ inductive Org (W : Wk g ss) : ℕ → ℕ → ℕ → Prop
 
 /-! ## Origins -/
 
-theorem bump_idx {cn cn' : Cn} {j i : ℕ} (h : Bump cn cn' j) (hi : i ≤ 4) (he : ctr i cn' = ctr i cn + 1) :
+theorem bump_idx {cn cn' : Cn} {j i : ℕ} (h : Bump cn cn' j) (hi : i ≤ 6) (he : ctr i cn' = ctr i cn + 1) :
     i = j := by
   have := h i hi
   split at this
@@ -208,7 +220,7 @@ theorem dLoad_sc {T : Tabs} {x p r1 c r2 r3 X : ℕ} (h : dLoad T x p r1 c r2 r3
 /-- **A row a statement's item defines** has the scope `defSc`. -/
 theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
     (hI : item g.T x = true) (hq : fld x 5 1048576 = q) (hv : stmtItem g q s c cn cu x (x % 32) = some (cn', cu', e))
-    {i : ℕ} (hi : i ≤ 4) (he : ctr i cn' = ctr i cn + 1) (hr : ctr i cn < cnt g.T i) (hnW : g.T.nW ≤ 1048575) :
+    {i : ℕ} (hi : i ≤ 6) (he : ctr i cn' = ctr i cn + 1) (hr : ctr i cn < cnt g.T i) (hnW : g.T.nW ≤ 1048575) :
     scOf g.T i (ctr i cn) = defSc q c := by
   subst hq
   cases stmtItem_view hv with
@@ -261,13 +273,20 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
   | call _ hc =>
     cases hc with
     | pre h => rw [preV_cn h] at he; omega
-    | post _ _ hk _ _ h85 hX =>
+    | post _ hk _ _ h85 hX =>
       obtain rfl := bump_idx (bump_w cn) hi he
       have := dLoad_sc (def_load (item_k hI hk (by omega))) (by have : cn.nW < g.T.nW := hr; omega)
       rw [h85, hX] at this
       exact this
     | postR => omega
-    | retM _ _ hk _ _ h25 hX =>
+    | postQ => omega
+    | postP _ hk _ _ h85 hX =>
+      obtain rfl := bump_idx (bump_pf cn) hi he
+      show lane g.T.PF (3 * cn.nPF + 2) = _
+      have h := def_pfd (item_k hI hk (by omega))
+      simp only [dPfd, natSeq_eq, Bool.and_eq_true] at h
+      rw [← h85, ← hX, beq_t h.2]
+    | retM _ hk _ _ h25 hX =>
       obtain rfl := bump_idx (bump_e cn) hi he
       show lane g.T.E (3 * cn.nE + 2) = _
       rw [← h25, ← hX]
@@ -287,18 +306,12 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
   | loopRet _ _ h => rw [loopRetV_cn h] at he; omega
 
 /-- **Every row of a walk has an origin.** -/
-theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 4) (hr : r < cnt g.T i) :
+theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 6) (hr : r < cnt g.T i) :
     ∃ k, Org W i r k := by
-  have h0 : (W.F 0).fr = [] := by rw [W.hF0]
-  have hI0 : (W.F 0).I = W.I0 := by rw [W.hF0]
+  have h0 := W.hfr0
+  have hI0 := W.hI0
   by_cases hlt : r < ctr i (cs (W.F 0))
-  · have : i = 1 ∧ r < W.nR0 := by
-      rw [W.hF0] at hlt
-      match i, hi with
-      | 0, _ | 2, _ | 3, _ | 4, _ => exact absurd hlt (Nat.not_lt_zero _)
-      | 1, _ => exact ⟨rfl, hlt⟩
-    obtain ⟨rfl, h⟩ := this
-    exact ⟨0, .entry h⟩
+  · exact ⟨0, .entry hi hlt⟩
   have h2 : r < ctr i (cs W.wX) := by rw [W.hc i hi]; exact hr
   obtain ⟨q, so, c, pp, fs, hsite, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, hx, hL1, hL2, hxq, hpa, ho, e1,
     e2, hst⟩ := walk_row_all W.hn h0 W.hs W.hx hi (by omega) h2
@@ -319,6 +332,18 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
       have h := def_rdef (item_k hIx hk (by omega))
       simp only [dRdef, Bool.and_eq_true] at h
       show lane g.T.R (5 * fld x 89 1048576 + 4) = _
+      rw [beq_t h.2, h305]
+    · rcases path_exit hpa with h | ⟨_, _, _, h⟩ <;> cases h
+  | witQ => omega
+  | qdef hk h25 _ _ _ _ _ h305 =>
+    obtain rfl := bump_idx (bump_q cn1) hi (by rw [e1, e2])
+    rcases hsite with ⟨s, rfl, hat, rfl, -, hin⟩ | ⟨-, rfl, -⟩
+    · refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, _, _, _, L1, L2, cnE, cuE, hin, hx, hL1, hL2, hxq, hpa, ho, e1, e2, hst,
+        by omega, by omega, by omega⟩ ?_⟩
+      obtain rfl : fld x 89 1048576 = r := h25.trans e1
+      have h := def_qd (item_k hIx hk (by omega))
+      simp only [dQd, Bool.and_eq_true] at h
+      show lane g.T.Q (6 * fld x 89 1048576 + 5) = _
       rw [beq_t h.2, h305]
     · rcases path_exit hpa with h | ⟨_, _, _, h⟩ <;> cases h
   | fact hk h25 hX hJ =>
@@ -376,8 +401,8 @@ theorem org_bound (W : Wk g ss) {i r k : ℕ} (h : Org W i r k) :
   have hn := W.hn
   have hf := full_lanes
   cases h with
-  | entry hr =>
-    rw [show scOf g.T 1 r = FULL from W.hR0 r hr]
+  | entry hi hr =>
+    rw [W.hE _ hi r hr]
     exact ⟨by omega, fun h ↦ by omega, fun _ _ ↦ by omega⟩
   | base hsc _ =>
     rw [hsc]
@@ -442,15 +467,15 @@ runs), what a fact is established from (`hfact`: the `E` rows live at its site, 
 statement's) and what a defined row is (`hdef`: the rows live at its statement). -/
 theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
     (hP : ∀ k < g.T.nP, ∀ q, S.Hd (.w (dec g.T (lane g.T.P k))) q)
-    (hR0 : ∀ r < W.nR0, ∀ q, S.Hd (.run (runOf g.T r)) q)
+    (hE : ∀ i ≤ 6, ∀ r < ctr i (cs (W.F 0)), ∀ q, S.Hd (rowF g.T i r) q)
     (hfact : ∀ r q so c pp fs x, FactAt W r q so c pp fs x →
       (∀ r' < g.T.nE, live (lane g.T.E (3 * r' + 2)) q = true → S.Hd (envOf g.T r') q) → (so.isSome → S.Runs q) →
       S.Hd (factOf g.T r) q)
-    (hdef : ∀ i r q s c, i ≤ 4 → r < cnt g.T i → DefAt W i r q s c → GoodAt g.T S q → S.Runs q → S.HM (q + 1) →
+    (hdef : ∀ i r q s c, i ≤ 6 → r < cnt g.T i → DefAt W i r q s c → GoodAt g.T S q → S.Runs q → S.HM (q + 1) →
       S.Hd (rowF g.T i r) (q + 1)) :
-    ∀ i ≤ 4, ∀ r < cnt g.T i, S.RowOk (rowF g.T i r) (scOf g.T i r) := by
+    ∀ i ≤ 6, ∀ r < cnt g.T i, S.RowOk (rowF g.T i r) (scOf g.T i r) := by
   have hn : sizeL S.ss < 1048576 := by have := W.hn; omega
-  suffices h : ∀ k i r, i ≤ 4 → r < cnt g.T i → Org W i r k → S.RowOk (rowF g.T i r) (scOf g.T i r) by
+  suffices h : ∀ k i r, i ≤ 6 → r < cnt g.T i → Org W i r k → S.RowOk (rowF g.T i r) (scOf g.T i r) by
     intro i hi r hr
     obtain ⟨k, hk⟩ := org_of W hnW hi hr
     exact h k i r hi hr hk
@@ -458,11 +483,11 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
   induction k using Nat.strong_induction_on with
   | _ k ih =>
   intro i r hi hr ho
-  have below : ∀ i' r', i' ≤ 4 → r' < cnt g.T i' → (∀ k', Org W i' r' k' → k' < k) →
+  have below : ∀ i' r', i' ≤ 6 → r' < cnt g.T i' → (∀ k', Org W i' r' k' → k' < k) →
       S.RowOk (rowF g.T i' r') (scOf g.T i' r') := fun i' r' hi' hr' hlt ↦ by
     obtain ⟨k', hk'⟩ := org_of W hnW hi' hr'
     exact ih k' (hlt k' hk') i' r' hi' hr' hk'
-  have liveAt : ∀ q, q * 3145728 + 1048576 < k → S.Runs q → S.HM q → ∀ i' ≤ 4, ∀ r' < cnt g.T i',
+  have liveAt : ∀ q, q * 3145728 + 1048576 < k → S.Runs q → S.HM q → ∀ i' ≤ 6, ∀ r' < cnt g.T i',
       live (scOf g.T i' r') q = true → S.Hd (rowF g.T i' r') q := fun q hk hrq hm i' hi' r' hr' hl ↦ by
     have hl' := live_iff.mp hl
     refine (below i' r' hi' hr' fun k' hk' ↦ ?_).1 q hl'.1 hl'.2 hrq hm
@@ -477,7 +502,7 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
     have : sLo (scOf g.T 3 r') * 3145728 ≤ q * 3145728 := Nat.mul_le_mul_right _ hl'.1
     omega
   cases ho with
-  | entry hr0 => exact Sem.rowOk_all (hR0 r hr0) _
+  | entry hi hr0 => exact Sem.rowOk_all (hE _ hi r hr0) _
   | base _ hall => exact Sem.rowOk_all (fun _ ↦ hall _ _ _) _
   | @fact _ q so c pp fs x hfa hsc =>
     rw [hsc]
@@ -490,6 +515,7 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
       refine ⟨fun q' h1 h2 _ _ ↦ by omega, fun _ _ ↦ hfact _ _ _ _ _ _ _ hfa (fun r' hr' hl ↦ ?_) fun h ↦ by cases h⟩
       obtain ⟨k', hk'⟩ := org_of W hnW (i := 3) (by omega) hr'
       cases hk' with
+      | entry _ he => exact hE 3 (by omega) r' he _
       | base _ hall => exact hall _ _ _
       | join hi => omega
       | @dflt _ _ q' _ c' hd hsc' =>

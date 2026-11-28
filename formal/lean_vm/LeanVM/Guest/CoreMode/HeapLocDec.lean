@@ -389,6 +389,112 @@ theorem HFact.run_preRow (h0 : B0 T) {m : ℕ} {G : HSig} (h : preROk T m G.ghos
   rw [hs] at this
   exact this
 
+/-! ## Pointer rows -/
+
+theorem isRange_spec : ∀ {l : List ℕ} {i : ℕ}, isRange l i = true → l = List.range' i l.length
+  | [], _, _ => rfl
+  | o :: l, i, h => by
+    have h' : (Nat.beq o i && isRange l (i + 1)) = true := h
+    simp only [Bool.and_eq_true] at h'
+    rw [beq_t h'.1]
+    conv_lhs => rw [isRange_spec h'.2]
+    rfl
+
+/-- **A guaranteed list's range** (`rngGot`): each of its offsets in the list. -/
+theorem rngGot_mem {l : List ℕ} {o : ℕ} (h : o < rngGot l) : o ∈ l := by
+  unfold rngGot at h
+  cases hr : isRange l 0
+  · rw [hr, Bool.cond_false] at h; cases h
+  · rw [hr, Bool.cond_true] at h
+    have hl := isRange_spec hr
+    exact hl ▸ List.mem_range'_1.mpr ⟨Nat.zero_le _, by omega⟩
+
+/-- **A needed list's range** (`rngOf`), below `2^20`: its offsets those below it. -/
+theorem rngOf_lt {l : List ℕ} {Z : ℕ} (h : rngOf l = Z) (hZ : Z < 1048576) {o : ℕ} (ho : o ∈ l) : o < Z := by
+  unfold rngOf at h
+  cases hr : isRange l 0
+  · rw [hr, Bool.cond_false] at h; omega
+  · rw [hr, Bool.cond_true] at h
+    have hl := isRange_spec hr
+    have := (List.mem_range'_1.mp (show o ∈ List.range' 0 l.length from hl ▸ ho)).2
+    omega
+
+theorem ptrSet_mono {rd : Reader} {a x : K} {l l' : List ℕ} (h : ∀ o ∈ l, o ∈ l') (hx : PtrSet rd a l x) :
+    PtrSet rd a l' x := by
+  obtain ⟨w, hw, o, ho, rfl⟩ := hx
+  exact ⟨w, hw, o, h o ho, rfl⟩
+
+/-- The pointer fact a `PF` row names: the cells at the offsets `[0, k)` past the word at its cell written. -/
+def pfOf (T : Tabs) (r : ℕ) : HFact := .ptr (dec T (lane T.PF (3 * r))) (List.range (lane T.PF (3 * r + 1)))
+
+/-- The run of a `Q` row. -/
+def qrOf (T : Tabs) (r : ℕ) : PRun :=
+  ⟨dec T (lane T.Q (6 * r)), lane T.Q (6 * r + 1), dec T (lane T.Q (6 * r + 2)), dec T (lane T.Q (6 * r + 3))⟩
+
+/-- The pointer run a `Q` row names: at each cell of its run, the cells at the offsets `[0, k)` past its word. -/
+def qOf (T : Tabs) (r : ℕ) : HFact := .ptrRun (qrOf T r) (List.range (lane T.Q (6 * r + 4)))
+
+theorem prePOk_rec {m gh : ℕ} : ∀ (preP : List (CCell × List ℕ)) (k : ℕ),
+    List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
+      (fun p _ r k ↦ cellIs T m gh (lane T.PF (3 * k)) p.1 && Nat.beq (lane T.PF (3 * k + 1)) (rngGot p.2) &&
+        Nat.beq (lane T.PF (3 * k + 2)) FULL && r (k + 1)) preP k = true →
+    ∀ i p, preP[i]? = some p → cellIs T m gh (lane T.PF (3 * (k + i))) p.1 = true ∧
+      lane T.PF (3 * (k + i) + 1) = rngGot p.2 ∧ lane T.PF (3 * (k + i) + 2) = FULL
+  | [], _, _, _, _, hc => by cases hc
+  | q :: preP, k, h, i, c, hc => by
+    simp only [Bool.and_eq_true] at h
+    cases i with
+    | zero => cases hc; exact ⟨h.1.1.1, beq_t h.1.1.2, beq_t h.1.2⟩
+    | succ i => rw [show k + (i + 1) = k + 1 + i by omega]; exact prePOk_rec preP (k + 1) h.2 i c hc
+
+theorem preQOk_rec {m gh : ℕ} : ∀ (prePR : List (CRun × List ℕ)) (k : ℕ),
+    List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
+      (fun p _ r k ↦ cellIs T m gh (lane T.Q (6 * k)) p.1.base && Nat.beq (lane T.Q (6 * k + 1)) p.1.stride &&
+        idxIs T m gh (lane T.Q (6 * k + 2)) p.1.lo && idxIs T m gh (lane T.Q (6 * k + 3)) p.1.hi &&
+        Nat.beq (lane T.Q (6 * k + 4)) (rngGot p.2) && Nat.beq (lane T.Q (6 * k + 5)) FULL && r (k + 1)) prePR k =
+      true →
+    ∀ i p, prePR[i]? = some p → cellIs T m gh (lane T.Q (6 * (k + i))) p.1.base = true ∧
+      lane T.Q (6 * (k + i) + 1) = p.1.stride ∧ idxIs T m gh (lane T.Q (6 * (k + i) + 2)) p.1.lo = true ∧
+      idxIs T m gh (lane T.Q (6 * (k + i) + 3)) p.1.hi = true ∧ lane T.Q (6 * (k + i) + 4) = rngGot p.2 ∧
+      lane T.Q (6 * (k + i) + 5) = FULL
+  | [], _, _, _, _, hc => by cases hc
+  | q :: prePR, k, h, i, c, hc => by
+    simp only [Bool.and_eq_true] at h
+    cases i with
+    | zero =>
+      cases hc
+      exact ⟨h.1.1.1.1.1.1, beq_t h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, beq_t h.1.1.2, beq_t h.1.2⟩
+    | succ i => rw [show k + (i + 1) = k + 1 + i by omega]; exact preQOk_rec prePR (k + 1) h.2 i c hc
+
+/-- **An entry pointer fact row holds** where the own preconditions are written, and is live everywhere. -/
+theorem HFact.ptr_preRow {m : ℕ} {G : HSig} (h : prePOk T m G.ghosts G.preP = true) {k : ℕ}
+    (hk : k < G.preP.length) {rd : Reader} {σ : Val} {W : K → Prop}
+    (hW : ∀ x, PreSet rd G (slotsOf σ m G) x → W x) :
+    (pfOf T k).Holds rd W σ ∧ lane T.PF (3 * k + 2) = FULL := by
+  obtain ⟨p, hkp⟩ : ∃ p, G.preP[k]? = some p := ⟨G.preP[k], List.getElem?_eq_getElem hk⟩
+  have := prePOk_rec G.preP 0 h k p hkp
+  rw [Nat.zero_add] at this
+  obtain ⟨hc, hn, hf⟩ := this
+  refine ⟨fun x hx ↦ hW x (.inr (.inl ⟨p, List.mem_of_getElem? hkp, ?_⟩)), hf⟩
+  rw [addr_eq, CCell.addrW, valW_cellIs hc σ G le_rfl, ← CCell.addrW] at hx
+  exact ptrSet_mono (fun o ho ↦ rngGot_mem (hn ▸ List.mem_range.mp ho)) hx
+
+/-- **An entry pointer run row holds** where the own preconditions are written, and is live everywhere. -/
+theorem HFact.ptrRun_preRow (h0 : B0 T) {m : ℕ} {G : HSig} (h : preQOk T m G.ghosts G.prePR = true) {k : ℕ}
+    (hk : k < G.prePR.length) {rd : Reader} {σ : Val} {W : K → Prop}
+    (hW : ∀ x, PreSet rd G (slotsOf σ m G) x → W x) :
+    (qOf T k).Holds rd W σ ∧ lane T.Q (6 * k + 5) = FULL := by
+  obtain ⟨p, hkp⟩ : ∃ p, G.prePR[k]? = some p := ⟨G.prePR[k], List.getElem?_eq_getElem hk⟩
+  have := preQOk_rec G.prePR 0 h k p hkp
+  rw [Nat.zero_add] at this
+  obtain ⟨hb, hs, hl, hh, hn, hf⟩ := this
+  refine ⟨fun a ha x hx ↦ hW x (.inr (.inr ⟨p, List.mem_of_getElem? hkp, a, ?_, ?_⟩)), hf⟩
+  · have := (runSet_congr (valW_cellIs hb σ G le_rfl) (valW_idxIs h0 hl σ G le_rfl) (valW_idxIs h0 hh σ G le_rfl)
+      (S := lane T.Q (6 * k + 1))).mp ha
+    rw [hs] at this
+    exact this
+  · exact ptrSet_mono (fun o ho ↦ rngGot_mem (hn ▸ List.mem_range.mp ho)) hx
+
 /-! ## Scopes -/
 
 /-- A scope's first live position, its end, and its block's start. -/

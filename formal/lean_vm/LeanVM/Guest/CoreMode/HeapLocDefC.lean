@@ -35,6 +35,24 @@ theorem dRdef_run {T : Tabs} {x p r1 c r2 r3 X : ℕ} (h : dRdef T x p r1 c r2 r
   simp only [runOf]
   rw [beq_t h.1.1.1.1.2, beq_t h.1.1.1.2, beq_t h.1.1.2, beq_t h.1.2]
 
+theorem dQd_run {T : Tabs} {x p r1 c r2 r3 X : ℕ} (h : dQd T x p r1 c r2 r3 X = true) :
+    qrOf T r1 = ⟨dec T c, r3, dec T (fld x 169 18446744073709551616), dec T X⟩ ∧
+      lane T.Q (6 * r1 + 4) = fld x 149 1048576 := by
+  simp only [dQd, Bool.and_eq_true] at h
+  simp only [qrOf]
+  rw [beq_t h.1.1.1.1.1.2, beq_t h.1.1.1.1.2, beq_t h.1.1.1.2, beq_t h.1.1.2]
+  exact ⟨rfl, beq_t h.1.2⟩
+
+/-- **A pointer run a call guarantees** (`postPR`), instantiated at its slots, its offsets `[0, rngGot offs)`, is
+written where its guarantees are. -/
+theorem ptrRun_of_post {rd : Reader} {σ : Val} {W : K → Prop} {G : HSig} {ws : List E}
+    (hW : ∀ x, PostSet rd G ws x → W x) {s' : CRun} {offs : List ℕ} (hs' : (s', offs) ∈ G.postPR) {R : PRun}
+    (hS : R.stride = s'.stride) (hb : R.base.valW (vw σ) = s'.base.valW (slotW ws))
+    (hl : R.lo.valW (vw σ) = (idxC s'.lo).valW (slotW ws)) (hh : R.hi.valW (vw σ) = (idxC s'.hi).valW (slotW ws)) :
+    (HFact.ptrRun R (List.range (rngGot offs))).Holds rd W σ := fun a ha x hx ↦
+  hW x (.inr (.inl (.inr ⟨(s', offs), hs', a, by rw [CRun.Set, ← hS]; exact (runSet_congr hb hl hh).mp ha,
+    ptrSet_mono (fun o ho ↦ rngGot_mem (List.mem_range.mp ho)) hx⟩)))
+
 theorem sigCellX_fac_ne {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv v off c : ℕ} {nx : Ex} {fl : List (ℕ × ℕ × ℕ)}
     (h : sigCellX sl cc lv v off c nx = some (.fac fl cc.off c nx)) (hlv : lv = 2) : fl ≠ [] := by
   rcases sigCellX_cases h with ⟨-, -, fl', hne, -, he⟩ | ⟨h2, -, -⟩
@@ -49,7 +67,7 @@ theorem evM_call (hS : S.Ok) {q : ℕ} {f : String} {args rets : List V} {c : Ct
 
 /-- **The row a call's item defines holds after it.** -/
 theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = true) (hnW : g.T.nW ≤ 1048575)
-    (hsig : g.sigOf = S.sigOf) {i r q : ℕ} {f : String} {args rets : List V} {c : Ctx} (hi : i ≤ 4)
+    (hsig : g.sigOf = S.sigOf) {i r q : ℕ} {f : String} {args rets : List V} {c : Ctx} (hi : i ≤ 6)
     (hrc : r < cnt g.T i) (hd : DefAt W i r q (.call f args rets) c) (hG : GoodAt g.T S q) (hr : S.Runs q)
     (hm : S.HM (q + 1)) : S.Hd (rowF g.T i r) (q + 1) := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, hL1, hL2, hxq, hpa, ho, e1, e2, hst, h11,
@@ -65,6 +83,7 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
   cases one_view ho with
   | wit => omega
   | witR => omega
+  | witQ => omega
   | facEnd => omega
   | facMid => omega
   | src => omega
@@ -75,11 +94,22 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
   | rdef hk h25 hc0 hS' hlo hhi _ =>
     obtain rfl := bump_idx (bump_r cn1) hi (by rw [e1, e2])
     obtain rfl : fld x 89 1048576 = r := h25.trans e1
-    have hex := path_call (P := fun R ↦ (HFact.run R).Holds S.rd (S.W (q + 1)) S.σ) h0 hp hG.E hsl
-      (fun s' hs' _ hR hb hl hh ↦ run_of_post hW hs' hR hb hl hh) hpa hI1
+    have hex := path_call (P := fun R ↦ (HFact.run R).Holds S.rd (S.W (q + 1)) S.σ) (Pq := fun _ _ ↦ True) h0 hp
+      hG.E hsl (fun s' hs' _ hR hb hl hh ↦ run_of_post hW hs' hR hb hl hh) (fun _ _ _ _ _ _ _ _ ↦ trivial) hpa hI1
     have h := def_rdef (item_k hIx hk (by omega))
     show (HFact.run (runOf g.T (fld x 89 1048576))).Holds S.rd (S.W (q + 1)) S.σ
     rw [dRdef_run h, hc0, hS', hlo, hhi]
+    exact hex
+  | qdef hk h25 hc0 hS' hlo hhi hk' _ =>
+    obtain rfl := bump_idx (bump_q cn1) hi (by rw [e1, e2])
+    obtain rfl : fld x 89 1048576 = r := h25.trans e1
+    have hex := path_call (P := fun _ ↦ True)
+      (Pq := fun R k ↦ (HFact.ptrRun R (List.range k)).Holds S.rd (S.W (q + 1)) S.σ) h0 hp hG.E hsl
+      (fun _ _ _ _ _ _ _ ↦ trivial) (fun s' offs hs' _ hR hb hl hh ↦ ptrRun_of_post hW hs' hR hb hl hh) hpa hI1
+    obtain ⟨hq, hn⟩ := dQd_run (def_qd (item_k hIx hk (by omega)))
+    show (HFact.ptrRun (qrOf g.T (fld x 89 1048576)) (List.range (lane g.T.Q (6 * fld x 89 1048576 + 4)))).Holds
+      S.rd (S.W (q + 1)) S.σ
+    rw [hq, hn, hc0, hS', hlo, hhi, hk']
     exact hex
   | stmt _ _ _ hs h' =>
     have hv := stmtItem_view h'
@@ -91,7 +121,23 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
       cases hc with
       | pre h => rw [preV_cn h] at e2; omega
       | postR => omega
-      | @post s' pb e _ _ hk hsk _ h85 _ he =>
+      | postQ => omega
+      | @postP s' offs fb e _ hk hsk hJ h85 _ he =>
+        obtain rfl := bump_idx (bump_pf cn1) hi (by rw [e1, e2])
+        obtain rfl : fld x 149 1048576 = r := h85.trans e1
+        have hs' : (s', offs) ∈ (g.sigOf f).postP := (path_cur hpa).fb _ (skipTo_mem hsk).1
+        have hd := def_pfd (item_k hIx hk (by omega))
+        simp only [dPfd, natSeq_eq, Bool.and_eq_true] at hd
+        obtain ⟨⟨⟨⟨hc, -⟩, hcl⟩, hJl⟩, -⟩ := hd
+        have hval := sigCellX_valW h0 hG.E hsl he (hxq ▸ (siteCell_eq .. ▸ hc)) fun h2 fl hfl ↦ by
+          subst hfl
+          exact (steps_fac hp hG.E (sigCellX_fac_ne he h2) hst hI2).1
+        show (pfOf g.T (fld x 149 1048576)).Holds S.rd (S.W (q + 1)) S.σ
+        intro y hy
+        rw [beq_t hcl, beq_t hJl, hJ, addr_eq, CCell.addrW, hval] at hy
+        exact hW y (.inr (.inl (.inl ⟨(s', offs), hs',
+          ptrSet_mono (fun o ho ↦ rngGot_mem (List.mem_range.mp ho)) hy⟩)))
+      | @post s' pb e _ hk hsk _ h85 _ he =>
         obtain rfl := bump_idx (bump_w cn1) hi (by rw [e1, e2])
         obtain rfl : fld x 149 1048576 = r := h85.trans e1
         have hs' : s' ∈ (g.sigOf f).post := (path_cur hpa).pb _ (skipTo_mem hsk).1
@@ -108,7 +154,7 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
         show S.W (q + 1) ((dec g.T (lane g.T.W (2 * fld x 149 1048576))).addr S.σ)
         rw [hrow, addr_eq, CCell.addrW, hval]
         exact hW _ (.inl (.inl ⟨s', hs', rfl⟩))
-      | @retM j s' mb v e _ _ hk hsk hnth h25 _ hvJ he =>
+      | @retM j s' mb v e _ hk hsk hnth h25 _ hvJ he =>
         obtain rfl := bump_idx (bump_e cn1) hi (by rw [e1, e2])
         obtain rfl : fld x 89 1048576 = r := h25.trans e1
         have hjs : (j, s') ∈ (g.sigOf f).retM := (path_cur hpa).mb _ (skipTo_mem hsk).1
@@ -150,7 +196,7 @@ theorem run_empty {rd : Reader} {σ : Val} {W : K → Prop} {R : PRun}
 /-- **The row a conditional call's item defines holds after it**: a guarantee run with the guard's operands as
 bounds. -/
 theorem callIf_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = true) (hsig : g.sigOf = S.sigOf)
-    {i r q : ℕ} {cv : V} {f : String} {args : List V} {c : Ctx} (hi : i ≤ 4)
+    {i r q : ℕ} {cv : V} {f : String} {args : List V} {c : Ctx} (hi : i ≤ 6)
     (hd : DefAt W i r q (.callIf cv f args) c) (hG : GoodAt g.T S q) (hr : S.Runs q) :
     S.Hd (rowF g.T i r) (q + 1) := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, hL1, -, hxq, hpa, ho, e1, e2, -, h11,
@@ -160,6 +206,7 @@ theorem callIf_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T =
   cases one_view ho with
   | wit => omega
   | witR => omega
+  | witQ => omega
   | facEnd => omega
   | facMid => omega
   | src => omega
@@ -167,10 +214,12 @@ theorem callIf_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T =
   | base hk => exact absurd hk h13
   | joinW hk => exact absurd hk h16
   | joinR hk => exact absurd hk h16
+  | qdef => exact ((path_callIf (P := fun _ ↦ True) (Pq := fun _ _ ↦ False) h0 hp hG (slotOk_arg S.σ args [])
+      (fun _ _ _ _ _ _ _ _ ↦ trivial) rfl hpa hI1).2).elim
   | rdef hk h25 hc0 hS' hlo hhi _ =>
     obtain rfl := bump_idx (bump_r cn1) hi (by rw [e1, e2])
     obtain rfl : fld x 89 1048576 = r := h25.trans e1
-    have hex := (path_callIf (P := fun R ↦ (HFact.run R).Holds S.rd (S.W (q + 1)) S.σ) h0 hp hG
+    have hex := (path_callIf (P := fun R ↦ (HFact.run R).Holds S.rd (S.W (q + 1)) S.σ) (Pq := fun _ _ ↦ True) h0 hp hG
       (slotOk_arg S.σ args []) (fun s' hs' R hR hb hl hh hsum ↦ ?_) rfl hpa hI1).2
     · have h := def_rdef (item_k hIx hk (by omega))
       show (HFact.run (runOf g.T (fld x 89 1048576))).Holds S.rd (S.W (q + 1)) S.σ
@@ -218,6 +267,7 @@ theorem noDef (hp : prodsOk g.T = true) {i r q : ℕ} {s : Stmt} {c : Ctx} (hs :
   cases one_view ho with
   | wit => omega
   | witR => omega
+  | witQ => omega
   | facEnd => omega
   | facMid => omega
   | src => omega
@@ -225,7 +275,8 @@ theorem noDef (hp : prodsOk g.T = true) {i r q : ℕ} {s : Stmt} {c : Ctx} (hs :
   | base hk => exact absurd hk h13
   | joinW hk => exact absurd hk h16
   | joinR hk => exact absurd hk h16
-  | rdef => exact path_noCall (S := S) (P := fun _ ↦ False) hp hG.E hs1 hs2 hpa hI1
+  | rdef => exact path_noCall (S := S) (P := fun _ ↦ False) (Pq := fun _ _ ↦ True) hp hG.E hs1 hs2 hpa hI1
+  | qdef => exact path_noCall (S := S) (P := fun _ ↦ True) (Pq := fun _ _ ↦ False) hp hG.E hs1 hs2 hpa hI1
   | stmt _ _ _ hss h' =>
     cases hss
     cases stmtItem_view h' with
@@ -247,7 +298,7 @@ theorem noDef (hp : prodsOk g.T = true) {i r q : ℕ} {s : Stmt} {c : Ctx} (hs :
 
 /-- **Every row a statement defines holds after it** (`rows_ok`'s `hdef`). -/
 theorem def_ok (W : Wk g S.ss) (hS : S.Ok) (hpw : g.pows.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = true)
-    (hnW : g.T.nW ≤ 1048575) (hsig : g.sigOf = S.sigOf) {i r q : ℕ} {s : Stmt} {c : Ctx} (hi : i ≤ 4)
+    (hnW : g.T.nW ≤ 1048575) (hsig : g.sigOf = S.sigOf) {i r q : ℕ} {s : Stmt} {c : Ctx} (hi : i ≤ 6)
     (hrc : r < cnt g.T i) (hd : DefAt W i r q s c) (hG : GoodAt g.T S q) (hr : S.Runs q) (hm : S.HM (q + 1)) :
     S.Hd (rowF g.T i r) (q + 1) := by
   cases s with

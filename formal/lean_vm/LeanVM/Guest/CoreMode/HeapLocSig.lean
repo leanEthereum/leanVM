@@ -40,6 +40,9 @@ pointer of value `v` (its row `r`) plus `off`. -/
 def CellChk (T : Tabs) (p lv r v off c : ℕ) : Bool :=
   cond (Nat.beq lv 1) (Nat.blt off 4294967296 && Nat.beq c off) (Nat.beq lv 2 || ptrIs T p r v off c)
 
+theorem siteCell_eq (T : Tabs) (p r1 v off lv c : ℕ) : siteCell T p r1 v off lv c = CellChk T p lv r1 v off c :=
+  rfl
+
 theorem gpow_zero : ofK (addressOfIndex 0) = 1 := by rw [addressOfIndex, pow_zero, ofK_one]
 
 theorem gpow_add (a b : ℕ) : ofK (addressOfIndex (a + b)) = ofK (addressOfIndex a) * ofK (addressOfIndex b) := by

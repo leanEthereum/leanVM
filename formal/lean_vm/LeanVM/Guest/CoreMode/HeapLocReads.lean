@@ -31,6 +31,7 @@ theorem k_setW (cn : Cn) (v : ℕ) : (cn.setW v).k = cn.k := by cases cn; rfl
 theorem k_setR (cn : Cn) (v : ℕ) : (cn.setR v).k = cn.k := by cases cn; rfl
 theorem k_setF (cn : Cn) (v : ℕ) : (cn.setF v).k = cn.k := by cases cn; rfl
 theorem k_setE (cn : Cn) (v : ℕ) : (cn.setE v).k = cn.k := by cases cn; rfl
+theorem k_setQ (cn : Cn) (v : ℕ) : (cn.setQ v).k = cn.k := by cases cn; rfl
 theorem k_setK (cn : Cn) (v : ℕ) : (cn.setK v).k = v := by cases cn; rfl
 
 /-- **A read item's cell** (kind 7, `lv = 0`, a witness after it): written at `q`, the pointer's cell plus `r3`. -/
@@ -157,7 +158,9 @@ theorem steps_load (h0 : B0 g.T) (hp : prodsOk g.T = true) (hS0 : g.T.nS = 0) (h
     cases one_view ho with
     | wit => exact steps_load h0 hp hS0 hG hrd hst hI' hk0 hkE
     | witR => exact steps_load h0 hp hS0 hG hrd hst hI' hk0 hkE
+    | witQ => exact steps_load h0 hp hS0 hG hrd hst hI' hk0 hkE
     | rdef => exact steps_load h0 hp hS0 hG hrd hst hI' (by rw [k_setR, hk0]) hkE
+    | qdef => exact steps_load h0 hp hS0 hG hrd hst hI' (by rw [k_setQ, hk0]) hkE
     | facEnd => exact steps_load h0 hp hS0 hG hrd hst hI' hk0 hkE
     | facMid => exact steps_load h0 hp hS0 hG hrd hst hI' hk0 hkE
     | src => exact steps_load h0 hp hS0 hG hrd hst hI' hk0 hkE
@@ -209,7 +212,9 @@ theorem steps_bits (h0 : B0 g.T) (hp : prodsOk g.T = true) (hS0 : g.T.nS = 0) (h
     cases one_view ho with
     | wit => exact steps_bits h0 hp hS0 hG hst hI' k hk1 hk2
     | witR => exact steps_bits h0 hp hS0 hG hst hI' k hk1 hk2
+    | witQ => exact steps_bits h0 hp hS0 hG hst hI' k hk1 hk2
     | rdef => exact steps_bits h0 hp hS0 hG hst hI' k (by rw [k_setR]; exact hk1) hk2
+    | qdef => exact steps_bits h0 hp hS0 hG hst hI' k (by rw [k_setQ]; exact hk1) hk2
     | facEnd => exact steps_bits h0 hp hS0 hG hst hI' k hk1 hk2
     | facMid => exact steps_bits h0 hp hS0 hG hst hI' k hk1 hk2
     | src => exact steps_bits h0 hp hS0 hG hst hI' k hk1 hk2
@@ -269,8 +274,8 @@ theorem steps_retM (h0 : B0 g.T) (hp : prodsOk g.T = true) (hS0 : g.T.nS = 0) (h
       | ret h1 _ hr =>
         cases h1
         cases hr with
-        | pre h => cases h <;> exact keep rfl
-        | @retM j s' mb v e _ _ hmb hnth hk hvJ he =>
+        | pre h => exact keep (by cases h <;> (cases cu; rfl))
+        | @retM j s' mb v e _ hmb hnth hk hvJ he =>
           intro jc hjc
           rw [hmb] at hjc
           rcases List.mem_cons.mp hjc with rfl | hjc
@@ -305,13 +310,13 @@ each checked and of the position, its obligations met. -/
 theorem pos_steps {ss : List Stmt} (W : Wk g ss) {q : ℕ} {s : Stmt} {c : Ctx} (hat : AtB ss q s c) :
     ∃ pp fs L cnE cuE, Steps g q (some s) c pp fs L (cs (W.F q)) (curOf g s) .none cnE cuE ∧
       (∀ y ∈ L, item g.T y = true ∧ fld y 5 1048576 = q) ∧ fin g s cnE.k cuE = true := by
-  have h0 : (W.F 0).fr = [] := by rw [W.hF0]
+  have h0 := W.hfr0
   have hq : q < sizeL ss := by have := hat.range; have := size_pos s; omega
   obtain ⟨s', c', fs1, L, cnE, cuE, hat', -, -, hI, hL, hst, hf, -⟩ := walk_pos W.hn h0 W.hs hq
   obtain ⟨rfl, rfl⟩ := atL_unique hat hat'
   refine ⟨_, fs1, L, cnE, cuE, hst, fun y hy ↦ ⟨W.hI y ?_, hL y hy⟩, hf⟩
   have := walk_suffix W.hn h0 W.hs q hq.le y (by rw [hI]; exact List.mem_append_left _ hy)
-  rwa [W.hF0] at this
+  rwa [W.hI0] at this
 
 end
 

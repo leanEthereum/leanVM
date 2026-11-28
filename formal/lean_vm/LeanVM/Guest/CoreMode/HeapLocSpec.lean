@@ -60,9 +60,10 @@ theorem item_def {x : ℕ} (h : item T x = true) (hk : 7 ≤ x % 32) :
 /-- **What `entryOk` checks.** -/
 theorem entryOk_parts {n m : ℕ} {H : HCert} (h : entryOk T n m H = true) :
     tabsOk T n = true ∧ prodsOk T = true ∧ preOk T m H.sig.pre = true ∧
-      preROk T m H.sig.ghosts H.sig.preR = true ∧ T.nK = H.reads.length ∧ keysGo T H.reads 0 0 = true := by
+      preROk T m H.sig.ghosts H.sig.preR = true ∧ prePOk T m H.sig.ghosts H.sig.preP = true ∧
+      preQOk T m H.sig.ghosts H.sig.prePR = true ∧ T.nK = H.reads.length ∧ keysGo T H.reads 0 0 = true := by
   simp only [entryOk, Bool.and_eq_true] at h
-  exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, beq_t h.1.2, h.2⟩
+  exact ⟨h.1.1.1.1.1.1.1, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, beq_t h.1.2, h.2⟩
 
 /-- **What `tabsOk` checks.** -/
 theorem tabsOk_parts {n : ℕ} (h : tabsOk T n = true) : T.nS = 0 ∧ B0 T ∧ n < 1048575 ∧ T.nW ≤ 1048575 := by
@@ -85,7 +86,8 @@ theorem okBody_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HC
     (h : okBody T pows sigOf f H n ends I = true) :
     items T I = true ∧ paramsN f.params 0 = true ∧ H.fas = [] ∧ H.dups = [] ∧ H.arms = [] ∧ H.sig.term = [] ∧
       entryOk T n f.params.length H = true ∧ ∃ st, walk (gOf T pows sigOf f H) f.body n ends
-        (cut I [] 0 H.sig.preR.length 0 0 0) = some (n, st) ∧ done T st = true := by
+        (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length) = some (n, st) ∧
+        done T st = true := by
   simp only [okBody, okBodyW, preBody, Bool.and_eq_true, List.isEmpty_iff] at h
   obtain ⟨hit, ⟨⟨⟨⟨⟨⟨hp, hfa⟩, hd⟩, ha⟩, ht⟩, he⟩, hw⟩⟩ := h
   exact ⟨hit, hp, hfa, hd, ha, ht, he, walkOk_spec hw⟩
@@ -96,7 +98,8 @@ theorem okLoop_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HC
     items T I = true ∧ paramsN f.params 0 = true ∧ H.fas = [] ∧ H.dups = [] ∧ H.arms = [] ∧ H.sig.retM = [] ∧
       H.sig.postV = [] ∧ H.sig.retEq = [] ∧ H.sig.postQ = [] ∧ entryOk T n f.params.length H = true ∧
       (∃ ip ei endc, lpOf f H = some (ip, ei) ∧ endOf ei = some endc ∧ (loopShape f endc).isSome = true) ∧
-      ∃ st, walk (gOf T pows sigOf f H) f.body n ends (cut I [] 0 H.sig.preR.length 0 0 0) = some (n, st) ∧
+      ∃ st, walk (gOf T pows sigOf f H) f.body n ends
+        (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length) = some (n, st) ∧
         done T st = true := by
   simp only [okLoop, okLoopW, preLoop, Bool.and_eq_true, List.isEmpty_iff] at h
   obtain ⟨hit, ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hp, hfa⟩, hd⟩, ha⟩, hrm⟩, hpv⟩, hre⟩, hpq⟩, he⟩, hl⟩, hw⟩⟩ := h

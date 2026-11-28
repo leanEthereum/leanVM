@@ -42,13 +42,15 @@ def sumOf (T : Tabs) (r : ℕ) : HFact :=
   .sum (lane T.A (2 * r) % 2097152) (baseC (lane T.A (2 * r) / 2097152 % 2097152))
     (baseC (lane T.A (2 * r) / 4398046511104))
 
-/-- The row count of table `i`: `0` `W`, `1` `R`, `2` `F`, `3` `E`, else `A`. -/
+/-- The row count of table `i`: `0` `W`, `1` `R`, `2` `F`, `3` `E`, `4` `A`, `5` `PF`, else `Q`. -/
 def cnt (T : Tabs) : ℕ → ℕ
   | 0 => T.nW
   | 1 => T.nR
   | 2 => T.nF
   | 3 => T.nE
-  | _ => T.nA
+  | 4 => T.nA
+  | 5 => T.nPF
+  | _ => T.nQ
 
 /-- The scope lane of row `r` of table `i`. -/
 def scOf (T : Tabs) : ℕ → ℕ → ℕ
@@ -56,7 +58,9 @@ def scOf (T : Tabs) : ℕ → ℕ → ℕ
   | 1, r => lane T.R (5 * r + 4)
   | 2, r => lane T.F (3 * r + 2)
   | 3, r => lane T.E (3 * r + 2)
-  | _, r => lane T.A (2 * r + 1)
+  | 4, r => lane T.A (2 * r + 1)
+  | 5, r => lane T.PF (3 * r + 2)
+  | _, r => lane T.Q (6 * r + 5)
 
 /-- The fact of row `r` of table `i`. -/
 def rowF (T : Tabs) : ℕ → ℕ → HFact
@@ -64,7 +68,9 @@ def rowF (T : Tabs) : ℕ → ℕ → HFact
   | 1, r => .run (runOf T r)
   | 2, r => factOf T r
   | 3, r => envOf T r
-  | _, r => sumOf T r
+  | 4, r => sumOf T r
+  | 5, r => pfOf T r
+  | _, r => qOf T r
 
 /-- **The `E` rows live at `q` hold there.** -/
 def GoodE (T : Tabs) (S : Sem) (q : ℕ) : Prop := ∀ r < T.nE, live (lane T.E (3 * r + 2)) q = true → S.Hd (envOf T r) q
@@ -76,6 +82,8 @@ structure GoodAt (T : Tabs) (S : Sem) (q : ℕ) : Prop where
   F : ∀ r < T.nF, live (lane T.F (3 * r + 2)) q = true → S.Hd (factOf T r) q
   E : GoodE T S q
   A : ∀ r < T.nA, live (lane T.A (2 * r + 1)) q = true → S.Hd (sumOf T r) q
+  PF : ∀ r < T.nPF, live (lane T.PF (3 * r + 2)) q = true → S.Hd (pfOf T r) q
+  Q : ∀ r < T.nQ, live (lane T.Q (6 * r + 5)) q = true → S.Hd (qOf T r) q
   P : ∀ k < T.nP, S.Hd (.w (dec T (lane T.P k))) q
 
 /-- Adding one to the cell `x` does not carry into its id. -/
@@ -238,41 +246,47 @@ theorem dec_pred {x : ℕ} (h : 1 ≤ x % 4294967296) : dec T x = (dec T (x - 1)
   have e2 : x % 4294967296 = (x - 1) % 4294967296 + 1 := by omega
   simp only [dec, CCell.shift, e1, e2]
 
-/-- **A run inside a run** (kind 6, `cov`): the run `(c, r3, J, X)` written at `q`, its bounds within `R[r1]`'s by
-the case `lv` (lower) and `hv` (upper). `R.lo + 1` (`lv = 2`), `X - 1` (`hv = 3`), `R.hi + 1` (`hv = 4`) do not
-carry. -/
-theorem cov_run (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : witItem T x 6 q r1 c = true)
- :
-    S.Hd (.run ⟨dec T c, fld x 129 1048576, dec T (fld x 169 18446744073709551616),
-      dec T (fld x 233 18446744073709551616)⟩) q := by
-  unfold witItem runItem at h
-  simp only [natSeq_eq, show Nat.beq 6 0 = false from rfl, show Nat.beq 6 1 = false from rfl,
-    show Nat.beq 6 4 = false from rfl, show Nat.beq 6 2 = false from rfl, show Nat.beq 6 3 = false from rfl,
-    show Nat.beq 6 5 = false from rfl, show Nat.beq 6 6 = true from rfl, Bool.cond_false, Bool.true_and,
-    Bool.and_eq_true] at h
-  obtain ⟨⟨hr1, hlv⟩, ⟨⟨⟨hc, hS⟩, hlo⟩, hhi⟩⟩ := h
-  have hR := hG.R r1 (blt_t hr1) hlv
-  refine HFact.run_of_cov hR (by rw [beq_t hc]; rfl) (beq_t hS) ?_ ?_
+/-- **A run inside a run**: the same base and stride, its bounds within. -/
+theorem HFact.subR_of_cov {Q R : PRun} (hb : Q.base.valW (vw S.σ) = R.base.valW (vw S.σ)) (hS : Q.stride = R.stride)
+    (hlo : LoLe (vw S.σ) Q R) (hhi : HiLe (vw S.σ) Q R) : S.Hd (.subR Q R) q := by
+  rintro x ⟨ql, qh, j, hql, hqh, h1, h2, hx⟩
+  obtain ⟨rl, hrl, hl⟩ := hlo ql hql
+  obtain ⟨rh, hrh, hh⟩ := hhi qh hqh
+  rw [hb, hS] at hx
+  exact ⟨rl, rh, j, hrl, hrh, by omega, by omega, hx⟩
+
+/-- **A run inside a run** (`runItem`'s coverage, kinds 6 and 26): the run `(c, r3, J, X)` inside the run
+`(rb, rS, rlo, rhi)`, its bounds within by the case `lv` (lower) and `hv` (upper). `rlo + 1` (`lv = 2`), `X - 1`
+(`hv = 3`), `rhi + 1` (`hv = 4`) do not carry. -/
+theorem cov_sub (h0 : B0 T) (hG : GoodAt T S q) {x r2 c rb rS rlo rhi : ℕ}
+    (h : runItem T x 6 q r2 c rb rS rlo rhi = true) :
+    S.Hd (.subR ⟨dec T c, fld x 129 1048576, dec T (fld x 169 18446744073709551616),
+      dec T (fld x 233 18446744073709551616)⟩ ⟨dec T rb, rS, dec T rlo, dec T rhi⟩) q := by
+  unfold runItem at h
+  simp only [natSeq_eq, show Nat.beq 6 5 = false from rfl, show Nat.beq 6 6 = true from rfl, Bool.cond_false,
+    Bool.true_and, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨hc, hS⟩, hlo⟩, hhi⟩ := h
+  refine HFact.subR_of_cov (by rw [beq_t hc]) (beq_t hS) ?_ ?_
   · rcases cond_t hlo with ⟨e, hlo⟩ | ⟨-, hlo⟩
-    · exact loLe_eq (by simp only [runOf]; rw [beq_t hlo])
+    · exact loLe_eq (by rw [beq_t hlo])
     rcases cond_t hlo with ⟨e, hlo⟩ | ⟨e, hlo⟩
     · simp only [Bool.and_eq_true] at hlo
       have h1 := blt_t hlo.1; have h2 := ble_t hlo.2
-      exact loLe_const (by simp [dec_const h0 h1]) (by simp [runOf, dec_const h0 (lt_of_le_of_lt h2 h1)])
-        (by simp [runOf, dec_const h0 h1, dec_const h0 (lt_of_le_of_lt h2 h1)]; exact h2)
+      exact loLe_const (by simp [dec_const h0 h1]) (by simp [dec_const h0 (lt_of_le_of_lt h2 h1)])
+        (by simp [dec_const h0 h1, dec_const h0 (lt_of_le_of_lt h2 h1)]; exact h2)
         (by simp [dec_const h0 h1]; unfold capE; omega)
     · simp only [Bool.and_eq_true] at hlo
       obtain ⟨⟨⟨-, hnc⟩, hJ⟩, hF⟩ := hlo
       have hl := nc_of hnc
-      refine loLe_succ (by simp only [runOf]; rw [beq_t hJ, nadd, dec_succ hl]) (hG.lt hF)
+      refine loLe_succ (by rw [beq_t hJ, nadd, dec_succ hl]) (hG.lt hF)
   · rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e0, hhi⟩
-    · exact hiLe_eq (by simp only [runOf]; rw [beq_t hhi])
+    · exact hiLe_eq (by rw [beq_t hhi])
     rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e1, hhi⟩
     · simp only [Bool.and_eq_true] at hhi
       have h1 := blt_t hhi.1; have h2 := ble_t hhi.2
-      exact hiLe_const (by simp [dec_const h0 (lt_of_le_of_lt h2 h1)]) (by simp [runOf, dec_const h0 h1])
-        (by simp [runOf, dec_const h0 h1, dec_const h0 (lt_of_le_of_lt h2 h1)]; exact h2)
-        (by simp [runOf, dec_const h0 h1]; unfold capE; omega)
+      exact hiLe_const (by simp [dec_const h0 (lt_of_le_of_lt h2 h1)]) (by simp [dec_const h0 h1])
+        (by simp [dec_const h0 h1, dec_const h0 (lt_of_le_of_lt h2 h1)]; exact h2)
+        (by simp [dec_const h0 h1]; unfold capE; omega)
     rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e2, hhi⟩
     · exact hiLe_lt (hG.lt hhi)
     rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e3, hhi⟩
@@ -293,6 +307,36 @@ theorem cov_run (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : witItem T x 
       rw [factOf, beq_t hb, dec_const h0 hfa] at hF
       exact hiLe_constFact (by simp [dec_const h0 hq]) (by simp [dec_const h0 hq]; unfold capE; omega)
         (by unfold capE; omega) (by simp [dec_const h0 hq]; simp at hle; omega) hF
+
+/-- **A run inside a written run** (kind 6, `cov`): the run `(c, r3, J, X)` written at `q`, inside `R[r1]`. -/
+theorem cov_run (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : witItem T x 6 q r1 c = true) :
+    S.Hd (.run ⟨dec T c, fld x 129 1048576, dec T (fld x 169 18446744073709551616),
+      dec T (fld x 233 18446744073709551616)⟩) q := by
+  unfold witItem at h
+  simp only [natSeq_eq, show Nat.beq 6 0 = false from rfl, show Nat.beq 6 1 = false from rfl,
+    show Nat.beq 6 4 = false from rfl, show Nat.beq 6 2 = false from rfl, show Nat.beq 6 3 = false from rfl,
+    Bool.cond_false, Bool.and_eq_true] at h
+  obtain ⟨⟨hr1, hlv⟩, h⟩ := h
+  exact HFact.run_of_subR (cov_sub h0 hG h) (hG.R r1 (blt_t hr1) hlv)
+
+theorem def_qcov {x p r1 c : ℕ} (h : defItem T x 26 p r1 c = true) :
+    dQcov T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
+  simp only [defItem, natSeq_eq] at h; exact h
+
+/-- **A pointer run inside a live pointer run** (kind 26, `qcov`): at each cell of the run `(c, r3, J, X)` the cells at
+the offsets `[0, Z)` past its word written at `q`. -/
+theorem qcov_ptr (h0 : B0 T) (hG : GoodAt T S q) {x : ℕ} (h : defItem T x 26 q (fld x 89 1048576)
+    (fld x 25 18446744073709551616) = true) :
+    S.Hd (.ptrRun ⟨dec T (fld x 25 18446744073709551616), fld x 129 1048576, dec T (fld x 169 18446744073709551616),
+      dec T (fld x 233 18446744073709551616)⟩ (List.range (fld x 369 1048576))) q := by
+  have h := def_qcov h
+  simp only [dQcov, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨hr1, hlv⟩, hk⟩, hc⟩ := h
+  have hQ := hG.Q _ (blt_t hr1) hlv
+  have hs := cov_sub h0 hG hc
+  intro a ha y hy
+  exact hQ a (hs a ha) y (ptrSet_mono (fun o ho ↦ List.mem_range.mpr
+    (lt_of_lt_of_le (List.mem_range.mp ho) (ble_t hk))) hy)
 
 /-! ## Rows a statement defines -/
 
@@ -390,13 +434,15 @@ theorem defW_load (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c =
   · exact ⟨blt_t hw.1.1, beq_t hw.1.2, beq_t hw.2⟩
 
 /-- **The rows live at `q`, each holding there, and the preconditions' rows.** -/
-theorem goodAt_of (h : ∀ i ≤ 4, ∀ r < cnt T i, live (scOf T i r) q = true → S.Hd (rowF T i r) q)
+theorem goodAt_of (h : ∀ i ≤ 6, ∀ r < cnt T i, live (scOf T i r) q = true → S.Hd (rowF T i r) q)
     (hP : ∀ k < T.nP, S.Hd (.w (dec T (lane T.P k))) q) : GoodAt T S q where
   W r h1 h2 := h 0 (by omega) r h1 h2
   R r h1 h2 := h 1 (by omega) r h1 h2
   F r h1 h2 := h 2 (by omega) r h1 h2
   E r h1 h2 := h 3 (by omega) r h1 h2
   A r h1 h2 := h 4 (by omega) r h1 h2
+  PF r h1 h2 := h 5 (by omega) r h1 h2
+  Q r h1 h2 := h 6 (by omega) r h1 h2
   P := hP
 
 /-- **A heap hint's run** (kind 15, `hint` writing `len = J` words from `ptr·g^r3`): `R[r1]` is the run of its
