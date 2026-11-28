@@ -10,11 +10,14 @@
     reference (`hnext`) and `BoolB1a.reserveEB`;
   * `fromIterOptionEB`: `Vec<Option<E>>`'s `spec_from_iter_nested` over `xs.iter().map(Some)` with no abort
     (`FromIterOptB.FromIterSpecB`), over `hnext` and the bound's word in the static data (`hd`), `BoolB1a.allocW` and
-    `BoolB1a.reserveOptionEB`.
+    `BoolB1a.reserveOptionEB`;
+  * `tryMapClaimsB`: `<[usize; 2]>::try_map` with `verify_bus_balance`'s claim closure with no abort
+    (`TryMapB.SpecB`), over `hnext` and `BoolB1a.allocW`.
 
   ## Main results
 
-  * `placementNextB`, `placementNextW`, `specExtendEB`, `specExtendEW`, `fromIterOptionEB`, `fromIterOptionEW`
+  * `placementNextB`, `placementNextW`, `specExtendEB`, `specExtendEW`, `fromIterOptionEB`, `fromIterOptionEW`,
+    `tryMapClaimsB`, `tryMapClaimsW`
 -/
 
 import Rv64mc.Table.BoolB1a3
@@ -22,6 +25,7 @@ import Rv64mc.Table.LayoutLeafT
 import Rv64mc.Proof.Layout.PlacementNextB
 import Rv64mc.Proof.Runtime.SpecExtendB
 import Rv64mc.Proof.Runtime.FromIterOptB
+import Rv64mc.Proof.Bus.TryMapB
 
 namespace Rv64mc.Table.BoolB1a4
 
@@ -84,6 +88,22 @@ theorem fromIterOptionEW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_N
         (env.next m').toNat ≤ (env.next m).toNat + FromIterOptB.fioBudget regs m) Spec.Runtime.SretVecOut :=
   FromIterOptB.within (fromIterOptionEB env hnext hd) fun hE => fromIterOptionEB (env.lowerHeap hE) hnext hd
 
+theorem tryMapClaimsB (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    Proof.Bus.TryMapB.SpecB env (liftProg fns) Idx.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3
+      Needs.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3 :=
+  Proof.Bus.TryMapB.total env _ _ Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3.link
+    Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3.tmpl_eq
+    Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3.wf (by decide) (by decide) (by decide) (by decide)
+    (BoolB1a.allocW env hnext) (CopyUseT.memcpy env) (RuntimeT.handleError env) (RuntimeT.panicBoundsCheck env)
+
+theorem tryMapClaimsW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    HoldsT env (liftProg fns) Idx.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3
+      Needs.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3 (Proof.Bus.TryMapB.PreB env)
+      (fun regs m r' m' => Proof.Bus.TryMapT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + Proof.Bus.TryMapB.tmBudget regs m)
+      (fun regs _ => InRange (regs .x10) (2 * Layouts.ColumnClaim.byteSize)) :=
+  Proof.Bus.TryMapB.within (tryMapClaimsB env hnext) fun hE => tryMapClaimsB (env.lowerHeap hE) hnext
+
 end Rv64mc.Table.BoolB1a4
 
 /-- info: 'Rv64mc.Table.BoolB1a4.placementNextB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -109,3 +129,11 @@ end Rv64mc.Table.BoolB1a4
 /-- info: 'Rv64mc.Table.BoolB1a4.fromIterOptionEW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1a4.fromIterOptionEW
+
+/-- info: 'Rv64mc.Table.BoolB1a4.tryMapClaimsB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a4.tryMapClaimsB
+
+/-- info: 'Rv64mc.Table.BoolB1a4.tryMapClaimsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a4.tryMapClaimsW
