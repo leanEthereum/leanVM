@@ -5,6 +5,7 @@ import LeanVM.Compiler.Lines
 import LeanVM.Core.Text
 import Statement.Keccak
 import Statement.LeanVmVerifier
+import Statement.Verifier.Lib
 
 /-!
 # `guest-artifact`: the guest the Rust prover loads
@@ -86,7 +87,7 @@ def run (file : String) (digestFile : Option String) (checkOnly : Bool) : IO UIn
   else
   let core := fns.map (·.1.core)
   let text := s!"input {inputDigest core}\n\
-    iv {Text.hex (iv c logSize (Nat.le_of_not_gt h)).toBytes.toList}\n" ++ render c ++ renderLines lines
+    iv {Text.hex (KeccakHash.digestBytes (iv c logSize (Nat.le_of_not_gt h)))}\n" ++ render c ++ renderLines lines
   let digest := Text.hex (KeccakHash.digestBytes (Text.coreDigest core)) ++ "\n"
   let outputs := (file, text) :: digestFile.toList.map (·, digest)
   if checkOnly then
