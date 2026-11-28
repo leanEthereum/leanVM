@@ -68,8 +68,9 @@ an entry run of `R` by `preROk`, rows `0` to `|preR| - 1`); `P` rows by `preOk`;
 ## Item layout (bit offsets)
 
 `kind` 0 (5 bits), `p` 5 (20 bits), `c` 25 (64 bits), `r1` 89, `r2` 109, `r3` 129, `r4` 149 (20 bits each), `J` 169,
-`X` 233 (64 bits each), `lv` 297, `hv` 301 (4 bits each), `Y` 305 (64 bits), `Z` 369 (20 bits). The kernel hashes a
-numeral by its low 64 bits: they hold the cell, so the items at a position hash apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^21`,
+`X` 233 (64 bits each), `lv` 297, `hv` 301 (4 bits each), `Y` 305 (64 bits), `Z` 369 (20 bits), `Vl` 389, `Vh` 421
+(32 bits each). The kernel hashes a numeral by its low 64 bits: they hold the cell, so the items at a position hash
+apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^21`,
 `pk3 a b d = a + b * 2^21 + d * 2^42`, each value number below `2^21` (`pk2V`, `pk3V`).
 
 ## Item kinds
@@ -96,7 +97,7 @@ numeral by its low 64 bits: they hold the cell, so the items at a position hash 
 | 13 | `base` | `E[r1]`'s cell is its value's base, its scope `FULL` | `E[r1]` the next `E` row |
 | 14 | `div` | `E[r1] = (q, E[r2].cell / E[r3].cell, X)`, `E[r3]` a constant at most `E[r2]`'s offset (`c = pk3 q d b`) | a `mul d q b` or `mul d b q` |
 | 15 | `hint` | `R[r1] = (ptr cell + r3, 1, 0, J, X)`, ptr of value `c` as in kind 7 (`r2` its row) | a heap hint `(c, r3, J)`; `R[r1]` the next `R` row |
-| 19 | `irun` | the run `(c, _, J, X)`: base `ptrIs` (`E[r1]`, value `Y % 2^21`, offset `r4`) or (`hv` odd) a product (its factors next), bounds sides (`side`: `E[r2]`/`E[r3]` of values `Y / 2^21 % 2^21`, `Y / 2^42`, or those constants) | a signature run at the site (`sigRun`): a precondition or own guarantee (`lv = 0`, a run witness of kind 6 after it), a callee's `postR[Z]` (`lv = 1`, its row of kind 21 after it), at a conditional call with the bounds the guard's sum's operands. At a loop's `ret`, `hv / 2 = 1` the exit slots |
+| 19 | `irun` | the run `(c, _, J, X)`: base `ptrIs` (`E[r1]`, value `Y % 2^21`, offset `r4`) or (`hv` odd) a product (its factors next), bounds sides (`sideO`: `E[r2]`/`E[r3]` of values `Y / 2^21 % 2^21`, `Y / 2^42`, plus the offsets `Vl`, `Vh`, or those constants) | a signature run at the site (`sigRun`): a precondition or own guarantee (`lv = 0`, a run witness of kind 6 after it), a callee's `postR[Z]` (`lv = 1`, its row of kind 21 after it), at a conditional call with the bounds the guard's sum's operands. At a loop's `ret`, `hv / 2 = 1` the exit slots |
 | 20 | `iret` | `E[r1] = (J, c, X)`, `c` as kind 7 (`E[r2]`, value `Y`, offset `r3`; `lv = 1` the constant `r3`; `lv = 2` a product) | a callee's `retM[Z] = (j, m)`: `rets[j] = J`, `m` at the arguments; `E[r1]` the next `E` row |
 | 21 | `rdef` | `R[r1] = (c, r3, J, X, Y)` | the run of the kind 19 before it, `R[r1]` the next `R` row, `Y = defSc` |
 | 22 | `retm` | `E[r1]` live, of value `J` and cell `c`, `c` as kind 20 | the own `retM[k] = (j, m)` in order: `vs[j] = J`, `m` at the parameters |
@@ -146,7 +147,7 @@ constant.
   arguments; `callSlot`: a guarantee's are the arguments, then the returned words, each through the callee's `retM`
   when it lists it, one argument shifted; `retSlot`: the own guarantees' are the parameters, then the returned
   words): one slot to the first power, shifted, or a constant (`sigCell`), or any monomial over slots as a product of
-  its slots' cells (`sigCellX`, kind 23 per base); a run's bounds a slot or a constant (`sigIdx`). A callee's
+  its slots' cells (`sigCellX`, kind 23 per base); a run's bounds a slot, shifted, or a constant (`sigIdx`). A callee's
   guarantees and returned words' monomials define rows only if the certificate wants them.
 * **Conditional calls.** `callIf c f args` meets `f`'s preconditions at `args` (whatever `c`: stronger than needed);
   then, given the guard's sum `c = a + b` (kind 25, an `A` row from the `add`), it may define the rows of `f`'s
@@ -480,6 +481,11 @@ def ptrIs (T : Tabs) (p r v off c : ℕ) : Bool :=
 def side (T : Tabs) (p r v f : ℕ) : Bool :=
   cond (Nat.beq r 1048575) (Nat.blt v 4294967296 && Nat.beq f v) (isE T r p v && Nat.beq (lane T.E (3 * r + 1)) f)
 
+/-- A run bound's side `f`: the constant `v` (`r = NONE`), or the cell of environment row `r`, live at `p`, of value
+`v`, plus `o` (without carry). -/
+def sideO (T : Tabs) (p r v o f : ℕ) : Bool :=
+  cond (Nat.beq r 1048575) (Nat.blt v 4294967296 && Nat.beq f v) (isE T r p v && plus (lane T.E (3 * r + 1)) o f)
+
 /-- No row, a side the walk reads as a monomial: `2^20 - 2`. -/
 def MONO : ℕ := 1048574
 
@@ -662,8 +668,9 @@ set_option linter.unusedVariables false in
 /-- Kind 19. -/
 def dRun (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
   natSeq (fld x 305 18446744073709551616) fun Y => natSeq (fld x 149 1048576) fun r4 =>
-    (Nat.beq (Nat.mod (fld x 301 16) 2) 1 || ptrIs T p r1 (Nat.mod Y 2097152) r4 c) && side T p r2 (Nat.mod (Nat.div Y 2097152) 2097152) (fld x 169 18446744073709551616) &&
-      side T p r3 (Nat.div Y 4398046511104) X
+    (Nat.beq (Nat.mod (fld x 301 16) 2) 1 || ptrIs T p r1 (Nat.mod Y 2097152) r4 c) &&
+      sideO T p r2 (Nat.mod (Nat.div Y 2097152) 2097152) (fld x 389 4294967296) (fld x 169 18446744073709551616) &&
+      sideO T p r3 (Nat.div Y 4398046511104) (fld x 421 4294967296) X
 
 set_option linter.unusedVariables false in
 /-- Kinds 20 and 22. -/
@@ -1094,20 +1101,26 @@ def sigCellX (sl : ℕ → Option (ℕ × ℕ)) (cc : CCell) (lv v off c : ℕ) 
       | _ => none) none)
     (cond (sigCell sl cc lv v off) (some nx) none)
 
-/-- A signature index at a site: the constant `v` (row `NONE`), or a slot's value `v`. -/
-def sigIdx (sl : ℕ → Option (ℕ × ℕ)) (i : CIdx) (r v : ℕ) : Bool :=
+/-- A signature index at a site: the constant `v` (row `NONE`), or a slot's value `v` (to the first power, shifted:
+`o` the offset). -/
+def sigIdx (sl : ℕ → Option (ℕ × ℕ)) (i : CIdx) (r v o : ℕ) : Bool :=
   match i with
   | .num n => Nat.beq r 1048575 && Nat.beq v n
   | .val b => !Nat.beq r 1048575 && match sl b with
-    | some (w, 0) => Nat.beq v w
+    | some (w, so) => Nat.beq v w && Nat.beq o so
+    | none => false
+  | .mono cc => !Nat.beq r 1048575 && match cc.bases with
+    | [(b, 1)] => match sl b with
+      | some (w, so) => Nat.beq v w && Nat.beq o (cc.off + so)
+      | none => false
     | _ => false
-  | .mono _ => false
 
 /-- **A signature run at a site**, kind 19's fields, then `nx`: the bounds a slot or a constant, the base one slot
 (`hv` even) or a product (`hv` odd, its factors next). -/
 def sigRun (sl : ℕ → Option (ℕ × ℕ)) (q : CRun) (x : ℕ) (nx : Ex) : Option Ex :=
-  cond (sigIdx sl q.lo (fld x 109 1048576) (Nat.mod (Nat.div (fld x 305 18446744073709551616) 2097152) 2097152) &&
-      sigIdx sl q.hi (fld x 129 1048576) (Nat.div (fld x 305 18446744073709551616) 4398046511104))
+  cond (sigIdx sl q.lo (fld x 109 1048576) (Nat.mod (Nat.div (fld x 305 18446744073709551616) 2097152) 2097152)
+        (fld x 389 4294967296) &&
+      sigIdx sl q.hi (fld x 129 1048576) (Nat.div (fld x 305 18446744073709551616) 4398046511104) (fld x 421 4294967296))
     (sigCellX sl q.base (cond (Nat.beq (Nat.mod (fld x 301 16) 2) 1) 2 0)
       (Nat.mod (fld x 305 18446744073709551616) 2097152) (fld x 149 1048576) (fld x 25 18446744073709551616) nx) none
 
