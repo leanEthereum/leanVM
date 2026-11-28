@@ -68,6 +68,7 @@ Lanes per row, the row's lanes consecutive; what justifies a row.
   `[0, k)`. `prePOk` (entry), a callee's `postP` (kind 28).
 * `Q` pointer runs, 6 lanes: base cell, stride, lower bound cell, upper bound cell, `k`, scope: every cell of the run
   such a pointer. `preQOk` (entry), a callee's `postPR` (kind 19 `lv = 3`, then 29).
+* `QR` offset ranges, 2 lanes: `a`, `b`: entry row `Q[k]`'s pointers point to written cells at `[a, b)`. `preQROk`.
 
 ## Item layout (bit offsets)
 
@@ -95,18 +96,18 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
   `F[r4] = (R.lo, J + 1)`. Idem.
 * 6 `cov`: the run `Q = (c, r3, J, X)` inside `R[r1]` (bounds by `lv`, `hv`, below). A witness of the run expected.
 * 30 `pfr`: `Q[r1]`, `W[r2]` live; `W[r2]`'s word value `Y - 1`, `c` its base shifted below `Q[r1]`'s count;
-  `hv = 1`: the pointer fact `PF[r1]` in place of `Q[r1]`, its cell `W[r2]`'s. A witness of the cell `c`, past the
-  word at a cell of the pointer run `Q[r1]`: `W[r2]`'s cell one of the run's by the witness next (`Ex.mem`); `hv = 1`
-  nothing more.
+  `hv = 1`: the pointer fact `PF[r1]` in place of `Q[r1]`, its cell `W[r2]`'s; `hv = 2`: in `QR[r1]`'s range
+  (below). A witness of the cell `c`, past the word at a cell of the pointer run `Q[r1]`: `W[r2]`'s cell one of the
+  run's by the witness next (`Ex.mem`); `hv = 1` nothing more.
 * 31 `prep`: `c = Q * J^S` (`M[r3]`, offsets), `Q` the base of `R[r1]` (live) less its stride `S`, its lower bound
   `0` (`hv` 0, 1) or `1` (`hv = 2`); `J` below its upper bound plus one: `F[r2] = (J, hi + 1)` (`hv = 0`), or the
   same bases, a lower offset, `hi`'s exponent by `F[r2]`, `J`'s by `F[r4]` unless `J = hi` (`hasExp`). A witness of
   the cell `c`: those of `Q` (and `Q + S`, `hv = 2`) next.
 * 18 `perm`: nothing. A witness of the cell `c`: residual `r2`, on the path, is `subP` of `c` among cells (`permJ`),
-  a witness of each next.
+  a witness of each next. `lv` 1 to 5: a run's witness, derived, split, merged or rebased (sub-kinds below).
 * 27 `pts`: nothing. In place of a `cov`: the run `(c, r3, J, X)`, constant bounds, then a witness of each of its
   cells in order (`ptsEx`, `ptsNext`); in place of a `qcov`: the pointer run `(c, r3, J, X)`, constant bounds, then
-  each cell's pointer fact (kind 12, `Z` offsets, `ptsPEx`, `ptsPNext`).
+  each cell's pointer fact (kind 12, `Z` offsets, `ptsPEx`, `ptsPNext`). `lv = 1`: an empty run (below).
 * 7 `load`: the cell `c` is the pointer's cell `+ r3` (`ptrIs`: `E[r1]` live, of value `r2`; `r1 = NONE`: the base
   `r2` `+ r3`), or (`lv = 1`) the constant `r3`, or (`lv = 2`) nothing (a product, its factors next). `r4 ≠ NONE`:
   `W[r4] = (c, X, Y)`. `hv = 2`: `E[Vl] = (Y - 1, GB + Vh's base, X)` (`ghostRow`). The walk: a `load d ptr r3`,
@@ -121,7 +122,7 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
 * 8 `mul`: `E[r1] = (d, A * B, X)` (`M[r4]`, offsets added), `E[r2]`, `E[r3]` live, of values `a`, `b`
   (`c = pk3 d a b`). A `mul d a b`; `E[r1]` the next `E` row (also where `d` has a row: a second row of `d`).
 * 9 `copy`: `E[r1] = (d, E[r2].cell, X)`, `E[r2]` live of value `s` (`c = pk2 d s`). A `copy` or `assertEq` of `d`
-  and `s`, either way.
+  and `s`, either way. `lv = 1`: a zero arm's equation (below).
 * 10 `const`: `E[r1] = (J, c, X)`, `c < 2^32`. A `const J k`, `k = g^c` (`powOf`).
 * 11 `fact`: `F[r1] = (a, b, X, t)`, sides by `lv` (below), `t % 2 = 1` iff `lv = 4`, `t / 2` the guard `Y`. `lv`
   0: `sig.term[r2]`; 1: residual `r2`, `lt`, on the path; 2: the path has arm `J` of `c`; 4: `a` a side of
@@ -155,7 +156,8 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
   next (`pfuEx`). A pointer fact needed (`preP` at a call, `postP` at a return) at the site, its offsets `[0, Z)`
   (`rngOf`).
 * 26 `qcov`: the run `(c, r3, J, X)` inside `Q[r1]` (bounds as kind 6), live, at least `Z` offsets. After a pointer
-  run needed (kind 19 `lv = 2`: `prePR` at a call, `postPR` at a return), its offsets `[0, Z)`.
+  run needed (kind 19 `lv = 2`: `prePR` at a call, `postPR` at a return), its offsets `[Vl, Z)` (`Vl > 0`, `Vh = 1`:
+  below).
 * 28 `pfd`: `PF[r4] = (c, J, X)`, `c` as kind 7 by `lv`. A callee's `postP[Z]` at the call, `J` its offsets' count;
   `PF[r4]` the next `PF` row, `X = defSc`.
 * 29 `qd`: `Q[r1] = (c, r3, J, X, r4, Y)`. After a callee's `postPR[Z]` (kind 19 `lv = 3`): its row, `r4` its
@@ -171,7 +173,7 @@ Fact sides (`lv` 0, 1): `F.a` is the constant `c` (`r3 = NONE`), `E[r3]`'s cell,
 `(m, g^(J+1))`; `m = b * g^t` a single base, `t ≤ J`: 2 `(g^(J-t-1), b)`, 3 `(b, g^(J-t+1))`. Exponent facts (`lv`
 4): `F.a` as for `lv` 0, 1; `F.b` unused.
 
-Guards: kinds 3, 5, 6, 11, 26 and 31 carry a guard `Y`: `0`, or, at a conditional call on the value `v`, `v + 1`
+Guards: kinds 3, 5, 6, 11, 18, 26 and 31 carry a guard `Y`: `0`, or, at a conditional call on the value `v`, `v + 1`
 (`guardOk`, `guardOf`). A fact row of guard `G > 0` has `t = 2 * G` (an order) or `2 * G + 1` (an exponent) and means
 `σ v ≠ 0 →` the fact, justified on the path with `nonzero v`; its readers (`ltF`, `isF`, `hasExp`) accept it under
 the same guard only, which only the conditional call's own items carry.
@@ -207,6 +209,49 @@ Each: what it means on a path, the walk conditions that pin every field, the sou
   items and witnesses as a return's `post`, `postR`, at the slots the values `nv` (`nth`, bounded).
 * **Continuations in each branch** (`H.dups`): the walk is over `bodyC H.dups f.body`; `walk σ (bodyC ds b) = walk σ b`
   (`walk_bodyC`).
+
+## Sub-kinds for runs split, merged, derived or empty, and for offset ranges: meanings
+
+* **A run inside a derived run** (kind 18, `lv = 1`, where a run `Q = (c0, S, lo, hi)` is expected, `subRJ`). A
+  witness of `Q`. Pinned: residual `r2` (`nth`, bounded), on the path (`unU`), is `subR q r` with `q` the run `Q` and
+  `r` the run `(c, r3, J, X)` (`runC`: base `cellV`, stride, each bound a constant, a value's base or a monomial,
+  `idxC`); a witness of `(c, r3, J, X)` next. Sound: `subR q r` holds on the path (`Holds`): `q`'s cells are `r`'s,
+  which the next witness gives written.
+* **A run split at a symbolic index** (kind 18, `lv = 2`, `catJ`, where `Q = (c0, S, lo, hi)` is expected). A
+  witness of `Q`. Pinned: `k = J`, `h = X`, `c` the second part's base: `M[r1]` says `kh = k · h` (ids; `kh`'s id
+  `M[r1]`'s, its offset `k.off + h.off`, below `2^32`), and `kh = hi` (`hv = 0`) or one word with it (`hv = 1`:
+  `E[Vl]`, `E[Vh]` live, of one value, cells `hi` and `kh`); `M[r3]` says `c = c0 · k^S` (ids;
+  `c.off = c0.off + S · k.off`); `k` and `h` have exponents (`hasExp` by `F[r2]`, `F[r4]`, under the guard `Y`,
+  `guardOk`); the witnesses of `(c0, S, lo, k)` then `(c, S, 0, h)` next. Sound: `Q`'s indices `[lo, hi)` are
+  `[lo, k)` and `k` plus `[0, h)`, the exponents adding (`catM`'s soundness).
+* **A run rebased** (kind 18, `lv = 5`, where `Q = (c0, S, lo, hi)` is expected). A witness of `Q`. Pinned: `X = hi`,
+  `t = Z`, `c = c0 + S · t` (no carry), `lo` and `J` constants, `J + t ≤ lo`; a witness of `(c, S, J, hi)` next.
+  Sound: `Q`'s cell `j` is that run's cell `j - t`, and `J ≤ j - t < hi - t ≤ hi` (`runRunS`).
+* **A run split at a constant index** (kind 18, `lv = 4`, where `Q = (c0, S, lo, hi)` is expected). A witness of
+  `Q`. Pinned: `k = J < 2^32`; the witnesses of `(c0, S, lo, k)` then `(c0, S, k, hi)` next. Sound: every index in
+  `[lo, hi)` is below `k` or not.
+* **A run merged from residues** (kind 18, `lv = 3`, `mrgJ`, where `Q = (c0, S, lo, hi)` is expected). A witness of
+  `Q`. Pinned: `n = Z > 0`, `rt = J`: `M[r1]` says `hi = rt^n` (ids, from id `0`; `hi.off = n · rt.off`), `rt` has an
+  exponent (`hasExp` by `F[r2]`, guard `Y`), `lo` a constant multiple of `n`; the witnesses of the `n` runs
+  `(c0 · g^(S·i), S · n, lo / n, rt)`, `i < n`, next (`Ex.runs`, each base the last plus `S`, no carry). Sound: an
+  index `j` in `[lo, hi)` is `n · j' + i`, `j'` in `[lo / n, rt)` (`mrg`'s soundness).
+* **An empty run** (kind 27, `lv = 1`, where `Q = (c0, S, lo, hi)` is expected). A witness of `Q`. Pinned: `c = c0`,
+  `r3 = S`, `J = lo`, `X = hi`; the item check: `E[r1]`, `E[r2]` live, of the one value `Y`, cells `X` and `J`.
+  Sound: `hi` and `lo` are one word, so no index lies in `[lo, hi)`.
+* **A second row of a value**: at a `mul d x y` or a `copy`/`assertEq` of `x` and `y` the certificate lists
+  (`HCert.eqs`), a kind 8 or kind 9 row of `d` (or `y`) of the other side's cell, as any other row of those kinds.
+* **An equation of a zero arm** (kind 9, `lv = 1`, among a position's free items, `eqOne`). Defines `E[r1]`: on the
+  path, `σ a = σ b`. Pinned: `r1 = nE`, `X = factSc q c`, the path has `zero J`; the item check: `c = pk2 a b`,
+  `E[r1] = (a, E[r2].cell, X)`, `E[r2]` live of value `b`, `A[r3]` live, `pk3 J a b` or `pk3 J b a`. Sound: the sum
+  `σ J = σ a + σ b` is `0` on the path, and the field has characteristic 2.
+* **Offset ranges** (table `QR`, 2 lanes, `nQR` rows, `preQROk`). Row `k`: `QR[k] = (a, b)`, the entry pointer run
+  `Q[k]`'s pointers point to written cells at the offsets `[a, b)`: `prePR[k]`'s list is that range (else `(0, 0)`).
+  Sound: `prePR`'s meaning at entry. A needed pointer run's offsets `[a, b)` are expected as `qNeed` (`b` for
+  `a = 0`, as `rngOf`; `a · 2^20 + b` for `a > 0`); its coverage (kind 26) matches `Vl · 2^20 + Z`.
+  * Kind 26, `Vl > 0`: the needed offsets `[Vl, Z)`, within `Q[r1]`'s `[0, Q.k)` (`Z ≤ Q.k`, unchanged).
+  * Kind 26, `Vh = 1`: the offsets by `QR[r1]` (`r1 < nQR`): `QR.a ≤ Vl`, `Z ≤ QR.b` in place of `Z ≤ Q.k`.
+  * Kind 30, `hv = 2`: as `hv = 0`, the offset `c.off` in `QR[r1]`'s `[a, b)` (`r1 < nQR`) in place of below
+    `Q[r1].k`. Sound: as `hv = 0`, with `QR[r1]`'s range.
 
 ## The walk
 
@@ -326,6 +371,7 @@ structure Tabs where
   K : LT
   PF : LT
   Q : LT
+  QR : LT
   nW : ℕ
   nP : ℕ
   nR : ℕ
@@ -336,6 +382,7 @@ structure Tabs where
   nK : ℕ
   nPF : ℕ
   nQ : ℕ
+  nQR : ℕ
 
 /-- No row, no position: `2^20 - 1`. -/
 def NONE : ℕ := 1048575
@@ -735,20 +782,30 @@ def dPrep (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
 
 set_option linter.unusedVariables false in
 /-- Kind 30: the cell `c` is the word `Y - 1` of `W[r2]` (live) shifted by an offset below the count of the pointer
-run `Q[r1]` (live), or (`hv = 1`) of the pointer fact `PF[r1]` (live) at `W[r2]`'s cell. -/
+run `Q[r1]` (live), or in `QR[r1]`'s range (`hv = 2`), or (`hv = 1`) below the pointer fact `PF[r1]`'s (live) at
+`W[r2]`'s cell. -/
 def dPfr (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
   natSeq (fld x 305 18446744073709551616) fun Y =>
     cond (Nat.beq (fld x 301 16) 1)
       (Nat.blt r1 T.nPF && live (lane T.PF (3 * r1 + 2)) p &&
         Nat.blt (Nat.mod c 4294967296) (lane T.PF (3 * r1 + 1)) && Nat.beq (lane T.PF (3 * r1)) (lane T.W (3 * r2)))
-      (Nat.blt r1 T.nQ && live (lane T.Q (6 * r1 + 5)) p && Nat.blt (Nat.mod c 4294967296) (lane T.Q (6 * r1 + 4))) &&
+      (Nat.blt r1 T.nQ && live (lane T.Q (6 * r1 + 5)) p &&
+        cond (Nat.beq (fld x 301 16) 2)
+          (Nat.blt r1 T.nQR && Nat.ble (lane T.QR (2 * r1)) (Nat.mod c 4294967296) &&
+            Nat.blt (Nat.mod c 4294967296) (lane T.QR (2 * r1 + 1)))
+          (Nat.blt (Nat.mod c 4294967296) (lane T.Q (6 * r1 + 4)))) &&
       Nat.blt r2 T.nW && live (lane T.W (3 * r2 + 1)) p && Nat.blt 0 Y && Nat.beq (lane T.W (3 * r2 + 2)) Y &&
       isBase T c (Nat.sub Y 1) (Nat.mod c 4294967296)
 
 set_option linter.unusedVariables false in
-/-- Kind 26: the run `(c, r3, J, X)` inside the pointer run `Q[r1]` (bounds as kind 6), at least `Z` offsets. -/
+/-- Kind 26: the run `(c, r3, J, X)` inside the pointer run `Q[r1]` (bounds as kind 6), at least `Z` offsets, or
+(`Vh = 1`) the offsets `[Vl, Z)` within `QR[r1]`'s range. -/
 def dQcov (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
-  Nat.blt r1 T.nQ && live (lane T.Q (6 * r1 + 5)) p && Nat.ble (fld x 369 1048576) (lane T.Q (6 * r1 + 4)) &&
+  Nat.blt r1 T.nQ && live (lane T.Q (6 * r1 + 5)) p &&
+    cond (Nat.beq (fld x 421 4294967296) 1)
+      (Nat.blt r1 T.nQR && Nat.ble (lane T.QR (2 * r1)) (fld x 389 4294967296) &&
+        Nat.ble (fld x 369 1048576) (lane T.QR (2 * r1 + 1)))
+      (Nat.ble (fld x 369 1048576) (lane T.Q (6 * r1 + 4))) &&
     runItem T x 6 p r2 c (lane T.Q (6 * r1)) (lane T.Q (6 * r1 + 1)) (lane T.Q (6 * r1 + 2)) (lane T.Q (6 * r1 + 3))
 
 set_option linter.unusedVariables false in
@@ -777,10 +834,14 @@ def dMul (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
       isM T r4 d a b 1 && Nat.beq (Nat.mod d 4294967296) (Nat.add (Nat.mod a 4294967296) (Nat.mod b 4294967296))
 
 set_option linter.unusedVariables false in
-/-- Kind 9. -/
+/-- Kind 9; `lv = 1`, a zero arm's equation, also `A[r3]` live, the sum of the two values to `J`. -/
 def dCopy (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
   Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1 + 2)) X && Nat.beq (lane T.E (3 * r1)) (Nat.mod c 2097152) &&
-    isE T r2 p (Nat.div c 2097152) && Nat.beq (lane T.E (3 * r1 + 1)) (lane T.E (3 * r2 + 1))
+    isE T r2 p (Nat.div c 2097152) && Nat.beq (lane T.E (3 * r1 + 1)) (lane T.E (3 * r2 + 1)) &&
+    (!Nat.beq (fld x 297 16) 1 || natSeq (fld x 169 18446744073709551616) fun J =>
+      Nat.blt r3 T.nA && live (lane T.A (2 * r3 + 1)) p &&
+        (Nat.beq (lane T.A (2 * r3)) (pk3 J (Nat.mod c 2097152) (Nat.div c 2097152)) ||
+          Nat.beq (lane T.A (2 * r3)) (pk3 J (Nat.div c 2097152) (Nat.mod c 2097152))))
 
 set_option linter.unusedVariables false in
 /-- Kind 10. -/
@@ -885,7 +946,14 @@ def dSrc (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
         Nat.beq (lane T.R (5 * r2 + 2)) (lane T.R (5 * r1 + 2)) &&
       Nat.beq (lane T.R (5 * r2 + 3)) (lane T.R (5 * r1 + 3)) && Nat.beq (Nat.div (lane T.R (5 * r2 + 4)) 1048576) c)
 
-/-- Kinds 7 to 29: reads, rows defined, joins, marks the walk checks. -/
+set_option linter.unusedVariables false in
+/-- Kind 27 with `lv = 1`: `E[r1]`, `E[r2]` live, of the one value `Y`, cells `X` and `J`. -/
+def dEmpty (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  natSeq (fld x 305 18446744073709551616) fun Y =>
+    isE T r1 p Y && isE T r2 p Y && Nat.beq (lane T.E (3 * r1 + 1)) X &&
+      Nat.beq (lane T.E (3 * r2 + 1)) (fld x 169 18446744073709551616)
+
+/-- Kinds 7 to 31: reads, rows defined, joins, marks the walk checks. -/
 def defItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
   natSeq (fld x 109 1048576) fun r2 => natSeq (fld x 129 1048576) fun r3 =>
   natSeq (fld x 233 18446744073709551616) fun X =>
@@ -910,7 +978,8 @@ def defItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
   (cond (Nat.beq k 29) (dQd T x p r1 c r2 r3 X)
   (cond (Nat.beq k 30) (dPfr T x p r1 c r2 r3 X)
   (cond (Nat.beq k 31) (dPrep T x p r1 c r2 r3 X)
-  (Nat.beq k 27 || Nat.beq k 18 || (Nat.beq k 17 && dSrc T x p r1 c r2 r3 X))))))))))))))))))))))
+  (cond (Nat.beq k 27) (!Nat.beq (fld x 297 16) 1 || dEmpty T x p r1 c r2 r3 X)
+    (Nat.beq k 18 || (Nat.beq k 17 && dSrc T x p r1 c r2 r3 X)))))))))))))))))))))))
 
 /-- **One item**, against the tables. -/
 def item (T : Tabs) (x : ℕ) : Bool :=
@@ -970,6 +1039,27 @@ def rngOf (l : List ℕ) : ℕ := cond (isRange l 0) l.length 1048576
 
 /-- The offsets `[0, k)` a guaranteed list gives, as `k`: its length if it is that range, else `0` (none). -/
 def rngGot (l : List ℕ) : ℕ := cond (isRange l 0) l.length 0
+
+/-- The range `[a, b)` a list is, as `(a, b)`, else `(0, 0)` (none). -/
+def rngAB (l : List ℕ) : ℕ × ℕ :=
+  match l with
+  | a :: _ => cond (isRange l a) (a, a + l.length) (0, 0)
+  | [] => (0, 0)
+
+/-- A needed pointer run's offsets: `[0, k)` as `k` (`rngOf`), `[a, b)` with `0 < a` as `a * 2^20 + b`, another list
+as `2^40` (no item's). -/
+def qNeed (l : List ℕ) : ℕ :=
+  cond (isRange l 0) l.length
+    (match l with
+    | a :: _ => cond (isRange l a) (a * 1048576 + (a + l.length)) 1099511627776
+    | [] => 1099511627776)
+
+/-- **The entry pointer runs' offset ranges**: `QR[k]` is `prePR[k]`'s range (`rngAB`), `nQR` of them. -/
+def preQROk (T : Tabs) (prePR : List (CRun × List ℕ)) : Bool :=
+  Nat.beq T.nQR prePR.length &&
+  List.rec (motive := fun _ => ℕ → Bool) (fun _ => true)
+    (fun p _ r k => Nat.beq (lane T.QR (2 * k)) (rngAB p.2).1 && Nat.beq (lane T.QR (2 * k + 1)) (rngAB p.2).2 &&
+      r (k + 1)) prePR 0
 
 /-- **The pointer facts' entry rows**: `PF[k]` is `preP[k]` at the parameters and ghosts, live everywhere. -/
 def prePOk (T : Tabs) (m gh : ℕ) (preP : List (CCell × List ℕ)) : Bool :=
@@ -1127,8 +1217,9 @@ def Cn.setS (cn : Cn) (v : ℕ) : Cn :=
 /-- What the next item must be: anything, a witness of the cell `c`, the sources of join row `r` (table `lv`) in
 these arms, a run witness then `nx`, a guarantee run's row, the factors `(value, offset, exponent)` of a product from
 `acc` to `fin` then `nx`, the witnesses of `n` cells from `c`, `S` apart, then `nx`, the pointer facts with the offsets
-`[0, k)` of `n` cells from `c`, `S` apart, the witnesses of the cells `l` then `nx`, or the cell `c` one of the pointer
-run `Q[r]`'s (kinds 2, 3, 5, `hv = 1`) then `nx`. -/
+`[0, k)` of `n` cells from `c`, `S` apart, the witnesses of the cells `l` then `nx`, the cell `c` one of the pointer
+run `Q[r]`'s (kinds 2, 3, 5, `hv = 1`) then `nx`, or the witnesses of the `n` runs `(c + d * i, S, lo, hi)` then `nx`.
+-/
 inductive Ex where
   | none
   | wit (c : ℕ)
@@ -1142,6 +1233,7 @@ inductive Ex where
   | ptsP (c S n k : ℕ)
   | cells (l : List CCell) (nx : Ex)
   | mem (c r : ℕ) (nx : Ex)
+  | runs (c S lo hi d n : ℕ) (nx : Ex)
 
 /-- Nothing expected. -/
 def Ex.isNone : Ex → Bool
@@ -1413,7 +1505,7 @@ def preItem (sl : ℕ → Option (ℕ × ℕ)) (cn : Cn) (cu : Cur) (x k : ℕ) 
       | [] => match cu.qa with
         | (s, offs) :: qa => cond (Nat.beq k 19 && Nat.beq (fld x 297 16) 2)
             ((sigRun sl s x (.witQ (fld x 25 18446744073709551616) s.stride (fld x 169 18446744073709551616)
-              (fld x 233 18446744073709551616) (rngOf offs))).map fun e => (cn, cu.setQa qa, e)) none
+              (fld x 233 18446744073709551616) (qNeed offs))).map fun e => (cn, cu.setQa qa, e)) none
         | [] => none
 
 /-- **A call's items**: its preconditions (`preItem`) in order; then any returned word's monomial (kind 20, the next `E`
@@ -1848,17 +1940,108 @@ def joinOne (pp : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
       none
   | none => none
 
-/-- **An item's guard** `Y` (kinds 3, 5, 6, 11, 26, 31, citing or defining fact rows): none, or the conditional call's
-at `q`, `gq` (its guarded fact rows hold where the call is entered). -/
+/-- **An item's guard** `Y` (kinds 3, 5, 6, 11, 18, 26, 31, citing or defining fact rows): none, or the conditional
+call's at `q`, `gq` (its guarded fact rows hold where the call is entered). -/
 def guardOk (gq x : ℕ) : Bool :=
   natSeq (Nat.mod x 32) fun k =>
-    !(Nat.beq k 3 || Nat.beq k 5 || Nat.beq k 6 || Nat.beq k 11 || Nat.beq k 26 || Nat.beq k 31) ||
+    !(Nat.beq k 3 || Nat.beq k 5 || Nat.beq k 6 || Nat.beq k 11 || Nat.beq k 18 || Nat.beq k 26 ||
+        Nat.beq k 31) ||
       Nat.beq (fld x 305 18446744073709551616) 0 || Nat.beq (fld x 305 18446744073709551616) gq
 
 /-- Kind 27 for the run of base cell `c0`, stride `S`, constant bounds `lo`, `hi`. -/
 def ptsIs (x c0 S lo hi : ℕ) : Bool :=
   Nat.beq (Nat.mod x 32) 27 && Nat.beq (fld x 25 18446744073709551616) c0 && Nat.beq (fld x 129 1048576) S &&
     Nat.blt lo 4294967296 && Nat.blt hi 4294967296
+
+/-- A run bound's cell `f` is the residual's index `i`: a constant, a value's base, or a monomial. -/
+def idxC (T : Tabs) (f : ℕ) : CIdx → Bool
+  | .num n => Nat.blt n 4294967296 && Nat.beq f n
+  | .val w => cellV T f ⟨[(w, 1)], 0⟩
+  | .mono cc => cellV T f cc
+
+/-- The run `(c, S, lo, hi)` is the residual's run `q`. -/
+def runC (T : Tabs) (c S lo hi : ℕ) (q : CRun) : Bool :=
+  cellV T c q.base && Nat.beq S q.stride && idxC T lo q.lo && idxC T hi q.hi
+
+/-- **A run inside a derived run** (kind 18, `lv = 1`): residual `r2`, on the path, is `subR` of the run expected
+`(c0, S, lo, hi)` inside the run `(c, r3, J, X)`. -/
+def subRJ (g : G) (path : List CCond) (x c0 S lo hi : ℕ) : Bool :=
+  match nth g.res (fld x 109 1048576) with
+  | some r => match unU path r with
+    | some (.subR q r') => runC g.T c0 S lo hi q &&
+        runC g.T (fld x 25 18446744073709551616) (fld x 129 1048576) (fld x 169 18446744073709551616)
+          (fld x 233 18446744073709551616) r'
+    | _ => false
+  | none => false
+
+/-- **A run split at a symbolic index** (kind 18, `lv = 2`), the run expected `(c0, S, lo, hi)` at `p`: `kh = k * h`
+(`M[r1]`), `kh = hi` or (`hv = 1`) one word with it (`E[Vl]`, `E[Vh]`), the second part's base `c = c0 * k^S`
+(`M[r3]`), `k` and `h` with exponents (`F[r2]`, `F[r4]`, guard `Y`). -/
+def catJ (T : Tabs) (p x c0 S hi : ℕ) : Bool :=
+  natSeq (fld x 169 18446744073709551616) fun k => natSeq (fld x 233 18446744073709551616) fun h =>
+  natSeq (fld x 25 18446744073709551616) fun c => natSeq (fld x 305 18446744073709551616) fun G =>
+  natSeq (fld x 89 1048576) fun m => natSeq (Nat.add (Nat.mod k 4294967296) (Nat.mod h 4294967296)) fun o =>
+  natSeq (Nat.add (Nat.mul (lane T.M (4 * m)) 4294967296) o) fun kh =>
+    Nat.blt o 4294967296 && isM T m kh k h 1 &&
+      cond (Nat.beq (fld x 301 16) 1)
+        (natSeq (fld x 389 4294967296) fun ra => natSeq (fld x 421 4294967296) fun rb =>
+          isE T ra p (lane T.E (3 * ra)) && isE T rb p (lane T.E (3 * ra)) && Nat.beq (lane T.E (3 * ra + 1)) hi &&
+            Nat.beq (lane T.E (3 * rb + 1)) kh)
+        (Nat.beq kh hi) &&
+      isM T (fld x 129 1048576) c c0 k S &&
+      Nat.beq (Nat.mod c 4294967296) (Nat.add (Nat.mod c0 4294967296) (Nat.mul S (Nat.mod k 4294967296))) &&
+      hasExp T G p (fld x 109 1048576) k && hasExp T G p (fld x 149 1048576) h
+
+/-- **A run merged from residues** (kind 18, `lv = 3`), the run expected `(_, _, lo, hi)` at `p`: `n = Z > 0`,
+`hi = rt^n` (`M[r1]`, `rt = J`), `rt` with an exponent (`F[r2]`, guard `Y`), `lo` a constant multiple of `n`. -/
+def mrgJ (T : Tabs) (p x lo hi : ℕ) : Bool :=
+  natSeq (fld x 369 1048576) fun n => natSeq (fld x 169 18446744073709551616) fun rt =>
+    Nat.blt 0 n && isM T (fld x 89 1048576) hi 0 rt n &&
+      Nat.beq (Nat.mod hi 4294967296) (Nat.mul n (Nat.mod rt 4294967296)) &&
+      Nat.blt lo 4294967296 && Nat.beq (Nat.mod lo n) 0 &&
+      hasExp T (fld x 305 18446744073709551616) p (fld x 109 1048576) rt
+
+/-- After a run's witness, one of `n` runs `(c, S, lo, hi)`, the next `d` past: the next, `c + d` (without carry), or
+`nx`. -/
+def runsNext (c S lo hi d n : ℕ) (nx : Ex) : Option Ex :=
+  cond (Nat.beq n 1) (some nx)
+    (cond (plus c d (Nat.add c d)) (some (.runs (Nat.add c d) S lo hi d (Nat.sub n 1) nx)) none)
+
+/-- **A witness of the run `(c0, S, lo, hi)`**, then `nx`: inside a run in scope (kind 6), met point by point
+(kind 27), empty (kind 27, `lv = 1`), inside a derived run (kind 18, `lv = 1`), split at a symbolic index (`lv = 2`)
+or a constant (`lv = 4`), merged (`lv = 3`) or rebased (`lv = 5`), their witnesses next. -/
+def witROne (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi : ℕ) (nx : Ex) : Out :=
+  natSeq (Nat.mod x 32) fun k => natSeq (fld x 297 16) fun lv =>
+  cond (Nat.beq k 6 && Nat.beq (fld x 25 18446744073709551616) c0 &&
+      Nat.beq (fld x 129 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
+      Nat.beq (fld x 233 18446744073709551616) hi) (some (cn, cu, nx))
+  (cond (Nat.beq k 27 && Nat.beq lv 1 && Nat.beq (fld x 25 18446744073709551616) c0 &&
+      Nat.beq (fld x 129 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
+      Nat.beq (fld x 233 18446744073709551616) hi) (some (cn, cu, nx))
+  (cond (ptsIs x c0 S lo hi) ((ptsEx c0 S lo hi nx).map fun e => (cn, cu, e))
+  (cond (Nat.beq k 18 && Nat.beq lv 1 && subRJ g (pathOf fs) x c0 S lo hi)
+    (some (cn, cu, .witR (fld x 25 18446744073709551616) (fld x 129 1048576) (fld x 169 18446744073709551616)
+      (fld x 233 18446744073709551616) nx))
+  (cond (Nat.beq k 18 && Nat.beq lv 2 && catJ g.T q x c0 S hi)
+    (some (cn, cu, .witR c0 S lo (fld x 169 18446744073709551616)
+      (.witR (fld x 25 18446744073709551616) S 0 (fld x 233 18446744073709551616) nx)))
+  (cond (Nat.beq k 18 && Nat.beq lv 3 && mrgJ g.T q x lo hi)
+    (natSeq (fld x 369 1048576) fun n =>
+      some (cn, cu, .runs c0 (Nat.mul S n) (Nat.div lo n) (fld x 169 18446744073709551616) S n nx))
+  (cond (Nat.beq k 18 && Nat.beq lv 4 && Nat.blt (fld x 169 18446744073709551616) 4294967296)
+    (some (cn, cu, .witR c0 S lo (fld x 169 18446744073709551616)
+      (.witR c0 S (fld x 169 18446744073709551616) hi nx)))
+  (cond (Nat.beq k 18 && Nat.beq lv 5 && Nat.beq (fld x 233 18446744073709551616) hi && Nat.blt lo 4294967296 &&
+      Nat.blt (fld x 169 18446744073709551616) 4294967296 &&
+      Nat.ble (Nat.add (fld x 169 18446744073709551616) (fld x 369 1048576)) lo &&
+      plus c0 (Nat.mul S (fld x 369 1048576)) (fld x 25 18446744073709551616))
+    (some (cn, cu, .witR (fld x 25 18446744073709551616) S (fld x 169 18446744073709551616) hi nx)) none)))))))
+
+/-- **An equation of a zero arm** (kind 9, `lv = 1`): the path has `zero J`, the next `E` row, live from `q`. -/
+def eqOne (q : ℕ) (c : Local.Ctx) (fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
+  cond (Nat.beq (fld x 89 1048576) cn.nE && Nat.beq (fld x 233 18446744073709551616) (factSc q c) &&
+      (pathOf fs).any (CCond.beq (.zero (fld x 169 18446744073709551616))))
+    (some (cn.setE (fld x 89 1048576 + 1), cu, .none)) none
 
 /-- One item at `q` by what is expected (`one` but the guard). -/
 def oneEx (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (ex : Ex) (x : ℕ) :
@@ -1868,12 +2051,13 @@ def oneEx (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn
     cond (Nat.beq (Nat.mod x 32) 11) (factOne g q c fs cn cu x)
     (cond (Nat.beq (Nat.mod x 32) 13) (eItem true cn cu x)
     (cond (Nat.beq (Nat.mod x 32) 16) (joinOne pp cn cu x)
-    (si cn cu x (Nat.mod x 32))))
+    (cond (Nat.beq (Nat.mod x 32) 9 && Nat.beq (fld x 297 16) 1) (eqOne q c fs cn cu x)
+    (si cn cu x (Nat.mod x 32)))))
   | .wit cw => (witAt g fs x cw .none).map fun e => (cn, cu, e)
-  | .witR c0 S lo hi nx => cond (Nat.beq (Nat.mod x 32) 6 && Nat.beq (fld x 25 18446744073709551616) c0 &&
-      Nat.beq (fld x 129 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
-      Nat.beq (fld x 233 18446744073709551616) hi) (some (cn, cu, nx))
-    (cond (ptsIs x c0 S lo hi) ((ptsEx c0 S lo hi nx).map fun e => (cn, cu, e)) none)
+  | .witR c0 S lo hi nx => witROne g q fs cn cu x c0 S lo hi nx
+  | .runs c0 S lo hi d n nx => match runsNext c0 S lo hi d n nx with
+    | some nx' => witROne g q fs cn cu x c0 S lo hi nx'
+    | none => none
   | .pts c0 S n nx => match ptsNext c0 S n nx with
     | some nx' => (witAt g fs x c0 nx').map fun e => (cn, cu, e)
     | none => none
@@ -1893,7 +2077,8 @@ def oneEx (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn
   | .src r lv arms => srcOne cn cu x r lv arms
   | .witQ c0 S lo hi kk => cond (Nat.beq (Nat.mod x 32) 26 && Nat.beq (fld x 25 18446744073709551616) c0 &&
       Nat.beq (fld x 129 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
-      Nat.beq (fld x 233 18446744073709551616) hi && Nat.beq (fld x 369 1048576) kk) (some (cn, cu, .none))
+      Nat.beq (fld x 233 18446744073709551616) hi &&
+      Nat.beq (Nat.add (Nat.mul (fld x 389 4294967296) 1048576) (fld x 369 1048576)) kk) (some (cn, cu, .none))
     (cond (ptsIs x c0 S lo hi) ((ptsPEx c0 S lo hi kk).map fun e => (cn, cu, e)) none)
   | .qdef c0 S lo hi kk => qdefOne q c cn cu x c0 S lo hi kk
 
@@ -2072,7 +2257,7 @@ def keysGo (T : Tabs) : List (ℕ × List (ℕ × ℕ × Wit)) → ℕ → ℕ �
 /-- **The tables' entry checks** (`tabsOk`), the products, the preconditions' and entry runs' rows, the reads' keys. -/
 def entryOk (T : Tabs) (n m : ℕ) (H : HCert) : Bool :=
   tabsOk T n && prodsOk T && preOk T m H.sig.pre && preROk T m H.sig.ghosts H.sig.preR &&
-    prePOk T m H.sig.ghosts H.sig.preP && preQOk T m H.sig.ghosts H.sig.prePR &&
+    prePOk T m H.sig.ghosts H.sig.preP && preQOk T m H.sig.ghosts H.sig.prePR && preQROk T H.sig.prePR &&
     Nat.beq T.nK H.reads.length && keysGo T H.reads 0 0
 
 /-- A loop helper's tail (`term = [(.val 0, ei)]`, the body ending `callIf _ _ (i' :: _)` then `ret []`): `i'`'s

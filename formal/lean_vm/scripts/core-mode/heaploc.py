@@ -109,6 +109,12 @@ def rng_got(offs):
     return len(offs) if list(offs) == list(range(len(offs))) else 0
 
 
+def rng_ab(offs):
+    """`rngAB`: an offset list that is a range `[a, b)` as `(a, b)`, another as `None`."""
+    a = offs[0] if offs else 0
+    return (a, a + len(offs)) if list(offs) == list(range(a, a + len(offs))) else None
+
+
 def rng(offs):
     """`rngOf`: a needed offset list, which must be `[0, k)`, as `k`."""
     if list(offs) != list(range(len(offs))):
@@ -181,7 +187,7 @@ class Gen:
         self.X = C.X(dict(I.POWS), H, sigOf, params)
         self.P = C.Pass(self.X, sigOf, body)
         self.bases = {(): 0}                            # bases tuple -> id
-        self.rows = {t: [] for t in TABLES + ('P', 'M')}
+        self.rows = {t: [] for t in TABLES + ('P', 'M', 'QR')}
         self.mix = {}                                   # product row -> its index
         self.arow = {}                                  # guard value -> (A row, a, b, live from, live to)
         self.guards = set()
@@ -381,10 +387,15 @@ class Gen:
             P, qr = st.pr.get(w[1]), st.rq.get(w[1])
             v = c[0][0][0] if len(c[0]) == 1 and c[0][0][1] == 1 else None
             a, wr = st.src.get(v), st.rsrc.get(v)
-            if P is None or qr is None or a is None or wr is None or c[1] not in P[1] or \
-                    c[1] >= self.rows['Q'][qr][4]:
+            if P is None or qr is None or a is None or wr is None or c[1] not in P[1]:
                 raise Unsup('pfr')
-            out.append(dict(kind=K.PFR, r1=qr, r2=wr, c=cc, Y=pk(v) + 1))
+            if c[1] < self.rows['Q'][qr][4]:
+                hv = 0
+            elif qr < len(self.rows['QR']) and self.rows['QR'][qr][0] <= c[1] < self.rows['QR'][qr][1]:
+                hv = 2
+            else:
+                raise Unsup('pfr')
+            out.append(dict(kind=K.PFR, hv=hv, r1=qr, r2=wr, c=cc, Y=pk(v) + 1))
             out.append(self.member(st, a, P[0], qr, w[2], q, ctx, 1))
         elif k in ('prep', 'prep2'):
             self.prep(st, c, w, q, ctx, out)
@@ -436,12 +447,7 @@ class Gen:
         J = C.idxOf(Qc, c, S)
 
         def exp_row(m):
-            if not m[0] and m[1] < M32:
-                return 0
-            for f in F:
-                if m in f and all(x[1] < M32 for x in f):
-                    return self.fact(st, f[0], f[1], q, ctx, res)
-            return self.efact(st, m, q, ctx, res)
+            return self.exp_row(st, m, F, q, ctx, res)
         if not two and C.hasF(F, J, C.cshift(hi, 1)):
             hv, f2, f4 = 0, self.fact(st, J, C.cshift(hi, 1), q, ctx, res), 0
         else:
@@ -451,6 +457,16 @@ class Gen:
         self._wit(st, Qc, w[2], q, ctx, out)
         if two:
             self._wit(st, base, w[3], q, ctx, out)
+
+    def exp_row(self, st, m, F, q, ctx, res):
+        """A fact row giving the cell `m` an exponent (`hasExp`): none for a constant, a fact with `m` a side, or an
+        exponent fact."""
+        if not m[0] and m[1] < M32:
+            return 0
+        for f in F:
+            if m in f and all(x[1] < M32 for x in f):
+                return self.fact(st, f[0], f[1], q, ctx, res)
+        return self.efact(st, m, q, ctx, res)
 
     def member(self, st, c, R, r, res, q, ctx, hv, must=True):
         """The cell `c` in the run `R` of row `r` (of `R`, or of `Q` with `hv = 1`): kind 2, 3 or 5."""
@@ -526,12 +542,27 @@ class Gen:
             self.P.atom(st, a)
         if k == 'mul' and a[1] in self.X.eqk and a[1] in before:
             self.eq_row(st, a, before, q, ctx)
+        if k in ('copy', 'assertEq') and a[1] in self.X.eqk and a[1] in before and a[2] in before:
+            self.eq_copy(st, a, before, q, ctx)
         for v, m in st.env.items():
             if v not in before and v != gwd:
                 if self.encodable(m):
                     self.env_def(st, a, v, m, before, q, ctx)
                 else:
                     self.opaque.add(v)
+
+    def eq_copy(self, st, a, before, q, ctx):
+        """A listed `copy` or `assertEq` of `x` and `y` both with monomials (`HCert.eqs`): a second row of `y`, of `x`'s
+        cell (kind 9)."""
+        x, y = a[1], a[2]
+        m = C.mono(before, x)
+        if x in self.opaque or y in self.opaque or not self.encodable(m):
+            return
+        rx = self.erow(st, x, q, before)
+        sc = def_scope(q, ctx)
+        r = self.row('E', (y, self.cell(m), sc))
+        self.eq_rows[y].append((r, m, q + 1, ctx[0]))
+        self.emit(q, kind=K.COPY, r1=r, r2=rx, c=pk(y, x), X=sc)
 
     def eq_row(self, st, a, before, q, ctx):
         """A listed `mul d x y` whose `d` has a monomial (`HCert.eqs`): a second row of `d`, of `x`'s times `y`'s (kind
@@ -665,13 +696,113 @@ class Gen:
         return [dict(kind=K.IRUN, r1=rb, r2=rl, r3=rh, r4=ob, c=self.cell(Q[0]), J=self.cell(Q[2]), X=self.cell(Q[3]),
                      Y=vb + vl * M21 + vh * M21 * M21, lv=lv, Z=Z, hv=hv + (1 if lvb == 2 else 0), Vl=ol, Vh=oh)] + facs
 
-    def runwit(self, st, Q, w, q, ctx):
-        if w[0] != 'run':
-            raise Unsup('rwit:' + w[0])
-        r = st.rr.get(w[1])
-        if r is None:
-            raise Unsup('run-norow')
-        return self.cov(st, Q, st.rs.get(w[1]), r, w[2], q, ctx)
+    def run_wits(self, st, Q, w, ws, q, ctx):
+        """The witness items of the run `Q`, its first witness `w`, the others from the cursor `ws` (`runOkD`,
+        `runOk`): inside a run in scope (kind 6) or a derived run (kind 18, `lv = 1`), split at a symbolic index
+        (`lv = 2`), merged from residues (`lv = 3`), met point by point (kind 27) or empty (kind 27, or `lv = 1` by
+        one word)."""
+        k, cell = w[0], self.cell
+        if k == 'run':
+            r = st.rr.get(w[1])
+            if r is None:
+                raise Unsup('run-norow')
+            R = st.rs.get(w[1])
+            try:
+                return [self.cov(st, Q, R, r, w[2], q, ctx)]
+            except Unsup as e:
+                if e.args[0] not in ('rebase', 'cov'):
+                    raise
+            R2 = C.shiftR(Q, R)
+            if R2 is not None and Q[3] == R[3]:
+                t = (R[0][1] - Q[0][1]) // Q[1]
+                if t < M20 and R[2][1] < M32:
+                    return [dict(kind=K.PERM, lv=5, c=self.cell(R[0]), J=self.cell(R[2]), X=self.cell(Q[3]), Z=t),
+                            self.cov(st, R, R, r, w[2], q, ctx)]
+            return [self.derived(st, Q, R, w[2]), self.cov(st, R, R, r, w[2], q, ctx)]
+        if k == 'drv':
+            _, R, res = w
+            return [self.derived(st, Q, R, res)] + self.run_wits(st, R, ws.next(), ws, q, ctx)
+        if k == 'catM':
+            _, kk, h, res = w
+            kh = C.cmul(kk, h)
+            eq = None if kh == Q[3] else self.one_word(st, q, Q[3], kh)
+            if kh != Q[3] and eq is None:
+                raise Unsup('catM')
+            F = self.X.facts(st.env, res)
+            c2 = C.cmul(Q[0], C.cpow(kk, Q[1]))
+            it = dict(kind=K.PERM, lv=2, J=cell(kk), X=cell(h), c=cell(c2), r1=self.mrow(kh, kk, h, 1),
+                      r3=self.mrow(c2, Q[0], kk, Q[1]), r2=self.exp_row(st, kk, F, q, ctx, res),
+                      r4=self.exp_row(st, h, F, q, ctx, res), Y=self.guard)
+            if eq is not None:
+                it.update(hv=1, Vl=eq[1], Vh=eq[2])
+            first = self.run_wits(st, (Q[0], Q[1], Q[2], kk), ws.next(), ws, q, ctx)
+            return [it] + first + self.run_wits(st, (c2, Q[1], ((), 0), h), ws.next(), ws, q, ctx)
+        if k == 'cat':
+            kk = w[1]
+            if kk >= M32:
+                raise Unsup('cat')
+            first = self.run_wits(st, (Q[0], Q[1], Q[2], ((), kk)), ws.next(), ws, q, ctx)
+            return [dict(kind=K.PERM, lv=4, J=kk)] + first + \
+                self.run_wits(st, (Q[0], Q[1], ((), kk), Q[3]), ws.next(), ws, q, ctx)
+        if k in ('mrg', 'mrgE'):
+            S, res, lo, hi = w[1], w[-1], Q[2], Q[3]
+            rt = C.rootC(hi, S) if k == 'mrg' else w[2]
+            if not (0 < S < M20 and not lo[0] and lo[1] < M32 and lo[1] % S == 0 and C.cpow(rt, S) == hi):
+                raise Unsup('mrg')
+            F = self.X.facts(st.env, res)
+            out = [dict(kind=K.PERM, lv=3, Z=S, J=cell(rt), r1=self.mrow(hi, ((), 0), rt, S),
+                        r2=self.exp_row(st, rt, F, q, ctx, res), Y=self.guard)]
+            for i in range(S):
+                part = (C.cshift(Q[0], Q[1] * i), Q[1] * S, ((), lo[1] // S), rt)
+                out += self.run_wits(st, part, ws.next(), ws, q, ctx)
+            return out
+        if k == 'pts' and C.constR(Q):
+            out = [self.pts(Q)]
+            for t in range(Q[2][1], Q[3][1]):
+                out += self.wit(st, C.cshift(Q[0], Q[1] * t), ws.next(), q, ctx)
+            return out
+        if k == 'empty':
+            return [self.pts(Q)] if C.constR(Q) and C.emptyR(Q) else [self.empty_run(st, Q, q)]
+        raise Unsup('rwit:' + k)
+
+    def derived(self, st, Q, R, res):
+        """Kind 18, `lv = 1`: `Q` inside the run `R` by a residual `subR` on the path, its bounds constants, values'
+        bases or monomials (`runC`)."""
+        def idx(m, i):
+            return (m == ((), i[1]) and i[1] < M32 if i[0] == 'num' else
+                    m == C.baseC(i[1]) if i[0] == 'val' else m == i[1])
+
+        def run_is(P, r):
+            return P[0] == r[0] and P[1] == r[1] and idx(P[2], r[2]) and idx(P[3], r[3])
+        for i in res:
+            rs = self.X.resAt(i)
+            if rs is not None and rs[0] == 'subR' and run_is(Q, rs[1]) and run_is(R, rs[2]):
+                return dict(kind=K.PERM, lv=1, r2=i, c=self.cell(R[0]), r3=R[1], J=self.cell(R[2]),
+                            X=self.cell(R[3]))
+        raise Unsup('subR')
+
+    def one_word(self, st, q, a, b):
+        """A value with rows live at `q` of the monomials `a` and `b`: `(value, a's row, b's row)`, or `None`."""
+        vs = set(self.eq_rows) | {v for v in st.re if v not in self.opaque}
+        vs |= {m[0][0][0] for m in (a, b) if len(m[0]) == 1 and m[0][0][1] == 1 and m[1] == 0}
+        for v in sorted(vs):
+            rows = [(r, m) for r, m, lo, hi in self.eq_rows.get(v, ()) if lo <= q < hi]
+            if v in st.env and v not in self.opaque and v in st.re:
+                rows.append((st.re[v], st.env[v]))
+            rows.append((None, C.baseC(v)))
+            ra = [r for r, m in rows if m == a]
+            rb = [r for r, m in rows if m == b]
+            if ra and rb:
+                return (v,) + tuple(self.brow(v, q) if r is None else r for r in (ra[0], rb[0]))
+        return None
+
+    def empty_run(self, st, Q, q):
+        """Kind 27, `lv = 1`: `Q`'s bounds the cells of two live rows of one value."""
+        eq = self.one_word(st, q, Q[3], Q[2])
+        if eq is None:
+            raise Unsup('empty')
+        return dict(kind=K.PTS, lv=1, r1=eq[1], r2=eq[2], Y=eq[0], c=self.cell(Q[0]), r3=Q[1], J=self.cell(Q[2]),
+                    X=self.cell(Q[3]))
 
     def cov(self, st, Q, R, r, res, q, ctx, kind=K.COV):
         """Kind 6 (or 26): the run `Q` inside `R` of row `r`, by its bounds (HeapLoc's coverage bounds)."""
@@ -728,9 +859,9 @@ class Gen:
                     for t in range(Q[2][1], Q[3][1]):
                         items.extend(self.wit(st, C.cshift(Q[0], Q[1] * t), nxt(), q, ctx))
                 continue
-            wi = self.runwit(st, Q, w, q, ctx)
+            wi = self.run_wits(st, Q, w, ws, q, ctx)
             items.extend(self.srun(st, sl, r, Q, q, 0))
-            items.append(wi)
+            items.extend(wi)
         for cc, offs in pps:
             self.ptrw(st, items, C.instC(ms, cc), offs, ws, q, ctx, self.sref(st, sl, cc, q))
         for rr, offs in prs:
@@ -751,10 +882,18 @@ class Gen:
             return
         if w[0] != 'pfr':
             raise Unsup('ptrrw:' + w[0])
-        r, P = st.rq.get(w[1]), st.pr.get(w[1])
-        if r is None or self.rows['Q'][r][4] < rng(offs):
+        r, P, ab = st.rq.get(w[1]), st.pr.get(w[1]), rng_ab(offs)
+        if r is None or ab is None:
             raise Unsup('pfr-row')
-        items.append(dict(self.cov(st, Q, P[0], r, w[2], q, ctx, K.QCOV), Z=rng(offs)))
+        a, b = ab
+        if a == 0 or b <= self.rows['Q'][r][4]:
+            if self.rows['Q'][r][4] < b:
+                raise Unsup('pfr-row')
+            items.append(dict(self.cov(st, Q, P[0], r, w[2], q, ctx, K.QCOV), Z=b, Vl=a))
+        elif r < len(self.rows['QR']) and self.rows['QR'][r][0] <= a and b <= self.rows['QR'][r][1]:
+            items.append(dict(self.cov(st, Q, P[0], r, w[2], q, ctx, K.QCOV), Z=b, Vl=a, Vh=1))
+        else:
+            raise Unsup('pfr-row')
 
     def ptrw(self, st, items, c, offs, ws, q, ctx, site):
         """The pointer fact needed at the cell `c` with the offsets `offs` (kind 12 and what follows it). `site`: its
@@ -792,7 +931,7 @@ class Gen:
         Q = (m, 1, ((), 0), ((), k))
         if ws.peek() == ('pts',) and ws.peek(1) is not None and offs:
             ws.next()
-            items.append(self.runwit(st, Q, ws.next(), q, ctx))
+            items.extend(self.run_wits(st, Q, ws.next(), ws, q, ctx))
             return
         items.append(self.pts(Q))
         for o in range(k):
@@ -1035,10 +1174,10 @@ class Gen:
             w = ws.next()
             for ms, sl, hv, ok in ((mp, psl, 0, True), (mx, xsl, 2, ex and C.noSlot0R(r))):
                 Q = C.instR(ms, r) if ok else None
-                if Q is not None and C.rnOk(X, st, Q, w):
-                    wi = self.runwit(st, Q, w, q, ctx)
+                if Q is not None and C.runOkD(X, st, Q, ws.ws, ws.i - 1) is not None:
+                    wi = self.run_wits(st, Q, w, ws, q, ctx)
                     its.extend(self.srun(st, sl, r, Q, q, 0, hv=hv))
-                    its.append(wi)
+                    its.extend(wi)
                     break
             else:
                 cc = acc_cell(r)
@@ -1092,6 +1231,8 @@ class Gen:
                 ez = p + 1 + size(s[2])
                 en = ez + size(s[3])
                 s0 = C.zeroEq(st.copy(), c)
+                if s0.eqs != st.eqs and s[2]:
+                    self.zero_eqs(st, c, p + 1, ez)
                 self.ends.append(ez)
                 s1 = self.P.under(('zero', c), lambda: self.block(s[2], s0, p + 1, ez, p + 1))
                 self.ends.append(en)
@@ -1126,6 +1267,22 @@ class Gen:
                 raise Unsup('stmt:' + k)
         self.depth -= 1
         return st
+
+    def zero_eqs(self, st, c, q, ez):
+        """Kind 9, `lv = 1`, at the zero arm `[q, ez)` of an `ite` on the sum `c = x + y`: rows of `x` and `y`, each of
+        the other's cell, live in the arm."""
+        ar = self.arow.get(c)
+        if ar is None or not ar[3] <= q < ar[4]:
+            return
+        sc = scope(q, ez, q)
+        for u, v in ((ar[1], ar[2]), (ar[2], ar[1])):
+            if u in self.opaque or v in self.opaque:
+                continue
+            m = C.mono(st.env, v)
+            rv = self.erow(st, v, q)
+            r = self.row('E', (u, self.cell(m), sc))
+            self.eq_rows[u].append((r, m, q, ez))
+            self.emit(q, kind=K.COPY, lv=1, r1=r, r2=rv, r3=ar[0], c=pk(u, v), J=c, X=sc)
 
     def join(self, st, out, arms, fe, e, b0, t):
         """The join rows of the branch at `t` (arms `(ret, before, after, start, end, stmts)`, ending at `fe`), in
@@ -1195,6 +1352,8 @@ class Gen:
             st.rq[st.nr] = self.row('Q', (self.cell(r[0]), r[1], self.cell(r[2]), self.cell(r[3]), rng_got(p[1]),
                                           FULL))
             st.pushPR(p)
+        for _, offs in G.prePR:
+            self.row('QR', rng_ab(offs) or (0, 0))
         for c in G.pre:
             self.row('P', self.cell(c))
         if getattr(self.H, 'arms', None):
@@ -1206,7 +1365,7 @@ class Gen:
             if body[-2][0] != 'callIf' or body[-1] != ('ret', []) or G.term[0][0] != ('val', 0):
                 raise Unsup('tail')
             self.tail_args = body[-2][3]
-        self.guards = {s[1] for s in C.stmts(body) if s[0] == 'callIf'}
+        self.guards = {s[1] for s in C.stmts(body) if s[0] in ('callIf', 'ite')}
         self.n = size(body)
         self.block(body, st, 0, self.n, 0)
         self.flush(self.n)
@@ -1221,9 +1380,9 @@ class Gen:
         rows = self.rows
         flat = lambda t: [x for r in rows[t] for x in r]  # noqa: E731
         lanes = dict(W=flat('W'), P=rows['P'], R=flat('R'), F=flat('F'), M=flat('M'), E=flat('E'), B=B, BE=BE,
-                     A=flat('A'), K=self.keys, PF=flat('PF'), Q=flat('Q'))
+                     A=flat('A'), K=self.keys, PF=flat('PF'), Q=flat('Q'), QR=flat('QR'))
         counts = [len(rows['W']), len(rows['P']), len(rows['R']), len(rows['F']), len(rows['E']), len(rows['M']),
-                  len(rows['A']), len(self.keys), len(rows['PF']), len(rows['Q'])]
+                  len(rows['A']), len(self.keys), len(rows['PF']), len(rows['Q']), len(rows['QR'])]
         return lanes, counts
 
 
