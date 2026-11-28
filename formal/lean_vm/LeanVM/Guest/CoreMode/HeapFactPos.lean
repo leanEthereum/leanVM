@@ -27,6 +27,9 @@ what a path has written before each position it runs. Here:
   events (its guarantees, `PostOkC`).
 * `HFact.holds_dom` (**dominance**): a fact established by a top-level statement at `q'` (holding at `q' + 1` when
   `q'` runs) holds at every later position `q` of its block a path runs: a checker's scope `[q' + 1, e)` is enough.
+* Branches: `HFact.cond_zero`, `cond_nonzero`, `cond_arm` (a branch's condition on its positions, `runs_zero`,
+  `runs_sel`), `eq_of_zero` (`zeroEq`'s equation); joins: `HFact.holds_join_ite`, `holds_join_match` (a fact each
+  falling arm establishes by its end holds after the branch), `holds_arm_end` (an arm's top-level fact at its end).
 * The facts a statement establishes (`HeapCStmt.lean`'s steps, restated): an atom's writes (`HFact.w_after_load`),
   a call's guarantees at its words (`wAt_call`, `HFact.w_after_post`, `HFact.run_after_postR`), each at `q + 1`.
 -/
@@ -514,6 +517,71 @@ theorem HFact.holds_dom {c : Ctx} (hc : c.e = p + sizeL ss) {q' : ℕ} {s' : Stm
     (hf : RunsL σ p ss q' → f.Holds rd (WAt sigOf H rd σ ws0 p ss (q' + 1)) σ) :
     f.Holds rd (WAt sigOf H rd σ ws0 p ss q) σ :=
   (hf (runs_dom hc hat hlt.le he hr)).mono fun _ hx ↦ wAt_mono hlt hx
+
+/-! ## Branches and joins -/
+
+/-- **An `ite`'s guard is `0` on its zero branch.** -/
+theorem HFact.cond_zero {c : Ctx} {t k : ℕ} {z n : List Stmt} {c0 : Ctx} {q : ℕ}
+    (hat : AtL c p ss t (.ite (V.n k) z n) c0) (h1 : t + 1 ≤ q) (h2 : q < t + 1 + sizeL z) (hr : RunsL σ p ss q)
+    {W : K → Prop} : (HFact.cond (.zero k)).Holds rd W σ :=
+  runs_zero hat h1 h2 hr
+
+/-- **An `ite`'s guard is not `0` on its nonzero branch.** -/
+theorem HFact.cond_nonzero {c : Ctx} {t k : ℕ} {z n : List Stmt} {c0 : Ctx} {q : ℕ}
+    (hat : AtL c p ss t (.ite (V.n k) z n) c0) (h1 : t + 1 + sizeL z ≤ q) (h2 : q < t + 1 + sizeL z + sizeL n)
+    (hr : RunsL σ p ss q) {W : K → Prop} : (HFact.cond (.nonzero k)).Holds rd W σ :=
+  runs_nonzero hat h1 h2 hr
+
+/-- **A `match`'s selector is `g^i` on its arm `i`.** -/
+theorem HFact.cond_arm {c : Ctx} {t k : ℕ} {arms : List (List Stmt)} {c0 : Ctx} {q : ℕ}
+    (hat : AtL c p ss t (.match_ (V.n k) arms) c0) (i : ℕ) (h1 : t + 1 + sizeA (arms.take i) ≤ q)
+    (h2 : q < t + 1 + sizeA (arms.take (i + 1))) (hr : RunsL σ p ss q) {W : K → Prop} :
+    (HFact.cond (.arm k i)).Holds rd W σ :=
+  runs_sel hat i h1 h2 hr
+
+/-- **The equation an `ite`'s zero branch keeps** (`zeroEq`): the guard `a + b` being `0`, `a = b` (characteristic
+2). -/
+theorem HFact.eq_of_zero {W : K → Prop} {k : ℕ} {a b : CCell} (hs : (HFact.sum k a b).Holds rd W σ)
+    (h0 : (HFact.cond (.zero k)).Holds rd W σ) : (HFact.eq a b).Holds rd W σ :=
+  CoreMode.char2_eq (by rw [← (hs : σ (V.n k) = _)]; exact h0)
+
+/-- **A fact a falling arm establishes at a top-level statement holds at the arm's end**: the arm (of context `ca`,
+its branch before it) falls through, so runs that statement. -/
+theorem HFact.holds_arm_end {a : ℕ} {b : List Stmt} {ca : Ctx} (hca : ca.t < a) {qa : ℕ} {s : Stmt}
+    (hat : AtL ca a b qa s ca) (hf : Falls (walk σ b)) {f : HFact}
+    (hh : RunsL σ a b qa → f.Holds rd (WAt sigOf H rd σ ws0 p ss (qa + 1)) σ) :
+    f.Holds rd (WAt sigOf H rd σ ws0 p ss (a + sizeL b)) σ :=
+  (hh (runsL_of_falls hf hat hca)).mono fun _ hx ↦ wAt_mono (atL_range hat).2 hx
+
+/-- **A join after an `ite`**: a fact each branch establishes by its end, where it is taken and falls through,
+holds at every later position of the `ite`'s block that the path runs. -/
+theorem HFact.holds_join_ite {c : Ctx} {t : ℕ} {x : V} {z n : List Stmt} {c0 : Ctx}
+    (hat : AtL c p ss t (.ite x z n) c0) {q : ℕ} (h1 : t + size (.ite x z n) ≤ q) (h2 : q < c0.e)
+    (hr : RunsL σ p ss q) {f : HFact}
+    (hz : σ x = 0 → Falls (walk σ z) → f.Holds rd (WAt sigOf H rd σ ws0 p ss (t + 1 + sizeL z)) σ)
+    (hn : σ x ≠ 0 → Falls (walk σ n) → f.Holds rd (WAt sigOf H rd σ ws0 p ss (t + 1 + sizeL z + sizeL n)) σ) :
+    f.Holds rd (WAt sigOf H rd σ ws0 p ss q) σ := by
+  have hsz : size (.ite x z n) = sizeL z + sizeL n + 1 := rfl
+  have hf := falls_ite (runsL_after hat h1 h2 hr)
+  by_cases h0 : σ x = 0
+  · exact (hz h0 (hf.1 h0)).mono fun _ hx ↦ wAt_mono (by omega) hx
+  · exact (hn h0 (hf.2 h0)).mono fun _ hx ↦ wAt_mono (by omega) hx
+
+/-- **A join after a `match`**: a fact each arm `i` establishes by its end, where it is taken (`x = g^i`) and falls
+through, holds at every later position of the `match`'s block that the path runs. -/
+theorem HFact.holds_join_match {c : Ctx} {t : ℕ} {x : V} {arms : List (List Stmt)}
+    {c0 : Ctx} (hat : AtL c p ss t (.match_ x arms) c0) {q : ℕ} (h1 : t + size (.match_ x arms) ≤ q) (h2 : q < c0.e)
+    (hr : RunsL σ p ss q) {f : HFact}
+    (ha : ∀ i b, arms[i]? = some b → σ x = ofK (addressOfIndex i) → Falls (walk σ b) →
+      f.Holds rd (WAt sigOf H rd σ ws0 p ss (t + 1 + sizeA (arms.take (i + 1)))) σ) :
+    f.Holds rd (WAt sigOf H rd σ ws0 p ss q) σ := by
+  have hsz : size (.match_ x arms) = sizeA arms + 1 := rfl
+  have hf := runsL_after hat h1 h2 hr
+  simp only [walk1] at hf
+  obtain ⟨i, b, hb, hx, hfb⟩ := walkArms_falls hf
+  rw [Nat.zero_add] at hx
+  have hle := sizeA_take_le arms (i + 1)
+  exact (ha i b hb hx hfb).mono fun _ hx ↦ wAt_mono (by omega) hx
 
 /-! ## The facts a statement establishes -/
 
