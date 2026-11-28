@@ -39,7 +39,7 @@ theorem r2_ok (C : CtxFP env p i L needC G bud Q ws ret top rest regs m) {k : Na
       ih => ?_
   have hp := C.hp; have F := C.F
   have hroom := F.room; have hwin := F.swin; have hly := env.layout
-  have hS := hM.2.1; have hsv := hM.2.2
+  have hS := hM.2.1; have hsv := hM.2.2.1
   have hown := F.own
   simp only [stateBytes] at hown
   obtain ⟨⟨-, -, -⟩, ⟨pi1, pi2, pi3⟩, ⟨ro1, ro2, ro3⟩⟩ := tables_okP F.tabs F.tal F.static

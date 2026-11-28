@@ -47,7 +47,7 @@ theorem r1_ok (C : CtxFP env p i L needC G bud Q ws ret top rest regs m) {k : Na
   obtain ⟨⟨⟨h2, h8, hM⟩, h23, h13, hk0⟩, hl, hrc⟩ := hH
   have hp := C.hp; have hL := C.hL; have hset := C.hset; have F := C.F
   have hroom := F.room; have hwin := F.swin; have hly := env.layout
-  have hS := hM.2.1; have hsv := hM.2.2
+  have hS := hM.2.1; have hsv := hM.2.2.1
   have hown := F.own
   simp only [stateBytes] at hown
   obtain ⟨l0, l4, l5, l7, l9, l10, l13, l14, l15, l17, l18, l19, l20, l23, l24, s1, s2, s3, s6, s8, s11, s12, s16,
@@ -139,6 +139,8 @@ theorem r1_ok (C : CtxFP env p i L needC G bud Q ws ret top rest regs m) {k : Na
     exact hrc (24 - k) (by omega)
   case mem =>
     refine MemInvP.call F ?_ hret1_14 (sp_room hroom) (fun a ha => memset_out h16 hroom rfl rfl ha) hret1_15
+      (fun ha => Env.next_eq_of_keep (t := 0) ha (by
+        rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega) fun b hb _ => hret1_18 b hb)
     mem_close F hM
   case cnt =>
     rw [cnt_memset h16 hroom hret1_14 rfl rfl]

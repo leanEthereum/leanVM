@@ -7,12 +7,13 @@
   (`Env.Owned`, `FxP.own`), in place of the total proof's window facts, and the three constant tables lie in the
   static data by `KeccakFT.data_static` (up to their last word's end), aligned by `TablesAligned` (a fact about the
   image's addresses). `MemInvP` is `KeccakFT.MemInv` without the code, which a partial callee's postcondition does
-  not give.
+  not give, and with `NEXT` kept when its address is a multiple of 8 (the stores are apart from it, `memset`'s and
+  `memcpy`'s destinations in the frame), for `NEXT`-keeping contract `Spec.Hash.KeccakF.specN`.
 
   ## Main definitions
 
   * `TablesAligned`, `MemInvP`, `InvP`, `HeadP`, `BodyP`, `InnerP`, `FxP`
-  * `HeadFP`, `InnerFP`, `ChiFP`, `PostChiFP`, `ContFP`, `CtxFP`
+  * `HeadFP`, `InnerFP`, `ChiFP`, `PostChiFP`, `PostNC`, `ContFP`, `CtxFP`
 
   ## Main results
 
@@ -22,6 +23,7 @@
 import Rv64mc.Proof.Hash.KeccakF.Entry
 import Rv64mc.Proof.Hash.KeccakF.Tables
 import Rv64mc.Spec.Runtime.MemsetOwned
+import Rv64mc.Proof.Runtime.KeepsNext
 
 namespace Rv64mc.Proof.Hash.KeccakFP
 
@@ -71,12 +73,13 @@ theorem tables_okP {L : Link} (hdata : DataRef.InData env (tables L)) (hal : Tab
     table_rangeP (ws := d_c100_179d68cc_words) hs (hdata (L.d_c100_179d68cc, d_c100_179d68cc_words)
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))) (by decide) hal.2.2⟩
 
-/-- What every part of the body keeps of memory: the frame (writing at most the state), the static data and the
-    saved registers' slots. -/
+/-- What every part of the body keeps of memory: the frame (writing at most the state), the static data, the
+    saved registers' slots and, `NEXT`'s address a multiple of 8, `NEXT`. -/
 def MemInvP (env : Env) (ret top : Word) (regs : Reg → Word) (m M : MachineState) : Prop :=
   env.Frame top (Out regs m) m M ∧ env.Static M ∧
-    ∀ a, top + 0xffffffffffffff98#64 ≤ a → a ≤ top + 0xfffffffffffffff8#64 →
-      M.getMem a = (saves m top ret regs).getMem a
+    (∀ a, top + 0xffffffffffffff98#64 ≤ a → a ≤ top + 0xfffffffffffffff8#64 →
+      M.getMem a = (saves m top ret regs).getMem a) ∧
+    (env.nextAddr.toNat % 8 = 0 → env.next M = env.next m)
 
 /-- What every part of the body keeps: the stack pointer, the state's pointer in `s0`, and `MemInvP`. -/
 def InvP (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (r : Reg → Word) (M : MachineState) :
@@ -127,8 +130,9 @@ theorem FxP.swin {L : Link} {needC : Nat} {top : Word} {regs : Reg → Word} {m 
 theorem MemInvP.stack {ret top x v : Word} {regs : Reg → Word} {m M : MachineState}
     (h : MemInvP env ret top regs m M) (hlo : env.stackLimit.toNat ≤ x.toNat) (hhi : x.toNat + 0x70 ≤ top.toNat) :
     MemInvP env ret top regs m (M.setMem x v) := by
-  obtain ⟨hF, hS, hsv⟩ := h
-  refine ⟨Tactic.frame_slot hF hlo (by omega), Env.static_setMem_stack hS hlo, fun a h1 h2 => ?_⟩
+  obtain ⟨hF, hS, hsv, hn⟩ := h
+  refine ⟨Tactic.frame_slot hF hlo (by omega), Env.static_setMem_stack hS hlo, fun a h1 h2 => ?_,
+    fun ha => (Env.next_setMem_stack hlo).trans (hn ha)⟩
   rw [MachineState.getMem_setMem_ne (fun he => ?_)]
   · exact hsv a h1 h2
   · subst he
@@ -140,13 +144,14 @@ theorem MemInvP.stack {ret top x v : Word} {regs : Reg → Word} {m M : MachineS
 theorem MemInvP.state {L : Link} {needC : Nat} {ret top x v : Word} {regs : Reg → Word} {m M : MachineState}
     (F : FxP env L needC top regs m) (h : MemInvP env ret top regs m M) (hx : InRange (regs .x10) stateBytes x) :
     MemInvP env ret top regs m (M.setMem x v) := by
-  obtain ⟨hF, hS, hsv⟩ := h
+  obtain ⟨hF, hS, hsv, hn⟩ := h
   have hwin := F.swin
   have hroom := F.room
   have := env.layout
   unfold InRange stateBytes at hx
-  refine ⟨Tactic.frame_out hF hx (fun he => ?_), Tactic.static_store hS (by omega), fun a h1 h2 => ?_⟩
-  · subst he; omega
+  have hne : x ≠ env.nextAddr := fun he => by subst he; omega
+  refine ⟨Tactic.frame_out hF hx hne, Tactic.static_store hS (by omega), fun a h1 h2 => ?_,
+    fun ha => (Env.next_setMem_ne hne).trans (hn ha)⟩
   rw [MachineState.getMem_setMem_ne (fun he => ?_)]
   · exact hsv a h1 h2
   · subst he
@@ -177,13 +182,13 @@ theorem MemInvP.state0 {L : Link} {needC : Nat} {ret top v : Word} {regs : Reg �
 theorem MemInvP.call {L : Link} {needC : Nat} {ret top t : Word} {regs : Reg → Word} {m M M' : MachineState}
     {out : Word → Prop} (F : FxP env L needC top regs m) (h : MemInvP env ret top regs m M)
     (hf : env.Frame t out M M') (ht : t.toNat + 0x68 ≤ top.toNat)
-    (hout : ∀ a, out a → env.stackLimit.toNat ≤ a.toNat ∧ a.toNat + 0x68 < top.toNat) (hs : env.Static M') :
-    MemInvP env ret top regs m M' := by
-  obtain ⟨hF, hS, hsv⟩ := h
+    (hout : ∀ a, out a → env.stackLimit.toNat ≤ a.toNat ∧ a.toNat + 0x68 < top.toNat) (hs : env.Static M')
+    (hn' : env.nextAddr.toNat % 8 = 0 → env.next M' = env.next M) : MemInvP env ret top regs m M' := by
+  obtain ⟨hF, hS, hsv, hn⟩ := h
   have hroom := F.room
   have := env.layout
   refine ⟨hF.trans hf (by omega) fun a ha => Or.inl ⟨(hout a ha).1, by have := (hout a ha).2; omega⟩, hs,
-    fun a h1 h2 => ?_⟩
+    fun a h1 h2 => ?_, fun ha => (hn' ha).trans (hn ha)⟩
   have := BitVec.le_def.1 h1
   rw [lo_toNat (by omega)] at this
   rw [hf.2.2 a fun hw => ?_]
@@ -200,7 +205,7 @@ theorem MemInvP.prologue {L : Link} {needC : Nat} {ret top : Word} {regs : Reg �
     (F : FxP env L needC top regs m) : MemInvP env ret top regs m (saves m top ret regs) := by
   have hroom := F.room
   have hS := F.static
-  refine ⟨?_, ?_, fun _ _ _ => rfl⟩
+  refine ⟨?_, ?_, fun _ _ _ => rfl, fun _ => ?_⟩
   · unfold saves
     repeat refine Tactic.frame_slot ?_ ?_ ?_
     · exact Env.Frame.refl F.nx
@@ -208,6 +213,10 @@ theorem MemInvP.prologue {L : Link} {needC : Nat} {ret top : Word} {regs : Reg �
   · unfold saves
     repeat refine Env.static_setMem_stack ?_ ?_
     · exact hS
+    all_goals (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
+  · unfold saves
+    repeat refine Env.next_setMem_stack_trans ?_ ?_
+    · rfl
     all_goals (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
 
 /-- A store into the `π` loop's array keeps `MemInvP`. -/
@@ -269,10 +278,15 @@ def PostChiFP (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineSta
     0 < k ∧ Lanes top (stAt ws (k - 1)) r M ∧ RCAt top M ∧
     ∀ j < 25, M.getMem (regs .x10 + BitVec.ofNat 64 (8 * j)) = (stAt ws (k - 1)).getD j 0
 
+/-- `Post`, and `NEXT` kept if its address is a multiple of 8. -/
+def PostNC (env : Env) (ws : List Word) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word)
+    (m' : MachineState) : Prop :=
+  Post ws regs m r' m' ∧ (env.nextAddr.toNat % 8 = 0 → env.next m' = env.next m)
+
 /-- The continuation every part is proved against: the contract's, at the return. -/
 abbrev ContFP (env : Env) (p : Lprog (Op Reg) Reg) (G : State rvIsa → Prop) (n : Nat) (Q : State rvIsa → Prop)
     (ws : List Word) (ret top : Word) (rest : List Frame) (regs : Reg → Word) (m : MachineState) : Prop :=
-  ∀ r' m', Holds.post env (Post ws) Out ret top regs m r' m' → rvIsa.SafeN p sp1Ctx G n Q ⟨rest, r', m'⟩
+  ∀ r' m', Holds.post env (PostNC env ws) Out ret top regs m r' m' → rvIsa.SafeN p sp1Ctx G n Q ⟨rest, r', m'⟩
 
 /-- The fixed facts every part takes. -/
 structure CtxFP (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (needC : Nat) (G : State rvIsa → Prop)
