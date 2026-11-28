@@ -153,14 +153,14 @@ theorem match_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q 
   simp only [Bool.and_eq_true, Nat.beq_eq] at hav
   obtain ⟨⟨ha1, ha2⟩, ha3⟩ := hav
   have hfr := inFr_mem h8 _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  have hw := H.frame.arm a (H.hP ▸ ha) (by rw [ha2]; exact hfr.1) (by rw [ha2, ← H.hfs]; exact hfr.2)
+  have hw := H.frame.arm a (H.pins.P ▸ ha) (by rw [ha2]; exact hfr.1) (by rw [ha2, ← H.pins.fs]; exact hfr.2)
   rw [gpow_addC, ha2, ha1, ha3] at hw
   have hvn : v = V.n v.idx := by
     obtain ⟨vp, vt, vi⟩ := v
     simp only [List.isEmpty_iff] at hpe htg
     subst hpe htg
     rfl
-  rw [H.hG, Glob.restrict_jt] at hs
+  rw [H.pins.G, Glob.restrict_jt] at hs
   obtain ⟨hf, hlt⟩ := jt_slot H.jt H.tab hs
   have hwv := armWord_slot (σ := σ) (x := v.idx) (by rw [← hvn]; exact hk) hf hlt
   rw [hwv] at hw
@@ -197,7 +197,7 @@ theorem chain_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q 
   have hval := H.val_rd hv hin
   rw [hcell, hpr, hk] at hval
   cases hval
-  rw [H.hG, Glob.restrict_jt] at hs
+  rw [H.pins.G, Glob.restrict_jt] at hs
   have hb : bits st.cn 16 32 = st.cn >>> 16 := by
     have hlt := (jt_slot H.jt H.tab hs).2
     simp only [Data.mainCells, Data.jtSlots] at hlt

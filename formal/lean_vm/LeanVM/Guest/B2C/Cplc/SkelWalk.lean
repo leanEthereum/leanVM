@@ -834,13 +834,13 @@ theorem ret_goal (H : RunH L X f j fp σ es vs kfps hdr ck) {b : Opcode → ℕ}
   obtain ⟨r, hr, c, hrun, hc⟩ := hR
   refine ⟨r, c, hr, ?_, fun op ↦ ?_, hv⟩
   · have e : sReg X.D fp 0 = ⟨addressOfIndex (fnOf j).entryPc, addressOfIndex fp⟩ := by
-      unfold sReg; rw [Nat.add_zero, (pin_spec H.pin).2.1, H.hentry]
+      unfold sReg; rw [Nat.add_zero, (pin_spec H.pin).2.1, H.pins.entry]
     rw [← e]; exact hrun
   · have h1 := hc op
     have h2 := hb op
     have h3 := kSum_le_sum ck n op
     unfold pathCount
-    rw [cnt_pmax H.hpmax H.hP H.tabs, H.hacs] at h2
+    rw [cnt_pmax H.pins.pmax H.pins.P H.tabs, H.pins.acs] at h2
     omega
 
 /-- **The body runs** from its entry to its return: the walk of its statements before the return (and
@@ -955,7 +955,7 @@ theorem body_ret (H : RunH L X f j fp σ es vs kfps hdr ck) (F : ForceH L X j fp
         exact ret_goal H hR (hb' _) fun k hk ↦ absurd hk (Nat.not_lt_zero _)
       · exact ret_goal H (hnz h0 hlp hn) (hb' _) fun k hk ↦ absurd hk (Nat.not_lt_zero _)
     · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hne, -⟩ := callIf_spec (ctlStep_spec h1).2 hk
-      rw [← H.hname] at hne
+      rw [← H.pins.name] at hne
       simp at hne
 
 end Body
@@ -1001,9 +1001,7 @@ theorem cplRun_of {X : SX} {f : CompiledFunction} {j : ℕ} (h : CplcOk X f j) :
         cases hc'
         exact hf
       pin := h.walk.pin, vc := h.vc, tabs := h.tabs, last := h.last
-      hP := h.pins.P, hacs := h.pins.acs, hmain := h.pins.main, hcs := h.pins.cs, hname := h.pins.name
-      hnargs := h.pins.nargs, hnret := h.pins.nret, hfs := h.pins.fs, hentry := h.pins.entry, hnx := h.pins.nx
-      henv := h.pins.env, hta := h.pins.ta, hpmax := h.pins.pmax, hG := h.pins.G }
+      pins := h.pins }
   exact body_ret H F h.walk
 
 end

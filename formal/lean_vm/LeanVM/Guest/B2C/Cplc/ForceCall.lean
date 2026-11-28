@@ -31,24 +31,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 @[expose] public section
 
-/-- **The pins of `X` to function `j`**, as the generator builds them. -/
-structure Pins (X : SX) (j : ℕ) : Prop where
-  P : X.P = plumbOf j
-  main : X.main = (j == 1)
-  cs : X.cs = (certOf j).callees
-  G : X.G = glob.restrict X.cs
-  name : X.name = (coreOf j).name
-  nargs : X.nargs = (coreOf j).params.length
-  nret : X.nret = (certOf j).nret
-  fs : X.fs = fsN j
-  entry : X.entry = (fnOf j).entryPc
-  nx : X.nx = nxOf j
-  env : X.env = (certOf j).facts.env.map (·.1)
-  ta : X.ta = tailArgs (coreOf j)
-  acs : X.acs = listElementOrDefault Data.cplArms j []
-  pmax : X.pmax = cOfL (plumbOf j).pmax
-  loop : X.loop = (coreOf j).loop
-
 /-! ## The tables' rows -/
 
 theorem frameRow_spec (X : SX) (i : ℕ) (cl : List ℕ) : ∀ n, Nat.rec (motive := fun _ ↦ Bool) true

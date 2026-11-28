@@ -94,6 +94,25 @@ theorem idx_coreOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : idxOf (coreOf j).n
 
 /-! ## What one instance's run assumes -/
 
+/-- **The pins of `X` to function `j`**, as the generator builds them. -/
+structure Pins (X : SX) (j : ℕ) : Prop where
+  P : X.P = plumbOf j
+  main : X.main = (j == 1)
+  cs : X.cs = (certOf j).callees
+  G : X.G = glob.restrict X.cs
+  name : X.name = (coreOf j).name
+  nargs : X.nargs = (coreOf j).params.length
+  nret : X.nret = (certOf j).nret
+  fs : X.fs = fsN j
+  entry : X.entry = (fnOf j).entryPc
+  nx : X.nx = nxOf j
+  env : X.env = (certOf j).facts.env.map (·.1)
+  ta : X.ta = tailArgs (coreOf j)
+  acs : X.acs = listElementOrDefault Data.cplArms j []
+  pmax : X.pmax = cOfL (plumbOf j).pmax
+  loop : X.loop = (coreOf j).loop
+
+
 section Hyp
 
 variable {κ : ℕ}
@@ -126,20 +145,7 @@ structure RunH (L : MemoryImage κ) (X : SX) (f : CompiledFunction) (j fp : ℕ)
   vc : vcOk X.vc (certOf j).locs = true
   tabs : tabsOk X = true
   last : lastOkS (coreOf j).body = true
-  hP : X.P = plumbOf j
-  hacs : X.acs = listElementOrDefault Data.cplArms j []
-  hmain : X.main = (j == 1)
-  hcs : X.cs = (certOf j).callees
-  hname : X.name = (coreOf j).name
-  hnargs : X.nargs = (coreOf j).params.length
-  hnret : X.nret = (certOf j).nret
-  hfs : X.fs = fsN j
-  hentry : X.entry = (fnOf j).entryPc
-  hnx : X.nx = nxOf j
-  henv : X.env = (certOf j).facts.env.map (·.1)
-  hta : X.ta = tailArgs (coreOf j)
-  hpmax : X.pmax = cOfL (plumbOf j).pmax
-  hG : X.G = glob.restrict X.cs
+  pins : Pins X j
 
 end Hyp
 
@@ -389,14 +395,14 @@ theorem call_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q :
   swap
   · rw [hkd] at hk2; exact absurd hk2 (by decide)
   have hci : (calls es)[(calls ebef).length]? = some ⟨g, args, rets, true⟩ := by rw [hes]; exact calls_at rfl
-  obtain ⟨j', hj2, hjn, hent, hgn⟩ := calleeOk_spec H.hG h6
-  obtain ⟨s, hs, hsq, hsr, -⟩ := siteOkS_spec H.hP h8 ⟨g, args, rets, true⟩ rfl rfl
+  obtain ⟨j', hj2, hjn, hent, hgn⟩ := calleeOk_spec H.pins.G h6
+  obtain ⟨s, hs, hsq, hsr, -⟩ := siteOkS_spec H.pins.P h8 ⟨g, args, rets, true⟩ rfl rfl
   have hQ := inFr_mem h9 _ List.mem_cons_self
   have hnl := H.notLast hci (fun he ↦ by
     have he' : g = (coreOf j).name := he
-    rw [H.hname, ← he'] at h7
+    rw [H.pins.name, ← he'] at h7
     simp at h7)
-  obtain ⟨kfp, hq, hkr⟩ := H.kid_ret hci rfl hs ⟨by rw [hsq]; exact hQ.1, by rw [hsq, ← H.hfs]; exact hQ.2⟩ hnl
+  obtain ⟨kfp, hq, hkr⟩ := H.kid_ret hci rfl hs ⟨by rw [hsq]; exact hQ.1, by rw [hsq, ← H.pins.fs]; exact hQ.2⟩ hnl
   rw [hsq, hqv] at hq
   cases hq
   rw [limb0] at hjmp
@@ -471,7 +477,7 @@ theorem RunH.val_rd (H : RunH L X f j fp σ es vs kfps hdr ck) {v : V} (hv : v �
     (hin : 2 ≤ vcell X v ∧ vcell X v < X.fs) : rd L fp (vcell X v) = some (σ v) := by
   have hc : vcell X v = cellJ j v := by unfold vcell; rw [vcOk_sound H.vc]; rfl
   rw [hc] at hin ⊢
-  have := H.frame.val v hv hin.1 (by rw [← H.hfs]; exact hin.2)
+  have := H.frame.val v hv hin.1 (by rw [← H.pins.fs]; exact hin.2)
   rw [gpow_addC] at this
   exact this
 
@@ -499,17 +505,17 @@ theorem dispatch_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} 
   obtain ⟨cr, oc, od, of, hrun, hcnt, hex'⟩ := seg_used H hsn hTx hu
   obtain ⟨d, qv, hd, -, hqv, -, hjmp⟩ := exitRun_tcall hex' hex
   have hci : (calls es)[(calls ebef).length]? = some ⟨g, args, rets, true⟩ := by rw [hes]; exact calls_at rfl
-  obtain ⟨s, hs, hsq, hsr, hst⟩ := siteOkS_spec H.hP h8 ⟨g, args, rets, true⟩ rfl rfl
+  obtain ⟨s, hs, hsq, hsr, hst⟩ := siteOkS_spec H.pins.P h8 ⟨g, args, rets, true⟩ rfl rfl
   have hfr := inFr_mem h9
   have hTg := hfr _ List.mem_cons_self
   have hQ := hfr _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have hnl := H.notLast hci (fun he ↦ by
     have he' : g = (coreOf j).name := he
     have := List.all_eq_true.mp hfs g hg
-    rw [H.hname, ← he'] at this
+    rw [H.pins.name, ← he'] at this
     simp at this)
-  obtain ⟨kfp, hq, hkr⟩ := H.kid_ret hci rfl hs ⟨by rw [hsq]; exact hQ.1, by rw [hsq, ← H.hfs]; exact hQ.2⟩ hnl
-  have hd' := H.site_tgt hci hs ⟨by rw [hst]; exact hTg.1, by rw [hst, ← H.hfs]; exact hTg.2⟩
+  obtain ⟨kfp, hq, hkr⟩ := H.kid_ret hci rfl hs ⟨by rw [hsq]; exact hQ.1, by rw [hsq, ← H.pins.fs]; exact hQ.2⟩ hnl
+  have hd' := H.site_tgt hci hs ⟨by rw [hst]; exact hTg.1, by rw [hst, ← H.pins.fs]; exact hTg.2⟩
   rw [hsq, hqv] at hq
   rw [hst, hd] at hd'
   cases hq
@@ -578,14 +584,14 @@ theorem callIf_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q
     simp only [h0, ↓reduceIte] at hb hes'
     have hci : (calls es)[(calls ebef).length]? = some ⟨g, args, [], true⟩ := by
       rw [hes', ← hc0]; exact calls_at rfl
-    obtain ⟨j', hj2, hjn, hent, hgn⟩ := calleeOk_spec H.hG h10
-    obtain ⟨s, hs, hsq, hsr, -⟩ := siteOkS_spec H.hP h12 ⟨g, args, [], true⟩ rfl rfl
+    obtain ⟨j', hj2, hjn, hent, hgn⟩ := calleeOk_spec H.pins.G h10
+    obtain ⟨s, hs, hsq, hsr, -⟩ := siteOkS_spec H.pins.P h12 ⟨g, args, [], true⟩ rfl rfl
     have hQ := inFr_mem h13 _ List.mem_cons_self
     have hnl := H.notLast hci (fun he ↦ by
       have he' : g = (coreOf j).name := he
-      rw [H.hname, ← he'] at h11
+      rw [H.pins.name, ← he'] at h11
       simp at h11)
-    obtain ⟨kfp, hq, hkr⟩ := H.kid_ret hci rfl hs ⟨by rw [hsq]; exact hQ.1, by rw [hsq, ← H.hfs]; exact hQ.2⟩ hnl
+    obtain ⟨kfp, hq, hkr⟩ := H.kid_ret hci rfl hs ⟨by rw [hsq]; exact hQ.1, by rw [hsq, ← H.pins.fs]; exact hQ.2⟩ hnl
     rw [hsq, hqv] at hq
     cases hq
     rw [limb0] at hb
@@ -678,7 +684,7 @@ theorem ret_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : 
     have := hcnt op
     omega
   refine ⟨?_, fun k hk ↦ ?_⟩
-  · have hm := H.hmain
+  · have hm := H.pins.main
     cases hmn : X.main
     · rw [hmn] at hex
       obtain ⟨r', hr', hj⟩ := exitRun_ret hex' hex
@@ -694,7 +700,7 @@ theorem ret_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : 
     have hfr := inFr_mem hin _ hmem
     simp only [cellsV_eq, List.getElem_map] at h1 hfr
     have := H.val_rd (hvs _ (List.getElem_mem hk)) hfr
-    rw [h1, H.hnargs] at this
+    rw [h1, H.pins.nargs] at this
     rw [gpow_addC]
     exact this
 
@@ -761,11 +767,11 @@ theorem tail_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q :
     rw [gpow_addC] at hd0 hd1 h0' h1'
     have hrr' : retRegs L (addressOfIndex fp) = some rr := by
       rw [← hrr]; unfold retRegs; rw [hd0, hd1, h0', h1']
-    have hj1 : j ≠ 1 := fun e ↦ by have := H.hmain; rw [hmn, e] at this; cases this
+    have hj1 : j ≠ 1 := fun e ↦ by have := H.pins.main; rw [hmn, e] at this; cases this
     have hent : entryOf g = X.D.entry := by
-      rw [hg, H.hname, entryOf_core H.j1 H.jn, ← H.hentry, (pin_spec H.pin).2.1]
+      rw [hg, H.pins.name, entryOf_core H.j1 H.jn, ← H.pins.entry, (pin_spec H.pin).2.1]
     change RunC guestProgram L ⟨addressOfIndex (entryOf g), addressOfIndex kfps[n]⟩ _ _ at hkr
-    rw [hent, hkt, ← H.hfs] at hkr
+    rw [hent, hkt, ← H.pins.fs] at hkr
     refine ⟨rr, by simpa [hj1] using hrr', (((hp.1 hch).step hrun).step hb).step hkr |>.mono fun op ↦ ?_⟩
     simp only [Pi.add_apply, bnd]
     have := cnt_le_of_cLe hle op
