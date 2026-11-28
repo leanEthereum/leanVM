@@ -1263,6 +1263,11 @@ def opIdx : OffsetInstruction → ℕ
   | .jump .. => 4
   | .keccak .. => 5
 
+/-- The atoms the columns test (`Local.ColAtom.colKind`). -/
+def colKindG : Core.Atom → Bool
+  | .keccak .. | .frameAddr .. | .hint _ => false
+  | _ => true
+
 /-- A core atom's kind: its constructor's index. -/
 def atomKind : Core.Atom → ℕ
   | .const .. => 0
@@ -2002,6 +2007,17 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
     for (w, k) in ws.zipIdx do
       fits (w + 1) 20 "a witness"
       r := r ||| ((w + 1) <<< (120 + 20 * k))
+    -- an atom the columns test names its values' keys and its immediates (`Local.AtomNames`)
+    if colKindG a then
+      for (v, k) in vs.zipIdx do
+        fits (v.idx + 1) 20 "a value's key"
+        r := r ||| ((v.idx + 1) <<< (265 + 20 * k))
+      match a with
+      | .const _ x => r := r ||| (Check.limbNat x 0 <<< 365) ||| (Check.limbNat x 1 <<< 429)
+      | .load _ _ off =>
+        fits off 64 "a load's offset"
+        r := r ||| (off <<< 365)
+      | _ => pure ()
     atoms := atoms.push (q, r)
   -- the control statements
   let mut ctls : Array (ℕ × ℕ) := #[]
@@ -2591,50 +2607,64 @@ def lcertText (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : 
   return s!"⟨{layText},\n  {ct},\n  {hc},\n  {vt},\n  {hv},\n  data% {ends},\n  {nt},\n  {hn},\n  {T.nodes.size},\n  {st'},\n  {hs},\n  {xtT},\n  {he},\n  {cutsT},\n  {T.entry},\n  {T.nargs},\n  {T.nret},\n  {T.main},\n  " ++
     s!"[{",\n  ".intercalate (chunks.map chunkT)}]⟩"
 
-/-- An atom lane of the columnar check (`Local.ColAtom`, `Local.ColJoin`) before its function's index
-in its pack is known: the atom lane, the witness words' low `witW` bits and the witnesses (`o + 1`,
-or `0`), the pointer lane, and its operands' values with their cells. -/
-structure ColLane where
-  atom : ℕ
+/-- Bits `[o, o + w)` of `x`. -/
+def fldG (x o w : ℕ) : ℕ := (x >>> o) % 2 ^ w
+
+/-- A lane's mark (`Local.ColHold.mark`). -/
+def markG (x : ℕ) : ℕ := x % 2 ^ 255 ||| 2 ^ 255
+
+/-- The atom lane of record `r` (`Local.ColHold.fAtom`). -/
+def fAtomG (r : ℕ) : ℕ :=
+  markG (((fldG r 0 4 + 1) * (1 - fldG r 228 1)) ||| fldG r 4 80 <<< 5 ||| fldG r 365 64 <<< 85 ||| fldG r 429 64 <<< 149)
+
+/-- The pointer lane of record `r` of a function of `n` offsets and index `t` (`Local.ColHold.fPtr`). -/
+def fPtrG (n t r : ℕ) : ℕ :=
+  markG ((fldG r 120 60 * (1 - fldG r 228 1)) ||| fldG r 181 20 <<< 60 ||| fldG r 201 20 <<< 80 |||
+    (n % 2 ^ 20) <<< 100 ||| (t % 2 ^ 10) <<< 120)
+
+/-- A VCELL block (`Local.ColHold.vblk`). -/
+def vblkG (t u : ℕ) : ℕ :=
+  let g := 1 - (1 - u)
+  (g <<< 16) ||| ((u % 2 ^ 20) <<< 17) ||| ((t % 2 ^ 10 * g) <<< 37)
+
+/-- The VCELL blocks of record `r` of function `t` (`Local.ColHold.fVcs`). -/
+def fVcsG (t r : ℕ) : ℕ :=
+  markG ((List.range 5).foldl (fun acc m => acc ||| vblkG t (fldG r (265 + 20 * m) 20) <<< (47 * m)) 0)
+
+/-- A position's lane of the columns (`Local.ColHold`): its record, its witnesses' code words (each
+witness's code lane past its salt, `0` without one) and its witnesses (`o + 1`, or `0`). -/
+structure DLane where
+  rcd : ℕ
   words : Array ℕ
   wits : Array ℕ
-  ptr : ℕ
-  vals : Array (ℕ × ℕ)
+  deriving Inhabited
 
-/-- The columnar atom test's lanes (`Local.ColAtom`) at each atom of function `f` it tests, in
-position order, and the function's code words (each offset's code lane's low `witW` bits, what the
-CODE join reads); a `keccak`, a frame address and a hint are left to the local check. -/
-def colAtomLanes (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : Tab) :
-    Except String (Array ColLane × Array ℕ) := do
+/-- Function `f`'s lanes of the columns, one per body position, and its code words (each offset's
+code lane past its salt, what the CODE join reads). -/
+def colLanes (f : CompiledFunction) (L : Lay) (st : WS) (T : Tab) : Except String (Array DLane × Array ℕ) := do
   let code := f.code.toArray
-  let cell (v : Core.V) : ℕ := locs.getD v.idx 0
-  let recOf : Std.HashMap ℕ ℕ := (← atomsLim L T).foldl (fun m (q, r) => m.insert q r) {}
   let mut words : Array ℕ := #[]
   for o in [0:code.size] do
     let b := st.owner.getD o 0
     let (_, _, cs, ce, _) := L.blocks.getD b default
     words := words.push ((← insEnc code[o]!) <<< 20 ||| b <<< 188 ||| cs <<< 204 ||| ce <<< 224)
-  let mut out : Array ColLane := #[]
-  for (q, _, a) in st.atoms do
-    let ops : Option (List Core.V × ℕ × ℕ) := match a with
-      | .const d c => some ([d], Check.limbNat c 0, Check.limbNat c 1)
-      | .add d x y | .mul d x y => some ([d, x, y], 0, 0)
-      | .copy d x | .assertEq d x | .assertInK d x | .touch d x => some ([d, x], 0, 0)
-      | .load d p off => some ([d, p], off, 0)
-      | .assertNe x i p => some ([x, i, p], 0, 0)
-      | .rangeCheck x y t1 t2 k => some ([x, y, t1, t2, k], 0, 0)
-      | _ => none
-    let some (vs, n0, n1) := ops | continue
-    let A := (vs.zipIdx.foldl (fun acc (v, m) => acc ||| cell v <<< (5 + 16 * m)) (atomKind a + 1)) |||
-      n0 <<< 85 ||| n1 <<< 149
-    let r := recOf.getD q 0
-    let wit (k : ℕ) : ℕ := (r >>> (120 + 20 * k)) % 2 ^ 20
-    let word (k : ℕ) : ℕ := if wit k == 0 then 0 else words[wit k - 1]!
-    let csb := (r >>> 181) % 2 ^ 20
-    let lim := (r >>> 201) % 2 ^ 20
-    let P := wit 0 ||| wit 1 <<< 20 ||| wit 2 <<< 40 ||| csb <<< 60 ||| lim <<< 80 ||| code.size <<< 100
-    out := out.push ⟨A, #[word 0, word 1, word 2], #[wit 0, wit 1, wit 2], P, (vs.map fun v => (v.idx, cell v)).toArray⟩
+  let recs := ((← atomsLim L T) ++ T.ctls).qsort (·.1 < ·.1)
+  let mut out : Array DLane := #[]
+  for ((q, r), i) in recs.zipIdx do
+    unless q == i do throw s!"the statement records skip position {i}"
+    let ctl := (r >>> 228) % 2
+    let wit (k : ℕ) : ℕ := if ctl == 1 then 0 else (r >>> (120 + 20 * k)) % 2 ^ 20
+    let word (k : ℕ) : ℕ := if wit k == 0 then 0 else words.getD (wit k - 1) 0
+    out := out.push ⟨r, #[word 0, word 1, word 2], #[wit 0, wit 1, wit 2]⟩
   return (out, words)
+
+/-- A lane's columns, its function of `n` offsets and index `t`: the atom lane, the witness words
+(readers of the CODE join: the witness, the word, the tag at `244`, `t` at `245`), the pointer lane,
+the VCELL blocks. -/
+def DLane.cols (l : DLane) (n t : ℕ) : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ :=
+  let w (k : ℕ) : ℕ := if l.wits[k]! == 0 then 0 else
+    l.words[k]! ||| l.wits[k]! ||| 1 <<< 244 ||| (t % 2 ^ 10) <<< 245
+  (fAtomG l.rcd, w 0, w 1, w 2, fPtrG n t l.rcd, fVcsG t l.rcd)
 
 /-- The hexadecimal digits of the lanes `vs` packed in lanes of `d` digits, the first the lowest: each
 lane printed apart, so the cost is linear in the lanes, not quadratic in the number. -/
@@ -2644,19 +2674,16 @@ def lanesHex (vs : List ℕ) (d : ℕ) : String :=
   let t := s.dropWhile (· == '0')
   if t.isEmpty then "0" else t.toString
 
-/-- The lanes of a columnar atom test's module (`ColAtom{c}`): its columns of `256`-bit lanes stay below 2 MB. -/
-def colAtomChunk : ℕ := 32768
+/-- The lanes of a chunk of the columnar atom check (`Pack/Cols/K*`): its columns of `256`-bit lanes stay below 2 MB. -/
+def colAtomChunk : ℕ := 16384
+
+/-- The positions and offsets of a batch of small functions' local checks (`Pack/Cols/W*`). -/
+def colRows : ℕ := 130000
+
+/-- The body parts of a large function's local check a module holds (`Pack/Cols/GP*`). -/
+def partGroup : ℕ := 4
 
 /-! ### The joins of the atom lanes (`Local.ColJoin`) -/
-
-/-- A lane's columns once its function's index `t` in the pack is known: the atom lane, the witness
-words with their CODE keys (the tag, `w`, `t`, from bit `224`), the pointer lane with `t` (at
-`ColJoin.tO`), and the VCELL blocks (operand `m`'s at `47 m`: zero, the tag, `v + 1`, `t`). -/
-def ColLane.cols (l : ColLane) (t : ℕ) : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ :=
-  let w (k : ℕ) : ℕ := if l.wits[k]! == 0 then 0 else
-    l.words[k]! ||| l.wits[k]! ||| 1 <<< 244 ||| t <<< 245
-  let vc := l.vals.zipIdx.foldl (fun acc ((v, _), m) => acc ||| (1 ||| (v + 1) <<< 1 ||| t <<< 21) <<< (47 * m + 16)) 0
-  (l.atom, w 0, w 1, w 2, l.ptr ||| t <<< 120, vc)
 
 /-- The swaps of a Beneš network routing lane `src[j]` to lane `j` (`src` a permutation of a power of
 two lanes), stage by stage: the lower lanes of the pairs that swap. Stage `s` pairs lanes at
@@ -6830,8 +6857,8 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   let mut locals : Array (String × Option (ℕ × List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ × ℕ × ℕ))) := #[]
   -- each function's top-level statements, positions and code offsets (a small function's one range)
   let mut shapes : Array (ℕ × ℕ × ℕ) := #[]
-  -- each function's columnar atom lanes (`Local.ColAtom`)
-  let mut colAtoms : Array (Array LayoutGen.ColLane × Array ℕ × Array ℕ) := #[]
+  -- each function's lanes of the columns (`Local.ColHold`), code words and cells
+  let mut colAtoms : Array (Array LayoutGen.DLane × Array ℕ × Array ℕ) := #[]
   -- each function's certificate and data, which depend on no other function's, in a task of its own
   let job (cf : Core.Fn) (i : ℕ) : Except String _ := do
     -- the smaller windows, or the larger ones where the smaller fail, and for `main` and
@@ -6876,7 +6903,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       unless t.misses.isEmpty do throw s!"{cf.name}: no witness for {t.misses.toList.take 4}"
       locals := locals.push (← LayoutGen.lcertText fns[i + 1]! locs lay ws t "layout",
         LayoutGen.localParts cf ws lay LayoutGen.localCode LayoutGen.localBody)
-      let (cls, cws) ← LayoutGen.colAtomLanes fns[i + 1]! locs lay ws t
+      let (cls, cws) ← LayoutGen.colLanes fns[i + 1]! lay ws t
       colAtoms := colAtoms.push (cls, cws, locs.toArray)
       shapes := shapes.push (cf.body.length, (cf.body.map Local.size).foldl (· + ·) 0, fns[i + 1]!.code.length)
     if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, cf.name, starts.size)
@@ -7029,138 +7056,195 @@ noncomputable def certs : List Check.Cert :=
           (packPath dir s!"CplcOk{i + 1}", okHeader s!"CplcOk{i + 1}" s!"The kernel's completeness check of `{fns[j]!.name}`'s offsets from {a}." [j] ++
             okNs j (s!"/-- `{fns[j]!.name}`: its offsets from {a} pass. -/\ntheorem cplc_ok_{k} :\n    " ++
               s!"B2C.Cplc.pcRange cplc Data.powTree code {a} {m} {jn} {rn} {e} {B} = true := by decide +kernel\n\n"))).flatten
-  -- the local soundness certificates, by hash pack: the data (`Local`), the kernel's checks (`LocalOk`, a large
-  -- function's ranges in modules of their own, `LocalOk{i}`)
+  -- the local soundness certificates, by hash pack (`Local`)
   let localFiles := ((List.range packCount).filterMap fun k =>
     let js := ((List.range (n + 1)).drop 1).filter fun j => packOf packCount (keys.getD j "") == k
     if js.isEmpty || kOnly then none else
     let dir := s!"P{k}"
-    let small (j : ℕ) : Bool := (locals[j - 1]!).2.isNone
-    let okHeaderWith (more m what : String) (js' : List ℕ) : String := packHeader dir m what ++
-      s!"public import {packMod dir "Local"}\n" ++ more ++
-      String.join ((js'.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
-      String.join ((js'.map fun j => infos[j]!.coreMod).eraseDups.map fun m => s!"public import {m}\n") ++
-      String.join ((js'.flatMap fun j => infos[j]!.callees.map fun c => packMod (hashDir infos[c]!.key) "Sig").eraseDups.map
-        fun m => s!"public import {m}\n") ++
-      "public import LeanVM.Guest.Data.Pows\npublic import LeanVM.Guest.CheckView\n" ++
-      "\n" ++ asyncOff
-    let okHeader := okHeaderWith ""
-    let colHeader := okHeaderWith "public import LeanVM.Guest.Local.ColPass\n"
-    -- a function's view of the program: its callees' signatures, the jump table, the semantic relations
-    let view (j : ℕ) : String := s!"(Check.Glob.ofSigs {viewList infos j} Data.jtTrie globSem)"
-    let thm (j : ℕ) (name what stmt : String) : String :=
-      s!"/-- `{fns[j]!.name}`: {what}. -/\ntheorem {name} :\n    {stmt} = true := by decide +kernel\n\n"
-    -- a large function's checks: its code by ranges with its cells, then each body range
-    let big := (js.filter (!small ·)).flatMap fun j =>
-      match (locals[j - 1]!).2 with
-      | some (_, codes, parts) =>
-        let codesT := "[" ++ ", ".intercalate (codes.map fun (a, m, r) => s!"({a}, {m}, {r})") ++ "]"
-        let partsT := "[" ++ ", ".intercalate (parts.map fun (a, m, p, pN, arms) => s!"({a}, {a + m}, {p}, {pN}, {arms})") ++ "]"
-        let codeT := thm j "local_whole_ok" "its whole-vector checks pass"
-            "lcert.wholeOk code core (cert.withPows Data.powTree)" ++
-          thm j "local_cover_ok" "its code's and body's ranges cover them"
-            (s!"(Local.rangesCover 0 {codesT} lcert.lay.n && {codesT}.all (fun t ↦ Nat.blt t.2.2 lcert.lay.nr) && " ++
-              s!"Local.partsCover 0 0 {partsT} core.body.length)") ++
-          String.join (codes.zipIdx.map fun ((a, m, r), i) =>
-            thm j s!"local_code_ok_{i}" s!"its code from offset {a} passes"
-              s!"(lcert.codeRange code {a} {m} {r} && lcert.spineRange {a} {m})")
-        (j, codeT) :: parts.zipIdx.map fun ((a, m, p, pN, arms), i) =>
-          (j, thm j s!"local_body_ok_{i}" s!"its body from position {p} passes"
-            s!"lcert.partOk {view j} (cert.withPows Data.powTree) ((core.body.drop {a}).take ({a + m} - {a})) {p} {pN} {arms}")
-      | none => []
-    -- the walk with its atoms checked by columns (`Local.LCert.atomCol`): each body range, a small
-    -- function's whole body with its whole-vector and code checks
-    let colPart (j : ℕ) (a m p pN arms i : ℕ) : String :=
-      thm j s!"local_col_ok_{i}" s!"its body from position {p} passes, its atoms by columns"
-        s!"lcert.partOkA lcert.atomCol {view j} (cert.withPows Data.powTree) ((core.body.drop {a}).take ({a + m} - {a})) {p} {pN} {arms}"
-    let smallCol (j : ℕ) : String :=
-      let (len, total, n) := shapes[j - 1]!
-      thm j "local_whole_ok" "its whole-vector checks pass" "lcert.wholeOk code core (cert.withPows Data.powTree)" ++
-      thm j "local_cover_ok" "its code and body are one range each"
-        s!"(Local.rangesCover 0 [(0, {n}, 0)] lcert.lay.n && [(0, {n}, 0)].all (fun t ↦ Nat.blt t.2.2 lcert.lay.nr) && Local.partsCover 0 0 [(0, {len}, 0, {total}, 0)] core.body.length)" ++
-      thm j "local_code_ok_0" "its code passes" s!"(lcert.codeRange code 0 {n} 0 && lcert.spineRange 0 {n})" ++
-      colPart j 0 len 0 total 0 0
-    let bigCol := (js.filter (!small ·)).flatMap fun j =>
-      match (locals[j - 1]!).2 with
-      | some (_, _, parts) => parts.zipIdx.map fun ((a, m, p, pN, arms), i) => (j, colPart j a m p pN arms i)
-      | none => []
-    some <| [(packPath dir "Local", packHeader dir "Local" s!"The local soundness certificates of compiled functions {lnames js} (`Local.LCert`)." ++
+    some [(packPath dir "Local", packHeader dir "Local" s!"The local soundness certificates of compiled functions {lnames js} (`Local.LCert`)." ++
         s!"public import {packMod dir "Layout"}\npublic import LeanVM.Guest.Local.Check\nmeta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.Guest.DataLit\n\n" ++
         dataOptions ++
         String.join (js.map fun j =>
           okNs j (s!"/-- `{fns[j]!.name}`: its local soundness certificate. -/\nnoncomputable def lcert : Local.LCert :=\n  " ++
-            (locals[j - 1]!).1 ++ "\n\n"))),
-      (packPath dir "LocalOk", okHeader "LocalOk" s!"The kernel's local soundness checks of compiled functions {lnames js}." (js.filter small) ++
-        String.join ((js.filter small).map fun j => okNs j
-          (thm j "local_ok" "its local soundness check passes" s!"Local.LocalOk lcert {view j} code core (cert.withPows Data.powTree)")))] ++
-      (big.zipIdx.map fun ((j, t), i) =>
-        (packPath dir s!"LocalOk{i + 1}", okHeader s!"LocalOk{i + 1}" s!"A range of the kernel's local soundness check of `{fns[j]!.name}`." [j] ++
-          okNs j t)) ++
-      [(packPath dir "LocalCol", colHeader "LocalCol" s!"The local soundness checks of compiled functions {lnames js}, their atoms by columns." (js.filter small) ++
-        String.join ((js.filter small).map fun j => okNs j (smallCol j)))] ++
-      (bigCol.zipIdx.map fun ((j, t), i) =>
-        (packPath dir s!"LocalCol{i + 1}", colHeader s!"LocalCol{i + 1}" s!"A range of the local soundness check of `{fns[j]!.name}`, its atoms by columns." [j] ++
-          okNs j t)) ++
-      -- the columnar atom tests of the pack's functions, in chunks of `colAtomChunk` lanes, and their joins
-      (let lanes := (js.zipIdx.flatMap fun (j, t) => ((colAtoms.getD (j - 1) default).1.map fun l => (l.cols t, t)).toList).toArray
-       let fnsT := (js.map fun j => let c := colAtoms.getD (j - 1) default; (c.2.1, c.2.2)).toArray
-       let chunk (ls : Array ((ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) × ℕ)) := (List.range ((ls.size + LayoutGen.colAtomChunk - 1) / LayoutGen.colAtomChunk)).map fun c =>
-         ls.extract (c * LayoutGen.colAtomChunk) (c * LayoutGen.colAtomChunk + LayoutGen.colAtomChunk)
-       -- past one chunk, the lanes with several witnesses in chunks of their own, so that the others' CODE joins read
-       -- one witness column; each group in position order, so that a chunk reads a stretch of its functions' code
-       let multi := lanes.filter fun ((_, _, w1, w2, _, _), _) => w1 != 0 || w2 != 0
-       let cs := if lanes.size ≤ LayoutGen.colAtomChunk then chunk lanes
-         else chunk multi ++ chunk (lanes.filter fun ((_, _, w1, w2, _, _), _) => w1 == 0 && w2 == 0)
-       let hexL (vs : List ℕ) (dg : ℕ) : String := s!"nat_hex% \"{LayoutGen.lanesHex vs dg}\""
-       let listL (vss : List (List ℕ)) (dg : ℕ) : String := "[" ++ ", ".intercalate (vss.map (hexL · dg)) ++ "]"
-       let stagesL (ctl : String) (st : Array (Bool × ℕ)) : String :=
-         "[" ++ ", ".intercalate (st.toList.zipIdx.map fun ((i, d), s) => s!"⟨true, {i}, {d}, {ctl}, {s}⟩") ++ "]"
-       cs.zipIdx.flatMap fun (ls, c) =>
-         let cols := ls.map (·.1)
-         let col (f : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ → ℕ) : String := hexL (cols.toList.map f) 64
-         let J := LayoutGen.joinData cols (ls.map (·.2)) fnsT
-         let N := ls.size
-         let ns := s!"LeanVM.Guest.Pack.«{dir}».ColAtom{c}"
-         [(packPath dir s!"ColAtom{c}", packHeader dir s!"ColAtom{c}" s!"The columnar atom tests of compiled functions {lnames js}, chunk {c}." ++
-           "public import LeanVM.Guest.Local.ColAtom\nmeta import LeanVM.Guest.Packed.NatLit\n\n" ++ dataOptions ++
-           s!"namespace {ns}\n\n@[expose] public section\n\n" ++
-           s!"noncomputable def atoms : ℕ := {col (·.1)}\n\nnoncomputable def wit0 : ℕ := {col (·.2.1)}\n\n" ++
-           s!"noncomputable def wit1 : ℕ := {col (·.2.2.1)}\n\nnoncomputable def wit2 : ℕ := {col (·.2.2.2.1)}\n\n" ++
-           s!"noncomputable def ptrs : ℕ := {col (·.2.2.2.2.1)}\n\nend\n\n" ++
-           s!"/-- The atom test passes at every lane. -/\npublic theorem ok :\n    Packed.allOne 256 {N} " ++
-           "(fun k ↦ [atoms, wit0, wit1, wit2, ptrs].getD k 0) Local.ColAtom.atomT.toL = true := by decide +kernel\n\n" ++
-           s!"end {ns}\n"),
-          (packPath dir s!"ColJoin{c}", packHeader dir s!"ColJoin{c}" s!"The CODE and VCELL joins of the columnar atom tests `ColAtom{c}` of compiled functions {lnames js}." ++
-           s!"public import {packMod dir s!"ColAtom{c}"}\npublic import {packMod dir "Local"}\npublic import LeanVM.Guest.Local.ColJoin\nmeta import LeanVM.Guest.Packed.NatLit\n\n" ++
-           dataOptions ++ s!"namespace LeanVM.Guest.Pack.«{dir}».ColJoin{c}\n\nopen {ns} Local.ColJoin\n\n@[expose] public section\n\n" ++
-           s!"/-- The VCELL blocks. -/\nnoncomputable def vcs : ℕ := {hexL J.vcs 64}\n\n" ++
-           s!"/-- The columns: `ColAtom`'s and the VCELL blocks. -/\nnoncomputable def cols (k : ℕ) : ℕ := [atoms, wit0, wit1, wit2, ptrs, vcs].getD k 0\n\n" ++
-           s!"/-- The pack's local certificates, by the lanes' function index. -/\nnoncomputable def certs : List Local.LCert :=\n  [{", ".intercalate (js.map fun j => s!"{fnNs (keys.getD j "")}.lcert")}]\n\n" ++
-           s!"noncomputable def codeSegs : List (List (ℕ × ℕ × ℕ)) := {J.codeSegs}\n\n" ++
-           s!"noncomputable def codeCtl : List ℕ := {listL J.codeCtl 64}\n\n" ++
-           s!"noncomputable def codeStages : List Packed.MStage := {stagesL "codeCtl" J.codeSt}\n\n" ++
-           s!"noncomputable def cellSegs : List (List (ℕ × ℕ × ℕ)) := {J.cellSegs}\n\n" ++
-           s!"noncomputable def cellCtl : List ℕ := {listL J.cellCtl 16}\n\n" ++
-           s!"noncomputable def cellStages : List Packed.MStage := {stagesL "cellCtl" J.cellSt}\n\nend\n\n" ++
-           s!"/-- The readers' keys are pinned to the pointer lanes. -/\npublic theorem pins : Packed.allOne 256 {N} cols pinT.toL = true := by decide +kernel\n\n" ++
-           s!"/-- The CODE join passes. -/\npublic theorem code :\n    codeJoinOk certs {fnNs (keys.getD (js.headD 0) "")}.lcert {J.d} {J.mc} codeStages (fun k ↦ cols (1 + k)) {J.S} codeSegs = true := by\n  decide +kernel\n\n" ++
-           s!"/-- The VCELL join passes. -/\npublic theorem cell :\n    cellJoinOk certs {fnNs (keys.getD (js.headD 0) "")}.lcert {N} {J.d} {J.mv} cellStages (cols 0) (cols 5) {J.SV} cellSegs = true := by\n  decide +kernel\n\n" ++
-           s!"/-- **Every atom lane is joined**: its witness words and cells are its function's. -/\npublic theorem joined :\n    ∀ i < {N}, JoinedAt certs {fnNs (keys.getD (js.headD 0) "")}.lcert (fun k ↦ Packed.lane (cols k) Local.ColAtom.atomW i) :=\n  joinedAt_of pins code cell\n\n" ++
-           s!"end LeanVM.Guest.Pack.«{dir}».ColJoin{c}\n")]) ++
-      -- what each function's passing checks give its soundness proof (`Local.LocalPass`)
-      [(packPath dir "LocalPass", packHeader dir "LocalPass" s!"What the local soundness checks of compiled functions {lnames js} give." ++
-        s!"public import {packMod dir "LayoutOk"}\npublic import {packMod dir "LocalOk"}\n" ++
-        String.join ((List.range big.length).map fun i => s!"public import {packMod dir s!"LocalOk{i + 1}"}\n") ++
-        "public import LeanVM.Guest.Local.Pass\n\n" ++
-        String.join (js.map fun j => okNs j (s!"/-- `{fns[j]!.name}`: what its local soundness checks give. -/\n" ++
-          s!"theorem local_pass : Local.LocalPass lcert {view j} code core (cert.withPows Data.powTree) :=\n  " ++
-          match (locals[j - 1]!).2 with
-          | some (_, codes, parts) =>
-            let names (pre : String) (k : ℕ) : String :=
-              (List.range k).foldr (fun i t => s!"(And.intro {pre}{i} {t})") "trivial"
-            s!"Local.LocalPass.of_ranges layout_ok local_whole_ok local_cover_ok\n    " ++
-              s!"{names "local_code_ok_" codes.length}\n    {names "local_body_ok_" parts.length}\n\n"
-          | none => "Local.LocalPass.of_ok layout_ok local_ok\n\n")))]).flatten
+            (locals[j - 1]!).1 ++ "\n\n")))]).flatten
+  -- the local soundness checks, the atoms by columns (`Local.LocalPass.of_cols`), in `Pack/Cols`: the small
+  -- functions in batches of whole packs (`W{b}`, their atoms' chunks `K{b}_{c}`), each large function apart
+  -- (its whole-vector checks `GW{j}`, code ranges `GC{j}_{i}`, body parts `GP{j}_{g}`, atoms' chunks
+  -- `GK{j}_{c}`, and what they give, `GL{j}`)
+  let colDir := "Cols"
+  let colPre := s!"LeanVM.Guest.Pack.«{colDir}»."
+  let isSmall (j : ℕ) : Bool := (locals[j - 1]!).2.isNone
+  let view (j : ℕ) : String := s!"(Check.Glob.ofSigs {viewList infos j} Data.jtTrie globSem)"
+  let thm (j : ℕ) (name what stmt : String) : String :=
+    s!"/-- `{fns[j]!.name}`: {what}. -/\ntheorem {name} :\n    {stmt} = true := by decide +kernel\n\n"
+  let total (j : ℕ) : ℕ := (shapes.getD (j - 1) default).2.1
+  let codeN (j : ℕ) : ℕ := (shapes.getD (j - 1) default).2.2
+  let imports (js : List ℕ) : String :=
+    String.join ((js.map fun j => hashDir (keys.getD j "")).eraseDups.map fun d =>
+      s!"public import {packMod d "Local"}\npublic import {packMod d "LayoutOk"}\n") ++
+    String.join ((js.map fun j => bundleOf.getD j (hashDir (keys.getD j ""))).eraseDups.map fun d =>
+      s!"public import {packMod d "Bundle"}\n") ++
+    String.join ((js.map fun j => infos[j]!.coreMod).eraseDups.map fun m => s!"public import {m}\n") ++
+    String.join ((js.flatMap fun j => infos[j]!.callees.map fun c => packMod (hashDir infos[c]!.key) "Sig").eraseDups.map
+      fun m => s!"public import {m}\n") ++
+    "public import LeanVM.Guest.Data.Pows\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Local.ColHold\n"
+  let colHeader (m what : String) (js : List ℕ) (more : List String) : String :=
+    packHeader colDir m what ++ imports js ++ String.join (more.map fun x => s!"public import {x}\n") ++ "\n" ++ asyncOff
+  let colPart (j : ℕ) (a m p pN arms i : ℕ) : String :=
+    thm j s!"local_col_ok_{i}" s!"its body from position {p} passes, its atoms by columns"
+      s!"lcert.partOkA (lcert.atomColC (cert.withPows Data.powTree)) {view j} (cert.withPows Data.powTree) ((core.body.drop {a}).take ({a + m} - {a})) {p} {pN} {arms}"
+  -- the segments `(t, a, len)` of the positions of functions `js` (`t` an index into `js`), in chunks of
+  -- `colAtomChunk` lanes
+  let segsOf (js : List ℕ) : List (List (ℕ × ℕ × ℕ)) := Id.run do
+    let cap := LayoutGen.colAtomChunk
+    let mut out : Array (List (ℕ × ℕ × ℕ)) := #[]
+    let mut cur : Array (ℕ × ℕ × ℕ) := #[]
+    let mut used := 0
+    for (j, t) in js.zipIdx do
+      let tot := total j
+      let mut a := 0
+      for _ in [0:tot] do
+        if a ≥ tot then break
+        if used == cap then
+          out := out.push cur.toList
+          cur := #[]
+          used := 0
+        let len := min (tot - a) (cap - used)
+        cur := cur.push (t, a, len)
+        used := used + len
+        a := a + len
+    unless cur.isEmpty do out := out.push cur.toList
+    return out.toList
+  -- a chunk's module: its witness words, its segments, the networks of its joins, and its checks
+  let chunkText (m what : String) (js : List ℕ) (segs : List (ℕ × ℕ × ℕ)) : String :=
+    let lanes := (segs.toArray.flatMap fun (t, a, len) =>
+      let j := js[t]!
+      ((colAtoms.getD (j - 1) default).1.extract a (a + len)).map fun l => (l.cols (codeN j) t, t))
+    let fnsT := (js.map fun j => let c := colAtoms.getD (j - 1) default; (c.2.1, c.2.2)).toArray
+    let cols := lanes.map (·.1)
+    let J := LayoutGen.joinData cols (lanes.map (·.2)) fnsT
+    let N := lanes.size
+    let hexL (vs : List ℕ) (dg : ℕ) : String := s!"nat_hex% \"{LayoutGen.lanesHex vs dg}\""
+    let listL (vss : List (List ℕ)) (dg : ℕ) : String := "[" ++ ", ".intercalate (vss.map (hexL · dg)) ++ "]"
+    let stagesL (ctl : String) (st : Array (Bool × ℕ)) : String :=
+      "[" ++ ", ".intercalate (st.toList.zipIdx.map fun ((i, d), s) => s!"⟨true, {i}, {d}, {ctl}, {s}⟩") ++ "]"
+    let col (f : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ → ℕ) : String := hexL (cols.toList.map f) 64
+    let ns := colPre ++ m
+    let d0 := s!"{fnNs (keys.getD (js.headD 0) "")}.lcert"
+    let segsT := "[" ++ ", ".intercalate (segs.map fun (t, a, len) => s!"({t}, {a}, {len})") ++ "]"
+    packHeader colDir m what ++ "public import LeanVM.Guest.Local.ColHold\n" ++
+      String.join ((js.map fun j => hashDir (keys.getD j "")).eraseDups.map fun d => s!"public import {packMod d "Local"}\n") ++
+      "meta import LeanVM.Guest.Packed.NatLit\n\n" ++ dataOptions ++
+      s!"namespace {ns}\n\nopen Local.ColJoin Local.ColHold\n\n@[expose] public section\n\n" ++
+      s!"noncomputable def wit0 : ℕ := {col (·.2.1)}\n\nnoncomputable def wit1 : ℕ := {col (·.2.2.1)}\n\n" ++
+      s!"noncomputable def wit2 : ℕ := {col (·.2.2.2.1)}\n\n" ++
+      s!"/-- The local certificates, by the segments' function index. -/\nnoncomputable def certs : List Local.LCert :=\n  [{", ".intercalate (js.map fun j => s!"{fnNs (keys.getD j "")}.lcert")}]\n\n" ++
+      s!"/-- The segments: function, first position, positions. -/\nnoncomputable def segs : List (ℕ × ℕ × ℕ) := {segsT}\n\n" ++
+      s!"/-- The columns: the records' atom lanes, the witness words, the records' pointer lanes and VCELL blocks. -/\n" ++
+      s!"noncomputable def cols : ℕ → ℕ := colsX certs {d0} segs wit0 wit1 wit2\n\n" ++
+      s!"noncomputable def codeSegs : List (List (ℕ × ℕ × ℕ)) := {J.codeSegs}\n\n" ++
+      s!"noncomputable def codeCtl : List ℕ := {listL J.codeCtl 64}\n\n" ++
+      s!"noncomputable def codeStages : List Packed.MStage := {stagesL "codeCtl" J.codeSt}\n\n" ++
+      s!"noncomputable def cellSegs : List (List (ℕ × ℕ × ℕ)) := {J.cellSegs}\n\n" ++
+      s!"noncomputable def cellCtl : List ℕ := {listL J.cellCtl 16}\n\n" ++
+      s!"noncomputable def cellStages : List Packed.MStage := {stagesL "cellCtl" J.cellSt}\n\nend\n\n" ++
+      s!"/-- The atom test, the readers' pins and the CODE and VCELL joins pass on the records' lanes. -/\npublic theorem chk :\n" ++
+      s!"    (Nat.beq {N} ((segs.map (·.2.2)).sum) && holdSegsOk certs {d0} segs &&\n" ++
+      s!"      Packed.allOne Local.ColAtom.atomW {N} cols Local.ColAtom.atomT.toL && Packed.allOne Local.ColAtom.atomW {N} cols pinT.toL &&\n" ++
+      s!"      codeJoinOk certs {d0} {J.d} {J.mc} codeStages (fun k ↦ cols (1 + k)) {J.S} codeSegs &&\n" ++
+      s!"      cellJoinOk certs {d0} {N} {J.d} {J.mv} cellStages (cols 0) (cols 5) {J.SV} cellSegs) = true := by\n  decide +kernel\n\n" ++
+      s!"/-- **Every segment's atoms hold.** -/\npublic theorem hold : ∀ n < segs.length, (certs.getD (segs.getD n (0, 0, 0)).1 {d0}).HoldRange\n" ++
+      s!"    (segs.getD n (0, 0, 0)).2.1 ((segs.getD n (0, 0, 0)).2.1 + (segs.getD n (0, 0, 0)).2.2) :=\n  chunk_hold chk\n\n" ++
+      s!"end {ns}\n"
+  -- the atoms of function `j` hold at its positions, from its pieces `(chunk, segment, first, count)`
+  let holdThm (pieces : List (String × ℕ × ℕ × ℕ)) (j : ℕ) : String :=
+    let one (p : String × ℕ × ℕ × ℕ) : String :=
+      s!"(Local.ColHold.hold_of {colPre}{p.1}.hold (n := {p.2.1}) (by decide) rfl rfl rfl :\n      lcert.HoldRange {p.2.2.1} {p.2.2.1 + p.2.2.2})"
+    let chain := match pieces.reverse with
+      | [] => "Local.HoldRange.empty 0"
+      | last :: rest => rest.foldl (fun acc p => s!"(Local.HoldRange.trans {one p}\n    {acc})") (one last)
+    s!"/-- `{fns[j]!.name}`: the atoms its records name hold. -/\ntheorem atoms_hold : lcert.HoldRange 0 {total j} :=\n  {chain}\n\n"
+  let passThm (j : ℕ) (nc np : ℕ) : String :=
+    let names (pre : String) (k : ℕ) : String := (List.range k).foldr (fun i t => s!"(And.intro {pre}{i} {t})") "trivial"
+    s!"/-- `{fns[j]!.name}`: what its local soundness checks give. -/\n" ++
+      s!"theorem local_pass : Local.LocalPass lcert {view j} code core (cert.withPows Data.powTree) :=\n  " ++
+      s!"Local.LocalPass.of_cols layout_ok local_whole_ok local_cover_ok\n    {names "local_code_ok_" nc}\n    " ++
+      s!"{names "local_col_ok_" np} atoms_hold (by decide +kernel)\n\n"
+  let colRoute : List (System.FilePath × String) × Std.HashMap ℕ String := if kOnly then ([], {}) else Id.run do
+    let mut files : Array (System.FilePath × String) := #[]
+    let mut pass : Std.HashMap ℕ String := {}
+    -- the small functions in batches of whole packs of about `colRows` positions and offsets
+    let packJs := (List.range packCount).map fun k =>
+      ((List.range (n + 1)).drop 1).filter fun j => packOf packCount (keys.getD j "") == k && isSmall j
+    let mut batches : Array (List ℕ) := #[]
+    let mut cur : Array ℕ := #[]
+    let mut rows := 0
+    for js in packJs do
+      let r := js.foldl (fun a j => a + total j + codeN j) 0
+      if !cur.isEmpty && rows + r > LayoutGen.colRows then
+        batches := batches.push cur.toList
+        cur := #[]
+        rows := 0
+      cur := cur ++ js.toArray
+      rows := rows + r
+    unless cur.isEmpty do batches := batches.push cur.toList
+    for (js, b) in batches.toList.zipIdx do
+      let chunks := segsOf js
+      for (segs, c) in chunks.zipIdx do
+        files := files.push (packPath colDir s!"K{b}_{c}",
+          chunkText s!"K{b}_{c}" s!"The columnar atom checks of compiled functions {lnames js}, chunk {c}." js segs)
+      let pieces (t : ℕ) : List (String × ℕ × ℕ × ℕ) := chunks.zipIdx.flatMap fun (segs, c) =>
+        segs.zipIdx.filterMap fun ((t', a, len), i) => if t' == t then some (s!"K{b}_{c}", i, a, len) else none
+      let body := String.join (js.zipIdx.map fun (j, t) =>
+        let (len, tot, nn) := shapes[j - 1]!
+        okNs j (thm j "local_whole_ok" "its whole-vector checks pass" "lcert.wholeOk code core (cert.withPows Data.powTree)" ++
+          thm j "local_cover_ok" "its code and body are one range each"
+            s!"(Local.rangesCover 0 [(0, {nn}, 0)] lcert.lay.n && [(0, {nn}, 0)].all (fun t ↦ Nat.blt t.2.2 lcert.lay.nr) && Local.partsCover 0 0 [(0, {len}, 0, {tot}, 0)] core.body.length)" ++
+          thm j "local_code_ok_0" "its code passes" s!"(lcert.codeRange code 0 {nn} 0 && lcert.spineRange 0 {nn})" ++
+          colPart j 0 len 0 tot 0 0 ++ holdThm (pieces t) j ++ passThm j 1 1))
+      files := files.push (packPath colDir s!"W{b}", colHeader s!"W{b}"
+        s!"The local soundness checks of compiled functions {lnames js}, their atoms by columns." js
+        ((List.range chunks.length).map fun c => colPre ++ s!"K{b}_{c}") ++ body)
+      for j in js do pass := pass.insert j (colPre ++ s!"W{b}")
+    -- each large function apart
+    for j in ((List.range (n + 1)).drop 1).filter (!isSmall ·) do
+      match (locals[j - 1]!).2 with
+      | none => pure ()
+      | some (_, codes, parts) =>
+        let codesT := "[" ++ ", ".intercalate (codes.map fun (a, m, r) => s!"({a}, {m}, {r})") ++ "]"
+        let partsT := "[" ++ ", ".intercalate (parts.map fun (a, m, p, pN, arms) => s!"({a}, {a + m}, {p}, {pN}, {arms})") ++ "]"
+        let mut mods : Array String := #[]
+        files := files.push (packPath colDir s!"GW{j}", colHeader s!"GW{j}" s!"The whole-vector checks of `{fns[j]!.name}`." [j] [] ++
+          okNs j (thm j "local_whole_ok" "its whole-vector checks pass" "lcert.wholeOk code core (cert.withPows Data.powTree)" ++
+            thm j "local_cover_ok" "its code's and body's ranges cover them"
+              (s!"(Local.rangesCover 0 {codesT} lcert.lay.n && {codesT}.all (fun t ↦ Nat.blt t.2.2 lcert.lay.nr) && " ++
+                s!"Local.partsCover 0 0 {partsT} core.body.length)")))
+        mods := mods.push (colPre ++ s!"GW{j}")
+        for ((a, m, r), i) in codes.zipIdx do
+          files := files.push (packPath colDir s!"GC{j}_{i}", colHeader s!"GC{j}_{i}" s!"A code range of `{fns[j]!.name}`." [j] [] ++
+            okNs j (thm j s!"local_code_ok_{i}" s!"its code from offset {a} passes"
+              s!"(lcert.codeRange code {a} {m} {r} && lcert.spineRange {a} {m})"))
+          mods := mods.push (colPre ++ s!"GC{j}_{i}")
+        let g := LayoutGen.partGroup
+        for k in [0:(parts.length + g - 1) / g] do
+          let ps := (parts.zipIdx.drop (k * g)).take g
+          files := files.push (packPath colDir s!"GP{j}_{k}", colHeader s!"GP{j}_{k}"
+            s!"Body ranges of `{fns[j]!.name}`, their atoms by columns." [j] [] ++
+            okNs j (String.join (ps.map fun ((a, m, p, pN, arms), i) => colPart j a m p pN arms i)))
+          mods := mods.push (colPre ++ s!"GP{j}_{k}")
+        let chunks := segsOf [j]
+        for (segs, c) in chunks.zipIdx do
+          files := files.push (packPath colDir s!"GK{j}_{c}",
+            chunkText s!"GK{j}_{c}" s!"The columnar atom checks of `{fns[j]!.name}`, chunk {c}." [j] segs)
+          mods := mods.push (colPre ++ s!"GK{j}_{c}")
+        let pieces := chunks.zipIdx.flatMap fun (segs, c) => segs.zipIdx.map fun ((_, a, len), i) => (s!"GK{j}_{c}", i, a, len)
+        files := files.push (packPath colDir s!"GL{j}", colHeader s!"GL{j}"
+          s!"What the local soundness checks of `{fns[j]!.name}` give." [j] mods.toList ++
+          okNs j (holdThm pieces j ++ passThm j codes.length parts.length))
+        pass := pass.insert j (colPre ++ s!"GL{j}")
+    return (files.toList, pass)
+  let colFiles := colRoute.1
+  let passMod := colRoute.2
   -- each function's `LocalPass`, its code, core IR and certificate the program's (`Checked/Link*`), in modules of
   -- `fnBlock` functions, and every function's (`Checked/LocalPass`)
   let lpBlocks := (List.range ((n + fnBlock - 1) / fnBlock)).map fun b =>
@@ -7169,7 +7253,7 @@ noncomputable def certs : List Check.Cert :=
     (checkedDir / s!"LocalPass{b}.lean", checkedHeader s!"LocalPass{b}" "Each compiled function's local soundness checks, for the program's code, core IR and certificate." ++
       "public import LeanVM.Guest.Local.Pass\npublic import LeanVM.Guest.CheckWinC\n" ++
       String.join ((List.range ((n + linkBlock - 1) / linkBlock)).map fun c => s!"import LeanVM.Guest.Checked.Link{c}\n") ++
-      String.join ((js.map fun j => packMod (hashDir (keys.getD j "")) "LocalPass").eraseDups.map fun m => s!"import {m}\n") ++
+      String.join ((js.map fun j => passMod.getD j "").eraseDups.map fun m => s!"import {m}\n") ++
       "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
       String.join (js.map fun j =>
         "private " ++ linkThm infos s!"localLink{j}" j ++
@@ -7201,7 +7285,7 @@ noncomputable def certs : List Check.Cert :=
     [sharedIndex P.length shareGlue] ++
     CplK.cplFiles (cplFns.toList.filter (special ·.j)) cplSplits P.length cplGlue (fun j => infos[j]!.key) ++
     [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key) ++ packed ++ layFiles ++
-    cplcFiles ++ localFiles ++ lpFiles ++ lpIndex
+    cplcFiles ++ localFiles ++ colFiles ++ lpFiles ++ lpIndex
 
 /-- `text` with the linters off after its imports, unless it turns them off itself: they find nothing
 in a generated module, and each runs in the interpreter on every declaration. -/
@@ -7235,7 +7319,10 @@ def existing : IO (List System.FilePath) := do
         if ← d.path.isDir then
           for e in ← d.path.readDir do
             if ["Bundle.lean", "Cert.lean", "Code.lean", "Sig.lean", "CplwOk.lean", "SharedOk.lean",
-                "Layout.lean", "LayoutOk.lean", "Cplc.lean"].contains e.fileName || gen "CplcOk" e.fileName || gen "ColAtom" e.fileName || gen "ColJoin" e.fileName ||
+                "Layout.lean", "LayoutOk.lean", "Cplc.lean", "LocalPass.lean"].contains e.fileName || gen "CplcOk" e.fileName ||
+                gen "ColAtom" e.fileName || gen "ColJoin" e.fileName || gen "LocalOk" e.fileName || gen "LocalCol" e.fileName ||
+                gen "W" e.fileName || gen "K" e.fileName || gen "GW" e.fileName || gen "GC" e.fileName || gen "GP" e.fileName ||
+                gen "GK" e.fileName || gen "GL" e.fileName ||
                 gen "Cells" e.fileName || gen "Checked" e.fileName || gen "Cplw" e.fileName || gen "Shared" e.fileName then
               fs := fs.push e.path
   return fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||

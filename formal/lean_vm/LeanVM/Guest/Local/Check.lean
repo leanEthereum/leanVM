@@ -197,8 +197,8 @@ def codeC : ℕ := 16
 def stmtC : ℕ := 17
 /-- A statement's slot in `LCert.stmtS`: its position in `stmtP` bits, then its record (`slotRec`):
 an `AtomRec` or a control statement's fields (`sKind`, …) below bit `229`, then the fields every
-record has (`rFr`, `rArm`). -/
-def stmtW : ℕ := 285
+record has (`rFr`, `rArm`), then an atom's for the columns (`rKey`, `rN0`, `rN1`, bits `265` to `493`). -/
+def stmtW : ℕ := 513
 /-- A slot's first bits, its position, which no check reads. The kernel hashes a numeral by its low
 64 bits, which the records of one kind of statement on the same cells share: led by the position,
 the slots, and the walk's rests of a chunk (`St.ax`), hash apart in the kernel's caches. -/
