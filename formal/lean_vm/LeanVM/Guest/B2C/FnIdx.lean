@@ -19,12 +19,6 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
 
 theorem functions_lengthC : Data.functions.length = nFns := by decide +kernel
 
-theorem nth_getD {α : Type} : ∀ (l : List α) (n : ℕ) (d : α), listElementOrDefault l n d =
-    l.getD n d
-  | [], _, _ => rfl
-  | _ :: _, 0, _ => rfl
-  | _ :: as, n + 1, d => nth_getD as n d
-
 theorem fnOf_memC {j : ℕ} (h : j < nFns) : fnOf j ∈ Data.functions := by
   unfold fnOf
   rw [nth_eq (functions_lengthC ▸ h)]

@@ -304,11 +304,6 @@ noncomputable def ptBelow (w : ℕ) (t : PTree) (n : ℕ) : Bool :=
     (fun m r s ↦ Nat.beq (Nat.shiftRight m (Nat.add 64 (Nat.mul w (Nat.div (Nat.sub (Nat.add n s) (Nat.add r 1)) s)))) 0)
     (fun _ _ gl gr r s ↦ gl r (Nat.mul 2 s) && gr (Nat.add r s) (Nat.mul 2 s)) t 0 1
 
-/-- An atom statement. -/
-def isAtomS : Stmt → Bool
-  | .atom _ => true
-  | _ => false
-
 /-! ## Values, call sites, callees, jump tables -/
 
 section Ctl
@@ -414,11 +409,6 @@ noncomputable def consec (c : ℕ) (cs : List ℕ) : Bool :=
 /-- The cells of lanes. -/
 noncomputable def cellsL (ls : List ℕ) : List ℕ :=
   List.rec (motive := fun _ ↦ List ℕ) [] (fun l _ r ↦ natSeq (bits l 0 16) fun c ↦ c :: r) ls
-
-/-- The selectors of lanes `ls` named, added to `nm` (`nameV` from the values' lanes). -/
-noncomputable def nameL (ls : List ℕ) (nm : ℕ) : ℕ :=
-  List.rec (motive := fun _ ↦ ℕ → ℕ) (fun nm ↦ nm)
-    (fun l _ r nm ↦ natSeq (bits l 16 16) fun s ↦ r (bif Nat.beq s 0 then nm else setK nm s)) ls nm
 
 /-- A constant's word, `k0 + 2^64·k1`. -/
 def limbsOf (x : LeanVM.Parameters.E) : ℕ := Nat.add (Check.limbNat x 0) (Nat.mul (Nat.pow 2 64) (Check.limbNat x 1))

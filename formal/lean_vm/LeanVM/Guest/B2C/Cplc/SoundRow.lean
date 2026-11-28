@@ -74,11 +74,6 @@ theorem cellsV_eq (X : SX) (vs : List V) : cellsV X vs = vs.map (vcell X) := by
   | nil => rfl
   | cons v vs ih => show vcell X v :: cellsV X vs = _; rw [ih]; rfl
 
-theorem cellsV_lt (X : SX) (vs : List V) : ∀ c ∈ cellsV X vs, c < 65536 := by
-  rw [cellsV_eq]; intro c hc
-  obtain ⟨v, -, rfl⟩ := List.mem_map.mp hc
-  exact vcell_lt X v
-
 theorem cellsL_lanesV (X : SX) (vs : List V) : cellsL (lanesV X vs) = vs.map (vcell X) := by
   induction vs with
   | nil => rfl

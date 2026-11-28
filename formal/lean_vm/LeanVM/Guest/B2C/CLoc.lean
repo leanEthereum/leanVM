@@ -13,7 +13,7 @@ public import LeanVM.Guest.Check
 
 A window's cells packed in one number, base `2^16`: those of the values
 `lo, …, lo + len - 1`, and those of the other values its statements name (`CLoc`, `clocW`). An
-atom on them is a `Check.LAtom` (`locC`), filed under the cells a check looks it up by (`keysC`).
+atom on them is a `Check.LAtom` (`locC`).
 This module imports none of the guest's data (`ViewFirewall.lean`).
 -/
 
@@ -64,20 +64,6 @@ def clocW (C : Cert) (i : ℕ) : CLoc :=
       (listElementOrDefault C.cells i []), listElementOrDefault C.ins i []⟩
 
 /-! ## Atoms on cells -/
-
-/-- The cells a fact is filed under. -/
-def keysC : LAtom → List ℕ
-  | .const d _ => [d]
-  | .add d _ _ => [d]
-  | .mul d _ _ => [d]
-  | .same a b => [a, b]
-  | .load d _ _ => [d]
-  | .ne _ _ p => [p]
-  | .range x y _ _ _ => [x, y]
-  | .inK a b => [a, b]
-  | .keccak _ outs _ _ => outs.take 1
-  | .addr p _ => [p]
-  | .none => []
 
 /-- The cells of a fact, which must lie in the frame past the header. -/
 def cellsC : LAtom → List ℕ

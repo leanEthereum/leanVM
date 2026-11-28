@@ -137,22 +137,6 @@ theorem lastOkC_split : ∀ {ss : List Stmt}, lastOkC ss = true →
   | [.callIf ..], h => by simp [lastOkC] at h
   | [.dispatch ..], h => by simp [lastOkC] at h
 
-/-- On a path through the last window's statements, which return, every atom before the `ret`
-is an event. -/
-theorem atoms_last {ss : List Stmt} (h : lastOkC ss = true) {o : Out} (hw : walk σ ss = o)
-    (hs : o ≠ .stuck) {a : Core.Atom} (ha : Stmt.atom a ∈ ss) : Ev.atom a ∈ o.evs := by
-  obtain ⟨A, vs, rfl, hA⟩ := lastOkC_split h
-  rw [walk_appendC] at hw
-  rcases walk_noRetC A hA with ⟨eA, h1⟩ | h1
-  · rw [h1] at hw
-    subst hw
-    simp only [walk, walk1, Out.seq, Out.pre, Out.evs, List.append_nil]
-    rcases List.mem_append.mp ha with ha | ha
-    · exact atom_on_pathC h1 ha
-    · simp at ha
-  · rw [h1] at hw
-    exact absurd hw.symm (by simpa [Out.seq] using hs)
-
 end Walk
 
 /-! ## Statements without `ret` -/
@@ -181,19 +165,6 @@ theorem tailArgs_of_lastOkC {fn : Core.Fn} (h : lastOkC fn.body = true) : tailAr
         simp only [hA.1, Bool.and_true]
       | _ => rfl
   · rfl
-
-theorem lastOkC_append : ∀ (A : List Stmt) {B : List Stmt}, Stmt.noRetList A = true →
-    lastOkC B = true → lastOkC (A ++ B) = true
-  | [], _, _, hB => hB
-  | a :: A, B, hA, hB => by
-    simp only [Stmt.noRetList, Bool.and_eq_true] at hA
-    have ih := lastOkC_append A hA.2 hB
-    cases h : A ++ B with
-    | nil => rw [h] at ih; simp [lastOkC] at ih
-    | cons x xs =>
-      rw [List.cons_append, h]
-      rw [h] at ih
-      cases a <;> simp_all [lastOkC, Stmt.noRet]
 
 /-! ## A loop helper's last call -/
 
