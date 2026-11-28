@@ -25,8 +25,8 @@ Then an instruction whose lane passes `laneOk` holds (`laneOk_sound`): a non-jum
 `Guest.Holds` at its absolute pc, a jump's cells hold words of `K` (`TagJust`). The check reads
 cells in 16-bit fields, so it binds an instruction's operands only through equalities with them,
 except a `SET`'s low limb and a `KECCAK`'s input cells, compared through a number (`cstEq`) and a
-packed list (`packL`): those take the instruction's `Canon` (a `SET`'s `k0 < 2^64`, `KECCAK`
-inputs below `2^16`).
+packed list (`packL`): those need the instruction's `Canon` (a `SET`'s `k0 < 2^64`, `KECCAK`
+inputs below `2^16`), which the rule checks too (`instrOk_canon`).
 -/
 
 namespace LeanVM.Guest.B2C.Cplc
@@ -127,10 +127,11 @@ def Canon : OffsetInstruction → Prop
   | _ => True
 
 /-- **What a lane of tag `t` gives the instruction at absolute pc `pc`**: a jump's cells hold words
-of `K` (a branch's condition cell is the skeleton's); any other instruction holds. -/
+of `K` (a branch's condition cell is the skeleton's); any other instruction's operands are
+canonical and it holds. -/
 def TagJust (t pc : ℕ) : OffsetInstruction → Prop
   | .jump oc od of => t ≠ 0 → InKAt L fp od ∧ InKAt L fp of ∧ (t ≠ 42 → InKAt L fp oc)
-  | ins => t ≠ 0 → Canon ins → Guest.Holds L pc (addressOfIndex fp) ins
+  | ins => t ≠ 0 → Canon ins ∧ Guest.Holds L pc (addressOfIndex fp) ins
 
 end Sem
 
@@ -707,6 +708,20 @@ theorem instrOk_sound (hF : InForce L fp D P B) {pc t r1 r2 : ℕ} {ins : Offset
   | keccak => exact keccak_sound hF h hc
   | jump => simp [instrOk] at h
 
+/-- The rules check the operands a number or a packed list compares. -/
+theorem instrOk_canon {pc t r1 r2 : ℕ} {ins : OffsetInstruction} (h : instrOk D P pc B t r1 r2 ins = true) :
+    Canon ins := by
+  cases ins with
+  | set o k0 k1 =>
+    simp only [instrOk, Bool.and_eq_true, Nat.blt_eq] at h
+    exact h.2
+  | keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC =>
+    simp only [instrOk, natSeq_eq, Bool.and_eq_true, Nat.blt_eq, Nat.add_eq] at h
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, h0⟩, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, -⟩, -⟩, -⟩ := h
+    simp only [Canon, keccakIns_eq, List.mem_cons, List.mem_nil_iff, or_false]
+    rintro c (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;> omega
+  | _ => trivial
+
 /-- **A lane that passes is sound**: its block is `B`, and its instruction is justified by its tag
 on any memory where the facts of `B` are in force. -/
 theorem laneOk_sound (hF : InForce L fp D P B) {pc jn lane : ℕ} {ins : OffsetInstruction}
@@ -734,13 +749,13 @@ theorem laneOk_sound (hF : InForce L fp D P B) {pc jn lane : ℕ} {ins : OffsetI
         exact ⟨cellK_sound hF h.1.1, cellK_sound hF h.1.2, fun _ ↦ cellK_sound hF h.2⟩
     · exact absurd (beq_t h0) ht0
   | _ =>
-    intro ht0 hc
+    intro ht0
     cases h0 : Nat.beq t 0
     · rw [h0, Bool.cond_false] at h
       cases h41 : Nat.beq t 41
       · rw [h41, Bool.cond_false] at h
         cases h42 : Nat.beq t 42
-        · rw [h42, Bool.cond_false] at h; exact instrOk_sound hF h hc
+        · rw [h42, Bool.cond_false] at h; exact ⟨instrOk_canon h, instrOk_sound hF h (instrOk_canon h)⟩
         · rw [h42, Bool.cond_true] at h; simp [jumpOk] at h
       · rw [h41, Bool.cond_true] at h; simp [jumpOk] at h
     · exact absurd (beq_t h0) ht0
