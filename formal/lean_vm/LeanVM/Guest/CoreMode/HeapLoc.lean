@@ -244,7 +244,8 @@ Each: what it means on a path, the walk conditions that pin every field, the sou
   path, `σ a = σ b`. Pinned: `r1 = nE`, `r2 < nE` (a row defined before: two such rows at one position, live there
   from it, could otherwise name each other's cell, or one its own), `X = factSc q c`, the path has `zero J`; the item
   check: `c = pk2 a b`, `E[r1] = (a, E[r2].cell, X)`, `E[r2]` live of value `b`, `A[r3]` live, `pk3 J a b` or
-  `pk3 J b a`. Sound: the sum `σ J = σ a + σ b` is `0` on the path, and the field has characteristic 2.
+  `pk3 J b a`, `J`, `a`, `b` below `2^21` (so `pk3` decodes to them). Sound: the sum `σ J = σ a + σ b` is `0` on
+  the path, and the field has characteristic 2.
 * **Offset ranges** (table `QR`, 2 lanes, `nQR` rows, `preQROk`). Row `k`: `QR[k] = (a, b)`, the entry pointer run
   `Q[k]`'s pointers point to written cells at the offsets `[a, b)`: `prePR[k]`'s list is that range (else `(0, 0)`).
   Sound: `prePR`'s meaning at entry. A needed pointer run's offsets `[a, b)`, `b < 2^20`, are expected as `qNeed`
@@ -277,10 +278,10 @@ and the counters of `W`, `R`, `F`, `E`, `A`, `PF`, `Q`. At position `q`, stateme
   word at a cell (`callFin`); a return meets each own guarantee point, run, pointer fact, pointer run, `retM` entry,
   guarantee point and run over values (`postN`, `postRN`, at the values `nv`) and equation (`retEq`, its right side a
   constant), in order, and has no `postV` or `postQ` (`retFin`); a loop helper's return has no guarantee over values
-  (`loopFin`). Offsets are ranges `[0, k)`: a needed list's `k` (`rngOf`, `2^20` for another list, no item's field),
-  a guaranteed list's (`rngGot`, `0` for another list: no offset). The signature lists a statement consumes are
-  cursors (`Cur`): the needed ones in order, the offered ones by increasing index `Z` (`skipTo`); at a return, the
-  equations met are counted by `k`.
+  (`loopFin`). Offsets are ranges `[0, k)`: a needed list's `k` (`rngOf`, `2^20` for another list, no item's field;
+  a needed pointer run's `[a, b)` by `qNeed`), a guaranteed list's (`rngGot`, `0` for another list: no offset). The
+  signature lists a statement consumes are cursors (`Cur`): the needed ones in order, the offered ones by increasing
+  index `Z` (`skipTo`); at a return, the equations met are counted by `k`.
 * **Calls.** A signature cell or run is instantiated at the site by its slots (`argSlot`: a precondition's are the
   arguments; `callSlot`: a guarantee's are the arguments, then the returned words, each through the callee's `retM`
   when it lists it, one argument shifted; `retSlot`: the own guarantees' are the parameters, then the returned
@@ -836,12 +837,13 @@ def dMul (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
       isM T r4 d a b 1 && Nat.beq (Nat.mod d 4294967296) (Nat.add (Nat.mod a 4294967296) (Nat.mod b 4294967296))
 
 set_option linter.unusedVariables false in
-/-- Kind 9; `lv = 1`, a zero arm's equation, also `A[r3]` live, the sum of the two values to `J`. -/
+/-- Kind 9; `lv = 1`, a zero arm's equation, also `A[r3]` live, the sum of the two values to `J`, the three below
+`2^21`. -/
 def dCopy (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
   Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1 + 2)) X && Nat.beq (lane T.E (3 * r1)) (Nat.mod c 2097152) &&
     isE T r2 p (Nat.div c 2097152) && Nat.beq (lane T.E (3 * r1 + 1)) (lane T.E (3 * r2 + 1)) &&
     (!Nat.beq (fld x 297 16) 1 || natSeq (fld x 169 18446744073709551616) fun J =>
-      Nat.blt r3 T.nA && live (lane T.A (2 * r3 + 1)) p &&
+      Nat.blt J 2097152 && Nat.blt c 4398046511104 && Nat.blt r3 T.nA && live (lane T.A (2 * r3 + 1)) p &&
         (Nat.beq (lane T.A (2 * r3)) (pk3 J (Nat.mod c 2097152) (Nat.div c 2097152)) ||
           Nat.beq (lane T.A (2 * r3)) (pk3 J (Nat.div c 2097152) (Nat.mod c 2097152))))
 
@@ -1681,7 +1683,7 @@ def loopRetItem (m ip : ℕ) (ei : CIdx) (cn : Cn) (cu : Cur) (x k : ℕ) : Out 
                 (Nat.beq (Nat.div (fld x 301 16) 2) 1 && CIdx.beq ei (.val 1) && noSlot0R s)))
               ((sigRun (cond (Nat.beq (Nat.div (fld x 301 16) 2) 0) (retSlot m []) (exitSlot m ip)) s x
                 (.witQ (fld x 25 18446744073709551616) s.stride (fld x 169 18446744073709551616)
-                  (fld x 233 18446744073709551616) (rngOf offs))).map fun e => (cn, cu.setQa qa, e)) none)
+                  (fld x 233 18446744073709551616) (qNeed offs))).map fun e => (cn, cu.setQa qa, e)) none)
             (cond (Nat.beq k 12 && Nat.beq (fld x 369 1048576) (rngOf offs) && Nat.blt (fld x 297 16) 4 &&
                 CIdx.beq s.lo (.val 0) && CIdx.beq s.hi ei && noSlot0 s.base)
               ((sigCellX (retSlot m []) ⟨(0, s.stride) :: s.base.bases, s.base.off⟩ (fld x 297 16)
