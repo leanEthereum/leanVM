@@ -9,11 +9,14 @@
   * `termSelfF`, `termSelfW`: `Form::term` returns a `self` value for `add_scaled` (`AddScaledVals.SelfV`)
   * `constantSelfF`, `constantSelfW`, `colSelfF`, `colSelfW`, `prodSelfF`, `prodSelfW`: `constant`, `col`, `prod`
     return their `Model` forms as `self` values (`col`, `prod` given `clmul_low`'s constant)
+  * `sumArr3F`, `sumArr3W`: `<Form>::sum::<[Form; 3]>` computes `Model.formSumRust` (given `clmul_low`'s constant)
 -/
 
 import Rv64mc.Table.LayoutT
 import Rv64mc.Proof.Layout.ColF
 import Rv64mc.Proof.Layout.ProdF
+import Rv64mc.Table.LayoutP8P5c
+import Rv64mc.Proof.Layout.SumArr3F
 
 namespace Rv64mc.Table.LayoutP8P5d
 
@@ -78,6 +81,17 @@ theorem prodSelfW (hd : FieldT.ClmulTable env) :
         (Model.prodRust (regs .x11).toNat (regs .x12).toNat (regs .x13).toNat).terms) Term.Out :=
   (prodSelfF env hnext hend hd).holds_abort_code
 
+/-- `<Form>::sum::<[Form; 3]>` (function 204) computes `Model.formSumRust`, total, given `clmul_low`'s constant. -/
+theorem sumArr3F (hd : FieldT.ClmulTable env) :
+    SumArr3F.SpecF env (liftProg fns) Idx.Verifier.Layout.Form.SumArrFormN3 Needs.Verifier.Layout.Form.SumArrFormN3 :=
+  SumArr3F.totalF env _ _ _ Verifier.Layout.Form.SumArrFormN3.tmpl_eq Verifier.Layout.Form.SumArrFormN3.wf
+    (by decide) (Table.LayoutP8P5c.formAddF env hnext hend hd)
+
+/-- **Its windowed partial contract.** -/
+theorem sumArr3W (hd : FieldT.ClmulTable env) :
+    SumArr3F.specW env (liftProg fns) Idx.Verifier.Layout.Form.SumArrFormN3 Needs.Verifier.Layout.Form.SumArrFormN3 :=
+  SumArr3F.ofF (sumArr3F env hnext hend hd)
+
 end Rv64mc.Table.LayoutP8P5d
 
 /-- info: 'Rv64mc.Table.LayoutP8P5d.termSelfF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -111,3 +125,11 @@ end Rv64mc.Table.LayoutP8P5d
 /-- info: 'Rv64mc.Table.LayoutP8P5d.prodSelfW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5d.prodSelfW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5d.sumArr3F' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5d.sumArr3F
+
+/-- info: 'Rv64mc.Table.LayoutP8P5d.sumArr3W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5d.sumArr3W
