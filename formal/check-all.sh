@@ -15,10 +15,19 @@
 #
 # The checks after a build read it and write nothing, so they run at once (`bg`), each one's output
 # printed, in order, when all are done (`wait_bg`).
+#
+# The order, when the run writes the files derived from the guest (`regen`): the guest's export first;
+# then the rest of the regeneration and, once it builds with Lake no more, the early build (`early`:
+# every module and executable of the build to come that imports none of the files it writes,
+# `tools/early.py`); then the build of the rest; then the checks that read it. Two Lake builds never
+# run at once in a workspace: the regeneration's builds end before the early build starts, which ends
+# before the next build starts.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 log=$(mktemp -d)
-trap 'kill $(jobs -p) 2> /dev/null || true; rm -rf "$log"' EXIT
+# On exit, every process this script started, the builds' and generators' included.
+descendants() { local c; for c in $(pgrep -P "$1"); do echo "$c"; descendants "$c"; done; }
+trap 'kill $(descendants $$) 2> /dev/null || true; rm -rf "$log"' EXIT
 
 step() { printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"; }
 fail() { echo "error: $*" >&2; exit 1; }
@@ -43,6 +52,15 @@ wait_bg() {
   done
   bg_titles=() bg_pids=()
   [ ${#failed[@]} -eq 0 ] || fail "failed: $(printf '%s; ' "${failed[@]}")"
+}
+
+# `marked NAME CMD...` runs CMD, then marks it done (`$log/NAME.ok`) or failed (`$log/NAME.failed`).
+marked() {
+  local name=$1 rc; shift
+  # not in an `if`'s condition, where `set -e` would not stop CMD at its first failing command
+  set +e; (set -e; "$@"); rc=$?; set -e
+  if [ "$rc" -eq 0 ]; then touch "$log/$name.ok"; else touch "$log/$name.failed"; fi
+  return "$rc"
 }
 
 # No proof escape outside comments (`tools/escape-scan.py`: `sorry`, `admit`, `native_decide`,
@@ -70,13 +88,22 @@ cache_get_in() { (cd "$1" && lake exe cache get); }
 # The files derived from the guest (`.gitignore`), once per run, before the first build that reads
 # them: every one (`regen-guest.sh`), or the bytecode alone for the statement (`guest-export`). The
 # projects they are written into are scanned for escapes again, the written files included.
+# Once the regeneration builds with Lake no more, the early build starts (`early`).
 regen() {
   once regen || return 0
   once export || true
   command -v cargo > /dev/null || fail "the files derived from the guest need cargo (regen-guest.sh)"
   cache_get lean_vm
   step "lean_vm: every file derived from the guest (regen-guest.sh)"
-  lean_vm/scripts/regen-guest.sh
+  lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" &
+  local pid=$!
+  until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
+  if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
+    step "early: what the build reads of none of the regenerated files, during the regeneration (tools/early.py)"
+    : > "$log/early.out"
+    marked early early >> "$log/early.out" 2>&1 &
+  fi
+  wait "$pid" || fail "lean_vm: the files derived from the guest (regen-guest.sh)"
   rescan Statement lean_vm
 }
 export_guest() {
@@ -93,6 +120,24 @@ rescan() {
     step "$p: forbid proof escapes, the generated files included"
     python3 -I tools/escape-scan.py "$p" || fail "$p: proof escape"
   done
+}
+
+# The early build: the modules and executables of `early_of`'s targets that import none of the files the
+# regeneration writes after the export (`tools/early.py`), from lean_vm, below the regeneration's
+# priority.
+early_of=()
+early() {
+  local targets
+  targets=$(python3 -I tools/early.py "${early_of[@]}")
+  [ -z "$targets" ] || nice -n 10 python3 -I lake-build.py lean_vm $targets
+}
+# Before the next build: the early build's end, and its output.
+early_wait() {
+  [ -e "$log/early.out" ] && once early_wait || return 0
+  until [ -e "$log/early.ok" ] || [ -e "$log/early.failed" ]; do sleep 1; done
+  step "early: its build"
+  cat "$log/early.out"
+  [ -e "$log/early.ok" ] || fail "the early build"
 }
 
 # `lake build` in $1, its modules admitted by memory (`lake-build.py`), then no deprecation warning
@@ -190,6 +235,9 @@ EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff 
 # The projects' targets (`fast_fields`' through the statement's) and lean_vm's executables in one build from
 # lean_vm, whose workspace holds the other six, so that their modules build beside lean_vm's instead of one
 # project after another. The projects' own builds below are then skipped.
+TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
+  @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
+  @lean-sphincs-security/Sphincs @lean-sphincs-security/FORS @lean-da-security/LeanDa)
 together() {
   local p
   lakefiles
@@ -201,10 +249,9 @@ together() {
   done
   wait_bg
   regen
+  early_wait
   step "all seven projects: one build, its modules admitted by memory"
-  python3 -I lake-build.py lean_vm LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common \
-    @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget \
-    @lean-sphincs-security/Sphincs @lean-sphincs-security/FORS @lean-da-security/LeanDa 2>&1 | tee "$log/build.txt"
+  python3 -I lake-build.py lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
   if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
@@ -223,6 +270,7 @@ lean_vm() {
   no_escapes lean_vm
   cache_get lean_vm
   regen
+  early_wait
   # Fails on any warning and on an axiom footprint beyond Lean's three (`LeanVM.lean`).
   if once "build:lean_vm"; then
     step "lean_vm: build, its modules admitted by memory"
@@ -247,6 +295,7 @@ in_lean_vm() { (cd lean_vm && capped "$@"); }
 leanvm() {
   command -v cargo > /dev/null || fail "leanvm: needs cargo; name the other projects to skip it"
   regen
+  early_wait
   executables
   step "leanvm: the verifier fixtures, the Rust prover's proofs (export-verifier-fixtures-rust.sh)"
   lean_vm/scripts/export-verifier-fixtures-rust.sh lean_vm/tests/fixtures/verifier
@@ -303,6 +352,14 @@ for p in "$@"; do
   esac
 done
 [ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm leanvm)
+# what the early build takes the early part of: the lean_vm builds and executables to come
+for p in "${projects[@]}"; do
+  case $p in
+    together) early_of+=("${TOGETHER[@]}") ;;
+    lean_vm) early_of+=(LeanVM LeanVMTests "${EXES[@]}") ;;
+    leanvm) early_of+=("${EXES[@]}") ;;
+  esac
+done
 for p in "${projects[@]}"; do
   case $p in
     together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | leanvm) "$p" ;;

@@ -64,6 +64,8 @@ A guest change reaches the trusted statement in one number, and `lean_vm`'s gues
 
 Run from the project's directory. `./check-all.sh lean` and `./check-all.sh vectors` at the root are the gate, and CI runs the same checks; read `check-all.sh` for every step.
 
+The gate overlaps its stages. The guest's export runs first, then the rest of the regeneration (`regen-guest.sh`). Once it builds with Lake no more (`regen-guest.sh --lean-done`), the early build starts, below the generators' priority: every module and executable of the build to come that imports none of the files the regeneration writes after the export (`tools/early.py`), the statement, the scheme projects and `LeanVM.Protocol` among them. Two Lake builds never run at once in a workspace: the regeneration's builds end before the early build starts, which ends before the next one starts. A hand-written module that imports a generated file waits for the regeneration, and so does every module and executable that imports it.
+
 ```sh
 # any project
 lake exe cache get
@@ -100,5 +102,6 @@ lake exe signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs
 - `lake env lean --run ../tools/NeededImports.lean MODULE`: the imports `MODULE` does not need, and the modules to split.
 - `lake env lean --run ../tools/Unused.lean ROOT... --prefix P`: declarations under `P` that no root uses; read before deleting.
 - `python3 -I tools/escape-scan.py DIR...`: fails on a proof escape outside comments (the gate runs it).
+- `python3 -I tools/early.py TARGET...`: the modules and executables of a build from `lean_vm` that import nothing the regeneration writes after the export, which the gate builds during it.
 - `bash tools/test-axiom-footprint.sh`: tests the axiom footprint check on small compiled modules.
 - `python3 -I tools/docnames.py`: names `statement.tex` and the docs cite that no Lean file has.
