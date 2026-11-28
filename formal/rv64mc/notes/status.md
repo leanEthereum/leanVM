@@ -156,7 +156,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 18 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 62 | D | - | - |
+| 18 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 62 | A | Table/FieldP8P3 `eSumNovelW` (windowed, from `eSumNovelF`, `Proof/Field/ESumNovelW`) | clmul table |
 | 19 | `verifier::field::base_mul` | 8 | A | Table/Field `baseMul` | clmul table |
 | 20 | `verifier::field::clmul` | 156 | A | Table/Field `clmul` | clmul table |
 | 21 | `verifier::field::reduce` | 14 | A | Table/Field `reduce` | none |

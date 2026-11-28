@@ -9,7 +9,8 @@
   ## Main results
 
   * `eSumU16F`, `eSumU16W`, `eSumRcBitsF`, `eSumRcBitsW`, `eSumEmbedBitsF`, `eSumEmbedBitsW`, `eSumProjectF`,
-    `eSumProjectW`, `sumChainF`, `sumChainW`
+    `eSumProjectW`, `sumChainF`, `sumChainW`, `eSumNovelF`,
+    `eSumNovelW`
 -/
 
 import Rv64mc.Table.RuntimeT
@@ -18,6 +19,8 @@ import Rv64mc.Proof.Field.ESumRcBitsW
 import Rv64mc.Proof.Field.ESumEmbedBitsW
 import Rv64mc.Proof.Field.ESumProjectW
 import Rv64mc.Proof.Field.SumChainW
+import Rv64mc.Proof.Field.ESumNovelW
+import Rv64mc.Table.FieldT
 import Rv64mc.Gen.Needs
 import Rv64mc.Gen.Link.Verifier.Field.E
 
@@ -90,6 +93,19 @@ theorem sumChainW : SumChainW.specW env (liftProg fns) Idx.Verifier.Field.E.SumC
     Needs.Verifier.Field.E.SumChainIntoIterEIntoIterE :=
   SumChainW.ofT (sumChainF env)
 
+/-- `novel_eval`'s sum (function 18) computes its sum. -/
+theorem eSumNovelF (hd : FieldT.ClmulTable env) :
+    ESumNovelW.SumFnT env (liftProg fns) Idx.Verifier.Field.E.SumMapZipIterEIntoIterKNovelEvalClosure0
+      Needs.Verifier.Field.E.SumMapZipIterEIntoIterKNovelEvalClosure0 :=
+  ESumNovelW.total env _ _ _ Verifier.Field.E.SumMapZipIterEIntoIterKNovelEvalClosure0.tmpl_eq
+    Verifier.Field.E.SumMapZipIterEIntoIterKNovelEvalClosure0.wf (by decide) (FieldT.baseMul env hd)
+
+/-- **Its windowed partial contract.** -/
+theorem eSumNovelW (hd : FieldT.ClmulTable env) :
+    ESumNovelW.specW env (liftProg fns) Idx.Verifier.Field.E.SumMapZipIterEIntoIterKNovelEvalClosure0
+      Needs.Verifier.Field.E.SumMapZipIterEIntoIterKNovelEvalClosure0 :=
+  ESumNovelW.ofT (eSumNovelF env hd)
+
 end Rv64mc.Table.FieldP8P3
 
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumU16F' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -131,3 +147,11 @@ end Rv64mc.Table.FieldP8P3
 /-- info: 'Rv64mc.Table.FieldP8P3.sumChainW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.FieldP8P3.sumChainW
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumNovelF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumNovelF
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumNovelW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumNovelW
