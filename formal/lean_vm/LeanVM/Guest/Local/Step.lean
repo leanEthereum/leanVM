@@ -122,6 +122,23 @@ theorem step_plain (hf : Fetches prog entry code) {w k : ℕ} {ins : OffsetInstr
   obtain rfl := Option.some.inj (hw.symm.trans hw')
   exact insHolds_of_nonJump hj hh
 
+/-- **A straight run of plain offsets**: from `a`, `n` offsets without a `JUMP` hold, and the run
+goes on at `a + n` with `n` steps fewer. -/
+theorem step_straight (hf : Fetches prog entry code) {a : ℕ} :
+    ∀ (n : ℕ) {k : ℕ}, (∀ i < n, ∃ ins, code[a + i]? = some ins ∧ ins.isJump = false) →
+      SafeReached prog L k ⟨addressOfIndex (entry + a), fp⟩ →
+      ∃ k', k = k' + n ∧ (∀ i < n, OffHolds L fp entry code (a + i)) ∧
+        SafeReached prog L k' ⟨addressOfIndex (entry + (a + n)), fp⟩
+  | 0, k, _, h => ⟨k, rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero _), h⟩
+  | n + 1, k, hp, h => by
+    obtain ⟨k1, rfl, hh, hs⟩ := step_straight hf n (fun i hi ↦ hp i (by omega)) h
+    obtain ⟨ins, hw, hj⟩ := hp n (by omega)
+    obtain ⟨k2, rfl, hh2, hs2⟩ := step_plain hf hw hj hs
+    refine ⟨k2, by omega, fun i hi ↦ ?_, by simpa [Nat.add_assoc] using hs2⟩
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
+    · exact hh i hi
+    · exact hh2
+
 /-- **A `JUMP` offset**: it holds, and the run goes on at the next offset if its condition is
 `0`, at the registers it reads otherwise. -/
 theorem step_jump (hf : Fetches prog entry code) {w k oc od of : ℕ}
