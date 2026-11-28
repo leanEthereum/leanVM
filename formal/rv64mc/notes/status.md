@@ -62,10 +62,10 @@ Family totals are `class count/instructions`.
 | 73 | `core::ptr::drop_glue::<alloc::vec::Vec<verifier::layout::Form>> @ve...` | 1 | A | Table/Runtime `dropVecForm` | none |
 | 81 | `<alloc::raw_vec::RawVec<verifier::whir::GluedClaim>>::grow_one @ver...` | 15 | A | Table/Runtime `growOne_gluedClaim`; with memcpy: Table/RuntimeP8P1 `growOne_gluedClaim` | env |
 | 84 | `<core::option::Option<verifier::field::E> as alloc::vec::spec_from_...` | 89 | D | - | - |
-| 87 | `<[&[verifier::field::E]] as alloc::slice::Concat<verifier::field::E...` | 70 | D | - | - |
+| 87 | `<[&[verifier::field::E]] as alloc::slice::Concat<verifier::field::E...` | 70 | A | Table/RuntimeP8P3i `concatSliceW` (windowed, new spec Spec/Runtime/ConcatSlice `Pre` (each slice's elements, aligned and a caller's object unless empty) with `ConcatSliceET.PreT`, from the functional total `concatSliceF`, `Proof/Runtime/ConcatSliceEW`, over `specExtendF`; post `ConcatSlice.Post` (a fresh `Vec` of `List.flatten`) with `ConcatSliceET.PostT`) | env |
 | 91 | `<alloc::raw_vec::RawVec<verifier::field::E>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_e`; with memcpy: Table/RuntimeP8P1 `growOne_e` | env |
 | 92 | `<alloc::raw_vec::RawVec<verifier::whir::FoldRound>>::grow_one @veri...` | 15 | A | Table/Runtime `growOne_foldRound`; with memcpy: Table/RuntimeP8P1 `growOne_foldRound` | env |
-| 106 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_extend::Sp...` | 34 | D | - | - |
+| 106 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_extend::Sp...` | 34 | A | Table/RuntimeP8P3i `specExtendF` (functional total only, `Proof/Runtime/SpecExtendW`: `SpecExtendT.PreT` and `Vals` (the vector's elements, the source's, aligned, a caller's object apart from the header unless empty) to `SpecExtendT.PostT` and the buffer holding both, over `reserveE`, `memcpy`; no windowed partial contract stated) | env |
 | 110 | `<[alloc::vec::Vec<verifier::field::E>] as alloc::slice::Concat<veri...` | 66 | D | - | - |
 | 115 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>>>::reserv...` | 10 | A | Table/AllocP8P1 `reserveOptionE` | env |
 | 117 | `<alloc::vec::Vec<verifier::field::K>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveK` | env |
