@@ -635,7 +635,8 @@ class Gen:
 
     def load(self, st, a, q, ctx, n0):
         """Kind 7 of `load d p off`: a read (its witness next) or not (`notRead`); its `W` row; a read of an own
-        parameter word naming a ghost (`hv = 2`) also `d`'s `E` row: `d`, then, else `None`."""
+        parameter word naming a ghost (`hv = 2`) or taking the word stored at its cell (`hv = 3`, `d` listed in
+        `HCert.hvs`, the stored word's value's cell) also `d`'s `E` row: `d`, then, else `None`."""
         d, p, off = a[1:]
         c = C.cshift(C.mono(st.env, p), off)
         w = self.H.reads.get((d, p, off))
@@ -653,20 +654,32 @@ class Gen:
             er = self.edef(st, d, C.baseC(C.GB + j), q, ctx)
             self.emit(q, kind=K.LOAD, r1=pr, r2=p, r3=off, r4=wr, c=self.cell(c), J=1, Y=d + 1, X=sc, Z=z, hv=2, Vl=er,
                       Vh=j)
+        elif w is not None and w[0] == 'ev' and d in self.X.hv:
+            # the word stored at the cell (`hvDef`): an earlier load's, of value `u`
+            ref = st.rw.get(w[1])
+            if ref is None or ref[0] != 'W' or not self.rows['W'][ref[1]][2]:
+                raise Unsup('hv')
+            u = self.rows['W'][ref[1]][2] - 1
+            m = C.mono(st.env, u)
+            ez = self.erow(st, u, q)
+            er = self.edef(st, d, m, q, ctx)
+            self.emit(q, kind=K.LOAD, r1=pr, r2=p, r3=off, r4=wr, c=self.cell(c), J=1, Y=d + 1, X=sc, Z=ez, hv=3,
+                      Vl=er, Vh=ref[1])
         else:
             self.emit(q, kind=K.LOAD, r1=pr, r2=p, r3=off, r4=wr, c=self.cell(c), J=1 if w is not None else 0,
                       Y=d + 1, X=sc, Z=0 if w is not None else zk,
                       hv=1 if w is None and zk < len(self.keys) and self.keys[zk] == d else 0)
         for f in wi or ():
             self.emit(q, **f)
-        if w is not None and w[0] == 'ev' and d in self.X.hv:
-            raise Unsup('hv')
         fresh = d not in st.src
         self.P.atom(st, a)
+        stored = w is not None and w[0] == 'ev' and d in self.X.hv and not gw
+        if stored and st.env.get(d) != m:
+            raise Unsup('hv')
         st.rw[n0] = ('W', wr)
         if fresh:
             st.rsrc[d] = wr
-        return d if gw else None
+        return d if gw or stored else None
 
     def env_def(self, st, a, v, m, before, q, ctx):
         """The item of the value `v` the atom `a` defines, of monomial `m`."""
@@ -1937,7 +1950,8 @@ def strip(q, c):
 def sel_certs(k, sel, H0, rk):
     """Each arm `r`'s certificate of `k` at its selector `sel = (x, n)` (`HLoc.okArm`), solved at the root `arm x r`
     (`callc.infer_one`), on the shared certificate `H0`: its residuals (an arm's is `H0`'s, up to the root's
-    condition), signature, reads' keys and offsets, ghost words, frame run cells, words at cells and continuations."""
+    condition), signature, reads' keys and offsets, ghost words (an arm's among `H0`'s), frame run cells, words at
+    cells and continuations."""
     import callc
     import route
     if rk.get('hcs'):
@@ -1965,8 +1979,8 @@ def sel_certs(k, sel, H0, rk):
         B.calls = [[EM.wit_res(w, idx) for w in ws] for ws in A.calls]
         B.rets = [[EM.wit_res(w, idx) for w in ws] for ws in A.rets]
         B.divs, B.hvs, B.eqs = A.divs, A.hvs, A.eqs
-        if set(A.reads) != set(H0.reads) or vars(A.sig) != vars(H0.sig) or \
-                [A.gargs, A.fas, A.ders, A.dups] != [H0.gargs, H0.fas, H0.ders, H0.dups]:
+        if set(A.reads) != set(H0.reads) or vars(A.sig) != vars(H0.sig) or any(g not in H0.gargs for g in A.gargs) or \
+                [A.fas, A.ders, A.dups] != [H0.fas, H0.ders, H0.dups]:
             raise Unsup('sel-shared')
         out.append(B)
     return out

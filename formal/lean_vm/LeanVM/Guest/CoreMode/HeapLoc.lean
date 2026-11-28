@@ -113,7 +113,8 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
   `W[r4] = (c, X, Y)`. `hv = 2`: `E[Vl] = (Y - 1, GB + Vh's base, X)` (`ghostRow`). The walk: a `load d ptr r3`,
   `lv = 0`, `r2 = ptr`; `J = 1`: a witness of `c` follows; `J = 0`: not a read (`notRead`): `hv = 0`, `d` no read's
   key, `Z` keys of `K` below it; `hv = 1`, `d` key `Z`, its reads not naming `(ptr, r3)`; `J = 1`, `hv = 2`: the cell
-  is the own parameter word `gw[Z]`'s, which names ghost `Vh`, `E[Vl]` the next `E` row (`gwOk`). Or bit `r3 - off`
+  is the own parameter word `gw[Z]`'s, which names ghost `Vh`, `E[Vl]` the next `E` row (`gwOk`); `J = 1`,
+  `hv = 3`: the word stored at the cell (below), `E[Vl]` the next `E` row. Or bit `r3 - off`
   of a `log2Ceil` of heap bits, `lv = 0`, `J = 1`. At a call or a return, a signature cell at the site (`sigCell`):
   a precondition or own guarantee (`J = 1`, a witness follows), a callee's guarantee `post[Z]` (`J = 0`). At a
   return, `J = 0`: the frame run cell `fas[Z]` (`fasItem`), `X = factSc`, no word. `W[r4]` the next `W` row,
@@ -198,6 +199,11 @@ Each: what it means on a path, the walk conditions that pin every field, the sou
   ghost `Vh`'s word. Pinned: `gw[Z] = (cc, Vh)` (`nth`, bounded), `c` is `cc` over the parameters (`cellV`),
   `Vl = nE`, `Y = d + 1`, `X = defSc q c`; `ghostRow` checks `E[Vl] = (d, GB + Vh's base, X)` (`Vl < nE`). Sound:
   `GwOk` (ghost `Vh`'s word is the word at `cc`) and the load (`rd (c.addr σ) = some (σ d)`), as `gwDef_ok`.
+* **A read taking the word stored at its cell** (kind 7, `J = 1`, `hv = 3`, at a `load d ptr off`, `storedRow`).
+  Defines `E[Vl]`: `σ d` is the word of the value `u` stored at the cell `c`. Pinned: `r4 ≠ NONE` (its `W` row the
+  next), `Vl = nE`, `Y = d + 1`, `X = defSc q c`; the item check: `W[Vh]` live at `c`, of the word of `u` (lane
+  `u + 1 > 0`), `E[Z]` live of value `u`, `E[Vl] = (d, E[Z].cell, X)`. Sound: memory is written once, so the load
+  reads `σ u`, the word `W[Vh]` says is at `c` where it is live.
 * **A return's equation** (kind 22, `hv = 1`, after the guarantees over values, `eqItem`). No row: `retEq[k] = (a, b)`
   holds at the slots. Pinned: `k` the equations met (`nth`, bounded; `retFin`: all met), `b` a constant, `X = b.off`,
   `c` is `a` at `retSlot` (`sigCellX`, its factors next for a product); `r1`, `r4` any live rows of the value `J`
@@ -759,6 +765,14 @@ def ghostRow (T : Tabs) (e d j X : ℕ) : Bool :=
   Nat.blt e T.nE && Nat.beq (lane T.E (3 * e)) d && isBase T (lane T.E (3 * e + 1)) (Nat.add GB j) 0 &&
     Nat.beq (lane T.E (3 * e + 2)) X
 
+/-- Kind 7 with `hv = 3`, a read taking the word stored at its cell: `W[w]` live at the cell `c`, of the word of value
+`u` (`E[z]` live, of value `u`); `E[e]` is the value `d`'s, of `u`'s cell, of scope `X`. -/
+def storedRow (T : Tabs) (p e w z d c X : ℕ) : Bool :=
+  natSeq (lane T.W (3 * w + 2)) fun u =>
+    Nat.blt w T.nW && Nat.beq (lane T.W (3 * w)) c && live (lane T.W (3 * w + 1)) p && Nat.blt 0 u &&
+      isE T z p (Nat.sub u 1) && Nat.blt e T.nE && Nat.beq (lane T.E (3 * e)) d &&
+      Nat.beq (lane T.E (3 * e + 1)) (lane T.E (3 * z + 1)) && Nat.beq (lane T.E (3 * e + 2)) X
+
 set_option linter.unusedVariables false in
 /-- Kind 7. -/
 def dLoad (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
@@ -768,7 +782,9 @@ def dLoad (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
     (Nat.beq r4 1048575 || (Nat.blt r4 T.nW && Nat.beq (lane T.W (3 * r4)) c && Nat.beq (lane T.W (3 * r4 + 1)) X &&
       Nat.beq (lane T.W (3 * r4 + 2)) Y)) &&
     (!Nat.beq (fld x 301 16) 2 || (Nat.blt 0 Y &&
-        ghostRow T (fld x 389 4294967296) (Nat.sub Y 1) (fld x 421 4294967296) X))
+        ghostRow T (fld x 389 4294967296) (Nat.sub Y 1) (fld x 421 4294967296) X)) &&
+    (!Nat.beq (fld x 301 16) 3 || (Nat.blt 0 Y &&
+        storedRow T p (fld x 389 4294967296) (fld x 421 4294967296) (fld x 369 1048576) (Nat.sub Y 1) c X))
 
 /-- A signature cell's cell `c` at a site (kinds 7, 12, 28): the pointer's cell `+ off` (`lv = 0`, `ptrIs`), the
 constant `off` (`lv = 1`), or a product, its factors next (`lv = 2`). -/
@@ -1764,8 +1780,8 @@ def gwOk (g : G) (cn : Cn) (x : ℕ) : Bool :=
   | none => false
 
 /-- A `load d ptr off`'s item (kind 7, `lv = 0`): a read (`J = 1`, a witness next) or not (`J = 0`, `notRead` by
-`Z` and `hv`), its `W` row the next or none; a read of an own parameter word with its row, also the next `E` row
-(`hv = 2`, `gwOk`). -/
+`Z` and `hv`), its `W` row the next or none; a read of an own parameter word with its row (`hv = 2`, `gwOk`) or a
+read taking the word stored at its cell (`hv = 3`), also the next `E` row. -/
 def loadItem (g : G) (q : ℕ) (c : Local.Ctx) (d ptr : V) (off : ℕ) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
   cond (Nat.beq k 7 && Nat.beq cn.k 0 && Nat.beq (fld x 297 16) 0 && vIs ptr (fld x 109 1048576) &&
       Nat.beq (fld x 129 1048576) off && (Nat.beq (fld x 169 18446744073709551616) 1 ||
@@ -1775,8 +1791,9 @@ def loadItem (g : G) (q : ℕ) (c : Local.Ctx) (d ptr : V) (off : ℕ) (cn : Cn)
         cond (Nat.beq (fld x 169 18446744073709551616) 1) (.wit (fld x 25 18446744073709551616)) .none))
       (cond (Nat.beq (fld x 149 1048576) cn.nW && Nat.beq (fld x 233 18446744073709551616) (defSc q c) &&
           (Nat.beq (fld x 305 18446744073709551616) 0 || vIs d (Nat.sub (fld x 305 18446744073709551616) 1)))
-        (bseq (Nat.beq (fld x 169 18446744073709551616) 1 && Nat.beq (fld x 301 16) 2) fun gh =>
-          cond (!gh || gwOk g cn x)
+        (bseq (Nat.beq (fld x 169 18446744073709551616) 1 && (Nat.beq (fld x 301 16) 2 || Nat.beq (fld x 301 16) 3))
+          fun gh =>
+          cond (!gh || cond (Nat.beq (fld x 301 16) 2) (gwOk g cn x) (Nat.beq (fld x 389 4294967296) cn.nE))
             (some (cond gh (((cn.setW (fld x 149 1048576 + 1)).setK 1).setE (fld x 389 4294967296 + 1))
                 ((cn.setW (fld x 149 1048576 + 1)).setK 1), cu,
               cond (Nat.beq (fld x 169 18446744073709551616) 1) (.wit (fld x 25 18446744073709551616)) .none)) none)
