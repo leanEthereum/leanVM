@@ -2542,6 +2542,24 @@ def rtreeText (lanes : List ℕ) (w c : ℕ) : String × ℕ := Id.run do
     | k + 1 => s!"(.node {go lo k}\n {go (lo + 2 ^ k) k})"
   return (go 0 d, 2 ^ d / 2)
 
+/-- The atom records of `T` with their blocks' code range starts and their limits (`Local.LCert.lim`:
+block `0`'s next cut's offset, past a chained `match`'s cut the start of the first arm of the `match`
+it chains from, else the block's deadline) in the bits `Local.rCs` and `Local.rLim` read. -/
+def atomsLim (L : Lay) (T : Tab) : Except String (Array (ℕ × ℕ)) := do
+  let done := 2 ^ 20 - 1
+  let fld (x o w : ℕ) : ℕ := (x >>> o) % 2 ^ w
+  let dl (b : ℕ) : ℕ := fld (T.ext.getD b 0) 0 20
+  let csOf (b : ℕ) : ℕ := let (_, _, cs, _, _) := L.blocks.getD b default; cs
+  let ctl : Std.HashMap ℕ ℕ := T.ctls.foldl (fun m (q, r) => m.insert q r) {}
+  T.atoms.mapM fun (q, r) => do
+    let b := fld r 104 16
+    let lim := if b != 0 then dl b else match T.cuts.find? (q < ·.1) with
+      | some (p, o) => if o == done then csOf (fld (ctl.getD (fld (ctl.getD p 0) 56 20) 0) 40 16) else o
+      | none => dl 0
+    fits (csOf b) 20 "an atom's code range start"
+    fits lim 20 "an atom's limit"
+    return (q, r ||| csOf b <<< 181 ||| lim <<< 201)
+
 /-- The `Local.LCert` literal of function `f` with layout `L` and walk state `st`, its tables
 `tabText` and frame cells `locs`. -/
 def lcertText (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : Tab) (layText : String) :
@@ -2561,7 +2579,7 @@ def lcertText (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : 
   for w in T.side do fits w 20 "a side list's offset"
   let (st', hs) := rtreeText T.side.toList Local.sideW Local.sideC
   let ends := (L.blocks.toList.drop 1).map fun (_, _, _, _, _, se, _) => se
-  let recs := ((T.atoms ++ T.ctls).qsort (·.1 < ·.1)).map (·.2)
+  let recs := (((← atomsLim L T) ++ T.ctls).qsort (·.1 < ·.1)).map (·.2)
   let chunks := (List.range ((recs.size + Local.stmtC - 1) / Local.stmtC)).map fun k =>
     packV (recs.extract (Local.stmtC * k) (Local.stmtC * k + Local.stmtC)).toList Local.stmtW
   let chunkT (x : ℕ) : String := if x == 0 then "0" else s!"nat_hex% \"{hexOf x}\""
@@ -2576,16 +2594,14 @@ def colAtomLanes (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T
     Except String (Array (ℕ × ℕ × ℕ × ℕ × ℕ)) := do
   let code := f.code.toArray
   let cell (v : Core.V) : ℕ := locs.getD v.idx 0
-  let recOf : Std.HashMap ℕ ℕ := T.atoms.foldl (fun m (q, r) => m.insert q r) {}
+  let recOf : Std.HashMap ℕ ℕ := (← atomsLim L T).foldl (fun m (q, r) => m.insert q r) {}
   let mut words : Array ℕ := #[]
   for o in [0:code.size] do
     let b := st.owner.getD o 0
     let (_, _, cs, ce, _) := L.blocks.getD b default
     words := words.push ((← insEnc code[o]!) ||| b <<< 168 ||| cs <<< 184 ||| ce <<< 204)
-  let done := 2 ^ 20 - 1
-  let dl (b : ℕ) : ℕ := (T.ext.getD b 0) % 2 ^ 20
   let mut out : Array (ℕ × ℕ × ℕ × ℕ × ℕ) := #[]
-  for (q, b, a) in st.atoms do
+  for (q, _, a) in st.atoms do
     let ops : Option (List Core.V × ℕ × ℕ) := match a with
       | .const d c => some ([d], Check.limbNat c 0, Check.limbNat c 1)
       | .add d x y | .mul d x y => some ([d, x, y], 0, 0)
@@ -2600,12 +2616,8 @@ def colAtomLanes (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T
     let r := recOf.getD q 0
     let wit (k : ℕ) : ℕ := (r >>> (120 + 20 * k)) % 2 ^ 20
     let word (k : ℕ) : ℕ := if wit k == 0 then 0 else words[wit k - 1]!
-    let (_, _, csb, _, _) := L.blocks.getD b default
-    -- `LCert.lim`: block `0`'s next cut's offset (the pilot takes the deadline at a chained
-    -- `match`'s cut), another block's deadline
-    let lim := if b != 0 then dl b else match T.cuts.find? (q < ·.1) with
-      | some (_, o) => if o == done then dl 0 else o
-      | none => dl 0
+    let csb := (r >>> 181) % 2 ^ 20
+    let lim := (r >>> 201) % 2 ^ 20
     let P := wit 0 ||| wit 1 <<< 20 ||| wit 2 <<< 40 ||| csb <<< 60 ||| lim <<< 80 ||| code.size <<< 100
     out := out.push (A, word 0, word 1, word 2, P)
   return out
@@ -6638,6 +6650,8 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   let mut cplcCuts : Array (List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)) := #[]
   -- each function's local soundness certificate (`Local.LCert`) and, if large, its ranges
   let mut locals : Array (String × Option (ℕ × List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ × ℕ × ℕ))) := #[]
+  -- each function's top-level statements, positions and code offsets (a small function's one range)
+  let mut shapes : Array (ℕ × ℕ × ℕ) := #[]
   -- each function's columnar atom lanes (`Local.ColAtom`)
   let mut colAtoms : Array (Array (ℕ × ℕ × ℕ × ℕ × ℕ)) := #[]
   -- each function's certificate and data, which depend on no other function's, in a task of its own
@@ -6685,6 +6699,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       locals := locals.push (← LayoutGen.lcertText fns[i + 1]! locs lay ws t "layout",
         LayoutGen.localParts cf ws lay LayoutGen.localCode LayoutGen.localBody)
       colAtoms := colAtoms.push (← LayoutGen.colAtomLanes fns[i + 1]! locs lay ws t)
+      shapes := shapes.push (cf.body.length, (cf.body.map Local.size).foldl (· + ·) 0, fns[i + 1]!.code.length)
     if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, cf.name, starts.size)
     for (w, gs, cs) in sp do
       splits := splits.insert (i + 1, w) gs
@@ -6842,14 +6857,16 @@ noncomputable def certs : List Check.Cert :=
     if js.isEmpty || kOnly then none else
     let dir := s!"P{k}"
     let small (j : ℕ) : Bool := (locals[j - 1]!).2.isNone
-    let okHeader (m what : String) (js' : List ℕ) : String := packHeader dir m what ++
-      s!"public import {packMod dir "Local"}\n" ++
+    let okHeaderWith (more m what : String) (js' : List ℕ) : String := packHeader dir m what ++
+      s!"public import {packMod dir "Local"}\n" ++ more ++
       String.join ((js'.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
       String.join ((js'.map fun j => infos[j]!.coreMod).eraseDups.map fun m => s!"public import {m}\n") ++
       String.join ((js'.flatMap fun j => infos[j]!.callees.map fun c => packMod (hashDir infos[c]!.key) "Sig").eraseDups.map
         fun m => s!"public import {m}\n") ++
       "public import LeanVM.Guest.Data.Pows\npublic import LeanVM.Guest.CheckView\n" ++
       "\n" ++ asyncOff
+    let okHeader := okHeaderWith ""
+    let colHeader := okHeaderWith "public import LeanVM.Guest.Local.ColPass\n"
     -- a function's view of the program: its callees' signatures, the jump table, the semantic relations
     let view (j : ℕ) : String := s!"(Check.Glob.ofSigs {viewList infos j} Data.jtTrie globSem)"
     let thm (j : ℕ) (name what stmt : String) : String :=
@@ -6872,6 +6889,22 @@ noncomputable def certs : List Check.Cert :=
           (j, thm j s!"local_body_ok_{i}" s!"its body from position {p} passes"
             s!"lcert.partOk {view j} (cert.withPows Data.powTree) ((core.body.drop {a}).take ({a + m} - {a})) {p} {pN} {arms}")
       | none => []
+    -- the walk with its atoms checked by columns (`Local.LCert.atomCol`): each body range, a small
+    -- function's whole body with its whole-vector and code checks
+    let colPart (j : ℕ) (a m p pN arms i : ℕ) : String :=
+      thm j s!"local_col_ok_{i}" s!"its body from position {p} passes, its atoms by columns"
+        s!"lcert.partOkA lcert.atomCol {view j} (cert.withPows Data.powTree) ((core.body.drop {a}).take ({a + m} - {a})) {p} {pN} {arms}"
+    let smallCol (j : ℕ) : String :=
+      let (len, total, n) := shapes[j - 1]!
+      thm j "local_whole_ok" "its whole-vector checks pass" "lcert.wholeOk code core (cert.withPows Data.powTree)" ++
+      thm j "local_cover_ok" "its code and body are one range each"
+        s!"(Local.rangesCover 0 [(0, {n}, 0)] lcert.lay.n && [(0, {n}, 0)].all (fun t ↦ Nat.blt t.2.2 lcert.lay.nr) && Local.partsCover 0 0 [(0, {len}, 0, {total}, 0)] core.body.length)" ++
+      thm j "local_code_ok_0" "its code passes" s!"(lcert.codeRange code 0 {n} 0 && lcert.spineRange 0 {n})" ++
+      colPart j 0 len 0 total 0 0
+    let bigCol := (js.filter (!small ·)).flatMap fun j =>
+      match (locals[j - 1]!).2 with
+      | some (_, _, parts) => parts.zipIdx.map fun ((a, m, p, pN, arms), i) => (j, colPart j a m p pN arms i)
+      | none => []
     some <| [(packPath dir "Local", packHeader dir "Local" s!"The local soundness certificates of compiled functions {lnames js} (`Local.LCert`)." ++
         s!"public import {packMod dir "Layout"}\npublic import LeanVM.Guest.Local.Check\nmeta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.Guest.DataLit\n\n" ++
         dataOptions ++
@@ -6883,6 +6916,11 @@ noncomputable def certs : List Check.Cert :=
           (thm j "local_ok" "its local soundness check passes" s!"Local.LocalOk lcert {view j} code core (cert.withPows Data.powTree)")))] ++
       (big.zipIdx.map fun ((j, t), i) =>
         (packPath dir s!"LocalOk{i + 1}", okHeader s!"LocalOk{i + 1}" s!"A range of the kernel's local soundness check of `{fns[j]!.name}`." [j] ++
+          okNs j t)) ++
+      [(packPath dir "LocalCol", colHeader "LocalCol" s!"The local soundness checks of compiled functions {lnames js}, their atoms by columns." (js.filter small) ++
+        String.join ((js.filter small).map fun j => okNs j (smallCol j)))] ++
+      (bigCol.zipIdx.map fun ((j, t), i) =>
+        (packPath dir s!"LocalCol{i + 1}", colHeader s!"LocalCol{i + 1}" s!"A range of the local soundness check of `{fns[j]!.name}`, its atoms by columns." [j] ++
           okNs j t)) ++
       -- the columnar atom tests of the pack's functions, in chunks of `colAtomChunk` lanes
       (let lanes := (js.flatMap fun j => (colAtoms.getD (j - 1) #[]).toList).toArray
