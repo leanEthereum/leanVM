@@ -14,6 +14,8 @@ permissions:
 # macros included) runs on any runner.
 env:
   RUSTFLAGS: -C target-cpu=haswell
+  # As in lean.yml: a Lean `panic!` aborts the process, so a panic while compiling the guest fails the job.
+  LEAN_ABORT_ON_PANIC: "1"
 
 jobs:
   guest-artifact:
@@ -34,7 +36,8 @@ jobs:
             formal/lean_vm/.lake
             !formal/lean_vm/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
-          key: guest-artifact-lean-${{ runner.os }}-${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/lean_vm/LeanVM/Compiler/**', 'formal/lean_vm/LeanVM/Core/**', 'formal/lean_vm/LeanVM/Dsl/**', 'formal/lean_vm/LeanVM/Guest/Program/**', 'formal/lean_vm/LeanVM/Guest/Program.lean', 'formal/lean_vm/cli/GuestArtifact.lean', 'formal/Statement/**/*.lean', 'guests/lean_ethereum.digest', 'crates/aggregation/src/**') }}
+            formal/fast_fields/.lake/build
+          key: guest-artifact-lean-${{ runner.os }}-${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/lean_vm/LeanVM/Compiler/**', 'formal/lean_vm/LeanVM/Core/**', 'formal/lean_vm/LeanVM/Dsl/**', 'formal/lean_vm/LeanVM/Guest/Program/**', 'formal/lean_vm/LeanVM/Guest/Program.lean', 'formal/lean_vm/cli/GuestArtifact.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean', 'guests/lean_ethereum.digest', 'crates/aggregation/src/**') }}
           restore-keys: guest-artifact-lean-${{ runner.os }}-${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/*/lakefile.*') }}-
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -61,6 +64,7 @@ jobs:
             formal/lean_vm/.lake
             !formal/lean_vm/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
+            formal/fast_fields/.lake/build
           key: ${{ steps.lean-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         with:

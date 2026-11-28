@@ -76,6 +76,9 @@ structure St where
   name : String := ""
   /-- The loop helpers made so far, in order. -/
   helpers : Array Elab := #[]
+  /-- The loops lowered so far in this function (not in the helpers it made), which number its
+  helpers' names. -/
+  loopCtr : Nat := 0
   /-- The Keccak padding run set in this scope (the zkDSL lowering's `keccakPad`). -/
   keccakPad : Option (List V) := none
   /-- The constants set in this scope by `const` and `gconst` (the zkDSL lowering's `consts`). -/
@@ -432,10 +435,13 @@ def helper (name : String) (arity : Nat) (body : List V → B Unit) (hi : Option
   let core : Core.Fn := ⟨name, ps, st.out.toList⟩
   modify fun s => { s with helpers := (s.helpers.push (finish core st.trace st.lines 0 (true, hi))) ++ st.helpers }
 
-/-- The next loop helper's name: `__loop`, which the back end recognizes, and the function's. -/
+/-- The next loop helper's name, as the compiler names it: `__loop{k}_{f}`, the `k`-th loop lowered
+in the function `f` (an inlined function's loops are its caller's; a helper's own loops are the
+helper's). The back end recognizes a helper by the prefix `__loop`. -/
 def loopName : B String := do
   let st ← get
-  return s!"__loop_{st.name}_{st.helpers.size}"
+  set { st with loopCtr := st.loopCtr + 1 }
+  return s!"__loop{st.loopCtr}_{st.name}"
 
 /-- `for x in mul_range(g^lo, g^hi)` at compile-time bounds `lo < hi`: the helper takes the counter
 and the captured values `caps`, steps the counter by `g`, and calls itself until it reaches the
