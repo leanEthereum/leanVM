@@ -507,10 +507,11 @@ noncomputable def selfRun (fuel : ℕ) : ℕ → Bool :=
         (calleeSig X (Nat.sub e2 2))) fuel
 
 /-- **The function-wide tables**: the fixed cells (`Plumb.stat`, none past the frame), the next
-frame's (`nxWant`, a loop helper's alone, never `main`'s), the callees' self cells (`selfRun`); and each count of `Plumb.pmax` and of the
-arms' caps a field of `24` bits, so that `cOfL` keeps it. -/
+frame's (`nxWant`, a loop helper's alone, never `main`'s), the callees' self cells (`selfRun`); each
+count of `Plumb.pmax` and of the arms' caps a field of `24` bits, so that `cOfL` keeps it; the frame
+within `2^16` cells, so that a cell in the frame fits a record's `16`-bit field. -/
 noncomputable def tabsOk : Bool :=
-  (X.ta.isEmpty || X.loop) && (!X.main || X.ta.isEmpty) && X.P.pmax.all (fun x ↦ Nat.blt x 16777216) && X.acs.all (fun a ↦ a.2.all fun cs ↦ cs.all fun x ↦ Nat.blt x 16777216) &&
+  Nat.ble X.fs 65536 && (X.ta.isEmpty || X.loop) && (!X.main || X.ta.isEmpty) && X.P.pmax.all (fun x ↦ Nat.blt x 16777216) && X.acs.all (fun a ↦ a.2.all fun cs ↦ cs.all fun x ↦ Nat.blt x 16777216) &&
   ptBelow wStat X.D.stat X.fs && statRun X X.fs 0 X.P.stat &&
   listSeq' (cellsV X (X.ta)) (fun tc ↦
     natSeq (Nat.max (Nat.add 2 tc.length) (Nat.add 1 (X.env.foldr Nat.max 0))) fun m ↦

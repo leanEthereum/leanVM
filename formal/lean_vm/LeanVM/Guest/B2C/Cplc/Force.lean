@@ -422,6 +422,11 @@ theorem tabsOk_spec {X : SX} (h : tabsOk X = true) :
   simp only [Bool.and_eq_true] at h
   exact ⟨h.1.1.1.2, h.1.1.2, h.2⟩
 
+theorem tabsOk_fs {X : SX} (h : tabsOk X = true) : X.fs ≤ 65536 := by
+  unfold tabsOk at h
+  simp only [Bool.and_eq_true, Nat.ble_eq] at h
+  exact h.1.1.1.1.1.1.1.1
+
 theorem pcRec_eq (pc : B2C.PC) : B2C.PC.rec (motive := fun _ ↦ ℕ)
     (fun k0 k1 ↦ Nat.add (Nat.mul 4 (Nat.add k0 (Nat.mul (Nat.pow 2 64) k1))) 2) (fun e ↦ Nat.add (Nat.mul 4 e) 1) pc =
     pcCode pc := by
