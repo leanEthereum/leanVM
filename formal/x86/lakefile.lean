@@ -33,6 +33,10 @@ lean_lib X86Sym where
 lean_lib X86Code where
   globs := #[.andSubmodules `X86.Code]
 
+/-- Proofs about the program, as `lake exe ingest` writes it. -/
+lean_lib X86Pilot where
+  globs := #[.submodules `X86.Pilot]
+
 lean_exe ingest where
   root := `cli.Ingest
   supportInterpreter := true
