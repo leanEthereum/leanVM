@@ -90,14 +90,17 @@ structure Cur where
 noncomputable def stepAt (rd : ℕ → ℕ) (b : ℕ) (_ : Unit) (q : ℕ) (s : Stmt) (c : Ctx) : Option Unit :=
   seqN (Nat.add b q) fun g ↦ bif recOk (rd g) g s c then some () else none
 
-/-- A piece's step from cursor `u` with arm ends `es`. -/
+/-- A piece's step from cursor `u` with arm ends `es`. The cursor is taken apart first, so that the next
+one's fields are values, not projections of the previous cursors' (which the kernel would walk back
+through at every read). -/
 noncomputable def pieceRun (rd : ℕ → ℕ) (x : Piece) (u : Cur) (es : List ℕ) : Option (Cur × List ℕ) :=
+  Cur.casesOn (motive := fun _ ↦ Option (Cur × List ℕ)) u fun b e p ↦
   Piece.casesOn (motive := fun _ ↦ Option (Cur × List ℕ)) x
-    (fun ps ↦ seqN (Nat.add u.b u.p) fun g ↦
+    (fun ps ↦ seqN (Nat.add b p) fun g ↦
       bif paramsOk (rd g) g ps then some (⟨g, bits (rd g) 25 20, 1⟩, es) else none)
-    (fun s ↦ bindO (foldS (stepAt rd u.b) s ⟨u.e, 0, 0⟩ u.p () es) fun y ↦ some (⟨u.b, u.e, y.1⟩, y.2.2))
-    (bif Nat.beq u.p u.e then some (u, es) else none)
-    (seqN (Nat.add u.b u.p) fun g ↦ bif endOk (rd g) g then some (⟨g, 0, 0⟩, es) else none)
+    (fun s ↦ bindO (foldS (stepAt rd b) s ⟨e, 0, 0⟩ p () es) fun y ↦ some (⟨b, e, y.1⟩, y.2.2))
+    (bif Nat.beq p e then some (⟨b, e, p⟩, es) else none)
+    (seqN (Nat.add b p) fun g ↦ bif endOk (rd g) g then some (⟨g, 0, 0⟩, es) else none)
 
 /-- **The walk of pieces `xs`** from cursor `u` with arm ends `es`. -/
 noncomputable def run (rd : ℕ → ℕ) (xs : List Piece) (u : Cur) (es : List ℕ) : Option (Cur × List ℕ) :=
@@ -129,25 +132,26 @@ theorem run_append : ∀ (xs ys : List Piece) (u : Cur) (es : List ℕ),
 
 theorem pieceRun_ends {x : Piece} {u : Cur} {es : List ℕ} {y : Cur × List ℕ} (m : List ℕ)
     (h : pieceRun rd x u es = some y) : pieceRun rd x u (es ++ m) = some (y.1, y.2 ++ m) := by
+  obtain ⟨b, e, p⟩ := u
   cases x with
   | params ps =>
     simp only [pieceRun, seqN_eq] at h ⊢
-    cases hb : paramsOk (rd (Nat.add u.b u.p)) (Nat.add u.b u.p) ps <;> rw [hb] at h <;> cases h
+    cases hb : paramsOk (rd (Nat.add b p)) (Nat.add b p) ps <;> rw [hb] at h <;> cases h
     rfl
   | top s =>
     obtain ⟨z, hz, h⟩ := bindO_eq_some h
     cases h
-    show bindO (foldS (stepAt rd u.b) s ⟨u.e, 0, 0⟩ u.p () (es ++ m)) _ = _
+    show bindO (foldS (stepAt rd b) s ⟨e, 0, 0⟩ p () (es ++ m)) _ = _
     rw [foldS_ends m s hz]
     rfl
   | fin =>
-    change (bif Nat.beq u.p u.e then some (u, es) else none) = some y at h
-    change (bif Nat.beq u.p u.e then some (u, es ++ m) else none) = _
-    cases hb : Nat.beq u.p u.e <;> rw [hb] at h <;> cases h
+    change (bif Nat.beq p e then some ((⟨b, e, p⟩ : Cur), es) else none) = some y at h
+    change (bif Nat.beq p e then some ((⟨b, e, p⟩ : Cur), es ++ m) else none) = _
+    cases hb : Nat.beq p e <;> rw [hb] at h <;> cases h
     rfl
   | stop =>
     simp only [pieceRun, seqN_eq] at h ⊢
-    cases hb : endOk (rd (Nat.add u.b u.p)) (Nat.add u.b u.p) <;> rw [hb] at h <;> cases h
+    cases hb : endOk (rd (Nat.add b p)) (Nat.add b p) <;> rw [hb] at h <;> cases h
     rfl
 
 /-- **A walk with more arm ends**: the same, those left after it. -/
@@ -177,21 +181,13 @@ theorem run_of_runTo {xs : List Piece} {u u' : Cur} {es : List ℕ} (h : runTo r
     | nil => rfl
     | cons => cases h
 
-/-- **Two slices**: pieces `a` to `a'` of `xs` reach cursor `u'` with no arm end left, and pieces
-from `a'` on reach `z` from it. -/
-theorem run_cut {xs : List Piece} {a n a' : ℕ} {u u' : Cur} {es m : List ℕ} {z : Cur × List ℕ}
-    (h1 : runTo rd ((xs.drop a).take n) u es u' = true) (ha : a + n = a') (h2 : run rd (xs.drop a') u' m = some z) :
-    run rd (xs.drop a) u (es ++ m) = some z := by
-  have hd : (xs.drop a).drop n = xs.drop a' := by rw [List.drop_drop, ha]
-  rw [← List.take_append_drop n (xs.drop a), run_append, run_ends m _ (run_of_runTo h1), bindO_some, hd]
-  exact h2
+/-- The pieces of functions `Q`, before the image's end. -/
+def fnPieces (Q : List Core.Fn) : List Piece := Q.flatMap fun f ↦ .params f.params :: (f.body.map .top ++ [.fin])
 
-/-- The last slice. -/
-theorem run_last {xs : List Piece} {a : ℕ} {u u' : Cur} {es : List ℕ} (h : runTo rd (xs.drop a) u es u' = true) :
-    run rd (xs.drop a) u es = some (u', []) :=
-  run_of_runTo h
-
-/-! ## What the walk shows -/
+/-- The number of pieces of functions `Q`. -/
+noncomputable def piecesLen (Q : List Core.Fn) : ℕ :=
+  List.rec (motive := fun _ ↦ ℕ) 0
+    (fun f _ n ↦ Nat.add (List.rec (motive := fun _ ↦ ℕ) 2 (fun _ _ k ↦ Nat.succ k) f.body) n) Q
 
 theorem pieces_cons (f : Core.Fn) (P : List Core.Fn) :
     pieces (f :: P) = .params f.params :: (f.body.map .top ++ .fin :: pieces P) := by
@@ -201,6 +197,49 @@ theorem pieces_cons (f : Core.Fn) (P : List Core.Fn) :
   induction f.body with
   | nil => rfl
   | cons s ss ih => exact congrArg (.top s :: ·) ih
+
+theorem pieces_append : ∀ (Q R : List Core.Fn), pieces (Q ++ R) = fnPieces Q ++ pieces R
+  | [], _ => rfl
+  | f :: Q, R => by simp [List.cons_append, pieces_cons, pieces_append Q R, fnPieces]
+
+theorem fnPieces_length : ∀ Q : List Core.Fn, (fnPieces Q).length = piecesLen Q
+  | [] => rfl
+  | f :: Q => by
+    have h : ∀ ss : List Stmt, List.rec (motive := fun _ ↦ ℕ) 2 (fun _ _ k ↦ Nat.succ k) ss = ss.length + 2 := by
+      intro ss; induction ss with
+      | nil => rfl
+      | cons _ _ ih => show Nat.succ _ = _; rw [ih, List.length_cons]
+    have := fnPieces_length Q
+    simp only [fnPieces, List.flatMap_cons, List.length_append, List.length_cons, List.length_map] at this ⊢
+    rw [this]
+    show _ = Nat.add (List.rec (motive := fun _ ↦ ℕ) 2 (fun _ _ k ↦ Nat.succ k) f.body) (piecesLen Q)
+    rw [h, Nat.add_eq]
+    simp only [List.length_nil]
+
+/-- Pieces from function `j` and piece `a` of it, `n` further on: from function `j + k`, piece `a'`. -/
+theorem drop_pieces {P : List Core.Fn} {j a n k a' : ℕ} (h : a + n = piecesLen ((P.drop j).take k) + a') :
+    ((pieces (P.drop j)).drop a).drop n = (pieces (P.drop (j + k))).drop a' := by
+  have hs : pieces (P.drop j) = fnPieces ((P.drop j).take k) ++ pieces (P.drop (j + k)) := by
+    conv_lhs => rw [← List.take_append_drop k (P.drop j)]
+    rw [pieces_append, List.drop_drop]
+  rw [List.drop_drop, h, ← List.drop_drop, hs, List.drop_left' (fnPieces_length _)]
+
+/-- **Two slices**: pieces `a` to `a + n` of the pieces from function `j` reach cursor `u'` with no arm
+end left, and the pieces from function `j + k`'s piece `a'`, the same, reach `z` from it. -/
+theorem run_cut {P : List Core.Fn} {j a n k a' : ℕ} {u u' : Cur} {es m : List ℕ} {z : Cur × List ℕ}
+    (h1 : runTo rd (((pieces (P.drop j)).drop a).take n) u es u' = true)
+    (hl : a + n = piecesLen ((P.drop j).take k) + a') (h2 : run rd ((pieces (P.drop (j + k))).drop a') u' m = some z) :
+    run rd ((pieces (P.drop j)).drop a) u (es ++ m) = some z := by
+  rw [← List.take_append_drop n ((pieces (P.drop j)).drop a), run_append, run_ends m _ (run_of_runTo h1), bindO_some,
+    drop_pieces hl]
+  exact h2
+
+/-- The last slice. -/
+theorem run_last {xs : List Piece} {a : ℕ} {u u' : Cur} {es : List ℕ} (h : runTo rd (xs.drop a) u es u' = true) :
+    run rd (xs.drop a) u es = some (u', []) :=
+  run_of_runTo h
+
+/-! ## What the walk shows -/
 
 theorem start_zero (P : List Core.Fn) : start P 0 = 0 := by simp [start]
 
@@ -233,19 +272,20 @@ theorem image_run : ∀ (P : List Core.Fn) {u : Cur} {es : List ℕ} {y : Cur ×
         ∀ q s c, AtL ⟨1 + sizeL f.body, 0, 0⟩ 1 f.body q s c →
           RecOf (rd (u.b + u.p + start P j + q)) (u.b + u.p + start P j + q) s c) ∧
       EndOf (rd (u.b + u.p + start P P.length)) (u.b + u.p + start P P.length)
-  | [], u, es, y, h => by
+  | [], ⟨ub, ue, up⟩, es, y, h => by
     obtain ⟨z, hz, -⟩ := bindO_eq_some h
     simp only [pieceRun, seqN_eq] at hz
-    cases hb : endOk (rd (Nat.add u.b u.p)) (Nat.add u.b u.p) <;> rw [hb] at hz <;> cases hz
+    cases hb : endOk (rd (Nat.add ub up)) (Nat.add ub up) <;> rw [hb] at hz <;> cases hz
     exact ⟨fun j f hf ↦ (by simp at hf), by simpa [start] using endOk_spec hb⟩
-  | f :: P, u, es, y, h => by
+  | f :: P, ⟨ub, ue, up⟩, es, y, h => by
     rw [pieces_cons, run_cons] at h
     obtain ⟨z, hz, h⟩ := bindO_eq_some h
     simp only [pieceRun, seqN_eq] at hz
-    cases hb : paramsOk (rd (Nat.add u.b u.p)) (Nat.add u.b u.p) f.params <;> rw [hb] at hz <;> cases hz
-    obtain ⟨g, hg⟩ : ∃ g, Nat.add u.b u.p = g := ⟨_, rfl⟩
+    cases hb : paramsOk (rd (Nat.add ub up)) (Nat.add ub up) f.params <;> rw [hb] at hz <;> cases hz
+    obtain ⟨g, hg⟩ : ∃ g, Nat.add ub up = g := ⟨_, rfl⟩
     rw [hg] at hb h
-    have hg' : u.b + u.p = g := hg
+    have hg' : ub + up = g := hg
+    dsimp only
     have hpar := paramsOk_spec hb
     rw [run_append] at h
     obtain ⟨w, hw, h⟩ := bindO_eq_some h
@@ -254,14 +294,17 @@ theorem image_run : ∀ (P : List Core.Fn) {u : Cur} {es : List ℕ} {y : Cur ×
     simp only at hsz
     rw [run_cons] at h
     obtain ⟨v, hv, h⟩ := bindO_eq_some h
-    change (bif Nat.beq w.1.p w.1.e then some (w.1, w.2) else none) = some v at hv
+    have hfin : pieceRun rd .fin w.1 w.2 = bif Nat.beq w.1.p w.1.e then some (w.1, w.2) else none := by
+      obtain ⟨⟨wb, we, wp⟩, wes⟩ := w
+      rfl
+    rw [hfin] at hv
     rw [hwe, hsz] at hv
     cases hb' : Nat.beq (1 + sizeL f.body) (bits (rd g) 25 20) <;> rw [hb'] at hv <;> cases hv
     have he : bits (rd g) 25 20 = 1 + sizeL f.body := (Nat.eq_of_beq_eq_true hb').symm
     have hctx : (Rec.ctx (rd g)).e = 1 + sizeL f.body := he
     rw [hctx] at hpar
     obtain ⟨ih1, ih2⟩ := image_run P h
-    have hn : w.1.b + w.1.p = u.b + u.p + (1 + sizeL f.body) := by rw [hwb, hsz, hg']
+    have hn : w.1.b + w.1.p = ub + up + (1 + sizeL f.body) := by rw [hwb, hsz, hg']
     refine ⟨fun j f' hf ↦ ?_, ?_⟩
     · cases j with
       | zero =>

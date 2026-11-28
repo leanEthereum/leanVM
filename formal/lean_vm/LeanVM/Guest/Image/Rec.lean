@@ -108,8 +108,9 @@ def own : Stmt → List V
 
 /-! ## Fields -/
 
-/-- Bits `[o, o + w)` of `x`. -/
-def bits (x o w : ℕ) : ℕ := Nat.mod (Nat.shiftRight x o) (Nat.pow 2 w)
+/-- Bits `[o, o + w)` of `x`, by an intermediate that keeps `x`'s low bits (the kernel hashes a number by
+its low 64 bits, and `x >>> o` would share them across records). -/
+def bits (x o w : ℕ) : ℕ := Nat.div (Nat.mod x (Nat.pow 2 (Nat.add o w))) (Nat.pow 2 o)
 
 namespace Rec
 
