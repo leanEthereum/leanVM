@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.LoopEntry
+public import LeanVM.Guest.Memory.LoopPath
 
 /-!
 # A loop's counter on a valid tree
@@ -28,13 +29,6 @@ namespace LeanVM.Guest.Res
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
-
-/-- A loop helper's end at valuation `σ`: its second parameter, or the constant `g^e`. -/
-def endVal (σ : Val) (fn : Fn) : Option ℕ → E
-  | some e => ofK (addressOfIndex e)
-  | none => match fn.params with
-    | _ :: p1 :: _ => σ p1
-    | _ => 0
 
 /-- **What the check gives of a program's functions**: a loop helper is named so and has its shape
 at an end, its body without the tail passing `entL`; another function's body passes `entL`. -/
@@ -73,42 +67,6 @@ theorem calls_append (es es' : List Ev) : calls (es ++ es') = calls es ++ calls 
 theorem totalKids_snoc {fs : String → ℕ} (ks : List Tree) (k : Tree) :
     k.total fs ≤ Tree.totalKids fs (ks ++ [k]) := by
   rw [totalKids_eq_sum, List.map_append, List.sum_append]; simp
-
-/-- **A loop helper's path**: its events those of its body without the tail, the tail's guard,
-then its tail call, entered unless the next counter meets the end. -/
-theorem loop_path {rd : Reader} {σ : Val} {fn : Fn} {e : Option ℕ} (hs : loopShape fn e = some (loopBody fn))
-    {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : HoldsAll rd σ es) :
-    ∃ p0 prest c i' es1, fn.params = p0 :: prest ∧ walk σ (loopBody fn) = .fall es1 ∧
-      es = es1 ++ [.inK c, if σ c = 0 then .skip fn.name (i' :: prest) else .call fn.name (i' :: prest) []] ∧
-      σ i' = σ p0 * ofK (addressOfIndex 1) ∧ σ c = σ p0 * ofK (addressOfIndex 1) + endVal σ fn e := by
-  obtain ⟨c, i', p0, prest, hps, hb, hnr, hst, x, y, hd, hxy⟩ := loopShape_spec hs
-  rw [hb, walk_append] at hw
-  rcases walk_noRet (σ := σ) (loopBody fn) hnr with ⟨es1, h1⟩ | h1
-  · rw [h1] at hw
-    simp only [walk, walk1, Out.seq, Out.pre, List.append_nil] at hw
-    have hes : es = es1 ++ [.inK c, if σ c = 0 then .skip fn.name (i' :: prest) else .call fn.name (i' :: prest) []] := by
-      cases hw; simp
-    have hh1 : HoldsAll rd σ es1 := fun ev hev ↦ hh ev (by rw [hes]; exact List.mem_append_left _ hev)
-    have hi := isStep_val hnr h1 hh1 hst
-    have hc : σ c = σ x + σ y := defAtom_holds hnr h1 hh1 hd
-    have hend : ∀ z, isEnd (loopBody fn) prest.head? e z = true → σ z = endVal σ fn e := fun z hz ↦ by
-      obtain ⟨hn, hs'⟩ := isEnd_val hnr h1 hh1 hz
-      cases e with
-      | none =>
-        have := hn rfl
-        simp only [endVal, hps]
-        cases prest with
-        | nil => cases this
-        | cons p1 _ => simp only [List.head?_cons, Option.some.injEq] at this; rw [this]
-      | some e => exact hs' e rfl
-    refine ⟨p0, prest, c, i', es1, hps, h1, hes, hi, ?_⟩
-    rcases hxy with ⟨hx, hy⟩ | ⟨hy, hx⟩
-    · rw [hc, isStep_val hnr h1 hh1 hx, hend y hy]
-    · rw [hc, isStep_val hnr h1 hh1 hy, hend x hx, add_comm]
-  · rw [h1] at hw; simp [Out.seq] at hw
-
-theorem char2_eq {a b : E} (h : a + b = 0) : a = b := by
-  rw [add_eq_zero_iff_eq_neg, CharTwo.neg_eq] at h; exact h
 
 /-- The frames a loop helper's path sets up: those of its body without the tail, then its tail call. -/
 theorem loop_calls {σ : Val} {f : String} {c i' : V} {prest : List V} {es1 : List Ev} :

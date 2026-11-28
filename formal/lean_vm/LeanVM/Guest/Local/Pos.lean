@@ -39,6 +39,12 @@ facts that matter to a certificate:
 * `runs_dom` (**dominance**): if `q` runs and `q'` is a top-level statement of a block with
   `q' ≤ q < e` (`e` the block's end), then `q'` runs: a position runs whenever a later position
   of its block's range does.
+* `runsL_loc` (**localization**): a run position inside the subtree of the statement at `t` is run by that
+  statement; so a run position in an `ite`'s zero (nonzero) branch has its guard `0` (not `0`), `runs_zero`
+  (`runs_nonzero`), and one in arm `i` of a `match` its selector `g^i` (`runs_sel`).
+* `runsL_after`: a run position past a statement's subtree, in its block, follows the statement falling through;
+  `runsL_of_falls`: a block falling through runs its top-level statements (with `falls_ite`, `walkArms_falls`: the
+  arm taken falls through). Together, a fact every falling arm establishes holds after the branch (a join).
 * `runs_arm` (**exclusive arms**): if `y` runs in the arm starting at `a` of the branch at `t`,
   no position strictly between `t` and `a` runs: those are the earlier arms'.
 
@@ -74,6 +80,11 @@ def sizeA : List (List Stmt) → ℕ
   | [] => 0
   | b :: bs => sizeL b + sizeA bs
 end
+
+theorem sizeA_take_le : ∀ (bs : List (List Stmt)) (i : ℕ), sizeA (bs.take i) ≤ sizeA bs
+  | [], _ => by simp [sizeA]
+  | _ :: _, 0 => by simp [sizeA]
+  | b :: bs, i + 1 => by simp only [List.take_succ_cons, sizeA]; have := sizeA_take_le bs i; omega
 
 theorem size_pos (s : Stmt) : 0 < size s := by
   cases s <;> simp [size]
@@ -171,6 +182,26 @@ theorem atA_ctx : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {
       · simp only [sizeA]; omega
   | _, _, _ :: _, _, _, _, .next h, hta => by
       have := atA_ctx h (by omega); simp only [sizeA]; omega
+end
+
+mutual
+/-- A top-level statement's whole subtree fits in its block. -/
+theorem atL_sub : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx},
+    AtL c p ss q s c' → q + size s ≤ p + sizeL ss
+  | _, _, _ :: _, _, _, _, .head .. => by simp only [sizeL]; omega
+  | _, _, _ :: _, _, _, _, .inside h => by have := atS_sub h; simp only [sizeL]; omega
+  | _, _, _ :: _, _, _, _, .tail h => by have := atL_sub h; simp only [sizeL]; omega
+
+theorem atS_sub : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx},
+    AtS p s q s' c' → q + size s' ≤ p + size s
+  | _, .ite .., _, _, _, .zero h => by have := atL_sub h; simp only [size]; omega
+  | _, .ite .., _, _, _, .nonzero h => by have := atL_sub h; simp only [size]; omega
+  | _, .match_ .., _, _, _, .arm h => by have := atA_sub h; simp only [size]; omega
+
+theorem atA_sub : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx},
+    AtA t a bs q s c → q + size s ≤ a + sizeA bs
+  | _, _, _ :: _, _, _, _, .here h => by have := atL_sub h; simp only [sizeA]; omega
+  | _, _, _ :: _, _, _, _, .next h => by have := atA_sub h; simp only [sizeA]; omega
 end
 
 /-- A top-level statement's context end, when the block's is exact, bounds the position. -/
@@ -405,6 +436,239 @@ theorem runs_arm' {c : Ctx} {p : ℕ} {ss : List Stmt} {y : ℕ} {s : Stmt} {c' 
     (h2 : z < c'.a) : ¬ RunsL σ p ss z := fun hz ↦ by
   have := runs_arm h hy hz h1 h2; omega
 
+/-! ## Localization -/
+
+mutual
+/-- **Localization**: a run position inside the subtree of the statement at `t` is run by that statement (it runs
+`t` and the arms leading to the position). -/
+theorem runsL_loc : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : Stmt} {c' : Ctx} {q : ℕ},
+    AtL c p ss t s c' → t ≤ q → q < t + size s → RunsL σ p ss q → RunsS σ t s q
+  | _, p, s :: ss, _, _, _, q, .head .., _, _, hr => by
+      simp only [RunsL] at hr
+      rcases hr with hr | ⟨-, hr⟩
+      · exact hr
+      · have := runsL_range hr; omega
+  | _, p, s :: ss, t, s', c', q, .inside h, h1, h2, hr => by
+      have := atS_sub h
+      simp only [RunsL] at hr
+      rcases hr with hr | ⟨-, hr⟩
+      · exact runsS_loc h h1 h2 hr
+      · have := runsL_range hr; omega
+  | _, p, s :: ss, t, s', c', q, .tail h, h1, h2, hr => by
+      have := atL_range h
+      simp only [RunsL] at hr
+      rcases hr with hr | ⟨-, hr⟩
+      · have := runsS_range hr; omega
+      · exact runsL_loc h h1 h2 hr
+
+theorem runsS_loc : ∀ {p : ℕ} {s : Stmt} {t : ℕ} {s' : Stmt} {c' : Ctx} {q : ℕ},
+    AtS p s t s' c' → t ≤ q → q < t + size s' → RunsS σ p s q → RunsS σ t s' q
+  | p, .ite x z n, t, s', c', q, .zero h, h1, h2, hr => by
+      have := atL_range h; have := atL_sub h
+      simp only [RunsS] at hr
+      rcases hr with rfl | ⟨-, hr⟩ | ⟨-, hr⟩
+      · omega
+      · exact runsL_loc h h1 h2 hr
+      · have := runsL_range hr; omega
+  | p, .ite x z n, t, s', c', q, .nonzero h, h1, h2, hr => by
+      have := atL_range h; have := atL_sub h
+      simp only [RunsS] at hr
+      rcases hr with rfl | ⟨-, hr⟩ | ⟨-, hr⟩
+      · omega
+      · have := runsL_range hr; omega
+      · exact runsL_loc h h1 h2 hr
+  | p, .match_ x arms, t, s', c', q, .arm h, h1, h2, hr => by
+      have := atA_range h
+      simp only [RunsS] at hr
+      rcases hr with rfl | hr
+      · omega
+      · exact runsA_loc h h1 h2 hr
+
+theorem runsA_loc : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stmt} {c' : Ctx} {q : ℕ} {x : V} {j : ℕ},
+    AtA t0 a bs t s c' → t ≤ q → q < t + size s → RunsA σ x j a bs q → RunsS σ t s q
+  | _, a, b :: bs, t, s, c', q, x, j, .here h, h1, h2, hr => by
+      have := atL_sub h
+      simp only [RunsA] at hr
+      rcases hr with ⟨-, hr⟩ | ⟨-, hr⟩
+      · exact runsL_loc h h1 h2 hr
+      · have := runsA_range hr; omega
+  | _, a, b :: bs, t, s, c', q, x, j, .next h, h1, h2, hr => by
+      have := atA_range h
+      simp only [RunsA] at hr
+      rcases hr with ⟨-, hr⟩ | ⟨-, hr⟩
+      · have := runsL_range hr; omega
+      · exact runsA_loc h h1 h2 hr
+end
+
+/-- **A run position in an `ite`'s zero branch**: its guard is `0`. -/
+theorem runs_zero {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {x : V} {z n : List Stmt} {c' : Ctx} {q : ℕ}
+    (h : AtL c p ss t (.ite x z n) c') (h1 : t + 1 ≤ q) (h2 : q < t + 1 + sizeL z) (hr : RunsL σ p ss q) :
+    σ x = 0 := by
+  have hs := runsL_loc h (by omega) (by simp only [size]; omega) hr
+  simp only [RunsS] at hs
+  rcases hs with rfl | ⟨h0, -⟩ | ⟨-, hr⟩
+  · omega
+  · exact h0
+  · have := runsL_range hr; omega
+
+/-- **A run position in an `ite`'s nonzero branch**: its guard is not `0`. -/
+theorem runs_nonzero {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {x : V} {z n : List Stmt} {c' : Ctx} {q : ℕ}
+    (h : AtL c p ss t (.ite x z n) c') (h1 : t + 1 + sizeL z ≤ q) (h2 : q < t + 1 + sizeL z + sizeL n)
+    (hr : RunsL σ p ss q) : σ x ≠ 0 := by
+  have hs := runsL_loc h (by omega) (by simp only [size]; omega) hr
+  simp only [RunsS] at hs
+  rcases hs with rfl | ⟨-, hr⟩ | ⟨h0, -⟩
+  · omega
+  · have := runsL_range hr; omega
+  · exact h0
+
+/-- A run position in arm `i` of the arms from `a` (the first numbered `j`): the selector is `g^(j + i)`. -/
+theorem runsA_sel {x : V} : ∀ {j a : ℕ} {bs : List (List Stmt)} {q : ℕ} (i : ℕ), RunsA σ x j a bs q →
+    a + sizeA (bs.take i) ≤ q → q < a + sizeA (bs.take (i + 1)) → σ x = ofK (addressOfIndex (j + i))
+  | _, _, [], _, _, hr, _, _ => by simp [RunsA] at hr
+  | j, a, b :: bs, q, 0, hr, _, h2 => by
+      simp only [RunsA] at hr
+      rcases hr with ⟨h0, -⟩ | ⟨-, hr⟩
+      · exact h0
+      · have := runsA_range hr; simp [sizeA] at h2; omega
+  | j, a, b :: bs, q, i + 1, hr, h1, h2 => by
+      simp only [RunsA] at hr
+      simp only [List.take_succ_cons, sizeA] at h1 h2
+      rcases hr with ⟨-, hr⟩ | ⟨-, hr⟩
+      · have := runsL_range hr; omega
+      · rw [show j + (i + 1) = j + 1 + i by omega]
+        exact runsA_sel i hr (by omega) (by omega)
+
+/-- **A run position in arm `i` of a `match`**: its selector is `g^i`. -/
+theorem runs_sel {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {x : V} {arms : List (List Stmt)} {c' : Ctx} {q : ℕ}
+    (h : AtL c p ss t (.match_ x arms) c') (i : ℕ) (h1 : t + 1 + sizeA (arms.take i) ≤ q)
+    (h2 : q < t + 1 + sizeA (arms.take (i + 1))) (hr : RunsL σ p ss q) : σ x = ofK (addressOfIndex i) := by
+  have hle : sizeA (arms.take (i + 1)) ≤ sizeA arms := sizeA_take_le arms (i + 1)
+  have hs := runsL_loc h (by omega) (by simp only [size]; omega) hr
+  simp only [RunsS] at hs
+  rcases hs with rfl | hs
+  · omega
+  · have := runsA_sel i hs h1 h2; rwa [Nat.zero_add] at this
+
+/-! ## Falling through -/
+
+theorem falls_seq {o k : Out} (h : Falls (o.seq k)) : Falls o ∧ Falls k := by
+  obtain ⟨es, h⟩ := h
+  cases o with
+  | fall es1 =>
+    refine ⟨⟨es1, rfl⟩, ?_⟩
+    cases k with
+    | fall es2 => exact ⟨es2, rfl⟩
+    | ret _ _ => cases h
+    | stuck => cases h
+  | ret _ _ => cases h
+  | stuck => cases h
+
+theorem falls_pre {o : Out} {es : List Ev} (h : Falls (o.pre es)) : Falls o := by
+  obtain ⟨es', h⟩ := h
+  cases o with
+  | fall es1 => exact ⟨es1, rfl⟩
+  | ret _ _ => cases h
+  | stuck => cases h
+
+/-- **A block that falls through runs its top-level statements** (those of its own context `c`, whose branch is
+before it). -/
+theorem runsL_of_falls : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt}, Falls (walk σ ss) →
+    AtL c p ss q s c → c.t < p → RunsL σ p ss q
+  | c, p, s :: ss, _, _, _, .head .., _ => .inl (runsS_self σ p s)
+  | c, p, s :: ss, q, s', _, .inside h, _ => by have := atS_ctx h; omega
+  | c, p, s :: ss, q, s', hf, .tail h, hct => by
+      have hf' := falls_seq hf
+      exact .inr ⟨hf'.1, runsL_of_falls hf'.2 h (by omega)⟩
+
+/-- An `ite` falling through: the branch taken falls through. -/
+theorem falls_ite {x : V} {z n : List Stmt} (h : Falls (walk1 σ (.ite x z n))) :
+    (σ x = 0 → Falls (walk σ z)) ∧ (σ x ≠ 0 → Falls (walk σ n)) := by
+  simp only [walk1] at h
+  have h := falls_pre h
+  exact ⟨fun h0 ↦ by rwa [ite_eq_left h0] at h, fun h0 ↦ by rwa [ite_eq_right h0] at h⟩
+
+/-- Arms falling through: the arm `i` taken, `x = g^(j + i)`, falls through. -/
+theorem walkArms_falls {x : V} : ∀ {j : ℕ} {bs : List (List Stmt)}, Falls (walkArms σ x j bs) →
+    ∃ i b, bs[i]? = some b ∧ σ x = ofK (addressOfIndex (j + i)) ∧ Falls (walk σ b)
+  | _, [], h => by obtain ⟨_, h⟩ := h; cases h
+  | j, b :: bs, h => by
+      unfold walkArms at h
+      split_ifs at h with h0
+      · exact ⟨0, b, rfl, by rwa [Nat.add_zero], h⟩
+      · obtain ⟨i, b', hb, hx, hf⟩ := walkArms_falls h
+        exact ⟨i + 1, b', by simpa using hb, by rw [show j + (i + 1) = j + 1 + i by omega]; exact hx, hf⟩
+
+theorem sizeA_take_succ : ∀ {bs : List (List Stmt)} {i : ℕ} {b : List Stmt}, bs[i]? = some b →
+    sizeA (bs.take (i + 1)) = sizeA (bs.take i) + sizeL b
+  | [], _, _, h => by cases h
+  | b' :: bs, 0, b, h => by simp only [List.getElem?_cons_zero, Option.some.injEq] at h; subst h; simp [sizeA]
+  | b' :: bs, i + 1, b, h => by
+      simp only [List.getElem?_cons_succ] at h
+      simp only [List.take_succ_cons, sizeA, sizeA_take_succ h]; omega
+
+mutual
+/-- **A statement a path runs past falls through**: a run position after the subtree of the statement at `t`, in its
+block, follows the statement falling through. -/
+theorem runsL_after : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : Stmt} {c' : Ctx} {q : ℕ},
+    AtL c p ss t s c' → t + size s ≤ q → q < c'.e → RunsL σ p ss q → Falls (walk1 σ s)
+  | _, p, s :: ss, _, _, _, q, .head .., h1, _, hr => by
+      simp only [RunsL] at hr
+      rcases hr with hr | ⟨hf, -⟩
+      · have := runsS_range hr; omega
+      · exact hf
+  | _, p, s :: ss, t, s', c', q, .inside h, h1, h2, hr => by
+      have := atS_ctx h
+      simp only [RunsL] at hr
+      rcases hr with hr | ⟨-, hr⟩
+      · exact runsS_after h h1 h2 hr
+      · have := runsL_range hr; omega
+  | _, p, s :: ss, t, s', c', q, .tail h, h1, h2, hr => by
+      have := atL_range h
+      simp only [RunsL] at hr
+      rcases hr with hr | ⟨-, hr⟩
+      · have := runsS_range hr; omega
+      · exact runsL_after h h1 h2 hr
+
+theorem runsS_after : ∀ {p : ℕ} {s : Stmt} {t : ℕ} {s' : Stmt} {c' : Ctx} {q : ℕ},
+    AtS p s t s' c' → t + size s' ≤ q → q < c'.e → RunsS σ p s q → Falls (walk1 σ s')
+  | p, .ite x z n, t, s', c', q, .zero h, h1, h2, hr => by
+      have := atL_range h; have := atL_e rfl h; have := size_pos s'
+      simp only [RunsS] at hr
+      rcases hr with rfl | ⟨-, hr⟩ | ⟨-, hr⟩
+      · omega
+      · exact runsL_after h h1 h2 hr
+      · have := runsL_range hr; omega
+  | p, .ite x z n, t, s', c', q, .nonzero h, h1, h2, hr => by
+      have := atL_range h; have := atL_e rfl h; have := size_pos s'
+      simp only [RunsS] at hr
+      rcases hr with rfl | ⟨-, hr⟩ | ⟨-, hr⟩
+      · omega
+      · have := runsL_range hr; omega
+      · exact runsL_after h h1 h2 hr
+  | p, .match_ x arms, t, s', c', q, .arm h, h1, h2, hr => by
+      have := atA_range h; have := size_pos s'
+      simp only [RunsS] at hr
+      rcases hr with rfl | hr
+      · omega
+      · exact runsA_after h h1 h2 hr
+
+theorem runsA_after : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stmt} {c' : Ctx} {q : ℕ} {x : V} {j : ℕ},
+    AtA t0 a bs t s c' → t + size s ≤ q → q < c'.e → RunsA σ x j a bs q → Falls (walk1 σ s)
+  | _, a, b :: bs, t, s, c', q, x, j, .here h, h1, h2, hr => by
+      have := atL_e rfl h
+      simp only [RunsA] at hr
+      rcases hr with ⟨-, hr⟩ | ⟨-, hr⟩
+      · exact runsL_after h h1 h2 hr
+      · have := runsA_range hr; omega
+  | _, a, b :: bs, t, s, c', q, x, j, .next h, h1, h2, hr => by
+      have := atA_range h
+      simp only [RunsA] at hr
+      rcases hr with ⟨-, hr⟩ | ⟨-, hr⟩
+      · have := runsL_range hr; omega
+      · exact runsA_after h h1 h2 hr
+end
+
 /-! ## Events -/
 
 /-- The events statement `s` makes at its own position. -/
@@ -609,6 +873,273 @@ theorem walk_names {c : Ctx} {p : ℕ} {ss : List Stmt} {es : List Ev} {vs : Lis
     exact ⟨q, s, c', h1, h2, evOf_uses h3 hv⟩
   · obtain ⟨q, c', h1, h2⟩ := walk_ret c p ss hw
     exact ⟨q, _, c', h1, h2, hv⟩
+
+
+/-! ## Every position, and the subtree of a statement -/
+
+mutual
+/-- **Every position of a block holds a statement.** -/
+theorem atL_exists : ∀ (c : Ctx) (p : ℕ) (ss : List Stmt) (q : ℕ), p ≤ q → q < p + sizeL ss →
+    ∃ s c', AtL c p ss q s c'
+  | _, _, [], _, _, h2 => by simp [sizeL] at h2; omega
+  | c, p, s :: ss, q, h1, h2 => by
+      by_cases hq : q = p
+      · subst hq; exact ⟨s, c, .head ..⟩
+      by_cases hs : q < p + size s
+      · obtain ⟨s', c', h⟩ := atS_exists p s q (by omega) hs
+        exact ⟨s', c', .inside h⟩
+      · obtain ⟨s', c', h⟩ := atL_exists c (p + size s) ss q (by omega) (by simp only [sizeL] at h2; omega)
+        exact ⟨s', c', .tail h⟩
+
+theorem atS_exists : ∀ (p : ℕ) (s : Stmt) (q : ℕ), p < q → q < p + size s → ∃ s' c', AtS p s q s' c'
+  | p, .ite x z n, q, h1, h2 => by
+      by_cases hz : q < p + 1 + sizeL z
+      · obtain ⟨s', c', h⟩ := atL_exists ⟨p + 1 + sizeL z, p, p + 1⟩ (p + 1) z q (by omega) hz
+        exact ⟨s', c', .zero h⟩
+      · obtain ⟨s', c', h⟩ := atL_exists ⟨p + 1 + sizeL z + sizeL n, p, p + 1 + sizeL z⟩ (p + 1 + sizeL z) n q
+          (by omega) (by simp only [size] at h2; omega)
+        exact ⟨s', c', .nonzero h⟩
+  | p, .match_ x arms, q, h1, h2 => by
+      obtain ⟨s', c', h⟩ := atA_exists p (p + 1) arms q (by omega) (by simp only [size] at h2; omega)
+      exact ⟨s', c', .arm h⟩
+  | p, .atom _, q, h1, h2 => by simp only [size] at h2; omega
+  | p, .call .., q, h1, h2 => by simp only [size] at h2; omega
+  | p, .callIf .., q, h1, h2 => by simp only [size] at h2; omega
+  | p, .dispatch .., q, h1, h2 => by simp only [size] at h2; omega
+  | p, .ret _, q, h1, h2 => by simp only [size] at h2; omega
+
+theorem atA_exists : ∀ (t a : ℕ) (bs : List (List Stmt)) (q : ℕ), a ≤ q → q < a + sizeA bs →
+    ∃ s c, AtA t a bs q s c
+  | _, _, [], _, _, h2 => by simp [sizeA] at h2; omega
+  | t, a, b :: bs, q, h1, h2 => by
+      by_cases hb : q < a + sizeL b
+      · obtain ⟨s, c, h⟩ := atL_exists ⟨a + sizeL b, t, a⟩ a b q h1 hb
+        exact ⟨s, c, .here h⟩
+      · obtain ⟨s, c, h⟩ := atA_exists t (a + sizeL b) bs q (by omega) (by simp only [sizeA] at h2; omega)
+        exact ⟨s, c, .next h⟩
+end
+
+mutual
+/-- **A position inside the subtree of the statement at `t` is inside that statement**: positions name one
+statement each. -/
+theorem atL_inside : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : Stmt} {c1 : Ctx} {q : ℕ} {s' : Stmt}
+    {c' : Ctx}, AtL c p ss t s c1 → AtL c p ss q s' c' → t < q → q < t + size s → AtS t s q s' c'
+  | _, _, _ :: _, _, _, _, _, _, _, .head .., .head .., h1, _ => absurd h1 (Nat.lt_irrefl _)
+  | _, _, _ :: _, _, _, _, _, _, _, .head .., .inside h, _, _ => h
+  | _, _, _ :: _, _, _, _, _, _, _, .head .., .tail h, _, h2 => by have := atL_range h; omega
+  | _, _, _ :: _, _, _, _, _, _, _, .inside h, .head .., h1, _ => by have := atS_range h; omega
+  | _, _, _ :: _, _, _, _, _, _, _, .inside h, .inside h', h1, h2 => atS_inside h h' h1 h2
+  | _, _, _ :: _, _, _, _, _, _, _, .inside h, .tail h', _, h2 => by
+      have := atS_sub h; have := atL_range h'; omega
+  | _, _, _ :: _, _, _, _, _, _, _, .tail h, .head .., h1, _ => by have := atL_range h; omega
+  | _, _, _ :: _, _, _, _, _, _, _, .tail h, .inside h', h1, _ => by
+      have := atL_range h; have := atS_range h'; omega
+  | _, _, _ :: _, _, _, _, _, _, _, .tail h, .tail h', h1, h2 => atL_inside h h' h1 h2
+
+theorem atS_inside : ∀ {p : ℕ} {s0 : Stmt} {t : ℕ} {s : Stmt} {c1 : Ctx} {q : ℕ} {s' : Stmt} {c' : Ctx},
+    AtS p s0 t s c1 → AtS p s0 q s' c' → t < q → q < t + size s → AtS t s q s' c'
+  | _, .ite .., _, _, _, _, _, _, .zero h, .zero h', h1, h2 => atL_inside h h' h1 h2
+  | _, .ite .., _, _, _, _, _, _, .zero h, .nonzero h', _, h2 => by
+      have := atL_sub h; have := atL_range h'; omega
+  | _, .ite .., _, _, _, _, _, _, .nonzero h, .zero h', h1, _ => by
+      have := atL_range h; have := atL_range h'; omega
+  | _, .ite .., _, _, _, _, _, _, .nonzero h, .nonzero h', h1, h2 => atL_inside h h' h1 h2
+  | _, .match_ .., _, _, _, _, _, _, .arm h, .arm h', h1, h2 => atA_inside h h' h1 h2
+
+theorem atA_inside : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stmt} {c1 : Ctx} {q : ℕ} {s' : Stmt}
+    {c' : Ctx}, AtA t0 a bs t s c1 → AtA t0 a bs q s' c' → t < q → q < t + size s → AtS t s q s' c'
+  | _, _, _ :: _, _, _, _, _, _, _, .here h, .here h', h1, h2 => atL_inside h h' h1 h2
+  | _, _, _ :: _, _, _, _, _, _, _, .here h, .next h', _, h2 => by
+      have := atL_sub h; have := atA_range h'; omega
+  | _, _, _ :: _, _, _, _, _, _, _, .next h, .here h', h1, _ => by
+      have := atA_range h; have := atL_range h'; omega
+  | _, _, _ :: _, _, _, _, _, _, _, .next h, .next h', h1, h2 => atA_inside h h' h1 h2
+end
+
+mutual
+/-- **Positions name one statement each**, with one context. -/
+theorem atL_unique : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s s' : Stmt} {c1 c' : Ctx},
+    AtL c p ss q s c1 → AtL c p ss q s' c' → s = s' ∧ c1 = c'
+  | _, _, _ :: _, _, _, _, _, _, .head .., .head .. => ⟨rfl, rfl⟩
+  | _, _, _ :: _, _, _, _, _, _, .head .., .inside h => by have := atS_range h; omega
+  | _, _, s0 :: _, _, _, _, _, _, .head .., .tail h => by have := atL_range h; have := size_pos s0; omega
+  | _, _, _ :: _, _, _, _, _, _, .inside h, .head .. => by have := atS_range h; omega
+  | _, _, _ :: _, _, _, _, _, _, .inside h, .inside h' => atS_unique h h'
+  | _, _, _ :: _, _, _, _, _, _, .inside h, .tail h' => by have := atS_range h; have := atL_range h'; omega
+  | _, _, s0 :: _, _, _, _, _, _, .tail h, .head .. => by have := atL_range h; have := size_pos s0; omega
+  | _, _, _ :: _, _, _, _, _, _, .tail h, .inside h' => by have := atS_range h'; have := atL_range h; omega
+  | _, _, _ :: _, _, _, _, _, _, .tail h, .tail h' => atL_unique h h'
+
+theorem atS_unique : ∀ {p : ℕ} {s0 : Stmt} {q : ℕ} {s s' : Stmt} {c1 c' : Ctx},
+    AtS p s0 q s c1 → AtS p s0 q s' c' → s = s' ∧ c1 = c'
+  | _, .ite .., _, _, _, _, _, .zero h, .zero h' => atL_unique h h'
+  | _, .ite .., _, _, _, _, _, .zero h, .nonzero h' => by have := atL_range h; have := atL_range h'; omega
+  | _, .ite .., _, _, _, _, _, .nonzero h, .zero h' => by have := atL_range h; have := atL_range h'; omega
+  | _, .ite .., _, _, _, _, _, .nonzero h, .nonzero h' => atL_unique h h'
+  | _, .match_ .., _, _, _, _, _, .arm h, .arm h' => atA_unique h h'
+
+theorem atA_unique : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s s' : Stmt} {c1 c' : Ctx},
+    AtA t a bs q s c1 → AtA t a bs q s' c' → s = s' ∧ c1 = c'
+  | _, _, _ :: _, _, _, _, _, _, .here h, .here h' => atL_unique h h'
+  | _, _, _ :: _, _, _, _, _, _, .here h, .next h' => by have := atL_range h; have := atA_range h'; omega
+  | _, _, _ :: _, _, _, _, _, _, .next h, .here h' => by have := atA_range h; have := atL_range h'; omega
+  | _, _, _ :: _, _, _, _, _, _, .next h, .next h' => atA_unique h h'
+end
+
+mutual
+/-- **Lifting a run**: a position the statement at `t` runs (`RunsS`), `t` run, is run. -/
+theorem runsL_lift : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : Stmt} {c1 : Ctx} {q : ℕ},
+    AtL c p ss t s c1 → RunsL σ p ss t → RunsS σ t s q → RunsL σ p ss q
+  | _, p, s :: ss, _, _, _, q, .head .., _, hq => .inl hq
+  | _, p, s :: ss, t, s', c', q, .inside h, hr, hq => by
+      simp only [RunsL] at hr ⊢
+      rcases hr with hr | ⟨-, hr⟩
+      · exact .inl (runsS_lift h hr hq)
+      · have := atS_range h; have := runsL_range hr; omega
+  | _, p, s :: ss, t, s', c', q, .tail h, hr, hq => by
+      simp only [RunsL] at hr ⊢
+      rcases hr with hr | ⟨hf, hr⟩
+      · have := atL_range h; have := runsS_range hr; omega
+      · exact .inr ⟨hf, runsL_lift h hr hq⟩
+
+theorem runsS_lift : ∀ {p : ℕ} {s0 : Stmt} {t : ℕ} {s : Stmt} {c1 : Ctx} {q : ℕ},
+    AtS p s0 t s c1 → RunsS σ p s0 t → RunsS σ t s q → RunsS σ p s0 q
+  | p, .ite x z n, t, s, c1, q, .zero h, hr, hq => by
+      have := atL_range h
+      simp only [RunsS] at hr ⊢
+      rcases hr with rfl | ⟨h0, hr⟩ | ⟨-, hr⟩
+      · omega
+      · exact .inr (.inl ⟨h0, runsL_lift h hr hq⟩)
+      · have := runsL_range hr; omega
+  | p, .ite x z n, t, s, c1, q, .nonzero h, hr, hq => by
+      have := atL_range h
+      simp only [RunsS] at hr ⊢
+      rcases hr with rfl | ⟨-, hr⟩ | ⟨h0, hr⟩
+      · omega
+      · have := runsL_range hr; omega
+      · exact .inr (.inr ⟨h0, runsL_lift h hr hq⟩)
+  | p, .match_ x arms, t, s, c1, q, .arm h, hr, hq => by
+      have := atA_range h
+      simp only [RunsS] at hr ⊢
+      rcases hr with rfl | hr
+      · omega
+      · exact .inr (runsA_lift h hr hq)
+
+theorem runsA_lift : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stmt} {c1 : Ctx} {q : ℕ} {x : V} {j : ℕ},
+    AtA t0 a bs t s c1 → RunsA σ x j a bs t → RunsS σ t s q → RunsA σ x j a bs q
+  | _, a, b :: bs, t, s, c1, q, x, j, .here h, hr, hq => by
+      simp only [RunsA] at hr ⊢
+      rcases hr with ⟨h0, hr⟩ | ⟨-, hr⟩
+      · exact .inl ⟨h0, runsL_lift h hr hq⟩
+      · have := atL_range h; have := runsA_range hr; omega
+  | _, a, b :: bs, t, s, c1, q, x, j, .next h, hr, hq => by
+      simp only [RunsA] at hr ⊢
+      rcases hr with ⟨-, hr⟩ | ⟨h0, hr⟩
+      · have := atA_range h; have := runsL_range hr; omega
+      · exact .inr ⟨h0, runsA_lift h hr hq⟩
+end
+
+/-- **A block falling through: each of its top-level statements falls through.** -/
+theorem falls_top : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt}, Falls (walk σ ss) →
+    AtL c p ss q s c → c.t < p → Falls (walk1 σ s)
+  | c, p, s :: ss, _, _, hf, .head .., _ => (falls_seq hf).1
+  | c, p, s :: ss, q, s', _, .inside h, _ => by have := atS_ctx h; omega
+  | c, p, s :: ss, q, s', hf, .tail h, hct => falls_top (falls_seq hf).2 h (by omega)
+
+
+mutual
+/-- **A statement's subtree ends by its block's end.** -/
+theorem atL_sub_e : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx},
+    AtL c p ss q s c' → c.e = p + sizeL ss → q + size s ≤ c'.e
+  | _, _, _ :: _, _, _, _, .head .., hc => by simp only [sizeL] at hc; omega
+  | _, _, _ :: _, _, _, _, .inside h, _ => atS_sub_e h
+  | _, _, _ :: _, _, _, _, .tail h, hc => atL_sub_e h (by simp only [sizeL] at hc; omega)
+
+theorem atS_sub_e : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx}, AtS p s q s' c' → q + size s' ≤ c'.e
+  | _, .ite .., _, _, _, .zero h => atL_sub_e h rfl
+  | _, .ite .., _, _, _, .nonzero h => atL_sub_e h rfl
+  | _, .match_ .., _, _, _, .arm h => atA_sub_e h
+
+theorem atA_sub_e : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx}, AtA t a bs q s c →
+    q + size s ≤ c.e
+  | _, _, _ :: _, _, _, _, .here h => atL_sub_e h rfl
+  | _, _, _ :: _, _, _, _, .next h => atA_sub_e h
+end
+
+/-- **The arm a `match` takes, falling through**: arm `i`, `x = g^(j + i)`, each position it runs run by the arms. -/
+theorem walkArms_falls_runs {x : V} : ∀ {j a : ℕ} {bs : List (List Stmt)}, Falls (walkArms σ x j bs) →
+    ∃ i b, bs[i]? = some b ∧ σ x = ofK (addressOfIndex (j + i)) ∧ Falls (walk σ b) ∧
+      ∀ q, RunsL σ (a + sizeA (bs.take i)) b q → RunsA σ x j a bs q
+  | _, _, [], h => by obtain ⟨_, h⟩ := h; cases h
+  | j, a, b :: bs, h => by
+      unfold walkArms at h
+      split_ifs at h with h0
+      · refine ⟨0, b, rfl, by rwa [Nat.add_zero], h, fun q hq ↦ ?_⟩
+        simp only [RunsA]
+        exact .inl ⟨h0, by simpa [sizeA] using hq⟩
+      · obtain ⟨i, b', hb, hx, hf, hr⟩ := walkArms_falls_runs (a := a + sizeL b) h
+        refine ⟨i + 1, b', by simpa using hb, by rw [show j + (i + 1) = j + 1 + i by omega]; exact hx, hf,
+          fun q hq ↦ ?_⟩
+        simp only [RunsA]
+        refine .inr ⟨h0, hr q ?_⟩
+        simpa [sizeA, Nat.add_assoc] using hq
+
+/-- **Arm `i` of a list of arms**: a position of its block, top-level, is in the arms. -/
+theorem atA_of_arm {t : ℕ} : ∀ {a : ℕ} {bs : List (List Stmt)} {i : ℕ} {b : List Stmt}, bs[i]? = some b →
+    ∀ {q : ℕ} {s : Stmt} {c : Ctx}, AtL ⟨a + sizeA (bs.take i) + sizeL b, t, a + sizeA (bs.take i)⟩
+      (a + sizeA (bs.take i)) b q s c → AtA t a bs q s c
+  | _, [], _, _, h, _, _, _, _ => by cases h
+  | a, b0 :: bs, 0, b, h, q, s, c, hq => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+      subst h
+      exact .here (by simpa [sizeA] using hq)
+  | a, b0 :: bs, i + 1, b, h, q, s, c, hq => by
+      simp only [List.getElem?_cons_succ] at h
+      refine .next (atA_of_arm h ?_)
+      simpa [sizeA, Nat.add_assoc] using hq
+
+/-- A position of the arms has its block's start past the arms' start. -/
+theorem atA_a_ge {t : ℕ} : ∀ {a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx}, AtA t a bs q s c →
+    a ≤ c.a
+  | _, _ :: _, _, _, _, .here h => by
+      rcases atL_ctx h with rfl | h'
+      · exact le_rfl
+      · omega
+  | _, _ :: _, _, _, _, .next h => by have := atA_a_ge h; omega
+
+/-- **A position of the arms in the block of the nonempty arm `i`, of that arm's start**, is top-level in it. -/
+theorem atA_arm {t : ℕ} : ∀ {a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx}, AtA t a bs q s c →
+    ∀ {i : ℕ} {b : List Stmt}, bs[i]? = some b → 0 < sizeL b → c.a = a + sizeA (bs.take i) →
+      c = ⟨a + sizeA (bs.take i) + sizeL b, t, a + sizeA (bs.take i)⟩ ∧
+        AtL c (a + sizeA (bs.take i)) b q s c
+  | a, b0 :: bs, q, s, c, .here h, i, b, hb, hb0, hc => by
+      have hr := atL_range h
+      cases i with
+      | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at hb
+        subst hb
+        simp only [List.take_zero, sizeA, Nat.add_zero] at hc ⊢
+        rcases atL_ctx h with rfl | h'
+        · exact ⟨rfl, h⟩
+        · omega
+      | succ i =>
+        simp only [List.take_succ_cons, sizeA] at hc
+        rcases atL_ctx h with rfl | h'
+        · simp only at hc; omega
+        · omega
+  | a, b0 :: bs, q, s, c, .next h, i, b, hb, hb0, hc => by
+      have hg := atA_a_ge h
+      cases i with
+      | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at hb
+        subst hb
+        simp only [List.take_zero, sizeA] at hc
+        omega
+      | succ i =>
+        simp only [List.getElem?_cons_succ] at hb
+        simp only [List.take_succ_cons, sizeA] at hc ⊢
+        have := atA_arm h hb hb0 (by omega)
+        simpa [Nat.add_assoc] using this
 
 end
 end LeanVM.Guest.Local
