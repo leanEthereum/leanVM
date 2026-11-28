@@ -259,7 +259,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 28 | `verifier::multilinear::dot` | 44 | A | Table/Multilinear `dot` | none |
+| 28 | `verifier::multilinear::dot` | 44 | A | Table/Multilinear `dot`; over owned slices (frame slices, `DotOwnT.PreT`): Table/MultilinearP8p4 `dotOwn` (Proof/Multilinear/DotOwn) | none (clmul table) |
 | 59 | `verifier::multilinear::multilinear_eval::<verifier::field::K> @veri...` | 110 | C | Spec/Multilinear/MultilinearEvalK (unprovable); use MultilinearEvalKV.spec (Spec/Multilinear/MultilinearEvalKV): the two `K`s in `a1`, `a2` and the point's `E` in `a3`, `a4` by value | - |
 | 90 | `verifier::multilinear::multilinear_eval::<verifier::field::E> @veri...` | 146 | C | Spec/Multilinear/MultilinearEvalE | - |
 | 93 | `<verifier::multilinear::Scaler>::new` | 9 | A | Table/Multilinear `scalerNew` | Scaled::new (96) |
