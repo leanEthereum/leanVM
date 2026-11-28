@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 @[expose] public section
 
 /-- Statement `s` at `q` picks, under `σ`, its arm of context `c'`. -/
-def ArmOf (σ : Val) (s : Stmt) (q : ℕ) (c' : Ctx) : Prop :=
+def PickArm (σ : Val) (s : Stmt) (q : ℕ) (c' : Ctx) : Prop :=
   (∃ x z n, s = .ite x z n ∧ ((σ x = 0 ∧ c' = ⟨q + 1 + sizeL z, q, q + 1⟩) ∨
     (σ x ≠ 0 ∧ c' = ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩))) ∨
   (∃ x arms k, s = .match_ x arms ∧ k < arms.length ∧ σ x = ofK (addressOfIndex k) ∧
@@ -44,7 +44,7 @@ mutual
 /-- **A running position top-level in an arm**: its branch runs and picks the arm. -/
 theorem runs_up : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {y : ℕ} {s' : Stmt} {c' : Ctx},
     AtL c p ss y s' c' → RunsL σ p ss y →
-      c' = c ∨ ∃ s0 c0, AtL c p ss c'.t s0 c0 ∧ RunsL σ p ss c'.t ∧ ArmOf σ s0 c'.t c'
+      c' = c ∨ ∃ s0 c0, AtL c p ss c'.t s0 c0 ∧ RunsL σ p ss c'.t ∧ PickArm σ s0 c'.t c'
   | _, _, _ :: _, _, _, _, .head .., _ => .inl rfl
   | c, p, s :: ss, y, s', c', .inside h, hy => by
       have hr := atS_range h
@@ -65,7 +65,7 @@ theorem runs_up : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {y : ℕ} {s' : Stmt}
 
 theorem runsS_up : ∀ {p : ℕ} {s : Stmt} {y : ℕ} {s' : Stmt} {c' : Ctx},
     AtS p s y s' c' → RunsS σ p s y →
-      (c'.t = p ∧ ArmOf σ s p c') ∨ ∃ s0 c0, AtS p s c'.t s0 c0 ∧ RunsS σ p s c'.t ∧ ArmOf σ s0 c'.t c'
+      (c'.t = p ∧ PickArm σ s p c') ∨ ∃ s0 c0, AtS p s c'.t s0 c0 ∧ RunsS σ p s c'.t ∧ PickArm σ s0 c'.t c'
   | p, .ite x z n, y, s', c', .zero h, hy => by
       have hr := atL_range h
       simp only [RunsS] at hy
@@ -98,7 +98,7 @@ theorem runsA_up : ∀ {t a : ℕ} {bs : List (List Stmt)} {y : ℕ} {s' : Stmt}
     AtA t a bs y s' c' → RunsA σ x j a bs y →
       (c'.t = t ∧ ∃ k < bs.length, σ x = ofK (addressOfIndex (j + k)) ∧
         c' = ⟨a + sizeA (bs.take k) + sizeL (bs.getD k []), t, a + sizeA (bs.take k)⟩) ∨
-      ∃ s0 c0, AtA t a bs c'.t s0 c0 ∧ RunsA σ x j a bs c'.t ∧ ArmOf σ s0 c'.t c'
+      ∃ s0 c0, AtA t a bs c'.t s0 c0 ∧ RunsA σ x j a bs c'.t ∧ PickArm σ s0 c'.t c'
   | t, a, b :: bs, y, s', c', x, j, .here h, hy => by
       have hr := atL_range h
       simp only [RunsA] at hy
@@ -239,7 +239,7 @@ theorem picks_of {σ : Val} {s : Stmt} {q kd k : ℕ} {c : Ctx}
         kd = kindNonzero ∧ c = ⟨q + 1 + sizeL z + sizeL m, q, q + 1 + sizeL z⟩)) ∨
       (∃ x arms, s = .match_ x arms ∧ kd = kindArm ∧ k < arms.length ∧
         c = ⟨armAt q arms k + sizeL (arms.getD k []), q, armAt q arms k⟩))
-    (ha : ArmOf σ s q c) (hne : c.a < c.e) : Picks σ s kd k := by
+    (ha : PickArm σ s q c) (hne : c.a < c.e) : Picks σ s kd k := by
   rcases hs with ⟨x, z, m, rfl, ⟨hk, hc⟩ | ⟨hk, hc⟩⟩ | ⟨x, arms, rfl, hk, hlt, hc⟩
   · rcases ha with ⟨x', z', m', he, ⟨h0, hc'⟩ | ⟨h0, hc'⟩⟩ | ⟨_, _, _, he, -⟩
     · obtain ⟨rfl, rfl, rfl⟩ := Stmt.ite.inj he

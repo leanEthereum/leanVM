@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B2C.Cplc.Force
+public import LeanVM.Guest.B2C.Cplc.SkelRun
 public import LeanVM.Guest.B2C.CplWalk
 public import LeanVM.Guest.B2C.CplRun
 
@@ -43,6 +44,9 @@ structure Pins (X : SX) (j : ℕ) : Prop where
   nx : X.nx = nxOf j
   env : X.env = (certOf j).facts.env.map (·.1)
   ta : X.ta = tailArgs (coreOf j)
+  acs : X.acs = listElementOrDefault Data.cplArms j []
+  pmax : X.pmax = cOfL (plumbOf j).pmax
+  loop : X.loop = (coreOf j).loop
 
 /-! ## The tables' rows -/
 
@@ -247,15 +251,6 @@ theorem lastOkC_of : ∀ {ss : List Stmt}, lastOkS ss = true → B2C.lastOkC ss 
       rw [h1, Bool.and_eq_true] at h
       rw [h2, Bool.and_eq_true]
       exact ⟨h.1, lastOkC_of h.2⟩
-
-theorem inFr_mem {X : SX} : ∀ {cs : List ℕ}, inFr X cs = true → ∀ c ∈ cs, 2 ≤ c ∧ c < X.fs
-  | [], _, _, h => by cases h
-  | c :: cs, h, d, hd => by
-    have h' : (Nat.ble 2 c && Nat.blt c X.fs && inFr X cs) = true := h
-    simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h'
-    rcases List.mem_cons.1 hd with rfl | hd
-    · exact h'.1
-    · exact inFr_mem h'.2 d hd
 
 /-! ## A running call's record -/
 
