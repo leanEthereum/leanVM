@@ -13,6 +13,7 @@
   * `memmoveW`, `spreadW`, `reduceW`: their total contracts' heap use (`NEXT` kept).
   * `subspaceRootsB`, `subspaceRootsW`: `subspace_roots` with no abort, budget `srBudget`.
   * `subspaceNewB`, `subspaceNewW`: `Subspace::new` with no abort, budget `snBudget`.
+  * `subspaceAtB`, `subspaceAtW`: `Subspace::at` with no abort, budget `saBudget`.
 
   ## Main results
 
@@ -28,6 +29,7 @@ import Rv64mc.Proof.Whir.SubspaceRootsB
 import Rv64mc.Table.MemT6a
 import Rv64mc.Table.FieldT6d
 import Rv64mc.Proof.Whir.SubspaceNewB
+import Rv64mc.Proof.Whir.SubspaceAtB
 
 namespace Rv64mc.Table.BoolB2a
 
@@ -168,6 +170,24 @@ theorem subspaceNewW (hd : FieldT.ClmulTable env)
       (Spec.Whir.SretOut Layouts.Subspace.byteSize) :=
   SubspaceNewB.within (subspaceNewB env hd hnext) fun hE => subspaceNewB (env.lowerHeap hE) hd hnext
 
+theorem subspaceAtB (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    SubspaceAtB.specB env (liftProg fns) Idx.Verifier.Whir.Subspace.At Needs.Verifier.Whir.Subspace.At :=
+  SubspaceAtB.total env _ _ _ Verifier.Whir.Subspace.At.tmpl_eq Verifier.Whir.Subspace.At.wf
+    (needB := Needs.Verifier.Field.BaseMul) (needS := Needs.Verifier.Field.Spread)
+    (needR := Needs.Verifier.Field.Reduce) (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc)
+    (needH := Needs.Alloc.RawVec.HandleError) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (FieldT.baseMul env hd) (FieldT.spread env) (FieldT.reduce env) (BoolB1a.allocW env hnext)
+    (RuntimeT.handleError env)
+
+theorem subspaceAtW (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    HoldsT env (liftProg fns) Idx.Verifier.Whir.Subspace.At Needs.Verifier.Whir.Subspace.At
+      (SubspaceAtB.PreB env) (fun regs m r' m' => SubspaceAtT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + SubspaceAtB.saBudget regs m)
+      (Spec.Whir.SretOut Layouts.Vec.byteSize) :=
+  SubspaceAtB.within (subspaceAtB env hd hnext) fun hE => subspaceAtB (env.lowerHeap hE) hd hnext
+
 end Rv64mc.Table.BoolB2a
 
 /-- info: 'Rv64mc.Table.BoolB2a.whirQueriesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -225,3 +245,11 @@ end Rv64mc.Table.BoolB2a
 /-- info: 'Rv64mc.Table.BoolB2a.subspaceNewW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2a.subspaceNewW
+
+/-- info: 'Rv64mc.Table.BoolB2a.subspaceAtB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.subspaceAtB
+
+/-- info: 'Rv64mc.Table.BoolB2a.subspaceAtW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.subspaceAtW
