@@ -716,8 +716,8 @@ def align_ctx(k):
 
 
 def long_loop(k, j, hp, frame_mod, gl):
-    """A long loop helper's own modules (`Gen/<hp>/`): its core data (`Cfun`), its body's windows (`LW<i>`), its code's
-    (`CW<i>`), its core data checks' (`RW<i>`, `SW<i>`): `({path: text}, Core imports, Route imports)`."""
+    """A long loop helper's own modules (`Gen/<hp>/`): its core data (`Cfun`), its body's windows (`BW<i>`: the loop's,
+    the cells' and the selectors' checks), its code's (`CW<i>`): `({path: text}, Core imports, Route imports)`."""
     import align as AL
     params, body = heap.CORE[k]
     code = AL.functions()[k]['code']
@@ -746,30 +746,35 @@ def long_loop(k, j, hp, frame_mod, gl):
                         f'/-- Its `match`es\' selectors and lengths. -/\ndef Fn.«{k}».mlL : List (ℕ × ℕ) :=\n  {mlt}\n'))
     imp = f'public import {base}.Cfun\n'
     cimps, rimps = [f'{base}.Cfun'], [f'{base}.Cfun']
-    lws, rws, sws = [], [], []
-    for i in range(len(lb) - 1):
+    lws = []
+    sl = lambda a, b: f'(CoreMode.slice cfun.fn.body {a} {b})'
+    sel = lambda a, b: (f'(CoreMode.noRetTop {sl(a, b)} && CoreMode.selGo Fn.«{k}».idx cfun.fn.params cfun.fn.body '
+                        f'(CoreMode.seenF [] (cfun.fn.body.take {a})) {sl(a, b)})')
+    # each window's selectors, loop checks and cells in one evaluation (`CoreMode.bodyWin_spec`); the cells and the
+    # selectors go on past the loop's windows to the body's end, the last window's own checks
+    m = len(lb) - 1
+    for i in range(m):
         a, b = lb[i], lb[i + 1]
-        files[f'LW{i}'] = (hdr(f'LW{i}', f'Window {i} of `{k}`\'s body: statements {a} to {b - 1}.') + imp +
-                           ns(f'theorem Fn.«{k}».lw{i} : CoreMode.winL cfun (CoreMode.slice cfun.fn.body {a} {b}) '
-                              f'{lst(f"({x}, {y})" for x, y in ml_w[i])} = true := by\n  decide +kernel\n'))
-        cimps.append(f'{base}.LW{i}')
+        bw, mlw = f'Fn.«{k}».bw{i}', lst(f'({x}, {y})' for x, y in ml_w[i])
+        text = (f'theorem {bw} : ({sel(a, b)} && CoreMode.cellsWinL Fn.«{k}».idx cfun {sl(a, b)} '
+                f'{mlw}) = true := by\n  decide +kernel\n'
+                f'theorem Fn.«{k}».selw{i} : {sel(a, b)} = true := (CoreMode.bodyWin_spec {bw}).1\n'
+                f'theorem Fn.«{k}».lw{i} : CoreMode.winL cfun {sl(a, b)} {mlw} = true :=\n'
+                f'  (CoreMode.bodyWin_spec {bw}).2.1\n'
+                f'theorem Fn.«{k}».rw{i} : CoreMode.cellsB Fn.«{k}».idx {sl(a, b)} = true :=\n'
+                f'  (CoreMode.bodyWin_spec {bw}).2.2\n')
+        if i == m - 1:
+            text += (f'theorem Fn.«{k}».selw{m} : {sel(n - 2, n - 1)} = true := by\n  decide +kernel\n'
+                     f'theorem Fn.«{k}».rw{m} : CoreMode.cellsB Fn.«{k}».idx {sl(n - 2, n)} = true := by\n'
+                     '  decide +kernel\n')
+        what = (f'Window {i} of `{k}`\'s body: statements {a} to {b - 1}, its selectors, loop checks and cells' +
+                ('; its last statements\' selectors and cells.' if i == m - 1 else '.'))
+        files[f'BW{i}'] = hdr(f'BW{i}', what) + imp + 'public import LeanVM.Guest.CoreMode.BodyWin\n' + ns(text)
+        cimps.append(f'{base}.BW{i}')
+        rimps.append(f'{base}.BW{i}')
         lws.append(f'Fn.«{k}».lw{i}')
-    rb = lb[:-1] + [n]
-    sb = lb[:-1] + [n - 1]
-    for i in range(len(rb) - 1):
-        a, b = rb[i], rb[i + 1]
-        files[f'RW{i}'] = (hdr(f'RW{i}', f'Window {i} of `{k}`\'s cells: statements {a} to {b - 1}.') + imp +
-                           ns(f'theorem Fn.«{k}».rw{i} : CoreMode.cellsB Fn.«{k}».idx (CoreMode.slice cfun.fn.body {a} {b}) = true := by\n'
-                              f'  decide +kernel\n'))
-        rimps.append(f'{base}.RW{i}')
-        rws.append(f'Fn.«{k}».rw{i}')
-        a, b = sb[i], sb[i + 1]
-        files[f'SW{i}'] = (hdr(f'SW{i}', f'Window {i} of `{k}`\'s selectors: statements {a} to {b - 1}.') + imp +
-                           ns(f'theorem Fn.«{k}».selw{i} : (CoreMode.noRetTop (CoreMode.slice cfun.fn.body {a} {b}) && '
-                              f'CoreMode.selGo Fn.«{k}».idx cfun.fn.params cfun.fn.body (CoreMode.seenF [] (cfun.fn.body.take {a})) '
-                              f'(CoreMode.slice cfun.fn.body {a} {b})) = true := by\n  decide +kernel\n'))
-        rimps.append(f'{base}.SW{i}')
-        sws.append(f'Fn.«{k}».selw{i}')
+    rb, sb = lb + [n], lb + [n - 1]
+    rws, sws = [f'Fn.«{k}».rw{i}' for i in range(m + 1)], [f'Fn.«{k}».selw{i}' for i in range(m + 1)]
     cws = []
     # several code windows: each over the slice of the chunks it covers, with the alignment context's tries stated
     # (`CLit`: `pair.py`'s `ALit`, the chunks' lengths), by `CoreMode.cw_of_slice` (`CoreMode/LoopWinS.lean`)
@@ -1189,7 +1194,7 @@ def main(check=False):
             f'theorem coreFns_ok : ∀ Cf ∈ coreFns, CoreMode.CfOk Cf :=\n  {chain}\n\nend\n\nend LeanVM.Guest.ModePack.«{p}»\n')
     files[os.path.join(GEN, 'HcTab.lean')] = hctab_file(packs)
     have = (glob.glob(os.path.join(GEN, '*', 'Core.lean')) + glob.glob(os.path.join(GEN, '*', 'Route.lean')) +
-            [f for pat in ('Cfun', 'CLit', 'LW*', 'CW*', 'RW*', 'SW*', 'Defs', 'FaRet', 'CoreW*', 'RouteW*') for f in glob.glob(os.path.join(GEN, '*', pat + '.lean'))])
+            [f for pat in ('Cfun', 'CLit', 'BW*', 'LW*', 'CW*', 'RW*', 'SW*', 'Defs', 'FaRet', 'CoreW*', 'RouteW*') for f in glob.glob(os.path.join(GEN, '*', pat + '.lean'))])
     stale = genfiles.sync(files, have, check)
     lines = sum(text.count('\n') for text in files.values())
     print('core route: %d functions, %d packs, %d files, %d lines' % (len(R), len(packs), len(files), lines) +
