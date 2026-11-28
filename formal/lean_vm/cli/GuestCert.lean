@@ -4954,8 +4954,6 @@ structure Out where
   vc : String
   /-- A large function's segment check by ranges: `segRange`'s arguments after the function. -/
   segCuts : List String
-  /-- A large body's pieces after the first: the statement and the position each starts at. -/
-  skAt : List (ℕ × ℕ)
   /-- Its number of arms' ends. -/
   nEnds : ℕ
 
@@ -5228,7 +5226,6 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
   let npos := Local.sizeL cf.body
   let nE := ends.size
   let mut skParts : List (String × List String) := []
-  let mut skAt : List (ℕ × ℕ) := []
   if npos > skelMax then
     let mut last := 0
     let mut cutsAt : Array ℕ := #[]
@@ -5243,11 +5240,10 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
       let b := if k + 1 < starts.size then starts[k + 1]! else cf.body.length
       let outT := if k + 1 < starts.size then
           let (_, _, s1) := bounds[b]!
-          s!"(B2C.Cplc.partEnd {s1.si} {s1.c} {s1.ci} {s1.ch} {s1.nb} {s1.es.length} {s1.uq} {s1.nm} {s1.cn})"
+          s!"(B2C.Cplc.partEnd {(bounds[b]!).2.1} {s1.si} {s1.c} {s1.ci} {s1.ch} {s1.nb} {s1.es.length} {s1.uq} {s1.nm} {s1.cn})"
         else s!"(B2C.Cplc.lastEnd cplc {npos})"
       let pEnd := if k + 1 < starts.size then (bounds[b]!).2.1 else npos
       let ss := if k + 1 < starts.size then s!"((core.body.drop {a}).take {b - a})" else s!"(core.body.drop {a})"
-      if k > 0 then skAt := skAt ++ [(a, p)]
       let es := s!"(cplcEnds.drop {nE - s0.es.length})"
       let rows := (List.range ((pEnd - p + rowsPiece - 1) / rowsPiece)).map fun r =>
         s!"{npos} {ss} {p} {es} {p + r * rowsPiece} {min pEnd (p + (r + 1) * rowsPiece)}"
@@ -5255,7 +5251,7 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
         s!"{es} {s0.uq} {s0.nm} {s0.cn} {outT}", rows)]
   let nx := (Cpl.tailArgsOf cf).zipIdx.filterMap fun (u, k) =>
     if locA.getD u 0 == fsz + 2 + k then some (fsz + 2 + k) else none
-  return ⟨lanes, fails, String.join defs.toList, s!"[{", ".intercalate (ends.toList.map toString)}]", skParts, nx, cuts, tablesT, cdT, vcT, segCuts, skAt, ends.size⟩
+  return ⟨lanes, fails, String.join defs.toList, s!"[{", ".intercalate (ends.toList.map toString)}]", skParts, nx, cuts, tablesT, cdT, vcT, segCuts, ends.size⟩
 
 end CplcGen
 
@@ -5289,7 +5285,6 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   let mut cplcSkParts : Array (List (String × List String)) := #[]
   let mut cplcNx : Array (List ℕ) := #[]
   let mut cplcNp : Array ℕ := #[]
-  let mut cplcSkAt : Array (List (ℕ × ℕ)) := #[]
   let mut cplcNEnds : Array ℕ := #[]
   -- each function's certificate and data, which depend on no other function's, in a task of its own
   let job (cf : Core.Fn) (i : ℕ) : Except String _ := do
@@ -5334,7 +5329,6 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       cplcSkParts := cplcSkParts.push o.skParts
       cplcNx := cplcNx.push o.nx
       cplcNp := cplcNp.push (Local.sizeL cf.body)
-      cplcSkAt := cplcSkAt.push o.skAt
       cplcNEnds := cplcNEnds.push o.nEnds
       cplcCuts := cplcCuts.push o.cuts
       segCutsOf := segCutsOf.push o.segCuts
@@ -5499,10 +5493,7 @@ noncomputable def certs : List Check.Cert :=
             (if skSmall j then "" else
               s!"/-- `{fns[j]!.name}`: its body's positions. -/\ntheorem size_ok : Local.sizeL core.body = {cplcNp.getD (j - 1) 0} := " ++
               "by decide +kernel\n\n" ++
-              s!"/-- `{fns[j]!.name}`: its arms' ends. -/\ntheorem ends_ok : cplcEnds.length = {cplcNEnds.getD (j - 1) 0} := by decide +kernel\n\n" ++
-              String.join ((cplcSkAt.getD (j - 1) []).zipIdx.map fun ((a, q), k) =>
-                s!"/-- `{fns[j]!.name}`: its skeleton's piece {k + 1} starts at position {q}. -/\n" ++
-                s!"theorem at_ok_{k + 1} : Local.sizeL (core.body.take {a}) = {q} := by decide +kernel\n\n")))))] ++
+              s!"/-- `{fns[j]!.name}`: its arms' ends. -/\ntheorem ends_ok : cplcEnds.length = {cplcNEnds.getD (j - 1) 0} := by decide +kernel\n\n"))))] ++
       (((js.filter (!skSmall ·)).flatMap fun j => (cplcSkParts[j - 1]!).zipIdx.map fun ((t, rs), k) => (j, k, t, rs)).zipIdx.map
         fun ((j, k, t, rs), i) =>
           (packPath dir s!"CplcSk{i + 1}", skHeader s!"CplcSk{i + 1}" s!"The kernel's completeness skeleton of `{fns[j]!.name}`, piece {k}." [j] ++
@@ -5528,7 +5519,7 @@ noncomputable def certs : List Check.Cert :=
   let cplcGlue (j : ℕ) : String :=
     let F := s!"Fn.«{keys.getD j ""}»"
     let K := (cplcSkParts.getD (j - 1) []).length
-    let hp (i : ℕ) : String := if i == 0 then "rfl" else s!"{F}.at_ok_{i}"
+    let hp (i : ℕ) : String := (List.range i).foldl (fun acc k => s!"(at_next {F}.skel_ok_{k} rfl {F}.size_ok {acc})") "rfl"
     let walk := if skSmall j then s!"(skelWalk_of_skelOk {F}.skel_ok)" else
       let chain := (List.range K).foldr (fun i rest =>
         if i + 1 == K then s!"(walkFrom_last {F}.skel_ok_{i} {F}.size_ok {hp i})"

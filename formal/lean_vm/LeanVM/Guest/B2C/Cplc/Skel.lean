@@ -771,23 +771,24 @@ noncomputable def skelOk (X : SX) (body : List Stmt) (ends : List ℕ) : Bool :=
 
 /-- **The skeleton over top-level statements `ss`** of a body of `n` positions, from position `p`
 and the state `(si, c, ci, ch, nb, uq, nm, cn)` with no arm open and the arms' ends `es` (at the
-top level, the current block is the body): every arm closed at the end, `out` the state and the
-ends left. A large body is checked in such pieces, each ending in the next one's start. -/
+top level, the current block is the body): every arm closed at the end, `out` the end's position,
+the state and the ends left. A large body is checked in such pieces, each ending in the next one's
+start. -/
 noncomputable def skelPart (X : SX) (n : ℕ) (ss : List Stmt) (p si c ci : ℕ) (ch : Bool) (nb : ℕ) (es : List ℕ)
-    (uq nm cn : ℕ) (out : SkSt → List ℕ → Bool) : Bool :=
+    (uq nm cn : ℕ) (out : ℕ → SkSt → List ℕ → Bool) : Bool :=
   pinOk X && bodyOk X n &&
   Option.rec (motive := fun _ ↦ Bool) false
-    (fun r ↦ Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ out st r.2.2) (closeTo X r.1 n r.2.1))
+    (fun r ↦ Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ out r.1 st r.2.2) (closeTo X r.1 n r.2.1))
     (Local.foldL (skFold X n) ss ⟨n, 0, 0⟩ p ⟨si, c, ci, ch, false, [], 0, nb, es, uq, nm, cn⟩ es)
 
-/-- A piece's end: the next piece's start. -/
-def partEnd (si c ci : ℕ) (ch : Bool) (nb ne uq nm cn : ℕ) (st : SkSt) (rest : List ℕ) : Bool :=
-  !st.dead && st.stk.isEmpty && Nat.beq st.si si && Nat.beq st.c c && Nat.beq st.ci ci && st.ch == ch &&
+/-- A piece's end: the next piece's start, at position `p`. -/
+def partEnd (p si c ci : ℕ) (ch : Bool) (nb ne uq nm cn : ℕ) (q : ℕ) (st : SkSt) (rest : List ℕ) : Bool :=
+  Nat.beq q p && !st.dead && st.stk.isEmpty && Nat.beq st.si si && Nat.beq st.c c && Nat.beq st.ci ci && st.ch == ch &&
     Nat.beq st.nb nb && Nat.beq st.es.length ne && Nat.beq rest.length ne && Nat.beq st.uq uq &&
     Nat.beq st.nm nm && Nat.beq st.cn cn
 
 /-- The last piece's end: after the return, every arm and segment read. -/
-noncomputable def lastEnd (D : CD) (n : ℕ) (st : SkSt) (rest : List ℕ) : Bool :=
+noncomputable def lastEnd (D : CD) (n : ℕ) (_ : ℕ) (st : SkSt) (rest : List ℕ) : Bool :=
   st.dead && st.stk.isEmpty && rest.isEmpty && st.es.isEmpty && Nat.beq (Nat.add st.si 1) D.T.nseg &&
     extentOk D n st.ci st.nb
 

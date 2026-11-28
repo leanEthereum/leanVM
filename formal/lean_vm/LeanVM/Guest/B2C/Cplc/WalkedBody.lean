@@ -269,10 +269,10 @@ theorem skelWalk_of_skelOk {body : List Stmt} {ends : List ℕ} (h : skelOk X bo
 /-- **A piece of the skeleton's check**: its statements walked from its start state to a state its
 `out` accepts, every arm closed, its ends a suffix of the piece's. -/
 theorem skelPart_walk {n : ℕ} {ss : List Stmt} {p si c ci : ℕ} {ch : Bool} {nb : ℕ} {es : List ℕ} {uq nm cn : ℕ}
-    {out : SkSt → List ℕ → Bool} (h : skelPart X n ss p si c ci ch nb es uq nm cn out = true)
+    {out : ℕ → SkSt → List ℕ → Bool} (h : skelPart X n ss p si c ci ch nb es uq nm cn out = true)
     (hp : p + Local.sizeL ss ≤ n) :
     pinOk X = true ∧ bodyOk X n = true ∧ ∃ st', SkL X (bodyCtx n) p ⟨si, c, ci, ch, false, [], 0, nb, es, uq, nm, cn⟩ ss st' ∧
-      st'.stk = [] ∧ (∃ m, st'.es = es.drop m) ∧ out st' st'.es = true := by
+      st'.stk = [] ∧ (∃ m, st'.es = es.drop m) ∧ out (p + Local.sizeL ss) st' st'.es = true := by
   unfold skelPart at h
   simp only [Bool.and_eq_true] at h
   obtain ⟨⟨hpin, hbo⟩, h⟩ := h
@@ -289,6 +289,7 @@ theorem skelPart_walk {n : ℕ} {ss : List Stmt} {p si c ci : ℕ} {ch : Bool} {
       dsimp only at h
       obtain ⟨hL, hs, hes⟩ := fold_walk hr hf rfl hp
       obtain ⟨-, m, hm⟩ := skL_frame hL
+      rw [(Local.foldL_spec ss hr).1] at h
       exact ⟨f, hL, hs, ⟨m, hm⟩, by rw [hes]; exact h⟩
 
 theorem sizeL_take_add (body : List Stmt) (a m : ℕ) :
@@ -323,7 +324,7 @@ start (`partEnd`, its ends `E.drop k'` of length `ne`), then the next's walk. -/
 theorem walkFrom_piece {body : List Stmt} {n a m p si c ci : ℕ} {ch : Bool} {nb : ℕ} {E : List ℕ} {k uq nm cn : ℕ}
     {p' si' c' ci' : ℕ} {ch' : Bool} {nb' ne k' uq' nm' cn' : ℕ}
     (h : skelPart X n ((body.drop a).take m) p si c ci ch nb (E.drop k) uq nm cn
-      (partEnd si' c' ci' ch' nb' ne uq' nm' cn') = true)
+      (partEnd p' si' c' ci' ch' nb' ne uq' nm' cn') = true)
     (hn : Local.sizeL body = n) (hp : Local.sizeL (body.take a) = p) (hne : E.length - k' = ne)
     (hw : WalkFrom X body (a + m) p' ⟨si', c', ci', ch', false, [], 0, nb', E.drop k', uq', nm', cn'⟩) :
     WalkFrom X body a p ⟨si, c, ci, ch, false, [], 0, nb, E.drop k, uq, nm, cn⟩ := by
@@ -332,7 +333,7 @@ theorem walkFrom_piece {body : List Stmt} {n a m p si c ci : ℕ} {ch : Bool} {n
   have hpp : p' = Local.sizeL (body.take a) + Local.sizeL ((body.drop a).take m) := by rw [hp', sizeL_take_add]
   obtain ⟨-, -, st', hL, hs, ⟨m0, hm0⟩, hout⟩ := skelPart_walk h (by rw [← hpp, hp']; exact sizeL_take_le _ _)
   simp only [partEnd, Bool.and_eq_true, Bool.not_eq_true', Nat.beq_eq, List.isEmpty_iff, beq_iff_eq] at hout
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hd, -⟩, hsi⟩, hc⟩, hci⟩, hch⟩, hnb⟩, hl1⟩, -⟩, huq⟩, hnm⟩, hcn⟩ := hout
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, hd⟩, -⟩, hsi⟩, hc⟩, hci⟩, hch⟩, hnb⟩, hl1⟩, -⟩, huq⟩, hnm⟩, hcn⟩ := hout
   have hB : st'.B = 0 := (skL_frame hL).1
   have hes : st'.es = E.drop k' := by
     rw [hm0, List.drop_drop]; rw [hm0, List.drop_drop, List.length_drop] at hl1
@@ -347,9 +348,21 @@ theorem walkFrom_piece {body : List Stmt} {n a m p si c ci : ℕ} {ch : Bool} {n
   rw [← e]
   exact skL_append hL (by rw [← hpp]; exact hL')
 
+/-- **Where the next piece starts**: a piece's check pins the position its statements end at. -/
+theorem at_next {body : List Stmt} {n a m p si c ci : ℕ} {ch : Bool} {nb : ℕ} {es : List ℕ} {uq nm cn : ℕ}
+    {p' si' c' ci' : ℕ} {ch' : Bool} {nb' ne uq' nm' cn' a' : ℕ}
+    (h : skelPart X n ((body.drop a).take m) p si c ci ch nb es uq nm cn
+      (partEnd p' si' c' ci' ch' nb' ne uq' nm' cn') = true) (ha : a + m = a')
+    (hn : Local.sizeL body = n) (hp : Local.sizeL (body.take a) = p) : Local.sizeL (body.take a') = p' := by
+  subst hn hp ha
+  obtain ⟨-, -, st, -, -, -, hout⟩ := skelPart_walk h (by rw [← sizeL_take_add]; exact sizeL_take_le _ _)
+  simp only [partEnd, Bool.and_eq_true] at hout
+  rw [sizeL_take_add]
+  exact Nat.eq_of_beq_eq_true hout.1.1.1.1.1.1.1.1.1.1.1.1
+
 /-- **A body walked in pieces**: the first piece's pins and the walk from the entry. -/
 theorem skelWalk_of_pieces {body ss : List Stmt} {n si c ci : ℕ} {ch : Bool} {nb : ℕ} {es E : List ℕ} {uq nm cn : ℕ}
-    {out : SkSt → List ℕ → Bool} (h : skelPart X n ss 0 si c ci ch nb es uq nm cn out = true)
+    {out : ℕ → SkSt → List ℕ → Bool} (h : skelPart X n ss 0 si c ci ch nb es uq nm cn out = true)
     (hn : Local.sizeL body = n) (hw : WalkFrom X body 0 0 (skEntry E)) : SkelWalk X body := by
   unfold skelPart at h
   simp only [Bool.and_eq_true] at h
