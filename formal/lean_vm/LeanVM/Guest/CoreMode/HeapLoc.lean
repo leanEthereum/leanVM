@@ -1742,8 +1742,8 @@ def stepWith (g : G) (q gq : â„•) (c : Local.Ctx) (si : SI) (cu : Cur) (fin : â„
       | none => none
 
 
-/-- A call's obligations: each ghost named (`ga`, `gargsOf`). -/
-def callFin (G : HSig) (ga : List CCell) : Bool := Nat.beq ga.length G.ghosts
+/-- A call's obligations: each ghost named (`ga`, `gargsOf`), none by a word at a cell (`derKs`). -/
+def callFin (G : HSig) (ga : List CCell) : Bool := Nat.beq ga.length G.ghosts && (derKs ga).isEmpty
 
 /-- A return's obligations: no own guarantee but points, runs, pointer facts and runs, and returned words'
 monomials. -/
