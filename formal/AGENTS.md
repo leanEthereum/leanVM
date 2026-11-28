@@ -46,6 +46,7 @@ What is proved is [`statement.tex`](statement.tex), the one document a reviewer 
 - The kernel evaluates by substitution: it shares nothing between a term's copies or between declarations, caches by hash, and computes `Nat.add`, `Nat.mul`, `Nat.div`, `Nat.mod`, `Nat.beq`, `Nat.ble`, the bitwise operations, the shifts and `Nat.pow` natively on literals. So: raw `Nat.*` on literals, not instance arithmetic (`+`, `<`, `decide`); the varying field of a packed number in its low 64 bits (the kernel hashes a literal by them); no fold with an unevaluated accumulator (tail position, `seqN`, or slices of at most `2048`); one dispatch per statement, kinds as numbers, not a `match` on many constructors at every read; recursors in hot loops; `List.flatten`, not chains of `++`; a trie for repeated lookups, a cursor for a walk in order; big vectors in chunks of a few kilobits.
 - Generated literals are each `noncomputable def` (a plain `def` in a `noncomputable section` is still compiled), written with `data%` and `nat_hex%`, a few entries per line (an `.ilean` position costs its line's length).
 - Measure with instruction counts (`perf stat -e instructions:u lake lean FILE`), not seconds, and with `lake lean`, never `lake env lean` (which skips `nat_hex%`'s native library).
+- `python3 -I ../tools/explain-check.py MODULE [THEOREM…]` (from `lean_vm`) says where a generated check fails: the walk's element, the failing test and its operands, decoded for the heap items and the completeness checks.
 
 ## Changing the spec
 
@@ -114,4 +115,5 @@ lake exe signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs
 - `python3 -I tools/escape-scan.py DIR...`: fails on a proof escape outside comments (the gate runs it).
 - `python3 -I tools/early.py TARGET...`: the modules and executables of a build from `lean_vm` that import nothing the regeneration writes after the export, which the gate builds during it.
 - `bash tools/test-axiom-footprint.sh`: tests the axiom footprint check on small compiled modules.
+- `python3 -I tools/explain-check.py MODULE [THEOREM…]` (from the module's project, as `../tools/explain-check.py`): where a generated `decide +kernel` check fails, by the kernel, step by step (`notes/kernel-cost.md`, A failing check); test-only, outside the build.
 - `python3 -I tools/docnames.py`: names `statement.tex` and the docs cite that no Lean file has.
