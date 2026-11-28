@@ -319,7 +319,7 @@ Family totals are `class count/instructions`.
 | 77 | `verifier::whir::sample_queries` | 139 | C | Spec/Whir/Transcript sampleQueriesSpec | - |
 | 79 | `<verifier::whir::Subspace>::at` | 96 | A | Table/WhirP8P3c `subspaceAtW` (windowed, `Subspace.AtPre` with `SubspaceAtT.PreT`, from the functional total `subspaceAtF`, `Proof/Whir/SubspaceAtW`); the first `atSpec` stays unproved | env; clmul table |
 | 80 | `verifier::whir::novel_eval` | 35 | C | Spec/Whir/Subspace evalSpec | - |
-| 82 | `verifier::whir::ext_row` | 57 | C | Spec/Whir/ExtRow | - |
+| 82 | `verifier::whir::ext_row` | 57 | A | Table/WhirP8P3d `extRowW` (windowed, `ExtRow.Pre` with `ExtRowT.PreT`, post `ExtRow.Post` with `ExtRowT.PostT`, from the functional total `extRowF`, `Proof/Whir/ExtRowW`); the first `ExtRow.spec` stays unproved | env |
 | 83 | `verifier::whir::fold_row` | 104 | A | Table/WhirP8P3b `foldRowW` (windowed, `FoldRow.specR`'s pre with `FoldRowT.PreT`, from the functional total `foldRowF`, `Proof/Whir/FoldRowW`); the first `FoldRow.spec` stays unproved | clmul table |
 | 86 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 79 | D | - | - |
 | 89 | `<verifier::whir::GluedWeight>::evaluate` | 31 | A | Table/Whir `gluedWeightEvaluate` | clmul table; induced_weight (97) |

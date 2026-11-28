@@ -174,3 +174,7 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
         (by rv_closeT) hap (by omega)
 
 end Rv64mc.Proof.Whir.DeriveConfigW
+
+/-- info: 'Rv64mc.Proof.Whir.DeriveConfigW.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Whir.DeriveConfigW.total
