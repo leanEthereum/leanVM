@@ -1,6 +1,6 @@
 # Kernel-checked certificates: how they are built, and what they cost
 
-The guest's proofs rest on per-function facts that the kernel checks by evaluation. This note is the maintainer's guide to how such a check is built (any family: soundness windows, completeness, sharing, heap, pairing, frame walk, bridge, counts, memory), what makes the kernel fast or slow on it, and how to measure a change. The families' own module docs say what each checks; `notes/core-mode.md` says how the core route assembles them.
+The guest's proofs rest on per-function facts that the kernel checks by evaluation. This note is the maintainer's guide to how such a check is built (any family: soundness's local pass and static checks, completeness, sharing, heap, pairing, frame walk, bridge, counts, memory), what makes the kernel fast or slow on it, and how to measure a change. The families' own module docs say what each checks; `notes/core-mode.md` says how the core route assembles them.
 
 ## The pattern
 
