@@ -93,3 +93,15 @@ lean_exe «print-rustc-code-x64» where
   root := `PrintRustcCodeX64
   srcDir := "cli"
 
+lean_exe «check-sphincs-bytes-kat» where
+  root := `CheckSphincsBytesKat
+  srcDir := "cli"
+
+lean_exe «run-elf-x64» where
+  root := `RunElfX64
+  srcDir := "cli"
+
+lean_exe «run-elf-arm» where
+  root := `RunElfArm
+  srcDir := "cli"
+
