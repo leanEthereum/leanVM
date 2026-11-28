@@ -147,13 +147,13 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D f cf C) (hP : P
   · have := LCert.runFrom_spec hpar j hj
     rw [← hpass.cells, this]
   · have hE := eachL_and (LF.obl i hi hkn)
-      (eachL_of_at (F := fun c' q rest s ↦ AtL (bodyCtx cf.body) 0 cf.body q s c' ∧
+      (eachL_of_at (Nat.zero_le _) (F := fun c' q rest s ↦ AtL (bodyCtx cf.body) 0 cf.body q s c' ∧
           (∀ s' rest', rest = s' :: rest' → AtL (bodyCtx cf.body) 0 cf.body (q + size s) s' c') ∧
           D.Chk C.facts q c' s)
-        fun q s c' rest h hn ↦
+        fun q s c' rest h hn _ ↦
           have seg := fun {q s} ↦ atL_seg (body := cf.body) (st := fun i ↦ (C.cutAt i).start) (m := C.cuts.length)
             (i := i) (q := q) (s := s) (c' := c')
-          ⟨seg h, fun s' rest' hr ↦ seg (hn s' rest' hr), hpass.chks q s c' (seg h)⟩)
+          ⟨seg h, fun s' rest' hr ↦ by subst hr; have := seg (hn 0 (by simp)); rwa [List.take_zero, sizeL, Nat.add_zero, List.getElem_cons_zero] at this, hpass.chks q s c' (seg h)⟩)
     exact allOkL_of_each
       (eachL_imp (fun _ _ _ _ _ h ↦ stmtOk_of B hpass.inj hpass.cells hjt h3 hC h.1 h.2.1 h.2.2.1 h.2.2.2) hE)
   · obtain ⟨b, o, k', hb, hcb, hS, hkb, hk, ho, -⟩ := hR
