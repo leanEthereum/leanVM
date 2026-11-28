@@ -1,11 +1,9 @@
-//! The lanes in vector registers, with VPCLMULQDQ: four elements to a ZMM register with AVX-512, two to a YMM
-//! register with AVX2. An element keeps its memory layout, `[c0, c1]` in one 128-bit lane, so loads and stores are
-//! plain moves, and every product and reduction stays inside its 128-bit lane: only the mixed product's spread of
-//! the `K` operand and [`Wide8`]'s interleave cross lanes. A product is Karatsuba (three carry-less multiplications,
-//! the scarce unit on Zen 5) and a reduction shifts, XORs and one byte lookup.
+//! The lanes in YMM registers, with AVX2, VPCLMULQDQ and GFNI: two elements to a register. An element keeps its
+//! memory layout, `[c0, c1]` in one 128-bit lane, so loads and stores are plain moves, and every product and reduction
+//! stays inside its 128-bit lane: only the mixed product's spread of the `K` operand and [`Wide8`]'s interleave cross
+//! lanes. A product is Karatsuba (three carry-less multiplications) and a reduction shifts, XORs and one byte lookup.
 //!
-//! The kernels are written once over the register type `V` and the moves in `v`, each an AVX-512 or an AVX2
-//! instruction.
+//! The kernels are written over the register type `V` and the moves in `v`, each one instruction.
 
 use core::arch::x86_64::*;
 use core::mem::transmute;
@@ -14,9 +12,6 @@ use super::Linear16;
 use crate::field::gf2_64::reduce;
 use crate::field::{F64, F128};
 use v::V;
-
-#[cfg(not(target_feature = "gfni"))]
-pub use super::portable::{ByteMap, map_bytes, transpose_bits};
 
 /// 128-bit lanes in a register.
 const W: usize = size_of::<V>() / 16;
@@ -69,7 +64,7 @@ fn words(x: [V; Q]) -> [u64; 8] {
 /// One product, the scalar [`F128`] multiply: [`karatsuba`] and [`reduce_pair`] on one XMM register.
 #[inline]
 pub(crate) fn mul(a: F128, b: F128) -> F128 {
-    // SAFETY: the module's cfg enables vpclmulqdq and avx2, which imply pclmulqdq and ssse3; each transmute is of 16
+    // SAFETY: the build enables vpclmulqdq and avx2, which imply pclmulqdq and ssse3; each transmute is of 16
     // plain bytes.
     unsafe {
         let (a, b) = (transmute::<F128, __m128i>(a), transmute::<F128, __m128i>(b));
@@ -182,13 +177,9 @@ impl Acc8 {
     /// The sum of the eight lanes, reduced once.
     #[inline]
     pub fn sum(self) -> F128 {
-        // The registers' XOR, written out for the two or four of them.
-        const { assert!(R == 2 || R == 4) };
+        // The four registers' XOR, written out.
         let d = self.0;
-        let sum = |k: usize| {
-            let pair = |r: usize| v::xor(d[r][k], d[r + 1][k]);
-            if R == 4 { v::xor(pair(0), pair(2)) } else { pair(0) }
-        };
+        let sum = |k: usize| v::xor(v::xor(d[0][k], d[1][k]), v::xor(d[2][k], d[3][k]));
         let (d0, d1) = (sum(0), sum(1));
         F128::new(reduce(v::lane_sum(d0)), reduce(v::lane_sum(d1)))
     }
@@ -231,13 +222,11 @@ pub fn clmul8_low(a: [u64; 8], b: [u64; 8]) -> [u64; 8] {
 
 /// A GF(2)-linear map of bytes, as GF2P8AFFINEQB's matrix: bit `c` of byte `7 - k` is bit `k` of the image of bit
 /// `c`.
-#[cfg(target_feature = "gfni")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ByteMap {
     matrix: u64,
 }
 
-#[cfg(target_feature = "gfni")]
 impl ByteMap {
     /// The map sending bit `c` to `images[c]`.
     pub const fn new(images: [u8; 8]) -> Self {
@@ -263,7 +252,6 @@ pub fn xor8(a: [u64; 8], b: [u64; 8]) -> [u64; 8] {
 }
 
 /// Every byte of `x` through `m`: one affine byte map per register.
-#[cfg(target_feature = "gfni")]
 #[inline]
 pub fn map_bytes(m: &ByteMap, x: [u64; 8]) -> [u64; 8] {
     let matrix = v::splat(m.matrix, m.matrix);
@@ -307,7 +295,7 @@ pub fn transpose_words(rows: &[[u64; 8]; 8]) -> [[u64; 8]; 8] {
     /// The 4 by 4 transpose of the words of four registers.
     #[inline]
     fn transpose4(a: [__m256i; 4]) -> [__m256i; 4] {
-        // SAFETY: the module's cfg enables avx2.
+        // SAFETY: the build enables avx2.
         unsafe {
             let (t0, t1) = (_mm256_unpacklo_epi64(a[0], a[1]), _mm256_unpackhi_epi64(a[0], a[1]));
             let (t2, t3) = (_mm256_unpacklo_epi64(a[2], a[3]), _mm256_unpackhi_epi64(a[2], a[3]));
@@ -322,7 +310,7 @@ pub fn transpose_words(rows: &[[u64; 8]; 8]) -> [[u64; 8]; 8] {
     // SAFETY: both sides are plain bits of one size.
     let r = unsafe { transmute::<[[u64; 8]; 8], [[__m256i; 2]; 8]>(*rows) };
     // Every entry is written below.
-    // SAFETY: the module's cfg enables avx2.
+    // SAFETY: the build enables avx2.
     let mut out = [[unsafe { _mm256_setzero_si256() }; 2]; 8];
     for (rb, cb) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
         let t = transpose4(each(|k| r[4 * rb + k][cb]));
@@ -337,14 +325,13 @@ pub fn transpose_words(rows: &[[u64; 8]; 8]) -> [[u64; 8]; 8] {
 /// The 8 by 64 bit matrix of `rows` transposed: bit `k` of byte `n` is bit `n` of `rows[k]`. A byte transpose
 /// gathers word `c`'s bytes from the rows, last row first, and an affine byte map with each word as its matrix
 /// transposes its bits.
-#[cfg(target_feature = "gfni")]
 #[inline]
 pub fn transpose_bits(rows: [u64; 8]) -> [u64; 8] {
     /// In each 128-bit lane, byte `c` of its second word then byte `c` of its first, for each `c`.
     const PAIRS: [u8; 16] = [8, 0, 9, 1, 10, 2, 11, 3, 12, 4, 13, 5, 14, 6, 15, 7];
     /// The bytes of the affine map's source: byte `i` is bit `i` alone.
     const UNITS: u64 = 0x8040_2010_0804_0201;
-    // SAFETY: the module's cfg enables avx2 and gfni; both sides of each transmute are plain bits of one size.
+    // SAFETY: the build enables avx2 and gfni; both sides of each transmute are plain bits of one size.
     unsafe {
         let [r0, r1] = transmute::<[u64; 8], [__m256i; 2]>(rows);
         let pairs = _mm256_broadcastsi128_si256(transmute::<[u8; 16], __m128i>(PAIRS));
@@ -428,107 +415,70 @@ fn karatsuba(a: V, b: V) -> [V; 2] {
     [d0, v::xor(v::xor(p01, d0), v::times_x(p1))]
 }
 
-/// The register moves, each one AVX-512 instruction on a ZMM register or the AVX2 one on a YMM register.
+/// The register moves, each one AVX2, VPCLMULQDQ or GFNI instruction on YMM registers.
 mod v {
     use core::arch::x86_64::*;
 
-    /// `$zmm` with AVX-512, else `$ymm`.
-    macro_rules! width {
-        ($zmm:expr, $ymm:expr $(,)?) => {
-            // SAFETY: the backend's cfg enables avx2 and vpclmulqdq, and the AVX-512 arm's avx512f and avx512bw; the
-            // operands are plain vectors.
-            unsafe {
-                cfg_select! {
-                    all(target_feature = "avx512f", target_feature = "avx512bw") => { $zmm }
-                    _ => { $ymm }
-                }
-            }
+    /// `$e`, an intrinsic on plain vectors.
+    macro_rules! avx {
+        ($e:expr) => {
+            // SAFETY: the build enables avx2, vpclmulqdq and gfni; the operands are plain vectors.
+            unsafe { $e }
         };
     }
 
-    cfg_select! {
-        all(target_feature = "avx512f", target_feature = "avx512bw") => {
-            pub type V = __m512i;
-
-            #[inline]
-            pub fn shl<const N: u32>(a: V) -> V {
-                // SAFETY: the backend's cfg and this arm's enable avx512f.
-                unsafe { _mm512_slli_epi64::<N>(a) }
-            }
-
-            #[inline]
-            pub fn shr<const N: u32>(a: V) -> V {
-                // SAFETY: as `shl`.
-                unsafe { _mm512_srli_epi64::<N>(a) }
-            }
-        }
-        _ => {
-            pub type V = __m256i;
-
-            #[inline]
-            pub fn shl<const N: i32>(a: V) -> V {
-                // SAFETY: the backend's cfg enables avx2.
-                unsafe { _mm256_slli_epi64::<N>(a) }
-            }
-
-            #[inline]
-            pub fn shr<const N: i32>(a: V) -> V {
-                // SAFETY: as `shl`.
-                unsafe { _mm256_srli_epi64::<N>(a) }
-            }
-        }
-    }
+    pub type V = __m256i;
 
     // SAFETY: an all-zero bit pattern is a valid vector.
     pub const ZERO: V = unsafe { core::mem::zeroed() };
 
+    #[inline]
+    pub fn shl<const N: i32>(a: V) -> V {
+        avx!(_mm256_slli_epi64::<N>(a))
+    }
+
+    #[inline]
+    pub fn shr<const N: i32>(a: V) -> V {
+        avx!(_mm256_srli_epi64::<N>(a))
+    }
+
     /// `[lo, hi]` in every 128-bit lane.
     #[inline]
     pub fn splat(lo: u64, hi: u64) -> V {
-        let (l, h) = (lo as i64, hi as i64);
-        width!(_mm512_set_epi64(h, l, h, l, h, l, h, l), _mm256_set_epi64x(h, l, h, l))
+        avx!(_mm256_set_epi64x(hi as i64, lo as i64, hi as i64, lo as i64))
     }
 
     #[inline]
     pub fn xor(a: V, b: V) -> V {
-        width!(_mm512_xor_si512(a, b), _mm256_xor_si256(a, b))
+        avx!(_mm256_xor_si256(a, b))
     }
 
     #[inline]
     pub fn and(a: V, b: V) -> V {
-        width!(_mm512_and_si512(a, b), _mm256_and_si256(a, b))
+        avx!(_mm256_and_si256(a, b))
     }
 
     #[inline]
     pub fn or(a: V, b: V) -> V {
-        width!(_mm512_or_si512(a, b), _mm256_or_si256(a, b))
+        avx!(_mm256_or_si256(a, b))
     }
 
     /// The carry-less product of a qword of each 128-bit lane of `a` and one of `b`'s, chosen by `I`.
     #[inline]
     pub fn clmul<const I: i32>(a: V, b: V) -> V {
-        width!(_mm512_clmulepi64_epi128::<I>(a, b), _mm256_clmulepi64_epi128::<I>(a, b))
+        avx!(_mm256_clmulepi64_epi128::<I>(a, b))
     }
 
     /// The qwords of each 128-bit lane swapped.
     #[inline]
     pub fn swap(a: V) -> V {
-        width!(_mm512_shuffle_epi32::<0x4E>(a), _mm256_shuffle_epi32::<0x4E>(a))
+        avx!(_mm256_shuffle_epi32::<0x4E>(a))
     }
 
     /// `x * p` for each 128-bit lane `p` of degree at most 126: a one-bit shift across the qwords.
     #[inline]
     pub fn times_x(p: V) -> V {
-        width!(
-            _mm512_or_si512(
-                _mm512_slli_epi64::<1>(p),
-                _mm512_bslli_epi128::<8>(_mm512_srli_epi64::<63>(p))
-            ),
-            _mm256_or_si256(
-                _mm256_slli_epi64::<1>(p),
-                _mm256_bslli_epi128::<8>(_mm256_srli_epi64::<63>(p))
-            ),
-        )
+        avx!(_mm256_or_si256(_mm256_slli_epi64::<1>(p), _mm256_bslli_epi128::<8>(_mm256_srli_epi64::<63>(p))))
     }
 
     /// Each byte `b < 16` replaced by `table[b]`.
@@ -536,72 +486,59 @@ mod v {
     pub fn lookup(table: [u8; 16], b: V) -> V {
         // SAFETY: the transmute is of 16 plain bytes.
         let t = unsafe { core::mem::transmute::<[u8; 16], __m128i>(table) };
-        width!(
-            _mm512_shuffle_epi8(_mm512_broadcast_i32x4(t), b),
-            _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(t), b),
-        )
+        avx!(_mm256_shuffle_epi8(_mm256_broadcastsi128_si256(t), b))
     }
 
     /// Each byte through the matrix of its word in `m`.
-    #[cfg(target_feature = "gfni")]
     #[inline]
     pub fn affine(x: V, m: V) -> V {
-        width!(
-            _mm512_gf2p8affine_epi64_epi8::<0>(x, m),
-            _mm256_gf2p8affine_epi64_epi8::<0>(x, m)
-        )
+        avx!(_mm256_gf2p8affine_epi64_epi8::<0>(x, m))
     }
 
     #[inline]
     pub fn unpacklo8(a: V, b: V) -> V {
-        width!(_mm512_unpacklo_epi8(a, b), _mm256_unpacklo_epi8(a, b))
+        avx!(_mm256_unpacklo_epi8(a, b))
     }
 
     #[inline]
     pub fn unpackhi8(a: V, b: V) -> V {
-        width!(_mm512_unpackhi_epi8(a, b), _mm256_unpackhi_epi8(a, b))
+        avx!(_mm256_unpackhi_epi8(a, b))
     }
 
     #[inline]
     pub fn unpacklo16(a: V, b: V) -> V {
-        width!(_mm512_unpacklo_epi16(a, b), _mm256_unpacklo_epi16(a, b))
+        avx!(_mm256_unpacklo_epi16(a, b))
     }
 
     #[inline]
     pub fn unpackhi16(a: V, b: V) -> V {
-        width!(_mm512_unpackhi_epi16(a, b), _mm256_unpackhi_epi16(a, b))
+        avx!(_mm256_unpackhi_epi16(a, b))
     }
 
     #[inline]
     pub fn unpacklo32(a: V, b: V) -> V {
-        width!(_mm512_unpacklo_epi32(a, b), _mm256_unpacklo_epi32(a, b))
+        avx!(_mm256_unpacklo_epi32(a, b))
     }
 
     #[inline]
     pub fn unpackhi32(a: V, b: V) -> V {
-        width!(_mm512_unpackhi_epi32(a, b), _mm256_unpackhi_epi32(a, b))
+        avx!(_mm256_unpackhi_epi32(a, b))
     }
 
     #[inline]
     pub fn unpacklo(a: V, b: V) -> V {
-        width!(_mm512_unpacklo_epi64(a, b), _mm256_unpacklo_epi64(a, b))
+        avx!(_mm256_unpacklo_epi64(a, b))
     }
 
     #[inline]
     pub fn unpackhi(a: V, b: V) -> V {
-        width!(_mm512_unpackhi_epi64(a, b), _mm256_unpackhi_epi64(a, b))
+        avx!(_mm256_unpackhi_epi64(a, b))
     }
 
     /// The XOR of the 128-bit lanes.
     #[inline]
     pub fn lane_sum(a: V) -> u128 {
-        let x = width!(
-            {
-                let h = _mm256_xor_si256(_mm512_castsi512_si256(a), _mm512_extracti64x4_epi64::<1>(a));
-                _mm_xor_si128(_mm256_castsi256_si128(h), _mm256_extracti128_si256::<1>(h))
-            },
-            _mm_xor_si128(_mm256_castsi256_si128(a), _mm256_extracti128_si256::<1>(a)),
-        );
+        let x = avx!(_mm_xor_si128(_mm256_castsi256_si128(a), _mm256_extracti128_si256::<1>(a)));
         // SAFETY: the transmute is of 16 plain bytes.
         unsafe { core::mem::transmute(x) }
     }
@@ -610,32 +547,17 @@ mod v {
     /// `k[W r + j]`.
     #[inline]
     pub fn spread(k: [V; super::Q]) -> [V; super::R] {
-        width!(
-            [
-                _mm512_permutexvar_epi64(_mm512_setr_epi64(0, 0, 1, 1, 2, 2, 3, 3), k[0]),
-                _mm512_permutexvar_epi64(_mm512_setr_epi64(4, 4, 5, 5, 6, 6, 7, 7), k[0]),
-            ],
-            [
-                _mm256_permute4x64_epi64::<0x50>(k[0]),
-                _mm256_permute4x64_epi64::<0xFA>(k[0]),
-                _mm256_permute4x64_epi64::<0x50>(k[1]),
-                _mm256_permute4x64_epi64::<0xFA>(k[1]),
-            ],
-        )
+        avx!([
+            _mm256_permute4x64_epi64::<0x50>(k[0]),
+            _mm256_permute4x64_epi64::<0xFA>(k[0]),
+            _mm256_permute4x64_epi64::<0x50>(k[1]),
+            _mm256_permute4x64_epi64::<0xFA>(k[1]),
+        ])
     }
 
     /// Products of the even qwords and of the odd ones, one per 128-bit lane, in memory order over two registers.
     #[inline]
     pub fn interleave(even: V, odd: V) -> [V; 2] {
-        width!(
-            [
-                _mm512_permutex2var_epi64(even, _mm512_setr_epi64(0, 1, 8, 9, 2, 3, 10, 11), odd),
-                _mm512_permutex2var_epi64(even, _mm512_setr_epi64(4, 5, 12, 13, 6, 7, 14, 15), odd),
-            ],
-            [
-                _mm256_permute2x128_si256::<0x20>(even, odd),
-                _mm256_permute2x128_si256::<0x31>(even, odd),
-            ],
-        )
+        avx!([_mm256_permute2x128_si256::<0x20>(even, odd), _mm256_permute2x128_si256::<0x31>(even, odd)])
     }
 }
