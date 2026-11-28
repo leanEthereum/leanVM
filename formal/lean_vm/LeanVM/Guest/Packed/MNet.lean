@@ -13,8 +13,9 @@ public import LeanVM.Guest.Packed.Chunks
 /-!
 # Networks over chunked columns
 
-The kernel stops reducing `Nat.pow` and the shifts past `2^24` bits, so a column of more than `2^18`
-lanes of 64 bits is held in **chunks**: a list `A` whose chunk `b` holds lanes `[b·n, (b + 1)·n)`
+The kernel refuses `Nat.pow 2 k` past `k = 2^24` (its numeral cap, `LEAN_NAT_MAX_SIZE`, bounds the
+base's size times the exponent), and the lane tests build their masks with it, so a column of more than
+`2^18` lanes of 64 bits is held in **chunks**: a list `A` whose chunk `b` holds lanes `[b·n, (b + 1)·n)`
 (`Chunks.lane A w n i`). A stage (`MStage`) moves lanes at a distance `D`:
 
 * within chunks (`inter = false`, `D = d`): `Net`'s swap or select in every chunk, chunk `b`
