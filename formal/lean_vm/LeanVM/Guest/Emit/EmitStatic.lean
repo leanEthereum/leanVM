@@ -22,7 +22,7 @@ open LeanVM.Guest.Check
 
 @[expose] public section
 
-theorem emit_static : EmitStatic := fun _ _ _ _ _ h ↦ staticOk_of_all h.2.2.2.2.2
+theorem emit_static : EmitStatic := fun _ _ _ _ _ h ↦ staticOk_of_all h.2.2.2.2.2.1
 
 end
 end LeanVM.Guest.Emit

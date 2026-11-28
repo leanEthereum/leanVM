@@ -25,7 +25,8 @@ A glue module, not a check: it reads the program (`Glob`), so no per-function ch
 emitted code at choices `A` (`emitOk`), the jump-table slots it reads hold what it assumes
 (`tablesOk`), its choices' cells are its certificate's (`A.locs = (certOf j).locs`, the
 certificate's cuts and contracts kept as they are), and the certificate's windows pass their static
-checks (`staticAll`: cells consecutive, insertions, the parameters at cells `2, 3, …`).
+checks (`staticAll`: cells consecutive, insertions, the parameters at cells `2, 3, …`), and
+every `ret` returns the certificate's number of words, with no bounds after (`retOk`).
 `FreshAt j X A` adds the freshness walk and the frame size, for completeness and sharing.
 
 **The targets**, each implying an interface a consumer reads today:
@@ -64,7 +65,8 @@ def CtxOf (j : ℕ) (X : Ctx) : Prop :=
 /-- **Function `j`'s emitter checks** at choices `A` in context `X`. -/
 def EmitAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=
   CtxOf j X ∧ emitOk X (coreOf j) A (fnOf j).code = true ∧ tablesOk X glob.jt (coreOf j) A = true ∧
-    A.locs = (certOf j).locs ∧ (certOf j).facts.fpOne = (j == 1) ∧ staticAll (coreOf j) (certOf j) = true
+    A.locs = (certOf j).locs ∧ (certOf j).facts.fpOne = (j == 1) ∧ staticAll (coreOf j) (certOf j) = true ∧
+    retOk (coreOf j) (certOf j) = true
 
 /-- **Function `j`'s freshness**, for completeness and sharing. -/
 def FreshAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=

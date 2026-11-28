@@ -21,6 +21,7 @@ public import LeanVM.Guest.Emit.Emit
   the emitter rejects fails the check.
 * `tablesOk X jt cf A`: the jump-table slots the emitted code reads hold the targets it assumes
   (`St.tbl`), against the program's table `Glob.jt`.
+* `retOk cf C`: every `ret` returns `C.nret` words, and `C.post` is empty.
 * `freshOk X cf A`: the emitter met no freshness violation (`St.bad`): on every path, a written
   cell is fresh unless the same `SET` dominates, an `XOR` or `MUL` writes at most one unwritten
   cell, a read cell is written on every path. Completeness and sharing read it; soundness does
@@ -101,6 +102,30 @@ noncomputable def tablesOk (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices
   (run X cf A).tbl.all fun p ↦ match slotTgt X p.2 with
     | some pc => getF jt (Nat.add X.tblBase p.1) == some pc
     | none => false
+
+mutual
+/-- Every `ret` of a block, its arms' included, returns `n` words. -/
+def retsL (n : ℕ) : List Core.Stmt → Bool
+  | [] => true
+  | s :: ss => retsS n s && retsL n ss
+
+/-- Every `ret` of a statement returns `n` words. -/
+def retsS (n : ℕ) : Core.Stmt → Bool
+  | .ret vs => Nat.beq vs.length n
+  | .ite _ z m => retsL n z && retsL n m
+  | .match_ _ arms => retsA n arms
+  | _ => true
+
+/-- Every `ret` of a `match`'s arms returns `n` words. -/
+def retsA (n : ℕ) : List (List Core.Stmt) → Bool
+  | [] => true
+  | a :: as => retsL n a && retsA n as
+end
+
+/-- **The returns' check**: every `ret` returns the certificate's number of words, and the function
+has no bounds after (`Cert.post`), which the emitter does not discharge: a function with them takes
+the local check (`runSound_of_localPass`). -/
+def retOk (cf : Core.Fn) (C : Cert) : Bool := retsL C.nret cf.body && C.post.isEmpty
 
 /-- **Freshness** of the emitted code on every path (completeness's and sharing's). -/
 noncomputable def freshOk (X : Ctx) (cf : Core.Fn) (A : Choices) : Bool := Nat.beq (run X cf A).bad 0
