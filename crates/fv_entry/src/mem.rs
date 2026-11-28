@@ -54,7 +54,10 @@ pub unsafe extern "C" fn memcpy(dst: *mut c_void, src: *const c_void, n: usize) 
 unsafe fn pair<const K: usize>(dst: *mut u8, src: *const u8, n: usize) {
     // SAFETY: the caller's contract.
     unsafe {
-        let (head, tail) = (src.cast::<[u8; K]>().read_unaligned(), src.add(n - K).cast::<[u8; K]>().read_unaligned());
+        let (head, tail) = (
+            src.cast::<[u8; K]>().read_unaligned(),
+            src.add(n - K).cast::<[u8; K]>().read_unaligned(),
+        );
         dst.cast::<[u8; K]>().write_unaligned(head);
         dst.add(n - K).cast::<[u8; K]>().write_unaligned(tail);
     }
@@ -178,7 +181,9 @@ mod tests {
     /// Every path's sizes, overlapping both ways and apart, against byte-by-byte expectations.
     #[test]
     fn copies_moves_and_fills_match_bytes() {
-        for n in [0, 1, 2, 3, 4, 7, 8, 15, 16, 31, 32, 33, 63, 64, 65, 96, 127, 4095, 4096, 4097, 5000] {
+        for n in [
+            0, 1, 2, 3, 4, 7, 8, 15, 16, 31, 32, 33, 63, 64, 65, 96, 127, 4095, 4096, 4097, 5000,
+        ] {
             for off in [1, 7, 32, 65, n + 3] {
                 let len = n + off + 8;
                 let old = pattern(len);
@@ -186,16 +191,31 @@ mod tests {
                     let mut b = pattern(len);
                     // SAFETY: both ranges lie in `b`.
                     unsafe { memmove(b.as_mut_ptr().add(to).cast(), b.as_ptr().add(from).cast(), n) };
-                    let want = |i: usize| if (to..to + n).contains(&i) { old[from + i - to] } else { old[i] };
-                    assert!((0..len).all(|i| b[i] == want(i)), "memmove {n} bytes from {from} to {to}");
+                    let want = |i: usize| {
+                        if (to..to + n).contains(&i) {
+                            old[from + i - to]
+                        } else {
+                            old[i]
+                        }
+                    };
+                    assert!(
+                        (0..len).all(|i| b[i] == want(i)),
+                        "memmove {n} bytes from {from} to {to}"
+                    );
                 }
                 let (src, mut dst) = (pattern(n), vec![0xee; n + 2]);
                 // SAFETY: `src` has `n` bytes, `dst` more, apart.
                 unsafe { memcpy(dst.as_mut_ptr().add(1).cast(), src.as_ptr().cast(), n) };
-                assert!(dst[1..=n] == src[..] && dst[0] == 0xee && dst[n + 1] == 0xee, "memcpy {n} bytes");
+                assert!(
+                    dst[1..=n] == src[..] && dst[0] == 0xee && dst[n + 1] == 0xee,
+                    "memcpy {n} bytes"
+                );
                 // SAFETY: `dst` has `n + 2` bytes.
                 unsafe { memset(dst.as_mut_ptr().add(1).cast(), 0x5a, n) };
-                assert!(dst[1..=n].iter().all(|&x| x == 0x5a) && dst[n + 1] == 0xee, "memset {n} bytes");
+                assert!(
+                    dst[1..=n].iter().all(|&x| x == 0x5a) && dst[n + 1] == 0xee,
+                    "memset {n} bytes"
+                );
             }
         }
     }

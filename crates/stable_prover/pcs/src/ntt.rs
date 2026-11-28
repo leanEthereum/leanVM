@@ -149,12 +149,13 @@ impl AdditiveNttF64 {
         let log_d = log2_strict_usize(data.len() / num_ntts);
         assert!(log_d <= self.dim && start <= log_d);
         assert_eq!(data.len(), out.len() * num_ntts, "one output per row");
-        // The first layer with as many blocks as the pool has tasks, `start` for a buffer too small to share out.
-        let tasks = 4 * parallel::num_threads();
+        // The first layer with as many blocks as the pool takes tasks, `start` for a buffer too small to share out.
         let split = if data.len() < CHUNK {
             start
         } else {
-            (start..log_d).find(|&layer| 1 << layer >= tasks).unwrap_or(log_d)
+            (start..log_d)
+                .find(|&layer| 1 << layer >= parallel::TASKS)
+                .unwrap_or(log_d)
         };
         self.top_layers(data, num_ntts << (log_d - split), start, split);
         let rows = 1 << (log_d - split);

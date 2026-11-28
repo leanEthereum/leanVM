@@ -128,7 +128,7 @@ impl Terms {
     pub(crate) fn project(&self, n: usize, s: usize, sequences: &Sequences) -> Vec<F128> {
         let (row, n_blocks, n_sequences) = (self.n_terms(), self.n_blocks(), n * s);
         // Each sequence's blocks in ranges, enough tasks to balance the pool.
-        let per = n_blocks.div_ceil((8 * parallel::num_threads()).div_ceil(n_sequences.max(1)));
+        let per = n_blocks.div_ceil(parallel::TASKS.div_ceil(n_sequences.max(1)));
         let n_ranges = n_blocks.div_ceil(per);
         let parts = parallel::map_collect(n_sequences * n_ranges, |task| {
             let (sequence, k) = (task / n_ranges, task % n_ranges);

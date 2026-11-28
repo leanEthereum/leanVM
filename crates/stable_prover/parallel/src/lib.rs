@@ -34,6 +34,10 @@ pub fn set_num_threads(n: usize) {
     assert_eq!(set, n, "the thread pool already runs with {set} threads");
 }
 
+/// The tasks a partition offers the pool, enough to balance it: a constant, so that no result depends on the thread
+/// count.
+pub const TASKS: usize = 128;
+
 /// How finely guided scheduling divides the remaining work.
 const CLAIM_DIVISOR: usize = 4;
 
@@ -442,22 +446,19 @@ pub fn map_collect<T: Send, F: Fn(usize) -> T + Sync>(n_tasks: usize, f: F) -> V
     out
 }
 
-/// Blocks per worker in a [`fold_reduce`]: more than one, so that faster cores take more.
-const BLOCKS_PER_WORKER: usize = 4;
-
-/// The smallest `i` in `0..n_tasks` with `pred(i)`, or `None`.
-///
-/// The workers claim ranges in increasing order and test each in order, up to its first hit or the least hit found so
-/// far: every index below the answer is tested, and few past it.
+/// The smallest `i` in `0..n_tasks` with `pred(i)`, or `None`: each [`fold_reduce`] block tests its indices in order up
+/// to its first hit.
 pub fn find_first<P: Fn(usize) -> bool + Sync>(n_tasks: usize, pred: P) -> Option<usize> {
-    let best = AtomicUsize::new(n_tasks);
-    for_each_chunk(n_tasks, |start, end| {
-        let below = |i: &usize| *i < best.load(Ordering::Relaxed);
-        if let Some(hit) = (start..end).take_while(below).find(|&i| pred(i)) {
-            best.fetch_min(hit, Ordering::Relaxed);
-        }
-    });
-    Some(best.into_inner()).filter(|&i| i < n_tasks)
+    fold_reduce(
+        n_tasks,
+        || None,
+        |first, i| {
+            if first.is_none() && pred(i) {
+                *first = Some(i);
+            }
+        },
+        Option::or,
+    )
 }
 
 /// Block `b` of `0..n` cut into `blocks`, out of line: one copy for every fold.
@@ -466,10 +467,9 @@ fn block(b: usize, n: usize, blocks: usize) -> std::ops::Range<usize> {
     b * n / blocks..(b + 1) * n / blocks
 }
 
-/// Parallel fold-then-reduce: `0..n_tasks` is cut into `BLOCKS_PER_WORKER` blocks per worker, each block folds its
-/// indices in order into an accumulator of its own, built with `init`, and the accumulators `combine` on the dispatcher
-/// in block order. The blocks depend on the worker count, so `combine` must be associative and commutative, with
-/// `init()` neutral.
+/// Parallel fold-then-reduce: `0..n_tasks` is cut into [`TASKS`] blocks (or `n_tasks` of one index), each block folds
+/// its indices in order into an accumulator of its own, built with `init`, and the accumulators `combine` on the
+/// dispatcher in block order, from `init()`.
 ///
 /// This is the shape for a reduction whose accumulator is itself a buffer (a 64-slot bit-fold, say): the buffer is
 /// allocated once per block rather than once per item. Scratch a block reuses across items rides in the accumulator
@@ -481,7 +481,7 @@ where
     F: Fn(&mut A, usize) + Sync,
     C: Fn(A, A) -> A,
 {
-    let blocks = n_tasks.min(BLOCKS_PER_WORKER * num_threads());
+    let blocks = n_tasks.min(TASKS);
     let accs = map_collect(blocks, |b| {
         let mut acc = init();
         for i in block(b, n_tasks, blocks) {
@@ -493,8 +493,8 @@ where
 }
 
 /// Parallel map-reduce over `0..n_tasks`, i.e. `(0..n).map(map).fold(identity(), reduce)`. Each block of
-/// [`fold_reduce`] folds its indices into one partial from `identity()`; the partials combine on the dispatcher. The
-/// blocks depend on the worker count, so `reduce` must be associative and commutative, with `identity()` neutral.
+/// [`fold_reduce`] folds its indices into one partial from `identity()`; the partials combine on the dispatcher, so
+/// `reduce` must be associative, with `identity()` neutral.
 pub fn map_reduce<T, ID, M, R>(n_tasks: usize, identity: ID, map: M, reduce: R) -> T
 where
     T: Copy + Send,
