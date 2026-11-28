@@ -5,7 +5,8 @@ public import X86.Sym.Sound.Shift
 public import X86.Sym.Sound.Control
 public import X86.Sym.Sound.Carry
 public import X86.Sym.Sound.Bit
-public import X86.Sym.Sound.Vec
+public import X86.Sym.Sound.Bmi
+public import X86.Sym.Sound.VecMove
 
 /-!
 # The symbolic executor is sound
@@ -59,6 +60,18 @@ theorem stepOp_ok [Labels] {env : Env} {w : Width} (op : Operation w) : OpOk env
   | bswap dst => exact ok_bswap dst
   | bt base offset => exact ok_bt base offset
   | bts base offset => exact ok_bts base offset
+  | shlx dst src cnt => exact ok_shlx dst src cnt
+  | shrx dst src cnt => exact ok_shrx dst src cnt
+  | sarx dst src cnt => exact ok_sarx dst src cnt
+  | rorx dst src imm => exact ok_rorx dst src imm
+  | andn dst src1 src2 => exact ok_andn dst src1 src2
+  | blsr dst src => exact ok_blsr dst src
+  | bzhi dst src index => exact ok_bzhi dst src index
+  | tzcnt dst src => exact ok_tzcnt dst src
+  | lzcnt dst src => exact ok_lzcnt dst src
+  | popcnt dst src => exact ok_popcnt dst src
+  | mulx hi lo src => exact ok_mulx hi lo src
+  | movbe dst src => exact ok_movbe dst src
   | jcc cc l => exact ok_jcc cc l
   | jmp t => exact ok_jmp t
   | call t => exact ok_call t

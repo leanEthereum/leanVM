@@ -30,6 +30,8 @@ inductive BinOp
   /-- The first operand with its low bits of the width replaced by the second's (a write to an
   8- or 16-bit register); 64-bit. -/
   | merge
+  /-- The first operand with its bits from the second's low byte up cleared (`BZHI`). -/
+  | bzhi
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A double-precision shift (`SHLD`, `SHRD`): destination, source, count. -/
@@ -47,6 +49,10 @@ inductive UnOp
   | sext (w' : Width)
   /-- The `n` bytes of the value from byte `t`; 64-bit. -/
   | bytes (t n : Nat)
+  /-- The trailing and leading zeros, the set bits (`TZCNT`, `LZCNT`, `POPCNT`). -/
+  | tzcnt | lzcnt | popcnt
+  /-- The bytes reversed (`MOVBE`). -/
+  | byteSwap
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A comparison of a given width. -/
@@ -84,6 +90,10 @@ inductive VBin
   | clmul (imm : Nat)
   | gf2p8affine (imm : Nat)
   | blendWords (imm : Nat)
+  /-- The second operand's low 128 bits as the first's 128-bit lane `j` (`VINSERTI128`, `VINSERTF128`). -/
+  | insert128 (j : Nat)
+  /-- The second operand's dwords picked by the first's (`VPERMD`). -/
+  | permd
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A vector operation of a given width on one value, an immediate operand as its low byte. -/
@@ -97,6 +107,14 @@ inductive VUn
   | shuffleDwords (imm : Nat)
   /-- The 64-bit lanes permuted (`VPERMQ`). -/
   | permq (imm : Nat)
+  /-- The low `c` bits of the operand's low 128 bits in every lane of `c` bits (`VPBROADCAST*`, `VBROADCASTSD`). -/
+  | broadcast (c : Nat)
+  /-- The operand's low 128 bits in every 128-bit lane (`VBROADCASTI128`, `VBROADCASTF128`). -/
+  | broadcast128
+  /-- Each byte of the operand's low 128 bits sign- or zero-extended to `c` bits (`VPMOVSXB*`, `VPMOVZXB*`). -/
+  | pmovx (signed : Bool) (c : Nat)
+  /-- The 128-bit lane `j`, a vector of 128 bits (`VEXTRACTI128`). -/
+  | extract128 (j : Nat)
   deriving DecidableEq, Repr, Lean.ToExpr
 
 mutual
@@ -131,7 +149,8 @@ inductive Sym
   deriving Repr, Lean.ToExpr
 
 /-- A symbolic 512-bit vector register value. An operation of width `w` computes on the low `w` bits of its
-operands and zero-extends its result, the way Kraken's VEX instructions of width `w` compute. -/
+operands and zero-extends its result, the way Kraken's VEX instructions of width `w` compute; the broadcasts and
+widening moves read the low 128 bits of their operand, and `VUn.extract128` gives 128 bits. -/
 inductive VSym
   /-- The register's value in the environment. -/
   | reg (r : RegMm)
@@ -139,6 +158,8 @@ inductive VSym
   | lanes4 (a b c d : Sym)
   | bin (op : VBin) (w : AvxWidth) (a b : VSym)
   | un (op : VUn) (w : AvxWidth) (a : VSym)
+  /-- The bytes of `b` where the top bit of the same byte of `m` is set, of `a` elsewhere (`VPBLENDVB`). -/
+  | blendv (w : AvxWidth) (a b m : VSym)
   deriving Repr, Lean.ToExpr
 
 /-- A symbolic boolean. -/
@@ -154,6 +175,8 @@ inductive SBool
   | msb (w : Width) (a : Sym)
   /-- The environment's flags. -/
   | flagCF | flagZF | flagSF | flagOF
+  /-- The low `w` bits of a vector are zero (`VPTEST`). -/
+  | vzero (w : AvxWidth) (v : VSym)
   deriving Repr, Lean.ToExpr
 
 end

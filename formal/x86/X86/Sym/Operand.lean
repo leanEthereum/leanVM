@@ -224,6 +224,25 @@ theorem Match.bitOffset (hm : Match env S m) {w : Width} {o : BitOffset w} {v : 
     rw [he] at hret
     exact hret
 
+/-! ## Immediates -/
+
+/-- An immediate's low byte is Kraken's. -/
+theorem immByte_spec {c : ConstExpr} {n : Nat} (h : immByte c = some n) (p : Std.Rco Int64) :
+    (c.interp p).toBitVec.take 8 = BitVec.ofNat 8 n := by
+  cases c <;> simp [immByte, constInt] at h
+  subst h
+  simp [ConstExpr.interp, BitVec.ofNat_toNat]
+
+omit [Labels] in
+theorem immByte_lt {c : ConstExpr} {n : Nat} (h : immByte c = some n) : n < 256 := by
+  cases c <;> simp [immByte, constInt] at h
+  subst h
+  exact BitVec.isLt _
+
+theorem immByte_toNat {c : ConstExpr} {n : Nat} (h : immByte c = some n) (p : Std.Rco Int64) :
+    ((c.interp p).toBitVec.take 8).toNat = n := by
+  rw [immByte_spec h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (immByte_lt h)]
+
 end
 
 end X86.Sym

@@ -7,9 +7,10 @@ import all Kraken.Mem
 /-!
 # Vector instructions are sound
 
-`AvxOk` for the vector instructions `stepAvx` follows: the symbolic step's operands and result are Kraken's. A
-vector in memory is its 64-bit lanes (`Match.vload`, `Match.vstore`); a vector register holds a value already
-zero-extended (`Match.setVReg`).
+`AvxOk` for the moves, the bitwise operations, the unpacks, shuffles, shifts and permutes and `VZEROUPPER`: the
+symbolic step's operands and result are Kraken's. A vector in memory is its 64-bit lanes (`Match.vload`,
+`Match.vstore`); a vector register holds a value already zero-extended (`Match.setVReg`). `X86.Sym.Sound.VecMove`
+has the other vector instructions and `avxOp_ok`.
 -/
 
 namespace X86.Sym
@@ -475,22 +476,6 @@ result describes, at the pc it says. -/
     (op.interp p m (fun m' => .done ⟨m', p.upper⟩)).All
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st)
 
-theorem immByte_spec {c : ConstExpr} {n : Nat} (h : immByte c = some n) (p : Std.Rco Int64) :
-    (c.interp p).toBitVec.take 8 = BitVec.ofNat 8 n := by
-  cases c <;> simp [immByte, constInt] at h
-  subst h
-  simp [ConstExpr.interp, BitVec.ofNat_toNat]
-
-omit [Labels] in
-theorem immByte_lt {c : ConstExpr} {n : Nat} (h : immByte c = some n) : n < 256 := by
-  cases c <;> simp [immByte, constInt] at h
-  subst h
-  exact BitVec.isLt _
-
-theorem immByte_toNat {c : ConstExpr} {n : Nat} (h : immByte c = some n) (p : Std.Rco Int64) :
-    ((c.interp p).toBitVec.take 8).toNat = n := by
-  rw [immByte_spec h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (immByte_lt h)]
-
 /-- A move. -/
 theorem vmov_ok {w : AvxWidth} (dst : AvxDst w) (src : AvxRegOrMem w) {S S' : SState} {x : Exit}
     {m : MachineData} (p : Std.Rco Int64) (hwf : env.WF) (hm : Match env S m)
@@ -612,81 +597,6 @@ theorem ok_vzeroupper {w : AvxWidth} : AvxOk env (w := w) .vzeroupper := by
               · simp only [hr, ↓reduceIte, Option.map_some, Option.getD_some] at hv
                 simp only [hr, ↓reduceIte]
                 exact hvo v hv }
-
-/-- Every vector instruction the executor steps is sound. -/
-theorem avxOp_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
-  intro S S' x m p hwf hm h
-  cases op with
-  | vmovdqu dst src => exact vmov_ok dst src p hwf hm h
-  | vmovups dst src => exact vmov_ok dst src p hwf hm h
-  | vmovdqa dst src => exact vmovA_ok dst src p hwf hm h
-  | vmovaps dst src => exact vmovA_ok dst src p hwf hm h
-  | vpand dst a b => exact vbin_ok .and (· &&& ·) (fun _ _ => rfl) dst a b p hwf hm h
-  | vpandn dst a b => exact vbin_ok .andn (fun x y => ~~~x &&& y) (fun _ _ => rfl) dst a b p hwf hm h
-  | vpor dst a b => exact vbin_ok .or (· ||| ·) (fun _ _ => rfl) dst a b p hwf hm h
-  | vpxor dst a b => exact vbin_ok .xor (· ^^^ ·) (fun _ _ => rfl) dst a b p hwf hm h
-  | vxorps dst a b => exact vbin_ok .xor (· ^^^ ·) (fun _ _ => rfl) dst a b p hwf hm h
-  | vpunpcklbw dst a b => exact vbin_ok (.unpack 8 false) _ (fun _ _ => rfl) dst a b p hwf hm h
-  | vpunpckhbw dst a b => exact vbin_ok (.unpack 8 true) _ (fun _ _ => rfl) dst a b p hwf hm h
-  | vpunpcklwd dst a b => exact vbin_ok (.unpack 16 false) _ (fun _ _ => rfl) dst a b p hwf hm h
-  | vpunpckhwd dst a b => exact vbin_ok (.unpack 16 true) _ (fun _ _ => rfl) dst a b p hwf hm h
-  | vpunpckldq dst a b => exact vbin_ok (.unpack 32 false) _ (fun _ _ => rfl) dst a b p hwf hm h
-  | vpunpckhdq dst a b => exact vbin_ok (.unpack 32 true) _ (fun _ _ => rfl) dst a b p hwf hm h
-  | vpunpcklqdq dst a b => exact vbin_ok (.unpack 64 false) _ (fun _ _ => rfl) dst a b p hwf hm h
-  | vpunpckhqdq dst a b => exact vbin_ok (.unpack 64 true) _ (fun _ _ => rfl) dst a b p hwf hm h
-  | vmovlhps dst a b => exact vbin_ok (.unpack 64 false) _ (fun _ _ => rfl) dst a b p hwf hm h
-  | vpaddq dst a b => exact vbin_ok .addq _ (fun _ _ => rfl) dst a b p hwf hm h
-  | vpshufb dst a b => exact vbin_ok .shuffleBytes _ (fun _ _ => rfl) dst a b p hwf hm h
-  | vperm2i128 dst a b imm =>
-    simp only [stepAvx, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨n, hn, h⟩ := h
-    exact vbin_ok (.permute128 n) (fun x y => BitVec.permute128 x y ((imm.interp p).toBitVec.take 8))
-      (fun _ _ => by simp only [VBin.apply, immByte_spec hn]) dst a b p hwf hm h
-  | vpclmulqdq dst a b imm =>
-    simp only [stepAvx, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨n, hn, h⟩ := h
-    exact vbin_ok (.clmul n) (fun x y => BitVec.clmulLanes x y ((imm.interp p).toBitVec.take 8))
-      (fun _ _ => by simp only [VBin.apply, immByte_spec hn]) dst a b p hwf hm h
-  | vgf2p8affineqb dst a b imm =>
-    simp only [stepAvx, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨n, hn, h⟩ := h
-    exact vbin_ok (.gf2p8affine n) (fun x y => BitVec.gf2p8affine x y ((imm.interp p).toBitVec.take 8))
-      (fun _ _ => by simp only [VBin.apply, immByte_spec hn]) dst a b p hwf hm h
-  | vpblendw dst a b imm =>
-    simp only [stepAvx, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨n, hn, h⟩ := h
-    exact vbin_ok (.blendWords n) (fun x y => x.blendWords y ((imm.interp p).toBitVec.take 8))
-      (fun _ _ => by simp only [VBin.apply, immByte_spec hn]) dst a b p hwf hm h
-  | vpsllq dst a imm =>
-    simp only [stepAvx, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨n, hn, h⟩ := h
-    exact vun_ok (.shlq n) (fun x => x.mapLanes 64 (fun v => if ((imm.interp p).toBitVec.take 8).toNat < 64
-      then v <<< ((imm.interp p).toBitVec.take 8).toNat else 0#64))
-      (fun _ => by simp only [VUn.apply, immByte_toNat hn]) dst a p hwf hm h
-  | vpsrlq dst a imm =>
-    simp only [stepAvx, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨n, hn, h⟩ := h
-    exact vun_ok (.shrq n) (fun x => x.mapLanes 64 (fun v => if ((imm.interp p).toBitVec.take 8).toNat < 64
-      then v >>> ((imm.interp p).toBitVec.take 8).toNat else 0#64))
-      (fun _ => by simp only [VUn.apply, immByte_toNat hn]) dst a p hwf hm h
-  | vpslldq dst a imm =>
-    simp only [stepAvx, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨n, hn, h⟩ := h
-    exact vun_ok (.shlBytes n) (fun x => x.shiftBytesLeft ((imm.interp p).toBitVec.take 8).toNat)
-      (fun _ => by simp only [VUn.apply, immByte_toNat hn]) dst a p hwf hm h
-  | vpshufd dst a imm =>
-    simp only [stepAvx, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨n, hn, h⟩ := h
-    exact vun_ok (.shuffleDwords n) (fun x => x.shuffleDwords ((imm.interp p).toBitVec.take 8))
-      (fun _ => by simp only [VUn.apply, immByte_spec hn]) dst a p hwf hm h
-  | vpermq dst a imm =>
-    simp only [stepAvx, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨n, hn, h⟩ := h
-    exact vun_ok (.permq n) (fun x => BitVec.ofLanes _ 64 fun i => x.lane 64
-      ((((imm.interp p).toBitVec.take 8).toNat >>> (2 * i)) % 4))
-      (fun _ => by simp only [VUn.apply, immByte_toNat hn]) dst a p hwf hm h
-  | vzeroupper => exact ok_vzeroupper S S' x m p hwf hm h
-  | _ => cases h
 
 end
 

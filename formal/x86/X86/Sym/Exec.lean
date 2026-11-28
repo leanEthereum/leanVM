@@ -14,8 +14,8 @@ keep addresses of the form `ptr r off` (a region's base plus a constant), which
 `X86.Sym.Smart` proves sound; a load at a conditional address (from `CMOV`) is the
 conditional of the loads. Flags Kraken leaves undefined, or that the executor does not follow (the
 overflow of shifts, the carry and overflow of rotations, the flags of `IMUL`, `SHLD`, `SHRD` and
-of shifts by `%cl`, the flags of `MUL` but CF and OF), become unknown. All functions are structural,
-for the kernel to evaluate.
+of shifts by `%cl`, the flags of `MUL` but CF and OF, of `TZCNT` and `LZCNT` but CF and ZF), become
+unknown. All functions are structural, for the kernel to evaluate.
 -/
 
 namespace X86
@@ -302,6 +302,11 @@ end SState
 def constInt : ConstExpr → Option Int64
   | .int64 k => some k
   | _ => none
+
+/-- An immediate's low byte. -/
+def immByte (c : ConstExpr) : Option Nat := do
+  let k ← constInt c
+  some (k.toBitVec.take 8).toNat
 
 /-- A position-independent symbolic constant; GOT slots remain symbolic addresses. -/
 def constSym : ConstExpr → Option Sym
@@ -837,6 +842,75 @@ def bswap (dst : Reg w) (S : SState) : Option (SState × Exit) :=
     fall S'
   | _ => none
 
+/-- `SHLX`/`SHRX`/`SARX dst, src, cnt`; the flags unchanged. -/
+def shiftX (op : BinOp) (dst : Reg w) (src : RegOrMem w) (cnt : Reg w) (S : SState) :
+    Option (SState × Exit) := do
+  let a ← S.readRM src
+  let n ← S.getR cnt
+  let S' ← S.setR dst (mkBin op w a n)
+  fall S'
+
+/-- `RORX dst, src, imm`; the flags unchanged. -/
+def rorx (dst : Reg w) (src : RegOrMem w) (imm : ConstExpr) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let k ← immByte imm
+  let S' ← S.setR dst (mkBin .ror w a (.lit k))
+  fall S'
+
+/-- `ANDN dst, src1, src2`: CF and OF clear, ZF and SF of the result. -/
+def andn (dst src1 : Reg w) (src2 : RegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let b ← S.readRM src2
+  let a ← S.getR src1
+  let v := mkBin .and w (mkUn .not w a) b
+  let S' ← (S.setFlags (logicFlags w v)).setR dst v
+  fall S'
+
+/-- `BLSR dst, src`: CF whether the source is zero, OF clear, ZF and SF of the result. -/
+def blsr (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let v := mkBin .and w a (mkBin .sub w a (.lit 1))
+  let S' ← (S.setFlags (resultFlags w v (some (mkCmp .eq w a (.lit 0))) (some (.lit false)))).setR dst v
+  fall S'
+
+/-- `BZHI dst, src, index`: CF whether the index's low byte is at least the width, OF clear, ZF and SF of the
+result. -/
+def bzhi (dst : Reg w) (src : RegOrMem w) (index : Reg w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let n ← S.getR index
+  let v := mkBin .bzhi w a n
+  let S' ← (S.setFlags (resultFlags w v (some (mkNot (mkCmp .ult .W8 n (.lit w.bits)))) (some (.lit false)))).setR
+    dst v
+  fall S'
+
+/-- `TZCNT`/`LZCNT dst, src` with `op` the count: CF whether the source is zero, ZF whether the count is, the
+other flags unknown. -/
+def zcnt (op : UnOp) (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let v := mkUn op w a
+  let S' ← (S.setFlags ⟨some (mkCmp .eq w a (.lit 0)), some (mkCmp .eq w v (.lit 0)), none, none⟩).setR dst v
+  fall S'
+
+/-- `POPCNT dst, src`: ZF whether the source is zero, the other flags clear. -/
+def popcnt (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let f : SFlags := ⟨some (.lit false), some (mkCmp .eq w a (.lit 0)), some (.lit false), some (.lit false)⟩
+  let S' ← (S.setFlags f).setR dst (mkUn .popcnt w a)
+  fall S'
+
+/-- `MULX hi, lo, src`: `lo` then `hi` the halves of the product of `src` and RDX; the flags unchanged. -/
+def mulx (hi lo : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let b ← S.getR (.low .rdx w)
+  let S₁ ← S.setR lo (mkBin .mul w a b)
+  let S₂ ← S₁.setR hi (mkBin .mulhi w a b)
+  fall S₂
+
+/-- `MOVBE dst, src`. -/
+def movbe (dst : Dst w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let S' ← S.writeDst dst (mkUn .byteSwap w a)
+  fall S'
+
 /-- `CALL`: resolve the target before pushing the return address (`Sym.retAddr`). -/
 def call (t : RelRegOrMem) (S : SState) : Option (SState × Exit) := do
   let l ← S.target t
@@ -888,6 +962,18 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .shld dst src c, S => Step.shiftD .shld dst src c S
   | _, .shrd dst src c, S => Step.shiftD .shrd dst src c S
   | _, .bswap dst, S => Step.bswap dst S
+  | _, .shlx dst src cnt, S => Step.shiftX .shl dst src cnt S
+  | _, .shrx dst src cnt, S => Step.shiftX .shr dst src cnt S
+  | _, .sarx dst src cnt, S => Step.shiftX .sar dst src cnt S
+  | _, .rorx dst src imm, S => Step.rorx dst src imm S
+  | _, .andn dst src1 src2, S => Step.andn dst src1 src2 S
+  | _, .blsr dst src, S => Step.blsr dst src S
+  | _, .bzhi dst src index, S => Step.bzhi dst src index S
+  | _, .tzcnt dst src, S => Step.zcnt .tzcnt dst src S
+  | _, .lzcnt dst src, S => Step.zcnt .lzcnt dst src S
+  | _, .popcnt dst src, S => Step.popcnt dst src S
+  | _, .mulx hi lo src, S => Step.mulx hi lo src S
+  | _, .movbe dst src, S => Step.movbe dst src S
   | _, .jcc cc l, S => do
     let c ← condSym cc S.flags
     some (S, .cond c l)
@@ -915,10 +1001,13 @@ def mkVLane (v : VSym) (k : Nat) : Sym :=
   | .lanes4 _ _ _ d, 3 => d
   | v, k => .vlane v k
 
-/-- An immediate's low byte. -/
-def immByte (c : ConstExpr) : Option Nat := do
-  let k ← constInt c
-  some (k.toBitVec.take 8).toNat
+/-- The 128-bit lane `j` of a vector of width `w` (`VUn.extract128`); of a 256-bit `lanes4`, moved or not, that
+lane's two lanes. -/
+def mkExtract (j : Nat) (w : AvxWidth) (v : VSym) : VSym :=
+  match w, v, j with
+  | .W256, .lanes4 a b _ _, 0 | .W256, .un .low .W256 (.lanes4 a b _ _), 0 => .lanes4 a b (.lit 0) (.lit 0)
+  | .W256, .lanes4 _ _ c d, 1 | .W256, .un .low .W256 (.lanes4 _ _ c d), 1 => .lanes4 c d (.lit 0) (.lit 0)
+  | w, v, j => .un (.extract128 j) w v
 
 namespace SState
 
@@ -974,6 +1063,24 @@ def vwriteA (S : SState) {w : AvxWidth} (d : AvxDst w) (u : VSym) : Option SStat
     let x ← S.addr a
     if S.aligned x w.bytes then S.vstore x u w else none
 
+/-- A scalar of width `n` loaded at `a`, the low end of a vector. -/
+def vloadN (S : SState) (a : Sym) (n : Width) : Option VSym := do
+  let v ← S.loadAt a n.bytes
+  some (.lanes4 v (.lit 0) (.lit 0) (.lit 0))
+
+/-- A narrow vector operand (`AvxRegOrMem.interpNarrow`): an XMM register, or `bits` bits from memory into the low
+end. -/
+def vreadN (S : SState) (bits : Nat) : AvxRegOrMem .W128 → Option VSym
+  | .avx r => S.vreg r.base
+  | .mem a => do
+    let x ← S.addr a
+    match bits with
+    | 8 => S.vloadN x .W8
+    | 16 => S.vloadN x .W16
+    | 32 => S.vloadN x .W32
+    | 64 => S.vloadN x .W64
+    | _ => S.vload x .W128
+
 /-- A vector register or memory operand of width `w` (`AvxRegOrMem.interp`, unaligned); its low `w` bits are the
 value. -/
 def vread (S : SState) {w : AvxWidth} : AvxRegOrMem w → Option VSym
@@ -1020,6 +1127,72 @@ def vun (op : VUn) (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option 
   let S' ← S.vwrite dst (.un op w a)
   fall S'
 
+/-- A unary vector operation of width `w` of a narrow operand (`interpNarrow`): broadcasts, widening moves. -/
+def vunN (op : VUn) (bits : Nat) (dst : AvxDst w) (src : AvxRegOrMem .W128) (S : SState) :
+    Option (SState × Exit) := do
+  let a ← S.vreadN bits src
+  let S' ← S.vwrite dst (.un op w a)
+  fall S'
+
+/-- `VBROADCASTI128`, `VBROADCASTF128`. -/
+def vbroadcast128 (dst : AvxDst w) (src : AvxRegOrMem .W128) (S : SState) : Option (SState × Exit) := do
+  let a ← S.vread src
+  let S' ← S.vwrite dst (.un .broadcast128 w a)
+  fall S'
+
+/-- `VEXTRACTI128` of the 128-bit lane `j`. -/
+def vextract (j : Nat) (dst : AvxDst .W128) (src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.vread src
+  let S' ← S.vwrite dst (mkExtract j w a)
+  fall S'
+
+/-- `VINSERTI128`, `VINSERTF128` into the 128-bit lane `j`, `src2` read first as Kraken does. -/
+def vinsert (j : Nat) (dst : AvxDst w) (src1 : AvxRegOrMem w) (src2 : AvxRegOrMem .W128) (S : SState) :
+    Option (SState × Exit) := do
+  let b ← S.vread src2
+  let a ← S.vread src1
+  let S' ← S.vwrite dst (.bin (.insert128 j) w a b)
+  fall S'
+
+/-- `VPBLENDVB`, `src2` read first as Kraken does. -/
+def vblendv (dst : AvxDst w) (src1 src2 : AvxRegOrMem w) (mask : AvxReg w) (S : SState) :
+    Option (SState × Exit) := do
+  let b ← S.vread src2
+  let a ← S.vread src1
+  let c ← S.vreg mask.base
+  let S' ← S.vwrite dst (.blendv w a b c)
+  fall S'
+
+/-- `VMOVD`/`VMOVQ` (`n` 32 or 64 bits) and `VMOVSD` into a vector register: the low `n` bits of a general register
+or memory, zero-extended. -/
+def vmovIn (n : Width) (dst : AvxReg w) (src : RegOrMem n) (S : SState) : Option (SState × Exit) := do
+  let v ← S.readRM src
+  fall (S.setVReg dst.base (some (.lanes4 (mkUn .trunc n v) (.lit 0) (.lit 0) (.lit 0))))
+
+/-- `VMOVQ` between vector registers: the low 64 bits, zero-extended. -/
+def vmovq (dst src : AvxReg w) (S : SState) : Option (SState × Exit) := do
+  let v ← S.vreg src.base
+  fall (S.setVReg dst.base (some (.lanes4 (mkVLane v 0) (.lit 0) (.lit 0) (.lit 0))))
+
+/-- `VMOVD`/`VMOVQ` out of a vector register: its low `n` bits to a general register or memory. -/
+def vmovOut (n : Width) (dst : Dst n) (src : AvxReg w) (S : SState) : Option (SState × Exit) := do
+  let v ← S.vreg src.base
+  let S' ← S.writeDst dst (mkUn .trunc n (mkVLane v 0))
+  fall S'
+
+/-- `VPEXTRQ` of the 64-bit lane `j`. -/
+def vpextrq (j : Nat) (dst : Dst .W64) (src : AvxReg w) (S : SState) : Option (SState × Exit) := do
+  let v ← S.vreg src.base
+  let S' ← S.writeDst dst (mkVLane v j)
+  fall S'
+
+/-- `VPTEST`: ZF whether `src1 & src2` is zero, CF whether `~src1 & src2` is, SF and OF clear. -/
+def vptest (src1 : AvxReg w) (src2 : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let b ← S.vread src2
+  let a ← S.vreg src1.base
+  fall (S.setFlags ⟨some (.vzero w (.bin .andn w a b)), some (.vzero w (.bin .and w a b)), some (.lit false),
+    some (.lit false)⟩)
+
 end Step
 
 /-- One vector instruction's symbolic step (64-bit addresses). -/
@@ -1053,6 +1226,22 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vpslldq dst a imm, S => do Step.vun (.shlBytes (← immByte imm)) dst a S
   | _, .vpshufd dst a imm, S => do Step.vun (.shuffleDwords (← immByte imm)) dst a S
   | _, .vpermq dst a imm, S => do Step.vun (.permq (← immByte imm)) dst a S
+  | _, .vpermd dst a b, S => Step.vbin .permd dst a b S
+  | _, .vpblendvb dst a b mask, S => Step.vblendv dst a b mask S
+  | _, .vpbroadcast n dst src, S => Step.vunN (.broadcast n.bits) n.bits dst src S
+  | _, .vbroadcastsd dst src, S => Step.vunN (.broadcast 64) 64 dst src S
+  | _, .vbroadcasti128 dst src, S => Step.vbroadcast128 dst src S
+  | _, .vbroadcastf128 dst src, S => Step.vbroadcast128 dst src S
+  | w, .vpmovx signed n dst src, S => Step.vunN (.pmovx signed n.bits) (w.bits / n.bits * 8) dst src S
+  | _, .vextracti128 dst src imm, S => do Step.vextract ((← immByte imm) % 2) dst src S
+  | _, .vinserti128 dst a b imm, S => do Step.vinsert ((← immByte imm) % 2) dst a b S
+  | _, .vinsertf128 dst a b imm, S => do Step.vinsert ((← immByte imm) % 2) dst a b S
+  | _, .vmovIn n dst src, S => Step.vmovIn n dst src S
+  | _, .vmovsd dst src, S => Step.vmovIn .W64 dst src S
+  | _, .vmovOut n dst src, S => Step.vmovOut n dst src S
+  | _, .vmovq dst src, S => Step.vmovq dst src S
+  | _, .vpextrq dst src imm, S => do Step.vpextrq ((← immByte imm) % 2) dst src S
+  | _, .vptest a b, S => Step.vptest a b S
   | _, .vzeroupper, S =>
     fall { S with vregs := S.vregs.mapIdx fun i v => if i < 16 then v.map (.un .low .W128) else v }
   | _, _, _ => none

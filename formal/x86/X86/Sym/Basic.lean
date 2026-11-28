@@ -96,6 +96,8 @@ def BinOp.apply : BinOp → (w : Width) → BitVec 64 → BitVec 64 → BitVec 6
   | .rol, w, x, y => ext w ((low w x).rotateLeft (shiftCount w y))
   | .ror, w, x, y => ext w ((low w x).rotateRight (shiftCount w y))
   | .merge, w, x, y => x.replaceLow (low w y)
+  | .bzhi, w, x, y => ext w (if (low .W8 y).toNat < w.bits
+    then low w x &&& (((1 : w.type) <<< (low .W8 y).toNat) - 1) else low w x)
 
 /-- A double-precision shift's value: the destination when the count is zero. -/
 def TernOp.apply : TernOp → (w : Width) → BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64
@@ -121,6 +123,10 @@ def UnOp.apply : UnOp → (w : Width) → BitVec 64 → BitVec 64
   | .zext w', w, x => ext w ((low w' x).zeroExtend w.bits)
   | .sext w', w, x => ext w ((low w' x).signExtend w.bits)
   | .bytes t n, _, x => bytesOf x t n
+  | .tzcnt, w, x => ext w (low w x).ctz
+  | .lzcnt, w, x => ext w (low w x).clz
+  | .popcnt, w, x => ext w (low w x).cpop
+  | .byteSwap, w, x => ext w (low w x).byteSwap
 
 /-- A comparison's value. -/
 def CmpOp.apply : CmpOp → (w : Width) → BitVec 64 → BitVec 64 → Bool
@@ -162,6 +168,9 @@ def VBin.apply : VBin → (w : AvxWidth) → BitVec 512 → BitVec 512 → BitVe
   | .clmul imm, w, x, y => vext w (BitVec.clmulLanes (vlow w x) (vlow w y) (BitVec.ofNat 8 imm))
   | .gf2p8affine imm, w, x, y => vext w (BitVec.gf2p8affine (vlow w x) (vlow w y) (BitVec.ofNat 8 imm))
   | .blendWords imm, w, x, y => vext w ((vlow w x).blendWords (vlow w y) (BitVec.ofNat 8 imm))
+  | .insert128 j, w, x, y =>
+    vext w (BitVec.ofLanes _ 128 fun i => if i == j then vlow .W128 y else (vlow w x).lane 128 i)
+  | .permd, w, x, y => vext w (BitVec.ofLanes _ 32 fun i => (vlow w y).lane 32 (((vlow w x).lane 32 i).toNat % 8))
 
 /-- A unary vector operation's value. -/
 def VUn.apply : VUn → (w : AvxWidth) → BitVec 512 → BitVec 512
@@ -171,6 +180,11 @@ def VUn.apply : VUn → (w : AvxWidth) → BitVec 512 → BitVec 512
   | .shlBytes n, w, x => vext w ((vlow w x).shiftBytesLeft n)
   | .shuffleDwords imm, w, x => vext w ((vlow w x).shuffleDwords (BitVec.ofNat 8 imm))
   | .permq imm, w, x => vext w (BitVec.ofLanes _ 64 fun i => (vlow w x).lane 64 ((imm >>> (2 * i)) % 4))
+  | .broadcast c, w, x => vext w (BitVec.ofLanes _ c fun _ => (vlow .W128 x).take c)
+  | .broadcast128, w, x => vext w (BitVec.ofLanes _ 128 fun _ => vlow .W128 x)
+  | .pmovx signed c, w, x => vext w (BitVec.ofLanes _ c fun i =>
+    if signed then ((vlow .W128 x).lane 8 i).signExtend c else ((vlow .W128 x).lane 8 i).zeroExtend c)
+  | .extract128 j, w, x => vext .W128 ((vlow w x).lane 128 j)
 
 variable [Labels]
 
@@ -199,6 +213,7 @@ def VSym.eval (env : Env) : VSym → BitVec 512
   | .lanes4 a b c d => ((d.eval env ++ c.eval env) ++ (b.eval env ++ a.eval env)).zeroExtend 512
   | .bin op w a b => op.apply w (a.eval env) (b.eval env)
   | .un op w a => op.apply w (a.eval env)
+  | .blendv w a b c => vext w ((vlow w (a.eval env)).blendBytes (vlow w (b.eval env)) (vlow w (c.eval env)))
 
 /-- A symbolic boolean's value in an environment. -/
 def SBool.eval (env : Env) : SBool → Bool
@@ -214,6 +229,7 @@ def SBool.eval (env : Env) : SBool → Bool
   | .flagZF => env.flags.zf
   | .flagSF => env.flags.sf
   | .flagOF => env.flags.of
+  | .vzero w v => vlow w (v.eval env) == 0
 
 end
 
