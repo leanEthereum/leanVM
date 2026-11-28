@@ -36,13 +36,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 
 @[expose] public section
 
-/-- The bits `k0` (one limb) are `g^e`. -/
-noncomputable def gpOk (X : Ctx) (k0 e : ℕ) : Bool :=
-  bif Nat.beq k0 1 then Nat.beq e 0 else
-    match X.pows.find k0 with
-    | some e' => Nat.beq e e'
-    | none => false
-
 /-- A callee's entry pc, by name. -/
 def entryOf (X : Ctx) (f : String) : Option ℕ := (X.entries.find? fun p ↦ p.1 == f).map (·.2)
 

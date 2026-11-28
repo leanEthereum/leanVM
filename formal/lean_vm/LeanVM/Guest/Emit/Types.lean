@@ -76,6 +76,10 @@ inductive Plumb where
   /-- The self frame pointer: `q` hinted the address of `o` (`CellAddress`), `DEREF q 0 0 .fp`,
   `DEREF q 0 o .cell`; the scope's `fp` becomes `o` (`FnLower::self_fp`). -/
   | selfFp (q o : ℕ)
+  /-- A frame address materialized where it is first read as a value (`FnLower::materialize`):
+  `MUL src k p`, `p` an `addr()` value `base·g^e` (`Scope.fa`), `src` its base or an address
+  `base·g^e'` already written, `k` holding `g^(e - e')`. -/
+  | fa (src k p : ℕ)
 
 /-- The allocation choices of one statement, consumed in pre-order (`St.sites`). Fields a
 statement's lowering does not read are left at their defaults. -/
@@ -93,6 +97,9 @@ structure Site where
   form : ℕ := 0
   /-- Its jump table's first slot (`match`, `dispatch`). -/
   tbl : ℕ := 0
+  /-- A `match` chained into the next one (`form` bit `1`): the entry cell its arms' table jumps
+  read, the next `match`'s selector cell and table's first slot (`ChainNext`). -/
+  chain : List ℕ := []
 
 /-- **The allocation choices of one function.** -/
 structure Choices where
@@ -102,6 +109,9 @@ structure Choices where
   sites : List Site
   /-- The frame size (`fsN`), the stride of a loop helper's frames. -/
   fs : ℕ
+  /-- A loop helper's own frame pointer cell, `2 + n` past its `n` argument cells, which its
+  caller writes (`lower_func`'s `loop_frame`); `0` for any other function. -/
+  fp0 : ℕ := 0
 
 /-- **What resolves a function's symbolic immediates**: its entry pc, whether it is `main` (its
 frame pointer is the cell holding `1`), the powers of `g` the constants name (`Exec.PowTree`,
@@ -115,20 +125,24 @@ structure Ctx where
   halt : ℕ
   tblBase : ℕ
 
-/-- What dominates the current position: the cells holding `1` and `0` and the self frame
-pointer (`0` if none: cell `0` is the return pc, never plumbing), and the instructions every path
-here ran, by the cell they wrote (pooled constants, interned products, `FnLower::pure`). Reverts
-at a join (`FnLower::scoped`). -/
+/-- What dominates the current position: the self frame pointer cell (`0` if none: cell `0` is
+the return pc, never plumbing); the instructions every path here ran, by the cell they wrote
+(pooled constants, interned products, `FnLower::pure`); the `DEREF`s of mode `cell`, by their
+frame cell, as `(pointer cell, offset)` (`Scope::load_cells`); the frame addresses, by cell,
+as `(base, e, written)`: the value `base·g^e` of an `addr()` (`Binding::Gaddr`), and whether its
+product is written (`Scope::mat_cells`). Reverts at a join (`FnLower::scoped`). A cell holding
+`1` or `0` is named where it is used and checked against `avail`. -/
 structure Scope where
-  one : ℕ := 0
-  zero : ℕ := 0
   fp : ℕ := 0
   avail : Trie EInstr := .nil
+  loads : Trie (List (ℕ × ℕ)) := .nil
+  fa : Trie (ℕ × ℕ × Bool) := .nil
 
 /-- **The emitter's state**: the next offset, the instructions emitted (last first), the sites
 not yet consumed, the scope, the jump-table obligations `(slot, target)`, and, for completeness
 only, the frame cells some path to here wrote (`may`), those every path wrote (`must`), both
-bitsets, and the number of freshness violations met (`bad`). -/
+bitsets, and the number of freshness violations met (`bad`); and the chain a `match` leaves the
+next one. -/
 structure St where
   pc : ℕ
   out : List EInstr
@@ -138,6 +152,10 @@ structure St where
   may : ℕ
   must : ℕ
   bad : ℕ
+  /-- What a `match` chained into the next one leaves it (`ChainIn`): `[join, fp, one, tJ, x, first]`,
+  the chain's join cell, frame pointer and `1` cells, its join offset, the next selector cell and
+  table; `[]` otherwise. -/
+  chain : List ℕ := []
 
 end
 end LeanVM.Guest.Emit
