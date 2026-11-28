@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Da.Help
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_column_offsets»
 import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop0»

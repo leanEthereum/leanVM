@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Main.Cover
 public import LeanVM.Guest.B1.Digest.Statement
+public import LeanVM.Guest.B1.Digest.ChildDigest
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
 

@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Main.LoopsC
 public import LeanVM.Guest.B1.Main.Facts
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.B1.Digest.Loops
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
