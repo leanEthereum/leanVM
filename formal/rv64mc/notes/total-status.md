@@ -458,3 +458,5 @@ Second contracts toward `MainSpecB` (`Core/HoldsB.lean`, the recipe in `notes/to
 | 5 | 55 | `<alloc::vec::Vec<verifier::field::E> as core::clone::Clone>::clone ...` | 49 | C | yes | Proof/Runtime/CloneB (under `Fits` of `16 len + 7`; the size check passes from the source's `BufT`) | BoolB1a3.cloneEB, cloneEW | hnext |
 | 5 | 165 | `<alloc::vec::Vec<usize> as core::clone::Clone>::clone @verifier` | 49 | D | yes | Proof/Runtime/CloneB | BoolB1a3.cloneUsizeB, cloneUsizeW | hnext |
 | 7 | 84 | `<core::option::Option<verifier::field::E> as alloc::vec::spec_from_...` | 89 | D | yes | Proof/Runtime/FromElemOptB (under `Fits` of `96 n + 224`, the element `Placed`) | BoolB1a3.fromElemOptionEB, fromElemOptionEW | hnext; from_elem bound (InData) |
+| 3 | 63 | `alloc::boxed::box_new_uninit` | 11 | A | yes | Proof/Runtime/BoxNewUninitB (track B0) | BoolB0.boxNewUninitB, boxNewUninitW | hnext |
+| 3 | 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | D | yes | Proof/Bus/ClaimsFromB (under `Fits` of `103`) | BoolB1a3.claimsFromB, claimsFromW | hnext |

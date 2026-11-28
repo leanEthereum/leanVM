@@ -7,18 +7,20 @@
   * `cloneUsizeB`, `cloneEB`: `<Vec<usize>>::clone` and `<Vec<E>>::clone` with no abort (`CloneB.CloneSpecB`);
   * `fromElemEB`: `from_elem::<E>` with no abort (`FromElemB.FromElemSpecB`), over `BoolB1a.allocW` and
     `BoolB1a.reserveEB`; `fromElemOptionEB`: `from_elem::<Option<E>>` (`FromElemOptB.FromElemOptSpecB`), also over
-    the bound's word in the static data (`hd`).
+    the bound's word in the static data (`hd`);
+  * `claimsFromB`: `Vec<ColumnClaim>::from([ColumnClaim; 2])` with no abort (`ClaimsFromB.FromSpecB`).
 
   ## Main results
 
   * `cloneUsizeB`, `cloneUsizeW`, `cloneEB`, `cloneEW`, `fromElemEB`, `fromElemEW`, `fromElemOptionEB`,
-    `fromElemOptionEW`
+    `fromElemOptionEW`, `claimsFromB`, `claimsFromW`
 -/
 
 import Rv64mc.Table.BoolB1a
 import Rv64mc.Proof.Runtime.CloneB
 import Rv64mc.Proof.Runtime.FromElemB
 import Rv64mc.Proof.Runtime.FromElemOptB
+import Rv64mc.Proof.Bus.ClaimsFromB
 
 namespace Rv64mc.Table.BoolB1a3
 
@@ -87,6 +89,21 @@ theorem fromElemOptionEW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_N
         (env.next m').toNat ≤ (env.next m).toNat + FromElemOptB.feoBudget regs m) Spec.Runtime.SretVecOut :=
   FromElemOptB.within (fromElemOptionEB env hnext hd) fun hE => fromElemOptionEB (env.lowerHeap hE) hnext hd
 
+theorem claimsFromB (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    Proof.Bus.ClaimsFromB.FromSpecB env (liftProg fns) Idx.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From
+      Needs.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From :=
+  Proof.Bus.ClaimsFromB.total env _ _ Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From.link
+    Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From.tmpl_eq Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From.wf
+    (by decide) (by decide) (by decide) (BoolB0.allocB env hnext) (CopyUseT.memcpy env)
+    (RuntimeT.panicNounwindFmt env)
+
+theorem claimsFromW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    HoldsT env (liftProg fns) Idx.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From
+      Needs.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From (Proof.Bus.ClaimsFromB.FromPreB env)
+      (fun regs m r' m' => Proof.Bus.ClaimsFromT.FromPostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + Proof.Bus.ClaimsFromB.claimsBudget regs m) Spec.Runtime.SretVecOut :=
+  Proof.Bus.ClaimsFromB.within (claimsFromB env hnext) fun hE => claimsFromB (env.lowerHeap hE) hnext
+
 end Rv64mc.Table.BoolB1a3
 
 /-- info: 'Rv64mc.Table.BoolB1a3.cloneUsizeB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -120,3 +137,11 @@ end Rv64mc.Table.BoolB1a3
 /-- info: 'Rv64mc.Table.BoolB1a3.fromElemOptionEW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1a3.fromElemOptionEW
+
+/-- info: 'Rv64mc.Table.BoolB1a3.claimsFromB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a3.claimsFromB
+
+/-- info: 'Rv64mc.Table.BoolB1a3.claimsFromW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a3.claimsFromW
