@@ -123,7 +123,7 @@ Family totals are `class count/instructions`.
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
 | 42 | `verifier::walk` | 762 | C | Spec/Walk/Execution; Execution.spec does not follow from the aligned callee contracts (track P2e: `ProofBodyAt` asks no leaf alignment, which `Root.specAl` needs); whether it is false is open (an unaligned leaf traps at `ext_row`'s first load before any `Ok`, review W8 P2e R1-1); the aligned route proves Execution.specAl (Spec/Walk/ExecutionAl: `Pre` and `ProofAl` of the proof at `a3`), whose new conjunct `main` discharges (row 7) | - |
-| 47 | `verifier::read_ood` | 50 | C | Spec/Whir/Transcript readOodSpec | - |
+| 47 | `verifier::read_ood` | 50 | A | Table/WhirP8P2g `readOod` (readOodSpec, windows-free; `Proof/Whir/ReadOodP`, over Table/TranscriptP8P2b `grindCheck`, `samples`, `nextScalar`) | keccak tables (`hd`), env (`hnext`, `hend`) |
 | 66 | `verifier::verify_stacked_opening` | 101 | C | Spec/Whir/StackedOpening spec (false: writes the root); specR (Spec/Whir/StackedOpeningR) is false too on an unaligned nonempty leaf (argued, track P2e: it reaches `Transcript::merkle` through `TranscriptAt`); use specAl (Spec/Whir/StackedOpeningAl: `PreR` and `TranscriptAl`) | - |
 | 88 | `verifier::verify_stacked_opening::{closure#1} @verifier` | 83 | C | Spec/Whir/StackedOpening basisSpec | - |
 | 99 | `<verifier::StackWeight>::evaluate` | 83 | A | Table/WhirP8P3c `stackWeightEvaluateW` (windowed, `StackWeight.Pre` with `StackWeightEvaluateT.PreT`, from the functional total `stackWeightEvaluateF`, `Proof/Whir/StackWeightEvaluateW`); Table/Whir `stackWeightEvaluate` (windows-free) takes `RingWeight.spec`, false (argued), so it is vacuous | env; clmul table |
