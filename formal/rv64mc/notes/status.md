@@ -172,7 +172,7 @@ Family totals are `class count/instructions`.
 | 30 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 36 | A | Table/FieldP8P3 `eSumEmbedBitsW` (`Spec/Field/ESumBits`'s contract windowed, with the safety precondition; from `eSumEmbedBitsF`, `Proof/Field/ESumEmbedBitsW`; `ESumBits.spec` itself, windows-free, is not proved) | none |
 | 31 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 35 | A | Table/FieldP8P3 `eSumRcBitsW` (windowed, from `eSumRcBitsF`, `Proof/Field/ESumRcBitsW`) | none |
 | 32 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::op...` | 69 | A | Table/FieldP8P3 `eSumRangeW` (windowed, from `eSumRangeF`, `Proof/Field/ESumRangeW`; the inner sum through `eSumProjectF`) | clmul table; data: RMFE_PROJECT table (InData) |
-| 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | D | - | - |
+| 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | A | Table/LayoutP8P5 `eSumFormW` (windowed, from the functional total `eSumFormF`, `Proof/Field/ESumFormW`: `sumL cols ts`) | clmul table |
 | 34 | `<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<allo...` | 32 | A | Table/FieldP8P3 `sumChainW` (windowed, from `sumChainF`, `Proof/Field/SumChainW`) | none |
 | 35 | `<verifier::field::E>::sum::<core::iter::adapters::copied::Copied<co...` | 19 | A | Table/Field `eSumCopied` | none |
 | 53 | `verifier::field::powers` | 87 | A | Table/FieldP8P0 `powersW` (windowed, `Proof/Bridge/PowersW`, of `Spec/Field/Powers`'s post) | env; clmul table |
@@ -212,7 +212,7 @@ Family totals are `class count/instructions`.
 | 49 | `<verifier::layout::Table>::n_constraints` | 11 | A | Table/Layout `nConstraints` | data: n_constraints table |
 | 57 | `<verifier::layout::Layout>::committed` | 21 | A | Table/Layout `committed` | none |
 | 145 | `<verifier::layout::Table>::constraints` | 11 | A | Table/LayoutP8P5 `constraintsW` (windowed, from the functional total `constraintsF`, `Proof/Layout/ConstraintsW`: a new vector of `Model.TableRust.constraints`; for opcode `4` the columns owned) | env; clmul table |
-| 146 | `<verifier::layout::Form>::evaluate` | 16 | D | - | - |
+| 146 | `<verifier::layout::Form>::evaluate` | 16 | A | Table/LayoutP8P5 `formEvaluateW` (windowed, from the functional total `formEvaluateF`, `Proof/Layout/FormEvaluateW`: the value `ESumFormW.sumL`, which is `Model.formEvaluateRust` in limbs (`sumL_eq`); the terms' values (`TermsAt`, monomials owned) and the column owned) | clmul table |
 | 148 | `verifier::layout::jump_constraints` | 67 | A | Table/LayoutP8P5 `jumpConstraintsW` (windowed, from the functional total `jumpConstraintsF`, `Proof/Layout/JumpConstraintsW`: a new vector of `Model.jumpConstraintsRust`'s two constraints; the columns owned) | env; clmul table |
 | 157 | `verifier::layout::gpow` | 2 | A | Table/Layout `gpow` | clmul table (via E::pow) |
 | 162 | `verifier::layout::constant` | 14 | A | Table/Layout `constant` | none |

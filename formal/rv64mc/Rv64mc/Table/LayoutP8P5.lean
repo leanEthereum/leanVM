@@ -6,11 +6,15 @@
 
   ## Main results
 
-  * `keccakCellLanesF`, `keccakCellLanesW`, `jumpConstraintsF`, `jumpConstraintsW`, `constraintsF`, `constraintsW`
+  * `keccakCellLanesF`, `keccakCellLanesW`, `jumpConstraintsF`, `jumpConstraintsW`, `constraintsF`, `constraintsW`,
+    `eSumFormF`, `eSumFormW`, `formEvaluateF`, `formEvaluateW`
 -/
 
 import Rv64mc.Proof.Layout.KeccakCellLanesW
 import Rv64mc.Proof.Layout.ConstraintsW
+import Rv64mc.Proof.Layout.FormEvaluateW
+import Rv64mc.Gen.Link.Verifier.Field.E
+import Rv64mc.Gen.Link.Verifier.Layout.Form
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Table.FieldT
 import Rv64mc.Gen.Needs
@@ -63,6 +67,37 @@ theorem constraintsW : ConstraintsW.specW env (liftProg fns) Idx.Verifier.Layout
 
 end
 
+section
+variable (hd : Table.FieldT.ClmulTable env)
+include hd
+
+/-- `Form::evaluate`'s sum (function 33) computes it. -/
+theorem eSumFormF : Proof.Field.ESumFormW.SumFnT env (liftProg fns)
+    Idx.Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0
+    Needs.Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0 :=
+  Proof.Field.ESumFormW.total env _ _ _ Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0.tmpl_eq
+    Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0.wf (by decide) (by decide)
+    (Table.FieldT.eMul env hd) (Table.RuntimeT.panicBoundsCheck env)
+
+/-- **Its windowed partial contract.** -/
+theorem eSumFormW : Proof.Field.ESumFormW.specW env (liftProg fns)
+    Idx.Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0
+    Needs.Verifier.Field.E.SumMapIterTVecUsizeEEEvaluateClosure0 :=
+  Proof.Field.ESumFormW.ofT (eSumFormF env hd)
+
+/-- `Form::evaluate` (function 146) returns the form's value (`Model.formEvaluateRust`, by `ESumFormW.sumL_eq`). -/
+theorem formEvaluateF : FormEvaluateW.EvalF env (liftProg fns) Idx.Verifier.Layout.Form.Evaluate
+    Needs.Verifier.Layout.Form.Evaluate :=
+  FormEvaluateW.total env _ _ _ Verifier.Layout.Form.Evaluate.tmpl_eq Verifier.Layout.Form.Evaluate.wf (by decide)
+    (eSumFormF env hd)
+
+/-- **Its windowed partial contract.** -/
+theorem formEvaluateW : FormEvaluateW.specW env (liftProg fns) Idx.Verifier.Layout.Form.Evaluate
+    Needs.Verifier.Layout.Form.Evaluate :=
+  FormEvaluateW.ofT (formEvaluateF env hd)
+
+end
+
 end Rv64mc.Table.LayoutP8P5
 
 /-- info: 'Rv64mc.Table.LayoutP8P5.keccakCellLanesF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -88,3 +123,19 @@ end Rv64mc.Table.LayoutP8P5
 /-- info: 'Rv64mc.Table.LayoutP8P5.constraintsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5.constraintsW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.eSumFormF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.eSumFormF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.eSumFormW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.eSumFormW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.formEvaluateF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.formEvaluateF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5.formEvaluateW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5.formEvaluateW
