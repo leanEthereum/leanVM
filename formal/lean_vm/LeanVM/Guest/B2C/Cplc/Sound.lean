@@ -77,7 +77,7 @@ def AtomHolds (D : CD) (x : ℕ) : Prop :=
   (kind x = 8 → InKAt L fp (c0 x) ∧ InKAt L fp (c1 x)) ∧
   (kind x = 9 → ∃ inO outO : Bool, c1 x = (bif inO then 1 else 0) + (bif outO then 2 else 0) ∧
     ∃ oc : KeccakOutputCells, oc.cellCount = c2 x ∧ ∃ input output : Fin 13 → E,
-    (∀ c : Fin 13, rd L fp (bits (gv wWide D.wide (aux x)) (16 * c.val) 16) = some (input c)) ∧
+    (∀ c : Fin 13, rd L fp (bits (wideOf D x) (16 * c.val) 16) = some (input c)) ∧
     (∀ c : Fin 13, c.val < oc.cellCount → rd L fp (c0 x + c.val) = some (output c)) ∧
     KeccakCellsRelation input inO output outO oc) ∧
   (kind x = 10 → rd L fp (c0 x) = some (ofK (addressOfIndex (fp + c1 x))))

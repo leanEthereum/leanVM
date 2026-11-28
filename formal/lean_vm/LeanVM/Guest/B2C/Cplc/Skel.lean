@@ -43,8 +43,12 @@ its entry, its arity and returns, its site (`siteOf`) and its frame row; a `disp
 table slots (`tcOk`); a `match`'s table read against `Plumb.arms` and each arm's slot as it opens
 (`armsOk`), a chained one's targets and next selector against `Plumb.chains` and each arm's chained
 table read (its `chain` row); a selector named on the path (`selOk`, by the selectors named in
-scope, `nm`); a return's cells after the arguments (`runCells`); every atom's row (`AtomRec`)
-against the IR on the value table's cells (`vlane`, checked against `Cert.locs` by `vcOk`).
+scope, `nm`); a return's cells after the arguments (`runCells`); each atom row's block, a control
+statement's position without one.
+
+The atom rows (`AtomRec`) are checked against the IR apart (`rowsOk`), a large body's by ranges of
+positions, on the value table's cells (`vlane`, checked against `Cert.locs` by `vcOk`). A row's
+selector hint says which atoms the skeleton names selectors for.
 -/
 
 namespace LeanVM.Guest.B2C.Cplc
@@ -132,11 +136,11 @@ noncomputable def vcBlk (k : ℕ) : ℕ → List ℕ → ℕ → Option (List �
   Nat.rec (motive := fun _ ↦ ℕ → List ℕ → ℕ → Option (List ℕ × ℕ))
     (fun cur ls s ↦ bif Nat.beq cur 0 then some (ls, s) else none)
     (fun _ r cur ls s ↦
-      natSeq (Nat.land cur 4294967295) fun l ↦ natSeq (Nat.shiftRight cur 32) fun c' ↦
+      natSeq (Nat.land cur 4294967295) fun l ↦
       natSeq (bits l 16 16) fun sd ↦
-      List.rec (motive := fun _ ↦ Option (List ℕ × ℕ)) (bif Nat.beq l 0 then r c' [] s else none)
+      List.rec (motive := fun _ ↦ Option (List ℕ × ℕ)) (bif Nat.beq l 0 then r (Nat.shiftRight cur 32) [] s else none)
         (fun c ls' _ ↦ bif Nat.beq (bits l 0 16) c && (Nat.beq sd 0 || Nat.beq sd (Nat.add s 1)) then
-          r c' ls' (bif Nat.beq sd 0 then s else Nat.add s 1) else none) ls) k
+          r (Nat.shiftRight cur 32) ls' (bif Nat.beq sd 0 then s else Nat.add s 1) else none) ls) k
 
 /-- The blocks of a group against the cells `ls`. -/
 noncomputable def vcGrp (bs : List ℕ) : List ℕ → ℕ → Option (List ℕ × ℕ) :=
@@ -290,6 +294,10 @@ noncomputable def vcell (v : V) : ℕ := bits (vlane X.vc v.idx) 0 16
 /-- Values' cells. -/
 noncomputable def cellsV (vs : List V) : List ℕ := List.rec (motive := fun _ ↦ List ℕ) [] (fun v _ r ↦ vcell X v :: r) vs
 
+/-- Values' lanes, each evaluated. -/
+noncomputable def lanesV (vs : List V) : List ℕ :=
+  List.rec (motive := fun _ ↦ List ℕ) [] (fun v _ r ↦ natSeq (vlane X.vc v.idx) fun l ↦ l :: r) vs
+
 /-- The selectors among `vs` named, added to `nm`. -/
 noncomputable def nameV (vs : List V) (nm : ℕ) : ℕ :=
   List.rec (motive := fun _ ↦ ℕ → ℕ) (fun nm ↦ nm)
@@ -301,11 +309,16 @@ noncomputable def selOkS (nm : ℕ) (v : V) : Bool :=
   v.path.isEmpty && Nat.beq v.tag 0 &&
   (Nat.blt v.idx X.nargs || natSeq (bits (vlane X.vc v.idx) 16 16) fun s ↦ !Nat.beq s 0 && bitK nm s)
 
-/-- Cells in the frame past the header. -/
-def inFr (cs : List ℕ) : Bool := B2C.inFrame X.fs cs
+/-- Cells in the frame past the header (`B2C.inFrame`). -/
+noncomputable def inFr (cs : List ℕ) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun c _ r ↦ Nat.ble 2 c && Nat.blt c X.fs && r) cs
 
 /-- A cell in the frame past the header, or one of the next frame's cells. -/
-def cellOkS (c : ℕ) : Bool := (Nat.ble 2 c && Nat.blt c X.fs) || X.nx.any (Nat.beq c)
+noncomputable def cellOkS (c : ℕ) : Bool :=
+  (Nat.ble 2 c && Nat.blt c X.fs) || List.rec (motive := fun _ ↦ Bool) false (fun d _ r ↦ Nat.beq c d || r) X.nx
+
+/-- Every cell `cellOkS`. -/
+noncomputable def cellsOkS (cs : List ℕ) : Bool := List.rec (motive := fun _ ↦ Bool) true (fun c _ r ↦ cellOkS X c && r) cs
 
 /-- The callee entered at `e` (`calleeS`): the first of the function's callees entered there, a
 good one. -/
@@ -364,38 +377,80 @@ noncomputable def frameOk (i : ℕ) (cl : List ℕ) : Bool :=
 def rowKC (row : ℕ) : ℕ := bits row 0 84
 
 /-- Kind `k` on cells `cs`. -/
-def kc (k : ℕ) (cs : List ℕ) : ℕ := Nat.lor k (Nat.shiftLeft (packL cs) 4)
+noncomputable def kc (k : ℕ) (cs : List ℕ) : ℕ := Nat.lor k (Nat.shiftLeft (packL cs) 4)
 
 /-- Cells `cs` consecutive from `c`. -/
-def consec (c : ℕ) : List ℕ → Bool
-  | [] => true
-  | d :: ds => Nat.beq d c && consec (c + 1) ds
+noncomputable def consec (c : ℕ) (cs : List ℕ) : Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true) (fun d _ r c ↦ Nat.beq d c && r (Nat.add c 1)) cs c
 
-/-- **Atom `a`'s row** (`Local.AtomRec`, `locC` of it on the value table's cells) in block `B`:
-none, or the atom's kind and cells, its block `B`, its `aux` (a `load`'s offset; a constant's
-word in `cst`, a `KECCAK`'s inputs in `wide`), its cells in the frame (`fileB`'s). -/
-noncomputable def atomRowOk (B row : ℕ) (a : Core.Atom) : Bool :=
-  Nat.beq row 0 || (Nat.beq (bits row 104 16) B &&
+/-- The cells of lanes. -/
+noncomputable def cellsL (ls : List ℕ) : List ℕ :=
+  List.rec (motive := fun _ ↦ List ℕ) [] (fun l _ r ↦ natSeq (bits l 0 16) fun c ↦ c :: r) ls
+
+/-- The selectors of lanes `ls` named, added to `nm` (`nameV` from the values' lanes). -/
+noncomputable def nameL (ls : List ℕ) (nm : ℕ) : ℕ :=
+  List.rec (motive := fun _ ↦ ℕ → ℕ) (fun nm ↦ nm)
+    (fun l _ r nm ↦ natSeq (bits l 16 16) fun s ↦ r (bif Nat.beq s 0 then nm else setK nm s)) ls nm
+
+/-- A constant's word, `k0 + 2^64·k1`. -/
+def limbsOf (x : LeanVM.Parameters.E) : ℕ := Nat.add (Check.limbNat x 0) (Nat.mul (Nat.pow 2 64) (Check.limbNat x 1))
+
+/-- A row of kind `k` on cells `cs` (bits `[0, 104)`, no `aux`), its cells in the frame (`fr`) or
+`cellOkS`. -/
+noncomputable def rowIs (row k : ℕ) (cs : List ℕ) (fr : Bool) : Bool :=
+  Bool.rec (cellsOkS X cs) (inFr X cs) fr && Nat.beq (bits row 0 104) (kc k cs)
+
+/-- A constant's row: its cell `cellOkS`, its word `w` at its `aux`. -/
+noncomputable def constRowOk (row : ℕ) (cs : List ℕ) (w : ℕ) : Bool :=
+  cellsOkS X cs && Nat.beq (rowKC row) (kc 1 cs) && Nat.beq (cstOf X.D row) w
+
+/-- A `load`'s row: its offset `off` as `aux`. -/
+noncomputable def loadRowOk (row : ℕ) (cs : List ℕ) (off : ℕ) : Bool :=
+  inFr X cs && Nat.beq (bits row 0 104) (Nat.lor (kc 5 cs) (Nat.shiftLeft off 84)) && Nat.blt off (Nat.pow 2 20)
+
+/-- A `KECCAK`'s row, its `n` input cells first in `cs` and its layouts `lay`: its outputs'
+consecutive cells from the first, their number and the layouts, its inputs at its `aux`. -/
+noncomputable def keccakRowOk (row : ℕ) (cs : List ℕ) (n lay : ℕ) : Bool :=
+  listSeq' (cs.drop n) fun os ↦ natSeq (os.headD 0) fun o ↦
+  inFr X cs && consec o os && Nat.beq (rowKC row) (kc 9 [o, lay, os.length]) &&
+    Nat.beq (wideOf X.D row) (packL (cs.take n))
+
+/-- Atom `a`'s row by its kind, `cs` the cells of `atomUses a`. -/
+noncomputable def kindRowOk (row : ℕ) (a : Core.Atom) (cs : List ℕ) : Bool :=
   match a with
-  | .const d x => natSeq (vcell X d) fun c ↦ cellOkS X c && Nat.beq (rowKC row) (kc 1 [c]) &&
-      Nat.beq (gv wCst X.D.cst (aux row)) (Nat.add (Check.limbNat x 0) (Nat.mul (Nat.pow 2 64) (Check.limbNat x 1)))
-  | .add d a b => listSeq' (cellsV X [d, a, b]) fun cs ↦ cs.all (cellOkS X) && Nat.beq (bits row 0 104) (kc 2 cs)
-  | .mul d a b => listSeq' (cellsV X [d, a, b]) fun cs ↦ cs.all (cellOkS X) && Nat.beq (bits row 0 104) (kc 3 cs)
-  | .copy d s => listSeq' (cellsV X [d, s]) fun cs ↦ cs.all (cellOkS X) && Nat.beq (bits row 0 104) (kc 4 cs)
-  | .assertEq a b => listSeq' (cellsV X [a, b]) fun cs ↦ cs.all (cellOkS X) && Nat.beq (bits row 0 104) (kc 4 cs)
-  | .load d p off => listSeq' (cellsV X [d, p]) fun cs ↦ inFr X cs &&
-      Nat.beq (bits row 0 104) (Nat.lor (kc 5 cs) (Nat.shiftLeft off 84)) && Nat.blt off (Nat.pow 2 20)
-  | .touch t p => listSeq' (cellsV X [t, p]) fun cs ↦ inFr X cs && Nat.beq (bits row 0 104) (kc 5 cs)
-  | .assertNe x i p => listSeq' (cellsV X [x, i, p]) fun cs ↦ inFr X cs && Nat.beq (bits row 0 104) (kc 6 cs)
-  | .rangeCheck x y t1 t2 k => listSeq' (cellsV X [x, y, t1, t2, k]) fun cs ↦ inFr X cs &&
-      Nat.beq (bits row 0 104) (kc 7 cs)
-  | .assertInK a b => listSeq' (cellsV X [a, b]) fun cs ↦ inFr X cs && Nat.beq (bits row 0 104) (kc 8 cs)
-  | .keccak ins outs inOdd outOdd => listSeq' (cellsV X outs) fun os ↦ natSeq (os.headD 0) fun o ↦
-      inFr X (cellsV X ins) && inFr X os && consec o os &&
-      Nat.beq (rowKC row) (kc 9 [o, Nat.add (bif inOdd then 1 else 0) (bif outOdd then 2 else 0), os.length]) &&
-      Nat.beq (gv wWide X.D.wide (aux row)) (packL (cellsV X ins))
-  | .frameAddr p (r :: _) => listSeq' (cellsV X [p, r]) fun cs ↦ inFr X cs && Nat.beq (bits row 0 104) (kc 10 cs)
-  | _ => false)
+  | .const _ x => constRowOk X row cs (limbsOf x)
+  | .add .. => rowIs X row 2 cs false
+  | .mul .. => rowIs X row 3 cs false
+  | .copy .. => rowIs X row 4 cs false
+  | .assertEq .. => rowIs X row 4 cs false
+  | .load _ _ off => loadRowOk X row cs off
+  | .touch t _ => rowIs X row 5 (vcell X t :: cs) true
+  | .assertNe .. => rowIs X row 6 cs true
+  | .rangeCheck _ _ t1 t2 _ =>
+      Nat.beq cs.length 3 && rowIs X row 7 [cs.headD 0, cs.getD 1 0, vcell X t1, vcell X t2, cs.getD 2 0] true
+  | .assertInK .. => rowIs X row 8 cs true
+  | .keccak ins _ inOdd outOdd =>
+      keccakRowOk X row cs ins.length (Nat.add (bif inOdd then 1 else 0) (bif outOdd then 2 else 0))
+  | .frameAddr _ (_ :: _) => rowIs X row 10 (cs.take 2) true
+  | _ => false
+
+/-- **Atom `a`'s row** (`Local.AtomRec`, `locC` of it on the value table's cells): of kind none, or
+the atom's kind and cells, its `aux` (a `load`'s offset; a constant's word, a `KECCAK`'s inputs),
+its cells in the frame (`fileB`'s). Its block is the skeleton's (`atomStep`). -/
+noncomputable def atomRowOk (row : ℕ) (a : Core.Atom) : Bool :=
+  Nat.beq (bits row 0 4) 0 || kindRowOk X row a (cellsL (lanesV X (atomUses a)))
+
+/-- The step of `rowsOk`: an atom at a position in `[a, b)` passes `atomRowOk`. -/
+noncomputable def rowStep (a b : ℕ) (u : Unit) (q : ℕ) (s : Stmt) (_ : Local.Ctx) : Option Unit :=
+  match s with
+  | .atom t => bif Nat.ble a q && Nat.blt q b then (bif atomRowOk X (atomRow X.D q) t then some u else none) else some u
+  | _ => some u
+
+/-- **The atom rows of positions `[a, b)`** among the statements `ss` from position `p`, of a body
+of `n` positions and arms' ends `es`. A large body's rows are checked by ranges, apart from its
+skeleton, which checks only each row's block. -/
+noncomputable def rowsOk (n : ℕ) (ss : List Stmt) (p : ℕ) (es : List ℕ) (a b : ℕ) : Bool :=
+  (Local.foldL (rowStep X a b) ss ⟨n, 0, 0⟩ p () es).isSome
 
 /-! ### The layout's blocks and the tables' extents -/
 
@@ -544,10 +599,7 @@ noncomputable def chainPreS (X : SX) (nm : ℕ) (v : V) (n : ℕ) : Option (List
 /-- **One statement** at position `q`, after the arms ended before it. -/
 noncomputable def skStep (X : SX) (st : SkSt) (q : ℕ) (s : Stmt) : Option SkSt :=
   match s with
-  | .atom a =>
-    bif atomRowOk X st.B (gv Local.atomW X.D.T.atoms q) a then
-      skMk st.si st.c st.ci st.ch st.dead st.stk st.B st.nb st.es st.uq (nameV X (atomUses a) st.nm) st.cn
-    else none
+  | .atom _ => none
   | .ite c _ _ =>
     Local.bindO (exitAt X st Local.exBr ctlIte) fun (x, r) ↦
     Local.bindO (cAdd st.c (sCnt x)) fun c0 ↦
@@ -633,10 +685,26 @@ noncomputable def skStep (X : SX) (st : SkSt) (q : ℕ) (s : Stmt) : Option SkSt
       skMk st.si c (Nat.add st.ci 1) false true st.stk st.B st.nb st.es st.uq st.nm st.cn
     else none
 
-/-- The step `Local.foldL` takes. -/
+/-- A control statement at position `q`: its atom row is none. -/
+noncomputable def ctlStep (X : SX) (st : SkSt) (q : ℕ) (s : Stmt) : Option SkSt :=
+  bif Nat.beq (atomRow X.D q) 0 then skStep X st q s else none
+
+/-- **An atom** at position `q`: its row none or in the current block, and, if the row's selector
+hint is set (`Local.AtomRec`), the selectors among its values named. A hint not set only names
+fewer selectors. -/
+noncomputable def atomStep (X : SX) (st : SkSt) (q : ℕ) (a : Core.Atom) : Option SkSt :=
+  bif Nat.beq (atomRow X.D q) 0 || Nat.beq (bits (atomRow X.D q) 104 16) st.B then
+    bif Nat.beq (bits (atomRow X.D q) 180 1) 0 then some st
+    else SkSt.rec (motive := fun _ ↦ Option SkSt) (fun si c ci ch dead stk B nb es uq nm cn ↦
+      natSeq (nameL (lanesV X (atomUses a)) nm) fun nm ↦ some ⟨si, c, ci, ch, dead, stk, B, nb, es, uq, nm, cn⟩) st
+  else none
+
+/-- The step `Local.foldL` takes: the arms ending before position `q` closed, then its statement. -/
 noncomputable def skFold (X : SX) (n : ℕ) (st : SkSt) (q : ℕ) (s : Stmt) (_ : Local.Ctx) : Option SkSt :=
   Local.bindO (closeTo X q n st) fun st ↦
-  bif isAtomS s || Nat.beq (gv Local.atomW X.D.T.atoms q) 0 then skStep X st q s else none
+  match s with
+  | .atom a => atomStep X st q a
+  | _ => ctlStep X st q s
 
 /-- What every piece checks of the function: the certificate's frame size, entry and `main` the
 function's, the body's block no chained arm. -/
@@ -650,7 +718,10 @@ noncomputable def bodyOk (X : SX) (n : ℕ) : Bool := blkOk X 0 0 0 n 0 Local.ki
 /-- What the walk's end gives of the tables: no atom past the body's positions, no control
 statement or block past those the walk met (`ci`, `nb`), the layout's blocks the walk's. -/
 noncomputable def extentOk (D : CD) (n ci nb : ℕ) : Bool :=
-  ptBelow Local.atomW D.T.atoms n && ptBelow Local.ctlW D.T.ctls ci && ptBelow wChain D.chain nb &&
+  ptBelow (Nat.add (Nat.mul Local.atomW Local.atomB) 1) D.T.atoms (Nat.add (Nat.div n Local.atomB) 1) &&
+    Nat.beq (Nat.shiftRight (blk Local.atomW Local.atomB D.T.atoms (Nat.div n Local.atomB))
+      (Nat.mul Local.atomW (Nat.mod n Local.atomB))) 0 &&
+    ptBelow Local.ctlW D.T.ctls ci && ptBelow wChain D.chain nb &&
     Nat.beq (hiOf D 0) nb && Nat.beq D.L.nb nb
 
 /-- **The skeleton's check of a body** of `n` positions, its arms' ends `ends` in pre-order

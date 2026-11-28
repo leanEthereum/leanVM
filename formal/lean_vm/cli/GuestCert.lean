@@ -4929,6 +4929,9 @@ def rangeMax : ℕ := 16384
 def skelMax : ℕ := 40000
 def skelPiece : ℕ := 30000
 
+/-- A large body's atom rows are checked in ranges of this many positions (`Cplc.rowsOk`). -/
+def rowsPiece : ℕ := 6000
+
 /-- The `PTree` of a map, leaves of about `per` slots, as a term of the definitions `name_k` it
 adds to `defs` when large: its subtrees at the level where each is about `defCut` characters. -/
 def ptreeT (name : String) (m : Std.HashMap ℕ ℕ) (w per : ℕ) : StateM (Array String) String := do
@@ -4956,6 +4959,11 @@ def ptreeT (name : String) (m : Std.HashMap ℕ ℕ) (w per : ℕ) : StateM (Arr
     | 0 => s!"{name}_{r}"
     | fuel + 1 => if level == s then s!"{name}_{r}" else s!"(.node {top r (level + 1) fuel} {top (r ||| (1 <<< level)) (level + 1) fuel})"
   return top 0 0 (s + 1)
+
+/-- A map in blocks of `b` entries of `w` bits (`Local.blkGet`): block `k / b` holds entry `k` at
+bits `w·(k % b)`. -/
+def blocked (m : Std.HashMap ℕ ℕ) (w b : ℕ) : Std.HashMap ℕ ℕ :=
+  m.fold (fun a k v => a.insert (k / b) (a.getD (k / b) 0 ||| (v <<< (w * (k % b))))) {}
 
 /-- A long list of numbers as the term `name_0 ++ name_1 ++ …` of the definitions it adds, of
 `128` each. -/
@@ -5357,8 +5365,11 @@ structure Out where
   defs : String
   /-- Its arms' ends in pre-order (`Local.foldL`). -/
   ends : String
-  /-- A large body's skeleton in pieces: `skelPart`'s arguments after the context. -/
-  skParts : List String
+  /-- A large body's skeleton in pieces: `skelPart`'s arguments after the context, and the
+  `rowsOk` arguments after the context of the piece's rows by ranges. -/
+  skParts : List (String × List String)
+  /-- Its next frame's cells (`B2C.nextCells`). -/
+  nx : List ℕ
   /-- A large function's ranges `(a, n, jn, rn, e, B)` (`Cplc.pcRange`), else none. -/
   cuts : List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)
   tables : String
@@ -5454,13 +5465,20 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
           let row := t ||| (cell (Core.V.n y) <<< 16) ||| (b <<< 32)
           if (chainRow.get? bk).any (· != row) then throw s!"{f.name}: chain arm {bk} reads two ways"
           chainRow := chainRow.insert bk row
+  -- the selectors, numbered in order (`Cplc.vlane`), and the atoms using one (the row's hint)
+  let sels : List ℕ := ((ctls.toList.filterMap fun g => if [2, 4, 7].contains g.kind then g.sel.map (·.idx) else none) ++
+    pd.chains.map (·.2.2.2.1)).eraseDups.mergeSort
+  let sidOf : Std.HashMap ℕ ℕ := sels.zipIdx.foldl (fun m (v, k) => m.insert v (k + 1)) {}
+  let selUse : Std.HashSet ℕ := ws.atoms.foldl (fun h (q, _, a) =>
+    if (Memory.atomUses a).any (sidOf.contains ·.idx) then h.insert q else h) {}
   -- the records: atoms by position (`Local.AtomRec`), their constants and `KECCAK` cells by `aux`
   let mut atomRow : Std.HashMap ℕ ℕ := {}
   let mut cstIx : Std.HashMap ℕ ℕ := {}
   let mut cst : Std.HashMap ℕ ℕ := {}
   let mut wide : Std.HashMap ℕ ℕ := {}
   let pk (l : List ℕ) : ℕ := l.foldr (fun x n => (x &&& 65535) ||| (n <<< 16)) 0
-  for (q, (b, la)) in atoms.toList do
+  -- in position order: the `aux` of constants and of `KECCAK`s number them so, as the skeleton reads them
+  for (q, (b, la)) in atoms.toList.mergeSort (fun x y => x.1 ≤ y.1) do
     if q ≥ 2 ^ 18 then throw s!"{f.name}: position {q} past 2^18"
     let cs (l : List ℕ) : ℕ := l.zipIdx.foldl (fun n (x, k) => n ||| (x <<< (4 + 16 * k))) 0
     let base := b <<< 104
@@ -5488,7 +5506,11 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
         row? := some (9 ||| cs [outs.headD 0, (if iO then 1 else 0) + (if oO then 2 else 0), outs.length] ||| (i <<< 84))
     | .addr p (r :: _) => row? := some (10 ||| cs [p, r])
     | _ => pure ()
-    if let some row := row? then atomRow := atomRow.insert q (row ||| base)
+    -- an atom with no fact but a selector among its values: a row of kind none, with the hint
+    let hint := if selUse.contains q then 1 <<< 180 else 0
+    match row? with
+    | some row => atomRow := atomRow.insert q (row ||| base ||| hint)
+    | none => if hint != 0 then atomRow := atomRow.insert q (base ||| hint)
   -- the control statements by index (`Local.CtlRec`), their callee frames' cells
   -- each table read `(target cell, selector cell) ↦ (offset, base)`
   let mut reads : Std.HashMap (ℕ × ℕ) (Array (ℕ × ℕ)) := {}
@@ -5570,10 +5592,10 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
   let pcs := (List.range ((lanes.size + 63) / 64)).map fun g =>
     s!"nat_hex% \"{LayoutGen.hexOf (LayoutGen.packV (lanes.extract (64 * g) (64 * g + 64)).toList 64)}\""
   let texts : StateM (Array String) (String × String) := do
-    let tablesT := s!"⟨{← listT "pcs" pcs},\n  {segRows.size}, {← ptreeT "segs" segRows Local.segW 20},\n  {← ptreeT "atoms" atomRow Local.atomW 64},\n  " ++
+    let tablesT := s!"⟨{← listT "pcs" pcs},\n  {segRows.size}, {← ptreeT "segs" segRows Local.segW 20},\n  {← ptreeT "atoms" (blocked atomRow Local.atomW Local.atomB) (Local.atomW * Local.atomB + 1) 1},\n  " ++
       s!"{← ptreeT "ctls" ctlRow Local.ctlW 48}⟩"
-    let cdT := s!"⟨{fsz}, {main}, {f.entryPc}, {ff}, layout, tables,\n  {← ptreeT "cst" cst 129 24},\n  " ++
-      s!"{← ptreeT "wide" wide 209 16},\n  {← ptreeT "frame" frame 24 128},\n  {← ptreeT "self" self 21 128},\n  " ++
+    let cdT := s!"⟨{fsz}, {main}, {f.entryPc}, {ff}, layout, tables,\n  {← ptreeT "cst" (blocked cst 128 32) (128 * 32 + 1) 1},\n  " ++
+      s!"{← ptreeT "wide" (blocked wide 208 16) (208 * 16 + 1) 1},\n  {← ptreeT "frame" frame 24 128},\n  {← ptreeT "self" self 21 128},\n  " ++
       s!"{← ptreeT "chain" chainRow 65 48},\n  {← ptreeT "stat" statM 136 24},\n  {← ptreeT "nx" nxM 24 128},\n  " ++
       s!"{← ptreeT "jw" jwN 22 128},\n  {← ptreeT "xw" xw 24 128}⟩"
     return (tablesT, cdT)
@@ -5604,9 +5626,6 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
   let ends := armEndsL 0 cf.body #[]
   -- the skeleton's walk, compiled: it fails here first; its states cut a large body
   -- the value table: each value's cell and selector index `+ 1` (`Cplc.vlane`), the selectors numbered in order
-  let sels : List ℕ := ((ctls.toList.filterMap fun g => if [2, 4, 7].contains g.kind then g.sel.map (·.idx) else none) ++
-    pd.chains.map (·.2.2.2.1)).eraseDups.mergeSort
-  let sidOf : Std.HashMap ℕ ℕ := sels.zipIdx.foldl (fun m (v, k) => m.insert v (k + 1)) {}
   let vlanes := (List.range locA.size).map fun u => (locA[u]! &&& 65535) ||| (sidOf.getD u 0 <<< 16)
   if locA.any (· ≥ 65536) then throw s!"{f.name}: a cell past 2^16"
   let nBlk := (vlanes.length + 127) / 128
@@ -5625,7 +5644,7 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
     | .error e => throw s!"{f.name}: its skeleton fails at {e}"
   let npos := Local.sizeL cf.body
   let nE := ends.size
-  let mut skParts : List String := []
+  let mut skParts : List (String × List String) := []
   if npos > skelMax then
     let mut last := 0
     let mut cutsAt : Array ℕ := #[]
@@ -5642,9 +5661,16 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
           let (_, _, s1) := bounds[b]!
           s!"(B2C.Cplc.partEnd {s1.si} {s1.c} {s1.ci} {s1.ch} {s1.nb} {s1.es.length} {s1.uq} {s1.nm} {s1.cn})"
         else s!"(B2C.Cplc.lastEnd cplc {npos})"
-      skParts := skParts ++ [s!"{npos} ((core.body.drop {a}).take {b - a}) {p} {s0.si} {s0.c} {s0.ci} {s0.ch} {s0.nb} " ++
-        s!"(cplcEnds.drop {nE - s0.es.length}) {s0.uq} {s0.nm} {s0.cn} {outT}"]
-  return ⟨lanes, fails, String.join defs.toList, s!"[{", ".intercalate (ends.toList.map toString)}]", skParts, cuts, tablesT, cdT, vcT, segCuts⟩
+      let pEnd := if k + 1 < starts.size then (bounds[b]!).2.1 else npos
+      let ss := s!"((core.body.drop {a}).take {b - a})"
+      let es := s!"(cplcEnds.drop {nE - s0.es.length})"
+      let rows := (List.range ((pEnd - p + rowsPiece - 1) / rowsPiece)).map fun r =>
+        s!"{npos} {ss} {p} {es} {p + r * rowsPiece} {min pEnd (p + (r + 1) * rowsPiece)}"
+      skParts := skParts ++ [(s!"{npos} {ss} {p} {s0.si} {s0.c} {s0.ci} {s0.ch} {s0.nb} " ++
+        s!"{es} {s0.uq} {s0.nm} {s0.cn} {outT}", rows)]
+  let nx := (Cpl.tailArgsOf cf).zipIdx.filterMap fun (u, k) =>
+    if locA.getD u 0 == fsz + 2 + k then some (fsz + 2 + k) else none
+  return ⟨lanes, fails, String.join defs.toList, s!"[{", ".intercalate (ends.toList.map toString)}]", skParts, nx, cuts, tablesT, cdT, vcT, segCuts⟩
 
 end CplcGen
 
@@ -5678,7 +5704,8 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   let mut cplcCuts : Array (List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)) := #[]
   let mut segCutsOf : Array (List String) := #[]
   let mut cplcEndsOf : Array String := #[]
-  let mut cplcSkParts : Array (List String) := #[]
+  let mut cplcSkParts : Array (List (String × List String)) := #[]
+  let mut cplcNx : Array (List ℕ) := #[]
   -- each function's certificate and data, which depend on no other function's, in a task of its own
   let job (cf : Core.Fn) (i : ℕ) : Except String _ := do
     -- the smaller windows, or the larger ones where the smaller fail, and for `main` and
@@ -5727,6 +5754,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       cplcs := cplcs.push (o.defs ++ o.vc, o.tables, o.cd)
       cplcEndsOf := cplcEndsOf.push o.ends
       cplcSkParts := cplcSkParts.push o.skParts
+      cplcNx := cplcNx.push o.nx
       cplcCuts := cplcCuts.push o.cuts
       segCutsOf := segCutsOf.push o.segCuts
     if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, cf.name, starts.size)
@@ -5852,12 +5880,12 @@ noncomputable def certs : List Check.Cert :=
   let bundleOf : Std.HashMap ℕ String := packs.foldl (fun m (dir, js) => js.foldl (fun m j => m.insert j dir) m) {}
   let small (j : ℕ) : Bool := (cplcCuts.getD (j - 1) []).isEmpty
   let skSmall (j : ℕ) : Bool := (cplcSkParts.getD (j - 1) []).isEmpty
+  let nxOf (j : ℕ) : String := s!"{cplcNx.getD (j - 1) []}"
   let sxOf (j : ℕ) : String := "⟨cplc, B2C.Cplc.cOfL plumb.pmax, " ++
     (if armed j then "Data.cplArms.getD " ++ toString j ++ " []" else "[]") ++ s!", {j == 1},\n      " ++
     s!"(Check.Glob.restrict (Check.Glob.ofSigs {viewList infos j} Data.jtTrie globSem) cert.callees),\n      " ++
     s!"cert.callees, {coreRef (keys.getD j "")}.name, {coreRef (keys.getD j "")}.params.length, cert.nret, fs, code.entryPc, plumb, cplcVc,\n      " ++
-    s!"B2C.nextCells cert.locs fs (B2C.tailArgs {coreRef (keys.getD j "")}),\n      " ++
-    s!"cert.facts.env.map (·.1), code.chunks.flatten.length, B2C.tailArgs {coreRef (keys.getD j "")}⟩"
+    s!"{nxOf j},\n      cert.facts.env.map (·.1), {fns[j]!.instructionCount}, B2C.tailArgs {coreRef (keys.getD j "")}⟩"
   let okNs (j : ℕ) (body : String) : String :=
     s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++ body ++ s!"end\nend {fnNs (keys.getD j "")}\n\n"
   let cplcFiles := ((List.range packCount).filterMap fun k =>
@@ -5893,15 +5921,24 @@ noncomputable def certs : List Check.Cert :=
       [(packPath dir "CplcSk", skHeader "CplcSk" s!"The kernel's completeness skeletons of compiled functions {lnames js}." js ++
         String.join (js.map fun j => okNs j
           ((if skSmall j then s!"/-- `{fns[j]!.name}`: its skeleton passes. -/\ntheorem skel_ok :\n    B2C.Cplc.skelOk {sxOf j} core.body cplcEnds = true := " ++
-            "by decide +kernel\n\n" else "") ++
+            "by decide +kernel\n\n" ++
+            s!"/-- `{fns[j]!.name}`: its atom rows pass. -/\ntheorem rows_ok :\n    B2C.Cplc.rowsOk {sxOf j} " ++
+            "(Local.sizeL core.body) core.body 0 cplcEnds 0 (Local.sizeL core.body) = true := by decide +kernel\n\n" else "") ++
+            s!"/-- `{fns[j]!.name}`: its instruction count. -/\ntheorem ni_ok : code.chunks.flatten.length = {fns[j]!.instructionCount} := " ++
+            "by decide +kernel\n\n" ++
+            s!"/-- `{fns[j]!.name}`: its next frame's cells. -/\ntheorem nx_ok :\n    B2C.nextCells cert.locs fs (B2C.tailArgs core) = {nxOf j} := " ++
+            "by decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its body returns only at its end. -/\ntheorem last_ok : B2C.Cplc.lastOkS core.body = true := by decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its value table holds its cells. -/\ntheorem vc_ok : B2C.Cplc.vcOk cplcVc cert.locs = true := by decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its fixed cells', next frame's and callees' tables. -/\ntheorem tabs_ok : B2C.Cplc.tabsOk {sxOf j} = true := by decide +kernel\n\n")))] ++
-      (((js.filter (!skSmall ·)).flatMap fun j => (cplcSkParts[j - 1]!).zipIdx.map fun (t, k) => (j, k, t)).zipIdx.map
-        fun ((j, k, t), i) =>
+      (((js.filter (!skSmall ·)).flatMap fun j => (cplcSkParts[j - 1]!).zipIdx.map fun ((t, rs), k) => (j, k, t, rs)).zipIdx.map
+        fun ((j, k, t, rs), i) =>
           (packPath dir s!"CplcSk{i + 1}", skHeader s!"CplcSk{i + 1}" s!"The kernel's completeness skeleton of `{fns[j]!.name}`, piece {k}." [j] ++
             okNs j (s!"/-- `{fns[j]!.name}`: its skeleton's piece {k} passes. -/\ntheorem skel_ok_{k} :\n    " ++
-              s!"B2C.Cplc.skelPart {sxOf j} {t} = true := by decide +kernel\n\n"))) ++
+              s!"B2C.Cplc.skelPart {sxOf j} {t} = true := by decide +kernel\n\n" ++
+              String.join (rs.zipIdx.map fun (r, m) =>
+                s!"/-- `{fns[j]!.name}`: its piece {k}'s atom rows, range {m}. -/\ntheorem rows_ok_{k}_{m} :\n    " ++
+                s!"B2C.Cplc.rowsOk {sxOf j} {r} = true := by decide +kernel\n\n")))) ++
       -- a large function's offsets by ranges, a module each
       ((js.filter (!small ·)).flatMap fun j => (cplcCuts[j - 1]!).zipIdx.map fun (c, k) => (j, k, c)).zipIdx.map
         fun ((j, k, (a, m, jn, rn, e, B)), i) =>

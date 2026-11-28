@@ -42,7 +42,7 @@ def RecIs (D : CD) (x : ℕ) : LAtom → Prop
   | .inK a b => kind x = 8 ∧ c0 x = a ∧ c1 x = b
   | .keccak ins outs inOdd outOdd => kind x = 9 ∧ outs = (List.range (c2 x)).map (c0 x + ·) ∧
       c1 x = (bif inOdd then 1 else 0) + (bif outOdd then 2 else 0) ∧
-      ∀ k < 13, bits (gv wWide D.wide (aux x)) (16 * k) 16 = ins.getD k 0
+      ∀ k < 13, bits (wideOf D x) (16 * k) 16 = ins.getD k 0
   | .addr p run => kind x = 10 ∧ c0 x = p ∧ run.head? = some (c1 x)
   | .none => kind x = 0
 

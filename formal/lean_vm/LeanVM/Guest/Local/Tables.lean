@@ -26,7 +26,8 @@ blocks and frame cells in 16.
 * **Segments** (`SegRec`, a `PTree` by index in code order): offsets `[start, stop)` without a
   jump, the exit at `stop` (`exitKind`: `exFall`, …), its target, the segment's block, and its
   counts of each of the six opcodes, the exit's `JUMP` included.
-* **Atoms** (`AtomRec`, a `PTree` by position, `Pos.lean`): the atom's kind, its values' frame
+* **Atoms** (`AtomRec`, by position, `Pos.lean`, in blocks of `atomB` positions, `blkGet`, so that
+  a walk in position order reads each block once): the atom's kind, its values' frame
   cells (up to five; a `keccak` or frame address's in a side list from `aux`), `aux` (a `load`'s
   offset, a constant's index), its block, and up to three witness offsets: the instructions its
   soundness rests on, each of whose run's block an ancestor of the atom's (dominance, `Layout.visits`).
@@ -97,8 +98,17 @@ structure AtomRec where
   /-- Witness `k < 3`, an offset plus one (`0`: none). -/
   wit : ℕ → ℕ
 
-/-- Slots of 181 bits: `kind` 4, five cells of 16, `aux` 20, `blk` 16, three witnesses of 20. -/
+/-- Records of 181 bits: `kind` 4, five cells of 16, `aux` 20, `blk` 16, three witnesses of 20, and a
+hint for the completeness skeleton that a value the atom uses is a selector. -/
 def atomW : ℕ := 181
+
+/-- Atoms by blocks of `32` positions. -/
+def atomB : ℕ := 32
+
+/-- Entry `k` of a table in blocks of `b` entries of `w` bits: block `k / b` is the `PTree`'s
+value at `k / b` (slots of `w·b + 1` bits), entry `k` its bits `[w·(k % b), w·(k % b) + w)`. -/
+noncomputable def blkGet (w b : ℕ) (t : Packed.PTree) (k : ℕ) : ℕ :=
+  fld ((Packed.PTree.get (w * b + 1) t (k / b)).getD 0) (w * (k % b)) w
 
 def AtomRec.ofNat (x : ℕ) : AtomRec :=
   ⟨fld x 0 4, fun k ↦ fld x (4 + 16 * k) 16, fld x 84 20, fld x 104 16, fun k ↦ fld x (120 + 20 * k) 20⟩
@@ -142,7 +152,7 @@ def pc (o : ℕ) : PcLane := PcLane.ofNat (Packed.Chunks.lane T.pcs pcW 64 o)
 
 noncomputable def seg (k : ℕ) : SegRec := SegRec.ofNat ((Packed.PTree.get segW T.segs k).getD 0)
 
-noncomputable def atom (q : ℕ) : AtomRec := AtomRec.ofNat ((Packed.PTree.get atomW T.atoms q).getD 0)
+noncomputable def atom (q : ℕ) : AtomRec := AtomRec.ofNat (blkGet atomW atomB T.atoms q)
 
 noncomputable def ctl (q : ℕ) : CtlRec := CtlRec.ofNat ((Packed.PTree.get ctlW T.ctls q).getD 0)
 

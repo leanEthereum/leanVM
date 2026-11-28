@@ -30,6 +30,9 @@ An offset's lane (`Local.PcLane`) names its block `bid`, a rule tag and two refe
 by its position plus one, a control statement by its index plus one, an arm block. A fact is in
 scope at block `B` when its block `b` has `b ≤ B < hi b` (`hi` from the layout's blocks).
 
+A number of more than 63 bits (a record, a block of a table) is never cased (`natSeq`): the kernel
+keys the result by the number's low word, and records sharing it make its caches collide.
+
 `pcOk` walks the code, the lanes and the layout's runs together with loose numbers as state: each
 offset's block is its run's, and each offset of tag `0` carries no obligation (no path runs it,
 or the skeleton never passes it); each other one passes its rule (`instrOk`, `jumpOk`).
@@ -67,9 +70,19 @@ def bits (x o w : ℕ) : ℕ := Nat.land (Nat.shiftRight x o) (Nat.sub (Nat.pow 
 /-- The value at `k`, `0` if none. -/
 noncomputable def gv (w : ℕ) (t : PTree) (k : ℕ) : ℕ := natSeq k fun k ↦ Option.getD (PTree.get w t k) 0
 
+/-- Block `i` of a table in blocks of `b` entries of `w` bits (`Local.blkGet`). -/
+noncomputable def blk (w b : ℕ) (t : PTree) (i : ℕ) : ℕ := gv (Nat.add (Nat.mul w b) 1) t i
+
+/-- Entry `k` of a table in blocks of `b` entries of `w` bits (`Local.blkGet`). -/
+noncomputable def gvB (w b : ℕ) (t : PTree) (k : ℕ) : ℕ :=
+  natSeq k fun k ↦ bits (blk w b t (Nat.div k b)) (Nat.mul w (Nat.mod k b)) w
+
 /-- Slot widths of the certificate's own tables. -/
-def wCst : ℕ := 129
-def wWide : ℕ := 209
+def wCst : ℕ := 128
+def wWide : ℕ := 208
+/-- The constants and `KECCAK` inputs by blocks, numbered by `aux` in position order. -/
+def cstB : ℕ := 32
+def wideB : ℕ := 16
 def wFrame : ℕ := 24
 def wSelf : ℕ := 21
 def wChain : ℕ := 65
@@ -86,10 +99,13 @@ noncomputable def anc (D : CD) (b B : ℕ) : Bool := Nat.blt b D.L.nb && Nat.ble
 
 /-! ## Facts -/
 
+/-- The atom at position `q`'s record (`Local.AtomRec`, `Local.Tables.atom`). -/
+noncomputable def atomRow (D : CD) (q : ℕ) : ℕ := gvB Local.atomW Local.atomB D.T.atoms q
+
 /-- The atom at position `a`'s record (`Local.AtomRec`), if its block encloses `B` (else `0`,
 kind none). -/
 noncomputable def atomIn (D : CD) (B a : ℕ) : ℕ :=
-  natSeq (gv Local.atomW D.T.atoms a) fun x ↦
+  natSeq (atomRow D a) fun x ↦
   bif anc D (bits x 104 16) B then x else 0
 
 def kind (x : ℕ) : ℕ := bits x 0 4
@@ -101,14 +117,17 @@ def c4 (x : ℕ) : ℕ := bits x 68 16
 def aux (x : ℕ) : ℕ := bits x 84 20
 
 /-- A constant atom's word, `k0 + 2^64·k1`. -/
-noncomputable def cstOf (D : CD) (x : ℕ) : ℕ := gv wCst D.cst (aux x)
+noncomputable def cstOf (D : CD) (x : ℕ) : ℕ := gvB wCst cstB D.cst (aux x)
+
+/-- A `KECCAK` atom's input cells, `16` bits each. -/
+noncomputable def wideOf (D : CD) (x : ℕ) : ℕ := gvB wWide wideB D.wide (aux x)
 
 /-- The word of cell `o` in block `B` by reference `r`: a fixed constant (`r = 0`), the constant
 atom at position `r - 1`, or `1` for its `ne` atom; `0` otherwise. -/
 noncomputable def kwOf (D : CD) (B o r : ℕ) : ℕ :=
   bif Nat.beq r 0 then natSeq (gv wStat D.stat o) (fun s ↦ bif Nat.beq (Nat.land s 3) 2 then Nat.shiftRight s 2 else 0)
   else natSeq (atomIn D B (Nat.sub r 1)) fun y ↦
-    bif Nat.beq (kind y) 1 then gv wCst D.cst (aux y) else bif Nat.beq (kind y) 6 then 1 else 0
+    bif Nat.beq (kind y) 1 then cstOf D y else bif Nat.beq (kind y) 6 then 1 else 0
 
 /-- `{x, y} = {a, b}`. -/
 def pairEq (x y a b : ℕ) : Bool := (Nat.beq x a && Nat.beq y b) || (Nat.beq x b && Nat.beq y a)
@@ -196,9 +215,8 @@ noncomputable def chainIn (D : CD) (B a : ℕ) : ℕ :=
   natSeq (gv wChain D.chain a) fun x ↦ bif anc D a B then x else 0
 
 /-- A list of cells packed, `16` bits each, the first lowest. -/
-def packL : List ℕ → ℕ
-  | [] => 0
-  | c :: cs => Nat.lor (Nat.land c 65535) (Nat.shiftLeft (packL cs) 16)
+noncomputable def packL (cs : List ℕ) : ℕ :=
+  List.rec (motive := fun _ ↦ ℕ) 0 (fun c _ r ↦ Nat.lor (Nat.land c 65535) (Nat.shiftLeft r 16)) cs
 
 /-- The next frame's cell `o`: `1 + 4c` a value's cell `c`, `2 + 4i` the header cell `i`, `3` a self cell. -/
 noncomputable def nxC (D : CD) (o : ℕ) : ℕ := gv wNx D.nx o
@@ -280,7 +298,7 @@ noncomputable def instrOk (D : CD) (P : PowTree) (pc B t r1 r2 : ℕ) : OffsetIn
       Nat.blt m0 65536 && Nat.blt m1 65536 && Nat.blt m2 65536 && Nat.blt m3 65536 &&
       Nat.blt (Nat.add tail 3) 65536 && Nat.blt b8 65536 && Nat.blt (Nat.add cap 3) 65536 &&
       Nat.beq (c1 x) (Nat.add (bif inOdd then 1 else 0) (bif outOdd then 2 else 0)) &&
-      Nat.beq (c2 x) oC.cellCount && Nat.beq (gv wWide D.wide (aux x)) (packL (keccakIns m0 m1 m2 m3 tail b8 cap))
+      Nat.beq (c2 x) oC.cellCount && Nat.beq (wideOf D x) (packL (keccakIns m0 m1 m2 m3 tail b8 cap))
   | .jump .. => false
 
 /-- Cell `o` holds a word of `K` in block `B` by the witness `w` (`3` bits of kind, `18` of reference). -/
