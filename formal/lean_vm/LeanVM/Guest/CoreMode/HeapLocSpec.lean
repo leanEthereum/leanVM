@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.HeapCSpec
 /-!
 # `okBody` toward `HeapCSpec`
 
-`okBody_parts`: what `HLoc.okBody` checks, one conjunct each (`items_mem`, `item_wit`, `item_def` split the item
+`okBody_parts`, `entryOk_parts`, `tabsOk_parts`: what `HLoc.okBody` checks, one conjunct each (`items_mem`, `item_wit`, `item_def` split the item
 check by kind). `okBody_params` and `okBody_loop` are `HeapCSpec`'s first two fields; its soundness field is the
 walk's (`HeapLocRow.lean`, `HeapLocItem.lean`).
 -/
@@ -58,18 +58,29 @@ theorem item_def {x : ℕ} (h : item T x = true) (hk : 7 ≤ x % 32) :
 
 /-- The walk's data of a body. -/
 def gOf (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) : G :=
-  ⟨T, pows, H.readT, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs⟩
+  ⟨T, pows, H.readT, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs, none⟩
+
+/-- **What `entryOk` checks.** -/
+theorem entryOk_parts {n m : ℕ} {H : HCert} (h : entryOk T n m H = true) :
+    tabsOk T n = true ∧ prodsOk T = true ∧ preOk T m H.sig.pre = true ∧
+      preROk T m H.sig.ghosts H.sig.preR = true := by
+  simp only [entryOk, Bool.and_eq_true] at h
+  exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
+
+/-- **What `tabsOk` checks.** -/
+theorem tabsOk_parts {n : ℕ} (h : tabsOk T n = true) : T.nS = 0 ∧ B0 T ∧ n < 1048575 := by
+  simp only [tabsOk, Bool.and_eq_true] at h
+  exact ⟨beq_t h.1.1, by simpa [B0, nmod] using beq_t h.1.2, blt_t h.2⟩
 
 /-- **What `okBody` checks.** -/
 theorem okBody_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okBody T pows sigOf f H n ends I = true) :
-    paramsN f.params 0 = true ∧ tabsOk T n = true ∧ H.fas = [] ∧ H.dups = [] ∧ H.arms = [] ∧ H.sig.term = [] ∧ prodsOk T = true ∧
-      preOk T f.params.length H.sig.pre = true ∧ preROk T f.params.length H.sig.ghosts H.sig.preR = true ∧
-      items T I = true ∧ ∃ st, walk (gOf T pows sigOf f H) f.body n ends ⟨I, [], 0, H.sig.preR.length, 0, 0⟩ =
-        some (n, st) ∧ done T st = true := by
-  simp only [okBody, natSeq_eq, Bool.and_eq_true, List.isEmpty_iff, Exec.Trie.seq_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hp, hfa⟩, hd⟩, ha⟩, ht⟩, htb⟩, hpr⟩, hpre⟩, hpreR⟩, hit⟩, hw⟩ := h
-  refine ⟨hp, htb, hfa, hd, ha, ht, hpr, hpre, hpreR, hit, ?_⟩
+    items T I = true ∧ paramsN f.params 0 = true ∧ H.fas = [] ∧ H.dups = [] ∧ H.arms = [] ∧ H.sig.term = [] ∧
+      entryOk T n f.params.length H = true ∧ ∃ st, walk (gOf T pows sigOf f H) f.body n ends
+        ⟨I, [], 0, H.sig.preR.length, 0, 0, 0⟩ = some (n, st) ∧ done T st = true := by
+  simp only [okBody, okBodyW, natSeq_eq, Bool.and_eq_true, List.isEmpty_iff, Exec.Trie.seq_eq] at h
+  obtain ⟨hit, ⟨⟨⟨⟨⟨⟨hp, hfa⟩, hd⟩, ha⟩, ht⟩, he⟩, hw⟩⟩ := h
+  refine ⟨hit, hp, hfa, hd, ha, ht, he, ?_⟩
   split at hw
   · rename_i p st hwk
     simp only [Bool.and_eq_true] at hw
@@ -81,7 +92,7 @@ theorem okBody_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HC
 theorem okBody_params {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okBody T pows sigOf f H n ends I = true) : f.params = (List.range f.params.length).map V.n := by
   rw [List.range_eq_range']
-  exact paramsN_eq _ 0 (okBody_parts h).1
+  exact paramsN_eq _ 0 (okBody_parts h).2.1
 
 /-- **`HeapCSpec.loop`** from `okBody`: no termination fact, so not a loop helper. -/
 theorem okBody_loop {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
@@ -94,19 +105,20 @@ theorem okBody_loop {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCe
 its end. -/
 theorem walk_spec {g : G} {ss : List Stmt} {n : ℕ} {ends : List ℕ} {st0 : WS} {p : ℕ} {st : WS}
     (h : walk g ss n ends st0 = some (p, st)) :
-    p = Local.sizeL ss ∧ ∃ (f : ℕ → WS) (I : List ℕ) (cn : Cn), f 0 = st0 ∧
+    p = Local.sizeL ss ∧ ∃ (f : ℕ → WS) (I : List ℕ) (cn : Cn) (cu : Cur), f 0 = st0 ∧
       (∀ q s c, Local.AtL ⟨n, 1048575, 0⟩ 0 ss q s c → step g (f q) q s c = some (f (q + 1))) ∧
-      run g n none ⟨n, 1048575, 0⟩ (f p).fr [] (f p).I ⟨(f p).nW, (f p).nR, (f p).nF, (f p).nE, 0⟩ = some (I, cn) ∧
-      st = ⟨I, [], cn.nW, cn.nR, cn.nF, cn.nE⟩ := by
+      run g n none ⟨n, 1048575, 0⟩ (f p).fr [] (f p).I ⟨(f p).nW, (f p).nR, (f p).nF, (f p).nE, (f p).nA, 0, 0⟩
+        Cur.e = some (I, cn, cu) ∧
+      st = ⟨I, [], cn.nW, cn.nR, cn.nF, cn.nE, cn.nA⟩ := by
   unfold walk at h
   split at h
   · rename_i p' st1 hf
     split at h
-    · rename_i I cn hr
+    · rename_i I cn cu hr
       cases h
       obtain ⟨hp, f, hf0, hf1, hfs⟩ := Local.foldL_spec ss hf
       simp only at hp hf1
-      refine ⟨by omega, f, I, cn, hf0, hfs, ?_, rfl⟩
+      refine ⟨by omega, f, I, cn, cu, hf0, hfs, ?_, rfl⟩
       rw [hf1]; exact hr
     · cases h
   · cases h

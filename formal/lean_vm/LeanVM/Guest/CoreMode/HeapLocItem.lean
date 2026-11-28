@@ -337,20 +337,17 @@ theorem defE_div (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x
   rw [← hd, ← hb]
   exact hev.symm
 
-/-- **A load's cell** (kind 7, not a constant `lv = 1`): the pointer's cell plus `r3`; `W[r4]`, if one, that cell
+/-- **A load's cell** (kind 7, a pointer's, `lv = 0`): the pointer's cell plus `r3`; `W[r4]`, if one, that cell
 of scope `X`. -/
-theorem defW_load (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c = true) (hlv : fld x 297 16 ≠ 1) :
+theorem defW_load (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c = true) (hlv : fld x 297 16 = 0) :
     (dec T c).addr S.σ = cellAt S.σ (V.n (fld x 45 1048576)) (fld x 65 1048576) ∧
       (fld x 85 1048576 ≠ 1048575 → fld x 85 1048576 < T.nW ∧ lane T.W (2 * fld x 85 1048576) = c ∧
         lane T.W (2 * fld x 85 1048576 + 1) = fld x 233 18446744073709551616) := by
   unfold defItem at h
   simp only [natSeq_eq, show Nat.beq 7 7 = true from rfl, Bool.cond_true, Bool.and_eq_true, Bool.or_eq_true] at h
   obtain ⟨hc, hw⟩ := h
-  have hl : Nat.beq (fld x 297 16) 1 = false := by
-    cases e : Nat.beq (fld x 297 16) 1
-    · rfl
-    · exact absurd (beq_t e) hlv
-  rw [hl, Bool.cond_false] at hc
+  rw [hlv, show Nat.beq 0 1 = false from rfl, show Nat.beq 0 2 = false from rfl, Bool.cond_false,
+    Bool.false_or] at hc
   refine ⟨ptrIs_addr hG hc, fun hn ↦ ?_⟩
   rcases hw with hw | hw
   · exact absurd (beq_t hw) hn
