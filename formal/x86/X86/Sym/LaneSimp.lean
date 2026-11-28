@@ -175,6 +175,14 @@ theorem extractLsb'_packedBinOp64 (op : BitVec 64 → BitVec 64 → BitVec 64) :
     unfold BitVec.drop
     rw [extractLsb'_extractLsb' _ _ _ _ _ (by omega), extractLsb'_extractLsb' _ _ _ _ _ (by omega)]
 
+/-- `extractLsb'_packedBinOp64` at a lane's bit offset `s`. -/
+theorem extractLsb'_packedBinOp64_at (op : BitVec 64 → BitVec 64 → BitVec 64) {w : Nat} (a b : BitVec w) (s : Nat)
+    (hs : s % 64 = 0) (hw : s + 64 ≤ w) :
+    (BitVec.packedBinOp 64 op a b).extractLsb' s 64 = op (a.extractLsb' s 64) (b.extractLsb' s 64) := by
+  have h := extractLsb'_packedBinOp64 op (s / 64) w a b (by omega)
+  rw [show 64 * (s / 64) = s by omega] at h
+  exact h
+
 /-- A lane of `shiftBytesLeft a 8` (`VPSLLDQ $8`): the low lane of the block moved up, zero below. -/
 theorem extractLsb'_shiftBytesLeft8 {n : Nat} (a : BitVec n) (s : Nat) (hs : s % 64 = 0) (hn : s + 64 ≤ n) :
     (a.shiftBytesLeft 8).extractLsb' s 64 = if s % 128 = 64 then a.extractLsb' (s - 64) 64 else 0#64 := by
@@ -198,6 +206,75 @@ theorem extractLsb'_shiftBytesLeft8 {n : Nat} (a : BitVec n) (s : Nat) (hs : s %
     congr 1; omega
   · have : ¬(s + t) / 8 % 16 ≥ 8 := by omega
     simp [this, h]
+
+/-- A 64-bit lane of 32-bit lanes `ofLanes` builds: two of them. -/
+theorem extractLsb'_ofLanes32_at {n : Nat} (f : Nat → BitVec 32) (s : Nat) (hs : s % 64 = 0) (hn : s + 64 ≤ n) :
+    (BitVec.ofLanes n 32 f).extractLsb' s 64 = f (s / 32 + 1) ++ f (s / 32) := by
+  apply eq_of_getLsbD_eq; intro t ht
+  have hb : (s + t) / 32 < n / 32 := by omega
+  have := lane_ofLanes (w := n) (c := 32) f (i := (s + t) / 32) (by decide) hb
+  have hbit := congrArg (fun v => v.getLsbD ((s + t) % 32)) this
+  simp only [BitVec.lane, getLsbD_extractLsb'] at hbit
+  have he : 32 * ((s + t) / 32) + (s + t) % 32 = s + t := Nat.div_add_mod _ _
+  rw [he] at hbit
+  simp only [show (s + t) % 32 < 32 from Nat.mod_lt _ (by decide), decide_true, Bool.true_and] at hbit
+  simp only [getLsbD_extractLsb', ht, decide_true, Bool.true_and, hbit, getLsbD_append]
+  by_cases hl : t < 32
+  · simp only [hl, ↓reduceIte]
+    congr 2 <;> omega
+  · simp only [hl, ↓reduceIte]
+    congr 2 <;> omega
+
+/-- Two adjacent 32-bit lanes are a 64-bit lane. -/
+theorem extractLsb'_append32 {n : Nat} (x : BitVec n) (j : Nat) :
+    x.extractLsb' (32 * (j + 1)) 32 ++ x.extractLsb' (32 * j) 32 = x.extractLsb' (32 * j) 64 := by
+  apply eq_of_getLsbD_eq; intro t ht
+  simp only [getLsbD_append, getLsbD_extractLsb', ht, decide_true, Bool.true_and]
+  by_cases hl : t < 32
+  · simp [hl]
+  · simp only [hl, ↓reduceIte, show t - 32 < 32 by omega, decide_true, Bool.true_and]
+    congr 1; omega
+
+/-- `extractLsb'_append32` at literal offsets, as simp meets them. -/
+theorem extractLsb'_append32_at {n : Nat} (x : BitVec n) (s t : Nat) (h : t = s + 32) :
+    x.extractLsb' t 32 ++ x.extractLsb' s 32 = x.extractLsb' s 64 := by
+  apply eq_of_getLsbD_eq; intro i hi
+  simp only [getLsbD_append, getLsbD_extractLsb', hi, decide_true, Bool.true_and]
+  by_cases hl : i < 32
+  · simp [hl]
+  · simp only [hl, ↓reduceIte, show i - 32 < 32 by omega, decide_true, Bool.true_and]
+    congr 1; omega
+
+/-- Doubling a word is shifting it left by one. -/
+theorem add_self_eq_shiftLeft (v : BitVec 64) : v + v = v <<< 1 := by
+  apply eq_of_toNat_eq
+  rw [toNat_add, toNat_shiftLeft, Nat.shiftLeft_eq]
+  omega
+
+/-- A 128-bit vector as its two lanes: `shuffleBytes` reads its index operand as a whole, so a proof states it by
+its lanes, which lane rewriting then simplifies. -/
+theorem shuffleBytes_lanes (t m : BitVec 128) :
+    t.shuffleBytes m = t.shuffleBytes (m.extractLsb' 64 64 ++ m.extractLsb' 0 64) := by
+  congr 1
+  apply eq_of_getLsbD_eq; intro i hi
+  simp only [getLsbD_append, getLsbD_extractLsb']
+  by_cases hl : i < 64
+  · simp [hl]
+  · simp only [hl, ↓reduceIte, show i - 64 < 64 by omega, decide_true, Bool.true_and]
+    congr 1; omega
+
+theorem extractLsb'_append64_lo (x y : BitVec 64) : (x ++ y).extractLsb' 0 64 = y := by
+  apply eq_of_getLsbD_eq; intro i hi
+  simp only [getLsbD_extractLsb', getLsbD_append, hi, decide_true, Bool.true_and, Nat.zero_add, ↓reduceIte]
+
+theorem extractLsb'_append64_hi (x y : BitVec 64) : (x ++ y).extractLsb' 64 64 = x := by
+  apply eq_of_getLsbD_eq; intro i hi
+  simp only [getLsbD_extractLsb', getLsbD_append, hi, decide_true, Bool.true_and, show ¬(64 + i < 64) by omega,
+    ↓reduceIte]
+  congr 1; omega
+
+theorem xor_left_comm' {n : Nat} (x y z : BitVec n) : x ^^^ (y ^^^ z) = y ^^^ (x ^^^ z) := by
+  rw [← BitVec.xor_assoc, BitVec.xor_comm x y, BitVec.xor_assoc]
 
 /-- Two vectors of 128 bits are equal when their two 64-bit lanes are. -/
 theorem eq_of_lanes128 {x y : BitVec 128} (h0 : x.extractLsb' 0 64 = y.extractLsb' 0 64)
@@ -228,5 +305,21 @@ theorem lane_vlow (w : AvxWidth) (x : BitVec 512) (s : Nat) (h : s + 64 ≤ w.bi
   BitVec.extractLsb'_take _ _ _ _ h
 
 end
+
+/-- Rewrites 64-bit lanes of vector values to scalar operations on lanes, reducing literal lane offsets and
+immediates. -/
+macro "lane_simp" : tactic => `(tactic| (
+  simp (disch := decide) only [lane_vext, lane_vlow, BitVec.extractLsb'_xor, BitVec.extractLsb'_or,
+    BitVec.extractLsb'_and, BitVec.extractLsb'_clmulLanes_at, BitVec.lane_eq_extractLsb',
+    BitVec.extractLsb'_ofLanes64_at, BitVec.extractLsb'_ofLanes128_at, BitVec.getLsbD_ofNat8_toNat,
+    BitVec.unpackLanes, BitVec.mapLanes, BitVec.extractLsb'_shiftBytesLeft8, BitVec.extractLsb'_packedBinOp64_at,
+    BitVec.shuffleDwords, BitVec.extractLsb'_ofLanes32_at, BitVec.take, BitVec.extractLsb'_append32_at,
+    BitVec.add_self_eq_shiftLeft, BitVec.lane, BitVec.extractLsb'_append64_lo, BitVec.extractLsb'_append64_hi,
+    Nat.reduceMul, Nat.reduceDiv, Nat.reduceMod, Nat.reduceAdd, Nat.reducePow, Nat.reduceShiftRight, Nat.reduceLT,
+    Nat.reduceEqDiff, Nat.reduceSub, ↓reduceIte, Bool.false_eq_true, beq_self_eq_true, Nat.reduceBEq, Nat.zero_add,
+    Nat.add_zero, BitVec.toNat_ofNat]
+  repeat (first
+    | rw [BitVec.extractLsb'_lanes4_0] | rw [BitVec.extractLsb'_lanes4_64] | rw [BitVec.extractLsb'_lanes4_128]
+    | rw [BitVec.extractLsb'_lanes4_192])))
 
 end X86
