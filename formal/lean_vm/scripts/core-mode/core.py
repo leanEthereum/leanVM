@@ -166,12 +166,12 @@ def res_items(k, po, name=None):
     """The residuals of `k`'s heap certificate when they are one list literal (`hcert.res := [...]`), or of its residual
     list `name` (`def name`, a chunk of `res`), as texts, else none."""
     s = datac_of(k, po)
-    head = f'\ndef {name} : List CoreMode.CRes :=\n  ' if name else '\n  res := '
-    i = s.find(head + '[')
-    if i < 0:
+    # a residual list `name` is `callc.py`'s `noncomputable def name : …`
+    m = re.search((r'\bdef %s : List CoreMode\.CRes :=\n  \[' % re.escape(name)) if name else r'\n  res := \[', s)
+    if not m:
         return []
     out, depth, cur = [], 0, ''
-    for ch in s[i + len(head):]:
+    for ch in s[m.end() - 1:]:
         if ch in ')]⟩':
             depth -= 1
             if depth == 0:
