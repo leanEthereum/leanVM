@@ -358,5 +358,309 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
         rw [show cap + (i - cap) = i by omega] at this
         exact hI.S _ this
 
+/-! ## Hints -/
+
+/-- A destination before layout, the executor's. -/
+def destOf : BitsDest → LeanVM.Prover.Exec.BitsDest
+  | .stack b => .stack b
+  | .heap p => .heap p
+
+/-- The executor's hint a hint before layout is, as far as cells go (`resolveHint`). -/
+inductive HintOf : LHint → LeanVM.Prover.Exec.Hint → Prop
+  | nextFrameAddress {o : ℕ} : HintOf .nextFrameAddress (.frameAddress o)
+  | loopConst {ptr : Cell} {f : String} {n tail size : ℕ} :
+      HintOf (.allocLoopFrames ptr f (.constant n) tail) (.alloc ptr size)
+  | loopBound {ptr cell : Cell} {f : String} {start tail size si tail' : ℕ} {k : K} :
+      HintOf (.allocLoopFrames ptr f (.bound cell start) tail) (.allocFrames ptr size cell k tail')
+  | allocFrame {ptr : Cell} {f : String} {size : ℕ} : HintOf (.allocFrame ptr f) (.alloc ptr size)
+  | allocFrameSel {ptr sel : Cell} {fs : List String} {sizes : List ℕ} :
+      HintOf (.allocFrameSel ptr sel fs) (.allocArm ptr sel sizes)
+  | frameAddress {o o' : ℕ} : HintOf (.resolved (.frameAddress o)) (.frameAddress o')
+  | allocFrames {ptr size bound si tail size' tail' : ℕ} {k : K} :
+      HintOf (.resolved (.allocFrames ptr size bound si tail)) (.allocFrames ptr size' bound k tail')
+  | alloc {ptr size size' : ℕ} : HintOf (.resolved (.alloc ptr size)) (.alloc ptr size')
+  | allocDyn {ptr size : ℕ} : HintOf (.resolved (.allocDyn ptr size)) (.allocDyn ptr size)
+  | allocSel {ptr sel : ℕ} {sizes sizes' : List ℕ} :
+      HintOf (.resolved (.allocSel ptr sel sizes)) (.allocArm ptr sel sizes')
+  | witnessStack {s : String} {base len : ℕ} :
+      HintOf (.resolved (.witnessStack s base len)) (.witnessStack s base len)
+  | witnessHeap {s : String} {ptr lo len : ℕ} :
+      HintOf (.resolved (.witnessHeap s ptr lo len)) (.witnessHeap s ptr lo len)
+  | log2Ceil {bits : BitsDest} {dst nbits floor : ℕ} :
+      HintOf (.resolved (.log2Ceil bits dst nbits floor)) (.log2Ceil (destOf bits) dst nbits floor)
+  | bitDecompose {v : ℕ} {bits : BitsDest} {n : ℕ} :
+      HintOf (.resolved (.bitDecompose v bits n)) (.bitDecompose v (destOf bits) n)
+  | bitDecomposeExp {v : ℕ} {bits : BitsDest} {n : ℕ} :
+      HintOf (.resolved (.bitDecomposeExp v bits n)) (.bitDecomposeExp v (destOf bits) n)
+  | digitDecomposeExp {v : ℕ} {d : BitsDest} {nbits nd db st : ℕ} {sc : Option ℕ} :
+      HintOf (.resolved (.digitDecomposeExp v d nbits nd db st sc))
+        (.digitDecomposeExp v (destOf d) nbits nd db st sc)
+  | windowsExp {v : ℕ} {d : BitsDest} {skip start width count : ℕ} :
+      HintOf (.resolved (.windowsExp v d skip start width count))
+        (.windowsExp v (destOf d) skip start width count)
+  | fieldLimbs {v base len : ℕ} : HintOf (.resolved (.fieldLimbs v base len)) (.fieldLimbs v base len)
+  | inverse {v dst : ℕ} : HintOf (.resolved (.inverse v dst)) (.inverse v dst)
+  | cellAddress {ptr cell : ℕ} : HintOf (.resolved (.cellAddress ptr cell)) (.cellAddress ptr cell)
+
+theorem grows_alloc (a : Track) (p n : ℕ) : Grows a (a.alloc p n) := fun _ h => Or.inl h
+
+theorem grows_pop_addRun (a : Track) (name : String) (b len : ℕ) :
+    Grows a ((a.pop name).addRun b len) := fun _ h => Or.inl h
+
+/-- The cells of a run written through a pointer cell holding `g^b`. -/
+theorem slot_run {a' : Track} {c b pos len : ℕ} (hM : M c = ofK (g ^ b))
+    (hlt : ∀ j < len, b + pos + j < maxCells)
+    (hw : ∀ j < len, a'.W (b + pos + j)) :
+    ∀ j < len, ∀ b', (M c).limb 0 * g ^ (pos + j) = g ^ b' → b' < maxCells → a'.W b' := by
+  intro j hj b' hm hb'
+  rw [hM, show (ofK (g ^ b)).limb 0 = g ^ b by simp, ← pow_add, ← add_assoc] at hm
+  have e := gpow_inj (lt_of_lt_of_le (hlt j hj) (by unfold maxCells; norm_num))
+    (lt_of_lt_of_le hb' (by unfold maxCells; norm_num)) hm
+  rw [← e]
+  exact hw j hj
+
+/-- A hint's run through `destIn`: the state after it holds of the track the executor's hint
+leaves, its run written. -/
+theorem destIn_sound {d : BitsDest} {pos len b : ℕ} (hd : destIn st d pos len = some st')
+    (hI : MInv M fp st a) (hg : Grows a a') (hD : DestA M a fp b (destOf d))
+    (hlt : ∀ j < len, b + pos + j < maxCells) (hw : ∀ j < len, a'.W (b + pos + j)) :
+    MInv M fp st' a' := by
+  cases d with
+  | stack base =>
+      cases hd
+      simp only [destOf, DestA] at hD
+      subst hD
+      exact hI.addRun hg fun k hk => by simpa [Nat.add_assoc] using hw k hk
+  | heap ptr =>
+      simp only [destIn] at hd
+      split at hd
+      · cases hd
+        simp only [destOf, DestA, PtrA] at hD
+        exact hI.addHRun hg (slot_run hD.2.1 hlt hw)
+      · cases hd
+
+/-- Every cell `b + j`, `j < len`, of a run below `U ≤ maxCells`. -/
+theorem runA_lt {vs : List E} {U b : ℕ} (h : RunA M U b vs) : ∀ j < vs.length, b + j < maxCells :=
+  fun j hj => lt_of_lt_of_le (h j hj).1 (h j hj).2.1
+
+/-- **A hint the check accepts**: the track the executor's hint leaves holds the check's state
+after it. -/
+theorem lhintIn_sound {C : LeanVM.Prover.Exec.Ctx} {U : ℕ} {cx : MCx} {fired : List Core.Hint} {h : LHint}
+    {h' : LeanVM.Prover.Exec.Hint} (hr : lhintIn cx fired st h = some st') (hh : HintOf h h')
+    (hI : MInv M fp st a) (hat : HintAt C M U fp a h' a') : MInv M fp st' a' := by
+  cases hh with
+  | nextFrameAddress => cases hr; obtain ⟨-, rfl⟩ := hat; exact hI
+  | loopConst =>
+      cases hr; obtain ⟨-, rfl⟩ := hat; exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
+  | loopBound =>
+      obtain ⟨-, rfl⟩ := need_some hr
+      obtain ⟨_, _, -, -, -, -, -, rfl⟩ := hat
+      exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
+  | allocFrame => cases hr; obtain ⟨-, rfl⟩ := hat; exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
+  | allocFrameSel =>
+      obtain ⟨-, rfl⟩ := need_some hr
+      obtain ⟨_, _, -, -, -, rfl⟩ := hat
+      exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
+  | frameAddress => cases hr; obtain ⟨-, rfl⟩ := hat; exact hI
+  | allocFrames =>
+      obtain ⟨-, rfl⟩ := need_some hr
+      obtain ⟨_, _, -, -, -, -, -, rfl⟩ := hat
+      exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
+  | alloc => cases hr; obtain ⟨-, rfl⟩ := hat; exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
+  | allocDyn =>
+      obtain ⟨-, rfl⟩ := need_some hr
+      obtain ⟨_, -, -, rfl⟩ := hat
+      exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
+  | allocSel =>
+      obtain ⟨-, rfl⟩ := need_some hr
+      obtain ⟨_, _, -, -, -, rfl⟩ := hat
+      exact hI.add (grows_alloc _ _ _) (Or.inr rfl)
+  | @witnessStack s base len =>
+      cases hr
+      obtain ⟨e, -, he, -, -, rfl⟩ := hat
+      exact hI.addRun (grows_pop_addRun _ _ _ _) fun k hk => Or.inr ⟨by omega, by omega⟩
+  | @witnessHeap s ptr lo len =>
+      obtain ⟨-, rfl⟩ := need_some hr
+      obtain ⟨b, e, hP, -, he, -, hR, rfl⟩ := hat
+      refine hI.addHRun (grows_pop_addRun _ _ _ _) (slot_run hP.2.1 (fun j hj => ?_) fun j hj => ?_)
+      · exact runA_lt hR j (he ▸ hj)
+      · exact Or.inr ⟨by omega, by omega⟩
+  | log2Ceil =>
+      obtain ⟨-, rfl⟩ := need_some hr
+      obtain ⟨_, -, -, -, -, -, -, rfl⟩ := hat
+      exact hI.add (grows_add _ _) (Or.inr rfl)
+  | bitDecompose =>
+      simp only [lhintIn, rhintIn] at hr
+      split at hr
+      · obtain ⟨-, -, b, hD, hR, rfl⟩ := hat
+        exact destIn_sound (pos := 0) hr hI (grows_add _ _) hD
+          (fun j hj => by simpa using runA_lt hR j (by simpa using hj))
+          fun j hj => Or.inr ⟨by omega, by omega⟩
+      · cases hr
+  | bitDecomposeExp =>
+      simp only [lhintIn, rhintIn] at hr
+      split at hr
+      · obtain ⟨-, -, _, b, -, -, -, hD, hR, rfl⟩ := hat
+        exact destIn_sound (pos := 0) hr hI (grows_add _ _) hD
+          (fun j hj => by simpa using runA_lt hR j (by simpa using hj))
+          fun j hj => Or.inr ⟨by omega, by omega⟩
+      · cases hr
+  | digitDecomposeExp =>
+      simp only [lhintIn, rhintIn] at hr
+      split at hr
+      · obtain ⟨-, -, _, _, b, -, -, -, -, hD, hR, rfl⟩ := hat
+        exact destIn_sound (pos := 0) hr hI (grows_add _ _) hD
+          (fun j hj => by simpa using runA_lt hR j (by simpa using hj))
+          fun j hj => Or.inr ⟨by omega, by omega⟩
+      · cases hr
+  | windowsExp =>
+      simp only [lhintIn, rhintIn] at hr
+      split at hr
+      · obtain ⟨-, -, b, hD, -, hR, rfl⟩ := hat
+        exact destIn_sound hr hI (grows_add _ _) hD
+          (fun j hj => by simpa using runA_lt hR j (by simpa using hj))
+          fun j hj => Or.inr ⟨by omega, by omega⟩
+      · cases hr
+  | fieldLimbs =>
+      obtain ⟨-, rfl⟩ := need_some hr
+      obtain ⟨-, -, -, rfl⟩ := hat
+      exact hI.addRun (grows_add _ _) fun k hk => Or.inr ⟨by omega, by omega⟩
+  | inverse =>
+      obtain ⟨-, rfl⟩ := need_some hr
+      obtain ⟨-, -, -, -, rfl⟩ := hat
+      exact hI.add (grows_add _ _) (Or.inr rfl)
+  | cellAddress =>
+      cases hr
+      obtain ⟨-, -, -, -, rfl⟩ := hat
+      exact hI.add (grows_add _ _) (Or.inr rfl)
+
+/-! ## Joins and atoms done -/
+
+theorem nmap_foldInsert {d : ℕ} : ∀ (l : List ℕ) (S : NMap Unit),
+    (l.foldl (fun m c => m.insert c ()) S).contains d = true ↔ d ∈ l ∨ S.contains d = true
+  | [], S => by simp
+  | c :: l, S => by
+      rw [List.foldl_cons, nmap_foldInsert l]
+      simp only [NMap.contains, NMap.get?_insert, List.mem_cons]
+      by_cases h : d = c <;> simp [h]
+
+theorem pmap_foldInsert {d : ℕ × ℕ} : ∀ (l : List (ℕ × ℕ)) (H : PMap Unit),
+    (l.foldl (fun m c => m.insert c ()) H).contains d = true ↔ d ∈ l ∨ H.contains d = true
+  | [], H => by simp
+  | c :: l, H => by
+      rw [List.foldl_cons, pmap_foldInsert l]
+      simp only [PMap.contains, PMap.get?_insert, List.mem_cons]
+      by_cases h : d = c <;> simp [h]
+
+/-- **A join's state holds of a track** that the state before the branch and the state at the end
+of the way taken hold of. -/
+theorem joinAll_sound {base w : MSt} {ws : List MSt} (hb : MInv M fp base a) (hw : w ∈ ws)
+    (hwI : MInv M fp w a) : MInv M fp (joinAll base ws) a := by
+  cases ws with
+  | nil => exact hb
+  | cons w0 rest =>
+      simp only [joinAll]
+      refine ⟨fun c hc => ?_, fun o k hk => ?_, fun c hc => ?_⟩
+      · rcases (nmap_foldInsert _ _).mp hc with hc | hc
+        · simp only [List.mem_filter, List.all_eq_true] at hc
+          exact hwI.S c (hc.2 w hw)
+        · exact hb.S c hc
+      · rcases (pmap_foldInsert _ _).mp hk with hk | hk
+        · simp only [List.mem_filter, List.all_eq_true] at hk
+          exact hwI.H o k (hk.2 w hw)
+        · exact hb.H o k hk
+      · rcases (nmap_foldInsert _ _).mp hc with hc | hc
+        · simp only [List.mem_filter, List.all_eq_true] at hc
+          exact hwI.ones c (hc.2 w hw)
+        · exact hb.ones c hc
+
+/-- **The names invariant**: once the check is done with a core atom but a hint, every value the
+atom names held in a cell has that cell written. -/
+theorem finish_names {cx : MCx} {at' : Atom} (h : finish cx st = some st') (hc : st.cur = some at')
+    (hh : ∀ x, at' ≠ .hint x) : ∀ v ∈ Memory.atomNames at', ∀ c, vcell cx.locs v = some c → st.has c = true := by
+  intro v hv c hvc
+  unfold finish at h
+  rw [hc] at h
+  have hn : namesIn cx st (Memory.atomNames at') = true := by
+    cases at' with
+    | hint x => exact absurd rfl (hh x)
+    | _ => exact (need_some h).1
+  simp only [namesIn, List.all_eq_true] at hn
+  have := hn v hv
+  rw [hvc] at this
+  exact this
+
+/-- **The names invariant at a hint**: the core hints firing with an instruction have their
+values' cells written once they fired. -/
+theorem fire_names {cx : MCx} {hs : List LHint} (h : fire cx st hs = some st') :
+    ∃ st1, hs.foldlM (lhintIn cx (st.hq.take (hs.countP isCoreHint))) st = some st1 ∧
+      st' = { st1 with hq := st.hq.drop (hs.countP isCoreHint) } ∧
+      ∀ x ∈ st.hq.take (hs.countP isCoreHint), ∀ v ∈ Memory.hintUses x, ∀ c,
+        vcell cx.locs v = some c → st1.has c = true := by
+  dsimp only [fire] at h
+  split at h
+  · next st1 hf =>
+    split at h
+    · next hok =>
+      cases h
+      simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
+      refine ⟨st1, hf, rfl, fun x hx v hv c hvc => ?_⟩
+      have := hok.2 x hx
+      simp only [namesIn, List.all_eq_true] at this
+      have := this v hv
+      rw [hvc] at this
+      exact this
+    · cases h
+  · cases h
+
+/-! ## The cells of the atom an instruction is of -/
+
+/-- A `DEREF` the check ties to a core load: the load's destination is in its destination cell,
+its pointer in its pointer cell (or shifted from it) and its offset the instruction's. -/
+theorem loadOk_cells {cx : MCx} {c : Atom} {o1 o2 o3 : Cell} (h : loadOk cx (some c) o1 o2 o3 = true) :
+    ∃ d p off, c = .load d p off ∧ vcell cx.locs d = some o3 ∧
+      ((cx.locs[p]? = some (.cell o1) ∧ o2 = off) ∨
+        ∃ ex, cx.locs[p]? = some (.shifted o1 ex) ∧ o2 = ex + off) := by
+  cases c with
+  | load d p off =>
+      simp only [loadOk, isCell, Bool.and_eq_true, beq_iff_eq] at h
+      refine ⟨d, p, off, rfl, h.1, ?_⟩
+      have h2 := h.2
+      split at h2
+      · next n e => simp only [Bool.and_eq_true, beq_iff_eq] at h2; exact Or.inl ⟨by rw [e, h2.1], h2.2⟩
+      · next n ex e => simp only [Bool.and_eq_true, beq_iff_eq] at h2; exact Or.inr ⟨ex, by rw [e, h2.1], h2.2⟩
+      · cases h2
+  | _ => simp [loadOk] at h
+
+/-- A `MUL x · y = z` the check solves through a core atom: a `mul d a b` on `z = d`, `x = a`,
+`y = b`, or (solving `y`) a range check's `k = x · y`. -/
+theorem solveAtom_cells {cx : MCx} {left : Bool} {x y z : Cell} {c : Atom}
+    (h : solveAtom cx left x y z c = true) :
+    (∃ d a b, c = .mul d a b ∧ vcell cx.locs d = some z ∧ vcell cx.locs a = some x ∧
+      vcell cx.locs b = some y) ∨
+    (left = false ∧ ∃ xv yv t1 t2 k, c = .rangeCheck xv yv t1 t2 k ∧ vcell cx.locs xv = some x ∧
+      vcell cx.locs yv = some y ∧ vcell cx.locs k = some z) := by
+  cases c with
+  | mul d a b =>
+      simp only [solveAtom, isCell, Bool.and_eq_true, beq_iff_eq] at h
+      exact Or.inl ⟨d, a, b, rfl, h.1.1, h.1.2, h.2⟩
+  | rangeCheck xv yv t1 t2 k =>
+      simp only [solveAtom, isCell, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not,
+        Bool.not_true] at h
+      exact Or.inr ⟨h.1.1.1, xv, yv, t1, t2, k, rfl, h.1.1.2, h.1.2, h.2⟩
+  | _ => simp [solveAtom] at h
+
+/-- info: 'LeanVM.Compiler.opIn_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms opIn_sound
+
+/-- info: 'LeanVM.Compiler.lhintIn_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms lhintIn_sound
+
+/-- info: 'LeanVM.Compiler.joinAll_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms joinAll_sound
+
 end
 end LeanVM.Compiler

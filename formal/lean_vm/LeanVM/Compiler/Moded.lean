@@ -107,10 +107,10 @@ way gained. -/
 def joinAll (base : MSt) (ws : List MSt) : MSt :=
   match ws with
   | [] => base
-  | w :: rest =>
-      let sA := w.aS.filter fun c => rest.all (·.has c)
-      let hA := w.aH.filter fun x => rest.all (·.hasH x.1 x.2)
-      let oA := w.aO.filter fun c => rest.all (·.ones.contains c)
+  | w :: _ =>
+      let sA := w.aS.filter fun c => ws.all (·.has c)
+      let hA := w.aH.filter fun x => ws.all (·.hasH x.1 x.2)
+      let oA := w.aO.filter fun c => ws.all (·.ones.contains c)
       { base with
         S := sA.foldl (fun m c => m.insert c ()) base.S,
         H := hA.foldl (fun m x => m.insert x ()) base.H,
@@ -235,9 +235,9 @@ def fire (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
   let k := hs.countP isCoreHint
   let fired := st.hq.take k
   match hs.foldlM (lhintIn cx fired) st with
-  | some st =>
-      if fired.length == k && fired.all (fun h => namesIn cx st (hintUses h)) then
-        some { st with hq := st.hq.drop k }
+  | some st1 =>
+      if fired.length == k && fired.all (fun h => namesIn cx st1 (hintUses h)) then
+        some { st1 with hq := st.hq.drop k }
       else none
   | none => none
 
@@ -435,15 +435,15 @@ def chkS (cx : MCx) : PStmt → Bool → List Stmt → MSt → Option (MSt × Li
   | .call hs c, _, cs, st =>
       match drain cx st cs with
       | some (st, s :: rest) =>
-          let ok := match s with
-            | .call f args rets => f == c.callee && cellsIn cx st args && args.length == c.args.length &&
-                rets.length == c.rets.length
-            | .callIf cv f args => f == c.callee && cellsIn cx st (cv :: args) &&
-                args.length == c.args.length && c.rets.isEmpty
-            | _ => false
-          if !ok then none else
           match fire cx st hs with
           | some st =>
+              let ok := match s with
+                | .call f args rets => f == c.callee && cellsIn cx st args &&
+                    args.length == c.args.length && rets.length == c.rets.length
+                | .callIf cv f args => f == c.callee && cellsIn cx st (cv :: args) &&
+                    args.length == c.args.length && c.rets.isEmpty
+                | _ => false
+              if !ok then none else
               let st := st.add c.entry
               let st0 := match c.loop with
                 | some (.bound cell _) => need (st.has cell) (st.add c.nfp)
@@ -462,9 +462,9 @@ def chkS (cx : MCx) : PStmt → Bool → List Stmt → MSt → Option (MSt × Li
   | .loopNext hs callee nfp entry oc one args consts, _, cs, st =>
       match drain cx st cs with
       | some (st, .callIf cv f as :: rest) =>
-          if !(f == callee && cellsIn cx st (cv :: as) && as.length == args.length) then none else
           match fire cx st hs with
           | some st =>
+              if !(f == callee && cellsIn cx st (cv :: as) && as.length == args.length) then none else
               let st := st.add entry
               let argsOk := args.zipIdx.all fun (a, k) =>
                 (consts.lookup k).isSome || (st.has a && st.has one)
@@ -475,10 +475,10 @@ def chkS (cx : MCx) : PStmt → Bool → List Stmt → MSt → Option (MSt × Li
   | .dispatch hs callees nfp joinCell x entry one _ args rets, _, cs, st =>
       match drain cx st cs with
       | some (st, .dispatch _ fs as rs :: rest) =>
-          if !(fs == callees && cellsIn cx st as && as.length == args.length &&
-              rs.length == rets.length) then none else
           match fire cx st (hs ++ [.allocFrameSel nfp x callees]) with
           | some st =>
+              if !(fs == callees && cellsIn cx st as && as.length == args.length &&
+                  rs.length == rets.length) then none else
               match storeArgs st nfp args with
               | some st =>
                   let st := ((st.addH nfp 1).add joinCell).addH nfp 0
