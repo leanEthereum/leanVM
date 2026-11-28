@@ -33,7 +33,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: formal/lean_vm/scripts/guest-export
+          workspaces: formal/lean_vm/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The guest's bytecode (`Statement/Data`) is not committed: `guest-export` writes it from this
       # repository's sources, as `regen-guest.sh`'s first step does, before the checks below read it.
@@ -397,12 +397,7 @@ jobs:
       # registry dependencies cached, as in rust.yml; only `main` saves.
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            formal/lean_vm/scripts/guest-export
-            formal/lean_vm/scripts/whir-fold-table
-            formal/lean_vm/scripts/rust-verifier-cli
-            formal/lean_vm/scripts/wire-diff
-            . -> target
+          workspaces: formal/lean_vm/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The files derived from the guest are not committed (`formal/.gitignore`): `regen-guest.sh`
       # writes them from this repository's sources, building the Lean generators it runs.

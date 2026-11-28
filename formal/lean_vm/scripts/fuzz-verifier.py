@@ -85,7 +85,7 @@ from proofio import batch, limit, parse_phases, parse_wire, u32
 
 ROOT = Path(__file__).resolve().parent.parent
 LEAN_EXE = ROOT / ".lake" / "build" / "bin" / "leanvm-verify"
-RUST_EXE = ROOT / "scripts" / "rust-verifier-cli" / "target" / "release" / "leanvm-rust-verify"
+RUST_EXE = ROOT / "scripts" / "target" / "release" / "leanvm-rust-verify"
 
 
 # The honest proof's mutation positions ----------------------------------------------------------

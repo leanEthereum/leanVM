@@ -8,11 +8,12 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
-# Its own workspace, not a member of leanVM's, whose members still inherit that one's settings.
-[workspace]
+# For its feature only (below).
+[package.metadata.cargo-machete]
+ignored = ["keccak256"]
 
 [dependencies]
 pcs = { package = "experimental_pcs", path = "../../../../crates/experimental_prover/pcs" }
-
-[profile.release]
-codegen-units = 1
+# keccak256's `std`, which guest-export's `lean_xmss` turns on: without it, the crates over keccak256 that the two share
+# would build twice.
+keccak256 = { path = "../../../../crates/keccak256", features = ["std"] }

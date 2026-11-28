@@ -125,7 +125,7 @@ export_guest() {
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
   step "the guest's bytecode (guest-export)"
   cargo build --release --manifest-path lean_vm/scripts/guest-export/Cargo.toml
-  capped lean_vm/scripts/guest-export/target/release/guest-export lean_vm
+  capped lean_vm/scripts/target/release/guest-export lean_vm
   rescan Statement
 }
 rescan() {
