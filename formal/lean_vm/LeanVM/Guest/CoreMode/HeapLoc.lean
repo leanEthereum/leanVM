@@ -1111,11 +1111,27 @@ def basesIs (T : Tabs) (m gh : ℕ) (l : List (ℕ × ℕ)) : ℕ → Bool :=
     (fun be _ r j => Nat.blt be.1 (Nat.add m gh) && Nat.blt 0 be.2 && Nat.blt be.2 2048 &&
       Nat.beq (lane T.BE j) (Nat.add (Nat.mul (slotV m be.1) 2048) be.2) && r (j + 1)) l
 
-/-- The cell `c` is the signature cell `cc` at the slots (`slotV`). -/
+/-- **`basesIs` reading `BE` by a cursor** `u` at lane `j` (`basesIsC_eq`): the entries in order, a shift each, one
+descent of the table's tree per chunk, where `lane` descends it per entry. -/
+def basesIsC (T : Tabs) (m gh : ℕ) (l : List (ℕ × ℕ)) : ℕ → ℕ → Bool :=
+  List.rec (motive := fun _ => ℕ → ℕ → Bool) (fun _ _ => true)
+    (fun be _ r j u => Nat.blt be.1 (Nat.add m gh) && Nat.blt 0 be.2 && Nat.blt be.2 2048 &&
+      Nat.beq (Nat.mod u 18446744073709551616) (Nat.add (Nat.mul (slotV m be.1) 2048) be.2) &&
+      r (j + 1) (adv T.BE j u)) l
+
+theorem basesIsC_eq (T : Tabs) (m gh : ℕ) :
+    ∀ (l : List (ℕ × ℕ)) (j : ℕ), basesIsC T m gh l j (cur T.BE j) = basesIs T m gh l j
+  | [], _ => rfl
+  | be :: l, j => by
+    show (_ && Nat.beq (Nat.mod (cur T.BE j) 18446744073709551616) _ && basesIsC T m gh l (j + 1) (adv T.BE j _)) =
+      (_ && Nat.beq (lane T.BE j) _ && basesIs T m gh l (j + 1))
+    rw [adv_cur, basesIsC_eq T m gh l (j + 1), lane_cur]
+
+/-- The cell `c` is the signature cell `cc` at the slots (`slotV`): its bases read by a cursor (`basesIsC`). -/
 def cellIs (T : Tabs) (m gh c : ℕ) (cc : CCell) : Bool :=
   natSeq (lane T.B (Nat.div c 4294967296)) fun bi =>
     Nat.beq (Nat.mod c 4294967296) cc.off && Nat.blt cc.off 4294967296 &&
-      Nat.beq (Nat.mod bi 256) cc.bases.length && basesIs T m gh cc.bases (Nat.div bi 256)
+      Nat.beq (Nat.mod bi 256) cc.bases.length && basesIsC T m gh cc.bases (Nat.div bi 256) (cur T.BE (Nat.div bi 256))
 
 /-- The cell `c` is the monomial `cc` over values (below `2^21`, each its own slot). -/
 def cellV (T : Tabs) (c : ℕ) (cc : CCell) : Bool := cellIs T 2097152 0 c cc

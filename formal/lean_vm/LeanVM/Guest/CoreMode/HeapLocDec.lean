@@ -290,7 +290,7 @@ theorem basesIs_spec {m gh : ℕ} : ∀ (l : List (ℕ × ℕ)) (j : ℕ), bases
 theorem dec_cellIs {m gh c : ℕ} {cc : CCell} (h : cellIs T m gh c cc = true) :
     dec T c = ⟨cc.bases.map (fun be ↦ (slotV m be.1, be.2)), cc.off⟩ ∧ cc.off < 4294967296 ∧
       ∀ be ∈ cc.bases, be.1 < m + gh := by
-  simp only [cellIs, natSeq_eq, Bool.and_eq_true, nmod, ndiv] at h
+  simp only [cellIs, natSeq_eq, basesIsC_eq, Bool.and_eq_true, nmod, ndiv] at h
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
   have h1 := beq_t h1; have h2 := blt_t h2; have h3 := beq_t h3
   obtain ⟨hb, hl⟩ := basesIs_spec cc.bases _ h4
