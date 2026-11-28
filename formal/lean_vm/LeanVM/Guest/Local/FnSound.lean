@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Guest.Local.CallSound
 public import LeanVM.Guest.Local.MatchSound
 
 /-!
@@ -16,7 +15,7 @@ public import LeanVM.Guest.Local.MatchSound
 Each statement's transfer (`stmtOk_of`) comes from its position's check (`LCert.Chk`) and `Obl`,
 what the check does not test yet: an atom's witnesses before its block's limit, an `ite`'s
 `IteObl`, a `ret`'s limit and post bounds, a `match`'s `MatchObl`, a call's `CallObl`, a
-conditional call's `CallIfObl`, and a dispatch's transfer itself. `localOk_run` assembles them through
+dispatch's `DispatchObl` and a conditional call's `CallIfObl`. `localOk_run` assembles them through
 `localOk_run_of` into `Check.checkWins_run`'s conclusion, the remaining assumptions gathered in
 `LocalFacts`.
 -/
@@ -28,16 +27,16 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 public section
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {D : LCert} {code : List OffsetInstruction} {entry Kb : ℕ}
-  {P : Spots} {C : Cert} {CR : CallRel} {G : Glob} {Prog : Program} {cert : String → Cert}
+  {P : Spots} {C : Cert} {G : Glob} {Prog : Program} {cert : String → Cert}
   {A : String → K → List E → List E → Prop}
 
 /-- **What a statement's transfer needs beyond its check**, at position `q` of segment `i`: an
 atom's witnesses before its block's atom limit, at most the block's landing; an `ite`'s
 `IteObl`; a `ret`'s atom limit within its block and the post bounds once its anchor is reached;
-a `match`'s `MatchObl`, a call's `CallObl` and a conditional call's `CallIfObl`; and, until the
-check covers it, a dispatch's transfer itself. -/
+a `match`'s `MatchObl`, a call's `CallObl`, a dispatch's `DispatchObl` and a conditional call's
+`CallIfObl`. -/
 def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
-    (fp : K) (entry Kb : ℕ) (C : Cert) (CR : CallRel) (nargs : ℕ) (main : Bool) (i : ℕ) (c : Ctx) (e q : ℕ)
+    (fp : K) (entry : ℕ) (C : Cert) (main : Bool) (i : ℕ) (c : Ctx) (_ q : ℕ)
     (rest : List Stmt) : Stmt → Prop
   | .atom a =>
     D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) (D.lay.blk (AtomRec.ofNat (D.recAt q)).blk).cs
@@ -49,9 +48,8 @@ def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : 
       (PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post)
   | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
   | .call f args rets => CallObl D code P G L fp entry i q f args rets rest
+  | .dispatch v fs args rets => DispatchObl D code P G L fp entry i q v fs args rets rest
   | .callIf _ f args => CallIfObl D code P G L fp entry C main i q f args rest
-  | s => StmtOk CR L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb i)
-      (FinR D code P L fp entry i) c e q rest s
 
 /-- **A statement's transfer** from its check and `Obl`, the callees' contracts given. -/
 theorem stmtOk_of (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
@@ -59,7 +57,7 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main)
     (hC : ∀ j, FunSpecLtReached guestProgram L Kb (G.sig j).entry (Pre G L j) (Post Prog G L cert A j))
     {i e q : ℕ} {c : Ctx} {rest : List Stmt}
-    {s : Stmt} (hO : Obl D code P G L fp entry Kb C (RL Prog L cert A) nargs main i c e q rest s)
+    {s : Stmt} (hO : Obl D code P G L fp entry C main i c e q rest s)
     (hat : AtL (bodyCtx P.body) 0 P.body q s c)
     (hnext : ∀ s' rest', rest = s' :: rest' → AtL (bodyCtx P.body) 0 P.body (q + size s) s' c)
     (hchk : D.Chk C.facts q c s) :
@@ -71,7 +69,7 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   | ret vs => exact ret_ok B hinj hcells hhdr hat hchk hO.1 hO.2
   | match_ => exact match_ok B hinj hcells hat hchk hO
   | call => exact call_ok B hinj hcells hC hat hchk hO
-  | dispatch => exact hO
+  | dispatch => exact dispatch_ok B hinj hcells hC hat hchk hO
   | callIf => exact callIf_ok B hinj hcells hC hat hnext hchk hO
 
 theorem atL_appL {c c' : Ctx} {q : ℕ} {s : Stmt} {l2 : List Stmt} :
@@ -110,7 +108,7 @@ to come, then a lemma): contexts naming one block, the cells `Cert.locs`' (`cell
 ahead at the body's start and at each cut, the cuts' starts in order, and each statement's
 `Obl` once its cut's facts hold. -/
 structure LocalFacts (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob)
-    (L : MemoryImage κ) (fp : K) (entry Kb : ℕ) (C : Cert) (CR : CallRel) (nargs : ℕ) (main : Bool) : Prop where
+    (L : MemoryImage κ) (fp : K) (entry : ℕ) (C : Cert) (main : Bool) : Prop where
   inj : CtxInj D
   cells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0
   cuts : P.m = C.cuts.length
@@ -119,7 +117,7 @@ structure LocalFacts (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ
   hand : ∀ i < P.m, Ahead D code P (i + 1) 0 (sizeL (P.body.take (C.cutAt (i + 1)).start))
     (segOf P.body (fun i ↦ (C.cutAt i).start) P.m (i + 1)) (P.cutPos (i + 1))
   obl : ∀ i ≤ P.m, CutKn G L fp C i →
-    EachL (Obl D code P G L fp entry Kb C CR nargs main i) (bodyCtx P.body)
+    EachL (Obl D code P G L fp entry C main i) (bodyCtx P.body)
       (segEnd P.body (fun i ↦ (C.cutAt i).start) P.m i) (sizeL (P.body.take (C.cutAt i).start))
       (segOf P.body (fun i ↦ (C.cutAt i).start) P.m i)
 
@@ -141,7 +139,7 @@ facts (`Base`, the header, the root, every position's check) and `LocalFacts`. -
 theorem localOk_run {main : Bool} {k : ℕ} (B : Base D f.code L fp f.entryPc C.facts)
     (hhdr : D.headerOk f cf C = true) (hroot : RootOk D (sizeL cf.body))
     (hchk : D.Chks C.facts (bodyCtx cf.body) 0 cf.body) (hP : P.body = cf.body)
-    (LF : LocalFacts D f.code P G L fp f.entryPc k C (RL Prog L cert A) cf.params.length main)
+    (LF : LocalFacts D f.code P G L fp f.entryPc C main)
     (hfind : Prog.find? cf.name = some cf) (hκ : κ ≤ 32) (hfp : C.facts.fpOne = true → fp = 1)
     (hcert : cert cf.name = C) (hsem : SemHolds G L fp C.sem)
     (hC : ∀ j, FunSpecLtReached guestProgram L k (G.sig j).entry (Pre G L j) (Post Prog G L cert A j))
