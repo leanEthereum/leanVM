@@ -329,10 +329,10 @@ theorem rangesCover_find : ∀ (ts : List (ℕ × ℕ × ℕ)) (a o n : ℕ), ra
 
 /-- What the paths' check says of offset `o`: one that acts is its own next acting offset; one that
 does not is `plainOk`, and the offset after it, also of the code, has its next acting offset. -/
-def LCert.SpineAt (D : LCert) (o : ℕ) : Prop :=
-  (laneAct (D.lane o) = 1 → laneNA (D.lane o) = o) ∧
-    (laneAct (D.lane o) ≠ 1 → D.plainOk o (D.lane o) = true ∧ o + 1 < D.lay.n ∧
-      laneNA (D.lane o) = laneNA (D.lane (o + 1)))
+structure LCert.SpineAt (D : LCert) (o : ℕ) : Prop where
+  act : laneAct (D.lane o) = 1 → laneNA (D.lane o) = o
+  plain : laneAct (D.lane o) ≠ 1 → D.plainOk o (D.lane o) = true ∧ o + 1 < D.lay.n ∧
+    laneNA (D.lane o) = laneNA (D.lane (o + 1))
 
 theorem mod_lane (y w : ℕ) : Nat.mod y (Nat.pow 2 w) = lane y w 0 := by rw [lane_zero_right]; rfl
 

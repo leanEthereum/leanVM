@@ -48,6 +48,70 @@ end
 
 public section
 
+section Straight
+
+variable {D : LCert} (hsp : ∀ o < D.lay.n, D.SpineAt o)
+include hsp
+
+/-- **Each offset's next acting offset** is at or after it, and an offset of the code. -/
+theorem na_bound : ∀ d o, o + d = D.lay.n → o < D.lay.n → o ≤ laneNA (D.lane o) ∧ laneNA (D.lane o) < D.lay.n
+  | 0, o, h, ho => by omega
+  | d + 1, o, h, ho => by
+    by_cases ha : laneAct (D.lane o) = 1
+    · rw [(hsp o ho).1 ha]; exact ⟨le_rfl, ho⟩
+    · obtain ⟨-, h1, h2⟩ := (hsp o ho).2 ha
+      have := na_bound d (o + 1) (by omega) h1
+      rw [h2]; omega
+
+/-- **What `straight` accepts**: no offset from `o` up to `t` acts. -/
+theorem straight_spec {o t : ℕ} (h : D.straight o t = true) : o ≤ t ∧ Straight D o t := by
+  simp only [LCert.straight, Bool.or_eq_true, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq, Nat.ble_eq] at h
+  rcases h with rfl | ⟨⟨hot, hon⟩, htn⟩
+  · exact ⟨le_rfl, fun y h1 h2 ↦ absurd h2 (by omega)⟩
+  have key : ∀ d, o + d < laneNA (D.lane o) → o + d < D.lay.n ∧ laneAct (D.lane (o + d)) ≠ 1 ∧
+      laneNA (D.lane (o + d)) = laneNA (D.lane o) := by
+    intro d
+    induction d with
+    | zero =>
+      intro hd
+      refine ⟨hon, fun ha ↦ ?_, rfl⟩
+      have := (hsp o hon).1 ha
+      omega
+    | succ d ih =>
+      intro hd
+      obtain ⟨h1, h2, h3⟩ := ih (by omega)
+      obtain ⟨-, h4, h5⟩ := (hsp _ h1).2 h2
+      refine ⟨h4, fun ha ↦ ?_, by rw [show o + (d + 1) = o + d + 1 by omega, ← h5, h3]⟩
+      have := (hsp _ h4).1 ha
+      rw [← h5, h3] at this
+      omega
+  refine ⟨hot.le, fun y h1 h2 ↦ ?_⟩
+  obtain ⟨h3, h4, -⟩ := key (y - o) (by omega)
+  rw [show o + (y - o) = y by omega] at h3 h4
+  exact ⟨h3, ((hsp y h3).2 h4).1⟩
+
+end Straight
+
+theorem Straight.trans {D : LCert} {o z t : ℕ} (h1 : Straight D o z) (h2 : Straight D z t) : Straight D o t :=
+  fun y h3 h4 ↦ if hy : y < z then h1 y h3 hy else h2 y (by omega) h4
+
+/-- **The code is shorter than `done`**: its last offset is in a block's range, whose end is a
+lane's field of 20 bits. -/
+theorem n_lt_done {D : LCert} {code : List OffsetInstruction} (hY : D.lay.ok = true) (hD : D.LanesSpec code) :
+    D.lay.n ≤ done := by
+  rcases Nat.eq_zero_or_pos D.lay.n with h0 | h0
+  · rw [h0]; exact Nat.zero_le _
+  have hc : D.lay.n - 1 < code.length := by rw [← hD.1]; omega
+  obtain ⟨ins, hins⟩ : ∃ ins, code[D.lay.n - 1]? = some ins := ⟨_, List.getElem?_eq_getElem hc⟩
+  obtain ⟨-, r, hr, -, -, hce⟩ := hD.2 _ _ hins
+  have h1 := (Layout.run_range hY hr).2
+  have h2 : laneCe (D.lane (D.lay.n - 1)) < 2 ^ 20 := by
+    show fld _ 204 20 < 2 ^ 20
+    exact Nat.mod_lt _ (by decide)
+  rw [hce] at h2
+  unfold done
+  omega
+
 section Layout
 
 variable {Y : Layout} {Hd : ℕ → Prop}
