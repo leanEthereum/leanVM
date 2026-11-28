@@ -16,7 +16,8 @@ public import LeanVM.Guest.Compiled.Cpl.Placed
 
 `guestConds`: every function of the guest passes the per-function conditions of
 `ProgramCompleteStmt`, from the per-function test `cplOkAll` (its scoped, no-self-call and
-temporaries-apart components and its static test's loop component). Then
+temporaries-apart components and its static test's loop component) and its name shorter than 256
+bytes (`guest_names_short`, by the kernel). Then
 `guest_run_complete` is `program_complete` at `W0`, the guest compiled by the back end
 (`guest_compiles`), counting no arms separately.
 -/
@@ -33,17 +34,29 @@ theorem placedAs_unique {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : Traced
   obtain ⟨hn, hnd⟩ := Complete.placed_names hW
   exact List.inj_on_of_nodup_map (hn ▸ hnd) h.1 h'.1 (h.2.trans h'.2.symm)
 
+/-- Every function's name is shorter than a tail key, in bytes (the kernel reads a string's bytes
+fast, its characters slowly). -/
+theorem guest_names_short : coreProgram.all (fun g => Nat.blt g.name.utf8ByteSize 256) = true := by
+  decide +kernel
+
+theorem guest_name_short {tf : TracedFn} (htf : tf ∈ W0.p) : tf.core.name.utf8ByteSize < 256 := by
+  have hc : W0.core = coreProgram := guestWorld_core
+  have hm : tf.core ∈ coreProgram := by
+    rw [← hc]; exact List.mem_map_of_mem htf
+  exact Nat.blt_eq.mp (List.all_eq_true.mp guest_names_short _ hm)
+
 /-- **Every function of the guest passes the per-function conditions.** -/
 theorem guestConds : ∀ tf ∈ W0.p, Complete.FnConds W0 tf := by
   intro tf htf
+  have hsh := guest_name_short htf
   rw [W0_p] at htf
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp htf
   have hi' : i < core_count% := GuestPiece.guestTraced_length ▸ hi
   obtain ⟨hat, hpa, -⟩ := guest_placed hi
   have hF := cplOkWith_spec (cplOkWith_of hat (CplEval.cplOkAll i hi'))
-  rw [← List.getD_eq_getElem _ default hi]
+  rw [← List.getD_eq_getElem _ default hi] at hsh ⊢
   exact ⟨hF.isScoped, hF.noSelf, hF.sfacts.loop,
-    fun pf hp => placedAs_unique W0_compiled hpa hp ▸ hF.apart⟩
+    fun pf hp => placedAs_unique W0_compiled hpa hp ▸ hF.apart, hsh⟩
 
 /-- **The guest is complete through the back end**: on the honest memory of every run of its
 core IR at the back end's frame sizes and cells, the compiled guest runs from `main`'s entry at
