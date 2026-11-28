@@ -15,7 +15,7 @@
 
   ## Main definitions
 
-  * `csBudget`, `PreB`, `SpecB`, `keyOf`, `cntG`, `preG`, `plcG`, `CommonB`, `LInv1B`, `LInv2B`, `LInv3B`
+  * `csBudget`, `PreB`, `SpecB`, `keyOf`, `CommonB`, `LInv1B`, `LInv2B`, `LInv3B`
 
   ## Main results
 
@@ -61,56 +61,6 @@ def keyOf (m : MachineState) (regs : Reg → Word) (j : Nat) : Nat :=
   ((m.getMem (regs .x11 + BitVec.ofNat 64 (16 * j)) >>> (regs .x13 <<< 61 >>> 58 &&& 63#64).toNat) &&&
     255#64).toNat
 
-/-- The block after the counting loop's first `j` items: word `b + 1` counts the keys `b`. -/
-def cntG (f : Nat → Nat) (j b : Nat) : Nat := if b = 0 then 0 else cnt f (b - 1) j
-
-/-- The block after the prefix sums' first `j` words: words up to `j` the keys below, the others the counts. -/
-def preG (f : Nat → Nat) (n j b : Nat) : Nat := if b ≤ j then below f b n else cnt f (b - 1) n
-
-/-- The block after the placing loop's first `j` items: the keys below `b` and the keys `b` placed. -/
-def plcG (f : Nat → Nat) (n j b : Nat) : Nat := below f b n + cnt f b j
-
-theorem cntG_step (f : Nat → Nat) (j c : Nat) :
-    (if c = f j + 1 then cntG f j (f j + 1) + 1 else cntG f j c) = cntG f (j + 1) c := by
-  unfold cntG
-  by_cases h : c = f j + 1
-  · subst h; simp [cnt_succ_eq]
-  · simp only [h, ↓reduceIte]
-    by_cases h0 : c = 0
-    · simp [h0]
-    · simp only [h0, ↓reduceIte]; rw [cnt_succ_ne f (by omega)]
-
-theorem preG_zero (f : Nat → Nat) (n b : Nat) : cntG f n b = preG f n 0 b := by
-  unfold cntG preG
-  by_cases h : b = 0
-  · simp [h, below_zero]
-  · simp [h, show ¬ b ≤ 0 by omega]
-
-theorem preG_step (f : Nat → Nat) (n j c : Nat) :
-    (if c = j + 1 then preG f n j (j + 1) + preG f n j j else preG f n j c) = preG f n (j + 1) c := by
-  unfold preG
-  by_cases h : c = j + 1
-  · subst h; simp [below_succ]; omega
-  · simp only [h, ↓reduceIte]
-    by_cases h1 : c ≤ j
-    · simp [h1, show c ≤ j + 1 by omega]
-    · simp [h1, show ¬ c ≤ j + 1 by omega]
-
-theorem plcG_zero (f : Nat → Nat) (n b : Nat) (hb : b ≤ 256) : preG f n 256 b = plcG f n 0 b := by
-  simp [preG, plcG, hb, cnt]
-
-theorem plcG_step (f : Nat → Nat) (n j c : Nat) :
-    (if c = f j then plcG f n j (f j) + 1 else plcG f n j c) = plcG f n (j + 1) c := by
-  unfold plcG
-  by_cases h : c = f j
-  · subst h; simp [cnt_succ_eq]; omega
-  · simp only [h, ↓reduceIte]; rw [cnt_succ_ne f (Ne.symm h)]
-
-theorem add_ofNat (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 (a + b) := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
-  rw [← Nat.add_mod]
-
 /-- Word `K` of the block at its offset. -/
 theorem addrK (S K : Word) : S + K <<< 3 = S + BitVec.ofNat 64 (8 * K.toNat) := by
   congr 1; apply BitVec.eq_of_toNat_eq
@@ -145,30 +95,6 @@ theorem item_word {env : Env} {m M : MachineState} {top x : Word} {regs : Reg �
   subst e
   exact item_keep hF hsr hlim hnx (by rw [toNat_add_ofNat (by have := hI.2.1; omega)]; have := hI.2.1; omega)
 
-/-- **A call keeps the block** when the block is below `NEXT` at the call and apart from what it may write. -/
-theorem StartsAt.frame {env : Env} {M M' : MachineState} {S top' : Word} {out' : Word → Prop} {g : Nat → Nat}
-    (h : StartsAt M S g) (hF : env.Frame top' out' M M') (hS1 : S.toNat + 2056 ≤ (env.next M).toNat)
-    (hnx : (env.next M).toNat ≤ env.heapEnd.toNat) (hout : ∀ a, out' a → S.toNat + 2056 ≤ a.toNat) :
-    StartsAt M' S g :=
-  h.keep fun b hb => hF.2.2 _ fun hw => by
-    have hlay := env.layout
-    have e := addr_toNat (S := S) (by omega) hb
-    rcases hw with ⟨h1, -⟩ | ⟨h1, -⟩ | h | h
-    · rw [e] at h1; omega
-    · rw [e] at h1; omega
-    · have := congrArg BitVec.toNat h; rw [e] at this; omega
-    · have := hout _ h; rw [e] at this; omega
-
-/-- A block whose `2056` bytes are zero holds zeros. -/
-theorem starts_zero {M : MachineState} {S : Word} (hS8 : S.toNat % 8 = 0) (hS : S.toNat + 2056 < 2 ^ 64)
-    (hz : ∀ k, k < 2056 → M.getByte (S + BitVec.ofNat 64 k) = 0#8) : StartsAt M S (fun _ => 0) := by
-  intro b hb
-  apply eq_of_forall_extractByte
-  intro k hk
-  have ha : (S + BitVec.ofNat 64 (8 * b)).toNat % 8 = 0 := by rw [addr_toNat hS hb]; omega
-  rw [← getByte_aligned ha hk, BitVec.add_assoc, add_ofNat, hz _ (by omega)]
-  simp [extractByte]
-
 /-- What every part after `memset` keeps, beyond `Common`: `NEXT` at the block's end, the block at most `7` bytes
     above the entry's `NEXT`. -/
 def CommonB (env : Env) (m : MachineState) (top ret S : Word) (regs : Reg → Word) (R : Reg → Word)
@@ -181,14 +107,14 @@ def LInv1B (env : Env) (m : MachineState) (top ret S : Word) (regs : Reg → Wor
   CommonB env m top ret S regs R M ∧ R .x9 = regs .x11 ∧ R .x21 = regs .x13 ∧
     R .x10 = (regs .x13 <<< 61) >>> 58 ∧
     ∃ j, j + k + 1 = (regs .x12).toNat ∧ (R .x11).toNat = (regs .x11).toNat + 16 * j ∧
-      StartsAt M S (cntG (keyOf m regs) j)
+      StartsAt 256 M S (cntG (keyOf m regs) j)
 
 /-- The prefix sums' head with `k + 1` words left, the first `j` words summed. -/
 def LInv2B (env : Env) (m : MachineState) (top ret S : Word) (regs : Reg → Word) (k : Nat) (R : Reg → Word)
     (M : MachineState) : Prop :=
   CommonB env m top ret S regs R M ∧ R .x9 = regs .x11 ∧ R .x21 = regs .x13 ∧ R .x11 = S + 2056#64 ∧
     ∃ j, j + k + 1 = 256 ∧ (R .x10).toNat = S.toNat + 8 + 8 * j ∧
-      StartsAt M S (preG (keyOf m regs) (regs .x12).toNat j)
+      StartsAt 256 M S (preG (keyOf m regs) (regs .x12).toNat j)
 
 /-- The placing loop's head with `k + 1` items left, the first `j` placed. -/
 def LInv3B (env : Env) (m : MachineState) (top ret S P : Word) (regs : Reg → Word) (k : Nat) (R : Reg → Word)
@@ -198,7 +124,7 @@ def LInv3B (env : Env) (m : MachineState) (top ret S P : Word) (regs : Reg → W
     M.getMem (regs .x10) = regs .x12 ∧ M.getMem (regs .x10 + 8#64) = P ∧ M.getMem (regs .x10 + 16#64) = regs .x12 ∧
     S.toNat + 2056 ≤ P.toNat ∧
     ∃ j, j + k + 1 = (regs .x12).toNat ∧ (R .x9).toNat = (regs .x11).toNat + 16 * j ∧
-      StartsAt M S (plcG (keyOf m regs) (regs .x12).toNat j)
+      StartsAt 256 M S (plcG (keyOf m regs) (regs .x12).toNat j)
 
 /-- A word of the block from its offset. -/
 theorem addr_eq {S x : Word} {b : Nat} (hS : S.toNat + 2056 < 2 ^ 64) (hb : b ≤ 256)
@@ -212,7 +138,7 @@ theorem loop2 {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
     {Q : State rvIsa → Prop} {ret top S : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hW : Windows env top m)
     (hk3 : ∀ R M, (CommonB env m top ret S regs R M ∧ R .x9 = regs .x11 ∧ R .x21 = regs .x13 ∧
-      StartsAt M S (plcG (keyOf m regs) (regs .x12).toNat 0)) →
+      StartsAt 256 M S (plcG (keyOf m regs) (regs .x12).toNat 0)) →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 100, ret, top⟩ :: rest, R, M⟩) :
     ∀ k R M, LInv2B env m top ret S regs k R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 88, ret, top⟩ :: rest, R, M⟩ := by
@@ -233,7 +159,7 @@ theorem loop2 {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
   have eA := addr_eq (x := R .x10) (b := j + 1) hS (by omega) (by omega)
   have eB : R .x10 + 18446744073709551608#64 = S + BitVec.ofNat 64 (8 * j) :=
     addr_eq hS (by omega) (by rw [e8]; omega)
-  have hst' : StartsAt (M.setMem (R .x10) (MachineState.getMem M (R .x10) +
+  have hst' : StartsAt 256 (M.setMem (R .x10) (MachineState.getMem M (R .x10) +
       MachineState.getMem M (R .x10 + 18446744073709551608#64))) S (preG (keyOf m regs) (regs .x12).toNat (j + 1)) := by
     rw [eB, eA, hst (j + 1) (by omega), hst j (by omega), add_ofNat]
     exact (hst.store hS (by omega)).congr fun c _ => preG_step _ _ j c
@@ -250,7 +176,7 @@ theorem loop2 {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
       omega
     subst hj255
     exact hk3 _ _ ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hS1, by rw [m5]; exact hS2, hS8, m1, m2,
-      m3, m4⟩, by rw [m5]; exact hnB, hSB⟩, rfl, rfl, hst'.congr fun c hc => plcG_zero _ _ c hc⟩
+      m3, m4⟩, by rw [m5]; exact hnB, hSB⟩, rfl, rfl, hst'.congr fun c hc => plcG_zero _ hc⟩
 
 set_option rv_sym.heap true in
 /-- **The counting loop**, from its head to the prefix sums' head. -/
@@ -295,7 +221,7 @@ theorem loop1 {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
     obtain ⟨m1, m2, m3, m4, m5⟩ := store8 (v := MachineState.getMem M (S + (MachineState.getMem M (R .x11) >>>
       (regs .x13 <<< 61 >>> 58 &&& 63#64).toNat &&& 255#64) <<< 3 + 8#64) + 1#64) (by omega) hF hSt hcode hsl
       (by rw [eA]; omega) (by rw [eA]; omega)
-    have hst' : StartsAt (M.setMem (S + (MachineState.getMem M (R .x11) >>> (regs .x13 <<< 61 >>> 58 &&&
+    have hst' : StartsAt 256 (M.setMem (S + (MachineState.getMem M (R .x11) >>> (regs .x13 <<< 61 >>> 58 &&&
         63#64).toNat &&& 255#64) <<< 3 + 8#64) (MachineState.getMem M (S + (MachineState.getMem M (R .x11) >>>
         (regs .x13 <<< 61 >>> 58 &&& 63#64).toNat &&& 255#64) <<< 3 + 8#64) + 1#64)) S
         (cntG (keyOf m regs) (j + 1)) := by
@@ -359,7 +285,7 @@ theorem loop3 {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
     place_lt (keyOf m regs) (by omega)
   have hv64 : plcG (keyOf m regs) (regs .x12).toNat j (keyOf m regs j) < 2 ^ 64 := by omega
   have hst3 : ∀ A A' v v' : Word, S.toNat + 2056 ≤ A.toNat → S.toNat + 2056 ≤ A'.toNat →
-      StartsAt (((M.setMem A v).setMem A' v').setMem (S + (MachineState.getMem M (R .x9) >>> (regs .x13 <<< 61 >>>
+      StartsAt 256 (((M.setMem A v).setMem A' v').setMem (S + (MachineState.getMem M (R .x9) >>> (regs .x13 <<< 61 >>>
         58 &&& 63#64).toNat &&& 255#64) <<< 3) (((M.setMem A v).setMem A' v').getMem (S + (MachineState.getMem M
         (R .x9) >>> (regs .x13 <<< 61 >>> 58 &&& 63#64).toNat &&& 255#64) <<< 3) + 1#64)) S
         (plcG (keyOf m regs) (regs .x12).toNat (j + 1)) := by
@@ -448,7 +374,7 @@ theorem tail {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i
     (hown : env.Owned m top (regs .x10) 24) (hwin : InWin env (regs .x10) 24) (hal8 : (regs .x10).toNat % 8 = 0)
     (hsr : top.toNat ≤ (regs .x10).toNat) (hfit : Fits env csBudget regs m) :
     ∀ R M, (CommonB env m top ret S regs R M ∧ R .x9 = regs .x11 ∧ R .x21 = regs .x13 ∧
-      StartsAt M S (plcG (keyOf m regs) (regs .x12).toNat 0)) →
+      StartsAt 256 M S (plcG (keyOf m regs) (regs .x12).toNat 0)) →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 100, ret, top⟩ :: rest, R, M⟩ := by
   intro R M hI
   have hlay := env.layout
@@ -525,19 +451,19 @@ theorem tail {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i
       ⟨by omega, by simp only [Layouts.Vec.byteSize]; omega⟩ (Runtime.MemsetT.InWin.sub hwin (by omega) (by omega))
       (by rcases hown.1 with h | h <;> omega) hF3 hret3_15 (by rw [hret3_19, c2]) hsl3
     have q0 : MachineState.getMem (MachineState.setMem m3 (regs .x10 + 16#64) (regs .x12)) (regs .x10) = regs .x12 := by
-      rw [MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega), hk3 _ ⟨by omega, by omega⟩,
-        r0]
+      rw [MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega),
+        hk3 _ ⟨by omega, by omega⟩, r0]
     have q8 : MachineState.getMem (MachineState.setMem m3 (regs .x10 + 16#64) (regs .x12)) (regs .x10 + 8#64) =
         r1 .x10 := by
       rw [MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega),
         hk3 _ ⟨by omega, by omega⟩, r8]
-    have sA : StartsAt m1 S (plcG (keyOf m regs) (regs .x12).toNat 0) :=
+    have sA : StartsAt 256 m1 S (plcG (keyOf m regs) (regs .x12).toNat 0) :=
       hst0.keep fun b hb => keep1_2 _ (.inl (by rw [addr_toNat hS hb]; omega))
     have hx10 : S.toNat + 2056 ≤ (regs .x10).toNat := by omega
     have sB := ((sA.store_ne hS (a := regs .x10) (v := regs .x12) (.inr hx10)).store_ne hS (a := regs .x10 + 8#64)
       (v := r1 .x10) (.inr (by rw [e8]; omega))).store_ne hS (a := regs .x10 + 16#64) (v := 0#64)
       (.inr (by rw [e16]; omega))
-    have sC : StartsAt m3 S (plcG (keyOf m regs) (regs .x12).toNat 0) :=
+    have sC : StartsAt 256 m3 S (plcG (keyOf m regs) (regs .x12).toNat 0) :=
       sB.keep fun b hb => keep3_2 _ (.inl (by rw [nx2, addr_toNat hS hb]; omega)) fun hb' => by
         have := hcout _ hb'; rw [addr_toNat hS hb] at this; omega
     have sD := sC.store_ne hS (a := regs .x10 + 16#64) (v := regs .x12) (.inr (by rw [e16]; omega))
@@ -615,7 +541,7 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       unfold InRange at hr
       rw [hk', h2056] at hr
       omega
-    have hz : StartsAt m3 (r1 .x10) (fun _ => 0) :=
+    have hz : StartsAt 256 m3 (r1 .x10) (fun _ => 0) :=
       starts_zero hret1_17 hS64 fun k hk => (hret3_17 k (by rw [h2056]; exact hk)).trans rfl
     have hfin := tail (S := r1 .x10) hp hL (by omega) hnA hnC hnP hnH hal hcp hpb hhe hk hstop hpre_3 hpre_5 hpre_14
       hpre_13 hB hown hpre_8 hpre_9 hsr hpre_12

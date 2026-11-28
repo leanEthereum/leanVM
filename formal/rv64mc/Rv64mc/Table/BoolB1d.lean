@@ -9,6 +9,8 @@
     precondition; it does not allocate (budget `0`).
   * `countingSortPairsB`, `countingSortPairsW`: `counting_sort::<(u64, u16), _>` with no abort under `Fits` of
     `16 n + 2070`, the result's slot in a caller's frame.
+  * `countingSortUsizeB`, `countingSortUsizeW`: `counting_sort::<usize, _>` with no abort under `Fits` of
+    `8 keys + 8 n + 22`, every item a member's index whose key is below `keys`.
 
   ## Main results
 
@@ -21,6 +23,8 @@ import Rv64mc.Table.VecT
 import Rv64mc.Table.CopyUseT
 import Rv64mc.Proof.Bytecode.IsValidEncodingB
 import Rv64mc.Proof.Bytecode.CountingSortPairsB
+import Rv64mc.Proof.Bytecode.CountingSortUsizeB
+import Rv64mc.Table.BoolB1a2
 import Rv64mc.Gen.Link.Verifier.Bytecode
 
 namespace Rv64mc.Table.BoolB1d
@@ -65,6 +69,23 @@ theorem countingSortPairsW :
   HoldsT.within (Pre := CountingSortPairsB.PreB) (countingSortPairsB env hnext)
     (fun hE => countingSortPairsB (env.lowerHeap hE) hnext) fun _ _ _ _ _ h hE => CountingSortPairsB.preB_lower h hE
 
+theorem countingSortUsizeB :
+    CountingSortUsizeB.SpecB env (liftProg fns) Idx.Verifier.Bytecode.CountingSortUsizeBlockMembersClosure0
+      Needs.Verifier.Bytecode.CountingSortUsizeBlockMembersClosure0 :=
+  CountingSortUsizeB.total env _ _ Verifier.Bytecode.CountingSortUsizeBlockMembersClosure0.link
+    Verifier.Bytecode.CountingSortUsizeBlockMembersClosure0.tmpl_eq
+    Verifier.Bytecode.CountingSortUsizeBlockMembersClosure0.wf (by decide) (by decide) (by decide) (by decide)
+    (by decide) (BoolB1a2.tryAllocateInW env hnext) (BoolB1a.allocW env hnext) (Table.CopyUseT.memcpy env)
+    (Table.RuntimeT.panicBoundsCheck env) (Table.RuntimeT.handleError env)
+
+theorem countingSortUsizeW :
+    HoldsT env (liftProg fns) Idx.Verifier.Bytecode.CountingSortUsizeBlockMembersClosure0
+      Needs.Verifier.Bytecode.CountingSortUsizeBlockMembersClosure0 (CountingSortUsizeB.PreB env)
+      (fun r m r' m' => Proof.Runtime.CloneT.ClonePostT env 8 r m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + CountingSortUsizeB.csuBudget r m) Spec.Runtime.SretVecOut :=
+  HoldsT.within (Pre := CountingSortUsizeB.PreB) (countingSortUsizeB env hnext)
+    (fun hE => countingSortUsizeB (env.lowerHeap hE) hnext) fun _ _ _ _ _ h hE => CountingSortUsizeB.preB_lower h hE
+
 end
 
 end Rv64mc.Table.BoolB1d
@@ -84,3 +105,11 @@ end Rv64mc.Table.BoolB1d
 /-- info: 'Rv64mc.Table.BoolB1d.countingSortPairsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1d.countingSortPairsW
+
+/-- info: 'Rv64mc.Table.BoolB1d.countingSortUsizeB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1d.countingSortUsizeB
+
+/-- info: 'Rv64mc.Table.BoolB1d.countingSortUsizeW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1d.countingSortUsizeW
