@@ -2,12 +2,14 @@
   Rv64mc.Proof.Bus.BusBalT.TotalC
 
   **A third total contract of `verify_bus_balance` (index 48)**, `specTC`: `specTB`'s precondition, frame and stop,
-  and the postcondition `PostTC`, `PostT` and `ClaimsFresh` (unless `Err`, the claims' buffer empty, or at or above
-  `NEXT` at the entry and apart from every piece of the bus forms it returns). `walk` (42) writes into that buffer
-  (the claims' pushes) and then reads the bus forms and the objects older than the entry, which `ClaimsFresh` keeps
-  apart. `totalC` is `total` with the epilogue `fin_okC` (every cut from the claims on carries the facts `FInv`'s
-  `ClaimsFresh` needs: `ClaimsC`, `LInv`'s pointer bound, `OInv`'s `CSep`); `totalC'` discharges its two part
-  hypotheses as `total'` does. `specTC_specTB`: the third contract gives the second.
+  and the postcondition `PostTC`, `PostT` and `ClaimsFresh` (unless `Err`, the claims' capacity `0`, or their
+  buffer at or above `NEXT` at the entry and apart from every piece of the bus forms it returns). `walk` (42) writes
+  into that buffer (the claims' pushes) and then reads the bus forms and the objects older than the entry, which
+  `ClaimsFresh` keeps apart. `totalC` is `total` with the epilogue `fin_okC` (every cut from the claims on carries
+  the facts `FInv`'s `ClaimsFresh` needs: `ClaimsC`, `LInv`'s pointer bound, `OInv`'s `CSep`); `totalC'`
+  discharges its two part hypotheses as `total'` does. `specTC_specTB`: the third contract gives the second.
+  `busForms_congr`: the bus forms read alike by a memory agreeing on their pieces, for a caller writing into the
+  claims' buffer.
 
   ## Main definitions
 
@@ -15,7 +17,7 @@
 
   ## Main results
 
-  * `fin_okC`, `totalC`, `totalC'`, `specTC_specTB`
+  * `fin_okC`, `totalC`, `totalC'`, `specTC_specTB`, `busForms_congr`
 -/
 
 import Rv64mc.Proof.Bus.BusBalT.Full
@@ -186,6 +188,97 @@ theorem totalC' (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
       (fun hstop hstk h16 hW hC k M1 t1 t2 t3 cnt htail R M h =>
         bloop env p i L hp hL hnCo hnAs hnPw hnM hnFE hnPb hnF hcon hadd hpw hem hfev hpb hsf hstop hstk h16 hW hC
           k M1 t1 t2 t3 cnt htail R M h))
+
+section
+open Rv64mc.Proof.Layout.FormReprT
+open Rv64mc.Proof.Runtime.GrowOne (rvCapAt_eq rvPtrAt_eq)
+open Rv64mc.Proof.Runtime.VecHdrT (vecCap_eq vecPtr_eq vecLen_eq)
+
+/-- **The bus forms read alike** by a memory agreeing on every piece of them (`FPiece`), `NEXT` no lower: a caller
+    that writes only outside the pieces (such as into the claims' buffer `ClaimsFresh` puts apart from them) keeps
+    `BusFormsT` and the pieces. -/
+theorem busForms_congr {env : Env} {P : Word} {n : Nat} {M M' : MachineState} (hBF : BusFormsT env M P n)
+    (hN : (env.next M).toNat ≤ (env.next M').toNat)
+    (hk : ∀ c : Word, FPiece M P n c → M'.getMem c = M.getMem c) :
+    BusFormsT env M' P n ∧ ∀ b, FPiece M' P n b ↔ FPiece M P n b := by
+  have hNx := (env.next M).isLt
+  have hP : n ≠ 0 → P.toNat + 24 * n ≤ (env.next M).toNat := fun hn => by
+    rcases hBF.1 with h | ⟨-, -, h⟩
+    · omega
+    · exact h
+  have eE : ∀ i, i < n → (P + BitVec.ofNat 64 (24 * i)).toNat = P.toNat + 24 * i := fun i hi =>
+    toNat_add_ofNat (by have := hP (by omega); omega)
+  have hB : ∀ i, i < n → (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat = 0 ∨
+      (vecPtr M (P + BitVec.ofNat 64 (24 * i))).toNat + 24 * (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat ≤
+        (env.next M).toNat := fun i hi => by
+    rcases (vecT_buf (hBF.2 i hi).1).1 with h | ⟨-, h, -⟩
+    · exact .inl h
+    · unfold Env.Live at h; exact .inr (by omega)
+  have eH : ∀ i s, i < n → s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat →
+      (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)).toNat =
+        (vecPtr M (P + BitVec.ofNat 64 (24 * i))).toNat + 24 * s := fun i s hi hs' =>
+    toNat_add_ofNat (by rcases hB i hi with h | h <;> omega)
+  have hA : ∀ i, i < n → vecPtr M' (P + BitVec.ofNat 64 (24 * i)) = vecPtr M (P + BitVec.ofNat 64 (24 * i)) ∧
+      vecLen M' (P + BitVec.ofNat 64 (24 * i)) = vecLen M (P + BitVec.ofNat 64 (24 * i)) ∧
+      vecCap M' (P + BitVec.ofNat 64 (24 * i)) = vecCap M (P + BitVec.ofNat 64 (24 * i)) := fun i hi => by
+    have e := eE i hi
+    have hPn := hP (by omega)
+    exact hdr3 (by omega) fun c hc1 hc2 => hk c (.inl ⟨by omega, by omega⟩)
+  have hAw : ∀ i, i < n → ∀ c : Word, (P + BitVec.ofNat 64 (24 * i)).toNat ≤ c.toNat →
+      c.toNat < (P + BitVec.ofNat 64 (24 * i)).toNat + 24 → M'.getMem c = M.getMem c := fun i hi c hc1 hc2 => by
+    have e := eE i hi
+    have hPn := hP (by omega)
+    exact hk c (.inl ⟨by omega, by omega⟩)
+  have hH : ∀ i s, i < n → s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat →
+      ∀ c : Word, (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)).toNat ≤ c.toNat →
+        c.toNat < (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)).toNat + 24 →
+        M'.getMem c = M.getMem c := fun i s hi hs' c hc1 hc2 => by
+    have e := eH i s hi hs'
+    have hBi := (hB i hi).resolve_left (by omega)
+    exact hk c (.inr (.inl ⟨i, hi, by omega, by omega⟩))
+  have hT : ∀ i s, i < n → s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat →
+      ∀ c : Word, InRange (vecPtr M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)))
+        (40 * (vecCap M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s))).toNat) c →
+        M'.getMem c = M.getMem c := fun i s hi hs' c hc => hk c (.inr (.inr ⟨i, s, hi, hs', .inl hc⟩))
+  have hFF : ∀ i s, i < n → s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat →
+      ∀ b, FormFoot M' (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)) b ↔
+        FormFoot M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)) b := fun i s hi hs' => by
+    have e := eH i s hi hs'
+    have hBi := (hB i hi).resolve_left (by omega)
+    obtain ⟨-, ⟨-, -, b3, -⟩, b5⟩ := ((hBF.2 i hi).2 s hs').1
+    rw [rvCapAt_eq, rvPtrAt_eq, ← vecCap_eq, ← vecPtr_eq] at b3
+    refine foot_congr b5 (hdr3 (by omega) (hH i s hi hs')) ?_ (hT i s hi hs')
+    rcases b3 with b | ⟨-, b, -⟩
+    · omega
+    · unfold Env.Live at b; omega
+  have piece : ∀ b, FPiece M' P n b ↔ FPiece M P n b := by
+    intro b
+    unfold FPiece
+    refine or_congr Iff.rfl (or_congr (exists_congr fun i => ?_) (exists_congr fun i => exists_congr fun s => ?_))
+    · refine ⟨fun ⟨hi, hb⟩ => ⟨hi, ?_⟩, fun ⟨hi, hb⟩ => ⟨hi, ?_⟩⟩
+      · rwa [(hA i hi).1, (hA i hi).2.1] at hb
+      · rwa [(hA i hi).1, (hA i hi).2.1]
+    · refine ⟨fun ⟨hi, hs', hb⟩ => ?_, fun ⟨hi, hs', hb⟩ => ?_⟩
+      · rw [(hA i hi).1] at hb
+        rw [(hA i hi).2.1] at hs'
+        exact ⟨hi, hs', (hFF i s hi hs' b).1 hb⟩
+      · refine ⟨hi, by rwa [(hA i hi).2.1], ?_⟩
+        rw [(hA i hi).1]
+        exact (hFF i s hi hs' b).2 hb
+  refine ⟨⟨?_, fun i hi => ?_⟩, piece⟩
+  · rcases hBF.1 with h | ⟨h, h', h''⟩
+    · exact .inl h
+    · exact .inr ⟨h, h', by omega⟩
+  · refine ⟨vecT_keep (hBF.2 i hi).1 hN (hAw i hi), fun s hs' => ?_⟩
+    rw [(hA i hi).1]
+    rw [(hA i hi).2.1] at hs'
+    have e := eH i s hi hs'
+    have hBi := (hB i hi).resolve_left (by omega)
+    have hlc := ((hBF.2 i hi).2 s hs').1.2.2
+    exact ((hBF.2 i hi).2 s hs').keep hN (fun c h1' h2' => hH i s hi hs' c h1' h2')
+      fun c h1' h2' => hT i s hi hs' c ⟨h1', by omega⟩
+
+end
 
 end Rv64mc.Proof.Bus.BusBalT
 
