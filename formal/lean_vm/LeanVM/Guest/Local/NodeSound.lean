@@ -41,6 +41,8 @@ public section
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {D : LCert} {code : List OffsetInstruction} {entry : ℕ}
 
+theorem node_def (k : ℕ) : NodeRec.ofNat (Packed.RTree.get nodeW nodeC D.hn D.nodes k) = D.node k := rfl
+
 theorem domBy_spec {w p : ℕ} (h : D.domBy w p = true) : w < D.lay.n ∧ w ≤ p ∧ p < laneCe (D.lane w) := by
   simp only [LCert.domBy, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq] at h
   exact ⟨h.1.1, h.1.2, h.2⟩
@@ -98,8 +100,9 @@ theorem node_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) {F : Exec.Fac
     intro w hw
     exact lane_code hD (by rw [← hD.1]; exact (domBy_spec hw).1)
   unfold LCert.nodeOk at h
-  simp only [seqN_eq, Bool.cond_eq_ite, Nat.beq_eq] at h
-  generalize hr : D.node k = r at h hpt ran code_at child ⊢
+  simp only [seqN_eq, node_def, Bool.cond_eq_ite, Nat.beq_eq] at h
+  obtain ⟨r, hr⟩ : ∃ r, D.node k = r := ⟨_, rfl⟩
+  simp only [hr] at h hpt ran code_at child ⊢
   split_ifs at h with h0 h1 h2 h3 h4
   · -- a `SET`
     have hne : r.tag ≠ tagEntry := by rw [h0]; decide
@@ -181,6 +184,7 @@ theorem nodeAt_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) {F : Exec.F
   apply node_cellIs (entry := entry) hY hD hF henv hfp hn k hk
   rcases hc with hc | ⟨⟨hpt, hcs1, hcs2⟩, hce⟩
   · exact .inl hc
+  simp only [node_def] at hpt hcs1 hcs2 hce
   right
   intro w hw hwp hpw
   have hs := lane_sub hY hD hw hpt hwp hpw
