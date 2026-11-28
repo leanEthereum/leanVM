@@ -44,6 +44,12 @@ noncomputable def LCert.armZ (D : LCert) (q : ℕ) : ℕ := sArm0 (D.recAt q)
 /-- The nonzero arm of the `ite` at `q`: the block after the zero arm's subtree. -/
 noncomputable def LCert.armN (D : LCert) (q : ℕ) : ℕ := (D.lay.blk (D.armZ q)).hi
 
+/-- The contexts of the arms of statement `s` at position `t`. -/
+def armsOf (t : ℕ) : Stmt → List Ctx
+  | .ite _ z n => [⟨t + 1 + sizeL z, t, t + 1⟩, ⟨t + 1 + sizeL z + sizeL n, t, t + 1 + sizeL z⟩]
+  | .match_ _ arms => armCtxs t (t + 1) arms
+  | _ => []
+
 /-- `ss` is the rest of a block of context `c` from its position `q`. -/
 def RestAt (body : List Stmt) (c : Ctx) (q : ℕ) (ss : List Stmt) : Prop :=
   ∀ k (hk : k < ss.length), AtL (bodyCtx body) 0 body (q + sizeL (ss.take k)) ss[k] c
@@ -53,6 +59,47 @@ end
 public section
 
 variable {D : LCert} {f : CompiledFunction} {cf : Fn} {C : Cert}
+
+mutual
+/-- **A position's context** is its block's own, or an arm's of a statement of the block. -/
+theorem atL_arm : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {d : Ctx},
+    AtL c p ss q s d → d = c ∨ ∃ t s' d', AtL c p ss t s' d' ∧ d ∈ armsOf t s'
+  | _, _, _, _, _, _, .head .. => .inl rfl
+  | _, _, _, _, _, _, .inside h => by
+    rcases atS_arm h with h | ⟨t, s', d', h1, h2⟩
+    · exact .inr ⟨_, _, _, .head .., h⟩
+    · exact .inr ⟨t, s', d', .inside h1, h2⟩
+  | _, _, _, _, _, _, .tail h => by
+    rcases atL_arm h with h | ⟨t, s', d', h1, h2⟩
+    · exact .inl h
+    · exact .inr ⟨t, s', d', .tail h1, h2⟩
+
+theorem atS_arm : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {d : Ctx},
+    AtS p s q s' d → d ∈ armsOf p s ∨ ∃ t s'' d', AtS p s t s'' d' ∧ d ∈ armsOf t s''
+  | _, .ite .., _, _, _, .zero h => by
+    rcases atL_arm h with rfl | ⟨t, s', d', h1, h2⟩
+    · exact .inl (by simp [armsOf])
+    · exact .inr ⟨t, s', d', .zero h1, h2⟩
+  | _, .ite .., _, _, _, .nonzero h => by
+    rcases atL_arm h with rfl | ⟨t, s', d', h1, h2⟩
+    · exact .inl (by simp [armsOf])
+    · exact .inr ⟨t, s', d', .nonzero h1, h2⟩
+  | _, .match_ .., _, _, _, .arm h => by
+    rcases atA_arm h with h | ⟨t, s', d', h1, h2⟩
+    · exact .inl h
+    · exact .inr ⟨t, s', d', .arm h1, h2⟩
+
+theorem atA_arm : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {d : Ctx},
+    AtA t a bs q s d → d ∈ armCtxs t a bs ∨ ∃ t' s' d', AtA t a bs t' s' d' ∧ d ∈ armsOf t' s'
+  | _, _, _ :: _, _, _, _, .here h => by
+    rcases atL_arm h with rfl | ⟨t', s', d', h1, h2⟩
+    · exact .inl List.mem_cons_self
+    · exact .inr ⟨t', s', d', .here h1, h2⟩
+  | _, _, _ :: _, _, _, _, .next h => by
+    rcases atA_arm h with h | ⟨t', s', d', h1, h2⟩
+    · exact .inl (List.mem_cons_of_mem _ h)
+    · exact .inr ⟨t', s', d', .next h1, h2⟩
+end
 
 theorem RestAt.head {body : List Stmt} {c : Ctx} {q : ℕ} {s : Stmt} {ss : List Stmt} (h : RestAt body c q (s :: ss)) :
     AtL (bodyCtx body) 0 body q s c := by
@@ -437,6 +484,31 @@ theorem ite_aheadN {st : LCert.St} {q lo i : ℕ} {v : V} {z n : List Stmt} {c :
   have hsz : 0 < sizeL (s0 :: n') := by simp only [sizeL]; have := size_pos s0; omega
   rw [hr, blk_unique hP hb hI.nb hbc hctx (le_refl _)
     (show q + 1 + sizeL z < q + 1 + sizeL z + sizeL (s0 :: n') by omega)]
+
+/-- **A block's exit**: every block with statements but the body's is an arm, of an `ite` (its
+exits `ite_exitZ`, `ite_exitN`) or of a `match` (`hmexit`). -/
+theorem block_exit {i b q : ℕ} {s : Stmt} (hnd : D.lay.n < done) (hb : b < D.lay.nb) (hb0 : b ≠ 0)
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q s (D.lay.blk b).ctx)
+    (hmexit : ∀ t v arms d, AtL (bodyCtx cf.body) 0 cf.body t (.match_ v arms) d →
+      (D.lay.blk b).ctx ∈ armCtxs t (t + 1) arms → ∀ o, o ≤ D.lay.n → D.exitAt (xXt (D.ext b)) o = true →
+        Exit D (D.spots cf.body) i b o) :
+    ∀ o, o ≤ D.lay.n → D.exitAt (xXt (D.ext b)) o = true → Exit D (D.spots cf.body) i b o := by
+  obtain ⟨hq1, hq2⟩ := at_in hat
+  rcases atL_arm hat with h | ⟨t, s', d', h1, h2⟩
+  · exact absurd (blk_unique hP hb (Layout.nb_pos hP.lay) rfl (hP.root.2.trans h.symm) hq1 hq2) hb0
+  · cases s' with
+    | ite v z n =>
+      obtain ⟨st, lo, -, -, -, -, hs, -⟩ := hP.walks _ _ _ h1
+      have hI := ite_chk hs.2.1
+      obtain ⟨hz, hn⟩ := ite_ctx hP h1 hI
+      simp only [armsOf, List.mem_cons, List.not_mem_nil, or_false] at h2
+      rcases h2 with h2 | h2
+      · rw [blk_unique hP hb hI.zb h2 hz (h2 ▸ hq1) (h2 ▸ hq2)]
+        exact fun o ho hx ↦ ite_exitZ hP hI hnd ho hx
+      · rw [blk_unique hP hb hI.nb h2 hn (h2 ▸ hq1) (h2 ▸ hq2)]
+        exact fun o ho hx ↦ ite_exitN hP hI hnd ho hx
+    | match_ v arms => exact hmexit t v arms d' h1 h2
+    | _ => simp [armsOf] at h2
 
 end Ite
 
