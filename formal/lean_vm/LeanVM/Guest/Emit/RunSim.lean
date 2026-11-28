@@ -20,9 +20,11 @@ frame, the step bound `Kb`, the call relation and the return continuation; `Env.
 valuation by the cells (`valOf L fp (cellOf loc)`).
 
 * **`Agrees E st`**: the instructions the state has emitted (`st.out`, last first) are the code's,
-  instruction by instruction up to `instrOk`. `emitOk` gives it for the final state, and every
-  earlier state's output is a suffix of a later one's (`Grows`), so it holds of every state the
-  walk meets (`Agrees.of_grows`); a `fail` is never emitted (`Agrees.no_fail`, `need_of`).
+  instruction by instruction up to `instrOk`, and its jump-table obligations (`st.tbl`) hold
+  (`SlotHolds`). `emitOk`, `tablesOk` and the jump table give it for the final state, and every
+  earlier state's output and obligations are suffixes of a later one's (`Grows`, every emitter
+  step: `grows_emitS`, `grows_emitL`, `grows_emitArms`), so it holds of every state the walk meets
+  (`Agrees.of_grows`); a `fail` is never emitted (`Agrees.no_fail`).
 * **`Sim E st k`**: the run is at the state's offset with `k ≤ Kb` steps left, the state's scope
   holds (`ScopeHolds`: its one, zero and frame pointer cells, the instructions it files as
   dominating), and its offset is its output's length.
@@ -117,13 +119,22 @@ structure ScopeHolds (E : Env) (sc : Scope) : Prop where
 
 /-! ## Agreement with the code -/
 
-/-- **The state's output is the code's**, instruction by instruction up to `instrOk`. -/
-def Agrees (E : Env) (st : Emit.St) : Prop :=
-  ∀ (i : ℕ) (e : EInstr), st.out.reverse[i]? = some e →
-    ∃ ins : OffsetInstruction, E.code[i]? = some ins ∧ instrOk E.X ins e = true
+/-- **A jump-table obligation holds**: slot `s` of the tables (from their base) holds `g^pc` of
+the target `t` names. -/
+def SlotHolds (E : Env) (p : ℕ × Imm) : Prop :=
+  ∃ pc, slotTgt E.X p.2 = some pc ∧ E.L.read (addressOfIndex (E.X.tblBase + p.1)) = some (ofK (addressOfIndex pc))
 
-/-- `st'` comes after `st`: its output extends `st`'s, its offset by as many. -/
-def Grows (st st' : Emit.St) : Prop := ∃ new : List EInstr, st'.out = new ++ st.out ∧ st'.pc = st.pc + new.length
+/-- **The state's output is the code's**, instruction by instruction up to `instrOk`, and its
+jump-table obligations hold. -/
+def Agrees (E : Env) (st : Emit.St) : Prop :=
+  (∀ (i : ℕ) (e : EInstr), st.out.reverse[i]? = some e →
+    ∃ ins : OffsetInstruction, E.code[i]? = some ins ∧ instrOk E.X ins e = true) ∧
+  ∀ p ∈ st.tbl, SlotHolds E p
+
+/-- `st'` comes after `st`: its output extends `st`'s, its offset by as many, and its jump-table
+obligations extend `st`'s. -/
+def Grows (st st' : Emit.St) : Prop :=
+  ∃ new : List EInstr, st'.out = new ++ st.out ∧ st'.pc = st.pc + new.length ∧ ∃ t, st'.tbl = t ++ st.tbl
 
 /-! ## The run simulates the state -/
 
@@ -153,18 +164,18 @@ theorem blockSim_nil (E : Env) (Kn : Prop) : BlockSim E Kn [] := by
 
 /-! ## Growth -/
 
-theorem Grows.refl (st : Emit.St) : Grows st st := ⟨[], rfl, rfl⟩
+theorem Grows.refl (st : Emit.St) : Grows st st := ⟨[], rfl, rfl, [], rfl⟩
 
 theorem Grows.trans {a b c : Emit.St} (h₁ : Grows a b) (h₂ : Grows b c) : Grows a c := by
-  obtain ⟨n₁, h1, p1⟩ := h₁
-  obtain ⟨n₂, h2, p2⟩ := h₂
-  exact ⟨n₂ ++ n₁, by rw [h2, h1, List.append_assoc], by rw [p2, p1]; simp; omega⟩
+  obtain ⟨n₁, h1, p1, t₁, q1⟩ := h₁
+  obtain ⟨n₂, h2, p2, t₂, q2⟩ := h₂
+  exact ⟨n₂ ++ n₁, by rw [h2, h1, List.append_assoc], by rw [p2, p1]; simp; omega, t₂ ++ t₁,
+    by rw [q2, q1, List.append_assoc]⟩
 
 /-- An earlier state agrees when a later one does. -/
 theorem Agrees.of_grows {E : Env} {st st' : Emit.St} (h : Agrees E st') (hg : Grows st st') : Agrees E st := by
-  obtain ⟨new, ho, -⟩ := hg
-  intro i e he
-  apply h i e
+  obtain ⟨new, ho, -, t, ht⟩ := hg
+  refine ⟨fun i e he ↦ h.1 i e ?_, fun p hp ↦ h.2 p (by rw [ht]; exact List.mem_append_right _ hp)⟩
   rw [ho, List.reverse_append]
   have hi : i < st.out.reverse.length := (List.getElem?_eq_some_iff.mp he).1
   rw [List.getElem?_append_left hi]
@@ -174,50 +185,51 @@ theorem Agrees.of_grows {E : Env} {st st' : Emit.St} (h : Agrees E st') (hg : Gr
 theorem Agrees.no_fail {E : Env} {st : Emit.St} (h : Agrees E st) (w : ℕ) : EInstr.fail w ∉ st.out := by
   intro hm
   obtain ⟨i, he⟩ := List.mem_iff_getElem?.mp (List.mem_reverse.mpr hm)
-  obtain ⟨ins, -, hok⟩ := h i _ he
+  obtain ⟨ins, -, hok⟩ := h.1 i _ he
   cases ins <;> simp [instrOk] at hok
 
 /-! ### The emitter's steps only append -/
 
 /-- `st'` has `st`'s output and offset. -/
-def Keeps (st st' : Emit.St) : Prop := st'.out = st.out ∧ st'.pc = st.pc
+def Keeps (st st' : Emit.St) : Prop := st'.out = st.out ∧ st'.pc = st.pc ∧ st'.tbl = st.tbl
 
-theorem Keeps.grows {st st' : Emit.St} (h : Keeps st st') : Grows st st' := ⟨[], by simp [h.1], by simp [h.2]⟩
+theorem Keeps.grows {st st' : Emit.St} (h : Keeps st st') : Grows st st' :=
+  ⟨[], by simp [h.1], by simp [h.2.1], [], by simp [h.2.2]⟩
 
 theorem Keeps.trans {a b c : Emit.St} (h₁ : Keeps a b) (h₂ : Keeps b c) : Keeps a c :=
-  ⟨h₂.1.trans h₁.1, h₂.2.trans h₁.2⟩
+  ⟨h₂.1.trans h₁.1, h₂.2.1.trans h₁.2.1, h₂.2.2.trans h₁.2.2⟩
 
-theorem keeps_bad1 (st : Emit.St) : Keeps st (bad1 st) := ⟨rfl, rfl⟩
-theorem keeps_wrt (c : ℕ) (st : Emit.St) : Keeps st (wrt c st) := ⟨rfl, rfl⟩
+theorem keeps_bad1 (st : Emit.St) : Keeps st (bad1 st) := ⟨rfl, rfl, rfl⟩
+theorem keeps_wrt (c : ℕ) (st : Emit.St) : Keeps st (wrt c st) := ⟨rfl, rfl, rfl⟩
 
 theorem keeps_freshW (c : ℕ) (st : Emit.St) : Keeps st (freshW c st) := by
-  unfold freshW; cases bit st.may c <;> exact ⟨rfl, rfl⟩
+  unfold freshW; cases bit st.may c <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem keeps_rdC (c : ℕ) (st : Emit.St) : Keeps st (rdC c st) := by
-  unfold rdC; cases bit st.must c <;> exact ⟨rfl, rfl⟩
+  unfold rdC; cases bit st.must c <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem keeps_freshL : ∀ (cs : List ℕ) (st : Emit.St), Keeps st (freshL cs st)
-  | [], _ => ⟨rfl, rfl⟩
+  | [], _ => ⟨rfl, rfl, rfl⟩
   | c :: cs, st => (keeps_freshW c st).trans (keeps_freshL cs (freshW c st))
 
 theorem keeps_rdL : ∀ (cs : List ℕ) (st : Emit.St), Keeps st (rdL cs st)
-  | [], _ => ⟨rfl, rfl⟩
+  | [], _ => ⟨rfl, rfl, rfl⟩
   | c :: cs, st => (keeps_rdC c st).trans (keeps_rdL cs (rdC c st))
 
 theorem keeps_wArith (a b c : ℕ) (st : Emit.St) : Keeps st (wArith a b c st) := by
   unfold wArith
   split
-  · exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl⟩
   · exact keeps_freshW _ _
   · exact keeps_freshW _ _
   · exact keeps_freshW _ _
-  · exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl⟩
 
 theorem keeps_wSet (o : ℕ) (k : Imm) (st : Emit.St) : Keeps st (wSet o k st) := by
-  unfold wSet; cases bit st.may o <;> cases availSet st.sc o k <;> exact ⟨rfl, rfl⟩
+  unfold wSet; cases bit st.may o <;> cases availSet st.sc o k <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem keeps_wDeref (o : ℕ) (st : Emit.St) : Keeps st (wDeref o st) := by
-  unfold wDeref; cases bit st.must o <;> cases bit st.may o <;> exact ⟨rfl, rfl⟩
+  unfold wDeref; cases bit st.must o <;> cases bit st.may o <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem keeps_eff (i : EInstr) (st : Emit.St) : Keeps st (eff i st) := by
   cases i with
@@ -232,11 +244,11 @@ theorem keeps_eff (i : EInstr) (st : Emit.St) : Keeps st (eff i st) := by
   | slot => exact (keeps_rdC _ _).trans (keeps_wDeref _ _)
   | jump => exact ((keeps_rdC _ _).trans (keeps_rdC _ _)).trans (keeps_rdC _ _)
   | keccak => exact (keeps_rdL _ _).trans (keeps_freshL _ _)
-  | fail => exact ⟨rfl, rfl⟩
+  | fail => exact ⟨rfl, rfl, rfl⟩
 
-theorem keeps_setAvail (c : ℕ) (i : EInstr) (st : Emit.St) : Keeps st (setAvail c i st) := ⟨rfl, rfl⟩
+theorem keeps_setAvail (c : ℕ) (i : EInstr) (st : Emit.St) : Keeps st (setAvail c i st) := ⟨rfl, rfl, rfl⟩
 
-theorem grows_push (i : EInstr) (st : Emit.St) : Grows st (push i st) := ⟨[i], rfl, by simp [push]⟩
+theorem grows_push (i : EInstr) (st : Emit.St) : Grows st (push i st) := ⟨[i], rfl, by simp [push], [], rfl⟩
 
 theorem grows_put (i : EInstr) (st : Emit.St) : Grows st (put i st) :=
   (keeps_eff i st).grows.trans (grows_push i _)
@@ -251,9 +263,9 @@ theorem grows_setConst (c k0 k1 : ℕ) (st : Emit.St) : Grows st (setConst c k0 
   unfold setConst
   split
   next pc out sites one zr fp av tbl may must bad he =>
-    obtain ⟨new, h1, h2⟩ := h
-    rw [he] at h1 h2
-    exact ⟨new, h1, h2⟩
+    obtain ⟨new, h1, h2, t, h3⟩ := h
+    rw [he] at h1 h2 h3
+    exact ⟨new, h1, h2, t, h3⟩
 
 theorem grows_plumb1 (p : Plumb) (st : Emit.St) : Grows st (plumb1 p st) := by
   cases p with
@@ -263,8 +275,8 @@ theorem grows_plumb1 (p : Plumb) (st : Emit.St) : Grows st (plumb1 p st) := by
     have h := ((keeps_freshW q st).grows.trans (grows_put (.deref q 0 0 .fp) _)).trans
       (grows_put (.deref q 0 o .cell) _)
     simp only [plumb1]
-    obtain ⟨new, h1, h2⟩ := h
-    exact ⟨new, h1, h2⟩
+    obtain ⟨new, h1, h2, t, h3⟩ := h
+    exact ⟨new, h1, h2, t, h3⟩
 
 theorem grows_plumbs : ∀ (ps : List Plumb) (st : Emit.St), Grows st (plumbs ps st)
   | [], st => Grows.refl st
@@ -277,7 +289,7 @@ theorem grows_cond {st a b : Emit.St} {c : Bool} (ha : Grows st a) (hb : Grows s
   · exact ha
 
 theorem keeps_pop (st : Emit.St) : Keeps st (pop st).2 := by
-  unfold pop; cases st.sites <;> exact ⟨rfl, rfl⟩
+  unfold pop; cases st.sites <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem grows_derefsFrom (nfp : ℕ) : ∀ (o : ℕ) (cs : List ℕ) (st : Emit.St), Grows st (derefsFrom nfp o cs st)
   | _, [], st => Grows.refl st
@@ -309,7 +321,7 @@ theorem grows_emitKeccak (ins outs : List ℕ) (iO oO : Bool) (st : Emit.St) :
 theorem keeps_destW (loc : Trie ℕ) (d : Core.Dest) (st : Emit.St) : Keeps st (destW loc d st) := by
   cases d
   · exact keeps_freshL _ _
-  · exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl⟩
 
 theorem keeps_hintW (loc : Trie ℕ) (h : Core.Hint) (st : Emit.St) : Keeps st (hintW loc h st) := by
   cases h <;> first | exact keeps_destW _ _ _ | exact keeps_freshL _ _ | exact keeps_freshW _ _
@@ -358,6 +370,241 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
     · exact grows_push _ _
   | hint h => exact (keeps_hintW _ _ _).grows
   | touch => exact grows_put _ _
+
+theorem keeps_withSc (st : Emit.St) (sc : Scope) : Keeps st { st with sc := sc } := ⟨rfl, rfl, rfl⟩
+
+theorem keeps_fork (sc0 : Scope) (ent st : Emit.St) : Keeps st (fork sc0 ent st) := ⟨rfl, rfl, rfl⟩
+
+theorem keeps_join2 (sc0 : Scope) (other st : Emit.St) : Keeps st (join2 sc0 other st) := ⟨rfl, rfl, rfl⟩
+
+theorem Grows.put {st t : Emit.St} (h : Grows st t) (i : EInstr) : Grows st (put i t) := h.trans (grows_put i t)
+
+theorem Grows.push {st t : Emit.St} (h : Grows st t) (i : EInstr) : Grows st (push i t) := h.trans (grows_push i t)
+
+theorem Grows.need {st t : Emit.St} (h : Grows st t) (b : Bool) (w : ℕ) : Grows st (need b w t) :=
+  h.trans (grows_need b w t)
+
+/-- A state with its jump-table obligations extended. -/
+theorem grows_tbl (st : Emit.St) (t : List (ℕ × Imm)) (h : ∃ u, t = u ++ st.tbl) : Grows st { st with tbl := t } := by
+  obtain ⟨u, rfl⟩ := h
+  exact ⟨[], by simp, by simp, u, rfl⟩
+
+theorem entriesObl_ext : ∀ (first : ℕ) (fs : List String) (t : List (ℕ × Imm)), ∃ u, entriesObl first fs t = u ++ t
+  | _, [], t => ⟨[], rfl⟩
+  | first, f :: fs, t => by
+    obtain ⟨u, hu⟩ := entriesObl_ext (first + 1) fs ((first, .entry f) :: t)
+    exact ⟨u ++ [(first, .entry f)], by simp only [entriesObl, Nat.succ_eq_add_one]; rw [hu]; simp⟩
+
+theorem grows_emitCall (form : ℕ) (f : String) (nfp en oc : ℕ) (args rets : List ℕ) (st : Emit.St) :
+    Grows st (emitCall form f nfp en oc args rets st) := by
+  have hZ := (((Grows.refl st).need (has oc) 51).put (.set en (.entry f))).trans (keeps_freshW nfp _).grows
+    |>.trans (grows_derefsFrom nfp 2 args _)
+  have hY := grows_cond (c := Nat.beq (Nat.land form 1) 1) (hZ.put (.deref nfp (Nat.add 2 args.length) nfp .cell)) hZ
+  have hX := grows_cond (c := Nat.beq (Nat.land form 2) 2)
+    ((hY.put (.deref nfp 1 1 .cell)).put (.deref nfp 0 0 .cell)) ((hY.put (.deref nfp 1 0 .fp)).put (.deref nfp 0 0 .pc))
+  exact (hX.put (.jump oc en nfp)).trans (grows_derefsFrom nfp (Nat.add 2 args.length) rets _)
+
+theorem grows_emitTail (X : Emit.Ctx) (fs : ℕ) (f : String) (mid : List Plumb) (scale nfp en oc : ℕ)
+    (args : List ℕ) (st : Emit.St) : Grows st (emitTail X fs f mid scale nfp en oc args st) := by
+  have hZ := ((((Grows.refl st).need (has (fpOf X st.sc) && has oc) 60).put (.set scale (.gp fs))).put
+    (.mul (fpOf X st.sc) scale nfp)).trans (grows_plumbs mid _) |>.put (.set en (.entry f))
+    |>.trans (grows_storesNext nfp fs 2 args _)
+  have hY := grows_cond (c := Nat.beq nfp (Nat.add fs (Nat.add 2 args.length))) hZ
+    (hZ.put (.deref nfp (Nat.add 2 args.length) nfp .cell))
+  exact ((hY.put (.deref nfp 1 1 .cell)).put (.deref nfp 0 0 .cell)).put (.jump oc en nfp)
+
+theorem grows_emitDispatch (xc : ℕ) (fs : List String) (first nfp jn en tJ : ℕ) (args rets : List ℕ)
+    (st : Emit.St) : Grows st (emitDispatch xc fs first nfp jn en tJ args rets st) := by
+  have hZ := (((Grows.refl st).need (has st.sc.one) 70).trans (keeps_freshW nfp _).grows).trans
+    (grows_derefsFrom nfp 2 args _)
+  have hY := ((((hZ.put (.deref nfp 1 0 .fp)).put (.set jn (.pc tJ))).put (.deref nfp 0 jn .cell)).put
+    (.slot xc first en)).put (.jump st.sc.one en nfp)
+  have hW := hY.need (Nat.beq (put (.jump st.sc.one en nfp) (put (.slot xc first en)
+    (put (.deref nfp 0 jn .cell) (put (.set jn (.pc tJ)) (put (.deref nfp 1 0 .fp)
+      (derefsFrom nfp 2 args (freshW nfp (need (has st.sc.one) 70 st)))))))).pc tJ) 71
+  exact (hW.trans (grows_tbl _ _ (entriesObl_ext first fs _))).trans
+    (grows_derefsFrom nfp (Nat.add 2 args.length) rets _)
+
+theorem grows_pop {st : Emit.St} {s : Site} {st0 : Emit.St} (h : pop st = (s, st0)) : Grows st st0 := by
+  have := keeps_pop st
+  rw [h] at this
+  exact this.grows
+
+mutual
+theorem grows_emitL (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
+    ∀ (ss : List Core.Stmt) (st : Emit.St), Grows st (emitL X loc fs np ss st)
+  | [], st => Grows.refl st
+  | s :: ss, st => (grows_emitS X loc fs np s st).trans (grows_emitL X loc fs np ss _)
+
+theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
+    ∀ (s : Core.Stmt) (st : Emit.St), Grows st (emitS X loc fs np s st)
+  | .atom a, st => by
+    simp only [emitS]
+    generalize hp : pop st = p
+    obtain ⟨s, st0⟩ := p
+    exact ((grows_pop hp).trans (grows_plumbs _ _)).trans (grows_emitAtom _ _ _ _ _)
+  | .ite c z n, st => by
+    simp only [emitS]
+    generalize hp : pop st = p
+    obtain ⟨s, st0⟩ := p
+    dsimp only
+    have h1 := (grows_pop hp).trans (grows_plumbs s.pre st0)
+    generalize plumbs s.pre st0 = st1 at h1 ⊢
+    cases hc : s.cells with
+    | nil => dsimp only; exact h1.push _
+    | cons bd cs =>
+      cases ht : s.tgts with
+      | nil => dsimp only; exact h1.push _
+      | cons tB ts =>
+        dsimp only
+        have h2 := ((h1.need (ready X st1.sc) 30).put (.set bd (.pc tB))).put (.jump (cellOf loc c) bd (fpOf X st1.sc))
+        generalize put (.jump (cellOf loc c) bd (fpOf X st1.sc)) (put (.set bd (.pc tB)) (need (ready X st1.sc) 30 st1)) = st2 at h2 ⊢
+        have hA := h2.trans (grows_emitL X loc fs np z st2)
+        generalize emitL X loc fs np z st2 = sA at hA ⊢
+        cases hn : n.isEmpty with
+        | true => dsimp only; exact (hA.need _ _).trans (keeps_join2 _ _ _).grows
+        | false =>
+          cases cs with
+          | nil => dsimp only; exact hA.push _
+          | cons ed cs' =>
+            cases ts with
+            | nil => dsimp only; exact hA.push _
+            | cons tJ ts' =>
+              dsimp only
+              have hA' := (hA.put (.set ed (.pc tJ))).put (.jump st1.sc.one ed (fpOf X st1.sc))
+              generalize put (.jump st1.sc.one ed (fpOf X st1.sc)) (put (.set ed (.pc tJ)) sA) = sA' at hA' ⊢
+              have hB := ((hA'.need (Nat.beq sA'.pc tB) 31).trans (keeps_fork st1.sc st2 _).grows).trans
+                (grows_emitL X loc fs np n (fork st1.sc st2 (need (Nat.beq sA'.pc tB) 31 sA')))
+              exact (hB.need _ _).trans (keeps_join2 _ _ _).grows
+  | .match_ x arms, st => by
+    simp only [emitS]
+    generalize hp : pop st = p
+    obtain ⟨s, st0⟩ := p
+    dsimp only
+    have h1 := (grows_pop hp).trans (grows_plumbs s.pre st0)
+    generalize plumbs s.pre st0 = st1 at h1 ⊢
+    cases hc : s.cells with
+    | nil => dsimp only; exact h1.push _
+    | cons jn cs =>
+      cases cs with
+      | nil => dsimp only; exact h1.push _
+      | cons en cs' =>
+        cases ht : s.tgts with
+        | nil => dsimp only; exact h1.push _
+        | cons tJ ts =>
+          dsimp only
+          have h2 := (((h1.need (ready X st1.sc) 40).put (.set jn (.pc tJ))).put (.slot (cellOf loc x) s.tbl en)).put
+            (.jump st1.sc.one en (fpOf X st1.sc))
+          generalize put (.jump st1.sc.one en (fpOf X st1.sc)) (put (.slot (cellOf loc x) s.tbl en)
+            (put (.set jn (.pc tJ)) (need (ready X st1.sc) 40 st1))) = st2 at h2 ⊢
+          have hE := h2.trans (grows_emitArms X loc fs np s.tbl jn st1.sc.one (fpOf X st1.sc) st1.sc st2 0 arms st2)
+          exact (hE.trans (keeps_withSc _ _).grows).need _ _
+  | .call f args rets, st => by
+    simp only [emitS]
+    generalize hp : pop st = p
+    obtain ⟨s, st0⟩ := p
+    dsimp only
+    have h1 := (grows_pop hp).trans (grows_plumbs s.pre st0)
+    generalize plumbs s.pre st0 = st1 at h1 ⊢
+    cases hc : s.cells with
+    | nil => dsimp only; exact h1.push _
+    | cons nfp cs =>
+      cases cs with
+      | nil => dsimp only; exact h1.push _
+      | cons en cs' => dsimp only; exact h1.trans (grows_emitCall _ _ _ _ _ _ _ _)
+  | .callIf c f args, st => by
+    simp only [emitS]
+    generalize hp : pop st = p
+    obtain ⟨s, st0⟩ := p
+    dsimp only
+    have h1 := (grows_pop hp).trans (grows_plumbs s.pre st0)
+    generalize plumbs s.pre st0 = st1 at h1 ⊢
+    cases hf : Nat.beq (Nat.land s.form 4) 4 with
+    | true =>
+      cases hc : s.cells with
+      | nil => dsimp only; exact h1.push _
+      | cons nfp cs =>
+        cases cs with
+        | nil => dsimp only; exact h1.push _
+        | cons en cs' => dsimp only; exact h1.trans (grows_emitCall _ _ _ _ _ _ _ _)
+    | false =>
+      cases hc : s.cells with
+      | nil => dsimp only; exact h1.push _
+      | cons scale cs =>
+        cases cs with
+        | nil => dsimp only; exact h1.push _
+        | cons nfp cs' =>
+          cases cs' with
+          | nil => dsimp only; exact h1.push _
+          | cons en cs'' => dsimp only; exact h1.trans (grows_emitTail _ _ _ _ _ _ _ _ _ _)
+  | .dispatch x fs' args rets, st => by
+    simp only [emitS]
+    generalize hp : pop st = p
+    obtain ⟨s, st0⟩ := p
+    dsimp only
+    have h1 := (grows_pop hp).trans (grows_plumbs s.pre st0)
+    generalize plumbs s.pre st0 = st1 at h1 ⊢
+    cases hc : s.cells with
+    | nil => dsimp only; exact h1.push _
+    | cons nfp cs =>
+      cases cs with
+      | nil => dsimp only; exact h1.push _
+      | cons jn cs' =>
+        cases cs' with
+        | nil => dsimp only; exact h1.push _
+        | cons en cs'' =>
+          cases ht : s.tgts with
+          | nil => dsimp only; exact h1.push _
+          | cons tJ ts => dsimp only; exact h1.trans (grows_emitDispatch _ _ _ _ _ _ _ _ _ _)
+  | .ret vs, st => by
+    simp only [emitS]
+    generalize hp : pop st = p
+    obtain ⟨s, st0⟩ := p
+    dsimp only
+    have h1 := (grows_pop hp).trans (grows_plumbs s.pre st0)
+    generalize plumbs s.pre st0 = st1 at h1 ⊢
+    cases hm : X.main with
+    | true =>
+      cases hc : s.cells with
+      | nil => dsimp only; exact h1.push _
+      | cons d cs => dsimp only; exact ((h1.need _ _).put _).put _
+    | false =>
+      dsimp only
+      have h2 := (h1.trans (grows_retCopies (Nat.add 2 np) (cellsOf loc vs) st1)).trans (grows_plumbs s.mid _)
+      exact (h2.need _ _).put _
+
+theorem grows_emitArms (X : Emit.Ctx) (loc : Trie ℕ) (fs np first jn one fpc : ℕ) (sc0 : Scope)
+    (ent : Emit.St) : ∀ (j : ℕ) (arms : List (List Core.Stmt)) (st : Emit.St),
+    Grows st (emitArms X loc fs np first jn one fpc sc0 ent j arms st)
+  | _, [], st => Grows.refl st
+  | j, a :: as, st => by
+    simp only [emitArms]
+    have hA := (((keeps_fork sc0 ent st).grows).trans
+      (grows_tbl (fork sc0 ent st) ((Nat.add first j, Imm.pc st.pc) :: st.tbl) ⟨[_], rfl⟩)).trans
+      (grows_emitL X loc fs np a _)
+    cases he : as.isEmpty with
+    | true => dsimp only; exact hA
+    | false =>
+      dsimp only
+      exact ((hA.put (.jump one jn fpc)).trans
+        (grows_emitArms X loc fs np first jn one fpc sc0 ent (j + 1) as _)).trans (Keeps.grows ⟨rfl, rfl, rfl⟩)
+end
+
+/-! ## Composition of the claims -/
+
+/-- **A block's claim from its first statement's and the rest's.** -/
+theorem blockSim_cons {E : Env} {Kn : Prop} {s : Core.Stmt} {ss : List Core.Stmt} (hs : StmtSim E Kn s)
+    (hb : BlockSim E Kn ss) : BlockSim E Kn (s :: ss) := by
+  intro st k hK hsim hag N hN
+  have hag' : Agrees E (E.B ss (E.S s st)) := hag
+  have hagS : Agrees E (E.S s st) := hag'.of_grows (grows_emitL _ _ _ _ ss _)
+  show Core.Stmt.Holds E.CR E.L.read E.σ s (Core.Stmt.HoldsList E.CR E.L.read E.σ ss N E.kret) E.kret
+  exact hs st k hK hsim hagS _ (fun k' hk' ↦ hb (E.S s st) k' hK hk' hag' N hN)
+
+/-- **A block's claim from each statement's.** -/
+theorem blockSim_of {E : Env} {Kn : Prop} : ∀ {ss : List Core.Stmt}, (∀ s ∈ ss, StmtSim E Kn s) → BlockSim E Kn ss
+  | [], _ => blockSim_nil E Kn
+  | _ :: _, h => blockSim_cons (h _ List.mem_cons_self) (blockSim_of fun s hs ↦ h s (List.mem_cons_of_mem _ hs))
 
 end
 
