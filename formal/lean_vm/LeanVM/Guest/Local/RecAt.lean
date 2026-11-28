@@ -79,8 +79,10 @@ def LCert.Next (D : LCert) (At : ℕ → Ctx → Prop) (q b : ℕ) (c : Ctx) (lo
 /-- Statement `s`'s check at position `q` in the state `st`, resuming at `lo`. -/
 def LCert.StmtAt (D : LCert) (F : Exec.Facts) (st : LCert.St) (q lo : ℕ) : Stmt → Prop
   | .atom a => st.b = (AtomRec.ofNat (D.recAt q)).blk ∧
-      D.atomOk F (AtomRec.ofNat (D.recAt q)) st.cs st.lim a = true ∧ D.lastOk st q st.lo = true ∧ lo = st.lo
-  | s => st.b = sBlk (D.recAt q) ∧ D.ctlOk st q (D.recAt q) s = some lo
+      D.atomOk F (AtomRec.ofNat (D.recAt q)) st.cs st.lim a = true ∧ D.lastOk st q st.lo = true ∧ lo = st.lo ∧
+      rCtl (D.recAt q) = 0
+  | s => st.b = sBlk (D.recAt q) ∧ D.ctlOk st q (D.recAt q) s = some lo ∧ rCtl (D.recAt q) = 1 ∧
+      kindOk (sKind (D.recAt q)) s = true
 
 /-- **Position `q`'s walk**: the state its statement is checked in, its block's, entered with the
 run at the record's `rFr`, a cut at `q` crossed, the cuts after `q` left; the check resuming at
@@ -388,18 +390,20 @@ theorem step_walk {F : Exec.Facts} (hs : D.CutsSorted) {st st' : LCert.St} {q : 
     · rw [hb] at h; cases h
     · rw [hb] at h; cases h
       rw [Bool.and_eq_true] at hb
-      exact ⟨⟨st', st'.lo, hg, hcc, hX, hcr3, ⟨hbb, hb.1, hb.2, rfl⟩, rfl, rfl⟩, hg, hcc, hcn, hcr3, hE⟩
+      exact ⟨⟨st', st'.lo, hg, hcc, hX, hcr3, ⟨hbb, hb.1, hb.2, rfl, Nat.eq_of_beq_eq_true hr⟩, rfl, rfl⟩, hg, hcc,
+        hcn, hcr3, hE⟩
   | _ =>
     dsimp only at h
     simp only [Bool.cond_eq_ite] at h
-    split_ifs at h
+    split_ifs at h with h0
+    simp only [Bool.and_eq_true, Nat.beq_eq] at h0
     obtain ⟨st2, he, h⟩ := bindO_eq_some h
     obtain ⟨st3, hx, h⟩ := bindO_eq_some h
     obtain ⟨lo, hlo, h⟩ := bindO_eq_some h
     cases h
     obtain ⟨hg, hcc, hbb, hX, hcr3, hE⟩ := key he hx
     obtain ⟨b, cs, ce, c', dl, lo', ci, cr, ax, ak, ar⟩ := st3
-    exact ⟨⟨_, lo, hg, hcc, hX, hcr3, ⟨hbb, hlo⟩, rfl, rfl⟩, hgd.1, hgd.2, hcn, hcr3, hE⟩
+    exact ⟨⟨_, lo, hg, hcc, hX, hcr3, ⟨hbb, hlo, h0⟩, rfl, rfl⟩, hgd.1, hgd.2, hcn, hcr3, hE⟩
 
 /-- **A fold that returns, from a canonical state its block's with the cuts from `p` left, walks
 every position**, the contexts `At` gives the positions its own (`hAt`), and the state it leaves
@@ -450,7 +454,7 @@ theorem chk_of_walk {F : Exec.Facts} {At : ℕ → Ctx → Prop} {q : ℕ} {c : 
   obtain ⟨st, lo, hg, hc, -, -, hs, -⟩ := h
   cases s with
   | atom a => exact ⟨st, hg, hc, hs.1, hs.2.1, hs.2.2.1⟩
-  | _ => exact ⟨st, lo, hg, hc, hs.1, hs.2⟩
+  | _ => exact ⟨st, lo, hg, hc, hs.1, hs.2.1⟩
 
 /-- Positions of a body hold one context each. -/
 theorem bodyAt_eq {body : List Stmt} {q : ℕ} {s : Stmt} {c c' : Ctx} (h : AtL ⟨sizeL body, 0, 0⟩ 0 body q s c)
