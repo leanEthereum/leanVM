@@ -237,9 +237,9 @@ theorem grpD_len {env : Env} {M0 M : MachineState} {B C n l : Word} {N cons : Na
       ptrG M B j := fun j hj => hw j hj 16 (by omega) (by omega)
   have hcap : ∀ j, j < n.toNat → capG (M.setMem (B + BitVec.ofNat 64 (32 * (n.toNat - 1)) + 24#64) l) B j =
       capG M B j := fun j hj => by unfold capG; rw [hw j hj 8 (by omega) (by omega)]
-  obtain ⟨d1, d2, d3⟩ := hD
-  refine grpD_last ⟨d1, d2, d3⟩ h0 (Nat.le_succ cons) (fun j hj => ⟨hptr j (by omega), hcap j (by omega), by
-    unfold lenG; rw [hw24 j hj]⟩) (fun j hj t ht => hp j (by omega) t ht) ?_ ?_ ?_ ?_
+  obtain ⟨d1, d2, d3, d4, d5⟩ := hD
+  refine grpD_last ⟨d1, d2, d3, d4, d5⟩ h0 (Nat.le_succ cons) (fun j hj => ⟨hptr j (by omega), hcap j (by omega),
+    by unfold lenG; rw [hw24 j hj]⟩) (fun j hj t ht => hp j (by omega) t ht) ?_ ?_ ?_ ?_ (by rw [hrd, hl]; omega)
   · rw [hrd, hl]; have := (d1 _ (Nat.sub_lt h0 Nat.one_pos)).1; omega
   · intro t ht
     rw [hrd, hl] at ht
@@ -347,8 +347,8 @@ theorem grpD_move {M X : MachineState} {B B1 : Word} {n N cons : Nat} (h : GrpD 
     (hp : ∀ j, j < n → ∀ t, t < lenG M B j →
       X.getHalfword (ptrG M B j + BitVec.ofNat 64 (2 * t)) = M.getHalfword (ptrG M B j + BitVec.ofNat 64 (2 * t))) :
     GrpD X B1 n N cons := by
-  obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨fun j hj => ?_, fun j hj => ?_, fun hn => ?_⟩
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  refine ⟨fun j hj => ?_, fun j hj => ?_, fun hn => ?_, h4, fun j hj => by rw [(hw j hj).2.2]; exact h5 j hj⟩
   · obtain ⟨e1, -, e3⟩ := hw j hj
     obtain ⟨l1, l2⟩ := h1 j hj
     refine ⟨by omega, fun t ht => ?_⟩
@@ -503,7 +503,7 @@ theorem lastC_le {M : MachineState} {B : Word} {n N cons : Nat} (h : GrpD M B n 
   unfold lastC lastL
   split
   · omega
-  · exact h.2.2 (by omega)
+  · exact h.2.2.1 (by omega)
 
 /-- **The frame from `M0` after a new group's stores** into the groups' buffer (fresh since `M0`) and the groups'
     count's store in the frame. -/

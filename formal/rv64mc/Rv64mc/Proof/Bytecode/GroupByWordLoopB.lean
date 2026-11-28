@@ -50,7 +50,7 @@ theorem grpD_store {env : Env} {M0 M : MachineState} {B C n : Word} {N cons : Na
   obtain ⟨g1, -, g3, -, g5, g6⟩ := hG
   obtain ⟨hB1, hB2, hB8⟩ := g3.resolve_left (by omega)
   unfold Env.Live at hB2
-  obtain ⟨d1, d2, d3⟩ := hD
+  obtain ⟨d1, d2, d3, d4, d5⟩ := hD
   obtain ⟨k1, -, k3, k4⟩ := g5 _ (Nat.sub_lt h0 Nat.one_pos)
   unfold lenG capG at hlt
   obtain ⟨p1, p2, p8⟩ := k1.resolve_left (by omega)
@@ -92,7 +92,7 @@ theorem grpD_store {env : Env} {M0 M : MachineState} {B C n : Word} {N cons : Na
       · omega
   have hcap := (hw _ (Nat.sub_lt h0 Nat.one_pos)).2.1
   have hlen := (hw _ (Nat.sub_lt h0 Nat.one_pos)).2.2
-  refine ⟨grpD_of ⟨d1, d2, d3⟩ (Nat.le_refl _) hw hp, ?_, ?_,
+  refine ⟨grpD_of ⟨d1, d2, d3, d4, d5⟩ (Nat.le_refl _) hw hp, ?_, ?_,
     Tactic.next_setMem (ne_of_toNat (by omega)), half_store2, (hw _ (Nat.sub_lt h0 Nat.one_pos)).1, hlen,
     by omega, by omega⟩
   · simp only [lastL, show n.toNat ≠ 0 by omega, ↓reduceIte, hlen]
@@ -128,7 +128,7 @@ theorem grpD_inner {env : Env} {M0 M X : MachineState} {B C n : Word} {N cons : 
     rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
   have l8 := eB (n.toNat - 1) (by omega) 8 (by omega)
   have l16 := eB (n.toNat - 1) (by omega) 16 (by omega)
-  obtain ⟨d1, d2, d3⟩ := hD
+  obtain ⟨d1, d2, d3, d4, d5⟩ := hD
   have hw : ∀ j, j + 1 < n.toNat → ptrG X B j = ptrG M B j ∧ capG X B j = capG M B j ∧ lenG X B j = lenG M B j :=
     fun j hj => by
       have f8 := eB j (by omega) 8 (by omega)
@@ -155,7 +155,8 @@ theorem grpD_inner {env : Env} {M0 M X : MachineState} {B C n : Word} {N cons : 
     unfold ptrG at ha
     omega
   obtain ⟨k1, -, k3, k4⟩ := g5 _ (Nat.sub_lt h0 Nat.one_pos)
-  refine grpD_last ⟨d1, d2, d3⟩ h0 (Nat.le_refl _) hw (fun j hj t ht => ?_) ?_ (fun t ht => ?_) (fun j hj => ?_) ?_
+  refine grpD_last ⟨d1, d2, d3, d4, d5⟩ h0 (Nat.le_refl _) hw (fun j hj t ht => ?_) ?_ (fun t ht => ?_)
+    (fun j hj => ?_) ?_ ?_
   · obtain ⟨q1, -, q3, -⟩ := g5 j (by omega)
     have ht' := ht
     unfold lenG at ht'
@@ -184,6 +185,7 @@ theorem grpD_inner {env : Env} {M0 M X : MachineState} {B C n : Word} {N cons : 
     · unfold Env.Live at q2
       exact .inr (by unfold ptrG at hP'; unfold ptrG capG; omega)
   · rw [hlenX]; exact hcapX
+  · rw [hlenX]; exact d5 _ (Nat.sub_lt h0 Nat.one_pos)
 
 set_option linter.unusedTactic false in
 set_option linter.unreachableTactic false in
