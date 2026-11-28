@@ -5186,7 +5186,7 @@ def step (X : Ctx) (st : S) (s : Core.Stmt) : M S := do
     openArms X st (st.si + 1) (st.c + sCnt x) (fl x 44 20 + 1) 1 none 0 [] 0
   | .match_ v arms =>
     let key := (X.acs.find? (·.1 == v.idx)).map (·.2)
-    unless selOk X st.nm v do throw s!"match on {v.idx}: selector not named"
+    unless selOk X st.nm v && !arms.isEmpty do throw s!"match on {v.idx}: selector not named, or no arms"
     let (ct, chn) ← chainPre X st.nm v arms.length
     if st.ch then
       let r := X.ctl st.ci
@@ -5931,6 +5931,7 @@ noncomputable def certs : List Check.Cert :=
             s!"/-- `{fns[j]!.name}`: its next frame's cells. -/\ntheorem nx_ok :\n    B2C.nextCells cert.locs fs (B2C.tailArgs core) = {nxOf j} := " ++
             "by decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its body returns only at its end. -/\ntheorem last_ok : B2C.Cplc.lastOkS core.body = true := by decide +kernel\n\n" ++
+            s!"/-- `{fns[j]!.name}`: its parameters are its first values. -/\ntheorem params_ok :\n    (core.params == (List.range core.params.length).map Core.V.n) = true := by decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its value table holds its cells. -/\ntheorem vc_ok : B2C.Cplc.vcOk cplcVc cert.locs = true := by decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its fixed cells', next frame's and callees' tables. -/\ntheorem tabs_ok : B2C.Cplc.tabsOk {sxOf j} = true := by decide +kernel\n\n")))] ++
       (((js.filter (!skSmall ·)).flatMap fun j => (cplcSkParts[j - 1]!).zipIdx.map fun ((t, rs), k) => (j, k, t, rs)).zipIdx.map

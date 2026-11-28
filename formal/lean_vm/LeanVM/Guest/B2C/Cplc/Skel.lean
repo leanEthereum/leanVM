@@ -493,8 +493,10 @@ noncomputable def selfRun (fuel : ℕ) : ℕ → Bool :=
         (calleeSig X (Nat.sub e2 2))) fuel
 
 /-- **The function-wide tables**: the fixed cells (`Plumb.stat`, none past the frame), the next
-frame's (`nxWant`), the callees' self cells (`selfRun`). -/
+frame's (`nxWant`), the callees' self cells (`selfRun`); and each count of `Plumb.pmax` and of the
+arms' caps a field of `24` bits, so that `cOfL` keeps it. -/
 noncomputable def tabsOk : Bool :=
+  X.P.pmax.all (fun x ↦ Nat.blt x 16777216) && X.acs.all (fun a ↦ a.2.all fun cs ↦ cs.all fun x ↦ Nat.blt x 16777216) &&
   ptBelow wStat X.D.stat X.fs && statRun X X.fs 0 X.P.stat &&
   listSeq' (cellsV X (X.ta)) (fun tc ↦
     natSeq (Nat.max (Nat.add 2 tc.length) (Nat.add 1 (X.env.foldr Nat.max 0))) fun m ↦
@@ -614,7 +616,7 @@ noncomputable def skStep (X : SX) (st : SkSt) (q : ℕ) (s : Stmt) : Option SkSt
     else none
   | .match_ v arms =>
     natSeq (Nat.sub arms.length 1) fun n ↦
-    bif v.path.isEmpty && Nat.beq v.tag 0 && selOkS X st.nm v then
+    bif v.path.isEmpty && Nat.beq v.tag 0 && selOkS X st.nm v && Nat.blt 0 arms.length then
       Local.bindO (chainPreS X st.nm v (Nat.add n 1)) fun (ct, chn) ↦
       bif st.ch then
         natSeq (gv Local.ctlW X.D.T.ctls st.ci) fun r ↦
