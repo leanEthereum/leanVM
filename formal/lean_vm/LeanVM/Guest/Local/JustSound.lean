@@ -78,6 +78,10 @@ theorem pathHolds_of_hops (hY : Y.ok = true) {t : List ℕ} (hh : Layout.Hops (L
     (hd : ∀ w ∈ 0 :: t, w < Layout.lastOf 0 t → Hd w) : PathHolds Y Hd (Layout.lastOf 0 t) :=
   fun w _ hr hw hp ↦ hd w (Layout.visits hY hr 0 t hh (Nat.zero_le _) hw (Or.inr hp)) hw
 
+/-- A fall-through is a hop. -/
+theorem hop_succ (u : ℕ) : Layout.Hop Y u (u + 1) :=
+  ⟨Nat.lt_succ_self u, fun _ _ h1 h2 _ ↦ absurd h2 (by omega)⟩
+
 theorem PathHolds.mono {p : ℕ} {Hd' : ℕ → Prop} (h : PathHolds Y Hd p) (hH : ∀ w, Hd w → Hd' w) :
     PathHolds Y Hd' p :=
   fun w r hr hw hp ↦ hH w (h w r hr hw hp)
@@ -461,6 +465,56 @@ theorem val_eq_valG {C : Cert} (h : ∀ v : Core.V, D.cellAt v = C.locs.getD v.i
   funext v; rw [h]; rfl
 
 end Ctl
+
+/-! ## Known cells from the instructions that made them -/
+
+section Cells
+
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
+
+/-- A product of a known frame address by a known power of `g`: `fp·g^(e₁+e₂)`. -/
+theorem cellIs_mulFpg {pc x y z e1 e2 : ℕ} (hh : Guest.Holds L pc fp (.mul x y z))
+    (hx : CellIs L fp x (.fpg e1)) (hy : CellIs L fp y (.gp e2)) : CellIs L fp z (.fpg (e1 + e2)) := by
+  obtain ⟨vX, vY, hX, hY, hZ⟩ := hh
+  unfold CellIs at hx hy ⊢
+  obtain rfl := Option.some.inj (hX.symm.trans hx)
+  obtain rfl := Option.some.inj (hY.symm.trans hy)
+  rw [hZ, Sym.val, Sym.val, Sym.val, ← ofK_mul, mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex,
+    ← pow_add]
+
+/-- A frame pointer through a hinted cell: `DEREF *(fp[h]) ← fp` and `DEREF *(fp[h]) = fp[x]`. -/
+theorem cellIs_bounce {pc pc' h x f : ℕ} (h1 : Guest.Holds L pc fp (.deref h 0 x .cell))
+    (h2 : Guest.Holds L pc' fp (.deref h 0 f .fp)) : CellIs L fp x (.fpg 0) := by
+  have hB := bookW_holds (L := L) (fp := fp) (ws := [witAtom pc (.deref h 0 x .cell), witAtom pc' (.deref h 0 f .fp)])
+    (by
+      intro a ha
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl
+      · exact h1
+      · exact h2)
+  have := bounceOk_sound hB (bounceOk_of (pc := pc) (pc' := pc') List.mem_cons_self
+    (List.mem_cons_of_mem _ List.mem_cons_self))
+  unfold CellIs
+  rw [this, Sym.val, gpow_zero', mul_one]
+
+/-- A word stored through a frame cell and read back at the same place: `DEREF fp[q]·g^off ← fp[s]`
+with `fp[s]` known, then `DEREF fp[q]·g^off = fp[d]`. -/
+theorem cellIs_load {pc pc' q off s d : ℕ} {v : Sym} (hst : Guest.Holds L pc fp (.deref q off s .cell))
+    (hs : CellIs L fp s v) (hld : Guest.Holds L pc' fp (.deref q off d .cell)) : CellIs L fp d v := by
+  obtain ⟨p, v3, hp, -, h3, h4⟩ := hst
+  obtain ⟨p', v3', hp', -, h3', h4'⟩ := hld
+  obtain rfl : p = p' := Option.some.inj (hp.symm.trans hp')
+  unfold CellIs at hs ⊢
+  obtain rfl := Option.some.inj (h3.symm.trans hs)
+  rw [h3']
+  exact congrArg some (Option.some.inj (h4'.symm.trans h4))
+
+/-- `main`'s frame is `1`: the self frame pointer `fp·g^e` is `g^e`. -/
+theorem cellIs_main (hfp : fp = 1) {o e : ℕ} (h : CellIs L fp o (.gp e)) : CellIs L fp o (.fpg e) := by
+  unfold CellIs at h ⊢
+  rw [h, Sym.val, Sym.val, hfp, one_mul]
+
+end Cells
 
 /-! ## More of the window checker's tests on the witness book -/
 
