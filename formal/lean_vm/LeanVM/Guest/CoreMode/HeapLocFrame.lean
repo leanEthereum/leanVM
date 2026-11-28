@@ -316,7 +316,7 @@ theorem step_eq (g : G) (st : WS) (q : ℕ) {s : Stmt} (c : Ctx) (hs : ∀ x fs 
     step g st q s c = stepWith g q (guardAt (some s)) c (stmtItem g q s c) (curOf g s) (fin g s) (push q s c) st := by
   cases s with
   | dispatch => exact absurd rfl (hs _ _ _ _)
-  | ret vs => unfold step stmtItem curOf fin; cases g.lp <;> rfl
+  | ret vs => unfold step stepStmt stmtItem curOf fin; cases g.lp <;> rfl
   | _ => rfl
 
 /-- The frame a branch pushes. -/
@@ -541,6 +541,7 @@ theorem posEnd_spec {fr : List Fr} {fn : ℕ → Cur → Bool} {I : List ℕ} {c
     ex = .none ∧ fn cn.k cu = true ∧ w = ⟨I, fr, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA, cn.nPF, cn.nQ, cn.nEQ⟩ := by
   obtain ⟨nW, nR, nF, nE, nA, nPF, nQ, nEQ, k, s⟩ := cn
   unfold posEnd at h
+  rw [Ex.noneB_eq] at h
   cases ex <;> cases hf : fn k cu <;> simp [Ex.isNone, hf] at h
   exact ⟨rfl, rfl, h.symm⟩
 

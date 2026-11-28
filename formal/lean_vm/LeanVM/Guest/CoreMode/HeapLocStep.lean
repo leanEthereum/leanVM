@@ -853,9 +853,9 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
     {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex}
     (h : one g q (guardAt s) (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex')) :
     OneV g q s c pp fs cn cu x ex cn' cu' ex' := by
-  unfold one at h
+  rw [one_eq] at h
   obtain ⟨-, h⟩ := cond_none h
-  unfold oneEx rdefOne qdefOne facOne srcOne factOne joinOne at h
+  unfold oneEx oneNone rdefOne qdefOne facOne srcOne factOne joinOne at h
   cases ex with
   | wit cw =>
     obtain ⟨e', he, h⟩ := map_some h

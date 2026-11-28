@@ -204,7 +204,7 @@ theorem reads_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.du
   | ite x z n => subst hev; trivial
   | match_ x arms => exact hev.elim
   | ret vs' => exact hev.elim
-  | dispatch x fs' args rets => exact absurd (W.hs q _ c' hat) (by simp [step])
+  | dispatch x fs' args rets => exact absurd (W.hs q _ c' hat) (by simp [step, stepStmt])
 
 /-- A body with no termination fact is no loop helper. -/
 theorem lpOf_none (h : H.sig.term = []) : lpOf f H = none := by

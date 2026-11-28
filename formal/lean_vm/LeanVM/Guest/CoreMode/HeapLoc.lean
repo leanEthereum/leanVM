@@ -1389,6 +1389,11 @@ def Ex.isNone : Ex → Bool
   | .none => true
   | _ => false
 
+/-- `Ex.isNone` by the constructor's index, which the kernel reads without a match (`Ex.noneB_eq`). -/
+def Ex.noneB (ex : Ex) : Bool := Nat.beq ex.ctorIdx 0
+
+theorem Ex.noneB_eq (ex : Ex) : ex.noneB = ex.isNone := by cases ex <;> rfl
+
 /-- **A run of constant bounds `[lo, hi)` met point by point** (kind 27), its base cell `c` and stride `S`: the
 witnesses of its cells next, the first `c + S * lo` (without carry), then `nx`. -/
 def ptsEx (c S lo hi : ℕ) (nx : Ex) : Option Ex :=
@@ -2219,17 +2224,21 @@ def selOne (g : G) (q : ℕ) (c : Local.Ctx) (fs : List Fr) (cn : Cn) (cu : Cur)
       (pathG g fs).any (CCond.beq (.arm (fld x 169 18446744073709551616) (fld x 25 18446744073709551616))))
     (some (cn.setE (fld x 89 1048576 + 1), cu, .none)) none
 
+/-- One item at `q`, nothing expected: by its kind, a fact (11), a base row (13), a join (16), a zero arm's equation
+(9), a selector's word (10), or the statement's own (`si`). -/
+def oneNone (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
+  cond (Nat.beq (Nat.mod x 32) 11) (factOne g q c fs cn cu x)
+  (cond (Nat.beq (Nat.mod x 32) 13) (eItem true cn cu x)
+  (cond (Nat.beq (Nat.mod x 32) 16) (joinOne pp cn cu x)
+  (cond (Nat.beq (Nat.mod x 32) 9 && Nat.beq (fld x 297 16) 1) (eqOne g q c fs cn cu x)
+  (cond (Nat.beq (Nat.mod x 32) 10 && Nat.beq (fld x 297 16) 1) (selOne g q c fs cn cu x)
+  (si cn cu x (Nat.mod x 32))))))
+
 /-- One item at `q` by what is expected (`one` but the guard). -/
 def oneEx (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (ex : Ex) (x : ℕ) :
     Out :=
   match ex with
-  | .none =>
-    cond (Nat.beq (Nat.mod x 32) 11) (factOne g q c fs cn cu x)
-    (cond (Nat.beq (Nat.mod x 32) 13) (eItem true cn cu x)
-    (cond (Nat.beq (Nat.mod x 32) 16) (joinOne pp cn cu x)
-    (cond (Nat.beq (Nat.mod x 32) 9 && Nat.beq (fld x 297 16) 1) (eqOne g q c fs cn cu x)
-    (cond (Nat.beq (Nat.mod x 32) 10 && Nat.beq (fld x 297 16) 1) (selOne g q c fs cn cu x)
-    (si cn cu x (Nat.mod x 32))))))
+  | .none => oneNone g q si c pp fs cn cu x
   | .wit cw => (witAt g fs x cw .none).map fun e => (cn, cu, e)
   | .witR c0 S lo hi nx => witROne g q fs cn cu x c0 S lo hi nx
   | .runs c0 S lo hi d n nx => match runsNext c0 S lo hi d n nx with
@@ -2263,14 +2272,19 @@ def oneEx (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn
 statement's own (`si`). -/
 def one (g : G) (q gq : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr)
     (cn : Cn) (cu : Cur) (ex : Ex) (x : ℕ) : Out :=
-  cond (guardOk gq x) (oneEx g q si c pp fs cn cu ex x) none
+  cond (guardOk gq x) (cond ex.noneB (oneNone g q si c pp fs cn cu x) (oneEx g q si c pp fs cn cu ex x)) none
+
+/-- `one` with its two cases of what is expected as `oneEx`'s (the kernel takes `oneNone` without `oneEx`'s match). -/
+theorem one_eq (g : G) (q gq : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (ex : Ex) (x : ℕ) :
+    one g q gq si c pp fs cn cu ex x = cond (guardOk gq x) (oneEx g q si c pp fs cn cu ex x) none := by
+  cases ex <;> rfl
 
 /-- **A position's end**, the stream `I` left: nothing expected, the statement's obligations `fin`, the frames after
 it `fr`. -/
 def posEnd (fr : List Fr) (fin : ℕ → Cur → Bool) (I : List ℕ) (cn : Cn) (cu : Cur) (ex : Ex) : Option WS :=
   match cn with
   | ⟨nW, nR, nF, nE, nA, nPF, nQ, nEQ, k, _⟩ =>
-    cond (ex.isNone && fin k cu) (some ⟨I, fr, nW, nR, nF, nE, nA, nPF, nQ, nEQ⟩) none
+    cond (ex.noneB && fin k cu) (some ⟨I, fr, nW, nR, nF, nE, nA, nPF, nQ, nEQ⟩) none
 
 /-- **The items of position `q`** from the counters, lists and expectation given: then nothing expected, the
 statement's obligations `fin` (its items seen, its lists), the frames after it `fr`. -/
@@ -2315,12 +2329,16 @@ def guardOf (cv : V) : ℕ :=
   | some n => n + 1
   | none => 0
 
+/-- An atom's step: its items and obligations. -/
+def stepAtom (g : G) (st : WS) (q : ℕ) (a : Atom) (c : Local.Ctx) : Option WS :=
+  stepWith g q 0 c (atomItems g q c a) Cur.e (fun k _ => atomFin a k) id st
+
 /-- **The walk's step** at `q`, by the statement: an atom's items and obligations; a branch's frame pushed; a call's
 or a conditional call's preconditions met, its ghosts named, its guarantees defined; a return's own
 guarantees met, no other. Dispatches are not walked. -/
-def step (g : G) (st : WS) (q : ℕ) (s : Stmt) (c : Local.Ctx) : Option WS :=
+def stepStmt (g : G) (st : WS) (q : ℕ) (s : Stmt) (c : Local.Ctx) : Option WS :=
   match s with
-  | .atom a => stepWith g q 0 c (atomItems g q c a) Cur.e (fun k _ => atomFin a k) id st
+  | .atom a => stepAtom g st q a c
   | .ite x z n => stepWith g q 0 c noItem Cur.e (fun _ _ => true) (branchFr q x true [z, n] c :: ·) st
   | .match_ x arms => stepWith g q 0 c noItem Cur.e (fun _ _ => true) (branchFr q x false arms c :: ·) st
   | .call f args rets => match g.sigOf f with
@@ -2340,6 +2358,12 @@ def step (g : G) (st : WS) (q : ℕ) (s : Stmt) (c : Local.Ctx) : Option WS :=
           g.own.postP, g.own.postPR, [], 0, [], 0⟩
         (fun k cu => cu.done && cu.mb.isEmpty && cu.pb.isEmpty && cu.rb.isEmpty && retFin g.own k) id st
   | .dispatch .. => none
+
+/-- **The walk's step**, an atom's (most positions) by a constant of its own, the kernel's dispatch small. -/
+def step (g : G) (st : WS) (q : ℕ) (s : Stmt) (c : Local.Ctx) : Option WS :=
+  match s with
+  | .atom a => stepAtom g st q a c
+  | s => stepStmt g st q s c
 
 /-- The root context of a body ending at `exit`. -/
 def root (exit : ℕ) : Local.Ctx := ⟨exit, 1048575, 0⟩
@@ -2754,7 +2778,7 @@ theorem posEnd_sim {fr : List Fr} {fin : ℕ → Cur → Bool} {I : List ℕ} {c
     w.I = I ∧ posEnd fr fin I' cn cu ex = some { w with I := I' } := by
   obtain ⟨nW, nR, nF, nE, nA, nPF, nQ, nEQ, k, s⟩ := cn
   dsimp only [posEnd] at h ⊢
-  cases hb : (ex.isNone && fin k cu) <;> rw [hb] at h <;> cases h
+  cases hb : (ex.noneB && fin k cu) <;> rw [hb] at h <;> cases h
   exact ⟨rfl, rfl⟩
 
 theorem runGo_sim (g : G) (q gq : ℕ) (si : SI) (c : Local.Ctx) (pp fs fr : List Fr) (fin : ℕ → Cur → Bool)
@@ -2807,7 +2831,7 @@ theorem step_sim (g : G) (X : List ℕ) {st st' : WS} {q : ℕ} {s : Stmt} {c : 
   cases s with
   | dispatch => cases h
   | ret vs =>
-    dsimp only [step] at h ⊢
+    dsimp only [step, stepStmt] at h ⊢
     split at h <;> exact stepWith_sim _ _ _ _ _ _ _ _ X h
   | _ => exact stepWith_sim _ _ _ _ _ _ _ _ X h
 
