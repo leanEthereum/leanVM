@@ -18,7 +18,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
-open scopedClassical
+open scoped Classical
 
 /-- Cells `x` and `y` are in one link class. -/
 def SameCls (m : Mem) (x y : ℕ) : Prop := ∃ k, m.cellOf x = .cls k ∧ m.cellOf y = .cls k

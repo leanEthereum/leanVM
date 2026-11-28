@@ -50,7 +50,7 @@ the best continuation at each answer. Two instances:
 -/
 
 open OracleComp OracleSpec
-open scopedENNReal
+open scoped ENNReal
 
 namespace LeanVM.Rpm
 

@@ -278,7 +278,7 @@ example : Typed.Security (phase toy) (Seam.table toy) (Seam.pub toy) pubErrors :
 section Refutations
 
 open OracleComp OracleSpec
-open scopedNNReal
+open scoped NNReal
 
 /-- Three received claims true of a stack by construction: the three columns of the first
 table at the cube point `0`, each at the value its extension takes there. -/

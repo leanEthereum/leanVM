@@ -49,7 +49,7 @@ open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest publicDigest_injective)
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open OracleComp OracleSpec
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

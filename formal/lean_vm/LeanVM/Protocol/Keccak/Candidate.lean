@@ -41,7 +41,7 @@ namespace LeanVM.Protocol.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front
 open Finset
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

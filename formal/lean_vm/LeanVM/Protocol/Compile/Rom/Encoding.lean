@@ -44,7 +44,7 @@ time. Both rest on facts about the encodings of `LeanVM.Protocol.Compile.run`, c
 namespace LeanVM.Protocol.Compile.Rom
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

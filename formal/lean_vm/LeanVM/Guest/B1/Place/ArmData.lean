@@ -145,7 +145,7 @@ theorem lvFacts_iff (c : OsCfg) (l : ℕ) :
   rw [lp_mem, lq_mem, lr_mem]
   exact Iff.rfl
 
-open scopedLeanVM.Guest.B1.Whir.TableMem in
+open scoped LeanVM.Guest.B1.Whir.TableMem in
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 2048 in
 instance (S : OqShape) (c : OsCfg) (l : ℕ) : Decidable (LvFactsS S c l) := by

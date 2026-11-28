@@ -51,7 +51,7 @@ open LeanVM.Guest.End (hdrOf bytecode work publicInputOf)
 open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 open LeanVM.Guest.Mode
 open LeanVM.Prover.Exec
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

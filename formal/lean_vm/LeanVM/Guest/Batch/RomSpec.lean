@@ -39,7 +39,7 @@ namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

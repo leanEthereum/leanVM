@@ -35,7 +35,7 @@ the last eight, and returns the target and the weight. Its helpers transcribe th
 namespace LeanVM.Protocol.Ring
 
 open LeanVM.Parameters Finset
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

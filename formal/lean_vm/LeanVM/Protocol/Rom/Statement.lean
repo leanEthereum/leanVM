@@ -51,7 +51,7 @@ namespace LeanVM
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

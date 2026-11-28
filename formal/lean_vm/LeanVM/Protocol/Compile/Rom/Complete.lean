@@ -61,7 +61,7 @@ namespace LeanVM.Protocol.Compile.Rom
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
 open LeanVM.Protocol.Rom OracleComp OracleSpec
 open LeanVM.Prover (Tree buildTreeWithHash searchM findNonceM)
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

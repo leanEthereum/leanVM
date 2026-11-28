@@ -54,7 +54,7 @@ factor is the proof of work's result on its third lane, `1`.
 namespace LeanVM.Protocol.Compile.Rom
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

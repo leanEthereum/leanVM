@@ -22,7 +22,7 @@ namespace LeanVMTests.Protocol.Spine
 
 open LeanVM.Parameters LeanVM.Protocol LeanVMTests.Protocol.Toy CompPoly CPoly OracleComp
   Interaction Interaction.Oracle Interaction.Oracle.Security Typed
-open scopedNNReal
+open scoped NNReal
 
 /-! ## The toy instance is honest -/
 

@@ -21,7 +21,7 @@ children read off the stream (`boundedBatchingProgram`), then `batchingAfterChil
 
 @[expose] public section
 
-open scopedENNReal
+open scoped ENNReal
 
 namespace LeanVM.Guest.Batch
 

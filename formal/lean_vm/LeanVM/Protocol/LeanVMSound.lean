@@ -44,7 +44,7 @@ open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Rom (cacheOf map_run_simulateQ_loggedRO_nil map_run_simulateQ_loggedRO)
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

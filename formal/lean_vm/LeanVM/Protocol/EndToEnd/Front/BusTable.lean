@@ -26,7 +26,7 @@ namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier
-open scopedNNReal ENNReal
+open scoped NNReal ENNReal
 
 @[expose] public section
 

@@ -56,7 +56,7 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.Whir.Sound (IsMultiaffine)
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

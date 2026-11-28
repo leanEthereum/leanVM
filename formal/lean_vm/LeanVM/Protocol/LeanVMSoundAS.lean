@@ -37,7 +37,7 @@ open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.Whir.Sound LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Rom (cacheOf)
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

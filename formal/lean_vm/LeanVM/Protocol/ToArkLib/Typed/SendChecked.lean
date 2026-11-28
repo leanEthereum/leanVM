@@ -31,7 +31,7 @@ namespace LeanVM.Protocol.Typed
 
 open Interaction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
 open OracleComp OracleSpec
-open scopedNNReal ENNReal
+open scoped NNReal ENNReal
 
 @[expose] public section
 

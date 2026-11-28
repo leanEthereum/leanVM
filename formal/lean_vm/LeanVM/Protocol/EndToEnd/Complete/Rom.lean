@@ -48,7 +48,7 @@ open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIs
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Rom LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open Air.Flat (EnsembleWitness)
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

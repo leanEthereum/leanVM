@@ -33,7 +33,7 @@ recorded (`Rpm.runAdversaryThen`).
 -/
 
 open OracleComp OracleSpec
-open scopedENNReal
+open scoped ENNReal
 
 namespace LeanVM
 

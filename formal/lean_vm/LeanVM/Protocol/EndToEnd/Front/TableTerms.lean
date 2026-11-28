@@ -24,7 +24,7 @@ the history that reads keep.
 namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 

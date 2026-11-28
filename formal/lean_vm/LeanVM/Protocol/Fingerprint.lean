@@ -53,7 +53,7 @@ Counts are `Nat.card`s, so no enumeration of `E` is assumed. Written from the sp
 namespace LeanVM.Protocol
 
 open LeanVM.Parameters
-open scopedENNReal
+open scoped ENNReal
 
 @[expose] public section
 
