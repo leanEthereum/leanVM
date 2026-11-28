@@ -73,7 +73,7 @@ Family totals are `class count/instructions`.
 | 124 | `<alloc::vec::Vec<u8>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveU8`; keeping the memory when it does not grow: Table/MerkleP8P2d `reserveU8K` (`ReserveSpecK`, Spec/Runtime/VecReserveKeep; `Proof/Runtime/ReserveK`) | env |
 | 125 | `<alloc::raw_vec::RawVec<u64>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_u64`; with memcpy: Table/RuntimeP8P1 `growOne_u64` | env |
 | 129 | `<alloc::raw_vec::RawVec<usize>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_usize`; with memcpy: Table/RuntimeP8P1 `growOne_usize` | env |
-| 141 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>> as alloc...` | 74 | C | Spec/Keccak/PointSome (`verify_layer`'s `point.map some`) | - |
+| 141 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>> as alloc...` | 74 | A | Table/KeccakP8P2j `pointSomeW` (windowed, `PointSome.Pre` with `FromIterOptT.FromIterPreT`, from the functional total `pointSomeF`, `Proof/Runtime/FromIterOptW`, post `FromIterPostT` and `PointSome.Post`); the first `PointSome.spec` stays unproved | env; data: the builder's bound `d_c8_131d94e1` |
 | 142 | `core::array::try_from_fn::<core::ops::try_trait::NeverShortCircuit<...` | 110 | C | Spec/Keccak/LaneWeights (`laneWeights`, `nextWeightsRust`'s lanes) | - |
 | 143 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_...` | 106 | C | Spec/Keccak/NextWeights (`products`, `Model.nextWeightsRust` at the image's range) | - |
 | 147 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<verifier::field::E>, alloc...` | 15 | A | Table/Runtime `growOne_vecEVecE`; with memcpy: Table/RuntimeP8P1 `growOne_vecEVecE` | env |
