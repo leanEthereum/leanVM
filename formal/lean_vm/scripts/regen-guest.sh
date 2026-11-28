@@ -127,9 +127,16 @@ part_vt() {
   python3 -I scripts/b1c-vt/all.py ${check[@]+"${check[@]}"}
 }
 
+# guest-cert computes each function's certificate in a task of its own: on at most `cert_threads` threads, each of
+# which reserves about 1.3 GB of address space, within `capped`'s limit.
+cert_threads=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
+cap_threads=$(( (${LEAN_VMEM_KB:-40000000} / 1000000 - 6) * 3 / 4 ))
+[ "$cert_threads" -le "$cap_threads" ] || cert_threads=$cap_threads
+[ "$cert_threads" -ge 1 ] || cert_threads=1
+
 part_cert() {
   step "cert: the certificates (guest-cert)"
-  gen guest-cert
+  LEAN_NUM_THREADS=$cert_threads gen guest-cert
 }
 
 # The core route (`formal/notes/core-mode.md`): its functions' signatures, heap certificates, pairings, frame

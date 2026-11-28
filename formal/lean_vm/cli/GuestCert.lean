@@ -5865,9 +5865,6 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array
 
 end B2CPack
 
-/-- `files`'s tasks: each Lean worker thread reserves a large stack, so one task per function exceeds
-the address space `regen-guest.sh` allows. -/
-def certWorkers : ℕ := 16
 
 /-! ## The completeness walk's local certificates (`B2C/Cplc/Check.lean`)
 
@@ -6935,26 +6932,39 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
         | [] => none
         | gs => some (w, gs)
       pure (c, sizes, fsz, locs, segs, starts, pt, acs, sh, sp, ent, statL, pd, obs)
-    if i + 1 == 1 || cf.name == vsName then attempt true
+    let r ← if i + 1 == 1 || cf.name == vsName then attempt true
       else match attempt false with
         | .ok r => pure r
         | .error _ => attempt true
-  -- `certWorkers` tasks, the `w`-th computing functions `w`, `w + certWorkers`, ... in order; read back in
-  -- order, so the first error is still the first function's
-  let Pa := P.toArray
-  let tasks := (List.range (min certWorkers Pa.size)).toArray.map fun w => Task.spawn fun _ =>
-    ((List.range ((Pa.size - w + certWorkers - 1) / certWorkers)).map fun k =>
-      let i := w + k * certWorkers
-      job Pa[i]! i).toArray
-  for (cf, i) in P.zipIdx do
-    let (c, sizes, fsz, locs, segs, starts, pt, acs, sh, sp, ent, statL, pd, obs) ←
-      tasks[i % certWorkers]!.get[i / certWorkers]!
-    certs := certs.push c
+    let (_, _, fsz, locs, segs, starts, _, acs, _, _, _, statL, pd, obs) := r
+    -- its layout, completeness certificate, local soundness certificate and columns
     let (lay, ws) ← LayoutGen.layoutWith fns[i + 1]! cf segs
-    layouts := layouts.push (LayoutGen.layoutText lay)
-    unless kOnly do
-      let o ← CplcGen.gen T fns selfByEntry (i + 1) cf fsz locs statL segs lay ws acs.toList pd jtab calleeOf
-      unless o.fails.isEmpty do throw s!"{cf.name}: {o.fails.size} offsets unjustified: {o.fails.toList.take 4}"
+    if kOnly then return (r, LayoutGen.layoutText lay, none)
+    let o ← CplcGen.gen T fns selfByEntry (i + 1) cf fsz locs statL segs lay ws acs.toList pd jtab calleeOf
+    unless o.fails.isEmpty do throw s!"{cf.name}: {o.fails.size} offsets unjustified: {o.fails.toList.take 4}"
+    let t ← LayoutGen.soundOf (factsOf T fns[i + 1]! (i == 0)) fns[i + 1]! locs lay ws cf (starts.toList.drop 1)
+      sigs.get? (obOf fns[i + 1]! semMap obs) T.jt.get?
+    unless t.misses.isEmpty do throw s!"{cf.name}: no witness for {t.misses.toList.take 4}"
+    let lc ← LayoutGen.lcertText fns[i + 1]! locs lay ws t "layout"
+    let (cls, cws) ← LayoutGen.colLanes fns[i + 1]! lay ws t
+    pure (r, LayoutGen.layoutText lay, some (o, (lc, LayoutGen.localParts cf ws lay LayoutGen.localCode LayoutGen.localBody),
+      (cls, cws, locs.toArray), (cf.body.length, (cf.body.map Local.size).foldl (· + ·) 0, fns[i + 1]!.code.length)))
+  -- a task per function, the largest (by instructions) started first; read back in order, so the first error is
+  -- still the first function's. Lean runs them on `LEAN_NUM_THREADS` threads, each of which reserves about a
+  -- gigabyte of address space (`regen-guest.sh` sets it under its limit).
+  let Pa := P.toArray
+  let size (i : ℕ) : ℕ := fns[i + 1]!.instructionCount
+  let bySize := (Array.range Pa.size).qsort fun a b => size a > size b || (size a == size b && a < b)
+  let tasks := bySize.map fun i => (i, Task.spawn fun _ => job Pa[i]! i)
+  let mut results := Array.replicate Pa.size none
+  for (i, t) in tasks do
+    results := results.set! i (some t.get)
+  for (cf, i) in P.zipIdx do
+    let some res := results[i]! | throw s!"{cf.name}: no result"
+    let ((c, sizes, fsz, _, _, starts, pt, acs, sh, sp, ent, _, _, _), layText, rest) ← res
+    certs := certs.push c
+    layouts := layouts.push layText
+    if let some (o, loc, col, shape) := rest then
       cplcs := cplcs.push (o.defs ++ o.vc, o.tables, o.cd)
       cplcEndsOf := cplcEndsOf.push o.ends
       cplcSkParts := cplcSkParts.push o.skParts
@@ -6963,14 +6973,9 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       cplcNEnds := cplcNEnds.push o.nEnds
       cplcCuts := cplcCuts.push o.cuts
       segCutsOf := segCutsOf.push o.segCuts
-      let t ← LayoutGen.soundOf (factsOf T fns[i + 1]! (i == 0)) fns[i + 1]! locs lay ws cf (starts.toList.drop 1)
-        sigs.get? (obOf fns[i + 1]! semMap obs) T.jt.get?
-      unless t.misses.isEmpty do throw s!"{cf.name}: no witness for {t.misses.toList.take 4}"
-      locals := locals.push (← LayoutGen.lcertText fns[i + 1]! locs lay ws t "layout",
-        LayoutGen.localParts cf ws lay LayoutGen.localCode LayoutGen.localBody)
-      let (cls, cws) ← LayoutGen.colLanes fns[i + 1]! lay ws t
-      colAtoms := colAtoms.push (cls, cws, locs.toArray)
-      shapes := shapes.push (cf.body.length, (cf.body.map Local.size).foldl (· + ·) 0, fns[i + 1]!.code.length)
+      locals := locals.push loc
+      colAtoms := colAtoms.push col
+      shapes := shapes.push shape
     if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, cf.name, starts.size)
     for (w, gs) in sp do splits := splits.insert (i + 1, w) gs
     armRows := armRows.push acs
