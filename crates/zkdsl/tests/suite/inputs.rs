@@ -74,7 +74,7 @@ fn every_test_program_proves() {
         .map(|p| p.file_stem().unwrap().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    assert_eq!(names.len(), 18, "the eighteen test programs");
+    assert_eq!(names.len(), 12, "the twelve test programs");
     for name in names {
         let (program, streams, want) = lean_compiled(&name);
         let (proof, _) = prove(&program, &streams, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();

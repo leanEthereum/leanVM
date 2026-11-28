@@ -1,7 +1,4 @@
-import LeanVM.Dsl.Control
-import LeanVM.Dsl.Hints
-import LeanVM.Dsl.Mem
-import LeanVM.Dsl.Keccak
+import LeanVM.Dsl.Notation
 import LeanVM.Dsl.Program
 
 /-!
@@ -11,7 +8,7 @@ A test program is an embedded program (a program list, `Dsl.Program.assemble`), 
 its run publishes and the witness streams its hints read. `lake exe guest-backend export programs`
 compiles each one and writes `DIR/<name>.txt` (the program in the line format of
 `crates/isa/src/text.rs`) and `DIR/<name>.inputs` (its public input and streams, `inputsText`),
-which the Rust tests read.
+which the Rust tests read. The programs are written in the guest's notation (`LeanVM.Dsl.Notation`, `crates/zkdsl/zkDSL.md`), outside the guest's namespace, so their `do` blocks record no source lines; a program marks one by hand (`B.line n`).
 -/
 
 namespace LeanVMTests.Programs
@@ -60,24 +57,12 @@ def mainOf (body : B Unit) : GFn where
 /-- The pointer `g^0`, the public input's two words at offsets `0` and `1`. -/
 def publicPtr : B Word := B.const (gpowE 0)
 
-/-- Write the two public words: `a` at `g^0`, `b` at `g^1`. -/
-def publish {σ τ : Ty} (a : Var σ) (b : Var τ) : B Unit := do
+/-- Write the two public words: `a` at `g^0`, `b` at `g^1`, both lowered first, then the pointer set. -/
+def publish (a b : Ex) : B Unit := do
+  let x ← val a
+  let y ← val b
   let p ← publicPtr
-  B.store p 0 a
-  B.store p 1 b
-
-/-- The constant word `c`. -/
-abbrev k (c : E) : B Word := B.const c
-
-/-- A runtime branch on `a == b`: `eq` when they are equal, `ne` else. -/
-def ifEq {σ τ : Ty} (a : Var σ) (b : Var τ) (eq ne : B Unit) : B Unit := do
-  let c ← B.add a b
-  discard <| B.ite c eq ne
-
-/-- Cell `i` of a frame run, as a word. -/
-abbrev cell (r : List V) (i : Nat) : Word := ⟨r.getD i default⟩
-
-/-- Capture `i` of a loop body, as a word. -/
-abbrev cap (caps : List V) (i : Nat) : Word := ⟨caps.getD i default⟩
+  B.store p 0 x
+  B.store p 1 y
 
 end LeanVMTests.Programs

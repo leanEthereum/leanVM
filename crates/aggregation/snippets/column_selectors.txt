@@ -6571,13 +6571,13 @@ P 1 formal/lean_vm/tests/LeanVMTests/Programs/Snippets.lean
 P 2 formal/lean_vm/LeanVM/Guest/Program/InnerProofVerification.lean
 P 3 formal/lean_vm/LeanVM/Guest/Program/BitsLogsAndTheExponent.lean
 L 0 0
-L 31 47 1
-L 34 50 1
-L 128 51 1
-L 135 52 1
-L 140 55 1
-L 142 56 1
-L 151 59 1
+L 31 44 1
+L 34 47 1
+L 128 48 1
+L 135 49 1
+L 140 52 1
+L 142 53 1
+L 151 55 1
 L 154 1849 2
 L 155 1850 2
 L 156 1852 2

@@ -4994,9 +4994,9 @@ H 4327 frame 32
 H 4337 wstack da_symbols 6 128
 P 1 formal/lean_vm/tests/LeanVMTests/Programs/Snippets.lean
 P 2 formal/lean_vm/LeanVM/Guest/Program/LeanDa.lean
-L 0 65 1
-L 512 66 1
-L 520 68 1
+L 0 61 1
+L 512 62 1
+L 520 64 1
 L 527 25 1
 L 528 26 1
 L 531 33 2

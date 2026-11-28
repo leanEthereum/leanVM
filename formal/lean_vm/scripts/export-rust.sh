@@ -145,7 +145,7 @@ fn corpus(checkout: &Path) -> Vec<(String, Case, usize)> {
 
 // The fixed cases: three per rate, the chain at three loop counts and suite programs that hash
 // (`hash_*`, `wots_walk`), branch (`conditionals`, `match_arms`), read hints (`hint`), allocate
-// (`heapbuf_dyn`) and unroll (`unroll`).
+// (`heapbuf_dyn`) and loop to a runtime bound (`runtime_loop`).
 fn fixed(checkout: &Path) -> Vec<(String, Case, usize)> {
     let suite = |name: &str| suite_program(checkout, name);
     vec![
@@ -160,7 +160,7 @@ fn fixed(checkout: &Path) -> Vec<(String, Case, usize)> {
         ("chain1000-rate3".to_string(), chain_case(1000), 3),
         ("fibonacci-rate4".to_string(), suite("fibonacci"), 4),
         ("hint-rate4".to_string(), suite("hint"), 4),
-        ("unroll-rate4".to_string(), suite("unroll"), 4),
+        ("runtime-loop-rate4".to_string(), suite("runtime_loop"), 4),
     ]
 }
 
