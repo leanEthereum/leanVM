@@ -204,8 +204,10 @@ theorem tail_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {need needN : Nat} (h
       simp only [Layouts.Proof.byteSize] at h; omega
     refine hT3.keep (by simpa using hTl) ?_ ?_ (hh2 _ _ _ _ _)
     · exact keeps_store (keeps_store (keeps_store (keeps_store (keeps_store keeps_refl
-        (by simpa using hnT 0 (by omega))) (hnT 8 (by omega))) (hnT 16 (by omega))) (hnT 24 (by omega))) (hnT 32 (by omega))
+        (by simpa using hnT 0 (by omega))) (hnT 8 (by omega))) (hnT 16 (by omega))) (hnT 24 (by omega)))
+        (hnT 32 (by omega))
     · exact keeps_store (keeps_store (keeps_store (keeps_store (keeps_store keeps_refl
-        (by simpa using hnP 0 (by omega))) (hnP 8 (by omega))) (hnP 16 (by omega))) (hnP 24 (by omega))) (hnP 32 (by omega))
+        (by simpa using hnP 0 (by omega))) (hnP 8 (by omega))) (hnP 16 (by omega))) (hnP 24 (by omega)))
+        (hnP 32 (by omega))
 
 end Rv64mc.Proof.Whir.ReadOodP
