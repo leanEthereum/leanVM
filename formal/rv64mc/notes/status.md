@@ -281,8 +281,8 @@ Family totals are `class count/instructions`.
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
 | 61 | `verifier::ring_switch::ring_switch` | 77 | C | Spec/Whir/RingSwitch switchSpec (unprovable: no `ProofSafe`); use switchSpecR (Spec/Whir/RingSwitchR) | - |
-| 100 | `<verifier::ring_switch::RingWeight>::evaluate` | 10 | A | Table/Whir `ringWeightEvaluate` | ring_weight (103) |
-| 103 | `verifier::ring_switch::ring_weight` | 106 | C | Spec/Whir/RingWeight spec | - |
+| 100 | `<verifier::ring_switch::RingWeight>::evaluate` | 10 | A | Table/WhirP8P3b `ringWeightEvaluateW` (windowed, `EvaluatePre` with `RingWeightEvaluateT.PreT`, from `ringWeightEvaluateF`, `Proof/Whir/RingWeightEvaluateW`); Table/Whir `ringWeightEvaluate` (windows-free) still takes `RingWeight.spec` | env; clmul table |
+| 103 | `verifier::ring_switch::ring_weight` | 106 | A | Table/WhirP8P3b `ringWeightW` (windowed, `RingWeight.Pre` with `RingWeightT.PreT` and `r` 8-byte aligned unless empty, from the functional total `ringWeightF`, `Proof/Whir/RingWeightW`); the first `RingWeight.spec` stays unproved (its `Pre` admits an unaligned `r`, whose doublewords `memcpy` does not copy) | env; clmul table |
 | 133 | `verifier::ring_switch::ring_coefficients` | 116 | C | Spec/Whir/RingSwitch coefficientsSpec (wrong registers); use coefficientsSpecR (Spec/Whir/RingSwitchR): `f` in `a1`, `g` in `a2`, `a3` | - |
 | 134 | `verifier::ring_switch::ring_target` | 109 | C | Spec/Whir/RingSwitch targetSpec (wrong registers); use targetSpecR (Spec/Whir/RingSwitchR): `s` in `a0`, `a1`, `f` in `a2`, `g` in `a3`, `a4` | - |
 | 135 | `verifier::ring_switch::ring_psi` | 46 | A | Table/Whir `ringPsi`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `ringPsiOwn` (Proof/Whir/RingPsiOwn) | clmul table |
