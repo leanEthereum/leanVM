@@ -114,6 +114,14 @@ def aux(s):
         return [(len(s[2]), 12)]
     if s[0] == 'dispatch':
         return [(len(s[3]), 12)]
+    if s[0] == 'ite':
+        return [(1 + size_l(s[2]), 20), (size(s), 20)]
+    if s[0] == 'match':
+        ends, e = [], 1
+        for b in s[2]:
+            e += size_l(b)
+            ends.append((e, 20))
+        return [(len(s[2]), 12)] + ends
     return []
 
 
