@@ -313,6 +313,7 @@ def constSym : ConstExpr → Option Sym
   | .int64 k => some (.lit k.toBitVec.toNat)
   | .label l => some (.label l)
   | .gotSlot l => some (.gotSlot l)
+  | .add a b => do some (mkAdd64 (← constSym a) (← constSym b))
   | _ => none
 
 /-- Only a value known to be a label can be an indirect control target. -/
