@@ -10,6 +10,8 @@
     at every heap end `e₀.lowerHeap h` below an `e₀` whose heap ends at `HEAP_END`.
   * `sampleQueriesB`, `sampleQueriesW`: `sample_queries` with no abort and no ground challenge left, budget
     `sqBudget`.
+  * `memmoveW`, `spreadW`, `reduceW`: their total contracts' heap use (`NEXT` kept).
+  * `subspaceRootsB`, `subspaceRootsW`: `subspace_roots` with no abort, budget `srBudget`.
 
   ## Main results
 
@@ -21,6 +23,8 @@ import Rv64mc.Table.WhirP8P3d
 import Rv64mc.Proof.Whir.DeriveConfigB
 import Rv64mc.Table.BoolB1c
 import Rv64mc.Proof.Whir.SampleQueriesB
+import Rv64mc.Proof.Whir.SubspaceRootsB
+import Rv64mc.Table.MemT6a
 
 namespace Rv64mc.Table.BoolB2a
 
@@ -96,6 +100,52 @@ theorem sampleQueriesW (hd : HashT.KeccakTables env)
   SampleQueriesB.within (sampleQueriesB env hd hdat hnext) fun hE =>
     sampleQueriesB (env.lowerHeap hE) hd hdat hnext
 
+theorem memmoveW :
+    SubspaceRootsB.MoveB env (liftProg fns) Idx.Memmove Needs.Memmove :=
+  HoldsT.within (B := fun _ _ => 0)
+    (Pre := fun e regs m => Spec.Runtime.CopyPreT true e regs m ∧
+      ((regs .x12).toNat = 0 ∨ WinB.Placed e m (regs .x10) (regs .x12).toNat))
+    ((MemT6a.memmoveWrapT env).contract.mono (fun _ _ _ _ ⟨⟨h1, h2, h3, h4, ⟨hp, _⟩, h5⟩, hw⟩ =>
+      ⟨⟨h1, h2, h3, h4, hp, h5⟩, hw⟩) (fun _ _ _ _ _ _ _ h => h) fun _ _ _ _ _ _ _ h => h)
+    (fun hE => (MemT6a.memmoveWrapT (env.lowerHeap hE)).contract.mono
+      (fun _ _ _ _ ⟨⟨h1, h2, h3, h4, ⟨hp, _⟩, h5⟩, hw⟩ => ⟨⟨h1, h2, h3, h4, hp, h5⟩, hw⟩)
+      (fun _ _ _ _ _ _ _ h => h) fun _ _ _ _ _ _ _ h => h)
+    fun _ _ _ _ _ ⟨⟨_, _, _, hn, ⟨hc, hpl⟩, _⟩, _⟩ hE =>
+      ⟨WinB.CopyPreT.lower hc hpl hn (by omega), hpl.imp_right fun h => h⟩
+
+theorem spreadW :
+    SubspaceRootsB.ZeroB env (liftProg fns) Idx.Verifier.Field.Spread Needs.Verifier.Field.Spread
+      Spec.Field.Spread.Post :=
+  HoldsT.within (Pre := fun _ _ _ => True) (B := fun _ _ => 0) (FieldT.spread env)
+    (fun hE => FieldT.spread (env.lowerHeap hE)) fun _ _ _ _ _ _ _ => trivial
+
+theorem reduceW :
+    SubspaceRootsB.ZeroB env (liftProg fns) Idx.Verifier.Field.Reduce Needs.Verifier.Field.Reduce
+      Spec.Field.Reduce.Post :=
+  HoldsT.within (Pre := fun _ _ _ => True) (B := fun _ _ => 0) (FieldT.reduce env)
+    (fun hE => FieldT.reduce (env.lowerHeap hE)) fun _ _ _ _ _ _ _ => trivial
+
+theorem subspaceRootsB (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    SubspaceRootsB.specB env (liftProg fns) Idx.Verifier.Whir.SubspaceRoots Needs.Verifier.Whir.SubspaceRoots :=
+  SubspaceRootsB.total env _ _ _ Verifier.Whir.SubspaceRoots.tmpl_eq Verifier.Whir.SubspaceRoots.wf
+    (needR := Needs.Alloc.Vec.VecK.Reserve) (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc)
+    (needH := Needs.Alloc.RawVec.HandleError) (needB := Needs.Verifier.Field.BaseMul)
+    (needS := Needs.Verifier.Field.Spread) (needD := Needs.Verifier.Field.Reduce) (needM := Needs.Memmove)
+    (needG := Needs.Alloc.RawVec.RawVecK.GrowOne) (needP := Needs.Core.Panicking.PanicNounwindFmt)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (BoolB1a.reserveKW env hnext) (BoolB1a.allocW env hnext) (RuntimeT.handleError env)
+    (BoolB1a.baseMulW env hd) (spreadW env) (reduceW env) (memmoveW env)
+    (BoolB1a2.growOneKW env hnext) (RuntimeT.panicNounwindFmt env)
+
+theorem subspaceRootsW (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    HoldsT env (liftProg fns) Idx.Verifier.Whir.SubspaceRoots Needs.Verifier.Whir.SubspaceRoots
+      (SubspaceRootsB.PreB env) (fun regs m r' m' => SubspaceRootsT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + SubspaceRootsB.srBudget regs m)
+      (Spec.Whir.SretOut Layouts.Vec.byteSize) :=
+  SubspaceRootsB.within (subspaceRootsB env hd hnext) fun hE => subspaceRootsB (env.lowerHeap hE) hd hnext
+
 end Rv64mc.Table.BoolB2a
 
 /-- info: 'Rv64mc.Table.BoolB2a.whirQueriesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -125,3 +175,23 @@ end Rv64mc.Table.BoolB2a
 /-- info: 'Rv64mc.Table.BoolB2a.sampleQueriesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2a.sampleQueriesW
+
+/-- info: 'Rv64mc.Table.BoolB2a.memmoveW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.memmoveW
+
+/-- info: 'Rv64mc.Table.BoolB2a.spreadW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.spreadW
+
+/-- info: 'Rv64mc.Table.BoolB2a.reduceW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.reduceW
+
+/-- info: 'Rv64mc.Table.BoolB2a.subspaceRootsB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.subspaceRootsB
+
+/-- info: 'Rv64mc.Table.BoolB2a.subspaceRootsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.subspaceRootsW
