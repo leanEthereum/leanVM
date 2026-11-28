@@ -114,41 +114,41 @@ theorem al_le_land {body : List Stmt} (i : ℕ) : (D.spots body).al i 0 ≤ (D.s
 
 mutual
 /-- **A position's context** is its block's own, or an arm's of a statement of the block. -/
-theorem atL_arm : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {d : Ctx},
+theorem atL_ctxArm : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {d : Ctx},
     AtL c p ss q s d → d = c ∨ ∃ t s' d', AtL c p ss t s' d' ∧ d ∈ armsOf t s'
   | _, _, _, _, _, _, .head .. => .inl rfl
   | _, _, _, _, _, _, .inside h => by
-    rcases atS_arm h with h | ⟨t, s', d', h1, h2⟩
+    rcases atS_ctxArm h with h | ⟨t, s', d', h1, h2⟩
     · exact .inr ⟨_, _, _, .head .., h⟩
     · exact .inr ⟨t, s', d', .inside h1, h2⟩
   | _, _, _, _, _, _, .tail h => by
-    rcases atL_arm h with h | ⟨t, s', d', h1, h2⟩
+    rcases atL_ctxArm h with h | ⟨t, s', d', h1, h2⟩
     · exact .inl h
     · exact .inr ⟨t, s', d', .tail h1, h2⟩
 
-theorem atS_arm : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {d : Ctx},
+theorem atS_ctxArm : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {d : Ctx},
     AtS p s q s' d → d ∈ armsOf p s ∨ ∃ t s'' d', AtS p s t s'' d' ∧ d ∈ armsOf t s''
   | _, .ite .., _, _, _, .zero h => by
-    rcases atL_arm h with rfl | ⟨t, s', d', h1, h2⟩
+    rcases atL_ctxArm h with rfl | ⟨t, s', d', h1, h2⟩
     · exact .inl (by simp [armsOf])
     · exact .inr ⟨t, s', d', .zero h1, h2⟩
   | _, .ite .., _, _, _, .nonzero h => by
-    rcases atL_arm h with rfl | ⟨t, s', d', h1, h2⟩
+    rcases atL_ctxArm h with rfl | ⟨t, s', d', h1, h2⟩
     · exact .inl (by simp [armsOf])
     · exact .inr ⟨t, s', d', .nonzero h1, h2⟩
   | _, .match_ .., _, _, _, .arm h => by
-    rcases atA_arm h with h | ⟨t, s', d', h1, h2⟩
+    rcases atA_ctxArm h with h | ⟨t, s', d', h1, h2⟩
     · exact .inl h
     · exact .inr ⟨t, s', d', .arm h1, h2⟩
 
-theorem atA_arm : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {d : Ctx},
+theorem atA_ctxArm : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {d : Ctx},
     AtA t a bs q s d → d ∈ armCtxs t a bs ∨ ∃ t' s' d', AtA t a bs t' s' d' ∧ d ∈ armsOf t' s'
   | _, _, _ :: _, _, _, _, .here h => by
-    rcases atL_arm h with rfl | ⟨t', s', d', h1, h2⟩
+    rcases atL_ctxArm h with rfl | ⟨t', s', d', h1, h2⟩
     · exact .inl List.mem_cons_self
     · exact .inr ⟨t', s', d', .here h1, h2⟩
   | _, _, _ :: _, _, _, _, .next h => by
-    rcases atA_arm h with h | ⟨t', s', d', h1, h2⟩
+    rcases atA_ctxArm h with h | ⟨t', s', d', h1, h2⟩
     · exact .inl (List.mem_cons_of_mem _ h)
     · exact .inr ⟨t', s', d', .next h1, h2⟩
 end
@@ -660,7 +660,7 @@ theorem block_exit {i b q : ℕ} {s : Stmt} (hnd : D.lay.n < done) (MF : MatchFa
     (hb0 : b ≠ 0) (hat : AtL (bodyCtx cf.body) 0 cf.body q s (D.lay.blk b).ctx) :
     ∀ o, o ≤ D.lay.n → D.exitAt (xXt (D.ext b)) o = true → Exit D (D.spots cf.body) i b o := by
   obtain ⟨hq1, hq2⟩ := at_in hat
-  rcases atL_arm hat with h | ⟨t, s', d', h1, h2⟩
+  rcases atL_ctxArm hat with h | ⟨t, s', d', h1, h2⟩
   · exact absurd (blk_unique hP hb (Layout.nb_pos hP.lay) rfl (hP.root.2.trans h.symm) hq1 hq2) hb0
   · cases s' with
     | ite v z n =>
@@ -1295,7 +1295,7 @@ theorem arm_join {b q : ℕ} {s : Stmt} (MF : MatchFacts D cf.body) (hb : b < D.
     (hat : AtL (bodyCtx cf.body) 0 cf.body q s (D.lay.blk b).ctx) : xDl (D.ext b) ≤ xJn (D.ext b) := by
   obtain ⟨hq1, hq2⟩ := at_in hat
   have hdl : xDl (D.ext b) ≤ (D.lay.blk b).ce := Nat.ble_eq.mp (Layout.allBelow_iff.mp hP.ext b hb)
-  rcases atL_arm hat with h | ⟨t, s', d', h1, h2⟩
+  rcases atL_ctxArm hat with h | ⟨t, s', d', h1, h2⟩
   · exact absurd (blk_unique hP hb (Layout.nb_pos hP.lay) rfl (hP.root.2.trans h.symm) hq1 hq2) hb0
   · cases s' with
     | ite v z n =>
