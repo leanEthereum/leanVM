@@ -12,6 +12,13 @@
   * `sumArr3BE`, `sumArr3WE`: `<Form>::sum::<[Form; 3]>` (204).
   * `sumMapBE`, `sumMapWE`: the sum over the mapped triples (207).
 
+  New no-abort contracts, at every heap end `e₀.lowerHeap h` below an `e₀` whose heap ends at `HEAP_END` (`hend`), as
+  `BoolB1e5`'s, and at a plain `env` (the `…E` forms):
+
+  * `sumFlatB`, `sumFlatW` (`sumFlatBE`, `sumFlatWE`): `<Form>::sum` over the flattened `Option<[Option<Form>; 3]>`
+    (211) with no abort, computing `formSumRust` of the present `Form`s, budget `flatBudget` (each `add`'s
+    `asBudget` at the running sum), over `add`'s with its ghosts chosen by the state and `memcpy` keeping `NEXT`.
+
   ## Main results
 
   * the theorems above
@@ -19,11 +26,14 @@
 
 import Rv64mc.Table.BoolB1e5
 import Rv64mc.Proof.Runtime.RaiseB
+import Rv64mc.Proof.Layout.SumFlatB
+import Rv64mc.Table.BoolB1a
 
 namespace Rv64mc.Table.BoolB1e6
 
 open MachineChecked.RiscV.Lift Rv64mc.Gen Rv64mc.Proof.Layout
 
+section
 variable (env : Env) (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
   (hlo : 0x78000000 ≤ env.staticLo.toNat) (hd : FieldT.ClmulTable env)
 include hnext hlo hd
@@ -105,6 +115,58 @@ theorem sumMapWE (lane : List (Nat × Nat × Nat)) :
 
 end
 
+end
+
+section
+variable (e₀ : Env) (h : Word) (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e₀.nextAddr)
+  (hend : e₀.heapEnd = 0x78000000#64) (hd : FieldT.ClmulTable e₀)
+include hnext hend hd
+
+/-- The sum over the flattened `Option<[Option<Form>; 3]>` with no abort, computing `formSumRust`. -/
+theorem sumFlatB :
+    SumFlatB.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3
+      Needs.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3 :=
+  SumFlatB.total (e₀.lowerHeap h) _ _ _ Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3.tmpl_eq
+    Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3.wf (needA := Needs.Verifier.Layout.Form.AsAdd.Add)
+    (needM := Needs.Memcpy) (by decide) (by decide) (BoolB1a.memcpyN _)
+    (FormAddGB.specGB_of fun f os lo lo2 hi2 => BoolB1e5.formAddW e₀ h hnext hend hd f os lo lo2 hi2)
+
+/-- Its heap use: `NEXT` at most `flatBudget os` higher. -/
+theorem sumFlatW (os : List (Option LeanVM.Protocol.Verifier.Form)) (lo2 hi2 : Word) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3
+      Needs.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3 (SumFlatB.PreB (e₀.lowerHeap h) os lo2 hi2)
+      (fun regs m r' m' => SumFlatF.PostF (e₀.lowerHeap h) os regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + SumFlatB.flatBudget os regs m)
+      SumArr3T.OutT :=
+  SumFlatB.within (sumFlatB e₀ h hnext hend hd)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact sumFlatB e₀ _ hnext hend hd) os lo2 hi2
+
+end
+
+section
+variable (env : Env) (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+  (hlo : 0x78000000 ≤ env.staticLo.toNat) (hd : FieldT.ClmulTable env)
+include hnext hlo hd
+
+/-- The sum over the flattened option with no abort, at `env`. -/
+theorem sumFlatBE :
+    SumFlatB.SpecB env (liftProg fns) Idx.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3
+      Needs.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3 :=
+  fun os lo2 hi2 => HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    sumFlatB (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hd os lo2 hi2
+
+/-- Its heap use at `env`. -/
+theorem sumFlatWE (os : List (Option LeanVM.Protocol.Verifier.Form)) (lo2 hi2 : Word) :
+    HoldsT env (liftProg fns) Idx.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3
+      Needs.Verifier.Layout.Form.SumFlattenIntoIterOptionFormN3 (SumFlatB.PreB env os lo2 hi2)
+      (fun regs m r' m' => SumFlatF.PostF env os regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + SumFlatB.flatBudget os regs m)
+      SumArr3T.OutT :=
+  HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    sumFlatW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hd os lo2 hi2
+
+end
+
 end Rv64mc.Table.BoolB1e6
 
 /-- info: 'Rv64mc.Table.BoolB1e6.addScaledBE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -138,3 +200,19 @@ end Rv64mc.Table.BoolB1e6
 /-- info: 'Rv64mc.Table.BoolB1e6.sumMapWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e6.sumMapWE
+
+/-- info: 'Rv64mc.Table.BoolB1e6.sumFlatB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.sumFlatB
+
+/-- info: 'Rv64mc.Table.BoolB1e6.sumFlatW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.sumFlatW
+
+/-- info: 'Rv64mc.Table.BoolB1e6.sumFlatBE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.sumFlatBE
+
+/-- info: 'Rv64mc.Table.BoolB1e6.sumFlatWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e6.sumFlatWE
