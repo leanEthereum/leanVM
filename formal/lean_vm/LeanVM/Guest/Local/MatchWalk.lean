@@ -24,7 +24,7 @@ proofs read of every `match` follows (`LocalPass.matchFacts`).
 
 namespace LeanVM.Guest.Local
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Core LeanVM.Guest.Check
 
 public section
 
@@ -210,6 +210,155 @@ theorem MatchArms.blk_of (hinj : CtxInj D) {st : LCert.St} {q base o : ℕ} {arm
   refine ⟨k, hk, hinj _ _ hb (h.arm k hk).blk ?_ hne⟩
   rw [hc, (h.arm k hk).ctx]
 
+/-- **A `match`'s block starts before its first arm**: before its anchor, or as its chained check
+says. -/
+theorem MatchChk.cs_lt {code : List OffsetInstruction} (hY : D.lay.ok = true) (hD : D.LanesSpec code)
+    {st : LCert.St} (hg : D.Good st) {q lo base o : ℕ} {v : V} {arms : List (List Stmt)}
+    (h : MatchChk D G C st q v arms lo base o) : st.cs < o := by
+  rcases h.kind with ⟨-, rfl, oc, t, of, -, hjx, -⟩ | ⟨-, -, -, -, -, -, -, h⟩
+  · obtain ⟨-, r, hr, hrb⟩ := anchorJump_spec hD (hD.1 ▸ anchorJump_lt hjx) hjx
+    have := (Layout.run_range hY hr).1
+    rw [hrb, ← hg.cs] at this
+    omega
+  · exact h
+
+/-- **What the walk gives a `match`'s transfer**, at position `q` of context `c` in segment `i`: its
+check in a state of the block, at cut `i`, the bounds it keeps after earlier calls; each arm's run
+ahead from its start; unchained, the block's run ahead from the join and the arms landing there;
+chained, a control statement next, each block of an arm's context landing at an arm's chain jump,
+inside the block, and no arm returning. -/
+@[expose] def MatchObl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (v : V)
+    (arms : List (List Stmt)) (rest : List Stmt) : Prop :=
+  ∃ st lo base o, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ st.ci = i ∧ MatchChk D G C st q v arms lo base o ∧
+    D.PbFrom G C P.body q st.pb ∧
+    (∀ k (hk : k < arms.length), Ahead D P i (D.armBlk (sArm0 (D.recAt q)) k) (armPos (q + 1) arms k) arms[k]
+      (D.lay.blk (D.armBlk (sArm0 (D.recAt q)) k)).cs) ∧
+    (sB (D.recAt q) ≠ done → Ahead D P i st.b (q + 1 + sizeA arms) rest (sB (D.recAt q)) ∧
+      ArmsOk D P i c (armCtxs q (q + 1) arms) o st.b (sB (D.recAt q))) ∧
+    (sB (D.recAt q) = done → (∃ s' rest', rest = s' :: rest' ∧ ∀ a, s' ≠ .atom a) ∧
+      (∀ b' < D.lay.nb, (D.lay.blk b').ctx ∈ armCtxs q (q + 1) arms → ∃ k < arms.length,
+        P.jn b' = xXt (D.ext (D.armBlk (sArm0 (D.recAt q)) k)) ∧ (D.lay.blk b').par = st.b) ∧
+      ∀ c' ∈ armCtxs q (q + 1) arms, ¬ RetIn P c')
+
+section Transfer
+
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {code : List OffsetInstruction} {entry Kb i : ℕ} {P : Spots}
+  {Prog : Program} {cert : String → Cert} {A : String → K → List E → List E → Prop}
+
+/-- **A `match`'s transfer**: the run goes straight to its anchor, or is at a chain jump into it,
+and jumps through the table into the arm its selector picks; unchained, an arm's landing or finish
+is the block's; chained, an arm lands at its chain jump into the next `match`, and none returns. -/
+theorem match_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (SE : SegEnv G L fp C i Kb Prog cert A)
+    (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {CR : CallRel} {kret : List E → Prop}
+    {e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V} {arms : List (List Stmt)}
+    (hat : AtL (bodyCtx P.body) 0 P.body q (.match_ v arms) c) (hob : MatchObl D P G C i c q v arms rest) :
+    StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i) (FinR D code P L fp entry i) c e q rest
+      (.match_ v arms) := by
+  obtain ⟨st, lo, base, o, hg, hsc, hsb, hci, hM, hpb, harmA, hjoin, hchain⟩ := hob
+  have hA := hM.arms
+  have hns : ∀ f args rets, Stmt.match_ v arms ≠ .call f args rets := fun _ _ _ ↦ Stmt.noConfusion
+  have hsz : q + 1 + sizeA arms = q + size (.match_ v arms) := by simp only [size]; omega
+  have hcov := fun j m (hj : j ≤ m) (hm : m ≤ arms.length) ↦ arms_cover (j := j) B.lay
+    (fun k hk ↦ ⟨(hA.arm k hk).blk, (hA.arm k hk).cs⟩) m hj hm
+  refine ⟨fun hR ↦ ?_, ?_⟩
+  · obtain ⟨b, o0, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩ := hR
+    obtain rfl := blk_eq hinj hg hat hsc hb hcb
+    -- the run at the `match`'s jump: its anchor, or the chain jump into it
+    obtain ⟨w, k', oc, t, of, e0, ex, hk', hSw, hkw, hw, hoc, hof, hsel, hex, htab, hhop⟩ :
+        ∃ w k' oc t of e0 ex, k' ≤ k ∧ Seen D.lay (OffHolds L fp entry code) st.b w ∧
+          SafeReached guestProgram L k' ⟨addressOfIndex (entry + w), fp⟩ ∧ code[w]? = some (.jump oc t of) ∧
+          CellIs L fp oc (.gp e0) ∧ CellIs L fp of (.fpg 0) ∧ CellIs L fp (D.cellAt v) (.gp ex) ∧
+          ex < arms.length ∧
+          (∃ pv, L.read (fp * addressOfIndex (D.cellAt v)) = some pv ∧ IsInK pv ∧ ∃ u,
+            L.read (fp * addressOfIndex t) = some u ∧ L.read (pv.limb 0 * addressOfIndex base) = some u) ∧
+          Layout.Hop D.lay w o := by
+      rcases hM.kind with ⟨hk7, ho, oc, t, of, Bψ, hjx, hfx, hbase, -, hnz, hfr, hbd⟩ |
+          ⟨h7, -, -, hsD, hcnt, hbase, ho, -⟩
+      · have hstop' := stop_ctl (fun _ ↦ Stmt.noConfusion) hk7 hstop
+        obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
+        have hxn := anchorJump_lt hjx
+        obtain ⟨hw, -⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
+        obtain ⟨e0, hc⟩ := nonzeroBy_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hSx.1 hnz
+        have hf := nodeIs_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hSx.1 hfr
+        obtain ⟨hB, hψ⟩ := factsAt_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes hκ B.entry hxn hSx.1 hfx
+        rw [hci] at hbd
+        obtain ⟨ex, hex, hsel⟩ := boundOk_sound B.pows hψ SE.memIf hB (SE.pre.append (posts_pb hpo hpb)) hbd
+        exact ⟨_, k', oc, t, of, e0, ex, hk', hSx, hkx, hw, hc, hf, hsel, hex, tableBase_sound hB hbase,
+          ho ▸ hop_succ _⟩
+      · obtain ⟨b0, oc, t, of, e0, ex, hjx, hc, hf, hsel, hex, htab, hh⟩ := stop_chain h7 hstop
+        obtain ⟨hw, -⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ anchorJump_lt hjx) hjx
+        rw [hsD] at hsel htab
+        rw [hcnt] at hex
+        rw [← hbase] at htab
+        rw [← ho] at hh
+        exact ⟨_, k, oc, t, of, e0, ex, le_rfl, hS, hk, hw, hc, hf, hsel, hex, htab, hh⟩
+    have hAe := hA.arm ex hex
+    have hd : CellIs L fp t (.gp (entry + D.armsEnd (sArm0 (D.recAt q)) o ex)) := by
+      rw [← B.entry]; exact table_jump SE.jt htab hsel (slotIs_spec hAe.slot)
+    obtain ⟨k1, d, f, rfl, hO, hd', hf', -, -, hs⟩ := step_taken B.fetch hw hoc (gp_ne_zero e0 fp) hkw
+    have hr := regs_next hd hof hd' hf'
+    simp only [Exec.Kind.Regs] at hr
+    rw [hr, ← hAe.cs] at hs
+    have hhop' := hhop.extend B.lay (hcov 0 ex (Nat.zero_le _) hex.le).1 (hcov 0 ex (Nat.zero_le _) hex.le).2
+    rw [← hAe.cs] at hhop'
+    have hSe := Seen.enter B.lay hAe.blk (by rw [hAe.par]; exact hSw.hop B.lay hO hhop')
+    have hσ : valG L fp C v = ofK (addressOfIndex (0 + ex)) := by
+      unfold CellIs at hsel
+      rw [Nat.zero_add, ← val_eq_valG (L := L) (fp := fp) hcells]
+      simp only [wd, hsel, Option.getD_some, Sym.val]
+    have hpe : armPos (q + 1) arms ex ≤ q + size (.match_ v arms) := by
+      have := sizeA_take_le arms ex; simp only [armPos, size]; omega
+    exact pick_of arms 0 (q + 1) ex hex hσ (ahead_go B hAe.blk hAe.ctx hSe (by omega) hs (harmA ex hex)
+      (posts_in hpo hat hns le_rfl (by simp only [armPos]; omega) hpe fun q0 s0 c0 hS _ h2 ↦ by
+        cases hS with
+        | arm h => exact atA_le h ex h2))
+  · by_cases hJ : sB (D.recAt q) = done
+    · obtain ⟨⟨s', rest', rfl, hs'⟩, hland, hnr⟩ := hchain hJ
+      obtain ⟨hqe, -, h7, -, -⟩ := hM.next hJ
+      intro c' hc'
+      refine ⟨fun hR ↦ ?_, fun hF ↦ absurd hF.1 (hnr c' hc')⟩
+      obtain ⟨b', o', k, hb', hcb', hS', hkb, hk, ⟨ho', -⟩, hpo'⟩ := hR
+      have hbc := armCtxs_bound c' hc'
+      have hca : q < c'.a := by
+        obtain ⟨kk, -, rfl⟩ := mem_armCtxs hc'
+        simp only [armPos]; omega
+      have hb0 : b' ≠ 0 := by
+        rintro rfl
+        have := B.rootSa
+        have := congrArg Ctx.a hcb'
+        simp only [Block.ctx] at this
+        omega
+      obtain ⟨kk, hkk, hjn, hpar⟩ := hland b' hb' (hcb' ▸ hc')
+      obtain ⟨-, _, hcO⟩ := (hA.arm kk hkk).chain hJ
+      obtain ⟨hce, -, oc, t, of, hjx, hnz, hfr, Bψ, hfx, base', hbase, hbeq, hbd⟩ := chainOk_spec hcO
+      have ho : o' = xXt (D.ext (D.armBlk (sArm0 (D.recAt q)) kk)) := by
+        rw [ho', ← hjn]; simp [Spots.land, hb0]
+      subst ho
+      have hxn := anchorJump_lt hjx
+      obtain ⟨e0, hc⟩ := nonzeroBy_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hS'.1 hnz
+      have hf := nodeIs_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hS'.1 hfr
+      obtain ⟨hB, hψ⟩ := factsAt_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes hκ B.entry hxn hS'.1 hfx
+      have hbnd : BndHolds L fp (LCert.bndAt C st q) :=
+        SE.pre.append (posts_pb_back hpo' hpb hat (by omega) (by rw [← hsc]; omega))
+      rw [hci] at hbd
+      obtain ⟨ex, hex, hsel⟩ := boundOk_sound B.pows hψ SE.memIf hB hbnd hbd
+      have hcov' := hcov (kk + 1) arms.length (by omega) le_rfl
+      rw [hA.chained hJ, armsEnd_succ, ← hce] at hcov'
+      have hch : ChainAt D L fp (q + 1 + sizeA arms) (xXt (D.ext (D.armBlk (sArm0 (D.recAt q)) kk))) :=
+        ⟨_, oc, t, of, e0, ex, hjx, hc, hf, hsel, hex, hbeq ▸ tableBase_sound hB hbase,
+          (hop_succ _).extend B.lay hcov'.1 hcov'.2⟩
+      have hanc : D.lay.Anc st.b b' := by
+        have := Layout.blk_par B.lay hb' (Nat.pos_of_ne_zero hb0)
+        rw [hpar] at this
+        exact ⟨by omega, lt_of_lt_of_le this.2.1 this.2.2.1⟩
+      exact ⟨st.b, _, k, hg.blk, hg.ctx.trans hsc, hS'.up B.lay hg.blk hanc, hkb, hk, stop_of_chain hs' h7 hch,
+        posts_in hpo' hat hns (by omega) (by omega) hsz.le fun _ _ _ hS _ _ ↦ hsz ▸ (atS_ctx hS).2.2.2.2⟩
+    · obtain ⟨hAj, harms⟩ := hjoin hJ
+      exact join_ok B hat hns hsz (fun c' hc' ↦ by have := armCtxs_bound c' hc'; omega) hg.blk (hg.ctx.trans hsc)
+        harms hAj
+
+end Transfer
+
 section Walk
 
 variable (hP : LocalPass D G f cf C)
@@ -256,10 +405,20 @@ theorem arm_exit (hnd : D.lay.n < done) {st : LCert.St} {q base o : ℕ} {arms :
       rw [hM.ends hJ, armsEnd_succ, ← hxt] at hcov
       exact (hop_succ _).extend hP.lay hcov.1 hcov.2
 
+/-- **An arm with statements that may return makes its `match`'s block one that may** (`armsOk`'s
+`last`). -/
+theorem LocalPass.mrUp : MrUp D cf.body := by
+  intro t v arms d b hat hb hmem hne hmr
+  obtain ⟨st, lo, base, o, hg, hsc, -, hM⟩ := match_walk hP hat
+  obtain ⟨k, hk, rfl⟩ := hM.arms.blk_of hP.inj hb hmem hne
+  have hl := (hM.arms.arm k hk).mr hmr
+  simp only [Bool.and_eq_true, Nat.beq_eq] at hl
+  exact ⟨st.b, hg.blk, hg.ctx.trans hsc, sa_lt_se (hg.ctx.trans hsc) (at_in hat).1 (at_in hat).2, hl.1.1⟩
+
 /-- **What the walk's proofs read of the function's `match`es**, from their checks. -/
 theorem LocalPass.matchFacts (hnd : D.lay.n < done) : MatchFacts D cf.body := by
   refine ⟨fun i t v arms d b hat hb hmem hne ↦ ?_, fun t v arms d hat ↦ ?_, fun t v arms d b hat hb hmem hne ↦ ?_,
-    fun t v arms d b hat hb hmem hne hmr ↦ ?_⟩
+    hP.mrUp⟩
   · obtain ⟨st, lo, base, o, -, -, -, hM⟩ := match_walk hP hat
     obtain ⟨k, hk, rfl⟩ := hM.arms.blk_of hP.inj hb hmem hne
     exact arm_exit hP hnd hM.arms hk
@@ -278,11 +437,155 @@ theorem LocalPass.matchFacts (hnd : D.lay.n < done) : MatchFacts D cf.body := by
       rw [hA.ends hJ, armsEnd_succ] at hcov
       rw [(hk'.join hJ).1]
       exact (Nat.ble_eq.mp (Layout.allBelow_iff.mp hP.ext _ hk'.blk)).trans hcov.1
-  · obtain ⟨st, lo, base, o, hg, hsc, -, hM⟩ := match_walk hP hat
-    obtain ⟨k, hk, rfl⟩ := hM.arms.blk_of hP.inj hb hmem hne
-    have hl := (hM.arms.arm k hk).mr hmr
+
+/-- **A `match` with an arm holding a `ret` ends its block**: its join the block's end. -/
+theorem match_last {t : ℕ} {v : V} {arms : List (List Stmt)} {d c' : Ctx} {st : LCert.St} {lo base o : ℕ}
+    (hat : AtL (bodyCtx cf.body) 0 cf.body t (.match_ v arms) d) (hM : MatchChk D G C st t v arms lo base o)
+    (hc' : c' ∈ armCtxs t (t + 1) arms) (hret : RetIn (D.spots cf.body) c') :
+    sB (D.recAt t) = st.ce ∧ t + 1 + sizeA arms = st.c.e := by
+  obtain ⟨q', vs, c'', h1, h2, hat'⟩ := hret
+  have hbc := armCtxs_bound c' hc'
+  obtain ⟨s1, c1, hS⟩ := atS_exists (.match_ v arms) t q' (by omega) (by simp only [size]; omega)
+  obtain ⟨rfl, rfl⟩ := atL_unique (atL_lift hat hS) hat'
+  cases hS with
+  | arm h =>
+    obtain ⟨d', hd', -, -, bA, hbA, hcA, hne, hmA⟩ :=
+      mr_of_retA hP hP.mrUp h ⟨vs, rfl⟩ (fun _ _ _ h' ↦ atL_lift hat (.arm h'))
+    obtain ⟨k, hk, rfl⟩ := hM.arms.blk_of hP.inj hbA (hcA ▸ hd') hne
+    have hl := (hM.arms.arm k hk).mr hmA
     simp only [Bool.and_eq_true, Nat.beq_eq] at hl
-    exact ⟨st.b, hg.blk, hg.ctx.trans hsc, sa_lt_se (hg.ctx.trans hsc) (at_in hat).1 (at_in hat).2, hl.1.1⟩
+    exact ⟨hl.1.2, hl.2⟩
+
+/-- **What a `match`'s transfer needs beyond its check**, from the walk (`MatchObl`): at position `q`
+of segment `i`, the statements after it in its block `rest`, ending at the block's end or the
+segment's. -/
+theorem matchObl_of (hnd : D.lay.n < done) {i q : ℕ} {v : V} {arms : List (List Stmt)} {rest : List Stmt}
+    {c : Ctx} (hi : i ≤ C.cuts.length) (hat : AtL (bodyCtx cf.body) 0 cf.body q (.match_ v arms) c)
+    (hrest : RestAt cf.body c (q + size (.match_ v arms)) rest)
+    (hseg : sBlk (D.recAt q) = 0 →
+      q + size (.match_ v arms) + sizeL rest = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i)
+    (harm : sBlk (D.recAt q) ≠ 0 → q + size (.match_ v arms) + sizeL rest = c.e)
+    (hlo : sizeL (cf.body.take (C.cutAt i).start) ≤ q)
+    (hhi : i < C.cuts.length → q < sizeL (cf.body.take (C.cutAt (i + 1)).start)) :
+    MatchObl D (D.spots cf.body) G C i c q v arms rest := by
+  have MF := hP.matchFacts hnd
+  obtain ⟨st, lo, hg, hsc, -, hcr, hci, hs, hn, -, hpb⟩ := hP.walks _ _ _ hat
+  obtain ⟨base, o, hM⟩ := match_chk hs.2.1
+  have hA := hM.arms
+  have hsb : st.b = sBlk (D.recAt q) := hs.1
+  have hsz : q + 1 + sizeA arms = q + size (.match_ v arms) := by simp only [size]; omega
+  have hq := at_in hat
+  have hce := blk_le_n hP hg.blk
+  have h00 : D.armsEnd (sArm0 (D.recAt q)) o 0 = o := rfl
+  have hcov := fun j m (hj : j ≤ m) (hm : m ≤ arms.length) ↦ arms_cover (j := j) hP.lay
+    (fun k hk ↦ ⟨(hA.arm k hk).blk, (hA.arm k hk).cs⟩) m hj hm
+  -- the blocks of the arms' contexts: an arm's, or ones holding no statement sharing its parent and join
+  have share : ∀ b' < D.lay.nb, (D.lay.blk b').ctx ∈ armCtxs q (q + 1) arms → ∃ k < arms.length,
+      xJn (D.ext b') = xJn (D.ext (D.armBlk (sArm0 (D.recAt q)) k)) ∧ (D.lay.blk b').par = st.b ∧ b' ≠ 0 ∧
+      ((D.lay.blk b').sa < (D.lay.blk b').se → b' = D.armBlk (sArm0 (D.recAt q)) k) := by
+    intro b' hb' hmem
+    obtain ⟨k, hk, hc⟩ := mem_armCtxs hmem
+    have hAk := hA.arm k hk
+    have hcc : (D.lay.blk b').ctx = (D.lay.blk (D.armBlk (sArm0 (D.recAt q)) k)).ctx := by rw [hc, hAk.ctx]
+    have ha := congrArg Ctx.a hc
+    have he := congrArg Ctx.e hc
+    simp only [Block.ctx] at ha he
+    have hb0 : b' ≠ 0 := blk_ne_zero hP (by rw [ha]; simp only [armPos]; omega)
+    refine ⟨k, hk, ?_⟩
+    rcases ctx_same hP.ctx hb' hAk.blk hcc (by omega) with rfl | ⟨-, hpar, hjn⟩
+    · exact ⟨rfl, hAk.par, hb0, fun _ ↦ rfl⟩
+    · exact ⟨hjn, hpar.trans hAk.par, hb0, fun h ↦ hP.inj _ _ hb' hAk.blk hcc h⟩
+  refine ⟨st, lo, base, o, hg, hsc, hsb, ci_eq hP hcr hci hi hlo hhi, hM, hpb, fun k hk ↦ ?_, fun hJ ↦ ?_,
+    fun hJ ↦ ?_⟩
+  · -- an arm's run ahead from its start
+    have hAk := hA.arm k hk
+    refine arm_ahead hP hAk.blk hAk.ctx rfl (fun j hj ↦ atL_lift hat (.arm (atA_take arms (q + 1) k j hk hj)))
+      (fun hne ↦ ?_) (arm_exit hP hnd hA hk) hAk.empty hnd
+    obtain ⟨s0, l', he⟩ := List.exists_cons_of_ne_nil hne
+    have h0 := atL_lift hat (.arm (atA_take arms (q + 1) k 0 hk (by rw [he]; simp)))
+    simp only [List.take_zero, sizeL, Nat.add_zero] at h0
+    obtain ⟨b, hb, hbc, hr⟩ := first_enter hP h0 rfl (by simp only [armPos]; omega)
+    have hpos : 0 < sizeL arms[k] := by rw [he]; simp only [sizeL]; have := size_pos s0; omega
+    rw [hr, blk_unique hP hb hAk.blk hbc hAk.ctx (le_refl _) (by simp only; omega)]
+  · -- unchained: the block's run ahead from the join, the arms landing there
+    have hjn := hM.join hJ
+    have hJn : sB (D.recAt q) ≤ D.lay.n := by rw [hg.ce] at hjn; omega
+    refine ⟨?_, fun b' hb' hmem ↦ ?_⟩
+    · rw [hsz]
+      refine resume_after hP hnd MF hat (fun _ ↦ Stmt.noConfusion) hg hsc hJn (fun s' hat' ↦ ?_)
+        (fun h ↦ hjn.2 (by rw [hsc]; omega)) hrest (hsb ▸ hseg) (hsb ▸ harm)
+      by_cases h0 : sizeA arms = 0
+      · have hq' := at_in hat'
+        rw [show q + size (.match_ v arms) = q + 1 by simp only [size]; omega] at hat' hq' ⊢
+        rw [← hM.res]
+        exact enterOk_same hP hg.blk (hg.ctx.trans hsc) hq'.1 hq'.2 (hn s' c hat')
+      · rw [branch_next hP hat hat' (by simp only [size]; omega) MF.qe]
+        have : sKind (D.recAt q) ≠ 1 := fun h ↦ by have := hs.2.2.2; rw [h] at this; simp [LCert.kindOk] at this
+        simp only [this, ↓reduceIte]
+    · obtain ⟨k, hk, hjn', hpar, hb0, hk'⟩ := share b' hb' hmem
+      have hAk := hA.arm k hk
+      refine ⟨by simp only [LCert.spots]; rw [hjn', (hAk.join hJ).1], anc_of_par hP hb' hb0 hpar, fun hret ↦ ?_⟩
+      obtain ⟨hJe, -⟩ := match_last hP hat hM hmem hret
+      obtain ⟨q', vs, c', h1, h2, hat'⟩ := hret
+      obtain rfl := hk' (sa_lt_se rfl h1 h2)
+      have hcs := hM.cs_lt hP.lay hP.lanes hg
+      have hend := atL_size_le (c := bodyCtx cf.body) (Nat.zero_add _).symm hat
+      have hbc := armCtxs_bound _ hmem
+      refine ⟨by rw [hAk.cs, ← h00]; exact (hcov 0 k (Nat.zero_le _) hk.le).1, fun w r hr hxw hwal hin ↦ ?_, q', vs,
+        c', by omega, by omega, hat'⟩
+      -- the offsets after `o` up to the block's limit are the arms', which end at the block's end
+      have hal := al_le_ce hP (i := i) hg.blk
+      have hcv := hcov 0 arms.length (Nat.zero_le _) le_rfl
+      rw [hA.ends hJ, hJe, hg.ce, h00] at hcv
+      obtain ⟨c0, hc0, hin0, h3, -⟩ := hcv.2 w (by omega) (by omega)
+      have := Layout.run_sub hP.lay hr hin0 hc0
+      have := hin.1
+      rw [hg.cs] at hcs
+      omega
+  · -- chained: the chained `match` next, every arm landing at its chain jump, none returning
+    obtain ⟨hqe, hctl, h7, -, -⟩ := hM.next hJ
+    rw [hsc] at hqe
+    refine ⟨?_, fun b' hb' hmem ↦ ?_, fun c' hc' hret ↦ ?_⟩
+    · cases rest with
+      | cons s' rest' =>
+        refine ⟨s', rest', rfl, fun a ha ↦ ?_⟩
+        subst ha
+        obtain ⟨st2, lo2, -, -, -, -, -, hs2, -⟩ := hP.walks _ _ _ hrest.head
+        have := hs2.2.2.2.2
+        rw [← hsz] at this
+        omega
+      | nil =>
+        exfalso
+        simp only [sizeL, Nat.add_zero] at hseg harm
+        by_cases hb0 : sBlk (D.recAt q) = 0
+        · have hE := hseg hb0
+          have hc : c = bodyCtx cf.body := by rw [← hsc, ← hg.ctx, hsb, hb0, hP.root.2]; rfl
+          unfold segEnd at hE
+          split_ifs at hE with him
+          · -- a cut at the chained `match`: the walk crosses it to an offset of the code, not `done`
+            obtain ⟨hlen, -, hlt, hpos⟩ := cutsOk_spec hP.cuts
+            have hk : i < D.cuts.length := by omega
+            have hcut : D.cuts[i].1 = q + 1 + sizeA arms := by rw [hpos i hk, ← hE, hsz]
+            obtain ⟨s2, c2, hat2⟩ := atL_exists cf.body (bodyCtx cf.body) 0 (q + 1 + sizeA arms) (Nat.zero_le _)
+              (by rw [hc] at hqe; simpa [bodyCtx] using hqe)
+            obtain ⟨st2, lo2, -, -, hX, -, -, hs2, -⟩ := hP.walks _ _ _ hat2
+            rw [← hcut] at hX
+            obtain ⟨hlo2, -⟩ := cut_cross hP hk hX
+            have hle := cuts_le_n hP.cuts _ (List.getElem_mem hk)
+            cases s2 with
+            | atom a => have := hs2.2.2.2.2; omega
+            | match_ v' arms' =>
+              have := ctlOk_chained_lo hs2.2.1 h7
+              unfold done at hnd this; omega
+            | _ => have := hs2.2.2.2; rw [h7] at this; simp [LCert.kindOk] at this
+          · rw [hc] at hqe; simp only [bodyCtx] at hqe; omega
+        · have := harm hb0; omega
+    · obtain ⟨k, hk, hjn', hpar, -, -⟩ := share b' hb' hmem
+      obtain ⟨-, _, hcO⟩ := (hA.arm k hk).chain hJ
+      exact ⟨k, hk, by simp only [LCert.spots]; rw [hjn', (chainOk_spec hcO).2.1], hpar⟩
+    · obtain ⟨hJe, -⟩ := match_last hP hat hM hc' hret
+      rw [hg.ce] at hJe
+      unfold done at hJ hnd; omega
 
 end Walk
 

@@ -1335,17 +1335,18 @@ theorem mr_of_retS (hP : LocalPass D G f cf C) (hmm : MrUp D cf.body) :
     exact ⟨st.b, hg.blk, hg.ctx.trans hsc, sa_lt_se (hg.ctx.trans hsc) (at_in hat).1 (at_in hat).2,
       (hI.mr (.inr hmA)).1⟩
   | _, .match_ v arms, _, _, _, _, .arm h, hr, hE, hat => by
-    obtain ⟨d', hd', bA, hbA, hcA, hne, hmA⟩ := mr_of_retA hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.arm h'))
+    obtain ⟨d', hd', -, -, bA, hbA, hcA, hne, hmA⟩ := mr_of_retA hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.arm h'))
     exact hmm _ v arms _ bA hat hbA (hcA ▸ hd') hne hmA
 
 theorem mr_of_retA (hP : LocalPass D G f cf C) (hmm : MrUp D cf.body) :
     ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c0 : Ctx},
     AtA t a bs q s c0 → (∃ vs, s = .ret vs) →
     (∀ q' s' c', AtA t a bs q' s' c' → AtL (bodyCtx cf.body) 0 cf.body q' s' c') →
-    ∃ d ∈ armCtxs t a bs, ∃ b < D.lay.nb, (D.lay.blk b).ctx = d ∧ (D.lay.blk b).sa < (D.lay.blk b).se ∧
-      xMr (D.ext b) = 1
+    ∃ d ∈ armCtxs t a bs, d.a ≤ q ∧ q < d.e ∧ ∃ b < D.lay.nb, (D.lay.blk b).ctx = d ∧
+      (D.lay.blk b).sa < (D.lay.blk b).se ∧ xMr (D.ext b) = 1
   | _, _, _ :: _, _, _, _, .here h, hr, hE =>
-    ⟨_, List.mem_cons_self, mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.here h'))⟩
+    ⟨_, List.mem_cons_self, (atL_range h).1, (atL_range h).2,
+      mr_of_retL hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.here h'))⟩
   | _, _, _ :: _, _, _, _, .next h, hr, hE => by
     obtain ⟨d, hd, hb⟩ := mr_of_retA hP hmm h hr (fun _ _ _ h' ↦ hE _ _ _ (.next h'))
     exact ⟨d, List.mem_cons_of_mem _ hd, hb⟩

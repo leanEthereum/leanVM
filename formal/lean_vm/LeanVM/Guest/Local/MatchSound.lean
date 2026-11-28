@@ -12,15 +12,13 @@ public import LeanVM.Guest.Local.CallSound
 /-!
 # Table jumps
 
-A `match` on `v` jumps through a cell `t` a `DEREF *(fp[cell v]·g^base) = fp[t]` loaded from the
-jump table: the selector `g^e` picks slot `base + e`, which holds the entry of arm `e`'s block
-(`table_load`, the jump table holding). So the run lands at the start of the arm the selector
-picks (`Pick`, `pick_of`), and an arm's landing or finish is the block's (`join_ok`). What the
-local check does not test yet, the table, the selector's bound, the arms' blocks and the join, is
-`MatchObl`. A dispatch jumps the same way into the callee of the slot (`table_jump`), as a call
-does, all from its check (`dispatch_ok`, `DispatchObl`).
+A `match` or a dispatch on `v` jumps through a cell `t` its check reads the jump table into by the
+selector `fp[cell v] = g^e` (`Check.tableBase`): slot `base + e`, which holds the entry of arm `e`'s
+block or of the callee (`table_jump`, the jump table holding). So the run lands at the start of the
+arm the selector picks (`Pick`, `pick_of`); a `match`'s arms' check, arm by arm, is `ArmChk`
+(`armsOk_spec`), and its transfer is `MatchWalk.lean`'s. A dispatch jumps into the callee of the slot
+as a call does, all from its check (`dispatch_ok`, `DispatchObl`).
 -/
-
 namespace LeanVM.Guest.Local
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Core LeanVM.Guest.Check
@@ -28,19 +26,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 public section
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
-
-/-- **A table load**: `DEREF *(fp[s]·g^base) = fp[t]` with `fp[s] = g^e`, the jump table holding
-`g^a` at slot `base + e`, leaves `g^a` in `fp[t]`. -/
-theorem table_load {G : Glob} (hjt : JTHolds G L) {pc s base t e a : ℕ}
-    (h : Guest.Holds L pc fp (.deref s base t .cell)) (hs : CellIs L fp s (.gp e))
-    (hslot : G.jt.get (base + e) = some a) : CellIs L fp t (.gp a) := by
-  obtain ⟨p, v3, hp, -, h3, h4⟩ := h
-  unfold CellIs at hs ⊢
-  obtain rfl := Option.some.inj (hp.symm.trans hs)
-  have := hjt _ _ hslot
-  rw [Sym.val, limb_ofK0, addressOfIndex, addressOfIndex, ← pow_add, Nat.add_comm, ← addressOfIndex] at h4
-  rw [h3, Sym.val]
-  exact congrArg some (Option.some.inj (h4.symm.trans this))
 
 /-- The position of arm `e` of the arms `bs` starting at `a`. -/
 @[expose] def armPos (a : ℕ) (bs : List (List Stmt)) (e : ℕ) : ℕ := a + sizeA (bs.take e)
@@ -57,6 +42,18 @@ theorem pick_of {σ : Val} {R : Ctx → ℕ → List Stmt → Prop} {t : ℕ} {x
         have : armPos a (b :: bs) (e + 1) = armPos (a + sizeL b) bs e := by
           simp only [armPos, List.take_succ_cons, sizeA]; omega
         simpa [this] using hR))
+
+/-- Statement `j` of arm `k` is at its position, in the arm's context. -/
+theorem atA_take {t : ℕ} : ∀ (bs : List (List Stmt)) (a k j : ℕ) (hk : k < bs.length) (hj : j < bs[k].length),
+    AtA t a bs (armPos a bs k + sizeL (bs[k].take j)) bs[k][j] ⟨armPos a bs k + sizeL bs[k], t, armPos a bs k⟩
+  | b :: bs, a, 0, j, _, hj => by
+    simpa [armPos, sizeA] using AtA.here (bs := bs) (atL_take b ⟨a + sizeL b, t, a⟩ a j hj)
+  | b :: bs, a, k + 1, j, hk, hj => by
+    have := atA_take (t := t) bs (a + sizeL b) k j (by simpa using hk) (by simpa using hj)
+    have hp : armPos a (b :: bs) (k + 1) = armPos (a + sizeL b) bs k := by
+      simp only [armPos, List.take_succ_cons, sizeA]; omega
+    rw [hp]
+    simpa using AtA.next (b := b) this
 
 /-- An arm context of a branch from `a` lies in its arms. -/
 theorem armCtxs_bound {t : ℕ} : ∀ {a : ℕ} {bs : List (List Stmt)}, ∀ c ∈ armCtxs t a bs,
@@ -130,6 +127,13 @@ structure ArmChk (D : LCert) (G : Glob) (C : Cert) (st : LCert.St) (q base J : �
   ne : arm ≠ [] → (D.lay.blk b).sa < (D.lay.blk b).se
   mr : xMr (D.ext b) = 1 → last = true
 
+/-- `slotIs`: the jump table's slot `k` holds `pc`. -/
+theorem slotIs_spec {G : Glob} {k pc : ℕ} (h : LCert.slotIs G k pc = true) : G.jt.get k = some pc := by
+  unfold LCert.slotIs at h
+  cases hg : G.jt.get k with
+  | none => rw [hg] at h; exact absurd h Bool.false_ne_true
+  | some x => rw [hg] at h; exact congrArg some (Nat.eq_of_beq_eq_true h)
+
 /-- **What `armsOk` says**: each arm's `ArmChk`, the arms contiguous from `o`, ending at the join or,
 chained, where the next `match`'s arms start. -/
 theorem armsOk_spec {st : LCert.St} {q base J : ℕ} {last : Bool} {nx : ℕ} :
@@ -171,72 +175,6 @@ theorem armsOk_spec {st : LCert.St} {q base J : ℕ} {last : Bool} {nx : ℕ} :
       · rw [show arm.isEmpty = false from by simpa using h0, Bool.cond_false, Nat.blt_eq] at hemp
         exact hemp
       · rw [Layout.beq_t h1, Bool.cond_true] at hmr; exact hmr
-
-/-- **What a `match`'s transfer needs beyond its check**, at position `q` (record `y`, anchor `x`
-a `JUMP` on its block's path through a cell `t` in this frame, its condition a power of `g`): each
-arm `e` a block of the `match`'s, of the arm's context, inside the block after the anchor (a
-hop), the jump table's slot `base + e` its start, and its run ahead from there; once the run
-reached the anchor, the selector `g^e` of an arm and the table load
-`DEREF *(fp[cell v]·g^base) = fp[t]` having run; the block's run ahead from the join `ρ`, and the
-arms (`ArmsOk`). -/
-def MatchObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
-    (fp : K) (entry i : ℕ) (c : Ctx) (q : ℕ) (v : V) (arms : List (List Stmt)) (rest : List Stmt) : Prop :=
-  let y := D.recAt q
-  let x := sAnchor y
-  sKind y ≠ 7 ∧ ∃ oc t of base ρ, D.anchorJump x (sBlk y) = some (oc, t, of) ∧
-    (∀ e (he : e < arms.length), ∃ be, be < D.lay.nb ∧
-      (D.lay.blk be).ctx = ⟨armPos (q + 1) arms e + sizeL arms[e], q, armPos (q + 1) arms e⟩ ∧
-      (D.lay.blk be).par = sBlk y ∧ G.jt.get (base + e) = some (entry + (D.lay.blk be).cs) ∧
-      Layout.Hop D.lay x (D.lay.blk be).cs ∧ Ahead D P i be (armPos (q + 1) arms e) arms[e] (D.lay.blk be).cs) ∧
-    (PathHolds D.lay (OffHolds L fp entry code) x → (∃ e0, CellIs L fp oc (.gp e0)) ∧
-      CellIs L fp of (.fpg 0) ∧ (∃ e < arms.length, CellIs L fp (D.cellAt v) (.gp e)) ∧
-      ∃ pc, Guest.Holds L pc fp (.deref (D.cellAt v) base t .cell)) ∧
-    Ahead D P i (sBlk y) (q + 1 + sizeA arms) rest ρ ∧ ArmsOk D P i c (armCtxs q (q + 1) arms) x (sBlk y) ρ
-
-/-- **A `match`'s transfer**: the run goes straight to its anchor and through the table into the
-arm its selector picks; an arm's landing or finish is the block's. -/
-theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
-    (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {G : Glob} (hjt : JTHolds G L) {CR : CallRel}
-    {kret : List E → Prop}
-    {i e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V} {arms : List (List Stmt)}
-    (hat : AtL (bodyCtx P.body) 0 P.body q (.match_ v arms) c) (hchk : D.Chk G C q c (.match_ v arms))
-    (hob : MatchObl D code P G L fp entry i c q v arms rest) :
-    StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i) (FinR D code P L fp entry i) c e q rest
-      (.match_ v arms) := by
-  obtain ⟨st, -, hg, hsc, hsb, -⟩ := hchk
-  obtain ⟨hk7, oc, t, of, base, ρ, hjx, harms, hfacts, hA, hjoin⟩ := hob
-  have hxn := anchorJump_lt hjx
-  obtain ⟨hw, rr, hrr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
-  have hcsx : (D.lay.blk st.b).cs ≤ sAnchor (D.recAt q) := by
-    have := (Layout.run_range B.lay hrr).1; rw [hrb, ← hsb] at this; exact this
-  rw [← hsb] at hA hjoin
-  have hns : ∀ f args rets, Stmt.match_ v arms ≠ .call f args rets := fun _ _ _ ↦ Stmt.noConfusion
-  have hsz : q + 1 + sizeA arms = q + size (.match_ v arms) := by simp only [size]; omega
-  refine ⟨fun hR ↦ ?_, join_ok B hat hns hsz (fun c' hc' ↦ by have := armCtxs_bound c' hc'; omega) hg.blk
-    (hg.ctx.trans hsc) hjoin hA⟩
-  obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩ := hR
-  obtain rfl := blk_eq hinj hg hat hsc hb hcb
-  have hstop' := stop_ctl (fun _ ↦ Stmt.noConfusion) hk7 hstop
-  obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
-  obtain ⟨⟨e0, hc⟩, hf, ⟨e, he, hsel⟩, pc, hload⟩ := hfacts hSx.1
-  obtain ⟨be, hbe, hctx, hpar, hslot, hhop, hAe⟩ := harms e he
-  have ht := table_load hjt hload hsel hslot
-  obtain ⟨k1, d, f, rfl, hO, hd, hf', -, -, hs⟩ := step_taken B.fetch hw hc (gp_ne_zero e0 fp) hkx
-  have hr := regs_next (t := (D.lay.blk be).cs) ht hf hd hf'
-  simp only [Exec.Kind.Regs] at hr
-  rw [hr] at hs
-  have hSe : Seen D.lay (OffHolds L fp entry code) be (D.lay.blk be).cs :=
-    Seen.enter B.lay hbe (by rw [hpar, ← hsb]; exact hSx.hop B.lay hO hhop)
-  have hσ : valG L fp C v = ofK (addressOfIndex (0 + e)) := by
-    unfold CellIs at hsel
-    rw [Nat.zero_add, ← val_eq_valG (L := L) (fp := fp) hcells]
-    simp only [wd, hsel, Option.getD_some, Sym.val]
-  have hpe : armPos (q + 1) arms e ≤ q + size (.match_ v arms) := by
-    have := sizeA_take_le arms e; simp only [armPos, size]; omega
-  exact pick_of arms 0 (q + 1) e he hσ (ahead_go B hbe hctx hSe (by omega) hs hAe
-    (posts_in hpo hat hns le_rfl (by simp only [armPos]; omega) hpe fun q0 s0 c0 hS _ h2 ↦ by
-      cases hS with
-      | arm h => exact atA_le h e h2))
 
 /-- **What the walk gives a dispatch's transfer**, at position `q` of context `c` in segment `i`:
 its check in a state of the block, at cut `i`, the bounds it keeps after earlier calls; and the

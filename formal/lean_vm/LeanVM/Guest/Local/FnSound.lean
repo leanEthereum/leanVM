@@ -18,7 +18,7 @@ Each statement's transfer (`stmtOk_of`) comes from its position's check (`LCert.
 an atom's witnesses before its block's limit, an `ite`'s `IteObl`, a `ret`'s limit and post bounds,
 a `match`'s `MatchObl`, a call's `CallObl`, a dispatch's `DispatchObl` and a conditional call's
 `CallIfObl`. The walk gives them (`obl_of`, with the offsets of `LCert.spots`), but what `Pend`
-still assumes: a tail call's next statement in its segment, and a `match`'s obligations.
+still assumes: a tail call's next statement in its segment.
 `localOk_run` assembles the transfers through `localOk_run_of` into `Check.checkWins_run`'s
 conclusion, from what the function's local check gives (`LocalPass`), `Check.checkWins_run`'s
 hypotheses, and `LocalFacts` (`Pend` per statement), the run ahead at the body's start
@@ -37,10 +37,9 @@ variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {D : LCert} {code : List Offse
 
 /-- **What a statement's transfer needs beyond its check**, at position `q` of segment `i`: an
 atom's witnesses before its block's atom limit, at most the block's landing; an `ite`'s
-`IteObl`; a `ret`'s `RetObl`; a `match`'s `MatchObl`, a call's `CallObl`, a dispatch's `DispatchObl` and a conditional call's
-`CallIfObl`. -/
-def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
-    (fp : K) (entry : ℕ) (C : Cert) (i : ℕ) (c : Ctx) (_ q : ℕ)
+`IteObl`; a `ret`'s `RetObl`; a `match`'s `MatchObl`, a call's `CallObl`, a dispatch's
+`DispatchObl` and a conditional call's `CallIfObl`. -/
+def Obl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (_ q : ℕ)
     (rest : List Stmt) : Stmt → Prop
   | .atom a =>
     D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) (D.lay.blk (AtomRec.ofNat (D.recAt q)).blk).cs
@@ -48,7 +47,7 @@ def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : 
       P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ P.land i (AtomRec.ofNat (D.recAt q)).blk
   | .ite _ z n => IteObl D P i c q z n rest
   | .ret vs => RetObl D P G C i c q vs
-  | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
+  | .match_ v arms => MatchObl D P G C i c q v arms rest
   | .call f args rets => CallObl D P G C i c q f args rets rest
   | .dispatch v fs args rets => DispatchObl D P G C i c q v fs args rets rest
   | .callIf v f args => CallIfObl D P G C i c q v f args rest
@@ -59,7 +58,7 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : �
     (SE : SegEnv G L fp C i Kb Prog cert A) (hinj : CtxInj D)
     (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
     (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {e q : ℕ} {c : Ctx} {rest : List Stmt}
-    {s : Stmt} (hO : Obl D code P G L fp entry C i c e q rest s)
+    {s : Stmt} (hO : Obl D P G C i c e q rest s)
     (hat : AtL (bodyCtx P.body) 0 P.body q s c)
     (hnext : ∀ s' rest', rest = s' :: rest' → AtL (bodyCtx P.body) 0 P.body (q + size s) s' c)
     (hchk : D.Chk G C q c s) :
@@ -70,26 +69,23 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : �
   | atom a => exact atom_ok B hinj hcells hat hchk hO.1 hO.2
   | ite v z n => exact ite_ok B hinj hcells hat (hk7 (by simp) (by simp)) hchk hO
   | ret vs => exact ret_ok B hκ SE hinj hcells hhdr hat (hk7 (by simp) (by simp)) hO
-  | match_ => exact match_ok B hinj hcells SE.jt hat hchk hO
+  | match_ => exact match_ok B hκ SE hinj hcells hat hO
   | call => exact call_ok B hκ SE hinj hcells hat (hk7 (by simp) (by simp)) hO
   | dispatch => exact dispatch_ok B hκ SE hinj hcells hat (hk7 (by simp) (by simp)) hO
   | callIf => exact callIf_ok B hκ SE hinj hcells hhdr hat (hk7 (by simp) (by simp)) hnext hO
 
-/-- **What a statement's transfer still assumes** beyond its check and the walk: a tail call's
-next statement in its segment, and a `match`'s obligations (until their checks). -/
-def Pend (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
-    (fp : K) (entry : ℕ) (_ : Cert) (i : ℕ) (c : Ctx) (_ q : ℕ)
-    (rest : List Stmt) : Stmt → Prop
-  | .atom _ | .ite .. | .ret _ | .call .. | .dispatch .. => True
-  | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
+/-- **What a statement's transfer still assumes** beyond its check and the walk, at position `q`,
+the statements after it in its segment `rest`: a tail call's next statement in its segment. -/
+def Pend (D : LCert) (q : ℕ) (rest : List Stmt) : Stmt → Prop
   | .callIf .. => sKind (D.recAt q) = 6 → rest ≠ []
+  | _ => True
 
 /-- **What the local soundness proof still assumes** of a function beside `LocalPass`: each
 statement's `Pend` once its cut's facts hold. -/
-structure LocalFacts (D : LCert) (code : List OffsetInstruction) (body : List Stmt) {κ : ℕ} (G : Glob)
-    (L : MemoryImage κ) (fp : K) (entry : ℕ) (C : Cert) : Prop where
+structure LocalFacts (D : LCert) (body : List Stmt) {κ : ℕ} (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) :
+    Prop where
   pend : ∀ i ≤ C.cuts.length, CutKn G L fp C i →
-    EachL (Pend D code (D.spots body) G L fp entry C i) (bodyCtx body)
+    EachL (fun _ _ q rest s ↦ Pend D q rest s) (bodyCtx body)
       (segEnd body (fun i ↦ (C.cutAt i).start) C.cuts.length i) (sizeL (body.take (C.cutAt i).start))
       (segOf body (fun i ↦ (C.cutAt i).start) C.cuts.length i)
 
@@ -120,8 +116,8 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MF 
       (c = bodyCtx cf.body ∧ q + size s + sizeL rest = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i))
     (hlo : sizeL (cf.body.take (C.cutAt i).start) ≤ q)
     (hhi : i < C.cuts.length → q < sizeL (cf.body.take (C.cutAt (i + 1)).start))
-    (hp : Pend D f.code (D.spots cf.body) G L fp f.entryPc C i c e q rest s) :
-    Obl D f.code (D.spots cf.body) G L fp f.entryPc C i c e q rest s := by
+    (hp : Pend D q rest s) :
+    Obl D (D.spots cf.body) G C i c e q rest s := by
   obtain ⟨st, lo, hg, hsc, -, hcr, hci, hs, hn, htn, hpb⟩ := hP.walks _ _ _ hat
   have hci' : st.ci = i := ci_eq hP hcr hci hi hlo hhi
   have hq := at_in hat
@@ -163,7 +159,8 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MF 
       simp only [LCert.spots, h0, ↓reduceIte]
       rw [← hs.1]
       exact hext _ hg.blk
-  | match_ => exact hp
+  | match_ v arms =>
+    exact matchObl_of hP hnd hi hat hrest (fun h ↦ hseg (hs.1.trans h)) (fun h ↦ harm (by rw [hs.1]; exact h)) hlo hhi
   | call f args rets =>
     obtain ⟨hl, hln⟩ := call_resume hP hs.2.1
     refine ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, hpb, ?_⟩
@@ -219,7 +216,7 @@ theorem blk_root (hinj : CtxInj D) {n : ℕ} (hn : 0 < n)
 /-- **A function's run from its local check**: `Check.checkWins_run`'s conclusion, from what its
 local check gives (`LocalPass`), `Check.checkWins_run`'s hypotheses and `LocalFacts`. -/
 theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D G f cf C)
-    (LF : LocalFacts D f.code cf.body G L fp f.entryPc C) (hf : f ∈ Data.functions)
+    (LF : LocalFacts D cf.body G L fp C) (hf : f ∈ Data.functions)
     (hfind : Prog.find? cf.name = some cf) (hpows : C.facts.pows.Ok) (hκ : κ ≤ 32)
     (hfp : C.facts.fpOne = true → fp = 1) (hcert : cert cf.name = C)
     (hC : ∀ j, FunSpecLtReached guestProgram L k (G.sig j).entry (Pre G L j) (Post Prog G L cert A j))
@@ -260,7 +257,7 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D G f cf C)
       (eachL_of_at (Nat.zero_le _) (F := fun c' q rest s ↦ AtL (bodyCtx cf.body) 0 cf.body q s c' ∧
           (∀ s' rest', rest = s' :: rest' → AtL (bodyCtx cf.body) 0 cf.body (q + size s) s' c') ∧
           D.Chk G C q c' s ∧
-          (Pend D f.code P G L fp f.entryPc C i c' 0 q rest s → Obl D f.code P G L fp f.entryPc C i c' 0 q rest s))
+          (Pend D q rest s → Obl D P G C i c' 0 q rest s))
         fun q s c' rest h hn h3 ↦
           have seg := fun {q s} ↦ atL_seg (body := cf.body) (st := fun i ↦ (C.cutAt i).start) (m := C.cuts.length)
             (i := i) (q := q) (s := s) (c' := c')

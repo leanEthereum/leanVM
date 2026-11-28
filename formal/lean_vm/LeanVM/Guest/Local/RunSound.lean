@@ -268,6 +268,13 @@ theorem stop_chain {i b q o : ℕ} {v : V} {arms : List (List Stmt)} {ss : List 
     (h : Stop D P L fp i b q (.match_ v arms :: ss) o) : ChainAt D L fp q o := by
   unfold Stop at h; simp only [firstCtl, hk, ↓reduceIte] at h; exact h
 
+/-- **At a chained `match` reached by a chain jump**, where the run is. -/
+theorem stop_of_chain {i b q o : ℕ} {s : Stmt} {ss : List Stmt} (hs : ∀ a, s ≠ .atom a) (hk : sKind (D.recAt q) = 7)
+    (h : ChainAt D L fp q o) : Stop D P L fp i b q (s :: ss) o := by
+  cases s with
+  | atom a => exact absurd rfl (hs a)
+  | _ => unfold Stop; simp only [firstCtl, hk, ↓reduceIte]; exact h
+
 /-- **The bounds after calls, further on**: from `q` to `q'`, past the calls before `q` of contexts
 holding `q'`, every call from `q` on ending its context by `q'`. -/
 theorem posts_mono {G : Glob} {C : Cert} {q q' : ℕ} (hpo : Posts D P L fp G C q) (hq : q ≤ q')
