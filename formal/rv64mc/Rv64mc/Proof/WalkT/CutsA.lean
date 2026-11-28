@@ -21,6 +21,7 @@
 
   * `cap_lt`, `fpiece_lt`: every piece of the bus forms lies below `NEXT`
   * `H5.keepW`, `h5_intro`
+  * `to285`: `P48s`, `S3s`, `S4s` chained from `I129a` to `I285s`
 -/
 
 import Rv64mc.Proof.WalkT.S5Defs
@@ -191,5 +192,24 @@ theorem h5_intro {top : Word} {regs : Reg → Word} {m M X : MachineState} (hC :
   · rw [k78, k80, e78, e80]
     exact (Bus.BusBalT.busForms_congr hBF (hnA.trans y1) hk).1
   · rw [k78, k80]; exact w5.mono y1
+
+/-! ## The parts chained -/
+
+/-- **From `I129a` to `S5s`'s entry `I285s`**, given `P48s`, `S3s`, `S4s`: the three parts' cuts fit. -/
+theorem to285 {p : Lprog (Op Reg) Reg} {i need : Nat} (h48 : P48s env p i need) (h3 : S3s env p i need)
+    (h4 : S4s env p i need) : Part env p i need 258 I129a [(570, I285s), (384, X192), (472, X236)] := by
+  intro Q ret top rest regs m hstop hstk hal hW h2 hC houts
+  have g570 := houts (570, I285s) (by simp)
+  have g384 := houts (384, X192) (by simp)
+  have g472 := houts (472, X236) (by simp)
+  have g504 := h4 hstop hstk hal hW h2 hC fun o ho => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with rfl | rfl <;> assumption
+  have g276 := h3 hstop hstk hal hW h2 hC fun o ho => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with rfl | rfl <;> assumption
+  exact h48 hstop hstk hal hW h2 hC fun o ho => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with rfl | rfl <;> assumption
 
 end Rv64mc.Proof.WalkT
