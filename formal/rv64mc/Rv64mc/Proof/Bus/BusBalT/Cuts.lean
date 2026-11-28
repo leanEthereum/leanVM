@@ -17,7 +17,7 @@
 
   ## Main definitions
 
-  * `C2Inv`, `BInv`, `Since`, `SideOk`, `FormFoot`, `FPiece`, `FSep`, `TotOk`, `LInv`, `OInv`
+  * `ClaimsC`, `C2Inv`, `BInv`, `Since`, `SideOk`, `FormFoot`, `FPiece`, `FSep`, `TotOk`, `LInv`, `OInv`
 -/
 
 import Rv64mc.Proof.Bus.BusBalT.Cw
@@ -30,8 +30,12 @@ open Rv64mc.Proof.Runtime.MemsetT (InWin)
 open Rv64mc.Proof.Runtime.VecReprT (VecT RawVecT BufT)
 open Rv64mc.Proof.Bus.GkrT (HKeep VecOk)
 
+/-- **The claims at `a`, allocated since the entry `m`**: `ClaimsT`, the buffer at or above `NEXT` at `m`. -/
+def ClaimsC (env : Env) (m M : MachineState) (a : Word) : Prop :=
+  ClaimsT env M a ∧ (env.next m).toNat ≤ (vecPtr M a).toNat
+
 /-- At the bytecode's share (instruction 266): `C1Inv`'s registers but `x9`; `BaseM`, `BL3`, the weights, `PtOk`,
-    the values `SlOk`, `memory`, the four claims at `sp + 0x1f8` `ClaimsT`. -/
+    the values `SlOk`, `memory`, the four claims at `sp + 0x1f8` `ClaimsC`. -/
 def C2Inv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
     Prop :=
   R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ R .x22 = regs .x12 ∧ R .x23 = regs .x11 ∧
@@ -43,7 +47,7 @@ def C2Inv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
     VecT env M (top + 18446744073709550920#64) 16 ∧ vecLen M (top + 18446744073709550920#64) = 16#64 ∧
     PtOk env top m M (regs .x11) ∧
     SlOk env M (M.getMem (top + 18446744073709550688#64)) (M.getMem (top + 18446744073709550624#64)) ∧
-    VecT env M (top + 18446744073709550944#64) 16 ∧ ClaimsT env M (top + 18446744073709550968#64)
+    VecT env M (top + 18446744073709550944#64) 16 ∧ ClaimsC env m M (top + 18446744073709550968#64)
 
 /-- At the framework (instruction 364): `C2Inv`'s registers but `x19`; its memory facts, and the bytecode point at
     `sp + 0x240` a vector of `E`s. -/
@@ -58,7 +62,7 @@ def BInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     VecT env M (top + 18446744073709550920#64) 16 ∧ vecLen M (top + 18446744073709550920#64) = 16#64 ∧
     PtOk env top m M (regs .x11) ∧
     SlOk env M (M.getMem (top + 18446744073709550688#64)) (M.getMem (top + 18446744073709550624#64)) ∧
-    VecT env M (top + 18446744073709550944#64) 16 ∧ ClaimsT env M (top + 18446744073709550968#64) ∧
+    VecT env M (top + 18446744073709550944#64) 16 ∧ ClaimsC env m M (top + 18446744073709550968#64) ∧
     VecT env M (top + 18446744073709551040#64) 16
 
 /-- **Since `M0`**: `NEXT` no lower, and every word below `NEXT` at `M0` kept (the caller's data and what the

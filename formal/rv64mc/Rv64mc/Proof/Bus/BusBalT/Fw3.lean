@@ -120,7 +120,7 @@ theorem fw3_inv (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 1152 �
     (hF : VecT env M (top + 18446744073709551128#64) 24)
     (hFl : vecLen M (top + 18446744073709551128#64) = m.getMem (regs .x11 + 16#64)) {M0 : MachineState}
     (hm0 : (env.next m).toNat ≤ (env.next M0).toNat) (hS : Since env m M0 M)
-    (hCl0 : ClaimsT env M0 (top + 18446744073709550968#64))
+    (hCl0 : ClaimsC env m M0 (top + 18446744073709550968#64))
     (hFR0 : FR (top.toNat - 648) (top.toNat - 624) M0 M)
     (hFo : FormsOk env (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
       (vecLen M (top + 18446744073709551128#64)).toNat) :
@@ -220,7 +220,7 @@ theorem fw3_inv (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 1152 �
     vecT_e hw3 (slot_al h16 (by decide)) (by rdw; exact t0) (by rdw; exact t16)
   refine ⟨r2, r8, r9, r23, r24, by decide, hBW, hCm'.1, hCm'.2.2.2.1, hCm'.2.2.2.2.1, hV', hSide, ?_, ?_, hFW, ?_,
     hBF, ?_, ?_, Nat.zero_le _, M0, hm0, ⟨by rw [hN]; exact hS.1, fun a ha => (hH a (by have := hS.1; omega)).trans
-      (hS.2 a ha)⟩, hCl0, ?_, hFS,
+      (hS.2 a ha)⟩, hCl0.1, ?_, hFS,
     ⟨hT, ?_, ?_, .inl ?_⟩⟩
   · unfold FwMem
     rdf

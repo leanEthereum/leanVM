@@ -92,8 +92,8 @@ theorem ar_km {t : Nat} (ht : 1152 ≤ t) :
 /-- **`BInv`'s memory facts kept** by `KR` and `HK`, `NEXT` no lower. -/
 theorem kr_mem (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) {a : Word} (hK : KR top M X) (hH : HK env M X)
     (hn : (env.next M).toNat ≤ (env.next X).toNat) (hCm : CMem env top m M a)
-    (hCl : ClaimsT env M (top + 18446744073709550968#64)) (hV : VecT env M (top + 18446744073709551040#64) 16) :
-    CMem env top m X a ∧ ClaimsT env X (top + 18446744073709550968#64) ∧
+    (hCl : ClaimsC env m M (top + 18446744073709550968#64)) (hV : VecT env M (top + 18446744073709551040#64) 16) :
+    CMem env top m X a ∧ ClaimsC env m X (top + 18446744073709550968#64) ∧
       VecT env X (top + 18446744073709551040#64) 16 := by
   have ht : 1152 ≤ top.toNat := Nat.le_trans (Nat.le_add_left _ _) hlim
   obtain ⟨k1, k2⟩ := hK
@@ -102,7 +102,7 @@ theorem kr_mem (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) {a : Word} (hK
   have a := ar_km ht
   refine ⟨cmem_keep hCm hlim k1 (fun x h1 h2 => k2 x h1 (a.1 _ h2))
       (fun x h1 h2 => k2 x (a.2.1 _ h1) (a.2.2.1 _ h2)) hn,
-    claimsT_keep hCl hn (fun b h1 h2 => k2 b (a.2.2.2.1 _ (eC ▸ h1)) (a.2.2.2.2.1 _ (eC ▸ h2))) hH,
+    claimsC_keep hCl hn (fun b h1 h2 => k2 b (a.2.2.2.1 _ (eC ▸ h1)) (a.2.2.2.2.1 _ (eC ▸ h2))) hH,
     k2.vecT hV hn (by rw [eT]; exact a.2.2.2.2.2.1) (by rw [eT]; exact a.2.2.2.2.2.2)⟩
 
 /-- At `closure#2`'s second return (instruction 409): the stack pointer, the result `x8`, the sides' array `x9`, the
@@ -115,7 +115,7 @@ def F1Inv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
     R .x23 = regs .x11 ∧ R .x24 = m.getMem (regs .x11 + 32#64) ∧ R .x26 = m.getMem (regs .x11 + 40#64) ∧
     R .x27 = m.getMem (regs .x11 + 56#64) ∧ R .x20 = m.getMem (regs .x11 + 64#64) ∧
     R .x21 = m.getMem (regs .x11 + 80#64) ∧ R .x25 = m.getMem (regs .x11 + 88#64) ∧
-    BaseM env ret top regs m M ∧ CMem env top m M (regs .x11) ∧ ClaimsT env M (top + 18446744073709550968#64) ∧
+    BaseM env ret top regs m M ∧ CMem env top m M (regs .x11) ∧ ClaimsC env m M (top + 18446744073709550968#64) ∧
     VecT env M (top + 18446744073709551040#64) 16 ∧ VecT env M (top + 18446744073709551192#64) 16 ∧
     VecT env M (top + 18446744073709551272#64) 16 ∧
     M.getMem (top + 18446744073709550640#64) = M.getMem (top + 18446744073709550928#64) ∧

@@ -66,7 +66,7 @@ abbrev S6 (top : Word) (M : MachineState) : MachineState :=
     in `x18`, `x19`, `8` in `x22`; `BaseM`, `CMem`, the bytecode point, sides 0 and 1's fingerprints, the weights'
     copies at `sp + 0xb0`, `sp + 0xa8`; the totals `(0, 8, 0)` at `sp + 0x280`; the tables' length at `sp + 0xc0`;
     the forms at `sp + 0x298` a vector of `Vec<Form>`s, as many as the tables, `FormsOk` at or above `NEXT` at a
-    snapshot `M0` at which the claims are `ClaimsT`, the heap allocated before it and the claims' header kept since. -/
+    snapshot `M0` at which the claims are `ClaimsC`, the heap allocated before it and the claims' header kept since. -/
 def F2Inv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
     Prop :=
   R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ R .x9 = top + 18446744073709551192#64 ∧
@@ -85,7 +85,7 @@ def F2Inv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
     VecT env M (top + 18446744073709551128#64) 24 ∧
     vecLen M (top + 18446744073709551128#64) = m.getMem (regs .x11 + 16#64) ∧
     ∃ M0, (env.next m).toNat ≤ (env.next M0).toNat ∧ Since env m M0 M ∧
-      ClaimsT env M0 (top + 18446744073709550968#64) ∧ FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
+      ClaimsC env m M0 (top + 18446744073709550968#64) ∧ FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
       FormsOk env (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
         (vecLen M (top + 18446744073709551128#64)).toNat
 
