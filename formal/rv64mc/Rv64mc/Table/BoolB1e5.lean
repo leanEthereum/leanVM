@@ -9,6 +9,9 @@
     `asBudget f os`, and its heap use that budget; at every heap end `e₀.lowerHeap h` below an `e₀` whose heap ends
     at `HEAP_END` (`hend`, which the functional `clone` of track P5 needs), as `BoolB1e2.stackedBlocksBF`.
   * `formAddB`, `formAddW`: `<Form as Add>::add` (193) with no abort, computing `addRust`, budget `asBudget f os`.
+  * `sumArr3B`, `sumArr3W`: `<Form>::sum::<[Form; 3]>` (204) with no abort, computing `formSumRust`, budget
+    `sum3Budget f0 f1 f2` (the three `add`s' at the running sums), over `add`'s with its ghosts chosen by the state
+    (`FormAddGB.specGB_of formAddW`).
 
   ## Main results
 
@@ -23,6 +26,7 @@ import Rv64mc.Table.BoolB1c4
 import Rv64mc.Proof.Layout.KeccakCellLanesB
 import Rv64mc.Proof.Layout.AddScaledB
 import Rv64mc.Proof.Layout.FormAddB
+import Rv64mc.Proof.Layout.SumArr3B
 
 namespace Rv64mc.Table.BoolB1e5
 
@@ -85,6 +89,24 @@ theorem formAddW (f : LeanVM.Protocol.Verifier.Form) (os : List (List Nat × Lea
   FormAddB.within (formAddB e₀ h hnext hend hd)
     (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact formAddB e₀ _ hnext hend hd) f os lo lo2 hi2
 
+/-- `<Form>::sum::<[Form; 3]>` with no abort, computing `formSumRust`. -/
+theorem sumArr3B :
+    SumArr3B.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.SumArrFormN3
+      Needs.Verifier.Layout.Form.SumArrFormN3 :=
+  SumArr3B.total (e₀.lowerHeap h) _ _ _ Verifier.Layout.Form.SumArrFormN3.tmpl_eq
+    Verifier.Layout.Form.SumArrFormN3.wf (by decide)
+    (FormAddGB.specGB_of fun f os lo lo2 hi2 => formAddW e₀ h hnext hend hd f os lo lo2 hi2)
+
+/-- Its heap use: `NEXT` at most `sum3Budget f0 f1 f2` higher. -/
+theorem sumArr3W (f0 f1 f2 : LeanVM.Protocol.Verifier.Form) (lo2 hi2 : Word) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.SumArrFormN3
+      Needs.Verifier.Layout.Form.SumArrFormN3 (SumArr3B.PreB (e₀.lowerHeap h) f0 f1 f2 lo2 hi2)
+      (fun regs m r' m' => SumArr3F.PostF (e₀.lowerHeap h) f0 f1 f2 regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + SumArr3B.sum3Budget f0 f1 f2)
+      SumArr3T.OutT :=
+  SumArr3B.within (sumArr3B e₀ h hnext hend hd)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact sumArr3B e₀ _ hnext hend hd) f0 f1 f2 lo2 hi2
+
 end
 
 end Rv64mc.Table.BoolB1e5
@@ -108,3 +130,11 @@ end Rv64mc.Table.BoolB1e5
 /-- info: 'Rv64mc.Table.BoolB1e5.formAddW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e5.formAddW
+
+/-- info: 'Rv64mc.Table.BoolB1e5.sumArr3B' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e5.sumArr3B
+
+/-- info: 'Rv64mc.Table.BoolB1e5.sumArr3W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e5.sumArr3W
