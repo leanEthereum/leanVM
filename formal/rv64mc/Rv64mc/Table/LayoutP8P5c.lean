@@ -7,11 +7,17 @@
   ## Main results
 
   * `cloneUsizeF`, `cloneUsizeW`: `<Vec<usize> as Clone>::clone` copies its source's words
+  * `addScaledF`, `addScaledW`: `Form::add_scaled` computes `Model.addScaledRust` (given `clmul_low`'s constant)
 -/
 
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Table.CopyUseT
 import Rv64mc.Proof.Runtime.CloneUsizeF
+import Rv64mc.Proof.Layout.AddScaledF
+import Rv64mc.Table.AllocT
+import Rv64mc.Table.FieldT
+import Rv64mc.Table.MemT6a
+import Rv64mc.Gen.Link.Verifier.Layout.Form
 
 namespace Rv64mc.Table.LayoutP8P5c
 
@@ -35,6 +41,21 @@ theorem cloneUsizeW :
       Needs.Alloc.Vec.VecUsize.AsClone.Clone :=
   CloneUsizeF.ofF (cloneUsizeF env hnext hend)
 
+/-- `Form::add_scaled` (function 163) computes `Model.addScaledRust`, total, given `clmul_low`'s constant. -/
+theorem addScaledF (hd : FieldT.ClmulTable env) :
+    Proof.Layout.AddScaledF.SpecF env (liftProg fns) Idx.Verifier.Layout.Form.AddScaled
+      Needs.Verifier.Layout.Form.AddScaled :=
+  Proof.Layout.AddScaledF.totalF env _ _ Verifier.Layout.Form.AddScaled.link Verifier.Layout.Form.AddScaled.tmpl_eq
+    Verifier.Layout.Form.AddScaled.wf (by decide) (by decide) (by decide) (by decide) (by decide)
+    (RuntimeT.memcmp env) (FieldT.eMul env hd) (cloneUsizeF env hnext hend)
+    (AllocT.growOneVecUsizeE env hnext hend) (MemT6a.memmoveWrapT env)
+
+/-- **Its windowed partial contract.** -/
+theorem addScaledW (hd : FieldT.ClmulTable env) :
+    Proof.Layout.AddScaledF.specW env (liftProg fns) Idx.Verifier.Layout.Form.AddScaled
+      Needs.Verifier.Layout.Form.AddScaled :=
+  Proof.Layout.AddScaledF.ofF (addScaledF env hnext hend hd)
+
 end Rv64mc.Table.LayoutP8P5c
 
 /-- info: 'Rv64mc.Table.LayoutP8P5c.cloneUsizeF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -44,3 +65,11 @@ end Rv64mc.Table.LayoutP8P5c
 /-- info: 'Rv64mc.Table.LayoutP8P5c.cloneUsizeW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5c.cloneUsizeW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5c.addScaledF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5c.addScaledF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5c.addScaledW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5c.addScaledW

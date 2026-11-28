@@ -1094,4 +1094,322 @@ theorem at116F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
     rw [show t + 1 = os.length by omega, List.take_length] at hSV3
     exact exitF hp hk (hA' trivial) _ _ rfl hm3 hF3 hkf3 hSV3
 
+
+/-- `self`'s monomials, as the search reads them. -/
+theorem monos_of_selfV {lo a : Word} {M : MachineState} {acc : List (List Nat × E)} (h : SelfV env lo a M acc) :
+    AddScaledSearchF.MonosAt M (M.getMem (a + 8#64)) (acc.map (·.1)) := by
+  obtain ⟨-, -, -, -, hterms⟩ := selfV_parts h
+  intro t ht
+  simp only [List.length_map] at ht
+  have hT := hterms t ht
+  rw [vecPtr_eq] at hT
+  obtain ⟨q, cap, hv, -, -⟩ := hT
+  have hb := (h.2 t ht).1
+  have hcl := hv.cap_lt
+  have hll := hv.len_le
+  refine ⟨?_, ?_, ?_⟩
+  · have := hv.len_eq; unfold vecLen at this
+    simp only [List.getElem_map]
+    rw [show (M.getMem (a + 8#64) + BitVec.ofNat 64 (40 * t) + 16#64) =
+      M.getMem (a + 8#64) + BitVec.ofNat 64 (40 * t) + BitVec.ofNat 64 Layouts.Vec.len from rfl, this,
+      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  · simp only [List.getElem_map]; exact hb
+  · intro k hk
+    simp only [List.getElem_map] at hk ⊢
+    have hq : M.getMem (M.getMem (a + 8#64) + BitVec.ofNat 64 (40 * t) + 8#64) = q := hv.ptr_eq
+    rw [hq]
+    have := hv.elems.2 k (by simpa using hk)
+    simpa using this
+
+/-- `other`'s monomial, as the search reads it. -/
+theorem ovals_of {lo2 hi2 o : Word} {M : MachineState} {x : List Nat × E} (h : TermIn lo2 hi2 M o x)
+    (hb : ∀ i ∈ x.1, i < 2 ^ 64) : AddScaledSearchF.OVals M (M.getMem (o + 16#64)) (M.getMem (o + 8#64)) x.1 := by
+  obtain ⟨q, cap, hv, -, -⟩ := h
+  have hcl := hv.cap_lt
+  have hll := hv.len_le
+  have hq : M.getMem (o + 8#64) = q := hv.ptr_eq
+  refine ⟨?_, hb, fun k hk => ?_⟩
+  · have := hv.len_eq; unfold vecLen at this
+    rw [show o + 16#64 = o + BitVec.ofNat 64 Layouts.Vec.len from rfl, this, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (by omega)]
+  · rw [hq]
+    have := hv.elems.2 k (by simpa using hk)
+    simpa using this
+
+set_option rv_sym.heap true in
+/-- **After the search**, from instruction 54 (pc 108), the index `x27` at most the length: a term there (58), or
+    the insertion (87). -/
+theorem at108F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hA : Args env m top regs) {k t : Nat} {o e : Word}
+    {f : Form} {os : List (List Nat × E)} {wt : E} {lo lo2 hi2 : Word}
+    (hO : OthV env lo2 hi2 (regs .x10) (regs .x11) m os) (hlen : (regs .x12).toNat = os.length)
+    (ht : t < os.length)
+    (h116 : ∀ R M (w : Word), SKeep (top + 18446744073709551472#64) (regs .x10) o e (M.getMem (regs .x10 + 8#64))
+        (M.getMem (regs .x10 + 16#64)) R → R .x27 = w → R .x26 = o + 40#64 → R .x21 = w <<< 3 → R .x8 = w <<< 5 →
+      w.toNat < (M.getMem (regs .x10 + 16#64)).toNat →
+      o.toNat = (regs .x11).toNat + 40 * t → t + k + 1 = (regs .x12).toNat →
+      e.toNat = (regs .x11).toNat + 40 * (regs .x12).toNat → MemOk env m top ret regs M →
+      FormT env M (regs .x10) → KeptOrFresh env m M (regs .x10) →
+      SelfV env lo (regs .x10) M ((os.take t).foldl (step wt) f.terms) → lo.toNat ≤ (env.next M).toNat →
+      WtOk M top wt →
+      w.toNat = Model.partitionPointRust ((os.take t).foldl (step wt) f.terms)
+        (fun x => decide (x.1 < (os[t]'ht).1)) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 116, ret, top⟩ :: rest, R, M⟩)
+    (h174 : ∀ (R : Reg → Word) (M : MachineState) (o' n w : Word),
+      R .x2 = top + 18446744073709551472#64 → R .x18 = regs .x10 → R .x19 = o' → R .x23 = 1#64 → R .x25 = n →
+      R .x27 = w → R .x21 = w <<< 3 → R .x8 = w <<< 5 → R .x22 = e → R .x26 = o + 40#64 →
+      R .x12 = M.getMem (o' + 16#64) →
+      w.toNat ≤ n.toNat → MemOk env m top ret regs M → KeptOrFresh env m M (regs .x10) → FormT env M (regs .x10) →
+      M.getMem (regs .x10 + 16#64) = n → VecT env M o' 8 → InWin env o' 40 →
+      ∀ (acc : List (List Nat × E)) (mo : List Nat) (co : E),
+      SelfV env lo (regs .x10) M acc → lo.toNat ≤ (env.next M).toNat → TermIn lo2 hi2 M o' (mo, co) →
+      hi2.toNat ≤ (env.next M).toNat → (∀ i ∈ mo, i < 2 ^ 64) → acc.length = n.toNat →
+      acc.insertIdx w.toNat (mo, wt * co) = (os.take (t + 1)).foldl (step wt) f.terms → WtOk M top wt →
+      o'.toNat + 40 ≤ (env.next M).toNat →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 174, ret, top⟩ :: rest, R, M⟩) :
+    ∀ R M, SKeep (top + 18446744073709551472#64) (regs .x10) o e (M.getMem (regs .x10 + 8#64))
+        (M.getMem (regs .x10 + 16#64)) R → (R .x27).toNat ≤ (M.getMem (regs .x10 + 16#64)).toNat →
+      o.toNat = (regs .x11).toNat + 40 * t → t + k + 1 = (regs .x12).toNat →
+      e.toNat = (regs .x11).toNat + 40 * (regs .x12).toNat → MemOk env m top ret regs M →
+      FormT env M (regs .x10) → KeptOrFresh env m M (regs .x10) →
+      SelfV env lo (regs .x10) M ((os.take t).foldl (step wt) f.terms) → lo.toNat ≤ (env.next M).toNat →
+      WtOk M top wt →
+      (R .x27).toNat = Model.partitionPointRust ((os.take t).foldl (step wt) f.terms)
+        (fun x => decide (x.1 < (os[t]'ht).1)) →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 108, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M hK h27 ho htk he hM hF hkf hSV hloN hwt hidx
+  obtain ⟨k2, k18, k19, k22, k23, k24, k25⟩ := hK
+  have hR := And.intro k2 (And.intro k18 (And.intro k19 (And.intro k22 (And.intro k23 (And.intro k24 k25)))))
+  clear k2 k18 k19 k22 k23 k24 k25
+  have hlay := env.layout
+  obtain ⟨hstk, hW, h16, -, -, -, hsrc, -, -, -⟩ := id hA
+  have hlt := vecT_lt hF.1
+  have hl := hF.1.2.2
+  rw [vecLen_eq, vecCap_eq] at hl
+  obtain ⟨hl', -⟩ := And.intro hl hl
+  have hsrc' : (regs .x11).toNat ≥ 0x10000000 ∧ (regs .x11).toNat + 40 * (regs .x12).toNat ≤ (env.next m).toNat := by
+    rcases hsrc with h | ⟨h1, h2, -⟩
+    · omega
+    · unfold Env.Live at h2; omega
+  have hW1 := hW.heapEnd_le
+  have hna := hW.nextAddr_ge
+  have hoe : o = regs .x11 + BitVec.ofNat 64 (40 * t) := BitVec.eq_of_toNat_eq (by rw [ho, toNat_add_ofNat (by omega)])
+  have hVo : VecT env M o 8 := hoe ▸ oth_terms hA hM t (by omega)
+  have hoW : InWin env o 40 := .inl ⟨by omega, by have := hM.2.1.1; have := hM.2.1.2.1; omega⟩
+  have hlo := vecT_lt hVo
+  have wo16 : inWindow (o + 16#64) 8 = true := inWin_word hVo.1 (by decide) hW1 hna
+  have hao := hVo.2.1.2.1
+  have hM' : True → MemOk env m top ret regs M := fun _ => hM
+  have hkf' : True → KeptOrFresh env m M (regs .x10) := fun _ => hkf
+  have hF' : True → FormT env M (regs .x10) := fun _ => hF
+  have hVo' : True → VecT env M o 8 := fun _ => hVo
+  have hA' : True → Args env m top regs := fun _ => hA
+  set acc := (os.take t).foldl (step wt) f.terms with hacc0
+  have hOt : TermIn lo2 hi2 M o os[t] := by rw [hoe]; exact oth_term hA hM hO hlen ht
+  have hbdo : ∀ i ∈ os[t].1, i < 2 ^ 64 := hO.2.2.1 _ (List.getElem_mem ht)
+  have hhi2 : hi2.toNat ≤ (env.next M).toNat := le_trans hO.2.1 hM.2.1.1
+  have hoN : o.toNat + 40 ≤ (env.next M).toNat := by have := hM.2.1.1; omega
+  obtain ⟨hlenA, -, -, -, -⟩ := selfV_parts hSV
+  rw [vecLen_eq] at hlenA
+  have hSV' : True → SelfV env lo (regs .x10) M acc := fun _ => hSV
+  have hwt' : True → WtOk M top wt := fun _ => hwt
+  have hOt' : True → TermIn lo2 hi2 M o os[t] := fun _ => hOt
+  clear hM hkf hF hVo hA hsrc hSV hwt hOt hO
+  rv_introT hR
+  rv_symT hp stop [116, 174]
+  · -- the index at the length: the insertion
+    rw [BitVec.le_def] at hc
+    have hins : acc.insertIdx (R .x27).toNat (os[t].1, wt * os[t].2) = (os.take (t + 1)).foldl (step wt) f.terms := by
+      rw [acc_succ ht, ← hacc0]; unfold step
+      exact (addTerm_eq_insert hidx.symm fun h => absurd h (by omega)).symm
+    exact h174 _ _ o (M.getMem (regs .x10 + 16#64)) (R .x27) rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+      (by omega) (hM' trivial) (hkf' trivial) (hF' trivial) rfl (hVo' trivial) hoW acc os[t].1 os[t].2
+      (hSV' trivial) hloN (hOt' trivial) hhi2 hbdo hlenA.symm hins (hwt' trivial) hoN
+  · rw [BitVec.lt_def] at hc
+    exact h116 _ _ (R .x27) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl hc ho htk he (hM' trivial)
+      (hF' trivial) (hkf' trivial) (hSV' trivial) hloN (hwt' trivial) hidx
+
+/-! ## The outer loop: one of `other`'s terms -/
+
+set_option rv_sym.heap true in
+/-- **The outer loop**, from its head (25, pc 50) to the return, `self` holding the terms after each step. -/
+theorem outerF {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    {need needM needE needC needG needV : Nat} (hnM : 144 + needM ≤ need) (hnE : 144 + needE ≤ need)
+    (hnC : 144 + needC ≤ need) (hnG : 144 + needG ≤ need) (hnV : 144 + needV ≤ need)
+    (hcmp : MemcmpSpecT env p L.memcmp.idx needM) (hmul : Field.EMulT.specT env p L.mul.idx needE)
+    (hcl : Runtime.CloneUsizeF.CloneSpecF env p L.clone.idx needC)
+    (hgo : GrowOneSpecT env 8 40 p L.growOne.idx needG) (hmv : MemmoveSpecT env p L.memmove.idx needV)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    {f : Form} {os : List (List Nat × E)} {wt : E} {lo lo2 hi2 : Word}
+    (hk : ∀ r' m', HoldsT.post env (PostF env f os wt lo) OutT ret top regs m r' m' →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
+    (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hA : Args env m top regs)
+    (hO : OthV env lo2 hi2 (regs .x10) (regs .x11) m os) (hlen : (regs .x12).toNat = os.length)
+    (hlo0 : lo.toNat ≤ (env.next m).toNat) :
+    ∀ k R M, OInvF env m top ret regs f os wt lo k R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 50, ret, top⟩ :: rest, R, M⟩ := by
+  refine Total.loop (I := rvIsa) (OInvF env m top ret regs f os wt lo) fun k R M hI ih => ?_
+  have hlay := env.layout
+  have h50 : 0 < k → ∀ R M, OInvF env m top ret regs f os wt lo (k - 1) R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 50, ret, top⟩ :: rest, R, M⟩ := fun hk0 R' M' h => ih (k - 1) R' M'
+    (by omega) h
+  obtain ⟨h2, h18, h23, h24, h22, t, htk, h19, hM, hF, hkf, hSV, hwt⟩ := hI
+  have ht : t < os.length := by omega
+  obtain ⟨hstk, hW, -, -, -, -, hsrc, -, -, -⟩ := id hA
+  have hsrc' : (regs .x11).toNat ≥ 0x10000000 ∧ (regs .x11).toNat + 40 * (regs .x12).toNat ≤ (env.next m).toNat := by
+    rcases hsrc with h | ⟨h1, h2, -⟩
+    · omega
+    · unfold Env.Live at h2; omega
+  have hnm := hM.2.1.1
+  have hnx := hM.2.1.2.1
+  have hW1 := hW.heapEnd_le
+  have hoe : R .x19 = regs .x11 + BitVec.ofNat 64 (40 * t) :=
+    BitVec.eq_of_toNat_eq (by rw [h19, toNat_add_ofNat (by omega)])
+  have hVo : VecT env M (R .x19) 8 := hoe ▸ oth_terms hA hM t (by omega)
+  have e40o : (R .x19 + 40#64).toNat = (regs .x11).toNat + 40 * (t + 1) := by rw [toNat_add_ofNat (by omega)]; omega
+  have hlo : lo.toNat ≤ (env.next M).toNat := le_trans hlo0 hnm
+  have hstore := fun (acc : List (List Nat × E)) (mo : List Nat) (c : E) =>
+    storeF (acc := acc) (mo := mo) (c := c) hp hk hA (k := k) (t := t) hlen h50
+  have h232 : ∀ (acc : List (List Nat × E)) (mo : List Nat) (c : E) (R' : Reg → Word) (M' : MachineState)
+      (P n T : Word) (j : Nat),
+      R' .x2 = top + 18446744073709551472#64 → R' .x18 = regs .x10 → R' .x23 = 1#64 → R' .x24 = P → R' .x25 = n →
+      R' .x21 = T → R' .x22 = R .x22 → R' .x26 = R .x19 + 40#64 →
+      T.toNat = P.toNat + 40 * j → j ≤ n.toNat →
+      MemOk env m top ret regs M' → KeptOrFresh env m M' (regs .x10) → VecT env M' (regs .x10) 40 →
+      M'.getMem (regs .x10 + 8#64) = P → M'.getMem (regs .x10 + 16#64) = n →
+      n.toNat < (M'.getMem (regs .x10)).toNat →
+      GapT env M' P n.toNat j → VecT env M' (top + 18446744073709551488#64) 8 →
+      GapV env lo (regs .x10) M' acc j → CloneV env lo (regs .x10) M' (top + 18446744073709551488#64) mo →
+      R' .x19 = (Model.limbs c).1 → R' .x20 = (Model.limbs c).2 → acc.length = n.toNat →
+      acc.insertIdx j (mo, c) = (os.take (t + 1)).foldl (step wt) f.terms → WtOk M' top wt →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 232, ret, top⟩ :: rest, R', M'⟩ :=
+    fun acc mo c R' M' P n T j k2 k18 k23 k24 k25 k21 k22 k26 hT hj hM' hkf' hV hP hn hcap hgap hC hGV hCV h19' h20'
+      hal hacc hwt' =>
+      hstore acc mo c R' M' P n T j k2 k18 k23 k24 k25 k21 (by rw [k22]; exact h22)
+        (by rw [k26]; exact e40o) htk hT hj hM' hkf' hV hP hn hcap hgap hC hGV hCV h19' h20' hal hacc hwt'
+  have h174 : ∀ (R' : Reg → Word) (M' : MachineState) (o' n w : Word),
+      R' .x2 = top + 18446744073709551472#64 → R' .x18 = regs .x10 → R' .x19 = o' → R' .x23 = 1#64 → R' .x25 = n →
+      R' .x27 = w → R' .x21 = w <<< 3 → R' .x8 = w <<< 5 → R' .x22 = R .x22 → R' .x26 = R .x19 + 40#64 →
+      R' .x12 = M'.getMem (o' + 16#64) →
+      w.toNat ≤ n.toNat → MemOk env m top ret regs M' → KeptOrFresh env m M' (regs .x10) →
+      FormT env M' (regs .x10) →
+      M'.getMem (regs .x10 + 16#64) = n → VecT env M' o' 8 → InWin env o' 40 →
+      ∀ (acc : List (List Nat × E)) (mo : List Nat) (co : E),
+      SelfV env lo (regs .x10) M' acc → lo.toNat ≤ (env.next M').toNat → TermIn lo2 hi2 M' o' (mo, co) →
+      hi2.toNat ≤ (env.next M').toNat → (∀ i ∈ mo, i < 2 ^ 64) → acc.length = n.toNat →
+      acc.insertIdx w.toNat (mo, wt * co) = (os.take (t + 1)).foldl (step wt) f.terms → WtOk M' top wt →
+      o'.toNat + 40 ≤ (env.next M').toNat →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 174, ret, top⟩ :: rest, R', M'⟩ :=
+    fun R' M' o' n w k2 k18 k19 k23 k25 k27 k21 k8 k22 k26 k12 hw hM' hkf' hF' hn ho hoW acc mo co hSV' hlo' hO'
+      hhi2 hbd hal hacc hwt' hoN =>
+      insF (acc := acc) (mo := mo) (co := co) (t := t) hp hL hnC hnE hnG hcl hmul hgo hstop hneed hA
+        (moveF (acc := acc) (mo := mo) (c := wt * co) (t := t) hp hL hnV hmv hneed hA (h232 acc mo (wt * co)))
+        R' M' o' n w k2 k18 k19 k23 k25 k27 k21 k8 k22 k26 k12 hw hM' hkf' hF' hn ho hoW hSV' hlo' hO' hhi2 hbd hal
+        hacc hwt' hoN
+  have h116 := at116F hp hL hnM hnE hcmp hmul hk hneed hA (t := t) (o := R .x19) (e := R .x22) hO hlen ht h50 h174
+  have h108 := at108F hp hA (k := k) (t := t) (o := R .x19) (e := R .x22) hO hlen ht h116 h174
+  have hOt : TermIn lo2 hi2 M (R .x19) os[t] := by rw [hoe]; exact oth_term hA hM hO hlen ht
+  obtain ⟨hlenA, -, -, -, -⟩ := selfV_parts hSV
+  rw [vecLen_eq] at hlenA
+  exact AddScaledSearchF.searchF hp (by omega) hW1 hW.nextAddr_ge hF hVo (monos_of_selfV hSV)
+    (by rw [List.length_map]; exact hlenA) (ovals_of hOt (hO.2.2.1 _ (List.getElem_mem ht)))
+    (fun R' hK h27 => h108 R' M hK (by
+        rw [h27, partitionPoint_map, hlenA]; exact Model.partitionPointRust_le _ _) h19 htk h22 hM hF hkf hSV hlo
+      hwt (by rw [h27, partitionPoint_map])) R h2 h18 rfl rfl h23 h24
+
+
+/-! ## The entry -/
+
+/-- `P`, sealed for the executor. -/
+@[irreducible] def Hide (P : Prop) : Prop := P
+
+theorem hide_iff {P : Prop} : Hide P ↔ P := by unfold Hide; exact Iff.rfl
+
+/-- `PreF`'s conjuncts past `PreT`. -/
+def ExtraF (env : Env) (f : Form) (os : List (List Nat × E)) (w : E) (lo lo2 hi2 : Word) (regs : Reg → Word)
+    (m : MachineState) : Prop :=
+  SelfV env lo (regs .x10) m f.terms ∧ lo.toNat ≤ (env.next m).toNat ∧
+    OthV env lo2 hi2 (regs .x10) (regs .x11) m os ∧ (regs .x12).toNat = os.length ∧
+    regs .x13 = (Model.limbs w).1 ∧ regs .x14 = (Model.limbs w).2
+
+set_option rv_sym.heap true in
+/-- **`Form::add_scaled` computes `addScaledRust`**, its extra precondition sealed. -/
+theorem totalS (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    {need needM needE needC needG needV : Nat} (hnM : 144 + needM ≤ need) (hnE : 144 + needE ≤ need)
+    (hnC : 144 + needC ≤ need) (hnG : 144 + needG ≤ need) (hnV : 144 + needV ≤ need)
+    (hcmp : MemcmpSpecT env p L.memcmp.idx needM) (hmul : Field.EMulT.specT env p L.mul.idx needE)
+    (hcl : Runtime.CloneUsizeF.CloneSpecF env p L.clone.idx needC)
+    (hgo : GrowOneSpecT env 8 40 p L.growOne.idx needG)
+    (hmv : MemmoveSpecT env p L.memmove.idx needV) (f : Form) (os : List (List Nat × E)) (w : E) (lo lo2 hi2 : Word) :
+    HoldsT env p i need (fun regs m => PreT env regs m ∧ Hide (ExtraF env f os w lo lo2 hi2 regs m))
+      (PostF env f os w lo) OutT AbortStop := by
+  rv_autoT hp stop [50, 324] with [hL]
+  all_goals
+    have hlay := env.layout
+    have hlim : env.stackLimit.toNat + 144 ≤ top.toNat := by omega
+    obtain ⟨hM0, hn0, hk0⟩ := saved_ok (ret := ret) (regs := regs) hlim hpre_5 hpre_4
+    have hA : Args env m top regs := ⟨hlim, hpre_21, hpre_20, hpre_2, ⟨⟨hpre_6, ⟨hpre_7, hpre_8, hpre_9, hpre_10⟩,
+      hpre_11⟩, hpre_12⟩, ⟨hpre_13, hpre_14⟩, hpre_15, hpre_16, hpre_17, hpre_18⟩
+    have hF : FormT env m (regs .x10) := ⟨⟨hpre_6, ⟨hpre_7, hpre_8, hpre_9, hpre_10⟩, hpre_11⟩, hpre_12⟩
+    rw [hpre_2] at hpre_13
+    have hkeep : ∀ b : Word, b.toNat < (env.next m).toNat ∨ top.toNat ≤ b.toNat →
+        (saved m top ret regs).getMem b = m.getMem b := fun b h => hk0 b (by have := hpre_21.heapEnd_le; omega)
+    have hF0 : FormT env (saved m top ret regs) (regs .x10) := hF.keep (by rw [hn0])
+      (fun b h1 h2 => hkeep b (by rcases hpre_13 with h | h <;> omega)) fun b h1 h2 => hkeep b (.inl (by
+        rcases hF.foot with h | ⟨-, h3, -⟩
+        · omega
+        · omega))
+    have a8 : (regs .x10 + 8#64).toNat = (regs .x10).toNat + 8 := toNat_add_ofNat (by omega)
+    have g8 : (saved m top ret regs).getMem (regs .x10 + 8#64) = m.getMem (regs .x10 + 8#64) :=
+      hkeep _ (by rcases hpre_13 with h | h <;> omega)
+    have g0 : (saved m top ret regs).getMem (regs .x10) = m.getMem (regs .x10) :=
+      hkeep _ (by rcases hpre_13 with h | h <;> omega)
+    have hkf0 : KeptOrFresh env m (saved m top ret regs) (regs .x10) := .inl ⟨g8, by rw [vecCap_eq, vecCap_eq, g0]⟩
+    obtain ⟨hSV0, hlo0, hO, hlen, hw13, hw14⟩ := hide_iff.1 hpre_19
+    have hSV1 : SelfV env lo (regs .x10) (saved m top ret regs) f.terms :=
+      selfV_keep hSV0 (fun b hb => hkeep b (.inl hb)) (fun j hj => hkeep _ (by
+        rw [toNat_add_ofNat (by omega)]; rcases hpre_13 with h | h <;> omega)) (by rw [hn0])
+    have hwt0 : WtOk (saved m top ret regs) top w := by
+      refine ⟨?_, ?_⟩
+      · simp only [saved]; rw [MachineState.getMem_setMem_eq, hw13]
+      · simp only [saved]
+        rw [MachineState.getMem_setMem_ne (fun e => by
+          have := congrArg BitVec.toNat e
+          rw [CloneFormsT.es (top := top) (c := 18446744073709551480#64) (k := 136) rfl (by omega),
+            CloneFormsT.es (top := top) (c := 18446744073709551472#64) (k := 144) rfl (by omega)] at this
+          omega), MachineState.getMem_setMem_eq, hw14]
+    simp only [saved] at hM0 hF0 hkf0 g8 hSV1 hwt0
+  · -- no terms in `other`
+    have hos : os = [] := List.eq_nil_of_length_eq_zero (by rw [← hlen, hc]; rfl)
+    subst hos
+    exact exitF hp hk hA _ _ rfl hM0 hF0 hkf0 hSV1
+  · -- into the outer loop
+    have hn0 : (regs .x12).toNat ≠ 0 := fun h => hc (BitVec.eq_of_toNat_eq h)
+    obtain ⟨hp1, hp2⟩ : (regs .x11).toNat ≥ 0x10000000 ∧ (regs .x11).toNat + 40 * (regs .x12).toNat ≤
+        (env.next m).toNat := by
+      rcases hpre_15 with h | ⟨h1, h2, -⟩
+      · omega
+      · unfold Env.Live at h2; omega
+    have e40 := sh40' (x := regs .x12) (by omega)
+    exact outerF hp hL hnM hnE hnC hnG hnV hcmp hmul hcl hgo hmv hk hstop hpre_3 hA hO hlen hlo0
+      ((regs .x12).toNat - 1) _ _
+      ⟨rfl, rfl, rfl, g8.symm, by simp only [Tactic.rf]; rw [BitVec.toNat_add, e40]; omega, 0, by omega,
+        by simp only [Tactic.rf]; omega, hM0, hF0, hkf0, hSV1, hwt0⟩
+
+
+/-- **`Form::add_scaled` computes `addScaledRust`**, with 144 bytes of stack beyond its callees'. -/
+theorem totalF (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    {need needM needE needC needG needV : Nat} (hnM : 144 + needM ≤ need) (hnE : 144 + needE ≤ need)
+    (hnC : 144 + needC ≤ need) (hnG : 144 + needG ≤ need) (hnV : 144 + needV ≤ need)
+    (hcmp : MemcmpSpecT env p L.memcmp.idx needM) (hmul : Field.EMulT.specT env p L.mul.idx needE)
+    (hcl : Runtime.CloneUsizeF.CloneSpecF env p L.clone.idx needC)
+    (hgo : GrowOneSpecT env 8 40 p L.growOne.idx needG)
+    (hmv : MemmoveSpecT env p L.memmove.idx needV) : SpecF env p i need := fun f os w lo lo2 hi2 =>
+  Isa.TContract.mono (totalS env p i L hp hL hnM hnE hnC hnG hnV hcmp hmul hcl hgo hmv f os w lo lo2 hi2)
+    (fun _ _ _ _ ⟨⟨he, hs, hst, hn, hP, hal⟩, hw⟩ => ⟨⟨he, hs, hst, hn, ⟨hP.1, hide_iff.2 hP.2⟩, hal⟩, hw⟩)
+    (fun _ _ _ _ _ _ _ h => h) fun _ _ _ _ _ _ _ h => h
+
 end Rv64mc.Proof.Layout.AddScaledF

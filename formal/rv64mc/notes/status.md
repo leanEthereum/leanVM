@@ -216,7 +216,7 @@ Family totals are `class count/instructions`.
 | 148 | `verifier::layout::jump_constraints` | 67 | A | Table/LayoutP8P5 `jumpConstraintsW` (windowed, from the functional total `jumpConstraintsF`, `Proof/Layout/JumpConstraintsW`: a new vector of `Model.jumpConstraintsRust`'s two constraints; the columns owned) | env; clmul table |
 | 157 | `verifier::layout::gpow` | 2 | A | Table/Layout `gpow` | clmul table (via E::pow) |
 | 162 | `verifier::layout::constant` | 14 | A | Table/Layout `constant` | none |
-| 163 | `<verifier::layout::Form>::add_scaled` | 177 | D | - | - |
+| 163 | `<verifier::layout::Form>::add_scaled` | 177 | A | Table/LayoutP8P5c `addScaledW` (windowed, from the functional total `addScaledF`, `Proof/Layout/AddScaledF` over `AddScaledVals` and `AddScaledSearchF`: `self` holding `f`'s terms (`AddScaledVals.SelfV`: `FormIn` in `[lo, NEXT)`, each monomial's indices below `2^64` and its words apart from `self`'s header and terms' buffer) holds `Model.addScaledRust f ⟨os⟩ w` at the return; `other`'s terms `os` in a region below `NEXT` apart from `self`'s header and entry buffer (`OthV`), the weight's limbs in `a3`, `a4`; over `cloneUsizeF`) | env; clmul table |
 | 167 | `<verifier::layout::Form>::term` | 35 | A | Table/Layout `term`; windowed Table/LayoutP8P5b `termW` (from the total contract `LayoutT.term`, restated as `termF`, whose post is already `Term.Post`; precondition `Term.Pre` and `TermT.TermWin`) | env |
 | 175 | `verifier::layout::tables` | 222 | D | - | - |
 | 177 | `<verifier::layout::Table>::count_columns` | 12 | A | Table/Layout `countColumns` | data: count_columns table |
