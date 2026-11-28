@@ -1,7 +1,6 @@
 import LeanVM.Guest.B1.Bits.GPowerP
 import LeanVM.Guest.B1.Bits.MeaningP
 import LeanVM.Guest.B1.Bits.QueryWindowsAll
-import LeanVM.Guest.B1.Bits.QueryWindowsCompleteAll
 import LeanVM.Guest.B1.Fs.Message
 import LeanVM.Guest.B1.Whir.DataAll
 import LeanVM.Guest.B1.Whir.HelperAll
