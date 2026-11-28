@@ -14,6 +14,7 @@
   * `subspaceRootsB`, `subspaceRootsW`: `subspace_roots` with no abort, budget `srBudget`.
   * `subspaceNewB`, `subspaceNewW`: `Subspace::new` with no abort, budget `snBudget`.
   * `subspaceAtB`, `subspaceAtW`: `Subspace::at` with no abort, budget `saBudget`.
+  * `novelEvalB`, `novelEvalW`: `novel_eval` with no abort, budget `neBudget`.
 
   ## Main results
 
@@ -30,6 +31,8 @@ import Rv64mc.Table.MemT6a
 import Rv64mc.Table.FieldT6d
 import Rv64mc.Proof.Whir.SubspaceNewB
 import Rv64mc.Proof.Whir.SubspaceAtB
+import Rv64mc.Proof.Whir.NovelEvalB
+import Rv64mc.Table.SumT6f
 
 namespace Rv64mc.Table.BoolB2a
 
@@ -188,6 +191,18 @@ theorem subspaceAtW (hd : FieldT.ClmulTable env)
       (Spec.Whir.SretOut Layouts.Vec.byteSize) :=
   SubspaceAtB.within (subspaceAtB env hd hnext) fun hE => subspaceAtB (env.lowerHeap hE) hd hnext
 
+theorem novelEvalB (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    NovelEvalB.specB env (liftProg fns) Idx.Verifier.Whir.NovelEval Needs.Verifier.Whir.NovelEval :=
+  NovelEvalB.total env _ _ _ Verifier.Whir.NovelEval.tmpl_eq Verifier.Whir.NovelEval.wf (by decide) (by decide)
+    (BoolB1a.novelBasisW env hd hnext) (SumT6f.eSumNovel env hd)
+
+theorem novelEvalW (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    HoldsT env (liftProg fns) Idx.Verifier.Whir.NovelEval Needs.Verifier.Whir.NovelEval (NovelEvalB.PreB env)
+      (fun regs m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + NovelEvalB.neBudget regs m) :=
+  NovelEvalB.within (novelEvalB env hd hnext) fun hE => novelEvalB (env.lowerHeap hE) hd hnext
+
 end Rv64mc.Table.BoolB2a
 
 /-- info: 'Rv64mc.Table.BoolB2a.whirQueriesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -253,3 +268,11 @@ end Rv64mc.Table.BoolB2a
 /-- info: 'Rv64mc.Table.BoolB2a.subspaceAtW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2a.subspaceAtW
+
+/-- info: 'Rv64mc.Table.BoolB2a.novelEvalB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.novelEvalB
+
+/-- info: 'Rv64mc.Table.BoolB2a.novelEvalW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.novelEvalW
