@@ -12,10 +12,11 @@ public import LeanVM.Guest.CoreMode.HeapLocRows
 /-!
 # Signature cells at a site
 
-A signature cell is checked at a site by `sigCellX` against slots `sl` (`argSlot`, `callSlot`, `retSlot`): slot `b`
-named `(v, o)` holds value `v`'s word times `g^o` (`SlotOk`; `slotOk_arg`, `slotOk_call`, `slotOk_ret`). Its item
-checks the cell `c` (`CellChk`): a constant, a pointer's cell, or a product whose factors (kind 23) follow
-(`steps_fac`, their product `facW`). `sigCellX_valW`: `c`'s word is the signature cell's at the slots' words.
+A signature cell is checked at a site by `sigCellX` against slots `sl` (`argSlot`, `callSlot`, `retSlot`,
+`exitSlot`): slot `b` named `(v, o)` holds value `v`'s word times `g^o` (`SlotOk`; `slotOk_arg`, `slotOk_call`,
+`slotOk_ret`, `slotOk_exit`). Its item checks the cell `c` (`CellChk`): a constant, a pointer's cell, or a product
+whose factors (kind 23) follow (`steps_fac`, their product `facW`). `sigCellX_valW`: `c`'s word is the signature
+cell's at the slots' words.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -267,6 +268,21 @@ theorem slotOk_ret (σ : Val) (m : ℕ) (vs : List V) :
   · rw [hb, Bool.cond_true] at h
     cases h
     rw [slotW_append (by rw [List.getElem?_map, List.getElem?_range (blt_t hb)]; rfl), gpow_zero, mul_one]
+
+/-- **A loop's exit slots**: the parameters' words, the next counter's at slot `1`. -/
+theorem slotOk_exit (σ : Val) (m ip : ℕ) :
+    SlotOk σ (exitSlot m ip) (Function.update (slotW ((List.range m).map (vw σ))) 1 (vw σ ip)) := by
+  intro b v o h
+  unfold exitSlot at h
+  cases hb : Nat.beq b 1
+  · rw [hb, Bool.cond_false] at h
+    obtain ⟨hbm, h⟩ := cond_some h
+    cases h
+    rw [Function.update_of_ne (beq_f hb), gpow_zero, mul_one]
+    exact slotW_params (blt_t hbm)
+  · rw [hb, Bool.cond_true] at h
+    cases h
+    rw [beq_t hb, Function.update_self, gpow_zero, mul_one]
 
 end
 
