@@ -4,7 +4,8 @@
 # toolchain and its `rust-src`. Panics abort at once (no unwinding, no formatting); no auto-vectorization or
 # unrolling, so the binary's loops are the source's; static addresses, so a table of function pointers holds the
 # functions' addresses; libc called through the PLT, so those calls are direct; no tracing spans; built for size
-# but the crates whose speed it needs (the field lanes, the Keccak permutation and GKR, the transcript, the pool).
+# but the crates whose speed it needs (the field lanes, the Keccak permutation and GKR, the transcript, the pool); with
+# full debug information, which maps the binary back to the source, and which changes the code a little.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -19,7 +20,7 @@ small=()
 for crate in verifier aggregation isa claims lean_xmss lean_sphincs lean_da fv_entry stable_lean_vm_core stable_pcs; do
   small+=(--config "profile.release.package.$crate.opt-level=\"s\"")
 done
-RUSTFLAGS="${flags[*]}" CARGO_PROFILE_RELEASE_LTO=fat \
+RUSTFLAGS="${flags[*]}" CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_DEBUG=2 \
   cargo +nightly build --release -p fv_entry --bin fv_entry "${small[@]}" \
   --target x86_64-unknown-linux-gnu -Z build-std=std,panic_abort --target-dir target/fv-build
 mkdir -p target/fv
