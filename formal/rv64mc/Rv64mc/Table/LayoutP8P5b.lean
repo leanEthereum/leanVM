@@ -10,11 +10,15 @@
 
   ## Main results
 
-  * `qkeccakSlotF`, `qkeccakSlotW`, `isOutputLaneF`, `isOutputLaneW`
+  * `qkeccakSlotF`, `qkeccakSlotW`, `isOutputLaneF`, `isOutputLaneW`, `stackedBlocksF`, `stackedBlocksW`
 -/
 
 import Rv64mc.Table.LayoutLeafT
+import Rv64mc.Table.AllocT
+import Rv64mc.Table.RuntimeT
 import Rv64mc.Core.HoldsOfHoldsTStop
+import Rv64mc.Proof.Layout.StackedBlocksW
+import Rv64mc.Gen.Link.Verifier.Layout
 
 namespace Rv64mc.Table.LayoutP8P5b
 
@@ -46,6 +50,26 @@ theorem isOutputLaneW :
       Spec.Layout.IsOutputLane.Post :=
   (isOutputLaneF env).holds_stop_code fun _ _ _ _ _ h => h.elim
 
+section
+variable (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+  (hend : env.heapEnd = 0x78000000#64)
+include hnext hend
+
+/-- `stacked_blocks` (function 186) returns `Model.stackedBlocksRust columns`, total. -/
+theorem stackedBlocksF :
+    StackedBlocksW.SpecF env (liftProg fns) Idx.Verifier.Layout.StackedBlocks Needs.Verifier.Layout.StackedBlocks :=
+  StackedBlocksW.total env _ _ Verifier.Layout.StackedBlocks.link Verifier.Layout.StackedBlocks.tmpl_eq
+    Verifier.Layout.StackedBlocks.wf (by decide) (by decide) (by decide) (by decide) (by decide)
+    (Table.LayoutLeafT.qkeccakSlot env) (Table.LayoutLeafT.isOutputLane env) (Table.RuntimeT.alloc env hnext hend)
+    (Table.AllocT.reserveUsize env hnext hend) (Table.RuntimeT.handleError env)
+
+/-- **Its windowed partial contract.** -/
+theorem stackedBlocksW :
+    StackedBlocksW.specW env (liftProg fns) Idx.Verifier.Layout.StackedBlocks Needs.Verifier.Layout.StackedBlocks :=
+  StackedBlocksW.ofT (stackedBlocksF env hnext hend)
+
+end
+
 end Rv64mc.Table.LayoutP8P5b
 
 /-- info: 'Rv64mc.Table.LayoutP8P5b.qkeccakSlotF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -63,3 +87,11 @@ end Rv64mc.Table.LayoutP8P5b
 /-- info: 'Rv64mc.Table.LayoutP8P5b.isOutputLaneW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5b.isOutputLaneW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5b.stackedBlocksF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5b.stackedBlocksF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5b.stackedBlocksW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5b.stackedBlocksW
