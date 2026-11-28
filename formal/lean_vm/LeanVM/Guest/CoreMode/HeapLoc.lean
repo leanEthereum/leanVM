@@ -28,7 +28,8 @@ no base, a constant) and `off < 2^32` is its offset. Bases ids are decoded by th
 is `start * 256 + count`, and the bases are the `count` entries of `BE` from `start`, each `value * 2048 + exp`
 (`value < 2^21`, `0 < exp < 2^11`), values ascending. The decoding is a definition, not a claim: `B` and `BE` need no
 justification. A cell `< 2^32` is the constant `off`. A cell plus an offset `k` is the same `id` with `off + k`
-(checked without carry). Products are never computed: a product row of `M` states `C = A * B^S` on bases ids; every
+(checked without carry; a bound plus or minus one is checked not to carry or borrow into the id). Bases id `0` decodes
+to no base (`tabsOk`). Products are never computed: a product row of `M` states `C = A * B^S` on bases ids; every
 row is justified by a merge walk (`prodsOk`). Products are cited by a value defined as a
 product (kind 8) and an index point of a run (kind 5).
 
@@ -55,7 +56,7 @@ tables `B`, `BE` need no count.
 | `P` preconditions | 1 | cell | `preOk`: row `k` is `sig.pre[k]` |
 | `R` runs | 5 | base cell, stride, lower bound cell, upper bound cell, scope | `preROk` (entry), a heap hint (15), a join (16) |
 | `F` facts `a < b` | 3 | `a` cell, `b` cell, scope | kind 11 |
-| `S` residuals `sub c R` | 3 | cell, run row, scope | none yet (`nS = 0`) |
+| `S` residuals `sub c R` | 3 | cell, run row, scope | none yet (`tabsOk`: `nS = 0`) |
 | `M` products | 4 | `C` id, `A` id, `B` id, `S` | `prodsOk` |
 | `E` environment rows | 3 | value, cell, scope | kinds 8, 9, 10, 13, 14 |
 | `B` bases index | 1 | `start * 256 + count` | (decoding) |
@@ -65,7 +66,7 @@ tables `B`, `BE` need no count.
 
 `kind` 0 (5 bits), `p` 5, `r1` 25, `r2` 45, `r3` 65, `r4` 85 (20 bits each), `c` 105, `J` 169, `X` 233 (64 bits
 each), `lv` 297, `hv` 301 (4 bits each), `Y` 305 (64 bits), `Z` 369 (20 bits). `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^21`,
-`pk3 a b d = a + b * 2^21 + d * 2^42`.
+`pk3 a b d = a + b * 2^21 + d * 2^42`, each value number below `2^21` (`pk2V`, `pk3V`).
 
 ## Item kinds
 
@@ -80,12 +81,12 @@ each), `lv` 297, `hv` 301 (4 bits each), `Y` 305 (64 bits), `Z` 369 (20 bits). `
 | 4 | `sub` | `S[r1]`, `R[r2]` live, `S = (c, r2)` | idem |
 | 5 | `idx` | `R[r1]`, `F[r2]` live; `c = base * J^S` (`M[r3]`, offsets); `F[r2] = (J, R.hi)`; `R.lo` is `0` or `J`, or `F[r4] = (R.lo, J + 1)` | idem |
 | 6 | `cov` | the run `Q = (c, r3, J, X)` inside `R[r1]` (bounds by `lv`, `hv`, below) | (calls, not yet) |
-| 7 | `load` | the cell `c` is the pointer's cell `+ r3` (`ptrIs`: `E[r1]` live, of value `r2`; `r1 = NONE`: the base `r2` `+ r3`), or (`lv = 1`) the constant `r3`. `r4 ≠ NONE`: `W[r4] = (c, X)` | a `load d ptr r3`, `r2 = ptr`; `J = 1`: a witness of `c` follows; `J = 0`: not a read (`readWitT` none). Or bit `r3 - off` of a `log2Ceil` of heap bits, `J = 1`. At a call or a return, a signature cell at the site (`sigCell`): a precondition or own guarantee (`J = 1`, a witness follows), a callee's guarantee `post[Z]` (`J = 0`). `W[r4]` the next `W` row, `X = defSc` |
+| 7 | `load` | the cell `c` is the pointer's cell `+ r3` (`ptrIs`: `E[r1]` live, of value `r2`; `r1 = NONE`: the base `r2` `+ r3`), or (`lv = 1`) the constant `r3`. `r4 ≠ NONE`: `W[r4] = (c, X)` | a `load d ptr r3`, `lv = 0`, `r2 = ptr`; `J = 1`: a witness of `c` follows; `J = 0`: not a read (`readWitT` none). Or bit `r3 - off` of a `log2Ceil` of heap bits, `lv = 0`, `J = 1`. At a call or a return, a signature cell at the site (`sigCell`): a precondition or own guarantee (`J = 1`, a witness follows), a callee's guarantee `post[Z]` (`J = 0`). `W[r4]` the next `W` row, `X = defSc` |
 | 8 | `mul` | `E[r1] = (d, A * B, X)` (`M[r4]`, offsets added), `E[r2]`, `E[r3]` live, of values `a`, `b` (`c = pk3 d a b`) | a `mul d a b`; `E[r1]` the next `E` row |
 | 9 | `copy` | `E[r1] = (d, E[r2].cell, X)`, `E[r2]` live of value `s` (`c = pk2 d s`) | a `copy` or `assertEq` of `d` and `s`, either way |
 | 10 | `const` | `E[r1] = (J, c, X)`, `c < 2^32` | a `const J k`, `k = g^c` (`powOf`) |
 | 11 | `fact` | `F[r1] = (a, b, X)`, sides by `lv` (below) | `lv` 0: `sig.term[r2]`; 1: residual `r2`, `lt`, on the path; 2: the path has arm `J` of `c`; `X = factSc` |
-| 13 | `base` | `E[r1]`'s cell is its value's base | `E[r1]` the next `E` row |
+| 13 | `base` | `E[r1]`'s cell is its value's base, its scope `FULL` | `E[r1]` the next `E` row |
 | 14 | `div` | `E[r1] = (q, E[r2].cell / E[r3].cell, X)`, `E[r3]` a constant at most `E[r2]`'s offset (`c = pk3 q d b`) | a `mul d q b` or `mul d b q` |
 | 15 | `hint` | `R[r1] = (ptr cell + r3, 1, 0, J, X)`, ptr of value `c` as in kind 7 (`r2` its row) | a heap hint `(c, r3, J)`; `R[r1]` the next `R` row |
 | 19 | `irun` | the run `(c, _, J, X)`: base `ptrIs` (`E[r1]`, value `Y % 2^21`, offset `r4`), bounds sides (`side`: `E[r2]`/`E[r3]` of values `Y / 2^21 % 2^21`, `Y / 2^42`, or those constants) | a signature run at the site (`sigRun`): a precondition or own guarantee (`lv = 0`, a run witness of kind 6 after it), a callee's `postR[Z]` (`lv = 1`, its row of kind 21 after it) |
@@ -128,7 +129,7 @@ constant.
   (`sigIdx`). A callee's guarantees and returned words' monomials define rows only if the certificate wants them.
 * **Branches.** An `ite` or a `match` pushes its frame (`push`).
 
-At the end (`walk`): the arm ends all used, the walk at `exit`, the frames left popped at `exit` with their joins, the
+At the entry (`tabsOk`): no `S` row, id `0` no base, `n < 2^20 - 1`. At the end (`walk`): the arm ends all used, the walk at `exit`, the frames left popped at `exit` with their joins, the
 stream used up, and the counters at the tables' counts.
 
 Kernel cost: about 3 µs per reduction step, so each test below is written with as few steps as it can: fields and
@@ -285,14 +286,16 @@ def runItem (T : Tabs) (x k p r2 c rb rS rlo rhi : ℕ) : Bool :=
   cond (Nat.beq k 5)
     (isM T r3 c rb J rS &&
       Nat.beq (Nat.mod c 4294967296) (Nat.add (Nat.mod rb 4294967296) (Nat.mul rS (Nat.mod J 4294967296))) &&
-      isF T r2 p J rhi && (Nat.beq rlo 0 || Nat.beq rlo J || isF T r4 p rlo (Nat.add J 1)))
+      isF T r2 p J rhi &&
+      (Nat.beq rlo 0 || Nat.beq rlo J || (Nat.blt (Nat.mod J 4294967296) 4294967295 && isF T r4 p rlo (Nat.add J 1))))
     (natSeq (fld x 233 18446744073709551616) fun qh => natSeq (fld x 297 16) fun lv => natSeq (fld x 301 16) fun hv =>
       Nat.beq k 6 && Nat.beq c rb && Nat.beq r3 rS &&
       cond (Nat.beq lv 0) (Nat.beq J rlo) (cond (Nat.beq lv 1) (Nat.blt J 4294967296 && Nat.ble rlo J)
-        (Nat.beq lv 2 && Nat.beq J (Nat.add rlo 1) && isF T r2 p rlo rhi)) &&
+        (Nat.beq lv 2 && Nat.blt (Nat.mod rlo 4294967296) 4294967295 && Nat.beq J (Nat.add rlo 1) &&
+          isF T r2 p rlo rhi)) &&
       cond (Nat.beq hv 0) (Nat.beq qh rhi) (cond (Nat.beq hv 1) (Nat.blt rhi 4294967296 && Nat.ble qh rhi)
-        (cond (Nat.beq hv 2) (isF T r4 p qh rhi) (cond (Nat.beq hv 3) (isF T r4 p (Nat.sub qh 1) rhi)
-        (cond (Nat.beq hv 4) (isF T r4 p qh (Nat.add rhi 1))
+        (cond (Nat.beq hv 2) (isF T r4 p qh rhi) (cond (Nat.beq hv 3) (Nat.ble 1 (Nat.mod qh 4294967296) && isF T r4 p (Nat.sub qh 1) rhi)
+        (cond (Nat.beq hv 4) (Nat.blt (Nat.mod rhi 4294967296) 4294967295 && isF T r4 p qh (Nat.add rhi 1))
         (natSeq (lane T.F (3 * r4)) fun fa => Nat.beq hv 5 && Nat.blt r4 T.nF && Nat.blt qh 4294967296 &&
           Nat.blt fa 4294967296 && Nat.ble (Nat.sub qh 1) fa && Nat.beq (lane T.F (3 * r4 + 1)) rhi &&
           live (lane T.F (3 * r4 + 2)) p))))))
@@ -340,7 +343,8 @@ def defItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
       Nat.blt r1 T.nF && Nat.beq (lane T.F (3 * r1 + 2)) X &&
       cond (Nat.beq (fld x 297 16) 2) (pathFact T p r3 c J (fld x 301 16) fa fb)
         (side T p r3 c fa && side T p (fld x 85 1048576) J fb))
-  (cond (Nat.beq k 13) (Nat.blt r1 T.nE && isBase T (lane T.E (3 * r1 + 1)) (lane T.E (3 * r1)) 0)
+  (cond (Nat.beq k 13) (Nat.blt r1 T.nE && isBase T (lane T.E (3 * r1 + 1)) (lane T.E (3 * r1)) 0 &&
+    Nat.beq (lane T.E (3 * r1 + 2)) FULL)
   (cond (Nat.beq k 14)
     (natSeq (lane T.E (3 * r3 + 1)) fun b =>
       Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1 + 2)) X && Nat.beq (lane T.E (3 * r1)) (Nat.mod c 2097152) &&
@@ -539,6 +543,18 @@ def vIs (v : V) (k : ℕ) : Bool :=
   | some n => Nat.beq n k
   | none => false
 
+/-- Three value numbers below `2^21`, packed as `c`. -/
+def pk3V (d a b : V) (c : ℕ) : Bool :=
+  match vnum d, vnum a, vnum b with
+  | some d, some a, some b => Nat.blt d 2097152 && Nat.blt a 2097152 && Nat.blt b 2097152 && Nat.beq c (pk3 d a b)
+  | _, _, _ => false
+
+/-- Two value numbers below `2^21`, packed as `c`. -/
+def pk2V (d s : V) (c : ℕ) : Bool :=
+  match vnum d, vnum s with
+  | some d, some s => Nat.blt d 2097152 && Nat.blt s 2097152 && Nat.beq c (pk2 d s)
+  | _, _ => false
+
 /-- The scope of a row defined at `q` in the block `c`. -/
 def defSc (q : ℕ) (c : Local.Ctx) : ℕ := (q + 1) + c.e * 1048576 + c.a * 1099511627776
 
@@ -667,34 +683,26 @@ def stmtItem (g : G) (q : ℕ) (s : Stmt) (c : Local.Ctx) (cn : Cn) (x k : ℕ) 
   match s with
   | .atom (.load d ptr off) =>
     natSeq (fld x 85 1048576) fun r4 =>
-    cond (Nat.beq k 7 && Nat.beq cn.k 0 && vIs ptr r2 && Nat.beq r3 off &&
+    cond (Nat.beq k 7 && Nat.beq cn.k 0 && Nat.beq (fld x 297 16) 0 && vIs ptr r2 && Nat.beq r3 off &&
         (Nat.beq J 1 || (Nat.beq J 0 && (readWitT g.rd d ptr off).isNone)))
       (cond (Nat.beq r4 1048575) (some (⟨cn.nW, cn.nR, cn.nF, cn.nE, 1⟩, cond (Nat.beq J 1) (.wit cc) .none))
         (cond (Nat.beq r4 cn.nW && Nat.beq X (defSc q c))
           (some (⟨cn.nW + 1, cn.nR, cn.nF, cn.nE, 1⟩, cond (Nat.beq J 1) (.wit cc) .none)) none))
       none
   | .atom (.hint (.log2Ceil (.heap ptr off len) nbits _ _)) =>
-    cond (Nat.beq k 7 && Nat.blt cn.k (min nbits len) && vIs ptr r2 && Nat.beq r3 (off + cn.k) && Nat.beq J 1 &&
+    cond (Nat.beq k 7 && Nat.blt cn.k (min nbits len) && Nat.beq (fld x 297 16) 0 && vIs ptr r2 &&
+        Nat.beq r3 (off + cn.k) && Nat.beq J 1 &&
         Nat.beq (fld x 85 1048576) 1048575)
       (some (⟨cn.nW, cn.nR, cn.nF, cn.nE, cn.k + 1⟩, .wit cc)) none
   | .atom (.mul d a b) =>
     cond (Nat.beq r1 cn.nE && Nat.beq X (defSc q c) &&
-        ((Nat.beq k 8 && (match vnum d, vnum a, vnum b with
-          | some d, some a, some b => Nat.beq cc (pk3 d a b)
-          | _, _, _ => false)) ||
-         (Nat.beq k 14 && (match vnum d, vnum a, vnum b with
-          | some d, some a, some b => Nat.beq cc (pk3 a d b) || Nat.beq cc (pk3 b d a)
-          | _, _, _ => false))))
+        ((Nat.beq k 8 && pk3V d a b cc) || (Nat.beq k 14 && (pk3V a d b cc || pk3V b d a cc))))
       (some (⟨cn.nW, cn.nR, cn.nF, cn.nE + 1, cn.k⟩, .none)) none
   | .atom (.copy d s0) =>
-    cond (Nat.beq k 9 && Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && (match vnum d, vnum s0 with
-        | some d, some s0 => Nat.beq cc (pk2 d s0) || Nat.beq cc (pk2 s0 d)
-        | _, _ => false))
+    cond (Nat.beq k 9 && Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && (pk2V d s0 cc || pk2V s0 d cc))
       (some (⟨cn.nW, cn.nR, cn.nF, cn.nE + 1, cn.k⟩, .none)) none
   | .atom (.assertEq a b) =>
-    cond (Nat.beq k 9 && Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && (match vnum a, vnum b with
-        | some a, some b => Nat.beq cc (pk2 a b) || Nat.beq cc (pk2 b a)
-        | _, _ => false))
+    cond (Nat.beq k 9 && Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && (pk2V a b cc || pk2V b a cc))
       (some (⟨cn.nW, cn.nR, cn.nF, cn.nE + 1, cn.k⟩, .none)) none
   | .atom (.const d e) =>
     cond (Nat.beq k 10 && Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && vIs d J && (match powOf g.pows e with
@@ -833,12 +841,17 @@ def walk (g : G) (ss : List Stmt) (exit : ℕ) (ends : List ℕ) (st0 : WS) : Op
 def done (T : Tabs) (st : WS) : Bool :=
   st.I.isEmpty && Nat.beq st.nW T.nW && Nat.beq st.nR T.nR && Nat.beq st.nF T.nF && Nat.beq st.nE T.nE
 
+/-- **The tables' own checks**: no `S` row (none is justified yet), bases id `0` no base (a cell below `2^32` the
+constant `off`), and a body of `n < 2^20 - 1` positions (scopes' 20-bit lanes, `NONE` no position). -/
+def tabsOk (T : Tabs) (n : ℕ) : Bool :=
+  Nat.beq T.nS 0 && Nat.beq (Nat.mod (lane T.B 0) 256) 0 && Nat.blt n 1048575
+
 /-- **A body before its tail** (`pre`, then `d` positions to `n`: a loop helper's `callIf` and `ret`, a body's last
 `ret`): its tables' entry rows and products, its items one by one, and the walk of `pre` (`G` from the certificate
 `H`). For the measurements until the tail, returns and calls are walked. -/
 def okPre (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (H : HCert) (m : ℕ) (pre : List Stmt) (d n : ℕ)
     (ends : List ℕ) (I : List ℕ) : Bool :=
-  prodsOk T && preOk T m H.sig.pre && preROk T m H.sig.ghosts H.sig.preR && items T I &&
+  tabsOk T n && prodsOk T && preOk T m H.sig.pre && preROk T m H.sig.ghosts H.sig.preR && items T I &&
   H.readT.seq fun rd =>
   match walk ⟨T, pows, rd, H.res, H.sig.term, sigOf, H.sig, m, H.gargs⟩ pre n ends ⟨I, [], 0, H.sig.preR.length, 0, 0⟩ with
   | some (p, st) => Nat.beq (p + d) n && done T st
@@ -851,7 +864,7 @@ def okBody (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : H
     (ends : List ℕ) (I : List ℕ) : Bool :=
   natSeq f.params.length fun m =>
   paramsN f.params 0 && H.fas.isEmpty && H.dups.isEmpty && H.arms.isEmpty && H.sig.term.isEmpty &&
-  prodsOk T && preOk T m H.sig.pre && preROk T m H.sig.ghosts H.sig.preR && items T I &&
+  tabsOk T n && prodsOk T && preOk T m H.sig.pre && preROk T m H.sig.ghosts H.sig.preR && items T I &&
   H.readT.seq fun rd =>
   match walk ⟨T, pows, rd, H.res, H.sig.term, sigOf, H.sig, m, H.gargs⟩ f.body n ends ⟨I, [], 0, H.sig.preR.length, 0, 0⟩ with
   | some (p, st) => Nat.beq p n && done T st
