@@ -66,7 +66,7 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : �
     (hat : AtL (bodyCtx P.body) 0 P.body q s c)
     (hnext : ∀ s' rest', rest = s' :: rest' → AtL (bodyCtx P.body) 0 P.body (q + size s) s' c)
     (hchk : D.Chk G C q c s) :
-    StmtOk (RL Prog L cert A) L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb i)
+    StmtOk (RL Prog L cert A) L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest s := by
   cases s with
   | atom a => exact atom_ok B hinj hcells hat hchk hO.1 hO.2
@@ -243,7 +243,7 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D G f cf C)
   have root0 : ∀ {b}, b < D.lay.nb → (D.lay.blk b).ctx = bodyCtx P.body → b = 0 :=
     fun hb hc ↦ blk_root hpass.inj hn hroot hb hc
   have hmatch := fun i q v arms (st : LCert.St) h1 h2 h3 ↦ (LF.matchPend i).straight q v arms (bodyCtx cf.body) st h1 h2 h3
-  refine localOk_run_of (G := G) (R := fun i ↦ RunR D f.code P L fp f.entryPc k i)
+  refine localOk_run_of (G := G) (R := fun i ↦ RunR D f.code P L fp f.entryPc k G C i)
     (Fin := fun i ↦ FinR D f.code P L fp f.entryPc i) hfind hκ hfp hcert hsem hknown hmain
     (fun j hj ↦ ?_) (fun i hi ↦ ((cutsOk_spec hpass.cuts).2.1 i hi).le) (fun i hi hkn ↦ ?_) (fun i hi hkn hR ↦ ?_)
     (fun hR ↦ ?_) ?_
@@ -270,18 +270,19 @@ theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D G f cf C)
     exact allOkL_of_each
       (eachL_imp (fun _ _ _ _ _ h ↦ stmtOk_of B hκ ⟨hC, hjt, hpre, hmem, hkn⟩ hpass.inj hpass.cells h3 (h.2.2.2.2 h.1) h.2.1 h.2.2.1
         h.2.2.2.1) hE)
-  · obtain ⟨b, o, k', hb, hcb, hS, hkb, hk, ho, -⟩ := hR
+  · obtain ⟨b, o, k', hb, hcb, hS, hkb, hk, ⟨ho, -⟩, hpo⟩ := hR
     obtain rfl := root0 hb hcb
     have : o = P.cutPos (i + 1) := by rw [ho]; simp [Spots.land]
     subst this
-    exact ahead_go B hb hcb hS hkb hk (hand_ahead hpass (hmatch (i + 1)) hi)
-  · obtain ⟨b, o, k', hb, hcb, -, -, -, -, hlt⟩ := hR
+    exact ahead_go B hb hcb hS hkb hk (hand_ahead hpass (hmatch (i + 1)) hi) hpo
+  · obtain ⟨b, o, k', hb, hcb, -, -, -, ⟨-, hlt⟩, -⟩ := hR
     obtain rfl := root0 hb hcb
     have hm := (cutsOk_spec hpass.cuts).1
     have h := hlt rfl
     simp only [P, LCert.spots] at h
     omega
   · refine ahead_go B (Layout.nb_pos B.lay) hroot.2 (Seen.root B.lay) le_rfl ?_ (start_ahead hpass (hmatch 0))
+      fun _ _ _ _ _ _ h ↦ absurd h (Nat.not_lt_zero _)
     simpa using hsafe
 
 end Fn

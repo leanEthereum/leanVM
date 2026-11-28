@@ -213,13 +213,15 @@ theorem pre_of_callOk (CE : CallEnv G L fp C i Kb Prog cert A) (hF : C.facts.pow
     Pre (G.restrict C.callees) L j (pv.limb 0) ∧ f = ((G.restrict C.callees).sig j).name ∧
       ca.length = ((G.restrict C.callees).sig j).nargs ∧ nr = ((G.restrict C.callees).sig j).nret ∧
       ca.map (wd L fp) = frameWords L (pv.limb 0) 2 ca.length ∧
+      (∀ i (hi : i < ca.length), ∃ v, L.read (fp * addressOfIndex ca[i]) = some v ∧
+        L.read (pv.limb 0 * addressOfIndex (2 + i)) = some v) ∧
       ∀ p ∈ ((G.restrict C.callees).sig j).post, 2 ≤ p.1 ∧
         p.1 < 2 + ((G.restrict C.callees).sig j).nargs + ((G.restrict C.callees).sig j).nret := by
   simp only [callOk, Bool.and_eq_true, beq_iff_eq] at hco
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hname, hna⟩, hnr⟩, hst⟩, henvst⟩, hpre⟩, hmem⟩, hsem⟩, hpost⟩ := hco
   refine ⟨pre_of_checks (G := G.restrict C.callees) hF hB hψ hbnd CE.memIf CE.kn.1 CE.kn.2.2 CE.jt hne
     (fun _ _ h ↦ by simp at h) hgood hst henvst hpre hmem hsem hq hpK, hname, hna, hnr, storesOk_words hB hst hq,
-    fun p hp ↦ ?_⟩
+    storesOk_at hB hst hq, fun p hp ↦ ?_⟩
   have := List.all_eq_true.mp hpost p hp
   simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at this
   exact this
@@ -298,9 +300,9 @@ theorem call_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : Cal
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {e q : ℕ} {c : Ctx} {rest : List Stmt}
     {f : String} {args rets : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.call f args rets) c)
     (hob : CallObl D P G C L fp i c q f args rets rest) :
-    StmtOk (RL Prog L cert A) L.read (valG L fp C) kret (RunR D code P L fp entry Kb i)
+    StmtOk (RL Prog L cert A) L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.call f args rets) := by
-  intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
+  intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
   obtain ⟨st, lo, hg, hsc, hsb, hci, hok, hpb, hA⟩ := hob
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
@@ -327,24 +329,38 @@ theorem call_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : Cal
     rw [hentry]; exact nodeIs_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hSx.1 hnd
   obtain ⟨pv, hq, hpK, hret⟩ := frameOk_spec B hxn hSx.1 hfr
   obtain ⟨hB, hψ⟩ := factsAt_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes hκ B.entry hxn hSx.1 hfx
-  obtain ⟨hPre, hname, hna, hnr, hargs, -⟩ :=
+  obtain ⟨hPre, hname, hna, hnr, hargs, hst, hpr⟩ :=
     pre_of_callOk CE B.pows hB hψ (CE.pre.append hpb) (fun _ _ h ↦ by simp at h) hgood hco hq hpK
   obtain ⟨k2, hk2, hO, hPost, hs2⟩ :=
     call_step B.fetch hw hc (gp_ne_zero e0 fp) hd hq hret hPre (CE.restrict _) (by omega) hkx
   obtain ⟨hle, hst2⟩ := straight_spec B.spine hstr
   obtain ⟨k3, hk3, hS3, hs3, hh3⟩ := seen_straight_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes B.fetch hle hst2
     (hSx.hop B.lay hO (hop_succ x)) (by rw [← Nat.add_assoc]; exact hs2)
-  refine ⟨?_, ahead_go B hb hcb hS3 (by omega) hs3 (hsb ▸ hA)⟩
   obtain ⟨-, hls⟩ := loadsTo_spec hld
+  have hld' : ∀ j (hj : j < (rets.map D.cellAt).length), ∃ v, L.read (fp * addressOfIndex (rets.map D.cellAt)[j]) = some v ∧
+      L.read (pv.limb 0 * addressOfIndex (2 + (args.map D.cellAt).length + j)) = some v := fun j hj ↦ by
+    rw [List.length_map] at hj ⊢
+    obtain ⟨h1, h2, h3, hins⟩ := hls j hj
+    have := hh3 _ (by omega) h3 _ (hins ▸ lane_code B.lanes (B.lanes.1 ▸ h2))
+    rw [List.getElem_map]
+    simpa using deref_word this hq
+  -- past the call, its callee's bounds after hold
+  have hpo' : Posts D P L fp G C (q + 1) := by
+    intro q0 f' a' r' c0 h0 h1 h2
+    by_cases hlt : q0 < q
+    · exact hpo q0 f' a' r' c0 h0 hlt (by omega)
+    obtain rfl : q0 = q := by omega
+    obtain ⟨he, rfl⟩ := atL_unique hat h0
+    injection he with e1 e2 e3
+    subst e2 e3
+    rw [List.map_append]
+    exact postBnd_sound hst hld' (fun p hp ↦ by have := hpr p hp; rw [← hna, ← hnr, List.length_map] at this; simpa using this)
+      hPost.2.2
+  refine ⟨?_, ahead_go B hb hcb hS3 (by omega) hs3 (hsb ▸ hA) hpo'⟩
   have hσ := val_eq_valG (L := L) (fp := fp) hcells
   have hrets : (rets.map D.cellAt).map (wd L fp) = frameWords L (pv.limb 0) (2 + args.length) rets.length := by
     have := words_eq (L := L) (fp := fp) (cs := rets.map D.cellAt) (fp' := pv.limb 0) (o := 2 + args.length)
-      fun j hj ↦ by
-        rw [List.length_map] at hj
-        obtain ⟨h1, h2, h3, hins⟩ := hls j hj
-        have := hh3 _ (by omega) h3 _ (hins ▸ lane_code B.lanes (B.lanes.1 ▸ h2))
-        rw [List.getElem_map]
-        simpa using deref_word this hq
+      fun j hj ↦ by simpa using hld' j hj
     rwa [List.length_map] at this
   rw [List.length_map] at hna hargs
   have e1 : args.map (valG L fp C) = frameWords L (pv.limb 0) 2 ((G.restrict C.callees).sig (sD y)).nargs := by
@@ -385,9 +401,9 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : C
     {f : String} {args : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.callIf v f args) c)
     (hnext : ∀ s rest', rest = s :: rest' → AtL (bodyCtx P.body) 0 P.body (q + 1) s c)
     (hob : CallIfObl D P G C L fp i c q v f args rest) :
-    StmtOk (RL Prog L cert A) L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb i)
+    StmtOk (RL Prog L cert A) L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.callIf v f args) := by
-  intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
+  intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
   obtain ⟨st, hg, hsc, hsb, hci, hok, hpb, hA, htail⟩ := hob
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
@@ -412,8 +428,8 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : C
     simp only [valG, ← hcells, ← hoc, wd, hc, Option.getD_some]
   have hS1 := hSx.hop B.lay hO (hop_succ x)
   have back : ∀ k2, k2 ≤ k1 → SafeReached guestProgram L k2 ⟨addressOfIndex (entry + (x + 1)), fp⟩ →
-      RunR D code P L fp entry Kb i c (q + 1) rest :=
-    fun k2 hk2 hs2 ↦ ahead_go B hb hcb hS1 (by omega) hs2 (hsb ▸ hA)
+      RunR D code P L fp entry Kb G C i c (q + 1) rest :=
+    fun k2 hk2 hs2 ↦ ahead_go B hb hcb hS1 (by omega) hs2 (hsb ▸ hA) (posts_succ hpo hat fun _ _ _ ↦ Stmt.noConfusion)
   have hwc : cv ≠ 0 → wd L fp oc ≠ 0 := fun h ↦ by rw [wd_of hc]; exact h
   by_cases h6 : sKind y = 6
   · rw [Layout.beq_t h6, Bool.cond_true] at hkind
@@ -463,7 +479,7 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : C
     have taken : cv ≠ 0 → ∃ k2 ≤ k1, RL Prog L cert A f (args.map (valG L fp C)) [] ∧
         SafeReached guestProgram L k2 ⟨addressOfIndex (entry + x + 1), fp⟩ := by
       intro hc0
-      obtain ⟨hPre, hname, hna, hnr, hargs, -⟩ := pre_of_callOk CE B.pows hB hψ hbnd
+      obtain ⟨hPre, hname, hna, hnr, hargs, -, -⟩ := pre_of_callOk CE B.pows hB hψ hbnd
         (fun a b h ↦ neAt_sound hB h (hwc hc0)) hgood hco hq hpK
       obtain ⟨k2, hk2, -, hPost, hs2⟩ := call_step B.fetch hw hc hc0 hd hq hret hPre (CE.restrict _) (by omega) hkx
       have h1 := hPost.rl

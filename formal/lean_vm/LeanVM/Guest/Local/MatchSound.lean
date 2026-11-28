@@ -58,6 +58,41 @@ theorem pick_of {σ : Val} {R : Ctx → ℕ → List Stmt → Prop} {t : ℕ} {x
           simp only [armPos, List.take_succ_cons, sizeA]; omega
         simpa [this] using hR))
 
+/-- An arm context of a branch from `a` lies in its arms. -/
+theorem armCtxs_bound {t : ℕ} : ∀ {a : ℕ} {bs : List (List Stmt)}, ∀ c ∈ armCtxs t a bs,
+    a ≤ c.a ∧ c.a ≤ c.e ∧ c.e ≤ a + sizeA bs
+  | _, [], _, h => nomatch h
+  | a, b :: bs, c, h => by
+    rcases List.mem_cons.mp h with rfl | h
+    · simp only [sizeA]; omega
+    · have := armCtxs_bound c h; simp only [sizeA]; omega
+
+theorem sizeA_take_le : ∀ (bs : List (List Stmt)) (k : ℕ), sizeA (bs.take k) ≤ sizeA bs
+  | [], _ => by simp [sizeA]
+  | _ :: _, 0 => by simp [sizeA]
+  | b :: bs, k + 1 => by simp only [List.take_succ_cons, sizeA]; have := sizeA_take_le bs k; omega
+
+/-- A position in the arms before arm `k` is in a context ending by arm `k`'s start. -/
+theorem atA_le : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx}, AtA t a bs q s c →
+    ∀ k, q < armPos a bs k → c.e ≤ armPos a bs k
+  | _, _, _ :: _, _, _, _, .here h, k, hk => by
+    have := atL_range h
+    cases k with
+    | zero => simp [armPos, sizeA] at hk; omega
+    | succ k =>
+      simp only [armPos, List.take_succ_cons, sizeA] at hk ⊢
+      rcases atL_ctx h with rfl | h'
+      · dsimp only; omega
+      · omega
+  | _, _, b :: _, _, _, _, .next h, k, hk => by
+    have := atA_range h
+    cases k with
+    | zero => simp [armPos, sizeA] at hk; omega
+    | succ k =>
+      have := atA_le h k (by simp only [armPos, List.take_succ_cons, sizeA] at hk ⊢; omega)
+      simp only [armPos, List.take_succ_cons, sizeA] at this ⊢
+      omega
+
 variable {D : LCert} {code : List OffsetInstruction} {entry Kb : ℕ} {P : Spots} {G : Glob} {C : Cert}
 
 /-- **What a `match`'s transfer needs beyond its check**, at position `q` (record `y`, anchor `x`
@@ -89,7 +124,7 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     {i e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V} {arms : List (List Stmt)}
     (hat : AtL (bodyCtx P.body) 0 P.body q (.match_ v arms) c) (hchk : D.Chk G C q c (.match_ v arms))
     (hob : MatchObl D code P G L fp entry i c q v arms rest) :
-    StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c e q rest
+    StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i) (FinR D code P L fp entry i) c e q rest
       (.match_ v arms) := by
   obtain ⟨st, -, hg, hsc, hsb, -⟩ := hchk
   obtain ⟨oc, t, of, base, ρ, hjx, harms, hfacts, hA, hjoin⟩ := hob
@@ -98,8 +133,11 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   have hcsx : (D.lay.blk st.b).cs ≤ sAnchor (D.recAt q) := by
     have := (Layout.run_range B.lay hrr).1; rw [hrb, ← hsb] at this; exact this
   rw [← hsb] at hA hjoin
-  refine ⟨fun hR ↦ ?_, join_ok B hg.blk (hg.ctx.trans hsc) hcsx (armCtxs_pos (Nat.succ_pos q)) hjoin hA⟩
-  obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩ := hR
+  have hns : ∀ f args rets, Stmt.match_ v arms ≠ .call f args rets := fun _ _ _ ↦ Stmt.noConfusion
+  have hsz : q + 1 + sizeA arms = q + size (.match_ v arms) := by simp only [size]; omega
+  refine ⟨fun hR ↦ ?_, join_ok B hat hns hsz (fun c' hc' ↦ by have := armCtxs_bound c' hc'; omega) hg.blk
+    (hg.ctx.trans hsc) hcsx hjoin hA⟩
+  obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩ := hR
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
@@ -116,7 +154,12 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     unfold CellIs at hsel
     rw [Nat.zero_add, ← val_eq_valG (L := L) (fp := fp) hcells]
     simp only [wd, hsel, Option.getD_some, Sym.val]
-  exact pick_of arms 0 (q + 1) e he hσ (ahead_go B hbe hctx hSe (by omega) hs hAe)
+  have hpe : armPos (q + 1) arms e ≤ q + size (.match_ v arms) := by
+    have := sizeA_take_le arms e; simp only [armPos, size]; omega
+  exact pick_of arms 0 (q + 1) e he hσ (ahead_go B hbe hctx hSe (by omega) hs hAe
+    (posts_in hpo hat hns le_rfl (by simp only [armPos]; omega) hpe fun q0 s0 c0 hS _ h2 ↦ by
+      cases hS with
+      | arm h => exact atA_le h e h2))
 
 /-- **What a dispatch's transfer needs beyond its check**, at position `q` (record `y`, anchor `x`
 a `JUMP` on its block's path through a cell `t` into the frame `fp[q']`, its condition a power of
@@ -151,9 +194,9 @@ theorem dispatch_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     {i e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V} {fs : List String} {args rets : List V}
     (hat : AtL (bodyCtx P.body) 0 P.body q (.dispatch v fs args rets) c)
     (hchk : D.Chk G C q c (.dispatch v fs args rets)) (hob : DispatchObl D code P G L fp entry i q v fs args rets rest) :
-    StmtOk (RL Prog L cert A) L.read (valG L fp C) kret (RunR D code P L fp entry Kb i)
+    StmtOk (RL Prog L cert A) L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.dispatch v fs args rets) := by
-  intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
+  intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
   obtain ⟨st, -, hg, hsc, hsb, -⟩ := hchk
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
@@ -170,7 +213,7 @@ theorem dispatch_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   obtain ⟨hxlo, hls⟩ := loadsTo_spec hld
   obtain ⟨k3, hk3, hS3, hs3, hh3⟩ := seen_straight_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes B.fetch
     (by omega) hstr (hSx.hop B.lay hO (hop_succ _)) (by rw [← Nat.add_assoc]; exact hs2)
-  refine ⟨?_, ahead_go B hb hcb hS3 (by omega) hs3 (hsb ▸ hA)⟩
+  refine ⟨?_, ahead_go B hb hcb hS3 (by omega) hs3 (hsb ▸ hA) (posts_succ hpo hat fun _ _ _ ↦ Stmt.noConfusion)⟩
   have hσ := val_eq_valG (L := L) (fp := fp) hcells
   have hrets : (rets.map D.cellAt).map (wd L fp) = frameWords L (pv.limb 0) (2 + args.length) rets.length := by
     have := words_eq (L := L) (fp := fp) (cs := rets.map D.cellAt) (fp' := pv.limb 0) (o := 2 + args.length)

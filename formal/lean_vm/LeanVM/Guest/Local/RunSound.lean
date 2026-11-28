@@ -104,10 +104,16 @@ def Clear (i b f : ℕ) : Prop :=
 
 variable {κ : ℕ} (L : MemoryImage κ) (fp : K) (entry Kb : ℕ)
 
-/-- **The run at a position** of segment `i`. -/
-def RunR (i : ℕ) (c : Ctx) (q : ℕ) (ss : List Stmt) : Prop :=
+/-- The bounds after the calls before position `q` of the contexts holding it hold: each the
+callee's post bounds on the call's cells (`LCert.pbAfter`). -/
+def Posts (G : Glob) (C : Cert) (q : ℕ) : Prop :=
+  ∀ q0 f args rets c0, AtL (bodyCtx P.body) 0 P.body q0 (.call f args rets) c0 → q0 < q → q < c0.e →
+    BndHolds L fp (postBnd ((args ++ rets).map D.cellAt) ((G.restrict C.callees).sig (sD (D.recAt q0))).post)
+
+/-- **The run at a position** of segment `i`, the bounds after the calls before it holding. -/
+def RunR (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (ss : List Stmt) : Prop :=
   ∃ b o k, b < D.lay.nb ∧ (D.lay.blk b).ctx = c ∧ Seen D.lay (OffHolds L fp entry code) b o ∧ k ≤ Kb ∧
-    SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩ ∧ Stop D P i b q ss o
+    SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩ ∧ Stop D P i b q ss o ∧ Posts D P L fp G C q
 
 /-- **A block finished**: it holds a `ret`, and the run returned from an offset `f` of it, past
 every offset of it its atoms may rest on. -/
@@ -203,21 +209,22 @@ theorem goesTo_go (B : Base D code L fp entry F) {y w b t k0 k : ℕ} (h : D.goe
 
 /-- **From a place ahead, the run predicate**: the run goes straight on, through the block's exit
 when no control statement is left. -/
-theorem ahead_go (B : Base D code L fp entry F) {i b q o k : ℕ} {c : Ctx} {ss : List Stmt} (hb : b < D.lay.nb)
-    (hc : (D.lay.blk b).ctx = c) (hS : Seen D.lay (OffHolds L fp entry code) b o) (hkb : k ≤ Kb)
-    (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩) (hA : Ahead D P i b q ss o) :
-    RunR D code P L fp entry Kb i c q ss := by
+theorem ahead_go (B : Base D code L fp entry F) {G : Glob} {C : Cert} {i b q o k : ℕ} {c : Ctx} {ss : List Stmt}
+    (hb : b < D.lay.nb) (hc : (D.lay.blk b).ctx = c) (hS : Seen D.lay (OffHolds L fp entry code) b o) (hkb : k ≤ Kb)
+    (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + o), fp⟩) (hA : Ahead D P i b q ss o)
+    (hpo : Posts D P L fp G C q) :
+    RunR D code P L fp entry Kb G C i c q ss := by
   unfold Ahead at hA
   cases hfc : firstCtl q ss with
   | some q' =>
     rw [hfc] at hA
-    exact ⟨b, o, k, hb, hc, hS, hkb, hk, by unfold Stop; rw [hfc]; exact hA⟩
+    exact ⟨b, o, k, hb, hc, hS, hkb, hk, by unfold Stop; rw [hfc]; exact hA, hpo⟩
   | none =>
     rw [hfc] at hA
     have stop : ∀ o', o' = P.land i b → (b = 0 → i < P.m) → ∀ k', k' ≤ k →
         Seen D.lay (OffHolds L fp entry code) b o' →
-        SafeReached guestProgram L k' ⟨addressOfIndex (entry + o'), fp⟩ → RunR D code P L fp entry Kb i c q ss :=
-      fun o' ho' hm k' hk' hS' hs' ↦ ⟨b, o', k', hb, hc, hS', by omega, hs', by unfold Stop; rw [hfc]; exact ⟨ho', hm⟩⟩
+        SafeReached guestProgram L k' ⟨addressOfIndex (entry + o'), fp⟩ → RunR D code P L fp entry Kb G C i c q ss :=
+      fun o' ho' hm k' hk' hS' hs' ↦ ⟨b, o', k', hb, hc, hS', by omega, hs', by unfold Stop; rw [hfc]; exact ⟨ho', hm⟩, hpo⟩
     unfold Exit at hA
     by_cases hb0 : b = 0
     · simp only [hb0, ↓reduceIte] at hA
@@ -234,6 +241,36 @@ theorem ahead_go (B : Base D code L fp entry F) {i b q o k : ℕ} {c : Ctx} {ss 
         exact stop _ hl.symm (fun h ↦ absurd h hb0) k'' (by omega)
           (hS'.hop B.lay hO hh) hs''
 
+
+/-- **The bounds after calls, further on**: from `q` to `q'`, past the calls before `q` of contexts
+holding `q'`, every call from `q` on ending its context by `q'`. -/
+theorem posts_mono {G : Glob} {C : Cert} {q q' : ℕ} (hpo : Posts D P L fp G C q) (hq : q ≤ q')
+    (h : ∀ q0 f args rets c0, AtL (bodyCtx P.body) 0 P.body q0 (.call f args rets) c0 → q ≤ q0 → q0 < q' →
+      c0.e ≤ q') : Posts D P L fp G C q' := by
+  intro q0 f args rets c0 h0 h1 h2
+  by_cases hlt : q0 < q
+  · exact hpo q0 f args rets c0 h0 hlt (by omega)
+  · exact absurd h2 (by have := h q0 f args rets c0 h0 (by omega) h1; omega)
+
+/-- **The bounds after calls, inside or past a statement** `s` at `t` other than a call: from `q`
+to `q'` within it, every position of it from `q` on before `q'` in a context ending by `q'`. -/
+theorem posts_in {G : Glob} {C : Cert} {t q q' : ℕ} {s : Stmt} {c : Ctx} (hpo : Posts D P L fp G C q)
+    (hat : AtL (bodyCtx P.body) 0 P.body t s c) (hns : ∀ f args rets, s ≠ .call f args rets) (htq : t ≤ q)
+    (hq : q ≤ q') (hq' : q' ≤ t + size s) (hin : ∀ q0 s0 c0, AtS t s q0 s0 c0 → q ≤ q0 → q0 < q' → c0.e ≤ q') :
+    Posts D P L fp G C q' := by
+  refine posts_mono hpo hq fun q0 f args rets c0 h0 h1 h2 ↦ ?_
+  rcases Nat.eq_or_lt_of_le (htq.trans h1) with rfl | hlt
+  · exact absurd (atL_unique hat h0).1 (hns f args rets)
+  · obtain ⟨s1, c1, hS⟩ := atS_exists s t q0 hlt (by omega)
+    obtain ⟨rfl, rfl⟩ := atL_unique (atL_lift hat hS) h0
+    exact hin _ _ _ hS h1 h2
+
+/-- The bounds after calls past a statement other than a call. -/
+theorem posts_succ {G : Glob} {C : Cert} {q : ℕ} {s : Stmt} {c : Ctx} (hpo : Posts D P L fp G C q)
+    (hat : AtL (bodyCtx P.body) 0 P.body q s c) (hns : ∀ f args rets, s ≠ .call f args rets) :
+    Posts D P L fp G C (q + 1) :=
+  posts_in hpo hat hns le_rfl (Nat.le_succ q) (Nat.add_le_add_left (size_pos s) q)
+    fun _ _ _ hS h1 h2 ↦ absurd (atS_range hS).1 (by omega)
 
 /-! ## Transfers from the check -/
 
@@ -267,15 +304,16 @@ theorem atom_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hob : D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) (D.lay.blk (AtomRec.ofNat (D.recAt q)).blk).cs
       (P.al i (AtomRec.ofNat (D.recAt q)).blk) a = true)
     (hle : P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ P.land i (AtomRec.ofNat (D.recAt q)).blk) :
-    StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c e q rest
+    StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i) (FinR D code P L fp entry i) c e q rest
       (.atom a) := by
   obtain ⟨st, hg, hsc, hsb, -⟩ := hchk
   set rb := (AtomRec.ofNat (D.recAt q)).blk
   have hB : BlockHolds D.lay (OffHolds L fp entry code) (D.lay.blk rb).cs (P.al i rb) →
       a.Holds L.read (valG L fp C) := fun hB ↦
     val_eq_valG hcells ▸ atomOk_holds_block B.lay B.lanes B.pows B.env B.fpOne B.nodes hB hob
-  refine ⟨fun h ↦ h, fun h ↦ hB ?_⟩
-  rcases h with ⟨b, o, k, hb, hcb, hS, -, -, ho, -⟩ | ⟨-, b, f, hb, hcb, -, hS, hcl⟩
+  refine ⟨fun ⟨b, o, k, h1, h2, h3, h4, h5, h6, hpo⟩ ↦
+    ⟨b, o, k, h1, h2, h3, h4, h5, h6, posts_succ hpo hat fun _ _ _ ↦ Stmt.noConfusion⟩, fun h ↦ hB ?_⟩
+  rcases h with ⟨b, o, k, hb, hcb, hS, -, -, ⟨ho, -⟩, -⟩ | ⟨-, b, f, hb, hcb, -, hS, hcl⟩
   · obtain rfl := (blk_eq hinj hg hat hsc hb hcb).trans hsb
     rw [← ho] at hle
     exact (hS.2 _ (anc_self B.lay hb)).2.mono hle
@@ -294,9 +332,9 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     {vs : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.ret vs) c) (hchk : D.Chk G C q c (.ret vs))
     (hal : sBlk (D.recAt q) = 0 ∨ P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce)
     (hpost : PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post) :
-    StmtOk CR L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb i)
+    StmtOk CR L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.ret vs) := by
-  intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩
+  intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
   obtain ⟨st, lo, hg, hsc, hsb, hok⟩ := hchk
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
@@ -353,24 +391,28 @@ nothing of `b` its atoms may rest on after the anchor, the block `c` then holdin
 
 /-- **The join of the statement at `q`**: an arm landed at the join `ρ`, the run goes on in the
 statement's block `b` from there; an arm finished, the block finished. -/
-theorem join_ok (B : Base D code L fp entry F) {i x b ρ j : ℕ} {c : Ctx} {cs : List Ctx} {rest : List Stmt}
-    (hb : b < D.lay.nb) (hcb : (D.lay.blk b).ctx = c) (hcs : (D.lay.blk b).cs ≤ x) (hpos : ∀ c' ∈ cs, 0 < c'.a)
+theorem join_ok (B : Base D code L fp entry F) {G : Glob} {C : Cert} {i x b ρ t j : ℕ} {s : Stmt} {c : Ctx}
+    {cs : List Ctx} {rest : List Stmt} (hat : AtL (bodyCtx P.body) 0 P.body t s c)
+    (hns : ∀ f args rets, s ≠ .call f args rets) (hj : j = t + size s) (hcsj : ∀ c' ∈ cs, t < c'.a ∧ c'.a ≤ c'.e ∧ c'.e ≤ j)
+    (hb : b < D.lay.nb) (hcb : (D.lay.blk b).ctx = c) (hcs : (D.lay.blk b).cs ≤ x)
     (harms : ArmsOk D P i c cs x b ρ) (hA : Ahead D P i b j rest ρ) :
-    ArmsJoin (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c cs j rest := by
+    ArmsJoin (RunR D code P L fp entry Kb G C i) (FinR D code P L fp entry i) c cs j rest := by
   intro c' hc'
   constructor
-  · rintro ⟨b', o, k, hb', hcb', hS, hkb, hk, ho, -⟩
-    obtain ⟨hj, hanc, -⟩ := harms b' hb' (hcb' ▸ hc')
+  · rintro ⟨b', o, k, hb', hcb', hS, hkb, hk, ⟨ho, -⟩, hpo⟩
+    obtain ⟨hjn, hanc, -⟩ := harms b' hb' (hcb' ▸ hc')
+    obtain ⟨h1, h1', h2⟩ := hcsj _ hc'
     have hb0 : b' ≠ 0 := by
       rintro rfl
-      have := hpos _ hc'
+      have : 0 < c'.a := by omega
       rw [← hcb'] at this
       have := B.rootSa
       simp only [Block.ctx] at *
       omega
-    have : o = ρ := by rw [ho, ← hj]; simp [Spots.land, hb0]
+    have : o = ρ := by rw [ho, ← hjn]; simp [Spots.land, hb0]
     subst this
-    exact ahead_go B hb hcb (hS.up B.lay hb hanc) hkb hk hA
+    exact ahead_go B hb hcb (hS.up B.lay hb hanc) hkb hk hA (posts_in hpo hat hns (by omega) h2 hj.le
+      fun _ _ _ hS _ _ ↦ hj ▸ (atS_ctx hS).2.2.2.2)
   · rintro ⟨hret, b', f, hb', hcb', hcs', hS, hcl⟩
     obtain ⟨-, hanc, hfin⟩ := harms b' hb' (hcb' ▸ hc')
     obtain ⟨hx, hcl', hret'⟩ := hfin (hcb' ▸ hret)
@@ -398,7 +440,7 @@ theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {i e q : ℕ} {c : Ctx} {rest z n : List Stmt} {v : V}
     (hat : AtL (bodyCtx P.body) 0 P.body q (.ite v z n) c) (hchk : D.Chk G C q c (.ite v z n))
     (hob : IteObl D P i c q z n rest) :
-    StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c e q rest
+    StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i) (FinR D code P L fp entry i) c e q rest
       (.ite v z n) := by
   obtain ⟨st, lo, hg, hsc, hsb, hok⟩ := hchk
   obtain ⟨hbz, hcz, hcn, haz, han, hres, harms⟩ := hob
@@ -419,8 +461,13 @@ theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   obtain ⟨hw, rr, hrr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
   have hcsx : (D.lay.blk st.b).cs ≤ x := by
     have := (Layout.run_range B.lay hrr).1; rw [hrb] at this; exact this
-  refine ⟨fun hR ↦ ?_, join_ok B hg.blk (hg.ctx.trans hsc) hcsx (by simp) harms hres⟩
-  obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩ := hR
+  have hsz : q + size (.ite v z n) = q + 1 + sizeL z + sizeL n := by simp only [size]; omega
+  have hns : ∀ f args rets, Stmt.ite v z n ≠ .call f args rets := fun _ _ _ ↦ Stmt.noConfusion
+  refine ⟨fun hR ↦ ?_, join_ok B hat hns hsz.symm ?_ hg.blk (hg.ctx.trans hsc) hcsx harms hres⟩
+  swap
+  · simp only [List.mem_cons, List.not_mem_nil, or_false]
+    rintro c' (rfl | rfl) <;> exact ⟨by dsimp only; omega, by dsimp only; omega, by dsimp only; omega⟩
+  obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩ := hR
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
@@ -435,6 +482,7 @@ theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
       refine Seen.enter B.lay hbz ?_
       rw [hpz, hzcs]; exact hS1
     exact ahead_go (k := k'') B hbz hcz hSz (by omega) (by rw [hzcs, ← Nat.add_assoc]; exact hs) haz
+      (posts_succ hpo hat hns)
   · rw [hσ] at h0
     simp only [h0, ↓reduceIte] at hs
     have hd' := nodeIs_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hSx.1 hnd
@@ -458,7 +506,11 @@ theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     have hSn : Seen D.lay (OffHolds L fp entry code) bn (D.lay.blk bn).cs := by
       refine Seen.enter B.lay hbn ?_
       rw [hpn]; exact hSx.hop B.lay hO hhop
-    exact ahead_go (k := k'') B hbn hcn hSn (by omega) hs han
+    refine ahead_go (k := k'') B hbn hcn hSn (by omega) hs han (posts_in hpo hat hns le_rfl (by omega) (by omega)
+      fun q0 s0 c0 hS _ h2 ↦ ?_)
+    cases hS with
+    | zero h => rcases atL_ctx h with rfl | h'; exacts [le_rfl, by omega]
+    | nonzero h => have := atL_range h; omega
 
 
 end
