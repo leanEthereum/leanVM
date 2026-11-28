@@ -224,6 +224,43 @@ theorem atA_unique : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s1 s2 : 
     | next h => exact atA_unique h1 h
 end
 
+theorem sizeL_append : ∀ (l1 l2 : List Stmt), sizeL (l1 ++ l2) = sizeL l1 + sizeL l2
+  | [], l2 => by simp [sizeL]
+  | s :: l1, l2 => by simp only [List.cons_append, sizeL, sizeL_append l1 l2]; omega
+
+theorem take_split {α : Type} (l : List α) {a b : ℕ} (h : a ≤ b) :
+    l.take b = l.take a ++ (l.drop a).take (b - a) := by
+  rw [← List.take_add, Nat.add_sub_cancel' h]
+
+theorem drop_split {α : Type} (l : List α) {a b : ℕ} (h : a ≤ b) :
+    l.drop a = (l.drop a).take (b - a) ++ l.drop b := by
+  conv_lhs => rw [← List.take_append_drop (b - a) (l.drop a)]
+  rw [List.drop_drop, Nat.add_sub_cancel' h]
+
+theorem atL_appL {c c' : Ctx} {q : ℕ} {s : Stmt} {l2 : List Stmt} :
+    ∀ {l1 : List Stmt} {p : ℕ}, AtL c p l1 q s c' → AtL c p (l1 ++ l2) q s c'
+  | _ :: _, _, h => by
+    cases h with
+    | head => exact .head ..
+    | inside h => exact .inside h
+    | tail h => exact .tail (atL_appL h)
+
+theorem atL_appR {c c' : Ctx} {q : ℕ} {s : Stmt} {l2 : List Stmt} :
+    ∀ (l1 : List Stmt) {p : ℕ}, AtL c (p + sizeL l1) l2 q s c' → AtL c p (l1 ++ l2) q s c'
+  | [], p, h => by simpa [sizeL] using h
+  | s0 :: l1, p, h => by
+    have e : p + size s0 + sizeL l1 = p + sizeL (s0 :: l1) := by simp only [sizeL]; omega
+    exact .tail (atL_appR l1 (e ▸ h))
+
+/-- Top-level statement `j` of a block is at its position. -/
+theorem atL_take : ∀ (ss : List Stmt) (c : Ctx) (p j : ℕ) (hj : j < ss.length),
+    AtL c p ss (p + sizeL (ss.take j)) ss[j] c
+  | s :: ss, c, p, 0, _ => by simpa [sizeL] using AtL.head c p s ss
+  | s :: ss, c, p, j + 1, hj => by
+    have := atL_take ss c (p + size s) j (by simpa using hj)
+    rw [List.take_succ_cons, sizeL, ← Nat.add_assoc, List.getElem_cons_succ]
+    exact .tail this
+
 /-- A top-level statement's context end, when the block's is exact, bounds the position. -/
 theorem atL_e {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx}
     (hc : c.e = p + sizeL ss) (h : AtL c p ss q s c') : q < c'.e ∧ c'.e ≤ p + sizeL ss := by

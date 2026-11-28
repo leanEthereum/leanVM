@@ -51,19 +51,6 @@ end
 
 public section
 
-theorem sizeL_append : ∀ (l1 l2 : List Stmt), sizeL (l1 ++ l2) = sizeL l1 + sizeL l2
-  | [], l2 => by simp [sizeL]
-  | s :: l1, l2 => by simp only [List.cons_append, sizeL, sizeL_append l1 l2]; omega
-
-theorem take_split {α : Type} (l : List α) {a b : ℕ} (h : a ≤ b) :
-    l.take b = l.take a ++ (l.drop a).take (b - a) := by
-  rw [← List.take_add, Nat.add_sub_cancel' h]
-
-theorem drop_split {α : Type} (l : List α) {a b : ℕ} (h : a ≤ b) :
-    l.drop a = (l.drop a).take (b - a) ++ l.drop b := by
-  conv_lhs => rw [← List.take_append_drop (b - a) (l.drop a)]
-  rw [List.drop_drop, Nat.add_sub_cancel' h]
-
 section Segs
 
 variable {CR : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}

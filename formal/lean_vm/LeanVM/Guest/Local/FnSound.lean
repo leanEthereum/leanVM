@@ -75,21 +75,6 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   | dispatch => exact dispatch_ok B hinj hcells hjt hC hat hchk hO
   | callIf => exact callIf_ok B hinj hcells hC hat hnext hchk hO
 
-theorem atL_appL {c c' : Ctx} {q : ℕ} {s : Stmt} {l2 : List Stmt} :
-    ∀ {l1 : List Stmt} {p : ℕ}, AtL c p l1 q s c' → AtL c p (l1 ++ l2) q s c'
-  | _ :: _, _, h => by
-    cases h with
-    | head => exact .head ..
-    | inside h => exact .inside h
-    | tail h => exact .tail (atL_appL h)
-
-theorem atL_appR {c c' : Ctx} {q : ℕ} {s : Stmt} {l2 : List Stmt} :
-    ∀ (l1 : List Stmt) {p : ℕ}, AtL c (p + sizeL l1) l2 q s c' → AtL c p (l1 ++ l2) q s c'
-  | [], p, h => by simpa [sizeL] using h
-  | s0 :: l1, p, h => by
-    have e : p + size s0 + sizeL l1 = p + sizeL (s0 :: l1) := by simp only [sizeL]; omega
-    exact .tail (atL_appR l1 (e ▸ h))
-
 /-- A position of a segment is one of the body. -/
 theorem atL_seg {body : List Stmt} {st : ℕ → ℕ} {m i q : ℕ} {s : Stmt} {c c' : Ctx}
     (h : AtL c (sizeL (body.take (st i))) (segOf body st m i) q s c') : AtL c 0 body q s c' := by
