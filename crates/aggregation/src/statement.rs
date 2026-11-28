@@ -5,6 +5,7 @@ use super::cells::{cell_bytes, count, pack_16_bytes};
 use super::deferred::DeferredBytecodeClaim;
 use super::guest::fs_seed;
 use fiat_shamir_prover::merkle::hash_to_scalars;
+use isa::Program;
 use primitives::field::F128;
 
 /// Claims the guest hashes a loop frame: 68 cells, four whole block pairs.
@@ -86,12 +87,13 @@ pub(super) const STATEMENT_HEADER: usize = 8;
 /// claim list's digest binds its own length through the hash's padding, so the
 /// pair binds both lists whole.
 pub(super) fn statement_digest(
+    guest: &Program,
     lists: &[Vec<Claim>; 2],
     da_commitment: Option<[u8; 32]>,
     defer: &DeferredBytecodeClaim,
 ) -> [F128; 2] {
     let header: [[F128; 2]; STATEMENT_HEADER / 2] = [
-        fs_seed(),
+        fs_seed(guest),
         claim_list_digest(&lists[0]),
         claim_list_digest(&lists[1]),
         hash_to_scalars(&verifier::da::digest(da_commitment)),

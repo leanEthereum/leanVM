@@ -80,7 +80,7 @@ mod tests;
 pub use claims::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
 pub use error::AggregateError;
 pub use guest::{set_unified_guest, unified_guest};
-pub use node::aggregate;
+pub use node::{__aggregate_with, aggregate};
 pub use proof::AggregateProof;
 
 /// The maximum number of child proofs one [`aggregate`] call can take.

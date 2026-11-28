@@ -774,18 +774,23 @@ fn aggregate_three_levels() {
 #[test]
 fn bytecode_values_are_the_bytecode_evaluation() {
     let mut rng = StdRng::seed_from_u64(11);
-    let limbs = (0..bytecode_vars()).map(|_| rand::Rng::random::<(u64, u64)>(&mut rng));
+    let guest = unified_guest();
+    let table = guest.stacked_bytecode();
+    let limbs = (0..bytecode_vars(table)).map(|_| rand::Rng::random::<(u64, u64)>(&mut rng));
     let points: [Vec<F128>; 2] = [
         limbs.map(|(c0, c1)| F128::new(c0, c1)).collect(),
-        DeferredBytecodeClaim::leaf().bytecode_point,
+        DeferredBytecodeClaim::leaf(table).bytecode_point,
     ];
     StableProver::init();
     for point in &points {
-        let sums = &bytecode_sums::<StableProver>(point);
+        let sums = &bytecode_sums::<StableProver>(table, point);
         let scalars: Vec<_> = point.iter().map(to_scalar).collect();
-        let value = from_scalar(unified_guest().bytecode().evaluate(&scalars).unwrap());
+        let value = from_scalar(guest.bytecode().evaluate(&scalars).unwrap());
         assert_eq!(bytecode_value(sums, point), value);
-        assert_eq!(DeferredBytecodeClaim::recompute(point.clone()).bytecode_value, value);
+        assert_eq!(
+            DeferredBytecodeClaim::recompute(guest, point.clone()).bytecode_value,
+            value
+        );
     }
 }
 

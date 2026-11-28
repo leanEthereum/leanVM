@@ -57,18 +57,18 @@ impl AggregateProof {
     /// Decode a proof, `None` if the bytes are not one. This does not verify: call [`Self::verify`].
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
         let (bytecode_point, proof) = decode(bytes)?;
-        if bytecode_point.len() != bytecode_vars() {
+        if bytecode_point.len() != bytecode_vars(unified_guest().stacked_bytecode()) {
             return None;
         }
         let proof = verifier::Proof::from_bytes(proof)?;
         Some(Self { bytecode_point, proof })
     }
 
-    /// The proof from its deferred point and VM proof, `None` if the point is not `bytecode_vars()` long. Nothing is
-    /// verified.
+    /// The proof from its deferred point and VM proof. Nothing is checked: aggregating refuses a point that is not
+    /// the guest's `bytecode_vars` long, and only an aggregate of the same guest verifies.
     #[doc(hidden)]
-    pub fn __from_parts(bytecode_point: Vec<F128>, proof: verifier::Proof) -> Option<Self> {
-        (bytecode_point.len() == bytecode_vars()).then_some(Self { bytecode_point, proof })
+    pub fn __from_parts(bytecode_point: Vec<F128>, proof: verifier::Proof) -> Self {
+        Self { bytecode_point, proof }
     }
 
     /// The deferred point and the VM proof.
@@ -85,9 +85,13 @@ impl AggregateProof {
         if !is_sorted(&lists) {
             return false;
         }
-        let defer = DeferredBytecodeClaim::recompute(self.bytecode_point.clone());
-        let pi = statement_digest(&lists, claims.da_commitment, &defer);
-        let verdict = verifier::verify_execution(unified_guest().bytecode(), &public_input_bytes(&pi), &self.proof);
+        let guest = unified_guest();
+        if self.bytecode_point.len() != bytecode_vars(guest.stacked_bytecode()) {
+            return false;
+        }
+        let defer = DeferredBytecodeClaim::recompute(guest, self.bytecode_point.clone());
+        let pi = statement_digest(guest, &lists, claims.da_commitment, &defer);
+        let verdict = verifier::verify_execution(guest.bytecode(), &public_input_bytes(&pi), &self.proof);
         #[cfg(feature = "spans")]
         if let Err(error) = &verdict {
             tracing::debug!(%error, "the proof does not verify");

@@ -115,25 +115,32 @@ fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
     tuple
 }
 
-/// `g^e`, the word of `K`, from two tables of `2^16` powers built once, `e = hi 2^16 + lo`: one load, or two and a
-/// product.
+/// `g^e`, the word of `K`, from two tables of `2^16` powers built at compile time, `e = hi 2^16 + lo`: one load, or
+/// two and a product.
 #[inline(never)]
 pub fn g_pow(e: u32) -> u64 {
-    static TABLES: OnceLock<[Vec<K>; 2]> = OnceLock::new();
-    let [low, high] = TABLES.get_or_init(|| {
-        let powers = |step: K| {
-            let mut table = vec![K(1); 1 << 16];
-            (1..1 << 16).for_each(|i| table[i] = table[i - 1] * step);
-            table
-        };
-        let low = powers(K(2));
-        let high = powers(low[(1 << 16) - 1] * K(2));
-        [low, high]
-    });
     match e >> 16 {
-        0 => low[e as usize].0,
-        hi => (low[e as usize & 0xFFFF] * high[hi as usize]).0,
+        0 => G_LOW[e as usize],
+        hi => K(G_LOW[e as usize & 0xFFFF]).const_mul(K(G_HIGH[hi as usize])).0,
     }
+}
+
+/// `g^i` for `i < 2^16`.
+#[allow(long_running_const_eval)]
+static G_LOW: [u64; 1 << 16] = powers(K(2));
+/// `g^(2^16 i)` for `i < 2^16`.
+#[allow(long_running_const_eval)]
+static G_HIGH: [u64; 1 << 16] = powers(K(G_LOW[(1 << 16) - 1]).const_mul(K(2)));
+
+/// `step^i` for `i < 2^16`.
+const fn powers(step: K) -> [u64; 1 << 16] {
+    let mut table = [1; 1 << 16];
+    let mut i = 1;
+    while i < 1 << 16 {
+        table[i] = K(table[i - 1]).const_mul(step).0;
+        i += 1;
+    }
+    table
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 //! The C memory functions the binary calls, defined here in place of the C library's, so the x86 proofs cover them.
 //! As the C library's: a copy or fill of up to 64 bytes is two overlapping fixed-size moves, one of up to
-//! [`REP_FROM`] bytes a loop of 32-byte moves, a longer one `rep movsb` or `rep stosb` (which starts slowly); the
+//! `REP_FROM` bytes a loop of 32-byte moves, a longer one `rep movsb` or `rep stosb` (which starts slowly); the
 //! comparison is a byte loop. Inline assembly and fixed-size moves keep the compiler from turning a body back into a
 //! call to itself.
 

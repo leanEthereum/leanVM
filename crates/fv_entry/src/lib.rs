@@ -80,16 +80,15 @@ pub unsafe extern "C" fn leanvm_fv_prove(
     }
 }
 
-/// Aggregate what `input` encodes into `out`, on the guest `guest` encodes; the bytes written. The first call's guest
-/// stays for the process.
+/// Aggregate what `input` encodes into `out`, on the guest `guest` encodes; the bytes written.
 ///
 /// # Errors
 /// [`Error`] says why there is no proof.
 pub fn prove(guest: &[u8], input: &[u8], out: &mut [u8]) -> Result<usize, Error> {
-    aggregation::set_unified_guest(Program::from_bytes(guest).ok_or(Error::Guest)?);
+    let guest = Program::from_bytes(guest).ok_or(Error::Guest)?;
     let (log_inv_rate, children, xmss, sphincs) = decode(input).ok_or(Error::Decode)?;
     let (claims, proof, _) =
-        aggregation::aggregate::<P>(&children, xmss, sphincs, None, OutputClaims::All, log_inv_rate)
+        aggregation::__aggregate_with::<P>(&guest, &children, xmss, sphincs, None, OutputClaims::All, log_inv_rate)
             .map_err(|_| Error::Prove)?;
     let (claims, proof) = (claims.to_bytes(), proof.to_bytes());
     let written = 4 + claims.len() + proof.len();
@@ -237,13 +236,13 @@ impl<'a> Reader<'a> {
             }
             merkle_openings.push(paths);
         }
-        AggregateProof::__from_parts(
+        Some(AggregateProof::__from_parts(
             point,
             Proof {
                 stream,
                 merkle_openings,
             },
-        )
+        ))
     }
 }
 

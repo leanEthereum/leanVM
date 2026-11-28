@@ -4,7 +4,7 @@
 use super::cells::count;
 use super::child::gen_verify;
 use super::coverage::plan_coverage;
-use super::deferred::{DeferredBytecodeClaim, aggregate_deferred_claims, bytecode_sums};
+use super::deferred::{DeferredBytecodeClaim, aggregate_deferred_claims, bytecode_sums, bytecode_vars};
 use super::error::AggregateError;
 use super::guest::{fs_seed, unified_guest};
 #[cfg(test)]
@@ -14,7 +14,7 @@ use super::proof::{AggregateProof, is_sorted};
 use super::statement::{Claim, claim_cells, claim_lists, list_split, statement_digest};
 use super::{AggregateClaims, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
 use fiat_shamir_prover::merkle::hash_to_scalars;
-use isa::{Prover, Stats};
+use isa::{Program, Prover, Stats};
 use lean_da::CELLS_PER_ROW;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
@@ -45,6 +45,28 @@ pub fn aggregate<P: Prover>(
     output: OutputClaims,
     log_inv_rate: usize,
 ) -> Result<(AggregateClaims, AggregateProof, Stats), AggregateError> {
+    __aggregate_with::<P>(
+        unified_guest(),
+        children,
+        raw_lean_xmss,
+        raw_lean_sphincs,
+        blobs,
+        output,
+        log_inv_rate,
+    )
+}
+
+/// [`aggregate`] on the guest `guest` in place of [`unified_guest`]: the guest as an argument, not a global.
+#[doc(hidden)]
+pub fn __aggregate_with<P: Prover>(
+    guest: &Program,
+    children: &[(AggregateClaims, AggregateProof)],
+    raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
+    raw_lean_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
+    blobs: Option<&lean_da::BlobMatrix>,
+    output: OutputClaims,
+    log_inv_rate: usize,
+) -> Result<(AggregateClaims, AggregateProof, Stats), AggregateError> {
     let declare = match output {
         OutputClaims::All => None,
         OutputClaims::Only(claims) => Some(claims),
@@ -55,6 +77,13 @@ pub fn aggregate<P: Prover>(
     }
     if children.len() > MAX_RECURSIONS {
         return Err(AggregateError::InvalidInput("more than MAX_RECURSIONS children"));
+    }
+    let table = guest.stacked_bytecode();
+    if children
+        .iter()
+        .any(|(_, proof)| proof.bytecode_point.len() != bytecode_vars(table))
+    {
+        return Err(AggregateError::InvalidChild);
     }
     // The published root and the guest's slot for it: a child's, or `children.len()` for the node's own, its blobs'
     // or none.
@@ -109,9 +138,9 @@ pub fn aggregate<P: Prover>(
     let mut sums = Vec::new();
     let mut public_inputs = Vec::with_capacity(children.len());
     for (i, (child, proof)) in children.iter().enumerate() {
-        let carried_sums = bytecode_sums::<P>(&proof.bytecode_point);
+        let carried_sums = bytecode_sums::<P>(table, &proof.bytecode_point);
         let defer = DeferredBytecodeClaim::from_sums(proof.bytecode_point.clone(), &carried_sums);
-        public_inputs.push(statement_digest(&child_lists[i], child.da_commitment, &defer));
+        public_inputs.push(statement_digest(guest, &child_lists[i], child.da_commitment, &defer));
         claims.push(DeferredBytecodeClaim::default());
         claims.push(defer);
         sums.resize(sums.len() + carried_sums.len(), F128::ZERO);
@@ -119,13 +148,12 @@ pub fn aggregate<P: Prover>(
     }
     // One per worker, nothing inside dispatching: each child's replay's fresh bytecode point and its witness, then
     // each raw signature's witness, leanXMSS first. The first failure, in that order, is the error.
-    let kbc = unified_guest().prog.len().trailing_zeros() as usize;
+    let kbc = guest.prog.len().trailing_zeros() as usize;
     let (n_children, n_lean_xmss) = (children.len(), raw_order[0].len());
     let mut witnesses = P::map_collect(n_children + n_lean_xmss + raw_order[1].len(), |i| {
         if i < n_children {
             let pi = public_input_bytes(&public_inputs[i]);
             let proof = &children[i].1.proof;
-            let guest = unified_guest();
             let summary =
                 verifier::replay_unchecked(guest.stacked_bytecode().len(), guest.fiat_shamir_iv(), &pi, proof)
                     .map_err(|_| AggregateError::InvalidChild)?;
@@ -160,7 +188,7 @@ pub fn aggregate<P: Prover>(
         count(usize::from(blobs.is_some())),
     ];
     hints.push("meta", meta);
-    hints.push("fs_seed", fs_seed().to_vec());
+    hints.push("fs_seed", fs_seed(guest).to_vec());
     // Both lists in the guest's order, leanXMSS first: each one's split, its declared claims, then its duplicates.
     for region in &cover {
         if !region.signers.is_empty() {
@@ -215,19 +243,19 @@ pub fn aggregate<P: Prover>(
         let child_da = verifier::da::digest(children[i].0.da_commitment);
         hints.push("child_da", hash_to_scalars(&child_da).to_vec());
         hints.extend(verified);
-        let fresh_sums = bytecode_sums::<P>(fresh);
+        let fresh_sums = bytecode_sums::<P>(table, fresh);
         sums[2 * i * fresh_sums.len()..][..fresh_sums.len()].copy_from_slice(&fresh_sums);
         claims[2 * i] = DeferredBytecodeClaim::from_sums(std::mem::take(fresh), &fresh_sums);
     }
     drop((witnesses, span));
 
     let defer = if children.is_empty() {
-        let leaf = DeferredBytecodeClaim::leaf();
+        let leaf = DeferredBytecodeClaim::leaf(table);
         hints.push("leaf_defer", vec![leaf.bytecode_value]);
         leaf
     } else {
         let _span = span!("Batch deferred claims");
-        let (mut batch_hints, reduced) = aggregate_deferred_claims::<P>(&public_inputs, &claims, sums);
+        let (mut batch_hints, reduced) = aggregate_deferred_claims::<P>(table, &public_inputs, &claims, sums);
         hints.extend(&mut batch_hints);
         reduced
     };
@@ -257,8 +285,8 @@ pub fn aggregate<P: Prover>(
         std::mem::take(&mut cover[0].signers),
         std::mem::take(&mut cover[1].signers),
     ];
-    let public_input = statement_digest(&signers, da_root, &defer).map(|x| to_scalar(&x));
-    let (proof, stats) = P::prove(unified_guest(), &hints.0, public_input, log_inv_rate).map_err(|_error| {
+    let public_input = statement_digest(guest, &signers, da_root, &defer).map(|x| to_scalar(&x));
+    let (proof, stats) = P::prove(guest, &hints.0, public_input, log_inv_rate).map_err(|_error| {
         #[cfg(feature = "spans")]
         tracing::debug!(error = %_error, "proving failed");
         AggregateError::ProvingFailed

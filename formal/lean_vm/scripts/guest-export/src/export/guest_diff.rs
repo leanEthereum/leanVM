@@ -179,13 +179,13 @@ fn export(
 
     let mut out = Out(format!("leanvm-guest-diff 5\ncase {name}"));
     out.tag("seed");
-    let seed = fs_seed();
+    let seed = fs_seed(unified_guest());
     out.bytes(&cell_bytes(seed));
     out.tag("log_memory");
     out.n(node.proof.stream[0].c0 as usize);
     out.tag("public_input");
-    let defer = DeferredBytecodeClaim::recompute(node.bytecode_point.clone());
-    out.es(&statement_digest(&claim_lists(&claims), claims.da_commitment, &defer));
+    let defer = DeferredBytecodeClaim::recompute(unified_guest(), node.bytecode_point.clone());
+    out.es(&statement_digest(unified_guest(), &claim_lists(&claims), claims.da_commitment, &defer));
     out.tag("statement");
     out.statement(&claims, &defer);
 
@@ -193,9 +193,9 @@ fn export(
     out.n(children.len());
     for (child_claims, child) in &children {
         out.tag("child");
-        let defer = DeferredBytecodeClaim::recompute(child.bytecode_point.clone());
+        let defer = DeferredBytecodeClaim::recompute(unified_guest(), child.bytecode_point.clone());
         out.statement(child_claims, &defer);
-        let pi = statement_digest(&claim_lists(child_claims), child_claims.da_commitment, &defer);
+        let pi = statement_digest(unified_guest(), &claim_lists(child_claims), child_claims.da_commitment, &defer);
         let scalar = child.proof.clone();
         let guest = unified_guest();
         let (n, iv) = (guest.stacked_bytecode().len(), guest.fiat_shamir_iv());
@@ -289,7 +289,7 @@ fn export(
     let proof = [vec![LOG_INV_RATE as u8], node.proof.to_bytes()].concat();
     std::fs::write(dir.join(format!("{name}.proof")), proof).unwrap();
     if let Some(exec_dir) = std::env::var_os("LEANVM_GUEST_EXEC") {
-        let public_input = statement_digest(&claim_lists(&claims), claims.da_commitment, &defer);
+        let public_input = statement_digest(unified_guest(), &claim_lists(&claims), claims.da_commitment, &defer);
         export_execution(&std::path::Path::new(&exec_dir).join(name), &streams, public_input);
     }
     (claims, node)

@@ -35,7 +35,7 @@ pub fn set_unified_guest(program: Program) -> bool {
     GUEST.set(program).map_err(std::mem::forget).is_ok()
 }
 
-/// The guest's Fiat-Shamir IV as the two words a statement carries it in.
-pub(super) fn fs_seed() -> [F128; 2] {
-    hash_to_scalars(&unified_guest().fiat_shamir_iv())
+/// `guest`'s Fiat-Shamir IV as the two words a statement carries it in.
+pub(super) fn fs_seed(guest: &Program) -> [F128; 2] {
+    hash_to_scalars(&guest.fiat_shamir_iv())
 }

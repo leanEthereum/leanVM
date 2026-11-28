@@ -27,7 +27,7 @@ pub fn opcode_counts(prog: &[Op]) -> [usize; 6] {
 
 pub fn file() -> File {
     let g = guest();
-    let seed = fs_seed();
+    let seed = fs_seed(unified_guest());
     let counts = opcode_counts(&g.prog);
     let (ast, _) =
         parse_with_constants(GUEST_SOURCE, &placeholders()).expect("the repository aggregation guest must parse");

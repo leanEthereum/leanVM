@@ -1,7 +1,7 @@
 //! The write-once interpreter: run the program, with its hints, to the final memory image and the per-opcode
 //! [`Trace`]. Its Lean transcription is `formal/Statement/Prover/Execute.lean`: a change here lands there too.
 
-use super::hints::{BitsDest, GPow, MAX_CELLS, RHint, WordMap, bounded_dlog};
+use super::hints::{BitsDest, GPow, MAX_CELLS, RHint, WordMap};
 use super::*;
 use primitives::field::{F64, F128};
 use verifier::E;
@@ -495,10 +495,11 @@ fn log_at(m: &Mem, g: &mut GPow, fp: u32, offset: u32, what: &'static str) -> Re
     g.log(p).ok_or_else(|| fault(Fault::NotAGPower { what, value: p }))
 }
 
-/// The exponent of the g-power in cell `fp + offset`, as [`bounded_dlog`] finds it below `2^nbits`.
-fn dlog_at(m: &Mem, fp: u32, offset: u32, nbits: u32, what: &'static str) -> Res<u128> {
+/// The exponent of the g-power in cell `fp + offset`, as [`GPow::dlog`] finds it below `2^nbits`.
+fn dlog_at(m: &Mem, g: &mut GPow, fp: u32, offset: u32, nbits: u32, what: &'static str) -> Res<u128> {
     let x = k_word_at(m, fp, offset, what)?;
-    bounded_dlog(x, nbits).ok_or_else(|| fault(Fault::NotAGPower { what, value: x }))
+    g.dlog(x, nbits)
+        .ok_or_else(|| fault(Fault::NotAGPower { what, value: x }))
 }
 
 /// The word in cell `fp + offset`, as a hint reads it.
@@ -872,7 +873,7 @@ fn apply_hint<'a>(h: &'a RHint, fp: u32, m: &mut Mem, g: &mut GPow, advice: &mut
             put_bits(m, base, nbits, v)?;
         }
         RHint::BitDecomposeExp { value, bits, nbits } => {
-            let n = dlog_at(m, fp, value, nbits, "hint_decompose_bits_exponent value")?;
+            let n = dlog_at(m, g, fp, value, nbits, "hint_decompose_bits_exponent value")?;
             let base = bits_base(m, g, fp, bits, nbits, "hint_decompose_bits_exponent pointer")?;
             put_bits(m, base, nbits, n)?;
         }
@@ -902,10 +903,10 @@ fn apply_hint<'a>(h: &'a RHint, fp: u32, m: &mut Mem, g: &mut GPow, advice: &mut
             start,
             start_cell,
         } => {
-            let n = dlog_at(m, fp, value, nbits, "hint_decompose_digits_exponent value")?;
+            let n = dlog_at(m, g, fp, value, nbits, "hint_decompose_digits_exponent value")?;
             let start = match start_cell {
                 None => start,
-                Some(c) => dlog_at(m, fp, c, 7, "hint_decompose_digits_exponent start")? as u32,
+                Some(c) => dlog_at(m, g, fp, c, 7, "hint_decompose_digits_exponent start")? as u32,
             };
             let base = bits_base(m, g, fp, dst, ndigits, "hint_decompose_digits_exponent pointer")?;
             let mask = (1u128 << digit_bits) - 1;

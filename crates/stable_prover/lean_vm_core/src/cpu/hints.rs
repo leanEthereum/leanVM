@@ -22,13 +22,16 @@ pub(crate) const MAX_INDEX: usize = 1 << verifier::MAX_LOG_BYTECODE;
 /// bases of the frames and buffers the run stores as pointers, and every `STRIDE`th
 /// one: a lookup that misses divides by `g` until it meets one of those, then
 /// announces the result. Past the table, a hinted g-power or a range check's
-/// complement, it falls back to `bounded_dlog` below the caller's bound.
+/// complement, it falls back to [`Self::dlog`] below the caller's bound.
 pub struct GPow {
     pow: Vec<F64>,
     /// `g^k ↦ k` for the announced `k`.
     index: WordMap,
     /// The same for every multiple `k` of `STRIDE` that `pow` covers.
     coarse: WordMap,
+    /// [`Self::dlog`]'s baby steps `g^j ↦ j` for `j < 2^LOG_BABY` and its giant step `g^(-2^LOG_BABY)`, built on
+    /// first use.
+    baby: Option<Box<(WordMap, F64)>>,
 }
 
 /// A map from 64-bit keys to `u32` for the interpreter's hot lookups, by field element or cell: open addressing with
@@ -95,6 +98,7 @@ impl GPow {
             pow: vec![F64::ONE],
             index: WordMap::default(),
             coarse: WordMap::default(),
+            baby: None,
         };
         g.coarse.get_or_insert(F64::ONE.0, 0);
         g.grow_to(upto);
@@ -149,7 +153,7 @@ impl GPow {
         }
         let k = self
             .resolve(x)
-            .or_else(|| bounded_dlog(x, crate::log2_ceil_usize(bound) as u32).map(|k| k as usize))?;
+            .or_else(|| self.dlog(x, crate::log2_ceil_usize(bound) as u32).map(|k| k as usize))?;
         (k < bound).then(|| {
             self.note(k);
             k as u32
@@ -174,32 +178,32 @@ impl GPow {
         }
         None
     }
+
+    /// Find `n < 2^nbits` with `g^n = x` (for `nbits` below `LOG_BABY`, any `n < 2^LOG_BABY`), by baby-step
+    /// giant-step.
+    pub(crate) fn dlog(&mut self, x: F64, nbits: u32) -> Option<u128> {
+        let (baby, giant) = &**self.baby.get_or_insert_with(|| {
+            let (mut baby, mut p) = (WordMap::default(), F64::ONE);
+            for j in 0..1u32 << LOG_BABY {
+                baby.get_or_insert(p.0, j);
+                p = mul_by_g(p);
+            }
+            // `p = g^(2^LOG_BABY)`, one past the table.
+            Box::new((baby, p.inv()))
+        });
+        let mut y = x;
+        for a in 0..1u64 << nbits.saturating_sub(LOG_BABY) {
+            if let Some(j) = baby.get(y.0) {
+                return Some((a as u128) << LOG_BABY | j as u128);
+            }
+            y *= *giant;
+        }
+        None
+    }
 }
 
-/// Find `n < 2^nbits` with `g^n = x` (for `nbits` below 17, any `n < 2^17`), by
-/// baby-step giant-step: a baby table of `g^j` for `j < 2^17`, built once per
-/// process, and the giant step `×g^(-2^17)`.
-pub(crate) fn bounded_dlog(x: F64, nbits: u32) -> Option<u128> {
-    const LOG_BABY: u32 = 17;
-    static TABLE: std::sync::OnceLock<(GPow, F64)> = std::sync::OnceLock::new();
-    let (baby, giant) = TABLE.get_or_init(|| {
-        let mut baby = GPow::new((1usize << LOG_BABY) - 1);
-        for j in 0..1usize << LOG_BABY {
-            baby.note(j);
-        }
-        // g^(2^17), one past the table; its inverse is the giant step.
-        let giant = mul_by_g(baby.pow((1usize << LOG_BABY) - 1)).inv();
-        (baby, giant)
-    });
-    let mut y = x;
-    for a in 0..1u64 << nbits.saturating_sub(LOG_BABY) {
-        if let Some(j) = baby.lookup(y) {
-            return Some((a as u128) << LOG_BABY | j as u128);
-        }
-        y *= *giant;
-    }
-    None
-}
+/// The baby steps of [`GPow::dlog`].
+const LOG_BABY: u32 = 17;
 
 #[cfg(test)]
 mod tests {
