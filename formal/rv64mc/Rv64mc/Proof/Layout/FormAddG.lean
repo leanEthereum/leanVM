@@ -14,12 +14,13 @@
 
   ## Main results
 
-  * `HoldsT.exists_ghost`, `termIn_unique`, `elems_unique`, `formIn_unique`, `selfV_unique`, `othV_unique`,
+  * `termIn_unique`, `elems_unique`, `formIn_unique`, `selfV_unique`, `othV_unique`,
     `specG_of`
 -/
 
 import Rv64mc.Proof.Layout.FormAddF
 import Rv64mc.Proof.Layout.MemoryIfT
+import Rv64mc.Core.HoldsTComb
 
 namespace Rv64mc.Proof.Layout.FormAddG
 
@@ -29,20 +30,6 @@ open Rv64mc.Proof.Layout.AddScaledF (OthV Hide hide_iff)
 open Rv64mc.Proof.Layout.MemoryIfT (APre APost)
 open LeanVM.Protocol.Verifier (Form)
 open LeanVM.Parameters (E)
-
-/-- **A ghost chosen by the state**: a family of total contracts gives one whose precondition is that some ghost
-    satisfies its precondition, and whose postcondition is that one such ghost's. -/
-theorem HoldsT.exists_ghost {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} {α : Type}
-    {P : α → (Reg → Word) → MachineState → Prop}
-    {R : α → (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    {Out : (Reg → Word) → MachineState → Word → Prop}
-    {Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    (h : ∀ g, HoldsT env p i need (P g) (R g) Out Stop) :
-    HoldsT env p i need (fun regs m => ∃ g, P g regs m) (fun regs m r' m' => ∃ g, P g regs m ∧ R g regs m r' m')
-      Out Stop :=
-  fun Q ret top rest regs m ⟨⟨he, hs, hst, hn, ⟨g, hg⟩, hal⟩, hw⟩ hstop hk =>
-    h g Q ret top rest regs m ⟨⟨he, hs, hst, hn, hg, hal⟩, hw⟩ hstop
-      fun r' m' ⟨⟨ha, hf, hs', hR⟩, hc⟩ => hk r' m' ⟨⟨ha, hf, hs', ⟨g, hg, hR⟩⟩, hc⟩
 
 /-! ## Values determined by memory -/
 
@@ -143,7 +130,7 @@ def SpecG (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 theorem specG_of {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : FormAddF.SpecF env p i need) :
     SpecG env p i need := by
   intro lo
-  have hg := HoldsT.exists_ghost (env := env) (p := p) (i := i) (need := need)
+  have hg := HoldsT.exists_ghost (env := env) (p := p) (f := i) (need := need)
     (P := fun (g : Form × List (List Nat × E) × Word × Word) => FormAddF.PreF env g.1 g.2.1 lo g.2.2.1 g.2.2.2)
     (R := fun g => FormAddF.PostF env g.1 g.2.1 lo) (Out := FormAddT.OutT) (Stop := AbortStop)
     fun g => h g.1 g.2.1 lo g.2.2.1 g.2.2.2

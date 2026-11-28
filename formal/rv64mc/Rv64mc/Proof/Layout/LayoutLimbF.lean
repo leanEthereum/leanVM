@@ -3,7 +3,7 @@
 
   `layout_limb(even, odd, flag, missing)` (function 209) computes `Model.layoutLimbRust`: `LayoutLimbT`'s run with
   the values. Each `Option<usize>` is a tag register (`0` or `1`, the precondition) and a value register (`optW`).
-  `col` and `prod` are taken with both their aligned contract and their `self` value (`and_post`, `ColAF`,
+  `col` and `prod` are taken with both their aligned contract and their `self` value (`HoldsT.and_post`, `ColAF`,
   `ProdAF`). On the col path (`p23F`) `col`'s `self` value at `sret` is the result; on the constant path (`p97F`)
   `constant(0)`'s, moved to `sret`. On the sum path the three optional products in the frame hold their values
   (`OptVal`: `None` the capacity `-1`, a `Form` in `[NEXT at entry, NEXT)` with indices below `2^64`), kept across
@@ -18,13 +18,14 @@
 
   ## Main results
 
-  * `and_post`, `formIn_lo`, `selfV_lo`, `slot_v`, `finF`, `p57F`, `p39F`, `p97F`, `p23F`, `totalF`
+  * `formIn_lo`, `selfV_lo`, `slot_v`, `finF`, `p57F`, `p39F`, `p97F`, `p23F`, `totalF`
 -/
 
 import Rv64mc.Proof.Layout.LayoutLimbT
 import Rv64mc.Proof.Layout.SumFlatF
 import Rv64mc.Proof.Layout.ColF
 import Rv64mc.Proof.Layout.ProdF
+import Rv64mc.Core.HoldsTComb
 
 namespace Rv64mc.Proof.Layout.LayoutLimbF
 
@@ -49,17 +50,6 @@ variable {env : Env}
 
 /-! ## Contracts with two postconditions -/
 
-/-- **Two total contracts of the same function under the same precondition** give one with both postconditions. -/
-theorem and_post {p : Lprog (Op Reg) Reg} {f need : Nat} {Pre : (Reg → Word) → MachineState → Prop}
-    {Post Post' : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    {Out Out' : (Reg → Word) → MachineState → Word → Prop}
-    {Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    (h : HoldsT env p f need Pre Post Out Stop) (h' : HoldsT env p f need Pre Post' Out' AbortStop) :
-    HoldsT env p f need Pre (fun regs m r' m' => Post regs m r' m' ∧ Post' regs m r' m') Out Stop :=
-  (h.of_holds h'.holds_abort).mono
-    (fun _ _ _ _ ⟨⟨he, hs, hst, hn, hP, hal⟩, hw⟩ => ⟨⟨he, hs, hst, hn, ⟨hP, hP, he.2 ▸ hw⟩, hal⟩, hw⟩)
-    (fun _ _ _ _ _ _ _ h => h) fun _ _ _ _ _ _ _ h => h
-
 /-- `col`'s aligned contract and its `self` value. -/
 def ColAF (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   HoldsT env p i need (fun regs m => Constant.ColPre env regs m ∧ SretWin env regs m)
@@ -79,10 +69,10 @@ def ProdAF (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     Term.Out AbortStop
 
 theorem colAF_of {p : Lprog (Op Reg) Reg} {i need : Nat} (h : ColAlT.colSpecT env p i need)
-    (h' : ColF.colSpecF env p i need) : ColAF env p i need := and_post h h'
+    (h' : ColF.colSpecF env p i need) : ColAF env p i need := h.and_post h'
 
 theorem prodAF_of {p : Lprog (Op Reg) Reg} {i need : Nat} (h : ProdAlT.prodSpecT env p i need)
-    (h' : ProdF.prodSpecF env p i need) : ProdAF env p i need := and_post h h'
+    (h' : ProdF.prodSpecF env p i need) : ProdAF env p i need := h.and_post h'
 
 /-! ## The values -/
 
