@@ -4,6 +4,7 @@ public import X86.Sym
 public import X86.Sym.LaneSimp
 public import X86.Sym.XorNorm
 public import X86.Spec.Mem
+public import X86.Spec.Word
 public import X86.Code.F.Multilinear_poly_eval
 public meta import X86.Code.F.Multilinear_poly_eval
 public meta import X86.Sym
@@ -94,6 +95,7 @@ macro "iteration" h:ident ht:ident : tactic => `(tactic| (
   rw [hA0, hA1, hx0, hx1, hs]
   simp only [BitVec.or_zero, BitVec.zero_or, xorNorm]))
 
+section
 variable [Labels] {env : Env} {S' : SState} {x : Exit} (G A X : V)
   (hA0 : env.regs .rax = A.extractLsb' 0 64) (hA1 : env.regs .rdx = A.extractLsb' 64 64)
   (hx0 : (env.zmms .mm0).extractLsb' 0 64 = X.extractLsb' 0 64)
@@ -111,6 +113,159 @@ theorem body_rax (h : exec X86.Code.F.Multilinear_poly_eval.b1 SL = some (S', x)
 theorem body_rdx (h : exec X86.Code.F.Multilinear_poly_eval.b1 SL = some (S', x)) {t : Sym}
     (ht : S'.reg .rdx = some t) : t.eval env = (mulF128 G A X).extractLsb' 64 64 ^^^ env.load 0 8 8 := by
   iteration h ht
+
+end
+
+end
+
+/-! ## The loop -/
+
+/-- The 16 bytes at `a`, the low 8 first. -/
+def word128 (d : DataMem) (a : BitVec 64) : V := word d (a + BitVec.ofNat 64 8) ++ word d a
+
+open X86.Code.F.Multilinear_poly_eval in
+section
+variable [Host]
+
+/-- Where `G_SPILL` is. -/
+def tableAddr : BitVec 64 := (Labels.label ".LCPI319_0").toBitVec
+
+/-- The coefficients, RSI of them from RDI. -/
+def coeffs (m : MachineData) : List V :=
+  (List.range (reg m .rsi).toNat).map fun i => word128 m.dmem (reg m .rdi + BitVec.ofNat 64 (16 * i))
+
+/-- The point, RDX then RCX. -/
+def point (m : MachineData) : V := reg m .rcx ++ reg m .rdx
+
+/-- The accumulator once the coefficients from `j` are read. -/
+def acc (m : MachineData) (j : Nat) : V := polyEval (word128 m.dmem tableAddr) ((coeffs m).drop j) (point m)
+
+/-- The precondition: `n ≥ 1` coefficients, mapped from RDI; `G_SPILL` mapped and 16-byte aligned; the return
+address mapped; none wrapping around. -/
+def Pre (m : MachineData) : Prop :=
+  let n := (reg m .rsi).toNat
+  1 ≤ n ∧ 16 * n < 2 ^ 64 ∧ Mapped m.dmem (reg m .rdi) (16 * n) ∧ NoWrap (reg m .rdi) (16 * n) ∧
+  Mapped m.dmem tableAddr 16 ∧ NoWrap tableAddr 16 ∧ tableAddr.toNat % 2 ^ 4 = 0 ∧
+  Mapped m.dmem (rspOf m) 8 ∧ NoWrap (rspOf m) 8
+
+/-- The invariant at the loop's head, `j` coefficients still to read. -/
+def Inv (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + b1Offset) ∧ 1 ≤ j ∧ j ≤ (reg m .rsi).toNat ∧
+  reg st.data .rsi = BitVec.ofNat 64 (16 * j) ∧ reg st.data .rdi = reg m .rdi ∧ rspOf st.data = rspOf m ∧
+  st.data.dmem = m.dmem ∧ reg st.data .rax = (acc m j).extractLsb' 0 64 ∧
+  reg st.data .rdx = (acc m j).extractLsb' 64 64 ∧
+  (st.data.zmms.get512 .mm0).extractLsb' 0 64 = (point m).extractLsb' 0 64 ∧
+  (st.data.zmms.get512 .mm0).extractLsb' 64 64 = (point m).extractLsb' 64 64 ∧
+  (st.data.zmms.get512 .mm1).extractLsb' 0 64 = (point m).extractLsb' 0 64 ^^^ (point m).extractLsb' 64 64 ∧
+  vlow .W128 (st.data.zmms.get512 .mm2) = word128 m.dmem tableAddr
+
+/-- Where the loop leaves: at `ret`, the result in RAX and RDX. -/
+def AtRet (k : Nat) (m : MachineData) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + b2Offset) ∧ rspOf st.data = rspOf m ∧ st.data.dmem = m.dmem ∧
+  reg st.data .rax = (acc m 0).extractLsb' 0 64 ∧ reg st.data .rdx = (acc m 0).extractLsb' 64 64
+
+/-- One step of Horner's rule. -/
+theorem acc_pred (m : MachineData) {j : Nat} (h1 : 1 ≤ j) (hj : j ≤ (reg m .rsi).toNat) :
+    acc m (j - 1) = mulF128 (word128 m.dmem tableAddr) (acc m j) (point m) ^^^
+      word128 m.dmem (reg m .rdi + BitVec.ofNat 64 (16 * (j - 1))) := by
+  have hl : j - 1 < (coeffs m).length := by simp [coeffs]; omega
+  unfold acc
+  rw [List.drop_eq_getElem_cons hl, show j - 1 + 1 = j by omega]
+  simp [polyEval, coeffs]
+
+/-- The coefficient iteration `j` reads: mapped, apart from wrapping around. -/
+theorem coeff_mapped {m : MachineData} (hpre : Pre m) {j : Nat} (h1 : 1 ≤ j) (hj : j ≤ (reg m .rsi).toNat) :
+    Mapped m.dmem (reg m .rdi + BitVec.ofNat 64 (16 * (j - 1))) 16 ∧
+      NoWrap (reg m .rdi + BitVec.ofNat 64 (16 * (j - 1))) 16 := by
+  obtain ⟨-, hn, hmap, hnw, -⟩ := hpre
+  refine ⟨fun i hi => ?_, ?_⟩
+  · rw [← add_ofNat_add]
+    exact hmap _ (by omega)
+  · unfold NoWrap at hnw ⊢
+    rw [toNat_add_ofNat _ _ (by omega)]
+    omega
+
+/-- **One iteration**: from the loop's head with `j` coefficients to read, the machine reaches the head with
+`j - 1`, or `ret` after the last. -/
+theorem loop_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (j : Nat) (st : MachineState)
+    (hI : Inv k m j st) :
+    Eventually (step1 Host.exe) (fun st' => AtRet k m st' ∨ ∃ j' < j, Inv k m j' st') st := by
+  obtain ⟨hpc, hj1, hjn, hrsi, hrdi, hrsp, hmem, hrax, hrdx, hx0, hx1, hs, hg⟩ := hI
+  obtain ⟨d, pc⟩ := st
+  simp only at hpc hrsi hrdi hrsp hmem hrax hrdx hx0 hx1 hs hg
+  subst hpc
+  have hn : 16 * (reg m .rsi).toNat < 2 ^ 64 := hpre.2.1
+  have hnw : (reg m .rdi).toNat + 16 * (reg m .rsi).toNat ≤ 2 ^ 64 := hpre.2.2.2.1
+  let B := reg m .rdi + BitVec.ofNat 64 (16 * (j - 1))
+  obtain ⟨hmapB, hnwB⟩ := coeff_mapped hpre hj1 hjn
+  have hmapB' : Mapped d.dmem B 16 := hmem ▸ hmapB
+  let R : List (BitVec 64 × Nat) := [(B, 16)]
+  have hwf : (Env.ofMachine d R).WF := Env.wf_of ⟨⟨hmapB', hnwB⟩, trivial⟩ (by simp [R])
+  have hm : Match (Env.ofMachine d R) SL d := by
+    refine match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
+    show d.regs.get64 .rdi + d.regs.get64 .rsi = B + BitVec.ofInt 64 16
+    rw [show d.regs.get64 .rdi = reg m .rdi from hrdi, show d.regs.get64 .rsi = _ from hrsi,
+      show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 by decide]
+    apply BitVec.eq_of_toNat_eq
+    simp only [B, BitVec.toNat_add, BitVec.toNat_ofNat, Width.bits]
+    omega
+  have hk : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
+  refine exec_then hk body hwf (fun l h => by cases h) hm fun st' hm' hpc' => .done _ ?_
+  have hb1 : b1.length = 31 := by decide +kernel
+  have hlen : k + b1Offset + b1.length = k + b2Offset := by rw [hb1]; show k + 10 + 31 = k + 41; omega
+  have hlab : Labels.label ".LMultilinear_poly_eval_1" = Host.addrOf (k + b1Offset) := hp.label l_1_at
+  have hdmem : st'.data.dmem = m.dmem := (Match.dmem_eq hm' hwf rfl).trans hmem
+  have hcoef0 : (Env.ofMachine d R).load 0 0 8 = (word128 m.dmem B).extractLsb' 0 64 := by
+    rw [load_eq rfl hmapB' (by decide), BitVec.add_zero, hmem]
+    unfold word128
+    rw [BitVec.extractLsb'_append64_lo]
+  have hcoef8 : (Env.ofMachine d R).load 0 8 8 = (word128 m.dmem B).extractLsb' 64 64 := by
+    rw [load_eq rfl hmapB' (by decide), hmem]
+    unfold word128
+    rw [BitVec.extractLsb'_append64_hi]
+  have hacc := acc_pred m hj1 hjn
+  have hax : reg st'.data .rax = (acc m (j - 1)).extractLsb' 0 64 := by
+    rw [hacc, BitVec.extractLsb'_xor, ← hcoef0]
+    exact (hm'.regs .rax _ rfl).trans
+      (body_rax (env := Env.ofMachine d R) (word128 m.dmem tableAddr) (acc m j) (point m) hrax hrdx hx0 hx1 hs hg body rfl)
+  have hdx : reg st'.data .rdx = (acc m (j - 1)).extractLsb' 64 64 := by
+    rw [hacc, BitVec.extractLsb'_xor, ← hcoef8]
+    exact (hm'.regs .rdx _ rfl).trans
+      (body_rdx (env := Env.ofMachine d R) (word128 m.dmem tableAddr) (acc m j) (point m) hrax hrdx hx0 hx1 hs hg body rfl)
+  have hsp : rspOf st'.data = rspOf m := (hm'.regs .rsp _ rfl).trans hrsp
+  have hdi : reg st'.data .rdi = reg m .rdi := (hm'.regs .rdi _ rfl).trans hrdi
+  have hsi : reg st'.data .rsi = BitVec.ofNat 64 (16 * (j - 1)) := by
+    refine (hm'.regs .rsi _ rfl).trans ?_
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
+    rw [show d.regs.get64 .rsi = _ from hrsi]
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_ofNat, Width.bits]
+    omega
+  have hv0 : st'.data.zmms.get512 .mm0 = d.zmms.get512 .mm0 := hm'.vregs .mm0 _ rfl
+  have hv1 : st'.data.zmms.get512 .mm1 = d.zmms.get512 .mm1 := hm'.vregs .mm1 _ rfl
+  have hv2 : st'.data.zmms.get512 .mm2 = d.zmms.get512 .mm2 := hm'.vregs .mm2 _ rfl
+  simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs] at hpc'
+  rw [show d.regs.get64 .rsi = _ from hrsi, hlab, hlen] at hpc'
+  by_cases h1 : j = 1
+  · subst h1
+    left
+    have hz : (BitVec.ofNat 64 18446744073709551600 + BitVec.ofNat 64 (16 * 1) == BitVec.ofNat 64 0) = true := by
+      decide
+    rw [hz] at hpc'
+    exact ⟨hpc', hsp, hdmem, hax, hdx⟩
+  · right
+    have hz : (BitVec.ofNat 64 18446744073709551600 + BitVec.ofNat 64 (16 * j) == BitVec.ofNat 64 0) = false := by
+      rw [beq_eq_false_iff_ne]
+      intro he
+      have := congrArg BitVec.toNat he
+      simp only [BitVec.toNat_add, BitVec.toNat_ofNat] at this
+      omega
+    rw [hz] at hpc'
+    refine ⟨j - 1, by omega, hpc', by omega, by omega, hsi, hdi, hsp, hdmem, hax, hdx, ?_, ?_, ?_, ?_⟩
+    · exact (congrArg (BitVec.extractLsb' 0 64) hv0).trans hx0
+    · exact (congrArg (BitVec.extractLsb' 64 64) hv0).trans hx1
+    · exact (congrArg (BitVec.extractLsb' 0 64) hv1).trans hs
+    · exact (congrArg (vlow .W128) hv2).trans hg
 
 end
 

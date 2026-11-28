@@ -3,6 +3,7 @@ module
 public import X86.Sym
 public import X86.Sym.LaneSimp
 public import X86.Spec.Mem
+public import X86.Spec.Word
 public import X86.Code.F.Mul_base_unreduced
 public meta import X86.Code.F.Mul_base_unreduced
 public meta import X86.Sym
@@ -41,9 +42,6 @@ def Pre (m : MachineData) : Prop :=
   Mapped m.dmem o 256 ∧ NoWrap o 256 ∧ o.toNat % 2 ^ 5 = 0 ∧
   Mapped m.dmem s 8 ∧ NoWrap s 8 ∧ Apart i 128 o 256 ∧ Apart i 128 s 8 ∧ Apart o 256 s 8
 
-/-- The 8 bytes at `a`. -/
-def word (d : DataMem) (a : BitVec 64) : BitVec 64 := BitVec.ofInt 64 ((Mem.loadInt d a 8).getD 0)
-
 /-- Factor `e`: lane `e % 4` of YMM0 for `e < 4`, of YMM1 after. -/
 def factor (m : MachineData) (e : Nat) : BitVec 64 :=
   (m.zmms.get512 (if e < 4 then .mm0 else .mm1)).extractLsb' (64 * (e % 4)) 64
@@ -70,21 +68,6 @@ def outSym (j : Nat) : Sym :=
 /-- The block stores `outSym j` in word `j`. -/
 theorem outs : ∀ j, j < 32 → (exec X86.Code.F.Mul_base_unreduced.code S0).map
     (fun p => loadSym p.1.mem 1 (8 * j) 8) = some (outSym j) := by decide
-
-/-- The environment's 8 bytes of a mapped region, as the machine's. -/
-theorem load_eq {m : MachineData} {R : List (BitVec 64 × Nat)} {r : Nat} {b : BitVec 64} {n off : Nat}
-    (hr : R[r]? = some (b, n)) (hmap : Mapped m.dmem b n) (hoff : off + 8 ≤ n) :
-    (Env.ofMachine m R).load r off 8 = word m.dmem (b + BitVec.ofNat 64 off) := by
-  have hb : (Env.ofMachine m R).base r = b := Env.base_eq hr
-  have hget : ∀ i < 8, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 i) =
-      some ((m.dmem.get? (b + BitVec.ofNat 64 (off + i))).getD 0) := fun i hi => by
-    rw [← add_ofNat_add]
-    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hmap (off + i) (by omega))
-    rw [hy]
-    rfl
-  unfold word Env.load
-  rw [loadInt_of_get? _ _ 8 _ hget, hb]
-  rfl
 
 /-- Word `j`'s value, `j < 32`. -/
 macro "word_simp" : tactic => `(tactic| (
