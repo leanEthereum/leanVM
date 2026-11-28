@@ -116,8 +116,9 @@ variable {g : G} {ss : List Stmt}
 /-- **Row `r` of table `i` defined by the statement `s` at `q`**: the item moving the counter, the position's items
 before it and after it. -/
 def DefAt (W : Wk g ss) (i r q : ℕ) (s : Stmt) (c : Ctx) : Prop :=
-  AtB ss q s c ∧ ∃ fs cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, InOk ss q fs ∧ x ∈ W.I0 ∧
-    (∀ y ∈ L2, y ∈ W.I0 ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧ Path g q (some s) c (popF c.t (W.F q).fr).1 fs (cs (W.F q)) (curOf g s) .none cn1 cu1 ex1 ∧
+  AtB ss q s c ∧ ∃ fs cn1 cu1 ex1 x cn2 cu2 ex2 L1 L2 cnE cuE, InOk ss q fs ∧ x ∈ W.I0 ∧
+    (∀ y ∈ L1, y ∈ W.I0 ∧ fld y 5 1048576 = q) ∧ (∀ y ∈ L2, y ∈ W.I0 ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧
+    Path g q (some s) c (popF c.t (W.F q).fr).1 fs (cs (W.F q)) (curOf g s) .none L1 cn1 cu1 ex1 ∧
     one g q (some s) c (popF c.t (W.F q).fr).1 fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
     ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (W.F q).fr).1 fs L2 cn2 cu2 ex2 cnE cuE ∧ x % 32 ≠ 11 ∧
     x % 32 ≠ 13 ∧ x % 32 ≠ 16
@@ -171,7 +172,7 @@ theorem srcEx_cases (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : srcEx r lv l 
 
 /-- **At the exit** only facts, bases, joins and sources are taken: nothing or a source is expected. -/
 theorem path_exit {q : ℕ} {c : Ctx} {pp fs : List Fr} {cn0 : Cn} {cu0 : Cur} {cn : Cn} {cu : Cur} {ex : Ex}
-    (h : Path g q none c pp fs cn0 cu0 .none cn cu ex) : ex = .none ∨ ∃ r lv l, ex = .src r lv l := by
+    {L : List ℕ} (h : Path g q none c pp fs cn0 cu0 .none L cn cu ex) : ex = .none ∨ ∃ r lv l, ex = .src r lv l := by
   induction h with
   | refl => exact .inl rfl
   | tail _ ho ih =>
@@ -307,9 +308,9 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
     obtain ⟨rfl, h⟩ := this
     exact ⟨0, .entry h⟩
   have h2 : r < ctr i W.cnX := by rw [W.hc i hi]; exact hr
-  obtain ⟨q, so, c, pp, fs, hsite, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, cnE, cuE, hx, hL2, hxq, hpa, ho, e1, e2,
-    hst⟩ := walk_row_all W.hn h0 W.hs W.hx hi (by omega) h2
-  rw [hI0] at hx hL2
+  obtain ⟨q, so, c, pp, fs, hsite, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, hx, hL1, hL2, hxq, hpa, ho, e1,
+    e2, hst⟩ := walk_row_all W.hn h0 W.hs W.hx hi (by omega) h2
+  rw [hI0] at hx hL1 hL2
   have hIx := W.hI x hx
   cases one_view ho with
   | wit => omega
@@ -320,7 +321,7 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
   | rdef hk h25 _ _ _ _ h305 =>
     obtain rfl := bump_idx (bump_r1 cn1) hi (by rw [e1, e2])
     rcases hsite with ⟨s, rfl, hat, rfl, -, hin⟩ | ⟨-, rfl, -⟩
-    · refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, _, _, _, L2, cnE, cuE, hin, hx, hL2, hxq, hpa, ho, e1, e2, hst,
+    · refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, _, _, _, L1, L2, cnE, cuE, hin, hx, hL1, hL2, hxq, hpa, ho, e1, e2, hst,
         by omega, by omega, by omega⟩ ?_⟩
       obtain rfl : fld x 25 1048576 = r := h25.trans e1
       have h := def_rdef (item_k hIx hk (by omega))
@@ -368,8 +369,8 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
   | stmt h11 h13 h16 hs hst' =>
     rcases hsite with ⟨s, rfl, hat, rfl, -, hin⟩ | ⟨-, rfl, -⟩
     · cases hs
-      refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, cn2, cu2, ex2, L2, cnE, cuE, hin, hx, hL2, hxq, hpa, ho, e1, e2,
-        hst, h11, h13, h16⟩ ?_⟩
+      refine ⟨_, .dflt ⟨hat, fs, cn1, cu1, _, x, cn2, cu2, ex2, L1, L2, cnE, cuE, hin, hx, hL1, hL2, hxq, hpa, ho, e1,
+        e2, hst, h11, h13, h16⟩ ?_⟩
       rw [← e1]
       exact stmt_sc hIx hxq hst' hi (by rw [e1, e2]) (by rw [e1]; exact hr) hnW
     · cases hs

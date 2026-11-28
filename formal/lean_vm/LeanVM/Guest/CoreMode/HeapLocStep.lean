@@ -567,19 +567,19 @@ theorem one_ctr {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} 
 
 /-! ## Chains of items -/
 
-/-- **The items of a position so far**: a chain of `one` steps from `(cn0, cu0, ex0)`. -/
+/-- **The items `L` of a position so far**: a chain of `one` steps from `(cn0, cu0, ex0)`. -/
 inductive Path (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) (cn0 : Cn) (cu0 : Cur) (ex0 : Ex) :
-    Cn → Cur → Ex → Prop
-  | refl : Path g q s c pp fs cn0 cu0 ex0 cn0 cu0 ex0
-  | tail {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} :
-      Path g q s c pp fs cn0 cu0 ex0 cn cu ex → one g q s c pp fs cn cu ex x = some (cn', cu', ex') →
-      Path g q s c pp fs cn0 cu0 ex0 cn' cu' ex'
+    List ℕ → Cn → Cur → Ex → Prop
+  | refl : Path g q s c pp fs cn0 cu0 ex0 [] cn0 cu0 ex0
+  | tail {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} :
+      Path g q s c pp fs cn0 cu0 ex0 L cn cu ex → one g q s c pp fs cn cu ex x = some (cn', cu', ex') →
+      Path g q s c pp fs cn0 cu0 ex0 (L ++ [x]) cn' cu' ex'
 
 variable {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
 
 theorem Path.head {cn0 : Cn} {cu0 : Cur} {ex0 : Ex} {x : ℕ} {cn1 : Cn} {cu1 : Cur} {ex1 : Ex}
     (h1 : one g q s c pp fs cn0 cu0 ex0 x = some (cn1, cu1, ex1)) {cn : Cn} {cu : Cur} {ex : Ex}
-    (h : Path g q s c pp fs cn1 cu1 ex1 cn cu ex) : Path g q s c pp fs cn0 cu0 ex0 cn cu ex := by
+    {L : List ℕ} (h : Path g q s c pp fs cn1 cu1 ex1 L cn cu ex) : Path g q s c pp fs cn0 cu0 ex0 (x :: L) cn cu ex := by
   induction h with
   | refl => exact .tail .refl h1
   | tail _ h2 ih => exact .tail ih h2
@@ -594,22 +594,27 @@ theorem steps_ctr_le {i : ℕ} (hi : i ≤ 4) {L : List ℕ} {cn : Cn} {cu : Cur
 items before it and after it. -/
 theorem steps_row {i : ℕ} (hi : i ≤ 4) {r : ℕ} {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} {cnE : Cn} {cuE : Cur}
     (h : Steps g q s c pp fs L cn cu ex cnE cuE) (h1 : ctr i cn ≤ r) (h2 : r < ctr i cnE) :
-    ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L2, x ∈ L ∧ (∀ y ∈ L2, y ∈ L) ∧ Path g q s c pp fs cn cu ex cn1 cu1 ex1 ∧
+    ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L1 L2, x ∈ L ∧ (∀ y ∈ L1, y ∈ L) ∧ (∀ y ∈ L2, y ∈ L) ∧
+      Path g q s c pp fs cn cu ex L1 cn1 cu1 ex1 ∧
       one g q s c pp fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧ ctr i cn2 = r + 1 ∧
       Steps g q s c pp fs L2 cn2 cu2 ex2 cnE cuE := by
   induction h with
   | nil => omega
   | @cons x L cn cn1 cn' cu cu1 cu' ex ex1 ho hs ih =>
     rcases one_ctr ho hi with e | e
-    · obtain ⟨a, b, d, y, e1, e2, e3, L2, hy, hL, hp, h3, h4, h5, h6⟩ := ih (by omega) h2
-      exact ⟨a, b, d, y, e1, e2, e3, L2, List.mem_cons_of_mem _ hy, fun z hz ↦ List.mem_cons_of_mem _ (hL z hz),
-        hp.head ho, h3, h4, h5, h6⟩
+    · obtain ⟨a, b, d, y, e1, e2, e3, L1, L2, hy, hL1, hL, hp, h3, h4, h5, h6⟩ := ih (by omega) h2
+      refine ⟨a, b, d, y, e1, e2, e3, x :: L1, L2, List.mem_cons_of_mem _ hy, fun z hz ↦ ?_,
+        fun z hz ↦ List.mem_cons_of_mem _ (hL z hz), hp.head ho, h3, h4, h5, h6⟩
+      rcases List.mem_cons.mp hz with rfl | hz
+      exacts [List.mem_cons_self .., List.mem_cons_of_mem _ (hL1 z hz)]
     · by_cases hr : ctr i cn = r
-      · exact ⟨cn, cu, ex, x, cn1, cu1, ex1, L, List.mem_cons_self .., fun z hz ↦ List.mem_cons_of_mem _ hz, .refl,
-          ho, hr, by omega, hs⟩
-      · obtain ⟨a, b, d, y, e1, e2, e3, L2, hy, hL, hp, h3, h4, h5, h6⟩ := ih (by omega) h2
-        exact ⟨a, b, d, y, e1, e2, e3, L2, List.mem_cons_of_mem _ hy, fun z hz ↦ List.mem_cons_of_mem _ (hL z hz),
-          hp.head ho, h3, h4, h5, h6⟩
+      · exact ⟨cn, cu, ex, x, cn1, cu1, ex1, [], L, List.mem_cons_self .., (fun z hz ↦ by cases hz),
+          fun z hz ↦ List.mem_cons_of_mem _ hz, .refl, ho, hr, by omega, hs⟩
+      · obtain ⟨a, b, d, y, e1, e2, e3, L1, L2, hy, hL1, hL, hp, h3, h4, h5, h6⟩ := ih (by omega) h2
+        refine ⟨a, b, d, y, e1, e2, e3, x :: L1, L2, List.mem_cons_of_mem _ hy, fun z hz ↦ ?_,
+          fun z hz ↦ List.mem_cons_of_mem _ (hL z hz), hp.head ho, h3, h4, h5, h6⟩
+        rcases List.mem_cons.mp hz with rfl | hz
+        exacts [List.mem_cons_self .., List.mem_cons_of_mem _ (hL1 z hz)]
 
 /-- Between monotone counts, a row's step. -/
 theorem seg_of {f : ℕ → ℕ} : ∀ (N : ℕ), (∀ q < N, f q ≤ f (q + 1)) → ∀ r, f 0 ≤ r → r < f N →
@@ -780,8 +785,9 @@ theorem walk_row (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr = [])
     (hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))) {i r : ℕ} (hi : i ≤ 4)
     (h1 : ctr i (cs (F 0)) ≤ r) (h2 : r < ctr i (cs (F (sizeL ss)))) :
     ∃ q s c fs1, AtB ss q s c ∧ PopOk ss q (popF c.t (F q).fr).1 ∧ InOk ss q fs1 ∧
-      ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, x ∈ (F 0).I ∧ (∀ y ∈ L2, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧
-        Path g q (some s) c (popF c.t (F q).fr).1 fs1 (cs (F q)) (curOf g s) .none cn1 cu1 ex1 ∧
+      ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L1 L2 cnE cuE, x ∈ (F 0).I ∧ (∀ y ∈ L1, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧
+        (∀ y ∈ L2, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧
+        Path g q (some s) c (popF c.t (F q).fr).1 fs1 (cs (F q)) (curOf g s) .none L1 cn1 cu1 ex1 ∧
         one g q (some s) c (popF c.t (F q).fr).1 fs1 cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
         ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (F q).fr).1 fs1 L2 cn2 cu2 ex2 cnE cuE ∧
         fin g s cnE.k cuE = true := by
@@ -790,11 +796,12 @@ theorem walk_row (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr = [])
     rw [hc i hi]; exact steps_ctr_le hi hst) r h1 h2
   obtain ⟨s, c, fs1, L, cnE, cuE, hat, hp, hin, hI, hL, hst, hf, hc, -⟩ := walk_pos hn h0 hs hq
   rw [hc i hi] at h4
-  obtain ⟨cn1, cu1, ex1, x, cn2, cu2, ex2, L2, hx, hL2, hpa, ho, e1, e2, hst2⟩ := steps_row hi hst h3 h4
+  obtain ⟨cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, hx, hL1, hL2, hpa, ho, e1, e2, hst2⟩ := steps_row hi hst h3 h4
   have hsub : ∀ y ∈ L, y ∈ (F 0).I := fun y hy ↦
     walk_suffix hn h0 hs q (by omega) y (by rw [hI]; exact List.mem_append_left _ hy)
-  exact ⟨q, s, c, fs1, hat, hp, hin, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, cnE, cuE, hsub x hx,
-    fun y hy ↦ ⟨hsub y (hL2 y hy), hL y (hL2 y hy)⟩, hL x hx, hpa, ho, e1, e2, hst2, hf⟩
+  exact ⟨q, s, c, fs1, hat, hp, hin, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, hsub x hx,
+    fun y hy ↦ ⟨hsub y (hL1 y hy), hL y (hL1 y hy)⟩, fun y hy ↦ ⟨hsub y (hL2 y hy), hL y (hL2 y hy)⟩, hL x hx, hpa,
+    ho, e1, e2, hst2, hf⟩
 
 /-- **Where items are taken**: a position `q < sizeL ss` (its statement, context, frames popped and around), or the
 exit (no statement, the root context, every frame left popped, none around). -/
@@ -814,22 +821,25 @@ theorem walk_row_all (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr =
     (hx : run g (sizeL ss) none ⟨sizeL ss, 1048575, 0⟩ (F (sizeL ss)).fr [] (F (sizeL ss)).I (cs (F (sizeL ss)))
       Cur.e = some (Ix, cnX, cuX)) {i r : ℕ} (hi : i ≤ 4) (h1 : ctr i (cs (F 0)) ≤ r) (h2 : r < ctr i cnX) :
     ∃ q so c pp fs, Site ss F q so c pp fs ∧
-      ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, x ∈ (F 0).I ∧ (∀ y ∈ L2, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧
-        Path g q so c pp fs (cs (F q)) (cur0 g so) .none cn1 cu1 ex1 ∧
+      ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L1 L2 cnE cuE, x ∈ (F 0).I ∧ (∀ y ∈ L1, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧
+        (∀ y ∈ L2, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧
+        Path g q so c pp fs (cs (F q)) (cur0 g so) .none L1 cn1 cu1 ex1 ∧
         one g q so c pp fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧ ctr i cn2 = r + 1 ∧
         Steps g q so c pp fs L2 cn2 cu2 ex2 cnE cuE := by
   obtain ⟨L, hI, hL, -, hst⟩ := run_spec hx
   by_cases hr : r < ctr i (cs (F (sizeL ss)))
-  · obtain ⟨q, s, c, fs1, hat, hp, hin, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, cnE, cuE, hxI, hL2, hxq, hpa, ho, e1,
-      e2, hst2, -⟩ := walk_row hn h0 hs hi h1 hr
-    exact ⟨q, some s, c, _, fs1, .inl ⟨s, rfl, hat, rfl, hp, hin⟩, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, cnE, cuE,
-      hxI, hL2, hxq, hpa, ho, e1, e2, hst2⟩
-  · obtain ⟨cn1, cu1, ex1, x, cn2, cu2, ex2, L2, hx, hL2, hpa, ho, e1, e2, hst2⟩ := steps_row hi hst (by omega) h2
+  · obtain ⟨q, s, c, fs1, hat, hp, hin, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, hxI, hL1, hL2, hxq, hpa,
+      ho, e1, e2, hst2, -⟩ := walk_row hn h0 hs hi h1 hr
+    exact ⟨q, some s, c, _, fs1, .inl ⟨s, rfl, hat, rfl, hp, hin⟩, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE,
+      hxI, hL1, hL2, hxq, hpa, ho, e1, e2, hst2⟩
+  · obtain ⟨cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, hx, hL1, hL2, hpa, ho, e1, e2, hst2⟩ :=
+      steps_row hi hst (by omega) h2
     have hp : PopOk ss (sizeL ss) (F (sizeL ss)).fr := stk_exit (walk_frames hn h0 hs _ le_rfl)
     have hsub : ∀ y ∈ L, y ∈ (F 0).I := fun y hy ↦
       walk_suffix hn h0 hs _ le_rfl y (by rw [hI]; exact List.mem_append_left _ hy)
-    exact ⟨sizeL ss, none, _, _, [], .inr ⟨rfl, rfl, rfl, rfl, hp, rfl⟩, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, _, _,
-      hsub x hx, fun y hy ↦ ⟨hsub y (hL2 y hy), hL y (hL2 y hy)⟩, hL x hx, hpa, ho, e1, e2, hst2⟩
+    exact ⟨sizeL ss, none, _, _, [], .inr ⟨rfl, rfl, rfl, rfl, hp, rfl⟩, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, _, _,
+      hsub x hx, fun y hy ↦ ⟨hsub y (hL1 y hy), hL y (hL1 y hy)⟩, fun y hy ↦ ⟨hsub y (hL2 y hy), hL y (hL2 y hy)⟩,
+      hL x hx, hpa, ho, e1, e2, hst2⟩
 
 end
 

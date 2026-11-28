@@ -78,10 +78,10 @@ theorem exA_srcEx (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : ExA (srcEx r lv
 
 /-- **At an atom** nothing but a witness or a join's sources is expected. -/
 theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 : Cn} {cu0 : Cur} {cn : Cn} {cu : Cur}
-    {ex : Ex} (h : Path g q (some (.atom a)) c pp fs cn0 cu0 .none cn cu ex) : ExA ex := by
+    {L : List ℕ} {ex : Ex} (h : Path g q (some (.atom a)) c pp fs cn0 cu0 .none L cn cu ex) : ExA ex := by
   induction h with
   | refl => trivial
-  | @tail cn cu ex x cn' cu' ex' _ ho ih =>
+  | @tail L cn cu ex x cn' cu' ex' _ ho ih =>
     cases one_view ho with
     | wit => trivial
     | witR => exact ih.elim
@@ -115,8 +115,8 @@ variable {g : G} {S : Sem}
 theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hp : g.pows.Ok) (h0 : B0 g.T) (hM : prodsOk g.T = true) {i r q : ℕ}
     {a : Atom} {c : Ctx} (hi : i ≤ 4) (hd : DefAt W i r q (.atom a) c) (hG : GoodAt g.T S q) (hr : S.Runs q) :
     S.Hd (rowF g.T i r) (q + 1) := by
-  obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, cnE, cuE, -, hx, -, hxq, hpa, ho, e1, e2, -, h11, h13, h16⟩ :=
-    hd
+  obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, -, -, hxq, hpa, ho, e1, e2, -, h11, h13,
+    h16⟩ := hd
   have hIx := W.hI x hx
   have hev : ∀ e, EvAt S.σ (.atom a) e → e.Holds S.rd S.σ := fun e he ↦ hS.ev hat hr he
   subst hxq
