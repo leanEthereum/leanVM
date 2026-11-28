@@ -335,8 +335,8 @@ theorem Ok.core_step (hX : X.Ok) {evs : List Ev} {ch : Core.Hint} {rh : RHint}
     (hf : hintForB X.pf.locs ch rh = true)
     (hr : lhintIn X.cx fired stj (.resolved rh) = some stj') (hm : MInv X.M X.fp stj aj)
     (hcur : ∀ s, aj.cur s = ((X.pops ++ X.popsOf evs).filter (·.1 == s)).length)
-    (hbits : ∀ ptr nbits, bitsFired X.cx fired ptr nbits = true → ∀ b,
-      X.M (X.fp + ptr) = ofK (g ^ b) → b < maxCells → ∀ j < nbits, aj.W (b + j)) :
+    (hbits : ∀ ptr nbits, bitsFired X.cx fired ptr nbits = true → stj.cq.length ≤ stj.bq.length →
+      ∀ b, X.M (X.fp + ptr) = ofK (g ^ b) → b < maxCells → ∀ j < nbits, aj.W (b + j)) :
     ∃ a', HintAt X.C X.M X.U X.fp aj (execHint rh) a' ∧ MInv X.M X.fp stj' a' ∧
       LeanVM.Compiler.Grows aj a' ∧ a'.next = aj.next ∧
       (∀ s, a'.cur s = ((X.pops ++ X.popsOf evs ++ Hint.pops X.rd X.σ ch).filter (·.1 == s)).length) ∧
@@ -379,16 +379,21 @@ theorem Ok.core_step (hX : X.Ok) {evs : List Ev} {ch : Core.Hint} {rh : RHint}
             simp only [destOf, HintReads] at hrd
             refine ⟨hrd.1, fun b hb j hj => ?_⟩
             simp only [DestV, PtrV] at hb
-            rcases hrd.2 with hs | hfd
+            have hb2 : bitsOk X.cx stj fired ptr nbits = true := by
+              simp only [lhintIn, rhintIn] at hr
+              obtain ⟨hb3, -⟩ := need_some hr
+              simp only [Bool.and_eq_true] at hb3
+              exact hb3.2
+            rcases bitsOk_fired hb2 with hs | ⟨hcq, hfd⟩
             · obtain ⟨b0, hb0, hlt, -⟩ := hv
               simp only [destOf, DestV, PtrV] at hb0
               have h63 : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
               have e : b0 = b := (gpow_inj (lt_of_lt_of_le hb.2 h63) (lt_of_lt_of_le hb0.2 h63)
                 (ofK_injective (hb.1.symm.trans hb0.1))).symm
               subst e
-              exact hs j hj (b0 + j) (by rw [hb.1]; simp [pow_add])
+              exact hm.H ptr j (hs j hj) (b0 + j) (by rw [hb.1]; simp [pow_add])
                 (lt_of_lt_of_le (Nat.add_lt_add_left hj _) hlt)
-            · exact hbits ptr nbits hfd b hb.1 hb.2 j hj
+            · exact hbits ptr nbits hfd hcq b hb.1 hb.2 j hj
     | bitDecompose v d n => cases d <;> simp_all [execHint, destOf, HintReads, HintIn, DestIn]
     | bitDecomposeExp v d n => cases d <;> simp_all [execHint, destOf, HintReads, HintIn, DestIn]
     | digitDecomposeExp v d nb nd db st0 sc =>
@@ -502,13 +507,14 @@ variable {X : IW}
 section Fold
 
 variable (hX : X.Ok) {a : Track} {qs : List Core.Hint} {en : List Ev} {as : List Atom} {nb nxt pos : ℕ}
+  {cq0 : List Core.Hint} {bq0 : List RHint}
   (hpos : pos < X.l.code.size) (hqs : qs = as.flatMap qOf) (hpfx : en ++ as.map Ev.atom <+: X.es)
   (hok : firedOk X.cx (hintsAt X.cx pos) qs = true)
   (hk : (hintsAt X.cx pos).countP isCoreHint = qs.length)
   (hpair : X.PairsAt pos nb)
   (hnx : IW.bufsOf (hintsAt X.cx pos) ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum)
-  (hbits : ∀ ptr nbits, bitsFired X.cx qs ptr nbits = true → ∀ b, X.M (X.fp + ptr) = ofK (g ^ b) →
-    b < maxCells → ∀ j < nbits, a.W (b + j))
+  (hbits : ∀ ptr nbits, bitsFired X.cx qs ptr nbits = true → cq0.length ≤ bq0.length → ∀ b,
+    X.M (X.fp + ptr) = ofK (g ^ b) → b < maxCells → ∀ j < nbits, a.W (b + j))
   (hop : (hintsAt X.cx pos).all opHint = true)
 include hX hpos hqs hpfx hok hk hpair hnx hbits hop
 
@@ -516,7 +522,7 @@ set_option linter.unusedSectionVars false in
 /-- One core hint of the fold. -/
 theorem fold_core {hs1 hs2 : List LHint} {rh : RHint} {stj stm : MSt} {aj : Track}
     (he : hs1 ++ .resolved rh :: hs2 = hintsAt X.cx pos) (hc : isCoreHint (.resolved rh) = true)
-    (e : lhintIn X.cx qs stj (.resolved rh) = some stm)
+    (e : lhintIn X.cx qs stj (.resolved rh) = some stm) (hsq : stj.cq = cq0 ∧ stj.bq = bq0)
     (hq : X.FQ a qs en nb nxt (hs1.countP isCoreHint) (IW.bufsOf hs1).length stj aj) :
     ∃ am, HintAt X.C X.M X.U X.fp aj (execHint rh) am ∧
       X.FQ a qs en nb nxt (hs1.countP isCoreHint + 1) (IW.bufsOf hs1).length stm am := by
@@ -533,7 +539,8 @@ theorem fold_core {hs1 hs2 : List LHint} {rh : RHint} {stj stm : MSt} {aj : Trac
     rw [popsOf_atoms, flatMap_pops_qOf, hpre]
   obtain ⟨am, hat, hm, hg, hnx', hcur, hnames, hheap⟩ := hX.core_step hp' hbuf hf e hq.minv
     (fun s => by rw [hq.cur s, hpops, List.append_assoc])
-    (fun ptr nbits hfd b hb hbl j hj => hq.grows _ (hbits ptr nbits hfd b hb hbl j hj))
+    (fun ptr nbits hfd hcq b hb hbl j hj =>
+      hq.grows _ (hbits ptr nbits hfd (by rw [← hsq.1, ← hsq.2]; exact hcq) b hb hbl j hj))
   refine ⟨am, hat, ⟨hm, fun c h => hg _ (hq.grows c h), hnx'.trans hq.next, ?_, ?_, ?_,
     fun k hk' h hh v hv c hvc => hg _ (hq.bufn k hk' h hh v hv c hvc)⟩⟩
   · intro s
@@ -595,16 +602,17 @@ set_option linter.unusedSectionVars false in
 theorem fold_tracked :
     ∀ (hs2 hs1 : List LHint) (stj stj' : MSt) (aj : Track),
       hs1 ++ hs2 = hintsAt X.cx pos → hs2.foldlM (lhintIn X.cx qs) stj = some stj' →
+      stj.cq = cq0 ∧ stj.bq = bq0 →
       X.FQ a qs en nb nxt (hs1.countP isCoreHint) (IW.bufsOf hs1).length stj aj →
       ∃ a', LeanVM.Prover.Exec.HintsAt X.C X.M X.U X.fp aj (hs2.map X.xh) a' ∧
         X.FQ a qs en nb nxt ((hintsAt X.cx pos).countP isCoreHint)
           (IW.bufsOf (hintsAt X.cx pos)).length stj' a'
-  | [], hs1, stj, stj', aj, he, hf, hq => by
+  | [], hs1, stj, stj', aj, he, hf, _, hq => by
       simp only [List.append_nil] at he
       subst he
       cases hf
       exact ⟨aj, rfl, hq⟩
-  | lh :: hs2, hs1, stj, stj', aj, he, hf, hq => by
+  | lh :: hs2, hs1, stj, stj', aj, he, hf, hsq, hq => by
       rw [List.foldlM_cons] at hf
       cases e : lhintIn X.cx qs stj lh with
       | none => rw [e] at hf; cases hf
@@ -647,11 +655,14 @@ theorem fold_tracked :
                   exact ⟨am, hat, hcnt _ _ _ _ hF (by simp [isCoreHint])
                     (by simp [IW.bufsOf, bufHint?, List.filterMap_append])⟩
               | _ =>
-                  obtain ⟨am, hat, hF⟩ := fold_core hX hpos hqs hpfx hok hk hpair hnx hbits hop he' rfl e hq
+                  obtain ⟨am, hat, hF⟩ :=
+                    fold_core hX hpos hqs hpfx hok hk hpair hnx hbits hop he' rfl e hsq hq
                   exact ⟨am, hat, hcnt _ _ _ _ hF (by simp [isCoreHint])
                     (by simp [IW.bufsOf, bufHint?, List.filterMap_append])⟩
+        have hk' := lhintIn_keeps e
         obtain ⟨a', hats, hF'⟩ := fold_tracked hs2
-          (hs1 ++ [lh]) stm stj' am (by simpa using he) hf hF
+          (hs1 ++ [lh]) stm stj' am (by simpa using he) hf
+          ⟨hk'.2.2.2.trans hsq.1, hk'.2.2.1.trans hsq.2⟩ hF
         exact ⟨a', ⟨am, hat, hats⟩, hF'⟩
 
 end Fold
