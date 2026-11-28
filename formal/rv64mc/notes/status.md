@@ -168,13 +168,13 @@ Family totals are `class count/instructions`.
 | 26 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 30 | A | Table/FieldP8P3 `eSumU16W` (windowed, from the functional total `eSumU16F`, `Proof/Field/ESumU16W`) | none |
 | 27 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 79 | D | - | - |
 | 29 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 51 | A | Table/FieldP8P3 `eSumProjectW` (windowed, from `eSumProjectF`, `Proof/Field/ESumProjectW`) | data: RMFE_PROJECT table (InData) |
-| 30 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 36 | A | Table/FieldP8P3 `eSumEmbedBitsW` (`Spec/Field/ESumBits`'s contract windowed, with the safety precondition; from `eSumEmbedBitsF`, `Proof/Field/ESumEmbedBitsW`) | none |
+| 30 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 36 | A | Table/FieldP8P3 `eSumEmbedBitsW` (`Spec/Field/ESumBits`'s contract windowed, with the safety precondition; from `eSumEmbedBitsF`, `Proof/Field/ESumEmbedBitsW`; `ESumBits.spec` itself, windows-free, is not proved) | none |
 | 31 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 35 | A | Table/FieldP8P3 `eSumRcBitsW` (windowed, from `eSumRcBitsF`, `Proof/Field/ESumRcBitsW`) | none |
 | 32 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::op...` | 69 | A | Table/FieldP8P3 `eSumRangeW` (windowed, from `eSumRangeF`, `Proof/Field/ESumRangeW`; the inner sum through `eSumProjectF`) | clmul table; data: RMFE_PROJECT table (InData) |
 | 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | D | - | - |
 | 34 | `<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<allo...` | 32 | A | Table/FieldP8P3 `sumChainW` (windowed, from `sumChainF`, `Proof/Field/SumChainW`) | none |
 | 35 | `<verifier::field::E>::sum::<core::iter::adapters::copied::Copied<co...` | 19 | A | Table/Field `eSumCopied` | none |
-| 53 | `verifier::field::powers` | 87 | A | Table/FieldP8P0 `powersW` (windowed, `Proof/Bridge/PowersW`) | env; clmul table |
+| 53 | `verifier::field::powers` | 87 | A | Table/FieldP8P0 `powersW` (windowed, `Proof/Bridge/PowersW`, of `Spec/Field/Powers`'s post) | env; clmul table |
 | 95 | `<verifier::field::Scaled>::mul` | 177 | A | Table/Field `scaledMul` | none |
 | 96 | `<verifier::field::Scaled>::new` | 222 | C | Spec/Field/Scaled newSpec | - |
 | 104 | `<verifier::field::E>::square` | 36 | A | Table/Field `eSquare` | none |
@@ -266,7 +266,8 @@ Family totals are `class count/instructions`.
 | 93 | `<verifier::multilinear::Scaler>::new` | 9 | A | Table/Multilinear `scalerNew` | Scaled::new (96) |
 | 94 | `<verifier::multilinear::Scaler>::mul` | 17 | A | Table/Multilinear `scalerMul` | none |
 | 98 | `verifier::multilinear::eq_eval` | 40 | A | Table/Field `eqEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `eqEvalOwn` (Proof/Multilinear/EqEvalOwn) | clmul table |
-| 101 | `<verifier::multilinear::Placement>::eq_above` | 34 | A | Table/MultilinearP8P0 `eqAboveW` (windowed, `Proof/Bridge/EqAboveW`) | env; clmul table |
+| 101 | `<verifier::multilinear::Placement>::eq_above` | 34 | A | Table/MultilinearP8P0 `eqAboveW` (windowed, `Proof/Bridge/EqAboveW`, of `Spec/Multilinear/EqAbove`'s post) | env; clmul table |
+| 101 | `<verifier::multilinear::Placement>::eq_above` | 34 | C | Spec/Multilinear/EqAbove | - |
 | 102 | `verifier::multilinear::selector_point` | 67 | A | Table/Multilinear `selectorPoint` | env; Vec<E>::reserve (38) |
 | 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `polyEvalOwn` (Proof/Multilinear/PolyEvalOwn) | none |
 | 131 | `<verifier::multilinear::Placement>::stack_point` | 32 | C | Spec/Multilinear/StackPoint | - |

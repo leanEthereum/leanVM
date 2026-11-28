@@ -4,9 +4,8 @@
   `<Vec<E> as Clone>::clone`'s contract with the result's slot apart from the source (`CloneESpecR`). The template
   writes the slot's header (steps 34 to 36) before it copies the source (`memcpy`, step 40); `CloneESpec` asks both
   `Owned` only, which admits a slot over the source, whose bytes would then be copied after the header overwrote
-  them. Every site passes a slot of the caller's frame and a source in the heap (or an empty one): `walk` 353, 429,
-  477, `build_layout` 288, `Form::add_scaled` 90, the `Vec<Form>` builders (`spec_extend` 68, `from_elem` 34, 75,
-  120, `extend_trusted` 45, `clone` 71), so the slot is apart from the source there.
+  them. Its sites (`walk` 353, 429 and 477) pass a slot of the caller's frame and a source in the heap (or an empty
+  one), so the slot is apart from the source there.
 
   ## Main definitions
 

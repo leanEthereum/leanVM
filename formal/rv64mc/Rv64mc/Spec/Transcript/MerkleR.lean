@@ -5,7 +5,7 @@
   transcript's opening offset (`Transcript.opening_offset`, step 36) and then compares the computed root with the
   given one (`memcmp` at step 91, reading the root at `a2`); `Pre` asks the root only `Safe` (in the heap or at or
   above the stack pointer), which admits it over the transcript. Its two sites (`verify_whir` 351 and 710) pass
-  `verify_whir`'s root, which `StackedOpening.WhirPreR` keeps apart from the transcript, and `walk` (step 697) passes
+  `verify_whir`'s root, which `StackedOpening.WhirPreR` keeps apart from the transcript, and `verify_stacked_opening`'s call passes
   the root at `sp + 0x380` and the transcript at `sp + 0x98` to `sp + 0x200`.
 
   ## Main definitions

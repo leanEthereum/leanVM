@@ -4,8 +4,8 @@
   `Placement::eq_above`'s windowed partial contract (`HoldsW`, `Core/HoldsOfHoldsTStop.lean`), from its total
   contract (`EqAboveT.specT`), whose postcondition is the partial one (`Spec.Multilinear.EqAbove.Post`). The
   precondition is the total one's (`EqAboveT.PreT`: the point's elements, and the point none or owned by the caller,
-  in a window and 8-byte aligned, in place of `EqAbove.Pre`'s `Live`, which four call sites passing stack slices
-  cannot give); the postcondition is `EqAbove.Post` and the code map kept.
+  in a window and 8-byte aligned, in place of `EqAbove.Pre`'s `Live`, a heap object, so that callers
+  passing stack slices are covered too); the postcondition is `EqAbove.Post` and the code map kept.
 
   ## Main definitions
 
