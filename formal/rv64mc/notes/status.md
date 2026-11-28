@@ -314,7 +314,7 @@ Family totals are `class count/instructions`.
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
 | 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec (false: writes the root); use whirSpecR (Spec/Whir/StackedOpeningR) | - |
-| 75 | `verifier::whir::derive_config` | 150 | C | Spec/Whir/DeriveConfig | - |
+| 75 | `verifier::whir::derive_config` | 150 | A | Table/WhirP8P3d `deriveConfigW` (windowed, `DeriveConfig.Post` with `DeriveConfigT.PreT` and `PostT`, from the functional total `deriveConfigF`, `Proof/Whir/DeriveConfigW`); the first `DeriveConfig.spec` stays unproved | env; data: WHIR query tables (InData) |
 | 76 | `<verifier::whir::Subspace>::new` | 80 | C | Spec/Whir/Subspace newSpec | - |
 | 77 | `verifier::whir::sample_queries` | 139 | C | Spec/Whir/Transcript sampleQueriesSpec | - |
 | 79 | `<verifier::whir::Subspace>::at` | 96 | A | Table/WhirP8P3c `subspaceAtW` (windowed, `Subspace.AtPre` with `SubspaceAtT.PreT`, from the functional total `subspaceAtF`, `Proof/Whir/SubspaceAtW`); the first `atSpec` stays unproved | env; clmul table |
