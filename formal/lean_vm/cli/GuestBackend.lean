@@ -3,6 +3,7 @@ import LeanVM.Dsl.Program
 import Statement.Data.Bytecode
 import LeanVM.Compiler.Invariants
 import LeanVM.Compiler.Lines
+import LeanVM.Compiler.Moded
 import LeanVM.Core.Interp
 import LeanVMTests.Programs.Basic
 import LeanVMTests.Programs.Vm
@@ -35,6 +36,8 @@ Run from `lean_vm`.
   guest's functions).
   The guest itself is written by `lake exe guest-artifact` (`cli/GuestArtifact.lean`).
 * `lake exe guest-backend time` prints the time of each pass on the guest.
+* `lake exe guest-backend moded` runs the modedness check (`Compiler.modedB`) on every function of
+  the guest, naming those that fail it, with its time.
 * `lake exe guest-backend core NAME` prints a function's core IR, and `show NAME` its code beside
   the statement's.
 -/
@@ -256,6 +259,19 @@ def time : IO UInt32 := do
   IO.println s!"total: {t4 - t0} ms"
   return 0
 
+/-- The modedness check (`Compiler.modedB`, `fnCheck`'s last clause) on every function of the
+guest as placed: the functions that fail it, and its time beside placement's. -/
+def moded : IO UInt32 := do
+  let P ← guestCore
+  let t0 ← IO.monoMsNow
+  let (pfns, _) ← orThrow (placeProgram P)
+  let t1 ← IO.monoMsNow
+  let bad := (P.zip pfns).filterMap fun (tf, pf) => if modedB tf pf then none else some tf.core.name
+  let t2 ← IO.monoMsNow
+  IO.println s!"moded: {P.length - bad.length} of {P.length} functions pass, in {t2 - t1} ms (placement: {t1 - t0} ms)"
+  for b in bad do IO.println s!"not moded: {b}"
+  return (if bad.isEmpty then 0 else 1)
+
 mutual
 /-- Whether a statement has a `match` or a `dispatch`, at any depth. -/
 def hasSel : Stmt → Bool
@@ -300,6 +316,7 @@ def main (args : List String) : IO UInt32 := do
   | ["export", "snippets", dir, "--check"] =>
       GuestBackend.exportAll "snippets" (LeanVMTests.Programs.Snippets.all.map (·, false)) dir true
   | ["time"] => GuestBackend.time
+  | ["moded"] => GuestBackend.moded
   | ["coverage"] => GuestBackend.coverage
   | _ =>
       IO.eprintln "usage: guest-backend check | functions [N] | show NAME | core NAME | export programs|snippets DIR [--check] | time | coverage"
