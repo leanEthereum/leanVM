@@ -184,9 +184,10 @@ variable {G : Glob} {C : Cert} {i : ℕ} {Prog : Program} {cert : String → Cer
 the frame `fp[q] = pv`, on facts and bounds that hold. -/
 theorem pre_of_callOk (CE : SegEnv G L fp C i Kb Prog cert A) (hF : C.facts.pows.Ok) {B : Book} (hB : BookHolds L fp B) {ψ : Trie Sym}
     (hψ : EnvHolds L fp ψ) {bnd : List (ℕ × ℕ)} (hbnd : BndHolds L fp bnd) {ne : ℕ → ℕ → Bool}
-    (hne : ∀ a b, ne a b = true → wd L fp a ≠ wd L fp b) {j q nr : ℕ} {f : String} {ca : List ℕ}
+    (hne : ∀ a b, ne a b = true → wd L fp a ≠ wd L fp b) {sel : Option (ℕ × ℕ)}
+    (hsel : ∀ c e, sel = some (c, e) → wd L fp c = ofK (addressOfIndex e)) {j q nr : ℕ} {f : String} {ca : List ℕ}
     (hgood : (G.restrict C.callees).good j = true)
-    (hco : callOk (LCert.fxAt G C i) B ψ bnd ne none ((G.restrict C.callees).sig j) f q ca nr = true) {pv : E}
+    (hco : callOk (LCert.fxAt G C i) B ψ bnd ne sel ((G.restrict C.callees).sig j) f q ca nr = true) {pv : E}
     (hq : L.read (fp * addressOfIndex q) = some pv) (hpK : IsInK pv) :
     Pre (G.restrict C.callees) L j (pv.limb 0) ∧ f = ((G.restrict C.callees).sig j).name ∧
       ca.length = ((G.restrict C.callees).sig j).nargs ∧ nr = ((G.restrict C.callees).sig j).nret ∧
@@ -198,7 +199,7 @@ theorem pre_of_callOk (CE : SegEnv G L fp C i Kb Prog cert A) (hF : C.facts.pows
   simp only [callOk, Bool.and_eq_true, beq_iff_eq] at hco
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hname, hna⟩, hnr⟩, hst⟩, henvst⟩, hpre⟩, hmem⟩, hsem⟩, hpost⟩ := hco
   refine ⟨pre_of_checks (G := G.restrict C.callees) hF hB hψ hbnd CE.memIf CE.kn.1 CE.kn.2.2 CE.jt hne
-    (fun _ _ h ↦ by simp at h) hgood hst henvst hpre hmem hsem hq hpK, hname, hna, hnr, storesOk_words hB hst hq,
+    hsel hgood hst henvst hpre hmem hsem hq hpK, hname, hna, hnr, storesOk_words hB hst hq,
     storesOk_at hB hst hq, fun p hp ↦ ?_⟩
   have := List.all_eq_true.mp hpost p hp
   simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at this
@@ -308,7 +309,8 @@ theorem call_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : Seg
   obtain ⟨pv, hq, hpK, hret⟩ := frameOk_spec B hxn hSx.1 hfr
   obtain ⟨hB, hψ⟩ := factsAt_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes hκ B.entry hxn hSx.1 hfx
   obtain ⟨hPre, hname, hna, hnr, hargs, hst, hpr⟩ :=
-    pre_of_callOk CE B.pows hB hψ (CE.pre.append (posts_pb hpo hpb)) (fun _ _ h ↦ by simp at h) hgood hco hq hpK
+    pre_of_callOk CE B.pows hB hψ (CE.pre.append (posts_pb hpo hpb)) (fun _ _ h ↦ by simp at h)
+      (fun _ _ h ↦ by simp at h) hgood hco hq hpK
   obtain ⟨k2, hk2, hO, hPost, hs2⟩ :=
     call_step B.fetch hw hc (gp_ne_zero e0 fp) hd hq hret hPre (CE.restrict _) (by omega) hkx
   obtain ⟨hle, hst2⟩ := straight_spec B.spine hstr
@@ -457,7 +459,7 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : S
         SafeReached guestProgram L k2 ⟨addressOfIndex (entry + x + 1), fp⟩ := by
       intro hc0
       obtain ⟨hPre, hname, hna, hnr, hargs, -, -⟩ := pre_of_callOk CE B.pows hB hψ hbnd
-        (fun a b h ↦ neAt_sound hB h (hwc hc0)) hgood hco hq hpK
+        (fun a b h ↦ neAt_sound hB h (hwc hc0)) (fun _ _ h ↦ by simp at h) hgood hco hq hpK
       obtain ⟨k2, hk2, -, hPost, hs2⟩ := call_step B.fetch hw hc hc0 hd hq hret hPre (CE.restrict _) (by omega) hkx
       have h1 := hPost.rl
       rw [← hnr, frameWords_zero] at h1

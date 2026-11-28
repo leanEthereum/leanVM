@@ -216,6 +216,18 @@ theorem call_extra {pc pc' q h0 h1 : ℕ} (hpc : Guest.Holds L pc fp (.deref q 0
   rw [derefSource_fp] at hs'
   exact ⟨p, hp, hpK, retRegs_of_ofK hs hs'⟩
 
+/-- A call's frame whose return pc is stored from a cell `fp[c] = g^a`: it returns to `a`. -/
+theorem call_extra_cell {pc pc' q c h1 a : ℕ} (hpc : Guest.Holds L pc fp (.deref q 0 c .cell))
+    (hc : CellIs L fp c (.gp a)) (hfp : Guest.Holds L pc' fp (.deref q 1 h1 .fp)) :
+    ∃ p, L.read (fp * addressOfIndex q) = some p ∧ IsInK p ∧
+      retRegs L (p.limb 0) = some ⟨addressOfIndex a, fp⟩ := by
+  obtain ⟨p, v3, hp, hpK, h3, hs⟩ := hpc
+  obtain ⟨p', v3', hp', hpK', h3', hs'⟩ := hfp
+  obtain rfl : p = p' := Option.some.inj (hp.symm.trans hp')
+  obtain rfl := Option.some.inj (h3.symm.trans hc)
+  rw [derefSource_fp] at hs'
+  exact ⟨p, hp, hpK, retRegs_of_ofK hs hs'⟩
+
 theorem call_extra_kind {pc pc' q h0 h1 : ℕ} {t : Tgt} (hpc : Guest.Holds L pc fp (.deref q 0 h0 .pc))
     (hfp : Guest.Holds L pc' fp (.deref q 1 h1 .fp)) : (Kind.call t q (pc + 2)).Extra L fp := by
   obtain ⟨p, hp, -, hr⟩ := call_extra hpc hfp
