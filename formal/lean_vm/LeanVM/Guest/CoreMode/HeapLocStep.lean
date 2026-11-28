@@ -739,6 +739,39 @@ theorem walk_row (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr = [])
   exact ⟨q, s, c, fs1, hat, hp, hin, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, cnE, cuE, hx', hL x hx, hpa, ho, e1, e2,
     hst2, hf⟩
 
+/-- **Where items are taken**: a position `q < sizeL ss` (its statement, context, frames popped and around), or the
+exit (no statement, the root context, every frame left popped, none around). -/
+def Site (ss : List Stmt) (F : ℕ → WS) (q : ℕ) (so : Option Stmt) (c : Ctx) (pp fs : List Fr) : Prop :=
+  (∃ s, so = some s ∧ AtB ss q s c ∧ pp = (popF c.t (F q).fr).1 ∧ PopOk ss q pp ∧ InOk ss q fs) ∨
+    (q = sizeL ss ∧ so = none ∧ c = ⟨sizeL ss, 1048575, 0⟩ ∧ pp = (F q).fr ∧ PopOk ss q pp ∧ fs = [])
+
+/-- The lists a site's items start from. -/
+def cur0 (g : G) : Option Stmt → Cur
+  | some s => curOf g s
+  | none => Cur.e
+
+/-- **The rows of a walk**: counter `i` moves from `r` to `r + 1` at one item of one site, the exit's run included
+(ending at the counters `cnX`). -/
+theorem walk_row_all (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr = [])
+    (hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))) {Ix : List ℕ} {cnX : Cn} {cuX : Cur}
+    (hx : run g (sizeL ss) none ⟨sizeL ss, 1048575, 0⟩ (F (sizeL ss)).fr [] (F (sizeL ss)).I (cs (F (sizeL ss)))
+      Cur.e = some (Ix, cnX, cuX)) {i r : ℕ} (hi : i ≤ 4) (h1 : ctr i (cs (F 0)) ≤ r) (h2 : r < ctr i cnX) :
+    ∃ q so c pp fs, Site ss F q so c pp fs ∧
+      ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, x ∈ (F 0).I ∧ fld x 5 1048576 = q ∧
+        Path g q so c pp fs (cs (F q)) (cur0 g so) .none cn1 cu1 ex1 ∧
+        one g q so c pp fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧ ctr i cn2 = r + 1 ∧
+        Steps g q so c pp fs L2 cn2 cu2 ex2 cnE cuE := by
+  obtain ⟨L, hI, hL, -, hst⟩ := run_spec hx
+  by_cases hr : r < ctr i (cs (F (sizeL ss)))
+  · obtain ⟨q, s, c, fs1, hat, hp, hin, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, cnE, cuE, hxI, hxq, hpa, ho, e1, e2,
+      hst2, -⟩ := walk_row hn h0 hs hi h1 hr
+    exact ⟨q, some s, c, _, fs1, .inl ⟨s, rfl, hat, rfl, hp, hin⟩, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, cnE, cuE,
+      hxI, hxq, hpa, ho, e1, e2, hst2⟩
+  · obtain ⟨cn1, cu1, ex1, x, cn2, cu2, ex2, L2, hx, hpa, ho, e1, e2, hst2⟩ := steps_row hi hst (by omega) h2
+    have hp : PopOk ss (sizeL ss) (F (sizeL ss)).fr := stk_exit (walk_frames hn h0 hs _ le_rfl)
+    exact ⟨sizeL ss, none, _, _, [], .inr ⟨rfl, rfl, rfl, rfl, hp, rfl⟩, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, _, _,
+      walk_suffix hn h0 hs _ le_rfl x (by rw [hI]; exact List.mem_append_left _ hx), hL x hx, hpa, ho, e1, e2, hst2⟩
+
 end
 
 end LeanVM.Guest.CoreMode.HLoc
