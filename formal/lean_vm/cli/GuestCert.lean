@@ -5269,6 +5269,85 @@ def run (X : Ctx) (body : List Core.Stmt) (ends : List ℕ) (nseg : ℕ) : M (Ar
 
 end Sim
 
+/-- The segments against the code (`Cplc.segOk`), compiled: the state `(si, acc, ci, lb, ev)` before
+each offset of `at`, or where it fails. -/
+def segSim (code : Array OffsetInstruction) (lanes : Array ℕ) (seg : ℕ → ℕ) (nseg : ℕ) (ctl : ℕ → ℕ)
+    (stat chain nx : ℕ → ℕ) (pows : ℕ → Option ℕ) (entry fs : ℕ) (main : Bool) (at_ : List ℕ) :
+    Except String (Std.HashMap ℕ (ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ))) := do
+  let fl := Sim.fl
+  let mut si := 0
+  let mut x := seg 0
+  let mut acc := 0
+  let mut ev : List (ℕ × ℕ) := []
+  let mut ci := 0
+  let mut lb := 0
+  let mut out : Std.HashMap ℕ (ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ)) := {}
+  let kOf (ev : List (ℕ × ℕ)) (o : ℕ) : ℕ := match ev.find? (·.1 == o) with
+    | some p => p.2
+    | none => if stat o &&& 3 == 2 then (stat o >>> 2) + 1 else 0
+  let gw (ev : List (ℕ × ℕ)) (o e : ℕ) : Bool :=
+    let w := kOf ev o
+    w != 0 && w - 1 < 2 ^ 64 && (if w - 1 == 1 then e == 0 else pows (w - 1) == some e)
+  let nz (ev : List (ℕ × ℕ)) (o : ℕ) : Bool := Nat.blt 1 (kOf ev o)
+  let fpc (ev : List (ℕ × ℕ)) (o : ℕ) : Bool := stat o == 1 || (main && kOf ev o == 2)
+  let opOne : OffsetInstruction → ℕ
+    | .xor .. => 1 | .mul .. => 2 ^ 20 | .set .. => 2 ^ 40 | .deref .. => 2 ^ 60 | .jump .. => 2 ^ 80 | .keccak .. => 2 ^ 100
+  for pc in [0:code.size + 1] do
+    if at_.contains pc then out := out.insert pc (si, acc, ci, lb, ev)
+    -- falls ending here
+    let mut fuel := 4
+    while fuel > 0 && si < nseg && fl x 40 4 == 0 && fl x 20 20 == pc do
+      fuel := fuel - 1
+      unless fl x 44 20 == pc && fl x 80 120 == acc && (lb == 0 || lb - 1 == fl x 64 16) do
+        throw s!"fall segment {si} ending at {pc}"
+      si := si + 1; x := seg si; acc := 0; ev := []; lb := 0
+      if si < nseg && fl x 0 20 != pc then throw s!"segment {si} not at the fall {pc}"
+    if pc == code.size then
+      if si < nseg then throw s!"segment {si} of {nseg} left at the end"
+      break
+    let ins := code[pc]!
+    let l := lanes[pc]!
+    if si ≥ nseg || pc < fl x 0 20 then continue
+    let t := (l >>> 16) &&& 63
+    if t == 0 then throw s!"offset {pc} of segment {si} has no rule"
+    if fl x 20 20 < pc then
+      let d (i : ℕ) : String := s!"[{fl (seg i) 0 20}, {fl (seg i) 20 20}) exit {fl (seg i) 40 4} target {fl (seg i) 44 20}"
+      throw s!"segment {si} passed at {pc}: {d (si - 1)}; {d si}; {d (si + 1)}; {(List.range (pc + 1 - fl x 0 20)).map fun i => instrText code[fl x 0 20 + i]!}"
+    let acc' := acc + opOne ins
+    if pc < fl x 20 20 then
+      if let .jump oc .. := ins then
+        unless kOf ev oc == 1 do throw s!"a jump at {pc} inside segment {si}, its condition {oc} not known 0"
+      acc := acc'; lb := (l &&& 65535) + 1
+      if let .set o k0 k1 := ins then ev := (o, k0 + 2 ^ 64 * k1 + 1) :: ev
+      continue
+    let .jump oc od of := ins | throw s!"segment {si} ends at {pc} on no jump"
+    let mut c := ci
+    while fl (ctl c) 0 4 == 7 do c := c + 1
+    let r := ctl c
+    let k := fl x 40 4
+    let kr := fl r 0 4
+    let atA := fl r 20 20 == pc
+    let tgt := entry + fl x 44 20
+    let used : Option Bool :=
+      if k == 1 then (if nz ev oc && gw ev od tgt && fpc ev of then some false else none)
+      else if k == 2 then (if atA && kr == 1 && oc == fl r 96 16 && gw ev od tgt && fpc ev of then some true else none)
+      else if k == 3 then (if atA && ((kr == 3 && nz ev oc) || (kr == 5 && oc == fl r 96 16)) && gw ev od (fl r 76 20) &&
+          of == fl r 40 16 then some true else none)
+      else if k == 4 then (if atA && kr == 4 && nz ev oc && od == fl r 76 20 && of == fl r 40 16 then some true else none)
+      else if k == 5 then
+        (if atA && kr == 2 then (if nz ev oc && od == fl r 76 20 && fpc ev of then some true else none)
+         else let ch := chain (fl x 64 16)
+           if ch != 0 && nz ev oc && od == ch &&& 65535 && fpc ev of then some false else none)
+      else if k == 6 then (if atA && kr == 8 && !main && nz ev oc && od == 0 && of == 1 then some true else none)
+      else if k == 7 then (if atA && kr == 8 && main && nz ev oc && gw ev od 524287 && kOf ev of == 2 then some true else none)
+      else if k == 8 then (if atA && kr == 6 && oc == fl r 96 16 && gw ev od entry && fs ≤ of && nx (of - fs) == 3 then some true else none)
+      else none
+    let some u := used | throw s!"segment {si}'s exit {k} at {pc}: jump {oc} {od} {of}, control {c} (kind {kr} at {fl r 20 20}), known {kOf ev oc} {kOf ev od} {kOf ev of}, sel {fl r 96 16}, target {tgt} {pows (kOf ev od - 1)}, stat of {stat of}"
+    unless fl x 80 120 == acc' && fl x 64 16 == (l &&& 65535) do throw s!"segment {si}'s counts or block at {pc}"
+    if u then ci := c + 1
+    si := si + 1; x := seg si; acc := 0; ev := []; lb := 0
+  return out
+
 /-- What function `j`'s certificate says: its lanes (a rule per offset), its failures, and the
 text of its tables and certificate (`Local.Tables`, `Cplc.CD`, the layout named `layout`). -/
 structure Out where
@@ -5286,6 +5365,8 @@ structure Out where
   cd : String
   /-- Its value table (`Cplc.vlane`), as definitions and `cplcVc`. -/
   vc : String
+  /-- A large function's segment check by ranges: `segRange`'s arguments after the function. -/
+  segCuts : List String
 
 /-- Function `j`'s certificate, from its frame size `fsz`, its values' cells `locs`, its fixed
 cells `statL`, its segments and its layout's walk `ws`. -/
@@ -5470,9 +5551,11 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
         (List.range 6).foldl (fun x i => x ||| (cnt[i]! <<< (80 + 20 * i))) 0
     for k in [0:s.items.size] do
       match s.items[k]! with
-      | .ins (.instr _ ins) => cnt := cnt.modify (opIx ins) (· + 1)
+      -- the exit is the segment's last item if it is a jump; one before (an `assert_in_k`) falls through
+      | .ins (.instr _ ins) => cnt := cnt.modify (opIx ins) (· + 1); last := none
       | .ins (.jump ..) => cnt := cnt.modify 4 (· + 1); last := some r[k]!
       | .branch _ _ _ x =>
+        last := none
         cnt := cnt.modify 4 (· + 1)
         let (kd, t) ← exitOf f.entryPc x true
         segRows := segRows.insert segRows.size (row a r[k]! kd t cnt)
@@ -5505,6 +5588,19 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
     let rEnd := if r + 1 < runs.size then runs[r + 1]!.1 else n
     let st := if runs[r]!.1 == a then (r, a, 0) else (r + 1, rEnd, runs[r]!.2.1)
     (a, min rangeMax (n - a), jn, st)
+  -- the segments against the code, compiled: where it fails, its states at the ranges' starts
+  let segSt ← match segSim f.chunks.flatten.toArray lanes (segRows.getD · 0) segRows.size (ctlRow.getD · 0)
+      (statM.getD · 0) (chainRow.getD · 0) (nxM.getD · 0) T.pows.get? f.entryPc fsz main (cuts.map (·.1)) with
+    | .ok m => pure m
+    | .error e => throw s!"{f.name}: its segments fail: {e}"
+  let evText (ev : List (ℕ × ℕ)) : String := "[" ++ ", ".intercalate (ev.map fun (o, w) => s!"({o}, {w})") ++ "]"
+  let segCuts := cuts.zipIdx.map fun ((a, m, _), k) =>
+    let (si, acc, ci, lb, ev) := segSt.getD a (0, 0, 0, 0, [])
+    let outT := match cuts[k + 1]? with
+      | some (b, _) => let (si', acc', ci', lb', ev') := segSt.getD b (0, 0, 0, 0, [])
+        s!"(B2C.Cplc.segAt {si'} {acc'} {ci'} {lb'} {evText ev'})"
+      | none => "(B2C.Cplc.segEnd cplc)"
+    s!"{a} {m} {si} {acc} {ci} {lb} {evText ev} {outT}"
   let ends := armEndsL 0 cf.body #[]
   -- the skeleton's walk, compiled: it fails here first; its states cut a large body
   -- the value table: each value's cell and selector index `+ 1` (`Cplc.vlane`), the selectors numbered in order
@@ -5545,10 +5641,10 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
       let outT := if k + 1 < starts.size then
           let (_, _, s1) := bounds[b]!
           s!"(B2C.Cplc.partEnd {s1.si} {s1.c} {s1.ci} {s1.ch} {s1.nb} {s1.es.length} {s1.uq} {s1.nm} {s1.cn})"
-        else "(B2C.Cplc.lastEnd cplc.T.nseg)"
+        else s!"(B2C.Cplc.lastEnd cplc {npos})"
       skParts := skParts ++ [s!"{npos} ((core.body.drop {a}).take {b - a}) {p} {s0.si} {s0.c} {s0.ci} {s0.ch} {s0.nb} " ++
         s!"(cplcEnds.drop {nE - s0.es.length}) {s0.uq} {s0.nm} {s0.cn} {outT}"]
-  return ⟨lanes, fails, String.join defs.toList, s!"[{", ".intercalate (ends.toList.map toString)}]", skParts, cuts, tablesT, cdT, vcT⟩
+  return ⟨lanes, fails, String.join defs.toList, s!"[{", ".intercalate (ends.toList.map toString)}]", skParts, cuts, tablesT, cdT, vcT, segCuts⟩
 
 end CplcGen
 
@@ -5580,6 +5676,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
   -- each function's completeness certificate: its tables and `Cplc.CD`
   let mut cplcs : Array (String × String × String) := #[]
   let mut cplcCuts : Array (List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)) := #[]
+  let mut segCutsOf : Array (List String) := #[]
   let mut cplcEndsOf : Array String := #[]
   let mut cplcSkParts : Array (List String) := #[]
   -- each function's certificate and data, which depend on no other function's, in a task of its own
@@ -5631,6 +5728,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       cplcEndsOf := cplcEndsOf.push o.ends
       cplcSkParts := cplcSkParts.push o.skParts
       cplcCuts := cplcCuts.push o.cuts
+      segCutsOf := segCutsOf.push o.segCuts
     if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, cf.name, starts.size)
     for (w, gs, cs) in sp do
       splits := splits.insert (i + 1, w) gs
@@ -5758,7 +5856,8 @@ noncomputable def certs : List Check.Cert :=
     (if armed j then "Data.cplArms.getD " ++ toString j ++ " []" else "[]") ++ s!", {j == 1},\n      " ++
     s!"(Check.Glob.restrict (Check.Glob.ofSigs {viewList infos j} Data.jtTrie globSem) cert.callees),\n      " ++
     s!"cert.callees, {coreRef (keys.getD j "")}.name, {coreRef (keys.getD j "")}.params.length, cert.nret, fs, code.entryPc, plumb, cplcVc,\n      " ++
-    s!"B2C.nextCells cert.locs fs (B2C.tailArgs {coreRef (keys.getD j "")})⟩"
+    s!"B2C.nextCells cert.locs fs (B2C.tailArgs {coreRef (keys.getD j "")}),\n      " ++
+    s!"cert.facts.env.map (·.1), code.chunks.flatten.length, B2C.tailArgs {coreRef (keys.getD j "")}⟩"
   let okNs (j : ℕ) (body : String) : String :=
     s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++ body ++ s!"end\nend {fnNs (keys.getD j "")}\n\n"
   let cplcFiles := ((List.range packCount).filterMap fun k =>
@@ -5768,7 +5867,7 @@ noncomputable def certs : List Check.Cert :=
     let okHeader (m what : String) (js' : List ℕ) : String := packHeader dir m what ++
       s!"public import {packMod dir "Cplc"}\n" ++
       String.join ((js'.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
-      "public import LeanVM.Guest.Data.Pows\n\n" ++ asyncOff
+      "public import LeanVM.Guest.Data.Pows\npublic import LeanVM.Guest.B2C.Cplc.Seg\n\n" ++ asyncOff
     let skHeader (m what : String) (js' : List ℕ) : String := packHeader dir m what ++
       s!"public import {packMod dir "Cplc"}\npublic import LeanVM.Guest.B2C.Cplc.Skel\npublic import LeanVM.Guest.Data.CplArms\n" ++
       "public import LeanVM.Guest.Data.Pows\n" ++
@@ -5788,14 +5887,16 @@ noncomputable def certs : List Check.Cert :=
           s!"end\nend {fnNs (keys.getD j "")}\n\n")),
       (packPath dir "CplcOk", okHeader "CplcOk" s!"The kernel's completeness checks of compiled functions {lnames js}." (js.filter small) ++
         String.join ((js.filter small).map fun j => okNs j
-          s!"/-- `{fns[j]!.name}`: its offsets pass. -/\ntheorem cplc_ok : B2C.Cplc.pcOk cplc Data.powTree code = true := by decide +kernel\n\n"))] ++
+          (s!"/-- `{fns[j]!.name}`: its offsets pass. -/\ntheorem cplc_ok : B2C.Cplc.pcOk cplc Data.powTree code = true := by decide +kernel\n\n" ++
+          s!"/-- `{fns[j]!.name}`: its segments are its code's. -/\ntheorem seg_ok : B2C.Cplc.segOk cplc Data.powTree fs code = true := by decide +kernel\n\n")))] ++
       -- the skeletons, a large body's in pieces, a module each
       [(packPath dir "CplcSk", skHeader "CplcSk" s!"The kernel's completeness skeletons of compiled functions {lnames js}." js ++
         String.join (js.map fun j => okNs j
           ((if skSmall j then s!"/-- `{fns[j]!.name}`: its skeleton passes. -/\ntheorem skel_ok :\n    B2C.Cplc.skelOk {sxOf j} core.body cplcEnds = true := " ++
             "by decide +kernel\n\n" else "") ++
             s!"/-- `{fns[j]!.name}`: its body returns only at its end. -/\ntheorem last_ok : B2C.Cplc.lastOkS core.body = true := by decide +kernel\n\n" ++
-            s!"/-- `{fns[j]!.name}`: its value table holds its cells. -/\ntheorem vc_ok : B2C.Cplc.vcOk cplcVc cert.locs = true := by decide +kernel\n\n")))] ++
+            s!"/-- `{fns[j]!.name}`: its value table holds its cells. -/\ntheorem vc_ok : B2C.Cplc.vcOk cplcVc cert.locs = true := by decide +kernel\n\n" ++
+            s!"/-- `{fns[j]!.name}`: its fixed cells', next frame's and callees' tables. -/\ntheorem tabs_ok : B2C.Cplc.tabsOk {sxOf j} = true := by decide +kernel\n\n")))] ++
       (((js.filter (!skSmall ·)).flatMap fun j => (cplcSkParts[j - 1]!).zipIdx.map fun (t, k) => (j, k, t)).zipIdx.map
         fun ((j, k, t), i) =>
           (packPath dir s!"CplcSk{i + 1}", skHeader s!"CplcSk{i + 1}" s!"The kernel's completeness skeleton of `{fns[j]!.name}`, piece {k}." [j] ++
@@ -5806,7 +5907,9 @@ noncomputable def certs : List Check.Cert :=
         fun ((j, k, (a, m, jn, rn, e, B)), i) =>
           (packPath dir s!"CplcOk{i + 1}", okHeader s!"CplcOk{i + 1}" s!"The kernel's completeness check of `{fns[j]!.name}`'s offsets from {a}." [j] ++
             okNs j (s!"/-- `{fns[j]!.name}`: its offsets from {a} pass. -/\ntheorem cplc_ok_{k} :\n    " ++
-              s!"B2C.Cplc.pcRange cplc Data.powTree code {a} {m} {jn} {rn} {e} {B} = true := by decide +kernel\n\n"))).flatten
+              s!"B2C.Cplc.pcRange cplc Data.powTree code {a} {m} {jn} {rn} {e} {B} = true := by decide +kernel\n\n" ++
+              s!"/-- `{fns[j]!.name}`: its segments against its offsets from {a}. -/\ntheorem seg_ok_{k} :\n    " ++
+              s!"B2C.Cplc.segRange cplc Data.powTree fs code {(segCutsOf.getD (j - 1) []).getD k ""} = true := by decide +kernel\n\n"))).flatten
   let nPow := (powTop (T.pows.toArray.qsort (·.1 < ·.1)) powCut 0).2.length
   let checked := checkedFiles infos packs (oblFnsOf semMap P) wins (T.pows.toArray.qsort (·.1 < ·.1)) nPow splits
     (fun j => !kOnly && !special j) !kOnly
