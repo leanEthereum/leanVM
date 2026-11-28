@@ -8,7 +8,7 @@
 
   ## Main results
 
-  * `ringTargetF`, `ringTargetW`
+  * `ringTargetF`, `ringTargetW`, `ringCoefficientsF`, `ringCoefficientsW`
 -/
 
 import Rv64mc.Table.WhirT
@@ -16,7 +16,9 @@ import Rv64mc.Table.AllocT
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Table.FieldT
 import Rv64mc.Table.MultilinearT6e
+import Rv64mc.Table.CopyUseT
 import Rv64mc.Proof.Whir.RingTargetW
+import Rv64mc.Proof.Whir.RingCoefficientsW
 import Rv64mc.Gen.Link.Verifier.RingSwitch
 
 namespace Rv64mc.Table.WhirP8P3h
@@ -47,6 +49,30 @@ theorem ringTargetW (hd : FieldT.ClmulTable env)
     RingTargetW.specW env (liftProg fns) Idx.Verifier.RingSwitch.RingTarget Needs.Verifier.RingSwitch.RingTarget :=
   RingTargetW.ofT (ringTargetF env hd hnext hend)
 
+/-- `ring_coefficients` (function 133) computes `Model.ringCoefficientsRust` into a fresh vector. -/
+theorem ringCoefficientsF (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    RingCoefficientsW.FnT env (liftProg fns) Idx.Verifier.RingSwitch.RingCoefficients
+      Needs.Verifier.RingSwitch.RingCoefficients :=
+  RingCoefficientsW.total env _ _ _ Verifier.RingSwitch.RingCoefficients.tmpl_eq
+    Verifier.RingSwitch.RingCoefficients.wf
+    (needR := Needs.Alloc.Vec.VecE.Reserve) (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc)
+    (needH := Needs.Alloc.RawVec.HandleError) (needU := Needs.Verifier.Field.E.AsMul.Mul)
+    (needF := Needs.Verifier.RingSwitch.Frobenius8) (needM := Needs.Memcpy)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (AllocT.reserveE env hnext hend) (RuntimeT.alloc env hnext hend) (RuntimeT.handleError env)
+    (FieldT.eMul env hd) (WhirT.frobenius8 env) (CopyUseT.memcpy env)
+
+/-- **Its windowed partial contract** (`RingSwitch.CoefficientsPost` with `RingCoefficientsT.PostT`, from
+    `RingCoefficientsT.PreT` and `CoefficientsPreAl`). -/
+theorem ringCoefficientsW (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    RingCoefficientsW.specW env (liftProg fns) Idx.Verifier.RingSwitch.RingCoefficients
+      Needs.Verifier.RingSwitch.RingCoefficients :=
+  RingCoefficientsW.ofT (ringCoefficientsF env hd hnext hend)
+
 end Rv64mc.Table.WhirP8P3h
 
 /-- info: 'Rv64mc.Table.WhirP8P3h.ringTargetF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -56,3 +82,11 @@ end Rv64mc.Table.WhirP8P3h
 /-- info: 'Rv64mc.Table.WhirP8P3h.ringTargetW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.WhirP8P3h.ringTargetW
+
+/-- info: 'Rv64mc.Table.WhirP8P3h.ringCoefficientsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3h.ringCoefficientsF
+
+/-- info: 'Rv64mc.Table.WhirP8P3h.ringCoefficientsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3h.ringCoefficientsW
