@@ -8,14 +8,16 @@
   hypotheses: the union of the callees' environment facts (`env`'s two, `keccak_f`'s and `clmul_low`'s tables,
   `build_layout`'s and `verify_bus_balance`'s static words, `N_CONSTRAINTS`, `table_sumcheck`'s and
   `verify_keccak`'s static words, the WHIR query, `merkle` and `sample_queries` tables, `from_elem`'s and
-  `Scaled::new`'s words).
+  `Scaled::new`'s words). `verify_execution` (214), a tail call of `walk`, has `walk`'s contract
+  (`WalkT.VerifyExecutionT.total`).
 
   ## Main results
 
-  * `walk`
+  * `walk`, `verifyExecution`
 -/
 
 import Rv64mc.Proof.WalkT.TotalS
+import Rv64mc.Proof.WalkT.VerifyExecutionT
 import Rv64mc.Table.TranscriptT
 import Rv64mc.Table.TranscriptT3
 import Rv64mc.Table.TranscriptT4
@@ -47,8 +49,7 @@ variable (env : Env) (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.
   (hend : env.heapEnd = 0x78000000#64)
 include hnext hend
 
-/-- **`walk` at the image**, its total contract. -/
-theorem walk (hk : HashT.KeccakTables env) (hc : FieldT.ClmulTable env)
+variable (hk : HashT.KeccakTables env) (hc : FieldT.ClmulTable env)
     (hdata : DataRef.InData env (Layout.BuildLayoutT.tables Verifier.Layout.BuildLayout.link))
     (hdk : DataRef.InData env [(Verifier.Layout.FlushesKeccak.link.d_c32_b0e6f25f,
       Verifier.Layout.FlushesKeccak.d_c32_b0e6f25f_words)])
@@ -119,7 +120,12 @@ theorem walk (hk : HashT.KeccakTables env) (hc : FieldT.ClmulTable env)
       Verifier.Keccak.LinearTransposeE.d_c8_e5d50e4a_words)])
     (hq : DataRef.InData env (Verifier.Whir.WhirQueries.tables Verifier.Whir.WhirQueries.link))
     (hmt : DataRef.InData env (Transcript.MerkleT.tables Verifier.Transcript.Transcript.Merkle.link))
-    (hst : DataRef.InData env (Whir.SampleQueriesT.tables Verifier.Whir.SampleQueries.link)) :
+    (hst : DataRef.InData env (Whir.SampleQueriesT.tables Verifier.Whir.SampleQueries.link))
+include hk hc hdata hdk hdb hdc hds hm0 hm1 ha0 ha1 ha2 ha3 hdf hdd hd1 hd2 hd3 hck hfv hin hcd hcc hdiv hfd hfe hnc
+  hopt hw hpr hemb hlc hpi hrhoD hrho hmagic hq hmt hst
+
+/-- **`walk` at the image**, its total contract. -/
+theorem walk :
     WalkT.specT env (liftProg fns) Idx.Verifier.Walk Needs.Verifier.Walk :=
   WalkT.totalS env _ _ _ Verifier.Walk.tmpl_eq Verifier.Walk.wf
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
@@ -153,8 +159,20 @@ theorem walk (hk : HashT.KeccakTables env) (hc : FieldT.ClmulTable env)
       Needs.Verifier.Transcript.Transcript.Finish)
     (RuntimeT.dropVecStackClaim env) (VecT.dropVecVecForm env) (VecT6c.dropLayout env)
 
+/-- **`verify_execution` at the image** (function 214, a tail call of `walk`), `walk`'s contract. -/
+theorem verifyExecution :
+    WalkT.specT env (liftProg fns) Idx.Verifier.VerifyExecution Needs.Verifier.VerifyExecution :=
+  WalkT.VerifyExecutionT.total _ _ Verifier.VerifyExecution.link Verifier.VerifyExecution.tmpl_eq
+    Verifier.VerifyExecution.wf
+    (walk env hnext hend hk hc hdata hdk hdb hdc hds hm0 hm1 ha0 ha1 ha2 ha3 hdf hdd hd1 hd2 hd3 hck hfv hin hcd hcc
+      hdiv hfd hfe hnc hopt hw hpr hemb hlc hpi hrhoD hrho hmagic hq hmt hst)
+
 end Rv64mc.Table.WalkT6
 
 /-- info: 'Rv64mc.Table.WalkT6.walk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.WalkT6.walk
+
+/-- info: 'Rv64mc.Table.WalkT6.verifyExecution' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WalkT6.verifyExecution
