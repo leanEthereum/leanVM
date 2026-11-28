@@ -38,8 +38,7 @@ variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {D : LCert} {code : List Offse
 
 /-- **What a statement's transfer needs beyond its check**, at position `q` of segment `i`: an
 atom's witnesses before its block's atom limit, at most the block's landing; an `ite`'s
-`IteObl`; a `ret`'s atom limit within its block and the post bounds once its anchor is reached;
-a `match`'s `MatchObl`, a call's `CallObl`, a dispatch's `DispatchObl` and a conditional call's
+`IteObl`; a `ret`'s `RetObl`; a `match`'s `MatchObl`, a call's `CallObl`, a dispatch's `DispatchObl` and a conditional call's
 `CallIfObl`. -/
 def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
     (fp : K) (entry : ℕ) (C : Cert) (i : ℕ) (c : Ctx) (_ q : ℕ)
@@ -49,8 +48,7 @@ def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : 
         (P.al i (AtomRec.ofNat (D.recAt q)).blk) a = true ∧
       P.al i (AtomRec.ofNat (D.recAt q)).blk ≤ P.land i (AtomRec.ofNat (D.recAt q)).blk
   | .ite _ z n => IteObl D P i c q z n rest
-  | .ret _ => (sBlk (D.recAt q) = 0 ∨ P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce) ∧
-      (PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post)
+  | .ret vs => RetObl D P G C L fp i c q vs
   | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
   | .call f args rets => CallObl D P G C L fp i c q f args rets rest
   | .dispatch v fs args rets => DispatchObl D code P G L fp entry i q v fs args rets rest
@@ -59,7 +57,7 @@ def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : 
 /-- **A statement's transfer** from its check and `Obl`, the callees' contracts and the jump table
 given. -/
 theorem stmtOk_of (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : ℕ}
-    (CE : CallEnv G L fp C i Kb Prog cert A) (hinj : CtxInj D)
+    (SE : SegEnv G L fp C i Kb Prog cert A) (hinj : CtxInj D)
     (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
     (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {e q : ℕ} {c : Ctx} {rest : List Stmt}
     {s : Stmt} (hO : Obl D code P G L fp entry C i c e q rest s)
@@ -71,11 +69,11 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : �
   cases s with
   | atom a => exact atom_ok B hinj hcells hat hchk hO.1 hO.2
   | ite v z n => exact ite_ok B hinj hcells hat hchk hO
-  | ret vs => exact ret_ok B hinj hcells hhdr hat hchk hO.1 hO.2
-  | match_ => exact match_ok B hinj hcells CE.jt hat hchk hO
-  | call => exact call_ok B hκ CE hinj hcells hat hO
-  | dispatch => exact dispatch_ok B hinj hcells CE.jt CE.callees hat hchk hO
-  | callIf => exact callIf_ok B hκ CE hinj hcells hhdr hat hnext hO
+  | ret vs => exact ret_ok B hκ SE hinj hcells hhdr hat hO
+  | match_ => exact match_ok B hinj hcells SE.jt hat hchk hO
+  | call => exact call_ok B hκ SE hinj hcells hat hO
+  | dispatch => exact dispatch_ok B hinj hcells SE.jt SE.callees hat hchk hO
+  | callIf => exact callIf_ok B hκ SE hinj hcells hhdr hat hnext hO
 
 /-- **What a statement's transfer still assumes** beyond its check and the walk: a `ret`'s post
 bounds, a call's and a conditional call's state (its cut index, the bounds after earlier calls) and
@@ -84,7 +82,8 @@ def Pend (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G :
     (fp : K) (entry : ℕ) (C : Cert) (i : ℕ) (c : Ctx) (_ q : ℕ)
     (rest : List Stmt) : Stmt → Prop
   | .atom _ | .ite .. => True
-  | .ret _ => PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post
+  | .ret vs => ∀ st lo, D.Good st → st.c = c → st.b = sBlk (D.recAt q) →
+      D.ctlOk G C st q (D.recAt q) (.ret vs) = some lo → BndHolds L fp (LCert.pbAt st.pb st.b)
   | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
   | .call f args rets => ∀ st lo, D.Good st → st.c = c → st.b = sBlk (D.recAt q) →
       D.ctlOk G C st q (D.recAt q) (.call f args rets) = some lo → BndHolds L fp (LCert.pbAt st.pb st.b)
@@ -166,7 +165,7 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP 
     exact iteObl_of hP hnd MP hat hrest (fun h ↦ hseg (hs.1.trans h)) (fun h ↦ harm (by rw [hs.1]; exact h))
       (ite_clear hP MP.mr hat)
   | ret vs =>
-    refine ⟨?_, hp⟩
+    refine ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, hp st lo hg hsc hs.1 hs.2.1, ?_⟩
     by_cases h0 : sBlk (D.recAt q) = 0
     · exact .inl h0
     · right

@@ -296,6 +296,31 @@ theorem blk_eq (hinj : CtxInj D) {st : LCert.St} (hg : D.Good st) {q : ℕ} {s :
 
 variable {G : Glob} {C : Cert} {CR : CallRel} {kret : List E → Prop}
 
+/-- The cut facts of cut `i` (`Check.checkWins_run`'s `hknown`). -/
+@[expose] def CutKn {κ : ℕ} (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i : ℕ) : Prop :=
+  MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧ SemHolds G L fp (C.cutAt i).sems
+
+/-- **What the transfers of segment `i` read of the function**: the callees' contracts, the jump
+table, the function's precondition's bounds and memory, and cut `i`'s facts. -/
+structure SegEnv (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i Kb : ℕ) (Prog : Program)
+    (cert : String → Cert) (A : String → K → List E → List E → Prop) : Prop where
+  callees : ∀ j, FunSpecLtReached guestProgram L Kb (G.sig j).entry (Pre G L j) (Post Prog G L cert A j)
+  jt : JTHolds G L
+  pre : BndHolds L fp C.pre
+  mem : MemPre L fp C.mem
+  kn : CutKn G L fp C i
+
+variable {i : ℕ} {Prog : Program} {cert : String → Cert}
+  {A : String → K → List E → List E → Prop}
+
+theorem SegEnv.restrict (CE : SegEnv G L fp C i Kb Prog cert A) :
+    ∀ j, FunSpecLtReached guestProgram L Kb ((G.restrict C.callees).sig j).entry (Pre (G.restrict C.callees) L j)
+      (Post Prog (G.restrict C.callees) L cert A j) :=
+  funSpec_restrict CE.callees
+
+theorem SegEnv.memIf (CE : SegEnv G L fp C i Kb Prog cert A) : MemIf L fp (LCert.fxAt G C i).mem :=
+  (memIf_of_pre CE.mem).append ((memIf_of_known CE.kn.1).append CE.kn.2.1)
+
 /-- **An atom's transfer**: it does not move the run, and holds once the run is past its block or
 the block returned, its witnesses before the block's atom limit `al`. -/
 theorem atom_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
@@ -323,36 +348,57 @@ theorem atom_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     · exact (hS.2 _ (anc_self B.lay hb)).2 w r hr hin hwf
     · exact absurd hin (hcl w r hr (by omega) hw)
 
+/-- **What the walk gives a `ret`'s transfer**, at position `q` of context `c` in segment `i`: its
+check in a state of the block, at cut `i`, the bounds after earlier calls holding, and its atoms'
+limit within the block. -/
+@[expose] def RetObl (D : LCert) (P : Spots) {κ : ℕ} (G : Glob) (C : Cert) (L : MemoryImage κ) (fp : K) (i : ℕ)
+    (c : Ctx) (q : ℕ) (vs : List V) : Prop :=
+  ∃ st lo, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ st.ci = i ∧
+    D.ctlOk G C st q (D.recAt q) (.ret vs) = some lo ∧ BndHolds L fp (LCert.pbAt st.pb st.b) ∧
+    (sBlk (D.recAt q) = 0 ∨ P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce)
+
 /-- **A `ret`'s transfer**: the run goes straight to its anchor, the block's last offset, and
 returns from it to the frame's return registers (`main`: halts), the return cells holding the
-returned words and the post bounds holding (`hpost`). -/
-theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
-    (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
-    (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {i e q : ℕ} {c : Ctx} {rest : List Stmt}
-    {vs : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.ret vs) c) (hchk : D.Chk G C q c (.ret vs))
-    (hal : sBlk (D.recAt q) = 0 ∨ P.al i (sBlk (D.recAt q)) ≤ (D.lay.blk (sBlk (D.recAt q))).ce)
-    (hpost : PathHolds D.lay (OffHolds L fp entry code) (D.anchorAt q) → BndHolds L fp C.post) :
+returned words and its bounds after holding on the facts its check names. -/
+theorem ret_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (SE : SegEnv G L fp C i Kb Prog cert A)
+    (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
+    (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {e q : ℕ} {c : Ctx} {rest : List Stmt}
+    {vs : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.ret vs) c) (hob : RetObl D P G C L fp i c q vs) :
     StmtOk CR L.read (valG L fp C) (RetW L fp C nargs main Kb) (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.ret vs) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
-  obtain ⟨st, lo, hg, hsc, hsb, hok⟩ := hchk
+  obtain ⟨st, lo, hg, hsc, hsb, hci, hok, hpb, hal⟩ := hob
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
   simp only [LCert.ctlOk, seqN_eq] at hok
   obtain ⟨hok, -⟩ := okThen_some hok
   simp only [Bool.and_eq_true, Nat.beq_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨-, hce⟩, -⟩, hlen⟩, hrun⟩, hj⟩, -⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨-, hce⟩, -⟩, hlen⟩, hrun⟩, hj⟩, hpc⟩ := hok
   split at hj
   case h_2 => exact absurd hj Bool.false_ne_true
   rename_i oc od of hjx
   have hxn := anchorJump_lt hjx
+  -- the bounds after, on the facts the check names
+  have hpost : BndHolds L fp C.post := by
+    intro p hp
+    cases hpe : C.post.isEmpty
+    · rw [hpe, Bool.cond_false] at hpc
+      cases hfx : D.factsAt (sAnchor (D.recAt q)) (sC (D.recAt q)) with
+      | none => rw [hfx] at hpc; exact absurd hpc Bool.false_ne_true
+      | some Bψ =>
+        rw [hfx] at hpc
+        obtain ⟨hB, hψ⟩ := factsAt_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes hκ B.entry hxn hSx.1 hfx
+        have := List.all_eq_true.mp hpc p hp
+        rw [hci] at this
+        exact boundOk_sound B.pows hψ SE.memIf hB (SE.pre.append hpb) this
+    · exact absurd hp (by rw [List.isEmpty_iff.mp hpe]; exact List.not_mem_nil)
   obtain ⟨hw, rr, hrr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
   obtain ⟨k'', c0, d, f0, rfl, hO, hc, hd, hf, -, -, -, hs⟩ := step_jump B.fetch hw hkx
   have hcs : (D.lay.blk st.b).cs ≤ D.anchorAt q := by
     have := (Layout.run_range B.lay hrr).1; rw [hrb] at this; exact this
   unfold RetW
-  refine ⟨⟨?_, fun hm ↦ ?_, hpost hSx.1⟩, ⟨_, vs, c, (at_in hat).1, (at_in hat).2, hat⟩, st.b, D.anchorAt q, hb, hcb,
+  refine ⟨⟨?_, fun hm ↦ ?_, hpost⟩, ⟨_, vs, c, (at_in hat).1, (at_in hat).2, hat⟩, st.b, D.anchorAt q, hb, hcb,
     hcs, hSx.hop B.lay hO (hop_succ _), fun w r hr h1 h2 ↦ ?_⟩
   · have hr := LCert.runFrom_spec hrun
     apply List.ext_getElem (by simp [frameWords, hlen, hhdr.2.1])

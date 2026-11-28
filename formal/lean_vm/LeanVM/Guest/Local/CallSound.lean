@@ -21,7 +21,7 @@ callee's precondition there from them, and its contract (`FunSpecLtReached`) ret
 the run passes going straight on to where the call resumes, so the postcondition is the call
 relation. A tail call's next frame is `tailOk`'s (`tail_spec`).
 
-`CallEnv` gathers what every call's transfer reads of the function's contract and its segment's
+`SegEnv` gathers what every call's transfer reads of the function's contract and its segment's
 cut; `CallObl` and `CallIfObl` what the walk gives a call's position: its check, in a state of the
 segment, and the run ahead past it.
 -/
@@ -177,34 +177,12 @@ theorem loadsTo_spec {i q nargs x lo : ℕ} {rets : List V} (h : D.loadsTo i q n
   obtain ⟨h1, h2⟩ := loadsTo_go rets 0 (x + 1) lo h
   exact ⟨by omega, fun j hj ↦ by simpa using h2 j hj⟩
 
-/-- The cut facts of cut `i` (`Check.checkWins_run`'s `hknown`). -/
-@[expose] def CutKn {κ : ℕ} (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i : ℕ) : Prop :=
-  MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧ SemHolds G L fp (C.cutAt i).sems
-
-/-- **What a call's transfer reads of its function and segment `i`**: the callees' contracts, the
-jump table, the function's precondition's bounds and memory, and cut `i`'s facts. -/
-structure CallEnv (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i Kb : ℕ) (Prog : Program)
-    (cert : String → Cert) (A : String → K → List E → List E → Prop) : Prop where
-  callees : ∀ j, FunSpecLtReached guestProgram L Kb (G.sig j).entry (Pre G L j) (Post Prog G L cert A j)
-  jt : JTHolds G L
-  pre : BndHolds L fp C.pre
-  mem : MemPre L fp C.mem
-  kn : CutKn G L fp C i
-
 variable {G : Glob} {C : Cert} {i : ℕ} {Prog : Program} {cert : String → Cert}
   {A : String → K → List E → List E → Prop}
 
-theorem CallEnv.restrict (CE : CallEnv G L fp C i Kb Prog cert A) :
-    ∀ j, FunSpecLtReached guestProgram L Kb ((G.restrict C.callees).sig j).entry (Pre (G.restrict C.callees) L j)
-      (Post Prog (G.restrict C.callees) L cert A j) :=
-  funSpec_restrict CE.callees
-
-theorem CallEnv.memIf (CE : CallEnv G L fp C i Kb Prog cert A) : MemIf L fp (LCert.fxAt G C i).mem :=
-  (memIf_of_pre CE.mem).append ((memIf_of_known CE.kn.1).append CE.kn.2.1)
-
 /-- **A callee's precondition from the local check's call tests** (`LCert.calleeOk`'s `callOk`) at
 the frame `fp[q] = pv`, on facts and bounds that hold. -/
-theorem pre_of_callOk (CE : CallEnv G L fp C i Kb Prog cert A) (hF : C.facts.pows.Ok) {B : Book} (hB : BookHolds L fp B) {ψ : Trie Sym}
+theorem pre_of_callOk (CE : SegEnv G L fp C i Kb Prog cert A) (hF : C.facts.pows.Ok) {B : Book} (hB : BookHolds L fp B) {ψ : Trie Sym}
     (hψ : EnvHolds L fp ψ) {bnd : List (ℕ × ℕ)} (hbnd : BndHolds L fp bnd) {ne : ℕ → ℕ → Bool}
     (hne : ∀ a b, ne a b = true → wd L fp a ≠ wd L fp b) {j q nr : ℕ} {f : String} {ca : List ℕ}
     (hgood : (G.restrict C.callees).good j = true)
@@ -230,7 +208,7 @@ theorem pre_of_callOk (CE : CallEnv G L fp C i Kb Prog cert A) (hF : C.facts.pow
 condition `fp[oc]` nonzero: the callee's precondition there, the frame's return registers this
 frame's, the arguments its words from `2`; the callee and the function returning nothing, the
 function not `main` and without bounds after. -/
-theorem tail_spec (CE : CallEnv G L fp C i Kb Prog cert A) (hF : C.facts.pows.Ok) {B : Book}
+theorem tail_spec (CE : SegEnv G L fp C i Kb Prog cert A) (hF : C.facts.pows.Ok) {B : Book}
     (hB : BookHolds L fp B) {ψ : Trie Sym} (hψ : EnvHolds L fp ψ) {st : LCert.St} (hci : st.ci = i)
     (hbnd : BndHolds L fp (LCert.bndAt C st)) {oc S j : ℕ} {f : String} {args : List V}
     (hgood : (G.restrict C.callees).good j = true) (hc : wd L fp oc ≠ 0)
@@ -296,7 +274,7 @@ run ahead from where the call resumes. -/
 /-- **A call's transfer**: the run goes straight to its anchor, into the callee, back at `x + 1`,
 straight past the loads of the returned words to where it resumes, and on; the callee's
 postcondition is the call relation on the arguments' and returned values. -/
-theorem call_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : CallEnv G L fp C i Kb Prog cert A)
+theorem call_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : SegEnv G L fp C i Kb Prog cert A)
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {e q : ℕ} {c : Ctx} {rest : List Stmt}
     {f : String} {args rets : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.call f args rets) c)
     (hob : CallObl D P G C L fp i c q f args rets rest) :
@@ -395,7 +373,7 @@ block's atoms resting before past its anchor. -/
 falls through to `x + 1`; otherwise it enters the callee, whose postcondition is the call relation,
 and comes back to `x + 1`, or, a tail call, returns from the function to its caller, the block
 finished. -/
-theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : CallEnv G L fp C i Kb Prog cert A)
+theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : SegEnv G L fp C i Kb Prog cert A)
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
     (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V}
     {f : String} {args : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.callIf v f args) c)
