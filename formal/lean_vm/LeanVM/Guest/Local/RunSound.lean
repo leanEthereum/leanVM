@@ -74,12 +74,11 @@ variable (D : LCert) (code : List OffsetInstruction) (P : Spots)
 
 /-- From `o`, block `b`'s run leaves by its exit: straight on to the next cut (the body, segment
 `i`) or the join, or straight to an exit `JUMP` at `w` taken to the join (nodes `k` to `k + 2` of
-record `y`) over the blocks `ts`. -/
+record `y`), the jump a hop of the layout. -/
 def Exit (i b o : ℕ) : Prop :=
   if b = 0 then i < P.m ∧ o ≤ P.cutPos (i + 1) ∧ Straight D o (P.cutPos (i + 1))
   else (o ≤ P.jn b ∧ Straight D o (P.jn b)) ∨
-    ∃ w y k ts, o ≤ w ∧ Straight D o w ∧ D.goesTo y w b (P.jn b) k = true ∧
-      Layout.hopOk D.lay w (P.jn b) ts = true
+    ∃ w y k, o ≤ w ∧ Straight D o w ∧ D.goesTo y w b (P.jn b) k = true ∧ Layout.Hop D.lay w (P.jn b)
 
 /-- From `o`, block `b`'s run at position `q`, statements `ss` left, goes straight on to the next
 control statement's anchor, or leaves the block. -/
@@ -225,13 +224,13 @@ theorem ahead_go (B : Base D code L fp entry F) {i b q o k : ℕ} {c : Ctx} {ss 
       exact stop _ (by simp [Spots.land, hb0]) (fun _ ↦ hm) k' hk' hS' hs'
     · simp only [hb0, ↓reduceIte] at hA
       have hl : P.land i b = P.jn b := by simp [Spots.land, hb0]
-      rcases hA with ⟨hz, hs⟩ | ⟨w, y, k0, ts, hz, hs, hg, hh⟩
+      rcases hA with ⟨hz, hs⟩ | ⟨w, y, k0, hz, hs, hg, hh⟩
       · obtain ⟨k', hk', hS', hs'⟩ := B.straight hz hs hS hk
         exact stop _ hl.symm (fun h ↦ absurd h hb0) k' hk' hS' hs'
       · obtain ⟨k', hk', hS', hs'⟩ := B.straight hz hs hS hk
         obtain ⟨k'', rfl, hO, hs''⟩ := goesTo_go B hg hS'.1 hs'
         exact stop _ hl.symm (fun h ↦ absurd h hb0) k'' (by omega)
-          (hS'.hop B.lay hO (Layout.hopOk_hop B.lay hh)) hs''
+          (hS'.hop B.lay hO hh) hs''
 
 
 /-! ## Transfers from the check -/
@@ -334,37 +333,36 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     omega
 
 
-/-- The arms of the statement at `q` (anchor `x`, block `b`): every block whose branch is `q` lands
-at `ρ`, is inside `b` after the anchor, and, holding a `ret`, leaves nothing of `b` its atoms may
-rest on after the anchor, the block `c` then holding that `ret`. -/
-def ArmsOk (D : LCert) (P : Spots) (i : ℕ) (c : Ctx) (q x b ρ : ℕ) : Prop :=
-  ∀ b', b' < D.lay.nb → (D.lay.blk b').br = q → q < (D.lay.blk b').sa →
-    P.jn b' = ρ ∧ D.lay.Anc b b' ∧ x < (D.lay.blk b').cs ∧ (RetIn P (D.lay.blk b').ctx → Clear D P i b x ∧ RetIn P c)
+/-- The arms of a branch statement (anchor `x`, block `b`, its arms' contexts `cs`): every block of
+an arm's context lands at `ρ` and is inside `b`; holding a `ret`, it is after the anchor and leaves
+nothing of `b` its atoms may rest on after the anchor, the block `c` then holding that `ret`. -/
+def ArmsOk (D : LCert) (P : Spots) (i : ℕ) (c : Ctx) (cs : List Ctx) (x b ρ : ℕ) : Prop :=
+  ∀ b', b' < D.lay.nb → (D.lay.blk b').ctx ∈ cs → P.jn b' = ρ ∧ D.lay.Anc b b' ∧
+    (RetIn P (D.lay.blk b').ctx → x < (D.lay.blk b').cs ∧ Clear D P i b x ∧ RetIn P c)
 
 /-- **The join of the statement at `q`**: an arm landed at the join `ρ`, the run goes on in the
 statement's block `b` from there; an arm finished, the block finished. -/
-theorem join_ok (B : Base D code L fp entry F) {i q x b ρ j : ℕ} {c : Ctx} {rest : List Stmt}
-    (hb : b < D.lay.nb) (hcb : (D.lay.blk b).ctx = c) (hcs : (D.lay.blk b).cs ≤ x)
-    (harms : ArmsOk D P i c q x b ρ) (hA : Ahead D P i b j rest ρ) :
-    ArmsJoin (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c q j rest := by
-  intro c' ht ha
+theorem join_ok (B : Base D code L fp entry F) {i x b ρ j : ℕ} {c : Ctx} {cs : List Ctx} {rest : List Stmt}
+    (hb : b < D.lay.nb) (hcb : (D.lay.blk b).ctx = c) (hcs : (D.lay.blk b).cs ≤ x) (hpos : ∀ c' ∈ cs, 0 < c'.a)
+    (harms : ArmsOk D P i c cs x b ρ) (hA : Ahead D P i b j rest ρ) :
+    ArmsJoin (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c cs j rest := by
+  intro c' hc'
   constructor
-  · rintro ⟨b', o, k, hb', hc', hS, hkb, hk, ho, -⟩
-    have hbr : (D.lay.blk b').br = q := by rw [← ht, ← hc']; rfl
-    have hsa : q < (D.lay.blk b').sa := by rw [← hc'] at ha; exact ha
-    obtain ⟨hj, hanc, -, -⟩ := harms b' hb' hbr hsa
+  · rintro ⟨b', o, k, hb', hcb', hS, hkb, hk, ho, -⟩
+    obtain ⟨hj, hanc, -⟩ := harms b' hb' (hcb' ▸ hc')
     have hb0 : b' ≠ 0 := by
       rintro rfl
-      rw [B.rootSa] at hsa
+      have := hpos _ hc'
+      rw [← hcb'] at this
+      have := B.rootSa
+      simp only [Block.ctx] at *
       omega
     have : o = ρ := by rw [ho, ← hj]; simp [Spots.land, hb0]
     subst this
     exact ahead_go B hb hcb (hS.up B.lay hb hanc) hkb hk hA
-  · rintro ⟨hret, b', f, hb', hc', hcs', hS, hcl⟩
-    have hbr : (D.lay.blk b').br = q := by rw [← ht, ← hc']; rfl
-    have hsa : q < (D.lay.blk b').sa := by rw [← hc'] at ha; exact ha
-    obtain ⟨-, hanc, hx, hfin⟩ := harms b' hb' hbr hsa
-    obtain ⟨hcl', hret'⟩ := hfin (hc' ▸ hret)
+  · rintro ⟨hret, b', f, hb', hcb', hcs', hS, hcl⟩
+    obtain ⟨-, hanc, hfin⟩ := harms b' hb' (hcb' ▸ hc')
+    obtain ⟨hx, hcl', hret'⟩ := hfin (hcb' ▸ hret)
     exact ⟨hret', b, f, hb, hcb, by omega, hS.up B.lay hb hanc, fun w r hr h1 h2 ↦ hcl' w r hr (by omega) h2⟩
 
 
@@ -379,7 +377,8 @@ def IteObl (D : LCert) (P : Spots) (i : ℕ) (c : Ctx) (q : ℕ) (z n rest : Lis
     (D.lay.blk bn).ctx = ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ ∧
     Ahead D P i bz (q + 1) z (D.lay.blk bz).cs ∧ Ahead D P i bn (q + 1 + sizeL z) n (D.lay.blk bn).cs ∧
     Ahead D P i (sBlk y) (q + 1 + sizeL z + sizeL n) rest (D.lay.blk bn).ce ∧
-    ArmsOk D P i c q (sAnchor y) (sBlk y) (D.lay.blk bn).ce
+    ArmsOk D P i c [⟨q + 1 + sizeL z, q, q + 1⟩, ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩] (sAnchor y)
+      (sBlk y) (D.lay.blk bn).ce
 
 /-- **An `ite`'s transfer**: the run goes straight to its anchor, falls through into the zero arm
 or jumps over it into the nonzero arm as its condition says, and an arm's landing or finish is the
@@ -409,7 +408,7 @@ theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   obtain ⟨hw, rr, hrr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
   have hcsx : (D.lay.blk st.b).cs ≤ x := by
     have := (Layout.run_range B.lay hrr).1; rw [hrb] at this; exact this
-  refine ⟨fun hR ↦ ?_, join_ok B hg.blk (hg.ctx.trans hsc) hcsx harms hres⟩
+  refine ⟨fun hR ↦ ?_, join_ok B hg.blk (hg.ctx.trans hsc) hcsx (by simp) harms hres⟩
   obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩ := hR
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop

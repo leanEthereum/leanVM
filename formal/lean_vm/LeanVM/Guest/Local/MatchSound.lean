@@ -79,7 +79,7 @@ def MatchObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} 
     (PathHolds D.lay (OffHolds L fp entry code) x → (∃ e0, CellIs L fp oc (.gp e0)) ∧
       CellIs L fp of (.fpg 0) ∧ (∃ e < arms.length, CellIs L fp (D.cellAt v) (.gp e)) ∧
       ∃ pc, Guest.Holds L pc fp (.deref (D.cellAt v) base t .cell)) ∧
-    Ahead D P i (sBlk y) (q + 1 + sizeA arms) rest ρ ∧ ArmsOk D P i c q x (sBlk y) ρ
+    Ahead D P i (sBlk y) (q + 1 + sizeA arms) rest ρ ∧ ArmsOk D P i c (armCtxs q (q + 1) arms) x (sBlk y) ρ
 
 /-- **A `match`'s transfer**: the run goes straight to its anchor and through the table into the
 arm its selector picks; an arm's landing or finish is the block's. -/
@@ -98,7 +98,7 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
   have hcsx : (D.lay.blk st.b).cs ≤ sAnchor (D.recAt q) := by
     have := (Layout.run_range B.lay hrr).1; rw [hrb, ← hsb] at this; exact this
   rw [← hsb] at hA hjoin
-  refine ⟨fun hR ↦ ?_, join_ok B hg.blk (hg.ctx.trans hsc) hcsx hjoin hA⟩
+  refine ⟨fun hR ↦ ?_, join_ok B hg.blk (hg.ctx.trans hsc) hcsx (armCtxs_pos (Nat.succ_pos q)) hjoin hA⟩
   obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩ := hR
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
