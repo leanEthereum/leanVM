@@ -171,7 +171,7 @@ Family totals are `class count/instructions`.
 | 30 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 36 | A | Table/FieldP8P3 `eSumEmbedBitsW` (`Spec/Field/ESumBits`'s contract windowed, with the safety precondition; from `eSumEmbedBitsF`, `Proof/Field/ESumEmbedBitsW`; `ESumBits.spec` itself, windows-free, is not proved) | none |
 | 31 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 35 | A | Table/FieldP8P3 `eSumRcBitsW` (windowed, from `eSumRcBitsF`, `Proof/Field/ESumRcBitsW`) | none |
 | 32 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::op...` | 69 | A | Table/FieldP8P3 `eSumRangeW` (windowed, from `eSumRangeF`, `Proof/Field/ESumRangeW`; the inner sum through `eSumProjectF`) | clmul table; data: RMFE_PROJECT table (InData) |
-| 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | D | - | - |
+| 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | A | Table/FieldP8P3 `eSumFormW` (windowed, from `eSumFormF`, `Proof/Field/ESumFormW`) | clmul table |
 | 34 | `<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<allo...` | 32 | A | Table/FieldP8P3 `sumChainW` (windowed, from `sumChainF`, `Proof/Field/SumChainW`) | none |
 | 35 | `<verifier::field::E>::sum::<core::iter::adapters::copied::Copied<co...` | 19 | A | Table/Field `eSumCopied` | none |
 | 53 | `verifier::field::powers` | 87 | A | Table/FieldP8P0 `powersW` (windowed, `Proof/Bridge/PowersW`, of `Spec/Field/Powers`'s post) | env; clmul table |
