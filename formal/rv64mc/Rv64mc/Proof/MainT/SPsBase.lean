@@ -2,8 +2,8 @@
   Rv64mc.Proof.MainT.SPsBase
 
   What the parts `SSb`, `SPs` and `SFin` of `main`'s total proof share: `Fr` and `PL` kept by a memory that keeps the
-  frame words they read and every word below `M0`'s `NEXT` (`Fr.keep`, `PL.keep`), `Grow` kept the same way
-  (`Grow.of_keep`), and a path's header, seven word stores from `a` (`st7`), with what it keeps and what it reads.
+  frame words they read and every word below `M0`'s `NEXT` (`Fr.keepS`, `PL.keepS`), `Grow` kept the same way
+  (`Grow.ofKeepS`), and a path's header, seven word stores from `a` (`st7`), with what it keeps and what it reads.
 
   ## Main definitions
 
@@ -11,7 +11,7 @@
 
   ## Main results
 
-  * `MCtx.nums`, `Grow.of_keep`, `Fr.keep`, `PL.keep`, `st7_keep`, `st7_next`, `st7_get`, `MemOk.st7`, `addr56`
+  * `MCtx.numsS`, `Grow.ofKeepS`, `Fr.keepS`, `PL.keepS`, `st7_keep`, `st7_next`, `st7_get`, `MemOk.st7`, `addr56`
 -/
 
 import Rv64mc.Proof.MainT.Cuts
@@ -28,22 +28,22 @@ set_option hygiene false in
 local macro "tn" : tactic => `(tactic| (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))
 
 /-- The entry's `NEXT` and the heap's end. -/
-theorem MCtx.nums {regs : Reg → Word} {m : MachineState} (h : MCtx env regs m) :
+theorem MCtx.numsS {regs : Reg → Word} {m : MachineState} (h : MCtx env regs m) :
     (env.next m).toNat = 0x20000000 ∧ env.heapEnd.toNat = 0x78000000 := by
   obtain ⟨_, ⟨-, -, -, hnx⟩, hend⟩ := h
   exact ⟨by rw [hnx]; rfl, by rw [hend]; rfl⟩
 
 /-- `Grow` kept by a memory with `NEXT` not lower, keeping the words below the base's `NEXT`. -/
-theorem Grow.of_keep {M0 M X : MachineState} (h : Grow env M0 M) (hn : (env.next M).toNat ≤ (env.next X).toNat)
+theorem Grow.ofKeepS {M0 M X : MachineState} (h : Grow env M0 M) (hn : (env.next M).toNat ≤ (env.next X).toNat)
     (hk : ∀ b : Word, b.toNat < (env.next M0).toNat → X.getMem b = M.getMem b) : Grow env M0 X :=
   ⟨h.1.trans hn, fun b hb => (hk b hb).trans (h.2 b hb)⟩
 
 /-- **`Fr` kept** by a memory with the saved slots, `NEXT` not lower, keeping the words below `M0`'s `NEXT` and the
     frame's words from the reader to the bytecode's end (`[sp + 0x48, sp + 0x98)`). -/
-theorem Fr.keep {ret top : Word} {regs R R' : Reg → Word} {m M0 M X : MachineState}
+theorem Fr.keepS {ret top : Word} {regs R R' : Reg → Word} {m M0 M X : MachineState}
     (h : Fr env ret top regs m M0 R M) (h2 : R' .x2 = sp top) (hM : Mem env ret top regs m X)
     (hn : (env.next M).toNat ≤ (env.next X).toNat) (htop : 416 ≤ top.toNat)
-    (hk : ∀ b : Word, b.toNat < (env.next M0).toNat ∨ (top.toNat - 344 ≤ b.toNat ∧ b.toNat < top.toNat - 264) →
+    (hk : ∀ b : Word, b.toNat < (env.next M0).toNat ∨ (top.toNat ≤ b.toNat + 344 ∧ b.toNat + 264 < top.toNat) →
       X.getMem b = M.getMem b) :
     Fr env ret top regs m M0 R' X := by
   obtain ⟨-, -, hRB, hBc, hG, hBy, hN⟩ := h
@@ -54,14 +54,14 @@ theorem Fr.keep {ret top : Word} {regs R R' : Reg → Word} {m M0 M X : MachineS
   have e2 : inputLenAt (top + 18446744073709551272#64) = top + 18446744073709551280#64 := by
     simp only [inputLenAt, Layouts.Input.f0, Layouts.SliceE.len]; rw [BitVec.add_assoc]; rfl
   refine ⟨h2, hM, hRB.of_eq (by rw [e1]; exact hk _ (.inr (by omega))) (by rw [e2]; exact hk _ (.inr (by omega))),
-    hBc, hG.of_keep hn fun b hb => hk b (.inl hb), fun b h1 h2 => ?_, hN⟩
+    hBc, hG.ofKeepS hn fun b hb => hk b (.inl hb), fun b h1 h2 => ?_, hN⟩
   rw [hk b (.inr (by omega))]
   exact hBy b h1 h2
 
 /-- **`PL` kept** by a memory with `NEXT` not lower, keeping the frame words `sp + 0x10` to `sp + 0x30`. -/
-theorem PL.keep {top : Word} {M0 M X : MachineState} (h : PL env top M0 M)
+theorem PL.keepS {top : Word} {M0 M X : MachineState} (h : PL env top M0 M)
     (hn : (env.next M).toNat ≤ (env.next X).toNat) (htop : 416 ≤ top.toNat)
-    (hk : ∀ b : Word, top.toNat - 400 ≤ b.toNat → b.toNat < top.toNat - 360 → X.getMem b = M.getMem b) :
+    (hk : ∀ b : Word, top.toNat ≤ b.toNat + 400 → b.toNat + 360 < top.toNat → X.getMem b = M.getMem b) :
     PL env top M0 X := by
   have e216 : (top + 18446744073709551216#64).toNat = top.toNat - 400 := by tn
   have e232 : (top + 18446744073709551232#64).toNat = top.toNat - 384 := by tn

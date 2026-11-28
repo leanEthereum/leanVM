@@ -43,7 +43,7 @@ theorem ips_next' {k i : Nat} {ret top a : Word} {regs R R' : Reg → Word} {m M
     (R .x9 + 1#64 = R .x20 → IPe k env ret top regs m R' X) ∧
       (R .x9 + 1#64 ≠ R .x20 → IPa k (i + 1) env ret top regs m R' X) := by
   obtain ⟨M0, Mh, Mp, hF, ⟨hPL, hk', hkph, hi, hin, hD, hGh, hN0h, hPh, hDP, hGp, hQ⟩, hb1, hb2⟩ := hI
-  obtain ⟨hnm, hheap⟩ := hC.nums
+  obtain ⟨hnm, hheap⟩ := hC.numsS
   have hlay := env.layout
   have htop := hW.top_le
   have hMem := hF.2.1
@@ -58,12 +58,12 @@ theorem ips_next' {k i : Nat} {ret top a : Word} {regs R R' : Reg → Word} {m M
   have hks : ∀ b : Word, env.stackLimit.toNat ≤ b.toNat → X.getMem b = M.getMem b := fun b hb =>
     hkp b (.inr (by omega))
   have hF' : Fr env ret top regs m M0 R' X :=
-    hF.keep h2 (hM (by omega) (by omega)) (by rw [hnX]) (by omega) fun b hb => hkp b (by omega)
-  have hPL' : PL env top M0 X := hPL.keep (by rw [hnX]) (by omega) fun b h1 _ => hks b (by omega)
+    hF.keepS h2 (hM (by omega) (by omega)) (by rw [hnX]) (by omega) fun b hb => hkp b (by omega)
+  have hPL' : PL env top M0 X := hPL.keepS (by rw [hnX]) (by omega) fun b h1 _ => hks b (by omega)
   have g240 : X.getMem (top + 18446744073709551240#64) = M.getMem (top + 18446744073709551240#64) := hks _ (by tn)
   have g248 : X.getMem (top + 18446744073709551248#64) = M.getMem (top + 18446744073709551248#64) := hks _ (by tn)
   have g264 : X.getMem (top + 18446744073709551264#64) = M.getMem (top + 18446744073709551264#64) := hks _ (by tn)
-  have hGh' : Grow env Mh X := hGh.of_keep (by rw [hnX]) fun b hb => hkp b (.inl (by omega))
+  have hGh' : Grow env Mh X := hGh.ofKeepS (by rw [hnX]) fun b hb => hkp b (.inl (by omega))
   have hnew : PathT env X a := by
     have e88 : a + 8#64 + 8#64 = a + 16#64 := by rw [BitVec.add_assoc]; rfl
     unfold PathT SliceKT Env.Live
@@ -123,7 +123,7 @@ theorem sPs (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tm
   have hcode : M.code = m.code := hF.2.1.2.1
   have hnM : (env.next M).toNat ≤ env.heapEnd.toNat := hF.2.1.1.2.1
   have hN0 := hF.2.2.2.2.2.2
-  have hheap := hC.nums.2
+  have hheap := hC.numsS.2
   obtain ⟨hq1, hq2, hq3⟩ := hQ.resolve_left (by omega)
   have hGpn := hGp.1
   have ea : (R .x8 + (R .x9 <<< 6 - R .x9 <<< 3)).toNat = (R .x8).toNat + 56 * i' := addr56 hi (by omega)
