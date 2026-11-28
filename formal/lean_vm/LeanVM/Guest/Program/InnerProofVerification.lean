@@ -2028,7 +2028,7 @@ def busGrindCheck (d : Nat) : GFn where
   body ps := do
     let word := ps[0]
     let tabs := ps[1]
-    call (instName "grind_check" [.L (arrInt BUS_GRIND_BITS (BUS_MIN_MU + d))]) [word, tabs]
+    grindCheck word tabs (arrInt BUS_GRIND_BITS (BUS_MIN_MU + d))
     return [.c 0]
 
 set_option maxRecDepth 100000 in
@@ -2056,6 +2056,7 @@ def verifySub : GFn where
     let stream ← B.heapBuf STREAM_CAP
     B.witness "stream" (.heap stream.v 0 STREAM_CAP)
     let mut cursor : Shifted := Shifted.of stream  -- the proof stream, replayed word by word (advance = * g)
+    -- verify_keccak and its layers take `stream` too, unread: it names, for formal/, the run their cursor reads stay in.
     -- ---- announced layout and PCS rate (observed, then certified) ---- The stream announces the memory's log size and each table's row count as integer WORDS; the shape-generic phases need logs as G-POWERS (loop bounds, match scrutinees). log_mem is reassembled from its advice-decomposed bits, with no hint and no g^j -> j lookup. A table's log height is advice, which verify_tables certifies to be the least holding its rows, above its floor.
     let tableRows ← B.heapBuf N_TABLES
     let mut rate ← B.stackBuf 8
@@ -2101,7 +2102,7 @@ def verifySub : GFn where
     for b in [arrInt SIDE_BLOCK_START PUSH_SIDE:arrInt SIDE_BLOCK_START (PUSH_SIDE + 1)] do
       pushTotal ← fold (pushTotal * gSquares[GEN ^ (arrInt BLOCK_KAPPA_ADJ b) * kb[arrInt BLOCK_KAPPA_SRC b]])  -- g^(sum of 2^kappa)
     let gBusMu ← call1 (instName "log2_ceil_in_the_exponent" [.L 0, .L SIZE_BITS]) [pushTotal, gSquares]
-    let zeta ← B.heapBufDyn gBusMu  -- the ONE shared GKR point: exactly mu coords
+    let zeta ← B.heapBuf SIZE_BITS  -- the ONE shared GKR point: its first mu coords, mu <= SIZE_BITS
     -- ---- commitment root (2 words), kept for the opening phase ---- The announcement's N_TABLES + 2 words, then the root's two, wait as one run.
     if (N_TABLES + 2) % 4 = 0 then
       sp ← fsPerm sp rate 4
@@ -2166,7 +2167,7 @@ def verifySub : GFn where
     sp := t19
     let beta := t20
     -- ---- ONE GKR grand product: every tree batched ----
-    let t21 ← callN "verify_bus_gkr" [sp[8], sp[9], sp[10], sp[11], sp[12], cursor, gBusMu, zeta, tabs] 7
+    let t21 ← callN "verify_bus_gkr" [sp[8], sp[9], sp[10], sp[11], sp[12], cursor, gBusMu, zeta, tabs, stream] 7
     let fs0 := t21[0]!
     let fs1 := t21[1]!
     let fs2 := t21[2]!
@@ -2177,7 +2178,7 @@ def verifySub : GFn where
     -- ---- the bus leaves, the table sumcheck, and the public-input claim ----
     let chi ← B.heapBuf SIZE_BITS  -- chi[i] = the challenge that bound variable i
     let bcPoint ← B.heapBuf N_TUPLE_BITS
-    let t22 ← callN "verify_tables" [fs0, fs1, fs2, fs3, fs4, cursor, pi0, pi1, zeta, gBusMu, dimsG, tableRows, gSquares, fpW, beta, claimPool, chi, gkrLeaves, tabs, bcPoint] 10
+    let t22 ← callN "verify_tables" [fs0, fs1, fs2, fs3, fs4, cursor, pi0, pi1, zeta, gBusMu, dimsG, tableRows, gSquares, fpW, beta, claimPool, chi, gkrLeaves, tabs, bcPoint, stream] 10
     let fs0 := t22[0]!
     let fs1 := t22[1]!
     let fs2 := t22[2]!
@@ -2192,7 +2193,7 @@ def verifySub : GFn where
     let tauKeccakG ← val dimsG[GEN ^ 6]  -- the KECCAK table's certified tau
     let zVals ← B.heapBuf 78
     let slices ← B.heapBuf BASE_FIELD_BITS
-    let t23 ← callN "verify_keccak" [fs0, fs1, fs2, fs3, fs4, cursor, tauKeccakG, chi, colEvalWords * GEN ^ 101, zVals, slices, tabs] 7
+    let t23 ← callN "verify_keccak" [fs0, fs1, fs2, fs3, fs4, cursor, tauKeccakG, chi, colEvalWords * GEN ^ 101, zVals, slices, tabs, stream] 7
     let fs0 := t23[0]!
     let fs1 := t23[1]!
     let fs2 := t23[2]!

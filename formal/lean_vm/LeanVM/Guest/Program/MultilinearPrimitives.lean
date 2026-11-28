@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Program.BitsLogsAndTheExponent
+public import LeanVM.Guest.Program.FiatShamir
 
 /-!
 # Multilinear primitives
@@ -82,6 +82,41 @@ def eqPrefixRun (n : Nat) : GFn where
     let mut v := seed
     for k in [0:n] do
       v ← val (v * (a[GEN ^ k] + b1[GEN ^ k]))
+      chain[GEN ^ (k + 1)] := v
+    return [.c 0]
+
+/-- eq_prefix_chain from 1 over a = src reversed, n = log(count_g) entries, which it also writes out in order: out[k] = src[n - 1 - k]. -/
+def eqPrefixChainRev : GFn where
+  name := "eq_prefix_chain_rev"
+  arity := 5
+  rets := 0
+  body ps := do
+    let chain := ps[0]
+    let out := ps[1]
+    let src := ps[2]
+    let b1 := ps[3]
+    let countG := ps[4]
+    assert log countG < COUNT_BITS
+    let t0 ← B.targets [none]  -- a match needs a target
+    B.dispatchInto countG ((List.range COUNT_BITS).map (fun arm => instName "eq_prefix_run_rev" [.L arm])) [chain.v, out.v, src.v, b1.v] t0
+    let done := t0[0]
+    return []
+
+def eqPrefixRunRev (n : Nat) : GFn where
+  name := instName "eq_prefix_run_rev" [.L n]
+  arity := 4
+  rets := 1
+  body ps := do
+    let chain := ps[0]
+    let out := ps[1]
+    let src := ps[2]
+    let b1 := ps[3]
+    chain[GEN ^ 0] := 1
+    let mut v : FW := FW.c (gpowE 0)
+    for k in [0:n] do
+      let a ← val src[GEN ^ (n - 1 - k)]
+      out[GEN ^ k] := a
+      v ← fold (v * (a + b1[GEN ^ k]))
       chain[GEN ^ (k + 1)] := v
     return [.c 0]
 

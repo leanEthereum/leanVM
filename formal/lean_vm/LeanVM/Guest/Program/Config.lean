@@ -244,7 +244,7 @@ def KR_CURSOR : Nat := 5
 def KR_CLAIM : Nat := 6
 def KR_SLOTS : Nat := 7
 
-/-! A layer's round records lie field by field, KR_CAP apart, one per KR_STEP rounds and one per round of the remainder after the first: a layer has tau - 3 < 32 rounds, so at most 1 + 3 + 7 of them. -/
+/-! A layer's round records lie field by field, KR_CAP apart, one per KR_STEP rounds and one per round of the remainder: a layer has tau - 3 < 32 rounds, so at most 3 + 7 of them after the first. -/
 
 def KR_STEP_LOG : Nat := 3
 def KR_STEP : Nat := 2 ^ KR_STEP_LOG
@@ -276,6 +276,7 @@ def LIG_MAX_LEVELS : Nat := LeanVM.Guest.Placeholders.LIG_MAX_LEVELS
 /-! A rate's tables follow the previous rate's, every size and level of it. -/
 
 def LIG_RATE_STRIDE : Nat := LIG_N_LOG_SIZES * LIG_MAX_LEVELS
+def LIG_LOG_MSG_COLS_CAP : Nat := LeanVM.Guest.Placeholders.LIG_LOG_MSG_COLS_CAP
 def YR_LOG_CAP : Nat := LeanVM.Guest.Placeholders.YR_LOG_CAP
 
 /-! The opening's grinding (pcs::whir_config): before each fold round's (alpha, beta), before every commitment's OOD point, before every level's queries (a non-final level's lambda rides that message), and before level 0's batching, the ring switch's map. -/
@@ -342,8 +343,9 @@ def LIG_YR_LOG_LEN : List (Nat × Nat) := LeanVM.Guest.Placeholders.LIG_YR_LOG_L
 def LIG_YR_LEN : List (Nat × Nat) := LeanVM.Guest.Placeholders.LIG_YR_LEN
 def LIG_TOTAL_FOLDS : List (Nat × Nat) := LeanVM.Guest.Placeholders.LIG_TOTAL_FOLDS
 def LIG_CAP_DEPTH : List (Nat × Nat) := LeanVM.Guest.Placeholders.LIG_CAP_DEPTH
-/-- a level's first query position, the most any rate draws before it -/
+/-- a level's first query position, at its rate -/
 def LIG_POS_OFF : List (Nat × Nat) := LeanVM.Guest.Placeholders.LIG_POS_OFF
+/-- every level's, a candidate's one entry -/
 def LIG_POS_TOTAL : List (Nat × Nat) := LeanVM.Guest.Placeholders.LIG_POS_TOTAL
 /-- the subspace-vanishing values of n columns at n(n+1)/2 -/
 def VANISH_BY_COLS : List (Nat × Nat) := LeanVM.Guest.Placeholders.VANISH_BY_COLS
