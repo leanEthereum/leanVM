@@ -1063,6 +1063,28 @@ theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
     (fun _ hat' ↦ ite_resume hP hat hg hsc hI hk hn hat' MP.arms) (fun h ↦ hI.last (by rw [hNse, h, hsc]))
     hrest hseg harm
 
+/-- A dispatch's check: its block's exit from where it resumes, `lo`, an offset of the code. -/
+theorem dispatch_resume {st : LCert.St} {q y lo : ℕ} {v : V} {fs : List String} {args rets : List V}
+    (h : D.ctlOk G C st q y (.dispatch v fs args rets) = some lo) : D.lastOk st q lo = true ∧ lo ≤ D.lay.n := by
+  simp only [LCert.ctlOk, seqN_eq] at h
+  split at h
+  · rename_i oc od q' hjx
+    obtain ⟨lo', -, h⟩ := bindO_eq_some h
+    obtain ⟨_, -, h⟩ := bindO_eq_some h
+    obtain ⟨_, -, h⟩ := bindO_eq_some h
+    obtain ⟨h, hlo⟩ := okThen_some h
+    simp only [Bool.and_eq_true] at h
+    obtain ⟨⟨⟨⟨⟨⟨-, hstr⟩, hl⟩, -⟩, -⟩, -⟩, -⟩ := h
+    subst hlo
+    have hx := anchorJump_lt hjx
+    obtain ⟨h1, h2⟩ := straight_spec hP.spine hstr
+    refine ⟨hl, ?_⟩
+    by_cases he : lo' = sAnchor y + 1
+    · omega
+    · have := (h2 (lo' - 1) (by omega) (by omega)).1
+      omega
+  · cases h
+
 /-- A call's check: its block's exit from where it resumes, `lo`, an offset of the code. -/
 theorem call_resume {st : LCert.St} {q y lo : ℕ} {f : String} {args rets : List V}
     (h : D.ctlOk G C st q y (.call f args rets) = some lo) : D.lastOk st q lo = true ∧ lo ≤ D.lay.n := by

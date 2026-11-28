@@ -17,8 +17,8 @@ jump table: the selector `g^e` picks slot `base + e`, which holds the entry of a
 (`table_load`, the jump table holding). So the run lands at the start of the arm the selector
 picks (`Pick`, `pick_of`), and an arm's landing or finish is the block's (`join_ok`). What the
 local check does not test yet, the table, the selector's bound, the arms' blocks and the join, is
-`MatchObl`. A dispatch jumps the same way into the callee of the slot, as a call does
-(`dispatch_ok`, `DispatchObl`).
+`MatchObl`. A dispatch jumps the same way into the callee of the slot (`table_jump`), as a call
+does, all from its check (`dispatch_ok`, `DispatchObl`).
 -/
 
 namespace LeanVM.Guest.Local
@@ -161,58 +161,105 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
       cases hS with
       | arm h => exact atA_le h e h2))
 
-/-- **What a dispatch's transfer needs beyond its check**, at position `q` (record `y`, anchor `x`
-a `JUMP` on its block's path through a cell `t` into the frame `fp[q']`, its condition a power of
-`g`): the frame and its return checked (`frameOk`), the returned words' loads to an offset `lo`
-past the anchor (`loadsTo`), straight from `x + 1`, from which the block's run goes on; each slot
-`base + e` the entry of a callee `j` of the arm's name and the call's arity, its precondition at
-the frame when the selector is `g^e`; and, once the run reached the anchor, the selector `g^e` of
-an arm, the table load `DEREF *(fp[cell v]·g^base) = fp[t]` having run, and the arguments the
-frame's words from `2`. -/
-def DispatchObl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
-    (fp : K) (entry i q : ℕ) (v : V) (fs : List String) (args rets : List V) (rest : List Stmt) : Prop :=
-  let y := D.recAt q
-  let x := sAnchor y
-  ∃ oc t q' base lo, D.anchorJump x (sBlk y) = some (oc, t, q') ∧ D.frameOk y x q' = true ∧
-    D.loadsTo (sC y) q' args.length x rets = some lo ∧ Straight D (x + 1) lo ∧ Ahead D P i (sBlk y) (q + 1) rest lo ∧
-    (∀ e (he : e < fs.length), ∃ j, G.jt.get (base + e) = some (G.sig j).entry ∧ fs[e] = (G.sig j).name ∧
-      args.length = (G.sig j).nargs ∧ rets.length = (G.sig j).nret ∧
-      (PathHolds D.lay (OffHolds L fp entry code) x → CellIs L fp (D.cellAt v) (.gp e) → ∀ pv,
-        L.read (fp * addressOfIndex q') = some pv → IsInK pv → Pre G L j (pv.limb 0))) ∧
-    (PathHolds D.lay (OffHolds L fp entry code) x → (∃ e0, CellIs L fp oc (.gp e0)) ∧
-      (∃ e < fs.length, CellIs L fp (D.cellAt v) (.gp e)) ∧ (∃ pc, Guest.Holds L pc fp (.deref (D.cellAt v) base t .cell)) ∧
-      ∀ pv, L.read (fp * addressOfIndex q') = some pv →
-        (args.map D.cellAt).map (wd L fp) = frameWords L (pv.limb 0) 2 args.length)
+/-- **What the walk gives a dispatch's transfer**, at position `q` of context `c` in segment `i`:
+its check in a state of the block, at cut `i`, the bounds it keeps after earlier calls; and the
+block's run ahead from where it resumes. -/
+@[expose] def DispatchObl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (v : V)
+    (fs : List String) (args rets : List V) (rest : List Stmt) : Prop :=
+  ∃ st lo, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ st.ci = i ∧
+    D.ctlOk G C st q (D.recAt q) (.dispatch v fs args rets) = some lo ∧ D.PbFrom G C P.body q st.pb ∧
+    Ahead D P i (sBlk (D.recAt q)) (q + 1) rest lo
+
+/-- **A dispatch's callees** (`dispatchOk` from arm `e0`): each arm's slot holds the entry of the
+callee the side list names, the call meeting its contract when the selector picks the arm. -/
+theorem dispatchOk_spec {st : LCert.St} {p : ℕ} {B : Book} {ψ : Trie Sym} {base i q : ℕ} {v : V} {args : List V}
+    {nrets : ℕ} : ∀ (fs : List String) (e0 : ℕ), D.dispatchOk G C st p B ψ base i q v args nrets e0 fs = true →
+    ∀ k (hk : k < fs.length), ∃ pc, G.jt.get (base + (e0 + k)) = some pc ∧
+      D.calleeOk G C st p B ψ (fun _ _ ↦ false) (some (D.cellAt v, e0 + k)) (D.sideAt (i + (e0 + k))) pc fs[k] q args
+        nrets = true ∧ ((G.restrict C.callees).sig (D.sideAt (i + (e0 + k)))).post.isEmpty = true
+  | [], _, _, k, hk => absurd hk (Nat.not_lt_zero _)
+  | f :: fs, e0, h, k, hk => by
+    simp only [LCert.dispatchOk, seqN_eq, Bool.and_eq_true] at h
+    cases k with
+    | zero =>
+      obtain ⟨pc, hpc, hg⟩ := option_rec_some h.1
+      rw [Bool.and_eq_true] at hg
+      exact ⟨pc, hpc, hg.1, hg.2⟩
+    | succ k =>
+      rw [show e0 + (k + 1) = e0 + 1 + k by omega]
+      exact dispatchOk_spec fs (e0 + 1) h.2 k (by simpa using hk)
+
+/-- **A table jump's target**: a cell `t` the jump table at `base` was read into by the selector
+`fp[s] = g^e` (`tableBase_sound`) holds slot `base + e`. -/
+theorem table_jump (hjt : JTHolds G L) {s base t e a : ℕ}
+    (h : ∃ pv, L.read (fp * addressOfIndex s) = some pv ∧ IsInK pv ∧
+      ∃ v, L.read (fp * addressOfIndex t) = some v ∧ L.read (pv.limb 0 * addressOfIndex base) = some v)
+    (hs : CellIs L fp s (.gp e)) (hslot : G.jt.get (base + e) = some a) : CellIs L fp t (.gp a) := by
+  obtain ⟨pv, hp, -, v, ht, hv⟩ := h
+  unfold CellIs at hs ⊢
+  obtain rfl := Option.some.inj (hp.symm.trans hs)
+  have := hjt _ _ hslot
+  rw [Sym.val, limb_ofK0, addressOfIndex, addressOfIndex, ← pow_add, Nat.add_comm, ← addressOfIndex] at hv
+  rw [ht, Sym.val]
+  exact congrArg some (Option.some.inj (hv.symm.trans this))
 
 /-- **A dispatch's transfer**: the run goes straight to its anchor, through the table into the
-callee its selector picks, back at `x + 1`, past the loads of the returned words to `lo`, and on;
-the callee's postcondition is the call relation of the arm's name. -/
-theorem dispatch_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
-    (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {G : Glob} (hjt : JTHolds G L) {Prog : Program}
-    {cert : String → Cert} {A : String → K → List E → List E → Prop} {kret : List E → Prop}
-    (hC : ∀ j, FunSpecLtReached guestProgram L Kb (G.sig j).entry (Pre G L j) (Post Prog G L cert A j))
-    {i e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V} {fs : List String} {args rets : List V}
+callee its selector picks (bounded by the arms' number), back at `x + 1`, past the loads of the
+returned words to where it resumes, and on; the callee's postcondition is the call relation of the
+arm's name. -/
+theorem dispatch_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : ℕ} {Prog : Program}
+    {cert : String → Cert} {A : String → K → List E → List E → Prop} (CE : SegEnv G L fp C i Kb Prog cert A)
+    (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {kret : List E → Prop}
+    {e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V} {fs : List String} {args rets : List V}
     (hat : AtL (bodyCtx P.body) 0 P.body q (.dispatch v fs args rets) c)
-    (hchk : D.Chk G C q c (.dispatch v fs args rets)) (hob : DispatchObl D code P G L fp entry i q v fs args rets rest) :
+    (hob : DispatchObl D P G C i c q v fs args rets rest) :
     StmtOk (RL Prog L cert A) L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i)
       (FinR D code P L fp entry i) c e q rest (.dispatch v fs args rets) := by
   intro ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop, hpo⟩
-  obtain ⟨st, -, hg, hsc, hsb, -⟩ := hchk
+  obtain ⟨st, lo, hg, hsc, hsb, hci, hok, hpb, hA⟩ := hob
   obtain rfl := blk_eq hinj hg hat hsc hb hcb
   have hstop' : o ≤ D.anchorAt q ∧ Straight D o (D.anchorAt q) := hstop
   obtain ⟨k', hk', hSx, hkx⟩ := B.straight hstop'.1 hstop'.2 hS hk
-  obtain ⟨oc, t, q', base, lo, hjx, hfr, hld, hstr, hA, harms, hfacts⟩ := hob
+  set y := D.recAt q
+  set x := sAnchor y with hxdef
+  simp only [LCert.ctlOk, seqN_eq] at hok
+  split at hok
+  case h_2 => cases hok
+  rename_i oc t q' hjx
+  obtain ⟨lo', hld, hok⟩ := bindO_eq_some hok
+  obtain ⟨⟨Bk, ψ⟩, hfx, hok⟩ := bindO_eq_some hok
+  obtain ⟨base, hbase, hok⟩ := bindO_eq_some hok
+  obtain ⟨hok, hlo⟩ := okThen_some hok
+  simp only [Bool.and_eq_true] at hok
+  obtain ⟨⟨⟨⟨⟨⟨-, hstr⟩, -⟩, hnz⟩, hfr⟩, hbd⟩, hdo⟩ := hok
+  subst hlo
   have hxn := anchorJump_lt hjx
   obtain ⟨hw, -⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
-  obtain ⟨⟨e0, hc⟩, ⟨e, he, hsel⟩, ⟨pc, hload⟩, hwords⟩ := hfacts hSx.1
-  obtain ⟨j, hslot, hname, hna, hnr, hpre⟩ := harms e he
-  obtain ⟨pv, hq, hpK, hret⟩ := frameOk_spec B hxn hSx.1 hfr
-  have hargs := hwords pv hq
-  obtain ⟨k2, hk2, hO, hPost, hs2⟩ := call_step B.fetch hw hc (gp_ne_zero e0 fp) (table_load hjt hload hsel hslot)
-    hq hret (hpre hSx.1 hsel pv hq hpK) (hC j) (by omega) hkx
-  obtain ⟨hxlo, hls⟩ := loadsTo_spec hld
-  obtain ⟨k3, hk3, hS3, hs3, hh3⟩ := seen_straight_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes B.fetch
-    (by omega) hstr (hSx.hop B.lay hO (hop_succ _)) (by rw [← Nat.add_assoc]; exact hs2)
+  obtain ⟨e0, hc⟩ := nonzeroBy_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hSx.1 hnz
+  obtain ⟨pv, hq, hpK, hret⟩ := dispFrameOk_spec B hxn hSx.1 hfr
+  obtain ⟨hB, hψ⟩ := factsAt_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes hκ B.entry hxn hSx.1 hfx
+  have hbnd : BndHolds L fp (LCert.bndAt C st q) := CE.pre.append (posts_pb hpo hpb)
+  rw [hci] at hbd
+  obtain ⟨a, ha, hsel⟩ := boundOk_sound B.pows hψ CE.memIf hB hbnd hbd
+  have hsel' : CellIs L fp (D.cellAt v) (.gp a) := hsel
+  obtain ⟨pc, hslot, hco, -⟩ := dispatchOk_spec fs 0 hdo a ha
+  rw [Nat.zero_add] at hslot hco
+  set j := D.sideAt (sC y + rets.length + a)
+  unfold LCert.calleeOk at hco
+  rw [Bool.and_eq_true, Bool.and_eq_true, Nat.beq_eq, hci] at hco
+  obtain ⟨⟨hgood, hentry⟩, hco⟩ := hco
+  obtain ⟨hPre, hname, hna, hnr, hargs, -, -⟩ := pre_of_callOk CE B.pows hB hψ hbnd (fun _ _ h ↦ by simp at h)
+    (fun c' e' h ↦ by
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+      simp only [wd, hsel, Option.getD_some]) hgood hco hq hpK
+  have hd : CellIs L fp t (.gp ((G.restrict C.callees).sig j).entry) := by
+    rw [hentry]; exact table_jump CE.jt (tableBase_sound hB hbase) hsel' hslot
+  obtain ⟨k2, hk2, hO, hPost, hs2⟩ :=
+    call_step B.fetch hw hc (gp_ne_zero e0 fp) hd hq hret hPre (CE.restrict _) (by omega) hkx
+  obtain ⟨hle, hst2⟩ := straight_spec B.spine hstr
+  obtain ⟨k3, hk3, hS3, hs3, hh3⟩ := seen_straight_holds B.lay B.lanes B.pows B.env B.fpOne B.nodes B.fetch hle hst2
+    (hSx.hop B.lay hO (hop_succ x)) (by rw [← Nat.add_assoc]; exact hs2)
+  obtain ⟨-, hls⟩ := loadsTo_spec hld
   refine ⟨?_, ahead_go B hb hcb hS3 (by omega) hs3 (hsb ▸ hA) (posts_succ hpo hat fun _ _ _ ↦ Stmt.noConfusion)⟩
   have hσ := val_eq_valG (L := L) (fp := fp) hcells
   have hrets : (rets.map D.cellAt).map (wd L fp) = frameWords L (pv.limb 0) (2 + args.length) rets.length := by
@@ -224,13 +271,14 @@ theorem dispatch_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
         rw [List.getElem_map]
         simpa using deref_word this hq
     rwa [List.length_map] at this
-  refine ⟨e, he, ?_, ?_⟩
-  · unfold CellIs at hsel
-    rw [← hσ]
-    simp only [wd, hsel, Option.getD_some, Sym.val]
-  · have e1 : args.map (valG L fp C) = frameWords L (pv.limb 0) 2 (G.sig j).nargs := by
+  rw [List.length_map] at hna hargs
+  refine ⟨a, ha, ?_, ?_⟩
+  · rw [← hσ]
+    simp only [wd, hsel, Option.getD_some]
+  · have e1 : args.map (valG L fp C) = frameWords L (pv.limb 0) 2 ((G.restrict C.callees).sig j).nargs := by
       rw [← hσ, ← hna, ← hargs, List.map_map]; rfl
-    have e2 : rets.map (valG L fp C) = frameWords L (pv.limb 0) (2 + (G.sig j).nargs) (G.sig j).nret := by
+    have e2 : rets.map (valG L fp C) =
+        frameWords L (pv.limb 0) (2 + ((G.restrict C.callees).sig j).nargs) ((G.restrict C.callees).sig j).nret := by
       rw [← hσ, ← hna, ← hnr, ← hrets, List.map_map]; rfl
     rw [e1, e2, hname]
     exact hPost.rl

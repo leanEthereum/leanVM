@@ -18,8 +18,7 @@ Each statement's transfer (`stmtOk_of`) comes from its position's check (`LCert.
 an atom's witnesses before its block's limit, an `ite`'s `IteObl`, a `ret`'s limit and post bounds,
 a `match`'s `MatchObl`, a call's `CallObl`, a dispatch's `DispatchObl` and a conditional call's
 `CallIfObl`. The walk gives them (`obl_of`, with the offsets of `LCert.spots`), but what `Pend`
-still assumes: a tail call's next statement in its segment, and a `match`'s and a dispatch's
-obligations.
+still assumes: a tail call's next statement in its segment, and a `match`'s obligations.
 `localOk_run` assembles the transfers through `localOk_run_of` into `Check.checkWins_run`'s
 conclusion, from what the function's local check gives (`LocalPass`), `Check.checkWins_run`'s
 hypotheses, and `LocalFacts` (`Pend` per statement, `MatchPend`), the run ahead at the body's start
@@ -51,7 +50,7 @@ def Obl (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : 
   | .ret vs => RetObl D P G C i c q vs
   | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
   | .call f args rets => CallObl D P G C i c q f args rets rest
-  | .dispatch v fs args rets => DispatchObl D code P G L fp entry i q v fs args rets rest
+  | .dispatch v fs args rets => DispatchObl D P G C i c q v fs args rets rest
   | .callIf v f args => CallIfObl D P G C i c q v f args rest
 
 /-- **A statement's transfer** from its check and `Obl`, the callees' contracts and the jump table
@@ -72,17 +71,16 @@ theorem stmtOk_of (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : �
   | ret vs => exact ret_ok B hκ SE hinj hcells hhdr hat hO
   | match_ => exact match_ok B hinj hcells SE.jt hat hchk hO
   | call => exact call_ok B hκ SE hinj hcells hat hO
-  | dispatch => exact dispatch_ok B hinj hcells SE.jt SE.callees hat hchk hO
+  | dispatch => exact dispatch_ok B hκ SE hinj hcells hat hO
   | callIf => exact callIf_ok B hκ SE hinj hcells hhdr hat hnext hO
 
 /-- **What a statement's transfer still assumes** beyond its check and the walk: a tail call's
-next statement in its segment, and a `match`'s and a dispatch's obligations (until their checks). -/
+next statement in its segment, and a `match`'s obligations (until their checks). -/
 def Pend (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G : Glob) (L : MemoryImage κ)
     (fp : K) (entry : ℕ) (_ : Cert) (i : ℕ) (c : Ctx) (_ q : ℕ)
     (rest : List Stmt) : Stmt → Prop
-  | .atom _ | .ite .. | .ret _ | .call .. => True
+  | .atom _ | .ite .. | .ret _ | .call .. | .dispatch .. => True
   | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
-  | .dispatch v fs args rets => DispatchObl D code P G L fp entry i q v fs args rets rest
   | .callIf .. => sKind (D.recAt q) = 6 → rest ≠ []
 
 /-- **What the local soundness proof still assumes** of a function beside `LocalPass`: each
@@ -171,7 +169,11 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP 
     refine ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, hpb, ?_⟩
     rw [← hs.1]
     exact call_after hP hnd MP hat rfl (fun _ ↦ Stmt.noConfusion) hg hsc hln hn hl hrest hseg harm
-  | dispatch => exact hp
+  | dispatch v fs args rets =>
+    obtain ⟨hl, hln⟩ := dispatch_resume hP hs.2.1
+    refine ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, hpb, ?_⟩
+    rw [← hs.1]
+    exact call_after hP hnd MP hat rfl (fun _ ↦ Stmt.noConfusion) hg hsc hln hn hl hrest hseg harm
   | callIf v f args =>
     have hlo := ctlOk_callIf_lo hs.2.1
     subst hlo

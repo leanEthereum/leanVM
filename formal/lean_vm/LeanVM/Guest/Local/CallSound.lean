@@ -127,6 +127,38 @@ theorem frameOk_spec (B : Base D code L fp entry F) {y x q : ℕ} (hx : x < D.la
     · exact absurd hm1 Bool.false_ne_true
   · exact absurd hm0 Bool.false_ne_true
 
+/-- **A dispatch's frame from the check** (`dispFrameOk`), the run at its anchor `x`: the frame
+`fp[q] = pv` returns to `x + 1` in this frame, its return pc stored from a cell. -/
+theorem dispFrameOk_spec (B : Base D code L fp entry F) {y x q : ℕ} (hx : x < D.lay.n)
+    (hP : PathHolds D.lay (OffHolds L fp entry code) x) (h : D.dispFrameOk y x q = true) :
+    ∃ pv, L.read (fp * addressOfIndex q) = some pv ∧ IsInK pv ∧
+      retRegs L (pv.limb 0) = some ⟨addressOfIndex (entry + x + 1), fp⟩ := by
+  unfold LCert.dispFrameOk at h
+  simp only [Bool.and_eq_true, Nat.blt_eq] at h
+  obtain ⟨⟨⟨⟨⟨-, hr0⟩, hm0⟩, -⟩, hr1⟩, hm1⟩ := h
+  have hO : ∀ w, D.ranBy w x = true → OffHolds L fp entry code w := fun w hw ↦ by
+    have := ranBy_of_path B.lay B.lanes hx hP hw
+    simp only [LCert.ranBy, Bool.and_eq_true, Nat.blt_eq] at hw
+    exact offHolds_of_path B.lanes hP (by rw [← B.lanes.1]; omega) hw.1 hw.2
+  have hcode : ∀ w, D.ranBy w x = true → code[w]? = some (insOf (D.lane w)) := fun w hw ↦ by
+    simp only [LCert.ranBy, Bool.and_eq_true, Nat.blt_eq] at hw
+    exact lane_code B.lanes (by rw [← B.lanes.1]; omega)
+  split at hm0
+  · rename_i q0 c hi0
+    rw [Bool.and_eq_true, Nat.beq_eq] at hm0
+    obtain ⟨rfl, hnd⟩ := hm0
+    split at hm1
+    · rename_i q1 h1 hi1
+      rw [Nat.beq_eq] at hm1
+      subst hm1
+      have hc := nodeIs_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hx hP hnd
+      rw [B.entry] at hc
+      have hpc := hO _ hr0 _ (hi0 ▸ hcode _ hr0)
+      have hfp := hO _ hr1 _ (hi1 ▸ hcode _ hr1)
+      exact call_extra_cell hpc hc hfp
+    · exact absurd hm1 Bool.false_ne_true
+  · exact absurd hm0 Bool.false_ne_true
+
 theorem bif_max (lo w : ℕ) : lo ≤ (bif Nat.blt lo (w + 1) then w + 1 else lo) ∧
     w + 1 ≤ (bif Nat.blt lo (w + 1) then w + 1 else lo) := by
   by_cases h : lo < w + 1
