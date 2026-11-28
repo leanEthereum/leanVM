@@ -117,12 +117,38 @@ theorem InRange.widen {a p : BitVec 64} {n o n' : Nat} (h : InRange (a + BitVec.
 theorem InRange.mono {a p : BitVec 64} {n n' : Nat} (h : InRange a n p) (hle : n ≤ n') : InRange a n' p :=
   Nat.lt_of_lt_of_le h hle
 
+theorem Mapped.mono {d : DataMem} {a : BitVec 64} {n n' : Nat} (h : Mapped d a n) (hle : n' ≤ n) : Mapped d a n' :=
+  fun i hi => h i (by omega)
+
+theorem NoWrap.mono {a : BitVec 64} {n n' : Nat} (h : NoWrap a n) (hle : n' ≤ n) : NoWrap a n' :=
+  Nat.le_trans (by omega) h
+
+theorem Apart.mono {a b : BitVec 64} {n n' m m' : Nat} (h : Apart a n b n') (hm : m ≤ n) (hm' : m' ≤ n') :
+    Apart a m b m' := by
+  unfold Apart at *
+  omega
+
+/-- `InRange` of an offset base, as an interval of addresses. -/
+theorem inRange_add_iff {b p : BitVec 64} {o n : Nat} (h : b.toNat + o + n ≤ 2 ^ 64) :
+    InRange (b + BitVec.ofNat 64 o) n p ↔ b.toNat + o ≤ p.toNat ∧ p.toNat < b.toNat + o + n := by
+  by_cases hn : n = 0
+  · subst hn
+    simp [InRange]
+  rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
+
 theorem Apart.symm {a b : BitVec 64} {n n' : Nat} (h : Apart a n b n') : Apart b n' a n := Or.symm h
 
 theorem Kept.refl (d : DataMem) : Kept d d := fun _ h => h
 
 theorem Kept.trans {d₁ d₂ d₃ : DataMem} (h₁ : Kept d₁ d₂) (h₂ : Kept d₂ d₃) : Kept d₁ d₃ :=
   fun p hp => h₂ p (h₁ p hp)
+
+/-- **Range goals** (`InRange`, `Apart`, and `¬`, `∧`, `∨` of them) over addresses `b + c` of bases `b` whose
+ranges do not wrap: as intervals of `toNat`, by `omega`, which reads the bases' bounds and apartness from
+hypotheses stated on `toNat` (unfold `NoWrap` and `Apart` first). -/
+macro "range_omega" : tactic => `(tactic| (
+  simp (disch := omega) only [← add_ofNat_add, inRange_add_iff, inRange_iff, toNat_add_ofNat, Apart, NoWrap] <;>
+    omega))
 
 /-- The writes of `S` lie in its regions (checked by `decide` on a literal state). -/
 def writesIn (S : SState) : Bool :=
