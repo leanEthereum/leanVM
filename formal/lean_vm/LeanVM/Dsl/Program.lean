@@ -17,11 +17,9 @@ public import Std.Data.HashSet
 A program list (`LeanVM.Guest.Program.program` for the guest) names the functions a program lowers
 whatever it runs: `main` first, then the others in the program's order, each with the `Const`
 instances it reaches. `assemble` elaborates every one of them (`GFn.elab`: the function, then the
-loop helpers it made) and orders them as the compiler's queue does: the listed functions, then,
-walking the queue in order, each function's callees in the order its body names them, each the
-first time it is named. A loop helper is renamed `__loop{k}`, `k` its place among the helpers in
-that order, which is the compiler's numbering of its loops over the whole program (the back end
-recognizes a helper by the prefix `__loop`); the calls naming it are renamed with it.
+loop helpers it made, named `__loop{k}_{f}` as the compiler names them, `B.loopName`) and orders
+them as the compiler's queue does: the listed functions, then, walking the queue in order, each
+function's callees in the order its body names them, each the first time it is named.
 
 A callee no listed function elaborates, a listed function nothing reaches, and two different
 functions of one name are errors: the list names exactly what the program runs.
@@ -44,20 +42,6 @@ partial def callees : List Core.Stmt → List String
       | .ite _ z nz => callees z ++ callees nz
       | .match_ _ arms => arms.flatMap callees
       | _ => []) ++ callees ss
-
-/-- Statements with the functions they call renamed by `g`. -/
-partial def renameIn (g : String → String) : List Core.Stmt → List Core.Stmt
-  | [] => []
-  | s :: ss => (match s with
-      | .call f a r => .call (g f) a r
-      | .callIf x f a => .callIf x (g f) a
-      | .dispatch x fs a r => .dispatch x (fs.map g) a r
-      | .ite c z nz => .ite c (renameIn g z) (renameIn g nz)
-      | .match_ x arms => .match_ x (arms.map (renameIn g))
-      | s => s) :: renameIn g ss
-
-/-- Whether `f` names a loop helper. -/
-def isLoop (f : String) : Bool := f.startsWith "__loop"
 
 /-- The program `prog` lists, elaborated: every function the compiler lowers, in its order, each
 with its trace and its source lines. With `from_ := some f`, the program is the functions `f`
@@ -96,14 +80,7 @@ def assemble (prog : List (String × List GFn)) (from_ : Option String := none) 
   if from_.isNone then
     for (n, _) in byName.toList do
       unless seen.contains n do throw s!"`{n}` is listed or elaborated, and nothing reaches it"
-  let loops : Std.HashMap String Nat :=
-    (order.filter isLoop).zipIdx.foldl (fun m (n, k) => m.insert n k) {}
-  let g := fun (n : String) => match loops[n]? with
-    | some k => s!"__loop{k}"
-    | none => n
-  return order.toList.filterMap fun n => byName[n]?.map fun (tf, lines) =>
-    ({ tf with core := { tf.core with name := g tf.core.name, body := renameIn g tf.core.body } },
-      lines)
+  return order.toList.filterMap (byName[·]?)
 
 /-- The program `prog` lists, as the back end's input. -/
 def traced (prog : List (String × List GFn)) : Except String (List TracedFn) :=
