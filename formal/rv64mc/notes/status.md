@@ -247,7 +247,7 @@ Family totals are `class count/instructions`.
 | 208 | `verifier::layout::keccak_cell_lanes` | 59 | A | Table/LayoutP8P5 `keccakCellLanesW` (windowed, from the functional total `keccakCellLanesF`, `Proof/Layout/KeccakCellLanesW`: the thirteen cells' lanes, `Model.keccakCellLanesRust`) | none |
 | 209 | `verifier::layout::layout_limb` | 117 | D | - | - |
 | 210 | `<verifier::layout::Flushes>::memory_if` | 68 | D | - | - |
-| 211 | `<verifier::layout::Form>::sum::<core::iter::adapters::flatten::Flat...` | 70 | D | - | - |
+| 211 | `<verifier::layout::Form>::sum::<core::iter::adapters::flatten::Flat...` | 70 | A | Table/LayoutP8P5e `sumFlatW` (windowed, from the functional total `sumFlatF`, `Proof/Layout/SumFlatF`: `SumFlatT`'s run over `FormAddG.SpecG`, the running sum in registers a `self` value (`FormRegF.SelfR`) holding the sum of the present elements before the cursor (`LInvF`); when the tag is `Some`, the three elements hold `os` (`FormRegF.OptV`: `None` the capacity `-1`, a `Form` in `[lo2, hi2)` below `NEXT`, indices below `2^64`; `ValF`), carried across the `memcpy` (`after_cpV`); `sret` holds `Model.formSumRust (flatV os m a1)`, the present `Form`s of the alive range or none; owed by its caller `layout_limb`: `ValF` of the three optional forms it built) | env; clmul table |
 
 ### Verifier.Merkle (C 3/308)
 
