@@ -509,7 +509,8 @@ variable (hX : X.Ok) {a : Track} {qs : List Core.Hint} {en : List Ev} {as : List
   (hnx : IW.bufsOf (hintsAt X.cx pos) ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum)
   (hbits : ∀ ptr nbits, bitsFired X.cx qs ptr nbits = true → ∀ b, X.M (X.fp + ptr) = ofK (g ^ b) →
     b < maxCells → ∀ j < nbits, a.W (b + j))
-include hX hpos hqs hpfx hok hk hpair hnx hbits
+  (hop : (hintsAt X.cx pos).all opHint = true)
+include hX hpos hqs hpfx hok hk hpair hnx hbits hop
 
 set_option linter.unusedSectionVars false in
 /-- One core hint of the fold. -/
@@ -588,6 +589,70 @@ theorem fold_buf {hs1 hs2 : List LHint} {rh : RHint} {stj stm : MSt} {aj : Track
     · exact hg _ (hq.bufn k hk' h hh v hv c hvc)
     · rw [hch] at hh; cases hh
       exact hm.S c (hint_names (cx := X.cx) hf e v hv c hvc)
+
+set_option linter.unusedSectionVars false in
+/-- **The hints at an instruction fire in order** on the track. -/
+theorem fold_tracked :
+    ∀ (hs2 hs1 : List LHint) (stj stj' : MSt) (aj : Track),
+      hs1 ++ hs2 = hintsAt X.cx pos → hs2.foldlM (lhintIn X.cx qs) stj = some stj' →
+      X.FQ a qs en nb nxt (hs1.countP isCoreHint) (IW.bufsOf hs1).length stj aj →
+      ∃ a', LeanVM.Prover.Exec.HintsAt X.C X.M X.U X.fp aj (hs2.map X.xh) a' ∧
+        X.FQ a qs en nb nxt ((hintsAt X.cx pos).countP isCoreHint)
+          (IW.bufsOf (hintsAt X.cx pos)).length stj' a'
+  | [], hs1, stj, stj', aj, he, hf, hq => by
+      simp only [List.append_nil] at he
+      subst he
+      cases hf
+      exact ⟨aj, rfl, hq⟩
+  | lh :: hs2, hs1, stj, stj', aj, he, hf, hq => by
+      rw [List.foldlM_cons] at hf
+      cases e : lhintIn X.cx qs stj lh with
+      | none => rw [e] at hf; cases hf
+      | some stm =>
+        rw [e] at hf
+        have hmem : lh ∈ hintsAt X.cx pos := by rw [← he]; simp
+        obtain ⟨am, hat, hF⟩ : ∃ am, HintAt X.C X.M X.U X.fp aj (X.xh lh) am ∧
+            X.FQ a qs en nb nxt ((hs1 ++ [lh]).countP isCoreHint) (IW.bufsOf (hs1 ++ [lh])).length
+              stm am := by
+          have hcnt : ∀ (jc jb : ℕ) (st : MSt) (am : Track),
+              X.FQ a qs en nb nxt jc jb st am →
+              jc = (hs1 ++ [lh]).countP isCoreHint → jb = (IW.bufsOf (hs1 ++ [lh])).length →
+              X.FQ a qs en nb nxt ((hs1 ++ [lh]).countP isCoreHint)
+                (IW.bufsOf (hs1 ++ [lh])).length st am := by
+            intro jc jb st am h e1 e2; subst e1 e2; exact h
+          cases lh with
+          | nextFrameAddress =>
+              cases e
+              exact ⟨aj, ⟨hX.nextFrame, rfl⟩, hcnt _ _ _ _ hq (by simp [isCoreHint])
+                (by simp [IW.bufsOf, bufHint?])⟩
+          | allocLoopFrames => exact absurd (List.all_eq_true.mp hop _ hmem) (by simp [opHint])
+          | allocFrame => exact absurd (List.all_eq_true.mp hop _ hmem) (by simp [opHint])
+          | allocFrameSel => exact absurd (List.all_eq_true.mp hop _ hmem) (by simp [opHint])
+          | resolved rh =>
+              have he' : hs1 ++ .resolved rh :: hs2 = hintsAt X.cx pos := he
+              cases rh with
+              | cellAddress q c =>
+                  obtain ⟨h1, h2, h3⟩ := hX.cellAddr pos hpos q c (by rw [← hintsAt_eq X hpos]; exact hmem)
+                  have hat : HintAt X.C X.M X.U X.fp aj (execHint (.cellAddress q c))
+                      (aj.add (· = X.fp + q)) := ⟨h1, lt_of_lt_of_le h2 hX.U28, h2, h3, rfl⟩
+                  have hm := LeanVM.Compiler.lhintIn_sound e (hintOf_exec _) hq.minv hat
+                  exact ⟨_, hat, hcnt _ _ _ _ (hq.mono (LeanVM.Compiler.grows_add _ _) hm rfl
+                    (fun _ => rfl)) (by simp [isCoreHint]) (by simp [IW.bufsOf, bufHint?])⟩
+              | alloc p sz =>
+                  obtain ⟨am, hat, hF⟩ := fold_buf hX hpos hqs hpfx hok hk hpair hnx hbits hop he' rfl e hq
+                  exact ⟨am, hat, hcnt _ _ _ _ hF (by simp [isCoreHint])
+                    (by simp [IW.bufsOf, bufHint?, List.filterMap_append])⟩
+              | allocDyn p sz =>
+                  obtain ⟨am, hat, hF⟩ := fold_buf hX hpos hqs hpfx hok hk hpair hnx hbits hop he' rfl e hq
+                  exact ⟨am, hat, hcnt _ _ _ _ hF (by simp [isCoreHint])
+                    (by simp [IW.bufsOf, bufHint?, List.filterMap_append])⟩
+              | _ =>
+                  obtain ⟨am, hat, hF⟩ := fold_core hX hpos hqs hpfx hok hk hpair hnx hbits hop he' rfl e hq
+                  exact ⟨am, hat, hcnt _ _ _ _ hF (by simp [isCoreHint])
+                    (by simp [IW.bufsOf, bufHint?, List.filterMap_append])⟩
+        obtain ⟨a', hats, hF'⟩ := fold_tracked hs2
+          (hs1 ++ [lh]) stm stj' am (by simpa using he) hf hF
+        exact ⟨a', ⟨am, hat, hats⟩, hF'⟩
 
 end Fold
 
