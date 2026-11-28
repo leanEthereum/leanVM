@@ -10,7 +10,7 @@
 
   * `eSumU16F`, `eSumU16W`, `eSumRcBitsF`, `eSumRcBitsW`, `eSumEmbedBitsF`, `eSumEmbedBitsW`, `eSumProjectF`,
     `eSumProjectW`, `sumChainF`, `sumChainW`, `eSumNovelF`,
-    `eSumNovelW`
+    `eSumNovelW`, `eSumRangeF`, `eSumRangeW`
 -/
 
 import Rv64mc.Table.RuntimeT
@@ -20,6 +20,7 @@ import Rv64mc.Proof.Field.ESumEmbedBitsW
 import Rv64mc.Proof.Field.ESumProjectW
 import Rv64mc.Proof.Field.SumChainW
 import Rv64mc.Proof.Field.ESumNovelW
+import Rv64mc.Proof.Field.ESumRangeW
 import Rv64mc.Table.FieldT
 import Rv64mc.Gen.Needs
 import Rv64mc.Gen.Link.Verifier.Field.E
@@ -106,6 +107,22 @@ theorem eSumNovelW (hd : FieldT.ClmulTable env) :
       Needs.Verifier.Field.E.SumMapZipIterEIntoIterKNovelEvalClosure0 :=
   ESumNovelW.ofT (eSumNovelF env hd)
 
+/-- `verify_layer`'s projected term (function 32) computes its sum. -/
+theorem eSumRangeF (hd : FieldT.ClmulTable env)
+    (ht : ESumProjectT.Tab env Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.link) :
+    ESumRangeW.SumFnT env (liftProg fns) Idx.Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0
+      Needs.Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0 :=
+  ESumRangeW.total env _ _ _ Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0.tmpl_eq
+    Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0.wf (by decide) (by decide) (by decide)
+    (eSumProjectF env ht) (FieldT.eMul env hd) (RuntimeT.panicBoundsCheck env)
+
+/-- **Its windowed partial contract.** -/
+theorem eSumRangeW (hd : FieldT.ClmulTable env)
+    (ht : ESumProjectT.Tab env Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.link) :
+    ESumRangeW.specW env (liftProg fns) Idx.Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0
+      Needs.Verifier.Field.E.SumMapRangeUsizeVerifyLayerClosure0 :=
+  ESumRangeW.ofT (eSumRangeF env hd ht)
+
 end Rv64mc.Table.FieldP8P3
 
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumU16F' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -155,3 +172,11 @@ end Rv64mc.Table.FieldP8P3
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumNovelW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.FieldP8P3.eSumNovelW
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumRangeF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumRangeF
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumRangeW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumRangeW
