@@ -102,7 +102,8 @@ theorem nextScalarW :
       (fun r m r' m' => NextScalarB.PostB env r m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + 0)
       (Spec.Transcript.NextScalar.Out Layouts.ResultE.byteSize) :=
   HoldsT.within (Pre := NextScalarB.PreBP) (B := fun _ _ => 0) (NextScalarB.totalP (nextScalarB env hd))
-    (fun hE => NextScalarB.totalP (nextScalarB (env.lowerHeap hE) hd)) fun _ _ _ _ _ h _ => NextScalarB.preBP_lower h (by omega)
+    (fun hE => NextScalarB.totalP (nextScalarB (env.lowerHeap hE) hd))
+    fun _ _ _ _ _ h _ => NextScalarB.preBP_lower h (by omega)
 
 theorem grindCheckB :
     GrindCheckB.specB env (liftProg fns) Idx.Verifier.Transcript.Transcript.GrindCheck
@@ -117,7 +118,8 @@ theorem grindCheckW :
       (fun r m r' m' => GrindCheckB.PostB env r m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + 0)
       Spec.Transcript.GrindCheck.Out :=
   HoldsT.within (Pre := GrindCheckB.PreBP) (B := fun _ _ => 0) (GrindCheckB.totalP (grindCheckB env hd))
-    (fun hE => GrindCheckB.totalP (grindCheckB (env.lowerHeap hE) hd)) fun _ _ _ _ _ h _ => GrindCheckB.preBP_lower h (by omega)
+    (fun hE => GrindCheckB.totalP (grindCheckB (env.lowerHeap hE) hd))
+    fun _ _ _ _ _ h _ => GrindCheckB.preBP_lower h (by omega)
 
 variable (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
 include hnext

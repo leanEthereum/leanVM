@@ -11,6 +11,10 @@
     `Placed` besides).
   * `nextScalarsB`, `nextScalarsW`: `Transcript::next_scalars` with no abort when none waits, the stream `Placed`
     and `Fits` of `nsBudget` (`71 + (48 count + 151) count`); heap use that budget.
+  * `memcmpW`: `memcmp` (no abort, `RuntimeT.memcmp`) with `NEXT` kept, from both buffers `Placed`.
+  * `merkleB`, `merkleW`: `Transcript::merkle` with no abort where the root is `Placed` and the heap holds
+    `merkleBudget` (`q (32 w + 32) + 16 q + 7`), also over `log2_strict`'s tables (`hdat`); heap use that budget
+    (`within` over `PreBP`: the stream and the queries `Placed` besides).
 
   ## Main results
 
@@ -18,12 +22,16 @@
 -/
 
 import Rv64mc.Table.BoolB1c
+import Rv64mc.Table.BoolB1c2
+import Rv64mc.Table.RuntimeT
 import Rv64mc.Proof.Transcript.NextScalarsB
+import Rv64mc.Proof.Transcript.MerkleB
 import Rv64mc.Gen.Link.Core
+import Rv64mc.Gen.Link.Verifier.Transcript
 
 namespace Rv64mc.Table.BoolB1c3
 
-open MachineChecked.RiscV.Lift Rv64mc.Gen Rv64mc.Proof.Transcript
+open MachineChecked.RiscV.Lift Rv64mc.Gen Rv64mc.Proof Rv64mc.Proof.Transcript
 
 variable (env : Env) (hd : HashT.KeccakTables env)
 include hd
@@ -63,6 +71,36 @@ theorem nextScalarsW :
   HoldsT.within (Pre := NextScalarsB.PreB) (nextScalarsB env hd hnext)
     (fun hE => nextScalarsB (env.lowerHeap hE) hd hnext) fun _ _ _ _ _ h hE => NextScalarsB.preB_lower h hE
 
+omit hd hnext in
+theorem memcmpW :
+    HoldsT env (liftProg fns) Idx.Memcmp Needs.Memcmp (Runtime.MemcmpB.PreBP env)
+      (fun r m r' m' => Spec.Runtime.CmpPost r m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + 0) :=
+  HoldsT.within (Pre := Runtime.MemcmpB.PreBP) (B := fun _ _ => 0)
+    (Runtime.MemcmpB.totalP (RuntimeT.memcmp env))
+    (fun hE => Runtime.MemcmpB.totalP (RuntimeT.memcmp (env.lowerHeap hE)))
+    fun _ _ _ _ _ h _ => Runtime.MemcmpB.preBP_lower h (by omega)
+
+theorem merkleB
+    (hdat : DataRef.InData env (Transcript.MerkleT.tables Verifier.Transcript.Transcript.Merkle.link)) :
+    MerkleB.specB env (liftProg fns) Idx.Verifier.Transcript.Transcript.Merkle
+      Needs.Verifier.Transcript.Transcript.Merkle :=
+  MerkleB.total env _ _ _ Verifier.Transcript.Transcript.Merkle.tmpl_eq Verifier.Transcript.Transcript.Merkle.wf hdat
+    (needR := Needs.Verifier.Merkle.MerklePath.Root) (needC := Needs.Memcmp)
+    (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc) (needH := Needs.Alloc.RawVec.HandleError)
+    (by decide) (by decide) (by decide) (by decide)
+    (BoolB1c2.rootW env hd hnext) (memcmpW env) (BoolB1a.allocW env hnext) (RuntimeT.handleError env)
+
+theorem merkleW
+    (hdat : DataRef.InData env (Transcript.MerkleT.tables Verifier.Transcript.Transcript.Merkle.link)) :
+    HoldsT env (liftProg fns) Idx.Verifier.Transcript.Transcript.Merkle
+      Needs.Verifier.Transcript.Transcript.Merkle (MerkleB.PreBP env)
+      (fun r m r' m' => Transcript.MerkleT.PostT env r m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + MerkleB.merkleBudget r m)
+      Spec.Transcript.Merkle.Out :=
+  HoldsT.within (Pre := MerkleB.PreBP) (MerkleB.totalP (merkleB env hd hnext hdat))
+    (fun hE => MerkleB.totalP (merkleB (env.lowerHeap hE) hd hnext hdat))
+    fun _ _ _ _ _ h hE => MerkleB.preBP_lower h hE
+
 end Rv64mc.Table.BoolB1c3
 
 /-- info: 'Rv64mc.Table.BoolB1c3.scalarsIterB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -80,3 +118,15 @@ end Rv64mc.Table.BoolB1c3
 /-- info: 'Rv64mc.Table.BoolB1c3.nextScalarsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1c3.nextScalarsW
+
+/-- info: 'Rv64mc.Table.BoolB1c3.memcmpW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1c3.memcmpW
+
+/-- info: 'Rv64mc.Table.BoolB1c3.merkleB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1c3.merkleB
+
+/-- info: 'Rv64mc.Table.BoolB1c3.merkleW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1c3.merkleW

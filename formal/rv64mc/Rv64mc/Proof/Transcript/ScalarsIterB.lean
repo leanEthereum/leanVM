@@ -58,7 +58,9 @@ def TailInvB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineStat
 set_option hygiene false in
 /-- A read through a store apart from it, by the addresses as numbers. -/
 local macro "rd_ne" : tactic => `(tactic| (
-  intro e; have e' := congrArg BitVec.toNat e; (try simp only [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod] at e'); omega))
+  intro e; have e' := congrArg BitVec.toNat e
+  (try simp only [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod] at e')
+  omega))
 
 -- one `rv_symT` run over both outcomes of the result's tag, each with its three stores, does not fit the default
 set_option maxHeartbeats 1000000 in
@@ -276,9 +278,11 @@ theorem kept (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
     HoldsT env p i need (fun regs m => PreT env regs m ∧ m.getMem (m.getMem (regs .x11)) = 0#64) (PostKB env)
       ScalarsIter.Out := by
   rv_autoT hp stop [2] with [hL, (by omega : env.stackLimit.toNat + 48 ≤ top.toNat)]
-  have hC : Ctx env top regs m := hpre_2 ▸ ⟨⟨⟨hpre_6, hpre_7, hpre_8, hpre_9⟩, hpre_10, hpre_11, hpre_12, hpre_13, hpre_14⟩,
+  have hC : Ctx env top regs m := hpre_2 ▸
+    ⟨⟨⟨hpre_6, hpre_7, hpre_8, hpre_9⟩, hpre_10, hpre_11, hpre_12, hpre_13, hpre_14⟩,
     ⟨⟨hpre_15, hpre_16⟩, ⟨hpre_17, hpre_18⟩⟩, hpre_19, hpre_20, ⟨hpre_21, hpre_22⟩, hpre_23, hpre_24, hpre_25,
-    hpre_26, ⟨hpre_27, hpre_28⟩, hpre_29, hpre_30, hpre_31, hpre_32, hpre_33, ⟨hpre_34, hpre_35⟩, hpre_36, hpre_37, hpre_38⟩
+    hpre_26, ⟨hpre_27, hpre_28⟩, hpre_29, hpre_30, hpre_31, hpre_32, hpre_33, ⟨hpre_34, hpre_35⟩, hpre_36, hpre_37,
+    hpre_38⟩
   clear hpre_6 hpre_7 hpre_8 hpre_9 hpre_10 hpre_11 hpre_12 hpre_13 hpre_14 hpre_15 hpre_16 hpre_17 hpre_18 hpre_19
     hpre_20 hpre_21 hpre_22 hpre_23 hpre_24 hpre_25 hpre_26 hpre_27 hpre_28 hpre_29 hpre_30 hpre_31 hpre_32 hpre_33
     hpre_34 hpre_35 hpre_36 hpre_37 hpre_38

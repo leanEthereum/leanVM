@@ -528,10 +528,14 @@ theorem first_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp :
     hinv_40 ▸ ⟨⟨hret1_16, hret1_17, hret1_18, hret1_19⟩, hret1_20, hret1_21, hret1_22, hret1_23, hret1_24⟩
   have hB1 : BaseM env ret top regs m m1 := baseM_iter hBM (by omega) hret1_14 hret1_33 hret1_15 hT1
     (by rw [← hinv_40]; exact hret1_29)
-    (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]; rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
-    (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]; rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
-    (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]; rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
-    (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]; rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
+    (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]
+        rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
+    (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]
+        rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
+    (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]
+        rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
+    (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]
+        rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
     (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]; exact hinv_40)
     (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]; rw [BitVec.add_assoc]; exact hinv_43)
   have hg1 : m1.getMem (regs .x11) = 0#64 := by
@@ -657,7 +661,8 @@ theorem kept (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
       StreamPlaced env m (regs .x11) ∧ Fits env nsBudget regs m) (PostKB env)
       (NextScalar.Out Layouts.ResultVecE.byteSize) := by
   rv_autoT hp stop [2] with [hL, (by omega : env.stackLimit.toNat + 192 ≤ top.toNat)]
-  have hC : Ctx env top regs m := hpre_2 ▸ ⟨⟨⟨hpre_6, hpre_7, hpre_8, hpre_9⟩, hpre_10, hpre_11, hpre_12, hpre_13, hpre_14⟩,
+  have hC : Ctx env top regs m := hpre_2 ▸
+    ⟨⟨⟨hpre_6, hpre_7, hpre_8, hpre_9⟩, hpre_10, hpre_11, hpre_12, hpre_13, hpre_14⟩,
     ⟨⟨hpre_15, hpre_16⟩, ⟨hpre_17, hpre_18⟩⟩, hpre_19, hpre_20, ⟨hpre_23, hpre_24⟩, hpre_21, hpre_22⟩
   have hP : NextSafeT.PreT env regs m := ⟨hC.tT, hpre_2 ▸ hC.tO, hC.wS, hC.aS, hC.apST, hC.apSP⟩
   have hSP := sp_frame hP hC.tO hpre_26 hpre_5 (by omega)
