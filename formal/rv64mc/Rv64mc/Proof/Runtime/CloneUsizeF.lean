@@ -39,6 +39,15 @@ open Rv64mc.Proof.Runtime.CloneT
 @[irreducible] def Dst (ws : List Word) (regs : Reg → Word) (m' : MachineState) : Prop :=
   WordsAt m' (vecPtr m' (regs .x10)) ws ∧ vecCap m' (regs .x10) = regs .x12
 
+theorem src_intro {ws : List Word} {regs : Reg → Word} {m : MachineState} (hw : WordsAt m (regs .x11) ws)
+    (hl : (regs .x12).toNat = ws.length) (ha : ws.length = 0 ∨ (regs .x11).toNat + 8 * ws.length ≤ (regs .x10).toNat ∨
+      (regs .x10).toNat + 24 ≤ (regs .x11).toNat) : Src ws regs m := by
+  unfold Src; exact ⟨hw, hl, ha⟩
+
+theorem dst_elim {ws : List Word} {regs : Reg → Word} {m' : MachineState} (h : Dst ws regs m') :
+    WordsAt m' (vecPtr m' (regs .x10)) ws ∧ vecCap m' (regs .x10) = regs .x12 := by
+  unfold Dst at h; exact h
+
 /-- The functional precondition: `ClonePreT` and `Src`. -/
 def ClonePreF (env : Env) (ws : List Word) (regs : Reg → Word) (m : MachineState) : Prop :=
   ClonePreT env 8 regs m ∧ Src ws regs m
