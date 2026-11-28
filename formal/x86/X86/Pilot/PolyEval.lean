@@ -74,6 +74,11 @@ def SL : SState := init [16] [] [] [] [(.bin .add .W64 (.reg .rdi) (.reg .rsi), 
 
 sym_block body := exec X86.Code.F.Multilinear_poly_eval.b1 SL
 
+/-- The `ret` block's state: the return address at RSP, region 0. -/
+def SR : SState := init [8] [(.rsp, .ptr 0 0)]
+
+sym_block exit := exec X86.Code.F.Multilinear_poly_eval.b2 SR
+
 /-! ## One iteration -/
 
 set_option hygiene false in
@@ -116,14 +121,14 @@ theorem body_rdx (h : exec X86.Code.F.Multilinear_poly_eval.b1 SL = some (S', x)
 
 end
 
-end
 
 /-! ## The loop -/
 
 /-- The 16 bytes at `a`, the low 8 first. -/
 def word128 (d : DataMem) (a : BitVec 64) : V := word d (a + BitVec.ofNat 64 8) ++ word d a
 
-open X86.Code.F.Multilinear_poly_eval in
+open X86.Code.F.Multilinear_poly_eval
+
 section
 variable [Host]
 
@@ -266,6 +271,91 @@ theorem loop_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
     · exact (congrArg (BitVec.extractLsb' 64 64) hv0).trans hx1
     · exact (congrArg (BitVec.extractLsb' 0 64) hv1).trans hs
     · exact (congrArg (vlow .W128) hv2).trans hg
+
+/-- The postcondition: RAX and RDX the halves of `poly_eval(coeffs, point)`. -/
+def Post (m m' : MachineData) : Prop :=
+  reg m' .rax = (acc m 0).extractLsb' 0 64 ∧ reg m' .rdx = (acc m 0).extractLsb' 64 64
+
+/-- **The entry block**: from the entry, the machine reaches the loop's head with every coefficient to read. -/
+theorem entry_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
+    Eventually (step1 Host.exe) (fun st => Inv k m (reg m .rsi).toNat st) ⟨m, Host.addrOf k⟩ := by
+  obtain ⟨h1, hn, -, -, hmapT, hnwT, halT, -⟩ := hpre
+  let R : List (BitVec 64 × Nat) := [(tableAddr, 16)]
+  have hwf : (Env.ofMachine m R).WF := Env.wf_of ⟨⟨hmapT, hnwT⟩, trivial⟩ (by simp [R])
+  have hm0 : Match (Env.ofMachine m R) (init [16] [] [(".LCPI319_0", 0)]) m :=
+    match_ofMachine (by exact ⟨rfl, trivial⟩) trivial (by exact ⟨rfl, trivial⟩) trivial trivial
+  have hm : Match (Env.ofMachine m R) S0 m := hm0.withAlign (r := 0) halT
+  have hk : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
+  have hb0 : b0.length = 10 := by decide +kernel
+  refine exec_then hk entry hwf (fun l h => by cases h) hm fun st hm' hpc => .done _ ?_
+  simp only [PcOk] at hpc
+  have hT0 : (Env.ofMachine m R).load 0 0 8 = word m.dmem tableAddr := by
+    rw [load_eq rfl hmapT (by decide), BitVec.add_zero]
+  have hT8 : (Env.ofMachine m R).load 0 8 8 = word m.dmem (tableAddr + BitVec.ofNat 64 8) :=
+    load_eq rfl hmapT (by decide)
+  have hdrop : (coeffs m).drop (reg m .rsi).toNat = [] := List.drop_eq_nil_of_le (by simp [coeffs])
+  have hacc : acc m (reg m .rsi).toNat = 0 := by simp only [acc, hdrop, polyEval, List.foldr_nil]
+  refine ⟨?_, h1, Nat.le_refl _, ?_, (hm'.regs .rdi _ rfl), (hm'.regs .rsp _ rfl), Match.dmem_eq hm' hwf rfl,
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hpc, hb0]
+  · refine (hm'.regs .rsi _ rfl).trans ?_
+    simp only [Sym.eval, BinOp.apply, Env.ofMachine_regs, shiftCount, low, ext]
+    apply BitVec.eq_of_toNat_eq
+    simp [Width.bits, shiftMask, Nat.shiftLeft_eq, reg]
+    omega
+  · rw [hacc]; exact (hm'.regs .rax _ rfl).trans (by simp [Sym.eval])
+  · rw [hacc]; exact (hm'.regs .rdx _ rfl).trans (by simp [Sym.eval])
+  · rw [hm'.vregs .mm0 _ rfl]
+    simp only [VSym.eval, VBin.apply, Sym.eval, BitVec.zeroExtend_eq_setWidth, point]
+    lane_simp
+    rfl
+  · rw [hm'.vregs .mm0 _ rfl]
+    simp only [VSym.eval, VBin.apply, Sym.eval, BitVec.zeroExtend_eq_setWidth, point]
+    lane_simp
+    rfl
+  · rw [hm'.vregs .mm1 _ rfl]
+    simp only [VSym.eval, VBin.apply, Sym.eval, BitVec.zeroExtend_eq_setWidth, point]
+    lane_simp
+    rfl
+  · rw [hm'.vregs .mm2 _ rfl]
+    apply BitVec.eq_of_lanes128
+    all_goals simp only [VSym.eval, VUn.apply, Sym.eval, BitVec.zeroExtend_eq_setWidth, word128]
+    all_goals lane_simp
+    · exact hT0
+    · exact hT8
+
+/-- **The `ret` block**: from it, the machine returns with the result. -/
+theorem exit_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
+    (hA : AtRet k m st) :
+    Eventually (step1 Host.exe)
+      (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
+  obtain ⟨hpc, hsp, hmem, hax, hdx⟩ := hA
+  obtain ⟨d, pc⟩ := st
+  simp only at hpc hsp hmem hax hdx
+  subst hpc
+  have hmapS : Mapped d.dmem (rspOf d) 8 := hsp ▸ hmem ▸ hpre.2.2.2.2.2.2.2.1
+  have hnwS : NoWrap (rspOf d) 8 := hsp ▸ hpre.2.2.2.2.2.2.2.2
+  let R : List (BitVec 64 × Nat) := [(rspOf d, 8)]
+  have hwf : (Env.ofMachine d R).WF := Env.wf_of ⟨⟨hmapS, hnwS⟩, trivial⟩ (by simp [R])
+  have hm : Match (Env.ofMachine d R) SR d :=
+    match_ofMachine ⟨rfl, trivial⟩ ⟨(BitVec.add_zero _).symm.trans rfl, trivial⟩ trivial trivial trivial
+  have hk : b2.IsInfixAt Host.prog (k + b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
+  refine exec_then hk exit hwf (fun l h => by cases h) hm fun st' hm' hpc' => .done _ ⟨?_, ?_, ?_, ?_⟩
+  · simp only [PcOk, Sym.eval] at hpc'
+    rw [hpc', load_eq (r := 0) rfl hmapS (by decide), BitVec.add_zero, hmem, hsp]
+    rfl
+  · exact (hm'.regs .rsp _ rfl).trans (by show rspOf d + BitVec.ofInt 64 8 = _; rw [hsp]; rfl)
+  · exact (hm'.regs .rax _ rfl).trans hax
+  · exact (hm'.regs .rdx _ rfl).trans hdx
+
+/-- **The contract**: placed anywhere, `poly_eval` returns with Horner's value of the coefficients at the point. -/
+theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by
+  intro m hpre
+  refine Eventually.bind (entry_step hp hpre) fun st hI => ?_
+  refine Eventually.bind (Sym.loop (Inv k m) (fun j st h => loop_step hp hpre j st h) hI) fun st hA => ?_
+  exact exit_step hp hpre st hA
+
+end
 
 end
 
