@@ -56,12 +56,190 @@ def gkrProductCheck (evals : List V) (lam : Word) (claim : Word) (n : Nat) : B U
     combined ← fold (product + lam * combined)
   assert claim == combined
 
+/-- GKR round q from the point row `pt`: the prover sends every coefficient but c0, which the round's pulled-out eq factor leaves fixed: c0 + r (c1 + ... + c4) == claim, r being the previous point's coordinate pt[q], then the round's grind; the challenge goes to npt[q], npt being where pt is in the next row, two cells on. -/
+def gkrRound (sp : List V) (cur : Shifted) (claim : Word) (pt : Shifted) (npt : Shifted) (q : Nat) (tabs : Word) : B (List V × Shifted × Word) := B.inline "gkr_round" do
+  let rate ← B.stackBuf 8
+  let (c1, cur) ← fsNext rate 0 cur
+  let (c2, cur) ← fsNext rate 1 cur
+  let (c3, cur) ← fsNext rate 2 cur
+  let (c4, cur) ← fsNext rate 3 cur
+  let (nsp, rk, cur) ← fsGrindSqueeze sp rate 4 cur (Shifted.of tabs) ROUND5_GRIND_BITS
+  let c0 ← val (claim + pt[GEN ^ q] * (c1 + c2 + c3 + c4))
+  npt[GEN ^ q] := rk
+  let nclaim ← val (c0 + rk * (c1 + rk * (c2 + rk * (c3 + rk * c4))))
+  return (nsp, cur, nclaim)
+
+/-- Radix-four layers 4m .. 4m + 3 a loop step, then the r = rem_g's log left. -/
+def gkrLayers (odd : Nat) : GFn where
+  name := instName "gkr_layers" [.L odd]
+  arity := 9
+  rets := 1
+  body ps := do
+    let layers := ps[0]
+    let rounds := ps[1]
+    let gkrPts := ps[2]
+    let nFour := ps[3]
+    let remG := ps[4]
+    let startG := ps[5]
+    let gBusMu := ps[6]
+    let tabs := ps[7]
+    let stream := ps[8]
+    B.loopRtF 0 (pure nFour) 7 (pure ([layers.v, rounds.v, gkrPts.v, startG.v, gBusMu.v, tabs.v, stream.v])) fun xM caps => do
+      let layers := caps[0]
+      let rounds := caps[1]
+      let gkrPts := caps[2]
+      let startG := caps[3]
+      let gBusMu := caps[4]
+      let tabs := caps[5]
+      let stream := caps[6]
+      let x4 ← val (xM ^ 4)
+      call (instName "gkr_layer" [.L 0, .L odd]) [layers, rounds, gkrPts, xM, x4, startG, gBusMu, tabs, stream]
+      call (instName "gkr_layer" [.L 1, .L odd]) [layers, rounds, gkrPts, xM, x4 * GEN, startG, gBusMu, tabs, stream]
+      call (instName "gkr_layer" [.L 2, .L odd]) [layers, rounds, gkrPts, xM, x4 * GEN ^ 2, startG, gBusMu, tabs, stream]
+      call (instName "gkr_layer" [.L 3, .L odd]) [layers, rounds, gkrPts, xM, x4 * GEN ^ 3, startG, gBusMu, tabs, stream]
+    let m4 ← val (nFour ^ 4)
+    let t0 ← B.targets [none]  -- a match needs a target
+    B.dispatchInto remG ((List.range 4).map (fun arm => instName "gkr_last_layers" [.L arm, .L odd])) [layers.v, rounds.v, gkrPts.v, nFour.v, m4.v, startG.v, gBusMu.v, tabs.v, stream.v] t0
+    let done := t0[0]
+    return [.c 0]
+
+def gkrLastLayers (r : Nat) (odd : Nat) : GFn where
+  name := instName "gkr_last_layers" [.L r, .L odd]
+  arity := 9
+  rets := 1
+  body ps := do
+    let layers := ps[0]
+    let rounds := ps[1]
+    let gkrPts := ps[2]
+    let nFour := ps[3]
+    let m4 := ps[4]
+    let startG := ps[5]
+    let gBusMu := ps[6]
+    let tabs := ps[7]
+    let stream := ps[8]
+    for p in [0:r] do
+      call (instName "gkr_layer" [.L p, .L odd]) [layers, rounds, gkrPts, nFour, m4 * GEN ^ p, startG, gBusMu, tabs, stream]
+    return [.c 0]
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 10000000 in
+/-- Radix-four layer j = 4m + par (x_m = g^m, x_j = g^j) sits at binary layer 2j + 2 - odd, its record's index, and runs 2j + 2 - odd rounds: 2 par rounds first, then m rounds of eight, then the last one or two. It reads row j + 1 of the point triangle and fills row j + 2, a row holding its point's coordinates from cell 0 and, at an odd length, a zero cell more; so each step's eight rounds read the cells the previous layer's wrote. -/
+def gkrLayer (par : Nat) (odd : Nat) : GFn where
+  name := instName "gkr_layer" [.L par, .L odd]
+  arity := 9
+  rets := 0
+  body ps := do
+    let layers := ps[0]
+    let rounds := ps[1]
+    let gkrPts := ps[2]
+    let xM := ps[3]
+    let xJ := ps[4]
+    let startG := ps[5]
+    let gBusMu := ps[6]
+    let tabs := ps[7]
+    let stream := ps[8]
+    let xLayer ← val (xJ * xJ * startG)
+    let layer ← val (layers * xLayer ^ LAYER_SLOTS)
+    let layerCap ← fsLoad layer LAYER_FS 1
+    let layerRate ← B.stackBuf 8
+    let (layerSp, layerLam, layerCur) ← fsGrindSqueeze layerCap layerRate 0 (Shifted.of (← val layer[GEN ^ LAYER_CURSOR])) (Shifted.of tabs) GKR_COMBINER_GRIND_BITS
+    let layerVals ← B.stackBuf N_GKR_TREES
+    for t in [0:N_GKR_TREES] do
+      layerVals[t] := layer[GEN ^ (LAYER_VALS + t)]
+    let roundPos ← val layer[GEN ^ LAYER_POS]
+    let pointRow ← val (gkrPts * (xJ * GEN) ^ MU_CAP)
+    let nextrow : Shifted := ⟨pointRow, MU_CAP⟩
+    -- The steps' records: step i's keeps field k at rounds * g^(ROUND_SLOTS i + k), one product away from the layer's head.
+    let head ← val (rounds * roundPos)
+    let mut hsp := layerSp
+    let mut hcur := layerCur
+    let mut hclaim ← gkrCombine layerVals layerLam
+    for q in [0:2 * par] do
+      let (t0, t1, t2) ← gkrRound hsp hcur hclaim (Shifted.of pointRow) ⟨nextrow.base, nextrow.exp + 2⟩ q tabs
+      hsp := t0
+      hcur := t1
+      hclaim := t2
+    fsStore (Shifted.of head) ROUND_FS 1 hsp
+    head[GEN ^ ROUND_CURSOR] := hcur
+    head[GEN ^ ROUND_CLAIM] := hclaim
+    let qrow : Shifted := ⟨pointRow, 2 * par⟩
+    let nqrow : Shifted := ⟨nextrow.base, nextrow.exp + 2 * par + 2⟩
+    B.loopRtF 0 (pure xM) 4 (do return [head.v, (← B.shifted qrow.base qrow.exp).v, (← B.shifted nqrow.base nqrow.exp).v, tabs.v]) fun y caps => do
+      let head := caps[0]
+      let qrow := caps[1]
+      let nqrow := caps[2]
+      let tabs := caps[3]
+      let rd ← val (head * y ^ ROUND_SLOTS)
+      let y2 ← val (y * y)
+      let y4 ← val (y2 * y2)
+      let y8 ← val (y4 * y4)
+      let pt ← val (qrow * y8)
+      let npt ← val (nqrow * y8)
+      let mut sp ← fsLoad rd ROUND_FS 1
+      let mut cur : Shifted ← Shifted.of <$> val rd[GEN ^ ROUND_CURSOR]
+      let mut claim ← val rd[GEN ^ ROUND_CLAIM]
+      for q in [0:8] do
+        let (t0, t1, t2) ← gkrRound sp cur claim (Shifted.of pt) (Shifted.of npt) q tabs
+        sp := t0
+        cur := t1
+        claim := t2
+      let rdNext : Shifted := ⟨rd, ROUND_SLOTS⟩
+      fsStore rdNext ROUND_FS 1 sp
+      rdNext[GEN ^ ROUND_CURSOR] := cur
+      rdNext[GEN ^ ROUND_CLAIM] := claim
+    -- The last one or two rounds, their state kept in the frame.
+    let rdLast ← val (head * xM ^ ROUND_SLOTS)
+    let m2 ← val (xM * xM)
+    let m4 ← val (m2 * m2)
+    let m8 ← val (m4 * m4)
+    let tpt ← val (qrow * m8)
+    let ntpt ← val (nqrow * m8)
+    let mut tailSp ← fsLoad rdLast ROUND_FS 1
+    let mut tcur : Shifted ← Shifted.of <$> val rdLast[GEN ^ ROUND_CURSOR]
+    let mut tclaim ← val rdLast[GEN ^ ROUND_CLAIM]
+    for q in [0:2 - odd] do
+      let (t0, t1, t2) ← gkrRound tailSp tcur tclaim (Shifted.of tpt) (Shifted.of ntpt) q tabs
+      tailSp := t0
+      tcur := t1
+      tclaim := t2
+    if odd = 1 then
+      ntpt[GEN] := 0
+    let evals ← B.stackBuf (4 * N_GKR_TREES)  -- the four children of each tree, in tree order
+    let (t3, rate, t4) ← gkrChildren tailSp tcur evals 4
+    tailSp := t3
+    tcur := t4
+    gkrProductCheck evals layerLam tclaim 4
+    -- y's grind: the last layer's coordinates are also zeta's, which the table sumcheck's zerocheck reads, so its numerator doubles.
+    let mut c0 : Word := default
+    if GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS then
+      let (t5, t6, t7) ← fsGrindSqueeze tailSp rate ((4 * N_GKR_TREES + 3) % 4 + 1) tcur (Shifted.of tabs) GKR_Y_GRIND_BITS
+      tailSp := t5
+      c0 := t6
+      tcur := t7
+    else
+      -- Unreachable: `GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS` in every configuration, so no instance takes this branch. The zkDSL guest dispatched here on the last layer to `gkr_y_grind`, which was never written in Lean.
+      pure ()
+    let noRate ← B.stackBuf 8
+    let (t8, c1) ← squeeze tailSp noRate 0
+    tailSp := t8
+    nextrow[GEN ^ 0] := c0
+    nextrow[GEN ^ 1] := c1
+    let nxt : Shifted := ⟨layer, 2 * LAYER_SLOTS⟩
+    fsStore nxt LAYER_FS 1 tailSp
+    nxt[GEN ^ LAYER_CURSOR] := tcur
+    for t in [0:N_GKR_TREES] do
+      let lo ← val (evals[4 * t] + c0 * (evals[4 * t] + evals[4 * t + 1]))
+      let hi ← val (evals[4 * t + 2] + c0 * (evals[4 * t + 2] + evals[4 * t + 3]))
+      nxt[GEN ^ (LAYER_VALS + t)] := lo + c1 * (lo + hi)
+    nxt[GEN ^ LAYER_POS] := roundPos * (xM * GEN) ^ ROUND_SLOTS
+    return []
+
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
 /-- ONE GKR grand product over the N_GKR_TREES trees (push, pull, then count), batched by powers of a combiner. Push and pull have equal depth (matched blocks) and the count tree is padded with identity leaves up to it (product unchanged), so a single sumcheck serves them all. Radix four contracts two binary levels per layer, each batched by a fresh combiner drawn after a grind. All the trees reduce to the one shared point `zeta`, which this fills, returning their leaf values with the walked Fiat-Shamir state and stream cursor. The root-most layer, which has no rounds and finds the roots waiting in the sponge, runs on its own: a binary layer for an odd depth, else a radix-four one. It is never the last, the depth being at least BUS_MIN_MU (`verify_sub`). -/
 def verifyBusGkr : GFn where
   name := "verify_bus_gkr"
-  arity := 9
+  arity := 10
   rets := 7
   body ps := do
     let fs0 := ps[0]
@@ -73,7 +251,16 @@ def verifyBusGkr : GFn where
     let gBusMu := ps[6]
     let zeta := ps[7]
     let tabs := ps[8]
+    let stream := ps[9]
+    let layers ← B.heapBufDyn (← val ((gBusMu * GEN ^ 2) ^ LAYER_SLOTS))
+    -- The round records and point rows a depth reaches, past L <= depth // 2 radix-four layers: layer j's j // 4 + 1 records after one unused, and rows 0 to L + 1 of MU_CAP cells.
+    let gkrSizes ← B.heapBuf (2 * COUNT_BITS)
+    for depth in [0:COUNT_BITS] do
+      gkrSizes[GEN ^ depth] := GEN ^ (ROUND_SLOTS * (1 + depth / 2 + 2 * (depth / 8) * (depth / 8) + (depth / 2 % 4) * (depth / 8) - 2 * (depth / 8)))
+      gkrSizes[GEN ^ (COUNT_BITS + depth)] := GEN ^ ((depth / 2 + 2) * MU_CAP)
     assert log gBusMu < COUNT_BITS
+    let rounds ← B.heapBufDyn (← val gkrSizes[gBusMu])
+    let gkrPts ← B.heapBufDyn (← val gkrSizes[gBusMu * GEN ^ COUNT_BITS])
     let sp ← fsCap fs0 fs1 fs2 fs3 fs4
     let rate ← B.stackBuf 8
     -- Push and pull's one root, then the count's.
@@ -86,46 +273,27 @@ def verifyBusGkr : GFn where
     assert rootCount != 0  -- count-tree root nonzero: no read count self-cancels
     let (sp, lam, cursor) ← fsGrindSqueeze sp rate 2 cursor (Shifted.of tabs) GKR_COMBINER_GRIND_BITS
     let claim ← gkrCombine vals lam
-    -- k % 4 and its carry into k // 4 as layer k becomes k + 1, by g^(k % 4).
-    let kModNext ← B.heapBuf 8
-    for r in [0:4] do
-      kModNext[GEN ^ r] := GEN ^ ((r + 1) % 4)
-      kModNext[GEN ^ (4 + r)] := GEN ^ ((r + 1) / 4)
-    -- Past the root-most layer, (depth - 1) // 2 radix-four layers; and g exactly when the depth is odd.
-    let loopBounds ← B.heapBuf COUNT_BITS
+    -- Past the root-most layer, L = (depth - 1) // 2 radix-four layers: g^(L // 4) and g^(L % 4); and g exactly when the depth is odd.
     let depthOdd ← B.heapBuf COUNT_BITS
-    loopBounds[GEN ^ 0] := GEN ^ 0
     depthOdd[GEN ^ 0] := GEN ^ 0
+    let fourBounds ← B.heapBuf COUNT_BITS
+    let fourRem ← B.heapBuf COUNT_BITS
+    fourBounds[GEN ^ 0] := GEN ^ 0
+    fourRem[GEN ^ 0] := GEN ^ 0
     for depth in [1:COUNT_BITS] do
-      loopBounds[GEN ^ depth] := GEN ^ ((depth - 1) / 2)
       depthOdd[GEN ^ depth] := GEN ^ (depth % 2)
-    -- The round records' extent: radix-four layer k past the root runs 2k + odd rounds, its records filling 2k + odd + 1 positions from 0, so n_quads = (depth - 1) // 2 layers fill n_quads^2 + n_quads + n_quads (1 - odd), ROUND_SLOTS cells each.
-    let roundsLen ← B.heapBuf COUNT_BITS
-    roundsLen[GEN ^ 0] := GEN ^ ROUND_SLOTS
-    for depth in [1:COUNT_BITS] do
-      let nQ := (depth - 1) / 2
-      roundsLen[GEN ^ depth] := GEN ^ (ROUND_SLOTS * (nQ * nQ + nQ + nQ * (1 - depth % 2)))
-    let nQuads ← val loopBounds[gBusMu]
-    -- A layer record per radix-four layer, the root's at 0; a point row per layer past the root's, MU_CAP apart, the last holding all mu coordinates.
-    let layers ← B.heapBufDyn (← val ((nQuads * GEN) ^ LAYER_SLOTS))
-    let rounds ← B.heapBufDyn (← val roundsLen[gBusMu])
-    let gkrPts ← B.heapBufDyn (← val ((nQuads * GEN ^ 2) ^ MU_CAP))
+      fourBounds[GEN ^ depth] := GEN ^ ((depth - 1) / 8)
+      fourRem[GEN ^ depth] := GEN ^ ((depth - 1) / 2 % 4)
     let oddG ← val depthOdd[gBusMu]
-    let mut lastLayer : Word := default
-    if 0 ≠ 0 then
-      -- g^1 at the last layer, whose start leaves two binary levels, else g^0.
-      lastLayer ← B.heapBuf COUNT_BITS
-      for depth in [0:COUNT_BITS] do
-        if depth = 2 then
-          lastLayer[GEN ^ depth] := GEN
-        else
-          lastLayer[GEN ^ depth] := GEN ^ 0
     let nextrow : Shifted := ⟨gkrPts, MU_CAP⟩
+    -- The root-most layer's record: binary layer 1 for an odd depth, else 2.
+    let startG ← val (GEN ^ 2 / oddG)
+    let nxt ← val (layers * startG ^ LAYER_SLOTS)
     let t7 ← val (oddG + 1)
     let _ ← B.ite t7
       (do
         -- The radix-four root layer: four children a tree, y two coordinates.
-        let evals ← B.stackBuf 12
+        let evals ← B.stackBuf (4 * N_GKR_TREES)
         let (sp, rate, cursor) ← gkrChildren sp cursor evals 4
         gkrProductCheck evals lam claim 4
         let (sp, c0, cursor) ← fsGrindSqueeze sp rate ((4 * N_GKR_TREES + 3) % 4 + 1) cursor (Shifted.of tabs) GKR_Y_GRIND_BITS
@@ -133,156 +301,36 @@ def verifyBusGkr : GFn where
         let (sp, c1) ← squeeze sp noRate 0
         nextrow[GEN ^ 0] := c0
         nextrow[GEN ^ 1] := c1
-        let nxt : Shifted := Shifted.of layers
-        fsStore nxt LAYER_FS 1 sp
+        fsStore (Shifted.of nxt) LAYER_FS 1 sp
         nxt[GEN ^ LAYER_CURSOR] := cursor
-        let mut lo : Word := default
-        let mut hi : Word := default
         for t in [0:N_GKR_TREES] do
-          lo ← val (evals[4 * t] + c0 * (evals[4 * t] + evals[4 * t + 1]))
-          hi ← val (evals[4 * t + 2] + c0 * (evals[4 * t + 2] + evals[4 * t + 3]))
+          let lo ← val (evals[4 * t] + c0 * (evals[4 * t] + evals[4 * t + 1]))
+          let hi ← val (evals[4 * t + 2] + c0 * (evals[4 * t + 2] + evals[4 * t + 3]))
           nxt[GEN ^ (LAYER_VALS + t)] := lo + c1 * (lo + hi)
-        nxt[GEN ^ LAYER_ROW] := nextrow
-        nxt[GEN ^ LAYER_POS] := GEN ^ 0
-        nxt[GEN ^ LAYER_HALF] := GEN ^ 0
-        nxt[GEN ^ LAYER_PARITY] := GEN)
+        nxt[GEN ^ LAYER_POS] := GEN ^ ROUND_SLOTS)
       (do
         -- The binary root layer: two children a tree, y one coordinate.
-        let evals ← B.stackBuf 6
+        let evals ← B.stackBuf (2 * N_GKR_TREES)
         let (sp, rate, cursor) ← gkrChildren sp cursor evals 2
         gkrProductCheck evals lam claim 2
-        let (sp, c0, cursor) ← fsGrindSqueeze sp rate ((2 * 3 + 3) % 4 + 1) cursor (Shifted.of tabs) GKR_Y1_GRIND_BITS
+        let (sp, c0, cursor) ← fsGrindSqueeze sp rate ((2 * N_GKR_TREES + 3) % 4 + 1) cursor (Shifted.of tabs) GKR_Y1_GRIND_BITS
         nextrow[GEN ^ 0] := c0
-        let nxt : Shifted := Shifted.of layers
-        fsStore nxt LAYER_FS 1 sp
+        nextrow[GEN ^ 1] := 0
+        fsStore (Shifted.of nxt) LAYER_FS 1 sp
         nxt[GEN ^ LAYER_CURSOR] := cursor
         for t in [0:N_GKR_TREES] do
           nxt[GEN ^ (LAYER_VALS + t)] := evals[2 * t] + c0 * (evals[2 * t] + evals[2 * t + 1])
-        nxt[GEN ^ LAYER_ROW] := nextrow
-        nxt[GEN ^ LAYER_POS] := GEN ^ 0
-        nxt[GEN ^ LAYER_HALF] := GEN ^ 0
-        nxt[GEN ^ LAYER_PARITY] := GEN ^ 0)
-    -- Radix-four layer k (from 1 for an even depth) sits at binary layer 2k + odd and runs that many rounds; its record is the k-th.
-    let startG ← val (GEN ^ 2 / oddG)
-    B.loopRtF 0 (pure nQuads) 8 (pure ([startG.v, layers.v, tabs.v, rounds.v, claim.v, oddG.v, gBusMu.v, kModNext.v])) fun xPair caps => do
-      let startG := caps[0]
-      let layers := caps[1]
-      let tabs := caps[2]
-      let rounds := caps[3]
-      let claim := caps[4]
-      let oddG := caps[5]
-      let gBusMu := caps[6]
-      let kModNext := caps[7]
-      let sq ← val (xPair * xPair)
-      let xLayer ← val (sq * startG)
-      let layer ← val (layers * xPair ^ LAYER_SLOTS)
-      let layerCap ← fsLoad layer LAYER_FS 1
-      let layerRate ← B.stackBuf 8
-      let (layerSp, layerLam, layerCur) ← fsGrindSqueeze layerCap layerRate 0 (Shifted.of (← val layer[GEN ^ LAYER_CURSOR])) (Shifted.of tabs) 0
-      let layerVals ← B.stackBuf N_GKR_TREES
-      for t in [0:N_GKR_TREES] do
-        layerVals[t] := layer[GEN ^ (LAYER_VALS + t)]
-      let pointRow ← val layer[GEN ^ LAYER_ROW]
-      let roundPos ← val layer[GEN ^ LAYER_POS]  -- g^(ROUND_SLOTS pos)
-      let nextrow : Shifted := ⟨pointRow, MU_CAP⟩
-      -- Round i's record is the ROUND_SLOTS cells from rounds * g^(ROUND_SLOTS i).
-      let head ← val (rounds * roundPos)
-      fsStore (Shifted.of head) ROUND_FS 1 layerSp
-      head[GEN ^ ROUND_CURSOR] := layerCur
-      let t3 ← gkrCombine layerVals layerLam
-      head[GEN ^ ROUND_CLAIM] := t3
-      -- 2k rounds, or 2k + 1 when the depth is odd: eight a loop step, the state between them staying in the frame, then 2 (k % 4), then the odd one.
-      let half ← val layer[GEN ^ LAYER_HALF]
-      let parity ← val layer[GEN ^ LAYER_PARITY]
-      B.loopRtF 0 (pure half) 3 (pure ([head.v, pointRow.v, tabs.v])) fun x8 caps => do
-        let head := caps[0]
-        let pointRow := caps[1]
-        let tabs := caps[2]
-        let step ← val (x8 ^ 8)
-        let rd ← val (head * step ^ ROUND_SLOTS)
-        let pt ← val (pointRow * step)
-        let mut roundSp ← fsLoad rd ROUND_FS 1
-        let mut cur : Shifted ← Shifted.of <$> val rd[GEN ^ ROUND_CURSOR]
-        let mut claim ← val rd[GEN ^ ROUND_CLAIM]
-        for q in [0:8] do
-          -- As in gkr_rounds.
-          let rate ← B.stackBuf 8
-          let (t0, t1) ← fsNext rate 0 cur
-          let c1 := t0
-          cur := t1
-          let (t2, t3) ← fsNext rate 1 cur
-          let c2 := t2
-          cur := t3
-          let (t4, t5) ← fsNext rate 2 cur
-          let c3 := t4
-          cur := t5
-          let (t6, t7) ← fsNext rate 3 cur
-          let c4 := t6
-          cur := t7
-          let (t8, t9, t10) ← fsGrindSqueeze roundSp rate 4 cur (Shifted.of tabs) ROUND5_GRIND_BITS
-          roundSp := t8
-          let rk := t9
-          cur := t10
-          let c0 ← val (claim + pt[GEN ^ q] * (c1 + c2 + c3 + c4))
-          pt[GEN ^ (MU_CAP + 2 + q)] := rk  -- nextrow[round * g^2]
-          claim ← val (c0 + rk * (c1 + rk * (c2 + rk * (c3 + rk * c4))))
-        let rdNext : Shifted := ⟨rd, 56⟩
-        fsStore rdNext ROUND_FS 1 roundSp
-        rdNext[GEN ^ ROUND_CURSOR] := cur
-        rdNext[GEN ^ ROUND_CLAIM] := claim
-      let octet ← val (half ^ 8)
-      let remHead ← val (head * octet ^ ROUND_SLOTS)
-      let remRow ← val (pointRow * octet)
-      let t4 ← B.targets [none]
-      B.dispatchInto parity ((List.range 4).map (fun arm => instName "gkr_rounds" [.L (2 * arm)])) [remHead.v, remRow.v, tabs.v] t4
-      let done := t4[0]
-      let t5 ← val (oddG + 1)
-      let _ ← B.ite t5
-        (do
-          pure ())
-        (do
-          let done ← call1 (instName "gkr_rounds" [.L 1]) [head * sq ^ ROUND_SLOTS, pointRow * sq, tabs]
-          pure ())
-      let layerSpan ← val (xLayer ^ ROUND_SLOTS)
-      let tail ← val (head * layerSpan)
-      let tailSp ← fsLoad tail ROUND_FS 1
-      let tcur : Shifted ← Shifted.of <$> val tail[GEN ^ ROUND_CURSOR]
-      let evals ← B.stackBuf 12  -- the four children of each tree, in tree order
-      let (t6, t7, t8) ← gkrChildren tailSp tcur evals 4
-      let mut tailSp := t6
-      let rate := t7
-      let mut tcur : Shifted := t8
-      gkrProductCheck evals layerLam (← val tail[GEN ^ ROUND_CLAIM]) 4
-      -- y's grind: the last layer's coordinates are also zeta's, which the table sumcheck's zerocheck reads, so its numerator doubles.
-      let mut c0 : Word := default
-      if GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS then
-        let (t9, t10, t11) ← fsGrindSqueeze tailSp rate ((4 * N_GKR_TREES + 3) % 4 + 1) tcur (Shifted.of tabs) GKR_Y_GRIND_BITS
-        tailSp := t9
-        c0 := t10
-        tcur := t11
-      else
-        -- Unreachable: `GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS` in every configuration, so no instance takes this branch. The zkDSL guest dispatched here on the last layer to `gkr_y_grind`, which was never written in Lean.
-        pure ()
-      let noRate ← B.stackBuf 8
-      let (t9, t10) ← squeeze tailSp noRate 0
-      tailSp := t9
-      let c1 := t10
-      nextrow[GEN ^ 0] := c0
-      nextrow[GEN ^ 1] := c1
-      let nxt : Shifted := ⟨layer, LAYER_SLOTS⟩
-      fsStore nxt LAYER_FS 1 tailSp
-      nxt[GEN ^ LAYER_CURSOR] := tcur
-      for t in [0:N_GKR_TREES] do
-        let lo ← val (evals[4 * t] + c0 * (evals[4 * t] + evals[4 * t + 1]))
-        let hi ← val (evals[4 * t + 2] + c0 * (evals[4 * t + 2] + evals[4 * t + 3]))
-        nxt[GEN ^ (LAYER_VALS + t)] := lo + c1 * (lo + hi)
-      nxt[GEN ^ LAYER_ROW] := nextrow
-      nxt[GEN ^ LAYER_POS] := roundPos * layerSpan * GEN ^ ROUND_SLOTS
-      nxt[GEN ^ LAYER_HALF] := half * kModNext[GEN ^ 4 * parity]
-      nxt[GEN ^ LAYER_PARITY] := kModNext[parity]
-    let last ← val (layers * nQuads ^ LAYER_SLOTS)
+        nxt[GEN ^ LAYER_POS] := GEN ^ ROUND_SLOTS)
+    -- The radix-four layers past the root-most, four a step (gkr_layers).
+    let nFour ← val fourBounds[gBusMu]
+    let remG ← val fourRem[gBusMu]
+    let nPairs ← val (nFour ^ 4 * remG)
+    let t8 ← B.targets [none]  -- a match needs a target
+    B.dispatchInto oddG ((List.range 2).map (fun arm => instName "gkr_layers" [.L arm])) [layers.v, rounds.v, gkrPts.v, nFour.v, remG.v, startG.v, gBusMu.v, tabs.v, stream.v] t8
+    let done := t8[0]
+    let last ← val (layers * (nPairs * nPairs * startG) ^ LAYER_SLOTS)  -- binary layer g_bus_mu
     let cursor : Shifted ← Shifted.of <$> val last[GEN ^ LAYER_CURSOR]
-    let finalPointRow ← val last[GEN ^ LAYER_ROW]
+    let finalPointRow ← val (gkrPts * (nPairs * GEN) ^ MU_CAP)
     B.loopRtF 0 (pure gBusMu) 2 (pure ([zeta.v, finalPointRow.v])) fun xt caps => do
       let zeta := caps[0]
       let finalPointRow := caps[1]
@@ -293,7 +341,7 @@ def verifyBusGkr : GFn where
       leaves[GEN ^ t] := last[GEN ^ (LAYER_VALS + t)]
     let t22 : V → B Unit := fun rc => do
       B.copy (wordOf rc) (← val cursor)
-    return [.load last.v LAYER_FS, .load last.v 1, .load last.v 2, .load last.v 3, .load last.v 4, .into t22, .v leaves.v]
+    return [.load last.v LAYER_FS, .load last.v (LAYER_FS + 1), .load last.v (LAYER_FS + 2), .load last.v (LAYER_FS + 3), .load last.v (LAYER_FS + 4), .into t22, .v leaves.v]
 
 /-- The Index coordinate's MLE over the block's n = κ low coords: prod_t (1 + zeta_t * (1 + g^(2^t))).
 -/
@@ -324,6 +372,9 @@ def selEqNibble (out : Word) (z : Word) (z1 : Word) (width : Nat) : B Unit := B.
       levels[2 ^ (t + 1) - 2 + 2 ^ t + i] := levels[2 ^ t - 2 + i] * r
   for i in [0:2 ^ (width + 1) - 2] do
     out[GEN ^ i] := levels[i]
+  -- padded to 8·width cells, so the tables of n coordinates fill [0, 8n)
+  for i in [2 ^ (width + 1) - 2:8 * width] do
+    out[GEN ^ i] := 0
 
 /-- out[u] = prod_t gs[t]^(bit t of u) for u < 2^width. -/
 def selGNibble (out : Word) (gs : Word) (width : Nat) : B Unit := B.inline "sel_g_nibble" do
@@ -336,6 +387,9 @@ def selGNibble (out : Word) (gs : Word) (width : Nat) : B Unit := B.inline "sel_
       vals[2 ^ t + i] := vals[i] * gT
   for i in [0:2 ^ width] do
     out[GEN ^ i] := vals[i]
+  -- padded to 4·width cells, so the tables of n coordinates fill [0, 4n)
+  for i in [2 ^ width:4 * width] do
+    out[GEN ^ i] := 0
 
 def selPartialNibble (width : Nat) : GFn where
   name := instName "sel_partial_nibble" [.L width]
@@ -352,13 +406,18 @@ def selPartialNibble (width : Nat) : GFn where
       selGNibble gOut gs width
     return [.c 0]
 
-/-- A selector run of length n = 4q + r, r < 4, split into its q full nibbles (coordinates 4j..4j+3 past κ) and a last one r wide. The split is advice, each bit pinned and the whole tied back to len_g. Returns g^q. -/
-def selectorRunNibbles : GFn where
-  name := "selector_run_nibbles"
-  arity := 1
-  rets := 1
+/-- Per nibble j of a selector run of length n = 4q + r (coordinates 4j..4j+3 past κ, the last nibble r wide), the eq tables over its low 1..4 coordinates and the g-powers of its indices' offset shares. The split of n is advice, each bit pinned and the whole tied back to len_g. -/
+def sharedSelectorTables : GFn where
+  name := "shared_selector_tables"
+  arity := 6
+  rets := 0
   body ps := do
-    let lenG := ps[0]
+    let eqTab := ps[0]
+    let gTab := ps[1]
+    let zetaHi := ps[2]
+    let zeta1Hi := ps[3]
+    let gsqHi := ps[4]
+    let lenG := ps[5]
     let nb ← B.stackBuf 6
     B.hintBitsExpTo (.stack nb[0:6]) lenG 6
     for k in [0:6] do
@@ -370,24 +429,7 @@ def selectorRunNibbles : GFn where
       qG ← fold (qG * (1 + nb[k] * (1 + GEN ^ (2 ^ (k - 2)))))
     let q4 ← val (qG ^ 4)
     assert q4 * rG == lenG
-    return [Ex.ret qG]
-
-/-- Per nibble j of a selector run of length n = 4q + r split by selector_run_nibbles (q_g = g^q), the eq tables over its low 1..4 coordinates and the g-powers of its indices' offset shares, into the caller's tables of q + 1 nibbles, SEL_TAB_EQ_STRIDE and 16 cells a nibble. -/
-def sharedSelectorTables : GFn where
-  name := "shared_selector_tables"
-  arity := 7
-  rets := 0
-  body ps := do
-    let eqTab := ps[0]
-    let gTab := ps[1]
-    let zetaHi := ps[2]
-    let zeta1Hi := ps[3]
-    let gsqHi := ps[4]
-    let lenG := ps[5]
-    let qG := ps[6]
-    let q4 ← val (qG ^ 4)
-    let rG ← val (lenG / q4)
-    B.loopRtF 0 (pure qG) 5 (pure ([eqTab.v, zetaHi.v, zeta1Hi.v, gTab.v, gsqHi.v])) fun xq caps => do
+    B.loopRtF 0 (FW.val qG) 5 (pure ([eqTab.v, zetaHi.v, zeta1Hi.v, gTab.v, gsqHi.v])) fun xq caps => do
       let eqTab := caps[0]
       let zetaHi := caps[1]
       let zeta1Hi := caps[2]
@@ -398,8 +440,6 @@ def sharedSelectorTables : GFn where
       selEqNibble (← val (eqTab * x16 * x16)) (← val (zetaHi * x4)) (← val (zeta1Hi * x4)) 4
       selGNibble (← val (gTab * x16)) (← val (gsqHi * x4)) 4
     let q16 ← val (q4 ^ 4)
-    -- r_g = g^r with r < 4 as a range check: the back end's selector analysis bounds the match's selector by it (it cannot bound a quotient).
-    assert log rG < 4
     let t0 ← B.targets [none]  -- a match needs a target
     let t1 ← val (eqTab * q16 * q16)
     let t2 ← val (gTab * q16)
@@ -519,7 +559,7 @@ Bus-leaf packing offsets, for the selector certification. Each side's blocks til
 -/
 def verifyTables : GFn where
   name := "verify_tables"
-  arity := 20
+  arity := 21
   rets := 10
   body ps := do
     let fs0 := ps[0]
@@ -542,6 +582,7 @@ def verifyTables : GFn where
     let gkrLeaves := ps[17]
     let tabs := ps[18]
     let bcPoint := ps[19]
+    let stream := ps[20]
     let mut sp ← fsCap fs0 fs1 fs2 fs3 fs4
     let mut rate ← B.stackBuf 8
     let kb ← B.stackBuf 8  -- kappa_base, in the frame
@@ -595,6 +636,18 @@ def verifyTables : GFn where
     -- ---- the leaf decomposition (claims pooled; bytecode Public DEFERRED) ---- Reconstruct Ṽ₀(ζ) per side and assert it equals the GKR leaf value. The committed-coordinate values ride the stream (observed, pooled); Index coordinates use the factored index MLE; and the program's whole share of a bytecode leaf, its slots being aligned with the tuple, is ONE sum over the slots of the stacked polynomial at ζ_lo, which rides the stream after the framework values and a sumcheck reduces to one evaluation, the deferred claim (doc sec:e2e-bc).
     --
     -- Pull's blocks mirror push's (same kappas, same offsets, generator-asserted pairing) and share zeta, so each pull block REUSES its push twin's eq_hi and Index-MLE value instead of recomputing them; its column values are mostly deduped pool reads (COORD_FRESH). The identity check against pull's own GKR claim still binds everything. Each table's padding rows: their weight on a claim at zeta[..tau], dispatched on its hinted log height tau, which this certifies: the least holding its rows, or its floor. A table is at most the stack, so tau has an arm.
+    -- Table t's selector run and its shared tables (below), sized before this function's first call.
+    let sharedLen ← B.stackBuf N_TABLES
+    let sharedEq ← B.stackBuf N_TABLES
+    let sharedG ← B.stackBuf N_TABLES
+    for t_k in [0:N_TABLES] do
+      B.copy sharedLen[t_k] (← val (gBusMu / kb[2 + t_k]))
+      assert log sharedLen[t_k] < SIZE_BITS
+      let len1 ← val (Ex.v sharedLen[t_k] * GEN)
+      let eqT ← B.heapBufDyn (← val (len1 ^ 8))
+      sharedEq[t_k] := eqT
+      let gT ← B.heapBufDyn (← val (len1 ^ 4))
+      sharedG[t_k] := gT
     let padWeight ← B.stackBuf N_TABLES
     let mut tauG : Word := default
     for t_k in [0:N_TABLES] do
@@ -625,22 +678,10 @@ def verifyTables : GFn where
     let t3 ← B.targets [none]  -- a match needs a target
     B.dispatchInto gBusMu ((List.range SIZE_BITS).map (fun arm => instName "plus_one_run" [.L arm])) [zeta1.v, zeta.v] t3
     let zeta1Done := t3[0]
-    -- A block sized by table t's tau (kappa source 2 + t, unadjusted) has block_kappa = kappa_base[2 + t] = dims_g[t + 1] (verify_sub), so all of one table's blocks walk the same selector run and read the same tables.
-    let sharedLen ← B.stackBuf N_TABLES
-    let sharedEq ← B.stackBuf N_TABLES
-    let sharedG ← B.stackBuf N_TABLES
+    -- A block sized by table t's tau (kappa source 2 + t, unadjusted) has block_kappa = kappa_base[2 + t] = dims_g[t + 1] (verify_sub), so all of one table's blocks walk the same selector run and read the same tables. A run of n = 4q + r coordinates fills 32q eq cells and 16q g cells, then at most 2^(r+1) - 2 and 2^r: 8(n + 1) and 4(n + 1) bound them.
     for t_k in [0:N_TABLES] do
       tauG := kb[2 + t_k]
-      B.copy sharedLen[t_k] (← val (gBusMu / tauG))
-      assert log sharedLen[t_k] < SIZE_BITS
-      -- Each table sized to its run, q + 1 nibbles of SEL_TAB_EQ_STRIDE and 16 cells.
-      let qG ← call1 "selector_run_nibbles" [sharedLen[t_k]]
-      let gLen ← val ((qG * GEN) ^ 16)
-      let eqT ← B.heapBufDyn (← val (gLen * gLen))
-      let gT ← B.heapBufDyn gLen
-      call "shared_selector_tables" [eqT, gT, zeta * tauG, zeta1 * tauG, gSquares * tauG, sharedLen[t_k], qG]
-      sharedEq[t_k] := eqT
-      sharedG[t_k] := gT
+      call "shared_selector_tables" [sharedEq[t_k], sharedG[t_k], zeta * tauG, zeta1 * tauG, gSquares * tauG, sharedLen[t_k]]
     let blockEqHi ← B.stackBuf N_BLOCKS  -- every block's eq_hi, reused below
     let blockIndexMle ← B.heapBuf N_BLOCKS  -- per push block with an Index coord
     -- A framework coordinate's value at zeta, and a table coordinate's at the table sumcheck's point (a pull one's less its push twin's), by coordinate index.
@@ -893,24 +934,24 @@ def verifyTables : GFn where
     for sd in [0:N_GKR_SIDES] do
       busTarget ← fold (busTarget + zcXiPows[ETA_FORM_BASE + sd] * busTableTotal[sd])
     -- n vanilla sumcheck rounds: the round polynomial arrives whole, so a round is `h(0) + h(1) == claim` and a fold, with no eq to reapply. The tables still waiting ride inside h, so nothing here is indexed by height; the heights enter only the per-table weights below.
-    let zcRounds ← B.heapBufDyn (← val ((gZcN * GEN) ^ ROUND_SLOTS))
-    let zcCprod ← B.heapBufDyn (← val (gZcN * GEN))  -- the challenges bound so far, multiplied
+    -- Sized at their cap, n <= mu <= SIZE_BITS, so that they are reserved before the first call.
+    let zcRounds ← B.heapBuf ((SIZE_BITS + 1) * ROUND_SLOTS)
+    let zcCprod ← B.heapBuf (SIZE_BITS + 1)  -- the challenges bound so far, multiplied
     fsStore (Shifted.of zcRounds) ROUND_FS 1 sp
     zcRounds[GEN ^ ROUND_CURSOR] := cursor
     zcRounds[GEN ^ ROUND_CLAIM] := busTarget
     zcCprod[GEN ^ 0] := 1
-    B.loopRtF 0 (pure gZcN) 5 (pure ([zcRounds.v, tabs.v, chi.v, gZcN.v, zcCprod.v])) fun xk caps => do
+    let zcRk ← B.heapBuf SIZE_BITS  -- round j's challenge, as chi holds at most SIZE_BITS
+    B.loopRtF 0 (pure gZcN) 4 (pure ([zcRounds.v, tabs.v, zcRk.v, zcCprod.v])) fun xk caps => do
       let zcRounds := caps[0]
       let tabs := caps[1]
-      let chi := caps[2]
-      let gZcN := caps[3]
-      let zcCprod := caps[4]
+      let zcRk := caps[2]
+      let zcCprod := caps[3]
       let rd ← val (zcRounds * xk ^ ROUND_SLOTS)
-      let t0 ← callN "sumcheck_round4" [rd, rd[GEN ^ ROUND_CURSOR], rd[GEN ^ ROUND_CLAIM], tabs] 3
-      let ncur := t0[0]!
-      let nclaim := t0[1]!
-      let rk := t0[2]!
-      chi[GEN ^ 0 * (gZcN * INV_GEN / xk)] := rk  -- g^(n-1-j): the variable round j binds
+      let rdCur ← val rd[GEN ^ ROUND_CURSOR]
+      let rdClaim ← val rd[GEN ^ ROUND_CLAIM]
+      let (ncur, nclaim, rk) ← sumcheckRound4 rd (Shifted.of rdCur) rdClaim tabs
+      zcRk[xk] := rk
       let nxt : Shifted := ⟨rd, ROUND_SLOTS⟩
       nxt[GEN ^ ROUND_CURSOR] := ncur
       nxt[GEN ^ ROUND_CLAIM] := nclaim
@@ -923,8 +964,9 @@ def verifyTables : GFn where
     cursor ← Shifted.of <$> val zcLast[GEN ^ ROUND_CURSOR]
     let claim ← val zcLast[GEN ^ ROUND_CLAIM]
     -- peq[g^tau] = eq(zeta[..tau], chi[..tau]), as a prefix chain.
-    let zcPeq ← B.heapBufDyn (← val (gZcN * GEN))
-    call "eq_prefix_chain" [zcPeq, 1, chi, zeta1, gZcN]
+    let zcPeq ← B.heapBuf (SIZE_BITS + 1)
+    -- chi[i]: the variable round n - 1 - i binds, written in the order chi is read
+    call "eq_prefix_chain_rev" [zcPeq, chi, zcRk, zeta1, gZcN]
     -- Per table: every committed column's evaluation (pooled), its AIR constraint at its own reduced point chi[..tau_t], weighted into the batch's final claim.
     let mut airAcc : FW := FW.c (lit 0)
     -- The column evaluations stay where the stream holds them, N_COL_EVALS consecutive words that fs_next bound: the pool's slots from N_BUS_CLAIMS on are read there rather than copied.
@@ -1162,7 +1204,7 @@ set_option maxHeartbeats 10000000 in
 /-- One layer (verifier::keccak::verify_layer): the claim on the states after a round becomes one on the states before it. A claim's position weights are never written out: they are the transpose of the linear layer applied to a lane table times the eq table of six slice coordinates, which is all the record keeps, and what `keccak_form` evaluates them from. The first layer starts with the committed outputs' value waiting in the sponge, its two rate cells p0 and p1. -/
 def keccakLayer (first : Nat) : GFn where
   name := instName "keccak_layer" [.L first]
-  arity := 15
+  arity := 16
   rets := 6
   body ps := do
     let fs0 := ps[0]
@@ -1180,6 +1222,7 @@ def keccakLayer (first : Nat) : GFn where
     let out := ps[12]
     let iota := ps[13]
     let tabs := ps[14]
+    let stream := ps[15]
     let mut sp ← fsCap fs0 fs1 fs2 fs3 fs4
     let mut rate ← B.stackBuf 8
     if first = 1 then
@@ -1467,7 +1510,7 @@ set_option maxHeartbeats 10000000 in
 /-- KECCAK validity (verifier::keccak::verify_keccak): a random claim on every segment's output, KECCAK_DEPTH layers down to the committed inputs, every segment at once. The last segment's output is the permutation's: the table's claims on its output lanes, `output_lanes`, at the table's point chi[..tau], give that part of the claim, and the prover sends the committed outputs' part. It leaves two openings of q_keccak, at the two points written to `z_vals` (tau + QKECCAK_SLOT_LOG coordinates each, QKECCAK_VARS_CAP apart): the committed outputs as words at the first, returned, and the 64 `slices` at the second. tau >= FLOORS[TABLE_KECCAK] is certified, so the pack count is a real count. The ring-switching map's challenges are drawn after it, by the caller, under the batch grind. -/
 def verifyKeccak : GFn where
   name := "verify_keccak"
-  arity := 12
+  arity := 13
   rets := 7
   body ps := do
     let fs0 := ps[0]
@@ -1482,6 +1525,7 @@ def verifyKeccak : GFn where
     let zVals := ps[9]
     let slices := ps[10]
     let tabs := ps[11]
+    let stream := ps[12]
     let sp ← fsCap fs0 fs1 fs2 fs3 fs4
     let noRate ← B.stackBuf 8
     let packG ← val (tauG * INV_GEN ^ KECCAK_PACK_LOG)
@@ -1582,7 +1626,7 @@ def verifyKeccak : GFn where
           flipped ← fold (flipped + flips[arrInt KECCAK_IOTA_IDX t])
         iota ← fold (iota + Ex.v segmentTree_run[2 ^ KECCAK_SEG_LOG - 2 + m] * flipped)
       if step = 0 then
-        let t7 ← callN (instName "keccak_layer" [.L 1]) [fs0, fs1, fs2, fs3, fs4, valueRate[0], valueRate[1], cursor, yG, stepG, remG, claim, claim * GEN ^ KC_SIZE, iota, tabs] 6
+        let t7 ← callN (instName "keccak_layer" [.L 1]) [fs0, fs1, fs2, fs3, fs4, valueRate[0], valueRate[1], cursor, yG, stepG, remG, claim, claim * GEN ^ KC_SIZE, iota, tabs, stream] 6
         fs0 := t7[0]!
         fs1 := t7[1]!
         fs2 := t7[2]!
@@ -1590,7 +1634,7 @@ def verifyKeccak : GFn where
         fs4 := t7[4]!
         cursor := Shifted.of t7[5]!
       else
-        let t7 ← callN (instName "keccak_layer" [.L 0]) [fs0, fs1, fs2, fs3, fs4, 0, 0, cursor, yG, stepG, remG, claim, claim * GEN ^ KC_SIZE, iota, tabs] 6
+        let t7 ← callN (instName "keccak_layer" [.L 0]) [fs0, fs1, fs2, fs3, fs4, 0, 0, cursor, yG, stepG, remG, claim, claim * GEN ^ KC_SIZE, iota, tabs, stream] 6
         fs0 := t7[0]!
         fs1 := t7[1]!
         fs2 := t7[2]!
@@ -1824,15 +1868,15 @@ def columnSelector (kappa : Nat) : GFn where
       let d := digits[j - kappa / 4]
       assert log d < 16
       if j = kappa / 4 then
-        selector ← fold selEq[GEN ^ (SEL_EQ_STRIDE * j + 16 * (width - 1)) * d]
+        selector ← fold selEq[GEN ^ (SEL_EQ_STRIDE * j + SEL_EQ_OFF.getD (width - 1) 0) * d]
         rebuilt ← fold selG[GEN ^ (16 * j) * d]
       else
-        selector ← fold (selector * selEq[GEN ^ (SEL_EQ_STRIDE * j + 16 * (width - 1)) * d])
+        selector ← fold (selector * selEq[GEN ^ (SEL_EQ_STRIDE * j + SEL_EQ_OFF.getD (width - 1) 0) * d])
         rebuilt ← fold (rebuilt * selG[GEN ^ (16 * j) * d])
     assert rebuilt == offset
     return [Ex.ret selector]
 
-/-- Per nibble j of the selector bits, the eq tables over its top 1..4 coordinates, the level-w one at 16 (w - 1), strided: entry u, a multiple of 2^(4 - w), holds the eq of bit t of u against coordinate 4j + t for t >= 4 - w. -/
+/-- Per nibble j of the selector bits, the eq tables over its top 1..4 coordinates, the level-w one at SEL_EQ_OFF[w - 1], strided: entry u, a multiple of 2^(4 - w), holds the eq of bit t of u against coordinate 4j + t for t >= 4 - w. -/
 def selectorTables : GFn where
   name := "selector_tables"
   arity := 2
@@ -1840,7 +1884,7 @@ def selectorTables : GFn where
   body ps := do
     let point := ps[0]
     let point1 := ps[1]
-    let selEq ← B.heapBuf 512
+    let selEq ← B.heapBuf (SEL_NIBBLES * SEL_EQ_STRIDE)
     let mut r : Word := default
     let mut r1 : Word := default
     let mut e : Nat := default
@@ -1858,7 +1902,7 @@ def selectorTables : GFn where
       for w in [0:4] do
         for i in [0:2 ^ (w + 1)] do
           e := i * 2 ^ (3 - w)
-          selEq[GEN ^ (SEL_EQ_STRIDE * j + 16 * w + e)] := levels[16 * w + e]
+          selEq[GEN ^ (SEL_EQ_STRIDE * j + SEL_EQ_OFF.getD w 0 + e)] := levels[16 * w + e]
     return [.v selEq.v]
 
 set_option maxHeartbeats 4000000 in

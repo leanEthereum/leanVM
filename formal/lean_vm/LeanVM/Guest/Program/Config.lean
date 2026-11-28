@@ -92,17 +92,12 @@ def LAYER_FS : Nat := 0
 def LAYER_CURSOR : Nat := 5
 /-- the trees' claims, N_GKR_TREES of them -/
 def LAYER_VALS : Nat := 6
-def LAYER_ROW : Nat := 9
-def LAYER_POS : Nat := 10
-/-- g^(k // 4) at radix-four layer k -/
-def LAYER_HALF : Nat := 11
-/-- g^(k % 4) -/
-def LAYER_PARITY : Nat := 12
-def LAYER_SLOTS : Nat := 13
+def LAYER_POS : Nat := 9
+def LAYER_SLOTS : Nat := 10
 
 /-! ## The bus: sides and blocks -/
 
-/-! Bus sides, whose blocks the layout gives, and the GKR's trees, one a side: push and pull under the fingerprint (fp_w, beta), then count, whose tuples weigh the count alone, at beta = 0. MU_CAP caps a GKR point row (`verify_bus_gkr`). -/
+/-! Bus sides, whose blocks the layout gives, and the GKR's trees, one a side: push and pull under the fingerprint (fp_w, beta), then count, whose tuples weigh the count alone, at beta = 0. -/
 
 def PUSH_SIDE : Nat := 0
 def PULL_SIDE : Nat := 1
@@ -321,7 +316,9 @@ def MAX_STACK_LOG : Nat := LIG_MIN_LOG_SIZE + LIG_N_LOG_SIZES - 1
 /-- four selector bits share one table lookup -/
 def SEL_NIBBLES : Nat := (MAX_STACK_LOG + 3) / 4
 /-- a nibble's eq tables over its top 1..4 coords, strided -/
-def SEL_EQ_STRIDE : Nat := 64
+def SEL_EQ_STRIDE : Nat := 32
+/-- Where a nibble's level-w table starts: levels 0..2 interleaved in one 16-cell row, each shifted into the others' gaps (their entries are multiples of 8, 4 and 2), level 3 a row. -/
+def SEL_EQ_OFF : List Nat := [4, 2, 1, 16]
 /-- eq prefix chain lengths -/
 def EQ_CHAIN_ARMS : Nat := SIZE_BITS + QKECCAK_SLOT_LOG + 1
 /-- nibbles of a bus selector run -/

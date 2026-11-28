@@ -125,7 +125,7 @@ def rsEqRows (n : Nat) : GFn where
       B.copy (wordOf rc) (← val nxt)
     return [.into t0]
 
-/-- One run of the telescoped ring-switch product E = sum_k c_k * prod_j (z_j^(2^k) + 1 + ris_j): coordinate x multiplies row k by (z^(2^k) + 1 + point_x), z evolving by squaring per row. The runtime coordinates walk OUTSIDE and the fixed Frobenius powers inside, so nothing stores a z-power table. Coordinates go RS_CHUNK an iteration, so a row is read and written once per chunk; count = RS_CHUNK q + r is pinned from advice bits, and the r left over run after the loop. The chain holds the starting row of ones and a row per chunk, q + 2 rows at most. Returns the final row. -/
+/-- One run of the telescoped ring-switch product E = sum_k c_k * prod_j (z_j^(2^k) + 1 + ris_j): coordinate x multiplies row k by (z^(2^k) + 1 + point_x), z evolving by squaring per row. The runtime coordinates walk OUTSIDE and the fixed Frobenius powers inside, so nothing stores a z-power table. Coordinates go RS_CHUNK an iteration, so a row is read and written once per chunk; count = RS_CHUNK q + r is pinned from advice bits, and the r left over run after the loop, on q + 2 rows from the first, all ones. Returns the final row. -/
 def rsEqRun : GFn where
   name := "rs_eq_run"
   arity := 3
@@ -191,69 +191,18 @@ def foldFinalMsg (logLen : Nat) : GFn where
     return [.v cursor[0].v]
 
 /-- One PLAIN sumcheck round, from the sponge of round record `rd` into the next record's. The prover sends the round polynomial's coefficients bar the one the split h(0) + h(1) == claim fixes, so the verifier derives that one and reads h at the challenge by Horner. Nothing is reapplied: no eq factor, no separate term for the tables still waiting, and the eq point is not read here at all. -/
-def sumcheckRound4 : GFn where
-  name := "sumcheck_round4"
-  arity := 4
-  rets := 3
-  body ps := do
-    let rd := ps[0]
-    let msgCursor : Shifted := Shifted.of ps[1]
-    let claim := ps[2]
-    let tabs := ps[3]
-    let sp ← fsLoad rd ROUND_FS 1
-    let rate ← B.stackBuf 8
-    let (c0, msgCursor) ← fsNext rate 0 msgCursor
-    let (c2, msgCursor) ← fsNext rate 1 msgCursor
-    let (c3, msgCursor) ← fsNext rate 2 msgCursor
-    -- The split identity fixes c1 = claim + c2 + c3, so it is neither sent nor bound, and h(y) = c0 + y (claim + (1 + y) (c2 + (1 + y) c3)). Then the round's grind.
-    let (sp, y, msgCursor) ← fsGrindSqueeze sp rate 3 msgCursor (Shifted.of tabs) ROUND3_GRIND_BITS
-    fsStore ⟨rd, ROUND_SLOTS⟩ ROUND_FS 1 sp
-    let y1 ← val (1 + y)
-    let t9 : V → B Unit := fun rc => do
-      B.copy (wordOf rc) (← val msgCursor)
-    let t10 : V → B Unit := fun rc => do
-      B.addInto (wordOf rc) c0 (← val (y * (claim + y1 * (c2 + y1 * c3))))
-    return [.into t9, .into t10, .v y.v]
-
-/-- n GKR rounds, from the round record at `rd` (ROUND_SLOTS consecutive fields) to the one n further. The prover sends every coefficient but c0, which the round's pulled-out eq factor leaves fixed: c0 + r (c1 + ... + c4) == claim, r being the previous point's coordinate pt[q], then the round's grind; the challenge goes to pt[MU_CAP + 2 + q]. -/
-def gkrRounds (n : Nat) : GFn where
-  name := instName "gkr_rounds" [.L n]
-  arity := 3
-  rets := 1
-  body ps := do
-    let rd := ps[0]
-    let pt := ps[1]
-    let tabs := ps[2]
-    if n ≠ 0 then
-      let mut sp ← fsLoad rd ROUND_FS 1
-      let mut cur : Shifted ← Shifted.of <$> val rd[GEN ^ ROUND_CURSOR]
-      let mut claim ← val rd[GEN ^ ROUND_CLAIM]
-      for q in [0:n] do
-        let rate ← B.stackBuf 8
-        let (t0, t1) ← fsNext rate 0 cur
-        let c1 := t0
-        cur := t1
-        let (t2, t3) ← fsNext rate 1 cur
-        let c2 := t2
-        cur := t3
-        let (t4, t5) ← fsNext rate 2 cur
-        let c3 := t4
-        cur := t5
-        let (t6, t7) ← fsNext rate 3 cur
-        let c4 := t6
-        cur := t7
-        let (t8, t9, t10) ← fsGrindSqueeze sp rate 4 cur (Shifted.of tabs) ROUND5_GRIND_BITS
-        sp := t8
-        let rk := t9
-        cur := t10
-        let c0 ← val (claim + pt[GEN ^ q] * (c1 + c2 + c3 + c4))
-        pt[GEN ^ (MU_CAP + 2 + q)] := rk
-        claim ← val (c0 + rk * (c1 + rk * (c2 + rk * (c3 + rk * c4))))
-      let rdNext : Shifted := ⟨rd, ROUND_SLOTS * n⟩
-      fsStore rdNext ROUND_FS 1 sp
-      rdNext[GEN ^ ROUND_CURSOR] := cur
-      rdNext[GEN ^ ROUND_CLAIM] := claim
-    return [.c 0]
+def sumcheckRound4 (rd : Word) (msgCursor : Shifted) (claim : Word) (tabs : Word) : B (Shifted × Word × Word) := B.inline "sumcheck_round4" do
+  let sp ← fsLoad rd ROUND_FS 1
+  let rate ← B.stackBuf 8
+  let (c0, msgCursor) ← fsNext rate 0 msgCursor
+  let (c2, msgCursor) ← fsNext rate 1 msgCursor
+  let (c3, msgCursor) ← fsNext rate 2 msgCursor
+  -- The split identity fixes c1 = claim + c2 + c3, so it is neither sent nor bound, and h(y) = c0 + y (claim + (1 + y) (c2 + (1 + y) c3)). Then the round's grind.
+  let (sp, y, msgCursor) ← fsGrindSqueeze sp rate 3 msgCursor (Shifted.of tabs) ROUND3_GRIND_BITS
+  fsStore ⟨rd, ROUND_SLOTS⟩ ROUND_FS 1 sp
+  let y1 ← val (1 + y)
+  let nclaim ← val (c0 + y * (claim + y1 * (c2 + y1 * c3)))
+  return (msgCursor, nclaim, y)
 
 /-- The rounds of a claim-batching sumcheck: two hinted values per round (g(1) and g(inf)) and the degree-two round's nonce, if any, the split fixing the third against the running claim, and the challenges collected into `point`. -/
 def batchSumcheck (nRounds : Nat) : GFn where
