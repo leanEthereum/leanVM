@@ -6,7 +6,7 @@ Where things are:
 
 - the guest: `formal/lean_vm/LeanVM/Guest/Program/`, one module per section, its configuration `Guest/Program/Config.lean` (each placeholder the prover computes, `crates/aggregation/src/placeholders.rs`'s `placeholder_map`, read from the generated `Guest/Data/Placeholders.lean`, and the guest's own constants), its function list `LeanVM.Guest.Program.program` (`Guest/Program.lean`);
 - the builder: `LeanVM/Dsl/` (`Builder`, `Control`, `Mem`, `Hints`, `Keccak`, `Fold` for constant folding, `Notation` for the surface syntax), and `Dsl/Program.lean`, which elaborates a function list in the compiler's order (`assemble`);
-- test programs: `formal/lean_vm/tests/LeanVMTests/Programs/` (`Basic.lean` the compiler's test programs with their public input and witness streams, `Vm.lean` the VM's and the prover's, `Chain.lean` the verifiers' fixture, `Snippets.lean` the aggregation tests' `main`s over guest functions), compiled by `lake exe guest-backend export programs|snippets` into `crates/zkdsl/tests/compiled/` (`<name>.txt`, `<name>.inputs`) and `crates/aggregation/snippets/`;
+- test programs: `formal/lean_vm/tests/LeanVMTests/Programs/` (`Basic.lean` the compiler's test programs with their public input and witness streams, `Vm.lean` the VM's and the prover's, `Fixes.lean` those of the Rust compiler's fixes since the Lean DSL left it, `Chain.lean` the verifiers' fixture, `Snippets.lean` the aggregation tests' `main`s over guest functions), compiled by `lake exe guest-backend export programs|snippets` into `crates/zkdsl/tests/compiled/` (`<name>.txt`, `<name>.inputs`) and `crates/aggregation/snippets/`;
 - this crate: the disassembler (`disassemble`, the `DBG_DISASM` workflow); its tests prove and run the compiled test programs on the stable prover.
 
 After a change to the guest, `formal/lean_vm/scripts/regen-guest.sh` writes the compiled guest (`guests/lean_ethereum.compiled`, not committed), its core digest (`guests/lean_ethereum.digest`, committed: the prover refuses an artefact whose input digest does not match it) and every file derived from it (`formal/AGENTS.md`, "Changing the spec").
@@ -48,13 +48,14 @@ All memory is **write-once**: a second write of the same value is a no-op, of a 
 - `B.heap n` (`HeapBuf n`): a fresh heap region, its pointer a g-power; word `k` lives at `p · g^k`. `p[GEN ^ k]` (or `HeapBuf.get`, `B.load p k`) is one `DEREF`, the compile-time offset folded into the address; a runtime index `p[i]` costs one more `MUL` for `p · i`. `B.heapBufDyn size` takes its size in the exponent of a runtime value.
 - `B.stackBuf n` (`StackBuf n`): `n` consecutive frame cells, read for free (`r[k]`) and written by one instruction (`r[k] := e`); slices `r[lo:hi]`. `B.addr r` names a run as a pointer, for runtime indexing.
 - Heap slices for hints and Keccak are `HeapBuf.slice` or `.heap p lo len`; a runtime start `B.sliceRt p i off len` costs one `MUL`.
+- **Where a buffer is reserved.** The executors reserve memory with a bump pointer, and the memory model of the back end's proofs (`formal/lean_vm/LeanVM/Core/Memory/Alloc.lean`) places each call's frame, then its `HeapBuf`s in the order it allocates them, then its callees' subtrees. So the back end moves the allocation hint of a `HeapBuf` some run allocates after a call to just before the function's first call (before the statement holding it, a branch or a chain of `match`es, when the call is in one), changing no instruction (`LeanVM/Compiler/Hoist.lean`). One that no run allocates after a call stays, such as one in a branch arm before the call, or in another arm of the call's branch. A buffer that moves must be allocated on every run that reaches the function's first call, its size known there: a `HeapBuf` some run allocates after a call inside a branch or past a `return`, one sized by a value computed after the first call, and one that would move ahead of a buffer that stays are compile errors; allocate it before the statement holding the first call, or move the code from it on into a function of its own.
 
 ## Control flow
 
 - **Loops in the exponent**: `B.loopConstF lo hi ncaps caps body` walks a counter from `g^lo` to the exclusive `g^hi`, `B.loopRtF lo hi …` to a runtime g-power bound (range-check it first, or the walk need not terminate). The body becomes a tail-recursive helper; its captured values (`caps`) are passed explicitly, by value, one argument each, and nothing else carries a value into or out of the loop: carry state through the heap.
 - **Compile-time repetition**: a Lean `for`, with zero loop overhead.
 - **Branches**: `B.ite c zero nonzero` on a value `c` in `K` (`zero` runs at `c = 0`), `B.ite0` with no other block; a test `a == b` is `c = a + b`, one `XOR` and one conditional `JUMP`. Each block is a scope of its own: a cell written only in a branch is not reused after the join.
-- **`match`**: `B.match_ x targets arms` runs arm `j` at `x = g^j` through a jump table in `main`'s frame (3 cycles, whatever the arm count), each arm writing the target cells; arms cover `0 ..< n` with no default. Nothing bounds `x`: range-check a hinted scrutinee first. A `match` whose arms all call one family on the same arguments is `B.dispatch`, which builds the callee frame once and jumps into the selected instance.
+- **`match`**: `B.match_ x targets arms` runs arm `j` at `x = g^j` through a jump table in `main`'s frame (3 cycles, whatever the arm count), each arm writing the target cells; arms cover `0 ..< n` with no default. Nothing bounds `x`: range-check a hinted scrutinee first. A `match` whose arms all call one family on the same arguments is `B.dispatch`, which builds the callee frame once and jumps into the selected instance. Its selector and arguments are values the caller makes, in its order: make the selector first, as an unfused `match` runs it before the arm that makes the arguments.
 
 ## Assertions
 
@@ -77,7 +78,7 @@ A failed assertion stops witness generation, which reports its function and the 
 
 Hinted values are **unconstrained**: the program must pin every one (asserts, range checks, hashes), and the builder types them `Hinted` until a check (`B.assertBit`) gives them a fact.
 
-- `B.witness "name" dest`, `B.witnessCell "name"`: the next entry of a prover stream, at zero cycles;
+- `B.witness "name" dest`, `B.witnessCell "name"`: the next entry of a prover stream, at zero cycles; a stream's name is a non-empty string with no whitespace, one word of the hints' text form (the back end rejects others);
 - computed advice: `B.hintBits`, `B.hintBitsExpTo`, `B.hintDigitsExp`, `B.hintWindowsExp`, `B.hintLog2Ceil`, `B.hintLimbs`.
 
 ## Cost cheat sheet

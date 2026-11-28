@@ -114,13 +114,16 @@ def instName (f : String) (cs : List CArg) : String :=
 namespace B
 
 /-- A fused `match` of the calls `f k` for `k ∈ ks` (arm `j` calls `f ks[j]`), on `args`, with
-`nrets` fresh return values. -/
+`nrets` fresh return values. The selector and the arguments are values, made in the order the
+caller made them: as an unfused `match`, whose arm makes its arguments, the zkDSL makes the
+selector first. -/
 def dispatchFam {τ : Ty} (x : Var τ) (f : Nat → GFn) (ks : List Nat) (args : List V)
     (nrets : Nat) : B (List Word) :=
   dispatch x (ks.map fun k => (f k).name) args nrets
 
-/-- A fused `match` of calls returning into the cells `rets`, allocated before the arguments are
-lowered (the zkDSL's lowering: its targets, then its arguments, then the scrutinee). -/
+/-- A fused `match` of calls returning into the cells `rets`, allocated before the selector and
+the arguments are lowered (the zkDSL's lowering: its targets, then the selector, then its
+arguments). -/
 def dispatchInto {τ : Ty} (x : Var τ) (fs : List String) (args rets : List V) : B Unit :=
   emit (.dispatch x.v fs args rets)
 

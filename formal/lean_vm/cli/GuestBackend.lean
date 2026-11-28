@@ -8,6 +8,7 @@ import LeanVMTests.Programs.Basic
 import LeanVMTests.Programs.Vm
 import LeanVMTests.Programs.Chain
 import LeanVMTests.Programs.Snippets
+import LeanVMTests.Programs.Fixes
 
 /-!
 # `guest-backend`: the guest compiled by the Lean back end
@@ -25,7 +26,8 @@ Run from `lean_vm`.
   functions and instructions when the programs differ, and the first `N` that differ.
 * `lake exe guest-backend export programs DIR [--check]` writes the compiler's test programs
   (`LeanVMTests.Programs.Basic`), the verifiers' fixture program at each of its step counts
-  (`Programs.Chain`) and the programs of the VM's and the prover's tests (`Programs.Vm`), each in
+  (`Programs.Chain`), the programs of the VM's and the prover's tests (`Programs.Vm`) and those of
+  main's front-end fixes (`Programs.Fixes`), each in
   the line format of `crates/isa/src/text.rs`, source lines included (`Compiler.Lines`), as
   `DIR/<name>.txt`, with its public input and witness streams as `DIR/<name>.inputs`: what the Rust
   tests and the benchmark load (`crates/zkdsl/tests/compiled/`). `export snippets DIR [--check]`
@@ -231,7 +233,8 @@ def exportAll (what : String) (programs : List (LeanVMTests.Programs.TestProgram
 the programs of the VM's and the prover's tests, whose tests give their inputs. -/
 def testPrograms : List (LeanVMTests.Programs.TestProgram × Bool) :=
   LeanVMTests.Programs.Basic.all.map (·, true) ++
-    (LeanVMTests.Programs.Chain.all ++ LeanVMTests.Programs.Vm.all).map (·, false)
+    (LeanVMTests.Programs.Chain.all ++ LeanVMTests.Programs.Vm.all ++
+      LeanVMTests.Programs.Fixes.all).map (·, false)
 
 def time : IO UInt32 := do
   let t0 ← IO.monoMsNow

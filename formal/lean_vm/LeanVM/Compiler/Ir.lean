@@ -81,6 +81,8 @@ inductive RHint where
   | windowsExp (value : Cell) (dest : BitsDest) (skip start width count : Nat)
   | fieldLimbs (value base : Cell) (len : Nat)
   | inverse (value dst : Cell)
+  /-- Write the address of frame cell `cell`, `g^(fp+cell)`, to `fp+ptr` (`RHint::CellAddress`): no reservation. -/
+  | cellAddress (ptr cell : Cell)
   deriving Repr, BEq, Inhabited
 
 /-- The iterations a loop's frames are reserved for (`LoopCount`). -/

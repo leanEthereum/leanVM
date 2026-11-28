@@ -130,6 +130,7 @@ def pRHint : RHint → String
   | .windowsExp v d sk st w c => s!"(RHint.windowsExp {v} {pBits d} {sk} {st} {w} {c})"
   | .fieldLimbs v b n => s!"(RHint.fieldLimbs {v} {b} {n})"
   | .inverse v d => s!"(RHint.inverse {v} {d})"
+  | .cellAddress p c => s!"(RHint.cellAddress {p} {c})"
 
 def pCount : LoopCount → String
   | .constant n => s!"(LoopCount.constant {n})"

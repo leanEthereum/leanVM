@@ -64,6 +64,7 @@ def showHint (pc : Nat) : RHint → String
       s!"H {pc} windows {v} {showBits dest} {skip} {start} {width} {count}"
   | .fieldLimbs v base len => s!"H {pc} limbs {v} {base} {len}"
   | .inverse v dst => s!"H {pc} inverse {v} {dst}"
+  | .cellAddress ptr cell => s!"H {pc} celladdr {ptr} {cell}"
 
 /-- A program in the line format of `crates/isa/src/text.rs` (`CompiledProgram::__to_text`). -/
 def render (c : Assembled) : String :=

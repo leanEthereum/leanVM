@@ -293,7 +293,7 @@ def compileLines (fns : List (TracedFn × Array (Nat × SrcLine))) :
   let (placed, tables) ← placeFnsL loops (sigTable traced) fns {}
   let pfs := placed.map (·.1)
   let slots := tableSlots tables.len (fillsOf pfs).toArray tables.entries
-  let ours := assemble (pfs.map fun pf => (emitFn pf.fn).1) slots
+  let ours := assemble (← hoistFns (sigTable traced) (pfs.map (·.fn))) slots
   if render ours != render c then
     throw "the line pass placed the program otherwise than the back end"
   let byName : SMap (Array SrcLine) := placed.foldl (init := {}) fun m (pf, ls) => m.insert pf.fn.name ls
