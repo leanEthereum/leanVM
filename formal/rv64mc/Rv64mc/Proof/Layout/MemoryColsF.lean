@@ -11,7 +11,7 @@
 
   ## Main definitions
 
-  * `PreF`, `PostF`, `SpecF`, `specW`, `valsM`
+  * `ColsKept`, `PreF`, `PostF`, `SpecF`, `specW`, `valsM`
 
   ## Main results
 
@@ -39,13 +39,19 @@ open LeanVM.Protocol.Verifier (Form Flushes)
 
 variable {env : Env}
 
+/-- **`n` bytes at `a` no call from `top` writes**: below `NEXT`, at or above `top` (a caller's frame), or between
+    the heap's end and `NEXT`'s word (the static data). -/
+def ColsKept (env : Env) (m : MachineState) (top a : Word) (n : Nat) : Prop :=
+  a.toNat + n ≤ (env.next m).toNat ∨ top.toNat ≤ a.toNat ∨
+    (env.heapEnd.toNat ≤ a.toNat ∧ a.toNat + n ≤ env.nextAddr.toNat)
+
 /-- **The functional precondition**: `PreT`, `self` holding `fl`, `address` holding `addr` (buffers below `NEXT`),
-    `count` the number `c`, `columns` holding the words `cols`, below `NEXT` or in a caller's frame. -/
+    `count` the number `c`, `columns` holding the words `cols` where no call writes them (`ColsKept`). -/
 def PreF (env : Env) (fl : Flushes) (addr : Form) (c : Nat) (cols : List Word) (regs : Reg → Word)
     (m : MachineState) : Prop :=
   PreT env regs m ∧ FlushesIn env m (regs .x10) fl ∧ FormIn 0#64 (env.next m) m (regs .x11) addr ∧
     (regs .x12).toNat = c ∧ WordsAt m (regs .x13) cols ∧ (regs .x14).toNat = cols.length ∧
-    env.Owned m (regs .x2) (regs .x13) (8 * cols.length)
+    ColsKept env m (regs .x2) (regs .x13) (8 * cols.length)
 
 /-- **The functional postcondition**: `StateDerivedT.PostT`, `self` holding
     `memoryCols fl addr count (cols.map toNat)`. -/
@@ -107,11 +113,19 @@ theorem mvals {m M : MachineState} {top : Word} {regs : Reg → Word} {fl : Flus
 /-- **A column's word kept** by a memory the frame relates to the entry. -/
 theorem col_word {m M : MachineState} {top : Word} {regs : Reg → Word} {cols : List Word} {k : Nat}
     (hlim : env.stackLimit.toNat ≤ top.toNat) (hF : env.Frame top Tactic.F m M)
-    (hO : env.Owned m top (regs .x13) (8 * cols.length)) (hw : WordsAt m (regs .x13) cols) (hk : k < cols.length) :
-    M.getMem (regs .x13 + BitVec.ofNat 64 (8 * k)) = cols[k] := by
-  have := hO.2
-  rw [Rv64mc.Proof.Layout.ConcatFormT.keepM hlim hF _ (by rw [toNat_add_ofNat (by omega)]; rcases hO.1 with h | h
-    <;> [left; right] <;> omega)]
+    (hO : ColsKept env m top (regs .x13) (8 * cols.length)) (hw : WordsAt m (regs .x13) cols)
+    (hk : k < cols.length) : M.getMem (regs .x13 + BitVec.ofNat 64 (8 * k)) = cols[k] := by
+  have := hw.1
+  have hlay := env.layout
+  have hx := hF.2.1
+  have hn := hF.1
+  have e : (regs .x13 + BitVec.ofNat 64 (8 * k)).toNat = (regs .x13).toNat + 8 * k := toNat_add_ofNat (by omega)
+  rw [hF.2.2 _ fun hw' => by
+    rcases hw' with hw' | hw' | hw' | hw'
+    · rw [e] at hw'; unfold ColsKept at hO; omega
+    · rw [e] at hw'; unfold ColsKept at hO; omega
+    · rw [hw'] at e; unfold ColsKept at hO; omega
+    · exact hw']
   exact hw.2 k hk
 
 /-- **The array after `finB`**: `col(columns[0], 0)` moved from `top - 80` in `M2`, `constant(ZERO)` from
@@ -337,7 +351,7 @@ theorem totalF (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
       hret1_14 rfl hret2_14 hret2_16 ⟨hret2_17, hret2_18⟩ rfl
     have hF1 := frame1 hpre_8 hlim (saved_frame (ret := ret) (regs := regs) hpre_5 hlim) hret1_14 rfl
     have hl : (regs .x14).toNat = cols.length := hP0.2.2.2.2.2.1
-    have hO : env.Owned m top (regs .x13) (8 * cols.length) := by rw [← hpre_2]; exact hP0.2.2.2.2.2.2
+    have hO : ColsKept env m top (regs .x13) (8 * cols.length) := by rw [← hpre_2]; exact hP0.2.2.2.2.2.2
     have hw := hP0.2.2.2.2.1
     have hw0 : m1.getMem (regs .x13) = cols[0]'(by omega) := by
       have := col_word (k := 0) (by omega) hF1 hO hw (by omega); simpa using this
