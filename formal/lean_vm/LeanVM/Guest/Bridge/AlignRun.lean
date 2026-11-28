@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Bridge.AlignRun
 
-  The alignment pass's invariants: every zipper it carries is its cursor's (`ZOk`), its hints a suffix of the advice's, what it records apart from the rest, a state its name rebuilt.
+  Zippers that are their cursors' (`ZOk`), and the states of the pairing's pass: its hints a suffix of the advice's, a state its name rebuilt.
 -/
 
 module
@@ -9,11 +9,9 @@ module
 public import LeanVM.Guest.Bridge.AlignDefs
 
 /-!
-# The alignment pass's invariants
+# Zippers and the pass's states
 
-`ZOk body z`: the zipper is its cursor's, `zipOf body` of its key. The pass's steps keep it: past the head (`ZOk.next`), into a sub-block (`ZOk.enter`), the normalization (`normZ_ok`), the hints (`hintsStep_ok`), the jumps (`jumpStep_ok`), so each state of the pass has it (`StOk`, `stepI_ok`). Two zippers so with one cursor are one (`ZOk.eq_of_key`).
-
-What the pass records is apart from the rest (`alignGo_acc`), so a state is its name rebuilt (`stOfK_keyOfSt`), by which the pairing's windows compose (`CoreMode/PairSlice.lean`).
+`ZOk body z`: the zipper is its cursor's, `zipOf body` of its key, kept past the head (`ZOk.next`) and into a sub-block (`ZOk.enter`); two zippers so with one cursor are one (`ZOk.eq_of_key`). The pairing's steps keep it (`CoreMode/PairRun.lean`), so each state of its pass has it (`StOk`), and a state is its name rebuilt (`stOfK_keyOfSt`), by which the pairing's windows compose (`CoreMode/PairSlice.lean`).
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -88,113 +86,11 @@ theorem upEq_iff : ∀ {a b : List (ℕ × ℕ × List Stmt)}, Zip.upEq a b = tr
 theorem keyEq_iff {a b : Zip} : Zip.keyEq a b = true ↔ a.key = b.key := by
   simp [Zip.keyEq, Zip.key, upEq_iff, and_comm]
 
-/-! ## The normalization -/
-
-theorem normZ_succ (f : ℕ) (z : Zip) : normZ (f + 1) z = normStep (normZ f) z := rfl
-
-theorem normZ_ok {body : List Stmt} : ∀ (f : ℕ) {z z' : Zip}, ZOk body z → normZ f z = some z' → ZOk body z'
-  | 0, _, _, _, h => by simp [normZ] at h
-  | f + 1, z, z', hz, h => by
-    rw [normZ_succ] at h
-    obtain ⟨up, k, cur⟩ := z
-    cases cur with
-    | cons s ss =>
-      cases s
-      case atom a =>
-        simp only [normStep] at h
-        cases hf : flowAtom a <;> simp only [hf, natSeq_eq] at h
-        · have hn := hz.next (z := ⟨up, k, .atom a :: ss⟩) rfl
-          rw [Zip.next_eq] at hn
-          exact normZ_ok f hn h
-        · cases h; exact hz
-      all_goals (simp only [normStep, Option.some.injEq] at h; subst h; exact hz)
-    | nil =>
-      cases up with
-      | nil => simp only [normStep, Option.some.injEq] at h; cases h; exact hz
-      | cons e up =>
-        obtain ⟨k', c, ss⟩ := e
-        simp only [normStep, natSeq_eq] at h
-        refine normZ_ok f ?_ h
-        rw [zOk_iff] at hz ⊢
-        simp only [List.map_cons, zUp, List.cons.injEq, Prod.mk.injEq, true_and] at hz
-        exact ⟨hz.1.2, hz.1.1⟩
-
 /-! ## The steps -/
 
 /-- What a step hands on keeps the zippers their cursors'. -/
 @[expose] def OutOk (body : List Stmt) (r : Option Zip × List (ℕ × Zip)) : Prop :=
   (∀ c ∈ r.1, ZOk body c) ∧ ∀ p ∈ r.2, ZOk body p.2
-
-theorem hintsStep_ok {body : List Stmt} (X : AlignCtx) :
-    ∀ (hs : List Prover.Exec.Hint) {z z' : Zip}, ZOk body z → hintsStep X hs z = some z' → ZOk body z'
-  | [], _, _, hz, h => by cases h; exact hz
-  | hd :: hs, z, z', hz, h => by
-    change hintStep X (hintsStep X hs) hd z = some z' at h
-    simp only [hintStep, Bool.cond_eq_ite] at h
-    split at h
-    · split at h
-      · rename_i heq
-        split at h
-        · obtain ⟨z1, h1, h2⟩ := Option.bind_eq_some_iff.mp h
-          exact hintsStep_ok X hs (normZ_ok _ (hz.next heq) h1) h2
-        · cases h
-      · cases h
-    · exact hintsStep_ok X hs hz h
-
-theorem armZs_ok {body : List Stmt} (X : AlignCtx) (i : ℕ) {z : Zip} {s : Stmt} {ss : List Stmt}
-    (hz : ZOk body z) (hc : z.cur = s :: ss) (base : ℕ) :
-    ∀ (as : List (List Stmt)) (j : ℕ) {l : List (ℕ × Zip)}, armZs X i z s ss base j as = some l →
-      ∀ p ∈ l, ZOk body p.2
-  | [], _, _, h => by cases h; simp
-  | _ :: as, j, l, h => by
-    simp only [armZs] at h
-    split at h
-    · rename_i hn
-      split at h
-      · rename_i l' _ hl
-        cases h
-        intro p hp
-        rcases List.mem_cons.mp hp with rfl | hp
-        · exact normZ_ok _ (hz.enter hc j) hn
-        · exact armZs_ok X i hz hc base as (j + 1) hl p hp
-      · cases h
-    · cases h
-
-theorem headStep_ok {body : List Stmt} (X : AlignCtx) (i oc od of : ℕ) (tabs : List (ℕ × Zip × ℕ)) {z : Zip}
-    {r : Option Zip × List (ℕ × Zip)} (hz : ZOk body z) (h : headStep X i oc od of tabs z = some r) : OutOk body r := by
-  simp only [headStep, Bool.cond_eq_ite] at h
-  split at h
-  all_goals rename_i heq
-  all_goals (repeat' split at h)
-  all_goals (try cases h)
-  all_goals (try (obtain ⟨o, ho, rfl⟩ := Option.map_eq_some_iff.mp h))
-  all_goals refine ⟨fun c hc ↦ ?_, fun p hp ↦ ?_⟩
-  all_goals (try simp only [Option.mem_def, Option.some.injEq, reduceCtorEq] at hc)
-  all_goals (try simp only [List.mem_cons, List.not_mem_nil, or_false] at hp)
-  all_goals (try subst hc)
-  all_goals (try subst hp)
-  all_goals first
-    | exact armZs_ok X i hz heq _ _ 0 ho p hp
-    | (apply normZ_ok _ (hz.next heq); assumption)
-    | (apply normZ_ok _ (hz.enter heq 0); assumption)
-    | (apply normZ_ok _ (hz.enter heq 1); assumption)
-
-theorem jumpStep_ok {body : List Stmt} (X : AlignCtx) (i oc od of : ℕ) (tabs : List (ℕ × Zip × ℕ)) {z : Zip}
-    {r : Option Zip × List (ℕ × Zip)} (hz : ZOk body z) (h : jumpStep X i oc od of tabs z = some r) : OutOk body r := by
-  simp only [jumpStep, Bool.cond_eq_ite] at h
-  split at h
-  · cases h; exact ⟨by simpa using hz, by simp⟩
-  split at h
-  · obtain ⟨t, -, h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨o, -, rfl⟩ := Option.map_eq_some_iff.mp h
-    exact ⟨by simp, by simpa using hz⟩
-  · exact headStep_ok X i oc od of tabs hz h
-
-theorem insStep_ok {body : List Stmt} (X : AlignCtx) (i : ℕ) (ins : OffsetInstruction) (tabs : List (ℕ × Zip × ℕ)) {z : Zip}
-    {r : Option Zip × List (ℕ × Zip)} (hz : ZOk body z) (h : insStep X i ins tabs z = some r) : OutOk body r := by
-  cases ins
-  case jump oc od of => exact jumpStep_ok X i oc od of tabs hz h
-  all_goals (cases h; exact ⟨by simpa using hz, by simp⟩)
 
 /-! ## The pass's states -/
 
@@ -273,89 +169,6 @@ theorem tabReg_ok {body : List Stmt} (X : AlignCtx) (i : ℕ) (ins : OffsetInstr
     · exact ht
   · exact ht
 
-theorem visit_ok {body : List Stmt} {hs0 : List (ℕ × List Prover.Exec.Hint)} (X : AlignCtx)
-    (ins : OffsetInstruction) (i i' : ℕ) (h1 : List Prover.Exec.Hint) (hs' : List (ℕ × List Prover.Exec.Hint))
-    (rest : List (ℕ × Zip)) (tabs : List (ℕ × Zip × ℕ)) {c : Zip} {r : St × Option (ℕ × Zip)}
-    (hhs : ∃ n, hs' = hs0.drop n) (hrest : ∀ p ∈ rest, ZOk body p.2) (htabs : ∀ t ∈ tabs, ZOk body t.2.1)
-    (hc : ZOk body c) (h : visit X ins i i' h1 hs' rest tabs c = some r) : StOk body hs0 r.1 ∧ r.1.i = i' := by
-  simp only [visit] at h
-  obtain ⟨z, hz, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨z1, hz1, hz⟩ := Option.bind_eq_some_iff.mp hz
-  obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp h
-  have hzok := hintsStep_ok X h1 (normZ_ok _ hc hz1) hz
-  have hout := insStep_ok X i ins tabs hzok hq
-  refine ⟨⟨hhs, hout.1, fun p hp ↦ ?_, tabReg_ok X i ins hzok _ htabs⟩, rfl⟩
-  rcases mergeP_mem _ _ hp with hp | hp
-  · exact hout.2 p hp
-  · exact hrest p hp
-
-/-- **A step keeps a state of the pass**, its offset the next. -/
-theorem stepI_ok {body : List Stmt} {hs0 : List (ℕ × List Prover.Exec.Hint)} (X : AlignCtx)
-    (ins : OffsetInstruction) {st : St} {r : St × Option (ℕ × Zip)} (hst : StOk body hs0 st)
-    (h : stepI X ins st = some r) : StOk body hs0 r.1 ∧ r.1.i = st.i + 1 := by
-  unfold stepI at h
-  rw [natSeq_eq] at h
-  obtain ⟨n, hn⟩ := hst.hs
-  have hsuf := hintsAt_suffix (Nat.add X.entry st.i) hs0 hn
-  have hsp : ∀ p, _ := fun p ↦ spanP_mem st.i st.pend (p := p)
-  generalize hS : spanP st.i st.pend = S at h hsp
-  generalize hH : hintsAt (Nat.add X.entry st.i) st.hs = H at h hsuf
-  obtain ⟨here, rest⟩ := S
-  obtain ⟨h1, hs'⟩ := H
-  have hrest : ∀ p ∈ rest, ZOk body p.2 := fun p hp ↦ hst.pend p ((hsp p).2 hp)
-  simp only [Bool.cond_eq_ite] at h
-  split at h
-  · split at h
-    · exact visit_ok X ins _ _ h1 hs' rest _ hsuf hrest hst.tabs (hst.cur _ (by simp_all)) h
-    · cases h
-  · cases h
-    exact ⟨⟨hsuf, by simp, hrest, hst.tabs⟩, rfl⟩
-  · split at h
-    · exact visit_ok X ins _ _ h1 hs' rest _ hsuf hrest hst.tabs
-        (hst.pend _ ((hsp _).1 (by simp_all))) h
-    · cases h
-
-theorem alignGo_cons (X : AlignCtx) (ins : OffsetInstruction) (code : List OffsetInstruction) (st : St)
-    (acc : List (ℕ × Zip)) :
-    alignGo X (ins :: code) st acc = (stepI X ins st).bind fun p ↦ alignGo X code p.1 (p.2.toList ++ acc) := rfl
-
-theorem alignGo_append (X : AlignCtx) : ∀ (c1 c2 : List OffsetInstruction) (st : St) (acc : List (ℕ × Zip)),
-    alignGo X (c1 ++ c2) st acc = (alignGo X c1 st acc).bind fun p ↦ alignGo X c2 p.1 p.2
-  | [], _, _, _ => rfl
-  | ins :: c1, c2, st, acc => by
-    rw [List.cons_append, alignGo_cons, alignGo_cons, Option.bind_assoc]
-    congr 1
-    funext p
-    exact alignGo_append X c1 c2 _ _
-
-/-- **What the pass records is apart from the rest.** -/
-theorem alignGo_acc (X : AlignCtx) : ∀ (c : List OffsetInstruction) (st : St) (acc : List (ℕ × Zip)),
-    alignGo X c st acc = (alignGo X c st []).map fun p ↦ (p.1, p.2 ++ acc)
-  | [], _, _ => by simp [alignGo]
-  | ins :: c, st, acc => by
-    rw [alignGo_cons, alignGo_cons, Option.map_bind]
-    congr 1
-    funext p
-    simp only [Function.comp_apply]
-    rw [alignGo_acc X c _ (p.2.toList ++ acc), alignGo_acc X c _ (p.2.toList ++ []), Option.map_map]
-    congr 1
-    funext q
-    simp
-
-theorem alignGo_ok {body : List Stmt} {hs0 : List (ℕ × List Prover.Exec.Hint)} (X : AlignCtx) :
-    ∀ (c : List OffsetInstruction) {st st' : St} {acc acc' : List (ℕ × Zip)}, StOk body hs0 st →
-      alignGo X c st acc = some (st', acc') → StOk body hs0 st' ∧ st'.i = st.i + c.length
-  | [], _, _, _, _, hst, h => by
-    simp only [alignGo, Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, -⟩ := h
-    exact ⟨hst, rfl⟩
-  | ins :: c, st, st', acc, acc', hst, h => by
-    rw [alignGo_cons] at h
-    obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨hp1, hpi⟩ := stepI_ok X ins hst hp
-    obtain ⟨h1, h2⟩ := alignGo_ok X c hp1 h
-    exact ⟨h1, by rw [h2, hpi, List.length_cons]; omega⟩
-
 /-! ## Windows -/
 
 theorem lenTR_eq {α : Type} : ∀ (l : List α) (n : ℕ), lenTR l n = l.length + n
@@ -385,30 +198,6 @@ theorem stOfK_keyOfSt {body : List Stmt} {hs : List (ℕ × List Prover.Exec.Hin
 theorem AlignCtx.seq_eq {β : Type} (X : AlignCtx) (k : AlignCtx → β) : X.seq k = k X := by
   obtain ⟨loc, locOk, extra, entry, main, stat, sites, arms, pows, jt, ents, halt, len, fuel⟩ := X
   simp only [AlignCtx.seq, Exec.Trie.seq_eq, natSeq_eq]
-
-theorem stepI_i (X : AlignCtx) (ins : OffsetInstruction) {st : St} {p : St × Option (ℕ × Zip)}
-    (h : stepI X ins st = some p) : p.1.i = st.i + 1 := by
-  unfold stepI at h
-  rw [natSeq_eq] at h
-  generalize spanP st.i st.pend = S at h
-  generalize hintsAt (Nat.add X.entry st.i) st.hs = H at h
-  obtain ⟨here, rest⟩ := S
-  obtain ⟨h1, hs'⟩ := H
-  simp only [Bool.cond_eq_ite] at h
-  have hv : ∀ c, visit X ins st.i st.i.succ h1 hs' rest st.tabs c = some p → p.1.i = st.i + 1 := by
-    intro c hc
-    simp only [visit] at hc
-    obtain ⟨z, -, hc⟩ := Option.bind_eq_some_iff.mp hc
-    obtain ⟨q, -, rfl⟩ := Option.map_eq_some_iff.mp hc
-    rfl
-  split at h
-  · split at h
-    · exact hv _ h
-    · cases h
-  · cases h; rfl
-  · split at h
-    · exact hv _ h
-    · cases h
 
 end
 

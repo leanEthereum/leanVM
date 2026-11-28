@@ -4,7 +4,7 @@ The pass mirrors `Bridge.alignOk` (`LeanVM/Guest/Bridge/AlignDefs.lean`) over th
 walk over each function's code pairing its flow hints, branches, table jumps, call sites and returns with
 body positions (zippers into the body), finding the cells only hints touch as `gen.py` does. It writes, per
 pack of the bundles, each function's context (its hint-only cells are fresh by `Memory/GuestExtra.lean`'s
-`extraOk_all`); the alignment itself follows from the core route's pairing (`core-mode/pair.py`, `CoreMode.alignOk_of_pairOk`). A function
+`extraOk_all`); the alignment itself follows from the core route's pairing (`core-mode/pair.py`, `CoreMode.aligned_of_pairOk`). A function
 longer than `WIN` instructions has a context of its own (`AlignCtx/<fn>/`), its checks but the pass
 (`alignPreOk`) apart; one longer than `SLICE` instructions has its cells packed ahead in pieces
 (`Bridge.packSt`), so no module walks its whole cells.

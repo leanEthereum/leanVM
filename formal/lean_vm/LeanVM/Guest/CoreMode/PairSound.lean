@@ -11,12 +11,11 @@ module
 
 public import LeanVM.Guest.CoreMode.PairRun
 public import LeanVM.Guest.Bridge.AlignSound
-public import LeanVM.Guest.Bridge.Align
 
 /-!
 # The pairing pass's soundness
 
-`Bridge/AlignSound.lean`'s argument for the heap-aware pass, its pending list, hint and table lemmas reused: every arrival pending or falling in at a state is recorded (`pairGo_arr`), each recorded offset was visited at a state of the pass whose invariant (`PInvH`) holds (`pairGo_visit`), so at an offset the pass reaches (`pairRun_step`) the hints consume the normalized position's head flow hint atoms, the instruction steps from there, and what it hands on is recorded at its successors. By positions (`pairAt_step`): the position at an offset is the atoms its hints consume (the flow ones compiling them one for one, the others no store: `stopS`), then either a `DEREF` consuming a `load` at its cells past reads, the oracle naming it a read or a store, the next offset at the position past it; or nothing, the next offset at the same position, the oracle naming neither; or a jump from the position past its reads, its successors' positions recorded.
+The pass's soundness, its pending list, hint and table lemmas `Bridge/AlignSound.lean`'s: every arrival pending or falling in at a state is recorded (`pairGo_arr`), each recorded offset was visited at a state of the pass whose invariant (`PInvH`) holds (`pairGo_visit`), so at an offset the pass reaches (`pairRun_step`) the hints consume the normalized position's head flow hint atoms, the instruction steps from there, and what it hands on is recorded at its successors. By positions (`pairAt_step`): the position at an offset is the atoms its hints consume (the flow ones compiling them one for one, the others no store: `stopS`), then either a `DEREF` consuming a `load` at its cells past reads, the oracle naming it a read or a store, the next offset at the position past it; or nothing, the next offset at the same position, the oracle naming neither; or a jump from the position past its reads, its successors' positions recorded.
 -/
 
 namespace LeanVM.Guest.CoreMode
