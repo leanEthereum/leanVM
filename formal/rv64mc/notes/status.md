@@ -16,7 +16,7 @@ At `8ac1a6c36`. Classes: **A** proved and instantiated at the image (`liftProg G
 
 * "No open hypothesis": every hypothesis of the Table theorem is discharged by another Table theorem (the panic chain, `grinding_bits`, `E::square`, `Scaled::mul`, ...) or is one of the environment facts `hnext`/`hend` (written `env` below), which are `rfl` at `Rv64mc.env` (checked). The other 47 A functions rest on open leaves: the class-C contracts of `compiler_builtins`' `memcpy`/`memset`/`memmove` (223 to 225), `Vec<E>::reserve` (38), `Sponge::new`, `Scaled::new`, `induced_weight`, `ring_weight`, `eq_above`, `stack_point`, the drops of `Vec<Table>` and `Vec<BusBlock>`, `walk` and `main`; and image data facts not discharged (the `clmul_low` constant `d_c8_d07a1b83` as `DataRef.Words`, written `clmul table`; the `n_constraints`, `count_columns`, WHIR query and `linear_transpose` pi/rho/magic tables).
 * `memcpy`'s and `memmove`'s contracts (`MemcpySpec`, `MemmoveSpec`, 223 and 225) were false of their templates, which keep scratch below the entry's stack pointer (`Table/CopyScratch.lean`, by concrete runs); they now keep only the bytes apart from that stack and ask `CopyApart` of their ranges (`Spec/Runtime/Mem.lean`). For the same reason `Digest::words`' partial `spec` (`Spec/Hash/DigestWords.lean`) asks its digest apart from that stack, so `Table/Hash`'s instance of it states a contract with that precondition. `MemcpySpec` and `MemmoveSpec` stay class C, with a precondition met with bytes to copy (`copySpec_pre_inhabited`) and no run found refuting them (the pinned runs: `copies`, `memcpy_copies_aboveTop`, `memmove_copies_overlap`). `memcpy`'s partial contract under its total precondition and `Windows` follows from the total one (`Table/MemT.memcpyHolds`), but `MemcpySpec`, whose precondition has neither, does not, and no partial caller up to `main` has `Windows`; so the rows below still name `memcpy (223)`. Removing it takes a partial proof of `MemcpySpec`: `MemcpyT`'s, replayed without `Windows` and `WinOk`.
-* To check: other class-C partial contracts keep every byte outside what they write, their own stack included (`ByteFrame`), for functions that may keep scratch below their entry's stack pointer: `DigestPost` (`Spec/Hash/Keccak.lean`, used by `keccak_hash`, `Spec/Merkle/Merkle.lean`, `Spec/Runtime/Input.lean`). `Core/LocalRun.lean` runs a body without calls, so a function that calls others needs more to test.
+* `DigestPost`'s frame (`Spec/Hash/Keccak.lean`) keeps every byte outside the digest, the callee's own stack included: false for `keccak_hash` at the image (`Table/DigestScratch.keccakHash_byteFrame_false`: it saves `ra` at `sp - 8` and leaves it there; refuted from the partial contract and a total one stating that slot, `Proof/Hash/KeccakHashSlotT`, since `Core/LocalRun.lean` runs no calls). Corrected second contracts keep only the bytes apart from that stack (`OffStack`): `KeccakHash.specS` (`Spec/Hash/DigestStack.lean`), `HashPair.specS`, `HashLeaf.specS`, `Root.specS` (`Spec/Merkle/MerkleStack.lean`: each has a frame and calls `keccak_hash`), `InputDigestSpecS` (`Spec/Runtime/InputStack.lean`: `Input::digest` saves six registers below its entry's stack pointer; argued from the template, not refuted by a run). Each first contract implies its second (`specS_of_spec`). No partial proof used the first contracts' frames (all five functions are class C), so no caller moves; a proof of any of them, or of a caller, uses the second contract.
 * Every template proof (`Proof/**` `ok`) has its Table instance, so B is empty. Partial proofs: `main` (stream loop, entry preconditions, `Base`: `Proof/Walk/Main{Base,Entry,Stream}.lean`), `counting_sort::<usize>` (its counting and prefix-sum loops).
 * **End theorem.** `Rv64mc.rv64_sound (hmain : MainSpec env (liftProg Gen.fns) Gen.Start.link.main.idx need) : AllDecode image ∧ Sound image` (`Final/End.lean`) and `Rv64mc.Table.Walk.rv64_sound_of_main (hmain : MainSpec Rv64mc.env (liftProg Gen.fns) Gen.Idx.Main Gen.Needs.Main) : AllDecode image ∧ Sound image`. `MainSpec env p i need := ∀ words, Holds env p i need (MainPre env words) (MainPost words)`, `MainPost`: `a0 = 0 → Verdict words`; `Sound img`: every loaded input whose run halts with `0` decodes to `(bytecode, publicInput, proof)` with `verify bytecode publicInput proof = true`. Its one hypothesis is `main`'s contract, which is class C: nothing below `main` (including `verify_execution`'s Table instance) is composed into the end theorem yet. `#print axioms` (by `lake env lean`) of `rv64_sound`, `rv64_sound_of_main`, `loaded_nonempty` and all 97 Table theorems: `[propext, Classical.choice, Quot.sound]`; the committed `#guard_msgs` guards agree. `kernel_eq` adds `Eq.refl` theorems (no `ofReduceBool`).
 * **Build.** `lake build Rv64mc` green at HEAD (6135 jobs, warm); `git status` clean, no untracked WIP.
@@ -105,11 +105,11 @@ Family totals are `class count/instructions`.
 | 1 | `verifier_rv64::halt` | 4 | A | Table/Runtime `halt` | none |
 | 2 | `__rustc::rust_begin_unwind` | 2 | A | Table/Runtime `rustBeginUnwind` | none |
 | 4 | `<verifier_rv64::Input>::word` | 12 | A | Table/Runtime `inputWord` | none |
-| 5 | `<verifier_rv64::Input>::digest` | 92 | C | InputDigestSpec | - |
+| 5 | `<verifier_rv64::Input>::digest` | 92 | C | InputDigestSpec; use InputDigestSpecS (Spec/Runtime/InputStack): the first's frame keeps its own stack | - |
 | 6 | `<verifier_rv64::Bump as core::alloc::global::GlobalAlloc>::alloc` | 17 | A | Table/Runtime `alloc` | env |
 | 7 | `main` | 287 | C | MainSpec (Final/MainSpec); partial proof: Proof/Walk/Main{Base,Entry,Stream} | - |
 | 223 | `compiler_builtins::mem::memcpy` | 127 | C | MemcpySpec | - |
-| 224 | `compiler_builtins::mem::memset` | 38 | C | MemsetSpec | - |
+| 224 | `compiler_builtins::mem::memset` | 38 | C | MemsetSpec (false: a destination at `NEXT` or in the static data); use MemsetSpecO (Spec/Runtime/MemsetOwned) | - |
 | 225 | `compiler_builtins::mem::memmove` | 268 | C | MemmoveSpec | - |
 | 226 | `memcmp` | 12 | A | Table/Runtime `memcmp` | none |
 | 227 | `memcpy` | 2 | A | Table/Runtime `memcpy` | memcpy (223) |
@@ -122,7 +122,7 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 42 | `verifier::walk` | 762 | C | Spec/Walk/Execution | - |
 | 47 | `verifier::read_ood` | 50 | C | Spec/Whir/Transcript readOodSpec | - |
-| 66 | `verifier::verify_stacked_opening` | 101 | C | Spec/Whir/StackedOpening spec | - |
+| 66 | `verifier::verify_stacked_opening` | 101 | C | Spec/Whir/StackedOpening spec (false: writes the root); use specR (Spec/Whir/StackedOpeningR) | - |
 | 88 | `verifier::verify_stacked_opening::{closure#1} @verifier` | 83 | C | Spec/Whir/StackedOpening basisSpec | - |
 | 99 | `<verifier::StackWeight>::evaluate` | 83 | A | Table/Whir `stackWeightEvaluate` | clmul table; ring_weight (103); eq_above (101) |
 | 214 | `verifier::verify_execution` | 2 | A | Table/Walk `verifyExecution` | walk (42) |
@@ -188,7 +188,7 @@ Family totals are `class count/instructions`.
 | 46 | `<verifier::hash::Digest>::from_halves` | 61 | A | Table/Hash `digestFromHalves` | none |
 | 56 | `<verifier::hash::Digest>::halves` | 19 | A | Table/Hash `digestHalves` | memcpy (223) |
 | 114 | `verifier::hash::keccak_f` | 391 | C | Spec/Hash/KeccakF | - |
-| 122 | `verifier::hash::keccak_hash` | 136 | C | Spec/Hash/Keccak | - |
+| 122 | `verifier::hash::keccak_hash` | 136 | C | Spec/Hash/Keccak (false: Table/DigestScratch); use KeccakHash.specS (Spec/Hash/DigestStack) | - |
 | 123 | `verifier::hash::xor_block` | 430 | C | Spec/Hash/Keccak | - |
 | 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/Hash `digestWords` | memcpy (223) |
 
@@ -251,39 +251,39 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 119 | `<verifier::merkle::MerklePath>::root` | 144 | C | Spec/Merkle/Merkle | - |
-| 120 | `verifier::merkle::hash_leaf` | 53 | C | Spec/Merkle/Merkle | - |
-| 121 | `verifier::merkle::hash_pair` | 111 | C | Spec/Merkle/Merkle | - |
+| 119 | `<verifier::merkle::MerklePath>::root` | 144 | C | Spec/Merkle/Merkle; use Root.specS (Spec/Merkle/MerkleStack): the first's frame keeps its own stack | - |
+| 120 | `verifier::merkle::hash_leaf` | 53 | C | Spec/Merkle/Merkle; use HashLeaf.specS (Spec/Merkle/MerkleStack): the first's frame keeps its own stack | - |
+| 121 | `verifier::merkle::hash_pair` | 111 | C | Spec/Merkle/Merkle; use HashPair.specS (Spec/Merkle/MerkleStack): the first's frame keeps its own stack | - |
 
 ### Verifier.Multilinear (A 8/336, C 6/546)
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 28 | `verifier::multilinear::dot` | 44 | A | Table/Multilinear `dot` | none |
-| 59 | `verifier::multilinear::multilinear_eval::<verifier::field::K> @veri...` | 110 | C | Spec/Multilinear/MultilinearEvalK | unprovable as stated: the image's copy is specialized to `walk`'s call and takes two `K`s (`a1`, `a2`) and one `E` (`a3`, `a4`) by value, while `Pre` reads slices; a functional contract for `walk`'s public-input claim must be restated over the passed values |
+| 28 | `verifier::multilinear::dot` | 44 | A | Table/Multilinear `dot`; over owned slices (`DotOwn.PreOwn`: frame slices, empty vectors): Table/MultilinearP8p4 `dotOwn` (Proof/Multilinear/DotOwn) | none (clmul table) |
+| 59 | `verifier::multilinear::multilinear_eval::<verifier::field::K> @veri...` | 110 | C | Spec/Multilinear/MultilinearEvalK (unprovable); use MultilinearEvalKV.spec (Spec/Multilinear/MultilinearEvalKV): the two `K`s in `a1`, `a2` and the point's `E` in `a3`, `a4` by value | - |
 | 90 | `verifier::multilinear::multilinear_eval::<verifier::field::E> @veri...` | 146 | C | Spec/Multilinear/MultilinearEvalE | - |
 | 93 | `<verifier::multilinear::Scaler>::new` | 9 | A | Table/Multilinear `scalerNew` | Scaled::new (96) |
 | 94 | `<verifier::multilinear::Scaler>::mul` | 17 | A | Table/Multilinear `scalerMul` | none |
-| 98 | `verifier::multilinear::eq_eval` | 40 | A | Table/Field `eqEval` | clmul table |
+| 98 | `verifier::multilinear::eq_eval` | 40 | A | Table/Field `eqEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `eqEvalOwn` (Proof/Multilinear/EqEvalOwn) | clmul table |
 | 101 | `<verifier::multilinear::Placement>::eq_above` | 34 | A | Table/MultilinearP8P0 `eqAboveW` (windowed, `Proof/Bridge/EqAboveW`) | env; clmul table |
 | 102 | `verifier::multilinear::selector_point` | 67 | A | Table/Multilinear `selectorPoint` | env; Vec<E>::reserve (38) |
-| 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval` | none |
+| 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `polyEvalOwn` (Proof/Multilinear/PolyEvalOwn) | none |
 | 131 | `<verifier::multilinear::Placement>::stack_point` | 32 | C | Spec/Multilinear/StackPoint | - |
 | 137 | `verifier::multilinear::eq_kernel` | 102 | C | Spec/Multilinear/EqKernel | - |
-| 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle` | none |
-| 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight` | none |
+| 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `indexMleOwn` (Proof/Multilinear/IndexMleOwn) | none |
+| 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `paddingWeightOwn` (Proof/Multilinear/PaddingWeightOwn) | none |
 | 174 | `verifier::multilinear::stack_offsets` | 122 | C | Spec/Multilinear/StackOffsets | - |
 
 ### Verifier.RingSwitch (A 3/69, C 4/408)
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 61 | `verifier::ring_switch::ring_switch` | 77 | C | Spec/Whir/RingSwitch switchSpec | - |
+| 61 | `verifier::ring_switch::ring_switch` | 77 | C | Spec/Whir/RingSwitch switchSpec (unprovable: no `ProofSafe`); use switchSpecR (Spec/Whir/RingSwitchR) | - |
 | 100 | `<verifier::ring_switch::RingWeight>::evaluate` | 10 | A | Table/Whir `ringWeightEvaluate` | ring_weight (103) |
 | 103 | `verifier::ring_switch::ring_weight` | 106 | C | Spec/Whir/RingWeight spec | - |
-| 133 | `verifier::ring_switch::ring_coefficients` | 116 | C | Spec/Whir/RingSwitch coefficientsSpec | - |
-| 134 | `verifier::ring_switch::ring_target` | 109 | C | Spec/Whir/RingSwitch targetSpec | - |
-| 135 | `verifier::ring_switch::ring_psi` | 46 | A | Table/Whir `ringPsi` | clmul table |
+| 133 | `verifier::ring_switch::ring_coefficients` | 116 | C | Spec/Whir/RingSwitch coefficientsSpec (wrong registers); use coefficientsSpecR (Spec/Whir/RingSwitchR): `f` in `a1`, `g` in `a2`, `a3` | - |
+| 134 | `verifier::ring_switch::ring_target` | 109 | C | Spec/Whir/RingSwitch targetSpec (wrong registers); use targetSpecR (Spec/Whir/RingSwitchR): `s` in `a0`, `a1`, `f` in `a2`, `g` in `a3`, `a4` | - |
+| 135 | `verifier::ring_switch::ring_psi` | 46 | A | Table/Whir `ringPsi`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `ringPsiOwn` (Proof/Whir/RingPsiOwn) | clmul table |
 | 136 | `verifier::ring_switch::frobenius_8` | 13 | A | Table/Whir `frobenius8` | none |
 
 ### Verifier.Transcript (A 11/435, C 5/557)
@@ -297,8 +297,8 @@ Family totals are `class count/instructions`.
 | 52 | `<verifier::transcript::Sponge>::sample` | 19 | A | Table/Transcript `sample` | none |
 | 67 | `<verifier::transcript::Transcript>::finish` | 13 | A | Table/Transcript `finish` | none |
 | 78 | `<verifier::transcript::Transcript>::merkle` | 148 | C | Spec/Transcript/Merkle | - |
-| 85 | `verifier::transcript::sumcheck` | 116 | C | Spec/Transcript/Sumcheck | - |
-| 107 | `<verifier::transcript::Transcript>::sumcheck_round_poly` | 159 | C | Spec/Transcript/SumcheckRoundPoly | - |
+| 85 | `verifier::transcript::sumcheck` | 116 | C | Spec/Transcript/Sumcheck (unmeetable at 3 static sites); use Sumcheck.specS (Spec/Transcript/SumcheckS) | - |
+| 107 | `<verifier::transcript::Transcript>::sumcheck_round_poly` | 159 | C | Spec/Transcript/SumcheckRoundPoly (unmeetable from the static sites); use SumcheckRoundPoly.specS (Spec/Transcript/SumcheckS) | - |
 | 109 | `<verifier::transcript::Transcript>::next_scalar` | 34 | A | Table/Transcript `nextScalar` | none |
 | 111 | `<verifier::transcript::Transcript>::next` | 19 | A | Table/Transcript `next` | none |
 | 112 | `<verifier::transcript::Sponge>::absorb` | 43 | A | Table/Transcript `absorb` | none |
@@ -311,7 +311,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec | - |
+| 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec (false: writes the root); use whirSpecR (Spec/Whir/StackedOpeningR) | - |
 | 75 | `verifier::whir::derive_config` | 150 | C | Spec/Whir/DeriveConfig | - |
 | 76 | `<verifier::whir::Subspace>::new` | 80 | C | Spec/Whir/Subspace newSpec | - |
 | 77 | `verifier::whir::sample_queries` | 139 | C | Spec/Whir/Transcript sampleQueriesSpec | - |
