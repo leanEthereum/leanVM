@@ -123,7 +123,7 @@ theorem okLoop_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HC
   · rename_i ip ei hlp
     split at hl
     · rename_i endc hend
-      exact ⟨ip, ei, endc, hlp, hend, hl⟩
+      exact ⟨ip, ei, endc, hlp, hend, loopShapeR_eq f endc ▸ hl⟩
     · cases hl
   · cases hl
 
