@@ -138,7 +138,7 @@ defer received.Close()
 
 ## Build from source
 
-Needs Rust and [Zig](https://ziglang.org/) 0.15.2. From the repository root, on Linux x86_64:
+Needs Rust (and the Lean toolchain: see [Build and test](../README.md#build-and-test)) and [Zig](https://ziglang.org/) 0.15.2. From the repository root, on Linux x86_64:
 
 ```sh
 rustup target add x86_64-unknown-linux-gnu
