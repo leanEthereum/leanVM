@@ -41,8 +41,11 @@ def merge_line(b, o, t):
     if o == b:
         return t
     if o.startswith('* `Rv64mc/Table/`'):
+        mods = set(subprocess.run(['git', 'ls-files', 'Rv64mc/Table'], capture_output=True, text=True).stdout.split())
+        mods = {'`' + m.split('/')[-1][:-5] + '`' for m in mods if m.endswith('.lean')}
         names_o = re.findall(r'`[A-Za-z0-9]+`', o)
-        new = [n for n in re.findall(r'`[A-Za-z0-9]+`', t) if n not in names_o]
+        new = [n for n in re.findall(r'`[A-Za-z0-9]+`', t) if n not in names_o and n in mods]
+        names_o = [n for n in names_o if n in mods] or names_o
         if not new:
             return o
         last = names_o[-1]
