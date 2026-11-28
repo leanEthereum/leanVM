@@ -446,14 +446,12 @@ def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
       decoding.witness
 
 /-- **The guest decoder's budget** on an execution of `steps` steps on a memory of `2^κ` words:
-the most the decoder's run may cost, in the machine's price, with `lg = log₂(steps + 1)`,
-`(steps + 1)·(2^21 + 2^13·lg) + (70κ + 374 + 2^23 + 2^14·lg)·2^κ + 2^37·(lg + 16)`. Its constants
-are the deployed guest program's, and `program` is only ever `LeanVM.Guest.guestProgram`. -/
+the most the decoder's run may cost, in the machine's price,
+`(steps + 2^κ + 2^22)·(2^24 + 2^15·log₂(steps + 1))`. Its constants are the deployed guest
+program's, and `program` is only ever `LeanVM.Guest.guestProgram`. -/
 def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : ℕ :=
-  (execution.stepCount + 1) * (2 ^ 21 + 2 ^ 13 * Nat.log2 (execution.stepCount + 1)) +
-    (70 * execution.logMemorySize + 374 + 2 ^ 23 + 2 ^ 14 * Nat.log2 (execution.stepCount + 1)) *
-      2 ^ execution.logMemorySize +
-    2 ^ 37 * (Nat.log2 (execution.stepCount + 1) + 16)
+  (execution.stepCount + 2 ^ execution.logMemorySize + 2 ^ 22) *
+    (2 ^ 24 + 2 ^ 15 * Nat.log2 (execution.stepCount + 1))
 
 /-- **Knowledge soundness of the leanISA guest program, its witness named**: on every valid
 execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program

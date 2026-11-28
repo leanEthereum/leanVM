@@ -26,9 +26,20 @@ public section
   2 ^ max 58 (2 * μ + 9) +
     (N + 2 ^ 30) * (Nat.log2 (N + 2) + 3) ^ 2 * (2 ^ 15 + 2 * (Nat.log2 (N + 2) + 1))
 
-/-- The budget is the statement's. -/
-theorem asBudget_le_statement (μ N : ℕ) : asBudget μ N ≤ leanVmKnowledgeExtractorBudget μ N :=
-  le_refl _
+/-- The budget is within the statement's: `2^max(58, 2μ + 9) ≤ 2^58 + 2^(2μ + 9)`, and
+`2D ≤ 2L`. -/
+theorem asBudget_le_statement (μ N : ℕ) : asBudget μ N ≤ leanVmKnowledgeExtractorBudget μ N := by
+  unfold asBudget leanVmKnowledgeExtractorBudget
+  dsimp only
+  generalize Nat.log2 (N + 2) = d
+  have hmax : 2 ^ max 58 (2 * μ + 9) ≤ 2 ^ 58 + 2 ^ (2 * μ + 9) := by
+    rcases le_total 58 (2 * μ + 9) with h | h
+    · rw [max_eq_right h]; exact Nat.le_add_left _ _
+    · rw [max_eq_left h]; exact Nat.le_add_right _ _
+  have hD : (N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 15 + 2 * (d + 1)) ≤
+      (N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 15 + 2 * (d + 3)) :=
+    Nat.mul_le_mul_left _ (by omega)
+  omega
 
 /-- An index's price per query. -/
 @[expose] def idxPerQuery (L D W : ℕ) : ℕ :=

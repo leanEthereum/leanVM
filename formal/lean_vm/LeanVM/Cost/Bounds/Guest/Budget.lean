@@ -310,7 +310,8 @@ theorem guestDecoderPriceAt_le_budget_add {M κ steps : ℕ} (hκ : κ ≤ 30) (
 /-- **On every valid execution of the guest, the decoder program's price is within its
 budget**: within the exact price at counts below `2^κ` (`decoderPrice_le_exact`), within the
 budget (`guestDecoderPriceAt_le_budget_add` at `M = 2^κ`: `κ ≤ 30` and fewer than `2^128` steps on
-a valid execution, each count's share within the budget's `2^23 + 2^14·log₂(steps + 1)`). -/
+a valid execution, each count's share within the budget's `2^24 + 2^15·log₂(steps + 1)` per
+memory word). -/
 theorem decoderPriceWithinBudget : DecoderPriceWithinBudget := fun input t hv ↦ by
   have h := decoderPrice_le_exact input t hv
   rw [LeanVM.Guest.guest_logSize] at h
@@ -318,9 +319,13 @@ theorem decoderPriceWithinBudget : DecoderPriceWithinBudget := fun input t hv �
     (steps_lt_of_valid hv)
   unfold guestWitnessDecoderBudget
   refine h.trans (h2.trans ?_)
+  have hκ : 70 * t.logMemorySize + 374 ≤ 2474 := by have := hv.1.2.1; omega
+  have hM : 1 ≤ 2 ^ t.logMemorySize := Nat.one_le_two_pow
   generalize Nat.log2 (t.stepCount + 1) = lg
-  generalize 2 ^ t.logMemorySize = M
-  nlinarith [Nat.zero_le (lg * M), Nat.zero_le M]
+  generalize 2 ^ t.logMemorySize = M at hM ⊢
+  have h1 := Nat.mul_le_mul_right M hκ
+  have h2 := Nat.mul_le_mul_right lg hM
+  nlinarith [Nat.zero_le (lg * M), Nat.zero_le (t.stepCount * lg)]
 
 end
 
