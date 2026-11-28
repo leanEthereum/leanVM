@@ -21,7 +21,7 @@
 
   ## Main results
 
-  * `tablesRust_opcode`, `tablesRust_idxOk`, `tablesRust_countColumns`, `tablesRust_coords`
+  * `tablesRust_opcode`, `tablesRust_idxOk`, `tablesRust_countColumns`, `tablesRust_coords`, `tablesRust_padding`
 -/
 
 import Rv64mc.Model.Walk
@@ -63,9 +63,32 @@ theorem tablesRust_countColumns : ∀ t ∈ tablesRust, ∀ l ∈ t.countColumns
 theorem tablesRust_coords : ∀ t ∈ tablesRust, ∀ c ∈ t.flushes.push ++ t.flushes.pull, c.length ≤ 16 := by
   decide +kernel
 
+/-- Every padding row is a row of its table: what `verify_bus_balance` evaluates the bus forms at. -/
+theorem tablesRust_padding : ∀ t ∈ tablesRust, t.padding.length = t.width := by decide +kernel
+
 end Rv64mc.Proof.Layout.LayoutOkB
 
 /-- info: 'Rv64mc.Proof.Layout.LayoutOkB.tablesRust_idxOk' depends on axioms: [propext, Classical.choice,
 Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Proof.Layout.LayoutOkB.tablesRust_idxOk
+
+/-- info: 'Rv64mc.Proof.Layout.LayoutOkB.tablesRust_opcode' depends on axioms: [propext, Classical.choice,
+Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Layout.LayoutOkB.tablesRust_opcode
+
+/-- info: 'Rv64mc.Proof.Layout.LayoutOkB.tablesRust_countColumns' depends on axioms: [propext, Classical.choice,
+Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Layout.LayoutOkB.tablesRust_countColumns
+
+/-- info: 'Rv64mc.Proof.Layout.LayoutOkB.tablesRust_coords' depends on axioms: [propext, Classical.choice,
+Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Layout.LayoutOkB.tablesRust_coords
+
+/-- info: 'Rv64mc.Proof.Layout.LayoutOkB.tablesRust_padding' depends on axioms: [propext, Classical.choice,
+Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Layout.LayoutOkB.tablesRust_padding
