@@ -317,6 +317,20 @@ theorem posts_pb {G : Glob} {C : Cert} {q : ℕ} (hpo : Posts D P L fp G C q) {p
   obtain ⟨q0, f, args, rets, c0, h0, h1, he, hm⟩ := hpb x hx
   exact hpo q0 f args rets c0 h0 h1 (by rw [← he]; simpa using hq) _ hm
 
+/-- **The bounds the walk keeps after calls hold, later**: at `q'` past `q`, inside the context `c`
+of the statement at `q`, those of calls before `q` whose contexts hold it. -/
+theorem posts_pb_back {G : Glob} {C : Cert} {q q' : ℕ} {s : Stmt} {c : Ctx} (hpo : Posts D P L fp G C q')
+    {pb : List (ℕ × ℕ × ℕ)} (hpb : D.PbFrom G C P.body q pb) (hat : AtL (bodyCtx P.body) 0 P.body q s c)
+    (hq : q ≤ q') (hq' : q' < c.e) : BndHolds L fp (LCert.pbAt pb q) := by
+  rw [pbAt_eq]
+  intro p hp
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨hx, hlt⟩ := List.mem_filter.mp hx
+  obtain ⟨q0, f, args, rets, c0, h0, h1, he, hm⟩ := hpb x hx
+  have : q < c0.e := by rw [← he]; simpa using hlt
+  have := atL_ctx_le (Nat.zero_le _) (by simp) h0 hat h1.le this
+  exact hpo q0 f args rets c0 h0 (by omega) (by omega) _ hm
+
 /-! ## Transfers from the check -/
 
 /-- A position lies in its block's interval. -/
