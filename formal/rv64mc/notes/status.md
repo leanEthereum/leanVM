@@ -122,12 +122,12 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 42 | `verifier::walk` | 762 | C | Spec/Walk/Execution | - |
+| 42 | `verifier::walk` | 762 | C | Spec/Walk/Execution; Execution.spec is false on an unaligned nonempty leaf of the proof (argued, track P2e: `ProofBodyAt` asks no alignment, and `walk` reaches `Transcript::merkle` in checked mode through `verify_stacked_opening`, step 697); use Execution.specAl (Spec/Walk/ExecutionAl: `Pre` and `ProofAl` of the proof at `a3`), whose new conjunct `main` discharges (row 7) | - |
 | 47 | `verifier::read_ood` | 50 | C | Spec/Whir/Transcript readOodSpec | - |
-| 66 | `verifier::verify_stacked_opening` | 101 | C | Spec/Whir/StackedOpening spec (false: writes the root); use specR (Spec/Whir/StackedOpeningR) | - |
+| 66 | `verifier::verify_stacked_opening` | 101 | C | Spec/Whir/StackedOpening spec (false: writes the root); specR (Spec/Whir/StackedOpeningR) is false too on an unaligned nonempty leaf (argued, track P2e: it reaches `Transcript::merkle` through `TranscriptAt`); use specAl (Spec/Whir/StackedOpeningAl: `PreR` and `TranscriptAl`) | - |
 | 88 | `verifier::verify_stacked_opening::{closure#1} @verifier` | 83 | C | Spec/Whir/StackedOpening basisSpec | - |
 | 99 | `<verifier::StackWeight>::evaluate` | 83 | A | Table/WhirP8P3c `stackWeightEvaluateW` (windowed, `StackWeight.Pre` with `StackWeightEvaluateT.PreT`, from the functional total `stackWeightEvaluateF`, `Proof/Whir/StackWeightEvaluateW`); Table/Whir `stackWeightEvaluate` (windows-free) takes `RingWeight.spec`, false (argued), so it is vacuous | env; clmul table |
-| 214 | `verifier::verify_execution` | 2 | A | Table/Walk `verifyExecution` | walk (42) |
+| 214 | `verifier::verify_execution` | 2 | A | Table/Walk `verifyExecution` (over walk's Execution.spec, false as row 42 says: re-instantiate over Execution.specAl) | walk (42) |
 
 ### Verifier.Bus (A 2/55, C 2/1466, D 4/806)
 
@@ -313,7 +313,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec (false: writes the root); use whirSpecR (Spec/Whir/StackedOpeningR) | - |
+| 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec (false: writes the root); whirSpecR (Spec/Whir/StackedOpeningR) is false too on an unaligned nonempty leaf (argued, track P2e: it calls `Transcript::merkle` at steps 351 and 710 with its transcript); use whirSpecAl (Spec/Whir/StackedOpeningAl: `WhirPreR` and `TranscriptAl`) | - |
 | 75 | `verifier::whir::derive_config` | 150 | A | Table/WhirP8P3d `deriveConfigW` (windowed, `DeriveConfig.Post` with `DeriveConfigT.PreT` and `PostT`, from the functional total `deriveConfigF`, `Proof/Whir/DeriveConfigW`); the first `DeriveConfig.spec` stays unproved | env; data: WHIR query tables (InData) |
 | 76 | `<verifier::whir::Subspace>::new` | 80 | C | Spec/Whir/Subspace newSpec | - |
 | 77 | `verifier::whir::sample_queries` | 139 | C | Spec/Whir/Transcript sampleQueriesSpec | - |
