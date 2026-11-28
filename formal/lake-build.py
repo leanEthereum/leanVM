@@ -6,7 +6,8 @@ Lake has no job limit, and a parallel build of lean_vm's generated kernel-checke
 a machine holds. Lake still decides what is built, with which options, and writes every trace: it runs `lean` and
 `leanir` from a sysroot whose two binaries are this script (`LEAN_SYSROOT`, `LAKE_OVERRIDE_LEAN`), and the script runs
 the real ones unchanged, with Lake's arguments and environment, once it admits the module. Lake's thread pool
-(`LEAN_NUM_THREADS`) only bounds how many modules wait for admission; the `lean`s get the caller's value back.
+(`LEAN_NUM_THREADS`) is `--jobs` and `LAKE_SPARE` threads: a module holds one while it waits for admission and while its
+`lean` runs, and the spare ones compute the next modules' setups. The `lean`s get the caller's value back.
 
 Admission: at most `--jobs` modules at once (default: the cores), within `--mem` (default: the machine's memory less
 4 GB) counting each running module's estimate (or its current anonymous memory, if larger) and once the largest
@@ -77,6 +78,10 @@ HANG_FACTOR, HANG_SLACK, HANG_UNKNOWN, RETRIES = 4.0, 180.0, 1800.0, 2
 TABLE = "lake-build.tsv"
 HEADER = "# module\twall s\tcpu s\tpeak rss MB\tpeak anon MB\tinstructions G\n"
 ENV = ("LEAN_SYSROOT", "LAKE_OVERRIDE_LEAN", "LEAN_NUM_THREADS")  # what the run changes for Lake
+# Lake's threads beyond `--jobs`. Lake 4.36 writes a module's `setup.json` after two lookups per transitive import in its
+# build store, an `IO.Ref` that each lookup takes and every other thread spins on meanwhile (Lake 4.37 reads a snapshot,
+# lean4#15805): each thread more computing setups starts modules slower, and takes a core from the `lean`s.
+LAKE_SPARE = 8
 IMPORT = re.compile(r"(?:(?:public|private)\s+)?(?:meta\s+)?import\s+(?:all\s+)?([\w.«»']+)")
 
 
@@ -717,7 +722,7 @@ def main() -> None:
             "LAKE_BUILD_BIN": str(Path(os.environ.get("LEAN_SYSROOT") or real) / "bin"),
             "LEAN_SYSROOT": str(work / "sysroot"),
             "LAKE_OVERRIDE_LEAN": "true",
-            "LEAN_NUM_THREADS": str(4 * opts.jobs),  # Lake's pool: the modules waiting for admission, and Lake's own work
+            "LEAN_NUM_THREADS": str(opts.jobs + LAKE_SPARE),
         }
         if counter is not None:
             env["LAKE_BUILD_COUNT"] = "1"
