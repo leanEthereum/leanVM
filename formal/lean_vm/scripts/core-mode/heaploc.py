@@ -15,8 +15,8 @@ into `okBody`, `okLoop` or, for a split, each arm's `okBody` into `okSplit`, or,
 arm `r`'s `okArm` into `okSel` (the arm solved at the root `arm x r`, `x`'s monomial `g^r`, its word's row kind 10
 `lv = 1`; `sel_certs`): `Fn.«f».heap_okL`. The modules are `GenHL/` (this script's alone): a pack's functions share
 modules `GenHL/<pack>/Heap<i>.lean`, each of about `BUDGET` units; a function over `BUDGET` has its own,
-`GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks, of about `PIECES` units) and
-`Ok.lean` (the chain).
+`GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks, of about `PIECES` units), `Pre.lean`
+(the checks of its data alone, beside the pieces) and `Ok.lean` (the chain).
 
 Usage (from formal/lean_vm): python3 -I scripts/core-mode/heaploc.py [--check] [--scan] [--fn NAME,...]
 [--pack PACK,...] (`--fn` and `--pack` write those functions' modules only, removing none)
@@ -1824,15 +1824,33 @@ class Cert:
             out.append(((pc.p1 if pc.p1 is not None else g.n) - pc.p + len(pc.items), ds))
         return out
 
-    def chain(self):
-        """`pre`, the signature lists' lengths, and the pieces chained into `okBody` or `okLoop` (`ok`)."""
+    def pre(self):
+        """What the chain reads of the data alone: `pre`, the signature lists' lengths and the body's chunks."""
         g, sig = self.g, self.g.H.sig
-        nm = 'okLoop' if self.loop else 'okArm' if self.arm else 'okBody'
         fn = f'(selF {self.sel[1]} {self.sel[2]} {self.fn})' if self.arm else self.fn
         out = [f'theorem pre : HLoc.{"preLoop" if self.loop else "preBody"} tabs {fn} {self.cert} {g.n} = true := '
                'by\n  decide +kernel']
         for f in ('preR', 'preP', 'prePR'):
             out.append(f'theorem n_{f} : ({self.cert}).sig.{f}.length = {len(getattr(sig, f))} := by decide +kernel')
+        if self.chunks is not None:
+            if not self.loop:
+                out.append(f'theorem dups : ({self.cert}).dups = [] := by decide +kernel')
+            cs = self.chunks
+            rhs = f'{cs[0][0]}.drop 0 ++ ' + ''.join(f'({c} ++ ' for c, _, _ in cs[1:]) + '[]' + ')' * (len(cs) - 1)
+            out.append(f'/-- The body\'s chunks. -/\ntheorem chunks : Core.Fn.body core = {rhs} := by\n'
+                       f'  show core.body = _\n'
+                       f'  simp only [{"core.body, " if len(cs) > 1 else ""}'
+                       f'{"List.append_assoc, " if len(cs) > 2 else ""}'
+                       'List.append_nil, List.drop_zero]')
+            out += [f'theorem end{i} : ({c}.drop {m}).isEmpty = true := by decide +kernel'
+                    for i, (c, _, m) in enumerate(cs[:-1])]
+        return out
+
+    def chain(self):
+        """The pieces chained into `okBody` or `okLoop` (`ok`), from `pre`."""
+        g = self.g
+        nm = 'okLoop' if self.loop else 'okArm' if self.arm else 'okBody'
+        out = []
         steps = []
         F = f'(F := Memory.selL {self.sel[0]} {self.sel[2]})' if self.sel else '(F := fun l ↦ l)'
         hF = f'(HLoc.selL_append {self.sel[0]} {self.sel[2]})' if self.sel else '(fun _ _ ↦ rfl)'
@@ -1858,17 +1876,7 @@ class Cert:
         if self.chunks is not None:
             start = ['chunks']
             if not self.loop:
-                out.append(f'theorem dups : ({self.cert}).dups = [] := by decide +kernel')
                 start = ['dups', 'HLoc.bodyC_selF' if self.sel else 'HLoc.bodyC_nil'] + start
-            cs = self.chunks
-            rhs = f'{cs[0][0]}.drop 0 ++ ' + ''.join(f'({c} ++ ' for c, _, _ in cs[1:]) + '[]' + ')' * (len(cs) - 1)
-            out.append(f'/-- The body\'s chunks. -/\ntheorem chunks : Core.Fn.body core = {rhs} := by\n'
-                       f'  show core.body = _\n'
-                       f'  simp only [{"core.body, " if len(cs) > 1 else ""}'
-                       f'{"List.append_assoc, " if len(cs) > 2 else ""}'
-                       'List.append_nil, List.drop_zero]')
-            out += [f'theorem end{i} : ({c}.drop {m}).isEmpty = true := by decide +kernel'
-                    for i, (c, _, m) in enumerate(cs[:-1])]
         rws = ', '.join([f'HLoc.{nm}W', 'pre', 'n_preR', 'n_preP', 'n_prePR', 'Bool.true_and', *start, 'items',
                          'ends'])
         out.append(f'theorem walk : HLoc.{nm}W {head} = true := by\n  rw [{rws}]\n' +
@@ -1909,6 +1917,16 @@ class Function:
         """Per certificate, its pieces' checks: `(namespace, units, declarations)`."""
         return [(c.ns, u, ds) for c in self.certs for u, ds in c.checks()]
 
+    def pre(self):
+        """What the chain reads of the data alone: each certificate's, and the split's or selector's check."""
+        out = [namespace(c.ns, c.pre()) for c in self.certs]
+        if self.sel:
+            x, n = self.sel
+            out.append(namespace(self.ns, [f'theorem HeapLoc.sel : HLoc.selOk core {x} {n} = true := by decide +kernel']))
+        elif self.split:
+            out.append(namespace(self.ns, ['theorem HeapLoc.split : splitOk core hcert = true := by decide +kernel']))
+        return out
+
     def chain(self):
         out = [namespace(c.ns, c.chain()) for c in self.certs]
         if self.sel:
@@ -1918,8 +1936,7 @@ class Function:
             chain = f'HLoc.okArms_nil pows HeapLoc.sigOf core hcert {x} {n}'
             for r in range(n - 1, -1, -1):
                 chain = f'HLoc.okArms_cons HeapLoc.Arm{r}.ok ({chain})'
-            final = [f'theorem HeapLoc.sel : HLoc.selOk core {x} {n} = true := by decide +kernel',
-                     f'/-- `{self.k}`\'s heap check, arm by arm at its dispatch\'s selector. -/\n'
+            final = [f'/-- `{self.k}`\'s heap check, arm by arm at its dispatch\'s selector. -/\n'
                      f'theorem heap_okL : HLoc.okSel pows HeapLoc.sigOf core hcert {x} [{arms}] = true :=\n'
                      f'  HLoc.okSel_of HeapLoc.sel ({chain})']
         elif self.split:
@@ -1928,8 +1945,7 @@ class Function:
             chain = f'HLoc.armsGo_nil pows HeapLoc.sigOf core hcert {len(self.certs)}'
             for r in range(len(self.certs) - 1, -1, -1):
                 chain = f'HLoc.armsGo_cons HeapLoc.Arm{r}.ok ({chain})'
-            final = [f'theorem HeapLoc.split : splitOk core hcert = true := by decide +kernel',
-                     f'/-- `{self.k}`\'s heap check, arm by arm. -/\n'
+            final = [f'/-- `{self.k}`\'s heap check, arm by arm. -/\n'
                      f'theorem heap_okL : HLoc.okSplit pows HeapLoc.sigOf core hcert [{arms}] = true := by\n'
                      f'  rw [HLoc.okSplit, HeapLoc.split, Bool.true_and]\n  exact {chain}']
         else:
@@ -1971,7 +1987,7 @@ def files_of(fns):
             imps = set().union(*(f.imports for f in grp))
             parts = [t for f in grp for t in f.data()]
             parts += [namespace(ns, ds) for f in grp for ns, _, ds in f.checks()]
-            parts += [t for f in grp for t in f.chain()]
+            parts += [t for f in grp for t in f.pre() + f.chain()]
             files[os.path.join(OUT, pack, f'Heap{i}.lean')] = module(
                 lean_mod(pack, f'Heap{i}'),
                 f'The heap checks by lean items of `{grp[0].k}`' + (f' and {len(grp) - 1} more.' if len(grp) > 1
@@ -2001,8 +2017,11 @@ def big(files, pack, f):
         mods.append(lean_mod(pack, f.k, f'Pieces{i}'))
         files[os.path.join(d, f'Pieces{i}.lean')] = module(mods[-1], f'`{f.k}`\'s pieces checked, part {i}.',
                                                            {data}, [namespace(ns, ds) for ns, ds in grp])
-    files[os.path.join(d, 'Ok.lean')] = module(lean_mod(pack, f.k, 'Ok'),
-                                                   f'`{f.k}`\'s heap check by lean items.', set(mods), f.chain())
+    # what the chain reads of the data alone, built beside the pieces, not after them
+    pre = lean_mod(pack, f.k, 'Pre')
+    files[os.path.join(d, 'Pre.lean')] = module(pre, f'`{f.k}`\'s checks of its data alone.', {data}, f.pre())
+    files[os.path.join(d, 'Ok.lean')] = module(lean_mod(pack, f.k, 'Ok'), f'`{f.k}`\'s heap check by lean items.',
+                                               set(mods) | {pre}, f.chain())
 
 
 # -- the functions
