@@ -292,8 +292,24 @@ def fire (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
       else none
   | none => none
 
-/-- Hints fire at a control statement's head: every core hint queued fires there. -/
+/-- Hints fire at a control statement's head, none a callee frame's reservation: every core hint
+queued fires there. -/
+/-- A hint an instruction outside a call may carry: no callee frame's reservation. -/
+def opHint : LHint → Bool
+  | .allocLoopFrames .. => false
+  | .allocFrame .. => false
+  | .allocFrameSel .. => false
+  | _ => true
+
 def fireH (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
+  if !hs.all opHint then none else
+  match fire cx st hs with
+  | some st' => need st'.hq.isEmpty st'
+  | none => none
+
+/-- Hints fire at a fused dispatch's head, its last the callee frame's reservation. -/
+def fireHD (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
+  if !hs.dropLast.all opHint then none else
   match fire cx st hs with
   | some st' => need st'.hq.isEmpty st'
   | none => none
@@ -441,13 +457,6 @@ def opAt (cx : MCx) (st : MSt) (o : LOp) (cs : List Stmt) : Option (MSt × List 
         atom fun a => (st.has y && solveAtom cx true x y z a) || (st.has x && solveAtom cx false x y z a)
       else plain
   | _ => plain
-
-/-- A hint an instruction outside a call may carry: no callee frame's reservation. -/
-def opHint : LHint → Bool
-  | .allocLoopFrames .. => false
-  | .allocFrame .. => false
-  | .allocFrameSel .. => false
-  | _ => true
 
 /-- **An instruction placement emitted**: the atoms whose hints fire with it passed, its hints
 fire, it runs. -/
@@ -621,7 +630,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
           (hintsAt cx pos).getLast? == some (.allocFrameSel nfp x callees)) then none else
       match drain cx st cs with
       | some (st, .dispatch _ fs as rs :: rest) =>
-          match fireH cx st (hintsAt cx pos) with
+          match fireHD cx st (hintsAt cx pos) with
           | some st =>
               if !(fs == callees && cellsIn cx st as && as.length == args.length &&
                   rs.length == rets.length) then none else
