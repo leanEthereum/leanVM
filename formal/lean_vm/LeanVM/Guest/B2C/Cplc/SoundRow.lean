@@ -496,6 +496,180 @@ theorem vcOk_sound {vc : List (List ℕ)} {locs : List ℕ} (h : vcOk vc locs = 
   rw [vlane_cell]
   exact vcOk_aux vc locs 0 h u
 
+/-! ## Selector indices -/
+
+/-- Value `u`'s selector index, from the value table's groups. -/
+def selOf (vc : List (List ℕ)) (u : ℕ) : ℕ :=
+  bits ((vc.getD (u / 4096) []).getD (u / 128 % 32) 0) (32 * (u % 128) + 16) 16
+
+theorem bits_hi16 (x o : ℕ) : bits (bits x o 32) 16 16 = bits x (o + 16) 16 := by
+  rw [bits_eq, bits_eq, bits_eq, show (2 : ℕ) ^ 32 = 2 ^ 16 * 2 ^ 16 by norm_num, Nat.mod_mul_right_div_self,
+    Nat.mod_mod, Nat.div_div_eq_div_mul, ← pow_add]
+
+theorem vlane_sel (vc : List (List ℕ)) (u : ℕ) : bits (vlane vc u) 16 16 = selOf vc u := by
+  unfold vlane selOf
+  simp only [natSeq_eq, Nat.mul_eq, shr, land31, land127, nthG_eq, nthR_eq, Nat.div_div_eq_div_mul]
+  rw [bits_hi16]
+  norm_num
+
+/-- `vcBlk` numbers a block's selector indices from `s`: each nonzero one past `s`, within the count
+after, and past every earlier lane's. -/
+theorem vcBlk_sel : ∀ (k cur : ℕ) (ls : List ℕ) (s : ℕ) (r : List ℕ × ℕ), vcBlk k cur ls s = some r →
+    s ≤ r.2 ∧ (∀ t < k, bits cur (32 * t + 16) 16 ≠ 0 → s < bits cur (32 * t + 16) 16 ∧ bits cur (32 * t + 16) 16 ≤ r.2) ∧
+    ∀ t t', t < t' → t' < k → bits cur (32 * t' + 16) 16 ≠ 0 → bits cur (32 * t + 16) 16 < bits cur (32 * t' + 16) 16
+  | 0, cur, ls, s, r, h => by
+    have : vcBlk 0 cur ls s = bif Nat.beq cur 0 then some (ls, s) else none := rfl
+    rw [this] at h
+    obtain ⟨-, rfl⟩ := cond_sn h
+    exact ⟨le_rfl, fun t ht ↦ absurd ht (Nat.not_lt_zero _), fun t t' _ ht ↦ absurd ht (Nat.not_lt_zero _)⟩
+  | k + 1, cur, ls, s, r, h => by
+    have e : vcBlk (k + 1) cur ls s = natSeq (Nat.land cur 4294967295) fun l ↦
+        natSeq (bits l 16 16) fun sd ↦
+        List.rec (motive := fun _ ↦ Option (List ℕ × ℕ)) (bif Nat.beq l 0 then vcBlk k (Nat.shiftRight cur 32) [] s else none)
+          (fun c ls' _ ↦ bif Nat.beq (bits l 0 16) c && (Nat.beq sd 0 || Nat.beq sd (Nat.add s 1)) then
+            vcBlk k (Nat.shiftRight cur 32) ls' (bif Nat.beq sd 0 then s else Nat.add s 1) else none) ls := rfl
+    rw [e] at h
+    simp only [natSeq_eq, land32] at h
+    have hshift : ∀ t, bits (Nat.shiftRight cur 32) (32 * t + 16) 16 = bits cur (32 * (t + 1) + 16) 16 := fun t ↦ by
+      rw [bits_eq, bits_eq, shr, Nat.div_div_eq_div_mul, ← pow_add]; congr 3; ring
+    have h0 : bits (cur % 2 ^ 32) 16 16 = bits cur (32 * 0 + 16) 16 := by
+      rw [show cur % 2 ^ 32 = bits cur 0 32 by rw [bits_eq, Nat.pow_zero, Nat.div_one], bits_hi16]
+    -- the first lane's index `sd`, then the rest from `s'`
+    obtain ⟨s', hs', hsd, hrec⟩ : ∃ s', (s' = s ∨ s' = s + 1) ∧
+        (bits cur (32 * 0 + 16) 16 ≠ 0 → bits cur (32 * 0 + 16) 16 = s + 1 ∧ s' = s + 1) ∧
+        vcBlk k (Nat.shiftRight cur 32) (ls.drop 1) s' = some r := by
+      cases ls with
+      | nil =>
+        rcases cond_some h with ⟨hl, h⟩ | ⟨-, h⟩
+        · refine ⟨s, .inl rfl, fun hn ↦ absurd ?_ hn, h⟩
+          rw [← h0, beq_t hl]; simp [bits_eq]
+        · cases h
+      | cons c ls =>
+        rcases cond_some h with ⟨hl, h⟩ | ⟨-, h⟩
+        · simp only [Bool.and_eq_true, Bool.or_eq_true] at hl
+          rw [h0] at hl h
+          cases hz : Nat.beq (bits cur (32 * 0 + 16) 16) 0
+          · rw [hz, Bool.cond_false] at h
+            have hz' : bits cur (32 * 0 + 16) 16 ≠ 0 := fun e ↦ by rw [e] at hz; cases hz
+            rcases hl.2 with h1 | h1
+            · exact absurd (beq_t h1) hz'
+            · exact ⟨s + 1, .inr rfl, fun _ ↦ ⟨beq_t h1, rfl⟩, h⟩
+          · rw [hz, Bool.cond_true] at h
+            exact ⟨s, .inl rfl, fun hn ↦ absurd (beq_t hz) hn, h⟩
+        · cases h
+    obtain ⟨ih0, ih1, ih2⟩ := vcBlk_sel k _ _ s' r hrec
+    have hss : s ≤ s' := by omega
+    refine ⟨by omega, fun t ht hn ↦ ?_, fun t t' htt ht' hn ↦ ?_⟩
+    · cases t with
+      | zero => obtain ⟨e1, e2⟩ := hsd hn; omega
+      | succ t =>
+        rw [← hshift] at hn ⊢
+        have := ih1 t (by omega) hn; omega
+    · obtain ⟨t', rfl⟩ : ∃ t'', t' = t'' + 1 := ⟨t' - 1, by omega⟩
+      rw [← hshift] at hn ⊢
+      cases t with
+      | zero =>
+        have := ih1 t' (by omega) hn
+        by_cases h0' : bits cur (32 * 0 + 16) 16 = 0
+        · omega
+        · obtain ⟨e1, e2⟩ := hsd h0'; omega
+      | succ t => rw [← hshift]; exact ih2 t t' (by omega) (by omega) hn
+
+/-- The selector index of lane `v` of a group's blocks. -/
+def selG (bs : List ℕ) (v : ℕ) : ℕ := bits (bs.getD (v / 128) 0) (32 * (v % 128) + 16) 16
+
+theorem vcGrp_sel : ∀ (bs ls : List ℕ) (s : ℕ) (r : List ℕ × ℕ), vcGrp bs ls s = some r →
+    s ≤ r.2 ∧ (∀ v < 128 * bs.length, selG bs v ≠ 0 → s < selG bs v ∧ selG bs v ≤ r.2) ∧
+      ∀ v v', v < v' → v' < 128 * bs.length → selG bs v' ≠ 0 → selG bs v < selG bs v'
+  | [], ls, s, r, h => by
+    obtain rfl := Option.some.inj h
+    exact ⟨le_rfl, fun v hv ↦ by simp at hv, fun v v' _ hv ↦ by simp at hv⟩
+  | b :: bs, ls, s, r, h => by
+    obtain ⟨x, hx, h⟩ := Local.bindO_eq_some h
+    obtain ⟨b0, b1, b2⟩ := vcBlk_sel 128 b ls s x hx
+    obtain ⟨ih0, ih1, ih2⟩ := vcGrp_sel bs x.1 x.2 r h
+    have hlo : ∀ v < 128, selG (b :: bs) v = bits b (32 * v + 16) 16 := fun v hv ↦ by
+      simp only [selG, Nat.div_eq_of_lt hv, Nat.mod_eq_of_lt hv, List.getD_cons_zero]
+    have hhi : ∀ v, 128 ≤ v → selG (b :: bs) v = selG bs (v - 128) := fun v hv ↦ by
+      simp only [selG]
+      rw [show v / 128 = (v - 128) / 128 + 1 by omega, List.getD_cons_succ, show v % 128 = (v - 128) % 128 by omega]
+    simp only [List.length_cons] at *
+    refine ⟨by omega, fun v hv hn ↦ ?_, fun v v' hvv hv' hn ↦ ?_⟩
+    · by_cases hv1 : v < 128
+      · rw [hlo v hv1] at hn ⊢; have := b1 v hv1 hn; omega
+      · rw [hhi v (by omega)] at hn ⊢; have := ih1 (v - 128) (by omega) hn; omega
+    · by_cases hv1 : v' < 128
+      · rw [hlo v' hv1] at hn ⊢; rw [hlo v (by omega)]; exact b2 v v' hvv hv1 hn
+      · rw [hhi v' (by omega)] at hn ⊢
+        have := ih1 (v' - 128) (by omega) hn
+        by_cases hv2 : v < 128
+        · rw [hlo v hv2]
+          by_cases hz : bits b (32 * v + 16) 16 = 0
+          · omega
+          · have := b1 v hv2 hz; omega
+        · rw [hhi v (by omega)]; exact ih2 _ _ (by omega) (by omega) hn
+
+theorem vcOk_sel_aux : ∀ (vc : List (List ℕ)) (ls : List ℕ) (s : ℕ),
+    List.rec (motive := fun _ ↦ List ℕ → ℕ → Bool) (fun ls _ ↦ ls.isEmpty)
+      (fun g gs r ls s ↦ (gs.isEmpty || Nat.beq g.length 32) && Nat.ble g.length 32 &&
+        Option.rec (motive := fun _ ↦ Bool) false (fun x ↦ r x.1 x.2) (vcGrp g ls s)) vc ls s = true →
+    (∀ u, selOf vc u ≠ 0 → s < selOf vc u) ∧ ∀ u u', u < u' → selOf vc u' ≠ 0 → selOf vc u < selOf vc u'
+  | [], _, _, _ => ⟨fun u hu ↦ absurd (by simp [selOf, bits_eq]) hu, fun u u' _ hu ↦ absurd (by simp [selOf, bits_eq]) hu⟩
+  | g :: gs, ls, s, h => by
+    simp only [Bool.and_eq_true, Bool.or_eq_true, List.isEmpty_iff, Nat.ble_eq] at h
+    obtain ⟨⟨hg, hg32⟩, h⟩ := h
+    cases hv : vcGrp g ls s with
+    | none => rw [hv] at h; cases h
+    | some x =>
+      rw [hv] at h
+      obtain ⟨ih1, ih2⟩ := vcOk_sel_aux gs x.1 x.2 h
+      obtain ⟨g0, g1, g2⟩ := vcGrp_sel g ls s x hv
+      have hlo : ∀ u < 4096, selOf (g :: gs) u = selG g u := fun u hu ↦ by
+        simp only [selOf, selG, show u / 4096 = 0 by omega, List.getD_cons_zero, show u / 128 % 32 = u / 128 by omega]
+      have hhi : ∀ u, 4096 ≤ u → selOf (g :: gs) u = selOf gs (u - 4096) := fun u hu ↦ by
+        simp only [selOf]
+        rw [show u / 4096 = (u - 4096) / 4096 + 1 by omega, List.getD_cons_succ,
+          show u / 128 % 32 = (u - 4096) / 128 % 32 by omega, show u % 128 = (u - 4096) % 128 by omega]
+      -- past the group's blocks, no index
+      have hout : ∀ u < 4096, 128 * g.length ≤ u → selG g u = 0 := fun u _ hu ↦ by
+        simp only [selG]
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
+        simp [bits_eq]
+      have hrest : gs = [] → ∀ u, selOf gs u = 0 := fun e u ↦ by subst e; simp [selOf, bits_eq]
+      refine ⟨fun u hu ↦ ?_, fun u u' huu hu' ↦ ?_⟩
+      · by_cases h1 : u < 4096
+        · rw [hlo u h1] at hu ⊢
+          by_cases h2 : u < 128 * g.length
+          · exact (g1 u h2 hu).1
+          · exact absurd (hout u h1 (by omega)) hu
+        · rw [hhi u (by omega)] at hu ⊢; have := ih1 _ hu; omega
+      · by_cases h1 : u' < 4096
+        · rw [hlo u' h1] at hu' ⊢; rw [hlo u (by omega)]
+          by_cases h2 : u' < 128 * g.length
+          · exact g2 u u' huu h2 hu'
+          · exact absurd (hout u' h1 (by omega)) hu'
+        · rw [hhi u' (by omega)] at hu' ⊢
+          have := ih1 _ hu'
+          by_cases h2 : u < 4096
+          · rw [hlo u h2]
+            by_cases h3 : u < 128 * g.length
+            · by_cases hz : selG g u = 0
+              · omega
+              · have := g1 u h3 hz; omega
+            · rw [hout u h2 (by omega)]; omega
+          · rw [hhi u (by omega)]; exact ih2 _ _ (by omega) hu'
+
+/-- **Selector indices are unique**: values sharing a nonzero one are one. -/
+theorem vcOk_sel_inj {vc : List (List ℕ)} {locs : List ℕ} (h : vcOk vc locs = true) {u u' : ℕ}
+    (he : bits (vlane vc u) 16 16 = bits (vlane vc u') 16 16) (h0 : bits (vlane vc u) 16 16 ≠ 0) : u = u' := by
+  rw [vlane_sel] at he h0
+  rw [vlane_sel] at he
+  obtain ⟨-, h2⟩ := vcOk_sel_aux vc locs 0 h
+  rcases lt_trichotomy u u' with hl | rfl | hl
+  · have := h2 u u' hl (he ▸ h0); omega
+  · rfl
+  · have := h2 u' u hl h0; omega
+
 /-! ## Every value's cell -/
 
 theorem insC_zipIdx (v : ℕ) : ∀ (l : List ℕ) (k : ℕ),
