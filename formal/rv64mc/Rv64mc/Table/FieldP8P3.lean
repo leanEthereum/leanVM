@@ -8,11 +8,13 @@
 
   ## Main results
 
-  * `eSumU16F`, `eSumU16W`
+  * `eSumU16F`, `eSumU16W`, `eSumRcBitsF`, `eSumRcBitsW`, `eSumEmbedBitsF`, `eSumEmbedBitsW`
 -/
 
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Proof.Field.ESumU16W
+import Rv64mc.Proof.Field.ESumRcBitsW
+import Rv64mc.Proof.Field.ESumEmbedBitsW
 import Rv64mc.Gen.Link.Verifier.Field.E
 
 namespace Rv64mc.Table.FieldP8P3
@@ -34,6 +36,32 @@ theorem eSumU16W :
       Needs.Verifier.Field.E.SumMapIterU16EvaluateCloH33077ef9 :=
   ESumU16W.ofT (eSumU16F env)
 
+/-- `verify_layer`'s iota sum (function 31) computes its sum. -/
+theorem eSumRcBitsF :
+    ESumRcBitsW.SumFnT env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21 :=
+  ESumRcBitsW.total env _ _ _ Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21.tmpl_eq
+    Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21.wf (HoldsT.mono_need (RuntimeT.panicBoundsCheck env) (by decide))
+
+/-- **Its windowed partial contract.** -/
+theorem eSumRcBitsW :
+    ESumRcBitsW.specW env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeVeHdfe1ff21 :=
+  ESumRcBitsW.ofT (eSumRcBitsF env)
+
+/-- `instance_weights`' sum (function 30) computes `ESumBits`'s sum. -/
+theorem eSumEmbedBitsF :
+    ESumEmbedBitsW.SumFnT env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea :=
+  ESumEmbedBitsW.total env _ _ _ Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea.tmpl_eq
+    Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea.wf (HoldsT.mono_need (RuntimeT.panicBoundsCheck env) (by decide))
+
+/-- **`ESumBits`'s contract, windowed, under the safety precondition.** -/
+theorem eSumEmbedBitsW :
+    ESumEmbedBitsW.specW env (liftProg fns) Idx.Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea
+      Needs.Verifier.Field.E.SumMapFilterRangeUsizeInHbf23f0ea :=
+  ESumEmbedBitsW.ofT (eSumEmbedBitsF env)
+
 end Rv64mc.Table.FieldP8P3
 
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumU16F' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -43,3 +71,19 @@ end Rv64mc.Table.FieldP8P3
 /-- info: 'Rv64mc.Table.FieldP8P3.eSumU16W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.FieldP8P3.eSumU16W
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumRcBitsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumRcBitsF
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumRcBitsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumRcBitsW
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumEmbedBitsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumEmbedBitsF
+
+/-- info: 'Rv64mc.Table.FieldP8P3.eSumEmbedBitsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.FieldP8P3.eSumEmbedBitsW
