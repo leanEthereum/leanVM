@@ -228,7 +228,7 @@ theorem stored_row {q : ℕ} (hS : S.Ok) (hG : GoodAt g.T S q) {d ptr : V} {off 
 
 /-- **The row an atom's item defines holds after it**, from the rows live at the atom. -/
 theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hp : g.pows.Ok) (h0 : B0 g.T)
-    (hM : prodsOk g.T = true) {i r q : ℕ} {a : Atom} {c : Ctx} (hi : i ≤ 6) (hd : DefAt W i r q (.atom a) c)
+    (hM : prodsOk g.T = true) {i r q : ℕ} {a : Atom} {c : Ctx} (hi : i ≤ 7) (hd : DefAt W i r q (.atom a) c)
     (hG : GoodAt g.T S q) (hr : S.Runs q) : S.Hd (rowF g.T i r) (q + 1) := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, -, -, hxq, hpa, ho, e1, e2, -, h11, h13,
     h16, h9, h10⟩ := hd

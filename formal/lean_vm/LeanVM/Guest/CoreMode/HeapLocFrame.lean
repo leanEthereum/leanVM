@@ -262,7 +262,7 @@ the frames after it (`step_eq`). -/
 def stmtItem (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
   match s with
   | .atom a => atomItems g q c a cn cu x k
-  | .call f args rets => callItem q c args rets (g.sigOf f).retM (gargsOf g.ga f args) cn cu x k
+  | .call f args rets => callItem q c args rets (g.sigOf f).retM (g.sigOf f).retEq (gargsOf g.ga f args) cn cu x k
   | .callIf cv f args => callIfItem cv args (gargsOf g.ga f args) cn cu x k
   | .ret vs => match g.lp with
     | some (ip, ei) => loopRetItem g.m ip ei cn cu x k
@@ -534,12 +534,12 @@ inductive Steps (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) 
       Steps g q s c pp fs (x :: L) cn cu ex cn' cu'
 
 /-- The counters a position's items start from. -/
-def cs (st : WS) : Cn := ⟨st.nW, st.nR, st.nF, st.nE, st.nA, st.nPF, st.nQ, 0, 0⟩
+def cs (st : WS) : Cn := ⟨st.nW, st.nR, st.nF, st.nE, st.nA, st.nPF, st.nQ, st.nEQ, 0, 0⟩
 
 theorem posEnd_spec {fr : List Fr} {fn : ℕ → Cur → Bool} {I : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} {w : WS}
     (h : posEnd fr fn I cn cu ex = some w) :
-    ex = .none ∧ fn cn.k cu = true ∧ w = ⟨I, fr, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA, cn.nPF, cn.nQ⟩ := by
-  obtain ⟨nW, nR, nF, nE, nA, nPF, nQ, k, s⟩ := cn
+    ex = .none ∧ fn cn.k cu = true ∧ w = ⟨I, fr, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA, cn.nPF, cn.nQ, cn.nEQ⟩ := by
+  obtain ⟨nW, nR, nF, nE, nA, nPF, nQ, nEQ, k, s⟩ := cn
   unfold posEnd at h
   cases ex <;> cases hf : fn k cu <;> simp [Ex.isNone, hf] at h
   exact ⟨rfl, rfl, h.symm⟩
@@ -551,7 +551,7 @@ theorem runGo_spec {g : G} {q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs fr : Li
       runGo g q (guardAt so) (siOf g q c so) c pp fs fr fn I cn cu ex = some w →
       ∃ L cn' cu', I = L ++ w.I ∧ (∀ x ∈ L, fld x 5 1048576 = q) ∧ (∀ x ∈ w.I.head?, fld x 5 1048576 ≠ q) ∧
         Steps g q so c pp fs L cn cu ex cn' cu' ∧ fn cn'.k cu' = true ∧
-        w = ⟨w.I, fr, cn'.nW, cn'.nR, cn'.nF, cn'.nE, cn'.nA, cn'.nPF, cn'.nQ⟩
+        w = ⟨w.I, fr, cn'.nW, cn'.nR, cn'.nF, cn'.nE, cn'.nA, cn'.nPF, cn'.nQ, cn'.nEQ⟩
   | [], cn, cu, ex, h => by
     obtain ⟨rfl, hf, rfl⟩ := posEnd_spec h
     exact ⟨[], cn, cu, rfl, fun _ h ↦ (by cases h), fun _ h ↦ (by cases h), .nil cn cu, hf, rfl⟩
@@ -584,8 +584,8 @@ theorem stepWith_spec {g : G} {q : ℕ} {so : Option Stmt} {c : Ctx} {cu : Cur} 
     {ps : List Fr → List Fr} {st st' : WS} (h : stepWith g q (guardAt so) c (siOf g q c so) cu fn ps st = some st') :
     ∃ fs1 L cn cu', advance c (popF c.t st.fr).2 = some fs1 ∧ st.I = L ++ st'.I ∧ (∀ x ∈ L, fld x 5 1048576 = q) ∧
       (∀ x ∈ st'.I.head?, fld x 5 1048576 ≠ q) ∧ Steps g q so c (popF c.t st.fr).1 fs1 L (cs st) cu .none cn cu' ∧
-      fn cn.k cu' = true ∧ st' = ⟨st'.I, ps fs1, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA, cn.nPF, cn.nQ⟩ := by
-  obtain ⟨I, fr, nW, nR, nF, nE, nA, nPF, nQ⟩ := st
+      fn cn.k cu' = true ∧ st' = ⟨st'.I, ps fs1, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA, cn.nPF, cn.nQ, cn.nEQ⟩ := by
+  obtain ⟨I, fr, nW, nR, nF, nE, nA, nPF, nQ, nEQ⟩ := st
   unfold stepWith at h
   dsimp only at h ⊢
   cases hp : popF c.t fr with
@@ -603,7 +603,7 @@ theorem stepWith_spec {g : G} {q : ℕ} {so : Option Stmt} {c : Ctx} {cu : Cur} 
 theorem step_some {g : G} {st : WS} {q : ℕ} {s : Stmt} {c : Ctx} {st' : WS} (h : step g st q s c = some st') :
     ∃ fs1 L cn cu, advance c (popF c.t st.fr).2 = some fs1 ∧ st.I = L ++ st'.I ∧ (∀ x ∈ L, fld x 5 1048576 = q) ∧
       Steps g q (some s) c (popF c.t st.fr).1 fs1 L (cs st) (curOf g s) .none cn cu ∧ fin g s cn.k cu = true ∧
-      st' = ⟨st'.I, push q s c fs1, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA, cn.nPF, cn.nQ⟩ := by
+      st' = ⟨st'.I, push q s c fs1, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA, cn.nPF, cn.nQ, cn.nEQ⟩ := by
   have hs : ∀ x fs args rets, s ≠ .dispatch x fs args rets := by rintro _ _ _ _ rfl; cases h
   rw [step_eq g st q c hs] at h
   obtain ⟨fs1, L, cn, cu, ha, hI, hL, -, hst, hf, he⟩ := stepWith_spec (so := some s) h
@@ -820,7 +820,7 @@ theorem walk_at (hn : sizeL ss < 1048575) {g : G} {F : ℕ → WS} (h0 : (F 0).f
     PopOk ss q (popF c.t (F q).fr).1 ∧ ∃ fs1 L cn cu, InOk ss q fs1 ∧ advance c (popF c.t (F q).fr).2 = some fs1 ∧
       (F q).I = L ++ (F (q + 1)).I ∧ (∀ x ∈ L, fld x 5 1048576 = q) ∧
       Steps g q (some s) c (popF c.t (F q).fr).1 fs1 L (cs (F q)) (curOf g s) .none cn cu ∧ fin g s cn.k cu = true ∧
-      F (q + 1) = ⟨(F (q + 1)).I, push q s c fs1, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA, cn.nPF, cn.nQ⟩ := by
+      F (q + 1) = ⟨(F (q + 1)).I, push q s c fs1, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA, cn.nPF, cn.nQ, cn.nEQ⟩ := by
   have hq := hat.range
   obtain ⟨hp, fs1, ha, hin, -⟩ := stk_step hn hat (walk_frames hn h0 hs q (by have := size_pos s; omega))
   obtain ⟨fs1', L, cn, cu, ha', hI, hL, hst, hf, he⟩ := step_some (hs q s c hat)

@@ -100,9 +100,13 @@ theorem def_empty (h : defItem T x 27 p r1 c = true) (hlv : fld x 297 16 = 1) :
     dEmpty T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq, hlv, show Nat.beq 1 1 = true from rfl, Bool.not_true, Bool.false_or] at h; exact h
 
-theorem def_pfd (h : defItem T x 28 p r1 c = true) :
+theorem def_pfd (h : defItem T x 28 p r1 c = true) (hv : fld x 301 16 ≠ 1) :
     dPfd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
-  simp only [defItem, natSeq_eq] at h; exact h
+  simp only [defItem, natSeq_eq, beq_ne hv, Bool.cond_false] at h; exact h
+
+theorem def_eqd (h : defItem T x 28 p r1 c = true) (hv : fld x 301 16 = 1) :
+    dEqd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
+  simp only [defItem, natSeq_eq, hv, show Nat.beq 1 1 = true from rfl, Bool.cond_true] at h; exact h
 
 theorem def_qd (h : defItem T x 29 p r1 c = true) :
     dQd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
@@ -134,8 +138,8 @@ structure Wk (g : G) (ss : List Stmt) where
   hx : stepWith g (sizeL ss) 0 (root (sizeL ss)) noItem Cur.e (fun _ _ => true) (fun _ => []) (F (sizeL ss)) =
     some wX
   hI : ∀ x ∈ I0, item g.T x = true
-  hc : ∀ i ≤ 6, ctr i (cs wX) = cnt g.T i
-  hE : ∀ i ≤ 6, ∀ r < ctr i (cs (F 0)), scOf g.T i r = FULL
+  hc : ∀ i ≤ 7, ctr i (cs wX) = cnt g.T i
+  hE : ∀ i ≤ 7, ∀ r < ctr i (cs (F 0)), scOf g.T i r = FULL
 
 variable {g : G} {ss : List Stmt}
 
@@ -170,7 +174,7 @@ def SelAt (W : Wk g ss) (r q : ℕ) (so : Option Stmt) (c : Ctx) (pp fs : List F
 
 /-- **The origin of row `r` of table `i`, with its key.** -/
 inductive Org (W : Wk g ss) : ℕ → ℕ → ℕ → Prop
-  | entry {i r : ℕ} : i ≤ 6 → r < ctr i (cs (W.F 0)) → Org W i r 0
+  | entry {i r : ℕ} : i ≤ 7 → r < ctr i (cs (W.F 0)) → Org W i r 0
   | base {r : ℕ} : scOf g.T 3 r = FULL → (∀ rd V σ, (envOf g.T r).Holds rd V σ) → Org W 3 r 0
   | fact {r q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {x : ℕ} : FactAt W r q so c pp fs x →
       scOf g.T 2 r = factSc q c → Org W 2 r (q * 3145728 + 1048576)
@@ -190,7 +194,7 @@ inductive Org (W : Wk g ss) : ℕ → ℕ → ℕ → Prop
 
 /-! ## Origins -/
 
-theorem bump_idx {cn cn' : Cn} {j i : ℕ} (h : Bump cn cn' j) (hi : i ≤ 6) (he : ctr i cn' = ctr i cn + 1) :
+theorem bump_idx {cn cn' : Cn} {j i : ℕ} (h : Bump cn cn' j) (hi : i ≤ 7) (he : ctr i cn' = ctr i cn + 1) :
     i = j := by
   have := h i hi
   split at this
@@ -302,7 +306,7 @@ theorem gwOk_spec {g : G} {cn : Cn} {x : ℕ} (h : gwOk g cn x = true) :
 /-- **A row a statement's item defines** has the scope `defSc`, or, a frame run cell at a return, `factSc`. -/
 theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
     (hI : item g.T x = true) (hq : fld x 5 1048576 = q) (hv : stmtItem g q s c cn cu x (x % 32) = some (cn', cu', e))
-    {i : ℕ} (hi : i ≤ 6) (he : ctr i cn' = ctr i cn + 1) (hr : ctr i cn < cnt g.T i) (hnW : g.T.nW ≤ 1048575) :
+    {i : ℕ} (hi : i ≤ 7) (he : ctr i cn' = ctr i cn + 1) (hr : ctr i cn < cnt g.T i) (hnW : g.T.nW ≤ 1048575) :
     scOf g.T i (ctr i cn) = defSc q c ∨ ((∃ vs, s = .ret vs) ∧ i = 0 ∧ scOf g.T i (ctr i cn) = factSc q c) := by
   subst hq
   cases stmtItem_view hv with
@@ -382,12 +386,19 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
       exact this
     | postR => omega
     | postQ => omega
-    | postP _ hk _ _ h85 hX =>
+    | postP _ hk _ _ h85 hX _ hv1 =>
       refine .inl ?_
       obtain rfl := bump_idx (bump_pf cn) hi he
       show lane g.T.PF (3 * cn.nPF + 2) = _
-      have h := def_pfd (item_k hI hk (by omega))
+      have h := def_pfd (item_k hI hk (by omega)) hv1
       simp only [dPfd, natSeq_eq, Bool.and_eq_true] at h
+      rw [← h85, ← hX, beq_t h.2]
+    | eqd _ hk hv1 _ _ _ h85 hX =>
+      refine .inl ?_
+      obtain rfl := bump_idx (bump_eq cn) hi he
+      show lane g.T.EQ (3 * cn.nEQ + 2) = _
+      have h := def_eqd (item_k hI hk (by omega)) hv1
+      simp only [dEqd, natSeq_eq, Bool.and_eq_true] at h
       rw [← h85, ← hX, beq_t h.2]
     | retM _ hk _ _ h25 hX =>
       refine .inl ?_
@@ -417,7 +428,7 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
   | loopRet _ _ h => rw [loopRetV_cn h] at he; omega
 
 /-- **Every row of a walk has an origin.** -/
-theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 6) (hr : r < cnt g.T i) :
+theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 7) (hr : r < cnt g.T i) :
     ∃ k, Org W i r k := by
   have h0 := W.hfr0
   have hI0 := W.hI0
@@ -639,11 +650,11 @@ holding no zero arm (`hz0`). -/
 theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
     (hP : ∀ k < g.T.nP, ∀ q, S.Hd (.w (dec g.T (lane g.T.P k))) q)
     (hQR : ∀ r < g.T.nQR, ∀ q, S.Hd (qrngOf g.T r) q)
-    (hE : ∀ i ≤ 6, ∀ r < ctr i (cs (W.F 0)), ∀ q, S.Hd (rowF g.T i r) q)
+    (hE : ∀ i ≤ 7, ∀ r < ctr i (cs (W.F 0)), ∀ q, S.Hd (rowF g.T i r) q)
     (hfact : ∀ r q so c pp fs x, FactAt W r q so c pp fs x →
       (∀ r' < g.T.nE, live (lane g.T.E (3 * r' + 2)) q = true → S.Hd (envOf g.T r') q) → (so.isSome → S.Runs q) →
       S.Hd (factOf g.T r) q)
-    (hdef : ∀ i r q s c, i ≤ 6 → r < cnt g.T i → DefAt W i r q s c → GoodAt g.T S q → S.Runs q → S.HM (q + 1) →
+    (hdef : ∀ i r q s c, i ≤ 7 → r < cnt g.T i → DefAt W i r q s c → GoodAt g.T S q → S.Runs q → S.HM (q + 1) →
       S.Hd (rowF g.T i r) (q + 1))
     (hfret : ∀ r q vs c, r < cnt g.T 0 → DefAt W 0 r q (.ret vs) c → GoodE g.T S q → S.Runs q → S.HM q →
       S.Hd (rowF g.T 0 r) q)
@@ -653,9 +664,9 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
       S.Hd (envOf g.T r) q)
     (hsel : ∀ r q so c pp fs x, SelAt W r q so c pp fs x → (so.isSome → S.Runs q) → S.Hd (envOf g.T r) q)
     (hz0 : ∀ v, CCond.zero v ∉ g.root) :
-    ∀ i ≤ 6, ∀ r < cnt g.T i, S.RowOk (rowF g.T i r) (scOf g.T i r) := by
+    ∀ i ≤ 7, ∀ r < cnt g.T i, S.RowOk (rowF g.T i r) (scOf g.T i r) := by
   have hn : sizeL S.ss < 1048576 := by have := W.hn; omega
-  suffices h : ∀ k i r, i ≤ 6 → r < cnt g.T i → Org W i r k → S.RowOk (rowF g.T i r) (scOf g.T i r) by
+  suffices h : ∀ k i r, i ≤ 7 → r < cnt g.T i → Org W i r k → S.RowOk (rowF g.T i r) (scOf g.T i r) by
     intro i hi r hr
     obtain ⟨k, hk⟩ := org_of W hnW hi hr
     exact h k i r hi hr hk
@@ -663,11 +674,11 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
   induction k using Nat.strong_induction_on with
   | _ k ih =>
   intro i r hi hr ho
-  have below : ∀ i' r', i' ≤ 6 → r' < cnt g.T i' → (∀ k', Org W i' r' k' → k' < k) →
+  have below : ∀ i' r', i' ≤ 7 → r' < cnt g.T i' → (∀ k', Org W i' r' k' → k' < k) →
       S.RowOk (rowF g.T i' r') (scOf g.T i' r') := fun i' r' hi' hr' hlt ↦ by
     obtain ⟨k', hk'⟩ := org_of W hnW hi' hr'
     exact ih k' (hlt k' hk') i' r' hi' hr' hk'
-  have liveAt : ∀ q, q * 3145728 + 1048576 < k → S.Runs q → S.HM q → ∀ i' ≤ 6, ∀ r' < cnt g.T i',
+  have liveAt : ∀ q, q * 3145728 + 1048576 < k → S.Runs q → S.HM q → ∀ i' ≤ 7, ∀ r' < cnt g.T i',
       live (scOf g.T i' r') q = true → S.Hd (rowF g.T i' r') q := fun q hk hrq hm i' hi' r' hr' hl ↦ by
     have hl' := live_iff.mp hl
     refine (below i' r' hi' hr' fun k' hk' ↦ ?_).1 q hl'.1 hl'.2 hrq hm

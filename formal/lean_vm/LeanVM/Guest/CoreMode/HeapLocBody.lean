@@ -30,31 +30,32 @@ open LeanVM.Guest.Exec (natSeq natSeq_eq PowTree)
 variable {T : Tabs} {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
 
 theorem done_spec {st : WS} (h : done T st = true) :
-    st.I = [] ∧ ∀ i ≤ 6, ctr i (cs st) = cnt T i := by
+    st.I = [] ∧ ∀ i ≤ 7, ctr i (cs st) = cnt T i := by
   simp only [done, Bool.and_eq_true, List.isEmpty_iff] at h
-  refine ⟨h.1.1.1.1.1.1.1, fun i hi ↦ ?_⟩
+  refine ⟨h.1.1.1.1.1.1.1.1, fun i hi ↦ ?_⟩
   match i, hi with
-  | 0, _ => exact beq_t h.1.1.1.1.1.1.2
-  | 1, _ => exact beq_t h.1.1.1.1.1.2
-  | 2, _ => exact beq_t h.1.1.1.1.2
-  | 3, _ => exact beq_t h.1.1.1.2
-  | 4, _ => exact beq_t h.1.1.2
-  | 5, _ => exact beq_t h.1.2
-  | 6, _ => exact beq_t h.2
+  | 0, _ => exact beq_t h.1.1.1.1.1.1.1.2
+  | 1, _ => exact beq_t h.1.1.1.1.1.1.2
+  | 2, _ => exact beq_t h.1.1.1.1.1.2
+  | 3, _ => exact beq_t h.1.1.1.1.2
+  | 4, _ => exact beq_t h.1.1.1.2
+  | 5, _ => exact beq_t h.1.1.2
+  | 6, _ => exact beq_t h.1.2
+  | 7, _ => exact beq_t h.2
 
 /-- The walk's entry state: the stream, the entry runs, pointer facts and pointer runs. -/
-def st0 (I : List ℕ) (G : HSig) : WS := cut I [] 0 G.preR.length 0 0 0 G.preP.length G.prePR.length
+def st0 (I : List ℕ) (G : HSig) : WS := cut I [] 0 G.preR.length 0 0 0 G.preP.length G.prePR.length 0
 
 /-- **The entry rows** of a walk from `st0`: each a precondition at the parameters and ghosts (`preROk`, `prePOk`,
 `preQOk`), live everywhere. -/
 theorem entry_rows {m : ℕ} {G : HSig} (h0 : B0 T) (hr : preROk T m G.ghosts G.preR = true)
     (hp : prePOk T m G.ghosts G.preP = true) (hq : preQOk T m G.ghosts G.prePR = true) {rd : Reader} {σ : Val}
     {W : K → Prop} (hW : ∀ x, PreSet rd G (slotsOf σ m G) x → W x) {I : List ℕ} :
-    ∀ i ≤ 6, ∀ r < ctr i (cs (st0 I G)), (rowF T i r).Holds rd W σ ∧ scOf T i r = FULL
+    ∀ i ≤ 7, ∀ r < ctr i (cs (st0 I G)), (rowF T i r).Holds rd W σ ∧ scOf T i r = FULL
   | 1, _, _, h => HFact.run_preRow h0 hr h hW
   | 5, _, _, h => HFact.ptr_preRow hp h hW
   | 6, _, _, h => HFact.ptrRun_preRow h0 hq h hW
-  | 0, _, _, h | 2, _, _, h | 3, _, _, h | 4, _, _, h => absurd h (Nat.not_lt_zero _)
+  | 0, _, _, h | 2, _, _, h | 3, _, _, h | 4, _, _, h | 7, _, _, h => absurd h (Nat.not_lt_zero _)
 
 /-- **The walk of a body** from its entry state to its end, every item checked and the entry rows live everywhere. -/
 theorem wk_of {g : G} {ss : List Stmt} {n m : ℕ} {ends I : List ℕ} {st : WS} (hit : items g.T I = true)

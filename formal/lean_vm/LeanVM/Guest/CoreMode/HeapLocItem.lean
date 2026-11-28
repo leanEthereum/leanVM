@@ -51,7 +51,10 @@ def sumOf (T : Tabs) (r : ℕ) : HFact :=
   .sum (lane T.A (2 * r) % 2097152) (baseC (lane T.A (2 * r) / 2097152 % 2097152))
     (baseC (lane T.A (2 * r) / 4398046511104))
 
-/-- The row count of table `i`: `0` `W`, `1` `R`, `2` `F`, `3` `E`, `4` `A`, `5` `PF`, else `Q`. -/
+/-- The fact of `EQ` row `r`: the words of its cells `a` and `b` are one. -/
+def eqOf (T : Tabs) (r : ℕ) : HFact := .eq (dec T (lane T.EQ (3 * r))) (dec T (lane T.EQ (3 * r + 1)))
+
+/-- The row count of table `i`: `0` `W`, `1` `R`, `2` `F`, `3` `E`, `4` `A`, `5` `PF`, `6` `Q`, else `EQ`. -/
 def cnt (T : Tabs) : ℕ → ℕ
   | 0 => T.nW
   | 1 => T.nR
@@ -59,7 +62,8 @@ def cnt (T : Tabs) : ℕ → ℕ
   | 3 => T.nE
   | 4 => T.nA
   | 5 => T.nPF
-  | _ => T.nQ
+  | 6 => T.nQ
+  | _ => T.nEQ
 
 /-- The scope lane of row `r` of table `i`. -/
 def scOf (T : Tabs) : ℕ → ℕ → ℕ
@@ -69,7 +73,8 @@ def scOf (T : Tabs) : ℕ → ℕ → ℕ
   | 3, r => lane T.E (3 * r + 2)
   | 4, r => lane T.A (2 * r + 1)
   | 5, r => lane T.PF (3 * r + 2)
-  | _, r => lane T.Q (6 * r + 5)
+  | 6, r => lane T.Q (6 * r + 5)
+  | _, r => lane T.EQ (3 * r + 2)
 
 /-- The fact of row `r` of table `i`. -/
 def rowF (T : Tabs) : ℕ → ℕ → HFact
@@ -79,7 +84,8 @@ def rowF (T : Tabs) : ℕ → ℕ → HFact
   | 3, r => envOf T r
   | 4, r => sumOf T r
   | 5, r => pfOf T r
-  | _, r => qOf T r
+  | 6, r => qOf T r
+  | _, r => eqOf T r
 
 /-- **The `E` rows live at `q` hold there.** -/
 def GoodE (T : Tabs) (S : Sem) (q : ℕ) : Prop := ∀ r < T.nE, live (lane T.E (3 * r + 2)) q = true → S.Hd (envOf T r) q
@@ -93,6 +99,7 @@ structure GoodAt (T : Tabs) (S : Sem) (q : ℕ) : Prop where
   A : ∀ r < T.nA, live (lane T.A (2 * r + 1)) q = true → S.Hd (sumOf T r) q
   PF : ∀ r < T.nPF, live (lane T.PF (3 * r + 2)) q = true → S.Hd (pfOf T r) q
   Q : ∀ r < T.nQ, live (lane T.Q (6 * r + 5)) q = true → S.Hd (qOf T r) q
+  EQ : ∀ r < T.nEQ, live (lane T.EQ (3 * r + 2)) q = true → S.Hd (eqOf T r) q
   P : ∀ k < T.nP, S.Hd (.w (dec T (lane T.P k))) q
   QR : ∀ r < T.nQR, S.Hd (qrngOf T r) q
 
@@ -183,6 +190,17 @@ theorem GoodE.env (hE : GoodE T S q) {r v : ℕ} (h : isE T r q v = true) :
 
 theorem GoodAt.env (hG : GoodAt T S q) {r v : ℕ} (h : isE T r q v = true) :
     vw S.σ v = (dec T (lane T.E (3 * r + 1))).valW (vw S.σ) := hG.E.env h
+
+/-- **An equation row live at `q`** (`isEq`): the words of its cells `a` and `b` are one. -/
+theorem GoodAt.eq (hG : GoodAt T S q) {r a b : ℕ} (h : isEq T r q a b = true) :
+    (dec T a).valW (vw S.σ) = (dec T b).valW (vw S.σ) := by
+  simp only [isEq, natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at h
+  obtain ⟨⟨hr, hl⟩, h⟩ := h
+  have he : (dec T (lane T.EQ (3 * r))).valW (vw S.σ) = (dec T (lane T.EQ (3 * r + 1))).valW (vw S.σ) :=
+    hG.EQ r (blt_t hr) hl
+  rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · rw [← beq_t h1, ← beq_t h2]; exact he
+  · rw [← beq_t h1, ← beq_t h2]; exact he.symm
 
 /-- **An order row live at `q`** (`ltF`), under a guard that holds. -/
 theorem GoodAt.ltF (hG : GoodAt T S q) {G f : ℕ} (h : ltF T G f q = true) (hg : Gd S G) :
@@ -618,7 +636,7 @@ theorem defW_load (hE : GoodE T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c = 
   · exact ⟨blt_t hw.1.1.1, beq_t hw.1.1.2, beq_t hw.1.2, beq_t hw.2⟩
 
 /-- **The rows live at `q`, each holding there, the preconditions' rows and the entry pointer runs' ranges.** -/
-theorem goodAt_of (h : ∀ i ≤ 6, ∀ r < cnt T i, live (scOf T i r) q = true → S.Hd (rowF T i r) q)
+theorem goodAt_of (h : ∀ i ≤ 7, ∀ r < cnt T i, live (scOf T i r) q = true → S.Hd (rowF T i r) q)
     (hP : ∀ k < T.nP, S.Hd (.w (dec T (lane T.P k))) q) (hQR : ∀ r < T.nQR, S.Hd (qrngOf T r) q) :
     GoodAt T S q where
   W r h1 h2 := h 0 (by omega) r h1 h2
@@ -628,6 +646,7 @@ theorem goodAt_of (h : ∀ i ≤ 6, ∀ r < cnt T i, live (scOf T i r) q = true 
   A r h1 h2 := h 4 (by omega) r h1 h2
   PF r h1 h2 := h 5 (by omega) r h1 h2
   Q r h1 h2 := h 6 (by omega) r h1 h2
+  EQ r h1 h2 := h 7 (by omega) r h1 h2
   P := hP
   QR := hQR
 

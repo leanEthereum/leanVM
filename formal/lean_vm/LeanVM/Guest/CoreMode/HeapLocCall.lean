@@ -119,6 +119,7 @@ theorem one_cur {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} 
       | postR _ _ _ hs => exact Cur.sub_setRb (skipTo_mem hs).2
       | postQ _ _ _ hs => exact Cur.sub_setQb (skipTo_mem hs).2
       | postP _ _ hs => exact Cur.sub_setFb (skipTo_mem hs).2
+      | eqd => exact .refl _
       | retM _ _ hs => exact Cur.sub_setMb (skipTo_mem hs).2
     | callIf _ h =>
       cases h with
@@ -423,6 +424,7 @@ theorem path_call {g : G} (h0 : B0 g.T) (hp : prodsOk g.T = true) (hE : GoodE g.
       | pre h => exact preV_ex h
       | post _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
       | postP _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
+      | eqd _ _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
       | retM _ _ _ _ _ _ _ he => exact exSem_sigCellX_of he trivial
       | @postR s' _ _ _ hk _ hsk he =>
         have hs' : s' ∈ (g.sigOf f).postR := (path_cur hpa).rb _ (skipTo_mem hsk).1

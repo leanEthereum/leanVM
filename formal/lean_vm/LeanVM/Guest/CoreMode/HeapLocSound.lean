@@ -49,6 +49,7 @@ theorem call_pre_view {g : G} {q : ℕ} {f : String} {args rets : List V} {c : C
     | postR h => exact .inr (.inl h)
     | postQ h => exact .inr (.inl h)
     | postP h => exact .inr (.inl h)
+    | eqd h => exact .inr (.inl h)
     | retM h => exact .inr (.inl h)
   | load h1 => cases h1
   | loadW h1 => cases h1

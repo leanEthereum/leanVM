@@ -481,7 +481,9 @@ theorem witRV_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) 
         rw [beq_t ha'] at e1
         rw [beq_t hb'] at e2
         exact e1.symm.trans e2
-      · rw [beq_t hv]
+      · rcases cond_t hv with ⟨-, hv⟩ | ⟨-, hv⟩
+        · exact (hG.eq hv).symm
+        · rw [beq_t hv]
     obtain ⟨yk, hyk⟩ := hG.exp h0 hek hgY
     obtain ⟨yh, hyh⟩ := hG.exp h0 heh hgY
     have hc := valW_isM hp hM3 (by have := beq_t hoff; omega) (vw S.σ)

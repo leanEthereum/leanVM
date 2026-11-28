@@ -101,7 +101,7 @@ theorem okBody_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HC
     items T I = true ∧ paramsN f.params 0 = true ∧ faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas = true ∧
       H.arms = [] ∧ H.sig.term = [] ∧ entryOk T n f.params.length H = true ∧
       ∃ st, walk (gOf T pows sigOf f H) (bodyC H.dups f.body) n ends
-        (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length) = some (n, st) ∧
+        (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length 0) = some (n, st) ∧
         done T st = true := by
   simp only [okBody, okBodyW, preBody, Bool.and_eq_true, List.isEmpty_iff] at h
   obtain ⟨hit, ⟨⟨⟨⟨⟨hp, hfa⟩, ha⟩, ht⟩, he⟩, hw⟩⟩ := h
@@ -114,7 +114,7 @@ theorem okLoop_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HC
       H.sig.postV = [] ∧ H.sig.retEq = [] ∧ H.sig.postQ = [] ∧ entryOk T n f.params.length H = true ∧
       (∃ ip ei endc, lpOf f H = some (ip, ei) ∧ endOf ei = some endc ∧ (loopShape f endc).isSome = true) ∧
       ∃ st, walk (gOf T pows sigOf f H) f.body n ends
-        (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length) = some (n, st) ∧
+        (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length 0) = some (n, st) ∧
         done T st = true := by
   simp only [okLoop, okLoopW, preLoop, Bool.and_eq_true, List.isEmpty_iff] at h
   obtain ⟨hit, ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hp, hfa⟩, hd⟩, ha⟩, hrm⟩, hpv⟩, hre⟩, hpq⟩, he⟩, hl⟩, hw⟩⟩ := h
