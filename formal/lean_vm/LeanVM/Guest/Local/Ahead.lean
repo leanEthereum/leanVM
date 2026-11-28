@@ -1181,25 +1181,13 @@ theorem iteObl_of {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
       xJn (D.ext bk) = (D.lay.blk (D.armN q)).ce → xJn (D.ext b') = (D.lay.blk (D.armN q)).ce ∧
         (D.lay.blk b').par = st.b := by
     intro bk hbk hc hpar hjn
-    have ha := congrArg Ctx.a hc
-    have he := congrArg Ctx.e hc
-    simp only [Block.ctx] at ha he
     have hle : (D.lay.blk b').sa ≤ (D.lay.blk b').se := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
       rcases hmem with h | h <;> have h1 := congrArg Ctx.a h <;> have h2 := congrArg Ctx.e h <;>
         simp only [Block.ctx] at h1 h2 <;> omega
-    by_cases hne : (D.lay.blk b').sa < (D.lay.blk b').se
-    · obtain rfl := sa_inj hP.ctx hb' hbk ha.symm hne (by omega)
-      exact ⟨hjn, hpar⟩
-    · rcases Nat.lt_or_ge bk b' with hlt | hge
-      · obtain ⟨-, h2, h3, -⟩ := ctx_share hP.ctx (b' - bk) bk (by omega)
-          (by rw [Nat.add_sub_cancel' hlt.le]; omega) (by rw [Nat.add_sub_cancel' hlt.le]; omega)
-        rw [Nat.add_sub_cancel' hlt.le] at h2 h3
-        exact ⟨h3 ▸ hjn, h2 ▸ hpar⟩
-      · obtain ⟨-, h2, h3, -⟩ := ctx_share hP.ctx (bk - b') b' (by omega)
-          (by rw [Nat.add_sub_cancel' hge]; omega) (by rw [Nat.add_sub_cancel' hge]; omega)
-        rw [Nat.add_sub_cancel' hge] at h2 h3
-        exact ⟨h3.trans hjn, h2.trans hpar⟩
+    rcases ctx_same hP.ctx hb' hbk hc.symm hle with rfl | ⟨-, h2, h3⟩
+    · exact ⟨hjn, hpar⟩
+    · exact ⟨h3.trans hjn, h2.trans hpar⟩
   have hb0' : b' ≠ 0 := fun h0 ↦ by
     have := congrArg Ctx.a hP.root.2
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem

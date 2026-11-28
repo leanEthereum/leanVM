@@ -120,6 +120,28 @@ theorem ctx_share (h : D.ctxOk = true) : ∀ d b, b + d < D.lay.nb → (D.lay.bl
     obtain ⟨f1, f2, f3, f4⟩ := ctx_share h d b (by omega) (by omega) h1
     exact ⟨f1.trans e1, f2.trans e2, f3.trans e3, f4⟩
 
+/-- **Blocks of one context** are one, or the first holds no statement and shares its parent and
+join with the other. -/
+theorem ctx_same (h : D.ctxOk = true) {b b' : ℕ} (hb : b < D.lay.nb) (hb' : b' < D.lay.nb)
+    (hc : (D.lay.blk b).ctx = (D.lay.blk b').ctx) (hle : (D.lay.blk b).sa ≤ (D.lay.blk b).se) :
+    b = b' ∨ ((D.lay.blk b).sa = (D.lay.blk b).se ∧ (D.lay.blk b).par = (D.lay.blk b').par ∧
+      xJn (D.ext b) = xJn (D.ext b')) := by
+  have ha := congrArg Ctx.a hc
+  have he := congrArg Ctx.e hc
+  simp only [Block.ctx] at ha he
+  by_cases hne : (D.lay.blk b).sa < (D.lay.blk b).se
+  · exact .inl (sa_inj h hb hb' ha hne (by omega))
+  right
+  rcases Nat.lt_or_ge b b' with hlt | hge
+  · obtain ⟨-, h2, h3, -⟩ := ctx_share h (b' - b) b (by omega) (by rw [Nat.add_sub_cancel' hlt.le]; omega)
+      (by rw [Nat.add_sub_cancel' hlt.le]; omega)
+    rw [Nat.add_sub_cancel' hlt.le] at h2 h3
+    exact ⟨by omega, h2, h3⟩
+  · obtain ⟨-, h2, h3, -⟩ := ctx_share h (b - b') b' (by omega) (by rw [Nat.add_sub_cancel' hge]; omega)
+      (by rw [Nat.add_sub_cancel' hge]; omega)
+    rw [Nat.add_sub_cancel' hge] at h2 h3
+    exact ⟨by omega, h2.symm, h3.symm⟩
+
 theorem rootOk_spec {n : ℕ} (h : D.rootOk n = true) : RootOk D n := by
   simp only [LCert.rootOk, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq] at h
   obtain ⟨⟨⟨h0, he⟩, hb⟩, ha⟩ := h
