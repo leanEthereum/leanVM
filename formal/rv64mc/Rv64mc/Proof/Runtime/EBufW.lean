@@ -3,15 +3,16 @@
 
   A buffer of `E`s that a function changes in place (`EListAt m a es`, element `k`'s limbs at `a + 16 k` and
   `a + 16 k + 8`), carried through what the function does to it: a store of one element's two limbs gives the list
-  with that element replaced (`store`); a callee's frame keeps it when the buffer is the caller's (`Env.Owned`:
-  allocated before, or in a frame at or above the callee's stack pointer) and outside the callee's `out` (`frame`);
+  with that element replaced (`store`), a store just past the end appends (`push`); a callee's frame keeps it when
+  the buffer is the caller's (`Env.Owned`: allocated before, or in a frame at or above the callee's stack pointer)
+  and outside the callee's `out` (`frame`);
   reads of its elements (`get0`, `get1`) and of a prefix (`take`); a copy byte by byte, as `memcpy`'s
   postcondition states it, of an aligned buffer to an aligned destination (`of_copy`). The addresses are
   hypotheses on `toNat`, the form the executor's address terms reduce to.
 
   ## Main results
 
-  * `get0`, `get1`, `store`, `nil`, `take`, `frame`, `of_copy`
+  * `get0`, `get1`, `store`, `push`, `nil`, `take`, `frame`, `of_copy`
 -/
 
 import Rv64mc.Core.Repr
@@ -81,6 +82,40 @@ theorem store (h : EListAt m a es) {i : Nat} (hi : i < es.length) (v : Word × W
     · rw [MachineState.getMem_setMem_ne (fun e => by rw [e] at c1; exact (hne 8 (by decide)).2 (by omega)),
         MachineState.getMem_setMem_ne (fun e => by rw [e] at c1; exact (hne 8 (by decide)).1 (by omega))]
       exact (h.2 k hk).2
+
+/-- **A store of two limbs just past the end** appends the element. -/
+theorem push (h : EListAt m a es) (v : Word × Word) {b0 b1 : Word} (h0 : b0.toNat = a.toNat + 16 * es.length)
+    (h1 : b1.toNat = a.toNat + 16 * es.length + 8) (hn : a.toNat + 16 * (es.length + 1) < 2 ^ 64) :
+    EListAt ((m.setMem b0 v.1).setMem b1 v.2) a (es ++ [v]) := by
+  refine ⟨by simp only [List.length_append, List.length_singleton, Layouts.E.byteSize]; omega, fun k hk => ?_⟩
+  simp only [List.length_append, List.length_singleton] at hk
+  have c0 : (a + BitVec.ofNat 64 (Layouts.E.byteSize * k) + BitVec.ofNat 64 Layouts.E.c0).toNat = a.toNat + 16 * k := by
+    simp only [Layouts.E.byteSize, Layouts.E.c0, BitVec.add_zero]; rw [toNat_add_ofNat (by omega)]
+  have c1 : (a + BitVec.ofNat 64 (Layouts.E.byteSize * k) + BitVec.ofNat 64 Layouts.E.c1).toNat =
+      a.toNat + 16 * k + 8 := by
+    simp only [Layouts.E.byteSize, Layouts.E.c1]
+    rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
+  by_cases hkl : k = es.length
+  · subst hkl
+    rw [List.getElem_append_right (Nat.le_refl _)]
+    simp only [Nat.sub_self, List.getElem_cons_zero]
+    refine ⟨?_, ?_⟩
+    · rw [MachineState.getMem_setMem_ne (fun e => by rw [e] at c0; omega),
+        show a + BitVec.ofNat 64 (Layouts.E.byteSize * es.length) + BitVec.ofNat 64 Layouts.E.c0 = b0 from
+          BitVec.eq_of_toNat_eq (by rw [c0, h0])]
+      exact MachineState.getMem_setMem_eq
+    · rw [show a + BitVec.ofNat 64 (Layouts.E.byteSize * es.length) + BitVec.ofNat 64 Layouts.E.c1 = b1 from
+        BitVec.eq_of_toNat_eq (by rw [c1, h1])]
+      exact MachineState.getMem_setMem_eq
+  · have hk' : k < es.length := by omega
+    rw [List.getElem_append_left hk']
+    refine ⟨?_, ?_⟩
+    · rw [MachineState.getMem_setMem_ne (fun e => by rw [e] at c0; omega),
+        MachineState.getMem_setMem_ne (fun e => by rw [e] at c0; omega)]
+      exact (h.2 k hk').1
+    · rw [MachineState.getMem_setMem_ne (fun e => by rw [e] at c1; omega),
+        MachineState.getMem_setMem_ne (fun e => by rw [e] at c1; omega)]
+      exact (h.2 k hk').2
 
 /-- An empty buffer, anywhere. -/
 theorem nil (h : a.toNat < 2 ^ 64) : EListAt m a [] :=
