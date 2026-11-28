@@ -29,6 +29,8 @@ public import LeanVM.Cost.Bounds.Guest.Budget
 public import LeanVM.Cost.GuestDecoding
 public import LeanVM.Wire.OneEncoding
 public import LeanVM.Wire.Honest
+public import LeanVM.Guest.CoreMode.HeapLocSound
+public import LeanVM.Guest.CoreMode.HeapLocLoop
 
 public section
 
