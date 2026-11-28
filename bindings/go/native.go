@@ -84,7 +84,7 @@ type Aggregate struct {
 // owned is the native object behind a wrapper. Every copy of the wrapper points to the same owned,
 // so closing one copy closes them all and frees the object once.
 type owned[P comparable] struct {
-	mu  sync.Mutex
+	mu  sync.RWMutex
 	ptr P
 }
 
@@ -92,18 +92,18 @@ func newOwned[P comparable](ptr P) *owned[P] {
 	return &owned[P]{ptr: ptr}
 }
 
-// acquire locks the object and returns it with its unlock, or fails if it is closed.
+// acquire holds the object open and returns it with its release, or fails if it is closed.
 func (o *owned[P]) acquire(kind string) (P, func(), error) {
 	var none P
 	if o == nil {
 		return none, nil, errClosed(kind)
 	}
-	o.mu.Lock()
+	o.mu.RLock()
 	if o.ptr == none {
-		o.mu.Unlock()
+		o.mu.RUnlock()
 		return none, nil, errClosed(kind)
 	}
-	return o.ptr, o.mu.Unlock, nil
+	return o.ptr, o.mu.RUnlock, nil
 }
 
 // take closes the object once no call holds it, and returns it for destroy (nil if already closed).
@@ -625,11 +625,11 @@ func acquireAggregates(aggregates []*Aggregate) ([]*C.lpq_aggregate, func(), err
 	})
 	release := func() {
 		for index := len(ordered) - 1; index >= 0; index-- {
-			ordered[index].mu.Unlock()
+			ordered[index].mu.RUnlock()
 		}
 	}
 	for _, state := range ordered {
-		state.mu.Lock()
+		state.mu.RLock()
 	}
 	for _, state := range ordered {
 		if state.ptr == nil {
