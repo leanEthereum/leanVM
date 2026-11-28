@@ -193,11 +193,12 @@ def destIn (st : MSt) (d : BitsDest) (pos len : Nat) : Option MSt :=
   | .stack base => some (st.addRun (base + pos) len)
   | .heap ptr => if st.has ptr then some (st.addHRun ptr pos len) else none
 
-/-- A core `log2Ceil` firing (`fired`) reads the `nbits` heap bits through `ptr`. -/
+/-- The first core hint firing (`fired`) is a `log2Ceil` reading the `nbits` heap bits through
+`ptr` (so the steps before it are all on the executor's track when it fires). -/
 def bitsFired (cx : MCx) (fired : List Core.Hint) (ptr nbits : Nat) : Bool :=
-  fired.any fun h => match h with
-    | .log2Ceil (.heap p off _) nb _ _ => off == 0 && nb == nbits && isCell cx p ptr
-    | _ => false
+  match fired with
+  | .log2Ceil (.heap p off _) nb _ _ :: _ => off == 0 && nb == nbits && isCell cx p ptr
+  | _ => false
 
 /-- The `nbits` heap bits a `log2Ceil` reads through `ptr`: written slots, or (a) on the core
 hint `fired` holds of the same pointer, every `HeapBuf` atom passed having its hint fired (so
