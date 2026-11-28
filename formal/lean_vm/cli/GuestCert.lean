@@ -9,7 +9,7 @@ import LeanVM.Guest.Interp
 import LeanVM.Guest.WalkTags
 import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.PackHash
-import LeanVM.Guest.Local.Tables
+import LeanVM.Guest.Local.Check
 
 /-!
 # `guest-cert`: the certificates of the guest's compiled functions
@@ -1208,6 +1208,337 @@ def layoutText (L : Lay) : String :=
   let rs := L.runs.toList.zipIdx.map fun (r, k) => (k, runNat r)
   s!"⟨{L.n}, {L.blocks.size}, {L.runs.size},\n  {ptreeText bs 150 (depthFor bs.length 16)},\n  " ++
     s!"{ptreeText rs 53 (depthFor rs.length 48)}⟩"
+
+/-! ### The shared tables (`Local/Tables.lean`) -/
+
+/-- The cells an instruction writes. -/
+def writes : OffsetInstruction → List ℕ
+  | .xor _ _ c | .mul _ _ c => [c]
+  | .set o _ _ => [o]
+  | .deref _ _ o3 .cell => [o3]
+  | .keccak _ _ _ _ _ _ _ out _ _ oC => keccakOuts out oC.cellCount
+  | _ => []
+
+def tgtExp : Tgt → ℕ
+  | .gp e => e
+  | _ => 0
+
+/-- The opcode index (`Opcode`'s constructor order: xor, mul, set, deref, jump, keccak). -/
+def opIdx : OffsetInstruction → ℕ
+  | .xor .. => 0
+  | .mul .. => 1
+  | .set .. => 2
+  | .deref .. => 3
+  | .jump .. => 4
+  | .keccak .. => 5
+
+/-- A core atom's kind: its constructor's index. -/
+def atomKind : Core.Atom → ℕ
+  | .const .. => 0
+  | .add .. => 1
+  | .mul .. => 2
+  | .copy .. => 3
+  | .load .. => 4
+  | .assertEq .. => 5
+  | .assertNe .. => 6
+  | .rangeCheck .. => 7
+  | .assertInK .. => 8
+  | .keccak .. => 9
+  | .frameAddr .. => 10
+  | .hint .. => 11
+  | .touch .. => 12
+
+def perm3 (x y z p q r : ℕ) : Bool :=
+  (x == p && y == q && z == r) || (x == q && y == p && z == r) || (x == p && y == r && z == q) ||
+  (x == r && y == p && z == q) || (x == q && y == r && z == p) || (x == r && y == q && z == p)
+
+/-- A function's segments, its atoms' and control statements' soundness records by position, and
+what found no witness. -/
+structure Tab where
+  segs : Array ℕ
+  atoms : Array (ℕ × ℕ)
+  ctls : Array (ℕ × ℕ)
+  misses : Array String
+  /-- The anchors' cells (`od`, `of`, `oc`) no instruction before them defines (entry cells,
+  parameters, the frame's fixed cells, or a value no single instruction establishes). -/
+  undef : Array String := #[]
+
+def fits (x k : ℕ) (what : String) : Except String Unit :=
+  unless x < 2 ^ k do throw s!"{what} = {x} does not fit {k} bits"
+
+/-- The segments of function `f` (its executor segments `segs`), and the soundness check's records
+of its statements (`Local.LCert.stmtS`), from its layout `L`, the layout walk's state `st` and its
+frame cells `locs`. A witness of an atom is an instruction whose run's block's
+range holds the atom's block's start and that lies before the block's end; the defining offset of
+a cell an anchor reads is the last instruction before the anchor writing it whose run's block's
+range holds the anchor. -/
+def soundOf (f : CompiledFunction) (segs : Array GSeg) (locs : List ℕ) (L : Lay) (st : WS) (main : Bool)
+    (cf_nargs : ℕ := 0) : Except String Tab := do
+  let code := f.code.toArray
+  let n := code.size
+  let E := f.entryPc
+  let locA := locs.toArray
+  let cell (v : Core.V) : ℕ := locA.getD v.idx 0
+  let owner (o : ℕ) : ℕ := st.owner.getD o 0
+  let cs (b : ℕ) : ℕ := (L.blocks.getD b default).2.2.1
+  let ce (b : ℕ) : ℕ := (L.blocks.getD b default).2.2.2.1
+  -- writers by cell, jumps by `od`, in code order
+  let mut byW : Std.HashMap ℕ (Array ℕ) := {}
+  let mut byOd : Std.HashMap ℕ (Array ℕ) := {}
+  let mut byX : Std.HashMap (ℕ × ℕ) (Array ℕ) := {}
+  for o in [0:n] do
+    for c in writes code[o]! do byW := byW.insert c ((byW.getD c #[]).push o)
+    if let .jump _ od _ := code[o]! then byOd := byOd.insert od ((byOd.getD od #[]).push o)
+    if let .xor x y _ := code[o]! then
+      byX := byX.insert (min x y, max x y) ((byX.getD (min x y, max x y) #[]).push o)
+  -- the first instruction naming `c` as its result before `x` whose run's block's range holds `x`
+  -- (with write-once memory, the one that defines it; a later `DEREF` naming it stores it)
+  let defBefore (c x : ℕ) : Option ℕ :=
+    (byW.getD c #[]).find? fun w => w < x && cs (owner w) ≤ x && x < ce (owner w)
+  let isSet (w k0 k1 : ℕ) : Bool := match code[w]? with
+    | some (.set _ a b) => a == k0 && b == k1
+    | _ => false
+  -- a `SET fp[c] = k0 + k1·y` before `x` whose run's block's range holds `x`
+  let setBefore (c x k0 k1 : ℕ) : Option ℕ :=
+    (byW.getD c #[]).find? fun w => w < x && cs (owner w) ≤ x && x < ce (owner w) && isSet w k0 k1
+  let mut misses : Array String := #[]
+  let mut undef : Array String := #[]
+  -- the atoms
+  let mut atoms : Array (ℕ × ℕ) := #[]
+  for (q, b, a) in st.atoms do
+    let csb := cs b
+    let ceb := ce b
+    let dom (w : ℕ) : Bool := cs (owner w) ≤ csb && csb < ce (owner w) && w < ceb
+    -- the dominating candidate among `ws` that `p` accepts, preferring one of the block's own
+    let pick (ws : Array ℕ) (p : ℕ → Bool) : Option ℕ :=
+      let ok := ws.filter fun w => p w && dom w
+      match ok.toList.find? (owner · == b) with
+      | some w => some w
+      | none => ok.back?
+    let wc (c : ℕ) := byW.getD c #[]
+    let wits : Option (List ℕ) := match a with
+      | .const d x =>
+        let (k0, k1) := limbsOf x
+        (pick (wc (cell d)) fun w => isSet w k0 k1).map ([·])
+      | .add d a b =>
+        let (cd, ca, cb) := (cell d, cell a, cell b)
+        (pick (wc cd ++ wc ca ++ wc cb) fun w => match code[w]! with
+          | .xor x y z => perm3 x y z ca cb cd
+          | _ => false).map ([·])
+      | .mul d a b =>
+        let (cd, ca, cb) := (cell d, cell a, cell b)
+        (pick (wc cd) fun w => match code[w]! with
+          | .mul x y z => z == cd && ((x == ca && y == cb) || (x == cb && y == ca))
+          | _ => false).map ([·])
+      | .copy d s | .assertEq d s =>
+        let (c1, c2) := (cell d, cell s)
+        if c1 == c2 then some [] else
+        -- `MUL z = x·one` (a copy) or `XOR z = x + y` with `fp[z] = 0` (an equality)
+        let constOf (w : ℕ) : Option ℕ := match code[w]! with
+          | .mul x y z =>
+            if (z == c1 && x == c2) || (z == c2 && x == c1) then setBefore y w 1 0
+            else if (z == c1 && y == c2) || (z == c2 && y == c1) then setBefore x w 1 0
+            else none
+          | .xor x y z =>
+            if (x == c1 && y == c2) || (x == c2 && y == c1) then setBefore z w 0 0 else none
+          | _ => none
+        (pick (wc c1 ++ wc c2 ++ byX.getD (min c1 c2, max c1 c2) #[]) fun w => (constOf w).isSome).bind
+          fun w => (constOf w).map fun s => [w, s]
+      | .load d p off =>
+        let (cd, cp) := (cell d, cell p)
+        (pick (wc cd) fun w => match code[w]! with
+          | .deref o1 o2 o3 .cell => o1 == cp && o2 == off && o3 == cd
+          | _ => false).map ([·])
+      | .touch d p =>
+        let (cd, cp) := (cell d, cell p)
+        (pick (wc cd) fun w => match code[w]! with
+          | .deref o1 o2 o3 .cell => o1 == cp && o2 == 0 && o3 == cd
+          | _ => false).map ([·])
+      | .assertNe x i p =>
+        let (cx, ci, cp) := (cell x, cell i, cell p)
+        match pick (wc cp) (fun w => match code[w]! with
+            | .mul a b z => z == cp && ((a == cx && b == ci) || (a == ci && b == cx))
+            | _ => false), pick (wc cp) (fun w => isSet w 1 0) with
+        | some w1, some w2 => some [w1, w2]
+        | _, _ => none
+      | .rangeCheck x y t1 t2 k =>
+        let (cx, cy, c1, c2, ck) := (cell x, cell y, cell t1, cell t2, cell k)
+        match pick (wc c1) (fun w => match code[w]! with
+            | .deref o1 0 o3 .cell => o1 == cx && o3 == c1
+            | _ => false),
+          pick (wc ck) (fun w => match code[w]! with
+            | .mul a b z => z == ck && ((a == cx && b == cy) || (a == cy && b == cx))
+            | _ => false),
+          pick (wc c2) (fun w => match code[w]! with
+            | .deref o1 0 o3 .cell => o1 == cy && o3 == c2
+            | _ => false) with
+        | some w1, some w2, some w3 => some [w1, w2, w3]
+        | _, _, _ => none
+      | .assertInK a b =>
+        let (ca, cb) := (cell a, cell b)
+        (pick (byOd.getD ca #[]) fun w => match code[w]! with
+          | .jump _ od of => od == ca && of == cb
+          | _ => false).map ([·])
+      | .keccak ins outs inOdd outOdd =>
+        match outs with
+        | [] => none
+        | o :: _ =>
+          let co := cell o
+          (pick (wc co) fun w => match code[w]! with
+            | .keccak m0 m1 m2 m3 tail b8 cap out iO oO oC =>
+              out == co && iO == inOdd && oO == outOdd && ins.map cell == keccakIns m0 m1 m2 m3 tail b8 cap &&
+                outs.map cell == keccakOuts out oC.cellCount
+            | _ => false).map ([·])
+      | .frameAddr p _ =>
+        let cp := cell p
+        let powSet (w : ℕ) : Option ℕ := match code[w]! with
+          | .mul _ y z => if z == cp then (byW.getD y #[]).find? fun s => dom s && (match code[s]! with | .set _ _ 0 => true | _ => false) else none
+          | _ => none
+        (pick (wc cp) fun w => (powSet w).isSome).bind fun w => (powSet w).map fun s => [w, s]
+      | .hint _ => some []
+    let ws ← match wits with
+      | some ws => pure ws
+      | none =>
+        misses := misses.push s!"atom {atomKind a} at {q} (block {b}, [{csb}, {ceb}))"
+        pure []
+    let vs := (Check.atomVals a).take 5
+    let aux := match a with
+      | .load _ _ off => off
+      | _ => 0
+    for v in vs do fits (cell v) 16 "a cell"
+    fits aux 20 "an atom's aux"
+    fits b 16 "a block"
+    let mut r := atomKind a ||| (aux <<< 84) ||| (b <<< 104)
+    for (v, k) in vs.zipIdx do r := r ||| (cell v <<< (4 + 16 * k))
+    for (w, k) in ws.zipIdx do
+      fits (w + 1) 20 "a witness"
+      r := r ||| ((w + 1) <<< (120 + 20 * k))
+    atoms := atoms.push (q, r)
+  -- the control statements
+  let mut ctls : Array (ℕ × ℕ) := #[]
+  for c in st.ctls do
+    let defs : List ℕ := if c.kind == 7 then [0, 0, 0] else match code[c.anchor]? with
+      | some (.jump oc od of) => [od, of, oc].map fun o => match defBefore o c.anchor with
+        | some w => w + 1
+        | none => 0
+      | _ => [0, 0, 0]
+    if let (false, some (.jump oc od of)) := (c.kind == 7, code[c.anchor]?) then
+      for (o, k) in [od, of, oc].zipIdx do
+        if defs[k]! == 0 && 2 + cf_nargs ≤ o && !(c.kind == 8 && (o == 0 || o == 1)) then
+          undef := undef.push s!"ctl {c.kind} at {c.anchor}: cell {o} ({["od", "of", "oc"][k]!})"
+    fits c.blk 16 "a block"; fits c.anchor 20 "an anchor"; fits c.arm0 16 "an arm"
+    let mut r := c.kind ||| (c.blk <<< 4) ||| (c.anchor <<< 20) ||| (c.arm0 <<< 132)
+    for (d, k) in defs.zipIdx do r := r ||| (d <<< (148 + 20 * k))
+    ctls := ctls.push (c.pos, r)
+  -- the segments: offsets without a jump, cut at every exit
+  let mut segRecs : Array ℕ := #[]
+  let exitOf (x : GExit) (local_ : Bool) : Except String (ℕ × ℕ) := match x.kind with
+    | .next t => pure (if local_ then Local.exBr else Local.exGoto, t)
+    | .call _ _ r => pure (if local_ then Local.exTCall else Local.exCall, r - E)
+    | .ret => pure (Local.exRet, 0)
+    | .jump (.cell _) _ => pure (Local.exTbl, 0)
+    | .jump pt (.fpg _) => pure (Local.exTail, tgtExp pt)
+    | .jump (.gp e) (.gp 0) => if main then pure (Local.exFinal, e) else throw s!"a jump to {e} out of {f.name}"
+    | .jump .. => throw s!"an exit of {f.name} of no kind"
+  let segRec (a stop ek tgt : ℕ) (cnt : Array ℕ) : Except String ℕ := do
+    let blk := owner (if stop < n then stop else a)
+    fits a 20 "a segment start"; fits stop 20 "a segment stop"; fits tgt 20 "a segment target"
+    let mut r := a ||| (stop <<< 20) ||| (ek <<< 40) ||| (tgt <<< 44) ||| (blk <<< 64)
+    for k in [0:6] do
+      fits cnt[k]! 20 "a count"
+      r := r ||| (cnt[k]! <<< (80 + 20 * k))
+    return r
+  for sg in segs do
+    let (offsArr, e) := offs sg
+    let mut a := sg.start
+    let mut cnt : Array ℕ := Array.replicate 6 0
+    let mut lastJump := false
+    for k in [0:sg.items.size] do
+      let o := offsArr[k]!
+      match sg.items[k]! with
+      | .ins (.instr _ ins) => cnt := cnt.modify (opIdx ins) (· + 1); lastJump := false
+      | .ins (.jump ..) => cnt := cnt.modify 4 (· + 1); lastJump := true
+      | .branch _ _ _ x =>
+        cnt := cnt.modify 4 (· + 1)
+        let (ek, t) ← exitOf x true
+        segRecs := segRecs.push (← segRec a o ek t cnt)
+        a := o + 1
+        cnt := Array.replicate 6 0
+        lastJump := false
+      | _ => pure ()
+    if lastJump then
+      let (ek, t) ← exitOf sg.exit false
+      segRecs := segRecs.push (← segRec a (e - 1) ek t cnt)
+    else
+      match sg.exit.kind with
+      | .next t => segRecs := segRecs.push (← segRec a e Local.exFall t cnt)
+      | _ => throw s!"{f.name}: a segment at {sg.start} leaves without a jump"
+  return ⟨segRecs, atoms, ctls, misses, undef⟩
+
+/-! ### The local soundness certificate (`Local/Check.lean`) -/
+
+/-- An instruction's lane bits (`Local.insOf`). -/
+def insEnc : OffsetInstruction → Except String ℕ
+  | .xor a b c => do fits a 20 "an operand"; fits b 20 "an operand"; fits c 20 "an operand"
+                     pure (0 ||| a <<< 3 ||| b <<< 23 ||| c <<< 43)
+  | .mul a b c => do fits a 20 "an operand"; fits b 20 "an operand"; fits c 20 "an operand"
+                     pure (1 ||| a <<< 3 ||| b <<< 23 ||| c <<< 43)
+  | .set o k0 k1 => do fits o 20 "an operand"; fits k0 64 "a limb"; fits k1 64 "a limb"
+                       pure (2 ||| o <<< 3 ||| k0 <<< 23 ||| k1 <<< 87)
+  | .deref a b c m => do
+    fits a 20 "an operand"; fits b 40 "a deref offset"; fits c 20 "an operand"
+    let mv := match m with
+      | .cell => 0
+      | .pc => 1
+      | .fp => 2
+    pure (3 ||| a <<< 3 ||| b <<< 23 ||| c <<< 63 ||| mv <<< 83)
+  | .jump a b c => do fits a 20 "an operand"; fits b 20 "an operand"; fits c 20 "an operand"
+                      pure (4 ||| a <<< 3 ||| b <<< 23 ||| c <<< 43)
+  | .keccak m0 m1 m2 m3 tail b8 cap out iO oO oC => do
+    let fs := [m0, m1, m2, m3, tail, b8, cap, out]
+    for x in fs do fits x 20 "a keccak operand"
+    let ov := match oC with
+      | .one => 0
+      | .two => 1
+      | .all => 2
+    pure ((fs.zipIdx.foldl (fun acc (x, k) => acc ||| x <<< (3 + 20 * k)) 5) ||| iO.toNat <<< 163 |||
+      oO.toNat <<< 164 ||| ov <<< 165)
+
+/-- A complete `RTree` of chunks of `c` lanes of `w` bits over `lanes`, as a term, and the leaves of
+its root's left subtree. -/
+def rtreeText (lanes : List ℕ) (w c : ℕ) : String × ℕ := Id.run do
+  let arr := lanes.toArray
+  let nch := max 1 ((arr.size + c - 1) / c)
+  let mut d := 0
+  while 2 ^ d < nch do d := d + 1
+  let chunk (i : ℕ) : String :=
+    let x := packV ((arr.extract (c * i) (c * i + c)).toList) w
+    if x == 0 then "(.leaf 0)" else s!"(.leaf nat_hex% \"{hexOf x}\")"
+  let rec go (lo : ℕ) : ℕ → String
+    | 0 => chunk lo
+    | k + 1 => s!"(.node {go lo k}\n {go (lo + 2 ^ k) k})"
+  return (go 0 d, 2 ^ d / 2)
+
+/-- The `Local.LCert` literal of function `f` with layout `L` and walk state `st`, its tables
+`tabText` and frame cells `locs`. -/
+def lcertText (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : Tab) (layText : String) :
+    Except String String := do
+  let code := f.code.toArray
+  let mut lanes : Array ℕ := #[]
+  for o in [0:code.size] do
+    let b := st.owner.getD o 0
+    let (_, _, cs, ce, _) := L.blocks.getD b default
+    lanes := lanes.push ((← insEnc code[o]!) ||| b <<< 168 ||| cs <<< 184 ||| ce <<< 204)
+  for c in locs do fits c 16 "a cell"
+  let (ct, hc) := rtreeText lanes.toList Local.codeW Local.codeC
+  let (vt, hv) := rtreeText locs Local.cellW Local.cellC
+  let ends := (L.blocks.toList.drop 1).map fun (_, _, _, _, _, se, _) => se
+  let recs := ((T.atoms ++ T.ctls).qsort (·.1 < ·.1)).map (·.2)
+  let chunks := (List.range ((recs.size + Local.stmtC - 1) / Local.stmtC)).map fun k =>
+    packV (recs.extract (Local.stmtC * k) (Local.stmtC * k + Local.stmtC)).toList Local.ctlW
+  let chunkT (x : ℕ) : String := if x == 0 then "0" else s!"nat_hex% \"{hexOf x}\""
+  return s!"⟨{layText},\n  {ct},\n  {hc},\n  {vt},\n  {hv},\n  data% {ends},\n  " ++
+    s!"[{",\n  ".intercalate (chunks.map chunkT)}]⟩"
 
 end GuestCert.LayoutGen
 
@@ -5085,10 +5416,14 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
     | .val cv => 1 + 4 * cv
     | .hdr i => 2 + 4 * i
     | _ => 3)) ({} : Std.HashMap ℕ ℕ)
+  -- the segments (`Local.SegRec`), by index in code order
+  let segRecs := (← LayoutGen.soundOf f segs locs lay ws main cf.params.length).segs
+  let segMap : Std.HashMap ℕ ℕ := segRecs.toList.zipIdx.foldl (fun m (r, k) => m.insert k r) {}
   let pcs := (List.range ((lanes.size + 63) / 64)).map fun g =>
     s!"nat_hex% \"{LayoutGen.hexOf (LayoutGen.packV (lanes.extract (64 * g) (64 * g + 64)).toList 64)}\""
   let texts : StateM (Array String) (String × String) := do
-    let tablesT := s!"⟨{← listT "pcs" pcs},\n  0, (.leaf 0),\n  {← ptreeT "atoms" atomRow Local.atomW 16},\n  " ++
+    let tablesT := s!"⟨{← listT "pcs" pcs},\n  {segRecs.size}, {← ptreeT "segs" segMap Local.segW 16},\n  " ++
+      s!"{← ptreeT "atoms" atomRow Local.atomW 16},\n  " ++
       s!"{← ptreeT "ctls" ctlRow Local.ctlW 16}⟩"
     let cdT := s!"⟨{fsz}, {main}, {f.entryPc}, {ff}, layout, tables,\n  {← ptreeT "cst" cst 129 24},\n  " ++
       s!"{← ptreeT "wide" wide 209 16},\n  {← ptreeT "frame" frame 24 128},\n  {← ptreeT "self" self 21 128},\n  " ++
@@ -5439,8 +5774,9 @@ def main (args : List String) : IO UInt32 := do
   -- `--k`: the soundness certificates and their checks only (`Fn/<name>/`, `Data/Cert`, `Pows`,
   -- `FrameSizes`, `Checked`), the other files left as they are
   let kOnly := args == ["--k"]
-  unless args.isEmpty || check || kOnly || args.head? == some "--windows" do
-    IO.eprintln "usage: guest-cert [--check | --k | --windows [j]]"
+  unless args.isEmpty || check || kOnly || args.head? == some "--windows" || args.head? == some "--tables" ||
+      args.head? == some "--local" do
+    IO.eprintln "usage: guest-cert [--check | --k | --windows [j] | --tables [j] | --local j FILE]"
     return 2
   unless ← dataDir.isDir do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
@@ -5450,6 +5786,55 @@ def main (args : List String) : IO UInt32 := do
     | .error e => do IO.eprintln s!"expansion failed: {e}"; return 1
   -- `--windows [j]`: the soundness certificates only, each failing function (or function `j`'s
   -- windows, `(instructions, first statement)`), nothing written
+  -- `--local j FILE`: function `j`'s local certificate (`Local.LCert`) as a term, into `FILE`
+  if args.head? == some "--local" then
+    let fns := Data.functions.toArray
+    let T := tables Data.functions
+    let index := (fns.toList.zipIdx.map fun (f, j) => (f.name, j)).foldl
+      (fun m (n, j) => if m.contains n then m else m.insert n j) ({} : Std.HashMap String ℕ)
+    let semMap := semTab P
+    let j := (args[1]?).map String.toNat! |>.getD 0
+    let cf := P[j - 1]!
+    let r := match certOf false T fns index semMap j cf with
+      | .ok r => Except.ok r
+      | .error _ => certOf true T fns index semMap j cf
+    match r >>= fun (_, _, _, locs, segs, _, _, _) => do
+        let (L, st) ← LayoutGen.layoutWith fns[j]! cf segs
+        let t ← LayoutGen.soundOf fns[j]! segs locs L st (j == 1) cf.params.length
+        unless t.misses.isEmpty do throw s!"no witness for {t.misses.toList.take 4}"
+        LayoutGen.lcertText fns[j]! locs L st t (LayoutGen.layoutText L) with
+    | .error e => IO.eprintln e; return 1
+    | .ok text => IO.FS.writeFile (System.FilePath.mk (args[2]?.getD "lcert.txt")) text; return 0
+  -- `--tables [j]`: each function's segments and soundness records (`Local`), what found no witness, nothing written
+  if args.head? == some "--tables" then
+    let fns := Data.functions.toArray
+    let T := tables Data.functions
+    let index := (fns.toList.zipIdx.map fun (f, j) => (f.name, j)).foldl
+      (fun m (n, j) => if m.contains n then m else m.insert n j) ({} : Std.HashMap String ℕ)
+    let semMap := semTab P
+    let only := (args[1]?).map String.toNat!
+    let mut tot := (0, 0, 0, 0, 0)
+    let mut tot2 := 0
+    for (cf, i) in P.zipIdx do
+      if only.isSome && only != some (i + 1) then continue
+      let r := match certOf false T fns index semMap (i + 1) cf with
+        | .ok r => Except.ok r
+        | .error _ => certOf true T fns index semMap (i + 1) cf
+      match r with
+      | .error e => IO.println s!"{i + 1} {cf.name}: {e}"
+      | .ok (_, _, _, locs, segs, _, _, _) =>
+        match LayoutGen.layoutWith fns[i + 1]! cf segs >>= fun (L, st) =>
+            (LayoutGen.soundOf fns[i + 1]! segs locs L st (i == 0) cf.params.length).map fun t => (L, t) with
+        | .error e => IO.println s!"{i + 1} {cf.name}: {e}"
+        | .ok (L, t) =>
+          tot := (tot.1 + 1, tot.2.1 + t.segs.size, tot.2.2.1 + t.atoms.size, tot.2.2.2.1 + t.ctls.size,
+            tot.2.2.2.2 + t.misses.size)
+          tot2 := tot2 + t.undef.size
+          for u in t.undef do IO.println s!"UNDEF {u}"
+          if only.isSome || !t.misses.isEmpty then
+            IO.println s!"{i + 1} {cf.name}: {L.blocks.size} blocks, {t.segs.size} segments, {t.atoms.size} atoms, {t.ctls.size} controls, {t.misses.size} misses {t.misses.toList.take 6}"
+    IO.println s!"{tot.1} functions, {tot.2.1} segments, {tot.2.2.1} atoms, {tot.2.2.2.1} controls, {tot.2.2.2.2} misses, {tot2} undefined anchor cells"
+    return 0
   if args.head? == some "--windows" then
     let fns := Data.functions.toArray
     let T := tables Data.functions
