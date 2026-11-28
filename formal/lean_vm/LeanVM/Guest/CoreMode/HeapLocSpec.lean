@@ -14,8 +14,8 @@ public import LeanVM.Guest.CoreMode.HeapCSpec
 
 `okBody_parts`, `okLoop_parts`, `entryOk_parts`, `tabsOk_parts`: what `HLoc.okBody` and `HLoc.okLoop` check, one
 conjunct each (`items_mem`, `item_wit`, `item_def` split the item check by kind); `walk_spec`: the walk's states.
-`okBody_params` and `okBody_loop` are `HeapCSpec`'s first two fields; `okBody_spec` (`HeapLocSound.lean`) gives the
-whole.
+`okBody_params` and `okBody_loop` are `HeapCSpec`'s first two fields, `okLoop_params` the first for `okLoop`;
+`okBody_spec` (`HeapLocSound.lean`) and `okLoop_spec` (`HeapLocLoop.lean`) give the whole.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -117,6 +117,12 @@ theorem okBody_params {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : H
     (h : okBody T pows sigOf f H n ends I = true) : f.params = (List.range f.params.length).map V.n := by
   rw [List.range_eq_range']
   exact paramsN_eq _ 0 (okBody_parts h).2.1
+
+/-- **`HeapCSpec.params`** from `okLoop`. -/
+theorem okLoop_params {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
+    (h : okLoop T pows sigOf f H n ends I = true) : f.params = (List.range f.params.length).map V.n := by
+  rw [List.range_eq_range']
+  exact paramsN_eq _ 0 (okLoop_parts h).2.1
 
 /-- **`HeapCSpec.loop`** from `okBody`: no termination fact, so not a loop helper. -/
 theorem okBody_loop {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
