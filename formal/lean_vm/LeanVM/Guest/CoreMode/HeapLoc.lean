@@ -84,7 +84,7 @@ numeral by its low 64 bits: they hold the cell, so the items at a position hash 
 | 4 | `sub` | `S[r1]`, `R[r2]` live, `S = (c, r2)` | idem |
 | 5 | `idx` | `R[r1]`, `F[r2]` live; `c = base * J^S` (`M[r3]`, offsets); `F[r2] = (J, R.hi)`; `R.lo` is `0` or `J`, or `F[r4] = (R.lo, J + 1)` | idem |
 | 6 | `cov` | the run `Q = (c, r3, J, X)` inside `R[r1]` (bounds by `lv`, `hv`, below) | (calls, not yet) |
-| 7 | `load` | the cell `c` is the pointer's cell `+ r3` (`ptrIs`: `E[r1]` live, of value `r2`; `r1 = NONE`: the base `r2` `+ r3`), or (`lv = 1`) the constant `r3`, or (`lv = 2`) nothing (a product, its factors next). `r4 ≠ NONE`: `W[r4] = (c, X)` | a `load d ptr r3`, `lv = 0`, `r2 = ptr`; `J = 1`: a witness of `c` follows; `J = 0`: not a read, `d` not a read's key, `Z` keys of `K` below it (`notRead`). Or bit `r3 - off` of a `log2Ceil` of heap bits, `lv = 0`, `J = 1`. At a call or a return, a signature cell at the site (`sigCell`): a precondition or own guarantee (`J = 1`, a witness follows), a callee's guarantee `post[Z]` (`J = 0`). `W[r4]` the next `W` row, `X = defSc`. At a loop's `ret`, `hv = 1` the exit slots, or an accumulated run's point (`hv = 0`) |
+| 7 | `load` | the cell `c` is the pointer's cell `+ r3` (`ptrIs`: `E[r1]` live, of value `r2`; `r1 = NONE`: the base `r2` `+ r3`), or (`lv = 1`) the constant `r3`, or (`lv = 2`) nothing (a product, its factors next). `r4 ≠ NONE`: `W[r4] = (c, X)` | a `load d ptr r3`, `lv = 0`, `r2 = ptr`; `J = 1`: a witness of `c` follows; `J = 0`: not a read (`notRead`): `hv = 0`, `d` no read's key, `Z` keys of `K` below it; `hv = 1`, `d` key `Z`, its reads not naming `(ptr, r3)`. Or bit `r3 - off` of a `log2Ceil` of heap bits, `lv = 0`, `J = 1`. At a call or a return, a signature cell at the site (`sigCell`): a precondition or own guarantee (`J = 1`, a witness follows), a callee's guarantee `post[Z]` (`J = 0`). `W[r4]` the next `W` row, `X = defSc`. At a loop's `ret`, `hv = 1` the exit slots, or an accumulated run's point (`hv = 0`) |
 | 8 | `mul` | `E[r1] = (d, A * B, X)` (`M[r4]`, offsets added), `E[r2]`, `E[r3]` live, of values `a`, `b` (`c = pk3 d a b`) | a `mul d a b`; `E[r1]` the next `E` row |
 | 9 | `copy` | `E[r1] = (d, E[r2].cell, X)`, `E[r2]` live of value `s` (`c = pk2 d s`) | a `copy` or `assertEq` of `d` and `s`, either way |
 | 10 | `const` | `E[r1] = (J, c, X)`, `c < 2^32` | a `const J k`, `k = g^c` (`powOf`) |
@@ -786,6 +786,7 @@ structure G where
   m : ℕ
   ga : List (String × List ℕ × List CCell)
   lp : Option (ℕ × CIdx)
+  reads : List (ℕ × List (ℕ × ℕ × Wit))
 
 /-- The walk's state: the items left, the frames, the rows of `W`, `R`, `F`, `E`, `A` defined. -/
 structure WS where
@@ -1116,18 +1117,24 @@ def loopRetItem (m ip : ℕ) (ei : CIdx) (cn : Cn) (cu : Cur) (x k : ℕ) : Out 
             fun e => (cn, ⟨[], ra, [], 0, [], 0, [], 0⟩, e)) none)
     | [] => none
 
-/-- The value `d` is not a read's (a key of the certificate's reads): `i` keys of `K` are below it, the others above. -/
-def notRead (T : Tabs) (d : V) (i : ℕ) : Bool :=
+/-- **A load `load d ptr off` not a read**: `d` is no key of the reads, `i` keys of `K` below it, the others above
+(`hv = 0`); or `d` is key `i`, whose reads do not name `(ptr, off)` (`hv = 1`). -/
+def notRead (g : G) (d ptr : V) (off i hv : ℕ) : Bool :=
   match vnum d with
-  | some n => Nat.ble i T.nK && (Nat.beq i 0 || Nat.blt (lane T.K (i - 1)) n) && (Nat.beq i T.nK || Nat.blt n (lane T.K i))
+  | some n => cond (Nat.beq hv 0)
+      (Nat.ble i g.T.nK && (Nat.beq i 0 || Nat.blt (lane g.T.K (i - 1)) n) &&
+        (Nat.beq i g.T.nK || Nat.blt n (lane g.T.K i)))
+      (Nat.blt i g.T.nK && Nat.beq (lane g.T.K i) n && match nth g.reads i, vnum ptr with
+        | some (_, l), some p => (findRead p off l).isNone
+        | _, _ => false)
   | none => false
 
-/-- A `load d ptr off`'s item (kind 7, `lv = 0`): a read (`J = 1`, a witness next) or not (`J = 0`, `d` placed among
-the reads' keys by `Z`, `notRead`), its `W` row the next or none. -/
+/-- A `load d ptr off`'s item (kind 7, `lv = 0`): a read (`J = 1`, a witness next) or not (`J = 0`, `notRead` by
+`Z` and `hv`), its `W` row the next or none. -/
 def loadItem (g : G) (q : ℕ) (c : Local.Ctx) (d ptr : V) (off : ℕ) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
   cond (Nat.beq k 7 && Nat.beq cn.k 0 && Nat.beq (fld x 297 16) 0 && vIs ptr (fld x 109 1048576) &&
       Nat.beq (fld x 129 1048576) off && (Nat.beq (fld x 169 18446744073709551616) 1 ||
-        (Nat.beq (fld x 169 18446744073709551616) 0 && notRead g.T d (fld x 369 1048576))))
+        (Nat.beq (fld x 169 18446744073709551616) 0 && notRead g d ptr off (fld x 369 1048576) (fld x 301 16))))
     (cond (Nat.beq (fld x 149 1048576) 1048575)
       (some (cn.setK 1, cu,
         cond (Nat.beq (fld x 169 18446744073709551616) 1) (.wit (fld x 25 18446744073709551616)) .none))
@@ -1455,7 +1462,7 @@ def lpOf (f : Fn) (H : HCert) : Option (ℕ × CIdx) :=
 
 /-- What the walk of `f`'s body reads. -/
 def gOf (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) : G :=
-  ⟨T, pows, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs, lpOf f H⟩
+  ⟨T, pows, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs, lpOf f H, H.reads⟩
 
 /-- A body with calls and returns but its walk: its parameters `V.n 0, …`, no dispatch, frame run cells at return,
 duplicated continuation, split or termination fact, its tables' entry checks. -/
