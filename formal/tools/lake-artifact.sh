@@ -56,7 +56,7 @@ pack)
   # Directories too (`--no-recursion`), empty ones included: a package's git repository needs its `refs/`.
   { find formal/lean_vm/.lake -path formal/lean_vm/.lake/packages/mathlib/.lake -prune -o \( -type f -o -type l -o -type d \) -print0
     find formal/lean_vm/.lake/packages/mathlib/.lake/build/ir -name '*.c.o.*' -print0 2>/dev/null || true
-    for p in common Statement lean_xmss lean_sphincs lean_da; do
+    for p in common Statement fast_fields lean_xmss lean_sphincs lean_da; do
       if [ -d "formal/$p/.lake/build" ]; then find "formal/$p/.lake/build" \( -type f -o -type l -o -type d \) -print0; fi
     done; } | tar --null --no-recursion -T - -cf - | zstd -T0 -3 -q -o "$out"
   echo "packed $(du -h "$out" | cut -f1) in $((SECONDS - start)) s"
