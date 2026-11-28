@@ -67,6 +67,20 @@ theorem hopOk_hop (hL : L.ok = true) {u v : ℕ} {cs : List ℕ} (h : hopOk L u 
   · rintro ⟨hu1, -⟩; omega
   · rintro ⟨-, hv2⟩; omega
 
+/-- **A hop extended over blocks**: past a hop from `u` to `v`, the blocks covering `[v, w)` with
+their ranges inside it. -/
+theorem Hop.extend (hL : L.ok = true) {u v w : ℕ} (hh : Hop L u v) (hvw : v ≤ w)
+    (hc : ∀ y, v ≤ y → y < w → ∃ c < L.nb, L.InRange c y ∧ v ≤ (L.blk c).cs ∧ (L.blk c).ce ≤ w) : Hop L u w := by
+  refine ⟨by have := hh.1; omega, fun y r h1 h2 hr ↦ ?_⟩
+  by_cases hy : y < v
+  · obtain ⟨hu, hv⟩ := hh.2 y r h1 hy hr
+    have := (run_range hL hr).1
+    exact ⟨hu, fun ⟨a1, a2⟩ ↦ hv ⟨by omega, by omega⟩⟩
+  · obtain ⟨c, hc, hy', h3, h4⟩ := hc y (by omega) h2
+    obtain ⟨hs1, hs2⟩ := run_sub hL hr hy' hc
+    have := hh.1
+    exact ⟨fun ⟨a1, a2⟩ ↦ by omega, fun ⟨a1, a2⟩ ↦ by omega⟩
+
 end
 
 end Layout
