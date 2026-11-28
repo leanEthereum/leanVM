@@ -314,19 +314,6 @@ theorem head_cases {Cf : CFun} {zs : Zip} (_hzsok : ZOk Cf.fn.body zs)
   | ret vs => exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨vs, ss, hcur⟩))))
   | call f args rets => exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨f, args, rets, ss, hcur⟩))))
 
-theorem headH_match_nz {P : PairCtx} {i oc od of : ℕ} {tabs : List (ℕ × Zip × ℕ)} {zs : Zip}
-    {r : Option Zip × List (ℕ × Zip)} {x : V} {arms : List (List Stmt)} {ss : List Stmt}
-    (h : headStepH P i oc od of tabs zs = some r) (hz : zs.cur = .match_ x arms :: ss) :
-    P.X.nzAt oc = true ∧ P.X.selfAt of = true ∧ ∃ a, getF P.X.arms od = some a := by
-  simp only [headStepH, hz] at h
-  cases hs : (P.X.nzAt oc && P.X.selfAt of) <;> simp only [hs, Bool.cond_true, Bool.cond_false] at h
-  · cases h
-  simp only [Bool.and_eq_true] at hs
-  refine ⟨hs.1, hs.2, ?_⟩
-  cases ha : getF P.X.arms od
-  · rw [ha] at h; cases h
-  · exact ⟨_, rfl⟩
-
 theorem lookup_mem {α β : Type} [BEq α] [LawfulBEq α] {a : α} {b : β} :
     ∀ {l : List (α × β)}, l.lookup a = some b → (a, b) ∈ l
   | [], h => by simp at h

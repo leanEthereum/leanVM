@@ -166,6 +166,20 @@ theorem headH_dispatch {x : V} {fs : List String} {args rets : List V} {ss : Lis
     exact ⟨he.1.1, fun h0 ↦ by simp [h0] at he, s, c, o, hs, he.1.2, hc, ho, rfl⟩
   · cases h
 
+/-- A `match`'s table jump: on a nonzero constant, through its own frame pointer, at a table. -/
+theorem headH_match_nz {P : PairCtx} {i oc od of : ℕ} {tabs : List (ℕ × Zip × ℕ)} {zs : Zip}
+    {r : Option Zip × List (ℕ × Zip)} {x : V} {arms : List (List Stmt)} {ss : List Stmt}
+    (h : headStepH P i oc od of tabs zs = some r) (hz : zs.cur = .match_ x arms :: ss) :
+    P.X.nzAt oc = true ∧ P.X.selfAt of = true ∧ ∃ a, getF P.X.arms od = some a := by
+  simp only [headStepH, hz] at h
+  cases hs : (P.X.nzAt oc && P.X.selfAt of) <;> simp only [hs, Bool.cond_true, Bool.cond_false] at h
+  · cases h
+  simp only [Bool.and_eq_true] at hs
+  refine ⟨hs.1, hs.2, ?_⟩
+  cases ha : getF P.X.arms od
+  · rw [ha] at h; cases h
+  · exact ⟨_, rfl⟩
+
 /-! ## The position at a jump -/
 
 variable {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body : List Stmt} {code : List OffsetInstruction}
