@@ -2,9 +2,10 @@
   Rv64mc.Proof.Runtime.CloneUsizeF
 
   `<Vec<usize> as Clone>::clone` copies its source's words: `CloneT`'s total contract with the source's words `ws`
-  in its precondition and the result's buffer holding them in its postcondition (`CloneSpecF`). The source must lie
-  apart from the result's slot, which `clone` writes before `memcpy` reads the source. The proof is
-  `CloneT.usize_total`'s run with `memcpy`'s bytes read back as words (`GrownWords.getMem_eq_of_getByte`).
+  in its precondition and the result's buffer holding them, its capacity its length, in its postcondition
+  (`CloneSpecF`). The source must lie apart from the result's slot, which `clone` writes before `memcpy` reads the
+  source. The proof is `CloneT.usize_total`'s run with `memcpy`'s bytes read back as words
+  (`GrownWords.getMem_eq_of_getByte`).
 
   ## Main definitions
 
@@ -36,7 +37,7 @@ open Rv64mc.Proof.Runtime.CloneT
 
 /-- The result's buffer holding `ws` (sealed for the executor). -/
 @[irreducible] def Dst (ws : List Word) (regs : Reg → Word) (m' : MachineState) : Prop :=
-  WordsAt m' (vecPtr m' (regs .x10)) ws
+  WordsAt m' (vecPtr m' (regs .x10)) ws ∧ vecCap m' (regs .x10) = regs .x12
 
 /-- The functional precondition: `ClonePreT` and `Src`. -/
 def ClonePreF (env : Env) (ws : List Word) (regs : Reg → Word) (m : MachineState) : Prop :=
@@ -62,15 +63,23 @@ theorem ofF {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : CloneSpecF 
 variable {env : Env}
 
 /-- An empty source: the result holds no words. -/
-theorem dst_nil {ws : List Word} {regs : Reg → Word} {m m' : MachineState} (h : Src ws regs m)
-    (h0 : regs .x12 = 0#64) : Dst ws regs m' := by
+theorem dst_nil {ws : List Word} {regs : Reg → Word} {m M : MachineState} {v u w : Word} (h : Src ws regs m)
+    (h0 : regs .x12 = 0#64) (hv : v = regs .x12) (ha : (regs .x10).toNat + 24 < 2 ^ 64) :
+    Dst ws regs (((M.setMem (regs .x10) v).setMem (regs .x10 + 8#64) u).setMem (regs .x10 + 16#64) w) := by
   unfold Src at h
   obtain ⟨-, hl, -⟩ := h
   rw [h0] at hl
   have : ws = [] := List.eq_nil_of_length_eq_zero (by simpa using hl.symm)
   subst this
   unfold Dst
-  exact ⟨by simpa using (vecPtr m' (regs .x10)).isLt, fun k h => absurd h (by simp)⟩
+  refine ⟨⟨by simpa using (vecPtr _ (regs .x10)).isLt, fun k h => absurd h (by simp)⟩, ?_⟩
+  have e8 : (regs .x10 + 8#64).toNat = (regs .x10).toNat + 8 := toNat_add_ofNat (by omega)
+  have e16 : (regs .x10 + 16#64).toNat = (regs .x10).toNat + 16 := toNat_add_ofNat (by omega)
+  unfold vecCap
+  rw [show regs .x10 + BitVec.ofNat 64 Layouts.Vec.cap = regs .x10 from BitVec.add_zero _,
+    MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega),
+    MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega),
+    MachineState.getMem_setMem_eq, hv]
 
 /-- The callee-saved registers' five stores below `top` keep `NEXT` and every word below it. -/
 abbrev Saves (m : MachineState) (top v1 v2 v3 v4 v5 : Word) : MachineState :=
@@ -129,6 +138,7 @@ theorem dst_copy {ws : List Word} {regs : Reg → Word} {m m2 m3 : MachineState}
     (hsrc : Src ws regs m) (hn0 : ws.length ≠ 0) (hq8 : q.toNat % 8 = 0) (hs8 : (regs .x11).toNat % 8 = 0)
     (hqb : q.toNat + 8 * ws.length < 2 ^ 64) (hx : (regs .x10).toNat + 24 < 2 ^ 64)
     (hp : (m3.setMem (regs .x10 + 16#64) (regs .x12)).getMem (regs .x10 + 8#64) = q)
+    (hcap : vecCap (m3.setMem (regs .x10 + 16#64) (regs .x12)) (regs .x10) = regs .x12)
     (hcp : ∀ k, k < 8 * ws.length → m3.getByte (q + BitVec.ofNat 64 k) =
       (((m2.setMem (regs .x10) (regs .x12)).setMem (regs .x10 + 8#64) q).setMem (regs .x10 + 16#64)
         0#64).getByte (regs .x11 + BitVec.ofNat 64 k))
@@ -142,7 +152,7 @@ theorem dst_copy {ws : List Word} {regs : Reg → Word} {m m2 m3 : MachineState}
   unfold Dst vecPtr
   simp only [Layouts.Vec.ptr]
   rw [hp]
-  refine ⟨hqb, fun j hj => ?_⟩
+  refine ⟨⟨hqb, fun j hj => ?_⟩, hcap⟩
   have h16 : (regs .x10 + 16#64).toNat = (regs .x10).toNat + 16 := toNat_add_lt (by omega)
   have h8 : (regs .x10 + 8#64).toNat = (regs .x10).toNat + 8 := toNat_add_lt (by omega)
   have hqj : (q + BitVec.ofNat 64 (8 * j)).toNat = q.toNat + 8 * j := toNat_add_lt (by omega)
@@ -236,7 +246,7 @@ theorem usize_totalF (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Gen.All
   have hal' : HoldsT env p L.alloc.idx needA AllocPre (AllocPost env) (Stop := AbortStop) :=
     hal.mono_stop fun _ _ _ _ _ h => h.1
   rv_autoT hp with [hL] using [hal', hcp, hhe]
-  all_goals try exact dst_nil hpre_11 hc
+  all_goals try exact dst_nil hpre_11 hc (by first | rfl | exact hc.symm) hpre_7
   clone_closeF 3
   · have hl0 := src_len hpre_11
     have hsk := fun a => saves_keep (env := env) (m := m) (top := top) (a := a) (v1 := ret) (v2 := regs .x8)
@@ -245,6 +255,11 @@ theorem usize_totalF (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Gen.All
       (by
         have h16 : (regs .x10 + 16#64).toNat = (regs .x10).toNat + 16 := toNat_add_ofNat (by omega)
         rw [MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega), hp3])
+      (by
+        have h16 : (regs .x10 + 16#64).toNat = (regs .x10).toNat + 16 := toNat_add_ofNat (by omega)
+        unfold vecCap
+        rw [show regs .x10 + BitVec.ofNat 64 Layouts.Vec.cap = regs .x10 from BitVec.add_zero _,
+          MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega), hc3])
       (fun k hk => hret3_17 k (by rw [hsh]; omega)) (by omega) (fun j hj => ?_)
     have hsj : (regs .x11 + BitVec.ofNat 64 (8 * j)).toNat = (regs .x11).toNat + 8 * j := toNat_add_ofNat (by omega)
     rw [keep2_2 _ (.inl (lt_of_lt_of_eq (by omega) (congrArg BitVec.toNat (hsk 0#64).1.symm)))]
