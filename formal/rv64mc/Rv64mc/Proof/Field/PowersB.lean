@@ -52,7 +52,8 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   rv_autoT hp stop [118, 140] with [hL] using [hal, hmul, hhe]
   all_goals have hlim : env.stackLimit.toNat + 96 ≤ top.toNat := by omega
   any_goals have hov := SelectorPoint.ovf hc_1
-  all_goals have hown : env.Owned m top (regs .x10) Layouts.Vec.byteSize := ⟨by rw [← hpre_2]; exact hpre_6, hpre_7⟩
+  all_goals have hown : env.Owned m top (regs .x10) Layouts.Vec.byteSize :=
+    ⟨by rw [← hpre_2]; exact hpre_6, hpre_7⟩
   all_goals obtain ⟨hF0, hS0⟩ := saved_frame (ret := ret) (regs := regs) hlim hpre_5 hpre_4
   · -- `n = 0`: the empty header copied
     obtain ⟨hF1, hS1, -⟩ := pro_frame (c := 0#64) (q := 8#64) (l := 0#64) hlim hF0 hS0

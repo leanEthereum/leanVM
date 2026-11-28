@@ -6,15 +6,18 @@
 
   * `powersB`: `powers` with no abort under `Fits` of `powBudget` (`PowersB.specB`), over `NEXT`'s data reference
     (`hnext`), the clmul table (`hd`) and `BoolB1a.allocW`.
+  * `concatVecEB`: `<[Vec<E>] as Concat<E>>::concat` over two vectors with no abort under `Fits` of `cvBudget`
+    (`ConcatVecEB.SpecB`), over `hnext`, `BoolB1a.allocW` and `BoolB1a4.specExtendEW`.
 
   ## Main results
 
-  * `powersB`, `powersW`
+  * `powersB`, `powersW`, `concatVecEB`, `concatVecEW`
 -/
 
 import Rv64mc.Table.BoolB1a4
 import Rv64mc.Table.BoolB1bI
 import Rv64mc.Proof.Field.PowersB
+import Rv64mc.Proof.Runtime.ConcatVecEB
 
 namespace Rv64mc.Table.BoolB1b3
 
@@ -38,6 +41,23 @@ theorem powersW (hd : FieldT.ClmulTable env) :
   HoldsT.within (Pre := PowersB.PreB) (B := PowersB.powBudget) (powersB env hnext hd)
     (fun hE => powersB (env.lowerHeap hE) hnext hd) fun _ _ _ _ _ h hE => PowersB.preB_lower h hE
 
+/-- **`<[Vec<E>] as Concat<E>>::concat` with no abort** (function 110). -/
+theorem concatVecEB :
+    ConcatVecEB.SpecB env (liftProg fns) Idx.Alloc.Slice.SliceVecE.AsConcatE.Concat
+      Needs.Alloc.Slice.SliceVecE.AsConcatE.Concat :=
+  ConcatVecEB.total env _ _ Alloc.Slice.SliceVecE.AsConcatE.Concat.link
+    Alloc.Slice.SliceVecE.AsConcatE.Concat.tmpl_eq Alloc.Slice.SliceVecE.AsConcatE.Concat.wf (by decide) (by decide)
+    (by decide) (BoolB1a.allocW env hnext) (BoolB1a4.specExtendEW env hnext) (RuntimeT.handleError env)
+
+theorem concatVecEW :
+    HoldsT env (liftProg fns) Idx.Alloc.Slice.SliceVecE.AsConcatE.Concat Needs.Alloc.Slice.SliceVecE.AsConcatE.Concat
+      (ConcatVecEB.PreB env)
+      (fun regs m r' m' => ConcatVecET.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + ConcatVecEB.cvBudget regs m)
+      Spec.Runtime.SretVecOut :=
+  HoldsT.within (Pre := ConcatVecEB.PreB) (B := ConcatVecEB.cvBudget) (concatVecEB env hnext)
+    (fun hE => concatVecEB (env.lowerHeap hE) hnext) fun _ _ _ _ _ h hE => ConcatVecEB.preB_lower h hE
+
 end Rv64mc.Table.BoolB1b3
 
 /-- info: 'Rv64mc.Table.BoolB1b3.powersB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -47,3 +67,11 @@ end Rv64mc.Table.BoolB1b3
 /-- info: 'Rv64mc.Table.BoolB1b3.powersW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1b3.powersW
+
+/-- info: 'Rv64mc.Table.BoolB1b3.concatVecEB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b3.concatVecEB
+
+/-- info: 'Rv64mc.Table.BoolB1b3.concatVecEW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b3.concatVecEW
