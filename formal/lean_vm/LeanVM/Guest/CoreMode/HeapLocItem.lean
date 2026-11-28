@@ -37,12 +37,42 @@ def factOf (T : Tabs) (r : ℕ) : HFact := .lt (dec T (lane T.F (3 * r))) (dec T
 /-- The fact of `E` row `r`. -/
 def envOf (T : Tabs) (r : ℕ) : HFact := .env (lane T.E (3 * r)) (dec T (lane T.E (3 * r + 1)))
 
+/-- The fact of `A` row `r`, `pk3 d a b`: `d`'s word is `a`'s plus `b`'s. -/
+def sumOf (T : Tabs) (r : ℕ) : HFact :=
+  .sum (lane T.A (2 * r) % 2097152) (baseC (lane T.A (2 * r) / 2097152 % 2097152))
+    (baseC (lane T.A (2 * r) / 4398046511104))
+
+/-- The row count of table `i`: `0` `W`, `1` `R`, `2` `F`, `3` `E`, else `A`. -/
+def cnt (T : Tabs) : ℕ → ℕ
+  | 0 => T.nW
+  | 1 => T.nR
+  | 2 => T.nF
+  | 3 => T.nE
+  | _ => T.nA
+
+/-- The scope lane of row `r` of table `i`. -/
+def scOf (T : Tabs) : ℕ → ℕ → ℕ
+  | 0, r => lane T.W (2 * r + 1)
+  | 1, r => lane T.R (5 * r + 4)
+  | 2, r => lane T.F (3 * r + 2)
+  | 3, r => lane T.E (3 * r + 2)
+  | _, r => lane T.A (2 * r + 1)
+
+/-- The fact of row `r` of table `i`. -/
+def rowF (T : Tabs) : ℕ → ℕ → HFact
+  | 0, r => .w (dec T (lane T.W (2 * r)))
+  | 1, r => .run (runOf T r)
+  | 2, r => factOf T r
+  | 3, r => envOf T r
+  | _, r => sumOf T r
+
 /-- **The rows live at `q` hold there.** -/
 structure GoodAt (T : Tabs) (S : Sem) (q : ℕ) : Prop where
   W : ∀ r < T.nW, live (lane T.W (2 * r + 1)) q = true → S.Hd (.w (dec T (lane T.W (2 * r)))) q
   R : ∀ r < T.nR, live (lane T.R (5 * r + 4)) q = true → S.Hd (.run (runOf T r)) q
   F : ∀ r < T.nF, live (lane T.F (3 * r + 2)) q = true → S.Hd (factOf T r) q
   E : ∀ r < T.nE, live (lane T.E (3 * r + 2)) q = true → S.Hd (envOf T r) q
+  A : ∀ r < T.nA, live (lane T.A (2 * r + 1)) q = true → S.Hd (sumOf T r) q
   P : ∀ k < T.nP, S.Hd (.w (dec T (lane T.P k))) q
 
 /-- Adding one to the cell `x` does not carry into its id. -/
@@ -306,12 +336,12 @@ theorem defE_const (h0 : B0 T) {x r1 c : ℕ} (h : defItem T x 10 q r1 c = true)
 
 /-- **A base** (kind 13): `E[r1]`'s cell is its value's base, of scope `FULL`, its fact holding everywhere. -/
 theorem defE_base {x r1 c : ℕ} (h : defItem T x 13 q r1 c = true) :
-    r1 < T.nE ∧ lane T.E (3 * r1 + 2) = FULL ∧ ∀ W, (envOf T r1).Holds S.rd W S.σ := by
+    r1 < T.nE ∧ lane T.E (3 * r1 + 2) = FULL ∧ ∀ rd W σ, (envOf T r1).Holds rd W σ := by
   unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 13 7 = false from rfl, show Nat.beq 13 8 = false from rfl,
     show Nat.beq 13 9 = false from rfl, show Nat.beq 13 10 = false from rfl, show Nat.beq 13 11 = false from rfl,
     show Nat.beq 13 13 = true from rfl, Bool.cond_false, Bool.cond_true, Bool.and_eq_true] at h
-  refine ⟨blt_t h.1.1, beq_t h.2, fun W ↦ ?_⟩
+  refine ⟨blt_t h.1.1, beq_t h.2, fun rd W σ ↦ ?_⟩
   unfold envOf
   rw [dec_isBase h.1.2, show (⟨[(lane T.E (3 * r1), 1)], 0⟩ : CCell) = baseC (lane T.E (3 * r1)) from rfl]
   exact HFact.env_base _
@@ -353,18 +383,15 @@ theorem defW_load (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c =
   · exact absurd (beq_t hw) hn
   · exact ⟨blt_t hw.1.1, beq_t hw.1.2, beq_t hw.2⟩
 
-/-- **The rows' meanings give the rows live at a run position.** -/
-theorem goodAt_of (hW : ∀ r < T.nW, S.RowOk (.w (dec T (lane T.W (2 * r)))) (lane T.W (2 * r + 1)))
-    (hR : ∀ r < T.nR, S.RowOk (.run (runOf T r)) (lane T.R (5 * r + 4)))
-    (hF : ∀ r < T.nF, S.RowOk (factOf T r) (lane T.F (3 * r + 2)))
-    (hE : ∀ r < T.nE, S.RowOk (envOf T r) (lane T.E (3 * r + 2)))
-    (hP : ∀ k < T.nP, ∀ q, S.Hd (.w (dec T (lane T.P k))) q) {q : ℕ} (hr : S.Runs q) (hm : S.HM q) :
-    GoodAt T S q where
-  W r h1 h2 := (hW r h1).1 q (live_iff.mp h2).1 (live_iff.mp h2).2 hr hm
-  R r h1 h2 := (hR r h1).1 q (live_iff.mp h2).1 (live_iff.mp h2).2 hr hm
-  F r h1 h2 := (hF r h1).1 q (live_iff.mp h2).1 (live_iff.mp h2).2 hr hm
-  E r h1 h2 := (hE r h1).1 q (live_iff.mp h2).1 (live_iff.mp h2).2 hr hm
-  P k h := hP k h q
+/-- **The rows live at `q`, each holding there, and the preconditions' rows.** -/
+theorem goodAt_of (h : ∀ i ≤ 4, ∀ r < cnt T i, live (scOf T i r) q = true → S.Hd (rowF T i r) q)
+    (hP : ∀ k < T.nP, S.Hd (.w (dec T (lane T.P k))) q) : GoodAt T S q where
+  W r h1 h2 := h 0 (by omega) r h1 h2
+  R r h1 h2 := h 1 (by omega) r h1 h2
+  F r h1 h2 := h 2 (by omega) r h1 h2
+  E r h1 h2 := h 3 (by omega) r h1 h2
+  A r h1 h2 := h 4 (by omega) r h1 h2
+  P := hP
 
 /-- **A heap hint's run** (kind 15, `hint` writing `len = J` words from `ptr·g^r3`): `R[r1]` is the run of its
 cells, of scope `X`. -/
