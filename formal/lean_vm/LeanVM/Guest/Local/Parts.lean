@@ -224,7 +224,7 @@ theorem step_spec {G : Check.Glob} {C : Check.Cert} {st st' : LCert.St} {q : ℕ
       ((st1.tl = 0 ∨ q < st1.tl) ∨ st1.tl = q ∧ (LCert.retNil s = true ∨ rCtl y = 1 ∧ sKind y = 7)) ∧
       ((∃ a st2, s = .atom a ∧ rCtl y = 0 ∧ D.enter st1 (AtomRec.ofNat y).blk c y q = some st2 ∧
           D.cross st2 q = some st' ∧
-          D.atomOk C.facts (AtomRec.ofNat y) st'.cs st'.lim a = true ∧ D.lastOk st' q st'.lo = true) ∨
+          D.atomOk C.facts (AtomRec.ofNat y) st'.cs (D.lim st') a = true ∧ D.lastOk st' q st'.lo = true) ∨
         (∃ st2 st3 lo, (∀ a, s ≠ .atom a) ∧ rCtl y = 1 ∧ LCert.kindOk (sKind y) s = true ∧
           D.enter st1 (sBlk y) c y q = some st2 ∧ D.cross st2 q = some st3 ∧ D.ctlOk G C st3 q y s = some lo ∧
           st' = st3.set lo (D.pbAfter G C st3 y s) (LCert.tlAfter y q s))) := by

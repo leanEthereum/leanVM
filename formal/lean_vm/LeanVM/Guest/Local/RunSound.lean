@@ -73,10 +73,10 @@ section Defs
 variable (D : LCert) (code : List OffsetInstruction) (P : Spots)
 
 /-- From `o`, block `b`'s run leaves by its exit: straight on to the next cut (the body, segment
-`i`) or the join, or straight to an exit `JUMP` at `w` taken to the join (nodes `n0` to
+`i`, a cut not at a chained `match`) or the join, or straight to an exit `JUMP` at `w` taken to the join (nodes `n0` to
 `n2`), the jump a hop of the layout. -/
 def Exit (i b o : ℕ) : Prop :=
-  if b = 0 then i < P.m ∧ o ≤ P.cutPos (i + 1) ∧ Straight D o (P.cutPos (i + 1))
+  if b = 0 then i < P.m ∧ P.cutPos (i + 1) ≠ done ∧ o ≤ P.cutPos (i + 1) ∧ Straight D o (P.cutPos (i + 1))
   else (o ≤ P.jn b ∧ Straight D o (P.jn b)) ∨
     ∃ w n0 n1 n2, o ≤ w ∧ Straight D o w ∧ D.goesN w b (P.jn b) n0 n1 n2 = true ∧ Layout.Hop D.lay w (P.jn b)
 
@@ -110,12 +110,16 @@ def ChainAt (q o : ℕ) : Prop :=
 
 /-- Where the run of block `b` at position `q`, `ss` left, is: before the next anchor, straight on
 to it; at a chain jump into the next control statement, a chained `match`; or landed past the
-block. -/
+block, or, the body's at a cut at a chained `match` (offset `done`), at a chain jump into it, past
+the block's atoms' witnesses. -/
 def Stop (i b q : ℕ) (ss : List Stmt) (o : ℕ) : Prop :=
   match firstCtl q ss with
   | some q' => if sKind (D.recAt q') = 7 then ChainAt D L fp q' o
     else o ≤ D.anchorAt q' ∧ Straight D o (D.anchorAt q')
-  | none => o = P.land i b ∧ (b = 0 → i < P.m)
+  | none => if b = 0 ∧ P.cutPos (i + 1) = done then
+      i < P.m ∧ rCtl (D.recAt (q + sizeL ss)) = 1 ∧ sKind (D.recAt (q + sizeL ss)) = 7 ∧
+        ChainAt D L fp (q + sizeL ss) o ∧ P.al i 0 ≤ o
+    else o = P.land i b ∧ (b = 0 → i < P.m)
 
 /-- The bounds after the calls before position `q` of the contexts holding it hold: each the
 callee's post bounds on the call's cells (`LCert.pbAfter`). -/
@@ -234,26 +238,45 @@ theorem ahead_go (B : Base D code L fp entry F) {G : Glob} {C : Cert} {i b q o k
     exact ⟨b, o, k, hb, hc, hS, hkb, hk, by unfold Stop; simp only [hfc, hA.1, ↓reduceIte]; exact hA.2, hpo⟩
   | none =>
     rw [hfc] at hA
-    have stop : ∀ o', o' = P.land i b → (b = 0 → i < P.m) → ∀ k', k' ≤ k →
+    have stop : ∀ o', ¬ (b = 0 ∧ P.cutPos (i + 1) = done) → o' = P.land i b → (b = 0 → i < P.m) → ∀ k', k' ≤ k →
         Seen D.lay (OffHolds L fp entry code) b o' →
         SafeReached guestProgram L k' ⟨addressOfIndex (entry + o'), fp⟩ → RunR D code P L fp entry Kb G C i c q ss :=
-      fun o' ho' hm k' hk' hS' hs' ↦ ⟨b, o', k', hb, hc, hS', by omega, hs', by unfold Stop; rw [hfc]; exact ⟨ho', hm⟩, hpo⟩
+      fun o' hd ho' hm k' hk' hS' hs' ↦ ⟨b, o', k', hb, hc, hS', by omega, hs', by
+        unfold Stop; rw [hfc]; simp only [hd, ↓reduceIte]; exact ⟨ho', hm⟩, hpo⟩
     unfold Exit at hA
     by_cases hb0 : b = 0
     · simp only [hb0, ↓reduceIte] at hA
-      obtain ⟨hm, hz, hs⟩ := hA
+      obtain ⟨hm, hd, hz, hs⟩ := hA
       obtain ⟨k', hk', hS', hs'⟩ := B.straight hz hs hS hk
-      exact stop _ (by simp [Spots.land, hb0]) (fun _ ↦ hm) k' hk' hS' hs'
+      exact stop _ (fun h ↦ hd h.2) (by simp [Spots.land, hb0]) (fun _ ↦ hm) k' hk' hS' hs'
     · simp only [hb0, ↓reduceIte] at hA
       have hl : P.land i b = P.jn b := by simp [Spots.land, hb0]
       rcases hA with ⟨hz, hs⟩ | ⟨w, n0, n1, n2, hz, hs, hg, hh⟩
       · obtain ⟨k', hk', hS', hs'⟩ := B.straight hz hs hS hk
-        exact stop _ hl.symm (fun h ↦ absurd h hb0) k' hk' hS' hs'
+        exact stop _ (fun h ↦ hb0 h.1) hl.symm (fun h ↦ absurd h hb0) k' hk' hS' hs'
       · obtain ⟨k', hk', hS', hs'⟩ := B.straight hz hs hS hk
         obtain ⟨k'', rfl, hO, hs''⟩ := goesN_go B hg hS'.1 hs'
-        exact stop _ hl.symm (fun h ↦ absurd h hb0) k'' (by omega)
+        exact stop _ (fun h ↦ hb0 h.1) hl.symm (fun h ↦ absurd h hb0) k'' (by omega)
           (hS'.hop B.lay hO hh) hs''
 
+
+/-- **Past a block's statements**, other than the body's at a cut at a chained `match`, the run
+landed past the block. -/
+theorem stop_nil {i b q o : ℕ} (hd : b ≠ 0 ∨ P.cutPos (i + 1) ≠ done) (h : Stop D P L fp i b q [] o) :
+    o = P.land i b ∧ (b = 0 → i < P.m) := by
+  unfold Stop at h
+  simp only [firstCtl] at h
+  have : ¬ (b = 0 ∧ P.cutPos (i + 1) = done) := by rintro ⟨h1, h2⟩; exact hd.elim (· h1) (· h2)
+  simpa only [this, ↓reduceIte] using h
+
+/-- Past an atom, the run is where it was. -/
+theorem stop_atom {i b q o : ℕ} {a : Core.Atom} {ss : List Stmt} (h : Stop D P L fp i b q (.atom a :: ss) o) :
+    Stop D P L fp i b (q + 1) ss o := by
+  unfold Stop at h ⊢
+  simp only [firstCtl] at h
+  have he : q + sizeL (Stmt.atom a :: ss) = q + 1 + sizeL ss := by simp only [sizeL, size]; omega
+  rw [he] at h
+  exact h
 
 /-- **At a control statement other than a chained `match`**, the run is before its anchor, straight
 on to it. -/
@@ -403,11 +426,16 @@ theorem atom_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
       a.Holds L.read (valG L fp C) := fun hB ↦
     val_eq_valG hcells ▸ atomOk_holds_block B.lay B.lanes B.pows B.env B.fpOne B.nodes hB hob
   refine ⟨fun ⟨b, o, k, h1, h2, h3, h4, h5, h6, hpo⟩ ↦
-    ⟨b, o, k, h1, h2, h3, h4, h5, h6, posts_succ hpo hat fun _ _ _ ↦ Stmt.noConfusion⟩, fun h ↦ hB ?_⟩
-  rcases h with ⟨b, o, k, hb, hcb, hS, -, -, ⟨ho, -⟩, -⟩ | ⟨-, b, f, hb, hcb, -, hS, hcl⟩
+    ⟨b, o, k, h1, h2, h3, h4, h5, stop_atom h6, posts_succ hpo hat fun _ _ _ ↦ Stmt.noConfusion⟩, fun h ↦ hB ?_⟩
+  rcases h with ⟨b, o, k, hb, hcb, hS, -, -, hstop, -⟩ | ⟨-, b, f, hb, hcb, -, hS, hcl⟩
   · obtain rfl := (blk_eq hinj hg hat hsc hb hcb).trans hsb
-    rw [← ho] at hle
-    exact (hS.2 _ (anc_self B.lay hb)).2.mono hle
+    have hal : P.al i rb ≤ o := by
+      unfold Stop at hstop
+      simp only [firstCtl] at hstop
+      split_ifs at hstop with hd
+      · rw [hd.1]; exact hstop.2.2.2.2
+      · rw [hstop.1]; exact hle
+    exact (hS.2 _ (anc_self B.lay hb)).2.mono hal
   · obtain rfl := (blk_eq hinj hg hat hsc hb hcb).trans hsb
     intro w r hr hin hw
     by_cases hwf : w < f + 1
@@ -511,7 +539,7 @@ theorem join_ok (B : Base D code L fp entry F) {G : Glob} {C : Cert} {i x b ρ t
     ArmsJoin (RunR D code P L fp entry Kb G C i) (FinR D code P L fp entry i) c cs j rest := by
   intro c' hc'
   constructor
-  · rintro ⟨b', o, k, hb', hcb', hS, hkb, hk, ⟨ho, -⟩, hpo⟩
+  · rintro ⟨b', o, k, hb', hcb', hS, hkb, hk, hstop, hpo⟩
     obtain ⟨hjn, hanc, -⟩ := harms b' hb' (hcb' ▸ hc')
     obtain ⟨h1, h1', h2⟩ := hcsj _ hc'
     have hb0 : b' ≠ 0 := by
@@ -521,7 +549,7 @@ theorem join_ok (B : Base D code L fp entry F) {G : Glob} {C : Cert} {i x b ρ t
       have := B.rootSa
       simp only [Block.ctx] at *
       omega
-    have : o = ρ := by rw [ho, ← hjn]; simp [Spots.land, hb0]
+    have : o = ρ := by rw [(stop_nil (.inl hb0) hstop).1, ← hjn]; simp [Spots.land, hb0]
     subst this
     exact ahead_go B hb hcb (hS.up B.lay hb hanc) hkb hk hA (posts_in hpo hat hns (by omega) h2 hj.le
       fun _ _ _ hS _ _ ↦ hj ▸ (atS_ctx hS).2.2.2.2)

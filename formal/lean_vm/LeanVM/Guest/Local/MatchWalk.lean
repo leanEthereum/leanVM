@@ -225,8 +225,8 @@ theorem MatchChk.cs_lt {code : List OffsetInstruction} (hY : D.lay.ok = true) (h
 /-- **What the walk gives a `match`'s transfer**, at position `q` of context `c` in segment `i`: its
 check in a state of the block, at cut `i`, the bounds it keeps after earlier calls; each arm's run
 ahead from its start; unchained, the block's run ahead from the join and the arms landing there;
-chained, a control statement next, each block of an arm's context landing at an arm's chain jump,
-inside the block, and no arm returning. -/
+chained, a control statement next, or the segment's end at a cut there (offset `done`), each block
+of an arm's context landing at an arm's chain jump, inside the block, and no arm returning. -/
 @[expose] def MatchObl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (v : V)
     (arms : List (List Stmt)) (rest : List Stmt) : Prop :=
   ∃ st lo base o, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ st.ci = i ∧ MatchChk D G C st q v arms lo base o ∧
@@ -235,7 +235,9 @@ inside the block, and no arm returning. -/
       (D.lay.blk (D.armBlk (sArm0 (D.recAt q)) k)).cs) ∧
     (sB (D.recAt q) ≠ done → Ahead D P i st.b (q + 1 + sizeA arms) rest (sB (D.recAt q)) ∧
       ArmsOk D P i c (armCtxs q (q + 1) arms) o st.b (sB (D.recAt q))) ∧
-    (sB (D.recAt q) = done → (∃ s' rest', rest = s' :: rest' ∧ ∀ a, s' ≠ .atom a) ∧
+    (sB (D.recAt q) = done → ((∃ s' rest', rest = s' :: rest' ∧ ∀ a, s' ≠ .atom a) ∨
+        (rest = [] ∧ st.b = 0 ∧ i < P.m ∧ P.cutPos (i + 1) = done ∧
+          P.al i 0 = (D.lay.blk (sArm0 (D.recAt q))).cs)) ∧
       (∀ b' < D.lay.nb, (D.lay.blk b').ctx ∈ armCtxs q (q + 1) arms → ∃ k < arms.length,
         P.jn b' = xXt (D.ext (D.armBlk (sArm0 (D.recAt q)) k)) ∧ (D.lay.blk b').par = st.b) ∧
       ∀ c' ∈ armCtxs q (q + 1) arms, ¬ RetIn P c')
@@ -313,11 +315,11 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (SE : Se
         cases hS with
         | arm h => exact atA_le h ex h2))
   · by_cases hJ : sB (D.recAt q) = done
-    · obtain ⟨⟨s', rest', rfl, hs'⟩, hland, hnr⟩ := hchain hJ
-      obtain ⟨hqe, -, h7, -, -⟩ := hM.next hJ
+    · obtain ⟨hnext, hland, hnr⟩ := hchain hJ
+      obtain ⟨hqe, hctl, h7, -, -⟩ := hM.next hJ
       intro c' hc'
       refine ⟨fun hR ↦ ?_, fun hF ↦ absurd hF.1 (hnr c' hc')⟩
-      obtain ⟨b', o', k, hb', hcb', hS', hkb, hk, ⟨ho', -⟩, hpo'⟩ := hR
+      obtain ⟨b', o', k, hb', hcb', hS', hkb, hk, hst', hpo'⟩ := hR
       have hbc := armCtxs_bound c' hc'
       have hca : q < c'.a := by
         obtain ⟨kk, -, rfl⟩ := mem_armCtxs hc'
@@ -328,6 +330,7 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (SE : Se
         have := congrArg Ctx.a hcb'
         simp only [Block.ctx] at this
         omega
+      obtain ⟨ho', -⟩ := stop_nil (.inl hb0) hst'
       obtain ⟨kk, hkk, hjn, hpar⟩ := hland b' hb' (hcb' ▸ hc')
       obtain ⟨-, _, hcO⟩ := (hA.arm kk hkk).chain hJ
       obtain ⟨hce, -, oc, t, of, hjx, hnz, hfr, Bψ, hfx, base', hbase, hbeq, hbd⟩ := chainOk_spec hcO
@@ -351,8 +354,21 @@ theorem match_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (SE : Se
         have := Layout.blk_par B.lay hb' (Nat.pos_of_ne_zero hb0)
         rw [hpar] at this
         exact ⟨by omega, lt_of_lt_of_le this.2.1 this.2.2.1⟩
-      exact ⟨st.b, _, k, hg.blk, hg.ctx.trans hsc, hS'.up B.lay hg.blk hanc, hkb, hk, stop_of_chain hs' h7 hch,
+      refine ⟨st.b, _, k, hg.blk, hg.ctx.trans hsc, hS'.up B.lay hg.blk hanc, hkb, hk, ?_,
         posts_in hpo' hat hns (by omega) (by omega) hsz.le fun _ _ _ hS _ _ ↦ hsz ▸ (atS_ctx hS).2.2.2.2⟩
+      rcases hnext with ⟨s', rest', rfl, hs'⟩ | ⟨rfl, hb0', him, hcp, hal⟩
+      · exact stop_of_chain hs' h7 hch
+      · -- the segment ends at a cut at the chained `match`: past the first arm's start, at the jump
+        unfold Stop
+        simp only [firstCtl, hb0', hcp, and_self, ↓reduceIte, sizeL, Nat.add_zero]
+        refine ⟨him, hctl, h7, hch, ?_⟩
+        obtain ⟨-, r, hr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
+        have := (Layout.run_range B.lay hr).1
+        rw [hrb, (hA.arm kk hkk).cs] at this
+        have h0 := (hA.arm 0 (by omega)).cs
+        have := (hcov 0 kk (Nat.zero_le _) hkk.le).1
+        rw [hal]
+        exact (h0.trans rfl).le.trans (by omega)
     · obtain ⟨hAj, harms⟩ := hjoin hJ
       exact join_ok B hat hns hsz (fun c' hc' ↦ by have := armCtxs_bound c' hc'; omega) hg.blk (hg.ctx.trans hsc)
         harms hAj
@@ -534,7 +550,7 @@ theorem matchObl_of (hnd : D.lay.n < done) {i q : ℕ} {v : V} {arms : List (Lis
       refine ⟨by rw [hAk.cs, ← h00]; exact (hcov 0 k (Nat.zero_le _) hk.le).1, fun w r hr hxw hwal hin ↦ ?_, q', vs,
         c', by omega, by omega, hat'⟩
       -- the offsets after `o` up to the block's limit are the arms', which end at the block's end
-      have hal := al_le_ce hP (i := i) hg.blk
+      have hal := al_ce hP hg.blk hr hwal
       have hcv := hcov 0 arms.length (Nat.zero_le _) le_rfl
       rw [hA.ends hJ, hJe, hg.ce, h00] at hcv
       obtain ⟨c0, hc0, hin0, h3, -⟩ := hcv.2 w (by omega) (by omega)
@@ -548,22 +564,21 @@ theorem matchObl_of (hnd : D.lay.n < done) {i q : ℕ} {v : V} {arms : List (Lis
     refine ⟨?_, fun b' hb' hmem ↦ ?_, fun c' hc' hret ↦ ?_⟩
     · cases rest with
       | cons s' rest' =>
-        refine ⟨s', rest', rfl, fun a ha ↦ ?_⟩
+        refine .inl ⟨s', rest', rfl, fun a ha ↦ ?_⟩
         subst ha
         obtain ⟨st2, lo2, -, -, -, -, -, hs2, -⟩ := hP.walks _ _ _ hrest.head
         have := hs2.2.2.2.2
         rw [← hsz] at this
         omega
       | nil =>
-        exfalso
         simp only [sizeL, Nat.add_zero] at hseg harm
         by_cases hb0 : sBlk (D.recAt q) = 0
         · have hE := hseg hb0
           have hc : c = bodyCtx cf.body := by rw [← hsc, ← hg.ctx, hsb, hb0, hP.root.2]; rfl
           unfold segEnd at hE
           split_ifs at hE with him
-          · -- a cut at the chained `match`: the walk crosses it to an offset of the code, not `done`
-            obtain ⟨hlen, -, hlt, hpos⟩ := cutsOk_spec hP.cuts
+          · -- a cut at the chained `match`, crossed with the run nowhere: offset `done`
+            obtain ⟨hlen, -, -, hpos⟩ := cutsOk_spec hP.cuts
             have hk : i < D.cuts.length := by omega
             have hcut : D.cuts[i].1 = q + 1 + sizeA arms := by rw [hpos i hk, ← hE, hsz]
             obtain ⟨s2, c2, hat2⟩ := atL_exists cf.body (bodyCtx cf.body) 0 (q + 1 + sizeA arms) (Nat.zero_le _)
@@ -571,15 +586,23 @@ theorem matchObl_of (hnd : D.lay.n < done) {i q : ℕ} {v : V} {arms : List (Lis
             obtain ⟨st2, lo2, -, -, hX, -, -, hs2, -⟩ := hP.walks _ _ _ hat2
             rw [← hcut] at hX
             obtain ⟨hlo2, -⟩ := cut_cross hP hk hX
-            have hle := cuts_le_n hP.cuts _ (List.getElem_mem hk)
-            cases s2 with
-            | atom a => have := hs2.2.2.2.2; omega
-            | match_ v' arms' =>
-              have := ctlOk_chained_lo hs2.2.1 h7
-              unfold done at hnd this; omega
-            | _ => have := hs2.2.2.2; rw [h7] at this; simp [LCert.kindOk] at this
+            have hd : D.cuts[i].2 = done := by
+              cases s2 with
+              | atom a => have := hs2.2.2.2.2; omega
+              | match_ v' arms' => rw [← hlo2]; exact ctlOk_chained_lo hs2.2.1 h7
+              | _ => have := hs2.2.2.2; rw [h7] at this; simp [LCert.kindOk] at this
+            have hci : D.cuts[i]? = some D.cuts[i] := List.getElem?_eq_getElem hk
+            refine .inr ⟨rfl, hsb.trans hb0, by simp only [LCert.spots]; omega, ?_, ?_⟩
+            · simp only [LCert.spots, Nat.add_sub_cancel]
+              rw [List.getD_eq_getElem?_getD, hci, Option.getD_some, hd]
+            · simp only [LCert.spots, ↓reduceIte]
+              rw [hci, Option.elim_some]
+              unfold LCert.cutLim
+              rw [Layout.beq_t hd, Bool.cond_true]
+              simp only [recAtP_eq]
+              rw [hcut, (hM.next hJ).2.2.2.1]
           · rw [hc] at hqe; simp only [bodyCtx] at hqe; omega
-        · have := harm hb0; omega
+        · exfalso; have := harm hb0; omega
     · obtain ⟨k, hk, hjn', hpar, -, -⟩ := share b' hb' hmem
       obtain ⟨-, _, hcO⟩ := (hA.arm k hk).chain hJ
       exact ⟨k, hk, by simp only [LCert.spots]; rw [hjn', (chainOk_spec hcO).2.1], hpar⟩

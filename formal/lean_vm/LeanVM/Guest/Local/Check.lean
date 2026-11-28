@@ -64,7 +64,7 @@ before it, and is there (`cross`). A control statement's anchor is straight
 on from `lo` (`straight`, by `laneNA`), and `lo` becomes where the statement resumes; at a block's
 last position its exit is straight on from `lo` (`exitAt`), or the block returned. An atom's
 witnesses (`AtomRec.wit`) must each be an instruction whose block's range holds the atom's block's
-start and that lies before the block's limit (`witAt`, `St.lim`: the block's deadline, the next
+start and that lies before the block's limit (`witAt`, `lim`: the block's deadline, the next
 cut's offset in the body; the run passes it, `Layout.visits`), and the instructions must imply
 the atom on its values' cells (`atomOk`, the cases of `Check.atomOk`).
 A control statement's anchor is a `JUMP` on its block's path whose target registers its nodes
@@ -618,9 +618,10 @@ noncomputable def cutsFrom : List Stmt → ℕ → ℕ → List ℕ → List (�
           else rest (k + 1) (p + size s) ts ps) ts)
 
 /-- **The cuts** (`LCert.cuts`): one per `Cert.cuts`, at its start's position, the starts
-increasing, each offset in the code. -/
+increasing, each offset in the code or `done` (a cut at a chained `match`, the run at none of its
+offsets). -/
 noncomputable def cutsOk (C : Check.Cert) (cf : Fn) : Bool :=
-  cutsFrom cf.body 0 0 (C.cuts.map (·.start)) D.cuts && D.cuts.all (fun r ↦ Nat.ble r.2 D.lay.n)
+  cutsFrom cf.body 0 0 (C.cuts.map (·.start)) D.cuts && D.cuts.all (fun r ↦ Nat.ble r.2 D.lay.n || Nat.beq r.2 done)
 
 /-- **The header**: the entry, the numbers of parameters and returns, `main`, as the code, the core
 function and the certificate have them; the parameters in the cells from `2`; the body ending in a
@@ -721,9 +722,13 @@ noncomputable def cross (st : St) (q : ℕ) : Option St :=
         else some st) cr) st
 
 /-- The offset the current block's atoms' witnesses lie before: the next cut's in the body, else
-the block's deadline. -/
-def St.lim (st : St) : ℕ :=
-  bif Nat.beq st.b 0 then List.rec (motive := fun _ ↦ ℕ) st.dl (fun r _ _ ↦ r.2) st.cr else st.dl
+the block's deadline. A cut at a chained `match` (offset `done`) gives the start of the first arm
+of the `match` it chains from (`sPrev` of the cut's record), which the run is past at its chain jump. -/
+noncomputable def lim (st : St) : ℕ :=
+  bif Nat.beq st.b 0 then
+    List.rec (motive := fun _ ↦ ℕ) st.dl
+      (fun r _ _ ↦ bif Nat.beq r.2 done then (D.lay.blk (sArm0 (D.recAtP (sPrev (D.recAtP r.1))))).cs else r.2) st.cr
+  else st.dl
 
 /-- The state with the run at `lo`, the bounds `pb`, the tail position `tl`. -/
 noncomputable def St.set (st : St) (lo : ℕ) (pb : List (ℕ × ℕ × ℕ)) (tl : ℕ) : St :=
@@ -946,9 +951,10 @@ block of the statement's (parent, branch, context from `p`), starting at `o` whe
 its table slot its start; leaving by a return, by falling through into `J`, or by a `JUMP` to `J`
 at its last offset (its nodes three of the side list from `i`), its join `J`; or, its arms chained
 (`J = done`), each leaving by the next `match`'s table jump (`chainOk`, record `nx`), its atoms'
-deadline by that jump; an arm with statements a block with statements, one without leaving from its
-start; one that may return only when `last` (the `match` ending a block that may return); the last
-ending at `J`, or, chained, where the next `match`'s arms start. -/
+deadline before it; an arm with
+statements a block with statements, one without leaving from its start; one that may return only
+when `last` (the `match` ending a block that may return); the last ending at `J`, or, chained,
+where the next `match`'s first arm starts. -/
 noncomputable def armsOk (G : Check.Glob) (C : Check.Cert) (st : St) (q base J : ℕ) (last : Bool) (nx : ℕ) :
     ℕ → ℕ → ℕ → ℕ → ℕ → List (List Stmt) → Bool
   | _, _, _, o, _, [] => bif Nat.beq J done then Nat.beq o (D.lay.blk (sArm0 nx)).cs else Nat.beq o J
@@ -1084,8 +1090,10 @@ noncomputable def ctlOk (G : Check.Glob) (C : Check.Cert) (st : St) (q y : ℕ) 
       okThen (D.straight st.lo x && Nat.beq oc (D.cellAt c) && D.nodeIs (sNode y 0) x od 1 (sB y) &&
         bif Nat.beq (sKind y) 6 then
           -- a tail call: the next statement, the block's last, `ret []` (`step`), the block's atoms before `x + 1`
-          D.nodeIs (sNode y 1) x of 2 (sA y) && Nat.ble st.lim (x + 1) && Nat.beq (q + 2) st.c.e &&
+          D.nodeIs (sNode y 1) x of 2 (sA y) && Nat.ble (D.lim st) (x + 1) && Nat.beq (q + 2) st.c.e &&
             Nat.beq (xMr (D.ext st.b)) 1 &&
+            -- no cut at the `ret []` (the next cut is the head of `cr`)
+            List.rec (motive := fun _ ↦ Bool) true (fun r _ _ ↦ !Nat.beq r.1 (q + 1)) st.cr &&
             (G.restrict C.callees).good (sD y) && Nat.beq ((G.restrict C.callees).sig (sD y)).entry (sB y) &&
             D.tailOk G C st q Bψ.1 Bψ.2 oc (sA y) ((G.restrict C.callees).sig (sD y)) f args
         else D.lastOk st q (x + 1) && D.frameOk y x of &&
@@ -1103,11 +1111,12 @@ noncomputable def ctlOk (G : Check.Glob) (C : Check.Cert) (st : St) (q y : ℕ) 
     let joinOk := Nat.beq J done || (Nat.blt J st.ce && Nat.beq (laneBid (D.lane J)) st.b || Nat.beq J st.ce && Nat.beq qe st.c.e) &&
       (bif Nat.beq qe st.c.e then D.exitAt (xXt (D.ext st.b)) J else true)
     bif Nat.beq (sKind y) 7 then
-      -- chained: entered by the previous `match`'s arms' table jumps (`chainOk`), which set `tl`, the run
-      -- nowhere (`done`) as their join; the block starts before its arms
+      -- chained: entered by the previous `match`'s arms' table jumps (`chainOk`), which set `tl`, the
+      -- run at none of its offsets (`done`)
       okThen (Nat.beq st.tl q && Nat.beq st.lo done && Nat.beq (sA y) qe && Nat.beq (sD y) (D.cellAt v) && Nat.beq (sCount y) arms.length &&
         joinOk &&
         D.armsOk G C st q (sBase y) J last nx (sArm0 y) 0 (q + 1) (D.lay.blk (sArm0 y)).cs (sC y) arms &&
+        -- the block starts before its first arm
         Nat.blt st.cs (D.lay.blk (sArm0 y)).cs) J
     else
     seqN (sAnchor y) fun x ↦
@@ -1155,17 +1164,18 @@ def tlAfter (y q : ℕ) : Stmt → ℕ
 
 /-- The walk's step at position `q`: the statement's record popped, its block entered, a cut at
 `q` passed, the statement checked against it; an atom's witnesses before the block's limit
-(`St.lim`), the block's exit checked after its last atom; after a tail call only its `ret []`, after
+(`lim`), the block's exit checked after its last atom; after a tail call only its `ret []`, after
 a chained `match` (past its arms' statements) only the one it chains into. -/
 noncomputable def step (G : Check.Glob) (C : Check.Cert) (st : St) (q : ℕ) (s : Stmt) (c : Ctx) : Option St :=
   bindO (pop st) fun (y, st) ↦
-  bif !(Nat.beq st.tl 0 || Nat.blt q st.tl || Nat.beq st.tl q && (retNil s || Nat.beq (rCtl y) 1 && Nat.beq (sKind y) 7)) then none else
+  bif !(Nat.beq st.tl 0 || Nat.blt q st.tl || Nat.beq st.tl q && (retNil s || Nat.beq (rCtl y) 1 && Nat.beq (sKind y) 7))
+  then none else
   match s with
   | .atom a =>
     let r := AtomRec.ofNat y
     bif Nat.beq (rCtl y) 0 then
       bindO (D.enter st r.blk c y q) fun st ↦ bindO (D.cross st q) fun st ↦
-        bif D.atomOk C.facts r st.cs st.lim a && D.lastOk st q st.lo then some st else none
+        bif D.atomOk C.facts r st.cs (D.lim st) a && D.lastOk st q st.lo then some st else none
     else none
   | s => bif Nat.beq (rCtl y) 1 && kindOk (sKind y) s then
       bindO (D.enter st (sBlk y) c y q) fun st ↦ bindO (D.cross st q) fun st ↦

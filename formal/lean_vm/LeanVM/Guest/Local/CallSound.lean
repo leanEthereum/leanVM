@@ -447,7 +447,7 @@ theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : S
   by_cases h6 : sKind y = 6
   · rw [Layout.beq_t h6, Bool.cond_true] at hkind
     simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq] at hkind
-    obtain ⟨⟨⟨⟨⟨⟨hfr, hal⟩, -⟩, -⟩, hgood⟩, hentry⟩, htk⟩ := hkind
+    obtain ⟨⟨⟨⟨⟨⟨⟨hfr, hal⟩, -⟩, -⟩, -⟩, hgood⟩, hentry⟩, htk⟩ := hkind
     obtain ⟨⟨rest', rfl⟩, hal'⟩ := htail h6
     have hf : CellIs L fp q' (.fpg (sA y)) := nodeIs_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hSx.1 hfr
     -- a taken tail call: the callee from the next frame, back to this function's caller

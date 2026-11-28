@@ -247,10 +247,10 @@ theorem sizeL_take_lt {l : List Stmt} {a b : ℕ} (hab : a < b) (hb : b ≤ l.le
   have := size_pos u
   omega
 
-/-- **The cuts' offsets are in the code.** -/
-theorem cuts_le_n {C : Cert} {cf : Fn} (h : D.cutsOk C cf = true) : ∀ r ∈ D.cuts, r.2 ≤ D.lay.n := by
+/-- **The cuts' offsets are in the code**, or `done` (a cut at a chained `match`). -/
+theorem cuts_le_n {C : Cert} {cf : Fn} (h : D.cutsOk C cf = true) : ∀ r ∈ D.cuts, r.2 ≤ D.lay.n ∨ r.2 = done := by
   have := (Bool.and_eq_true _ _ ▸ h).2
-  simp only [List.all_eq_true, Nat.ble_eq] at this
+  simp only [List.all_eq_true, Bool.or_eq_true, Nat.ble_eq, Nat.beq_eq] at this
   exact this
 
 /-- **The cuts' positions strictly increase.** -/

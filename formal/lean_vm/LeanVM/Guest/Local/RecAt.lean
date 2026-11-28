@@ -47,7 +47,7 @@ entered and a cut at `q` passed): an atom's witnesses before the block's limit a
 exit after it, a control statement's check resuming at some offset, its record's kind its own. -/
 def LCert.Chk (D : LCert) (G : Check.Glob) (C : Check.Cert) (q : ℕ) (c : Ctx) : Stmt → Prop
   | .atom a => ∃ st, D.Good st ∧ st.c = c ∧ st.b = (AtomRec.ofNat (D.recAt q)).blk ∧
-      D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) st.cs st.lim a = true ∧ D.lastOk st q st.lo = true
+      D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) st.cs (D.lim st) a = true ∧ D.lastOk st q st.lo = true
   | s => ∃ st lo, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ D.ctlOk G C st q (D.recAt q) s = some lo ∧
       kindOk (sKind (D.recAt q)) s = true
 
@@ -80,7 +80,7 @@ def LCert.Next (D : LCert) (body : List Stmt) (q b : ℕ) (c : Ctx) (lo : ℕ) :
 /-- Statement `s`'s check at position `q` in the state `st`, resuming at `lo`. -/
 def LCert.StmtAt (D : LCert) (G : Check.Glob) (C : Check.Cert) (st : LCert.St) (q lo : ℕ) : Stmt → Prop
   | .atom a => st.b = (AtomRec.ofNat (D.recAt q)).blk ∧
-      D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) st.cs st.lim a = true ∧ D.lastOk st q st.lo = true ∧ lo = st.lo ∧
+      D.atomOk C.facts (AtomRec.ofNat (D.recAt q)) st.cs (D.lim st) a = true ∧ D.lastOk st q st.lo = true ∧ lo = st.lo ∧
       rCtl (D.recAt q) = 0
   | s => st.b = sBlk (D.recAt q) ∧ D.ctlOk G C st q (D.recAt q) s = some lo ∧ rCtl (D.recAt q) = 1 ∧
       kindOk (sKind (D.recAt q)) s = true
@@ -371,17 +371,23 @@ theorem cross_spec (hs : D.CutsSorted) {st st' : LCert.St} {q : ℕ} (hcr : st.c
         · have := hrs.1 x hx'; simp only [decide_eq_true_eq]; omega
 
 /-- A tail call's check: its block's context ends past the next position, its atoms' limit at most
-past its anchor. -/
+past its anchor, the next cut not at the next position. -/
 theorem ctlOk_tail {G : Check.Glob} {C : Check.Cert} {st : LCert.St} {q y lo : ℕ} {v : V} {f : String}
     {args : List V} (h : D.ctlOk G C st q y (.callIf v f args) = some lo) (h6 : sKind y = 6) :
-    q + 2 = st.c.e ∧ st.lim ≤ sAnchor y + 1 := by
+    q + 2 = st.c.e ∧ D.lim st ≤ sAnchor y + 1 ∧ ∀ r, st.cr.head? = some r → r.1 ≠ q + 1 := by
   simp only [LCert.ctlOk, seqN_eq] at h
   split at h
   · obtain ⟨Bψ, -, h⟩ := bindO_eq_some h
     obtain ⟨h, -⟩ := cond_some h
     rw [h6] at h
     simp only [Nat.beq_refl, Bool.cond_true, Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq] at h
-    exact ⟨by omega, by omega⟩
+    refine ⟨by omega, by omega, fun r hr heq ↦ ?_⟩
+    cases hcr : st.cr with
+    | nil => rw [hcr] at hr; cases hr
+    | cons r' rs =>
+      rw [hcr] at hr h
+      obtain rfl := Option.some.inj hr
+      simp [heq] at h
   · cases h
 
 theorem retNil_eq {s : Stmt} (h : LCert.retNil s = true) : s = .ret [] := by

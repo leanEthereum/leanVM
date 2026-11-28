@@ -14,7 +14,7 @@ public import LeanVM.Guest.Local.RunSound
 
 `LCert.spots` reads off the certificate the offsets the run predicates are relative to: segment
 `i` ends at cut `i + 1`'s offset, an arm lands at its join (`xJn`), and a block's atoms rest
-before the walk's limit (`St.lim`: the next cut's offset in the body, the block's deadline `xDl`
+before the walk's limit (`LCert.lim`: the next cut's offset in the body, the block's deadline `xDl`
 in an arm).
 
 From the walk by position (`LCert.Walk`), the run is ahead (`Ahead`) wherever the walk enters a
@@ -30,13 +30,18 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
 
 @[expose] public section
 
+/-- The offset the body's atoms before cut `r` rest before (`LCert.lim`): its offset, or, at a
+chained `match` (offset `done`), the first arm's start of the `match` it chains from. -/
+noncomputable def LCert.cutLim (D : LCert) (r : ℕ × ℕ) : ℕ :=
+  bif Nat.beq r.2 done then (D.lay.blk (sArm0 (D.recAtP (sPrev (D.recAtP r.1))))).cs else r.2
+
 /-- The offsets the run predicates are relative to, from the certificate. -/
 noncomputable def LCert.spots (D : LCert) (body : List Stmt) : Spots where
   body := body
   m := D.cuts.length
   cutPos j := (D.cuts.getD (j - 1) (0, xDl (D.ext 0))).2
   jn b := xJn (D.ext b)
-  al i b := if b = 0 then (D.cuts.getD i (0, xDl (D.ext 0))).2 else xDl (D.ext b)
+  al i b := if b = 0 then (D.cuts[i]?).elim (xDl (D.ext 0)) D.cutLim else xDl (D.ext b)
 
 /-- The zero arm of the `ite` at `q`, by its record. -/
 noncomputable def LCert.armZ (D : LCert) (q : ℕ) : ℕ := sArm0 (D.recAt q)
@@ -85,6 +90,26 @@ end
 public section
 
 variable {D : LCert} {G : Glob} {f : CompiledFunction} {cf : Fn} {C : Cert}
+
+/-- A block's start fits its field, so is at most `done`. -/
+theorem blk_cs_le_done {b : ℕ} : (D.lay.blk b).cs ≤ done := by
+  have h : ∀ x, fld x 32 20 ≤ done := fun x ↦
+    show Nat.mod (Nat.shiftRight x 32) (Nat.pow 2 20) ≤ 2 ^ 20 - 1 from Nat.le_sub_one_of_lt (Nat.mod_lt _ (by decide))
+  exact h _
+
+/-- A cut's atom limit is at most its offset. -/
+theorem cutLim_le (r : ℕ × ℕ) : D.cutLim r ≤ r.2 := by
+  unfold LCert.cutLim
+  by_cases h : r.2 = done
+  · rw [Layout.beq_t h, Bool.cond_true, h]; exact blk_cs_le_done
+  · rw [Layout.beq_f h, Bool.cond_false]
+
+/-- **The body's atoms rest before where its segment ends.** -/
+theorem al_le_land {body : List Stmt} (i : ℕ) : (D.spots body).al i 0 ≤ (D.spots body).land i 0 := by
+  simp only [Spots.land, LCert.spots, ↓reduceIte, Nat.add_sub_cancel, List.getD_eq_getElem?_getD]
+  cases D.cuts[i]? with
+  | none => exact le_rfl
+  | some r => exact cutLim_le r
 
 mutual
 /-- **A position's context** is its block's own, or an arm's of a statement of the block. -/
@@ -147,7 +172,7 @@ theorem ahead_mono {P : Spots} {i b q : ℕ} {ss : List Stmt} {o o' : ℕ} (ho :
     rw [hf] at h
     unfold Exit at h ⊢
     split_ifs at h ⊢
-    · exact ⟨h.1, ho.trans h.2.1, hs.trans h.2.2⟩
+    · exact ⟨h.1, h.2.1, ho.trans h.2.2.1, hs.trans h.2.2.2⟩
     · rcases h with ⟨h1, h2⟩ | ⟨w, n0, n1, n2, h1, h2, h3, h4⟩
       · exact .inl ⟨ho.trans h1, hs.trans h2⟩
       · exact .inr ⟨w, n0, n1, n2, ho.trans h1, hs.trans h2, h3, h4⟩
@@ -820,8 +845,8 @@ theorem ci_eq {st : LCert.St} {i q : ℕ} (hcr : st.cr = D.cuts.filter (q < ·.1
 theorem lim_eq {st : LCert.St} {i q : ℕ} (hg : D.Good st) (hcr : st.cr = D.cuts.filter (q < ·.1))
     (hi : i ≤ C.cuts.length) (h1 : sizeL (cf.body.take (C.cutAt i).start) ≤ q)
     (h2 : i < C.cuts.length → q < sizeL (cf.body.take (C.cutAt (i + 1)).start)) :
-    st.lim = (D.spots cf.body).al i st.b := by
-  unfold LCert.St.lim
+    D.lim st = (D.spots cf.body).al i st.b := by
+  unfold LCert.lim
   rw [hcr, cuts_after hP hi h1 h2, hg.dl]
   simp only [LCert.spots]
   by_cases hb : st.b = 0
@@ -830,13 +855,13 @@ theorem lim_eq {st : LCert.St} {i q : ℕ} (hg : D.Good st) (hcr : st.cr = D.cut
     cases hd : D.cuts.drop i with
     | nil =>
       have : D.cuts.length ≤ i := by have := congrArg List.length hd; simp at this; omega
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none this]
+      rw [List.getElem?_eq_none this]
       rfl
     | cons r rs =>
       have h0 : D.cuts[i]? = some r := by
         have := congrArg (·[0]?) hd
         simpa [List.getElem?_drop] using this
-      rw [List.getD_eq_getElem?_getD, h0]
+      rw [h0]
       rfl
   · rw [Layout.beq_f hb, Bool.cond_false]
     simp only [hb, ↓reduceIte]
@@ -900,7 +925,7 @@ theorem last_is_ret {q : ℕ} {s : Stmt} (hat : AtL (bodyCtx cf.body) 0 cf.body 
 /-- **A segment's run leaves at the next cut**: past its last atom, the walk enters the cut's
 position at the run's offset and crosses to the cut's straight on; the last segment ends in a
 `ret`, never past an atom. -/
-theorem seg_hend {i : ℕ} :
+theorem seg_hend (hnd : D.lay.n < done) {i : ℕ} :
     ∀ q a (st : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q (.atom a) (bodyCtx cf.body) →
       q + 1 = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i → D.Good st → st.c = bodyCtx cf.body →
       D.StmtAt G C st q st.lo (.atom a) → D.Next cf.body q st.b (bodyCtx cf.body) st.lo →
@@ -929,7 +954,7 @@ theorem seg_hend {i : ℕ} :
       simp only [LCert.spots, Nat.add_sub_cancel]
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
     simp only [↓reduceIte, hcp]
-    exact ⟨hk, h1, h2⟩
+    exact ⟨hk, fun hd ↦ by have := straight_le hP hs' hl; unfold done at hnd hd; omega, h1, h2⟩
   · -- the last segment ends the body, in a `ret`
     simp only [segEnd, him, ↓reduceIte] at hq
     obtain ⟨vs, h⟩ := last_is_ret hP hat (by simp only [size]; omega)
@@ -967,13 +992,27 @@ theorem start_ahead
     obtain ⟨st, lo, hg, hc, hX, -, -, hs, hn, -⟩ := hP.walks _ _ _ hat
     rw [hr] at hX
     obtain ⟨h1, h2, h3⟩ := crossed_spec hP hX
-    exact ahead_mono h1 h2 (ahead_walk hP (Layout.nb_pos hP.lay) hP.root.2 (seg_hend hP) hnd
+    exact ahead_mono h1 h2 (ahead_walk hP (Layout.nb_pos hP.lay) hP.root.2 (seg_hend hP hnd) hnd
       ss s 0 st lo hR hE hg hc hs hn (h3 (Nat.zero_le _)))
+
+/-- **The segment after a cut holds statements.** -/
+theorem segOf_succ_ne {i : ℕ} (hi : i < C.cuts.length) :
+    segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length (i + 1) ≠ [] := by
+  obtain ⟨-, hlt, hle, -⟩ := cutsOk_spec hP.cuts
+  intro hseg
+  have h1 := hle i hi
+  unfold segOf at hseg
+  split_ifs at hseg with hm
+  · have := hlt (i + 1) hm
+    simp only [List.take_eq_nil_iff, List.drop_eq_nil_iff] at hseg
+    omega
+  · simp only [List.drop_eq_nil_iff] at hseg
+    omega
 
 /-- **The run ahead at a cut**: the walk crosses to the cut's offset at its position. -/
 theorem hand_ahead
     (hnd : D.lay.n < done)
-    {i : ℕ} (hi : i < C.cuts.length) :
+    {i : ℕ} (hi : i < C.cuts.length) (hd : (D.spots cf.body).cutPos (i + 1) ≠ done) :
     Ahead D (D.spots cf.body) (i + 1) 0 (sizeL (cf.body.take (C.cutAt (i + 1)).start))
       (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length (i + 1)) ((D.spots cf.body).cutPos (i + 1)) := by
   obtain ⟨hlen, hlt, hle, hpos⟩ := cutsOk_spec hP.cuts
@@ -985,16 +1024,7 @@ theorem hand_ahead
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
   rw [hcp]
   cases hseg : segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length (i + 1) with
-  | nil =>
-    exfalso
-    have h1 := hle i hi
-    unfold segOf at hseg
-    split_ifs at hseg with hm
-    · have := hlt (i + 1) hm
-      simp only [List.take_eq_nil_iff, List.drop_eq_nil_iff] at hseg
-      omega
-    · simp only [List.drop_eq_nil_iff] at hseg
-      omega
+  | nil => exact absurd hseg (segOf_succ_ne hP hi)
   | cons s ss =>
     rw [hseg] at hR hE
     have hat := hR.head
@@ -1002,8 +1032,8 @@ theorem hand_ahead
     rw [← hpos i hk] at hX
     obtain ⟨hlo, -⟩ := cut_cross hP hk hX
     rw [← hlo]
-    exact ahead_walk hP (Layout.nb_pos hP.lay) hP.root.2 (seg_hend hP) hnd ss s _ st lo hR hE hg hc
-      hs hn (by rw [hlo]; exact cuts_le_n hP.cuts _ (List.getElem_mem hk))
+    exact ahead_walk hP (Layout.nb_pos hP.lay) hP.root.2 (seg_hend hP hnd) hnd ss s _ st lo hR hE hg hc
+      hs hn (by rw [hlo]; exact (cuts_le_n hP.cuts _ (List.getElem_mem hk)).resolve_right (hcp ▸ hd))
 
 end Segs
 
@@ -1053,7 +1083,7 @@ theorem resume_after {i : ℕ} (hnd : D.lay.n < done) (MF : MatchFacts D cf.body
     by_cases hb : st.b = 0
     · obtain rfl := hcB hb
       rw [hb]
-      exact seg_hend hP q' a st' hat' (hq'.trans (hseg hb)) hg' hc' hs' hn' hl'
+      exact seg_hend hP hnd q' a st' hat' (hq'.trans (hseg hb)) hg' hc' hs' hn' hl'
     · exact blk_hend hP hnd MF hg.blk hb (hg.ctx.trans hsc) q' a st' hat' (hq'.trans (harm hb)) hg' hc' hs' hn' hl'
   cases rest with
   | cons s' rest' =>
@@ -1088,7 +1118,7 @@ theorem resume_after {i : ℕ} (hnd : D.lay.n < done) (MF : MatchFacts D cf.body
         rw [hb]
         unfold Exit
         simp only [↓reduceIte, hcp]
-        exact ⟨hk', h1, h2⟩
+        exact ⟨hk', fun hd ↦ by have := straight_le hP hs' hlo; unfold done at hnd hd; omega, h1, h2⟩
       · simp only [segEnd, him, ↓reduceIte] at hE
         obtain ⟨vs, h⟩ := last_is_ret hP hat hE
         exact absurd h (hns vs)
@@ -1355,20 +1385,18 @@ end
 variable (hP : LocalPass D G f cf C)
 include hP
 
-/-- Block `b`'s atom limit is at most its end. -/
-theorem al_le_ce {i b : ℕ} (hb : b < D.lay.nb) : (D.spots cf.body).al i b ≤ (D.lay.blk b).ce := by
-  have hext : xDl (D.ext b) ≤ (D.lay.blk b).ce := Nat.ble_eq.mp (Layout.allBelow_iff.mp hP.ext b hb)
-  simp only [LCert.spots]
-  split_ifs with h0
+/-- **Below a block's atom limit, an offset of the code is before the block's end.** -/
+theorem al_ce {i b w r : ℕ} (hb : b < D.lay.nb) (hr : D.lay.InRun r w) (hw : w < (D.spots cf.body).al i b) :
+    w < (D.lay.blk b).ce := by
+  by_cases h0 : b = 0
   · subst h0
+    have := (Layout.run_range hP.lay hr).2
+    have := (blk_le_n hP (Layout.run_facts hP.lay hr.1).2.2.1).2
     rw [(Layout.root hP.lay).2.2.2]
-    by_cases hi : i < D.cuts.length
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
-      exact cuts_le_n hP.cuts _ (List.getElem_mem hi)
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega), Option.getD_none,
-        ← (Layout.root hP.lay).2.2.2]
-      exact hext
-  · exact hext
+    omega
+  · have hext : xDl (D.ext b) ≤ (D.lay.blk b).ce := Nat.ble_eq.mp (Layout.allBelow_iff.mp hP.ext b hb)
+    simp only [LCert.spots, h0, ↓reduceIte] at hw
+    omega
 
 /-- **An `ite` arm holding a `ret` leaves nothing of the block after the anchor**: its arms may
 return, so the `ite` ends its block, the arms ending at the block's end, and every offset after
@@ -1416,9 +1444,9 @@ theorem ite_clear (hmm : MrUp D cf.body) {i q : ℕ} {v : V} {z n : List Stmt} {
   obtain ⟨-, rx, hrx, hrb⟩ := anchorJump_spec hP.lanes (by rw [← hP.lanes.1]; exact hxn) hj
   have hcsx := (Layout.run_range hP.lay hrx).1
   rw [hrb] at hcsx
-  have hal := al_le_ce hP (i := i) hg.blk
   rw [← hs.1]
   intro w r hr hxw hwal hin
+  have hal := al_ce hP hg.blk hr hwal
   have hZ := hI.zcs
   have hN := hI.ncs
   have hce := hg.ce
