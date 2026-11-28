@@ -38,12 +38,14 @@ def ptrG (M : MachineState) (B : Word) (j : Nat) : Word := M.getMem (B + BitVec.
 def lenG (M : MachineState) (B : Word) (j : Nat) : Nat := (M.getMem (B + BitVec.ofNat 64 (32 * j) + 24#64)).toNat
 
 /-- **The `n` groups' positions**: each group's count at most `cons` and its positions below `N`; every group's
-    buffer but the last's (unless empty) below the last's; the last's capacity at most `2 len + 8`. -/
+    buffer but the last's (unless empty) below the last's; the last's capacity at most `2 len + 8`; at most `cons`
+    groups, each with a position. -/
 def GrpD (M : MachineState) (B : Word) (n N cons : Nat) : Prop :=
   (∀ j, j < n → lenG M B j ≤ cons ∧
     ∀ t, t < lenG M B j → (M.getHalfword (ptrG M B j + BitVec.ofNat 64 (2 * t))).toNat < N) ∧
   (∀ j, j + 1 < n → capG M B j = 0 ∨ (ptrG M B j).toNat + 2 * capG M B j ≤ (ptrG M B (n - 1)).toNat) ∧
-  (0 < n → capG M B (n - 1) ≤ 2 * lenG M B (n - 1) + 8)
+  (0 < n → capG M B (n - 1) ≤ 2 * lenG M B (n - 1) + 8) ∧
+  (n ≤ cons ∧ ∀ j, j < n → 0 < lenG M B j)
 
 /-- The last group's count, `0` with no group. -/
 def lastL (M : MachineState) (B : Word) (n : Nat) : Nat := if n = 0 then 0 else lenG M B (n - 1)
@@ -91,7 +93,8 @@ theorem half_keep2 {M : MachineState} {a b : Word} {h : BitVec 16} (ha : a.toNat
   · rw [MachineState.getMem_setMem_ne (Ne.symm hab)]
 
 theorem grpD_zero {M : MachineState} {B : Word} {N cons : Nat} : GrpD M B 0 N cons :=
-  ⟨fun _ h => absurd h (Nat.not_lt_zero _), fun _ h => absurd h (by omega), fun h => absurd h (Nat.lt_irrefl _)⟩
+  ⟨fun _ h => absurd h (Nat.not_lt_zero _), fun _ h => absurd h (by omega), fun h => absurd h (Nat.lt_irrefl _),
+    Nat.zero_le _, fun _ h => absurd h (Nat.not_lt_zero _)⟩
 
 /-- **`GrpD` kept** by a memory that keeps every group's three words and positions, with more pairs consumed. -/
 theorem grpD_of {M X : MachineState} {B : Word} {n N cons cons' : Nat} (h : GrpD M B n N cons)
@@ -100,8 +103,8 @@ theorem grpD_of {M X : MachineState} {B : Word} {n N cons cons' : Nat} (h : GrpD
     (hp : ∀ j, j < n → ∀ t, t < lenG M B j →
       X.getHalfword (ptrG M B j + BitVec.ofNat 64 (2 * t)) = M.getHalfword (ptrG M B j + BitVec.ofNat 64 (2 * t))) :
     GrpD X B n N cons' := by
-  obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨fun j hj => ?_, fun j hj => ?_, fun hn => ?_⟩
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  refine ⟨fun j hj => ?_, fun j hj => ?_, fun hn => ?_, by omega, fun j hj => by rw [(hw j hj).2.2]; exact h5 j hj⟩
   · obtain ⟨e1, -, e3⟩ := hw j hj
     obtain ⟨l1, l2⟩ := h1 j hj
     refine ⟨by omega, fun t ht => ?_⟩
@@ -123,9 +126,14 @@ theorem grpD_last {M X : MachineState} {B : Word} {n N cons cons' : Nat} (h : Gr
     (hl : lenG X B (n - 1) ≤ cons')
     (hlp : ∀ t, t < lenG X B (n - 1) → (X.getHalfword (ptrG X B (n - 1) + BitVec.ofNat 64 (2 * t))).toNat < N)
     (ho : ∀ j, j + 1 < n → capG M B j = 0 ∨ (ptrG M B j).toNat + 2 * capG M B j ≤ (ptrG X B (n - 1)).toNat)
-    (hcap : capG X B (n - 1) ≤ 2 * lenG X B (n - 1) + 8) : GrpD X B n N cons' := by
-  obtain ⟨h1, -, -⟩ := h
-  refine ⟨fun j hj => ?_, fun j hj => ?_, fun _ => hcap⟩
+    (hcap : capG X B (n - 1) ≤ 2 * lenG X B (n - 1) + 8) (hl0 : 0 < lenG X B (n - 1)) : GrpD X B n N cons' := by
+  obtain ⟨h1, -, -, h4, h5⟩ := h
+  have h5' : ∀ j, j < n → 0 < lenG X B j := fun j hj => by
+    by_cases hjl : j + 1 < n
+    · rw [(hw j hjl).2.2]; exact h5 j hj
+    · have : j = n - 1 := by omega
+      subst this; exact hl0
+  refine ⟨fun j hj => ?_, fun j hj => ?_, fun _ => hcap, by omega, h5'⟩
   · by_cases hjl : j + 1 < n
     · obtain ⟨e1, -, e3⟩ := hw j hjl
       obtain ⟨l1, l2⟩ := h1 j hj
@@ -147,8 +155,12 @@ theorem grpD_snoc {M X : MachineState} {B : Word} {n N cons : Nat} (h : GrpD M B
     (hl : lenG X B n = 1) (hcp : capG X B n = 1) (hlp : (X.getHalfword (ptrG X B n)).toNat < N)
     (ho : ∀ j, j < n → capG M B j = 0 ∨ (ptrG M B j).toNat + 2 * capG M B j ≤ (ptrG X B n).toNat) :
     GrpD X B (n + 1) N (cons + 1) := by
-  obtain ⟨h1, -, -⟩ := h
-  refine ⟨fun j hj => ?_, fun j hj => ?_, fun _ => by simp only [Nat.add_sub_cancel]; omega⟩
+  obtain ⟨h1, -, -, h4, h5⟩ := h
+  have h5' : ∀ j, j < n + 1 → 0 < lenG X B j := fun j hj => by
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
+    · rw [(hw j hj).2.2]; exact h5 j hj
+    · omega
+  refine ⟨fun j hj => ?_, fun j hj => ?_, fun _ => by simp only [Nat.add_sub_cancel]; omega, by omega, h5'⟩
   · rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
     · obtain ⟨e1, -, e3⟩ := hw j hj
       obtain ⟨l1, l2⟩ := h1 j hj
