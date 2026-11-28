@@ -11,16 +11,20 @@
     `e₀.lowerHeap h` below an `e₀` whose heap ends at `HEAP_END` (`hend`), as `BoolB1e6.layoutLimbB`: `constant`'s and
     `col`'s aligned contracts hold at the image's heap end; and at a plain `env` (`stateDerivedBE`, `stateDerivedWE`,
     through `Env.raise`, `hlo`).
+  * `stateStepB`, `stateStepW`, `stateStepBE`, `stateStepWE`: `Flushes::state_step` (205) with no abort
+    (`StateStepB.SpecB`), budget `ssBudget` (its two `col`s and `sdBudget`), in the same two forms.
 
   ## Main results
 
-  * `pairB`, `pairW`, `stateDerivedB`, `stateDerivedW`, `stateDerivedBE`, `stateDerivedWE`
+  * `pairB`, `pairW`, `stateDerivedB`, `stateDerivedW`, `stateDerivedBE`, `stateDerivedWE`, `stateStepB`,
+    `stateStepW`, `stateStepBE`, `stateStepWE`
 -/
 
 import Rv64mc.Table.BoolB1a2
 import Rv64mc.Table.BoolB1e6
 import Rv64mc.Proof.Layout.PairB
 import Rv64mc.Proof.Layout.StateDerivedB
+import Rv64mc.Proof.Layout.StateStepB
 import Rv64mc.Gen.Link.Verifier.Layout.Flushes
 
 namespace Rv64mc.Table.BoolB1e7
@@ -74,6 +78,26 @@ theorem stateDerivedW :
   StateDerivedB.within (stateDerivedB e₀ h hnext hend hd)
     (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact stateDerivedB e₀ _ hnext hend hd)
 
+/-- **`Flushes::state_step` with no abort** (function 205), at every heap end below `HEAP_END`. -/
+theorem stateStepB :
+    StateStepB.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Flushes.StateStep
+      Needs.Verifier.Layout.Flushes.StateStep :=
+  StateStepB.total (e₀.lowerHeap h) _ _ _ Verifier.Layout.Flushes.StateStep.tmpl_eq
+    Verifier.Layout.Flushes.StateStep.wf (by decide) (by decide)
+    (LayoutLimbB.colBF_lower (by rw [hend]; decide) (BoolB1e.colW (e₀.lowerHeap h) hnext hd)
+      (LayoutLimbF.colAF_of (FormT6e.colAl e₀ hnext hend hd) (LayoutP8P5d.colSelfF e₀ hnext hend hd)))
+    (stateDerivedB e₀ h hnext hend hd)
+
+/-- Its heap use: `NEXT` at most `ssBudget` higher. -/
+theorem stateStepW :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Flushes.StateStep
+      Needs.Verifier.Layout.Flushes.StateStep (StateStepB.PreB (e₀.lowerHeap h))
+      (fun regs m r' m' => StateDerivedT.PostT (e₀.lowerHeap h) regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + StateStepB.ssBudget regs m)
+      PairT.OutT :=
+  StateStepB.within (stateStepB e₀ h hnext hend hd)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact stateStepB e₀ _ hnext hend hd)
+
 end
 
 section
@@ -96,6 +120,22 @@ theorem stateDerivedWE :
         (env.next m').toNat ≤ (env.next m).toNat + StateDerivedB.sdBudget regs m) PairT.OutT :=
   HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
     stateDerivedW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hd
+
+/-- `Flushes::state_step` with no abort, at `env`. -/
+theorem stateStepBE :
+    StateStepB.SpecB env (liftProg fns) Idx.Verifier.Layout.Flushes.StateStep
+      Needs.Verifier.Layout.Flushes.StateStep :=
+  HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    stateStepB (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hd
+
+/-- Its heap use at `env`. -/
+theorem stateStepWE :
+    HoldsT env (liftProg fns) Idx.Verifier.Layout.Flushes.StateStep Needs.Verifier.Layout.Flushes.StateStep
+      (StateStepB.PreB env)
+      (fun regs m r' m' => StateDerivedT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + StateStepB.ssBudget regs m) PairT.OutT :=
+  HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    stateStepW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hd
 
 end
 
@@ -124,3 +164,19 @@ end Rv64mc.Table.BoolB1e7
 /-- info: 'Rv64mc.Table.BoolB1e7.stateDerivedWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e7.stateDerivedWE
+
+/-- info: 'Rv64mc.Table.BoolB1e7.stateStepB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e7.stateStepB
+
+/-- info: 'Rv64mc.Table.BoolB1e7.stateStepW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e7.stateStepW
+
+/-- info: 'Rv64mc.Table.BoolB1e7.stateStepBE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e7.stateStepBE
+
+/-- info: 'Rv64mc.Table.BoolB1e7.stateStepWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e7.stateStepWE
