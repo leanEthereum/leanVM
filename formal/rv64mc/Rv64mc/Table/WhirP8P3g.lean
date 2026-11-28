@@ -8,11 +8,13 @@
 
   ## Main results
 
-  * `subspaceAtFT`, `inducedWeightF`, `inducedWeightW`
+  * `subspaceAtFT`, `inducedWeightF`, `inducedWeightW`, `gluedWeightEvaluateF`, `gluedWeightEvaluateW`
 -/
 
 import Rv64mc.Table.WhirP8P3f
+import Rv64mc.Table.MultilinearT6e
 import Rv64mc.Proof.Whir.InducedWeightW
+import Rv64mc.Proof.Whir.GluedWeightEvaluateW
 
 namespace Rv64mc.Table.WhirP8P3g
 
@@ -50,6 +52,25 @@ theorem inducedWeightW (hd : FieldT.ClmulTable env)
     InducedWeightW.specW env (liftProg fns) Idx.Verifier.Whir.InducedWeight Needs.Verifier.Whir.InducedWeight :=
   InducedWeightW.ofT (inducedWeightF env hd hnext hend)
 
+/-- `GluedWeight::evaluate` (function 89) computes `Model.GluedWeightRust.evaluate` into the slot. -/
+theorem gluedWeightEvaluateF (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    GluedWeightEvaluateW.FnT env (liftProg fns) Idx.Verifier.Whir.GluedWeight.Evaluate
+      Needs.Verifier.Whir.GluedWeight.Evaluate :=
+  GluedWeightEvaluateW.total env _ _ _ Verifier.Whir.GluedWeight.Evaluate.tmpl_eq
+    Verifier.Whir.GluedWeight.Evaluate.wf (by decide) (by decide) (inducedWeightF env hd hnext hend)
+    (MultilinearT6e.eqEvalOwn env hd)
+
+/-- **Its windowed partial contract** (`GluedWeightEvaluate.Pre` with `GluedWeightEvaluateT.PreT`, post
+    `GluedWeightEvaluate.Post`), with no hypothesis on `induced_weight`. -/
+theorem gluedWeightEvaluateW (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    GluedWeightEvaluateW.specW env (liftProg fns) Idx.Verifier.Whir.GluedWeight.Evaluate
+      Needs.Verifier.Whir.GluedWeight.Evaluate :=
+  GluedWeightEvaluateW.ofT (gluedWeightEvaluateF env hd hnext hend)
+
 end Rv64mc.Table.WhirP8P3g
 
 /-- info: 'Rv64mc.Table.WhirP8P3g.subspaceAtFT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -63,3 +84,11 @@ end Rv64mc.Table.WhirP8P3g
 /-- info: 'Rv64mc.Table.WhirP8P3g.inducedWeightW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.WhirP8P3g.inducedWeightW
+
+/-- info: 'Rv64mc.Table.WhirP8P3g.gluedWeightEvaluateF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3g.gluedWeightEvaluateF
+
+/-- info: 'Rv64mc.Table.WhirP8P3g.gluedWeightEvaluateW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3g.gluedWeightEvaluateW
