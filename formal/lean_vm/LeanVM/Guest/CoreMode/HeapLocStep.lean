@@ -318,9 +318,10 @@ inductive StmtV (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k
 theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur}
     {e : Ex} (h : stmtItem g q s c cn cu x k = some (cn', cu', e)) : StmtV g q s c cn cu x k cn' cu' e := by
   unfold stmtItem at h
-  simp only [natSeq_eq] at h
   split at h
-  · obtain ⟨h1, h⟩ := cond_none h
+  · unfold loadItem at h
+    simp only [natSeq_eq] at h
+    obtain ⟨h1, h⟩ := cond_none h
     simp only [Bool.and_eq_true, Bool.or_eq_true, Option.isNone_iff_eq_none] at h1
     obtain ⟨⟨⟨⟨⟨hk, hck⟩, hlv⟩, hp⟩, ho⟩, hJ⟩ := h1
     have hJ' := hJ.imp beq_t fun h ↦ And.intro (beq_t h.1) h.2
@@ -331,25 +332,33 @@ theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur
       simp only [Bool.and_eq_true] at h3
       cases h
       exact .loadW rfl (beq_t hk) (beq_t hck) (beq_t hlv) hp (beq_t ho) hJ' (beq_t h3.1) (beq_t h3.2)
-  · obtain ⟨h1, h⟩ := cond_some h
+  · unfold bitItem at h
+    obtain ⟨h1, h⟩ := cond_some h
     simp only [Bool.and_eq_true] at h1
     cases h
     exact .log2 rfl (beq_t h1.1.1.1.1.1.1) (blt_t h1.1.1.1.1.1.2) (beq_t h1.1.1.1.1.2) h1.1.1.1.2 (beq_t h1.1.1.2)
       (beq_t h1.1.2) (beq_t h1.2)
-  · obtain ⟨h1, h⟩ := cond_some h
+  · unfold mulItem at h
+    simp only [natSeq_eq] at h
+    obtain ⟨h1, h⟩ := cond_some h
     simp only [Bool.and_eq_true, Bool.or_eq_true] at h1
     cases h
     exact .mul rfl (beq_t h1.1.1) (beq_t h1.1.2)
       (h1.2.imp (fun h ↦ ⟨beq_t h.1, h.2⟩) fun h ↦ ⟨beq_t h.1, h.2⟩)
-  · obtain ⟨h1, h⟩ := cond_some h
+  · unfold copyItem at h
+    simp only [natSeq_eq] at h
+    obtain ⟨h1, h⟩ := cond_some h
     simp only [Bool.and_eq_true, Bool.or_eq_true] at h1
     cases h
     exact .copy (.inl rfl) (beq_t h1.1.1.1) (beq_t h1.1.1.2) (beq_t h1.1.2) h1.2
-  · obtain ⟨h1, h⟩ := cond_some h
+  · unfold copyItem at h
+    simp only [natSeq_eq] at h
+    obtain ⟨h1, h⟩ := cond_some h
     simp only [Bool.and_eq_true, Bool.or_eq_true] at h1
     cases h
     exact .copy (.inr rfl) (beq_t h1.1.1.1) (beq_t h1.1.1.2) (beq_t h1.1.2) h1.2
-  · obtain ⟨h1, h⟩ := cond_some h
+  · unfold constItem at h
+    obtain ⟨h1, h⟩ := cond_some h
     simp only [Bool.and_eq_true] at h1
     cases h
     refine .const rfl (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) h1.1.2 ?_
@@ -357,7 +366,8 @@ theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur
     split at h2
     · rename_i n hn; rw [hn, beq_t h2]
     · cases h2
-  · obtain ⟨h1, h⟩ := cond_some h
+  · unfold addItem at h
+    obtain ⟨h1, h⟩ := cond_some h
     simp only [Bool.and_eq_true] at h1
     cases h
     exact .add rfl (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2) h1.2
@@ -368,7 +378,8 @@ theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur
       exact .loopRet rfl hlp h
     · rename_i hlp
       exact .ret rfl hlp (retItem_view h)
-  · split at h
+  · unfold hintItem at h
+    split at h
     · rename_i ptr off len hh
       obtain ⟨h1, h⟩ := cond_some h
       simp only [Bool.and_eq_true] at h1
@@ -382,7 +393,7 @@ theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur
 theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex}
     {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q s c pp fs cn cu ex x = some (cn', cu', ex')) :
     OneV g q s c pp fs cn cu x ex cn' cu' ex' := by
-  unfold one at h
+  unfold one rdefOne facOne srcOne freeOne joinOne at h
   rw [natSeq_eq] at h
   cases ex with
   | wit cw =>
@@ -428,7 +439,6 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
     · cases h
   | none =>
     dsimp only at h
-    rw [natSeq_eq] at h
     rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
     · obtain ⟨h1, h2⟩ := cond_some h
       simp only [Bool.and_eq_true] at h1

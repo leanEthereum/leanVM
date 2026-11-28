@@ -272,7 +272,7 @@ def EDef (T : Tabs) (S : Sem) (x r1 : ℕ) : Prop :=
 theorem defE_mul (hp : prodsOk T = true) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 8 q r1 c = true)
     (hev : S.σ (V.n (c % 2097152)) = S.σ (V.n (c / 2097152 % 2097152)) * S.σ (V.n (c / 4398046511104))) :
     EDef T S x r1 := by
-  unfold defItem at h
+  unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 8 7 = false from rfl, show Nat.beq 8 8 = true from rfl, Bool.cond_false,
     Bool.cond_true, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := h
@@ -283,7 +283,7 @@ theorem defE_mul (hp : prodsOk T = true) (hG : GoodAt T S q) {x r1 c : ℕ} (h :
 /-- **A copy** (kind 9, `c = pk2 d s`): `E[r1]` is `d`'s monomial where `d = s`. -/
 theorem defE_copy (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 9 q r1 c = true)
     (hev : S.σ (V.n (c % 2097152)) = S.σ (V.n (c / 2097152))) : EDef T S x r1 := by
-  unfold defItem at h
+  unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 9 7 = false from rfl, show Nat.beq 9 8 = false from rfl,
     show Nat.beq 9 9 = true from rfl, Bool.cond_false, Bool.cond_true, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
@@ -294,7 +294,7 @@ theorem defE_copy (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 9 q r1 c =
 /-- **A constant** (kind 10, `const J (g^c)`): `E[r1]` is `J`'s monomial `g^c`. -/
 theorem defE_const (h0 : B0 T) {x r1 c : ℕ} (h : defItem T x 10 q r1 c = true)
     (hev : S.σ (V.n (fld x 169 18446744073709551616)) = ofK (addressOfIndex c)) : EDef T S x r1 := by
-  unfold defItem at h
+  unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 10 7 = false from rfl, show Nat.beq 10 8 = false from rfl,
     show Nat.beq 10 9 = false from rfl, show Nat.beq 10 10 = true from rfl, Bool.cond_false, Bool.cond_true,
     Bool.and_eq_true] at h
@@ -307,7 +307,7 @@ theorem defE_const (h0 : B0 T) {x r1 c : ℕ} (h : defItem T x 10 q r1 c = true)
 /-- **A base** (kind 13): `E[r1]`'s cell is its value's base, of scope `FULL`, its fact holding everywhere. -/
 theorem defE_base {x r1 c : ℕ} (h : defItem T x 13 q r1 c = true) :
     r1 < T.nE ∧ lane T.E (3 * r1 + 2) = FULL ∧ ∀ W, (envOf T r1).Holds S.rd W S.σ := by
-  unfold defItem at h
+  unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 13 7 = false from rfl, show Nat.beq 13 8 = false from rfl,
     show Nat.beq 13 9 = false from rfl, show Nat.beq 13 10 = false from rfl, show Nat.beq 13 11 = false from rfl,
     show Nat.beq 13 13 = true from rfl, Bool.cond_false, Bool.cond_true, Bool.and_eq_true] at h
@@ -321,7 +321,7 @@ monomial, `d`'s divided by `b`. -/
 theorem defE_div (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 14 q r1 c = true)
     (hev : S.σ (V.n (c / 2097152 % 2097152)) = S.σ (V.n (c % 2097152)) * S.σ (V.n (c / 4398046511104))) :
     EDef T S x r1 := by
-  unfold defItem at h
+  unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 14 7 = false from rfl, show Nat.beq 14 8 = false from rfl,
     show Nat.beq 14 9 = false from rfl, show Nat.beq 14 10 = false from rfl, show Nat.beq 14 11 = false from rfl,
     show Nat.beq 14 13 = false from rfl, show Nat.beq 14 14 = true from rfl, Bool.cond_false, Bool.cond_true,
@@ -343,7 +343,7 @@ theorem defW_load (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c =
     (dec T c).addr S.σ = cellAt S.σ (V.n (fld x 45 1048576)) (fld x 65 1048576) ∧
       (fld x 85 1048576 ≠ 1048575 → fld x 85 1048576 < T.nW ∧ lane T.W (2 * fld x 85 1048576) = c ∧
         lane T.W (2 * fld x 85 1048576 + 1) = fld x 233 18446744073709551616) := by
-  unfold defItem at h
+  unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 7 7 = true from rfl, Bool.cond_true, Bool.and_eq_true, Bool.or_eq_true] at h
   obtain ⟨hc, hw⟩ := h
   rw [hlv, show Nat.beq 0 1 = false from rfl, show Nat.beq 0 2 = false from rfl, Bool.cond_false,
@@ -372,7 +372,7 @@ theorem defR_hint (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T 
     r1 < T.nR ∧ lane T.R (5 * r1 + 4) = fld x 233 18446744073709551616 ∧
       ∀ W : K → Prop, (∀ k < fld x 169 18446744073709551616, W (cellAt S.σ (V.n c) (fld x 65 1048576 + k))) →
         (HFact.run (runOf T r1)).Holds S.rd W S.σ := by
-  unfold defItem at h
+  unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 15 7 = false from rfl, show Nat.beq 15 8 = false from rfl,
     show Nat.beq 15 9 = false from rfl, show Nat.beq 15 10 = false from rfl, show Nat.beq 15 11 = false from rfl,
     show Nat.beq 15 13 = false from rfl, show Nat.beq 15 14 = false from rfl, show Nat.beq 15 15 = true from rfl,
