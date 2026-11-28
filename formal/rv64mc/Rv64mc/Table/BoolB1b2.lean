@@ -13,6 +13,7 @@
   * `selectorPointB`, `selectorPointW`: `selector_point` under `Fits` of `spBudget`, over `Vec<E>::reserve`'s
     second contract (`ReserveB.ReserveSpecB`, track B1a's), the hypothesis `hres` in the same form as `hfe`;
     `reservePreB_lower`, its precondition at a lower heap end.
+  * `eqAboveB`, `eqAboveW`: `Placement::eq_above` on a window within the point, under `Fits` of `eqAboveBudget`.
 
   ## Main results
 
@@ -22,6 +23,7 @@
 import Rv64mc.Table.BoolB1b
 import Rv64mc.Proof.Multilinear.EqKernelB
 import Rv64mc.Proof.Multilinear.SelectorPointB
+import Rv64mc.Proof.Multilinear.EqAboveB
 import Rv64mc.Table.BoolB0
 import Rv64mc.Gen.Link.Alloc.Vec
 
@@ -154,6 +156,21 @@ theorem selectorPointW :
   HoldsT.within (Pre := SelectorPointB.PreB) (B := SelectorPointB.spBudget) (selectorPointB env hnext hres)
     (fun hE => selectorPointB (env.lowerHeap hE) hnext hres) fun _ _ _ _ _ h hE => SelectorPointB.preB_lower h hE
 
+theorem eqAboveB (hd : FieldT.ClmulTable env) :
+    EqAboveB.specB env (liftProg fns) Idx.Verifier.Multilinear.Placement.EqAbove
+      Needs.Verifier.Multilinear.Placement.EqAbove :=
+  EqAboveB.total env _ _ _ Verifier.Multilinear.Placement.EqAbove.tmpl_eq Verifier.Multilinear.Placement.EqAbove.wf
+    (by decide) (by decide) (by decide) (selectorPointB env hnext hres) (BoolB1b.eqEvalB env hd)
+    (RuntimeT.sliceIndexFail env)
+
+theorem eqAboveW (hd : FieldT.ClmulTable env) (pt : List E) :
+    HoldsT env (liftProg fns) Idx.Verifier.Multilinear.Placement.EqAbove Needs.Verifier.Multilinear.Placement.EqAbove
+      (EqAboveB.PreB env pt)
+      (fun regs m r' m' => Spec.Multilinear.EqAbove.Post pt regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + EqAboveB.eqAboveBudget regs m) :=
+  HoldsT.within (Pre := fun e => EqAboveB.PreB e pt) (B := EqAboveB.eqAboveBudget) (eqAboveB env hnext hres hd pt)
+    (fun hE => eqAboveB (env.lowerHeap hE) hnext hres hd pt) fun _ _ _ _ _ h hE => EqAboveB.preB_lower h hE
+
 end
 
 end Rv64mc.Table.BoolB1b2
@@ -201,3 +218,11 @@ end Rv64mc.Table.BoolB1b2
 /-- info: 'Rv64mc.Table.BoolB1b2.selectorPointW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1b2.selectorPointW
+
+/-- info: 'Rv64mc.Table.BoolB1b2.eqAboveB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b2.eqAboveB
+
+/-- info: 'Rv64mc.Table.BoolB1b2.eqAboveW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b2.eqAboveW
