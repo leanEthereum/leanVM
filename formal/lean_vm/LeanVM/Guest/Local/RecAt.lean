@@ -230,11 +230,12 @@ theorem chks_of_bodyOk {F : Exec.Facts} {cf : Fn} (hroot : RootOk D (sizeL cf.bo
 
 /-- **A part's check, by position**, and its end. -/
 theorem chks_of_partOk {F : Exec.Facts} {n : ℕ} (hroot : RootOk D n) {ss : List Stmt} {p pN nb : ℕ}
-    (h : D.partOk F ss n p pN nb = true) : D.Chks F ⟨n, 0, 0⟩ p ss ∧ pN = p + sizeL ss :=
-  ⟨by
-    simp only [LCert.partOk] at h
-    obtain ⟨x, hf, -⟩ := option_rec_some h
-    exact chks_of_fold (stAt_good hroot p) (stAt_canon _ p) hf, (steps_of_partOk hroot h).2⟩
+    (h : D.partOk F ss p pN nb = true) : D.Chks F ⟨n, 0, 0⟩ p ss ∧ pN = p + sizeL ss := by
+  have hn : (D.lay.blk 0).se = n := congrArg Ctx.e hroot.2
+  simp only [LCert.partOk, seqN_eq, hn] at h
+  obtain ⟨x, hf, hx⟩ := option_rec_some h
+  have hx' : x.1 = pN := Nat.eq_of_beq_eq_true (Bool.and_eq_true _ _ ▸ hx).1
+  exact ⟨chks_of_fold (stAt_good hroot p) (stAt_canon _ p) hf, by rw [← hx']; exact (foldL_spec ss hf).1⟩
 
 theorem chks_append {F : Exec.Facts} {c : Ctx} {p : ℕ} {l1 l2 : List Stmt} (h1 : D.Chks F c p l1)
     (h2 : D.Chks F c (p + sizeL l1) l2) : D.Chks F c p (l1 ++ l2) := fun q s c' hat ↦
@@ -243,7 +244,7 @@ theorem chks_append {F : Exec.Facts} {c : Ctx} {p : ℕ} {l1 l2 : List Stmt} (h1
 /-- **Parts covering the body, by position**: from statement `i` at position `p` on. -/
 theorem chks_of_parts {F : Exec.Facts} {body : List Stmt} {n : ℕ} (hroot : RootOk D n) :
     ∀ (ts : List (ℕ × ℕ × ℕ × ℕ × ℕ)) (i p : ℕ), partsCover i p ts body.length = true →
-      (∀ t ∈ ts, D.partOk F ((body.drop t.1).take (t.2.1 - t.1)) n t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) →
+      (∀ t ∈ ts, D.partOk F ((body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) →
       D.Chks F ⟨n, 0, 0⟩ p (body.drop i)
   | [], i, p, hc, _ => by
     simp only [partsCover, Nat.beq_eq] at hc

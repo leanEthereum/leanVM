@@ -981,9 +981,10 @@ noncomputable def stAt (c : Ctx) (p : ℕ) : St :=
       (D.stmtS.drop (Nat.div p stmtC))
 
 /-- The body's top-level statements `ss`, from position `p` (`nb` arms before it) to `pN`, in a body
-of `n` positions: the walk ends at `pN` where the next part starts (the state there `stAt`'s, as
-`enter` at `pN` checks), or at the body's end with every cut passed. -/
-noncomputable def partOk (F : Exec.Facts) (ss : List Stmt) (n p pN nb : ℕ) : Bool :=
+of `n` positions (block `0`'s end, `rootOk`): the walk ends at `pN` where the next part starts (the
+state there `stAt`'s, as `enter` at `pN` checks), or at the body's end with every cut passed. -/
+noncomputable def partOk (F : Exec.Facts) (ss : List Stmt) (p pN nb : ℕ) : Bool :=
+  seqN (D.lay.blk 0).se fun n ↦
   let c : Ctx := ⟨n, 0, 0⟩
   Option.rec (motive := fun _ ↦ Bool) false
     (fun r ↦ Nat.beq r.1 pN &&
