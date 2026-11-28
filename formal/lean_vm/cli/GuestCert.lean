@@ -7334,6 +7334,8 @@ noncomputable def certs : List Check.Cert :=
       s!"{names "local_col_ok_" np} atoms_hold (by decide +kernel)\n\n"
   let colRoute : List (System.FilePath × String) × Std.HashMap ℕ String := if kOnly then ([], {}) else Id.run do
     let mut files : Array (System.FilePath × String) := #[]
+    -- the chunks' modules, each computed in a task of its own (`chunkText` sorts its networks), by their index in `files`
+    let mut pend : Array (ℕ × Task String) := #[]
     let mut pass : Std.HashMap ℕ String := {}
     -- the small functions in batches of whole packs of about `colRows` positions and offsets
     let packJs := (List.range packCount).map fun k =>
@@ -7358,8 +7360,9 @@ noncomputable def certs : List Check.Cert :=
       let ts := (segs.map (·.1)).eraseDups
       let segsL := segs.map fun (t, a, len) => (ts.idxOf t, a, len)
       let jsL := ts.map fun t => small.getD t 0
-      files := files.push (packPath colDir s!"K{c}",
+      pend := pend.push (files.size, Task.spawn fun _ =>
         chunkText s!"K{c}" s!"The columnar atom checks of compiled functions {lnames jsL}." jsL segsL)
+      files := files.push (packPath colDir s!"K{c}", "")
     let pieces (t : ℕ) : List (String × ℕ × ℕ × ℕ) := chunks.zipIdx.flatMap fun (segs, c) =>
       segs.zipIdx.filterMap fun ((t', a, len), i) =>
         if t' == t then some (s!"K{c}", i, a, len) else none
@@ -7413,8 +7416,9 @@ noncomputable def certs : List Check.Cert :=
           mods := mods.push (colPre ++ s!"GP{j}_{k}")
         let chunks := segsOf [j]
         for (segs, c) in chunks.zipIdx do
-          files := files.push (packPath colDir s!"GK{j}_{c}",
+          pend := pend.push (files.size, Task.spawn fun _ =>
             chunkText s!"GK{j}_{c}" s!"The columnar atom checks of `{fns[j]!.name}`, chunk {c}." [j] segs)
+          files := files.push (packPath colDir s!"GK{j}_{c}", "")
           mods := mods.push (colPre ++ s!"GK{j}_{c}")
         let pieces := chunks.zipIdx.flatMap fun (segs, c) => segs.zipIdx.map fun ((_, a, len), i) => (s!"GK{j}_{c}", i, a, len)
         files := files.push (packPath colDir s!"GL{j}", colHeader s!"GL{j}"
@@ -7425,6 +7429,8 @@ noncomputable def certs : List Check.Cert :=
             "  Local.LCert.wholeOk_of _ local_root_ok local_cuts_ok local_whole_r\n\n" ++
             passThm j codes.length parts.length))
         pass := pass.insert j (colPre ++ s!"GL{j}")
+    for (i, t) in pend do
+      files := files.modify i fun (p, _) => (p, t.get)
     return (files.toList, pass)
   let colFiles := colRoute.1
   let passMod := colRoute.2
