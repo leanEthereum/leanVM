@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Emit.RunSim
+public import LeanVM.Guest.TrieFacts
 
 /-!
 # Straight-line code
@@ -305,6 +306,45 @@ theorem holds_keccak {ins outs : List Core.V} {iO oO : Bool} {m0 m1 m2 m3 t b8 c
     exact hk
 
 end Atoms
+
+/-! ## The valuation is the certificate's -/
+
+/-- The cells from value `k` on, read exactly. -/
+theorem locTrie_getF : ∀ (cs : List ℕ) (k : ℕ) (t : Trie ℕ) (x : ℕ), k + cs.length < 2 ^ indexDepth →
+    getF (locTrieFrom cs k t) x = if k ≤ x ∧ x < k + cs.length then cs[x - k]? else getF t x
+  | [], k, t, x, _ => by simp [locTrieFrom]
+  | c :: cs, k, t, x, h => by
+    simp only [locTrieFrom, natSeq_eq, Trie.seq_eq]
+    rw [locTrie_getF cs (k + 1) _ x (by simp at h; omega), getF_eq, setF_eq,
+      get_set_eq c indexDepth t k x (by simp at h; omega), ← getF_eq]
+    simp only [List.length_cons]
+    by_cases hx : x = k
+    · subst hx; simp
+    · by_cases hr : k + 1 ≤ x ∧ x < k + 1 + cs.length
+      · have h2 : k ≤ x ∧ x < k + (cs.length + 1) := ⟨by omega, by omega⟩
+        simp only [hr, h2, and_self, ↓reduceIte]
+        rw [show x - k = (x - (k + 1)) + 1 by omega, List.getElem?_cons_succ]
+      · have h2 : ¬ (k ≤ x ∧ x < k + (cs.length + 1)) := by omega
+        simp only [hr, h2, hx, ↓reduceIte]
+
+/-- **A value's cell in the emitter's trie is the choices'.** -/
+theorem cellOf_locTrie {locs : List ℕ} (h : locs.length < 2 ^ indexDepth) (v : Core.V) :
+    cellOf (locTrieFrom locs 0 .nil) v = locs.getD v.idx 0 := by
+  unfold cellOf
+  rw [locTrie_getF locs 0 .nil v.idx (by simpa using h)]
+  by_cases hv : v.idx < locs.length
+  · simp [hv, List.getD_eq_getElem?_getD]
+  · simp only [Nat.zero_le, true_and, Nat.zero_add, hv, ↓reduceIte]
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
+    simp [getF_eq]
+
+/-- **The walk's valuation is the certificate's** when the emitter reads the certificate's cells
+(`EmitAt`'s `A.locs = (certOf j).locs`). -/
+theorem Env.σ_eq_valG {E : Env} {C : Cert} (hloc : E.loc = locTrieFrom C.locs 0 .nil)
+    (h : C.locs.length < 2 ^ indexDepth) : E.σ = valG E.L E.fp C := by
+  funext v
+  show wd E.L E.fp (cellOf E.loc v) = wd E.L E.fp (C.locs.getD v.idx 0)
+  rw [hloc, cellOf_locTrie h]
 
 end
 
