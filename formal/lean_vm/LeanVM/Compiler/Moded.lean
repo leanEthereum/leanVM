@@ -193,11 +193,12 @@ def destIn (st : MSt) (d : BitsDest) (pos len : Nat) : Option MSt :=
   | .stack base => some (st.addRun (base + pos) len)
   | .heap ptr => if st.has ptr then some (st.addHRun ptr pos len) else none
 
-/-- A core `log2Ceil` firing (`fired`) reads the `nbits` heap bits through `ptr`. -/
+/-- The first core hint firing (`fired`) is a `log2Ceil` reading the `nbits` heap bits through
+`ptr` (so the steps before it are all on the executor's track when it fires). -/
 def bitsFired (cx : MCx) (fired : List Core.Hint) (ptr nbits : Nat) : Bool :=
-  fired.any fun h => match h with
-    | .log2Ceil (.heap p off _) nb _ _ => off == 0 && nb == nbits && isCell cx p ptr
-    | _ => false
+  match fired with
+  | .log2Ceil (.heap p off _) nb _ _ :: _ => off == 0 && nb == nbits && isCell cx p ptr
+  | _ => false
 
 /-- The `nbits` heap bits a `log2Ceil` reads through `ptr`: written slots, or (a) on the core
 hint `fired` holds of the same pointer, every `HeapBuf` atom passed having its hint fired (so
@@ -291,8 +292,24 @@ def fire (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
       else none
   | none => none
 
-/-- Hints fire at a control statement's head: every core hint queued fires there. -/
+/-- A hint an instruction outside a call may carry: no callee frame's reservation. -/
+def opHint : LHint → Bool
+  | .allocLoopFrames .. => false
+  | .allocFrame .. => false
+  | .allocFrameSel .. => false
+  | _ => true
+
+/-- Hints fire at a control statement's head, none a callee frame's reservation: every core hint
+queued fires there. -/
 def fireH (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
+  if !hs.all opHint then none else
+  match fire cx st hs with
+  | some st' => need st'.hq.isEmpty st'
+  | none => none
+
+/-- Hints fire at a fused dispatch's head, its last the callee frame's reservation. -/
+def fireHD (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
+  if !hs.dropLast.all opHint then none else
   match fire cx st hs with
   | some st' => need st'.hq.isEmpty st'
   | none => none
@@ -440,13 +457,6 @@ def opAt (cx : MCx) (st : MSt) (o : LOp) (cs : List Stmt) : Option (MSt × List 
         atom fun a => (st.has y && solveAtom cx true x y z a) || (st.has x && solveAtom cx false x y z a)
       else plain
   | _ => plain
-
-/-- A hint an instruction outside a call may carry: no callee frame's reservation. -/
-def opHint : LHint → Bool
-  | .allocLoopFrames .. => false
-  | .allocFrame .. => false
-  | .allocFrameSel .. => false
-  | _ => true
 
 /-- **An instruction placement emitted**: the atoms whose hints fire with it passed, its hints
 fire, it runs. -/
@@ -620,7 +630,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
           (hintsAt cx pos).getLast? == some (.allocFrameSel nfp x callees)) then none else
       match drain cx st cs with
       | some (st, .dispatch _ fs as rs :: rest) =>
-          match fireH cx st (hintsAt cx pos) with
+          match fireHD cx st (hintsAt cx pos) with
           | some st =>
               if !(fs == callees && cellsIn cx st as && as.length == args.length &&
                   rs.length == rets.length) then none else
