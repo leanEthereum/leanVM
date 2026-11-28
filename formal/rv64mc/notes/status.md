@@ -157,7 +157,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 18 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 62 | D | - | - |
+| 18 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 62 | A | Table/FieldP8P3 `eSumNovelW` (windowed, from `eSumNovelF`, `Proof/Field/ESumNovelW`) | clmul table |
 | 19 | `verifier::field::base_mul` | 8 | A | Table/Field `baseMul` | clmul table |
 | 20 | `verifier::field::clmul` | 156 | A | Table/Field `clmul` | clmul table |
 | 21 | `verifier::field::reduce` | 14 | A | Table/Field `reduce` | none |
@@ -165,14 +165,14 @@ Family totals are `class count/instructions`.
 | 23 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 67 | D | - | - |
 | 24 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 60 | D | - | - |
 | 25 | `<verifier::field::E as core::ops::arith::Mul>::mul` | 61 | A | Table/Field `eMul` | clmul table |
-| 26 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 30 | D | - | - |
+| 26 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 30 | A | Table/FieldP8P3 `eSumU16W` (windowed, from the functional total `eSumU16F`, `Proof/Field/ESumU16W`) | none |
 | 27 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 79 | D | - | - |
-| 29 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 51 | D | - | - |
-| 30 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 36 | C | Spec/Field/ESumBits | - |
-| 31 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 35 | D | - | - |
-| 32 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::op...` | 69 | D | - | - |
+| 29 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 51 | A | Table/FieldP8P3 `eSumProjectW` (windowed, from `eSumProjectF`, `Proof/Field/ESumProjectW`) | data: RMFE_PROJECT table (InData) |
+| 30 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 36 | A | Table/FieldP8P3 `eSumEmbedBitsW` (`Spec/Field/ESumBits`'s contract windowed, with the safety precondition; from `eSumEmbedBitsF`, `Proof/Field/ESumEmbedBitsW`; `ESumBits.spec` itself, windows-free, is not proved) | none |
+| 31 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 35 | A | Table/FieldP8P3 `eSumRcBitsW` (windowed, from `eSumRcBitsF`, `Proof/Field/ESumRcBitsW`) | none |
+| 32 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::op...` | 69 | A | Table/FieldP8P3 `eSumRangeW` (windowed, from `eSumRangeF`, `Proof/Field/ESumRangeW`; the inner sum through `eSumProjectF`) | clmul table; data: RMFE_PROJECT table (InData) |
 | 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | D | - | - |
-| 34 | `<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<allo...` | 32 | D | - | - |
+| 34 | `<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<allo...` | 32 | A | Table/FieldP8P3 `sumChainW` (windowed, from `sumChainF`, `Proof/Field/SumChainW`) | none |
 | 35 | `<verifier::field::E>::sum::<core::iter::adapters::copied::Copied<co...` | 19 | A | Table/Field `eSumCopied` | none |
 | 53 | `verifier::field::powers` | 87 | A | Table/FieldP8P0 `powersW` (windowed, `Proof/Bridge/PowersW`, of `Spec/Field/Powers`'s post) | env; clmul table |
 | 95 | `<verifier::field::Scaled>::mul` | 177 | A | Table/Field `scaledMul` | none |
