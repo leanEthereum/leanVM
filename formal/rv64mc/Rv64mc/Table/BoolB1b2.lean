@@ -9,6 +9,10 @@
   * `scaledNewB`, `scaledNewW`: `Scaled::new` under `Fits` of `scaledBudget`.
   * `scalerNewB`, `scalerNewW`: `Scaler::new` likewise.
   * `eqKernelB`, `eqKernelW`: `eq_kernel` under `Fits` of `eqBudget`.
+  * `allocW`: `alloc` under `Fits` with its heap use (`BoolB0.allocB` and `HoldsT.within`).
+  * `selectorPointB`, `selectorPointW`: `selector_point` under `Fits` of `spBudget`, over `Vec<E>::reserve`'s
+    second contract (`ReserveB.ReserveSpecB`, track B1a's), the hypothesis `hres` in the same form as `hfe`;
+    `reservePreB_lower`, its precondition at a lower heap end.
 
   ## Main results
 
@@ -17,15 +21,21 @@
 
 import Rv64mc.Table.BoolB1b
 import Rv64mc.Proof.Multilinear.EqKernelB
+import Rv64mc.Proof.Multilinear.SelectorPointB
+import Rv64mc.Table.BoolB0
 import Rv64mc.Gen.Link.Alloc.Vec
 
 namespace Rv64mc.Table.BoolB1b2
 
 open MachineChecked.RiscV.Lift LeanVM.Parameters Rv64mc.Gen Rv64mc.Proof.Field Rv64mc.Proof.Multilinear
+open RiscvZkvm.Rv64
 open Rv64mc.Proof.Runtime.FromElemStatedB (FromElemSpecB FromElemSpecBW FromElemPreB fromElemBudget)
 open Rv64mc.Proof.Field.ScaledNewB (scaledBudget)
 
 variable (env : Env)
+
+section
+variable
   (hdiv : DataRef.InData env [(Verifier.Field.Scaled.New.link.d_c8_a4f5b9af,
     Verifier.Field.Scaled.New.d_c8_a4f5b9af_words)])
   (hfe : ∀ e : Env, VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e.nextAddr →
@@ -84,6 +94,68 @@ theorem eqKernelW (hd : FieldT.ClmulTable env) :
   HoldsT.within (Pre := EqKernelB.PreB) (B := EqKernelB.eqBudget) (eqKernelB env hdiv hfe hnext hd)
     (fun hE => eqKernelB (env.lowerHeap hE) hdiv hfe hnext hd) fun _ _ _ _ _ h hE => EqKernelB.preB_lower h hE
 
+end
+
+section
+variable (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+include hnext
+
+theorem allocW :
+    HoldsT env (liftProg fns) Idx.VerifierRv64.Bump.AsGlobalAlloc.Alloc Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc
+      (fun regs m => Spec.Runtime.AllocPre regs m ∧ Fits env Proof.Runtime.AllocB.allocBudget regs m)
+      (fun regs m r' m' => Spec.Runtime.AllocPost env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + Proof.Runtime.AllocB.allocBudget regs m) :=
+  HoldsT.within (Pre := fun e regs m => Spec.Runtime.AllocPre regs m ∧ Fits e Proof.Runtime.AllocB.allocBudget regs m)
+    (B := Proof.Runtime.AllocB.allocBudget) (BoolB0.allocB env hnext) (fun hE => BoolB0.allocB (env.lowerHeap hE) hnext)
+    fun _ _ _ _ _ ⟨⟨_, _, _, hn, ⟨h1, hf⟩, _⟩, _⟩ hE => ⟨h1, by
+      unfold Fits at hf ⊢
+      rw [Env.lowerHeap_heapEnd (by omega)]
+      exact Nat.le_of_eq hE⟩
+
+omit hnext in
+/-- `ReserveB.ReservePreB` at the heap end `NEXT + reserveBudget`: the header is the caller's, so `Placed`. -/
+theorem reservePreB_lower {align size need : Nat} {ret top : Word} {regs : Reg → Word} {m : MachineState} {hE : Word}
+    (h : HoldsT.pre env need (Proof.Runtime.ReserveB.ReservePreB env align size) ret top regs m)
+    (hE' : (env.next m).toNat + Proof.Runtime.ReserveB.reserveBudget size regs m = hE.toNat) :
+    Proof.Runtime.ReserveB.ReservePreB (env.lowerHeap hE) align size regs m := by
+  obtain ⟨⟨⟨-, ht⟩, hs, -, hn, ⟨hP, hV, hb, hf⟩, -⟩, -⟩ := h
+  have hlim : env.stackLimit.toNat ≤ (regs .x2).toNat := by rw [ht]; omega
+  unfold Fits at hf
+  refine ⟨hP, Proof.Runtime.WinB.VecT.lower hV (OwnSliceB.placed_of_owned hP.1 hlim) hn (by omega), hb, ?_⟩
+  show (env.next m).toNat + _ ≤ _
+  rw [Env.lowerHeap_heapEnd (by omega)]
+  omega
+
+variable (hres : ∀ e : Env, VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e.nextAddr →
+    Proof.Runtime.ReserveB.ReserveSpecB e 8 16 (liftProg fns) Idx.Alloc.Vec.VecE.Reserve Needs.Alloc.Vec.VecE.Reserve)
+include hres
+
+omit hnext in
+theorem reserveW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    Proof.Runtime.ReserveB.ReserveSpecBW env 8 16 (liftProg fns) Idx.Alloc.Vec.VecE.Reserve
+      Needs.Alloc.Vec.VecE.Reserve :=
+  HoldsT.within (Pre := fun e => Proof.Runtime.ReserveB.ReservePreB e 8 16)
+    (B := Proof.Runtime.ReserveB.reserveBudget 16) (hres env hnext) (fun hE => hres (env.lowerHeap hE) hnext)
+    fun _ _ _ _ _ h hE => reservePreB_lower env h hE
+
+theorem selectorPointB :
+    SelectorPointB.specB env (liftProg fns) Idx.Verifier.Multilinear.SelectorPoint
+      Needs.Verifier.Multilinear.SelectorPoint :=
+  SelectorPointB.total env _ _ Verifier.Multilinear.SelectorPoint.link Verifier.Multilinear.SelectorPoint.tmpl_eq
+    Verifier.Multilinear.SelectorPoint.wf (by decide) (by decide) (by decide) (allocW env hnext)
+    (reserveW env hres hnext) (RuntimeT.handleError env)
+
+theorem selectorPointW :
+    HoldsT env (liftProg fns) Idx.Verifier.Multilinear.SelectorPoint Needs.Verifier.Multilinear.SelectorPoint
+      (SelectorPointB.PreB env)
+      (fun regs m r' m' => SelectorPointT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + SelectorPointB.spBudget regs m)
+      (Spec.Whir.SretOut Layouts.Vec.byteSize) :=
+  HoldsT.within (Pre := SelectorPointB.PreB) (B := SelectorPointB.spBudget) (selectorPointB env hnext hres)
+    (fun hE => selectorPointB (env.lowerHeap hE) hnext hres) fun _ _ _ _ _ h hE => SelectorPointB.preB_lower h hE
+
+end
+
 end Rv64mc.Table.BoolB1b2
 
 /-- info: 'Rv64mc.Table.BoolB1b2.scaledNewB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -113,3 +185,19 @@ end Rv64mc.Table.BoolB1b2
 /-- info: 'Rv64mc.Table.BoolB1b2.eqKernelW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1b2.eqKernelW
+
+/-- info: 'Rv64mc.Table.BoolB1b2.allocW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b2.allocW
+
+/-- info: 'Rv64mc.Table.BoolB1b2.reserveW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b2.reserveW
+
+/-- info: 'Rv64mc.Table.BoolB1b2.selectorPointB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b2.selectorPointB
+
+/-- info: 'Rv64mc.Table.BoolB1b2.selectorPointW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b2.selectorPointW
