@@ -120,6 +120,96 @@ theorem extractLsb'_lanes4_192 (a b c d : BitVec 64) :
   have := a.isLt; have := b.isLt; have := c.isLt; have := d.isLt
   rw [extractLsb'_toNat, toNat_lanes4, Nat.shiftRight_eq_div_pow]; omega
 
+theorem extractLsb'_not {n : Nat} (x : BitVec n) (s d : Nat) (h : s + d ≤ n) :
+    (~~~x).extractLsb' s d = ~~~(x.extractLsb' s d) := by
+  apply eq_of_getLsbD_eq; intro i hi
+  simp [hi, show s + i < n by omega]
+
+/-- `extractLsb'_ofLanes128` at a lane's bit offset `s`. -/
+theorem extractLsb'_ofLanes128_at {n : Nat} (f : Nat → BitVec 128) (s : Nat) (hs : s % 64 = 0)
+    (hn : s + 64 ≤ n) (hn' : n % 128 = 0) :
+    (BitVec.ofLanes n 128 f).extractLsb' s 64 = (f (s / 128)).extractLsb' (s % 128) 64 := by
+  have hs' : s % 128 % 64 = 0 := by rw [Nat.mod_mod_of_dvd _ (by decide : 64 ∣ 128)]; exact hs
+  have h1 : 128 * (s / 128) + 64 * (s % 128 / 64) = s := by
+    have := Nat.div_add_mod s 128; have := Nat.div_add_mod (s % 128) 64; omega
+  have h2 : 64 * (s % 128 / 64) = s % 128 := by have := Nat.div_add_mod (s % 128) 64; omega
+  have h := extractLsb'_ofLanes128 (n := n) f (s / 128) (s % 128 / 64) (by omega) (by omega)
+  rw [h1, h2] at h
+  exact h
+
+theorem packedBinOp64_unfold (op : BitVec 64 → BitVec 64 → BitVec 64) {w : Nat} (a b : BitVec w) (h : 64 ≤ w) :
+    BitVec.packedBinOp 64 op a b =
+      (BitVec.append (BitVec.packedBinOp 64 op (a.drop 64) (b.drop 64)) (op (a.take 64) (b.take 64))).setWidth w := by
+  rw [BitVec.packedBinOp.eq_1]
+  simp only [show ¬(64 = 0 ∨ w < 64) by omega, dite_false]
+
+theorem extractLsb'_append_lo {m : Nat} (x : BitVec m) (y : BitVec 64) : (BitVec.append x y).extractLsb' 0 64 = y := by
+  apply eq_of_getLsbD_eq; intro t ht
+  simp only [getLsbD_extractLsb', ht, decide_true, Bool.true_and, Nat.zero_add]
+  show (x ++ y).getLsbD _ = _
+  rw [getLsbD_append]
+  simp [ht]
+
+theorem extractLsb'_append_hi {m : Nat} (x : BitVec m) (y : BitVec 64) (s : Nat) :
+    (BitVec.append x y).extractLsb' (64 + s) 64 = x.extractLsb' s 64 := by
+  apply eq_of_getLsbD_eq; intro t ht
+  simp only [getLsbD_extractLsb', ht, decide_true, Bool.true_and]
+  show (x ++ y).getLsbD _ = _
+  rw [getLsbD_append]
+  simp only [show ¬(64 + s + t < 64) by omega, ↓reduceIte]
+  congr 1; omega
+
+/-- A lane of `packedBinOp` of 64-bit lanes (`VPADDQ`): the operation on the operands' lanes. -/
+theorem extractLsb'_packedBinOp64 (op : BitVec 64 → BitVec 64 → BitVec 64) :
+    ∀ (i w : Nat) (a b : BitVec w), 64 * (i + 1) ≤ w →
+      (BitVec.packedBinOp 64 op a b).extractLsb' (64 * i) 64 =
+        op (a.extractLsb' (64 * i) 64) (b.extractLsb' (64 * i) 64)
+  | 0, w, a, b, h => by
+    rw [packedBinOp64_unfold op a b (by omega), extractLsb'_setWidth_wide _ _ _ _ (by omega), Nat.mul_zero,
+      extractLsb'_append_lo]
+    rfl
+  | i + 1, w, a, b, h => by
+    rw [packedBinOp64_unfold op a b (by omega), extractLsb'_setWidth_wide _ _ _ _ (by omega),
+      show 64 * (i + 1) = 64 + 64 * i by omega, extractLsb'_append_hi,
+      extractLsb'_packedBinOp64 op i (w - 64) (a.drop 64) (b.drop 64) (by omega)]
+    unfold BitVec.drop
+    rw [extractLsb'_extractLsb' _ _ _ _ _ (by omega), extractLsb'_extractLsb' _ _ _ _ _ (by omega)]
+
+/-- A lane of `shiftBytesLeft a 8` (`VPSLLDQ $8`): the low lane of the block moved up, zero below. -/
+theorem extractLsb'_shiftBytesLeft8 {n : Nat} (a : BitVec n) (s : Nat) (hs : s % 64 = 0) (hn : s + 64 ≤ n) :
+    (a.shiftBytesLeft 8).extractLsb' s 64 = if s % 128 = 64 then a.extractLsb' (s - 64) 64 else 0#64 := by
+  unfold BitVec.shiftBytesLeft
+  simp only [BitVec.lane]
+  apply eq_of_getLsbD_eq; intro t ht
+  have hb : (s + t) / 8 < n / 8 := by omega
+  have := lane_ofLanes (w := n) (c := 8)
+    (fun i => if i % 16 ≥ 8 then a.extractLsb' (8 * (i - 8)) 8 else 0#8) (i := (s + t) / 8) (by decide) hb
+  have hbit := congrArg (fun v => v.getLsbD ((s + t) % 8)) this
+  simp only [BitVec.lane, getLsbD_extractLsb'] at hbit
+  simp only [getLsbD_extractLsb', ht, decide_true, Bool.true_and]
+  have he : 8 * ((s + t) / 8) + (s + t) % 8 = s + t := Nat.div_add_mod _ _
+  rw [he] at hbit
+  simp only [show (s + t) % 8 < 8 from Nat.mod_lt _ (by decide), decide_true, Bool.true_and] at hbit
+  rw [hbit]
+  by_cases h : s % 128 = 64
+  · have : (s + t) / 8 % 16 ≥ 8 := by omega
+    simp only [this, ↓reduceIte, h, getLsbD_extractLsb', ht, decide_true, Bool.true_and,
+      show (s + t) % 8 < 8 from Nat.mod_lt _ (by decide)]
+    congr 1; omega
+  · have : ¬(s + t) / 8 % 16 ≥ 8 := by omega
+    simp [this, h]
+
+/-- Two vectors of 128 bits are equal when their two 64-bit lanes are. -/
+theorem eq_of_lanes128 {x y : BitVec 128} (h0 : x.extractLsb' 0 64 = y.extractLsb' 0 64)
+    (h1 : x.extractLsb' 64 64 = y.extractLsb' 64 64) : x = y := by
+  apply eq_of_getLsbD_eq; intro t ht
+  by_cases hl : t < 64
+  · have := congrArg (fun v => v.getLsbD t) h0
+    simpa [getLsbD_extractLsb', hl] using this
+  · have := congrArg (fun v => v.getLsbD (t - 64)) h1
+    simp only [getLsbD_extractLsb', show t - 64 < 64 by omega, decide_true, Bool.true_and] at this
+    rwa [show 64 + (t - 64) = t by omega] at this
+
 theorem lane_eq_extractLsb' {n : Nat} (x : BitVec n) (i : Nat) : x.lane 64 i = x.extractLsb' (64 * i) 64 := rfl
 
 end
