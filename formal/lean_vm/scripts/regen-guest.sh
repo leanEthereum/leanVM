@@ -168,6 +168,8 @@ part_core_mode() {
   python3 -I scripts/core-mode/loopcc.py --emit ${check[@]+"${check[@]}"}
   step "core-mode: heap certificates (scripts/core-mode/heap.py)"
   python3 -I scripts/core-mode/heap.py --emit LeanVM/Guest/CoreMode/Gen ${check[@]+"${check[@]}"}
+  step "core-mode: heap certificates by lean items (scripts/core-mode/heaploc.py)"
+  python3 -I scripts/core-mode/heaploc.py ${check[@]+"${check[@]}"}
   step "core-mode: pairings (scripts/core-mode/pair.py)"
   python3 -I scripts/core-mode/pair.py --emit ${check[@]+"${check[@]}"}
   step "core-mode: frame walks (scripts/core-mode/frame_gen.py)"

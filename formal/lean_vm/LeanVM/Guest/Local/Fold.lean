@@ -375,5 +375,115 @@ theorem foldA_append : ∀ (b₁ b₂ : List (List Stmt)) (t a : ℕ) (st : St) 
 
 end Append
 
+/-! ## Walks simulated -/
+
+section Sim
+
+/-- **A step simulated**: each step relates its states by `R` (a preorder; `Good` holds of the earlier state when it
+holds of the later), and from a state after it that is `Good`, the step from `φ` of the state before reaches `φ` of
+the state after. -/
+structure SimStep (step : St → ℕ → Stmt → Ctx → Option St) (R : St → St → Prop) (Good : St → Prop) (φ : St → St) :
+    Prop where
+  refl : ∀ a, R a a
+  trans : ∀ {a b d}, R a b → R b d → R a d
+  good : ∀ {a b}, R a b → Good b → Good a
+  sim : ∀ {st q s c st'}, step st q s c = some st' → R st st' ∧ (Good st' → step (φ st) q s c = some (φ st'))
+
+variable {step : St → ℕ → Stmt → Ctx → Option St} {R : St → St → Prop} {Good : St → Prop} {φ : St → St}
+  (H : SimStep step R Good φ) (Y : List ℕ)
+
+theorem armRun_sim {r : Ctx → ℕ → St → List ℕ → Option (FoldR St)}
+    (hr : ∀ c p st es x, r c p st es = some x →
+      R st x.2.1 ∧ (Good x.2.1 → r c p (φ st) (es ++ Y) = some (x.1, φ x.2.1, x.2.2 ++ Y))) {t a : ℕ}
+    {st : St} {es : List ℕ} {x : FoldR St} (h : armRun r t a st es = some x) :
+    R st x.2.1 ∧ (Good x.2.1 → armRun r t a (φ st) (es ++ Y) = some (x.1, φ x.2.1, x.2.2 ++ Y)) := by
+  obtain ⟨e, es0, rfl, hx, hr0⟩ := armRun_spec h
+  obtain ⟨h1, h2⟩ := hr _ _ _ _ _ hr0
+  refine ⟨h1, fun hg => ?_⟩
+  show bindO (r ⟨e, t, a⟩ a (φ st) (es0 ++ Y)) _ = _
+  rw [h2 hg]
+  simp only [bindO_some, hx, Nat.beq_refl, Bool.cond_true]
+
+include H in
+theorem leaf_sim {s : Stmt} {c : Ctx} {p : ℕ} {st : St} {es : List ℕ} {x : FoldR St}
+    (h : leafF step s c p st es = some x) :
+    R st x.2.1 ∧ (Good x.2.1 → leafF step s c p (φ st) (es ++ Y) = some (x.1, φ x.2.1, x.2.2 ++ Y)) := by
+  obtain ⟨st1, h1, h⟩ := bindO_eq_some h
+  rw [seqN_eq] at h
+  cases h
+  obtain ⟨hR, hs⟩ := H.sim h1
+  exact ⟨hR, fun hg => by unfold leafF; rw [hs hg]; rfl⟩
+
+include H in
+mutual
+theorem foldS_sim : ∀ (s : Stmt) {c : Ctx} {p : ℕ} {st : St} {es : List ℕ} {x : FoldR St},
+    foldS step s c p st es = some x →
+      R st x.2.1 ∧ (Good x.2.1 → foldS step s c p (φ st) (es ++ Y) = some (x.1, φ x.2.1, x.2.2 ++ Y))
+  | .ite y z n, c, p, st, es, x, h => by
+      rw [foldS_ite] at h ⊢
+      obtain ⟨st1, h1, h⟩ := bindO_eq_some h
+      obtain ⟨r, hz, hn⟩ := bindO_eq_some h
+      obtain ⟨hRz, hz'⟩ := armRun_sim Y (fun _ _ _ _ _ h => foldL_sim z h) hz
+      obtain ⟨hRn, hn'⟩ := armRun_sim Y (fun _ _ _ _ _ h => foldL_sim n h) hn
+      obtain ⟨hR1, h1'⟩ := H.sim h1
+      refine ⟨H.trans hR1 (H.trans hRz hRn), fun hg => ?_⟩
+      have gr := H.good hRn hg
+      unfold iteF
+      rw [h1' (H.good hRz gr), bindO_some, hz' gr, bindO_some, hn' hg]
+  | .match_ y arms, c, p, st, es, x, h => by
+      rw [foldS_match] at h ⊢
+      obtain ⟨st1, h1, h⟩ := bindO_eq_some h
+      obtain ⟨hRa, ha'⟩ := foldA_sim arms h
+      obtain ⟨hR1, h1'⟩ := H.sim h1
+      refine ⟨H.trans hR1 hRa, fun hg => ?_⟩
+      unfold matchF
+      rw [h1' (H.good hRa hg), bindO_some, ha' hg]
+  | .atom a, c, p, st, es, x, h => leaf_sim H Y h
+  | .call .., c, p, st, es, x, h => leaf_sim H Y h
+  | .callIf .., c, p, st, es, x, h => leaf_sim H Y h
+  | .dispatch .., c, p, st, es, x, h => leaf_sim H Y h
+  | .ret _, c, p, st, es, x, h => leaf_sim H Y h
+
+theorem foldL_sim : ∀ (ss : List Stmt) {c : Ctx} {p : ℕ} {st : St} {es : List ℕ} {x : FoldR St},
+    foldL step ss c p st es = some x →
+      R st x.2.1 ∧ (Good x.2.1 → foldL step ss c p (φ st) (es ++ Y) = some (x.1, φ x.2.1, x.2.2 ++ Y))
+  | [], c, p, st, es, x, h => by
+      rw [foldL_nil] at h ⊢
+      cases h
+      exact ⟨H.refl _, fun _ => rfl⟩
+  | s :: ss, c, p, st, es, x, h => by
+      rw [foldL_cons] at h ⊢
+      obtain ⟨r, hs, hss⟩ := bindO_eq_some h
+      obtain ⟨hRs, hs'⟩ := foldS_sim s hs
+      obtain ⟨hRss, hss'⟩ := foldL_sim ss hss
+      refine ⟨H.trans hRs hRss, fun hg => ?_⟩
+      unfold consF
+      rw [hs' (H.good hRss hg), bindO_some, hss' hg]
+
+theorem foldA_sim : ∀ (bs : List (List Stmt)) {t a : ℕ} {st : St} {es : List ℕ} {x : FoldR St},
+    foldA step bs t a st es = some x →
+      R st x.2.1 ∧ (Good x.2.1 → foldA step bs t a (φ st) (es ++ Y) = some (x.1, φ x.2.1, x.2.2 ++ Y))
+  | [], t, a, st, es, x, h => by
+      rw [foldA_nil] at h ⊢
+      cases h
+      exact ⟨H.refl _, fun _ => rfl⟩
+  | b :: bs, t, a, st, es, x, h => by
+      rw [foldA_cons] at h ⊢
+      obtain ⟨r, hb, hbs⟩ := bindO_eq_some h
+      obtain ⟨hRb, hb'⟩ := armRun_sim Y (fun _ _ _ _ _ h => foldL_sim b h) hb
+      obtain ⟨hRbs, hbs'⟩ := foldA_sim bs hbs
+      refine ⟨H.trans hRb hRbs, fun hg => ?_⟩
+      unfold armsF
+      rw [hb' (H.good hRbs hg), bindO_some, hbs' hg]
+end
+
+/-- **More arm ends**: a walk with more arm ends after its own leaves them. -/
+theorem foldL_ends {ss : List Stmt} {c : Ctx} {p p' : ℕ} {st st' : St} {es es' : List ℕ} (Y : List ℕ)
+    (h : foldL step ss c p st es = some (p', st', es')) : foldL step ss c p st (es ++ Y) = some (p', st', es' ++ Y) :=
+  (foldL_sim (R := fun _ _ => True) (Good := fun _ => True) (φ := id)
+    ⟨fun _ => trivial, fun _ _ => trivial, fun _ _ => trivial, fun h => ⟨trivial, fun _ => h⟩⟩ Y ss h).2 trivial
+
+end Sim
+
 end
 end LeanVM.Guest.Local

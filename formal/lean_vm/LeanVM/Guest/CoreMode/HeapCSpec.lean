@@ -42,7 +42,7 @@ namespace HeapCSpec
 
 variable {pows : Exec.PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert}
 
-/-- `heapOkC_sound`'s conclusion. -/
+/-- Every event's needs written before it, the guarantees written at return. -/
 theorem sound_all (h : HeapCSpec pows sigOf f H) (hp : pows.Ok) (hself : sigOf f.name = H.sig) {σ : Val}
     {rd : Reader} {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
     (hM : ∀ e ∈ es, EvM sigOf rd σ e) (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ)
@@ -53,7 +53,7 @@ theorem sound_all (h : HeapCSpec pows sigOf f H) (hp : pows.Ok) (hself : sigOf f
   have h := h.sound hp hself hw hh hE hR hD hG
   ⟨readsOkC_of_P h.1 hM, (h.2 hM).1.1, (h.2 hM).2⟩
 
-/-- `heapOkC_soundW`'s conclusion: no frame run cell guaranteed, the guarantees written by the events. -/
+/-- No frame run cell guaranteed (`H.fas` empty): the guarantees written by the events. -/
 theorem soundW (h : HeapCSpec pows sigOf f H) (hp : pows.Ok) (hself : sigOf f.name = H.sig) {σ : Val}
     {rd : Reader} {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
     (hM : ∀ e ∈ es, EvM sigOf rd σ e) (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ)

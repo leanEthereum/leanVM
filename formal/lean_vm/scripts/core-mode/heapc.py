@@ -11,6 +11,7 @@ witnesses `('ev', n)`, `('pre', k)`, `('run', r, res)`, `('pf', n)`, `('pfr', r,
 `ptBack`, `perm`, `prep`, `vp`, `baseFacts`, `log2Ceil` bits, words at return of a dispatch) included.
 """
 import collections
+import contextlib
 
 CAPE = 2 ** 62
 GB = 1 << 20
@@ -19,8 +20,31 @@ DB = 1 << 19   # value `DB + k` is the word at the cell `ders[k]` (`HCert.ders`)
 
 # ---- monomials (`CoreMode/Heap.lean`)
 
-def baseC(k):
+# a body checked at arm `r` of the selector `V.n x` (`HLoc.okArm`), `(x, r)`: the path holds `arm x r` from
+# the root, and `x`'s monomial is `g^r` (its word, `HLoc`'s kind 10 `lv = 1`)
+SEL = None
+
+
+@contextlib.contextmanager
+def at_sel(x, r):
+    """Passes and checks at arm `r` of the selector `V.n x` (`SEL`)."""
+    global SEL
+    SEL = (x, r)
+    try:
+        yield
+    finally:
+        SEL = None
+
+
+def mono0(k):
+    """Value `k`'s base, its own monomial."""
     return (((k, 1),), 0)
+
+
+def baseC(k):
+    if SEL is not None and k == SEL[0]:
+        return ((), SEL[1])
+    return mono0(k)
 
 
 def insB(k, e, l):
@@ -526,7 +550,7 @@ class X:
         self.sig = H.sig
         self.dv, self.hv, self.eqk = set(H.divs), set(H.hvs), set(H.eqs)
         self.solver = solver
-        self.path = []
+        self.path = [('arm',) + SEL] if SEL is not None else []
 
     def resAt(self, i):
         r = nth(self.H.res, i)

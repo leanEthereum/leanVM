@@ -776,9 +776,10 @@ def exp_bounds(h, args, body, np, expc, k=None, acc=None):
                 acc.add((a, B))
 
 
-def infer_one(k, S, allow=None, hcsig=None):
+def infer_one(k, S, allow=None, hcsig=None, sel=None):
     """`hcsig`: callees whose contract is their own heap signature (`callhc.py`), by stable name: their signature
-    as is (`CFun.hcs`), no translation."""
+    as is (`CFun.hcs`), no translation. `sel = (x, n)`: each arm `r` of the selector `V.n x` solved at the
+    root `arm x r` (`heapc.at_sel`, `HLoc.okArm`), the arms' certificates returned unmerged and unchecked (`certs`)."""
     EM = _em()
     params, body = CORE[k]
     np = len(params)
@@ -842,10 +843,11 @@ def infer_one(k, S, allow=None, hcsig=None):
     if dr:
         raise No('own signature dropped')
     sigOf = lambda g: sigs.get(I.callee(g), EM.C.EMPTY)
-    sp = split_of(k)
+    sp = sel or split_of(k)
     certs = []
     for r in (range(sp[1]) if sp else [None]):
-        with I.at_arm(k, (sp[0], r) if sp else None):
+        with I.at_arm(k, (sp[0], r) if sp else None), \
+                (EM.C.at_sel(sp[0], r) if sel else contextlib.nullcontext()):
             G0 = own.clone()
             I.SIGS[k] = G0
             P = I.Pass(k, G0).run()
@@ -860,6 +862,8 @@ def infer_one(k, S, allow=None, hcsig=None):
                 raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
                          str((list(pas.fails) + [('miss',) + m for m in Sv.miss])[0])[:60])
         certs.append(H)
+    if sel:
+        return dict(certs=certs, cs=hs)
     H = split_merge(k, certs, sp[0]) if sp else certs[0]
     # the callees' ghost words, those `hpArgOk` names
     for g, ks, ms in H.gargs:
@@ -1240,11 +1244,11 @@ GENW = os.path.join(GUEST, 'CoreMode', 'GenW')
 
 
 def windows(R, po, shared=frozenset()):
-    """The heap checks estimated past `heapwin.BUDGET` (the heartbeats, or the memory a module may take), in windows
-    (`heapwin.one`): `GenW/<fn>/`, its `Ok.lean` stating `Fn.«fn».heap_okW` at the callees' signatures `csigs` as
+    """The heap checks of `heaploc.HEAPC`'s functions estimated past `heapwin.BUDGET` (the heartbeats, or the memory a
+    module may take), in windows (`heapwin.one`): `GenW/<fn>/`, its `Ok.lean` stating `Fn.«fn».heap_okW` at the callees' signatures `csigs` as
     `CFun.sigOf` reads them, which `core.py`'s `heap_okC` takes, by path. Each function on its own, in worker processes
     (`pmap.py`), its report printed in order."""
-    import heap
+    import heap, heaploc
     epo = heap.pack_of()
 
     def one(k):
@@ -1252,7 +1256,7 @@ def windows(R, po, shared=frozenset()):
             fs = windows_of(k, R[k], po, epo, shared)
         return fs, log.getvalue()
     files = {}
-    for fs, log in pmap(one, sorted(R)):
+    for fs, log in pmap(one, sorted(k for k in R if k in heaploc.HEAPC)):
         sys.stdout.write(log)
         files.update(fs)
     return files

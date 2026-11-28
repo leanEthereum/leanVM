@@ -1887,7 +1887,9 @@ class Aux:
             nm = f'{name}{i}'
             self.defs.append(f'def {nm} : List {typ} :=\n  {"data% " if self.data else ""}[{wrap(part, "    ")}]\n')
             names.append(nm)
-        return '(' + ' ++ '.join(names) + ')'
+        # `List.flatten`, not a chain of `++`: `++` nests to the left, so the kernel would walk the first chunk's
+        # entries once per chunk after it
+        return '(List.flatten [' + ', '.join(names) + '])'
 
 
 def lsig(G, ax):

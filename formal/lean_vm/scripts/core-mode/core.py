@@ -2,7 +2,8 @@
 (`CoreMode.CFun`: its frame walk, alignment context, heap certificate, core function, advice entry, powers and
 promised cells) and the kernel's checks tying them to its mode certificate (`CoreMode.CoreOk`), hence its frame
 interface (`Mode.FnSpecC`); `Gen/<pack>/Route.lean`, its core data the deployed guest's (`CoreMode.CfOk`). A heap
-check `callc.py` windowed (`GenW/<fn>/`) is taken from its windows; a body longer than `SPLIT` statements has its
+check with calls or loops is the lean items' (`heaploc.py`: `GenHL/`), but for `heaploc.HEAPC`'s functions, whose
+`heapOkC` is one kernel evaluation or `callc.py`'s windows (`GenW/<fn>/`); a body longer than `SPLIT` statements has its
 longest passes checked as declarations of their own (the kernel's memory goes by declaration). A pack with many checks
 of long functions (`SPLIT_N`) has its core data in `Gen/<pack>/Defs.lean` and its independent checks in windows
 (`CoreW<i>`, `RouteW<i>`), which build side by side; its `Core` and `Route` assemble them.
@@ -15,6 +16,7 @@ import genfiles  # noqa: E402
 import packed  # noqa: E402
 import route, heap  # noqa: E402
 import callc  # noqa: E402
+import heaploc  # noqa: E402
 
 GUEST = route.GUEST
 GEN = os.path.join(GUEST, 'CoreMode', 'Gen')
@@ -152,12 +154,12 @@ def datac_of(k, po):
 
 
 def res_chunks(k, po):
-    """The residual lists of `k`'s heap certificate (`hcert.res`'s `res0 ++ res1 ++ ...` in its pack's `DataC`), or
-    none."""
-    m = re.search(r'\n  res := \(([^)]*)\)\n', datac_of(k, po))
+    """The residual lists of `k`'s heap certificate (`hcert.res`'s `List.flatten [res0, res1, ...]` in its pack's
+    `DataC`), or none."""
+    m = re.search(r'\n  res := \(List\.flatten \[([^\]]*)\]\)\n', datac_of(k, po))
     if not m:
         return []
-    return [x.strip() for x in m.group(1).split('++')]
+    return [x.strip() for x in m.group(1).split(',')]
 
 
 def res_items(k, po, name=None):
@@ -423,9 +425,32 @@ K = '⟨envC, funC, code.chunks.flatten⟩'
 HSPEC = 'CoreMode.HeapCSpec cfun.pows cfun.sigOf core hcert'
 
 
-def spec_of(prf):
-    """`HeapCSpec` from a proof of `heapOkC … = true` (`CoreMode.heapOkC_spec`)."""
-    return f'CoreMode.heapOkC_spec ({prf})'
+# a function's lean heap check in its `GenHL` module: its name, its check
+HL_RE = re.compile(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$(?:(?!^end ).)*?^theorem heap_okL : HLoc\.(\w+) ',
+                   re.M | re.S)
+
+
+def hl_index():
+    """Each function's lean heap check (`heaploc.py`): the module and the check (`okBody`, `okLoop`, `okSplit`,
+    `okSel`) of its `Fn.«k».heap_okL`."""
+    out = {}
+    for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'GenHL', '**', '*.lean'), recursive=True):
+        mod = quote('LeanVM.' + os.path.relpath(f, os.path.dirname(GUEST))[:-5].replace(os.sep, '.'))
+        for m in HL_RE.finditer(open(f, encoding='utf-8').read()):
+            out[m.group(1)] = (mod, m.group(2))
+    return out
+
+
+HL = {}
+
+
+def heap_spec(k, prf):
+    """`HeapCSpec` (`HSPEC`): from the lean items (`HLoc.okBody_spec` and the others, at `Fn.«k».heap_okL`), or for
+    `heaploc.HEAPC`'s functions from `prf`, a proof of `heapOkC … = true` (`CoreMode.heapOkC_spec`)."""
+    if k in heaploc.HEAPC:
+        return f'CoreMode.heapOkC_spec ({prf})'
+    assert k in HL, f'{k}: no lean heap check (heaploc.py)'
+    return f'CoreMode.HLoc.{HL[k][1]}_spec Fn.«{k}».heap_okL'
 
 
 def thm(k, name, stmt, prf=DK):
@@ -513,10 +538,10 @@ def cfun_def(k, j, rest):
 
 
 def cfun_c(k, j, frame):
-    """A body with calls: its core data, its heap check (`heapOkC` at its callees' heap signatures `csigs`, in windows
-    past `heapwin.BUDGET`, `heap_proof`), the kernel's checks."""
+    """A body with calls: its core data, its heap check at its callees' heap signatures `csigs` (`heap_spec`), the
+    kernel's checks."""
     return (cfun_def(k, j, f'[], csigs, {dsp_arg(k)}, hcFlag, hcCallees, {callc.gl_lean(k)}'),
-            thm(k, 'heap_okC', HSPEC, spec_of(heap_proof(k))) +
+            thm(k, 'heap_okC', HSPEC, heap_spec(k, heap_proof(k))) +
             thm(k, 'core_callsB', 'CoreMode.callsB cfun = true') +
             checks(k, j, frame, '.c heap_okC rfl core_callsB rfl rfl', True))
 
@@ -533,14 +558,10 @@ def heap_win(k):
     return _win_mod('GenW', k)
 
 
-def heap_winL(k):
-    """The module of loop helper `k`'s heap check in windows (`loopcc.windows`), if it has one."""
-    return _win_mod('GenWL', k)
-
-
 def heap_proof(k):
-    """`heapOkC`'s proof: one kernel evaluation, or its windows' (`GenW/<fn>/Ok.lean`); a split at a selector
-    (`callc.split_of`), its shared checks and each arm's, one kernel evaluation each (`heapOkC_split`)."""
+    """`heapOkC`'s proof, of a `heaploc.HEAPC` function: one kernel evaluation, or its windows' (`GenW/<fn>/Ok.lean`);
+    a split at a selector (`callc.split_of`), its shared checks and each arm's, one kernel evaluation each
+    (`heapOkC_split`)."""
     if heap_win(k):
         return 'heap_okW'
     sp = callc.split_of(k)
@@ -570,16 +591,16 @@ def loop_tail(k, frame):
 
 
 def cfun_lc(k, j, frame):
-    """A loop helper with calls: its core data, the kernel's checks (`CoreMode.LoopOkC`: `heapOkC`'s loop rules at its
-    callees' heap signatures `csigs`, its signature, code and shape)."""
+    """A loop helper with calls: its core data, the kernel's checks (`CoreMode.LoopOkC`: its heap check at its callees'
+    heap signatures `csigs`, `heap_spec`, its signature, code and shape)."""
     if k in LONG:
         # its core data apart (`Gen/<pack>/Cfun.lean`), its passes in windows
-        return ('', thm(k, 'heap_okC', HSPEC, spec_of('heap_okW' if heap_winL(k) else DK)) +
+        return ('', thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) +
                 thm(k, 'loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) '
                     'cfun.gl = true') +
                 thm(k, 'loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten = true') + LONG[k][3] + loop_long(k, j, frame))
     return (cfun_def(k, j, f'[], csigs, [], false, [], {callc.gl_lean(k)}'),
-            thm(k, 'heap_okC', HSPEC, spec_of('heap_okW' if heap_winL(k) else DK)) +
+            thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) +
             thm(k, 'loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) '
                 'cfun.gl = true') +
             thm(k, 'loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten = true') +
@@ -944,6 +965,7 @@ def main(check=False):
     codes_mod = lambda j: codes[str(j)]
     PACK_OF = {k: p for p, ks in packs.items() for k in ks}
     LONG = {}
+    HL.update(hl_index())
     for k in sorted(R):
         if R[k].get('kind') == 'lc' and long_body(k):
             fr = frames[k].replace('.FrameL', '.FrameD')
@@ -971,8 +993,8 @@ def main(check=False):
                 imps.add('LeanVM.Guest.CoreMode.Gen.«%s».DataLC' % po[k][0])
                 imps.add('LeanVM.Guest.CoreMode.CoreLoopC')
                 imps.add('LeanVM.Guest.Pack.«%s».%s' % po[k])
-                if heap_winL(k):
-                    pimps.add(heap_winL(k))
+                if k not in heaploc.HEAPC:
+                    pimps |= {HL[k][0], 'LeanVM.Guest.CoreMode.HeapLocLoop'}
                 if k in LONG:
                     imps.add(LONG[k][0][0])
                     pimps |= set(LONG[k][0][1:])
@@ -982,6 +1004,8 @@ def main(check=False):
                 imps.add('LeanVM.Guest.CoreMode.Gen.«%s».DataC' % po[k][0])
                 if sig_split(k) is not None:
                     imps.add('LeanVM.Guest.CoreMode.SigSplit')
+                if k not in heaploc.HEAPC:
+                    pimps |= {HL[k][0], 'LeanVM.Guest.CoreMode.HeapLocSound'}
                 if heap_win(k):
                     pimps.add(heap_win(k))
                 pimps |= set(heap_win_arms(k))
@@ -1052,8 +1076,9 @@ def main(check=False):
                     hons.append(f'theorem res{i}_{c} : {fk}.{c}.all {fam} = true := {prf} (by decide +kernel)\n')
                 rsplit.add('LeanVM.Guest.CoreMode.ResTab')
                 hons.append(f'theorem res{i}_ok : CoreMode.resOk {fk}.cfun = true := by\n'
-                            f'  rw [CoreMode.resOk, show {fk}.cfun.H.res = ({" ++ ".join(fk + "." + c for c in rch)}) from rfl]\n'
-                            f'  simp only [List.all_append, {", ".join(f"res{i}_{c}" for c in rch)}, Bool.and_self]\n')
+                            f'  rw [CoreMode.resOk, show {fk}.cfun.H.res = List.flatten [{", ".join(fk + "." + c for c in rch)}] from rfl]\n'
+                            f'  simp only [List.flatten_cons, List.flatten_nil, List.append_nil, List.all_append, '
+                            f'{", ".join(f"res{i}_{c}" for c in rch)}, Bool.and_self]\n')
                 rw.append(f'res{i}_ok')
                 hb = f'(by rw [{", ".join(rw)}]; decide +kernel)'
             elif res_count(k, po) > 0:
