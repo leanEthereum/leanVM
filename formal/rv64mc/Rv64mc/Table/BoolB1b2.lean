@@ -14,6 +14,8 @@
     second contract (`ReserveB.ReserveSpecB`, track B1a's), the hypothesis `hres` in the same form as `hfe`;
     `reservePreB_lower`, its precondition at a lower heap end.
   * `eqAboveB`, `eqAboveW`: `Placement::eq_above` on a window within the point, under `Fits` of `eqAboveBudget`.
+  * `multilinearEvalKB`, `multilinearEvalKW`: `multilinear_eval::<K>` under `Fits` of `mlkBudget`, over `hfe` and
+    `hres`.
 
   ## Main results
 
@@ -24,6 +26,7 @@ import Rv64mc.Table.BoolB1b
 import Rv64mc.Proof.Multilinear.EqKernelB
 import Rv64mc.Proof.Multilinear.SelectorPointB
 import Rv64mc.Proof.Multilinear.EqAboveB
+import Rv64mc.Proof.Multilinear.MultilinearEvalKB
 import Rv64mc.Table.BoolB0
 import Rv64mc.Gen.Link.Alloc.Vec
 
@@ -173,6 +176,39 @@ theorem eqAboveW (hd : FieldT.ClmulTable env) (pt : List E) :
 
 end
 
+section
+variable
+  (hdiv : DataRef.InData env [(Verifier.Field.Scaled.New.link.d_c8_a4f5b9af,
+    Verifier.Field.Scaled.New.d_c8_a4f5b9af_words)])
+  (hfe : ∀ e : Env, VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e.nextAddr →
+    FromElemSpecB e (liftProg fns) Idx.Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal
+      Needs.Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal)
+  (hres : ∀ e : Env, VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e.nextAddr →
+    Proof.Runtime.ReserveB.ReserveSpecB e 8 16 (liftProg fns) Idx.Alloc.Vec.VecE.Reserve Needs.Alloc.Vec.VecE.Reserve)
+  (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+  (hd : FieldT.ClmulTable env)
+include hdiv hfe hres hnext hd
+
+theorem multilinearEvalKB :
+    MultilinearEvalKB.specB env (liftProg fns) Idx.Verifier.Multilinear.MultilinearEvalK
+      Needs.Verifier.Multilinear.MultilinearEvalK :=
+  MultilinearEvalKB.total env _ _ _ Verifier.Multilinear.MultilinearEvalK.tmpl_eq
+    Verifier.Multilinear.MultilinearEvalK.wf (by decide) (by decide) (by decide) (by decide) (by decide)
+    (allocW env hnext) (reserveW env hres hnext) (scalerNewB env hdiv hfe hnext) (BoolB1b.scalerMulSafeB env hd)
+    (RuntimeT.handleError env)
+
+theorem multilinearEvalKW :
+    HoldsT env (liftProg fns) Idx.Verifier.Multilinear.MultilinearEvalK Needs.Verifier.Multilinear.MultilinearEvalK
+      (MultilinearEvalKB.PreB env)
+      (fun _ m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + MultilinearEvalKB.mlkBudget)
+      (Spec.Whir.SretOut 24) :=
+  HoldsT.within (Pre := MultilinearEvalKB.PreB) (B := fun _ _ => MultilinearEvalKB.mlkBudget)
+    (multilinearEvalKB env hdiv hfe hres hnext hd)
+    (fun hE => multilinearEvalKB (env.lowerHeap hE) hdiv hfe hres hnext hd)
+    fun _ _ _ _ _ h hE => MultilinearEvalKB.preB_lower h hE
+
+end
+
 end Rv64mc.Table.BoolB1b2
 
 /-- info: 'Rv64mc.Table.BoolB1b2.scaledNewB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -226,3 +262,11 @@ end Rv64mc.Table.BoolB1b2
 /-- info: 'Rv64mc.Table.BoolB1b2.eqAboveW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1b2.eqAboveW
+
+/-- info: 'Rv64mc.Table.BoolB1b2.multilinearEvalKB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b2.multilinearEvalKB
+
+/-- info: 'Rv64mc.Table.BoolB1b2.multilinearEvalKW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b2.multilinearEvalKW
