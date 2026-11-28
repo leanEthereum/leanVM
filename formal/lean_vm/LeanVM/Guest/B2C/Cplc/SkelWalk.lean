@@ -14,8 +14,9 @@ public import LeanVM.Guest.B2C.Cplc.WalkedBody
 # The run along the walk
 
 The walk's segment index only grows (`siS`, `siL`, `siA`), so a state before the walk's last reads a
-segment of the function. `leaf_run`: a control statement without blocks, other than the return and
-a loop's tail call, moves the run from the walk's state before it to the state after.
+segment of the function. `atom_run`, `leaf_run`: an atom, or a control statement without blocks
+other than the return and a loop's tail call, moves the run from the walk's state before it to the
+state after.
 -/
 
 namespace LeanVM.Guest.B2C.Cplc
@@ -90,6 +91,14 @@ section Leaf
 
 variable {κ : ℕ} {L : MemoryImage κ} {X : SX} {f : CompiledFunction} {j fp : ℕ} {σ : Val} {es : List Ev}
   {vs : List V} {kfps : List ℕ} {hdr : E × E} {ck : List (Opcode → ℕ)}
+
+/-- **An atom** runs nothing: the run is at the state after it as before, only its selectors named. -/
+theorem atom_run {st st' : SkSt} {q : ℕ} {a : Core.Atom} (h : atomStep X st q a = some st') {ebef : List Ev}
+    {x : Opcode → ℕ} (hp : AtSt L X fp st (bnd ck st.c x (calls ebef).length)) :
+    AtSt L X fp st' (bnd ck st'.c x (calls (ebef ++ [.atom a])).length) := by
+  obtain ⟨-, rfl⟩ := atomStep_spec h
+  rw [calls_append_none rfl]
+  exact hp
 
 /-- **A control statement without blocks**, other than the return and a loop's tail call (the
 statement two positions before the end): the run goes from the walk's state before it to the state
