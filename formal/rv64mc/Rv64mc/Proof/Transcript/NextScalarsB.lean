@@ -138,8 +138,6 @@ def FinInvB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState
     (M : MachineState) : Prop :=
   FinInv env ret top regs m R M ∧ M.getMem (regs .x11) = 0#64 ∧ (R .x19).toNat ≤ (regs .x12).toNat
 
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 1000000 in
 set_option rv_sym.heap true in
 /-- From the exit: `Ok` of the vector or the residual's error into the slot, the return. -/
 theorem fin_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
@@ -300,7 +298,7 @@ theorem store_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp :
   · exact hinv_44
 
 -- the iterator's call and the three exits, one through `reserve`, do not fit the default
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 800000 in
 set_option rv_sym.heap true in
 /-- **The loop**, from its head: the iterator's call, then the exit, or the element stored (after `reserve` where
     the vector is full) and back to the head, one item fewer left. -/
