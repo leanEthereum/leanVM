@@ -70,7 +70,7 @@ Family totals are `class count/instructions`.
 | 115 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>>>::reserv...` | 10 | A | Table/AllocP8P1 `reserveOptionE` | env |
 | 117 | `<alloc::vec::Vec<verifier::field::K>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveK` | env |
 | 118 | `<alloc::raw_vec::RawVec<verifier::field::K>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_k`; with memcpy: Table/RuntimeP8P1 `growOne_k` | env |
-| 124 | `<alloc::vec::Vec<u8>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveU8` | env |
+| 124 | `<alloc::vec::Vec<u8>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveU8`; keeping the memory when it does not grow: Table/MerkleP8P2d `reserveU8K` (`ReserveSpecK`, Spec/Runtime/VecReserveKeep; `Proof/Runtime/ReserveK`) | env |
 | 125 | `<alloc::raw_vec::RawVec<u64>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_u64`; with memcpy: Table/RuntimeP8P1 `growOne_u64` | env |
 | 129 | `<alloc::raw_vec::RawVec<usize>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_usize`; with memcpy: Table/RuntimeP8P1 `growOne_usize` | env |
 | 141 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>> as alloc...` | 74 | D | - | - |
@@ -190,7 +190,7 @@ Family totals are `class count/instructions`.
 | 46 | `<verifier::hash::Digest>::from_halves` | 61 | A | Table/Hash `digestFromHalves` | none |
 | 56 | `<verifier::hash::Digest>::halves` | 19 | A | Table/Hash `digestHalves`; with memcpy: Table/HashP8P1 `digestHalves` | none |
 | 114 | `verifier::hash::keccak_f` | 391 | A | Table/HashP8P2b `keccakF` (windows-free `KeccakF.spec`, `Proof/Hash/KeccakFP/`); keeping `NEXT`: Table/HashP8P2c `keccakFN` (`KeccakF.specN`, also over `env`'s `hnext`); windowed: Table/HashP8P2 `keccakFW`, from the functional total contract `keccakFT2` (`Proof/Hash/KeccakF/`) | keccak tables (`Final/EnvFacts` `hk`); `hnext` for `keccakFN` |
-| 122 | `verifier::hash::keccak_hash` | 136 | A | Table/HashP8P2c `keccakHashS` (the corrected `KeccakHash.specS`, Spec/Hash/DigestStack; `Proof/Hash/KeccakHashP/`); `KeccakHash.spec` is false (Table/DigestScratch) | keccak tables (`hk`), env (`hnext`) |
+| 122 | `verifier::hash::keccak_hash` | 136 | A | Table/HashP8P2c `keccakHashS` (the corrected `KeccakHash.specS`, Spec/Hash/DigestStack; `Proof/Hash/KeccakHashP/`); `KeccakHash.spec` is false (Table/DigestScratch); empty data anywhere: Table/MerkleP8P2d `keccakHashE` (`KeccakHash.specE`, Spec/Hash/DigestEmpty; `KeccakHashP.okE`) | keccak tables (`hk`), env (`hnext`) |
 | 123 | `verifier::hash::xor_block` | 430 | A | Table/HashP8P2 `xorBlock`, under the corrected contract `XorBlock.specR` (`Spec/Hash/XorBlockR`, the block `Owned`; `XorBlock.spec` is false: `Table/XorBlockScratch`); keeping `NEXT`: Table/HashP8P2c `xorBlockN` (`XorBlock.specRN`) | none |
 | 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/HashP8P1 `digestWords` (windows-free, with memcpy proved); Table/HashP8P2 `digestWordsW` (windowed, `Proof/Bridge/DigestWordsW`); Table/Hash `digestWords` (over memcpy (223)) | none |
 
@@ -253,9 +253,9 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 119 | `<verifier::merkle::MerklePath>::root` | 144 | C | Spec/Merkle/Merkle; Root.specS (Spec/Merkle/MerkleStack) is false too, through `hash_leaf`'s allocation: use Root.specA (Spec/Merkle/MerkleAlloc) | - |
-| 120 | `verifier::merkle::hash_leaf` | 53 | C | Spec/Merkle/Merkle; HashLeaf.specS (Spec/Merkle/MerkleStack) is false on a nonempty leaf (it allocates the leaf's bytes, moving `NEXT`): use HashLeaf.specA (Spec/Merkle/MerkleAlloc) | - |
-| 121 | `verifier::merkle::hash_pair` | 111 | C | Spec/Merkle/Merkle; use HashPair.specS (Spec/Merkle/MerkleStack): the first's frame keeps its own stack | - |
+| 119 | `<verifier::merkle::MerklePath>::root` | 144 | C | Spec/Merkle/Merkle; Root.specS (Spec/Merkle/MerkleStack) is false too, through `hash_leaf`'s allocation, and Root.specA (Spec/Merkle/MerkleAlloc) through `hash_leaf`'s unaligned leaf (argued): use Root.specAl (Spec/Merkle/MerkleAligned) | - |
+| 120 | `verifier::merkle::hash_leaf` | 53 | A | Table/MerkleP8P2d `hashLeafAl` (the corrected `HashLeaf.specAl`, Spec/Merkle/MerkleAligned: `specA`'s with a nonempty leaf aligned; `Proof/Merkle/HashLeafP`); HashLeaf.specS (Spec/Merkle/MerkleStack) is false on a nonempty leaf (it allocates the leaf's bytes, moving `NEXT`), and `specA` on a nonempty unaligned one (argued) | keccak tables (`hk`), env (`hnext`, `hend`) |
+| 121 | `verifier::merkle::hash_pair` | 111 | A | Table/MerkleP8P2d `hashPairS` (the corrected `HashPair.specS`, Spec/Merkle/MerkleStack; `Proof/Merkle/HashPairP`); the first `HashPair.spec`'s frame keeps its own stack | keccak tables (`hk`), env (`hnext`) |
 
 ### Verifier.Multilinear (A 8/336, C 6/546)
 
@@ -298,7 +298,7 @@ Family totals are `class count/instructions`.
 | 51 | `<verifier::transcript::Transcript>::grind_check` | 42 | A | Table/Transcript `grindCheck`; over MemsetSpecO: Table/TranscriptP8P1 `grindCheck`; with keccak_f proved: Table/TranscriptP8P2b `grindCheck` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 52 | `<verifier::transcript::Sponge>::sample` | 19 | A | Table/Transcript `sample`; over MemsetSpecO: Table/TranscriptP8P1 `sample`; with keccak_f proved: Table/TranscriptP8P2b `sample` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 67 | `<verifier::transcript::Transcript>::finish` | 13 | A | Table/Transcript `finish` | none |
-| 78 | `<verifier::transcript::Transcript>::merkle` | 148 | C | Spec/Transcript/Merkle; use Merkle.specR (Spec/Transcript/MerkleR): root apart from the transcript | - |
+| 78 | `<verifier::transcript::Transcript>::merkle` | 148 | C | Spec/Transcript/Merkle; Merkle.specR (Spec/Transcript/MerkleR, root apart from the transcript) is itself false by `hash_leaf`'s unaligned-leaf argument (track P2d): its paths carry no leaf alignment, which `Root.specAl` needs; the alignment is to be stated once, as an aligned `PathAt` from the decoder, and may reach 74 and 66 through `TranscriptAt` | - |
 | 85 | `verifier::transcript::sumcheck` | 116 | C | Spec/Transcript/Sumcheck (unmeetable at 3 static sites); use Sumcheck.specS (Spec/Transcript/SumcheckS) | - |
 | 107 | `<verifier::transcript::Transcript>::sumcheck_round_poly` | 159 | C | Spec/Transcript/SumcheckRoundPoly (unmeetable from the static sites); use SumcheckRoundPoly.specS (Spec/Transcript/SumcheckS) | - |
 | 109 | `<verifier::transcript::Transcript>::next_scalar` | 34 | A | Table/Transcript `nextScalar`; over MemsetSpecO: Table/TranscriptP8P1 `nextScalar`; with keccak_f proved: Table/TranscriptP8P2b `nextScalar` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |

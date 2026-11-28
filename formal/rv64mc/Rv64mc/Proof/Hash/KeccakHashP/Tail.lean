@@ -43,7 +43,7 @@ theorem tail_ok (C : CtxK env p i L needC G bud Q bs ret top rest regs m) {r : R
   have hp := C.hp; have hL := C.hL; have hcpy := C.hcpy; have hset := C.hset; have F := C.F
   have hroom := F.room; have h16 := F.al; have hly := env.layout
   have hS := hM.2.1
-  have hdat := F.dat; have hdown := F.down.1; have hnx := F.nx
+  have hdat := F.dat; have hdown := F.down.imp_right (·.1); have hnx := F.nx
   have hbl := hdat.1
   have hlenN : (regs .x12).toNat = bs.length := by rw [F.len, BitVec.toNat_ofNat]; omega
   have hsub := sub_full (regs .x12)
