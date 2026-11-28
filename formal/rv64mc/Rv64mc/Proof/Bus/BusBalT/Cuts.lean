@@ -17,7 +17,7 @@
 
   ## Main definitions
 
-  * `ClaimsC`, `C2Inv`, `BInv`, `Since`, `SideOk`, `FormFoot`, `FPiece`, `FSep`, `TotOk`, `LInv`, `CSep`, `OInv`
+  * `ClaimsC`, `C2Inv`, `BInv`, `Since`, `SideOk`, `FSep`, `TotOk`, `LInv`, `CSep`, `OInv`
 -/
 
 import Rv64mc.Proof.Bus.BusBalT.Cw
@@ -81,21 +81,6 @@ def SideOk (env : Env) (top : Word) (m M : MachineState) (a S : Word) (j : Nat) 
     inWindow (M.getMem (S + BitVec.ofNat 64 (80 * j + 48)))
       (16 * (M.getMem (S + BitVec.ofNat 64 (80 * j + 56))).toNat) = true ∧
     (M.getMem (S + BitVec.ofNat 64 (80 * j + 48))).toNat % 8 = 0
-
-/-- **The `Form` at `h`'s heap**: its terms' buffer and each term's monomial's buffer. -/
-def FormFoot (M : MachineState) (h b : Word) : Prop :=
-  InRange (vecPtr M h) (40 * (vecCap M h).toNat) b ∨
-    ∃ t, t < (vecLen M h).toNat ∧ InRange (vecPtr M (vecPtr M h + BitVec.ofNat 64 (40 * t)))
-      (8 * (vecCap M (vecPtr M h + BitVec.ofNat 64 (40 * t))).toNat) b
-
-/-- **A piece of the forms** at `P` (`n` `Vec<Form>`s): its buffer, an element's buffer (its `Form`s' headers), a
-    `Form`'s heap. -/
-def FPiece (M : MachineState) (P : Word) (n : Nat) (b : Word) : Prop :=
-  InRange P (24 * n) b ∨
-    (∃ i, i < n ∧ InRange (vecPtr M (P + BitVec.ofNat 64 (24 * i)))
-      (24 * (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat) b) ∨
-    ∃ i s, i < n ∧ s < (vecLen M (P + BitVec.ofNat 64 (24 * i))).toNat ∧
-      FormFoot M (vecPtr M (P + BitVec.ofNat 64 (24 * i)) + BitVec.ofNat 64 (24 * s)) b
 
 /-- **The forms' pieces apart**: every piece at or above `W` and below `NEXT`; the elements' buffers, each unless
     empty, apart from the buffer and from each other; each `Form`'s heap apart from both and from every other

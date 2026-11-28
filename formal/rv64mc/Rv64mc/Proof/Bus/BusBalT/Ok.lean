@@ -4,16 +4,17 @@
   The result's stores of `verify_bus_balance` (instructions 843 to 885): from `OInv` at the side loop's exit, the
   claims, the bytecode point, the point, the forms and the totals copied into the result's 120 bytes (through frame
   slots at `sp + 0x2c8`), then the epilogue's `FInv`: `ResOk` from the copies (`vecT_copy`, the elements kept below
-  `NEXT`).
+  `NEXT`), and `ClaimsFresh` from `OInv`'s `CSep` (`ok_cf`).
 
   ## Main results
 
-  * `busForms_keep`, `claims_copy`, `ok_ok`
+  * `busForms_keep`, `claims_copy`, `ok_lo`, `ok_cf`, `ok_ok`
 -/
 
 import Rv64mc.Proof.Bus.BusBalT.Cuts
 import Rv64mc.Proof.Bus.BusBalT.Fin
 import Rv64mc.Proof.Bus.BusBalT.Keep
+import Rv64mc.Proof.Bus.BusBalT.SideK
 
 namespace Rv64mc.Proof.Bus.BusBalT
 
@@ -262,6 +263,55 @@ theorem ok_fin (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 1152 ≤
       decide))) (lr hS hl hlim (k := 24) (by decide))) (lr hS hl hlim (k := 32) (by decide))) (lr hS hl hlim (k :=
       40) (by decide))) (lr hS hl hlim (k := 48) (by decide))) (lr hS hl hlim (k := 56) (by decide)))
 
+/-- **The memory below the stack kept** by the result's stores. -/
+theorem ok_lo (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat) :
+    ∀ b : Word, b.toNat < env.stackLimit.toNat → (OkMem top (regs .x10) M).getMem b = M.getMem b := by
+  have hS := hC.hS
+  have hl : (regs .x10).toNat + 120 ≤ 0xc0000000 := (hC.lts (Nat.le_trans (Nat.le_add_right _ _) hlim)).1
+  unfold OkMem
+  exact
+    (low_set (low_set (low_set (low_set (low_set (low_set (low_set (low_set (low_set (low_set (low_set (low_set
+      (low_set (low_set (low_set (low_set (low_set (low_set (low_set (low_set (low_set (fun _ _ => rfl) (lf hlim (c
+      := 18446744073709551176#64) (by decide) (by decide))) (lf hlim (c := 18446744073709551184#64) (by decide) (by
+      decide))) (lf hlim (c := 18446744073709551192#64) (by decide) (by decide))) (lf hlim (c :=
+      18446744073709551200#64) (by decide) (by decide))) (lf hlim (c := 18446744073709551208#64) (by decide) (by
+      decide))) (lf hlim (c := 18446744073709551216#64) (by decide) (by decide))) (lr hS hl hlim (k := 96) (by
+      decide))) (lr hS hl hlim (k := 104) (by decide))) (lr hS hl hlim (k := 112) (by decide))) (lr hS hl hlim (k :=
+      64) (by decide))) (lr hS hl hlim (k := 72) (by decide))) (lr hS hl hlim (k := 80) (by decide))) (lr hS hl hlim
+      (k := 88) (by decide))) (lr0 hS hlim)) (lr hS hl hlim (k := 8) (by decide))) (lr hS hl hlim (k := 16) (by
+      decide))) (lr hS hl hlim (k := 24) (by decide))) (lr hS hl hlim (k := 32) (by decide))) (lr hS hl hlim (k :=
+      40) (by decide))) (lr hS hl hlim (k := 48) (by decide))) (lr hS hl hlim (k := 56) (by decide)))
+
+/-- **`ClaimsFresh` after the result's stores**, from `OInv`'s `CSep`: the claims' and the forms' headers copied,
+    the forms' pieces read alike below the stack (`fsep_congr`). -/
+theorem ok_cf (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat)
+    (hnM : (env.next M).toNat ≤ env.heapEnd.toNat)
+    (hBF : BusFormsT env M (vecPtr M (top + 18446744073709551128#64))
+      (vecLen M (top + 18446744073709551128#64)).toNat) (hCs : CSep env top m M) :
+    ClaimsFresh env m (OkMem top (regs .x10) M) (regs .x10) := by
+  have hS := hC.hS
+  have ht : 1152 ≤ top.toNat := Nat.le_trans (Nat.le_add_left _ _) hlim
+  have hl : (regs .x10).toNat + 120 ≤ 0xc0000000 := (hC.lts (Nat.le_trans (Nat.le_add_right _ _) hlim)).1
+  have hlay := env.layout
+  have hlo := ok_lo (M := M) hC hlim
+  have hn : (env.next M).toNat ≤ (env.next (OkMem top (regs .x10) M)).toNat := by
+    unfold Env.next; rw [hlo _ (by omega)]
+  obtain ⟨hp, ⟨W, hFS⟩, hap⟩ := hCs
+  have ec : vecCap (OkMem top (regs .x10) M) (regs .x10) = vecCap M (top + 18446744073709550968#64) := by
+    rw [Runtime.VecHdrT.vecCap_eq, Runtime.VecHdrT.vecCap_eq]; unfold OkMem; rdr
+  have ep : vecPtr (OkMem top (regs .x10) M) (regs .x10) = vecPtr M (top + 18446744073709550968#64) := by
+    rw [Runtime.VecHdrT.vecPtr_eq, Runtime.VecHdrT.vecPtr_eq]; unfold OkMem; rdr
+  have efp : vecPtr (OkMem top (regs .x10) M) (regs .x10 + 72#64) = vecPtr M (top + 18446744073709551128#64) := by
+    rw [Runtime.VecHdrT.vecPtr_eq, Runtime.VecHdrT.vecPtr_eq]; unfold OkMem; rdr
+  have efl : vecLen (OkMem top (regs .x10) M) (regs .x10 + 72#64) = vecLen M (top + 18446744073709551128#64) := by
+    rw [Runtime.VecHdrT.vecLen_eq, Runtime.VecHdrT.vecLen_eq]; unfold OkMem; rdr
+  have hpc := (fsep_congr hFS hBF hn fun c hc => hlo c (by have := (hFS.1 c hc).2; omega)).2.2
+  intro _
+  refine .inr ⟨by rw [ep]; exact hp, fun b hb => ?_⟩
+  rw [efp, efl, hpc] at hb
+  rw [ep, ec]
+  exact hap b hb
+
 set_option rv_sym.heap true in
 /-- **The result's stores**: from `OInv` (instruction 843) to `FInv` at the epilogue (69). -/
 theorem ok_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
@@ -272,19 +322,20 @@ theorem ok_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 138, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M, OInv env ret top regs m R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1686, ret, top⟩ :: rest, R, M⟩ := by
-  intro R M ⟨h2, h8, hB, hCl, hV, hPt, hF, hBF, hT, _⟩
+  intro R M ⟨h2, h8, hB, hCl, hV, hPt, hF, hBF, hT, hCs⟩
   have hlim : env.stackLimit.toNat + 1152 ≤ top.toNat := by omega
   have hc0 := hB.1.2.1
-  have hX := PLift.up (And.intro hB (And.intro hCl (And.intro hV (And.intro hPt (And.intro hF (And.intro hBF hT))))))
-  clear hB hCl hV hPt hF hBF hT
+  have hX := PLift.up (And.intro hB (And.intro hCl (And.intro hV (And.intro hPt (And.intro hF (And.intro hBF
+    (And.intro hT hCs)))))))
+  clear hB hCl hV hPt hF hBF hT hCs
   have hwS := hC.wS
   have haS := hC.aS
   have hR : R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 := ⟨h2, h8⟩
   clear h2 h8
   rv_introT hR
   rv_symT hp stop [138] with [hlim]
-  obtain ⟨hB, hCl, hV, hPt, hF, hBF, hT⟩ := hX.down
+  obtain ⟨hB, hCl, hV, hPt, hF, hBF, hT, hCs⟩ := hX.down
   obtain ⟨b, r⟩ := ok_fin hC hlim hB hCl hV hPt hF hBF hT
-  exact hfin _ _ ⟨rfl, b, r⟩
+  exact hfin _ _ ⟨rfl, b, r, ok_cf hC hlim hB.1.1.2.1 hBF hCs⟩
 
 end Rv64mc.Proof.Bus.BusBalT
