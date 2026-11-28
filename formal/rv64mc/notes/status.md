@@ -106,7 +106,7 @@ Family totals are `class count/instructions`.
 | 0 | `_start` | 10 | A | Final/Start `ok`, at the image in Final/End `rv64_sound` | MainSpec (7) |
 | 1 | `verifier_rv64::halt` | 4 | A | Table/Runtime `halt` | none |
 | 2 | `__rustc::rust_begin_unwind` | 2 | A | Table/Runtime `rustBeginUnwind` | none |
-| 4 | `<verifier_rv64::Input>::word` | 12 | A | Table/Runtime `inputWord` | none |
+| 4 | `<verifier_rv64::Input>::word` | 12 | A | Table/Runtime `inputWord`; keeping `NEXT`: Table/HashP8P2c `inputWordN` (`InputWordSpecN`) | none |
 | 5 | `<verifier_rv64::Input>::digest` | 92 | C | InputDigestSpec; use InputDigestSpecS (Spec/Runtime/InputStack): the first's frame keeps its own stack and its reader may lie in that stack | - |
 | 6 | `<verifier_rv64::Bump as core::alloc::global::GlobalAlloc>::alloc` | 17 | A | Table/Runtime `alloc` | env |
 | 7 | `main` | 287 | C | MainSpec (Final/MainSpec); partial proof: Proof/Walk/Main{Base,Entry,Stream} | - |
@@ -189,9 +189,9 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 46 | `<verifier::hash::Digest>::from_halves` | 61 | A | Table/Hash `digestFromHalves` | none |
 | 56 | `<verifier::hash::Digest>::halves` | 19 | A | Table/Hash `digestHalves`; with memcpy: Table/HashP8P1 `digestHalves` | none |
-| 114 | `verifier::hash::keccak_f` | 391 | A | Table/HashP8P2b `keccakF` (windows-free `KeccakF.spec`, `Proof/Hash/KeccakFP/`); windowed: Table/HashP8P2 `keccakFW`, from the functional total contract `keccakFT2` (`Proof/Hash/KeccakF/`) | keccak tables (`Final/EnvFacts` `hk`) |
+| 114 | `verifier::hash::keccak_f` | 391 | A | Table/HashP8P2b `keccakF` (windows-free `KeccakF.spec`, `Proof/Hash/KeccakFP/`); keeping `NEXT`: Table/HashP8P2c `keccakFN` (`KeccakF.specN`, also over `env`'s `hnext`); windowed: Table/HashP8P2 `keccakFW`, from the functional total contract `keccakFT2` (`Proof/Hash/KeccakF/`) | keccak tables (`Final/EnvFacts` `hk`) |
 | 122 | `verifier::hash::keccak_hash` | 136 | C | Spec/Hash/Keccak (false: Table/DigestScratch); use KeccakHash.specS (Spec/Hash/DigestStack) | - |
-| 123 | `verifier::hash::xor_block` | 430 | A | Table/HashP8P2 `xorBlock`, under the corrected contract `XorBlock.specR` (`Spec/Hash/XorBlockR`, the block `Owned`; `XorBlock.spec` is false: `Table/XorBlockScratch`) | none |
+| 123 | `verifier::hash::xor_block` | 430 | A | Table/HashP8P2 `xorBlock`, under the corrected contract `XorBlock.specR` (`Spec/Hash/XorBlockR`, the block `Owned`; `XorBlock.spec` is false: `Table/XorBlockScratch`); keeping `NEXT`: Table/HashP8P2c `xorBlockN` (`XorBlock.specRN`) | none |
 | 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/HashP8P1 `digestWords` (windows-free, with memcpy proved); Table/HashP8P2 `digestWordsW` (windowed, `Proof/Bridge/DigestWordsW`); Table/Hash `digestWords` (over memcpy (223)) | none |
 
 ### Verifier.Keccak (A 1/196, C 1/132, D 3/1315)

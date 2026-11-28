@@ -45,7 +45,7 @@ theorem r3_ok (C : CtxFP env p i L needC G bud Q ws ret top rest regs m) {k : Na
   obtain ⟨⟨⟨h2, h8, hM⟩, h23, h13, hk0⟩, hrc, hrcs, hb⟩ := hB
   have hp := C.hp; have F := C.F
   have hroom := F.room; have hwin := F.swin; have hly := env.layout
-  have hS := hM.2.1; have hsv := hM.2.2
+  have hS := hM.2.1; have hsv := hM.2.2.1
   have hown := F.own
   simp only [stateBytes] at hown
   have hlen := length_stAt C.hws k

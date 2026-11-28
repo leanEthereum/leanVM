@@ -33,7 +33,7 @@ theorem r4_ok (C : CtxFP env p i L needC G bud Q ws ret top rest regs m) {k : Na
     {r : Reg → Word} {M : MachineState} (hB : PostChiFP env ret top regs m ws k r M) :
     rvIsa.SafeN p sp1Ctx G bud Q ⟨⟨i, 751, ret, top⟩ :: rest, r, M⟩ := by
   obtain ⟨⟨h2, h8, hM⟩, h23, h13, h10, hk0, hl, hrc, hst⟩ := hB
-  have hp := C.hp; have hk := C.hk; have hsv := hM.2.2
+  have hp := C.hp; have hk := C.hk; have hsv := hM.2.2.1
   obtain ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13⟩ := saves_get (m := m) (top := top) (ret := ret)
     (regs := regs)
   have hR := And.intro h2 (And.intro h8 (And.intro h23 h10))
@@ -58,7 +58,7 @@ theorem r4_ok (C : CtxFP env p i L needC G bud Q ws ret top rest regs m) {k : Na
       (rf_get_x19 ..).trans s5, (rf_get_x20 ..).trans s6, (rf_get_x21 ..).trans s7, (rf_get_x22 ..).trans s8,
       (rf_get_x23 ..).trans s9, (rf_get_x24 ..).trans s10, (rf_get_x25 ..).trans s11, (rf_get_x26 ..).trans s12,
       (rf_get_x27 ..).trans s13⟩, hM.1, hM.2.1,
-      ⟨by rw [stAt_0] at hlen; rw [hlen]; exact hown.2, fun j hj => by
-        rw [← List.getD_eq_getElem _ 0, ← stAt_0]; exact hst j (by rw [stAt_0] at hlen; omega)⟩⟩
+      ⟨⟨by rw [stAt_0] at hlen; rw [hlen]; exact hown.2, fun j hj => by
+        rw [← List.getD_eq_getElem _ 0, ← stAt_0]; exact hst j (by rw [stAt_0] at hlen; omega)⟩, hM.2.2.2⟩⟩
 
 end Rv64mc.Proof.Hash.KeccakFP

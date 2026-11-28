@@ -10,7 +10,7 @@
 
   ## Main results
 
-  * `entry_ok`, `spec_ok`
+  * `entry_okNC`, `entry_ok`, `spec_ok`, `spec_okN`
 -/
 
 import Rv64mc.Proof.Hash.KeccakFP.Loop
@@ -33,11 +33,12 @@ local macro "mem_close " F:term:max hM:term:max : tactic => `(tactic| (
   all_goals (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)))
 
 set_option rv_sym.heap true in
-/-- **`keccak_f` keeps its contract**, with its `0x290`-byte frame and `memcpy`'s and `memset`'s stack. -/
-theorem entry_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hdata : DataRef.InData env (tables L))
+/-- **`keccak_f` keeps its contract and, `NEXT`'s address a multiple of 8, `NEXT`**, with its `0x290`-byte frame
+    and `memcpy`'s and `memset`'s stack. -/
+theorem entry_okNC (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hdata : DataRef.InData env (tables L))
     (hal : TablesAligned L) {needC : Nat} (hcpy : MemcpySpec env p L.memcpy.idx needC)
     (hset : MemsetSpecO env p L.memset.idx needC) (ws : List Word) :
-    Holds env p i (0x290 + needC) (Pre env ws) (Post ws) Out := by
+    Holds env p i (0x290 + needC) (Pre env ws) (PostNC env ws) Out := by
   rv_auto hp stop [42] with [hL] using [hcpy, hset]
   all_goals
     obtain ⟨⟨rc1, rc2, rc3⟩, -, -⟩ := tables_okP hdata hal hpre_4
@@ -55,7 +56,8 @@ theorem entry_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hdata : DataRef.InD
     hpre_5, hdata, hal⟩
   have C : CtxFP env p i L needC G n Q ws ret top rest regs m := ⟨hp, hL, hset, F, hpre_6, hk⟩
   have hM : MemInvP env ret top regs m m1 := MemInvP.call F (MemInvP.prologue F) hret1_14 (sp_room F.room)
-    (fun a ha => memcpy_out hpre_10 F.room rfl rfl ha) hret1_15
+    (fun a ha => memcpy_out hpre_10 F.room rfl rfl ha) hret1_15 (fun ha => Env.next_eq_of_keep ha (by
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega) hret1_18)
   have hwrc : DataRef.Words env L.d_c192_f8e6964a d_c192_f8e6964a_words := hdata.words (List.mem_cons_self ..)
   have hrc1 : RCAt top m1 := by
     refine rcAt_of_copy (by rw [e1]; omega) (by rw [e1]; omega) rc1 (by omega) (fun k hk => hret1_17 k hk)
@@ -156,14 +158,34 @@ theorem entry_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hdata : DataRef.InD
     exact hrc1 c hc
   all_goals rv_close
 
+/-- **`keccak_f` keeps its contract**, with its `0x290`-byte frame and `memcpy`'s and `memset`'s stack. -/
+theorem entry_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hdata : DataRef.InData env (tables L))
+    (hal : TablesAligned L) {needC : Nat} (hcpy : MemcpySpec env p L.memcpy.idx needC)
+    (hset : MemsetSpecO env p L.memset.idx needC) (ws : List Word) :
+    Holds env p i (0x290 + needC) (Pre env ws) (Post ws) Out :=
+  (entry_okNC hp hL hdata hal hcpy hset ws).mono (fun _ _ h => h) (fun _ _ _ _ _ h => h.1) fun _ _ _ _ h => h
+
 /-- **`keccak_f`'s windows-free contract** (`Spec.Hash.KeccakF.spec`), with `memcpy`'s and `memset`'s. -/
 theorem spec_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hdata : DataRef.InData env (tables L))
     (hal : TablesAligned L) {needC : Nat} (hcpy : MemcpySpec env p L.memcpy.idx needC)
     (hset : MemsetSpecO env p L.memset.idx needC) : spec env p i (0x290 + needC) :=
   entry_ok hp hL hdata hal hcpy hset
 
+/-- **`keccak_f`'s windows-free contract keeping `NEXT`** (`Spec.Hash.KeccakF.specN`), `NEXT`'s address a multiple
+    of 8, with `memcpy`'s and `memset`'s. -/
+theorem spec_okN (hn : env.nextAddr.toNat % 8 = 0) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
+    (hdata : DataRef.InData env (tables L)) (hal : TablesAligned L) {needC : Nat}
+    (hcpy : MemcpySpec env p L.memcpy.idx needC) (hset : MemsetSpecO env p L.memset.idx needC) :
+    Spec.Hash.KeccakF.specN env p i (0x290 + needC) := fun ws =>
+  (entry_okNC hp hL hdata hal hcpy hset ws).mono (fun _ _ h => h) (fun _ _ _ _ _ h => ⟨h.1, h.2 hn⟩)
+    fun _ _ _ _ h => h
+
 end Rv64mc.Proof.Hash.KeccakFP
 
 /-- info: 'Rv64mc.Proof.Hash.KeccakFP.spec_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Proof.Hash.KeccakFP.spec_ok
+
+/-- info: 'Rv64mc.Proof.Hash.KeccakFP.spec_okN' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Hash.KeccakFP.spec_okN
