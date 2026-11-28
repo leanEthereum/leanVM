@@ -41,8 +41,9 @@ data word never holds its own key: the join compares keys and data apart.
   `sD`), read by `sKind`, `sBlk`, … unchanged.
 * **CELLIS** (`nodeData`), by node `k`: the justification node's record (`NodeRec`, `nodeW` bits:
   a known cell's word `CellIs o v`, or an atom, its witnesses, children and point).
-* **CODE** (`codeData`), by offset `o`: the code lane (`LCert.lane`, `codeW` bits: the instruction,
-  `insOf`, then ALIGN's fields and the spine's, `laneAct`, `laneZn`, `laneNA`).
+* **CODE** (`codeData`), by offset `o`: the code lane (`LCert.lane`, `codeW` bits: a salt of
+  `codeP` bits, the instruction, `insOf`, then ALIGN's fields and the spine's, `laneAct`, `laneZn`,
+  `laneNA`).
 
 The layouts are an interface: a field never moves, and a new field goes after the last. A family
 that needs a field of an item adds it to its table, after the last.
@@ -173,7 +174,7 @@ theorem blkData_ext (D : LCert) (b : ℕ) : bExt (blkData D b) = D.ext b := by
 
 /-- **ALIGN** data of offset `o`: its run's block (16 bits) and that block's code range (20 and 20
 bits), the code lane's fields after the instruction. -/
-noncomputable def alignData (D : LCert) (o : ℕ) : ℕ := fld (D.lane o) 168 56
+noncomputable def alignData (D : LCert) (o : ℕ) : ℕ := fld (D.lane o) 188 56
 
 /-- An ALIGN datum's block. -/
 def aBid (d : ℕ) : ℕ := fld d 0 16

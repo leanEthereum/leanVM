@@ -2569,7 +2569,8 @@ def lcertText (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : 
   for o in [0:code.size] do
     let b := st.owner.getD o 0
     let (_, _, cs, ce, _) := L.blocks.getD b default
-    lanes := lanes.push ((← insEnc code[o]!) ||| b <<< 168 ||| cs <<< 184 ||| ce <<< 204 ||| T.acts[o]! <<< 224)
+    -- the offset as a salt (`Local.codeP`), then the instruction and the run's block and range
+    lanes := lanes.push (o ||| (← insEnc code[o]!) <<< 20 ||| b <<< 188 ||| cs <<< 204 ||| ce <<< 224 ||| T.acts[o]! <<< 244)
   let (xtT, he) := rtreeText T.ext.toList Local.extW Local.extC
   for c in locs do fits c 16 "a cell"
   let (ct, hc) := rtreeText lanes.toList Local.codeW Local.codeC
@@ -2612,7 +2613,7 @@ def colAtomLanes (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T
   for o in [0:code.size] do
     let b := st.owner.getD o 0
     let (_, _, cs, ce, _) := L.blocks.getD b default
-    words := words.push ((← insEnc code[o]!) ||| b <<< 168 ||| cs <<< 184 ||| ce <<< 204)
+    words := words.push ((← insEnc code[o]!) <<< 20 ||| b <<< 188 ||| cs <<< 204 ||| ce <<< 224)
   let mut out : Array ColLane := #[]
   for (q, _, a) in st.atoms do
     let ops : Option (List Core.V × ℕ × ℕ) := match a with
@@ -2653,7 +2654,7 @@ words with their CODE keys (the tag, `w`, `t`, from bit `224`), the pointer lane
 `ColJoin.tO`), and the VCELL blocks (operand `m`'s at `47 m`: zero, the tag, `v + 1`, `t`). -/
 def ColLane.cols (l : ColLane) (t : ℕ) : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ :=
   let w (k : ℕ) : ℕ := if l.wits[k]! == 0 then 0 else
-    l.words[k]! ||| 1 <<< 224 ||| l.wits[k]! <<< 225 ||| t <<< 245
+    l.words[k]! ||| l.wits[k]! ||| 1 <<< 244 ||| t <<< 245
   let vc := l.vals.zipIdx.foldl (fun acc ((v, _), m) => acc ||| (1 ||| (v + 1) <<< 1 ||| t <<< 21) <<< (47 * m + 16)) 0
   (l.atom, w 0, w 1, w 2, l.ptr ||| t <<< 120, vc)
 
@@ -2724,7 +2725,7 @@ def codeSegK : ℕ := 4
 def cellSegK : ℕ := 0
 
 /-- CODE's row of offset `o` of function `t`, its code word `y` (`ColJoin.codeRow`). -/
-def codeRow (t o y : ℕ) : ℕ := y % 2 ^ 224 ||| ((o + 1) % 2 ^ 20) <<< 225 ||| (t % 2 ^ 10) <<< 245
+def codeRow (t o y : ℕ) : ℕ := y ||| (o + 1) % 2 ^ 20 ||| (t % 2 ^ 10) <<< 245
 
 /-- VCELL's row of value `v` of function `t`, its cell `c` (`ColJoin.cellRow`). -/
 def cellRow (t v c : ℕ) : ℕ := c % 2 ^ 16 ||| ((v + 1) % 2 ^ 20) <<< 17 ||| (t % 2 ^ 10) <<< 37
@@ -2793,7 +2794,7 @@ def joinData (cols : Array (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)) (ts : Array
   let codeAt (t o : ℕ) : ℕ := codeRow t o ((fns.getD t default).1.getD o 0)
   let mc := pow2 (S.length + cT.length)
   let cv := (S.foldl (fun acc k => acc ++ pad W[k]!) #[]) ++ cT.foldl (fun acc segs => acc ++ lanesOf segs 4 codeAt) #[]
-  let (cbits, cst) := memberNet d mc 224 (cv ++ Array.replicate (mc * n - cv.size) 0)
+  let (cbits, cst) := memberNet d mc 244 (cv ++ Array.replicate (mc * n - cv.size) 0)
   -- VCELL
   let vcs := cols.map (·.2.2.2.2.2)
   let SV := (List.range 5).filter fun m => cols.any fun c => (c.2.2.2.2.2 >>> (47 * m + 17)) % 2 ^ 20 != 0

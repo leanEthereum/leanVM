@@ -98,33 +98,33 @@ def modeOf (m : ℕ) : DerefMode := bif Nat.beq m 0 then .cell else bif Nat.beq 
 
 def outOf (m : ℕ) : KeccakOutputCells := bif Nat.beq m 0 then .one else bif Nat.beq m 1 then .two else .all
 
-/-- The instruction of a code lane: a 3-bit opcode (`xor`, `mul`, `set`, `deref`, `jump`,
-`keccak`), then its operands (offsets of 20 bits, a `DEREF`'s middle of 40, a `SET`'s limbs of 64). -/
+/-- The instruction of a code lane, past its salt: a 3-bit opcode (`xor`, `mul`, `set`, `deref`,
+`jump`, `keccak`), then its operands (offsets of 20 bits, a `DEREF`'s middle of 40, a `SET`'s limbs of 64). -/
 def insOf (x : ℕ) : OffsetInstruction :=
-  let t := fld x 0 3
-  bif Nat.beq t 0 then .xor (fld x 3 20) (fld x 23 20) (fld x 43 20)
-  else bif Nat.beq t 1 then .mul (fld x 3 20) (fld x 23 20) (fld x 43 20)
-  else bif Nat.beq t 2 then .set (fld x 3 20) (fld x 23 64) (fld x 87 64)
-  else bif Nat.beq t 3 then .deref (fld x 3 20) (fld x 23 40) (fld x 63 20) (modeOf (fld x 83 2))
-  else bif Nat.beq t 4 then .jump (fld x 3 20) (fld x 23 20) (fld x 43 20)
-  else .keccak (fld x 3 20) (fld x 23 20) (fld x 43 20) (fld x 63 20) (fld x 83 20) (fld x 103 20)
-    (fld x 123 20) (fld x 143 20) (Nat.beq (fld x 163 1) 1) (Nat.beq (fld x 164 1) 1) (outOf (fld x 165 2))
+  let t := fld x 20 3
+  bif Nat.beq t 0 then .xor (fld x 23 20) (fld x 43 20) (fld x 63 20)
+  else bif Nat.beq t 1 then .mul (fld x 23 20) (fld x 43 20) (fld x 63 20)
+  else bif Nat.beq t 2 then .set (fld x 23 20) (fld x 43 64) (fld x 107 64)
+  else bif Nat.beq t 3 then .deref (fld x 23 20) (fld x 43 40) (fld x 83 20) (modeOf (fld x 103 2))
+  else bif Nat.beq t 4 then .jump (fld x 23 20) (fld x 43 20) (fld x 63 20)
+  else .keccak (fld x 23 20) (fld x 43 20) (fld x 63 20) (fld x 83 20) (fld x 103 20) (fld x 123 20)
+    (fld x 143 20) (fld x 163 20) (Nat.beq (fld x 183 1) 1) (Nat.beq (fld x 184 1) 1) (outOf (fld x 185 2))
 
 /-- `insOf` with its operands evaluated first, for an instruction that enters a book. A lane's
 numeral is hashed by its low limb, which lanes of one instruction share, so an operand left as a
 field of the lane would make each of the kernel's cache lookups on it compare it with every such
 lane's. -/
 def insOfS (x : ℕ) : OffsetInstruction :=
-  seqN (fld x 0 3) fun t ↦ seqN (fld x 3 20) fun a ↦ seqN (fld x 23 20) fun b ↦ seqN (fld x 43 20) fun c ↦
+  seqN (fld x 20 3) fun t ↦ seqN (fld x 23 20) fun a ↦ seqN (fld x 43 20) fun b ↦ seqN (fld x 63 20) fun c ↦
   bif Nat.beq t 0 then .xor a b c
   else bif Nat.beq t 1 then .mul a b c
-  else bif Nat.beq t 2 then seqN (fld x 23 64) fun k0 ↦ seqN (fld x 87 64) fun k1 ↦ .set a k0 k1
-  else bif Nat.beq t 3 then seqN (fld x 23 40) fun b ↦ seqN (fld x 63 20) fun c ↦ seqN (fld x 83 2) fun m ↦
+  else bif Nat.beq t 2 then seqN (fld x 43 64) fun k0 ↦ seqN (fld x 107 64) fun k1 ↦ .set a k0 k1
+  else bif Nat.beq t 3 then seqN (fld x 43 40) fun b ↦ seqN (fld x 83 20) fun c ↦ seqN (fld x 103 2) fun m ↦
     .deref a b c (modeOf m)
   else bif Nat.beq t 4 then .jump a b c
-  else seqN (fld x 63 20) fun m3 ↦ seqN (fld x 83 20) fun tl ↦ seqN (fld x 103 20) fun b8 ↦
-    seqN (fld x 123 20) fun cap ↦ seqN (fld x 143 20) fun out ↦ seqN (fld x 163 1) fun iO ↦
-    seqN (fld x 164 1) fun oO ↦ seqN (fld x 165 2) fun oC ↦
+  else seqN (fld x 83 20) fun m3 ↦ seqN (fld x 103 20) fun tl ↦ seqN (fld x 123 20) fun b8 ↦
+    seqN (fld x 143 20) fun cap ↦ seqN (fld x 163 20) fun out ↦ seqN (fld x 183 1) fun iO ↦
+    seqN (fld x 184 1) fun oO ↦ seqN (fld x 185 2) fun oC ↦
     .keccak a b c m3 tl b8 cap out (Nat.beq iO 1) (Nat.beq oO 1) (outOf oC)
 
 theorem insOfS_eq (x : ℕ) : insOfS x = insOf x := by
@@ -142,16 +142,16 @@ def outNat : KeccakOutputCells → ℕ
 
 /-- Lane `x` holds `ins` (`laneIs_insOf`), field by field. -/
 def laneIs (x : ℕ) : OffsetInstruction → Bool
-  | .xor a b c => Nat.beq (fld x 0 3) 0 && Nat.beq (fld x 3 20) a && Nat.beq (fld x 23 20) b && Nat.beq (fld x 43 20) c
-  | .mul a b c => Nat.beq (fld x 0 3) 1 && Nat.beq (fld x 3 20) a && Nat.beq (fld x 23 20) b && Nat.beq (fld x 43 20) c
-  | .set o k0 k1 => Nat.beq (fld x 0 3) 2 && Nat.beq (fld x 3 20) o && Nat.beq (fld x 23 64) k0 && Nat.beq (fld x 87 64) k1
-  | .deref a b c m => Nat.beq (fld x 0 3) 3 && Nat.beq (fld x 3 20) a && Nat.beq (fld x 23 40) b &&
-      Nat.beq (fld x 63 20) c && Nat.beq (fld x 83 2) (modeNat m)
-  | .jump a b c => Nat.beq (fld x 0 3) 4 && Nat.beq (fld x 3 20) a && Nat.beq (fld x 23 20) b && Nat.beq (fld x 43 20) c
-  | .keccak m0 m1 m2 m3 tail b8 cap out iO oO oC => Nat.beq (fld x 0 3) 5 && Nat.beq (fld x 3 20) m0 &&
-      Nat.beq (fld x 23 20) m1 && Nat.beq (fld x 43 20) m2 && Nat.beq (fld x 63 20) m3 && Nat.beq (fld x 83 20) tail &&
-      Nat.beq (fld x 103 20) b8 && Nat.beq (fld x 123 20) cap && Nat.beq (fld x 143 20) out &&
-      Nat.beq (fld x 163 1) iO.toNat && Nat.beq (fld x 164 1) oO.toNat && Nat.beq (fld x 165 2) (outNat oC)
+  | .xor a b c => Nat.beq (fld x 20 3) 0 && Nat.beq (fld x 23 20) a && Nat.beq (fld x 43 20) b && Nat.beq (fld x 63 20) c
+  | .mul a b c => Nat.beq (fld x 20 3) 1 && Nat.beq (fld x 23 20) a && Nat.beq (fld x 43 20) b && Nat.beq (fld x 63 20) c
+  | .set o k0 k1 => Nat.beq (fld x 20 3) 2 && Nat.beq (fld x 23 20) o && Nat.beq (fld x 43 64) k0 && Nat.beq (fld x 107 64) k1
+  | .deref a b c m => Nat.beq (fld x 20 3) 3 && Nat.beq (fld x 23 20) a && Nat.beq (fld x 43 40) b &&
+      Nat.beq (fld x 83 20) c && Nat.beq (fld x 103 2) (modeNat m)
+  | .jump a b c => Nat.beq (fld x 20 3) 4 && Nat.beq (fld x 23 20) a && Nat.beq (fld x 43 20) b && Nat.beq (fld x 63 20) c
+  | .keccak m0 m1 m2 m3 tail b8 cap out iO oO oC => Nat.beq (fld x 20 3) 5 && Nat.beq (fld x 23 20) m0 &&
+      Nat.beq (fld x 43 20) m1 && Nat.beq (fld x 63 20) m2 && Nat.beq (fld x 83 20) m3 && Nat.beq (fld x 103 20) tail &&
+      Nat.beq (fld x 123 20) b8 && Nat.beq (fld x 143 20) cap && Nat.beq (fld x 163 20) out &&
+      Nat.beq (fld x 183 1) iO.toNat && Nat.beq (fld x 184 1) oO.toNat && Nat.beq (fld x 185 2) (outNat oC)
 
 theorem modeOf_modeNat (m : DerefMode) : modeOf (modeNat m) = m := by cases m <;> rfl
 
@@ -184,10 +184,13 @@ theorem keccakInsK_eq (m0 m1 m2 m3 tail b8 cap : ℕ) :
     keccakInsK m0 m1 m2 m3 tail b8 cap = keccakIns m0 m1 m2 m3 tail b8 cap := by
   simp [keccakInsK, keccakIns, keccakInOff, List.range_succ]
 
-/-- A code lane: the instruction (`insOf`, 168 bits), its run's block (16), the block's `cs`,
-`ce` (20 each), whether the offset acts (`laneAct`, 1), a `JUMP`'s zero node (`laneZn`, 16) and the
-next offset that acts (`laneNA`, 20). -/
-def codeW : ℕ := 261
+/-- A code lane: a salt (`codeP` bits, its offset, which no check reads), the instruction (`insOf`,
+168 bits), its run's block (16), the block's `cs`, `ce` (20 each), whether the offset acts
+(`laneAct`, 1), a `JUMP`'s zero node (`laneZn`, 16) and the next offset that acts (`laneNA`, 20). -/
+def codeW : ℕ := 281
+/-- A code lane's first bits, its offset. The kernel hashes a numeral by its low 64 bits, which the
+lanes of one instruction would share: salted, the lanes hash apart in the kernel's caches. -/
+def codeP : ℕ := 20
 /-- Lanes per leaf of the code's tree. -/
 def codeC : ℕ := 16
 /-- Statement records per chunk of `LCert.stmtS`. -/
@@ -293,15 +296,15 @@ def symOfNat (st e : ℕ) : Exec.Sym := bif Nat.beq st 0 then .zero else bif Nat
 /-- A node's value. -/
 def NodeRec.sym (r : NodeRec) : Exec.Sym := symOfNat r.st r.e
 
-def laneBid (x : ℕ) : ℕ := fld x 168 16
-def laneCs (x : ℕ) : ℕ := fld x 184 20
-def laneCe (x : ℕ) : ℕ := fld x 204 20
+def laneBid (x : ℕ) : ℕ := fld x 188 16
+def laneCs (x : ℕ) : ℕ := fld x 204 20
+def laneCe (x : ℕ) : ℕ := fld x 224 20
 /-- `1` at an offset that acts: a control statement's anchor, or an arm's exit `JUMP`. -/
-def laneAct (x : ℕ) : ℕ := fld x 224 1
+def laneAct (x : ℕ) : ℕ := fld x 244 1
 /-- At a `JUMP` that does not act, the node saying its condition cell is zero. -/
-def laneZn (x : ℕ) : ℕ := fld x 225 16
+def laneZn (x : ℕ) : ℕ := fld x 245 16
 /-- The first offset from this one on that acts. -/
-def laneNA (x : ℕ) : ℕ := fld x 241 20
+def laneNA (x : ℕ) : ℕ := fld x 261 20
 
 /-- A block's offsets beside its layout record (`LCert.ext`): the deadline `dl` its atoms' witnesses
 lie before (its `ce`, or a tail call's anchor plus one), the offset `xt` its run leaves by (its
@@ -1247,14 +1250,30 @@ boundary) on, and the body from a top-level position `p` on. A range starts from
 the certificate: for the code, the run holding `a`; for the body, block `0` and the records and arm
 ends from `p` (`stAt`). -/
 
-/-- The code's lanes at the `k` offsets from `a` (a multiple of `codeC`), from run `r`, which holds `a`. -/
+/-- A list's length, by its recursor. -/
+def lenK {α : Type} (l : List α) : ℕ := List.rec (motive := fun _ ↦ ℕ) 0 (fun _ _ r ↦ Nat.succ r) l
+
+/-- The code's length, chunk by chunk (`chunksLen_eq`): the kernel never builds the code's list. -/
+def chunksLen (cs : List (List OffsetInstruction)) : ℕ :=
+  List.rec (motive := fun _ ↦ ℕ) 0 (fun c _ r ↦ Nat.add (lenK c) r) cs
+
+/-- Every chunk but the last holds `chunkSize` instructions, so that the code from a multiple of
+`chunkSize` is the chunks from there (`drop_chunks`). -/
+def chunksFull (cs : List (List OffsetInstruction)) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true
+    (fun c rest r ↦ (List.rec (motive := fun _ ↦ Bool) true (fun _ _ _ ↦ false) rest || Nat.beq (lenK c) chunkSize) && r) cs
+
+/-- The code's lanes at the `k` offsets from `a` (a multiple of `codeC` and of `chunkSize`), from
+run `r`, which holds `a`: the code from `a` read from its chunks, never walking those before. -/
 noncomputable def codeRange (f : CompiledFunction) (a k r : ℕ) : Bool :=
   let R := D.lay.run r
   let B := D.lay.blk R.b
-  Nat.ble R.x a && Nat.blt a (D.lay.rEnd r) && Nat.beq (Nat.mod a codeC) 0 &&
+  Nat.ble R.x a && Nat.blt a (D.lay.rEnd r) && Nat.beq (Nat.mod a codeC) 0 && Nat.beq (Nat.mod a chunkSize) 0 &&
+    Nat.blt (Nat.div a chunkSize) (lenK f.chunks) &&
     List.rec (motive := fun _ ↦ Bool) false
       (fun x ls _ ↦ seqN R.b fun b ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦ seqN (D.lay.rEnd r) fun e ↦
-        D.codeFrom ((f.code.drop a).take k) a x codeC ls b cs ce e r) (D.code.leaves.drop (Nat.div a codeC))
+        D.codeFrom (((f.chunks.drop (Nat.div a chunkSize)).flatten).take k) a x codeC ls b cs ce e r)
+      (D.code.leaves.drop (Nat.div a codeC))
 
 /-- The position a part's walk at top-level position `p` must be at next (`St.tl`): `p` at a chained
 `match` (kind `7`), which the part before ends at with the same, else none. -/
@@ -1291,10 +1310,10 @@ noncomputable def partOkA (ok : ℕ → St → Atom → Bool) (G : Check.Glob) (
 noncomputable def partOk (G : Check.Glob) (C : Check.Cert) : List Stmt → ℕ → ℕ → ℕ → Bool := D.partOkA (D.atomAt C) G C
 
 /-- **The whole-vector checks**: the trees' shapes, the root block, the blocks' contexts and
-deadlines, the cuts, the header, the cells, the nodes, the code's length. -/
+deadlines, the cuts, the header, the cells, the nodes, the code's length and its full chunks. -/
 noncomputable def wholeOk (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Bool :=
   D.shapeOk && D.rootOk (sizeL cf.body) && D.ctxOk && D.extOk && D.cutsOk C cf && D.headerOk f cf C &&
-    D.cellsOk C && D.nodesOk C.facts && Nat.beq f.code.length D.lay.n
+    D.cellsOk C && D.nodesOk C.facts && Nat.beq (chunksLen f.chunks) D.lay.n && chunksFull f.chunks
 
 end LCert
 

@@ -21,10 +21,10 @@ immediate. Here the same reads are five lanes of `atomW` bits, and `atomT` the t
 * lane `0`, the **atom lane** (`AtomLaneOf`): its kind (`Image.atomKind`'s numbering, 5 bits),
   its operands' cells in the constructor's order (16 bits each, at `cellO m`), its immediates
   (a constant's limbs, 64 bits each at `n0O` and `n1O`, or a load's offset at `n0O`);
-* lanes `1` to `3`, the **witness words**: in their low `witW` bits witness `k`'s code lane's (the
-  instruction, `insOf`, and its run's block and range, `laneBid`, `laneCs`, `laneCe`), read
-  through the CODE table (`Cols.codeData`), whatever they are when there is no witness; above
-  them the CODE join's key (`ColJoin`);
+* lanes `1` to `3`, the **witness words**: in their `witW` bits from `codeP` witness `k`'s code
+  lane's (the instruction, `insOf`, and its run's block and range, `laneBid`, `laneCs`, `laneCe`),
+  read through the CODE table (`Cols.codeData`), whatever they are when there is no witness;
+  below them and above them the CODE join's key (`ColJoin`);
 * lane `4`, the **pointer lane**: the atom record's witnesses (`AtomRec.wit`, `w + 1` or `0`, 20
   bits each), `cs`, `lim` and the code's length `n` (20 bits each), then the function's index
   in the joins' list of certificates (`ColJoin.tO`).
@@ -43,7 +43,7 @@ open LeanVM.Guest.Packed LeanVM.Guest.Core LeanVM.Guest.Local LTest
 /-- The lanes' width. -/
 def atomW : ℕ := 256
 
-/-- The witness words' width: the code lane up to its block's range. -/
+/-- The witness words' width: the code lane past its salt (`codeP`) up to its block's range. -/
 def witW : ℕ := 224
 
 /-- Where the atom lane holds its operand `m`'s cell. -/
@@ -67,8 +67,8 @@ def cellN (m : ℕ) : LNum := .fld 0 (cellO m) 16
 def n0N : LNum := .fld 0 n0O 64
 def n1N : LNum := .fld 0 n1O 64
 
-/-- Witness `k`'s field `[o, o + b)`. -/
-def wf (k o b : ℕ) : LNum := .fld (1 + k) o b
+/-- Witness `k`'s field `[o, o + b)` of its instruction and range, past the salt. -/
+def wf (k o b : ℕ) : LNum := .fld (1 + k) (20 + o) b
 
 /-- The record's witness `k` (`w + 1`, or `0`). -/
 def witN (k : ℕ) : LNum := .fld 4 (20 * k) 20
@@ -165,7 +165,7 @@ def AtomLaneOf (cell : V → ℕ) (A : ℕ) : Atom → Prop
 table. -/
 structure ReadsOf (D : LCert) (r : AtomRec) (cs lim : ℕ) (x : ℕ → ℕ) : Prop where
   wit : ∀ k < 3, fld (x 4) (20 * k) 20 = r.wit k
-  word : ∀ k < 3, r.wit k ≠ 0 → fld (x (1 + k)) 0 witW = fld (Cols.codeData D (r.wit k - 1)) 0 witW
+  word : ∀ k < 3, r.wit k ≠ 0 → fld (x (1 + k)) codeP witW = fld (Cols.codeData D (r.wit k - 1)) codeP witW
   cs : fld (x 4) 60 20 = cs
   lim : fld (x 4) 80 20 = lim
   n : fld (x 4) 100 20 = D.lay.n
@@ -194,11 +194,17 @@ variable {D : LCert} {r : AtomRec} {cs lim : ℕ} {x : ℕ → ℕ}
     · rfl
     · exact absurd (Nat.le_of_ble_eq_true hb) h
 
-theorem insOf_fld (y : ℕ) : insOf (fld y 0 witW) = insOf y := by
-  simp (disch := decide) only [insOf, Cols.fld_fld, Nat.zero_add]
+/-- Words alike past the salt have the same fields there. -/
+theorem fld_of_word {y z : ℕ} (hw : fld y codeP witW = fld z codeP witW) {o k : ℕ} (h1 : codeP ≤ o)
+    (h2 : o + k ≤ codeP + witW) : fld y o k = fld z o k := by
+  have e : ∀ x, fld (fld x codeP witW) (o - codeP) k = fld x o k := fun x ↦ by
+    rw [Cols.fld_fld (by omega), show codeP + (o - codeP) = o by omega]
+  rw [← e y, ← e z, hw]
 
-theorem fld_word {y o k : ℕ} (h : o + k ≤ witW) : fld (fld y 0 witW) o k = fld y o k := by
-  rw [Cols.fld_fld h, Nat.zero_add]
+/-- Words alike past the salt are the same instruction. -/
+theorem insOf_congr {y z : ℕ} (hw : fld y codeP witW = fld z codeP witW) : insOf y = insOf z := by
+  have h := fun {o k : ℕ} (h1 : 20 ≤ o) (h2 : o + k ≤ 244) ↦ fld_of_word hw (o := o) (k := k) h1 h2
+  simp (disch := decide) only [insOf, h]
 
 /-- **A readable witness is read**: `witOk k` gives `LCert.witAt`'s instruction, the word's. -/
 theorem witAt_of (R : ReadsOf D r cs lim x) {k : ℕ} (hk : k < 3) (h : (witOk k).holds x = true) :
@@ -211,16 +217,16 @@ theorem witAt_of (R : ReadsOf D r cs lim x) {k : ℕ} (hk : k < 3) (h : (witOk k
   rw [R.n] at h1
   rw [R.lim] at h4
   have hw := R.word k hk h0
-  rw [← fld_word (show 184 + 20 ≤ witW by decide), hw, Cols.codeData, fld_word (by decide)] at h2
-  rw [← fld_word (show 204 + 20 ≤ witW by decide), hw, Cols.codeData, fld_word (by decide)] at h3
-  rw [← insOf_fld, hw, insOf_fld, Cols.codeData]
+  rw [fld_of_word hw (o := 204) (k := 20) (by decide) (by decide), Cols.codeData] at h2
+  rw [fld_of_word hw (o := 224) (k := 20) (by decide) (by decide), Cols.codeData] at h3
+  rw [insOf_congr hw, Cols.codeData]
   simp only [LCert.witAt, seqN_eq]
   have e0 : Nat.beq (r.wit k) 0 = false := beq_false_iff.mpr h0
   rw [e0]
   simp only [Bool.cond_false, laneCs, laneCe]
   rw [show Nat.blt (r.wit k - 1) D.lay.n = true from Nat.blt_eq.mpr (by omega),
-    show Nat.ble (fld (D.lane (r.wit k - 1)) 184 20) cs = true from Nat.ble_eq.mpr h2,
-    show Nat.blt cs (fld (D.lane (r.wit k - 1)) 204 20) = true from Nat.blt_eq.mpr (by omega),
+    show Nat.ble (fld (D.lane (r.wit k - 1)) 204 20) cs = true from Nat.ble_eq.mpr h2,
+    show Nat.blt cs (fld (D.lane (r.wit k - 1)) 224 20) = true from Nat.blt_eq.mpr (by omega),
     show Nat.blt (r.wit k - 1) lim = true from Nat.blt_eq.mpr (by omega)]
   rfl
 
@@ -230,20 +236,20 @@ theorem witIs_of (R : ReadsOf D r cs lim x) {k : ℕ} (hk : k < 3) (h : (witOk k
   rw [LCert.witIs, witAt_of R hk h]
   exact hp
 
-theorem insOf_set {y : ℕ} (h : fld y 0 3 = 2) : insOf y = .set (fld y 3 20) (fld y 23 64) (fld y 87 64) := by
+theorem insOf_set {y : ℕ} (h : fld y 20 3 = 2) : insOf y = .set (fld y 23 20) (fld y 43 64) (fld y 107 64) := by
   simp [insOf, h]
 
-theorem insOf_mul {y : ℕ} (h : fld y 0 3 = 1) : insOf y = .mul (fld y 3 20) (fld y 23 20) (fld y 43 20) := by
+theorem insOf_mul {y : ℕ} (h : fld y 20 3 = 1) : insOf y = .mul (fld y 23 20) (fld y 43 20) (fld y 63 20) := by
   simp [insOf, h]
 
-theorem insOf_xor {y : ℕ} (h : fld y 0 3 = 0) : insOf y = .xor (fld y 3 20) (fld y 23 20) (fld y 43 20) := by
+theorem insOf_xor {y : ℕ} (h : fld y 20 3 = 0) : insOf y = .xor (fld y 23 20) (fld y 43 20) (fld y 63 20) := by
   simp [insOf, h]
 
-theorem insOf_deref {y : ℕ} (h : fld y 0 3 = 3) :
-    insOf y = .deref (fld y 3 20) (fld y 23 40) (fld y 63 20) (modeOf (fld y 83 2)) := by
+theorem insOf_deref {y : ℕ} (h : fld y 20 3 = 3) :
+    insOf y = .deref (fld y 23 20) (fld y 43 40) (fld y 83 20) (modeOf (fld y 103 2)) := by
   simp [insOf, h]
 
-theorem insOf_jump {y : ℕ} (h : fld y 0 3 = 4) : insOf y = .jump (fld y 3 20) (fld y 23 20) (fld y 43 20) := by
+theorem insOf_jump {y : ℕ} (h : fld y 20 3 = 4) : insOf y = .jump (fld y 23 20) (fld y 43 20) (fld y 63 20) := by
   simp [insOf, h]
 
 /-- A `SET` test gives `isSet`. -/

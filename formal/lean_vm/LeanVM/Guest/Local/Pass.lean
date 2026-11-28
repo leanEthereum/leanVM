@@ -275,7 +275,7 @@ theorem cutsSorted_of {C : Cert} {cf : Fn} (h : D.cutsOk C cf = true) : D.CutsSo
 /-- **The whole function's check.** -/
 theorem LocalPass.of_ok (hY : D.lay.ok = true) (h : LocalOk D G f cf C = true) : LocalPass D G f cf C := by
   simp only [LocalOk, LCert.wholeOk, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, -⟩, hc⟩, hp⟩, hb⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, -⟩, -⟩, hc⟩, hp⟩, hb⟩ := h
   obtain ⟨⟨d, hd, hhc⟩, hcells⟩ := shapeOk_spec (C := C) hs
   have hroot := rootOk_spec hr
   have hs := cutsSorted_of hu
@@ -305,11 +305,12 @@ theorem LocalPass.of_rangesA {ok : ℕ → LCert.St → Atom → Bool}
       D.partOkA ok G C ((cf.body.drop t.1).take (t.2.1 - t.1)) t.2.2.1 t.2.2.2.1 t.2.2.2.2 = true) parts) :
     LocalPass D G f cf C := by
   simp only [LCert.wholeOk, Bool.and_eq_true] at hw hcov
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, hlen⟩ := hw
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, hlen⟩, hfull⟩ := hw
+  rw [chunksLen_eq] at hlen
   obtain ⟨⟨hrc, hnr⟩, hpc⟩ := hcov
   obtain ⟨⟨d, hd, hhc⟩, hcells⟩ := shapeOk_spec (C := C) hs
   have hroot := rootOk_spec hr
-  have hl := lanesSpec_of_ranges hY hd hhc (Nat.eq_of_beq_eq_true hlen) hrc fun t ht ↦
+  have hl := lanesSpec_of_ranges hY hd hhc (Nat.eq_of_beq_eq_true hlen) hfull hrc fun t ht ↦
     ⟨Nat.blt_eq.mp (List.all_eq_true.mp hnr t ht), (Bool.and_eq_true _ _ ▸ hcode.mem t ht).1⟩
   have hs := cutsSorted_of hu
   have hn' : f.code.length = D.lay.n := Nat.eq_of_beq_eq_true hlen
@@ -318,7 +319,7 @@ theorem LocalPass.of_rangesA {ok : ℕ → LCert.St → Atom → Bool}
     rcases Nat.eq_zero_or_pos D.lay.n with h0 | h0
     · omega
     obtain ⟨t, ht, h1, h2⟩ := rangesCover_find codes 0 (D.lay.n - 1) D.lay.n hrc (Nat.zero_le _) (by omega)
-    have := codeRange_leaves hn' (hcode' t ht).1
+    have := codeRange_leaves hn' hfull (hcode' t ht).1
     omega
   have hsp : ∀ o < D.lay.n, D.SpineAt o := fun o ho ↦ by
     obtain ⟨t, ht, h1, h2⟩ := rangesCover_find codes 0 o D.lay.n hrc (Nat.zero_le _) ho

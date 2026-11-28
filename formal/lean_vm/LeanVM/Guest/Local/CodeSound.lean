@@ -197,14 +197,51 @@ theorem codeOk_spec (hY : D.lay.ok = true) {d : ℕ} (hcomp : RTree.Complete d D
       ⟨Layout.nr_pos hY, by rw [hr0.1 rfl], Nat.zero_le _, rfl, rfl, rfl, rfl⟩ (by omega)
     exact LanesSpec.of hn.symm fun o ho ↦ by simpa using this o ho
 
+theorem lenK_eq {α : Type} : ∀ l : List α, LCert.lenK l = l.length
+  | [] => rfl
+  | _ :: l => by show Nat.succ (LCert.lenK l) = _; rw [lenK_eq l]; rfl
+
+theorem chunksLen_eq : ∀ cs : List (List OffsetInstruction), LCert.chunksLen cs = cs.flatten.length
+  | [] => rfl
+  | c :: cs => by
+    show Nat.add (LCert.lenK c) (LCert.chunksLen cs) = _
+    rw [lenK_eq, chunksLen_eq cs, List.flatten_cons, List.length_append]; rfl
+
+/-- **The chunks from `m` are the code from `m · chunkSize`**, every chunk but the last full. -/
+theorem drop_chunks : ∀ (cs : List (List OffsetInstruction)) (m : ℕ), LCert.chunksFull cs = true → m < cs.length →
+    (cs.drop m).flatten = cs.flatten.drop (m * chunkSize)
+  | cs, 0, _, _ => by simp
+  | [], _ + 1, _, h => absurd h (by simp)
+  | c :: rest, m + 1, hf, h => by
+    have hf' : ((List.rec (motive := fun _ ↦ Bool) true (fun _ _ _ ↦ false) rest ||
+        Nat.beq (LCert.lenK c) chunkSize) && LCert.chunksFull rest) = true := hf
+    simp only [Bool.and_eq_true, Bool.or_eq_true] at hf'
+    have hm : m < rest.length := by simp only [List.length_cons] at h; omega
+    have hc : c.length = chunkSize := by
+      rcases hf'.1 with h1 | h1
+      · cases rest with
+        | nil => simp at hm
+        | cons _ _ => exact absurd h1 Bool.false_ne_true
+      · rw [← lenK_eq]; exact Nat.eq_of_beq_eq_true h1
+    have e : List.drop (c.length + m * chunkSize) c = [] := List.drop_eq_nil_of_le (by omega)
+    rw [List.drop_succ_cons, drop_chunks rest m hf'.2 hm, List.flatten_cons,
+      show (m + 1) * chunkSize = c.length + m * chunkSize by rw [hc, Nat.succ_mul, Nat.add_comm],
+      List.drop_append, e, List.nil_append, Nat.add_sub_cancel_left]
+
 /-- **A range's code check gives its offsets' lanes**, from a run `r` of the layout. -/
 theorem codeRange_spec (hY : D.lay.ok = true) {d : ℕ} (hcomp : RTree.Complete d D.code) (hhc : D.hc = 2 ^ d / 2)
-    {f : CompiledFunction} (hn : f.code.length = D.lay.n) {a k r : ℕ} (hr : r < D.lay.nr)
-    (h : D.codeRange f a k r = true) :
+    {f : CompiledFunction} (hn : f.code.length = D.lay.n) (hfull : LCert.chunksFull f.chunks = true) {a k r : ℕ}
+    (hr : r < D.lay.nr) (h : D.codeRange f a k r = true) :
     ∀ i (hi : i < ((f.code.drop a).take k).length), LaneSpec D (a + i) ((f.code.drop a).take k)[i] := by
   unfold LCert.codeRange at h
   simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq, seqN_eq] at h
-  obtain ⟨⟨⟨hx, he⟩, ha⟩, h⟩ := h
+  obtain ⟨⟨⟨⟨⟨hx, he⟩, ha⟩, hca⟩, hcl⟩, h⟩ := h
+  rw [lenK_eq] at hcl
+  have hdrop : (f.chunks.drop (Nat.div a chunkSize)).flatten = f.code.drop a := by
+    rw [drop_chunks _ _ hfull hcl]
+    show f.chunks.flatten.drop (a / chunkSize * chunkSize) = f.chunks.flatten.drop a
+    rw [Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hca)]
+  rw [hdrop] at h
   cases hlv : D.code.leaves.drop (Nat.div a codeC) with
   | nil => rw [hlv] at h; exact absurd h Bool.false_ne_true
   | cons x ls =>
@@ -219,7 +256,8 @@ theorem codeRange_spec (hY : D.lay.ok = true) {d : ℕ} (hcomp : RTree.Complete 
 /-- **Ranges covering the code give the lanes' spec**: `rangesCover` from `0` to `n`, and each
 range's check from a run of the layout. -/
 theorem lanesSpec_of_ranges (hY : D.lay.ok = true) {d : ℕ} (hcomp : RTree.Complete d D.code)
-    (hhc : D.hc = 2 ^ d / 2) {f : CompiledFunction} (hn : f.code.length = D.lay.n) {ts : List (ℕ × ℕ × ℕ)}
+    (hhc : D.hc = 2 ^ d / 2) {f : CompiledFunction} (hn : f.code.length = D.lay.n)
+    (hfull : LCert.chunksFull f.chunks = true) {ts : List (ℕ × ℕ × ℕ)}
     (hcov : rangesCover 0 ts D.lay.n = true)
     (hall : ∀ t ∈ ts, t.2.2 < D.lay.nr ∧ D.codeRange f t.1 t.2.1 t.2.2 = true) : D.LanesSpec f.code := by
   have find : ∀ (ts : List (ℕ × ℕ × ℕ)) (a o : ℕ), rangesCover a ts D.lay.n = true → a ≤ o → o < D.lay.n →
@@ -239,7 +277,7 @@ theorem lanesSpec_of_ranges (hY : D.lay.ok = true) {d : ℕ} (hcomp : RTree.Comp
   obtain ⟨hr, hc⟩ := hall t ht
   have hi : o - t.1 < ((f.code.drop t.1).take t.2.1).length := by
     simp only [List.length_take, List.length_drop]; omega
-  have := codeRange_spec hY hcomp hhc hn hr hc (o - t.1) hi
+  have := codeRange_spec hY hcomp hhc hn hfull hr hc (o - t.1) hi
   rw [show t.1 + (o - t.1) = o by omega] at this
   have hg : ((f.code.drop t.1).take t.2.1)[o - t.1] = f.code[o] := by
     rw [List.getElem_take, List.getElem_drop]; congr 1; omega
@@ -299,11 +337,18 @@ theorem codeOk_leaves {f : CompiledFunction} (h : D.codeOk f = true) : D.lay.n �
     simp only [List.length_cons]; unfold codeC at *; omega
 
 /-- A range of the code checked from the leaf boundary `a`: its offsets have lanes. -/
-theorem codeRange_leaves {f : CompiledFunction} (hn : f.code.length = D.lay.n) {a k r : ℕ}
+theorem codeRange_leaves {f : CompiledFunction} (hn : f.code.length = D.lay.n)
+    (hfull : LCert.chunksFull f.chunks = true) {a k r : ℕ}
     (h : D.codeRange f a k r = true) : min (a + k) D.lay.n ≤ codeC * D.code.leaves.length := by
   unfold LCert.codeRange at h
   simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq, seqN_eq] at h
-  obtain ⟨⟨⟨-, -⟩, ha⟩, h⟩ := h
+  obtain ⟨⟨⟨⟨⟨-, -⟩, ha⟩, hca⟩, hcl⟩, h⟩ := h
+  rw [lenK_eq] at hcl
+  have hdrop : (f.chunks.drop (Nat.div a chunkSize)).flatten = f.code.drop a := by
+    rw [drop_chunks _ _ hfull hcl]
+    show f.chunks.flatten.drop (a / chunkSize * chunkSize) = f.chunks.flatten.drop a
+    rw [Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hca)]
+  rw [hdrop] at h
   cases hlv : D.code.leaves.drop (Nat.div a codeC) with
   | nil => rw [hlv] at h; exact absurd h Bool.false_ne_true
   | cons x ls =>

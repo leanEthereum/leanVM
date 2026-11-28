@@ -27,9 +27,10 @@ names the table entry it equals.
 
 The rows (`t` the function's index in the bucket's list of local certificates `Ds`, 10 bits):
 
-* **CODE** (`codeRow t o y`): the code lane `y` of offset `o`'s low `witW` bits, the tag (bit
-  `224`), `o + 1` (20 bits) and `t`. A reader is the witness word itself: the generator writes the
-  tag, `w` (the record's witness, `o + 1`) and `t` above its `witW` bits.
+* **CODE** (`codeRow t o y`): `o + 1` (20 bits, in place of the code lane's salt), the code lane `y`
+  of offset `o`'s `witW` bits past its salt, the tag (bit `244`) and `t`. A reader is the witness
+  word itself: the generator writes `w` (the record's witness, `o + 1`) below its `witW` bits, the
+  tag and `t` above them.
 * **VCELL** (`cellRow t v c`): the cell `c` (16 bits), the tag (bit `16`), `v + 1` (20 bits) and
   `t`. A reader of operand `m` is its cell in the atom lane (`cellO m`) or'ed with the atom's
   VCELL block `m` (column `5`, at `blkO m`: zero, the tag, `v + 1`, `t`), cut to `64` bits
@@ -115,13 +116,13 @@ def readersOk (w n tb po pk : ℕ) (R : List ℕ) : Bool :=
 
 /-! ## The rows -/
 
-/-- **CODE's row** of offset `o` of function `t`, its code lane `y`: `y`'s low `witW` bits, the tag
-(clear), `o + 1` and `t`. -/
-def codeRow (t o y : ℕ) : ℕ := Cols.put (Cols.put (fld y 0 witW) 225 ((o + 1) % 2 ^ 20)) 245 (t % 2 ^ tW)
+/-- **CODE's row** of offset `o` of function `t`, its code lane `y`: `o + 1`, `y`'s `witW` bits past
+its salt, the tag (clear) and `t`. -/
+def codeRow (t o y : ℕ) : ℕ := Cols.put (Cols.put ((o + 1) % 2 ^ 20) codeP (fld y codeP witW)) 245 (t % 2 ^ tW)
 
 /-- `codeRow` in the kernel's operations, which it reduces without unfolding instances. -/
 def codeRowK (t o y : ℕ) : ℕ :=
-  Nat.lor (Nat.lor (Nat.mod y (Nat.pow 2 224)) (Nat.shiftLeft (Nat.mod (Nat.add o 1) (Nat.pow 2 20)) 225))
+  Nat.lor (Nat.lor (Nat.mod (Nat.add o 1) (Nat.pow 2 20)) (Nat.shiftLeft (Nat.mod (Nat.shiftRight y 20) (Nat.pow 2 224)) 20))
     (Nat.shiftLeft (Nat.mod t (Nat.pow 2 10)) 245)
 
 /-- **A segment of CODE's table**: the rows of offsets `[16 i, 16 (i + 2^k))` of function `t` of the
@@ -165,7 +166,8 @@ def tN : LNum := .fld 4 tO tW
 
 /-- Witness `k`'s pin: `w ≠ 0` is a reader of key `(t, w)`. -/
 def pinW (k : ℕ) : LTest :=
-  imp (not (eq (witN k) (.cst 0))) (all [eq (wf k 224 1) (.cst 1), eq (wf k 225 20) (witN k), eq (wf k 245 tW) tN])
+  imp (not (eq (witN k) (.cst 0)))
+    (all [eq (.fld (1 + k) 244 1) (.cst 1), eq (.fld (1 + k) 0 20) (witN k), eq (.fld (1 + k) 245 tW) tN])
 
 /-- Operand `m`'s pin: its VCELL block's low bits are clear, and a key `v + 1 ≠ 0` is a reader of `t`. -/
 def pinV (m : ℕ) : LTest :=
@@ -182,9 +184,9 @@ in `S` are zero, and the words listed, readers, are members of the table chunks 
 noncomputable def codeJoinOk (Ds : List LCert) (D0 : LCert) (d m : ℕ) (st : List MStage) (W : ℕ → ℕ)
     (S : List ℕ) (T : List (List (ℕ × ℕ × ℕ))) : Bool :=
   (List.range 3).all (fun k ↦ S.contains k || Nat.beq (W k) 0) && Nat.ble (S.length + T.length) m &&
-    stagesOk 256 st && readersOk 256 (2 ^ d) 224 225 20 (S.map W) &&
+    stagesOk 256 st && readersOk 256 (2 ^ d) 244 0 20 (S.map W) &&
     (D0 :: Ds).all (fun D ↦ RTree.treeOk D.code D.hc) && T.all (segsOk 16 (2 ^ d) fun t ↦ (Ds.getD t D0).hc) &&
-    memberOkM 256 (2 ^ d) m 224 st (S.map W ++ T.map (codeTab Ds D0))
+    memberOkM 256 (2 ^ d) m 244 st (S.map W ++ T.map (codeTab Ds D0))
 
 /-- The VCELL readers of operand `o` of `N` atom lanes `A` and their VCELL blocks `B`. -/
 def cellReader (N d A B o : ℕ) : ℕ :=
@@ -208,8 +210,8 @@ noncomputable def cellJoinOk (Ds : List LCert) (D0 : LCert) (N d m : ℕ) (st : 
 (their low `witW` bits), its operands' cells are its function's cells of the values its VCELL
 blocks name (`v + 1`), the function `Ds[t]` (`D0` past them). -/
 structure JoinedAt (Ds : List LCert) (D0 : LCert) (x : ℕ → ℕ) : Prop where
-  word : ∀ k < 3, fld (x 4) (20 * k) 20 ≠ 0 → fld (x (1 + k)) 0 witW =
-    fld ((Ds.getD (fld (x 4) tO tW) D0).lane (fld (x 4) (20 * k) 20 - 1)) 0 witW
+  word : ∀ k < 3, fld (x 4) (20 * k) 20 ≠ 0 → fld (x (1 + k)) codeP witW =
+    fld ((Ds.getD (fld (x 4) tO tW) D0).lane (fld (x 4) (20 * k) 20 - 1)) codeP witW
   cell : ∀ m < 5, fld (x 5) (blkO m + 17) 20 ≠ 0 → fld (x 0) (cellO m) 16 =
     (Ds.getD (fld (x 4) tO tW) D0).cellAt (V.n (fld (x 5) (blkO m + 17) 20 - 1))
 
@@ -455,21 +457,23 @@ theorem member_rows {P : ℕ → Prop} (hw : 2 ≤ w) (hn : 0 < n) {st : List MS
 
 /-! ### Rows' fields -/
 
+theorem codeRow_in (o y : ℕ) : Cols.put ((o + 1) % 2 ^ 20) codeP (fld y codeP witW) < 2 ^ 245 :=
+  Nat.lt_of_lt_of_le (Cols.put_lt (Nat.mod_lt _ (Nat.two_pow_pos 20)) (fld_lt _ _ _))
+    (Nat.pow_le_pow_right (by decide) (by decide))
+
 theorem codeRow_lt (t o y : ℕ) : codeRow t o y < 2 ^ 255 :=
-  Cols.put_lt (Cols.put_lt (Nat.lt_of_lt_of_le (fld_lt _ _ _) (Nat.pow_le_pow_right (by decide) (by decide)))
-    (Nat.mod_lt _ (Nat.two_pow_pos _))) (Nat.mod_lt _ (Nat.two_pow_pos _))
+  Cols.put_lt (codeRow_in o y) (Nat.mod_lt _ (Nat.two_pow_pos _))
 
-theorem codeRow_word (t o y : ℕ) : fld (codeRow t o y) 0 witW = fld y 0 witW := by
-  rw [codeRow, Cols.fld_put_lo (by decide), Cols.fld_put_lo (by decide), Cols.fld_fld (by decide)]
+theorem codeRow_word (t o y : ℕ) : fld (codeRow t o y) codeP witW = fld y codeP witW := by
+  rw [codeRow, Cols.fld_put_lo (by decide)]
+  show fld (Cols.put ((o + 1) % 2 ^ 20) 20 (fld y 20 witW)) 20 witW = fld y 20 witW
+  rw [Cols.fld_put_hi0 (Nat.mod_lt _ (Nat.two_pow_pos 20)), Cols.fld_zero (fld_lt _ _ _)]
 
-theorem codeRow_off (t o y : ℕ) : fld (codeRow t o y) 225 20 = (o + 1) % 2 ^ 20 := by
-  have hA : fld y 0 witW < 2 ^ 225 := Nat.lt_of_lt_of_le (fld_lt _ _ _) (Nat.pow_le_pow_right (by decide) (by decide))
-  rw [codeRow, Cols.fld_put_lo (by decide), Cols.fld_put_hi0 hA, Cols.fld_zero (Nat.mod_lt _ (Nat.two_pow_pos _))]
+theorem codeRow_off (t o y : ℕ) : fld (codeRow t o y) 0 20 = (o + 1) % 2 ^ 20 := by
+  rw [codeRow, Cols.fld_put_lo (by decide), Cols.fld_put_lo (by decide), Cols.fld_zero (Nat.mod_lt _ (Nat.two_pow_pos _))]
 
 theorem codeRow_fn (t o y : ℕ) : fld (codeRow t o y) 245 tW = t % 2 ^ tW := by
-  have hA : fld y 0 witW < 2 ^ 225 := Nat.lt_of_lt_of_le (fld_lt _ _ _) (Nat.pow_le_pow_right (by decide) (by decide))
-  rw [codeRow, Cols.fld_put_hi0 (Cols.put_lt hA (Nat.mod_lt _ (Nat.two_pow_pos 20))),
-    Cols.fld_zero (Nat.mod_lt _ (Nat.two_pow_pos _))]
+  rw [codeRow, Cols.fld_put_hi0 (codeRow_in o y), Cols.fld_zero (Nat.mod_lt _ (Nat.two_pow_pos _))]
 
 theorem cellAt_lt (D : LCert) (v : V) : D.cellAt v < 2 ^ 16 := Packed.lane_lt _ _ _
 
@@ -494,7 +498,13 @@ theorem codeRowK_eq (t o y : ℕ) : codeRowK t o y = codeRow t o y := rfl
 theorem cellRowK_eq (t v c : ℕ) : cellRowK t v c = cellRow t v c := rfl
 
 theorem codeRow_mod (t o y : ℕ) : codeRow t o (y % 2 ^ 256) = codeRow t o y := by
-  simp only [codeRow, Cols.fld_eq, Nat.shiftRight_zero, Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (show witW ≤ 256 by decide))]
+  have e : fld (y % 2 ^ 256) codeP witW = fld y codeP witW := by
+    apply Nat.eq_of_testBit_eq; intro i
+    simp only [Cols.testBit_fld, Nat.testBit_mod_two_pow]
+    by_cases hi : i < witW
+    · simp [hi, show codeP + i < 256 by unfold codeP witW at *; omega]
+    · simp [hi]
+  rw [codeRow, codeRow, e]
 
 theorem cellRow_mod (t v c : ℕ) : cellRow t v (c % 2 ^ 64) = cellRow t v c := by
   simp only [cellRow, Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (show 16 ≤ 64 by decide))]
@@ -663,9 +673,9 @@ theorem tabs_ok {w n : ℕ} {P : ℕ → Prop} {f : List (ℕ × ℕ × ℕ) →
 lane at `w - 1` of the function its key names. -/
 theorem code_read {Ds : List LCert} {D0 : LCert} {d m : ℕ} {st : List MStage} {W : ℕ → ℕ} {S : List ℕ}
     {T : List (List (ℕ × ℕ × ℕ))} (h : codeJoinOk Ds D0 d m st W S T = true) {k i : ℕ} (hk : k < 3) (hi : i < 2 ^ d)
-    (ht : fld (lane (W k) 256 i) 224 1 = 1) (hw : fld (lane (W k) 256 i) 225 20 ≠ 0) :
-    fld (lane (W k) 256 i) 0 witW = fld ((Ds.getD (fld (lane (W k) 256 i) 245 tW) D0).lane
-      (fld (lane (W k) 256 i) 225 20 - 1)) 0 witW := by
+    (ht : fld (lane (W k) 256 i) 244 1 = 1) (hw : fld (lane (W k) 256 i) 0 20 ≠ 0) :
+    fld (lane (W k) 256 i) codeP witW = fld ((Ds.getD (fld (lane (W k) 256 i) 245 tW) D0).lane
+      (fld (lane (W k) 256 i) 0 20 - 1)) codeP witW := by
   simp only [codeJoinOk, Bool.and_eq_true, Nat.ble_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨hS, hm⟩, hst⟩, hR⟩, htr⟩, hT⟩, hj⟩ := h
   have hkS : k ∈ S := by
@@ -675,16 +685,16 @@ theorem code_read {Ds : List LCert} {D0 : LCert} {d m : ℕ} {st : List MStage} 
     · exact h
     · rw [h, lane_zero_left, fld_zero_left] at ht; exact absurd ht (by decide)
   rcases member_rows (P := fun y ↦ y = 0 ∨ CodeRowOf Ds D0 y) (by decide) (Nat.two_pow_pos d) hst
-    (by decide) (Or.inl (by decide)) (by simpa using hm) hR
+    (by decide) (Or.inr (by decide)) (by simpa using hm) hR
     (tabs_ok (w := 256) (n := 2 ^ d) (P := fun y ↦ y = 0 ∨ CodeRowOf Ds D0 y) (f := codeTab Ds D0) fun segs hs ↦ codeTab_rows htr (List.all_eq_true.mp hT segs hs)) hj (List.mem_map_of_mem hkS) hi ht hw with h0 | ⟨t, o, htw, ho, hx⟩
-  · have := congrArg (fld · 225 20) h0
-    simp only [fld_xor_pow (Or.inl (show 224 < 225 by decide)), fld_zero_left] at this
+  · have := congrArg (fld · 0 20) h0
+    simp only [fld_xor_pow (Or.inr (show 0 + 20 ≤ 244 by decide)), fld_zero_left] at this
     exact absurd this hw
   have e1 := codeRow_word t o ((Ds.getD t D0).lane o)
   have e2 := codeRow_off t o ((Ds.getD t D0).lane o)
   have e3 := codeRow_fn t o ((Ds.getD t D0).lane o)
   rw [← hx, fld_xor_pow (Or.inr (by decide))] at e1
-  rw [← hx, fld_xor_pow (Or.inl (by decide))] at e2
+  rw [← hx, fld_xor_pow (Or.inr (by decide))] at e2
   rw [← hx, fld_xor_pow (Or.inl (by decide)), Nat.mod_eq_of_lt htw] at e3
   rw [e1, e3, ← succ_mod ho e2.symm hw]
 
@@ -786,7 +796,7 @@ theorem joinedAt_of {Ds : List LCert} {D0 : LCert} {N d mc mv : ℕ} {stc stv : 
     simp only [ColAtom.atomW] at hw ⊢
     have h := hW k hk
     simp only [pinW, holds_imp, holds_all, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq,
-      holds, LNum.val, witN, wf, tN, Bool.or_eq_true, Bool.not_eq_true', Nat.beq_eq, ColAtom.atomW] at h
+      holds, LNum.val, witN, tN, Bool.or_eq_true, Bool.not_eq_true', Nat.beq_eq, ColAtom.atomW] at h
     obtain ⟨h1, h2, h3⟩ := h.resolve_left (by simpa using hw)
     have := code_read hc hk (Nat.lt_of_lt_of_le hi hN) h1 (by rw [h2]; exact hw)
     rwa [h2, h3] at this
@@ -804,7 +814,7 @@ theorem joinedAt_of {Ds : List LCert} {D0 : LCert} {N d mc mv : ℕ} {stc stv : 
 certificate the lane names. -/
 theorem readsOf_word {Ds : List LCert} {D0 : LCert} {x : ℕ → ℕ} (hj : JoinedAt Ds D0 x) {D : LCert} {r : AtomRec}
     (hD : Ds.getD (fld (x 4) tO tW) D0 = D) (hw : ∀ k < 3, fld (x 4) (20 * k) 20 = r.wit k) :
-    ∀ k < 3, r.wit k ≠ 0 → fld (x (1 + k)) 0 witW = fld (Cols.codeData D (r.wit k - 1)) 0 witW := fun k hk h ↦ by
+    ∀ k < 3, r.wit k ≠ 0 → fld (x (1 + k)) codeP witW = fld (Cols.codeData D (r.wit k - 1)) codeP witW := fun k hk h ↦ by
   have := hj.word k hk (by rw [hw k hk]; exact h)
   rwa [hD, hw k hk] at this
 
