@@ -1,0 +1,199 @@
+/-
+  LeanVM.Guest.CoreMode.HeapLocCall
+
+  What the lean heap walk expects along a statement's items: the signature lists it takes from, a guarantee run's
+  row that holds after a call, a conditional call's guard as the sum of two cells.
+-/
+
+module
+
+public import LeanVM.Guest.CoreMode.HeapLocSig
+public import LeanVM.Guest.CoreMode.HeapLocDef
+
+/-!
+# Along a statement's items
+
+The items of a position (`Path`) take entries of the statement's signature lists in order (`path_cur`, `CurSub`).
+What they expect next (`Ex`) is sound (`ExSem`): a guarantee run's row (`.rdef`, kind 21) is a run the call writes,
+once the factors of a product base (`.fac`) give its word. At a conditional call, the guard's sum (kind 25) is kept
+in the counters (`SumOk`). Elsewhere no guarantee run's row is expected (`path_noRdef`).
+-/
+
+namespace LeanVM.Guest.CoreMode.HLoc
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Guest.Local
+open LeanVM.Guest.Exec (natSeq_eq)
+
+@[expose] public noncomputable section
+
+/-! ## Signature lists -/
+
+/-- **`cu`'s lists are entries of `cu0`'s.** -/
+structure CurSub (cu cu0 : Cur) : Prop where
+  pa : ∀ y ∈ cu.pa, y ∈ cu0.pa
+  ra : ∀ y ∈ cu.ra, y ∈ cu0.ra
+  pb : ∀ y ∈ cu.pb, y ∈ cu0.pb
+  rb : ∀ y ∈ cu.rb, y ∈ cu0.rb
+  mb : ∀ y ∈ cu.mb, y ∈ cu0.mb
+
+theorem CurSub.refl (cu : Cur) : CurSub cu cu := ⟨fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h⟩
+
+theorem CurSub.trans {a b c : Cur} (h1 : CurSub a b) (h2 : CurSub b c) : CurSub a c :=
+  ⟨fun y h ↦ h2.pa y (h1.pa y h), fun y h ↦ h2.ra y (h1.ra y h), fun y h ↦ h2.pb y (h1.pb y h),
+    fun y h ↦ h2.rb y (h1.rb y h), fun y h ↦ h2.mb y (h1.mb y h)⟩
+
+theorem nil_sub {α : Type} {l : List α} : ∀ y ∈ ([] : List α), y ∈ l := fun _ h ↦ by cases h
+
+theorem tail_sub {α : Type} {l t : List α} {a : α} (h : l = a :: t) : ∀ y ∈ t, y ∈ l :=
+  fun _ hy ↦ h ▸ List.mem_cons_of_mem _ hy
+
+theorem preV_cur {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
+    (h : PreV sl cn cu x k cn' cu' e) : CurSub cu' cu := by
+  cases h with
+  | pt hpa => exact ⟨tail_sub hpa, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h⟩
+  | run _ hra => exact ⟨nil_sub, tail_sub hra, fun _ h ↦ h, fun _ h ↦ h, fun _ h ↦ h⟩
+
+theorem loopRetItem_cu {cn : Cn} {cu : Cur} {x k m ip : ℕ} {ei : CIdx} {cn' : Cn} {cu' : Cur} {e : Ex}
+    (h : loopRetItem cn cu x k m ip ei = some (cn', cu', e)) : CurSub cu' cu := by
+  unfold loopRetItem at h
+  simp only [natSeq_eq, bseq_eq] at h
+  split at h
+  · rename_i s pa hpa
+    obtain ⟨-, h⟩ := cond_none h
+    obtain ⟨e', -, h⟩ := map_some h
+    cases h
+    exact ⟨tail_sub hpa, fun _ h ↦ h, nil_sub, nil_sub, nil_sub⟩
+  · split at h
+    · rename_i s ra hra
+      rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩ <;> obtain ⟨-, h⟩ := cond_none h <;> obtain ⟨e', -, h⟩ := map_some h <;>
+        cases h <;> exact ⟨nil_sub, tail_sub hra, nil_sub, nil_sub, nil_sub⟩
+    · cases h
+
+/-- **An item takes entries of the lists.** -/
+theorem one_cur {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ}
+    {cn' : Cn} {cu' : Cur} {ex' : Ex} (h : one g q s c pp fs cn cu ex x = some (cn', cu', ex')) : CurSub cu' cu := by
+  cases one_view h with
+  | stmt _ _ _ _ h =>
+    cases stmtItem_view h with
+    | call _ h =>
+      cases h with
+      | pre h => exact preV_cur h
+      | post _ _ _ hs => exact ⟨nil_sub, nil_sub, (skipTo_mem hs).2, fun _ h ↦ h, fun _ h ↦ h⟩
+      | postR _ _ _ hs => exact ⟨nil_sub, nil_sub, fun _ h ↦ h, (skipTo_mem hs).2, fun _ h ↦ h⟩
+      | retM _ _ _ hs => exact ⟨nil_sub, nil_sub, fun _ h ↦ h, fun _ h ↦ h, (skipTo_mem hs).2⟩
+    | callIf _ h =>
+      cases h with
+      | pre h => exact preV_cur h
+      | sum => exact .refl _
+      | run _ _ _ _ _ _ hs => exact ⟨nil_sub, nil_sub, fun _ h ↦ h, (skipTo_mem hs).2, fun _ h ↦ h⟩
+    | ret _ _ h =>
+      cases h with
+      | pre h => exact preV_cur h
+      | retM _ _ hmb => exact ⟨nil_sub, nil_sub, nil_sub, nil_sub, tail_sub hmb⟩
+    | loopRet _ _ h => exact loopRetItem_cu h
+    | _ => exact .refl _
+  | _ => exact .refl _
+
+/-- **A statement's items take entries of its lists.** -/
+theorem path_cur {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {cn0 : Cn} {cu0 : Cur} {ex0 : Ex}
+    {L : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} (h : Path g q s c pp fs cn0 cu0 ex0 L cn cu ex) : CurSub cu cu0 := by
+  induction h with
+  | refl => exact .refl _
+  | tail _ ho ih => exact (one_cur ho).trans ih
+
+/-! ## Expectations -/
+
+/-- **What an expectation promises**: a guarantee run's row satisfies `P`, once a product base's factors give its
+word. -/
+def ExSem (T : Tabs) (σ : Val) (P : PRun → Prop) : Ex → Prop
+  | .rdef c0 S lo hi => P ⟨dec T c0, S, dec T lo, dec T hi⟩
+  | .fac l acc fin nx => (dec T fin).valW (vw σ) = (dec T acc).valW (vw σ) * facW σ l → ExSem T σ P nx
+  | _ => True
+
+variable {T : Tabs} {S : Sem} {q : ℕ}
+
+theorem exSem_srcEx {σ : Val} {P : PRun → Prop} (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : ExSem T σ P (srcEx r lv l) := by
+  unfold srcEx; split <;> trivial
+
+theorem exSem_sigCellX_of {σ : Val} {P : PRun → Prop} {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv v off c : ℕ}
+    {nx e : Ex} (hs : sigCellX sl cc lv v off c nx = some e) (hnx : ExSem T σ P nx) : ExSem T σ P e := by
+  rcases sigCellX_cases hs with ⟨-, -, fl, -, -, rfl⟩ | ⟨-, -, rfl⟩
+  exacts [fun _ ↦ hnx, hnx]
+
+theorem exSem_sigRun_of {σ : Val} {P : PRun → Prop} {sl : ℕ → Option (ℕ × ℕ)} {s' : CRun} {x : ℕ} {nx e : Ex}
+    (hs : sigRun sl s' x nx = some e) (hnx : ExSem T σ P nx) : ExSem T σ P e := by
+  unfold sigRun at hs
+  simp only [natSeq_eq] at hs
+  exact exSem_sigCellX_of (cond_none hs).2 hnx
+
+/-- An expectation after a signature cell, from the cell's word. -/
+theorem exSem_sigCellX (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E}
+    (hsl : SlotOk S.σ sl w) {P : PRun → Prop} {cc : CCell} {lv r v off c : ℕ} {nx e : Ex}
+    (hs : sigCellX sl cc lv v off c nx = some e) (hc : CellChk T q lv r v off c = true)
+    (hnx : (dec T c).valW (vw S.σ) = cc.valW w → ExSem T S.σ P nx) : ExSem T S.σ P e := by
+  rcases sigCellX_cases hs with ⟨-, -, fl, -, -, rfl⟩ | ⟨h2, -, rfl⟩
+  · exact fun hf ↦ hnx (sigCellX_valW h0 hE hsl hs hc fun _ fl' he ↦ by cases he; exact hf)
+  · exact hnx (sigCellX_valW h0 hE hsl hs hc fun h ↦ absurd h h2)
+
+theorem def_run {x p r1 c : ℕ} (h : defItem T x 19 p r1 c = true) :
+    dRun T x p r1 c (fld x 45 1048576) (fld x 65 1048576) (fld x 233 18446744073709551616) = true := by
+  simp only [defItem, natSeq_eq] at h; exact h
+
+/-- **A signature index at a site** (`sigIdx`): the side its item checks is the index at the slots' words. -/
+theorem sigIdx_valW (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E} (hsl : SlotOk S.σ sl w)
+    {i : CIdx} {r v J : ℕ} (hi : sigIdx sl i r v = true) (hs : side T q r v J = true) :
+    (dec T J).valW (vw S.σ) = (idxC i).valW w := by
+  cases i with
+  | num n =>
+    simp only [sigIdx, Bool.and_eq_true] at hi
+    rcases side_valW h0 hE hs with ⟨-, -, hd⟩ | ⟨hr, -⟩
+    · rw [hd, ← beq_t hi.2]; rfl
+    · exact absurd (beq_t hi.1) hr
+  | val b =>
+    simp only [sigIdx, Bool.and_eq_true, Bool.not_eq_true'] at hi
+    obtain ⟨hr, hi⟩ := hi
+    split at hi
+    · rename_i w' hb
+      rcases side_valW h0 hE hs with ⟨hr', -⟩ | ⟨-, hd⟩
+      · rw [hr', Nat.beq_refl] at hr; cases hr
+      · rw [hd, beq_t hi, idxC, valW_baseC, hsl b w' 0 hb, gpow_zero, mul_one]
+    · cases hi
+  | mono _ => cases hi
+
+/-- **An expectation after a signature run** (`sigRun`, kind 19), from the run's base and bounds at the slots. -/
+theorem exSem_sigRun (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E} (hsl : SlotOk S.σ sl w)
+    {P : PRun → Prop} {s' : CRun} {x : ℕ} {nx e : Ex} (hs : sigRun sl s' x nx = some e)
+    (hd : dRun T x q (fld x 25 1048576) (fld x 105 18446744073709551616) (fld x 45 1048576) (fld x 65 1048576)
+      (fld x 233 18446744073709551616) = true)
+    (hnx : (dec T (fld x 105 18446744073709551616)).valW (vw S.σ) = s'.base.valW w →
+      (dec T (fld x 169 18446744073709551616)).valW (vw S.σ) = (idxC s'.lo).valW w →
+      (dec T (fld x 233 18446744073709551616)).valW (vw S.σ) = (idxC s'.hi).valW w → ExSem T S.σ P nx) :
+    ExSem T S.σ P e := by
+  unfold sigRun at hs
+  simp only [natSeq_eq] at hs
+  obtain ⟨hidx, hs⟩ := cond_none hs
+  simp only [Bool.and_eq_true] at hidx
+  unfold dRun at hd
+  simp only [natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at hd
+  obtain ⟨⟨hb, hlo⟩, hhi⟩ := hd
+  refine exSem_sigCellX h0 hE hsl (r := fld x 25 1048576) hs ?_ fun hv ↦
+    hnx hv (sigIdx_valW h0 hE hsl hidx.1 hlo) (sigIdx_valW h0 hE hsl hidx.2 hhi)
+  unfold CellChk
+  cases hodd : Nat.beq (Nat.mod (fld x 301 16) 2) 1
+  · rcases hb with hb | hb
+    · rw [hodd] at hb; cases hb
+    · show (Nat.beq 0 2 || ptrIs T q _ _ _ _) = true
+      rw [hb, Bool.or_true]
+  · rfl
+
+/-- **A run a call guarantees** (`postR`), instantiated at its slots, is written where its guarantees are. -/
+theorem run_of_post {rd : Reader} {σ : Val} {W : K → Prop} {G : HSig} {ws : List E}
+    (hW : ∀ x, PostSet rd G ws x → W x) {s' : CRun} (hs' : s' ∈ G.postR) {R : PRun} (hS : R.stride = s'.stride)
+    (hb : R.base.valW (vw σ) = s'.base.valW (slotW ws)) (hl : R.lo.valW (vw σ) = (idxC s'.lo).valW (slotW ws))
+    (hh : R.hi.valW (vw σ) = (idxC s'.hi).valW (slotW ws)) : (HFact.run R).Holds rd W σ :=
+  fun x hx ↦ hW x (.inl (.inr ⟨s', hs', by rw [CRun.Set, ← hS]; exact (runSet_congr hb hl hh).mp hx⟩))
+
+end
+
+end LeanVM.Guest.CoreMode.HLoc
