@@ -290,6 +290,8 @@ def rule(f, t, k, old, new):
         return 'past the segments\' count: the walks end with every segment read and none after'
     if t == 'segs' and d == ['tgt'] and fld(old, 40, 4) in (5, 6, 7, 8):
         return 'a table jump\'s, return\'s or tail call\'s exit reads no target'
+    if t == 'segs' and d == ['used'] and fld(old, 40, 4) != 5:
+        return 'the used bit of a segment whose exit is no table jump: `exitOk` and `closeArmB` read it at one only'
     if t == 'ctls' and d == ['arm0'] and not any(fld(v, 16, 6) == 23 and fld(v, 22, 21) == k + 1
                                                  for v in f.lanes['pcs'].values()):
         return 'a call\'s callee index is read by a lane of tag 23 naming the call, and none does'
