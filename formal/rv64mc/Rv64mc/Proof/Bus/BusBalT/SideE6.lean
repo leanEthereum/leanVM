@@ -94,6 +94,29 @@ theorem push_at {k : Nat} {M1 M : MachineState} {t1 t2 t3 : Word} (hW : Windows 
   rw [e]
   omega
 
+/-- **`CSep` at the loop's exit**: the claims' pointer bound, and the claims at the snapshot `M0`, their header kept
+    since, below `NEXT` at `M0`, where no piece of the forms lies. -/
+theorem csep_of {k : Nat} {M0 M : MachineState} (hlim : env.stackLimit.toNat + 1152 ≤ top.toNat)
+    (hp : (env.next m).toNat ≤ (vecPtr M (top + 18446744073709550968#64)).toNat)
+    (hCl : ClaimsT env M0 (top + 18446744073709550968#64)) (hFc : FR (top.toNat - 648) (top.toNat - 624) M0 M)
+    (hP : Pieces env top (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
+      (vecLen M (top + 18446744073709551128#64)).toNat k) :
+    CSep env top m M := by
+  refine ⟨hp, ⟨_, hP.1⟩, fun b hb hin => ?_⟩
+  have hlay := env.layout
+  have hb0 := (hP.1.1 b hb).1
+  have eC : (top + 18446744073709550968#64).toNat = top.toNat - 648 := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have hlt : (top + 18446744073709550968#64).toNat + 24 < 2 ^ 64 := by rw [eC]; omega
+  obtain ⟨eP, -, ec⟩ := hdr3 hlt fun c h1 h2 => hFc c (by omega) (by omega)
+  obtain ⟨-, ⟨-, -, h3, -⟩, -⟩ := hCl.1
+  rw [rvCapAt_eq, rvPtrAt_eq, ← vecCap_eq, ← vecPtr_eq] at h3
+  rw [eP, ec] at hin
+  unfold InRange at hin
+  rcases h3 with h3 | ⟨-, h3, -⟩
+  · omega
+  · unfold Env.Live at h3; omega
+
 set_option rv_sym.heap true in
 /-- **The push and the next side** (labels 836 to 842): `LInv (k + 1)` at label 477, or `OInv` at 843. -/
 theorem ee_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
@@ -130,8 +153,9 @@ theorem ee_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     refine hhead _ _ ?_
     exact linv_of rfl rfl rfl rfl hS.2.2.2.2.2.2.1 hk1 b hF (by rw [hv]; exact hX.2.2) hH
   · refine hexit _ _ ?_
-    obtain ⟨M0, -, -, -, -, hP⟩ := hH
-    exact ⟨rfl, rfl, b, hCl, hF.2.2.2.1, hF.2.1.1, hF.2.2.2.2.2.2.2.1, hP.2.1, hP.2.2.1⟩
+    obtain ⟨M0, -, -, hCl0, hFc, hP⟩ := hH
+    exact ⟨rfl, rfl, b, hCl, hF.2.2.2.1, hF.2.1.1, hF.2.2.2.2.2.2.2.1, hP.2.1, hP.2.2.1,
+      csep_of hlim hF.2.2.2.2.2.2.2.2.2.2.2 hCl0 hFc hP⟩
 
 /-- **`XOk` at the join**: the totals' buffer and the claims from `DMem`'s snapshot, `k` at most the values' length
     from `LInv k` at the iteration's start. -/

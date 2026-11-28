@@ -272,7 +272,7 @@ theorem ok_ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 138, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M, OInv env ret top regs m R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1686, ret, top⟩ :: rest, R, M⟩ := by
-  intro R M ⟨h2, h8, hB, hCl, hV, hPt, hF, hBF, hT⟩
+  intro R M ⟨h2, h8, hB, hCl, hV, hPt, hF, hBF, hT, _⟩
   have hlim : env.stackLimit.toNat + 1152 ≤ top.toNat := by omega
   have hc0 := hB.1.2.1
   have hX := PLift.up (And.intro hB (And.intro hCl (And.intro hV (And.intro hPt (And.intro hF (And.intro hBF hT))))))

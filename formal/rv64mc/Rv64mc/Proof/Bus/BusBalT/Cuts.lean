@@ -17,7 +17,7 @@
 
   ## Main definitions
 
-  * `ClaimsC`, `C2Inv`, `BInv`, `Since`, `SideOk`, `FormFoot`, `FPiece`, `FSep`, `TotOk`, `LInv`, `OInv`
+  * `ClaimsC`, `C2Inv`, `BInv`, `Since`, `SideOk`, `FormFoot`, `FPiece`, `FSep`, `TotOk`, `LInv`, `CSep`, `OInv`
 -/
 
 import Rv64mc.Proof.Bus.BusBalT.Cw
@@ -158,9 +158,18 @@ def LInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
       TotOk env top (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
         (vecLen M (top + 18446744073709551128#64)).toNat k
 
+/-- **The claims apart from the forms** (headers at `sp + 0x1f8` and `sp + 0x298`): the claims' buffer at or above
+    `NEXT` at the entry `m`, the forms' pieces `FSep` (at or above some `W`), none of them in the claims' buffer. -/
+def CSep (env : Env) (top : Word) (m M : MachineState) : Prop :=
+  (env.next m).toNat ≤ (vecPtr M (top + 18446744073709550968#64)).toNat ∧
+    (∃ W, FSep env W M (vecPtr M (top + 18446744073709551128#64))
+      (vecLen M (top + 18446744073709551128#64)).toNat) ∧
+    ∀ b, FPiece M (vecPtr M (top + 18446744073709551128#64)) (vecLen M (top + 18446744073709551128#64)).toNat b →
+      ¬ InRange (vecPtr M (top + 18446744073709550968#64)) (48 * (vecCap M (top + 18446744073709550968#64)).toNat) b
+
 /-- At the loop's exit (instruction 843): the stack pointer, the result `x8`, `BaseM`; the claims `ClaimsT`, the
     bytecode point, the point (`VecOk` by its words at `sp + 0xd8`, `sp + 0xf0`, `sp + 0xe8`), the forms (a vector
-    of `Vec<Form>`s, `BusFormsT`), the totals: what `ResOk` reads after the result's stores. -/
+    of `Vec<Form>`s, `BusFormsT`), the totals: what `ResOk` reads after the result's stores; `CSep`. -/
 def OInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
     Prop :=
   R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ BaseM env ret top regs m M ∧
@@ -169,6 +178,6 @@ def OInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
       (M.getMem (top + 18446744073709550696#64)) ∧
     VecT env M (top + 18446744073709551128#64) 24 ∧
     BusFormsT env M (vecPtr M (top + 18446744073709551128#64)) (vecLen M (top + 18446744073709551128#64)).toNat ∧
-    VecT env M (top + 18446744073709551104#64) 16
+    VecT env M (top + 18446744073709551104#64) 16 ∧ CSep env top m M
 
 end Rv64mc.Proof.Bus.BusBalT
