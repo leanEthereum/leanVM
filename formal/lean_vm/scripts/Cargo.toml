@@ -8,3 +8,14 @@ members = ["export-rust", "guest-export", "rust-verifier-cli", "whir-fold-table"
 # No LTO, which would compile each binary's whole dependency graph again at its link: the runs do not need it.
 [profile.release]
 codegen-units = 1
+
+# whir-fold-table and what it alone builds, the experimental tree's PCS: it reads one table of the security search, and
+# its run is short either way, so unoptimized.
+[profile.release.package.leanvm-whir-fold-table]
+opt-level = 0
+[profile.release.package.experimental_pcs]
+opt-level = 0
+[profile.release.package.experimental_primitives]
+opt-level = 0
+[profile.release.package.experimental_parallel]
+opt-level = 0
