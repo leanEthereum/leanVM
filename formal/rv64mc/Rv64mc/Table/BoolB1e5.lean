@@ -8,6 +8,7 @@
   * `addScaledB`, `addScaledW`: `Form::add_scaled` (163) with no abort, computing `addScaledRust`, under `Fits` of
     `asBudget f os`, and its heap use that budget; at every heap end `e₀.lowerHeap h` below an `e₀` whose heap ends
     at `HEAP_END` (`hend`, which the functional `clone` of track P5 needs), as `BoolB1e2.stackedBlocksBF`.
+  * `formAddB`, `formAddW`: `<Form as Add>::add` (193) with no abort, computing `addRust`, budget `asBudget f os`.
 
   ## Main results
 
@@ -21,6 +22,7 @@ import Rv64mc.Table.BoolB1a3
 import Rv64mc.Table.BoolB1c4
 import Rv64mc.Proof.Layout.KeccakCellLanesB
 import Rv64mc.Proof.Layout.AddScaledB
+import Rv64mc.Proof.Layout.FormAddB
 
 namespace Rv64mc.Table.BoolB1e5
 
@@ -65,6 +67,24 @@ theorem addScaledW (f : LeanVM.Protocol.Verifier.Form) (os : List (List Nat × L
   AddScaledB.within (addScaledB e₀ h hnext hend hd)
     (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact addScaledB e₀ _ hnext hend hd) f os w lo lo2 hi2
 
+/-- `<Form as Add>::add` with no abort, computing `addRust`. -/
+theorem formAddB :
+    FormAddB.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.AsAdd.Add
+      Needs.Verifier.Layout.Form.AsAdd.Add :=
+  FormAddB.total (e₀.lowerHeap h) _ _ _ Verifier.Layout.Form.AsAdd.Add.tmpl_eq Verifier.Layout.Form.AsAdd.Add.wf
+    (by decide) (addScaledB e₀ h hnext hend hd)
+
+/-- Its heap use: `NEXT` at most `asBudget f os` higher. -/
+theorem formAddW (f : LeanVM.Protocol.Verifier.Form) (os : List (List Nat × LeanVM.Parameters.E))
+    (lo lo2 hi2 : Word) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Form.AsAdd.Add Needs.Verifier.Layout.Form.AsAdd.Add
+      (FormAddB.PreB (e₀.lowerHeap h) f os lo lo2 hi2)
+      (fun regs m r' m' => FormAddF.PostF (e₀.lowerHeap h) f os lo regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + AddScaledBudgetB.asBudget f os)
+      FormAddT.OutT :=
+  FormAddB.within (formAddB e₀ h hnext hend hd)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact formAddB e₀ _ hnext hend hd) f os lo lo2 hi2
+
 end
 
 end Rv64mc.Table.BoolB1e5
@@ -80,3 +100,11 @@ end Rv64mc.Table.BoolB1e5
 /-- info: 'Rv64mc.Table.BoolB1e5.addScaledW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e5.addScaledW
+
+/-- info: 'Rv64mc.Table.BoolB1e5.formAddB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e5.formAddB
+
+/-- info: 'Rv64mc.Table.BoolB1e5.formAddW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e5.formAddW
