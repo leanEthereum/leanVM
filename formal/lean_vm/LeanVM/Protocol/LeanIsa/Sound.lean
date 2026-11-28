@@ -53,21 +53,42 @@ open Air.Flat (Component EnsembleWitness)
 
 @[expose] public section
 
+/-- A raw `KECCAK` row, its cells read from `0`. -/
+theorem keccakRowAt_eq {prog : LeanIsaProgram} {κ : ℕ} (w : EnsembleWitness (leanIsaEnsemble prog κ))
+    (row : Array K) :
+    keccakRowAt w row = fromElements (M := KeccakRow) (Vector.mapRange (size KeccakRow) fun i ↦ row[i]?.getD 0) := by
+  simp only [keccakRowAt, valueFromOffset, Nat.zero_add]
+
+/-- The input lanes of a typed `KECCAK` row are its cells from `15`: rewritten on an abstract vector, so that the
+kernel never computes the row's cells. -/
+theorem keccakRow_fromElements_lin (v : Vector K (size KeccakRow)) (l : Fin 25) :
+    (fromElements (M := KeccakRow) v).lin[l] = v[15 + l.val]'(by have := l.isLt; show 15 + l.val < 92; omega) := by
+  simp only [fromElements, ProvableStruct.structFromElements_eq, components, ProvableStruct.componentsFromElements,
+    KeccakRow.fromComponents_cons, Fin.getElem_fin, Vector.getElem_cast, Vector.getElem_take, Vector.getElem_drop]
+  congr 1
+  simp only [size]
+  omega
+
+/-- The output lanes of a typed `KECCAK` row are its cells from `40`, likewise. -/
+theorem keccakRow_fromElements_lout (v : Vector K (size KeccakRow)) (l : Fin 25) :
+    (fromElements (M := KeccakRow) v).lout[l] = v[40 + l.val]'(by have := l.isLt; show 40 + l.val < 92; omega) := by
+  simp only [fromElements, ProvableStruct.structFromElements_eq, components, ProvableStruct.componentsFromElements,
+    KeccakRow.fromComponents_cons, Fin.getElem_fin, Vector.getElem_cast, Vector.getElem_take, Vector.getElem_drop]
+  congr 1
+  simp only [size]
+  omega
+
 /-- Input lane `l` of a raw `KECCAK` row is its cell `15 + l`. -/
 theorem keccakRowAt_lin {prog : LeanIsaProgram} {κ : ℕ} (w : EnsembleWitness (leanIsaEnsemble prog κ))
     (row : Array K)
     (l : Fin 25) : (keccakRowAt w row).lin[l] = row[15 + l.val]?.getD 0 := by
-  simp [keccakRowAt, valueFromOffset, explicit_provable_type, circuit_norm]
-  exact (List.getElem_of_eq (show _ = List.ofFn fun i : Fin 25 ↦ row[15 + i.val]?.getD 0 from rfl) _).trans
-    (List.getElem_ofFn ..)
+  rw [keccakRowAt_eq, keccakRow_fromElements_lin, Vector.getElem_mapRange]
 
 /-- Output lane `l` of a raw `KECCAK` row is its cell `40 + l`. -/
 theorem keccakRowAt_lout {prog : LeanIsaProgram} {κ : ℕ} (w : EnsembleWitness (leanIsaEnsemble prog κ))
     (row : Array K)
     (l : Fin 25) : (keccakRowAt w row).lout[l] = row[40 + l.val]?.getD 0 := by
-  simp [keccakRowAt, valueFromOffset, explicit_provable_type, circuit_norm]
-  exact (List.getElem_of_eq (show _ = List.ofFn fun i : Fin 25 ↦ row[40 + i.val]?.getD 0 from rfl) _).trans
-    (List.getElem_ofFn ..)
+  rw [keccakRowAt_eq, keccakRow_fromElements_lout, Vector.getElem_mapRange]
 
 variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
 
