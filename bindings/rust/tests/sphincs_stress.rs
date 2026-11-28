@@ -233,4 +233,60 @@ proptest! {
         let want = reference_verify(&pk, &msg, &sig);
         prop_assert_eq!(got, want);
     }
+
+    #[test]
+    fn canonical_byte_encoding_roundtrip_identity(
+        pk in any::<[u8; PUBLIC_KEY_LEN]>(),
+        seed in any::<u64>(),
+    ) {
+        let parsed_pk = lean_sphincs::LeanSphincsPublicKey::from_bytes(&pk);
+        prop_assert_eq!(parsed_pk.to_bytes(), pk);
+
+        let mut sig = [0u8; SIGNATURE_LEN];
+        let mut x = seed ^ 0xd1b5_4a32_d192_ed03;
+        for chunk in sig.chunks_mut(8) {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let bytes = x.to_le_bytes();
+            chunk.copy_from_slice(&bytes[..chunk.len()]);
+        }
+        let parsed_sig = lean_sphincs::LeanSphincsSignature::from_bytes(&sig);
+        prop_assert_eq!(parsed_sig.to_bytes(), sig);
+    }
+}
+
+#[test]
+fn canonical_byte_encoding_extremes_identity() {
+    for fill in [0x00u8, 0xffu8, 0x55u8, 0xaau8] {
+        let pk = [fill; PUBLIC_KEY_LEN];
+        assert_eq!(
+            lean_sphincs::LeanSphincsPublicKey::from_bytes(&pk).to_bytes(),
+            pk
+        );
+
+        let sig = [fill; SIGNATURE_LEN];
+        assert_eq!(
+            lean_sphincs::LeanSphincsSignature::from_bytes(&sig).to_bytes(),
+            sig
+        );
+    }
+
+    // Single-bit flips at every field boundary of a 7740-byte signature round-trip unchanged.
+    let mut sig = [0u8; SIGNATURE_LEN];
+    for boundary in [
+        0usize, 15, 16, 31, 32, 4239, 4240, 4243, 4244, 5267, 5268, 5395, 5396, 6551, 6552, 7739,
+    ] {
+        sig[boundary] ^= 0x80;
+        assert_eq!(
+            lean_sphincs::LeanSphincsSignature::from_bytes(&sig).to_bytes(),
+            sig
+        );
+        sig[boundary] ^= 0x81;
+        assert_eq!(
+            lean_sphincs::LeanSphincsSignature::from_bytes(&sig).to_bytes(),
+            sig
+        );
+        sig[boundary] = 0;
+    }
 }

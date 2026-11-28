@@ -149,3 +149,8 @@ srcDir = "cli"
 name = "run-elf-arm"
 root = "RunElfArm"
 srcDir = "cli"
+
+[[lean_exe]]
+name = "fuzz-kraken-x64"
+root = "FuzzKrakenX64"
+srcDir = "cli"

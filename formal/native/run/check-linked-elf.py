@@ -32,7 +32,12 @@ import sys
 import tempfile
 
 PT_LOAD = 1
+PT_GNU_STACK = 0x6474E551
+PT_GNU_RELRO = 0x6474E552
+
+PF_X = 1
 PF_W = 2
+PF_R = 4
 
 ET_EXEC = 2
 ET_DYN = 3
@@ -235,22 +240,164 @@ class Elf:
             and s["name"] and not s["name"].startswith((".L", "$"))
         ]
 
+    def in_relro(self, vaddr, size):
+        for p in self.phdrs:
+            if p["type"] == PT_GNU_RELRO and p["vaddr"] <= vaddr and vaddr + size <= p["vaddr"] + p["memsz"]:
+                return True
+        return False
 
-def check_linked_elf(ref, linked, entry="sphincs_verify"):
+    def gnu_stack_flags(self):
+        for p in self.phdrs:
+            if p["type"] == PT_GNU_STACK:
+                return p["flags"]
+        return None
+
+
+def _build_entry_pattern(ref, entry, allow_aarch64_adrp_relax=False):
+    ref_fns = ref.ref_functions()
+    if entry not in ref_fns:
+        raise SystemExit(f"{ref.path}: missing {entry}")
+    shndx = ref_fns[entry]
+    rsym = [s for s in ref.syms if s["name"] == entry and s["shndx"] == shndx and s["value"] == 0]
+    rbytes_full = ref.secs[shndx]["data"]
+    rsize = rsym[0]["size"] if rsym and rsym[0]["size"] else len(rbytes_full)
+    rbytes = rbytes_full[:rsize]
+    rrels = {o: entries for o, entries in ref.sec_relocs.get(shndx, {}).items() if o < rsize}
+    mask = bytearray(b"\xff" * rsize)
+
+    if ref.machine == EM_X86_64:
+        for off in rrels:
+            for k in range(4):
+                if off + k < rsize:
+                    mask[off + k] = 0
+    elif ref.machine == EM_AARCH64:
+        for off, entries in rrels.items():
+            if len(entries) != 1 or off + 4 > rsize:
+                continue
+            rtype = entries[0][0]
+            if rtype in (R_AARCH64_CALL26, R_AARCH64_JUMP26):
+                wmask = 0xFC000000
+            elif rtype == R_AARCH64_ADR_PREL_PG_HI21:
+                wmask = 0 if allow_aarch64_adrp_relax else 0x9F00001F
+            elif rtype in AARCH64_LO12_SHIFT:
+                wmask = 0 if (allow_aarch64_adrp_relax and rtype == R_AARCH64_ADD_ABS_LO12_NC) else 0xFFC003FF
+            else:
+                wmask = 0
+            mask[off : off + 4] = struct.pack("<I", wmask)
+    else:
+        raise SystemExit(f"unsupported machine {ref.machine:#x}")
+
+    return rbytes, bytes(mask)
+
+
+def _find_stripped_entry(ref, linked, entry, allow_aarch64_adrp_relax=False):
+    rbytes, mask = _build_entry_pattern(ref, entry, allow_aarch64_adrp_relax=allow_aarch64_adrp_relax)
+    rsize = len(rbytes)
+
+    # Pick the longest contiguous 0xFF-masked run as a fast substring anchor.
+    best_start, best_len = 0, 0
+    cur_start, cur_len = 0, 0
+    for i, m in enumerate(mask):
+        if m == 0xFF:
+            if cur_len == 0:
+                cur_start = i
+            cur_len += 1
+            if cur_len > best_len:
+                best_start, best_len = cur_start, cur_len
+        else:
+            cur_len = 0
+    if best_len < 16:
+        raise SystemExit(f"{ref.path}: {entry} has no unmasked anchor >= 16 bytes")
+
+    anchor = rbytes[best_start : best_start + best_len]
+    partial_checks = [(i, rbytes[i] & mask[i], mask[i]) for i in range(rsize) if mask[i] not in (0x00, 0xFF)]
+    full_runs = []
+    i = 0
+    while i < rsize:
+        if mask[i] == 0xFF:
+            j = i
+            while j < rsize and mask[j] == 0xFF:
+                j += 1
+            full_runs.append((i, j, rbytes[i:j]))
+            i = j
+        else:
+            i += 1
+
+    matches = []
+    for p in linked.phdrs:
+        if p["type"] != PT_LOAD or (p["flags"] & PF_X) == 0 or (p["flags"] & PF_W) != 0:
+            continue
+        seg = linked.data[p["off"] : p["off"] + p["filesz"]]
+        pos = 0
+        while True:
+            hit = seg.find(anchor, pos)
+            if hit == -1:
+                break
+            pos = hit + 1
+            cand = hit - best_start
+            if cand < 0 or cand + rsize > len(seg):
+                continue
+            if ref.machine == EM_AARCH64 and ((p["vaddr"] + cand) & 3) != 0:
+                continue
+            ok = True
+            for lo, hi, expected in full_runs:
+                if seg[cand + lo : cand + hi] != expected:
+                    ok = False
+                    break
+            if ok:
+                for idx, val, m in partial_checks:
+                    if (seg[cand + idx] & m) != val:
+                        ok = False
+                        break
+            if ok:
+                matches.append(p["vaddr"] + cand)
+
+    if len(matches) != 1:
+        raise SystemExit(
+            f"{linked.path}: expected 1 masked pattern match for stripped {entry} in RX segments, found {len(matches)}"
+        )
+    return matches[0]
+
+
+def check_linked_elf(
+    ref,
+    linked,
+    entry="sphincs_verify",
+    allow_stripped=False,
+    require_relro=True,
+    allow_aarch64_adrp_relax=False,
+):
     if linked.machine != ref.machine:
         raise SystemExit(f"{linked.path}: machine {linked.machine:#x} != expected {ref.machine:#x}")
-    if not linked.syms:
-        raise SystemExit(f"{linked.path}: missing .symtab (binary is stripped); cannot locate {entry}")
+
+    stack_flags = linked.gnu_stack_flags()
+    if stack_flags is not None and (stack_flags & PF_X):
+        raise SystemExit(f"{linked.path}: PT_GNU_STACK is executable (flags={stack_flags:#x})")
 
     # Confirm sphincs_verify is not exported dynamically (prevents interposition in .so).
     exported = [s for s in linked.dynsyms if s["name"] == entry and s["shndx"] != SHN_UNDEF]
     if exported:
         raise SystemExit(f"{linked.path}: {entry} is exported in .dynsym (must be hidden/local)")
 
-    entry_syms = [s for s in linked.syms if s["name"] == entry and s["shndx"] != SHN_UNDEF]
-    if len(entry_syms) != 1:
-        raise SystemExit(f"{linked.path}: expected 1 defined {entry} in .symtab, found {len(entry_syms)}")
-    entry_vaddr = entry_syms[0]["value"]
+    # Confirm proved memcpy/memset are not defined/exported in .dynsym.
+    for helper in ("memcpy", "memset"):
+        exp_helper = [s for s in linked.dynsyms if s["name"] == helper and s["shndx"] != SHN_UNDEF]
+        if exp_helper:
+            raise SystemExit(f"{linked.path}: {helper} is exported in .dynsym (must not be globally interposed)")
+
+    if linked.syms:
+        entry_syms = [s for s in linked.syms if s["name"] == entry and s["shndx"] != SHN_UNDEF]
+        if len(entry_syms) != 1:
+            raise SystemExit(f"{linked.path}: expected 1 defined {entry} in .symtab, found {len(entry_syms)}")
+        entry_vaddr = entry_syms[0]["value"]
+    elif allow_stripped:
+        entry_vaddr = _find_stripped_entry(
+            ref, linked, entry, allow_aarch64_adrp_relax=allow_aarch64_adrp_relax
+        )
+    else:
+        raise SystemExit(
+            f"{linked.path}: missing .symtab (binary is stripped); pass --allow-stripped to locate {entry} by pattern"
+        )
 
     ref_fns = ref.ref_functions()
     if entry not in ref_fns:
@@ -259,6 +406,7 @@ def check_linked_elf(ref, linked, entry="sphincs_verify"):
     checked_funcs = {}
     checked_rodata = set()
     checked_got = set()
+    relaxed_adrp_count = 0
     errors = []
 
     def verify_func(name, vaddr):
@@ -273,8 +421,8 @@ def check_linked_elf(ref, linked, entry="sphincs_verify"):
             return
         checked_funcs[name] = vaddr
 
-        # Check binding of memcpy/memset in linked .symtab
-        if name in ("memcpy", "memset"):
+        # Check binding of memcpy/memset in linked .symtab (when present)
+        if linked.syms and name in ("memcpy", "memset"):
             at_addr = [s for s in linked.syms_at_vaddr(vaddr) if s["name"] == name]
             if not at_addr:
                 errors.append(f"{name} at {vaddr:#x}: missing local symbol in .symtab")
@@ -289,10 +437,14 @@ def check_linked_elf(ref, linked, entry="sphincs_verify"):
         rrels = {o: entries for o, entries in ref.sec_relocs.get(shndx, {}).items() if o < rsize}
 
         try:
-            lbytes, _ = linked.read_vaddr(vaddr, rsize)
+            lbytes, flags = linked.read_vaddr(vaddr, rsize)
         except ValueError as exc:
             errors.append(f"{name}: {exc}")
             return
+        if (flags & PF_X) == 0:
+            errors.append(f"{name} at {vaddr:#x}: code segment is not executable (flags={flags:#x})")
+        if flags & PF_W:
+            errors.append(f"{name} at {vaddr:#x}: code segment is writable (W^X violation, flags={flags:#x})")
 
         if ref.machine == EM_X86_64:
             verify_x64_func(name, vaddr, rbytes, lbytes, rrels)
@@ -362,6 +514,16 @@ def check_linked_elf(ref, linked, entry="sphincs_verify"):
                     continue
                 callee = target[1]
                 got_vaddr = vaddr + off + disp32 - addend
+                try:
+                    slot_bytes, got_flags = linked.read_vaddr(got_vaddr, 8)
+                except ValueError as exc:
+                    errors.append(f"{name}+{off:#x}: GOT slot {got_vaddr:#x}: {exc}")
+                    continue
+                if require_relro and (got_flags & PF_W) and not linked.in_relro(got_vaddr, 8):
+                    errors.append(
+                        f"{name}+{off:#x}: writable GOT slot {got_vaddr:#x} for {callee} is not covered by PT_GNU_RELRO"
+                    )
+                    continue
                 if linked.etype == ET_DYN:
                     dyn = linked.dyn_relocs.get(got_vaddr)
                     if dyn is None:
@@ -383,7 +545,6 @@ def check_linked_elf(ref, linked, entry="sphincs_verify"):
                             f"{name}+{off:#x}: static EXEC GOT slot {got_vaddr:#x} has dynamic reloc"
                         )
                         continue
-                    slot_bytes, _ = linked.read_vaddr(got_vaddr, 8)
                     target_vaddr, = struct.unpack("<Q", slot_bytes)
                 else:
                     errors.append(f"{name}+{off:#x}: unsupported ELF type {linked.etype}")
@@ -410,11 +571,13 @@ def check_linked_elf(ref, linked, entry="sphincs_verify"):
                 errors.append(f"{name}+{off:#x}: unsupported x86-64 relocation type {rtype}")
 
     def verify_arm64_func(name, vaddr, rbytes, lbytes, rrels):
+        nonlocal relaxed_adrp_count
         if len(rbytes) % 4 != 0:
             errors.append(f"{name}: AArch64 size {len(rbytes)} not 4-byte aligned")
             return
         # Track ADRP resolved pages by destination register for pairing with LO12 relocs.
         adrp_pages = {}
+        relaxed_adrp = {}
         for off in range(0, len(rbytes), 4):
             rw, = struct.unpack_from("<I", rbytes, off)
             lw, = struct.unpack_from("<I", lbytes, off)
@@ -440,6 +603,11 @@ def check_linked_elf(ref, linked, entry="sphincs_verify"):
                 target_vaddr = vaddr + off + imm26 * 4
                 verify_func(target[1], target_vaddr)
             elif rtype == R_AARCH64_ADR_PREL_PG_HI21:
+                if allow_aarch64_adrp_relax and lw == 0xD503201F:
+                    # lld relaxed ADRP xD, sym + ADD xD, xD, :lo12:sym into NOP + ADR xD, sym.
+                    rd = rw & 0x1F
+                    relaxed_adrp[rd] = (off, target)
+                    continue
                 if (rw & 0x9F00001F) != (lw & 0x9F00001F):
                     errors.append(f"{name}+{off:#x}: ADRP opcode/rd {lw:#010x} != ref {rw:#010x}")
                     continue
@@ -450,6 +618,37 @@ def check_linked_elf(ref, linked, entry="sphincs_verify"):
                 page = ((vaddr + off) & ~0xFFF) + (imm21 << 12)
                 adrp_pages[rd] = (page, target)
             elif rtype in AARCH64_LO12_SHIFT:
+                if (
+                    allow_aarch64_adrp_relax
+                    and rtype == R_AARCH64_ADD_ABS_LO12_NC
+                    and (lw & 0x9F000000) == 0x10000000
+                ):
+                    rd = lw & 0x1F
+                    ref_rd = rw & 0x1F
+                    ref_rn = (rw >> 5) & 0x1F
+                    if rd != ref_rd or rd != ref_rn or rd not in relaxed_adrp:
+                        errors.append(
+                            f"{name}+{off:#x}: relaxed ADR {lw:#010x} does not match ref ADD rd/rn (ref {rw:#010x})"
+                        )
+                        continue
+                    adrp_off, adrp_target = relaxed_adrp.pop(rd)
+                    if adrp_off + 4 != off or adrp_target != target:
+                        errors.append(
+                            f"{name}+{off:#x}: relaxed ADR target/pair mismatch (adrp at +{adrp_off:#x})"
+                        )
+                        continue
+                    immlo = (lw >> 29) & 0x3
+                    immhi = (lw >> 5) & 0x7FFFF
+                    imm21 = sign_extend((immhi << 2) | immlo, 21)
+                    target_vaddr = vaddr + off + imm21
+                    relaxed_adrp_count += 1
+                    if target[0] == "data":
+                        verify_rodata(name, off, target[1], target_vaddr, target[2])
+                    elif target[0] == "func":
+                        verify_func(target[1], target_vaddr)
+                    else:
+                        errors.append(f"{name}+{off:#x}: unresolved relaxed ADR target {target}")
+                    continue
                 if (rw & 0xFFC003FF) != (lw & 0xFFC003FF):
                     errors.append(f"{name}+{off:#x}: LO12 opcode/regs {lw:#010x} != ref {rw:#010x}")
                     continue
@@ -471,6 +670,8 @@ def check_linked_elf(ref, linked, entry="sphincs_verify"):
                     errors.append(f"{name}+{off:#x}: unresolved LO12 target {target}")
             else:
                 errors.append(f"{name}+{off:#x}: unsupported AArch64 relocation type {rtype}")
+        if relaxed_adrp:
+            errors.append(f"{name}: unpaired relaxed ADRP NOPs: {relaxed_adrp}")
 
     verify_func(entry, entry_vaddr)
 
@@ -485,10 +686,11 @@ def check_linked_elf(ref, linked, entry="sphincs_verify"):
             print(f"FAIL {linked.path}: {e}", file=sys.stderr)
         return False
 
+    extra = f", {relaxed_adrp_count} AArch64 ADRP+ADD->NOP+ADR pairs verified" if relaxed_adrp_count else ""
     print(
         f"OK {linked.path}: {len(checked_funcs)} functions byte-identical, "
         f"{len(checked_rodata)} rodata sections verified, "
-        f"{len(checked_got)} GOT slots R_X86_64_RELATIVE/local"
+        f"{len(checked_got)} GOT slots R_X86_64_RELATIVE/local{extra}"
     )
     return True
 
@@ -498,6 +700,21 @@ def main():
     parser.add_argument("--arch", required=True, choices=("x86_64", "aarch64"))
     parser.add_argument("--asm", help="Path to signatures-{arch}.s")
     parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
+    parser.add_argument(
+        "--allow-stripped",
+        action="store_true",
+        help="Locate sphincs_verify via unique masked byte pattern when .symtab is stripped",
+    )
+    parser.add_argument(
+        "--allow-writable-got",
+        action="store_true",
+        help="Do not require PT_GNU_RELRO coverage on writable x86-64 GOT slots",
+    )
+    parser.add_argument(
+        "--allow-aarch64-adrp-relax",
+        action="store_true",
+        help="Allow verified AArch64 lld ADRP+ADD -> NOP+ADR pairs (e.g. cargo-zigbuild where zig cc rejects --no-relax)",
+    )
     parser.add_argument("elfs", nargs="+", help="Linked ELF files to verify")
     args = parser.parse_args()
 
@@ -521,7 +738,13 @@ def main():
         ok = True
         for path in args.elfs:
             linked = Elf(path)
-            if not check_linked_elf(ref, linked):
+            if not check_linked_elf(
+                ref,
+                linked,
+                allow_stripped=args.allow_stripped,
+                require_relro=not args.allow_writable_got,
+                allow_aarch64_adrp_relax=args.allow_aarch64_adrp_relax,
+            ):
                 ok = False
     if not ok:
         sys.exit(1)

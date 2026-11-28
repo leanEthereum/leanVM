@@ -494,7 +494,7 @@ jobs:
         run: |
           lake build
           lake build NativeRustcArm.SphincsVerify.Axioms
-          lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm
+          lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64
       - name: Check ingestion wrappers and assembly faithfulness
         working-directory: formal/native
         run: |

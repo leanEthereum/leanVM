@@ -1,4 +1,11 @@
 //! Build script that verifies, assembles, and localizes the proved leanSPHINCS assembly on Linux.
+//!
+//! Platform notes for Linux `AArch64` consumers:
+//! - `signatures-aarch64.s` does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI`
+//!   notes. Direct `bl` calls from Rust wrappers work; indirect calls under enforced BTI require care.
+//! - Statically linked `AArch64` executables whose `.text` exceeds 128 MiB may cause the linker to
+//!   insert branch veneers (clobbering `x16`/`x17`). Run `formal/native/run/check-linked-elf.py` on
+//!   final statically linked binaries to verify exact proved bytes and relocations.
 
 use std::env;
 use std::fs;
