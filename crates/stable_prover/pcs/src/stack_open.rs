@@ -68,6 +68,7 @@ pub struct Committed {
 /// stacks. Right after its root comes its OOD sample: grind, sample `z` of the stack's `m` variables, then send the
 /// stack's MLE at `z`. Two list members that differ collide there with probability at most `m / q`: the sample fails
 /// to bind with at most `C(L_0, 2) m / q`, and every later challenge faces one candidate.
+#[inline(never)]
 pub fn commit(ps: &mut ProverState, stack: &[F64], log_n: usize, log_inv_rate: usize) -> Committed {
     let prover_data = whir::commit(stack, log_n, log_inv_rate);
     ps.add_root(&prover_data.root());
@@ -87,6 +88,7 @@ pub fn commit(ps: &mut ProverState, stack: &[F64], log_n: usize, log_inv_rate: u
 ///
 /// `stack` is the committed message, as given to [`commit`]; the opening frees it once level 0's rounds no longer read
 /// it.
+#[inline(never)]
 pub fn open(
     ps: &mut ProverState,
     committed: Committed,

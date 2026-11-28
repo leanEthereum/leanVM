@@ -126,6 +126,7 @@ struct Tree<'a> {
 /// ([`gkr::prove_products`]); the boundary blocks' fresh column values; the bytecode's share
 /// ([`prove_bytecode_share`]).
 /// `columns` are the committed columns, then the `2^BUS_BITS` columns [`Coord::Public`] names.
+#[inline(never)]
 pub(crate) fn prove_balance<'a>(
     blocks: [&'a [Block]; N_BUS_TREES],
     columns: &[&[F64]],

@@ -226,6 +226,7 @@ pub(crate) fn prove_scalars(
 /// claims, each located in its committed slot. Every verifier assembles the same list in
 /// the same order. The opening needs only each claim's column and point: the values were
 /// sent with the claims, or are the verifier's own.
+#[inline(never)]
 fn finish_claims(
     l: &Layout,
     bus: &leaf::BusProof,

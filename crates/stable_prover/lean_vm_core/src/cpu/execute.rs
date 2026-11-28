@@ -564,6 +564,7 @@ pub fn execute(
 }
 
 /// [`execute`], the witness in the `verifier` crate's type.
+#[inline(never)]
 pub(crate) fn execute_scalars(
     program: &Program,
     witness: &[(String, Vec<Vec<E>>)],

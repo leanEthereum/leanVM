@@ -161,6 +161,7 @@ fn col_kappas(log_mem: usize, log_bytecode: usize, taus: [usize; tables::N_TABLE
 /// The public [`Layout`] of a run of a `2^log_bytecode`-instruction program with `2^log_mem` cells of memory and `rows`
 /// rows in each table. The flush blocks reference columns only by index and the program only through its public
 /// columns ([`Coord::Public`]), so this needs no committed witness: prover and verifier reconstruct the same structure.
+#[inline(never)]
 pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TABLES]) -> Layout {
     let taus = table_logs(rows);
     let (mut push, mut pull) = (
@@ -255,6 +256,7 @@ pub(crate) fn table_logs(rows: [usize; tables::N_TABLES]) -> [usize; tables::N_T
 
 /// The witness of a run: every committed column written straight into its window of the stack, at the heights the
 /// layout `l` fixes.
+#[inline(never)]
 pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
     let (tr, cells) = (&exec.trace, exec.mem.len());
     // Every pc, frame base, operand and access count a fill writes is a `g`-power below this.
