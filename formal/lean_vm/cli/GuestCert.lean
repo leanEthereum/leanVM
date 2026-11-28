@@ -1183,14 +1183,18 @@ def pmapV (es : List (ℕ × ℕ)) (w : ℕ) : ℕ :=
   let n := es.foldl (fun a (k, _) => max a (k + 1)) 0
   packV ((List.range n).map fun k => match m.get? k with | some v => v + 1 | none => 0) w <<< 64
 
-/-- The `PTree` of depth `d` of `es`, as a term (`scripts/packed.py`'s `ptree`). -/
+/-- The `PTree` of depth `d` of `es`, as a term (`scripts/packed.py`'s `ptree`), a node per line, each child
+indented under its node: Lean's `.ilean` output finds a reference's position by walking its line from the
+start, so a tree on one line costs time quadratic in its length. -/
 partial def ptreeText (es : List (ℕ × ℕ)) (w d : ℕ) : String :=
-  let rec go (r level : ℕ) : String :=
+  let rec go (r level : ℕ) (ind : String) : String :=
     if level == d then
       let m := pmapV ((es.filter fun (k, _) => k % 2 ^ d == r).map fun (k, v) => (k >>> d, v)) w
       if m == 0 then "(.leaf 0)" else s!"(.leaf nat_hex% \"{hexOf m}\")"
-    else s!"(.node {go r (level + 1)} {go (r ||| (1 <<< level)) (level + 1)})"
-  go 0 0
+    else
+      let sub := ind ++ "  "
+      s!"(.node\n{sub}{go r (level + 1) sub}\n{sub}{go (r ||| (1 <<< level)) (level + 1) sub})"
+  go 0 0 "  "
 
 /-- The depth giving leaves of about `per` entries. -/
 def depthFor (count per : ℕ) : ℕ := Id.run do
