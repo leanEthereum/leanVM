@@ -304,12 +304,20 @@ theorem lane_vlow (w : AvxWidth) (x : BitVec 512) (s : Nat) (h : s + 64 ≤ w.bi
     (vlow w x).extractLsb' s 64 = x.extractLsb' s 64 :=
   BitVec.extractLsb'_take _ _ _ _ h
 
+/-- The low 128 bits of a 128-bit load, as a vector load writes it under zero lanes. -/
+theorem vlow_W128_append {n : Nat} (y : BitVec n) (x : BitVec 128) : vlow .W128 ((y ++ x).setWidth 512) = x := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  have hi' : i < 128 := hi
+  simp only [vlow, BitVec.take, BitVec.getLsbD_extractLsb', BitVec.getLsbD_setWidth, BitVec.getLsbD_append]
+  simp [hi', show i < 512 by omega]
+
 end
 
 /-- Rewrites 64-bit lanes of vector values to scalar operations on lanes, reducing literal lane offsets and
 immediates. -/
 macro "lane_simp" : tactic => `(tactic| (
-  simp (disch := decide) only [lane_vext, lane_vlow, BitVec.extractLsb'_xor, BitVec.extractLsb'_or,
+  simp (disch := decide) only [lane_vext, lane_vlow, vlow_W128_append, BitVec.extractLsb'_xor, BitVec.extractLsb'_or,
     BitVec.extractLsb'_and, BitVec.extractLsb'_clmulLanes_at, BitVec.lane_eq_extractLsb',
     BitVec.extractLsb'_ofLanes64_at, BitVec.extractLsb'_ofLanes128_at, BitVec.getLsbD_ofNat8_toNat,
     BitVec.unpackLanes, BitVec.mapLanes, BitVec.extractLsb'_shiftBytesLeft8, BitVec.extractLsb'_packedBinOp64_at,

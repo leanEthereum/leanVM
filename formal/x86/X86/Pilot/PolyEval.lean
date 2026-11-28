@@ -3,6 +3,7 @@ module
 public import X86.Sym
 public import X86.Sym.LaneSimp
 public import X86.Sym.XorNorm
+public import X86.Model.Lanes
 public import X86.Spec.Mem
 public import X86.Spec.Word
 public import X86.Code.F.Multilinear_poly_eval
@@ -13,50 +14,14 @@ public meta import X86.Sym
 # Pilot: `multilinear::poly_eval`, a loop
 
 `poly_eval(coeffs, point)` (`crates/stable_prover/primitives/src/multilinear.rs`): Horner's rule over the
-coefficients, constant first, in `F128`, its multiplication `lanes::mul` inlined.
+coefficients, constant first, in `F128`, its multiplication `lanes::mul` inlined (`X86.Model.mulF128`).
 -/
 
 namespace X86.Pilot.PolyEval
 
-open X86.Sym
+open X86.Sym X86.Model
 
 @[expose] public section
-
-/-! ## The model: the Rust, intrinsic by intrinsic -/
-
-/-- An `__m128i`. -/
-abbrev V := BitVec 128
-
-/-- `_mm_clmulepi64_si128::<IMM>`. -/
-def clmul (imm : Nat) (a b : V) : V := BitVec.clmulLanes a b (BitVec.ofNat 8 imm)
-/-- `_mm_shuffle_epi32::<0x4E>`, the qwords swapped. -/
-def shuffle4E (a : V) : V := a.shuffleDwords (BitVec.ofNat 8 0x4E)
-/-- `_mm_slli_epi64::<N>`. -/
-def slli64 (n : Nat) (a : V) : V := a.mapLanes 64 fun v => if n < 64 then v <<< n else 0#64
-/-- `_mm_srli_epi64::<N>`. -/
-def srli64 (n : Nat) (a : V) : V := a.mapLanes 64 fun v => if n < 64 then v >>> n else 0#64
-/-- `_mm_slli_si128::<8>`. -/
-def slli128_8 (a : V) : V := a.shiftBytesLeft 8
-/-- `_mm_unpacklo_epi64`, `_mm_unpackhi_epi64`. -/
-def unpacklo (a b : V) : V := BitVec.unpackLanes 64 false a b
-def unpackhi (a b : V) : V := BitVec.unpackLanes 64 true a b
-/-- `_mm_shuffle_epi8(t, m)`. -/
-def shuffleEpi8 (t m : V) : V := t.shuffleBytes m
-
-/-- `lanes::mul(a, b)` (`crates/stable_prover/primitives/src/field/lanes/x86.rs`), `g` the table `G_SPILL`. -/
-def mulF128 (g a b : V) : V :=
-  let sum := fun x => x ^^^ shuffle4E x
-  let p0 := clmul 0x00 a b
-  let p1 := clmul 0x11 a b
-  let p01 := clmul 0x00 (sum a) (sum b)
-  let timesX := slli64 1 p1 ||| slli128_8 (srli64 63 p1)
-  let d0 := p0 ^^^ p1
-  let d1 := (p01 ^^^ d0) ^^^ timesX
-  let lo := unpacklo d0 d1
-  let hi := unpackhi d0 d1
-  let z := hi ^^^ slli64 1 hi
-  let gSpill := shuffleEpi8 g (srli64 60 hi)
-  (lo ^^^ z) ^^^ (slli64 3 z ^^^ gSpill)
 
 /-- `poly_eval(coeffs, point)`: Horner's rule, constant first. -/
 def polyEval (g : V) (coeffs : List V) (point : V) : V :=
@@ -123,9 +88,6 @@ end
 
 
 /-! ## The loop -/
-
-/-- The 16 bytes at `a`, the low 8 first. -/
-def word128 (d : DataMem) (a : BitVec 64) : V := word d (a + BitVec.ofNat 64 8) ++ word d a
 
 open X86.Code.F.Multilinear_poly_eval
 

@@ -27,7 +27,8 @@ lean_lib X86Ingest where
 /-- The verified symbolic executor for Kraken's x86-64, after Kevaundray Wedderburn's (leanVM PR #837). -/
 @[default_target]
 lean_lib X86Sym where
-  globs := #[.one `X86.Basic, .one `X86.Tables, .one `X86.Infix, .submodules `X86.Spec, .andSubmodules `X86.Sym]
+  globs := #[.one `X86.Basic, .one `X86.Tables, .one `X86.Infix, .submodules `X86.Spec, .submodules `X86.Model,
+    .andSubmodules `X86.Sym]
 
 /-- The program, as `lake exe ingest` writes it. -/
 lean_lib X86Code where
