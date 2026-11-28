@@ -108,8 +108,9 @@ numeral by its low 64 bits: they hold the cell, so the items at a position hash 
 | 16 | `join` | `W[r1]` (`lv = 0`) or `R[r1]` (`lv = 1`) of scope `X` | after the branch at `J`, popped here: the next row; then a source per arm falling through |
 | 17 | `src` | `W[r2]` or `R[r2]` the same as row `r1`, of scope `(_, e, a)` where `c = e + a * 2^20` | the next falling-through arm `[a, e)` of the join |
 
-Fact sides (`lv` 0, 1): `F.a` is the constant `c` (`r3 = NONE`) or `E[r3]`'s cell, `E[r3]` live of value `c`; `F.b`
-likewise from `r4`, `J`. Path facts (`lv` 2), `m = E[r3]`'s cell, `E[r3]` live of value `c`, arm `J`: `hv` 0
+Fact sides (`lv` 0, 1): `F.a` is the constant `c` (`r3 = NONE`), `E[r3]`'s cell, `E[r3]` live of value `c`, or
+(`r3 = MONO = 2^20 - 2`) a monomial index, the walk comparing it with `F.a` (`sideR`, `idxOk`); `F.b` likewise from `r4`,
+`J`. Path facts (`lv` 2), `m = E[r3]`'s cell, `E[r3]` live of value `c`, arm `J`: `hv` 0
 `(g^(J-1), m)`, 1 `(m, g^(J+1))`; `m = b * g^t` a single base, `t ≤ J`: 2 `(g^(J-t-1), b)`, 3 `(b, g^(J-t+1))`.
 
 Coverage bounds (kind 6): lower `lv`: 0 `Q.lo = R.lo`; 1 both constant, `R.lo ≤ Q.lo`; 2 `Q.lo = R.lo + 1` and
@@ -479,6 +480,12 @@ def ptrIs (T : Tabs) (p r v off c : ℕ) : Bool :=
 def side (T : Tabs) (p r v f : ℕ) : Bool :=
   cond (Nat.beq r 1048575) (Nat.blt v 4294967296 && Nat.beq f v) (isE T r p v && Nat.beq (lane T.E (3 * r + 1)) f)
 
+/-- No row, a side the walk reads as a monomial: `2^20 - 2`. -/
+def MONO : ℕ := 1048574
+
+/-- A residual's or termination fact's side `f`: `side`, or (`r = MONO`) a monomial the walk checks (`idxOk`). -/
+def sideR (T : Tabs) (p r v f : ℕ) : Bool := Nat.beq r 1048574 || side T p r v f
+
 /-- **A path fact** `(a, b)`: arm `j` of the selector of value `v`, environment row `r` (live at `p`); `hv` picks
 the fact (the module doc). -/
 def pathFact (T : Tabs) (p r v j hv a b : ℕ) : Bool :=
@@ -603,7 +610,7 @@ def dFact (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
     natSeq (fld x 169 18446744073709551616) fun J =>
      Nat.blt r1 T.nF && Nat.beq (lane T.F (3 * r1 + 2)) X &&
      cond (Nat.beq (fld x 297 16) 2) (pathFact T p r3 c J (fld x 301 16) fa fb)
-       (side T p r3 c fa && side T p (fld x 149 1048576) J fb)
+       (sideR T p r3 c fa && sideR T p (fld x 149 1048576) J fb)
 
 set_option linter.unusedVariables false in
 /-- Kind 13. -/
@@ -738,6 +745,9 @@ def cellIs (T : Tabs) (m gh c : ℕ) (cc : CCell) : Bool :=
   natSeq (lane T.B (Nat.div c 4294967296)) fun bi =>
     Nat.beq (Nat.mod c 4294967296) cc.off && Nat.blt cc.off 4294967296 &&
       Nat.beq (Nat.mod bi 256) cc.bases.length && basesIs T m gh cc.bases (Nat.div bi 256)
+
+/-- The cell `c` is the monomial `cc` over values (below `2^21`, each its own slot). -/
+def cellV (T : Tabs) (c : ℕ) (cc : CCell) : Bool := cellIs T 2097152 0 c cc
 
 /-- The cell `c` is the signature index `i` at the slots. -/
 def idxIs (T : Tabs) (m gh c : ℕ) : CIdx → Bool
@@ -939,11 +949,12 @@ def srcEx (r lv : ℕ) (arms : List (ℕ × ℕ × Bool)) : Ex :=
   | [] => .none
   | l => .src r lv l
 
-/-- An index of a fact's side: the constant `v` (`r = NONE`), or a value `v` (its row `r`). -/
-def idxOk (r v : ℕ) : CIdx → Bool
+/-- An index as a side (`sideR`) of cell `f`: the constant `v` (`r = NONE`), a value `v` (its row `r`), or a
+monomial (`r = MONO`, `f` its cell). -/
+def idxOk (T : Tabs) (r v f : ℕ) : CIdx → Bool
   | .num n => Nat.beq r 1048575 && Nat.beq v n
-  | .val w => !Nat.beq r 1048575 && Nat.beq v w
-  | .mono _ => false
+  | .val w => !Nat.beq r 1048575 && !Nat.beq r 1048574 && Nat.beq v w
+  | .mono cc => Nat.beq r 1048574 && cellV T f cc
 
 /-- A value's number is `k`. -/
 def vIs (v : V) (k : ℕ) : Bool :=
@@ -1342,18 +1353,22 @@ def atomFin : Atom → ℕ → Bool
   | .hint (.log2Ceil (.heap _ _ len) nbits _ _) => fun k => Nat.beq k (min nbits len)
   | _ => fun _ => true
 
+/-- A fact item's sides are the indices `a` and `b` (`idxOk`, against its row's cells). -/
+def sidesOk (T : Tabs) (x : ℕ) (a b : CIdx) : Bool :=
+  natSeq (fld x 89 1048576) fun r1 =>
+    idxOk T (fld x 129 1048576) (fld x 25 18446744073709551616) (lane T.F (3 * r1)) a &&
+      idxOk T (fld x 149 1048576) (fld x 169 18446744073709551616) (lane T.F (3 * r1 + 1)) b
+
 /-- **A fact's justification** (kind 11, `lv`): a termination fact, a residual `lt` on the path, an arm of the path. -/
 def factJ (g : G) (path : List CCond) (x : ℕ) : Bool :=
   cond (Nat.beq (fld x 297 16) 0)
     (match nth g.term (fld x 109 1048576) with
-    | some (a, b) => idxOk (fld x 129 1048576) (fld x 25 18446744073709551616) a &&
-        idxOk (fld x 149 1048576) (fld x 169 18446744073709551616) b
+    | some (a, b) => sidesOk g.T x a b
     | none => false)
   (cond (Nat.beq (fld x 297 16) 1)
     (match nth g.res (fld x 109 1048576) with
     | some r => match unU path r with
-      | some (.lt a b) => idxOk (fld x 129 1048576) (fld x 25 18446744073709551616) a &&
-          idxOk (fld x 149 1048576) (fld x 169 18446744073709551616) b
+      | some (.lt a b) => sidesOk g.T x a b
       | _ => false
     | none => false)
     (Nat.beq (fld x 297 16) 2 &&
