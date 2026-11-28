@@ -895,9 +895,10 @@ noncomputable def ctlOk (st : St) (q y : ℕ) : Stmt → Option ℕ
       (bif Nat.beq (sA y) 0 then endsRet z && Nat.beq N.ce st.ce && Nat.beq N.se st.c.e && Nat.beq (xXt ez) done
        else Nat.beq (sA y) Z.ce && Nat.beq (xXt ez) (sA y - 1) && D.goesTo y (sA y - 1) bz N.ce 2) &&
       (Nat.beq (xXt en) N.ce || Nat.beq (xXt en) done) && Nat.beq (xJn ez) N.ce && Nat.beq (xJn en) N.ce &&
-      -- an arm without statements: its context's end, its exit from its start
-      (bif z.isEmpty then Nat.beq Z.se Z.sa && D.exitAt (xXt ez) Z.cs else true) &&
-      (bif n.isEmpty then Nat.beq N.se N.sa && D.exitAt (xXt en) N.cs else true) &&
+      -- an arm without statements: its context's end, its exit from its start; one with
+      -- statements: its context not empty, so the block the walk enters at its start is it (`ctxOk`)
+      (bif z.isEmpty then Nat.beq Z.se Z.sa && D.exitAt (xXt ez) Z.cs else Nat.blt Z.sa Z.se) &&
+      (bif n.isEmpty then Nat.beq N.se N.sa && D.exitAt (xXt en) N.cs else Nat.blt N.sa N.se) &&
       (bif Nat.beq N.se st.c.e then D.exitAt (xXt (D.ext st.b)) N.ce else true)) N.ce
   | .ret vs =>
     seqN (sAnchor y) fun x ↦
