@@ -105,7 +105,10 @@ theorem ofNat_add_ofNat (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = Bi
 
 /-- A register the entry computes from the length is the invariant's. -/
 local macro "num_entry" : tactic => `(tactic| (
-  repeat (first | rw [shl_ofNat (by omega)] | rw [mul_ofNat] | rw [ofNat_add_ofNat]
+  repeat (first
+    | rw [shl_ofNat (by omega)]
+    | rw [mul_ofNat]
+    | rw [ofNat_add_ofNat]
     | rw [sub_ofNat (by omega) (by omega)])
   congr 1; omega))
 
