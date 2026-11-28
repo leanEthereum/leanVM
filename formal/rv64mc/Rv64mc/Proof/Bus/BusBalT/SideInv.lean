@@ -48,7 +48,7 @@ theorem BKeep.trans {M1 M X : MachineState} (h1 : BKeep top M1 M) (h2 : BKeep to
   ⟨h1.1.trans h2.1, h1.2.1.trans h2.2.1, h1.2.2.1.trans h2.2.2.1, h1.2.2.2.trans h2.2.2.2⟩
 
 /-- **`LInv`'s frame facts**: `BL3`, `PtOk`, the values, the bytecode point, the sides, the tables' copies, the
-    forms' header and copies. -/
+    forms' header and copies, the claims' buffer at or above `NEXT` at the entry. -/
 def LFrame (env : Env) (top : Word) (regs : Reg → Word) (m M : MachineState) : Prop :=
   BL3 env top m M (regs .x11) ∧ PtOk env top m M (regs .x11) ∧
     SlOk env M (M.getMem (top + 18446744073709550688#64)) (M.getMem (top + 18446744073709550624#64)) ∧
@@ -59,7 +59,8 @@ def LFrame (env : Env) (top : Word) (regs : Reg → Word) (m M : MachineState) :
     VecT env M (top + 18446744073709551128#64) 24 ∧
     vecLen M (top + 18446744073709551128#64) = m.getMem (regs .x11 + 16#64) ∧
     M.getMem (top + 18446744073709550664#64) = vecPtr M (top + 18446744073709551128#64) ∧
-    M.getMem (top + 18446744073709550672#64) = vecLen M (top + 18446744073709551128#64)
+    M.getMem (top + 18446744073709550672#64) = vecLen M (top + 18446744073709551128#64) ∧
+    (env.next m).toNat ≤ (vecPtr M (top + 18446744073709550968#64)).toNat
 
 /-- **`LFrame` kept** by `BKeep`, `NEXT` no lower. -/
 theorem lframe_keep {M1 M : MachineState} (h : LFrame env top regs m M1) (hk : BKeep top M1 M)
@@ -67,7 +68,7 @@ theorem lframe_keep {M1 M : MachineState} (h : LFrame env top regs m M1) (hk : B
     LFrame env top regs m M := by
   have hlay := env.layout
   obtain ⟨k1, k2, k3, k4⟩ := hk
-  obtain ⟨hL3, ⟨hPv, hP1, hP2⟩, ⟨c, hSl⟩, hBp, hSd, t1, t2, hFv, hFl, f1, f2⟩ := h
+  obtain ⟨hL3, ⟨hPv, hP1, hP2⟩, ⟨c, hSl⟩, hBp, hSd, t1, t2, hFv, hFl, f1, f2, hCp⟩ := h
   have w1 : M.getMem (top + 18446744073709550680#64) = M1.getMem (top + 18446744073709550680#64) := k2 _ (by tn) (by tn)
   have w2 : M.getMem (top + 18446744073709550704#64) = M1.getMem (top + 18446744073709550704#64) := k2 _ (by tn) (by tn)
   have w3 : M.getMem (top + 18446744073709550696#64) = M1.getMem (top + 18446744073709550696#64) := k2 _ (by tn) (by tn)
@@ -85,7 +86,7 @@ theorem lframe_keep {M1 M : MachineState} (h : LFrame env top regs m M1) (hk : B
   refine ⟨bl3_keep hL3 (k3.sub (by omega) (by omega)) hn hlim, ⟨?_, ?_, ?_⟩, ⟨c, ?_⟩,
     FR.vecT k3 hBp hn (by tn) (by tn), fun j hj => ?_, by rw [w6]; exact t1, by rw [w7]; exact t2,
     FR.vecT k4 hFv hn (by omega) (by omega), by rw [hFl']; exact hFl, by rw [w8, hFp]; exact f1,
-    by rw [w9, hFl']; exact f2⟩
+    by rw [w9, hFl']; exact f2, ?_⟩
   · rw [w1, w2, w3]; exact hPv.mono hn
   · rw [w3]; exact hP1
   · rw [w3]; exact hP2
@@ -103,12 +104,15 @@ theorem lframe_keep {M1 M : MachineState} (h : LFrame env top regs m M1) (hk : B
       by rw [r 32 (by omega)]; exact s3, by rw [r 40 (by omega)]; exact s4, ?_, ?_⟩
     · rw [r 48 (by omega), r 56 (by omega)]; exact s5
     · rw [r 48 (by omega)]; exact s6
+  · have eC : (top + 18446744073709550968#64 + 8#64).toNat = top.toNat - 640 := by tn
+    rw [Runtime.VecHdrT.vecPtr_eq, k3 _ (by rw [eC]; omega) (by rw [eC]; omega), ← Runtime.VecHdrT.vecPtr_eq]
+    exact hCp
 
 /-- **`LInv`'s frame facts.** -/
 theorem linv_lframe {k : Nat} {R : Reg → Word} {M : MachineState} (h : LInv env ret top regs m k R M) :
     LFrame env top regs m M :=
-  have ⟨_, _, _, _, _, _, _, a1, a2, a3, a4, a5, a6, a7, a8, a9, _, a11, a12, _⟩ := h
-  ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a11, a12⟩
+  have ⟨_, _, _, _, _, _, _, a1, a2, a3, a4, a5, a6, a7, a8, a9, _, a11, a12, _, a13, _⟩ := h
+  ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a11, a12, a13⟩
 
 /-- **`LInv` from its parts**: the registers, `BaseM`, `LFrame`, `k` at most the values' length, and the
     claims, the forms and the totals at a snapshot `M0`. -/
@@ -121,9 +125,10 @@ theorem linv_of {k : Nat} {R : Reg → Word} {M : MachineState} (h2 : R .x2 = to
       Pieces env top (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
         (vecLen M (top + 18446744073709551128#64)).toNat k) :
     LInv env ret top regs m k R M := by
-  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a11, a12⟩ := hF
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a11, a12, a13⟩ := hF
   obtain ⟨M0, s0, s1, s2, s3, p1, p2, p3⟩ := hH
-  exact ⟨h2, h8, h9, h23, h24, hk, hB, a1, a2, a3, a4, a5, a6, a7, a8, a9, p2, a11, a12, hv, M0, s0, s1, s2, s3, p1, p3⟩
+  exact ⟨h2, h8, h9, h23, h24, hk, hB, a1, a2, a3, a4, a5, a6, a7, a8, a9, p2, a11, a12, hv, a13, M0, s0, s1, s2, s3,
+    p1, p3⟩
 
 end Rv64mc.Proof.Bus.BusBalT
 

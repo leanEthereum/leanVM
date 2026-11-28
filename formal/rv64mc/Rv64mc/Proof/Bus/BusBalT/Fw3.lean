@@ -218,8 +218,13 @@ theorem fw3_inv (hC : Ctx env top regs m) (hlim : env.stackLimit.toNat + 1152 �
     (frs hO hBW hlim htop (a := top + 18446744073709551104#64) (n := 24) (by rw [e3]; omega) (by rw [e3]; omega)).1
   have hT : VecT env (FwMem top M m (regs .x11) d) (top + 18446744073709551104#64) 16 :=
     vecT_e hw3 (slot_al h16 (by decide)) (by rdw; exact t0) (by rdw; exact t16)
+  have hCp : (env.next m).toNat ≤ (vecPtr (FwMem top M m (regs .x11) d) (top + 18446744073709550968#64)).toNat := by
+    have eC : (top + 18446744073709550968#64 + 8#64).toNat = top.toNat - 640 := by tn
+    rw [Runtime.VecHdrT.vecPtr_eq, hK.2 _ (by rw [eC]; omega) (by rw [eC]; omega),
+      hFR0 _ (by rw [eC]; omega) (by rw [eC]; omega), ← Runtime.VecHdrT.vecPtr_eq]
+    exact hCl0.2
   refine ⟨r2, r8, r9, r23, r24, by decide, hBW, hCm'.1, hCm'.2.2.2.1, hCm'.2.2.2.2.1, hV', hSide, ?_, ?_, hFW, ?_,
-    hBF, ?_, ?_, Nat.zero_le _, M0, hm0, ⟨by rw [hN]; exact hS.1, fun a ha => (hH a (by have := hS.1; omega)).trans
+    hBF, ?_, ?_, Nat.zero_le _, hCp, M0, hm0, ⟨by rw [hN]; exact hS.1, fun a ha => (hH a (by have := hS.1; omega)).trans
       (hS.2 a ha)⟩, hCl0.1, ?_, hFS,
     ⟨hT, ?_, ?_, .inl ?_⟩⟩
   · unfold FwMem

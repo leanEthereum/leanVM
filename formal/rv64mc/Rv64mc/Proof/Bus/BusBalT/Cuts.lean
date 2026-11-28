@@ -130,10 +130,10 @@ def TotOk (env : Env) (top W : Word) (M : MachineState) (P : Word) (n k : Nat) :
     `k` in `x23`, the size bound `2^63 - 8` in `x24`; `BaseM`; `BL3`, `PtOk`, the values `SlOk`, the bytecode point,
     the three sides' records (`SideOk`), the tables' pointer and length at `sp + 0xb8`, `sp + 0xc0`; the forms at
     `sp + 0x298` a vector of `Vec<Form>`s, as many as the tables, `BusFormsT`, their pointer and length also at
-    `sp + 0xc8`, `sp + 0xd0`; `k` at most the values' length; the claims `ClaimsT` at a snapshot `M0` taken after the
-    entry and before the forms were allocated (`NEXT` at `M0` no lower than at the entry), every word below `NEXT`
-    at `M0` kept since (`Since`) and the claims' header words too; the forms' pieces `FSep` at or above `NEXT` at
-    `M0`; the totals `TotOk`. -/
+    `sp + 0xc8`, `sp + 0xd0`; `k` at most the values' length; the claims' buffer at or above `NEXT` at the entry;
+    the claims `ClaimsT` at a snapshot `M0` taken after the entry and before the forms were allocated (`NEXT` at
+    `M0` no lower than at the entry), every word below `NEXT` at `M0` kept since (`Since`) and the claims' header
+    words too; the forms' pieces `FSep` at or above `NEXT` at `M0`; the totals `TotOk`. -/
 def LInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (k : Nat) (R : Reg → Word)
     (M : MachineState) : Prop :=
   R .x2 = top + 18446744073709550464#64 ∧ R .x8 = regs .x10 ∧ R .x9 = top + 18446744073709551192#64 ∧
@@ -150,6 +150,7 @@ def LInv (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
     M.getMem (top + 18446744073709550664#64) = vecPtr M (top + 18446744073709551128#64) ∧
     M.getMem (top + 18446744073709550672#64) = vecLen M (top + 18446744073709551128#64) ∧
     k ≤ (M.getMem (top + 18446744073709550624#64)).toNat ∧
+    (env.next m).toNat ≤ (vecPtr M (top + 18446744073709550968#64)).toNat ∧
     ∃ M0, (env.next m).toNat ≤ (env.next M0).toNat ∧ Since env m M0 M ∧
       ClaimsT env M0 (top + 18446744073709550968#64) ∧ FR (top.toNat - 648) (top.toNat - 624) M0 M ∧
       FSep env (env.next M0) M (vecPtr M (top + 18446744073709551128#64))
