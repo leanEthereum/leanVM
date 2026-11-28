@@ -7,6 +7,8 @@
 
   * `isValidEncodingB`, `isValidEncodingW`: `is_valid_encoding_of_a_leanisa_program` with no abort under its total
     precondition; it does not allocate (budget `0`).
+  * `countingSortPairsB`, `countingSortPairsW`: `counting_sort::<(u64, u16), _>` with no abort under `Fits` of
+    `16 n + 2070`, the result's slot in a caller's frame.
 
   ## Main results
 
@@ -14,7 +16,11 @@
 -/
 
 import Rv64mc.Table.RuntimeT
+import Rv64mc.Table.BoolB1a
+import Rv64mc.Table.VecT
+import Rv64mc.Table.CopyUseT
 import Rv64mc.Proof.Bytecode.IsValidEncodingB
+import Rv64mc.Proof.Bytecode.CountingSortPairsB
 import Rv64mc.Gen.Link.Verifier.Bytecode
 
 namespace Rv64mc.Table.BoolB1d
@@ -38,6 +44,29 @@ theorem isValidEncodingW (ws : List Word) :
     (fun hE => isValidEncodingB (env.lowerHeap hE) ws) fun _ _ _ _ _ ⟨⟨_, _, _, _, h, _⟩, _⟩ _ =>
       IsValidEncodingB.preB_lower h
 
+section
+variable (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+include hnext
+
+theorem countingSortPairsB :
+    CountingSortPairsB.SpecB env (liftProg fns) Idx.Verifier.Bytecode.CountingSortTU64U16EGroupByWordClosure2
+      Needs.Verifier.Bytecode.CountingSortTU64U16EGroupByWordClosure2 :=
+  CountingSortPairsB.total env _ _ Verifier.Bytecode.CountingSortTU64U16EGroupByWordClosure2.link
+    Verifier.Bytecode.CountingSortTU64U16EGroupByWordClosure2.tmpl_eq
+    Verifier.Bytecode.CountingSortTU64U16EGroupByWordClosure2.wf (by decide) (by decide) (by decide) (by decide)
+    (by decide) (BoolB1a.allocW env hnext) (Table.VecT.memset env) (Table.CopyUseT.memcpy env)
+    (Table.RuntimeT.panicBoundsCheck env) (Table.RuntimeT.handleError env)
+
+theorem countingSortPairsW :
+    HoldsT env (liftProg fns) Idx.Verifier.Bytecode.CountingSortTU64U16EGroupByWordClosure2
+      Needs.Verifier.Bytecode.CountingSortTU64U16EGroupByWordClosure2 (CountingSortPairsB.PreB env)
+      (fun r m r' m' => Proof.Runtime.CloneT.ClonePostT env 16 r m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + CountingSortPairsB.csBudget r m) Spec.Runtime.SretVecOut :=
+  HoldsT.within (Pre := CountingSortPairsB.PreB) (countingSortPairsB env hnext)
+    (fun hE => countingSortPairsB (env.lowerHeap hE) hnext) fun _ _ _ _ _ h hE => CountingSortPairsB.preB_lower h hE
+
+end
+
 end Rv64mc.Table.BoolB1d
 
 /-- info: 'Rv64mc.Table.BoolB1d.isValidEncodingB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -47,3 +76,11 @@ end Rv64mc.Table.BoolB1d
 /-- info: 'Rv64mc.Table.BoolB1d.isValidEncodingW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1d.isValidEncodingW
+
+/-- info: 'Rv64mc.Table.BoolB1d.countingSortPairsB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1d.countingSortPairsB
+
+/-- info: 'Rv64mc.Table.BoolB1d.countingSortPairsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1d.countingSortPairsW
