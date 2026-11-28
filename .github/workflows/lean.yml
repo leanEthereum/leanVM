@@ -24,6 +24,11 @@ env:
   LEAN_ABORT_ON_PANIC: "1"
 
 jobs:
+  # The compiled guest (`guests/lean_ethereum.compiled`, not committed), which `guest-export` reads to write the
+  # statement's bytecode: the Lean back end's compilation (guest-artifact.yml, as in rust.yml).
+  guest-artifact:
+    uses: ./.github/workflows/guest-artifact.yml
+
   # The statement: definitions and end statements only (`Statement/`), what every other job proves, and the
   # `@[csimp]` lemmas of `fast_fields/`, which it requires.
   statement:
@@ -102,6 +107,20 @@ jobs:
       - name: Forbid proof escapes
         run: |
           python3 -I formal/tools/escape-scan.py formal/common
+      # `Common/Compose` imports the statement's composition, which reads the guest's bytecode (`Statement/Data`, not
+      # committed): written from the compiled guest, as in the `statement` job.
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: formal/lean_vm/scripts/guest-export
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Write the guest's bytecode (guest-export)
+        working-directory: formal/lean_vm
+        run: cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- .
       # Restored on every run; saved only from main (below), so a pull request's runs write no cache.
       - name: Restore the Lake build
         id: lake-cache
@@ -173,7 +192,6 @@ jobs:
       # elaborate the root module and with it the `#guard_msgs` check, and
       # `XmssSecurity.Tests.QueryBudget`. The checked-in manifest is used as
       # is: no `lake update`.
-      # No GitHub cache, as in `common`.
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_xmss
@@ -381,21 +399,7 @@ jobs:
       - name: Keep the core and the compiler apart from the guest (compiler-apart)
         run: python3 -I ../tools/compiler-apart.py
       - name: Restore the Lake build
-        id: lake-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            formal/lean_vm/.lake
-            !formal/lean_vm/.lake/packages/mathlib/.lake
-            formal/common/.lake/build
-            formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-            formal/lean_xmss/.lake/build
-            formal/lean_sphincs/.lake/build
-            formal/lean_da/.lake/build
-          # The files derived from the guest are not committed, nor written yet: their sources stand in.
-          key: lake-lean-vm-${{ runner.os }}-${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/lean_vm/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean', 'formal/lean_xmss/**/*.lean', 'formal/lean_sphincs/**/*.lean', 'formal/lean_da/**/*.lean', 'formal/lean_vm/scripts/**', '!formal/lean_vm/scripts/**/target/**', 'guests/**', 'crates/**', 'Cargo.lock') }}
-          restore-keys: lake-lean-vm-${{ runner.os }}-${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/*/lakefile.*') }}-
+        run: ../tools/lake-artifact.sh restore
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_vm
@@ -462,7 +466,7 @@ jobs:
         run: python3 -I ../tools/firewall-canary.py
       # Every executable in one build, before the build is kept, so the next runs restore them all.
       - name: Build the executables
-        run: lake build node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs
+        run: lake build node-vectors guest-core guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs guest-artifact guest-backend
       # What is slow in the interpreter: the guest's Fiat-Shamir IV against the Rust's, the DA
       # vector digests.
       - name: The Rust vectors' costly checks
@@ -471,20 +475,6 @@ jobs:
       # `.olean` they read.
       - name: The tests' compiled runs
         run: lake env .lake/build/bin/test-runs
-      - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            formal/lean_vm/.lake
-            !formal/lean_vm/.lake/packages/mathlib/.lake
-            formal/common/.lake/build
-            formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-            formal/lean_xmss/.lake/build
-            formal/lean_sphincs/.lake/build
-            formal/lean_da/.lake/build
-          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       # EthLib's test vectors of leanSPHINCS and leanXMSS, as leanVM vendors them, on the
       # statement's schemes compiled: verification only (key generation and signing are checked by
       # hand: `scheme-vectors --xmss-sign`, lean_sphincs' `lake exe signature-kat`).
@@ -573,6 +563,7 @@ jobs:
       # on the leaf, the statement's guest prover (`guestProve`) makes a proof the verifier accepts.
       - name: The honest hints are the Rust's (guest-diff), the executor runs as the Rust's, and the guest prover's proof is accepted
         run: |
+          python3 -I ../lake-build.py . guest-diff leanvm-execute guest-run
           LEANVM_GUEST_DIFF="$RUNNER_TEMP/guest-diff" LEANVM_GUEST_EXEC="$RUNNER_TEMP/guest-exec" \
             cargo test --release --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored
           .lake/build/bin/guest-diff "$RUNNER_TEMP"/guest-diff/*.txt
@@ -583,6 +574,60 @@ jobs:
       - name: The guest prover's proof of a node is accepted (manual runs)
         if: github.event_name == 'workflow_dispatch'
         run: .lake/build/bin/guest-run --rust "$RUNNER_TEMP/guest-exec" --prove "$RUNNER_TEMP"/guest-diff/node.txt
+
+  # The compiled Lean verifier, wire codec and prover against the Rust's, one runner each: each check is minutes
+  # of `--jobs 4` processes, and needs one or two executables of a few dozen modules.
+  lean-vm-differentials:
+    needs: lean-vm-changes
+    if: needs.lean-vm-changes.outputs.changed == 'true'
+    name: lean-vm-differentials (${{ matrix.check }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: verifier
+            exes: leanvm-verify
+          - check: wire
+            exes: wire-diff
+          - check: prover
+            exes: leanvm-prove leanvm-verify leanvm-execute
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
+      HEAD_REF: ${{ github.head_ref || github.ref_name }}
+    defaults:
+      run:
+        working-directory: formal/lean_vm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore the Lake build
+        run: ../tools/lake-artifact.sh restore
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/lean_vm
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: auto
+      - name: Build the executables
+        run: python3 -I ../lake-build.py . ${{ matrix.exes }}
+      - uses: dtolnay/rust-toolchain@stable
+      # As in `lean-vm-guest`; one entry per check.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.check }}
+          workspaces: |
+            formal/lean_vm/scripts/rust-verifier-cli
+            formal/lean_vm/scripts/wire-diff
+            . -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # The verifier fixtures (`tests/fixtures/verifier`, not committed): the Rust prover's proofs of
       # twelve small programs, each verified by the Rust verifier before it is written.
       - name: Write the verifier fixtures (export-verifier-fixtures-rust.sh)
@@ -605,8 +650,8 @@ jobs:
       # The statement's honest prover (`LeanVM.Prover.prove`), compiled, on the executions the
       # Rust interpreter runs of the twelve fixed cases: each proof must be the Rust prover's and
       # the fixture's byte for byte, accepted by the Lean and the Rust verifier, and
-      # every mutation of it rejected by both. Before it, the statement's executor runs each case to
-      # the Rust interpreter's memory and step count.
+      # every mutation of it rejected by both (`fuzz-verifier.py`, hence the Rust verifier's build). Before it, the
+      # statement's executor runs each case to the Rust interpreter's memory and step count.
       - name: The statement's prover against both verifiers (prover-diff)
         if: matrix.check == 'prover'
         run: |

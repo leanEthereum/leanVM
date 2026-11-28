@@ -1,14 +1,17 @@
 //! The guest the prover loads, `guests/lean_ethereum.compiled`, is the Lean back end's compilation of the Lean guest
 //! (`formal/lean_vm/LeanVM/Guest/Program/`) at the fixed point on its own size, and it is not committed: this script
 //! writes it with `formal/lean_vm/scripts/guest-artifact` when a file it is compiled from changed since the last build,
-//! or takes the file `LEANVM_GUEST_ARTIFACT` names, written by that script from the same tree.
+//! or takes the file `LEANVM_GUEST_ARTIFACT` names, written by that script from the same tree. A source package
+//! without the Lean tree (the Python sdist, `bindings/python/scripts/complete-sdist.sh`) ships the artefact in
+//! `guests/`, and it is taken as is.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// What the artefact is compiled from: the Lean guest and the embedded language it is written in, the placeholders
-/// (this crate's sources) and their export (`guest-export --placeholders`), and the Lean back end with its driver.
-/// Directories holding a `.lake` are not listed, since a Lean build writes there.
+/// (this crate's sources) and their export (`guest-export --placeholders`), and the Lean back end with its driver
+/// (`cli/GuestArtifact.lean` and the modules it imports). Directories holding a `.lake` are not listed, since a Lean
+/// build writes there.
 const INPUTS: &[&str] = &[
     "crates/aggregation/src",
     "formal/lean_vm/scripts/guest-artifact",
@@ -21,6 +24,8 @@ const INPUTS: &[&str] = &[
     "formal/lean_vm/LeanVM/Dsl",
     "formal/lean_vm/LeanVM/Compiler",
     "formal/lean_vm/LeanVM/Core",
+    "formal/lean_vm/LeanVM/Parameters",
+    "formal/lean_vm/LeanVM/Semantics/Lemmas.lean",
     "formal/lean_vm/lakefile.toml",
     "formal/lean_vm/lake-manifest.json",
     "formal/lean_vm/lean-toolchain",
@@ -29,6 +34,8 @@ const INPUTS: &[&str] = &[
     "formal/Statement/Keccak.lean",
     "formal/Statement/LeanIsa.lean",
     "formal/Statement/LeanVmVerifier.lean",
+    "formal/Statement/Lemmas/FieldModulus.lean",
+    "formal/fast_fields/FastFields",
     "guests/lean_ethereum.compiled",
 ];
 
@@ -53,6 +60,11 @@ fn main() {
     let artifact = match std::env::var_os("LEANVM_GUEST_ARTIFACT") {
         Some(path) => {
             let path = PathBuf::from(path);
+            println!("cargo:rerun-if-changed={}", path.display());
+            path
+        }
+        None if !root.join("formal/lean_vm/scripts/guest-artifact").exists() => {
+            let path = root.join("guests/lean_ethereum.compiled");
             println!("cargo:rerun-if-changed={}", path.display());
             path
         }
