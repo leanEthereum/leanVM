@@ -528,9 +528,26 @@ theorem fire_bq {st st' : MSt} {hs : List LHint} (h : fire cx st hs = some st') 
       · cases h
     · cases h
 
+theorem ite_none {p : Prop} [Decidable p] {α : Type} {x : Option α} {y : α}
+    (h : (if p then none else x) = some y) : ¬p ∧ x = some y := by
+  by_cases hp : p
+  · simp only [hp, ↓reduceIte] at h; cases h
+  · simp only [hp, ↓reduceIte] at h; exact ⟨hp, h⟩
+
 theorem fireH_bq {st st' : MSt} {hs : List LHint} (h : fireH cx st hs = some st') :
     BQ cx.locs st st' (IW.bufsOf hs) [] := by
   unfold fireH at h
+  obtain ⟨-, h⟩ := ite_none h
+  split at h
+  · next s1 h1 =>
+    obtain ⟨-, rfl⟩ := need_some h
+    exact fire_bq h1
+  · cases h
+
+theorem fireHD_bq {st st' : MSt} {hs : List LHint} (h : fireHD cx st hs = some st') :
+    BQ cx.locs st st' (IW.bufsOf hs) [] := by
+  unfold fireHD at h
+  obtain ⟨-, h⟩ := ite_none h
   split at h
   · next s1 h1 =>
     obtain ⟨-, rfl⟩ := need_some h
@@ -1001,7 +1018,7 @@ theorem look_dispatch (h : List LHint) (callees : List String) (nfp joinCell x e
                   args.length rets) :=
                 (qeq_storeArgs h3).trans ((((qeq_addH _ _ _).trans (qeq_add _ _)).trans
                   (qeq_addH _ _ _)).trans ((qeq_add _ _).trans (qeq_readRets _ _ _ _)))
-              have := (hb.trans (fireH_bq h2)).qeq_right hq
+              have := (hb.trans (fireHD_bq h2)).qeq_right hq
               simpa [pbS, bufsAt] using this
           · cases hc
       · cases hc
@@ -1049,12 +1066,6 @@ theorem look_call_of {h : List LHint} {c : CallSite} {pos : ℕ} {as : List Atom
       rw [bufHints_append, hbe, List.append_nil]
       simpa using hB5.close (cq_done hdone)
     · cases hf
-
-theorem ite_none {p : Prop} [Decidable p] {α : Type} {x : Option α} {y : α}
-    (h : (if p then none else x) = some y) : ¬p ∧ x = some y := by
-  by_cases hp : p
-  · simp only [hp, ↓reduceIte] at h; cases h
-  · simp only [hp, ↓reduceIte] at h; exact ⟨hp, h⟩
 
 theorem call_st0 {c : CallSite} {st3 st0 : MSt}
     (h : (match c.loop with
