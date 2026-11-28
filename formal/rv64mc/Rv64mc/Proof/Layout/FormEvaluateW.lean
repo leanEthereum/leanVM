@@ -104,7 +104,8 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   · rcases hpre_13 with h0 | ho
     · subst h0; exact ⟨hpre_11.1, fun k hk => absurd hk (by simp)⟩
     · rw [hpre_2] at ho
-      exact hpre_11.keep fun b hb => hk b (by simp only [InRange, Layouts.E.byteSize] at hb; rcases ho.1 with h | h <;> omega)
+      exact hpre_11.keep fun b hb => hk b (by
+        simp only [InRange, Layouts.E.byteSize] at hb; rcases ho.1 with h | h <;> omega)
   · rcases hpre_13 with h0 | ho
     · exact .inl h0
     · rw [hpre_2] at ho

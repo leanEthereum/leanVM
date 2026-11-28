@@ -120,7 +120,8 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     {need needA needM needF needP : Nat} (hnA : 80 + needA ≤ need) (hnM : 80 + needM ≤ need)
     (hnF : 80 + needF ≤ need) (hnP : 80 + needP ≤ need)
     (hal : Runtime.AllocT.AllocSpecT env p L.alloc.idx needA) (hmul : Field.EMulT.specT env p L.mul.idx needM)
-    (hpf : Runtime.Aborts env p L.panicNounwindFmt.idx needF) (hpb : Runtime.Aborts env p L.panicBoundsCheck.idx needP) :
+    (hpf : Runtime.Aborts env p L.panicNounwindFmt.idx needF)
+    (hpb : Runtime.Aborts env p L.panicBoundsCheck.idx needP) :
     JumpF env p i need := by
   intro cs
   have hal' : HoldsT env p L.alloc.idx needA AllocPre (AllocPost env) (Stop := AbortStop) :=

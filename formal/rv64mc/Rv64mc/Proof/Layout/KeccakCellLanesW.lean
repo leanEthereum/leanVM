@@ -91,12 +91,13 @@ theorem stores_below {M : MachineState} {y x v1 v2 v3 v4 : Word} (hy : 24 ≤ y.
   rw [getMem_setMem_toNat (by omega), getMem_setMem_toNat (by omega), getMem_setMem_toNat (by omega),
     getMem_setMem_toNat (by omega)]
 
-/-- The four stores of a cell at `e`, read back. -/
+/-- The four stores of a cell, read back. -/
 theorem stores_read {M : MachineState} {y v1 v2 v3 v4 : Word} (hy : 24 ≤ y.toNat) :
     let M' := (((M.setMem (y + 0xffffffffffffffe8#64) v1).setMem (y + 0xfffffffffffffff0#64) v2).setMem
       (y + 0xfffffffffffffff8#64) v3).setMem y v4
     M'.getMem (y + 0xffffffffffffffe8#64) = v1 ∧ M'.getMem (y + 0xffffffffffffffe8#64 + 8#64) = v2 ∧
-      M'.getMem (y + 0xffffffffffffffe8#64 + 16#64) = v3 ∧ M'.getMem (y + 0xffffffffffffffe8#64 + 16#64 + 8#64) = v4 := by
+      M'.getMem (y + 0xffffffffffffffe8#64 + 16#64) = v3 ∧
+        M'.getMem (y + 0xffffffffffffffe8#64 + 16#64 + 8#64) = v4 := by
   intro M'
   have e24 : (y + 0xffffffffffffffe8#64).toNat = y.toNat - 24 := by
     rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
@@ -283,7 +284,8 @@ theorem loop_ok {odd : Bool} (hp : p[i]? = some (tmpl L)) (hk : ContF env p Q od
   · rw [h11] at hc_2
     exact back (hne hc_1) ⟨by tnorm; exact h1, by abi_ok ha, by tnorm; exact e32, by tnorm; exact e2,
       by tnorm, by tnorm, by tnorm; exact e1, by tnorm, by tnorm⟩
-      (regLanes_lo hx hy (z := r .x13 + 1#64) (by rw [toNat_add_ofNat (by omega)]; omega) hc_2 (by rw [← h15]; exact hc) (by tnorm; exact h12) (by tnorm) (by tnorm)
+      (regLanes_lo hx hy (z := r .x13 + 1#64) (by rw [toNat_add_ofNat (by omega)]; omega) hc_2
+        (by rw [← h15]; exact hc) (by tnorm; exact h12) (by tnorm) (by tnorm)
         (by tnorm))
   · rw [h11] at hc_2
     exact back (hne hc_1) ⟨by tnorm; exact h1, by abi_ok ha, by tnorm; exact e32, by tnorm; exact e2,
