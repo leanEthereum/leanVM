@@ -172,7 +172,7 @@ Family totals are `class count/instructions`.
 | 30 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 36 | A | Table/FieldP8P3 `eSumEmbedBitsW` (`Spec/Field/ESumBits`'s contract windowed, with the safety precondition; from `eSumEmbedBitsF`, `Proof/Field/ESumEmbedBitsW`; `ESumBits.spec` itself, windows-free, is not proved) | none |
 | 31 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 35 | A | Table/FieldP8P3 `eSumRcBitsW` (windowed, from `eSumRcBitsF`, `Proof/Field/ESumRcBitsW`) | none |
 | 32 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::op...` | 69 | A | Table/FieldP8P3 `eSumRangeW` (windowed, from `eSumRangeF`, `Proof/Field/ESumRangeW`; the inner sum through `eSumProjectF`) | clmul table; data: RMFE_PROJECT table (InData) |
-| 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | A | Table/FieldP8P3 `eSumFormW` (windowed, from `eSumFormF`, `Proof/Field/ESumFormW`) | clmul table |
+| 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | A | Table/FieldP8P3 `eSumFormW` (windowed, from `eSumFormF`, `Proof/Field/ESumFormW`); second contract with empty monomials unowned: Table/LayoutP8P5 `eSumFormWE` (`Proof/Field/ESumFormWE`), the one its callers use | clmul table |
 | 34 | `<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<allo...` | 32 | A | Table/FieldP8P3 `sumChainW` (windowed, from `sumChainF`, `Proof/Field/SumChainW`) | none |
 | 35 | `<verifier::field::E>::sum::<core::iter::adapters::copied::Copied<co...` | 19 | A | Table/Field `eSumCopied` | none |
 | 53 | `verifier::field::powers` | 87 | A | Table/FieldP8P0 `powersW` (windowed, `Proof/Bridge/PowersW`, of `Spec/Field/Powers`'s post) | env; clmul table |
@@ -211,9 +211,9 @@ Family totals are `class count/instructions`.
 | 45 | `verifier::layout::build_layout` | 509 | C | Spec/Layout/BuildLayout; use BuildLayout.specR (Spec/Layout/BuildLayoutR): slot in the frame | - |
 | 49 | `<verifier::layout::Table>::n_constraints` | 11 | A | Table/Layout `nConstraints` | data: n_constraints table |
 | 57 | `<verifier::layout::Layout>::committed` | 21 | A | Table/Layout `committed` | none |
-| 145 | `<verifier::layout::Table>::constraints` | 11 | D | - | - |
-| 146 | `<verifier::layout::Form>::evaluate` | 16 | D | - | - |
-| 148 | `verifier::layout::jump_constraints` | 67 | D | - | - |
+| 145 | `<verifier::layout::Table>::constraints` | 11 | A | Table/LayoutP8P5 `constraintsW` (windowed, from the functional total `constraintsF`, `Proof/Layout/ConstraintsW`: a new vector of `Model.TableRust.constraints`; for opcode `4` the columns owned) | env; clmul table |
+| 146 | `<verifier::layout::Form>::evaluate` | 16 | A | Table/LayoutP8P5 `formEvaluateWE` (windowed, from the functional total `formEvaluateFE`, `Proof/Layout/FormEvaluateWE`, over the sum's second contract `eSumFormFE`, `Proof/Field/ESumFormWE`: the value `Model.eSum (ts.map (tval cs))`, which is `Model.formEvaluateRust` in limbs for monomial indices below `2^64` (`Proof/Field/ESumFormModel.eSum_tval_eq`; a form-index invariant over the Model's form builders is owed to discharge that bound); the terms' values (`TermDataE`: an empty monomial's pointer unconstrained, a non-empty one owned) and the column owned (non-empty at both sites, its length a table width); the first contract `formEvaluateW` over P3's `eSumFormF` asks every monomial owned, which no caller fact gives for an empty one) | clmul table |
+| 148 | `verifier::layout::jump_constraints` | 67 | A | Table/LayoutP8P5 `jumpConstraintsW` (windowed, from the functional total `jumpConstraintsF`, `Proof/Layout/JumpConstraintsW`: a new vector of `Model.jumpConstraintsRust`'s two constraints; the columns owned) | env; clmul table |
 | 157 | `verifier::layout::gpow` | 2 | A | Table/Layout `gpow` | clmul table (via E::pow) |
 | 162 | `verifier::layout::constant` | 14 | A | Table/Layout `constant` | none |
 | 163 | `<verifier::layout::Form>::add_scaled` | 177 | D | - | - |
@@ -244,7 +244,7 @@ Family totals are `class count/instructions`.
 | 204 | `<verifier::layout::Form>::sum::<[verifier::layout::Form; 3]> @verifier` | 63 | D | - | - |
 | 205 | `<verifier::layout::Flushes>::state_step` | 23 | D | - | - |
 | 207 | `<verifier::layout::Form>::sum::<core::iter::adapters::map::Map<core...` | 84 | D | - | - |
-| 208 | `verifier::layout::keccak_cell_lanes` | 59 | D | - | - |
+| 208 | `verifier::layout::keccak_cell_lanes` | 59 | A | Table/LayoutP8P5 `keccakCellLanesW` (windowed, from the functional total `keccakCellLanesF`, `Proof/Layout/KeccakCellLanesW`: the thirteen cells' lanes, `Model.keccakCellLanesRust`) | none |
 | 209 | `verifier::layout::layout_limb` | 117 | D | - | - |
 | 210 | `<verifier::layout::Flushes>::memory_if` | 68 | D | - | - |
 | 211 | `<verifier::layout::Form>::sum::<core::iter::adapters::flatten::Flat...` | 70 | D | - | - |
