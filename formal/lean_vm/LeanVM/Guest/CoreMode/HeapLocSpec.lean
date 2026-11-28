@@ -63,13 +63,13 @@ def gOf (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCer
 /-- **What `okBody` checks.** -/
 theorem okBody_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okBody T pows sigOf f H n ends I = true) :
-    paramsN f.params 0 = true ∧ H.fas = [] ∧ H.dups = [] ∧ H.arms = [] ∧ H.sig.term = [] ∧ prodsOk T = true ∧
+    paramsN f.params 0 = true ∧ tabsOk T n = true ∧ H.fas = [] ∧ H.dups = [] ∧ H.arms = [] ∧ H.sig.term = [] ∧ prodsOk T = true ∧
       preOk T f.params.length H.sig.pre = true ∧ preROk T f.params.length H.sig.ghosts H.sig.preR = true ∧
       items T I = true ∧ ∃ st, walk (gOf T pows sigOf f H) f.body n ends ⟨I, [], 0, H.sig.preR.length, 0, 0⟩ =
         some (n, st) ∧ done T st = true := by
   simp only [okBody, natSeq_eq, Bool.and_eq_true, List.isEmpty_iff, Exec.Trie.seq_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hp, hfa⟩, hd⟩, ha⟩, ht⟩, hpr⟩, hpre⟩, hpreR⟩, hit⟩, hw⟩ := h
-  refine ⟨hp, hfa, hd, ha, ht, hpr, hpre, hpreR, hit, ?_⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hp, hfa⟩, hd⟩, ha⟩, ht⟩, htb⟩, hpr⟩, hpre⟩, hpreR⟩, hit⟩, hw⟩ := h
+  refine ⟨hp, htb, hfa, hd, ha, ht, hpr, hpre, hpreR, hit, ?_⟩
   split at hw
   · rename_i p st hwk
     simp only [Bool.and_eq_true] at hw
@@ -87,7 +87,7 @@ theorem okBody_params {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : H
 theorem okBody_loop {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okBody T pows sigOf f H n ends I = true) (ei : CIdx) (ht : H.sig.term = [(.val 0, ei)]) :
     H.sig.retM = [] ∧ H.sig.postV = [] ∧ H.sig.retEq = [] ∧ H.sig.postQ = [] := by
-  rw [(okBody_parts h).2.2.2.2.1] at ht
+  rw [(okBody_parts h).2.2.2.2.2.1] at ht
   cases ht
 
 /-- **The walk of a body**: the fold of its positions, a state before each (`Local.foldL_spec`), then the items at

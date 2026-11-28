@@ -20,7 +20,7 @@ Against it, each item kind of `HLoc.item` (`HeapLoc.lean`) gives its conclusion:
   `(c, r3, J, X)` written.
 
 Some of the checker's tests add or subtract one on a cell (kind 5's lower bound `J + 1`, kind 6's `R.lo + 1`,
-`Q.hi - 1`, `R.hi + 1`): the lemmas take that the offset does not carry into the id (`NC`) as a hypothesis.
+`Q.hi - 1`, `R.hi + 1`): the checker asks that the offset does not carry into the id (`NC`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -47,6 +47,9 @@ structure GoodAt (T : Tabs) (S : Sem) (q : ℕ) : Prop where
 
 /-- Adding one to the cell `x` does not carry into its id. -/
 def NC (x : ℕ) : Prop := x % 4294967296 + 1 < 4294967296
+
+theorem nc_of {x : ℕ} (h : Nat.blt (Nat.mod x 4294967296) 4294967295 = true) : NC x := by
+  have := blt_t h; unfold NC; simp only [nmod] at this; omega
 
 theorem dec_succ {T : Tabs} {x : ℕ} (h : NC x) : dec T (x + 1) = (dec T x).shift 1 := by
   unfold NC at h
@@ -123,7 +126,7 @@ theorem rows_R {r : ℕ} (h1 : r < T.nR) (h2 : live (lane T.R (5 * r + 4)) q = t
 
 /-- **A witness** (kinds 0 to 5): the cell `c` written at `q`. Kind 5's lower bound `J + 1` does not carry. -/
 theorem witItem_w (h0 : B0 T) (hp : prodsOk T = true) (hS : T.nS = 0) (hG : GoodAt T S q) {x k r1 c : ℕ}
-    (hk : k < 6) (h : witItem T x k q r1 c = true) (hnc : NC (fld x 169 18446744073709551616)) :
+    (hk : k < 6) (h : witItem T x k q r1 c = true) :
     S.Hd (.w (dec T c)) q := by
   unfold witItem at h
   cases e0 : Nat.beq k 0
@@ -161,8 +164,8 @@ theorem witItem_w (h0 : B0 T) (hp : prodsOk T = true) (hS : T.nS = 0) (hG : Good
                   exact ⟨rfl, rfl⟩
                 · right; left; simp only [runOf]; rw [beq_t hl]
                 · right; right
-                  have := hG.lt hl
-                  rw [nadd, dec_succ hnc] at this
+                  have := hG.lt hl.2
+                  rw [nadd, dec_succ (nc_of hl.1)] at this
                   exact this
           · rw [e3, Bool.cond_true] at h
             simp only [Bool.and_eq_true] at h
@@ -203,9 +206,7 @@ theorem dec_pred {x : ℕ} (h : 1 ≤ x % 4294967296) : dec T x = (dec T (x - 1)
 the case `lv` (lower) and `hv` (upper). `R.lo + 1` (`lv = 2`), `X - 1` (`hv = 3`), `R.hi + 1` (`hv = 4`) do not
 carry. -/
 theorem cov_run (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : witItem T x 6 q r1 c = true)
-    (hl2 : fld x 297 16 = 2 → NC (lane T.R (5 * r1 + 2)))
-    (hh3 : fld x 301 16 = 3 → 1 ≤ fld x 233 18446744073709551616 % 4294967296)
-    (hh4 : fld x 301 16 = 4 → NC (lane T.R (5 * r1 + 3))) :
+ :
     S.Hd (.run ⟨dec T c, fld x 65 1048576, dec T (fld x 169 18446744073709551616),
       dec T (fld x 233 18446744073709551616)⟩) q := by
   unfold witItem runItem at h
@@ -225,8 +226,8 @@ theorem cov_run (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : witItem T x 
         (by simp [runOf, dec_const h0 h1, dec_const h0 (lt_of_le_of_lt h2 h1)]; exact h2)
         (by simp [dec_const h0 h1]; unfold capE; omega)
     · simp only [Bool.and_eq_true] at hlo
-      obtain ⟨⟨e2, hJ⟩, hF⟩ := hlo
-      have hl := hl2 (beq_t e2)
+      obtain ⟨⟨⟨-, hnc⟩, hJ⟩, hF⟩ := hlo
+      have hl := nc_of hnc
       refine loLe_succ (by simp only [runOf]; rw [beq_t hJ, nadd, dec_succ hl]) (hG.lt hF)
   · rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e0, hhi⟩
     · exact hiLe_eq (by simp only [runOf]; rw [beq_t hhi])
@@ -239,11 +240,14 @@ theorem cov_run (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : witItem T x 
     rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e2, hhi⟩
     · exact hiLe_lt (hG.lt hhi)
     rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e3, hhi⟩
-    · have hb := hh3 (by have := beq_t e; omega)
-      exact hiLe_pred (P := dec T (fld x 233 18446744073709551616 - 1)) (by rw [dec_pred hb]) (hG.lt hhi)
+    · simp only [Bool.and_eq_true] at hhi
+      have hb := ble_t hhi.1
+      simp only [nmod] at hb
+      exact hiLe_pred (P := dec T (fld x 233 18446744073709551616 - 1)) (by rw [dec_pred hb]) (hG.lt hhi.2)
     rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e4, hhi⟩
-    · have hn := hh4 (by have := beq_t e; omega)
-      have := hG.lt hhi
+    · simp only [Bool.and_eq_true] at hhi
+      have hn := nc_of hhi.1
+      have := hG.lt hhi.2
       rw [nadd, dec_succ hn] at this
       exact hiLe_next this
     · simp only [Bool.and_eq_true] at hhi
@@ -300,16 +304,16 @@ theorem defE_const (h0 : B0 T) {x r1 c : ℕ} (h : defItem T x 10 q r1 c = true)
   rw [beq_t h4, beq_t h5, dec_const h0 (blt_t h3)]
   exact HFact.env_const hev
 
-/-- **A base** (kind 13): `E[r1]`'s cell is its value's base, its fact holding everywhere. -/
+/-- **A base** (kind 13): `E[r1]`'s cell is its value's base, of scope `FULL`, its fact holding everywhere. -/
 theorem defE_base {x r1 c : ℕ} (h : defItem T x 13 q r1 c = true) :
-    r1 < T.nE ∧ ∀ W, (envOf T r1).Holds S.rd W S.σ := by
+    r1 < T.nE ∧ lane T.E (3 * r1 + 2) = FULL ∧ ∀ W, (envOf T r1).Holds S.rd W S.σ := by
   unfold defItem at h
   simp only [natSeq_eq, show Nat.beq 13 7 = false from rfl, show Nat.beq 13 8 = false from rfl,
     show Nat.beq 13 9 = false from rfl, show Nat.beq 13 10 = false from rfl, show Nat.beq 13 11 = false from rfl,
     show Nat.beq 13 13 = true from rfl, Bool.cond_false, Bool.cond_true, Bool.and_eq_true] at h
-  refine ⟨blt_t h.1, fun W ↦ ?_⟩
+  refine ⟨blt_t h.1.1, beq_t h.2, fun W ↦ ?_⟩
   unfold envOf
-  rw [dec_isBase h.2, show (⟨[(lane T.E (3 * r1), 1)], 0⟩ : CCell) = baseC (lane T.E (3 * r1)) from rfl]
+  rw [dec_isBase h.1.2, show (⟨[(lane T.E (3 * r1), 1)], 0⟩ : CCell) = baseC (lane T.E (3 * r1)) from rfl]
   exact HFact.env_base _
 
 /-- **A quotient** (kind 14, `mul d q b` or `mul d b q`, `c = pk3 q d b`, `b` a constant): `E[r1]` is `q`'s
