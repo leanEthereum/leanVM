@@ -1,6 +1,6 @@
-"""Writes `Guest/CoreMode/Gen/LoopCheck*.lean`: the kernel's check of `Res.termChk` (`Guest/CoreMode/Fam/LoopDefs.lean`)
-over the guest's core IR, by ranges of functions (`Memory.RangeOk`), each range at most `BUDGET`
-bytes of core IR, a function with a pack of its own alone; a function the memory check splits by ranges of its statements
+"""Writes `Guest/CoreMode/Gen/LoopCheck*.lean`: the kernel's check of `Res.termChk` (`Guest/CoreMode/Fam/LoopDefs.lean`,
+evaluated as `termChkK`, its walk by the recursor) over the guest's core IR, by ranges of functions (`Memory.RangeOk`),
+each range at most `BUDGET` bytes of core IR, a function with a pack of its own alone; a function the memory check splits by ranges of its statements
 (`Memory/GuestMem/Fn{j}.lean`) is checked by the same ranges (`Res.entL_drop`). The functions' names
 and order are `Memory/GuestCallees.lean`'s, their sizes their `Pack/*/Core*.lean` text.
 `--check` writes nothing and fails when a file differs.
@@ -75,7 +75,7 @@ header = genfiles.header('core-mode/loopcheck.py')
 
 def rangeThm(a, n):
     return ('set_option maxRecDepth 100000 in\ntheorem termRange_%d : RangeOk (fun _ fn => termChk fn) %d %d := by\n'
-            '  unfold RangeOk; decide +kernel\n\n') % (a, a, n)
+            '  rw [termChk_eq_K]; unfold RangeOk; decide +kernel\n\n') % (a, a, n)
 
 
 def render():
@@ -113,7 +113,8 @@ def render():
                      '@[expose] public section\n\n')
             for a, n in rs[m:m + 8]:
                 t.append(('set_option maxRecDepth 100000 in\ntheorem term%d_%d : entL Data.core%d.loop [] '
-                          '(((bodyOf Data.core%d).drop %d).take %d) = true := by\n  decide +kernel\n\n') % (j, a, j, j, a, n))
+                          '(((bodyOf Data.core%d).drop %d).take %d) = true := by\n  rw [← entLK_eq]; decide +kernel\n\n')
+                         % (j, a, j, j, a, n))
             t.append('end\n\nend LeanVM.Guest.Res\n')
             files[mod] = ''.join(t); parts.append(mod)
         mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheckFn%d' % j
