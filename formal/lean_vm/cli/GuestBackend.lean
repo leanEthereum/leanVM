@@ -1,6 +1,6 @@
 import LeanVM.Guest.Program
 import LeanVM.Dsl.Program
-import Statement.Data.Bytecode
+import LeanVM.Guest.Data.Functions
 import LeanVM.Compiler.Invariants
 import LeanVM.Compiler.Lines
 import LeanVM.Compiler.Moded
@@ -18,7 +18,7 @@ Run from `lean_vm`.
 
 * `lake exe guest-backend check` elaborates the guest (`Dsl.Program.assemble` of its program list), compiles it with `Compiler.compileTraced`
   and compares the result with the statement's program, `assemble Data.functions Data.logSize`
-  (`Statement/Data/`, `LeanVM.Guest.guestProgram`): the compiled functions against
+  (`LeanVM.Guest.Data.Functions`, the function table over `Statement/Data/`'s blocks): the compiled functions against
   `Data.functions`, value for value (`Assembled.toFunctions`), and every slot of the program, the
   padding included (`instructionAtPc`). It fails on any difference and names the first. It
   also evaluates the back end's invariants (`Compiler.invariants`).
@@ -48,7 +48,7 @@ namespace GuestBackend
 
 /-! ## The statement's bytecode -/
 
-/-- The statement's program (`Statement/Data/`): its functions `(name, entry, length)`, each
+/-- The statement's program (`Guest/Data/Functions.lean`): its functions `(name, entry, length)`, each
 function's instructions, and its log size. -/
 structure Reference where
   fns : Array (String × Nat × Nat)

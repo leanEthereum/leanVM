@@ -1,4 +1,4 @@
-import Statement.Data.Bytecode
+import LeanVM.Guest.Data.Functions
 import LeanVM.Guest.Compiled.Input
 import LeanVM.Compiler.Cut
 import LeanVMTests.Programs.Basic
@@ -281,14 +281,14 @@ def pieceFile (k : Nat) (rs : List (Nat × Nat)) (names : List String) (sizes : 
     | some x => s!"public import {x.mod}\n"
     | none => ""
   header s!"LeanVM.Guest.Compiled.Piece.P{k}" "The kernel's checks of some of the guest's functions' pieces." ++
-  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\npublic import Statement.Data.Bytecode\n" ++
+  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\npublic import LeanVM.Guest.Data.Functions\n" ++
   extraImport ++ "\nset_option Elab.async false\nset_option maxRecDepth 100000\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   String.join decls ++ "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
 
 def jtFile (c : Nat) : String :=
   header s!"LeanVM.Guest.Compiled.Piece.Jt{c}" s!"The kernel's checks of chunk {c} of `__jump_tables`." ++
-  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\npublic import Statement.Data.Bytecode\n\n" ++
+  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\npublic import LeanVM.Guest.Data.Functions\n\n" ++
   "set_option Elab.async false\nset_option maxRecDepth 100000\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   String.join ((List.range jtParts).map fun q =>
@@ -334,7 +334,7 @@ def namesFile : String :=
 
 def checksFile (count logSize : Nat) : String :=
   header "LeanVM.Guest.Compiled.Piece.Checks" "The kernel's checks of the guest's names, slots and sizes." ++
-  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\npublic import Statement.Data.Bytecode\n\n" ++
+  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\npublic import LeanVM.Guest.Data.Functions\n\n" ++
   "set_option maxRecDepth 100000\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   s!"theorem guestTraced_length : guestTraced.length = {count} := by decide +kernel\n\n" ++
@@ -1050,7 +1050,7 @@ def cutFiles (j : Nat) (tf : TracedFn) (t : Tables) (loops : Loops) (plan : CutP
   for m in List.range ((finals.size + chunkGroup - 1) / chunkGroup) do
     groups := groups.push ((finals.toList.drop (m * chunkGroup)).take chunkGroup)
   let checkImports := s!"public import LeanVM.Guest.Compiled.Piece.C{j}\npublic import LeanVM.Guest.Compiled.Piece.Layout\n" ++
-    "public import Statement.Data.Bytecode\n" ++
+    "public import LeanVM.Guest.Data.Functions\n" ++
     (match extra with | some x => s!"public import {x.mod}\n" | none => "")
   let checkFiles := groups.toList.zipIdx.map fun (g, m) =>
     (s!"C{j}P{m}.lean", cutHeader s!"LeanVM.Guest.Compiled.Piece.C{j}P{m}"

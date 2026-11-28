@@ -1,4 +1,4 @@
-import Statement.Data.Bytecode
+import LeanVM.Guest.Data.Functions
 import LeanVM.Guest.Compiled.Input
 
 /-!

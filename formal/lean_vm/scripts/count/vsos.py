@@ -24,7 +24,7 @@ def SB(n):
     return c[2][0]
 src = open(os.path.join(LV, 'LeanVM', 'Guest', 'Data', 'Consts.lean'), encoding='utf-8').read()
 def arr(name):
-    m = re.search(r'^def %s : List \(Nat × Nat\) := \[(.*)\]$' % name, src, re.M)
+    m = re.search(r'def arr_%s : List \(Nat × Nat\) :=\s*\[(.*?)\]\n' % name, src, re.S)
     return [int(x) for x in re.findall(r'\((\d+), \d+\)', m.group(1))]
 A = {k: arr(k) for k in ['LIG_N_LEVELS', 'LIG_YR_LEN', 'LIG_TOTAL_FOLDS', 'LIG_YR_LEVEL', 'LIG_FOLDS', 'LIG_SQUEEZES',
                          'LIG_TREE_DEPTH', 'LIG_CAP_DEPTH', 'LIG_QUERIES', 'LIG_LOG_MSG_COLS', 'LIG_HIGH_BITS']}
@@ -57,7 +57,7 @@ def sizes(m, ri):
     pt = sum(lig('LIG_SQUEEZES', row(l)) * (128 // lig('LIG_TREE_DEPTH', row(l))) for l in range(n))
     return ([lane, 2 * n, nf, 2 * nf, n, n, n * HS_STRIDE, n * COLS_CAP, n, N_RATES, pt, pt]
             + [2 + folds(l) for l in range(min(yr, n))]
-            + [lane, YR_LOG_CAP, POINT_CAP, POINT_CAP, basis, n, n, 2 * n])
+            + [lane, YR_LOG_CAP, POINT_CAP, POINT_CAP, n * COLS_CAP, n, n, 2 * n])
 
 
 def callees(name):

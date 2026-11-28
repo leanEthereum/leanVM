@@ -5,10 +5,6 @@
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from symev import IR, parse_atom, VT_LEAN
-from anchors import SH_CALLS, SH_RUN, SH_LEN, SH_Q, SH_EQA, SH_GA, SH_EQ, SH_G
-
-W33 = 8589934592
-
 
 W33 = 8589934592
 
