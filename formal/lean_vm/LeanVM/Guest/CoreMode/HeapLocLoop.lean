@@ -191,25 +191,6 @@ theorem steps_loopRet (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S
 
 /-! ## The path at the tail -/
 
-theorem valW_noSlot0 {c : CCell} (hc : noSlot0 c = true) {w w' : ℕ → E} (h : ∀ b, b ≠ 0 → w b = w' b) :
-    c.valW w = c.valW w' := valW_congr fun b hb ↦ h _ fun e ↦ by
-  have := List.all_eq_true.mp hc b hb
-  simp [e] at this
-
-theorem idx_noSlot0 {i : CIdx} (hi : noSlot0I i = true) {w w' : ℕ → E} (h : ∀ b, b ≠ 0 → w b = w' b) :
-    (idxC i).valW w = (idxC i).valW w' := by
-  cases i with
-  | num n => rfl
-  | val v =>
-    rw [idxC, valW_baseC, valW_baseC]
-    exact h v fun e ↦ by rw [e] at hi; cases hi
-  | mono c => exact valW_noSlot0 hi h
-
-theorem set_noSlot0 {r : CRun} (hr : noSlot0R r = true) {w w' : ℕ → E} (h : ∀ b, b ≠ 0 → w b = w' b) {x : K} :
-    r.Set w x ↔ r.Set w' x := by
-  simp only [noSlot0R, Bool.and_eq_true] at hr
-  exact runSet_congr (valW_noSlot0 hr.1.1 h) (idx_noSlot0 hr.1.2 h) (idx_noSlot0 hr.2 h)
-
 /-- **A loop helper's guarantees at return**: given its return items' (`LoopNeed`, in `W₀ ⊆ W`) at the parameters'
 words `ws` and the exit slots, on its path: not entered (`σ c = 0`), the next counter is the end, so the exit slots
 are the parameters; entered, the tail call's guarantees at its words `ws'` (`hcall`) give each one not over the

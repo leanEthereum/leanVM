@@ -367,17 +367,6 @@ section Tail
 
 variable {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} {σ : Val} {rd : Reader} {W : K → Prop}
 
-theorem CIdx.beq_eq : ∀ {a b : CIdx}, CIdx.beq a b = true → a = b
-  | .num a, .num b, h => by rw [Nat.eq_of_beq_eq_true h]
-  | .val a, .val b, h => by rw [Nat.eq_of_beq_eq_true h]
-  | .mono a, .mono b, h => by rw [CCell.beq_eq h]
-  | .num _, .val _, h => by simp [CIdx.beq] at h
-  | .val _, .num _, h => by simp [CIdx.beq] at h
-  | .num _, .mono _, h => by simp [CIdx.beq] at h
-  | .mono _, .num _, h => by simp [CIdx.beq] at h
-  | .val _, .mono _, h => by simp [CIdx.beq] at h
-  | .mono _, .val _, h => by simp [CIdx.beq] at h
-
 theorem slotW_cons_ne {a a' : E} {l : List E} {b : ℕ} (hb : b ≠ 0) : slotW (a :: l) b = slotW (a' :: l) b := by
   cases b with
   | zero => exact absurd rfl hb

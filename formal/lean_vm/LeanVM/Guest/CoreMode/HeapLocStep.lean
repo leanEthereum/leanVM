@@ -435,18 +435,6 @@ inductive LoopRetV (m ip : ℕ) (ei : CIdx) (cn : Cn) (cu : Cur) (x k : ℕ) : C
         (fld x 129 1048576) (fld x 25 18446744073709551616) (pfuEx x .none) = some e →
       LoopRetV m ip ei cn cu x k cn (cu.setQa qa) e
 
-theorem CIdx.beq_eq : ∀ {a b : CIdx}, CIdx.beq a b = true → a = b
-  | .num a, .num b, h => by rw [Nat.eq_of_beq_eq_true h]
-  | .val a, .val b, h => by rw [Nat.eq_of_beq_eq_true h]
-  | .mono a, .mono b, h => by rw [CCell.beq_eq h]
-  | .num _, .val _, h => by simp [CIdx.beq] at h
-  | .val _, .num _, h => by simp [CIdx.beq] at h
-  | .num _, .mono _, h => by simp [CIdx.beq] at h
-  | .mono _, .num _, h => by simp [CIdx.beq] at h
-  | .val _, .mono _, h => by simp [CIdx.beq] at h
-  | .mono _, .val _, h => by simp [CIdx.beq] at h
-
-/-- The slots a loop return's check picks: the parameters (`b = 0`), or the exit slots. -/
 theorem loop_slot {m ip : ℕ} {ei : CIdx} {b : ℕ} {ok : Bool}
     (h : (Nat.beq b 0 || (Nat.beq b 1 && CIdx.beq ei (.val 1) && ok)) = true) :
     cond (Nat.beq b 0) (retSlot m []) (exitSlot m ip) = retSlot m [] ∨

@@ -44,11 +44,6 @@ def CellChk (T : Tabs) (p lv r v off c : ℕ) : Bool :=
 theorem siteCell_eq (T : Tabs) (p r1 v off lv c : ℕ) : siteCell T p r1 v off lv c = CellChk T p lv r1 v off c :=
   rfl
 
-theorem gpow_zero : ofK (addressOfIndex 0) = 1 := by rw [addressOfIndex, pow_zero, ofK_one]
-
-theorem gpow_add (a b : ℕ) : ofK (addressOfIndex (a + b)) = ofK (addressOfIndex a) * ofK (addressOfIndex b) := by
-  rw [addressOfIndex, addressOfIndex, addressOfIndex, pow_add, ofK_mul]
-
 theorem facsOf_prodW {σ : Val} {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E} (hs : SlotOk σ sl w) :
     ∀ {l : List (ℕ × ℕ)} {fl : List (ℕ × ℕ × ℕ)}, facsOf sl l = some fl → prodW w l = facW σ fl
   | [], fl, h => by cases h; rfl
@@ -166,12 +161,6 @@ theorem sigCellX_valW (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ �
 
 /-! ## Slots at sites -/
 
-theorem slotW_of {l : List E} {b : ℕ} {a : E} (h : l[b]? = some a) : slotW l b = a := by
-  simp [slotW, List.getD, h]
-
-theorem slotW_append {l : List E} {b : ℕ} {a : E} (h : l[b]? = some a) (X : List E) : slotW (l ++ X) b = a :=
-  slotW_of (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp h).1, h])
-
 theorem argSlot_spec {args : List V} {b n o : ℕ} (h : argSlot args b = some (n, o)) :
     o = 0 ∧ args[b]? = some (V.n n) := by
   unfold argSlot at h
@@ -187,7 +176,7 @@ theorem argSlot_spec {args : List V} {b n o : ℕ} (h : argSlot args b = some (n
 theorem slotOk_arg (σ : Val) (args : List V) (X : List E) : SlotOk σ (argSlot args) (slotW (args.map σ ++ X)) := by
   intro b v o h
   obtain ⟨rfl, ha⟩ := argSlot_spec h
-  rw [slotW_append (by rw [List.getElem?_map, ha]; rfl), gpow_zero, mul_one]; rfl
+  rw [slotW_append_of (by rw [List.getElem?_map, ha]; rfl), gpow_zero, mul_one]; rfl
 
 /-- **A call's arguments and ghosts as slots**: a ghost named by a monomial of one value to the first power, shifted
 (`gSlot`), its word the monomial's. -/
@@ -267,7 +256,7 @@ theorem slotOk_ret (σ : Val) (m : ℕ) (vs : List V) :
       List.getElem?_map, hv']; rfl), vnum_eq hn, gpow_zero, mul_one]; rfl
   · rw [hb, Bool.cond_true] at h
     cases h
-    rw [slotW_append (by rw [List.getElem?_map, List.getElem?_range (blt_t hb)]; rfl), gpow_zero, mul_one]
+    rw [slotW_append_of (by rw [List.getElem?_map, List.getElem?_range (blt_t hb)]; rfl), gpow_zero, mul_one]
 
 /-- **A return's guarantees over values as slots**: slot `b` the value `nv[b]`'s word (`nvSlot`). -/
 theorem slotOk_nv (σ : Val) (nv : List ℕ) : SlotOk σ (nvSlot nv) (slotW (nv.map (vw σ))) := by

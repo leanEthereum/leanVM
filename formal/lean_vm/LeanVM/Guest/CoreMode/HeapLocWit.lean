@@ -67,11 +67,6 @@ theorem exObl_cellsEx {l : List CCell} {nx : Ex} (h : ExObl g.T S q (cellsEx l n
   · exact ⟨fun _ h ↦ (by cases h), h⟩
   · exact h
 
-theorem shift_shift (c : CCell) (a b : ℕ) : (c.shift a).shift b = c.shift (a + b) := by
-  simp [CCell.shift, Nat.add_assoc]
-
-theorem shift_zero (c : CCell) : c.shift 0 = c := by simp [CCell.shift]
-
 /-- **A cell in a residual's run** (kind 4, `subJ`): the run of `R[r1]`, live, holds the cell `c` where the residual
 does. -/
 theorem sub_w (h0 : B0 g.T) (hG : GoodAt g.T S q) {fs : List Fr} (hpo : PathOk g S fs) {x : ℕ}
@@ -371,10 +366,6 @@ theorem runs_obl {c S' lo hi d n : ℕ} {nx e : Ex} (h : runsNext c S' lo hi d n
       have := he.1 i (by simp only [nsub] at *; omega)
       rwa [dec_plus hpl, shift_shift, show d + d * i = d * (i + 1) by ring] at this
 
-theorem shift_valW_mul (c : CCell) (a b : ℕ) (w : ℕ → E) :
-    (c.shift a).valW w * ofK (addressOfIndex b) = c.valW w * ofK (addressOfIndex (a + b)) := by
-  rw [valW_shift, mul_assoc, ← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
-
 /-- **A run's witness** (`witROne`), then `nx`: the run `(c0, S', lo, hi)` written at `q`, from what is expected
 after it: inside a run in scope (`cov_run`), empty (its bounds one word), point by point (`ptsEx_obl`), inside a
 derived run (the residual `subR`), split at a symbolic index (`catM_ok`), merged (`mrg_ok`), split at a constant, or
@@ -489,7 +480,7 @@ theorem witRV_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) 
     subst h1
     refine ⟨fld x 169 18446744073709551616, yhi, j - fld x 369 1048576,
       by rw [dec_const h0 hJ]; exact rep_const (by unfold capE; omega), h2, by omega, by omega, ?_⟩
-    rw [dec_plus hpl, shift_valW_mul, ← Nat.mul_add, Nat.add_sub_cancel' (by omega)]
+    rw [dec_plus hpl, valW_shift_mul, ← Nat.mul_add, Nat.add_sub_cancel' (by omega)]
 
 /-- **A pointer fact needed** (kind 12, `dPf`), then `nx`: the cells at the offsets `[0, Z)` past the word at the
 cell `c` written, by a pointer fact row, a pointer run (`.mem`) or the word stored at `c` and the run past it
