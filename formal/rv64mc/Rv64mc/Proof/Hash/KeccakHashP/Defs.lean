@@ -162,14 +162,16 @@ theorem keccakHashRust_eq (bs : List (BitVec 8)) :
 
 /-- The data's bytes, apart from the stack, read through `KeepAll`. -/
 theorem data_bytes {top a : Word} {bs : List (BitVec 8)} {m M : MachineState} (hK : KeepAll env top m M)
-    (hb : BytesAt m a bs) (ho : env.Owned m top a bs.length) (hnx : (env.next m).toNat ≤ env.heapEnd.toNat) :
-    BytesAt M a bs := by
+    (hb : BytesAt m a bs) (ho : bs.length = 0 ∨ env.Owned m top a bs.length)
+    (hnx : (env.next m).toNat ≤ env.heapEnd.toNat) : BytesAt M a bs := by
   refine hb.keep fun k hk => hK _ ?_
   have := env.layout
   have h1 := hb.1
   unfold OffStack
   rw [toNat_add_lt (by omega)]
-  rcases ho.1 with h | h <;> omega
+  rcases ho with h | h
+  · omega
+  rcases h.1 with h | h <;> omega
 
 /-! ## The fixed facts -/
 
@@ -182,7 +184,7 @@ structure FxK (env : Env) (needC : Nat) (bs : List (BitVec 8)) (top : Word) (reg
   slot : DigestSlot env m top (regs .x10)
   len : regs .x12 = BitVec.ofNat 64 bs.length
   dat : BytesAt m (regs .x11) bs
-  down : env.Owned m top (regs .x11) bs.length
+  down : bs.length = 0 ∨ env.Owned m top (regs .x11) bs.length
   static : env.Static m
   nx : (env.next m).toNat ≤ env.heapEnd.toNat
   nal : env.nextAddr.toNat % 8 = 0

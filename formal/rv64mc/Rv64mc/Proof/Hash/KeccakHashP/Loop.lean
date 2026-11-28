@@ -52,7 +52,7 @@ theorem body_ok (C : CtxK env p i L needC G bud Q bs ret top rest regs m) {k : N
   have F := C.F
   have hroom := F.room; have h16 := F.al; have hly := env.layout
   have hS := hM.2.1
-  have hdat := F.dat; have hdown := F.down.1; have hnx := F.nx
+  have hdat := F.dat; have hnx := F.nx
   have hbl := hdat.1
   have hlenN : (regs .x12).toNat = bs.length := by rw [F.len, BitVec.toNat_ofNat]; omega
   have hsp : (top + 18446744073709551232#64).toNat = top.toNat - 384 := by
@@ -60,6 +60,7 @@ theorem body_ok (C : CtxK env p i L needC G bud Q bs ret top rest regs m) {k : N
   have hdM := data_bytes hM.2.2.2 hdat F.down hnx
   have hq : 136 * (bs.length / 136) ≤ bs.length := by omega
   have hjq : 136 * j + 136 ≤ bs.length := by omega
+  have hdown := (F.down.resolve_left (by omega)).1
   have hblk : blk.length = 136 := by rw [← hbk, List.length_take, List.length_drop]; omega
   have h11' : (regs .x11 + BitVec.ofNat 64 (136 * j)).toNat = (regs .x11).toNat + 136 * j :=
     toNat_add_lt (by omega)

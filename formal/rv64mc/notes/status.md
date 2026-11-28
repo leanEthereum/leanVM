@@ -70,7 +70,7 @@ Family totals are `class count/instructions`.
 | 115 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>>>::reserv...` | 10 | A | Table/AllocP8P1 `reserveOptionE` | env |
 | 117 | `<alloc::vec::Vec<verifier::field::K>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveK` | env |
 | 118 | `<alloc::raw_vec::RawVec<verifier::field::K>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_k`; with memcpy: Table/RuntimeP8P1 `growOne_k` | env |
-| 124 | `<alloc::vec::Vec<u8>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveU8` | env |
+| 124 | `<alloc::vec::Vec<u8>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveU8`; keeping the memory when it does not grow: Table/MerkleP8P2d `reserveU8K` (`ReserveSpecK`, Spec/Runtime/VecReserveKeep; `Proof/Runtime/ReserveK`) | env |
 | 125 | `<alloc::raw_vec::RawVec<u64>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_u64`; with memcpy: Table/RuntimeP8P1 `growOne_u64` | env |
 | 129 | `<alloc::raw_vec::RawVec<usize>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_usize`; with memcpy: Table/RuntimeP8P1 `growOne_usize` | env |
 | 141 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>> as alloc...` | 74 | D | - | - |
@@ -190,7 +190,7 @@ Family totals are `class count/instructions`.
 | 46 | `<verifier::hash::Digest>::from_halves` | 61 | A | Table/Hash `digestFromHalves` | none |
 | 56 | `<verifier::hash::Digest>::halves` | 19 | A | Table/Hash `digestHalves`; with memcpy: Table/HashP8P1 `digestHalves` | none |
 | 114 | `verifier::hash::keccak_f` | 391 | A | Table/HashP8P2b `keccakF` (windows-free `KeccakF.spec`, `Proof/Hash/KeccakFP/`); keeping `NEXT`: Table/HashP8P2c `keccakFN` (`KeccakF.specN`, also over `env`'s `hnext`); windowed: Table/HashP8P2 `keccakFW`, from the functional total contract `keccakFT2` (`Proof/Hash/KeccakF/`) | keccak tables (`Final/EnvFacts` `hk`); `hnext` for `keccakFN` |
-| 122 | `verifier::hash::keccak_hash` | 136 | A | Table/HashP8P2c `keccakHashS` (the corrected `KeccakHash.specS`, Spec/Hash/DigestStack; `Proof/Hash/KeccakHashP/`); `KeccakHash.spec` is false (Table/DigestScratch) | keccak tables (`hk`), env (`hnext`) |
+| 122 | `verifier::hash::keccak_hash` | 136 | A | Table/HashP8P2c `keccakHashS` (the corrected `KeccakHash.specS`, Spec/Hash/DigestStack; `Proof/Hash/KeccakHashP/`); `KeccakHash.spec` is false (Table/DigestScratch); empty data anywhere: Table/MerkleP8P2d `keccakHashE` (`KeccakHash.specE`, Spec/Hash/DigestEmpty; `KeccakHashP.okE`) | keccak tables (`hk`), env (`hnext`) |
 | 123 | `verifier::hash::xor_block` | 430 | A | Table/HashP8P2 `xorBlock`, under the corrected contract `XorBlock.specR` (`Spec/Hash/XorBlockR`, the block `Owned`; `XorBlock.spec` is false: `Table/XorBlockScratch`); keeping `NEXT`: Table/HashP8P2c `xorBlockN` (`XorBlock.specRN`) | none |
 | 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/HashP8P1 `digestWords` (windows-free, with memcpy proved); Table/HashP8P2 `digestWordsW` (windowed, `Proof/Bridge/DigestWordsW`); Table/Hash `digestWords` (over memcpy (223)) | none |
 
@@ -254,7 +254,7 @@ Family totals are `class count/instructions`.
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
 | 119 | `<verifier::merkle::MerklePath>::root` | 144 | C | Spec/Merkle/Merkle; Root.specS (Spec/Merkle/MerkleStack) is false too, through `hash_leaf`'s allocation: use Root.specA (Spec/Merkle/MerkleAlloc) | - |
-| 120 | `verifier::merkle::hash_leaf` | 53 | C | Spec/Merkle/Merkle; HashLeaf.specS (Spec/Merkle/MerkleStack) is false on a nonempty leaf (it allocates the leaf's bytes, moving `NEXT`): use HashLeaf.specA (Spec/Merkle/MerkleAlloc) | - |
+| 120 | `verifier::merkle::hash_leaf` | 53 | A | Table/MerkleP8P2d `hashLeafAl` (the corrected `HashLeaf.specAl`, Spec/Merkle/MerkleAligned: `specA`'s with a nonempty leaf aligned; `Proof/Merkle/HashLeafP`); HashLeaf.specS (Spec/Merkle/MerkleStack) is false on a nonempty leaf (it allocates the leaf's bytes, moving `NEXT`), and `specA` on a nonempty unaligned one (argued) | keccak tables (`hk`), env (`hnext`, `hend`) |
 | 121 | `verifier::merkle::hash_pair` | 111 | A | Table/MerkleP8P2d `hashPairS` (the corrected `HashPair.specS`, Spec/Merkle/MerkleStack; `Proof/Merkle/HashPairP`); the first `HashPair.spec`'s frame keeps its own stack | keccak tables (`hk`), env (`hnext`) |
 
 ### Verifier.Multilinear (A 8/336, C 6/546)
