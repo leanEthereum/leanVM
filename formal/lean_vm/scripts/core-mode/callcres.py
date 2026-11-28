@@ -4,7 +4,7 @@ the check without calls leaves uncovered), with the inference's index rules (`id
 residuals of a family the honest instances make true (`CoreMode.resFam`, sound in `EndExecCoreRes.lean`).
 
 `extend(out, why, S)` adds them to `callc.results()`'s."""
-import os, re, sys, collections
+import os, re, sys, collections, contextlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import infer as I  # noqa: E402
@@ -729,8 +729,19 @@ def leaf_candidates():
                   (heap.Fn(k).run().fail is not None or (k in S and S[k]['postP']) or callc.has_fa(I.CORE[k][1])))
 
 
-def extend(out, why, S, verbose=False):
-    """`callc`'s results, with the bodies it closes only with residuals of families."""
+def feature_sets(k, saved):
+    """The feature sets `k`'s certificate is solved under, in order: these features, then the check with calls' own
+    (`saved`: `ptr`, `pfr`), then the arms' growing blocks (`armblock`, `ab`), each with residuals of families; `nohs`:
+    no upper bound met by its next's fact, whose residual is of no family; a dispatch's returned pointer (`retP`,
+    `retM`: `vp`) with a loop's runs at its conditional entry (`callIfR`); then its rule file's."""
+    return (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'jt'},
+            FEATURES | {'dup', 'nohs'}, FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ())
+
+
+@contextlib.contextmanager
+def hooked():
+    """`callc`'s solver with the families' hooks (a strided table's reads, the selectors', exponents' and each
+    function's own facts) and these features; yields the features before, which it restores."""
     import callc
     saved = set(I.F)
     I.F.clear()
@@ -740,28 +751,44 @@ def extend(out, why, S, verbose=False):
     basef, EM.Solver.fact = sel_facts(EM)
     _, EM.Solver.fact = expq_facts(EM)
     _, EM.Solver.fact = fn_facts(EM)
-    got, lost = {}, collections.Counter()
-    def one(k):
-        # these features, then the check with calls' own (`ptr`, `pfr`), then the arms' growing blocks
-        # (`armblock`, `ab`), each with residuals of families; `nohs`: no upper bound met by its next's fact, whose
-        # residual is of no family; a dispatch's returned pointer (`retP`, `retM`: `vp`) with a loop's runs at its
-        # conditional entry (`callIfR`)
-        r, err = None, None
-        for feats in (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'jt'},
-                      FEATURES | {'dup', 'nohs'}, FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ()):
+    try:
+        yield saved
+    finally:
+        I.F.clear()
+        I.F.update(saved)
+        EM.Solver.pt = base
+        EM.Solver.fact = basef
+
+
+def solve(k, saved, f):
+    """`f()` under `k`'s feature sets in turn (`feature_sets`), inside `hooked`: `(its value, None)` at the first that
+    raises no `callc.No`, else `(None, the first failure)`."""
+    import callc
+    err = None
+    try:
+        for feats in feature_sets(k, saved):
             I.F.clear()
             I.F.update(feats)
             try:
-                r = callc.infer_one(k, S, allow=lambda k, res: res_ok(k, res, S))
-                break
+                return f(), None
             except callc.No as e:
                 err = err or e
+    finally:
         I.F.clear()
         I.F.update(FEATURES)
-        if r is not None:
-            r['text'] = callc.ldata(k, r)
-        return r, err
-    try:
+    return None, err
+
+
+def extend(out, why, S, verbose=False):
+    """`callc`'s results, with the bodies it closes only with residuals of families."""
+    import callc
+    got, lost = {}, collections.Counter()
+    with hooked() as saved:
+        def one(k):
+            r, err = solve(k, saved, lambda: callc.infer_one(k, S, allow=lambda k, res: res_ok(k, res, S)))
+            if r is not None:
+                r['text'] = callc.ldata(k, r)
+            return r, err
         cands = [k for k in callc.candidates() if k not in out] + [k for k in leaf_candidates() if k not in out]
         callc.fa_past_all(cands)
         # each candidate on its own, in worker processes (`pmap.py`)
@@ -770,11 +797,6 @@ def extend(out, why, S, verbose=False):
                 lost[str(err).split(':')[0]] += 1
                 continue
             got[k] = r
-    finally:
-        I.F.clear()
-        I.F.update(saved)
-        EM.Solver.pt = base
-        EM.Solver.fact = basef
     for k, r in got.items():
         out[k] = r
     if verbose:

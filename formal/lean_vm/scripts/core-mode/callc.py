@@ -778,7 +778,7 @@ def exp_bounds(h, args, body, np, expc, k=None, acc=None):
 
 def infer_one(k, S, allow=None, hcsig=None, sel=None):
     """`hcsig`: callees whose contract is their own heap signature (`callhc.py`), by stable name: their signature
-    as is (`CFun.hcs`), no translation. `sel = (x, n)`: each arm `r` of the parameter selector `V.n x` solved at the
+    as is (`CFun.hcs`), no translation. `sel = (x, n)`: each arm `r` of the selector `V.n x` solved at the
     root `arm x r` (`heapc.at_sel`, `HLoc.okArm`), the arms' certificates returned unmerged and unchecked (`certs`)."""
     EM = _em()
     params, body = CORE[k]

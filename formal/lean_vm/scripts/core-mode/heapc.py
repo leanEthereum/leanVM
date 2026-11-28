@@ -20,14 +20,14 @@ DB = 1 << 19   # value `DB + k` is the word at the cell `ders[k]` (`HCert.ders`)
 
 # ---- monomials (`CoreMode/Heap.lean`)
 
-# a body checked at arm `r` of the parameter selector `V.n x` (`HLoc.okArm`), `(x, r)`: the path holds `arm x r` from
+# a body checked at arm `r` of the selector `V.n x` (`HLoc.okArm`), `(x, r)`: the path holds `arm x r` from
 # the root, and `x`'s monomial is `g^r` (its word, `HLoc`'s kind 10 `lv = 1`)
 SEL = None
 
 
 @contextlib.contextmanager
 def at_sel(x, r):
-    """Passes and checks at arm `r` of the parameter selector `V.n x` (`SEL`)."""
+    """Passes and checks at arm `r` of the selector `V.n x` (`SEL`)."""
     global SEL
     SEL = (x, r)
     try:

@@ -11,12 +11,11 @@ does not cover yet is left out (`--scan` tallies why).
 
 Per certificate: the tables, the stream cut at top-level statements into pieces of about `UNIT` positions and items,
 each piece's items (`HLoc.items`) and walk (`HLoc.pieceOk`, the last `HLoc.walkOk`) checked by the kernel, chained
-into `okBody`, `okLoop` or, for a split, each arm's `okBody` into `okSplit`, or, at a dispatch's parameter selector
-`x`, each arm `r`'s `okArm` into `okSel` (the arm solved at the root `arm x r`, `x`'s monomial `g^r`, its word's row
-kind 10 `lv = 1`; `sel_certs`): `Fn.«f».heap_okL`. The modules are
-`GenHL/` (this script's alone): a pack's functions share modules `GenHL/<pack>/Heap<i>.lean`, each of about `BUDGET`
-units; a function over `BUDGET` has its own, `GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces'
-checks) and `Ok.lean` (the chain).
+into `okBody`, `okLoop` or, for a split, each arm's `okBody` into `okSplit`, or, at a dispatch's selector `x`, each
+arm `r`'s `okArm` into `okSel` (the arm solved at the root `arm x r`, `x`'s monomial `g^r`, its word's row kind 10
+`lv = 1`; `sel_certs`): `Fn.«f».heap_okL`. The modules are `GenHL/` (this script's alone): a pack's functions share
+modules `GenHL/<pack>/Heap<i>.lean`, each of about `BUDGET` units; a function over `BUDGET` has its own,
+`GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks) and `Ok.lean` (the chain).
 
 Usage (from formal/lean_vm): python3 -I scripts/core-mode/heaploc.py [--check] [--scan] [--fn NAME,...]
 [--pack PACK,...] (`--fn` and `--pack` write those functions' modules only, removing none)
@@ -42,14 +41,15 @@ OUT = os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'CoreMode', 'GenHL')
 HEADER = genfiles.header('core-mode/heaploc.py')
 
 # the functions whose heap check stays `heapOkC`'s (`CoreMode.heapOkC_spec`, in the core route's modules), each with
-# what the items do not express yet
+# what the items would need to cover it
 HEAPC = {
-    'check_opening_terminal': 'dispatches on 9 independent selectors, which the walk does not split',
-    'verify_tables': 'dispatches on 18 independent selectors, which the walk does not split',
-    'verify_sub': 'dispatches on two selectors that are no parameters, and passes a constant ghost word to a callee',
-    'rs_eq_run': 'its arms need a run rebased backward with constant bounds, at a selector that is no parameter',
-    'shared_selector_tables': 'its arms need a bound between monomials that its dispatch on a product does not give',
-    'verify_keccak': "its loads read runs a callee's `postQ` promotes, which need a table of runs at words",
+    'check_opening_terminal': 'a walk split at each of its 9 independent selectors (94 dispatches)',
+    'verify_tables': 'a walk split at each of its 18 independent selectors (108 dispatches)',
+    'verify_sub': 'a walk split at its two selectors that are no parameters, and a constant ghost word at a call',
+    'rs_eq_run': 'kind 18 `lv = 5` rebasing backward with constant bounds (`Q.hi` below `R.hi`)',
+    'shared_selector_tables': "a bound between monomials from its dispatch on a product, which no arm's root gives",
+    'verify_keccak': "a table of runs at words, for the runs a callee's `postQ` promotes at a load",
+    'verify_bus_gkr': 'kind 18 `lv = 1` with `Q` inside `R` by coverage bounds (as kind 6), not only by a `subR`',
 }
 
 # a piece's and a module's size, in positions plus items
@@ -1472,6 +1472,9 @@ class Gen:
             st.env[i] = C.baseC(i)
         for i in range(m):
             st.re[i] = self.brow(i, 0)
+        if C.SEL is not None and C.SEL[0] >= m:
+            # a selector that is no parameter: its word's row from the root as well, where the path has its arm
+            self.brow(C.SEL[0], 0)
         ms = C.monos(st.env, self.params) + [C.baseC(C.GB + j) for j in range(G.ghosts)]
         for p in C.instPP(ms, G.preP):
             st.rpf[st.n] = self.row('PF', (self.cell(p[0]), rng_got(p[1]), FULL))
@@ -1999,10 +2002,9 @@ def big(files, pack, f):
 
 def sel_of(k, H):
     """A body checked arm by arm at its dispatch's selector (`HLoc.okSel`): `(x, n)` of its first top-level dispatch, on
-    a parameter `V.n x`, of `n` arms, the certificate not split; else `None`."""
-    params, body = I.CORE[k]
-    d = next((s for s in body if s[0] == 'dispatch'), None)
-    return (d[1], len(d[2])) if d and d[1] < len(params) and not getattr(H, 'arms', None) else None
+    `V.n x`, of `n` arms, the certificate not split; else `None`."""
+    d = next((s for s in I.CORE[k][1] if s[0] == 'dispatch'), None)
+    return (d[1], len(d[2])) if d and not getattr(H, 'arms', None) else None
 
 
 def strip(q, c):
@@ -2015,40 +2017,45 @@ def strip(q, c):
 
 def sel_certs(k, sel, H0, rk):
     """Each arm `r`'s certificate of `k` at its selector `sel = (x, n)` (`HLoc.okArm`), solved at the root `arm x r`
-    (`callc.infer_one`), on the shared certificate `H0`: its residuals (an arm's is `H0`'s, up to the root's
-    condition), signature, reads' keys and offsets, ghost words (an arm's among `H0`'s), frame run cells, words at
-    cells and continuations."""
+    (`callc.infer_one`) under the route's feature sets and hooks (`callcres.solve`), on the shared certificate `H0`:
+    its residuals (an arm's is `H0`'s, up to the root's condition), signature, reads' keys and offsets, ghost words (an
+    arm's among `H0`'s), frame run cells, words at cells and continuations."""
     import callc
+    import callcres
     import route
     if rk.get('hcs'):
         raise Unsup('sel-hcs')
-    try:
-        As = callc.infer_one(k, route.sigs(), allow=lambda *a: True, sel=sel)['certs']
-    except callc.No as e:
-        raise Unsup('sel: ' + str(e).split(':')[0])
+    S = route.sigs()
     EM = callc._em()
-    out = []
-    for r, A in enumerate(As):
-        c = ('arm', sel[0], r)
-        norm = [strip(q, c) for q in H0.res]
 
-        def idx(j, A=A, c=c, norm=norm):
-            q = A.res[j]
-            if q in H0.res:
-                return H0.res.index(q)
-            if strip(q, c) not in norm:
-                raise Unsup('sel-res')
-            return norm.index(strip(q, c))
-        B = C.HCert(H0.sig)
-        B.res, B.gargs, B.fas, B.ders, B.dups = H0.res, H0.gargs, H0.fas, H0.ders, H0.dups
-        B.reads = {key: EM.wit_res(w, idx) for key, w in A.reads.items()}
-        B.calls = [[EM.wit_res(w, idx) for w in ws] for ws in A.calls]
-        B.rets = [[EM.wit_res(w, idx) for w in ws] for ws in A.rets]
-        B.divs, B.hvs, B.eqs = A.divs, A.hvs, A.eqs
-        if set(A.reads) != set(H0.reads) or vars(A.sig) != vars(H0.sig) or any(g not in H0.gargs for g in A.gargs) or \
-                [A.fas, A.ders, A.dups] != [H0.fas, H0.ders, H0.dups]:
-            raise Unsup('sel-shared')
-        out.append(B)
+    def arms():
+        out = []
+        for r, A in enumerate(callc.infer_one(k, S, sel=sel)['certs']):
+            c = ('arm', sel[0], r)
+            norm = [strip(q, c) for q in H0.res]
+
+            def idx(j, A=A, c=c, norm=norm):
+                q = A.res[j]
+                if q in H0.res:
+                    return H0.res.index(q)
+                if strip(q, c) not in norm:
+                    raise callc.No('sel-res')
+                return norm.index(strip(q, c))
+            if set(A.reads) != set(H0.reads) or vars(A.sig) != vars(H0.sig) or \
+                    any(g not in H0.gargs for g in A.gargs) or [A.fas, A.ders, A.dups] != [H0.fas, H0.ders, H0.dups]:
+                raise callc.No('sel-shared')
+            B = C.HCert(H0.sig)
+            B.res, B.gargs, B.fas, B.ders, B.dups = H0.res, H0.gargs, H0.fas, H0.ders, H0.dups
+            B.reads = {key: EM.wit_res(w, idx) for key, w in A.reads.items()}
+            B.calls = [[EM.wit_res(w, idx) for w in ws] for ws in A.calls]
+            B.rets = [[EM.wit_res(w, idx) for w in ws] for ws in A.rets]
+            B.divs, B.hvs, B.eqs = A.divs, A.hvs, A.eqs
+            out.append(B)
+        return out
+    with callcres.hooked() as saved:
+        out, err = callcres.solve(k, saved, arms)
+    if out is None:
+        raise Unsup('sel: ' + str(err).split(':')[0])
     return out
 
 
