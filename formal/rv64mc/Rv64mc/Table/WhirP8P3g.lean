@@ -8,13 +8,17 @@
 
   ## Main results
 
-  * `subspaceAtFT`, `inducedWeightF`, `inducedWeightW`, `gluedWeightEvaluateF`, `gluedWeightEvaluateW`
+  * `subspaceAtFT`, `inducedWeightF`, `inducedWeightW`, `gluedWeightEvaluateF`, `gluedWeightEvaluateW`,
+    `evaluateBasisF`, `evaluateBasisW`
 -/
 
 import Rv64mc.Table.WhirP8P3f
 import Rv64mc.Table.MultilinearT6e
 import Rv64mc.Proof.Whir.InducedWeightW
 import Rv64mc.Proof.Whir.GluedWeightEvaluateW
+import Rv64mc.Proof.Whir.EvaluateBasisW
+import Rv64mc.Table.WhirP8P3c
+import Rv64mc.Table.DotT2
 
 namespace Rv64mc.Table.WhirP8P3g
 
@@ -71,6 +75,26 @@ theorem gluedWeightEvaluateW (hd : FieldT.ClmulTable env)
       Needs.Verifier.Whir.GluedWeight.Evaluate :=
   GluedWeightEvaluateW.ofT (gluedWeightEvaluateF env hd hnext hend)
 
+/-- `verify_stacked_opening`'s closure `evaluate_basis` (function 88) computes `StackedOpening.basisRust`. -/
+theorem evaluateBasisF (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    EvaluateBasisW.FnT env (liftProg fns) Idx.Verifier.VerifyStackedOpening.Closure1
+      Needs.Verifier.VerifyStackedOpening.Closure1 :=
+  EvaluateBasisW.total env _ _ _ Verifier.VerifyStackedOpening.Closure1.tmpl_eq
+    Verifier.VerifyStackedOpening.Closure1.wf (by decide) (by decide) (by decide) (by decide) (by decide)
+    (RuntimeT.alloc env hnext hend) (AllocT.reserveE env hnext hend) (RuntimeT.handleError env)
+    (WhirP8P3c.stackWeightEvaluateF env hnext hend hd) (DotT2.dotOwn env hd)
+
+/-- **Its windowed partial contract** (`StackedOpening.BasisPre` with `EvaluateBasisT.PreT`, post
+    `StackedOpening.BasisPost`). -/
+theorem evaluateBasisW (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    EvaluateBasisW.specW env (liftProg fns) Idx.Verifier.VerifyStackedOpening.Closure1
+      Needs.Verifier.VerifyStackedOpening.Closure1 :=
+  EvaluateBasisW.ofT (evaluateBasisF env hd hnext hend)
+
 end Rv64mc.Table.WhirP8P3g
 
 /-- info: 'Rv64mc.Table.WhirP8P3g.subspaceAtFT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -92,3 +116,11 @@ end Rv64mc.Table.WhirP8P3g
 /-- info: 'Rv64mc.Table.WhirP8P3g.gluedWeightEvaluateW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.WhirP8P3g.gluedWeightEvaluateW
+
+/-- info: 'Rv64mc.Table.WhirP8P3g.evaluateBasisF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3g.evaluateBasisF
+
+/-- info: 'Rv64mc.Table.WhirP8P3g.evaluateBasisW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3g.evaluateBasisW

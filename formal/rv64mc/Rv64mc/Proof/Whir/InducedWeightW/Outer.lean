@@ -74,6 +74,7 @@ theorem at_sealed {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : AtFT 
     (fun _ _ _ _ ⟨⟨h1, h2, h3, h4, hP, h5⟩, hw⟩ => ⟨⟨h1, h2, h3, h4, ⟨hP.1, atS.mp hP.2⟩, h5⟩, hw⟩)
     (fun _ _ _ _ _ _ _ ⟨⟨ha, hf, hs, hq⟩, hc⟩ => ⟨⟨ha, hf, hs, ⟨hq.1, atQ.mpr hq.2⟩⟩, hc⟩) fun _ _ _ _ _ _ _ h => h
 
+-- Raised: one executor run from the outer head through `Subspace::at` to three stops on six paths.
 set_option maxHeartbeats 1000000 in
 set_option rv_sym.heap true in
 /-- **The outer loop with values**, from its head: query `c - d`'s weight and word read, `Subspace::at` into
