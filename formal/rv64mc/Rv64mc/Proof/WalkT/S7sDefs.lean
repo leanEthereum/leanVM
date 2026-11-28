@@ -58,9 +58,10 @@ def J569s : Inv := fun env ret top regs m R M =>
     (∃ c, VecOk env M c (R .x12) (R .x13)) ∧
     VecOk env M (R .x25) (M.getMem (top + 18446744073709551424#64)) (M.getMem (top + 18446744073709551432#64))
 
-/-- **The push keeps `J585`'s memory facts**, `push_ok` from `H5` in place of `FreshC`: from `J569s`'s at `M`, after the six stores of the outputs' claim at
-    `q + 48 n` (its point's header, `4`, two words), the frame objects with `n + 1` claims (`n + 1` being the word at
-    `sp + 0x70` plus `3`), the point's header at `sp + 0x440`, the slices. -/
+/-- **The push keeps `J585`'s memory facts**, `push_ok` from `H5` in place of `FreshC`: from `J569s`'s at `M`, after
+    the six stores of the outputs' claim at `q + 48 n` (its point's header, `4`, two words), the frame objects with
+    `n + 1` claims (`n + 1` being the word at `sp + 0x70` plus `3`), the point's header at `sp + 0x440`, the
+    slices. -/
 theorem push_okS {ret top n v25 v23 v24 r12 r13 : Word} {regs : Reg → Word} {m : MachineState}
     (hB : BaseM env ret top regs m M) (hR7 : R7 env top regs M n)
     (hlt : n.toNat < (M.getMem (top + 18446744073709551320#64)).toNat)
