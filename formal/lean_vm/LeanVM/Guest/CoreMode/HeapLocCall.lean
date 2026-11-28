@@ -263,8 +263,8 @@ theorem exSem_cellsEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop
 theorem exSem_witAt {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {g : G} {fs : List Fr} {x cw : ℕ}
     {nx e : Ex} (h : witAt g fs x cw nx = some e) (hn : ExSem g.T σ P Pq nx) : ExSem g.T σ P Pq e := by
   rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, -, rfl⟩ |
-    ⟨-, -, -, rfl⟩
-  exacts [hn, exSem_cellsEx hn, hn, hn, hn, hn]
+    ⟨-, -, -, rfl⟩ | ⟨-, -, -, rfl⟩
+  exacts [hn, exSem_cellsEx hn, hn, hn, hn, hn, hn]
 
 theorem exSem_pts {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S n : ℕ} {nx e : Ex}
     (h : ptsNext c S n nx = some e) (hn : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by

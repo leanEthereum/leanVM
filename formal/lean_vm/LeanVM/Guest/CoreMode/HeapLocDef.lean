@@ -67,10 +67,10 @@ theorem pk3V_eq {d a b : V} {c : ℕ} (h : pk3V d a b c = true) :
     exact ⟨by congr 1; omega, by congr 1; omega, by congr 1; omega⟩
   · cases h
 
-/-- What may be expected at an atom: nothing, witnesses, a join's sources. -/
+/-- What may be expected at an atom: nothing, witnesses of cells and runs, a join's sources. -/
 def ExA : Ex → Prop
-  | .rdef .. | .qdef .. | .witR .. | .runs .. | .witQ .. | .fac .. | .ptsP .. => False
-  | .cells _ nx | .mem _ _ nx | .pts _ _ _ nx => ExA nx
+  | .rdef .. | .qdef .. | .witQ .. | .fac .. | .ptsP .. => False
+  | .cells _ nx | .mem _ _ nx | .pts _ _ _ nx | .witR _ _ _ _ nx | .runs _ _ _ _ _ _ nx => ExA nx
   | _ => True
 
 theorem exA_cellsEx {l : List CCell} {nx : Ex} (h : ExA nx) : ExA (cellsEx l nx) := by
@@ -79,8 +79,8 @@ theorem exA_cellsEx {l : List CCell} {nx : Ex} (h : ExA nx) : ExA (cellsEx l nx)
 theorem exA_witAt {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g fs x cw nx = some e) (hn : ExA nx) :
     ExA e := by
   rcases witAt_cases h with ⟨-, rfl⟩ | ⟨-, -, l, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, -, rfl⟩ | ⟨-, -, -, rfl⟩ |
-    ⟨-, -, -, rfl⟩
-  exacts [hn, exA_cellsEx hn, hn, hn, hn, hn]
+    ⟨-, -, -, rfl⟩ | ⟨-, -, -, rfl⟩
+  exacts [hn, exA_cellsEx hn, hn, hn, hn, hn, hn]
 
 theorem exA_ptsNext {c S n : ℕ} {nx e : Ex} (h : ptsNext c S n nx = some e) (hn : ExA nx) : ExA e := by
   unfold ptsNext at h
@@ -88,10 +88,29 @@ theorem exA_ptsNext {c S n : ℕ} {nx e : Ex} (h : ptsNext c S n nx = some e) (h
   · cases h; exact hn
   · obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
 
+theorem exA_ptsEx {c S lo hi : ℕ} {nx e : Ex} (h : ptsEx c S lo hi nx = some e) (hn : ExA nx) : ExA e := by
+  unfold ptsEx at h
+  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  · cases h; exact hn
+  · rw [Exec.natSeq_eq] at h; obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
+
+theorem exA_runsNext {c S lo hi d n : ℕ} {nx e : Ex} (h : runsNext c S lo hi d n nx = some e) (hn : ExA nx) :
+    ExA e := by
+  unfold runsNext at h
+  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  · cases h; exact hn
+  · obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
+
+theorem exA_witRV {g : G} {q : ℕ} {fs : List Fr} {x c0 S lo hi : ℕ} {nx e : Ex} (h : WitRV g q fs x c0 S lo hi nx e)
+    (hn : ExA nx) : ExA e := by
+  cases h with
+  | pts _ _ _ _ _ he => exact exA_ptsEx he hn
+  | _ => exact hn
+
 theorem exA_srcEx (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : ExA (srcEx r lv l) := by
   unfold srcEx; split <;> trivial
 
-/-- **At an atom** nothing but a witness or a join's sources is expected. -/
+/-- **At an atom** nothing but witnesses or a join's sources is expected. -/
 theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 : Cn} {cu0 : Cur} {cn : Cn} {cu : Cur}
     {L : List ℕ} {ex : Ex} (h : Path g q (some (.atom a)) c pp fs cn0 cu0 .none L cn cu ex) : ExA ex := by
   induction h with
@@ -100,12 +119,12 @@ theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 
     cases one_view ho with
     | wit he => exact exA_witAt he trivial
     | pts hn he => exact exA_witAt he (exA_ptsNext hn ih)
-    | runs => exact ih.elim
+    | runs hn h => exact exA_witRV h (exA_runsNext hn ih)
     | ptsP => exact ih.elim
     | ptsQ => exact ih.elim
     | mem => exact ih
     | cells => exact exA_cellsEx ih
-    | witR => exact ih.elim
+    | witR h => exact exA_witRV h ih
     | witQ => exact ih.elim
     | rdef => exact ih.elim
     | qdef => exact ih.elim

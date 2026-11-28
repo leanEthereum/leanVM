@@ -501,7 +501,7 @@ theorem loopRetItem_view {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : �
 /-- **A witness's outcomes** (`witAt`): a read's witness, a cell among a residual's cells (kind 18, their witnesses
 next), a cell past the word at a pointer run's cell (kind 30, that cell's membership next) or at a pointer fact's
 cell (kind 30, `hv = 1`), a cell of a run extended by the point after it (kind 31, `hv = 3`, its witness next) or by
-the points before it (kind 31, their witnesses next). -/
+the points before it (kind 31, their witnesses next), or a cell of a run witnessed next (kind 3, `hv = 2`). -/
 theorem witAt_cases {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g fs x cw nx = some e) :
     (witOne g fs x cw = true ∧ e = nx) ∨
       (x % 32 = 18 ∧ fld x 25 18446744073709551616 = cw ∧ ∃ l, permJ g (pathG g fs) x = some l ∧ e = cellsEx l nx) ∨
@@ -512,7 +512,10 @@ theorem witAt_cases {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g
         e = .pts (fld x 233 18446744073709551616) 1 1 nx) ∨
       (x % 32 = 31 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 ≠ 3 ∧
         e = .pts (lane g.T.R (5 * fld x 89 1048576) - lane g.T.R (5 * fld x 89 1048576 + 1))
-          (lane g.T.R (5 * fld x 89 1048576 + 1)) (cond (Nat.beq (fld x 301 16) 2) 2 1) nx) := by
+          (lane g.T.R (5 * fld x 89 1048576 + 1)) (cond (Nat.beq (fld x 301 16) 2) 2 1) nx) ∨
+      (x % 32 = 3 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 = 2 ∧
+        e = .witR (fld x 233 18446744073709551616) (fld x 149 1048576) (fld x 369 1048576)
+          (lane g.T.F (4 * fld x 109 1048576 + 1)) nx) := by
   unfold witAt at h
   rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
   · exact .inl ⟨h1, (Option.some.inj h).symm⟩
@@ -524,11 +527,14 @@ theorem witAt_cases {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g
   · rcases cond_or h with ⟨h1, h⟩ | ⟨h1, h⟩
     · exact .inr (.inr (.inr (.inl ⟨beq_t h30, beq_t hc, beq_t h1, (Option.some.inj h).symm⟩)))
     · exact .inr (.inr (.inl ⟨beq_t h30, beq_t hc, beq_f h1, (Option.some.inj h).symm⟩))
-  · simp only [natSeq_eq] at h
-    obtain ⟨h31, h⟩ := cond_none h
-    rcases cond_or h with ⟨h3, h⟩ | ⟨h3, h⟩
+  simp only [natSeq_eq] at h
+  rcases cond_or h with ⟨h31, h⟩ | ⟨-, h⟩
+  · rcases cond_or h with ⟨h3, h⟩ | ⟨h3, h⟩
     · exact .inr (.inr (.inr (.inr (.inl ⟨beq_t h31, beq_t hc, beq_t h3, (Option.some.inj h).symm⟩))))
-    · exact .inr (.inr (.inr (.inr (.inr ⟨beq_t h31, beq_t hc, beq_f h3, (Option.some.inj h).symm⟩))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inl ⟨beq_t h31, beq_t hc, beq_f h3, (Option.some.inj h).symm⟩)))))
+  · obtain ⟨h3, h⟩ := cond_some h
+    simp only [Bool.and_eq_true] at h3
+    exact .inr (.inr (.inr (.inr (.inr (.inr ⟨beq_t h3.1, beq_t hc, beq_t h3.2, h.symm⟩)))))
 
 /-- **A run witness's outcomes** (`witROne`) for the run `(c0, S, lo, hi)`, then `nx`: inside a run in scope
 (kind 6), empty (kind 27, `lv = 1`), point by point (kind 27), inside a derived run (kind 18, `lv = 1`), split at a

@@ -13,15 +13,16 @@ public import LeanVM.Guest.CoreMode.HeapLocFact
 /-!
 # Witnesses
 
-`ExObl`: what the items after an expectation establish at `q` (`steps_obl`), given the rows live there, the
-branch conditions and residuals (`PathOk`) and the site's guard (`Gd`): a witness's cell written (`witAt_w`: kinds 0
-to 5, `witItem_w`, kind 4 through a residual, `sub_w`; kind 18 among a residual's cells; kind 30 past the word at a
-pointer run's cell, in its offset range (`QR`) or at a pointer fact's, `pfr_parts`; kind 31 a cell of a run or a point
-before it, `prep_w`), a run written (`witRV_obl`: kind 6, `cov_run`; kind 27 point by point, `ptsEx_obl`, `pts_obl`, or
-empty; kind 18 inside a derived run, split, merged, `runs_obl`, or rebased), a cell of a pointer run (`.mem`), a
-pointer fact (kind 12, `pf_obl`), a pointer run (kind 26, its offsets `offsK`; kind 27 cell by cell, `ptsPEx_obl`,
-`ptsP_obl`), a product's word its factors' (kind 23). So each point, run, pointer fact and pointer run a statement
-needs is written at its slots (`steps_pre`, a needed pointer run's offsets by `qNeed_spec`).
+`ExObl`: what the items after an expectation establish at `q` (`steps_obl`), given the rows live there, the branch
+conditions and residuals (`PathOk`) and the site's guard (`Gd`): a witness's cell written (`witAt_w`: kinds 0 to 5,
+`witItem_w`, kind 4 through a residual, `sub_w`; kind 18 among a residual's cells; kind 30 past the word at a pointer
+run's cell, in its offset range (`QR`) or at a pointer fact's, `pfr_parts`; kind 31 a cell of a run or a point before
+it, `prep_w`, or the point after it, `app_w`; kind 3 a cell of a run witnessed next, `der_in`), a run written
+(`witRV_obl`: kind 6, `cov_run`; kind 27 point by point, `ptsEx_obl`, `pts_obl`, or empty; kind 18 inside a derived run,
+split, merged, `runs_obl`, or rebased), a cell of a pointer run (`.mem`), a pointer fact (kind 12, `pf_obl`), a pointer
+run (kind 26, its offsets `offsK`; kind 27 cell by cell, `ptsPEx_obl`, `ptsP_obl`), a product's word its factors' (kind
+23). So each point, run, pointer fact and pointer run a statement needs is written at its slots (`steps_pre`, a needed
+pointer run's offsets by `qNeed_spec`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -246,7 +247,7 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
     {x cw : ℕ} {nx e : Ex} (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q) (hg : GdX S (x % 32) x)
     (h : witAt g fs x cw nx = some e) (he : ExObl g.T S q e) : S.Hd (.w (dec g.T cw)) q ∧ ExObl g.T S q nx := by
   rcases witAt_cases h with ⟨h1, rfl⟩ | ⟨hk, hc, l, hl, rfl⟩ | ⟨hk, hc, hv, rfl⟩ | ⟨hk, hc, hv, rfl⟩ |
-    ⟨hk, hc, hv, rfl⟩ | ⟨hk, hc, hv, rfl⟩
+    ⟨hk, hc, hv, rfl⟩ | ⟨hk, hc, hv, rfl⟩ | ⟨hk, hc, hv, rfl⟩
   · exact ⟨witOne_w h0 hp hG hpo hIx hxq hg h1, he⟩
   · obtain ⟨hall, hnx⟩ := exObl_cellsEx he
     refine ⟨?_, hnx⟩
@@ -291,6 +292,11 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
   · obtain ⟨hq, hnx⟩ := he
     rw [← hc]
     exact ⟨prep_w h0 hp hG hIx hxq hk hv (hg (by unfold GdK; omega)) hq, hnx⟩
+  · obtain ⟨hrun, hnx⟩ := he
+    have hw := item_wit hIx (by omega)
+    rw [hk, hxq] at hw
+    rw [← hc]
+    exact ⟨hrun _ (der_in h0 hp hG hv (hk ▸ hg) hw), hnx⟩
 
 /-- **The witnesses of a run's cells from `c`, `S` apart** (`ptsNext`): the first written, the rest and `nx` from
 what is expected after it. -/
@@ -588,7 +594,7 @@ theorem one_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
     exact ptsP_obl he (hZ ▸ fld_lt _ _ _ (by norm_num)) hw hnx
   | ptsQ _ _ _ hlo hhi he => exact ptsPEx_obl h0 hlo hhi he h
   | mem hk hv hc hr =>
-    obtain ⟨hr1, hl, hin⟩ := witItem_run h0 hp hG hk hg (hxq ▸ item_wit hIx (by omega))
+    obtain ⟨hr1, hl, hin⟩ := witItem_run h0 hp hG hk (by omega) hg (hxq ▸ item_wit hIx (by omega))
     rw [hv, show Nat.beq 1 1 = true from rfl] at hr1 hl hin
     rw [← hc, ← hr]
     exact ⟨⟨hr1, hl, hin⟩, h⟩

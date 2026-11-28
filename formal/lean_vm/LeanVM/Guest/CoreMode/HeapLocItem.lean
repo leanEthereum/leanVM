@@ -359,10 +359,10 @@ theorem runIn (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k r2 c 
 /-- The run of row `r` of `Q` (`b`) or `R`. -/
 def rowRun (T : Tabs) (b : Bool) (r : ℕ) : PRun := cond b (qrOf T r) (runOf T r)
 
-/-- **A cell of a run row** (kinds 2, 3, 5): row `r1` of `Q` (`hv = 1`) or `R`, below its count and live at `q`,
-has the cell `c`. -/
+/-- **A cell of a run row** (kinds 2, 3, 5, `hv ≠ 2`): row `r1` of `Q` (`hv = 1`) or `R`, below its count and live
+at `q`, has the cell `c`. -/
 theorem witItem_run (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k r1 c : ℕ}
-    (hk : k = 2 ∨ k = 3 ∨ k = 5) (hg : GdX S k x) (h : witItem T x k q r1 c = true) :
+    (hk : k = 2 ∨ k = 3 ∨ k = 5) (hv : fld x 301 16 ≠ 2) (hg : GdX S k x) (h : witItem T x k q r1 c = true) :
     r1 < cond (Nat.beq (fld x 301 16) 1) T.nQ T.nR ∧
       live (cond (Nat.beq (fld x 301 16) 1) (lane T.Q (6 * r1 + 5)) (lane T.R (5 * r1 + 4))) q = true ∧
       RunSet (vw S.σ) (rowRun T (Nat.beq (fld x 301 16) 1) r1).base (rowRun T (Nat.beq (fld x 301 16) 1) r1).stride
@@ -372,10 +372,35 @@ theorem witItem_run (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k
   have h1' : Nat.beq k 1 = false := by rcases hk with rfl | rfl | rfl <;> rfl
   have h6' : Nat.beq k 6 = false := by rcases hk with rfl | rfl | rfl <;> rfl
   unfold witItem at h
-  simp only [h0', h1', h6', Bool.cond_false, natSeq_eq, bseq, Bool.not_false, Bool.and_true] at h
+  simp only [h0', h1', h6', beq_ne hv, Bool.and_false, Bool.cond_false, natSeq_eq, bseq, Bool.not_false,
+    Bool.and_true] at h
   cases hb : Nat.beq (fld x 301 16) 1 <;> rw [hb] at h <;>
     simp only [Bool.cond_true, Bool.cond_false, runLane, Bool.and_eq_true] at h <;> obtain ⟨⟨hr, hl⟩, h⟩ := h <;>
     exact ⟨blt_t hr, hl, runIn h0 hp hG hk hg h⟩
+
+/-- **A cell of a run witnessed next** (kind 3, `hv = 2`, `derItem`): a cell of the run `(X, r4, Z, F[r2].b)`, its
+membership kind 3's (`runIn`), its lower bound `Z` at most `F[r2].a`, below `2^32`. -/
+theorem der_in (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x r1 c : ℕ} (hv : fld x 301 16 = 2)
+    (hg : GdX S 3 x) (h : witItem T x 3 q r1 c = true) :
+    RunSet (vw S.σ) (dec T (fld x 233 18446744073709551616)) (fld x 149 1048576) (dec T (fld x 369 1048576))
+      (dec T (lane T.F (4 * fld x 109 1048576 + 1))) ((dec T c).addr S.σ) := by
+  unfold witItem at h
+  simp only [natSeq_eq, show Nat.beq 3 0 = false from rfl, show Nat.beq 3 1 = false from rfl,
+    show Nat.beq 3 3 = true from rfl, hv, show Nat.beq 2 2 = true from rfl, Bool.and_self, Bool.cond_false,
+    Bool.cond_true, derItem, Bool.and_eq_true] at h
+  obtain ⟨⟨hl, hfa⟩, hin⟩ := h
+  have hlo : fld x 369 1048576 < 4294967296 := by
+    have := blt_t hfa
+    rcases cond_t hin with ⟨-, hin⟩ | ⟨-, hin⟩
+    · simp only [inRun, natSeq_eq, Bool.and_eq_true] at hin
+      have := ble_t hin.1.2; have := blt_t hin.2; simp only [nadd] at *; omega
+    · simp only [Bool.and_eq_true] at hin
+      have := ble_t hin.1.1.2; simp only [nadd, nsub] at *; omega
+  refine runIn h0 hp hG (k := 3) (r2 := fld x 109 1048576) (rb := fld x 233 18446744073709551616)
+    (rS := fld x 149 1048576) (rlo := fld x 369 1048576) (.inr (.inl rfl)) hg ?_
+  simp only [show Nat.beq 3 2 = false from rfl, show Nat.beq 3 3 = true from rfl, Bool.cond_false, Bool.cond_true,
+    Bool.and_eq_true]
+  exact ⟨⟨⟨⟨hl, Nat.blt_eq.mpr hlo⟩, hfa⟩, Nat.beq_refl _⟩, hin⟩
 
 /-- **A witness** (kinds 0, 1, 2, 3, 5, `hv = 0`): the cell `c` written at `q`. -/
 theorem witItem_w (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k r1 c : ℕ} (hk : k < 6)
@@ -391,7 +416,7 @@ theorem witItem_w (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k r
       Bool.and_eq_true] at h
     have := hG.P r1 (blt_t h.1)
     rwa [beq_t h.2] at this
-  · obtain ⟨hr, hl, hin⟩ := witItem_run h0 hp hG hk' hg h
+  · obtain ⟨hr, hl, hin⟩ := witItem_run h0 hp hG hk' (by omega) hg h
     rw [hv] at hr hl hin
     exact hG.R r1 hr hl _ hin
 
@@ -470,7 +495,7 @@ theorem cov_run (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (hg : Gd S (fld x
   unfold witItem at h
   simp only [natSeq_eq, show Nat.beq 6 0 = false from rfl, show Nat.beq 6 1 = false from rfl,
     show Nat.beq 6 4 = false from rfl, show Nat.beq 6 2 = false from rfl, show Nat.beq 6 3 = false from rfl,
-    show Nat.beq 6 6 = true from rfl, bseq, Bool.not_true, Bool.and_false, Bool.cond_false, runLane,
+    show Nat.beq 6 6 = true from rfl, bseq, Bool.not_true, Bool.and_false, Bool.false_and, Bool.cond_false, runLane,
     Bool.and_eq_true] at h
   obtain ⟨⟨hr1, hlv⟩, h⟩ := h
   exact HFact.run_of_subR (cov_sub h0 hG hg h) (hG.R r1 (blt_t hr1) hlv)
