@@ -716,7 +716,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
         ("LIG_POS_OFF", OpeningShape::positions_before),
     ];
     // `open_stacked` has one arm per size and reads these at the size's first-rate row: a rate changes none of them.
-    const SIZE_ONLY: [&str; 10] = [
+    const SIZE_ONLY: [&str; 8] = [
         "LIG_N_LEVELS",
         "LIG_YR_LEVEL",
         "LIG_YR_LOG_LEN",
@@ -725,8 +725,6 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
         "LIG_LEAF_CELLS",
         "LIG_FOLDS_OFF",
         "LIG_RESIDUAL_FOLD_OFF",
-        "LIG_POS_OFF",
-        "LIG_POS_TOTAL",
     ];
     // One row per candidate, rates outer, sizes inner.
     let mut table = |name: &str, rows: Vec<Vec<usize>>| {
@@ -747,29 +745,6 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
         };
         table(name, cands.iter().map(padded).collect());
     }
-    // A level's query positions take the most any rate draws at the size, the levels' runs one after another.
-    let pos_most = |s: usize, lv: usize| {
-        cands
-            .iter()
-            .skip(s)
-            .step_by(n_log_sizes)
-            .map(|c| c.squeezes(lv) * c.positions(lv))
-            .max()
-            .unwrap()
-    };
-    let (mut pos_off, mut pos_total) = (Vec::new(), Vec::new());
-    for (i, c) in cands.iter().enumerate() {
-        let mut row = vec![0; maxlev];
-        let mut at = 0;
-        for (lv, off) in row.iter_mut().enumerate().take(c.levels()) {
-            *off = at;
-            at += pos_most(i % n_log_sizes, lv);
-        }
-        pos_off.push(row);
-        pos_total.push(vec![at]);
-    }
-    table("LIG_POS_OFF", pos_off);
-    table("LIG_POS_TOTAL", pos_total);
     // A per-level value's most over every candidate.
     let most = |f: Level| cands.iter().flat_map(|c| c.per_level(f)).max().unwrap();
     // `decode_query_windows`: a squeezed word's positions, each its path bits QW at a time, then the cap
@@ -784,6 +759,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
         "a squeezed word's windows past QUERY_WINDOWS_CAP"
     );
     let max_cols = most(|c, lv| c.log_message_columns[lv]);
+    ph.set("LIG_LOG_MSG_COLS_CAP", max_cols);
     ph.set("YR_LOG_CAP", most(|c, _| c.yr_log_len()));
     // A row is its hinted words, one a lane: K at level 0, packed two to a cell, E deeper.
     ph.set("LIG_ROW_CAP", most(OpeningShape::row_words));

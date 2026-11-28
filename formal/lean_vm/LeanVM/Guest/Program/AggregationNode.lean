@@ -62,13 +62,21 @@ def main : GFn where
     B.witness "fs_seed" (.stack fsSeed)
     let seed0 := fsSeed[0]
     let seed1 := fsSeed[1]
+    -- Every HeapBuf's size is computed before the first call (zkDSL.md, where a buffer is reserved).
+    let lxTableSize ← val (lxSlotsG ^ 4)
+    let leanSphincsTableSize ← val (leanSphincsSlotsG ^ 4)
+    let daDigestsSize ← val ((nChildrenG * GEN) ^ 2)
+    let childPiSize ← val (nChildrenG * nChildrenG)
+    let childFreshSize ← val (nChildrenG ^ DEFER_SIZE)
+    let childCarriedSize ← val (nChildrenG ^ DEFER_STMT_CELLS)
+    let writtenSize ← val (nChildrenG * GEN)
     -- ---- the claim lists ----
     let gSquares ← call1 "exponent_tables" []
     -- One table per scheme: its declared list (strictly sorted, checked by the outer verifier, which holds it) followed by its own duplicate slots. The coverage indices below run over one space: leanXMSS, then leanSPHINCS.
     --
     -- Each list's digest is a plain hash of its claims, 64 bytes a claim, its padding binding its length; the statement carries the two digests side by side.
-    let lxTable ← B.heapBufDyn (← val (lxSlotsG ^ 4))
-    let leanSphincsTable ← B.heapBufDyn (← val (leanSphincsSlotsG ^ 4))
+    let lxTable ← B.heapBufDyn lxTableSize
+    let leanSphincsTable ← B.heapBufDyn leanSphincsTableSize
     let t0 ← callN "claim_list_digest" [lxTable, nLxG] 2
     let xd0 := t0[0]!
     let xd1 := t0[1]!
@@ -124,7 +132,7 @@ def main : GFn where
       pure ()
     -- ---- data availability ---- One DA digest per child, read off its statement below, then the node's own:
     -- H(root, challenge) of its blob matrix, or zeros without blobs.
-    let daDigests ← B.heapBufDyn (← val ((nChildrenG * GEN) ^ 2))
+    let daDigests ← B.heapBufDyn daDigestsSize
     let ownDa ← val (daDigests * nChildrenG ^ 2)
     let t2 ← val (nDirectDaG + GEN)
     let _ ← B.ite t2
@@ -138,10 +146,10 @@ def main : GFn where
         ownDa[GEN ^ 0] := 0
         ownDa[GEN ^ 1] := 0)
     -- ---- children ----
-    let childPi ← B.heapBufDyn (← val (nChildrenG * nChildrenG))
-    let childFresh ← B.heapBufDyn (← val (nChildrenG ^ DEFER_SIZE))
-    let childCarried ← B.heapBufDyn (← val (nChildrenG ^ DEFER_STMT_CELLS))
-    let written ← B.heapBufDyn (← val (nChildrenG * GEN))  -- loop-carried write count, one per child
+    let childPi ← B.heapBufDyn childPiSize
+    let childFresh ← B.heapBufDyn childFreshSize
+    let childCarried ← B.heapBufDyn childCarriedSize
+    let written ← B.heapBufDyn writtenSize  -- loop-carried write count, one per child
     written[GEN ^ 0] := nRawXG * nRawSG
     B.loopRtF 0 (pure nChildrenG) 14 (pure ([written.v, lxTable.v, cover.v, lxSlotsG.v, leanSphincsTable.v, spCover.v, leanSphincsSlotsG.v, childCarried.v, daDigests.v, seed0.v, seed1.v, childPi.v, gSquares.v, childFresh.v])) fun xc caps => do
       let written := caps[0]
@@ -211,7 +219,7 @@ def main : GFn where
     let own1 := t6[1]!
     let pubPtr : GPow := ⟨0⟩
     assert B.load (← val (GEN ^ pubPtr.exp)) 0 == own0
-    assert B.load (← B.mul (← val (GEN ^ pubPtr.exp)) (← val GEN)) 0 == own1
+    assert B.load (← val GEN) 0 == own1
     return []
 
 set_option maxHeartbeats 4000000 in
@@ -294,8 +302,7 @@ def aggregateClaims : GFn where
     else
       let nonceRate ← B.stackBuf 8
       st ← fsAbsorbNonce full nonceRate 0 (← val bcMsgs[GEN ^ 0])
-      call (instName "grind_check" [.L BATCH_LAM_GRIND_BITS]) [st[1], tabs]
-      pure ()
+      grindCheck st[1] tabs BATCH_LAM_GRIND_BITS
     let lam := st[0]
     let lamSq ← val (lam * lam)
     let bcChain ← B.heapBufDyn (← val ((nChildrenG * GEN) ^ PAIR_SLOTS))
