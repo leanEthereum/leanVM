@@ -608,6 +608,81 @@ theorem seg_of {f : ℕ → ℕ} : ∀ (N : ℕ), (∀ q < N, f q ≤ f (q + 1))
       exact ⟨q, by omega, h3, h4⟩
     · exact ⟨N, by omega, by omega, h2⟩
 
+/-! ## What an expectation forces -/
+
+/-- **A witness expected**: the next item is one, of the cell. -/
+theorem steps_wit {L : List ℕ} {cn : Cn} {cu : Cur} {cw : ℕ} {cnE : Cn} {cuE : Cur}
+    (h : Steps g q s c pp fs L cn cu (.wit cw) cnE cuE) :
+    ∃ x L', L = x :: L' ∧ x % 32 < 6 ∧ fld x 105 18446744073709551616 = cw ∧
+      Steps g q s c pp fs L' cn cu .none cnE cuE := by
+  cases h with
+  | cons ho hs =>
+    cases one_view ho with
+    | wit h1 h2 => exact ⟨_, _, rfl, h1, h2, hs⟩
+
+/-- **A run witness expected**: the next item is one (kind 6), of the run. -/
+theorem steps_witR {L : List ℕ} {cn : Cn} {cu : Cur} {c0 S lo hi : ℕ} {cnE : Cn} {cuE : Cur}
+    (h : Steps g q s c pp fs L cn cu (.witR c0 S lo hi) cnE cuE) :
+    ∃ x L', L = x :: L' ∧ x % 32 = 6 ∧ fld x 105 18446744073709551616 = c0 ∧ fld x 65 1048576 = S ∧
+      fld x 169 18446744073709551616 = lo ∧ fld x 233 18446744073709551616 = hi ∧
+      Steps g q s c pp fs L' cn cu .none cnE cuE := by
+  cases h with
+  | cons ho hs =>
+    cases one_view ho with
+    | witR h1 h2 h3 h4 h5 => exact ⟨_, _, rfl, h1, h2, h3, h4, h5, hs⟩
+
+/-- **A guarantee run's row expected**: the next item defines it (kind 21), the next `R` row. -/
+theorem steps_rdef {L : List ℕ} {cn : Cn} {cu : Cur} {c0 S lo hi : ℕ} {cnE : Cn} {cuE : Cur}
+    (h : Steps g q s c pp fs L cn cu (.rdef c0 S lo hi) cnE cuE) :
+    ∃ x L', L = x :: L' ∧ x % 32 = 21 ∧ fld x 25 1048576 = cn.nR ∧ fld x 105 18446744073709551616 = c0 ∧
+      fld x 65 1048576 = S ∧ fld x 169 18446744073709551616 = lo ∧ fld x 233 18446744073709551616 = hi ∧
+      fld x 305 18446744073709551616 = defSc q c ∧ Steps g q s c pp fs L' cn.r1 cu .none cnE cuE := by
+  cases h with
+  | cons ho hs =>
+    cases one_view ho with
+    | rdef h1 h2 h3 h4 h5 h6 h7 => exact ⟨_, _, rfl, h1, h2, h3, h4, h5, h6, h7, hs⟩
+
+/-- A falling arm is among the arms from the first falling one. -/
+theorem ftArms_mem : ∀ {l : List (ℕ × ℕ × Bool)} {a : ℕ × ℕ × Bool}, a ∈ l → a.2.2 = true → a ∈ ftArms l
+  | y :: l, a, ha, hf => by
+    have e : ftArms (y :: l) = cond y.2.2 (y :: l) (ftArms l) := rfl
+    rw [e]
+    cases hy : y.2.2
+    · rcases List.mem_cons.mp ha with rfl | ha
+      · rw [hy] at hf; cases hf
+      · exact ftArms_mem ha hf
+    · exact ha
+
+theorem steps_src' {r lv : ℕ} : ∀ {L : List ℕ} {cn : Cn} {cu : Cur} {l : List (ℕ × ℕ × Bool)} {cnE : Cn} {cuE : Cur},
+    Steps g q s c pp fs L cn cu (.src r lv l) cnE cuE → ∀ a ∈ l, a.2.2 = true → ∃ x ∈ L, x % 32 = 17 ∧
+      fld x 25 1048576 = r ∧ fld x 297 16 = lv ∧ fld x 105 18446744073709551616 = a.2.1 + a.1 * 1048576
+  | _, _, _, _, _, _, .cons ho hs, a, ha, hf => by
+    cases one_view ho with
+    | @src _ _ a0 e0 b0 _ l' hft h1 h2 h3 h4 =>
+      have ha' := ftArms_mem ha hf
+      rw [hft] at ha'
+      rcases List.mem_cons.mp ha' with rfl | ha'
+      · exact ⟨_, List.mem_cons_self .., h1, h2, h3, h4⟩
+      · unfold srcEx at hs
+        split at hs
+        · rename_i hn
+          have := ftArms_mem ha' hf
+          rw [hn] at this; cases this
+        · obtain ⟨x, hx, h⟩ := steps_src' hs a (ftArms_mem ha' hf) hf
+          exact ⟨x, List.mem_cons_of_mem _ hx, h⟩
+
+/-- **The sources of a join expected**: one item per falling arm (kind 17), of its block. -/
+theorem steps_src {r lv : ℕ} {L : List ℕ} {cn : Cn} {cu : Cur} {arms : List (ℕ × ℕ × Bool)} {cnE : Cn} {cuE : Cur}
+    (h : Steps g q s c pp fs L cn cu (srcEx r lv arms) cnE cuE) : ∀ a ∈ arms, a.2.2 = true → ∃ x ∈ L, x % 32 = 17 ∧
+      fld x 25 1048576 = r ∧ fld x 297 16 = lv ∧ fld x 105 18446744073709551616 = a.2.1 + a.1 * 1048576 := by
+  intro a ha hf
+  unfold srcEx at h
+  split at h
+  · rename_i hn
+    have := ftArms_mem ha hf
+    rw [hn] at this; cases this
+  · exact steps_src' h a (ftArms_mem ha hf) hf
+
 /-! ## Along the walk -/
 
 /-- The counters a position's items start from. -/
