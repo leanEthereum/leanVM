@@ -25,8 +25,7 @@ def KnowledgeSoundnessCapped (extractor : StraightLineExtractor) : Prop :=
     Common.QueryCostAtMost adversary Common.permutationCallCost Q → Q ≤ 2 ^ 128 →
     Pr{let outcome ← knowledgeSoundnessExperiment adversary}[
         BreaksKnowledgeSoundness extractor outcome] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+      knowledgeSoundnessBound Q
 
 theorem knowledgeSoundness_iff_capped (extractor : StraightLineExtractor) :
     KnowledgeSoundnessCapped extractor ↔ KnowledgeSoundness extractor :=
@@ -50,8 +49,7 @@ def AggregateSoundCapped (guestWitnessDecoder : LeanVM.Cost.MachineProgram)
           (Cost.encodeGuestWitnessDecoderInput outcome.program execution) =
             some (Cost.encodeValue decoding) ∧
         ExplainsStatement statement decoding] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+      knowledgeSoundnessBound Q
 
 theorem aggregateSound_iff_capped (decoder : LeanVM.Cost.MachineProgram)
     (extractor : StraightLineExtractor) :

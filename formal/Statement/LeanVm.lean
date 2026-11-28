@@ -123,19 +123,22 @@ def BreaksKnowledgeSoundness (extractor : StraightLineExtractor) (outcome : Expe
     extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
       ValidExecution outcome.program outcome.input execution
 
+/-- **The knowledge-soundness bound** for `Q` queries to `π` and `π⁻¹`: `2^-125`, the round-by-round
+error of every verifier message after its proof of work, for each query and each of the verifier's
+own calls, and a quadratic term; `statement.tex` accounts for `2^14`. -/
+noncomputable def knowledgeSoundnessBound (Q : ℕ) : ℝ≥0∞ :=
+  (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+
 /-- **Knowledge soundness in the random-permutation model**, for the extractor `extractor`: an
 adversary of at most `Q` queries to `π` and `π⁻¹` (its coins free) breaks soundness with
-probability at most `(Q + 2^14) · 2^-125 + 5 (Q + 2^14)² · 2^-256`, `2^-125` the round-by-round
-error of every verifier message after its proof of work; `statement.tex` accounts for `2^14`. The
-extractor must output some valid execution of the program on the input, not necessarily the one
-the proof commits to. -/
+probability at most `knowledgeSoundnessBound Q`. The extractor must output some valid execution
+of the program on the input, not necessarily the one the proof commits to. -/
 def KnowledgeSoundness (extractor : StraightLineExtractor) : Prop :=
   ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →
     Pr{let outcome ← knowledgeSoundnessExperiment adversary}[
         BreaksKnowledgeSoundness extractor outcome] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+      knowledgeSoundnessBound Q
 
 /-! ### Completeness -/
 

@@ -39,14 +39,13 @@ open OracleComp OracleSpec in
 accepts it as a proof of the guest program on the digest, under the deployed seed, of a statement
 `statement` whose deferred claim holds of the guest program's bytecode
 (`BytecodeClaim.HoldsWithShape`, as the deployed outer verifier checks by recomputing it), and yet
-the execution the knowledge extractor `extractor` reads off the adversary's transcript and the proof does not explain `statement`: no
-execution is extracted, or the decoder program `guestWitnessDecoder`, run on it within its budget
-(`LeanVmGuest.lean`), outputs the encoding of no decoding that explains `statement`
-(`ExplainsStatement`). It composes `KnowledgeSoundness`, `GuestKnowledgeSoundness` and
-`StatementDigestBinds`; its probability is at most the bound of `KnowledgeSoundness`,
-`(Q + 2^14) · 2^-125 + 5 (Q + 2^14)² · 2^-256`, for `Q` queries to `π`, `π⁻¹`. The
-digest, the seed and the collisions are of the deployed Keccak-256 (`statement.tex`: two Keccaks
-meet here). -/
+the execution the knowledge extractor `extractor` reads off the adversary's transcript and the
+proof does not explain `statement`: no execution is extracted, or the decoder program
+`guestWitnessDecoder`, run on it within its budget (`LeanVmGuest.lean`), outputs the encoding of no
+decoding that explains `statement` (`ExplainsStatement`). It composes `KnowledgeSoundness`,
+`GuestKnowledgeSoundness` and `StatementDigestBinds`; its probability is at most
+`knowledgeSoundnessBound Q`, for `Q` queries to `π`, `π⁻¹`. The digest, the seed and the
+collisions are of the deployed Keccak-256 (`statement.tex`: two Keccaks meet here). -/
 def AggregateSound (guestWitnessDecoder : LeanVM.Cost.MachineProgram)
     (extractor : StraightLineExtractor) : Prop :=
   ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
@@ -63,8 +62,7 @@ def AggregateSound (guestWitnessDecoder : LeanVM.Cost.MachineProgram)
           (Cost.encodeGuestWitnessDecoderInput outcome.program execution) =
             some (Cost.encodeValue decoding) ∧
         ExplainsStatement statement decoding] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+      knowledgeSoundnessBound Q
 
 end LeanVM.Node
 

@@ -215,7 +215,7 @@ adversary making at most $Q$ queries to $\pi$ and $\pi^{-1}$ on every path,
 \text{extractor outputs no valid execution of } \mathit{prog} \text{ on } x\end{array}\right]
 \le (Q+2^{14})\cdot 2^{-125} + 5\,(Q+2^{14})^2\cdot 2^{-256}\ }
 \]
-(\lean{LeanVM.knowledgeSoundness_holds}). The bound exceeds $1$ for $Q > 2^{128}$, so no cap on $Q$ is stated. Each call may complete a verifier message, whose
+(\lean{knowledgeSoundnessBound}; \lean{LeanVM.knowledgeSoundness_holds}). The bound exceeds $1$ for $Q > 2^{128}$, so no cap on $Q$ is stated. Each call may complete a verifier message, whose
 round-by-round error after its proof of work is at most $2^{-125}$. The constant $2^{14}$ absorbs
 the verifier's $13708$ Keccak-256 evaluations and duplex permutations (as calls of $\pi$ up to
 $13708\cdot 2^{30}$, the IV hashing a bytecode of up to $2^{30}$ instructions) and three further terms
@@ -483,11 +483,8 @@ The outer verifier accepts a proof that $G$ ran on the public input $x = \mathrm
 What does that establish about $s$? The answer has three parts, each an end theorem.
 \begin{enumerate}
 \item \textbf{The zkVM is knowledge sound} (\lean{KnowledgeSoundness},
-Section~\ref{sec:zkvm}). Except with probability
-\[
-\varepsilon(Q) = (Q+2^{14})\cdot 2^{-125} + 5\,(Q+2^{14})^2\cdot 2^{-256},
-\]
-the extractor returns a valid execution $t$ of $G$ on $x$. This is the only step with an oracle
+Section~\ref{sec:zkvm}). Except with probability $\varepsilon(Q)$, the bound of
+Section~\ref{sec:zkvm}, the extractor returns a valid execution $t$ of $G$ on $x$. This is the only step with an oracle
 and a probability.
 \item \textbf{Every execution of $G$ proves a statement} (\lean{GuestKnowledgeSoundness}). From
 every valid execution $t$ of $G$ on any public input $x$, the decoder program $D$ outputs, within
