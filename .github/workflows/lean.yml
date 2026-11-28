@@ -474,7 +474,7 @@ jobs:
       - name: The honest hints are the Rust's (guest-diff), the executor runs as the Rust's, and the guest prover's proof is accepted
         run: |
           LEANVM_GUEST_DIFF="$RUNNER_TEMP/guest-diff" LEANVM_GUEST_EXEC="$RUNNER_TEMP/guest-exec" \
-            cargo test --release --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored
+            cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- --guest-diff
           .lake/build/bin/guest-diff "$RUNNER_TEMP"/guest-diff/*.txt
           .lake/build/bin/leanvm-execute "$RUNNER_TEMP"/guest-exec/*/
           .lake/build/bin/guest-run --rust "$RUNNER_TEMP/guest-exec" "$RUNNER_TEMP"/guest-diff/*.txt

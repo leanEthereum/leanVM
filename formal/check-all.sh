@@ -351,8 +351,8 @@ guest_diff() {
   gd=$(mktemp -d)
   # its Rust shares the export's build directory, whose lock the export would wait for
   await regen-lean
-  (cd lean_vm && LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" cargo test --release \
-    --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored)
+  (cd lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
+    LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
   await exes
   in_lean_vm .lake/build/bin/guest-diff "$gd"/diff/*.txt
   in_lean_vm .lake/build/bin/leanvm-execute "$gd"/exec/*/

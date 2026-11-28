@@ -89,7 +89,7 @@ lake test && lake exe node-vectors
 python3 -I scripts/fuzz-verifier.py tests/fixtures/verifier --jobs 4     # after lake build leanvm-verify and cargo build of scripts/rust-verifier-cli
 python3 -I scripts/wire-diff.py tests/fixtures/verifier --jobs 8         # after lake build wire-diff and cargo build of scripts/wire-diff
 scripts/export-prover-traces-rust.sh /tmp/p && lake exe leanvm-execute /tmp/p/*/                 # the executor against the Rust interpreter
-LEANVM_GUEST_DIFF=/tmp/g LEANVM_GUEST_EXEC=/tmp/e cargo test --release --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored && lake exe guest-run --rust /tmp/e [--prove] /tmp/g/*.txt   # the guest from statement and witness, in Lean
+LEANVM_GUEST_DIFF=/tmp/g LEANVM_GUEST_EXEC=/tmp/e cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- --guest-diff && lake exe guest-run --rust /tmp/e [--prove] /tmp/g/*.txt   # the guest from statement and witness, in Lean
 scripts/export-prover-traces-rust.sh /tmp/p && python3 -I scripts/prover-diff.py /tmp/p --mutations 40 --jobs 4 --identical --expected tests/fixtures/verifier
 scripts/export-verifier-fixtures-rust.sh tests/fixtures/verifier          # the fixtures, not committed: before the differential tests above
 scripts/regen-guest.sh --jobs 24 [--check] [--from STEP]                 # every file derived from the guest, after a change to it
@@ -99,7 +99,7 @@ python3 -I scripts/cplc-mut/run.py [--set full|fixed] [--fn F]            # the 
 scripts/target/release/guest-export . [--check]             # the guest's data, after a change to the guest
 cargo run --release --manifest-path scripts/whir-fold-table/Cargo.toml -- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable.lean [--check]   # the fold rounds' certificate, after a change to whir_config.rs
 scripts/renumber-chain dump OUT; scripts/renumber-chain apply BEFORE AFTER   # the cost bounds' names, after a change to the cost-compiled chain moves its indices
-LEANVM_GUEST_DIFF=/tmp/g cargo test --release --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored && lake exe guest-diff /tmp/g/*.txt
+LEANVM_GUEST_DIFF=/tmp/g cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- --guest-diff && lake exe guest-diff /tmp/g/*.txt
 
 # lean_sphincs: the crates' known answers on the compiled statement
 lake exe signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex

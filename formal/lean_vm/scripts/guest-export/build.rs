@@ -110,7 +110,14 @@ fn main() {
     let mut files = Vec::new();
     rust_files(&out.join("src"), &mut files);
     for f in &files {
-        let text = std::fs::read_to_string(f).unwrap().replace("crate::", "crate::aggregation::");
+        let mut text = std::fs::read_to_string(f).unwrap().replace("crate::", "crate::aggregation::");
+        // The test-only `FORGE` hook (its `Hints` before they are installed), for `guest-export --guest-diff`: always
+        // compiled here, unset but there.
+        if f.ends_with("hints.rs") || f.ends_with("node.rs") {
+            let lines = text.lines().count();
+            text = text.lines().filter(|l| l.trim() != "#[cfg(test)]").map(|l| format!("{l}\n")).collect();
+            assert!(text.lines().count() < lines, "{} has the `FORGE` hook under `#[cfg(test)]`", f.display());
+        }
         if *f == aggregation {
             std::fs::write(f, text).unwrap();
             continue;
