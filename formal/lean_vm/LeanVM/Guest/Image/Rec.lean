@@ -25,7 +25,10 @@ bit fields are what a check reads there. From the low bits:
 * `val m` (20 bits each): own value `m`, `V.n (val m)`;
 * after the values (`aux`): a constant's limbs (64 and 64 bits), a load's offset (32), a `KECCAK`'s
   number of inputs (12) and parities (1 and 1), a hint's kind (4, `hintKind`), a call's or
-  `dispatch`'s number of arguments (12).
+  `dispatch`'s number of arguments (12), an `ite`'s zero arm's end and its own end (20 and 20), a
+  `match`'s number of arms (12) and each arm's end (20 each), the ends counted from the record's
+  position (`Local/Pos`'s pre-order: the zero arm from `1`, the nonzero arm from the zero arm's end, a
+  `match`'s arms in order from `1`).
 
 The layout is the checkers' interface: a field never moves, and a new field goes after its kind's last,
 so a check reading the fields it knows reads them unchanged.
@@ -159,6 +162,18 @@ def hint (r : ℕ) : ℕ := aux r 0 4
 /-- A call's or `dispatch`'s number of arguments. -/
 def nArgs (r : ℕ) : ℕ := aux r 0 12
 
+/-- An `ite`'s zero arm's end, from its position. -/
+def zEnd (r : ℕ) : ℕ := aux r 0 20
+
+/-- An `ite`'s end, from its position. -/
+def iteEnd (r : ℕ) : ℕ := aux r 20 20
+
+/-- A `match`'s number of arms. -/
+def nArms (r : ℕ) : ℕ := aux r 0 12
+
+/-- A `match`'s arm `k`'s end, from its position. -/
+def armEnd (r k : ℕ) : ℕ := aux r (Nat.add 12 (Nat.mul 20 k)) 20
+
 end Rec
 
 /-! ## What a record says -/
@@ -171,6 +186,8 @@ def AuxOf (r : ℕ) : Stmt → Prop
   | .atom (.hint h) => Rec.hint r = hintKind h
   | .call _ args _ => Rec.nArgs r = args.length
   | .dispatch _ _ args _ => Rec.nArgs r = args.length
+  | .ite _ z n => Rec.zEnd r = 1 + sizeL z ∧ Rec.iteEnd r = 1 + sizeL z + sizeL n
+  | .match_ _ arms => Rec.nArms r = arms.length ∧ ∀ k < arms.length, Rec.armEnd r k = 1 + sizeA (arms.take (k + 1))
   | _ => True
 
 /-- **Record `r` is the record at position `g` of statement `s` in context `c`.** -/
@@ -254,13 +271,19 @@ noncomputable def atomOk (r : ℕ) (a : Atom) : Bool :=
     (fun h ↦ hintOk r h)
     (fun t p ↦ valsOk r [t, p])
 
+/-- The arms' ends from arm `k`, the arms before it ending at `e`, then the number of arms. -/
+noncomputable def armsOk (r : ℕ) (arms : List (List Stmt)) : ℕ → ℕ → Bool :=
+  List.rec (motive := fun _ ↦ ℕ → ℕ → Bool) (fun k _ ↦ Nat.beq (Rec.nArms r) k)
+    (fun b _ rest k e ↦ Nat.beq (Rec.armEnd r k) (Nat.add e (sizeL b)) && rest (Nat.succ k) (Nat.add e (sizeL b))) arms
+
 /-- **The check of `RecOf r g s c`.** -/
 noncomputable def recOk (r g : ℕ) (s : Stmt) (c : Ctx) : Bool :=
   hdrOk r g (kindOf s) c &&
   Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
     (fun a ↦ atomOk r a)
-    (fun x _ _ _ _ ↦ valsOk r [x])
-    (fun x _ _ ↦ valsOk r [x])
+    (fun x z n _ _ ↦ valsOk r [x] && Nat.beq (Rec.zEnd r) (Nat.add 1 (sizeL z)) &&
+      Nat.beq (Rec.iteEnd r) (Nat.add (Nat.add 1 (sizeL z)) (sizeL n)))
+    (fun x arms _ ↦ valsOk r [x] && armsOk r arms 0 1)
     (fun _ args rets ↦ valsK r args 0 (fun m ↦ Nat.beq (Rec.nArgs r) m && valsK r rets m (nvIs r)))
     (fun x _ args ↦ valsOk r (x :: args))
     (fun x _ args rets ↦ valsK r (x :: args) 0 (fun m ↦ Nat.beq (Rec.nArgs r) (Nat.pred m) &&
@@ -405,6 +428,21 @@ theorem atomOk_spec {r : ℕ} {a : Atom} (h : atomOk r a = true) : Rec.vals r = 
   | frameAddr p run => exact ⟨valsOk_spec h, trivial⟩
   | touch t p => exact ⟨valsOk_spec h, trivial⟩
 
+theorem armsOk_spec {r : ℕ} : ∀ (arms : List (List Stmt)) (k e : ℕ), armsOk r arms k e = true →
+    (∀ i < arms.length, Rec.armEnd r (k + i) = e + sizeA (arms.take (i + 1))) ∧ Rec.nArms r = k + arms.length
+  | [], k, _, h => ⟨fun _ hi ↦ absurd hi (Nat.not_lt_zero _), by simpa using Nat.eq_of_beq_eq_true h⟩
+  | b :: bs, k, e, h => by
+    change (Nat.beq (Rec.armEnd r k) (Nat.add e (sizeL b)) && armsOk r bs (Nat.succ k) (Nat.add e (sizeL b))) = true at h
+    rw [Bool.and_eq_true] at h
+    obtain ⟨ih1, ih2⟩ := armsOk_spec bs _ _ h.2
+    refine ⟨fun i hi ↦ ?_, by rw [ih2, List.length_cons]; omega⟩
+    cases i with
+    | zero => simp [Nat.eq_of_beq_eq_true h.1, sizeA]
+    | succ i =>
+      rw [show k + (i + 1) = Nat.succ k + i by omega, ih1 i (by simpa using hi), List.take_succ_cons, sizeA]
+      show Nat.add e (sizeL b) + _ = _
+      simp only [Nat.add_eq]; omega
+
 /-- **What `recOk` checks.** -/
 theorem recOk_spec {r g : ℕ} {s : Stmt} {c : Ctx} (h : recOk r g s c = true) : RecOf r g s c := by
   unfold recOk at h
@@ -413,8 +451,16 @@ theorem recOk_spec {r g : ℕ} {s : Stmt} {c : Ctx} (h : recOk r g s c = true) :
   have h := h.2
   cases s with
   | atom a => exact ⟨h1, h2, h3, (atomOk_spec h).1, (atomOk_spec h).2⟩
-  | ite x _ _ => exact ⟨h1, h2, h3, valsOk_spec h, trivial⟩
-  | match_ x _ => exact ⟨h1, h2, h3, valsOk_spec h, trivial⟩
+  | ite x z n =>
+    change (valsOk r [x] && Nat.beq (Rec.zEnd r) (Nat.add 1 (sizeL z)) &&
+      Nat.beq (Rec.iteEnd r) (Nat.add (Nat.add 1 (sizeL z)) (sizeL n))) = true at h
+    simp only [Bool.and_eq_true, Nat.beq_eq] at h
+    exact ⟨h1, h2, h3, valsOk_spec h.1.1, h.1.2, h.2⟩
+  | match_ x arms =>
+    change (valsOk r [x] && armsOk r arms 0 1) = true at h
+    rw [Bool.and_eq_true] at h
+    obtain ⟨e1, e2⟩ := armsOk_spec arms 0 1 h.2
+    exact ⟨h1, h2, h3, valsOk_spec h.1, by rw [e2, Nat.zero_add], fun k hk ↦ by rw [← e1 k hk, Nat.zero_add]⟩
   | call _ args rets => exact ⟨h1, h2, h3, (valsK_append h).1, Nat.eq_of_beq_eq_true (valsK_append h).2⟩
   | callIf x _ args => exact ⟨h1, h2, h3, valsOk_spec h, trivial⟩
   | dispatch x _ args rets =>
