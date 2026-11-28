@@ -927,6 +927,41 @@ theorem head_tracked : HeadTrackedStmt := by
       rw [hX.hints pos hpos, Option.getD_some, ← IW.hintsAt_eq X hpos]
       exact hats
 
+namespace IW
+
+variable {X : IW}
+
+/-- **A plain instruction's hints** (`stepOp`'s `fill` then `fire`): the atoms up to its core
+hints passed, its hints fire on the track, every queued core hint fired. -/
+theorem Ok.fill_fire_tracked (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2 : MSt} {a : Track}
+    (hI : X.WInv en nb nxt st a) {cs cs1 : List Stmt} {pos : ℕ} (hpos : pos < X.l.code.size)
+    (hfl : fill X.cx ((hintsAt X.cx pos).countP isCoreHint) st cs = some (st1, cs1))
+    (hf : fire X.cx st1 (hintsAt X.cx pos) = some st2)
+    (hop : (hintsAt X.cx pos).all opHint = true)
+    (hpfx : en ++ (IW.leadAtoms cs).map Ev.atom <+: X.es) (hpair : X.PairsAt pos nb)
+    (hnx : IW.bufsOf (hintsAt X.cx pos) ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum) :
+    ∃ (as : List Atom) (a2 : Track), cs = as.map Stmt.atom ++ cs1 ∧
+      LeanVM.Prover.Exec.HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a2 ∧
+      LeanVM.Compiler.Grows a a2 ∧
+      X.WInv (en ++ as.map Ev.atom) (nb + (IW.bufsOf (hintsAt X.cx pos)).length)
+        (nxt + ((X.bufs.drop nb).take (IW.bufsOf (hintsAt X.cx pos)).length).sum) st2 a2 := by
+  obtain ⟨as, rfl, hp, hlen⟩ := fill_pass hfl
+  have hl1 := hlen (by rw [hI.hq]; exact Nat.zero_le _)
+  obtain ⟨st1', -, -, -, hpb, -⟩ := fire_spec hf
+  have hq2 : st2.hq = [] := by
+    rw [(pairBufs_eq hpb).2.2.2.1]
+    simp only [firedSt]
+    exact List.drop_eq_nil_iff.mpr (by omega)
+  have hpfx' : en ++ as.map Ev.atom <+: X.es :=
+    List.IsPrefix.trans ⟨(IW.leadAtoms cs1).map Ev.atom, by
+      simp [IW.leadAtoms_append, List.append_assoc]⟩ hpfx
+  obtain ⟨a2, hats, hg, hW⟩ := hX.fire_tracked hI hp hpfx' hpos hf hq2 hop hpair hnx
+  refine ⟨as, a2, rfl, ?_, hg, hW⟩
+  rw [hX.hints pos hpos, Option.getD_some, ← IW.hintsAt_eq X hpos]
+  exact hats
+
+end IW
+
 end
 end LeanVM.Compiler.Complete
 
