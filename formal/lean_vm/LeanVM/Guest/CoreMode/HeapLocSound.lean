@@ -8,13 +8,15 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapLocReads
 public import LeanVM.Guest.CoreMode.HeapLocBody
+public import LeanVM.Guest.CoreMode.HeapCSplit
 
 /-!
 # `okBody` meets `HeapCSpec`
 
 On a returning path of a body `okBody` accepts, its events holding: every event's needs are written before it
 (`reads_ok`: a load's read, a `log2Ceil`'s heap bits, a call's or an entered conditional call's preconditions), and
-the guarantees and returned words' monomials hold at return (`ret_ok`). `okBody_spec`: `HeapCSpec`.
+the guarantees and returned words' monomials hold at return (`ret_ok`). `okBody_spec`: `HeapCSpec`; `okSplit_spec`,
+a body split at a selector, by its arms (`HeapCSpec.of_arms`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -261,6 +263,17 @@ theorem okBody_spec (h : okBody T pows sigOf f H n ends I = true) : HeapCSpec po
   refine ⟨okBody_params h, okBody_loop h, fun hpw _ _ _ _ _ hw hh _ hres _ _ ↦
     ⟨reads_of W he hw hres fun _ hr hm ↦ body_good h hpw (semOf_ok hw hh) hres hr hm, fun hM ↦ ret_ok h hpw hw hh hres
         hM⟩⟩
+
+/-- **`HeapCSpec` from `okSplit`**: each arm's function by its certificate (`armsGo_spec`, `okBody_spec`). -/
+theorem okSplit_spec {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okSplit pows sigOf f H Ts = true) :
+    HeapCSpec pows sigOf f H := by
+  simp only [okSplit, Bool.and_eq_true] at h
+  obtain ⟨hl, ha⟩ := armsGo_spec h.2
+  refine HeapCSpec.of_arms h.1 fun r a hr ↦ ?_
+  obtain ⟨hr', rfl⟩ := List.getElem?_eq_some_iff.mp hr
+  have := ha r hr' (hl ▸ hr')
+  rw [Nat.zero_add] at this
+  exact okBody_spec this
 
 end
 
