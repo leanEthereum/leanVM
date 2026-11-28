@@ -190,13 +190,18 @@ def destIn (st : MSt) (d : BitsDest) (pos len : Nat) : Option MSt :=
   | .stack base => some (st.addRun (base + pos) len)
   | .heap ptr => if st.has ptr then some (st.addHRun ptr pos len) else none
 
+/-- A core `log2Ceil` firing (`fired`) reads the `nbits` heap bits through `ptr`. -/
+def bitsFired (cx : MCx) (fired : List Core.Hint) (ptr nbits : Nat) : Bool :=
+  fired.any fun h => match h with
+    | .log2Ceil (.heap p off _) nb _ _ => off == 0 && nb == nbits && isCell cx p ptr
+    | _ => false
+
 /-- The `nbits` heap bits a `log2Ceil` reads through `ptr`: written slots, or (a) on the core
-hint `fired` holds of the same pointer. -/
+hint `fired` holds of the same pointer, every `HeapBuf` atom passed having its hint fired (so
+every value named before is in a written cell). -/
 def bitsOk (cx : MCx) (st : MSt) (fired : List Core.Hint) (ptr nbits : Nat) : Bool :=
   (List.range nbits).all (fun j => st.hasH ptr j) ||
-    fired.any fun h => match h with
-      | .log2Ceil (.heap p off _) nb _ _ => off == 0 && nb == nbits && isCell cx p ptr
-      | _ => false
+    (decide (st.cq.length ≤ st.bq.length) && bitsFired cx fired ptr nbits)
 
 /-- **What a resolved hint needs and writes**, the core hints firing with it `fired`. -/
 def rhintIn (cx : MCx) (fired : List Core.Hint) (st : MSt) : RHint → Option MSt
@@ -279,6 +284,12 @@ def fire (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
           firedOk cx hs fired then
         pairBufs cx (firedSt st st1 hs)
       else none
+  | none => none
+
+/-- Hints fire at a control statement's head: every core hint queued fires there. -/
+def fireH (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
+  match fire cx st hs with
+  | some st' => need st'.hq.isEmpty st'
   | none => none
 
 /-! ## Instructions -/
@@ -402,11 +413,16 @@ def seek (cx : MCx) (p : Atom → Bool) (st : MSt) (cs : List Stmt) : Option (MS
   if st.cur.any p then some (st, cs) else seekNext cx p st cs
 
 /-- An instruction, run: one that only a core atom justifies (a `DEREF` writing an unwritten
-destination, a `MUL` solving for a factor) is of the atom `seek` finds, the others of none. -/
+destination, a `MUL` solving for a factor) is of the atom `seek` finds, the others of none. The
+atom's tie holds only when every core hint passed has fired and every `HeapBuf` atom passed has
+its hint fired (so the steps before the atom are all on the executor's track). -/
 def opAt (cx : MCx) (st : MSt) (o : LOp) (cs : List Stmt) : Option (MSt × List Stmt) :=
   let plain := (opIn cx none st o).map (·, cs)
   let atom (p : Atom → Bool) := match seek cx p st cs with
-    | some (st', cs') => (opIn cx st'.cur st' o).map (·, cs')
+    | some (st', cs') =>
+        if st'.hq.isEmpty && decide (st'.cq.length ≤ st'.bq.length) then
+          (opIn cx st'.cur st' o).map (·, cs')
+        else plain
     | none => plain
   match o with
   | .deref o1 o2 o3 .cell =>
@@ -498,7 +514,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       else
       match drain cx st cs with
       | some (st, .ite cv z n :: rest) =>
-          match fire cx st (hintsAt cx pos) with
+          match fireH cx st (hintsAt cx pos) with
           | some st =>
               if !(st.has c && st.has sfp && cellsIn cx st [cv]) then none else
               let st0 := st.add bdest
@@ -523,7 +539,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       if !noHints cx (pos + 1) 2 then none else
       match drain cx st cs with
       | some (st, cs@(.match_ _ _ :: _)) =>
-          match fire cx st (hintsAt cx pos) with
+          match fireH cx st (hintsAt cx pos) with
           | some st =>
               if !(st.has x && st.has one && st.has sfp) then none else
               chkStages cx stages (pos + 3) cs ((st.add join).add entry)
@@ -538,7 +554,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       | some moved =>
       match drain cx st cs with
       | some (st, s :: rest) =>
-          match fire cx st (hintsAt cx pos) with
+          match fireH cx st (hintsAt cx pos) with
           | some st =>
               let ok := match s with
                 | .call f args rets => f == c.callee && cellsIn cx st args &&
@@ -547,7 +563,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
                     args.length == c.args.length && c.rets.isEmpty
                 | _ => false
               if !ok then none else
-              match fire cx (st.add c.entry) moved with
+              match fireH cx (st.add c.entry) moved with
               | none => none
               | some st =>
               let st0 := match c.loop with
@@ -567,7 +583,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       if !noHints cx (pos + 1) (args.length + 4) then none else
       match drain cx st cs with
       | some (st, .callIf cv f as :: rest) =>
-          match fire cx st (hintsAt cx pos) with
+          match fireH cx st (hintsAt cx pos) with
           | some st =>
               if !(f == callee && cellsIn cx st (cv :: as) && as.length == args.length) then none else
               let st := st.add entry
@@ -583,7 +599,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
           (hintsAt cx pos).getLast? == some (.allocFrameSel nfp x callees)) then none else
       match drain cx st cs with
       | some (st, .dispatch _ fs as rs :: rest) =>
-          match fire cx st (hintsAt cx pos) with
+          match fireH cx st (hintsAt cx pos) with
           | some st =>
               if !(fs == callees && cellsIn cx st as && as.length == args.length &&
                   rs.length == rets.length) then none else
@@ -599,7 +615,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
   | .ret _ one, pos, _, cs, st =>
       match drain cx st cs with
       | some (st, .ret vs :: rest) =>
-          match fire cx st (hintsAt cx pos) with
+          match fireH cx st (hintsAt cx pos) with
           | some st =>
               if !(st.has one && st.has 0 && st.has 1 && cellsIn cx st vs && bufsDone cx st) then none
               else some (st, rest)
@@ -609,7 +625,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       if !noHints cx (pos + 1) 1 then none else
       match drain cx st cs with
       | some (st, .ret vs :: rest) =>
-          match fire cx st (hintsAt cx pos) with
+          match fireH cx st (hintsAt cx pos) with
           | some st =>
               if !(st.has one && cellsIn cx st vs && bufsDone cx st) then none
               else some (st.add dest, rest)

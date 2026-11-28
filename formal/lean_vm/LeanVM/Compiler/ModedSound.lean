@@ -555,7 +555,7 @@ def HintReads (cx : MCx) (fired : List Core.Hint) (M : ℕ → E) (fp : ℕ) (a 
   | .log2Ceil (.stack base) _ nbits _ => ∀ j < nbits, a.W (fp + base + j)
   | .log2Ceil (.heap ptr) _ nbits _ => a.W (fp + ptr) ∧
       ((∀ j < nbits, ∀ b, (M (fp + ptr)).limb 0 * g ^ j = g ^ b → b < maxCells → a.W b) ∨
-        bitsOk cx {} fired ptr nbits = true)
+        bitsFired cx fired ptr nbits = true)
   | .bitDecompose v d _ => a.W (fp + v) ∧ ∀ ptr, d = .heap ptr → a.W (fp + ptr)
   | .bitDecomposeExp v d _ => a.W (fp + v) ∧ ∀ ptr, d = .heap ptr → a.W (fp + ptr)
   | .digitDecomposeExp v d _ _ _ _ sc => a.W (fp + v) ∧ (∀ c ∈ sc, a.W (fp + c)) ∧
@@ -579,11 +579,11 @@ theorem destIn_ptr {d : BitsDest} {pos len : ℕ} (hd : destIn st d pos len = so
 
 theorem bitsOk_fired {cx : MCx} {fired : List Core.Hint} {ptr nbits : ℕ}
     (h : bitsOk cx st fired ptr nbits = true) :
-    (∀ j < nbits, st.hasH ptr j = true) ∨ bitsOk cx {} fired ptr nbits = true := by
-  simp only [bitsOk, Bool.or_eq_true, List.all_eq_true, List.mem_range] at h ⊢
-  rcases h with h | h
-  · exact Or.inl h
-  · exact Or.inr (Or.inr h)
+    (∀ j < nbits, st.hasH ptr j = true) ∨
+      (st.cq.length ≤ st.bq.length ∧ bitsFired cx fired ptr nbits = true) := by
+  simp only [bitsOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
+    List.mem_range] at h
+  exact h
 
 /-- **What a hint the check accepts reads is written** on a track the check's state holds of. -/
 theorem lhintIn_reads {cx : MCx} {fired : List Core.Hint} {h : LHint}
@@ -608,7 +608,7 @@ theorem lhintIn_reads {cx : MCx} {fired : List Core.Hint} {h : LHint}
           refine ⟨hI.S _ hb.1, ?_⟩
           rcases bitsOk_fired hb.2 with hk | hk
           · exact Or.inl fun j hj b hm hb' => hI.H _ _ (hk j hj) b hm hb'
-          · exact Or.inr hk
+          · exact Or.inr hk.2
   | bitDecompose =>
       simp only [lhintIn, rhintIn] at hr
       split at hr
