@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CheckSound
 public import LeanVM.Guest.Local.Step
+public import LeanVM.Guest.Local.Check
 
 /-!
 # The witness book
@@ -26,37 +27,10 @@ window checker's lemma gives the fact.
 `bookW` files an atom with `Trie.set` at a depth that fits its key (`addK`), unlike `addFact`'s
 fixed `envDepth`, so filing never drops a key: `look_addK`.
 
-`witAtom pc ins` is the atom of an instruction a run passed at pc `pc`: a `JUMP`'s `Atom.jump`,
-any other `Atom.instr` (`witAtom_holds`: it holds when the offset does).
+`witAtom pc ins` (`Check.lean`, with `bookW`) is the atom of an instruction a run passed at pc
+`pc`: a `JUMP`'s `Atom.jump`, any other `Atom.instr` (`witAtom_holds`: it holds when the offset
+does).
 -/
-
-namespace LeanVM.Guest.Local
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-
-@[expose] public section
-
-/-- The atom of an instruction the run passed at pc `pc`. -/
-def witAtom (pc : ℕ) : OffsetInstruction → Exec.Atom
-  | .jump oc od of => .jump oc od of
-  | .xor a b c => .instr pc (.xor a b c)
-  | .mul a b c => .instr pc (.mul a b c)
-  | .set o k0 k1 => .instr pc (.set o k0 k1)
-  | .deref o1 o2 o3 m => .instr pc (.deref o1 o2 o3 m)
-  | .keccak m0 m1 m2 m3 tail b8 cap out iO oO oC => .instr pc (.keccak m0 m1 m2 m3 tail b8 cap out iO oO oC)
-
-/-- File `a` under `o`, at a depth that fits `o`. -/
-noncomputable def addK (a : Exec.Atom) (B : Book) (o : ℕ) : Book := B.set (a :: look B o) (o + 1) o
-
-/-- File `a` under each of its keys. -/
-noncomputable def addW (B : Book) (a : Exec.Atom) : Book := (keys a).foldl (addK a) B
-
-/-- **The book of witnesses' atoms.** -/
-noncomputable def bookW (ws : List Exec.Atom) : Book := ws.foldl addW .nil
-
-end
-
-end LeanVM.Guest.Local
 
 namespace LeanVM.Guest.Exec.Trie
 

@@ -1262,9 +1262,9 @@ def perm3 (x y z p q r : ℕ) : Bool :=
 def fits (x k : ℕ) (what : String) : Except String Unit :=
   unless x < 2 ^ k do throw s!"{what} = {x} does not fit {k} bits"
 
-/-- A justification node (`Local.NodeRec`): tag, cell, value's tag and exponent, point, two witness
-offsets, two children. -/
-abbrev NodeG := ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ
+/-- A justification node (`Local.NodeRec`): tag, cell, value's tag and exponent, point, three
+witness offsets, two children. -/
+abbrev NodeG := ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ
 
 /-- What the node search reads: the code, each offset's block range, the writers of each cell, the
 `DEREF *(fp[h]) ← fp`s by `h`, the facts. -/
@@ -1305,7 +1305,7 @@ def gpNode (y : ℕ) (ok : ℕ → Bool) (want : ℕ → Bool := fun _ => true) 
       if o == y then
         if let some (.gp e) := symOf C.F k0 k1 then
           unless want e do continue
-          return some (← addNode (Local.tagSet, y, 1, e, w, w, 0, 0, 0), e)
+          return some (← addNode (Local.tagSet, y, 1, e, w, w, 0, 0, 0, 0), e)
   return none
 
 /-- A node `fp[x] = fp·g^e` whose point `ok` accepts (an entry fact always): the entry
@@ -1314,7 +1314,7 @@ environment, a bounce, a product of such a node by a `SET` power of `g` (at most
 partial def fpgNode (x : ℕ) (ok : ℕ → Bool) (fuel : ℕ) : NM (Option (ℕ × ℕ)) := do
   let C ← read
   if let some (_, .fpg e) := C.F.env.reverse.find? (·.1 == x) then
-    return some (← addNode (Local.tagEntry, x, 2, e, 0, 0, 0, 0, 0), e)
+    return some (← addNode (Local.tagEntry, x, 2, e, 0, 0, 0, 0, 0, 0), e)
   -- a bounce: `DEREF *(fp[h]) = fp[x]`, `DEREF *(fp[h]) ← fp`
   for d in (C.byW.getD x #[]).toList.reverse do
     if let .deref h 0 x' .cell := C.code[d]! then
@@ -1322,7 +1322,7 @@ partial def fpgNode (x : ℕ) (ok : ℕ → Bool) (fuel : ℕ) : NM (Option (ℕ
         for f in (C.byFp.getD h #[]).toList.reverse do
           let pt := max d f
           if ok pt && C.domBy d pt && C.domBy f pt then
-            return some (← addNode (Local.tagBounce, x, 2, 0, pt, d, f, 0, 0), 0)
+            return some (← addNode (Local.tagBounce, x, 2, 0, pt, d, f, 0, 0, 0), 0)
   -- a product `MUL fp[x] = fp[a]·fp[b]`, `fp[a] = fp·g^e₁` and `fp[b] = g^e₂` known by then
   if fuel > 0 then
     for m in (C.byW.getD x #[]).toList.reverse do
@@ -1330,20 +1330,30 @@ partial def fpgNode (x : ℕ) (ok : ℕ → Bool) (fuel : ℕ) : NM (Option (ℕ
         if z == x && ok m && C.domBy m m then
           if let some (nb, e2) ← gpNode b (C.domBy · m) then
             if let some (na, e1) ← fpgNode a (C.domBy · m) (fuel - 1) then
-              return some (← addNode (Local.tagMulFpg, x, 2, e1 + e2, m, m, 0, na, nb), e1 + e2)
+              return some (← addNode (Local.tagMulFpg, x, 2, e1 + e2, m, m, 0, 0, na, nb), e1 + e2)
   if C.F.fpOne then
     if let some (na, e) ← gpNode x ok then
       let pt := (← get).nodes[na]!.2.2.2.2.1
-      return some (← addNode (Local.tagMain, x, 2, e, pt, 0, 0, na, 0), e)
+      return some (← addNode (Local.tagMain, x, 2, e, pt, 0, 0, 0, na, 0), e)
+  return none
+
+/-- A node `fp[y] = 0` by a `SET` whose point `ok` accepts: its index. -/
+def zeroNode (y : ℕ) (ok : ℕ → Bool) : NM (Option ℕ) := do
+  let C ← read
+  for w in (C.byW.getD y #[]).toList.reverse do
+    if ok w && C.domBy w w then
+      if let .set o 0 0 := C.code[w]! then
+        if o == y then return some (← addNode (Local.tagSet, y, 0, 0, w, w, 0, 0, 0, 0))
   return none
 
 /-- A node's slot bits (`Local.NodeRec.ofNat`). -/
 def nodeNat (r : NodeG) : Except String ℕ := do
-  let (t, o, st, e, pt, w1, w2, n1, n2) := r
-  fits o 16 "a node's cell"; fits e 64 "a node's exponent"; fits pt 20 "a node's point"
-  fits w1 20 "a node's witness"; fits w2 20 "a node's witness"; fits n1 16 "a node's child"; fits n2 16 "a node's child"
-  pure (t ||| o <<< 3 ||| st <<< 19 ||| e <<< 21 ||| pt <<< 85 ||| w1 <<< 105 ||| w2 <<< 125 ||| n1 <<< 145 |||
-    n2 <<< 161)
+  let (t, o, st, e, pt, w1, w2, w3, n1, n2) := r
+  fits t 5 "a node's tag"; fits o 16 "a node's cell"; fits e 64 "a node's exponent"; fits pt 20 "a node's point"
+  fits w1 20 "a node's witness"; fits w2 20 "a node's witness"; fits w3 20 "a node's witness"
+  fits n1 16 "a node's child"; fits n2 16 "a node's child"
+  pure (t ||| o <<< 5 ||| st <<< 21 ||| e <<< 23 ||| pt <<< 87 ||| w1 <<< 107 ||| w2 <<< 127 ||| w3 <<< 147 |||
+    n1 <<< 167 ||| n2 <<< 183)
 
 /-- A function's segments, its atoms' and control statements' soundness records by position, and
 what found no witness. -/
@@ -1355,6 +1365,9 @@ structure Tab where
   nodes : Array NodeG := #[]
   /-- The control statements' side lists (`Local.LCert.side`). -/
   side : Array ℕ := #[]
+  /-- Each offset's lane bits past its block's range: whether it acts, a `JUMP`'s zero node
+  (`Local.laneAct`, `Local.laneZn`). -/
+  acts : Array ℕ := #[]
   /-- The entry, the numbers of parameters and returns, `main` (`Local.LCert`'s header). -/
   entry : ℕ := 0
   nargs : ℕ := 0
@@ -1643,7 +1656,28 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
       fits k 16 "a node index"
       r := r ||| (k <<< (56 + 16 * i))
     ctls := ctls.push (c.pos, r)
-  return ⟨atoms, ctls, misses, nst.nodes, side, entry, cf.params.length, (retLen cf.body).getD 0, F.fpOne⟩
+  -- the offsets that act (anchors, blocks' last offsets); the others straight, a `JUMP` among them
+  -- of a condition known zero
+  let anchors : Std.HashSet ℕ := st.ctls.foldl (fun m c => m.insert c.anchor) {}
+  let mut acts : Array ℕ := #[]
+  for o in [0:n] do
+    if anchors.contains o || o + 1 == ce (owner o) then
+      acts := acts.push 1
+    else
+      unless o + 1 < n && owner (o + 1) == owner o do misses := misses.push s!"offset {o}: not straight"
+      match code[o]! with
+      | .jump oc _ _ =>
+        let (r, s1) := ((zeroNode oc (fun w => w < o && o < ce (owner w))).run nctx).run nst
+        nst := s1
+        match r with
+        | some k =>
+          fits k 16 "a zero node"
+          acts := acts.push (k <<< 1)
+        | none =>
+          misses := misses.push s!"offset {o}: a jump of a condition not known zero"
+          acts := acts.push 0
+      | _ => acts := acts.push 0
+  return ⟨atoms, ctls, misses, nst.nodes, side, acts, entry, cf.params.length, (retLen cf.body).getD 0, F.fpOne⟩
 
 /-! ### The local soundness certificate (`Local/Check.lean`) -/
 
@@ -1698,7 +1732,7 @@ def lcertText (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : 
   for o in [0:code.size] do
     let b := st.owner.getD o 0
     let (_, _, cs, ce, _) := L.blocks.getD b default
-    lanes := lanes.push ((← insEnc code[o]!) ||| b <<< 168 ||| cs <<< 184 ||| ce <<< 204)
+    lanes := lanes.push ((← insEnc code[o]!) ||| b <<< 168 ||| cs <<< 184 ||| ce <<< 204 ||| T.acts[o]! <<< 224)
   for c in locs do fits c 16 "a cell"
   let (ct, hc) := rtreeText lanes.toList Local.codeW Local.codeC
   let (vt, hv) := rtreeText locs Local.cellW Local.cellC
@@ -5934,8 +5968,8 @@ noncomputable def certs : List Check.Cert :=
       | some (nb, codes, parts) =>
         let codesT := "[" ++ ", ".intercalate (codes.map fun (a, m, r) => s!"({a}, {m}, {r})") ++ "]"
         let partsT := "[" ++ ", ".intercalate (parts.map fun (a, m, p, pN, arms) => s!"({a}, {a + m}, {p}, {pN}, {arms})") ++ "]"
-        let codeT := thm j "local_shape_ok" "its trees, its root block and its nodes pass"
-            ("(lcert.shapeOk && lcert.rootOk (Local.sizeL core.body) && " ++
+        let codeT := thm j "local_shape_ok" "its trees, its blocks, its header and its nodes pass"
+            ("(lcert.shapeOk && lcert.rootOk (Local.sizeL core.body) && lcert.ctxOk && " ++
               "lcert.nodesOk (cert.withPows Data.powTree).facts && lcert.headerOk code core cert)") ++
           thm j "local_cells_ok" "its cells and its code's length pass"
             "(lcert.cellsOk cert && Nat.beq code.code.length lcert.lay.n)" ++
@@ -5943,7 +5977,8 @@ noncomputable def certs : List Check.Cert :=
             (s!"(Local.rangesCover 0 {codesT} lcert.lay.n && {codesT}.all (fun t ↦ Nat.blt t.2.2 lcert.lay.nr) && " ++
               s!"Local.partsCover 0 0 {partsT} core.body.length)") ++
           String.join (codes.zipIdx.map fun ((a, m, r), i) =>
-            thm j s!"local_code_ok_{i}" s!"its code from offset {a} passes" s!"lcert.codeRange code {a} {m} {r}")
+            thm j s!"local_code_ok_{i}" s!"its code from offset {a} passes"
+              s!"(lcert.codeRange code {a} {m} {r} && lcert.spineRange {a} {m})")
         (j, codeT) :: parts.zipIdx.map fun ((a, m, p, pN, arms), i) =>
           (j, thm j s!"local_body_ok_{i}" s!"its body from position {p} passes"
             s!"lcert.partOk (cert.withPows Data.powTree).facts ((core.body.drop {a}).take ({a + m} - {a})) {nb} {p} {pN} {arms}")
