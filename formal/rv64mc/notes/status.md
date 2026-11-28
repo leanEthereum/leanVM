@@ -47,7 +47,7 @@ Family totals are `class count/instructions`.
 | 39 | `<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<...` | 11 | A | Table/Runtime `doReserve` | env; memcpy (223) |
 | 40 | `<alloc::raw_vec::RawVecInner>::grow_amortized @verifier` | 41 | A | Table/Runtime `growAmortized` | env; memcpy (223) |
 | 41 | `<alloc::raw_vec::RawVecInner>::finish_grow @verifier` | 66 | A | Table/Runtime `finishGrow` | env; memcpy (223) |
-| 55 | `<alloc::vec::Vec<verifier::field::E> as core::clone::Clone>::clone ...` | 49 | C | CloneESpec | - |
+| 55 | `<alloc::vec::Vec<verifier::field::E> as core::clone::Clone>::clone ...` | 49 | C | CloneESpec; use CloneESpecR (Spec/Runtime/CloneR): slot apart from the source | - |
 | 58 | `<verifier::field::E as alloc::vec::spec_from_elem::SpecFromElem>::f...` | 72 | C | FromElemESpec | - |
 | 62 | `<alloc::raw_vec::RawVec<verifier::bus::ColumnClaim>>::grow_one @ver...` | 15 | A | Table/Runtime `growOne_columnClaim` | env; memcpy (223) |
 | 63 | `alloc::boxed::box_new_uninit` | 11 | A | Table/Runtime `boxNewUninit` | env |
@@ -106,7 +106,7 @@ Family totals are `class count/instructions`.
 | 1 | `verifier_rv64::halt` | 4 | A | Table/Runtime `halt` | none |
 | 2 | `__rustc::rust_begin_unwind` | 2 | A | Table/Runtime `rustBeginUnwind` | none |
 | 4 | `<verifier_rv64::Input>::word` | 12 | A | Table/Runtime `inputWord` | none |
-| 5 | `<verifier_rv64::Input>::digest` | 92 | C | InputDigestSpec; use InputDigestSpecS (Spec/Runtime/InputStack): the first's frame keeps its own stack | - |
+| 5 | `<verifier_rv64::Input>::digest` | 92 | C | InputDigestSpec; use InputDigestSpecS (Spec/Runtime/InputStack): the first's frame keeps its own stack and its reader may lie in that stack | - |
 | 6 | `<verifier_rv64::Bump as core::alloc::global::GlobalAlloc>::alloc` | 17 | A | Table/Runtime `alloc` | env |
 | 7 | `main` | 287 | C | MainSpec (Final/MainSpec); partial proof: Proof/Walk/Main{Base,Entry,Stream} | - |
 | 223 | `compiler_builtins::mem::memcpy` | 127 | C | MemcpySpec | - |
@@ -150,7 +150,7 @@ Family totals are `class count/instructions`.
 | 216 | `verifier::bytecode::is_valid_encoding_of_a_leanisa_program` | 287 | A | Table/Bytecode `isValidEncoding` | none |
 | 217 | `verifier::bytecode::block_members` | 123 | D | - | - |
 | 218 | `verifier::bytecode::group_by_word` | 193 | D | - | - |
-| 219 | `verifier::bytecode::counting_sort::<usize, verifier::bytecode::bloc...` | 130 | C | Spec/Bytecode/CountingSortUsize; partial proof: two loops (Proof/Bytecode/CountingSortUsize) | - |
+| 219 | `verifier::bytecode::counting_sort::<usize, verifier::bytecode::bloc...` | 130 | C | Spec/Bytecode/CountingSortUsize; partial proof: two loops (Proof/Bytecode/CountingSortUsize); use CountingSortUsize.specR (Spec/Bytecode/CountingSortUsizeR): slot in the frame | - |
 | 220 | `verifier::bytecode::counting_sort::<(u64, u16), verifier::bytecode:...` | 105 | D | - | - |
 
 ### Verifier.Field (A 11/933, C 3/345, D 10/557)
@@ -190,7 +190,7 @@ Family totals are `class count/instructions`.
 | 56 | `<verifier::hash::Digest>::halves` | 19 | A | Table/Hash `digestHalves` | memcpy (223) |
 | 114 | `verifier::hash::keccak_f` | 391 | C | Spec/Hash/KeccakF | - |
 | 122 | `verifier::hash::keccak_hash` | 136 | C | Spec/Hash/Keccak (false: Table/DigestScratch); use KeccakHash.specS (Spec/Hash/DigestStack) | - |
-| 123 | `verifier::hash::xor_block` | 430 | C | Spec/Hash/Keccak | - |
+| 123 | `verifier::hash::xor_block` | 430 | C | Spec/Hash/Keccak; use XorBlock.specR (Spec/Hash/XorBlockR): block owned, apart from its stack | - |
 | 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/Hash `digestWords` | memcpy (223) |
 
 ### Verifier.Keccak (A 1/196, C 1/132, D 3/1315)
@@ -207,7 +207,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 45 | `verifier::layout::build_layout` | 509 | C | Spec/Layout/BuildLayout | - |
+| 45 | `verifier::layout::build_layout` | 509 | C | Spec/Layout/BuildLayout; use BuildLayout.specR (Spec/Layout/BuildLayoutR): slot in the frame | - |
 | 49 | `<verifier::layout::Table>::n_constraints` | 11 | A | Table/Layout `nConstraints` | data: n_constraints table |
 | 57 | `<verifier::layout::Layout>::committed` | 21 | A | Table/Layout `committed` | none |
 | 145 | `<verifier::layout::Table>::constraints` | 11 | D | - | - |
@@ -297,7 +297,7 @@ Family totals are `class count/instructions`.
 | 51 | `<verifier::transcript::Transcript>::grind_check` | 42 | A | Table/Transcript `grindCheck` | none |
 | 52 | `<verifier::transcript::Sponge>::sample` | 19 | A | Table/Transcript `sample` | none |
 | 67 | `<verifier::transcript::Transcript>::finish` | 13 | A | Table/Transcript `finish` | none |
-| 78 | `<verifier::transcript::Transcript>::merkle` | 148 | C | Spec/Transcript/Merkle | - |
+| 78 | `<verifier::transcript::Transcript>::merkle` | 148 | C | Spec/Transcript/Merkle; use Merkle.specR (Spec/Transcript/MerkleR): root apart from the transcript | - |
 | 85 | `verifier::transcript::sumcheck` | 116 | C | Spec/Transcript/Sumcheck (unmeetable at 3 static sites); use Sumcheck.specS (Spec/Transcript/SumcheckS) | - |
 | 107 | `<verifier::transcript::Transcript>::sumcheck_round_poly` | 159 | C | Spec/Transcript/SumcheckRoundPoly (unmeetable from the static sites); use SumcheckRoundPoly.specS (Spec/Transcript/SumcheckS) | - |
 | 109 | `<verifier::transcript::Transcript>::next_scalar` | 34 | A | Table/Transcript `nextScalar` | none |
@@ -319,7 +319,7 @@ Family totals are `class count/instructions`.
 | 79 | `<verifier::whir::Subspace>::at` | 96 | C | Spec/Whir/Subspace atSpec | - |
 | 80 | `verifier::whir::novel_eval` | 35 | C | Spec/Whir/Subspace evalSpec | - |
 | 82 | `verifier::whir::ext_row` | 57 | C | Spec/Whir/ExtRow | - |
-| 83 | `verifier::whir::fold_row` | 104 | C | Spec/Whir/FoldRow | - |
+| 83 | `verifier::whir::fold_row` | 104 | C | Spec/Whir/FoldRow; use FoldRow.specR (Spec/Whir/FoldRowR): header in the frame, buffer apart from the rounds | - |
 | 86 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 79 | D | - | - |
 | 89 | `<verifier::whir::GluedWeight>::evaluate` | 31 | A | Table/Whir `gluedWeightEvaluate` | clmul table; induced_weight (97) |
 | 97 | `verifier::whir::induced_weight` | 115 | C | Spec/Whir/InducedWeight | - |
