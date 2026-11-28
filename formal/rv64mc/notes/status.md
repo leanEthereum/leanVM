@@ -109,7 +109,7 @@ Family totals are `class count/instructions`.
 | 6 | `<verifier_rv64::Bump as core::alloc::global::GlobalAlloc>::alloc` | 17 | A | Table/Runtime `alloc` | env |
 | 7 | `main` | 287 | C | MainSpec (Final/MainSpec); partial proof: Proof/Walk/Main{Base,Entry,Stream} | - |
 | 223 | `compiler_builtins::mem::memcpy` | 127 | C | MemcpySpec | - |
-| 224 | `compiler_builtins::mem::memset` | 38 | C | MemsetSpec | - |
+| 224 | `compiler_builtins::mem::memset` | 38 | C | MemsetSpec (false: a destination at `NEXT` or in the static data); use MemsetSpecO (Spec/Runtime/MemsetOwned) | - |
 | 225 | `compiler_builtins::mem::memmove` | 268 | C | MemmoveSpec | - |
 | 226 | `memcmp` | 12 | A | Table/Runtime `memcmp` | none |
 | 227 | `memcpy` | 2 | A | Table/Runtime `memcpy` | memcpy (223) |
@@ -122,7 +122,7 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 42 | `verifier::walk` | 762 | C | Spec/Walk/Execution | - |
 | 47 | `verifier::read_ood` | 50 | C | Spec/Whir/Transcript readOodSpec | - |
-| 66 | `verifier::verify_stacked_opening` | 101 | C | Spec/Whir/StackedOpening spec | - |
+| 66 | `verifier::verify_stacked_opening` | 101 | C | Spec/Whir/StackedOpening spec (false: writes the root); use specR (Spec/Whir/StackedOpeningR) | - |
 | 88 | `verifier::verify_stacked_opening::{closure#1} @verifier` | 83 | C | Spec/Whir/StackedOpening basisSpec | - |
 | 99 | `<verifier::StackWeight>::evaluate` | 83 | A | Table/Whir `stackWeightEvaluate` | clmul table; ring_weight (103); eq_above (101) |
 | 214 | `verifier::verify_execution` | 2 | A | Table/Walk `verifyExecution` | walk (42) |
@@ -264,26 +264,26 @@ Family totals are `class count/instructions`.
 | 90 | `verifier::multilinear::multilinear_eval::<verifier::field::E> @veri...` | 146 | C | Spec/Multilinear/MultilinearEvalE | - |
 | 93 | `<verifier::multilinear::Scaler>::new` | 9 | A | Table/Multilinear `scalerNew` | Scaled::new (96) |
 | 94 | `<verifier::multilinear::Scaler>::mul` | 17 | A | Table/Multilinear `scalerMul` | none |
-| 98 | `verifier::multilinear::eq_eval` | 40 | A | Table/Field `eqEval` | clmul table |
+| 98 | `verifier::multilinear::eq_eval` | 40 | A | Table/Field `eqEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `eqEvalOwn` (Proof/Multilinear/EqEvalOwn) | clmul table |
 | 101 | `<verifier::multilinear::Placement>::eq_above` | 34 | C | Spec/Multilinear/EqAbove | - |
 | 102 | `verifier::multilinear::selector_point` | 67 | A | Table/Multilinear `selectorPoint` | env; Vec<E>::reserve (38) |
-| 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval` | none |
+| 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `polyEvalOwn` (Proof/Multilinear/PolyEvalOwn) | none |
 | 131 | `<verifier::multilinear::Placement>::stack_point` | 32 | C | Spec/Multilinear/StackPoint | - |
 | 137 | `verifier::multilinear::eq_kernel` | 102 | C | Spec/Multilinear/EqKernel | - |
-| 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle` | none |
-| 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight` | none |
+| 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `indexMleOwn` (Proof/Multilinear/IndexMleOwn) | none |
+| 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `paddingWeightOwn` (Proof/Multilinear/PaddingWeightOwn) | none |
 | 174 | `verifier::multilinear::stack_offsets` | 122 | C | Spec/Multilinear/StackOffsets | - |
 
 ### Verifier.RingSwitch (A 3/69, C 4/408)
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 61 | `verifier::ring_switch::ring_switch` | 77 | C | Spec/Whir/RingSwitch switchSpec | - |
+| 61 | `verifier::ring_switch::ring_switch` | 77 | C | Spec/Whir/RingSwitch switchSpec (unprovable: no `ProofSafe`); use switchSpecR (Spec/Whir/RingSwitchR) | - |
 | 100 | `<verifier::ring_switch::RingWeight>::evaluate` | 10 | A | Table/Whir `ringWeightEvaluate` | ring_weight (103) |
 | 103 | `verifier::ring_switch::ring_weight` | 106 | C | Spec/Whir/RingWeight spec | - |
 | 133 | `verifier::ring_switch::ring_coefficients` | 116 | C | Spec/Whir/RingSwitch coefficientsSpec (wrong registers); use coefficientsSpecR (Spec/Whir/RingSwitchR): `f` in `a1`, `g` in `a2`, `a3` | - |
 | 134 | `verifier::ring_switch::ring_target` | 109 | C | Spec/Whir/RingSwitch targetSpec (wrong registers); use targetSpecR (Spec/Whir/RingSwitchR): `s` in `a0`, `a1`, `f` in `a2`, `g` in `a3`, `a4` | - |
-| 135 | `verifier::ring_switch::ring_psi` | 46 | A | Table/Whir `ringPsi` | clmul table |
+| 135 | `verifier::ring_switch::ring_psi` | 46 | A | Table/Whir `ringPsi`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `ringPsiOwn` (Proof/Whir/RingPsiOwn) | clmul table |
 | 136 | `verifier::ring_switch::frobenius_8` | 13 | A | Table/Whir `frobenius8` | none |
 
 ### Verifier.Transcript (A 11/435, C 5/557)
@@ -297,8 +297,8 @@ Family totals are `class count/instructions`.
 | 52 | `<verifier::transcript::Sponge>::sample` | 19 | A | Table/Transcript `sample` | none |
 | 67 | `<verifier::transcript::Transcript>::finish` | 13 | A | Table/Transcript `finish` | none |
 | 78 | `<verifier::transcript::Transcript>::merkle` | 148 | C | Spec/Transcript/Merkle | - |
-| 85 | `verifier::transcript::sumcheck` | 116 | C | Spec/Transcript/Sumcheck | - |
-| 107 | `<verifier::transcript::Transcript>::sumcheck_round_poly` | 159 | C | Spec/Transcript/SumcheckRoundPoly | - |
+| 85 | `verifier::transcript::sumcheck` | 116 | C | Spec/Transcript/Sumcheck (unmeetable at 3 static sites); use Sumcheck.specS (Spec/Transcript/SumcheckS) | - |
+| 107 | `<verifier::transcript::Transcript>::sumcheck_round_poly` | 159 | C | Spec/Transcript/SumcheckRoundPoly (unmeetable from the static sites); use SumcheckRoundPoly.specS (Spec/Transcript/SumcheckS) | - |
 | 109 | `<verifier::transcript::Transcript>::next_scalar` | 34 | A | Table/Transcript `nextScalar` | none |
 | 111 | `<verifier::transcript::Transcript>::next` | 19 | A | Table/Transcript `next` | none |
 | 112 | `<verifier::transcript::Sponge>::absorb` | 43 | A | Table/Transcript `absorb` | none |
@@ -311,7 +311,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec | - |
+| 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec (false: writes the root); use whirSpecR (Spec/Whir/StackedOpeningR) | - |
 | 75 | `verifier::whir::derive_config` | 150 | C | Spec/Whir/DeriveConfig | - |
 | 76 | `<verifier::whir::Subspace>::new` | 80 | C | Spec/Whir/Subspace newSpec | - |
 | 77 | `verifier::whir::sample_queries` | 139 | C | Spec/Whir/Transcript sampleQueriesSpec | - |
