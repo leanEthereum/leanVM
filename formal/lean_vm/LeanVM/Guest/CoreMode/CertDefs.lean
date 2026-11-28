@@ -18,7 +18,7 @@ guest's table; `SigsIn`, each callee signature its environment holds a certifica
 
 namespace LeanVM.Guest.Mode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.Exec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Exec
 
 @[expose] public section
 

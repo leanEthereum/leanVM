@@ -22,7 +22,7 @@ Each definition here is the statement's with a hash `H : Bytes → m Digest` bes
 
 namespace LeanVM.Protocol.Compile
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 section Run
 
@@ -193,8 +193,8 @@ end LeanVM.Protocol.Compile
 
 namespace LeanVM.Protocol.Verifier
 
-openLeanVM.Parameters
-openLeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Parameters
+open LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 section Hash
 

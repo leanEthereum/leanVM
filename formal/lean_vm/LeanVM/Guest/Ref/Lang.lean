@@ -50,7 +50,7 @@ function with its meaning.
 
 namespace LeanVM.Guest.Ref
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 

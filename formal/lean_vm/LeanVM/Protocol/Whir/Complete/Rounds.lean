@@ -36,7 +36,7 @@ halves, every read is at an adjacent pair: the half `H[i] = f[2i]` (`getD_halfA`
 
 namespace LeanVM.Protocol.Whir.Complete
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
   LeanVM.Protocol.Whir LeanVM.Prover LeanVM.Prover.Enc Finset
 
 @[expose] public section

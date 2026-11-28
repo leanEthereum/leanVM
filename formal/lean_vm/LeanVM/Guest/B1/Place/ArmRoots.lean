@@ -29,7 +29,7 @@ The order is not trusted: any list gives a sound pass, a bad one only collects l
 
 namespace LeanVM.Guest.B1.Arm
 
-openLeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

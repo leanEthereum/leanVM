@@ -44,7 +44,7 @@ the list members' low parts are candidates).
 
 namespace LeanVM.Protocol.EndToEnd
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Whir Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Whir Polynomial
 
 @[expose] public section
 

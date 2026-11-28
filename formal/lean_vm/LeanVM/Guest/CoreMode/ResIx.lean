@@ -26,7 +26,7 @@ over the buckets, and `resFamX_of` says it is the same check. The route's residu
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

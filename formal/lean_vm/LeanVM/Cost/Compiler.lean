@@ -36,7 +36,7 @@ public meta section
 
 namespace LeanVM.Cost.Compiler
 
-openLean Meta Elab
+open Lean Meta Elab
 
 initialize registerTraceClass `cost.compile
 

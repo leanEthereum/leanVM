@@ -27,7 +27,7 @@ meta import LeanVM.Guest.B1.Merkle.CapRef
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Guest.Ref
+open LeanVM.Guest.Ref
 
 meta section
 
@@ -37,7 +37,7 @@ deriving instance Lean.ToExpr for CapName
 map. -/
 syntax (name := capMapStx) "cap_map%" num : term
 
-openLean Elab Term in
+open Lean Elab Term in
 def elabCapMap : TermElab := fun stx _ => do
   let d := stx[1].isNatLit?.getD 0
   let f := Name.mkStr (.mkStr `LeanVM.Guest.Fn s!"verify_merkle_cap__L{d}") "core"

@@ -30,7 +30,7 @@ For a level `i` with code `P` and the next level's code `P'` (`P.κ = P'.ℓ + P
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   LeanVM.Protocol.Whir VerifierProgram Finset Polynomial
 
 @[expose] public section

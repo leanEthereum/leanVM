@@ -20,7 +20,7 @@ the next frame's header (`hdr_copy`).
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Bridge (AlignCtx Zip ZOk fwdJ flowAtom isaFlowHint stmtsOf stmtsSub zok_stmts Pairs
   walk_ret_cons walk_callIf_cons)
 open LeanVM.Guest.Check (getF)

@@ -20,7 +20,7 @@ nothing, so the new state's entries done are the old ones and those atoms'. The 
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Check (getF)
 
 public section

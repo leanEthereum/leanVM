@@ -41,9 +41,9 @@ public import Common.Lanes
 
 namespace LeanVM.Rpm
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-openOracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open OracleComp OracleSpec
 
 /-- The adversary's oracles in `common` (coins, the hash, `π` and `π⁻¹`), on bytes. -/
 abbrev RSpec := Common.dSpec Bytes Common.DigestBytes Common.KState

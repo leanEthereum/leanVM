@@ -29,8 +29,8 @@ statements and its sizes (`bodyStatic_of`).
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
-openLeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory
 
 @[expose] public section
 

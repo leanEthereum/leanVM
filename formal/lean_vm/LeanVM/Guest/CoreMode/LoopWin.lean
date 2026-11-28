@@ -23,7 +23,7 @@ statements apart (`tailL`). `loopFields_of_wins` gives the fields.
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Bridge (stmtsOf)
 
 @[expose] public section

@@ -18,7 +18,7 @@ the words `EnvOk` asks for, the state `Inv` starts `main` from.
 
 namespace LeanVM.Guest.Mode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.Exec LeanVM.Core.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Exec LeanVM.Core.Memory
 
 @[expose] public section
 

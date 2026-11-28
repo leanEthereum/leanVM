@@ -12,8 +12,8 @@ on an accepted shape (rate `4`), a rejected rate (`5`), and an empty stream.
 
 namespace LeanVMTests.Cost
 
-openLeanVM.Cost LeanVM.Cost.Extractor LeanVM.Extraction.Fast LeanVM.Protocol.Compile
-openLeanVMTests.Protocol.Verifier.Compiled
+open LeanVM.Cost LeanVM.Cost.Extractor LeanVM.Extraction.Fast LeanVM.Protocol.Compile
+open LeanVMTests.Protocol.Verifier.Compiled
 
 /-- The compiled `afterRootLite`'s value on the bytecode and a stream. -/
 def afterRootRun (s : List LeanVM.Parameters.E) : Option (MachineValue × ℕ) :=

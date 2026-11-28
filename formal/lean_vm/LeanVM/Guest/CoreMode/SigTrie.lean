@@ -12,7 +12,7 @@ keyed by their pcs.
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.Exec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Exec
 
 @[expose] public section
 

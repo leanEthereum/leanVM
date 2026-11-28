@@ -305,7 +305,7 @@ own, `Guest/Pack/<key>/Core*.lean`) and no other core IR: not the glue (`Data.Co
 edit of one function rebuilds the proofs of its pack and the glue, not the others' proofs. This
 module fails to build if a listed module's imports reach other core IR. -/
 
-openLean Elab Command in
+open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
   let names := env.header.moduleNames

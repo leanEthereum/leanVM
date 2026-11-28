@@ -47,7 +47,7 @@ are named as definitions before a guard uses them.
 
 namespace LeanVMTests.Protocol.Sumcheck
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Sumcheck CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Sumcheck CompPoly CMlPolynomialEval
   OracleComp OracleSpec
 
 /-- No oracle. -/

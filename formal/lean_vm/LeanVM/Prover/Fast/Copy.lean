@@ -28,7 +28,7 @@ written in rounds. `fast_copy_modules_final` copies them anyway, calling the def
 
 namespace LeanVM.Prover.Fast
 
-openLean Meta Elab Command
+open Lean Meta Elab Command
 
 /-- `E`, the type whose products are replaced. -/
 def eType : Expr := mkConst ``LeanVM.Parameters.E

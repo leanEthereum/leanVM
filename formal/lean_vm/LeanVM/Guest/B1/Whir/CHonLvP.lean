@@ -28,9 +28,9 @@ calls (`tailC_of`).
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value
 
 @[expose] public section
 

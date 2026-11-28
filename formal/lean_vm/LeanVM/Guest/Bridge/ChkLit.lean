@@ -25,7 +25,7 @@ public section
 
 namespace LeanVM.Guest.ChkLit
 
-openLean
+open Lean
 
 /-- `Fn.«k».s`. -/
 meta def fnDot (k : TSyntax `ident) (s : Name) : TSyntax `ident := mkIdent (`Fn ++ k.getId ++ s)

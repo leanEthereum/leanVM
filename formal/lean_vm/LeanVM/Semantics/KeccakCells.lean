@@ -33,7 +33,7 @@ and `execute_keccak_eq_some_iff`, `execute` of a `KECCAK` as reads and the relat
 
 namespace LeanVM.Semantics
 
-openLeanVM.Parameters
+open LeanVM.Parameters
 
 @[expose] public section
 

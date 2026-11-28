@@ -30,7 +30,7 @@ import LeanVM.ToMathlib.Finset
 
 namespace LeanVM.Prover.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 

@@ -11,7 +11,7 @@ public import LeanVM.Guest.Count.VsOsDefs
 
 namespace LeanVM.Guest.Count
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest LeanVM.Guest.Data LeanVM.Guest.B1.Whir
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest LeanVM.Guest.Data LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

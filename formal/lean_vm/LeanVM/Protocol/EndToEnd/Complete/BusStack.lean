@@ -38,8 +38,8 @@ block tables:
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete Finset
 
 @[expose] public section
 

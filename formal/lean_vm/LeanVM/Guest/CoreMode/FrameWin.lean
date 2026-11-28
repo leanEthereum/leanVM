@@ -13,7 +13,7 @@ it had (`cutF`), so the windows' runs are the pass's (`frameRunH_cut`).
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.Exec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Exec
 open LeanVM.Prover.Exec (Hint)
 
 @[expose] public section

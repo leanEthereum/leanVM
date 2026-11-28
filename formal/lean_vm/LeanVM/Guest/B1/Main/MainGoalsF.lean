@@ -28,9 +28,9 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Main
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-openLeanVM.Guest.B1.Digest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.Hints (claimCells cellsOfBytes cellOfBytes)
 open LeanVM.Guest.B1 (CompleteAtD Returns bufL completeAt_of_rel_pureD)
 

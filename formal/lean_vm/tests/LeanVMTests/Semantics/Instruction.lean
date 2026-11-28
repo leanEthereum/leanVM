@@ -18,7 +18,7 @@ decoder tests need.
 
 namespace LeanVMTests.Semantics
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 public section
 

@@ -26,8 +26,8 @@ decoder's top level builds once, then `gLogAt` (below `2^34`, else `0`):
 
 namespace LeanVM.Cost.Bounds.Guest
 
-openLeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
-openLeanVM.Extraction.Fast
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Extraction.Fast
 
 public section
 
@@ -97,7 +97,7 @@ theorem giantSteps_some_lt (T : Array (ℕ × ℕ)) (hT : WordTable T) (c : K) (
       have : s * (k + 1 + t) = s * (k + (t + 1)) := by ring_nf
       omega
 
-openAuto.LeanVM.Extraction.Fast in
+open Auto.LeanVM.Extraction.Fast in
 /-- **The giant steps** (`Decoder.giantStepsC`), `t` of them: at most `(t + 1)·(FL + 52)`, `FL`
 the binary search's price. -/
 theorem giantSteps_cost (hP : Includes P Decoder.giantStepsC.costDeps) (T : Array (ℕ × ℕ))
@@ -130,7 +130,7 @@ theorem giantSteps_cost (hP : Includes P Decoder.giantStepsC.costDeps) (T : Arra
       have := max_le (limbs_le_two (x := j + s * k) (by omega)) (by norm_num : 1 ≤ 2)
       nlinarith
 
-openAuto.LeanVM.Extraction.Fast in
+open Auto.LeanVM.Extraction.Fast in
 /-- **A residue** (`Decoder.phResidueC`): `x^q` and the giant steps. -/
 theorem phResidue_cost (hP : Includes P Decoder.phResidueC.costDeps) (q p s t : ℕ)
     (T : Array (ℕ × ℕ)) (hT : WordTable T) (c x : K) (hq : q < 2 ^ 64) (hp : p < 2 ^ 64)
@@ -158,7 +158,7 @@ theorem phResidue_cost (hP : Includes P Decoder.phResidueC.costDeps) (q p s t : 
     generalize bsgs T c s t (x ^ q) = o at hl
     cases o <;> dsimp only at hl ⊢ <;> omega
 
-openAuto.LeanVM.Extraction.Fast in
+open Auto.LeanVM.Extraction.Fast in
 /-- The Chinese remainder theorem (`Decoder.crtCombineC`), on residues below `2^32`: at most `43`. -/
 theorem crtCombine_cost (hP : Includes P Decoder.crtCombineC.costDeps)
     (r3 r5 r17 r257 r641 r65537 r6700417 : ℕ) (h3 : r3 < 2 ^ 32) (h5 : r5 < 2 ^ 32)
@@ -228,7 +228,7 @@ theorem findLanePrice_le {n k : ℕ} (hk : 0 < k) (h : n < 2 ^ k) :
   have := log2_lt_of hk h
   omega
 
-openAuto.LeanVM.Extraction.Fast in
+open Auto.LeanVM.Extraction.Fast in
 /-- **The candidate exponent** (`Decoder.phCandidateC`) in the tables `discreteLogTables`: at most
 `117723`. -/
 theorem phCandidate_cost (hP : Includes P Decoder.phCandidateC.costDeps) (x : K) :
@@ -286,7 +286,7 @@ theorem phCandidate_cost (hP : Includes P Decoder.phCandidateC.costDeps) (x : K)
     ((phResidue_lt _ _ _ _ _ _ _ (by norm_num)).trans (by norm_num))
   omega
 
-openAuto.LeanVM.Extraction.Fast in
+open Auto.LeanVM.Extraction.Fast in
 /-- The check `g^n = x` (`Decoder.logCheckC`), `n < 2^64`: at most `4688`. -/
 theorem logCheck_cost (hP : Includes P Decoder.logCheckC.costDeps) (x : K) (n : ℕ) (hn : n < 2 ^ 64) :
     machineCost P Decoder.logCheckC.costIdx [encodeValue x, encodeValue n] ≤ 4688 := by
@@ -294,7 +294,7 @@ theorem logCheck_cost (hP : Includes P Decoder.logCheckC.costDeps) (x : K) (n : 
   have := powSqK_cost_lt P (by includes) g n 64 (by norm_num) le_rfl hn
   split_ifs <;> omega
 
-openAuto.LeanVM.Extraction.Fast in
+open Auto.LeanVM.Extraction.Fast in
 /-- **The discrete logarithm** (`discreteLogWithC`) in the tables `discreteLogTables`: at most
 `122420`. -/
 theorem discreteLogWith_cost (hP : Includes P Decoder.discreteLogWithC.costDeps) (x : K) :

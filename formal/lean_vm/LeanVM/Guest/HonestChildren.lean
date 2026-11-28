@@ -31,8 +31,8 @@ the deployed seed, `ChildrenProven` has it accept the proof with the fresh claim
 
 namespace LeanVM.Guest.Completeness
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-openLeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest LeanVM.Core
 
 /-- `NodeRelation`'s third condition: every child is proven. -/
 theorem childrenProven_of_nodeRelation {bytecode : List K} {seed : Digest}

@@ -25,8 +25,8 @@ Left open, `WitPtrRes`: the heap witness pointers no atom of the spine pins, a p
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
-openLeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

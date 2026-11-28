@@ -37,7 +37,7 @@ the cube, the layer identity a grand-product argument runs sumcheck on,
 
 namespace LeanVM.Protocol
 
-openCompPoly CMlPolynomialEval
+open CompPoly CMlPolynomialEval
 
 @[expose] public section
 

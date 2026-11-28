@@ -25,7 +25,7 @@ public import LeanVM.Core.Renumber
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

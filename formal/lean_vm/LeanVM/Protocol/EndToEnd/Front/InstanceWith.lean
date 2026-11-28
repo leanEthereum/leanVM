@@ -27,7 +27,7 @@ are the same at every region (`leafCount_leanIsaWith`).
 
 namespace LeanVM.Protocol
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.LeanIsa
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.LeanIsa
 
 @[expose] public section
 

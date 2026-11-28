@@ -18,10 +18,10 @@ helper's placed statement so, at an optional words bound.
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-openLeanVM.Guest.B1.Whir
-openLeanVM.Protocol.Verifier hiding Layout
+open LeanVM.Guest.B1.Whir
+open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
 
@@ -59,9 +59,9 @@ end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1.Arm
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Guest.B1 LeanVM.Guest.B1.Whir
-openLeanVM.Protocol.Verifier hiding Layout
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

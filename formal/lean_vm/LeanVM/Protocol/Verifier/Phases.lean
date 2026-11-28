@@ -40,7 +40,7 @@ The bus (`verifyBusBalance`), the table sumcheck (`tablePhase`) and the Keccak r
 
 namespace LeanVM.Protocol.Verifier
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

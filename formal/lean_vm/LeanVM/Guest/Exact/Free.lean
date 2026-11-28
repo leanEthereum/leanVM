@@ -30,7 +30,7 @@ so every valid tree of one is exact on every reader (`every_exact_of_free`).
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

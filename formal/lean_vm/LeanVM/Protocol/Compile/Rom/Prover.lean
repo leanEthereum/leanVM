@@ -43,10 +43,10 @@ moves of the statement's runner `LeanVM.Prover.runFrom` (`LeanVM/Prover/Refine.l
 
 namespace LeanVM.Protocol.Compile
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
-openLeanVM.Protocol.Compile.Rom LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
+open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Rom
 open LeanVM.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
-openOracleComp OracleSpec
+open OracleComp OracleSpec
 
 @[expose] public section
 

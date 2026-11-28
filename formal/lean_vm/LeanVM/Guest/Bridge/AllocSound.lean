@@ -20,7 +20,7 @@ sizes (`allocs_of_shape`). `pairsA_get`: the `k`-th buffer hint compiles the `k`
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

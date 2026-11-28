@@ -21,7 +21,7 @@ a kernel evaluation of its own. A block none of whose atoms satisfies `p` passes
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Core
+open LeanVM.Core
 
 @[expose] public section
 
@@ -108,7 +108,7 @@ end LeanVM.Core
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Core
+open LeanVM.Core
 
 @[expose] public section
 

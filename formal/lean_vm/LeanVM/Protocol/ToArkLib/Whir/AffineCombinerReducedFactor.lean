@@ -38,7 +38,7 @@ Let `L` be a perfect field of characteristic `p` and `q ∈ L[X, Y, Z]` irreduci
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openPolynomial
+open Polynomial
 
 @[expose] public section
 

@@ -29,8 +29,8 @@ The claim at depth `12` is on the committed inputs, slot `25m + ℓ` of `q_kecca
 
 namespace LeanVM.Protocol.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
 open scopedENNReal
 
 @[expose] public section

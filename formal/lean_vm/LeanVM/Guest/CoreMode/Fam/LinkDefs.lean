@@ -31,7 +31,7 @@ is the caller, or the callee itself, a loop); `callersG`, `callersM` the same ag
 
 namespace LeanVM.Guest.Res
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (cellJ fsN)
 
 @[expose] public section

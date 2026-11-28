@@ -41,7 +41,7 @@ the parameter `n0`, `byte_bits` `n1`; `PK.seed` is `n2` (`sPP`, `signer[1]`, off
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Core LeanVM.Parameters
+open LeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 

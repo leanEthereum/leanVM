@@ -34,12 +34,12 @@ larger of the two walks' big loops').
 
 namespace LeanVM.Guest.Budget
 
-openLeanVM.Guest.Completeness
+open LeanVM.Guest.Completeness
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
-openLeanVM.Guest.Count
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
-openLeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Main (ccHonest L5From l5CallList l5Ts l5Ts4 l5Evs l5Pre l5Tail l5Body
   l5Body_split l5Pre_straight l5_body find_l5)
 

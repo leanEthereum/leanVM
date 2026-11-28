@@ -29,7 +29,7 @@ real and interleaved forms are in `LeanVM.Protocol.ToArkLib.Whir.Johnson`.
 
 namespace LeanVM.Protocol.Whir
 
-openFinset
+open Finset
 
 @[expose] public section
 

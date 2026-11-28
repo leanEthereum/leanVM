@@ -23,7 +23,7 @@ coefficients from those values. Over `E` it runs on each limb, the basis values 
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Whir Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Whir Polynomial
 
 @[expose] public section
 

@@ -34,7 +34,7 @@ variables `0, 1, 2`). The shifted polynomial `chartRs R = R(T₀ + W, Y + V W, Z
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openFinset Polynomial
+open Finset Polynomial
 
 @[expose] public section
 

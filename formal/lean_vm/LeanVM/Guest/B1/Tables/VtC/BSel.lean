@@ -33,8 +33,8 @@ point, its copy is it, its running sum grows by it. `vtc_fwblock`: the same for 
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 

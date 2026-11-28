@@ -40,8 +40,8 @@ frame, as `Count.wSKt_totalLeOn` gives them):
 namespace LeanVM.Guest.B1.Tables
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

@@ -15,8 +15,8 @@ runs, compiled (`lake exe test-runs`).
 
 namespace LeanVMTests.Cost.DecoderChain
 
-openLeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1
-openLeanVM.Guest.B1.Main LeanVM.Protocol.Verifier
+open LeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Guest.B1.Main LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -103,7 +103,7 @@ cost_compile mem8C := mem8
 
 section Frames
 
-openLeanVM.Guest.Located LeanVM.Extraction.Fast
+open LeanVM.Guest.Located LeanVM.Extraction.Fast
 
 attribute [local instance] lexOrd
 

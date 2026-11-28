@@ -57,8 +57,8 @@ verifier's cap exactly when that is at most `2^30`.
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open Air.Flat (EnsembleWitness)
 
 @[expose] public section

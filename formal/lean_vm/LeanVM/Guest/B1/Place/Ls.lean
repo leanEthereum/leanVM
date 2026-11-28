@@ -29,9 +29,9 @@ below `2^32`, within every bound of its trees.
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-openLeanVM.Guest.B1.Whir
+open LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

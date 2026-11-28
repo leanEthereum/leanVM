@@ -30,9 +30,9 @@ import all Statement.CostMachine
 
 namespace LeanVM.Cost.AS
 
-openLeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS
-openLeanVM.Protocol.EndToEnd.Sound Common
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS
+open LeanVM.Protocol.EndToEnd.Sound Common
 
 public section
 

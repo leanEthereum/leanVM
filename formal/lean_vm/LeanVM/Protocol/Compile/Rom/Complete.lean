@@ -58,8 +58,8 @@ is needed: a position's term counts the nonce inputs in the log, whoever queried
 
 namespace LeanVM.Protocol.Compile.Rom
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
-openLeanVM.Protocol.Rom OracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
+open LeanVM.Protocol.Rom OracleComp OracleSpec
 open LeanVM.Prover (Tree buildTreeWithHash searchM findNonceM)
 open scopedENNReal
 

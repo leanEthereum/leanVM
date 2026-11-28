@@ -22,7 +22,7 @@ their trees satisfies `armXT`.
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout)
 
 @[expose] public section
@@ -41,7 +41,7 @@ end
 
 namespace Arm
 
-openLeanVM.Guest.B1.Whir
+open LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

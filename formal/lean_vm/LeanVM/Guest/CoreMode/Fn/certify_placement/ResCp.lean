@@ -34,13 +34,13 @@ nine groups, onto (`cp_onto`), which the core route's `cpPerm` family reads (`En
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
 open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (alignA)
-openLeanVM.Guest.B1.Tables
+open LeanVM.Guest.B1.Tables
 open LeanVM.Guest.Value (gen_pow_ne_zero)
 open LeanVM.Protocol.Verifier (gen)
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 public section
 

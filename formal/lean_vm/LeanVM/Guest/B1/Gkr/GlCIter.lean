@@ -21,8 +21,8 @@ the slot of `L + 2` at the position `pos·g^(7(j/4 + 1))`. `glc_lay`: they give 
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 

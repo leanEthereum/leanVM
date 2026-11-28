@@ -17,13 +17,13 @@ public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
-openLeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
+open LeanVM.Guest.B1
 open LeanVM.Guest.B2C (idxOf fsN cellJ)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 public section
 

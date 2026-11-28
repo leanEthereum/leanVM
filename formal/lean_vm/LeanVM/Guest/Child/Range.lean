@@ -32,8 +32,8 @@ program it refines, so the deferring program's are among the verifier's.
 
 namespace LeanVM.Guest.Child
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Guest.B1.VerifySub
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Guest.B1.VerifySub
 
 @[expose] public section
 

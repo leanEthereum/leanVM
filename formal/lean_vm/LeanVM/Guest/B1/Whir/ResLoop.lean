@@ -24,8 +24,8 @@ from `chain[0] = chain[1] = 0`, `chain[2j], chain[2j + 1]` are the chains over t
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
-openLeanVM.Core.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 

@@ -22,7 +22,7 @@ passes it.
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

@@ -11,8 +11,8 @@ public import LeanVM.Guest.B1.Opening.QueriesMainW
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 

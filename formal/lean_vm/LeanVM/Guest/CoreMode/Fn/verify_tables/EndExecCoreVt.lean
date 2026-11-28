@@ -26,10 +26,10 @@ g^τ_t` (`τ_t < 31`), `g_zc_n = g^n` (`τ_t ≤ n ≤ μ`): `TablesPre` (`vt_in
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
-openLeanVM.Guest.B1 hiding lmax
-openLeanVM.Guest.B1.Tables
-openLeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.B1 hiding lmax
+open LeanVM.Guest.B1.Tables
+open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 public section
 

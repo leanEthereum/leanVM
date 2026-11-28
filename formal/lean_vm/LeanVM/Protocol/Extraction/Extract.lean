@@ -24,8 +24,8 @@ import LeanVM.Protocol.WithHash
 
 namespace LeanVM.Extraction.ExtractProofs
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.MerkleProofs
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.MerkleProofs
 
 @[expose] public section
 

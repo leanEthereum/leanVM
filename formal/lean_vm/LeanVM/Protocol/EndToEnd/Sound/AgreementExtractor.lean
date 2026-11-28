@@ -42,13 +42,13 @@ execution. The replay is the extracted run's (`replayU_cut`), the words the hist
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-openLeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-openLeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
-openLeanVM.Protocol.Whir.Params LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
+open LeanVM.Protocol.Whir.Params LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-openLeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-openPolynomial
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open Polynomial
 
 @[expose] public section
 

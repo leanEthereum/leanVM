@@ -38,7 +38,7 @@ The GKR reduction of `verifyKeccak` (`crates/verifier/src/keccak.rs` at leanVM `
 
 namespace LeanVM.Protocol.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 
 @[expose] public section
 

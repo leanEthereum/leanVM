@@ -16,7 +16,7 @@ import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.Da
 
-openLeanVM.Core LeanVM.Core.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

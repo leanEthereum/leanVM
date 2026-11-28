@@ -21,7 +21,7 @@ each cell from it (`locT`), after checking that every cell fits its digit; `pair
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Core
+open LeanVM.Core
 open LeanVM.Guest.Exec (Trie)
 
 @[expose] public section

@@ -42,7 +42,7 @@ namespace LeanVM.Protocol.Whir.Complete
 
 open LeanVM.Prover (Script levelsA)
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
   LeanVM.Protocol.Compile LeanVM.Protocol.Whir Finset
 
 @[expose] public section

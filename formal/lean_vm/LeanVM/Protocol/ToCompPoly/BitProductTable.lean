@@ -34,7 +34,7 @@ of every statement.
 
 namespace LeanVM.Protocol
 
-openCompPoly CMlPolynomialEval
+open CompPoly CMlPolynomialEval
 
 @[expose] public section
 

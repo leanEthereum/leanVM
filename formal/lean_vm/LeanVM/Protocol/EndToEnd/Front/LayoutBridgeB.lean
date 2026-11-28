@@ -31,8 +31,8 @@ The memory columns are committed columns.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-openCompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open CompPoly CMlPolynomialEval
 
 @[expose] public section
 

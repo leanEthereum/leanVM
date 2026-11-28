@@ -63,7 +63,7 @@ Written from the specification; nothing here transcribes Rust.
 
 namespace LeanVM.Protocol
 
-openLeanVM.Parameters LeanVM.Semantics CompPoly CPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics CompPoly CPoly CMlPolynomialEval
 
 @[expose] public section
 

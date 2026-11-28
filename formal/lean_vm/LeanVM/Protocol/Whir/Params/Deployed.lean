@@ -38,7 +38,7 @@ Level `i` of a shape's fold certificate `(κ, R, k, Aend, rounds)` is the code `
 
 namespace LeanVM.Protocol.Whir.Params
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
   LeanVM.Protocol.Whir.Sound LeanVM.Protocol.EndToEnd
 
 @[expose] public section

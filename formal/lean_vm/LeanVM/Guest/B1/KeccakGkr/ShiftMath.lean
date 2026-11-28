@@ -23,7 +23,7 @@ coordinate is one step of a carry chain (`carry_step`), its weights per bit `e =
 
 namespace LeanVM.Protocol.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 

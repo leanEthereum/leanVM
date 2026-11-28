@@ -24,8 +24,8 @@ Where `batchWith`'s checks fail it defers nothing; so `BatchingSound` follows fr
 
 namespace LeanVM.Guest.Batch
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node OracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node OracleComp OracleSpec
 open scopedENNReal
 
 @[expose] public section

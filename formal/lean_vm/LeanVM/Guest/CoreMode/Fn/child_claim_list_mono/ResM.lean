@@ -40,12 +40,12 @@ the header and the records and steps the counter, below the end where the call i
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
 open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ namedOf kidHdr siteOf)
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B1.Digest (mlNames ml_idx ml_all mlOk find_of_idx mono136_idx mono17_idx)
 open LeanVM.Protocol.Verifier (gen)
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

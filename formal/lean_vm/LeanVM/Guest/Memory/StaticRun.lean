@@ -29,7 +29,7 @@ Python (`checker.run_range`) for the literals.
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Core LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

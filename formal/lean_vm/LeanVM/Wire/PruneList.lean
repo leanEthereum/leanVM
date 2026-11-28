@@ -22,7 +22,7 @@ it meets (`dedupByKey_sublist`, `exists_mem_dedupByKey`), and commutes with a ma
 
 namespace LeanVM.Wire.PruneList
 
-openLeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile
 
 variable {α β γ : Type}
 

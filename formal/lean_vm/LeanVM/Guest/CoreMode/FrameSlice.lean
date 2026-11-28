@@ -21,7 +21,7 @@ gives each window's `frameWin` (`chainFS_wins`), what `frameAcc_of_wins` takes.
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.Exec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Exec
 open LeanVM.Guest.Bridge (PCut slice sliceOk restL slice_rest lenTR lenTR_eq)
 
 @[expose] public section

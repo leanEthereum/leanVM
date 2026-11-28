@@ -30,7 +30,7 @@ the follower of a program that may end on a grind must do (`EndToEnd.Sound.Moves
 
 namespace LeanVM.Protocol.Compile
 
-openLeanVM.Parameters VerifierProgram
+open LeanVM.Parameters VerifierProgram
 
 @[expose] public section
 

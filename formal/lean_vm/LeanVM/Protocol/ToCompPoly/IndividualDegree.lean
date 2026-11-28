@@ -40,7 +40,7 @@ an arbitrary commutative ring; nothing here transcribes a source.
 
 namespace LeanVM.Protocol
 
-openCompPoly CMlPolynomialEval Polynomial
+open CompPoly CMlPolynomialEval Polynomial
 
 @[expose] public section
 

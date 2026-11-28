@@ -32,8 +32,8 @@ equality kernel of its point on the whole stack. The scatter adds them in place
 
 namespace LeanVM.Prover.Enc
 
-openLeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Protocol
-openLeanVM.Protocol.EndToEnd LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Protocol
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 

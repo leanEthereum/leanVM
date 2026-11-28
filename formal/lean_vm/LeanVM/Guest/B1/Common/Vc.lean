@@ -24,9 +24,9 @@ namespace LeanVM.Guest.B1
 
 
 
-openLeanVM.Core
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Core
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

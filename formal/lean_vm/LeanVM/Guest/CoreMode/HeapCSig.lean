@@ -18,7 +18,7 @@ The definitions `heapOkC` (`HeapC.lean`) checks against: a signature's slots as 
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq)
 open LeanVM.Guest.Check (getF setF)
 

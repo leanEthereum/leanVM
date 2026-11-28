@@ -25,8 +25,8 @@ extension and the equality table are `LeanVM.Prover.Mle`'s), the out-of-domain c
 
 namespace LeanVM.Prover.Enc
 
-openLeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Protocol
-openLeanVM.Protocol.EndToEnd LeanVM.Protocol.Verifier Finset
+open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Protocol
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 

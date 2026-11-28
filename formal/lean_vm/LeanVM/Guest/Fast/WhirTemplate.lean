@@ -20,7 +20,7 @@ generator runs before the tables are checked.
 
 namespace LeanVM.Guest.Fast
 
-openLeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

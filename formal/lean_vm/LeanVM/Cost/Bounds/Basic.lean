@@ -41,7 +41,7 @@ on-demand `List.map` by its recurrence (`listMap_le`).
 
 namespace LeanVM.Cost.Bounds
 
-openLeanVM.Cost LeanVM.Cost.Library
+open LeanVM.Cost LeanVM.Cost.Library
 
 public section
 
@@ -49,7 +49,7 @@ public section
 
 section Meta
 
-openLean Meta Elab Tactic
+open Lean Meta Elab Tactic
 
 /-- A proof of `x ∈ l`, `l` a list literal holding `x` syntactically. -/
 meta partial def memProof (x l : Expr) : MetaM Expr := do

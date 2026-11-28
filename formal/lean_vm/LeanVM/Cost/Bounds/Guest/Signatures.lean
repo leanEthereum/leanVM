@@ -28,8 +28,8 @@ valuation: a signature has a fixed shape, so its price is `a·S + b`:
 
 namespace LeanVM.Cost.Bounds.Guest
 
-openLeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
-openLeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.Fast
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.Fast
 
 public section
 

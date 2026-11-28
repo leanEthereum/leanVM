@@ -18,7 +18,7 @@ executor's memory (`FWr`: frame offsets, cells past a frame cell's word; monoton
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 open LeanVM.Prover.Exec (Mem maxCells gpow_inj Mem.le_trans Mem.get_of_written)
 open LeanVM.Guest.Mode (Names written_of_get written_mono names_inj)
 

@@ -69,9 +69,9 @@ that read a hinted value at its value.
 namespace LeanVM.Guest.Ref
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
@@ -435,7 +435,7 @@ theorem keccak_pair_iff {rd : Reader} {σ : Val} {ins : List V} {o0 o1 : V} {a0 
 
 variable {C : CallRel} {rd : Reader} (m : Map X)
 
-openClassical in
+open Classical in
 /-- The names' words, from the core values': a name takes its owner's. -/
 noncomputable def Map.rho (σ : Val) (x : X) : E :=
   if h : ∃ k, m.e k = (.v x, true) then σ (.n (Classical.choose h)) else 0

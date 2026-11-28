@@ -31,7 +31,7 @@ static bound (their loops end at hinted values), nor `aggregate_claims` a words 
 
 namespace LeanVM.Guest.Count
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Core.Memory
 
 @[expose] public section
 

@@ -54,7 +54,7 @@ The proof is the paper's, in the coordinates `(Y, V, Z)` of its Claim 4.9, over
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openFinset Polynomial Polynomial.UniversalHenselNumerator
+open Finset Polynomial Polynomial.UniversalHenselNumerator
 
 @[expose] public section
 

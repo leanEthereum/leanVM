@@ -20,7 +20,7 @@ and the layer as `verifyKeccakLayerPacked`, the same program through it
 
 namespace LeanVM.Protocol.Verifier
 
-openLeanVM.Parameters LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.Compile
 
 @[expose] public section
 

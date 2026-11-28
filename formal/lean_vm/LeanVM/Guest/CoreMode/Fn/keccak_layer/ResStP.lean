@@ -30,11 +30,11 @@ call keeps the header and steps the counter (`Res.loop_path`); the iteration's s
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
-openLeanVM.Guest.B1.VerifySub
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Guest.B1.VerifySub
 open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ kidHdr siteOf)
 open LeanVM.Protocol.Verifier (gen)
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

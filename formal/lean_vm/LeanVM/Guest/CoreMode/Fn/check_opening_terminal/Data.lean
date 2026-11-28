@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.Res
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 
@@ -36,7 +36,7 @@ end LeanVM.Guest.Res
 
 namespace LeanVM.Guest.CoreMode.Own.check_opening_terminal
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

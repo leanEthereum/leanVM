@@ -40,8 +40,8 @@ returns.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openCompPoly CMlPolynomialEval OracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scopedNNReal ENNReal
 
 @[expose] public section

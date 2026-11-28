@@ -18,8 +18,8 @@ public import LeanVM.Guest.B1.Whir.LastRun
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
-openLeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 

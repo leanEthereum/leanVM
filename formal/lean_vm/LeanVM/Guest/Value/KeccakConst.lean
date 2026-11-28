@@ -49,11 +49,11 @@ Keccak-256 of the 2048-byte zero cell (16 permutations) about 6 s and 2 GB over 
 namespace LeanVM.Guest.Value.Keccak
 
 
-openLeanVM.Core LeanVM.Core.Value
-openLeanVM.Core.Value.Keccak
+open LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Core.Value.KeccakEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core.Value.KeccakEval
 
 @[expose] public section
 

@@ -27,8 +27,8 @@ No hypothesis on the sizes is needed: the facts hold of the instance as built.
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-openLeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+open LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 
 @[expose] public section
 

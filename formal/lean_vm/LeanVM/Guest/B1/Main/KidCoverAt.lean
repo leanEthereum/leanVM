@@ -19,10 +19,10 @@ public import Statement.LeanVmGuest
 
 namespace LeanVM.Guest.B1.Main
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
-openLeanVM.Guest.B1.Digest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (CompleteAtD Returns completeAt_of_rel_pureD)
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Node
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Node
 open LeanVM.Core.Value.Keccak (cellsBytes)
 
 @[expose] public section

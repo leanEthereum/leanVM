@@ -23,9 +23,9 @@ pointers (`DerefPow`). `InitY (YCur alignA)` is `initY_cur`.
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Guest LeanVM.Core
-openLeanVM.Guest.Bridge hiding St
-openLeanVM.Prover.Exec
+open LeanVM.Guest LeanVM.Core
+open LeanVM.Guest.Bridge hiding St
+open LeanVM.Prover.Exec
 
 public section
 

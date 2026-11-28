@@ -31,9 +31,9 @@ These are local to `B1/{Gkr, Tables, Selectors, Placement}`; memory runs are `B1
 namespace LeanVM.Guest.B1.Tables
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

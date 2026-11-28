@@ -14,7 +14,7 @@ import LeanVM.Guest.Data.ValNames.«da_vector»
 
 namespace LeanVM.Guest.B1.Da
 
-openLeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Digest
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

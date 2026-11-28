@@ -33,8 +33,8 @@ is the deployed Keccak-256 (`keccak256With_keccakF1600`), so:
 
 namespace LeanVM
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-- Keccak-256 over Keccak-f[1600], read as the schemes' hash output, is `keccakBits`. -/
 theorem keccakHash_keccakF1600 :

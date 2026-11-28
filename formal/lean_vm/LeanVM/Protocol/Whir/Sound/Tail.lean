@@ -34,7 +34,7 @@ sumcheck on it, each round's degree-two polynomial with a `0`-bit grind.
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   LeanVM.Protocol.Whir VerifierProgram Finset
 
 @[expose] public section

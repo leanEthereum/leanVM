@@ -41,7 +41,7 @@ layer, whose frame holds the layer's chain starts at cells its digit words selec
 
 namespace LeanVM.Guest.Fast
 
-openLeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Sig
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Sig
 
 @[expose] public section
 

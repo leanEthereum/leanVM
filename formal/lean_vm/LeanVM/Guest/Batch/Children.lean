@@ -34,8 +34,8 @@ latter is bounded with Keccak-256 and Keccak-f[1600] built from one random permu
 
 namespace LeanVM.Guest.Batch
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
-openLeanVM.Node
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Node
 
 @[expose] public section
 

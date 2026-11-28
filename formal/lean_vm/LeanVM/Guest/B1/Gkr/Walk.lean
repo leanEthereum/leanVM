@@ -20,8 +20,8 @@ slot the root-most layer writes, of `L = 2 - sh`, its point in row `1` at `pts`,
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 

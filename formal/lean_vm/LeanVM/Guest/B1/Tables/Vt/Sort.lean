@@ -26,9 +26,9 @@ log-sizes `vtKap` of the memory's log-size and the tables' heights.
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Protocol LeanVM.Protocol.Verifier
-openFinset
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol LeanVM.Protocol.Verifier
+open Finset
 
 @[expose] public section
 

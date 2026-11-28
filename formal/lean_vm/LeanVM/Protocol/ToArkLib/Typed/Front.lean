@@ -32,8 +32,8 @@ The ambient oracle is `unifSpec`, so the verifier's effects are probabilistic co
 
 namespace LeanVM.Protocol.Typed
 
-openInteraction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
-openOracleComp OracleSpec
+open Interaction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
+open OracleComp OracleSpec
 open scopedNNReal ENNReal
 
 @[expose] public section

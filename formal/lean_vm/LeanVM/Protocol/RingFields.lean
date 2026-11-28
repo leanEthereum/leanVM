@@ -43,7 +43,7 @@ The declarations live in `LeanVM.Protocol.Ring`.
 
 namespace LeanVM.Protocol.Ring
 
-openLeanVM.Parameters CompPoly.Extension Finset
+open LeanVM.Parameters CompPoly.Extension Finset
 open scopedENNReal
 
 @[expose] public section

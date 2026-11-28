@@ -13,7 +13,7 @@ import LeanVM.Prover.Advice
 and the step count. It prints each case's time and exits with `1` if a case differs or fails.
 -/
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.Exec LeanVM.Protocol.Verifier LeanVM.Cli
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.Exec LeanVM.Protocol.Verifier LeanVM.Cli
 
 namespace LeanvmExecute
 

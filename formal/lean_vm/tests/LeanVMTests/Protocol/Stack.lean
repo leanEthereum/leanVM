@@ -25,7 +25,7 @@ evaluates the compiled definitions.
 
 namespace LeanVMTests.Protocol.Stack
 
-openLeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
 
 /-! ## The honest stack -/
 

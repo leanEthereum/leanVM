@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.Fam.CarryDefs
 
 namespace LeanVM.Guest.Res
 
-openLeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

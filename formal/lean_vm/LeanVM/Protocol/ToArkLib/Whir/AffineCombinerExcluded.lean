@@ -25,7 +25,7 @@ at most `h (h - 1)` pairs `(α, β) ∈ F²` have `e`-th roots `α'`, `β'` and 
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openFinset Polynomial
+open Finset Polynomial
 
 @[expose] public section
 

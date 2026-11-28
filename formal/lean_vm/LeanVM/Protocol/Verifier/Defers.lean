@@ -33,8 +33,8 @@ Keccak-f[1600]. The converse, under a true claim, is `verify_of_verifyDeferred`.
 
 namespace LeanVM.Protocol.Verifier.Defers
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -247,8 +247,8 @@ end LeanVM.Protocol.Verifier.Defers
 
 namespace LeanVM.Protocol.Verifier
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.KeccakHash Defers
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash Defers
 
 @[expose] public section
 
@@ -297,8 +297,8 @@ end LeanVM.Protocol.Verifier
 
 namespace LeanVM
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

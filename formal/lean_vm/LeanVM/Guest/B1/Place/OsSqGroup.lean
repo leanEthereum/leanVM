@@ -29,10 +29,10 @@ in `fs D + sqTot` words, by trees popping nothing whose every node is exact (`os
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Protocol.Verifier hiding Layout
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-openLeanVM.Guest.B1.Whir
+open LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

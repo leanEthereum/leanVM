@@ -27,7 +27,7 @@ Facts about the transcriptions of `crates/verifier/src/multilinear.rs` at leanVM
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier List
+open LeanVM.Parameters LeanVM.Protocol.Verifier List
 
 @[expose] public section
 

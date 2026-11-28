@@ -21,7 +21,7 @@ must reach: the check passes and the output is in `relOut`.
 
 namespace LeanVM.Protocol.Typed
 
-openInteraction Interaction.Oracle
+open Interaction Interaction.Oracle
 
 @[expose] public section
 

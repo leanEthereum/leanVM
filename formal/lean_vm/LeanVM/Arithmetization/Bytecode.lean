@@ -59,7 +59,7 @@ loading/correspondence theorem. Those interfaces require separate coverage or re
 
 namespace LeanVM.Arithmetization
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

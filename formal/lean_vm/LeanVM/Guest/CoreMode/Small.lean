@@ -11,7 +11,7 @@ public import LeanVM.Guest.ExecDecodable
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 public section
 

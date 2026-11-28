@@ -49,7 +49,7 @@ In characteristic `2` the claim is the Annex's `u₀ + α (u₀ + c) + α² w + 
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openFinset Polynomial
+open Finset Polynomial
 
 @[expose] public section
 

@@ -20,7 +20,7 @@ statements, the closing rounds and `lvAllocsV` read only the levels' rate-free c
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Core LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

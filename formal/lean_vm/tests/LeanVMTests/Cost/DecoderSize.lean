@@ -16,7 +16,7 @@ extractor's.
 
 namespace LeanVMTests.Cost.DecoderSize
 
-openLeanVM.Cost LeanVM.Cost.Decoder
+open LeanVM.Cost LeanVM.Cost.Decoder
 
 @[expose] public section
 

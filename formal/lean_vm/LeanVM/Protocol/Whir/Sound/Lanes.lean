@@ -40,7 +40,7 @@ challenge binding the low bit:
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset
 
 @[expose] public section
 

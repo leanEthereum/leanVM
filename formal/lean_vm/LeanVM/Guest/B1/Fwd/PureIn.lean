@@ -10,7 +10,7 @@ public import LeanVM.Guest.Memory.Uniform
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Core LeanVM.Core.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

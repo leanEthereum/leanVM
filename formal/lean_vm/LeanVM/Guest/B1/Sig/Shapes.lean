@@ -32,7 +32,7 @@ inputs.
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Core LeanVM.Parameters
+open LeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 

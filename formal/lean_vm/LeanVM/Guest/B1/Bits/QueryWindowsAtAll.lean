@@ -21,7 +21,7 @@ exact on the memory.
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Core
+open LeanVM.Core
 
 @[expose] public section
 

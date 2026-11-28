@@ -26,8 +26,8 @@ reads (`VkQ`, `vk_rets`). `vkEv_val`: a cell over known values is `g` to its `vk
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
-openLeanVM.Guest.B1.VerifySub LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Guest.B1.VerifySub LeanVM.Core.Value
 open LeanVM.Guest.CoreMode (CRes CCell CRun CIdx LtF capE idxC vw prodW vkE vkEv vkU vkK vkAt vkQC vkCurs gOrd
   rep_of)
 open LeanVM.Protocol.Verifier (gen)

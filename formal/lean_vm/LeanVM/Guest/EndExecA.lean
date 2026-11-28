@@ -34,10 +34,10 @@ placement puts at the instance's cursor past the buffers before it, `Bridge.EntO
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
-openLeanVM.Core hiding Hint
-openLeanVM.Guest.Bridge hiding St
-openLeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core hiding Hint
+open LeanVM.Guest.Bridge hiding St
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

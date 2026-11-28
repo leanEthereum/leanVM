@@ -18,8 +18,8 @@ public import LeanVM.Guest.B1.Sig.XmssSegWinSpec
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
-openLeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Memory
 
 @[expose] public section
 

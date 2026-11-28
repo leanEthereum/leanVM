@@ -36,8 +36,8 @@ its coefficients and target are `RingMap`'s (`Ring.ringSwitch_eq`):
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Ring LeanVM.Protocol.KeccakGkr
-openLeanVM.Semantics LeanVM.Protocol.LeanIsa
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Ring LeanVM.Protocol.KeccakGkr
+open LeanVM.Semantics LeanVM.Protocol.LeanIsa
 
 @[expose] public section
 

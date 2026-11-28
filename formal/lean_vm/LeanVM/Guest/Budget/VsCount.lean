@@ -40,8 +40,8 @@ at most `vsCountT op c`.
 
 namespace LeanVM.Guest.Budget
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
-openLeanVM.Guest.Count
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Count
 
 @[expose] public section
 

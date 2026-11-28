@@ -19,7 +19,7 @@ public import LeanVM.Protocol.RunWithHash
 
 namespace LeanVM.Protocol.Verifier
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
@@ -43,7 +43,7 @@ theorem Placement.stackPoint_eq_drop (p : Placement) (point : List E) (stackLog 
       point ++ (selectorPoint p.index stackLog).drop p.variableCount := by
   rw [selectorPoint_drop, Placement.stackPoint]
 
-openLeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 
 /-- `E(0, 1)`, the generator `y` of `E` over `K`, `y^2 = x·y + 1`. -/
 def yE : E := E.ofLimbs 0 1

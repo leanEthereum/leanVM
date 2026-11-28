@@ -33,7 +33,7 @@ position weights across the round's linear map with `linear_transpose`
 
 namespace LeanVM.Protocol.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Finset
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 

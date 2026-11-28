@@ -41,8 +41,8 @@ instance and the compiled verifier; no phase of the oracle protocol imports it.
 
 namespace LeanVM.Protocol
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-openCompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open CompPoly CMlPolynomialEval
 
 @[expose] public section
 

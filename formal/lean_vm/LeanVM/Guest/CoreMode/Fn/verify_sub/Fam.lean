@@ -13,7 +13,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 
@@ -78,7 +78,7 @@ end LeanVM.Guest.CoreMode
 
 namespace LeanVM.Guest.CoreMode.Own.verify_sub
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

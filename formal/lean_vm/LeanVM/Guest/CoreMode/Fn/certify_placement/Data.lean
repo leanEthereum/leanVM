@@ -14,7 +14,7 @@ import LeanVM.Guest.Data.ValNames.«certify_placement»
 
 namespace LeanVM.Guest.CoreMode.Own.certify_placement
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

@@ -47,12 +47,12 @@ of a child's lists at most it), so below the guest's memory, which is at least `
 
 namespace LeanVM.Guest
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 
-openProtocol
+open Protocol
 
 /-! ## The deployed limits and the coverage table -/
 

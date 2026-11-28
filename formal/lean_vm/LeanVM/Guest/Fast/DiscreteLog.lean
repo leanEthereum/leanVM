@@ -32,8 +32,8 @@ these are plain equations, not `@[csimp]` lemmas.
 
 namespace LeanVM.Guest.Fast
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
-openLeanVM.Core.Value LeanVM.Guest.B1 LeanVM.Guest.Located
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
+open LeanVM.Core.Value LeanVM.Guest.B1 LeanVM.Guest.Located
 
 @[expose] public section
 

@@ -23,7 +23,7 @@ check fail.
 
 namespace LeanVM.Guest.B1.Digest
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
 
 meta section
 
@@ -32,7 +32,7 @@ deriving instance Lean.ToExpr for SdName
 /-- `sd_map%`: the map of `statement_digest`'s core function and `sdRef`, as a literal. -/
 syntax (name := sdMapStx) "sd_map%" : term
 
-openLean Elab Term in
+open Lean Elab Term in
 def elabSdMap : TermElab := fun _ _ => do
   return Ref.Elab.mapE (infer (← Ref.Elab.decFn ``Fn.«statement_digest».core) sdRef)
 

@@ -23,7 +23,7 @@ public import LeanVM.Prover.Keccak.Tables
 
 namespace LeanVM.Prover.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 open LeanVM.Protocol.EndToEnd.Complete (coeffsOf hSumcheck)
 
 @[expose] public section

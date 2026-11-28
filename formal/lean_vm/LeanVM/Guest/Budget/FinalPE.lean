@@ -22,9 +22,9 @@ against their segments (`MainSegs`), `main`'s node exact by `main_every`. `mainC
 
 namespace LeanVM.Guest.Budget
 
-openLeanVM.Guest.Completeness
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
-openLeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Guest.Completeness
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode bytecode_length words_le_of_size)
 open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTBR)
 open LeanVM.Guest.B1.Main (Bmain mainBsH hm hData mainPredsH hDvNH MainStatics hData_bounds childBv

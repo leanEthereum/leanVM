@@ -20,8 +20,8 @@ public import LeanVM.Core.Memory.Tree
 namespace LeanVM.Guest.Memory
 
 
-openLeanVM.Core LeanVM.Core.Memory
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
+open LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
 
 @[expose] public section
 

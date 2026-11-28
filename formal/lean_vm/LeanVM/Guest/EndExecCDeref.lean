@@ -18,8 +18,8 @@ first limb, so `p · g^o = g^i` for some `i < 2^κ ≤ 2^28` (`refOk_of_pow`'s `
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Guest LeanVM.Core
-openLeanVM.Prover.Exec
+open LeanVM.Guest LeanVM.Core
+open LeanVM.Prover.Exec
 
 public section
 

@@ -10,7 +10,7 @@ random-permutation model (`Statement/LeanVm.lean`), the statements of the specif
 numbers, with the axioms each depends on.
 -/
 
-openLeanVM.Semantics LeanVM
+open LeanVM.Semantics LeanVM
 
 example {A : RandomPermutationAdversary} {Q : ℕ}
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :

@@ -40,8 +40,8 @@ random oracle `KState →ₒ KState` (`HashSpec`); the verifier is the generic `
 
 namespace LeanVM.Protocol.Compile.Rom
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-openOracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open OracleComp OracleSpec
 
 @[expose] public section
 

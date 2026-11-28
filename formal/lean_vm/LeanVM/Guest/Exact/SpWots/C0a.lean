@@ -11,7 +11,7 @@ public import LeanVM.Guest.Pack.sp_wots.Core5
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Core
+open LeanVM.Core
 
 public section
 

@@ -14,8 +14,8 @@ Both are runs, compiled (`lake exe test-runs`).
 
 namespace LeanVMTests.Prover.Keccak
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Prover LeanVM.Prover.KeccakGkr
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Prover LeanVM.Prover.KeccakGkr
 
 /-- The verifier program run against a prover script, the `n`-th challenge `chal n`: the
 program's result if every read meets a send, every sample a sample and every grind a grind. -/

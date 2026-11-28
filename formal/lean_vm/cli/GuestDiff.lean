@@ -33,9 +33,9 @@ each case it checks
 It prints the first divergence of each check and exits with `1` if any check fails.
 -/
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest LeanVM.Core
-openLeanVM.Guest.Hints LeanVM.Guest.Coverage LeanVM.Core.Interp LeanVM.Cli LeanVM.Cli.GuestCase
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest LeanVM.Core
+open LeanVM.Guest.Hints LeanVM.Guest.Coverage LeanVM.Core.Interp LeanVM.Cli LeanVM.Cli.GuestCase
 
 namespace GuestDiff
 
@@ -171,7 +171,7 @@ def runGuest (program : LeanVM.Core.Program) (c : Case) (streams : Streams) (pi 
 
 end GuestDiff
 
-openGuestDiff
+open GuestDiff
 
 /-- A value and the milliseconds it took. -/
 def timed {α : Type} (f : Unit → α) : IO (α × Nat) := do

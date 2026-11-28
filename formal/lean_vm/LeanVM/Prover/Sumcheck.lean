@@ -24,7 +24,7 @@ import Mathlib.Algebra.Polynomial.BigOperators
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Polynomial
 open LeanVM.Protocol.EndToEnd.Complete (coeffsOf PolyLE hSumcheck polyEval_eq_sum)
 
 @[expose] public section

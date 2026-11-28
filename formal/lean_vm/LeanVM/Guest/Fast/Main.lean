@@ -25,7 +25,7 @@ of the readers off arrays, built once.
 
 namespace LeanVM.Guest.Fast
 
-openLeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Node
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Node
 
 @[expose] public section
 

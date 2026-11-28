@@ -23,7 +23,7 @@ names change).
 
 namespace LeanVM.Guest
 
-openCore
+open Core
 
 @[expose] public section
 

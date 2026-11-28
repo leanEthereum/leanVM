@@ -16,7 +16,7 @@ public import LeanVM.Compiler.KernelLit
 
 namespace LeanVM.Guest.Count
 
-openLeanVM.Guest.B1.Whir
+open LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

@@ -17,9 +17,9 @@ residuals' cells written (`IdxIn`, `ResIn`), and the step's small lemmas.
 namespace LeanVM.Guest.Mode
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
-openLeanVM.Prover.Exec
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

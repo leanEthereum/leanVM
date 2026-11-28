@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop1
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

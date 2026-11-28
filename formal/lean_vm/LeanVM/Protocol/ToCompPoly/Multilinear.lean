@@ -60,7 +60,7 @@ they go through `eval_mle_eq_eval`, the dot product with `lagrangeBasis`, and on
 
 namespace LeanVM.Protocol
 
-openCompPoly CMlPolynomialEval
+open CompPoly CMlPolynomialEval
 
 @[expose] public section
 

@@ -28,7 +28,7 @@ schemes take values of fixed sizes, so it is skipped. The exit code is `0` when 
 Not a proof: evidence that the statement's schemes are the crate's.
 -/
 
-openHashSig LeanVM.Cli
+open HashSig LeanVM.Cli
 
 namespace SchemeVectors
 

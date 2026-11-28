@@ -26,10 +26,10 @@ honest trees within `MainCounts`' affine bounds.
 
 namespace LeanVM.Guest.Budget
 
-openLeanVM.Guest.Completeness
+open LeanVM.Guest.Completeness
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
-openLeanVM.Node LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Node LeanVM.Protocol
 open LeanVM.Guest.End (Budget work bytecode)
 open LeanVM.Guest.B1.Main (hm hDvNH)
 

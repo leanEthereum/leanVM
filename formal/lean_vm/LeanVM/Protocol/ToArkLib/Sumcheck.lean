@@ -70,7 +70,7 @@ decoded message (`Typed.Security.decode`).
 
 namespace LeanVM.Protocol
 
-openCompPoly CMlPolynomialEval OracleComp OracleSpec
+open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scopedNNReal Polynomial
 
 @[expose] public section

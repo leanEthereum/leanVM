@@ -45,9 +45,9 @@ call the next iteration (`l2_relIn_of_body`).
 
 namespace LeanVM.Guest.B1.Main
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
-openLeanVM.Guest.B1.Digest
+open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (LowDef CompleteAtD Returns)
 open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul)
 

@@ -30,9 +30,9 @@ table's (`listLoadsB` of `loadPtrs sPre`, `sBody_loads`). `sPre_complete_vals` a
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (eOfNat)
-openLeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.KeccakHash
 
 open LeanVM.Guest.Memory (FallPops SplicePops)
 

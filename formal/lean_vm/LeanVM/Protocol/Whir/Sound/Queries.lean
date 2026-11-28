@@ -29,7 +29,7 @@ the two limbs as one 128-bit integer); the chunks
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram Finset
   LeanVM.Protocol.Whir
 
 @[expose] public section

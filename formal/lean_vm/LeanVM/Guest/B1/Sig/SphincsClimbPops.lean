@@ -20,8 +20,8 @@ public import LeanVM.Guest.B1.Sig.PopsKit
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
-openLeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (eOfNat)
 
 @[expose] public section

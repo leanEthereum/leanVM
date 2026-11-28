@@ -438,7 +438,7 @@ example :
       (guestWitnessDecoder := LeanVM.Cost.compiledGuestWitnessDecoder) :=
   LeanVM.theorems_hold
 
-openOracleComp in
+open OracleComp in
 /-- **The corollaries follow from the end theorems**, field by field: `aggregateSound` from
 `leanVmKnowledgeSoundness`, `guestKnowledgeSoundness` and `statementDigestBinds` (an accepted proof
 whose extracted execution decodes, by `guestKnowledgeSoundness`, to a statement of the accepted

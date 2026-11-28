@@ -25,8 +25,8 @@ sizes above; `buildLayoutLite`'s layouts meet them (`buildLayoutLite_facts`, off
 
 namespace LeanVM.Cost.Bounds
 
-openLeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Semantics
-openLeanVM.Extraction.Fast
+open LeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Extraction.Fast
 
 public section
 
@@ -35,7 +35,7 @@ variable (P : LeanVM.Cost.MachineProgram)
 /-! ## The runner's tables -/
 
 section Tables
-openAuto.LeanVM.Extraction.Fast
+open Auto.LeanVM.Extraction.Fast
 
 theorem length_powPairs : ∀ (n i : ℕ) (x : K), (powPairs n i x).length = n
   | 0, _, _ => rfl
@@ -197,7 +197,7 @@ end Tables
 /-! ## A stack -/
 
 section Stack
-openAuto.LeanVM.Extraction.Fast
+open Auto.LeanVM.Extraction.Fast
 
 theorem placementGetD_cost (hP : Includes P Auto.List.getD.c126.costDeps) (layout : LayoutLite)
     (c : ℕ) (hc : c ≤ 2) :
@@ -293,7 +293,7 @@ end Stack
 /-! ## The halting loop and a stack -/
 
 section Loop
-openAuto.LeanVM.Extraction.Fast
+open Auto.LeanVM.Extraction.Fast
 
 /-- **The halting loop** (`haltLoopVec.c134`): `n` steps at most, each one step's price (at most
 `S`) and `41`; `19` at the end. The step counter `a` stays a word. -/

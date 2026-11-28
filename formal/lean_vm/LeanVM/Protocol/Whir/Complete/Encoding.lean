@@ -48,7 +48,7 @@ What the verifier computes from an honest opening:
 
 namespace LeanVM.Protocol.Whir.Complete
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
   LeanVM.Protocol.Compile LeanVM.Protocol.Whir Finset
 
 @[expose] public section

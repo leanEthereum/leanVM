@@ -19,8 +19,8 @@ dispatch takes are its selector's exponent (`logG`, the unique exponent below th
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -28,7 +28,7 @@ variable {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
 
 /-! ## Exponents -/
 
-openClassical in
+open Classical in
 /-- The exponent `k < bound` with `x = g^k` (`0` if none). -/
 noncomputable def logG (x : E) (bound : Nat) : Nat :=
   ((List.range bound).find? fun k => decide (x = ofK (addressOfIndex k))).getD 0

@@ -24,9 +24,9 @@ are at most `logCols + 1`, and the final level's tables hold `yrLog + 1` roots (
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Core
+open LeanVM.Core
 
-openLeanVM.Parameters
+open LeanVM.Parameters
 
 @[expose] public section
 

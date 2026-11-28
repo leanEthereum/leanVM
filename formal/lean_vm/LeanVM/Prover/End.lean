@@ -27,10 +27,10 @@ specification's honest prover at the execution's witness (`prove_eq_honestComp`,
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-openOracleComp
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+open OracleComp
 
 section Prove
 
@@ -72,7 +72,7 @@ end LeanVM.Prover
 
 namespace LeanVM
 
-openLeanVM.Prover
+open LeanVM.Prover
 
 /-- Completeness in the experiment with the two calls, for the honest prover with them. -/
 theorem completenessWithHash_holds : CompletenessWithHash :=

@@ -32,8 +32,8 @@ not part of the statement:
 
 namespace LeanVM.Extraction
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Parameters.Whir
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir
 
 @[expose] public section
 

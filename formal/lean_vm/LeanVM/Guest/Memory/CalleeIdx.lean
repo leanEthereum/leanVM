@@ -11,9 +11,9 @@ public import LeanVM.Guest.Memory.GuestIdx
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Core.Memory
+open LeanVM.Core.Memory
 
-openLeanVM.Core
+open LeanVM.Core
 
 @[expose] public section
 

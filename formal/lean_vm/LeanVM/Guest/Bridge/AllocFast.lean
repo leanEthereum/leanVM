@@ -21,7 +21,7 @@ generated checks (`Bridge/AllocChk/`) run `curCodeJ` (`allocRest_of_fast`).
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Core
+open LeanVM.Core
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

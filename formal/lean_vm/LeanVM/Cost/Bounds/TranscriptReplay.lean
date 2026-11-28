@@ -17,8 +17,8 @@ public import LeanVM.Cost.Prices
 
 namespace LeanVM.Cost.Bounds
 
-openLeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Extraction
-openLeanVM.Extraction.Fast LeanVM.Protocol.KeccakHash LeanVM.Semantics Common
+open LeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Extraction
+open LeanVM.Extraction.Fast LeanVM.Protocol.KeccakHash LeanVM.Semantics Common
 
 public section
 
@@ -316,7 +316,7 @@ below `2^D`. -/
   (26 * 25 + 37) * potential D τ.fwd.levels + (26 * 25 + 37) * potential D τ.inv.levels +
     (26 * 8 + 37) * potential D τ.caps.levels
 
-openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- **One replay step, amortized** (`replayStepC`). -/
 theorem replayStep_amortized (hP : Includes P replayStepC.costDeps) (B D W : ℕ)
     (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)

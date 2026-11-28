@@ -21,8 +21,8 @@ their entry pc, built once by the decoder's top. Its shape and prices:
 
 namespace LeanVM.Cost.Bounds
 
-openLeanVM.Cost LeanVM.Cost.Decoder LeanVM.Cost.Library LeanVM.Parameters LeanVM.Semantics
-openLeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Guest.Located LeanVM.Guest LeanVM.Core
+open LeanVM.Cost LeanVM.Cost.Decoder LeanVM.Cost.Library LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Guest.Located LeanVM.Guest LeanVM.Core
 
 public section
 

@@ -20,8 +20,8 @@ public import LeanVM.Protocol.Extraction.Fast.Transcript
 
 namespace LeanVM.Cost.Bounds
 
-openLeanVM.Extraction.Fast LeanVM.Extraction LeanVM.Parameters LeanVM.Protocol.KeccakHash
-openLeanVM.Semantics LeanVM.Protocol LeanVM Common LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Extraction.Fast LeanVM.Extraction LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics LeanVM.Protocol LeanVM Common LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 public section
 

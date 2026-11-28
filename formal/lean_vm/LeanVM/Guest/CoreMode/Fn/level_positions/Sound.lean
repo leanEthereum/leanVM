@@ -14,7 +14,7 @@ import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.EndExec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.EndExec
 
 public section
 

@@ -14,7 +14,7 @@ instructions, has a memory of at most `2^κ` words, and so commits no more cells
 
 namespace LeanVM.Prover.Exec
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

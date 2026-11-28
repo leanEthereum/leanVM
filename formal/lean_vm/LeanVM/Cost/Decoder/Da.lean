@@ -30,8 +30,8 @@ import LeanVM.Guest.Data.ValNames.«da_verify»
 
 namespace LeanVM.Cost.Decoder
 
-openLeanVM.Cost LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Core LeanVM.Guest.B1
-openLeanVM.Guest.B1.Da LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
+open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Guest.B1.Da LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
 
 @[expose] public section
 

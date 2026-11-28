@@ -20,7 +20,7 @@ packs two lanes per word, one per limb; its checks are compiled
 
 namespace LeanVMTests.Semantics
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 public section
 

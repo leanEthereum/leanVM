@@ -25,8 +25,8 @@ strings of length at most `L` (`64` and `8·width`, `Fast/Lookup.lean`), and a p
 
 namespace LeanVM.Extraction.Fast
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile Common
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile Common
 
 public section
 

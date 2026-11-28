@@ -17,7 +17,7 @@ against is `g^255`, so a range check against it has witnesses at `k` and `255 - 
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 

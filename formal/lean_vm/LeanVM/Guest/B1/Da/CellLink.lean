@@ -27,7 +27,7 @@ make the check fail. `cell_owners`: the hinted values own the names of the symbo
 
 namespace LeanVM.Guest.B1.Da
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
 
 meta section
 
@@ -37,7 +37,7 @@ deriving instance Lean.ToExpr for CellName
 parameter and the hinted symbols `.n 1 … .n 128` named first, as a literal. -/
 syntax (name := cellMapStx) "cell_map%" : term
 
-openLean Elab Term in
+open Lean Elab Term in
 def elabCellMap : TermElab := fun _ _ => do
   let f ← Ref.Elab.decFn ``Fn.«da_verify_cell».core
   let a := (⟨[], 0, 0⟩ : Acc CellName).names
