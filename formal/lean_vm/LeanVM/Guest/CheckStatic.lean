@@ -26,8 +26,8 @@ open LeanVM.Guest.Exec
 /-- Window `i`'s static checks: its cells follow the window before's, its insertions, and at the
 first window the parameters at the cells from `2`. -/
 noncomputable def winStatic (cf : Core.Fn) (C : Cert) (i : ℕ) : Bool :=
-  (C.locAt i).seq fun loc ↦ C.contOk i && C.insOk (listElementOrDefault C.ins i []) &&
-    (bif i == 0 then runAt loc 2 cf.params else true)
+  C.contOk i && C.insOk (listElementOrDefault C.ins i []) &&
+    (bif i == 0 then (C.locAt i).seq fun loc ↦ runAt loc 2 cf.params else true)
 
 /-- Every window's static checks, as one test. -/
 noncomputable def staticAll (cf : Core.Fn) (C : Cert) : Bool :=
@@ -55,7 +55,7 @@ theorem winStatic_of {main : Bool} {i : ℕ} (hc : checkWin G f cf C main i = tr
   · rfl
   · rw [hi] at h0
     simp only [Bool.cond_true, Bool.and_eq_true] at h0
-    simpa using h0.1
+    simpa [Trie.seq_eq] using h0.1
 
 theorem winStatic_parts {i : ℕ} (h : winStatic cf C i = true) :
     C.contOk i = true ∧ C.insOk (listElementOrDefault C.ins i []) = true := by
