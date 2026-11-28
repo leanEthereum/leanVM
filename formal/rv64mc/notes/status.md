@@ -320,7 +320,7 @@ Family totals are `class count/instructions`.
 | 79 | `<verifier::whir::Subspace>::at` | 96 | C | Spec/Whir/Subspace atSpec | - |
 | 80 | `verifier::whir::novel_eval` | 35 | C | Spec/Whir/Subspace evalSpec | - |
 | 82 | `verifier::whir::ext_row` | 57 | C | Spec/Whir/ExtRow | - |
-| 83 | `verifier::whir::fold_row` | 104 | C | Spec/Whir/FoldRow; use FoldRow.specR (Spec/Whir/FoldRowR): header in the frame, buffer apart from the rounds | - |
+| 83 | `verifier::whir::fold_row` | 104 | A | Table/WhirP8P3b `foldRowW` (windowed, `FoldRow.specR`'s pre with `FoldRowT.PreT`, from the functional total `foldRowF`, `Proof/Whir/FoldRowW`); the first `FoldRow.spec` stays unproved | clmul table |
 | 86 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 79 | D | - | - |
 | 89 | `<verifier::whir::GluedWeight>::evaluate` | 31 | A | Table/Whir `gluedWeightEvaluate` | clmul table; induced_weight (97) |
 | 97 | `verifier::whir::induced_weight` | 115 | C | Spec/Whir/InducedWeight | - |
