@@ -3929,7 +3929,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
   let sigFiles := (chunksOf linkBlock ((List.range (fns.size - 1)).map (· + 1))).map fun (js, c) =>
     let n := s!"Link{c / linkBlock}"
     (n, checkedHeader n "Compiled functions as their packs have them, and their signatures as `glob` has them." ++
-      "public import LeanVM.Guest.CheckWinC\npublic import LeanVM.Guest.B2C.Defs\n" ++
+      "public import LeanVM.Guest.CheckWinC\npublic import LeanVM.Guest.B2C.Defs\npublic import LeanVM.Guest.Bridge.Idx\n" ++
       "meta import LeanVM.Guest.KernelLit\nimport all LeanVM.Guest.Data.Functions\n" ++
       String.join ((js.map fun j => [bundleMod j, sigMod j, I[j]!.coreMod]).flatten.eraseDups.map
         fun m => s!"public import {m}\n") ++
@@ -3937,16 +3937,16 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       String.join (js.map fun j =>
         let k := I[j]!.key
         let C := s!"(Fn.«{k}».cert.withPows Data.powTree)"
-        s!"kernel_rfl code{j} : fnOf {j} = Fn.«{k}».code\n\n" ++
-        s!"kernel_rfl core{j} : coreOf {j} = {coreRef k}\n\n" ++
-        s!"kernel_rfl cert{j} : certOf {j} = {C}\n\n" ++
+        s!"kernel_rfl code{j} : fnOf {j} = Fn.«{k}».code using Bridge.fnOf_of_idx\n\n" ++
+        s!"kernel_rfl core{j} : coreOf {j} = {coreRef k} using Bridge.coreOf_of_idx\n\n" ++
+        s!"kernel_rfl cert{j} : certOf {j} = {C} using Bridge.certOf_of_idx\n\n" ++
         (if callees.contains j then
           s!"kernel_rfl sigBody{j} : sigFrom Fn.«{k}».code {coreRef k} {C} = Fn.«{k}».sig\n\n" ++
           s!"theorem sig{j} : glob.sig {j} = Fn.«{k}».sig := sig_of_link code{j} core{j} cert{j} sigBody{j}\n\n"
         else "") ++
         (if b2c then
-          s!"kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb\n\n" ++
-          s!"kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs\n\n"
+          s!"kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n\n" ++
+          s!"kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n\n"
         else "")) ++
       "end\nend LeanVM.Guest.Checked\n")
   let blocks := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>

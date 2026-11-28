@@ -2,8 +2,9 @@
 
 Reads each function's alignment context off the contexts `align.py` writes (`Bridge/Align/*.lean`,
 `Bridge/AlignCtx/*/Ctx.lean`): its hint-only cells and its callees with their entries. Writes them as
-tables by compiled index (`Bridge.alignExtras`, `Bridge.alignCallees`, the callees by index), each function's core IR
-and certificate by index (`Bridge/IdxData.lean`, which the frame sizes' check reads), and per link
+tables by compiled index (`Bridge.alignExtras`, `Bridge.alignCallees`, the callees by index), the program's lists by
+index (`Bridge/IdxData.lean`: each function's code, core IR, certificate and plumbing, which the
+links of `Guest/Checked` and the frame sizes' check read, `Bridge/Idx.lean`), and per link
 module of `Guest/Checked` (whose `code`, `core`, `cert` and `plumbEq` equations it reuses) each function's
 check over `Bridge.ctxOf` (`Bridge.fnAlOk_of`), and the assembly over every function (`ProgAl/All.lean`).
 Run after `align.py`; `--check` writes nothing and fails when a file is stale.
@@ -53,7 +54,7 @@ def links():
         t = open(p, encoding='utf-8').read()
         mod = os.path.basename(p)[:-5]
         plumbs = set(int(x) for x in re.findall(r'^kernel_rfl plumbEq(\d+) ', t, re.M))
-        for m in re.finditer(r'^kernel_rfl code(\d+) : fnOf \d+ = Fn\.«([^»]+)»\.code$', t, re.M):
+        for m in re.finditer(r'^kernel_rfl code(\d+) : fnOf \d+ = Fn\.«([^»]+)»\.code\b', t, re.M):
             j = int(m.group(1))
             out[j] = (m.group(2), mod, j in plumbs)
     return out
@@ -71,15 +72,17 @@ def names():
     return out
 
 
-def trie(m):
+def trie(m, ind='  '):
     """A `Trie` literal holding `m` (key to term): key `0` at the root, `2k+1` and `2k+2` at key `k` of its
-    left and right children."""
+    left and right children. A node per line: Lean writes a reference's position in the `.ilean` by walking
+    its line from the start, so a trie on one line costs time quadratic in its length."""
     if not m:
         return '.nil'
     v = f'(some {m[0]})' if 0 in m else 'none'
     l = {(k - 1) // 2: x for k, x in m.items() if k and (k - 1) % 2 == 0}
     r = {(k - 1) // 2: x for k, x in m.items() if k and (k - 1) % 2 == 1}
-    return f'(.node {v} {trie(l)} {trie(r)})'
+    sub = ind + '  '
+    return f'(.node {v}\n{sub}{trie(l, sub)}\n{sub}{trie(r, sub)})'
 
 
 def bisect(bs, leaf):
@@ -93,6 +96,14 @@ def bisect(bs, leaf):
         return (f'(if hb{v} : j < {v} then {go(a, m, la, f"hb{v}")} else '
                 f'{go(m, b, f"(Nat.le_of_not_lt hb{v})", lb)})')
     return go(0, len(bs) - 1, 'h1', 'h2')
+
+
+def plumbs():
+    """`Data.plumbs`' entries by index, as `LeanVM/Guest/Data/Plumb.lean` lists them."""
+    t = open(os.path.join(data.ROOT, 'Data', 'Plumb.lean'), encoding='utf-8').read()
+    body = t[t.index('def plumbs '):]
+    return {j: 'Data.plumb0' if p == 'plumb0' else p
+            for j, p in enumerate(re.findall(r'plumb0|Fn\.«[^»]+»\.plumb', body[:body.index(':: []')]))}
 
 
 def run(check):
@@ -136,9 +147,12 @@ end LeanVM.Guest.Bridge
 ''')
     keys = {j: k for j, (k, _, _) in lk.items()}
     files[os.path.join(BR, 'IdxData.lean')] = (
-        HEAD(mod='LeanVM.Guest.Bridge.IdxData', what="Each compiled function's core IR and certificate, by index.")
-        + '''public import LeanVM.Guest.Data.Core
+        HEAD(mod='LeanVM.Guest.Bridge.IdxData',
+             what="The program's lists by index: each compiled function's code, core IR, certificate and plumbing.")
+        + '''public import LeanVM.Guest.Data.Functions
+public import LeanVM.Guest.Data.Core
 public import LeanVM.Guest.Data.Cert
+public import LeanVM.Guest.Data.Plumb
 
 namespace LeanVM.Guest.Bridge
 
@@ -153,6 +167,14 @@ noncomputable def idxCores : Trie Core.Fn :=
 /-- Each compiled function's certificate, by index: `Bridge.idxCerts_eq`. -/
 noncomputable def idxCerts : Trie Check.Cert :=
   ''' + trie({0: 'Data.cert0', **{j: f'Fn.«{k}».cert' for j, k in keys.items()}}) + '''
+
+/-- Each compiled function's code, by index: `Bridge.idxFns_eq`. -/
+noncomputable def idxFns : Trie CompiledFunction :=
+  ''' + trie({j: f'Data.f{j}' for j in range(n)}) + '''
+
+/-- The plumbing of the functions `Data.plumbs` lists, by index: `Bridge.idxPlumbs_eq`. -/
+noncomputable def idxPlumbs : Trie B2C.Plumb :=
+  ''' + trie(plumbs()) + '''
 
 end
 
@@ -173,7 +195,7 @@ end LeanVM.Guest.Bridge
             cells, ents, _ = ctxs[k]
             pe = f'Checked.plumbEq{j}'
             if not hp:
-                tbody.append(f'kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb\n')
+                tbody.append(f'kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n')
                 pe = f'plumbEq{j}'
             # the callees' names and entries by their link modules' equations, not walking the program to each
             cs = callees[j]
