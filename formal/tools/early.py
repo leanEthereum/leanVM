@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """What of a build from lean_vm imports nothing `regen-guest.sh` writes after the export: built while it runs.
 
-  python3 -I tools/early.py TARGET ...
+  python3 -I tools/early.py [--before-export] TARGET ...
 
 TARGETs as `lake-build.py lean_vm` takes them: a library or an executable of lean_vm, `@package/library`,
 `@package/+Module`. Prints, one per line, each executable whose modules are all early, and `+Module` for each early
-module of the other targets. A module is late if its file is ignored by git (written from the guest) and not written by
-the export (whose header names `guest-export`), if it imports a module of the seven projects that has no file yet, or
+module of the other targets. A module is late if its file is not tracked by git (written from the guest, or being
+written while this runs) and not written by the export (whose header names `guest-export`), if it imports a module of the seven projects that has no file yet, or
 if it imports a late module. Once the export has run, the early modules read only files no generator writes, and
-`check-all.sh` builds them during the rest of the regeneration (`early`).
+`check-all.sh` builds them during the rest of the regeneration (`early`). With `--before-export`, the export's files are
+late too: what can be built while the export runs (`regen-guest.sh`'s `pre`).
 """
 import os
 import re
@@ -55,8 +56,10 @@ def module_name(project, path):
 
 
 def main():
-    ignored = set(subprocess.run(["git", "ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", *PROJECTS],
+    tracked = set(subprocess.run(["git", "ls-files", "-z", "--", *PROJECTS],
                                  cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0"))
+    before = "--before-export" in sys.argv
+    specs = [a for a in sys.argv[1:] if a != "--before-export"]
     imports, late = {}, set()
     for project in PROJECTS:
         for top, dirs, names in os.walk(os.path.join(ROOT, project)):
@@ -66,7 +69,7 @@ def main():
                     path = os.path.join(top, name)
                     mod = module_name(project, path)
                     imports[mod], head = header(path)
-                    if os.path.relpath(path, ROOT) in ignored and not EXPORT.search(head):
+                    if os.path.relpath(path, ROOT) not in tracked and (before or not EXPORT.search(head)):
                         late.add(mod)
     ours = {m.split(".")[0] for m in imports}
     late |= {i for ii in imports.values() for i in ii if i not in imports and i.split(".")[0] in ours}
@@ -112,7 +115,7 @@ def main():
         sys.exit(f"early.py: no target {spec}")
 
     out = []
-    for spec in sys.argv[1:]:
+    for spec in specs:
         exe, mods = roots(spec)
         seen, stack = set(), list(mods)
         while stack:

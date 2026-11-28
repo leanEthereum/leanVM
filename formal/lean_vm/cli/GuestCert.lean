@@ -7,7 +7,6 @@ import LeanVM.Guest.Check
 import LeanVM.Guest.Memory.Fresh
 import LeanVM.Guest.Interp
 import LeanVM.Guest.WalkTags
-import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.PackHash
 import LeanVM.Guest.Local.Tables
 import LeanVM.Guest.B2C.ShareL
@@ -4918,7 +4917,7 @@ end GuestCert
 namespace GuestCert
 
 /-- The functions whose top-level `match`es have their arms counted separately (`Data.cplArms`). -/
-def armedFns : List String := [LeanVM.Guest.Data.N.«main_loop2»]
+def armedKeys : List String := ["main_loop2"]
 
 /-- A function's call sites `(args, rets, q, r, target)`, table jumps and chained `match`es, as its
 `B2C.Plumb` lists them. -/
@@ -4931,7 +4930,7 @@ structure PlumbD where
 /-- The completeness data of function `j`: the fixed cells, call sites, table jumps, temporaries
 and runs, as a `B2C.Plumb` literal; fails if the completeness walk does. -/
 def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap ℕ (List ℕ))
-    (expTable : Std.HashMap ℕ ℕ) (j : ℕ) (cf : Core.Fn) (locs : List ℕ) (segs : Array GSeg)
+    (expTable : Std.HashMap ℕ ℕ) (armedFns : List String) (j : ℕ) (cf : Core.Fn) (locs : List ℕ) (segs : Array GSeg)
     (fsz : ℕ) : Except String (String × List (ℕ × Cpl.PC) × List (ℕ × ℕ) × List (ℕ × ℕ) ×
       Array (ℕ × List (List ℕ)) × Std.HashMap ℕ (ℕ × List ℕ) × PlumbD) := do
   let f := fns[j]!
@@ -6885,7 +6884,8 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
 end CplcGen
 
 set_option maxHeartbeats 400000 in
-def files (P : Core.Program) (keys : Array String) (coreAt : String → String) (kOnly : Bool := false) :
+def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt : String → String)
+    (kOnly : Bool := false) :
     Except String (List (System.FilePath × String)) := do
   let fns := Data.functions.toArray
   let T := tables Data.functions
@@ -6931,7 +6931,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       let (c, sizes, fsz, locs, segs, (starts, los, _, insW, obs), _, _) ←
         certOf coarse T fns index semMap (i + 1) cf
       let (pt, statL, _, _, acs, ent, pd) ← if kOnly then pure default else
-        plumbOfFn T fns selfByEntry expTable (i + 1) cf locs segs fsz
+        plumbOfFn T fns selfByEntry expTable armed (i + 1) cf locs segs fsz
       let sh ← if kOnly then pure none else some <$> ShareX.tabs cf.name cf locs.toArray statL
       let nw := starts.size
       let sp := (List.range nw).filterMap fun w =>
@@ -7656,7 +7656,12 @@ def main (args : List String) : IO UInt32 := do
           for l in (← IO.FS.readFile f).splitOn "\n" do
             if l.startsWith "namespace LeanVM.Guest.Fn.«" then
               cores := cores.insert ((l.drop 27).takeWhile (· != '»')).toString s!"{pre}.«{d.fileName}».Core"
-  let fs ← match files P keys (fun k => cores.getD k s!"LeanVM.Guest.Fn.«{k}».Core") kOnly with
+  -- the names of `armedKeys`' functions
+  let armed := armedKeys.filterMap fun k => (keys.toList.zipIdx.find? (·.1 == k)).bind fun (_, j) => P[j - 1]?.map (·.name)
+  unless armed.length == armedKeys.length do
+    IO.eprintln s!"{armedKeys} not all in {dataDir / "Names.lean"}"
+    return 1
+  let fs ← match files P keys armed (fun k => cores.getD k s!"LeanVM.Guest.Fn.«{k}».Core") kOnly with
     | .ok fs => pure fs
     | .error e => do IO.eprintln s!"certificate failed: {e}"; return 1
   let fs := fs.map fun (p, t) => (p, quiet t)

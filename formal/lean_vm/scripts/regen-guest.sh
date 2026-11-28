@@ -51,9 +51,10 @@ lock9() { python3 -I -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)'; }
 lakebuild() { [ -n "$built" ] || (lock9; python3 -I ../lake-build.py . "$@" ${jobs[@]+"${jobs[@]}"}) 9>"$tmp/lake.lock"; }
 leanrun() { (lock9; capped lake env lean "$@") 9>"$tmp/lake.lock"; }
 
-# The Lean generators import the data the export wrote; each is built after the step before it.
+# The Lean generators import the data the export wrote, and no file a later step writes: writing, they are built
+# as soon as the export has run (`exes`, `exes2`), and then only run.
 gen() {
-  lakebuild "$1"
+  [ -e "$tmp/built-$1" ] || lakebuild "$1"
   capped ".lake/build/bin/$1" ${check[@]+"${check[@]}"}
 }
 
@@ -281,11 +282,14 @@ for s in "${steps[@]}"; do
 done
 
 # Writing, each part starts once the parts whose output it reads are done (`after_<part>`, parts of the
-# steps not selected counting as done), so independent parts run at once; the Lean generators' builds
-# first (`exes`), together. A part's output is printed when it ends; a part whose inputs failed does not run.
-after_exes=(export) after_core_ir=(exes) after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
+# steps not selected counting as done), so independent parts run at once. The Lean builds, one at a time, go
+# as early as what they read allows: while the export runs, what the Lean generators import of no generated
+# file (`pre`); then guest-core (`exes`), then guest-cert and guest-memory (`exes2`), while guest-core runs; then
+# what the tables' and the decoder's builds import of no file the regeneration writes after the export (`pre2`).
+# A part's output is printed when it ends; a part whose inputs failed does not run.
+after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2) after_core_ir=(exes) after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
 after_changes=(core_ir)
-after_vt=(core_ir) after_cert=(core_names core_vsat core_valnames changes vt) after_memory=(core_ir core_valnames)
+after_vt=(core_ir) after_cert=(exes2 core_names core_vsat core_valnames changes vt) after_memory=(exes2 core_ir core_valnames)
 after_bridge_align=(cert) after_bridge_checks=(bridge_align)
 after_core_mode_fnreg=(bridge_align) after_core_mode_anylink=(bridge_align) after_core_mode_sigc=(bridge_align)
 after_core_mode_pows=(bridge_align) after_core_mode_glue=(bridge_align)
@@ -293,17 +297,38 @@ after_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows
 after_res=(core_mode bridge_checks) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
 after_walk_known=(whir_mat_plan) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos core_mode) after_tables=(count_vsos) after_decoder=(cert)
+# `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
+early_build() {
+  local mods
+  mods=$(python3 -I ../tools/early.py "$@")
+  [ -z "$mods" ] || lakebuild $mods
+}
+part_pre() {
+  step "pre: what the Lean generators import of no generated file, while the export runs"
+  early_build --before-export guest-core guest-cert guest-memory
+}
 part_exes() {
   step "exes: the core IR's generator (guest-core)"
-  # guest-core alone: guest-cert and guest-memory import the data its run writes (`Data/NameStrings`), each built
-  # in its own step
   lakebuild guest-core
+  touch "$tmp/built-guest-core"
+}
+# guest-cert and guest-memory import the export's files only: built while guest-core runs
+part_exes2() {
+  step "exes2: the certificates' and the memory layer's generators (guest-cert, guest-memory)"
+  lakebuild guest-cert guest-memory
+  touch "$tmp/built-guest-cert" "$tmp/built-guest-memory"
+}
+part_pre2() {
+  step "pre2: what the tables' and the decoder's builds import of no file written after the export"
+  early_build $(printf '+%s\n' "${targets_tables[@]}" "${targets_decoder[@]}")
 }
 
 if [ ${#check[@]} -eq 0 ]; then
-  # the core IR's generator built early only when the core IR is written
+  # the generators built early only when they run
   todo=()
-  case " ${selected[*]} " in *" core "*) todo=(exes) ;; esac
+  case " ${selected[*]} " in *" core "*) todo=(pre exes) ;; esac
+  case " ${selected[*]} " in *" cert "*|*" memory "*) todo+=(exes2) ;; esac
+  case " ${selected[*]} " in *" tables "*|*" decoder "*) todo+=(pre2) ;; esac
   for s in "${selected[@]}"; do eval "todo+=(\"\${parts_${s//-/_}[@]}\")"; done
   pids=() failed=()
   for p in "${todo[@]}"; do
@@ -328,7 +353,7 @@ if [ ${#check[@]} -eq 0 ]; then
   watcher=
   if [ -n "$lean_done" ]; then
     (
-      for p in exes core_ir cert memory tables decoder; do
+      for p in pre exes exes2 pre2 core_ir cert memory tables decoder; do
         case " ${todo[*]} " in *" $p "*) ;; *) continue ;; esac
         until [ -e "$tmp/$p.ok" ] || [ -e "$tmp/$p.failed" ]; do sleep 1; done
       done
