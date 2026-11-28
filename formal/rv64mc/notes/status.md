@@ -253,7 +253,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 119 | `<verifier::merkle::MerklePath>::root` | 144 | C | Spec/Merkle/Merkle; Root.specS (Spec/Merkle/MerkleStack) is false too, through `hash_leaf`'s allocation, and Root.specA (Spec/Merkle/MerkleAlloc) through `hash_leaf`'s unaligned leaf (argued): use Root.specAl (Spec/Merkle/MerkleAligned) | - |
+| 119 | `<verifier::merkle::MerklePath>::root` | 144 | A | Table/MerkleP8P2e `rootAl` (Root.specAl, Spec/Merkle/MerkleAligned; `Proof/Merkle/RootP`); Root.spec (Spec/Merkle/Merkle) and Root.specS (Spec/Merkle/MerkleStack) are false, through `hash_leaf`'s allocation, and Root.specA (Spec/Merkle/MerkleAlloc) through `hash_leaf`'s unaligned leaf (argued) | keccak tables (`hk`), env (`hnext`, `hend`) |
 | 120 | `verifier::merkle::hash_leaf` | 53 | A | Table/MerkleP8P2d `hashLeafAl` (the corrected `HashLeaf.specAl`, Spec/Merkle/MerkleAligned: `specA`'s with a nonempty leaf aligned; `Proof/Merkle/HashLeafP`); HashLeaf.specS (Spec/Merkle/MerkleStack) is false on a nonempty leaf (it allocates the leaf's bytes, moving `NEXT`), and `specA` on a nonempty unaligned one (argued) | keccak tables (`hk`), env (`hnext`, `hend`) |
 | 121 | `verifier::merkle::hash_pair` | 111 | A | Table/MerkleP8P2d `hashPairS` (the corrected `HashPair.specS`, Spec/Merkle/MerkleStack; `Proof/Merkle/HashPairP`); the first `HashPair.spec`'s frame keeps its own stack | keccak tables (`hk`), env (`hnext`) |
 
