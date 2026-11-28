@@ -198,13 +198,15 @@ end LeanVM.Guest.Bridge
             if not hp:
                 tbody.append(f'kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n')
                 pe = f'plumbEq{j}'
-            # the callees' names and entries by their link modules' equations, not walking the program to each
+            # the callees' names and entries by their link modules' equations, not walking the program to each; a callee
+            # and an entry a line, as `trie` writes a node
             cs = callees[j]
-            ens = ''.join(f'(Bridge.ents_cons Checked.core{c} Checked.code{c} ' for c in cs) + 'rfl' + ')' * len(cs)
+            ens = ''.join(f'\n    (Bridge.ents_cons Checked.core{c} Checked.code{c}' for c in cs) + ' rfl' + ')' * len(cs)
+            ents = ents.replace('), (', '),\n    (')
             tbody.append(f'kernel_rfl tabK{j} : (Bridge.calleesOf {j}, Bridge.extraOf {j}, Bridge.adviceOf {j}) = '
                          f'([{", ".join(map(str, cs))}], {cells}, Data.adviceFn{j})\n'
                          f'theorem tab{j} : (Bridge.extraOf {j}, Bridge.entsOf {j}, Bridge.adviceOf {j}) = '
-                         f'({cells}, {ents}, Data.adviceFn{j}) :=\n  Bridge.tab_of tabK{j} {ens}\n')
+                         f'({cells}, {ents}, Data.adviceFn{j}) :=\n  Bridge.tab_of tabK{j}{ens}\n')
             body.append(f'theorem ok{j} : Bridge.FnAlOk {j} := Bridge.fnAlOk_of Checked.code{j} Checked.core{j} '
                         f'Checked.cert{j} {pe} tab{j} rfl Fn.«{k}».alignOk\n')
         files[os.path.join(OUT, f'{tmod}.lean')] = (
