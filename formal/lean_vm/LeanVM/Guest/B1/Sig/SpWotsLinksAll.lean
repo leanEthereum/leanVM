@@ -20,7 +20,7 @@ public import LeanVM.Guest.B1.Sig.SpWotsLinks2
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
 
 public section
 

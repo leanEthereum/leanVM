@@ -32,9 +32,9 @@ skeletons) and `traceSizes prog input t` (the sizes it carries, `witnessSizes`),
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
-openLeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
-openLeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Halting LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
+open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Halting LeanVM.Protocol.Verifier
 open Air.Flat (EnsembleWitness)
 
 @[expose] public section

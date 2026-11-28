@@ -54,7 +54,7 @@ of the statements here needs.
 
 namespace LeanVM.Protocol.Whir
 
-openLeanVM.Parameters Polynomial
+open LeanVM.Parameters Polynomial
 
 @[expose] public section
 

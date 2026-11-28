@@ -24,11 +24,11 @@ What is assumed beyond the tracks' premises: `HintsAl` (each function's alignmen
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Mode (HintIn adviceHints_incr ctx_hints)
 open LeanVM.Guest.Bridge (FnAl ProgAl entOf alOf compiles destOk)
 open LeanVM.Guest.End (mainEntry)
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

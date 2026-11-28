@@ -31,7 +31,7 @@ public import LeanVM.Guest.B1.Main.MainGoalsHClTBP
 
 namespace LeanVM.Guest.Budget
 
-openLeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Node
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Node
 open LeanVM.Guest.End (bytecode)
 open LeanVM.Guest.B1.VerifySub (vsTsAny vkBound)
 
@@ -52,8 +52,8 @@ end LeanVM.Guest.Budget
 
 namespace LeanVM.Guest.B1.Main
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (DeployedLimits ChildrenOk)
 open LeanVM.Guest.B1 (CompleteAtDTBR Returns RunsConsec)
 open LeanVM.Guest.B1.VerifySub (vsBoundAt vsTsAny vkBound vsExpLin vsArgs VsWordsOs VkCompleteAtBK)
@@ -83,8 +83,8 @@ end LeanVM.Guest.B1.Main
 
 namespace LeanVM.Guest.Budget
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
-openLeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (bytecode bytecode_length)
 open LeanVM.Guest.B1.Main (VerifySubGoalsTBR ChildListGoalsTBR hKid hMonoX hMonoS xPlan sPlan MainPops pvH)
 open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)

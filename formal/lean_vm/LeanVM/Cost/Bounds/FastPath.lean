@@ -21,7 +21,7 @@ Word-size hypotheses: the buffers below `2^62` entries.
 
 namespace LeanVM.Cost.Bounds
 
-openLeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Extraction
+open LeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Extraction
 
 public section
 

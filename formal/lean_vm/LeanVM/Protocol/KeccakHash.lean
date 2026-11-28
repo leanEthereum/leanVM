@@ -24,7 +24,7 @@ injectivity of the byte encodings.
 
 namespace LeanVM.Protocol
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

@@ -22,9 +22,9 @@ public import LeanVM.Guest.Bridge.JumpCellsPack
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Bridge (alignA alignA_of ctxOf adviceOf fnAl)
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 public section
 

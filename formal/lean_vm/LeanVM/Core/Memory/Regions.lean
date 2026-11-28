@@ -45,7 +45,7 @@ frame), which is what the honest memory's discharge needs of loads.
 
 namespace LeanVM.Core.Memory
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

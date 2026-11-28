@@ -31,8 +31,8 @@ The pruning idea is scaraven's (https://github.com/scaraven).
 
 namespace LeanVM.Wire
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Wire.PruneList
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Wire.PruneList
 
 namespace Prune
 
@@ -117,7 +117,7 @@ theorem guard_some {p : Prop} [Decidable p] (hp : p) : (guard p : Option Unit) =
 
 end Prune
 
-openPrune
+open Prune
 
 section Phase
 

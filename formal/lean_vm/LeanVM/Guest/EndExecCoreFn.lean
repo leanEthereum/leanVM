@@ -35,9 +35,9 @@ fact of `J`'s function holding at `J` on the reference memory.
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

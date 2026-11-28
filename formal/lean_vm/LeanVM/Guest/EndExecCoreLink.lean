@@ -22,7 +22,7 @@ frame's header names its caller's frame, whose linked cells hold the slots' word
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.CoreMode (CFun slotW slotW_lt slotW_params')
 
 public section

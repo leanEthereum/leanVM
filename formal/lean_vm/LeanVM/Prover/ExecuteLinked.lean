@@ -14,7 +14,7 @@ joins or merges classes. So the executor needs no check at the end of a run.
 
 namespace LeanVM.Prover.Exec
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

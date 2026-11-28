@@ -32,7 +32,7 @@ program may return `true`), and every phase on the way is walked with
 
 namespace LeanVM.Protocol.Compile
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -121,7 +121,7 @@ end LeanVM.Protocol.Compile
 
 namespace LeanVM.Protocol.Verifier
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

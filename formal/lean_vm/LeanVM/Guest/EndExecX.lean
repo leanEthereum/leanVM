@@ -37,10 +37,10 @@ hints' cells within the reference
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode
 open LeanVM.Guest.Bridge (FnAl ProgAl JumpCells entOf alOf)
 open LeanVM.Guest.End (mainEntry)
-openLeanVM.Prover.Exec
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

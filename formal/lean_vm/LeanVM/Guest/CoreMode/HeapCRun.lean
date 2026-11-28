@@ -17,7 +17,7 @@ The first part of `heapOkC_sound` (`HeapCSound.lean`): monomials' words over slo
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
 

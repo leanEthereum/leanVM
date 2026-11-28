@@ -34,10 +34,10 @@ evaluating that one instruction, never the program.
 namespace LeanVM.Guest
 
 
-openLeanVM.Core
-openLeanVM.Core
+open LeanVM.Core
+open LeanVM.Core
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

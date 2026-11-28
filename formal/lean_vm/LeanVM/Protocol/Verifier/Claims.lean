@@ -27,8 +27,8 @@ takes out are the `KECCAK` row's, and the claims it keeps are those with a place
 
 namespace LeanVM.Protocol.Verifier
 
-openLeanVM.Parameters
-openLeanVM.Semantics LeanVM.Protocol.Compile
+open LeanVM.Parameters
+open LeanVM.Semantics LeanVM.Protocol.Compile
 
 @[expose] public section
 

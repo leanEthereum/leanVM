@@ -29,9 +29,9 @@ a true fresh claim (`Completeness.freshClaim_holds_of_leanVmVerifier`, `Guest/Ho
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete LeanVM.Guest.Child
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete LeanVM.Guest.Child
 
 section Prove
 
@@ -57,7 +57,7 @@ end LeanVM.Prover
 
 namespace LeanVM
 
-openLeanVM.Prover
+open LeanVM.Prover
 
 /-- **The honest prover's proofs of guest executions are children the guest accepts**:
 `GuestChildComplete` for `LeanVM.Prover.prove`. -/

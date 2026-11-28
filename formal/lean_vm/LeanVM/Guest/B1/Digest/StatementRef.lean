@@ -22,8 +22,8 @@ a parameter into a cell is that parameter's word), the deferred cells are read a
 
 namespace LeanVM.Guest.B1.Digest
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
-openLeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

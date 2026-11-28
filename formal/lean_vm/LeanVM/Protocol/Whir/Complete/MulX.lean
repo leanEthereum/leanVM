@@ -34,7 +34,7 @@ Regrouped by the index of the result, this is the rule of `mul_x` (`crates/pcs/s
 
 namespace LeanVM.Protocol.Whir.Complete
 
-openLeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Prover Finset
+open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Prover Finset
 
 @[expose] public section
 

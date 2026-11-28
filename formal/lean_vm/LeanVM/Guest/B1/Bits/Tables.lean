@@ -34,8 +34,8 @@ decided by the kernel over `etListK`, which computes them as the source does, on
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

@@ -64,13 +64,13 @@ What the bump allocator hands out is not a hint: the interpreter's allocator cho
 namespace LeanVM.Guest.Hints
 
 
-openLeanVM.Core
-openLeanVM.Core
+open LeanVM.Core
+open LeanVM.Core
 
-openLeanVM.Guest.Coverage
+open LeanVM.Guest.Coverage
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 

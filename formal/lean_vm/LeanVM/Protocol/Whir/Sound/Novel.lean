@@ -31,7 +31,7 @@ novel-basis coefficients at a domain point from the values `Ŵ_i(x)` (`subspaceA
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset Polynomial
 
 @[expose] public section
 

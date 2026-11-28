@@ -30,7 +30,7 @@ public meta section
 
 namespace LeanVM.Guest
 
-openLean Elab Tactic Meta
+open Lean Elab Tactic Meta
 
 /-- `kernel_rfl`: close `a ↔ b` by `Iff.rfl`, or a closed `a = b` by `rfl` as an auxiliary theorem,
 `a` and `b`'s definitional equality checked by the kernel only. -/

@@ -37,9 +37,9 @@ leaves of these blocks are, row by row, `β` plus the fingerprint of the row's t
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-openLeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
-openLeanVM.Arithmetization Finset CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+open LeanVM.Arithmetization Finset CompPoly CMlPolynomialEval
 
 @[expose] public section
 

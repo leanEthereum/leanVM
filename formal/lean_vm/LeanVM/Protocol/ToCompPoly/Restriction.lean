@@ -31,7 +31,7 @@ vanishing at two values is vanishing at every value, the cube's included.
 
 namespace LeanVM.Protocol
 
-openCompPoly CMlPolynomialEval
+open CompPoly CMlPolynomialEval
 
 @[expose] public section
 

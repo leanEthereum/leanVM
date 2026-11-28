@@ -52,7 +52,7 @@ has at most `27` bits, and so has every grind (`Complete.moves_leanVm_twentySeve
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram
 
 @[expose] public section
 

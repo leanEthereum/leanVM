@@ -26,8 +26,8 @@ certificate and of the program the walks share is `MainOk`.
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode
-openLeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

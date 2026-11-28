@@ -26,10 +26,10 @@ capacity in `lpN` words, the group placed by `os_sq_groupE`.
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-openLeanVM.Guest.B1.Whir
-openLeanVM.Protocol.Verifier hiding Layout
+open LeanVM.Guest.B1.Whir
+open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
 

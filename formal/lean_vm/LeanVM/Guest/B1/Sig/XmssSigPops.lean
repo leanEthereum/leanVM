@@ -20,8 +20,8 @@ public import LeanVM.Guest.B1.Sig.XmssPathPops
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
-openLeanVM.Core.Memory LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Memory LeanVM.Protocol.Verifier
 
 @[expose] public section
 

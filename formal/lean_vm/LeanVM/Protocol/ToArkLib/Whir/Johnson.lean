@@ -45,7 +45,7 @@ covers `r = 0` with the bound `|L| η² ≤ 1`.
 
 namespace LeanVM.Protocol.Whir
 
-openFinset ReedSolomon.HiddenDerivative
+open Finset ReedSolomon.HiddenDerivative
 
 @[expose] public section
 

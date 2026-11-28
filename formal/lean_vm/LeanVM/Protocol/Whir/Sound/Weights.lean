@@ -47,7 +47,7 @@ oracle's lanes are the first variables of the current level's message.
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
   LeanVM.Protocol.EndToEnd Finset CompPoly CMlPolynomialEval
 
 @[expose] public section

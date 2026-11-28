@@ -17,7 +17,7 @@ entered fresh), `completeAtLR_tail` (the rest of a loop).
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

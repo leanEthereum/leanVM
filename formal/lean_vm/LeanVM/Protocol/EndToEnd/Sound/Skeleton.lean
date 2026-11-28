@@ -35,7 +35,7 @@ The calculus: `Skel.ret`, `Skel.fail`, a step before a continuation of one skele
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 
 @[expose] public section

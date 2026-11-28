@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
 
 namespace LeanVM.Guest.CoreMode.Own.verify_tables
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

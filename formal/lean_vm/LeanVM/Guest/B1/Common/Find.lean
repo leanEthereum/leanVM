@@ -23,7 +23,7 @@ template, at positions by stable names, uses `coreRunB` (`Common/Family.lean`).
 
 namespace LeanVM.Guest
 
-openCore
+open Core
 
 @[expose] public section
 

@@ -26,7 +26,7 @@ schemes it imports (`LeanVM`, `LeanXmss`, `Sphincs`, `LeanDa`).
   instruction checks Keccak-f[1600], the guest's own in-circuit check.)
 -/
 
-openLean Meta Elab Command
+open Lean Meta Elab Command
 
 /-- The prefixes the traversals follow. -/
 def followed : List Name := [`LeanVM, `LeanXmss, `Sphincs, `LeanDa]

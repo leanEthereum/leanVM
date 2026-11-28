@@ -24,8 +24,8 @@ on the honest valuation `stVal` (`st_sholds`), every load in the point's runs or
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

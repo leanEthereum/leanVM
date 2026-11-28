@@ -24,7 +24,7 @@ against the chunk: a valuation satisfying every chunk is what `vt_unfold` gives.
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 

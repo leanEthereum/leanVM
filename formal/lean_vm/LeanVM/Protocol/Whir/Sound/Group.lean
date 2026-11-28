@@ -25,7 +25,7 @@ The calculus bounds a move-free fragment jointly (`Spec.ofNoMove`). This module 
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram Finset
 
 @[expose] public section
 

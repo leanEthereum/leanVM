@@ -38,10 +38,10 @@ capacity cell (`capAt`). It is sound for every valuation satisfying the atoms:
 
 namespace LeanVM.Guest.B1.Digest
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-openscopedVDec
+open scoped VDec
 
 @[expose] public section
 
@@ -542,7 +542,7 @@ theorem srcVal_getD (σ : Val) (msg : List (Option V)) (i : ℕ) :
 
 end ChainSpec
 
-openChainSpec in
+open ChainSpec in
 /-- **A padded chain computes Keccak-256** of `pre ++` its message's bytes, `pre` the whole blocks
 absorbed into the initial state. -/
 theorem chain_final {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = true)
@@ -602,7 +602,7 @@ theorem chain_final {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = tru
   show (σ (s.outV (s.nb - 1) ((0 : Fin 13) : ℕ)), σ (s.outV (s.nb - 1) ((1 : Fin 13) : ℕ))) = _
   rw [hdig, ← cellsBytes_take, ← hm]
 
-openChainSpec in
+open ChainSpec in
 /-- **A chain of whole blocks without padding** (`final=0`) leaves the sponge state after
 `pre ++` its cells' bytes. -/
 theorem chain_whole {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = true)

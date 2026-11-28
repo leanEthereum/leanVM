@@ -25,7 +25,7 @@ state's permutation are also decided in the kernel, on the definitions themselve
 
 namespace LeanVMTests.Protocol.KeccakHash
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-- The bytes `0, 1, …, n - 1`, modulo `256`. -/
 def ramp (n : ℕ) : List UInt8 := (List.range n).map Nat.toUInt8

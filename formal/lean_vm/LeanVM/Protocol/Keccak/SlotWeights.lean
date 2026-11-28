@@ -25,7 +25,7 @@ slot's row by `eq_kernel(slot)`.
 
 namespace LeanVM.Protocol.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile Finset
 
 @[expose] public section
 

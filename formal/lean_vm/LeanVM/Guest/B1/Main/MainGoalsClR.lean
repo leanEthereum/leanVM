@@ -20,8 +20,8 @@ public import LeanVM.Guest.Budget.FinalP
 
 namespace LeanVM.Guest.B1.Main
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1 (CompleteAtDTBR CompleteAtDTB Returns)
 open LeanVM.Guest.B1.Digest (claimPop cl_valid_pops claimBig bigFramesCap)
 open LeanVM.Guest.Hints (claimCells)

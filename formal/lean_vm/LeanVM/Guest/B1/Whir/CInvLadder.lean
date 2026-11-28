@@ -17,7 +17,7 @@ queries; `ladderRunOk_all`: at every stack size `μ ∈ [20, 30]`, `r ∈ [1, 4]
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Parameters
+open LeanVM.Parameters
 
 @[expose] public section
 

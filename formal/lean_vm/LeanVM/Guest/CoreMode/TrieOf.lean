@@ -11,7 +11,7 @@ public import LeanVM.Guest.ExecCore
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest.Exec
+open LeanVM.Guest.Exec
 
 @[expose] public section
 

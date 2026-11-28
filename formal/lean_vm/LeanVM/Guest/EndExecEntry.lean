@@ -22,7 +22,7 @@ entry is that function's.
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

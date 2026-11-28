@@ -23,7 +23,7 @@ whose entries lie in its pcs (`Mode.hintsAt_fns`).
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.Bridge
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Bridge
 open LeanVM.Prover.Exec (Hint)
 
 public section

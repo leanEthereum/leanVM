@@ -33,9 +33,9 @@ the Keccak-256 evaluations of its transcript (`lookupEvaluation (keccakEvaluatio
 
 namespace LeanVM.Rpm
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-openOracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open OracleComp OracleSpec
 
 /-- The simulator's bookkeeping on Keccak states. -/
 abbrev KSim := Common.SimState Common.DigestBytes Common.KRest Common.KCap

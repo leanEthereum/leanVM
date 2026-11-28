@@ -11,7 +11,7 @@ public import LeanVM.Guest.CoreMode.Gen.FnSound
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.EndExec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.EndExec
 
 public section
 

@@ -18,7 +18,7 @@ public import LeanVM.Guest.Bridge.Align
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF)
 

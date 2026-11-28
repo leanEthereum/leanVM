@@ -46,7 +46,7 @@ and two distinct quadratics agree at at most two points.
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 

@@ -41,7 +41,7 @@ fold rounds' own check (`AffineCombiner.levelOK`, which it includes):
 
 namespace LeanVM.Protocol.Whir.Params
 
-openLeanVM.Parameters LeanVM.Protocol.Whir.AffineCombiner
+open LeanVM.Parameters LeanVM.Protocol.Whir.AffineCombiner
 
 @[expose] public section
 

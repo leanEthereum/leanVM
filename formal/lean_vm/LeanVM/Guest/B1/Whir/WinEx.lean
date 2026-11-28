@@ -20,7 +20,7 @@ exactness (`Arm.armExact_every`) takes them from the honest valuation: `WinEx ss
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

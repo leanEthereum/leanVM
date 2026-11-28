@@ -28,8 +28,8 @@ claim's chain) and makes its 101 calls in order (`term_callSF`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-openLeanVM.Core.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 

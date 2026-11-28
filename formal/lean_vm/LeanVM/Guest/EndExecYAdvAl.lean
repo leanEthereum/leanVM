@@ -22,7 +22,7 @@ function but `__jump_tables`, which `adviceOf_zero` decides.
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 public section
 

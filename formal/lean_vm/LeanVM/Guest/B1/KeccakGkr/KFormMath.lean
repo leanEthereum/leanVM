@@ -21,8 +21,8 @@ col'(x - 1))`, `col` the column of `lane·S(ρ)` and `col'` of `lane·S(ρ + 1)`
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-openLeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 

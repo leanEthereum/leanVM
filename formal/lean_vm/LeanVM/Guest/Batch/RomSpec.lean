@@ -37,8 +37,8 @@ proof of work before it:
 
 namespace LeanVM.Guest.Batch
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Node
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Node
 open scopedENNReal
 
 @[expose] public section

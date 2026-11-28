@@ -20,7 +20,7 @@ below its caller's, so every instance's words are at most the root's (`insts_dow
 
 namespace LeanVM.Guest.Res
 
-openLeanVM.Parameters LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

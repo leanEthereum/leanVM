@@ -38,8 +38,8 @@ The hints are free: the assembly picks them as `Guest/Hints.lean`'s `sphincsHint
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (eOfNat)
 
 open LeanVM.Guest.Memory (FallPops SplicePops)

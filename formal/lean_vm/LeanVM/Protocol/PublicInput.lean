@@ -60,7 +60,7 @@ Written from the specification.
 
 namespace LeanVM.Protocol
 
-openLeanVM.Parameters CompPoly OracleComp OracleSpec
+open LeanVM.Parameters CompPoly OracleComp OracleSpec
 open scopedNNReal ENNReal
 
 @[expose] public section

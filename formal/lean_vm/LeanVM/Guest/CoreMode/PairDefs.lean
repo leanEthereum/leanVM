@@ -25,7 +25,7 @@ The pass is `Bridge`'s otherwise (`headStepH`, `jumpStepH`, `stepIH`, `pairGo`),
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Bridge
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Bridge
 open LeanVM.Guest.Exec (Trie natSeq)
 open LeanVM.Guest.Check (getF)
 

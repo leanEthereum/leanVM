@@ -39,8 +39,8 @@ frame once (`vsPiOfM`, `vsPiOfAt`); `vsPiOfA_tabs`: at `whirTabs` it is `vsPiOfN
 
 namespace LeanVM.Guest.Fast
 
-openLeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
-openLeanVM.Guest.B1.VerifySub LeanVM.Guest.B1.Sig LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest.B1.VerifySub LeanVM.Guest.B1.Sig LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

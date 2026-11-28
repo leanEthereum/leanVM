@@ -26,7 +26,7 @@ otherwise the error's node is `x_{d+2} + a_{d+1}/a_{d+2}`.
 
 namespace LeanVM.Protocol.Whir.Sound.Newton
 
-openPolynomial Finset
+open Polynomial Finset
 
 @[expose] public section
 

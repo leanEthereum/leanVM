@@ -23,8 +23,8 @@ lookup in the transcript's index `preimageLookup_cost`).
 
 namespace LeanVM.Cost.Bounds
 
-openLeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters
-openLeanVM.Extraction LeanVM.Extraction.Fast
+open LeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Extraction LeanVM.Extraction.Fast
 
 public section
 
@@ -94,7 +94,7 @@ theorem cmpWord_cost (hP : Includes P searchPreC.lam0.costDeps) (a b : UInt64) :
   rw [searchPreC.lam0.costEq P hP]
   split_ifs <;> omega
 
-openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- The binary search of a preimage key `k` (`searchIn.c10`): at most `C·(log₂(hi − lo) + 2)`,
 `C = 58 + 26·|k.1| + 9·W` the price of a probe, `W` a bound of the limbs of the positions (up
 to `2·H`), whatever their size. -/
@@ -150,7 +150,7 @@ theorem searchPre_cost (hP : Includes P searchIn.c10.costDeps)
         dsimp only
         cases o1 <;> dsimp only <;> split_ifs <;> omega
 
-openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- `mergeNewer` on preimage keys (`mergeNewer.c12`): at most `157` per entry and `3`. -/
 theorem mergeNewerPre_cost (hP : Includes P mergeNewer.c12.costDeps) :
     ∀ (n : ℕ) (a b : List ((List UInt64 × ℕ) × Hits)), a.length + b.length = n →
@@ -188,7 +188,7 @@ theorem mergeNewerPre_cost (hP : Includes P mergeNewer.c12.costDeps) :
       generalize compare x.1 y.1 = o2
       cases o1 <;> cases o2 <;> dsimp only <;> (try split_ifs) <;> omega
 
-openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- Two levels merged (`levelMergePreC`): at most `161` per entry and `18`. -/
 theorem levelMergePre_cost (hP : Includes P levelMergePreC.costDeps)
     (l l' : Level (List UInt64 × ℕ) Hits) (hQ : KeysIn PreKey [l, l'])
@@ -206,7 +206,7 @@ theorem levelMergePre_cost (hP : Includes P levelMergePreC.costDeps)
   simp only [Array.length_toList] at hm hlen
   omega
 
-openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- **An insertion into the preimage index, amortized** (`carry.c15`): `161·D + 40·(levels + 1)`
 plus the drop of `161` times the potential. -/
 theorem carryPre_amortized (hP : Includes P carry.c15.costDeps) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
@@ -234,7 +234,7 @@ theorem carryPre_amortized (hP : Includes P carry.c15.costDeps) (D W : ℕ) (hW 
     simp only [heq, ↓reduceIte]
     omega
 
-openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- A lookup in the preimage index (`getPreC`): a binary search per level. -/
 theorem getPre_cost (hP : Includes P getPreC.costDeps)
     (m : SortedMap (List UInt64 × ℕ) Hits) (H W : ℕ) (hW : ∀ x, x ≤ 2 * H → limbCount x ≤ W)
@@ -258,7 +258,7 @@ theorem getPre_cost (hP : Includes P getPreC.costDeps)
   rw [getPreC.costEq P hP]
   nlinarith
 
-openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- `Hits.merge h (.one y)` (`hitsMergeC`): at most `15·|y| + 20`. -/
 theorem hitsMerge_cost (hP : Includes P hitsMergeC.costDeps) (h : Hits) (y : List UInt8) :
     machineCost P hitsMergeC.costIdx [encodeValue h, encodeValue (Hits.one y)] ≤ 15 * y.length + 20 := by
@@ -271,7 +271,7 @@ theorem hitsMerge_cost (hP : Includes P hitsMergeC.costDeps) (h : Hits) (y : Lis
     dsimp only
     split_ifs <;> omega
 
-openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- A pair's key (`hitKeyC`): at most `8·|bytes| + 24`. -/
 theorem hitKey_cost (hP : Includes P hitKeyC.costDeps) (p : List UInt8 × Protocol.Digest)
     (hp : p.1.length < 2 ^ 64) :
@@ -289,7 +289,7 @@ theorem hitKey_cost (hP : Includes P hitKeyC.costDeps) (p : List UInt8 × Protoc
 theorem preKey_hitKey (p : List UInt8 × Protocol.Digest) (hp : p.1.length < 2 ^ 64) :
     PreKey (hitKey p) := ⟨by simp [hitKey], hp⟩
 
-openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- **One step of the preimage index, amortized**: a pair of at most `L` bytes into a map below
 `2^D` insertions costs at most `31·L + 162·D² + 537·D + 145` (and `W·(9·D·(D + 2) + 2·(D + 1))`)
 plus the drop of `161` times the potential. -/

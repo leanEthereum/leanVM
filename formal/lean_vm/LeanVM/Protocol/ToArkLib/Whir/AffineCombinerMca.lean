@@ -35,7 +35,7 @@ finite number of lanes.
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openFinset Polynomial
+open Finset Polynomial
 
 @[expose] public section
 

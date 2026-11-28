@@ -25,7 +25,7 @@ tables).
 
 namespace LeanVM.Cost.Decoder
 
-openLeanVM.Cost LeanVM.Parameters LeanVM.Guest.B1 LeanVM.Guest.Fast
+open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.B1 LeanVM.Guest.Fast
 
 @[expose] public section
 

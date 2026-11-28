@@ -11,7 +11,7 @@ import LeanVM.Guest.B1.Common.Find
 
 namespace LeanVM.Guest.B1.Digest
 
-openLeanVM.Core
+open LeanVM.Core
 
 @[expose] public section
 

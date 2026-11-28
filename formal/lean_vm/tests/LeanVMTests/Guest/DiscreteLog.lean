@@ -19,8 +19,8 @@ decoder's readers over it (`Guest/Fast/DiscreteLog.lean`), evaluated:
 
 namespace LeanVMTests.Guest.DiscreteLog
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Extraction.Fast LeanVM.Guest.Fast
-openLeanVM.Guest.Located
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Extraction.Fast LeanVM.Guest.Fast
+open LeanVM.Guest.Located
 
 @[expose] public section
 

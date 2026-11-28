@@ -25,8 +25,8 @@ raw rows of the rows of `skelRows` of the skeletons with that opcode, and its co
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
-openLeanVM.Protocol.Halting
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
+open LeanVM.Protocol.Halting
 
 @[expose] public section
 

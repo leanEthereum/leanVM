@@ -26,8 +26,8 @@ calls, places nothing (kernel evaluation). `pureOk`, `pureIn_of_ok`: a pure set 
 
 namespace LeanVM.Guest.B1.Main
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Guest.B1.Digest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

@@ -19,7 +19,7 @@ own calls in `C`. `Frames.lean` states them at `coreProgram`.
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -33,7 +33,7 @@ def UnfoldsVP (P : Program) (rd : Reader) (C : CallRel) (V : FrameMap) : Prop :=
     fn.params.map (V f args rets) = args ∧
     Stmt.HoldsList C rd (V f args rets) fn.body False (fun rs ↦ rs = rets)
 
-openClassical in
+open Classical in
 
 end
 end LeanVM.Guest.B1

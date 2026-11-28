@@ -16,7 +16,7 @@ the same condition as no cuts. Under `keccak_cells_all_fn`, chained thirteen-cel
 their written cells as words, each `KECCAK` one equation.
 -/
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 
 namespace LeanVMTests.Core.Vc
 
@@ -58,7 +58,7 @@ example (C : CallRel) (rd : Reader) (p a : E) (rets : List E) :
   vc
   with_reducible exact Iff.rfl
 
-openLean Meta Elab Tactic in
+open Lean Meta Elab Tactic in
 /-- Closes `P ↔ P'`, `P'` `Expr.equal` to `P` but for `rets'` in place of `rets`. -/
 elab "same_cond" : tactic => withMainContext do
   let some (l, r) := (← getMainTarget).iff? | throwError "not an iff"

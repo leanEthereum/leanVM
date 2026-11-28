@@ -13,8 +13,8 @@ public import LeanVM.Facts.BytecodeShape
 
 namespace LeanVM.Guest.Batch
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 
@@ -78,7 +78,7 @@ def sumcheckRoundsProgram : (claim : E) → (roundCount : ℕ) → VerifierProgr
       roundCount
     return (challenge :: rest.1, rest.2)
 
-openClassical in
+open Classical in
 /-- **The batching after its children**: a proof of work, one challenge and the lambdas of its powers, the
 sumcheck's `log₂ |bytecode|` rounds, the final value (`bc_star_hint`, read after the last
 challenge: no challenge follows), the final check, and `deferredClaimCheck` of the deferred

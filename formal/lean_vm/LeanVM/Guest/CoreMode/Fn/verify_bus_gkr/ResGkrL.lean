@@ -27,13 +27,13 @@ next one's cursor `32` words on (`gll_next`, from its atoms).
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
-openLeanVM.Guest.B1.Tables
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Guest.B1.Tables
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B2C (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
 open LeanVM.Guest.Res (topAtoms)
-openLeanVM.Protocol LeanVM.Protocol.Verifier
-openLeanVM.Prover.Exec
+open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Prover.Exec
 
 @[expose] public section
 

@@ -25,7 +25,7 @@ checks, the loads through `main`'s buffers and the header, the touches through t
 
 namespace LeanVM.Guest.B1.Main
 
-openLeanVM.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

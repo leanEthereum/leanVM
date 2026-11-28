@@ -19,8 +19,8 @@ rows, read by `offAtA` in constant time (`offAtA_tabA`: it is `offAt`), and `l.t
 namespace LeanVM.Guest.Fast
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Core
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Core
 
 @[expose] public section
 

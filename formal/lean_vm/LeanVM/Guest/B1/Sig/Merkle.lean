@@ -22,8 +22,8 @@ public import LeanVM.Guest.B1.Sig.XmssScheme
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

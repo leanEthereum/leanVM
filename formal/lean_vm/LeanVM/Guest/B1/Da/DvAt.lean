@@ -37,12 +37,12 @@ namespace LeanVM.Guest.B1.Da
 
 
 
-openLeanVM.Core
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Core
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen eOfNat)
-openLeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
   Returns completeAt_flatDepRet flatCalls namedP)
 open LeanVM.Guest.Budget (NodeHonest)

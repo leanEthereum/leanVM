@@ -21,7 +21,7 @@ and the hexadecimal digits and little-endian bit vectors of the test cases (`gue
 
 namespace LeanVM.Cli
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 
 /-! ## The plain rendering: every count a little-endian `u32`, every word and position a `u64` -/
 
@@ -96,7 +96,7 @@ def bitsLE (n : ℕ) (bytes : List ℕ) : BitVec n :=
 
 section
 
-openLeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Semantics LeanVM.Arithmetization
 /-- The opcode of a code. -/
 def opcodeOf? (c : K) : Option Opcode :=
   [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].find? (·.busCode = c)

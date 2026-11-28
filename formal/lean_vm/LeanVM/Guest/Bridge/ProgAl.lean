@@ -26,7 +26,7 @@ import all Statement.Data.AdviceHints
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 open LeanVM.Guest.Exec (Trie)
 open LeanVM.Guest.Check (getF)
 open LeanVM.Guest.End (mainEntry)

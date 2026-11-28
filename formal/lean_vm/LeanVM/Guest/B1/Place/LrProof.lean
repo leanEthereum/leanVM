@@ -34,10 +34,10 @@ nothing, are placed after it by trees of one size on every memory holding its wo
 namespace LeanVM.Guest.B1
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-openLeanVM.Guest.B1.Whir
+open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

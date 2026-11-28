@@ -23,7 +23,7 @@ check (`Sig.XmssSegData` names these statements `xSeg`; `Lift.Sig` concludes on 
 
 namespace LeanVM.Guest.Lift
 
-openLeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

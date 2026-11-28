@@ -33,11 +33,11 @@ exact on the memory (its own inlined `grind_check` by `AggVals.gexact`, the call
 namespace LeanVM.Guest.B1.Main
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (gen)
-openLeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Da LeanVM.Node
+open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Da LeanVM.Node
 open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR KidsDT KidsDTB kidsBoundL Returns Kid
   OutsOk CallsMatch RegionsOk outRegion DisjL Within disj_append disj_nil kidsFromInT_of_kidsDTB
   completeAt_of_rel_pureBat CompleteRelB regionsOk_of within_append bufL bufL_within bufL_disj bufL_region)

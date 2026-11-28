@@ -45,7 +45,7 @@ no `Nat.find`, no classical choice.
 
 namespace LeanVM.Extraction.Fast
 
-openLeanVM.Parameters
+open LeanVM.Parameters
 
 public section
 

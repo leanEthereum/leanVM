@@ -34,7 +34,7 @@ A run of `p.bind f` is a run of `p` until `p` returns a value `a`, then a run of
 
 namespace LeanVM.Protocol.Compile
 
-openLeanVM.Parameters
+open LeanVM.Parameters
 
 public section
 

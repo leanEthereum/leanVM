@@ -28,8 +28,8 @@ witness generation and prover (`Statement/LeanVmGuestProver.lean`) on the guest 
 It prints each stage's time and exits with `1` if a stage fails or differs.
 -/
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest LeanVM.Core LeanVM.Cli.GuestCase
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest LeanVM.Core LeanVM.Cli.GuestCase
 
 namespace GuestRun
 

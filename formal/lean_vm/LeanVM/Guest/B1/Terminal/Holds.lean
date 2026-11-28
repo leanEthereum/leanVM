@@ -21,7 +21,7 @@ public import LeanVM.Guest.B1.Eq.RsEqRun
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 

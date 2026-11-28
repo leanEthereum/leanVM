@@ -14,7 +14,7 @@ generalized away at once, never evaluated.
 
 namespace LeanVM.Prover.Exec
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

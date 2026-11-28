@@ -22,7 +22,7 @@ open scopedENNReal
 
 namespace LeanVM.Da
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-- Keccak-256 as LeanDA's hash: the digest's 32 bytes (`Digest.toBytes`). -/
 def keccak256Bytes (input : List UInt8) : Common.DigestBytes := (keccak256 input).toBytes
@@ -31,7 +31,7 @@ end LeanVM.Da
 
 namespace LeanVM.Node
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-- A digest as the schemes' 256-bit hash output: its 32 bytes as a little-endian number. -/
 def digestBits (d : Digest) : BitVec 256 :=
@@ -44,8 +44,8 @@ end LeanVM.Node
 
 namespace LeanVM.Guest.Batch
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 /-- **The batching transcript run**, for a hash function `H` and a permutation `F` in any monad:
 from the seed `F(H(label) ‖ 0)` (`FiatShamirState::from_label`; the guest program bakes its
@@ -59,8 +59,8 @@ end LeanVM.Guest.Batch
 
 namespace LeanVM.Guest
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 namespace Budget
 

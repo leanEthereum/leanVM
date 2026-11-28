@@ -21,7 +21,7 @@ public meta section
 
 namespace LeanVM.Guest.LitRef
 
-openLean Elab Term Meta
+open Lean Elab Term Meta
 
 /-- `lit% c`: the natural number the definition `c` evaluates to, as a literal. -/
 elab:max "lit% " c:ident : term => do

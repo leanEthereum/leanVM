@@ -21,7 +21,7 @@ predicate). `NodeHonest.every`: a valid node of honest shape satisfies `Every Q`
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

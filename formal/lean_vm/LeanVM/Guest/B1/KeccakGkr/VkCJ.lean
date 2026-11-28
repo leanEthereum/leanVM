@@ -26,9 +26,9 @@ frame addresses, its seven buffers (`vkAllocs`); it dispatches nothing, so its c
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-openLeanVM.Core.Memory
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -41,7 +41,7 @@ def vkVs : List V := [.n (val% «verify_keccak» "s82#0"), .n (val% «verify_kec
 /-- The body but its return. -/
 def vkPre : List Stmt := vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOutT ⧺ vkInT ⧺ vkFinPre
 
-openLeanVM.Compiler.KernelLit in
+open LeanVM.Compiler.KernelLit in
 kernel_rfl vkFinT_pre : vkFinT = vkFinPre ⧺ [.ret vkVs]
 
 theorem vkT_pre : vkT = vkPre ⧺ [.ret vkVs] := by

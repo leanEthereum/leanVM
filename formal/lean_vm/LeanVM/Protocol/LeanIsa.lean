@@ -122,8 +122,8 @@ The layout, the boundary blocks and the sizes are transcribed from `crates/leanv
 
 namespace LeanVM.Protocol
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CPoly
-openCMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CPoly
+open CMlPolynomialEval
 open Air.Flat (Component EnsembleWitness)
 
 @[expose] public section
@@ -584,7 +584,7 @@ theorem padRow_keccak (i : Fin (width (opIdx 5))) :
 
 end LeanIsa
 
-openLeanIsa
+open LeanIsa
 
 /-- The leanISA instance of the public program `prog` at the announced sizes `s`. -/
 abbrev leanIsaInstance (prog : LeanIsaProgram) (s : Sizes) : M3Instance where

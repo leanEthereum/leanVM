@@ -32,8 +32,8 @@ namespace LeanVM.Protocol.KeccakGkr
 
 open LeanVM.Prover (Script)
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete Finset
 
 @[expose] public section
 

@@ -32,7 +32,7 @@ algebraically closed field is infinite, so infinite-dimensional over a finite `F
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openFinset Polynomial
+open Finset Polynomial
 
 @[expose] public section
 

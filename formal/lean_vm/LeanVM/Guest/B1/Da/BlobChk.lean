@@ -12,7 +12,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Da
 
-openLeanVM.Core LeanVM.Guest.B1.Digest
+open LeanVM.Core LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

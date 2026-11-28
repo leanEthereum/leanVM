@@ -49,7 +49,7 @@ proper `F`-affine subspace of `F²`).
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openFinset Polynomial
+open Finset Polynomial
 
 @[expose] public section
 

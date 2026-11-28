@@ -16,7 +16,7 @@ word-sized: at most `Lg + 3214`.
 
 namespace LeanVM.Cost.Bounds
 
-openLeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Extraction.Fast
+open LeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Extraction.Fast
 
 public section
 

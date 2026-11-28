@@ -31,9 +31,9 @@ condition `Side` (a pointer in `K` with a defined word, a nonzero divisor, an as
 namespace LeanVM.Guest.B1.Fwd
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Core.Value.Keccak
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

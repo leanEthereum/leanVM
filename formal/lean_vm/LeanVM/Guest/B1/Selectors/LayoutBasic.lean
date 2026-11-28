@@ -22,8 +22,8 @@ its loads of them hold on every memory holding them.
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
@@ -49,7 +49,7 @@ theorem tb_isInK_ofK (a : K) : IsInK (ofK a) := by
 /-- An address of the layout. -/
 def InLay (L : TLay) (a : K) : Prop := ∃ q ∈ L, ∃ j < q.2.length, a = addressOfIndex (q.1 + j)
 
-openClassical in
+open Classical in
 /-- A reader holding the layout: an address of a run, one of its words there; else nothing. -/
 noncomputable def layRd (L : TLay) : Reader := fun a =>
   if h : InLay L a then

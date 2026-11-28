@@ -41,7 +41,7 @@ Every round of a level is analysed at the level's one degree `d`.
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Whir Polynomial Finset
+open LeanVM.Parameters LeanVM.Protocol.Whir Polynomial Finset
 
 @[expose] public section
 

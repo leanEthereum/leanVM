@@ -27,7 +27,7 @@ are fresh (`extraFresh_guest`) and name one value (`extraUses_guest`).
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.B2C
 
 @[expose] public section
 

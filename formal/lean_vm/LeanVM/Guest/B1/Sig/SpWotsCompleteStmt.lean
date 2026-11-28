@@ -32,8 +32,8 @@ statement's (`wotsLeafOf_cells`).
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openHashSig
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open HashSig
 
 @[expose] public section
 

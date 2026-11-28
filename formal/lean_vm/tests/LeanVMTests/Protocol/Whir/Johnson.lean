@@ -23,7 +23,7 @@ import Mathlib.Algebra.Field.ZMod
 
 namespace LeanVMTests.Protocol.Whir
 
-openLeanVM.Protocol.Whir Finset ReedSolomon.HiddenDerivative
+open LeanVM.Protocol.Whir Finset ReedSolomon.HiddenDerivative
 
 private instance : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
 

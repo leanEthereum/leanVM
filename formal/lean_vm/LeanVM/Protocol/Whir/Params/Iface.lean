@@ -23,7 +23,7 @@ shape `ShapeOK₀` of the stack's commitment (`shape_commitStack`), and `deploye
 
 namespace LeanVM.Protocol.Whir.Params
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
   LeanVM.Protocol.Whir.Sound LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 
 @[expose] public section

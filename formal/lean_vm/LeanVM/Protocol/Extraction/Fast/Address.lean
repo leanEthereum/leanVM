@@ -20,8 +20,8 @@ worst-case.
 
 namespace LeanVM.Extraction.Fast
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Halting
-openLeanVM.Extraction LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Halting
+open LeanVM.Extraction LeanVM.Protocol.Compile
 
 public section
 

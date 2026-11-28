@@ -60,9 +60,9 @@ of `Completeness`.
 
 namespace LeanVM.Guest.End
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash
-openscopedENNReal
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open scoped ENNReal
 
 @[expose] public section
 

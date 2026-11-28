@@ -29,7 +29,7 @@ proofs' generated data only: the statement's data (`formal/Statement/`) stays pl
 
 namespace LeanVM.Guest.DataLit
 
-openLean Elab Term Meta
+open Lean Elab Term Meta
 
 public meta section
 

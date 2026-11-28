@@ -11,7 +11,7 @@ import LeanVM.Guest.Mode.Hints
 hints are proved to be (`EndExec.advAl_alignA`). The text parses to the data.
 -/
 
-openLeanVM.Guest.Data
+open LeanVM.Guest.Data
 
 #guard match LeanVM.Prover.parseAdvice adviceText with
   | .ok a => a.mainFrame = adviceMainFrame && decide (a.hints = adviceHints) && a.streams.isEmpty

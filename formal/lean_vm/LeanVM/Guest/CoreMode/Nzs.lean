@@ -20,7 +20,7 @@ own, proved at every honest instance by it (`coreNzs_ok`).
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.EndExec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.EndExec
 
 @[expose] public section
 

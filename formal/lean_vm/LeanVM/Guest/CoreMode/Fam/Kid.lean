@@ -19,7 +19,7 @@ arguments: the callee is an honest instance there (`honest_kid`), valid on the c
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B2C (kidsValid_get calls_ne_main inst_runs b2Hyps)
 
 public section

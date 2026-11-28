@@ -28,8 +28,8 @@ kernel, the body once per arm (`bodyOk_rate`: it is the same at every rate).
 
 namespace LeanVM.Guest.B1.Arm
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
-openLeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

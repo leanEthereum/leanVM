@@ -33,9 +33,9 @@ replace the answers to the two calls; the statement's experiments are these, the
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
   LeanVM.Protocol.Compile
-openLeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier
 
 section Monadic
 
@@ -137,9 +137,9 @@ end LeanVM.Prover
 
 namespace LeanVM
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-openOracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open OracleComp OracleSpec
 open Common (permutationOracleSpec PermutationEdges)
 open scopedENNReal
 

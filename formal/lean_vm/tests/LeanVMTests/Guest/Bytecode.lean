@@ -16,7 +16,7 @@ offsets from their entries, so another function's change moves none. And the off
 
 namespace LeanVMTests.Guest.Bytecode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 
 example : Data.functions.length = fn_count% := by decide +kernel
 

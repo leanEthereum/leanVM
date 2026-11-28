@@ -61,7 +61,7 @@ namespace LeanVM.Parameters
 
 @[expose] public section
 
-openCompPoly.Extension
+open CompPoly.Extension
 
 /-! ## The fields -/
 

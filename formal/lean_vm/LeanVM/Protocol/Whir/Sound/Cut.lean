@@ -33,7 +33,7 @@ only up to the final polynomial.
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
   LeanVM.Protocol.EndToEnd.Sound VerifierProgram
 
 @[expose] public section

@@ -34,9 +34,9 @@ def maxDecl : Nat := 1000
 def maxModule : Nat := 9000
 /-- The functions the pieces place in parts (`guest-pieces`' `cutNames`), tested on the last state
 of their walk. -/
-def cutNames : List String := ["verify_tables", "verify_sig_lean_sphincs", "sp_wots", "__loop2"]
+def cutNames : List String := ["verify_tables", "verify_sig_lean_sphincs", "sp_wots", "__loop2_main"]
 /-- The functions of `cutNames` tested by runs of top-level statements. -/
-def bigNames : List String := ["sp_wots", "__loop2"]
+def bigNames : List String := ["sp_wots", "__loop2_main"]
 /-- The entries of the functions named in `ns`, in order. -/
 def entriesOf (names : Array String) (ns : List String) : List Nat :=
   (List.range names.size).filter fun j => ns.contains names[j]!

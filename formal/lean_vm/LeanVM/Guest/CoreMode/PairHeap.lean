@@ -26,7 +26,7 @@ What it gives the heap facts (`formal/notes/core-mode.md`, `CoreAt`), the frame'
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Bridge
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Bridge
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF)
 

@@ -14,7 +14,7 @@ import LeanVM.Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
 
 namespace LeanVM.Guest.CoreMode.Own.log2_ceil_in_the_exponent
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

@@ -34,8 +34,8 @@ frame sizes `fs`, `ss_totalLeOn` bounds the tree by `fs "shared_selector_tables"
 namespace LeanVM.Guest.B1.Tables
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

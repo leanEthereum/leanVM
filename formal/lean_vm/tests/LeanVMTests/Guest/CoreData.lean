@@ -10,7 +10,7 @@ the data against the expansion (`lake exe test-runs`).
 
 namespace LeanVMTests.Guest.CoreData
 
-openLean LeanVM.Parameters LeanVM.Guest LeanVM.Core
+open Lean LeanVM.Parameters LeanVM.Guest LeanVM.Core
 
 /-! ## Access
 

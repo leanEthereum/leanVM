@@ -20,7 +20,7 @@ reference function only through its `Meaning`: `Verified.rel_iff_of_check` is wh
 
 namespace LeanVM.Guest.Ref
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 

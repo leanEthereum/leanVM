@@ -18,7 +18,7 @@ public import LeanVM.Guest.B2C.Defs
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Guest LeanVM.Core LeanVM.Guest.B2C
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.B2C
 
 @[expose] public section
 

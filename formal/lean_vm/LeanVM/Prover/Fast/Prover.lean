@@ -17,7 +17,7 @@ induction and marked `@[csimp]`; the last round fails if a recursive definition 
 `LeanVM.Prover.prove.fast`, which is `prove` (`prove.fast_eq`, by `rfl`).
 -/
 
-openLeanVM.Parameters LeanVM.Prover.Fast
+open LeanVM.Parameters LeanVM.Prover.Fast
 
 fast_copy_modules_final Statement.LeanVmVerifier Statement.Verifier
 
@@ -25,7 +25,7 @@ fast_copy_modules Statement.Prover
 
 namespace LeanVM.Prover
 
-openLeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 
 /-- `addSlice`, copied. -/
 def addSlice.fast (off : ℕ) (vals : Array E) (s : E) : ℕ → Array E → Array E
@@ -134,7 +134,7 @@ fast_copy_modules Statement.Prover
 
 namespace LeanVM.Prover
 
-openLeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 
 /-- `gkrLayersA`, copied. -/
 def gkrLayersA.fast (A₀ A₁ A₂ : List (Array E)) : ℕ → GkrState → Script GkrState
@@ -171,7 +171,7 @@ fast_copy_modules Statement.Prover
 
 namespace LeanVM.Prover
 
-openLeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 section Run
 
@@ -199,7 +199,7 @@ fast_copy_modules Statement.Prover
 
 namespace LeanVM.Prover
 
-openLeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 section Run
 

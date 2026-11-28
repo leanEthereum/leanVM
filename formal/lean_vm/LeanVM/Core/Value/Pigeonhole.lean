@@ -31,7 +31,7 @@ The corollary: a list of ranks that is a permutation and adjacent-sorted by the 
 
 namespace LeanVM.Core.Value
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 

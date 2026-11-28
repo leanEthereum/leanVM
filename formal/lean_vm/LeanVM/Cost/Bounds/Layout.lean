@@ -32,8 +32,8 @@ layout `buildLayoutLite` returns:
 
 namespace LeanVM.Cost.Bounds
 
-openLeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Semantics
-openLeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
+open LeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
 
 public section
 

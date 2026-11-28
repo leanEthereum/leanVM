@@ -21,7 +21,7 @@ instance of the callee then has its parameter's word `g^e`, `lo ≤ e < hi`).
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

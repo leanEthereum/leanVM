@@ -16,7 +16,7 @@ writes its target (`runOp_writes`).
 
 namespace LeanVM.Guest.Mode
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
 
 @[expose] public section
 

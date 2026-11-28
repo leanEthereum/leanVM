@@ -21,7 +21,7 @@ for `main_loop2` each takes past the memory a module may take. Each is additive 
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Bridge (stmtsOf)
 
 @[expose] public section

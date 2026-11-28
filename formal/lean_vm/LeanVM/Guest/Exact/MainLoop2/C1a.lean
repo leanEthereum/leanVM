@@ -12,7 +12,7 @@ public import LeanVM.Guest.Pack.main_loop2.Core23
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Core
+open LeanVM.Core
 
 public section
 

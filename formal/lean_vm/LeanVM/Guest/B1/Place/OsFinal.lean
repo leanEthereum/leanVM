@@ -20,7 +20,7 @@ public import LeanVM.Guest.B1.Whir.CHonest
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Core
+open LeanVM.Core
 
 @[expose] public section
 

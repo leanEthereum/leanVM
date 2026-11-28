@@ -21,7 +21,7 @@ a product by a `K` element (`decode1K`). Each is the decoder over `E` on the nod
 
 namespace LeanVM.Protocol.Whir.Sound.Newton
 
-openLeanVM.Parameters
+open LeanVM.Parameters
 
 @[expose] public section
 

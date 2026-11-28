@@ -45,7 +45,7 @@ are named as definitions before a guard uses them.
 
 namespace LeanVMTests.Protocol.Bus
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Bus CompPoly CPoly
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Bus CompPoly CPoly
   CMlPolynomialEval OracleComp OracleSpec
 
 /-! ## The instance -/

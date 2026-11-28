@@ -19,7 +19,7 @@ same, so they can be fixed from `rd0` before the memory.
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 

@@ -41,11 +41,11 @@ The guest's side, layer `l` at `sLayerBase l`:
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (eOfNat kToNat)
-openHashSig HashSig.OverPermutation
-openSphincs Sphincs.Verification
+open HashSig HashSig.OverPermutation
+open Sphincs Sphincs.Verification
 
 @[expose] public section
 

@@ -21,7 +21,7 @@ core certificate runs such a check on a long body several times. `stmtsFold g bo
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Core LeanVM.Guest.Bridge
+open LeanVM.Core LeanVM.Guest.Bridge
 
 /-- `Stmt`'s recursor `r` (`Stmt.rec`, `rec_1` or `rec_2`) with the minor premises of a right fold
 by `g : Stmt → γ → γ`. -/

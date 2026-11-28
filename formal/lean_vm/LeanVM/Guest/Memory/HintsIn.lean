@@ -25,7 +25,7 @@ placed instances, and does not see the temporaries' values (`heapHintAddrs_congr
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

@@ -18,7 +18,7 @@ A window handed the whole code walks it every time; for `main_loop2` that walk o
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (PowTree Trie natSeq natSeq_eq)
 
 @[expose] public section

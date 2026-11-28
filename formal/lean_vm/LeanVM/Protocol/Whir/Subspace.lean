@@ -49,7 +49,7 @@ lemma is its Lemma `lem:subspace`, parts (i) and (ii) proved here; its first sen
 
 namespace LeanVM.Protocol.Whir
 
-openLeanVM.Parameters Polynomial
+open LeanVM.Parameters Polynomial
 
 @[expose] public section
 

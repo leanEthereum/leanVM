@@ -32,8 +32,8 @@ import LeanVM.ToMathlib.Array
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-openLeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
+open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete Finset
 
 @[expose] public section
 

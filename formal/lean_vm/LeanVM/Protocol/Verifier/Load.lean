@@ -20,8 +20,8 @@ that decodes is the serialization of what it decodes to.
 
 namespace LeanVM.Protocol.Verifier
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
-openLeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile.Rom
 
 @[expose] public section
 

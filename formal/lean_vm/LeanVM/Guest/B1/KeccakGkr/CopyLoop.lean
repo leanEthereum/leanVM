@@ -18,8 +18,8 @@ import LeanVM.Compiler.KernelLit
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-openLeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -33,11 +33,11 @@ def copyLoopT (name : String) : List Stmt :=
     .atom (.const (.n (val% «verify_keccak_loop0» «verify_keccak_loop1» «verify_keccak_loop2» "s2#3")) (word 2 0)), .atom (.mul (.n (val% «verify_keccak_loop0» «verify_keccak_loop1» «verify_keccak_loop2» "s2#4")) (.n (val% «verify_keccak_loop0» «verify_keccak_loop1» «verify_keccak_loop2» "xt")) (.n (val% «verify_keccak_loop0» «verify_keccak_loop1» «verify_keccak_loop2» "s2#3"))),
     .callIf (.n (val% «verify_keccak_loop0» «verify_keccak_loop1» «verify_keccak_loop2» "s2#2")) name [.n (val% «verify_keccak_loop0» «verify_keccak_loop1» «verify_keccak_loop2» "s2#4"), .n (val% «verify_keccak_loop0» «verify_keccak_loop1» «verify_keccak_loop2» "bound"), .n 2, .n 3], .ret []]
 
-openLeanVM.Compiler.KernelLit in
+open LeanVM.Compiler.KernelLit in
 kernel_rfl copyLoop_body11 : (fn% «verify_keccak_loop0»).body = copyLoopT name% «verify_keccak_loop0»
-openLeanVM.Compiler.KernelLit in
+open LeanVM.Compiler.KernelLit in
 kernel_rfl copyLoop_body12 : (fn% «verify_keccak_loop1»).body = copyLoopT name% «verify_keccak_loop1»
-openLeanVM.Compiler.KernelLit in
+open LeanVM.Compiler.KernelLit in
 kernel_rfl copyLoop_body13 : (fn% «verify_keccak_loop2»).body = copyLoopT name% «verify_keccak_loop2»
 
 theorem find_copyLoop11 : coreProgram.find? name% «verify_keccak_loop0» = some

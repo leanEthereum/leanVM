@@ -12,7 +12,7 @@ each: each inclusion the budget's proof (`Budget.lean`) uses is a lemma of its o
 
 namespace LeanVM.Cost.Bounds.Guest
 
-openLeanVM.Cost LeanVM.Cost.Decoder
+open LeanVM.Cost LeanVM.Cost.Decoder
 
 public section
 

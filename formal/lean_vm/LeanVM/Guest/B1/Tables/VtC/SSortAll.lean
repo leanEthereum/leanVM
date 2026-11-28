@@ -24,9 +24,9 @@ and `dims_g`'s, the group buffers the allocator's, and the blocks' offsets `g^st
 
 namespace LeanVM.Guest.B1.Tables
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Protocol LeanVM.Protocol.Verifier
-openLeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Fwd
 open Finset (range)
 
 @[expose] public section

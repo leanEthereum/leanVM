@@ -36,8 +36,8 @@ forms. Its honest prover needs:
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Complete
-openLeanVM.Protocol.EndToEnd Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Complete
+open LeanVM.Protocol.EndToEnd Finset
 
 @[expose] public section
 

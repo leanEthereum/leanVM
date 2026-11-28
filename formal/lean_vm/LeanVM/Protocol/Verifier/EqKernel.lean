@@ -18,7 +18,7 @@ it has `2^|point|` entries (`eqKernel_length`).
 
 namespace LeanVM.Protocol.Verifier
 
-openLeanVM.Parameters
+open LeanVM.Parameters
 
 @[expose] public section
 

@@ -10,7 +10,7 @@ public import LeanVM.Guest.Budget.Kids
 
 namespace LeanVM.Guest.Budget
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

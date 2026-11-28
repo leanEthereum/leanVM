@@ -26,7 +26,7 @@ import LeanVM.ToMathlib.List
 
 namespace LeanVM.Guest.CoreMode
 
-openLeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Bridge (stmtsOf stmtsSub stmtsArms subBlock blockAt Zip ZOk zUp upKeys zOk_iff evsC
   seq_eq_ret pre_eq_ret mem_stmtsOf sub_stmtsOf sub_stmtsSub sub_stmtsArms subBlock_sub walk_atomS)
 

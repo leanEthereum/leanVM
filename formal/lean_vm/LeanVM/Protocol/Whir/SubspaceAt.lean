@@ -23,7 +23,7 @@ public import LeanVM.Protocol.Whir.Subspace
 
 namespace LeanVM.Protocol.Whir
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 

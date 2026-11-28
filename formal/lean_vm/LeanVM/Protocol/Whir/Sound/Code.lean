@@ -31,7 +31,7 @@ thresholds `A_j = A − (ℓ − j)`, `0 ≤ j ≤ ℓ`, `A` the threshold of th
 
 namespace LeanVM.Protocol.Whir.Sound
 
-openLeanVM.Parameters LeanVM.Protocol.Whir Finset
+open LeanVM.Parameters LeanVM.Protocol.Whir Finset
 
 @[expose] public section
 

@@ -29,7 +29,7 @@ from the low bit (`paddingWeight`); the bus phase writes it as the extension of 
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol CompPoly CMlPolynomialEval
 
 @[expose] public section
 

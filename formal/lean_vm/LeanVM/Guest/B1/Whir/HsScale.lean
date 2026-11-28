@@ -26,9 +26,9 @@ With `NovelEval.residual_high_eq` and `NovelEval.novelSum_eq_novelEval` these tu
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Core
+open LeanVM.Core
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Guest.B1
 
 @[expose] public section
 

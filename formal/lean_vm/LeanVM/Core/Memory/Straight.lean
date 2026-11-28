@@ -26,7 +26,7 @@ callee its selector picks (`walk_dispatch`, `pick_eq`).
 
 namespace LeanVM.Core.Memory
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

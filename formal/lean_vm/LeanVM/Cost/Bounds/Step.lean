@@ -26,8 +26,8 @@ Library: `listFoldl_le_sum` (a closure's price depending on the element), `bind_
 
 namespace LeanVM.Cost.Bounds
 
-openLeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Semantics
-openLeanVM.Extraction.Fast
+open LeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Extraction.Fast
 
 public section
 
@@ -77,7 +77,7 @@ theorem setIfInBounds_cost (hP : Includes P Auto.Vector.setIfInBounds.c163.costD
 
 
 section Round
-openAuto.LeanVM.Cost.Extractor
+open Auto.LeanVM.Cost.Extractor
 
 /-- θ's column parities: `5` entries of `33`. -/
 theorem roundParity_cost (hP : Includes P keccakRoundShared.c158.costDeps) (a : KeccakState) :
@@ -250,7 +250,7 @@ end Generic
 /-! ## Reading thirteen cells -/
 
 section ReadCells
-openAuto.LeanVM.Semantics
+open Auto.LeanVM.Semantics
 
 /-- One cell set in the cells' function, rebuilt (`readFirstCells.c178.lam0.lam0.lam0`, which
 `readCells` shares): at most `384`. -/
@@ -355,7 +355,7 @@ end ReadCells
 /-! ## The Keccak relation -/
 
 section KeccakCells
-openAuto.LeanVM.Semantics
+open Auto.LeanVM.Semantics
 
 /-- The lanes of cell `c < 13` (`cellLanes.c169`): at most `31`. -/
 theorem cellLanes_cost (hP : Includes P cellLanes.c169.costDeps) (odd : Bool) (c : ℕ) (hc : c < 13) :
@@ -422,7 +422,7 @@ end KeccakCells
 /-! ## One instruction -/
 
 section Execute
-openAuto.LeanVM.Cost.Extractor Auto.LeanVM.Semantics
+open Auto.LeanVM.Cost.Extractor Auto.LeanVM.Semantics
 
 variable (read : K → Option E) (readVal : MachineValue) (hread : ∀ a, RunsApp P readVal [encodeValue a] (encodeValue (read a)))
   (R : ℕ) (hR : ∀ a : K, appCost P readVal [encodeValue a] ≤ R)
@@ -796,7 +796,7 @@ end Execute
 /-! ## One step -/
 
 section Step
-openAuto.LeanVM.Extraction.Fast
+open Auto.LeanVM.Extraction.Fast
 
 /-- **An address lookup** (`gLogTable.c193`): a binary search over the table, at most
 `81 + 36·log₂|t|`. -/

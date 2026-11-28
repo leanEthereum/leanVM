@@ -40,12 +40,12 @@ public import LeanVM.Protocol.WithHash
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-openLeanVM.Protocol.Whir.Complete
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+open LeanVM.Protocol.Whir.Complete
 open Air.Flat (EnsembleWitness)
-openOracleComp
+open OracleComp
 
 /-! ## Scripts: associativity, results -/
 
@@ -190,7 +190,7 @@ theorem noQuery_hPub (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ 
 
 section KeccakNoQuery
 
-openLeanVM.Protocol.KeccakGkr
+open LeanVM.Protocol.KeccakGkr
 
 theorem noQuery_hPack (F : List E → E) :
     ∀ (rs acc : List E), Script.NoQuery (hPack F rs acc)

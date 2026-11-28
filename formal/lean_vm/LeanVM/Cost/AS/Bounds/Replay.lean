@@ -36,8 +36,8 @@ import LeanVM.ToMathlib.List
 
 namespace LeanVM.Cost.Bounds.AS
 
-openLeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
-openLeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Cost.Extractor
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Cost.Extractor
 
 public section
 
@@ -60,7 +60,7 @@ staying within `2^D`. -/
 @[expose] def fwdStepPrice (D W : ℕ) : ℕ :=
   fwdGetPrice D W + 687 * D + (32 + 2 * W) * (D + 1) + 130
 
-openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 theorem fwdGet_le (hP : Includes P Auto.LeanVM.Extraction.Fast.SortedMap.get?.c415.costDeps)
     (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
     (m : SortedMap (List UInt64) LeanVM.Semantics.KeccakState) (hg : smGood m)
@@ -79,7 +79,7 @@ theorem fwdGet_le (hP : Includes P Auto.LeanVM.Extraction.Fast.SortedMap.get?.c4
   unfold fwdGetPrice
   omega
 
-openLeanVM.Cost.Auto.LeanVM.Extraction.Fast in
+open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 theorem fwdStep_amortized (hP : Includes P fwdStepC.costDeps) (D W : ℕ)
     (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
     (m : SortedMap (List UInt64) LeanVM.Semantics.KeccakState) (r : ℕ) (hm : FwdInv D m (r + 1))
@@ -201,8 +201,8 @@ theorem fwdF_cost (hP : Includes P fwdFC.costDeps) (D W : ℕ)
 
 /-! ## Keccak-256 through the index -/
 
-openLeanVM.Protocol.KeccakHash in
-openLeanVM.Cost.Auto.LeanVM.Protocol.KeccakHash in
+open LeanVM.Protocol.KeccakHash in
+open LeanVM.Cost.Auto.LeanVM.Protocol.KeccakHash in
 /-- A lane of a block (`littleEndianLane.c431`), lane `i < 17`: at most `16778`. -/
 theorem littleEndianLane_cost (hP : Includes P littleEndianLane.c431.costDeps) (bytes : List UInt8)
     (i : ℕ) (hi : i < 17) :
@@ -226,8 +226,8 @@ theorem littleEndianLane_cost (hP : Includes P littleEndianLane.c431.costDeps) (
   simp only [List.length_range] at h2
   omega
 
-openLeanVM.Protocol.KeccakHash in
-openLeanVM.Cost.Auto.LeanVM.Protocol.KeccakHash in
+open LeanVM.Protocol.KeccakHash in
+open LeanVM.Cost.Auto.LeanVM.Protocol.KeccakHash in
 /-- **One block absorbed** (`absorbBlockWith.c429`): at most the permutation's price `B` and
 `420300`. -/
 theorem absorbBlockWith_cost (hP : Includes P absorbBlockWith.c429.costDeps)
@@ -255,8 +255,8 @@ theorem absorbBlockWith_cost (hP : Includes P absorbBlockWith.c429.costDeps)
   simp only [Nat.sub_zero] at h1
   omega
 
-openLeanVM.Protocol.KeccakHash in
-openLeanVM.Cost.Auto.LeanVM.Protocol.KeccakHash in
+open LeanVM.Protocol.KeccakHash in
+open LeanVM.Cost.Auto.LeanVM.Protocol.KeccakHash in
 /-- **The absorption of `k` whole blocks and the padded last one** (`absorbWith.c428`), the data
 below `136·(k + 1)` bytes: `B + 430000` per block. -/
 theorem absorbWith_cost (hP : Includes P absorbWith.c428.costDeps)
@@ -439,8 +439,8 @@ theorem publicInputDigest_cost (hP : Includes P Auto.LeanVM.publicInputDigest.c5
 
 section Sponge
 
-openLeanVM.Protocol.Compile
-openLeanVM.Cost.Auto.LeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile
+open LeanVM.Cost.Auto.LeanVM.Protocol.Compile
 
 /-- A sponge the replay keeps: at most four scalars waiting, their tags word-sized. -/
 @[expose] def SpOk (sp : Sponge) : Prop := sp.pending.length ≤ 4 ∧ ∀ p ∈ sp.pending, p.2 < 2 ^ 64
@@ -650,8 +650,8 @@ end Sponge
 
 section Replay
 
-openLeanVM.Protocol.Compile
-openLeanVM.Cost.Auto.LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Protocol.Compile
+open LeanVM.Cost.Auto.LeanVM.Protocol.EndToEnd.Sound
 
 variable (F : LeanVM.Semantics.KeccakState → Option LeanVM.Semantics.KeccakState) (FVal : MachineValue)
   (hF : ∀ a, RunsApp P FVal [encodeValue a] (encodeValue (F a))) (B : ℕ)
@@ -830,7 +830,7 @@ end Replay
 
 section Meta
 
-openLean Meta Elab Tactic
+open Lean Meta Elab Tactic
 
 /-- The values of a literal list of encoded values `[encodeValue a, …]`. -/
 meta partial def encArgsOf (e : Expr) : Option (List Expr) :=
@@ -969,8 +969,8 @@ end Meta
 
 section Skeleton
 
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-openLeanVM.Cost.Auto.LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Cost.Auto.LeanVM.Protocol.EndToEnd.Sound
 
 /-- `grindingBits` (`grindingBits.c450`), a numerator below `2^128`: at most `1900`. -/
 theorem grindingBits_cost (hP : Includes P Auto.LeanVM.Protocol.Compile.grindingBits.c450.costDeps)
@@ -1075,8 +1075,8 @@ end Skeleton
 
 section Skeleton2
 
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
-openLeanVM.Cost.Auto.LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Cost.Auto.LeanVM.Protocol.EndToEnd.Sound
 
 /-- The protocol's constants the skeletons read. -/
 theorem skConsts : busBits = 4 ∧ nTrees = 3 ∧ keccakDepth = 12 ∧ keccakSegments = 2 ∧

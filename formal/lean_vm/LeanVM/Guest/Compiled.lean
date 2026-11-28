@@ -12,7 +12,7 @@ public import Statement.LeanIsa
 
 namespace LeanVM.Guest
 
-openLeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

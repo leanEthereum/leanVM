@@ -21,7 +21,7 @@ being the words `K.ofBits (2^z)` (`word_eq_sum`); lifted to `E`, the verifier's 
 
 namespace LeanVM.Protocol.KeccakGkr
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 

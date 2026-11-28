@@ -34,8 +34,8 @@ commutes with the canonical form, and Clean's expansion into terms evaluates as 
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
-openLeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Complete CompPoly CPoly
+open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Complete CompPoly CPoly
 
 @[expose] public section
 

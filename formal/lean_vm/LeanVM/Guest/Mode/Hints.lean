@@ -13,7 +13,7 @@ each function's entry, length and entries, `flatFns` the whole), its functions' 
 
 namespace LeanVM.Guest.Mode
 
-openLeanVM.Guest.Exec
+open LeanVM.Guest.Exec
 open LeanVM.Prover.Exec (Hint BitsDest)
 
 @[expose] public section

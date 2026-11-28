@@ -26,8 +26,8 @@ chain_t(x_k))` over its `Q` positions `x_k` (`slowVal`), and `0` on every other 
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
-openLeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value
 
 @[expose] public section
 

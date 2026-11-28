@@ -16,7 +16,7 @@ public import LeanVM.Guest.Bytecode
 
 namespace LeanVM.Guest.Bridge
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 open LeanVM.Guest.Exec (Trie trieAll trieAll_get)
 open LeanVM.Guest.Check (getF)
 

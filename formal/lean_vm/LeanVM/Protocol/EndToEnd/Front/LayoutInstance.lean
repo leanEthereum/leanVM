@@ -50,8 +50,8 @@ vector:
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier
-openLeanVM.Protocol.LeanIsa CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa CompPoly CMlPolynomialEval
 
 @[expose] public section
 

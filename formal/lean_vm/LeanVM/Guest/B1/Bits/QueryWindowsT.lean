@@ -34,7 +34,7 @@ specializations against it by kernel evaluation.
 
 namespace LeanVM.Guest.B1
 
-openLeanVM.Parameters LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 

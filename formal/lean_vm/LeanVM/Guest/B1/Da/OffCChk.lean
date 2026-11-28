@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.ValNames.«da_column_offsets»
 
 namespace LeanVM.Guest.B1.Da
 
-openLeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

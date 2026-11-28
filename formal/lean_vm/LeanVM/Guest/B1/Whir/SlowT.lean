@@ -23,7 +23,7 @@ iteration over `xq`, `rq` the level's `residual_query_slow`. `scripts/whir-data`
 
 namespace LeanVM.Guest.B1.Whir
 
-openLeanVM.Parameters LeanVM.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

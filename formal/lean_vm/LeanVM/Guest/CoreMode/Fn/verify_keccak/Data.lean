@@ -12,7 +12,7 @@ public import LeanVM.Core.Renumber
 
 namespace LeanVM.Guest.CoreMode.Own.verify_keccak
 
-openLeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

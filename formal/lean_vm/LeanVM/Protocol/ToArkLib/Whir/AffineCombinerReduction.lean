@@ -42,7 +42,7 @@ each such pair lies on `C`, in an excluded set, or in `factorPairs` of some `R_i
 
 namespace LeanVM.Protocol.Whir.AffineCombiner
 
-openFinset Polynomial
+open Finset Polynomial
 
 @[expose] public section
 

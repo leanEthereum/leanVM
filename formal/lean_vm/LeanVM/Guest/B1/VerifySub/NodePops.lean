@@ -23,7 +23,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 namespace LeanVM.Guest.B1.VerifySub
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
 
 @[expose] public section
 

@@ -43,7 +43,7 @@ record's average and the failure terms are in `LeanVM.Protocol.Compile.Rom.Step`
 
 namespace LeanVM.Protocol.Compile.Rom
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open scopedENNReal
 
 @[expose] public section

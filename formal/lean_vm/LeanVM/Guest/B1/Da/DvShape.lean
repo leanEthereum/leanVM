@@ -25,11 +25,11 @@ import LeanVM.Guest.Data.ValNames.«da_verify»
 
 namespace LeanVM.Guest.B1.Da
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (flatCalls)
 open LeanVM.Guest.Budget (NodeHonest)
-openLeanVM.Guest.B1.Digest
+open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

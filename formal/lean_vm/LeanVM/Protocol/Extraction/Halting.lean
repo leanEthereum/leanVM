@@ -37,9 +37,9 @@ public import Mathlib.Tactic
 
 namespace LeanVM.Protocol.Halting
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-openLeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
-openLeanVM.Protocol.EndToEnd.Front LeanVM.Extraction
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Extraction
 
 @[expose] public section
 

@@ -37,8 +37,8 @@ collision (`Child.acceptableChildren_or_collide`). A child carrying the honest p
 
 namespace LeanVM.Guest
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 namespace Coverage
 
@@ -153,7 +153,7 @@ structure AcceptableChild (bytecode : List K) (seed : Digest) (child : Child) : 
 
 namespace Completeness
 
-openCoverage
+open Coverage
 
 /-- **Every node within the deployed limits has a valid execution of the leanISA guest program**:
 for every seed, statement and witness with `NodeRelation`, within the deployed limits

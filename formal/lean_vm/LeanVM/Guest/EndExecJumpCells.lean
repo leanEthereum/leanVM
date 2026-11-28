@@ -16,7 +16,7 @@ public import LeanVM.Guest.EndExecChain
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Bridge
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Bridge
 
 public section
 

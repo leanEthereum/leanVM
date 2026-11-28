@@ -9,7 +9,7 @@ rebuilt for each; `duplexInput.fast` builds it once, as an array.
 
 namespace LeanVM.Protocol.Compile
 
-openLeanVM.Semantics
+open LeanVM.Semantics
 
 /-- `duplexInput`, the waiting scalars' lanes built once. -/
 def duplexInput.fast (sp : Sponge) : KeccakState :=

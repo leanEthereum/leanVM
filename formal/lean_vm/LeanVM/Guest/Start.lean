@@ -33,7 +33,7 @@ the start reaches `main`'s entry).
 
 namespace LeanVM.Guest.End
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

@@ -17,8 +17,8 @@ public import LeanVM.Guest.B2C.Cells
 namespace LeanVM.Guest
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics Core Memory Core.Memory Data
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics Core Memory Core.Memory Data
 
 @[expose] public section
 

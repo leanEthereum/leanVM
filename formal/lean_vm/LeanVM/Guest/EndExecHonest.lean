@@ -26,10 +26,10 @@ collision (`Child.acceptableChildren_or_collide`).
 
 namespace LeanVM.Guest.EndExec
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Node
-openLeanVM.Protocol LeanVM.Protocol.KeccakHash
-openLeanVM.Guest.Completeness
-openLeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Node
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Guest.Completeness
+open LeanVM.Prover.Exec
 
 variable {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {X Pro : Ref → St → Prop}
 

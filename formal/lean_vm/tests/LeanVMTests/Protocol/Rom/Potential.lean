@@ -11,7 +11,7 @@ implementations; first-match log lookup on concrete logs, each oracle reading it
 
 namespace LeanVMTests.Protocol.Rom
 
-openOracleComp OracleSpec MeasureTheory LeanVM.Protocol LeanVM.Protocol.Rom
+open OracleComp OracleSpec MeasureTheory LeanVM.Protocol LeanVM.Protocol.Rom
 open scopedENNReal
 
 /-! ## Statement locks -/

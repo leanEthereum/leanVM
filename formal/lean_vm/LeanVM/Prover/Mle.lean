@@ -23,8 +23,8 @@ public import LeanVM.Protocol.Whir.Complete.Tables
 
 namespace LeanVM.Prover
 
-openLeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Complete
-openLeanVM.Protocol.EndToEnd
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Complete
+open LeanVM.Protocol.EndToEnd
 
 @[expose] public section
 

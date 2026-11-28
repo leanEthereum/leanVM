@@ -24,7 +24,7 @@ its path (`hintsOkL`); it does not call `main`, and unless it is `main`, none of
 
 namespace LeanVM.Guest.Memory
 
-openLeanVM.Core LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

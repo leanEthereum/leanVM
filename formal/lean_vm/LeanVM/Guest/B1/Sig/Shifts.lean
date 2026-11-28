@@ -19,9 +19,9 @@ public import LeanVM.Core.Value.Bits
 namespace LeanVM.Guest.B1.Sig
 
 
-openLeanVM.Core
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-openLeanVM.Protocol.Verifier
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 

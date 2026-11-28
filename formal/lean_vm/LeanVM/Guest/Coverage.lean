@@ -27,7 +27,7 @@ the coverage table's bound.
 
 namespace LeanVM.Guest
 
-openLeanVM.Parameters LeanVM.Protocol LeanVM.Node
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Node
 
 /-- **The coverage table's slots** (`n_total`): one for each raw signature and each entry
 of a child's signature lists, every slot written once (written by `main` and

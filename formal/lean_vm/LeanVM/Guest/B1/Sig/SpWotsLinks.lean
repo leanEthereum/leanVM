@@ -35,8 +35,8 @@ and the owners; `SpWotsLinksAll` assembles them.
 
 namespace LeanVM.Guest.B1.Sig
 
-openLeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
-openLeanVM.Guest.Fast
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Guest.Fast
 
 meta section
 
@@ -45,7 +45,7 @@ deriving instance Lean.ToExpr for SpName
 /-- `sp_wots_map%`: `infer` of `sp_wots`'s core function and `spWotsRef`, as a literal map. -/
 syntax (name := spWotsMapStx) "sp_wots_map%" : term
 
-openLean Elab Term in
+open Lean Elab Term in
 def elabSpWotsMap : TermElab := fun _ _ => do
   return Ref.Elab.mapE (infer (← Ref.Elab.decFn ``Fn.«sp_wots».core) spWotsRef)
 
