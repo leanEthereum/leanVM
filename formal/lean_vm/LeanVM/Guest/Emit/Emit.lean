@@ -34,9 +34,9 @@ The lowering of each statement is the compiler's (`crates/zkdsl_compiler/src/low
   `JUMP one entry fp`, each arm (slot `first + j` holding its offset) ending with
   `JUMP one join fp` but the last. Chained `match`es are not lowered yet: the plan's track A.
 * `call` (`lower_call`): `SET entry`, the arguments stored through the callee frame pointer `nfp`
-  (hinted), `form` bit `1` (a loop callee) its own pointer stored at `2 + n`, bit `2` (a tail
-  call) the return registers copied, else written by `DEREF .fp` / `.pc`, `JUMP one entry nfp`,
-  the returns loaded.
+  (hinted), `form` bit `1` (a loop callee) its own pointer stored at `2 + n`, the return
+  registers written by `DEREF .fp` / `.pc`, `JUMP one entry nfp`, the returns loaded; its other
+  bits ignored, since its continuation runs in this frame (only a conditional call tail-calls).
 * `callIf`: `form` bit `4` a conditional call (`call` on the condition, no returns); else the loop
   tail (`lower_call`'s `tail` branch, after `opt.rs`): `SET scale g^fs`, `MUL fp scale nfp`, the
   `mid` plumbing, `SET entry`, the arguments stored into the next frame unless the cell already is
@@ -389,7 +389,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
       | (s, st0) =>
         match s.cells, plumbs s.pre st0 with
         | nfp :: en :: _, st1 =>
-            emitCall s.form f nfp en st1.sc.one (cellsOf loc args) (cellsOf loc rets) st1
+            emitCall (Nat.land s.form 1) f nfp en st1.sc.one (cellsOf loc args) (cellsOf loc rets) st1
         | _, st1 => push (.fail 50) st1
   | .callIf c f args, st =>
       match pop st with
