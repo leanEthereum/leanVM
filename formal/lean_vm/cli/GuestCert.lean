@@ -3688,13 +3688,16 @@ def checkedName (k : String) (w : ℕ) : String := s!"F_{k}_{w}"
 def powName (k : ℕ) : String := if k < 10 then s!"Pow0{k}" else s!"Pow{k}"
 
 /-- A proof of `motive j` for `j` from `lo` to `lo + n`, by halving the range, `lb : lo ≤ j` and
-`ub : j < lo + n` named: `leaf k` at `j = k` (`at_of_bounds`). -/
-partial def okTree (motive : String) (leaf : ℕ → String) (lo n : ℕ) (lb ub : String) : String :=
+`ub : j < lo + n` named: `leaf k` at `j = k` (`at_of_bounds`). A branch per line, indented by `ind`:
+Lean writes a reference's position in the `.ilean` by walking its line from the start, so a proof on
+one line costs time quadratic in its length. -/
+partial def okTree (motive : String) (leaf : ℕ → String) (lo n : ℕ) (lb ub : String) (ind := "  ") : String :=
   if n ≤ 1 then s!"(at_of_bounds (P := {motive}) {lb} {ub} {leaf lo})"
   else
     let m := lo + n / 2
-    s!"(if hb{m} : j < {m} then {okTree motive leaf lo (n / 2) lb s!"hb{m}"} else " ++
-      s!"{okTree motive leaf m (n - n / 2) s!"(Nat.le_of_not_lt hb{m})" ub})"
+    let sub := ind ++ "  "
+    s!"(if hb{m} : j < {m} then\n{sub}{okTree motive leaf lo (n / 2) lb s!"hb{m}" sub}\n{ind}else\n{sub}" ++
+      s!"{okTree motive leaf m (n - n / 2) s!"(Nat.le_of_not_lt hb{m})" ub sub})"
 
 /-- The functions per declaration of an index's `∀ j` proofs (`okSplit`): one `okTree` over many
 more times out in the elaborator. -/

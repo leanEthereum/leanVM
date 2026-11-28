@@ -87,15 +87,16 @@ def trie(m, ind='  '):
 
 def bisect(bs, leaf):
     """`P j` for `bs[0] ≤ j < bs[-1]`, by halves over the bounds `bs`, from `h1 : bs[0] ≤ j` and `h2 : j < bs[-1]`;
-    `leaf(a, la, lb)` proves it from `la : bs[a] ≤ j` and `lb : j < bs[a + 1]`."""
-    def go(a, b, la, lb):
+    `leaf(a, la, lb)` proves it from `la : bs[a] ≤ j` and `lb : j < bs[a + 1]`. A branch per line (`trie`)."""
+    def go(a, b, la, lb, ind):
         if b - a == 1:
             return leaf(a, la, lb)
         m = (a + b + 1) // 2
         v = bs[m]
-        return (f'(if hb{v} : j < {v} then {go(a, m, la, f"hb{v}")} else '
-                f'{go(m, b, f"(Nat.le_of_not_lt hb{v})", lb)})')
-    return go(0, len(bs) - 1, 'h1', 'h2')
+        sub = ind + '  '
+        return (f'(if hb{v} : j < {v} then\n{sub}{go(a, m, la, f"hb{v}", sub)}\n{ind}else\n{sub}'
+                f'{go(m, b, f"(Nat.le_of_not_lt hb{v})", lb, sub)})')
+    return go(0, len(bs) - 1, 'h1', 'h2', '  ')
 
 
 def plumbs():
