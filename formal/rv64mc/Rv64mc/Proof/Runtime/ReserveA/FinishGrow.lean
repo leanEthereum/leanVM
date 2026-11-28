@@ -14,7 +14,6 @@ namespace Rv64mc.Proof.Runtime.ReserveA.FinishGrow
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime Rv64mc.Proof.Runtime.FinishGrow
 open Rv64mc.Gen.Alloc.RawVec.RawVecInner.FinishGrow (Link tmpl)
 
-set_option maxHeartbeats 2000000 in
 set_option rv_sym.heap true in
 /-- **`finish_grow` meets `FinishGrowSpecA`.** -/
 theorem ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
