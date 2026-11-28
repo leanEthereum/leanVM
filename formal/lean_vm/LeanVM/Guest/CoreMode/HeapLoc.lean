@@ -2335,7 +2335,8 @@ def stepAtom (g : G) (st : WS) (q : ℕ) (a : Atom) (c : Local.Ctx) : Option WS 
 
 /-- **The walk's step** at `q`, by the statement: an atom's items and obligations; a branch's frame pushed; a call's
 or a conditional call's preconditions met, its ghosts named, its guarantees defined; a return's own
-guarantees met, no other. Dispatches are not walked. -/
+guarantees met, no other, a loop helper's only as its last top-level statement (so its body before has no
+`ret`, `okLoop_parts`). Dispatches are not walked. -/
 def stepStmt (g : G) (st : WS) (q : ℕ) (s : Stmt) (c : Local.Ctx) : Option WS :=
   match s with
   | .atom a => stepAtom g st q a c
@@ -2350,9 +2351,9 @@ def stepStmt (g : G) (st : WS) (q : ℕ) (s : Stmt) (c : Local.Ctx) : Option WS 
         ⟨G.pre, G.preR, [], 0, G.postR, 0, [], 0, G.preP, G.prePR, [], 0, G.postPR, 0⟩
         (fun _ cu => cu.done && callFin G (gargsOf g.ga f args)) id st
   | .ret vs => match g.lp with
-    | some (ip, ei) => stepWith g q 0 c (loopRetItem g.m ip ei)
+    | some (ip, ei) => cond (Nat.beq (q + 1) c.e && Nat.beq c.a 0) (stepWith g q 0 c (loopRetItem g.m ip ei)
         ⟨g.own.post, g.own.postR, [], 0, [], 0, [], 0, g.own.postP, g.own.postPR, [], 0, [], 0⟩
-        (fun _ cu => cu.done && loopFin g.own) id st
+        (fun _ cu => cu.done && loopFin g.own) id st) none
     | none => stepWith g q 0 c (retItem g q c vs)
         ⟨g.own.post, g.own.postR, g.own.postN, 0, g.own.postRN, 0, g.own.retM, 0,
           g.own.postP, g.own.postPR, [], 0, [], 0⟩
@@ -2484,67 +2485,14 @@ def preBody (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) : Bool :=
   paramsN f.params 0 && faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas && H.arms.isEmpty &&
     H.sig.term.isEmpty && entryOk T n f.params.length H
 
-/-- No `ret` in a statement, by `Stmt.rec`: the kernel walks the recursor directly, where `Stmt.noRet`'s structural
-recursion builds its `below` tuples (a 188k-position body: 11 s against 3 s). -/
-noncomputable def noRetS : Stmt → Bool :=
-  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
-    (fun _ ↦ true) (fun _ _ _ hz hn ↦ hz && hn) (fun _ _ ha ↦ ha) (fun _ _ _ ↦ true)
-    (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ false) true (fun _ _ hs hss ↦ hs && hss) true
-    (fun _ _ ha has ↦ ha && has)
-
-/-- `noRetS` of a list of statements. -/
-noncomputable def noRetL : List Stmt → Bool :=
-  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
-    (fun _ ↦ true) (fun _ _ _ hz hn ↦ hz && hn) (fun _ _ ha ↦ ha) (fun _ _ _ ↦ true)
-    (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ false) true (fun _ _ hs hss ↦ hs && hss) true
-    (fun _ _ ha has ↦ ha && has)
-
-/-- `noRetS` of a list of arms. -/
-noncomputable def noRetA : List (List Stmt) → Bool :=
-  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
-    (fun _ ↦ true) (fun _ _ _ hz hn ↦ hz && hn) (fun _ _ ha ↦ ha) (fun _ _ _ ↦ true)
-    (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ false) true (fun _ _ hs hss ↦ hs && hss) true
-    (fun _ _ ha has ↦ ha && has)
-
-mutual
-theorem noRetS_eq : ∀ s : Stmt, noRetS s = Memory.Stmt.noRet s
-  | .atom _ => by simp [Memory.Stmt.noRet, noRetS]
-  | .ite _ z n => by
-    rw [Memory.Stmt.noRet, ← noRetL_eq z, ← noRetL_eq n]; rfl
-  | .match_ _ arms => by
-    rw [Memory.Stmt.noRet, ← noRetA_eq arms]; rfl
-  | .call .. => by simp [Memory.Stmt.noRet, noRetS]
-  | .callIf .. => by simp [Memory.Stmt.noRet, noRetS]
-  | .dispatch .. => by simp [Memory.Stmt.noRet, noRetS]
-  | .ret _ => by simp [Memory.Stmt.noRet, noRetS]
-
-theorem noRetL_eq : ∀ ss : List Stmt, noRetL ss = Memory.Stmt.noRetListS ss
-  | [] => by rw [Memory.Stmt.noRetListS]; rfl
-  | s :: ss => by
-    rw [Memory.Stmt.noRetListS, ← noRetS_eq s, ← noRetL_eq ss]; rfl
-
-theorem noRetA_eq : ∀ as : List (List Stmt), noRetA as = Memory.Stmt.noRetArms as
-  | [] => by rw [Memory.Stmt.noRetArms]; rfl
-  | a :: as => by
-    rw [Memory.Stmt.noRetArms, ← noRetL_eq a, ← noRetA_eq as]; rfl
-end
-
-/-- `loopShape` with its `ret`-freedom by `noRetL`. -/
-noncomputable def loopShapeR (fn : Fn) (endc : Option ℕ) : Option (List Stmt) :=
-  (loopTail fn endc).filter noRetL
-
-theorem loopShapeR_eq (fn : Fn) (endc : Option ℕ) : loopShapeR fn endc = loopShape fn endc := by
-  have : noRetL = Memory.Stmt.noRetListS := funext noRetL_eq
-  rw [loopShapeR, loopShape, this]
-
-/-- A loop helper but its walk: its parameters, its shape (`loopShape`), no returned word, word at return, equation or
+/-- A loop helper but its walk: its parameters, its tail (`loopTail`; the walk finds no `ret` before it), no returned word, word at return, equation or
 run at a word, its tables' entry checks. -/
 def preLoop (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) : Bool :=
   paramsN f.params 0 && H.fas.isEmpty && H.dups.isEmpty && H.arms.isEmpty && H.sig.retM.isEmpty &&
     H.sig.postV.isEmpty && H.sig.retEq.isEmpty && H.sig.postQ.isEmpty && entryOk T n f.params.length H &&
     match lpOf f H with
     | some (_, ei) => match endOf ei with
-      | some endc => (loopShapeR f endc).isSome
+      | some endc => (loopTail f endc).isSome
       | none => false
     | none => false
 
@@ -2832,7 +2780,12 @@ theorem step_sim (g : G) (X : List ℕ) {st st' : WS} {q : ℕ} {s : Stmt} {c : 
   | dispatch => cases h
   | ret vs =>
     dsimp only [step, stepStmt] at h ⊢
-    split at h <;> exact stepWith_sim _ _ _ _ _ _ _ _ X h
+    split at h
+    · revert h
+      cases (Nat.beq (q + 1) c.e && Nat.beq c.a 0) <;> intro h
+      · cases h
+      · exact stepWith_sim _ _ _ _ _ _ _ _ X h
+    · exact stepWith_sim _ _ _ _ _ _ _ _ X h
   | _ => exact stepWith_sim _ _ _ _ _ _ _ _ X h
 
 /-- The steps' simulation: the stream after a suffix of the stream before, more of it after a stream left. -/

@@ -311,13 +311,24 @@ def push (q : ℕ) (s : Stmt) (c : Ctx) : List Fr → List Fr :=
   | .match_ x arms => (branchFr q x false arms c :: ·)
   | _ => id
 
-/-- **The walk's step at a statement** other than a dispatch. -/
-theorem step_eq (g : G) (st : WS) (q : ℕ) {s : Stmt} (c : Ctx) (hs : ∀ x fs args rets, s ≠ .dispatch x fs args rets) :
-    step g st q s c = stepWith g q (guardAt (some s)) c (stmtItem g q s c) (curOf g s) (fin g s) (push q s c) st := by
+/-- **The walk's step at a statement**, when it is taken: `stepWith` with its parts. -/
+theorem step_eq (g : G) (st : WS) (q : ℕ) {s : Stmt} (c : Ctx) {st' : WS} (h : step g st q s c = some st') :
+    stepWith g q (guardAt (some s)) c (stmtItem g q s c) (curOf g s) (fin g s) (push q s c) st = some st' := by
   cases s with
-  | dispatch => exact absurd rfl (hs _ _ _ _)
-  | ret vs => unfold step stepStmt stmtItem curOf fin; cases g.lp <;> rfl
-  | _ => rfl
+  | dispatch => cases h
+  | ret vs =>
+    unfold step stepStmt at h
+    unfold stmtItem curOf fin
+    cases hl : g.lp with
+    | none => rw [hl] at h; exact h
+    | some p =>
+      obtain ⟨ip, ei⟩ := p
+      rw [hl] at h
+      revert h
+      cases (Nat.beq (q + 1) c.e && Nat.beq c.a 0) <;> intro h
+      · cases h
+      · exact h
+  | _ => exact h
 
 /-- The frame a branch pushes. -/
 def brFr (q : ℕ) (s : Stmt) (c : Ctx) : Fr := ⟨q, guardN s, isIte s, armsOf s, 0, 0, 1048575, c.a, c.e, [], false⟩
@@ -605,8 +616,7 @@ theorem step_some {g : G} {st : WS} {q : ℕ} {s : Stmt} {c : Ctx} {st' : WS} (h
     ∃ fs1 L cn cu, advance c (popF c.t st.fr).2 = some fs1 ∧ st.I = L ++ st'.I ∧ (∀ x ∈ L, fld x 5 1048576 = q) ∧
       Steps g q (some s) c (popF c.t st.fr).1 fs1 L (cs st) (curOf g s) .none cn cu ∧ fin g s cn.k cu = true ∧
       st' = ⟨st'.I, push q s c fs1, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA, cn.nPF, cn.nQ, cn.nEQ⟩ := by
-  have hs : ∀ x fs args rets, s ≠ .dispatch x fs args rets := by rintro _ _ _ _ rfl; cases h
-  rw [step_eq g st q c hs] at h
+  replace h := step_eq g st q c h
   obtain ⟨fs1, L, cn, cu, ha, hI, hL, -, hst, hf, he⟩ := stepWith_spec (so := some s) h
   exact ⟨fs1, L, cn, cu, ha, hI, hL, hst, hf, he⟩
 
