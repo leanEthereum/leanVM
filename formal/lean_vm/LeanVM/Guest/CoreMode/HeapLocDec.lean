@@ -235,6 +235,20 @@ theorem valW_isM (hp : prodsOk T = true) {m c a b S : ℕ} (h : isM T m c a b S 
   rw [valW_dec, valW_dec, valW_dec, this, ho, e]
   ring
 
+/-- **A product row with a shifted factor**: `C = A · (B·g^X)^S`, its offset `A`'s plus `S` times `B`'s and `X`. -/
+theorem valW_isM_off (hp : prodsOk T = true) {m c a b S X : ℕ} (h : isM T m c a b S = true)
+    (ho : c % 4294967296 = a % 4294967296 + S * (b % 4294967296 + X)) (w : ℕ → E) :
+    (dec T c).valW w = (dec T a).valW w * ((dec T b).valW w * ofK (addressOfIndex X)) ^ S := by
+  obtain ⟨hm, h1, h2, h3, h4⟩ := isM_spec h
+  have := mergeOk_sound w (prodsOk_spec hp hm)
+  rw [h1, h2, h3, h4] at this
+  have e : ofK (addressOfIndex (a % 4294967296 + S * (b % 4294967296 + X))) =
+      ofK (addressOfIndex (a % 4294967296)) * (ofK (addressOfIndex (b % 4294967296)) * ofK (addressOfIndex X)) ^ S := by
+    rw [mul_comm S, addressOfIndex, addressOfIndex, addressOfIndex, addressOfIndex, pow_add, pow_mul, pow_add]
+    simp only [ofK_mul, ofK_pow]
+  rw [valW_dec, valW_dec, valW_dec, this, ho, e]
+  ring
+
 /-! ## Signature cells at the slots -/
 
 theorem basesIs_spec {m gh : ℕ} : ∀ (l : List (ℕ × ℕ)) (j : ℕ), basesIs T m gh l j = true →

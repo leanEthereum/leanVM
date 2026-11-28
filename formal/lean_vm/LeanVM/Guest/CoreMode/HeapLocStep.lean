@@ -780,7 +780,7 @@ theorem walk_row (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr = [])
     (hs : ∀ q s c, AtB ss q s c → step g (F q) q s c = some (F (q + 1))) {i r : ℕ} (hi : i ≤ 4)
     (h1 : ctr i (cs (F 0)) ≤ r) (h2 : r < ctr i (cs (F (sizeL ss)))) :
     ∃ q s c fs1, AtB ss q s c ∧ PopOk ss q (popF c.t (F q).fr).1 ∧ InOk ss q fs1 ∧
-      ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, x ∈ (F 0).I ∧ (∀ y ∈ L2, y ∈ (F 0).I) ∧ fld x 5 1048576 = q ∧
+      ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, x ∈ (F 0).I ∧ (∀ y ∈ L2, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧
         Path g q (some s) c (popF c.t (F q).fr).1 fs1 (cs (F q)) (curOf g s) .none cn1 cu1 ex1 ∧
         one g q (some s) c (popF c.t (F q).fr).1 fs1 cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
         ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (F q).fr).1 fs1 L2 cn2 cu2 ex2 cnE cuE ∧
@@ -794,7 +794,7 @@ theorem walk_row (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr = [])
   have hsub : ∀ y ∈ L, y ∈ (F 0).I := fun y hy ↦
     walk_suffix hn h0 hs q (by omega) y (by rw [hI]; exact List.mem_append_left _ hy)
   exact ⟨q, s, c, fs1, hat, hp, hin, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, cnE, cuE, hsub x hx,
-    fun y hy ↦ hsub y (hL2 y hy), hL x hx, hpa, ho, e1, e2, hst2, hf⟩
+    fun y hy ↦ ⟨hsub y (hL2 y hy), hL y (hL2 y hy)⟩, hL x hx, hpa, ho, e1, e2, hst2, hf⟩
 
 /-- **Where items are taken**: a position `q < sizeL ss` (its statement, context, frames popped and around), or the
 exit (no statement, the root context, every frame left popped, none around). -/
@@ -814,7 +814,7 @@ theorem walk_row_all (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr =
     (hx : run g (sizeL ss) none ⟨sizeL ss, 1048575, 0⟩ (F (sizeL ss)).fr [] (F (sizeL ss)).I (cs (F (sizeL ss)))
       Cur.e = some (Ix, cnX, cuX)) {i r : ℕ} (hi : i ≤ 4) (h1 : ctr i (cs (F 0)) ≤ r) (h2 : r < ctr i cnX) :
     ∃ q so c pp fs, Site ss F q so c pp fs ∧
-      ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, x ∈ (F 0).I ∧ (∀ y ∈ L2, y ∈ (F 0).I) ∧ fld x 5 1048576 = q ∧
+      ∃ cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, x ∈ (F 0).I ∧ (∀ y ∈ L2, y ∈ (F 0).I ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧
         Path g q so c pp fs (cs (F q)) (cur0 g so) .none cn1 cu1 ex1 ∧
         one g q so c pp fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧ ctr i cn2 = r + 1 ∧
         Steps g q so c pp fs L2 cn2 cu2 ex2 cnE cuE := by
@@ -829,7 +829,7 @@ theorem walk_row_all (hn : sizeL ss < 1048575) {F : ℕ → WS} (h0 : (F 0).fr =
     have hsub : ∀ y ∈ L, y ∈ (F 0).I := fun y hy ↦
       walk_suffix hn h0 hs _ le_rfl y (by rw [hI]; exact List.mem_append_left _ hy)
     exact ⟨sizeL ss, none, _, _, [], .inr ⟨rfl, rfl, rfl, rfl, hp, rfl⟩, cn1, cu1, ex1, x, cn2, cu2, ex2, L2, _, _,
-      hsub x hx, fun y hy ↦ hsub y (hL2 y hy), hL x hx, hpa, ho, e1, e2, hst2⟩
+      hsub x hx, fun y hy ↦ ⟨hsub y (hL2 y hy), hL y (hL2 y hy)⟩, hL x hx, hpa, ho, e1, e2, hst2⟩
 
 end
 

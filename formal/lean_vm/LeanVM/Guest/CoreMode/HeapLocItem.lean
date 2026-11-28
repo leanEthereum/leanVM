@@ -121,7 +121,7 @@ theorem GoodAt.lt (hG : GoodAt T S q) {f a b : ℕ} (h : isF T f q a b = true) :
   exact this
 
 /-- **A pointer's cell** (`ptrIs`): the word of the value `v` times `g^off`. -/
-theorem ptrIs_valW (hG : GoodAt T S q) {r v off c : ℕ} (h : ptrIs T q r v off c = true) :
+theorem ptrIs_valW (hG : GoodE T S q) {r v off c : ℕ} (h : ptrIs T q r v off c = true) :
     (dec T c).valW (vw S.σ) = vw S.σ v * ofK (addressOfIndex off) := by
   unfold ptrIs at h
   cases hr : Nat.beq r 1048575
@@ -134,7 +134,7 @@ theorem ptrIs_valW (hG : GoodAt T S q) {r v off c : ℕ} (h : ptrIs T q r v off 
       valW_baseC]
 
 /-- The address of a pointer's cell: `cellAt`. -/
-theorem ptrIs_addr (hG : GoodAt T S q) {r v off c : ℕ} (h : ptrIs T q r v off c = true) :
+theorem ptrIs_addr (hG : GoodE T S q) {r v off c : ℕ} (h : ptrIs T q r v off c = true) :
     (dec T c).addr S.σ = cellAt S.σ (V.n v) off := by
   rw [addr_eq, CCell.addrW, ptrIs_valW hG h, cellAt, limb0_mul_ofK]; rfl
 
@@ -384,7 +384,7 @@ theorem defW_load (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c =
   obtain ⟨hc, hw⟩ := h
   rw [hlv, show Nat.beq 0 1 = false from rfl, show Nat.beq 0 2 = false from rfl, Bool.cond_false,
     Bool.false_or] at hc
-  refine ⟨ptrIs_addr hG hc, fun hn ↦ ?_⟩
+  refine ⟨ptrIs_addr hG.E hc, fun hn ↦ ?_⟩
   rcases hw with hw | hw
   · exact absurd (beq_t hw) hn
   · exact ⟨blt_t hw.1.1, beq_t hw.1.2, beq_t hw.2⟩
@@ -417,7 +417,7 @@ theorem defR_hint (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T 
   rw [beq_t h4, dec_const h0 (by norm_num), rep_const (by unfold capE; norm_num), Option.some.injEq] at hl
   rw [beq_t h6, dec_const h0 (blt_t h5), rep_const (by have := blt_t h5; unfold capE; omega),
     Option.some.injEq] at hh
-  have hb := ptrIs_valW hG h2
+  have hb := ptrIs_valW hG.E h2
   rw [beq_t h3, hb]
   have := hW j (by omega)
   rw [cellAt] at this

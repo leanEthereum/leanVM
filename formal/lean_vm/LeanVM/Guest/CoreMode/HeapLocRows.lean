@@ -116,8 +116,8 @@ variable {g : G} {ss : List Stmt}
 /-- **Row `r` of table `i` defined by the statement `s` at `q`**: the item moving the counter, the position's items
 before it and after it. -/
 def DefAt (W : Wk g ss) (i r q : ℕ) (s : Stmt) (c : Ctx) : Prop :=
-  AtB ss q s c ∧ ∃ fs cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, InOk ss q fs ∧ x ∈ W.I0 ∧ (∀ y ∈ L2, y ∈ W.I0) ∧
-    fld x 5 1048576 = q ∧ Path g q (some s) c (popF c.t (W.F q).fr).1 fs (cs (W.F q)) (curOf g s) .none cn1 cu1 ex1 ∧
+  AtB ss q s c ∧ ∃ fs cn1 cu1 ex1 x cn2 cu2 ex2 L2 cnE cuE, InOk ss q fs ∧ x ∈ W.I0 ∧
+    (∀ y ∈ L2, y ∈ W.I0 ∧ fld y 5 1048576 = q) ∧ fld x 5 1048576 = q ∧ Path g q (some s) c (popF c.t (W.F q).fr).1 fs (cs (W.F q)) (curOf g s) .none cn1 cu1 ex1 ∧
     one g q (some s) c (popF c.t (W.F q).fr).1 fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧ ctr i cn1 = r ∧
     ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (W.F q).fr).1 fs L2 cn2 cu2 ex2 cnE cuE ∧ x % 32 ≠ 11 ∧
     x % 32 ≠ 13 ∧ x % 32 ≠ 16
@@ -135,7 +135,7 @@ inductive Org (W : Wk g ss) : ℕ → ℕ → ℕ → Prop
       scOf g.T 2 r = factSc q c → Org W 2 r (q * 3145728 + 1048576)
   | join {i r q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {f : Fr} {L : List ℕ} {cn : Cn} {cu : Cur}
       {cnE : Cn} {cuE : Cur} : i ≤ 1 → Site ss W.F q so c pp fs → f ∈ pp → f.rest = [] → f.emp = false →
-      scOf g.T i r = f.fe + f.pe * 1048576 + f.pa * 1099511627776 → (∀ y ∈ L, y ∈ W.I0) →
+      scOf g.T i r = f.fe + f.pe * 1048576 + f.pa * 1099511627776 → (∀ y ∈ L, y ∈ W.I0 ∧ fld y 5 1048576 = q) →
       Steps g q so c pp fs L cn cu (srcEx r i f.arms) cnE cuE → Org W i r (q * 3145728 + 1048575 - f.pa)
   | dflt {i r q : ℕ} {s : Stmt} {c : Ctx} : DefAt W i r q s c → scOf g.T i r = defSc q c →
       Org W i r (q * 3145728 + 2097152)
@@ -517,7 +517,7 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
       exact this
     obtain ⟨y, hy, hk, h25, h297, h105⟩ := steps_src hst _ hmem rfl
     dsimp only at h105
-    obtain ⟨hr2, hrow, hsc2⟩ := src_row (def_src (item_k (W.hI y (hL y hy)) hk (by omega))) h297 hi1
+    obtain ⟨hr2, hrow, hsc2⟩ := src_row (def_src (item_k (W.hI y (hL y hy).1) hk (by omega))) h297 hi1
     have hend := armSt_end (t := f.t) hb'
     have hsz := size_br hbr
     have hst1 : f.t + 1 ≤ armSt f.t (armsOf br) j := by unfold armSt; omega
