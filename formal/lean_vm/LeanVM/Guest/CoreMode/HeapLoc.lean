@@ -136,7 +136,8 @@ constant.
   (`atomFin`); a call or a conditional call meets each of its callee's preconditions, points, runs, pointer facts then
   pointer runs, in order, and has no ghost (`callFin`); a return meets each own guarantee point, run, `retM` entry,
   pointer fact and pointer run, in order, and the other guarantees (`postV`, `retEq`, `postQ`, `postN`, `postRN`) are
-  empty (`retFin`). Offsets are ranges `[0, k)` (`rngOf`). The signature lists a statement consumes are cursors (`Cur`): the needed ones in order, the offered ones
+  empty (`retFin`). Offsets are ranges `[0, k)`: a needed list's `k` (`rngOf`, `2^20` for another list, no item's
+  field), a guaranteed list's (`rngGot`, `0` for another list: no offset). The signature lists a statement consumes are cursors (`Cur`): the needed ones in order, the offered ones
   by increasing index `Z` (`skipTo`).
 * **Calls.** A signature cell or run is instantiated at the site by its slots (`argSlot`: a precondition's are the
   arguments; `callSlot`: a guarantee's are the arguments, then the returned words, each through the callee's `retM`
@@ -764,10 +765,13 @@ def isRange (l : List ℕ) : ℕ → Bool :=
 /-- The offsets `[0, k)` as `k`, other lists as `2^20` (no item's field). -/
 def rngOf (l : List ℕ) : ℕ := cond (isRange l 0) l.length 1048576
 
+/-- The offsets `[0, k)` a guaranteed list gives, as `k`: its length if it is that range, else `0` (none). -/
+def rngGot (l : List ℕ) : ℕ := cond (isRange l 0) l.length 0
+
 /-- **The pointer facts' entry rows**: `PF[k]` is `preP[k]` at the parameters and ghosts, live everywhere. -/
 def prePOk (T : Tabs) (m gh : ℕ) (preP : List (CCell × List ℕ)) : Bool :=
   List.rec (motive := fun _ => ℕ → Bool) (fun _ => true)
-    (fun p _ r k => cellIs T m gh (lane T.PF (3 * k)) p.1 && Nat.beq (lane T.PF (3 * k + 1)) (rngOf p.2) &&
+    (fun p _ r k => cellIs T m gh (lane T.PF (3 * k)) p.1 && Nat.beq (lane T.PF (3 * k + 1)) (rngGot p.2) &&
       Nat.beq (lane T.PF (3 * k + 2)) FULL && r (k + 1)) preP 0
 
 /-- **The pointer runs' entry rows**: `Q[k]` is `prePR[k]` at the parameters and ghosts, live everywhere. -/
@@ -775,7 +779,7 @@ def preQOk (T : Tabs) (m gh : ℕ) (prePR : List (CRun × List ℕ)) : Bool :=
   List.rec (motive := fun _ => ℕ → Bool) (fun _ => true)
     (fun p _ r k => cellIs T m gh (lane T.Q (6 * k)) p.1.base && Nat.beq (lane T.Q (6 * k + 1)) p.1.stride &&
       idxIs T m gh (lane T.Q (6 * k + 2)) p.1.lo && idxIs T m gh (lane T.Q (6 * k + 3)) p.1.hi &&
-      Nat.beq (lane T.Q (6 * k + 4)) (rngOf p.2) && Nat.beq (lane T.Q (6 * k + 5)) FULL && r (k + 1)) prePR 0
+      Nat.beq (lane T.Q (6 * k + 4)) (rngGot p.2) && Nat.beq (lane T.Q (6 * k + 5)) FULL && r (k + 1)) prePR 0
 
 /-! ## The walk -/
 
@@ -1158,13 +1162,13 @@ def callItem (q : ℕ) (c : Local.Ctx) (args rets : List V) (retM : List (ℕ ×
         (match skipTo cu.qb cu.jq (fld x 369 1048576) with
         | some ((s, offs), qb) => cond (Nat.beq (fld x 297 16) 3)
           ((sigRun (callSlot args rets retM) s x (.qdef (fld x 25 18446744073709551616) s.stride
-            (fld x 169 18446744073709551616) (fld x 233 18446744073709551616) (rngOf offs))).map
+            (fld x 169 18446744073709551616) (fld x 233 18446744073709551616) (rngGot offs))).map
             fun e => (cn, cu.setQb qb (fld x 369 1048576 + 1), e)) none
         | none => none))
     (cond (Nat.beq k 28)
       (match skipTo cu.fb cu.jf (fld x 369 1048576) with
       | some ((s, offs), fb) =>
-        cond (Nat.beq (fld x 169 18446744073709551616) (rngOf offs) && Nat.beq (fld x 149 1048576) cn.nPF &&
+        cond (Nat.beq (fld x 169 18446744073709551616) (rngGot offs) && Nat.beq (fld x 149 1048576) cn.nPF &&
             Nat.beq (fld x 233 18446744073709551616) (defSc q c))
           ((sigCellX (callSlot args rets retM) s (fld x 297 16) (fld x 109 1048576) (fld x 129 1048576)
             (fld x 25 18446744073709551616) .none).map
