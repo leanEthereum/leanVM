@@ -7,6 +7,7 @@
 #   scripts/regen-guest.sh --from STEP     # resume at STEP: export core changes vt cert bridge core-mode memory res whir count tables decoder
 #   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
 #   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
+#   scripts/regen-guest.sh --early 'T ...' # build the early part of targets T too (`tools/early.py`, with `pre2`)
 #
 # Run from anywhere; it works in lean_vm. Each step's generator reads only what the steps before it
 # wrote, so a step that fails names what to fix before the rest can run, and `--from` resumes there.
@@ -21,14 +22,15 @@
 # WHIR's folding).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-check=() from=export jobs=() lean_done=
+check=() from=export jobs=() lean_done= early_of=()
 while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
     --from) from=$2; shift ;;
     --jobs) jobs=(--jobs "$2"); shift ;;
     --lean-done) lean_done=$2; shift ;;
-    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--lean-done FILE]" >&2; exit 2 ;;
+    --early) read -ra early_of <<< "$2"; shift ;;
+    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--lean-done FILE] [--early TARGETS]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -337,9 +339,10 @@ part_exes2() {
   lakebuild guest-cert guest-memory
   touch "$tmp/built-guest-cert" "$tmp/built-guest-memory"
 }
+# with `--early`, the caller's early build too, while the generators run
 part_pre2() {
-  step "pre2: what the tables' and the decoder's builds import of no file written after the export"
-  early_build $(printf '+%s\n' "${targets_tables[@]}" "${targets_decoder[@]}")
+  step "pre2: what the tables' and the decoder's builds (and \`--early\`'s targets) import of no file written after the export"
+  early_build $(printf '+%s\n' "${targets_tables[@]}" "${targets_decoder[@]}") ${early_of[@]+"${early_of[@]}"}
 }
 
 if [ ${#check[@]} -eq 0 ]; then
