@@ -8,14 +8,16 @@
 
   ## Main results
 
-  * `novelBasisF`, `novelBasisW`
+  * `novelBasisF`, `novelBasisW`, `novelEvalF`, `novelEvalW`
 -/
 
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Table.FieldT
 import Rv64mc.Table.AllocT
 import Rv64mc.Table.CopyUseT
+import Rv64mc.Table.FieldP8P3
 import Rv64mc.Proof.Whir.NovelBasisW
+import Rv64mc.Proof.Whir.NovelEvalW
 import Rv64mc.Gen.Link.Verifier.Whir
 
 namespace Rv64mc.Table.WhirP8P3e
@@ -44,6 +46,21 @@ theorem novelBasisW (hd : FieldT.ClmulTable env)
     NovelBasisW.specW env (liftProg fns) Idx.Verifier.Whir.NovelBasis Needs.Verifier.Whir.NovelBasis :=
   NovelBasisW.ofT (novelBasisF env hd hnext hend)
 
+/-- `novel_eval` (function 80) computes `Model.novelEvalRust`. -/
+theorem novelEvalF (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    NovelEvalW.FnT env (liftProg fns) Idx.Verifier.Whir.NovelEval Needs.Verifier.Whir.NovelEval :=
+  NovelEvalW.total env _ _ _ Verifier.Whir.NovelEval.tmpl_eq Verifier.Whir.NovelEval.wf (by decide) (by decide)
+    (novelBasisF env hd hnext hend) (FieldP8P3.eSumNovelF env hd)
+
+/-- **Its windowed partial contract** (`Subspace.EvalPost` with `NovelEvalT.PreT`). -/
+theorem novelEvalW (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    NovelEvalW.specW env (liftProg fns) Idx.Verifier.Whir.NovelEval Needs.Verifier.Whir.NovelEval :=
+  NovelEvalW.ofT (novelEvalF env hd hnext hend)
+
 end Rv64mc.Table.WhirP8P3e
 
 /-- info: 'Rv64mc.Table.WhirP8P3e.novelBasisF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -53,3 +70,11 @@ end Rv64mc.Table.WhirP8P3e
 /-- info: 'Rv64mc.Table.WhirP8P3e.novelBasisW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.WhirP8P3e.novelBasisW
+
+/-- info: 'Rv64mc.Table.WhirP8P3e.novelEvalF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3e.novelEvalF
+
+/-- info: 'Rv64mc.Table.WhirP8P3e.novelEvalW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3e.novelEvalW

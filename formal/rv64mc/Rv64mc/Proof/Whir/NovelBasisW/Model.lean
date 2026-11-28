@@ -8,7 +8,7 @@
 
   ## Main results
 
-  * `loop_stop`, `loop_step`, `rust_eq`, `prod_succ`, `words_append`, `kWords_one`
+  * `loop_stop`, `loop_step`, `rust_eq`, `rust_length`, `prod_succ`, `words_append`, `kWords_one`
 -/
 
 import Rv64mc.Model.Whir
@@ -33,6 +33,13 @@ theorem loop_step (c i : Nat) (what bs : List K) (v : K) (hv : what[i]? = some v
 theorem rust_eq {c : Nat} {what bs : List K} (he : Model.novelBasisLoop c what [1] = bs) (h : c ≤ bs.length) :
     Model.novelBasisRust what c = some (bs.take c) := by
   simp [Model.novelBasisRust, he, h]
+
+/-- The answer has `c` elements. -/
+theorem rust_length {c : Nat} {what b : List K} (h : Model.novelBasisRust what c = some b) : b.length = c := by
+  simp only [Model.novelBasisRust] at h
+  split at h
+  · rename_i hc; cases h; rw [List.length_take]; omega
+  · cases h
 
 /-- The products' words, one more. -/
 theorem prod_succ (bs : List K) (v : K) (t : Nat) (ht : t < bs.length) :

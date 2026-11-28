@@ -26,10 +26,12 @@ open Rv64mc.Proof.Whir.NovelBasisT
 open Rv64mc.Proof.Whir.VecWordT (vecT_stores)
 open Rv64mc.Gen.Verifier.Whir.NovelBasis (Link tmpl)
 
-/-- The postcondition: `NovelBasisT.PostT` and the partial contract's `Subspace.BasisPost`. -/
+/-- The postcondition: `NovelBasisT.PostT`, the partial contract's `Subspace.BasisPost`, the model's answer exists
+    (a return passed the `assert!`), and the vector has a capacity (its pointer is a block's, even with no element). -/
 def PostW (env : Env) (what : List K) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word)
     (m' : MachineState) : Prop :=
-  PostT env regs m r' m' ∧ Spec.Whir.Subspace.BasisPost env what regs m r' m'
+  PostT env regs m r' m' ∧ Spec.Whir.Subspace.BasisPost env what regs m r' m' ∧
+    (∃ b, Model.novelBasisRust what (regs .x13).toNat = some b) ∧ 1 ≤ (vecCap m' (regs .x10)).toNat
 
 /-- **The vector the exit writes**: the header `(c, q, count)` stored into the slot `a`, the buffer holding the
     whole loop's basis `bs`, fresh, so the slot holds `Model.novelBasisRust`'s answer wherever it has one. -/
@@ -107,7 +109,7 @@ theorem finW (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
   have hlay := env.layout
   have hpost := post_of (r' := fun _ => 0#64) (regs := regs) (c := M.getMem (top + 18446744073709551480#64))
     hwS haS hoS (by omega) (by omega) (by omega) hb4 hb6 hF.2.1 hwb he rfl rfl
-  have hX : True → _ := fun _ => hpost
+  have hX : True → _ := fun _ => And.intro hpost he
   clear hpost hwb he
   rv_introT hinv
   rv_symT hp with [hL, (by omega : env.stackLimit.toNat + 144 ≤ top.toNat)] using [hpf]
@@ -125,6 +127,7 @@ theorem finW (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
   · exact (vecT_stores hwS haS hB hb3 hl).1.2.1.2.2.1
   · exact (vecT_stores hwS haS hB hb3 hl).1.2.1.2.2.2
   · exact .inr hb4
-  · exact hX trivial
+  · exact (hX trivial).1
+  · exact ⟨_, rust_eq (hX trivial).2 (by rw [hbl]; exact BitVec.le_def.1 hc)⟩
 
 end Rv64mc.Proof.Whir.NovelBasisW
