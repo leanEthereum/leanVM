@@ -11,7 +11,9 @@ why).
 
 Per certificate: the tables, the stream cut at top-level statements into pieces of about `UNIT` positions and items,
 each piece's items (`HLoc.items`) and walk (`HLoc.pieceOk`, the last `HLoc.walkOk`) checked by the kernel, chained
-into `okBody`, `okLoop` or, for a split, each arm's `okBody` into `okSplit`: `Fn.«f».heap_okL`. The modules are
+into `okBody`, `okLoop` or, for a split, each arm's `okBody` into `okSplit`, or, at a dispatch's parameter selector
+`x`, each arm `r`'s `okArm` into `okSel` (the arm solved at the root `arm x r`, `x`'s monomial `g^r`, its word's row
+kind 10 `lv = 1`; `sel_certs`): `Fn.«f».heap_okL`. The modules are
 `GenHL/` (this script's alone): a pack's functions share modules `GenHL/<pack>/Heap<i>.lean`, each of about `BUDGET`
 units; a function over `BUDGET` has its own, `GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces'
 checks) and `Ok.lean` (the chain).
@@ -21,6 +23,7 @@ Usage (from formal/lean_vm): python3 -I scripts/core-mode/heaploc.py [--check] [
 """
 import bisect
 import collections
+import contextlib
 import os
 import re
 import sys
@@ -204,6 +207,8 @@ class Gen:
         self.opaque = set()                             # values whose monomial no row can hold: no row, never read
         self.fas_pend, self.fas_its = {}, []            # at a return: serial -> (index, kp, i); their items
         self.eq_rows = collections.defaultdict(list)    # value -> [(E row, monomial, live from, live to)]
+        self.rview = {}                                 # R row -> its run, where not the walk's (`run`)
+        self.trow = None                                # at an arm, the selector's base row (kind 13)
 
     # -- encoding
     def cell(self, c):
@@ -251,8 +256,16 @@ class Gen:
         return 0 <= m[1] < M32 and all(b < M21 and 0 < e < 2048 for b, e in m[0])
 
     def brow(self, v, q):
-        """`v`'s base row (kind 13 at `q` when new)."""
+        """`v`'s base row (kind 13 at `q` when new); at an arm of the selector `v` (`heapc.SEL`), its word's (kind 10,
+        `lv = 1`, from the entry: `factSc` at the root)."""
         if v not in self.base:
+            if C.SEL is not None and v == C.SEL[0]:
+                if q != 0:
+                    raise Unsup('sel-word')
+                sc = scope(0, self.n, 0)
+                self.base[v] = self.row('E', (v, C.SEL[1], sc))
+                self.emit(q, kind=K.CONST, lv=1, r1=self.base[v], J=v, c=C.SEL[1], X=sc)
+                return self.base[v]
             self.base[v] = self.row('E', (v, self.cell(C.baseC(v)), FULL))
             self.emit(q, kind=K.BASE, r1=self.base[v])
         return self.base[v]
@@ -310,9 +323,23 @@ class Gen:
         self.fcache[((a, b), self.guard)] = (r, q, ctx[0])
         return r
 
+    def root_facts(self):
+        """At an arm `r` of the selector `x` (`heapc.SEL`), the root's facts on `x`'s base (`pathFact`, `hv` 0, 1)."""
+        if C.SEL is None:
+            return []
+        x, j = C.SEL
+        return C.expFacts(C.mono0(x), j)
+
     def path_fact(self, st, a, b, q):
-        """A path fact (`lv = 2`, `pathFact`): `a < b` from an arm `j` of a selector on the path."""
+        """A path fact (`lv = 2`, `pathFact`): `a < b` from an arm `j` of a selector on the path; at an arm of the
+        selector, also of its base (`root_facts`, its kind 13 row)."""
         env = st.env
+        if C.SEL is not None and (a, b) in self.root_facts():
+            x, j = C.SEL
+            if self.trow is None:
+                self.trow = self.row('E', (x, self.cell(C.mono0(x)), FULL))
+                self.emit(q, kind=K.BASE, r1=self.trow)
+            return dict(lv=2, r3=self.trow, c=x, J=j, hv=0 if a[0] == () else 1)
         for cnd in self.X.path:
             if cnd[0] != 'arm':
                 continue
@@ -471,7 +498,8 @@ class Gen:
 
     def member(self, st, c, R, r, res, q, ctx, hv, must=True):
         """The cell `c` in the run `R` of row `r` (of `R`, or of `Q` with `hv = 1`): kind 2, 3 or 5."""
-        F = self.X.facts(st.env, res)
+        R = self.rview.get(r, R) if hv == 0 else R
+        F = self.X.facts(st.env, res) + self.root_facts()
         cc = self.cell(c)
         base, S, lo, hi = R
         if not lo[0] and not hi[0] and C.ptConst([], R, c):
@@ -713,6 +741,9 @@ class Gen:
             except Unsup as e:
                 if e.args[0] not in ('rebase', 'cov'):
                     raise
+            if r in self.rview and C.constR(Q) and C.emptyR(Q):
+                # an entry run over the selector, at its base: empty at the arm, met point by point
+                return [self.pts(Q)]
             R2 = C.shiftR(Q, R)
             if R2 is not None and Q[3] == R[3]:
                 t = (R[0][1] - Q[0][1]) // Q[1]
@@ -807,7 +838,8 @@ class Gen:
 
     def cov(self, st, Q, R, r, res, q, ctx, kind=K.COV):
         """Kind 6 (or 26): the run `Q` inside `R` of row `r`, by its bounds (HeapLoc's coverage bounds)."""
-        F = self.X.facts(st.env, res)
+        R = self.rview.get(r, R) if kind == K.COV else R
+        F = self.X.facts(st.env, res) + self.root_facts()
         if not (Q[0] == R[0] and Q[1] == R[1]):
             raise Unsup('rebase')
         lv = hv = None
@@ -1336,6 +1368,15 @@ class Gen:
         """The walk of `body` from the entry state."""
         G = self.H.sig
         m = len(self.params)
+        if getattr(self.H, 'arms', None):
+            raise Unsup('arms')
+        if self.H.dups:
+            body = C.dupB(self.H.dups, body)
+        self.body = body
+        self.n = size(body)
+        if C.SEL is not None and any(over(e, C.SEL[0]) for e in G.pre + G.preP + G.prePR):
+            # entry rows are over the parameters' bases (`preROk`), the walk's monomial of the selector its word
+            raise Unsup('sel-entry')
         st = GSt()
         for i in range(m):
             st.env[i] = C.baseC(i)
@@ -1345,8 +1386,13 @@ class Gen:
         for p in C.instPP(ms, G.preP):
             st.rpf[st.n] = self.row('PF', (self.cell(p[0]), rng_got(p[1]), FULL))
             st.pushP(p)
-        for r in C.instAllR(ms, G.preR):
-            st.rr[st.nr] = self.row('R', (self.cell(r[0]), r[1], self.cell(r[2]), self.cell(r[3]), FULL))
+        # at an arm, an entry run over the selector is a row over its base (`preROk`), which the arm's coverages and
+        # members read (`rview`) by the path's facts on it (`root_facts`)
+        ms0 = [C.mono0(i) for i in range(m)] + [C.mono0(C.GB + j) for j in range(G.ghosts)]
+        for r, r0 in zip(C.instAllR(ms, G.preR), C.instAllR(ms0, G.preR)):
+            st.rr[st.nr] = self.row('R', (self.cell(r0[0]), r0[1], self.cell(r0[2]), self.cell(r0[3]), FULL))
+            if r0 != r:
+                self.rview[st.rr[st.nr]] = r0
             st.pushR(r)
         for p in C.instPRL(ms, G.prePR):
             r = p[0]
@@ -1357,17 +1403,11 @@ class Gen:
             self.row('QR', rng_ab(offs) or (0, 0))
         for c in G.pre:
             self.row('P', self.cell(c))
-        if getattr(self.H, 'arms', None):
-            raise Unsup('arms')
-        if self.H.dups:
-            body = C.dupB(self.H.dups, body)
-        self.body = body
         if G.term:
             if body[-2][0] != 'callIf' or body[-1] != ('ret', []) or G.term[0][0] != ('val', 0):
                 raise Unsup('tail')
             self.tail_args = body[-2][3]
         self.guards = {s[1] for s in C.stmts(body) if s[0] in ('callIf', 'ite')}
-        self.n = size(body)
         self.block(body, st, 0, self.n, 0)
         self.flush(self.n)
 
@@ -1385,6 +1425,16 @@ class Gen:
         counts = [len(rows['W']), len(rows['P']), len(rows['R']), len(rows['F']), len(rows['E']), len(rows['M']),
                   len(rows['A']), len(self.keys), len(rows['PF']), len(rows['Q']), len(rows['QR'])]
         return lanes, counts
+
+
+def over(e, v):
+    """A signature entry (a cell, an index, a run, with offsets) names the slot `v`."""
+    if isinstance(e, tuple) and len(e) == 2 and e[0] == 'val':
+        return e[1] == v
+    if isinstance(e, tuple) and len(e) == 2 and isinstance(e[1], int) and isinstance(e[0], tuple) and \
+            all(isinstance(b, tuple) and len(b) == 2 for b in e[0]):
+        return any(b == v for b, _ in e[0])
+    return isinstance(e, (tuple, list)) and any(over(y, v) for y in e)
 
 
 def lt(lanes):
@@ -1577,12 +1627,14 @@ def hexes(xs):
 class Cert:
     """One `okBody`/`okLoop` certificate as Lean, in namespace `ns`: its data, its checks, its chain."""
 
-    def __init__(self, k, ns, g, body, fn, cert, loop, chunks, sel=None):
+    def __init__(self, k, ns, g, body, fn, cert, loop, chunks, sel=None, arm=False):
         """`chunks`: the function's body's (`chunks_of`), from which each piece reads its statements when there are
         several and the certificate lists no continuation in a branch (`HCert.dups`); `sel = (xl, x, r, ss)`: the body
         at arm `r` of the selector `x` (in Lean `xl`) of the function's body `ss` (`selL`), each piece the arm of its
-        own statements."""
+        own statements; `arm`: an arm of a dispatch's selector (`HLoc.okArm`, `fn` the function and `cert` the
+        certificate shared)."""
         self.k, self.ns, self.g, self.fn, self.cert, self.loop, self.sel = k, ns, g, fn, cert, loop, sel
+        self.arm = arm
         self.body = f'({fn}).body' if loop else f'(CoreMode.bodyC ({cert}).dups ({fn}).body)'
         # a body written whole is cheap to slice; a split's arm is read at its arm (`selL`) piece by piece
         self.chunks = chunks if sel or (len(chunks) > 1 and (loop or not g.H.dups)) else None
@@ -1640,6 +1692,9 @@ class Cert:
     def checks(self):
         """The kernel's checks of each piece: `(units, declarations)`."""
         g, wk = self.g, f'(HLoc.gOf tabs pows sigOf {self.fn} {self.cert})'
+        if self.arm:
+            x, r = self.sel[1], self.sel[2]
+            wk = f'(HLoc.gArm tabs pows sigOf (selF {x} {r} {self.fn}) {self.cert} {x} {r})'
         out = []
         for j, pc in enumerate(self.ps):
             ds = []
@@ -1665,8 +1720,9 @@ class Cert:
     def chain(self):
         """`pre`, the signature lists' lengths, and the pieces chained into `okBody` or `okLoop` (`ok`)."""
         g, sig = self.g, self.g.H.sig
-        nm = 'okLoop' if self.loop else 'okBody'
-        out = [f'theorem pre : HLoc.{"preLoop" if self.loop else "preBody"} tabs {self.fn} {self.cert} {g.n} = true := '
+        nm = 'okLoop' if self.loop else 'okArm' if self.arm else 'okBody'
+        fn = f'(selF {self.sel[1]} {self.sel[2]} {self.fn})' if self.arm else self.fn
+        out = [f'theorem pre : HLoc.{"preLoop" if self.loop else "preBody"} tabs {fn} {self.cert} {g.n} = true := '
                'by\n  decide +kernel']
         for f in ('preR', 'preP', 'prePR'):
             out.append(f'theorem n_{f} : ({self.cert}).sig.{f}.length = {len(getattr(sig, f))} := by decide +kernel')
@@ -1689,6 +1745,8 @@ class Cert:
                 steps.append(f'refine (HLoc.walkOk_chunkNext {F} end{pc.ci}).trans ?_')
         steps += (['rw [HLoc.glue_one]'] if self.last == len(self.ps) - 1 else []) + [f'exact piece{len(self.ps) - 1}']
         head = f'tabs pows sigOf {self.fn} {self.cert} {g.n} ends items'
+        if self.arm:
+            head = f'tabs pows sigOf {self.fn} {self.cert} {self.sel[1]} {self.sel[2]} {g.n} ends items'
         start = ['HLoc.walkOk_drop0']
         if self.chunks is not None:
             start = ['chunks']
@@ -1699,7 +1757,8 @@ class Cert:
             rhs = f'{cs[0][0]}.drop 0 ++ ' + ''.join(f'({c} ++ ' for c, _, _ in cs[1:]) + '[]' + ')' * (len(cs) - 1)
             out.append(f'/-- The body\'s chunks. -/\ntheorem chunks : Core.Fn.body core = {rhs} := by\n'
                        f'  show core.body = _\n'
-                       f'  simp only [{"core.body, List.append_assoc, " if len(cs) > 1 else ""}'
+                       f'  simp only [{"core.body, " if len(cs) > 1 else ""}'
+                       f'{"List.append_assoc, " if len(cs) > 2 else ""}'
                        'List.append_nil, List.drop_zero]')
             out += [f'theorem end{i} : ({c}.drop {m}).isEmpty = true := by decide +kernel'
                     for i, (c, _, m) in enumerate(cs[:-1])]
@@ -1724,8 +1783,10 @@ def namespace(ns, decls, header=''):
 class Function:
     """A function's certificates (one, or one per arm of a split) and its final theorem, `Fn.«k».heap_okL`."""
 
-    def __init__(self, k, certs, split, po, imports):
-        self.k, self.certs, self.split, self.po, self.imports = k, certs, split, po, imports
+    def __init__(self, k, certs, split, po, imports, sel=None):
+        """`split`: one certificate per arm, of a split (`HLoc.okSplit`) or, `sel = (x, n)`, of a dispatch's selector
+        (`HLoc.okSel`)."""
+        self.k, self.certs, self.split, self.po, self.imports, self.sel = k, certs, split, po, imports, sel
         self.units = sum(c.units for c in certs)
         self.ns = f'LeanVM.Guest.Fn.«{k}»'
 
@@ -1743,7 +1804,18 @@ class Function:
 
     def chain(self):
         out = [namespace(c.ns, c.chain()) for c in self.certs]
-        if self.split:
+        if self.sel:
+            x, n = self.sel
+            arms = ', '.join(f'(HeapLoc.Arm{r}.tabs, {c.g.n}, HeapLoc.Arm{r}.ends, HeapLoc.Arm{r}.items)'
+                             for r, c in enumerate(self.certs))
+            chain = f'HLoc.okArms_nil pows HeapLoc.sigOf core hcert {x} {n}'
+            for r in range(n - 1, -1, -1):
+                chain = f'HLoc.okArms_cons HeapLoc.Arm{r}.ok ({chain})'
+            final = [f'theorem HeapLoc.sel : HLoc.selOk core {x} {n} = true := by decide +kernel',
+                     f'/-- `{self.k}`\'s heap check, arm by arm at its dispatch\'s selector. -/\n'
+                     f'theorem heap_okL : HLoc.okSel pows HeapLoc.sigOf core hcert {x} [{arms}] = true :=\n'
+                     f'  HLoc.okSel_of HeapLoc.sel ({chain})']
+        elif self.split:
             arms = ', '.join(f'(HeapLoc.Arm{r}.tabs, {c.g.n}, HeapLoc.Arm{r}.ends, HeapLoc.Arm{r}.items)'
                              for r, c in enumerate(self.certs))
             chain = f'HLoc.armsGo_nil pows HeapLoc.sigOf core hcert {len(self.certs)}'
@@ -1828,9 +1900,64 @@ def big(files, pack, f):
 
 # -- the functions
 
+def sel_of(k, H):
+    """A body checked arm by arm at its dispatch's selector (`HLoc.okSel`): `(x, n)` of its first top-level dispatch, on
+    a parameter `V.n x`, of `n` arms, the certificate not split; else `None`."""
+    params, body = I.CORE[k]
+    d = next((s for s in body if s[0] == 'dispatch'), None)
+    return (d[1], len(d[2])) if d and d[1] < len(params) and not getattr(H, 'arms', None) else None
+
+
+def strip(q, c):
+    """The residual `q`, the condition `c` dropped from its `under`s."""
+    if q[0] != 'under':
+        return q
+    g = tuple(d for d in q[1] if d != c)
+    return ('under', g, strip(q[2], c)) if g else strip(q[2], c)
+
+
+def sel_certs(k, sel, H0, rk):
+    """Each arm `r`'s certificate of `k` at its selector `sel = (x, n)` (`HLoc.okArm`), solved at the root `arm x r`
+    (`callc.infer_one`), on the shared certificate `H0`: its residuals (an arm's is `H0`'s, up to the root's
+    condition), signature, reads' keys and offsets, ghost words, frame run cells, words at cells and continuations."""
+    import callc
+    import route
+    if rk.get('hcs'):
+        raise Unsup('sel-hcs')
+    try:
+        As = callc.infer_one(k, route.sigs(), allow=lambda *a: True, sel=sel)['certs']
+    except callc.No as e:
+        raise Unsup('sel: ' + str(e).split(':')[0])
+    EM = callc._em()
+    out = []
+    for r, A in enumerate(As):
+        c = ('arm', sel[0], r)
+        norm = [strip(q, c) for q in H0.res]
+
+        def idx(j, A=A, c=c, norm=norm):
+            q = A.res[j]
+            if q in H0.res:
+                return H0.res.index(q)
+            if strip(q, c) not in norm:
+                raise Unsup('sel-res')
+            return norm.index(strip(q, c))
+        B = C.HCert(H0.sig)
+        B.res, B.gargs, B.fas, B.ders, B.dups = H0.res, H0.gargs, H0.fas, H0.ders, H0.dups
+        B.reads = {key: EM.wit_res(w, idx) for key, w in A.reads.items()}
+        B.calls = [[EM.wit_res(w, idx) for w in ws] for ws in A.calls]
+        B.rets = [[EM.wit_res(w, idx) for w in ws] for ws in A.rets]
+        B.divs, B.hvs, B.eqs = A.divs, A.hvs, A.eqs
+        if set(A.reads) != set(H0.reads) or vars(A.sig) != vars(H0.sig) or \
+                [A.gargs, A.fas, A.ders, A.dups] != [H0.gargs, H0.fas, H0.ders, H0.dups]:
+            raise Unsup('sel-shared')
+        out.append(B)
+    return out
+
+
 def functions(only=None):
-    """`(k, arms, H, sigOf, params, body, loop)` of each certificate `heapOkC` checks: a body with calls, each arm of
-    a split, a loop helper (`arms` the arm's index, else `None`)."""
+    """`(k, arms, H, sigOf, params, body, loop, sel)` of each certificate the check reads: a body with calls, each arm
+    of a split or (`sel`, `HLoc.okSel`) of a dispatch's selector, a loop helper (`arms` the arm's index, else `None`;
+    `H` the reason the encoding does not cover the function, if one)."""
     import callc
     import loopcc
     for R, loop in ((callc.results()[0], False), (loopcc.results()[0], True)):
@@ -1840,12 +1967,22 @@ def functions(only=None):
             H = R[k]['cert']
             sigs = {I.callee(f): h for f, h in R[k]['cs'].items()}
             sigOf = (lambda g, sigs=sigs, k=k, G=H.sig: G if I.callee(g) == k else sigs.get(I.callee(g), C.EMPTY))
+            sel = None if loop else sel_of(k, H)
             if getattr(H, 'arms', None):
                 for r in range(len(H.arms)):
                     with I.at_arm(k, (H.sel, r)):
-                        yield k, r, callc.arm_cert(H, r), sigOf, I.CORE[k][0], I.arm_body(k), loop
+                        yield k, r, callc.arm_cert(H, r), sigOf, I.CORE[k][0], I.arm_body(k), loop, None
+            elif sel:
+                try:
+                    As = sel_certs(k, sel, H, R[k])
+                except Unsup as e:
+                    yield k, None, e, sigOf, None, None, loop, sel
+                    continue
+                for r, A in enumerate(As):
+                    with I.at_arm(k, (sel[0], r)):
+                        yield k, r, A, sigOf, I.CORE[k][0], I.arm_body(k), loop, sel
             else:
-                yield k, None, H, sigOf, I.CORE[k][0], I.CORE[k][1], loop
+                yield k, None, H, sigOf, I.CORE[k][0], I.CORE[k][1], loop, None
 
 
 def walk(H, sigOf, params, body):
@@ -1861,11 +1998,16 @@ def collect(only=None):
     po = heap.pack_of()
     gens = collections.defaultdict(list)
     why = {}
-    for k, r, H, sigOf, params, body, loop in functions(only):
+    sels = {}
+    for k, r, H, sigOf, params, body, loop, sel in functions(only):
         if k in why:
             continue
+        sels[k] = sel
         try:
-            g = walk(H, sigOf, params, body)
+            if isinstance(H, Exception):
+                raise H
+            with C.at_sel(sel[0], r) if sel else contextlib.nullcontext():
+                g = walk(H, sigOf, params, body)
             gens[k].append((r, g, g.body, loop))
         except Unsup as e:
             why[k] = str(e.args[0])
@@ -1884,13 +2026,18 @@ def collect(only=None):
         split = gs[0][0] is not None
         chunks = chunks_of(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', pack, mod + '.lean'), k, len(I.CORE[k][1]))
         certs = []
+        sel = sels[k]
         for r, g, body, _ in gs:
             ns = f'LeanVM.Guest.Fn.«{k}».HeapLoc' + (f'.Arm{r}' if split else '')
+            if sel:
+                certs.append(Cert(k, ns, g, body, 'core', 'hcert', loop, chunks, (str(sel[0]), sel[0], r, I.CORE[k][1]),
+                                  arm=True))
+                continue
             fn, cert = ('core', 'hcert') if not split else \
                 (f'(selF hcert.sel {r} core)', f'(hcert.arm hcert.arms[{r}]!)')
             certs.append(Cert(k, ns, g, body, fn, cert, loop, chunks,
                               ('hcert.sel', callc.split_of(k)[0], r, I.CORE[k][1]) if split else None))
-        out.append(Function(k, certs, split, (pack, mod), imports))
+        out.append(Function(k, certs, split, (pack, mod), imports, sel))
     return out, why
 
 
