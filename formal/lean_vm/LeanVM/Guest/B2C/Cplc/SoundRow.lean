@@ -165,6 +165,13 @@ theorem bits_hi {a b o w H : ℕ} (h : o + w ≤ H) : bits (a + 2 ^ H * b) o w =
     show 2 ^ (H - o) * b = 2 ^ w * (2 ^ (H - o - w) * b) by rw [← mul_assoc, ← pow_add]; congr 2; omega,
     Nat.add_mul_mod_self_left]
 
+theorem bits_split {a R o w H : ℕ} (ha : a < 2 ^ H) : bits (a + 2 ^ H * R) (H + o) w = bits R o w := by
+  rw [bits_eq, bits_eq, pow_add, ← Nat.div_div_eq_div_mul, Nat.add_mul_div_left _ _ (Nat.two_pow_pos H),
+    Nat.div_eq_of_lt ha, Nat.zero_add]
+
+theorem bits_small {a w : ℕ} (ha : a < 2 ^ w) : bits a 0 w = a := by
+  rw [bits_eq, Nat.pow_zero, Nat.div_one, Nat.mod_eq_of_lt ha]
+
 /-- A row of kind `k` on cells `cs` and `aux` field `z`. -/
 theorem row_aux {row k z : ℕ} {cs : List ℕ} (hk : k < 16) (hc : ∀ c ∈ cs, c < 65536) (hl : cs.length ≤ 5)
     (hz : z < 2 ^ 20) (h : bits row 0 104 = Nat.lor (kc k cs) (Nat.shiftLeft z 84)) :

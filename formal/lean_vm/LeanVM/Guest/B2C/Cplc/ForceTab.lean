@@ -286,13 +286,6 @@ theorem force_tab (H : ForceH L X j fp σ es vs kfps hdr ck) {B : ℕ} (hB : Tak
 
 /-! ## Chained table reads -/
 
-theorem bits_split {a R o w H : ℕ} (ha : a < 2 ^ H) : bits (a + 2 ^ H * R) (H + o) w = bits R o w := by
-  rw [bits_eq, bits_eq, pow_add, ← Nat.div_div_eq_div_mul, Nat.add_mul_div_left _ _ (Nat.two_pow_pos H),
-    Nat.div_eq_of_lt ha, Nat.zero_add]
-
-theorem bits_small {a w : ℕ} (ha : a < 2 ^ w) : bits a 0 w = a := by
-  rw [bits_eq, Nat.pow_zero, Nat.div_one, Nat.mod_eq_of_lt ha]
-
 /-- **A chained table read in scope holds**: the taken arm's row, its target cell holding the word
 of the next selector's slot. -/
 theorem force_chain (H : ForceH L X j fp σ es vs kfps hdr ck) {B : ℕ} (hB : Taken X.D.L σ (coreOf j).body B) (a : ℕ)

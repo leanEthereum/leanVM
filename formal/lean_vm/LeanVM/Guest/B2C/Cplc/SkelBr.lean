@@ -197,8 +197,12 @@ theorem chain_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q 
   have hval := H.val_rd hv hin
   rw [hcell, hpr, hk] at hval
   cases hval
-  rw [limb0, ← gpow_addC, Nat.add_comm] at hw
   rw [H.hG, Glob.restrict_jt] at hs
+  have hb : bits st.cn 16 32 = st.cn >>> 16 := by
+    have hlt := (jt_slot H.jt H.tab hs).2
+    simp only [Data.mainCells, Data.jtSlots] at hlt
+    rw [bits_eq, ← Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (by omega)]
+  rw [hb, limb0, ← gpow_addC, Nat.add_comm] at hw
   rw [H.jt _ _ hs] at hw
   cases hw
   rw [limb0] at hR
@@ -236,6 +240,64 @@ theorem arm_end_run (H : RunH L X f j fp σ es vs kfps hdr ck) {Z : SkSt} (hT : 
       omega
     · rw [htb, Bool.cond_true] at hJ
       exact absurd hJ hJ0
+
+/-- **An arm ends in its chained table jump**: its own segment, left by its block's chained read
+(`sUsed` clear), jumps through the next selector's slot of the chained table, within the arm's
+counts `ca`; the arm's row the pend's targets `ct` and next selector `chn`. -/
+theorem arm_chain_run (H : RunH L X f j fp σ es vs kfps hdr ck) {Z st' : SkSt} {P : Pend} {ps : List Pend}
+    (hT : Taken X.D.L σ (coreOf j).body Z.B) (hBnb : Z.B < Z.nb) (hsn : Z.si < X.D.T.nseg) (hZch : Z.ch = false)
+    {x : Opcode → ℕ} {n : ℕ} (hp : AtSt L X fp Z (bnd ck Z.c x n))
+    (h : closeArmB X Z P ps (segR X.D Z.si) true = some st') (hown : sBlk (segR X.D Z.si) = Z.B)
+    (hex : sExit (segR X.D Z.si) = Local.exTbl) (hrow : chainRowOk X Z.B P.ct P.chn = true)
+    (hct : P.ct.headD 0 < 2 ^ 16) :
+    ∃ ca, cAdd Z.c (sCnt (segR X.D Z.si)) = some ca ∧ ∃ p w, rd L fp (bits P.chn 0 16) = some p ∧ IsInK p ∧
+      L.read (p.limb 0 * addressOfIndex (bits P.chn 16 32)) = some w ∧
+      Reach L X fp ⟨w.limb 0, addressOfIndex fp⟩ (bnd ck ca x n) := by
+  obtain ⟨ca, J, ch, hca, -, rfl, hb, -⟩ := closeArmB_spec h
+  have hch : (true && Nat.beq (sExit (segR X.D Z.si)) Local.exTbl) = true := by rw [hex]; rfl
+  simp only [Bool.and_eq_true] at hb
+  obtain ⟨⟨-, hE⟩, hhi⟩ := hb
+  rw [hch] at hE
+  simp only [Bool.not_true, Bool.false_or, Bool.and_eq_true, Bool.not_eq_true'] at hE
+  have hchn := beq_f hE.1
+  have hused := beq_t hE.2
+  rw [Bool.cond_true] at hca
+  refine ⟨ca, hca, ?_⟩
+  have hTx : Taken X.D.L σ (coreOf j).body (sBlk (segR X.D Z.si)) := by rw [hown]; exact hT
+  have hF := H.force _ hTx
+  obtain ⟨hrun, -, hX⟩ := seg_run H.fetch (H.segs.seg _ hsn) H.len H.just hF H.main0
+  rcases hX with ⟨⟨hf, -⟩, -⟩ | ⟨hcnt, r, used, oc, od, of, hE, -⟩
+  · rw [hex] at hf; exact absurd hf (by decide)
+  rcases hE with ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨-, -, hu, -⟩ | ⟨-, -, -, hr0, hod, d, hd, -, hjmp⟩ |
+    ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩
+  all_goals try exact absurd (hex.symm.trans hk) (by decide)
+  · exact absurd hused hu
+  -- the arm's chained read, in force at its block
+  have hanc : anc X.D Z.B Z.B = true := by
+    unfold anc
+    rw [beq_t hhi]
+    simp only [Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq]
+    exact ⟨⟨hT.1, le_rfl⟩, hBnb⟩
+  rw [hown] at hr0 hod hF
+  have hci : chainIn X.D Z.B Z.B = gv wChain X.D.chain Z.B := by unfold chainIn; rw [hanc]; rfl
+  obtain ⟨p, w, hp1, hpK, hw1, -, hrd⟩ := hF.chain Z.B (by rw [hci]; exact hr0)
+  rw [hci] at hp1 hw1 hrd
+  rw [← hod, hd] at hw1
+  obtain rfl := Option.some.inj hw1
+  -- the row's fields
+  unfold chainRowOk at hrow
+  rw [Nat.beq_eq] at hrow
+  have hc0 : Nat.beq P.chn 0 = false := Bool.eq_false_iff.mpr fun e ↦ hchn (Nat.eq_of_beq_eq_true e)
+  rw [hc0, Bool.cond_false, lor_shift hct] at hrow
+  have e1 : bits (P.ct.headD 0 + 2 ^ 16 * P.chn) 16 16 = bits P.chn 0 16 := bits_split (o := 0) hct
+  have e2 : bits (P.ct.headD 0 + 2 ^ 16 * P.chn) 32 32 = bits P.chn 16 32 := bits_split (o := 16) hct
+  rw [hrow, e1] at hp1
+  rw [hrow, e2] at hrd
+  refine ⟨p, _, hp1, hpK, hrd, (((hp.1 hZch).step hrun).step hjmp).mono fun op ↦ ?_⟩
+  simp only [Pi.add_apply, bnd]
+  rw [cnt_cAdd hca, cnt_sCnt]
+  have := hcnt op
+  omega
 
 end Br
 

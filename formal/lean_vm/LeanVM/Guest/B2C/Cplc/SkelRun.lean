@@ -154,12 +154,12 @@ def Reach (X : SX) (fp : ℕ) (R : Registers K) (b : Opcode → ℕ) : Prop :=
   ∃ c, RunC guestProgram L (sReg X.D fp 0) R c ∧ ∀ op, c op ≤ b op
 
 /-- **The run is at the walk's state `st`** within `b`: at the start of its segment; or, a chained
-`match` coming next, where the last arms' table jump went (the table at `st.cn >>> 16` read through
-the selector cell `st.cn % 2^16`). -/
+`match` coming next, where the last arms' table jump went (the table at `st.cn`'s bits `[16, 48)`
+read through the selector cell, its bits `[0, 16)`, as the arms' chained reads say). -/
 def AtSt (X : SX) (fp : ℕ) (st : SkSt) (b : Opcode → ℕ) : Prop :=
   (st.ch = false → Reach L X fp (sReg X.D fp (sStart (segR X.D st.si))) b) ∧
   (st.ch = true → ∃ p w, rd L fp (bits st.cn 0 16) = some p ∧ IsInK p ∧
-    L.read (p.limb 0 * addressOfIndex (st.cn >>> 16)) = some w ∧ Reach L X fp ⟨w.limb 0, addressOfIndex fp⟩ b)
+    L.read (p.limb 0 * addressOfIndex (bits st.cn 16 32)) = some w ∧ Reach L X fp ⟨w.limb 0, addressOfIndex fp⟩ b)
 
 /-- The bound at counts `c`: the skeleton's counts, the separately counted arms passed `x`, the first
 `n` callees'. -/
