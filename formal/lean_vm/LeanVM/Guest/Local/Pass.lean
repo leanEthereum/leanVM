@@ -15,8 +15,7 @@ public import LeanVM.Guest.Local.RecAt
 
 `LocalPass D f cf C` is what the soundness proof (`localOk_run`) reads of the local check of
 function `f` (core IR `cf`, certificate `C`) against its certificate `D`: the layout, the code's
-lanes (`LCert.LanesSpec`), the root block, the blocks' contexts naming one block each (`CtxInj`,
-from `ctxOk`), the blocks' deadlines (`extOk`), the cuts (`cutsOk`), the header, the cells
+lanes (`LCert.LanesSpec`), the root block, the blocks' contexts (`ctxOk`: one block each, `CtxInj`), the blocks' deadlines (`extOk`), the cuts (`cutsOk`), the header, the cells
 (`Cert.locs`'), the nodes, and every position's walk (`LCert.Walks`).
 `LocalPass.of_ok` reads it off the whole check (`LocalOk`); `LocalPass.of_ranges` off a large
 function's, its code checked by ranges (`codeRange`, `lanesSpec_of_ranges`) and its body by parts
@@ -41,7 +40,7 @@ structure LocalPass (D : LCert) (f : CompiledFunction) (cf : Fn) (C : Cert) : Pr
   lanes : D.LanesSpec f.code
   spine : ∀ o < D.lay.n, D.SpineAt o
   root : RootOk D (sizeL cf.body)
-  inj : CtxInj D
+  ctx : D.ctxOk = true
   ext : D.extOk = true
   cuts : D.cutsOk C cf = true
   header : D.headerOk f cf C = true
@@ -56,44 +55,69 @@ public section
 
 variable {D : LCert} {f : CompiledFunction} {cf : Fn} {C : Cert}
 
-/-- **Contexts name one block** when, in block order, a block's first position is before the next
-block's, or the block holds no statement and its first position is at most the next's (what
-`ctxOk` checks). -/
-theorem ctxInj_of (h : ∀ c, c + 1 < D.lay.nb → (D.lay.blk c).sa < (D.lay.blk (c + 1)).sa ∨
-    ((D.lay.blk c).sa = (D.lay.blk c).se ∧ (D.lay.blk c).sa ≤ (D.lay.blk (c + 1)).sa)) : CtxInj D := by
-  have mono : ∀ a d, a + d < D.lay.nb → (D.lay.blk a).sa ≤ (D.lay.blk (a + d)).sa := by
-    intro a d
-    induction d with
-    | zero => intro _; exact le_rfl
-    | succ d ih =>
-      intro hd
-      have := h (a + d) (by omega)
-      have := ih (by omega)
-      rw [← Nat.add_assoc]; omega
-  have lt : ∀ b b', b < b' → b' < D.lay.nb → (D.lay.blk b).sa < (D.lay.blk b).se →
-      (D.lay.blk b).sa < (D.lay.blk b').sa := by
-    intro b b' hbb hb' hs
-    have h1 := h b (by omega)
-    have h2 := mono (b + 1) (b' - (b + 1)) (by omega)
-    rw [show b + 1 + (b' - (b + 1)) = b' by omega] at h2
-    omega
+/-- What `ctxOk` checks of block `c` and the next: the next's first position after its, or `c`
+holding no statement and the next's first position at or after its, the two sharing their branch,
+parent and join when the next holds none either at the same position. -/
+theorem ctxOk_at (h : D.ctxOk = true) {c : ℕ} (hc : c + 1 < D.lay.nb) :
+    (D.lay.blk c).sa < (D.lay.blk (c + 1)).sa ∨ ((D.lay.blk c).sa = (D.lay.blk c).se ∧
+      (D.lay.blk c).sa ≤ (D.lay.blk (c + 1)).sa ∧
+      ((D.lay.blk c).sa = (D.lay.blk (c + 1)).sa → (D.lay.blk (c + 1)).sa = (D.lay.blk (c + 1)).se →
+        (D.lay.blk c).br = (D.lay.blk (c + 1)).br ∧ (D.lay.blk c).par = (D.lay.blk (c + 1)).par ∧
+          xJn (D.ext c) = xJn (D.ext (c + 1)))) := by
+  have := Layout.allBelow_iff.mp h c (by omega)
+  simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq, Nat.ble_eq] at this
+  rcases this with h1 | ⟨⟨h1, h2⟩, h3⟩
+  · exact .inl h1
+  · refine .inr ⟨h1, h2, fun e1 e2 ↦ ?_⟩
+    rw [Layout.beq_t e1, Layout.beq_t e2, Bool.and_self, Bool.cond_true] at h3
+    simp only [Bool.and_eq_true, Nat.beq_eq] at h3
+    exact ⟨h3.1.1, h3.1.2, h3.2⟩
+
+theorem sa_mono (h : D.ctxOk = true) : ∀ a d, a + d < D.lay.nb → (D.lay.blk a).sa ≤ (D.lay.blk (a + d)).sa
+  | _, 0, _ => le_rfl
+  | a, d + 1, hd => by
+    have := sa_mono h a d (by omega)
+    rcases ctxOk_at h (c := a + d) (by omega) with h1 | ⟨-, h1, -⟩ <;> rw [← Nat.add_assoc] <;> omega
+
+/-- A block holding statements has its first position before every later block's. -/
+theorem sa_lt (h : D.ctxOk = true) {b b' : ℕ} (hbb : b < b') (hb' : b' < D.lay.nb)
+    (hs : (D.lay.blk b).sa < (D.lay.blk b).se) : (D.lay.blk b).sa < (D.lay.blk b').sa := by
+  have h2 := sa_mono h (b + 1) (b' - (b + 1)) (by omega)
+  rw [show b + 1 + (b' - (b + 1)) = b' by omega] at h2
+  rcases ctxOk_at h (c := b) (by omega) with h1 | ⟨h1, -⟩ <;> omega
+
+/-- **Blocks holding statements are named by their first position.** -/
+theorem sa_inj (h : D.ctxOk = true) {b b' : ℕ} (hb : b < D.lay.nb) (hb' : b' < D.lay.nb)
+    (he : (D.lay.blk b).sa = (D.lay.blk b').sa) (hs : (D.lay.blk b).sa < (D.lay.blk b).se)
+    (hs' : (D.lay.blk b').sa < (D.lay.blk b').se) : b = b' := by
+  rcases Nat.lt_trichotomy b b' with hlt | rfl | hlt
+  · exact absurd he (Nat.ne_of_lt (sa_lt h hlt hb' hs))
+  · rfl
+  · exact absurd he.symm (Nat.ne_of_lt (sa_lt h hlt hb hs'))
+
+theorem ctxOk_inj (h : D.ctxOk = true) : CtxInj D := by
   intro b b' hb hb' hc hs
   have ha := congrArg Ctx.a hc
   have he := congrArg Ctx.e hc
   simp only [Block.ctx] at ha he
-  rcases Nat.lt_trichotomy b b' with hlt | rfl | hlt
-  · exact absurd ha (Nat.ne_of_lt (lt b b' hlt hb' hs))
-  · rfl
-  · exact absurd ha.symm (Nat.ne_of_lt (lt b' b hlt hb (by omega)))
+  exact sa_inj h hb hb' ha hs (by omega)
 
-theorem ctxOk_inj (h : D.ctxOk = true) : CtxInj D := by
-  refine ctxInj_of fun c hc ↦ ?_
-  have := Layout.allBelow_iff.mp h c (by omega)
-  simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq, Nat.ble_eq] at this
-  rcases this with h | ⟨h, -⟩
-  · exact .inl h
-  · exact .inr h
-
+/-- **Blocks of one first position holding no statement** share their branch, parent and join
+with the next ones up to a block holding none: `ctxOk`'s neighbours, chained. -/
+theorem ctx_share (h : D.ctxOk = true) : ∀ d b, b + d < D.lay.nb → (D.lay.blk b).sa = (D.lay.blk (b + d)).sa →
+    (D.lay.blk (b + d)).sa = (D.lay.blk (b + d)).se →
+    (D.lay.blk b).br = (D.lay.blk (b + d)).br ∧ (D.lay.blk b).par = (D.lay.blk (b + d)).par ∧
+      xJn (D.ext b) = xJn (D.ext (b + d)) ∧ (D.lay.blk b).sa = (D.lay.blk b).se
+  | 0, b, _, _, he => ⟨rfl, rfl, rfl, he⟩
+  | d + 1, b, hd, hs, he => by
+    have m1 := sa_mono h b d (by omega)
+    have m2 := sa_mono h (b + d) 1 (by omega)
+    rw [← Nat.add_assoc] at hs he ⊢
+    rcases ctxOk_at h (c := b + d) (by omega) with h1 | ⟨h1, -, h3⟩
+    · omega
+    obtain ⟨e1, e2, e3⟩ := h3 (by omega) he
+    obtain ⟨f1, f2, f3, f4⟩ := ctx_share h d b (by omega) (by omega) h1
+    exact ⟨f1.trans e1, f2.trans e2, f3.trans e3, f4⟩
 
 theorem rootOk_spec {n : ℕ} (h : D.rootOk n = true) : RootOk D n := by
   simp only [LCert.rootOk, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq] at h
@@ -228,7 +252,7 @@ theorem LocalPass.of_ok (hY : D.lay.ok = true) (h : LocalOk D f cf C = true) : L
   have hs := cutsSorted_of hu
   have hsp : ∀ o < D.lay.n, D.SpineAt o := fun o ho ↦ by
     simpa using spineRange_spec hd hhc (codeOk_leaves hc) hp o ho
-  exact ⟨hY, codeOk_spec hY hd hhc hc, hsp, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, hs, walks_of_bodyOk hs hroot hb⟩
+  exact ⟨hY, codeOk_spec hY hd hhc hc, hsp, hroot, hx, he, hu, hh, hcells hv, hn, hs, walks_of_bodyOk hs hroot hb⟩
 
 /-- `p` of every element of a list, unfolding to a conjunction (`⟨h₀, h₁, …, trivial⟩`). -/
 @[reducible] def AllOf {α : Type} (p : α → Prop) (l : List α) : Prop :=
@@ -270,7 +294,9 @@ theorem LocalPass.of_ranges (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true
     rwa [show t.1 + (o - t.1) = o by omega] at this
   have hc := walks_of_parts (body := cf.body) hs hroot parts 0 0 (by simp [sizeL]) hpc hpart.mem
   rw [List.drop_zero] at hc
-  exact ⟨hY, hl, hsp, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, hs, hc⟩
+  exact ⟨hY, hl, hsp, hroot, hx, he, hu, hh, hcells hv, hn, hs, hc⟩
+
+theorem LocalPass.inj (h : LocalPass D f cf C) : CtxInj D := ctxOk_inj h.ctx
 
 theorem LocalPass.chks (h : LocalPass D f cf C) : D.Chks C.facts ⟨sizeL cf.body, 0, 0⟩ 0 cf.body := Walks.chks h.walks
 
