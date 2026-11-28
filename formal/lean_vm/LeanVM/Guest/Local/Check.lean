@@ -38,7 +38,9 @@ facts are nodes it lists (`factsAt`): their atoms make a book and their cells an
 which the window checker's tests run unchanged. Each holds once the run passed its point
 `pt` (an entry fact from the start), and `nodeOk` checks it once: its witnesses ran by its point
 (`domBy`), its children (earlier nodes) by then (`childAt`). A use names the node and tests its
-point against the use: an atom's block (`nodeAt`), an anchor (`nodeBy`).
+point against the use: an atom's block (`nodeAt`), an anchor (`nodeBy`). A child or a use read as
+a known cell (`childAt`, `nodeAt`, `nodeIs`, `nonzeroBy`, a zero condition) must be a known cell's
+node (a tag below `tagIns`): an atom's node names no cell's word.
 
 **Whole-vector checks**, once per function: the trees' shapes (`shapeOk`), the root block
 (`rootOk`), the blocks' contexts distinct (`ctxOk`), the header (`headerOk`: the parameters in the
@@ -310,8 +312,10 @@ noncomputable def node (k : ℕ) : NodeRec := NodeRec.ofNat (RTree.get nodeW nod
 /-- Offset `w` ran by the time the run reaches offset `p`: `w ≤ p`, its block's range holding `p`. -/
 noncomputable def domBy (w p : ℕ) : Bool := Nat.blt w D.lay.n && Nat.ble w p && Nat.blt p (laneCe (D.lane w))
 
-/-- Node record `c`'s fact holds when the run reaches `p`: an entry fact, or its point ran by `p`. -/
-noncomputable def childAt (c : NodeRec) (p : ℕ) : Bool := Nat.beq c.tag tagEntry || D.domBy c.pt p
+/-- Node record `c` is a known cell holding when the run reaches `p`: an entry fact, or its point
+ran by `p`. -/
+noncomputable def childAt (c : NodeRec) (p : ℕ) : Bool :=
+  Nat.blt c.tag tagIns && (Nat.beq c.tag tagEntry || D.domBy c.pt p)
 
 /-- **Node `k`**, against the code's lanes, the facts and its children (earlier nodes): its witnesses
 ran by its point (`domBy`), its children by then (`childAt`). -/
@@ -378,7 +382,7 @@ offset whose block's range holds `cs`, before `ce` (an offset the block's atoms 
 noncomputable def nodeAt (k cs ce : ℕ) : Option NodeRec :=
   seqN (RTree.get nodeW nodeC D.hn D.nodes k) fun x ↦
   let r := NodeRec.ofNat x
-  bif Nat.blt k D.nn && (Nat.beq r.tag tagEntry || (Nat.blt r.pt D.lay.n &&
+  bif Nat.blt k D.nn && Nat.blt r.tag tagIns && (Nat.beq r.tag tagEntry || (Nat.blt r.pt D.lay.n &&
       (seqN (D.lane r.pt) fun y ↦ Nat.ble (laneCs y) cs && Nat.blt cs (laneCe y)) && Nat.blt r.pt ce)) then some r
   else none
 
@@ -471,7 +475,7 @@ noncomputable def nextLane (x k : ℕ) (ls : List ℕ) : ℕ :=
 node (`laneZn`) gives when the run reaches `o`. -/
 noncomputable def plainOk (o y : ℕ) : Bool :=
   match insOf y with
-  | .jump oc _ _ => Option.rec (motive := fun _ ↦ Bool) false (fun r ↦ Nat.beq r.o oc && Nat.beq r.st 0)
+  | .jump oc _ _ => Option.rec (motive := fun _ ↦ Bool) false (fun r ↦ Nat.blt r.tag tagIns && Nat.beq r.o oc && Nat.beq r.st 0)
       (D.nodeBy (laneZn y) o)
   | _ => true
 
@@ -685,11 +689,13 @@ noncomputable def anchorJump (x b : ℕ) : Option (ℕ × ℕ × ℕ) :=
 
 /-- Node `k` says `fp[o] = symOfNat st e` when the run reaches `x`. -/
 noncomputable def nodeIs (k x o st e : ℕ) : Bool :=
-  Option.rec (motive := fun _ ↦ Bool) false (fun r ↦ Nat.beq r.o o && Nat.beq r.st st && Nat.beq r.e e) (D.nodeBy k x)
+  Option.rec (motive := fun _ ↦ Bool) false (fun r ↦ Nat.blt r.tag tagIns && Nat.beq r.o o && Nat.beq r.st st && Nat.beq r.e e)
+    (D.nodeBy k x)
 
 /-- Node `k` says `fp[o]` is a power of `g` (so nonzero) when the run reaches `x`. -/
 noncomputable def nonzeroBy (k x o : ℕ) : Bool :=
-  Option.rec (motive := fun _ ↦ Bool) false (fun r ↦ Nat.beq r.o o && Nat.beq r.st 1) (D.nodeBy k x)
+  Option.rec (motive := fun _ ↦ Bool) false (fun r ↦ Nat.blt r.tag tagIns && Nat.beq r.o o && Nat.beq r.st 1)
+    (D.nodeBy k x)
 
 /-- A jump at `w` of block `b` to the function's offset `t`: taken (its condition a node's power of
 `g`, node `k`), to `g^(entry + t)` (node `k + 1`) in this frame (node `k + 2`). -/

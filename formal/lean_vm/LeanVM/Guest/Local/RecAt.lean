@@ -41,7 +41,7 @@ def LCert.Canon (D : LCert) (st : LCert.St) (q : ℕ) : Prop :=
 def LCert.Chk (D : LCert) (F : Exec.Facts) (q : ℕ) (c : Ctx) : Stmt → Prop
   | .atom a => ∃ st, D.Good st ∧ st.c = c ∧ st.b = (AtomRec.ofNat (D.recAt q)).blk ∧
       D.atomOk F (AtomRec.ofNat (D.recAt q)) st.cs st.ce a = true
-  | s => ∃ st, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ D.ctlOk st (D.recAt q) s = true
+  | s => ∃ st, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ D.ctlOk st q (D.recAt q) s = true
 
 /-- Every position's check, in the block `ss` at `p` of context `c`. -/
 def LCert.Chks (D : LCert) (F : Exec.Facts) (c : Ctx) (p : ℕ) (ss : List Stmt) : Prop :=

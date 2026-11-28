@@ -73,22 +73,24 @@ theorem sym_two {r : NodeRec} (h : r.st = 2) : r.sym = .fpg r.e := by
 theorem sym_one {r : NodeRec} (h : r.st = 1) : r.sym = .gp r.e := by
   simp [NodeRec.sym, symOfNat, h]
 
-/-- **A node whose point ran holds its fact**, the nodes checked. -/
+/-- **A known cell's node whose point ran holds its fact**, the nodes checked. -/
 theorem node_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) {F : Exec.Facts} (hF : F.pows.Ok)
     (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true) :
-    ∀ k, k < D.nn → ((D.node k).tag = tagEntry ∨ RanBy D (OffHolds L fp entry code) (D.node k).pt) →
+    ∀ k, k < D.nn → (D.node k).tag < tagIns →
+      ((D.node k).tag = tagEntry ∨ RanBy D (OffHolds L fp entry code) (D.node k).pt) →
       CellIs L fp (D.node k).o (D.node k).sym := by
   intro k
   induction k using Nat.strong_induction_on with
   | _ k ih =>
-  intro hk hpt
+  intro hk htag hpt
   have h := Layout.allBelow_iff.1 hn k hk
   have child : ∀ j, j < k → D.childAt (D.node j) (D.node k).pt = true → (D.node k).tag = tagEntry ∨
       RanBy D (OffHolds L fp entry code) (D.node k).pt → (D.node k).tag ≠ tagEntry →
       CellIs L fp (D.node j).o (D.node j).sym := by
     intro j hj hc hpt' hne
-    simp only [LCert.childAt, Bool.or_eq_true, Nat.beq_eq] at hc
-    refine ih j hj (by omega) ?_
+    simp only [LCert.childAt, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq, Nat.blt_eq] at hc
+    obtain ⟨htj, hc⟩ := hc
+    refine ih j hj (by omega) htj ?_
     rcases hc with hc | hc
     · exact .inl hc
     · exact .inr (ranBy_of_domBy hY hD (hpt'.resolve_left hne) hc)
@@ -102,8 +104,10 @@ theorem node_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) {F : Exec.Fac
   unfold LCert.nodeOk at h
   simp only [seqN_eq, node_def, Bool.cond_eq_ite, Nat.beq_eq] at h
   obtain ⟨r, hr⟩ : ∃ r, D.node k = r := ⟨_, rfl⟩
-  simp only [hr] at h hpt ran code_at child ⊢
+  simp only [hr] at h hpt ran code_at child htag ⊢
   split_ifs at h with h0 h1 h2 h3 h4
+  rotate_left 5
+  all_goals try (exfalso; unfold tagSet tagEntry tagBounce tagMulFpg tagMain tagIns at *; omega)
   · -- a `SET`
     have hne : r.tag ≠ tagEntry := by rw [h0]; decide
     rw [Bool.and_eq_true] at h
@@ -180,8 +184,8 @@ theorem nodeAt_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) {F : Exec.F
     Nat.ble_eq] at h
   split_ifs at h with hc
   cases h
-  obtain ⟨hk, hc⟩ := hc
-  apply node_cellIs (entry := entry) hY hD hF henv hfp hn k hk
+  obtain ⟨⟨hk, htag⟩, hc⟩ := hc
+  apply node_cellIs (entry := entry) hY hD hF henv hfp hn k hk (by simpa only [node_def] using htag)
   rcases hc with hc | ⟨⟨hpt, hcs1, hcs2⟩, hce⟩
   · exact .inl hc
   simp only [node_def] at hpt hcs1 hcs2 hce

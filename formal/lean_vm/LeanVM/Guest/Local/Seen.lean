@@ -141,15 +141,15 @@ variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {D : LCert} {code : List Offse
 theorem nodeBy_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pows.Ok)
     (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true) {x k : ℕ}
     (hx : x < D.lay.n) (hP : PathHolds D.lay (OffHolds L fp entry code) x) {r : NodeRec}
-    (h : D.nodeBy k x = some r) : CellIs L fp r.o r.sym := by
+    (h : D.nodeBy k x = some r) (htag : r.tag < tagIns) : CellIs L fp r.o r.sym := by
   unfold LCert.nodeBy at h
   simp only [seqN_eq, LCert.ranBy, Bool.cond_eq_ite, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq,
     Nat.blt_eq] at h
   split_ifs at h with hc
   cases h
   obtain ⟨hk, hc⟩ := hc
-  simp only [node_def] at hc ⊢
-  refine node_cellIs (entry := entry) hY hD hF henv hfp hn k hk (hc.imp_right fun hr ↦ ?_)
+  simp only [node_def] at hc htag ⊢
+  refine node_cellIs (entry := entry) hY hD hF henv hfp hn k hk htag (hc.imp_right fun hr ↦ ?_)
   intro w hw hwp hpw
   have hs := lane_sub hY hD hw (by omega) hwp hpw
   exact offHolds_of_path hD hP (by rw [← hD.1]; exact hw) (by omega) (by omega)
@@ -163,9 +163,9 @@ theorem nodeIs_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pow
   | none => rw [hb] at h; exact absurd h Bool.false_ne_true
   | some r =>
     rw [hb] at h
-    simp only [Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
-    exact nodeBy_cellIs hY hD hF henv hfp hn hx hP hb
+    simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
+    obtain ⟨⟨⟨ht, rfl⟩, rfl⟩, rfl⟩ := h
+    exact nodeBy_cellIs hY hD hF henv hfp hn hx hP hb ht
 
 theorem nonzeroBy_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.pows.Ok)
     (henv : EnvHolds L fp (envOf F.env)) (hfp : F.fpOne = true → fp = 1) (hn : D.nodesOk F = true) {x k o : ℕ}
@@ -176,9 +176,9 @@ theorem nonzeroBy_cellIs (hY : D.lay.ok = true) (hD : D.LanesSpec code) (hF : F.
   | none => rw [hb] at h; exact absurd h Bool.false_ne_true
   | some r =>
     rw [hb] at h
-    simp only [Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, hst⟩ := h
-    exact ⟨r.e, sym_one hst ▸ nodeBy_cellIs hY hD hF henv hfp hn hx hP hb⟩
+    simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
+    obtain ⟨⟨ht, rfl⟩, hst⟩ := h
+    exact ⟨r.e, sym_one hst ▸ nodeBy_cellIs hY hD hF henv hfp hn hx hP hb ht⟩
 
 end Nodes
 
