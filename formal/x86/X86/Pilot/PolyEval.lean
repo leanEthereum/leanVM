@@ -2,6 +2,7 @@ module
 
 public import X86.Sym
 public import X86.Sym.LaneSimp
+public import X86.Sym.XorNorm
 public import X86.Spec.Mem
 public import X86.Code.F.Multilinear_poly_eval
 public meta import X86.Code.F.Multilinear_poly_eval
@@ -75,8 +76,7 @@ sym_block body := exec X86.Code.F.Multilinear_poly_eval.b1 SL
 /-! ## One iteration -/
 
 set_option hygiene false in
-/-- The machine's value of one iteration as the model's, its carry-less products' halves abstracted so that the XOR
-normalization runs on atoms. -/
+/-- The machine's value of one iteration as the model's: lanes to scalars, then XORs to a normal form. -/
 macro "iteration" h:ident ht:ident : tactic => `(tactic| (
   rw [body] at $h:ident
   simp only [Option.some.injEq, Prod.mk.injEq] at $h:ident
@@ -92,16 +92,7 @@ macro "iteration" h:ident ht:ident : tactic => `(tactic| (
   conv => rhs; rw [BitVec.shuffleBytes_lanes]
   lane_simp
   rw [hA0, hA1, hx0, hx1, hs]
-  generalize BitVec.extractLsb' 0 64 ((BitVec.extractLsb' 0 64 A).clmul (BitVec.extractLsb' 0 64 X)) = p0l
-  generalize BitVec.extractLsb' 64 64 ((BitVec.extractLsb' 0 64 A).clmul (BitVec.extractLsb' 0 64 X)) = p0h
-  generalize BitVec.extractLsb' 0 64 ((BitVec.extractLsb' 64 64 A).clmul (BitVec.extractLsb' 64 64 X)) = p1l
-  generalize BitVec.extractLsb' 64 64 ((BitVec.extractLsb' 64 64 A).clmul (BitVec.extractLsb' 64 64 X)) = p1h
-  generalize BitVec.extractLsb' 64 64 ((BitVec.extractLsb' 0 64 A ^^^ BitVec.extractLsb' 64 64 A).clmul
-    (BitVec.extractLsb' 0 64 X ^^^ BitVec.extractLsb' 64 64 X)) = p01h
-  generalize BitVec.extractLsb' 0 64 ((BitVec.extractLsb' 0 64 A ^^^ BitVec.extractLsb' 64 64 A).clmul
-    (BitVec.extractLsb' 0 64 X ^^^ BitVec.extractLsb' 64 64 X)) = p01l
-  simp only [BitVec.or_zero, BitVec.zero_or, BitVec.xor_assoc, BitVec.xor_comm, BitVec.xor_left_comm']
-  try ac_rfl))
+  simp only [BitVec.or_zero, BitVec.zero_or, xorNorm]))
 
 variable [Labels] {env : Env} {S' : SState} {x : Exit} (G A X : V)
   (hA0 : env.regs .rax = A.extractLsb' 0 64) (hA1 : env.regs .rdx = A.extractLsb' 64 64)
@@ -116,7 +107,6 @@ theorem body_rax (h : exec X86.Code.F.Multilinear_poly_eval.b1 SL = some (S', x)
     (ht : S'.reg .rax = some t) : t.eval env = (mulF128 G A X).extractLsb' 0 64 ^^^ env.load 0 0 8 := by
   iteration h ht
 
-set_option maxHeartbeats 4000000 in
 /-- **One iteration's RDX**: the high half. -/
 theorem body_rdx (h : exec X86.Code.F.Multilinear_poly_eval.b1 SL = some (S', x)) {t : Sym}
     (ht : S'.reg .rdx = some t) : t.eval env = (mulF128 G A X).extractLsb' 64 64 ^^^ env.load 0 8 8 := by
