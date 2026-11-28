@@ -387,6 +387,57 @@ theorem arm_ahead {i b p : ℕ} {l : List Stmt} {cl : Ctx} (hb : b < D.lay.nb) (
     rw [hc', ← hq, Layout.beq_t (rfl : q + 1 = q + 1), Bool.cond_true, hsb] at hlast
     exact hex _ hl' hlast
 
+/-- **A block's first position**, after another: its record's `rFr` is the start of a block of its
+context, entered from the position before (`Next`). -/
+theorem first_enter {p : ℕ} {s : Stmt} {cl : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body p s cl) (hp : cl.a = p)
+    (h0 : 0 < p) : ∃ b, b < D.lay.nb ∧ (D.lay.blk b).ctx = cl ∧ rFr (D.recAt p) = (D.lay.blk b).cs := by
+  have hr := atL_range hat
+  obtain ⟨s', c', hat'⟩ := atL_exists cf.body (bodyCtx cf.body) 0 (p - 1) (Nat.zero_le _) (by omega)
+  obtain ⟨st, lo, -, -, -, -, -, hn⟩ := hP.walks _ _ _ hat'
+  have hne : c' ≠ cl := fun e ↦ by have := (at_in hat').1; rw [e] at this; omega
+  have := hn cl ⟨s, by rwa [show p - 1 + 1 = p by omega]⟩
+  rw [show p - 1 + 1 = p by omega] at this
+  exact enterOk_first hne hp this
+
+/-- **The run ahead in an `ite`'s zero arm**, from its start. -/
+theorem ite_aheadZ {st : LCert.St} {q lo i : ℕ} {v : V} {z n : List Stmt} {c : Ctx}
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hI : IteChk D st q z n lo) (hnd : D.lay.n < done)
+    (hmatch : ∀ q' v' arms (st' : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q' (.match_ v' arms)
+      ⟨q + 1 + sizeL z, q, q + 1⟩ → D.Good st' → st'.c = ⟨q + 1 + sizeL z, q, q + 1⟩ →
+      D.straight st'.lo (D.anchorAt q') = true) :
+    Ahead D (D.spots cf.body) i (D.armZ q) (q + 1) z (D.lay.blk (D.armZ q)).cs := by
+  have hctx := (ite_ctx hP hat hI).1
+  have hpos : ∀ k (hk : k < z.length), AtL (bodyCtx cf.body) 0 cf.body (q + 1 + sizeL (z.take k)) z[k]
+      ⟨q + 1 + sizeL z, q, q + 1⟩ := fun k hk ↦ atL_lift hat (.zero (atL_take z _ (q + 1) k hk))
+  refine arm_ahead hP hI.zb hctx rfl hpos (fun hz ↦ ?_) (fun o ho hx ↦ ite_exitZ hP hI hnd ho hx)
+    (fun hz ↦ (hI.zemp hz).2) hmatch
+  obtain ⟨s0, z', rfl⟩ := List.exists_cons_of_ne_nil hz
+  have h0 := hpos 0 (by simp)
+  simp only [List.take_zero, sizeL, Nat.add_zero, List.getElem_cons_zero] at h0
+  obtain ⟨b, hb, hbc, hr⟩ := first_enter hP h0 rfl (by omega)
+  have hsz : 0 < sizeL (s0 :: z') := by simp only [sizeL]; have := size_pos s0; omega
+  rw [hr, blk_unique hP hb hI.zb hbc hctx (le_refl _) (show q + 1 < q + 1 + sizeL (s0 :: z') by omega)]
+
+/-- **The run ahead in an `ite`'s nonzero arm**, from its start. -/
+theorem ite_aheadN {st : LCert.St} {q lo i : ℕ} {v : V} {z n : List Stmt} {c : Ctx}
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hI : IteChk D st q z n lo) (hnd : D.lay.n < done)
+    (hmatch : ∀ q' v' arms (st' : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q' (.match_ v' arms)
+      ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ → D.Good st' → st'.c = ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ →
+      D.straight st'.lo (D.anchorAt q') = true) :
+    Ahead D (D.spots cf.body) i (D.armN q) (q + 1 + sizeL z) n (D.lay.blk (D.armN q)).cs := by
+  have hctx := (ite_ctx hP hat hI).2
+  have hpos : ∀ k (hk : k < n.length), AtL (bodyCtx cf.body) 0 cf.body (q + 1 + sizeL z + sizeL (n.take k)) n[k]
+      ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ := fun k hk ↦ atL_lift hat (.nonzero (atL_take n _ _ k hk))
+  refine arm_ahead hP hI.nb hctx rfl hpos (fun hn ↦ ?_) (fun o ho hx ↦ ite_exitN hP hI hnd ho hx)
+    (fun hn ↦ (hI.nemp hn).2) hmatch
+  obtain ⟨s0, n', rfl⟩ := List.exists_cons_of_ne_nil hn
+  have h0 := hpos 0 (by simp)
+  simp only [List.take_zero, sizeL, Nat.add_zero, List.getElem_cons_zero] at h0
+  obtain ⟨b, hb, hbc, hr⟩ := first_enter hP h0 rfl (by omega)
+  have hsz : 0 < sizeL (s0 :: n') := by simp only [sizeL]; have := size_pos s0; omega
+  rw [hr, blk_unique hP hb hI.nb hbc hctx (le_refl _)
+    (show q + 1 + sizeL z < q + 1 + sizeL z + sizeL (s0 :: n') by omega)]
+
 end Ite
 
 end
