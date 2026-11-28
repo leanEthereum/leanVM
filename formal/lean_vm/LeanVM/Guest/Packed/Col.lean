@@ -22,8 +22,10 @@ lane by lane (`allOne_spec`).
 
 The nodes: a column's lane (`var`), a constant (`cst`), the bitwise `and`, `or`, `xor`, a right
 shift within the lane (`shr`), the low bits (`low`), the comparison of the low `w - 1` bits (`le`,
-`1` or `0`, by the guard bit of `b + 2^(w-1) - a`, no lane borrowing from the next), and a choice
-by the low bit of a condition (`ite`).
+`1` or `0`, by the guard bit of `b + 2^(w-1) - a`, no lane borrowing from the next), a choice
+by the low bit of a condition (`ite`), and the sum and the guarded difference of the low `w - 1`
+bits (`add`: `a + b`; `sub`: `a + 2^(w-1) - b`, whose low `w - 1` bits are `a - b` when `b ≤ a`,
+`evalLane_sub`), which neither carry nor borrow across lanes.
 -/
 
 namespace LeanVM.Guest.Packed
@@ -41,6 +43,8 @@ inductive LExp where
   | low (a : LExp) (b : ℕ)
   | le (a b : LExp)
   | ite (c a b : LExp)
+  | add (a b : LExp)
+  | sub (a b : LExp)
 
 namespace LExp
 
@@ -55,6 +59,8 @@ def evalLane (w : ℕ) (x : ℕ → ℕ) : LExp → ℕ
   | low a b => evalLane w x a % 2 ^ b
   | le a b => if evalLane w x a % 2 ^ (w - 1) ≤ evalLane w x b % 2 ^ (w - 1) then 1 else 0
   | ite c a b => if evalLane w x c % 2 = 1 then evalLane w x a else evalLane w x b
+  | add a b => evalLane w x a % 2 ^ (w - 1) + evalLane w x b % 2 ^ (w - 1)
+  | sub a b => evalLane w x a % 2 ^ (w - 1) + 2 ^ (w - 1) - evalLane w x b % 2 ^ (w - 1)
 
 /-- The value of `e` on the first `n` lanes of `w` bits of the columns `X k`, as one column. -/
 def evalCol (w n : ℕ) (X : ℕ → ℕ) : LExp → ℕ
@@ -72,6 +78,12 @@ def evalCol (w n : ℕ) (X : ℕ → ℕ) : LExp → ℕ
     Nat.lor (Nat.land (evalCol w n X a) (Nat.mul (Nat.land (evalCol w n X c) (ones w n)) (Nat.sub (Nat.pow 2 w) 1)))
       (Nat.land (evalCol w n X b)
         (Nat.xor (Nat.mul (Nat.land (evalCol w n X c) (ones w n)) (Nat.sub (Nat.pow 2 w) 1)) (Nat.sub (Nat.pow 2 (Nat.mul w n)) 1)))
+  | add a b =>
+    Nat.add (Nat.land (evalCol w n X a) (rep w n (Nat.sub (Nat.pow 2 (Nat.sub w 1)) 1)))
+      (Nat.land (evalCol w n X b) (rep w n (Nat.sub (Nat.pow 2 (Nat.sub w 1)) 1)))
+  | sub a b =>
+    Nat.sub (Nat.add (Nat.land (evalCol w n X a) (rep w n (Nat.sub (Nat.pow 2 (Nat.sub w 1)) 1))) (guard w n))
+      (Nat.land (evalCol w n X b) (rep w n (Nat.sub (Nat.pow 2 (Nat.sub w 1)) 1)))
 
 end LExp
 
@@ -160,6 +172,34 @@ theorem evalLane_lt (hw : 0 < w) (x : ℕ → ℕ) : ∀ e : LExp, evalLane w x 
       split_ifs
       · exact evalLane_lt hw x a
       · exact evalLane_lt hw x b
+  | add a b => by
+      have h2 : 2 ^ w = 2 ^ (w - 1) + 2 ^ (w - 1) := by rw [← two_mul, ← pow_succ']; congr 1; omega
+      show _ + _ < _
+      have := Nat.mod_lt (evalLane w x a) (Nat.two_pow_pos (w - 1))
+      have := Nat.mod_lt (evalLane w x b) (Nat.two_pow_pos (w - 1))
+      omega
+  | sub a _ => by
+      have h2 : 2 ^ w = 2 ^ (w - 1) + 2 ^ (w - 1) := by rw [← two_mul, ← pow_succ']; congr 1; omega
+      show _ + _ - _ < _
+      have := Nat.mod_lt (evalLane w x a) (Nat.two_pow_pos (w - 1))
+      omega
+
+/-- Two columns' low `w - 1` bits, lane by lane. -/
+theorem low_cols (hw : 2 ≤ w) {X : ℕ → ℕ} {a b : LExp}
+    (iha : evalCol w n X a < 2 ^ (w * n) ∧ ∀ i < n, lane (evalCol w n X a) w i = evalLane w (fun k ↦ lane (X k) w i) a)
+    (ihb : evalCol w n X b < 2 ^ (w * n) ∧ ∀ i < n, lane (evalCol w n X b) w i = evalLane w (fun k ↦ lane (X k) w i) b) :
+    2 ^ (w - 1) - 1 < 2 ^ w ∧ evalCol w n X a &&& rep w n (2 ^ (w - 1) - 1) < 2 ^ (w * n) ∧
+      evalCol w n X b &&& rep w n (2 ^ (w - 1) - 1) < 2 ^ (w * n) ∧
+      (∀ i < n, lane (evalCol w n X a &&& rep w n (2 ^ (w - 1) - 1)) w i =
+        evalLane w (fun k ↦ lane (X k) w i) a % 2 ^ (w - 1)) ∧
+      ∀ i < n, lane (evalCol w n X b &&& rep w n (2 ^ (w - 1) - 1)) w i =
+        evalLane w (fun k ↦ lane (X k) w i) b % 2 ^ (w - 1) := by
+  have hw0 : 0 < w := by omega
+  have hh : 2 ^ (w - 1) - 1 < 2 ^ w := lt_of_lt_of_le (Nat.sub_lt (Nat.two_pow_pos _) one_pos)
+    (Nat.pow_le_pow_right (by omega) (Nat.sub_le _ _))
+  exact ⟨hh, Nat.and_lt_two_pow _ (rep_lt hw0 hh), Nat.and_lt_two_pow _ (rep_lt hw0 hh),
+    fun i hi ↦ by rw [lane_and_rep hw0 hh hi, iha.2 i hi, Nat.and_two_pow_sub_one_eq_mod],
+    fun i hi ↦ by rw [lane_and_rep hw0 hh hi, ihb.2 i hi, Nat.and_two_pow_sub_one_eq_mod]⟩
 
 /-- **A lane expression over columns, lane by lane.** -/
 theorem evalCol_spec (hw : 2 ≤ w) (X : ℕ → ℕ) : ∀ e : LExp, evalCol w n X e < 2 ^ (w * n) ∧
@@ -278,6 +318,51 @@ theorem evalCol_spec (hw : 2 ≤ w) (X : ℕ → ℕ) : ∀ e : LExp, evalCol w 
     rcases Nat.mod_two_eq_zero_or_one (evalLane w (fun k ↦ lane (X k) w i) c) with h | h <;> rw [h]
     · simp [Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt lb]
     · simp [Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt la]
+  | add a b iha ihb =>
+    obtain ⟨-, hA, hB, lA, lB⟩ := low_cols hw iha ihb
+    have hs : ∀ i < n, lane (evalCol w n X a &&& rep w n (2 ^ (w - 1) - 1)) w i +
+        lane (evalCol w n X b &&& rep w n (2 ^ (w - 1) - 1)) w i < 2 ^ w := fun i hi ↦ by
+      rw [lA i hi, lB i hi]; exact evalLane_lt hw0 _ (.add a b)
+    have e : evalCol w n X (.add a b) = pack (fun i ↦ lane (evalCol w n X a &&& rep w n (2 ^ (w - 1) - 1)) w i +
+        lane (evalCol w n X b &&& rep w n (2 ^ (w - 1) - 1)) w i) w n := by
+      show (evalCol w n X a &&& rep w n (2 ^ (w - 1) - 1)) + (evalCol w n X b &&& rep w n (2 ^ (w - 1) - 1)) = _
+      conv_lhs => rw [eq_pack hA, eq_pack hB]
+      rw [pack_add]
+    refine ⟨e ▸ pack_lt hs, fun i hi ↦ ?_⟩
+    rw [e, lane_pack hs, ite_lt hi, lA i hi, lB i hi]; rfl
+  | sub a b iha ihb =>
+    obtain ⟨-, hA, hB, lA, lB⟩ := low_cols hw iha ihb
+    have hlt : ∀ x, x % 2 ^ (w - 1) < 2 ^ (w - 1) := fun x ↦ Nat.mod_lt _ (Nat.two_pow_pos _)
+    have hs : ∀ i < n, lane (evalCol w n X a &&& rep w n (2 ^ (w - 1) - 1)) w i + 2 ^ (w - 1) -
+        lane (evalCol w n X b &&& rep w n (2 ^ (w - 1) - 1)) w i < 2 ^ w := fun i hi ↦ by
+      rw [lA i hi, lB i hi]; exact evalLane_lt hw0 _ (.sub a b)
+    have e : evalCol w n X (.sub a b) = pack (fun i ↦ lane (evalCol w n X a &&& rep w n (2 ^ (w - 1) - 1)) w i +
+        2 ^ (w - 1) - lane (evalCol w n X b &&& rep w n (2 ^ (w - 1) - 1)) w i) w n := by
+      show (evalCol w n X a &&& rep w n (2 ^ (w - 1) - 1)) + guard w n - (evalCol w n X b &&& rep w n (2 ^ (w - 1) - 1)) = _
+      have e1 : (evalCol w n X a &&& rep w n (2 ^ (w - 1) - 1)) + guard w n =
+          pack (fun i ↦ lane (evalCol w n X a &&& rep w n (2 ^ (w - 1) - 1)) w i + 2 ^ (w - 1)) w n := by
+        conv_lhs => rw [eq_pack hA, guard_eq hw0]
+        rw [pack_add]
+      conv_lhs => rw [e1, eq_pack hB]
+      rw [pack_sub]
+      intro i hi; rw [lB i hi]; have := hlt (evalLane w (fun k ↦ lane (X k) w i) b); omega
+    refine ⟨e ▸ pack_lt hs, fun i hi ↦ ?_⟩
+    rw [e, lane_pack hs, ite_lt hi, lA i hi, lB i hi]; rfl
+
+end LExp
+
+namespace LExp
+
+/-- **`sub` is the difference** of the low `w - 1` bits when it does not borrow: its low `w - 1`
+bits are `a - b`, above them bit `w - 1`. -/
+theorem evalLane_sub {x : ℕ → ℕ} {a b : LExp}
+    (h : evalLane w x b % 2 ^ (w - 1) ≤ evalLane w x a % 2 ^ (w - 1)) :
+    evalLane w x (.sub a b) = 2 ^ (w - 1) + (evalLane w x a % 2 ^ (w - 1) - evalLane w x b % 2 ^ (w - 1)) ∧
+      evalLane w x (.sub a b) % 2 ^ (w - 1) = evalLane w x a % 2 ^ (w - 1) - evalLane w x b % 2 ^ (w - 1) := by
+  have e : evalLane w x (.sub a b) = 2 ^ (w - 1) + (evalLane w x a % 2 ^ (w - 1) - evalLane w x b % 2 ^ (w - 1)) := by
+    show _ + _ - _ = _; omega
+  refine ⟨e, ?_⟩
+  rw [e, Nat.add_mod_left, Nat.mod_eq_of_lt (by have := Nat.mod_lt (evalLane w x a) (Nat.two_pow_pos (w - 1)); omega)]
 
 end LExp
 
