@@ -245,6 +245,178 @@ theorem lanesSpec_of_ranges (hY : D.lay.ok = true) {d : ℕ} (hcomp : RTree.Comp
     rw [List.getElem_take, List.getElem_drop]; congr 1; omega
   rwa [hg] at this
 
+/-! ## The code tree's length and the paths -/
+
+theorem codeAt_rest {ins : OffsetInstruction} {rest : ℕ → ℕ → ℕ → List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool}
+    {o x k : ℕ} {ls : List ℕ} {b cs ce e r : ℕ} (h : LCert.codeFrom.codeAt D ins rest o x k ls b cs ce e r = true) :
+    ∃ b' cs' ce' e' r', rest (o + 1) (Nat.shiftRight x codeW) (k - 1) ls b' cs' ce' e' r' = true := by
+  unfold LCert.codeFrom.codeAt at h
+  cases hb : Nat.beq o e
+  · rw [hb] at h
+    simp only [Bool.and_eq_true, seqN_eq] at h
+    exact ⟨_, _, _, _, _, h.2⟩
+  · rw [hb] at h
+    simp only [Bool.and_eq_true, seqN_eq] at h
+    exact ⟨_, _, _, _, _, h.2.2⟩
+
+/-- A stream that passes uses no more lanes than its leaves hold. -/
+theorem codeFrom_len : ∀ (code : List OffsetInstruction) (o x k : ℕ) (ls : List ℕ) (b cs ce e r : ℕ),
+    D.codeFrom code o x k ls b cs ce e r = true → code.length ≤ k + codeC * ls.length
+  | [], _, _, _, _, _, _, _, _, _, _ => Nat.zero_le _
+  | ins :: rest, o, x, k, ls, b, cs, ce, e, r, h => by
+    have h' : Bool.rec (motive := fun _ ↦ Bool)
+        (List.rec (motive := fun _ ↦ Bool) false
+          (fun x' ls' _ ↦ LCert.codeFrom.codeAt D ins (D.codeFrom rest) o x' codeC ls' b cs ce e r) ls)
+        (LCert.codeFrom.codeAt D ins (D.codeFrom rest) o x k ls b cs ce e r) (Nat.blt 0 k) = true := h
+    cases hb : Nat.blt 0 k
+    · rw [hb] at h'
+      have hk0 : k = 0 := by
+        have : ¬ 0 < k := fun h0 ↦ by rw [Nat.blt_eq.mpr h0] at hb; cases hb
+        omega
+      cases ls with
+      | nil => exact absurd h' Bool.false_ne_true
+      | cons x' ls' =>
+        obtain ⟨_, _, _, _, _, hr⟩ := codeAt_rest h'
+        have := codeFrom_len rest _ _ _ _ _ _ _ _ _ hr
+        simp only [List.length_cons] at this ⊢
+        unfold codeC at *; omega
+    · rw [hb] at h'
+      obtain ⟨_, _, _, _, _, hr⟩ := codeAt_rest h'
+      have := codeFrom_len rest _ _ _ _ _ _ _ _ _ hr
+      have := Nat.blt_eq.mp hb
+      simp only [List.length_cons]; omega
+
+/-- **The code tree has a lane for every offset**, its code checked whole. -/
+theorem codeOk_leaves {f : CompiledFunction} (h : D.codeOk f = true) : D.lay.n ≤ codeC * D.code.leaves.length := by
+  unfold LCert.codeOk at h
+  simp only [Bool.and_eq_true, Nat.beq_eq, seqN_eq] at h
+  obtain ⟨hn, h⟩ := h
+  cases hlv : D.code.leaves with
+  | nil => rw [hlv] at h; exact absurd h Bool.false_ne_true
+  | cons x ls =>
+    rw [hlv] at h
+    have := codeFrom_len _ _ _ _ _ _ _ _ _ _ h
+    simp only [List.length_cons]; unfold codeC at *; omega
+
+/-- A range of the code checked from the leaf boundary `a`: its offsets have lanes. -/
+theorem codeRange_leaves {f : CompiledFunction} (hn : f.code.length = D.lay.n) {a k r : ℕ}
+    (h : D.codeRange f a k r = true) : min (a + k) D.lay.n ≤ codeC * D.code.leaves.length := by
+  unfold LCert.codeRange at h
+  simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq, seqN_eq] at h
+  obtain ⟨⟨⟨-, -⟩, ha⟩, h⟩ := h
+  cases hlv : D.code.leaves.drop (Nat.div a codeC) with
+  | nil => rw [hlv] at h; exact absurd h Bool.false_ne_true
+  | cons x ls =>
+    rw [hlv] at h
+    have h1 := codeFrom_len _ _ _ _ _ _ _ _ _ _ h
+    have h2 := congrArg List.length hlv
+    simp only [List.length_take, List.length_drop, List.length_cons] at h1 h2
+    rw [show Nat.div a codeC = a / codeC from rfl] at h2
+    have : a % codeC = 0 := ha
+    unfold codeC at *
+    omega
+
+/-- A range covering the offsets from `a` holds each of them. -/
+theorem rangesCover_find : ∀ (ts : List (ℕ × ℕ × ℕ)) (a o n : ℕ), rangesCover a ts n = true → a ≤ o → o < n →
+    ∃ t ∈ ts, t.1 ≤ o ∧ o < t.1 + t.2.1
+  | [], a, o, n, h, h1, h2 => by simp only [rangesCover, Nat.beq_eq] at h; omega
+  | t :: ts, a, o, n, h, h1, h2 => by
+    simp only [rangesCover, Bool.and_eq_true, Nat.beq_eq] at h
+    by_cases ho : o < a + t.2.1
+    · exact ⟨t, List.mem_cons_self, by omega, by omega⟩
+    · obtain ⟨t', ht', h'⟩ := rangesCover_find ts _ o n h.2 (by omega) h2
+      exact ⟨t', List.mem_cons_of_mem _ ht', h'⟩
+
+/-- What the paths' check says of offset `o`: one that acts is its own next acting offset; one that
+does not is `plainOk`, and the offset after it, also of the code, has its next acting offset. -/
+def LCert.SpineAt (D : LCert) (o : ℕ) : Prop :=
+  (laneAct (D.lane o) = 1 → laneNA (D.lane o) = o) ∧
+    (laneAct (D.lane o) ≠ 1 → D.plainOk o (D.lane o) = true ∧ o + 1 < D.lay.n ∧
+      laneNA (D.lane o) = laneNA (D.lane (o + 1)))
+
+theorem mod_lane (y w : ℕ) : Nat.mod y (Nat.pow 2 w) = lane y w 0 := by rw [lane_zero_right]; rfl
+
+theorem nextLane_eq {o x k : ℕ} {ls : List ℕ} (hl : LaneAt D o x k ls) (hk : 0 < k)
+    (hcov : D.lay.n ≤ o + k + codeC * ls.length) (ho : o + 1 < D.lay.n) : LCert.nextLane x k ls = D.lane (o + 1) := by
+  unfold LCert.nextLane
+  by_cases h1 : 1 < k
+  · rw [Layout.blt_t h1]
+    show Nat.mod (Nat.shiftRight x codeW) (Nat.pow 2 codeW) = _
+    rw [mod_lane]
+    exact (lane_shiftRight x codeW 0).trans (hl.1 1 h1)
+  · rw [Layout.blt_f h1]
+    cases ls with
+    | nil => simp only [List.length_nil, Nat.mul_zero] at hcov; omega
+    | cons x' ls' =>
+      show Nat.mod x' (Nat.pow 2 codeW) = _
+      rw [mod_lane]
+      have := hl.2 0 (by simp) 0 (by decide)
+      rw [show o + k + codeC * 0 + 0 = o + 1 by omega] at this
+      exact this
+
+/-- **The paths' check**, at the `m` offsets of a stream from `o` whose lanes reach the code's end. -/
+theorem spineFrom_spec : ∀ (m o x k : ℕ) (ls : List ℕ), D.spineFrom m o x k ls = true → k ≤ codeC →
+    LaneAt D o x k ls → D.lay.n ≤ o + k + codeC * ls.length → ∀ j < m, D.SpineAt (o + j)
+  | 0, _, _, _, _, _, _, _, _, j, hj => absurd hj (Nat.not_lt_zero _)
+  | m + 1, o, x, k, ls, h, hk, hl, hcov, j, hj => by
+    have h' : Bool.rec (motive := fun _ ↦ Bool)
+        (List.rec (motive := fun _ ↦ Bool) false (fun x' ls' _ ↦ LCert.spineFrom.spineAt D (D.spineFrom m) o x' codeC ls') ls)
+        (LCert.spineFrom.spineAt D (D.spineFrom m) o x k ls) (Nat.blt 0 k) = true := h
+    obtain ⟨x1, k1, ls1, hk1, hk1', hl1, hcov1, h1⟩ : ∃ x1 k1 ls1, 0 < k1 ∧ k1 ≤ codeC ∧ LaneAt D o x1 k1 ls1 ∧
+        D.lay.n ≤ o + k1 + codeC * ls1.length ∧ LCert.spineFrom.spineAt D (D.spineFrom m) o x1 k1 ls1 = true := by
+      cases hb : Nat.blt 0 k
+      · rw [hb] at h'
+        have hk0 : k = 0 := by
+          have : ¬ 0 < k := fun h0 ↦ by rw [Nat.blt_eq.mpr h0] at hb; cases hb
+          omega
+        subst hk0
+        cases ls with
+        | nil => exact absurd h' Bool.false_ne_true
+        | cons x' ls' =>
+          refine ⟨x', codeC, ls', by decide, le_rfl, laneAt_next hl, ?_, h'⟩
+          simp only [List.length_cons] at hcov; rw [Nat.mul_succ] at hcov; omega
+      · rw [hb] at h'; exact ⟨x, k, ls, Nat.blt_eq.mp hb, hk, hl, hcov, h'⟩
+    unfold LCert.spineFrom.spineAt at h1
+    simp only [seqN_eq, Bool.and_eq_true] at h1
+    obtain ⟨hcur, hrest⟩ := h1
+    have hy : Nat.mod x1 (Nat.pow 2 codeW) = D.lane o := (mod_lane x1 codeW).trans (by simpa using hl1.1 0 hk1)
+    rw [hy] at hcur
+    cases j with
+    | zero =>
+      rw [Nat.add_zero]
+      cases hact : Nat.beq (laneAct (D.lane o)) 1
+      · rw [hact, Bool.cond_false] at hcur
+        simp only [Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq] at hcur
+        obtain ⟨⟨hp, hn⟩, -, hna⟩ := hcur
+        refine ⟨fun h ↦ absurd (Nat.beq_eq.mpr h) (by rw [hact]; decide), fun _ ↦ ⟨hp, hn, ?_⟩⟩
+        rw [hna, nextLane_eq hl1 hk1 hcov1 hn]
+      · rw [hact, Bool.cond_true, Nat.beq_eq] at hcur
+        exact ⟨fun _ ↦ hcur, fun h ↦ absurd (Nat.beq_eq.mp hact) h⟩
+    | succ j =>
+      have := spineFrom_spec m (o + 1) _ (k1 - 1) ls1 hrest (by omega) (laneAt_shift hl1 hk1) (by omega) j (by omega)
+      rwa [show o + (j + 1) = o + 1 + j by omega]
+
+/-- **A range of the paths' check**, from a leaf boundary, the code tree having a lane for every
+offset. -/
+theorem spineRange_spec {d : ℕ} (hcomp : RTree.Complete d D.code) (hhc : D.hc = 2 ^ d / 2)
+    (hlv : D.lay.n ≤ codeC * D.code.leaves.length) {a m : ℕ} (h : D.spineRange a m = true) :
+    ∀ j < m, D.SpineAt (a + j) := by
+  unfold LCert.spineRange at h
+  simp only [Bool.and_eq_true, Nat.beq_eq] at h
+  obtain ⟨ha, h⟩ := h
+  cases hd : D.code.leaves.drop (Nat.div a codeC) with
+  | nil => rw [hd] at h; exact absurd h Bool.false_ne_true
+  | cons x ls =>
+    rw [hd] at h
+    have h2 := congrArg List.length hd
+    simp only [List.length_drop, List.length_cons] at h2
+    refine spineFrom_spec m a x codeC ls h le_rfl (laneAt_leaves hcomp hhc ha hd) ?_
+    rw [show Nat.div a codeC = a / codeC from rfl] at h2
+    have : a % codeC = 0 := ha
+    unfold codeC at *
+    rw [Nat.mul_comm] at hlv ⊢
+    omega
+
 end
 
 end LeanVM.Guest.Local

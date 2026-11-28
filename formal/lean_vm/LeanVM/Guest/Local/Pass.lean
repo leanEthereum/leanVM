@@ -39,6 +39,7 @@ def CtxInj (D : LCert) : Prop :=
 structure LocalPass (D : LCert) (f : CompiledFunction) (cf : Fn) (C : Cert) : Prop where
   lay : D.lay.ok = true
   lanes : D.LanesSpec f.code
+  spine : ∀ o < D.lay.n, D.SpineAt o
   root : RootOk D (sizeL cf.body)
   inj : CtxInj D
   ext : D.extOk = true
@@ -221,11 +222,13 @@ theorem cutsSorted_of {C : Cert} {cf : Fn} (h : D.cutsOk C cf = true) : D.CutsSo
 /-- **The whole function's check.** -/
 theorem LocalPass.of_ok (hY : D.lay.ok = true) (h : LocalOk D f cf C = true) : LocalPass D f cf C := by
   simp only [LocalOk, LCert.wholeOk, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, -⟩, hc⟩, -⟩, hb⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, -⟩, hc⟩, hp⟩, hb⟩ := h
   obtain ⟨⟨d, hd, hhc⟩, hcells⟩ := shapeOk_spec (C := C) hs
   have hroot := rootOk_spec hr
   have hs := cutsSorted_of hu
-  exact ⟨hY, codeOk_spec hY hd hhc hc, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, hs, walks_of_bodyOk hs hroot hb⟩
+  have hsp : ∀ o < D.lay.n, D.SpineAt o := fun o ho ↦ by
+    simpa using spineRange_spec hd hhc (codeOk_leaves hc) hp o ho
+  exact ⟨hY, codeOk_spec hY hd hhc hc, hsp, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, hs, walks_of_bodyOk hs hroot hb⟩
 
 /-- `p` of every element of a list, unfolding to a conjunction (`⟨h₀, h₁, …, trivial⟩`). -/
 @[reducible] def AllOf {α : Type} (p : α → Prop) (l : List α) : Prop :=
@@ -253,9 +256,21 @@ theorem LocalPass.of_ranges (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true
   have hl := lanesSpec_of_ranges hY hd hhc (Nat.eq_of_beq_eq_true hlen) hrc fun t ht ↦
     ⟨Nat.blt_eq.mp (List.all_eq_true.mp hnr t ht), (Bool.and_eq_true _ _ ▸ hcode.mem t ht).1⟩
   have hs := cutsSorted_of hu
+  have hn' : f.code.length = D.lay.n := Nat.eq_of_beq_eq_true hlen
+  have hcode' := fun t ht ↦ Bool.and_eq_true _ _ ▸ hcode.mem t ht
+  have hlv : D.lay.n ≤ codeC * D.code.leaves.length := by
+    rcases Nat.eq_zero_or_pos D.lay.n with h0 | h0
+    · omega
+    obtain ⟨t, ht, h1, h2⟩ := rangesCover_find codes 0 (D.lay.n - 1) D.lay.n hrc (Nat.zero_le _) (by omega)
+    have := codeRange_leaves hn' (hcode' t ht).1
+    omega
+  have hsp : ∀ o < D.lay.n, D.SpineAt o := fun o ho ↦ by
+    obtain ⟨t, ht, h1, h2⟩ := rangesCover_find codes 0 o D.lay.n hrc (Nat.zero_le _) ho
+    have := spineRange_spec hd hhc hlv (hcode' t ht).2 (o - t.1) (by omega)
+    rwa [show t.1 + (o - t.1) = o by omega] at this
   have hc := walks_of_parts (body := cf.body) hs hroot parts 0 0 (by simp [sizeL]) hpc hpart.mem
   rw [List.drop_zero] at hc
-  exact ⟨hY, hl, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, hs, hc⟩
+  exact ⟨hY, hl, hsp, hroot, ctxOk_inj hx, he, hu, hh, hcells hv, hn, hs, hc⟩
 
 theorem LocalPass.chks (h : LocalPass D f cf C) : D.Chks C.facts ⟨sizeL cf.body, 0, 0⟩ 0 cf.body := Walks.chks h.walks
 
