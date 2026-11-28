@@ -142,6 +142,40 @@ theorem ahead_ctl {P : Spots} {i b q o : ℕ} {s : Stmt} {ss : List Stmt} (hs : 
   | atom a => exact absurd rfl (hs a)
   | _ => exact h
 
+/-- **What `loIn` accepts past a block's first position**: a branch record before `q`, of the block,
+an `ite` whose nonzero arm ends at `q` (the run at that arm's end) or a `match` with a block of its
+ending at `q` (the run at the match's record `b`). -/
+theorem loIn_spec {b cs a q y lo : ℕ} (h : D.loIn b cs a q y = some lo) (ha : a ≠ q) :
+    (D.lay.blk (rArm y)).br < q ∧ rCtl (D.recAt (D.lay.blk (rArm y)).br) = 1 ∧
+      sBlk (D.recAt (D.lay.blk (rArm y)).br) = b ∧
+      ((sKind (D.recAt (D.lay.blk (rArm y)).br) = 1 ∧ (D.lay.blk (D.armN (D.lay.blk (rArm y)).br)).se = q ∧
+          lo = (D.lay.blk (D.armN (D.lay.blk (rArm y)).br)).ce) ∨
+        ((sKind (D.recAt (D.lay.blk (rArm y)).br) = 2 ∨ sKind (D.recAt (D.lay.blk (rArm y)).br) = 7) ∧
+          (D.lay.blk (rArm y)).se = q ∧ lo = sB (D.recAt (D.lay.blk (rArm y)).br))) := by
+  unfold LCert.loIn at h
+  rw [Layout.beq_f ha, Bool.cond_false, seqN_eq, seqN_eq, recAtP_eq] at h
+  generalize hr : rArm y = r at h ⊢
+  generalize ht : (D.lay.blk r).br = t at h ⊢
+  cases hc : (Nat.blt 0 r && Nat.blt r D.lay.nb && Nat.beq (D.lay.blk r).par b && Nat.blt t q &&
+      Nat.beq (rCtl (D.recAt t)) 1 && Nat.beq (sBlk (D.recAt t)) b)
+  · rw [hc, Bool.cond_false] at h; cases h
+  rw [hc, Bool.cond_true] at h
+  simp only [Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq] at hc
+  refine ⟨hc.1.1.2, hc.1.2, hc.2, ?_⟩
+  by_cases hk : sKind (D.recAt t) = 1
+  · rw [Layout.beq_t hk, Bool.cond_true] at h
+    dsimp only at h
+    cases hN : Nat.beq (D.lay.blk (D.lay.blk (sArm0 (D.recAt t))).hi).se q
+    · rw [hN, Bool.cond_false] at h; cases h
+    · rw [hN, Bool.cond_true] at h
+      exact .inl ⟨hk, Nat.eq_of_beq_eq_true hN, (Option.some.inj h).symm⟩
+  · rw [Layout.beq_f hk, Bool.cond_false] at h
+    cases hM : ((Nat.beq (sKind (D.recAt t)) 2 || Nat.beq (sKind (D.recAt t)) 7) && Nat.beq (D.lay.blk r).se q)
+    · rw [hM, Bool.cond_false] at h; cases h
+    · rw [hM, Bool.cond_true] at h
+      simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at hM
+      exact .inr ⟨hM.1, hM.2, (Option.some.inj h).symm⟩
+
 section Walk
 
 variable (hP : LocalPass D f cf C)
@@ -509,6 +543,70 @@ theorem block_exit {i b q : ℕ} {s : Stmt} (hnd : D.lay.n < done) (hb : b < D.l
         exact fun o ho hx ↦ ite_exitN hP hI hnd ho hx
     | match_ v arms => exact hmexit t v arms d' h1 h2
     | _ => simp [armsOf] at h2
+
+/-- **Past an `ite`**, the next position of its block is entered with the run at the join (the
+nonzero arm's end): from the `ite` itself when its arms are empty, else from its last arm position
+by `loIn`, whose branch record is the `ite`'s (a `match`'s would end elsewhere, `hmarm`). -/
+theorem ite_resume {st : LCert.St} {q lo : ℕ} {v : V} {z n : List Stmt} {c : Ctx} {s' : Stmt}
+    (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hg : D.Good st) (hsc : st.c = c)
+    (hI : IteChk D st q z n lo) (hk : sKind (D.recAt q) = 1) (hn : D.Next (bodyAt cf.body) q st.b c lo)
+    (hat' : AtL (bodyCtx cf.body) 0 cf.body (q + size (.ite v z n)) s' c)
+    (hmarm : ∀ t v' arms d r, AtL (bodyCtx cf.body) 0 cf.body t (.match_ v' arms) d → (D.lay.blk r).br = t →
+      (D.lay.blk r).se ≤ t + size (.match_ v' arms)) :
+    rFr (D.recAt (q + size (.ite v z n))) = (D.lay.blk (D.armN q)).ce := by
+  have hcq := at_in hat
+  have hcq' := at_in hat'
+  have hsz : size (.ite v z n) = sizeL z + sizeL n + 1 := rfl
+  by_cases h0 : sizeL z + sizeL n = 0
+  · rw [hsz, h0, Nat.zero_add] at hat' hcq' ⊢
+    rw [← hI.res]
+    exact enterOk_same hP hg.blk (hg.ctx.trans hsc) hcq'.1 hcq'.2 (hn c ⟨s', hat'⟩)
+  -- the last arm position, in a context inside the `ite`
+  obtain ⟨s0, c0, hS⟩ := atS_exists (.ite v z n) q (q + size (.ite v z n) - 1) (by rw [hsz]; omega)
+    (by rw [hsz]; omega)
+  have hat0 := atL_lift hat hS
+  have hc0 := atS_ctx hS
+  obtain ⟨st0, lo0, -, -, -, -, -, hn0⟩ := hP.walks _ _ _ hat0
+  have hE := hn0 c ⟨s', by rwa [Nat.sub_add_cancel (by rw [hsz]; omega)]⟩
+  rw [Nat.sub_add_cancel (by rw [hsz]; omega)] at hE
+  obtain ⟨b', hE | ⟨-, hb', hbc', hl⟩⟩ := hE
+  · exact absurd (congrArg Ctx.a hE.2.1) (by omega)
+  obtain ⟨htq, hctl, hsb, hkind⟩ := loIn_spec hl (by omega)
+  generalize ht : (D.lay.blk (rArm (D.recAt (q + size (.ite v z n))))).br = t at htq hctl hsb hkind
+  -- the branch record's position is a control statement of the block
+  obtain ⟨s2, c2, hat2⟩ := atL_exists cf.body (bodyCtx cf.body) 0 t (Nat.zero_le _)
+    (by have := (atL_range hat').2; omega)
+  obtain ⟨st2, lo2, hg2, hc2, -, -, hs2, hn2⟩ := hP.walks _ _ _ hat2
+  have hctx2 : c2 = c := by
+    cases s2 with
+    | atom a => exact absurd (hs2.2.2.2.2.symm.trans hctl) (by decide)
+    | _ => rw [← hc2, ← hg2.ctx, hs2.1, hsb, hbc']
+  rw [hctx2] at hat2
+  have ht2 := at_in hat2
+  -- `t` is `q`: both statements of the block end at the same position
+  have same : ∀ m, t + m = q + size (.ite v z n) → t + m ≤ t + size s2 → t = q := by
+    intro m hm hle
+    rcases Nat.lt_trichotomy t q with h | rfl | h
+    · have := atL_disjoint hat2 hat ht2.1 h; omega
+    · rfl
+    · have := atL_disjoint hat hat2 hcq.1 h; omega
+  rcases hkind with ⟨hk1, hse, hlo⟩ | ⟨hk2, hse, -⟩
+  · cases s2 with
+    | ite v2 z2 n2 =>
+      have hI2 := ite_chk hs2.2.1
+      have := congrArg Ctx.e (ite_ctx hP hat2 hI2).2
+      simp only [Block.ctx] at this
+      obtain rfl := same (1 + sizeL z2 + sizeL n2) (by rw [← hse, this]; omega) (by simp only [size]; omega)
+      exact hlo
+    | atom a => exact absurd (hs2.2.2.2.2.symm.trans hctl) (by decide)
+    | _ => have := hs2.2.2.2; rw [hk1] at this; simp [LCert.kindOk] at this
+  · cases s2 with
+    | match_ v2 arms =>
+      have hle := hmarm t v2 arms c (rArm (D.recAt (q + size (.ite v z n)))) hat2 ht
+      obtain rfl := same ((D.lay.blk (rArm (D.recAt (q + size (.ite v z n))))).se - t) (by omega) (by omega)
+      rcases hk2 with hk2 | hk2 <;> rw [hk2] at hk <;> simp at hk
+    | atom a => exact absurd (hs2.2.2.2.2.symm.trans hctl) (by decide)
+    | _ => have := hs2.2.2.2; rcases hk2 with hk2 | hk2 <;> rw [hk2] at this <;> simp [LCert.kindOk] at this
 
 end Ite
 
