@@ -493,6 +493,7 @@ structure G where
   sigOf : String → HSig
   own : HSig
   m : ℕ
+  ga : List (String × List ℕ × List CCell)
 
 /-- The walk's state: the items left, the frames, the rows of `W`, `R`, `F`, `E` defined. -/
 structure WS where
@@ -781,7 +782,7 @@ def run (g : G) (q : ℕ) (s : Option Stmt) (c : Local.Ctx) (pp fs : List Fr) (I
       | .none => some (x :: xs, cn)
       | _ => none)) I cn .none
 
-/-- A call's obligations: every precondition point and run met, no pointer precondition, no ghost. -/
+/-- A call's obligations: every precondition point and run met, no pointer precondition, no ghost (none named). -/
 def callFin (G : HSig) (k : ℕ) : Bool :=
   Nat.beq k (G.pre.length + G.preR.length) && G.preP.isEmpty && G.prePR.isEmpty && Nat.beq G.ghosts 0
 
@@ -791,7 +792,7 @@ def fin (g : G) (s : Stmt) (k : ℕ) : Bool :=
   match s with
   | .atom (.load d ptr off) => !Nat.beq k 0 || (readWitT g.rd d ptr off).isNone
   | .atom (.hint (.log2Ceil (.heap _ _ len) nbits _ _)) => Nat.beq k (min nbits len)
-  | .call f _ _ => callFin (g.sigOf f) k
+  | .call f args _ => callFin (g.sigOf f) k && (gargsOf g.ga f args).isEmpty
   | .ret _ => Nat.beq k (g.own.post.length + g.own.postR.length + g.own.retM.length) && g.own.postP.isEmpty &&
       g.own.postPR.isEmpty && g.own.postV.isEmpty && g.own.retEq.isEmpty && g.own.postQ.isEmpty &&
       g.own.postN.isEmpty && g.own.postRN.isEmpty
@@ -835,11 +836,11 @@ def done (T : Tabs) (st : WS) : Bool :=
 /-- **A body before its tail** (`pre`, then `d` positions to `n`: a loop helper's `callIf` and `ret`, a body's last
 `ret`): its tables' entry rows and products, its items one by one, and the walk of `pre` (`G` from the certificate
 `H`). For the measurements until the tail, returns and calls are walked. -/
-def okPre (T : Tabs) (pows : PowTree) (H : HCert) (m : ℕ) (pre : List Stmt) (d n : ℕ) (ends : List ℕ)
-    (I : List ℕ) : Bool :=
+def okPre (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (H : HCert) (m : ℕ) (pre : List Stmt) (d n : ℕ)
+    (ends : List ℕ) (I : List ℕ) : Bool :=
   prodsOk T && preOk T m H.sig.pre && preROk T m H.sig.ghosts H.sig.preR && items T I &&
   H.readT.seq fun rd =>
-  match walk ⟨T, pows, rd, H.res, H.sig.term, fun _ => {}, H.sig, m⟩ pre n ends ⟨I, [], 0, H.sig.preR.length, 0, 0⟩ with
+  match walk ⟨T, pows, rd, H.res, H.sig.term, sigOf, H.sig, m, H.gargs⟩ pre n ends ⟨I, [], 0, H.sig.preR.length, 0, 0⟩ with
   | some (p, st) => Nat.beq (p + d) n && done T st
   | none => false
 
@@ -852,7 +853,7 @@ def okBody (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : H
   paramsN f.params 0 && H.fas.isEmpty && H.dups.isEmpty && H.arms.isEmpty && H.sig.term.isEmpty &&
   prodsOk T && preOk T m H.sig.pre && preROk T m H.sig.ghosts H.sig.preR && items T I &&
   H.readT.seq fun rd =>
-  match walk ⟨T, pows, rd, H.res, H.sig.term, sigOf, H.sig, m⟩ f.body n ends ⟨I, [], 0, H.sig.preR.length, 0, 0⟩ with
+  match walk ⟨T, pows, rd, H.res, H.sig.term, sigOf, H.sig, m, H.gargs⟩ f.body n ends ⟨I, [], 0, H.sig.preR.length, 0, 0⟩ with
   | some (p, st) => Nat.beq p n && done T st
   | none => false
 
