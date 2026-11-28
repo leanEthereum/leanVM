@@ -16,7 +16,9 @@ At `8ac1a6c36`. Classes: **A** proved and instantiated at the image (`liftProg G
 
 * "No open hypothesis": every hypothesis of the Table theorem is discharged by another Table theorem (the panic chain, `grinding_bits`, `E::square`, `Scaled::mul`, ...) or is one of the environment facts `hnext`/`hend` (written `env` below), which are `rfl` at `Rv64mc.env` (checked). The other 47 A functions rest on open leaves: the class-C contracts of `compiler_builtins`' `memcpy`/`memset`/`memmove` (223 to 225), `Vec<E>::reserve` (38), `Sponge::new`, `Scaled::new`, `induced_weight`, `ring_weight`, `eq_above`, `stack_point`, the drops of `Vec<Table>` and `Vec<BusBlock>`, `walk` and `main`; and image data facts not discharged (the `clmul_low` constant `d_c8_d07a1b83` as `DataRef.Words`, written `clmul table`; the `n_constraints`, `count_columns`, WHIR query and `linear_transpose` pi/rho/magic tables).
 * `memcpy`'s and `memmove`'s contracts (`MemcpySpec`, `MemmoveSpec`, 223 and 225) were false of their templates, which keep scratch below the entry's stack pointer (`Table/CopyScratch.lean`, by concrete runs); they now keep only the bytes apart from that stack and ask `CopyApart` of their ranges (`Spec/Runtime/Mem.lean`). For the same reason `Digest::words`' partial `spec` (`Spec/Hash/DigestWords.lean`) asks its digest apart from that stack, so `Table/Hash`'s instance of it states a contract with that precondition. `MemcpySpec` and `MemmoveSpec` stay class C, with a precondition met with bytes to copy (`copySpec_pre_inhabited`) and no run found refuting them (the pinned runs: `copies`, `memcpy_copies_aboveTop`, `memmove_copies_overlap`). `memcpy`'s partial contract under its total precondition and `Windows` follows from the total one (`Table/MemT.memcpyHolds`), but `MemcpySpec`, whose precondition has neither, does not, and no partial caller up to `main` has `Windows`; so the rows below still name `memcpy (223)`. Removing it takes a partial proof of `MemcpySpec`: `MemcpyT`'s, replayed without `Windows` and `WinOk`.
-* To check: other class-C partial contracts keep every byte outside what they write, their own stack included (`ByteFrame`), for functions that may keep scratch below their entry's stack pointer: `DigestPost` (`Spec/Hash/Keccak.lean`, used by `keccak_hash`, `Spec/Merkle/Merkle.lean`, `Spec/Runtime/Input.lean`). `Core/LocalRun.lean` runs a body without calls, so a function that calls others needs more to test.
+* `memset`'s first contract `MemsetSpec` (224) is false of its template: `memset(NEXT's address, 0, 8)` zeroes `NEXT` (track P4, `Table/MemsetScratch.memset_next_false`). Every theorem that takes `MemsetSpec` as a hypothesis is vacuous at the image until re-proved over the corrected `MemsetSpecO` (`Spec/Runtime/MemsetOwned`): the `Table/Transcript` `Duplex` section (`duplex`, `absorb`, `sample`, `absorbNonce`, `grindCheck`, `nextScalar`, `samples`) and `Table/Keccak.linearTranspose`, and their users. Their rows list it as remaining for those theorems, so summary counts must not count them as closed. The `Duplex` section and `linear_transpose` are re-proved over `MemsetSpecO` in `Table/TranscriptP8P1` and `Table/KeccakP8P1` (`Proof/Transcript/DuplexO`, `Proof/Keccak/LinearTransposeO`).
+* `DigestPost`'s frame (`Spec/Hash/Keccak.lean`) keeps every byte outside the digest, the callee's own stack included: false for `keccak_hash` at the image (`Table/DigestScratch.keccakHash_byteFrame_false`: it saves `ra` at `sp - 8` and leaves it there; refuted from the partial contract and a total one stating that slot, `Proof/Hash/KeccakHashSlotT`, since `Core/LocalRun.lean` runs no calls). Corrected second contracts keep only the bytes apart from that stack (`OffStack`): `KeccakHash.specS` (`Spec/Hash/DigestStack.lean`), `HashPair.specS`, `HashLeaf.specS`, `Root.specS` (`Spec/Merkle/MerkleStack.lean`: each has a frame and calls `keccak_hash`), `InputDigestSpecS` (`Spec/Runtime/InputStack.lean`: `Input::digest` saves six registers below its entry's stack pointer; argued from the template, not refuted by a run). Each first contract implies its second (`specS_of_spec`). No partial proof used the first contracts' frames (all five functions are class C), so no caller moves; a proof of any of them, or of a caller, uses the second contract.
+* `MemsetSpec` (224) is false at the image (`Table/MemsetScratch.memset_next_false`: `memset(NEXT's address, 0, 8)` meets `SetPre` and zeroes `NEXT`). Every `Table` theorem taking it as a hypothesis holds vacuously until moved to `MemsetSpecO` (`Spec/Runtime/MemsetOwned.lean`, destination owned): `Table/Runtime` `memset` (229), `Table/Keccak` `linearTranspose` (36), and `Table/Transcript`'s sponge chain from `duplex` up (its `hsb`, though their rows below read `none`). Their call sites pass frame slots or fresh blocks, so the move should be mechanical; not done.
 * Every template proof (`Proof/**` `ok`) has its Table instance, so B is empty. Partial proofs: `main` (stream loop, entry preconditions, `Base`: `Proof/Walk/Main{Base,Entry,Stream}.lean`), `counting_sort::<usize>` (its counting and prefix-sum loops).
 * **End theorem.** `Rv64mc.rv64_sound (hmain : MainSpec env (liftProg Gen.fns) Gen.Start.link.main.idx need) : AllDecode image ∧ Sound image` (`Final/End.lean`) and `Rv64mc.Table.Walk.rv64_sound_of_main (hmain : MainSpec Rv64mc.env (liftProg Gen.fns) Gen.Idx.Main Gen.Needs.Main) : AllDecode image ∧ Sound image`. `MainSpec env p i need := ∀ words, Holds env p i need (MainPre env words) (MainPost words)`, `MainPost`: `a0 = 0 → Verdict words`; `Sound img`: every loaded input whose run halts with `0` decodes to `(bytecode, publicInput, proof)` with `verify bytecode publicInput proof = true`. Its one hypothesis is `main`'s contract, which is class C: nothing below `main` (including `verify_execution`'s Table instance) is composed into the end theorem yet. `#print axioms` (by `lake env lean`) of `rv64_sound`, `rv64_sound_of_main`, `loaded_nonempty` and all 97 Table theorems: `[propext, Classical.choice, Quot.sound]`; the committed `#guard_msgs` guards agree. `kernel_eq` adds `Eq.refl` theorems (no `ofReduceBool`).
 * **Build.** `lake build Rv64mc` green at HEAD (6135 jobs, warm); `git status` clean, no untracked WIP.
@@ -30,7 +32,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 3 | `<alloc::raw_vec::RawVecInner>::try_allocate_in @verifier_rv64` | 47 | C | TryAllocRv64Spec | - |
+| 3 | `<alloc::raw_vec::RawVecInner>::try_allocate_in @verifier_rv64` | 47 | A | Table/AllocP8P1 `tryAllocateInRv64` | env |
 | 8 | `alloc::raw_vec::handle_error` | 5 | A | Table/Runtime `handleError` | none |
 | 9 | `alloc::raw_vec::capacity_overflow` | 2 | A | Table/Runtime `capacityOverflow` | none |
 | 10 | `<alloc::vec::Vec<_, _>>::remove::assert_failed` | 2 | A | Table/Runtime `removeAssertFailed` | none |
@@ -41,61 +43,61 @@ Family totals are `class count/instructions`.
 | 15 | `core::slice::index::slice_index_fail` | 2 | A | Table/Runtime `sliceIndexFail` | none |
 | 16 | `core::panicking::panic_bounds_check` | 2 | A | Table/Runtime `panicBoundsCheck` | none |
 | 17 | `core::panicking::panic_nounwind_fmt` | 2 | A | Table/Runtime `panicNounwindFmt` | none |
-| 37 | `<alloc::raw_vec::RawVecInner>::try_allocate_in @verifier` | 56 | C | TryAllocSpec | - |
-| 38 | `<alloc::vec::Vec<verifier::field::E>>::reserve @verifier` | 10 | C | ReserveSpec (generic in T) | - |
-| 39 | `<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<...` | 11 | A | Table/Runtime `doReserve` | env; memcpy (223) |
-| 40 | `<alloc::raw_vec::RawVecInner>::grow_amortized @verifier` | 41 | A | Table/Runtime `growAmortized` | env; memcpy (223) |
-| 41 | `<alloc::raw_vec::RawVecInner>::finish_grow @verifier` | 66 | A | Table/Runtime `finishGrow` | env; memcpy (223) |
-| 55 | `<alloc::vec::Vec<verifier::field::E> as core::clone::Clone>::clone ...` | 49 | C | CloneESpec | - |
+| 37 | `<alloc::raw_vec::RawVecInner>::try_allocate_in @verifier` | 56 | A | Table/AllocP8P1 `tryAllocateIn` (over MemsetSpecO) | env |
+| 38 | `<alloc::vec::Vec<verifier::field::E>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveE` | env |
+| 39 | `<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<...` | 11 | A | Table/Runtime `doReserve`; with memcpy: Table/RuntimeP8P1 `doReserve` | env |
+| 40 | `<alloc::raw_vec::RawVecInner>::grow_amortized @verifier` | 41 | A | Table/Runtime `growAmortized`; with memcpy: Table/RuntimeP8P1 `growAmortized` | env |
+| 41 | `<alloc::raw_vec::RawVecInner>::finish_grow @verifier` | 66 | A | Table/Runtime `finishGrow`; with memcpy: Table/RuntimeP8P1 `finishGrow` | env |
+| 55 | `<alloc::vec::Vec<verifier::field::E> as core::clone::Clone>::clone ...` | 49 | C | CloneESpec; use CloneESpecR (Spec/Runtime/CloneR): slot apart from the source | - |
 | 58 | `<verifier::field::E as alloc::vec::spec_from_elem::SpecFromElem>::f...` | 72 | C | FromElemESpec | - |
-| 62 | `<alloc::raw_vec::RawVec<verifier::bus::ColumnClaim>>::grow_one @ver...` | 15 | A | Table/Runtime `growOne_columnClaim` | env; memcpy (223) |
+| 62 | `<alloc::raw_vec::RawVec<verifier::bus::ColumnClaim>>::grow_one @ver...` | 15 | A | Table/Runtime `growOne_columnClaim`; with memcpy: Table/RuntimeP8P1 `growOne_columnClaim` | env |
 | 63 | `alloc::boxed::box_new_uninit` | 11 | A | Table/Runtime `boxNewUninit` | env |
 | 64 | `<alloc::vec::Vec<(verifier::StackWeight, verifier::field::E)>>::ext...` | 55 | D | - | - |
-| 65 | `<alloc::raw_vec::RawVec<(verifier::StackWeight, verifier::field::E)...` | 15 | A | Table/Runtime `growOne_stackClaim` | env; memcpy (223) |
+| 65 | `<alloc::raw_vec::RawVec<(verifier::StackWeight, verifier::field::E)...` | 15 | A | Table/Runtime `growOne_stackClaim`; with memcpy: Table/RuntimeP8P1 `growOne_stackClaim` | env |
 | 68 | `core::ptr::drop_glue::<alloc::vec::Vec<(verifier::StackWeight, veri...` | 1 | A | Table/Runtime `dropVecStackClaim` | none |
-| 69 | `core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<verifier::la...` | 21 | C | DropSpec | - |
-| 70 | `core::ptr::drop_glue::<verifier::layout::Layout> @verifier` | 23 | A | Table/Runtime `dropLayout` | drop Vec<Table> (71), drop Vec<BusBlock> (72) |
-| 71 | `core::ptr::drop_glue::<alloc::vec::Vec<verifier::layout::Table>> @v...` | 25 | C | DropSpec | - |
-| 72 | `core::ptr::drop_glue::<alloc::vec::Vec<verifier::layout::BusBlock>>...` | 21 | C | DropSpec | - |
+| 69 | `core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<verifier::la...` | 21 | A | Table/DropP8P1 `dropVecVecForm` | none |
+| 70 | `core::ptr::drop_glue::<verifier::layout::Layout> @verifier` | 23 | A | Table/Runtime `dropLayout`; Table/DropP8P1 `dropLayout` | none |
+| 71 | `core::ptr::drop_glue::<alloc::vec::Vec<verifier::layout::Table>> @v...` | 25 | A | Table/DropP8P1 `dropVecTable` | none |
+| 72 | `core::ptr::drop_glue::<alloc::vec::Vec<verifier::layout::BusBlock>>...` | 21 | A | Table/DropP8P1 `dropVecBusBlock` | none |
 | 73 | `core::ptr::drop_glue::<alloc::vec::Vec<verifier::layout::Form>> @ve...` | 1 | A | Table/Runtime `dropVecForm` | none |
-| 81 | `<alloc::raw_vec::RawVec<verifier::whir::GluedClaim>>::grow_one @ver...` | 15 | A | Table/Runtime `growOne_gluedClaim` | env; memcpy (223) |
+| 81 | `<alloc::raw_vec::RawVec<verifier::whir::GluedClaim>>::grow_one @ver...` | 15 | A | Table/Runtime `growOne_gluedClaim`; with memcpy: Table/RuntimeP8P1 `growOne_gluedClaim` | env |
 | 84 | `<core::option::Option<verifier::field::E> as alloc::vec::spec_from_...` | 89 | D | - | - |
 | 87 | `<[&[verifier::field::E]] as alloc::slice::Concat<verifier::field::E...` | 70 | D | - | - |
-| 91 | `<alloc::raw_vec::RawVec<verifier::field::E>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_e` | env; memcpy (223) |
-| 92 | `<alloc::raw_vec::RawVec<verifier::whir::FoldRound>>::grow_one @veri...` | 15 | A | Table/Runtime `growOne_foldRound` | env; memcpy (223) |
+| 91 | `<alloc::raw_vec::RawVec<verifier::field::E>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_e`; with memcpy: Table/RuntimeP8P1 `growOne_e` | env |
+| 92 | `<alloc::raw_vec::RawVec<verifier::whir::FoldRound>>::grow_one @veri...` | 15 | A | Table/Runtime `growOne_foldRound`; with memcpy: Table/RuntimeP8P1 `growOne_foldRound` | env |
 | 106 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_extend::Sp...` | 34 | D | - | - |
 | 110 | `<[alloc::vec::Vec<verifier::field::E>] as alloc::slice::Concat<veri...` | 66 | D | - | - |
-| 115 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>>>::reserv...` | 10 | C | ReserveSpec (generic in T) | - |
-| 117 | `<alloc::vec::Vec<verifier::field::K>>::reserve @verifier` | 10 | C | ReserveSpec (generic in T) | - |
-| 118 | `<alloc::raw_vec::RawVec<verifier::field::K>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_k` | env; memcpy (223) |
-| 124 | `<alloc::vec::Vec<u8>>::reserve @verifier` | 10 | C | ReserveSpec (generic in T) | - |
-| 125 | `<alloc::raw_vec::RawVec<u64>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_u64` | env; memcpy (223) |
-| 129 | `<alloc::raw_vec::RawVec<usize>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_usize` | env; memcpy (223) |
+| 115 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>>>::reserv...` | 10 | A | Table/AllocP8P1 `reserveOptionE` | env |
+| 117 | `<alloc::vec::Vec<verifier::field::K>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveK` | env |
+| 118 | `<alloc::raw_vec::RawVec<verifier::field::K>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_k`; with memcpy: Table/RuntimeP8P1 `growOne_k` | env |
+| 124 | `<alloc::vec::Vec<u8>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveU8` | env |
+| 125 | `<alloc::raw_vec::RawVec<u64>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_u64`; with memcpy: Table/RuntimeP8P1 `growOne_u64` | env |
+| 129 | `<alloc::raw_vec::RawVec<usize>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_usize`; with memcpy: Table/RuntimeP8P1 `growOne_usize` | env |
 | 141 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>> as alloc...` | 74 | D | - | - |
 | 142 | `core::array::try_from_fn::<core::ops::try_trait::NeverShortCircuit<...` | 110 | D | - | - |
 | 143 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_...` | 106 | D | - | - |
-| 147 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<verifier::field::E>, alloc...` | 15 | A | Table/Runtime `growOne_vecEVecE` | env; memcpy (223) |
+| 147 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<verifier::field::E>, alloc...` | 15 | A | Table/Runtime `growOne_vecEVecE`; with memcpy: Table/RuntimeP8P1 `growOne_vecEVecE` | env |
 | 153 | `<[usize; 2]>::try_map::<core::ops::try_trait::NeverShortCircuit<ver...` | 114 | D | - | - |
 | 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | D | - | - |
 | 159 | `<verifier::layout::Form as alloc::vec::spec_from_elem::SpecFromElem...` | 188 | D | - | - |
 | 160 | `<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_from_e...` | 75 | D | - | - |
 | 165 | `<alloc::vec::Vec<usize> as core::clone::Clone>::clone @verifier` | 49 | D | - | - |
-| 166 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<usize>, verifier::field::E...` | 15 | A | Table/Runtime `growOne_vecUsizeE` | env; memcpy (223) |
+| 166 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<usize>, verifier::field::E...` | 15 | A | Table/Runtime `growOne_vecUsizeE`; with memcpy: Table/RuntimeP8P1 `growOne_vecUsizeE` | env |
 | 168 | `<alloc::vec::Vec<verifier::layout::Form> as core::clone::Clone>::cl...` | 142 | D | - | - |
-| 169 | `<alloc::vec::Vec<verifier::layout::Form>>::reserve @verifier` | 10 | C | ReserveSpec (generic in T) | - |
+| 169 | `<alloc::vec::Vec<verifier::layout::Form>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveForm` | env |
 | 171 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 62 | D | - | - |
 | 172 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 39 | D | - | - |
-| 173 | `<alloc::vec::Vec<usize>>::reserve @verifier` | 10 | C | ReserveSpec (generic in T) | - |
+| 173 | `<alloc::vec::Vec<usize>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveUsize` | env |
 | 176 | `<alloc::vec::Vec<verifier::layout::BusBlock>>::extend_trusted::<cor...` | 73 | D | - | - |
-| 178 | `<alloc::vec::Vec<verifier::layout::BusBlock>>::reserve @verifier` | 10 | C | ReserveSpec (generic in T) | - |
+| 178 | `<alloc::vec::Vec<verifier::layout::BusBlock>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveBusBlock` | env |
 | 183 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 78 | D | - | - |
 | 199 | `<[&[verifier::layout::Form]] as alloc::slice::Concat<verifier::layo...` | 80 | D | - | - |
-| 201 | `<alloc::raw_vec::RawVec<alloc::vec::Vec<verifier::layout::Form>>>::...` | 15 | A | Table/Runtime `growOne_vecForm` | env; memcpy (223) |
+| 201 | `<alloc::raw_vec::RawVec<alloc::vec::Vec<verifier::layout::Form>>>::...` | 15 | A | Table/Runtime `growOne_vecForm`; with memcpy: Table/RuntimeP8P1 `growOne_vecForm` | env |
 | 202 | `<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_extend...` | 127 | D | - | - |
 | 206 | `<[core::mem::maybe_uninit::MaybeUninit<verifier::layout::Form>] as ...` | 1 | D | - | - |
 | 212 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 35 | C | Spec/Transcript/ScalarsIter | - |
-| 221 | `<alloc::raw_vec::RawVec<(verifier::field::K, alloc::vec::Vec<u16>)>...` | 15 | A | Table/Runtime `growOne_kVecU16` | env; memcpy (223) |
-| 222 | `<alloc::raw_vec::RawVec<u16>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_u16` | env; memcpy (223) |
+| 221 | `<alloc::raw_vec::RawVec<(verifier::field::K, alloc::vec::Vec<u16>)>...` | 15 | A | Table/Runtime `growOne_kVecU16`; with memcpy: Table/RuntimeP8P1 `growOne_kVecU16` | env |
+| 222 | `<alloc::raw_vec::RawVec<u16>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_u16`; with memcpy: Table/RuntimeP8P1 `growOne_u16` | env |
 
 ### Entry, guest, C memory (A 9/63, C 5/812)
 
@@ -105,16 +107,16 @@ Family totals are `class count/instructions`.
 | 1 | `verifier_rv64::halt` | 4 | A | Table/Runtime `halt` | none |
 | 2 | `__rustc::rust_begin_unwind` | 2 | A | Table/Runtime `rustBeginUnwind` | none |
 | 4 | `<verifier_rv64::Input>::word` | 12 | A | Table/Runtime `inputWord` | none |
-| 5 | `<verifier_rv64::Input>::digest` | 92 | C | InputDigestSpec | - |
+| 5 | `<verifier_rv64::Input>::digest` | 92 | C | InputDigestSpec; use InputDigestSpecS (Spec/Runtime/InputStack): the first's frame keeps its own stack and its reader may lie in that stack | - |
 | 6 | `<verifier_rv64::Bump as core::alloc::global::GlobalAlloc>::alloc` | 17 | A | Table/Runtime `alloc` | env |
 | 7 | `main` | 287 | C | MainSpec (Final/MainSpec); partial proof: Proof/Walk/Main{Base,Entry,Stream} | - |
-| 223 | `compiler_builtins::mem::memcpy` | 127 | C | MemcpySpec | - |
-| 224 | `compiler_builtins::mem::memset` | 38 | C | MemsetSpec | - |
-| 225 | `compiler_builtins::mem::memmove` | 268 | C | MemmoveSpec | - |
+| 223 | `compiler_builtins::mem::memcpy` | 127 | A | Table/RuntimeP8P1 `builtinMemcpy` | none |
+| 224 | `compiler_builtins::mem::memset` | 38 | A | MemsetSpec false (a destination at `NEXT` or in the static data); MemsetSpecO (Spec/Runtime/MemsetOwned): Table/RuntimeP8P1 `builtinMemset` | none |
+| 225 | `compiler_builtins::mem::memmove` | 268 | A | Table/RuntimeP8P1 `builtinMemmove` | none |
 | 226 | `memcmp` | 12 | A | Table/Runtime `memcmp` | none |
-| 227 | `memcpy` | 2 | A | Table/Runtime `memcpy` | memcpy (223) |
-| 228 | `memmove` | 2 | A | Table/Runtime `memmove` | memmove (225) |
-| 229 | `memset` | 2 | A | Table/Runtime `memset` | memset (224) |
+| 227 | `memcpy` | 2 | A | Table/Runtime `memcpy`; Table/RuntimeP8P1 `memcpy` | none |
+| 228 | `memmove` | 2 | A | Table/Runtime `memmove`; Table/RuntimeP8P1 `memmove` | none |
+| 229 | `memset` | 2 | A | Table/Runtime `memset`; over MemsetSpecO: Table/RuntimeP8P1 `memset` | none |
 
 ### Verifier (lib.rs) (A 2/85, C 4/996)
 
@@ -122,7 +124,7 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 42 | `verifier::walk` | 762 | C | Spec/Walk/Execution | - |
 | 47 | `verifier::read_ood` | 50 | C | Spec/Whir/Transcript readOodSpec | - |
-| 66 | `verifier::verify_stacked_opening` | 101 | C | Spec/Whir/StackedOpening spec | - |
+| 66 | `verifier::verify_stacked_opening` | 101 | C | Spec/Whir/StackedOpening spec (false: writes the root); use specR (Spec/Whir/StackedOpeningR) | - |
 | 88 | `verifier::verify_stacked_opening::{closure#1} @verifier` | 83 | C | Spec/Whir/StackedOpening basisSpec | - |
 | 99 | `<verifier::StackWeight>::evaluate` | 83 | A | Table/Whir `stackWeightEvaluate` | clmul table; ring_weight (103); eq_above (101) |
 | 214 | `verifier::verify_execution` | 2 | A | Table/Walk `verifyExecution` | walk (42) |
@@ -131,8 +133,8 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 48 | `verifier::bus::verify_bus_balance` | 949 | C | Spec/Bus/VerifyBusBalance | - |
-| 54 | `verifier::bus::table_sumcheck` | 517 | C | Spec/Bus/TableSumcheck | - |
+| 48 | `verifier::bus::verify_bus_balance` | 949 | C | Spec/Bus/VerifyBusBalance (unprovable: no `ProofSafe`, reads apart from writes missing); use VerifyBusBalance.specR (Spec/Bus/BusR) | - |
+| 54 | `verifier::bus::table_sumcheck` | 517 | C | Spec/Bus/TableSumcheck (unprovable: no `ProofSafe`, transcript may overlap the stack arguments); use TableSumcheck.specR (Spec/Bus/BusR) | - |
 | 130 | `<verifier::bus::ColumnClaim>::on_stack` | 45 | A | Table/Bus `onStack` | stack_point (131) |
 | 150 | `verifier::bus::bus_layout` | 147 | D | - | - |
 | 151 | `verifier::bus::bus_grinding_bits` | 10 | A | Table/Bus `busGrindingBits` | none |
@@ -149,29 +151,29 @@ Family totals are `class count/instructions`.
 | 216 | `verifier::bytecode::is_valid_encoding_of_a_leanisa_program` | 287 | A | Table/Bytecode `isValidEncoding` | none |
 | 217 | `verifier::bytecode::block_members` | 123 | D | - | - |
 | 218 | `verifier::bytecode::group_by_word` | 193 | D | - | - |
-| 219 | `verifier::bytecode::counting_sort::<usize, verifier::bytecode::bloc...` | 130 | C | Spec/Bytecode/CountingSortUsize; partial proof: two loops (Proof/Bytecode/CountingSortUsize) | - |
+| 219 | `verifier::bytecode::counting_sort::<usize, verifier::bytecode::bloc...` | 130 | C | Spec/Bytecode/CountingSortUsize; partial proof: two loops (Proof/Bytecode/CountingSortUsize); use CountingSortUsize.specR (Spec/Bytecode/CountingSortUsizeR): slot in the frame | - |
 | 220 | `verifier::bytecode::counting_sort::<(u64, u16), verifier::bytecode:...` | 105 | D | - | - |
 
 ### Verifier.Field (A 11/933, C 3/345, D 10/557)
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 18 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 62 | D | - | - |
+| 18 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 62 | A | Table/FieldP8P3 `eSumNovelW` (windowed, from `eSumNovelF`, `Proof/Field/ESumNovelW`) | clmul table |
 | 19 | `verifier::field::base_mul` | 8 | A | Table/Field `baseMul` | clmul table |
 | 20 | `verifier::field::clmul` | 156 | A | Table/Field `clmul` | clmul table |
 | 21 | `verifier::field::reduce` | 14 | A | Table/Field `reduce` | none |
 | 22 | `verifier::field::clmul_low` | 72 | A | Table/Field `clmulLow` | clmul table |
 | 23 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 67 | D | - | - |
-| 24 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 60 | D | - | - |
+| 24 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 60 | A | Table/FieldP8P3 `eSumBlockW` (windowed, from `eSumBlockF`, `Proof/Field/ESumBlockW`; the inner sum through `eSumU16F`) | clmul table |
 | 25 | `<verifier::field::E as core::ops::arith::Mul>::mul` | 61 | A | Table/Field `eMul` | clmul table |
-| 26 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 30 | D | - | - |
-| 27 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 79 | D | - | - |
-| 29 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 51 | D | - | - |
-| 30 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 36 | C | Spec/Field/ESumBits | - |
-| 31 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 35 | D | - | - |
-| 32 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::op...` | 69 | D | - | - |
-| 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | D | - | - |
-| 34 | `<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<allo...` | 32 | D | - | - |
+| 26 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 30 | A | Table/FieldP8P3 `eSumU16W` (windowed, from the functional total `eSumU16F`, `Proof/Field/ESumU16W`) | none |
+| 27 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 79 | A | Table/FieldP8P3 `eSumLaneW` (windowed, from `eSumLaneF`, `Proof/Field/ESumLaneW`; the sum where every `dot` has a value) | clmul table; the caller owes `lacc`'s relation to `atLocalRust` and the zip length word `n = 25` |
+| 29 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 51 | A | Table/FieldP8P3 `eSumProjectW` (windowed, from `eSumProjectF`, `Proof/Field/ESumProjectW`) | data: RMFE_PROJECT table (InData) |
+| 30 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 36 | A | Table/FieldP8P3 `eSumEmbedBitsW` (`Spec/Field/ESumBits`'s contract windowed, with the safety precondition; from `eSumEmbedBitsF`, `Proof/Field/ESumEmbedBitsW`; `ESumBits.spec` itself, windows-free, is not proved) | none |
+| 31 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 35 | A | Table/FieldP8P3 `eSumRcBitsW` (windowed, from `eSumRcBitsF`, `Proof/Field/ESumRcBitsW`) | none |
+| 32 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::op...` | 69 | A | Table/FieldP8P3 `eSumRangeW` (windowed, from `eSumRangeF`, `Proof/Field/ESumRangeW`; the inner sum through `eSumProjectF`) | clmul table; data: RMFE_PROJECT table (InData) |
+| 33 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 72 | A | Table/FieldP8P3 `eSumFormW` (windowed, from `eSumFormF`, `Proof/Field/ESumFormW`) | clmul table |
+| 34 | `<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<allo...` | 32 | A | Table/FieldP8P3 `sumChainW` (windowed, from `sumChainF`, `Proof/Field/SumChainW`) | none |
 | 35 | `<verifier::field::E>::sum::<core::iter::adapters::copied::Copied<co...` | 19 | A | Table/Field `eSumCopied` | none |
 | 53 | `verifier::field::powers` | 87 | A | Table/FieldP8P0 `powersW` (windowed, `Proof/Bridge/PowersW`, of `Spec/Field/Powers`'s post) | env; clmul table |
 | 95 | `<verifier::field::Scaled>::mul` | 177 | A | Table/Field `scaledMul` | none |
@@ -186,17 +188,17 @@ Family totals are `class count/instructions`.
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
 | 46 | `<verifier::hash::Digest>::from_halves` | 61 | A | Table/Hash `digestFromHalves` | none |
-| 56 | `<verifier::hash::Digest>::halves` | 19 | A | Table/Hash `digestHalves` | memcpy (223) |
-| 114 | `verifier::hash::keccak_f` | 391 | C | Spec/Hash/KeccakF | - |
-| 122 | `verifier::hash::keccak_hash` | 136 | C | Spec/Hash/Keccak | - |
-| 123 | `verifier::hash::xor_block` | 430 | C | Spec/Hash/Keccak | - |
-| 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/Hash `digestWords` | memcpy (223) |
+| 56 | `<verifier::hash::Digest>::halves` | 19 | A | Table/Hash `digestHalves`; with memcpy: Table/HashP8P1 `digestHalves` | none |
+| 114 | `verifier::hash::keccak_f` | 391 | A | Table/HashP8P2 `keccakFW` (windowed, `Proof/Bridge/KeccakFW`), from the functional total contract `keccakFT2` (`Proof/Hash/KeccakF/`) | env; keccak tables (`Final/EnvFacts` `hk`); the windows-free `KeccakF.spec`, which `duplex` (113) and `Table/TranscriptP8P1` take as a hypothesis, is not proved |
+| 122 | `verifier::hash::keccak_hash` | 136 | C | Spec/Hash/Keccak (false: Table/DigestScratch); use KeccakHash.specS (Spec/Hash/DigestStack) | - |
+| 123 | `verifier::hash::xor_block` | 430 | A | Table/HashP8P2 `xorBlock`, under the corrected contract `XorBlock.specR` (`Spec/Hash/XorBlockR`, the block `Owned`; `XorBlock.spec` is false: `Table/XorBlockScratch`) | none |
+| 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/HashP8P1 `digestWords` (windows-free, with memcpy proved); Table/HashP8P2 `digestWordsW` (windowed, `Proof/Bridge/DigestWordsW`); Table/Hash `digestWords` (over memcpy (223)) | none |
 
 ### Verifier.Keccak (A 1/196, C 1/132, D 3/1315)
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 36 | `verifier::keccak::linear_transpose::<verifier::field::E> @verifier` | 196 | A | Table/Keccak `linearTranspose` | env; memset (224); Vec<E>::reserve (38); data: pi, rho, magic tables |
+| 36 | `verifier::keccak::linear_transpose::<verifier::field::E> @verifier` | 196 | A | Table/Keccak `linearTranspose`; over MemsetSpecO, with reserve: Table/KeccakP8P1 `linearTranspose` | env; data: pi, rho, magic tables (the old theorem also memset (224, the false MemsetSpec), Vec<E>::reserve (38)) |
 | 60 | `verifier::keccak::verify_keccak` | 626 | D | - | - |
 | 138 | `verifier::keccak::verify_layer` | 481 | D | - | - |
 | 139 | `verifier::keccak::open` | 208 | D | - | - |
@@ -206,7 +208,7 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 45 | `verifier::layout::build_layout` | 509 | C | Spec/Layout/BuildLayout | - |
+| 45 | `verifier::layout::build_layout` | 509 | C | Spec/Layout/BuildLayout; use BuildLayout.specR (Spec/Layout/BuildLayoutR): slot in the frame | - |
 | 49 | `<verifier::layout::Table>::n_constraints` | 11 | A | Table/Layout `nConstraints` | data: n_constraints table |
 | 57 | `<verifier::layout::Layout>::committed` | 21 | A | Table/Layout `committed` | none |
 | 145 | `<verifier::layout::Table>::constraints` | 11 | D | - | - |
@@ -251,39 +253,39 @@ Family totals are `class count/instructions`.
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 119 | `<verifier::merkle::MerklePath>::root` | 144 | C | Spec/Merkle/Merkle | - |
-| 120 | `verifier::merkle::hash_leaf` | 53 | C | Spec/Merkle/Merkle | - |
-| 121 | `verifier::merkle::hash_pair` | 111 | C | Spec/Merkle/Merkle | - |
+| 119 | `<verifier::merkle::MerklePath>::root` | 144 | C | Spec/Merkle/Merkle; use Root.specS (Spec/Merkle/MerkleStack): the first's frame keeps its own stack | - |
+| 120 | `verifier::merkle::hash_leaf` | 53 | C | Spec/Merkle/Merkle; use HashLeaf.specS (Spec/Merkle/MerkleStack): the first's frame keeps its own stack | - |
+| 121 | `verifier::merkle::hash_pair` | 111 | C | Spec/Merkle/Merkle; use HashPair.specS (Spec/Merkle/MerkleStack): the first's frame keeps its own stack | - |
 
 ### Verifier.Multilinear (A 8/336, C 6/546)
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 28 | `verifier::multilinear::dot` | 44 | A | Table/Multilinear `dot` | none |
-| 59 | `verifier::multilinear::multilinear_eval::<verifier::field::K> @veri...` | 110 | C | Spec/Multilinear/MultilinearEvalK | unprovable as stated: the image's copy is specialized to `walk`'s call and takes two `K`s (`a1`, `a2`) and one `E` (`a3`, `a4`) by value, while `Pre` reads slices; a functional contract for `walk`'s public-input claim must be restated over the passed values |
+| 28 | `verifier::multilinear::dot` | 44 | A | Table/Multilinear `dot`; over owned slices (`DotOwn.PreOwn`: frame slices, empty vectors): Table/MultilinearP8p4 `dotOwn` (Proof/Multilinear/DotOwn) | none (clmul table) |
+| 59 | `verifier::multilinear::multilinear_eval::<verifier::field::K> @veri...` | 110 | C | Spec/Multilinear/MultilinearEvalK (unprovable); use MultilinearEvalKV.spec (Spec/Multilinear/MultilinearEvalKV): the two `K`s in `a1`, `a2` and the point's `E` in `a3`, `a4` by value | - |
 | 90 | `verifier::multilinear::multilinear_eval::<verifier::field::E> @veri...` | 146 | C | Spec/Multilinear/MultilinearEvalE | - |
 | 93 | `<verifier::multilinear::Scaler>::new` | 9 | A | Table/Multilinear `scalerNew` | Scaled::new (96) |
 | 94 | `<verifier::multilinear::Scaler>::mul` | 17 | A | Table/Multilinear `scalerMul` | none |
-| 98 | `verifier::multilinear::eq_eval` | 40 | A | Table/Field `eqEval` | clmul table |
+| 98 | `verifier::multilinear::eq_eval` | 40 | A | Table/Field `eqEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `eqEvalOwn` (Proof/Multilinear/EqEvalOwn) | clmul table |
 | 101 | `<verifier::multilinear::Placement>::eq_above` | 34 | A | Table/MultilinearP8P0 `eqAboveW` (windowed, `Proof/Bridge/EqAboveW`, of `Spec/Multilinear/EqAbove`'s post) | env; clmul table |
-| 102 | `verifier::multilinear::selector_point` | 67 | A | Table/Multilinear `selectorPoint` | env; Vec<E>::reserve (38) |
-| 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval` | none |
+| 102 | `verifier::multilinear::selector_point` | 67 | A | Table/Multilinear `selectorPoint`; Table/MultilinearP8P1 `selectorPoint` | env |
+| 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `polyEvalOwn` (Proof/Multilinear/PolyEvalOwn) | none |
 | 131 | `<verifier::multilinear::Placement>::stack_point` | 32 | C | Spec/Multilinear/StackPoint | - |
-| 137 | `verifier::multilinear::eq_kernel` | 102 | C | Spec/Multilinear/EqKernel | - |
-| 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle` | none |
-| 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight` | none |
+| 137 | `verifier::multilinear::eq_kernel` | 102 | C | Spec/Multilinear/EqKernel (false: slot may overlap the point); use EqKernel.specR (Spec/Multilinear/EqKernelR) | - |
+| 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `indexMleOwn` (Proof/Multilinear/IndexMleOwn) | none |
+| 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `paddingWeightOwn` (Proof/Multilinear/PaddingWeightOwn) | none |
 | 174 | `verifier::multilinear::stack_offsets` | 122 | C | Spec/Multilinear/StackOffsets | - |
 
 ### Verifier.RingSwitch (A 3/69, C 4/408)
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 61 | `verifier::ring_switch::ring_switch` | 77 | C | Spec/Whir/RingSwitch switchSpec | - |
+| 61 | `verifier::ring_switch::ring_switch` | 77 | C | Spec/Whir/RingSwitch switchSpec (unprovable: no `ProofSafe`); use switchSpecR (Spec/Whir/RingSwitchR) | - |
 | 100 | `<verifier::ring_switch::RingWeight>::evaluate` | 10 | A | Table/Whir `ringWeightEvaluate` | ring_weight (103) |
 | 103 | `verifier::ring_switch::ring_weight` | 106 | C | Spec/Whir/RingWeight spec | - |
-| 133 | `verifier::ring_switch::ring_coefficients` | 116 | C | Spec/Whir/RingSwitch coefficientsSpec | - |
-| 134 | `verifier::ring_switch::ring_target` | 109 | C | Spec/Whir/RingSwitch targetSpec | - |
-| 135 | `verifier::ring_switch::ring_psi` | 46 | A | Table/Whir `ringPsi` | clmul table |
+| 133 | `verifier::ring_switch::ring_coefficients` | 116 | C | Spec/Whir/RingSwitch coefficientsSpec (wrong registers); use coefficientsSpecR (Spec/Whir/RingSwitchR): `f` in `a1`, `g` in `a2`, `a3` | - |
+| 134 | `verifier::ring_switch::ring_target` | 109 | C | Spec/Whir/RingSwitch targetSpec (wrong registers); use targetSpecR (Spec/Whir/RingSwitchR): `s` in `a0`, `a1`, `f` in `a2`, `g` in `a3`, `a4` | - |
+| 135 | `verifier::ring_switch::ring_psi` | 46 | A | Table/Whir `ringPsi`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `ringPsiOwn` (Proof/Whir/RingPsiOwn) | clmul table |
 | 136 | `verifier::ring_switch::frobenius_8` | 13 | A | Table/Whir `frobenius8` | none |
 
 ### Verifier.Transcript (A 11/435, C 5/557)
@@ -293,32 +295,32 @@ Family totals are `class count/instructions`.
 | 43 | `<verifier::transcript::Transcript>::new` | 20 | A | Table/Transcript `new` | Sponge::new (213) |
 | 44 | `<verifier::transcript::Transcript>::next_scalars` | 97 | C | Spec/Transcript/NextScalars | - |
 | 50 | `verifier::transcript::grinding_bits` | 88 | A | Table/Transcript `grindingBits` | none |
-| 51 | `<verifier::transcript::Transcript>::grind_check` | 42 | A | Table/Transcript `grindCheck` | none |
-| 52 | `<verifier::transcript::Sponge>::sample` | 19 | A | Table/Transcript `sample` | none |
+| 51 | `<verifier::transcript::Transcript>::grind_check` | 42 | A | Table/Transcript `grindCheck`; over MemsetSpecO: Table/TranscriptP8P1 `grindCheck` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
+| 52 | `<verifier::transcript::Sponge>::sample` | 19 | A | Table/Transcript `sample`; over MemsetSpecO: Table/TranscriptP8P1 `sample` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 67 | `<verifier::transcript::Transcript>::finish` | 13 | A | Table/Transcript `finish` | none |
-| 78 | `<verifier::transcript::Transcript>::merkle` | 148 | C | Spec/Transcript/Merkle | - |
-| 85 | `verifier::transcript::sumcheck` | 116 | C | Spec/Transcript/Sumcheck | - |
-| 107 | `<verifier::transcript::Transcript>::sumcheck_round_poly` | 159 | C | Spec/Transcript/SumcheckRoundPoly | - |
-| 109 | `<verifier::transcript::Transcript>::next_scalar` | 34 | A | Table/Transcript `nextScalar` | none |
+| 78 | `<verifier::transcript::Transcript>::merkle` | 148 | C | Spec/Transcript/Merkle; use Merkle.specR (Spec/Transcript/MerkleR): root apart from the transcript | - |
+| 85 | `verifier::transcript::sumcheck` | 116 | C | Spec/Transcript/Sumcheck (unmeetable at 3 static sites); use Sumcheck.specS (Spec/Transcript/SumcheckS) | - |
+| 107 | `<verifier::transcript::Transcript>::sumcheck_round_poly` | 159 | C | Spec/Transcript/SumcheckRoundPoly (unmeetable from the static sites); use SumcheckRoundPoly.specS (Spec/Transcript/SumcheckS) | - |
+| 109 | `<verifier::transcript::Transcript>::next_scalar` | 34 | A | Table/Transcript `nextScalar`; over MemsetSpecO: Table/TranscriptP8P1 `nextScalar` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 111 | `<verifier::transcript::Transcript>::next` | 19 | A | Table/Transcript `next` | none |
-| 112 | `<verifier::transcript::Sponge>::absorb` | 43 | A | Table/Transcript `absorb` | none |
-| 113 | `<verifier::transcript::Sponge>::duplex` | 68 | A | Table/Transcript `duplex` | none |
-| 132 | `<verifier::transcript::Transcript>::samples` | 68 | A | Table/Transcript `samples` | env; Vec<E>::reserve (38) |
-| 149 | `<verifier::transcript::Sponge>::absorb_nonce` | 21 | A | Table/Transcript `absorbNonce` | none |
+| 112 | `<verifier::transcript::Sponge>::absorb` | 43 | A | Table/Transcript `absorb`; over MemsetSpecO: Table/TranscriptP8P1 `absorb` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
+| 113 | `<verifier::transcript::Sponge>::duplex` | 68 | A | Table/Transcript `duplex`; over MemsetSpecO: Table/TranscriptP8P1 `duplex` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
+| 132 | `<verifier::transcript::Transcript>::samples` | 68 | A | Table/Transcript `samples`; over MemsetSpecO, with memcpy and reserve: Table/TranscriptP8P1 `samples` | env; keccak_f |
+| 149 | `<verifier::transcript::Sponge>::absorb_nonce` | 21 | A | Table/Transcript `absorbNonce`; over MemsetSpecO: Table/TranscriptP8P1 `absorbNonce` | keccak_f (the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 213 | `<verifier::transcript::Sponge>::new` | 37 | C | Spec/Transcript/SpongeNew | - |
 
 ### Verifier.Whir (A 2/52, C 11/1977, D 1/79)
 
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
-| 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec | - |
+| 74 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 928 | C | Spec/Whir/StackedOpening whirSpec (false: writes the root); use whirSpecR (Spec/Whir/StackedOpeningR) | - |
 | 75 | `verifier::whir::derive_config` | 150 | C | Spec/Whir/DeriveConfig | - |
 | 76 | `<verifier::whir::Subspace>::new` | 80 | C | Spec/Whir/Subspace newSpec | - |
 | 77 | `verifier::whir::sample_queries` | 139 | C | Spec/Whir/Transcript sampleQueriesSpec | - |
 | 79 | `<verifier::whir::Subspace>::at` | 96 | C | Spec/Whir/Subspace atSpec | - |
 | 80 | `verifier::whir::novel_eval` | 35 | C | Spec/Whir/Subspace evalSpec | - |
 | 82 | `verifier::whir::ext_row` | 57 | C | Spec/Whir/ExtRow | - |
-| 83 | `verifier::whir::fold_row` | 104 | C | Spec/Whir/FoldRow | - |
+| 83 | `verifier::whir::fold_row` | 104 | C | Spec/Whir/FoldRow; use FoldRow.specR (Spec/Whir/FoldRowR): header in the frame, buffer apart from the rounds | - |
 | 86 | `verifier::whir::verify_whir::<verifier::verify_stacked_opening::{cl...` | 79 | D | - | - |
 | 89 | `<verifier::whir::GluedWeight>::evaluate` | 31 | A | Table/Whir `gluedWeightEvaluate` | clmul table; induced_weight (97) |
 | 97 | `verifier::whir::induced_weight` | 115 | C | Spec/Whir/InducedWeight | - |

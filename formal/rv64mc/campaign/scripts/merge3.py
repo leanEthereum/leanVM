@@ -3,7 +3,8 @@
 line). Run from formal/rv64mc during a merge (MERGE_HEAD set): `python3 campaign/scripts/merge3.py`.
 
 Per conflicting line, matched between the two sides by its key (a status row by its index, a bullet by its start):
-* a status row: the side whose row says `yes` (ours when both or neither);
+* a status row (total-status' `| height | idx |`, status' `| idx | `name` |`): the side whose row says `yes`
+  (ours when both or neither); in status.md the side whose row changed from the base;
 * README's `Table/` list: ours, with theirs' new backticked names appended before the closing text;
 * any other line: a three-way merge by sentences against the merge base, keeping ours' sentences and inserting
   theirs' new ones after their predecessor (a sentence both sides struck or rewrote stays ours').
@@ -23,7 +24,7 @@ def base(p):
         return []
 
 def key(l):
-    m = re.match(r'\| \d+ \| (\d+) \|', l)
+    m = re.match(r'\| \d+ \| (\d+) \|', l) or re.match(r'\| (\d+) \| `', l)
     if m:
         return ('row', m.group(1))
     return ('b', l.replace('~~', '')[:70])
@@ -75,7 +76,13 @@ def resolve(p):
             k = key(l)
             t = tk.get(k, l)
             if k[0] == 'row':
-                out.append(t if ('| yes |' in t and '| yes |' not in l) else l)
+                b = bk.get(k)
+                if '| yes |' in t and '| yes |' not in l:
+                    out.append(t)
+                elif b is not None and l == b:
+                    out.append(t)
+                else:
+                    out.append(l)
             else:
                 out.append(merge_line(bk.get(k), l, t))
         out += [l for l in T if key(l) not in ok]
