@@ -303,8 +303,8 @@ theorem outer (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       rw [Nat.mod_eq_of_lt (by omega)] at h1; omega
     exact inner env p i L hp hL hnU hnP hmul hpanic hstop hstk hal hW hnx htab hwm ham (htd.mono _ hj)
       (htd.mown _ hj) hce hcl hco hpk.down _ _ _
-      ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, h21, h20, hd1, hM⟩, by simp only [Tactic.rf]; rw [BitVec.toNat_ofNat]; omega,
-        hl1, le_rfl, by simp only [Tactic.rf]; omega⟩, rfl, rfl,
+      ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, h21, h20, hd1, hM⟩,
+        by simp only [Tactic.rf]; rw [BitVec.toNat_ofNat]; omega, hl1, le_rfl, by simp only [Tactic.rf]; omega⟩, rfl, rfl,
         by simp only [Tactic.rf, Nat.sub_self]; rfl, by simp only [Tactic.rf, Nat.sub_self]; rfl⟩
 
 end Rv64mc.Proof.Field.ESumFormW
