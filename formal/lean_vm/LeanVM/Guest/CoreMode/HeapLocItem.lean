@@ -254,6 +254,143 @@ theorem cov_run (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : witItem T x 
       exact hiLe_constFact (by simp [dec_const h0 hq]) (by simp [dec_const h0 hq]; unfold capE; omega)
         (by unfold capE; omega) (by simp [dec_const h0 hq]; simp at hle; omega) hF
 
+/-! ## Rows a statement defines -/
+
+/-- A power of `g` cancels. -/
+theorem gpow_cancel {a b : E} {n : ℕ} (h : a * ofK (addressOfIndex n) = b * ofK (addressOfIndex n)) : a = b :=
+  mul_right_cancel₀ (fun h0 ↦ gpow_ne_zero n (ofK_injective (h0.trans ofK_zero.symm))) h
+
+/-- What a defining item says of the `E` row `r1`: below the count, of scope `X`, its fact holding. -/
+def EDef (T : Tabs) (S : Sem) (x r1 : ℕ) : Prop :=
+  r1 < T.nE ∧ lane T.E (3 * r1 + 2) = fld x 233 18446744073709551616 ∧ ∀ W, (envOf T r1).Holds S.rd W S.σ
+
+/-- **A product** (kind 8, `mul d a b`, `c = pk3 d a b`): `E[r1]` is `d`'s monomial where `d = a·b`. -/
+theorem defE_mul (hp : prodsOk T = true) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 8 q r1 c = true)
+    (hev : S.σ (V.n (c % 2097152)) = S.σ (V.n (c / 2097152 % 2097152)) * S.σ (V.n (c / 4398046511104))) :
+    EDef T S x r1 := by
+  unfold defItem at h
+  simp only [natSeq_eq, show Nat.beq 8 7 = false from rfl, show Nat.beq 8 8 = true from rfl, Bool.cond_false,
+    Bool.cond_true, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := h
+  refine ⟨blt_t h1, beq_t h2, fun W ↦ HFact.env_of_valW ?_⟩
+  rw [beq_t h3, valW_isM hp h6 (by simpa [nmod, nadd] using beq_t h7), pow_one, ← hG.env h4, ← hG.env h5]
+  exact hev
+
+/-- **A copy** (kind 9, `c = pk2 d s`): `E[r1]` is `d`'s monomial where `d = s`. -/
+theorem defE_copy (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 9 q r1 c = true)
+    (hev : S.σ (V.n (c % 2097152)) = S.σ (V.n (c / 2097152))) : EDef T S x r1 := by
+  unfold defItem at h
+  simp only [natSeq_eq, show Nat.beq 9 7 = false from rfl, show Nat.beq 9 8 = false from rfl,
+    show Nat.beq 9 9 = true from rfl, Bool.cond_false, Bool.cond_true, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
+  refine ⟨blt_t h1, beq_t h2, fun W ↦ HFact.env_of_valW ?_⟩
+  rw [beq_t h3, beq_t h5, ← hG.env h4]
+  exact hev
+
+/-- **A constant** (kind 10, `const J (g^c)`): `E[r1]` is `J`'s monomial `g^c`. -/
+theorem defE_const (h0 : B0 T) {x r1 c : ℕ} (h : defItem T x 10 q r1 c = true)
+    (hev : S.σ (V.n (fld x 169 18446744073709551616)) = ofK (addressOfIndex c)) : EDef T S x r1 := by
+  unfold defItem at h
+  simp only [natSeq_eq, show Nat.beq 10 7 = false from rfl, show Nat.beq 10 8 = false from rfl,
+    show Nat.beq 10 9 = false from rfl, show Nat.beq 10 10 = true from rfl, Bool.cond_false, Bool.cond_true,
+    Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
+  refine ⟨blt_t h1, beq_t h2, fun W ↦ ?_⟩
+  unfold envOf
+  rw [beq_t h4, beq_t h5, dec_const h0 (blt_t h3)]
+  exact HFact.env_const hev
+
+/-- **A base** (kind 13): `E[r1]`'s cell is its value's base, its fact holding everywhere. -/
+theorem defE_base {x r1 c : ℕ} (h : defItem T x 13 q r1 c = true) :
+    r1 < T.nE ∧ ∀ W, (envOf T r1).Holds S.rd W S.σ := by
+  unfold defItem at h
+  simp only [natSeq_eq, show Nat.beq 13 7 = false from rfl, show Nat.beq 13 8 = false from rfl,
+    show Nat.beq 13 9 = false from rfl, show Nat.beq 13 10 = false from rfl, show Nat.beq 13 11 = false from rfl,
+    show Nat.beq 13 13 = true from rfl, Bool.cond_false, Bool.cond_true, Bool.and_eq_true] at h
+  refine ⟨blt_t h.1, fun W ↦ ?_⟩
+  unfold envOf
+  rw [dec_isBase h.2, show (⟨[(lane T.E (3 * r1), 1)], 0⟩ : CCell) = baseC (lane T.E (3 * r1)) from rfl]
+  exact HFact.env_base _
+
+/-- **A quotient** (kind 14, `mul d q b` or `mul d b q`, `c = pk3 q d b`, `b` a constant): `E[r1]` is `q`'s
+monomial, `d`'s divided by `b`. -/
+theorem defE_div (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 14 q r1 c = true)
+    (hev : S.σ (V.n (c / 2097152 % 2097152)) = S.σ (V.n (c % 2097152)) * S.σ (V.n (c / 4398046511104))) :
+    EDef T S x r1 := by
+  unfold defItem at h
+  simp only [natSeq_eq, show Nat.beq 14 7 = false from rfl, show Nat.beq 14 8 = false from rfl,
+    show Nat.beq 14 9 = false from rfl, show Nat.beq 14 10 = false from rfl, show Nat.beq 14 11 = false from rfl,
+    show Nat.beq 14 13 = false from rfl, show Nat.beq 14 14 = true from rfl, Bool.cond_false, Bool.cond_true,
+    Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := h
+  refine ⟨blt_t h1, beq_t h2, fun W ↦ HFact.env_of_valW ?_⟩
+  have hb := hG.env h5
+  rw [dec_const h0 (blt_t h6), valW_const] at hb
+  have hd := hG.env h4
+  rw [dec_plus h7, valW_shift] at hd
+  rw [beq_t h3]
+  refine gpow_cancel (n := lane T.E (3 * fld x 65 1048576 + 1)) ?_
+  rw [← hd, ← hb]
+  exact hev.symm
+
+/-- **A load's cell** (kind 7, not a constant `lv = 1`): the pointer's cell plus `r3`; `W[r4]`, if one, that cell
+of scope `X`. -/
+theorem defW_load (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c = true) (hlv : fld x 297 16 ≠ 1) :
+    (dec T c).addr S.σ = cellAt S.σ (V.n (fld x 45 1048576)) (fld x 65 1048576) ∧
+      (fld x 85 1048576 ≠ 1048575 → fld x 85 1048576 < T.nW ∧ lane T.W (2 * fld x 85 1048576) = c ∧
+        lane T.W (2 * fld x 85 1048576 + 1) = fld x 233 18446744073709551616) := by
+  unfold defItem at h
+  simp only [natSeq_eq, show Nat.beq 7 7 = true from rfl, Bool.cond_true, Bool.and_eq_true, Bool.or_eq_true] at h
+  obtain ⟨hc, hw⟩ := h
+  have hl : Nat.beq (fld x 297 16) 1 = false := by
+    cases e : Nat.beq (fld x 297 16) 1
+    · rfl
+    · exact absurd (beq_t e) hlv
+  rw [hl, Bool.cond_false] at hc
+  refine ⟨ptrIs_addr hG hc, fun hn ↦ ?_⟩
+  rcases hw with hw | hw
+  · exact absurd (beq_t hw) hn
+  · exact ⟨blt_t hw.1.1, beq_t hw.1.2, beq_t hw.2⟩
+
+/-- **The rows' meanings give the rows live at a run position.** -/
+theorem goodAt_of (hW : ∀ r < T.nW, S.RowOk (.w (dec T (lane T.W (2 * r)))) (lane T.W (2 * r + 1)))
+    (hR : ∀ r < T.nR, S.RowOk (.run (runOf T r)) (lane T.R (5 * r + 4)))
+    (hF : ∀ r < T.nF, S.RowOk (factOf T r) (lane T.F (3 * r + 2)))
+    (hE : ∀ r < T.nE, S.RowOk (envOf T r) (lane T.E (3 * r + 2)))
+    (hP : ∀ k < T.nP, ∀ q, S.Hd (.w (dec T (lane T.P k))) q) {q : ℕ} (hr : S.Runs q) (hm : S.HM q) :
+    GoodAt T S q where
+  W r h1 h2 := (hW r h1).1 q (live_iff.mp h2).1 (live_iff.mp h2).2 hr hm
+  R r h1 h2 := (hR r h1).1 q (live_iff.mp h2).1 (live_iff.mp h2).2 hr hm
+  F r h1 h2 := (hF r h1).1 q (live_iff.mp h2).1 (live_iff.mp h2).2 hr hm
+  E r h1 h2 := (hE r h1).1 q (live_iff.mp h2).1 (live_iff.mp h2).2 hr hm
+  P k h := hP k h q
+
+/-- **A heap hint's run** (kind 15, `hint` writing `len = J` words from `ptr·g^r3`): `R[r1]` is the run of its
+cells, of scope `X`. -/
+theorem defR_hint (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 15 q r1 c = true) :
+    r1 < T.nR ∧ lane T.R (5 * r1 + 4) = fld x 233 18446744073709551616 ∧
+      ∀ W : K → Prop, (∀ k < fld x 169 18446744073709551616, W (cellAt S.σ (V.n c) (fld x 65 1048576 + k))) →
+        (HFact.run (runOf T r1)).Holds S.rd W S.σ := by
+  unfold defItem at h
+  simp only [natSeq_eq, show Nat.beq 15 7 = false from rfl, show Nat.beq 15 8 = false from rfl,
+    show Nat.beq 15 9 = false from rfl, show Nat.beq 15 10 = false from rfl, show Nat.beq 15 11 = false from rfl,
+    show Nat.beq 15 13 = false from rfl, show Nat.beq 15 14 = false from rfl, show Nat.beq 15 15 = true from rfl,
+    Bool.cond_false, Bool.cond_true, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, ⟨h5, h6⟩⟩, h7⟩ := h
+  refine ⟨blt_t h1, beq_t h7, fun W hW y hy ↦ ?_⟩
+  obtain ⟨ylo, yhi, j, hl, hh, hj1, hj2, rfl⟩ := hy
+  simp only [runOf] at hl hh ⊢
+  rw [beq_t h4, dec_const h0 (by norm_num), rep_const (by unfold capE; norm_num), Option.some.injEq] at hl
+  rw [beq_t h6, dec_const h0 (blt_t h5), rep_const (by have := blt_t h5; unfold capE; omega),
+    Option.some.injEq] at hh
+  have hb := ptrIs_valW hG h2
+  rw [beq_t h3, hb]
+  have := hW j (by omega)
+  rw [cellAt] at this
+  convert this using 1
+  rw [one_mul, mul_assoc, ← ofK_mul, addressOfIndex, addressOfIndex, ← pow_add, ← addressOfIndex, limb0_mul_ofK]
+  rfl
+
 end
 
 end LeanVM.Guest.CoreMode.HLoc
