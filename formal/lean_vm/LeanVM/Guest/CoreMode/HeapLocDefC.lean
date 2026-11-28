@@ -139,6 +139,125 @@ theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = t
     | ret h1 => cases h1
     | loopRet h1 => cases h1
 
+/-- **A run with bounds of one word is written**: it has no cell. -/
+theorem run_empty {rd : Reader} {σ : Val} {W : K → Prop} {R : PRun}
+    (h : R.lo.valW (vw σ) = R.hi.valW (vw σ)) : (HFact.run R).Holds rd W σ := by
+  rintro x ⟨ylo, yhi, j, h1, h2, h3, h4, -⟩
+  rw [h, h2] at h1
+  cases h1
+  omega
+
+/-- **The row a conditional call's item defines holds after it**: a guarantee run with the guard's operands as
+bounds. -/
+theorem callIf_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = true) (hsig : g.sigOf = S.sigOf)
+    {i r q : ℕ} {cv : V} {f : String} {args : List V} {c : Ctx} (hi : i ≤ 4)
+    (hd : DefAt W i r q (.callIf cv f args) c) (hG : GoodAt g.T S q) (hr : S.Runs q) :
+    S.Hd (rowF g.T i r) (q + 1) := by
+  obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, hL1, -, hxq, hpa, ho, e1, e2, -, h11,
+    h13, h16⟩ := hd
+  have hIx := W.hI x hx
+  have hI1 : ∀ y ∈ L1, item g.T y = true ∧ fld y 5 1048576 = q := fun y hy ↦ ⟨W.hI y (hL1 y hy).1, (hL1 y hy).2⟩
+  cases one_view ho with
+  | wit => omega
+  | witR => omega
+  | facEnd => omega
+  | facMid => omega
+  | src => omega
+  | fact hk => exact absurd hk h11
+  | base hk => exact absurd hk h13
+  | joinW hk => exact absurd hk h16
+  | joinR hk => exact absurd hk h16
+  | rdef hk h25 hc0 hS' hlo hhi _ =>
+    obtain rfl := bump_idx (bump_r1 cn1) hi (by rw [e1, e2])
+    obtain rfl : fld x 25 1048576 = r := h25.trans e1
+    have hex := (path_callIf (P := fun R ↦ (HFact.run R).Holds S.rd (S.W (q + 1)) S.σ) h0 hp hG
+      (slotOk_arg S.σ args []) (fun s' hs' R hR hb hl hh hsum ↦ ?_) rfl hpa hI1).2
+    · have h := def_rdef (item_k hIx hk (by omega))
+      show (HFact.run (runOf g.T (fld x 25 1048576))).Holds S.rd (S.W (q + 1)) S.σ
+      rw [dRdef_run h, hc0, hS', hlo, hhi]
+      exact hex
+    · by_cases h0' : S.σ cv = 0
+      · exact run_empty (char2_eq (hsum ▸ h0'))
+      · refine run_of_post (fun y hy ↦ ?_) hs' hR hb hl hh
+        have hev : EvAt S.σ (.callIf cv f args) (.call f args []) := .inr (by simp [h0'])
+        have hy' : PostSet S.rd (S.sigOf f) ((args ++ []).map S.σ) y := by
+          rw [← hsig, List.append_nil]; rw [List.append_nil] at hy; exact hy
+        exact wAt_after hat hr hS.ns hev hy'
+  | stmt _ _ _ hs h' =>
+    have hv := stmtItem_view h'
+    clear h'
+    cases hs
+    cases hv with
+    | callIf h1 hc =>
+      cases h1
+      cases hc with
+      | pre h => rw [preV_cn h] at e2; omega
+      | sum =>
+        have := bump_idx (bump_of cn1 cn1.nW cn1.nR cn1.nF cn1.nE cn1.nA cn1.k
+          (1 + fld x 169 18446744073709551616 + fld x 233 18446744073709551616 * 18446744073709551616) 5 rfl rfl rfl
+          rfl rfl) hi (by rw [e1, e2])
+        omega
+      | run => omega
+    | load h1 => cases h1
+    | loadW h1 => cases h1
+    | log2 h1 => cases h1
+    | mul h1 => cases h1
+    | copy h1 => rcases h1 with h1 | h1 <;> cases h1
+    | const h1 => cases h1
+    | add h1 => cases h1
+    | hint h1 => cases h1
+    | call h1 => cases h1
+    | ret h1 => cases h1
+    | loopRet h1 => cases h1
+
+/-- **No row is defined at a return or a branch.** -/
+theorem noDef (hp : prodsOk g.T = true) {i r q : ℕ} {s : Stmt} {c : Ctx} (hs : ∀ a, s ≠ .atom a)
+    (hs1 : ∀ f args rets, s ≠ .call f args rets) (hs2 : ∀ cv f args, s ≠ .callIf cv f args) (W : Wk g S.ss)
+    (hd : DefAt W i r q s c) (hG : GoodAt g.T S q) : False := by
+  obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, hL1, -, hxq, hpa, ho, e1, e2, -, h11,
+    h13, h16⟩ := hd
+  have hI1 : ∀ y ∈ L1, item g.T y = true ∧ fld y 5 1048576 = q := fun y hy ↦ ⟨W.hI y (hL1 y hy).1, (hL1 y hy).2⟩
+  cases one_view ho with
+  | wit => omega
+  | witR => omega
+  | facEnd => omega
+  | facMid => omega
+  | src => omega
+  | fact hk => exact absurd hk h11
+  | base hk => exact absurd hk h13
+  | joinW hk => exact absurd hk h16
+  | joinR hk => exact absurd hk h16
+  | rdef => exact path_noCall (S := S) (P := fun _ ↦ False) hp hG.E hs1 hs2 hpa hI1
+  | stmt _ _ _ hss h' =>
+    cases hss
+    cases stmtItem_view h' with
+    | ret _ _ h =>
+      cases h with
+      | pre h => rw [preV_cn h] at e2; omega
+      | retM => omega
+    | loopRet _ _ h => rw [loopRetItem_cn h] at e2; omega
+    | load h1 => exact hs _ h1
+    | loadW h1 => exact hs _ h1
+    | log2 h1 => exact hs _ h1
+    | mul h1 => exact hs _ h1
+    | copy h1 => rcases h1 with h1 | h1 <;> exact hs _ h1
+    | const h1 => exact hs _ h1
+    | add h1 => exact hs _ h1
+    | hint h1 => exact hs _ h1
+    | call h1 => exact hs1 _ _ _ h1
+    | callIf h1 => exact hs2 _ _ _ h1
+
+/-- **Every row a statement defines holds after it** (`rows_ok`'s `hdef`). -/
+theorem def_ok (W : Wk g S.ss) (hS : S.Ok) (hpw : g.pows.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = true)
+    (hnW : g.T.nW ≤ 1048575) (hsig : g.sigOf = S.sigOf) {i r q : ℕ} {s : Stmt} {c : Ctx} (hi : i ≤ 4)
+    (hrc : r < cnt g.T i) (hd : DefAt W i r q s c) (hG : GoodAt g.T S q) (hr : S.Runs q) (hm : S.HM (q + 1)) :
+    S.Hd (rowF g.T i r) (q + 1) := by
+  cases s with
+  | atom a => exact atom_def W hS hpw h0 hp hi hd hG hr
+  | call f args rets => exact call_def W hS h0 hp hnW hsig hi hrc hd hG hr hm
+  | callIf cv f args => exact callIf_def W hS h0 hp hsig hi hd hG hr
+  | _ => exact (noDef hp (fun _ h ↦ by cases h) (fun _ _ _ h ↦ by cases h) (fun _ _ _ h ↦ by cases h) W hd hG).elim
+
 end
 
 end LeanVM.Guest.CoreMode.HLoc
