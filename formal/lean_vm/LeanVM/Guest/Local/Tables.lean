@@ -28,7 +28,8 @@ blocks and frame cells in 16.
   counts of each of the six opcodes, the exit's `JUMP` included.
 * **Atoms** (`AtomRec`, a `PTree` by position, `Pos.lean`): the atom's kind, its values' frame
   cells (up to five; a `keccak` or frame address's in a side list from `aux`), `aux` (a `load`'s
-  offset, a constant's index), its block, and up to three witness offsets: the instructions its
+  offset, a constant's index; in the local soundness records, a frame address's base node plus
+  one), its block, and up to three witness offsets: the instructions its
   soundness rests on, each of whose run's block an ancestor of the atom's (dominance, `Layout.visits`).
 * **Control statements** (`CtlRec`, a `PTree` by position): the kind, the block, the anchor (the
   `JUMP` implementing it), the callee frame cell `q` and return offset `r`, the target (a callee's

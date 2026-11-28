@@ -19,17 +19,27 @@ public import LeanVM.Guest.Check
 The window check (`Check.checkWin`) runs the executor over a function's code and walks the core
 body along its segments, filing every atom it passes in a book and searching it. The local check
 reads instead, for each statement, the record the generator wrote (`LCert.stmtS`, in the shared
-records' encodings, `AtomRec` and `CtlRec`), and for each instruction a record names one lane of
+atoms' encoding `AtomRec`, the control statements' `sKind`, …), and for each instruction a record names one lane of
 the code (`LCert.lane`): the instruction, its run's block and that block's range. No book, no
 environment, no executor.
 
 **Data** (`LCert`): the layout, the code's lanes (`codeW` bits: the instruction, `insOf`, then
 its run's block and that block's `cs`, `ce`) and the frame cell of each value (`cellAt`), both
-`RTree`s, the ends of the arms in pre-order (`Fold.lean`), and the statements' records in
-position order, which the walk pops one at a time (`pop`).
+`RTree`s, the justification nodes (`NodeRec`, an `RTree`), the control statements' side lists
+(`side`), the header (entry, numbers of parameters and returns, `main`), the ends of the arms in
+pre-order (`Fold.lean`), and the statements' records in position order, which the walk pops one
+at a time (`pop`).
 
-**Whole-vector checks**, once per function: the code's lanes against `f.code` and the layout's
-runs (`codeOk`), the cells against `Cert.locs` (`cellsOk`).
+**Justification nodes.** A known cell value `CellIs o v` (`v` zero, `g^e` or `fp·g^e`) is a node:
+a `SET` that ran, the entry environment, a bounce, a product of a frame address node by a power of
+`g` node, `main`'s power of `g` as its frame address. Each holds once the run passed its point
+`pt` (an entry fact from the start), and `nodeOk` checks it once: its witnesses ran by its point
+(`domBy`), its children (earlier nodes) by then (`childAt`). A use names the node and tests its
+point against the use: an atom's block (`nodeAt`), an anchor (`nodeBy`).
+
+**Whole-vector checks**, once per function: the trees' shapes (`shapeOk`), the root block
+(`rootOk`), the header (`headerOk`), the code's lanes against `f.code` and the layout's runs
+(`codeOk`), the cells against `Cert.locs` (`cellsOk`), the nodes (`nodesOk`).
 
 **The walk** (`foldL`): the state is the current block, its range and context, and the records
 left. A statement's record names its block; when the statement's context is not the state's, the
@@ -37,8 +47,9 @@ block's record is read and its context compared (`Block.ctx`). An atom's witness
 (`AtomRec.wit`) must each be an instruction whose block's range holds the atom's block's start
 and that lies before the block's end (`witAt`: the run passes it, `Layout.visits`), and the
 instructions must imply the atom on its values' cells (`atomOk`, the cases of `Check.atomOk`).
-A control statement's anchor is a `JUMP` on its block's path, a branch's reading its condition's
-cell (`ctlOk`).
+A control statement's anchor is a `JUMP` on its block's path whose target registers its nodes
+give (`ctlOk`: an `ite`'s arms and the zero arm's exit to the join, a return, a call's frame,
+return registers, arguments and returned words, a tail call's target).
 
 **Kernel cost.** The state is taken apart by its recursor and rebuilt from its fields
 (`enter`, `pop`): rebuilt from projections, each field would be a chain of projections through
@@ -47,10 +58,11 @@ evaluated where they are read (`seqN`): read lazily, each use of a field would s
 again. A large function is checked in ranges, each a declaration of its own (`codeRange`,
 `partOk`): one declaration's kernel time grows faster than its positions.
 
-**Status.** A pilot: `ctlOk` checks anchors only, not yet what a call, a branch's targets, a
-`match`'s table, a `ret` or the cut obligations need (`Check.callOk`, `preOk`, `semOk`,
-`postBnd`), and the soundness theorem (`localOk_run`, the hypotheses and conclusion of
-`Check.checkWins_run`) is not proved.
+**Status.** Not yet checked: a callee's contract (`Check.callOk`'s name, arity, `pre`, `mem`,
+`sem`, its self cells), a `match`'s and a `dispatch`'s tables and bounds, a tail call's next
+frame, the bounds after a call (`postBnd`), a return's `post` bounds, the cut obligations; and the
+soundness theorem (`localOk_run`, the hypotheses and conclusion of `Check.checkWins_run`) is not
+proved.
 -/
 
 namespace LeanVM.Guest.Local
@@ -174,6 +186,24 @@ def NodeRec.ofNat (x : ℕ) : NodeRec :=
   ⟨fld x 0 3, fld x 3 16, fld x 19 2, fld x 21 64, fld x 85 20, fld x 105 20, fld x 125 20, fld x 145 16,
     fld x 161 16⟩
 
+/-- A control statement's soundness record, in a slot of `ctlW` bits of `LCert.stmtS`: `kind` 4
+bits (`Cplc.ctlIte`, …), `blk` 16 and `anchor` 20 (where `CtlRec` has them), its first arm's block
+`arm0` 16, six node indices `node k` of 16 bits, and three numbers `a`, `b`, `c` of 20 bits and
+`d` of 16, by kind (`LCert.ctlOk`). -/
+def sKind (x : ℕ) : ℕ := fld x 0 4
+def sBlk (x : ℕ) : ℕ := fld x 4 16
+def sAnchor (x : ℕ) : ℕ := fld x 20 20
+def sArm0 (x : ℕ) : ℕ := fld x 40 16
+def sNode (x k : ℕ) : ℕ := fld x (56 + 16 * k) 16
+def sA (x : ℕ) : ℕ := fld x 152 20
+def sB (x : ℕ) : ℕ := fld x 172 20
+def sC (x : ℕ) : ℕ := fld x 192 20
+def sD (x : ℕ) : ℕ := fld x 212 16
+
+/-- Side lists' lanes: offsets of 20 bits, chunks of 64. -/
+def sideW : ℕ := 20
+def sideC : ℕ := 64
+
 /-- A symbolic value from its tag (`0` zero, `1` a power of `g`, `2` a frame address) and exponent. -/
 def symOfNat (st e : ℕ) : Exec.Sym := bif Nat.beq st 0 then .zero else bif Nat.beq st 1 then .gp e else .fpg e
 
@@ -198,8 +228,17 @@ structure LCert where
   nodes : RTree
   hn : ℕ
   nn : ℕ
+  /-- The control statements' side lists (`sideW`-bit offsets): a call's argument stores and return loads. -/
+  side : RTree
+  hs : ℕ
+  /-- The function's entry pc, its numbers of parameters and returns, and whether it is `main`
+  (`LocalOk` compares them with the code, the core function and the certificate). -/
+  entry : ℕ
+  nargs : ℕ
+  nret : ℕ
+  main : Bool
   /-- Each statement's record in position order (an atom's an `AtomRec`, a control statement's a
-  `CtlRec`, in slots of `ctlW` bits), in chunks of `stmtC`: the walk pops one at each statement.
+  `sKind`'s, in slots of `ctlW` bits), in chunks of `stmtC`: the walk pops one at each statement.
   Only the fields the check reads are set: a record's block, an atom's witnesses, a control
   statement's anchor and (an `ite`'s) zero arm. -/
   stmtS : List ℕ
@@ -223,7 +262,8 @@ noncomputable def childAt (c : NodeRec) (p : ℕ) : Bool := Nat.beq c.tag tagEnt
 
 /-- **Node `k`**, against the code's lanes, the facts and its children (earlier nodes). -/
 noncomputable def nodeOk (F : Exec.Facts) (k : ℕ) : Bool :=
-  let r := D.node k
+  seqN (RTree.get nodeW nodeC D.hn D.nodes k) fun x ↦
+  let r := NodeRec.ofNat x
   seqN r.tag fun t ↦
   bif Nat.beq t tagSet then
     D.domBy r.w1 r.pt && (match insOf (D.lane r.w1) with
@@ -241,15 +281,18 @@ noncomputable def nodeOk (F : Exec.Facts) (k : ℕ) : Bool :=
         | .deref h 0 x .cell, .deref h' 0 _ .fp => Nat.beq x r.o && Nat.beq h' h
         | _, _ => false)
   else bif Nat.beq t tagMulFpg then
-    let a := D.node r.n1
-    let b := D.node r.n2
+    seqN (RTree.get nodeW nodeC D.hn D.nodes r.n1) fun xa ↦
+    seqN (RTree.get nodeW nodeC D.hn D.nodes r.n2) fun xb ↦
+    let a := NodeRec.ofNat xa
+    let b := NodeRec.ofNat xb
     Nat.blt r.n1 k && Nat.blt r.n2 k && Nat.beq r.st 2 && Nat.beq a.st 2 && Nat.beq b.st 1 &&
       Nat.beq r.e (a.e + b.e) && D.domBy r.w1 r.pt && D.childAt a r.pt && D.childAt b r.pt &&
       (match insOf (D.lane r.w1) with
         | .mul x y z => Nat.beq z r.o && Nat.beq x a.o && Nat.beq y b.o
         | _ => false)
   else bif Nat.beq t tagMain then
-    let a := D.node r.n1
+    seqN (RTree.get nodeW nodeC D.hn D.nodes r.n1) fun xa ↦
+    let a := NodeRec.ofNat xa
     F.fpOne && Nat.blt r.n1 k && Nat.beq r.st 2 && Nat.beq a.st 1 && Nat.beq a.e r.e && Nat.beq a.o r.o &&
       D.childAt a r.pt
   else false
@@ -260,7 +303,8 @@ noncomputable def nodesOk (F : Exec.Facts) : Bool := Layout.allBelow (D.nodeOk F
 /-- Node `k`, if its fact holds in a block of range `[cs, ce)`: an entry fact, or its point an
 offset whose block's range holds `cs`, before `ce` (an offset the block's atoms may rest on). -/
 noncomputable def nodeAt (k cs ce : ℕ) : Option NodeRec :=
-  let r := D.node k
+  seqN (RTree.get nodeW nodeC D.hn D.nodes k) fun x ↦
+  let r := NodeRec.ofNat x
   bif Nat.blt k D.nn && (Nat.beq r.tag tagEntry || (Nat.blt r.pt D.lay.n &&
       (seqN (D.lane r.pt) fun y ↦ Nat.ble (laneCs y) cs && Nat.blt cs (laneCe y)) && Nat.blt r.pt ce)) then some r
   else none
@@ -302,6 +346,29 @@ noncomputable def codeOk (f : CompiledFunction) : Bool :=
     List.rec (motive := fun _ ↦ Bool) false
       (fun x ls _ ↦ seqN R.b fun b ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦ seqN (D.lay.rEnd 0) fun e ↦
         D.codeFrom f.code 0 x codeC ls b cs ce e 0) (D.code.leaves)
+
+/-- A complete tree whose root's left subtree holds `h` leaves, halved at each level (`RTree.get`'s
+reading): a leaf at `h = 0`, else `h` one or even and both subtrees so at `h / 2`. -/
+noncomputable def treeOk : RTree → ℕ → Bool :=
+  RTree.rec (motive := fun _ ↦ ℕ → Bool) (fun _ h ↦ Nat.beq h 0)
+    (fun _ _ rl rr h ↦ Nat.blt 0 h && (Nat.beq h 1 || Nat.beq h (2 * Nat.div h 2)) && rl (Nat.div h 2) &&
+      rr (Nat.div h 2))
+
+/-- **The trees' shapes**: the code's, the cells', the nodes' and the side lists'. -/
+noncomputable def shapeOk : Bool :=
+  treeOk D.code D.hc && treeOk D.cells D.hv && treeOk D.nodes D.hn && treeOk D.side D.hs
+
+/-- **The root block** of a body of `n` positions: there is one, of context `⟨n, 0, 0⟩` (the walk's
+first state, and `stAt`'s). -/
+noncomputable def rootOk (n : ℕ) : Bool :=
+  let B := D.lay.blk 0
+  Nat.blt 0 D.lay.nb && Nat.beq B.se n && Nat.beq B.br 0 && Nat.beq B.sa 0
+
+/-- **The header**: the entry, the numbers of parameters and returns, `main`, as the code, the core
+function and the certificate have them. -/
+noncomputable def headerOk (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Bool :=
+  Nat.beq D.entry f.entryPc && Nat.beq D.nargs cf.params.length && Nat.beq D.nret C.nret &&
+    (D.main == C.facts.fpOne)
 
 /-- The cells from value `v`, against the current leaf `x` (`k` lanes left), the leaves after it;
 past the list, every lane `0`. -/
@@ -455,21 +522,115 @@ noncomputable def anchorJump (x b : ℕ) : Option (ℕ × ℕ × ℕ) :=
       | _ => none)
   else none
 
-/-- **A control statement** of record `r`: its anchor a `JUMP` on its block's path (a branch's
-reading its condition's cell, an `ite`'s zero arm starting after it). -/
-noncomputable def ctlOk (st : St) (r : CtlRec) : Stmt → Bool
-  | .ite c _ _ =>
-    (match D.anchorJump r.anchor st.b with
-      | some (oc, _, _) => Nat.beq oc (D.cellAt c)
+/-- Side list lane `i`. -/
+noncomputable def sideAt (i : ℕ) : ℕ := RTree.get sideW sideC D.hs D.side i
+
+/-- Offset `w` ran before the run reached offset `x`: `w < x`, its block's range holding `x`. -/
+noncomputable def ranBy (w x : ℕ) : Bool := Nat.blt w x && Nat.blt x (laneCe (D.lane w))
+
+/-- Node `k`, if its fact holds when the run reaches offset `x`: an entry fact, or its point ran by
+then. -/
+noncomputable def nodeBy (k x : ℕ) : Option NodeRec :=
+  seqN (RTree.get nodeW nodeC D.hn D.nodes k) fun y ↦
+  let r := NodeRec.ofNat y
+  bif Nat.blt k D.nn && (Nat.beq r.tag tagEntry || D.ranBy r.pt x) then some r else none
+
+/-- Node `k` says `fp[o] = symOfNat st e` when the run reaches `x`. -/
+noncomputable def nodeIs (k x o st e : ℕ) : Bool :=
+  Option.rec (motive := fun _ ↦ Bool) false (fun r ↦ Nat.beq r.o o && Nat.beq r.st st && Nat.beq r.e e) (D.nodeBy k x)
+
+/-- Node `k` says `fp[o]` is a power of `g` (so nonzero) when the run reaches `x`. -/
+noncomputable def nonzeroBy (k x o : ℕ) : Bool :=
+  Option.rec (motive := fun _ ↦ Bool) false (fun r ↦ Nat.beq r.o o && Nat.beq r.st 1) (D.nodeBy k x)
+
+/-- A jump at `w` of block `b` to the function's offset `t`: taken (its condition a node's power of
+`g`, node `k`), to `g^(entry + t)` (node `k + 1`) in this frame (node `k + 2`). -/
+noncomputable def goesTo (y w b t k : ℕ) : Bool :=
+  Option.rec (motive := fun _ ↦ Bool) false
+    (fun j ↦ D.nonzeroBy (sNode y k) w j.1 && D.nodeIs (sNode y (k + 1)) w j.2.1 1 (D.entry + t) &&
+      D.nodeIs (sNode y (k + 2)) w j.2.2 2 0) (D.anchorJump w b)
+
+/-- The last statement of a list is a `ret`: the list never falls through its end. -/
+def endsRet (ss : List Stmt) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) false
+    (fun s ss r ↦ bif ss.isEmpty then (match s with
+      | .ret _ => true
+      | _ => false) else r) ss
+
+/-- The call's frame and return at anchor `x` (the jump's `of` is the frame cell `q`): `DEREF
+fp[q]·g^0 ← pc` just before it (so the callee returns to `x + 1`), `DEREF fp[q]·g^1 ← fp` at
+`a - 1` (`a` of the record) before it, and the arguments stored at `fp[q]·g^(2 + k)` by the
+offsets of the side list from `c`. -/
+noncomputable def frameOk (y x q : ℕ) (args : List V) : Bool :=
+  Nat.blt 0 x && (match insOf (D.lane (x - 1)) with
+    | .deref q' 0 _ .pc => Nat.beq q' q
+    | _ => false) &&
+  Nat.blt 0 (sA y) && D.ranBy (sA y - 1) x && (match insOf (D.lane (sA y - 1)) with
+    | .deref q' 1 _ .fp => Nat.beq q' q
+    | _ => false) &&
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
+    (fun v _ r k ↦ seqN (D.sideAt (sC y + k)) fun w ↦ D.ranBy w x && (match insOf (D.lane w) with
+      | .deref q' o c .cell => Nat.beq q' q && Nat.beq o (2 + k) && Nat.beq c (D.cellAt v)
+      | _ => false) && r (k + 1)) args 0
+
+/-- The returned words read back into their cells by offsets the run passes in the block `[cs, ce)`
+(the side list after the arguments): `DEREF fp[q]·g^(2 + nargs + k) = fp[cell rets[k]]`. -/
+noncomputable def loadsOk (y q nargs cs ce : ℕ) (rets : List V) : Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
+    (fun v _ r k ↦ seqN (D.sideAt (sC y + nargs + k)) fun w ↦ seqN (D.lane w) fun l ↦
+      Nat.blt w D.lay.n && Nat.ble (laneCs l) cs && Nat.blt cs (laneCe l) && Nat.blt w ce &&
+      (match insOf l with
+        | .deref q' o c .cell => Nat.beq q' q && Nat.beq o (2 + nargs + k) && Nat.beq c (D.cellAt v)
+        | _ => false) && r (k + 1)) rets 0
+
+/-- **A control statement** of record `y` in the block `st.b`, its anchor a `JUMP` on the block's
+path:
+* `ite`: reads its condition's cell, jumps to the nonzero arm (`(blk arm0).hi`, after the zero
+  arm, nodes `0`, `1`), the zero arm starting after it and either ending in a `ret` or exiting to
+  the join (the nonzero arm's end) by the jump at its last offset `a - 1` (nodes `2` to `4`);
+* `ret`: the last offset of its block, taken (node `2`), to the frame's return registers (`main`:
+  to the halting pc in its frame, nodes `0`, `1`), its words in the return cells;
+* `call` (`callIf` to a returning call): taken (node `2`; a `callIf`: reads its condition), to the
+  callee's entry `g^b` (node `0`) in the frame `fp[of]`, its return registers and arguments stored
+  (`frameOk`), a `call`'s returned words read back (`loadsOk`);
+* `callIf` to a tail call: to the callee's entry `g^b` (node `0`) in the frame `fp·g^a` (node `1`).
+The callee's contract, a `match`'s and a `dispatch`'s tables, a tail call's next frame and the cut
+obligations are not checked yet. -/
+noncomputable def ctlOk (st : St) (y : ℕ) : Stmt → Bool
+  | .ite c z _ =>
+    seqN (sAnchor y) fun x ↦ seqN (sArm0 y) fun bz ↦
+    let Z := D.lay.blk bz
+    seqN Z.hi fun bn ↦
+    let N := D.lay.blk bn
+    Nat.blt bn D.lay.nb && Nat.beq N.par st.b && Nat.beq Z.cs (x + 1) && Nat.beq N.cs Z.ce &&
+    (match D.anchorJump x st.b with
+      | some (oc, od, of) => Nat.beq oc (D.cellAt c) && D.nodeIs (sNode y 0) x od 1 (D.entry + N.cs) &&
+          D.nodeIs (sNode y 1) x of 2 0
       | none => false) &&
-      Nat.beq (D.lay.blk r.arm0).cs (r.anchor + 1)
-  | .match_ _ _ => true
-  | .callIf c _ _ =>
-    (match D.anchorJump r.anchor st.b with
-      | some (oc, _, _) => Nat.beq oc (D.cellAt c)
+    (bif Nat.beq (sA y) 0 then endsRet z
+     else Nat.beq (sA y) Z.ce && D.goesTo y (sA y - 1) bz N.ce 2)
+  | .ret vs =>
+    seqN (sAnchor y) fun x ↦
+    Nat.beq (x + 1) st.ce && Nat.beq vs.length D.nret && D.runFrom vs (2 + D.nargs) &&
+    (match D.anchorJump x st.b with
+      | some (oc, od, of) => D.nonzeroBy (sNode y 2) x oc &&
+          bif D.main then D.nodeIs (sNode y 0) x od 1 (2 ^ 19 - 1) && D.nodeIs (sNode y 1) x of 2 0
+          else Nat.beq od 0 && Nat.beq of 1
       | none => false)
-  | .ret _ => (D.anchorJump r.anchor st.b).isSome && Nat.beq (r.anchor + 1) st.ce
-  | _ => (D.anchorJump r.anchor st.b).isSome
+  | .call _ args rets =>
+    seqN (sAnchor y) fun x ↦
+    (match D.anchorJump x st.b with
+      | some (oc, od, of) => D.nonzeroBy (sNode y 2) x oc && D.nodeIs (sNode y 0) x od 1 (sB y) &&
+          D.frameOk y x of args && D.loadsOk y of args.length st.cs st.ce rets
+      | none => false)
+  | .callIf c _ args =>
+    seqN (sAnchor y) fun x ↦
+    (match D.anchorJump x st.b with
+      | some (oc, od, of) => Nat.beq oc (D.cellAt c) && D.nodeIs (sNode y 0) x od 1 (sB y) &&
+          bif Nat.beq (sKind y) 6 then D.nodeIs (sNode y 1) x of 2 (sA y) else D.frameOk y x of args
+      | none => false)
+  | .match_ _ _ => true
+  | _ => (D.anchorJump (sAnchor y) st.b).isSome
 
 /-- The walk's step at position `q`: the statement's record popped, its block entered, the
 statement checked against it. -/
@@ -479,9 +640,7 @@ noncomputable def step (F : Exec.Facts) (st : St) (_q : ℕ) (s : Stmt) (c : Ctx
   | .atom a =>
     let r := AtomRec.ofNat x
     bindO (D.enter st r.blk c) fun st ↦ bif D.atomOk F r st.cs st.ce a then some st else none
-  | s =>
-    let r := CtlRec.ofNat x
-    bindO (D.enter st r.blk c) fun st ↦ bif D.ctlOk st r s then some st else none
+  | s => bindO (D.enter st (sBlk x) c) fun st ↦ bif D.ctlOk st x s then some st else none
 
 /-- **The local check of a function's body.** -/
 noncomputable def bodyOk (F : Exec.Facts) (cf : Fn) : Bool :=
@@ -527,9 +686,10 @@ noncomputable def partOk (F : Exec.Facts) (ss : List Stmt) (n p pN nb : ℕ) : B
 
 end LCert
 
-/-- **The local soundness check**: the code's lanes, the cells, the nodes, the body. -/
+/-- **The local soundness check**: the trees' shapes, the root block, the code's lanes, the cells, the
+nodes, the body. -/
 noncomputable def LocalOk (D : LCert) (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Bool :=
-  D.codeOk f && D.cellsOk C && D.nodesOk C.facts && D.bodyOk C.facts cf
+  D.shapeOk && D.rootOk (sizeL cf.body) && D.headerOk f cf C && D.codeOk f && D.cellsOk C && D.nodesOk C.facts && D.bodyOk C.facts cf
 
 end
 

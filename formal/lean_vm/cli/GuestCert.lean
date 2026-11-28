@@ -855,6 +855,8 @@ structure CtlG where
   arm0 : ℕ := 0
   args : List Core.V := []
   rets : List Core.V := []
+  /-- An `ite`'s zero arm ends in a `ret`. -/
+  zret : Bool := false
 
 instance : Inhabited CtlG := ⟨{ pos := 0, blk := 0, kind := 0 }⟩
 
@@ -974,6 +976,11 @@ def meetOwn (rs : List (ℕ × Option Pos)) : LM ℕ := do
 
 /-- Walk block `b`, its statements `ss` from position `q0`, from `p0`; where it ends (`none`
 after a return). -/
+def isRetLast (z : List Core.Stmt) : Bool :=
+  match z.getLast? with
+  | some (.ret _) => true
+  | _ => false
+
 partial def walk (b : ℕ) (ss : List Core.Stmt) (p0 : Pos) (q0 : ℕ) : LM (Option Pos) := do
   let mut p := p0
   let mut q := q0
@@ -991,7 +998,7 @@ partial def walk (b : ℕ) (ss : List Core.Stmt) (p0 : Pos) (q0 : ℕ) : LM (Opt
       let za := q + 1
       let na := za + Local.sizeL z
       let bz ← newBlk b Local.kindZero (r.1, r.2 + 1) za na q 0
-      modify fun st => { st with ctls := st.ctls.push { pos := q, blk := b, kind := 1, anchor, sel := some c, arm0 := bz } }
+      modify fun st => { st with ctls := st.ctls.push { pos := q, blk := b, kind := 1, anchor, sel := some c, arm0 := bz, zret := isRetLast z } }
       let rz ← walk bz z (r.1, r.2 + 1) za
       finish bz
       let bn ← newBlk b Local.kindNonzero (t, 0) na (na + Local.sizeL n) q 1
@@ -1290,13 +1297,14 @@ def addNode (r : NodeG) : NM ℕ := do
     pure s.nodes.size
 
 /-- A node `fp[y] = g^e` by a `SET` whose point `ok` accepts: its index and `e`. -/
-def gpNode (y : ℕ) (ok : ℕ → Bool) : NM (Option (ℕ × ℕ)) := do
+def gpNode (y : ℕ) (ok : ℕ → Bool) (want : ℕ → Bool := fun _ => true) : NM (Option (ℕ × ℕ)) := do
   let C ← read
   let ss := (C.byW.getD y #[]).toList.reverse.filter fun s => ok s && C.domBy s s
   for w in ss do
     if let .set o k0 k1 := C.code[w]! then
       if o == y then
         if let some (.gp e) := symOf C.F k0 k1 then
+          unless want e do continue
           return some (← addNode (Local.tagSet, y, 1, e, w, w, 0, 0, 0), e)
   return none
 
@@ -1343,18 +1351,29 @@ structure Tab where
   atoms : Array (ℕ × ℕ)
   ctls : Array (ℕ × ℕ)
   misses : Array String
-  /-- The anchors' cells (`od`, `of`, `oc`) no instruction before them defines (entry cells,
-  parameters, the frame's fixed cells, or a value no single instruction establishes). -/
-  undef : Array String := #[]
   /-- The justification nodes, children first. -/
   nodes : Array NodeG := #[]
+  /-- The control statements' side lists (`Local.LCert.side`). -/
+  side : Array ℕ := #[]
+  /-- The entry, the numbers of parameters and returns, `main` (`Local.LCert`'s header). -/
+  entry : ℕ := 0
+  nargs : ℕ := 0
+  nret : ℕ := 0
+  main : Bool := false
 
-/-- The soundness check's records of the statements of function `f` (`Local.LCert.stmtS`), from its layout `L`, the layout walk's state `st` and its
-frame cells `locs`. A witness of an atom is an instruction whose run's block's
-range holds the atom's block's start and that lies before the block's end; the defining offset of
-a cell an anchor reads is the last instruction before the anchor writing it whose run's block's
-range holds the anchor. -/
-def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (cf_nargs : ℕ := 0) :
+/-- The number of words a body returns: its first `ret`'s. -/
+partial def retLen : List Core.Stmt → Option ℕ
+  | [] => none
+  | .ret vs :: _ => some vs.length
+  | .ite _ z n :: ss => (retLen z).orElse fun _ => (retLen n).orElse fun _ => retLen ss
+  | .match_ _ arms :: ss => (arms.findSome? retLen).orElse fun _ => retLen ss
+  | _ :: ss => retLen ss
+
+/-- The soundness check's records of the statements of function `f` (`Local.LCert.stmtS`), from its
+layout `L`, the layout walk's state `st` and its frame cells `locs`, and its justification nodes. A
+witness of an atom is an instruction whose run's block's range holds the atom's block's start and that
+lies before the block's end; a control statement names the nodes of the cells its jumps read. -/
+def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (cf : Core.Fn) :
     Except String Tab := do
   let code := f.code.toArray
   let n := code.size
@@ -1368,16 +1387,14 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
   let mut byOd : Std.HashMap ℕ (Array ℕ) := {}
   let mut byX : Std.HashMap (ℕ × ℕ) (Array ℕ) := {}
   let mut byFp : Std.HashMap ℕ (Array ℕ) := {}
+  let mut byQ : Std.HashMap ℕ (Array ℕ) := {}
   for o in [0:n] do
     for c in writes code[o]! do byW := byW.insert c ((byW.getD c #[]).push o)
     if let .jump _ od _ := code[o]! then byOd := byOd.insert od ((byOd.getD od #[]).push o)
     if let .deref h 0 _ .fp := code[o]! then byFp := byFp.insert h ((byFp.getD h #[]).push o)
+    if let .deref q _ _ _ := code[o]! then byQ := byQ.insert q ((byQ.getD q #[]).push o)
     if let .xor x y _ := code[o]! then
       byX := byX.insert (min x y, max x y) ((byX.getD (min x y, max x y) #[]).push o)
-  -- the first instruction naming `c` as its result before `x` whose run's block's range holds `x`
-  -- (with write-once memory, the one that defines it; a later `DEREF` naming it stores it)
-  let defBefore (c x : ℕ) : Option ℕ :=
-    (byW.getD c #[]).find? fun w => w < x && cs (owner w) ≤ x && x < ce (owner w)
   let isSet (w k0 k1 : ℕ) : Bool := match code[w]? with
     | some (.set _ a b) => a == k0 && b == k1
     | _ => false
@@ -1385,7 +1402,6 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
   let setBefore (c x k0 k1 : ℕ) : Option ℕ :=
     (byW.getD c #[]).find? fun w => w < x && cs (owner w) ≤ x && x < ce (owner w) && isSet w k0 k1
   let mut misses : Array String := #[]
-  let mut undef : Array String := #[]
   let nctx : NCtx := ⟨code, fun w => cs (owner w), fun w => ce (owner w), byW, byFp, F⟩
   let mut nst : NSt := {}
   -- the atoms
@@ -1517,21 +1533,117 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
     atoms := atoms.push (q, r)
   -- the control statements
   let mut ctls : Array (ℕ × ℕ) := #[]
+  let mut side : Array ℕ := #[]
+  let entry := f.entryPc
+  let hiOf (b : ℕ) : ℕ := (L.blocks.getD b default).2.1
   for c in st.ctls do
-    let defs : List ℕ := if c.kind == 7 then [0, 0, 0] else match code[c.anchor]? with
-      | some (.jump oc od of) => [od, of, oc].map fun o => match defBefore o c.anchor with
-        | some w => w + 1
-        | none => 0
-      | _ => [0, 0, 0]
-    if let (false, some (.jump oc od of)) := (c.kind == 7, code[c.anchor]?) then
-      for (o, k) in [od, of, oc].zipIdx do
-        if defs[k]! == 0 && 2 + cf_nargs ≤ o && !(c.kind == 8 && (o == 0 || o == 1)) then
-          undef := undef.push s!"ctl {c.kind} at {c.anchor}: cell {o} ({["od", "of", "oc"][k]!})"
-    fits c.blk 16 "a block"; fits c.anchor 20 "an anchor"; fits c.arm0 16 "an arm"
-    let mut r := c.kind ||| (c.blk <<< 4) ||| (c.anchor <<< 20) ||| (c.arm0 <<< 132)
-    for (d, k) in defs.zipIdx do r := r ||| (d <<< (148 + 20 * k))
+    let x := c.anchor
+    let ranBy (w y : ℕ) : Bool := w < y && y < ce (owner w)
+    let mut ns : Array ℕ := #[0, 0, 0, 0, 0, 0]
+    let mut a := 0
+    let mut bb := 0
+    let mut cc := 0
+    let mut bad : Array String := #[]
+    -- node `k`: a power of `g` at `o` (`want` its exponent), or a frame address `fp·g^e`, by the time
+    -- the run reaches `y`
+    let gpAt (o y : ℕ) (want : ℕ → Bool) (nst : NSt) : Option (ℕ × ℕ) × NSt :=
+      ((gpNode o (ranBy · y) want).run nctx).run nst
+    let fpgAt (o y : ℕ) (nst : NSt) : Option (ℕ × ℕ) × NSt :=
+      ((fpgNode o (ranBy · y) 16).run nctx).run nst
+    -- the frame of a call at `x` through `fp[q]`: the `DEREF fp[q]·g^1 ← fp`, the argument stores
+    let frame (q : ℕ) (args : List Core.V) : Option ℕ × List ℕ × List String :=
+      let ds := (byQ.getD q #[]).toList.reverse.filter (ranBy · x)
+      let fpw := ds.find? fun w => match code[w]! with
+        | .deref _ 1 _ .fp => true
+        | _ => false
+      let pcOk := 0 < x && (match code[x - 1]! with
+        | .deref q' 0 _ .pc => q' == q
+        | _ => false)
+      let ws := args.zipIdx.map fun (v, k) => ds.find? fun w => match code[w]! with
+        | .deref _ o c' .cell => o == 2 + k && c' == cell v
+        | _ => false
+      (if pcOk then fpw else none, ws.filterMap id,
+        (if pcOk then [] else ["no pc store"]) ++ (if ws.all (·.isSome) then [] else ["an argument store"]))
+    match c.kind, code[x]? with
+    | 1, some (.jump _ od of) =>
+      let bz := c.arm0
+      let bn := hiOf bz
+      let (r0, s1) := gpAt od x (· == entry + cs bn) nst
+      let (r1, s2) := fpgAt of x s1
+      nst := s2
+      match r0, r1 with
+      | some (k0, _), some (k1, 0) => ns := (ns.set! 0 k0).set! 1 k1
+      | _, _ => bad := bad.push "the branch's target"
+      let w := ce bz - 1
+      if ce bz > cs bz && owner w == bz then
+        if let .jump oc' od' of' := code[w]! then
+          let (r2, s1) := gpAt oc' w (fun _ => true) nst
+          let (r3, s2) := gpAt od' w (· == entry + ce bn) s1
+          let (r4, s3) := fpgAt of' w s2
+          nst := s3
+          match r2, r3, r4 with
+          | some (k2, _), some (k3, _), some (k4, 0) => ns := ((ns.set! 2 k2).set! 3 k3).set! 4 k4; a := ce bz
+          | _, _, _ => bad := bad.push "the zero arm's exit"
+      if a == 0 && !c.zret then
+        bad := bad.push s!"no exit from the zero arm [{cs bz}, {ce bz}) (last offset's block {owner w}, {(code[w]?).map LayoutGen.opIdx})"
+    | 8, some (.jump oc od of) =>
+      let (r2, s1) := gpAt oc x (fun _ => true) nst
+      nst := s1
+      match r2 with
+      | some (k2, _) => ns := ns.set! 2 k2
+      | none => bad := bad.push "the return's condition"
+      if F.fpOne then
+        let (r0, s1) := gpAt od x (· == 2 ^ 19 - 1) nst
+        let (r1, s2) := fpgAt of x s1
+        nst := s2
+        match r0, r1 with
+        | some (k0, _), some (k1, 0) => ns := (ns.set! 0 k0).set! 1 k1
+        | _, _ => bad := bad.push "the halting jump"
+    | 3, some (.jump oc od of) | 5, some (.jump oc od of) =>
+      if c.kind == 3 then
+        let (r2, s1) := gpAt oc x (fun _ => true) nst
+        nst := s1
+        match r2 with
+        | some (k2, _) => ns := ns.set! 2 k2
+        | none => bad := bad.push "the call's condition"
+      let (r0, s1) := gpAt od x (fun _ => true) nst
+      nst := s1
+      match r0 with
+      | some (k0, e) => ns := ns.set! 0 k0; bb := e
+      | none => bad := bad.push "the callee's entry"
+      let (fpw, ws, msgs) := frame of c.args
+      bad := bad ++ msgs.toArray
+      if let some w := fpw then a := w + 1 else bad := bad.push "the fp store"
+      cc := side.size
+      side := side ++ ws.toArray
+      if c.kind == 3 then
+        let csb := cs c.blk
+        let ceb := ce c.blk
+        for (v, k) in c.rets.zipIdx do
+          let ok (w : ℕ) : Bool := cs (owner w) ≤ csb && csb < ce (owner w) && w < ceb && (match code[w]! with
+            | .deref _ o c' .cell => o == 2 + c.args.length + k && c' == cell v
+            | _ => false)
+          match (byQ.getD of #[]).toList.find? ok with
+          | some w => side := side.push w
+          | none => bad := bad.push s!"the return load {k}"
+    | 6, some (.jump _ od of) =>
+      let (r0, s1) := gpAt od x (fun _ => true) nst
+      let (r1, s2) := fpgAt of x s1
+      nst := s2
+      match r0, r1 with
+      | some (k0, e), some (k1, e') => ns := (ns.set! 0 k0).set! 1 k1; bb := e; a := e'
+      | _, _ => bad := bad.push "the tail call's target"
+    | _, _ => pure ()
+    for m in bad do misses := misses.push s!"ctl {c.kind} at {x} (block {c.blk}): {m}"
+    fits c.blk 16 "a block"; fits x 20 "an anchor"; fits c.arm0 16 "an arm"; fits a 20 "a record's a"
+    fits bb 20 "a record's b"; fits cc 20 "a record's c"
+    let mut r := c.kind ||| (c.blk <<< 4) ||| (x <<< 20) ||| (c.arm0 <<< 40) ||| (a <<< 152) ||| (bb <<< 172) |||
+      (cc <<< 192)
+    for (k, i) in ns.toList.zipIdx do
+      fits k 16 "a node index"
+      r := r ||| (k <<< (56 + 16 * i))
     ctls := ctls.push (c.pos, r)
-  return ⟨atoms, ctls, misses, undef, nst.nodes⟩
+  return ⟨atoms, ctls, misses, nst.nodes, side, entry, cf.params.length, (retLen cf.body).getD 0, F.fpOne⟩
 
 /-! ### The local soundness certificate (`Local/Check.lean`) -/
 
@@ -1591,12 +1703,14 @@ def lcertText (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (T : 
   let (ct, hc) := rtreeText lanes.toList Local.codeW Local.codeC
   let (vt, hv) := rtreeText locs Local.cellW Local.cellC
   let (nt, hn) := rtreeText (← T.nodes.toList.mapM nodeNat) Local.nodeW Local.nodeC
+  for w in T.side do fits w 20 "a side list's offset"
+  let (st', hs) := rtreeText T.side.toList Local.sideW Local.sideC
   let ends := (L.blocks.toList.drop 1).map fun (_, _, _, _, _, se, _) => se
   let recs := ((T.atoms ++ T.ctls).qsort (·.1 < ·.1)).map (·.2)
   let chunks := (List.range ((recs.size + Local.stmtC - 1) / Local.stmtC)).map fun k =>
     packV (recs.extract (Local.stmtC * k) (Local.stmtC * k + Local.stmtC)).toList Local.ctlW
   let chunkT (x : ℕ) : String := if x == 0 then "0" else s!"nat_hex% \"{hexOf x}\""
-  return s!"⟨{layText},\n  {ct},\n  {hc},\n  {vt},\n  {hv},\n  data% {ends},\n  {nt},\n  {hn},\n  {T.nodes.size},\n  " ++
+  return s!"⟨{layText},\n  {ct},\n  {hc},\n  {vt},\n  {hv},\n  data% {ends},\n  {nt},\n  {hn},\n  {T.nodes.size},\n  {st'},\n  {hs},\n  {T.entry},\n  {T.nargs},\n  {T.nret},\n  {T.main},\n  " ++
     s!"[{",\n  ".intercalate (chunks.map chunkT)}]⟩"
 
 /-- The largest code range of a function's local check, a multiple of `Local.codeC`. -/
@@ -1617,7 +1731,8 @@ def localParts (cf : Core.Fn) (st : WS) (L : Lay) (codeMax bodyMax : ℕ) :
   if n ≤ codeMax && total ≤ bodyMax then return none
   let arms (p : ℕ) : ℕ := (st.blocks.toList.drop 1).countP (·.sa < p)
   let runAt (a : ℕ) : ℕ := ((L.runs.toList.zipIdx.filter fun (r, _) => r.1 ≤ a).getLast?.map (·.2)).getD 0
-  let codes := (List.range ((n + codeMax - 1) / codeMax)).map fun k => (k * codeMax, codeMax, runAt (k * codeMax))
+  let codes := (List.range ((n + codeMax - 1) / codeMax)).map fun k =>
+    (k * codeMax, min codeMax (n - k * codeMax), runAt (k * codeMax))
   let mut parts : Array (ℕ × ℕ × ℕ × ℕ × ℕ) := #[]
   let mut a := 0
   let mut p := 0
@@ -5624,7 +5739,7 @@ def files (P : Core.Program) (keys : Array String) (coreAt : String → String) 
       unless o.fails.isEmpty do throw s!"{cf.name}: {o.fails.size} offsets unjustified: {o.fails.toList.take 4}"
       cplcs := cplcs.push (o.defs, o.tables, o.cd)
       cplcCuts := cplcCuts.push o.cuts
-      let t ← LayoutGen.soundOf (factsOf T fns[i + 1]! (i == 0)) fns[i + 1]! locs lay ws cf.params.length
+      let t ← LayoutGen.soundOf (factsOf T fns[i + 1]! (i == 0)) fns[i + 1]! locs lay ws cf
       unless t.misses.isEmpty do throw s!"{cf.name}: no witness for {t.misses.toList.take 4}"
       locals := locals.push (← LayoutGen.lcertText fns[i + 1]! locs lay ws t "layout",
         LayoutGen.localParts cf ws lay LayoutGen.localCode LayoutGen.localBody)
@@ -5809,20 +5924,29 @@ noncomputable def certs : List Check.Cert :=
       s!"public import {packMod dir "Local"}\n" ++
       String.join ((js'.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
       String.join ((js'.map fun j => infos[j]!.coreMod).eraseDups.map fun m => s!"public import {m}\n") ++
-      "public import LeanVM.Guest.Data.Pows\npublic import LeanVM.Guest.CheckView\n\n" ++ asyncOff
+      "public import LeanVM.Guest.Data.Pows\npublic import LeanVM.Guest.CheckView\n" ++
+      "public import LeanVM.Guest.Local.CodeSound\npublic import LeanVM.Guest.Local.Parts\n\n" ++ asyncOff
     let thm (j : ℕ) (name what stmt : String) : String :=
       s!"/-- `{fns[j]!.name}`: {what}. -/\ntheorem {name} :\n    {stmt} = true := by decide +kernel\n\n"
     -- a large function's checks: its code by ranges with its cells, then each body range
     let big := (js.filter (!small ·)).flatMap fun j =>
       match (locals[j - 1]!).2 with
       | some (nb, codes, parts) =>
-        let codeT := thm j "local_cells_ok" "its cells, its nodes and its code's length pass"
-            "(lcert.cellsOk cert && lcert.nodesOk (cert.withPows Data.powTree).facts && Nat.beq code.code.length lcert.lay.n)" ++
+        let codesT := "[" ++ ", ".intercalate (codes.map fun (a, m, r) => s!"({a}, {m}, {r})") ++ "]"
+        let partsT := "[" ++ ", ".intercalate (parts.map fun (a, m, p, pN, arms) => s!"({a}, {a + m}, {p}, {pN}, {arms})") ++ "]"
+        let codeT := thm j "local_shape_ok" "its trees, its root block and its nodes pass"
+            ("(lcert.shapeOk && lcert.rootOk (Local.sizeL core.body) && " ++
+              "lcert.nodesOk (cert.withPows Data.powTree).facts && lcert.headerOk code core cert)") ++
+          thm j "local_cells_ok" "its cells and its code's length pass"
+            "(lcert.cellsOk cert && Nat.beq code.code.length lcert.lay.n)" ++
+          thm j "local_cover_ok" "its code's and body's ranges cover them"
+            (s!"(Local.rangesCover 0 {codesT} lcert.lay.n && {codesT}.all (fun t ↦ Nat.blt t.2.2 lcert.lay.nr) && " ++
+              s!"Local.partsCover 0 0 {partsT} core.body.length)") ++
           String.join (codes.zipIdx.map fun ((a, m, r), i) =>
             thm j s!"local_code_ok_{i}" s!"its code from offset {a} passes" s!"lcert.codeRange code {a} {m} {r}")
         (j, codeT) :: parts.zipIdx.map fun ((a, m, p, pN, arms), i) =>
           (j, thm j s!"local_body_ok_{i}" s!"its body from position {p} passes"
-            s!"lcert.partOk (cert.withPows Data.powTree).facts ((core.body.drop {a}).take {m}) {nb} {p} {pN} {arms}")
+            s!"lcert.partOk (cert.withPows Data.powTree).facts ((core.body.drop {a}).take ({a + m} - {a})) {nb} {p} {pN} {arms}")
       | none => []
     some <| [(packPath dir "Local", packHeader dir "Local" s!"The local soundness certificates of compiled functions {lnames js} (`Local.LCert`)." ++
         s!"public import {packMod dir "Layout"}\npublic import LeanVM.Guest.Local.Check\nmeta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.Guest.DataLit\n\n" ++
@@ -5935,7 +6059,7 @@ def main (args : List String) : IO UInt32 := do
       | .error _ => certOf true T fns index semMap j cf
     match r >>= fun (_, _, _, locs, segs, _, _, _) => do
         let (L, st) ← LayoutGen.layoutWith fns[j]! cf segs
-        let t ← LayoutGen.soundOf (factsOf T fns[j]! (j == 1)) fns[j]! locs L st cf.params.length
+        let t ← LayoutGen.soundOf (factsOf T fns[j]! (j == 1)) fns[j]! locs L st cf
         unless t.misses.isEmpty do throw s!"no witness for {t.misses.toList.take 4}"
         let text ← LayoutGen.lcertText fns[j]! locs L st t (LayoutGen.layoutText L)
         -- each top-level statement's index, position and the arms before it; each run's start
@@ -5965,7 +6089,6 @@ def main (args : List String) : IO UInt32 := do
     let only := (args[1]?).map String.toNat!
     let mut tot := (0, 0, 0, 0, 0)
     let mut tot2 := 0
-    let mut wst : Std.HashMap (ℕ × ℕ × ℕ) ℕ := {}
     for (cf, i) in P.zipIdx do
       if only.isSome && only != some (i + 1) then continue
       let r := match certOf false T fns index semMap (i + 1) cf with
@@ -5975,31 +6098,21 @@ def main (args : List String) : IO UInt32 := do
       | .error e => IO.println s!"{i + 1} {cf.name}: {e}"
       | .ok (_, _, _, locs, segs, _, _, _) =>
         match LayoutGen.layoutWith fns[i + 1]! cf segs >>= fun (L, st) =>
-            (LayoutGen.soundOf (factsOf T fns[i + 1]! (i == 0)) fns[i + 1]! locs L st cf.params.length).map fun t => (L, t) with
+            (LayoutGen.soundOf (factsOf T fns[i + 1]! (i == 0)) fns[i + 1]! locs L st cf).map fun t => (L, t) with
         | .error e => IO.println s!"{i + 1} {cf.name}: {e}"
         | .ok (L, t) =>
+          tot2 := tot2 + t.nodes.size
           tot := (tot.1 + 1, tot.2.1, tot.2.2.1 + t.atoms.size, tot.2.2.2.1 + t.ctls.size,
             tot.2.2.2.2 + t.misses.size)
-          tot2 := tot2 + t.undef.size
-          -- the anchor cells' writers: (control kind, cell, writer's opcode or 6 for none)
-          let code := fns[i + 1]!.code.toArray
           for (_, r) in t.ctls do
             if r % 16 == 8 then
               let b := (r >>> 4) % (1 <<< 16)
               let x := (r >>> 20) % (1 <<< 20)
               let ce := (L.blocks.getD b default).2.2.2.1
               if x + 1 != ce then IO.println s!"RETMID {i + 1} {cf.name}: ret at {x}, block {b} ends at {ce}"
-            for k in [0:3] do
-              let d := (r >>> (148 + 20 * k)) % (1 <<< 20)
-              let op := if d == 0 then 6 else LayoutGen.opIdx code[d - 1]!
-              let key := (r % 16, k, op)
-              wst := wst.insert key (wst.getD key 0 + 1)
-          for u in t.undef do IO.println s!"UNDEF {u}"
           if only.isSome || !t.misses.isEmpty then
             IO.println s!"{i + 1} {cf.name}: {L.blocks.size} blocks, {t.atoms.size} atoms, {t.ctls.size} controls, {t.misses.size} misses {t.misses.toList.take 6}"
-    for ((kd, k, op), c) in wst.toList.mergeSort (fun a b => a.1.1 * 100 + a.1.2.1 * 10 + a.1.2.2 ≤ b.1.1 * 100 + b.1.2.1 * 10 + b.1.2.2) do
-      IO.println s!"WRITER kind {kd} {["od", "of", "oc"][k]!} op {op}: {c}"
-    IO.println s!"{tot.1} functions, {tot.2.2.1} atoms, {tot.2.2.2.1} controls, {tot.2.2.2.2} misses, {tot2} undefined anchor cells"
+    IO.println s!"{tot.1} functions, {tot.2.2.1} atoms, {tot.2.2.2.1} controls, {tot.2.2.2.2} misses, {tot2} nodes"
     return 0
   if args.head? == some "--windows" then
     let fns := Data.functions.toArray
