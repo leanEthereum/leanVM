@@ -51,6 +51,12 @@ noncomputable def occ (w : ℕ) (c : ℕ → ℕ) (G : ℕ → ℕ → ℕ) (t :
   RTree.rec (motive := fun _ ↦ ℕ × ℕ) (fun v ↦ (run w (G v) (c v), c v))
     (fun _ _ pl pr ↦ (Nat.add pl.1 (Nat.shiftLeft pr.1 (Nat.mul w pl.2)), Nat.add pl.2 pr.2)) t
 
+/-- The column of each leaf's run of lanes, given as the leaf's column and number of lanes `R v`, in order, and
+the number of lanes (`occBy_eq`): `occ` with a leaf's run computed by `R`. -/
+noncomputable def occBy (w : ℕ) (R : ℕ → ℕ × ℕ) (t : RTree) : ℕ × ℕ :=
+  RTree.rec (motive := fun _ ↦ ℕ × ℕ) (fun v ↦ R v)
+    (fun _ _ pl pr ↦ (Nat.add pl.1 (Nat.shiftLeft pr.1 (Nat.mul w pl.2)), Nat.add pl.2 pr.2)) t
+
 /-- Leaf `v`'s run of lanes. -/
 def runOf (w : ℕ) (c : ℕ → ℕ) (G : ℕ → ℕ → ℕ) (v : ℕ) : List ℕ := (List.range (c v)).map fun i ↦ G v i % 2 ^ w
 
@@ -109,6 +115,9 @@ theorem packL_append {L M : List ℕ} : packL w (L ++ M) = packL w L + packL w M
   · congr 1; exact pack_congr fun i hi ↦ by
       rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega),
         Nat.add_sub_cancel_left]
+
+theorem packL_cons (x : ℕ) (L : List ℕ) : packL w (x :: L) = x + packL w L * 2 ^ w := by
+  rw [← List.singleton_append, packL_append]; simp [packL, pack]
 
 theorem packL_lt {L : List ℕ} (h : ∀ x ∈ L, x < 2 ^ w) : packL w L < 2 ^ (w * L.length) :=
   pack_lt fun i hi ↦ by rw [getD_lt hi]; exact h _ (List.getElem_mem _)
@@ -217,6 +226,15 @@ theorem sub_spec : ∀ (d : ℕ) (t : RTree), Complete d t → ∀ k ≤ d, ∀ 
         have hi' : i - 2 ^ d < 2 ^ d := by rw [Nat.pow_succ] at hi; omega
         obtain ⟨c1, c2⟩ := sub_spec d r hr k hkd' (i - 2 ^ d) (Nat.dvd_sub hki hdvd) hi'
         exact ⟨c1, fun j hj ↦ by rw [c2 j hj, chunk_node, ite_eq_right (by omega), Nat.sub_add_comm (by omega)]⟩
+
+/-- **A fold of runs given leaf by leaf** is the column of the runs' list, and counts its lanes. -/
+theorem occBy_eq {R : ℕ → ℕ × ℕ} {Lf : ℕ → List ℕ} (hR : ∀ v, R v = (packL w (Lf v), (Lf v).length)) :
+    ∀ t : RTree, occBy w R t = (packL w (t.leaves.flatMap Lf), (t.leaves.flatMap Lf).length)
+  | leaf v => by show R v = _; simp [leaves, hR]
+  | node l r => by
+    show ((occBy w R l).1 + (occBy w R r).1 <<< (w * (occBy w R l).2), (occBy w R l).2 + (occBy w R r).2) = _
+    rw [occBy_eq hR l, occBy_eq hR r]
+    simp only [leaves, List.flatMap_append, packL_append, Nat.shiftLeft_eq, List.length_append]
 
 /-- The leaves of a complete tree are its reads. -/
 theorem leaves_eq : ∀ (d : ℕ) (t : RTree), Complete d t → t.leaves = (List.range (2 ^ d)).map (chunk t (2 ^ d / 2)) := by
