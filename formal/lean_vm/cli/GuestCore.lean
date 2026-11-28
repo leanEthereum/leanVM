@@ -19,7 +19,7 @@ the definitions a long body is split into live in the namespace `Fn.<key>.core`,
 `LeanVM/Guest/Data/Core.lean` lists the functions in the compiler's order (`coreFunctions`) and
 keeps `Data.core{j}` and `Data.core{j}.body` as abbreviations of function `j`. `lake exe guest-core --check` writes
 nothing and fails when the files differ. It also writes the guest's constants that the generators in `scripts/` read, `LeanVM/Guest/Data/Constants.txt`; `lake exe guest-core --values f` prints the elaboration's
-name of each value of the function `f`, and `--show f` the function, renumbered. Run it from `lean_vm`.
+name of each value of the function `f`, `--show f` the function, renumbered, `--dump FILE` every function so into `FILE`, and `--names` the names of the values and statements the proofs cite (`scripts/val-names`). Run it from `lean_vm`.
 -/
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Core
@@ -314,7 +314,7 @@ def fnFileName (n i : Nat) : String := if i + 1 = n then "Core" else s!"Core{i +
 /-- File `i` of the `n` files of the function of stable name `key`. -/
 def File.text (key : String) (n i : Nat) (f : File) : String :=
   header s!"Pack.{key}.{fnFileName n i}" s!"The core IR of `{key}`." ++
-  "public import LeanVM.Core.Renumber\n" ++
+  "public import LeanVM.Core.Renumber\nmeta import LeanVM.Guest.DataLit\n" ++
   String.join (f.imports.map fun k => s!"public import LeanVM.Guest.Pack.{key}.{fnFileName n k}\n") ++ s!"
 namespace LeanVM.Guest.Fn.«{key}»
 
@@ -511,7 +511,7 @@ def ownSize : Nat := 300000
 /-- A pack's file: its functions, in the order of their stable names, each in its namespace. -/
 def packText (i : Nat) (fs : List (String × String)) : String :=
   header s!"Pack.P{i}.Core" s!"The core IR of the functions of pack {i}." ++
-  "public import LeanVM.Core.Renumber\n\n" ++
+  "public import LeanVM.Core.Renumber\nmeta import LeanVM.Guest.DataLit\n\n" ++
   "set_option maxRecDepth 20000\nset_option linter.all false\n" ++
   String.join (fs.map fun (key, body) => s!"
 namespace LeanVM.Guest.Fn.«{key}»
@@ -573,6 +573,30 @@ def existing : IO (List String) := do
             if isCore e.fileName then fns := s!"{top}/{d.fileName}/{e.fileName}" :: fns
   return data.map ("Data/" ++ ·) ++ fns
 
+/-! ## Value names
+
+The guest written in Lean names its values by their elaboration (`#t[k]`, the `t`-th allocation's
+`k`-th cell); the proofs cite the names the zkDSL guest gave them, its source names and expansion
+paths (`val% f "acc"`). `scripts/val-names/names.tsv` keeps those names for the functions the
+proofs cite whose core IR equals the zkDSL guest's (`scripts/val-names/freeze.py`), each function
+with the hash of its renumbered text (`--dump`): a line `key h hash`, then `key kind i name` per
+name, tab-separated. A function whose text has another hash has changed, and `--names` gives it the
+elaboration's names. -/
+
+def namesTsv : System.FilePath := "scripts/val-names/names.tsv"
+
+/-- The recorded names by stable name: the hash of the function's text, and its rows. -/
+def namesTable (p : System.FilePath) : IO (Std.HashMap String (UInt64 × Array String)) := do
+  unless ← p.pathExists do return {}
+  let mut t : Std.HashMap String (UInt64 × Array String) := {}
+  for line in (← IO.FS.readFile p).splitOn "\n" do
+    match line.splitOn "\t" with
+    | [key, "h", h] => t := t.insert key (h.toNat!.toUInt64, #[])
+    | key :: rest@(_ :: _ :: _ :: []) =>
+        if let some (h, rows) := t[key]? then t := t.insert key (h, rows.push ("\t".intercalate rest))
+    | _ => pure ()
+  return t
+
 end GuestCore
 
 open GuestCore in
@@ -585,58 +609,31 @@ def main (args : List String) : IO UInt32 := do
     for (v, n) in f.numbering.2.toList.zipIdx do
       IO.println s!"{n}: {Interp.showV v}"
     return 0
+  if let ["--dump", out] := args then
+    -- every function renumbered, after a line `## key name hash` (`hash` of its text), for
+    -- comparing the elaboration's core IR with another's (`scripts/val-names/freeze.py`)
+    let st := stableNames P
+    let text := String.join (P.zipIdx.map fun (f, j) =>
+      let shown := Interp.showFn f.renumber
+      s!"## {st.getD j ""} {f.name} {hash shown}\n{shown}\n")
+    IO.FS.writeFile out text
+    return 0
   if args == ["--names"] then
     -- each function's values by number (`v`) and its top-level statements by the first value each
-    -- names first, the final `ret` as `ret` (`s`), for `scripts/val-names`
+    -- names first, the final `ret` as `ret` (`s`), for `scripts/val-names`; a function whose text
+    -- has the hash `scripts/val-names/names.tsv` records gets that file's names instead (`n`,
+    -- source names, and the `v` and `s` names the proofs cite)
     let st := stableNames P
-    let binds ← match Expand.expandProgramBinds Data.guest with
-      | .ok b => pure b
-      | .error e => do IO.eprintln s!"expansion failed: {e}"; return 1
+    let table ← namesTable namesTsv
     for (f, j) in P.zipIdx do
       let key := st.getD j ""
-      if (binds.getD j ("", #[])).1 != f.name then
-        IO.eprintln s!"names out of order at {f.name}"; return 1
+      if let some (h, rows) := table[key]? then
+        if h == hash (Interp.showFn f.renumber) then
+          for r in rows do IO.println s!"{key}\t{r}"
+          continue
       let (_, t) := f.numbering
       for (v, i) in t.toList.zipIdx do
         IO.println s!"{key}\tv\t{i}\t{(Interp.showV v).drop 1}"
-      -- the source names: a value's first, plain when no other value has it first, else through
-      -- its innermost inlined callee (`g.x`) when that is unique, else by order (`x@k`, the `k`-th
-      -- value named `x` first)
-      let (m, _) := f.numbering
-      -- a loop's bound, which the compiler names after the loop (`__loop0_f__bound`): `bound`
-      let plain (n : String) : String :=
-        if n.startsWith "__loop" && n.endsWith "__bound" then "bound" else n
-      let binds := ((binds.getD j ("", #[])).2).toList.filterMap fun (n, v) => m[v]?.map (plain n, v, ·)
-      let callee (v : V) : String := (v.path.findSome? fun | .i g _ => some g | _ => none).getD ""
-      -- each value's first name; per name, its values in order and how many have each callee
-      let mut first : Std.HashMap Nat (String × V) := {}
-      for (n, v, i) in binds do
-        unless first.contains i do first := first.insert i (n, v)
-      let mut count : Std.HashMap String Nat := {}
-      let mut countG : Std.HashMap (String × String) Nat := {}
-      let mut ord : Std.HashMap Nat Nat := {}
-      for i in List.range t.size do
-        let some (n, v) := first[i]? | continue
-        let c := count.getD n 0
-        ord := ord.insert i (c + 1)
-        count := count.insert n (c + 1)
-        countG := countG.insert (n, callee v) (countG.getD (n, callee v) 0 + 1)
-      -- a value with no source name of its own, made by the statement that binds a name (the
-      -- temporaries of `acc = acc * (1 + b)`): that name, then `~` and its place in the statement
-      let mut atPath : Std.HashMap (List Seg) String := {}
-      for i in List.range t.size do
-        let some (n, v) := first[i]? | continue
-        let g := callee v
-        let shown :=
-          if count.getD n 0 == 1 then n
-          else if g != "" && countG.getD (n, g) 0 == 1 then s!"{g}.{n}"
-          else s!"{n}@{ord.getD i 0}"
-        IO.println s!"{key}\tn\t{i}\t{shown}"
-        unless atPath.contains v.path do atPath := atPath.insert v.path shown
-      for (v, i) in t.toList.zipIdx do
-        if first.contains i then continue
-        let some shown := atPath[v.path]? | continue
-        IO.println (s!"{key}\tn\t{i}\t{shown}~{v.tag}" ++ (if v.idx = 0 then "" else s!"[{v.idx}]"))
       let mut seen : Std.HashSet V := f.params.foldl (·.insert ·) {}
       for (s, i) in f.body.zipIdx do
         let new := (Stmt.vals s).filter (!seen.contains ·)
@@ -652,7 +649,7 @@ def main (args : List String) : IO UInt32 := do
     return 0
   let check := args == ["--check"]
   unless args.isEmpty || check do
-    IO.eprintln "usage: guest-core [--check | --values FUNCTION | --show FUNCTION | --names]"
+    IO.eprintln "usage: guest-core [--check | --values FUNCTION | --show FUNCTION | --dump FILE | --names]"
     return 2
   unless ← dataDir.isDir do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
