@@ -44,7 +44,7 @@ branch at `t`, whose arms end at `fe`, in the block `[b, e)`, has `(fe, e, b)`; 
 and falls through, it holds at its end.
 
 Every row a check cites is below its table's count (`Tabs.n*`), and every row below the count is justified once:
-`W`, `R`, `F`, `E` rows by the item that defines them, in order (the walk's counters, equal to the counts at the end;
+`W`, `R`, `F`, `E`, `A` rows by the item that defines them, in order (the walk's counters, equal to the counts at the end;
 an entry run of `R` by `preROk`, rows `0` to `|preR| - 1`); `P` rows by `preOk`; `M` rows by `prodsOk`. The decoding
 tables `B`, `BE` need no count.
 
@@ -54,13 +54,14 @@ tables `B`, `BE` need no count.
 | --- | --- | --- | --- |
 | `W` write events | 2 | cell, scope | a load (kind 7), a join (16) |
 | `P` preconditions | 1 | cell | `preOk`: row `k` is `sig.pre[k]` |
-| `R` runs | 5 | base cell, stride, lower bound cell, upper bound cell, scope | `preROk` (entry), a heap hint (15), a join (16) |
+| `R` runs | 5 | base cell, stride, lower bound cell, upper bound cell, scope | `preROk` (entry), a heap hint (15), a join (16), a guarantee run (21) |
 | `F` facts `a < b` | 3 | `a` cell, `b` cell, scope | kind 11 |
 | `S` residuals `sub c R` | 3 | cell, run row, scope | none yet (`tabsOk`: `nS = 0`) |
 | `M` products | 4 | `C` id, `A` id, `B` id, `S` | `prodsOk` |
 | `E` environment rows | 3 | value, cell, scope | kinds 8, 9, 10, 13, 14 |
 | `B` bases index | 1 | `start * 256 + count` | (decoding) |
 | `BE` bases entries | 1 | `value * 2048 + exp` | (decoding) |
+| `A` sums `d = a + b` | 2 | `pk3 d a b`, scope | an `add` (kind 24) |
 
 ## Item layout (bit offsets)
 
@@ -81,7 +82,7 @@ each), `lv` 297, `hv` 301 (4 bits each), `Y` 305 (64 bits), `Z` 369 (20 bits). `
 | 4 | `sub` | `S[r1]`, `R[r2]` live, `S = (c, r2)` | idem |
 | 5 | `idx` | `R[r1]`, `F[r2]` live; `c = base * J^S` (`M[r3]`, offsets); `F[r2] = (J, R.hi)`; `R.lo` is `0` or `J`, or `F[r4] = (R.lo, J + 1)` | idem |
 | 6 | `cov` | the run `Q = (c, r3, J, X)` inside `R[r1]` (bounds by `lv`, `hv`, below) | (calls, not yet) |
-| 7 | `load` | the cell `c` is the pointer's cell `+ r3` (`ptrIs`: `E[r1]` live, of value `r2`; `r1 = NONE`: the base `r2` `+ r3`), or (`lv = 1`) the constant `r3`. `r4 ≠ NONE`: `W[r4] = (c, X)` | a `load d ptr r3`, `lv = 0`, `r2 = ptr`; `J = 1`: a witness of `c` follows; `J = 0`: not a read (`readWitT` none). Or bit `r3 - off` of a `log2Ceil` of heap bits, `lv = 0`, `J = 1`. At a call or a return, a signature cell at the site (`sigCell`): a precondition or own guarantee (`J = 1`, a witness follows), a callee's guarantee `post[Z]` (`J = 0`). `W[r4]` the next `W` row, `X = defSc` |
+| 7 | `load` | the cell `c` is the pointer's cell `+ r3` (`ptrIs`: `E[r1]` live, of value `r2`; `r1 = NONE`: the base `r2` `+ r3`), or (`lv = 1`) the constant `r3`, or (`lv = 2`) nothing (a product, its factors next). `r4 ≠ NONE`: `W[r4] = (c, X)` | a `load d ptr r3`, `lv = 0`, `r2 = ptr`; `J = 1`: a witness of `c` follows; `J = 0`: not a read (`readWitT` none). Or bit `r3 - off` of a `log2Ceil` of heap bits, `lv = 0`, `J = 1`. At a call or a return, a signature cell at the site (`sigCell`): a precondition or own guarantee (`J = 1`, a witness follows), a callee's guarantee `post[Z]` (`J = 0`). `W[r4]` the next `W` row, `X = defSc`. At a loop's `ret`, `hv = 1` the exit slots, or an accumulated run's point (`hv = 0`) |
 | 8 | `mul` | `E[r1] = (d, A * B, X)` (`M[r4]`, offsets added), `E[r2]`, `E[r3]` live, of values `a`, `b` (`c = pk3 d a b`) | a `mul d a b`; `E[r1]` the next `E` row |
 | 9 | `copy` | `E[r1] = (d, E[r2].cell, X)`, `E[r2]` live of value `s` (`c = pk2 d s`) | a `copy` or `assertEq` of `d` and `s`, either way |
 | 10 | `const` | `E[r1] = (J, c, X)`, `c < 2^32` | a `const J k`, `k = g^c` (`powOf`) |
@@ -89,10 +90,13 @@ each), `lv` 297, `hv` 301 (4 bits each), `Y` 305 (64 bits), `Z` 369 (20 bits). `
 | 13 | `base` | `E[r1]`'s cell is its value's base, its scope `FULL` | `E[r1]` the next `E` row |
 | 14 | `div` | `E[r1] = (q, E[r2].cell / E[r3].cell, X)`, `E[r3]` a constant at most `E[r2]`'s offset (`c = pk3 q d b`) | a `mul d q b` or `mul d b q` |
 | 15 | `hint` | `R[r1] = (ptr cell + r3, 1, 0, J, X)`, ptr of value `c` as in kind 7 (`r2` its row) | a heap hint `(c, r3, J)`; `R[r1]` the next `R` row |
-| 19 | `irun` | the run `(c, _, J, X)`: base `ptrIs` (`E[r1]`, value `Y % 2^21`, offset `r4`), bounds sides (`side`: `E[r2]`/`E[r3]` of values `Y / 2^21 % 2^21`, `Y / 2^42`, or those constants) | a signature run at the site (`sigRun`): a precondition or own guarantee (`lv = 0`, a run witness of kind 6 after it), a callee's `postR[Z]` (`lv = 1`, its row of kind 21 after it) |
-| 20 | `iret` | `E[r1] = (J, c, X)`, `c` as kind 7 (`E[r2]`, value `Y`, offset `r3`; `lv = 1` the constant `r3`) | a callee's `retM[Z] = (j, m)`: `rets[j] = J`, `m` at the arguments; `E[r1]` the next `E` row |
+| 19 | `irun` | the run `(c, _, J, X)`: base `ptrIs` (`E[r1]`, value `Y % 2^21`, offset `r4`) or (`hv` odd) a product (its factors next), bounds sides (`side`: `E[r2]`/`E[r3]` of values `Y / 2^21 % 2^21`, `Y / 2^42`, or those constants) | a signature run at the site (`sigRun`): a precondition or own guarantee (`lv = 0`, a run witness of kind 6 after it), a callee's `postR[Z]` (`lv = 1`, its row of kind 21 after it), at a conditional call with the bounds the guard's sum's operands. At a loop's `ret`, `hv / 2 = 1` the exit slots |
+| 20 | `iret` | `E[r1] = (J, c, X)`, `c` as kind 7 (`E[r2]`, value `Y`, offset `r3`; `lv = 1` the constant `r3`; `lv = 2` a product) | a callee's `retM[Z] = (j, m)`: `rets[j] = J`, `m` at the arguments; `E[r1]` the next `E` row |
 | 21 | `rdef` | `R[r1] = (c, r3, J, X, Y)` | the run of the kind 19 before it, `R[r1]` the next `R` row, `Y = defSc` |
 | 22 | `retm` | `E[r1]` live, of value `J` and cell `c`, `c` as kind 20 | the own `retM[k] = (j, m)` in order: `vs[j] = J`, `m` at the parameters |
+| 23 | `fac` | `c = J * (E[r1].cell * g^X)^Z` (`M[r2] = (c, J, E[r1].cell, Z)` on ids, offsets added below `2^32`), `E[r1]` live of value `Y` | the next factor `(slot value Y, slot offset X, exponent Z)` of the product before it, `J` the product so far (from the constant `cc.off`), the last `c` the product |
+| 24 | `add` | `A[r1] = (c, X)` | an `add d a b`, `c = pk3 d a b`; `A[r1]` the next `A` row |
+| 25 | `sum` | `A[r1]` live, `= pk3 d a b` (`c`), `E[r2]` live of value `a`, cell `J`, `E[r3]` live of value `b`, cell `X` | at a conditional call on `d`, once: the operands' cells for its guarantee runs |
 | 16 | `join` | `W[r1]` (`lv = 0`) or `R[r1]` (`lv = 1`) of scope `X` | after the branch at `J`, popped here: the next row; then a source per arm falling through |
 | 17 | `src` | `W[r2]` or `R[r2]` the same as row `r1`, of scope `(_, e, a)` where `c = e + a * 2^20` | the next falling-through arm `[a, e)` of the join |
 
@@ -108,7 +112,7 @@ constant.
 ## The walk
 
 `Local.foldL (step g)` from the root context `⟨exit, NONE, 0⟩`. Its state (`WS`): the items left, the branch frames
-(`Fr`, innermost first) and the counters of `W`, `R`, `F`, `E`. At position `q`, statement `s`, context `c`:
+(`Fr`, innermost first) and the counters of `W`, `R`, `F`, `E`, `A`. At position `q`, statement `s`, context `c`:
 
 * **Frames.** The frames of branches the walk has left are popped (`popF`: those above the one at `c.t`), and the one
   at `c.t` enters its next nonempty arm when `c.a` changed (`Fr.enter`: the arms between are empty, passed, and mark
@@ -119,31 +123,51 @@ constant.
   frames popped here (a join needs no `emp` and every arm entered; its sources one per falling-through arm, latest
   first), facts, bases, then the statement's own items; a read's witness right after its read item.
 * **Obligations.** A `load` with no load item is not a read (`readWitT` none); a `log2Ceil` of heap bits has a read
-  item for each bit it reads; a call meets each of its callee's preconditions, points then runs, in order, and has no
-  pointer precondition or ghost; a return meets each own guarantee point and run and `retM` entry, in order, and the
-  other guarantees (`postP`, `postPR`, `postV`, `retEq`, `postQ`, `postN`, `postRN`) are empty (`fin`).
+  item for each bit it reads; a call or a conditional call meets each of its callee's preconditions, points then runs,
+  in order, and has no pointer precondition or ghost; a return meets each own guarantee point and run and `retM`
+  entry, in order, and the other guarantees (`postP`, `postPR`, `postV`, `retEq`, `postQ`, `postN`, `postRN`) are
+  empty (`fin`). The signature lists a statement consumes are cursors (`Cur`, `curOf`): the needed ones in order,
+  the offered ones by increasing index `Z` (`skipTo`).
 * **Calls.** A signature cell or run is instantiated at the site by its slots (`argSlot`: a precondition's are the
   arguments; `callSlot`: a guarantee's are the arguments, then the returned words, each through the callee's `retM`
   when it lists it, one argument shifted; `retSlot`: the own guarantees' are the parameters, then the returned
-  words): one slot to the first power, shifted, or a constant (`sigCell`); a run's bounds a slot or a constant
-  (`sigIdx`). A callee's guarantees and returned words' monomials define rows only if the certificate wants them.
+  words): one slot to the first power, shifted, or a constant (`sigCell`), or any monomial over slots as a product of
+  its slots' cells (`sigCellX`, kind 23 per base); a run's bounds a slot or a constant (`sigIdx`). A callee's
+  guarantees and returned words' monomials define rows only if the certificate wants them.
+* **Conditional calls.** `callIf c f args` meets `f`'s preconditions at `args` (whatever `c`: stronger than needed);
+  then, given the guard's sum `c = a + b` (kind 25, an `A` row from the `add`), it may define the rows of `f`'s
+  guarantee runs whose bounds are the cells of `a` and `b`, either way: entered, `f` guarantees them; not entered,
+  `a = b` and the run is empty.
+* **Loops** (`okLoop`): the shape `loopShape` (the tail `callIf c f (i' :: ps)`, `i' = i·g`, `c = i' + end`, then
+  `ret []`), and the `ret` checked as `tailC` (`loopRetItem`): each own guarantee at the parameters, or, the end
+  `ei` being parameter `1` and the guarantee not over the counter (slot `0`), at the exit slots (`exitSlot`: the end
+  replaced by `i'`); a run `[counter, end)` over a base not over the counter is accumulated, its point at the counter
+  witnessed, the rest guaranteed by the tail call.
 * **Branches.** An `ite` or a `match` pushes its frame (`push`).
 
-At the entry (`tabsOk`): no `S` row, id `0` no base, `n < 2^20 - 1`. At the end (`walk`): the arm ends all used, the walk at `exit`, the frames left popped at `exit` with their joins, the
-stream used up, and the counters at the tables' counts.
+At the entry (`tabsOk`): no `S` row, id `0` no base, `n < 2^20 - 1`. At the end (`walk`): the arm ends all used, the
+walk at `exit`, the frames left popped at `exit` with their joins, the stream used up, and the counters at the
+tables' counts.
+
+The entry points `okBody`, `okLoop` are `items T I` and the rest (`okBodyW`, `okLoopW`); a certificate checks its
+items in chunks, each its own declaration (`items_append`): one kernel check grows superlinearly in its length.
 
 Kernel cost: about 3 µs per reduction step, so each test below is written with as few steps as it can: fields and
-lookups forced once with `natSeq`, recursors for the merge walk, the stream and the frames.
+lookups forced once with `natSeq`, counters built evaluated (`mkCn`), signature lists walked by cursors, recursors for
+the merge walk, the stream and the frames.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Guest.Core
+open LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (natSeq PowTree Trie)
 
 @[expose] public noncomputable section
 
 /-! ## Tables and fields -/
+
+/-- `k b`, `b` evaluated once. -/
+def bseq {α : Type} (b : Bool) (k : Bool → α) : α := cond b (k true) (k false)
 
 /-- Lanes per chunk of a table. -/
 def chunk : ℕ := 32
@@ -171,6 +195,7 @@ structure Tabs where
   E : LT
   B : LT
   BE : LT
+  A : LT
   nW : ℕ
   nP : ℕ
   nR : ℕ
@@ -178,6 +203,7 @@ structure Tabs where
   nS : ℕ
   nE : ℕ
   nM : ℕ
+  nA : ℕ
 
 /-- No row, no position: `2^20 - 1`. -/
 def NONE : ℕ := 1048575
@@ -323,7 +349,8 @@ def defItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
   natSeq (fld x 233 18446744073709551616) fun X =>
   cond (Nat.beq k 7)
     (natSeq (fld x 85 1048576) fun r4 =>
-      cond (Nat.beq (fld x 297 16) 1) (Nat.blt r3 4294967296 && Nat.beq c r3) (ptrIs T p r1 r2 r3 c) &&
+      natSeq (fld x 297 16) (fun lv =>
+        cond (Nat.beq lv 1) (Nat.blt r3 4294967296 && Nat.beq c r3) (Nat.beq lv 2 || ptrIs T p r1 r2 r3 c)) &&
       (Nat.beq r4 1048575 || (Nat.blt r4 T.nW && Nat.beq (lane T.W (2 * r4)) c && Nat.beq (lane T.W (2 * r4 + 1)) X)))
   (cond (Nat.beq k 8)
     (natSeq (fld x 85 1048576) fun r4 =>
@@ -356,17 +383,31 @@ def defItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
       Nat.blt J 4294967296 && Nat.beq (lane T.R (5 * r1 + 3)) J) && Nat.beq (lane T.R (5 * r1 + 4)) X)
   (cond (Nat.beq k 19)
     (natSeq (fld x 305 18446744073709551616) fun Y => natSeq (fld x 85 1048576) fun r4 =>
-      ptrIs T p r1 (Nat.mod Y 2097152) r4 c && side T p r2 (Nat.mod (Nat.div Y 2097152) 2097152) (fld x 169 18446744073709551616) &&
+      (Nat.beq (Nat.mod (fld x 301 16) 2) 1 || ptrIs T p r1 (Nat.mod Y 2097152) r4 c) && side T p r2 (Nat.mod (Nat.div Y 2097152) 2097152) (fld x 169 18446744073709551616) &&
         side T p r3 (Nat.div Y 4398046511104) X)
   (cond (Nat.beq k 20 || Nat.beq k 22)
     (natSeq (fld x 305 18446744073709551616) fun Y =>
-      cond (Nat.beq (fld x 297 16) 1) (Nat.blt r3 4294967296 && Nat.beq c r3) (ptrIs T p r2 Y r3 c) &&
+      natSeq (fld x 297 16) (fun lv =>
+        cond (Nat.beq lv 1) (Nat.blt r3 4294967296 && Nat.beq c r3) (Nat.beq lv 2 || ptrIs T p r2 Y r3 c)) &&
       Nat.blt r1 T.nE && Nat.beq (lane T.E (3 * r1)) (fld x 169 18446744073709551616) && Nat.beq (lane T.E (3 * r1 + 1)) c &&
       cond (Nat.beq k 20) (Nat.beq (lane T.E (3 * r1 + 2)) X) (live (lane T.E (3 * r1 + 2)) p))
   (cond (Nat.beq k 21)
     (Nat.blt r1 T.nR && Nat.beq (lane T.R (5 * r1)) c && Nat.beq (lane T.R (5 * r1 + 1)) r3 &&
       Nat.beq (lane T.R (5 * r1 + 2)) (fld x 169 18446744073709551616) && Nat.beq (lane T.R (5 * r1 + 3)) X &&
       Nat.beq (lane T.R (5 * r1 + 4)) (fld x 305 18446744073709551616))
+  (cond (Nat.beq k 23)
+    (natSeq (fld x 169 18446744073709551616) fun J => natSeq (lane T.E (3 * r1 + 1)) fun w =>
+      natSeq (fld x 369 1048576) fun e =>
+      natSeq (Nat.add (Nat.mod J 4294967296) (Nat.mul e (Nat.add (Nat.mod w 4294967296) X))) fun o =>
+      isE T r1 p (fld x 305 18446744073709551616) && isM T r2 c J w e && Nat.blt o 4294967296 &&
+        Nat.beq (Nat.mod c 4294967296) o)
+  (cond (Nat.beq k 24)
+    (Nat.blt r1 T.nA && Nat.beq (lane T.A (2 * r1)) c && Nat.beq (lane T.A (2 * r1 + 1)) X)
+  (cond (Nat.beq k 25)
+    (Nat.blt r1 T.nA && Nat.beq (lane T.A (2 * r1)) c && live (lane T.A (2 * r1 + 1)) p &&
+      isE T r2 p (Nat.mod (Nat.div c 2097152) 2097152) &&
+      Nat.beq (lane T.E (3 * r2 + 1)) (fld x 169 18446744073709551616) &&
+      isE T r3 p (Nat.div c 4398046511104) && Nat.beq (lane T.E (3 * r3 + 1)) X)
   (cond (Nat.beq k 16)
     (cond (Nat.beq (fld x 297 16) 0) (Nat.blt r1 T.nW && Nat.beq (lane T.W (2 * r1 + 1)) X)
       (Nat.blt r1 T.nR && Nat.beq (lane T.R (5 * r1 + 4)) X))
@@ -376,7 +417,7 @@ def defItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
         Nat.beq (Nat.div (lane T.W (2 * r2 + 1)) 1048576) c)
       (Nat.blt r1 T.nR && Nat.blt r2 T.nR && Nat.beq (lane T.R (5 * r2)) (lane T.R (5 * r1)) &&
         Nat.beq (lane T.R (5 * r2 + 1)) (lane T.R (5 * r1 + 1)) && Nat.beq (lane T.R (5 * r2 + 2)) (lane T.R (5 * r1 + 2)) &&
-        Nat.beq (lane T.R (5 * r2 + 3)) (lane T.R (5 * r1 + 3)) && Nat.beq (Nat.div (lane T.R (5 * r2 + 4)) 1048576) c)))))))))))))
+        Nat.beq (lane T.R (5 * r2 + 3)) (lane T.R (5 * r1 + 3)) && Nat.beq (Nat.div (lane T.R (5 * r2 + 4)) 1048576) c))))))))))))))))
 
 /-- **One item**, against the tables. -/
 def item (T : Tabs) (x : ℕ) : Bool :=
@@ -487,7 +528,7 @@ def Fr.fe (f : Fr) : ℕ :=
 def ftArms (l : List (ℕ × ℕ × Bool)) : List (ℕ × ℕ × Bool) :=
   List.rec (motive := fun _ => List (ℕ × ℕ × Bool)) [] (fun a l r => cond a.2.2 (a :: l) r) l
 
-/-- What the walk reads. -/
+/-- What the walk reads; `lp` a loop helper's tail: its next counter's value and its end. -/
 structure G where
   T : Tabs
   pows : PowTree
@@ -498,8 +539,9 @@ structure G where
   own : HSig
   m : ℕ
   ga : List (String × List ℕ × List CCell)
+  lp : Option (ℕ × CIdx)
 
-/-- The walk's state: the items left, the frames, the rows of `W`, `R`, `F`, `E` defined. -/
+/-- The walk's state: the items left, the frames, the rows of `W`, `R`, `F`, `E`, `A` defined. -/
 structure WS where
   I : List ℕ
   fr : List Fr
@@ -507,23 +549,49 @@ structure WS where
   nR : ℕ
   nF : ℕ
   nE : ℕ
+  nA : ℕ
 
-/-- The counters at a position, and its statement's items seen. -/
+/-- The counters at a position, its statement's items seen (`k`), and a conditional call's sum (`s`: `0`, or
+`1 + a + b * 2^64` for the operands' cells `a`, `b`). -/
 structure Cn where
   nW : ℕ
   nR : ℕ
   nF : ℕ
   nE : ℕ
+  nA : ℕ
   k : ℕ
+  s : ℕ
 
-/-- What the next item must be: anything, a witness of the cell `c`, or the sources of join row `r` (table `lv`) in
-these arms. -/
+/-- Counters, every field evaluated (the kernel would otherwise carry them as growing terms). -/
+def mkCn (nW nR nF nE nA k s : ℕ) : Cn :=
+  natSeq nW fun nW => natSeq nR fun nR => natSeq nF fun nF => natSeq nE fun nE => natSeq nA fun nA =>
+  natSeq k fun k => natSeq s fun s => ⟨nW, nR, nF, nE, nA, k, s⟩
+
+/-- The next item of the statement. -/
+def Cn.k1 (cn : Cn) : Cn := mkCn cn.nW cn.nR cn.nF cn.nE cn.nA (cn.k + 1) cn.s
+
+/-- The next row of `W`. -/
+def Cn.w1 (cn : Cn) : Cn := mkCn (cn.nW + 1) cn.nR cn.nF cn.nE cn.nA cn.k cn.s
+
+/-- The next row of `R`. -/
+def Cn.r1 (cn : Cn) : Cn := mkCn cn.nW (cn.nR + 1) cn.nF cn.nE cn.nA cn.k cn.s
+
+/-- The next row of `F`. -/
+def Cn.f1 (cn : Cn) : Cn := mkCn cn.nW cn.nR (cn.nF + 1) cn.nE cn.nA cn.k cn.s
+
+/-- The next row of `E`. -/
+def Cn.e1 (cn : Cn) : Cn := mkCn cn.nW cn.nR cn.nF (cn.nE + 1) cn.nA cn.k cn.s
+
+/-- What the next item must be: anything, a witness of the cell `c`, the sources of join row `r` (table `lv`) in
+these arms, a run witness, a guarantee run's row, or the factors `(value, offset, exponent)` of a product from `acc`
+to `fin`, then `nx`. -/
 inductive Ex where
   | none
   | wit (c : ℕ)
   | src (r lv : ℕ) (arms : List (ℕ × ℕ × Bool))
   | witR (c S lo hi : ℕ)
   | rdef (c S lo hi : ℕ)
+  | fac (l : List (ℕ × ℕ × ℕ)) (acc fin : ℕ) (nx : Ex)
 
 /-- After a join row or a source: the sources left, or none. -/
 def srcEx (r lv : ℕ) (arms : List (ℕ × ℕ × Bool)) : Ex :=
@@ -582,6 +650,10 @@ def callSlot (args rets : List V) (retM : List (ℕ × CCell)) (b : ℕ) : Optio
 def retSlot (m : ℕ) (vs : List V) (b : ℕ) : Option (ℕ × ℕ) :=
   cond (Nat.blt b m) (some (b, 0)) ((nth vs (b - m)).bind fun v => (vnum v).map fun n => (n, 0))
 
+/-- A loop's exit slot `b`: the next counter `ip` for the end (slot `1`), else parameter `b`. -/
+def exitSlot (m ip b : ℕ) : Option (ℕ × ℕ) :=
+  cond (Nat.beq b 1) (some (ip, 0)) (cond (Nat.blt b m) (some (b, 0)) none)
+
 /-- **A signature cell at a site**, the item's fields: a constant (`lv = 1`, offset `off`), or one slot to the first
 power (`lv = 0`, the slot's value `v`, the offset plus the slot's). -/
 def sigCell (sl : ℕ → Option (ℕ × ℕ)) (cc : CCell) (lv v off : ℕ) : Bool :=
@@ -592,6 +664,23 @@ def sigCell (sl : ℕ → Option (ℕ × ℕ)) (cc : CCell) (lv v off : ℕ) : B
     | none => false
   | _ => false
 
+/-- A signature cell's factors at a site: per base, its slot's value and offset, and its exponent. -/
+def facsOf (sl : ℕ → Option (ℕ × ℕ)) (l : List (ℕ × ℕ)) : Option (List (ℕ × ℕ × ℕ)) :=
+  List.rec (motive := fun _ => Option (List (ℕ × ℕ × ℕ))) (some [])
+    (fun be _ r => match sl be.1, r with
+      | some (v, o), some t => some ((v, o, be.2) :: t)
+      | _, _ => none) l
+
+/-- **A signature cell at a site, then `nx`**: `sigCell` (`lv` 0, 1), or (`lv = 2`) the cell `c` a product, its
+factors (kind 23) next, from the constant `cc.off`. -/
+def sigCellX (sl : ℕ → Option (ℕ × ℕ)) (cc : CCell) (lv v off c : ℕ) (nx : Ex) : Option Ex :=
+  cond (Nat.beq lv 2)
+    (cond (Nat.blt cc.off 4294967296)
+      (match facsOf sl cc.bases with
+      | some (f :: l) => some (.fac (f :: l) cc.off c nx)
+      | _ => none) none)
+    (cond (sigCell sl cc lv v off) (some nx) none)
+
 /-- A signature index at a site: the constant `v` (row `NONE`), or a slot's value `v`. -/
 def sigIdx (sl : ℕ → Option (ℕ × ℕ)) (i : CIdx) (r v : ℕ) : Bool :=
   match i with
@@ -601,82 +690,164 @@ def sigIdx (sl : ℕ → Option (ℕ × ℕ)) (i : CIdx) (r v : ℕ) : Bool :=
     | _ => false
   | .mono _ => false
 
-/-- A signature run at a site, kind 19's fields (the base a slot, `lv` the item's pre/post flag). -/
-def sigRun (sl : ℕ → Option (ℕ × ℕ)) (q : CRun) (x : ℕ) : Bool :=
+/-- **A signature run at a site**, kind 19's fields, then `nx`: the bounds a slot or a constant, the base one slot
+(`hv` even) or a product (`hv` odd, its factors next). -/
+def sigRun (sl : ℕ → Option (ℕ × ℕ)) (q : CRun) (x : ℕ) (nx : Ex) : Option Ex :=
   natSeq (fld x 305 18446744073709551616) fun Y =>
-  sigCell sl q.base 0 (Nat.mod Y 2097152) (fld x 85 1048576) &&
-    sigIdx sl q.lo (fld x 45 1048576) (Nat.mod (Nat.div Y 2097152) 2097152) &&
-    sigIdx sl q.hi (fld x 65 1048576) (Nat.div Y 4398046511104)
+  cond (sigIdx sl q.lo (fld x 45 1048576) (Nat.mod (Nat.div Y 2097152) 2097152) &&
+      sigIdx sl q.hi (fld x 65 1048576) (Nat.div Y 4398046511104))
+    (sigCellX sl q.base (cond (Nat.beq (Nat.mod (fld x 301 16) 2) 1) 2 0) (Nat.mod Y 2097152) (fld x 85 1048576)
+      (fld x 105 18446744073709551616) nx) none
 
-/-- **A call's items**: each precondition point (kind 7, a witness after it), then each precondition run (kind 19, a
-run witness after it), in order; then any guarantee point (kind 7, `J = 0`, the next `W` row), guarantee run (kind
-19, `lv = 1`, then its `R` row, kind 21) or returned word's monomial (kind 20, the next `E` row), each by its index
-`Z`. -/
-def callItem (q : ℕ) (c : Local.Ctx) (cn : Cn) (x k : ℕ) (G : HSig) (args rets : List V) :
-    Option (Cn × Ex) :=
-  natSeq (fld x 25 1048576) fun r1 => natSeq (fld x 45 1048576) fun r2 => natSeq (fld x 65 1048576) fun r3 =>
+/-- **A statement's signature lists left**: the points and runs it needs, in order (`pa`, `ra`); the guarantee points,
+runs and returned words' monomials it may define, by increasing index (`pb` from index `ib`, `rb` from `jb`, `mb` from
+`kb`), or, at a return, the monomials it needs (`mb`). -/
+structure Cur where
+  pa : List CCell
+  ra : List CRun
+  pb : List CCell
+  ib : ℕ
+  rb : List CRun
+  jb : ℕ
+  mb : List (ℕ × CCell)
+  kb : ℕ
+
+/-- No list. -/
+def Cur.e : Cur := ⟨[], [], [], 0, [], 0, [], 0⟩
+
+/-- The lists of a statement: a call's (its callee's preconditions needed, its guarantees offered), a conditional
+call's (its callee's preconditions, its guarantee runs), a return's (the own guarantees needed). -/
+def curOf (g : G) (s : Stmt) : Cur :=
+  match s with
+  | .call f _ _ => match g.sigOf f with
+    | G => ⟨G.pre, G.preR, G.post, 0, G.postR, 0, G.retM, 0⟩
+  | .callIf _ f _ => match g.sigOf f with
+    | G => ⟨G.pre, G.preR, [], 0, G.postR, 0, [], 0⟩
+  | .ret _ => ⟨g.own.post, g.own.postR, [], 0, [], 0, g.own.retM, 0⟩
+  | _ => Cur.e
+
+/-- Entry `Z` of `l`, whose head is entry `i` (`i ≤ Z`), and the entries after it. -/
+def skipTo {α : Type} (l : List α) (i Z : ℕ) : Option (α × List α) :=
+  cond (Nat.ble i Z)
+    (Nat.rec (motive := fun _ => List α → Option (α × List α))
+      (fun l => match l with
+        | a :: t => some (a, t)
+        | [] => none)
+      (fun _ r l => match l with
+        | _ :: t => r t
+        | [] => none) (Z - i) l) none
+
+/-- **A needed point or run's items**: the next point of `pa` (kind 7, a witness after it), else the next run of `ra`
+(kind 19, a run witness after it), at the slots `sl`. -/
+def preItem (sl : ℕ → Option (ℕ × ℕ)) (cn : Cn) (cu : Cur) (x k : ℕ) : Option (Cn × Cur × Ex) :=
   natSeq (fld x 105 18446744073709551616) fun cc => natSeq (fld x 169 18446744073709551616) fun J =>
-  natSeq (fld x 233 18446744073709551616) fun X => natSeq (fld x 297 16) fun lv =>
-  natSeq (fld x 369 1048576) fun Z => natSeq G.pre.length fun np =>
-  cond (Nat.blt cn.k np)
-    (match nth G.pre cn.k with
-    | some s => cond (Nat.beq k 7 && Nat.beq J 1 && Nat.beq (fld x 85 1048576) 1048575 &&
-          sigCell (argSlot args) s lv r2 r3)
-        (some (⟨cn.nW, cn.nR, cn.nF, cn.nE, cn.k + 1⟩, .wit cc)) none
-    | none => none)
-  (match nth G.preR (cn.k - np) with
-  | some s => cond (Nat.beq k 19 && Nat.beq lv 0 && sigRun (argSlot args) s x)
-      (some (⟨cn.nW, cn.nR, cn.nF, cn.nE, cn.k + 1⟩, .witR cc s.stride J X)) none
-  | none =>
+  natSeq (fld x 233 18446744073709551616) fun X =>
+  match cu.pa with
+  | s :: pa => cond (Nat.beq k 7 && Nat.beq J 1 && Nat.beq (fld x 85 1048576) 1048575)
+      ((sigCellX sl s (fld x 297 16) (fld x 45 1048576) (fld x 65 1048576) cc (.wit cc)).map
+        fun e => (cn, ⟨pa, cu.ra, cu.pb, cu.ib, cu.rb, cu.jb, cu.mb, cu.kb⟩, e)) none
+  | [] => match cu.ra with
+    | s :: ra => cond (Nat.beq k 19 && Nat.beq (fld x 297 16) 0)
+        ((sigRun sl s x (.witR cc s.stride J X)).map fun e => (cn, ⟨[], ra, cu.pb, cu.ib, cu.rb, cu.jb, cu.mb, cu.kb⟩, e))
+        none
+    | [] => none
+
+/-- **A call's items**: its preconditions (`preItem`) in order; then any returned word's monomial (kind 20, the next `E`
+row), guarantee point (kind 7, `J = 0`, the next `W` row) or guarantee run (kind 19, `lv = 1`, then its `R` row, kind
+21), each by its index `Z`, increasing. -/
+def callItem (q : ℕ) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (args rets : List V) (retM : List (ℕ × CCell)) :
+    Option (Cn × Cur × Ex) :=
+  match cu.pa, cu.ra with
+  | [], [] =>
+    natSeq (fld x 25 1048576) fun r1 => natSeq (fld x 45 1048576) fun r2 => natSeq (fld x 65 1048576) fun r3 =>
+    natSeq (fld x 105 18446744073709551616) fun cc => natSeq (fld x 169 18446744073709551616) fun J =>
+    natSeq (fld x 233 18446744073709551616) fun X => natSeq (fld x 297 16) fun lv =>
+    natSeq (fld x 369 1048576) fun Z =>
     cond (Nat.beq k 7)
-      (match nth G.post Z with
-      | some s => natSeq (fld x 85 1048576) fun r4 =>
-        cond (Nat.beq J 0 && Nat.beq r4 cn.nW && Nat.beq X (defSc q c) &&
-            sigCell (callSlot args rets G.retM) s lv r2 r3)
-          (some (⟨cn.nW + 1, cn.nR, cn.nF, cn.nE, cn.k⟩, .none)) none
+      (match skipTo cu.pb cu.ib Z with
+      | some (s, pb) => natSeq (fld x 85 1048576) fun r4 =>
+        cond (Nat.beq J 0 && Nat.beq r4 cn.nW && Nat.beq X (defSc q c))
+          ((sigCellX (callSlot args rets retM) s lv r2 r3 cc .none).map
+            fun e => (cn.w1, ⟨[], [], pb, Z + 1, cu.rb, cu.jb, cu.mb, cu.kb⟩, e)) none
       | none => none)
     (cond (Nat.beq k 19)
-      (match nth G.postR Z with
-      | some s => cond (Nat.beq lv 1 && sigRun (callSlot args rets G.retM) s x)
-          (some (cn, .rdef cc s.stride J X)) none
+      (match skipTo cu.rb cu.jb Z with
+      | some (s, rb) => cond (Nat.beq lv 1)
+          ((sigRun (callSlot args rets retM) s x (.rdef cc s.stride J X)).map
+            fun e => (cn, ⟨[], [], cu.pb, cu.ib, rb, Z + 1, cu.mb, cu.kb⟩, e)) none
       | none => none)
     (cond (Nat.beq k 20)
-      (match nth G.retM Z with
-      | some (j, s) => match nth rets j with
-        | some v => cond (Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && vIs v J &&
-              sigCell (argSlot args) s lv (fld x 305 18446744073709551616) r3)
-            (some (⟨cn.nW, cn.nR, cn.nF, cn.nE + 1, cn.k⟩, .none)) none
+      (match skipTo cu.mb cu.kb Z with
+      | some ((j, s), mb) => match nth rets j with
+        | some v => cond (Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && vIs v J)
+            ((sigCellX (argSlot args) s lv (fld x 305 18446744073709551616) r3 cc .none).map
+              fun e => (cn.e1, ⟨[], [], cu.pb, cu.ib, cu.rb, cu.jb, mb, Z + 1⟩, e)) none
         | none => none
-      | none => none) none)))
+      | none => none) none))
+  | _, _ => preItem (argSlot args) cn cu x k
+
+/-- **A conditional call's items**: its preconditions (`preItem`) in order; then the guard's sum (kind 25: an `A` row
+of the guard, the operands' cells `J`, `X`) and guarantee runs with those bounds, either way (kind 19, `lv = 1`, by
+increasing index `Z`, then its `R` row, kind 21): where the call is not entered, the guard is `0`, the bounds one
+word. -/
+def callIfItem (cn : Cn) (cu : Cur) (x k : ℕ) (cv : V) (args : List V) : Option (Cn × Cur × Ex) :=
+  match cu.pa, cu.ra with
+  | [], [] =>
+    natSeq (fld x 105 18446744073709551616) fun cc => natSeq (fld x 169 18446744073709551616) fun J =>
+    natSeq (fld x 233 18446744073709551616) fun X =>
+    cond (Nat.beq k 25)
+      (cond (Nat.beq cn.s 0 && vIs cv (Nat.mod cc 2097152))
+        (some (mkCn cn.nW cn.nR cn.nF cn.nE cn.nA cn.k (1 + J + X * 18446744073709551616), cu, .none)) none)
+    (cond (Nat.beq k 19 && Nat.beq (fld x 297 16) 1 && !Nat.beq cn.s 0 &&
+        (Nat.beq cn.s (1 + J + X * 18446744073709551616) || Nat.beq cn.s (1 + X + J * 18446744073709551616)))
+      (natSeq (fld x 369 1048576) fun Z => match skipTo cu.rb cu.jb Z with
+      | some (s, rb) => (sigRun (argSlot args) s x (.rdef cc s.stride J X)).map
+          fun e => (cn, ⟨[], [], cu.pb, cu.ib, rb, Z + 1, cu.mb, cu.kb⟩, e)
+      | none => none) none)
+  | _, _ => preItem (argSlot args) cn cu x k
 
 /-- **A return's items**, in order: each own guarantee point (kind 7, a witness after it), run (kind 19, a run witness
 after it), and returned word's monomial (kind 22: the returned value's live row is `retM`'s cell at the parameters). -/
-def retItem (cn : Cn) (x k : ℕ) (G : HSig) (m : ℕ) (vs : List V) : Option (Cn × Ex) :=
-  natSeq (fld x 45 1048576) fun r2 => natSeq (fld x 65 1048576) fun r3 =>
-  natSeq (fld x 105 18446744073709551616) fun cc => natSeq (fld x 169 18446744073709551616) fun J =>
-  natSeq (fld x 233 18446744073709551616) fun X => natSeq (fld x 297 16) fun lv =>
-  natSeq G.post.length fun np => natSeq G.postR.length fun nr =>
-  cond (Nat.blt cn.k np)
-    (match nth G.post cn.k with
-    | some s => cond (Nat.beq k 7 && Nat.beq J 1 && Nat.beq (fld x 85 1048576) 1048575 &&
-          sigCell (retSlot m vs) s lv r2 r3)
-        (some (⟨cn.nW, cn.nR, cn.nF, cn.nE, cn.k + 1⟩, .wit cc)) none
-    | none => none)
-  (cond (Nat.blt cn.k (np + nr))
-    (match nth G.postR (cn.k - np) with
-    | some s => cond (Nat.beq k 19 && Nat.beq lv 0 && sigRun (retSlot m vs) s x)
-        (some (⟨cn.nW, cn.nR, cn.nF, cn.nE, cn.k + 1⟩, .witR cc s.stride J X)) none
-    | none => none)
-    (match nth G.retM (cn.k - np - nr) with
-    | some (j, s) => match nth vs j with
-      | some v => cond (Nat.beq k 22 && vIs v J && sigCell (retSlot m []) s lv (fld x 305 18446744073709551616) r3)
-          (some (⟨cn.nW, cn.nR, cn.nF, cn.nE, cn.k + 1⟩, .none)) none
+def retItem (cn : Cn) (cu : Cur) (x k : ℕ) (m : ℕ) (vs : List V) : Option (Cn × Cur × Ex) :=
+  match cu.pa, cu.ra with
+  | [], [] =>
+    match cu.mb with
+    | (j, s) :: mb => match nth vs j with
+      | some v => cond (Nat.beq k 22 && vIs v (fld x 169 18446744073709551616))
+          ((sigCellX (retSlot m []) s (fld x 297 16) (fld x 305 18446744073709551616) (fld x 65 1048576)
+            (fld x 105 18446744073709551616) .none).map fun e => (cn, ⟨[], [], [], 0, [], 0, mb, 0⟩, e))
+          none
       | none => none
-    | none => none))
+    | [] => none
+  | _, _ => preItem (retSlot m vs) cn cu x k
 
-/-- **The statement's items** (kinds 7, 8, 9, 10, 14, 15): their fields against the statement `s` at `q`, the row it
-defines the next one. -/
-def stmtItem (g : G) (q : ℕ) (s : Stmt) (c : Local.Ctx) (cn : Cn) (x k : ℕ) : Option (Cn × Ex) :=
+/-- **A loop helper's `ret []` after its tail call**, the next counter `ip`, the end `ei`: each own guarantee point
+(kind 7, a witness after it) at the parameters (`hv = 0`) or, the end being parameter `1` and the cell not over the
+counter, at the exit slots (`hv = 1`, `exitSlot`); each run (kind 19, a run witness after it) likewise (`hv / 2`), or,
+`[counter, end)` over a base not over the counter, accumulated: its point at the counter (kind 7, a witness after it),
+the rest from the tail call. -/
+def loopRetItem (cn : Cn) (cu : Cur) (x k : ℕ) (m ip : ℕ) (ei : CIdx) : Option (Cn × Cur × Ex) :=
+  natSeq (fld x 105 18446744073709551616) fun cc => natSeq (fld x 169 18446744073709551616) fun J =>
+  natSeq (fld x 233 18446744073709551616) fun X => natSeq (fld x 297 16) fun lv => natSeq (fld x 301 16) fun hv =>
+  bseq (CIdx.beq ei (.val 1)) fun ex =>
+  bseq (Nat.beq k 7 && Nat.beq J 1 && Nat.beq (fld x 85 1048576) 1048575) fun pt =>
+  match cu.pa with
+  | s :: pa => cond (pt && (Nat.beq hv 0 || (Nat.beq hv 1 && ex && noSlot0 s)))
+      ((sigCellX (cond (Nat.beq hv 0) (retSlot m []) (exitSlot m ip)) s lv (fld x 45 1048576) (fld x 65 1048576) cc
+        (.wit cc)).map fun e => (cn, ⟨pa, cu.ra, [], 0, [], 0, [], 0⟩, e)) none
+  | [] => match cu.ra with
+    | s :: ra => cond (Nat.beq k 19)
+        (cond (Nat.beq lv 0 && (Nat.beq (Nat.div hv 2) 0 || (Nat.beq (Nat.div hv 2) 1 && ex && noSlot0R s)))
+          ((sigRun (cond (Nat.beq (Nat.div hv 2) 0) (retSlot m []) (exitSlot m ip)) s x (.witR cc s.stride J X)).map
+            fun e => (cn, ⟨[], ra, [], 0, [], 0, [], 0⟩, e)) none)
+        (cond (pt && Nat.beq hv 0 && CIdx.beq s.lo (.val 0) && CIdx.beq s.hi ei && noSlot0 s.base)
+          ((sigCellX (retSlot m []) ⟨(0, s.stride) :: s.base.bases, s.base.off⟩ lv (fld x 45 1048576)
+            (fld x 65 1048576) cc (.wit cc)).map fun e => (cn, ⟨[], ra, [], 0, [], 0, [], 0⟩, e)) none)
+    | [] => none
+
+/-- **The statement's items** (kinds 7, 8, 9, 10, 14, 15, 24, and a call's, a conditional call's, a return's): their
+fields against the statement `s` at `q`, the row it defines the next one. -/
+def stmtItem (g : G) (q : ℕ) (s : Stmt) (c : Local.Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) : Option (Cn × Cur × Ex) :=
   natSeq (fld x 25 1048576) fun r1 => natSeq (fld x 45 1048576) fun r2 => natSeq (fld x 65 1048576) fun r3 =>
   natSeq (fld x 105 18446744073709551616) fun cc => natSeq (fld x 169 18446744073709551616) fun J =>
   natSeq (fld x 233 18446744073709551616) fun X =>
@@ -685,38 +856,43 @@ def stmtItem (g : G) (q : ℕ) (s : Stmt) (c : Local.Ctx) (cn : Cn) (x k : ℕ) 
     natSeq (fld x 85 1048576) fun r4 =>
     cond (Nat.beq k 7 && Nat.beq cn.k 0 && Nat.beq (fld x 297 16) 0 && vIs ptr r2 && Nat.beq r3 off &&
         (Nat.beq J 1 || (Nat.beq J 0 && (readWitT g.rd d ptr off).isNone)))
-      (cond (Nat.beq r4 1048575) (some (⟨cn.nW, cn.nR, cn.nF, cn.nE, 1⟩, cond (Nat.beq J 1) (.wit cc) .none))
+      (cond (Nat.beq r4 1048575) (some (cn.k1, cu, cond (Nat.beq J 1) (.wit cc) .none))
         (cond (Nat.beq r4 cn.nW && Nat.beq X (defSc q c))
-          (some (⟨cn.nW + 1, cn.nR, cn.nF, cn.nE, 1⟩, cond (Nat.beq J 1) (.wit cc) .none)) none))
+          (some (mkCn (cn.nW + 1) cn.nR cn.nF cn.nE cn.nA (cn.k + 1) cn.s, cu, cond (Nat.beq J 1) (.wit cc) .none)) none))
       none
   | .atom (.hint (.log2Ceil (.heap ptr off len) nbits _ _)) =>
     cond (Nat.beq k 7 && Nat.blt cn.k (min nbits len) && Nat.beq (fld x 297 16) 0 && vIs ptr r2 &&
-        Nat.beq r3 (off + cn.k) && Nat.beq J 1 &&
-        Nat.beq (fld x 85 1048576) 1048575)
-      (some (⟨cn.nW, cn.nR, cn.nF, cn.nE, cn.k + 1⟩, .wit cc)) none
+        Nat.beq r3 (off + cn.k) && Nat.beq J 1 && Nat.beq (fld x 85 1048576) 1048575)
+      (some (cn.k1, cu, .wit cc)) none
   | .atom (.mul d a b) =>
     cond (Nat.beq r1 cn.nE && Nat.beq X (defSc q c) &&
         ((Nat.beq k 8 && pk3V d a b cc) || (Nat.beq k 14 && (pk3V a d b cc || pk3V b d a cc))))
-      (some (⟨cn.nW, cn.nR, cn.nF, cn.nE + 1, cn.k⟩, .none)) none
+      (some (cn.e1, cu, .none)) none
   | .atom (.copy d s0) =>
     cond (Nat.beq k 9 && Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && (pk2V d s0 cc || pk2V s0 d cc))
-      (some (⟨cn.nW, cn.nR, cn.nF, cn.nE + 1, cn.k⟩, .none)) none
+      (some (cn.e1, cu, .none)) none
   | .atom (.assertEq a b) =>
     cond (Nat.beq k 9 && Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && (pk2V a b cc || pk2V b a cc))
-      (some (⟨cn.nW, cn.nR, cn.nF, cn.nE + 1, cn.k⟩, .none)) none
+      (some (cn.e1, cu, .none)) none
   | .atom (.const d e) =>
     cond (Nat.beq k 10 && Nat.beq r1 cn.nE && Nat.beq X (defSc q c) && vIs d J && (match powOf g.pows e with
         | some n => Nat.beq n cc
         | none => false))
-      (some (⟨cn.nW, cn.nR, cn.nF, cn.nE + 1, cn.k⟩, .none)) none
-  | .call f args rets => callItem q c cn x k (g.sigOf f) args rets
-  | .ret vs => retItem cn x k g.own g.m vs
+      (some (cn.e1, cu, .none)) none
+  | .atom (.add d a b) =>
+    cond (Nat.beq k 24 && Nat.beq cn.k 0 && Nat.beq r1 cn.nA && Nat.beq X (defSc q c) && pk3V d a b cc)
+      (some (mkCn cn.nW cn.nR cn.nF cn.nE (cn.nA + 1) 1 cn.s, cu, .none)) none
+  | .call f args rets => callItem q c cn cu x k args rets (g.sigOf f).retM
+  | .callIf cv _ args => callIfItem cn cu x k cv args
+  | .ret vs => match g.lp with
+    | some (ip, ei) => loopRetItem cn cu x k g.m ip ei
+    | none => retItem cn cu x k g.m vs
   | .atom (.hint h) =>
     match hintHeap h with
     | some (ptr, off, len) =>
       cond (Nat.beq k 15 && Nat.beq r1 cn.nR && Nat.beq X (defSc q c) && vIs ptr cc && Nat.beq r3 off &&
           Nat.beq J len)
-        (some (⟨cn.nW, cn.nR + 1, cn.nF, cn.nE, cn.k⟩, .none)) none
+        (some (cn.r1, cu, .none)) none
     | none => none
   | _ => none
 
@@ -737,73 +913,84 @@ def factJ (g : G) (path : List CCond) (x : ℕ) : Bool :=
     | none => false)
     (Nat.beq lv 2 && path.any (CCond.beq (.arm cc J))))
 
-/-- **One item at `q`**, by its kind and what is expected: the counters and expectation after it. -/
-def one (g : G) (q : ℕ) (s : Option Stmt) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (ex : Ex) (x : ℕ) :
-    Option (Cn × Ex) :=
+/-- **One item at `q`**, by its kind and what is expected: the counters, lists and expectation after it. -/
+def one (g : G) (q : ℕ) (s : Option Stmt) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (ex : Ex) (x : ℕ) :
+    Option (Cn × Cur × Ex) :=
   natSeq (Nat.mod x 32) fun k =>
   match ex with
-  | .wit cw => cond (Nat.blt k 6 && Nat.beq (fld x 105 18446744073709551616) cw) (some (cn, .none)) none
+  | .wit cw => cond (Nat.blt k 6 && Nat.beq (fld x 105 18446744073709551616) cw) (some (cn, cu, .none)) none
   | .witR c0 S lo hi => cond (Nat.beq k 6 && Nat.beq (fld x 105 18446744073709551616) c0 && Nat.beq (fld x 65 1048576) S &&
-      Nat.beq (fld x 169 18446744073709551616) lo && Nat.beq (fld x 233 18446744073709551616) hi) (some (cn, .none)) none
+      Nat.beq (fld x 169 18446744073709551616) lo && Nat.beq (fld x 233 18446744073709551616) hi) (some (cn, cu, .none)) none
   | .rdef c0 S lo hi => cond (Nat.beq k 21 && Nat.beq (fld x 25 1048576) cn.nR && Nat.beq (fld x 105 18446744073709551616) c0 &&
       Nat.beq (fld x 65 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
       Nat.beq (fld x 233 18446744073709551616) hi && Nat.beq (fld x 305 18446744073709551616) (defSc q c))
-      (some (⟨cn.nW, cn.nR + 1, cn.nF, cn.nE, cn.k⟩, .none)) none
+      (some (cn.r1, cu, .none)) none
+  | .fac l acc fin nx =>
+    match l with
+    | (v, o, e) :: l' =>
+      cond (Nat.beq k 23 && Nat.beq (fld x 305 18446744073709551616) v && Nat.beq (fld x 233 18446744073709551616) o &&
+          Nat.beq (fld x 369 1048576) e && Nat.beq (fld x 169 18446744073709551616) acc)
+        (match l' with
+        | [] => cond (Nat.beq (fld x 105 18446744073709551616) fin) (some (cn, cu, nx)) none
+        | _ :: _ => natSeq (fld x 105 18446744073709551616) fun a => some (cn, cu, .fac l' a fin nx)) none
+    | [] => none
   | .src r lv arms =>
     match ftArms arms with
     | (a, e, _) :: l => cond (Nat.beq k 17 && Nat.beq (fld x 25 1048576) r && Nat.beq (fld x 297 16) lv &&
-          Nat.beq (fld x 105 18446744073709551616) (e + a * 1048576)) (some (cn, srcEx r lv l)) none
+          Nat.beq (fld x 105 18446744073709551616) (e + a * 1048576)) (some (cn, cu, srcEx r lv l)) none
     | [] => none
   | .none =>
     natSeq (fld x 25 1048576) fun r1 =>
     cond (Nat.beq k 11)
       (cond (Nat.beq r1 cn.nF && Nat.beq (fld x 233 18446744073709551616) (factSc q c) && factJ g (pathOf fs) x)
-        (some (⟨cn.nW, cn.nR, cn.nF + 1, cn.nE, cn.k⟩, .none)) none)
+        (some (cn.f1, cu, .none)) none)
     (cond (Nat.beq k 13)
-      (cond (Nat.beq r1 cn.nE) (some (⟨cn.nW, cn.nR, cn.nF, cn.nE + 1, cn.k⟩, .none)) none)
+      (cond (Nat.beq r1 cn.nE) (some (cn.e1, cu, .none)) none)
     (cond (Nat.beq k 16)
       (match frAt (fld x 169 18446744073709551616) pp with
       | some f =>
         natSeq (fld x 297 16) fun lv =>
         cond (!f.emp && f.rest.isEmpty &&
             Nat.beq (fld x 233 18446744073709551616) (f.fe + f.pe * 1048576 + f.pa * 1099511627776))
-          (cond (Nat.beq lv 0) (cond (Nat.beq r1 cn.nW) (some (⟨cn.nW + 1, cn.nR, cn.nF, cn.nE, cn.k⟩, srcEx r1 0 f.arms)) none)
-            (cond (Nat.beq lv 1 && Nat.beq r1 cn.nR) (some (⟨cn.nW, cn.nR + 1, cn.nF, cn.nE, cn.k⟩, srcEx r1 1 f.arms)) none))
+          (cond (Nat.beq lv 0) (cond (Nat.beq r1 cn.nW) (some (cn.w1, cu, srcEx r1 0 f.arms)) none)
+            (cond (Nat.beq lv 1 && Nat.beq r1 cn.nR) (some (cn.r1, cu, srcEx r1 1 f.arms)) none))
           none
       | none => none)
     (match s with
-    | some s => stmtItem g q s c cn x k
+    | some s => stmtItem g q s c cn cu x k
     | none => none)))
 
-/-- **The items of position `q`**, in order: the items left, the counters; nothing expected at the end. -/
-def run (g : G) (q : ℕ) (s : Option Stmt) (c : Local.Ctx) (pp fs : List Fr) (I : List ℕ) (cn : Cn) :
-    Option (List ℕ × Cn) :=
-  List.rec (motive := fun _ => Cn → Ex → Option (List ℕ × Cn))
-    (fun cn ex => match ex with
-      | .none => some ([], cn)
+/-- **The items of position `q`**, in order: the items left, the counters and lists; nothing expected at the end. -/
+def run (g : G) (q : ℕ) (s : Option Stmt) (c : Local.Ctx) (pp fs : List Fr) (I : List ℕ) (cn : Cn) (cu : Cur) :
+    Option (List ℕ × Cn × Cur) :=
+  List.rec (motive := fun _ => Cn → Cur → Ex → Option (List ℕ × Cn × Cur))
+    (fun cn cu ex => match ex with
+      | .none => some ([], cn, cu)
       | _ => none)
-    (fun x xs r cn ex => cond (Nat.beq (fld x 5 1048576) q)
-      (match one g q s c pp fs cn ex x with
-      | some (cn', ex') => r cn' ex'
+    (fun x xs r cn cu ex => cond (Nat.beq (fld x 5 1048576) q)
+      (match one g q s c pp fs cn cu ex x with
+      | some (cn', cu', ex') => r cn' cu' ex'
       | none => none)
       (match ex with
-      | .none => some (x :: xs, cn)
-      | _ => none)) I cn .none
+      | .none => some (x :: xs, cn, cu)
+      | _ => none)) I cn cu .none
 
-/-- A call's obligations: every precondition point and run met, no pointer precondition, no ghost (none named). -/
-def callFin (G : HSig) (k : ℕ) : Bool :=
-  Nat.beq k (G.pre.length + G.preR.length) && G.preP.isEmpty && G.prePR.isEmpty && Nat.beq G.ghosts 0
+/-- A call's obligations: no pointer precondition, no ghost (none named). -/
+def callFin (G : HSig) : Bool :=
+  G.preP.isEmpty && G.prePR.isEmpty && Nat.beq G.ghosts 0
 
 /-- **A statement's obligations** after its items: a `load` with none not a read, every heap bit of a `log2Ceil`
-read. -/
-def fin (g : G) (s : Stmt) (k : ℕ) : Bool :=
+read, the points and runs needed met, a call's and a conditional call's no pointer precondition or ghost, a return's
+no other guarantee. -/
+def fin (g : G) (s : Stmt) (k : ℕ) (cu : Cur) : Bool :=
+  cu.pa.isEmpty && cu.ra.isEmpty &&
   match s with
   | .atom (.load d ptr off) => !Nat.beq k 0 || (readWitT g.rd d ptr off).isNone
   | .atom (.hint (.log2Ceil (.heap _ _ len) nbits _ _)) => Nat.beq k (min nbits len)
-  | .call f args _ => callFin (g.sigOf f) k && (gargsOf g.ga f args).isEmpty
-  | .ret _ => Nat.beq k (g.own.post.length + g.own.postR.length + g.own.retM.length) && g.own.postP.isEmpty &&
-      g.own.postPR.isEmpty && g.own.postV.isEmpty && g.own.retEq.isEmpty && g.own.postQ.isEmpty &&
-      g.own.postN.isEmpty && g.own.postRN.isEmpty
+  | .call f args _ => callFin (g.sigOf f) && (gargsOf g.ga f args).isEmpty
+  | .callIf _ f args => callFin (g.sigOf f) && (gargsOf g.ga f args).isEmpty
+  | .ret _ => cu.mb.isEmpty && g.own.postP.isEmpty && g.own.postPR.isEmpty && g.own.postV.isEmpty &&
+      g.own.retEq.isEmpty && g.own.postQ.isEmpty && g.own.postN.isEmpty && g.own.postRN.isEmpty
   | _ => true
 
 /-- The frames after the statement at `q`: a branch's pushed. -/
@@ -814,15 +1001,15 @@ def push (q : ℕ) (s : Stmt) (c : Local.Ctx) (fs : List Fr) : List Fr :=
   | _ => fs
 
 /-- **The walk's step** at `q`: the frames popped and advanced, the items of `q`, the statement's obligations, its
-frame. Conditional calls and dispatches are not yet walked. -/
+frame. Dispatches are not yet walked. -/
 def step (g : G) (st : WS) (q : ℕ) (s : Stmt) (c : Local.Ctx) : Option WS :=
   match s with
-  | .callIf .. | .dispatch .. => none
+  | .dispatch .. => none
   | _ =>
     match popF c.t st.fr with
     | (pp, fs) => match advance c fs with
-      | some fs => match run g q (some s) c pp fs st.I ⟨st.nW, st.nR, st.nF, st.nE, 0⟩ with
-        | some (I, cn) => cond (fin g s cn.k) (some ⟨I, push q s c fs, cn.nW, cn.nR, cn.nF, cn.nE⟩) none
+      | some fs => match run g q (some s) c pp fs st.I ⟨st.nW, st.nR, st.nF, st.nE, st.nA, 0, 0⟩ (curOf g s) with
+        | some (I, cn, cu) => cond (fin g s cn.k cu) (some ⟨I, push q s c fs, cn.nW, cn.nR, cn.nF, cn.nE, cn.nA⟩) none
         | none => none
       | none => none
 
@@ -832,43 +1019,77 @@ arm ends used, the frames left popped at `exit` with their joins. The position t
 def walk (g : G) (ss : List Stmt) (exit : ℕ) (ends : List ℕ) (st0 : WS) : Option (ℕ × WS) :=
   match Local.foldL (step g) ss ⟨exit, 1048575, 0⟩ 0 st0 ends with
   | some (p, st, []) =>
-    match run g exit none ⟨exit, 1048575, 0⟩ st.fr [] st.I ⟨st.nW, st.nR, st.nF, st.nE, 0⟩ with
-    | some (I, cn) => some (p, ⟨I, [], cn.nW, cn.nR, cn.nF, cn.nE⟩)
+    match run g exit none ⟨exit, 1048575, 0⟩ st.fr [] st.I ⟨st.nW, st.nR, st.nF, st.nE, st.nA, 0, 0⟩ Cur.e with
+    | some (I, cn, _) => some (p, ⟨I, [], cn.nW, cn.nR, cn.nF, cn.nE, cn.nA⟩)
     | none => none
   | _ => none
 
-/-- The walk's end: the stream used up, every row of `W`, `R`, `F`, `E` defined. -/
+/-- The walk's end: the stream used up, every row of `W`, `R`, `F`, `E`, `A` defined. -/
 def done (T : Tabs) (st : WS) : Bool :=
-  st.I.isEmpty && Nat.beq st.nW T.nW && Nat.beq st.nR T.nR && Nat.beq st.nF T.nF && Nat.beq st.nE T.nE
+  st.I.isEmpty && Nat.beq st.nW T.nW && Nat.beq st.nR T.nR && Nat.beq st.nF T.nF && Nat.beq st.nE T.nE &&
+    Nat.beq st.nA T.nA
 
 /-- **The tables' own checks**: no `S` row (none is justified yet), bases id `0` no base (a cell below `2^32` the
 constant `off`), and a body of `n < 2^20 - 1` positions (scopes' 20-bit lanes, `NONE` no position). -/
 def tabsOk (T : Tabs) (n : ℕ) : Bool :=
   Nat.beq T.nS 0 && Nat.beq (Nat.mod (lane T.B 0) 256) 0 && Nat.blt n 1048575
 
-/-- **A body before its tail** (`pre`, then `d` positions to `n`: a loop helper's `callIf` and `ret`, a body's last
-`ret`): its tables' entry rows and products, its items one by one, and the walk of `pre` (`G` from the certificate
-`H`). For the measurements until the tail, returns and calls are walked. -/
-def okPre (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (H : HCert) (m : ℕ) (pre : List Stmt) (d n : ℕ)
-    (ends : List ℕ) (I : List ℕ) : Bool :=
-  tabsOk T n && prodsOk T && preOk T m H.sig.pre && preROk T m H.sig.ghosts H.sig.preR && items T I &&
-  H.readT.seq fun rd =>
-  match walk ⟨T, pows, rd, H.res, H.sig.term, sigOf, H.sig, m, H.gargs⟩ pre n ends ⟨I, [], 0, H.sig.preR.length, 0, 0⟩ with
-  | some (p, st) => Nat.beq (p + d) n && done T st
-  | none => false
+/-- **The tables' entry checks** (`tabsOk`), the products, the preconditions' and entry runs' rows. -/
+def entryOk (T : Tabs) (n m : ℕ) (H : HCert) : Bool :=
+  tabsOk T n && prodsOk T && preOk T m H.sig.pre && preROk T m H.sig.ghosts H.sig.preR
 
-/-- **A body with calls and returns** (no conditional call, dispatch, frame run cells at return, duplicated
-continuation or split): its parameters `V.n 0, …`, its tables' entry rows and products, its items one by one, and the
-walk of the whole body to its end `n`. -/
-def okBody (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ)
+theorem items_cons (T : Tabs) (x : ℕ) (a : List ℕ) : items T (x :: a) = (item T x && items T a) := by
+  show cond (item T x) (items T a) false = _
+  cases item T x <;> rfl
+
+theorem items_append (T : Tabs) (a b : List ℕ) : items T (a ++ b) = (items T a && items T b) := by
+  induction a with
+  | nil => rfl
+  | cons x a ih => rw [List.cons_append, items_cons, items_cons, ih, Bool.and_assoc]
+
+/-- **`okBody` but its items** (checked in chunks, `items_append`). -/
+def okBodyW (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ)
     (ends : List ℕ) (I : List ℕ) : Bool :=
   natSeq f.params.length fun m =>
   paramsN f.params 0 && H.fas.isEmpty && H.dups.isEmpty && H.arms.isEmpty && H.sig.term.isEmpty &&
-  tabsOk T n && prodsOk T && preOk T m H.sig.pre && preROk T m H.sig.ghosts H.sig.preR && items T I &&
+  entryOk T n m H &&
   H.readT.seq fun rd =>
-  match walk ⟨T, pows, rd, H.res, H.sig.term, sigOf, H.sig, m, H.gargs⟩ f.body n ends ⟨I, [], 0, H.sig.preR.length, 0, 0⟩ with
+  match walk ⟨T, pows, rd, H.res, H.sig.term, sigOf, H.sig, m, H.gargs, none⟩ f.body n ends
+      ⟨I, [], 0, H.sig.preR.length, 0, 0, 0⟩ with
   | some (p, st) => Nat.beq p n && done T st
   | none => false
+
+/-- **`okLoop` but its items**. -/
+def okLoopW (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ)
+    (ends : List ℕ) (I : List ℕ) : Bool :=
+  natSeq f.params.length fun m =>
+  paramsN f.params 0 && H.fas.isEmpty && H.dups.isEmpty && H.arms.isEmpty && H.sig.retM.isEmpty &&
+  H.sig.postV.isEmpty && H.sig.retEq.isEmpty && H.sig.postQ.isEmpty && entryOk T n m H &&
+  match H.sig.term, f.body.reverse with
+  | [(.val 0, ei)], .ret [] :: .callIf _ _ (i' :: _) :: _ =>
+    match endOf ei, vnum i' with
+    | some endc, some ip => (loopShape f endc).isSome &&
+      H.readT.seq fun rd =>
+      match walk ⟨T, pows, rd, H.res, H.sig.term, sigOf, H.sig, m, H.gargs, some (ip, ei)⟩ f.body n ends
+          ⟨I, [], 0, H.sig.preR.length, 0, 0, 0⟩ with
+      | some (p, st) => Nat.beq p n && done T st
+      | none => false
+    | _, _ => false
+  | _, _ => false
+
+/-- **A body with calls and returns** (no dispatch, frame run cells at return, duplicated continuation or split): its
+parameters `V.n 0, …`, its tables' entry checks, its items one by one, and the walk of the whole body to its end
+`n`. -/
+def okBody (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ)
+    (ends : List ℕ) (I : List ℕ) : Bool :=
+  items T I && okBodyW T pows sigOf f H n ends I
+
+/-- **A loop helper** (`term = [(.val 0, ei)]`, its shape `loopShape`, its tail `callIf c f (i' :: _)` then `ret []`,
+no returned word, word at return, equation or run at a word): its parameters, its tables' entry checks, its items one
+by one, and the walk of the whole body to its end `n`, the `ret` by `loopRetItem` at the next counter `i'`. -/
+def okLoop (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ)
+    (ends : List ℕ) (I : List ℕ) : Bool :=
+  items T I && okLoopW T pows sigOf f H n ends I
 
 end
 
