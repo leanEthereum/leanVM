@@ -113,8 +113,8 @@ def FinR (i : ℕ) (c : Ctx) : Prop :=
     Seen D.lay (OffHolds L fp entry code) b (f + 1) ∧ Clear D P i b f
 
 /-- What the walk's proofs assume of the function's code and certificate: the layout, the lanes,
-the code fetched at `entry`, the entry the certificate's, and the nodes checked against the facts
-`F` (of a frame `fp` whose entry environment holds). -/
+the code fetched at `entry`, the entry the certificate's, the nodes checked against the facts `F`
+(of a frame `fp` whose entry environment holds), and the body's block at position `0`. -/
 structure Base (F : Exec.Facts) : Prop where
   lay : D.lay.ok = true
   lanes : D.LanesSpec code
@@ -124,6 +124,8 @@ structure Base (F : Exec.Facts) : Prop where
   env : EnvHolds L fp (envOf F.env)
   fpOne : F.fpOne = true → fp = 1
   nodes : D.nodesOk F = true
+  /-- The body's block starts the body (`RootOk`). -/
+  rootSa : (D.lay.blk 0).sa = 0
 
 end Defs
 
@@ -316,6 +318,121 @@ theorem ret_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
     rw [← hsb] at hal
     change sAnchor (D.recAt q) < w at h1
     omega
+
+
+/-- The arms of the statement at `q` (anchor `x`, block `b`): every block whose branch is `q` lands
+at `ρ`, is inside `b` after the anchor, and, holding a `ret`, leaves nothing of `b` its atoms may
+rest on after the anchor, the block `c` then holding that `ret`. -/
+def ArmsOk (D : LCert) (P : Spots) (i : ℕ) (c : Ctx) (q x b ρ : ℕ) : Prop :=
+  ∀ b', b' < D.lay.nb → (D.lay.blk b').br = q → q < (D.lay.blk b').sa →
+    P.jn b' = ρ ∧ D.lay.Anc b b' ∧ x < (D.lay.blk b').cs ∧ (RetIn P (D.lay.blk b').ctx → Clear D P i b x ∧ RetIn P c)
+
+/-- **The join of the statement at `q`**: an arm landed at the join `ρ`, the run goes on in the
+statement's block `b` from there; an arm finished, the block finished. -/
+theorem join_ok (B : Base D code L fp entry F) {i q x b ρ j : ℕ} {c : Ctx} {rest : List Stmt}
+    (hb : b < D.lay.nb) (hcb : (D.lay.blk b).ctx = c) (hcs : (D.lay.blk b).cs ≤ x)
+    (harms : ArmsOk D P i c q x b ρ) (hA : Ahead D code P i b j rest ρ) :
+    ArmsJoin (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c q j rest := by
+  intro c' ht ha
+  constructor
+  · rintro ⟨b', o, k, hb', hc', hS, hkb, hk, ho, -⟩
+    have hbr : (D.lay.blk b').br = q := by rw [← ht, ← hc']; rfl
+    have hsa : q < (D.lay.blk b').sa := by rw [← hc'] at ha; exact ha
+    obtain ⟨hj, hanc, -, -⟩ := harms b' hb' hbr hsa
+    have hb0 : b' ≠ 0 := by
+      rintro rfl
+      rw [B.rootSa] at hsa
+      omega
+    have : o = ρ := by rw [ho, ← hj]; simp [Spots.land, hb0]
+    subst this
+    exact ahead_go B hb hcb (hS.up B.lay hb hanc) hkb hk hA
+  · rintro ⟨hret, b', f, hb', hc', hcs', hS, hcl⟩
+    have hbr : (D.lay.blk b').br = q := by rw [← ht, ← hc']; rfl
+    have hsa : q < (D.lay.blk b').sa := by rw [← hc'] at ha; exact ha
+    obtain ⟨-, hanc, hx, hfin⟩ := harms b' hb' hbr hsa
+    obtain ⟨hcl', hret'⟩ := hfin (hc' ▸ hret)
+    exact ⟨hret', b, f, hb, hcb, by omega, hS.up B.lay hb hanc, fun w r hr h1 h2 ↦ hcl' w r hr (by omega) h2⟩
+
+
+/-- What an `ite`'s transfer needs beyond its check: its zero arm a block, both arms' contexts,
+each arm's run ahead from its start, the block's run ahead from the join, and the arms. -/
+def IteObl (D : LCert) (code : List OffsetInstruction) (P : Spots) (i : ℕ) (c : Ctx) (q : ℕ) (z n rest : List Stmt) :
+    Prop :=
+  let y := D.recAt q
+  let bz := sArm0 y
+  let bn := (D.lay.blk bz).hi
+  bz < D.lay.nb ∧ (D.lay.blk bz).ctx = ⟨q + 1 + sizeL z, q, q + 1⟩ ∧
+    (D.lay.blk bn).ctx = ⟨q + 1 + sizeL z + sizeL n, q, q + 1 + sizeL z⟩ ∧
+    Ahead D code P i bz (q + 1) z (D.lay.blk bz).cs ∧ Ahead D code P i bn (q + 1 + sizeL z) n (D.lay.blk bn).cs ∧
+    Ahead D code P i (sBlk y) (q + 1 + sizeL z + sizeL n) rest (D.lay.blk bn).ce ∧
+    ArmsOk D P i c q (sAnchor y) (sBlk y) (D.lay.blk bn).ce
+
+/-- **An `ite`'s transfer**: the run goes straight to its anchor, falls through into the zero arm
+or jumps over it into the nonzero arm as its condition says, and an arm's landing or finish is the
+block's. -/
+theorem ite_ok (B : Base D code L fp entry C.facts) (hinj : CtxInj D)
+    (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {i e q : ℕ} {c : Ctx} {rest z n : List Stmt} {v : V}
+    (hat : AtL (bodyCtx P.body) 0 P.body q (.ite v z n) c) (hchk : D.Chk C.facts q c (.ite v z n))
+    (hob : IteObl D code P i c q z n rest) :
+    StmtOk CR L.read (valG L fp C) kret (RunR D code P L fp entry Kb i) (FinR D code P L fp entry i) c e q rest
+      (.ite v z n) := by
+  obtain ⟨st, hg, hsc, hsb, hok⟩ := hchk
+  obtain ⟨hbz, hcz, hcn, haz, han, hres, harms⟩ := hob
+  simp only [LCert.ctlOk, seqN_eq, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq, Nat.blt_eq] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hbn, hpz⟩, hpn⟩, -⟩, -⟩, -⟩, -⟩, hzcs⟩, hncs⟩, -⟩, hj⟩, -⟩ := hok
+  rw [← hsb] at hres harms
+  split at hj
+  case h_2 => exact absurd hj Bool.false_ne_true
+  rename_i oc od of hjx
+  simp only [Bool.and_eq_true, Nat.beq_eq] at hj
+  obtain ⟨⟨hoc, hnd⟩, hnf⟩ := hj
+  set x := sAnchor (D.recAt q) with hxdef
+  set bz := sArm0 (D.recAt q)
+  set bn := (D.lay.blk bz).hi
+  have hxn := anchorJump_lt hjx
+  obtain ⟨hw, rr, hrr, hrb⟩ := anchorJump_spec B.lanes (B.lanes.1 ▸ hxn) hjx
+  have hcsx : (D.lay.blk st.b).cs ≤ x := by
+    have := (Layout.run_range B.lay hrr).1; rw [hrb] at this; exact this
+  refine ⟨fun hR ↦ ?_, join_ok B hg.1 (hg.2.1.trans hsc) hcsx harms hres⟩
+  obtain ⟨b, o, k, hb, hcb, hS, hkb, hk, hstop⟩ := hR
+  obtain rfl := blk_eq hinj hg hat hsc hb hcb
+  have hstop' : o ≤ D.anchorAt q ∧ Straight code o (D.anchorAt q) := hstop
+  obtain ⟨k', hk', hSx, hkx⟩ := seen_straight B.lay B.fetch hstop'.1 hstop'.2 hS hk
+  obtain ⟨k'', c0, d, f0, rfl, hO, hc, hd, hf, hcK, -, -, hs⟩ := step_jump B.fetch hw hkx
+  have hσ : valG L fp C v = c0 := by
+    simp only [valG, ← hcells, ← hoc, wd, hc, Option.getD_some]
+  refine ⟨hσ ▸ hcK, fun h0 ↦ ?_, fun h0 ↦ ?_⟩
+  · rw [hσ] at h0
+    simp only [h0, ↓reduceIte] at hs
+    have hS1 := hSx.hop B.lay hO (hop_succ x)
+    have hSz : Seen D.lay (OffHolds L fp entry code) bz (D.lay.blk bz).cs := by
+      refine Seen.enter B.lay hbz ?_
+      rw [hpz, hzcs]; exact hS1
+    exact ahead_go (k := k'') B hbz hcz hSz (by omega) (by rw [hzcs, ← Nat.add_assoc]; exact hs) haz
+  · rw [hσ] at h0
+    simp only [h0, ↓reduceIte] at hs
+    have hd' := nodeIs_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hSx.1 hnd
+    have hf' := nodeIs_cellIs B.lay B.lanes B.pows B.env B.fpOne B.nodes hxn hSx.1 hnf
+    rw [B.entry] at hd'
+    have hr := regs_next hd' hf' hd hf
+    simp only [Exec.Kind.Regs] at hr
+    rw [hr] at hs
+    have hhop : Layout.Hop D.lay x (D.lay.blk bn).cs := by
+      by_cases hz : (D.lay.blk bz).cs < (D.lay.blk bz).ce
+      · refine Layout.hopOk_hop B.lay (cs := [bz]) ?_
+        simp only [Layout.hopOk, Layout.tiles, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq]
+        refine ⟨by omega, ⟨⟨hbz, hzcs⟩, by omega⟩, hncs.symm⟩
+      · have hbz0 : 0 < bz := Nat.pos_of_ne_zero fun h ↦ by
+          have := congrArg Ctx.a hcz
+          simp only [Block.ctx] at this
+          rw [h, B.rootSa] at this
+          omega
+        have : (D.lay.blk bn).cs = x + 1 := by have := (Layout.blk_par B.lay hbz hbz0).2.2.2.2.1; omega
+        rw [this]; exact hop_succ x
+    have hSn : Seen D.lay (OffHolds L fp entry code) bn (D.lay.blk bn).cs := by
+      refine Seen.enter B.lay hbn ?_
+      rw [hpn]; exact hSx.hop B.lay hO hhop
+    exact ahead_go (k := k'') B hbn hcn hSn (by omega) hs han
 
 end
 
