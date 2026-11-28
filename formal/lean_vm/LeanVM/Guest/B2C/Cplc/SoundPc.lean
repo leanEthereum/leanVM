@@ -64,7 +64,6 @@ noncomputable def cutsCover (L : Local.Layout) : ℕ → List (ℕ × ℕ × ℕ
   | a, c :: cs => Nat.beq c.1 a && Nat.beq (a % 64) 0 && runAtB L a c.2.2.2.1 c.2.2.2.2.1 c.2.2.2.2.2 &&
       cutsCover L (a + c.2.1) cs
 
-end
 
 /-! ## The stream -/
 
@@ -280,5 +279,7 @@ theorem offJust_of_cuts (hL : D.L.ok = true) : ∀ (cuts : List (ℕ × ℕ × �
     · exact offJust_of_cuts hL cs _ hcs (fun c' hc' ↦ hr c' (List.mem_cons_of_mem _ hc')) i (by omega) h2
 
 end Fn
+
+end
 
 end LeanVM.Guest.B2C.Cplc

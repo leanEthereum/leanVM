@@ -34,7 +34,6 @@ def Fine : List Stmt → Prop
   | [] => True
   | s :: t => (Stmt.noRet s = true ∨ ((∃ vs, s = .ret vs) ∧ t = [])) ∧ Fine t
 
-end
 
 variable {σ : Val}
 
@@ -351,5 +350,7 @@ theorem scope_call {f : String} {args rets : List V} (hf : Fine body) (hw : walk
     (hc : c.a = 0) (hq : AtL c 0 body q (.call f args rets) c') {y : ℕ} (hy : RunsL σ 0 body y)
     (hin : c' = c ∨ (c'.a ≤ y ∧ y < c'.e)) : Ev.call f args rets ∈ es :=
   scope_ev hf hw hc hq hy hin fun _ ↦ List.mem_singleton_self _
+
+end
 
 end LeanVM.Guest.B2C.Cplc

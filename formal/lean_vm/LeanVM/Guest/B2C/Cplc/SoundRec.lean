@@ -51,7 +51,6 @@ def pcCode : PC → ℕ
   | .k k0 k1 => 4 * (k0 + 2 ^ 64 * k1) + 2
   | .fpg e => 4 * e + 1
 
-end
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : ℕ} {D : CD}
 
@@ -164,5 +163,7 @@ theorem hdr_of_frame {j : ℕ} {σ : Core.Val} {es : List Memory.Ev} {vs : List 
   · have := hF.hdr1
     rw [gpow_add] at this
     exact ⟨_, this, fun h ↦ (hF.hdrK (hm h)).2⟩
+
+end
 
 end LeanVM.Guest.B2C.Cplc
