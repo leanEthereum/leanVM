@@ -70,7 +70,8 @@ parts_core=(core_ir core_names core_vsat core_valnames) targets_core=(guest-core
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
 parts_cert=(cert) targets_cert=(guest-cert)
-parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue core_mode)
+parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue core_mode_callc
+  core_mode_loopcc core_mode_heap core_mode_heaploc core_mode)
 targets_core_mode=()
 parts_bridge=(bridge_align bridge_checks) targets_bridge=()
 parts_memory=(memory) targets_memory=(guest-memory)
@@ -144,8 +145,10 @@ part_cert() {
 # walks and route data. Every function keeps its signature (its contract, by hand in its rule file
 # `scripts/core-mode/fn/<f>.py`, or as written) and its frame walk takes its facts from the frame layout and its own
 # walk. A function's own routing rules are in its rule file (`scripts/core-mode/fnrules.py`).
-# After `bridge`: the route data reads the bridge's alignment links (`Bridge/ProgAl/Link*`). The first five read only
-# the core IR, the compiled data, the alignment and the rule files, and write apart: they run at once, the rest after.
+# The first five read only the core IR, the compiled data and certificates, the alignment and the rule files, and
+# write apart: they run at once, after `cert`, the glue after the bridge's alignment links (`Bridge/ProgAl/Link*`),
+# which the pairings and the route data read too. The bodies with calls and the loop helpers then run at once, then
+# the heap certificates two ways at once, then the rest in turn.
 part_core_mode_fnreg() {
   step "core-mode: each function's own routing facts and families registered (scripts/core-mode/fnreg.py)"
   python3 -I scripts/core-mode/fnreg.py ${check[@]+"${check[@]}"}
@@ -171,15 +174,27 @@ part_core_mode_glue() {
   python3 -I scripts/core-mode/glue.py ${check[@]+"${check[@]}"}
 }
 
-part_core_mode() {
+part_core_mode_callc() {
   step "core-mode: bodies with calls (scripts/core-mode/callc.py)"
   python3 -I scripts/core-mode/callc.py --emit ${check[@]+"${check[@]}"}
+}
+
+part_core_mode_loopcc() {
   step "core-mode: loop helpers (scripts/core-mode/loopcc.py)"
   python3 -I scripts/core-mode/loopcc.py --emit ${check[@]+"${check[@]}"}
+}
+
+part_core_mode_heap() {
   step "core-mode: heap certificates (scripts/core-mode/heap.py)"
   python3 -I scripts/core-mode/heap.py --emit LeanVM/Guest/CoreMode/Gen ${check[@]+"${check[@]}"}
+}
+
+part_core_mode_heaploc() {
   step "core-mode: heap certificates by lean items (scripts/core-mode/heaploc.py)"
   python3 -I scripts/core-mode/heaploc.py ${check[@]+"${check[@]}"}
+}
+
+part_core_mode() {
   step "core-mode: pairings (scripts/core-mode/pair.py)"
   python3 -I scripts/core-mode/pair.py --emit ${check[@]+"${check[@]}"}
   step "core-mode: frame walks (scripts/core-mode/frame_gen.py)"
@@ -291,12 +306,16 @@ after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2) after
 after_changes=(core_ir)
 after_vt=(core_ir) after_cert=(exes2 core_names core_vsat core_valnames changes vt) after_memory=(exes2 core_ir core_valnames)
 after_bridge_align=(cert) after_bridge_checks=(bridge_align)
-after_core_mode_fnreg=(bridge_align) after_core_mode_anylink=(bridge_align) after_core_mode_sigc=(bridge_align)
-after_core_mode_pows=(bridge_align) after_core_mode_glue=(bridge_align)
-after_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue)
-after_res=(core_mode bridge_checks) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
+after_core_mode_fnreg=(cert) after_core_mode_anylink=(cert) after_core_mode_sigc=(cert) after_core_mode_pows=(cert)
+after_core_mode_glue=(bridge_align)
+after_core_mode_callc=(core_mode_fnreg core_mode_anylink core_mode_sigc) after_core_mode_loopcc=(core_mode_fnreg
+  core_mode_anylink core_mode_sigc)
+after_core_mode_heap=(core_mode_callc core_mode_loopcc bridge_align)
+after_core_mode_heaploc=(core_mode_callc core_mode_loopcc bridge_align)
+after_core_mode=(core_mode_heap core_mode_heaploc core_mode_pows core_mode_glue)
+after_res=(cert) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
 after_walk_known=(whir_mat_plan) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
-after_count_vsos=(count_gen) after_count_loops=(count_vsos core_mode) after_tables=(count_vsos) after_decoder=(cert)
+after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos) after_decoder=(cert)
 # `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
 early_build() {
   local mods
@@ -338,7 +357,7 @@ if [ ${#check[@]} -eq 0 ]; then
       eval "deps=(\${after_$p[@]+\"\${after_$p[@]}\"})"
       for d in ${deps[@]+"${deps[@]}"}; do
         case " ${todo[*]} " in *" $d "*) ;; *) continue ;; esac
-        until [ -e "$tmp/$d.ok" ] || [ -e "$tmp/$d.failed" ]; do sleep 1; done
+        until [ -e "$tmp/$d.ok" ] || [ -e "$tmp/$d.failed" ]; do sleep 0.2; done
         [ -e "$tmp/$d.ok" ] || exit 1
       done
       # not in an `if`'s condition, where `set -e` would not stop the part at its first failing command
@@ -355,7 +374,7 @@ if [ ${#check[@]} -eq 0 ]; then
     (
       for p in pre exes exes2 pre2 core_ir cert memory tables decoder; do
         case " ${todo[*]} " in *" $p "*) ;; *) continue ;; esac
-        until [ -e "$tmp/$p.ok" ] || [ -e "$tmp/$p.failed" ]; do sleep 1; done
+        until [ -e "$tmp/$p.ok" ] || [ -e "$tmp/$p.failed" ]; do sleep 0.2; done
       done
       touch "$lean_done"
     ) & watcher=$!
