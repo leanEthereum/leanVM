@@ -44,10 +44,10 @@ Family totals are `class count/instructions`.
 | 16 | `core::panicking::panic_bounds_check` | 2 | A | Table/Runtime `panicBoundsCheck` | none |
 | 17 | `core::panicking::panic_nounwind_fmt` | 2 | A | Table/Runtime `panicNounwindFmt` | none |
 | 37 | `<alloc::raw_vec::RawVecInner>::try_allocate_in @verifier` | 56 | A | Table/AllocP8P1 `tryAllocateIn` (over MemsetSpecO) | env |
-| 38 | `<alloc::vec::Vec<verifier::field::E>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveE` (its partial contract does not say the grown block is 8-aligned, which `next_scalars` 44 needs for the elements' words: a corrected contract is owed, review W8 P2g) | env |
-| 39 | `<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<...` | 11 | A | Table/Runtime `doReserve`; with memcpy: Table/RuntimeP8P1 `doReserve` | env |
-| 40 | `<alloc::raw_vec::RawVecInner>::grow_amortized @verifier` | 41 | A | Table/Runtime `growAmortized`; with memcpy: Table/RuntimeP8P1 `growAmortized` | env |
-| 41 | `<alloc::raw_vec::RawVecInner>::finish_grow @verifier` | 66 | A | Table/Runtime `finishGrow`; with memcpy: Table/RuntimeP8P1 `finishGrow` | env |
+| 38 | `<alloc::vec::Vec<verifier::field::E>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveE`; Table/AllocP8P2h `reserveEA` (the corrected `ReserveSpecA`, Spec/Runtime/VecReserveAligned: the grown block 8-aligned, which `next_scalars` 44 needs for the elements' words; `Proof/Runtime/ReserveA/`) | env |
+| 39 | `<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<...` | 11 | A | Table/Runtime `doReserve`; with memcpy: Table/RuntimeP8P1 `doReserve`; with the new block 8-aligned: Table/AllocP8P2h `doReserveA` | env |
+| 40 | `<alloc::raw_vec::RawVecInner>::grow_amortized @verifier` | 41 | A | Table/Runtime `growAmortized`; with memcpy: Table/RuntimeP8P1 `growAmortized`; with the new block 8-aligned: Table/AllocP8P2h `growAmortizedA` | env |
+| 41 | `<alloc::raw_vec::RawVecInner>::finish_grow @verifier` | 66 | A | Table/Runtime `finishGrow`; with memcpy: Table/RuntimeP8P1 `finishGrow`; with the new block 8-aligned: Table/AllocP8P2h `finishGrowA` | env |
 | 55 | `<alloc::vec::Vec<verifier::field::E> as core::clone::Clone>::clone ...` | 49 | C | CloneESpec; use CloneESpecR (Spec/Runtime/CloneR): slot apart from the source | - |
 | 58 | `<verifier::field::E as alloc::vec::spec_from_elem::SpecFromElem>::f...` | 72 | C | FromElemESpec | - |
 | 62 | `<alloc::raw_vec::RawVec<verifier::bus::ColumnClaim>>::grow_one @ver...` | 15 | A | Table/Runtime `growOne_columnClaim`; with memcpy: Table/RuntimeP8P1 `growOne_columnClaim` | env |
@@ -293,7 +293,7 @@ Family totals are `class count/instructions`.
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
 | 43 | `<verifier::transcript::Transcript>::new` | 20 | A | Table/Transcript `new`; with Sponge::new proved: Table/TranscriptP8P2b `transcriptNew` | keccak tables (`hk`) (the old theorem: Sponge::new (213)) |
-| 44 | `<verifier::transcript::Transcript>::next_scalars` | 97 | C | Spec/Transcript/NextScalars | - |
+| 44 | `<verifier::transcript::Transcript>::next_scalars` | 97 | A | Table/TranscriptP8P2h `nextScalars` (`Proof/Transcript/NextScalarsP`, over `reserve`'s corrected `ReserveSpecA`) | keccak tables, env |
 | 50 | `verifier::transcript::grinding_bits` | 88 | A | Table/Transcript `grindingBits` | none |
 | 51 | `<verifier::transcript::Transcript>::grind_check` | 42 | A | Table/Transcript `grindCheck`; over MemsetSpecO: Table/TranscriptP8P1 `grindCheck`; with keccak_f proved: Table/TranscriptP8P2b `grindCheck` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 52 | `<verifier::transcript::Sponge>::sample` | 19 | A | Table/Transcript `sample`; over MemsetSpecO: Table/TranscriptP8P1 `sample`; with keccak_f proved: Table/TranscriptP8P2b `sample` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
