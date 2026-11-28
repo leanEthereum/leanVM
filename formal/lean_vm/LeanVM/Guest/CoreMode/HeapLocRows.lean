@@ -454,7 +454,7 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
     (hfact : ∀ r q so c pp fs x, FactAt W r q so c pp fs x →
       (∀ r' < g.T.nE, live (lane g.T.E (3 * r' + 2)) q = true → S.Hd (envOf g.T r') q) → (so.isSome → S.Runs q) →
       S.Hd (factOf g.T r) q)
-    (hdef : ∀ i r q s c, i ≤ 4 → DefAt W i r q s c → GoodAt g.T S q → S.Runs q → S.HM (q + 1) →
+    (hdef : ∀ i r q s c, i ≤ 4 → r < cnt g.T i → DefAt W i r q s c → GoodAt g.T S q → S.Runs q → S.HM (q + 1) →
       S.Hd (rowF g.T i r) (q + 1)) :
     ∀ i ≤ 4, ∀ r < cnt g.T i, S.RowOk (rowF g.T i r) (scOf g.T i r) := by
   have hn : sizeL S.ss < 1048576 := by have := W.hn; omega
@@ -533,7 +533,7 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
       omega
   | @dflt _ _ q s c hd hsc =>
     rw [hsc]
-    exact Sem.rowOk_def hn hd.1 fun hrq hm ↦ hdef _ _ _ _ _ hi hd
+    exact Sem.rowOk_def hn hd.1 fun hrq hm ↦ hdef _ _ _ _ _ hi hr hd
       (goodAt_of (liveAt q (by omega) hrq (hm.mono (by omega))) fun k hk ↦ hP k hk q) hrq hm
 
 end
