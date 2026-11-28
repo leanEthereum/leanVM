@@ -11,7 +11,8 @@
   ## Main results
 
   * `qkeccakSlotF`, `qkeccakSlotW`, `isOutputLaneF`, `isOutputLaneW`, `stackedBlocksF`, `stackedBlocksW`,
-    `columnKappasF`, `columnKappasW` (given `TABLE_WIDTHS` in the static data, as `LayoutT5a.columnKappas`)
+    `columnKappasF`, `columnKappasW` (given `TABLE_WIDTHS` in the static data, as `LayoutT5a.columnKappas`),
+    `pairF`, `pairW`
 -/
 
 import Rv64mc.Table.LayoutLeafT
@@ -23,6 +24,8 @@ import Rv64mc.Proof.Layout.ColumnKappasW
 import Rv64mc.Table.AllocP8P1
 import Rv64mc.Table.LayoutT
 import Rv64mc.Table.CopyUseT
+import Rv64mc.Table.FlushesT
+import Rv64mc.Proof.Layout.PairW
 import Rv64mc.Gen.Link.Verifier.Layout
 
 namespace Rv64mc.Table.LayoutP8P5b
@@ -90,6 +93,16 @@ theorem columnKappasW (hd : DataRef.InData env [(Verifier.Layout.ColumnKappas.li
     ColumnKappasW.specW env (liftProg fns) Idx.Verifier.Layout.ColumnKappas Needs.Verifier.Layout.ColumnKappas :=
   ColumnKappasW.ofT (columnKappasF env hnext hend hd)
 
+/-- `Flushes::pair` (function 200) returns `Model.FlushesRust.pair`, total. -/
+theorem pairF :
+    PairW.SpecF env (liftProg fns) Idx.Verifier.Layout.Flushes.Pair Needs.Verifier.Layout.Flushes.Pair :=
+  PairW.SpecF.of_pairT (Table.FlushesT.pair env hnext hend)
+
+/-- **Its windowed partial contract.** -/
+theorem pairW :
+    PairW.specW env (liftProg fns) Idx.Verifier.Layout.Flushes.Pair Needs.Verifier.Layout.Flushes.Pair :=
+  PairW.ofT (pairF env hnext hend)
+
 end
 
 end Rv64mc.Table.LayoutP8P5b
@@ -125,3 +138,11 @@ end Rv64mc.Table.LayoutP8P5b
 /-- info: 'Rv64mc.Table.LayoutP8P5b.columnKappasW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5b.columnKappasW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5b.pairF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5b.pairF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5b.pairW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5b.pairW

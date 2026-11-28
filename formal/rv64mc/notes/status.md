@@ -239,7 +239,7 @@ Family totals are `class count/instructions`.
 | 196 | `<verifier::layout::Flushes>::memory_cols` | 85 | D | - | - |
 | 197 | `<verifier::layout::Flushes>::memory` | 41 | D | - | - |
 | 198 | `<verifier::layout::Flushes>::counted` | 65 | D | - | - |
-| 200 | `<verifier::layout::Flushes>::pair` | 54 | D | - | - |
+| 200 | `<verifier::layout::Flushes>::pair` | 54 | A | Table/LayoutP8P5b `pairW` (windowed, from the functional total `pairF`, `Proof/Layout/PairW`, derived from `PairT`'s total contract: `self` holding the Model's `Flushes` `fl` (`FlushesIn`, each coordinate vector `FormInKeep.CoordsIn` of its `Form`s in a region below `NEXT` apart from both buffers) holds `Model.FlushesRust.pair fl ps qs`) | env |
 | 203 | `<verifier::layout::Form>::sum::<core::iter::adapters::chain::Chain<...` | 146 | D | - | - |
 | 204 | `<verifier::layout::Form>::sum::<[verifier::layout::Form; 3]> @verifier` | 63 | D | - | - |
 | 205 | `<verifier::layout::Flushes>::state_step` | 23 | D | - | - |
