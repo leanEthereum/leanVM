@@ -69,7 +69,7 @@ def main : GFn where
     let childPiSize ← val (nChildrenG * nChildrenG)
     let childFreshSize ← val (nChildrenG ^ DEFER_SIZE)
     let childCarriedSize ← val (nChildrenG ^ DEFER_STMT_CELLS)
-    let writtenSize ← val (nChildrenG * GEN)
+    let writtenSize : Shifted := ⟨nChildrenG, 1⟩
     -- ---- the claim lists ----
     let gSquares ← call1 "exponent_tables" []
     -- One table per scheme: its declared list (strictly sorted, checked by the outer verifier, which holds it) followed by its own duplicate slots. The coverage indices below run over one space: leanXMSS, then leanSPHINCS.
@@ -149,7 +149,7 @@ def main : GFn where
     let childPi ← B.heapBufDyn childPiSize
     let childFresh ← B.heapBufDyn childFreshSize
     let childCarried ← B.heapBufDyn childCarriedSize
-    let written ← B.heapBufDyn writtenSize  -- loop-carried write count, one per child
+    let written ← B.heapBufDyn (← val writtenSize)  -- loop-carried write count, one per child
     written[GEN ^ 0] := nRawXG * nRawSG
     B.loopRtF 0 (pure nChildrenG) 14 (pure ([written.v, lxTable.v, cover.v, lxSlotsG.v, leanSphincsTable.v, spCover.v, leanSphincsSlotsG.v, childCarried.v, daDigests.v, seed0.v, seed1.v, childPi.v, gSquares.v, childFresh.v])) fun xc caps => do
       let written := caps[0]
@@ -302,7 +302,7 @@ def aggregateClaims : GFn where
     else
       let nonceRate ← B.stackBuf 8
       st ← fsAbsorbNonce full nonceRate 0 (← val bcMsgs[GEN ^ 0])
-      grindCheck st[1] tabs BATCH_LAM_GRIND_BITS
+      grindCheck st[1] (Shifted.of tabs) BATCH_LAM_GRIND_BITS
     let lam := st[0]
     let lamSq ← val (lam * lam)
     let bcChain ← B.heapBufDyn (← val ((nChildrenG * GEN) ^ PAIR_SLOTS))

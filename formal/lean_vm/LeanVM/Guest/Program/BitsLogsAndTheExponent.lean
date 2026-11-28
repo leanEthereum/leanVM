@@ -245,7 +245,7 @@ def decodeQueryWindows (depth : Nat) (capDepth : Nat) : GFn where
     return []
 
 /-- The permutation that absorbs a grinding nonce must leave its third lane, the first of `word`, its second cell, with the low nbits zero (transcript::grind_check, 0 < nbits < 64). That lane is rebuilt from windows of its bits at and above nbits only, which IS the claim, and the word less it must be Y times a K element, which pins the rebuilt lane as its first. The windows are WIN_TAB_BITS wide but the top one, each range checked and read as its bit pattern, then joined by Horner in x, which is GEN: no shift leaves the limb. The honest prover searches the u64 nonces while verification permits the full field: each candidate still costs one permutation and passes with probability 2^-nbits. -/
-def grindCheck (word : Word) (tabs : Word) (nbits : Nat) : B Unit := B.inline "grind_check" do
+def grindCheck (word : Word) (tabs : Shifted) (nbits : Nat) : B Unit := B.inline "grind_check" do
   let nWin := (BASE_FIELD_BITS - nbits + WIN_TAB_BITS - 1) / WIN_TAB_BITS
   let top := BASE_FIELD_BITS - nbits - WIN_TAB_BITS * (nWin - 1)
   let wins ← B.stackBuf 6

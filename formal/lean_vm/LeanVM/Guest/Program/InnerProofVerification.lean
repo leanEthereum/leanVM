@@ -1984,7 +1984,7 @@ def busGrindCheck (d : Nat) : GFn where
   body ps := do
     let word := ps[0]
     let tabs := ps[1]
-    grindCheck word tabs (arrInt BUS_GRIND_BITS (BUS_MIN_MU + d))
+    grindCheck word (Shifted.of tabs) (arrInt BUS_GRIND_BITS (BUS_MIN_MU + d))
     return [.c 0]
 
 set_option maxRecDepth 100000 in
