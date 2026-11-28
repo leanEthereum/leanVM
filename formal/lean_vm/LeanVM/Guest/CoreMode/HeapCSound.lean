@@ -18,11 +18,11 @@ import LeanVM.Guest.StmtsAppend
 /-!
 # The heap check with calls and loops is sound
 
-`heapOkC_sound`: for a function passing `heapOkC`, a valuation `σ` whose path returns, its events
-holding and each entered call's callee guarantees' runs having their exponents, given its entry
-facts (`EntryF`: its preconditions' runs' exponents, its termination facts) and its residuals
-(`ResF`): every event's needs are written before it (`ReadsOkC`) and its guarantees at return are
-written (`PostOkC`).
+`heapOkC_soundP`: for a function passing `heapOkC`, a valuation `σ` whose path returns, its events
+holding, given its entry facts (`EntryF`: its preconditions' runs' exponents, its termination facts) and its
+residuals (`ResF`): every event's needs are written before it (`ReadsOkP`) and, each entered call's callee
+guarantees' runs having their exponents, its guarantees at return are written (`PostOkC`); `heapOkC_spec`, the
+route's interface (`HeapCSpec`), whose `sound_all` and `soundW` state it as the route takes it.
 
 The proof follows `heapOk_sound`'s (`HeapSound.lean`): the pass's state is valid on the path
 (`StOk rd W`: the environment's monomials are the values' words, the scope's cells and runs written in
@@ -1103,30 +1103,6 @@ theorem heapOkC_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig}
   have hall := List.all_eq_true.mp hin _ hst
   simp only [HCert.readWit] at hs ⊢
   simpa [hs] using hall
-
-/-- **The heap check with calls and loops is sound**: on a path of a function passing `heapOkC` that
-returns, its events holding and each entered call's callee guarantees' runs having their exponents,
-given its entry facts and its residuals, every event's needs are written before it and its
-guarantees are written at return. A loop helper's own signature is `sigOf`'s for its name. -/
-theorem heapOkC_sound {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig} {f : Fn} {H : HCert}
-    (hok : heapOkC pows sigOf f H = true) (hself : sigOf f.name = H.sig) {σ : Val} {rd : Reader}
-    {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
-    (hM : ∀ e ∈ es, EvM sigOf rd σ e) (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ)
-    (hG : GwOk H.sig rd σ) :
-    ReadsOkC sigOf H rd σ (f.params.map σ) es ∧ PostOkC sigOf H rd σ (f.params.map σ) es vs ∧
-      RetMOk H.sig (f.params.map σ) (vs.map σ) ∧ RetVOk rd H.sig (f.params.map σ ++ vs.map σ) ∧
-      RetEqOk H.sig (f.params.map σ ++ vs.map σ) :=
-  have h := heapOkC_soundP hp hok hself hw hh hE hR hD hG
-  ⟨readsOkC_of_P h.1 hM, (h.2 hM).1.1, (h.2 hM).2⟩
-
-/-- `heapOkC_sound` with no frame run cell guaranteed (`HCert.fas` empty): the guarantees written by the
-events. -/
-theorem heapOkC_soundW {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig} {f : Fn} {H : HCert}
-    (hok : heapOkC pows sigOf f H = true) (hself : sigOf f.name = H.sig) {σ : Val} {rd : Reader}
-    {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
-    (hM : ∀ e ∈ es, EvM sigOf rd σ e) (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ)
-    (hG : GwOk H.sig rd σ) (hn : H.fas = []) : PostOkW sigOf H rd σ (f.params.map σ) es vs :=
-  ((heapOkC_soundP hp hok hself hw hh hE hR hD hG).2 hM).1.2 hn
 
 /-- **`heapOkC` meets the route's interface** (`HeapCSpec`): its parameters (`paramsN`), a loop helper's empty
 returned words, words and equations at return and runs at words (`heapOkC1`'s loop branch; a split has no termination
