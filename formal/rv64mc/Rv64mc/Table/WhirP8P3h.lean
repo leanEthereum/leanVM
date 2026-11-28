@@ -1,14 +1,15 @@
 /-
   Rv64mc.Table.WhirP8P3h
 
-  `ring_switch.rs` functions, functional total contracts and windowed partial contracts at the image
-  (`liftProg Gen.fns`): each function's functional total theorem at its index with the generated link, the stack
-  `Gen.Needs` gives and its callees' total theorems, and the windowed partial contract from it by `ofT`. Left as
-  hypotheses: the environment's facts the callees take (`clmul_low`'s constant, the allocator's two facts).
+  `ring_switch.rs` functions and `verify_whir`'s closure `lanes_of`, functional total contracts and windowed partial
+  contracts at the image (`liftProg Gen.fns`): each function's functional total theorem at its index with the
+  generated link, the stack `Gen.Needs` gives and its callees' total theorems, and the windowed partial contract from
+  it by `ofT`. Left as hypotheses: the environment's facts the callees take (`clmul_low`'s constant, the allocator's
+  two facts).
 
   ## Main results
 
-  * `ringTargetF`, `ringTargetW`, `ringCoefficientsF`, `ringCoefficientsW`
+  * `ringTargetF`, `ringTargetW`, `ringCoefficientsF`, `ringCoefficientsW`, `lanesOfF`, `lanesOfW`
 -/
 
 import Rv64mc.Table.WhirT
@@ -19,6 +20,9 @@ import Rv64mc.Table.MultilinearT6e
 import Rv64mc.Table.CopyUseT
 import Rv64mc.Proof.Whir.RingTargetW
 import Rv64mc.Proof.Whir.RingCoefficientsW
+import Rv64mc.Proof.Whir.LanesOfW
+import Rv64mc.Table.WhirP8P3d
+import Rv64mc.Gen.Link.Verifier.Whir
 import Rv64mc.Gen.Link.Verifier.RingSwitch
 
 namespace Rv64mc.Table.WhirP8P3h
@@ -73,6 +77,26 @@ theorem ringCoefficientsW (hd : FieldT.ClmulTable env)
       Needs.Verifier.RingSwitch.RingCoefficients :=
   RingCoefficientsW.ofT (ringCoefficientsF env hd hnext hend)
 
+/-- `verify_whir`'s closure `lanes_of` (function 86) computes `Model.lanesOfRust` into a fresh vector. -/
+theorem lanesOfF (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    LanesOfW.FnT env (liftProg fns) Idx.Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0
+      Needs.Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0 :=
+  LanesOfW.total env _ _ _ Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0.tmpl_eq
+    Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0.wf
+    (needE := Needs.Verifier.Whir.ExtRow) (needR := Needs.Alloc.Vec.VecE.Reserve)
+    (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc) (needH := Needs.Alloc.RawVec.HandleError)
+    (by decide) (by decide) (by decide) (by decide) (WhirP8P3d.extRowF env hnext hend)
+    (AllocT.reserveE env hnext hend) (RuntimeT.alloc env hnext hend) (RuntimeT.handleError env)
+
+/-- **Its windowed partial contract** (`LanesOf.Post` with `LanesOfT.PostT`, from `LanesOfT.PreT` and
+    `LanesOf.Pre`). -/
+theorem lanesOfW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hend : env.heapEnd = 0x78000000#64) :
+    LanesOfW.specW env (liftProg fns) Idx.Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0
+      Needs.Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0 :=
+  LanesOfW.ofT (lanesOfF env hnext hend)
+
 end Rv64mc.Table.WhirP8P3h
 
 /-- info: 'Rv64mc.Table.WhirP8P3h.ringTargetF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -90,3 +114,11 @@ end Rv64mc.Table.WhirP8P3h
 /-- info: 'Rv64mc.Table.WhirP8P3h.ringCoefficientsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.WhirP8P3h.ringCoefficientsW
+
+/-- info: 'Rv64mc.Table.WhirP8P3h.lanesOfF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3h.lanesOfF
+
+/-- info: 'Rv64mc.Table.WhirP8P3h.lanesOfW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.WhirP8P3h.lanesOfW
