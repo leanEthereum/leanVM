@@ -6,32 +6,20 @@ public import Statement.LeanVm
 # The cost machine and the extractor a program computes
 
 **The machine.** A first-order functional language with prices. A program is an array of function
-bodies; a body reads its arguments and the values it binds by position, calls functions by index,
-applies closures, builds and inspects constructors, and runs priced primitive operations on natural
-numbers and arrays. Values are immutable. A program carries its literals, counted in its size
-(`Term.size`); its only runtime data is its input. A run is `runMachineProgram`; a program's two
-resources, size and price, are bounded in one place, `outputWithin`.
+bodies, function `0` the entry; a body reads its arguments and bound values by position, calls
+functions, builds and applies closures, builds and inspects constructors, and runs primitive
+operations on natural numbers and arrays. Values are immutable, so they are shared, not copied (an
+array's update copies it). A program carries its literals, counted in its size; its only runtime
+data is its input. `runMachineProgram` runs it; `outputWithin` bounds its size and its price.
 
-**Why the prices are honest** (trusted, not a hypothesis: they give the budgets of
-`KnowledgeSoundness (extractorComputedBy P)` and `GuestKnowledgeSoundness` their meaning;
-`statement.tex`, *The zkVM*). Each step is priced by the algorithm that computes it on a 64-bit
-machine, at least `1`. The environment is a stack frame, read in place: a position costs `1`; a
-`let` pushes one value, a `case` the fields it binds and a closure's application the captured values
-it puts in front of the arguments, each at `1` per value; a call's frame is written by its argument
-terms, each of price at least `1`. A constructor, a closure and a new array cost `1` and their
-entries; a field and an array's entry cost `1`, read in place: values are immutable, so they are
-shared, not copied (an array's update copies it). A natural number is held in limbs of 64 bits
-(`limbCount`) and knows their count: an operation on natural numbers costs its limbs
-(`linearlyPricedResult`), and a product, quotient, remainder or carry-less product is priced as
-schoolbook (`quadraticallyPricedResult`). An array's entry is read at `1` whatever its index: an
-array of `2^64` entries or more costs at least `2^64` to build, so a two-limb index is a constant
-factor off at most. The unit is a word operation: on one-limb operands each operation is a few
-instructions of a 64-bit CPU (one, and a comparison for a shift by `64` or more, a truncated
-subtraction or a division by `0`), the carry-less product x86-64's PCLMULQDQ or ARMv8's PMULL; on
-more limbs, a constant number per limb or pair of limbs.
-
-**The extractor a program computes** is `LeanVM.extractorComputedBy P`, at the end. The guest
-decoder is a program of the same machine (`LeanVmGuest.lean`). `statement.tex` says what the size
+**The prices** are trusted, not a hypothesis: they give the budgets of `KnowledgeSoundness
+(extractorComputedBy P)` and `GuestKnowledgeSoundness` their meaning. A step costs what a 64-bit
+machine pays for it, at least `1`: a position, a field or an array's entry `1`; each value put in
+the environment (by a `let`, a `case`'s fields, a closure's captured values) `1`, a call's arguments
+by their terms, each at least `1`; a constructor, closure or new array `1` and its entries; an
+operation on natural numbers its 64-bit limbs (`limbCount`), schoolbook for a product, quotient,
+remainder or carry-less product. An array's entry is read at `1` whatever its index: an array of
+`2^64` entries costs at least `2^64` to build. `statement.tex` (*The zkVM*) says what the size
 bounds and budgets exclude.
 -/
 
@@ -237,14 +225,10 @@ def runMachineProgram (program : MachineProgram) (fuel : ℕ) (input : MachineVa
 
 /-! ## Size
 
-A constructor's tag and a closure's function index count one with their node, whatever their
-number, and so do a term's positions, field indices and function indices (`position`, `field`,
-`call`, `closure`). That is sound because the machine reads them only by bounded lookups, never as
-data: a position or a field index is looked up in the environment or the fields; a tag selects
-one of a `case`'s alternatives, which the program lists, or is compared with a constant (a list's
-`nil` and `cons` in `arrayOfList`, `MachineValue.toList?`); a function index is looked up in the
-program (`P[f]?`); no primitive operation (`PrimitiveOperation.apply`) takes a tag or an index as
-a number. -/
+A tag, a position, a field index and a function index count one with their node, whatever their
+number: the machine only looks them up (in the environment, the fields, a `case`'s alternatives,
+the program) or compares a tag with a constant (`nil`, `cons`); no primitive reads one as a
+number. -/
 
 mutual
 
