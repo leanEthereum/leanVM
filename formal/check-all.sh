@@ -228,7 +228,25 @@ lean_vm() {
     step "lean_vm: build, its modules admitted by memory"
     python3 -I lake-build.py lean_vm LeanVM LeanVMTests
   fi
-  axioms lean_vm LeanVM LeanVM.theorems_hold LeanVM.corollaries_hold \
+  # The end theorems, and every lean_vm theorem `statement.tex` cites.
+  axioms lean_vm LeanVM \
+    LeanVM.theorems_hold LeanVM.corollaries_hold LeanVM.corollaries_of_theorems \
+    LeanVM.knowledgeSoundness_holds LeanVM.soundnessRpmAS_le_statement LeanVM.completeness_holds \
+    LeanVM.Cost.Bounds.AS.extractL_cost LeanVM.Cost.Bounds.AS.asPrice_le LeanVM.Cost.encodeValue_decoded_injective \
+    LeanVM.Guest.Batch.batch_sound_holds LeanVM.Guest.End.decode_binds LeanVM.Guest.End.guest_sound \
+    LeanVM.Guest.End.aggregate_knowledge LeanVM.Guest.End.aggregate_complete_of \
+    LeanVM.Guest.Child.acceptableChildren_or_collide LeanVM.Guest.Budget.guest_complete_on_acceptable_children \
+    LeanVM.Guest.Budget.guest_child_complete LeanVM.Guest.EndExec.guestExecution_complete_holds \
+    LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children \
+    LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children \
+    LeanVM.verifyDeferredWith_of_leanVmVerifier LeanVM.verifyDeferred_of_leanVmVerifier \
+    LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier LeanVM.Prover.Exec.execute_sound \
+    LeanVM.Rpm.completenessRpm LeanVM.Prover.prove_eq_honestComp LeanVM.Guest.ProverGuest.honestPushes_eq \
+    LeanVM.Guest.End.guestKnowledge_of_decode LeanVM.Guest.End.bytecode_length \
+    LeanVM.Guest.Child.capsAgree_or_collide LeanVM.Guest.Child.inRange_deferringProgram \
+    LeanVM.Guest.Child.stream_le_of_verifyDeferred LeanVM.Guest.B1.VerifySub.ChildSegs.d_bounds \
+    LeanVM.Guest.Located.steps_lt_replayFuel LeanVM.Cost.Bounds.Guest.valid_counts \
+    LeanVM.Cost.Bounds.Guest.valid_cursor \
     LeanVM.Wire.roundTrip LeanVM.Wire.oneEncoding LeanVM.Wire.proveWithHash_wireDecodable
   executables
   bg "lean_vm: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py

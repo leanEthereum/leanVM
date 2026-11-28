@@ -47,10 +47,7 @@ prover of `CompletenessRom` followed by the verifier, both following the duplex 
 (`duplexVm_romHonestComp`, `duplexVm_verifier`), of at most `completenessPermCalls fuel`
 permutation calls (`isWeightBound_romHonest`): the rejection probability is at most
 `completenessError fuel + completenessPermCalls fuel² / 2^508`, below `2^-256` at a fuel of `2^35`
-(`completenessRpm_le`).
-
-Every theorem depends only on `propext`, `Classical.choice` and `Quot.sound` (`LeanVM.lean`).
--/
+(`completenessRpm_le`). -/
 
 namespace LeanVM.Rpm
 

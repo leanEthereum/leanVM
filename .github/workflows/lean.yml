@@ -425,13 +425,30 @@ jobs:
       # statement package (`Statement/`, its guest data as heavy) and the other dependencies included.
       - name: Build
         run: python3 -I ../lake-build.py . LeanVM LeanVMTests
-      # The end theorems' axioms asked from outside the build, as for the other projects.
+      # The axioms of the end theorems, and of every lean_vm theorem `statement.tex` cites, asked
+      # from outside the build (as `check-all.sh` does).
       - name: Check the axiom footprint
         run: |
           set -o pipefail
           lake env bash ../tools/axiom-footprint.sh lean_vm LeanVM \
-            LeanVM.theorems_hold LeanVM.corollaries_hold LeanVM.Wire.roundTrip LeanVM.Wire.oneEncoding \
-            LeanVM.Wire.proveWithHash_wireDecodable 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+            LeanVM.theorems_hold LeanVM.corollaries_hold LeanVM.corollaries_of_theorems \
+            LeanVM.knowledgeSoundness_holds LeanVM.soundnessRpmAS_le_statement LeanVM.completeness_holds \
+            LeanVM.Cost.Bounds.AS.extractL_cost LeanVM.Cost.Bounds.AS.asPrice_le LeanVM.Cost.encodeValue_decoded_injective \
+            LeanVM.Guest.Batch.batch_sound_holds LeanVM.Guest.End.decode_binds LeanVM.Guest.End.guest_sound \
+            LeanVM.Guest.End.aggregate_knowledge LeanVM.Guest.End.aggregate_complete_of \
+            LeanVM.Guest.Child.acceptableChildren_or_collide LeanVM.Guest.Budget.guest_complete_on_acceptable_children \
+            LeanVM.Guest.Budget.guest_child_complete LeanVM.Guest.EndExec.guestExecution_complete_holds \
+            LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children \
+            LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children \
+            LeanVM.verifyDeferredWith_of_leanVmVerifier LeanVM.verifyDeferred_of_leanVmVerifier \
+            LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier LeanVM.Prover.Exec.execute_sound \
+            LeanVM.Rpm.completenessRpm LeanVM.Prover.prove_eq_honestComp LeanVM.Guest.ProverGuest.honestPushes_eq \
+            LeanVM.Guest.End.guestKnowledge_of_decode LeanVM.Guest.End.bytecode_length \
+            LeanVM.Guest.Child.capsAgree_or_collide LeanVM.Guest.Child.inRange_deferringProgram \
+            LeanVM.Guest.Child.stream_le_of_verifyDeferred LeanVM.Guest.B1.VerifySub.ChildSegs.d_bounds \
+            LeanVM.Guest.Located.steps_lt_replayFuel LeanVM.Cost.Bounds.Guest.valid_counts \
+            LeanVM.Cost.Bounds.Guest.valid_cursor \
+            LeanVM.Wire.roundTrip LeanVM.Wire.oneEncoding LeanVM.Wire.proveWithHash_wireDecodable 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       # A private import stops a rebuild, as `tools/deps.py` assumes (`notes/per-function-cone.md`).
       - name: The private-import firewall holds (firewall-canary)
         run: python3 -I ../tools/firewall-canary.py
