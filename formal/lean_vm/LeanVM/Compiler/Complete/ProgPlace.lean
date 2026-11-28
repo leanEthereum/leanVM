@@ -595,6 +595,37 @@ theorem no_main_call (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) {σ : 
     exact wp_pass fun _ _ => wp_estC (blockC _ _ c.f hcf)
   exact hw () st' hrun
 
+theorem tailKey_inj {a b : String} : tailKey a = tailKey b ↔ a = b := by
+  unfold tailKey; exact String.append_right_inj _
+
+theorem tailKey_size (f : String) : (tailKey f).utf8ByteSize = 256 + f.utf8ByteSize := by
+  unfold tailKey
+  rw [String.utf8ByteSize_append,
+    show (String.ofList (List.replicate 256 '#')).utf8ByteSize = 256 by decide +kernel]
+
+/-- **A phantom's frame** at the back end's data: its function's tail, when no function is named
+a tail key. -/
+theorem fsB_tailKey (hnd : (W.p.map (·.core.name)).Nodup)
+    (hs : ∀ tf ∈ W.p, tf.core.name.utf8ByteSize < 256) {tf : TracedFn} (htf : tf ∈ W.p) :
+    W.fsB (tailKey tf.core.name) = World.tailB tf := by
+  unfold World.fsB
+  have h1 : W.p.find? (·.core.name == tailKey tf.core.name) = none := by
+    rw [List.find?_eq_none]
+    intro g hg he
+    have := hs g hg
+    rw [beq_iff_eq] at he
+    rw [he, tailKey_size] at this
+    omega
+  rw [h1]
+  cases h2 : W.p.find? (fun g => tailKey g.core.name == tailKey tf.core.name) with
+  | none =>
+    have := List.find?_eq_none.mp h2 tf htf
+    simp at this
+  | some g =>
+    have hg := List.find?_some h2
+    rw [beq_iff_eq, tailKey_inj] at hg
+    rw [eq_of_name hnd (List.mem_of_find?_eq_some h2) htf hg]
+
 /-- **The layout's frame of a function but `main`** is its placed frame. -/
 theorem fsB_fn (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p)
     (hpa : World.PlacedAs W tf pf) (hm : tf.core.name ≠ "main") :
@@ -631,7 +662,7 @@ theorem fsB_fn (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p
   obtain ⟨pre', hs'⟩ := withTables_keep W.slots hsplit hpre
   have hfr := layout_frame (withTables W.fns W.slots).2 (World.nodup hW) hs'
   have hn : (emitFn placed[i].fn).1.name = W.p[i].core.name := hpn.1
-  show W.layout.frame.getD W.p[i].core.name 0 = placed[i].fn.frameSize
+  rw [World.fsB_of_find ⟨W.p[i], List.getElem_mem hi, rfl⟩]
   rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hn, hfr]
   rfl
 
@@ -646,6 +677,10 @@ theorem fsB_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
   rw [hplaced] at hn
   obtain ⟨hmem, hname⟩ := hpa
   rw [hplaced] at hmem
+  have hex : ∃ g ∈ W.p, g.core.name = "main" := by
+    have : "main" ∈ W.p.map (·.core.name) := by
+      rw [← hn]; exact List.mem_map.mpr ⟨pf, hmem, hname.trans hm⟩
+    simpa using this
   have hmain := (World.names hW).2.2.2
   obtain ⟨q, rest, hq⟩ : ∃ q rest, placed = q :: rest := by
     cases h : placed with
@@ -675,7 +710,7 @@ theorem fsB_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
       simp [withTables, he]
       rfl
     · have hfr := layout_frame (withTables W.fns W.slots).2 hndw hsplit0
-      show W.layout.frame.getD "main" 0 = _
+      rw [World.fsB_of_find hex]
       rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hmn]
       rw [show (emitFn pf.fn).1.name = ({ (emitFn pf.fn).1 with
         frameSize := (emitFn pf.fn).1.frameSize + W.slots.size } : Lowered).name from rfl, hfr]
@@ -691,7 +726,7 @@ theorem fsB_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
       simp [withTables, he]
       rfl
     · have hfr := layout_frame (withTables W.fns W.slots).2 hndw hsplit0
-      show W.layout.frame.getD "main" 0 = _
+      rw [World.fsB_of_find hex]
       rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hmn, hfr, hsz]
       rfl
 

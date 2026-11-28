@@ -46,7 +46,7 @@ def Atom.pops (rd : Reader) (σ : Val) : Atom → List Pop
 end
 end LeanVM.Core
 
-namespace LeanVM.Guest.Memory
+namespace LeanVM.Core.Memory
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
@@ -238,4 +238,4 @@ theorem Tree.pops_node {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tr
 end Tree
 
 end
-end LeanVM.Guest.Memory
+end LeanVM.Core.Memory
