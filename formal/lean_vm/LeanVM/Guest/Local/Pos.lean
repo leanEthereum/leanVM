@@ -281,6 +281,32 @@ theorem atL_take : ∀ (ss : List Stmt) (c : Ctx) (p j : ℕ) (hj : j < ss.lengt
     rw [List.take_succ_cons, sizeL, ← Nat.add_assoc, List.getElem_cons_succ]
     exact .tail this
 
+mutual
+/-- A statement ends by its block's end: the context's, or the list's for the top-level block. -/
+theorem atL_end : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx},
+    AtL c p ss q s c' → q + size s ≤ c'.e ∨ (c' = c ∧ q + size s ≤ p + sizeL ss)
+  | _, _, _ :: _, _, _, _, .head .. => .inr ⟨rfl, by simp only [sizeL]; omega⟩
+  | _, _, _ :: _, _, _, _, .inside h => .inl (atS_end h)
+  | _, _, s0 :: _, _, _, _, .tail h => by
+    rcases atL_end h with h | ⟨rfl, h⟩
+    · exact .inl h
+    · exact .inr ⟨rfl, by simp only [sizeL]; omega⟩
+
+theorem atS_end : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx}, AtS p s q s' c' → q + size s' ≤ c'.e
+  | _, .ite .., _, _, _, .zero h => by rcases atL_end h with h | ⟨rfl, h⟩ <;> omega
+  | _, .ite .., _, _, _, .nonzero h => by rcases atL_end h with h | ⟨rfl, h⟩ <;> omega
+  | _, .match_ .., _, _, _, .arm h => atA_end h
+
+theorem atA_end : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx}, AtA t a bs q s c → q + size s ≤ c.e
+  | _, _, _ :: _, _, _, _, .here h => by rcases atL_end h with h | ⟨rfl, h⟩ <;> omega
+  | _, _, _ :: _, _, _, _, .next h => atA_end h
+end
+
+/-- **A statement ends by its context's end**, the top-level block's exact. -/
+theorem atL_size_le {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx} (hc : c.e = p + sizeL ss)
+    (h : AtL c p ss q s c') : q + size s ≤ c'.e := by
+  rcases atL_end h with h | ⟨rfl, h⟩ <;> omega
+
 /-- A top-level statement's context end, when the block's is exact, bounds the position. -/
 theorem atL_e {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx}
     (hc : c.e = p + sizeL ss) (h : AtL c p ss q s c') : q < c'.e ∧ c'.e ≤ p + sizeL ss := by
