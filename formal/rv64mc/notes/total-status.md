@@ -421,3 +421,42 @@ Gaps a total contract here leaves, for a later proof that needs more than it giv
 | 15 | 42 | `verifier::walk` | 762 | C | yes | Proof/WalkT (`TotalS.totalS`, safety: `PreT` the result a caller's frame object, the bytecode `BcT`, the public input off the stack, the proof `ProofT`, owned, `OpeningsT`; `PostT` `True`; `Out` the result; the parts between the cut states of `Cuts`, `CutsA`, `CutsB`, `S5Defs`, `S5J`, chained by `totalP`) | WalkT6.walk | env; clmul table; keccak tables (InData); log2 tables (InData); TABLE_WIDTHS table (InData); COUNT_COLUMNS tables (InData, CountColumnsData); COUNT_COLUMNS slices (CountColumnsIn); Vec<Form> clone bounds, Vec<Form> spec_extend bound, [&[Form]] concat bound, bytecode bound, Form::sum map tables, flushes_keccak table, flushes_arith tables, flushes_set columns, flushes_deref columns, flushes_jump columns (InData); Scaled::new divisor, from_iter bound, from_elem::<Form> bound (InData); N_CONSTRAINTS table (InData); from_elem bound (InData); table_sumcheck widths (InData); RMFE_PROJECT table, RMFE_EMBED table, lane constant, KECCAK_PI, KECCAK_RHO, magic word tables (InData) and KECCAK_RHO as u32s (RhoAt); WHIR query tables, merkle and sample_queries tables (InData) |
 | 16 | 214 | `verifier::verify_execution` | 2 | A | yes | Proof/WalkT/VerifyExecutionT (`walk`'s contract, a tail call: `tail_totalS`) | WalkT6.verifyExecution | as 42 |
 | 17 | 7 | `main` | 287 | C | yes | Proof/MainT (`Total.total`: `MainSpecT` from the parts `S14` to `SFin` between the cuts of `Cuts`, the phase, path and siblings loops by induction; `Out` `False`; `Stop` `MainStopT`, `a0 = 2` at the halting `ECALL`) | MainT7.main | as 42 |
+
+## No-abort contracts
+
+Second contracts toward `MainSpecB` (`Core/HoldsB.lean`, the recipe in `notes/total-correctness.md`): a function's total contract with no stopping set, under a precondition that rules out every abort (`Fits env B` where it allocates), each with a `Table` theorem over every `env` whose open hypotheses do not read the heap's end, and its heap use (`HoldsT.within`, the `...W` theorems). Columns as the table above; "no abort" is "yes" when the `Table` theorem holds. Open hypotheses: `hnext`, `NEXT`'s data reference (the first of `env`'s two facts; `heapEnd = 0x78000000` is not needed); `clmul table` as above.
+
+| height | # | function | instr | partial | no abort | proof | `Table` theorem | open hypotheses |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2 | 41 | `<alloc::raw_vec::RawVecInner>::finish_grow @verifier` | 66 | A | yes | Proof/Runtime/FinishGrowB (`Ok`, under `new_cap * size + align ≤ 2^63` and `Fits`) | BoolB1a.finishGrowB, finishGrowW | hnext |
+| 3 | 40 | `<alloc::raw_vec::RawVecInner>::grow_amortized @verifier` | 41 | A | yes | Proof/Runtime/GrowAmortizedB (`Ok` and `CapBound`, under `(2 cap + len + additional + 8) size < 2^63`, `align ≤ size`, `len + additional > 0`, `Fits`) | BoolB1a.growAmortizedB, growAmortizedW | hnext |
+| 5 | 39 | `<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<...` | 11 | A | yes | Proof/Runtime/DoReserveB (under `GrowPreB`: `0 < len + additional`, `align ≤ size`, owed by the five inlined-reserve callers) | BoolB1a.doReserveB, doReserveW | hnext |
+| 6 | 38 | `<alloc::vec::Vec<verifier::field::E>>::reserve @verifier` | 10 | C | yes | Proof/Runtime/ReserveB (`ReserveSpecB`) | BoolB1a.reserveEB, reserveEW | hnext |
+| 6 | 115 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>>>::reserv...` | 10 | C | yes | Proof/Runtime/ReserveB | BoolB1a.reserveOptionEB, reserveOptionEW | hnext |
+| 6 | 117 | `<alloc::vec::Vec<verifier::field::K>>::reserve @verifier` | 10 | C | yes | Proof/Runtime/ReserveB | BoolB1a.reserveKB, reserveKW | hnext |
+| 6 | 124 | `<alloc::vec::Vec<u8>>::reserve @verifier` | 10 | C | yes | Proof/Runtime/ReserveB | BoolB1a.reserveU8B, reserveU8W | hnext |
+| 6 | 169 | `<alloc::vec::Vec<verifier::layout::Form>>::reserve @verifier` | 10 | C | yes | Proof/Runtime/ReserveB | BoolB1a.reserveFormB, reserveFormW | hnext |
+| 6 | 173 | `<alloc::vec::Vec<usize>>::reserve @verifier` | 10 | C | yes | Proof/Runtime/ReserveB | BoolB1a.reserveUsizeB, reserveUsizeW | hnext |
+| 6 | 178 | `<alloc::vec::Vec<verifier::layout::BusBlock>>::reserve @verifier` | 10 | C | yes | Proof/Runtime/ReserveB | BoolB1a.reserveBusBlockB, reserveBusBlockW | hnext |
+| 7 | 116 | `verifier::whir::novel_basis` | 108 | C | yes | Proof/Whir/NovelBasisB (track B0; `memcpy` keeping `NEXT` by Proof/Runtime/MemcpyNextB) | BoolB1a.novelBasisB, novelBasisW | hnext; clmul table |
+| 2 | 3 | `<alloc::raw_vec::RawVecInner>::try_allocate_in @verifier_rv64` | 47 | C | yes | Proof/Runtime/TryAllocateInB (`Ok`, under `count * size + align ≤ 2^63` and `Fits`) | BoolB1a2.tryAllocateInRv64B, tryAllocateInRv64W | hnext |
+| 2 | 37 | `<alloc::raw_vec::RawVecInner>::try_allocate_in @verifier` | 56 | C | yes | Proof/Runtime/TryAllocateInB (`Ok`, the zeroed bytes included) | BoolB1a2.tryAllocateInB, tryAllocateInW | hnext |
+| 5 | 62 | `<alloc::raw_vec::RawVec<verifier::bus::ColumnClaim>>::grow_one @ver...` | 15 | A | yes | Proof/Runtime/GrowOneB (under `(3 cap + 9) size < 2^63`, `align ≤ size`, `Fits`; `CapBound`) | BoolB1a2.growOneColumnClaimB, growOneColumnClaimW | hnext |
+| 5 | 65 | `<alloc::raw_vec::RawVec<(verifier::StackWeight, verifier::field::E)...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneStackClaimB, growOneStackClaimW | hnext |
+| 5 | 81 | `<alloc::raw_vec::RawVec<verifier::whir::GluedClaim>>::grow_one @ver...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneGluedClaimB, growOneGluedClaimW | hnext |
+| 5 | 91 | `<alloc::raw_vec::RawVec<verifier::field::E>>::grow_one @verifier` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneEB, growOneEW | hnext |
+| 5 | 92 | `<alloc::raw_vec::RawVec<verifier::whir::FoldRound>>::grow_one @veri...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneFoldRoundB, growOneFoldRoundW | hnext |
+| 5 | 118 | `<alloc::raw_vec::RawVec<verifier::field::K>>::grow_one @verifier` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneKB, growOneKW | hnext |
+| 5 | 125 | `<alloc::raw_vec::RawVec<u64>>::grow_one @verifier` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneU64B, growOneU64W | hnext |
+| 5 | 129 | `<alloc::raw_vec::RawVec<usize>>::grow_one @verifier` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneUsizeB, growOneUsizeW | hnext |
+| 5 | 147 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<verifier::field::E>, alloc...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneVecEVecEB, growOneVecEVecEW | hnext |
+| 5 | 166 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<usize>, verifier::field::E...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneVecUsizeEB, growOneVecUsizeEW | hnext |
+| 5 | 201 | `<alloc::raw_vec::RawVec<alloc::vec::Vec<verifier::layout::Form>>>::...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneVecFormB, growOneVecFormW | hnext |
+| 5 | 221 | `<alloc::raw_vec::RawVec<(verifier::field::K, alloc::vec::Vec<u16>)>...` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneKVecU16B, growOneKVecU16W | hnext |
+| 5 | 222 | `<alloc::raw_vec::RawVec<u16>>::grow_one @verifier` | 15 | A | yes | Proof/Runtime/GrowOneB | BoolB1a2.growOneU16B, growOneU16W | hnext |
+| 7 | 58 | `<verifier::field::E as alloc::vec::spec_from_elem::SpecFromElem>::f...` | 72 | C | yes | Proof/Runtime/FromElemB (under `Fits` of `64 n + 160`; `reserve` through `ReserveSpecB`) | BoolB1a3.fromElemEB, fromElemEW | hnext |
+| 5 | 55 | `<alloc::vec::Vec<verifier::field::E> as core::clone::Clone>::clone ...` | 49 | C | yes | Proof/Runtime/CloneB (under `Fits` of `16 len + 7`; the size check passes from the source's `BufT`) | BoolB1a3.cloneEB, cloneEW | hnext |
+| 5 | 165 | `<alloc::vec::Vec<usize> as core::clone::Clone>::clone @verifier` | 49 | D | yes | Proof/Runtime/CloneB | BoolB1a3.cloneUsizeB, cloneUsizeW | hnext |
+| 7 | 84 | `<core::option::Option<verifier::field::E> as alloc::vec::spec_from_...` | 89 | D | yes | Proof/Runtime/FromElemOptB (under `Fits` of `96 n + 224`, the element `Placed`) | BoolB1a3.fromElemOptionEB, fromElemOptionEW | hnext; from_elem bound (InData) |
+| 3 | 63 | `alloc::boxed::box_new_uninit` | 11 | A | yes | Proof/Runtime/BoxNewUninitB (track B0) | BoolB0.boxNewUninitB, boxNewUninitW | hnext |
+| 3 | 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | D | yes | Proof/Bus/ClaimsFromB (under `Fits` of `103`) | BoolB1a3.claimsFromB, claimsFromW | hnext |
