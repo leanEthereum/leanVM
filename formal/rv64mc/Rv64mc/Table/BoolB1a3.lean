@@ -6,16 +6,19 @@
 
   * `cloneUsizeB`, `cloneEB`: `<Vec<usize>>::clone` and `<Vec<E>>::clone` with no abort (`CloneB.CloneSpecB`);
   * `fromElemEB`: `from_elem::<E>` with no abort (`FromElemB.FromElemSpecB`), over `BoolB1a.allocW` and
-    `BoolB1a.reserveEB`.
+    `BoolB1a.reserveEB`; `fromElemOptionEB`: `from_elem::<Option<E>>` (`FromElemOptB.FromElemOptSpecB`), also over
+    the bound's word in the static data (`hd`).
 
   ## Main results
 
-  * `cloneUsizeB`, `cloneUsizeW`, `cloneEB`, `cloneEW`, `fromElemEB`, `fromElemEW`
+  * `cloneUsizeB`, `cloneUsizeW`, `cloneEB`, `cloneEW`, `fromElemEB`, `fromElemEW`, `fromElemOptionEB`,
+    `fromElemOptionEW`
 -/
 
 import Rv64mc.Table.BoolB1a
 import Rv64mc.Proof.Runtime.CloneB
 import Rv64mc.Proof.Runtime.FromElemB
+import Rv64mc.Proof.Runtime.FromElemOptB
 
 namespace Rv64mc.Table.BoolB1a3
 
@@ -65,6 +68,25 @@ theorem fromElemEW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.ad
         (env.next m').toNat ≤ (env.next m).toNat + FromElemB.feBudget regs m) Spec.Runtime.SretVecOut :=
   FromElemB.within (fromElemEB env hnext) fun hE => fromElemEB (env.lowerHeap hE) hnext
 
+theorem fromElemOptionEB (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hd : DataRef.InData env [(Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.link.d_c8_d6dfd6bc,
+      Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.d_c8_d6dfd6bc_words)]) :
+    FromElemOptB.FromElemOptSpecB env (liftProg fns) Idx.Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal
+      Needs.Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal :=
+  FromElemOptB.total env _ _ Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.link
+    Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.tmpl_eq
+    Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.wf hd (by decide) (by decide) (by decide)
+    (BoolB1a.allocW env hnext) (BoolB1a.reserveOptionEB env hnext) (RuntimeT.handleError env)
+
+theorem fromElemOptionEW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hd : DataRef.InData env [(Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.link.d_c8_d6dfd6bc,
+      Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.d_c8_d6dfd6bc_words)]) :
+    HoldsT env (liftProg fns) Idx.Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal
+      Needs.Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal (FromElemOptB.FromElemOptPreB env)
+      (fun regs m r' m' => CloneT.ClonePostT env 24 regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + FromElemOptB.feoBudget regs m) Spec.Runtime.SretVecOut :=
+  FromElemOptB.within (fromElemOptionEB env hnext hd) fun hE => fromElemOptionEB (env.lowerHeap hE) hnext hd
+
 end Rv64mc.Table.BoolB1a3
 
 /-- info: 'Rv64mc.Table.BoolB1a3.cloneUsizeB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -90,3 +112,11 @@ end Rv64mc.Table.BoolB1a3
 /-- info: 'Rv64mc.Table.BoolB1a3.fromElemEW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1a3.fromElemEW
+
+/-- info: 'Rv64mc.Table.BoolB1a3.fromElemOptionEB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a3.fromElemOptionEB
+
+/-- info: 'Rv64mc.Table.BoolB1a3.fromElemOptionEW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a3.fromElemOptionEW
