@@ -321,7 +321,9 @@ pub fn transpose_words(rows: &[[u64; 8]; 8]) -> [[u64; 8]; 8] {
     }
     // SAFETY: both sides are plain bits of one size.
     let r = unsafe { transmute::<[[u64; 8]; 8], [[__m256i; 2]; 8]>(*rows) };
-    let mut out = r;
+    // Every entry is written below.
+    // SAFETY: the module's cfg enables avx2.
+    let mut out = [[unsafe { _mm256_setzero_si256() }; 2]; 8];
     for (rb, cb) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
         let t = transpose4(each(|k| r[4 * rb + k][cb]));
         for (c, t) in t.into_iter().enumerate() {
@@ -367,13 +369,14 @@ pub fn transpose_bytes(rows: &[[u64; 8]; 16]) -> [u128; 64] {
     for (h, out) in out.iter_mut().enumerate() {
         let mut a: [V; 16] = core::array::from_fn(|b| r[(b as u8).reverse_bits() as usize >> 4][h]);
         for stride in [8, 4, 2, 1] {
-            let b = a;
+            // Each pair is its own: in place.
             for i in (0..16).filter(|i| i & stride == 0) {
+                let (x, y) = (a[i], a[i + stride]);
                 (a[i], a[i + stride]) = match stride {
-                    8 => (v::unpacklo8(b[i], b[i + 8]), v::unpackhi8(b[i], b[i + 8])),
-                    4 => (v::unpacklo16(b[i], b[i + 4]), v::unpackhi16(b[i], b[i + 4])),
-                    2 => (v::unpacklo32(b[i], b[i + 2]), v::unpackhi32(b[i], b[i + 2])),
-                    _ => (v::unpacklo(b[i], b[i + 1]), v::unpackhi(b[i], b[i + 1])),
+                    8 => (v::unpacklo8(x, y), v::unpackhi8(x, y)),
+                    4 => (v::unpacklo16(x, y), v::unpackhi16(x, y)),
+                    2 => (v::unpacklo32(x, y), v::unpackhi32(x, y)),
+                    _ => (v::unpacklo(x, y), v::unpackhi(x, y)),
                 };
             }
         }
