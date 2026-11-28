@@ -9,7 +9,7 @@
 
   ## Main results
 
-  * `outs1`, `outs2`, `total`
+  * `goes1`, `goes2`, `total`
 -/
 
 import Rv64mc.Proof.WalkT.Exit
@@ -23,12 +23,12 @@ variable {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {Q : State rvIsa → Pro
   {rest : List Frame} {regs : Reg → Word} {m : MachineState}
 
 /-- One end cut. -/
-theorem outs1 {pa : Nat} {Ia : Inv} (ha : Goes env p i Q ret top rest regs m pa Ia) :
+theorem goes1 {pa : Nat} {Ia : Inv} (ha : Goes env p i Q ret top rest regs m pa Ia) :
     ∀ o ∈ [(pa, Ia)], Goes env p i Q ret top rest regs m o.1 o.2 := by
   simpa using ha
 
 /-- Two end cuts. -/
-theorem outs2 {pa pb : Nat} {Ia Ib : Inv} (ha : Goes env p i Q ret top rest regs m pa Ia)
+theorem goes2 {pa pb : Nat} {Ia Ib : Inv} (ha : Goes env p i Q ret top rest regs m pa Ia)
     (hb : Goes env p i Q ret top rest regs m pb Ib) :
     ∀ o ∈ [(pa, Ia), (pb, Ib)], Goes env p i Q ret top rest regs m o.1 o.2 := by
   simpa using ⟨ha, hb⟩
@@ -45,23 +45,23 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   rv_autoT hp stop [28] with [(by omega : env.stackLimit.toNat + 1264 ≤ top.toNat)]
   have hC : Ctx env top regs m := hpre_2 ▸ hpre_6
   have g201 := ret_ok env p i L hp hk hpre_3 hn hpre_7 hpre_8
-  have g236 := e236 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs1 g201)
-  have g192 := e192 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs1 g236)
-  have g712 := e712 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs1 g192)
-  have g702 := h10 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs1 g712)
-  have g691 := h66 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g702 g712)
-  have g665 := h9 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g691 g192)
-  have g661 := h8 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g665 g192)
-  have g541 := h7 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g661 g192)
-  have g524 := h6 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g541 g192)
-  have g285 := h5 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g524 g192)
-  have g252 := h4 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g285 g192)
-  have g138 := h3 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g252 g192)
-  have g129 := h48 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g138 g236)
-  have g85 := h2 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g129 g236)
-  have g73 := h45 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g85 g201)
-  have g23 := h1 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs2 g73 g201)
-  have g14 := h0 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (outs1 g23)
+  have g236 := e236 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes1 g201)
+  have g192 := e192 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes1 g236)
+  have g712 := e712 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes1 g192)
+  have g702 := h10 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes1 g712)
+  have g691 := h66 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g702 g712)
+  have g665 := h9 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g691 g192)
+  have g661 := h8 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g665 g192)
+  have g541 := h7 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g661 g192)
+  have g524 := h6 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g541 g192)
+  have g285 := h5 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g524 g192)
+  have g252 := h4 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g285 g192)
+  have g138 := h3 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g252 g192)
+  have g129 := h48 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g138 g236)
+  have g85 := h2 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g129 g236)
+  have g73 := h45 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g85 g201)
+  have g23 := h1 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes2 g73 g201)
+  have g14 := h0 hstop hpre_3 hpre_7 hpre_8 hpre_2 hC (goes1 g23)
   refine g14 _ _ ⟨rfl, rfl, rfl, rfl, rfl, ?_, ?_, ?_, ?_⟩
   clear g14 g23 g73 g85 g129 g138 g252 g285 g524 g541 g661 g665 g691 g702 g712 g192 g236 g201 h0 h1 h45 h2 h48 h3
     h4 h5 h6 h7 h8 h9 h66 h10 e712 e192 e236 hk hstop
