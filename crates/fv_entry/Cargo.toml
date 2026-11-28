@@ -13,12 +13,9 @@ verifier.workspace = true
 lean_xmss.workspace = true
 lean_sphincs.workspace = true
 stable_lean_vm_core = { path = "../stable_prover/lean_vm_core" }
-tracing = { workspace = true, optional = true }
-keccak256 = { workspace = true, optional = true }
-
-[features]
-# The binary the proofs are about (`formal/x86/build.sh`): every span compiled out, Keccak's backend fixed by the target.
-fv = ["dep:tracing", "tracing/max_level_off", "dep:keccak256", "keccak256/static-dispatch"]
+# Every span compiled out, and Keccak's backend fixed by the target: the binary the proofs are about.
+tracing = { workspace = true, features = ["max_level_off"] }
+keccak256 = { workspace = true, features = ["static-dispatch"] }
 
 [dev-dependencies]
 aggregation = { workspace = true, features = ["signers-cache"] }

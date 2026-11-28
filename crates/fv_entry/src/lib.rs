@@ -14,6 +14,11 @@
 //!
 //! The output: the claims' length, the claims, then the proof. The node publishes every claim it covers
 //! (`OutputClaims::All`) and takes no blobs.
+//!
+//! For x86-64 with AVX2, VPCLMULQDQ and GFNI only (`formal/x86/build.sh`). The binary brings its own C memory
+//! functions ([`mem`]), so only the allocator comes from the C library.
+
+pub mod mem;
 
 use aggregation::{AggregateClaims, AggregateProof, OutputClaims};
 use isa::Program;
