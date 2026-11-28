@@ -6108,7 +6108,8 @@ def rangeMax : ℕ := 16384
 def skelMax : ℕ := 40000
 def skelPiece : ℕ := 30000
 
-/-- A large body's atom rows are checked in ranges of this many positions (`Cplc.rowsOk`). -/
+/-- A large body's atom rows are checked by runs of top-level statements of about this many positions
+(`Cplc.rowsTo`). -/
 def rowsPiece : ℕ := 6000
 
 /-- The `PTree` of a map, leaves of about `per` slots, as a term of the definitions `name_k` it
@@ -6855,8 +6856,16 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
       let pEnd := if k + 1 < starts.size then (bounds[b]!).2.1 else npos
       let ss := if k + 1 < starts.size then s!"((core.body.drop {a}).take {b - a})" else s!"(core.body.drop {a})"
       let es := s!"(cplcEnds.drop {nE - s0.es.length})"
-      let rows := (List.range ((pEnd - p + rowsPiece - 1) / rowsPiece)).map fun r =>
-        s!"{npos} {ss} {p} {es} {p + r * rowsPiece} {min pEnd (p + (r + 1) * rowsPiece)}"
+      -- the piece's rows by runs of its top-level statements of about `rowsPiece` positions, each walked once
+      let mut rows : List String := []
+      let mut c := a
+      while c < b do
+        let (_, pc, sc) := bounds[c]!
+        let mut d := c + 1
+        while d < b && (bounds[d]!).2.1 - pc < rowsPiece do d := d + 1
+        let pd := if d < b then (bounds[d]!).2.1 else pEnd
+        rows := rows ++ [s!"{npos} ((core.body.drop {c}).take {d - c}) {pc} (cplcEnds.drop {nE - sc.es.length}) {pd}"]
+        c := d
       skParts := skParts ++ [(s!"{npos} {ss} {p} {s0.si} {s0.c} {s0.ci} {s0.ch} {s0.nb} " ++
         s!"{es} {s0.uq} {s0.nm} {s0.cn} {outT}", rows)]
   let nx := (Cpl.tailArgsOf cf).zipIdx.filterMap fun (u, k) =>
@@ -7123,8 +7132,8 @@ noncomputable def certs : List Check.Cert :=
             okNs j (s!"/-- `{fns[j]!.name}`: its skeleton's piece {k} passes. -/\ntheorem skel_ok_{k} :\n    " ++
               s!"B2C.Cplc.skelPart {sxOf j} {t} = true := by decide +kernel\n\n" ++
               String.join (rs.zipIdx.map fun (r, m) =>
-                s!"/-- `{fns[j]!.name}`: its piece {k}'s atom rows, range {m}. -/\ntheorem rows_ok_{k}_{m} :\n    " ++
-                s!"B2C.Cplc.rowsOk {sxOf j} {r} = true := by decide +kernel\n\n")))) ++
+                s!"/-- `{fns[j]!.name}`: its piece {k}'s atom rows, run {m}. -/\ntheorem rows_ok_{k}_{m} :\n    " ++
+                s!"B2C.Cplc.rowsTo {sxOf j} {r} = true := by decide +kernel\n\n")))) ++
       -- a large function's offsets by ranges, a module each
       ((js.filter (!small ·)).flatMap fun j => (cplcCuts[j - 1]!).zipIdx.map fun (c, k) => (j, k, c)).zipIdx.map
         fun ((j, k, (a, m, jn, rn, e, B)), i) =>
@@ -7149,12 +7158,9 @@ noncomputable def certs : List Check.Cert :=
         else s!"(walkFrom_piece {F}.skel_ok_{i} {F}.size_ok {hp i} (by rw [{F}.ends_ok])\n      {rest})") ""
       s!"(skelWalk_of_pieces {F}.skel_ok_0 {F}.size_ok\n      {chain})"
     let rows := if skSmall j then s!"(rowsOn_all {F}.rows_ok)" else
-      let rs := ((cplcSkParts.getD (j - 1) []).zipIdx.flatMap fun ((_, ms), i) => (List.range ms.length).map fun m =>
-        if i + 1 == K then s!"(rowsOn_last {F}.rows_ok_{i}_{m} {F}.size_ok {hp i} (by decide))"
-        else s!"(rowsOn_piece {F}.rows_ok_{i}_{m} {F}.size_ok {hp i} {hp (i + 1)} (by decide) (by decide))")
-      match rs.reverse with
-      | [] => ""
-      | r :: rs' => rs'.foldl (fun acc r' => s!"(RowsOn.trans {r'}\n      {acc})") r
+      let rs := (cplcSkParts.getD (j - 1) []).zipIdx.flatMap fun ((_, ms), i) =>
+        (List.range ms.length).map fun m => s!"{F}.rows_ok_{i}_{m}"
+      "(" ++ rs.foldr (fun r acc => s!"rowsFrom_step {r} rfl {F}.size_ok\n      ({acc})") "rowsFrom_end" ++ " rfl)"
     let R := (cplcCuts.getD (j - 1) []).length
     let segs := if small j then s!"(fun _ ↦ segOk_sound {F}.seg_ok)" else
       let chain := (List.range R).foldr (fun r rest =>

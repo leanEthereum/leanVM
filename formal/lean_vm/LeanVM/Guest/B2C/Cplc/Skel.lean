@@ -49,9 +49,10 @@ table read (its `chain` row); a selector named on the path (`selOk`, by the sele
 scope, `nm`); a return's cells after the arguments (`runCells`); each atom row's block, a control
 statement's position without one.
 
-The atom rows (`AtomRec`) are checked against the IR apart (`rowsOk`), a large body's by ranges of
-positions, on the value table's cells (`vlane`, checked against `Cert.locs` by `vcOk`). A row's
-selector hint says which atoms the skeleton names selectors for.
+The atom rows (`AtomRec`) are checked against the IR apart (`rowsOk`), a large body's by runs of
+its top-level statements, each statement walked once (`rowsTo`), on the value table's cells
+(`vlane`, checked against `Cert.locs` by `vcOk`). A row's selector hint says which atoms the
+skeleton names selectors for.
 -/
 
 namespace LeanVM.Guest.B2C.Cplc
@@ -469,6 +470,13 @@ of `n` positions and arms' ends `es`. A large body's rows are checked by ranges,
 skeleton, which checks only each row's block. -/
 noncomputable def rowsOk (n : ℕ) (ss : List Stmt) (p : ℕ) (es : List ℕ) (a b : ℕ) : Bool :=
   (Local.foldL (rowStep X a b) ss ⟨n, 0, 0⟩ p () es).isSome
+
+/-- **The atom rows of the statements `ss`** from position `p`, which end at position `p'`, of a body of `n`
+positions and arms' ends `es`. A large body's rows are checked by runs of its top-level statements, each walked
+once, the next run starting where one ends (`rowsFrom_step`). -/
+noncomputable def rowsTo (n : ℕ) (ss : List Stmt) (p : ℕ) (es : List ℕ) (p' : ℕ) : Bool :=
+  Option.rec (motive := fun _ ↦ Bool) false (fun r ↦ Nat.beq r.1 p')
+    (Local.foldL (rowStep X p p') ss ⟨n, 0, 0⟩ p () es)
 
 /-! ### The layout's blocks and the tables' extents -/
 

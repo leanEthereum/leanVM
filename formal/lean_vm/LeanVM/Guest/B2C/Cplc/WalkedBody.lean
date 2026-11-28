@@ -17,7 +17,8 @@ public import LeanVM.Guest.B2C.Cplc.WalkedOf
 (`SkelWalk`), also when a large body is checked in pieces (`skelPart`, each piece's end the next's
 start: `walkFrom_piece`, `walkFrom_last`). The walk shows `Walked`'s facts (`WalkedOf.lean`) up to
 its extents: past the body's positions no atom row, past its control cursor no control record,
-past its blocks no chained read (`extentOk`). `rowsOk` checks each atom's row (`rowsOk_spec`).
+past its blocks no chained read (`extentOk`). `rowsOk` checks each atom's row (`rowsOk_spec`), and
+`rowsTo` a large body's by runs of top-level statements (`rowsFrom_step`).
 -/
 
 namespace LeanVM.Guest.B2C.Cplc
@@ -434,15 +435,33 @@ theorem rowsOn_piece {body : List Stmt} {n a m p p' : ℕ} {es : List ℕ} {lo h
   rw [Nat.zero_add] at hd
   exact rowsOk_spec h (atL_take m hd (by omega)) hl hh
 
-/-- **A range of the last piece's rows**, the statements from the `a`-th. -/
-theorem rowsOn_last {body : List Stmt} {n a p : ℕ} {es : List ℕ} {lo hi : ℕ}
-    (h : rowsOk X n (body.drop a) p es lo hi = true) (hn : Local.sizeL body = n)
-    (hp : Local.sizeL (body.take a) = p) (hlo : p ≤ lo) : RowsOn X body lo hi := by
-  intro q t c hq hl hh
-  subst hn hp
-  have hd := atL_drop a hq (by omega)
-  rw [Nat.zero_add] at hd
-  exact rowsOk_spec h hd hl hh
+/-- The atom rows of the body's positions from `p` to `N`, once its first `a` top-level statements are known to
+end at `p`. -/
+def RowsFrom (X : SX) (body : List Stmt) (N a p : ℕ) : Prop :=
+  Local.sizeL (body.take a) = p → RowsOn X body p N
+
+/-- **A run of top-level statements' rows**: the `m` from the `a`-th, from position `p`, end at `p'` and their
+rows pass. -/
+theorem rowsFrom_step {body : List Stmt} {n N a m a' p p' : ℕ} {es : List ℕ}
+    (h : rowsTo X n ((body.drop a).take m) p es p' = true) (ha : a + m = a') (hn : Local.sizeL body = n)
+    (hr : RowsFrom X body N a' p') : RowsFrom X body N a p := by
+  intro hp
+  unfold rowsTo at h
+  cases hf : Local.foldL (rowStep X p p') ((body.drop a).take m) ⟨n, 0, 0⟩ p () es with
+  | none => rw [hf] at h; cases h
+  | some r =>
+    rw [hf] at h
+    have h1 : r.1 = p' := Nat.eq_of_beq_eq_true h
+    have hs := (Local.foldL_spec _ hf).1
+    have hp' : Local.sizeL (body.take (a + m)) = p' := by rw [sizeL_take_add, hp]; omega
+    have hrows : rowsOk X n ((body.drop a).take m) p es p p' = true := by
+      unfold rowsOk; rw [hf]; rfl
+    subst ha
+    exact (rowsOn_piece hrows hn hp hp' le_rfl le_rfl).trans (hr hp')
+
+/-- The rows from the body's end. -/
+theorem rowsFrom_end {body : List Stmt} {N a : ℕ} : RowsFrom X body N a N :=
+  fun _ _ _ _ _ hl hh ↦ absurd hh (Nat.not_lt.mpr hl)
 
 theorem chain0 (h : pinOk X = true) : gv wChain X.D.chain 0 = 0 := by
   simp only [pinOk, Bool.and_eq_true] at h
