@@ -105,3 +105,7 @@ lean_exe «run-elf-arm» where
   root := `RunElfArm
   srcDir := "cli"
 
+lean_exe «fuzz-kraken-x64» where
+  root := `FuzzKrakenX64
+  srcDir := "cli"
+

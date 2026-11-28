@@ -50,6 +50,11 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["exp
 - When the build leaves a faster tier unused on this CPU, the first aggregation prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.
 - Except on Windows, the Rust code allocates with jemalloc, which keeps freed pages: a process that aggregated keeps its peak memory.
 
+## Verified leanSPHINCS notes (Linux)
+
+- Linux `x86_64` and `aarch64` bindings execute the proved `leanSPHINCS` machine code (`formal/native/rustc/asm/signatures-{x86_64,aarch64}.s`).
+- On Linux AArch64, the proved assembly does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI` notes (direct calls work; indirect calls under enforced BTI require care), and statically linked binaries with `.text` larger than 128 MiB may introduce linker branch veneers. Gate final statically linked client binaries with `formal/native/run/check-linked-elf.py`.
+
 ## Build and test
 
 Needs Rust.

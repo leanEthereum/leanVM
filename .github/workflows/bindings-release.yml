@@ -59,6 +59,16 @@ jobs:
       - name: Check the CPU tiers are built in
         if: runner.os == 'Linux' && matrix.platform.target == 'x86_64'
         run: sh scripts/check-tiers dist/*.whl
+      - name: Check proved leanSPHINCS ELF in Linux wheels
+        if: runner.os == 'Linux'
+        run: |
+          tmp=$(mktemp -d)
+          for whl in dist/*.whl; do
+            rm -rf "$tmp"/*
+            unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
+            python3 formal/native/run/check-linked-elf.py --arch "${{ matrix.platform.target }}" --allow-stripped "$tmp"/py_lean_pq/*.so
+          done
+          rm -rf "$tmp"
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.platform.runner }}-${{ matrix.platform.target }}
@@ -94,6 +104,15 @@ jobs:
       - name: Check the CPU tiers are built in
         if: matrix.platform.target == 'x86_64'
         run: sh scripts/check-tiers dist/*.whl
+      - name: Check proved leanSPHINCS ELF in musllinux wheels
+        run: |
+          tmp=$(mktemp -d)
+          for whl in dist/*.whl; do
+            rm -rf "$tmp"/*
+            unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
+            python3 formal/native/run/check-linked-elf.py --arch "${{ matrix.platform.target }}" --allow-stripped "$tmp"/py_lean_pq/*.so
+          done
+          rm -rf "$tmp"
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-musllinux-${{ matrix.platform.target }}
@@ -598,6 +617,16 @@ jobs:
       - name: Check the CPU tiers are built in
         if: startsWith(matrix.platform.target, 'x86_64') && runner.os == 'Linux'
         run: sh scripts/check-tiers bindings/node/lean_pq_node.*.node
+      - name: Check proved leanSPHINCS ELF in Linux addon
+        if: contains(matrix.platform.target, '-linux-')
+        run: |
+          arch=${{ startsWith(matrix.platform.target, 'aarch64') && 'aarch64' || 'x86_64' }}
+          extra=""
+          # cargo-zigbuild invokes zig cc (lld), which rejects -Wl,--no-relax and relaxes AArch64 ADRP+ADD to NOP+ADR.
+          if [ "${{ matrix.platform.target }}" = "aarch64-unknown-linux-musl" ]; then
+            extra="--allow-aarch64-adrp-relax"
+          fi
+          python3 formal/native/run/check-linked-elf.py --arch "$arch" --allow-stripped $extra bindings/node/lean_pq_node.*.node
       - uses: actions/upload-artifact@v4
         with:
           name: node-binding-${{ matrix.platform.target }}
@@ -829,6 +858,19 @@ jobs:
       - name: Check the CPU tiers are built in
         if: runner.os == 'Linux'
         run: sh scripts/check-tiers native/${{ matrix.platform.name }}/liblean_pq_native.so
+      - name: Check proved leanSPHINCS ELF in Linux library
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v clang >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends clang
+          fi
+          arch=${{ matrix.platform.name == 'linux-aarch64' && 'aarch64' || 'x86_64' }}
+          extra=""
+          # build-native.sh uses cargo-zigbuild (zig cc/lld), which rejects -Wl,--no-relax and relaxes AArch64 ADRP+ADD to NOP+ADR.
+          if [ "$arch" = "aarch64" ]; then
+            extra="--allow-aarch64-adrp-relax"
+          fi
+          python3 formal/native/run/check-linked-elf.py --arch "$arch" --allow-stripped $extra "native/${{ matrix.platform.name }}/liblean_pq_native.so"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
