@@ -964,22 +964,21 @@ theorem blk_hend {i b : ℕ} {c : Ctx} (hnd : D.lay.n < done) (MP : MatchPend D 
   rw [hc, ← hq, Layout.beq_t (rfl : q + 1 = q + 1), Bool.cond_true, hsb] at hlast
   exact block_exit hP hnd hb hb0 (hbc ▸ hat) (fun t v arms d h1 h2 ↦ MP.exit t v arms d b h1 h2) _ hl hlast
 
-/-- **The run ahead past an `ite`**, from its join: on in its block, or out of the block. -/
-theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) {st : LCert.St} {q lo : ℕ} {v : V}
-    {z n rest : List Stmt} {c : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hg : D.Good st)
-    (hsc : st.c = c) (hI : IteChk D st q z n lo) (hk : sKind (D.recAt q) = 1) (hn : D.Next cf.body q st.b c lo)
-    (hrest : RestAt cf.body c (q + size (.ite v z n)) rest)
-    (hseg : st.b = 0 → q + size (.ite v z n) + sizeL rest = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i)
-    (harm : st.b ≠ 0 → q + size (.ite v z n) + sizeL rest = c.e) :
-    Ahead D (D.spots cf.body) i st.b (q + size (.ite v z n)) rest (D.lay.blk (D.armN q)).ce := by
-  have hNce : (D.lay.blk (D.armN q)).ce ≤ D.lay.n := (blk_le_n hP hI.nb).2
-  have hNse : (D.lay.blk (D.armN q)).se = q + size (.ite v z n) := by
-    have := congrArg Ctx.e (ite_ctx hP hat hI).2
-    simp only [Block.ctx] at this
-    rw [this]; simp only [size]; omega
+/-- **The run ahead past a statement** `s` at `q` other than a `ret`, from the offset `lo` the
+next position of its block is entered at (`hr`) and its block left from when it ends the block
+(`hx`): on in its block, or out of the block. -/
+theorem resume_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) {st : LCert.St} {q lo : ℕ}
+    {s : Stmt} {rest : List Stmt} {c : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body q s c) (hns : ∀ vs, s ≠ .ret vs)
+    (hg : D.Good st) (hsc : st.c = c) (hlo : lo ≤ D.lay.n)
+    (hr : ∀ s', AtL (bodyCtx cf.body) 0 cf.body (q + size s) s' c → rFr (D.recAt (q + size s)) = lo)
+    (hx : q + size s = c.e → D.exitAt (xXt (D.ext st.b)) lo = true)
+    (hrest : RestAt cf.body c (q + size s) rest)
+    (hseg : st.b = 0 → q + size s + sizeL rest = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i)
+    (harm : st.b ≠ 0 → q + size s + sizeL rest = c.e) :
+    Ahead D (D.spots cf.body) i st.b (q + size s) rest lo := by
   have hcB : st.b = 0 → c = bodyCtx cf.body := fun hb ↦ by rw [← hsc, ← hg.ctx, hb, hP.root.2]; rfl
   have hend : ∀ q' a (st' : LCert.St), AtL (bodyCtx cf.body) 0 cf.body q' (.atom a) c →
-      q' + 1 = q + size (.ite v z n) + sizeL rest → D.Good st' → st'.c = c → D.StmtAt G C st' q' st'.lo (.atom a) →
+      q' + 1 = q + size s + sizeL rest → D.Good st' → st'.c = c → D.StmtAt G C st' q' st'.lo (.atom a) →
       D.Next cf.body q' st'.b c st'.lo → st'.lo ≤ D.lay.n → Exit D (D.spots cf.body) i st.b st'.lo := by
     intro q' a st' hat' hq' hg' hc' hs' hn' hl'
     by_cases hb : st.b = 0
@@ -990,13 +989,12 @@ theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
   cases rest with
   | cons s' rest' =>
     have hat' := hrest.head
-    have hr := ite_resume hP hat hg hsc hI hk hn hat' MP.arms
     obtain ⟨st2, lo2, hg2, hc2, hX2, -, -, hs2, hn2, -⟩ := hP.walks _ _ _ hat'
-    rw [hr] at hX2
+    rw [hr _ hat'] at hX2
     obtain ⟨h1, h2, h3⟩ := crossed_spec hP hX2
     exact ahead_mono h1 h2 (ahead_walk hP hg.blk (hg.ctx.trans hsc) hend
       (fun q v arms st h1 h2 h3 ↦ MP.straight q v arms c st h1 h2 h3) rest' s' _ st2 lo2 hrest rfl hg2 hc2 hs2 hn2
-      (h3 hNce))
+      (h3 hlo))
   | nil =>
     show Exit _ _ _ _ _
     by_cases hb : st.b = 0
@@ -1009,12 +1007,12 @@ theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
         simp only [segEnd, him, ↓reduceIte] at hE
         have hat' := atL_take cf.body (bodyCtx cf.body) 0 _ (hlt i him)
         rw [Nat.zero_add, ← hE] at hat'
-        have hr := ite_resume hP hat hg hsc hI hk hn hat' MP.arms
+        have hr' := hr _ hat'
         obtain ⟨st2, -, -, -, hX2, -⟩ := hP.walks _ _ _ hat'
-        have hcut : D.cuts[i].1 = q + size (.ite v z n) := by rw [hpos i hk', hE]
-        rw [← hcut] at hX2 hr
+        have hcut : D.cuts[i].1 = q + size s := by rw [hpos i hk', hE]
+        rw [← hcut] at hX2 hr'
         obtain ⟨-, hs'⟩ := cut_cross hP hk' hX2
-        rw [hr] at hs'
+        rw [hr'] at hs'
         obtain ⟨h1, h2⟩ := straight_spec hP.spine hs'
         have hcp : (D.spots cf.body).cutPos (i + 1) = D.cuts[i].2 := by
           simp only [LCert.spots, Nat.add_sub_cancel]
@@ -1025,10 +1023,85 @@ theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) 
         exact ⟨hk', h1, h2⟩
       · simp only [segEnd, him, ↓reduceIte] at hE
         obtain ⟨vs, h⟩ := last_is_ret hP hat hE
-        cases h
-    · have hx := hI.last (by rw [hNse, hsc, ← harm hb]; simp [sizeL])
-      exact block_exit hP hnd hg.blk hb (by rw [hg.ctx, hsc]; exact hat)
-        (fun t v arms d h1 h2 ↦ MP.exit t v arms d st.b h1 h2) _ hNce hx
+        exact absurd h (hns vs)
+    · exact block_exit hP hnd hg.blk hb (by rw [hg.ctx, hsc]; exact hat)
+        (fun t v arms d h1 h2 ↦ MP.exit t v arms d st.b h1 h2) _ hlo (hx (by rw [← harm hb]; simp [sizeL]))
+
+/-- **The run ahead past an `ite`**, from its join: on in its block, or out of the block. -/
+theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) {st : LCert.St} {q lo : ℕ} {v : V}
+    {z n rest : List Stmt} {c : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body q (.ite v z n) c) (hg : D.Good st)
+    (hsc : st.c = c) (hI : IteChk D st q z n lo) (hk : sKind (D.recAt q) = 1) (hn : D.Next cf.body q st.b c lo)
+    (hrest : RestAt cf.body c (q + size (.ite v z n)) rest)
+    (hseg : st.b = 0 → q + size (.ite v z n) + sizeL rest = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i)
+    (harm : st.b ≠ 0 → q + size (.ite v z n) + sizeL rest = c.e) :
+    Ahead D (D.spots cf.body) i st.b (q + size (.ite v z n)) rest (D.lay.blk (D.armN q)).ce := by
+  have hNse : (D.lay.blk (D.armN q)).se = q + size (.ite v z n) := by
+    have := congrArg Ctx.e (ite_ctx hP hat hI).2
+    simp only [Block.ctx] at this
+    rw [this]; simp only [size]; omega
+  exact resume_after hP hnd MP hat (fun _ ↦ Stmt.noConfusion) hg hsc (blk_le_n hP hI.nb).2
+    (fun _ hat' ↦ ite_resume hP hat hg hsc hI hk hn hat' MP.arms) (fun h ↦ hI.last (by rw [hNse, h, hsc]))
+    hrest hseg harm
+
+/-- A call's check: its block's exit from where it resumes, `lo`, an offset of the code. -/
+theorem call_resume {st : LCert.St} {q y lo : ℕ} {f : String} {args rets : List V}
+    (h : D.ctlOk G C st q y (.call f args rets) = some lo) : D.lastOk st q lo = true ∧ lo ≤ D.lay.n := by
+  simp only [LCert.ctlOk, seqN_eq] at h
+  split at h
+  · rename_i oc od q' hjx
+    obtain ⟨lo', -, h⟩ := bindO_eq_some h
+    obtain ⟨_, -, h⟩ := bindO_eq_some h
+    obtain ⟨h, hlo⟩ := okThen_some h
+    simp only [Bool.and_eq_true] at h
+    obtain ⟨⟨⟨⟨⟨⟨-, hstr⟩, hl⟩, -⟩, -⟩, -⟩, -⟩ := h
+    subst hlo
+    have hx := anchorJump_lt hjx
+    obtain ⟨h1, h2⟩ := straight_spec hP.spine hstr
+    refine ⟨hl, ?_⟩
+    by_cases he : lo' = sAnchor y + 1
+    · omega
+    · have := (h2 (lo' - 1) (by omega) (by omega)).1
+      omega
+  · cases h
+
+omit hP in
+/-- A conditional call's check: its block's exit from past its anchor when it ends the block, an
+offset of the code. -/
+theorem callIf_resume {st : LCert.St} {q y lo : ℕ} {v : V} {f : String} {args : List V}
+    (h : D.ctlOk G C st q y (.callIf v f args) = some lo) :
+    (q + 1 = st.c.e → D.lastOk st q (sAnchor y + 1) = true) ∧ sAnchor y + 1 ≤ D.lay.n := by
+  have h' := h
+  simp only [LCert.ctlOk, seqN_eq] at h
+  split at h
+  · rename_i oc od q' hjx
+    obtain ⟨_, -, h⟩ := bindO_eq_some h
+    obtain ⟨h, -⟩ := okThen_some h
+    refine ⟨fun he ↦ ?_, anchorJump_lt hjx⟩
+    simp only [Bool.and_eq_true] at h
+    by_cases h6 : sKind y = 6
+    · have := (ctlOk_tail h' h6).1; omega
+    · rw [Layout.beq_f h6, Bool.cond_false] at h
+      simp only [Bool.and_eq_true] at h
+      exact h.2.1.1.1
+  · cases h
+
+/-- **The run ahead past a call or a conditional call** at `q`, from where it resumes, `lo`, the
+block's exit checked from there when it ends the block (`lastOk`): on in its block, or out of it. -/
+theorem call_after {i : ℕ} (hnd : D.lay.n < done) (MP : MatchPend D cf.body i) {st : LCert.St} {q lo : ℕ}
+    {s : Stmt} {rest : List Stmt} {c : Ctx} (hat : AtL (bodyCtx cf.body) 0 cf.body q s c) (hs1 : size s = 1)
+    (hns : ∀ vs, s ≠ .ret vs) (hg : D.Good st) (hsc : st.c = c) (hlo : lo ≤ D.lay.n)
+    (hn : D.Next cf.body q st.b c lo) (hlast : D.lastOk st q lo = true)
+    (hrest : RestAt cf.body c (q + size s) rest)
+    (hseg : st.b = 0 → q + size s + sizeL rest = segEnd cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length i)
+    (harm : st.b ≠ 0 → q + size s + sizeL rest = c.e) :
+    Ahead D (D.spots cf.body) i st.b (q + size s) rest lo := by
+  refine resume_after hP hnd MP hat hns hg hsc hlo (fun s' hat' ↦ ?_) (fun h ↦ ?_) hrest hseg harm
+  · have hq := at_in hat'
+    rw [hs1] at hat' hq ⊢
+    exact enterOk_same hP hg.blk (hg.ctx.trans hsc) hq.1 hq.2 (hn s' c hat')
+  · unfold LCert.lastOk at hlast
+    rw [hsc, ← hs1, h, Layout.beq_t rfl, Bool.cond_true] at hlast
+    exact hlast
 
 /-- **What an `ite`'s transfer needs beyond its check**, from the walk: `IteObl`, given that an arm
 holding a `ret` leaves nothing of the block after the anchor (`hclear`, `ite_clear`). -/
