@@ -68,7 +68,7 @@ def RowI (Ms : MachineState) (c0 q0 rq rn : Word) (k : Nat) (P : Word → Word �
     0 < (R .x24).toNat ∧
     ∃ c q l, St5 env ret top regs m Ms c0 q0 M c q l ∧ R .x18 = l ∧ R .x25 = q ∧
       M.getMem (top + 18446744073709551320#64) = c ∧ M.getMem (top + 18446744073709551328#64) = q ∧
-      M.getMem (top + 18446744073709551336#64) = l ∧ M.getMem (top + 18446744073709550496#64) = q ∧ P c l (R .x24)
+      M.getMem (top + 18446744073709551336#64) = l ∧ P c l (R .x24)
 
 /-- **Row `k`'s word at offset `o`**, as a number in the heap below `NEXT Ms`, read at a state `Rl` to `Ms` as at
     `Ms`. -/
@@ -146,7 +146,7 @@ theorem hd (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]?
     obtain ⟨-, -, -, -, k40⟩ := hwk 40 (by omega) hkr
     obtain ⟨-, -, -, -, k32⟩ := hwk 32 (by omega) hkr
   · refine gR _ _ ⟨?_, ?_, ?_, ?_, ?_, hk6, hkr, h88, h28, h30, ?_, ?_, ?_, c, q, l, hX.down, ?_, ?_, hc8, hd0, hd8,
-      h90, trivial⟩
+      trivial⟩
     all_goals simp only [Tactic.rf]
     exacts [h8, h22, h19, h27, by rw [e40]; exact k40, by rw [e32]; exact k32,
       Nat.lt_of_le_of_lt (Nat.zero_le _) (BitVec.lt_def.1 hc), h18, h25]
@@ -154,7 +154,7 @@ theorem hd (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]?
     all_goals simp only [Tactic.rf]
     exacts [h8, h22, h19, h27, h18, h25]
   · refine gP _ _ ⟨?_, ?_, ?_, ?_, ?_, hk6, hkr, h88, h28, h30, ?_, ?_, ?_, c, q, l, hX.down, ?_, ?_, hc8, hd0, hd8,
-      h90, ?_⟩
+      ?_⟩
     all_goals simp only [Tactic.rf]
     on_goal 10 =>
       have := BitVec.le_def.1 hc_2
