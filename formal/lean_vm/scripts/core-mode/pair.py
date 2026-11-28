@@ -367,11 +367,12 @@ def jt0_of(F):
 
 def kst(k, f, K):
     """`AL.kst`, a registered table jump's slot from the function's first (`Fn.«k».jt0`): the states stay put when the
-    jump table moves."""
+    jump table moves. The slots a line each, apart from the long list before them: Lean's `.ilean` output finds a
+    reference's position by walking its line from the start."""
     i, _, cur, pend, tabs = K
     c = 'none' if cur is None else f'some ({AL.cur_lit(cur)})'
     pe = ', '.join(f'({o}, ({AL.cur_lit(z)}))' for o, z in pend)
-    ta = ', '.join(f'(Fn.«{k}».jt0 + {b - f["jt0"]}, ({AL.cur_lit(z)}), {m})' for b, z, m in tabs)
+    ta = ''.join(f'\n    (Fn.«{k}».jt0 + {b - f["jt0"]}, ({AL.cur_lit(z)}), {m}),' for b, z, m in tabs)[:-1]
     return f'⟨{i}, {c}, [{pe}], [{ta}]⟩'
 
 
