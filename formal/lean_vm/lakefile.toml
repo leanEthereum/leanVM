@@ -117,6 +117,14 @@ name = "guest-run"
 root = "GuestRun"
 srcDir = "cli"
 
+# The specification of the x86 binary's entry point `leanvm_fv_prove` (`LeanVM/FvEntry/`), compiled
+# (cli/FvSpec.lean): `fv-spec GUEST INPUT OUTPUT` writes what `fv_entry GUEST INPUT OUTPUT` writes;
+# not a default target. scripts/fv-diff.py runs both and compares their outputs.
+[[lean_exe]]
+name = "fv-spec"
+root = "FvSpec"
+srcDir = "cli"
+
 # The Rust vectors' costly checks, compiled (cli/NodeVectors.lean): the guest's seed against the
 # statement's `deployedSeed guest`, and the DA vector digests; CI runs it after `lake test`.
 [[lean_exe]]
