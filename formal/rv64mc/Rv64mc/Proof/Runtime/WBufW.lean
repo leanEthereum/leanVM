@@ -4,19 +4,21 @@
   A buffer of one word per element (`WordsAt m a ws`, word `k` at `a + 8 k`: a `Vec<K>`, `Vec<u64>` or `Vec<usize>`
   buffer) that a function fills or changes in place, `EBufW`'s analogue: a store of word `i` replaces it (`store`),
   a store just past the end appends (`push`); reads of a word (`get`) and of a prefix (`take`); a callee's frame
-  keeps it when it is the caller's and outside the callee's `out` (`frame`). The addresses are hypotheses on
-  `toNat`, the form the executor's address terms reduce to.
+  keeps it when it is the caller's and outside the callee's `out` (`frame`); a copy byte by byte of an aligned
+  buffer to an aligned destination (`of_copy`), and so the contents a header's buffer keeps across `grow_one`
+  (`of_grown`). The addresses are hypotheses on `toNat`, the form the executor's address terms reduce to.
 
   ## Main results
 
-  * `get`, `store`, `push`, `nil`, `take`, `frame`
+  * `get`, `store`, `push`, `nil`, `take`, `frame`, `of_copy`, `of_grown`
 -/
 
-import Rv64mc.Core.Repr
+import Rv64mc.Proof.Runtime.VecReprT
+import Rv64mc.Proof.Transcript.Bytes
 
 namespace Rv64mc.Proof.Runtime.WBufW
 
-open RiscvZkvm.Rv64
+open RiscvZkvm.Rv64 Rv64mc.Spec.Runtime
 
 variable {m M : MachineState} {a : Word} {ws : List Word}
 
@@ -80,8 +82,36 @@ theorem frame {env : Env} {top : Word} {out : Word → Prop} (h : WordsAt m a ws
   · exact hf.keeps_live hnx hl hout
   · exact hf.keeps_above hlim hl hout
 
+/-- **A buffer copied byte by byte** (`memcpy`'s or `grow_one`'s postcondition) to an aligned destination, from an
+    aligned source. -/
+theorem of_copy {dst : Word} (h : WordsAt m a ws) (hd : dst.toNat % 8 = 0) (hs : a.toNat % 8 = 0)
+    (hdn : dst.toNat + 8 * ws.length < 2 ^ 64)
+    (hc : ∀ k, k < 8 * ws.length → M.getByte (dst + BitVec.ofNat 64 k) = m.getByte (a + BitVec.ofNat 64 k)) :
+    WordsAt M dst ws :=
+  Transcript.WordsAt.of_copy h hd hs hdn hc
+
+/-- **A header's buffer across `grow_one`** (`GrowOnePost`'s `Grown`): the words it held, at most its old capacity
+    many, are at the new pointer. -/
+theorem of_grown {env : Env} {h : Word} (hw : WordsAt m (m.getMem (rvPtrAt h)) ws)
+    (hl : ws.length ≤ (m.getMem (rvCapAt h)).toNat)
+    (hb : VecReprT.BufT env m (m.getMem (rvCapAt h)) (m.getMem (rvPtrAt h)) 8)
+    (hb' : VecReprT.BufT env M (M.getMem (rvCapAt h)) (M.getMem (rvPtrAt h)) 8)
+    (hg : Grown env m M h ((m.getMem (rvCapAt h)).toNat + 1) 8) : WordsAt M (M.getMem (rvPtrAt h)) ws := by
+  rcases Nat.eq_zero_or_pos ws.length with h0 | h0
+  · rw [List.length_eq_zero_iff.mp h0]; exact nil (M.getMem _).isLt
+  obtain ⟨-, -, hsa⟩ := hb.resolve_left (by omega)
+  obtain ⟨-, hl', hda⟩ := hb'.resolve_left (by have := hg.1; omega)
+  unfold Env.Live at hl'
+  have := (env.next M).isLt
+  have := hg.1
+  exact of_copy hw hda hsa (by omega) fun k hk => hg.2.2 k (by omega)
+
 end Rv64mc.Proof.Runtime.WBufW
 
 /-- info: 'Rv64mc.Proof.Runtime.WBufW.push' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Proof.Runtime.WBufW.push
+
+/-- info: 'Rv64mc.Proof.Runtime.WBufW.of_grown' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Runtime.WBufW.of_grown
