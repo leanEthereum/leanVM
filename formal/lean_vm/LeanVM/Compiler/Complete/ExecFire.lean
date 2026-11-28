@@ -807,7 +807,129 @@ theorem Ok.fire_bits (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 : MSt} {a
   rw [hσ, hb]
   simp [pow_add]
 
+
+theorem leadAtoms_append (as : List Atom) (cs : List Stmt) :
+    IW.leadAtoms (as.map Stmt.atom ++ cs) = as ++ IW.leadAtoms cs := by
+  induction as with
+  | nil => rfl
+  | cons a as ih => simp [IW.leadAtoms, ih]
+
+/-- **The hints at an instruction fire on the track**, after the check passed the atoms `as`:
+the executor's hints there find what they need, and the track after them holds the walk's
+invariant at the state after them. -/
+theorem Ok.fire_tracked (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2 : MSt} {a : Track}
+    (hI : X.WInv en nb nxt st a) {as : List Atom} {fl : Bool} (hp : Pass X.cx st st1 as fl)
+    (hpfx : en ++ as.map Ev.atom <+: X.es) {pos : ℕ} (hpos : pos < X.l.code.size)
+    (hf : fire X.cx st1 (hintsAt X.cx pos) = some st2) (hq2 : st2.hq = [])
+    (hop : (hintsAt X.cx pos).all opHint = true) (hpair : X.PairsAt pos nb)
+    (hnx : IW.bufsOf (hintsAt X.cx pos) ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum) :
+    ∃ a2, LeanVM.Prover.Exec.HintsAt X.C X.M X.U X.fp a ((hintsAt X.cx pos).map X.xh) a2 ∧
+      LeanVM.Compiler.Grows a a2 ∧
+      X.WInv (en ++ as.map Ev.atom) (nb + (IW.bufsOf (hintsAt X.cx pos)).length)
+        (nxt + ((X.bufs.drop nb).take (IW.bufsOf (hintsAt X.cx pos)).length).sum) st2 a2 := by
+  obtain ⟨st1', hfold, hlen, hok, hpb, -⟩ := fire_spec hf
+  have hq1 : st1.hq = as.flatMap qOf := by rw [hp.hq, hI.hq]; rfl
+  obtain ⟨pS, pH, pO, pq, pc, pl⟩ := pairBufs_eq hpb
+  have hkq := foldl_keeps _ hfold
+  have hdrop : (as.flatMap qOf).drop ((hintsAt X.cx pos).countP isCoreHint) = [] := by
+    rw [← hq1, ← hq2, pq]; rfl
+  have hk : (hintsAt X.cx pos).countP isCoreHint = (as.flatMap qOf).length := by
+    rw [hq1] at hlen
+    have h1 := List.drop_eq_nil_iff.mp hdrop
+    have h2 : ((as.flatMap qOf).take ((hintsAt X.cx pos).countP isCoreHint)).length ≤
+      (as.flatMap qOf).length := by rw [List.length_take]; exact Nat.min_le_right _ _
+    omega
+  have hfired : st1.hq.take ((hintsAt X.cx pos).countP isCoreHint) = as.flatMap qOf := by
+    rw [hq1, hk, List.take_length]
+  rw [hfired] at hfold hok
+  have hFQ0 : X.FQ a (as.flatMap qOf) en nb nxt (([] : List LHint).countP isCoreHint)
+      (IW.bufsOf ([] : List LHint)).length st1 a :=
+    ⟨hI.minv.congr hp.S hp.H hp.ones, fun _ h => h, by rw [hI.next]; simp [IW.bufsOf],
+      fun s => by rw [hI.cur s]; simp,
+      fun i hi => absurd hi (by simp), fun i hi => absurd hi (by simp),
+      fun k hk => absurd hk (by simp [IW.bufsOf])⟩
+  obtain ⟨a2, hats, hF⟩ := fold_tracked hX hpos rfl hpfx hok hk hpair hnx (hX.fire_bits hI hp hpfx) hop
+    (hintsAt X.cx pos) [] st1 st1' a (by simp) hfold ⟨rfl, rfl⟩ hFQ0
+  have hc2 : st2.cur = st1.cur := pc.trans hkq.2.1
+  obtain ⟨ys, hd, hys1, hys2⟩ := pass_done hp hI.last
+  have hd2 := (doneEv_cur (l := en ++ as.map Ev.atom) hc2).trans hd
+  have hgq : ∀ g, Atom.hint g ∈ as → isHeapBufB g = false → ∃ i < (hintsAt X.cx pos).countP isCoreHint,
+      (as.flatMap qOf)[i]? = some g := by
+    intro g hg hb
+    have hm : g ∈ as.flatMap qOf := List.mem_flatMap.mpr ⟨.hint g, hg, by simp [qOf, hb]⟩
+    obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
+    exact ⟨i, by rw [hk]; exact (List.getElem?_eq_some_iff.mp hi).1, hi⟩
+  refine ⟨a2, hats, hF.grows, hI.extend hX hpfx hd2 hF.grows (hF.minv.congr pS pH pO) hF.next
+    ?_ ?_ hq2 ?_ ?_ ?_ ?_⟩
+  · intro s
+    rw [hF.cur s, hk, List.take_length, popsOf_atoms, flatMap_pops_qOf, List.append_assoc]
+  · have e1 : (firedSt st1 st1' (hintsAt X.cx pos)).bq.length =
+        st.bq.length + (IW.bufsOf (hintsAt X.cx pos)).length := by
+      simp [firedSt, hkq.2.2.1, hp.bq, IW.bufsOf]
+    have e2 : (firedSt st1 st1' (hintsAt X.cx pos)).cq.length = st.cq.length + (as.flatMap cOf).length := by
+      simp [firedSt, hkq.2.2.2, hp.cq]
+    have e3 : (bufHints (en ++ as.map Ev.atom)).length = (bufHints en).length + (as.flatMap cOf).length := by
+      rw [bufHints, List.filterMap_append, ← bufHints, ← bufHints, bufHints_atoms, List.length_append]
+    have := hI.bufs
+    omega
+  · intro c hc
+    rw [hc2, hp.eq] at hc
+    cases fl
+    · exact getLast_cur hI.last hc
+    · simp at hc
+  · intro y hy hb v hv c hc
+    by_cases hh : ∃ g, y = .hint g
+    · obtain ⟨g, rfl⟩ := hh
+      have hbg : isHeapBufB g = false := by simpa [isBufEv] using hb
+      obtain ⟨i, hi, hqi⟩ := hgq g (hys2 _ hy g rfl) hbg
+      exact hF.names i hi g hqi v (by simpa [atomNames, atomUses] using hv) c hc
+    · rcases hys1 y hy with hf' | ⟨g, rfl, -⟩
+      · exact hF.grows _ (hI.minv.S c (FinOk.names (hp.done y hf') (fun g e => hh ⟨g, e⟩) v hv c hc))
+      · exact absurd ⟨g, rfl⟩ hh
+  · intro k h1 h2 h hh v hv c hc
+    exact hF.bufn (k - nb) (by omega) h (by rw [Nat.add_sub_cancel' h1]; exact hh) v hv c hc
+  · intro s hs _ x hw b hxb hb
+    obtain ⟨y, hy, hev⟩ := weave_atoms_ev _ _ _ ys _ _ s hs
+    have hσ := (weave_mem_atoms _ _ _ ys _ _ s hs).2.1
+    have hes : Ev.atom y ∈ X.es := (((doneEv_prefix _ st2).trans hpfx)).subset (by rw [hd2]; simp [hy])
+    rcases Step.writes_cases hw with ⟨d, p, off, he, hx⟩ | ⟨g, p, off, len, he, hd', k, hk', hx⟩
+    · rw [hev] at he; cases he
+      rcases hys1 _ hy with hf' | ⟨g, hg, -⟩
+      · exact hF.grows _ (hX.store_track hI.minv hes (hp.done _ hf') (by rw [← hσ, ← hx, hxb]) hb)
+      · cases hg
+    · rw [hev] at he; cases he
+      have hbg : isHeapBufB g = false := by
+        cases hb' : isHeapBufB g
+        · rfl
+        · rw [heapDest_buf hb'] at hd'; cases hd'
+      obtain ⟨i, hi, hqi⟩ := hgq g (hys2 _ hy g rfl) hbg
+      exact hF.heap i hi g hqi p off len hd' k hk' b (by rw [← hσ, ← hx, hxb]) hb
+
 end IW
+
+/-- **A control statement's head**, tracked. -/
+theorem head_tracked : HeadTrackedStmt := by
+  intro X hX pos hpos cs cs1 st st1 st2 hdr hfH hop en nb nxt a hI hpfx hpair hnx
+  obtain ⟨as, rfl, hp⟩ := drain_pass hdr
+  simp only [fireH, hop, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hfH
+  cases hf : fire X.cx st1 (hintsAt X.cx pos) with
+  | none => rw [hf] at hfH; cases hfH
+  | some st' =>
+      rw [hf] at hfH
+      obtain ⟨hqe, e⟩ := need_some hfH
+      subst e
+      have hq2 : st2.hq = [] := List.isEmpty_iff.mp hqe
+      have hpfx' : en ++ as.map Ev.atom <+: X.es :=
+        List.IsPrefix.trans ⟨(IW.leadAtoms cs1).map Ev.atom, by
+          simp [IW.leadAtoms_append, List.append_assoc]⟩ hpfx
+      obtain ⟨a2, hats, hg, hW⟩ := hX.fire_tracked hI hp hpfx' hpos hf hq2 hop hpair hnx
+      refine ⟨as, a2, rfl, ?_, hg, hW⟩
+      rw [hX.hints pos hpos, Option.getD_some, ← IW.hintsAt_eq X hpos]
+      exact hats
 
 end
 end LeanVM.Compiler.Complete
+
+/-- info: 'LeanVM.Compiler.Complete.head_tracked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Compiler.Complete.head_tracked
