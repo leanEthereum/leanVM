@@ -1255,7 +1255,6 @@ def perm3 (x y z p q r : ℕ) : Bool :=
 /-- A function's segments, its atoms' and control statements' soundness records by position, and
 what found no witness. -/
 structure Tab where
-  segs : Array ℕ
   atoms : Array (ℕ × ℕ)
   ctls : Array (ℕ × ℕ)
   misses : Array String
@@ -1266,17 +1265,14 @@ structure Tab where
 def fits (x k : ℕ) (what : String) : Except String Unit :=
   unless x < 2 ^ k do throw s!"{what} = {x} does not fit {k} bits"
 
-/-- The segments of function `f` (its executor segments `segs`), and the soundness check's records
-of its statements (`Local.LCert.stmtS`), from its layout `L`, the layout walk's state `st` and its
+/-- The soundness check's records of the statements of function `f` (`Local.LCert.stmtS`), from its layout `L`, the layout walk's state `st` and its
 frame cells `locs`. A witness of an atom is an instruction whose run's block's
 range holds the atom's block's start and that lies before the block's end; the defining offset of
 a cell an anchor reads is the last instruction before the anchor writing it whose run's block's
 range holds the anchor. -/
-def soundOf (f : CompiledFunction) (segs : Array GSeg) (locs : List ℕ) (L : Lay) (st : WS) (main : Bool)
-    (cf_nargs : ℕ := 0) : Except String Tab := do
+def soundOf (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st : WS) (cf_nargs : ℕ := 0) : Except String Tab := do
   let code := f.code.toArray
   let n := code.size
-  let E := f.entryPc
   let locA := locs.toArray
   let cell (v : Core.V) : ℕ := locA.getD v.idx 0
   let owner (o : ℕ) : ℕ := st.owner.getD o 0
@@ -1430,50 +1426,7 @@ def soundOf (f : CompiledFunction) (segs : Array GSeg) (locs : List ℕ) (L : La
     let mut r := c.kind ||| (c.blk <<< 4) ||| (c.anchor <<< 20) ||| (c.arm0 <<< 132)
     for (d, k) in defs.zipIdx do r := r ||| (d <<< (148 + 20 * k))
     ctls := ctls.push (c.pos, r)
-  -- the segments: offsets without a jump, cut at every exit
-  let mut segRecs : Array ℕ := #[]
-  let exitOf (x : GExit) (local_ : Bool) : Except String (ℕ × ℕ) := match x.kind with
-    | .next t => pure (if local_ then Local.exBr else Local.exGoto, t)
-    | .call _ _ r => pure (if local_ then Local.exTCall else Local.exCall, r - E)
-    | .ret => pure (Local.exRet, 0)
-    | .jump (.cell _) _ => pure (Local.exTbl, 0)
-    | .jump pt (.fpg _) => pure (Local.exTail, tgtExp pt)
-    | .jump (.gp e) (.gp 0) => if main then pure (Local.exFinal, e) else throw s!"a jump to {e} out of {f.name}"
-    | .jump .. => throw s!"an exit of {f.name} of no kind"
-  let segRec (a stop ek tgt : ℕ) (cnt : Array ℕ) : Except String ℕ := do
-    let blk := owner (if stop < n then stop else a)
-    fits a 20 "a segment start"; fits stop 20 "a segment stop"; fits tgt 20 "a segment target"
-    let mut r := a ||| (stop <<< 20) ||| (ek <<< 40) ||| (tgt <<< 44) ||| (blk <<< 64)
-    for k in [0:6] do
-      fits cnt[k]! 20 "a count"
-      r := r ||| (cnt[k]! <<< (80 + 20 * k))
-    return r
-  for sg in segs do
-    let (offsArr, e) := offs sg
-    let mut a := sg.start
-    let mut cnt : Array ℕ := Array.replicate 6 0
-    let mut lastJump := false
-    for k in [0:sg.items.size] do
-      let o := offsArr[k]!
-      match sg.items[k]! with
-      | .ins (.instr _ ins) => cnt := cnt.modify (opIdx ins) (· + 1); lastJump := false
-      | .ins (.jump ..) => cnt := cnt.modify 4 (· + 1); lastJump := true
-      | .branch _ _ _ x =>
-        cnt := cnt.modify 4 (· + 1)
-        let (ek, t) ← exitOf x true
-        segRecs := segRecs.push (← segRec a o ek t cnt)
-        a := o + 1
-        cnt := Array.replicate 6 0
-        lastJump := false
-      | _ => pure ()
-    if lastJump then
-      let (ek, t) ← exitOf sg.exit false
-      segRecs := segRecs.push (← segRec a (e - 1) ek t cnt)
-    else
-      match sg.exit.kind with
-      | .next t => segRecs := segRecs.push (← segRec a e Local.exFall t cnt)
-      | _ => throw s!"{f.name}: a segment at {sg.start} leaves without a jump"
-  return ⟨segRecs, atoms, ctls, misses, undef⟩
+  return ⟨atoms, ctls, misses, undef⟩
 
 /-! ### The local soundness certificate (`Local/Check.lean`) -/
 
@@ -5416,14 +5369,10 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
     | .val cv => 1 + 4 * cv
     | .hdr i => 2 + 4 * i
     | _ => 3)) ({} : Std.HashMap ℕ ℕ)
-  -- the segments (`Local.SegRec`), by index in code order
-  let segRecs := (← LayoutGen.soundOf f segs locs lay ws main cf.params.length).segs
-  let segMap : Std.HashMap ℕ ℕ := segRecs.toList.zipIdx.foldl (fun m (r, k) => m.insert k r) {}
   let pcs := (List.range ((lanes.size + 63) / 64)).map fun g =>
     s!"nat_hex% \"{LayoutGen.hexOf (LayoutGen.packV (lanes.extract (64 * g) (64 * g + 64)).toList 64)}\""
   let texts : StateM (Array String) (String × String) := do
-    let tablesT := s!"⟨{← listT "pcs" pcs},\n  {segRecs.size}, {← ptreeT "segs" segMap Local.segW 16},\n  " ++
-      s!"{← ptreeT "atoms" atomRow Local.atomW 16},\n  " ++
+    let tablesT := s!"⟨{← listT "pcs" pcs},\n  0, (.leaf 0),\n  {← ptreeT "atoms" atomRow Local.atomW 16},\n  " ++
       s!"{← ptreeT "ctls" ctlRow Local.ctlW 16}⟩"
     let cdT := s!"⟨{fsz}, {main}, {f.entryPc}, {ff}, layout, tables,\n  {← ptreeT "cst" cst 129 24},\n  " ++
       s!"{← ptreeT "wide" wide 209 16},\n  {← ptreeT "frame" frame 24 128},\n  {← ptreeT "self" self 21 128},\n  " ++
@@ -5800,11 +5749,26 @@ def main (args : List String) : IO UInt32 := do
       | .error _ => certOf true T fns index semMap j cf
     match r >>= fun (_, _, _, locs, segs, _, _, _) => do
         let (L, st) ← LayoutGen.layoutWith fns[j]! cf segs
-        let t ← LayoutGen.soundOf fns[j]! segs locs L st (j == 1) cf.params.length
+        let t ← LayoutGen.soundOf fns[j]! locs L st cf.params.length
         unless t.misses.isEmpty do throw s!"no witness for {t.misses.toList.take 4}"
-        LayoutGen.lcertText fns[j]! locs L st t (LayoutGen.layoutText L) with
+        let text ← LayoutGen.lcertText fns[j]! locs L st t (LayoutGen.layoutText L)
+        -- each top-level statement's index, position and the arms before it; each run's start
+        let mut p := 0
+        let mut parts : Array String := #[]
+        for (s, k) in cf.body.zipIdx do
+          let nb := (st.blocks.toList.drop 1).countP (·.sa < p)
+          parts := parts.push s!"s {k} {p} {nb}"
+          p := p + Local.size s
+        parts := parts.push s!"s {cf.body.length} {p} {st.blocks.size - 1}"
+        for (r, k) in L.runs.toList.zipIdx do parts := parts.push s!"r {k} {r.1}"
+        pure (text, "\n".intercalate parts.toList)
+    with
     | .error e => IO.eprintln e; return 1
-    | .ok text => IO.FS.writeFile (System.FilePath.mk (args[2]?.getD "lcert.txt")) text; return 0
+    | .ok (text, parts) =>
+      let file := args[2]?.getD "lcert.txt"
+      IO.FS.writeFile (System.FilePath.mk file) text
+      IO.FS.writeFile (System.FilePath.mk (file ++ ".parts")) parts
+      return 0
   -- `--tables [j]`: each function's segments and soundness records (`Local`), what found no witness, nothing written
   if args.head? == some "--tables" then
     let fns := Data.functions.toArray
@@ -5824,16 +5788,16 @@ def main (args : List String) : IO UInt32 := do
       | .error e => IO.println s!"{i + 1} {cf.name}: {e}"
       | .ok (_, _, _, locs, segs, _, _, _) =>
         match LayoutGen.layoutWith fns[i + 1]! cf segs >>= fun (L, st) =>
-            (LayoutGen.soundOf fns[i + 1]! segs locs L st (i == 0) cf.params.length).map fun t => (L, t) with
+            (LayoutGen.soundOf fns[i + 1]! locs L st cf.params.length).map fun t => (L, t) with
         | .error e => IO.println s!"{i + 1} {cf.name}: {e}"
         | .ok (L, t) =>
-          tot := (tot.1 + 1, tot.2.1 + t.segs.size, tot.2.2.1 + t.atoms.size, tot.2.2.2.1 + t.ctls.size,
+          tot := (tot.1 + 1, tot.2.1, tot.2.2.1 + t.atoms.size, tot.2.2.2.1 + t.ctls.size,
             tot.2.2.2.2 + t.misses.size)
           tot2 := tot2 + t.undef.size
           for u in t.undef do IO.println s!"UNDEF {u}"
           if only.isSome || !t.misses.isEmpty then
-            IO.println s!"{i + 1} {cf.name}: {L.blocks.size} blocks, {t.segs.size} segments, {t.atoms.size} atoms, {t.ctls.size} controls, {t.misses.size} misses {t.misses.toList.take 6}"
-    IO.println s!"{tot.1} functions, {tot.2.1} segments, {tot.2.2.1} atoms, {tot.2.2.2.1} controls, {tot.2.2.2.2} misses, {tot2} undefined anchor cells"
+            IO.println s!"{i + 1} {cf.name}: {L.blocks.size} blocks, {t.atoms.size} atoms, {t.ctls.size} controls, {t.misses.size} misses {t.misses.toList.take 6}"
+    IO.println s!"{tot.1} functions, {tot.2.2.1} atoms, {tot.2.2.2.1} controls, {tot.2.2.2.2} misses, {tot2} undefined anchor cells"
     return 0
   if args.head? == some "--windows" then
     let fns := Data.functions.toArray
