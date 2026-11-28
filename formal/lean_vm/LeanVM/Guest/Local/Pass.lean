@@ -285,7 +285,7 @@ theorem LocalPass.of_ok (hY : D.lay.ok = true) (h : LocalOk D G f cf C = true) :
     fun _ _ hat ↦ enter_first_of_bodyOk hs hroot hb hat⟩
 
 /-- `p` of every element of a list, unfolding to a conjunction (`⟨h₀, h₁, …, trivial⟩`). -/
-@[reducible] def AllOf {α : Type} (p : α → Prop) (l : List α) : Prop :=
+@[expose, reducible] def AllOf {α : Type} (p : α → Prop) (l : List α) : Prop :=
   List.rec (motive := fun _ ↦ Prop) True (fun a _ r ↦ p a ∧ r) l
 
 theorem AllOf.mem {α : Type} {p : α → Prop} : ∀ {l : List α}, AllOf p l → ∀ a ∈ l, p a

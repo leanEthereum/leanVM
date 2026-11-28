@@ -5243,6 +5243,29 @@ def packsOf (I : Array FnInfo) (wins : Array (ℕ × ℕ × ℕ))
       (s!"P{k}", js.filter fun j => !large.contains j && packOf packCount I[j]!.key == k)).filter
       (!·.2.isEmpty)
 
+/-- Theorem `name`: function `j` is its bundle's code, core IR and certificate, its view giving its
+callees `glob`'s signatures (`Check.Link`), each callee's signature `glob`'s (`Checked/Link*`), list
+by list. -/
+def linkThm (I : Array FnInfo) (name : String) (j : ℕ) : String :=
+  let I_j := I[j]!
+  let one (cs : List ℕ) : String :=
+    cs.foldr (fun c t => s!"\n    (SigsOk.cons sig{c} rfl {t})") "SigsOk.nil"
+  -- several lists: each suffix's proof stated first, so that `SigsOk.append` sees the lists
+  let ls := viewChunks I j
+  let suffix (k : ℕ) : String := "(" ++ " ++ ".intercalate ((ls.drop k).map (·.2)) ++ ")"
+  let haves := if ls.length ≤ 1 then "" else
+    String.join ((List.range ls.length).reverse.map fun k =>
+      s!"  have h{k} : SigsOk {suffix k} :=" ++
+        (if k + 1 == ls.length then one ls[k]!.1
+          else s!"\n    SigsOk.append (l₁ := {ls[k]!.2}) (l₂ := {suffix (k + 1)})\n    {one ls[k]!.1} h{k + 1}") ++ "\n")
+  let mem := match ls with
+    | [] => "SigsOk.nil"
+    | [(l, _)] => one l
+    | _ => "h0"
+  s!"theorem {name} : Link {j} {viewText I j}\n    Fn.«{I_j.key}».code {coreRef I_j.key} " ++
+    s!"(Fn.«{I_j.key}».cert.withPows Data.powTree) :=\n" ++
+    haves ++ s!"  Link.of code{j} core{j} cert{j} {mem}\n    (by decide +kernel)\n\n"
+
 /-- The modules deciding the checks: each window's (`(function, window, instructions)`), over its
 function's view of the program, in its pack's `Checked` (`packsOf`), a large function's in modules
 of its own pack (`Pack/<name>/Checked{w}`, named after their first window), a window of one `match`
@@ -5403,24 +5426,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
   let linkText (j : ℕ) : String :=
     let I_j := I[j]!
     let ws := ownW j
-    -- each callee's signature in the view is `glob`'s (`Checked/Link*`), and it is good, list by list
-    let one (cs : List ℕ) : String :=
-      cs.foldr (fun c t => s!"\n    (SigsOk.cons sig{c} rfl {t})") "SigsOk.nil"
-    -- several lists: each suffix's proof stated first, so that `SigsOk.append` sees the lists
-    let ls := viewChunks I j
-    let suffix (k : ℕ) : String := "(" ++ " ++ ".intercalate ((ls.drop k).map (·.2)) ++ ")"
-    let haves := if ls.length ≤ 1 then "" else
-      String.join ((List.range ls.length).reverse.map fun k =>
-        s!"  have h{k} : SigsOk {suffix k} :=" ++
-          (if k + 1 == ls.length then one ls[k]!.1
-            else s!"\n    SigsOk.append (l₁ := {ls[k]!.2}) (l₂ := {suffix (k + 1)})\n    {one ls[k]!.1} h{k + 1}") ++ "\n")
-    let mem := match ls with
-      | [] => "SigsOk.nil"
-      | [(l, _)] => one l
-      | _ => "h0"
-    s!"theorem link{j} : Link {j} {viewText I j}\n    Fn.«{I_j.key}».code {coreRef I_j.key} " ++
-      s!"(Fn.«{I_j.key}».cert.withPows Data.powTree) :=\n" ++
-      haves ++ s!"  Link.of code{j} core{j} cert{j} {mem}\n    (by decide +kernel)\n\n" ++
+    linkThm I s!"link{j}" j ++
       String.join (ws.map fun w =>
         s!"theorem w{j}_{w} : WinOk {j} {w} := link{j}.win rfl Fn.«{I_j.key}».w{w}\n\n")
   -- each function is its bundle's code, core IR and certificate, and its signature `glob`'s, once
@@ -6899,7 +6905,7 @@ noncomputable def certs : List Check.Cert :=
         String.join ((List.range big.length).map fun i => s!"public import {packMod dir s!"LocalOk{i + 1}"}\n") ++
         "public import LeanVM.Guest.Local.Pass\n\n" ++
         String.join (js.map fun j => okNs j (s!"/-- `{fns[j]!.name}`: what its local soundness checks give. -/\n" ++
-          "theorem local_pass : Local.LocalPass lcert code core (cert.withPows Data.powTree) :=\n  " ++
+          s!"theorem local_pass : Local.LocalPass lcert {view j} code core (cert.withPows Data.powTree) :=\n  " ++
           match (locals[j - 1]!).2 with
           | some (_, codes, parts) =>
             let names (pre : String) (k : ℕ) : String :=
@@ -6913,19 +6919,22 @@ noncomputable def certs : List Check.Cert :=
     ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (· ≤ n)
   let lpFiles := if kOnly then [] else lpBlocks.zipIdx.map fun (js, b) =>
     (checkedDir / s!"LocalPass{b}.lean", checkedHeader s!"LocalPass{b}" "Each compiled function's local soundness checks, for the program's code, core IR and certificate." ++
-      "public import LeanVM.Guest.Local.Pass\npublic import LeanVM.Guest.Glob\n" ++
-      String.join ((js.map fun j => s!"import LeanVM.Guest.Checked.Link{(j - 1) / linkBlock}").eraseDups.map (· ++ "\n")) ++
+      "public import LeanVM.Guest.Local.Pass\npublic import LeanVM.Guest.CheckWinC\n" ++
+      String.join ((List.range ((n + linkBlock - 1) / linkBlock)).map fun c => s!"import LeanVM.Guest.Checked.Link{c}\n") ++
       String.join ((js.map fun j => packMod (hashDir (keys.getD j "")) "LocalPass").eraseDups.map fun m => s!"import {m}\n") ++
-      "\nnamespace LeanVM.Guest.Checked\n\n@[expose] public section\n\n" ++
+      "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
       String.join (js.map fun j =>
-        s!"theorem localPass{j} : ∃ D, Local.LocalPass D (fnOf {j}) (coreOf {j}) (certOf {j}) := by\n" ++
-          s!"  rw [code{j}, core{j}, cert{j}]\n  exact ⟨_, Fn.«{keys.getD j ""}».local_pass⟩\n\n") ++
+        "private " ++ linkThm infos s!"localLink{j}" j ++
+        s!"theorem localPass{j} : (∃ D, Local.LocalPass D glob (fnOf {j}) (coreOf {j}) (certOf {j})) ∧\n" ++
+          s!"    (certOf {j}).facts.fpOne = ({j} == 1) := by\n" ++
+          s!"  rw [code{j}, core{j}, cert{j}]\n" ++
+          s!"  exact ⟨⟨_, Fn.«{keys.getD j ""}».local_pass.congr localLink{j}.view.symm⟩, rfl⟩\n\n") ++
       "end\nend LeanVM.Guest.Checked\n")
   let lpIndex := if kOnly then [] else [(checkedDir / "LocalPass.lean", checkedHeader "LocalPass" "Every compiled function's local soundness checks." ++
     String.join ((List.range lpBlocks.length).map fun b => s!"public import LeanVM.Guest.Checked.LocalPass{b}\n") ++
-    "\nnamespace LeanVM.Guest.Checked\n\n@[expose] public section\n\n" ++
-    "/-- What function `j`'s local soundness checks give, for some local certificate. -/\n" ++
-    "def LocalPassAt (j : ℕ) : Prop := ∃ D, Local.LocalPass D (fnOf j) (coreOf j) (certOf j)\n\n" ++
+    "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
+    "/-- What function `j`'s local soundness checks give, for some local certificate, and whether it is `main`. -/\n" ++
+    "def LocalPassAt (j : ℕ) : Prop :=\n  (∃ D, Local.LocalPass D glob (fnOf j) (coreOf j) (certOf j)) ∧ (certOf j).facts.fpOne = (j == 1)\n\n" ++
     okSplit "Every function but `__jump_tables` passes its local soundness checks." "localOk_of" "" "LocalPassAt" "" ""
       (fun k => s!"localPass{k}") n ++ "\n\nend\nend LeanVM.Guest.Checked\n")]
   let nPow := (powTop (T.pows.toArray.qsort (·.1 < ·.1)) powCut 0).2.length
