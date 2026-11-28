@@ -95,7 +95,7 @@ theorem childCells_eq (cc : ChildClaims) (h1 : cc.freshClaim.bytecodePoint.lengt
     (h2 : cc.carriedClaim.bytecodePoint.length = 23) :
     Batch.childCells cc = cc.words ++ [0, 0] := by
   have hl : cc.words.length = 50 := by
-    simp [ChildClaims.words, BytecodeClaim.cells, h1, h2]
+    simp [ChildClaims.words, digestCells, BytecodeClaim.cells, h1, h2]
   rw [Batch.childCells, Batch.padToRate, hl]
   rfl
 
@@ -128,12 +128,12 @@ theorem kid_words {cpi cfresh ccarried : E} {c : ℕ} {cc : ChildClaims}
   · rw [readsAt_memRun pc, h2]
   · rw [childCells_eq cc h1 h2]
     have hwl : (cc.words ++ [0, 0]).length = 52 := by
-      simp [ChildClaims.words, BytecodeClaim.cells, h1, h2]
+      simp [ChildClaims.words, digestCells, BytecodeClaim.cells, h1, h2]
     refine list_eq_of_getD (n := 52) (by simp [l25Words]) hwl fun w hw => ?_
     have lhs : (l25Words rd cpi cfresh ccarried (gen ^ c)).getD w 0 =
         l25Word rd cpi cfresh ccarried (gen ^ c) w := by
       simp [l25Words, List.getD_eq_getElem?_getD, hw]
-    rw [lhs, l25Word, ChildClaims.words, e2, e24]
+    rw [lhs, l25Word, ChildClaims.words, digestCells, e2, e24]
     generalize hA2 : ([(digestHalves cc.publicInput).1, (digestHalves cc.publicInput).2] :
       List E) = A2
     have hA : A2.length = 2 := by rw [← hA2]; rfl

@@ -396,7 +396,7 @@ structure LayoutBounds (layout : Layout) : Prop where
 theorem layoutBounds_of_buildLayout {bytecode : List K} {logMemory : ℕ} {tableRows : List ℕ}
     {layout : Layout} (h : buildLayout bytecode logMemory tableRows = some layout) :
     LayoutBounds layout := by
-  unfold buildLayout at h
+  unfold buildLayout minLogMem maxLogMem at h
   split at h
   · simp at h
   · split_ifs at h with hc

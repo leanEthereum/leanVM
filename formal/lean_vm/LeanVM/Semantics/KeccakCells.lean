@@ -137,72 +137,6 @@ theorem keccakF_eq_segments (a : KeccakState) : keccakF1600 a = keccakSegment 1 
 
 /-! ## Reading the cells -/
 
-/-- The fold of `readCells` over a list of cells: it succeeds with `f` exactly when every cell of
-the list reads `f` of it, and `f` is zero off the list. -/
-theorem readCells_fold_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 13 → K) :
-    ∀ (cs : List (Fin 13)) (f : Fin 13 → E),
-      cs.foldr (fun c (acc : Option (Fin 13 → E)) ↦ (do
-          let v ← read (fp * offset c)
-          let rest ← acc
-          pure fun c' ↦ if c' = c then v else rest c' : Option (Fin 13 → E))) (some fun _ ↦ 0) =
-          some f ↔
-        (∀ c ∈ cs, read (fp * offset c) = some (f c)) ∧ ∀ c, c ∉ cs → f c = 0
-  | [], f => by
-    simp only [List.foldr_nil, Option.some.injEq, List.not_mem_nil, false_imp_iff, implies_true,
-      not_false_eq_true, forall_const, true_and]
-    constructor
-    · rintro rfl c; rfl
-    · intro h; funext c; exact (h c).symm
-  | c :: cs, f => by
-    rw [List.foldr_cons]
-    constructor
-    · intro h
-      simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
-        Option.some.injEq] at h
-      obtain ⟨v, hv, g, hg, rfl⟩ := h
-      obtain ⟨hg1, hg2⟩ := (readCells_fold_eq_some_iff read fp offset cs g).mp hg
-      refine ⟨?_, ?_⟩
-      · intro c' hc'
-        by_cases hcc : c' = c
-        · subst hcc; simpa using hv
-        · simp only [hcc, ↓reduceIte]
-          exact hg1 c' ((List.mem_cons.mp hc').resolve_left hcc)
-      · intro c' hc'
-        have hne : c' ≠ c := fun h ↦ hc' (h ▸ List.mem_cons_self)
-        simp only [hne, ↓reduceIte]
-        exact hg2 c' fun h ↦ hc' (List.mem_cons_of_mem _ h)
-    · rintro ⟨h1, h2⟩
-      have hv := h1 c List.mem_cons_self
-      let g : Fin 13 → E := fun c' ↦ if c' ∈ cs then f c' else 0
-      have hg : cs.foldr (fun c (acc : Option (Fin 13 → E)) ↦ (do
-          let v ← read (fp * offset c)
-          let rest ← acc
-          pure fun c' ↦ if c' = c then v else rest c' : Option (Fin 13 → E)))
-          (some fun _ ↦ 0) = some g := by
-        refine (readCells_fold_eq_some_iff read fp offset cs g).mpr ⟨?_, ?_⟩
-        · intro c' hc'
-          simp only [g, hc', ↓reduceIte]
-          exact h1 c' (List.mem_cons_of_mem _ hc')
-        · intro c' hc'
-          simp [g, hc']
-      simp only [Option.bind_eq_bind, Option.pure_def] at hg ⊢
-      rw [hv, Option.bind_some, hg, Option.bind_some, Option.some.injEq]
-      funext c'
-      by_cases hcc : c' = c
-      · subst hcc; simp
-      · simp only [hcc, ↓reduceIte, g]
-        split_ifs with hm
-        · rfl
-        · exact (h2 c' fun h ↦ (List.mem_cons.mp h).elim hcc hm).symm
-
-/-- `readCells` succeeds with `f` exactly when every cell reads `f` of it. -/
-theorem readCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 13 → K)
-    (f : Fin 13 → E) :
-    readCells read fp offset = some f ↔ ∀ c, read (fp * offset c) = some (f c) := by
-  unfold readCells
-  rw [readCells_fold_eq_some_iff]
-  simp [List.mem_finRange]
-
 /-- The fold of `readFirstCells` over a list of cells: it succeeds with `f` exactly when every
 cell of the list below `n` reads `f` of it, and `f` is zero at every other cell. -/
 theorem readFirstCells_fold_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 13 → K)
@@ -295,6 +229,14 @@ theorem readFirstCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fi
   rw [readFirstCells_fold_eq_some_iff]
   simp [List.mem_finRange]
 
+/-- `readFirstCells` of all thirteen cells succeeds with `f` exactly when every cell reads `f` of
+it. -/
+theorem readAllCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 13 → K)
+    (f : Fin 13 → E) :
+    readFirstCells read fp offset 13 = some f ↔ ∀ c, read (fp * offset c) = some (f c) := by
+  rw [readFirstCells_eq_some_iff]
+  exact ⟨fun h c ↦ h.1 c c.isLt, fun h ↦ ⟨fun c _ ↦ h c, fun c hc ↦ absurd c.isLt (by omega)⟩⟩
+
 /-- **`execute` of a `KECCAK`**: the thirteen cells read and the first `outCells.cellCount` cells
 written exist, and the relation holds of them; the successor is the next instruction. A cell past
 them is not read. -/
@@ -313,13 +255,13 @@ theorem execute_keccak_eq_some_iff {κ : ℕ} (mem : MemoryImage κ) (r : Regist
     unfold guard at hu
     split_ifs at hu with hc
     simp only [Option.pure_def, Option.some.injEq] at hn
-    exact ⟨input, output, (readCells_eq_some_iff _ _ _ _).mp hin,
+    exact ⟨input, output, (readAllCells_eq_some_iff _ _ _ _).mp hin,
       ((readFirstCells_eq_some_iff _ _ _ _ _).mp hout).1, hc, hn.symm⟩
   · rintro ⟨input, output, hin, hout, hc, rfl⟩
     let output' : Fin 13 → E := fun c ↦ if c.val < outCells.cellCount then output c else 0
     have hc' : KeccakCellsRelation input inOdd output' outOdd outCells :=
       fun c h ↦ by simp only [output', h, ↓reduceIte]; exact hc c h
-    refine ⟨input, (readCells_eq_some_iff _ _ _ _).mpr hin, output',
+    refine ⟨input, (readAllCells_eq_some_iff _ _ _ _).mpr hin, output',
       (readFirstCells_eq_some_iff _ _ _ _ _).mpr ⟨fun c h ↦ ?_, fun c h ↦ ?_⟩, (), ?_, rfl⟩
     · simp only [output', h, ↓reduceIte]; exact hout c h
     · simp only [output']; split_ifs <;> first | omega | rfl

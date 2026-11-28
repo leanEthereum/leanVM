@@ -134,9 +134,9 @@ theorem reads_buf (fs : String → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStat
       ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap fun c => claimCells c.1.publicSeed c.1.root c.2) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 2) (hCover s w) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 4)
-      ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap B1.Digest.digestCells) ∧
+      ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 5)
-      (w.children.flatMap fun c => B1.Digest.digestCells (statementDigest seed c.statement)) ∧
+      (w.children.flatMap fun c => digestCells (statementDigest seed c.statement)) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 7) (w.children.flatMap fun c => c.statement.deferredClaim.cells) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 8)
       ((List.range (w.children.length + 1)).map fun c => gen ^ hW s w c) := by
@@ -172,13 +172,13 @@ theorem cover_bound (hl : GuestLimits s w) :
 
 /-- The children's statement digests' cells, two a child. -/
 theorem length_piCells : (w.children.flatMap fun c =>
-    B1.Digest.digestCells (statementDigest seed c.statement)).length = 2 * w.children.length :=
+    digestCells (statementDigest seed c.statement)).length = 2 * w.children.length :=
   kid_length_flatMap_const _ fun _ _ => rfl
 
 /-- The DA digests' cells, two a slot. -/
 theorem length_daDigests : ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap
-    B1.Digest.digestCells).length = 2 * (w.children.length + 1) := by
-  rw [kid_length_flatMap_const (f := B1.Digest.digestCells) (k := 2) _ fun _ _ => rfl]
+    digestCells).length = 2 * (w.children.length + 1) := by
+  rw [kid_length_flatMap_const (f := digestCells) (k := 2) _ fun _ _ => rfl]
   simp
 
 /-- **Child `c` is as `main_loop4` needs it**, at `main`'s honest words. -/
@@ -238,16 +238,16 @@ theorem kidOk (cert : String → V → ℕ) {bytecode : List K}
     · have := loadHolds_getD r8 (k := c + 1) (by simp; omega)
       rw [List.getD_map_range _ (by omega), hW1, pow_add, pow_add] at this
       exact this
-    · have := p4 0 (by simp [B1.Digest.digestCells])
+    · have := p4 0 (by simp [digestCells])
       rw [loadHolds_mul_gen_pow, Nat.add_zero] at this
       rw [hKid_da hc]; exact this
-    · have := p4 1 (by simp [B1.Digest.digestCells])
+    · have := p4 1 (by simp [digestCells])
       rw [loadHolds_mul_gen_pow] at this
       rw [hKid_da hc]; exact this
-    · have := p5 0 (by simp [B1.Digest.digestCells])
+    · have := p5 0 (by simp [digestCells])
       rw [loadHolds_mul_gen_pow, Nat.add_zero] at this
       rw [hpi]; exact this
-    · have := p5 1 (by simp [B1.Digest.digestCells])
+    · have := p5 1 (by simp [digestCells])
       rw [loadHolds_mul_gen_pow] at this
       rw [hpi]; exact this
     · rw [pow_add, hKid_defer hc]; exact p7

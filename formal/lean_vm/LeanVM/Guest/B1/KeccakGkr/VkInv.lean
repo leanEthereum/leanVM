@@ -395,7 +395,7 @@ theorem vi_vk {τ : ℕ} {inst outs : List E} {f xs op point slices : List E} {w
       S' = S.2.2.absorbAll slices dsObserve ∧
       xs = [committed] ++ Ts.flatMap ltXs ++ mO.flatMap (fun m ↦ [m.1, m.2]) ++ [word] ++
         mI.flatMap (fun m ↦ [m.1, m.2]) ++ mS.flatMap (fun m ↦ [m.1, m.2]) ++ slices ∧
-      op = inst.take 4 ++ inst.drop 4 ++ O.1 ∧
+      op = inst ++ O.1 ∧
       point = I.1 ++ L.1.point.take (τ - 4) ++ S.1 := by
   rw [verifyKeccak_eq] at h
   obtain ⟨seg, sA, a1, a2⟩ := vi_bind h

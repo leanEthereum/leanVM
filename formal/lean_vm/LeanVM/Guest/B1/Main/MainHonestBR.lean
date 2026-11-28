@@ -70,10 +70,10 @@ variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ) (seed : 
 structure MainGoalsTBR (SB SK : String → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
   clx : CompleteAtDTBR fs cert 23 "claim_list_digest" (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
+    (Returns (digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
   cls : CompleteAtDTBR fs cert 23 "claim_list_digest" (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
+    (Returns (digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
   l1 : (hm fs fp seed s w).nxd ≠ 0 →
     CompleteAtDTBR fs cert 20 name% «main_loop0» (hLmain fs fp seed s w)
       [1, gen ^ (hm fs fp seed s w).nxd, (hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx] (Returns []) p.P0
@@ -116,7 +116,7 @@ structure MainGoalsTBR (SB SK : String → ℕ) (p : MainPredsR) (b : MainBs) : 
       (digestHalves (hm fs fp seed s w).xd).1, (digestHalves (hm fs fp seed s w).xd).2,
       (digestHalves (hm fs fp seed s w).sd).1, (digestHalves (hm fs fp seed s w).sd).2,
       (digestHalves (hm fs fp seed s w).dap).1, (digestHalves (hm fs fp seed s w).dap).2,
-      (hm fs fp seed s w).a417] (Returns (B1.Digest.digestCells (hm fs fp seed s w).sdg)) p.Pst
+      (hm fs fp seed s w).a417] (Returns (digestCells (hm fs fp seed s w).sdg)) p.Pst
     (SB "statement_digest")
 
 variable {fs cert fp seed s w}

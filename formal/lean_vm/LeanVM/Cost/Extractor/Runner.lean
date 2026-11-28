@@ -106,7 +106,7 @@ cost_rewrite keccakRound_shared
     guard (IsInK c ∧ IsInK d ∧ IsInK f)
     pure (if c = 0 then r.next else ⟨d.limb 0, f.limb 0⟩)
   | .keccak om otail ob8 ocap oout inOdd outOdd outCells => do
-    let input ← readCells read r.fp (keccakInputCellOffset om otail ob8 ocap)
+    let input ← readFirstCells read r.fp (keccakInputCellOffset om otail ob8 ocap) 13
     let output ← readFirstCells read r.fp (fun c ↦ LeanVM.Parameters.g ^ c.val * oout)
       outCells.cellCount
     let s := keccakF1600 (stateOfCells input inOdd)

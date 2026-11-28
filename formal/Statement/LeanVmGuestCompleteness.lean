@@ -58,8 +58,7 @@ def climbInput (opening : Opening) (level : ℕ) : Bytes :=
 hash, at one level of their paths, different bytes to one digest. -/
 def OpeningsCollide (proof : Proof) : Prop :=
   ∃ phase ∈ proof.openings, ∃ a ∈ phase, ∃ b ∈ phase, ∃ level < a.path.length,
-    level < b.path.length ∧ climbInput a level ≠ climbInput b level ∧
-      keccak256 (climbInput a level) = keccak256 (climbInput b level)
+    level < b.path.length ∧ Collides (climbInput a level) (climbInput b level)
 
 /-- **The guest's execution, made from the statement and the witness, on every node within the
 deployed limits, or a collision in a child's openings**: for every statement and witness with

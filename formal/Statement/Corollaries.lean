@@ -30,8 +30,8 @@ def ExplainsStatement (statement : NodeStatement) (decoding : Decoding) : Prop :
   (decoding.seed = deployedSeed Guest.guestProgram ∧ decoding.statement = statement ∧
       NodeRelation (bytecodeWords Guest.guestProgram) (deployedSeed Guest.guestProgram) statement
         decoding.witness) ∨
-    HasCollision (collisionCandidates decoding.seed decoding.statement
-      (deployedSeed Guest.guestProgram) statement)
+    ∃ p ∈ collisionCandidates decoding.seed decoding.statement (deployedSeed Guest.guestProgram)
+      statement, Collides p.1 p.2
 
 open OracleComp OracleSpec in
 /-- **The outer verifier's acceptance, explained.** In the random-permutation experiment of

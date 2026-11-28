@@ -60,10 +60,10 @@ structure MainPopsS (q : MainPops) : Prop where
 structure MainGoalsRR (SK : String → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
   clx : CompleteAtDTBR fs cert 23 "claim_list_digest" (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
+    (Returns (digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
   cls : CompleteAtDTBR fs cert 23 "claim_list_digest" (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
+    (Returns (digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
   l3 : (hm fs fp seed s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 name% «main_loop2» (hLmain fs fp seed s w)
       ([1, gen ^ (hm fs fp seed s w).nrx, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),

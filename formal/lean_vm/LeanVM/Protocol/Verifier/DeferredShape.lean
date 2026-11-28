@@ -253,7 +253,7 @@ theorem readSizes_logBytecode {bytecode : List K} {x : Layout × ℕ}
   rw [readAnnouncedSizes_eq] at h
   obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   have ho := (sizesOf_spec (returns_liftOption h)).layout
-  unfold buildLayout at ho
+  unfold buildLayout minLogMem maxLogMem at ho
   split at ho
   · simp at ho
   · next logLength hlog =>

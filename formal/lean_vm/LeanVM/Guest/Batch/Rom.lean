@@ -162,10 +162,10 @@ theorem eq_of_flatMap_childCells {bytecode : List K} :
   | [], [], _, _, _ => rfl
   | [], c :: cs', _, _, h => by
     have := congrArg List.length h
-    simp [childCells, padRate_eq, ChildClaims.words] at this
+    simp [childCells, padRate_eq, ChildClaims.words, digestCells] at this
   | c :: cs, [], _, _, h => by
     have := congrArg List.length h
-    simp [childCells, padRate_eq, ChildClaims.words] at this
+    simp [childCells, padRate_eq, ChildClaims.words, digestCells] at this
   | c :: cs, c' :: cs', hs, hs', h => by
     rw [List.flatMap_cons, List.flatMap_cons] at h
     obtain ⟨h1, h2⟩ := List.append_inj h (by

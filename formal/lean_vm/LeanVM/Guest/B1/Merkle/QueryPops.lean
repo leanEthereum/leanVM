@@ -64,7 +64,7 @@ def levelCapPushes (depth count : ℕ) (phase : List Opening) : List (String × 
   let nodes := climbs.foldl (fun (a : Array Digest) (_, _, root) ↦ a.set! 1 root) nodes
   let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! (step.1 / 2) 1)
     (Array.replicate (2 ^ capDepth) 0)
-  [("merkle_caps", nodes.toList.flatMap Hints.digestCells), ("merkle_cap_active", active.toList)]
+  [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
 
 theorem levelHints_eq (first : Bool) (depth count : ℕ) (phase : List Opening) :
     Hints.levelHints first depth count phase = levelPushes first depth count phase ++ levelCapPushes depth count phase := by

@@ -279,10 +279,8 @@ def collisionCandidates (seed : Digest) (statement : NodeStatement) (seed' : Dig
     (claimListPreimage Sphincs.PublicKey.toBytes statement.claims.sphincs,
       claimListPreimage Sphincs.PublicKey.toBytes statement'.claims.sphincs)]
 
-/-- **A collision**: a pair of different inputs with the same Keccak-256 digest, among
-`pairs`. -/
-def HasCollision (pairs : List (List UInt8 × List UInt8)) : Prop :=
-  ∃ p ∈ pairs, p.1 ≠ p.2 ∧ keccak256 p.1 = keccak256 p.2
+/-- **A Keccak-256 collision**: two different inputs with one digest. -/
+def Collides (input input' : List UInt8) : Prop := input ≠ input' ∧ keccak256 input = keccak256 input'
 
 /-- **The statement's digest binds the seed and the statement**: two statements whose deferred
 claims' points have the same length and whose digests (under two seeds) are equal are the same
@@ -293,7 +291,7 @@ def StatementDigestBinds : Prop :=
     statement.deferredClaim.bytecodePoint.length = statement'.deferredClaim.bytecodePoint.length →
     statementDigest seed statement = statementDigest seed' statement' →
     (seed = seed' ∧ statement = statement') ∨
-      HasCollision (collisionCandidates seed statement seed' statement')
+      ∃ p ∈ collisionCandidates seed statement seed' statement', Collides p.1 p.2
 
 /-- The guest program's deployed seed: its Fiat-Shamir IV. -/
 abbrev deployedSeed (guest : LeanIsaProgram) : Digest := fiatShamirIv (bytecodeWords guest)

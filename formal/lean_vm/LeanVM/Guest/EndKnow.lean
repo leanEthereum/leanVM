@@ -123,8 +123,8 @@ theorem decode_binds_of (h : SoundHyps W) {input : PublicInput} {t : Execution g
     (hv : ValidExecution guestProgram input t) {iv : Digest} {s₀ : NodeStatement}
     (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode) (hpub : publicInputDigest input = statementDigest iv s₀) :
     ((decodeWith W t.memory).seed = iv ∧ (decodeWith W t.memory).statement = s₀) ∨
-      HasCollision (collisionCandidates (decodeWith W t.memory).seed
-        (decodeWith W t.memory).statement iv s₀) := by
+      ∃ p ∈ collisionCandidates (decodeWith W t.memory).seed
+        (decodeWith W t.memory).statement iv s₀, Collides p.1 p.2 := by
   obtain ⟨hd, hrel⟩ := guest_knowledge_of h input t hv
   exact decoded_binds hs₀ hrel.hasBytecodeShape hpub hd
 
@@ -164,8 +164,8 @@ theorem decode_binds_V {piOf : Reader → Val → FrameMap → Protocol.Compile.
     (hvt : ValidExecution guestProgram input t) {iv : Digest} {s₀ : NodeStatement}
     (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode) (hpub : publicInputDigest input = statementDigest iv s₀) :
     ((decodeV piOf t.memory).seed = iv ∧ (decodeV piOf t.memory).statement = s₀) ∨
-      HasCollision (collisionCandidates (decodeV piOf t.memory).seed
-        (decodeV piOf t.memory).statement iv s₀) :=
+      ∃ p ∈ collisionCandidates (decodeV piOf t.memory).seed
+        (decodeV piOf t.memory).statement iv s₀, Collides p.1 p.2 :=
   decode_binds_of (soundHyps_of_sub hb2 hv) hvt hs₀ hpub
 
 end

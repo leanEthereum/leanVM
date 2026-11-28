@@ -108,14 +108,14 @@ theorem capOf_le (Wd : ℕ) : ∀ (roots : List (LeanVM.Protocol.Digest × ℕ �
     simp only [capOf]
     omega
 
-/-- **The roots' longest lookup** (`capOf.c507`): at most `22` a root. -/
-theorem capOf_cost (hP : Includes P Auto.LeanVM.Extraction.AS.capOf.c507.costDeps) :
+/-- **The roots' longest lookup** (`capOf.c505`): at most `22` a root. -/
+theorem capOf_cost (hP : Includes P Auto.LeanVM.Extraction.AS.capOf.c505.costDeps) :
     ∀ (roots : List (LeanVM.Protocol.Digest × ℕ × ℕ)), (∀ x ∈ roots, x.2.2 < 2 ^ 57) →
-      machineCost P Auto.LeanVM.Extraction.AS.capOf.c507.costIdx [encodeValue roots] ≤
+      machineCost P Auto.LeanVM.Extraction.AS.capOf.c505.costIdx [encodeValue roots] ≤
         22 * roots.length + 3
-  | [], _ => by rw [Auto.LeanVM.Extraction.AS.capOf.c507.costEq_nil P hP]; simp
+  | [], _ => by rw [Auto.LeanVM.Extraction.AS.capOf.c505.costEq_nil P hP]; simp
   | x :: xs, h => by
-    rw [Auto.LeanVM.Extraction.AS.capOf.c507.costEq_cons P hP]
+    rw [Auto.LeanVM.Extraction.AS.capOf.c505.costEq_cons P hP]
     have ih := capOf_cost hP xs fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
     have hx := h x List.mem_cons_self
     have hc := capOf_le (2 ^ 57) xs fun y hy ↦ (h y (List.mem_cons_of_mem _ hy)).le

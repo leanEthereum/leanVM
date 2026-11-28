@@ -225,14 +225,6 @@ def keccakInputCellOffset (om : Fin 4 → K) (otail ob8 ocap : K) (c : Fin 13) :
   else if c.val = 8 then ob8
   else g ^ (c.val - 9) * ocap
 
-/-- Read the thirteen words at the frame-relative offsets `offset c`, in order; `none` if any read
-fails. -/
-def readCells (read : K → Option E) (fp : K) (offset : Fin 13 → K) : Option (Fin 13 → E) :=
-  (List.finRange 13).foldr (fun c acc ↦ do
-    let v ← read (fp * offset c)
-    let rest ← acc
-    pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0)
-
 /-- Read the first `count` of the thirteen words at the frame-relative offsets `offset c`, in
 order; a word past them is not read and is `0`; `none` if any read fails. -/
 def readFirstCells (read : K → Option E) (fp : K) (offset : Fin 13 → K) (count : ℕ) :
@@ -305,7 +297,7 @@ def executeWith (read : K → Option E) (registers : Registers K) :
     guard (IsInK c ∧ IsInK d ∧ IsInK f)
     pure (if c = 0 then registers.next else ⟨d.limb 0, f.limb 0⟩)
   | .keccak om otail ob8 ocap oout inOdd outOdd outCells => do
-    let input ← readCells read registers.fp (keccakInputCellOffset om otail ob8 ocap)
+    let input ← readFirstCells read registers.fp (keccakInputCellOffset om otail ob8 ocap) 13
     let output ← readFirstCells read registers.fp (fun c ↦ g ^ c.val * oout) outCells.cellCount
     guard (KeccakCellsRelation input inOdd output outOdd outCells)
     pure registers.next

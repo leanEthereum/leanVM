@@ -202,7 +202,7 @@ theorem buildLayout_eq (prog : LeanIsaProgram) (s : Sizes) :
     buildLayout (bytecodeWords prog) s.logMem (tableRows s) =
       if LayoutOk s then some (verifierLayout prog s) else none := by
   have hL := prog.logSize_le
-  unfold buildLayout
+  unfold buildLayout minLogMem maxLogMem
   rw [log2Strict_length_bytecodeWords]
   simp only [busBits, Nat.add_sub_cancel, logHeights_tableRows]
   have hlen : (tableRows s).length = tables.length := by

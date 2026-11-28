@@ -595,7 +595,7 @@ def buildLayout (bytecode : List K) (logMemory : ℕ) (tableRows : List ℕ) : O
   match log2Strict bytecode.length with
   | none => none
   | some logLength =>
-    if busBits ≤ logLength ∧ 1 ≤ logMemory ∧ logMemory ≤ 30 ∧
+    if busBits ≤ logLength ∧ minLogMem ≤ logMemory ∧ logMemory ≤ maxLogMem ∧
         tableRows.all (· ≤ 2 ^ 30) ∧ logLength - busBits ≤ 30 ∧
         tableRows.length = tables.length then
       let logBytecode := logLength - busBits

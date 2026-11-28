@@ -74,7 +74,7 @@ def MainGoalStB : Prop :=
       (digestHalves (hm fs fp seed s w).xd).1, (digestHalves (hm fs fp seed s w).xd).2,
       (digestHalves (hm fs fp seed s w).sd).1, (digestHalves (hm fs fp seed s w).sd).2,
       (digestHalves (hm fs fp seed s w).dap).1, (digestHalves (hm fs fp seed s w).dap).2,
-      (hm fs fp seed s w).a417] (Returns (B1.Digest.digestCells (hm fs fp seed s w).sdg)) (fun _ => True)
+      (hm fs fp seed s w).a417] (Returns (digestCells (hm fs fp seed s w).sdg)) (fun _ => True)
     (SB "statement_digest")
 
 variable {fs cert fp seed s w SB SK} {bytecode : List K}

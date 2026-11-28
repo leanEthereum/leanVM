@@ -7,7 +7,7 @@ import Mathlib.Data.List.Forall2
 # The executor's `KECCAK` is a step
 
 `keccak_spec`: the thirteen cells the executor reads are the instruction's input cells
-(`readCells`), the cells it writes its first output cells (`readFirstCells`), and what it writes
+(`readFirstCells`, all thirteen), the cells it writes its first output cells (`readFirstCells`), and what it writes
 there is the permutation of what it read, so `KeccakCellsRelation` holds. The permutation's value is
 generalized away at once, never evaluated.
 -/
@@ -97,9 +97,9 @@ theorem keccak_spec {C : Ctx} {s s' : St} {om : Fin 4 → K} {otail ob8 ocap : K
     rw [← pow_add, ← pow_add, Nat.add_comm c.val out]
     exact hF.get (Mem.le_trans hle2 hM) h5
   obtain ⟨inp, hrc, hinp⟩ : ∃ inp,
-      readCells rd (g ^ s.fp) (keccakInputCellOffset om otail ob8 ocap) = some inp ∧
+      readFirstCells rd (g ^ s.fp) (keccakInputCellOffset om otail ob8 ocap) 13 = some inp ∧
         inp = fun c : Fin 13 ↦ input.getD c.val 0 :=
-    ⟨_, (readCells_eq_some_iff _ _ _ _).mpr hrin, rfl⟩
+    ⟨_, (readAllCells_eq_some_iff _ _ _ _).mpr hrin, rfl⟩
   obtain ⟨f, hrf, hf⟩ : ∃ f, readFirstCells rd (g ^ s.fp) (fun c ↦ g ^ c.val * g ^ out)
       outCells.cellCount = some f ∧ ∀ c : Fin 13, c.val < outCells.cellCount → f c = O c := by
     refine ⟨fun c ↦ if c.val < outCells.cellCount then O c else 0,

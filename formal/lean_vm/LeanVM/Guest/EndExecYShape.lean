@@ -31,7 +31,7 @@ variable {b b' : List K}
 
 theorem buildLayout_len (h : b.length = b'.length) (lm : ℕ) (tr : List ℕ) :
     buildLayout b lm tr = (buildLayout b' lm tr).map fun L ↦ { L with bytecode := b } := by
-  unfold buildLayout
+  unfold buildLayout minLogMem maxLogMem
   rw [h]
   split
   · rfl

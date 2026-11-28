@@ -37,8 +37,7 @@ structure ChildClaims where
 
 /-- A child's words: its public input's two cells, then its two claims. -/
 def ChildClaims.words (child : ChildClaims) : List E :=
-  [(digestHalves child.publicInput).1, (digestHalves child.publicInput).2] ++
-    child.freshClaim.cells ++ child.carriedClaim.cells
+  digestCells child.publicInput ++ child.freshClaim.cells ++ child.carriedClaim.cells
 
 /-- The prover's part of a batching (`bc_sumcheck_msgs`, `bc_star_hint`). -/
 structure BatchingHints where

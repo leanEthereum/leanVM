@@ -84,9 +84,6 @@ def cellsOfBytes (b : List UInt8) : List E :=
 /-- A 128-bit value as its cell. -/
 def cell128 (v : BitVec 128) : E := cellOfBytes (HashSig.littleEndianBytes 16 v)
 
-/-- A digest's two cells. -/
-def digestCells (d : Digest) : Entry := [(digestHalves d).1, (digestHalves d).2]
-
 /-- Bytes, each in the exponent. -/
 def exponentBytes (bytes : List UInt8) : Entry :=
   bytes.map fun b ↦ count b.toNat

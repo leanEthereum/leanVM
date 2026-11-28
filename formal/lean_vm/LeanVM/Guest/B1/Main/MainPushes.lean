@@ -99,7 +99,7 @@ def childSeg (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWi
   ((w.children.zip (xPlan s w).childSlots).zip (sPlan s w).childSlots).flatMap (fun ((c, xs), ss) ↦
     ("child_meta", [Hints.count c.statement.claims.xmss.length, Hints.count c.statement.claims.sphincs.length]) ::
       Hints.childSlotPushes xs ++ Hints.childSlotPushes ss ++
-      [("child_defer", c.statement.deferredClaim.cells), ("child_da", Hints.digestCells c.statement.claims.daDigest)] ++
+      [("child_defer", c.statement.deferredClaim.cells), ("child_da", digestCells c.statement.claims.daDigest)] ++
       Hints.childHints bytecode seed c)
 
 theorem childSeg_names (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
@@ -233,7 +233,7 @@ theorem main_pops_honest (fs : String → ℕ) (fp : ℕ) (hl : GuestLimits s w)
       Hints.count (xPlan s w).duplicates.length, Hints.count w.xmssSignatures.length, Hints.count s.claims.sphincs.length,
       Hints.count (sPlan s w).duplicates.length, Hints.count w.sphincsSignatures.length,
       Hints.count w.children.length, Hints.count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
-      ("fs_seed", Hints.digestCells seed)] ++
+      ("fs_seed", digestCells seed)] ++
     Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2) ++
     Hints.listPushes "claims" (s.claims.sphincs.map fun c ↦ Hints.claimCells c.1.publicSeed c.1.root c.2) ++
     ((xPlan s w).duplicates.map (fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2) ++

@@ -369,7 +369,7 @@ theorem keccak_free_exec {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {in
     executeWithB keccakFree mem.read ⟨r.pc, r.fp⟩
       (.keccak r.oms r.otail r.ob8 r.ocap r.oout inOdd outOdd outCells) =
         some (Registers.next ⟨r.pc, r.fp⟩) := by
-  have hin := (readCells_eq_some_iff mem.read r.fp (keccakInputCellOffset r.oms r.otail r.ob8
+  have hin := (readAllCells_eq_some_iff mem.read r.fp (keccakInputCellOffset r.oms r.otail r.ob8
       r.ocap)
     (laneCells r.inLanes inOdd r.free)).mpr h.in_eq
   have hout := (readFirstCells_eq_some_iff mem.read r.fp (fun c ↦ g ^ c.val * r.oout)

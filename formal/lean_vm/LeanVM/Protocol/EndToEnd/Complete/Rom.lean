@@ -82,7 +82,7 @@ theorem busGrindLE_twentySeven {prog : LeanIsaProgram} {logMemory : ℕ} {rows :
     (hmax : layout.stackLog ≤ Whir.maxLogStack) : Sound.BusGrindLE 27 layout := by
   intro _
   have hc : rows.length = 6 ∧ 1 ≤ logMemory := by
-    unfold buildLayout at h
+    unfold buildLayout minLogMem maxLogMem at h
     split at h
     · cases h
     · split_ifs at h with hc

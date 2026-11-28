@@ -65,10 +65,10 @@ theorem fixedPart_le (D W : ℕ) (hD : 2 ≤ D) (hW : 64 * W ≤ D + 65) :
 
 /-- The candidate run's price at its worst shape. -/
 theorem runnerPrice_le (lay : LayoutLite) (ℓ : ℕ) (hF : LayoutFacts lay) (hℓ : ℓ ≤ 30) :
-    runnerPrice lay ℓ ≤ 4682 * 2 ^ 30 + 395201 * 2 ^ 35 + 45 * 2 ^ 30 + 5000 := by
+    runnerPrice lay ℓ ≤ 4682 * 2 ^ 30 + 395401 * 2 ^ 35 + 45 * 2 ^ 30 + 5000 := by
   have hcap := stepCapLite_le lay hF.logMemory_le hF.logBytecode_le hF.heights_le hF.heights_length
   have hm := hF.logMemory_le
-  have hS : runnerStepPrice lay.logMemory ℓ + 41 ≤ 395201 := by unfold runnerStepPrice; omega
+  have hS : runnerStepPrice lay.logMemory ℓ + 41 ≤ 395401 := by unfold runnerStepPrice; omega
   have e1 : (74 * lay.logMemory + 121) * 2 ^ lay.logMemory ≤ 2341 * 2 ^ 30 :=
     Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by norm_num) hm)
   have e2 : (74 * ℓ + 121) * 2 ^ ℓ ≤ 2341 * 2 ^ 30 :=

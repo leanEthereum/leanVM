@@ -195,7 +195,6 @@ reduction needs, its log-height at least `keccakMinStepsLog`, so the shape is no
 def verifyKeccak (logSteps : ℕ) (inst output : List E) : VerifierProgram
     (List ColumnClaim × List E × List E) := do
   let packBits := logSteps - 4
-  let rLow := inst.take 4
   -- One message, the segment then the lane: the first claim is multilinear in them.
   VerifierProgram.grindProofOfWork (grindingBits (keccakSegmentBits + keccakLaneBits))
   let segment ← VerifierProgram.sampleChallenges keccakSegmentBits
@@ -209,7 +208,7 @@ def verifyKeccak (logSteps : ℕ) (inst output : List E) : VerifierProgram
       let (slot, weights, value) ← keccakOpen logSteps first 1 (keccakSegments - 1) committed
       let word ← VerifierProgram.readScalar
       VerifierProgram.require (weights.headD 0 * word = value)
-      pure [(⟨qkeccak, rLow ++ inst.drop 4 ++ slot, word⟩ : ColumnClaim)]
+      pure [(⟨qkeccak, inst ++ slot, word⟩ : ColumnClaim)]
     else pure []
   -- The inputs: the instances of a pack first, then the slot.
   let (low, value) ← sumcheck claim.value 3 (List.replicate 4 none)

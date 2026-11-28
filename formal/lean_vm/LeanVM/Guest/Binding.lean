@@ -162,23 +162,23 @@ statements are equal, or a candidate pair is a Keccak-256 collision. -/
 theorem statementDigest_binds_of_length {seed seed' : Digest} {s s' : NodeStatement}
     (hb : s.deferredClaim.bytecodePoint.length = s'.deferredClaim.bytecodePoint.length)
     (h : statementDigest seed s = statementDigest seed' s') :
-    (seed = seed' ∧ s = s') ∨ HasCollision (collisionCandidates seed s seed' s') := by
+    (seed = seed' ∧ s = s') ∨ ∃ p ∈ collisionCandidates seed s seed' s', Collides p.1 p.2 := by
   by_cases h0 : statementPreimage seed s = statementPreimage seed' s'
   swap
   · exact Or.inr ⟨(statementPreimage seed s, statementPreimage seed' s'),
-      by simp [collisionCandidates], h0, h⟩
+      by simp [collisionCandidates], And.intro h0 h⟩
   obtain ⟨hseed, hx, hp, hda, hdef⟩ := statementPreimage_inj hb h0
   by_cases h2 : claimListPreimage HashSig.PublicKey.toBytes s.claims.xmss =
       claimListPreimage HashSig.PublicKey.toBytes s'.claims.xmss
   swap
   · exact Or.inr ⟨(claimListPreimage HashSig.PublicKey.toBytes s.claims.xmss,
-      claimListPreimage HashSig.PublicKey.toBytes s'.claims.xmss), by simp [collisionCandidates], h2, hx⟩
+      claimListPreimage HashSig.PublicKey.toBytes s'.claims.xmss), by simp [collisionCandidates], And.intro h2 hx⟩
   by_cases h3 : claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs =
       claimListPreimage Sphincs.PublicKey.toBytes s'.claims.sphincs
   swap
   · exact Or.inr ⟨(claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs,
       claimListPreimage Sphincs.PublicKey.toBytes s'.claims.sphincs),
-      by simp [collisionCandidates], h3, hp⟩
+      by simp [collisionCandidates], And.intro h3 hp⟩
   left
   refine ⟨hseed, ?_⟩
   have e1 := xmssPreimage_inj h2
@@ -196,7 +196,7 @@ claim's point, which its cells do not record. -/
 theorem statementDigest_binds {b : List K} {seed seed' : Digest} {s s' : NodeStatement}
     (hs : s.deferredClaim.HasBytecodeShape b) (hs' : s'.deferredClaim.HasBytecodeShape b)
     (h : statementDigest seed s = statementDigest seed' s') :
-    (seed = seed' ∧ s = s') ∨ HasCollision (collisionCandidates seed s seed' s') :=
+    (seed = seed' ∧ s = s') ∨ ∃ p ∈ collisionCandidates seed s seed' s', Collides p.1 p.2 :=
   statementDigest_binds_of_length (hs.trans hs'.symm) h
 
 /-- **`StatementDigestBinds`** (`Statement/LeanVmGuest.lean`): `statementDigest_binds_of_length`. -/
@@ -213,7 +213,7 @@ theorem decoded_binds {b : List K} {iv seed : Digest} {s₀ s : NodeStatement}
     {input : PublicInput} (hs₀ : s₀.deferredClaim.HasBytecodeShape b) (hs : s.deferredClaim.HasBytecodeShape b)
     (hpub : publicInputDigest input = statementDigest iv s₀)
     (hdec : statementDigest seed s = publicInputDigest input) :
-    (seed = iv ∧ s = s₀) ∨ HasCollision (collisionCandidates seed s iv s₀) :=
+    (seed = iv ∧ s = s₀) ∨ ∃ p ∈ collisionCandidates seed s iv s₀, Collides p.1 p.2 :=
   statementDigest_binds hs hs₀ (hdec.trans hpub)
 
 end

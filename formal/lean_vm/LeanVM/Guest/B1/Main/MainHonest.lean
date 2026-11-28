@@ -97,7 +97,7 @@ def hCover : List E :=
 
 /-- A DA claim's four cells: its root's, then its challenge's rate cells with the tag `0`
 (`fs_pack(z_cells, 0, z, 0)`, `lean_ethereum.py`). -/
-def daCells (c : DaClaim) : List E := B1.Digest.digestCells c.daRoot ++ [c.membershipChallenge]
+def daCells (c : DaClaim) : List E := digestCells c.daRoot ++ [c.membershipChallenge]
 
 /-- The own DA digest: the checked claim's, or zeros. -/
 def hOwnDa : Digest := match w.daMatrix with
@@ -129,8 +129,8 @@ def hOwn : List (List E) :=
     (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap (fun c => claimCells c.1.publicSeed c.1.root c.2),
     hCover s w,
     (List.range 256).map fun v => word v 0,
-    (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap B1.Digest.digestCells,
-    w.children.flatMap (fun c => B1.Digest.digestCells (statementDigest seed c.statement)),
+    (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
+    w.children.flatMap (fun c => digestCells (statementDigest seed c.statement)),
     w.children.flatMap (fun c => BytecodeClaim.cells c.freshClaim),
     w.children.flatMap (fun c => c.statement.deferredClaim.cells),
     (List.range (w.children.length + 1)).map (fun c => gen ^ hW s w c),

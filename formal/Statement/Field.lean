@@ -128,6 +128,9 @@ def digestHalves (digest : Digest) : E × E :=
   (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]),
     E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]))
 
+/-- A digest's two cells, `digestHalves`'s. -/
+def digestCells (digest : Digest) : List E := [(digestHalves digest).1, (digestHalves digest).2]
+
 /-- The digest two field elements encode, the inverse of `digestHalves`. -/
 def digestFromHalves (halves : E × E) : Digest :=
   #v[(halves.1.limb 0).lane, (halves.1.limb 1).lane, (halves.2.limb 0).lane,

@@ -117,17 +117,17 @@ theorem append_cost (hP : Includes P Auto.List.append.c50.costDeps) {α : Type} 
     simp only [List.length_cons]
     omega
 
-/-- `List.filter` (`filter.c216`): `15` per element and the predicate's price, `3`. -/
-theorem filter_cost (hP : Includes P Auto.List.filter.c216.costDeps) {α : Type} [MachineEncoding α]
+/-- `List.filter` (`filter.c214`): `15` per element and the predicate's price, `3`. -/
+theorem filter_cost (hP : Includes P Auto.List.filter.c214.costDeps) {α : Type} [MachineEncoding α]
     (p : α → Bool) (pVal : MachineValue) (hp : ∀ a, RunsApp P pVal [encodeValue a] (encodeValue (p a))) (B : ℕ) :
     ∀ l : List α, (∀ a ∈ l, appCost P pVal [encodeValue a] ≤ B) →
-      machineCost P Auto.List.filter.c216.costIdx [pVal, encodeValue l] ≤ (B + 15) * l.length + 3 := by
+      machineCost P Auto.List.filter.c214.costIdx [pVal, encodeValue l] ≤ (B + 15) * l.length + 3 := by
   intro l
   induction l with
-  | nil => intro _; rw [Auto.List.filter.c216.costEq_nil P hP p pVal hp]; omega
+  | nil => intro _; rw [Auto.List.filter.c214.costEq_nil P hP p pVal hp]; omega
   | cons a l ih =>
     intro hB
-    rw [Auto.List.filter.c216.costEq_cons P hP p pVal hp]
+    rw [Auto.List.filter.c214.costEq_cons P hP p pVal hp]
     have h1 := ih fun a' ha ↦ hB a' (by simp [ha])
     have h2 := hB a (by simp)
     simp only [List.length_cons]
@@ -192,13 +192,13 @@ theorem all_cost (hP : Includes P Auto.List.all.c173.costDeps) {β : Type} [Mach
     simp only [List.length_cons]
     split_ifs <;> nlinarith
 
-/-- `List.zipIdx` (`zipIdx.c225`): `17` per element, `3` at the end, for word-sized indices. -/
-theorem zipIdx_cost (hP : Includes P Auto.List.zipIdx.c225.costDeps) :
+/-- `List.zipIdx` (`zipIdx.c223`): `17` per element, `3` at the end, for word-sized indices. -/
+theorem zipIdx_cost (hP : Includes P Auto.List.zipIdx.c223.costDeps) :
     ∀ (l : List α) (n : ℕ), n + l.length < 2 ^ 64 →
-      machineCost P Auto.List.zipIdx.c225.costIdx [encodeValue l, encodeValue n] ≤ 17 * l.length + 3
-  | [], n, _ => by rw [Auto.List.zipIdx.c225.costEq_nil P hP n]; omega
+      machineCost P Auto.List.zipIdx.c223.costIdx [encodeValue l, encodeValue n] ≤ 17 * l.length + 3
+  | [], n, _ => by rw [Auto.List.zipIdx.c223.costEq_nil P hP n]; omega
   | x :: l, n, h => by
-    rw [Auto.List.zipIdx.c225.costEq_cons P hP x l n, limbs_of_lt (by simp at h; omega : n < 2 ^ 64),
+    rw [Auto.List.zipIdx.c223.costEq_cons P hP x l n, limbs_of_lt (by simp at h; omega : n < 2 ^ 64),
       limbs_of_lt (by simp at h; omega : n + 1 < 2 ^ 64), max_self]
     have := zipIdx_cost hP l (n + 1) (by simp at h; omega)
     simp only [List.length_cons]
@@ -392,21 +392,21 @@ theorem optionMap_cost (hP : Includes P Auto.Option.map.c90.costDeps) {α β : T
   | none => rw [Auto.Option.map.c90.costEq_none P hP f fVal hf]; omega
   | some a => rw [Auto.Option.map.c90.costEq_some P hP f fVal hf]; have := hB a rfl; omega
 
-/-- `Nat.log2` by halving (`log2Rec.c204`): at most `7 + 14·(log₂ n + 1)` below `2^128`. -/
-theorem log2Rec_cost (hP : Includes P Auto.LeanVM.Cost.Rewrite.log2Rec.c204.costDeps) (n : ℕ)
+/-- `Nat.log2` by halving (`log2Rec.c202`): at most `7 + 14·(log₂ n + 1)` below `2^128`. -/
+theorem log2Rec_cost (hP : Includes P Auto.LeanVM.Cost.Rewrite.log2Rec.c202.costDeps) (n : ℕ)
     (hn : n < 2 ^ 128) :
-    machineCost P Auto.LeanVM.Cost.Rewrite.log2Rec.c204.costIdx [encodeValue n] ≤
+    machineCost P Auto.LeanVM.Cost.Rewrite.log2Rec.c202.costIdx [encodeValue n] ≤
       7 + 14 * (Nat.log2 n + 1) := by
   have := le_of_halving (α := ℕ) (fun x ↦ x < 2 ^ 128) id
-    (fun x ↦ machineCost P Auto.LeanVM.Cost.Rewrite.log2Rec.c204.costIdx [encodeValue x]) 14 7 ?hz ?h n hn
+    (fun x ↦ machineCost P Auto.LeanVM.Cost.Rewrite.log2Rec.c202.costIdx [encodeValue x]) 14 7 ?hz ?h n hn
   · simpa using this
   · intro x hx h0
     simp only [id] at h0
-    rw [Auto.LeanVM.Cost.Rewrite.log2Rec.c204.costEq P hP, limbs_of_lt (by omega : x < 2 ^ 64)]
+    rw [Auto.LeanVM.Cost.Rewrite.log2Rec.c202.costEq P hP, limbs_of_lt (by omega : x < 2 ^ 64)]
     split_ifs <;> omega
   · intro x hx hpos
     simp only [id] at hpos
-    rw [Auto.LeanVM.Cost.Rewrite.log2Rec.c204.costEq P hP]
+    rw [Auto.LeanVM.Cost.Rewrite.log2Rec.c202.costEq P hP]
     have h1 := limbs_le_two hx
     by_cases h2 : 2 ≤ x
     · right
@@ -425,15 +425,15 @@ theorem log2Rec_cost (hP : Includes P Auto.LeanVM.Cost.Rewrite.log2Rec.c204.cost
       simp only [h2, ↓reduceIte]
       rw [limbs_of_lt (by omega : x < 2 ^ 64)]
 
-/-- `Nat.log2` by halving (`log2Rec.c204`), word-sized: at most `12·log₂ n + 7`. -/
-theorem log2Rec_cost_word (hP : Includes P Auto.LeanVM.Cost.Rewrite.log2Rec.c204.costDeps) :
+/-- `Nat.log2` by halving (`log2Rec.c202`), word-sized: at most `12·log₂ n + 7`. -/
+theorem log2Rec_cost_word (hP : Includes P Auto.LeanVM.Cost.Rewrite.log2Rec.c202.costDeps) :
     ∀ n : ℕ, n < 2 ^ 64 →
-      machineCost P Auto.LeanVM.Cost.Rewrite.log2Rec.c204.costIdx [encodeValue n] ≤ 12 * Nat.log2 n + 7 := by
+      machineCost P Auto.LeanVM.Cost.Rewrite.log2Rec.c202.costIdx [encodeValue n] ≤ 12 * Nat.log2 n + 7 := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
   intro hn
-  rw [Auto.LeanVM.Cost.Rewrite.log2Rec.c204.costEq P hP, limbs_of_lt hn]
+  rw [Auto.LeanVM.Cost.Rewrite.log2Rec.c202.costEq P hP, limbs_of_lt hn]
   by_cases h2 : 2 ≤ n
   · simp only [h2, ↓reduceIte]
     have := ih (n / 2) (by omega) (by omega)

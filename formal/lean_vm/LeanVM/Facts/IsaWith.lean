@@ -87,7 +87,7 @@ def executeWithB (S : KeccakSem) (read : K → Option E) (r : Registers K) : Lea
     guard (IsInK c ∧ IsInK d ∧ IsInK f)
     pure (if c = 0 then r.next else ⟨d.limb 0, f.limb 0⟩)
   | .keccak om otail ob8 ocap oout inOdd outOdd outCells => do
-    let input ← readCells read r.fp (keccakInputCellOffset om otail ob8 ocap)
+    let input ← readFirstCells read r.fp (keccakInputCellOffset om otail ob8 ocap) 13
     let output ← readFirstCells read r.fp (fun c ↦ g ^ c.val * oout) outCells.cellCount
     @guard Option _ (S.check input inOdd output outOdd outCells)
       (S.dec input inOdd output outOdd outCells)

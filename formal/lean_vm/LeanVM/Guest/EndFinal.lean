@@ -124,7 +124,7 @@ theorem decode_binds {input : PublicInput} {t : Execution guestProgram}
     {iv : Digest} {s₀ : NodeStatement} (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode)
     (hpub : publicInputDigest input = statementDigest iv s₀) :
     ((decode t.memory).seed = iv ∧ (decode t.memory).statement = s₀) ∨
-      HasCollision (collisionCandidates (decode t.memory).seed (decode t.memory).statement iv s₀) :=
+      ∃ p ∈ collisionCandidates (decode t.memory).seed (decode t.memory).statement iv s₀, Collides p.1 p.2 :=
   by
     obtain ⟨hd, hrel⟩ := guest_knowledge input t hv
     exact Binding.decoded_binds hs₀ hrel.hasBytecodeShape hpub hd

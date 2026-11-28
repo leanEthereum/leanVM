@@ -63,7 +63,7 @@ theorem pathCells_eq_steps {D pd q : ℕ} (leaf : Digest) (path : List Digest) (
   have hlp := List.mem_range.mp hl'
   have hs : (path.take pd)[l]? = path[l]? := by
     rw [List.getElem?_take]; simp [hlp]
-  simp [pathCell, Hints.stepSibling, Hints.digestCells, hs, show 2 * l / 2 = l by omega,
+  simp [pathCell, Hints.stepSibling, digestCells, hs, show 2 * l / 2 = l by omega,
     show (2 * l + 1) / 2 = l by omega, show 2 * l % 2 = 0 by omega, show (2 * l + 1) % 2 = 1 by omega]
 
 end

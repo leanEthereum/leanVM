@@ -30,7 +30,7 @@ def limbsBelowTwoPow (E : ℕ) : ℕ := E / 64 + 1
 /-- One step of a leanISA run replayed (the extractor's candidate runs, the guest decoder's
 replay), its memory of `2^κ` words and its program of `2^ℓ` instructions indexed in sorted
 tables. -/
-def runnerStepPrice (κ ℓ : ℕ) : ℕ := 366000 + 36 * ℓ + 936 * κ
+def runnerStepPrice (κ ℓ : ℕ) : ℕ := 366200 + 36 * ℓ + 936 * κ
 
 /-- One step of the transcript's replay, amortized: two lookups among `25`-word keys, one among
 `8`-word keys, three insertions into sorted maps below `2^D` entries, a block's `B` bytes; `W` the

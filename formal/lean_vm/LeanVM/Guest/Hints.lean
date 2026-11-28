@@ -123,9 +123,6 @@ def cellsOfBytes (b : List UInt8) : List E :=
 /-- A 128-bit value as its cell. -/
 def cell128 (v : BitVec 128) : E := cellOfBytes (HashSig.littleEndianBytes 16 v)
 
-/-- A digest's two cells (`pack_hash_state`). -/
-def digestCells (d : Digest) : Entry := [(digestHalves d).1, (digestHalves d).2]
-
 /-- A claim's four cells: the key's two halves (leanXMSS: root, parameter; leanSPHINCS: `PK.seed`,
 `PK.root`), the message (`claim_cells`, `aggregation/statement.rs`). -/
 def claimCells (root parameter : BitVec 128) (message : BitVec 256) : Entry :=

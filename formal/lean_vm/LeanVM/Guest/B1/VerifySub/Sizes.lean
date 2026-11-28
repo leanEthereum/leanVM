@@ -168,7 +168,7 @@ theorem buildLayout_eq {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {log
   have hc : busBits ≤ 23 ∧ 1 ≤ logMem ∧ logMem ≤ 30 ∧ rowsN.all (· ≤ 2 ^ 30) ∧
       23 - busBits ≤ 30 ∧ rowsN.length = tables.length :=
     ⟨by decide, hlm1, h30, by simpa using hrows, by decide, by rw [hlen]; rfl⟩
-  unfold buildLayout
+  unfold buildLayout minLogMem maxLogMem
   rw [hls]
   simp only [hc, and_self, ↓reduceIte]
   unfold Tables.layoutOf Tables.tableHeightsOf

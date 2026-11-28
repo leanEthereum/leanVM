@@ -181,8 +181,8 @@ theorem touched_iff (hq : ∀ o ∈ phase, o.leafIndex < 2 ^ depth ∧ o.path.le
       exact ⟨_, ha, _, this⟩
 
 /-- A digest's cells: zero on the zero digest. -/
-theorem digestCells_zero : Hints.digestCells (Vector.replicate 4 0) = [0, 0] := by
-  simp [Hints.digestCells, digestHalves, Value.zero_eq_ofLimbs]
+theorem digestCells_zero : digestCells (Vector.replicate 4 0) = [0, 0] := by
+  simp [digestCells, digestHalves, Value.zero_eq_ofLimbs]
 
 /-- **The generator's cap and flags are the honest cap's**, at openings that climb from their leaf indices and agree. -/
 theorem levelCapPushes_eq {count : ℕ}
@@ -200,7 +200,7 @@ theorem levelCapPushes_eq {count : ℕ}
           (Hints.climbSteps (2 ^ depth + o.leafIndex) (merkleLeafDigest o.leaf) o.path).2)
         ((capStepsOf depth (depth - cd) phase).foldl (fun (a : Array Digest) step ↦
           (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2)
-          (Array.replicate (2 * 2 ^ cd) (Vector.replicate 4 0)))).toList.flatMap Hints.digestCells),
+          (Array.replicate (2 * 2 ^ cd) (Vector.replicate 4 0)))).toList.flatMap digestCells),
        ("merkle_cap_active", ((capStepsOf depth (depth - cd) phase).foldl
           (fun (a : Array E) step ↦ a.set! (step.1 / 2) 1) (Array.replicate (2 ^ cd) 0)).toList)] := by
     rw [levelCapPushes, hcd, List.foldl_map, capStepsOf, List.flatMap_map]

@@ -7,18 +7,18 @@ public import LeanVM.Cost.Bounds.FastPath
 
 The price of one step of the halting loop (`stepVec.c135`): the code table's lookup, the
 instruction (`executeWithShared.c137`, `executeWith` as compiled), its memory reads, each a binary
-search in the memory table (`gLogTable.c193`, `findLane.c194`), and Keccak-f for `KECCAK`.
+search in the memory table (`gLogTable.c191`, `findLane.c192`), and Keccak-f for `KECCAK`.
 
 * **`keccakRound_cost`**: one Keccak round (`keccakRoundShared.c158`) at most `13955`;
   **`keccakF_cost`**: Keccak-f[1600], `24` rounds, at most `335259` (≈ `2^18.35`);
-* `readCells_cost`: thirteen reads and offsets, `13·(O + R) + 6466`; `readFirstCells_cost`, the
-  first `count ≤ 13` of them (`KECCAK`'s written cells), `13·(O + R) + 6640`;
+* `readFirstCells_cost`: the first `count ≤ 13` of thirteen reads and offsets (`KECCAK`'s cells),
+  `13·(O + R) + 6640`;
 * `executeXor_cost` … `executeKeccak_cost`, **`executeWith_cost`**: one instruction with reads of
-  price at most `R`, at most `26R + 362900` (`KECCAK` the worst; `MUL` `3R + 1117`);
+  price at most `R`, at most `26R + 363100` (`KECCAK` the worst; `MUL` `3R + 1117`);
 * `findLane_cost` (`28 + 36·(log₂(hi − lo) + 1)`), `gLogTable_cost` (`81 + 36·log₂|t|`),
   `memRead_cost` (`111 + 36·log₂|memT|`), on tables of word-sized pairs (`WordTable`);
-* **`stepVec_cost`**: one step at most `366000 + 36·log₂|codeT| + 936·log₂|memT|`; at
-  `|memT| = |codeT| = 2^32`, `397104 ≈ 2^18.60`.
+* **`stepVec_cost`**: one step at most `366200 + 36·log₂|codeT| + 936·log₂|memT|`; at
+  `|memT| = |codeT| = 2^32`, `397304 ≈ 2^18.60`.
 
 Library: `listFoldl_le_sum` (a closure's price depending on the element), `bind_cost`,
 `finRangeFrom_cost` (the others: `Bounds/ListLib.lean`, `Bounds/FieldLib.lean`).
@@ -174,24 +174,24 @@ theorem WordTable.getD_fst {t : Array (ℕ × ℕ)} (ht : WordTable t) (i : ℕ)
       simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega : t.size ≤ i)]
     rw [this]; norm_num
 
-/-- **The binary search** (`findLane.c194`) over `[lo, hi)`: `36` per halving, `28` at most at
+/-- **The binary search** (`findLane.c192`) over `[lo, hi)`: `36` per halving, `28` at most at
 the end. -/
-theorem findLane_cost (hP : Includes P Auto.LeanVM.Extraction.Fast.findLane.c194.costDeps)
+theorem findLane_cost (hP : Includes P Auto.LeanVM.Extraction.Fast.findLane.c192.costDeps)
     (t : Array (ℕ × ℕ)) (ht : WordTable t) (key : ℕ) (hkey : key < 2 ^ 64) (lo hi : ℕ)
     (hlo : lo ≤ hi) (hhi : hi ≤ t.size) :
-    machineCost P Auto.LeanVM.Extraction.Fast.findLane.c194.costIdx [encodeValue t, encodeValue key, encodeValue lo, encodeValue hi] ≤
+    machineCost P Auto.LeanVM.Extraction.Fast.findLane.c192.costIdx [encodeValue t, encodeValue key, encodeValue lo, encodeValue hi] ≤
       28 + 36 * (Nat.log2 (hi - lo) + 1) := by
   have hs := ht.1
   have := le_of_halving (fun x : ℕ × ℕ ↦ x.1 ≤ x.2 ∧ x.2 ≤ t.size) (fun x ↦ x.2 - x.1)
-    (fun x ↦ machineCost P Auto.LeanVM.Extraction.Fast.findLane.c194.costIdx
+    (fun x ↦ machineCost P Auto.LeanVM.Extraction.Fast.findLane.c192.costIdx
       [encodeValue t, encodeValue key, encodeValue x.1, encodeValue x.2]) 36 28
     (fun x hx h0 ↦ by
-      rw [Auto.LeanVM.Extraction.Fast.findLane.c194.costEq P hP, limbs_of_lt (by omega : x.1 < 2 ^ 64),
+      rw [Auto.LeanVM.Extraction.Fast.findLane.c192.costEq P hP, limbs_of_lt (by omega : x.1 < 2 ^ 64),
         limbs_of_lt (by omega : x.2 < 2 ^ 64)]
       simp only [show ¬ x.1 < x.2 by omega, ↓reduceDIte]
       omega)
     (fun x hx hpos ↦ by
-      rw [Auto.LeanVM.Extraction.Fast.findLane.c194.costEq P hP, limbs_of_lt (by omega : x.1 < 2 ^ 64),
+      rw [Auto.LeanVM.Extraction.Fast.findLane.c192.costEq P hP, limbs_of_lt (by omega : x.1 < 2 ^ 64),
         limbs_of_lt (by omega : x.2 < 2 ^ 64), limbs_of_lt (by omega : x.1 + x.2 < 2 ^ 64),
         limbs_of_lt (ht.getD_fst _), limbs_of_lt hkey,
         limbs_of_lt (by omega : (x.1 + x.2) / 2 < 2 ^ 64),
@@ -252,8 +252,8 @@ end Generic
 section ReadCells
 open Auto.LeanVM.Semantics
 
-/-- One cell set in the cells' function, rebuilt (`readFirstCells.c178.lam0.lam0.lam0`, which
-`readCells` shares): at most `384`. -/
+/-- One cell set in the cells' function, rebuilt (`readFirstCells.c178.lam0.lam0.lam0`): at most
+`384`. -/
 theorem readCellsSet_cost (hP : Includes P readFirstCells.c178.lam0.lam0.lam0.costDeps) (c : Fin 13) (v : E)
     (rest : Fin 13 → E) :
     appCost P (.closure readFirstCells.c178.lam0.lam0.lam0.costIdx [encodeValue c, encodeValue v]) [encodeValue rest] ≤
@@ -287,39 +287,9 @@ variable (read : K → Option E) (readVal : MachineValue) (hread : ∀ a, RunsAp
   (R : ℕ) (hR : ∀ a : K, appCost P readVal [encodeValue a] ≤ R)
 
 include hread hR in
-/-- **`readCells`** (`readCells.c185`): thirteen reads and offsets (at most `R`, `O` each), the
-cells' function rebuilt per cell: at most `13·(O + R) + 6466`. -/
-theorem readCells_cost (hP : Includes P readCells.c185.costDeps) (fp : K) (offset : Fin 13 → K)
-    (offsetVal : MachineValue) (hoff : ∀ a, RunsApp P offsetVal [encodeValue a] (encodeValue (offset a))) (O : ℕ)
-    (hO : ∀ a : Fin 13, appCost P offsetVal [encodeValue a] ≤ O) :
-    machineCost P readCells.c185.costIdx [readVal, encodeValue fp, offsetVal] ≤ 13 * (O + R) + 6466 := by
-  rw [readCells.c185.costEq P hP read readVal hread fp offset offsetVal hoff]
-  have h1 := ofFnFrom_cost P (by includes) (by norm_num) _ (.closure readFirstCells.c178.lam1.costIdx [])
-    (fun x ↦ RunsApp.of_spec (readFirstCells.c178.lam1.costSpec P (by includes) x)) 7
-    (fun x ↦ by
-      simp only [appCost_fn, List.nil_append, List.length_nil]
-      rw [readFirstCells.c178.lam1.costEq P (by includes)]; omega) 0 (by omega)
-  have h2 := finRangeFrom_cost P (by includes) 13 (by norm_num) 0 (by omega)
-  have h3 := foldr_cost P (by includes) _ (.closure readCells.c185.lam0.costIdx [readVal, encodeValue fp, offsetVal])
-    (fun x y ↦ RunsApp.of_spec (readCells.c185.lam0.costSpec P (by includes) read readVal hread fp offset
-      offsetVal hoff x y)) (O + R + 447) (some fun _ ↦ 0) (List.finRange 13)
-    (fun c _ acc ↦ by
-      simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-      rw [readCells.c185.lam0.costEq P (by includes) read readVal hread fp offset offsetVal hoff]
-      have := bind_cost P (by includes) _ (.closure readFirstCells.c178.lam0.lam0.costIdx [encodeValue c, encodeValue acc])
-        (fun x ↦ RunsApp.of_spec (readFirstCells.c178.lam0.lam0.costSpec P (by includes) c acc x)) 399
-        (readCellsBind_cost P (by includes) c acc) (read (fp * offset c))
-      have := hO c
-      have := hR (fp * offset c)
-      omega)
-  rw [ofFnFrom_length]
-  simp only [List.length_finRange] at h3
-  omega
-
-include hread hR in
 /-- **`readFirstCells`** (`readFirstCells.c178`): of the thirteen cells, the first `count ≤ 13`
-read as `readCells` reads them, each test of a cell's index one more step: at most
-`13·(O + R) + 6640`. -/
+read, each a read and an offset (at most `R`, `O` each), a test of its index and the cells'
+function rebuilt: at most `13·(O + R) + 6640`. -/
 theorem readFirstCells_cost (hP : Includes P readFirstCells.c178.costDeps) (fp : K) (offset : Fin 13 → K)
     (offsetVal : MachineValue) (hoff : ∀ a, RunsApp P offsetVal [encodeValue a] (encodeValue (offset a))) (O : ℕ)
     (hO : ∀ a : Fin 13, appCost P offsetVal [encodeValue a] ≤ O) (count : ℕ) (hcount : count ≤ 13) :
@@ -726,13 +696,13 @@ theorem keccakOutput_cost (hP : Includes P executeWithShared.c137.costDeps) (oou
     (readFirstCells read r.fp (fun c ↦ LeanVM.Parameters.g ^ c.val * oout) outCells.cellCount)
   omega
 
-/-- The input cells' offsets (`keccakInOffset.c309` through `lam6`): at most `206`. -/
+/-- The input cells' offsets (`keccakInputCellOffset.c186`, through `lam6`): at most `206`. -/
 theorem keccakInOffset_cost (hP : Includes P executeWithShared.c137.costDeps) (om : Fin 4 → K)
     (otail ob8 ocap : K) (c : Fin 13) :
     machineCost P executeWithShared.c137.lam6.costIdx [encodeValue om, encodeValue otail, encodeValue ob8, encodeValue ocap, encodeValue c] ≤
       206 := by
   rw [executeWithShared.c137.lam6.costEq P (by includes),
-    keccakInputCellOffset.c188.costEq P (by includes) om _
+    keccakInputCellOffset.c186.costEq P (by includes) om _
       (fun a ↦ RunsApp.of_spec (executeWithShared.c137.lam6.lam0.costSpec P (by includes) om a))]
   have hc := c.isLt
   simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil,
@@ -747,21 +717,21 @@ theorem keccakInOffset_cost (hP : Includes P executeWithShared.c137.costDeps) (o
     omega
 
 include hread hR in
-/-- `KECCAK`: at most twenty-six reads, Keccak-f once: at most `26R + 362900`. -/
+/-- `KECCAK`: at most twenty-six reads, Keccak-f once: at most `26R + 363100`. -/
 theorem executeKeccak_cost (hP : Includes P executeWithShared.c137.costDeps) (r : Registers K)
     (om : Fin 4 → K) (otail ob8 ocap oout : K) (inOdd outOdd : Bool) (outCells : KeccakOutputCells) :
     machineCost P executeWithShared.c137.costIdx
       [readVal, encodeValue r,
         encodeValue (LeanIsaInstruction.keccak om otail ob8 ocap oout inOdd outOdd outCells)] ≤
-      26 * R + 362900 := by
+      26 * R + 363100 := by
   rw [executeWithShared.c137.costEq_keccak P hP read readVal hread]
-  have h1 := readCells_cost P read readVal hread R hR (by includes) r.fp _
+  have h1 := readFirstCells_cost P read readVal hread R hR (by includes) r.fp _
     (.closure executeWithShared.c137.lam6.costIdx [encodeValue om, encodeValue otail, encodeValue ob8, encodeValue ocap])
     (fun c ↦ RunsApp.of_spec (executeWithShared.c137.lam6.costSpec P (by includes) om otail ob8 ocap c))
     210 (fun c ↦ by
       simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
       have := keccakInOffset_cost P hP om otail ob8 ocap c
-      omega)
+      omega) 13 le_rfl
   have h2 := bind_cost P (by includes) _
     (.closure executeWithShared.c137.lam5.costIdx
       [encodeValue oout, encodeValue inOdd, encodeValue outOdd, encodeValue outCells, readVal, encodeValue r])
@@ -773,15 +743,15 @@ theorem executeKeccak_cost (hP : Includes P executeWithShared.c137.costDeps) (r 
       simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
       have := keccakOutput_cost P read readVal hread R hR hP oout inOdd outOdd outCells r input
       omega)
-    (readCells read r.fp (keccakInputCellOffset om otail ob8 ocap))
+    (readFirstCells read r.fp (keccakInputCellOffset om otail ob8 ocap) 13)
   omega
 
 include hread hR in
 /-- **One instruction** (`executeWithShared.c137`, `executeWith` as compiled), each read at most
-`R`: at most `26R + 362900` (`KECCAK` the worst). -/
+`R`: at most `26R + 363100` (`KECCAK` the worst). -/
 theorem executeWith_cost (hP : Includes P executeWithShared.c137.costDeps) (r : Registers K)
     (i : LeanIsaInstruction) :
-    machineCost P executeWithShared.c137.costIdx [readVal, encodeValue r, encodeValue i] ≤ 26 * R + 362900 := by
+    machineCost P executeWithShared.c137.costIdx [readVal, encodeValue r, encodeValue i] ≤ 26 * R + 363100 := by
   cases i with
   | xor oA oB oC => have := executeXor_cost P read readVal hread R hR hP r oA oB oC; omega
   | mulNative oA oB oC => have := executeMul_cost P read readVal hread R hR hP r oA oB oC; omega
@@ -798,12 +768,12 @@ end Execute
 section Step
 open Auto.LeanVM.Extraction.Fast
 
-/-- **An address lookup** (`gLogTable.c193`): a binary search over the table, at most
+/-- **An address lookup** (`gLogTable.c191`): a binary search over the table, at most
 `81 + 36·log₂|t|`. -/
-theorem gLogTable_cost (hP : Includes P gLogTable.c193.costDeps) (t : Array (ℕ × ℕ)) (ht : WordTable t)
+theorem gLogTable_cost (hP : Includes P gLogTable.c191.costDeps) (t : Array (ℕ × ℕ)) (ht : WordTable t)
     (κ : ℕ) (hκ : κ < 64) (a : K) :
-    machineCost P gLogTable.c193.costIdx [encodeValue t, encodeValue κ, encodeValue a] ≤ 81 + 36 * Nat.log2 t.size := by
-  rw [gLogTable.c193.costEq P hP]
+    machineCost P gLogTable.c191.costIdx [encodeValue t, encodeValue κ, encodeValue a] ≤ 81 + 36 * Nat.log2 t.size := by
+  rw [gLogTable.c191.costEq P hP]
   have hkey : a.lane.toNat < 2 ^ 64 := UInt64.toNat_lt _
   have := findLane_cost P (by includes) t ht _ hkey 0 t.size (by omega) le_rfl
   rw [Nat.sub_zero] at this
@@ -829,18 +799,18 @@ theorem memRead_cost (hP : Includes P stepVec.c135.lam0.lam0.costDeps) (memT : A
     (gLogTable memT κ a) (fun i _ ↦ by
       simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
       rw [stepVec.c135.lam0.lam0.lam0.costEq P (by includes), limbs_shift hκ,
-        limbs_of_lt (by omega : κ < 2 ^ 64), Auto.Vector.get.c192.costEq P (by includes)]
+        limbs_of_lt (by omega : κ < 2 ^ 64), Auto.Vector.get.c190.costEq P (by includes)]
       omega)
   omega
 
 /-- **One step** (`stepVec.c135`): the code table's lookup, the instruction, its reads (each a
-lookup in the memory table): at most `366000 + 36·log₂|codeT| + 936·log₂|memT|`. -/
+lookup in the memory table): at most `366200 + 36·log₂|codeT| + 936·log₂|memT|`. -/
 theorem stepVec_cost (hP : Includes P stepVec.c135.costDeps) (memT codeT : Array (ℕ × ℕ))
     (hm : WordTable memT) (hc : WordTable codeT) (prog : Semantics.LeanIsaProgram) {κ : ℕ} (hκ :
         κ < 64)
     (mem : Vector E (2 ^ κ)) (r : Registers K) :
     machineCost P stepVec.c135.costIdx [encodeValue memT, encodeValue codeT, encodeValue prog, encodeValue κ, encodeValue mem, encodeValue r] ≤
-      366000 + 36 * Nat.log2 codeT.size + 936 * Nat.log2 memT.size := by
+      366200 + 36 * Nat.log2 codeT.size + 936 * Nat.log2 memT.size := by
   rw [stepVec.c135.costEq P hP]
   have hls : prog.logSize < 64 := by have := prog.logSize_le; unfold maxLogBytecode at this; omega
   have h1 := gLogTable_cost P (by includes) codeT hc prog.logSize hls r.pc
@@ -851,7 +821,7 @@ theorem stepVec_cost (hP : Includes P stepVec.c135.costDeps) (memT codeT : Array
       rw [stepVec.c135.lam1.costEq P (by includes)])
   have h3 := bind_cost P (by includes) _ (.closure stepVec.c135.lam0.costIdx [encodeValue memT, encodeValue κ, encodeValue mem, encodeValue r])
     (fun i ↦ RunsApp.of_spec (stepVec.c135.lam0.costSpec P (by includes) memT mem r i))
-    (26 * (114 + 36 * Nat.log2 memT.size) + 362914)
+    (26 * (114 + 36 * Nat.log2 memT.size) + 363114)
     (fun i ↦ by
       simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
       rw [stepVec.c135.lam0.costEq P (by includes)]

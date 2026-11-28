@@ -20,6 +20,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol.KeccakHash (digestCells)
 
 @[expose] public section
 
@@ -50,7 +51,7 @@ theorem l5Segs_honest {bytecode : List K} {seed : Digest} {s : NodeStatement} {w
       SameStreams (px c) (Hints.childSlotPushes ((xPlan s w).childSlots.getD c [])) ∧
       SameStreams (ps c) (Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) ∧
       defer c = w.children[c].statement.deferredClaim.cells ∧
-      [(da c).1, (da c).2] = Hints.digestCells w.children[c].statement.claims.daDigest ∧
+      [(da c).1, (da c).2] = digestCells w.children[c].statement.claims.daDigest ∧
       SameStreams (pv c) (Hints.childHints bytecode seed w.children[c])) :
     SameStreams ((List.range' 0 w.children.length).flatMap fun c =>
       l5Seg (ex c) (es c) (px c) (ps c) (defer c) (da c) (pv c)) (childSeg bytecode seed s w) := by

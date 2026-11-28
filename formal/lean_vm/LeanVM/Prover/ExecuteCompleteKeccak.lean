@@ -54,7 +54,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
   obtain ⟨inp, hinp, f, hf, u, hu, hr⟩ := hex
   simp [guard] at hu hr
-  rw [readCells_eq_some_iff] at hinp
+  rw [readAllCells_eq_some_iff] at hinp
   obtain ⟨hf1, -⟩ := (readFirstCells_eq_some_iff _ _ _ _ _).mp hf
   unfold KeccakCellsRelation at hu
   generalize hO : cellsOfState (keccakF1600 (stateOfCells inp inOdd)) outOdd = O at hu

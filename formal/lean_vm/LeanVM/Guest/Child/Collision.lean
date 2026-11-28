@@ -396,7 +396,7 @@ theorem openingsCollide_of_step {bytecode : List K} {seed : Digest} {child : Chi
   rw [hstep2, ← List.map_prod_right_eq_zip] at hd
   obtain ⟨a, ha, b, hb, l, hla, hlb, hne, hk⟩ := climbsCollide_of_not_agree hlen
     (fun o ho ↦ hps _ (List.mem_map_of_mem ho)) hroot hd
-  exact ⟨phase, hphase, a, ha, b, hb, l, hla, hlb, hne, hk⟩
+  exact ⟨phase, hphase, a, ha, b, hb, l, hla, hlb, And.intro hne hk⟩
 
 /-- **A child's openings agree in the caps, or its proof exhibits a Keccak-256 collision**: at
 every query step of its deferring verifier's run the step's openings agree wherever they meet, or

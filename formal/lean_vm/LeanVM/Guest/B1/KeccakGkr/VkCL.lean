@@ -51,7 +51,7 @@ structure Mem (rd : Reader) (B curE chiE olE zvE slE tbE : ℕ) (ls : ℕ → �
 variable {D}
 
 theorem op_getD (h : D.Ok) {i : ℕ} (hi : i < D.τ) : D.op.getD i 0 = D.chis.getD i 0 := by
-  rw [op_eq, List.take_append_drop, List.getD_append _ _ _ _ (by rw [inst_length h]; exact hi),
+  rw [op_eq, List.getD_append _ _ _ _ (by rw [inst_length h]; exact hi),
     inst_getD h hi]
 
 theorem c0_point_seg (h : D.Ok) : D.c0.point.getD (D.τ - 4) 0 = D.seg.getD 0 0 := by

@@ -58,9 +58,9 @@ theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVar
     (fun a ha => by simp [BytecodeClaim.cells, (hsh a ha).2, hb]) r8 c hc
   simp only [hKids, List.getElem_map]
   refine ⟨hf, hd, ?_, ?_, p7, p8⟩
-  · have := p6 0 (by simp [B1.Digest.digestCells])
+  · have := p6 0 (by simp [digestCells])
     rwa [loadHolds_mul_gen_pow, Nat.add_zero] at this
-  · have := p6 1 (by simp [B1.Digest.digestCells])
+  · have := p6 1 (by simp [digestCells])
     rwa [loadHolds_mul_gen_pow] at this
 
 set_option maxRecDepth 100000 in

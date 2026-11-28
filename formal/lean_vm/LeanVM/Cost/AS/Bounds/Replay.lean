@@ -61,18 +61,18 @@ staying within `2^D`. -/
   fwdGetPrice D W + 687 * D + (32 + 2 * W) * (D + 1) + 130
 
 open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
-theorem fwdGet_le (hP : Includes P Auto.LeanVM.Extraction.Fast.SortedMap.get?.c415.costDeps)
+theorem fwdGet_le (hP : Includes P Auto.LeanVM.Extraction.Fast.SortedMap.get?.c413.costDeps)
     (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
     (m : SortedMap (List UInt64) LeanVM.Semantics.KeccakState) (hg : smGood m)
     (hN : smWeightSum m < 2 ^ D) (k : List UInt64) (hk : k.length = 25) :
-    machineCost P Auto.LeanVM.Extraction.Fast.SortedMap.get?.c415.costIdx
+    machineCost P Auto.LeanVM.Extraction.Fast.SortedMap.get?.c413.costIdx
       [encodeValue m, encodeValue k] ≤ fwdGetPrice D W := by
   obtain ⟨hlev, hsz⟩ := smGood_levels_le hg hN
   have hget := getList_cost P (compareWords_cost P (by includes) (by includes)) (by includes) _ _ _
-    (SortedMap.get?.c415.costEq P hP)
-    (SortedMap.get?.c415.lam0.costEq P (by includes))
-    (fun k l ↦ RunsApp.of_spec (SortedMap.get?.c415.lam0.costSpec P (by includes) k l))
-    (searchIn.c417.costEq P (by includes))
+    (SortedMap.get?.c413.costEq P hP)
+    (SortedMap.get?.c413.lam0.costEq P (by includes))
+    (fun k l ↦ RunsApp.of_spec (SortedMap.get?.c413.lam0.costSpec P (by includes) k l))
+    (searchIn.c415.costEq P (by includes))
     m (2 ^ D) W hW (fun l hl ↦ (hsz l hl).1.trans (hsz l hl).2) k
   rw [Nat.log2_two_pow, hk, show 40 + 26 * 25 + 9 * W = 690 + 9 * W by omega] at hget
   have := Nat.mul_le_mul_right (20 + (690 + 9 * W) * (D + 2)) hlev
@@ -103,7 +103,7 @@ theorem fwdStep_amortized (hP : Includes P fwdStepC.costDeps) (D W : ℕ)
     simp only [fwdStep, Vector.size_toArray]
     have hx : x.toList.length = 25 := by simp
     have hget := fwdGet_le P (by includes) D W hW m hg hN x.toList hx
-    rw [Auto.LeanVM.Extraction.Fast.insertIfNew.c414.costEq P (by includes)]
+    rw [Auto.LeanVM.Extraction.Fast.insertIfNew.c412.costEq P (by includes)]
     unfold fwdStepPrice
     by_cases hc : m.contains x.toList = true
     · simp only [insertIfNew, hc, ↓reduceIte]
@@ -113,11 +113,11 @@ theorem fwdStep_amortized (hP : Includes P fwdStepC.costDeps) (D W : ℕ)
     · simp only [insertIfNew, hc, Bool.false_eq_true, ↓reduceIte]
       obtain ⟨h1, h2⟩ := smGood_insert hg x.toList y
       refine ⟨⟨h1, keysIn_insert hQ (show ListKey 25 x.toList from hx.le) y, by omega⟩, ?_⟩
-      rw [Auto.LeanVM.Extraction.Fast.SortedMap.insert.c418.costEq P (by includes)]
+      rw [Auto.LeanVM.Extraction.Fast.SortedMap.insert.c416.costEq P (by includes)]
       have hcarry := carryList_amortized P (compareWords_cost P (by includes) (by includes)) _ _ _
-        (carry.c419.costEq_nil P (by includes)) (carry.c419.costEq_cons P (by includes))
-        (Level.merge.c420.costEq P (by includes))
-        ⟨mergeNewer.c421.costEq_nil P (by includes), mergeNewer.c421.costEq_cons P (by includes)⟩
+        (carry.c417.costEq_nil P (by includes)) (carry.c417.costEq_cons P (by includes))
+        (Level.merge.c418.costEq P (by includes))
+        ⟨mergeNewer.c419.costEq_nil P (by includes), mergeNewer.c419.costEq_cons P (by includes)⟩
         25 D W hW m hg hQ hN
         ⟨1, #[(x.toList, y)], by simp [Ascending]⟩ rfl rfl
         (fun e he ↦ by simp at he; rw [he]; exact hx.le)
@@ -203,20 +203,20 @@ theorem fwdF_cost (hP : Includes P fwdFC.costDeps) (D W : ℕ)
 
 open LeanVM.Protocol.KeccakHash in
 open LeanVM.Cost.Auto.LeanVM.Protocol.KeccakHash in
-/-- A lane of a block (`littleEndianLane.c431`), lane `i < 17`: at most `16778`. -/
-theorem littleEndianLane_cost (hP : Includes P littleEndianLane.c431.costDeps) (bytes : List UInt8)
+/-- A lane of a block (`littleEndianLane.c429`), lane `i < 17`: at most `16778`. -/
+theorem littleEndianLane_cost (hP : Includes P littleEndianLane.c429.costDeps) (bytes : List UInt8)
     (i : ℕ) (hi : i < 17) :
-    machineCost P littleEndianLane.c431.costIdx [encodeValue bytes, encodeValue i] ≤ 16778 := by
-  rw [littleEndianLane.c431.costEq P hP]
+    machineCost P littleEndianLane.c429.costIdx [encodeValue bytes, encodeValue i] ≤ 16778 := by
+  rw [littleEndianLane.c429.costEq P hP]
   have h1 := rangeLoop_cost P (by includes) 8 [] (by norm_num)
   have h2 := listFoldl_le P (by includes) _
-    (.closure littleEndianLane.c431.lam0.costIdx [encodeValue bytes, encodeValue i])
-    (fun acc k ↦ RunsApp.of_spec (littleEndianLane.c431.lam0.costSpec P (by includes) bytes i acc k))
+    (.closure littleEndianLane.c429.lam0.costIdx [encodeValue bytes, encodeValue i])
+    (fun acc k ↦ RunsApp.of_spec (littleEndianLane.c429.lam0.costSpec P (by includes) bytes i acc k))
     2069 (fun _ ↦ True) (List.range 8) 0 trivial (fun acc _ k hk ↦ by
       refine ⟨trivial, ?_⟩
       have hk8 := List.mem_range.1 hk
       rw [appCost_fn, List.cons_append, List.cons_append, List.nil_append,
-        littleEndianLane.c431.lam0.costEq P (by includes),
+        littleEndianLane.c429.lam0.costEq P (by includes),
         limbs_of_lt (by omega : 8 * i < 2 ^ 64), limbs_of_lt (by omega : i < 2 ^ 64),
         limbs_of_lt (by omega : 8 * i + k < 2 ^ 64), limbs_of_lt (by omega : k < 2 ^ 64),
         limbs_of_lt (by omega : 8 * k < 2 ^ 64)]
@@ -228,22 +228,22 @@ theorem littleEndianLane_cost (hP : Includes P littleEndianLane.c431.costDeps) (
 
 open LeanVM.Protocol.KeccakHash in
 open LeanVM.Cost.Auto.LeanVM.Protocol.KeccakHash in
-/-- **One block absorbed** (`absorbBlockWith.c429`): at most the permutation's price `B` and
+/-- **One block absorbed** (`absorbBlockWith.c427`): at most the permutation's price `B` and
 `420300`. -/
-theorem absorbBlockWith_cost (hP : Includes P absorbBlockWith.c429.costDeps)
+theorem absorbBlockWith_cost (hP : Includes P absorbBlockWith.c427.costDeps)
     (π : LeanVM.Semantics.KeccakState → Option LeanVM.Semantics.KeccakState) (πVal : MachineValue)
     (hπ : ∀ a, RunsApp P πVal [encodeValue a] (encodeValue (π a))) (B : ℕ)
     (hB : ∀ a : LeanVM.Semantics.KeccakState, appCost P πVal [encodeValue a] ≤ B) (s : LeanVM.Semantics.KeccakState)
     (block : List UInt8) :
-    machineCost P absorbBlockWith.c429.costIdx [πVal, encodeValue s, encodeValue block] ≤
+    machineCost P absorbBlockWith.c427.costIdx [πVal, encodeValue s, encodeValue block] ≤
       B + 420300 := by
-  rw [absorbBlockWith.c429.costEq P hP π πVal hπ, ofFnFrom_length]
+  rw [absorbBlockWith.c427.costEq P hP π πVal hπ, ofFnFrom_length]
   have h1 := ofFnFrom_cost P (by includes) (n := 25) (by norm_num) _
-    (.closure absorbBlockWith.c429.lam0.costIdx [encodeValue s, encodeValue block])
-    (fun j ↦ RunsApp.of_spec (absorbBlockWith.c429.lam0.costSpec P (by includes) s block j)) 16792
+    (.closure absorbBlockWith.c427.lam0.costIdx [encodeValue s, encodeValue block])
+    (fun j ↦ RunsApp.of_spec (absorbBlockWith.c427.lam0.costSpec P (by includes) s block j)) 16792
     (fun j ↦ by
       rw [appCost_fn, List.cons_append, List.cons_append, List.nil_append,
-        absorbBlockWith.c429.lam0.costEq P (by includes),
+        absorbBlockWith.c427.lam0.costEq P (by includes),
         limbs_of_lt (by omega : (j : ℕ) < 2 ^ 64)]
       simp only [List.length_cons, List.length_nil]
       split_ifs with hj
@@ -257,38 +257,38 @@ theorem absorbBlockWith_cost (hP : Includes P absorbBlockWith.c429.costDeps)
 
 open LeanVM.Protocol.KeccakHash in
 open LeanVM.Cost.Auto.LeanVM.Protocol.KeccakHash in
-/-- **The absorption of `k` whole blocks and the padded last one** (`absorbWith.c428`), the data
+/-- **The absorption of `k` whole blocks and the padded last one** (`absorbWith.c426`), the data
 below `136·(k + 1)` bytes: `B + 430000` per block. -/
-theorem absorbWith_cost (hP : Includes P absorbWith.c428.costDeps)
+theorem absorbWith_cost (hP : Includes P absorbWith.c426.costDeps)
     (π : LeanVM.Semantics.KeccakState → Option LeanVM.Semantics.KeccakState) (πVal : MachineValue)
     (hπ : ∀ a, RunsApp P πVal [encodeValue a] (encodeValue (π a))) (B : ℕ)
     (hB : ∀ a : LeanVM.Semantics.KeccakState, appCost P πVal [encodeValue a] ≤ B) :
     ∀ (k : ℕ) (s : LeanVM.Semantics.KeccakState) (data : List UInt8), k < 2 ^ 63 →
       data.length < 136 * (k + 1) →
-      machineCost P absorbWith.c428.costIdx [πVal, encodeValue k, encodeValue s, encodeValue data] ≤
+      machineCost P absorbWith.c426.costIdx [πVal, encodeValue k, encodeValue s, encodeValue data] ≤
         (k + 1) * (B + 430000) := by
   intro k
   induction k with
   | zero =>
     intro s data _ hd
-    rw [absorbWith.c428.costEq P hP π πVal hπ, limbs_of_lt (by norm_num : (0 : ℕ) < 2 ^ 64)]
+    rw [absorbWith.c426.costEq P hP π πVal hπ, limbs_of_lt (by norm_num : (0 : ℕ) < 2 ^ 64)]
     have h1 := padBlock_cost P (by includes) data (by omega)
     have h2 := absorbBlockWith_cost P (by includes) π πVal hπ B hB s (padBlock data)
     simp only [Nat.rec_zero]
     omega
   | succ k ih =>
     intro s data hk hd
-    rw [absorbWith.c428.costEq P hP π πVal hπ]
+    rw [absorbWith.c426.costEq P hP π πVal hπ]
     dsimp only
     rw [limbs_of_lt (by omega : k + 1 < 2 ^ 64)]
     have h1 := take_cost P (by includes) rate data (by rw [rate_eq]; norm_num)
     have h2 := absorbBlockWith_cost P (by includes) π πVal hπ B hB s (data.take rate)
-    have h3 := bind_cost P (by includes) _ (.closure 433 [encodeValue k, πVal, encodeValue data])
-      (fun st ↦ RunsApp.of_spec (absorbWith.c428.lam0.costSpec P (by includes) k π πVal hπ data st))
+    have h3 := bind_cost P (by includes) _ (.closure 431 [encodeValue k, πVal, encodeValue data])
+      (fun st ↦ RunsApp.of_spec (absorbWith.c426.lam0.costSpec P (by includes) k π πVal hπ data st))
       ((k + 1) * (B + 430000) + 2100) (fun st ↦ by
         rw [appCost_fn, List.cons_append, List.cons_append, List.cons_append, List.nil_append,
-          show (433 : ℕ) = absorbWith.c428.lam0.costIdx from rfl,
-          absorbWith.c428.lam0.costEq P (by includes) k π πVal hπ]
+          show (431 : ℕ) = absorbWith.c426.lam0.costIdx from rfl,
+          absorbWith.c426.lam0.costEq P (by includes) k π πVal hπ]
         have := drop_cost P (by includes) rate data (by rw [rate_eq]; norm_num)
         have := ih st (data.drop rate) (by omega) (by simp only [List.length_drop, rate_eq]; omega)
         simp only [List.length_cons, List.length_nil, rate_eq] at *
@@ -312,17 +312,17 @@ theorem hashLam_cost (hP : Includes P hashMC.lam0.costDeps) (D W : ℕ)
 theorem length_toBytes (a : K) : a.toBytes.length = 8 := by
   simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
 
-/-- Keccak-256 through a good index's closure (`keccak256With.c426` with `hashMC.lam0`), a message
+/-- Keccak-256 through a good index's closure (`keccak256With.c424` with `hashMC.lam0`), a message
 of `L < 2^60` bytes. -/
-theorem keccakIdx_cost (hP : Includes P Auto.LeanVM.Protocol.KeccakHash.keccak256With.c426.costDeps)
+theorem keccakIdx_cost (hP : Includes P Auto.LeanVM.Protocol.KeccakHash.keccak256With.c424.costDeps)
     (hL : Includes P hashMC.lam0.costDeps) (D W : ℕ)
     (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
     (M : SortedMap (List UInt64) LeanVM.Semantics.KeccakState) (hg : smGood M)
     (hN : smWeightSum M < 2 ^ D) (m : List UInt8) (hm : m.length < 2 ^ 60) :
-    machineCost P Auto.LeanVM.Protocol.KeccakHash.keccak256With.c426.costIdx
+    machineCost P Auto.LeanVM.Protocol.KeccakHash.keccak256With.c424.costIdx
       [.closure hashMC.lam0.costIdx [encodeValue M], encodeValue m] ≤
       (m.length / 136 + 1) * (fwdLookupPrice D W + 430004) + 8 * m.length + 85 := by
-  rw [Auto.LeanVM.Protocol.KeccakHash.keccak256With.c426.costEq P hP
+  rw [Auto.LeanVM.Protocol.KeccakHash.keccak256With.c424.costEq P hP
     (fwdF M) _ (fun x ↦ RunsApp.of_spec (hashMC.lam0.costSpec P hL M x)),
     limbs_of_lt (by omega : m.length < 2 ^ 64),
     limbs_of_lt (by rw [LeanVM.Cost.Bounds.rate_eq]; norm_num : LeanVM.Protocol.KeccakHash.rate < 2 ^ 64)]
@@ -333,25 +333,25 @@ theorem keccakIdx_cost (hP : Includes P Auto.LeanVM.Protocol.KeccakHash.keccak25
     (Vector.replicate 25 0) m (by rw [LeanVM.Cost.Bounds.rate_eq]; omega)
     (by rw [LeanVM.Cost.Bounds.rate_eq]; omega)
   have hb := bind_cost P (by includes) _
-    (.closure Auto.LeanVM.Protocol.KeccakHash.keccak256With.c426.lam0.costIdx [])
-    (fun st ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.KeccakHash.keccak256With.c426.lam0.costSpec P
+    (.closure Auto.LeanVM.Protocol.KeccakHash.keccak256With.c424.lam0.costIdx [])
+    (fun st ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.KeccakHash.keccak256With.c424.lam0.costSpec P
       (by includes) st)) 36 (fun st ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Protocol.KeccakHash.keccak256With.c426.lam0.costEq P (by includes)]
+          Auto.LeanVM.Protocol.KeccakHash.keccak256With.c424.lam0.costEq P (by includes)]
         rfl) (LeanVM.Protocol.KeccakHash.absorbWith (fwdF M)
           (m.length / LeanVM.Protocol.KeccakHash.rate) (Vector.replicate 25 0) m)
   rw [LeanVM.Cost.Bounds.rate_eq] at ha hb ⊢
   rw [show fwdLookupPrice D W + 4 + 430000 = fwdLookupPrice D W + 430004 by omega] at ha
   omega
 
-/-- **The extractor's seed** (`seedWithHash.c537` as `extractLC` calls it: the IV hashed through a
+/-- **The extractor's seed** (`seedWithHash.c535` as `extractLC` calls it: the IV hashed through a
 closure over the index of the `N` queries, then one lookup), for `N < 2^D`. -/
 theorem extractSeed_cost (hP : Includes P extractLC.costDeps) (D W : ℕ)
     (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
     (qs : List (Common.PermutationQuery LeanVM.Semantics.KeccakState × LeanVM.Semantics.KeccakState))
     (hq : qs.length < 2 ^ D) (bytecode : List K) (hb : bytecode.length ≤ 2 ^ 34)
     (pd : LeanVM.Protocol.Digest) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.seedWithHash.c537.costIdx
+    machineCost P Auto.LeanVM.Protocol.Verifier.seedWithHash.c535.costIdx
       [.closure extractLC.lam1.costIdx [encodeValue (fwdIndex qs)],
         .closure hashMC.lam0.costIdx [encodeValue (fwdIndex qs)], encodeValue bytecode,
         encodeValue pd] ≤
@@ -369,15 +369,15 @@ theorem extractSeed_cost (hP : Includes P extractLC.costDeps) (D W : ℕ)
       bytecode.flatMap K.toBytes).length = 9 + 8 * bytecode.length := by
     rw [List.length_append, versionTag_eq, List.length_flatMap]
     simp [length_toBytes, List.sum_replicate, Nat.mul_comm]
-  rw [Auto.LeanVM.Protocol.Verifier.seedWithHash.c537.costEq P (by includes) _ _ hH
+  rw [Auto.LeanVM.Protocol.Verifier.seedWithHash.c535.costEq P (by includes) _ _ hH
     (fwdF (fwdIndex qs)) _ hF,
-    Auto.LeanVM.Protocol.Verifier.fiatShamirIvWithHash.c541.costEq P (by includes) _ _ hH]
+    Auto.LeanVM.Protocol.Verifier.fiatShamirIvWithHash.c539.costEq P (by includes) _ _ hH]
   have h1 := map_cost P (by includes) _
-    (.closure Auto.LeanVM.Protocol.Verifier.fiatShamirIvWithHash.c541.lam0.costIdx [])
-    (fun a ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Verifier.fiatShamirIvWithHash.c541.lam0.costSpec P
+    (.closure Auto.LeanVM.Protocol.Verifier.fiatShamirIvWithHash.c539.lam0.costIdx [])
+    (fun a ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Verifier.fiatShamirIvWithHash.c539.lam0.costSpec P
       (by includes) a)) 337 bytecode (fun a _ ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Protocol.Verifier.fiatShamirIvWithHash.c541.lam0.costEq P (by includes)]
+          Auto.LeanVM.Protocol.Verifier.fiatShamirIvWithHash.c539.lam0.costEq P (by includes)]
         have := LeanVM.Cost.Bounds.wordBytes_cost P (by includes) a.lane
         simp only [List.length_nil]
         omega)
@@ -397,20 +397,20 @@ theorem extractSeed_cost (hP : Includes P extractLC.costDeps) (D W : ℕ)
     simp only [List.length_singleton]
     omega
   have h5 := bind_cost P (by includes) _
-    (.closure Auto.LeanVM.Protocol.Verifier.seedWithHash.c537.lam0.costIdx
+    (.closure Auto.LeanVM.Protocol.Verifier.seedWithHash.c535.lam0.costIdx
       [.closure hashMC.lam0.costIdx [encodeValue (fwdIndex qs)], encodeValue pd])
-    (fun iv ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Verifier.seedWithHash.c537.lam0.costSpec P
+    (fun iv ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Verifier.seedWithHash.c535.lam0.costSpec P
       (by includes) (fwdF (fwdIndex qs)) _ hF pd iv)) (fwdLookupPrice D W + 900) (fun iv ↦ by
         rw [appCost_fn, List.cons_append, List.cons_append, List.nil_append,
-          Auto.LeanVM.Protocol.Verifier.seedWithHash.c537.lam0.costEq P (by includes) _ _ hF,
-          Auto.LeanVM.Protocol.Compile.seedInput.c539.costEq P (by includes), ofFnFrom_length]
+          Auto.LeanVM.Protocol.Verifier.seedWithHash.c535.lam0.costEq P (by includes) _ _ hF,
+          Auto.LeanVM.Protocol.Compile.seedInput.c537.costEq P (by includes), ofFnFrom_length]
         have := ofFnFrom_cost P (by includes) (n := 25) (by norm_num) _
-          (.closure Auto.LeanVM.Protocol.Compile.seedInput.c539.lam0.costIdx
+          (.closure Auto.LeanVM.Protocol.Compile.seedInput.c537.lam0.costIdx
             [encodeValue iv, encodeValue pd])
-          (fun j ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Compile.seedInput.c539.lam0.costSpec P
+          (fun j ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Compile.seedInput.c537.lam0.costSpec P
             (by includes) iv pd j)) 16 (fun j ↦ by
               rw [appCost_fn, List.cons_append, List.cons_append, List.nil_append,
-                Auto.LeanVM.Protocol.Compile.seedInput.c539.lam0.costEq P (by includes),
+                Auto.LeanVM.Protocol.Compile.seedInput.c537.lam0.costEq P (by includes),
                 limbs_of_lt (by omega : (j : ℕ) < 2 ^ 64)]
               simp only [List.length_cons, List.length_nil]
               split_ifs <;> omega) 0 (Nat.zero_le _)
@@ -424,11 +424,11 @@ theorem extractSeed_cost (hP : Includes P extractLC.costDeps) (D W : ℕ)
         fwdLookupPrice D W + 430004 := by ring
   omega
 
-/-- The public input's digest (`publicInputDigest.c544`). -/
-theorem publicInputDigest_cost (hP : Includes P Auto.LeanVM.publicInputDigest.c544.costDeps)
+/-- The public input's digest (`publicInputDigest.c542`). -/
+theorem publicInputDigest_cost (hP : Includes P Auto.LeanVM.publicInputDigest.c542.costDeps)
     (input : LeanVM.Semantics.PublicInput) :
-    machineCost P Auto.LeanVM.publicInputDigest.c544.costIdx [encodeValue input] ≤ 200 := by
-  rw [Auto.LeanVM.publicInputDigest.c544.costEq P hP, Auto.Fin.ofNat.c129.costEq P (by includes),
+    machineCost P Auto.LeanVM.publicInputDigest.c542.costIdx [encodeValue input] ≤ 200 := by
+  rw [Auto.LeanVM.publicInputDigest.c542.costEq P hP, Auto.Fin.ofNat.c129.costEq P (by includes),
     Auto.Fin.ofNat.c129.costEq P (by includes), Auto.Fin.ofNat.c129.costEq P (by includes),
     Auto.Fin.ofNat.c129.costEq P (by includes)]
   rw [limbs_of_lt (by norm_num : (0 : ℕ) < 2 ^ 64), limbs_of_lt (by norm_num : (1 : ℕ) < 2 ^ 64),
@@ -508,14 +508,14 @@ theorem absorbNonce_ok {π : LeanVM.Semantics.KeccakState → Option LeanVM.Sema
       have := (duplex_some hd).1
       exact ⟨by simp [this], by simp [this]⟩
 
-/-- The waiting scalars' lanes (`pendingLanes.c523`): at most `382`. -/
-theorem pendingLanes_cost (hP : Includes P pendingLanes.c523.costDeps) (sp : Sponge) (h : SpOk sp) :
-    machineCost P pendingLanes.c523.costIdx [encodeValue sp.pending] ≤ 382 := by
-  rw [pendingLanes.c523.costEq P hP]
-  have h1 := map_cost P (by includes) _ (.closure pendingLanes.c523.lam0.costIdx [])
-    (fun a ↦ RunsApp.of_spec (pendingLanes.c523.lam0.costSpec P (by includes) a)) 25 sp.pending
+/-- The waiting scalars' lanes (`pendingLanes.c521`): at most `382`. -/
+theorem pendingLanes_cost (hP : Includes P pendingLanes.c521.costDeps) (sp : Sponge) (h : SpOk sp) :
+    machineCost P pendingLanes.c521.costIdx [encodeValue sp.pending] ≤ 382 := by
+  rw [pendingLanes.c521.costEq P hP]
+  have h1 := map_cost P (by includes) _ (.closure pendingLanes.c521.lam0.costIdx [])
+    (fun a ↦ RunsApp.of_spec (pendingLanes.c521.lam0.costSpec P (by includes) a)) 25 sp.pending
     (fun a ha ↦ by
-      rw [appCost_fn, List.nil_append, pendingLanes.c523.lam0.costEq P (by includes)]
+      rw [appCost_fn, List.nil_append, pendingLanes.c521.lam0.costEq P (by includes)]
       obtain ⟨e, t⟩ := a
       have := h.2 _ ha
       dsimp only at this ⊢
@@ -530,15 +530,15 @@ theorem pendingLanes_cost (hP : Includes P pendingLanes.c523.costDeps) (sp : Spo
     simp only [List.length_map]
     omega
 
-/-- A permutation's input (`duplexInput.c521`): at most `16312`. -/
-theorem duplexInput_cost (hP : Includes P duplexInput.c521.costDeps) (sp : Sponge) (h : SpOk sp) :
-    machineCost P duplexInput.c521.costIdx [encodeValue sp] ≤ 16312 := by
-  rw [duplexInput.c521.costEq P hP, ofFnFrom_length]
+/-- A permutation's input (`duplexInput.c519`): at most `16312`. -/
+theorem duplexInput_cost (hP : Includes P duplexInput.c519.costDeps) (sp : Sponge) (h : SpOk sp) :
+    machineCost P duplexInput.c519.costIdx [encodeValue sp] ≤ 16312 := by
+  rw [duplexInput.c519.costEq P hP, ofFnFrom_length]
   have := ofFnFrom_cost P (by includes) (n := 25) (by norm_num) _
-    (.closure duplexInput.c521.lam0.costIdx [encodeValue sp])
-    (fun j ↦ RunsApp.of_spec (duplexInput.c521.lam0.costSpec P (by includes) sp j)) 635
+    (.closure duplexInput.c519.lam0.costIdx [encodeValue sp])
+    (fun j ↦ RunsApp.of_spec (duplexInput.c519.lam0.costSpec P (by includes) sp j)) 635
     (fun j ↦ by
-      rw [appCost_fn, List.singleton_append, duplexInput.c521.lam0.costEq P (by includes),
+      rw [appCost_fn, List.singleton_append, duplexInput.c519.lam0.costEq P (by includes),
         limbs_of_lt (by omega : (j : ℕ) < 2 ^ 64)]
       simp only [List.length_singleton]
       split_ifs with hj
@@ -556,39 +556,39 @@ variable (π : LeanVM.Semantics.KeccakState → Option LeanVM.Semantics.KeccakSt
   (hB : ∀ a : LeanVM.Semantics.KeccakState, appCost P πVal [encodeValue a] ≤ B)
 
 include hπ hB in
-/-- **A permutation** (`duplex.c519`): `B + 16340`. -/
-theorem duplex_cost (hP : Includes P duplex.c519.costDeps) (sp : Sponge) (h : SpOk sp) :
-    machineCost P duplex.c519.costIdx [πVal, encodeValue sp] ≤ B + 16340 := by
-  rw [duplex.c519.costEq P hP π πVal hπ]
+/-- **A permutation** (`duplex.c517`): `B + 16340`. -/
+theorem duplex_cost (hP : Includes P duplex.c517.costDeps) (sp : Sponge) (h : SpOk sp) :
+    machineCost P duplex.c517.costIdx [πVal, encodeValue sp] ≤ B + 16340 := by
+  rw [duplex.c517.costEq P hP π πVal hπ]
   have h1 := duplexInput_cost P (by includes) sp h
   have h2 := hB (duplexInput sp)
-  have h3 := bind_cost P (by includes) _ (.closure duplex.c519.lam0.costIdx [encodeValue sp])
-    (fun st ↦ RunsApp.of_spec (duplex.c519.lam0.costSpec P (by includes) sp st)) 11
+  have h3 := bind_cost P (by includes) _ (.closure duplex.c517.lam0.costIdx [encodeValue sp])
+    (fun st ↦ RunsApp.of_spec (duplex.c517.lam0.costSpec P (by includes) sp st)) 11
     (fun st ↦ by
-      rw [appCost_fn, List.singleton_append, duplex.c519.lam0.costEq P (by includes)]
+      rw [appCost_fn, List.singleton_append, duplex.c517.lam0.costEq P (by includes)]
       rfl) (π (duplexInput sp))
   omega
 
 include hπ hB in
-/-- **A scalar absorbed** (`absorb.c517`): `B + 16500`. -/
-theorem absorb_cost (hP : Includes P absorb.c517.costDeps) (sp : Sponge) (x : E) (tag : ℕ)
+/-- **A scalar absorbed** (`absorb.c515`): `B + 16500`. -/
+theorem absorb_cost (hP : Includes P absorb.c515.costDeps) (sp : Sponge) (x : E) (tag : ℕ)
     (h : SpOk sp) :
-    machineCost P absorb.c517.costIdx [πVal, encodeValue sp, encodeValue x, encodeValue tag] ≤
+    machineCost P absorb.c515.costIdx [πVal, encodeValue sp, encodeValue x, encodeValue tag] ≤
       B + 16500 := by
-  rw [absorb.c517.costEq P hP π πVal hπ, limbs_of_lt (by have := h.1; omega : sp.pending.length < 2 ^ 64),
+  rw [absorb.c515.costEq P hP π πVal hπ, limbs_of_lt (by have := h.1; omega : sp.pending.length < 2 ^ 64),
     limbs_of_lt (by unfold rateScalars; norm_num : rateScalars < 2 ^ 64)]
   have h1 := length_cost P (by includes) sp.pending (by have := h.1; omega)
   have h0 := h.1
   have hr : rateScalars = 4 := rfl
   have hlam : ∀ (o : Option Sponge), (∀ a, o = some a → a.pending.length ≤ 4) →
       machineCost P Auto.Option.bind.c47.costIdx [encodeValue o,
-        .closure absorb.c517.lam0.costIdx [encodeValue x, encodeValue tag]] ≤ 77 := by
+        .closure absorb.c515.lam0.costIdx [encodeValue x, encodeValue tag]] ≤ 77 := by
     intro o ho
-    have := bind_le P (by includes) _ (.closure absorb.c517.lam0.costIdx [encodeValue x, encodeValue tag])
-      (fun a ↦ RunsApp.of_spec (absorb.c517.lam0.costSpec P (by includes) x tag a)) o 71
+    have := bind_le P (by includes) _ (.closure absorb.c515.lam0.costIdx [encodeValue x, encodeValue tag])
+      (fun a ↦ RunsApp.of_spec (absorb.c515.lam0.costSpec P (by includes) x tag a)) o 71
       (fun a ha ↦ by
         rw [appCost_fn, List.cons_append, List.cons_append, List.nil_append,
-          absorb.c517.lam0.costEq P (by includes)]
+          absorb.c515.lam0.costEq P (by includes)]
         have := append_cost P (by includes) a.pending [(x, tag)]
         have := ho a ha
         simp only [List.length_cons, List.length_nil]
@@ -602,41 +602,41 @@ theorem absorb_cost (hP : Includes P absorb.c517.costDeps) (sp : Sponge) (x : E)
     omega
 
 include hπ hB in
-/-- **A challenge squeezed** (`squeeze.c527`): `B + 16400`. -/
-theorem squeeze_cost (hP : Includes P squeeze.c527.costDeps) (sp : Sponge) (h : SpOk sp) :
-    machineCost P squeeze.c527.costIdx [πVal, encodeValue sp] ≤ B + 16400 := by
-  rw [squeeze.c527.costEq P hP π πVal hπ]
+/-- **A challenge squeezed** (`squeeze.c525`): `B + 16400`. -/
+theorem squeeze_cost (hP : Includes P squeeze.c525.costDeps) (sp : Sponge) (h : SpOk sp) :
+    machineCost P squeeze.c525.costIdx [πVal, encodeValue sp] ≤ B + 16400 := by
+  rw [squeeze.c525.costEq P hP π πVal hπ]
   cases hg : sp.ground with
   | some g => dsimp only; omega
   | none =>
     dsimp only
     have h1 := duplex_cost P π πVal hπ B hB (by includes) sp h
-    have h2 := bind_cost P (by includes) _ (.closure squeeze.c527.lam0.costIdx [])
-      (fun d ↦ RunsApp.of_spec (squeeze.c527.lam0.costSpec P (by includes) d)) 20
+    have h2 := bind_cost P (by includes) _ (.closure squeeze.c525.lam0.costIdx [])
+      (fun d ↦ RunsApp.of_spec (squeeze.c525.lam0.costSpec P (by includes) d)) 20
       (fun d ↦ by
-        rw [appCost_fn, List.nil_append, squeeze.c527.lam0.costEq P (by includes)]
+        rw [appCost_fn, List.nil_append, squeeze.c525.lam0.costEq P (by includes)]
         rfl) (duplex π sp)
     omega
 
 include hπ hB in
-/-- **A grinding nonce absorbed and permuted** (`absorbNonce.c531`): `2·B + 33000`. -/
-theorem absorbNonce_cost (hP : Includes P absorbNonce.c531.costDeps) (sp : Sponge) (n : E)
+/-- **A grinding nonce absorbed and permuted** (`absorbNonce.c529`): `2·B + 33000`. -/
+theorem absorbNonce_cost (hP : Includes P absorbNonce.c529.costDeps) (sp : Sponge) (n : E)
     (h : SpOk sp) :
-    machineCost P absorbNonce.c531.costIdx [πVal, encodeValue sp, encodeValue n] ≤
+    machineCost P absorbNonce.c529.costIdx [πVal, encodeValue sp, encodeValue n] ≤
       2 * B + 33000 := by
-  rw [absorbNonce.c531.costEq P hP π πVal hπ]
+  rw [absorbNonce.c529.costEq P hP π πVal hπ]
   have h1 := absorb_cost P π πVal hπ B hB (by includes) sp n dsPowNonce h
-  have h2 := bind_le P (by includes) _ (.closure absorbNonce.c531.lam0.costIdx [πVal])
-    (fun a ↦ RunsApp.of_spec (absorbNonce.c531.lam0.costSpec P (by includes) π πVal hπ a))
+  have h2 := bind_le P (by includes) _ (.closure absorbNonce.c529.lam0.costIdx [πVal])
+    (fun a ↦ RunsApp.of_spec (absorbNonce.c529.lam0.costSpec P (by includes) π πVal hπ a))
     (LeanVM.Protocol.Compile.absorb π sp n dsPowNonce) (B + 16400)
     (fun a ha ↦ by
-      rw [appCost_fn, List.singleton_append, absorbNonce.c531.lam0.costEq P (by includes) π πVal hπ]
+      rw [appCost_fn, List.singleton_append, absorbNonce.c529.lam0.costEq P (by includes) π πVal hπ]
       have := duplex_cost P π πVal hπ B hB (by includes) a
         (absorb_ok h (by unfold dsPowNonce; norm_num) ha)
-      have := bind_cost P (by includes) _ (.closure absorbNonce.c531.lam0.lam0.costIdx [])
-        (fun d ↦ RunsApp.of_spec (absorbNonce.c531.lam0.lam0.costSpec P (by includes) d)) 34
+      have := bind_cost P (by includes) _ (.closure absorbNonce.c529.lam0.lam0.costIdx [])
+        (fun d ↦ RunsApp.of_spec (absorbNonce.c529.lam0.lam0.costSpec P (by includes) d)) 34
         (fun d ↦ by
-          rw [appCost_fn, List.nil_append, absorbNonce.c531.lam0.lam0.costEq P (by includes)]
+          rw [appCost_fn, List.nil_append, absorbNonce.c529.lam0.lam0.costEq P (by includes)]
           rfl) (duplex π a)
       simp only [List.length_singleton]
       omega)
@@ -658,32 +658,32 @@ variable (F : LeanVM.Semantics.KeccakState → Option LeanVM.Semantics.KeccakSta
   (hB : ∀ a : LeanVM.Semantics.KeccakState, appCost P FVal [encodeValue a] ≤ B)
 
 include hF hB in
-/-- **The skeleton's replay** (`skelReplayP.c514`), the permutation's closure at most `B`: per
+/-- **The skeleton's replay** (`skelReplayP.c512`), the permutation's closure at most `B`: per
 operation at most two permutations, `34000`, and `11` per root read so far (`R` bounds the roots
 and the operations). -/
-theorem skelReplay_cost (hP : Includes P skelReplayP.c514.costDeps) (R : ℕ) :
+theorem skelReplay_cost (hP : Includes P skelReplayP.c512.costDeps) (R : ℕ) :
     ∀ (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) (s : VerifierProgramState),
       s.roots.length + sk.length ≤ R → SpOk s.sponge →
-      machineCost P skelReplayP.c514.costIdx [FVal, encodeValue sk, encodeValue s] ≤
+      machineCost P skelReplayP.c512.costIdx [FVal, encodeValue sk, encodeValue s] ≤
         sk.length * (2 * B + 34000 + 11 * R) + 9 := by
   intro sk
   induction sk with
-  | nil => intro s _ _; rw [skelReplayP.c514.costEq P hP F FVal hF]; simp
+  | nil => intro s _ _; rw [skelReplayP.c512.costEq P hP F FVal hF]; simp
   | cons op tail ih =>
     intro s hR hs
     simp only [List.length_cons] at hR ⊢
     have hmul : (tail.length + 1) * (2 * B + 34000 + 11 * R) =
         tail.length * (2 * B + 34000 + 11 * R) + (2 * B + 34000 + 11 * R) := by ring
     have hmap : ∀ (s' : VerifierProgramState),
-        machineCost P Auto.Option.map.c90.costIdx [.closure skelReplayP.c514.lam4.costIdx [],
+        machineCost P Auto.Option.map.c90.costIdx [.closure skelReplayP.c512.lam4.costIdx [],
           encodeValue (LeanVM.Protocol.EndToEnd.Sound.skelReplayP F tail s')] ≤ 23 := by
       intro s'
-      have := optionMap_cost P (by includes) _ (.closure skelReplayP.c514.lam4.costIdx [])
-        (fun r ↦ RunsApp.of_spec (skelReplayP.c514.lam4.costSpec P (by includes) r)) 15
+      have := optionMap_cost P (by includes) _ (.closure skelReplayP.c512.lam4.costIdx [])
+        (fun r ↦ RunsApp.of_spec (skelReplayP.c512.lam4.costSpec P (by includes) r)) 15
         (LeanVM.Protocol.EndToEnd.Sound.skelReplayP F tail s')
-        (fun r _ ↦ by rw [appCost_fn, List.nil_append, skelReplayP.c514.lam4.costEq P (by includes)]; rfl)
+        (fun r _ ↦ by rw [appCost_fn, List.nil_append, skelReplayP.c512.lam4.costEq P (by includes)]; rfl)
       omega
-    rw [skelReplayP.c514.costEq P hP F FVal hF]
+    rw [skelReplayP.c512.costEq P hP F FVal hF]
     cases op with
     | read =>
       dsimp only
@@ -693,25 +693,25 @@ theorem skelReplay_cost (hP : Includes P skelReplayP.c514.costDeps) (R : ℕ) :
         rcases hg : s.sponge.ground with _ | g
         · dsimp only
           have h1 := absorb_cost P F FVal hF B hB (by includes) s.sponge x dsObserve hs
-          have h2 := bind_le P (by includes) _ (.closure 516 [encodeValue x, encodeValue xs,
+          have h2 := bind_le P (by includes) _ (.closure 514 [encodeValue x, encodeValue xs,
               encodeValue tail, FVal, encodeValue s])
-            (fun sp ↦ RunsApp.of_spec (skelReplayP.c514.lam1.costSpec P (by includes) x xs tail F FVal
+            (fun sp ↦ RunsApp.of_spec (skelReplayP.c512.lam1.costSpec P (by includes) x xs tail F FVal
               hF s sp))
             (LeanVM.Protocol.Compile.absorb F s.sponge x dsObserve)
             (tail.length * (2 * B + 34000 + 11 * R) + 9 + 60)
             (fun sp hsp ↦ by
-              rw [appCost_fn, show (516 : ℕ) = skelReplayP.c514.lam1.costIdx from rfl]
+              rw [appCost_fn, show (514 : ℕ) = skelReplayP.c512.lam1.costIdx from rfl]
               simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-              rw [skelReplayP.c514.lam1.costEq P (by includes) x xs tail F FVal hF]
+              rw [skelReplayP.c512.lam1.costEq P (by includes) x xs tail F FVal hF]
               have h3 := ih { sponge := sp, stream := xs, openings := s.openings, roots := s.roots }
                 (by dsimp only; omega) (absorb_ok hs (by unfold dsObserve; norm_num) hsp)
               have h4 := optionMap_cost P (by includes) _
-                (.closure skelReplayP.c514.lam0.costIdx [encodeValue x])
-                (fun r ↦ RunsApp.of_spec (skelReplayP.c514.lam0.costSpec P (by includes) x r)) 18
+                (.closure skelReplayP.c512.lam0.costIdx [encodeValue x])
+                (fun r ↦ RunsApp.of_spec (skelReplayP.c512.lam0.costSpec P (by includes) x r)) 18
                 (LeanVM.Protocol.EndToEnd.Sound.skelReplayP F tail
                   { sponge := sp, stream := xs, openings := s.openings, roots := s.roots })
                 (fun r _ ↦ by
-                  rw [appCost_fn, List.singleton_append, skelReplayP.c514.lam0.costEq P (by includes)]
+                  rw [appCost_fn, List.singleton_append, skelReplayP.c512.lam0.costEq P (by includes)]
                   rfl)
               omega)
           omega
@@ -719,23 +719,23 @@ theorem skelReplay_cost (hP : Includes P skelReplayP.c514.costDeps) (R : ℕ) :
     | sample =>
       dsimp only
       have h1 := squeeze_cost P F FVal hF B hB (by includes) s.sponge hs
-      have h2 := bind_le P (by includes) _ (.closure 526 [encodeValue tail, FVal, encodeValue s])
-        (fun c ↦ RunsApp.of_spec (skelReplayP.c514.lam3.costSpec P (by includes) tail F FVal hF s c))
+      have h2 := bind_le P (by includes) _ (.closure 524 [encodeValue tail, FVal, encodeValue s])
+        (fun c ↦ RunsApp.of_spec (skelReplayP.c512.lam3.costSpec P (by includes) tail F FVal hF s c))
         (LeanVM.Protocol.Compile.squeeze F s.sponge)
         (tail.length * (2 * B + 34000 + 11 * R) + 9 + 60)
         (fun c hc ↦ by
-          rw [appCost_fn, show (526 : ℕ) = skelReplayP.c514.lam3.costIdx from rfl]
+          rw [appCost_fn, show (524 : ℕ) = skelReplayP.c512.lam3.costIdx from rfl]
           simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-          rw [skelReplayP.c514.lam3.costEq P (by includes) tail F FVal hF]
+          rw [skelReplayP.c512.lam3.costEq P (by includes) tail F FVal hF]
           have h3 := ih { sponge := c.2, stream := s.stream, openings := s.openings, roots := s.roots }
             (by dsimp only; omega) (squeeze_ok hs hc)
           have h4 := optionMap_cost P (by includes) _
-            (.closure skelReplayP.c514.lam2.costIdx [encodeValue c])
-            (fun r ↦ RunsApp.of_spec (skelReplayP.c514.lam2.costSpec P (by includes) c r)) 19
+            (.closure skelReplayP.c512.lam2.costIdx [encodeValue c])
+            (fun r ↦ RunsApp.of_spec (skelReplayP.c512.lam2.costSpec P (by includes) c r)) 19
             (LeanVM.Protocol.EndToEnd.Sound.skelReplayP F tail
               { sponge := c.2, stream := s.stream, openings := s.openings, roots := s.roots })
             (fun r _ ↦ by
-              rw [appCost_fn, List.singleton_append, skelReplayP.c514.lam2.costEq P (by includes)]
+              rw [appCost_fn, List.singleton_append, skelReplayP.c512.lam2.costEq P (by includes)]
               rfl)
           omega)
       omega
@@ -747,16 +747,16 @@ theorem skelReplay_cost (hP : Includes P skelReplayP.c514.costDeps) (R : ℕ) :
         rcases hg : s.sponge.ground with _ | g
         · dsimp only
           have h1 := absorbNonce_cost P F FVal hF B hB (by includes) s.sponge x hs
-          have h2 := bind_le P (by includes) _ (.closure 530 [encodeValue xs, encodeValue tail, FVal,
+          have h2 := bind_le P (by includes) _ (.closure 528 [encodeValue xs, encodeValue tail, FVal,
               encodeValue s])
-            (fun c ↦ RunsApp.of_spec (skelReplayP.c514.lam5.costSpec P (by includes) xs tail F FVal hF
+            (fun c ↦ RunsApp.of_spec (skelReplayP.c512.lam5.costSpec P (by includes) xs tail F FVal hF
               s c))
             (LeanVM.Protocol.Compile.absorbNonce F s.sponge x)
             (tail.length * (2 * B + 34000 + 11 * R) + 9 + 60)
             (fun c hc ↦ by
-              rw [appCost_fn, show (530 : ℕ) = skelReplayP.c514.lam5.costIdx from rfl]
+              rw [appCost_fn, show (528 : ℕ) = skelReplayP.c512.lam5.costIdx from rfl]
               simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-              rw [skelReplayP.c514.lam5.costEq P (by includes) xs tail F FVal hF]
+              rw [skelReplayP.c512.lam5.costEq P (by includes) xs tail F FVal hF]
               have h3 := ih { sponge := c.2, stream := xs, openings := s.openings, roots := s.roots }
                 (by dsimp only; omega) (absorbNonce_ok hc)
               have h4 := hmap { sponge := c.2, stream := xs, openings := s.openings, roots := s.roots }
@@ -772,30 +772,30 @@ theorem skelReplay_cost (hP : Includes P skelReplayP.c514.costDeps) (R : ℕ) :
         rcases hg : s.sponge.ground with _ | g
         · dsimp only
           have h1 := absorb_cost P F FVal hF B hB (by includes) s.sponge x0 dsObserve hs
-          have h2 := bind_le P (by includes) _ (.closure 535 [encodeValue x1, encodeValue xs,
+          have h2 := bind_le P (by includes) _ (.closure 533 [encodeValue x1, encodeValue xs,
               encodeValue x0, encodeValue height, encodeValue width, encodeValue tail, FVal,
               encodeValue s])
-            (fun sp ↦ RunsApp.of_spec (skelReplayP.c514.lam7.costSpec P (by includes) x1 xs x0 height
+            (fun sp ↦ RunsApp.of_spec (skelReplayP.c512.lam7.costSpec P (by includes) x1 xs x0 height
               width tail F FVal hF s sp))
             (LeanVM.Protocol.Compile.absorb F s.sponge x0 dsObserve)
             (tail.length * (2 * B + 34000 + 11 * R) + 9 + B + 16700 + 11 * s.roots.length)
             (fun sp0 hsp0 ↦ by
-              rw [appCost_fn, show (535 : ℕ) = skelReplayP.c514.lam7.costIdx from rfl]
+              rw [appCost_fn, show (533 : ℕ) = skelReplayP.c512.lam7.costIdx from rfl]
               simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-              rw [skelReplayP.c514.lam7.costEq P (by includes) x1 xs x0 height width tail F FVal hF]
+              rw [skelReplayP.c512.lam7.costEq P (by includes) x1 xs x0 height width tail F FVal hF]
               have hok0 := absorb_ok hs (by unfold dsObserve; norm_num) hsp0
               have h3 := absorb_cost P F FVal hF B hB (by includes) sp0 x1 dsObserve hok0
-              have h4 := bind_le P (by includes) _ (.closure skelReplayP.c514.lam6.costIdx
+              have h4 := bind_le P (by includes) _ (.closure skelReplayP.c512.lam6.costIdx
                   [encodeValue x1, encodeValue xs, encodeValue x0, encodeValue height,
                     encodeValue width, encodeValue tail, FVal, encodeValue s])
-                (fun sp ↦ RunsApp.of_spec (skelReplayP.c514.lam6.costSpec P (by includes) x1 xs x0
+                (fun sp ↦ RunsApp.of_spec (skelReplayP.c512.lam6.costSpec P (by includes) x1 xs x0
                   height width tail F FVal hF s sp))
                 (LeanVM.Protocol.Compile.absorb F sp0 x1 dsObserve)
                 (tail.length * (2 * B + 34000 + 11 * R) + 9 + 130 + 11 * s.roots.length)
                 (fun sp1 hsp1 ↦ by
                   rw [appCost_fn]
                   simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-                  rw [skelReplayP.c514.lam6.costEq P (by includes) x1 xs x0 height width tail F FVal hF]
+                  rw [skelReplayP.c512.lam6.costEq P (by includes) x1 xs x0 height width tail F FVal hF]
                   have h5 := digestOfScalars_cost P (by includes) (x0, x1)
                   have h6 := append_cost P (by includes) s.roots
                     [(LeanVM.Protocol.KeccakHash.digestFromHalves (x0, x1), height, width)]
@@ -972,11 +972,11 @@ section Skeleton
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Cost.Auto.LeanVM.Protocol.EndToEnd.Sound
 
-/-- `grindingBits` (`grindingBits.c450`), a numerator below `2^128`: at most `1900`. -/
-theorem grindingBits_cost (hP : Includes P Auto.LeanVM.Protocol.Compile.grindingBits.c450.costDeps)
+/-- `grindingBits` (`grindingBits.c448`), a numerator below `2^128`: at most `1900`. -/
+theorem grindingBits_cost (hP : Includes P Auto.LeanVM.Protocol.Compile.grindingBits.c448.costDeps)
     (n : ℕ) (hn : n < 2 ^ 128 := by omega) :
-    machineCost P Auto.LeanVM.Protocol.Compile.grindingBits.c450.costIdx [encodeValue n] ≤ 1900 := by
-  rw [Auto.LeanVM.Protocol.Compile.grindingBits.c450.costEq P hP]
+    machineCost P Auto.LeanVM.Protocol.Compile.grindingBits.c448.costIdx [encodeValue n] ≤ 1900 := by
+  rw [Auto.LeanVM.Protocol.Compile.grindingBits.c448.costEq P hP]
   have hl1 : limbCount n ≤ 3 := limbs_le_wl (E := 128) (by omega)
   have hs : securityBits = 125 := rfl
   rw [hs, limbs_of_lt (by norm_num : (125 : ℕ) < 2 ^ 64), limbs_of_lt (by norm_num : 128 - 125 < 2 ^ 64)]
@@ -1003,10 +1003,10 @@ theorem grindingBits_le (n : ℕ) (hn : n < 2 ^ 128) : grindingBits n ≤ 128 :=
       · exact (Nat.log2_lt (by omega)).2 (by omega)
     omega
 
-/-- A grind's skeleton (`skGrind.c448`): at most `11`. -/
-theorem skGrind_cost (hP : Includes P skGrind.c448.costDeps) (bits : ℕ) (hb : bits < 2 ^ 64 := by omega) :
-    machineCost P skGrind.c448.costIdx [encodeValue bits] ≤ 11 := by
-  rw [skGrind.c448.costEq P hP, limbs_of_lt hb]
+/-- A grind's skeleton (`skGrind.c446`): at most `11`. -/
+theorem skGrind_cost (hP : Includes P skGrind.c446.costDeps) (bits : ℕ) (hb : bits < 2 ^ 64 := by omega) :
+    machineCost P skGrind.c446.costIdx [encodeValue bits] ≤ 11 := by
+  rw [skGrind.c446.costEq P hP, limbs_of_lt hb]
   split_ifs <;> omega
 
 theorem length_skGrind (bits : ℕ) :
@@ -1020,11 +1020,11 @@ theorem length_skRound (count : ℕ) (b : Bool) :
     have := length_skGrind (grindingBits (count - 1)) <;>
     have := length_skGrind (grindingBits (count - 1 + 1)) <;> omega
 
-/-- A sumcheck round's skeleton (`skRound.c455`): at most `30·count + 2000`. -/
-theorem skRound_cost (hP : Includes P skRound.c455.costDeps) (count : ℕ) (b : Bool)
+/-- A sumcheck round's skeleton (`skRound.c453`): at most `30·count + 2000`. -/
+theorem skRound_cost (hP : Includes P skRound.c453.costDeps) (count : ℕ) (b : Bool)
     (hc : count < 2 ^ 60 := by omega) :
-    machineCost P skRound.c455.costIdx [encodeValue count, encodeValue b] ≤ 30 * count + 2000 := by
-  rw [skRound.c455.costEq P hP]
+    machineCost P skRound.c453.costIdx [encodeValue count, encodeValue b] ≤ 30 * count + 2000 := by
+  rw [skRound.c453.costEq P hP]
   have g1 := grindingBits_cost P (by includes) (count - 1) (by omega)
   have g2 := grindingBits_cost P (by includes) (count - 1 + 1) (by omega)
   have s1 := skGrind_cost P (by includes) (grindingBits (count - 1))
@@ -1045,16 +1045,16 @@ theorem length_skSum (count : ℕ) (eqs : List Bool) :
     have := length_skRound count b
     nlinarith
 
-/-- A sumcheck's skeleton (`skSum.c453`): at most `(52·count + 2100)·|eqs| + 12`. -/
-theorem skSum_cost (hP : Includes P skSum.c453.costDeps) (count : ℕ) (eqs : List Bool)
+/-- A sumcheck's skeleton (`skSum.c451`): at most `(52·count + 2100)·|eqs| + 12`. -/
+theorem skSum_cost (hP : Includes P skSum.c451.costDeps) (count : ℕ) (eqs : List Bool)
     (hc : count < 2 ^ 60 := by omega) :
-    machineCost P skSum.c453.costIdx [encodeValue count, encodeValue eqs] ≤
+    machineCost P skSum.c451.costIdx [encodeValue count, encodeValue eqs] ≤
       (52 * count + 2100) * eqs.length + 12 := by
-  rw [skSum.c453.costEq P hP]
-  have h1 := map_cost P (by includes) _ (.closure skSum.c453.lam0.costIdx [encodeValue count])
-    (fun b ↦ RunsApp.of_spec (skSum.c453.lam0.costSpec P (by includes) count b))
+  rw [skSum.c451.costEq P hP]
+  have h1 := map_cost P (by includes) _ (.closure skSum.c451.lam0.costIdx [encodeValue count])
+    (fun b ↦ RunsApp.of_spec (skSum.c451.lam0.costSpec P (by includes) count b))
     (41 * count + 2040) eqs (fun b _ ↦ by
-      rw [appCost_fn, List.singleton_append, skSum.c453.lam0.costEq P (by includes)]
+      rw [appCost_fn, List.singleton_append, skSum.c451.lam0.costEq P (by includes)]
       have := skRound_cost P (by includes) count b hc
       have := append_cost P (by includes) (LeanVM.Protocol.EndToEnd.Sound.skRound count b)
         [LeanVM.Protocol.EndToEnd.Sound.Op.sample]
@@ -1089,33 +1089,33 @@ theorem skConsts : busBits = 4 ∧ nTrees = 3 ∧ keccakDepth = 12 ∧ keccakSeg
 theorem length_skOod (s : ℕ) : (skOod s).length = s + 2 := by
   simp [skOod, LeanVM.Protocol.EndToEnd.Sound.skGrind, Whir.oodGrindingBits]
 
-/-- The out-of-domain sample's skeleton (`skOod.c447`). -/
-theorem skOod_cost (hP : Includes P skOod.c447.costDeps) (s : ℕ) (hs : s < 2 ^ 60 := by omega) :
-    machineCost P skOod.c447.costIdx [encodeValue s] ≤ 26 * s + 60 := by
+/-- The out-of-domain sample's skeleton (`skOod.c445`). -/
+theorem skOod_cost (hP : Includes P skOod.c445.costDeps) (s : ℕ) (hs : s < 2 ^ 60 := by omega) :
+    machineCost P skOod.c445.costIdx [encodeValue s] ≤ 26 * s + 60 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, c14, -⟩ := skConsts
-  rw [skOod.c447.costEq P hP]
+  rw [skOod.c445.costEq P hP]
   cost_calls [skGrind_cost]
   len_facts [length_skGrind]
   omega
 
 theorem length_skRing : skRing.length = 17 := by decide
 
-/-- Ring switching's skeleton (`skRing.c470`): at most `300`. -/
-theorem skRing_cost (hP : Includes P skRing.c470.costDeps) :
-    machineCost P skRing.c470.costIdx [] ≤ 300 := by
+/-- Ring switching's skeleton (`skRing.c468`): at most `300`. -/
+theorem skRing_cost (hP : Includes P skRing.c468.costDeps) :
+    machineCost P skRing.c468.costIdx [] ≤ 300 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, c10, -, -, -, -, c15, -⟩ := skConsts
-  rw [skRing.c470.costEq P hP]
+  rw [skRing.c468.costEq P hP]
   cost_calls [skGrind_cost]
   len_facts [length_skGrind]
   omega
 
 theorem length_skFoldRound : skFoldRound.length = 7 := by decide
 
-/-- A fold round's skeleton (`skFoldRound.c474`): at most `200`. -/
-theorem skFoldRound_cost (hP : Includes P skFoldRound.c474.costDeps) :
-    machineCost P skFoldRound.c474.costIdx [] ≤ 200 := by
+/-- A fold round's skeleton (`skFoldRound.c472`): at most `200`. -/
+theorem skFoldRound_cost (hP : Includes P skFoldRound.c472.costDeps) :
+    machineCost P skFoldRound.c472.costIdx [] ≤ 200 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, c16, -⟩ := skConsts
-  rw [skFoldRound.c474.costEq P hP]
+  rw [skFoldRound.c472.costEq P hP]
   cost_calls [skGrind_cost]
   len_facts [length_skGrind]
   omega
@@ -1125,12 +1125,12 @@ theorem length_skFoldRounds : ∀ n, (skFoldRounds n).length = 7 * n
   | n + 1 => by
     rw [skFoldRounds, List.length_append, length_skFoldRound, length_skFoldRounds n]; ring
 
-/-- `n` fold rounds' skeleton (`skFoldRounds.c473`): at most `300·n + 5`. -/
-theorem skFoldRounds_cost (hP : Includes P skFoldRounds.c473.costDeps) :
-    ∀ n : ℕ, n < 2 ^ 60 → machineCost P skFoldRounds.c473.costIdx [encodeValue n] ≤ 300 * n + 5
-  | 0, _ => by rw [skFoldRounds.c473.costEq P hP]; simp
+/-- `n` fold rounds' skeleton (`skFoldRounds.c471`): at most `300·n + 5`. -/
+theorem skFoldRounds_cost (hP : Includes P skFoldRounds.c471.costDeps) :
+    ∀ n : ℕ, n < 2 ^ 60 → machineCost P skFoldRounds.c471.costIdx [encodeValue n] ≤ 300 * n + 5
+  | 0, _ => by rw [skFoldRounds.c471.costEq P hP]; simp
   | n + 1, hn => by
-    rw [skFoldRounds.c473.costEq P hP]
+    rw [skFoldRounds.c471.costEq P hP]
     dsimp only
     have := skFoldRounds_cost hP n (by omega)
     have := skFoldRound_cost P (by includes)
@@ -1141,20 +1141,20 @@ theorem skFoldRounds_cost (hP : Includes P skFoldRounds.c473.costDeps) :
 
 theorem length_skBytecodeShare : skBytecodeShare.length ≤ 30 := by decide
 
-/-- The bytecode's share's skeleton (`skBytecodeShare.c456`): at most `9400`. -/
-theorem skBytecodeShare_cost (hP : Includes P skBytecodeShare.c456.costDeps) :
-    machineCost P skBytecodeShare.c456.costIdx [] ≤ 9400 := by
+/-- The bytecode's share's skeleton (`skBytecodeShare.c454`): at most `9400`. -/
+theorem skBytecodeShare_cost (hP : Includes P skBytecodeShare.c454.costDeps) :
+    machineCost P skBytecodeShare.c454.costIdx [] ≤ 9400 := by
   obtain ⟨c1, -⟩ := skConsts
-  rw [skBytecodeShare.c456.costEq P hP]
+  rw [skBytecodeShare.c454.costEq P hP]
   cost_calls [skSum_cost]
   len_facts [length_skSum]
   omega
 
-/-- `productBits` (`productBits.c468`): `5`. -/
-theorem productBits_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.productBits.c468.costDeps) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.productBits.c468.costIdx [] ≤ 5 := by
+/-- `productBits` (`productBits.c466`): `5`. -/
+theorem productBits_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.productBits.c466.costDeps) :
+    machineCost P Auto.LeanVM.Protocol.Verifier.productBits.c466.costIdx [] ≤ 5 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, c11, -⟩ := skConsts
-  rw [Auto.LeanVM.Protocol.Verifier.productBits.c468.costEq P hP]
+  rw [Auto.LeanVM.Protocol.Verifier.productBits.c466.costEq P hP]
   cost_calls []
   omega
 
@@ -1168,13 +1168,13 @@ theorem length_skLayer (n : ℕ) : (skLayer n).length ≤ 6 * n + 140 := by
     List.length_nil] at *
   omega
 
-/-- A Keccak layer's skeleton (`skLayer.c467`), at a point of `n` coordinates. -/
-theorem skLayer_cost (hP : Includes P skLayer.c467.costDeps) (n : ℕ) (hn : n < 2 ^ 50 := by omega) :
-    machineCost P skLayer.c467.costIdx [encodeValue n] ≤ 2600 * n + 40000 := by
+/-- A Keccak layer's skeleton (`skLayer.c465`), at a point of `n` coordinates. -/
+theorem skLayer_cost (hP : Includes P skLayer.c465.costDeps) (n : ℕ) (hn : n < 2 ^ 50 := by omega) :
+    machineCost P skLayer.c465.costIdx [encodeValue n] ≤ 2600 * n + 40000 := by
   obtain ⟨-, -, -, -, -, -, c7, -, -, -, -, c12, -⟩ := skConsts
   have := grindingBits_le (productBits - 1) (by omega)
   have := grindingBits_le 2 (by omega)
-  rw [skLayer.c467.costEq P hP]
+  rw [skLayer.c465.costEq P hP]
   cost_calls [skGrind_cost, grindingBits_cost, skSum_cost, productBits_cost]
   len_facts [length_skGrind, length_skSum]
   omega
@@ -1182,16 +1182,16 @@ theorem skLayer_cost (hP : Includes P skLayer.c467.costDeps) (n : ℕ) (hn : n <
 theorem bitLength_cost' (hP : Includes P bitLengthC.costDeps) (n : ℕ) (hn : n < 2 ^ 64 := by omega) :
     machineCost P bitLengthC.costIdx [encodeValue n] ≤ 771 := bitLength_cost P hP n hn
 
-/-- The largest height (`List.foldl max` with `skTablePhaseL.c461.lam0`): `18·|hs| + 3`. -/
-theorem foldlMax_cost (h1 : Includes P listFoldl.costDeps) (h2 : Includes P Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam0.costDeps)
+/-- The largest height (`List.foldl max` with `skTablePhaseL.c459.lam0`): `18·|hs| + 3`. -/
+theorem foldlMax_cost (h1 : Includes P listFoldl.costDeps) (h2 : Includes P Auto.LeanVM.Extraction.AS.skTablePhaseL.c459.lam0.costDeps)
     (hs : List ℕ) (h : ∀ x ∈ hs, x < 2 ^ 63) :
-    machineCost P listFoldl.costIdx [.closure Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam0.costIdx [], encodeValue 0,
+    machineCost P listFoldl.costIdx [.closure Auto.LeanVM.Extraction.AS.skTablePhaseL.c459.lam0.costIdx [], encodeValue 0,
       encodeValue hs] ≤ 18 * hs.length + 3 := by
-  have := listFoldl_le P h1 (fun a b : ℕ ↦ max a b) (.closure Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam0.costIdx [])
-    (fun a b ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam0.costSpec P h2 a b)) 7
+  have := listFoldl_le P h1 (fun a b : ℕ ↦ max a b) (.closure Auto.LeanVM.Extraction.AS.skTablePhaseL.c459.lam0.costIdx [])
+    (fun a b ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.skTablePhaseL.c459.lam0.costSpec P h2 a b)) 7
     (fun acc ↦ acc < 2 ^ 63) hs 0 (by norm_num)
     (fun acc hacc b hb ↦ ⟨by have := h b hb; omega, by
-      rw [appCost_fn, List.nil_append, Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam0.costEq P h2,
+      rw [appCost_fn, List.nil_append, Auto.LeanVM.Extraction.AS.skTablePhaseL.c459.lam0.costEq P h2,
         limbs_of_lt (by omega : acc < 2 ^ 64), limbs_of_lt (by have := h b hb; omega : b < 2 ^ 64)]
       simp⟩)
   omega
@@ -1205,11 +1205,11 @@ theorem kLen_le (hs : List ℕ) (M : ℕ) (h : ∀ x ∈ hs, x ≤ M) : kLen hs 
   unfold kLen
   exact (min_le_left _ _).trans (getD_le_of hs _ M h)
 
-/-- The Keccak reduction's length (`kLen.c469`), heights of at most `30`: at most `400`. -/
-theorem kLen_cost (hP : Includes P kLen.c469.costDeps) (hs : List ℕ) (hl : hs.length ≤ 6)
-    (h : ∀ x ∈ hs, x ≤ 30) : machineCost P kLen.c469.costIdx [encodeValue hs] ≤ 400 := by
+/-- The Keccak reduction's length (`kLen.c467`), heights of at most `30`: at most `400`. -/
+theorem kLen_cost (hP : Includes P kLen.c467.costDeps) (hs : List ℕ) (hl : hs.length ≤ 6)
+    (h : ∀ x ∈ hs, x ≤ 30) : machineCost P kLen.c467.costIdx [encodeValue hs] ≤ 400 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, c13, -⟩ := skConsts
-  rw [kLen.c469.costEq P hP]
+  rw [kLen.c467.costEq P hP]
   have g := getD_cost_idx P (by includes) hs opKeccak 0 (by omega)
   have f := foldlMax_cost P (by includes) (by includes) hs (fun x hx ↦ by have := h x hx; omega)
   have h1 := getD_le_of hs opKeccak 30 h
@@ -1218,15 +1218,15 @@ theorem kLen_cost (hP : Includes P kLen.c469.costDeps) (hs : List ℕ) (hl : hs.
     limbs_of_lt (by omega : hs.foldl max 0 < 2 ^ 64)]
   split_ifs <;> omega
 
-/-- The constant `tableWidthsL` (`tableWidthsL.c464`). -/
-theorem tableWidthsL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.tableWidthsL.c464.costDeps) :
-    machineCost P Auto.LeanVM.Extraction.AS.tableWidthsL.c464.costIdx [] ≤ 25 :=
-  (Auto.LeanVM.Extraction.AS.tableWidthsL.c464.costEq P hP).le
+/-- The constant `tableWidthsL` (`tableWidthsL.c462`). -/
+theorem tableWidthsL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.tableWidthsL.c462.costDeps) :
+    machineCost P Auto.LeanVM.Extraction.AS.tableWidthsL.c462.costIdx [] ≤ 25 :=
+  (Auto.LeanVM.Extraction.AS.tableWidthsL.c462.costEq P hP).le
 
-/-- The constant `pushCountsL` (`pushCountsL.c460`). -/
-theorem pushCountsL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.pushCountsL.c460.costDeps) :
-    machineCost P Auto.LeanVM.Extraction.AS.pushCountsL.c460.costIdx [] ≤ 25 :=
-  (Auto.LeanVM.Extraction.AS.pushCountsL.c460.costEq P hP).le
+/-- The constant `pushCountsL` (`pushCountsL.c458`). -/
+theorem pushCountsL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.pushCountsL.c458.costDeps) :
+    machineCost P Auto.LeanVM.Extraction.AS.pushCountsL.c458.costIdx [] ≤ 25 :=
+  (Auto.LeanVM.Extraction.AS.pushCountsL.c458.costEq P hP).le
 
 theorem length_skTablesL (k : ℕ) : (skTablesL k).length ≤ 153 := by
   rcases lt_or_ge k 6 with hk | hk
@@ -1243,10 +1243,10 @@ theorem length_skTablePhaseL (hs : List ℕ) : (skTablePhaseL hs).length ≤ 7 *
   simp only [List.length_append, List.length_replicate, List.length_singleton] at *
   omega
 
-/-- The table phase's skeleton (`skTablePhaseL.c461`), heights of at most `30`: at most `100000`. -/
-theorem skTablePhaseL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.costDeps)
+/-- The table phase's skeleton (`skTablePhaseL.c459`), heights of at most `30`: at most `100000`. -/
+theorem skTablePhaseL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skTablePhaseL.c459.costDeps)
     (hs : List ℕ) (hl : hs.length ≤ 6) (h : ∀ x ∈ hs, x ≤ 30) :
-    machineCost P Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.costIdx [encodeValue hs] ≤ 100000 := by
+    machineCost P Auto.LeanVM.Extraction.AS.skTablePhaseL.c459.costIdx [encodeValue hs] ≤ 100000 := by
   obtain ⟨-, c2, -⟩ := skConsts
   have f := foldlMax_cost P (by includes) (by includes) hs (fun x hx ↦ by have := h x hx; omega)
   have hm := List.foldl_max_le 30 hs 0 (by omega) h
@@ -1256,11 +1256,11 @@ theorem skTablePhaseL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skTablePha
   have hw : ∀ w ∈ List.take (min hs.length 6) tableWidthsL, w ≤ 92 := fun w hw ↦
     hw92 w (List.mem_of_mem_take hw)
   have hmap := map_cost P (by includes) _
-    (.closure Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam1.costIdx [])
-    (fun w ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam1.costSpec P
+    (.closure Auto.LeanVM.Extraction.AS.skTablePhaseL.c459.lam1.costIdx [])
+    (fun w ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.skTablePhaseL.c459.lam1.costSpec P
       (by includes) w)) 1388 _ (fun w hw' ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam1.costEq P (by includes)]
+          Auto.LeanVM.Extraction.AS.skTablePhaseL.c459.lam1.costEq P (by includes)]
         have := replicate_cost P (by includes) Op.read w (by have := hw w hw'; omega)
         have := hw w hw'
         simp only [List.length_nil]
@@ -1271,7 +1271,7 @@ theorem skTablePhaseL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skTablePha
       obtain ⟨w, hw', rfl⟩ := List.mem_map.1 hl'
       simpa using hw w hw')
   have := length_skTablesL (min hs.length 6)
-  rw [Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.costEq P hP]
+  rw [Auto.LeanVM.Extraction.AS.skTablePhaseL.c459.costEq P hP]
   cost_calls [grindingBits_cost, skGrind_cost, skSum_cost, tableWidthsL_cost]
   len_facts [length_skGrind, length_skSum]
   simp only [List.length_map] at hfl
@@ -1314,12 +1314,12 @@ theorem pushDepthL_le (lm lb : ℕ) (hs : List ℕ) (hm : lm ≤ 40) (hb : lb �
     (h : ∀ x ∈ hs, x ≤ 30) : pushDepthL lm lb hs ≤ 64 :=
   (stackOffsets_bounds _ (pushSizes_facts lm lb hs hm hb h).1 (pushSizes_facts lm lb hs hm hb h).2).2
 
-/-- The push side's depth (`pushDepthL.c457`): at most `973730000`. -/
-theorem pushDepthL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.pushDepthL.c457.costDeps)
+/-- The push side's depth (`pushDepthL.c455`): at most `973730000`. -/
+theorem pushDepthL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.pushDepthL.c455.costDeps)
     (lm lb : ℕ) (hs : List ℕ) (hm : lm ≤ 40) (hb : lb ≤ 40) (h : ∀ x ∈ hs, x ≤ 30) :
-    machineCost P Auto.LeanVM.Extraction.AS.pushDepthL.c457.costIdx [encodeValue lm, encodeValue lb,
+    machineCost P Auto.LeanVM.Extraction.AS.pushDepthL.c455.costIdx [encodeValue lm, encodeValue lb,
       encodeValue hs] ≤ 973730000 := by
-  rw [Auto.LeanVM.Extraction.AS.pushDepthL.c457.costEq P hP]
+  rw [Auto.LeanVM.Extraction.AS.pushDepthL.c455.costEq P hP]
   have hz : ∀ x ∈ hs.zip pushCountsL, x.1 ≤ 30 ∧ x.2 ≤ 28 := fun x hx ↦ by
     have h1 := h _ (List.of_mem_zip hx).1
     have h2 : ∀ c ∈ pushCountsL, c ≤ 28 := by decide
@@ -1327,18 +1327,18 @@ theorem pushDepthL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.pushDepthL.c4
   have hl : (hs.zip pushCountsL).length ≤ 6 := by simp [pushCountsL]
   have h1 := pushCountsL_cost P (by includes)
   have h2 := listZipWith_le P (by includes) (fun a b : ℕ ↦ (a, b))
-    (.closure Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam1.costIdx [])
-    (fun a b ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam1.costSpec P
+    (.closure Auto.LeanVM.Extraction.AS.pushDepthL.c455.lam1.costIdx [])
+    (fun a b ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.pushDepthL.c455.lam1.costSpec P
       (by includes) a b)) 5 hs pushCountsL (fun a _ b _ ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam1.costEq P (by includes)]
+          Auto.LeanVM.Extraction.AS.pushDepthL.c455.lam1.costEq P (by includes)]
         rfl)
   have h3 := map_cost P (by includes) _
-    (.closure Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam0.costIdx [])
-    (fun x ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam0.costSpec P
+    (.closure Auto.LeanVM.Extraction.AS.pushDepthL.c455.lam0.costIdx [])
+    (fun x ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.pushDepthL.c455.lam0.costSpec P
       (by includes) x)) 430 (hs.zip pushCountsL) (fun x hx ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam0.costEq P (by includes)]
+          Auto.LeanVM.Extraction.AS.pushDepthL.c455.lam0.costEq P (by includes)]
         have := replicate_cost P (by includes) x.1 x.2 (by have := (hz x hx).2; omega)
         have := (hz x hx).2
         simp only [List.length_nil]
@@ -1368,10 +1368,10 @@ theorem length_skGkrStep (step : ℕ) (last : Bool) (L : ℕ) (hs : step ≤ 2) 
   have : L * (2 ^ step + 1 + 3) ≤ L * 8 := Nat.mul_le_mul_left _ (by omega)
   omega
 
-/-- A GKR step's skeleton (`skGkrStep.c452`), `step ≤ 2` levels from `L` coordinates. -/
-theorem skGkrStep_cost (hP : Includes P skGkrStep.c452.costDeps) (step : ℕ) (last : Bool) (L : ℕ)
+/-- A GKR step's skeleton (`skGkrStep.c450`), `step ≤ 2` levels from `L` coordinates. -/
+theorem skGkrStep_cost (hP : Includes P skGkrStep.c450.costDeps) (step : ℕ) (last : Bool) (L : ℕ)
     (hs : step ≤ 2 := by omega) (hL : L < 2 ^ 50 := by omega) :
-    machineCost P skGkrStep.c452.costIdx [encodeValue step, encodeValue last, encodeValue L] ≤
+    machineCost P skGkrStep.c450.costIdx [encodeValue step, encodeValue last, encodeValue L] ≤
       3000 * L + 7000 := by
   obtain ⟨-, c2, -⟩ := skConsts
   have h2 : 2 ^ step ≤ 4 := (Nat.pow_le_pow_right (by norm_num) hs).trans (by norm_num)
@@ -1382,7 +1382,7 @@ theorem skGkrStep_cost (hP : Includes P skGkrStep.c452.costDeps) (step : ℕ) (l
     rw [List.length_replicate]; exact Nat.mul_le_mul_right _ (by omega)
   have hm2 : (List.replicate L true).length * (2 ^ step + 1 + 3) ≤ L * 8 := by
     rw [List.length_replicate]; exact Nat.mul_le_mul_left _ (by omega)
-  rw [skGkrStep.c452.costEq P hP]
+  rw [skGkrStep.c450.costEq P hP]
   simp only [Nat.one_shiftLeft]
   cases last
   all_goals
@@ -1422,21 +1422,21 @@ theorem length_skGkrLayers : ∀ n L, (skGkrLayers n L).length ≤ n * (8 * (L +
           k * (8 * (L + (k + 2)) + 20) + 2 * (8 * (L + (k + 2)) + 20) := by ring
       omega
 
-/-- The GKR walk's skeleton (`skGkrLayers.c451`), `n` levels from `L` coordinates. -/
-theorem skGkrLayers_cost (hP : Includes P skGkrLayers.c451.costDeps) :
+/-- The GKR walk's skeleton (`skGkrLayers.c449`), `n` levels from `L` coordinates. -/
+theorem skGkrLayers_cost (hP : Includes P skGkrLayers.c449.costDeps) :
     ∀ n L, L + n < 2 ^ 40 →
-      machineCost P skGkrLayers.c451.costIdx [encodeValue n, encodeValue L] ≤
+      machineCost P skGkrLayers.c449.costIdx [encodeValue n, encodeValue L] ≤
         n * (3200 * (L + n) + 7500) + 5
   | 0, L, _ => by
-    rw [skGkrLayers.c451.costEq P hP]
+    rw [skGkrLayers.c449.costEq P hP]
     simp
   | 1, L, _ => by
-    rw [skGkrLayers.c451.costEq P hP, natCasesOn_one, natCasesOn_zero]
+    rw [skGkrLayers.c449.costEq P hP, natCasesOn_one, natCasesOn_zero]
     have := skGkrStep_cost P (by includes) 1 true L
     cost_calls []
     omega
   | k + 2, L, h => by
-    rw [skGkrLayers.c451.costEq P hP]
+    rw [skGkrLayers.c449.costEq P hP]
     dsimp only
     rw [limbs_of_lt (by omega : k + 2 < 2 ^ 64), limbs_of_lt (by omega : k + 1 < 2 ^ 64),
       limbs_of_lt (by omega : k < 2 ^ 64), limbs_of_lt (by omega : k % 2 < 2 ^ 64)]
@@ -1475,9 +1475,9 @@ theorem length_skBus (depth : ℕ) (hd : depth ≤ 64) : (skBus depth).length �
     List.length_nil] at *
   omega
 
-/-- The bus phase's skeleton (`skBus.c449`), a depth of at most `64`: at most `16000000`. -/
-theorem skBus_cost (hP : Includes P skBus.c449.costDeps) (depth : ℕ) (hd : depth ≤ 64) :
-    machineCost P skBus.c449.costIdx [encodeValue depth] ≤ 16000000 := by
+/-- The bus phase's skeleton (`skBus.c447`), a depth of at most `64`: at most `16000000`. -/
+theorem skBus_cost (hP : Includes P skBus.c447.costDeps) (depth : ℕ) (hd : depth ≤ 64) :
+    machineCost P skBus.c447.costIdx [encodeValue depth] ≤ 16000000 := by
   obtain ⟨c1, -⟩ := skConsts
   have h2 : 2 ^ depth ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hd
   have hl2 : limbCount (2 ^ depth) ≤ 2 := by
@@ -1492,7 +1492,7 @@ theorem skBus_cost (hP : Includes P skBus.c449.costDeps) (depth : ℕ) (hd : dep
     Nat.mul_le_mul hd (by omega)
   have hm' : depth * (3200 * (0 + depth) + 7500) ≤ 64 * (3200 * (0 + 64) + 7500) :=
     Nat.mul_le_mul hd (by omega)
-  rw [skBus.c449.costEq P hP]
+  rw [skBus.c447.costEq P hP]
   simp only [Nat.one_shiftLeft]
   cost_calls [grindingBits_cost, skGrind_cost, skBytecodeShare_cost]
   len_facts [length_skGrind, length_skBytecodeShare]
@@ -1521,18 +1521,18 @@ theorem length_skKeccak (L : ℕ) : (skKeccak L).length ≤ 72 * L + 2000 := by
   simp only [skKeccak, List.length_append, List.length_replicate, List.length_singleton] at *
   omega
 
-/-- The Keccak reduction's skeleton (`skKeccak.c465`), at a point of `L` coordinates. -/
-theorem skKeccak_cost (hP : Includes P skKeccak.c465.costDeps) (L : ℕ) (hL : L ≤ 2 ^ 30) :
-    machineCost P skKeccak.c465.costIdx [encodeValue L] ≤ 40000 * L + 1000000 := by
+/-- The Keccak reduction's skeleton (`skKeccak.c463`), at a point of `L` coordinates. -/
+theorem skKeccak_cost (hP : Includes P skKeccak.c463.costDeps) (L : ℕ) (hL : L ≤ 2 ^ 30) :
+    machineCost P skKeccak.c463.costIdx [encodeValue L] ≤ 40000 * L + 1000000 := by
   obtain ⟨-, -, c3, c4, c5, c6, -, c8, c9, -⟩ := skConsts
   have hlay := length_layers L
   have hop := length_skOpen
   have := grindingBits_le (keccakSegmentBits + keccakLaneBits) (by omega)
   have hr := rangeLoop_cost P (by includes) keccakDepth [] (by omega)
-  have hmap := map_cost P (by includes) _ (.closure skKeccak.c465.lam0.costIdx [encodeValue L])
-    (fun x ↦ RunsApp.of_spec (skKeccak.c465.lam0.costSpec P (by includes) L x))
+  have hmap := map_cost P (by includes) _ (.closure skKeccak.c463.lam0.costIdx [encodeValue L])
+    (fun x ↦ RunsApp.of_spec (skKeccak.c463.lam0.costSpec P (by includes) L x))
     (2600 * L + 44000) (List.range keccakDepth) (fun x _ ↦ by
-      rw [appCost_fn, List.singleton_append, skKeccak.c465.lam0.costEq P (by includes)]
+      rw [appCost_fn, List.singleton_append, skKeccak.c463.lam0.costEq P (by includes)]
       have := skLayer_cost P (by includes) (L - 4 + keccakSegmentBits)
       have := bitLength_cost' P (by includes) (keccakSegments - 1)
       rw [limbs_of_lt (by omega : L < 2 ^ 64), limbs_of_lt (by omega : keccakDepth < 2 ^ 64),
@@ -1550,7 +1550,7 @@ theorem skKeccak_cost (hP : Includes P skKeccak.c465.costDeps) (L : ℕ) (hL : L
   have hlen : (List.range keccakDepth).length = 12 := by rw [List.length_range, c3]
   rw [List.length_map, hlen] at hfl
   rw [hlen] at hmap
-  rw [skKeccak.c465.costEq P hP]
+  rw [skKeccak.c463.costEq P hP]
   cost_calls [grindingBits_cost, skGrind_cost, skSum_cost, bitLength_cost']
   len_facts [length_skGrind, length_skSum]
   omega
@@ -1565,14 +1565,14 @@ theorem sqSamples_le (depth : ℕ) : ∀ fuel rem, sqSamples depth fuel rem ≤ 
     · omega
     · have := sqSamples_le depth fuel (rem - min (128 / depth) rem); omega
 
-/-- The query samples' count (`sqSamples.c476`): at most `31·fuel + 10`. -/
-theorem sqSamples_cost (hP : Includes P sqSamples.c476.costDeps) (depth : ℕ) (hd : depth < 2 ^ 64) :
+/-- The query samples' count (`sqSamples.c474`): at most `31·fuel + 10`. -/
+theorem sqSamples_cost (hP : Includes P sqSamples.c474.costDeps) (depth : ℕ) (hd : depth < 2 ^ 64) :
     ∀ fuel rem, fuel < 2 ^ 60 → rem < 2 ^ 64 →
-      machineCost P sqSamples.c476.costIdx [encodeValue depth, encodeValue fuel, encodeValue rem] ≤
+      machineCost P sqSamples.c474.costIdx [encodeValue depth, encodeValue fuel, encodeValue rem] ≤
         31 * fuel + 10
-  | 0, rem, _, _ => by rw [sqSamples.c476.costEq P hP]; simp
+  | 0, rem, _, _ => by rw [sqSamples.c474.costEq P hP]; simp
   | fuel + 1, rem, hf, hr => by
-    rw [sqSamples.c476.costEq P hP]
+    rw [sqSamples.c474.costEq P hP]
     dsimp only
     have hsub : rem - min (128 / depth) rem ≤ rem := Nat.sub_le _ _
     have := sqSamples_cost hP depth hd fuel (rem - min (128 / depth) rem) (by omega) (by omega)
@@ -1586,13 +1586,13 @@ theorem sqSamples_cost (hP : Includes P sqSamples.c476.costDeps) (depth : ℕ) (
       limbs_of_lt (by omega : sqSamples depth fuel (rem - min (128 / depth) rem) < 2 ^ 64)]
     split_ifs <;> omega
 
-/-- A level's commitment shape (`levelShape.c446`): at most `11`. -/
-theorem levelShape_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.levelShape.c446.costDeps)
+/-- A level's commitment shape (`levelShape.c444`): at most `11`. -/
+theorem levelShape_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.levelShape.c444.costDeps)
     (m : ℕ) (l : Whir.Level) (w : ℕ) (hm : m < 2 ^ 60 := by omega) (hf : l.fold < 2 ^ 60 := by omega)
     (hr : l.logInvRate < 2 ^ 60 := by omega) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.levelShape.c446.costIdx [encodeValue m, encodeValue l,
+    machineCost P Auto.LeanVM.Protocol.Verifier.levelShape.c444.costIdx [encodeValue m, encodeValue l,
       encodeValue w] ≤ 11 := by
-  rw [Auto.LeanVM.Protocol.Verifier.levelShape.c446.costEq P hP]
+  rw [Auto.LeanVM.Protocol.Verifier.levelShape.c444.costEq P hP]
   cost_calls []
   omega
 
@@ -1610,10 +1610,10 @@ theorem length_skMidTail (logN A : ℕ) (l n : Whir.Level) :
     List.length_nil] at *
   omega
 
-/-- A level's tail's skeleton (`skMidTail.c475`). -/
-theorem skMidTail_cost (hP : Includes P skMidTail.c475.costDeps) (logN A : ℕ) (l n : Whir.Level)
+/-- A level's tail's skeleton (`skMidTail.c473`). -/
+theorem skMidTail_cost (hP : Includes P skMidTail.c473.costDeps) (logN A : ℕ) (l n : Whir.Level)
     (hN : logN < 2 ^ 20) (hA : A < 2 ^ 60) (hl : LevelOk l) (hn : LevelOk n) :
-    machineCost P skMidTail.c475.costIdx [encodeValue logN, encodeValue A, encodeValue l,
+    machineCost P skMidTail.c473.costIdx [encodeValue logN, encodeValue A, encodeValue l,
       encodeValue n] ≤ 150 * (l.fold + logN + l.queries) + 1000 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, c14, -, -, c17, -⟩ := skConsts
   obtain ⟨hl1, hl2, hl3⟩ := hl
@@ -1622,32 +1622,32 @@ theorem skMidTail_cost (hP : Includes P skMidTail.c475.costDeps) (logN A : ℕ) 
   have hs := sqSamples_cost P (by includes) (logN - A + l.logInvRate) (by omega) l.queries l.queries
     (by omega) (by omega)
   have h2 : 2 ^ n.fold < 2 ^ 50 := Nat.pow_lt_pow_right (by norm_num) hn1
-  rw [skMidTail.c475.costEq P hP]
+  rw [skMidTail.c473.costEq P hP]
   simp only [Nat.one_shiftLeft]
   cost_calls [skGrind_cost]
   len_facts [length_skGrind]
   omega
 
-/-- A price of `skLevels` (`skLevels.c472`) from `A` folds made. -/
+/-- A price of `skLevels` (`skLevels.c470`) from `A` folds made. -/
 @[expose] def skLevelsPrice (logN : ℕ) : ℕ → List Whir.Level → ℕ
   | _, [] => 3
   | A, [l] => 377 * l.fold + 15 * (2 ^ (logN - (A + l.fold)) + l.fold) + 40
   | A, l :: n :: rest => 377 * l.fold + (150 * (l.fold + logN + l.queries) + 1000) +
       11 * (8 * l.fold + logN + l.queries + 8) + skLevelsPrice logN (A + l.fold) (n :: rest) + 50
 
-/-- **The levels' skeleton** (`skLevels.c472`): at most `skLevelsPrice`. -/
-theorem skLevels_cost (hP : Includes P skLevels.c472.costDeps) (logN : ℕ) (hN : logN < 50) :
+/-- **The levels' skeleton** (`skLevels.c470`): at most `skLevelsPrice`. -/
+theorem skLevels_cost (hP : Includes P skLevels.c470.costDeps) (logN : ℕ) (hN : logN < 50) :
     ∀ (levels : List Whir.Level) (A : ℕ), (∀ l ∈ levels, LevelOk l) →
       A + 50 * levels.length < 2 ^ 40 →
-      machineCost P skLevels.c472.costIdx [encodeValue logN, encodeValue A, encodeValue levels] ≤
+      machineCost P skLevels.c470.costIdx [encodeValue logN, encodeValue A, encodeValue levels] ≤
         skLevelsPrice logN A levels
-  | [], A, _, _ => by rw [skLevels.c472.costEq_nil P hP]; rfl
+  | [], A, _, _ => by rw [skLevels.c470.costEq_nil P hP]; rfl
   | [l], A, hl, hA => by
     obtain ⟨hl1, hl2, hl3⟩ := hl l (by simp)
     simp only [List.length_singleton] at hA
     have h2' : 2 ^ (logN - (A + l.fold)) < 2 ^ 50 :=
       Nat.pow_lt_pow_right (by norm_num) (by omega)
-    rw [skLevels.c472.costEq_cons P hP]
+    rw [skLevels.c470.costEq_cons P hP]
     dsimp only
     simp only [Nat.one_shiftLeft]
     have := skFoldRounds_cost P (by includes) l.fold (by omega)
@@ -1660,7 +1660,7 @@ theorem skLevels_cost (hP : Includes P skLevels.c472.costDeps) (logN : ℕ) (hN 
     have hn' := hl n (by simp)
     obtain ⟨hl1, hl2, hl3⟩ := hl'
     simp only [List.length_cons] at hA
-    rw [skLevels.c472.costEq_cons P hP]
+    rw [skLevels.c470.costEq_cons P hP]
     dsimp only
     have h1 := skFoldRounds_cost P (by includes) l.fold (by omega)
     have h2 := skMidTail_cost P (by includes) logN (A + l.fold) l n (by omega) (by omega)
@@ -1674,11 +1674,11 @@ theorem skLevels_cost (hP : Includes P skLevels.c472.costDeps) (logN : ℕ) (hN 
     unfold skLevelsPrice
     omega
 
-/-- The stack's commitment's skeleton (`skCommitStack.c445`): at most `3600`. -/
-theorem skCommitStack_cost (hP : Includes P skCommitStack.c445.costDeps) (logN ρ : ℕ)
+/-- The stack's commitment's skeleton (`skCommitStack.c443`): at most `3600`. -/
+theorem skCommitStack_cost (hP : Includes P skCommitStack.c443.costDeps) (logN ρ : ℕ)
     (hN : logN < 2 ^ 60) (hρ : ρ < 2 ^ 60) :
-    machineCost P skCommitStack.c445.costIdx [encodeValue logN, encodeValue ρ] ≤ 3600 := by
-  rw [skCommitStack.c445.costEq P hP]
+    machineCost P skCommitStack.c443.costIdx [encodeValue logN, encodeValue ρ] ≤ 3600 := by
+  rw [skCommitStack.c443.costEq P hP]
   have hl := ladder_cost P (by includes) logN ρ (by omega) (by omega)
   rcases h : Whir.ladder logN ρ with _ | lv
   · dsimp only; omega
@@ -1725,11 +1725,11 @@ theorem length_skWhir (μ ρ : ℕ) : (skWhir μ ρ).length ≤ 410 := by
   · next lv h => exact (ladder_facts h).2.2.2
   · simp
 
-/-- **The opening's skeleton** (`skWhir.c471`): at most `113600`. -/
-theorem skWhir_cost (hP : Includes P skWhir.c471.costDeps) (μ ρ : ℕ) (hμ : μ < 2 ^ 64)
+/-- **The opening's skeleton** (`skWhir.c469`): at most `113600`. -/
+theorem skWhir_cost (hP : Includes P skWhir.c469.costDeps) (μ ρ : ℕ) (hμ : μ < 2 ^ 64)
     (hρ : ρ < 2 ^ 64) :
-    machineCost P skWhir.c471.costIdx [encodeValue μ, encodeValue ρ] ≤ 113600 := by
-  rw [skWhir.c471.costEq P hP]
+    machineCost P skWhir.c469.costIdx [encodeValue μ, encodeValue ρ] ≤ 113600 := by
+  rw [skWhir.c469.costEq P hP]
   have hl := ladder_cost P (by includes) μ ρ hμ hρ
   rcases h : Whir.ladder μ ρ with _ | lv
   · dsimp only; omega
@@ -1809,10 +1809,10 @@ theorem skBodyL_cost (hP : Includes P skBodyLC.costDeps) (lay : LayoutLite) (ρ 
   simp only [List.length_append, List.length_singleton] at *
   omega
 
-/-- The body's skeleton before the opening's trace (`skBodyHeadL.c494`): at most `10^9`. -/
-theorem skBodyHeadL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skBodyHeadL.c494.costDeps)
+/-- The body's skeleton before the opening's trace (`skBodyHeadL.c492`): at most `10^9`. -/
+theorem skBodyHeadL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skBodyHeadL.c492.costDeps)
     (lay : LayoutLite) (ρ : ℕ) (hl : LayOk lay) (hρ : ρ ≤ 4) :
-    machineCost P Auto.LeanVM.Extraction.AS.skBodyHeadL.c494.costIdx [encodeValue lay,
+    machineCost P Auto.LeanVM.Extraction.AS.skBodyHeadL.c492.costIdx [encodeValue lay,
       encodeValue ρ] ≤ 1000000000 := by
   obtain ⟨h1, h2, h3, h4, h5⟩ := hl
   have hd := pushDepthL_le lay.logMemory lay.logBytecode lay.tableLogHeights (by omega) (by omega) h5
@@ -1833,36 +1833,36 @@ theorem skBodyHeadL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skBodyHeadL.
   have l4 := length_skTablePhaseL lay.tableLogHeights
   have l5 := length_skKeccak (kLen lay.tableLogHeights)
   have l6 := length_skRing
-  rw [Auto.LeanVM.Extraction.AS.skBodyHeadL.c494.costEq P hP]
+  rw [Auto.LeanVM.Extraction.AS.skBodyHeadL.c492.costEq P hP]
   cost_calls []
   simp only [List.length_append, List.length_singleton] at *
   omega
 
 /-! ### The decoders -/
 
-/-- `List.mapM` with `Option` (`mapM.loop.c441`): the closure's price and `43` per element, `11` per
+/-- `List.mapM` with `Option` (`mapM.loop.c439`): the closure's price and `43` per element, `11` per
 element of the accumulator, `10`. -/
-theorem mapMLoop_cost (hP : Includes P Auto.List.mapM.loop.c441.costDeps) {α β : Type}
+theorem mapMLoop_cost (hP : Includes P Auto.List.mapM.loop.c439.costDeps) {α β : Type}
     [MachineEncoding α] [MachineEncoding β] (f : α → Option β) (fVal : MachineValue)
     (hf : ∀ a, RunsApp P fVal [encodeValue a] (encodeValue (f a))) (B : ℕ)
     (hB : ∀ a : α, appCost P fVal [encodeValue a] ≤ B) :
     ∀ (xs : List α) (acc : List β),
-      machineCost P Auto.List.mapM.loop.c441.costIdx [fVal, encodeValue xs, encodeValue acc] ≤
+      machineCost P Auto.List.mapM.loop.c439.costIdx [fVal, encodeValue xs, encodeValue acc] ≤
         (B + 43) * xs.length + 11 * acc.length + 10
   | [], acc => by
-    rw [Auto.List.mapM.loop.c441.costEq_nil P hP f fVal hf]
+    rw [Auto.List.mapM.loop.c439.costEq_nil P hP f fVal hf]
     have := reverseAux_cost P (by includes) acc []
     simp only [List.length_nil, Nat.mul_zero, Nat.zero_add]
     omega
   | x :: xs, acc => by
-    rw [Auto.List.mapM.loop.c441.costEq_cons P hP f fVal hf]
+    rw [Auto.List.mapM.loop.c439.costEq_cons P hP f fVal hf]
     have h1 := hB x
-    have h2 := bind_cost P (by includes) _ (.closure 442 [encodeValue xs, fVal, encodeValue acc])
-      (fun b ↦ RunsApp.of_spec (Auto.List.mapM.loop.c441.lam0.costSpec P (by includes) xs f fVal hf
+    have h2 := bind_cost P (by includes) _ (.closure 440 [encodeValue xs, fVal, encodeValue acc])
+      (fun b ↦ RunsApp.of_spec (Auto.List.mapM.loop.c439.lam0.costSpec P (by includes) xs f fVal hf
         acc b)) ((B + 43) * xs.length + 11 * acc.length + 32) (fun b ↦ by
-          rw [appCost_fn, show (442 : ℕ) = Auto.List.mapM.loop.c441.lam0.costIdx from rfl]
+          rw [appCost_fn, show (440 : ℕ) = Auto.List.mapM.loop.c439.lam0.costIdx from rfl]
           simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-          rw [Auto.List.mapM.loop.c441.lam0.costEq P (by includes) xs f fVal hf]
+          rw [Auto.List.mapM.loop.c439.lam0.costEq P (by includes) xs f fVal hf]
           have := mapMLoop_cost hP f fVal hf B hB xs (b :: acc)
           simp only [List.length_cons] at this
           omega) (f x)
@@ -1871,9 +1871,9 @@ theorem mapMLoop_cost (hP : Includes P Auto.List.mapM.loop.c441.costDeps) {α β
     omega
 
 /-- The reads' values (`mapM` with `decSizesLC.lam1`): `45` per event, `10`. -/
-theorem mapMReads_cost (hP : Includes P Auto.List.mapM.loop.c441.costDeps)
+theorem mapMReads_cost (hP : Includes P Auto.List.mapM.loop.c439.costDeps)
     (h1 : Includes P decSizesLC.lam1.costDeps) (xs : List EvP) :
-    machineCost P Auto.List.mapM.loop.c441.costIdx [.closure decSizesLC.lam1.costIdx [],
+    machineCost P Auto.List.mapM.loop.c439.costIdx [.closure decSizesLC.lam1.costIdx [],
       encodeValue xs, encodeValue ([] : List E)] ≤ 45 * xs.length + 10 := by
   have := mapMLoop_cost P hP (fun p : EvP ↦ p.1) (.closure decSizesLC.lam1.costIdx [])
     (fun p ↦ RunsApp.of_spec (decSizesLC.lam1.costSpec P h1 p)) 2 (fun p ↦ by
@@ -1889,32 +1889,32 @@ theorem listRec_le {α : Type} (l : List α) (a b : ℕ) :
     (List.rec a (fun _ _ _ ↦ b) l : ℕ) ≤ max a b := by
   cases l <;> simp
 
-/-- A fold round's challenges (`decRoundP.c486`): at most `200`. -/
-theorem decRoundP_cost (hP : Includes P decRoundP.c486.costDeps) (h : List EvP) :
-    machineCost P decRoundP.c486.costIdx [encodeValue h] ≤ 200 := by
+/-- A fold round's challenges (`decRoundP.c484`): at most `200`. -/
+theorem decRoundP_cost (hP : Includes P decRoundP.c484.costDeps) (h : List EvP) :
+    machineCost P decRoundP.c484.costIdx [encodeValue h] ≤ 200 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, c16, -⟩ := skConsts
-  rw [decRoundP.c486.costEq P hP]
+  rw [decRoundP.c484.costEq P hP]
   have hg : (skGrind Whir.foldGrindingBits).length = 1 := by rw [c16]; rfl
-  have b1 := bind_cost P (by includes) _ (.closure decRoundP.c486.lam0.lam1.costIdx [])
-    (fun p ↦ RunsApp.of_spec (decRoundP.c486.lam0.lam1.costSpec P (by includes) p)) 2 (fun p ↦ by
-      rw [appCost_fn, List.nil_append, decRoundP.c486.lam0.lam1.costEq P (by includes)]; rfl)
+  have b1 := bind_cost P (by includes) _ (.closure decRoundP.c484.lam0.lam1.costIdx [])
+    (fun p ↦ RunsApp.of_spec (decRoundP.c484.lam0.lam1.costSpec P (by includes) p)) 2 (fun p ↦ by
+      rw [appCost_fn, List.nil_append, decRoundP.c484.lam0.lam1.costEq P (by includes)]; rfl)
     (List.drop (4 + (skGrind Whir.foldGrindingBits).length) h).head?
-  have b2 := bind_cost P (by includes) _ (.closure decRoundP.c486.lam0.costIdx
+  have b2 := bind_cost P (by includes) _ (.closure decRoundP.c484.lam0.costIdx
       [encodeValue (List.drop (4 + (skGrind Whir.foldGrindingBits).length) h)])
-    (fun a ↦ RunsApp.of_spec (decRoundP.c486.lam0.costSpec P (by includes) _ a)) 58 (fun a ↦ by
-      rw [appCost_fn, List.singleton_append, decRoundP.c486.lam0.costEq P (by includes)]
+    (fun a ↦ RunsApp.of_spec (decRoundP.c484.lam0.costSpec P (by includes) _ a)) 58 (fun a ↦ by
+      rw [appCost_fn, List.singleton_append, decRoundP.c484.lam0.costEq P (by includes)]
       have := drop_cost P (by includes) 1 (List.drop (4 + (skGrind Whir.foldGrindingBits).length) h)
         (by norm_num)
-      have := bind_cost P (by includes) _ (.closure decRoundP.c486.lam0.lam1.costIdx [])
-        (fun p ↦ RunsApp.of_spec (decRoundP.c486.lam0.lam1.costSpec P (by includes) p)) 2 (fun p ↦ by
-          rw [appCost_fn, List.nil_append, decRoundP.c486.lam0.lam1.costEq P (by includes)]; rfl)
+      have := bind_cost P (by includes) _ (.closure decRoundP.c484.lam0.lam1.costIdx [])
+        (fun p ↦ RunsApp.of_spec (decRoundP.c484.lam0.lam1.costSpec P (by includes) p)) 2 (fun p ↦ by
+          rw [appCost_fn, List.nil_append, decRoundP.c484.lam0.lam1.costEq P (by includes)]; rfl)
         (List.drop 1 (List.drop (4 + (skGrind Whir.foldGrindingBits).length) h)).head?
-      have := optionMap_cost P (by includes) _ (.closure decRoundP.c486.lam0.lam0.costIdx
+      have := optionMap_cost P (by includes) _ (.closure decRoundP.c484.lam0.lam0.costIdx
           [encodeValue a])
-        (fun b ↦ RunsApp.of_spec (decRoundP.c486.lam0.lam0.costSpec P (by includes) a b)) 6
+        (fun b ↦ RunsApp.of_spec (decRoundP.c484.lam0.lam0.costSpec P (by includes) a b)) 6
         ((List.drop 1 (List.drop (4 + (skGrind Whir.foldGrindingBits).length) h)).head?.bind
           fun p ↦ p.2) (fun b _ ↦ by
-          rw [appCost_fn, List.singleton_append, decRoundP.c486.lam0.lam0.costEq P (by includes)]
+          rw [appCost_fn, List.singleton_append, decRoundP.c484.lam0.lam0.costEq P (by includes)]
           rfl)
       have := listRec_le (List.drop 1 (List.drop (4 + (skGrind Whir.foldGrindingBits).length) h)) 1 5
       simp only [List.length_singleton]
@@ -1927,31 +1927,31 @@ theorem decRoundP_cost (hP : Includes P decRoundP.c486.costDeps) (h : List EvP) 
   rw [limbs_of_lt (by norm_num : 4 + 1 < 2 ^ 64), limbs_of_lt (by norm_num : 1 < 2 ^ 64)]
   omega
 
-/-- The fold rounds' challenges (`decRoundsP.c483`): at most `(500·n + 1100)·n + 7`. -/
-theorem decRoundsP_cost (hP : Includes P decRoundsP.c483.costDeps) :
+/-- The fold rounds' challenges (`decRoundsP.c481`): at most `(500·n + 1100)·n + 7`. -/
+theorem decRoundsP_cost (hP : Includes P decRoundsP.c481.costDeps) :
     ∀ (n : ℕ) (h : List EvP), n < 2 ^ 30 →
-      machineCost P decRoundsP.c483.costIdx [encodeValue n, encodeValue h] ≤ (500 * n + 1100) * n + 7
-  | 0, h, _ => by rw [decRoundsP.c483.costEq P hP]; simp
+      machineCost P decRoundsP.c481.costIdx [encodeValue n, encodeValue h] ≤ (500 * n + 1100) * n + 7
+  | 0, h, _ => by rw [decRoundsP.c481.costEq P hP]; simp
   | k + 1, h, hk => by
-    rw [decRoundsP.c483.costEq P hP]
+    rw [decRoundsP.c481.costEq P hP]
     dsimp only
     have h1 := skFoldRound_cost P (by includes)
     have h2 := decRoundP_cost P (by includes) (List.take skFoldRound.length h)
-    have h3 := bind_cost P (by includes) _ (.closure 485 [encodeValue k, encodeValue h])
-      (fun r ↦ RunsApp.of_spec (decRoundsP.c483.lam1.costSpec P (by includes) k h r))
+    have h3 := bind_cost P (by includes) _ (.closure 483 [encodeValue k, encodeValue h])
+      (fun r ↦ RunsApp.of_spec (decRoundsP.c481.lam1.costSpec P (by includes) k h r))
       ((500 * k + 1100) * k + 7 + 500 * k + 450) (fun r ↦ by
-        rw [appCost_fn, show (485 : ℕ) = decRoundsP.c483.lam1.costIdx from rfl]
+        rw [appCost_fn, show (483 : ℕ) = decRoundsP.c481.lam1.costIdx from rfl]
         simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-        rw [decRoundsP.c483.lam1.costEq P (by includes)]
+        rw [decRoundsP.c481.lam1.costEq P (by includes)]
         have := skFoldRounds_cost P (by includes) k (by omega)
         have := skFoldRound_cost P (by includes)
         have := decRoundsP_cost hP k (List.take (skFoldRounds k).length (List.drop skFoldRound.length h))
           (by omega)
-        have := optionMap_cost P (by includes) _ (.closure decRoundsP.c483.lam0.costIdx [encodeValue r])
-          (fun rs ↦ RunsApp.of_spec (decRoundsP.c483.lam0.costSpec P (by includes) r rs)) 6
+        have := optionMap_cost P (by includes) _ (.closure decRoundsP.c481.lam0.costIdx [encodeValue r])
+          (fun rs ↦ RunsApp.of_spec (decRoundsP.c481.lam0.costSpec P (by includes) r rs)) 6
           (decRoundsP k (List.take (skFoldRounds k).length (List.drop skFoldRound.length h)))
           (fun rs _ ↦ by
-            rw [appCost_fn, List.singleton_append, decRoundsP.c483.lam0.costEq P (by includes)]; rfl)
+            rw [appCost_fn, List.singleton_append, decRoundsP.c481.lam0.costEq P (by includes)]; rfl)
         have := length_skFoldRounds k
         have := length_skFoldRound
         cost_calls []
@@ -1961,11 +1961,11 @@ theorem decRoundsP_cost (hP : Includes P decRoundsP.c483.costDeps) :
     have : (500 * (k + 1) + 1100) * (k + 1) = (500 * k + 1100) * k + 1000 * k + 1600 := by ring
     omega
 
-/-- A level's high part (`decHighP.c492`): at most `64·fold + 43`. -/
-theorem decHighP_cost (hP : Includes P decHighP.c492.costDeps) (fold : ℕ) (h : List EvP)
+/-- A level's high part (`decHighP.c490`): at most `64·fold + 43`. -/
+theorem decHighP_cost (hP : Includes P decHighP.c490.costDeps) (fold : ℕ) (h : List EvP)
     (hf : fold < 2 ^ 30) :
-    machineCost P decHighP.c492.costIdx [encodeValue fold, encodeValue h] ≤ 64 * fold + 43 := by
-  rw [decHighP.c492.costEq P hP]
+    machineCost P decHighP.c490.costIdx [encodeValue fold, encodeValue h] ≤ 64 * fold + 43 := by
+  rw [decHighP.c490.costEq P hP]
   have := mapMReads_cost P (by includes) (by includes) (List.take fold (List.drop 1 h))
   have : (List.take fold (List.drop 1 h)).length ≤ fold := List.length_take_le _ _
   cost_calls []
@@ -1988,7 +1988,7 @@ theorem length_skLevels_le (logN : ℕ) : ∀ (levels : List Whir.Level) (A : �
     simp only [skLevels, List.length_append, length_skFoldRounds] at *
     omega
 
-/-- A price of `decLevelsP` (`decLevelsP.c480`) from `A` folds made. -/
+/-- A price of `decLevelsP` (`decLevelsP.c478`) from `A` folds made. -/
 @[expose] def decLevelsPrice (logN : ℕ) : ℕ → List Whir.Level → ℕ
   | _, [] => 3
   | A, [l] => (500 * l.fold + 1100) * l.fold + 1000 * l.fold +
@@ -1998,41 +1998,41 @@ theorem length_skLevels_le (logN : ℕ) : ∀ (levels : List Whir.Level) (A : �
       skLevelsPrice logN (A + l.fold) (n :: rest) + 30 * (skLevels logN (A + l.fold) (n :: rest)).length +
       decLevelsPrice logN (A + l.fold) (n :: rest) + 410
 
-/-- **The cut levels' trace** (`decLevelsP.c480`): at most `decLevelsPrice`, whatever the events. -/
-theorem decLevelsP_cost (hP : Includes P decLevelsP.c480.costDeps) (logN : ℕ) (hN : logN < 50) :
+/-- **The cut levels' trace** (`decLevelsP.c478`): at most `decLevelsPrice`, whatever the events. -/
+theorem decLevelsP_cost (hP : Includes P decLevelsP.c478.costDeps) (logN : ℕ) (hN : logN < 50) :
     ∀ (levels : List Whir.Level) (A : ℕ) (h : List EvP), (∀ l ∈ levels, LevelOk l) →
       A + 50 * levels.length < 2 ^ 40 → skLevelsPrice logN A levels < 2 ^ 60 →
-      machineCost P decLevelsP.c480.costIdx [encodeValue logN, encodeValue A, encodeValue levels,
+      machineCost P decLevelsP.c478.costIdx [encodeValue logN, encodeValue A, encodeValue levels,
         encodeValue h] ≤ decLevelsPrice logN A levels
-  | [], A, h, _, _, _ => by rw [decLevelsP.c480.costEq_nil P hP]; rfl
+  | [], A, h, _, _, _ => by rw [decLevelsP.c478.costEq_nil P hP]; rfl
   | [l], A, h, hl, hA, _ => by
     obtain ⟨hl1, hl2, hl3⟩ := hl l (by simp)
     simp only [List.length_singleton] at hA
     have h2 : 2 ^ (logN - (A + l.fold)) < 2 ^ 50 := Nat.pow_lt_pow_right (by norm_num) (by omega)
-    rw [decLevelsP.c480.costEq_cons P hP]
+    rw [decLevelsP.c478.costEq_cons P hP]
     dsimp only
     have hlen := length_skFoldRounds l.fold
     have c1 := skFoldRounds_cost P (by includes) l.fold (by omega)
     have c2 := decRoundsP_cost P (by includes) l.fold (List.take (skFoldRounds l.fold).length h)
       (by omega)
-    have c3 := bind_cost P (by includes) _ (.closure decLevelsP.c480.lam0.costIdx
+    have c3 := bind_cost P (by includes) _ (.closure decLevelsP.c478.lam0.costIdx
         [encodeValue l, encodeValue logN, encodeValue A, encodeValue h])
-      (fun rs ↦ RunsApp.of_spec (decLevelsP.c480.lam0.costSpec P (by includes) l logN A h rs))
+      (fun rs ↦ RunsApp.of_spec (decLevelsP.c478.lam0.costSpec P (by includes) l logN A h rs))
       (461 * l.fold + 64 * (2 ^ (logN - (A + l.fold)) + l.fold) + 80) (fun rs ↦ by
         rw [appCost_fn]
         simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-        rw [decLevelsP.c480.lam0.costEq P (by includes)]
+        rw [decLevelsP.c478.lam0.costEq P (by includes)]
         simp only [Nat.one_shiftLeft]
         have := mapMReads_cost P (by includes) (by includes) (List.take (2 ^ (logN - (A + l.fold)) +
           l.fold) (List.drop (skFoldRounds l.fold).length h))
         have := List.length_take_le (2 ^ (logN - (A + l.fold)) + l.fold)
           (List.drop (skFoldRounds l.fold).length h)
-        have := optionMap_cost P (by includes) _ (.closure decLevelsP.c480.lam0.lam0.costIdx
+        have := optionMap_cost P (by includes) _ (.closure decLevelsP.c478.lam0.lam0.costIdx
             [encodeValue rs])
-          (fun f ↦ RunsApp.of_spec (decLevelsP.c480.lam0.lam0.costSpec P (by includes) rs f)) 6
+          (fun f ↦ RunsApp.of_spec (decLevelsP.c478.lam0.lam0.costSpec P (by includes) rs f)) 6
           (List.mapM (fun p : EvP ↦ p.1) (List.take (2 ^ (logN - (A + l.fold)) + l.fold)
             (List.drop (skFoldRounds l.fold).length h))) (fun f _ ↦ by
-              rw [appCost_fn, List.singleton_append, decLevelsP.c480.lam0.lam0.costEq P (by includes)]
+              rw [appCost_fn, List.singleton_append, decLevelsP.c478.lam0.lam0.costEq P (by includes)]
               rfl)
         cost_calls []
         omega) (decRoundsP l.fold (List.take (skFoldRounds l.fold).length h))
@@ -2045,7 +2045,7 @@ theorem decLevelsP_cost (hP : Includes P decLevelsP.c480.costDeps) (logN : ℕ) 
     obtain ⟨hl1, hl2, hl3⟩ := hl'
     simp only [List.length_cons] at hA
     rw [skLevelsPrice_cons₂] at hPr
-    rw [decLevelsP.c480.costEq_cons P hP]
+    rw [decLevelsP.c478.costEq_cons P hP]
     dsimp only
     have hlen := length_skFoldRounds l.fold
     have hml := length_skMidTail logN (A + l.fold) l n
@@ -2053,43 +2053,43 @@ theorem decLevelsP_cost (hP : Includes P decLevelsP.c480.costDeps) (logN : ℕ) 
     have c1 := skFoldRounds_cost P (by includes) l.fold (by omega)
     have c2 := decRoundsP_cost P (by includes) l.fold (List.take (skFoldRounds l.fold).length h)
       (by omega)
-    have c3 := bind_cost P (by includes) _ (.closure 493 [encodeValue n, encodeValue rest,
+    have c3 := bind_cost P (by includes) _ (.closure 491 [encodeValue n, encodeValue rest,
         encodeValue l, encodeValue logN, encodeValue A, encodeValue h])
-      (fun rs ↦ RunsApp.of_spec (decLevelsP.c480.lam3.costSpec P (by includes) n rest l logN A h rs))
+      (fun rs ↦ RunsApp.of_spec (decLevelsP.c478.lam3.costSpec P (by includes) n rest l logN A h rs))
       (461 * l.fold + (150 * (l.fold + logN + l.queries) + 1000) + 45 * (skMidTail logN (A + l.fold) l n).length +
         skLevelsPrice logN (A + l.fold) (n :: rest) + 30 * (skLevels logN (A + l.fold) (n :: rest)).length +
         decLevelsPrice logN (A + l.fold) (n :: rest) + 64 * l.fold + 250) (fun rs ↦ by
-        rw [appCost_fn, show (493 : ℕ) = decLevelsP.c480.lam3.costIdx from rfl]
+        rw [appCost_fn, show (491 : ℕ) = decLevelsP.c478.lam3.costIdx from rfl]
         simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-        rw [decLevelsP.c480.lam3.costEq P (by includes)]
+        rw [decLevelsP.c478.lam3.costEq P (by includes)]
         have d1 := skMidTail_cost P (by includes) logN (A + l.fold) l n (by omega) (by omega)
           ⟨hl1, hl2, hl3⟩ hn'
         have d2 := decHighP_cost P (by includes) l.fold (List.take (skMidTail logN (A + l.fold) l n).length
           (List.drop (skFoldRounds l.fold).length h)) (by omega)
-        have d3 := bind_cost P (by includes) _ (.closure decLevelsP.c480.lam2.costIdx
+        have d3 := bind_cost P (by includes) _ (.closure decLevelsP.c478.lam2.costIdx
             [encodeValue n, encodeValue rest, encodeValue l, encodeValue logN, encodeValue A,
               encodeValue rs, encodeValue (skMidTail logN (A + l.fold) l n).length, encodeValue (List.drop (skFoldRounds l.fold).length h)])
-          (fun hi ↦ RunsApp.of_spec (decLevelsP.c480.lam2.costSpec P (by includes) n rest l logN A rs
+          (fun hi ↦ RunsApp.of_spec (decLevelsP.c478.lam2.costSpec P (by includes) n rest l logN A rs
             (skMidTail logN (A + l.fold) l n).length (List.drop (skFoldRounds l.fold).length h) hi))
           (skLevelsPrice logN (A + l.fold) (n :: rest) + 27 * (skLevels logN (A + l.fold) (n :: rest)).length + 15 * (skMidTail logN (A + l.fold) l n).length +
             decLevelsPrice logN (A + l.fold) (n :: rest) + 90) (fun hi ↦ by
             rw [appCost_fn]
             simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-            rw [decLevelsP.c480.lam2.costEq P (by includes)]
+            rw [decLevelsP.c478.lam2.costEq P (by includes)]
             have e1 := skLevels_cost P (by includes) logN hN (n :: rest) (A + l.fold)
               (fun x hx ↦ hl x (List.mem_cons_of_mem _ hx)) (by simp only [List.length_cons]; omega)
             have e2 := decLevelsP_cost hP logN hN (n :: rest) (A + l.fold)
               (List.take (skLevels logN (A + l.fold) (n :: rest)).length (List.drop (skMidTail logN (A + l.fold) l n).length (List.drop (skFoldRounds l.fold).length h)))
               (fun x hx ↦ hl x (List.mem_cons_of_mem _ hx)) (by simp only [List.length_cons]; omega)
               (by omega)
-            have e3 := optionMap_cost P (by includes) _ (.closure decLevelsP.c480.lam1.costIdx
+            have e3 := optionMap_cost P (by includes) _ (.closure decLevelsP.c478.lam1.costIdx
                 [encodeValue rs, encodeValue hi])
-              (fun tr ↦ RunsApp.of_spec (decLevelsP.c480.lam1.costSpec P (by includes) rs hi tr)) 9
+              (fun tr ↦ RunsApp.of_spec (decLevelsP.c478.lam1.costSpec P (by includes) rs hi tr)) 9
               (decLevelsP logN (A + l.fold) (n :: rest)
                 (List.take (skLevels logN (A + l.fold) (n :: rest)).length (List.drop (skMidTail logN (A + l.fold) l n).length (List.drop (skFoldRounds l.fold).length h))))
               (fun tr _ ↦ by
                 rw [appCost_fn, List.cons_append, List.cons_append, List.nil_append,
-                  decLevelsP.c480.lam1.costEq P (by includes)]
+                  decLevelsP.c478.lam1.costEq P (by includes)]
                 rfl)
             cost_calls []
             omega) (decHighP l.fold (List.take (skMidTail logN (A + l.fold) l n).length (List.drop (skFoldRounds l.fold).length h)))
@@ -2111,19 +2111,19 @@ theorem ladder_dec {μ ρ : ℕ} {lv : List Whir.Level} (h : Whir.ladder μ ρ =
   rw [h] at this
   simpa using this
 
-/-- **The cut opening's trace** (`decWhirCutP.c478`): at most `403600`, whatever the events. -/
-theorem decWhirCutP_cost (hP : Includes P decWhirCutP.c478.costDeps) (μ ρ : ℕ) (h : List EvP)
+/-- **The cut opening's trace** (`decWhirCutP.c476`): at most `403600`, whatever the events. -/
+theorem decWhirCutP_cost (hP : Includes P decWhirCutP.c476.costDeps) (μ ρ : ℕ) (h : List EvP)
     (hμ : μ < 2 ^ 64) (hρ : ρ < 2 ^ 64) :
-    machineCost P decWhirCutP.c478.costIdx [encodeValue μ, encodeValue ρ, encodeValue h] ≤ 403600 := by
-  rw [decWhirCutP.c478.costEq P hP]
+    machineCost P decWhirCutP.c476.costIdx [encodeValue μ, encodeValue ρ, encodeValue h] ≤ 403600 := by
+  rw [decWhirCutP.c476.costEq P hP]
   have hl := ladder_cost P (by includes) μ ρ hμ hρ
-  have hb := bind_le P (by includes) _ (.closure decWhirCutP.c478.lam0.costIdx
+  have hb := bind_le P (by includes) _ (.closure decWhirCutP.c476.lam0.costIdx
       [encodeValue μ, encodeValue h])
-    (fun c ↦ RunsApp.of_spec (decWhirCutP.c478.lam0.costSpec P (by includes) μ h c))
+    (fun c ↦ RunsApp.of_spec (decWhirCutP.c476.lam0.costSpec P (by includes) μ h c))
     (Whir.ladder μ ρ) 400007 (fun lv hlv ↦ by
       rw [appCost_fn]
       simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-      rw [decWhirCutP.c478.lam0.costEq P (by includes)]
+      rw [decWhirCutP.c476.lam0.costEq P (by includes)]
       obtain ⟨h1, h2, h3, -⟩ := ladder_facts hlv
       have hb := ladder_some_bounds hlv
       have := decLevelsP_cost P (by includes) μ (by omega) lv 0 h h1 (by omega) (by omega)
@@ -2146,27 +2146,27 @@ theorem decBodyL_cost (hP : Includes P decBodyLC.costDeps) (lay : LayoutLite) (�
 
 /-! ### The announced sizes -/
 
-/-- The sizes from the announced values (`sizesOfL.c437`): `26` per value, `8` per bytecode word,
+/-- The sizes from the announced values (`sizesOfL.c435`): `26` per value, `8` per bytecode word,
 `977124000`. -/
-theorem sizesOfL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.sizesOfL.c437.costDeps)
+theorem sizesOfL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.sizesOfL.c435.costDeps)
     (bytecode : List K) (ann : List E) (hb : bytecode.length < 2 ^ 63) :
-    machineCost P Auto.LeanVM.Extraction.AS.sizesOfL.c437.costIdx [encodeValue bytecode,
+    machineCost P Auto.LeanVM.Extraction.AS.sizesOfL.c435.costIdx [encodeValue bytecode,
       encodeValue ann] ≤ 26 * ann.length + 8 * bytecode.length + 977124000 := by
-  rw [Auto.LeanVM.Extraction.AS.sizesOfL.c437.costEq P hP, FastLib.tablesLength]
+  rw [Auto.LeanVM.Extraction.AS.sizesOfL.c435.costEq P hP, FastLib.tablesLength]
   have hall := all_cost P (by includes) (fun value : E ↦ decide (value.limb 1 = 0))
-    (.closure Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam0.costIdx [])
-    (fun v ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam0.costSpec P
+    (.closure Auto.LeanVM.Extraction.AS.sizesOfL.c435.lam0.costIdx [])
+    (fun v ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.sizesOfL.c435.lam0.costSpec P
       (by includes) v)) 4 ann (fun v _ ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam0.costEq P (by includes)]
+          Auto.LeanVM.Extraction.AS.sizesOfL.c435.lam0.costEq P (by includes)]
         rfl)
   have htl : (List.take 6 (List.drop 1 ann)).length ≤ 6 := List.length_take_le _ _
   have hm := map_cost P (by includes) (fun value : E ↦ LeanVM.Protocol.Verifier.kToNat (value.limb 0))
-    (.closure Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam1.costIdx [])
-    (fun v ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam1.costSpec P
+    (.closure Auto.LeanVM.Extraction.AS.sizesOfL.c435.lam1.costIdx [])
+    (fun v ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.sizesOfL.c435.lam1.costSpec P
       (by includes) v)) 2 (List.take 6 (List.drop 1 ann)) (fun v _ ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam1.costEq P (by includes)]
+          Auto.LeanVM.Extraction.AS.sizesOfL.c435.lam1.costEq P (by includes)]
         rfl)
   have hrv := reverseAux_cost P (by includes) ann []
   have hbl := buildLayoutLite_cost P (by includes) bytecode
@@ -2175,16 +2175,16 @@ theorem sizesOfL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.sizesOfL.c437.c
       (List.take 6 (List.drop 1 ann))) hb (kToNat_lt _) (fun r hr' ↦ by
         obtain ⟨v, -, rfl⟩ := List.mem_map.1 hr'
         exact kToNat_lt _) (by simp only [List.length_map]; omega)
-  have hbd := bind_le P (by includes) _ (.closure Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam2.costIdx
+  have hbd := bind_le P (by includes) _ (.closure Auto.LeanVM.Extraction.AS.sizesOfL.c435.lam2.costIdx
       [encodeValue (LeanVM.Protocol.Verifier.kToNat ((ann.getLastD 0).limb 0))])
-    (fun L ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam2.costSpec P
+    (fun L ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.sizesOfL.c435.lam2.costSpec P
       (by includes) _ L))
     (buildLayoutLite bytecode (LeanVM.Protocol.Verifier.kToNat ((ann.headD 0).limb 0))
       (List.map (fun value ↦ LeanVM.Protocol.Verifier.kToNat (value.limb 0))
         (List.take 6 (List.drop 1 ann)))) 28 (fun L hL ↦ by
       have := buildLayoutLite_stackLog hL
       rw [appCost_fn, List.singleton_append,
-        Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam2.costEq P (by includes),
+        Auto.LeanVM.Extraction.AS.sizesOfL.c435.lam2.costEq P (by includes),
         limbs_of_lt (by omega : L.stackLog < 2 ^ 64),
         limbs_of_lt (by simp [Whir.minLogStack]), limbs_of_lt (by simp [Whir.maxLogStack])]
       simp only [List.length_singleton]

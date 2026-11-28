@@ -248,7 +248,7 @@ theorem readSizes_bytecode {bytecode : List K} {x : Layout × ℕ}
   · next o ho =>
     rw [VerifierProgram.returns_ret h]
     have hb := (sizesOf_spec ho).layout
-    unfold buildLayout at hb
+    unfold buildLayout minLogMem maxLogMem at hb
     split at hb
     · simp at hb
     · split at hb
