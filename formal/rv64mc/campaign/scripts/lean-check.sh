@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Check one Lean file through lean-slot.sh, killing its lean process if its resident memory passes a cap. For hosts
 # where `ulimit -v` stops Lean from starting ("failed to create thread") and systemd scopes are unavailable.
+# It passes the lakefile's Lean options (`lake env lean` does not read them), so it rejects what `lake build` rejects.
 #
 #   campaign/scripts/lean-check.sh Rv64mc/Proof/Foo/BarT.lean [timeout-secs] [cap-GB]
 #
@@ -12,7 +13,7 @@ export LEAN_SLOTS=${LEAN_SLOTS:-16} LEAN_SLOT_NOSCOPE=1 LEAN_SLOT_MIN_FREE=${LEA
 export LEAN_SLOT_DIR=${LEAN_SLOT_DIR:-/tmp/rv64mc-lean-slots}
 here=$(cd "$(dirname "$0")" && pwd)
 out=$(mktemp)
-/usr/bin/time -f 'time %e s, peak %M KB' "$here/lean-slot.sh" --timeout "$secs" lake env lean "$f" > "$out" 2>&1 &
+/usr/bin/time -f 'time %e s, peak %M KB' "$here/lean-slot.sh" --timeout "$secs" lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false --tstack=400000 "$f" > "$out" 2>&1 &
 pg=$!
 abs=$(realpath "$f")
 while kill -0 "$pg" 2>/dev/null; do
