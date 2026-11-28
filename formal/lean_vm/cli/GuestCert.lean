@@ -6099,7 +6099,7 @@ noncomputable def certs : List Check.Cert :=
       String.join ((js'.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
       String.join ((js'.map fun j => infos[j]!.coreMod).eraseDups.map fun m => s!"public import {m}\n") ++
       "public import LeanVM.Guest.Data.Pows\npublic import LeanVM.Guest.CheckView\n" ++
-      "public import LeanVM.Guest.Local.CodeSound\npublic import LeanVM.Guest.Local.Parts\n\n" ++ asyncOff
+      "\n" ++ asyncOff
     let thm (j : ℕ) (name what stmt : String) : String :=
       s!"/-- `{fns[j]!.name}`: {what}. -/\ntheorem {name} :\n    {stmt} = true := by decide +kernel\n\n"
     -- a large function's checks: its code by ranges with its cells, then each body range
@@ -6108,11 +6108,8 @@ noncomputable def certs : List Check.Cert :=
       | some (nb, codes, parts) =>
         let codesT := "[" ++ ", ".intercalate (codes.map fun (a, m, r) => s!"({a}, {m}, {r})") ++ "]"
         let partsT := "[" ++ ", ".intercalate (parts.map fun (a, m, p, pN, arms) => s!"({a}, {a + m}, {p}, {pN}, {arms})") ++ "]"
-        let codeT := thm j "local_shape_ok" "its trees, its blocks, its header and its nodes pass"
-            ("(lcert.shapeOk && lcert.rootOk (Local.sizeL core.body) && lcert.ctxOk && lcert.extOk && " ++
-              "lcert.cutsOk cert core && lcert.nodesOk (cert.withPows Data.powTree).facts && lcert.headerOk code core cert)") ++
-          thm j "local_cells_ok" "its cells and its code's length pass"
-            "(lcert.cellsOk cert && Nat.beq code.code.length lcert.lay.n)" ++
+        let codeT := thm j "local_whole_ok" "its whole-vector checks pass"
+            "lcert.wholeOk code core (cert.withPows Data.powTree)" ++
           thm j "local_cover_ok" "its code's and body's ranges cover them"
             (s!"(Local.rangesCover 0 {codesT} lcert.lay.n && {codesT}.all (fun t ↦ Nat.blt t.2.2 lcert.lay.nr) && " ++
               s!"Local.partsCover 0 0 {partsT} core.body.length)") ++

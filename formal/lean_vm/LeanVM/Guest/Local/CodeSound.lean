@@ -45,11 +45,6 @@ def LaneSpec (D : LCert) (o : ℕ) (ins : OffsetInstruction) : Prop :=
   insOf (D.lane o) = ins ∧ ∃ r, D.lay.InRun r o ∧ laneBid (D.lane o) = (D.lay.run r).b ∧
     laneCs (D.lane o) = (D.lay.blk (D.lay.run r).b).cs ∧ laneCe (D.lane o) = (D.lay.blk (D.lay.run r).b).ce
 
-/-- Ranges `(a, k, r)` covering the offsets from `a` to `n`, each starting where the last ended. -/
-def rangesCover : ℕ → List (ℕ × ℕ × ℕ) → ℕ → Bool
-  | a, [], n => Nat.beq a n
-  | a, t :: ts, n => Nat.beq t.1 a && rangesCover (a + t.2.1) ts n
-
 end
 
 public section

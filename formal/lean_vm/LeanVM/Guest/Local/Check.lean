@@ -990,14 +990,31 @@ noncomputable def partOk (F : Exec.Facts) (ss : List Stmt) (n p pN nb : ℕ) : B
       bif Nat.beq pN n then r.2.1.cr.isEmpty else (D.enter r.2.1 0 c (D.recAtP pN) pN).isSome)
     (foldL (D.step F) ss c p (D.stAt c p) (D.ends.drop nb))
 
+/-- **The whole-vector checks**: the trees' shapes, the root block, the blocks' contexts and
+deadlines, the cuts, the header, the cells, the nodes, the code's length. -/
+noncomputable def wholeOk (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Bool :=
+  D.shapeOk && D.rootOk (sizeL cf.body) && D.ctxOk && D.extOk && D.cutsOk C cf && D.headerOk f cf C &&
+    D.cellsOk C && D.nodesOk C.facts && Nat.beq f.code.length D.lay.n
+
 end LCert
 
-/-- **The local soundness check**: the trees' shapes, the root block, the blocks' contexts and
-deadlines, the cuts, the header, the code's lanes, the paths' straightness, the cells, the nodes,
-the body. -/
+/-- Ranges `(a, k, r)` covering the offsets from `a` to `n`, each starting where the last ended. -/
+def rangesCover : ℕ → List (ℕ × ℕ × ℕ) → ℕ → Bool
+  | a, [], n => Nat.beq a n
+  | a, t :: ts, n => Nat.beq t.1 a && rangesCover (a + t.2.1) ts n
+
+/-- Parts `(i, j, p, pN, nb)` of a body: the top-level statements `[i, j)`, from position `p` to `pN`,
+each starting where the last ended, from statement `i` and position `p` to statement `len`. -/
+def partsCover : ℕ → ℕ → List (ℕ × ℕ × ℕ × ℕ × ℕ) → ℕ → Bool
+  | i, _, [], len => Nat.beq i len
+  | i, p, t :: ts, len => Nat.beq t.1 i && Nat.ble i t.2.1 && Nat.beq t.2.2.1 p && partsCover t.2.1 t.2.2.2.1 ts len
+
+/-- **The local soundness check**: the whole-vector checks, the code's lanes, the paths'
+straightness, the body. A large function's is checked by ranges instead: `wholeOk`, the ranges
+covering the code and the body (`rangesCover`, `partsCover`), each code range (`codeRange`,
+`spineRange`) and each part (`partOk`). -/
 noncomputable def LocalOk (D : LCert) (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Bool :=
-  D.shapeOk && D.rootOk (sizeL cf.body) && D.ctxOk && D.extOk && D.cutsOk C cf && D.headerOk f cf C &&
-    D.codeOk f && D.spineOk && D.cellsOk C && D.nodesOk C.facts && D.bodyOk C.facts cf
+  D.wholeOk f cf C && D.codeOk f && D.spineOk && D.bodyOk C.facts cf
 
 end
 

@@ -44,12 +44,6 @@ def LCert.Good (D : LCert) (st : LCert.St) : Prop :=
 def LCert.Steps (D : LCert) (F : Exec.Facts) (c : Ctx) (p : ℕ) (ss : List Stmt) : Prop :=
   ∀ q s c', AtL c p ss q s c' → ∃ st st', D.Good st ∧ D.step F st q s c' = some st'
 
-/-- Parts `(i, j, p, pN, nb)` of a body: the top-level statements `[i, j)`, from position `p` to `pN`,
-each starting where the last ended, from statement `i` and position `p` to statement `len`. -/
-def partsCover : ℕ → ℕ → List (ℕ × ℕ × ℕ × ℕ × ℕ) → ℕ → Bool
-  | i, _, [], len => Nat.beq i len
-  | i, p, t :: ts, len => Nat.beq t.1 i && Nat.ble i t.2.1 && Nat.beq t.2.2.1 p && partsCover t.2.1 t.2.2.2.1 ts len
-
 end
 
 public section
