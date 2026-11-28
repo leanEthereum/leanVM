@@ -3896,10 +3896,10 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
   let cutOk (j : ℕ) : String :=
     let ws := (wins.toList.filter (·.1 == j)).map (·.2.1)
     s!"theorem ok{j} : CheckOk {j} := fun i hi ↦ by\n" ++
-    s!"  have h : (certOf {j}).cuts.length = {ws.length - 1} := by decide +kernel\n" ++
+    s!"  have h : (certOf {j}).cuts.length = {ws.length - 1} := by rw [cert{j}]; decide +kernel\n" ++
     s!"  rw [h] at hi\n  interval_cases i\n" ++
     String.join (ws.map fun w => s!"  · exact w{j}_{w}\n") ++ "\n" ++
-    (if obl.contains j then "" else s!"theorem plain{j} : Plain {j} := by\n  unfold Plain\n  decide +kernel\n\n")
+    (if obl.contains j then "" else s!"theorem plain{j} : Plain {j} := by\n  unfold Plain\n  rw [cert{j}]\n  decide +kernel\n\n")
   let linkText (j : ℕ) : String :=
     let I_j := I[j]!
     let ws := ownW j
@@ -3971,8 +3971,8 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       String.join (js.map fun j =>
         linkText j ++
         if cut j then cutOk j
-        else s!"theorem ok{j} : CheckOk {j} := checkOk_one (by decide +kernel) w{j}_0\n\n" ++
-          if obl.contains j then "" else s!"theorem plain{j} : Plain {j} := plain_of_nil (by decide +kernel)\n\n") ++
+        else s!"theorem ok{j} : CheckOk {j} := checkOk_one (by rw [cert{j}]; decide +kernel) w{j}_0\n\n" ++
+          if obl.contains j then "" else s!"theorem plain{j} : Plain {j} := plain_of_nil (by rw [cert{j}]; decide +kernel)\n\n") ++
       "end\nend LeanVM.Guest.Checked\n")
   -- the powers of `g` alone, so that what reads them imports none of the functions' checks
   let powTree := ("PowTree", checkedHeader "PowTree" "Every power of `g` the guest names is one." ++
