@@ -1789,7 +1789,7 @@ def nodeNat (r : NodeG) : Except String ℕ := do
   fits t 5 "a node's tag"; fits o 16 "a node's cell"; fits e 64 "a node's exponent"; fits pt 20 "a node's point"
   fits w1 20 "a node's witness"; fits w2 20 "a node's witness"; fits w3 20 "a node's witness"
   fits n1 16 "a node's child"; fits n2 16 "a node's child"
-  pure (t ||| o <<< 5 ||| st <<< 21 ||| e <<< 23 ||| pt <<< 87 ||| w1 <<< 107 ||| w2 <<< 127 ||| w3 <<< 147 |||
+  pure (pt ||| w1 <<< 20 ||| t <<< 40 ||| o <<< 45 ||| st <<< 61 ||| e <<< 63 ||| w2 <<< 127 ||| w3 <<< 147 |||
     n1 <<< 167 ||| n2 <<< 183)
 
 /-- A function's segments, its atoms' and control statements' soundness records by position, and

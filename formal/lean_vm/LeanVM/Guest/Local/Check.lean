@@ -231,14 +231,16 @@ structure NodeRec where
   n1 : ℕ
   n2 : ℕ
 
-/-- Slots of 199 bits: `tag` 5, `o` 16, `st` 2, `e` 64, `pt` 20, `w1`, `w2`, `w3` 20 each, `n1`,
-`n2` 16 each. -/
+/-- Slots of 199 bits: `pt`, `w1` 20 each, `tag` 5, `o` 16, `st` 2, `e` 64, `w2`, `w3` 20 each, `n1`,
+`n2` 16 each. The kernel hashes a numeral by its low 64 bits, so the slot starts with the fields
+that tell nodes apart: with a field common to many nodes there (`e`, mostly `0`), their records'
+hashes collide in the kernel's caches. -/
 def nodeW : ℕ := 199
 /-- Nodes per leaf of the nodes' tree. -/
 def nodeC : ℕ := 8
 
 def NodeRec.ofNat (x : ℕ) : NodeRec :=
-  ⟨fld x 0 5, fld x 5 16, fld x 21 2, fld x 23 64, fld x 87 20, fld x 107 20, fld x 127 20, fld x 147 20,
+  ⟨fld x 40 5, fld x 45 16, fld x 61 2, fld x 63 64, fld x 0 20, fld x 20 20, fld x 127 20, fld x 147 20,
     fld x 167 16, fld x 183 16⟩
 
 /-- A control statement's soundness record, in a slot of `stmtW` bits of `LCert.stmtS`: `kind` 4
