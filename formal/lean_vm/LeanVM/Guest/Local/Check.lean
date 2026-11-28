@@ -947,10 +947,11 @@ its table slot its start; leaving by a return, by falling through into `J`, or b
 at its last offset (its nodes three of the side list from `i`), its join `J`; or, its arms chained
 (`J = done`), each leaving by the next `match`'s table jump (`chainOk`, record `nx`); an arm with
 statements a block with statements, one without leaving from its start; one that may return only
-when `last` (the `match` ending a block that may return); the last ending at `J` unless chained. -/
+when `last` (the `match` ending a block that may return); the last ending at `J`, or, chained, where
+the next `match`'s arms start. -/
 noncomputable def armsOk (G : Check.Glob) (C : Check.Cert) (st : St) (q base J : ℕ) (last : Bool) (nx : ℕ) :
     ℕ → ℕ → ℕ → ℕ → ℕ → List (List Stmt) → Bool
-  | _, _, _, o, _, [] => Nat.beq J done || Nat.beq o J
+  | _, _, _, o, _, [] => bif Nat.beq J done then Nat.beq o (D.lay.blk (sArm0 nx)).cs else Nat.beq o J
   | a, e, p, o, i, arm :: rest =>
     let A := D.lay.blk a
     seqN (D.ext a) fun x ↦
@@ -1102,8 +1103,9 @@ noncomputable def ctlOk (G : Check.Glob) (C : Check.Cert) (st : St) (q y : ℕ) 
     let joinOk := Nat.beq J done || (Nat.blt J st.ce && Nat.beq (laneBid (D.lane J)) st.b || Nat.beq J st.ce && Nat.beq qe st.c.e) &&
       (bif Nat.beq qe st.c.e then D.exitAt (xXt (D.ext st.b)) J else true)
     bif Nat.beq (sKind y) 7 then
-      -- chained: entered by the previous `match`'s arms' table jumps (`chainOk`), which set `tl`
-      okThen (Nat.beq st.tl q && Nat.beq (sA y) qe && Nat.beq (sD y) (D.cellAt v) && Nat.beq (sCount y) arms.length &&
+      -- chained: entered by the previous `match`'s arms' table jumps (`chainOk`), which set `tl`, the run
+      -- nowhere (`done`) as their join
+      okThen (Nat.beq st.tl q && Nat.beq st.lo done && Nat.beq (sA y) qe && Nat.beq (sD y) (D.cellAt v) && Nat.beq (sCount y) arms.length &&
         joinOk &&
         D.armsOk G C st q (sBase y) J last nx (sArm0 y) 0 (q + 1) (D.lay.blk (sArm0 y)).cs (sC y) arms) J
     else
@@ -1156,7 +1158,7 @@ def tlAfter (y q : ℕ) : Stmt → ℕ
 a chained `match` (past its arms' statements) only the one it chains into. -/
 noncomputable def step (G : Check.Glob) (C : Check.Cert) (st : St) (q : ℕ) (s : Stmt) (c : Ctx) : Option St :=
   bindO (pop st) fun (y, st) ↦
-  bif !(Nat.beq st.tl 0 || Nat.blt q st.tl || Nat.beq st.tl q && (retNil s || Nat.beq (sKind y) 7)) then none else
+  bif !(Nat.beq st.tl 0 || Nat.blt q st.tl || Nat.beq st.tl q && (retNil s || Nat.beq (rCtl y) 1 && Nat.beq (sKind y) 7)) then none else
   match s with
   | .atom a =>
     let r := AtomRec.ofNat y
