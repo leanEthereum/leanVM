@@ -9,7 +9,7 @@ public import X86.Ingest
 Writes the program of the assembly `ASM` (`target/fv/fv_entry.s`, which `formal/x86/build.sh` writes) under `OUT`
 (default `.`, from `formal/x86`), as `X86.Ingest` says: `X86/Code/F/<Fn>.lean` per function (its blocks `b<k>`, one
 starting at each label and after each branch, call or return, and `code`; each block's offset `b<k>Offset` with
-`b<k>_in_code`, and each label's index, `<label>_at`, checked by the kernel), `X86/Code/Data.lean` (the data) and
+`b<k>_end`, `b<k>_in_code`, and each label's index, `<label>_at`, checked by the kernel), `X86/Code/Data.lean` (the data) and
 `X86/Code.lean` (`prog`, the whole program, and `pieces`, which `print-code` lays out in sections). A function's Lean
 name is its demangled path's last two segments, generic arguments dropped, numbered in the assembly's order where two
 agree. A function the proofs assume, or one of the C library's the program calls (`external`), is its label and a
@@ -248,14 +248,26 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
       let blk := (List.range (ends[b]! - starts[b]!)).toArray.map fun k =>
         (srcs[starts[b]! + k]!, f.lines[starts[b]! + k]!)
       body := body ++ s!"/-- Block {b}. -/\ndef b{b} : List Directive := {listSrc blk}\n\n"
-    let blocks := ", ".intercalate ((List.range starts.size).map (s!"b{·}"))
+    -- The suffixes of the list of blocks, named so that each block's position costs a constant.
+    body := body ++ s!"/-- The blocks from {starts.size} on. -/\ndef bs{starts.size} : List (List Directive) := []\n\n"
+    for b in (List.range starts.size).reverse do
+      body := body ++ s!"/-- The blocks from {b} on. -/\ndef bs{b} : List (List Directive) := b{b} :: bs{b + 1}\n\n"
     let mod := s!"X86.Code.F.{f.short}"
-    -- Where each block and label sits in `code`: offsets as literals, checked by the kernel.
+    -- Where each block and label sits in `code`: offsets as literals, checked by the kernel block after block, so
+    -- that the cost is linear in the function.
     let mut facts := ""
     for h : b in [0:starts.size] do
-      facts := facts ++ s!"/-- Block {b}'s index in `code`. -/\nabbrev b{b}Offset : Nat := {starts[b]}\n\n" ++
+      facts := facts ++ s!"/-- Block {b}'s index in `code`. -/\nabbrev b{b}Offset : Nat := {starts[b]}\n\n"
+    for h : b in [0:starts.size] do
+      let next := if b + 1 < starts.size then s!"b{b + 1}Offset" else s!"{ends[b]!}"
+      let drop := if b = 0 then "rfl" else s!"List.drop_succ_of (a := b{b - 1}) (t := bs{b}) b{b - 1}_drop"
+      let sum := if b = 0 then "rfl" else
+        s!"(List.sum_take_succ (List.getElem?_of_drop (a := b{b - 1}) b{b - 1}_drop) b{b - 1}_sum).trans b{b - 1}_end"
+      facts := facts ++ s!"/-- Where block {b} ends. -/\ntheorem b{b}_end : b{b}Offset + b{b}.length = {next} := by decide +kernel\n\n" ++
+        s!"theorem b{b}_drop : blocks.drop {b} = bs{b} :=\n  {drop}\n\n" ++
+        s!"theorem b{b}_sum : ((blocks.take {b}).map List.length).sum = b{b}Offset :=\n  {sum}\n\n" ++
         s!"theorem b{b}_in_code : b{b}.IsInfixAt code b{b}Offset :=\n" ++
-        s!"  List.isInfixAt_flatten_of (ls := blocks) (i := {b}) rfl (by decide +kernel)\n\n"
+        s!"  List.isInfixAt_flatten_of (List.getElem?_of_drop (a := b{b}) b{b}_drop) b{b}_sum\n\n"
     let mut seen : Std.HashSet String := {}
     for h : b in [0:starts.size] do
       for k in [starts[b]:ends[b]!] do
@@ -270,7 +282,7 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
     let text := header s!"`{f.demangled}` (`{f.sym}`), written by `lake exe ingest`."
         ["Kraken.X64.Syntax", "X86.Infix"] ++
       s!"namespace {mod}\n\n@[expose] public section\n\n/-- The symbol. -/\ndef sym : String := {f.sym.quote}\n\n" ++
-      body ++ s!"/-- The blocks. -/\ndef blocks : List (List Directive) := [{blocks}]\n\n" ++
+      body ++ "/-- The blocks. -/\ndef blocks : List (List Directive) := bs0\n\n" ++
       "/-- The function. -/\ndef code : List Directive := blocks.flatten\n\n" ++ facts ++
       s!"end\n\nend {mod}\n"
     writeFile out s!"X86/Code/F/{f.short}.lean" text

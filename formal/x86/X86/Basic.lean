@@ -1,6 +1,7 @@
 module
 
 public import Kraken.X64.WP
+public import X86.Infix
 
 /-!
 # Contracts of rustc's x86-64 functions
@@ -204,6 +205,11 @@ theorem Placed.label {F : List Directive} {k : Nat} (h : Placed F k) {j : Nat} {
   have := h.2 j hjl
   rw [hF] at this
   exact label_eq_addrOf this
+
+/-- A nonempty block of a placed function sits in the program at the function's offset plus its own. -/
+theorem Placed.block {F b : List Directive} {k o : Nat} (h : Placed F k) (hb : b.IsInfixAt F o) (hne : b ≠ []) :
+    b.IsInfixAt Host.prog (k + o) :=
+  hb.trans h.1 hne
 
 end
 

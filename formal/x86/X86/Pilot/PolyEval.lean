@@ -214,10 +214,9 @@ theorem loop_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
     apply BitVec.eq_of_toNat_eq
     simp only [B, BitVec.toNat_add, BitVec.toNat_ofNat, Width.bits]
     omega
-  have hk : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
+  have hk := hp.block b1_in_code (List.cons_ne_nil _ _)
   refine exec_then hk body hwf (fun l h => by cases h) hm fun st' hm' hpc' => .done _ ?_
-  have hb1 : b1.length = 31 := by decide +kernel
-  have hlen : k + b1Offset + b1.length = k + b2Offset := by rw [hb1]; show k + 10 + 31 = k + 41; omega
+  have hlen : k + b1Offset + b1.length = k + b2Offset := by rw [Nat.add_assoc, b1_end]
   have hlab : Labels.label ".LMultilinear_poly_eval_1" = Host.addrOf (k + b1Offset) := hp.label l_1_at
   have hdmem : st'.data.dmem = m.dmem := (Match.dmem_eq hm' hwf rfl).trans hmem
   have hcoef0 : (Env.ofMachine d R).load 0 0 8 = (word128 m.dmem B).extractLsb' 0 64 := by
@@ -285,8 +284,7 @@ theorem entry_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
   have hm0 : Match (Env.ofMachine m R) (init [16] [] [(".LCPI319_0", 0)]) m :=
     match_ofMachine (by exact ⟨rfl, trivial⟩) trivial (by exact ⟨rfl, trivial⟩) trivial trivial
   have hm : Match (Env.ofMachine m R) S0 m := hm0.withAlign (r := 0) halT
-  have hk : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  have hb0 : b0.length = 10 := by decide +kernel
+  have hk := hp.block b0_in_code (List.cons_ne_nil _ _)
   refine exec_then hk entry hwf (fun l h => by cases h) hm fun st hm' hpc => .done _ ?_
   simp only [PcOk] at hpc
   have hT0 : (Env.ofMachine m R).load 0 0 8 = word m.dmem tableAddr := by
@@ -297,7 +295,7 @@ theorem entry_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
   have hacc : acc m (reg m .rsi).toNat = 0 := by simp only [acc, hdrop, polyEval, List.foldr_nil]
   refine ⟨?_, h1, Nat.le_refl _, ?_, (hm'.regs .rdi _ rfl), (hm'.regs .rsp _ rfl), Match.dmem_eq hm' hwf rfl,
     ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hpc, hb0]
+  · rw [hpc, ← b0_end, b0Offset, Nat.zero_add]
   · refine (hm'.regs .rsi _ rfl).trans ?_
     simp only [Sym.eval, BinOp.apply, Env.ofMachine_regs, shiftCount, low, ext]
     apply BitVec.eq_of_toNat_eq
@@ -339,7 +337,7 @@ theorem exit_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
   have hwf : (Env.ofMachine d R).WF := Env.wf_of ⟨⟨hmapS, hnwS⟩, trivial⟩ (by simp [R])
   have hm : Match (Env.ofMachine d R) SR d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨(BitVec.add_zero _).symm.trans rfl, trivial⟩ trivial trivial trivial
-  have hk : b2.IsInfixAt Host.prog (k + b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
+  have hk := hp.block b2_in_code (List.cons_ne_nil _ _)
   refine exec_then hk exit hwf (fun l h => by cases h) hm fun st' hm' hpc' => .done _ ⟨?_, ?_, ?_, ?_⟩
   · simp only [PcOk, Sym.eval] at hpc'
     rw [hpc', load_eq (r := 0) rfl hmapS (by decide), BitVec.add_zero, hmem, hsp]
