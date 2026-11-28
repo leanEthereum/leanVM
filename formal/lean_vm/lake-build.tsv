@@ -24,9 +24,9 @@ LeanVM.Guest.Bridge.Chk.P33	40.0	30.0	4400	3100
 LeanVM.Guest.Bridge.PairChk.W_verify_tables	20.0	20.0	6100	4800
 LeanVM.Guest.Bridge.WitChk.W_main_loop2	20.0	20.0	5400	4000
 LeanVM.Guest.Budget.VsCount	30.0	30.0	4800	3300
-LeanVM.Guest.Checked.Static0	140.0	100.0	4800	3500
-LeanVM.Guest.Checked.Static7	170.0	130.0	3000	1900
-LeanVM.Guest.Checked.Static8	100.0	70.0	3600	2100
+LeanVM.Guest.Checked.Static0	140.0	100.0	4800	3500	0.0
+LeanVM.Guest.Checked.Static7	170.0	130.0	3000	1900	0.0
+LeanVM.Guest.Checked.Static8	100.0	70.0	3600	2100	0.0
 LeanVM.Guest.CoreData	10.0	10.0	4300	3000
 LeanVM.Guest.CoreMode.CertAssemble	10.0	10.0	5300	3000
 LeanVM.Guest.CoreMode.Gen.Certs.In7	20.0	20.0	3000	500
@@ -168,30 +168,30 @@ LeanVM.Guest.FunctionTable	20.0	20.0	4800	3700
 LeanVM.Guest.JumpTable.Code	20.0	20.0	4500	3100
 LeanVM.Guest.Lift.XmssLeaf	20.0	20.0	6700	5400
 LeanVM.Guest.Mode.JumpTables	20.0	20.0	4500	3200
-LeanVM.Guest.Pack.Cols.GP20_0	180.0	140.0	2900	1800
-LeanVM.Guest.Pack.Cols.GP41_0	100.0	100.0	2800	1400
-LeanVM.Guest.Pack.Cols.GP41_1	110.0	100.0	2800	1500
-LeanVM.Guest.Pack.Cols.GP41_2	120.0	120.0	2800	1500
-LeanVM.Guest.Pack.Cols.GP41_3	130.0	130.0	4100	2800
-LeanVM.Guest.Pack.Cols.GP41_4	120.0	120.0	3000	1600
-LeanVM.Guest.Pack.Cols.GP41_5	120.0	120.0	3000	1700
-LeanVM.Guest.Pack.Cols.GP41_6	130.0	130.0	3000	1700
-LeanVM.Guest.Pack.Cols.GP41_7	180.0	170.0	4300	2900
-LeanVM.Guest.Pack.Cols.GR41	60.0	60.0	4400	3100
-LeanVM.Guest.Pack.Cols.GU41	60.0	60.0	4400	3100
-LeanVM.Guest.Pack.Cols.GW41	70.0	70.0	4600	3300
-LeanVM.Guest.Pack.Cols.K10	40.0	40.0	4200	3000
-LeanVM.Guest.Pack.Cols.K15	40.0	40.0	4300	3000
-LeanVM.Guest.Pack.Cols.K19	70.0	30.0	4000	2700
-LeanVM.Guest.Pack.Cols.W0	260.0	220.0	3600	2300
-LeanVM.Guest.Pack.Cols.W1	200.0	150.0	3000	1700
-LeanVM.Guest.Pack.Cols.W2	80.0	80.0	3000	1700
-LeanVM.Guest.Pack.Cols.W3	90.0	90.0	3000	1700
-LeanVM.Guest.Pack.Cols.W4	100.0	100.0	3400	2100
-LeanVM.Guest.Pack.Cols.W5	120.0	120.0	2400	1100
-LeanVM.Guest.Pack.Cols.W6	110.0	110.0	2600	1300
-LeanVM.Guest.Pack.Cols.W7	190.0	150.0	2700	1400
-LeanVM.Guest.Pack.Cols.W8	210.0	160.0	2900	1700
+LeanVM.Guest.Pack.Cols.GP20_0	180.0	140.0	2900	1800	0.0
+LeanVM.Guest.Pack.Cols.GP41_0	100.0	100.0	2800	1400	0.0
+LeanVM.Guest.Pack.Cols.GP41_1	110.0	100.0	2800	1500	0.0
+LeanVM.Guest.Pack.Cols.GP41_2	120.0	120.0	2800	1500	0.0
+LeanVM.Guest.Pack.Cols.GP41_3	130.0	130.0	4100	2800	0.0
+LeanVM.Guest.Pack.Cols.GP41_4	120.0	120.0	3000	1600	0.0
+LeanVM.Guest.Pack.Cols.GP41_5	120.0	120.0	3000	1700	0.0
+LeanVM.Guest.Pack.Cols.GP41_6	130.0	130.0	3000	1700	0.0
+LeanVM.Guest.Pack.Cols.GP41_7	180.0	170.0	4300	2900	0.0
+LeanVM.Guest.Pack.Cols.GR41	60.0	60.0	4400	3100	0.0
+LeanVM.Guest.Pack.Cols.GU41	60.0	60.0	4400	3100	0.0
+LeanVM.Guest.Pack.Cols.GW41	70.0	70.0	4600	3300	0.0
+LeanVM.Guest.Pack.Cols.K10	40.0	40.0	4200	3000	0.0
+LeanVM.Guest.Pack.Cols.K15	40.0	40.0	4300	3000	0.0
+LeanVM.Guest.Pack.Cols.K19	70.0	30.0	4000	2700	0.0
+LeanVM.Guest.Pack.Cols.W0	260.0	220.0	3600	2300	0.0
+LeanVM.Guest.Pack.Cols.W1	200.0	150.0	3000	1700	0.0
+LeanVM.Guest.Pack.Cols.W2	80.0	80.0	3000	1700	0.0
+LeanVM.Guest.Pack.Cols.W3	90.0	90.0	3000	1700	0.0
+LeanVM.Guest.Pack.Cols.W4	100.0	100.0	3400	2100	0.0
+LeanVM.Guest.Pack.Cols.W5	120.0	120.0	2400	1100	0.0
+LeanVM.Guest.Pack.Cols.W6	110.0	110.0	2600	1300	0.0
+LeanVM.Guest.Pack.Cols.W7	190.0	150.0	2700	1400	0.0
+LeanVM.Guest.Pack.Cols.W8	210.0	160.0	2900	1700	0.0
 LeanVM.Guest.Pack.P16.CplcSk	100.0	50.0	3100	2100
 LeanVM.Guest.Pack.P20.CplcSk	210.0	90.0	6500	5500
 LeanVM.Guest.Pack.P22.CplcSk	170.0	80.0	2400	1400
