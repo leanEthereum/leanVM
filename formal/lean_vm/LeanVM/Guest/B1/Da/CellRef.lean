@@ -9,8 +9,8 @@ module
 public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.B1.Da.Interface
--- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Source
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's configuration.
+import LeanVM.Guest.Program.Config
 
 /-!
 # `da_verify_cell`, from its source

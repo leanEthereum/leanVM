@@ -10,10 +10,9 @@ module
 public import LeanVM.Core.Memory.StaticSound
 public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.Mode.Step
-public import LeanVM.Guest.CoreMode.Fam.ParamRef
+public import LeanVM.Guest.ValRef
 public import LeanVM.Guest.CoreMode.Gen.FnData
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.ValRef
 
 /-!
 # The selectors' checks

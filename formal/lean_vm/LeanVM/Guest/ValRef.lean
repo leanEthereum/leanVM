@@ -32,9 +32,11 @@ compiler change renumbers them. A proof names a value instead:
   `Data/ValNames/«f__L».lean`, `«f__L_loop0».lean`, only when they agree);
 * `pos% f "name"`: the position in `f`'s body of the top-level statement that names `name` first
   (`ret`: the body's final `ret`; `name+d`: the statement `d` past `name`'s, a statement that names
-  no new value); `span% f "a" "b"`, the number of statements from `a`'s to `b`'s.
+  no new value); `span% f "a" "b"`, the number of statements from `a`'s to `b`'s;
+* `param% f "p"`: the position of the parameter `p` of the function `f`, or of every specialization
+  `f__L…` of the source function `f` when they agree (a parameter's value keeps its position).
 
-All four elaborate to the numeral the generated `Data/ValNames/«f».lean` gives them
+All five elaborate to the numeral the generated `Data/ValNames/«f».lean` gives them
 (`scripts/val-names/gen.py`, which writes the names the proofs cite, from `guest-core --names`), so
 a proof reads as one that spelled the numeral, and a renumbering changes no proof. A module that
 cites them imports `LeanVM.Guest.Data.ValNames.«f»`, privately: only its importers rebuild when
@@ -77,6 +79,10 @@ elab:max "valf% " f:ident s:(ident)? n:str : term => do
 /-- `pos% f "name"`: the position in the body of the core function of stable name `f` of the
 top-level statement that names the value `name` first. -/
 elab:max "pos% " f:ident n:str : term => lookup `S f n
+
+/-- `param% f "p"`: the position of the parameter `p` of the core function of stable name `f`, or its
+common position in every specialization `f__L…` of the source function `f`. -/
+elab:max "param% " f:ident p:str : term => lookup `P f p
 
 /-- `span% f "a" "b"`: the number of top-level statements of `f`'s body from the one `pos% f "a"`
 names up to the one `pos% f "b"` names, a numeral (a slice's length, as `take` reads it). -/

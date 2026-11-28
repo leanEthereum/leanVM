@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.CoreMode.Fn.level_positions.Data
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.ValNames.«level_positions»
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 

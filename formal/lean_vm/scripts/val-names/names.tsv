@@ -3425,6 +3425,8 @@ keccak_plain_rounds__L6_L0	n	157	nxt[10]@6
 keccak_plain_rounds__L6_L0	n	158	nxt[11]@6
 keccak_plain_rounds__L6_L0	n	159	nxt[12]@6
 keccak_plain_rounds__L6_L0	n	164	value@7
+level_positions__L12_L6	h	4183500657947366056
+level_positions__L12_L6	n	9	squeezes_g
 level_positions__L12_L6_loop0	h	10939977513779335713
 level_positions__L12_L6_loop0	n	0	xs
 level_positions__L12_L6_loop0	n	1	bound
@@ -3441,6 +3443,8 @@ level_positions__L12_L6_loop0	n	14	sp[4]
 level_positions__L12_L6_loop0	n	20	nxt[0]
 level_positions__L12_L6_loop0	n	28	nxt[8]
 level_positions__L12_L6_loop0	n	6	row~0
+level_positions__L13_L7	h	9044732800075748612
+level_positions__L13_L7	n	9	squeezes_g
 level_positions__L13_L7_loop0	h	16232784262655181874
 level_positions__L13_L7_loop0	n	0	xs
 level_positions__L13_L7_loop0	n	1	bound
@@ -3457,6 +3461,8 @@ level_positions__L13_L7_loop0	n	14	sp[4]
 level_positions__L13_L7_loop0	n	20	nxt[0]
 level_positions__L13_L7_loop0	n	28	nxt[8]
 level_positions__L13_L7_loop0	n	6	row~0
+level_positions__L14_L2	h	9446022071826288429
+level_positions__L14_L2	n	9	squeezes_g
 level_positions__L14_L2_loop0	h	9986407416614118369
 level_positions__L14_L2_loop0	n	0	xs
 level_positions__L14_L2_loop0	n	1	bound
@@ -3473,6 +3479,8 @@ level_positions__L14_L2_loop0	n	14	sp[4]
 level_positions__L14_L2_loop0	n	20	nxt[0]
 level_positions__L14_L2_loop0	n	28	nxt[8]
 level_positions__L14_L2_loop0	n	6	row~0
+level_positions__L15_L3	h	12680100418834305474
+level_positions__L15_L3	n	9	squeezes_g
 level_positions__L15_L3_loop0	h	15196645380410513999
 level_positions__L15_L3_loop0	n	0	xs
 level_positions__L15_L3_loop0	n	1	bound
@@ -3489,6 +3497,8 @@ level_positions__L15_L3_loop0	n	14	sp[4]
 level_positions__L15_L3_loop0	n	20	nxt[0]
 level_positions__L15_L3_loop0	n	28	nxt[8]
 level_positions__L15_L3_loop0	n	6	row~0
+level_positions__L16_L4	h	13666254000501149307
+level_positions__L16_L4	n	9	squeezes_g
 level_positions__L16_L4_loop0	h	14267785539727327313
 level_positions__L16_L4_loop0	n	0	xs
 level_positions__L16_L4_loop0	n	1	bound
@@ -3505,6 +3515,8 @@ level_positions__L16_L4_loop0	n	14	sp[4]
 level_positions__L16_L4_loop0	n	20	nxt[0]
 level_positions__L16_L4_loop0	n	28	nxt[8]
 level_positions__L16_L4_loop0	n	6	row~0
+level_positions__L17_L5	h	4340531298468311508
+level_positions__L17_L5	n	9	squeezes_g
 level_positions__L17_L5_loop0	h	15912495001010389796
 level_positions__L17_L5_loop0	n	0	xs
 level_positions__L17_L5_loop0	n	1	bound
@@ -3521,6 +3533,8 @@ level_positions__L17_L5_loop0	n	14	sp[4]
 level_positions__L17_L5_loop0	n	20	nxt[0]
 level_positions__L17_L5_loop0	n	28	nxt[8]
 level_positions__L17_L5_loop0	n	6	row~0
+level_positions__L18_L6	h	12369190254865451599
+level_positions__L18_L6	n	9	squeezes_g
 level_positions__L18_L6_loop0	h	17981022590640104438
 level_positions__L18_L6_loop0	n	0	xs
 level_positions__L18_L6_loop0	n	1	bound
@@ -3537,6 +3551,8 @@ level_positions__L18_L6_loop0	n	14	sp[4]
 level_positions__L18_L6_loop0	n	20	nxt[0]
 level_positions__L18_L6_loop0	n	28	nxt[8]
 level_positions__L18_L6_loop0	n	6	row~0
+level_positions__L19_L7	h	11223019526261842128
+level_positions__L19_L7	n	9	squeezes_g
 level_positions__L19_L7_loop0	h	16007205159308493629
 level_positions__L19_L7_loop0	n	0	xs
 level_positions__L19_L7_loop0	n	1	bound
@@ -3553,6 +3569,8 @@ level_positions__L19_L7_loop0	n	14	sp[4]
 level_positions__L19_L7_loop0	n	20	nxt[0]
 level_positions__L19_L7_loop0	n	28	nxt[8]
 level_positions__L19_L7_loop0	n	6	row~0
+level_positions__L20_L2	h	11429675038403188899
+level_positions__L20_L2	n	9	squeezes_g
 level_positions__L20_L2_loop0	h	17436719113638354038
 level_positions__L20_L2_loop0	n	0	xs
 level_positions__L20_L2_loop0	n	1	bound
@@ -3569,6 +3587,8 @@ level_positions__L20_L2_loop0	n	14	sp[4]
 level_positions__L20_L2_loop0	n	20	nxt[0]
 level_positions__L20_L2_loop0	n	28	nxt[8]
 level_positions__L20_L2_loop0	n	6	row~0
+level_positions__L20_L8	h	1813154445494189187
+level_positions__L20_L8	n	9	squeezes_g
 level_positions__L20_L8_loop0	h	1514149431950535319
 level_positions__L20_L8_loop0	n	0	xs
 level_positions__L20_L8_loop0	n	1	bound
@@ -3585,6 +3605,8 @@ level_positions__L20_L8_loop0	n	14	sp[4]
 level_positions__L20_L8_loop0	n	20	nxt[0]
 level_positions__L20_L8_loop0	n	28	nxt[8]
 level_positions__L20_L8_loop0	n	6	row~0
+level_positions__L21_L3	h	10645957436335798252
+level_positions__L21_L3	n	9	squeezes_g
 level_positions__L21_L3_loop0	h	3389001949331162981
 level_positions__L21_L3_loop0	n	0	xs
 level_positions__L21_L3_loop0	n	1	bound
@@ -3601,6 +3623,8 @@ level_positions__L21_L3_loop0	n	14	sp[4]
 level_positions__L21_L3_loop0	n	20	nxt[0]
 level_positions__L21_L3_loop0	n	28	nxt[8]
 level_positions__L21_L3_loop0	n	6	row~0
+level_positions__L22_L4	h	1150008412508746406
+level_positions__L22_L4	n	9	squeezes_g
 level_positions__L22_L4_loop0	h	7894595833544255633
 level_positions__L22_L4_loop0	n	0	xs
 level_positions__L22_L4_loop0	n	1	bound
@@ -3617,6 +3641,8 @@ level_positions__L22_L4_loop0	n	14	sp[4]
 level_positions__L22_L4_loop0	n	20	nxt[0]
 level_positions__L22_L4_loop0	n	28	nxt[8]
 level_positions__L22_L4_loop0	n	6	row~0
+level_positions__L23_L5	h	12266230248949130227
+level_positions__L23_L5	n	9	squeezes_g
 level_positions__L23_L5_loop0	h	8993748590686238069
 level_positions__L23_L5_loop0	n	0	xs
 level_positions__L23_L5_loop0	n	1	bound
@@ -3633,6 +3659,8 @@ level_positions__L23_L5_loop0	n	14	sp[4]
 level_positions__L23_L5_loop0	n	20	nxt[0]
 level_positions__L23_L5_loop0	n	28	nxt[8]
 level_positions__L23_L5_loop0	n	6	row~0
+level_positions__L24_L6	h	8558905338839823011
+level_positions__L24_L6	n	9	squeezes_g
 level_positions__L24_L6_loop0	h	4130211098074801162
 level_positions__L24_L6_loop0	n	0	xs
 level_positions__L24_L6_loop0	n	1	bound
@@ -3649,6 +3677,8 @@ level_positions__L24_L6_loop0	n	14	sp[4]
 level_positions__L24_L6_loop0	n	20	nxt[0]
 level_positions__L24_L6_loop0	n	28	nxt[8]
 level_positions__L24_L6_loop0	n	6	row~0
+level_positions__L25_L7	h	8862571873365176602
+level_positions__L25_L7	n	9	squeezes_g
 level_positions__L25_L7_loop0	h	11834232657281266177
 level_positions__L25_L7_loop0	n	0	xs
 level_positions__L25_L7_loop0	n	1	bound
@@ -3665,6 +3695,8 @@ level_positions__L25_L7_loop0	n	14	sp[4]
 level_positions__L25_L7_loop0	n	20	nxt[0]
 level_positions__L25_L7_loop0	n	28	nxt[8]
 level_positions__L25_L7_loop0	n	6	row~0
+level_positions__L26_L2	h	1748113509846289781
+level_positions__L26_L2	n	9	squeezes_g
 level_positions__L26_L2_loop0	h	2028280409990738327
 level_positions__L26_L2_loop0	n	0	xs
 level_positions__L26_L2_loop0	n	1	bound
@@ -3681,6 +3713,8 @@ level_positions__L26_L2_loop0	n	14	sp[4]
 level_positions__L26_L2_loop0	n	20	nxt[0]
 level_positions__L26_L2_loop0	n	28	nxt[8]
 level_positions__L26_L2_loop0	n	6	row~0
+level_positions__L27_L3	h	5843504273483662275
+level_positions__L27_L3	n	9	squeezes_g
 level_positions__L27_L3_loop0	h	13063468622667091040
 level_positions__L27_L3_loop0	n	0	xs
 level_positions__L27_L3_loop0	n	1	bound
@@ -3697,6 +3731,8 @@ level_positions__L27_L3_loop0	n	14	sp[4]
 level_positions__L27_L3_loop0	n	20	nxt[0]
 level_positions__L27_L3_loop0	n	28	nxt[8]
 level_positions__L27_L3_loop0	n	6	row~0
+level_positions__L28_L4	h	17794221252392981569
+level_positions__L28_L4	n	9	squeezes_g
 level_positions__L28_L4_loop0	h	7036975797533542738
 level_positions__L28_L4_loop0	n	0	xs
 level_positions__L28_L4_loop0	n	1	bound
@@ -3713,6 +3749,9 @@ level_positions__L28_L4_loop0	n	14	sp[4]
 level_positions__L28_L4_loop0	n	20	nxt[0]
 level_positions__L28_L4_loop0	n	28	nxt[8]
 level_positions__L28_L4_loop0	n	6	row~0
+level_residual__L10_L4_L2	h	13474370542851923632
+level_residual__L10_L4_L2	n	4	batches_g
+level_residual__L10_L4_L2	n	5	rest_g
 level_residual__L10_L4_L2_loop0	h	15292187550569266997
 level_residual__L10_L4_L2_loop0	n	0	xr
 level_residual__L10_L4_L2_loop0	n	2	positions
@@ -3732,6 +3771,9 @@ level_residual__L10_L4_L2_loop1	n	5	hs
 level_residual__L10_L4_L2_loop1	n	6	lam_inv
 level_residual__L10_L4_L2_loop1	n	8	rq
 level_residual__L10_L4_L2_loop1	n	7	rq~0
+level_residual__L11_L4_L2	h	15539809385326405546
+level_residual__L11_L4_L2	n	4	batches_g
+level_residual__L11_L4_L2	n	5	rest_g
 level_residual__L11_L4_L2_loop0	h	471113762741001939
 level_residual__L11_L4_L2_loop0	n	0	xr
 level_residual__L11_L4_L2_loop0	n	2	positions
@@ -3751,6 +3793,9 @@ level_residual__L11_L4_L2_loop1	n	5	hs
 level_residual__L11_L4_L2_loop1	n	6	lam_inv
 level_residual__L11_L4_L2_loop1	n	8	rq
 level_residual__L11_L4_L2_loop1	n	7	rq~0
+level_residual__L12_L4_L2	h	1610043329373261934
+level_residual__L12_L4_L2	n	4	batches_g
+level_residual__L12_L4_L2	n	5	rest_g
 level_residual__L12_L4_L2_loop0	h	179992806563376838
 level_residual__L12_L4_L2_loop0	n	0	xr
 level_residual__L12_L4_L2_loop0	n	2	positions
@@ -3770,6 +3815,9 @@ level_residual__L12_L4_L2_loop1	n	5	hs
 level_residual__L12_L4_L2_loop1	n	6	lam_inv
 level_residual__L12_L4_L2_loop1	n	8	rq
 level_residual__L12_L4_L2_loop1	n	7	rq~0
+level_residual__L13_L4_L2	h	13239129648158217115
+level_residual__L13_L4_L2	n	4	batches_g
+level_residual__L13_L4_L2	n	5	rest_g
 level_residual__L13_L4_L2_loop0	h	3255006778547402032
 level_residual__L13_L4_L2_loop0	n	0	xr
 level_residual__L13_L4_L2_loop0	n	2	positions
@@ -3789,6 +3837,9 @@ level_residual__L13_L4_L2_loop1	n	5	hs
 level_residual__L13_L4_L2_loop1	n	6	lam_inv
 level_residual__L13_L4_L2_loop1	n	8	rq
 level_residual__L13_L4_L2_loop1	n	7	rq~0
+level_residual__L14_L4_L2	h	11878556534000558696
+level_residual__L14_L4_L2	n	4	batches_g
+level_residual__L14_L4_L2	n	5	rest_g
 level_residual__L14_L4_L2_loop0	h	5197662091224862633
 level_residual__L14_L4_L2_loop0	n	0	xr
 level_residual__L14_L4_L2_loop0	n	2	positions
@@ -3808,6 +3859,9 @@ level_residual__L14_L4_L2_loop1	n	5	hs
 level_residual__L14_L4_L2_loop1	n	6	lam_inv
 level_residual__L14_L4_L2_loop1	n	8	rq
 level_residual__L14_L4_L2_loop1	n	7	rq~0
+level_residual__L14_L6_L3	h	6586658567107580012
+level_residual__L14_L6_L3	n	4	batches_g
+level_residual__L14_L6_L3	n	5	rest_g
 level_residual__L14_L6_L3_loop0	h	5419929740874556229
 level_residual__L14_L6_L3_loop0	n	0	xr
 level_residual__L14_L6_L3_loop0	n	2	positions
@@ -3827,6 +3881,9 @@ level_residual__L14_L6_L3_loop1	n	5	hs
 level_residual__L14_L6_L3_loop1	n	6	lam_inv
 level_residual__L14_L6_L3_loop1	n	8	rq
 level_residual__L14_L6_L3_loop1	n	7	rq~0
+level_residual__L15_L4_L2	h	6068368477612366346
+level_residual__L15_L4_L2	n	4	batches_g
+level_residual__L15_L4_L2	n	5	rest_g
 level_residual__L15_L4_L2_loop0	h	7352272183618486834
 level_residual__L15_L4_L2_loop0	n	0	xr
 level_residual__L15_L4_L2_loop0	n	2	positions
@@ -3846,6 +3903,9 @@ level_residual__L15_L4_L2_loop1	n	5	hs
 level_residual__L15_L4_L2_loop1	n	6	lam_inv
 level_residual__L15_L4_L2_loop1	n	8	rq
 level_residual__L15_L4_L2_loop1	n	7	rq~0
+level_residual__L15_L6_L3	h	3401468864877255710
+level_residual__L15_L6_L3	n	4	batches_g
+level_residual__L15_L6_L3	n	5	rest_g
 level_residual__L15_L6_L3_loop0	h	9216583815750370684
 level_residual__L15_L6_L3_loop0	n	0	xr
 level_residual__L15_L6_L3_loop0	n	2	positions
@@ -3865,6 +3925,9 @@ level_residual__L15_L6_L3_loop1	n	5	hs
 level_residual__L15_L6_L3_loop1	n	6	lam_inv
 level_residual__L15_L6_L3_loop1	n	8	rq
 level_residual__L15_L6_L3_loop1	n	7	rq~0
+level_residual__L16_L4_L2	h	2242189684807278286
+level_residual__L16_L4_L2	n	4	batches_g
+level_residual__L16_L4_L2	n	5	rest_g
 level_residual__L16_L4_L2_loop0	h	12297613843912880823
 level_residual__L16_L4_L2_loop0	n	0	xr
 level_residual__L16_L4_L2_loop0	n	2	positions
@@ -3884,6 +3947,9 @@ level_residual__L16_L4_L2_loop1	n	5	hs
 level_residual__L16_L4_L2_loop1	n	6	lam_inv
 level_residual__L16_L4_L2_loop1	n	8	rq
 level_residual__L16_L4_L2_loop1	n	7	rq~0
+level_residual__L16_L6_L3	h	6949524742780972233
+level_residual__L16_L6_L3	n	4	batches_g
+level_residual__L16_L6_L3	n	5	rest_g
 level_residual__L16_L6_L3_loop0	h	9956643873024063424
 level_residual__L16_L6_L3_loop0	n	0	xr
 level_residual__L16_L6_L3_loop0	n	2	positions
@@ -3903,6 +3969,9 @@ level_residual__L16_L6_L3_loop1	n	5	hs
 level_residual__L16_L6_L3_loop1	n	6	lam_inv
 level_residual__L16_L6_L3_loop1	n	8	rq
 level_residual__L16_L6_L3_loop1	n	7	rq~0
+level_residual__L17_L4_L2	h	16103930716748116979
+level_residual__L17_L4_L2	n	4	batches_g
+level_residual__L17_L4_L2	n	5	rest_g
 level_residual__L17_L4_L2_loop0	h	2104729313795181040
 level_residual__L17_L4_L2_loop0	n	0	xr
 level_residual__L17_L4_L2_loop0	n	2	positions
@@ -3922,6 +3991,9 @@ level_residual__L17_L4_L2_loop1	n	5	hs
 level_residual__L17_L4_L2_loop1	n	6	lam_inv
 level_residual__L17_L4_L2_loop1	n	8	rq
 level_residual__L17_L4_L2_loop1	n	7	rq~0
+level_residual__L17_L6_L3	h	9625813117490025252
+level_residual__L17_L6_L3	n	4	batches_g
+level_residual__L17_L6_L3	n	5	rest_g
 level_residual__L17_L6_L3_loop0	h	12422593343527977865
 level_residual__L17_L6_L3_loop0	n	0	xr
 level_residual__L17_L6_L3_loop0	n	2	positions
@@ -3941,6 +4013,9 @@ level_residual__L17_L6_L3_loop1	n	5	hs
 level_residual__L17_L6_L3_loop1	n	6	lam_inv
 level_residual__L17_L6_L3_loop1	n	8	rq
 level_residual__L17_L6_L3_loop1	n	7	rq~0
+level_residual__L18_L4_L2	h	8292395270084665317
+level_residual__L18_L4_L2	n	4	batches_g
+level_residual__L18_L4_L2	n	5	rest_g
 level_residual__L18_L4_L2_loop0	h	4798073888862302576
 level_residual__L18_L4_L2_loop0	n	0	xr
 level_residual__L18_L4_L2_loop0	n	2	positions
@@ -3960,6 +4035,9 @@ level_residual__L18_L4_L2_loop1	n	5	hs
 level_residual__L18_L4_L2_loop1	n	6	lam_inv
 level_residual__L18_L4_L2_loop1	n	8	rq
 level_residual__L18_L4_L2_loop1	n	7	rq~0
+level_residual__L18_L6_L3	h	14757061075402445045
+level_residual__L18_L6_L3	n	4	batches_g
+level_residual__L18_L6_L3	n	5	rest_g
 level_residual__L18_L6_L3_loop0	h	7667407985196622943
 level_residual__L18_L6_L3_loop0	n	0	xr
 level_residual__L18_L6_L3_loop0	n	2	positions
@@ -3979,6 +4057,9 @@ level_residual__L18_L6_L3_loop1	n	5	hs
 level_residual__L18_L6_L3_loop1	n	6	lam_inv
 level_residual__L18_L6_L3_loop1	n	8	rq
 level_residual__L18_L6_L3_loop1	n	7	rq~0
+level_residual__L19_L4_L2	h	18269496890302385342
+level_residual__L19_L4_L2	n	4	batches_g
+level_residual__L19_L4_L2	n	5	rest_g
 level_residual__L19_L4_L2_loop0	h	14571772486458249889
 level_residual__L19_L4_L2_loop0	n	0	xr
 level_residual__L19_L4_L2_loop0	n	2	positions
@@ -3998,6 +4079,9 @@ level_residual__L19_L4_L2_loop1	n	5	hs
 level_residual__L19_L4_L2_loop1	n	6	lam_inv
 level_residual__L19_L4_L2_loop1	n	8	rq
 level_residual__L19_L4_L2_loop1	n	7	rq~0
+level_residual__L19_L6_L3	h	17841998908854837516
+level_residual__L19_L6_L3	n	4	batches_g
+level_residual__L19_L6_L3	n	5	rest_g
 level_residual__L19_L6_L3_loop0	h	12760593947063864823
 level_residual__L19_L6_L3_loop0	n	0	xr
 level_residual__L19_L6_L3_loop0	n	2	positions
@@ -4017,6 +4101,9 @@ level_residual__L19_L6_L3_loop1	n	5	hs
 level_residual__L19_L6_L3_loop1	n	6	lam_inv
 level_residual__L19_L6_L3_loop1	n	8	rq
 level_residual__L19_L6_L3_loop1	n	7	rq~0
+level_residual__L20_L4_L2	h	5962023442447649885
+level_residual__L20_L4_L2	n	4	batches_g
+level_residual__L20_L4_L2	n	5	rest_g
 level_residual__L20_L4_L2_loop0	h	1055961823036313898
 level_residual__L20_L4_L2_loop0	n	0	xr
 level_residual__L20_L4_L2_loop0	n	2	positions
@@ -4036,6 +4123,9 @@ level_residual__L20_L4_L2_loop1	n	5	hs
 level_residual__L20_L4_L2_loop1	n	6	lam_inv
 level_residual__L20_L4_L2_loop1	n	8	rq
 level_residual__L20_L4_L2_loop1	n	7	rq~0
+level_residual__L20_L6_L3	h	17001901832017668117
+level_residual__L20_L6_L3	n	4	batches_g
+level_residual__L20_L6_L3	n	5	rest_g
 level_residual__L20_L6_L3_loop0	h	14828266501572972306
 level_residual__L20_L6_L3_loop0	n	0	xr
 level_residual__L20_L6_L3_loop0	n	2	positions
@@ -4055,6 +4145,9 @@ level_residual__L20_L6_L3_loop1	n	5	hs
 level_residual__L20_L6_L3_loop1	n	6	lam_inv
 level_residual__L20_L6_L3_loop1	n	8	rq
 level_residual__L20_L6_L3_loop1	n	7	rq~0
+level_residual__L21_L6_L3	h	16943121236020690945
+level_residual__L21_L6_L3	n	4	batches_g
+level_residual__L21_L6_L3	n	5	rest_g
 level_residual__L21_L6_L3_loop0	h	15760760436912432643
 level_residual__L21_L6_L3_loop0	n	0	xr
 level_residual__L21_L6_L3_loop0	n	2	positions
@@ -4074,6 +4167,9 @@ level_residual__L21_L6_L3_loop1	n	5	hs
 level_residual__L21_L6_L3_loop1	n	6	lam_inv
 level_residual__L21_L6_L3_loop1	n	8	rq
 level_residual__L21_L6_L3_loop1	n	7	rq~0
+level_residual__L22_L6_L3	h	14357614883181280287
+level_residual__L22_L6_L3	n	4	batches_g
+level_residual__L22_L6_L3	n	5	rest_g
 level_residual__L22_L6_L3_loop0	h	9974759102483372250
 level_residual__L22_L6_L3_loop0	n	0	xr
 level_residual__L22_L6_L3_loop0	n	2	positions
@@ -4093,6 +4189,9 @@ level_residual__L22_L6_L3_loop1	n	5	hs
 level_residual__L22_L6_L3_loop1	n	6	lam_inv
 level_residual__L22_L6_L3_loop1	n	8	rq
 level_residual__L22_L6_L3_loop1	n	7	rq~0
+level_residual__L23_L6_L3	h	675086445204966702
+level_residual__L23_L6_L3	n	4	batches_g
+level_residual__L23_L6_L3	n	5	rest_g
 level_residual__L23_L6_L3_loop0	h	7867745605842440497
 level_residual__L23_L6_L3_loop0	n	0	xr
 level_residual__L23_L6_L3_loop0	n	2	positions
@@ -4112,6 +4211,9 @@ level_residual__L23_L6_L3_loop1	n	5	hs
 level_residual__L23_L6_L3_loop1	n	6	lam_inv
 level_residual__L23_L6_L3_loop1	n	8	rq
 level_residual__L23_L6_L3_loop1	n	7	rq~0
+level_residual__L24_L6_L3	h	4095944061977701079
+level_residual__L24_L6_L3	n	4	batches_g
+level_residual__L24_L6_L3	n	5	rest_g
 level_residual__L24_L6_L3_loop0	h	15318998240402489134
 level_residual__L24_L6_L3_loop0	n	0	xr
 level_residual__L24_L6_L3_loop0	n	2	positions
@@ -4131,6 +4233,9 @@ level_residual__L24_L6_L3_loop1	n	5	hs
 level_residual__L24_L6_L3_loop1	n	6	lam_inv
 level_residual__L24_L6_L3_loop1	n	8	rq
 level_residual__L24_L6_L3_loop1	n	7	rq~0
+level_residual__L6_L4_L2	h	10908447881197838955
+level_residual__L6_L4_L2	n	4	batches_g
+level_residual__L6_L4_L2	n	5	rest_g
 level_residual__L6_L4_L2_loop0	h	12737529788038483939
 level_residual__L6_L4_L2_loop0	n	0	xr
 level_residual__L6_L4_L2_loop0	n	2	positions
@@ -4150,6 +4255,9 @@ level_residual__L6_L4_L2_loop1	n	5	hs
 level_residual__L6_L4_L2_loop1	n	6	lam_inv
 level_residual__L6_L4_L2_loop1	n	8	rq
 level_residual__L6_L4_L2_loop1	n	7	rq~0
+level_residual__L7_L4_L2	h	15874401548950472582
+level_residual__L7_L4_L2	n	4	batches_g
+level_residual__L7_L4_L2	n	5	rest_g
 level_residual__L7_L4_L2_loop0	h	3749567798841749188
 level_residual__L7_L4_L2_loop0	n	0	xr
 level_residual__L7_L4_L2_loop0	n	2	positions
@@ -4169,6 +4277,9 @@ level_residual__L7_L4_L2_loop1	n	5	hs
 level_residual__L7_L4_L2_loop1	n	6	lam_inv
 level_residual__L7_L4_L2_loop1	n	8	rq
 level_residual__L7_L4_L2_loop1	n	7	rq~0
+level_residual__L8_L4_L2	h	7772325281794334007
+level_residual__L8_L4_L2	n	4	batches_g
+level_residual__L8_L4_L2	n	5	rest_g
 level_residual__L8_L4_L2_loop0	h	6808951662052023703
 level_residual__L8_L4_L2_loop0	n	0	xr
 level_residual__L8_L4_L2_loop0	n	2	positions
@@ -4188,6 +4299,9 @@ level_residual__L8_L4_L2_loop1	n	5	hs
 level_residual__L8_L4_L2_loop1	n	6	lam_inv
 level_residual__L8_L4_L2_loop1	n	8	rq
 level_residual__L8_L4_L2_loop1	n	7	rq~0
+level_residual__L9_L4_L2	h	17353416649390369603
+level_residual__L9_L4_L2	n	4	batches_g
+level_residual__L9_L4_L2	n	5	rest_g
 level_residual__L9_L4_L2_loop0	h	6233984844522204793
 level_residual__L9_L4_L2_loop0	n	0	xr
 level_residual__L9_L4_L2_loop0	n	2	positions
@@ -4729,6 +4843,57 @@ opening_message__L8_L1	n	8	sp[1]
 opening_message__L8_L1	n	9	sp[2]
 opening_message__L8_L1	n	10	sp[3]
 opening_message__L8_L1	n	11	sp[4]
+opening_queries__L0_L4_L16_L12_L0_L0_L0_L0_L0	h	9187889764646862406
+opening_queries__L0_L4_L16_L12_L0_L0_L0_L0_L0	n	7	n_iters_g
+opening_queries__L0_L4_L16_L12_L0_L0_L0_L0_L0	n	8	odd_g
+opening_queries__L0_L4_L16_L12_L2_L3_L8_L3_L1	h	5700482427150110046
+opening_queries__L0_L4_L16_L12_L2_L3_L8_L3_L1	n	7	n_iters_g
+opening_queries__L0_L4_L16_L12_L2_L3_L8_L3_L1	n	8	odd_g
+opening_queries__L0_L4_L16_L12_L3_L6_L12_L4_L1	h	6142700294192016124
+opening_queries__L0_L4_L16_L12_L3_L6_L12_L4_L1	n	7	n_iters_g
+opening_queries__L0_L4_L16_L12_L3_L6_L12_L4_L1	n	8	odd_g
+opening_queries__L0_L4_L16_L12_L4_L10_L20_L5_L1	h	7367347410133752396
+opening_queries__L0_L4_L16_L12_L4_L10_L20_L5_L1	n	7	n_iters_g
+opening_queries__L0_L4_L16_L12_L4_L10_L20_L5_L1	n	8	odd_g
+opening_queries__L0_L4_L16_L12_L5_L15_L36_L6_L1	h	16506324029144157197
+opening_queries__L0_L4_L16_L12_L5_L15_L36_L6_L1	n	7	n_iters_g
+opening_queries__L0_L4_L16_L12_L5_L15_L36_L6_L1	n	8	odd_g
+opening_queries__L0_L4_L16_L18_L0_L0_L0_L0_L0	h	123552788418714127
+opening_queries__L0_L4_L16_L18_L0_L0_L0_L0_L0	n	7	n_iters_g
+opening_queries__L0_L4_L16_L18_L0_L0_L0_L0_L0	n	8	odd_g
+opening_queries__L0_L4_L16_L18_L2_L3_L8_L3_L1	h	17117448938181596367
+opening_queries__L0_L4_L16_L18_L2_L3_L8_L3_L1	n	7	n_iters_g
+opening_queries__L0_L4_L16_L18_L2_L3_L8_L3_L1	n	8	odd_g
+opening_queries__L0_L4_L16_L18_L3_L6_L12_L4_L1	h	5721172962742634555
+opening_queries__L0_L4_L16_L18_L3_L6_L12_L4_L1	n	7	n_iters_g
+opening_queries__L0_L4_L16_L18_L3_L6_L12_L4_L1	n	8	odd_g
+opening_queries__L0_L4_L16_L18_L4_L10_L20_L5_L1	h	9973198477911381110
+opening_queries__L0_L4_L16_L18_L4_L10_L20_L5_L1	n	7	n_iters_g
+opening_queries__L0_L4_L16_L18_L4_L10_L20_L5_L1	n	8	odd_g
+opening_queries__L0_L4_L16_L18_L5_L15_L36_L6_L1	h	11730949793000859783
+opening_queries__L0_L4_L16_L18_L5_L15_L36_L6_L1	n	7	n_iters_g
+opening_queries__L0_L4_L16_L18_L5_L15_L36_L6_L1	n	8	odd_g
+opening_queries__L0_L4_L16_L24_L0_L0_L0_L0_L0	h	16389198758176000604
+opening_queries__L0_L4_L16_L24_L0_L0_L0_L0_L0	n	7	n_iters_g
+opening_queries__L0_L4_L16_L24_L0_L0_L0_L0_L0	n	8	odd_g
+opening_queries__L0_L4_L16_L6_L0_L0_L0_L0_L0	h	3814137632281224090
+opening_queries__L0_L4_L16_L6_L0_L0_L0_L0_L0	n	7	n_iters_g
+opening_queries__L0_L4_L16_L6_L0_L0_L0_L0_L0	n	8	odd_g
+opening_queries__L0_L4_L16_L6_L2_L3_L8_L3_L1	h	7309606663344431640
+opening_queries__L0_L4_L16_L6_L2_L3_L8_L3_L1	n	7	n_iters_g
+opening_queries__L0_L4_L16_L6_L2_L3_L8_L3_L1	n	8	odd_g
+opening_queries__L0_L4_L16_L6_L3_L6_L12_L4_L1	h	4844655214069815521
+opening_queries__L0_L4_L16_L6_L3_L6_L12_L4_L1	n	7	n_iters_g
+opening_queries__L0_L4_L16_L6_L3_L6_L12_L4_L1	n	8	odd_g
+opening_queries__L1_L6_L32_L12_L0_L0_L0_L0_L0	h	8132174835808657841
+opening_queries__L1_L6_L32_L12_L0_L0_L0_L0_L0	n	7	n_iters_g
+opening_queries__L1_L6_L32_L12_L0_L0_L0_L0_L0	n	8	odd_g
+opening_queries__L1_L6_L32_L18_L0_L0_L0_L0_L0	h	14087631770650336118
+opening_queries__L1_L6_L32_L18_L0_L0_L0_L0_L0	n	7	n_iters_g
+opening_queries__L1_L6_L32_L18_L0_L0_L0_L0_L0	n	8	odd_g
+opening_queries__L1_L6_L32_L24_L0_L0_L0_L0_L0	h	14330037098062886555
+opening_queries__L1_L6_L32_L24_L0_L0_L0_L0_L0	n	7	n_iters_g
+opening_queries__L1_L6_L32_L24_L0_L0_L0_L0_L0	n	8	odd_g
 padding_weight__L0	h	1677946868878102790
 padding_weight__L0	v	3	s9#0
 padding_weight__L0	v	4	s9#1
@@ -5223,14 +5388,12 @@ shared_selector_tables_loop0	n	56	vals[1]
 shared_selector_tables_loop0	n	7	x4~0
 shared_selector_tables_loop0	n	9	x16~0
 sp_wots	h	7688145114850243542
-sp_wots	v	4	s0#0
 sp_wots	n	0	pp
 sp_wots	n	1	a0
 sp_wots	n	2	a1
 sp_wots	n	3	encoding
 sp_wots	n	4	at[0]
 sp_wots	n	5	at[1]
-sp_wots	s	0	s0#0
 squeeze_point_from__L10	h	3650683811880785811
 squeeze_point_from__L10	n	0	fs0
 squeeze_point_from__L10	n	1	fs1

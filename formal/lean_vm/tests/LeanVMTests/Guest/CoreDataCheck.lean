@@ -2,7 +2,7 @@ import LeanVM.Guest.Program
 import LeanVM.Dsl.Program
 import LeanVM.Core.Code
 import LeanVM.Core.Renumber
-import Statement.Data.Bytecode
+import LeanVM.Guest.Data.Functions
 
 /-!
 # The core IR's data, checked

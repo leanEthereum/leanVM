@@ -123,7 +123,7 @@ def aggSeed : List ℕ :=
 `seed = [AGG_SEED_0, …, AGG_SEED_4]` (`aggregate_claims`, `LeanVM/Guest/Program/`) is the
 capacity a `cap=seed` duplex step reads. -/
 theorem aggSeed_cells (c : Fin 5) :
-    LeanVM.Guest.litField (aggSeed.getD c 0) =
+    LeanVM.Core.litField (aggSeed.getD c 0) =
       cellsOfState Batch.batchSeed false ⟨8 + c, by omega⟩ := by
   rw [batchSeed_eq]
   apply E.ext

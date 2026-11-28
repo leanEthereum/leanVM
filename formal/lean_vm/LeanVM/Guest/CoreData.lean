@@ -11,7 +11,8 @@ public import LeanVM.Guest.Data.Core
 public import LeanVM.Core.Find
 public import LeanVM.Guest.Data.Names
 public import LeanVM.Core.Renumber
-public import Statement.Data.Bytecode
+public import LeanVM.Guest.Data.Functions
+import all LeanVM.Guest.Data.Functions
 public import LeanVM.Core.Code
 
 /-!

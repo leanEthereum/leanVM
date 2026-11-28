@@ -50,7 +50,6 @@ Count hooks (`scripts/count`; a function's may name its callees, as its counts a
 import os, re, sys, glob, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
 FN = os.path.join(HERE, 'fn')
-SOURCE = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Source.lean')
 CONSTS = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Consts.lean')
 VALNAMES = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'ValNames')
 
@@ -136,23 +135,10 @@ def some(name, *args):
     return any(h(*args) for h in hooks(name))
 
 
-_PARAMS = {}
-
-
 def param(f, p):
-    """`param% f "p"`: the position of source function `f`'s parameter `p` (`Data/Source.lean`), every one up to it a
-    runtime scalar."""
-    if not _PARAMS:
-        t = open(SOURCE, encoding='utf-8').read()
-        for name, ps in re.findall(r'def fn_(\w+) : Func :=\s*\{ name := "[^"]*", params := \[(.*?)\], returnShapes', t, re.S):
-            _PARAMS[name] = re.findall(r'⟨"([^"]+)", \(([^)]*)\)⟩', ps)
-    ps = _PARAMS[f]
-    for i, (n, kind) in enumerate(ps):
-        if kind != '.runtime .scalar':
-            break
-        if n == p:
-            return i
-    raise SystemExit('fnrules: %s has no runtime scalar parameter %s up front' % (f, p))
+    """`param% f "p"`: the position of function `f`'s parameter `p`, or of every specialization `f__L…`'s
+    (`Data/ValNames/<f>.lean`, `scripts/val-names/gen.py`)."""
+    return _name(f, 'P', p)
 
 
 def guest_const(name):
@@ -177,7 +163,7 @@ def _names(key):
         p = os.path.join(VALNAMES, key + '.lean')
         t = open(p, encoding='utf-8').read() if os.path.exists(p) else ''
         out = {}
-        for ns, body in re.findall(r'namespace (V|F|S)\n(.*?)end \1\n', t, re.S):
+        for ns, body in re.findall(r'namespace (V|F|P|S)\n(.*?)end \1\n', t, re.S):
             for n, i in re.findall(r'abbrev «[^/»]*/([^»]*)» : Nat := (\d+)', body):
                 out[(ns, n)] = int(i)
         _NAMES[key] = out

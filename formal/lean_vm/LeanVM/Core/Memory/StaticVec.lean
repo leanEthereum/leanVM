@@ -22,7 +22,7 @@ arithmetic done coordinate by coordinate. Coordinate `i` of a vector certificate
 
 namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Memory
 
 @[expose] public section
 

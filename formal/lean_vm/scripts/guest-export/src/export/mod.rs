@@ -11,6 +11,7 @@ use super::{
 use std::collections::BTreeMap;
 use verifier::E;
 
+pub mod advice;
 pub mod config;
 pub mod bytecode;
 #[cfg(test)]
@@ -38,6 +39,8 @@ pub fn placeholders() -> BTreeMap<String, String> {
 pub fn all_files() -> Vec<File> {
     let mut files = bytecode::files(guest());
     files.extend(config::files(guest().prog.len().trailing_zeros() as usize));
+    files.push(advice::file());
+    files.extend(advice::data_files());
     files.push(manifest::file());
     files.push(node_vectors::file());
     files

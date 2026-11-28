@@ -10,9 +10,9 @@ module
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Core.Renumber
-public import LeanVM.Guest.CoreMode.Fam.ParamRef
+public import LeanVM.Guest.ValRef
 public import LeanVM.Guest.B1.Tables.InterfaceP
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
 
 namespace LeanVM.Guest.Res
 
