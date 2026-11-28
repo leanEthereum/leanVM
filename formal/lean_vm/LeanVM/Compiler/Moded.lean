@@ -296,11 +296,22 @@ def opIn (cx : MCx) (cur : Option Atom) (st : MSt) : LOp → Option MSt
 
 /-! ## The core walk -/
 
-/-- The atom the walk is at is done: a hint was queued (`enter`); any other has the
-cells of its values written. -/
+/-- The heap slot a `DEREF` of the core load through `p` at `off` names: the pointer cell and the
+offset (a frame address's shift folded in). -/
+def slotOf (cx : MCx) (p : V) (off : Nat) : Option (Cell × Nat) :=
+  match cx.locs[p]? with
+  | some (.cell n) => some (n, off)
+  | some (.shifted n ex) => some (n, ex + off)
+  | none => none
+
+/-- The atom the walk is at is done: a hint was queued (`enter`); any other has the cells of
+its values written, and a load (a store, or a read now known) its heap slot written. -/
 def finish (cx : MCx) (st : MSt) : Option MSt :=
   match st.cur with
   | some (.hint _) => some { st with cur := none }
+  | some (.load d p off) =>
+      need (namesIn cx st (atomNames (.load d p off)) && (slotOf cx p off).any fun x => st.hasH x.1 x.2)
+        { st with cur := none }
   | some a => need (namesIn cx st (atomNames a)) { st with cur := none }
   | none => some st
 

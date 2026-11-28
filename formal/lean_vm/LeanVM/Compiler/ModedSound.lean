@@ -534,6 +534,130 @@ theorem lhintIn_sound {C : LeanVM.Prover.Exec.Ctx} {U : ℕ} {cx : MCx} {fired :
       obtain ⟨-, -, -, -, rfl⟩ := hat
       exact hI.add (grows_add _ _) (Or.inr rfl)
 
+/-- **A load done has its heap slot written**: a store wrote it, or the read found it written. -/
+theorem finish_slot {cx : MCx} {d p : V} {off : ℕ} (h : finish cx st = some st')
+    (hc : st.cur = some (.load d p off)) : ∃ x, slotOf cx p off = some x ∧ st.hasH x.1 x.2 = true := by
+  unfold finish at h
+  rw [hc] at h
+  have hb := ((Bool.and_eq_true _ _).mp (need_some h).1).2
+  rw [Option.any_eq_true] at hb
+  exact hb
+
+/-- **The inputs a hint the check accepts reads are on the track**: what `HintAt` needs written,
+given the check's state holds. For a `log2Ceil` over heap bits: written slots, or a core
+`log2Ceil` firing with it on the same pointer cell (then (a) gives the bits). -/
+def HintReads (cx : MCx) (fired : List Core.Hint) (M : ℕ → E) (fp : ℕ) (a : Track) :
+    LeanVM.Prover.Exec.Hint → Prop
+  | .allocFrames _ _ stop _ _ => a.W (fp + stop)
+  | .allocDyn _ size => a.W (fp + size)
+  | .allocArm _ sel _ => a.W (fp + sel)
+  | .witnessHeap _ ptr _ _ => a.W (fp + ptr)
+  | .log2Ceil (.stack base) _ nbits _ => ∀ j < nbits, a.W (fp + base + j)
+  | .log2Ceil (.heap ptr) _ nbits _ => a.W (fp + ptr) ∧
+      ((∀ j < nbits, ∀ b, (M (fp + ptr)).limb 0 * g ^ j = g ^ b → b < maxCells → a.W b) ∨
+        bitsOk cx {} fired ptr nbits = true)
+  | .bitDecompose v d _ => a.W (fp + v) ∧ ∀ ptr, d = .heap ptr → a.W (fp + ptr)
+  | .bitDecomposeExp v d _ => a.W (fp + v) ∧ ∀ ptr, d = .heap ptr → a.W (fp + ptr)
+  | .digitDecomposeExp v d _ _ _ _ sc => a.W (fp + v) ∧ (∀ c ∈ sc, a.W (fp + c)) ∧
+      ∀ ptr, d = .heap ptr → a.W (fp + ptr)
+  | .windowsExp v d .. => a.W (fp + v) ∧ ∀ ptr, d = .heap ptr → a.W (fp + ptr)
+  | .fieldLimbs v _ _ => a.W (fp + v)
+  | .inverse v _ => a.W (fp + v)
+  | _ => True
+
+theorem destIn_ptr {d : BitsDest} {pos len : ℕ} (hd : destIn st d pos len = some st')
+    (hI : MInv M fp st a) : ∀ ptr, destOf d = .heap ptr → a.W (fp + ptr) := by
+  intro ptr hp
+  cases d with
+  | stack => cases hp
+  | heap p =>
+      cases hp
+      simp only [destIn] at hd
+      split at hd
+      · exact hI.S _ ‹_›
+      · cases hd
+
+theorem bitsOk_fired {cx : MCx} {fired : List Core.Hint} {ptr nbits : ℕ}
+    (h : bitsOk cx st fired ptr nbits = true) :
+    (∀ j < nbits, st.hasH ptr j = true) ∨ bitsOk cx {} fired ptr nbits = true := by
+  simp only [bitsOk, Bool.or_eq_true, List.all_eq_true, List.mem_range] at h ⊢
+  rcases h with h | h
+  · exact Or.inl h
+  · exact Or.inr (Or.inr h)
+
+/-- **What a hint the check accepts reads is written** on a track the check's state holds of. -/
+theorem lhintIn_reads {cx : MCx} {fired : List Core.Hint} {h : LHint}
+    {h' : LeanVM.Prover.Exec.Hint} (hr : lhintIn cx fired st h = some st') (hh : HintOf h h')
+    (hI : MInv M fp st a) : HintReads cx fired M fp a h' := by
+  cases hh with
+  | loopBound => exact hI.S _ (need_some hr).1
+  | allocFrameSel => exact hI.S _ (need_some hr).1
+  | allocFrames => exact hI.S _ (need_some hr).1
+  | allocDyn => exact hI.S _ (need_some hr).1
+  | allocSel => exact hI.S _ (need_some hr).1
+  | witnessHeap => exact hI.S _ (need_some hr).1
+  | @log2Ceil bits dst nbits floor =>
+      have hb := (need_some hr).1
+      cases bits with
+      | stack base =>
+          intro j hj
+          have := MSt.hasRun_iff.mp hb j hj
+          simpa [Nat.add_assoc] using hI.S _ this
+      | heap ptr =>
+          simp only [Bool.and_eq_true] at hb
+          refine ⟨hI.S _ hb.1, ?_⟩
+          rcases bitsOk_fired hb.2 with hk | hk
+          · exact Or.inl fun j hj b hm hb' => hI.H _ _ (hk j hj) b hm hb'
+          · exact Or.inr hk
+  | bitDecompose =>
+      simp only [lhintIn, rhintIn] at hr
+      split at hr
+      · exact ⟨hI.S _ ‹_›, destIn_ptr hr hI⟩
+      · cases hr
+  | bitDecomposeExp =>
+      simp only [lhintIn, rhintIn] at hr
+      split at hr
+      · exact ⟨hI.S _ ‹_›, destIn_ptr hr hI⟩
+      · cases hr
+  | digitDecomposeExp =>
+      simp only [lhintIn, rhintIn] at hr
+      split at hr
+      · next hb =>
+        simp only [Bool.and_eq_true, Option.all_eq_true] at hb
+        exact ⟨hI.S _ hb.1, fun c hc => hI.S _ (hb.2 c hc), destIn_ptr hr hI⟩
+      · cases hr
+  | windowsExp =>
+      simp only [lhintIn, rhintIn] at hr
+      split at hr
+      · exact ⟨hI.S _ ‹_›, destIn_ptr hr hI⟩
+      · cases hr
+  | fieldLimbs => exact hI.S _ (need_some hr).1
+  | inverse => exact hI.S _ (need_some hr).1
+  | _ => trivial
+
+/-- **Hints in order**: the track the executor's hints leave holds the check's state after them. -/
+theorem hintsIn_sound {C : LeanVM.Prover.Exec.Ctx} {U : ℕ} {cx : MCx} {fired : List Core.Hint}
+    {hs : List LHint} {hs' : List LeanVM.Prover.Exec.Hint} (h2 : List.Forall₂ HintOf hs hs') :
+    ∀ {st st' : MSt} {a a' : Track}, hs.foldlM (lhintIn cx fired) st = some st' →
+      MInv M fp st a → HintsAt C M U fp a hs' a' → MInv M fp st' a' := by
+  induction h2 with
+  | nil =>
+      intro st st' a a' hf hI hat
+      simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at hf
+      subst hf
+      simp only [HintsAt] at hat
+      subst hat
+      exact hI
+  | cons hh _ ih =>
+      intro st st' a a' hf hI hat
+      obtain ⟨a1, hat1, hats⟩ := hat
+      rw [List.foldlM_cons] at hf
+      cases e : lhintIn cx fired st _ with
+      | none => rw [e] at hf; cases hf
+      | some st1 =>
+          rw [e] at hf
+          exact ih hf (lhintIn_sound e hh hI hat1) hats
+
 /-! ## Joins and atoms done -/
 
 theorem nmap_foldInsert {d : ℕ} : ∀ (l : List ℕ) (S : NMap Unit),
@@ -584,6 +708,7 @@ theorem finish_names {cx : MCx} {at' : Atom} (h : finish cx st = some st') (hc :
   have hn : namesIn cx st (Memory.atomNames at') = true := by
     cases at' with
     | hint x => exact absurd rfl (hh x)
+    | load d p off => exact ((Bool.and_eq_true _ _).mp (need_some h).1).1
     | _ => exact (need_some h).1
   simp only [namesIn, List.all_eq_true] at hn
   have := hn v hv
@@ -657,6 +782,10 @@ theorem solveAtom_cells {cx : MCx} {left : Bool} {x y z : Cell} {c : Atom}
 /-- info: 'LeanVM.Compiler.lhintIn_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms lhintIn_sound
+
+/-- info: 'LeanVM.Compiler.hintsIn_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms hintsIn_sound
 
 /-- info: 'LeanVM.Compiler.joinAll_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
