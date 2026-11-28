@@ -107,6 +107,33 @@ theorem atL_disjoint {c : Ctx} {p : ℕ} {ss : List Stmt} {t q : ℕ} {s s' : St
   rw [he] at this
   omega
 
+/-- **A context holding a later position holds that position's context**: the context `d` of `q`
+ends by the context `c0` of a position `q0 ≤ q` before `c0`'s end. -/
+theorem atL_ctx_le {c : Ctx} {p : ℕ} {ss : List Stmt} (hca : c.a ≤ p) (hc : c.e = p + sizeL ss) {q0 q : ℕ}
+    {s0 s : Stmt} {c0 d : Ctx} (h0 : AtL c p ss q0 s0 c0) (h : AtL c p ss q s d) (hq : q0 ≤ q) (hq' : q < c0.e) :
+    d.e ≤ c0.e := by
+  obtain ⟨l, hpos, he⟩ := atL_rest hca h0
+  have hend : q0 + sizeL l = c0.e := he.elim (·.2) fun ⟨e1, e2⟩ ↦ by subst e1; rw [hc]; exact e2
+  clear he h0
+  revert hq hpos hend
+  induction l generalizing q0 with
+  | nil => intro hq _ hend; simp only [sizeL] at hend; omega
+  | cons r l ih =>
+    intro hq hpos hend
+    have hr := hpos 0 (by simp)
+    simp only [List.take_zero, sizeL, Nat.add_zero, List.getElem_cons_zero] at hr
+    by_cases hin : q < q0 + size r
+    · rcases Nat.eq_or_lt_of_le hq with rfl | hlt
+      · rw [(atL_unique hr h).2]
+      · obtain ⟨s', d', hS⟩ := atS_exists r q0 q hlt hin
+        rw [← (atL_unique (atL_lift hr hS) h).2]
+        have := atS_ctx hS
+        simp only [sizeL] at hend
+        omega
+    · refine ih (q0 := q0 + size r) (by omega) (fun k hk ↦ ?_) (by simp only [sizeL] at hend; omega)
+      have := hpos (k + 1) (by simpa using hk)
+      rwa [List.take_succ_cons, sizeL, ← Nat.add_assoc, List.getElem_cons_succ] at this
+
 /-! ## Good states -/
 
 section Good

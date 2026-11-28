@@ -313,6 +313,42 @@ theorem atL_e {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ct
   have := atL_range h
   rcases atL_ctx h with rfl | h' <;> omega
 
+mutual
+/-- **A position's block from it**: the statements of its block from `q` (its own first), at their
+positions, ending at its context's end inside an arm, or at the list's end. -/
+theorem atL_rest : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx}, c.a ≤ p →
+    AtL c p ss q s c' → ∃ l : List Stmt, (∀ k (hk : k < l.length), AtL c p ss (q + sizeL (l.take k)) l[k] c') ∧
+      ((c.a < c'.a ∧ q + sizeL l = c'.e) ∨ (c' = c ∧ q + sizeL l = p + sizeL ss))
+  | c, p, s :: ss, _, _, _, _, .head .. => ⟨s :: ss, fun k hk ↦ atL_take (s :: ss) c p k hk, .inr ⟨rfl, rfl⟩⟩
+  | _, _, _ :: _, _, _, _, hca, .inside h => by
+    obtain ⟨l, hpos, he⟩ := atS_rest h
+    exact ⟨l, fun k hk ↦ .inside (hpos k hk), .inl ⟨by have := atS_ctx h; omega, he⟩⟩
+  | _, _, s0 :: _, _, _, _, hca, .tail h => by
+    obtain ⟨l, hpos, he⟩ := atL_rest (by omega) h
+    exact ⟨l, fun k hk ↦ .tail (hpos k hk), he.imp_right fun ⟨e1, e2⟩ ↦ ⟨e1, by simp only [sizeL]; omega⟩⟩
+
+theorem atS_rest : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx}, AtS p s q s' c' →
+    ∃ l : List Stmt, (∀ k (hk : k < l.length), AtS p s (q + sizeL (l.take k)) l[k] c') ∧ q + sizeL l = c'.e
+  | _, .ite .., _, _, _, .zero h => by
+    obtain ⟨l, hpos, he⟩ := atL_rest le_rfl h
+    exact ⟨l, fun k hk ↦ .zero (hpos k hk), he.elim (·.2) fun ⟨e1, e2⟩ ↦ by subst e1; exact e2⟩
+  | _, .ite .., _, _, _, .nonzero h => by
+    obtain ⟨l, hpos, he⟩ := atL_rest le_rfl h
+    exact ⟨l, fun k hk ↦ .nonzero (hpos k hk), he.elim (·.2) fun ⟨e1, e2⟩ ↦ by subst e1; exact e2⟩
+  | _, .match_ .., _, _, _, .arm h => by
+    obtain ⟨l, hpos, he⟩ := atA_rest h
+    exact ⟨l, fun k hk ↦ .arm (hpos k hk), he⟩
+
+theorem atA_rest : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx}, AtA t a bs q s c →
+    ∃ l : List Stmt, (∀ k (hk : k < l.length), AtA t a bs (q + sizeL (l.take k)) l[k] c) ∧ q + sizeL l = c.e
+  | _, _, _ :: _, _, _, _, .here h => by
+    obtain ⟨l, hpos, he⟩ := atL_rest le_rfl h
+    exact ⟨l, fun k hk ↦ .here (hpos k hk), he.elim (·.2) fun ⟨e1, e2⟩ ↦ by subst e1; exact e2⟩
+  | _, _, _ :: _, _, _, _, .next h => by
+    obtain ⟨l, hpos, he⟩ := atA_rest h
+    exact ⟨l, fun k hk ↦ .next (hpos k hk), he⟩
+end
+
 /-! ## The positions a path runs -/
 
 /-- An outcome that falls through. -/
