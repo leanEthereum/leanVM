@@ -1,6 +1,7 @@
 """Writes the guest's images (`LeanVM/Guest/Image/Gen/`): the core IR's records as a range tree (`Core{k}.lean`, its
 subtrees, and `Core.lean`), its columns (`Pos*.lean`, `Occ*.lean`, by `cols.py`), the walk tying them to the core IR in slices (`CoreOk{k}.lean`) and its join
-(`CoreOk.lean`); the bytecode's records likewise (`Code{k}.lean`, `Code.lean`, `CodeOk{k}.lean`, `CodeOk.lean`).
+(`CoreOk.lean`); the bytecode's records likewise (`Code{k}.lean`, `Code.lean`, `CodeOk{k}.lean`, `CodeOk.lean`), and their columns
+(`CodeCol*.lean`, by `cols.py`).
 
     python3 -I scripts/image/gen.py [--check]
 
@@ -173,6 +174,8 @@ def code_files():
             head(f'LeanVM.Guest.Image.Gen.Code{m}', f'Records {pcs[ks[0]]} to {pcs[ks[-1] + 1]} of the bytecode\'s image.') +
             'meta import LeanVM.Guest.DataLit\n\nset_option maxRecDepth 100000\n\n'
             'namespace LeanVM.Guest.Image.Gen\n\n@[expose] public section\n\n' + defs + 'end\nend LeanVM.Guest.Image.Gen\n')
+    slice_module = {k: m for m, ks in enumerate(groups) for k in ks}
+    files.update(cols.code_col_files([[r for blk in bs[a:b] for r in blk] for a, b in bounds], slice_module, GEN, head))
     join = 'code' + str(len(bounds) - 1)
     for k in reversed(range(len(bounds) - 1)):
         join = f'code{k} ++ ({join})'

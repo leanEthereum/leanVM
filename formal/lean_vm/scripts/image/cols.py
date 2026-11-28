@@ -129,3 +129,89 @@ def col_files(recs, gen, head):
         f'{cases}  | _ + {nc}, h => omega\n\n'
         'end\nend LeanVM.Guest.Image.Gen\n')
     return files
+
+
+CODE_LANES = 1 << 17
+# the bytecode's packed columns (`codeSlices`): first bit and width
+CODE_SLICES = [(20, 51), (71, 48), (119, 48), (167, 52), (47, 64), (111, 64)]
+
+
+def code_col_files(recs, slice_module, gen, head):
+    """The bytecode's packed columns (`LeanVM/Guest/Image/CodeCols.lean`): chunks of whole slices of at most
+    `2^17` records, each a literal tied to `codeChunk` of its slices' rows (`Gen/CodeCol{b}.lean`), joined in
+    `Gen/CodeCols.lean`. `recs[k]` are slice `k`'s records, `slice_module[k]` the `Gen/Code{m}` that holds it."""
+    files = {}
+    chunks, cur, n = [[]], [], 0
+    for k, rs in enumerate(recs):
+        if chunks[-1] and n + len(rs) > CODE_LANES:
+            chunks.append([])
+            n = 0
+        chunks[-1].append(k)
+        n += len(rs)
+    sizes = [sum(len(recs[k]) for k in ks) for ks in chunks]
+    at = [0]
+    for s in sizes:
+        at.append(at[-1] + s)
+    nb = len(chunks)
+    for b, ks in enumerate(chunks):
+        rows = [r for k in ks for r in recs[k]]
+        lits = ''.join(f'  {hexlit([bits(r, o, m) for r in rows])}{"," if i < len(CODE_SLICES) - 1 else ""}\n'
+                       for i, (o, m) in enumerate(CODE_SLICES))
+        mods = sorted({slice_module[k] for k in ks})
+        files[os.path.join(gen, f'CodeCol{b}.lean')] = (
+            head(f'LeanVM.Guest.Image.Gen.CodeCol{b}', f'Chunk {b} of the bytecode\'s packed columns: pcs {at[b]} to {at[b + 1]}.') +
+            'public import LeanVM.Guest.Image.CodeCols\n' +
+            ''.join(f'public import LeanVM.Guest.Image.Gen.Code{m}\n' for m in mods) +
+            'meta import LeanVM.Guest.Packed.NatLit\n\n' + NS + '@[expose] public section\n\n'
+            f'/-- The slices of chunk {b}. -/\n'
+            f'noncomputable def codeS{b} : List (List ℕ) := [{", ".join(f"code{k}" for k in ks)}]\n\n'
+            f'/-- Chunk {b} of the bytecode\'s packed columns, in `codeChunk`\'s order. -/\n'
+            f'noncomputable def codeCh{b} : List ℕ := [\n{lits}]\n\n'
+            f'theorem codeCh{b}_ok : codeRowsChunk codeS{b} = (codeCh{b}, {sizes[b]}) := by decide +kernel\n\n'
+            f'/-- **They are `codeChunk` of its records\' rows**, {sizes[b]} records. -/\n'
+            f'theorem codeCh{b}_eq : codeCh{b} = codeChunk (packL 256 (codeS{b}.flatten.map codeRow)) ∧\n'
+            f'    codeS{b}.flatten.length = {sizes[b]} := by\n'
+            f'  have h := codeCh{b}_ok\n  rw [codeRowsChunk_eq, Prod.mk.injEq] at h\n  exact ⟨h.1.symm, h.2⟩\n\n'
+            'end\nend LeanVM.Guest.Image.Gen\n')
+    segs = [f'codeS{b}.flatten' for b in range(nb)]
+
+    def nest(xs):
+        return xs[0] if len(xs) == 1 else f'{xs[0]} ++ ({nest(xs[1:])})'
+    unf = ', '.join(f'codeS{b}' for b in range(nb))
+    split = ''
+    for b in range(nb):
+        pre = nest(segs[:b]) if b else '[]'
+        post = nest(segs[b + 1:]) if b + 1 < nb else '[]'
+        lens = ', '.join(f'(codeCh{c}_eq).2' for c in range(b))
+        nil = ', List.nil_append' if b == 0 else ''
+        if b == 0:
+            hl = '      have hl : ([] : List ℕ).length = 0 := rfl\n'
+        elif b == 1:
+            hl = f'      have hl : ({pre}).length = {at[b]} := (codeCh0_eq).2\n'
+        else:
+            hl = (f'      have hl : ({pre}).length = {at[b]} := by\n'
+                  f'        simp only [List.length_append, {lens}]\n')
+        split += (f'  | {b}, _ => exact ⟨codeS{b}.flatten, (codeCh{b}_eq).1, (codeCh{b}_eq).2, fun j hj ↦ by\n'
+                  f'      have hs : code = ({pre}) ++ (codeS{b}.flatten ++ ({post})) := by\n'
+                  f'        simp only [code, {unf}, List.flatten_cons, List.flatten_nil, List.append_nil{nil},\n'
+                  f'          List.append_assoc]\n' + hl +
+                  f'      show _ = code.getD ({at[b]} + j) 0\n'
+                  f'      rw [hs, getD_append_mid hl hj]⟩\n')
+    files[os.path.join(gen, 'CodeCols.lean')] = (
+        head('LeanVM.Guest.Image.Gen.CodeCols', 'The bytecode\'s packed columns, a list per chunk.') +
+        'public import LeanVM.Guest.Image\npublic import LeanVM.Guest.Image.CodeCols\n' +
+        ''.join(f'public import LeanVM.Guest.Image.Gen.CodeCol{b}\n' for b in range(nb)) + '\n' + NS +
+        '@[expose] public section\n\n'
+        f'/-- The bytecode\'s packed columns, a list per chunk of at most `2^17` records. -/\n'
+        f'noncomputable def codeChunks : List (List ℕ) := [{", ".join(f"codeCh{b}" for b in range(nb))}]\n\n'
+        '/-- Each chunk\'s number of records. -/\n'
+        f'def codeN : List ℕ := [{", ".join(str(s) for s in sizes)}]\n\n'
+        '/-- Each chunk\'s first pc, then the bytecode\'s length. -/\n'
+        f'def codeAt : List ℕ := [{", ".join(str(a) for a in at)}]\n\n'
+        '/-- **Each chunk is `codeChunk` of the rows of the records from its first pc on.** -/\n'
+        'theorem codeChunks_ok : ∀ b < codeN.length, ∃ S : List ℕ, codeChunks.getD b [] = codeChunk (packL 256 (S.map codeRow)) ∧\n'
+        '    S.length = codeN.getD b 0 ∧ ∀ j < S.length, S.getD j 0 = LeanVM.Guest.Image.code (codeAt.getD b 0 + j) := by\n'
+        f'  intro b hb\n  have hN : codeN.length = {nb} := rfl\n  rw [hN] at hb\n  match b, hb with\n'
+        f'{split}  | _ + {nb}, h => omega\n\n'
+        'end\nend LeanVM.Guest.Image.Gen\n')
+    return files
