@@ -502,6 +502,12 @@ def sameBufs (cx : MCx) (base w : MSt) : Bool :=
   | some b, some w => w.bq == b.bq && w.cq == b.cq
   | _, _ => false
 
+/-- The core statements after a call that leaves the frame (a loop's closing call, a tail call)
+begin with the `return`: nothing the core path names after the call is skipped. -/
+def retNext : List Stmt → Bool
+  | .ret _ :: _ => true
+  | _ => false
+
 /-- The hints at a call's first store: `HeapBuf` hints moved there, then its frame's reservation. -/
 def callStoreHints (hs : List LHint) (c : CallSite) : Option (List LHint) :=
   match hs.getLast? with
@@ -567,6 +573,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       | some moved =>
       match drain cx st cs with
       | some (st, s :: rest) =>
+          if c.tail && !retNext rest then none else
           match fireH cx st (hintsAt cx pos) with
           | some st =>
               let ok := match s with
@@ -596,6 +603,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       if !noHints cx (pos + 1) (args.length + 4) then none else
       match drain cx st cs with
       | some (st, .callIf cv f as :: rest) =>
+          if !retNext rest then none else
           match fireH cx st (hintsAt cx pos) with
           | some st =>
               if !(f == callee && cellsIn cx st (cv :: as) && as.length == args.length) then none else

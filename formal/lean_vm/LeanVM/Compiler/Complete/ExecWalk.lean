@@ -156,6 +156,9 @@ structure Ok : Prop where
   shifted : ∀ v ∈ X.reads, ∀ n e, X.pf.locs[v]? = some (.shifted n e) →
     n < X.frame ∧ X.σ v = X.M (X.fp + n) * ofK (addressOfIndex e) ∧
       ∃ b', X.M (X.fp + n) = ofK (g ^ b') ∧ b' + e < maxCells
+  /-- A `frameAddr`'s run is in frame cells, its address that of the first. -/
+  faddr : ∀ p run, Ev.atom (.frameAddr p run) ∈ X.es → ∀ k (hk : k < run.length), ∃ c,
+    vcell X.pf.locs run[k] = some c ∧ Memory.cellAt X.σ p k = addressOfIndex (X.fp + c)
   /-- A `cellAddress` hint's pointer cell holds the address of its cell. -/
   cellAddr : ∀ pos (h : pos < X.l.code.size), ∀ q c, LHint.resolved (.cellAddress q c) ∈ X.l.code[pos].hints →
     X.fp + c < maxCells ∧ X.fp + q < X.U ∧ X.M (X.fp + q) = ofK (g ^ (X.fp + c))
