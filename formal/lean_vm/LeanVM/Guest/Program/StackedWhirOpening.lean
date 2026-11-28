@@ -23,38 +23,22 @@ set_option linter.unusedVariables false
 @[expose] public section
 
 /-- One fold round: the four scalars [u0, w, c0, c1], grind, then alpha, beta. The row folds read alpha, beta at coefs[0..2]; alpha is also the point's coordinate. -/
-def openingRound : GFn where
-  name := "opening_round"
-  arity := 10
-  rets := 7
-  body ps := do
-    let fs0 := ps[0]
-    let fs1 := ps[1]
-    let fs2 := ps[2]
-    let fs3 := ps[3]
-    let fs4 := ps[4]
-    let cursor : Shifted := Shifted.of ps[5]
-    let claim := ps[6]
-    let tabs := ps[7]
-    let alphas := ps[8]
-    let coefs := ps[9]
-    let sp ← fsCap fs0 fs1 fs2 fs3 fs4
-    let msg ← B.stackBuf 8
-    let (u0, cursor) ← fsNext msg 0 cursor
-    let (w, cursor) ← fsNext msg 1 cursor
-    let (c0, cursor) ← fsNext msg 2 cursor
-    let (c1, cursor) ← fsNext msg 3 cursor
-    let (sp, alpha, cursor) ← fsGrindSqueeze sp msg 4 cursor (Shifted.of tabs) FOLD_GRIND_BITS
-    let rate ← B.stackBuf 8
-    let (sp, beta) ← squeeze sp rate 0
-    alphas[GEN ^ 0] := alpha
-    coefs[GEN ^ 0] := alpha
-    coefs[GEN ^ 1] := beta
-    -- u0 + alpha (u0 + claim) + alpha^2 w + beta c0 + alpha beta (c0 + c1)
-    let out ← val (u0 + beta * c0 + alpha * (u0 + claim + alpha * w + beta * (c0 + c1)))
-    let t13 : V → B Unit := fun rc => do
-      B.copy (wordOf rc) (← val cursor)
-    return [.v sp[8].v, .v sp[9].v, .v sp[10].v, .v sp[11].v, .v sp[12].v, .into t13, .v out.v]
+def openingRound (fs0 : Word) (fs1 : Word) (fs2 : Word) (fs3 : Word) (fs4 : Word) (cursor : Shifted) (claim : Word) (tabs : Word) (alphas : Shifted) (coefs : Shifted) : B (List V × Shifted × Word) := B.inline "opening_round" do
+  let sp ← fsCap fs0 fs1 fs2 fs3 fs4
+  let msg ← B.stackBuf 8
+  let (u0, cursor) ← fsNext msg 0 cursor
+  let (w, cursor) ← fsNext msg 1 cursor
+  let (c0, cursor) ← fsNext msg 2 cursor
+  let (c1, cursor) ← fsNext msg 3 cursor
+  let (sp, alpha, cursor) ← fsGrindSqueeze sp msg 4 cursor (Shifted.of tabs) FOLD_GRIND_BITS
+  let rate ← B.stackBuf 8
+  let (sp, beta) ← squeeze sp rate 0
+  alphas[GEN ^ 0] := alpha
+  coefs[GEN ^ 0] := alpha
+  coefs[GEN ^ 1] := beta
+  -- u0 + alpha (u0 + claim) + alpha^2 w + beta c0 + alpha beta (c0 + c1)
+  let out ← val (u0 + beta * c0 + alpha * (u0 + claim + alpha * w + beta * (c0 + c1)))
+  return (sp, cursor, out)
 
 /-- n stream words into out, then, with `nonce`, a grinding nonce, then the permutation the next challenge comes from. Returns that output's first cell (the challenge), its second (where the proof of work is), its capacity and the cursor. -/
 def openingMessage (n : Nat) (nonce : Nat) : GFn where
@@ -152,7 +136,7 @@ def openingTailRound : GFn where
       B.copy (wordOf rc) (← val cursor)
     return [.v sp[8].v, .v sp[9].v, .v sp[10].v, .v sp[11].v, .v sp[12].v, .into t7, Ex.ret (c0 + r * (claim + (1 + r) * c2)), .v r.v]
 
-/-- Levels lvl0..lvl0+width of a Merkle path, whose order bits are k's: each hashes the running node with the sibling on the other side of its hinted pair, which binds the link. -/
+/-- Levels lvl0..lvl0+width of a Merkle path, whose order bits are k's: each hashes the running node with its hinted sibling, on the side the bit names. -/
 def walkWindow (n0 : Word) (n1 : Word) (path : List V) (lvl0 : Nat) (width : Nat) (k : Nat) (dsts : List V) : B Unit := B.inline "walk_window" do
   let mut n0 := n0
   let mut n1 := n1
@@ -160,86 +144,88 @@ def walkWindow (n0 : Word) (n1 : Word) (path : List V) (lvl0 : Nat) (width : Nat
     let lvl := lvl0 + r
     let nxt ← B.stackBuf 2
     if k / 2 ^ r % 2 = 0 then
-      B.keccak [n0, n1] path[4 * lvl + 2:4 * lvl + 4] nxt
+      B.keccak [n0, n1] path[2 * lvl:2 * lvl + 2] nxt
     else
-      B.keccak path[4 * lvl:4 * lvl + 2] [n0, n1] nxt
+      B.keccak path[2 * lvl:2 * lvl + 2] [n0, n1] nxt
     n0 := nxt[0]
     n1 := nxt[1]
   dsts[0] := n0
   dsts[1] := n1
 
-/-- The path, a window of QW levels a dispatch (`decode_query_windows`): each arm knows its levels' order bits, so it hashes the running node against the sibling its hinted pair holds. -/
-def walkPath (pathDepth : Nat) (capDepth : Nat) : GFn where
-  name := instName "walk_path" [.L pathDepth, .L capDepth]
-  arity := 5
-  rets := 0
-  body ps := do
-    let mut n0 := ps[0]
-    let mut n1 := ps[1]
-    let wins := ps[2]
-    let cap := ps[3]
-    let flags := ps[4]
-    let path ← B.stackBuf LIG_PATH_CAP
-    B.witness "merkle_children" (.stack path[0:4 * pathDepth])
-    for i in [0:(pathDepth + QW - 1) / QW] do
-      let mut width : Nat := default
-      if QW * i + QW = QW * ((pathDepth + QW - 1) / QW) then
-        width := pathDepth - QW * i
-      else
-        width := QW
-      let w ← val wins[GEN ^ i]
-      if width = 6 then
-        let t0 ← B.targets [none, none]
-        Keccak.inlineArms
-        let _ ← B.matchArms w ((List.range 64).map fun arm => do
-          walkWindow n0 n1 path (6 * i) 6 arm [t0[0].v, t0[1].v])
-        n0 := t0[0]
-        n1 := t0[1]
-      else if width = 5 then
-        let t0 ← B.targets [none, none]
-        Keccak.inlineArms
-        let _ ← B.matchArms w ((List.range 32).map fun arm => do
-          walkWindow n0 n1 path (QW * i) 5 arm [t0[0].v, t0[1].v])
-        n0 := t0[0]
-        n1 := t0[1]
-      else if width = 4 then
-        let t0 ← B.targets [none, none]
-        Keccak.inlineArms
-        let _ ← B.matchArms w ((List.range 16).map fun arm => do
-          walkWindow n0 n1 path (QW * i) 4 arm [t0[0].v, t0[1].v])
-        n0 := t0[0]
-        n1 := t0[1]
-      else if width = 3 then
-        let t0 ← B.targets [none, none]
-        Keccak.inlineArms
-        let _ ← B.matchArms w ((List.range 8).map fun arm => do
-          walkWindow n0 n1 path (QW * i) 3 arm [t0[0].v, t0[1].v])
-        n0 := t0[0]
-        n1 := t0[1]
-      else if width = 2 then
-        let t0 ← B.targets [none, none]
-        Keccak.inlineArms
-        let _ ← B.matchArms w ((List.range 4).map fun arm => do
-          walkWindow n0 n1 path (QW * i) 2 arm [t0[0].v, t0[1].v])
-        n0 := t0[0]
-        n1 := t0[1]
-      else
-        let t0 ← B.targets [none, none]
-        Keccak.inlineArms
-        let _ ← B.matchArms w ((List.range 2).map fun arm => do
-          walkWindow n0 n1 path (QW * i) 1 arm [t0[0].v, t0[1].v])
-        n0 := t0[0]
-        n1 := t0[1]
-    -- The reached cap leaf is node 2*parent + bit at cells 2*node, 2*node + 1, where parent = 2^(cap_depth-1) + q: the child bit and q are the last two windows, g^bit and g^q, the constant parts folded into the address immediates. Every cap is at least two levels deep (`decode_query_windows` gives q cap_depth - 1 bits).
-    let wb ← val wins[GEN ^ ((pathDepth + QW - 1) / QW)]
-    let q ← val wins[GEN ^ ((pathDepth + QW - 1) / QW + 1)]
-    let flagsQ ← val (flags * q)
-    flagsQ[GEN ^ (2 ^ (capDepth - 1))] := 1  -- the cap check propagates this obligation to the root
-    let q2 ← val (q * q)
-    let leaf ← val (cap * q2 * q2 * (wb * wb))
-    leaf[GEN ^ (2 ^ (capDepth + 1))] := n0
-    leaf[GEN ^ (2 ^ (capDepth + 1) + 1)] := n1
-    return []
+/-- The path, a window of QW levels a dispatch (`decode_query_windows`): each arm knows its levels' order bits, so it hashes the running node against its hinted sibling. Sized to the depth, a multiple of QW but where the depth caps the cap. -/
+def walkPath (n0 : Word) (n1 : Word) (wins : Word) (cap : Word) (flags : Word) (pathDepth : Nat) : B Unit := B.inline "walk_path" do
+  let mut n0 := n0
+  let mut n1 := n1
+  let mut path : List V := default
+  if pathDepth = 6 then
+    path ← B.stackBuf 12
+  else if pathDepth = 12 then
+    path ← B.stackBuf 24
+  else if pathDepth = 18 then
+    path ← B.stackBuf 36
+  else if pathDepth = 24 then
+    path ← B.stackBuf 48
+  else
+    path ← B.stackBuf LIG_PATH_CAP
+  B.witness "merkle_children" (.stack path[0:2 * pathDepth])
+  for i in [0:(pathDepth + QW - 1) / QW] do
+    let mut width : Nat := default
+    if QW * i + QW = QW * ((pathDepth + QW - 1) / QW) then
+      width := pathDepth - QW * i
+    else
+      width := QW
+    let w ← val wins[GEN ^ i]
+    if width = 6 then
+      let t0 ← B.targets [none, none]
+      Keccak.inlineArms
+      let _ ← B.matchArms w ((List.range 64).map fun arm => do
+        walkWindow n0 n1 path (6 * i) 6 arm [t0[0].v, t0[1].v])
+      n0 := t0[0]
+      n1 := t0[1]
+    else if width = 5 then
+      let t0 ← B.targets [none, none]
+      Keccak.inlineArms
+      let _ ← B.matchArms w ((List.range 32).map fun arm => do
+        walkWindow n0 n1 path (QW * i) 5 arm [t0[0].v, t0[1].v])
+      n0 := t0[0]
+      n1 := t0[1]
+    else if width = 4 then
+      let t0 ← B.targets [none, none]
+      Keccak.inlineArms
+      let _ ← B.matchArms w ((List.range 16).map fun arm => do
+        walkWindow n0 n1 path (QW * i) 4 arm [t0[0].v, t0[1].v])
+      n0 := t0[0]
+      n1 := t0[1]
+    else if width = 3 then
+      let t0 ← B.targets [none, none]
+      Keccak.inlineArms
+      let _ ← B.matchArms w ((List.range 8).map fun arm => do
+        walkWindow n0 n1 path (QW * i) 3 arm [t0[0].v, t0[1].v])
+      n0 := t0[0]
+      n1 := t0[1]
+    else if width = 2 then
+      let t0 ← B.targets [none, none]
+      Keccak.inlineArms
+      let _ ← B.matchArms w ((List.range 4).map fun arm => do
+        walkWindow n0 n1 path (QW * i) 2 arm [t0[0].v, t0[1].v])
+      n0 := t0[0]
+      n1 := t0[1]
+    else
+      let t0 ← B.targets [none, none]
+      Keccak.inlineArms
+      let _ ← B.matchArms w ((List.range 2).map fun arm => do
+        walkWindow n0 n1 path (QW * i) 1 arm [t0[0].v, t0[1].v])
+      n0 := t0[0]
+      n1 := t0[1]
+  -- The reached cap leaf is node 2*parent + bit at cells 2*node, 2*node + 1, where parent = 2^(cap_depth-1) + q: the child bit and q are the last two windows, g^bit and g^q, the constant parts folded into `cap` and `flags` by `level_queries`, so one copy serves every cap depth. Every cap is at least two levels deep (`decode_query_windows` gives q cap_depth - 1 bits).
+  let wb ← val wins[GEN ^ ((pathDepth + QW - 1) / QW)]
+  let q ← val wins[GEN ^ ((pathDepth + QW - 1) / QW + 1)]
+  let flagsQ ← val (flags * q)
+  flagsQ[GEN ^ 0] := 1  -- the cap check propagates this obligation to the root
+  let q2 ← val (q * q)
+  let leaf ← val (cap * q2 * q2 * (wb * wb))
+  leaf[GEN ^ 0] := n0
+  leaf[GEN ^ 1] := n1
 
 /-- sum_(c < n) coefs[c] prod_(i: c_i = 1) ws[i], the novel basis at a point whose What_i normalizers the coefficients already carry: folded the lowest bit first, out[m] = in[2m] + ws[i] in[2m + 1], level i of `buf` at 2^(nbits+1) - 2^(nbits+1-i). -/
 def novelEval (coefs : Word) (ws : List V) (n : Nat) (nbits : Nat) : B Word := B.inline "novel_eval" do
@@ -280,7 +266,7 @@ def novelEval (coefs : Word) (ws : List V) (n : Nat) (nbits : Nat) : B Word := B
   return out
 
 /-- One query: hash the hinted row up its Merkle path into the shared cap, then fold it at its point x round by round as the prover folded the lanes. A row is one hinted word a lane: a K lane at level 0, whose leaf image lists the lanes from the top down, an E word deeper, which is already the leaf's cell. At a non-final level the fold is returned (its high part's share is taken out in open_stacked's residual pass); at the final level it must be P_final(x). -/
-def openingQuery (cap : Word) (flags : Word) (coefs : Word) (hs : Word) (x : Word) (wins : Word) (base : Nat) (folds : Nat) (leafCells : Nat) (depth : Nat) (capDepth : Nat) (mu : Nat) (vanish : Nat) (nHs : Nat) (hsBits : Nat) (final : Nat) : B FW := B.inline "opening_query" do
+def openingQuery (cap : Word) (flags : Word) (coefs : Word) (hs : Word) (x : Word) (wins : Word) (base : Nat) (folds : Nat) (leafCells : Nat) (pathDepth : Nat) (mu : Nat) (vanish : Nat) (nHs : Nat) (hsBits : Nat) (final : Nat) : B FW := B.inline "opening_query" do
   let interleave := 2 ^ folds
   let mut row : List V := default
   let mut acc : List V := default
@@ -300,7 +286,7 @@ def openingQuery (cap : Word) (flags : Word) (coefs : Word) (hs : Word) (x : Wor
     B.keccakCells packedRow[0:leafCells] leafHashState
   else
     B.keccakCells row[0:leafCells] leafHashState
-  call (instName "walk_path" [.L (depth - capDepth), .L capDepth]) [leafHashState[0], leafHashState[1], wins, cap, flags]
+  walkPath leafHashState[0] leafHashState[1] wins cap flags pathDepth
   -- Round j takes the lane pairs (F, G) to G + t F, t = alpha + beta x.
   let mut src : Nat := default
   for j in [0:folds] do
@@ -330,10 +316,10 @@ def openingQuery (cap : Word) (flags : Word) (coefs : Word) (hs : Word) (x : Wor
     out := FW.w value
   return out
 
-/-- Specialize by row and path shape so opening configurations share query code. Base-field rows (level 0) run two queries an iteration, sharing the loop overhead and the challenge reads; an odd count runs its first query alone, ahead of the pairs. Extension rows run one query an iteration. Query k is weighted lam^k: the chain runs h <- (h + v_k) / lam, ending at sum_k lam^(k - n) v_k, which the caller scales by lam^n. The final level's queries are checks, with nothing to sum. -/
-def openingQueries (odd : Nat) (base : Nat) (folds : Nat) (leafCells : Nat) (depth : Nat) (capDepth : Nat) (mu : Nat) (vanish : Nat) (nHs : Nat) (hsBits : Nat) (final : Nat) : GFn where
-  name := instName "opening_queries" [.L odd, .L base, .L folds, .L leafCells, .L depth, .L capDepth, .L mu, .L vanish, .L nHs, .L hsBits, .L final]
-  arity := 8
+/-- Specialize by row and path shape so opening configurations share query code. Base-field rows (level 0) run two queries an iteration, sharing the loop overhead and the challenge reads; an odd count, odd_g = g, runs its first query alone, ahead of the pairs, the parity runtime so both share this code. Extension rows run one query an iteration, odd_g = 1. Query k is weighted lam^k: the chain runs h <- (h + v_k) / lam, ending at sum_k lam^(k - n) v_k, which the caller scales by lam^n. The final level's queries are checks, with nothing to sum. -/
+def openingQueries (base : Nat) (folds : Nat) (leafCells : Nat) (pathDepth : Nat) (mu : Nat) (vanish : Nat) (nHs : Nat) (hsBits : Nat) (final : Nat) : GFn where
+  name := instName "opening_queries" [.L base, .L folds, .L leafCells, .L pathDepth, .L mu, .L vanish, .L nHs, .L hsBits, .L final]
+  arity := 9
   rets := 1
   body ps := do
     let cap := ps[0]
@@ -344,15 +330,28 @@ def openingQueries (odd : Nat) (base : Nat) (folds : Nat) (leafCells : Nat) (dep
     let positions := ps[5]
     let queryWinPtrs := ps[6]
     let nItersG := ps[7]
+    let oddG := ps[8]
     let chain ← B.heapBufDyn (← val (nItersG * GEN))
-    if odd = 1 then
-      let t0 ← openingQuery cap flags coefs hs (← val positions[GEN ^ 0]) (← val queryWinPtrs[GEN ^ 0]) base folds leafCells depth capDepth mu vanish nHs hsBits final
-      chain[GEN ^ 0] := t0 * lamInv
+    -- The loop's positions and window pointers, past a base row's odd first query: one pair, so an iteration carries no pointer it does not read.
+    let mut loopPos : Word := default
+    let mut loopWins : Word := default
+    if base = 1 then
+      let t0 ← val (oddG + 1)
+      let _ ← B.ite t0
+        (do
+          chain[GEN ^ 0] := 0)
+        (do
+          let t1 ← openingQuery cap flags coefs hs (← val positions[GEN ^ 0]) (← val queryWinPtrs[GEN ^ 0]) base folds leafCells pathDepth mu vanish nHs hsBits final
+          chain[GEN ^ 0] := t1 * lamInv)
+      loopPos ← val (positions * oddG)
+      loopWins ← val (queryWinPtrs * oddG)
     else
       chain[GEN ^ 0] := 0
-    B.loopRtF 0 (pure nItersG) 8 (pure ([positions.v, queryWinPtrs.v, cap.v, flags.v, coefs.v, hs.v, chain.v, lamInv.v])) fun xi caps => do
-      let positions := caps[0]
-      let queryWinPtrs := caps[1]
+      loopPos := positions
+      loopWins := queryWinPtrs
+    B.loopRtF 0 (pure nItersG) 8 (pure ([loopPos.v, loopWins.v, cap.v, flags.v, coefs.v, hs.v, chain.v, lamInv.v])) fun xi caps => do
+      let loopPos := caps[0]
+      let loopWins := caps[1]
       let cap := caps[2]
       let flags := caps[3]
       let coefs := caps[4]
@@ -360,15 +359,16 @@ def openingQueries (odd : Nat) (base : Nat) (folds : Nat) (leafCells : Nat) (dep
       let chain := caps[6]
       let lamInv := caps[7]
       if base = 1 then
-        let pairPos ← val (positions * xi * xi)
-        let pairWins ← val (queryWinPtrs * xi * xi)
-        let d0 : FW ← openingQuery cap flags coefs hs (← val pairPos[GEN ^ odd]) (← val pairWins[GEN ^ odd]) base folds leafCells depth capDepth mu vanish nHs hsBits final
-        let d1 : FW ← openingQuery cap flags coefs hs (← val pairPos[GEN ^ (odd + 1)]) (← val pairWins[GEN ^ (odd + 1)]) base folds leafCells depth capDepth mu vanish nHs hsBits final
+        let sq ← val (xi * xi)
+        let pairPos ← val (loopPos * sq)
+        let pairWins ← val (loopWins * sq)
+        let d0 : FW ← openingQuery cap flags coefs hs (← val pairPos[GEN ^ 0]) (← val pairWins[GEN ^ 0]) base folds leafCells pathDepth mu vanish nHs hsBits final
+        let d1 : FW ← openingQuery cap flags coefs hs (← val pairPos[GEN ^ 1]) (← val pairWins[GEN ^ 1]) base folds leafCells pathDepth mu vanish nHs hsBits final
         if final = 0 then
           let t0 ← val (((chain[xi] + d0) * lamInv + d1) * lamInv)
           chain[GEN ^ 1 * xi] := t0
       else
-        let d : FW ← openingQuery cap flags coefs hs (← val positions[xi]) (← val queryWinPtrs[xi]) base folds leafCells depth capDepth mu vanish nHs hsBits final
+        let d : FW ← openingQuery cap flags coefs hs (← val loopPos[xi]) (← val loopWins[xi]) base folds leafCells pathDepth mu vanish nHs hsBits final
         if final = 0 then
           let t0 ← val ((chain[xi] + d) * lamInv)
           chain[GEN ^ 1 * xi] := t0
@@ -398,20 +398,22 @@ def residualQuery (basisChain : Word) (rowD : Word) (hs : Word) (nCols : Nat) (n
   let t1 ← val (basisChain * t0)
   return (prefixEq, t1)
 
-/-- A non-final level's residual chains at the terminal point, RES_BATCH queries an iteration sharing the row's reads and constants, then the rest one at a time. Query q is weighted lam^q: each chain runs h <- (h + term_q) * lam_inv, ending at lam^-n * sum_q lam^q term_q. -/
-def levelResidual (nQueries : Nat) (nCols : Nat) (nHs : Nat) (hsBits : Nat) : GFn where
-  name := instName "level_residual" [.L nQueries, .L nCols, .L nHs, .L hsBits]
-  arity := 4
+/-- A non-final level's residual chains at the terminal point, over n = RES_BATCH b + r queries, batches_g = g^b and rest_g = g^r: RES_BATCH queries an iteration sharing the row's reads and constants, then the r left one at a time. The counts are runtime, so levels of one column shape share this code. Query q is weighted lam^q: each chain runs h <- (h + term_q) * lam_inv, ending at lam^-n * sum_q lam^q term_q. -/
+def levelResidual (nCols : Nat) (nHs : Nat) (hsBits : Nat) : GFn where
+  name := instName "level_residual" [.L nCols, .L nHs, .L hsBits]
+  arity := 6
   rets := 2
   body ps := do
     let positions := ps[0]
     let rowD := ps[1]
     let hs := ps[2]
     let lamInv := ps[3]
-    let chain ← B.heapBufDyn (← val (GEN ^ (2 * (nQueries / RES_BATCH + 1))))
+    let batchesG := ps[4]
+    let restG := ps[5]
+    let chain ← B.heapBufDyn (← val ((batchesG * restG * GEN) ^ 2))
     chain[GEN ^ 0] := 0
     chain[GEN ^ 1] := 0
-    B.loopRtF 0 (B.const (gpowE (nQueries / RES_BATCH))) 5 (pure ([positions.v, chain.v, rowD.v, hs.v, lamInv.v])) fun xr caps => do
+    B.loopRtF 0 (pure batchesG) 5 (pure ([positions.v, chain.v, rowD.v, hs.v, lamInv.v])) fun xr caps => do
       let positions := caps[0]
       let chain := caps[1]
       let rowD := caps[2]
@@ -427,33 +429,93 @@ def levelResidual (nQueries : Nat) (nCols : Nat) (nHs : Nat) (hsBits : Nat) : GF
         hHigh ← val ((hHigh + highQ) * lamInv)
       rec'[GEN ^ 2] := h
       rec'[GEN ^ 3] := hHigh
-    let rec' : Shifted := ⟨chain, 2 * (nQueries / RES_BATCH)⟩
-    let mut h ← val rec'[GEN ^ 0]
-    let mut hHigh ← val rec'[GEN ^ 1]
-    if nQueries % RES_BATCH ≠ 0 then
-      let rest ← B.heapBufDyn (← val (GEN ^ (2 * (nQueries % RES_BATCH + 1))))
-      rest[GEN ^ 0] := h
-      rest[GEN ^ 1] := hHigh
-      let tail ← val (positions * (GEN ^ (nQueries / RES_BATCH)) ^ RES_BATCH)
-      B.loopRtF 0 (B.const (gpowE (nQueries % RES_BATCH))) 5 (pure ([rest.v, tail.v, rowD.v, hs.v, lamInv.v])) fun xq caps => do
-        let rest := caps[0]
-        let tail := caps[1]
-        let rowD := caps[2]
-        let hs := caps[3]
-        let lamInv := caps[4]
-        let rq ← val (rest * xq * xq)
-        let (eqQ, highQ) ← residualQuery (← val tail[xq]) rowD hs nCols nHs hsBits
-        rq[GEN ^ 2] := (rq[GEN ^ 0] + eqQ) * lamInv
-        rq[GEN ^ 3] := (rq[GEN ^ 1] + highQ) * lamInv
-      let end' : Shifted := ⟨rest, 2 * (nQueries % RES_BATCH)⟩
-      h ← val end'[GEN ^ 0]
-      hHigh ← val end'[GEN ^ 1]
-    return [.v h.v, .v hHigh.v]
+    let rest ← val (chain * batchesG ^ 2)
+    let tail ← val (positions * batchesG ^ RES_BATCH)
+    B.loopRtF 0 (pure restG) 5 (pure ([rest.v, tail.v, rowD.v, hs.v, lamInv.v])) fun xq caps => do
+      let rest := caps[0]
+      let tail := caps[1]
+      let rowD := caps[2]
+      let hs := caps[3]
+      let lamInv := caps[4]
+      let rq ← val (rest * xq * xq)
+      let (eqQ, highQ) ← residualQuery (← val tail[xq]) rowD hs nCols nHs hsBits
+      rq[GEN ^ 2] := (rq[GEN ^ 0] + eqQ) * lamInv
+      rq[GEN ^ 3] := (rq[GEN ^ 1] + highQ) * lamInv
+    let end' ← val (rest * restG ^ 2)
+    return [.load end'.v 0, .load end'.v 1]
 
-/-- A level's query positions, FIELD_BITS // depth a word: the first word, word0, drawn by the query nonce's permutation, the rest one squeeze each. Row k of sqz is the capacity of the permutation that drew word k - 1; returns the last one. -/
-def levelPositions (squeezes : Nat) (depth : Nat) (capDepth : Nat) : GFn where
-  name := instName "level_positions" [.L squeezes, .L depth, .L capDepth]
-  arity := 9
+/-- prod_t (a_t + b_t chain_t) at the query position x, unfactored, the challenges read at runtime: residual_query's weight for a level with a zero challenge. -/
+def residualQuerySlow (prefixLen : Nat) (yrLog : Nat) (vanish : Nat) : GFn where
+  name := instName "residual_query_slow" [.L prefixLen, .L yrLog, .L vanish]
+  arity := 3
+  rets := 1
+  body ps := do
+    let x := ps[0]
+    let foldCs := ps[1]
+    let tailCs := ps[2]
+    let mut chain := x
+    let mut prod : FW := FW.c (lit 1)
+    let mut c : Word := default
+    for t in [0:prefixLen] do
+      c ← val foldCs[GEN ^ t]
+      prod ← fold (prod * (1 + c + c * arrWord VANISH_INVS_BY_COLS (vanish + t) * chain))
+      chain ← val (chain * (chain + arrWord VANISH_BY_COLS (vanish + t)))
+    for j in [0:yrLog] do
+      c ← val tailCs[GEN ^ j]
+      prod ← fold (prod * (1 + c + c * arrWord VANISH_INVS_BY_COLS (vanish + prefixLen + j) * chain))
+      chain ← val (chain * (chain + arrWord VANISH_BY_COLS (vanish + prefixLen + j)))
+    return [Ex.ret prod]
+
+/-- On a level with a zero challenge (zero = 1), where b_t = 0 leaves the factored chains nothing to divide by: lam^2 sum_q lam^q (the query's unfactored weight); 0 otherwise. -/
+def levelResidualSlow (nQueries : Nat) (prefixLen : Nat) (yrLog : Nat) (vanish : Nat) : GFn where
+  name := instName "level_residual_slow" [.L nQueries, .L prefixLen, .L yrLog, .L vanish]
+  arity := 5
+  rets := 1
+  body ps := do
+    let positions := ps[0]
+    let foldCs := ps[1]
+    let tailCs := ps[2]
+    let lam := ps[3]
+    let zero := ps[4]
+    let out ← B.stackBuf 1
+    let _ ← B.ite zero
+      (do
+        out[0] := zero)
+      (do
+        B.callInto (instName "level_residual_sum" [.L nQueries, .L prefixLen, .L yrLog, .L vanish]) [positions.v, foldCs.v, tailCs.v, lam.v] [out[0].v])
+    return [.v out[0].v]
+
+/-- lam^2 sum_q lam^q (the query's unfactored weight), over g^n_queries queries. -/
+def levelResidualSum (nQueries : Nat) (prefixLen : Nat) (yrLog : Nat) (vanish : Nat) : GFn where
+  name := instName "level_residual_sum" [.L nQueries, .L prefixLen, .L yrLog, .L vanish]
+  arity := 4
+  rets := 1
+  body ps := do
+    let positions := ps[0]
+    let foldCs := ps[1]
+    let tailCs := ps[2]
+    let lam := ps[3]
+    let acc ← B.heapBufDyn (← val (GEN ^ (nQueries + 1)))
+    let pw ← B.heapBufDyn (← val (GEN ^ (nQueries + 1)))
+    acc[GEN ^ 0] := 0
+    pw[GEN ^ 0] := lam * lam
+    B.loopRtF 0 (B.const (gpowE nQueries)) 6 (pure ([acc.v, pw.v, positions.v, foldCs.v, tailCs.v, lam.v])) fun xq caps => do
+      let acc := caps[0]
+      let pw := caps[1]
+      let positions := caps[2]
+      let foldCs := caps[3]
+      let tailCs := caps[4]
+      let lam := caps[5]
+      let t0 ← val (acc[xq] + pw[xq] * Ex.act (call1 (instName "residual_query_slow" [.L prefixLen, .L yrLog, .L vanish]) [positions[xq], foldCs, tailCs]))
+      acc[xq * GEN] := t0
+      let t1 ← val (pw[xq] * lam)
+      pw[xq * GEN] := t1
+    return [Ex.ret acc[GEN ^ nQueries]]
+
+/-- A level's query positions, FIELD_BITS // depth a word: the first word, word0, drawn by the query nonce's permutation, the rest one squeeze each. Row k of sqz is the capacity of the permutation that drew word k - 1; returns the last one. The count of squeezes, squeezes_g = g^count, is runtime, so levels of one path shape share this code. -/
+def levelPositions (depth : Nat) (capDepth : Nat) : GFn where
+  name := instName "level_positions" [.L depth, .L capDepth]
+  arity := 10
   rets := 5
   body ps := do
     let word0 := ps[0]
@@ -465,14 +527,15 @@ def levelPositions (squeezes : Nat) (depth : Nat) (capDepth : Nat) : GFn where
     let positions := ps[6]
     let winPtrs := ps[7]
     let tabs := ps[8]
-    let sqz ← B.heapBufDyn (← val ((GEN ^ (squeezes + 1)) ^ FS_CELLS))
+    let squeezesG := ps[9]
+    let sqz ← B.heapBufDyn (← val ((squeezesG * GEN) ^ FS_CELLS))
     sqz[GEN ^ FS_CELLS] := fs0
     sqz[GEN ^ 6] := fs1
     sqz[GEN ^ 7] := fs2
     sqz[GEN ^ 8] := fs3
     sqz[GEN ^ 9] := fs4
     call (instName "decode_query_windows" [.L depth, .L capDepth]) [word0, positions, winPtrs, tabs]
-    B.loopRtF 1 (B.const (gpowE squeezes)) 4 (pure ([sqz.v, positions.v, winPtrs.v, tabs.v])) fun xs caps => do
+    B.loopRtF 1 (pure squeezesG) 4 (pure ([sqz.v, positions.v, winPtrs.v, tabs.v])) fun xs caps => do
       let sqz := caps[0]
       let positions := caps[1]
       let winPtrs := caps[2]
@@ -485,7 +548,7 @@ def levelPositions (squeezes : Nat) (depth : Nat) (capDepth : Nat) : GFn where
       let queryPtr ← val (xs ^ (FIELD_BITS / depth))
       call (instName "decode_query_windows" [.L depth, .L capDepth]) [packedWord, positions * queryPtr, winPtrs * queryPtr, tabs]
       pure ()
-    let sp ← fsLoad (← val (sqz * (GEN ^ squeezes) ^ FS_CELLS)) 0 1
+    let sp ← fsLoad (← val (sqz * squeezesG ^ FS_CELLS)) 0 1
     return [.v sp[0].v, .v sp[1].v, .v sp[2].v, .v sp[3].v, .v sp[4].v]
 
 /-- A level's Merkle cap, hinted and checked up to its root, and the level's query batch walked into it. Returns the root, the batch's sum, and lam^n_queries. At level 0 a leaf image lists its lanes from the top down: the lanes a padding-free commitment leaves out are its LEADING words, whose whole blocks the committer hashes once for all leaves. The flip is a compile-time index. -/
@@ -515,12 +578,29 @@ def levelQueries (nQueries : Nat) (base : Nat) (folds : Nat) (leafCells : Nat) (
     else
       pairs := nQueries
       odd := 0
-    let batched ← call1 (instName "opening_queries" [.L odd, .L base, .L folds, .L leafCells, .L depth, .L capDepth, .L mu, .L (mu * (mu + 1) / 2), .L nHs, .L hsBits, .L final]) [cap, flags, lamInv, coefs, hs, positions, winPtrs, GEN ^ pairs]
+    -- The cap leaf and flag a query reaches, offset past the levels above it.
+    let batched ← call1 (instName "opening_queries" [.L base, .L folds, .L leafCells, .L (depth - capDepth), .L mu, .L (mu * (mu + 1) / 2), .L nHs, .L hsBits, .L final]) [cap * GEN ^ (2 ^ (capDepth + 1)), flags * GEN ^ (2 ^ (capDepth - 1)), lamInv, coefs, hs, positions, winPtrs, GEN ^ pairs, GEN ^ odd]
     return [.v root0.v, .v root1.v, .v batched.v, Ex.ret (lam ^ nQueries)]
+
+/-- A level's values that its rate sets, as g-powers: where its query positions start, its squeezes, its queries in residual batches and the rest. Bound once, they leave the level's rate dispatches the same runtime arguments in every arm, which fuses them. -/
+def levelRate (ml : Nat) (r : Nat) (dsts : List V) : B Unit := B.inline "level_rate" do
+  let q := arrInt LIG_QUERIES (ml + r * LIG_RATE_STRIDE)
+  let t0 ← val (GEN ^ (arrInt LIG_POS_OFF (ml + r * LIG_RATE_STRIDE)))
+  dsts[0] := t0
+  let t1 ← val (GEN ^ (arrInt LIG_SQUEEZES (ml + r * LIG_RATE_STRIDE)))
+  dsts[1] := t1
+  let t2 ← val (GEN ^ (q / RES_BATCH))
+  dsts[2] := t2
+  let t3 ← val (GEN ^ (q % RES_BATCH))
+  dsts[3] := t3
+
+/-- Every level's query positions at rate r, as the g-power a HeapBuf takes. -/
+def positionsTotal (mIdx : Nat) (r : Nat) : B Ex := B.inline "positions_total" do
+  return GEN ^ (arrInt LIG_POS_TOTAL (mIdx + r * LIG_N_LOG_SIZES))
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-/-- The stacked WHIR opening, one specialization per committed log-size m_idx, the rate g^rate_sel dispatched per level by a `match` into `level_positions`, `level_queries` and `level_residual`, which read the tables a rate changes (query counts, tree and cap depths, squeezes) at `ml + r * LIG_RATE_STRIDE`. Every other LIG_* table is read at the size's first-rate row `ml`, which `opening_placeholders` checks does not vary by rate. Only the executed arm pops the opening's hint streams. The opening's scalars (round tables, level roots, high parts, OOD values, nonces, the final lane, the closing rounds) ride the SHARED stream, walked on in protocol order. A Merkle root is its two F128 scalars, exactly the root's two cells.
+/-- The stacked WHIR opening, one specialization per committed log-size m_idx, the rate g^rate_sel dispatched per level by a `match` into `level_rate` (query positions' offsets, squeezes, query counts), `level_positions` and `level_queries` (tree and cap depths, query counts), which read the tables a rate changes at `ml + r * LIG_RATE_STRIDE`, and once into `positions_total` (LIG_POS_TOTAL). Every other LIG_* table is read at the size's first-rate row `ml`, which `opening_placeholders` checks does not vary by rate. Only the executed arm pops the opening's hint streams. The opening's scalars (round tables, level roots, high parts, OOD values, nonces, the final lane, the closing rounds) ride the SHARED stream, walked on in protocol order. A Merkle root is its two F128 scalars, exactly the root's two cells.
 
 Returns the closing claim, the point in witness order (and 1 + it), the glued claims' weights at it, and the final lane's low part at the closing point.
 -/
@@ -554,20 +634,21 @@ def openStacked (mIdx : Nat) : GFn where
     -- The alphas in round order, the point's fold coordinates, and each round's alpha, beta for the row folds.
     let foldChallenges ← B.heapBufDyn (← val (GEN ^ nFolds))
     let roundCoefs ← B.heapBufDyn (← val (GEN ^ (2 * nFolds)))
-    -- Per non-final level: its glued query batch's scalar lam^2 times lam^n (the inverse chains' correction) and 1/lam at row lvl, its OOD claim's scalar lam at row lvl + 1. A level's high part (its folds' coefficients, normalizers in) sits at its folds' offset, and its OOD point's row, mu coordinates, follows the previous levels'.
+    -- Per non-final level: its glued query batch's scalar lam^2 times lam^n (the inverse chains' correction), 1/lam, and its OOD claim's point and scalar lam, at row lvl + 1.
     let levelScales ← B.heapBufDyn (← val (GEN ^ nLevels))
     let levelLamInvs ← B.heapBufDyn (← val (GEN ^ nLevels))
-    let levelHs ← B.heapBufDyn (← val (GEN ^ nFolds))
-    let mut colsTotal := 0
-    for cl in [0:last] do
-      colsTotal := colsTotal + arrInt LIG_LOG_MSG_COLS (mIdx * LIG_MAX_LEVELS + cl)
-    let oodZ ← B.heapBufDyn (← val (GEN ^ colsTotal))
+    let levelHs ← B.heapBufDyn (← val (GEN ^ (nLevels * 2 ^ HIGH_BITS_CAP)))  -- each high part, normalizers in
+    let oodZ ← B.heapBufDyn (← val (GEN ^ (nLevels * LIG_LOG_MSG_COLS_CAP)))
     let oodScalars ← B.heapBufDyn (← val (GEN ^ nLevels))
-    -- A level's query positions, the most any rate draws there, follow the previous levels' (LIG_POS_OFF).
-    let queryPositions ← B.heapBufDyn (← val (GEN ^ (arrInt LIG_POS_TOTAL mIdx)))
-    let queryWinPtrs ← B.heapBufDyn (← val (GEN ^ (arrInt LIG_POS_TOTAL mIdx)))
+    -- A level's query positions, as many as its rate squeezes, start at LIG_POS_OFF. Read from a table, not a `match`: no branch before a `HeapBuf`.
+    let posTotals ← B.heapBuf LIG_N_RATES
+    for r in [0:LIG_N_RATES] do
+      posTotals[GEN ^ r] := (← positionsTotal mIdx r)
+    let posTotal ← val posTotals[rateSel]
+    let queryPositions ← B.heapBufDyn posTotal
+    let queryWinPtrs ← B.heapBufDyn posTotal
     let mut claim := target
-    let mut colsOff := 0
+    let rates ← B.stackBuf (4 * LIG_MAX_LEVELS)  -- each level's `level_rate`
     let mut ml : Nat := default
     let mut vanish : Nat := default
     let mut sent : Word := default
@@ -585,20 +666,26 @@ def openStacked (mIdx : Nat) : GFn where
     let mut scale : Word := default
     for lvl in [0:nLevels] do
       ml := mIdx * LIG_MAX_LEVELS + lvl
-      let posOff := arrInt LIG_POS_OFF ml
       let folds := arrInt LIG_FOLDS ml
       let mu := arrInt LIG_LOG_MSG_COLS ml
       let foldsOff := arrInt LIG_FOLDS_OFF ml
       vanish := mu * (mu + 1) / 2
+      let t0 ← B.targets [some rates[4 * lvl].v, some rates[4 * lvl + 1].v, some rates[4 * lvl + 2].v, some rates[4 * lvl + 3].v]
+      Keccak.inlineArms
+      let _ ← B.matchArms rateSel ((List.range LIG_N_RATES).map fun arm => do
+        levelRate ml arm t0)
+      let squeezesG := rates[4 * lvl + 1]
+      let levelPos ← val (queryPositions * rates[4 * lvl])
+      let levelWins ← val (queryWinPtrs * rates[4 * lvl])
       for j in [0:folds] do
-        let t0 ← callN "opening_round" [fs0, fs1, fs2, fs3, fs4, cursor, claim, tabs, foldChallenges * GEN ^ (foldsOff + j), roundCoefs * GEN ^ (2 * (foldsOff + j))] 7
-        fs0 := t0[0]!
-        fs1 := t0[1]!
-        fs2 := t0[2]!
-        fs3 := t0[3]!
-        fs4 := t0[4]!
-        cursor := Shifted.of t0[5]!
-        claim := t0[6]!
+        let (t1, t2, t3) ← openingRound fs0 fs1 fs2 fs3 fs4 cursor claim tabs ⟨foldChallenges, foldsOff + j⟩ ⟨roundCoefs, 2 * (foldsOff + j)⟩
+        fs0 := t1[8]
+        fs1 := t1[9]
+        fs2 := t1[10]
+        fs3 := t1[11]
+        fs4 := t1[12]
+        cursor := t2
+        claim := t3
       let mut oodY : Word := default
       let mut word0 : Word := default
       let mut pow0 : Word := default
@@ -624,10 +711,10 @@ def openStacked (mIdx : Nat) : GFn where
         fs3 := t1[5]!
         fs4 := t1[6]!
         cursor := Shifted.of t1[7]!
-        call (instName "grind_check" [.L OOD_GRIND_BITS]) [powOod, tabs]
+        grindCheck powOod tabs OOD_GRIND_BITS
         levelRoots[GEN ^ (2 * lvl + 2)] := sent[GEN ^ 0]
         levelRoots[GEN ^ (2 * lvl + 3)] := sent[GEN ^ 1]
-        oodRow := ⟨oodZ, colsOff⟩
+        oodRow := ⟨oodZ, (lvl + 1) * LIG_LOG_MSG_COLS_CAP⟩
         let t2 ← callN (instName "squeeze_point_from" [.L mu]) [fs0, fs1, fs2, fs3, fs4, zFirst, oodRow] 5
         fs0 := t2[0]!
         fs1 := t2[1]!
@@ -649,11 +736,9 @@ def openStacked (mIdx : Nat) : GFn where
         fs3 := sp[11]
         fs4 := sp[12]
       -- The nonce, a raw transport word, is bound by its DS_POW_NONCE absorb above; its permutation draws the first query word, word0.
-      call (instName "grind_check" [.L QUERY_GRIND_BITS]) [pow0, tabs]
+      grindCheck pow0 tabs QUERY_GRIND_BITS
       let t1 ← B.targets [none, none, none, none, none]
-      let t2 ← val (queryPositions * GEN ^ posOff)
-      let t3 ← val (queryWinPtrs * GEN ^ posOff)
-      B.dispatchInto rateSel ((List.range LIG_N_RATES).map (fun arm => instName "level_positions" [.L (arrInt LIG_SQUEEZES (ml + arm * LIG_RATE_STRIDE)), .L (arrInt LIG_TREE_DEPTH (ml + arm * LIG_RATE_STRIDE)), .L (arrInt LIG_CAP_DEPTH (ml + arm * LIG_RATE_STRIDE))])) [word0.v, fs0.v, fs1.v, fs2.v, fs3.v, fs4.v, t2.v, t3.v, tabs.v] t1
+      B.dispatchInto rateSel ((List.range LIG_N_RATES).map (fun arm => instName "level_positions" [.L (arrInt LIG_TREE_DEPTH (ml + arm * LIG_RATE_STRIDE)), .L (arrInt LIG_CAP_DEPTH (ml + arm * LIG_RATE_STRIDE))])) [word0.v, fs0.v, fs1.v, fs2.v, fs3.v, fs4.v, levelPos.v, levelWins.v, tabs.v, squeezesG.v] t1
       fs0 := t1[0]
       fs1 := t1[1]
       fs2 := t1[2]
@@ -667,7 +752,7 @@ def openStacked (mIdx : Nat) : GFn where
         let (t4, t5) ← squeeze sp noRate 0
         sp := t4
         lam := FW.w t5
-        lamInv ← fold (1 / lam)
+        lamInv ← fold (1 / (lam + Ex.act (call1 "is_zero" [lam])))  -- any value at lam = 0, which scales every use
         fs0 := sp[8]
         fs1 := sp[9]
         fs2 := sp[10]
@@ -690,43 +775,24 @@ def openStacked (mIdx : Nat) : GFn where
       else
         nHs := 0  -- the queries take no high part here
         hsBits := 0
-        hs := ⟨levelHs, foldsOff⟩
+        hs := ⟨levelHs, lvl * 2 ^ HIGH_BITS_CAP⟩
         for c_k in [0:folds] do
           sc := FW.c (arrWord VANISH_INVS_BY_COLS (vanish + mu))
           for i in [0:arrInt LIG_HIGH_BITS ml] do
             if c_k / 2 ^ i % 2 = 1 then
               sc ← fold (sc * arrWord VANISH_INVS_BY_COLS (vanish + i))
           hs[GEN ^ c_k] := sent[GEN ^ (2 + c_k)] * sc
-      let mut root0 : Word := default
-      let mut root1 : Word := default
-      let mut batched : Word := default
-      let mut lamPow : Word := default
-      if lvl = last then
-        let t4 ← B.targets [none, none, none, none]
-        let t5 ← val lam
-        let t6 ← val lamInv
-        let t7 ← val (roundCoefs * GEN ^ (2 * foldsOff))
-        let t8 ← val hs
-        let t9 ← val (queryPositions * GEN ^ posOff)
-        let t10 ← val (queryWinPtrs * GEN ^ posOff)
-        B.dispatchInto rateSel ((List.range LIG_N_RATES).map (fun arm => instName "level_queries" [.L (arrInt LIG_QUERIES (ml + arm * LIG_RATE_STRIDE)), .L (1 / (lvl + 1)), .L folds, .L (arrInt LIG_LEAF_CELLS ml), .L (arrInt LIG_TREE_DEPTH (ml + arm * LIG_RATE_STRIDE)), .L (arrInt LIG_CAP_DEPTH (ml + arm * LIG_RATE_STRIDE)), .L mu, .L nHs, .L hsBits, .L 1])) [t5.v, t6.v, t7.v, t8.v, t9.v, t10.v] t4
-        root0 := t4[0]
-        root1 := t4[1]
-        batched := t4[2]
-        lamPow := t4[3]
-      else
-        let t4 ← B.targets [none, none, none, none]
-        let t5 ← val lam
-        let t6 ← val lamInv
-        let t7 ← val (roundCoefs * GEN ^ (2 * foldsOff))
-        let t8 ← val hs
-        let t9 ← val (queryPositions * GEN ^ posOff)
-        let t10 ← val (queryWinPtrs * GEN ^ posOff)
-        B.dispatchInto rateSel ((List.range LIG_N_RATES).map (fun arm => instName "level_queries" [.L (arrInt LIG_QUERIES (ml + arm * LIG_RATE_STRIDE)), .L (1 / (lvl + 1)), .L folds, .L (arrInt LIG_LEAF_CELLS ml), .L (arrInt LIG_TREE_DEPTH (ml + arm * LIG_RATE_STRIDE)), .L (arrInt LIG_CAP_DEPTH (ml + arm * LIG_RATE_STRIDE)), .L 0, .L 0, .L 0, .L 0])) [t5.v, t6.v, t7.v, t8.v, t9.v, t10.v] t4
-        root0 := t4[0]
-        root1 := t4[1]
-        batched := t4[2]
-        lamPow := t4[3]
+      let fin := (lvl + 1) / (last + 1)  -- 1 at the final level, whose queries are checks
+      let t4 ← B.targets [none, none, none, none]
+      let t5 ← val lam
+      let t6 ← val lamInv
+      let t7 ← val (roundCoefs * GEN ^ (2 * foldsOff))
+      let t8 ← val hs
+      B.dispatchInto rateSel ((List.range LIG_N_RATES).map (fun arm => instName "level_queries" [.L (arrInt LIG_QUERIES (ml + arm * LIG_RATE_STRIDE)), .L (1 / (lvl + 1)), .L folds, .L (arrInt LIG_LEAF_CELLS ml), .L (arrInt LIG_TREE_DEPTH (ml + arm * LIG_RATE_STRIDE)), .L (arrInt LIG_CAP_DEPTH (ml + arm * LIG_RATE_STRIDE)), .L (mu * fin), .L nHs, .L hsBits, .L fin])) [t5.v, t6.v, t7.v, t8.v, levelPos.v, levelWins.v] t4
+      let root0 := t4[0]
+      let root1 := t4[1]
+      let batched := t4[2]
+      let lamPow := t4[3]
       levelRoots[GEN ^ (2 * lvl)] := root0
       levelRoots[GEN ^ (2 * lvl + 1)] := root1
       if lvl ≠ last then
@@ -737,7 +803,6 @@ def openStacked (mIdx : Nat) : GFn where
         claim ← val (claim + scale * batched)
         levelScales[GEN ^ lvl] := scale
         levelLamInvs[GEN ^ lvl] := lamInv
-      colsOff := colsOff + mu
     -- ---- the closing sumcheck over the final lane's low part ----
     let tailChallenges ← B.heapBufDyn (← val (GEN ^ YR_LOG_CAP))
     let mut tailC : Word := default
@@ -774,14 +839,10 @@ def openStacked (mIdx : Nat) : GFn where
       point[GEN ^ j] := 0
       point1[GEN ^ j] := 1
     -- ---- each non-final level's glued query batch, at the terminal point ---- Every query of a level runs the SAME product shape over its message-column coordinates, the column weight prod_t (1 + c_t (1 + What_t(x))); only the novel-basis chain (the query position's subspace-vanishing walk) differs. Since
-    -- 1 + c_t * (1 + chain_t * inv_t) == (1 + c_t) + (c_t * inv_t) * chain_t a coordinate's two coefficients depend on the challenge and the baked vanishing inverse alone, so they hoist out of the query loop (one row a level, alphas then tail coords). Factoring b_t = c_t * inv_t out of every coordinate leaves (a_t / b_t) + chain_t per query, so a query is one add and one multiply a coordinate, and the level's product of the b_t scales its sum once. A zero challenge makes b_t zero and the division unsatisfiable, which rejects rather than accepts.
-    let mut basisTotal := 0
-    for bl in [0:last] do
-      basisTotal := basisTotal + arrInt LIG_RESIDUAL_PREFIX_LEN (mIdx * LIG_MAX_LEVELS + bl) + yrLog
-    let basisD ← B.heapBufDyn (← val (GEN ^ basisTotal))
+    -- 1 + c_t * (1 + chain_t * inv_t) == (1 + c_t) + (c_t * inv_t) * chain_t a coordinate's two coefficients depend on the challenge and the baked vanishing inverse alone, so they hoist out of the query loop (one row a level, alphas then tail coords). Factoring b_t = c_t * inv_t out of every coordinate leaves (a_t / b_t) + chain_t per query, so a query is one add and one multiply a coordinate, and the level's product of the b_t scales its sum once.
+    let basisD ← B.heapBufDyn (← val (GEN ^ (nLevels * LIG_LOG_MSG_COLS_CAP)))
     let levelScale ← B.heapBufDyn (← val (GEN ^ nLevels))
     let levelAfter ← B.heapBufDyn (← val (GEN ^ nLevels))  -- the product of the challenges after the level
-    let mut basisOff := 0
     let mut foldC : Word := default
     let mut coefB : Word := default
     for lvl in [0:last] do
@@ -791,50 +852,52 @@ def openStacked (mIdx : Nat) : GFn where
       scale ← val levelScales[GEN ^ lvl]
       let mut after : FW := FW.c (gpowE 0)
       for t in [0:prefixLen] do
+        after ← fold (after * foldChallenges[GEN ^ (arrInt LIG_RESIDUAL_FOLD_OFF ml + t)])
+      for j in [0:yrLog] do
+        after ← fold (after * tailChallenges[GEN ^ j])
+      -- On a level with a zero challenge every division takes 1, and the scale, from the true coef_b, is zero: level_residual_slow sums that level.
+      let zero ← call1 "is_zero" [after]
+      let nonzero ← val (1 + zero)
+      for t in [0:prefixLen] do
         foldC ← val foldChallenges[GEN ^ (arrInt LIG_RESIDUAL_FOLD_OFF ml + t)]
         coefB ← val (foldC * arrWord VANISH_INVS_BY_COLS (vanish + t))
-        basisD[GEN ^ (basisOff + t)] := (1 + foldC) / coefB
+        basisD[GEN ^ (lvl * LIG_LOG_MSG_COLS_CAP + t)] := (1 + foldC) * (1 / (coefB * nonzero + zero))
         scale ← val (scale * coefB)
-        after ← fold (after * foldC)
       for j in [0:yrLog] do
         tailC ← val tailChallenges[GEN ^ j]
         coefB ← val (tailC * arrWord VANISH_INVS_BY_COLS (vanish + prefixLen + j))
-        basisD[GEN ^ (basisOff + prefixLen + j)] := (1 + tailC) / coefB
+        basisD[GEN ^ (lvl * LIG_LOG_MSG_COLS_CAP + prefixLen + j)] := (1 + tailC) * (1 / (coefB * nonzero + zero))
         scale ← val (scale * coefB)
-        after ← fold (after * tailC)
       levelScale[GEN ^ lvl] := scale
       levelAfter[GEN ^ lvl] := after
-      basisOff := basisOff + prefixLen + yrLog
     -- Per level: the glued weights' sum, then the claim's correction.
     let innerChain ← B.heapBufDyn (← val (GEN ^ (2 * nLevels)))
     innerChain[GEN ^ 0] := 0
     innerChain[GEN ^ 1] := claim
-    let mut resBasis := 0
     for lvl in [0:last] do
       ml := mIdx * LIG_MAX_LEVELS + lvl
       -- level_scales carries the lam^(n + 2) that the chains' 1/lam steps leave out.
-      let t5 ← B.targets [none, none]
-      let t6 ← val (queryPositions * GEN ^ (arrInt LIG_POS_OFF ml))
-      let t7 ← val (basisD * GEN ^ resBasis)
-      let t8 ← val (levelHs * GEN ^ (arrInt LIG_FOLDS_OFF ml))
-      let t9 ← val levelLamInvs[GEN ^ lvl]
-      B.dispatchInto rateSel ((List.range LIG_N_RATES).map (fun arm => instName "level_residual" [.L (arrInt LIG_QUERIES (ml + arm * LIG_RATE_STRIDE)), .L (arrInt LIG_LOG_MSG_COLS ml), .L (arrInt LIG_FOLDS ml), .L (arrInt LIG_HIGH_BITS ml)])) [t6.v, t7.v, t8.v, t9.v] t5
-      let h := t5[0]
-      let hHigh := t5[1]
-      resBasis := resBasis + arrInt LIG_RESIDUAL_PREFIX_LEN ml + yrLog
-      -- accumulate lam^(n+2) * prod_t b_t * (the level's residual chain) into the total, and lam^(n+2) * (the challenges after the level) * (its high chain) into the claim
+      let levelPos ← val (queryPositions * rates[4 * lvl])
+      let t5 ← callN (instName "level_residual" [.L (arrInt LIG_LOG_MSG_COLS ml), .L (arrInt LIG_FOLDS ml), .L (arrInt LIG_HIGH_BITS ml)]) [levelPos, basisD * GEN ^ (lvl * LIG_LOG_MSG_COLS_CAP), levelHs * GEN ^ (lvl * 2 ^ HIGH_BITS_CAP), levelLamInvs[GEN ^ lvl], rates[4 * lvl + 2], rates[4 * lvl + 3]] 2
+      let h := t5[0]!
+      let hHigh := t5[1]!
+      -- accumulate lam^(n+2) * prod_t b_t * (the level's residual chain), or on a level with a zero challenge its slow sum, into the total, and lam^(n+2) * (the challenges after the level) * (its high chain) into the claim
+      let zero ← call1 "is_zero" [levelAfter[GEN ^ lvl]]
+      let t6 ← B.targets [none]
+      let t7 ← val (foldChallenges * GEN ^ (arrInt LIG_RESIDUAL_FOLD_OFF ml))
+      let t8 ← val oodScalars[GEN ^ (lvl + 1)]
+      B.dispatchInto rateSel ((List.range LIG_N_RATES).map (fun arm => instName "level_residual_slow" [.L (arrInt LIG_QUERIES (ml + arm * LIG_RATE_STRIDE)), .L (arrInt LIG_RESIDUAL_PREFIX_LEN ml), .L yrLog, .L (arrInt LIG_LOG_MSG_COLS ml * (arrInt LIG_LOG_MSG_COLS ml + 1) / 2)])) [levelPos.v, t7.v, tailChallenges.v, t8.v, zero.v] t6
+      let slow := t6[0]
       let acc : Shifted := ⟨innerChain, 2 * lvl⟩
-      acc[GEN ^ 2] := acc[GEN ^ 0] + levelScale[GEN ^ lvl] * h
+      acc[GEN ^ 2] := acc[GEN ^ 0] + levelScale[GEN ^ lvl] * h + slow
       acc[GEN ^ 3] := acc[GEN ^ 1] + levelScales[GEN ^ lvl] * levelAfter[GEN ^ lvl] * hHigh
     -- The OOD claims' eq weights at the same terminal point, each glued with its level's lam.
     let mut oodInner : FW := FW.c (lit 0)
-    let mut oodOff := 0
     for oodLvl in [1:nLevels] do
       ml := mIdx * LIG_MAX_LEVELS + oodLvl
       let zFolded := arrInt LIG_LOG_MSG_COLS (ml - 1) - yrLog
       let risStart := arrInt LIG_FOLDS_OFF ml
-      let oz : Shifted := ⟨oodZ, oodOff⟩
-      oodOff := oodOff + arrInt LIG_LOG_MSG_COLS (ml - 1)
+      let oz : Shifted := ⟨oodZ, oodLvl * LIG_LOG_MSG_COLS_CAP⟩
       let mut scalar ← val oodScalars[GEN ^ oodLvl]
       for t in [0:zFolded] do
         scalar ← val (scalar * (1 + oz[GEN ^ t] + foldChallenges[GEN ^ (risStart + t)]))

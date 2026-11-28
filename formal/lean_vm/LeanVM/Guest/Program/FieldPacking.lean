@@ -35,6 +35,23 @@ def splitLimbs (word : Word) : B (Word × Word) := B.inline "split_limbs" do
   B.assertInK lo[0] hi
   return (lo[0], hi)
 
+/-- 1 if the word is zero, else 0: its norm lo^2 + x lo hi + hi^2 is in K and zero only at zero (y^2 + x y + 1 is irreducible over K). -/
+def isZero : GFn where
+  name := "is_zero"
+  arity := 1
+  rets := 1
+  body ps := do
+    let word := ps[0]
+    let (lo, hi) ← splitLimbs word
+    let z ← B.stackBuf 1
+    let t0 ← val (lo * lo + GEN * lo * hi + hi * hi)
+    let _ ← B.ite t0
+      (do
+        z[0] := 1)
+      (do
+        z[0] := 0)
+    return [.v z[0].v]
+
 /-- A challenge is the sponge's first two lanes, its first cell. -/
 def challengeFromState (state : List V) : B Word := B.inline "challenge_from_state" do
   return state[0]
