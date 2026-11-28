@@ -8,6 +8,8 @@
   * `deriveConfigB`, `deriveConfigW`: `derive_config` with no abort, budget `dcBudget`.
   * `deriveConfigBF`, `deriveConfigBFW`: the same with its value (`Model.deriveConfigRust`, `DeriveConfigW.PostW`),
     at every heap end `e₀.lowerHeap h` below an `e₀` whose heap ends at `HEAP_END`.
+  * `sampleQueriesB`, `sampleQueriesW`: `sample_queries` with no abort and no ground challenge left, budget
+    `sqBudget`.
 
   ## Main results
 
@@ -17,6 +19,8 @@
 import Rv64mc.Table.BoolB1a2
 import Rv64mc.Table.WhirP8P3d
 import Rv64mc.Proof.Whir.DeriveConfigB
+import Rv64mc.Table.BoolB1c
+import Rv64mc.Proof.Whir.SampleQueriesB
 
 namespace Rv64mc.Table.BoolB2a
 
@@ -67,10 +71,30 @@ theorem deriveConfigBFW (e₀ : Env) (h : Word)
     (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e₀.nextAddr)
     (hend : e₀.heapEnd = 0x78000000#64) :
     HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Whir.DeriveConfig Needs.Verifier.Whir.DeriveConfig
-      (DeriveConfigB.PreB (e₀.lowerHeap h)) (fun regs m r' m' => DeriveConfigW.PostW (e₀.lowerHeap h) regs m r' m' ∧
+      (DeriveConfigB.PreB (e₀.lowerHeap h))
+      (fun regs m r' m' => DeriveConfigW.PostW (e₀.lowerHeap h) regs m r' m' ∧
         ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + DeriveConfigB.dcBudget)
       (Spec.Whir.SretOut Layouts.ResultWhirConfig.byteSize) :=
   DeriveConfigB.withinF (deriveConfigBF e₀ h hdata hnext hend) fun _ => deriveConfigB _ hdata hnext
+
+theorem sampleQueriesB (hd : HashT.KeccakTables env)
+    (hdat : DataRef.InData env (SampleQueriesT.tables Verifier.Whir.SampleQueries.link))
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    SampleQueriesB.specB env (liftProg fns) Idx.Verifier.Whir.SampleQueries Needs.Verifier.Whir.SampleQueries :=
+  SampleQueriesB.total env _ _ _ Verifier.Whir.SampleQueries.tmpl_eq Verifier.Whir.SampleQueries.wf hdat
+    (needS := Needs.Verifier.Transcript.Sponge.Sample) (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc)
+    (needH := Needs.Alloc.RawVec.HandleError) (by decide) (by decide) (by decide)
+    (BoolB1c.sampleB env hd) (BoolB0.allocB env hnext) (RuntimeT.handleError env)
+
+theorem sampleQueriesW (hd : HashT.KeccakTables env)
+    (hdat : DataRef.InData env (SampleQueriesT.tables Verifier.Whir.SampleQueries.link))
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    HoldsT env (liftProg fns) Idx.Verifier.Whir.SampleQueries Needs.Verifier.Whir.SampleQueries
+      (SampleQueriesB.PreBP env) (fun regs m r' m' => SampleQueriesB.PostB env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + SampleQueriesB.sqBudget regs m)
+      (Spec.Whir.Transcript.TOut Layouts.ResultVecU64.byteSize) :=
+  SampleQueriesB.within (sampleQueriesB env hd hdat hnext) fun hE =>
+    sampleQueriesB (env.lowerHeap hE) hd hdat hnext
 
 end Rv64mc.Table.BoolB2a
 
@@ -93,3 +117,11 @@ end Rv64mc.Table.BoolB2a
 /-- info: 'Rv64mc.Table.BoolB2a.deriveConfigBFW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2a.deriveConfigBFW
+
+/-- info: 'Rv64mc.Table.BoolB2a.sampleQueriesB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.sampleQueriesB
+
+/-- info: 'Rv64mc.Table.BoolB2a.sampleQueriesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.sampleQueriesW
