@@ -31,7 +31,8 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   folded into `DEREF base (e + off) d`); `touch` a `DEREF`; `assertEq` `MUL a one b`
   (`StmtKind::AssertEq` is `copy(a, b)`); `assertNe` `MUL x inv p` and `SET p 1`, the assertion, a check of the
   product (`form 1`: the other order), the `SET` filed, which the core's `const p 1` after it shares; `rangeCheck`
-  `DEREF x 0 t1`, `MUL y x k`, `DEREF y 0 t2`; `assertInK` `JUMP zero a b`; `keccak` one `KECCAK`;
+  `DEREF x 0 t1`, `MUL y x k`, `DEREF y 0 t2`, the `MUL` filed under `t2` for a selector's bound
+  (`selOk`); `assertInK` `JUMP zero a b`; `keccak` one `KECCAK`;
   `frameAddr` nothing, `p` filed as the frame address of its run (its product is the plumbing
   `fa` of the statement that first reads it, `FnLower::materialize`, written before its block
   ends and before a `ret`, `St.fas`); hints nothing (they write
@@ -48,6 +49,8 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   one enters (`ChainIn`): nothing above its arms (no `pre`: the chain's jumps land in the arms),
   its selector and table the ones the chain names, its join, `1` and `fp` the chain's. A chain must
   be entered by the very next statement.
+  Every `match` (and `dispatch`) first tests its selector's bound (`selOk`: the precondition's, or
+  a dominating range check the site's `sel` names).
 * `call` (`lower_call`): `SET entry`, the arguments stored through the callee frame pointer `nfp`
   (hinted), `form` bit `1` (a loop callee) its own pointer stored at `2 + n`, the return
   registers written by `DEREF .fp` / `.pc` (only a `callIf` may be a tail call, bit `2`, its
@@ -137,6 +140,23 @@ noncomputable def holdsGp (X : Ctx) (sc : Scope) (c e : ℕ) : Bool :=
   | some (.set o (.gp e')) => Nat.beq o c && Nat.beq e e'
   | some (.set o (.lit k0 k1)) => Nat.beq o c && Nat.beq k1 0 && gpOk X k0 e
   | _ => false
+
+/-- A dominating range check of `xc` below `n`, on the witness cells `w = [t1, y, t2, k, e]`:
+`DEREF xc 0 t1` and `DEREF y 0 t2` among the scope's loads, `MUL y xc k` (either order) filed
+under `t2` (`emitAtom`'s `rangeCheck`), `k` holding `g^e`, `e < n`. -/
+noncomputable def selRange (X : Ctx) (sc : Scope) (xc n : ℕ) (w : List ℕ) : Bool :=
+  Nat.beq w.length 5 && availLoad sc (w.getD 0 0) xc 0 && availLoad sc (w.getD 2 0) (w.getD 1 0) 0 &&
+    (match getF sc.avail (w.getD 2 0) with
+      | some (.mul a b c) => Nat.beq c (w.getD 3 0) &&
+          ((Nat.beq a (w.getD 1 0) && Nat.beq b xc) || (Nat.beq a xc && Nat.beq b (w.getD 1 0)))
+      | _ => false) &&
+    holdsGp X sc (w.getD 3 0) (w.getD 4 0) && Nat.blt (w.getD 4 0) n && Nat.blt (w.getD 4 0) (2 ^ 32)
+
+/-- **The selector-bound test** of a `match` or a dispatch on cell `xc` into `n` arms
+(`Emit/SelOk.lean`): a bound `(xc, m)`, `m ≤ n`, of the function's precondition (`X.pre`), or a
+dominating range check on the witness cells `w` the site names (`selRange`). -/
+noncomputable def selOk (X : Ctx) (sc : Scope) (xc n : ℕ) (w : List ℕ) : Bool :=
+  X.pre.any (fun p ↦ Nat.beq p.1 xc && Nat.ble p.2 n) || selRange X sc xc n w
 
 /-- Cell `c` holds the frame pointer: the self frame pointer cell, or in `main` (`fp = g^0`) a
 cell holding `1`. -/
@@ -349,9 +369,10 @@ noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom →
           put (.mul (cellOf loc x) (cellOf loc i) (cellOf loc p)) (put (.set (cellOf loc p) (.lit 1 0)) st)
         else push (.set (cellOf loc p) (.lit 1 0)) (put (.mul (cellOf loc x) (cellOf loc i) (cellOf loc p)) st))
   | .rangeCheck x y t1 t2 k, st =>
-      put (.deref (cellOf loc y) 0 (cellOf loc t2) .cell)
-        (put (.mul (cellOf loc y) (cellOf loc x) (cellOf loc k))
-          (put (.deref (cellOf loc x) 0 (cellOf loc t1) .cell) st))
+      setAvail (cellOf loc t2) (.mul (cellOf loc y) (cellOf loc x) (cellOf loc k))
+        (put (.deref (cellOf loc y) 0 (cellOf loc t2) .cell)
+          (put (.mul (cellOf loc y) (cellOf loc x) (cellOf loc k))
+            (put (.deref (cellOf loc x) 0 (cellOf loc t1) .cell) st)))
   | .assertInK a b, st =>
       put (.jump (cell0 s) (cellOf loc a) (cellOf loc b)) (need (holds st.sc (cell0 s) 0) 15 st)
   | .keccak ins outs iO oO, st => emitKeccak (cellsOf loc ins) (cellsOf loc outs) iO oO st
@@ -489,15 +510,16 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
                     some (jn, fp, one, tJ,
-                      need s.pre.isEmpty 47
-                        (need (Nat.beq (cellOf loc x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] }))
+                      need (selOk X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
+                        (need (Nat.beq (cellOf loc x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] })))
                 | _ => none)
             else
               (match s.cells, s.tgts with
                 | jn :: en :: fp :: one :: _, tJ :: _ =>
                     some (jn, fp, one, tJ, put (.jump one en fp) (put (.slot (cellOf loc x) s.tbl en)
                       (put (.set jn (.pc tJ))
-                        (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1))))
+                        (need (selOk X st1.sc (cellOf loc x) arms.length s.sel) 46
+                          (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1)))))
                 | _, _ => none)) with
           | some (jn, fp, one, tJ, st2) =>
             match Nat.beq (Nat.land s.form 1) 1, s.chain with
@@ -535,7 +557,8 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
       | (s, st0) =>
         match s.cells, s.tgts, plumbs X s.pre st0 with
         | nfp :: jn :: en :: one :: _, tJ :: _, st1 =>
-            emitDispatch (cellOf loc x) fs' s.tbl nfp jn en one tJ (cellsOf loc args) (cellsOf loc rets) st1
+            emitDispatch (cellOf loc x) fs' s.tbl nfp jn en one tJ (cellsOf loc args) (cellsOf loc rets)
+              (need (selOk X st1.sc (cellOf loc x) fs'.length s.sel) 73 st1)
         | _, _, st1 => push (.fail 72) st1
   | .ret vs, st =>
       match pop st with
