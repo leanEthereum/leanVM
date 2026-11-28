@@ -13,6 +13,8 @@
   * `countedF`, `countedW`: `Flushes::counted` returns `Model.FlushesRust.counted` (given `clmul_low`'s constant and
     `concat`'s and `spec_extend`'s bounds' words)
   * `memoryF`, `memoryW`: `Flushes::memory` returns `Model.FlushesRust.memory` (the same hypotheses)
+  * `memoryColsF`, `memoryColsW`: `Flushes::memory_cols` returns `Model.FlushesRust.memoryCols` (the same
+    hypotheses)
 -/
 
 import Rv64mc.Table.FormT6c
@@ -21,6 +23,7 @@ import Rv64mc.Proof.Layout.SpecExtendFormF
 import Rv64mc.Proof.Layout.ConcatFormF
 import Rv64mc.Proof.Layout.CountedF
 import Rv64mc.Proof.Layout.MemoryF
+import Rv64mc.Proof.Layout.MemoryColsF
 import Rv64mc.Table.FlushesT6e
 import Rv64mc.Table.LayoutP8P5b
 
@@ -125,6 +128,31 @@ theorem memoryW (hd : FieldT.ClmulTable env)
     MemoryF.specW env (liftProg fns) Idx.Verifier.Layout.Flushes.Memory Needs.Verifier.Layout.Flushes.Memory :=
   MemoryF.ofF (memoryF env hnext hend hd hdc hds)
 
+/-- `Flushes::memory_cols` (function 196) returns `Model.FlushesRust.memoryCols`, total, given `clmul_low`'s
+    constant and `concat`'s and `spec_extend`'s bounds' words in the static data. -/
+theorem memoryColsF (hd : FieldT.ClmulTable env)
+    (hdc : DataRef.InData env [(Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.link.d_c8_d6dfd6bc,
+      Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.d_c8_d6dfd6bc_words)])
+    (hds : DataRef.InData env
+      [(Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.link.d_c8_51ab739d,
+        Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.d_c8_51ab739d_words)]) :
+    MemoryColsF.SpecF env (liftProg fns) Idx.Verifier.Layout.Flushes.MemoryCols
+      Needs.Verifier.Layout.Flushes.MemoryCols :=
+  MemoryColsF.totalF env _ _ _ Verifier.Layout.Flushes.MemoryCols.tmpl_eq Verifier.Layout.Flushes.MemoryCols.wf
+    (by decide) (by decide) (by decide) (Table.FormT6e.constantAl env hnext hend)
+    (Table.FormT6e.colAl env hnext hend hd) (memoryF env hnext hend hd hdc hds)
+
+/-- **Its windowed partial contract.** -/
+theorem memoryColsW (hd : FieldT.ClmulTable env)
+    (hdc : DataRef.InData env [(Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.link.d_c8_d6dfd6bc,
+      Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.d_c8_d6dfd6bc_words)])
+    (hds : DataRef.InData env
+      [(Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.link.d_c8_51ab739d,
+        Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.d_c8_51ab739d_words)]) :
+    MemoryColsF.specW env (liftProg fns) Idx.Verifier.Layout.Flushes.MemoryCols
+      Needs.Verifier.Layout.Flushes.MemoryCols :=
+  MemoryColsF.ofF (memoryColsF env hnext hend hd hdc hds)
+
 end Rv64mc.Table.LayoutP8P5g
 
 /-- info: 'Rv64mc.Table.LayoutP8P5g.specExtendFormF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -158,3 +186,11 @@ end Rv64mc.Table.LayoutP8P5g
 /-- info: 'Rv64mc.Table.LayoutP8P5g.memoryW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.LayoutP8P5g.memoryW
+
+/-- info: 'Rv64mc.Table.LayoutP8P5g.memoryColsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5g.memoryColsF
+
+/-- info: 'Rv64mc.Table.LayoutP8P5g.memoryColsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.LayoutP8P5g.memoryColsW
