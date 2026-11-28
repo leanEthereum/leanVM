@@ -22,8 +22,11 @@ body `ss` (root context `⟨sizeL ss, NONE, 0⟩`):
 * `stk_step`: at position `q` (statement `s`, context `c`), `popF c.t` pops exactly the frames of the branches whose
   subtree ends at `q` (`PopOk`), `advance c` puts the rest, the branches around `q`, in the arm of `q` (`InOk`), and
   `push` gives the stack after `q`. `walk_frames`: so before each position `q`, `Stk ss q`.
+* `walk_at`: the walk at a position, its frames and its step's parts; `stk_exit`: the frames left at the exit end
+  there; `InOk.arm`: a frame around `q` is in the arm `j` of `q`.
 * `PopOk.join`: a popped frame with no arm left and no empty arm passed lists every arm, each nonempty, with its end,
   and ends where its branch's subtree does.
+* `run_spec`: the items of a position are a prefix of the stream, a chain of `one` steps (`Steps`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -756,6 +759,87 @@ theorem PopOk.join {q : ℕ} {pp : List Fr} (h : PopOk ss q pp) {f : Fr} (hf : f
         subst hji
         obtain rfl : b = b' := Option.some.inj (hb.symm.trans hb')
         exact hbn
+
+/-! ## The items of a position -/
+
+/-- **A chain of items at `q`**, each taken by `one` from the counters, lists and expectation the previous left, the
+last leaving nothing expected. -/
+inductive Steps (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) :
+    List ℕ → Cn → Cur → Ex → Cn → Cur → Prop
+  | nil (cn : Cn) (cu : Cur) : Steps g q s c pp fs [] cn cu .none cn cu
+  | cons {x : ℕ} {L : List ℕ} {cn cn1 cn' : Cn} {cu cu1 cu' : Cur} {ex ex1 : Ex} :
+      one g q s c pp fs cn cu ex x = some (cn1, cu1, ex1) → Steps g q s c pp fs L cn1 cu1 ex1 cn' cu' →
+      Steps g q s c pp fs (x :: L) cn cu ex cn' cu'
+
+/-- `run` from any expectation. -/
+def runR (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) (I : List ℕ) :
+    Cn → Cur → Ex → Option (List ℕ × Cn × Cur) :=
+  List.rec (motive := fun _ => Cn → Cur → Ex → Option (List ℕ × Cn × Cur))
+    (fun cn cu ex => match ex with
+      | .none => some ([], cn, cu)
+      | _ => none)
+    (fun x xs r cn cu ex => cond (Nat.beq (fld x 5 1048576) q)
+      (match one g q s c pp fs cn cu ex x with
+      | some (cn', cu', ex') => r cn' cu' ex'
+      | none => none)
+      (match ex with
+      | .none => some (x :: xs, cn, cu)
+      | _ => none)) I
+
+theorem run_eq (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) (I : List ℕ) (cn : Cn) (cu : Cur) :
+    run g q s c pp fs I cn cu = runR g q s c pp fs I cn cu .none := rfl
+
+theorem runR_cons (g : G) (q : ℕ) (s : Option Stmt) (c : Ctx) (pp fs : List Fr) (x : ℕ) (xs : List ℕ) (cn : Cn)
+    (cu : Cur) (ex : Ex) : runR g q s c pp fs (x :: xs) cn cu ex = cond (Nat.beq (fld x 5 1048576) q)
+      (match one g q s c pp fs cn cu ex x with
+      | some (cn1, cu1, ex1) => runR g q s c pp fs xs cn1 cu1 ex1
+      | none => none)
+      (match ex with
+      | .none => some (x :: xs, cn, cu)
+      | _ => none) := rfl
+
+theorem runR_spec {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} :
+    ∀ {I : List ℕ} {cn : Cn} {cu : Cur} {ex : Ex} {I' : List ℕ} {cn' : Cn} {cu' : Cur},
+      runR g q s c pp fs I cn cu ex = some (I', cn', cu') →
+      ∃ L, I = L ++ I' ∧ (∀ x ∈ L, fld x 5 1048576 = q) ∧ (∀ x ∈ I'.head?, fld x 5 1048576 ≠ q) ∧
+        Steps g q s c pp fs L cn cu ex cn' cu'
+  | [], cn, cu, ex, I', cn', cu', h => by
+      cases ex with
+      | none =>
+        cases h
+        exact ⟨[], rfl, fun _ h ↦ (by cases h), fun _ h ↦ (by cases h), .nil cn cu⟩
+      | _ => cases h
+  | x :: xs, cn, cu, ex, I', cn', cu', h => by
+      rw [runR_cons] at h
+      cases hq : Nat.beq (fld x 5 1048576) q
+      · rw [hq, Bool.cond_false] at h
+        cases ex with
+        | none =>
+          cases h
+          refine ⟨[], rfl, fun _ h ↦ (by cases h), fun y hy ↦ ?_, .nil cn cu⟩
+          simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hy
+          subst hy
+          intro e; rw [e, Nat.beq_refl] at hq; cases hq
+        | _ => cases h
+      · rw [hq, Bool.cond_true] at h
+        cases ho : one g q s c pp fs cn cu ex x with
+        | none => rw [ho] at h; cases h
+        | some r =>
+          obtain ⟨cn1, cu1, ex1⟩ := r
+          rw [ho] at h
+          obtain ⟨L, hI, hL, hh, hs⟩ := runR_spec h
+          refine ⟨x :: L, by rw [hI]; rfl, fun y hy ↦ ?_, hh, .cons ho hs⟩
+          rcases List.mem_cons.mp hy with rfl | hy
+          · exact Nat.eq_of_beq_eq_true hq
+          · exact hL y hy
+
+/-- **The items of a position**: a prefix of the stream, each of the position, a chain of `one` steps; the next
+item, if any, of another position. -/
+theorem run_spec {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr} {I : List ℕ} {cn : Cn} {cu : Cur}
+    {I' : List ℕ} {cn' : Cn} {cu' : Cur} (h : run g q s c pp fs I cn cu = some (I', cn', cu')) :
+    ∃ L, I = L ++ I' ∧ (∀ x ∈ L, fld x 5 1048576 = q) ∧ (∀ x ∈ I'.head?, fld x 5 1048576 ≠ q) ∧
+      Steps g q s c pp fs L cn cu .none cn' cu' :=
+  runR_spec (by rw [← run_eq]; exact h)
 
 end
 
