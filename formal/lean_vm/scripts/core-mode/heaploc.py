@@ -41,9 +41,16 @@ GEN = os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'CoreMode', 'Gen')
 OUT = os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'CoreMode', 'GenHL')
 HEADER = genfiles.header('core-mode/heaploc.py')
 
-# the functions whose heap check stays `heapOkC`'s (`CoreMode.heapOkC_spec`, in the core route's modules): their bodies
-# dispatch on many independent selectors, which the walk does not split
-HEAPC = ('check_opening_terminal', 'verify_tables')
+# the functions whose heap check stays `heapOkC`'s (`CoreMode.heapOkC_spec`, in the core route's modules), each with
+# what the items do not express yet
+HEAPC = {
+    'check_opening_terminal': 'dispatches on 9 independent selectors, which the walk does not split',
+    'verify_tables': 'dispatches on 18 independent selectors, which the walk does not split',
+    'verify_sub': 'dispatches on two selectors that are no parameters, and passes a constant ghost word to a callee',
+    'rs_eq_run': 'its arms need a run rebased backward with constant bounds, at a selector that is no parameter',
+    'shared_selector_tables': 'its arms need a bound between monomials that its dispatch on a product does not give',
+    'verify_keccak': "its loads read runs a callee's `postQ` promotes, which need a table of runs at words",
+}
 
 # a piece's and a module's size, in positions plus items
 UNIT = 1500
@@ -2047,7 +2054,7 @@ def functions(only=None):
     import loopcc
     for R, loop in ((callc.results()[0], False), (loopcc.results()[0], True)):
         for k in sorted(R):
-            if only and k not in only:
+            if only and k not in only or k in HEAPC:
                 continue
             H = R[k]['cert']
             sigs = {I.callee(f): h for f, h in R[k]['cs'].items()}
@@ -2086,9 +2093,6 @@ def collect(only=None):
     sels = {}
     for k, r, H, sigOf, params, body, loop, sel in functions(only):
         if k in why:
-            continue
-        if k in HEAPC:
-            why[k] = 'heapC'
             continue
         sels[k] = sel
         try:
@@ -2149,8 +2153,8 @@ def main():
     files = files_of(fns)
     existing = [] if only else [os.path.join(dp, f) for dp, _, fs in os.walk(OUT) for f in fs]
     stale = genfiles.sync(files, existing, check)
-    out = sum(1 for k in why if k not in HEAPC)
-    print(f'heaploc: {len(fns)} functions, {len(files)} modules, {len(stale)} stale; left out: {out}', file=sys.stderr)
+    print(f'heaploc: {len(fns)} functions, {len(files)} modules, {len(stale)} stale; left out: {len(why)}',
+          file=sys.stderr)
     genfiles.fail_if_stale(stale, check, LEAN_VM, 10)
 
 
