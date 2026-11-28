@@ -73,9 +73,9 @@ Family totals are `class count/instructions`.
 | 124 | `<alloc::vec::Vec<u8>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveU8`; keeping the memory when it does not grow: Table/MerkleP8P2d `reserveU8K` (`ReserveSpecK`, Spec/Runtime/VecReserveKeep; `Proof/Runtime/ReserveK`) | env |
 | 125 | `<alloc::raw_vec::RawVec<u64>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_u64`; with memcpy: Table/RuntimeP8P1 `growOne_u64` | env |
 | 129 | `<alloc::raw_vec::RawVec<usize>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_usize`; with memcpy: Table/RuntimeP8P1 `growOne_usize` | env |
-| 141 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>> as alloc...` | 74 | D | - | - |
-| 142 | `core::array::try_from_fn::<core::ops::try_trait::NeverShortCircuit<...` | 110 | D | - | - |
-| 143 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_...` | 106 | D | - | - |
+| 141 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>> as alloc...` | 74 | C | Spec/Keccak/PointSome (`verify_layer`'s `point.map some`) | - |
+| 142 | `core::array::try_from_fn::<core::ops::try_trait::NeverShortCircuit<...` | 110 | C | Spec/Keccak/LaneWeights (`laneWeights`, `nextWeightsRust`'s lanes) | - |
+| 143 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_...` | 106 | C | Spec/Keccak/NextWeights (`products`, `Model.nextWeightsRust` at the image's range) | - |
 | 147 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<verifier::field::E>, alloc...` | 15 | A | Table/Runtime `growOne_vecEVecE`; with memcpy: Table/RuntimeP8P1 `growOne_vecEVecE` | env |
 | 153 | `<[usize; 2]>::try_map::<core::ops::try_trait::NeverShortCircuit<ver...` | 114 | D | - | - |
 | 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | D | - | - |
@@ -202,7 +202,7 @@ Family totals are `class count/instructions`.
 | 60 | `verifier::keccak::verify_keccak` | 626 | D | - | - |
 | 138 | `verifier::keccak::verify_layer` | 481 | D | - | - |
 | 139 | `verifier::keccak::open` | 208 | D | - | - |
-| 140 | `verifier::keccak::instance_weights` | 132 | C | Spec/Keccak/InstanceWeights | - |
+| 140 | `verifier::keccak::instance_weights` | 132 | A | Table/KeccakP8P2i `instanceWeightsW` (windowed, `InstanceWeights.Pre` with `InstanceWeightsT.PreT`, from the functional total `instanceWeightsF`, `Proof/Keccak/InstanceWeightsW`, post `InstanceWeightsT.PostT` and `InstanceWeights.Post`); the first `InstanceWeights.spec` stays unproved | env; clmul table; data: `RMFE_EMBED` |
 
 ### Verifier.Layout (A 11/194, C 1/509, D 28/3131)
 
