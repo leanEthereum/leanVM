@@ -18,7 +18,7 @@ public import LeanVM.Compiler.Hoist
 
     List TracedFn ─withConstTable→ List TracedFn ─placeProgram→ List PFn ─emitFn→ List Lowered, jump table slots ─hoistFn→ List Lowered ─assemble→ Assembled
 
-`lowerProgram` checks the loop helpers' constant parameters (`ConstsOk`) before it places the program. `cli/GuestBackend.lean` runs it compiled on the elaborated guest and compares the result with `Statement/Data/`, instruction for instruction. `hoistFn` moves hints only (`Compiler.Hoist`): the code `lowerProgram` gives, the one the soundness and completeness theorems are about, is the code assembled (`compileTraced_code`), with the hints in the order of the core memory model. The witness streams' names are checked last (`checkStreams`).
+`lowerProgram` checks the loop helpers' constant parameters (`ConstsOk`) before it places the program. `cli/GuestBackend.lean` runs it compiled on the elaborated guest and compares the result with `Statement/Data/`, instruction for instruction. `hoistFn` moves hints only (`Compiler.Hoist`): the code `lowerProgram` gives, the one the soundness and completeness theorems are about, is the code assembled (`compileTraced_code`), with the hints in the order of the core memory model. The witness streams' names are checked last (`checkStreams`), then every frame offset of the assembled code is checked below `2^28`, the executor's decoding bound (`checkCode`).
 -/
 
 namespace LeanVM.Compiler
@@ -72,9 +72,33 @@ theorem lowerProgram_eq (p : List TracedFn) :
     · dsimp only
       split <;> rfl
 
+/-- Every frame offset of an instruction is below `2^28`, the bound within which the executor
+decodes an operand (`Prover/Execute.lean`), a `KECCAK`'s `tail + 3` and `cap + 3` included. -/
+def offsetsOkB : Guest.OffsetInstruction → Bool
+  | .xor a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
+  | .mul a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
+  | .set o _ _ => decide (o < 2 ^ 28)
+  | .deref a b c _ => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
+  | .jump a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
+  | .keccak m0 m1 m2 m3 tail b8 cap out _ _ _ =>
+      decide (m0 < 2 ^ 28 ∧ m1 < 2 ^ 28 ∧ m2 < 2 ^ 28 ∧ m3 < 2 ^ 28 ∧ tail + 3 < 2 ^ 28 ∧
+        b8 < 2 ^ 28 ∧ cap + 3 < 2 ^ 28 ∧ out < 2 ^ 28)
+
+/-- The assembled program, if every frame offset of its code is below `2^28` (`offsetsOkB`). -/
+def checkCode (a : Assembled) : Except String Assembled :=
+  if a.code.all offsetsOkB then .ok a else .error "an instruction's frame offset of 2^28 or more"
+
+theorem checkCode_ok {a a' : Assembled} (h : checkCode a = .ok a') :
+    a' = a ∧ a.code.all offsetsOkB = true := by
+  unfold checkCode at h
+  split at h
+  · next hc => cases h; exact ⟨rfl, hc⟩
+  · cases h
+
 /-- The back end: the core functions of a program, each with its source and its trace, to the
 assembled program, its loop helpers' constant parameters found (`withConstTable`), its `HeapBuf`
-reservations hoisted (`hoistFns`) and its witness streams' names checked. -/
+reservations hoisted (`hoistFns`), its witness streams' names checked and its frame offsets
+checked (`checkCode`). -/
 def compileTraced (p : List TracedFn) : Except String Assembled :=
   match lowerPlaced (withConstTable p) with
   | .error e => .error e
@@ -84,7 +108,7 @@ def compileTraced (p : List TracedFn) : Except String Assembled :=
       | .ok fns =>
           match checkStreams fns with
           | .error e => .error e
-          | .ok () => .ok (assemble fns r.2)
+          | .ok () => checkCode (assemble fns r.2)
 
 /-- **The code `compileTraced` assembles is `lowerProgram`'s**, its hints aside. -/
 theorem compileTraced_code {p : List TracedFn} {a : Assembled} (h : compileTraced p = .ok a) :
@@ -99,10 +123,23 @@ theorem compileTraced_code {p : List TracedFn} {a : Assembled} (h : compileTrace
     · next fns hf =>
       split at h
       · cases h
-      · cases h
+      · obtain ⟨rfl, -⟩ := checkCode_ok h
         refine ⟨_, r.2, fns, by rw [lowerProgram_eq, hl]; rfl, ?_, rfl⟩
         rw [hoistFns_ops hf, List.map_map, List.map_map]
         rfl
+
+/-- **The code `compileTraced` assembles has every frame offset below `2^28`.** -/
+theorem compileTraced_offsets {p : List TracedFn} {a : Assembled} (h : compileTraced p = .ok a) :
+    a.code.all offsetsOkB = true := by
+  unfold compileTraced at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · split at h
+      · cases h
+      · obtain ⟨rfl, hc⟩ := checkCode_ok h
+        exact hc
 
 end
 end LeanVM.Compiler
