@@ -349,8 +349,7 @@ end Path
 
 /-- **The chains' checks give `ChainApart`.** -/
 theorem chainApart_of {j : ℕ} (hlast : lastOkC (coreOf j).body = true)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin glob (fnOf j) (coreOf j) (certOf j) (j == 1) i = true)
-    (hc : ChainOk j) : ChainApart j := by
+    (hchk : StaticOk (coreOf j) (certOf j)) (hc : ChainOk j) : ChainApart j := by
   obtain ⟨hfn, hwin⟩ := hc
   by_cases hnil : (plumbOf j).chains = []
   · exact ⟨fun ch hch ↦ by simp [hnil] at hch, fun ch hch ↦ by simp [hnil] at hch,
@@ -360,7 +359,7 @@ theorem chainApart_of {j : ℕ} (hlast : lastOkC (coreOf j).body = true)
   simp only [chainFn, Bool.and_eq_true, List.all_eq_true] at hfn
   obtain ⟨hpw', hall⟩ := hfn
   have hpw := chainsPw_spec hpw'
-  have hcont := cont_of hchk
+  have hcont := hchk.cont
   -- each window's check, at the certificate's cells
   have hW : ∀ i ≤ (certOf j).cuts.length,
       (i = 0 → ∀ v ∈ (coreOf j).params, (bitsOf ((plumbOf j).chains.flatMap (·.2.2.1))).testBit
@@ -372,7 +371,7 @@ theorem chainApart_of {j : ℕ} (hlast : lastOkC (coreOf j).body = true)
     simp only [chainWin, hne, Bool.false_or, Bool.and_eq_true, natSeq_eq, CLoc.seq_eq] at h
     obtain ⟨hb, hpar, hst⟩ := h
     have hl : LocOk j (clocW (certOf j) i) := fun v c h ↦
-      clocW_get hcont hi (checkWin_ins (hchk i hi)) rfl hb h
+      clocW_get hcont hi (hchk.ins hi) rfl hb h
     refine ⟨fun h0 ↦ ?_, chainStmts_spec hl hpw hst⟩
     subst h0
     simp only [show Nat.beq 0 0 = true from rfl, Bool.cond_true] at hpar
