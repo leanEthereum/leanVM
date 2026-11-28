@@ -209,6 +209,7 @@ def _results(verbose=False):
 # ---- the certificates in `heapOkC`'s format: `Gen/<pack>/DataLC.lean`
 
 GEN = callc.GEN
+GENWL = os.path.join(os.path.dirname(GEN), 'GenWL')
 head = genfiles.header('core-mode/loopcc.py --emit')
 HEADER = """public import LeanVM.Guest.CoreMode.Defs
 public meta import LeanVM.Guest.DataLit
@@ -238,6 +239,8 @@ def emit(R, check):
                                 'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.WitOf\n', 1)
         files[os.path.join(GEN, pack, 'DataLC.lean')] = callc.noncomputable(text)
     have = glob.glob(os.path.join(GEN, '*', 'DataLC.lean'))
+    # the loop windows this step wrote before the lean items (`GenWL/`): a tree regenerated since loses them
+    have += [q for q in glob.glob(os.path.join(GENWL, '**'), recursive=True) if os.path.isfile(q)]
     stale = genfiles.sync(files, have, check)
     print('loopcc: %d functions, %d files, %d lines' % (len(R), len(files), sum(t.count('\n') for t in files.values())) +
           ((', stale: %d' % len(stale)) if check else ''))
