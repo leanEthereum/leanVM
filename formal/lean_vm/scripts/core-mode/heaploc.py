@@ -194,6 +194,9 @@ class Gen:
         self.keys = sorted({r[0] for r in H.reads})
         self.tops = []                                  # (position, ends so far) of each top-level statement
         self.depth = 0
+        self.opaque = set()                             # values whose monomial no row can hold: no row, never read
+        self.fas_pend, self.fas_its = {}, []            # at a return: serial -> (index, kp, i); their items
+        self.eq_rows = collections.defaultdict(list)    # value -> [(E row, monomial, live from, live to)]
 
     # -- encoding
     def cell(self, c):
@@ -224,13 +227,21 @@ class Gen:
         self.items[q].append(item(p=q, **f))
 
     # -- environment rows
-    def erow(self, st, v, q):
-        """`v`'s `E` row at `q`: its own, or its base's."""
-        if v in st.env:
+    def erow(self, st, v, q, env=None):
+        """`v`'s `E` row at `q`: its own, or its base's; `env` the environment it is read in (an atom's operands: the
+        one before it)."""
+        if v in (st.env if env is None else env):
+            if v in self.opaque:
+                raise Unsup('opaque', v)
             if v not in st.re:
                 raise Unsup('env-norow', v)
             return st.re[v]
         return self.brow(v, q)
+
+    @staticmethod
+    def encodable(m):
+        """A monomial a row can hold: exponents below `2^11`, offset below `2^32`."""
+        return 0 <= m[1] < M32 and all(b < M21 and 0 < e < 2048 for b, e in m[0])
 
     def brow(self, v, q):
         """`v`'s base row (kind 13 at `q` when new)."""
@@ -343,6 +354,8 @@ class Gen:
         k, X, cc = w[0], self.X, self.cell(c)
         if k == 'ev':
             ref = st.rw.get(w[1])
+            if ref is None and w[1] in self.fas_pend:
+                ref = self.fas_row(st, w[1], c, q, ctx)
             if ref is None:
                 raise Unsup('ev-norow')
             # an event, or a hint's point: its run
@@ -356,6 +369,14 @@ class Gen:
             out.append(dict(kind=K.PERM, r2=w[1], c=cc))
             for c2, n in zip(rs[2], w[2]):
                 self._wit(st, c2, ('ev', n), q, ctx, out)
+        elif k == 'pf':
+            P, r = st.pf.get(w[1]), st.rpf.get(w[1])
+            v = c[0][0][0] if len(c[0]) == 1 and c[0][0][1] == 1 else None
+            a, wr = st.src.get(v), st.rsrc.get(v)
+            if P is None or r is None or a is None or wr is None or a != P[0] or c[1] not in P[1] or \
+                    c[1] >= self.rows['PF'][r][1]:
+                raise Unsup('pf')
+            out.append(dict(kind=K.PFR, hv=1, r1=r, r2=wr, c=cc, Y=pk(v) + 1))
         elif k == 'pfr':
             P, qr = st.pr.get(w[1]), st.rq.get(w[1])
             v = c[0][0][0] if len(c[0]) == 1 and c[0][0][1] == 1 else None
@@ -377,6 +398,19 @@ class Gen:
             out.append(m)
         else:
             raise Unsup('wit:' + k)
+
+    def fas_row(self, st, n, c, q, ctx):
+        """The row of the frame run cell at a return of serial `n` (kind 7, `J = 0`), on its first use: its ref."""
+        z, kp, i = self.fas_pend.pop(n)
+        cv = C.cshift(C.mono(st.env, kp), i)
+        if cv != c or kp >= NONE or i >= M20:
+            raise Unsup('fas-cell')
+        sc = scope(q, ctx[0], ctx[2])
+        r = self.row('W', (self.cell(cv), sc, 0))
+        st.rw[n] = ('W', r)
+        self.fas_its.append(dict(kind=K.LOAD, r1=self.erow(st, kp, q), r2=kp, r3=i, r4=r, c=self.cell(cv), J=0, X=sc,
+                                 Z=z))
+        return ('W', r)
 
     def sub(self, st, c, R, r, res, q):
         """Kind 4: `c` in the run of `R[r]` by a residual `sub` on the path."""
@@ -456,8 +490,9 @@ class Gen:
         k = a[0]
         before = dict(st.env)
         n0, nr0 = st.n, st.nr
+        gwd = None
         if k == 'load':
-            self.load(st, a, q, ctx, n0)
+            gwd = self.load(st, a, q, ctx, n0)
         elif k == 'hint' and C.hint_heap(a[1]) is not None:
             p, off, n = C.hint_heap(a[1])
             sc = def_scope(q, ctx)
@@ -489,9 +524,28 @@ class Gen:
             self.P.atom(st, a)
         else:
             self.P.atom(st, a)
+        if k == 'mul' and a[1] in self.X.eqk and a[1] in before:
+            self.eq_row(st, a, before, q, ctx)
         for v, m in st.env.items():
-            if v not in before:
-                self.env_def(st, a, v, m, before, q, ctx)
+            if v not in before and v != gwd:
+                if self.encodable(m):
+                    self.env_def(st, a, v, m, before, q, ctx)
+                else:
+                    self.opaque.add(v)
+
+    def eq_row(self, st, a, before, q, ctx):
+        """A listed `mul d x y` whose `d` has a monomial (`HCert.eqs`): a second row of `d`, of `x`'s times `y`'s (kind
+        8), for the equations at return."""
+        d, x, y = a[1:]
+        m = C.cmul(C.mono(before, x), C.mono(before, y))
+        if not self.encodable(m) or x in self.opaque or y in self.opaque:
+            return
+        rx, ry = self.erow(st, x, q, before), self.erow(st, y, q, before)
+        sc = def_scope(q, ctx)
+        r = self.row('E', (d, self.cell(m), sc))
+        self.eq_rows[d].append((r, m, q + 1, ctx[0]))
+        self.emit(q, kind=K.MUL, r1=r, r2=rx, r3=ry, r4=self.mrow(m, C.mono(before, x), C.mono(before, y), 1),
+                  c=pk(d, x, y), X=sc)
 
     def ptr_row(self, st, p):
         """The pointer `p`'s `E` row, or `NONE` (its base)."""
@@ -502,7 +556,8 @@ class Gen:
         return st.re[p]
 
     def load(self, st, a, q, ctx, n0):
-        """Kind 7 of `load d p off`: a read (its witness next) or not (`notRead`); its `W` row."""
+        """Kind 7 of `load d p off`: a read (its witness next) or not (`notRead`); its `W` row; a read of an own
+        parameter word naming a ghost (`hv = 2`) also `d`'s `E` row: `d`, then, else `None`."""
         d, p, off = a[1:]
         c = C.cshift(C.mono(st.env, p), off)
         w = self.H.reads.get((d, p, off))
@@ -512,9 +567,18 @@ class Gen:
         wr = self.row('W', (self.cell(c), sc, d + 1))
         wi = self.wit(st, c, w, q, ctx) if w is not None else None
         zk = bisect.bisect_left(self.keys, d)
-        self.emit(q, kind=K.LOAD, r1=pr, r2=p, r3=off, r4=wr, c=self.cell(c), J=1 if w is not None else 0, Y=d + 1,
-                  X=sc, Z=0 if w is not None else zk,
-                  hv=1 if w is None and zk < len(self.keys) and self.keys[zk] == d else 0)
+        gw = [(z, j) for z, (cg, j) in enumerate(getattr(self.H.sig, 'gw', ())) if cg == c] if d not in st.env else []
+        if gw:
+            if w is None:
+                raise Unsup('gw-noread')
+            z, j = gw[0]
+            er = self.edef(st, d, C.baseC(C.GB + j), q, ctx)
+            self.emit(q, kind=K.LOAD, r1=pr, r2=p, r3=off, r4=wr, c=self.cell(c), J=1, Y=d + 1, X=sc, Z=z, hv=2, Vl=er,
+                      Vh=j)
+        else:
+            self.emit(q, kind=K.LOAD, r1=pr, r2=p, r3=off, r4=wr, c=self.cell(c), J=1 if w is not None else 0,
+                      Y=d + 1, X=sc, Z=0 if w is not None else zk,
+                      hv=1 if w is None and zk < len(self.keys) and self.keys[zk] == d else 0)
         for f in wi or ():
             self.emit(q, **f)
         if w is not None and w[0] == 'ev' and d in self.X.hv:
@@ -524,6 +588,7 @@ class Gen:
         st.rw[n0] = ('W', wr)
         if fresh:
             st.rsrc[d] = wr
+        return d if gw else None
 
     def env_def(self, st, a, v, m, before, q, ctx):
         """The item of the value `v` the atom `a` defines, of monomial `m`."""
@@ -531,18 +596,18 @@ class Gen:
         if k == 'mul':
             d, x, y = a[1:]
             if v == d:
-                rx, ry = self.erow(st, x, q), self.erow(st, y, q)
+                rx, ry = self.erow(st, x, q, before), self.erow(st, y, q, before)
                 r = self.edef(st, v, m, q, ctx)
                 self.emit(q, kind=K.MUL, r1=r, r2=rx, r3=ry, r4=self.mrow(m, C.mono(before, x), C.mono(before, y), 1),
                           c=pk(d, x, y), X=sc)
             else:
                 other = y if v == x else x
-                rd, ro = self.erow(st, d, q), self.erow(st, other, q)
+                rd, ro = self.erow(st, d, q, before), self.erow(st, other, q, before)
                 r = self.edef(st, v, m, q, ctx)
                 self.emit(q, kind=K.DIV, r1=r, r2=rd, r3=ro, c=pk(v, d, other), X=sc)
         elif k in ('copy', 'assertEq'):
             o = a[2] if v == a[1] else a[1]
-            ro = self.erow(st, o, q)
+            ro = self.erow(st, o, q, before)
             r = self.edef(st, v, m, q, ctx)
             self.emit(q, kind=K.COPY, r1=r, r2=ro, c=pk(v) + o * M21, X=sc)
         elif k == 'const':
@@ -644,10 +709,11 @@ class Gen:
         """Kind 27: the run `Q` of constant bounds, met point by point."""
         return dict(kind=K.PTS, c=self.cell(Q[0]), r3=Q[1], J=self.cell(Q[2]), X=self.cell(Q[3]))
 
-    def need(self, st, items, q, ctx, sl, pts, runs, ws, ms, pps=(), prs=()):
+    def need(self, st, items, q, ctx, sl, pts, runs, ws, ms, pps=(), prs=(), last=True):
         """The points then runs needed (kind 7 then a witness, kind 19 then a coverage), then the pointer facts
-        (kind 12) and pointer runs (kind 19 `lv = 2`, then 26) needed, by the witnesses `ws` in order."""
-        ws = Wits(ws)
+        (kind 12) and pointer runs (kind 19 `lv = 2`, then 26) needed, by the witnesses `ws` (a list, or a cursor) in
+        order, all of them if `last`: the cursor after them."""
+        ws = ws if isinstance(ws, Wits) else Wits(ws)
         nxt = ws.next
         for cc in pts:
             c = C.instC(ms, cc)
@@ -669,8 +735,9 @@ class Gen:
             self.ptrw(st, items, C.instC(ms, cc), offs, ws, q, ctx, self.sref(st, sl, cc, q))
         for rr, offs in prs:
             self.need_pr(st, items, q, ctx, sl, rr, C.instR(ms, rr), offs, ws)
-        if ws.peek() is not None:
+        if last and ws.peek() is not None:
             raise Unsup('wits-left')
+        return ws
 
     def need_pr(self, st, items, q, ctx, sl, rr, Q, offs, ws, hv=0):
         """The pointer run `rr` needed, `Q` at the site: kind 19 `lv = 2`, then kind 26 by a pointer run, or kind 27
@@ -881,24 +948,58 @@ class Gen:
     def ret(self, st, s, q, ctx):
         vs = s[1]
         G = self.H.sig
-        if self.H.fas or G.postV or G.retEq or G.postQ or G.postN or G.postRN:
+        if G.postV or G.postQ:
             raise Unsup('ret-features')
         if G.term:
+            if self.H.fas or G.postN or G.postRN or G.retEq:
+                raise Unsup('ret-features')
             return self.loop_ret(st, q, ctx)
         m = len(self.params)
         ms = C.monos(st.env, list(range(m))) + C.monos(st.env, vs)
         ret_slot = lambda b: (b, 0) if b < m else ((vs[b - m], 0) if b - m < len(vs) else None)  # noqa: E731
         its = []
-        self.need(st, its, q, ctx, ret_slot, G.post, G.postR, C.nth(self.H.rets, st.nt), ms, G.postP, G.postPR)
+        self.fas_pend = {st.n + z: (z, kp, i) for z, (kp, i) in enumerate(self.H.fas)}
+        self.fas_its = []
+        ws = self.need(st, its, q, ctx, ret_slot, G.post, G.postR, C.nth(self.H.rets, st.nt), ms, G.postP, G.postPR,
+                       last=False)
         for j, cc in G.retM:
             v = vs[j]
             lv, row, pv, off, facs = self.sref(st, lambda b: (b, 0) if b < m else None, cc, q)
             its.append(dict(kind=K.RETM, r1=self.erow(st, v, q), r2=row, r3=off, c=self.cell(C.mono(st.env, v)), J=v,
                             Y=pv, lv=lv))
             its.extend(facs)
-        for f in its:
+        nv = list(G.nv)
+        nv_slot = lambda b: (nv[b], 0) if b < len(nv) else None  # noqa: E731
+        self.need(st, its, q, ctx, nv_slot, G.postN, G.postRN, ws, C.monos(st.env, nv))
+        for a, b in G.retEq:
+            its.extend(self.ret_eq(st, ret_slot, ms, a, b, q))
+        for n in [n for n in st.rw if n >= st.n]:
+            del st.rw[n]
+        self.fas_pend = {}
+        for f in self.fas_its + its:
             self.emit(q, **f)
         self.P.ret(st, vs)
+
+    def ret_eq(self, st, sl, ms, a, b, q):
+        """An own equation `(a, b)` at a return, `b` a constant (kind 22, `hv = 1`): a value with live rows of the
+        cells `a` at the slots and `b`."""
+        ca = C.instC(ms, a)
+        if b[0] or ca is None:
+            raise Unsup('retEq')
+        rows = collections.defaultdict(list)            # value -> [(row, monomial)] live at `q`
+        for v, r in st.re.items():
+            if v not in self.opaque:
+                rows[v].append((r, st.env[v]))
+        for v, l in self.eq_rows.items():
+            rows[v] += [(r, m) for r, m, lo, hi in l if lo <= q < hi]
+        for v, l in sorted(rows.items()):
+            ra = [r for r, m in l if m == ca]
+            rb = [r for r, m in l if m == ((), b[1])]
+            if ra and rb:
+                lv, row, pv, off, facs = self.sref(st, sl, a, q)
+                return [dict(kind=K.RETM, hv=1, r1=ra[0], r2=row, r3=off, c=self.cell(ca), J=v, Y=pv, lv=lv, X=b[1],
+                             r4=rb[0])] + facs
+        raise Unsup('retEq')
 
     def loop_ret(self, st, q, ctx):
         """A loop helper's `ret []` after its tail (`loopRetItem`): each guarantee at the parameters, at the exit
@@ -991,8 +1092,6 @@ class Gen:
                 ez = p + 1 + size(s[2])
                 en = ez + size(s[3])
                 s0 = C.zeroEq(st.copy(), c)
-                if s0.eqs != st.eqs:
-                    raise Unsup('zeroEq')
                 self.ends.append(ez)
                 s1 = self.P.under(('zero', c), lambda: self.block(s[2], s0, p + 1, ez, p + 1))
                 self.ends.append(en)
@@ -1098,8 +1197,11 @@ class Gen:
             st.pushPR(p)
         for c in G.pre:
             self.row('P', self.cell(c))
-        if self.H.dups or getattr(self.H, 'arms', None):
-            raise Unsup('dups')
+        if getattr(self.H, 'arms', None):
+            raise Unsup('arms')
+        if self.H.dups:
+            body = C.dupB(self.H.dups, body)
+        self.body = body
         if G.term:
             if body[-2][0] != 'callIf' or body[-1] != ('ret', []) or G.term[0][0] != ('val', 0):
                 raise Unsup('tail')
@@ -1141,17 +1243,20 @@ def lt(lanes):
     return go(list(range(n)))
 
 
-def row_def(x):
-    """The table and row an item defines, or `None`."""
+def row_defs(x):
+    """The tables and rows an item defines."""
     k = field(x, 'kind')
     if k in DEF_R4:
         r = field(x, 'r4')
-        return (DEF_R4[k], r) if r != NONE else None
+        out = [(DEF_R4[k], r)] if r != NONE else []
+        if k == K.LOAD and field(x, 'J') == 1 and field(x, 'hv') == 2:
+            out.append(('E', field(x, 'Vl')))
+        return out
     if k == K.JOIN:
-        return ('W' if field(x, 'lv') == 0 else 'R', field(x, 'r1'))
+        return [('W' if field(x, 'lv') == 0 else 'R', field(x, 'r1'))]
     if k in DEF_R1:
-        return DEF_R1[k], field(x, 'r1')
-    return None
+        return [(DEF_R1[k], field(x, 'r1'))]
+    return []
 
 
 # -- the walk's branch frames at each top-level statement (HeapLoc's `Fr`, `Fr.enter`, `branchFr`)
@@ -1257,8 +1362,7 @@ def pieces(g, body):
         pc.i1 = out[j + 1].i if j + 1 < len(out) else None
         pc.p1 = out[j + 1].p if j + 1 < len(out) else None
         for x in pc.items:
-            d = row_def(x)
-            if d:
+            for d in row_defs(x):
                 assert d[1] == cnt[d[0]], (j, d, cnt)
                 cnt[d[0]] += 1
     lanes, counts = g.tabs()
@@ -1281,6 +1385,7 @@ class Cert:
 
     def __init__(self, k, ns, g, body, fn, cert, loop):
         self.k, self.ns, self.g, self.fn, self.cert, self.loop = k, ns, g, fn, cert, loop
+        self.body = f'({fn}).body' if loop else f'(CoreMode.bodyC ({cert}).dups ({fn}).body)'
         self.ps = pieces(g, body)
         # piece `j`'s stream: its items, then the first item after it (none after the last with items)
         nxt = None
@@ -1324,7 +1429,7 @@ class Cert:
                 I0 = f'items{j}' if j <= self.last else '[]'
                 I1 = '[]' if j >= self.last else f'[{pc.next}]'
                 c1 = self.ps[j + 1]
-                ds.append(f'theorem piece{j} : HLoc.pieceOk {wk} {g.n} ((({self.fn}).body.drop {pc.i}).take '
+                ds.append(f'theorem piece{j} : HLoc.pieceOk {wk} {g.n} (({self.body}.drop {pc.i}).take '
                           f'{pc.i1 - pc.i}) {pc.p} {self.cut(I0, pc.cnt, pc.frames)} ends{j} {pc.p1} '
                           f'{self.cut(I1, c1.cnt, c1.frames)} = true := by\n  decide +kernel')
                 if j < self.last:
@@ -1332,7 +1437,7 @@ class Cert:
                               f'.head? = some {pc.next} := by decide +kernel')
             else:
                 I0 = f'items{j}' if j <= self.last else '[]'
-                ds.append(f'theorem piece{j} : HLoc.walkOk {wk} (({self.fn}).body.drop {pc.i}) {g.n} {pc.p} '
+                ds.append(f'theorem piece{j} : HLoc.walkOk {wk} ({self.body}.drop {pc.i}) {g.n} {pc.p} '
                           f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true := by\n  decide +kernel')
             out.append(((pc.p1 if pc.p1 is not None else g.n) - pc.p + len(pc.items), ds))
         return out
@@ -1517,7 +1622,8 @@ def collect(only=None):
         if k in why:
             continue
         try:
-            gens[k].append((r, walk(H, sigOf, params, body), body, loop))
+            g = walk(H, sigOf, params, body)
+            gens[k].append((r, g, g.body, loop))
         except Unsup as e:
             why[k] = str(e.args[0])
         except C.Fail:
