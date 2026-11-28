@@ -81,7 +81,7 @@ Family totals are `class count/instructions`.
 | 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | D | - | - |
 | 159 | `<verifier::layout::Form as alloc::vec::spec_from_elem::SpecFromElem...` | 188 | D | - | - |
 | 160 | `<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_from_e...` | 75 | D | - | - |
-| 165 | `<alloc::vec::Vec<usize> as core::clone::Clone>::clone @verifier` | 49 | D | - | - |
+| 165 | `<alloc::vec::Vec<usize> as core::clone::Clone>::clone @verifier` | 49 | A | Table/LayoutP8P5c `LayoutP8P5c.cloneUsizeW` (windowed, from the functional total `LayoutP8P5c.cloneUsizeF`, `Proof/Runtime/CloneUsizeF`: `CloneT`'s total contract with the source's words `ws` copied into the result's buffer; the source apart from the result's slot, which is written before `memcpy` reads the source) | env |
 | 166 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<usize>, verifier::field::E...` | 15 | A | Table/Runtime `growOne_vecUsizeE`; with memcpy: Table/RuntimeP8P1 `growOne_vecUsizeE` | env |
 | 168 | `<alloc::vec::Vec<verifier::layout::Form> as core::clone::Clone>::cl...` | 142 | D | - | - |
 | 169 | `<alloc::vec::Vec<verifier::layout::Form>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveForm` | env |
@@ -216,7 +216,7 @@ Family totals are `class count/instructions`.
 | 148 | `verifier::layout::jump_constraints` | 67 | A | Table/LayoutP8P5 `jumpConstraintsW` (windowed, from the functional total `jumpConstraintsF`, `Proof/Layout/JumpConstraintsW`: a new vector of `Model.jumpConstraintsRust`'s two constraints; the columns owned) | env; clmul table |
 | 157 | `verifier::layout::gpow` | 2 | A | Table/Layout `gpow` | clmul table (via E::pow) |
 | 162 | `verifier::layout::constant` | 14 | A | Table/Layout `constant` | none |
-| 163 | `<verifier::layout::Form>::add_scaled` | 177 | D | - | - |
+| 163 | `<verifier::layout::Form>::add_scaled` | 177 | A | Table/LayoutP8P5c `addScaledW` (windowed, from the functional total `addScaledF`, `Proof/Layout/AddScaledF` over `AddScaledVals` and `AddScaledSearchF`: `self` holding `f`'s terms (`AddScaledVals.SelfV`: `FormIn` in `[lo, NEXT)`, each monomial's indices below `2^64` and its words apart from `self`'s header and terms' buffer) holds `Model.addScaledRust f ⟨os⟩ w` at the return; `other`'s terms `os` in a region below `NEXT` apart from `self`'s header and entry buffer (`OthV`), the weight's limbs in `a3`, `a4`; over `cloneUsizeF`; owed by `verify_bus_balance`'s sites 725 and 740: `SelfV` (with `Sep`) of `self` and `OthV` of `other`, from the `Form` builders) | env; clmul table |
 | 167 | `<verifier::layout::Form>::term` | 35 | A | Table/Layout `term`; windowed Table/LayoutP8P5b `termW` (from the total contract `LayoutT.term`, restated as `termF`, whose post is already `Term.Post`; precondition `Term.Pre` and `TermT.TermWin`) | env |
 | 175 | `verifier::layout::tables` | 222 | D | - | - |
 | 177 | `<verifier::layout::Table>::count_columns` | 12 | A | Table/Layout `countColumns` | data: count_columns table |
@@ -233,7 +233,7 @@ Family totals are `class count/instructions`.
 | 190 | `verifier::layout::flushes_deref` | 223 | D | - | - |
 | 191 | `verifier::layout::flushes_jump` | 199 | D | - | - |
 | 192 | `verifier::layout::prod` | 43 | A | Table/Layout `prod` | clmul table (via E::pow) |
-| 193 | `<verifier::layout::Form as core::ops::arith::Add>::add` | 25 | D | - | - |
+| 193 | `<verifier::layout::Form as core::ops::arith::Add>::add` | 25 | A | Table/LayoutP8P5c `formAddW` (windowed, from the functional total `formAddF`, `Proof/Layout/FormAddF`: `FormAddT`'s run over `addScaledF` with the weight `ONE`; `self` (`a1`) holding `f`'s terms (`SelfV`), `other`'s terms `os` (`OthV`); the result's slot holds `Model.addRust f ⟨os⟩`, `self`'s value moved with its header; owed by every caller (`memory_if`, `flushes_arith`, `flushes_jump`, the `Form::sum`s): `SelfV` of `self` and `OthV` of `other`) | env; clmul table |
 | 194 | `<verifier::layout::Flushes>::state_derived` | 82 | D | - | owed by its future spec: `npc` and `nfp` allocated after `self`'s buffers (`Flushes::pair`'s `HeldIn` at its call; both callers, `state_step` and `flushes_jump`, meet it) |
 | 195 | `<verifier::layout::Flushes>::bytecode` | 117 | D | - | - |
 | 196 | `<verifier::layout::Flushes>::memory_cols` | 85 | D | - | - |
