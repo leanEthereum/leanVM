@@ -318,7 +318,7 @@ done
 # Writing, each part starts once the parts whose output it reads are done (`after_<part>`, parts of the
 # steps not selected counting as done), so independent parts run at once; the Lean generators' builds
 # first (`exes`), together. A part's output is printed when it ends; a part whose inputs failed does not run.
-after_exes=(export) after_programs=(export) after_core_ir=(exes programs)
+after_exes=(export) after_programs=(export) after_core_ir=(exes)
 after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir) after_changes=(core_ir)
 after_vt=(core_names core_vsat core_valnames changes) after_count_callees=(vt) after_memory=(count_callees)
 after_deployed=(memory) after_whir_data=(deployed) after_whir_mat_plan=(whir_data) after_whir_queries=(whir_mat_plan)
