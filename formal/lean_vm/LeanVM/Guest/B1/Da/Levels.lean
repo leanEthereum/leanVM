@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Da.Padding
+public import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_levels__L»
 

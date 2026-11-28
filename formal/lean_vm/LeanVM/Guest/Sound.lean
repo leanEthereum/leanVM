@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.SoundFacts
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Checked.LocalPass
+import LeanVM.Guest.Local.FnSound
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
@@ -20,7 +22,7 @@ The contracts are checker K's over `glob`: function `j`'s entry, `Check.Pre glob
 on that run (`Check.EnteredAt`).
 
 * `b2_step`: a function's contract for runs shorter than `n + 1`, given every contract for runs
-  shorter than `n` (`checkWins_run` on its checked windows, `Checked.all_ok`). Each window after
+  shorter than `n` (`Local.localOk_run` on its local check, `Checked.localOk_of`). Each window after
   the first takes its memory bounds and semantic tuples from the statements before it, the
   function's cut obligations (`CutsKnown`, `cutsKnown_of`): none for a `Plain` function; in
   `verify_sub`, whose second window starts at its call of `verify_tables`, the
@@ -225,18 +227,16 @@ theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
   have hpre' := hpre
   obtain ⟨hgood, hjt, henv, hbnd, hmem, hsem⟩ := hpre
   have hj : 2 ≤ j ∧ j < nFns := by simpa [glob, good] using hgood
-  have hc := winOk_of (j := j) (by omega) hj.2
-  have h1 : (j == 1) = false := by simp; omega
-  rw [h1] at hc
-  have hfp := checkWin_fpOne (hc 0 (Nat.zero_le _))
-  obtain ⟨hbody, hpost, hret, hin, -⟩ := checkWins_run (Prog := coreProgram) hc (fnOf_mem hj.2)
-    (coreOf_find (by omega) hj.2) (certOf_pows_ok j) (h32.trans (by decide))
-    (fun h ↦ by rw [← hfp] at h; cases h)
+  obtain ⟨⟨D, hpass⟩, hfp1⟩ := Checked.localOk_of j (by omega) hj.2
+  have hfp : (certOf j).facts.fpOne = false := by rw [hfp1, beq_eq_false_iff_ne]; omega
+  obtain ⟨hbody, hpost, hret, hin, -⟩ := Local.localOk_run (Prog := coreProgram) (main := false) hpass
+    (fnOf_mem hj.2) (coreOf_find (by omega) hj.2) (certOf_pows_ok j) (h32.trans (by decide))
+    (fun h ↦ by rw [hfp] at h; cases h)
     (certByName_coreOf (by omega) hj.2)
     (fun i ↦ (hlt i).mono (by omega)) hjt henv hbnd hmem hsem
     (fun i hi h0 hl ↦ hcuts j hj.1 hj.2 L h16 h32 fp hmem hsem i hi h0
       (holdsList_mono (relL_le_rel _) _ id (fun _ h ↦ h) hl))
-    hsafe
+    hfp.symm hsafe
   obtain ⟨k', hk', r, hr, hs⟩ := hret rfl
   exact ⟨k', hk', r, hr, ⟨hbody, ⟨hin, j, rfl, hpre', hsafe.2, rfl, rfl⟩, hpost⟩, hs⟩
 
@@ -251,9 +251,9 @@ theorem b2_mainL (hexp : ExpTablesSound) :
         Stmt.HoldsList (RL coreProgram L certByName (EnteredAt glob L)) L.read (valG L 1 (certOf 1)) (coreOf 1).body
           False (fun rs ↦ rs = []) := by
   intro κ L _ h32 hjtab k hlt hsafe
-  have hc := winOk_of (j := 1) le_rfl (by decide)
+  obtain ⟨⟨D, hpass⟩, hfp1⟩ := Checked.localOk_of 1 le_rfl (by decide)
   obtain ⟨henv, hpre, hmem, hsem, hnret, hparams, hname⟩ := main_facts
-  obtain ⟨-, -, -, -, -, hbody⟩ := checkWins_run (Prog := coreProgram) (fp := 1) hc
+  obtain ⟨-, -, -, -, -, hbody⟩ := Local.localOk_run (Prog := coreProgram) (fp := 1) (main := true) hpass
     (fnOf_mem (by decide)) (coreOf_find le_rfl (by decide)) (certOf_pows_ok 1)
     (h32.trans (by decide)) (fun _ ↦ rfl)
     (certByName_coreOf le_rfl (by decide)) hlt
@@ -261,7 +261,7 @@ theorem b2_mainL (hexp : ExpTablesSound) :
     (by rw [hpre]; intro _ h; simp at h) (by rw [hmem]; intro _ h; simp at h)
     (by rw [hsem]; intro _ h; simp at h)
     (fun i hi h0 hl ↦ known_main hexp hi h0 (holdsList_mono (relL_le_rel _) _ id (fun _ h ↦ h) hl))
-    (by rw [fnOf_1]; exact hsafe)
+    hfp1.symm (by rw [fnOf_1]; exact hsafe)
   rw [hnret] at hbody
   exact hbody
 

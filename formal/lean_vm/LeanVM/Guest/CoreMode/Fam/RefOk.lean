@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.EndExec
+public import LeanVM.Guest.EndExecDefs
 
 /-!
 # `RefOk` from the reference step

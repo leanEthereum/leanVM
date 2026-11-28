@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Digest.ClaimListPops
 public import LeanVM.Guest.B1.Main.MainGoalsHKid
 public import LeanVM.Guest.Budget.FinalP
+public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
+public import LeanVM.Guest.Budget.Final
 
 /-!
 # `main`'s claim lists, with their pops

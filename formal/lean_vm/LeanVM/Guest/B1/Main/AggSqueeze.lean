@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Main.AggAbsorb
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop1»
 import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop2»

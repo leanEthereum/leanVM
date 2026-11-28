@@ -7,8 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.KFacts
-public import LeanVM.Guest.B1.VerifySub.H.Claims
+public import LeanVM.Guest.B1.VerifySub.H.Keccak
 
 /-!
 # The honest values, as the valuation computes them

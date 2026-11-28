@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtC.AHon
 public import LeanVM.Guest.B1.Tables.Vt.AsmForms
+public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 
 /-!
 # `tablesSeg`, read back

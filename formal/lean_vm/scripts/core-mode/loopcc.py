@@ -218,32 +218,6 @@ set_option linter.all false
 """
 
 
-GENWL = os.path.join(os.path.dirname(GEN), 'GenWL')
-
-
-def windows(R, po):
-    """The heap checks estimated past `heapwin.BUDGET`, in windows (`heapwin.one`, `HeapCWin` for a loop helper):
-    `GenWL/<fn>/`, its `Ok.lean` stating `Fn.«fn».heap_okW` at the callees' signatures `csigs` and its own as
-    `CFun.sigOf` reads them, which `core.py`'s `heap_okC` takes, by path."""
-    import heapwin
-    import heap
-    epo = heap.pack_of()
-    files = {}
-    for k in sorted(R):
-        H = R[k]['cert']
-        sigs = {I.callee(f): h for f, h in R[k]['cs'].items()}
-        sigs[I.callee(k)] = H.sig
-        sigOf = lambda g, sigs=sigs: sigs.get(I.callee(g), heapwin.C.EMPTY)
-        if heapwin.fn_cost(k, H, sigOf) <= heapwin.BUDGET:
-            continue
-        gen = dict(root='LeanVM.Guest.CoreMode.GenWL', sub='HeapWL', final='heap_okW',
-                   data=['LeanVM.Guest.CoreMode.Gen.«%s».DataLC' % po[k][0]],
-                   names=sorted(R[k]['cs']))
-        for name, text in heapwin.one(k, H, sigOf, epo, gen):
-            files[os.path.join(GENWL, k, name + '.lean')] = text
-    return files
-
-
 def emit(R, check):
     import heap, glob
     po = heap.pack_of()
@@ -262,9 +236,8 @@ def emit(R, check):
             # runs of witnesses (`emitc.lwits`)
             text = text.replace('public import LeanVM.Guest.CoreMode.Defs\n',
                                 'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.WitOf\n', 1)
-        files[os.path.join(GEN, pack, 'DataLC.lean')] = text
-    files.update(windows(R, po))
-    have = glob.glob(os.path.join(GEN, '*', 'DataLC.lean')) + glob.glob(os.path.join(GENWL, '*', '*.lean'))
+        files[os.path.join(GEN, pack, 'DataLC.lean')] = callc.noncomputable(text)
+    have = glob.glob(os.path.join(GEN, '*', 'DataLC.lean'))
     stale = genfiles.sync(files, have, check)
     print('loopcc: %d functions, %d files, %d lines' % (len(R), len(files), sum(t.count('\n') for t in files.values())) +
           ((', stale: %d' % len(stale)) if check else ''))

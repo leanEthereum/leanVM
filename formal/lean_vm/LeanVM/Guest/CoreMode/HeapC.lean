@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Guest.Bridge.JumpCellsDefs
 public import LeanVM.Guest.Memory.SelArm
+import LeanVM.Guest.TrieFacts
 
 /-!
 # The heap check with calls and loops
@@ -1500,19 +1501,38 @@ def frOf : Atom → Option (ℕ × List V)
   | .frameAddr p run => (vnum p).map fun k ↦ (k, run)
   | _ => none
 
-/-- Cell `i` of a frame run: `run[i]` among the values `D` (by number), or past a nonempty run. -/
-noncomputable def faCell (D : Trie Unit) (i : ℕ) (run : List V) : Bool :=
-  (match run[i]? with
-    | some v => match vnum v with
-      | some k => (getF D k).isSome
-      | none => false
-    | none => false) || (!run.isEmpty && Nat.ble run.length i)
+/-- The first run of a `frameAddr (V.n kp)` among `fr`. -/
+def frRun (kp : ℕ) : List (ℕ × List V) → Option (List V)
+  | [] => none
+  | r :: fr => bif Nat.beq r.1 kp then some r.2 else frRun kp fr
+
+/-- A value among the values `D` (by number). -/
+noncomputable def faDef (D : Trie Unit) (v : V) : Bool :=
+  match vnum v with
+  | some k => (getF D k).isSome
+  | none => false
+
+/-- A frame run cell, given the run's suffix `s` from it and whether the run is nonempty (`ne`): `run[i]` (the head
+of `s`) among the values `D`, or past a nonempty run; then `k s ne`. -/
+noncomputable def faStep (D : Trie Unit) : Option (List V × Bool) → (List V → Bool → Bool) → Bool
+  | none, _ => false
+  | some ([], ne), k => ne && k [] ne
+  | some (v :: t, ne), k => faDef D v && k (v :: t) ne
+
+/-- `faOk`'s walk over the cells `l`: with `ok`, `rs` is the suffix from cell `j` of the run `frRun kp fr` and `ne`
+that run nonempty. A cell of the same run at `j` or after drops on from `rs`, any other finds its run again
+(`frRun`), so the cells of a run listed in order read it once. -/
+noncomputable def faGo (D : Trie Unit) (fr : List (ℕ × List V)) (ok : Bool) (kp j : ℕ) (rs : List V) (ne : Bool) :
+    List (ℕ × ℕ) → Bool
+  | [] => true
+  | q :: l => faStep D (bif ok && Nat.beq q.1 kp && Nat.ble j q.2 then some (rs.drop (q.2 - j), ne)
+      else (frRun q.1 fr).map fun run ↦ (run.drop q.2, !run.isEmpty)) fun s ne ↦ faGo D fr true q.1 q.2 s ne l
 
 /-- **The frame run cells a certificate guarantees at return** (`HCert.fas`): each `(kp, i)` cell `i` of a
-`frameAddr (V.n kp) run` among the atoms `as` (`frOf`, the runs listed once), `run[i]` defined by one of them (`D`,
-`dstKeys as`), or past a nonempty run. -/
+`frameAddr (V.n kp) run` among the atoms `as` (`frOf`, the first such run), `run[i]` defined by one of them (`D`,
+`dstKeys as`), or past a nonempty run (`faGo`). -/
 noncomputable def faOk (as : List Atom) (D : Trie Unit) (l : List (ℕ × ℕ)) : Bool :=
-  Exec.listSeq (as.filterMap frOf) fun fr ↦ l.all fun q ↦ fr.any fun r ↦ Nat.beq r.1 q.1 && faCell D q.2 r.2
+  Exec.listSeq (as.filterMap frOf) fun fr ↦ faGo D fr false 0 0 [] false l
 
 /-- `c`'s value number listed. -/
 def dupC (ds : List ℕ) (c : V) : Bool := match vnum c with
@@ -1618,6 +1638,18 @@ theorem selArmsOk_cons {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : 
 
 theorem selArmsOk_nil {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {r : ℕ} :
     selArmsOk pows sigOf f H r [] = true := rfl
+
+theorem getF_keysT : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (getF (keysT l t) k).isSome = true →
+    k ∈ l ∨ (getF t k).isSome = true
+  | [], _, _, h => Or.inr h
+  | a :: l, t, k, h => by
+    rw [keysT, Trie.seq_eq] at h
+    rcases getF_keysT l _ h with h | h
+    · exact Or.inl (List.mem_cons_of_mem _ h)
+    · obtain ⟨u, hu⟩ := Option.isSome_iff_exists.mp h
+      rcases Check.getF_setF hu with ⟨rfl, -⟩ | hu
+      · exact Or.inl List.mem_cons_self
+      · exact Or.inr (by rw [hu]; rfl)
 
 end
 

@@ -10,8 +10,8 @@ module
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.Frame
 public import LeanVM.Guest.B2C.KFacts
-public import LeanVM.Guest.B2C.Cpl
 public import LeanVM.Guest.Sound
+import LeanVM.Guest.B2C.CplPath
 import LeanVM.Guest.StmtsAppend
 
 /-!
@@ -56,11 +56,10 @@ theorem H_eq_kidHdr {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids :
   rfl
 
 /-- **A call site's cells hold its callee frame and target**, on a memory covering the honest writes. -/
-theorem read_siteL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E} {j : ℕ} {G : Glob}
-    {fc : CompiledFunction} {main : Bool}
+theorem read_siteL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E} {j : ℕ}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
-    (hchk : ∀ i ≤ (certOf j).cuts.length, checkWin G fc (coreOf j) (certOf j) main i = true)
+    (hchk : StaticOk (coreOf j) (certOf j))
     {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (hsa : SitesApart j es)
@@ -69,7 +68,7 @@ theorem read_siteL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E} 
     (2 ≤ s.q → s.q < fsN j → L.read (addressOfIndex (I.fp + s.q)) = some (ofK (addressOfIndex kfp))) ∧
     (s.tgt ≠ 0 → 2 ≤ s.tgt → s.tgt < fsN j →
       L.read (addressOfIndex (I.fp + s.tgt)) = some (ofK (addressOfIndex (entryOf c.f)))) := by
-  have AP := apart_j hS
+  have AP := hS.apart
   obtain ⟨n, rfl, -, -, -, -, hfs, -⟩ := fn_of_idx hj
   have hsm := siteOf_mem hs
   have hsq : s.q ∈ siteCells (plumbOf (n + 1)) := by
@@ -179,7 +178,7 @@ theorem tailArgs_last {fn : Fn} {σ : Val} {es : List Ev} {vs : List V} (hw : wa
   have hloop : fn.loop = true := by unfold Fn.loop; rw [hrev]; exact hb.1
   have hbody : fn.body = rpre.reverse ⧺ [.callIf cc g args, .ret []] := by
     rw [← List.reverse_reverse fn.body, hrev]; simp
-  rw [hbody, walk_append_sh] at hw
+  rw [hbody, walk_appendC] at hw
   refine ⟨hloop, ?_⟩
   have hw2 : walk σ [Stmt.callIf cc g args, Stmt.ret []] =
       .ret [.inK cc, if σ cc = 0 then .skip g args else .call g args []] [] := by
@@ -219,7 +218,7 @@ theorem frameHolds_cover (hsa : ∀ j σ es vs, 1 ≤ j → j < nFns → walk σ
   obtain ⟨n, rfl, hn0, hn1, hf, hc, hfs, hcert, h1, h2⟩ := fn_of_idx hj
   have hS := shareOk_of h1 h2
   have hC := hca _ h1 h2
-  have hchk := End.winOk_of h1 h2
+  have hchk := End.staticOk_of h1 h2
   obtain ⟨es', vs', hw', he, hk⟩ := node_valid ht hj (insts_good T _ hdr hH.valid I hI)
   rw [hw] at hw'
   obtain ⟨rfl, rfl⟩ : es = es' ∧ vs = vs' := by cases hw'; exact ⟨rfl, rfl⟩
@@ -235,7 +234,7 @@ theorem frameHolds_cover (hsa : ∀ j σ es vs, 1 ≤ j → j < nFns → walk σ
     obtain ⟨m, rfl, hm0, hm00, -, -, -, -, hm1, hm2⟩ := fn_of_idx hjc
     have hSc := shareOk_of hm1 hm2
     have hCc := hca _ hm1 hm2
-    have hchkc := End.winOk_of hm1 hm2
+    have hchkc := End.staticOk_of hm1 hm2
     have hgood' : (∃ σJ bufs kids es vs, J.t = .node c.f σJ bufs kids ∧ walk σJ (coreOf (m + 1)).body =
         .ret es vs ∧ ∀ e ∈ es, e.Holds rd σJ) ∨ ∃ σJ, J.t = .phantom c.f σJ := hgood
     refine ⟨?_, ?_, fun k hk ↦ ?_, fun o ho ↦ ?_⟩
@@ -284,7 +283,7 @@ theorem frameHolds_cover (hsa : ∀ j σ es vs, 1 ≤ j → j < nFns → walk σ
       rw [List.getLast?_eq_getElem?, hlen, ← hi, Nat.add_sub_cancel]; exact hkfp
     have hkt := frame_tail hI ht hj hl hlast
     obtain ⟨hk2, rfl⟩ := List.getElem?_eq_some_iff.mp hca
-    obtain ⟨Ψ, hΨ, -⟩ := shareOk_path hS hchk hw he
+    obtain ⟨Ψ, hΨ, -⟩ := shareOk_path hS hw he
     have hvw : σ v = σ c.args[k] := by
       rw [hΨ v hv (by omega), hΨ _ (List.mem_append_left _ (List.mem_append_right _ hwu)) (by omega), hcv, hcw]
     have e : I.fp + (fsN (n + 1) + (2 + k)) = kfp + (2 + k) := by rw [hkt]; omega

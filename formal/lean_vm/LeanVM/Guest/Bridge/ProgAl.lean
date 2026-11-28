@@ -9,8 +9,7 @@ module
 public import LeanVM.Guest.Bridge.ProgAl.All
 public import LeanVM.Guest.Bridge.ProgAlKeys
 public import LeanVM.Guest.B2C.FrameAll
-public import LeanVM.Guest.B2C.CplWalk
-public import LeanVM.Guest.B2C.CplRun
+public import LeanVM.Guest.B2C.FnIdx
 public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.CheckSplit
 public import LeanVM.Guest.Exec

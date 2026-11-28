@@ -7,11 +7,8 @@
 module
 
 public import LeanVM.Guest.B1.Gkr.VbgComplete
-public import LeanVM.Guest.B1.Gkr.GlCLayers
-public import LeanVM.Guest.B1.Gkr.VbgBound
 public import LeanVM.Guest.B1.Tables.FlatLift
 public import LeanVM.Guest.B1.Fwd.PureIn
-public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
 

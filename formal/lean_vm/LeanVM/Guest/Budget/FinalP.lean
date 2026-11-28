@@ -6,9 +6,9 @@
 
 module
 
-public import LeanVM.Guest.Budget.Final
-public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.B1.Main.MainPushes
+public import LeanVM.Guest.EndComplete
+public import LeanVM.Guest.B1.Main.MainHonestBR
 
 /-!
 # `main` within the budget, with its pops

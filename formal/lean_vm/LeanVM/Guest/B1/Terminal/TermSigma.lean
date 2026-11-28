@@ -241,7 +241,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     rw [hKC, List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map, List.getElem_range]
     rfl
   have hsrc8 : ∀ c, Tables.colKappaSrc c < 8 := fun c ↦ by
-    unfold Tables.colKappaSrc; split_ifs <;> omega
+    clear * -; unfold Tables.colKappaSrc; split_ifs <;> omega
   have hk5 : kappas.take 5 = [layout.logMemory, layout.logMemory, layout.logMemory,
       Tables.guestLogBytecode, τ + 6] := kappas_small hHL
   have hksmall : ∀ c < 5, kappas.getD c 0 =

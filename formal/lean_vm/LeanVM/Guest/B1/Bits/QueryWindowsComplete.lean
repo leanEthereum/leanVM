@@ -926,10 +926,6 @@ def decode_query_windows_complete_SpecP (P : Program) (name : String) (d cd : �
       LoadHolds rd ptrs j (run * gen ^ (j * qwN d cd))) →
     P.Rel rd name [w, pos, ptrs, tabs] []
 
-/-- Every deployed specialization. -/
-def decode_query_windows_complete_all_SpecP (P : Program) : Prop :=
-  ∀ p ∈ queryWindowsShapes, decode_query_windows_complete_SpecP P p.1 p.2.1 p.2.2
-
 /-- **`decode_query_windows` is complete** at a shape of the template. -/
 theorem qw_complete {P : Program} {name : String} {d cd : ℕ} (hs : QwShape d cd)
     (hq : QwIsP P name (qwBody d cd)) : decode_query_windows_complete_SpecP P name d cd := by

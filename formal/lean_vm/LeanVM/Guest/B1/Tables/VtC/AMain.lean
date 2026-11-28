@@ -20,6 +20,7 @@ public import LeanVM.Guest.B1.Tables.VtC.ABc
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.B1.Tables.VtC.BMain
 
 /-!
 # Assembly

@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Exact.ColumnSelector
 public import LeanVM.Guest.B1.Exact.RsEqRun
 public import LeanVM.Guest.B1.VerifySub.CompleteBTE
 import LeanVM.Guest.LitRef
+public import LeanVM.Guest.B1.VerifySub.H.TermC
 
 /-!
 # The terminal, every node exact

@@ -163,7 +163,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
     rw [hKC, List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map, List.getElem_range]
     rfl
   have hsrc8 : ∀ c, Tables.colKappaSrc c < 8 := fun c ↦ by
-    unfold Tables.colKappaSrc; split_ifs <;> omega
+    clear * -; unfold Tables.colKappaSrc; split_ifs <;> omega
   have hkapc : ∀ c < Tables.nCommittedCols,
       σ (.n (kbV (Tables.colKappaSrc c))) * gen ^ Tables.colKappaAdj c = gen ^ KC.getD c 0 :=
     fun c hc ↦ by rw [hkb _ (hsrc8 c), hKCv c hc, pow_add]

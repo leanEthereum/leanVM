@@ -14,6 +14,7 @@ public import LeanVM.Guest.CoreMode.Gen.TermCallers
 public import LeanVM.Guest.B1.VerifySub.SoundOf
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.B1.Terminal.TermFacts
 
 /-!
 # `TermFront` at the terminal's instances

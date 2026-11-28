@@ -16,7 +16,7 @@ public import Statement.Prover.Execute
 
 The executor runs the compiler's hints (`Prover.Exec.Hint`, by pc); the core IR has hint atoms (`Core.Hint`, in its bodies). `compiles loc h h'`: the ISA hint `h'` is the compilation of the core hint `h` under the cell map `loc` (a value's index to its frame cell): the same stream or computation, its operands and destinations at the cells of the atom's values (`destOk`: a run of frame values from the hint's base, or a buffer's pointer and offset). An `allocDyn` whose size the compiler knows is compiled to a static `alloc`.
 
-The cell map is the certificate's (`Cert.locs`) but for the values only hints touch, which the certificate places at cell `0` (`log2_ceil_in_the_exponent`'s bit buffer), read from `extra`, generated per function, and `cellsFresh` checks that each such cell is no certificate cell, no header cell and no plumbing cell (`plumbCells`), so the reference memory can hold the hint's word there.
+The cell map is the certificate's (`Cert.locs`) but for the values only hints touch, which the certificate places at cell `0` (`log2_ceil_in_the_exponent`'s bit buffer), read from `extra`, generated per function; `Memory/GuestExtra.lean` checks that each such cell is no certificate cell, no header cell and no plumbing cell (`plumbCells`), so the reference memory can hold the hint's word there.
 
 A **flow** hint is a witness or computed one (it pops or writes words the instructions read); allocations and plumbing (frame addresses, callee frames, dispatch frames, loop frames) are not, and are bridged apart (allocations by the bump pointer, plumbing by `B2C`'s fixed cells).
 
@@ -76,12 +76,6 @@ def compiles (loc : ℕ → ℕ) : Core.Hint → Prover.Exec.Hint → Bool
 callee frames and dispatch targets, and its table jumps' targets. -/
 def plumbCells (p : B2C.Plumb) : List ℕ :=
   p.stat.map (·.1) ++ p.sites.flatMap (fun s ↦ [s.q, s.tgt]) ++ p.arms.map (·.2.1)
-
-/-- **The hint-only cells are fresh**: each value of `extra` has certificate cell `0` or `1` (none),
-and its cell is past the header and neither a certificate cell nor one of `plumb`. -/
-def cellsFresh (locs plumb : List ℕ) (extra : List (ℕ × ℕ)) : Bool :=
-  extra.all fun p ↦ decide (locs.getD p.1 0 < 2) && decide (2 ≤ p.2) && !locs.contains p.2 &&
-    !plumb.contains p.2
 
 /-- A core hint the frame's flow carries: a witness or computed one. -/
 def coreFlow : Core.Hint → Bool

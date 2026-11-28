@@ -75,6 +75,8 @@ __pycache__/
 /lean_vm/LeanVM/Guest/B1/Whir/MatPlan.lean
 /lean_vm/LeanVM/Guest/B2C/Chained/
 /lean_vm/LeanVM/Guest/B2C/Chained.lean
+/lean_vm/LeanVM/Guest/B2C/CplcFn/
+/lean_vm/LeanVM/Guest/B2C/CplcFn.lean
 /lean_vm/LeanVM/Guest/B2C/Cplw/
 /lean_vm/LeanVM/Guest/B2C/Cplw.lean
 /lean_vm/LeanVM/Guest/B2C/Shared/
@@ -121,10 +123,11 @@ __pycache__/
 /lean_vm/LeanVM/Guest/Bridge/ProgAl/
 /lean_vm/LeanVM/Guest/Bridge/WitChk/
 /lean_vm/LeanVM/Guest/Bridge/ProgAlData.lean
+/lean_vm/LeanVM/Guest/Bridge/IdxData.lean
 /lean_vm/LeanVM/Guest/CoreMode/AlignOk/
 /lean_vm/LeanVM/Guest/CoreMode/Gen/
+/lean_vm/LeanVM/Guest/CoreMode/GenHL/
 /lean_vm/LeanVM/Guest/CoreMode/GenW/
-/lean_vm/LeanVM/Guest/CoreMode/GenWL/
 /lean_vm/LeanVM/Guest/CoreMode/GlueA/
 /lean_vm/LeanVM/Guest/CoreMode/GlueC/
 /lean_vm/LeanVM/Guest/CoreMode/GlueE/

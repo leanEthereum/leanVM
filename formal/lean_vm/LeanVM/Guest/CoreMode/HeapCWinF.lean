@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.HeapCWin
 /-!
 # The heap check of a function body in windows
 
-`HeapCWin` splits a loop helper's pass; this is the same for a function with `term = []`, whose check is
+A function with `term = []` (no loop helper: those take the lean items) has the check
 `(chkC X f.body S₀).isSome`. The body splits at cut points `a₀ = 0 < … < aₙ = N`: each window (`winOkF`) decides
 that the statements `aᵢ` to `aᵢ₊₁ - 1` have no top-level `ret` (a `ret` inside an arm is fine: the pass returns
 `st.nextT` there and joins), name no ghost value, and take the pass from `Sᵢ` to `Sᵢ₊₁` (`chkC_append`). The head
@@ -39,7 +39,8 @@ theorem winOkF_spec {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCe
   simp only [winOkF, withCx_eq, Bool.and_eq_true, decide_eq_true_eq, ngL_eq, Bool.not_eq_true'] at h
   exact ⟨h.1.1, h.1.2, h.2⟩
 
-/-- **Consecutive windows** of the block `L`, as `winsOk`, by `winOkF`. -/
+/-- **Consecutive windows** of the block `L`: the cut points and the states there, each window (`winOkF`) the
+statements from one cut point to the next. -/
 def winsOkF (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (L : List Stmt) :
     List (ℕ × CSt) → Prop
   | (a, S) :: (b, S') :: l => winOkF pows sigOf f H ((L.drop a).take (b - a)) S S' = true ∧ a ≤ b ∧

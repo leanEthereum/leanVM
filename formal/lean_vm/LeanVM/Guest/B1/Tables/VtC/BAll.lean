@@ -8,14 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.BSels
-public import LeanVM.Guest.B1.Tables.VtC.BGlueGen
-public import LeanVM.Guest.B1.Tables.VtC.BTwin
 public import LeanVM.Guest.B1.Tables.VtC.BBc
 public import LeanVM.Guest.B1.Tables.VtC.InBuf
-public import LeanVM.Guest.B1.Tables.Vt.Fw
-public import LeanVM.Guest.B1.Selectors.IndexMleComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 
 /-!
 # The bus sides

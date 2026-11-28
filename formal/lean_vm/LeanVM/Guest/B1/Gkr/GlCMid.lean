@@ -7,11 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCHead
-public import LeanVM.Guest.B1.Gkr.GlCLoop
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+public import LeanVM.Guest.B1.Gkr.GlT
+public import LeanVM.Guest.B1.Sumcheck.Gkr
+public import LeanVM.Guest.B1.Gkr.EvalC
 
 /-!
 # A radix-four layer's middle, completely

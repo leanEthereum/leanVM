@@ -45,20 +45,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## One claim record -/
 
-theorem rcOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x k : V}
-    (h : rcOf atoms x = some k) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
-    ∃ y t1 t2 : E, LoadHolds rd (σ x) 0 t1 ∧ σ k = σ x * y ∧ LoadHolds rd y 0 t2 := by
-  obtain ⟨a, ha, hs⟩ := List.exists_of_findSome?_eq_some h
-  have := hat a ha
-  cases a <;> simp only [reduceCtorEq] at hs
-  rename_i x' y t1 t2 k'
-  split at hs
-  · rename_i hd
-    obtain rfl := Option.some.inj hs
-    subst hd
-    exact ⟨σ y, σ t1, σ t2, this⟩
-  · exact absurd hs (by simp)
-
 theorem loadOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x p : V} {off : ℕ}
     (h : loadOf atoms x = some (p, off)) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
     LoadHolds rd (σ p) off (σ x) := by

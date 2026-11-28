@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Main.SphincsAtP
 public import LeanVM.Guest.B1.Main.RawPushes
 public import LeanVM.Guest.B1.Main.DupPops
 public import LeanVM.Guest.B1.Da.DaPops
+public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 
 /-!
 # `main`'s loops with their pops

@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Da.LevelsTab
 public import LeanVM.Guest.B1.Fwd.Canon
+public import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_levels__L»
 

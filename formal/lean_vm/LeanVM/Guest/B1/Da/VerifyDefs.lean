@@ -110,9 +110,21 @@ def wsLeaf (h : ℕ) : V := if h = 0 then .n (val% «da_weights» "s1.u0.s0#1") 
 /-- `da_weights`' block (its body but the final `ret`). -/
 noncomputable def wsP : List Stmt := (Fn.body fn% «da_weights»).dropLast
 
+/-- Where column `h`'s statements start in `wsP`: after the buffer's hint, column `0`'s three, then
+five a column. -/
+def wsAt (h : ℕ) : ℕ := if h = 0 then 1 else 5 * h - 1
+
+/-- Column `h`'s statements: the five from `wsAt h`, so that a column's check reads them, not the
+whole block. -/
+noncomputable def wsCol (h : ℕ) : List Stmt := (wsP.drop (wsAt h)).take 5
+
+theorem mem_wsP_of_wsCol {h : ℕ} {s : Stmt} (hs : s ∈ wsCol h) : s ∈ wsP :=
+  List.mem_of_mem_drop (List.mem_of_mem_take hs)
+
 /-- **`da_weights(top_leaves, cell_factors, zs, offsets)`, checked**: its buffer `weights` (`.n 4`),
-then per column `h < 128` the leaf `top_leaves[h]` (`wsLeaf h`), the offsets' pointer
-`wsOff h = wsOff (h-1)·g^7`, `da_expand__L6_L7` on them, its result at `weights[h]`. -/
+then per column `h < 128`, in its statements (`wsCol h`), the leaf `top_leaves[h]` (`wsLeaf h`), the
+offsets' pointer `wsOff h = wsOff (h-1)·g^7`, `da_expand__L6_L7` on them, its result at
+`weights[h]`. -/
 noncomputable def wsOk : Bool :=
   let P := wsP
   let A := atomsIn P
@@ -120,9 +132,11 @@ noncomputable def wsOk : Bool :=
   stmtsEqb (Fn.body fn% «da_weights») (P ⧺ [.ret [.n (val% «da_weights» "s2#0")]]) && P.all Stmt.flat &&
   A.any (isCopyAt (.n (val% «da_weights» "s2#0")) (.n (val% «da_weights» "weights"))) &&
   (List.range 128).all fun h =>
-    hasCall P "da_expand__L6_L7" [wsLeaf h, .n (val% «da_weights» "cell_factors"), .n (val% «da_weights» "zs"), wsOff h] [.n (4 * h + 6)] &&
-    A.any (isLoadAt (wsLeaf h) (.n (val% «da_weights» "top_leaves")) h) && A.any (isLoadAt (.n (4 * h + 6)) (.n (val% «da_weights» "weights")) h) &&
-    (h == 0 || (A.any (isConstAt (.n (4 * h + 4)) 128 0) && isMul A (wsOff h) (wsOff (h - 1)) (.n (4 * h + 4))))
+    let C := wsCol h
+    let B := atomsIn C
+    hasCall C "da_expand__L6_L7" [wsLeaf h, .n (val% «da_weights» "cell_factors"), .n (val% «da_weights» "zs"), wsOff h] [.n (4 * h + 6)] &&
+    B.any (isLoadAt (wsLeaf h) (.n (val% «da_weights» "top_leaves")) h) && B.any (isLoadAt (.n (4 * h + 6)) (.n (val% «da_weights» "weights")) h) &&
+    (h == 0 || (B.any (isConstAt (.n (4 * h + 4)) 128 0) && isMul B (wsOff h) (wsOff (h - 1)) (.n (4 * h + 4))))
 
 /-! ## The body -/
 

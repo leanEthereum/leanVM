@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.Bridge.AlignDefs
 public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.B2C.CplRun
+public import LeanVM.Guest.B2C.FnIdx
 public import LeanVM.Guest.CheckSplit
 public import LeanVM.Guest.Bytecode
 

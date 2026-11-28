@@ -17,8 +17,8 @@ public import LeanVM.Guest.B1.Main.VsDeployedE
 /-!
 # `main` within the deployed budget, every node exact
 
-`MainExactHyp`: at the deployed instance, `main_loop2`, `main_loop3` and the children's loop complete by trees of their predicates
-whose every node is exact (`MainGoalsRE`).
+`MainExactHyp` (`ClosedDefs.lean`): at the deployed instance, `main_loop2`, `main_loop3` and the children's loop complete by
+trees of their predicates whose every node is exact (`MainGoalsRE`).
 `mainCompletePE_deployed`: `MainCompletePE` within the deployed budget, from it; `aggregate_claims` by `mainGoalsRR_agE`, the other callees exact for free, the children's
 loop's route R form its E form's.
 
@@ -42,15 +42,6 @@ open LeanVM.Guest.B1.Main (VerifySubGoalsTBR ChildListGoalsTBR hKid hMonoX hMono
 open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
-
-/-- **The families still open, every node exact**: at the deployed instance, `main_loop2`, `main_loop3` and the children's loop
-complete by trees of their predicates whose every node is exact on the memory. -/
-def MainExactHyp : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
-    B1.Main.MainGoalsRE B2C.fs B2C.cert 0 seed s w Count.wSK
-      (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
-        (deployedVsT w) s w (mainPopsD seed s w))
-      (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
 
 /-- **`main` is complete within the deployed budget with its pops, every node exact**, given the E forms of
 `main_loop2`, `main_loop3` and the children's loop (`MainExactHyp`). -/
