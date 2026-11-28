@@ -189,10 +189,10 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 46 | `<verifier::hash::Digest>::from_halves` | 61 | A | Table/Hash `digestFromHalves` | none |
 | 56 | `<verifier::hash::Digest>::halves` | 19 | A | Table/Hash `digestHalves`; with memcpy: Table/HashP8P1 `digestHalves` | none |
-| 114 | `verifier::hash::keccak_f` | 391 | C | Spec/Hash/KeccakF | - |
+| 114 | `verifier::hash::keccak_f` | 391 | A | Table/HashP8P2 `keccakFW` (windowed, `Proof/Bridge/KeccakFW`), from the functional total contract `keccakFT2` (`Proof/Hash/KeccakF/`) | env; keccak tables (`Final/EnvFacts` `hk`); the windows-free `KeccakF.spec`, which `duplex` (113) and `Table/TranscriptP8P1` take as a hypothesis, is not proved |
 | 122 | `verifier::hash::keccak_hash` | 136 | C | Spec/Hash/Keccak (false: Table/DigestScratch); use KeccakHash.specS (Spec/Hash/DigestStack) | - |
-| 123 | `verifier::hash::xor_block` | 430 | C | Spec/Hash/Keccak; use XorBlock.specR (Spec/Hash/XorBlockR): block owned, apart from its stack | - |
-| 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/Hash `digestWords`; with memcpy: Table/HashP8P1 `digestWords` | none |
+| 123 | `verifier::hash::xor_block` | 430 | A | Table/HashP8P2 `xorBlock`, under the corrected contract `XorBlock.specR` (`Spec/Hash/XorBlockR`, the block `Owned`; `XorBlock.spec` is false: `Table/XorBlockScratch`) | none |
+| 144 | `<verifier::hash::Digest>::words` | 3 | A | Table/HashP8P1 `digestWords` (windows-free, with memcpy proved); Table/HashP8P2 `digestWordsW` (windowed, `Proof/Bridge/DigestWordsW`); Table/Hash `digestWords` (over memcpy (223)) | none |
 
 ### Verifier.Keccak (A 1/196, C 1/132, D 3/1315)
 
