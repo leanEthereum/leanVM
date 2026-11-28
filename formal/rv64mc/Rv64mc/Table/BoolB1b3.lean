@@ -15,11 +15,14 @@
   * `eSumRangeB`: `verify_layer`'s projected term (`E::sum` 32) with no abort under `ESumRangeB.Room`
     (`ESumRangeB.SumSafeB`), over the clmul table, `RMFE_PROJECT` (`ht`) and `BoolB1b.eSumProjectB`; with no
     `hnext`. It keeps `NEXT` (`eSumRangeW`).
+  * `eSumLaneB`: `verify_layer`'s bit-position sum (`E::sum` 27) with no abort under `ESumLaneB.LaneOk`
+    (`ESumLaneB.SumSafeB`), over the clmul table and `BoolB1b.dotB`; it keeps `NEXT` (`eSumLaneW`).
 
   ## Main results
 
   * `powersB`, `powersW`, `concatVecEB`, `concatVecEW`, `concatSliceEB`, `concatSliceEW`,
-    `stackPointB`, `stackPointW`, `eSumRangeB`, `eSumRangeW`
+    `stackPointB`, `stackPointW`, `eSumRangeB`, `eSumRangeW`,
+    `eSumLaneB`, `eSumLaneW`
 -/
 
 import Rv64mc.Table.BoolB1a4
@@ -29,6 +32,7 @@ import Rv64mc.Proof.Runtime.ConcatVecEB
 import Rv64mc.Proof.Runtime.ConcatSliceEB
 import Rv64mc.Proof.Multilinear.StackPointB
 import Rv64mc.Proof.Field.ESumRangeB
+import Rv64mc.Proof.Field.ESumLaneB
 
 namespace Rv64mc.Table.BoolB1b3
 
@@ -122,6 +126,23 @@ theorem eSumRangeW (hd : FieldT.ClmulTable env)
   HoldsT.within (Pre := ESumRangeB.SumPreB) (B := fun _ _ => 0) (eSumRangeB env hd ht)
     (fun hE => eSumRangeB (env.lowerHeap hE) hd ht) fun _ _ _ _ _ h hE => ESumRangeB.preB_lower h hE
 
+omit hnext in
+/-- **`verify_layer`'s bit-position sum with no abort** (function 27). -/
+theorem eSumLaneB (hd : FieldT.ClmulTable env) :
+    ESumLaneB.SumSafeB env (liftProg fns) Idx.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3
+      Needs.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3 :=
+  ESumLaneB.total env _ _ _ Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3.tmpl_eq
+    Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3.wf (by decide) (by decide) (BoolB1b.dotB env hd)
+    (FieldT.eMul env hd)
+
+omit hnext in
+theorem eSumLaneW (hd : FieldT.ClmulTable env) :
+    HoldsT env (liftProg fns) Idx.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3
+      Needs.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3 (ESumLaneB.SumPreB env)
+      (fun _ m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + 0) :=
+  HoldsT.within (Pre := ESumLaneB.SumPreB) (B := fun _ _ => 0) (eSumLaneB env hd)
+    (fun hE => eSumLaneB (env.lowerHeap hE) hd) fun _ _ _ _ _ h hE => ESumLaneB.preB_lower h hE
+
 end Rv64mc.Table.BoolB1b3
 
 /-- info: 'Rv64mc.Table.BoolB1b3.powersB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -163,3 +184,11 @@ end Rv64mc.Table.BoolB1b3
 /-- info: 'Rv64mc.Table.BoolB1b3.eSumRangeW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1b3.eSumRangeW
+
+/-- info: 'Rv64mc.Table.BoolB1b3.eSumLaneB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b3.eSumLaneB
+
+/-- info: 'Rv64mc.Table.BoolB1b3.eSumLaneW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1b3.eSumLaneW
