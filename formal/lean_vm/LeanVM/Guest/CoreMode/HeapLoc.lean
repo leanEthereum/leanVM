@@ -87,6 +87,7 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
 | 5 | `idx` | `R[r1]`, `F[r2]` live; `c = base * J^S` (`M[r3]`, offsets); `F[r2] = (J, R.hi)`; `R.lo` is `0` or `J`, or `F[r4] = (R.lo, J + 1)` | idem |
 | 6 | `cov` | the run `Q = (c, r3, J, X)` inside `R[r1]` (bounds by `lv`, `hv`, below) | (calls, not yet) |
 | 30 | `pfr` | `Q[r1]`, `W[r2]` live; `W[r2]`'s word value `Y - 1`, `c` its base shifted below `Q[r1]`'s count | a witness of the cell `c`, past the word at a cell of the pointer run `Q[r1]`: `W[r2]`'s cell one of the run's by the witness next (`Ex.mem`) |
+| 31 | `prep` | `c = Q * J^S` (`M[r3]`, offsets), `Q` the base of `R[r1]` (live) less its stride `S`, its lower bound `0` (`hv` 0, 1) or `1` (`hv = 2`); `J` below its upper bound plus one: `F[r2] = (J, hi + 1)` (`hv = 0`), or the same bases, a lower offset, `hi`'s exponent by `F[r2]`, `J`'s by `F[r4]` unless `J = hi` (`hasExp`) | a witness of the cell `c`: those of `Q` (and `Q + S`, `hv = 2`) next |
 | 18 | `perm` | nothing | a witness of the cell `c`: residual `r2`, on the path, is `subP` of `c` among cells (`permJ`), a witness of each next |
 | 27 | `pts` | nothing | in place of a `cov`: the run `(c, r3, J, X)`, constant bounds, then a witness of each of its cells in order (`ptsEx`, `ptsNext`); in place of a `qcov`: the pointer run `(c, r3, J, X)`, constant bounds, then each cell's pointer fact (kind 12, `Z` offsets, `ptsPEx`, `ptsPNext`) |
 | 7 | `load` | the cell `c` is the pointer's cell `+ r3` (`ptrIs`: `E[r1]` live, of value `r2`; `r1 = NONE`: the base `r2` `+ r3`), or (`lv = 1`) the constant `r3`, or (`lv = 2`) nothing (a product, its factors next). `r4 ≠ NONE`: `W[r4] = (c, X, Y)` | a `load d ptr r3`, `lv = 0`, `r2 = ptr`; `J = 1`: a witness of `c` follows; `J = 0`: not a read (`notRead`): `hv = 0`, `d` no read's key, `Z` keys of `K` below it; `hv = 1`, `d` key `Z`, its reads not naming `(ptr, r3)`. Or bit `r3 - off` of a `log2Ceil` of heap bits, `lv = 0`, `J = 1`. At a call or a return, a signature cell at the site (`sigCell`): a precondition or own guarantee (`J = 1`, a witness follows), a callee's guarantee `post[Z]` (`J = 0`). `W[r4]` the next `W` row, `X = defSc`, `Y` `0` or (a `load`) `d + 1`. At a loop's `ret`, `hv = 1` the exit slots, or an accumulated run's point (`hv = 0`) |
@@ -583,6 +584,25 @@ def dPf (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
         (Nat.blt r4 T.nPF && Nat.beq (lane T.PF (3 * r4)) c && Nat.ble (fld x 369 1048576) (lane T.PF (3 * r4 + 1)) &&
           live (lane T.PF (3 * r4 + 2)) p))
 
+/-- The word of the cell `m` has an exponent: `m` a constant, or a side of the fact `F[r]`, live at `p`. -/
+def hasExp (T : Tabs) (p r m : ℕ) : Bool :=
+  Nat.blt m 4294967296 ||
+    (Nat.blt r T.nF && live (lane T.F (3 * r + 2)) p && (Nat.beq (lane T.F (3 * r)) m || Nat.beq (lane T.F (3 * r + 1)) m))
+
+set_option linter.unusedVariables false in
+/-- Kind 31: the cell `c` is `Q * J^S`, `Q` the base of `R[r1]` (live) shifted back by its stride `S`, its lower bound
+`0` (`hv` 0, 1) or `1` (`hv = 2`); `J` at most its upper bound `hi`: `F[r2] = (J, hi + 1)` (`hv = 0`), or the same
+bases, a lower offset, `hi`'s exponent by `F[r2]`, `J`'s by `F[r4]` unless `J = hi`. -/
+def dPrep (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
+  natSeq (lane T.R (5 * r1)) fun rb => natSeq (lane T.R (5 * r1 + 1)) fun S => natSeq (lane T.R (5 * r1 + 3)) fun hi =>
+  natSeq (fld x 169 18446744073709551616) fun J => natSeq (fld x 301 16) fun hv =>
+    Nat.blt r1 T.nR && live (lane T.R (5 * r1 + 4)) p && Nat.beq (lane T.R (5 * r1 + 2)) (cond (Nat.beq hv 2) 1 0) &&
+      Nat.ble S (Nat.mod rb 4294967296) && isM T r3 c (Nat.sub rb S) J S &&
+      Nat.beq (Nat.mod c 4294967296) (Nat.add (Nat.sub (Nat.mod rb 4294967296) S) (Nat.mul S (Nat.mod J 4294967296))) &&
+      cond (Nat.beq hv 0) (Nat.blt (Nat.mod hi 4294967296) 4294967295 && isF T r2 p J (Nat.add hi 1))
+        (Nat.beq (Nat.div J 4294967296) (Nat.div hi 4294967296) && Nat.ble (Nat.mod J 4294967296) (Nat.mod hi 4294967296) &&
+          hasExp T p r2 hi && (Nat.beq J hi || hasExp T p (fld x 149 1048576) J))
+
 set_option linter.unusedVariables false in
 /-- Kind 30: the cell `c` is the word `Y - 1` of `W[r2]` (live) shifted by an offset below the count of `Q[r1]`
 (live). -/
@@ -751,7 +771,8 @@ def defItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
   (cond (Nat.beq k 28) (dPfd T x p r1 c r2 r3 X)
   (cond (Nat.beq k 29) (dQd T x p r1 c r2 r3 X)
   (cond (Nat.beq k 30) (dPfr T x p r1 c r2 r3 X)
-  (Nat.beq k 27 || Nat.beq k 18 || (Nat.beq k 17 && dSrc T x p r1 c r2 r3 X)))))))))))))))))))))
+  (cond (Nat.beq k 31) (dPrep T x p r1 c r2 r3 X)
+  (Nat.beq k 27 || Nat.beq k 18 || (Nat.beq k 17 && dSrc T x p r1 c r2 r3 X))))))))))))))))))))))
 
 /-- **One item**, against the tables. -/
 def item (T : Tabs) (x : ℕ) : Bool :=
@@ -1494,13 +1515,18 @@ def cellsEx (l : List CCell) (nx : Ex) : Ex :=
   | _ :: _ => .cells l nx
 
 /-- **A witness of the cell `cw`**, then `nx`: a read's witness (`witOne`), a cell among cells (kind 18), their
-witnesses next, or a cell past the word at a pointer run's cell (kind 30), that cell's membership next. -/
+witnesses next, a cell past the word at a pointer run's cell (kind 30), that cell's membership next, or a cell of a
+run extended by the points before it (kind 31), their witnesses next. -/
 def witAt (g : G) (fs : List Fr) (x cw : ℕ) (nx : Ex) : Option Ex :=
   cond (witOne g fs x cw) (some nx)
     (cond (Nat.beq (fld x 25 18446744073709551616) cw)
       (cond (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathOf fs) x).map fun l => cellsEx l nx)
         (cond (Nat.beq (Nat.mod x 32) 30)
-          (some (.mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx)) none)) none)
+          (some (.mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx))
+        (cond (Nat.beq (Nat.mod x 32) 31)
+          (natSeq (lane g.T.R (5 * fld x 89 1048576 + 1)) fun S =>
+            some (.pts (Nat.sub (lane g.T.R (5 * fld x 89 1048576)) S) S (cond (Nat.beq (fld x 301 16) 2) 2 1) nx))
+          none))) none)
 
 /-- A fact (kind 11), the next `F` row. -/
 def factOne (g : G) (q : ℕ) (c : Local.Ctx) (fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
