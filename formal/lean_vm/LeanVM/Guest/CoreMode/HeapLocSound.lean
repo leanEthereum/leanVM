@@ -152,7 +152,7 @@ theorem reads_of (W : Wk (gOf T pows sigOf f H) (bodyC H.dups f.body)) (he : ent
     {σ : Val} {es : List Ev} {vs : List V} (hw : Memory.walk σ f.body = .ret es vs) (hres : ResF H σ)
     (hG : ∀ q, (semOf sigOf H rd σ f).Runs q → (semOf sigOf H rd σ f).HM q → GoodAt T (semOf sigOf H rd σ f) q) :
     ReadsOkP sigOf H rd σ (f.params.map σ) es := by
-  obtain ⟨ht, hp, -, -, -, -, hK, hk⟩ := entryOk_parts he
+  obtain ⟨ht, hp, -, -, -, -, -, hK, hk⟩ := entryOk_parts he
   obtain ⟨h0, -, -⟩ := tabsOk_parts ht
   have key := readsOkP_of_pos (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) (ws0 := f.params.map σ) (p := 0)
     (ss := bodyC H.dups f.body) ⟨sizeL (bodyC H.dups f.body), 1048575, 0⟩ fun q s c' hat hr e hev hM ↦ ?_

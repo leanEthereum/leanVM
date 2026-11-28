@@ -105,18 +105,21 @@ theorem good_of (W : Wk (gOf T pows sigOf f H) (bodyC H.dups f.body)) (hW0 : W.F
     (hpw : pows.Ok) {rd : Reader} {σ : Val} (hterm : ∀ p ∈ H.sig.term, LtF (vw σ) (idxC p.1) (idxC p.2))
     (hS : (semOf sigOf H rd σ f).Ok) (hres : ResF H σ) (hgw : GwOk H.sig rd σ) {q : ℕ}
     (hr : (semOf sigOf H rd σ f).Runs q) (hm : (semOf sigOf H rd σ f).HM q) : GoodAt T (semOf sigOf H rd σ f) q := by
-  obtain ⟨ht, hp, hpre, hpr, hpp, hpq, -⟩ := entryOk_parts he
+  obtain ⟨ht, hp, hpre, hpr, hpp, hpq, hqr, -⟩ := entryOk_parts he
   obtain ⟨h0, -, hnW⟩ := tabsOk_parts ht
   have hW := pre_written (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) hpar
   have hP : ∀ k < T.nP, ∀ q, (semOf sigOf H rd σ f).Hd (.w (dec T (lane T.P k))) q := fun k hk q ↦
     HFact.w_preRow hpre hk (hW q)
-  have rows := rows_ok (S := semOf sigOf H rd σ f) W hnW hP
+  have hQR : ∀ r < T.nQR, ∀ q, (semOf sigOf H rd σ f).Hd (qrngOf T r) q := fun r hr q ↦
+    HFact.qrng_preRow h0 hpq hqr hr (hW q)
+  have rows := rows_ok (S := semOf sigOf H rd σ f) W hnW hP hQR
     (fun i hi r hr q ↦ (entry_rows h0 hpr hpp hpq (hW q) i hi r (hW0 ▸ hr)).1)
     (fun _ _ _ _ _ _ _ hf hE hrun ↦ fact_ok (S := semOf sigOf H rd σ f) W h0 hterm hres hf hE hrun)
     (fun _ _ _ _ _ hi hrc hd hG hrun hm ↦ def_ok W hS hgw hpw h0 hp hnW rfl rfl hi hrc hd hG hrun hm)
     (fun _ _ _ _ hrc hd hE hrun _ ↦ (ret_def (i := 0) W hp hnW rfl (by omega) hrc hd hE hrun).2)
+    (fun _ _ _ _ _ _ _ hea hE hA hrun ↦ eq_ok W hea hE hA hrun)
   exact goodAt_of (fun i hi r hrc hl ↦ (rows i hi r hrc).1 q (live_iff.mp hl).1 (live_iff.mp hl).2 hr hm)
-    fun k hk ↦ hP k hk q
+    (fun k hk ↦ hP k hk q) fun r hr ↦ hQR r hr q
 
 /-- **On a path of a body `okBody` accepts, the rows live at a position it runs hold there.** -/
 theorem body_good (h : okBody T pows sigOf f H n ends I = true) (hpw : pows.Ok) {rd : Reader} {σ : Val}

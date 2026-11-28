@@ -68,7 +68,7 @@ theorem pk3V_eq {d a b : V} {c : ℕ} (h : pk3V d a b c = true) :
 
 /-- What may be expected at an atom: nothing, witnesses, a join's sources. -/
 def ExA : Ex → Prop
-  | .rdef .. | .qdef .. | .witR .. | .witQ .. | .fac .. | .ptsP .. => False
+  | .rdef .. | .qdef .. | .witR .. | .runs .. | .witQ .. | .fac .. | .ptsP .. => False
   | .cells _ nx | .mem _ _ nx | .pts _ _ _ nx => ExA nx
   | _ => True
 
@@ -98,7 +98,7 @@ theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 
     cases one_view ho with
     | wit he => exact exA_witAt he trivial
     | pts hn he => exact exA_witAt he (exA_ptsNext hn ih)
-    | ptsR => exact ih.elim
+    | runs => exact ih.elim
     | ptsP => exact ih.elim
     | ptsQ => exact ih.elim
     | mem => exact ih
@@ -112,6 +112,7 @@ theorem path_atom {g : G} {q : ℕ} {a : Atom} {c : Ctx} {pp fs : List Fr} {cn0 
     | src => exact exA_srcEx ..
     | fact => trivial
     | base => trivial
+    | eqn => trivial
     | joinW => exact exA_srcEx ..
     | joinR => exact exA_srcEx ..
     | stmt _ _ _ hs h =>
@@ -186,7 +187,7 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hp : 
     (hM : prodsOk g.T = true) {i r q : ℕ} {a : Atom} {c : Ctx} (hi : i ≤ 6) (hd : DefAt W i r q (.atom a) c)
     (hG : GoodAt g.T S q) (hr : S.Runs q) : S.Hd (rowF g.T i r) (q + 1) := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, -, -, hxq, hpa, ho, e1, e2, -, h11, h13,
-    h16⟩ := hd
+    h16, h9⟩ := hd
   have hIx := W.hI x hx
   have hev : ∀ e, EvAt S.σ (.atom a) e → e.Holds S.rd S.σ := fun e he ↦ hS.ev hat hr he
   subst hxq
@@ -195,7 +196,7 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hp : 
   | witR => omega
   | witQ => omega
   | pts => omega
-  | ptsR => omega
+  | runs => omega
   | ptsP => omega
   | ptsQ => omega
   | mem => omega
@@ -207,6 +208,7 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hp : 
   | qdef => exact (path_atom hpa).elim
   | fact hk => exact absurd hk h11
   | base hk => exact absurd hk h13
+  | eqn hk hlv => exact absurd hlv (h9 hk)
   | joinW hk => exact absurd hk h16
   | joinR hk => exact absurd hk h16
   | stmt _ _ _ hs hst =>

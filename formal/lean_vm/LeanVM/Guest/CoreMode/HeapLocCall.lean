@@ -153,7 +153,7 @@ def ExSem (T : Tabs) (σ : Val) (P : PRun → Prop) (Pq : PRun → ℕ → Prop)
   | .rdef c0 S lo hi => P ⟨dec T c0, S, dec T lo, dec T hi⟩
   | .qdef c0 S lo hi k => Pq ⟨dec T c0, S, dec T lo, dec T hi⟩ k
   | .fac l acc fin nx => (dec T fin).valW (vw σ) = (dec T acc).valW (vw σ) * facW σ l → ExSem T σ P Pq nx
-  | .cells _ nx | .mem _ _ nx | .witR _ _ _ _ nx | .pts _ _ _ nx => ExSem T σ P Pq nx
+  | .cells _ nx | .mem _ _ nx | .witR _ _ _ _ nx | .pts _ _ _ nx | .runs _ _ _ _ _ _ nx => ExSem T σ P Pq nx
   | _ => True
 
 variable {T : Tabs} {S : Sem} {q : ℕ}
@@ -279,6 +279,20 @@ theorem exSem_ptsEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} 
   · cases h; exact hn
   · rw [natSeq_eq] at h; obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
 
+theorem exSem_runsNext {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S lo hi d n : ℕ} {nx e : Ex}
+    (h : runsNext c S lo hi d n nx = some e) (hn : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
+  unfold runsNext at h
+  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  · cases h; exact hn
+  · obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
+
+theorem exSem_witRV {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {g : G} {q : ℕ} {fs : List Fr}
+    {x c0 S lo hi : ℕ} {nx e : Ex} (h : WitRV g q fs x c0 S lo hi nx e) (hn : ExSem g.T σ P Pq nx) :
+    ExSem g.T σ P Pq e := by
+  cases h with
+  | pts _ _ _ _ _ he => exact exSem_ptsEx he hn
+  | _ => exact hn
+
 theorem exSem_pfuEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} (x : ℕ) {nx : Ex}
     (hn : ExSem T σ P Pq nx) : ExSem T σ P Pq (pfuEx x nx) := by
   unfold pfuEx
@@ -322,10 +336,10 @@ theorem exSem_one {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {so : O
   | stmt _ _ _ hs h => exact hstmt _ _ _ _ hs h
   | wit he => exact exSem_witAt he trivial
   | pts hn he => exact exSem_witAt he (exSem_pts hn hex)
-  | ptsR _ _ _ _ _ he => exact exSem_ptsEx he hex
+  | runs hn hw => exact exSem_witRV hw (exSem_runsNext hn hex)
   | ptsP _ _ _ he => exact exSem_pfuEx x (exSem_ptsP he)
   | ptsQ _ _ _ _ _ he => exact exSem_ptsPEx he
-  | witR => exact hex
+  | witR hw => exact exSem_witRV hw hex
   | mem => exact hex
   | cells => exact exSem_cellsEx hex
   | _ => trivial

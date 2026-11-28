@@ -21,7 +21,8 @@ Here the decoding (`dec`) and what each packed test says of it:
 * `valW_isM`: a product row, its merge walk passing (`prodsOk`), is an equation of words (`mergeGo_sound`);
 * `dec_isBase` (`isBase`), `dec_cellIs` (`cellIs`: a signature cell at the slots `slotV`), `valW_cellIs` and
   `valW_idxIs` (its word, at the parameters' and ghosts' words);
-* the entry rows: `preOk_spec`, `preROk_spec`.
+* the entry rows: `preOk_spec`, `preROk_spec`, the entry pointer runs' offset ranges (`qrng_preRow`);
+* a needed pointer run's offsets (`qNeed_spec`, `offsK`), a run against a residual's (`runC_valW`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -444,6 +445,24 @@ theorem rngGot_mem {l : List ℕ} {o : ℕ} (h : o < rngGot l) : o ∈ l := by
     have hl := isRange_spec hr
     exact hl ▸ List.mem_range'_1.mpr ⟨Nat.zero_le _, by omega⟩
 
+/-- **A run bound against a residual's index** (`idxV`): the same word. -/
+theorem idxV_valW (h0 : B0 T) {f : ℕ} {i : CIdx} (h : idxV T f i = true) (σ : Val) :
+    (dec T f).valW (vw σ) = (idxC i).valW (vw σ) := by
+  cases i with
+  | num n =>
+    simp only [idxV, Bool.and_eq_true] at h
+    rw [beq_t h.2, dec_const h0 (blt_t h.1)]
+    rfl
+  | val w => exact valW_cellV h σ
+  | mono cc => exact valW_cellV h σ
+
+/-- **A run against a residual's run** (`runC`): the same base word, stride and bound words. -/
+theorem runC_valW (h0 : B0 T) {c S lo hi : ℕ} {r : CRun} (h : runC T c S lo hi r = true) (σ : Val) :
+    (dec T c).valW (vw σ) = r.base.valW (vw σ) ∧ S = r.stride ∧
+      (dec T lo).valW (vw σ) = (idxC r.lo).valW (vw σ) ∧ (dec T hi).valW (vw σ) = (idxC r.hi).valW (vw σ) := by
+  simp only [runC, Bool.and_eq_true] at h
+  exact ⟨valW_cellV h.1.1.1 σ, beq_t h.1.1.2, idxV_valW h0 h.1.2 σ, idxV_valW h0 h.2 σ⟩
+
 /-- **A needed list's range** (`rngOf`), below `2^20`: its offsets those below it. -/
 theorem rngOf_lt {l : List ℕ} {Z : ℕ} (h : rngOf l = Z) (hZ : Z < 1048576) {o : ℕ} (ho : o ∈ l) : o < Z := by
   unfold rngOf at h
@@ -453,6 +472,49 @@ theorem rngOf_lt {l : List ℕ} {Z : ℕ} (h : rngOf l = Z) (hZ : Z < 1048576) {
     have hl := isRange_spec hr
     have := (List.mem_range'_1.mp (show o ∈ List.range' 0 l.length from hl ▸ ho)).2
     omega
+
+/-- The offsets `[k / 2^20, k % 2^20)` a pointer run's coverage `k` names (`qNeed`, kind 26's `Vl * 2^20 + Z`). -/
+def offsK (k : ℕ) : List ℕ := List.range' (k / 1048576) (k % 1048576 - k / 1048576)
+
+theorem offsK_of_lt {k : ℕ} (h : k < 1048576) : offsK k = List.range k := by
+  rw [offsK, Nat.div_eq_of_lt h, Nat.mod_eq_of_lt h, Nat.sub_zero, List.range_eq_range']
+
+theorem offsK_pk {a b : ℕ} (hb : b < 1048576) : offsK (a * 1048576 + b) = List.range' a (b - a) := by
+  rw [offsK, show (a * 1048576 + b) / 1048576 = a by omega, show (a * 1048576 + b) % 1048576 = b by omega]
+
+/-- **A needed pointer run's offsets** (`qNeed`), unless the sentinel `2^52`: the offsets its value names. -/
+theorem qNeed_spec {l : List ℕ} (h : qNeed l < 4503599627370496) : l = offsK (qNeed l) := by
+  unfold qNeed at h ⊢
+  revert h
+  cases h0 : (isRange l 0 && Nat.blt l.length 1048576)
+  · simp only [Bool.cond_false]
+    cases l with
+    | nil => intro h; simp only at h; omega
+    | cons a t =>
+      cases ha : (isRange (a :: t) a && Nat.blt (a + (a :: t).length) 1048576)
+      · intro h; simp only [ha, Bool.cond_false] at h; omega
+      · intro _
+        simp only [ha, Bool.cond_true]
+        simp only [Bool.and_eq_true] at ha
+        rw [offsK_pk (blt_t ha.2), Nat.add_sub_cancel_left]
+        exact isRange_spec ha.1
+  · intro _
+    simp only [Bool.cond_true]
+    simp only [Bool.and_eq_true] at h0
+    rw [offsK_of_lt (blt_t h0.2), List.range_eq_range']
+    exact isRange_spec h0.1
+
+/-- **A list's range** (`rngAB`): each offset of `[a, b)` in the list. -/
+theorem rngAB_mem {l : List ℕ} {o : ℕ} (h : o ∈ List.range' (rngAB l).1 ((rngAB l).2 - (rngAB l).1)) : o ∈ l := by
+  unfold rngAB at h
+  match l, h with
+  | a :: t, h =>
+    cases ha : isRange (a :: t) a
+    · simp only [ha, Bool.cond_false, List.range'_zero, Nat.sub_self] at h; cases h
+    · simp only [ha, Bool.cond_true, Nat.add_sub_cancel_left] at h
+      rw [isRange_spec ha]
+      exact h
+  | [], h => simp at h
 
 theorem ptrSet_mono {rd : Reader} {a x : K} {l l' : List ℕ} (h : ∀ o ∈ l, o ∈ l') (hx : PtrSet rd a l x) :
     PtrSet rd a l' x := by
@@ -468,6 +530,13 @@ def qrOf (T : Tabs) (r : ℕ) : PRun :=
 
 /-- The pointer run a `Q` row names: at each cell of its run, the cells at the offsets `[0, k)` past its word. -/
 def qOf (T : Tabs) (r : ℕ) : HFact := .ptrRun (qrOf T r) (List.range (lane T.Q (6 * r + 4)))
+
+/-- The offsets `[a, b)` of the `QR` row `r`. -/
+def qrOffs (T : Tabs) (r : ℕ) : List ℕ := List.range' (lane T.QR (2 * r)) (lane T.QR (2 * r + 1) - lane T.QR (2 * r))
+
+/-- An entry pointer run's offset range (`QR` row `r`): at each cell of `Q[r]`'s run, the cells at the offsets
+`[a, b)` past its word written. -/
+def qrngOf (T : Tabs) (r : ℕ) : HFact := .ptrRun (qrOf T r) (qrOffs T r)
 
 theorem prePOk_rec {m gh : ℕ} : ∀ (preP : List (CCell × List ℕ)) (k : ℕ),
     List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
@@ -529,6 +598,39 @@ theorem HFact.ptrRun_preRow (h0 : B0 T) {m : ℕ} {G : HSig} (h : preQOk T m G.g
     rw [hs] at this
     exact this
   · exact ptrSet_mono (fun o ho ↦ rngGot_mem (hn ▸ List.mem_range.mp ho)) hx
+
+theorem preQROk_rec : ∀ (prePR : List (CRun × List ℕ)) (k : ℕ),
+    List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
+      (fun p _ r k ↦ Nat.beq (lane T.QR (2 * k)) (rngAB p.2).1 && Nat.beq (lane T.QR (2 * k + 1)) (rngAB p.2).2 &&
+        r (k + 1)) prePR k = true →
+    ∀ i p, prePR[i]? = some p → lane T.QR (2 * (k + i)) = (rngAB p.2).1 ∧ lane T.QR (2 * (k + i) + 1) = (rngAB p.2).2
+  | [], _, _, _, _, hc => by cases hc
+  | q :: prePR, k, h, i, c, hc => by
+    simp only [Bool.and_eq_true] at h
+    cases i with
+    | zero => cases hc; exact ⟨beq_t h.1.1, beq_t h.1.2⟩
+    | succ i => rw [show k + (i + 1) = k + 1 + i by omega]; exact preQROk_rec prePR (k + 1) h.2 i c hc
+
+/-- **An entry pointer run's offset range holds** (`preQROk`) where the own preconditions are written. -/
+theorem HFact.qrng_preRow (h0 : B0 T) {m : ℕ} {G : HSig} (h : preQOk T m G.ghosts G.prePR = true)
+    (hr : preQROk T G.prePR = true) {k : ℕ} (hk : k < T.nQR) {rd : Reader} {σ : Val} {W : K → Prop}
+    (hW : ∀ x, PreSet rd G (slotsOf σ m G) x → W x) : (qrngOf T k).Holds rd W σ := by
+  simp only [preQROk, Bool.and_eq_true] at hr
+  have hk' : k < G.prePR.length := by have := beq_t hr.1; omega
+  obtain ⟨p, hkp⟩ : ∃ p, G.prePR[k]? = some p := ⟨G.prePR[k], List.getElem?_eq_getElem hk'⟩
+  have := preQOk_rec G.prePR 0 h k p hkp
+  rw [Nat.zero_add] at this
+  obtain ⟨hb, hs, hl, hh, -, -⟩ := this
+  have hab := preQROk_rec G.prePR 0 hr.2 k p hkp
+  rw [Nat.zero_add] at hab
+  refine fun a ha x hx ↦ hW x (.inr (.inr ⟨p, List.mem_of_getElem? hkp, a, ?_, ?_⟩))
+  · have := (runSet_congr (valW_cellIs hb σ G le_rfl) (valW_idxIs h0 hl σ G le_rfl) (valW_idxIs h0 hh σ G le_rfl)
+      (S := lane T.Q (6 * k + 1))).mp ha
+    rw [hs] at this
+    exact this
+  · refine ptrSet_mono (fun o ho ↦ rngAB_mem ?_) hx
+    rw [← hab.1, ← hab.2]
+    exact ho
 
 /-! ## Scopes -/
 

@@ -61,9 +61,11 @@ theorem item_def {x : ℕ} (h : item T x = true) (hk : 7 ≤ x % 32) :
 theorem entryOk_parts {n m : ℕ} {H : HCert} (h : entryOk T n m H = true) :
     tabsOk T n = true ∧ prodsOk T = true ∧ preOk T m H.sig.pre = true ∧
       preROk T m H.sig.ghosts H.sig.preR = true ∧ prePOk T m H.sig.ghosts H.sig.preP = true ∧
-      preQOk T m H.sig.ghosts H.sig.prePR = true ∧ T.nK = H.reads.length ∧ keysGo T H.reads 0 0 = true := by
+      preQOk T m H.sig.ghosts H.sig.prePR = true ∧ preQROk T H.sig.prePR = true ∧ T.nK = H.reads.length ∧
+      keysGo T H.reads 0 0 = true := by
   simp only [entryOk, Bool.and_eq_true] at h
-  exact ⟨h.1.1.1.1.1.1.1, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, beq_t h.1.2, h.2⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨ht, hp⟩, hpre⟩, hr⟩, hpp⟩, hq⟩, hqr⟩, hk⟩, hkg⟩ := h
+  exact ⟨ht, hp, hpre, hr, hpp, hq, hqr, beq_t hk, hkg⟩
 
 /-- **What `tabsOk` checks.** -/
 theorem tabsOk_parts {n : ℕ} (h : tabsOk T n = true) : B0 T ∧ n < 1048575 ∧ T.nW ≤ 1048575 := by

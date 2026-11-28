@@ -15,7 +15,8 @@ public import LeanVM.Guest.CoreMode.HeapLocRows
 A fact row `F[r] = (a, b)` (`factOf`: `a`'s exponent below `b`'s, or `a`'s exponent, under a guard) is established
 at a site by its item (kind 11, `dFact`, `factJ`), from the `E` rows live there (`GoodE`) and the branch conditions
 of the frames around it (`pathOf_ok`, where the site runs) with its guard's value nonzero (`factPath`): `fact_ok`
-(`lt_ok`, `ex_ok`), `rows_ok`'s `hfact`.
+(`lt_ok`, `ex_ok`), `rows_ok`'s `hfact`. A zero arm's equation (kind 9, `lv = 1`) likewise, from the `E` rows before
+it and the `A` rows live at its site: `eq_ok`, `rows_ok`'s `heq`.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -286,6 +287,51 @@ theorem fact_ok {g : G} (W : Wk g S.ss) (h0 : B0 g.T)
       show (0 + 2 * fld x 305 18446744073709551616) % 2 = 0 by omega]
     simp only [↓reduceIte]
     exact guardF_intro fun hg ↦ lt_ok h0 hterm hres (hP hg) hE hxq hJ h4 h
+
+theorem pk3_dec {a b d : ℕ} (ha : a < 2097152) (hb : b < 2097152) :
+    pk3 a b d % 2097152 = a ∧ pk3 a b d / 2097152 % 2097152 = b ∧ pk3 a b d / 4398046511104 = d := by
+  unfold pk3; omega
+
+/-- **A zero arm's equation holds where it is established** (kind 9, `lv = 1`, `EqAt`): `A[r3]` says the path's
+`zero J` is the sum of the two values, so they are one word (characteristic 2), the second's by the `E` row before. -/
+theorem eq_ok {g : G} (W : Wk g S.ss) {r : ℕ} {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {x : ℕ}
+    (hea : EqAt W r q so c pp fs x) (hE : ∀ r' < r, live (lane g.T.E (3 * r' + 2)) q = true → S.Hd (envOf g.T r') q)
+    (hA : ∀ r' < g.T.nA, live (lane g.T.A (2 * r' + 1)) q = true → S.Hd (sumOf g.T r') q) (hrun : S.Runs q) :
+    S.Hd (envOf g.T r) q := by
+  obtain ⟨hsite, hx, hk, hlv, hxq, h89, h109, hz⟩ := hea
+  have hpath : ∀ cd ∈ pathOf fs, cd.Holds S.σ := by
+    rcases hsite with ⟨s, rfl, -, -, -, hin⟩ | ⟨-, -, -, -, -, rfl⟩
+    · exact pathOf_ok hin hrun
+    · intro cd hcd; cases hcd
+  have h := def_copy (item_k (W.hI x hx) hk (by omega))
+  rw [hxq, h89] at h
+  simp only [dCopy, natSeq_eq, hlv, show Nat.beq 1 1 = true from rfl, Bool.not_true, Bool.false_or,
+    Bool.and_eq_true, Bool.or_eq_true, nmod, ndiv] at h
+  obtain ⟨⟨⟨⟨⟨-, -⟩, h3⟩, h4⟩, h5⟩, ⟨⟨⟨hJ, hc⟩, hr3⟩, hlA⟩, hpk⟩ := h
+  obtain ⟨cd, hcd, hcb⟩ := List.any_eq_true.mp hz
+  obtain rfl := CCond.beq_eq hcb
+  have h0 : vw S.σ (fld x 169 18446744073709551616) = 0 := hpath _ hcd
+  obtain ⟨-, hv2, hl2⟩ := isE_spec h4
+  have hb := HFact.env_valW (hE _ h109 hl2)
+  rw [hv2] at hb
+  have hJ := blt_t hJ; have hc := blt_t hc
+  have hsum : ∀ u v, lane g.T.A (2 * fld x 129 1048576) = pk3 (fld x 169 18446744073709551616) u v →
+      u < 2097152 → vw S.σ u + vw S.σ v = 0 := fun u v he hu ↦ by
+    have hs : vw S.σ (lane g.T.A (2 * fld x 129 1048576) % 2097152) =
+        (baseC (lane g.T.A (2 * fld x 129 1048576) / 2097152 % 2097152)).valW (vw S.σ) +
+          (baseC (lane g.T.A (2 * fld x 129 1048576) / 4398046511104)).valW (vw S.σ) := hA _ (blt_t hr3) hlA
+    obtain ⟨e1, e2, e3⟩ := pk3_dec hJ hu (d := v)
+    rw [he, e1, e2, e3, valW_baseC, valW_baseC, h0] at hs
+    exact hs.symm
+  have hab : vw S.σ (fld x 25 18446744073709551616 % 2097152) =
+      vw S.σ (fld x 25 18446744073709551616 / 2097152) := by
+    rcases hpk with hpk | hpk
+    · exact (add_eq_zero_iff_eq_neg.mp (hsum _ _ (beq_t hpk) (Nat.mod_lt _ (by norm_num)))).trans
+        (CharTwo.neg_eq _)
+    · exact ((add_eq_zero_iff_eq_neg.mp (hsum _ _ (beq_t hpk) (by omega))).trans (CharTwo.neg_eq _)).symm
+  refine HFact.env_of_valW ?_
+  rw [beq_t h3, beq_t h5, hab]
+  exact hb
 
 end
 

@@ -14,13 +14,15 @@ public import LeanVM.Guest.CoreMode.HeapLocSpec
 # The rows hold on their scopes
 
 A walk of a body (`Wk`) defines each row of `W`, `R`, `F`, `E`, `A`, `PF`, `Q` once (`walk_row_all`); its **origin**
-(`Org`) is an entry run, a base, a fact, a join, a row a statement defines (`DefAt`) or a frame run cell at a return,
-with a **key**: `0` for an entry run or a base, and, `N = 2^20`, `q·3N + N` for a fact or a frame run cell at `q`,
-`q·3N + N - 1 - b` for a join at `q` of a branch in the block from `b`, `q·3N + 2N` for a row defined at `q`. A row's
-key bounds its scope (`org_bound`), so what a row is established from has a smaller key: a defined row from the rows
-live at `q`, a fact or a frame run cell from the `E` rows live at `q`, a join from its sources, rows of its falling
-arms (each of a block starting past `b` and ending by `q`). `rows_ok`: so every row holds on its scope
-(`Sem.RowOk`), given what each defined row, fact and frame run cell is established from (`hdef`, `hfact`, `hfret`).
+(`Org`) is an entry run, a base, a fact, a join, a row a statement defines (`DefAt`), a frame run cell at a return
+or a zero arm's equation, with a **key**: `0` for an entry run or a base, and, `N = 2^20`, `q·3N + N` for a fact or a
+frame run cell at `q`, `q·3N + N - 1 - b` for a join at `q` of a branch in the block from `b`, `q·3N + 2N` for a row
+defined at `q`, `q·3N + r` for an equation at `q`, row `r` of `E`. A row's key bounds its scope (`org_bound`), so what
+a row is established from has a smaller key: a defined row from the rows live at `q`, a fact or a frame run cell from
+the `E` rows live at `q`, an equation from the `E` rows before it and the `A` rows live at `q`, a join from its
+sources, rows of its falling arms (each of a block starting past `b` and ending by `q`). `rows_ok`: so every row holds
+on its scope (`Sem.RowOk`), given what each defined row, fact, frame run cell and equation is established from
+(`hdef`, `hfact`, `hfret`, `heq`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -89,6 +91,10 @@ theorem def_prep (h : defItem T x 31 p r1 c = true) :
     dPrep T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
 
+theorem def_empty (h : defItem T x 27 p r1 c = true) (hlv : fld x 297 16 = 1) :
+    dEmpty T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
+  simp only [defItem, natSeq_eq, hlv, show Nat.beq 1 1 = true from rfl, Bool.not_true, Bool.false_or] at h; exact h
+
 theorem def_pfd (h : defItem T x 28 p r1 c = true) :
     dPfd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
   simp only [defItem, natSeq_eq] at h; exact h
@@ -136,12 +142,19 @@ def DefAt (W : Wk g ss) (i r q : ℕ) (s : Stmt) (c : Ctx) : Prop :=
     Path g q (some s) c (popF c.t (W.F q).fr).1 fs (cs (W.F q)) (curOf g s) .none L1 cn1 cu1 ex1 ∧
     one g q (guardAt (some s)) (siOf g q c (some s)) c (popF c.t (W.F q).fr).1 fs cn1 cu1 ex1 x = some (cn2, cu2, ex2) ∧
     ctr i cn1 = r ∧ ctr i cn2 = r + 1 ∧ Steps g q (some s) c (popF c.t (W.F q).fr).1 fs L2 cn2 cu2 ex2 cnE cuE ∧
-    x % 32 ≠ 11 ∧ x % 32 ≠ 13 ∧ x % 32 ≠ 16
+    x % 32 ≠ 11 ∧ x % 32 ≠ 13 ∧ x % 32 ≠ 16 ∧ (x % 32 = 9 → fld x 297 16 ≠ 1)
 
 /-- **Fact row `r` at the site `q`**: its item (kind 11) and justification. -/
 def FactAt (W : Wk g ss) (r q : ℕ) (so : Option Stmt) (c : Ctx) (pp fs : List Fr) (x : ℕ) : Prop :=
   Site ss W.F q so c pp fs ∧ x ∈ W.I0 ∧ x % 32 = 11 ∧ fld x 5 1048576 = q ∧ fld x 89 1048576 = r ∧
     factJ g (factPath x fs) x = true
+
+/-- **`E` row `r`, a zero arm's equation at the site `q`** (kind 9, `lv = 1`, `eqOne`): its item, citing an `E` row
+before it, the path having `zero J`. -/
+def EqAt (W : Wk g ss) (r q : ℕ) (so : Option Stmt) (c : Ctx) (pp fs : List Fr) (x : ℕ) : Prop :=
+  Site ss W.F q so c pp fs ∧ x ∈ W.I0 ∧ x % 32 = 9 ∧ fld x 297 16 = 1 ∧ fld x 5 1048576 = q ∧
+    fld x 89 1048576 = r ∧ fld x 109 1048576 < r ∧
+    (pathOf fs).any (CCond.beq (.zero (fld x 169 18446744073709551616))) = true
 
 /-- **The origin of row `r` of table `i`, with its key.** -/
 inductive Org (W : Wk g ss) : ℕ → ℕ → ℕ → Prop
@@ -158,6 +171,8 @@ inductive Org (W : Wk g ss) : ℕ → ℕ → ℕ → Prop
       Org W i r (q * 3145728 + 2097152)
   | fret {r q : ℕ} {vs : List V} {c : Ctx} : DefAt W 0 r q (.ret vs) c → scOf g.T 0 r = factSc q c →
       Org W 0 r (q * 3145728 + 1048576)
+  | eqn {r q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs : List Fr} {x : ℕ} : EqAt W r q so c pp fs x →
+      scOf g.T 3 r = factSc q c → Org W 3 r (q * 3145728 + r)
 
 /-! ## Origins -/
 
@@ -193,6 +208,7 @@ theorem path_exit {q : ℕ} {c : Ctx} {pp fs : List Fr} {cn0 : Cn} {cu0 : Cur} {
     · cases one_view ho with
       | fact => exact .inl rfl
       | base => exact .inl rfl
+      | eqn => exact .inl rfl
       | joinW => exact srcEx_cases ..
       | joinR => exact srcEx_cases ..
       | stmt _ _ _ hs => cases hs
@@ -295,7 +311,7 @@ theorem stmt_sc {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur} {x : ℕ} {c
     rw [← h25, ← hX]
     have h := def_copy (item_k hI hk (by omega))
     simp only [dCopy, Bool.and_eq_true] at h
-    exact beq_t h.1.1.1.2
+    exact beq_t h.1.1.1.1.2
   | const _ hk h25 hX =>
     refine .inl ?_
     obtain rfl := bump_idx (bump_e cn) hi he
@@ -380,8 +396,8 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
   cases one_view ho with
   | wit => omega
   | witR => omega
+  | runs => omega
   | pts => omega
-  | ptsR => omega
   | ptsP => omega
   | ptsQ => omega
   | mem => omega
@@ -427,6 +443,14 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
     obtain rfl : fld x 89 1048576 = r := h25.trans e1
     obtain ⟨-, h1, h2⟩ := defE_base (item_k hIx hk (by omega))
     exact ⟨0, .base h1 h2⟩
+  | eqn hk hlv h25 h109 hX hz =>
+    obtain rfl := bump_idx (bump_e cn1) hi (by rw [e1, e2])
+    obtain rfl : fld x 89 1048576 = r := h25.trans e1
+    refine ⟨_, .eqn ⟨hsite, hx, hk, hlv, hxq, rfl, by omega, hz⟩ ?_⟩
+    have h := def_copy (item_k hIx hk (by omega))
+    simp only [dCopy, Bool.and_eq_true] at h
+    show lane g.T.E (3 * fld x 89 1048576 + 2) = _
+    rw [beq_t h.1.1.1.1.2, hX]
   | joinW hk hf hemp hrest hX hlv h25 =>
     obtain rfl := bump_idx (bump_w cn1) hi (by rw [e1, e2])
     subst e1
@@ -452,21 +476,23 @@ theorem org_of (W : Wk g ss) (hnW : g.T.nW ≤ 1048575) {i r : ℕ} (hi : i ≤ 
     simp only [Bool.and_eq_true] at h'
     show lane g.T.R (5 * cn1.nR + 4) = _
     rw [← h25, beq_t h'.2, hX]
-  | stmt h11 h13 h16 hs hst' =>
+  | stmt h11 h13 h16 hs hst' h9 =>
     rcases hsite with ⟨s, rfl, hat, rfl, -, hin⟩ | ⟨-, rfl, -⟩
     · cases hs
       subst e1
       have hd : DefAt W i (ctr i cn1) q _ c := ⟨hat, fs, cn1, cu1, _, x, cn2, cu2, ex2, L1, L2, cnE, cuE, hin, hx, hL1,
-        hL2, hxq, hpa, ho, rfl, e2, hst, h11, h13, h16⟩
+        hL2, hxq, hpa, ho, rfl, e2, hst, h11, h13, h16, h9⟩
       rcases stmt_sc hIx hxq hst' hi e2 hr hnW with hsc | ⟨⟨vs, rfl⟩, rfl, hsc⟩
       · exact ⟨_, .dflt hd hsc⟩
       · exact ⟨_, .fret hd hsc⟩
     · cases hs
 
-/-- **A row's key bounds its scope**: by its first live position; an `E` row's from below; a `W` or `R` row ending
-in the body by its end and block. -/
+/-- **A row's key bounds its scope**: by its first live position; an `E` or `A` row's from below, but an equation's,
+by its row; a `W` or `R` row ending in the body by its end and block. -/
 theorem org_bound (W : Wk g ss) {i r k : ℕ} (h : Org W i r k) :
-    k ≤ sLo (scOf g.T i r) * 3145728 + 1048576 ∧ (i = 3 → k = 0 ∨ k + 1048576 ≤ sLo (scOf g.T i r) * 3145728) ∧
+    k ≤ sLo (scOf g.T i r) * 3145728 + 1048576 ∧ ((i = 3 ∨ i = 4) → k = 0 ∨
+      k + 1048576 ≤ sLo (scOf g.T i r) * 3145728 ∨
+        (i = 3 ∧ k = sLo (scOf g.T i r) * 3145728 + r ∧ r < 1048576)) ∧
       (i ≤ 1 → sHi (scOf g.T i r) ≤ sizeL ss →
         k + sBlk (scOf g.T i r) + 1 ≤ sHi (scOf g.T i r) * 3145728 + 1048576) := by
   have hn := W.hn
@@ -495,12 +521,19 @@ theorem org_bound (W : Wk g ss) {i r k : ℕ} (h : Org W i r k) :
     have hb := hd.1.blk
     obtain ⟨h1, h2, h3⟩ := scope_lanes (lo := q + 1) (hi := c.e) (b := c.a) (by omega) (by omega)
     rw [hsc, defSc, h1, h2, h3]
-    exact ⟨by omega, fun _ ↦ .inr (by omega), fun _ _ ↦ by omega⟩
+    exact ⟨by omega, fun _ ↦ by omega, fun _ _ ↦ by omega⟩
   | @fret _ q _ c hd hsc =>
     have hb := hd.1.blk
     obtain ⟨h1, h2, h3⟩ := scope_lanes (lo := q) (hi := c.e) (b := c.a) (by omega) (by omega)
     rw [hsc, factSc, h1, h2, h3]
     exact ⟨by omega, fun h ↦ by omega, fun _ _ ↦ by omega⟩
+  | @eqn _ q _ c _ _ x hea hsc =>
+    obtain ⟨hsite, -, -, -, -, h89, -⟩ := hea
+    obtain ⟨hq, he, -, -⟩ := hsite.bounds
+    have hr : r < 1048576 := h89 ▸ Nat.mod_lt _ (by norm_num)
+    obtain ⟨h1, -, -⟩ := scope_lanes (lo := q) (hi := c.e) (b := c.a) (by omega) (by omega)
+    rw [hsc, factSc, h1]
+    exact ⟨by omega, fun _ ↦ by omega, fun h ↦ by omega⟩
 
 /-- **A join's source** (kind 17, `lv = i`): a row of the join's table whose fact gives the join row's (a cell with no
 word for `W`), of the scope ending `c`. -/
@@ -547,9 +580,11 @@ theorem joinD {S : Sem} {t : ℕ} {br : Stmt} {ct : Ctx} (hat : S.At t br ct) (h
 /-- **Every row holds on its scope** (`Sem.RowOk`), given what holds everywhere (the preconditions' rows, the entry
 runs), what a fact is established from (`hfact`: the `E` rows live at its site, and the site run if it is a
 statement's), what a defined row is (`hdef`: the rows live at its statement) and what a frame run cell at a return
-is (`hfret`: the `E` rows live at the return, which runs). -/
+is (`hfret`: the `E` rows live at the return, which runs) and an equation (`heq`: the `E` rows before it and the
+`A` rows live at its site, which runs). -/
 theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
     (hP : ∀ k < g.T.nP, ∀ q, S.Hd (.w (dec g.T (lane g.T.P k))) q)
+    (hQR : ∀ r < g.T.nQR, ∀ q, S.Hd (qrngOf g.T r) q)
     (hE : ∀ i ≤ 6, ∀ r < ctr i (cs (W.F 0)), ∀ q, S.Hd (rowF g.T i r) q)
     (hfact : ∀ r q so c pp fs x, FactAt W r q so c pp fs x →
       (∀ r' < g.T.nE, live (lane g.T.E (3 * r' + 2)) q = true → S.Hd (envOf g.T r') q) → (so.isSome → S.Runs q) →
@@ -557,7 +592,11 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
     (hdef : ∀ i r q s c, i ≤ 6 → r < cnt g.T i → DefAt W i r q s c → GoodAt g.T S q → S.Runs q → S.HM (q + 1) →
       S.Hd (rowF g.T i r) (q + 1))
     (hfret : ∀ r q vs c, r < cnt g.T 0 → DefAt W 0 r q (.ret vs) c → GoodE g.T S q → S.Runs q → S.HM q →
-      S.Hd (rowF g.T 0 r) q) :
+      S.Hd (rowF g.T 0 r) q)
+    (heq : ∀ r q so c pp fs x, EqAt W r q so c pp fs x →
+      (∀ r' < r, live (lane g.T.E (3 * r' + 2)) q = true → S.Hd (envOf g.T r') q) →
+      (∀ r' < g.T.nA, live (lane g.T.A (2 * r' + 1)) q = true → S.Hd (sumOf g.T r') q) → S.Runs q →
+      S.Hd (envOf g.T r) q) :
     ∀ i ≤ 6, ∀ r < cnt g.T i, S.RowOk (rowF g.T i r) (scOf g.T i r) := by
   have hn : sizeL S.ss < 1048576 := by have := W.hn; omega
   suffices h : ∀ k i r, i ≤ 6 → r < cnt g.T i → Org W i r k → S.RowOk (rowF g.T i r) (scOf g.T i r) by
@@ -583,7 +622,7 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
       live (lane g.T.E (3 * r' + 2)) q = true → S.Hd (envOf g.T r') q := fun q hk hrq hm r' hr' hl ↦ by
     have hl' := live_iff.mp hl
     refine (below 3 r' (by omega) hr' fun k' hk' ↦ ?_).1 q hl'.1 hl'.2 hrq hm
-    have := (org_bound W hk').2.1 rfl
+    have := (org_bound W hk').2.1 (.inl rfl)
     have : sLo (scOf g.T 3 r') * 3145728 ≤ q * 3145728 := Nat.mul_le_mul_right _ hl'.1
     omega
   cases ho with
@@ -608,6 +647,12 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
         have hb := hd.1.blk
         obtain ⟨-, h2, -⟩ := scope_lanes (lo := q' + 1) (hi := c'.e) (b := c'.a) (by omega) (by omega)
         rw [show lane g.T.E (3 * r' + 2) = _ from hsc', defSc, h2] at this
+        omega
+      | @eqn _ q' _ c' _ _ _ hea hsc' =>
+        have := (live_iff.mp hl).2
+        obtain ⟨hq', he', -, -⟩ := hea.1.bounds
+        obtain ⟨-, h2, -⟩ := scope_lanes (lo := q') (hi := c'.e) (b := c'.a) (by omega) (by omega)
+        rw [show lane g.T.E (3 * r' + 2) = _ from hsc', factSc, h2] at this
         omega
   | @join _ _ q _ _ _ _ f L _ _ _ _ hi1 hz hsite hfp hrest hemp hsc hL hst =>
     obtain ⟨br, ct, hat, hbr, hq, hpa, hpe, hfe, hne, harms⟩ := hsite.popOk.join hfp hrest hemp
@@ -638,10 +683,27 @@ theorem rows_ok {S : Sem} (W : Wk g S.ss) (hnW : g.T.nW ≤ 1048575)
   | @dflt _ _ q s c hd hsc =>
     rw [hsc]
     exact Sem.rowOk_def hn hd.1 fun hrq hm ↦ hdef _ _ _ _ _ hi hr hd
-      (goodAt_of (liveAt q (by omega) hrq (hm.mono (by omega))) fun k hk ↦ hP k hk q) hrq hm
+      (goodAt_of (liveAt q (by omega) hrq (hm.mono (by omega))) (fun k hk ↦ hP k hk q) fun k hk ↦ hQR k hk q) hrq hm
   | @fret _ q _ c hd hsc =>
     rw [hsc]
     exact Sem.rowOk_fact hn hd.1 fun hrq hm ↦ hfret _ _ _ _ hr hd (liveE q le_rfl hrq hm) hrq hm
+  | @eqn _ q so c pp fs x hea hsc =>
+    rw [hsc]
+    have h109 := hea.2.2.2.2.2.2.1
+    rcases hea.1 with ⟨s, rfl, hat, -⟩ | ⟨rfl, rfl, rfl, -, -, rfl⟩
+    · refine Sem.rowOk_fact hn hat fun hrq hm ↦ heq _ _ _ _ _ _ _ hea (fun r' hr' hl ↦ ?_) (fun r' hr' hl ↦ ?_) hrq
+      · have hl' := live_iff.mp hl
+        refine (below 3 r' (by omega) (by have : r < g.T.nE := hr; omega) fun k' hk' ↦ ?_).1 q hl'.1 hl'.2 hrq hm
+        have := (org_bound W hk').2.1 (.inl rfl)
+        have : sLo (scOf g.T 3 r') * 3145728 ≤ q * 3145728 := Nat.mul_le_mul_right _ hl'.1
+        omega
+      · have hl' := live_iff.mp hl
+        refine (below 4 r' (by omega) hr' fun k' hk' ↦ ?_).1 q hl'.1 hl'.2 hrq hm
+        have := (org_bound W hk').2.1 (.inr rfl)
+        have : sLo (scOf g.T 4 r') * 3145728 ≤ q * 3145728 := Nat.mul_le_mul_right _ hl'.1
+        omega
+    · have h := hea.2.2.2.2.2.2.2
+      simp [pathOf] at h
 
 end
 

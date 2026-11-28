@@ -17,7 +17,7 @@ Against it, each item kind of `HLoc.item` (`HeapLoc.lean`) gives its conclusion:
 
 * `ptrIs_valW`: a pointer's cell (`ptrIs`), `side_valW`: a fact's side (`side`);
 * the witnesses (kinds 0 to 5, `witItem`): `witItem_w`, the cell `c` written; kind 6, `cov_run`, the run
-  `(c, r3, J, X)` written.
+  `(c, r3, J, X)` written; kind 26, `qcov_ptr`, the pointer run, its offsets within `Q[r1]`'s or `QR[r1]`'s.
 
 Some of the checker's tests add or subtract one on a cell (kind 5's lower bound `J + 1`, kind 6's `R.lo + 1`,
 `Q.hi - 1`, `R.hi + 1`): the checker asks that the offset does not carry into the id (`NC`).
@@ -84,7 +84,7 @@ def rowF (T : Tabs) : ℕ → ℕ → HFact
 /-- **The `E` rows live at `q` hold there.** -/
 def GoodE (T : Tabs) (S : Sem) (q : ℕ) : Prop := ∀ r < T.nE, live (lane T.E (3 * r + 2)) q = true → S.Hd (envOf T r) q
 
-/-- **The rows live at `q` hold there.** -/
+/-- **The rows live at `q` hold there**, the preconditions' rows, the entry pointer runs' ranges. -/
 structure GoodAt (T : Tabs) (S : Sem) (q : ℕ) : Prop where
   W : ∀ r < T.nW, live (lane T.W (3 * r + 1)) q = true → S.Hd (.wv (dec T (lane T.W (3 * r))) (lane T.W (3 * r + 2))) q
   R : ∀ r < T.nR, live (lane T.R (5 * r + 4)) q = true → S.Hd (.run (runOf T r)) q
@@ -94,6 +94,7 @@ structure GoodAt (T : Tabs) (S : Sem) (q : ℕ) : Prop where
   PF : ∀ r < T.nPF, live (lane T.PF (3 * r + 2)) q = true → S.Hd (pfOf T r) q
   Q : ∀ r < T.nQ, live (lane T.Q (6 * r + 5)) q = true → S.Hd (qOf T r) q
   P : ∀ k < T.nP, S.Hd (.w (dec T (lane T.P k))) q
+  QR : ∀ r < T.nQR, S.Hd (qrngOf T r) q
 
 /-- **An item's guard holds** (`Y`, `guardOk`): `0`, or `v + 1` where value `v` is nonzero. -/
 def Gd (S : Sem) (G : ℕ) : Prop := ∀ v, G = v + 1 → S.σ (V.n v) ≠ 0
@@ -112,7 +113,7 @@ theorem gd_guardOf {S : Sem} {cv : V} (h : ¬S.σ cv = 0) : Gd S (guardOf cv) :=
   · omega
 
 /-- The kinds that carry a guard (`guardOk`). -/
-def GdK (k : ℕ) : Prop := k = 3 ∨ k = 5 ∨ k = 6 ∨ k = 11 ∨ k = 26 ∨ k = 31
+def GdK (k : ℕ) : Prop := k = 3 ∨ k = 5 ∨ k = 6 ∨ k = 11 ∨ k = 18 ∨ k = 26 ∨ k = 31
 
 /-- **An item's guard holds**, if its kind `k` carries one. -/
 def GdX (S : Sem) (k x : ℕ) : Prop := GdK k → Gd S (fld x 305 18446744073709551616)
@@ -121,8 +122,8 @@ def GdX (S : Sem) (k x : ℕ) : Prop := GdK k → Gd S (fld x 305 18446744073709
 theorem gdX_of {S : Sem} {gq x : ℕ} (h : guardOk gq x = true) (hg : Gd S gq) : GdX S (x % 32) x := by
   intro hk
   have hk' : (Nat.beq (x % 32) 3 || Nat.beq (x % 32) 5 || Nat.beq (x % 32) 6 || Nat.beq (x % 32) 11 ||
-      Nat.beq (x % 32) 26 || Nat.beq (x % 32) 31) = true := by
-    unfold GdK at hk; rcases hk with hk | hk | hk | hk | hk | hk <;> simp [hk]
+      Nat.beq (x % 32) 18 || Nat.beq (x % 32) 26 || Nat.beq (x % 32) 31) = true := by
+    unfold GdK at hk; rcases hk with hk | hk | hk | hk | hk | hk | hk <;> simp [hk]
   simp only [guardOk, natSeq_eq, nmod, hk', Bool.not_true, Bool.false_or, Bool.or_eq_true] at h
   rcases h with h | h
   · rw [beq_t h]; exact gd_zero S
@@ -479,19 +480,25 @@ theorem def_qcov {x p r1 c : ℕ} (h : defItem T x 26 p r1 c = true) :
   simp only [defItem, natSeq_eq] at h; exact h
 
 /-- **A pointer run inside a live pointer run** (kind 26, `qcov`): at each cell of the run `(c, r3, J, X)` the cells at
-the offsets `[0, Z)` past its word written at `q`. -/
+the offsets `[Vl, Z)` past its word written at `q`, within `Q[r1]`'s `[0, k)` or (`Vh = 1`) `QR[r1]`'s range. -/
 theorem qcov_ptr (h0 : B0 T) (hG : GoodAt T S q) {x : ℕ} (hg : Gd S (fld x 305 18446744073709551616))
     (h : defItem T x 26 q (fld x 89 1048576) (fld x 25 18446744073709551616) = true) :
     S.Hd (.ptrRun ⟨dec T (fld x 25 18446744073709551616), fld x 129 1048576, dec T (fld x 169 18446744073709551616),
-      dec T (fld x 233 18446744073709551616)⟩ (List.range (fld x 369 1048576))) q := by
+      dec T (fld x 233 18446744073709551616)⟩
+      (List.range' (fld x 389 4294967296) (fld x 369 1048576 - fld x 389 4294967296))) q := by
   have h := def_qcov h
   simp only [dQcov, Bool.and_eq_true] at h
   obtain ⟨⟨⟨hr1, hlv⟩, hk⟩, hc⟩ := h
-  have hQ := hG.Q _ (blt_t hr1) hlv
   have hs := cov_sub h0 hG hg hc
   intro a ha y hy
-  exact hQ a (hs a ha) y (ptrSet_mono (fun o ho ↦ List.mem_range.mpr
-    (lt_of_lt_of_le (List.mem_range.mp ho) (ble_t hk))) hy)
+  rcases cond_t hk with ⟨-, hk⟩ | ⟨-, hk⟩
+  · simp only [Bool.and_eq_true] at hk
+    obtain ⟨⟨hr, ha'⟩, hb'⟩ := hk
+    refine hG.QR _ (blt_t hr) a (hs a ha) y (ptrSet_mono (fun o ho ↦ ?_) hy)
+    have := List.mem_range'_1.mp ho
+    exact List.mem_range'_1.mpr ⟨by have := ble_t ha'; omega, by have := ble_t hb'; omega⟩
+  · exact hG.Q _ (blt_t hr1) hlv a (hs a ha) y (ptrSet_mono (fun o ho ↦ List.mem_range.mpr
+      (by have := List.mem_range'_1.mp ho; have := ble_t hk; omega)) hy)
 
 /-! ## Rows a statement defines -/
 
@@ -517,7 +524,7 @@ theorem defE_copy (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 9 q r1 c =
   unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 9 7 = false from rfl, show Nat.beq 9 8 = false from rfl,
     show Nat.beq 9 9 = true from rfl, Bool.cond_false, Bool.cond_true, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, -⟩ := h
   refine ⟨blt_t h1, beq_t h2, fun W ↦ HFact.env_of_valW ?_⟩
   rw [beq_t h3, beq_t h5, ← hG.env h4]
   exact hev
@@ -585,9 +592,10 @@ theorem defW_load (hE : GoodE T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c = 
   · exact absurd (beq_t hw) hn
   · exact ⟨blt_t hw.1.1.1, beq_t hw.1.1.2, beq_t hw.1.2, beq_t hw.2⟩
 
-/-- **The rows live at `q`, each holding there, and the preconditions' rows.** -/
+/-- **The rows live at `q`, each holding there, the preconditions' rows and the entry pointer runs' ranges.** -/
 theorem goodAt_of (h : ∀ i ≤ 6, ∀ r < cnt T i, live (scOf T i r) q = true → S.Hd (rowF T i r) q)
-    (hP : ∀ k < T.nP, S.Hd (.w (dec T (lane T.P k))) q) : GoodAt T S q where
+    (hP : ∀ k < T.nP, S.Hd (.w (dec T (lane T.P k))) q) (hQR : ∀ r < T.nQR, S.Hd (qrngOf T r) q) :
+    GoodAt T S q where
   W r h1 h2 := h 0 (by omega) r h1 h2
   R r h1 h2 := h 1 (by omega) r h1 h2
   F r h1 h2 := h 2 (by omega) r h1 h2
@@ -596,6 +604,7 @@ theorem goodAt_of (h : ∀ i ≤ 6, ∀ r < cnt T i, live (scOf T i r) q = true 
   PF r h1 h2 := h 5 (by omega) r h1 h2
   Q r h1 h2 := h 6 (by omega) r h1 h2
   P := hP
+  QR := hQR
 
 /-- **A heap hint's run** (kind 15, `hint` writing `len = J` words from `ptr·g^r3`): `R[r1]` is the run of its
 cells, of scope `X`. -/

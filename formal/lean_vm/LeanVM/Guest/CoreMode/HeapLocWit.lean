@@ -16,11 +16,12 @@ public import LeanVM.Guest.CoreMode.HeapLocFact
 `ExObl`: what the items after an expectation establish at `q` (`steps_obl`), given the rows live there, the
 branch conditions and residuals (`PathOk`) and the site's guard (`Gd`): a witness's cell written (`witAt_w`: kinds 0
 to 5, `witItem_w`, kind 4 through a residual, `sub_w`; kind 18 among a residual's cells; kind 30 past the word at a
-pointer run's cell or at a pointer fact's, `pfr_parts`; kind 31 a cell of a run or a point before it, `prep_w`), a
-run written (kind 6, `cov_run`; kind 27 point by point, `ptsEx_obl`, `pts_obl`), a cell of a pointer run (`.mem`), a
-pointer fact (kind 12, `pf_obl`), a pointer run (kind 26; kind 27 cell by cell, `ptsPEx_obl`, `ptsP_obl`), a
-product's word its factors' (kind 23). So each point, run, pointer fact and pointer run a statement needs is written
-at its slots (`steps_pre`).
+pointer run's cell, in its offset range (`QR`) or at a pointer fact's, `pfr_parts`; kind 31 a cell of a run or a point
+before it, `prep_w`), a run written (`witRV_obl`: kind 6, `cov_run`; kind 27 point by point, `ptsEx_obl`, `pts_obl`, or
+empty; kind 18 inside a derived run, split, merged, `runs_obl`, or rebased), a cell of a pointer run (`.mem`), a
+pointer fact (kind 12, `pf_obl`), a pointer run (kind 26, its offsets `offsK`; kind 27 cell by cell, `ptsPEx_obl`,
+`ptsP_obl`), a product's word its factors' (kind 23). So each point, run, pointer fact and pointer run a statement
+needs is written at its slots (`steps_pre`, a needed pointer run's offsets by `qNeed_spec`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -41,7 +42,7 @@ def ExObl (T : Tabs) (S : Sem) (q : ℕ) : Ex → Prop
   | .wit c => S.Hd (.w (dec T c)) q
   | .witR c0 S' lo hi nx => S.Hd (.run ⟨dec T c0, S', dec T lo, dec T hi⟩) q ∧ ExObl T S q nx
   | .witQ c0 S' lo hi k => ∀ a, RunSet (vw S.σ) (dec T c0) S' (dec T lo) (dec T hi) a →
-      k < 1048576 ∧ ∀ x, PtrSet S.rd a (List.range k) x → S.W q x
+      k < 4503599627370496 ∧ ∀ x, PtrSet S.rd a (offsK k) x → S.W q x
   | .pts c S' n nx => (∀ j < n, S.W q (((dec T c).shift (S' * j)).addr S.σ)) ∧ ExObl T S q nx
   | .ptsP c S' n k => ∀ j < n, k < 1048576 ∧
       ∀ x, PtrSet S.rd (((dec T c).shift (S' * j)).addr S.σ) (List.range k) x → S.W q x
@@ -50,6 +51,8 @@ def ExObl (T : Tabs) (S : Sem) (q : ℕ) : Ex → Prop
       RunSet (vw S.σ) (qrOf T r).base (qrOf T r).stride (qrOf T r).lo (qrOf T r).hi ((dec T c).addr S.σ)) ∧
       ExObl T S q nx
   | .fac l acc fin nx => (dec T fin).valW (vw S.σ) = (dec T acc).valW (vw S.σ) * facW S.σ l ∧ ExObl T S q nx
+  | .runs c S' lo hi d n nx => (∀ i < n, S.Hd (.run ⟨(dec T c).shift (d * i), S', dec T lo, dec T hi⟩) q) ∧
+      ExObl T S q nx
   | _ => True
 
 variable {g : G} {S : Sem} {q : ℕ}
@@ -184,7 +187,10 @@ theorem pfr_parts (hG : GoodAt g.T S q) {x r1 c : ℕ} (h : defItem g.T x 30 q r
         Nat.blt (c % 4294967296) (lane g.T.PF (3 * r1 + 1)) &&
         Nat.beq (lane g.T.PF (3 * r1)) (lane g.T.W (3 * fld x 109 1048576)))
       (Nat.blt r1 g.T.nQ && live (lane g.T.Q (6 * r1 + 5)) q &&
-        Nat.blt (c % 4294967296) (lane g.T.Q (6 * r1 + 4))) = true ∧
+        cond (Nat.beq (fld x 301 16) 2)
+          (Nat.blt r1 g.T.nQR && Nat.ble (lane g.T.QR (2 * r1)) (c % 4294967296) &&
+            Nat.blt (c % 4294967296) (lane g.T.QR (2 * r1 + 1)))
+          (Nat.blt (c % 4294967296) (lane g.T.Q (6 * r1 + 4)))) = true ∧
       S.rd ((dec g.T (lane g.T.W (3 * fld x 109 1048576))).addr S.σ) =
         some (S.σ (V.n (fld x 305 18446744073709551616 - 1))) ∧
       (dec g.T c).addr S.σ =
@@ -233,7 +239,13 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
     obtain ⟨hpq, hw, hb⟩ := pfr_parts hG (hxq ▸ item_k hIx hk (by omega))
     rw [Bool.eq_false_iff.mpr fun h ↦ hv (beq_t h), Bool.cond_false, Bool.and_eq_true] at hpq
     rw [← hc]
-    exact ⟨hG.Q _ hr1 hlv _ hin _ ⟨_, hw, _, List.mem_range.mpr (blt_t hpq.2), hb⟩, hnx⟩
+    refine ⟨?_, hnx⟩
+    rcases cond_t hpq.2 with ⟨-, hq⟩ | ⟨-, hq⟩
+    · simp only [Bool.and_eq_true] at hq
+      have ho : fld x 25 18446744073709551616 % 4294967296 ∈ qrOffs g.T (fld x 89 1048576) :=
+        List.mem_range'_1.mpr ⟨ble_t hq.1.2, by have := blt_t hq.2; omega⟩
+      exact hG.QR _ (blt_t hq.1.1) _ hin _ ⟨_, hw, _, ho, hb⟩
+    · exact hG.Q _ hr1 hlv _ hin _ ⟨_, hw, _, List.mem_range.mpr (blt_t hq), hb⟩
   · obtain ⟨hpq, hw, hb⟩ := pfr_parts hG (hxq ▸ item_k hIx hk (by omega))
     rw [hv, show Nat.beq 1 1 = true from rfl, Bool.cond_true, Bool.and_eq_true, Bool.and_eq_true,
       Bool.and_eq_true] at hpq
@@ -245,7 +257,7 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
     exact ⟨hpf _ ⟨_, hw, _, List.mem_range.mpr (blt_t hoff), hb⟩, he⟩
   · obtain ⟨hq, hnx⟩ := he
     rw [← hc]
-    exact ⟨prep_w h0 hp hG hIx hxq hk (hg (by rw [hk]; exact .inr (.inr (.inr (.inr (.inr rfl)))))) hq, hnx⟩
+    exact ⟨prep_w h0 hp hG hIx hxq hk (hg (by unfold GdK; omega)) hq, hnx⟩
 
 /-- **The witnesses of a run's cells from `c`, `S` apart** (`ptsNext`): the first written, the rest and `nx` from
 what is expected after it. -/
@@ -335,7 +347,149 @@ theorem ptsPEx_obl (h0 : B0 g.T) {c S' lo hi k : ℕ} {e : Ex} (hlo : lo < 42949
   obtain ⟨hpl, h⟩ := cond_some h
   cases h
   obtain ⟨j, hj, rfl⟩ := runSet_const h0 hlo hhi hpl ha
-  exact he j (by simp only [nsub]; omega)
+  obtain ⟨hk, hw⟩ := he j (by simp only [nsub]; omega)
+  exact ⟨by omega, by rw [offsK_of_lt hk]; exact hw⟩
+
+/-- **One of `n` runs `d` apart** (`runsNext`): the first written, the rest and `nx` from what is expected after
+it. -/
+theorem runs_obl {c S' lo hi d n : ℕ} {nx e : Ex} (h : runsNext c S' lo hi d n nx = some e)
+    (hw : S.Hd (.run ⟨dec g.T c, S', dec g.T lo, dec g.T hi⟩) q) (he : ExObl g.T S q e) :
+    ExObl g.T S q (.runs c S' lo hi d n nx) := by
+  unfold runsNext at h
+  rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
+  · cases h
+    refine ⟨fun i hin ↦ ?_, he⟩
+    obtain rfl : i = 0 := by have := beq_t h1; omega
+    rw [Nat.mul_zero, shift_zero]
+    exact hw
+  · obtain ⟨hpl, h⟩ := cond_some h
+    cases h
+    refine ⟨fun i hin ↦ ?_, he.2⟩
+    cases i with
+    | zero => rw [Nat.mul_zero, shift_zero]; exact hw
+    | succ i =>
+      have := he.1 i (by simp only [nsub] at *; omega)
+      rwa [dec_plus hpl, shift_shift, show d + d * i = d * (i + 1) by ring] at this
+
+theorem shift_valW_mul (c : CCell) (a b : ℕ) (w : ℕ → E) :
+    (c.shift a).valW w * ofK (addressOfIndex b) = c.valW w * ofK (addressOfIndex (a + b)) := by
+  rw [valW_shift, mul_assoc, ← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
+
+/-- **A run's witness** (`witROne`), then `nx`: the run `(c0, S', lo, hi)` written at `q`, from what is expected
+after it: inside a run in scope (`cov_run`), empty (its bounds one word), point by point (`ptsEx_obl`), inside a
+derived run (the residual `subR`), split at a symbolic index (`catM_ok`), merged (`mrg_ok`), split at a constant, or
+rebased. -/
+theorem witRV_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {fs : List Fr}
+    (hpo : PathOk g S fs) {x c0 S' lo hi : ℕ} {nx e : Ex} (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q)
+    (hg : GdX S (x % 32) x) (h : WitRV g q fs x c0 S' lo hi nx e) (he : ExObl g.T S q e) :
+    S.Hd (.run ⟨dec g.T c0, S', dec g.T lo, dec g.T hi⟩) q ∧ ExObl g.T S q nx := by
+  cases h with
+  | cov hk hc hS hlo hhi =>
+    subst hxq
+    have := cov_run h0 hG (hg (by unfold GdK; omega)) (hk ▸ item_wit hIx (by omega))
+    rw [hc, hS, hlo, hhi] at this
+    exact ⟨this, he⟩
+  | empty hk hlv _ _ hlo hhi =>
+    refine ⟨fun a ha ↦ absurd ha ?_, he⟩
+    subst hxq
+    have hd := def_empty (item_k hIx hk (by omega)) hlv
+    simp only [dEmpty, natSeq_eq, Bool.and_eq_true] at hd
+    obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hd
+    have e1 := hG.env h1
+    have e2 := hG.env h2
+    rw [beq_t h3, hhi] at e1
+    rw [beq_t h4, hlo] at e2
+    rintro ⟨ylo, yhi, j, hl, hh, hj1, hj2, -⟩
+    rw [← e2] at hl
+    rw [← e1, hl, Option.some.injEq] at hh
+    omega
+  | pts _ _ _ hlo hhi hpe => exact ptsEx_obl h0 hlo hhi hpe he
+  | der _ _ hJ =>
+    obtain ⟨hrun, hnx⟩ := he
+    refine ⟨fun a ha ↦ hrun a ?_, hnx⟩
+    unfold subRJ at hJ
+    split at hJ
+    · rename_i r hr
+      split at hJ
+      · rename_i qr r' hu
+        simp only [Bool.and_eq_true] at hJ
+        have hres := unU_ok hpo.1 hu (hpo.2 r (List.mem_of_getElem? (by rw [← nth_eq]; exact hr)))
+        obtain ⟨hb, hS, hl, hh⟩ := runC_valW h0 hJ.1 S.σ
+        obtain ⟨hb', hS', hl', hh'⟩ := runC_valW h0 hJ.2 S.σ
+        have := (runSet_congr hb hl hh (S := S')).mp ha
+        rw [hS] at this
+        have h2 : RunSet (vw S.σ) r'.base r'.stride (idxC r'.lo) (idxC r'.hi) a := hres a this
+        rw [← hS'] at h2
+        exact (runSet_congr hb' hl' hh').mpr h2
+      · cases hJ
+    · cases hJ
+  | cat hk _ hJ =>
+    obtain ⟨hR1, hR2, hnx⟩ := he
+    refine ⟨?_, hnx⟩
+    subst hxq
+    have hgY := hg (by unfold GdK; omega)
+    unfold catJ at hJ
+    simp only [natSeq_eq, Bool.and_eq_true, nmod, nadd, nmul] at hJ
+    obtain ⟨⟨⟨⟨⟨⟨ho, hM⟩, hhv⟩, hM3⟩, hoff⟩, hek⟩, heh⟩ := hJ
+    have ho := blt_t ho
+    have hkh := valW_isM hp hM (by omega) (vw S.σ)
+    rw [pow_one] at hkh
+    have hhi : (dec g.T hi).valW (vw S.σ) = ((dec g.T (fld x 169 18446744073709551616)).mul
+        (dec g.T (fld x 233 18446744073709551616))).valW (vw S.σ) := by
+      rw [valW_mul, ← hkh]
+      rcases cond_t hhv with ⟨-, hv⟩ | ⟨-, hv⟩
+      · simp only [Bool.and_eq_true] at hv
+        obtain ⟨⟨⟨ha, hb⟩, ha'⟩, hb'⟩ := hv
+        have e1 := hG.env ha
+        have e2 := hG.env hb
+        rw [beq_t ha'] at e1
+        rw [beq_t hb'] at e2
+        exact e1.symm.trans e2
+      · rw [beq_t hv]
+    obtain ⟨yk, hyk⟩ := hG.exp h0 hek hgY
+    obtain ⟨yh, hyh⟩ := hG.exp h0 heh hgY
+    have hc := valW_isM hp hM3 (by have := beq_t hoff; omega) (vw S.σ)
+    refine catM_ok (Q := ⟨dec g.T c0, S', dec g.T lo, dec g.T hi⟩) hhi.symm hyk hyh hR1 fun a ha ↦ hR2 a ?_
+    refine (runSet_congr ?_ (by rw [dec_const h0 (c := 0) (by norm_num)]) rfl).mpr ha
+    rw [hc, valW_mul, valW_pow]
+  | mrg hk _ hJ =>
+    obtain ⟨hparts, hnx⟩ := he
+    refine ⟨?_, hnx⟩
+    subst hxq
+    have hgY := hg (by unfold GdK; omega)
+    unfold mrgJ at hJ
+    simp only [natSeq_eq, Bool.and_eq_true, nmod, nmul] at hJ
+    obtain ⟨⟨⟨⟨⟨hn, hM⟩, hoff⟩, hlo⟩, hdiv⟩, hex⟩ := hJ
+    have hn := blt_t hn
+    have hlo := blt_t hlo
+    obtain ⟨yr, hyr⟩ := hG.exp h0 hex hgY
+    have hroot := valW_isM hp hM (by have := beq_t hoff; omega) (vw S.σ)
+    rw [dec_const h0 (c := 0) (by norm_num), valW_const, show addressOfIndex 0 = 1 from pow_zero _,
+      show ofK (1 : K) = 1 from _root_.map_one (algebraMap K E), one_mul] at hroot
+    rw [dec_const h0 hlo]
+    refine mrg_ok (Q := ⟨dec g.T c0, S', ⟨[], lo⟩, dec g.T hi⟩) hn rfl (show lo < capE by unfold capE; omega) hroot hyr
+      fun r hr ↦ ?_
+    have := hparts r hr
+    rwa [dec_const h0 (lt_of_le_of_lt (Nat.div_le_self _ _) hlo)] at this
+  | split _ _ hJ =>
+    obtain ⟨hR1, hR2, hnx⟩ := he
+    refine ⟨fun a ha ↦ ?_, hnx⟩
+    obtain ⟨ylo, yhi, j, h1, h2, h3, h4, rfl⟩ := ha
+    have hJc : rep ((dec g.T (fld x 169 18446744073709551616)).valW (vw S.σ)) =
+        some (fld x 169 18446744073709551616) := by
+      rw [dec_const h0 hJ]; exact rep_const (by unfold capE; omega)
+    by_cases hj : j < fld x 169 18446744073709551616
+    · exact hR1 _ ⟨ylo, _, j, h1, hJc, h3, hj, rfl⟩
+    · exact hR2 _ ⟨_, yhi, j, hJc, h2, by omega, h4, rfl⟩
+  | rebase _ _ _ hlo hJ hJt hpl =>
+    obtain ⟨hR, hnx⟩ := he
+    refine ⟨fun a ha ↦ hR a ?_, hnx⟩
+    obtain ⟨ylo, yhi, j, h1, h2, h3, h4, rfl⟩ := ha
+    rw [dec_const h0 hlo, rep_const (by unfold capE; omega), Option.some.injEq] at h1
+    subst h1
+    refine ⟨fld x 169 18446744073709551616, yhi, j - fld x 369 1048576,
+      by rw [dec_const h0 hJ]; exact rep_const (by unfold capE; omega), h2, by omega, by omega, ?_⟩
+    rw [dec_plus hpl, shift_valW_mul, ← Nat.mul_add, Nat.add_sub_cancel' (by omega)]
 
 /-- **A pointer fact needed** (kind 12, `dPf`), then `nx`: the cells at the offsets `[0, Z)` past the word at the
 cell `c` written, by a pointer fact row, a pointer run (`.mem`) or the word stored at `c` and the run past it
@@ -394,7 +548,10 @@ theorem one_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
   | pts hn he =>
     obtain ⟨hw, hnx⟩ := witAt_w h0 hp hG hpo hIx hxq hg he h
     exact pts_obl hn hw hnx
-  | ptsR _ _ _ hlo hhi he => exact ptsEx_obl h0 hlo hhi he h
+  | witR hw => exact witRV_obl h0 hp hG hpo hIx hxq hg hw h
+  | runs hn hw =>
+    obtain ⟨hr, hnx⟩ := witRV_obl h0 hp hG hpo hIx hxq hg hw h
+    exact runs_obl hn hr hnx
   | ptsP hk hc hZ he =>
     obtain ⟨hw, hnx⟩ := pf_obl h0 hG hIx hxq hk h
     rw [hc, hZ] at hw
@@ -414,16 +571,15 @@ theorem one_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
       rw [CCell.addrW, ← valW_cellV hcv, ← CCell.addrW, ← addr_eq]
       exact this
     · exact hall c' hc'
-  | witR hk hc hS hlo hhi =>
-    subst hxq
-    have := cov_run h0 hG (hg (by rw [hk]; exact .inr (.inr (.inl rfl)))) (hk ▸ item_wit hIx (by omega))
-    rw [hc, hS, hlo, hhi] at this
-    exact ⟨this, h⟩
   | witQ hk hc hS hlo hhi hZ =>
-    subst hxq
-    have := qcov_ptr h0 hG (hg (by rw [hk]; exact .inr (.inr (.inr (.inr (.inl rfl)))))) (item_k hIx hk (by omega))
-    rw [hc, hS, hlo, hhi, hZ] at this
-    exact fun a ha ↦ ⟨hZ ▸ fld_lt _ _ _ (by norm_num), this a ha⟩
+    subst hxq hZ
+    have := qcov_ptr h0 hG (hg (by unfold GdK; omega)) (item_k hIx hk (by omega))
+    rw [hc, hS, hlo, hhi] at this
+    have hZ := fld_lt x 369 1048576 (by norm_num)
+    have hV := fld_lt x 389 4294967296 (by norm_num)
+    refine fun a ha ↦ ⟨by omega, ?_⟩
+    rw [offsK_pk hZ]
+    exact this a ha
   | facEnd hk hY hX hZ hJ hfin =>
     subst hxq
     have := fac_valW hp hG.E (item_k hIx hk (by omega))
@@ -532,12 +688,12 @@ words `w`, the cells at its offsets past the word there written. -/
 theorem q_need (h0 : B0 g.T) (hG : GoodAt g.T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E}
     (hsl : SlotOk S.σ sl w) {x : ℕ} (hIx : item g.T x = true) (hxq : fld x 5 1048576 = q) (hk : x % 32 = 19)
     {s : CRun} {offs : List ℕ} {e : Ex} (he : sigRun sl s x (.witQ (fld x 25 18446744073709551616) s.stride
-      (fld x 169 18446744073709551616) (fld x 233 18446744073709551616) (rngOf offs)) = some e)
+      (fld x 169 18446744073709551616) (fld x 233 18446744073709551616) (qNeed offs)) = some e)
     (hob : ExObl g.T S q e) : ∀ a, s.Set w a → ∀ z, PtrSet S.rd a offs z → S.W q z := by
   obtain ⟨hb, hl, hh, hw⟩ := sigRun_valW h0 hG.E hsl he (hxq ▸ def_run (item_k hIx hk (by omega))) hob
   intro a ha z hz
   obtain ⟨hZ, hw⟩ := hw a ((runSet_congr hb hl hh).mpr ha)
-  exact hw z (ptrSet_mono (fun o ho ↦ List.mem_range.mpr (rngOf_lt rfl hZ ho)) hz)
+  exact hw z (qNeed_spec hZ ▸ hz)
 
 /-- **What a statement's needed lists say** at the slots' words `w`: each point, run, pointer fact and pointer run
 written at `q`. -/
