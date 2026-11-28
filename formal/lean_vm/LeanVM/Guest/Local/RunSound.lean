@@ -272,6 +272,19 @@ theorem posts_succ {G : Glob} {C : Cert} {q : ℕ} {s : Stmt} {c : Ctx} (hpo : P
   posts_in hpo hat hns le_rfl (Nat.le_succ q) (Nat.add_le_add_left (size_pos s) q)
     fun _ _ _ hS h1 h2 ↦ absurd (atS_range hS).1 (by omega)
 
+/-- **The bounds the walk keeps after calls hold** where their contexts hold the position: each
+entry `(e, bound)` from a call before `q` of a context ending at `e`, one of its callee's bounds
+after. -/
+theorem posts_pb {G : Glob} {C : Cert} {q : ℕ} (hpo : Posts D P L fp G C q) {pb : List (ℕ × ℕ × ℕ)}
+    (hpb : ∀ x ∈ pb, ∃ q0 f args rets c0, AtL (bodyCtx P.body) 0 P.body q0 (.call f args rets) c0 ∧ q0 < q ∧
+      x.1 = c0.e ∧ x.2 ∈ postBnd ((args ++ rets).map D.cellAt) ((G.restrict C.callees).sig (sD (D.recAt q0))).post) :
+    BndHolds L fp ((pb.filter (fun x ↦ q < x.1)).map (·.2)) := by
+  intro p hp
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨hx, hq⟩ := List.mem_filter.mp hx
+  obtain ⟨q0, f, args, rets, c0, h0, h1, he, hm⟩ := hpb x hx
+  exact hpo q0 f args rets c0 h0 h1 (by rw [← he]; simpa using hq) _ hm
+
 /-! ## Transfers from the check -/
 
 /-- A position lies in its block's interval. -/
