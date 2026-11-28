@@ -55,7 +55,7 @@ an entry run of `R` by `preROk`, rows `0` to `|preR| - 1`); `P` rows by `preOk`;
 | `W` write events | 3 | cell, scope, `0` or `v + 1`: the word at the cell is value `v`'s | a load (kind 7), a join (16) |
 | `P` preconditions | 1 | cell | `preOk`: row `k` is `sig.pre[k]` |
 | `R` runs | 5 | base cell, stride, lower bound cell, upper bound cell, scope | `preROk` (entry), a heap hint (15), a join (16), a guarantee run (21) |
-| `F` facts `a < b` | 3 | `a` cell, `b` cell, scope | kind 11 |
+| `F` facts | 4 | `a` cell, `b` cell, scope, `t`: `0` the exponent of `a` below `b`'s, `1` `a` has an exponent (`b` unused) | kind 11 |
 | `M` products | 4 | `C` id, `A` id, `B` id, `S` | `prodsOk` |
 | `E` environment rows | 3 | value, cell, scope | kinds 8, 9, 10, 13, 14 |
 | `B` bases index | 1 | `start * 256 + count` | (decoding) |
@@ -94,7 +94,7 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
 | 8 | `mul` | `E[r1] = (d, A * B, X)` (`M[r4]`, offsets added), `E[r2]`, `E[r3]` live, of values `a`, `b` (`c = pk3 d a b`) | a `mul d a b`; `E[r1]` the next `E` row |
 | 9 | `copy` | `E[r1] = (d, E[r2].cell, X)`, `E[r2]` live of value `s` (`c = pk2 d s`) | a `copy` or `assertEq` of `d` and `s`, either way |
 | 10 | `const` | `E[r1] = (J, c, X)`, `c < 2^32` | a `const J k`, `k = g^c` (`powOf`) |
-| 11 | `fact` | `F[r1] = (a, b, X)`, sides by `lv` (below) | `lv` 0: `sig.term[r2]`; 1: residual `r2`, `lt`, on the path; 2: the path has arm `J` of `c`; `X = factSc` |
+| 11 | `fact` | `F[r1] = (a, b, X, t)`, sides by `lv` (below), `t = 1` iff `lv = 4` | `lv` 0: `sig.term[r2]`; 1: residual `r2`, `lt`, on the path; 2: the path has arm `J` of `c`; 4: `a` a side of `sig.term[r2]` (`hv` 0, 1) or of residual `r2`'s `lt` on the path (`hv` 2, 3), first or second; `X = factSc` |
 | 13 | `base` | `E[r1]`'s cell is its value's base, its scope `FULL` | `E[r1]` the next `E` row |
 | 14 | `div` | `E[r1] = (q, E[r2].cell / E[r3].cell, X)`, `E[r3]` a constant at most `E[r2]`'s offset (`c = pk3 q d b`) | a `mul d q b` or `mul d b q` |
 | 15 | `hint` | `R[r1] = (ptr cell + r3, 1, 0, J, X)`, ptr of value `c` as in kind 7 (`r2` its row) | a heap hint `(c, r3, J)`; `R[r1]` the next `R` row |
@@ -116,6 +116,7 @@ Fact sides (`lv` 0, 1): `F.a` is the constant `c` (`r3 = NONE`), `E[r3]`'s cell,
 (`r3 = MONO = 2^20 - 2`) a monomial index, the walk comparing it with `F.a` (`sideR`, `idxOk`); `F.b` likewise from `r4`,
 `J`. Path facts (`lv` 2), `m = E[r3]`'s cell, `E[r3]` live of value `c`, arm `J`: `hv` 0
 `(g^(J-1), m)`, 1 `(m, g^(J+1))`; `m = b * g^t` a single base, `t ≤ J`: 2 `(g^(J-t-1), b)`, 3 `(b, g^(J-t+1))`.
+Exponent facts (`lv` 4): `F.a` as for `lv` 0, 1; `F.b` unused.
 
 Coverage bounds (kind 6): lower `lv`: 0 `Q.lo = R.lo`; 1 both constant, `R.lo ≤ Q.lo`; 2 `Q.lo = R.lo + 1` and
 `F[r2] = (R.lo, R.hi)`. Upper `hv`: 0 `Q.hi = R.hi`; 1 both constant, `Q.hi ≤ R.hi`; 2 `F[r4] = (Q.hi, R.hi)`; 3
@@ -268,9 +269,13 @@ def inRun (c rb S lo hi : ℕ) : Bool :=
 /-- `c` is the cell `a` plus the offset `k`, without carry. -/
 def plus (a k c : ℕ) : Bool := Nat.beq (Nat.add a k) c && Nat.ble k (Nat.mod c 4294967296)
 
-/-- Fact row `f` is `(a, b)`, live at `p`. -/
+/-- Fact row `f` is an order `t = 0`, live at `p`. -/
+def ltF (T : Tabs) (f p : ℕ) : Bool :=
+  Nat.blt f T.nF && Nat.beq (lane T.F (4 * f + 3)) 0 && live (lane T.F (4 * f + 2)) p
+
+/-- Fact row `f` is `(a, b)`, an order, live at `p`. -/
 def isF (T : Tabs) (f p a b : ℕ) : Bool :=
-  Nat.blt f T.nF && Nat.beq (lane T.F (3 * f)) a && Nat.beq (lane T.F (3 * f + 1)) b && live (lane T.F (3 * f + 2)) p
+  ltF T f p && Nat.beq (lane T.F (4 * f)) a && Nat.beq (lane T.F (4 * f + 1)) b
 
 /-- Environment row `r` is live at `p`, of value `v`. -/
 def isE (T : Tabs) (r p v : ℕ) : Bool :=
@@ -525,9 +530,8 @@ def runItem (T : Tabs) (x k p r2 c rb rS rlo rhi : ℕ) : Bool :=
       cond (Nat.beq hv 0) (Nat.beq qh rhi) (cond (Nat.beq hv 1) (Nat.blt rhi 4294967296 && Nat.ble qh rhi)
         (cond (Nat.beq hv 2) (isF T r4 p qh rhi) (cond (Nat.beq hv 3) (Nat.ble 1 (Nat.mod qh 4294967296) && isF T r4 p (Nat.sub qh 1) rhi)
         (cond (Nat.beq hv 4) (Nat.blt (Nat.mod rhi 4294967296) 4294967295 && isF T r4 p qh (Nat.add rhi 1))
-        (natSeq (lane T.F (3 * r4)) fun fa => Nat.beq hv 5 && Nat.blt r4 T.nF && Nat.blt qh 4294967296 &&
-          Nat.blt fa 4294967296 && Nat.ble (Nat.sub qh 1) fa && Nat.beq (lane T.F (3 * r4 + 1)) rhi &&
-          live (lane T.F (3 * r4 + 2)) p))))))
+        (natSeq (lane T.F (4 * r4)) fun fa => Nat.beq hv 5 && ltF T r4 p && Nat.blt qh 4294967296 &&
+          Nat.blt fa 4294967296 && Nat.ble (Nat.sub qh 1) fa && Nat.beq (lane T.F (4 * r4 + 1)) rhi))))))
 
 /-- Lane `i` of the runs, `Q`'s (`q`) or `R`'s. -/
 def runLane (T : Tabs) (q : Bool) (i : ℕ) : ℕ := cond q (lane T.Q i) (lane T.R i)
@@ -544,8 +548,8 @@ def witItem (T : Tabs) (x k p r1 c : ℕ) : Bool :=
    Nat.blt r1 (cond q T.nQ T.nR) && live (runLane T q (cond q (i + 5) (i + 4))) p &&
    cond (Nat.beq k 2) (Nat.blt rlo 4294967296 && Nat.blt rhi 4294967296 && inRun c rb rS rlo rhi)
    (cond (Nat.beq k 3)
-     (natSeq (lane T.F (3 * r2)) fun fa => Nat.blt r2 T.nF && Nat.blt rlo 4294967296 && Nat.blt fa 4294967296 &&
-       Nat.beq (lane T.F (3 * r2 + 1)) rhi && live (lane T.F (3 * r2 + 2)) p && inRun c rb rS rlo (Nat.add fa 1))
+     (natSeq (lane T.F (4 * r2)) fun fa => ltF T r2 p && Nat.blt rlo 4294967296 && Nat.blt fa 4294967296 &&
+       Nat.beq (lane T.F (4 * r2 + 1)) rhi && inRun c rb rS rlo (Nat.add fa 1))
    (cond (Nat.beq k 4)
      (natSeq (fld x 305 18446744073709551616) fun Y =>
        sideR T p (fld x 129 1048576) (Nat.mod Y 2097152) rlo &&
@@ -584,10 +588,12 @@ def dPf (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
         (Nat.blt r4 T.nPF && Nat.beq (lane T.PF (3 * r4)) c && Nat.ble (fld x 369 1048576) (lane T.PF (3 * r4 + 1)) &&
           live (lane T.PF (3 * r4 + 2)) p))
 
-/-- The word of the cell `m` has an exponent: `m` a constant, or a side of the fact `F[r]`, live at `p`. -/
+/-- The word of the cell `m` has an exponent: `m` a constant, or a side of the fact `F[r]` (its first, of an exponent
+fact), live at `p`. -/
 def hasExp (T : Tabs) (p r m : ℕ) : Bool :=
   Nat.blt m 4294967296 ||
-    (Nat.blt r T.nF && live (lane T.F (3 * r + 2)) p && (Nat.beq (lane T.F (3 * r)) m || Nat.beq (lane T.F (3 * r + 1)) m))
+    (Nat.blt r T.nF && live (lane T.F (4 * r + 2)) p &&
+      (Nat.beq (lane T.F (4 * r)) m || (Nat.beq (lane T.F (4 * r + 3)) 0 && Nat.beq (lane T.F (4 * r + 1)) m)))
 
 set_option linter.unusedVariables false in
 /-- Kind 31: the cell `c` is `Q * J^S`, `Q` the base of `R[r1]` (live) shifted back by its stride `S`, its lower bound
@@ -657,11 +663,11 @@ def dConst (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
 set_option linter.unusedVariables false in
 /-- Kind 11. -/
 def dFact (T : Tabs) (x p r1 c r2 r3 X : ℕ) : Bool :=
-  natSeq (lane T.F (3 * r1)) fun fa => natSeq (lane T.F (3 * r1 + 1)) fun fb =>
-    natSeq (fld x 169 18446744073709551616) fun J =>
-     Nat.blt r1 T.nF && Nat.beq (lane T.F (3 * r1 + 2)) X &&
-     cond (Nat.beq (fld x 297 16) 2) (pathFact T p r3 c J (fld x 301 16) fa fb)
-       (sideR T p r3 c fa && sideR T p (fld x 149 1048576) J fb)
+  natSeq (lane T.F (4 * r1)) fun fa => natSeq (lane T.F (4 * r1 + 1)) fun fb =>
+    natSeq (fld x 169 18446744073709551616) fun J => natSeq (fld x 297 16) fun lv =>
+     Nat.blt r1 T.nF && Nat.beq (lane T.F (4 * r1 + 2)) X && Nat.beq (lane T.F (4 * r1 + 3)) (cond (Nat.beq lv 4) 1 0) &&
+     cond (Nat.beq lv 2) (pathFact T p r3 c J (fld x 301 16) fa fb)
+       (sideR T p r3 c fa && (Nat.beq lv 4 || sideR T p (fld x 149 1048576) J fb))
 
 set_option linter.unusedVariables false in
 /-- Kind 13. -/
@@ -1462,10 +1468,15 @@ def atomFin : Atom → ℕ → Bool
 /-- A fact item's sides are the indices `a` and `b` (`idxOk`, against its row's cells). -/
 def sidesOk (T : Tabs) (x : ℕ) (a b : CIdx) : Bool :=
   natSeq (fld x 89 1048576) fun r1 =>
-    idxOk T (fld x 129 1048576) (fld x 25 18446744073709551616) (lane T.F (3 * r1)) a &&
-      idxOk T (fld x 149 1048576) (fld x 169 18446744073709551616) (lane T.F (3 * r1 + 1)) b
+    idxOk T (fld x 129 1048576) (fld x 25 18446744073709551616) (lane T.F (4 * r1)) a &&
+      idxOk T (fld x 149 1048576) (fld x 169 18446744073709551616) (lane T.F (4 * r1 + 1)) b
 
-/-- **A fact's justification** (kind 11, `lv`): a termination fact, a residual `lt` on the path, an arm of the path. -/
+/-- An exponent fact item's side is the index `a` (`idxOk`, against its row's first cell). -/
+def sideOk (T : Tabs) (x : ℕ) (a : CIdx) : Bool :=
+  idxOk T (fld x 129 1048576) (fld x 25 18446744073709551616) (lane T.F (4 * fld x 89 1048576)) a
+
+/-- **A fact's justification** (kind 11, `lv`): a termination fact, a residual `lt` on the path, an arm of the path,
+or a side of either (an exponent fact). -/
 def factJ (g : G) (path : List CCond) (x : ℕ) : Bool :=
   cond (Nat.beq (fld x 297 16) 0)
     (match nth g.term (fld x 109 1048576) with
@@ -1477,8 +1488,18 @@ def factJ (g : G) (path : List CCond) (x : ℕ) : Bool :=
       | some (.lt a b) => sidesOk g.T x a b
       | _ => false
     | none => false)
-    (Nat.beq (fld x 297 16) 2 &&
-      path.any (CCond.beq (.arm (fld x 25 18446744073709551616) (fld x 169 18446744073709551616)))))
+    (cond (Nat.beq (fld x 297 16) 2)
+      (path.any (CCond.beq (.arm (fld x 25 18446744073709551616) (fld x 169 18446744073709551616))))
+      (Nat.beq (fld x 297 16) 4 && natSeq (fld x 301 16) fun hv =>
+        cond (Nat.blt hv 2)
+          (match nth g.term (fld x 109 1048576) with
+          | some (a, b) => sideOk g.T x (cond (Nat.beq hv 0) a b)
+          | none => false)
+          (match nth g.res (fld x 109 1048576) with
+          | some r => match unU path r with
+            | some (.lt a b) => sideOk g.T x (cond (Nat.beq hv 2) a b)
+            | _ => false
+          | none => false))))
 
 /-- **A cell in a residual's run** (kind 4): residual `r2`, on the path, is `sub` of the cell `c` in the run of
 `R[r1]`'s base and stride, its bounds the item's sides (`idxOk`). -/
