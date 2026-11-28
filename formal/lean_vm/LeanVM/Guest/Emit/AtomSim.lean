@@ -188,6 +188,76 @@ theorem step_put {E : Env} (hE : EnvOk E) {i : EInstr} (hi : plainI i = true) {s
   rw [this, ← Nat.add_assoc]
   exact hs'
 
+/-! ## The simulation through plain steps -/
+
+theorem keeps_sc_freshW (c : ℕ) (st : Emit.St) : (freshW c st).sc = st.sc := by
+  unfold freshW; cases bit st.may c <;> rfl
+
+theorem keeps_sc_rdC (c : ℕ) (st : Emit.St) : (rdC c st).sc = st.sc := by
+  unfold rdC; cases bit st.must c <;> rfl
+
+theorem keeps_sc_freshL : ∀ (cs : List ℕ) (st : Emit.St), (freshL cs st).sc = st.sc
+  | [], _ => rfl
+  | c :: cs, st => (keeps_sc_freshL cs (freshW c st)).trans (keeps_sc_freshW c st)
+
+theorem keeps_sc_rdL : ∀ (cs : List ℕ) (st : Emit.St), (rdL cs st).sc = st.sc
+  | [], _ => rfl
+  | c :: cs, st => (keeps_sc_rdL cs (rdC c st)).trans (keeps_sc_rdC c st)
+
+
+theorem keeps_sc_wArith (a b c : ℕ) (st : Emit.St) : (wArith a b c st).sc = st.sc := by
+  unfold wArith
+  split <;> first | rfl | exact keeps_sc_freshW _ _
+
+theorem keeps_sc_wSet (o : ℕ) (k : Imm) (st : Emit.St) : (wSet o k st).sc = st.sc := by
+  unfold wSet; cases bit st.may o <;> cases availSet st.sc o k <;> rfl
+
+theorem keeps_sc_wDeref (o : ℕ) (st : Emit.St) : (wDeref o st).sc = st.sc := by
+  unfold wDeref; cases bit st.must o <;> cases bit st.may o <;> rfl
+
+theorem eff_sc (i : EInstr) (st : Emit.St) : (eff i st).sc = st.sc := by
+  cases i with
+  | xor => exact keeps_sc_wArith _ _ _ _
+  | mul => exact keeps_sc_wArith _ _ _ _
+  | set => exact keeps_sc_wSet _ _ _
+  | deref o1 o2 o3 m =>
+    cases m
+    · exact (keeps_sc_wDeref _ _).trans (keeps_sc_rdC _ _)
+    · exact keeps_sc_rdC _ _
+    · exact keeps_sc_rdC _ _
+  | slot => exact (keeps_sc_wDeref _ _).trans (keeps_sc_rdC _ _)
+  | jump => exact ((keeps_sc_rdC _ _).trans (keeps_sc_rdC _ _)).trans (keeps_sc_rdC _ _)
+  | keccak => exact (keeps_sc_freshL _ _).trans (keeps_sc_rdL _ _)
+  | fail => rfl
+
+theorem sim_pop {E : Env} {st : Emit.St} {k : ℕ} (hs : Sim E st k) : Sim E (pop st).2 k := by
+  unfold pop
+  cases st.sites with
+  | nil => exact hs
+  | cons s ss => exact ⟨hs.le, hs.safe, hs.scope, hs.pc⟩
+
+/-- **The run through one emitted plain instruction, simulated**: it held, and the run is at the
+state after it, its scope unchanged. -/
+theorem sim_put {E : Env} (hE : EnvOk E) {i : EInstr} (hi : plainI i = true) {st st' : Emit.St} {k : ℕ}
+    (hag : Agrees E st') (hg : Grows (put i st) st') (hs : Sim E st k) :
+    ∃ k', k = k' + 1 ∧ ESem E (E.X.entry + st.pc) i ∧ Sim E (put i st) k' := by
+  obtain ⟨k', rfl, he, hs'⟩ := step_put hE hi hag hg hs.pc hs.safe
+  refine ⟨k', rfl, he, ⟨by have := hs.le; omega, hs', ?_, ?_⟩⟩
+  · show ScopeHolds E (eff i st).sc
+    rw [eff_sc]
+    exact hs.scope
+  · simp [put, push, (keeps_eff i st).1, (keeps_eff i st).2.1, hs.pc]
+
+/-- Filing an instruction that held keeps the scope holding. -/
+theorem ScopeHolds.file {E : Env} {sc : Scope} (h : ScopeHolds E sc) {c : ℕ} {i : EInstr}
+    (hi : ∃ pc, ESem E pc i) : ScopeHolds E { sc with avail := setF i indexDepth sc.avail c } := by
+  refine ⟨h.one, h.zero, h.fp, fun c' e he ↦ ?_⟩
+  have he' : (Trie.set i indexDepth sc.avail c).get c' = some e := by
+    rw [← setF_eq, ← getF_eq]; exact he
+  rcases Trie.get_set he' with ⟨-, rfl⟩ | he
+  · exact hi
+  · exact h.avail c' e (by rw [getF_eq]; exact he)
+
 /-! ## The atoms' relations from their instructions' -/
 
 section Atoms
