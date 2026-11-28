@@ -12,12 +12,14 @@
     (`FromIterOptB.FromIterSpecB`), over `hnext` and the bound's word in the static data (`hd`), `BoolB1a.allocW` and
     `BoolB1a.reserveOptionEB`;
   * `tryMapClaimsB`: `<[usize; 2]>::try_map` with `verify_bus_balance`'s claim closure with no abort
-    (`TryMapB.SpecB`), over `hnext` and `BoolB1a.allocW`.
+    (`TryMapB.SpecB`), over `hnext` and `BoolB1a.allocW`;
+  * `fromIterEB`: `Vec<E>`'s `spec_from_iter_nested` over `verify_layer`'s products with no abort
+    (`FromIterEB.SpecB`), over `hnext`, the `clmul` table (`hd`), `BoolB1a.allocW` and `BoolB1a.reserveEB`.
 
   ## Main results
 
   * `placementNextB`, `placementNextW`, `specExtendEB`, `specExtendEW`, `fromIterOptionEB`, `fromIterOptionEW`,
-    `tryMapClaimsB`, `tryMapClaimsW`
+    `tryMapClaimsB`, `tryMapClaimsW`, `fromIterEB`, `fromIterEW`
 -/
 
 import Rv64mc.Table.BoolB1a3
@@ -26,6 +28,8 @@ import Rv64mc.Proof.Layout.PlacementNextB
 import Rv64mc.Proof.Runtime.SpecExtendB
 import Rv64mc.Proof.Runtime.FromIterOptB
 import Rv64mc.Proof.Bus.TryMapB
+import Rv64mc.Proof.Runtime.FromIterEB
+import Rv64mc.Table.FieldT
 
 namespace Rv64mc.Table.BoolB1a4
 
@@ -104,6 +108,25 @@ theorem tryMapClaimsW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT
       (fun regs _ => InRange (regs .x10) (2 * Layouts.ColumnClaim.byteSize)) :=
   Proof.Bus.TryMapB.within (tryMapClaimsB env hnext) fun hE => tryMapClaimsB (env.lowerHeap hE) hnext
 
+theorem fromIterEB (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hd : FieldT.ClmulTable env) :
+    FromIterEB.SpecB env (liftProg fns) Idx.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter
+      Needs.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter :=
+  FromIterEB.total env _ _ Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter.link
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter.tmpl_eq
+    Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter.wf
+    (by decide) (by decide) (by decide) (by decide) (by decide)
+    (BoolB1a.allocW env hnext) (BoolB1a.reserveEB env hnext) (RuntimeT.handleError env)
+    (FieldT.eMul env hd) (RuntimeT.panicBoundsCheck env)
+
+theorem fromIterEW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+    (hd : FieldT.ClmulTable env) :
+    HoldsT env (liftProg fns) Idx.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter
+      Needs.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter (FromIterEB.PreB env)
+      (fun regs m r' m' => FromIterET.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + FromIterEB.fieBudget regs m) Spec.Runtime.SretVecOut :=
+  FromIterEB.within (fromIterEB env hnext hd) fun hE => fromIterEB (env.lowerHeap hE) hnext hd
+
 end Rv64mc.Table.BoolB1a4
 
 /-- info: 'Rv64mc.Table.BoolB1a4.placementNextB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -137,3 +160,11 @@ end Rv64mc.Table.BoolB1a4
 /-- info: 'Rv64mc.Table.BoolB1a4.tryMapClaimsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1a4.tryMapClaimsW
+
+/-- info: 'Rv64mc.Table.BoolB1a4.fromIterEB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a4.fromIterEB
+
+/-- info: 'Rv64mc.Table.BoolB1a4.fromIterEW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1a4.fromIterEW
