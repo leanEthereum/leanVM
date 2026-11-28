@@ -165,7 +165,7 @@ def cells(k, o, w=16):
 ATOM = [('kind', 0, 4, None), *cells(5, 4), ('aux', 84, 20, 'aux'), ('blk', 104, 16, 'blk'),
         *[(f'wit{i}', 120 + 20 * i, 20, 'off1') for i in range(3)], ('hint', 180, 1, None)]
 SEG = [('start', 0, 20, 'off'), ('stop', 20, 20, 'off'), ('exit', 40, 4, None), ('tgt', 44, 20, 'off'),
-       ('blk', 64, 16, 'blk'), *[(f'n{i}', 80 + 20 * i, 20, None) for i in range(6)]]
+       ('blk', 64, 16, 'blk'), *[(f'n{i}', 80 + 20 * i, 20, None) for i in range(6)], ('used', 200, 1, None)]
 CTL = [('kind', 0, 4, None), ('blk', 4, 16, 'blk'), ('anchor', 20, 20, 'off'), ('q', 40, 16, 'cell'),
        ('r', 56, 20, 'off'), ('tgt', 76, 20, 'off'), ('sel', 96, 16, 'cell'), ('base', 112, 20, None),
        ('arm0', 132, 16, 'blk'), *[(f'def{i}', 148 + 20 * i, 20, 'off1') for i in range(3)]]
@@ -180,7 +180,7 @@ TAGGED = [('tag', 0, 2, None), ('val', 2, 22, 'cell')]
 # name: (path, kind, slot width, entries per block, fields)
 TABLES = {
     'atoms': ('T.atoms', 'blk', 181, 32, ATOM),
-    'segs': ('T.segs', 'pt', 201, 1, SEG),
+    'segs': ('T.segs', 'pt', 202, 1, SEG),
     'ctls': ('T.ctls', 'pt', 229, 1, CTL),
     'blocks': ('L.blocks', 'pt', 150, 1, BLOCK),
     'runs': ('L.runs', 'pt', 53, 1, RUN),
@@ -354,13 +354,13 @@ class Fn:
         # the family's checks: the theorems of its `LayoutOk`, `CplcOk*` and `CplcSk*` modules on the certificate
         self.thms, imps = [], set()
         for path in sorted(glob.glob(os.path.join(self.dir, '*.lean'))):
-            if re.fullmatch(r'(LayoutOk|CplcOk\d*|CplcSk\d*)\.lean', os.path.basename(path)):
+            if re.fullmatch(r'(LayoutOk|CplcOk\d*|CplcSk(?:\d+|Fn)?)\.lean', os.path.basename(path)):
                 text = open(path).read()
                 body = namespace(text, name)
                 if body:
                     imps |= set(re.findall(r'^public import (\S+)$', text, re.M))
                     self.thms += THM.findall(body)
-        self.imports = sorted(i for i in imps if not re.search(r'\.(LayoutOk|CplcOk\d*|CplcSk\d*)$', i))
+        self.imports = sorted(i for i in imps if not re.search(r'\.(LayoutOk|CplcOk\d*|CplcSk(?:\d+|Fn)?)$', i))
         sxs = {sx for _, st in self.thms for sx in re.findall(r'⟨cplc,.*?⟩(?= )', st, re.S)}
         if len(sxs) != 1:
             sys.exit(f'{name}: no one skeleton literal')
