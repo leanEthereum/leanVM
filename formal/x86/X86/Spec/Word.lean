@@ -18,6 +18,9 @@ open X86.Sym
 /-- The 8 bytes at `a`. -/
 def word (d : DataMem) (a : BitVec 64) : BitVec 64 := BitVec.ofInt 64 ((Mem.loadInt d a 8).getD 0)
 
+/-- The 16 bytes at `a`, the low 8 first. -/
+def word128 (d : DataMem) (a : BitVec 64) : BitVec 128 := word d (a + BitVec.ofNat 64 8) ++ word d a
+
 /-- The environment's 8 bytes of a mapped region, as the machine's. -/
 theorem load_eq {m : MachineData} {R : List (BitVec 64 × Nat)} {r : Nat} {b : BitVec 64} {n off : Nat}
     (hr : R[r]? = some (b, n)) (hmap : Mapped m.dmem b n) (hoff : off + 8 ≤ n) :
@@ -32,6 +35,15 @@ theorem load_eq {m : MachineData} {R : List (BitVec 64 × Nat)} {r : Nat} {b : B
   unfold word Env.load
   rw [loadInt_of_get? _ _ 8 _ hget, hb]
   rfl
+
+/-- **A word of a region after a block**: the symbolic value the block leaves there. -/
+theorem Sym.Match.word [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WF)
+    {r o sz sz' : Nat} {b : BitVec 64} (hr : S.regions[r]? = some sz) (hb : env.regions[r]? = some (b, sz'))
+    (hle : o + 8 ≤ sz) : X86.word m.dmem (b + BitVec.ofNat 64 o) = (X86.Sym.loadSym S.mem r o 8).eval env := by
+  have h := hm.read hwf hr hle (Nat.le_refl 8)
+  rw [Env.base_eq hb] at h
+  unfold X86.word
+  rw [h, Option.getD_some, BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 end
 

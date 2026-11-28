@@ -65,6 +65,13 @@ theorem exec_at {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {st :
   cases hpc
   exact exec_then hk hx hwf hret hm cont
 
+omit [Host] in
+/-- The state a block ends in, as a term a later block's run can start from. -/
+theorem exec_state {ds : List Directive} {S S' S₀ : SState} {x : Exit} (h : exec ds S = some (S', x)) :
+    ((exec ds S).map Prod.fst).getD S₀ = S' := by
+  rw [h]
+  rfl
+
 /-- **A call**: where a block ends in `call l`, the callee's contract takes the machine to the
 return address, with RSP 8 above, and `cont` from there. -/
 theorem call_then {l : Label} {next : Int64} {st : MachineState} {P : MachineData → Prop}

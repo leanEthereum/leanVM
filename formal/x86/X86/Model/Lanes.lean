@@ -48,9 +48,6 @@ def mulF128 (g a b : V) : V :=
   let gSpill := shuffleEpi8 g (srli64 60 hi)
   (lo ^^^ z) ^^^ (slli64 3 z ^^^ gSpill)
 
-/-- The 16 bytes at `a` as an element, the low 8 first. -/
-def word128 (d : DataMem) (a : BitVec 64) : V := word d (a + BitVec.ofNat 64 8) ++ word d a
-
 /-- The element in a register pair, `hi:lo`. -/
 abbrev pair (hi lo : BitVec 64) : V := hi ++ lo
 
