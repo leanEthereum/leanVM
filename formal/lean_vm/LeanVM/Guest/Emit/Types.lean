@@ -156,6 +156,9 @@ structure St where
   the chain's join cell, frame pointer and `1` cells, its join offset, the next selector cell and
   table; `[]` otherwise. -/
   chain : List ℕ := []
+  /-- A tail call was emitted (`callIf`, its callee returning to this function's caller): the
+  next statement must be `ret []`. -/
+  tail : Bool := false
 
 end
 end LeanVM.Guest.Emit
