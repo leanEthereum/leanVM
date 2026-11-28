@@ -4,12 +4,12 @@
   The cuts of `walk`'s part `S5` after the column claims' loop (template labels 382 to 524): the public input's two
   claims. Along them the state is `T5`: `St5` and the frame words the part reads back (the rows' count and pointer,
   the claims' length before the two claims, the claims' header). `J416` follows `committed`'s `Ok`, `J440` the first
-  `multilinear_eval::<K>`, `J471` the first claim's push. The end `I524a` is `I524` with the claims' length nonzero and
+  `multilinear_eval::<K>`, `J473` the first claim's push. The end `I524a` is `I524` with the claims' length nonzero and
   the separation `H5` of the claims' buffer at the end (the first one or one grown since), which `S7` asks.
 
   ## Main definitions
 
-  * `T5`, `J416`, `J440`, `J471`, `I524a`, `S5sa`
+  * `T5`, `J416`, `J440`, `J473`, `I524a`, `S5sa`
 
   ## Main results
 
@@ -58,11 +58,11 @@ def J440 (Ms : MachineState) (c0 q0 rq rn : Word) : Inv := fun env ret top regs 
     VecT env M (top + 18446744073709551464#64) 16 ∧
     ∃ c q l, T5 env ret top regs m Ms c0 q0 rq rn M c q l l ∧ R .x18 = q
 
-/-- **After the first claim's push** (label 471, pc 942): the point's buffer, `T5` with one claim more than at
-    `sp + 0x70`, that length in `s4`. -/
-def J471 (Ms : MachineState) (c0 q0 rq rn : Word) : Inv := fun env ret top regs m R M =>
+/-- **After the first claim's push** (label 473, pc 946): the point's buffer, `T5` with one claim more than at
+    `sp + 0x70`, that length in `s4`, the claims' pointer in `s2`. -/
+def J473 (Ms : MachineState) (c0 q0 rq rn : Word) : Inv := fun env ret top regs m R M =>
   R .x2 = sp top ∧ R .x8 = regs .x10 ∧ BufT env M (R .x27) (R .x22) 16 ∧
-    ∃ c q l, T5 env ret top regs m Ms c0 q0 rq rn M c q (l + 1#64) l ∧ R .x20 = l + 1#64
+    ∃ c q l, T5 env ret top regs m Ms c0 q0 rq rn M c q (l + 1#64) l ∧ R .x20 = l + 1#64 ∧ R .x18 = q
 
 /-- **`I524` for `S7`**: the claims' length nonzero, and the separation `H5` of the claims' buffer at the end. -/
 def I524a : Inv := fun env ret top regs m R M =>
