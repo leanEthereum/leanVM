@@ -79,7 +79,8 @@ def OpOk (m : MachineState) (regs : Reg → Word) : Prop :=
   ∀ j < (regs .x12).toNat, (m.getMem (regs .x11 + BitVec.ofNat 64 (80 * j + 72))).toNat < 6
 
 /-- The precondition with no abort: `PreT`, `Fits`, six heights at least, the opcodes, the slot in the caller's
-    frame. -/
+    frame. The last, `sp ≤ a0`, is not an abort condition: it keeps the result's slot apart from the tables, so
+    that `op_keep` reads every opcode as at entry. -/
 def PreB (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
   (PreT env regs m ∧ Fits env ckBudget regs m) ∧ 6 ≤ (regs .x16).toNat ∧ OpOk m regs ∧
     (regs .x2).toNat ≤ (regs .x10).toNat
