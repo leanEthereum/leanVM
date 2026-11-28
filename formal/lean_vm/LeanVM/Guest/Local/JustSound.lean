@@ -486,6 +486,11 @@ theorem range_bound (hκ : κ ≤ 32) {pc0 pc1 pc2 x y z t1 t2 m : ℕ}
   · exact ⟨e, by simp only; omega, hx⟩
   · exact ⟨e', by simp only; omega, hy⟩
 
+/-- **The cells `cellsOk` accepts are `Cert.locs`'**, the cells' tree complete. -/
+theorem cellsOk_spec {C : Cert} (ht : Packed.RTree.treeOk D.cells D.hv = true) (h : D.cellsOk C = true)
+    (v : Core.V) : D.cellAt v = C.locs.getD v.idx 0 :=
+  Packed.RTree.get_of_holds (by decide) (Packed.RTree.holds_of_lanesOk (by decide) ht h) v.idx
+
 /-- The valuation of the cells is `valG` when the cells are `Cert.locs`' (what `cellsOk` checks). -/
 theorem val_eq_valG {C : Cert} (h : ∀ v : Core.V, D.cellAt v = C.locs.getD v.idx 0) :
     (fun v ↦ wd L fp (D.cellAt v)) = valG L fp C := by
