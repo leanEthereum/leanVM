@@ -224,8 +224,8 @@ Family totals are `class count/instructions`.
 | 180 | `verifier::layout::keccak_shape` | 7 | A | Table/Layout `keccakShape` | none |
 | 181 | `verifier::layout::column_kappas` | 159 | D | - | - |
 | 182 | `verifier::layout::stack` | 126 | D | - | - |
-| 184 | `verifier::layout::qkeccak_slot` | 12 | A | Table/Layout `qkeccakSlot` | none |
-| 185 | `verifier::layout::is_output_lane` | 3 | A | Table/Layout `isOutputLane` | none |
+| 184 | `verifier::layout::qkeccak_slot` | 12 | A | Table/Layout `qkeccakSlot`; windowed Table/LayoutP8P5b `qkeccakSlotW` (from the total contract `LayoutLeafT.qkeccakSlot`, whose post is already the partial one, restated as `qkeccakSlotF`) | none |
+| 185 | `verifier::layout::is_output_lane` | 3 | A | Table/Layout `isOutputLane`; windowed Table/LayoutP8P5b `isOutputLaneW` (from the total contract `LayoutLeafT.isOutputLane`, whose post is already the partial one, restated as `isOutputLaneF`) | none |
 | 186 | `verifier::layout::stacked_blocks` | 90 | D | - | - |
 | 187 | `verifier::layout::flushes_keccak` | 370 | D | - | - |
 | 188 | `verifier::layout::flushes_arith` | 261 | D | - | - |
