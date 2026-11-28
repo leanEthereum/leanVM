@@ -10,7 +10,7 @@ public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.B2C.Static
 public import LeanVM.Guest.B2C.Shared
 public import LeanVM.Guest.B2C.ShareLink
-public import LeanVM.Guest.SoundFacts
+public import LeanVM.Guest.SoundBase
 public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.B1.Opening.QueriesPlacedD2
 

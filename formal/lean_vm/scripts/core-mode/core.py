@@ -1000,7 +1000,7 @@ def main(check=False):
     BIG.update(k for k in R if big(k, po))
     for p, ks in sorted(packs.items()):
         imps = {'LeanVM.Guest.Mode.InvCert', 'LeanVM.Guest.CoreMode.Small',
-                'LeanVM.Guest.SoundFacts', 'LeanVM.Guest.Exec'}
+                'LeanVM.Guest.SoundBase', 'LeanVM.Guest.Exec'}
         # what only the assemblies read: the heap checks' and a long loop helper's windows
         pimps = set()
         body = []
