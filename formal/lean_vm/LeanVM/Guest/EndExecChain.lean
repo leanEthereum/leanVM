@@ -11,7 +11,6 @@ public import LeanVM.Guest.Bridge.JumpCellsDeployed
 public import LeanVM.Guest.B2C.B2Final
 import LeanVM.Guest.B2C.ArmsFresh
 import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.WinOkOf
 
 /-!
 # The chained `match`es' arms, one target cell per chain

@@ -18,7 +18,6 @@ public import LeanVM.Guest.EndExecLoop
 public import LeanVM.Guest.EndExecChain
 public import LeanVM.Guest.EndExecCoreResAll
 public import LeanVM.Guest.EndExecCoreSt
-import LeanVM.Guest.WinOkOf
 
 /-!
 # The core route's honest frames
