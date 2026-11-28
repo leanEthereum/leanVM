@@ -45,10 +45,10 @@ variable {fs : String → ℕ} {lp : String → Bool} {H : Memory.Inst → ℕ �
 mutual
 /-- **Every instance of a run is of a function of the program**, and only its root may be
 `main`'s. -/
-theorem insts_facts (hW : W.Compiled) : ∀ (t : Tree) (fp : ℕ) (hdr : E × E) {args rets : List E},
-    t.Valid W.core rd args rets → ∀ I ∈ t.insts fs lp H fp hdr,
-      (∃ fn, W.core.find? I.t.name = some fn) ∧ (I.t.name = "main" → I.fp = fp ∧ t.name = "main")
-  | .node f σ bufs kids, fp, hdr, args, rets, hv, I, hI => by
+theorem insts_facts (hW : W.Compiled) : ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E × E) {args rets : List E},
+    t.Valid W.core rd args rets → ∀ I ∈ t.insts fs lp H p hdr,
+      (∃ fn, W.core.find? I.t.name = some fn) ∧ (I.t.name = "main" → I.fp = p.1 ∧ t.name = "main")
+  | .node f σ bufs kids, p, hdr, args, rets, hv, I, hI => by
       obtain ⟨fn, hf, _, es, vs, hw, _, _, hk⟩ := hv
       rw [insts_node, List.mem_cons] at hI
       rcases hI with rfl | hI
@@ -61,7 +61,7 @@ theorem insts_facts (hW : W.Compiled) : ∀ (t : Tree) (fp : ℕ) (hdr : E × E)
 
 /-- `insts_facts` for the callees: none is `main`'s. -/
 theorem instsKids_facts (hW : W.Compiled) : ∀ (ks : List Tree) (σ : Val) (cs : List Call)
-    (I : Memory.Inst) (j : ℕ) (ps : List ℕ), Tree.KidsValid W.core rd σ cs ks →
+    (I : Memory.Inst) (j : ℕ) (ps : List (ℕ × ℕ)), Tree.KidsValid W.core rd σ cs ks →
     (∀ c ∈ cs, c.f ≠ "main") → ∀ J ∈ Tree.instsKids fs lp H I j ps ks,
       (∃ fn, W.core.find? J.t.name = some fn) ∧ J.t.name ≠ "main"
   | [], _, _, _, _, _, _, _, J, hJ => by rw [instsKids_nil] at hJ; exact (List.not_mem_nil hJ).elim
@@ -89,12 +89,14 @@ end Insts
 /-- The instances of the re-chosen tree are of functions of the program. -/
 theorem retemp_found (hW : W.Compiled) {ν : ℕ → String → Val → V → E} {hdr : E × E} {T : Tree}
     {rd : Reader} {args rets : List E} (hv : T.Valid W.core rd args rets) :
-    ∀ I' ∈ honestInsts W.core W.fsB W.hdrB hdr (T.retemp W.core W.fsB ν 0),
+    ∀ I' ∈ honestInsts W.core W.fsB W.hdrB hdr (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)),
       ∃ fn, W.core.find? I'.t.name = some fn := by
   intro I' hI'
-  obtain ⟨I, hI, -, ht, -, -⟩ := insts_retempB T 0 hdr I' hI'
+  unfold honestInsts at hI'
+  rw [block_retemp] at hI'
+  obtain ⟨I, hI, -, -, ht, -, -⟩ := insts_retempB T _ hdr I' hI'
   rw [ht, name_retemp]
-  exact (insts_facts hW T 0 hdr hv I hI).1
+  exact (insts_facts hW T _ hdr hv I hI).1
 
 /-! ## The back end's cells, a frame family's word -/
 
@@ -125,13 +127,13 @@ theorem own_mem (hW : W.Compiled) {I : Memory.Inst} {f : String} {σ : Val} {buf
 /-- **The frame clauses at an instance of a placed run of `main`.** -/
 theorem clauses_at (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {rd : Reader} {T : Tree}
     {hdr : E × E} {args rets : List E} (hv : T.Valid W.core rd args rets)
-    (hp : T.Placed W.core W.fsB W.cellB 0) {I : Memory.Inst}
+    (hp : T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop)) {I : Memory.Inst}
     (hI : I ∈ honestInsts W.core W.fsB W.hdrB hdr T) {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
     ∃ tf pf es vs, W.fnOf f = some (tf, pf) ∧ walk σ tf.core.body = .ret es vs ∧
       I.t.events W.core = es ∧
       FrameClauses (loopTable W.p) tf pf I.fp σ es vs I.hdr (W.famB tf pf I.fp I.kidFps I.hdr σ) := by
-  rcases insts_good T 0 hdr hv I hI with ⟨a, r, hvI⟩ | ⟨g, σ', hph⟩
+  rcases insts_good T _ hdr hv I hI with ⟨a, r, hvI⟩ | ⟨g, σ', hph⟩
   · rw [ht] at hvI
     obtain ⟨fn, hf, -, es, vs, hw, -, hes, -⟩ := hvI
     obtain ⟨tf, htf, rfl, hname⟩ := core_find hf
@@ -139,12 +141,13 @@ theorem clauses_at (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {rd : R
     rw [hname] at hfo
     have hev : I.t.events W.core = es := by rw [ht]; exact Memory.events_node hf hw
     have hmain : tf.core.name = "main" → I.fp = 0 := fun h =>
-      ((insts_facts hW T 0 hdr hv I hI).2 (by rw [ht]; exact hname ▸ h)).1
+      ((insts_facts hW T _ hdr hv I hI).2 (by rw [ht]; exact hname ▸ h)).1
     have hok := famB_ok hW htf (hC tf htf) hpa hmain I.kidFps I.hdr
     have haddr : ∀ q ∈ addrs es,
         σ q.1 = ofK (addressOfIndex (I.fp + (cellP pf.locs q.2).getD 0)) := by
       intro q hq
-      have := (Inst.nodeAt (insts_placedAt T 0 hdr hp I hI) (insts_placed T 0 hdr I hI) ht).2 q
+      have := (Inst.nodeAt (insts_placedAt T _ hdr hp I hI)
+        (insts_placed T _ hdr (Nat.zero_add _).le I hI) ht).2 q
         (by rw [hev]; exact hq)
       rw [this]
       unfold World.cellB
@@ -184,14 +187,11 @@ theorem tmp_mem_cellsT {I : Memory.Inst} {f : String} {σ : Val} {bufs : List �
 /-- **The cells given to the discharge fit and agree.** -/
 theorem cellsOk_T (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {Is : List Memory.Inst}
     (hfound : ∀ I ∈ Is, ∃ fn, W.core.find? I.t.name = some fn) : CellsOk W.fsB (cellsT W) Is where
-  two_le I hI := by
-    obtain ⟨fn, hf⟩ := hfound I hI
-    exact two_le_fsB hW hf
+  two_le I hI := two_le_fsz hW hC (hfound I hI)
   off I _ q hq := by
     rcases mem_cellsT hq with hq | ⟨f, σ, bufs, kids, ht, t, htm, rfl⟩
     · exact cellsB_off (mem_cellsK.mp hq).1
-    · have hn : I.t.name = f := by rw [ht]; rfl
-      rw [hn]
+    · rw [ht]
       exact cert_lt hW hC f t htm
   agree I _ q hq q' hq' he := by
     rcases mem_cellsT hq with hq | ⟨f, σ, bufs, kids, ht, t, htm, rfl⟩ <;>
@@ -205,11 +205,9 @@ theorem cellsOk_T (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {Is : Li
       rfl
 
 /-- **The back end's cells fit and agree.** -/
-theorem cellsOk_B (hW : W.Compiled) {Is : List Memory.Inst}
+theorem cellsOk_B (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {Is : List Memory.Inst}
     (hfound : ∀ I ∈ Is, ∃ fn, W.core.find? I.t.name = some fn) : CellsOk W.fsB W.cellsB Is where
-  two_le I hI := by
-    obtain ⟨fn, hf⟩ := hfound I hI
-    exact two_le_fsB hW hf
+  two_le I hI := two_le_fsz hW hC (hfound I hI)
   off _ _ _ hq := cellsB_off hq
   agree _ _ _ hq _ hq' he := by rw [cellsB_unique hq hq' he]
 
@@ -220,8 +218,8 @@ theorem cellsOk_B (hW : W.Compiled) {Is : List Memory.Inst}
 theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {hdr : E × E}
     {T : Tree} {M : MemoryImage (logMem (T.total W.fsB))}
     (hv : T.Valid W.core M.read [] []) (hb : T.BufsOk W.core)
-    (hp : T.Placed W.core W.fsB W.cellB 0)
-    (hl : T.LoadsIn W.core W.fsB W.cellB (fun i => i < 2) 0)
+    (hp : T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop))
+    (hl : T.LoadsIn W.core W.fsB W.cellB (fun i => i < 2) (0, T.block W.fsB W.core.loop))
     (h0 : M.read (addressOfIndex 0) = some hdr.1) (h1 : M.read (addressOfIndex 1) = some hdr.2)
     (hs : T.total W.fsB ≤ 2 ^ 30)
     (ha : ∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i) :
@@ -235,7 +233,7 @@ theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf)
   hdr_read := ⟨h0, h1⟩
   size := hs
   addr := ha
-  cells := cellsOk_T hW hC fun I hI => (insts_facts hW T 0 hdr hv I hI).1
+  cells := cellsOk_T hW hC fun I hI => (insts_facts hW T _ hdr hv I hI).1
   cells' := fun _ => cellsOk_T hW hC (retemp_found hW hv)
   cert_lt := cert_lt hW hC
   cert_inj := cert_inj hW hC
@@ -292,16 +290,16 @@ theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf)
       rfl
   keep := by
     intro ν I hI I' hI' hfp ht q hq hno
-    obtain ⟨J, hJ, hJfp, hJt, hJh, hJk⟩ := insts_retempB T 0 hdr I' hI'
-    have hfI := insts_facts hW T 0 hdr hv I hI
-    obtain ⟨fn, hf⟩ := hfI.1
-    have h2 := two_le_fsB hW hf
-    obtain rfl : J = I := by
-      refine insts_same hJ hI (i := I.fp) ⟨by omega, ?_⟩ ⟨le_rfl, by omega⟩
-      have hn : J.t.name = I.t.name := by
-        rw [← name_retemp (P := W.core) (fs := W.fsB) (ν := ν) J.fp J.t, ← hJt,
-          ← name_retemp (P := W.core) (fs := W.fsB) (ν := ν) I.fp I.t, ← ht]
-      rw [hn]; omega
+    have hI'' := hI'
+    unfold honestInsts at hI''
+    rw [block_retemp] at hI''
+    obtain ⟨J, hJ, hJfp, -, hJt, hJh, hJk⟩ := insts_retempB T _ hdr I' hI''
+    have hfI := insts_facts hW T _ hdr hv I hI
+    have h2 := two_le_fsz hW hC hfI.1
+    have hz : J.t.fsz W.fsB = I.t.fsz W.fsB := by
+      rw [← fsz_retemp (ν := ν) (J.fp, J.cur) J.t, ← hJt, ht, fsz_retemp]
+    obtain rfl : J = I :=
+      insts_same hJ hI (i := I.fp) ⟨by omega, by omega⟩ ⟨le_rfl, by omega⟩
     simp only [Inst.cells, List.mem_cons] at hq ⊢
     rcases hq with rfl | rfl | hq
     · exact Or.inl (by rw [hJh])
@@ -323,15 +321,16 @@ sizes, headers, cells and frame-address cells. -/
 theorem honestAt_of_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {hdr : E × E}
     {T : Tree} {M : MemoryImage (logMem (T.total W.fsB))}
     (hv : T.Valid W.core M.read [] []) (hb : T.BufsOk W.core)
-    (hp : T.Placed W.core W.fsB W.cellB 0)
-    (hl : T.LoadsIn W.core W.fsB W.cellB (fun i => i < 2) 0)
+    (hp : T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop))
+    (hl : T.LoadsIn W.core W.fsB W.cellB (fun i => i < 2) (0, T.block W.fsB W.core.loop))
     (h0 : M.read (addressOfIndex 0) = some hdr.1) (h1 : M.read (addressOfIndex 1) = some hdr.2)
     (hs : T.total W.fsB ≤ 2 ^ 30)
     (ha : ∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i) :
     ∃ (ν : ℕ → String → Val → V → E) (rd : Reader),
-      HonestAt W.core W.fsB W.hdrB W.cellsB hdr (T.retemp W.core W.fsB ν 0) W.cellB rd [] [] := by
+      HonestAt W.core W.fsB W.hdrB W.cellsB hdr
+        (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)) W.cellB rd [] [] := by
   obtain ⟨ν, hH⟩ := honestAt_retemp (dischargeHyps_core hW hC hv hb hp hl h0 h1 hs ha)
-  set T' := T.retemp W.core W.fsB ν 0
+  set T' := T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)
   have hsub : ∀ a ∈ frameWrites W.cellsB (honestInsts W.core W.fsB W.hdrB hdr T'),
       a ∈ frameWrites (cellsT W) (honestInsts W.core W.fsB W.hdrB hdr T') := by
     intro a ha'
@@ -359,7 +358,7 @@ theorem honestAt_of_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {
   exact ⟨ν, _,
     { valid := hH.valid
       size := hH.size
-      cells := cellsOk_B hW (retemp_found hW hv)
+      cells := cellsOk_B hW hC (retemp_found hW hv)
       addr := hH.addr
       eqns := hH.eqns
       cross := fun a ha' b hb' he => hH.cross a (hsub a ha') b hb' he

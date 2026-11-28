@@ -65,7 +65,7 @@ theorem events_node {I : Memory.Inst} {f : String} {σ : Val} {bufs : List ℕ} 
   simp only [Tree.name, Tree.val, hf, hw]
 
 mutual
-theorem insts_hdrB : ∀ (t : Tree) (fp : ℕ) (h : E × E),
+theorem insts_hdrB : ∀ (t : Tree) (fp : ℕ × ℕ) (h : E × E),
     ∀ J ∈ t.insts W.fsB W.core.loop W.hdrB fp h, J.hdr = h ∨ (IsInK J.hdr.1 ∧ IsInK J.hdr.2)
   | .node f σ bufs kids, fp, h, J, hJ => by
       rw [insts_node, List.mem_cons] at hJ
@@ -76,7 +76,7 @@ theorem insts_hdrB : ∀ (t : Tree) (fp : ℕ) (h : E × E),
       rw [insts_phantom, List.mem_singleton] at hJ
       subst hJ; exact Or.inl rfl
 
-theorem instsKids_hdrB : ∀ (ks : List Tree) (ps : List ℕ) (I : Memory.Inst) (i : ℕ),
+theorem instsKids_hdrB : ∀ (ks : List Tree) (ps : List (ℕ × ℕ)) (I : Memory.Inst) (i : ℕ),
     ∀ J ∈ Tree.instsKids W.fsB W.core.loop W.hdrB I i ps ks, IsInK J.hdr.1 ∧ IsInK J.hdr.2
   | [], _, _, _, J, hJ => by rw [instsKids_nil] at hJ; exact absurd hJ List.not_mem_nil
   | _ :: _, [], _, _, J, hJ => by rw [instsKids_nil_left] at hJ; exact absurd hJ List.not_mem_nil
@@ -147,8 +147,8 @@ theorem phantom_cell {hdr : E × E} {rd : Reader} {T : Tree}
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
     {J : Memory.Inst} (hJ : J ∈ honestInsts W.core W.fsB W.hdrB hdr T) {f : String} {σ : Val}
     (ht : J.t = .phantom f σ) {tf : TracedFn} {pf : Placed} (hfo : W.fnOf f = some (tf, pf))
-    (hsz : 2 + tf.core.params.length ≤ W.fsB f)
-    (hreg : registered (loopTable W.p) f → 2 + tf.core.params.length < W.fsB f) :
+    (hsz : 2 + tf.core.params.length ≤ W.fsB (tailKey f))
+    (hreg : registered (loopTable W.p) f → 2 + tf.core.params.length < W.fsB (tailKey f)) :
     (∀ k (hk : k < tf.core.params.length), (W.honestB hdr T).read
       (addressOfIndex (J.fp + (2 + k))) = some (σ tf.core.params[k])) ∧
     (registered (loopTable W.p) f → (W.honestB hdr T).read
@@ -156,7 +156,7 @@ theorem phantom_cell {hdr : E × E} {rd : Reader} {T : Tree}
   have hmem : ∀ q ∈ (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
       (if ((loopTable W.p)[f]?).any (·.registered) then
         [(2 + tf.core.params.length, ofK (addressOfIndex J.fp))] else [])),
-      2 ≤ q.1 → q.1 < W.fsB f → (∀ q' ∈ (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
+      2 ≤ q.1 → q.1 < W.fsB (tailKey f) → (∀ q' ∈ (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
       (if ((loopTable W.p)[f]?).any (·.registered) then
         [(2 + tf.core.params.length, ofK (addressOfIndex J.fp))] else [])), q'.1 = q.1 → q' = q) →
       (W.honestB hdr T).read (addressOfIndex (J.fp + q.1)) = some q.2 := by
@@ -279,7 +279,7 @@ theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
   have hkv := kidsValid_full hk
   have hkids : I.t.kids = kids := by rw [ht]; rfl
   have hlen : I.kidFps.length = (calls es).length := by
-    rw [honest_kidFps hI, length_kidPos, List.length_map, hkids]
+    rw [honest_kidFps hI, List.length_map, length_kidPos, List.length_map, hkids]
     exact (kidsValid_getW hk).1
   have hhK : tf.core.name ≠ "main" → IsInK I.hdr.1 ∧ IsInK I.hdr.2 := fun hn =>
     honest_hdrB hT hI (by rw [ht]; exact hn)
@@ -344,11 +344,11 @@ theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       obtain ⟨pf', hfo', hpa'⟩ := fnOf_of_mem hW htf'
       have hname : tf'.core.name = c.f := by rw [hcore', hfn']
       rw [hname] at hfo'
-      have hsz := placed_size hW htf' hpa'
-      have hle := frame_le_fsB hW htf' hpa'
-      rw [hname] at hle
-      obtain ⟨hpc, hsc⟩ := phantom_cell hH hJ hJt hfo' (by omega)
-        (fun hreg => by rw [← hname] at hreg; have := hsz.2 hreg; omega)
+      have htl : W.fsB (tailKey c.f) = World.tailB tf' := by
+        rw [← hname]
+        exact fsB_tailKey hnd (fun g hg => (hC g hg).short) htf'
+      obtain ⟨hpc, hsc⟩ := phantom_cell hH hJ hJt hfo'
+        (by rw [htl, World.tailB]; omega) (fun _ => by rw [htl, World.tailB]; omega)
       rw [← hcore'] at hpar'
       have hal : c.args.length = tf'.core.params.length := by
         simpa using (congrArg List.length hpar').symm
@@ -380,7 +380,7 @@ theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       rw [hkids] at he
       subst he
       have : I.kidFps.length = 0 := by
-        rw [honest_kidFps hI, length_kidPos, List.length_map, hkids]; rfl
+        rw [honest_kidFps hI, List.length_map, length_kidPos, List.length_map, hkids]; rfl
       rw [List.length_eq_zero_iff] at this
       rw [this] at hlast
       cases hlast
@@ -392,7 +392,7 @@ theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
   · intro c hc x hx hk
     have hCo := lowerProgram_consts hW.1
     have hpar := insts_consts (rd := rd) (fs := W.fsB) (lp := W.core.loop)
-      (H := W.hdrB) hCo T 0 hdr hH.toHonest.valid
+      (H := W.hdrB) hCo T _ hdr hH.toHonest.valid
       (by rw [hT, ConstsOk.main hCo]; intro x hx; cases hx) I hI
     rw [ht] at hpar
     obtain ⟨args, rets, hv⟩ := hval hI ht

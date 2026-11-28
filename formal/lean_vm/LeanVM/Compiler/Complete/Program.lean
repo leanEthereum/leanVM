@@ -18,11 +18,14 @@ public import LeanVM.Core.Memory
 file states their composition over a whole run, for any compiled program `W`.
 
 **The run of the core IR** is a call tree `T` of `main` in the form `Memory.HonestAt` takes: valid
-on some reader, placed by the bump allocator from word `0`, its `HeapBuf`s those of its paths, its
-`frameAddr`s at the back end's cells, at most `2^30` words.
+on some reader, placed by the bump allocator from `main`'s frame at word `0` and its cursor after
+its block, its `HeapBuf`s those of its paths, its `frameAddr`s at the back end's cells, at most
+`2^30` words.
 
 **The honest memory** is `Memory.honest` at the back end's own data:
 * the frame size of `f` is its frame in the layout, `World.fsB` (`main`'s with the jump tables);
+  at the tail key of a function (`Memory.tailKey`, the frame of its phantom) the words a loop's
+  untaken call reserves, its header, arguments and own pointer (`emitCall`'s `allocLoopFrames`);
 * the cell of value `v` of `f` is where the back end places it, `World.cellB`;
 * an instance of `f` that runs holds in its frame the words of a frame family as
   `FrameConsistentStmt` gives one at its frame, callee frames and header (`World.famB`, chosen once
@@ -43,14 +46,32 @@ decidable per-function conditions, on the honest memory of every such run, the e
 runs from `main`'s entry at frame `g^0` to the final registers within the budget.
 -/
 
-namespace LeanVM.Compiler.Complete
+namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
+variable {P : Core.Program} {fs : String → ℕ} {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)}
+  {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
+
+/-- Every memory equation reads back. -/
+theorem Honest.read_eqn (h : Honest P fs H C hdr T rd args rets) {q : Write}
+    (hq : q ∈ T.eqns P) : (honest P fs H C hdr T).read q.1 = some q.2 :=
+  image_read h.lt_64 h.consistent (List.mem_append_right _ hq) (h.addr q hq)
+
+/-- **The evaluation is valid on the honest memory.** -/
+theorem Honest.valid_image (h : Honest P fs H C hdr T rd args rets) :
+    T.Valid P (honest P fs H C hdr T).read args rets :=
+  h.valid.transfer T fun _ hq => h.read_eqn hq
+
+/-- **Every instance is valid on the honest memory**, or a phantom. -/
+theorem Honest.inst_good (h : Honest P fs H C hdr T rd args rets) {I : Inst}
+    (hI : I ∈ honestInsts P fs H hdr T) : I.Good P (honest P fs H C hdr T).read :=
+  insts_good T _ hdr h.valid_image I hI
+
 end
-end LeanVM.Compiler.Complete
+end LeanVM.Core.Memory
 
 namespace LeanVM.Compiler.World
 
@@ -69,8 +90,19 @@ def fnOf (f : String) : Option (TracedFn × Placed) :=
   | some tf, some pf => some (tf, pf)
   | _, _ => none
 
-/-- **The back end's frame size** of function `f`: its frame in the layout. -/
-def fsB (f : String) : ℕ := W.layout.frame.getD f 0
+/-- The words an untaken call of `tf` reserves (`emitCall`'s `allocLoopFrames` tail): its header,
+its arguments and a loop helper's own pointer. -/
+def tailB (tf : TracedFn) : ℕ := 2 + tf.core.params.length + 1
+
+/-- **The back end's frame size** of `f`: a function's frame in the layout; at the tail key of a
+function (`Memory.tailKey`, its phantom's frame), the words its untaken call reserves. -/
+def fsB (f : String) : ℕ :=
+  match W.p.find? (·.core.name == f) with
+  | some _ => W.layout.frame.getD f 0
+  | none =>
+      match W.p.find? (fun tf => tailKey tf.core.name == f) with
+      | some tf => tailB tf
+      | none => 0
 
 /-- **The back end's cell** of value `v` of function `f`. -/
 def cellB (f : String) (v : V) : ℕ := (cellP (W.locs f) v).getD 0
@@ -173,7 +205,7 @@ noncomputable def cellsB (I : Inst) : List (ℕ × E) :=
   | .phantom f σ =>
       match W.fnOf f with
       | some (tf, _) =>
-          frameB (W.fsB f) (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
+          frameB (W.fsB (tailKey f)) (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
             (if ((loopTable W.p)[f]?).any (·.registered) then
               [(2 + tf.core.params.length, ofK (addressOfIndex I.fp))] else []))
       | none => []
@@ -218,12 +250,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 /-! ## The statement -/
 
 /-- **The decidable per-function conditions**: scoped, no direct self call, a loop helper exactly
-when named one, and its placement's temporaries apart. -/
+when named one, its placement's temporaries apart, and a name shorter than a tail key. -/
 structure FnConds {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) : Prop where
   isScoped : Scoped tf
   noSelf : NoSelfCall tf
   loopNamed : isLoopName tf.core.name = tf.core.loop
   tmps : ∀ pf, World.PlacedAs W tf pf → TmpsApart tf pf
+  short : tf.core.name.utf8ByteSize < 256
 
 /-- **Whole-program completeness**: for a compiled program whose every function passes the
 per-function conditions, on the honest memory of every run `T` of `main` at the back end's frame

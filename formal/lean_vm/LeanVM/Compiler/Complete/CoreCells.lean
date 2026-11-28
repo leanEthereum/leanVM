@@ -14,9 +14,10 @@ public import LeanVM.Compiler.Complete.InFrameFn
 /-!
 # The back end's cells at a core run
 
-* `cellsB_off`, `cellsB_unique`: a frame's cells lie in `[2, fsB)`, one word per offset.
-* `cellsK`: the cells off the temporaries' cells (`TmpOff`); `cellsOk_K`: they fit and agree at
-  any instances of functions of the program (`insts_found`: every instance of a run of `main`).
+* `cellsB_off`, `cellsB_unique`: a frame's cells lie in `[2, fsz)`, one word per offset;
+  `two_le_fsz`: every instance of a function of the program has a frame past its header (a
+  phantom's, its tail).
+* `cellsK`: the cells off the temporaries' cells (`TmpOff`).
 * `core_fresh`, `cert_lt`, `cert_inj`: the temporaries are fresh, in the frame, in cells of their
   own (`TmpsApart`).
 * `famB_congr`: the frame family is blind to the temporaries (`FrameCongr`), so re-choosing them
@@ -71,7 +72,7 @@ variable {κ₀ : ℕ} {W : World κ₀}
 
 /-- **A frame's cells lie past the header and in the frame.** -/
 theorem cellsB_off {I : Memory.Inst} {q : ℕ × E} (hq : q ∈ W.cellsB I) :
-    2 ≤ q.1 ∧ q.1 < W.fsB I.t.name := by
+    2 ≤ q.1 ∧ q.1 < I.t.fsz W.fsB := by
   unfold World.cellsB at hq
   rcases ht : I.t with ⟨f, σ, bufs, kids⟩ | ⟨f, σ⟩ <;> rw [ht] at hq <;> simp only at hq
   · split at hq
@@ -112,15 +113,19 @@ theorem two_le_fsB (hW : W.Compiled) {f : String} {fn : Fn} (hf : W.core.find? f
   have := frame_le_fsB hW htf hpa
   omega
 
-/-- **The cells off the temporaries' fit and agree**, at instances of functions of the program. -/
-theorem cellsOk_K (hW : W.Compiled) {Is : List Memory.Inst}
-    (hfound : ∀ I ∈ Is, ∃ fn, W.core.find? I.t.name = some fn) : CellsOk W.fsB (cellsK W) Is where
-  two_le I hI := by
-    obtain ⟨fn, hf⟩ := hfound I hI
-    exact two_le_fsB hW hf
-  off _ _ _ hq := cellsB_off (mem_cellsK.mp hq).1
-  agree _ _ _ hq _ hq' he := by
-    rw [cellsB_unique (mem_cellsK.mp hq).1 (mem_cellsK.mp hq').1 he]
+/-- **An instance of a function of the program has a frame past its header**, a phantom's its
+tail. -/
+theorem two_le_fsz (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {t : Tree}
+    (hf : ∃ fn, W.core.find? t.name = some fn) : 2 ≤ t.fsz W.fsB := by
+  obtain ⟨fn, hf⟩ := hf
+  cases t with
+  | node f σ bufs kids => exact two_le_fsB hW hf
+  | phantom f σ =>
+    simp only [Tree.name] at hf
+    obtain ⟨tf, htf, rfl, hname⟩ := core_find hf
+    show 2 ≤ W.fsB (tailKey f)
+    rw [← hname, fsB_tailKey (placed_names hW).2 (fun g hg => (hC g hg).short) htf, World.tailB]
+    omega
 
 /-! ## The temporaries -/
 
@@ -219,7 +224,7 @@ theorem retemp_off {f : String} {tf : TracedFn} {pf : Placed} (hfo : W.fnOf f = 
   simp only [temps_of_fnOf hfo, hv, ↓reduceIte]
 
 /-- **Re-choosing the temporaries keeps the callees' headers.** -/
-theorem hdrB_retemp {J J' : Memory.Inst} (ht : J'.t = J.t.retemp W.core W.fsB ν J.fp)
+theorem hdrB_retemp {J J' : Memory.Inst} (ht : J'.t = J.t.retemp W.core W.fsB ν (J.fp, J.cur))
     (hfp : J'.fp = J.fp) (hh : J'.hdr = J.hdr) (hk : J'.kidFps = J.kidFps) (j : ℕ) :
     W.hdrB J' j = W.hdrB J j := by
   unfold World.hdrB World.wordsB
@@ -237,62 +242,69 @@ theorem hdrB_retemp {J J' : Memory.Inst} (ht : J'.t = J.t.retemp W.core W.fsB ν
 mutual
 /-- **Every instance of the re-chosen tree is an instance of the tree re-chosen**, at the same
 frame, header and callee frames. -/
-theorem insts_retempB : ∀ (t : Tree) (fp : ℕ) (hdr : E × E),
-    ∀ I' ∈ (t.retemp W.core W.fsB ν fp).insts W.fsB W.core.loop W.hdrB fp hdr,
-      ∃ I ∈ t.insts W.fsB W.core.loop W.hdrB fp hdr, I.fp = I'.fp ∧
-        I'.t = I.t.retemp W.core W.fsB ν I.fp ∧ I'.hdr = I.hdr ∧ I'.kidFps = I.kidFps
-  | .node f σ bufs kids, fp, hdr, I', hI' => by
+theorem insts_retempB : ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E × E),
+    ∀ I' ∈ (t.retemp W.core W.fsB ν p).insts W.fsB W.core.loop W.hdrB p hdr,
+      ∃ I ∈ t.insts W.fsB W.core.loop W.hdrB p hdr, I.fp = I'.fp ∧ I.cur = I'.cur ∧
+        I'.t = I.t.retemp W.core W.fsB ν (I.fp, I.cur) ∧ I'.hdr = I.hdr ∧ I'.kidFps = I.kidFps
+  | .node f σ bufs kids, p, hdr, I', hI' => by
       rw [retemp_node, insts_node, List.mem_cons] at hI'
-      rw [map_total_retempKids_kidPos] at hI'
+      rw [map_sz_retempKids_kidPos] at hI'
       rcases hI' with rfl | hI'
-      · refine ⟨⟨.node f σ bufs kids, fp, hdr,
-          kidPos W.fsB W.core.loop fp f bufs (kids.map (Tree.total W.fsB)),
-          bases (bufBase W.fsB W.core.loop fp f (kids.map (Tree.total W.fsB))) bufs⟩,
-          by rw [insts_node]; exact List.mem_cons_self, rfl, ?_, rfl, rfl⟩
+      · refine ⟨⟨.node f σ bufs kids, p.1, p.2, hdr,
+          (kidPos W.fsB W.core.loop p f bufs (kids.map (Tree.sz W.fsB W.core.loop))).map Prod.fst,
+          bases p.2 bufs⟩,
+          by rw [insts_node]; exact List.mem_cons_self, rfl, rfl, ?_, rfl, rfl⟩
         simp only
         rw [retemp_node]
       · obtain ⟨I, hI, h⟩ := instsKids_retempB kids
-          (kidPos W.fsB W.core.loop fp f bufs (kids.map (Tree.total W.fsB)))
-          ⟨.node f σ bufs kids, fp, hdr,
-            kidPos W.fsB W.core.loop fp f bufs (kids.map (Tree.total W.fsB)),
-            bases (bufBase W.fsB W.core.loop fp f (kids.map (Tree.total W.fsB))) bufs⟩
-          ⟨.node f (retempVal W.core ν fp f σ) bufs (Tree.retempKids W.core W.fsB ν
-              (kidPos W.fsB W.core.loop fp f bufs (kids.map (Tree.total W.fsB))) kids), fp, hdr,
-            kidPos W.fsB W.core.loop fp f bufs (kids.map (Tree.total W.fsB)),
-            bases (bufBase W.fsB W.core.loop fp f (kids.map (Tree.total W.fsB))) bufs⟩ 0
-          (by simp only; rw [retemp_node]) rfl rfl rfl I' hI'
+          (kidPos W.fsB W.core.loop p f bufs (kids.map (Tree.sz W.fsB W.core.loop)))
+          ⟨.node f σ bufs kids, p.1, p.2, hdr,
+            (kidPos W.fsB W.core.loop p f bufs (kids.map (Tree.sz W.fsB W.core.loop))).map Prod.fst,
+            bases p.2 bufs⟩
+          ⟨.node f (retempVal W.core ν p.1 f σ) bufs (Tree.retempKids W.core W.fsB ν
+              (kidPos W.fsB W.core.loop p f bufs (kids.map (Tree.sz W.fsB W.core.loop))) kids),
+            p.1, p.2, hdr,
+            (kidPos W.fsB W.core.loop p f bufs (kids.map (Tree.sz W.fsB W.core.loop))).map Prod.fst,
+            bases p.2 bufs⟩ 0
+          (by simp only; rw [retemp_node]) rfl rfl rfl rfl I' hI'
         exact ⟨I, by rw [insts_node]; exact List.mem_cons_of_mem _ hI, h⟩
-  | .phantom f σ, fp, hdr, I', hI' => by
+  | .phantom f σ, p, hdr, I', hI' => by
       rw [retemp_phantom, insts_phantom, List.mem_singleton] at hI'
       subst hI'
-      exact ⟨⟨.phantom f σ, fp, hdr, [], []⟩, by rw [insts_phantom]; exact List.mem_singleton_self _,
-        rfl, by simp only; rw [retemp_phantom], rfl, rfl⟩
+      exact ⟨⟨.phantom f σ, p.1, p.2, hdr, [], []⟩,
+        by rw [insts_phantom]; exact List.mem_singleton_self _,
+        rfl, rfl, by simp only; rw [retemp_phantom], rfl, rfl⟩
 
 /-- `insts_retempB` for the callees at `ps`. -/
-theorem instsKids_retempB : ∀ (ks : List Tree) (ps : List ℕ) (J J' : Memory.Inst) (j : ℕ),
-    J'.t = J.t.retemp W.core W.fsB ν J.fp → J'.fp = J.fp → J'.hdr = J.hdr →
-    J'.kidFps = J.kidFps →
+theorem instsKids_retempB : ∀ (ks : List Tree) (ps : List (ℕ × ℕ)) (J J' : Memory.Inst) (j : ℕ),
+    J'.t = J.t.retemp W.core W.fsB ν (J.fp, J.cur) → J'.fp = J.fp → J'.cur = J.cur →
+    J'.hdr = J.hdr → J'.kidFps = J.kidFps →
     ∀ I' ∈ Tree.instsKids W.fsB W.core.loop W.hdrB J' j ps (Tree.retempKids W.core W.fsB ν ps ks),
-      ∃ I ∈ Tree.instsKids W.fsB W.core.loop W.hdrB J j ps ks, I.fp = I'.fp ∧
-        I'.t = I.t.retemp W.core W.fsB ν I.fp ∧ I'.hdr = I.hdr ∧ I'.kidFps = I.kidFps
-  | [], _, _, _, _, _, _, _, _, I', hI' => by
+      ∃ I ∈ Tree.instsKids W.fsB W.core.loop W.hdrB J j ps ks, I.fp = I'.fp ∧ I.cur = I'.cur ∧
+        I'.t = I.t.retemp W.core W.fsB ν (I.fp, I.cur) ∧ I'.hdr = I.hdr ∧ I'.kidFps = I.kidFps
+  | [], _, _, _, _, _, _, _, _, _, I', hI' => by
       rw [retempKids_nil, instsKids_nil] at hI'; exact (List.not_mem_nil hI').elim
-  | _ :: _, [], _, _, _, _, _, _, _, I', hI' => by
+  | _ :: _, [], _, _, _, _, _, _, _, _, I', hI' => by
       rw [instsKids_nil_left] at hI'; exact (List.not_mem_nil hI').elim
-  | k :: ks, p :: ps, J, J', j, ht, hfp, hh, hk, I', hI' => by
+  | k :: ks, p :: ps, J, J', j, ht, hfp, hcur, hh, hk, I', hI' => by
       rw [retempKids_cons, instsKids_cons, List.mem_append] at hI'
       rw [instsKids_cons]
       rcases hI' with hI' | hI'
       · rw [hdrB_retemp ht hfp hh hk j] at hI'
         obtain ⟨I, hI, h⟩ := insts_retempB k p (W.hdrB J j) I' hI'
         exact ⟨I, List.mem_append_left _ hI, h⟩
-      · obtain ⟨I, hI, h⟩ := instsKids_retempB ks ps J J' (j + 1) ht hfp hh hk I' hI'
+      · obtain ⟨I, hI, h⟩ := instsKids_retempB ks ps J J' (j + 1) ht hfp hcur hh hk I' hI'
         exact ⟨I, List.mem_append_right _ hI, h⟩
 end
 
+/-- Re-choosing the temporaries keeps an instance's frame. -/
+theorem fsz_retemp (pos : ℕ × ℕ) : ∀ t : Tree, (t.retemp W.core W.fsB ν pos).fsz W.fsB = t.fsz W.fsB
+  | .node .. => by rw [retemp_node]; rfl
+  | .phantom .. => by rw [retemp_phantom]
+
 /-- **Re-choosing the temporaries keeps every cell off theirs.** -/
 theorem cellsB_retemp_keep (hW : W.Compiled) {I I' : Memory.Inst}
-    (ht : I'.t = I.t.retemp W.core W.fsB ν I.fp) (hfp : I'.fp = I.fp) (hh : I'.hdr = I.hdr)
+    (ht : I'.t = I.t.retemp W.core W.fsB ν (I.fp, I.cur)) (hfp : I'.fp = I.fp) (hh : I'.hdr = I.hdr)
     (hk : I'.kidFps = I.kidFps) {q : ℕ × E} (hq : q ∈ W.cellsB I')
     (hno : ¬ TmpOff W.core W.cellB I.t q.1) : q ∈ W.cellsB I := by
   rcases hI : I.t with ⟨f, σ, bufs, kids⟩ | ⟨f, σ⟩
