@@ -2,7 +2,7 @@
   Rv64mc.Proof.Layout.JumpConstraintsB
 
   `jump_constraints` (148) never aborts on at least fourteen columns where the heap at entry holds its 32-byte block
-  and `alloc`'s rounding (`SpecB`): it reads `columns[13]`, `columns[5]`, `columns[12]` (`V_COND`, `W`, `B`), so the
+  and `alloc`'s rounding (`SpecB`): it reads `columns[5]`, `columns[12]`, `columns[13]` (`V_COND`, `W`, `B`), so the
   bounds checks pass, and `alloc` is called under `Fits` (`AllocB`), so its block is not null and
   `panic_nounwind_fmt` is reached on no path. The proof is `JumpConstraintsT.total`'s, with `alloc` through
   `AllocSpecB`. The columns are `Placed` (for `HoldsT.within`).
