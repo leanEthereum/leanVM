@@ -107,8 +107,9 @@ theorem n_lt_done {D : LCert} {code : List OffsetInstruction} (hY : D.lay.ok = t
   obtain ⟨-, r, hr, -, -, hce⟩ := hD.2 _ _ hins
   have h1 := (Layout.run_range hY hr).2
   have h2 : laneCe (D.lane (D.lay.n - 1)) < 2 ^ 20 := by
-    show fld _ 204 20 < 2 ^ 20
-    exact Nat.mod_lt _ (by decide)
+    unfold laneCe fld
+    rw [Nat.pow_eq]
+    exact Nat.mod_lt _ (Nat.two_pow_pos 20)
   rw [hce] at h2
   unfold done
   omega
