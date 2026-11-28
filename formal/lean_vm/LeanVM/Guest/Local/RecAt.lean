@@ -315,16 +315,18 @@ theorem cross_spec (hs : D.CutsSorted) {st st' : LCert.St} {q : ℕ} (hcr : st.c
         · simp only [decide_eq_true_eq]; omega
         · have := hrs.1 x hx'; simp only [decide_eq_true_eq]; omega
 
-/-- A tail call's check: its block's context ends past the next position. -/
+/-- A tail call's check: its block's context ends past the next position, its atoms' limit at most
+past its anchor. -/
 theorem ctlOk_tail {G : Check.Glob} {C : Check.Cert} {st : LCert.St} {q y lo : ℕ} {v : V} {f : String}
-    {args : List V} (h : D.ctlOk G C st q y (.callIf v f args) = some lo) (h6 : sKind y = 6) : q + 2 = st.c.e := by
+    {args : List V} (h : D.ctlOk G C st q y (.callIf v f args) = some lo) (h6 : sKind y = 6) :
+    q + 2 = st.c.e ∧ st.lim ≤ sAnchor y + 1 := by
   simp only [LCert.ctlOk, seqN_eq] at h
   split at h
   · obtain ⟨Bψ, -, h⟩ := bindO_eq_some h
     obtain ⟨h, -⟩ := cond_some h
     rw [h6] at h
     simp only [Nat.beq_refl, Bool.cond_true, Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq] at h
-    omega
+    exact ⟨by omega, by omega⟩
   · cases h
 
 theorem retNil_eq {s : Stmt} (h : LCert.retNil s = true) : s = .ret [] := by
@@ -433,7 +435,7 @@ theorem walks_of_fold {G : Check.Glob} {C : Check.Cert} (hs : D.CutsSorted) {bod
       · rw [← hf1, hx1, ← he, ht] at h0; omega
       · subst hcall
         obtain ⟨-, hok, -⟩ := h5
-        have := ctlOk_tail hok h6
+        have := (ctlOk_tail hok h6).1
         have := (atL_e hce hat).2
         rw [← h2] at this
         omega

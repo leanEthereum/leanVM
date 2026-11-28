@@ -736,6 +736,15 @@ theorem cuts_after {i q : ℕ} (hi : i ≤ C.cuts.length) (h1 : sizeL (cf.body.t
     have := sizeL_take_mono (l := cf.body) (starts_mono hP (show i + 1 ≤ k + 1 by omega) (by omega))
     omega
 
+/-- **The walk's cut index** in segment `i` is `i`. -/
+theorem ci_eq {st : LCert.St} {i q : ℕ} (hcr : st.cr = D.cuts.filter (q < ·.1))
+    (hci : st.ci + st.cr.length = D.cuts.length) (hi : i ≤ C.cuts.length)
+    (h1 : sizeL (cf.body.take (C.cutAt i).start) ≤ q)
+    (h2 : i < C.cuts.length → q < sizeL (cf.body.take (C.cutAt (i + 1)).start)) : st.ci = i := by
+  rw [hcr, cuts_after hP hi h1 h2, List.length_drop] at hci
+  have := (cutsOk_spec hP.cuts).1
+  omega
+
 /-- **The walk's atom limit** in segment `i`: the spots' `al`. -/
 theorem lim_eq {st : LCert.St} {i q : ℕ} (hg : D.Good st) (hcr : st.cr = D.cuts.filter (q < ·.1))
     (hi : i ≤ C.cuts.length) (h1 : sizeL (cf.body.take (C.cutAt i).start) ≤ q)

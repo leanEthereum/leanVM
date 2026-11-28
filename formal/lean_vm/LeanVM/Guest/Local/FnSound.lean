@@ -88,13 +88,13 @@ def Pend (D : LCert) (code : List OffsetInstruction) (P : Spots) {κ : ℕ} (G :
   | .match_ v arms => MatchObl D code P G L fp entry i c q v arms rest
   | .call f args rets => ∀ st lo, D.Good st → st.c = c → st.b = sBlk (D.recAt q) →
       D.ctlOk G C st q (D.recAt q) (.call f args rets) = some lo →
-      st.ci = i ∧ BndHolds L fp (LCert.pbAt st.pb st.b) ∧ Ahead D P i (sBlk (D.recAt q)) (q + 1) rest lo
+      BndHolds L fp (LCert.pbAt st.pb st.b) ∧ Ahead D P i (sBlk (D.recAt q)) (q + 1) rest lo
   | .dispatch v fs args rets => DispatchObl D code P G L fp entry i q v fs args rets rest
   | .callIf v f args => ∀ st, D.Good st → st.c = c → st.b = sBlk (D.recAt q) →
       D.ctlOk G C st q (D.recAt q) (.callIf v f args) = some (sAnchor (D.recAt q) + 1) →
-      st.ci = i ∧ BndHolds L fp (LCert.pbAt st.pb st.b) ∧
+      BndHolds L fp (LCert.pbAt st.pb st.b) ∧
         Ahead D P i (sBlk (D.recAt q)) (q + 1) rest (sAnchor (D.recAt q) + 1) ∧
-        (sKind (D.recAt q) = 6 → (∃ rest', rest = .ret [] :: rest') ∧ P.al i (sBlk (D.recAt q)) ≤ sAnchor (D.recAt q) + 1)
+        (sKind (D.recAt q) = 6 → rest ≠ [])
 
 /-- **What the local soundness proof still assumes** of a function beside `LocalPass`: each
 statement's `Pend` once its cut's facts hold, and `MatchPend`. -/
@@ -135,7 +135,8 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP 
     (hhi : i < C.cuts.length → q < sizeL (cf.body.take (C.cutAt (i + 1)).start))
     (hp : Pend D f.code (D.spots cf.body) G L fp f.entryPc C i c e q rest s) :
     Obl D f.code (D.spots cf.body) G L fp f.entryPc C i c e q rest s := by
-  obtain ⟨st, lo, hg, hsc, -, hcr, -, hs, -⟩ := hP.walks _ _ _ hat
+  obtain ⟨st, lo, hg, hsc, -, hcr, hci, hs, -, htn⟩ := hP.walks _ _ _ hat
+  have hci' : st.ci = i := ci_eq hP hcr hci hi hlo hhi
   have hq := at_in hat
   have hc0 : st.b = 0 ↔ c = bodyCtx cf.body := by
     constructor
@@ -177,14 +178,19 @@ theorem obl_of (hP : LocalPass D G f cf C) (hnd : D.lay.n < done) {i : ℕ} (MP 
       exact hext _ hg.blk
   | match_ => exact hp
   | call f args rets =>
-    obtain ⟨h1, h2, h3⟩ := hp st lo hg hsc hs.1 hs.2.1
-    exact ⟨st, lo, hg, hsc, hs.1, h1, hs.2.1, h2, h3⟩
+    obtain ⟨h2, h3⟩ := hp st lo hg hsc hs.1 hs.2.1
+    exact ⟨st, lo, hg, hsc, hs.1, hci', hs.2.1, h2, h3⟩
   | dispatch => exact hp
   | callIf v f args =>
     have hlo := ctlOk_callIf_lo hs.2.1
     subst hlo
-    obtain ⟨h1, h2, h3, h4⟩ := hp st hg hsc hs.1 hs.2.1
-    exact ⟨st, hg, hsc, hs.1, h1, hs.2.1, h2, h3, h4⟩
+    obtain ⟨h2, h3, h4⟩ := hp st hg hsc hs.1 hs.2.1
+    refine ⟨st, hg, hsc, hs.1, hci', hs.2.1, h2, h3, fun h6 ↦ ?_⟩
+    obtain ⟨s', rest', rfl⟩ := List.exists_cons_of_ne_nil (h4 h6)
+    obtain rfl := htn v f args rfl h6 s' c hrest.head
+    refine ⟨⟨rest', rfl⟩, ?_⟩
+    rw [← hs.1, ← lim_eq hP hg hcr hi hlo hhi]
+    exact (ctlOk_tail hs.2.1 h6).2
 
 /-- The run's block of the body's context is the body's. -/
 theorem blk_root (hinj : CtxInj D) {n : ℕ} (hn : 0 < n)
