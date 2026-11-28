@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.EndExecDefs
+public import LeanVM.Guest.EndExecGaps
 public import LeanVM.Guest.CoreMode.Fam.Ref
 public import LeanVM.Guest.EndRpm
 public import LeanVM.Guest.Budget.Fits
@@ -25,7 +25,7 @@ invariant `guestInv` and its rule `inv_rule_of_specs`, each function's frame int
 core route's), so it returns a valid execution committing no
 more cells than the reference, at most `2^30` (`execute_guest_complete`).
 
-What the chain rests on (`EndExecDefs.lean`) is `ExecGaps Ks Km E0 X Pro`, for the core route's
+What the chain rests on (`EndExecGaps.lean`) is `ExecGaps Ks Km E0 X Pro`, for the core route's
 certificates `Ks` (`main`'s `Km`, their program `E0`), the other tracks' invariant `X` (the witness
 streams' cursor, the bump pointer, the frame-to-instance map) and the prologue's states `Pro`, each a
 function of the node's reference run. Each field names the track that discharges it, and

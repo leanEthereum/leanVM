@@ -12,6 +12,7 @@ public import LeanVM.Guest.EndExecX
 public import LeanVM.Guest.Mode.ResFam
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.Bridge.FrameMap
+public import LeanVM.Guest.EndExecGaps
 
 /-!
 # The residuals at the honest frames
