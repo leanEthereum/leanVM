@@ -95,7 +95,7 @@ Family totals are `class count/instructions`.
 | 201 | `<alloc::raw_vec::RawVec<alloc::vec::Vec<verifier::layout::Form>>>::...` | 15 | A | Table/Runtime `growOne_vecForm`; with memcpy: Table/RuntimeP8P1 `growOne_vecForm` | env |
 | 202 | `<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_extend...` | 127 | D | - | - |
 | 206 | `<[core::mem::maybe_uninit::MaybeUninit<verifier::layout::Form>] as ...` | 1 | D | - | - |
-| 212 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 35 | C | Spec/Transcript/ScalarsIter | - |
+| 212 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 35 | A | Table/TranscriptP8P2g `scalarsIter` (ScalarsIter.spec, windows-free; `Proof/Transcript/ScalarsIterP`, over Table/TranscriptP8P2b `nextScalar`) | keccak tables (`hd`) |
 | 221 | `<alloc::raw_vec::RawVec<(verifier::field::K, alloc::vec::Vec<u16>)>...` | 15 | A | Table/Runtime `growOne_kVecU16`; with memcpy: Table/RuntimeP8P1 `growOne_kVecU16` | env |
 | 222 | `<alloc::raw_vec::RawVec<u16>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_u16`; with memcpy: Table/RuntimeP8P1 `growOne_u16` | env |
 
