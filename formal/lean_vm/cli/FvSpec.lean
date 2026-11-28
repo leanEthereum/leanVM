@@ -21,6 +21,15 @@ open LeanVM.Prover.Fast
 
 fast_copy_modules LeanVM.FvEntry
 
+/-! The copies the run needs exist: the build fails here otherwise. -/
+example : @LeanVM.FvEntry.fvProveWith = @LeanVM.FvEntry.fvProveWith.fast :=
+  LeanVM.FvEntry.fvProveWith.fast_eq
+example : @LeanVM.FvEntry.Batch.bytecodeSums = @LeanVM.FvEntry.Batch.bytecodeSums.fast :=
+  LeanVM.FvEntry.Batch.bytecodeSums.fast_eq
+example : @LeanVM.FvEntry.Batch.aggregateDeferredClaims =
+    @LeanVM.FvEntry.Batch.aggregateDeferredClaims.fast :=
+  LeanVM.FvEntry.Batch.aggregateDeferredClaims.fast_eq
+
 namespace FvSpec
 
 /-- The run's program is the deployed guest's: `fvProveWith guestArray` is `fvProve`. -/
