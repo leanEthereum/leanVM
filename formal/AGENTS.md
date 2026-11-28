@@ -82,6 +82,7 @@ scripts/export-verifier-fixtures-rust.sh tests/fixtures/verifier          # the 
 scripts/regen-guest.sh --jobs 24 [--check] [--from STEP]                 # every file derived from the guest, after a change to it
 python3 -I scripts/check-fresh                                           # the bridge's, core route's and res' generators write their files again from none, after a regeneration
 python3 -I ../lake-build.py . LeanVM LeanVMTests --dev --keep-going      # every proof a change breaks, in one run
+python3 -I scripts/cplc-mut/run.py [--set full|fixed] [--fn F]            # the completeness certificates' mutants, after a change to B2C/Cplc's checks or guest-cert: one accepted and not declared neutral is a gap
 scripts/guest-export/target/release/guest-export . [--check]             # the guest's data, after a change to the guest
 cargo run --release --manifest-path scripts/whir-fold-table/Cargo.toml -- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable.lean [--check]   # the fold rounds' certificate, after a change to whir_config.rs
 scripts/renumber-chain dump OUT; scripts/renumber-chain apply BEFORE AFTER   # the cost bounds' names, after a change to the cost-compiled chain moves its indices
