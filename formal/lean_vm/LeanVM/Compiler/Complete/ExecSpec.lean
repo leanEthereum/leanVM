@@ -105,6 +105,12 @@ def HeapRunsIn (P : Core.Program) (T : Tree) (N : ℕ) : Prop :=
   ∀ s ∈ T.steps P [], ∀ h, s.ev = .atom (.hint h) → ∀ p off len, hintHeapRun h = some (p, off, len) →
     ∃ b, s.σ p = ofK (g ^ b) ∧ b + off + len ≤ N
 
+/-- **The dynamic `HeapBuf` sizes are powers of the generator**: each `allocDyn`'s size word is
+`g^e`, `e < 2^64 - 1`. -/
+def DynBufsPow (P : Core.Program) (T : Tree) : Prop :=
+  ∀ s ∈ T.steps P [], ∀ d sz, s.ev = .atom (.hint (.allocDyn d sz)) →
+    ∃ e, e < 2 ^ 64 - 1 ∧ s.σ sz = ofK (g ^ e)
+
 /-- The `SET`s of the jump tables, before `main`. -/
 def prologueOps {κ₀ : ℕ} (W : World κ₀) (op : Opcode) : ℕ := if op = .setConstant then W.slots.size else 0
 
@@ -115,13 +121,14 @@ noncomputable abbrev reT {κ₀ : ℕ} (W : World κ₀) (T : Tree) (ν : ℕ �
 
 /-- **What the executor needs of the run beyond `program_complete_traced`**, for each choice of
 the temporaries: (a) moded, (b) exact on the honest memory, (c) its pops the streams, (d) its heap
-hint runs within the memory, and its budget within `maxSteps`. -/
+hint runs within the memory, (e) its dynamic `HeapBuf` sizes powers of `g`, and its budget
+within `maxSteps`. -/
 def ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : String → Bool) (hdr : E × E) (T : Tree)
     (streams : List (String × List (List E))) : Prop :=
   ∀ ν, (reT W T ν).Moded W.core ∧
     (reT W T ν).Exact W.core (W.honestB hdr (reT W T ν)).read ∧
     StreamsOf ((reT W T ν).pops W.core (W.honestB hdr (reT W T ν)).read) streams ∧
-    HeapRunsIn W.core (reT W T ν) (2 ^ logMem (T.total W.fsB)) ∧
+    HeapRunsIn W.core (reT W T ν) (2 ^ logMem (T.total W.fsB)) ∧ DynBufsPow W.core (reT W T ν) ∧
     W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .mulNative +
       W.progCost keyed (reT W T ν) .setConstant + W.progCost keyed (reT W T ν) .deref +
       W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.size ≤
