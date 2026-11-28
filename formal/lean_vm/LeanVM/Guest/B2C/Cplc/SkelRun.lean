@@ -595,5 +595,180 @@ theorem callIf_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q
 
 end More
 
+/-! ## Returns and a loop's tail call -/
+
+section Ret
+
+theorem runCells_at : ∀ {base : ℕ} {cs : List ℕ}, Check.runCells base cs = true →
+    ∀ k (hk : k < cs.length), cs[k] = base + k
+  | _, [], _, _, hk => absurd hk (Nat.not_lt_zero _)
+  | base, c :: cs, h, k, hk => by
+    simp only [Check.runCells, Bool.and_eq_true, beq_iff_eq] at h
+    cases k with
+    | zero => simpa using h.1
+    | succ k =>
+      simp only [List.getElem_cons_succ]
+      rw [runCells_at h.2 k (by simpa using hk)]
+      omega
+
+theorem final_regs : Registers.final guestProgram = ⟨addressOfIndex 524287, 1⟩ := by
+  have : Registers.final guestProgram = ⟨addressOfIndex (2 ^ 19 - 1), addressOfIndex 0⟩ := by
+    simp [Registers.final, LeanIsaProgram.pcFinal, guest_logSize]
+  rw [this, gpow_zero']
+  rfl
+
+variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {fp : ℕ} {D : CD} {fs x r oc od of : ℕ}
+
+theorem exitRun_ret (h : ExitRun prog L fp D fs x r true oc od of) (hx : sExit x = Local.exRet) :
+    ∃ r', retRegs L (addressOfIndex fp) = some r' ∧ RunC prog L (sReg D fp (sStop x)) r' jOne := by
+  rcases h with ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨-, -, -, -, -, h⟩ | ⟨hk, -⟩ | ⟨hk, -⟩
+  all_goals first
+    | exact h
+    | exact absurd (hx.symm.trans hk) (by decide)
+
+theorem exitRun_final (h : ExitRun prog L fp D fs x r true oc od of) (hx : sExit x = Local.exFinal) :
+    RunC prog L (sReg D fp (sStop x)) ⟨addressOfIndex 524287, 1⟩ jOne := by
+  rcases h with ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨-, -, -, -, -, h⟩ | ⟨hk, -⟩
+  all_goals first
+    | exact h
+    | exact absurd (hx.symm.trans hk) (by decide)
+
+theorem exitRun_tail (h : ExitRun prog L fp D fs x r true oc od of) (hx : sExit x = Local.exTail) :
+    oc = cSel r ∧ (fs = D.fs → ∀ c, rd L fp oc = some c → IsInK c →
+      RunC prog L (sReg D fp (sStop x))
+        (if c = 0 then sReg D fp (sStop x + 1) else ⟨addressOfIndex D.entry, addressOfIndex (fp + fs)⟩) jOne) := by
+  rcases h with ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ | ⟨hk, -⟩ |
+    ⟨-, -, -, -, h1, -, -, h⟩
+  all_goals first
+    | exact ⟨h1, h⟩
+    | exact absurd (hx.symm.trans hk) (by decide)
+
+variable {X : SX} {f : CompiledFunction} {j : ℕ} {σ : Val} {es : List Ev}
+  {vs : List V} {kfps : List ℕ} {hdr : E × E} {ck : List (Opcode → ℕ)}
+
+variable (L) in
+/-- **The run returns** within `b`: to its return registers (`main`: the final ones). -/
+def Ret (X : SX) (j fp : ℕ) (b : Opcode → ℕ) : Prop :=
+  ∃ r, (if j = 1 then r = Registers.final guestProgram else retRegs L (addressOfIndex fp) = some r) ∧ Reach L X fp r b
+
+/-- **A return**: its segment leaves to the return registers (`main`: the final ones) within
+`Plumb.pmax`, its values in the cells after the arguments. -/
+theorem ret_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : ℕ} {vs' : List V}
+    (h : ctlStep X st q (.ret vs') = some st') (hT : Taken X.D.L σ (coreOf j).body st.B) (hsn : st.si < X.D.T.nseg)
+    (hvs : ∀ v ∈ vs', v ∈ namedOf (coreOf j).params es vs) {x : Opcode → ℕ} {n : ℕ}
+    (hp : AtSt L X fp st (bnd ck st.c x n)) :
+    Ret L X j fp (fun op ↦ cnt X.pmax op + x op + kSum ck n op) ∧
+      ∀ k (hk : k < vs'.length), L.read (addressOfIndex (fp + (2 + (coreOf j).params.length + k))) = some (σ vs'[k]) := by
+  obtain ⟨-, hsk⟩ := ctlStep_spec h
+  obtain ⟨x0, r, c, hx, hc, hle, -, hrc, hin, -⟩ := ret_spec hsk
+  have hk0 : (bif X.main then Local.exFinal else Local.exRet) ≠ Local.exFall := by cases X.main <;> decide
+  obtain ⟨rfl, rfl, hex, -, hTx, hu⟩ := H.used hx hT hsn hk0 (by decide) (by decide)
+  have hch := (exitAt_spec hx).2.2.2.2.2.2.2.1
+  obtain ⟨cr, oc, od, of, hrun, hcnt, hex'⟩ := seg_used H hsn hTx hu
+  have hb : ∀ op, (bnd ck st.c x n + cr + jOne) op ≤ cnt X.pmax op + x op + kSum ck n op := fun op ↦ by
+    simp only [Pi.add_apply, bnd]
+    have := cnt_le_of_cLe hle op
+    rw [cnt_cAdd hc] at this
+    have := hcnt op
+    omega
+  refine ⟨?_, fun k hk ↦ ?_⟩
+  · have hm := H.hmain
+    cases hmn : X.main
+    · rw [hmn] at hex
+      obtain ⟨r', hr', hj⟩ := exitRun_ret hex' hex
+      have hj1 : j ≠ 1 := fun e ↦ by rw [hmn, e] at hm; cases hm
+      exact ⟨r', by simpa [hj1] using hr', (((hp.1 hch).step hrun).step hj).mono hb⟩
+    · rw [hmn] at hex
+      have hj := exitRun_final hex' hex
+      have hj1 : j = 1 := by rw [hmn] at hm; exact (beq_iff_eq.mp hm.symm)
+      exact ⟨⟨addressOfIndex 524287, 1⟩, by simp only [hj1, ↓reduceIte, final_regs], (((hp.1 hch).step hrun).step hj).mono hb⟩
+  · have hkc : k < (cellsV X vs').length := by rw [cellsV_eq]; simpa using hk
+    have h1 := runCells_at hrc k hkc
+    have hmem : (cellsV X vs')[k] ∈ cellsV X vs' := List.getElem_mem hkc
+    have hfr := inFr_mem hin _ hmem
+    simp only [cellsV_eq, List.getElem_map] at h1 hfr
+    have := H.val_rd (hvs _ (List.getElem_mem hk)) hfr
+    rw [h1, H.hnargs] at this
+    rw [gpow_addC]
+    exact this
+
+/-- **A loop's tail call**: its segment branches on its condition; not taken, the run falls into the
+next segment (when it starts right after); taken, the function runs again at the next frame and
+returns to this instance's own return registers, within `Plumb.pmax` (when the call is the path's
+last, of a loop helper). -/
+theorem tail_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : ℕ} {cv : V} {g : String}
+    {args : List V} (h : ctlStep X st q (.callIf cv g args) = some st')
+    (hk : cKind (gv Local.ctlW X.D.T.ctls st.ci) = ctlTail) (hT : Taken X.D.L σ (coreOf j).body st.B)
+    (hsn : st.si < X.D.T.nseg) (hcin : 2 ≤ vcell X cv ∧ vcell X cv < X.fs) {ebef rest : List Ev}
+    (hes : es = ebef ++ Ev.inK cv :: (if σ cv = 0 then Ev.skip g args else Ev.call g args []) :: rest)
+    {x : Opcode → ℕ} (hp : AtSt L X fp st (bnd ck st.c x (calls ebef).length)) :
+    (σ cv = 0 → sStart (segR X.D (st.si + 1)) = sStop (segR X.D st.si) + 1 →
+      AtSt L X fp st' (bnd ck st'.c x ((calls ebef).length + 1))) ∧
+    (σ cv ≠ 0 → (coreOf j).loop = true → (calls es).length = (calls ebef).length + 1 →
+      Ret L X j fp (fun op ↦ cnt X.pmax op + x op + kSum ck ((calls ebef).length + 1) op)) := by
+  obtain ⟨-, hsk⟩ := ctlStep_spec h
+  obtain ⟨x0, r, c, hx, hc, hle, h7, hg, -, -, hmn, -, rfl⟩ := tail_spec hsk hk
+  obtain ⟨rfl, rfl, hex, -, hTx, hu⟩ := H.used hx hT hsn (by decide) (by decide) (by decide)
+  have hch := (exitAt_spec hx).2.2.2.2.2.2.2.1
+  obtain ⟨cr, oc, od, of, hrun, hcnt, hex'⟩ := seg_used H hsn hTx hu
+  obtain ⟨rfl, hbr⟩ := exitRun_tail hex' hex
+  have hm : Ev.inK cv ∈ es := by rw [hes]; simp
+  have hcv := H.val_rd (v := cv) (uses_named hm (by simp [Ev.uses])) hcin
+  have hcK : IsInK (σ cv) := H.hev _ hm
+  rw [← h7] at hcv
+  have hfs : X.fs = X.D.fs := by
+    rcases (pin_spec H.pin).1 with h | h
+    · rw [hmn] at h; cases h
+    · exact h.symm
+  have hb := hbr hfs _ hcv hcK
+  refine ⟨fun h0 hgap ↦ ?_, fun h0 hloop hlen ↦ ?_⟩
+  · simp only [h0, ↓reduceIte] at hb
+    refine atSt_of rfl ?_
+    rw [hgap]
+    refine (((hp.1 hch).step hrun).step hb).mono fun op ↦ ?_
+    simp only [Pi.add_apply, bnd]
+    rw [cnt_cAdd hc, kSum_succ]
+    have := hcnt op
+    omega
+  · simp only [h0, ↓reduceIte] at hb hes
+    set n := (calls ebef).length
+    have hes' : es = (ebef ++ [Ev.inK cv]) ++ Ev.call g args [] :: rest := by rw [hes]; simp
+    have hc0 : calls (ebef ++ [Ev.inK cv]) = calls ebef := calls_append_none rfl
+    have hci : (calls es)[n]? = some ⟨g, args, [], true⟩ := by
+      rw [hes', show n = (calls (ebef ++ [Ev.inK cv])).length by rw [hc0]]; exact calls_at rfl
+    have hlk : n < kfps.length := by rw [H.frame.len, hlen]; omega
+    have hkfp := List.getElem?_eq_getElem hlk
+    have hlast : kfps.getLast? = some kfps[n] := by
+      rw [List.getLast?_eq_getElem?, show kfps.length - 1 = n by rw [H.frame.len, hlen]; omega]
+      exact hkfp
+    have hkt := H.frame.tail hloop _ hlast
+    obtain ⟨-, hkid⟩ := H.kids
+    obtain ⟨⟨rr, hrr, hkr⟩, -⟩ := hkid n _ _ hci hkfp rfl
+    obtain ⟨h0', h1', -, -⟩ := H.frame.kid n _ _ hci hkfp
+    have hkh : kidHdr j fp hdr es n = hdr := by
+      unfold kidHdr
+      rw [hci]
+      simp [hloop, hlen]
+    rw [hkh] at h0' h1'
+    have hd0 := H.frame.hdr0
+    have hd1 := H.frame.hdr1
+    rw [gpow_addC] at hd0 hd1 h0' h1'
+    have hrr' : retRegs L (addressOfIndex fp) = some rr := by
+      rw [← hrr]; unfold retRegs; rw [hd0, hd1, h0', h1']
+    have hj1 : j ≠ 1 := fun e ↦ by have := H.hmain; rw [hmn, e] at this; cases this
+    have hent : entryOf g = X.D.entry := by
+      rw [hg, H.hname, entryOf_core H.j1 H.jn, ← H.hentry, (pin_spec H.pin).2.1]
+    change RunC guestProgram L ⟨addressOfIndex (entryOf g), addressOfIndex kfps[n]⟩ _ _ at hkr
+    rw [hent, hkt, ← H.hfs] at hkr
+    refine ⟨rr, by simpa [hj1] using hrr', (((hp.1 hch).step hrun).step hb).step hkr |>.mono fun op ↦ ?_⟩
+    simp only [Pi.add_apply, bnd]
+    have := cnt_le_of_cLe hle op
+    rw [cnt_cAdd hc] at this
+    rw [kSum_succ]
+    have := hcnt op
+    omega
+
+end Ret
+
 end
 end LeanVM.Guest.B2C.Cplc
