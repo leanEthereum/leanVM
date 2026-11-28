@@ -693,6 +693,49 @@ theorem steps_src {r lv : ℕ} {L : List ℕ} {cn : Cn} {cu : Cur} {arms : List 
     rw [hn] at this; cases this
   · exact steps_src' h a (ftArms_mem ha hf) hf
 
+/-! ## Cursors and arms -/
+
+theorem skipTo_rec {α : Type} {a : α} {t : List α} : ∀ (n : ℕ) (l : List α),
+    Nat.rec (motive := fun _ => List α → Option (α × List α))
+      (fun l => match l with
+        | a :: t => some (a, t)
+        | [] => none)
+      (fun _ r l => match l with
+        | _ :: t => r t
+        | [] => none) n l = some (a, t) → a ∈ l ∧ ∀ y ∈ t, y ∈ l
+  | 0, a' :: t', h => by
+    cases h
+    exact ⟨List.mem_cons_self .., fun y hy ↦ List.mem_cons_of_mem _ hy⟩
+  | 0, [], h => by cases h
+  | n + 1, _ :: t', h => by
+    obtain ⟨h1, h2⟩ := skipTo_rec n t' h
+    exact ⟨List.mem_cons_of_mem _ h1, fun y hy ↦ List.mem_cons_of_mem _ (h2 y hy)⟩
+  | n + 1, [], h => by cases h
+
+/-- **An entry taken by its index** is among the list's, and so are the entries after it. -/
+theorem skipTo_mem {α : Type} {l : List α} {i Z : ℕ} {a : α} {t : List α} (h : skipTo l i Z = some (a, t)) :
+    a ∈ l ∧ ∀ y ∈ t, y ∈ l := by
+  unfold skipTo at h
+  obtain ⟨-, h⟩ := cond_none h
+  exact skipTo_rec _ l h
+
+/-- **A nonempty arm is entered**: its start, end and whether it falls through are among a frame's arms. -/
+theorem mem_entd : ∀ (a : ℕ) {bs : List (List Stmt)} {i : ℕ} {b : List Stmt}, bs[i]? = some b → b ≠ [] →
+    (a + sizeA (bs.take i), a + sizeA (bs.take i) + sizeL b, !endsRetR b) ∈ entd a bs
+  | _, [], _, _, h, _ => by cases h
+  | a, b' :: bs, 0, b, h, hb => by
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+    subst h
+    have : b'.isEmpty = false := by cases b' <;> simp_all
+    simp only [entd, this, Bool.cond_false, List.take_zero, sizeA, Nat.add_zero]
+    exact List.mem_append_right _ (List.mem_singleton_self _)
+  | a, b' :: bs, i + 1, b, h, hb => by
+    simp only [List.getElem?_cons_succ] at h
+    have := mem_entd (a + sizeL b') h hb
+    simp only [entd, List.take_succ_cons, sizeA]
+    refine List.mem_append_left _ ?_
+    rwa [← Nat.add_assoc]
+
 /-! ## Along the walk -/
 
 /-- The counters a position's items start from. -/
