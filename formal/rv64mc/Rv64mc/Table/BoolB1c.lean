@@ -4,7 +4,7 @@
   `MainSpecB`'s second contracts of wave 8's track B1c (the transcript and Merkle functions) at the image
   (`liftProg Gen.fns`), each over every `env` with environment facts that do not read the heap's end (`keccak_f`'s
   tables, `HashT.KeccakTables`), and each with its `within` corollary, `NEXT` kept (`HoldsT.within`, budget `0`:
-  none of these allocates), what a caller's heap accounting reads:
+  none of these allocates but `samples`), what a caller's heap accounting reads:
 
   * `duplexB`, `duplexW`: `Sponge::duplex` with no abort, no scalar left waiting, the ground tag kept.
   * `absorbB`, `absorbW`: `Sponge::absorb` with no abort when no ground challenge waits.
@@ -12,6 +12,8 @@
   * `absorbNonceB`, `absorbNonceW`: `Sponge::absorb_nonce` with no abort when none waits, one left waiting.
   * `nextScalarB`, `nextScalarW`: `Transcript::next_scalar` with no abort when none waits, none left waiting.
   * `grindCheckB`, `grindCheckW`: `Transcript::grind_check` with no abort when none waits, none left on zero bits.
+  * `samplesB`, `samplesW`: `Transcript::samples` with no abort under `Fits` of `64 count + 160` (also over
+    `hnext`, `NEXT`'s data reference), none left waiting when it sampled; heap use that budget.
 
   ## Main results
 
@@ -22,6 +24,8 @@ import Rv64mc.Table.TranscriptT3
 import Rv64mc.Proof.Transcript.SampleB
 import Rv64mc.Proof.Transcript.NextScalarB
 import Rv64mc.Proof.Transcript.GrindCheckB
+import Rv64mc.Proof.Transcript.SamplesB
+import Rv64mc.Table.BoolB1a
 
 namespace Rv64mc.Table.BoolB1c
 
@@ -113,6 +117,25 @@ theorem grindCheckW :
   HoldsT.within (Pre := GrindCheckB.PreB) (B := fun _ _ => 0) (grindCheckB env hd)
     (fun hE => grindCheckB (env.lowerHeap hE) hd) fun _ _ _ _ _ h _ => GrindCheckB.preB_lower h (by omega)
 
+variable (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+include hnext
+
+theorem samplesB :
+    SamplesB.specB env (liftProg fns) Idx.Verifier.Transcript.Transcript.Samples
+      Needs.Verifier.Transcript.Transcript.Samples :=
+  SamplesB.total env _ _ _ Verifier.Transcript.Transcript.Samples.tmpl_eq Verifier.Transcript.Transcript.Samples.wf
+    (by decide) (by decide) (by decide) (by decide) (BoolB1a.allocW env hnext) (BoolB1a.reserveEB env hnext)
+    (RuntimeT.handleError env) (sampleB env hd)
+
+theorem samplesW :
+    HoldsT env (liftProg fns) Idx.Verifier.Transcript.Transcript.Samples
+      Needs.Verifier.Transcript.Transcript.Samples (SamplesB.PreB env)
+      (fun r m r' m' => SamplesB.PostB env r m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + SamplesB.samplesBudget r m)
+      (Spec.Transcript.NextScalar.Out Layouts.Vec.byteSize) :=
+  HoldsT.within (Pre := SamplesB.PreB) (samplesB env hd hnext) (fun hE => samplesB (env.lowerHeap hE) hd hnext)
+    fun _ _ _ _ _ h hE => SamplesB.preB_lower h hE
+
 end Rv64mc.Table.BoolB1c
 
 /-- info: 'Rv64mc.Table.BoolB1c.duplexB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -162,3 +185,11 @@ end Rv64mc.Table.BoolB1c
 /-- info: 'Rv64mc.Table.BoolB1c.grindCheckW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1c.grindCheckW
+
+/-- info: 'Rv64mc.Table.BoolB1c.samplesB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1c.samplesB
+
+/-- info: 'Rv64mc.Table.BoolB1c.samplesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1c.samplesW
