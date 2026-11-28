@@ -289,7 +289,7 @@ section Taken
 variable {X : SX} {body : List Stmt} {σ : Val}
 
 theorem hiOf_eq (D : CD) (b : ℕ) : hiOf D b = (D.L.blk b).hi := by
-  rw [hiOf, natSeq_eq, gv_eq, bits_fld]; rfl
+  rw [hiOf, gv_eq, bits_fld]; rfl
 
 theorem anc_iff {D : CD} {b B : ℕ} : anc D b B = true ↔ b < D.L.nb ∧ b ≤ B ∧ B < (D.L.blk b).hi := by
   simp only [anc, hiOf_eq, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq, and_assoc]
@@ -505,7 +505,6 @@ theorem force_atom (hW : Walked X (coreOf j).body) (hok : X.D.L.ok = true) (hl :
     AtomHolds L fp X.D (atomIn X.D B a) := by
   have k0 : kind 0 = 0 := by simp [kind, bits_eq]
   unfold atomIn
-  rw [natSeq_eq]
   cases hA : anc X.D (bits (atomRow X.D a) 104 16) B
   · exact atomHolds_zero k0
   rw [Bool.cond_true]

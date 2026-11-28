@@ -336,7 +336,7 @@ theorem force_call (hW : Walked X (coreOf j).body) (hok : X.D.L.ok = true)
     {B : ℕ} (hB : Taken X.D.L σ (coreOf j).body B) (i : ℕ) (h : callIn X.D B i ≠ 0) :
     CallHolds L fp X.D i (callIn X.D B i) := by
   unfold callIn at h ⊢
-  rw [natSeq_eq, natSeq_eq] at h ⊢
+  simp only [natSeq_eq] at h ⊢
   generalize hx : gv Local.ctlW X.D.T.ctls i = x at h ⊢
   cases hc : (Nat.ble ctlCall (cKind x) && Nat.ble (cKind x) ctlCallIf && anc X.D (cBlk x) B)
   · rw [hc, Bool.cond_false] at h; exact absurd rfl h
