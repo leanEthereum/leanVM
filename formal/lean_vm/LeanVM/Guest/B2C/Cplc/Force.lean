@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B2C.Cplc.Walked
 public import LeanVM.Guest.B2C.Cplc.Scope
 public import LeanVM.Parameters.Generator
+public import LeanVM.Guest.B2C.Cplc.SoundRow
+public import LeanVM.Guest.Checked
 
 /-!
 # Taken blocks
@@ -394,6 +396,145 @@ theorem Taken.runs (hW : Walked X body) (hf : Fine body) {es : List Ev} {vs : Li
     exact scope_body hf hw rfl hq (hW.taken_first hB h0 (by omega)) (.inr ⟨le_rfl, by omega⟩)
 
 end Taken
+
+/-! ## The function's checks -/
+
+theorem fine_of_lastOkS : ∀ {ss : List Stmt}, lastOkS ss = true → Fine ss
+  | [], h => absurd h Bool.false_ne_true
+  | [s], h => by
+      cases s
+      case ret vs => exact ⟨.inr ⟨⟨vs, rfl⟩, rfl⟩, trivial⟩
+      all_goals exact absurd h (by rw [Bool.not_eq_true]; exact Bool.and_false _)
+  | s :: t :: ts, h => by
+      have h' : lastOkS (s :: t :: ts) = (Stmt.noRet s && lastOkS (t :: ts)) := by cases s <;> rfl
+      rw [h', Bool.and_eq_true] at h
+      exact ⟨.inl h.1, fine_of_lastOkS h.2⟩
+
+theorem pinOk_spec {X : SX} (h : pinOk X = true) :
+    (X.main = true ∨ X.D.fs = X.fs) ∧ X.D.entry = X.entry ∧ X.D.main = X.main := by
+  simp only [pinOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, Nat.beq_eq] at h
+  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2⟩
+
+theorem tabsOk_spec {X : SX} (h : tabsOk X = true) :
+    ptBelow wStat X.D.stat X.fs = true ∧ statRun X X.fs 0 X.P.stat = true ∧
+      selfRun X (X.cs.length + 1) 0 = true := by
+  unfold tabsOk at h
+  simp only [Bool.and_eq_true] at h
+  exact ⟨h.1.1.1.2, h.1.1.2, h.2⟩
+
+theorem pcRec_eq (pc : B2C.PC) : B2C.PC.rec (motive := fun _ ↦ ℕ)
+    (fun k0 k1 ↦ Nat.add (Nat.mul 4 (Nat.add k0 (Nat.mul (Nat.pow 2 64) k1))) 2) (fun e ↦ Nat.add (Nat.mul 4 e) 1) pc =
+    pcCode pc := by
+  cases pc <;> rfl
+
+/-- **The fixed cells' table is `Plumb.stat`.** -/
+theorem statRun_spec (X : SX) : ∀ (k o : ℕ) (ps : List (ℕ × B2C.PC)), statRun X k o ps = true →
+    ∀ o', o ≤ o' → o' < o + k → statC X.D o' = 0 ∨ ∃ p ∈ ps, p.1 = o' ∧ 2 ≤ o' ∧ statC X.D o' = pcCode p.2
+  | 0, _, _, _, _, h1, h2 => absurd h2 (by omega)
+  | k + 1, o, ps, h, o', h1, h2 => by
+    have e : statRun X (k + 1) o ps = natSeq (statC X.D o) (fun s ↦
+      List.rec (motive := fun _ ↦ Bool) (Nat.beq s 0 && statRun X k (Nat.add o 1) [])
+        (fun p ps' _ ↦ bif Nat.beq p.1 o then
+            Nat.beq s (bif Nat.ble 2 o then
+              B2C.PC.rec (motive := fun _ ↦ ℕ) (fun k0 k1 ↦ Nat.add (Nat.mul 4 (Nat.add k0 (Nat.mul (Nat.pow 2 64) k1))) 2)
+                (fun e ↦ Nat.add (Nat.mul 4 e) 1) p.2 else 0) && statRun X k (Nat.add o 1) ps'
+          else Nat.beq s 0 && statRun X k (Nat.add o 1) (p :: ps')) ps) := rfl
+    rw [e, natSeq_eq] at h
+    rcases Nat.eq_or_lt_of_le h1 with rfl | hlt
+    · cases ps with
+      | nil => simp only [Bool.and_eq_true] at h; exact .inl (beq_t h.1)
+      | cons p ps' =>
+        cases hp : Nat.beq p.1 o
+        · simp only [hp, Bool.cond_false, Bool.and_eq_true] at h; exact .inl (beq_t h.1)
+        · simp only [hp, Bool.cond_true, Bool.and_eq_true, pcRec_eq] at h
+          cases h2 : Nat.ble 2 o
+          · rw [h2, Bool.cond_false] at h; exact .inl (beq_t h.1)
+          · rw [h2, Bool.cond_true] at h
+            exact .inr ⟨p, List.mem_cons_self, beq_t hp, Nat.le_of_ble_eq_true h2, beq_t h.1⟩
+    · cases ps with
+      | nil =>
+        simp only [Bool.and_eq_true] at h
+        rcases statRun_spec X k (o + 1) [] h.2 o' (by omega) (by omega) with h' | ⟨p, hp, -⟩
+        · exact .inl h'
+        · cases hp
+      | cons p ps' =>
+        cases hp : Nat.beq p.1 o
+        · simp only [hp, Bool.cond_false, Bool.and_eq_true] at h
+          exact statRun_spec X k (o + 1) _ h.2 o' (by omega) (by omega)
+        · simp only [hp, Bool.cond_true, Bool.and_eq_true] at h
+          rcases statRun_spec X k (o + 1) ps' h.2 o' (by omega) (by omega) with h' | ⟨q, hq, h'⟩
+          · exact .inl h'
+          · exact .inr ⟨q, List.mem_cons_of_mem _ hq, h'⟩
+
+/-! ## The facts in force -/
+
+section Force
+
+variable {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : List Ev} {vs : List V} {kfps : List ℕ}
+  {hdr : E × E} {X : SX} {B : ℕ}
+
+theorem ev_in {body : List Stmt} {q : ℕ} {s : Stmt} {c : Ctx} {e : Ev}
+    (hq : AtL (bodyCtx (sizeL body)) 0 body q s c) (hr : RunsL σ 0 body q) (hw : walk σ body = .ret es vs)
+    (he : walk1 σ s ≠ .stuck → e ∈ (walk1 σ s).evs) : e ∈ es := by
+  have := ev_L hq hr (by rw [hw]; exact Out.noConfusion) he
+  rw [hw] at this
+  exact this
+
+theorem force_pows : Data.powTree.Ok := PowTree.ok_of_okW Checked.powTree_ok
+
+theorem force_hdr (hF : FrameHolds L j fp σ es vs kfps hdr) (hp : pinOk X = true) (hm : X.main = (j == 1)) :
+    ∀ o, o ≤ 1 → ∃ v, rd L fp o = some v ∧ (X.D.main = false → IsInK v) :=
+  hdr_of_frame hF fun h e ↦ by rw [(pinOk_spec hp).2.2, hm, e] at h; cases h
+
+theorem force_stat (hF : FrameHolds L j fp σ es vs kfps hdr) (ht : tabsOk X = true) (hP : X.P = plumbOf j)
+    (hfs : X.fs = fsN j) (hk : ∀ p ∈ (plumbOf j).stat, ∀ k0 k1, p.2 = .k k0 k1 → k0 < 2 ^ 64) :
+    ∀ o, StatHolds L fp o (statC X.D o) := by
+  obtain ⟨hb, hr, -⟩ := tabsOk_spec ht
+  refine stat_of_frame hF hk fun o ↦ ?_
+  rcases Nat.lt_or_ge o X.fs with ho | ho
+  · rcases statRun_spec X _ 0 _ hr o (Nat.zero_le _) (by omega) with h | ⟨p, hp, h1, h2, h3⟩
+    · exact .inl h
+    · rw [hP] at hp; exact .inr ⟨p, hp, h1, h2, hfs ▸ ho, h3⟩
+  · exact .inl (ptBelow_sound hb ho)
+
+/-- **An atom in scope holds.** -/
+theorem force_atom (hW : Walked X (coreOf j).body) (hok : X.D.L.ok = true) (hl : lastOkS (coreOf j).body = true)
+    (hw : walk σ (coreOf j).body = .ret es vs) (hev : ∀ e ∈ es, e.Holds L.read σ)
+    (hF : FrameHolds L j fp σ es vs kfps hdr) (hv : vcOk X.vc (certOf j).locs = true)
+    (hfs : X.fs = fsN j) (hnx : X.nx = nxOf j) (hB : Taken X.D.L σ (coreOf j).body B) (a : ℕ) :
+    AtomHolds L fp X.D (atomIn X.D B a) := by
+  have k0 : kind 0 = 0 := by simp [kind, bits_eq]
+  unfold atomIn
+  rw [natSeq_eq]
+  cases hA : anc X.D (bits (atomRow X.D a) 104 16) B
+  · exact atomHolds_zero k0
+  rw [Bool.cond_true]
+  by_cases h0 : kind (atomRow X.D a) = 0
+  · exact atomHolds_zero h0
+  have hr0 : atomRow X.D a ≠ 0 := fun h ↦ h0 (by rw [h, k0])
+  obtain ⟨a', c, hq⟩ := hW.row a hr0
+  obtain ⟨st, -, hc, hstep⟩ := hW.pos a _ c hq
+  rcases hstep with ⟨a'', he, st', hs⟩ | ⟨hn, -⟩
+  · cases he
+    have hblk : bits (atomRow X.D a) 104 16 = st.B := by
+      unfold atomStep at hs
+      cases hc1 : (Nat.beq (atomRow X.D a) 0 || Nat.beq (bits (atomRow X.D a) 104 16) st.B)
+      · rw [hc1, Bool.cond_false] at hs; cases hs
+      · simp only [Bool.or_eq_true] at hc1
+        rcases hc1 with h | h
+        · exact absurd (beq_t h) hr0
+        · exact beq_t h
+    rw [hblk] at hA
+    have hT := Taken.anc hW hok hA hB
+    have hq' := hq
+    rw [← hc] at hq'
+    have hin := ev_in hq' (Taken.runs hW (fine_of_lastOkS hl) hw hT hq') hw (e := .atom a')
+      fun _ ↦ List.mem_singleton_self _
+    obtain ⟨hrec, hfr⟩ := atomRow_cells hv (hW.rows a a' c hq) h0
+    exact atomHolds_of hrec (B2C.locC_holds hF (locAll_ok j) hev hin (by rwa [hfs, hnx] at hfr))
+  · exact absurd rfl (hn a')
+
+end Force
 
 end
 
