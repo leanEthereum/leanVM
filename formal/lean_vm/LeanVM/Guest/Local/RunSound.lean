@@ -236,6 +236,36 @@ theorem at_in {body : List Stmt} {q : ℕ} {s : Stmt} {c : Ctx} (h : AtL (bodyCt
   ∀ b b', b < D.lay.nb → b' < D.lay.nb → (D.lay.blk b).ctx = (D.lay.blk b').ctx → (D.lay.blk b).sa < (D.lay.blk b).se →
     b = b'
 
+/-- **Contexts name one block** when, in block order, a block's first position is before the next
+block's, or the block holds no statement and its first position is at most the next's (what
+`ctxOk` checks). -/
+theorem ctxInj_of (h : ∀ c, c + 1 < D.lay.nb → (D.lay.blk c).sa < (D.lay.blk (c + 1)).sa ∨
+    ((D.lay.blk c).sa = (D.lay.blk c).se ∧ (D.lay.blk c).sa ≤ (D.lay.blk (c + 1)).sa)) : CtxInj D := by
+  have mono : ∀ a d, a + d < D.lay.nb → (D.lay.blk a).sa ≤ (D.lay.blk (a + d)).sa := by
+    intro a d
+    induction d with
+    | zero => intro _; exact le_rfl
+    | succ d ih =>
+      intro hd
+      have := h (a + d) (by omega)
+      have := ih (by omega)
+      rw [← Nat.add_assoc]; omega
+  have lt : ∀ b b', b < b' → b' < D.lay.nb → (D.lay.blk b).sa < (D.lay.blk b).se →
+      (D.lay.blk b).sa < (D.lay.blk b').sa := by
+    intro b b' hbb hb' hs
+    have h1 := h b (by omega)
+    have h2 := mono (b + 1) (b' - (b + 1)) (by omega)
+    rw [show b + 1 + (b' - (b + 1)) = b' by omega] at h2
+    omega
+  intro b b' hb hb' hc hs
+  have ha := congrArg Ctx.a hc
+  have he := congrArg Ctx.e hc
+  simp only [Block.ctx] at ha he
+  rcases Nat.lt_trichotomy b b' with hlt | rfl | hlt
+  · exact absurd ha (Nat.ne_of_lt (lt b b' hlt hb' hs))
+  · rfl
+  · exact absurd ha.symm (Nat.ne_of_lt (lt b' b hlt hb (by omega)))
+
 /-- The block of a checked statement is the run's block of its context. -/
 theorem blk_eq (hinj : CtxInj D) {st : LCert.St} (hg : D.Good st) {q : ℕ} {s : Stmt} {c : Ctx}
     (hat : AtL (bodyCtx P.body) 0 P.body q s c) (hc : st.c = c) {b : ℕ} (hb : b < D.lay.nb)
