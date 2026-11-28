@@ -140,12 +140,12 @@ def datac_of(k, po):
 
 
 def res_chunks(k, po):
-    """The residual lists of `k`'s heap certificate (`hcert.res`'s `res0 ++ res1 ++ ...` in its pack's `DataC`), or
-    none."""
-    m = re.search(r'\n  res := \(([^)]*)\)\n', datac_of(k, po))
+    """The residual lists of `k`'s heap certificate (`hcert.res`'s `List.flatten [res0, res1, ...]` in its pack's
+    `DataC`), or none."""
+    m = re.search(r'\n  res := \(List\.flatten \[([^\]]*)\]\)\n', datac_of(k, po))
     if not m:
         return []
-    return [x.strip() for x in m.group(1).split('++')]
+    return [x.strip() for x in m.group(1).split(',')]
 
 
 def res_items(k, po, name=None):
@@ -1032,8 +1032,9 @@ def main(check=False):
                     hons.append(f'theorem res{i}_{c} : {fk}.{c}.all {fam} = true := {prf} (by decide +kernel)\n')
                 rsplit.add('LeanVM.Guest.CoreMode.ResTab')
                 hons.append(f'theorem res{i}_ok : CoreMode.resOk {fk}.cfun = true := by\n'
-                            f'  rw [CoreMode.resOk, show {fk}.cfun.H.res = ({" ++ ".join(fk + "." + c for c in rch)}) from rfl]\n'
-                            f'  simp only [List.all_append, {", ".join(f"res{i}_{c}" for c in rch)}, Bool.and_self]\n')
+                            f'  rw [CoreMode.resOk, show {fk}.cfun.H.res = List.flatten [{", ".join(fk + "." + c for c in rch)}] from rfl]\n'
+                            f'  simp only [List.flatten_cons, List.flatten_nil, List.append_nil, List.all_append, '
+                            f'{", ".join(f"res{i}_{c}" for c in rch)}, Bool.and_self]\n')
                 rw.append(f'res{i}_ok')
                 hb = f'(by rw [{", ".join(rw)}]; decide +kernel)'
             elif res_count(k, po) > RES_B:
