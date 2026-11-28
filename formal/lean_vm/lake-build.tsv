@@ -132,6 +132,9 @@ LeanVM.Guest.CoreMode.GenHL.P53.open_stacked__L0.Pieces0	260.0	80.0	1500	500
 LeanVM.Guest.CoreMode.GenHL.P58.open_stacked__L9.Pre	90.0	80.0	3900	3000
 LeanVM.Guest.CoreMode.GenHL.P58.open_stacked__L9.Pieces0	280.0	110.0	1600	600
 LeanVM.Guest.CoreMode.GenHL.P60.open_stacked__L3.Pieces0	220.0	80.0	1500	600
+LeanVM.Guest.CoreMode.GenHL.verify_tables.verify_tables.Pieces1	20.0	20.0	5300	4300
+LeanVM.Guest.CoreMode.GenHL.verify_tables.verify_tables.Pieces2	70.0	70.0	3100	2000
+LeanVM.Guest.CoreMode.GenHL.verify_tables.verify_tables.Pieces3	60.0	60.0	2100	1000
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W0	20.0	20.0	5100	3600
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W1	20.0	20.0	5200	3700
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W10	20.0	20.0	5100	3600
