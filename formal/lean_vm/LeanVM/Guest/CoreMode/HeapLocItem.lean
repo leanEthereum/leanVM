@@ -1,0 +1,259 @@
+/-
+  LeanVM.Guest.CoreMode.HeapLocItem
+
+  The lean heap check's items, each sound against the rows live at its position: the witnesses' cells and runs
+  written, a pointer's cell, a fact's side.
+-/
+
+module
+
+public import LeanVM.Guest.CoreMode.HeapLocRow
+
+/-!
+# Items against the rows live at their position
+
+`GoodAt T S q`: every row of `T` live at `q` has its fact at `q` (what `Sem.RowOk` gives where the path runs `q`).
+Against it, each item kind of `HLoc.item` (`HeapLoc.lean`) gives its conclusion:
+
+* `ptrIs_valW`: a pointer's cell (`ptrIs`), `side_valW`: a fact's side (`side`);
+* the witnesses (kinds 0 to 5, `witItem`): `witItem_w`, the cell `c` written; kind 6, `cov_run`, the run
+  `(c, r3, J, X)` written.
+
+Some of the checker's tests add or subtract one on a cell (kind 5's lower bound `J + 1`, kind 6's `R.lo + 1`,
+`Q.hi - 1`, `R.hi + 1`): the lemmas take that the offset does not carry into the id (`NC`) as a hypothesis.
+-/
+
+namespace LeanVM.Guest.CoreMode.HLoc
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Guest.Local
+open LeanVM.Guest.Exec (natSeq natSeq_eq)
+
+@[expose] public noncomputable section
+
+/-- The fact of `F` row `r`. -/
+def factOf (T : Tabs) (r : ℕ) : HFact := .lt (dec T (lane T.F (3 * r))) (dec T (lane T.F (3 * r + 1)))
+
+/-- The fact of `E` row `r`. -/
+def envOf (T : Tabs) (r : ℕ) : HFact := .env (lane T.E (3 * r)) (dec T (lane T.E (3 * r + 1)))
+
+/-- **The rows live at `q` hold there.** -/
+structure GoodAt (T : Tabs) (S : Sem) (q : ℕ) : Prop where
+  W : ∀ r < T.nW, live (lane T.W (2 * r + 1)) q = true → S.Hd (.w (dec T (lane T.W (2 * r)))) q
+  R : ∀ r < T.nR, live (lane T.R (5 * r + 4)) q = true → S.Hd (.run (runOf T r)) q
+  F : ∀ r < T.nF, live (lane T.F (3 * r + 2)) q = true → S.Hd (factOf T r) q
+  E : ∀ r < T.nE, live (lane T.E (3 * r + 2)) q = true → S.Hd (envOf T r) q
+  P : ∀ k < T.nP, S.Hd (.w (dec T (lane T.P k))) q
+
+/-- Adding one to the cell `x` does not carry into its id. -/
+def NC (x : ℕ) : Prop := x % 4294967296 + 1 < 4294967296
+
+theorem dec_succ {T : Tabs} {x : ℕ} (h : NC x) : dec T (x + 1) = (dec T x).shift 1 := by
+  unfold NC at h
+  have e1 : (x + 1) / 4294967296 = x / 4294967296 := by omega
+  have e2 : (x + 1) % 4294967296 = x % 4294967296 + 1 := by omega
+  simp only [dec, CCell.shift, e1, e2]
+
+variable {T : Tabs} {S : Sem} {q : ℕ}
+
+theorem isE_spec {r p v : ℕ} (h : isE T r p v = true) :
+    r < T.nE ∧ lane T.E (3 * r) = v ∧ live (lane T.E (3 * r + 2)) p = true := by
+  simp only [isE, Bool.and_eq_true] at h
+  exact ⟨blt_t h.1.1, beq_t h.1.2, h.2⟩
+
+theorem isF_spec {f p a b : ℕ} (h : isF T f p a b = true) :
+    f < T.nF ∧ lane T.F (3 * f) = a ∧ lane T.F (3 * f + 1) = b ∧ live (lane T.F (3 * f + 2)) p = true := by
+  simp only [isF, Bool.and_eq_true] at h
+  exact ⟨blt_t h.1.1.1, beq_t h.1.1.2, beq_t h.1.2, h.2⟩
+
+/-- An `E` row live at `q`: its value's word is its cell's. -/
+theorem GoodAt.env (hG : GoodAt T S q) {r v : ℕ} (h : isE T r q v = true) :
+    vw S.σ v = (dec T (lane T.E (3 * r + 1))).valW (vw S.σ) := by
+  obtain ⟨h1, h2, h3⟩ := isE_spec h
+  have := HFact.env_valW (hG.E r h1 h3)
+  rwa [h2] at this
+
+/-- An `F` row live at `q`, of sides `a`, `b`. -/
+theorem GoodAt.lt (hG : GoodAt T S q) {f a b : ℕ} (h : isF T f q a b = true) :
+    LtF (vw S.σ) (dec T a) (dec T b) := by
+  obtain ⟨h1, h2, h3, h4⟩ := isF_spec h
+  have := hG.F f h1 h4
+  rw [factOf, h2, h3] at this
+  exact this
+
+/-- **A pointer's cell** (`ptrIs`): the word of the value `v` times `g^off`. -/
+theorem ptrIs_valW (hG : GoodAt T S q) {r v off c : ℕ} (h : ptrIs T q r v off c = true) :
+    (dec T c).valW (vw S.σ) = vw S.σ v * ofK (addressOfIndex off) := by
+  unfold ptrIs at h
+  cases hr : Nat.beq r 1048575
+  · rw [hr] at h
+    simp only [Bool.cond_false, Bool.and_eq_true] at h
+    rw [dec_plus h.2, valW_shift, ← hG.env h.1]
+  · rw [hr] at h
+    simp only [Bool.cond_true] at h
+    rw [dec_isBase h, show (⟨[(v, 1)], off⟩ : CCell) = (baseC v).shift off by simp [baseC, CCell.shift], valW_shift,
+      valW_baseC]
+
+/-- The address of a pointer's cell: `cellAt`. -/
+theorem ptrIs_addr (hG : GoodAt T S q) {r v off c : ℕ} (h : ptrIs T q r v off c = true) :
+    (dec T c).addr S.σ = cellAt S.σ (V.n v) off := by
+  rw [addr_eq, CCell.addrW, ptrIs_valW hG h, cellAt, limb0_mul_ofK]; rfl
+
+/-- **A fact's side** (`side`): the constant `v`, or the cell of a live row of the value `v`. -/
+theorem side_valW (h0 : B0 T) (hG : GoodAt T S q) {r v f : ℕ} (h : side T q r v f = true) :
+    (r = 1048575 ∧ v < 4294967296 ∧ dec T f = ⟨[], v⟩) ∨
+      (r ≠ 1048575 ∧ (dec T f).valW (vw S.σ) = vw S.σ v) := by
+  unfold side at h
+  cases hr : Nat.beq r 1048575
+  · rw [hr] at h
+    simp only [Bool.cond_false, Bool.and_eq_true] at h
+    refine .inr ⟨fun e ↦ by rw [e] at hr; exact absurd hr (by decide), ?_⟩
+    obtain ⟨h1, h2⟩ := h
+    rw [← beq_t h2, hG.env h1]
+  · rw [hr] at h
+    simp only [Bool.cond_true, Bool.and_eq_true] at h
+    have h1 := blt_t h.1
+    rw [beq_t h.2]
+    exact .inl ⟨beq_t hr, h1, dec_const h0 h1⟩
+
+/-! ## Witnesses -/
+
+theorem rows_R {r : ℕ} (h1 : r < T.nR) (h2 : live (lane T.R (5 * r + 4)) q = true) (hG : GoodAt T S q) :
+    (HFact.run (runOf T r)).Holds S.rd (S.W q) S.σ := hG.R r h1 h2
+
+/-- **A witness** (kinds 0 to 5): the cell `c` written at `q`. Kind 5's lower bound `J + 1` does not carry. -/
+theorem witItem_w (h0 : B0 T) (hp : prodsOk T = true) (hS : T.nS = 0) (hG : GoodAt T S q) {x k r1 c : ℕ}
+    (hk : k < 6) (h : witItem T x k q r1 c = true) (hnc : NC (fld x 169 18446744073709551616)) :
+    S.Hd (.w (dec T c)) q := by
+  unfold witItem at h
+  cases e0 : Nat.beq k 0
+  · rw [e0, Bool.cond_false] at h
+    cases e1 : Nat.beq k 1
+    · rw [e1, Bool.cond_false] at h
+      simp only [natSeq_eq] at h
+      cases e4 : Nat.beq k 4
+      · rw [e4, Bool.cond_false] at h
+        simp only [Bool.and_eq_true] at h
+        obtain ⟨⟨hr1, hlv⟩, h⟩ := h
+        have hR := hG.R r1 (blt_t hr1) hlv
+        cases e2 : Nat.beq k 2
+        · rw [e2, Bool.cond_false] at h
+          cases e3 : Nat.beq k 3
+          · rw [e3, Bool.cond_false] at h
+            -- kind 5 (`idx`); kind 6 is not below 6
+            unfold runItem at h
+            simp only [natSeq_eq] at h
+            cases e5 : Nat.beq k 5
+            · exfalso
+              have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by omega
+              rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> simp_all
+            · rw [e5, Bool.cond_true] at h
+              simp only [Bool.and_eq_true, Bool.or_eq_true] at h
+              obtain ⟨⟨⟨hM, ho⟩, hF⟩, hlo⟩ := h
+              have ho := beq_t ho
+              refine HFact.w_of_idx (J := dec T (fld x 169 18446744073709551616)) hR ?_ ?_ ?_
+              · rw [valW_isM hp hM (by simpa [nmod, nadd, nmul] using ho), valW_mul, valW_pow]; rfl
+              · exact hG.lt hF
+              · rcases hlo with (hl | hl) | hl
+                · left
+                  simp only [runOf]
+                  rw [beq_t hl, dec_const h0 (by norm_num)]
+                  exact ⟨rfl, rfl⟩
+                · right; left; simp only [runOf]; rw [beq_t hl]
+                · right; right
+                  have := hG.lt hl
+                  rw [nadd, dec_succ hnc] at this
+                  exact this
+          · rw [e3, Bool.cond_true] at h
+            simp only [Bool.and_eq_true] at h
+            obtain ⟨⟨⟨⟨⟨hr2, hlo⟩, hfa⟩, hb⟩, hlv2⟩, hin⟩ := h
+            have hlo := blt_t hlo; have hfa := blt_t hfa
+            obtain ⟨-, j, hj1, hj2, hc⟩ := dec_inRun (T := T) hin
+            have hF := hG.F _ (blt_t hr2) hlv2
+            rw [factOf, beq_t hb, dec_const h0 hfa] at hF
+            exact HFact.w_of_runFact hR (by simp [runOf, dec_const h0 hlo]) (k := lane T.F (3 * fld x 45 1048576))
+              (by unfold capE; omega) hF (by simp [runOf, dec_const h0 hlo]; exact hj1) (by simp at hj2; omega)
+              hc
+        · rw [e2, Bool.cond_true] at h
+          simp only [Bool.and_eq_true] at h
+          obtain ⟨⟨hlo, hhi⟩, hin⟩ := h
+          have hlo := blt_t hlo; have hhi := blt_t hhi
+          obtain ⟨-, j, hj1, hj2, hc⟩ := dec_inRun (T := T) hin
+          exact HFact.w_of_runConst hR (by simp [runOf, dec_const h0 hlo]) (by simp [runOf, dec_const h0 hhi])
+            (by simp [runOf, dec_const h0 hhi]; unfold capE; omega) (by simp [runOf, dec_const h0 hlo]; exact hj1)
+            (by simp [runOf, dec_const h0 hhi]; exact hj2) hc
+      · rw [e4, Bool.cond_true] at h
+        simp only [Bool.and_eq_true] at h
+        exact absurd (blt_t h.1.1.1.1.1) (by omega)
+    · rw [e1, Bool.cond_true] at h
+      simp only [Bool.and_eq_true] at h
+      have := hG.P r1 (blt_t h.1)
+      rwa [beq_t h.2] at this
+  · rw [e0, Bool.cond_true] at h
+    simp only [Bool.and_eq_true] at h
+    have := hG.W r1 (blt_t h.1.1) h.2
+    rwa [beq_t h.1.2] at this
+
+theorem dec_pred {x : ℕ} (h : 1 ≤ x % 4294967296) : dec T x = (dec T (x - 1)).shift 1 := by
+  have e1 : (x - 1) / 4294967296 = x / 4294967296 := by omega
+  have e2 : x % 4294967296 = (x - 1) % 4294967296 + 1 := by omega
+  simp only [dec, CCell.shift, e1, e2]
+
+/-- **A run inside a run** (kind 6, `cov`): the run `(c, r3, J, X)` written at `q`, its bounds within `R[r1]`'s by
+the case `lv` (lower) and `hv` (upper). `R.lo + 1` (`lv = 2`), `X - 1` (`hv = 3`), `R.hi + 1` (`hv = 4`) do not
+carry. -/
+theorem cov_run (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : witItem T x 6 q r1 c = true)
+    (hl2 : fld x 297 16 = 2 → NC (lane T.R (5 * r1 + 2)))
+    (hh3 : fld x 301 16 = 3 → 1 ≤ fld x 233 18446744073709551616 % 4294967296)
+    (hh4 : fld x 301 16 = 4 → NC (lane T.R (5 * r1 + 3))) :
+    S.Hd (.run ⟨dec T c, fld x 65 1048576, dec T (fld x 169 18446744073709551616),
+      dec T (fld x 233 18446744073709551616)⟩) q := by
+  unfold witItem runItem at h
+  simp only [natSeq_eq, show Nat.beq 6 0 = false from rfl, show Nat.beq 6 1 = false from rfl,
+    show Nat.beq 6 4 = false from rfl, show Nat.beq 6 2 = false from rfl, show Nat.beq 6 3 = false from rfl,
+    show Nat.beq 6 5 = false from rfl, show Nat.beq 6 6 = true from rfl, Bool.cond_false, Bool.true_and,
+    Bool.and_eq_true] at h
+  obtain ⟨⟨hr1, hlv⟩, ⟨⟨⟨hc, hS⟩, hlo⟩, hhi⟩⟩ := h
+  have hR := hG.R r1 (blt_t hr1) hlv
+  refine HFact.run_of_cov hR (by rw [beq_t hc]; rfl) (beq_t hS) ?_ ?_
+  · rcases cond_t hlo with ⟨e, hlo⟩ | ⟨-, hlo⟩
+    · exact loLe_eq (by simp only [runOf]; rw [beq_t hlo])
+    rcases cond_t hlo with ⟨e, hlo⟩ | ⟨e, hlo⟩
+    · simp only [Bool.and_eq_true] at hlo
+      have h1 := blt_t hlo.1; have h2 := ble_t hlo.2
+      exact loLe_const (by simp [dec_const h0 h1]) (by simp [runOf, dec_const h0 (lt_of_le_of_lt h2 h1)])
+        (by simp [runOf, dec_const h0 h1, dec_const h0 (lt_of_le_of_lt h2 h1)]; exact h2)
+        (by simp [dec_const h0 h1]; unfold capE; omega)
+    · simp only [Bool.and_eq_true] at hlo
+      obtain ⟨⟨e2, hJ⟩, hF⟩ := hlo
+      have hl := hl2 (beq_t e2)
+      refine loLe_succ (by simp only [runOf]; rw [beq_t hJ, nadd, dec_succ hl]) (hG.lt hF)
+  · rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e0, hhi⟩
+    · exact hiLe_eq (by simp only [runOf]; rw [beq_t hhi])
+    rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e1, hhi⟩
+    · simp only [Bool.and_eq_true] at hhi
+      have h1 := blt_t hhi.1; have h2 := ble_t hhi.2
+      exact hiLe_const (by simp [dec_const h0 (lt_of_le_of_lt h2 h1)]) (by simp [runOf, dec_const h0 h1])
+        (by simp [runOf, dec_const h0 h1, dec_const h0 (lt_of_le_of_lt h2 h1)]; exact h2)
+        (by simp [runOf, dec_const h0 h1]; unfold capE; omega)
+    rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e2, hhi⟩
+    · exact hiLe_lt (hG.lt hhi)
+    rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e3, hhi⟩
+    · have hb := hh3 (by have := beq_t e; omega)
+      exact hiLe_pred (P := dec T (fld x 233 18446744073709551616 - 1)) (by rw [dec_pred hb]) (hG.lt hhi)
+    rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e4, hhi⟩
+    · have hn := hh4 (by have := beq_t e; omega)
+      have := hG.lt hhi
+      rw [nadd, dec_succ hn] at this
+      exact hiLe_next this
+    · simp only [Bool.and_eq_true] at hhi
+      obtain ⟨⟨⟨⟨⟨⟨-, hr4⟩, hq⟩, hfa⟩, hle⟩, hb⟩, hlv4⟩ := hhi
+      have hq := blt_t hq; have hfa := blt_t hfa; have hle := ble_t hle
+      have hF := hG.F _ (blt_t hr4) hlv4
+      rw [factOf, beq_t hb, dec_const h0 hfa] at hF
+      exact hiLe_constFact (by simp [dec_const h0 hq]) (by simp [dec_const h0 hq]; unfold capE; omega)
+        (by unfold capE; omega) (by simp [dec_const h0 hq]; simp at hle; omega) hF
+
+end
+
+end LeanVM.Guest.CoreMode.HLoc
