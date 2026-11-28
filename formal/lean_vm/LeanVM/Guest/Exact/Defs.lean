@@ -122,9 +122,9 @@ def pinsInverse : Atom → Atom → Bool
 end
 end LeanVM.Core
 
-namespace LeanVM.Guest.Memory
+namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -146,11 +146,11 @@ def Tree.ExactKids (P : Core.Program) (rd : Reader) : List Tree → Prop
 end
 
 end
-end LeanVM.Guest.Memory
+end LeanVM.Core.Memory
 
-namespace LeanVM.Guest.Memory
+namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -280,4 +280,4 @@ theorem walkArms_partnered (x : V) : ∀ (j : ℕ) (as : List (List Stmt)), Stmt
 end
 
 end
-end LeanVM.Guest.Memory
+end LeanVM.Core.Memory
