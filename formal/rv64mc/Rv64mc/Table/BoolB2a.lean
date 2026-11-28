@@ -15,6 +15,7 @@
   * `subspaceNewB`, `subspaceNewW`: `Subspace::new` with no abort, budget `snBudget`.
   * `subspaceAtB`, `subspaceAtW`: `Subspace::at` with no abort, budget `saBudget`.
   * `novelEvalB`, `novelEvalW`: `novel_eval` with no abort, budget `neBudget`.
+  * `extRowB`, `extRowW`: `ext_row` with no abort, budget `erBudget`.
 
   ## Main results
 
@@ -32,6 +33,7 @@ import Rv64mc.Table.FieldT6d
 import Rv64mc.Proof.Whir.SubspaceNewB
 import Rv64mc.Proof.Whir.SubspaceAtB
 import Rv64mc.Proof.Whir.NovelEvalB
+import Rv64mc.Proof.Whir.ExtRowB
 import Rv64mc.Table.SumT6f
 
 namespace Rv64mc.Table.BoolB2a
@@ -203,6 +205,20 @@ theorem novelEvalW (hd : FieldT.ClmulTable env)
       (fun regs m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + NovelEvalB.neBudget regs m) :=
   NovelEvalB.within (novelEvalB env hd hnext) fun hE => novelEvalB (env.lowerHeap hE) hd hnext
 
+theorem extRowB (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    ExtRowB.specB env (liftProg fns) Idx.Verifier.Whir.ExtRow Needs.Verifier.Whir.ExtRow :=
+  ExtRowB.total env _ _ _ Verifier.Whir.ExtRow.tmpl_eq Verifier.Whir.ExtRow.wf
+    (needR := Needs.Alloc.Vec.VecE.Reserve) (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc)
+    (needH := Needs.Alloc.RawVec.HandleError) (by decide) (by decide) (by decide)
+    (BoolB1a.reserveEW env hnext) (BoolB1a.allocW env hnext) (RuntimeT.handleError env)
+
+theorem extRowW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    HoldsT env (liftProg fns) Idx.Verifier.Whir.ExtRow Needs.Verifier.Whir.ExtRow (ExtRowB.PreB env)
+      (fun regs m r' m' => ExtRowT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + ExtRowB.erBudget regs m)
+      (Spec.Whir.SretOut Layouts.Vec.byteSize) :=
+  ExtRowB.within (extRowB env hnext) fun hE => extRowB (env.lowerHeap hE) hnext
+
 end Rv64mc.Table.BoolB2a
 
 /-- info: 'Rv64mc.Table.BoolB2a.whirQueriesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -276,3 +292,11 @@ end Rv64mc.Table.BoolB2a
 /-- info: 'Rv64mc.Table.BoolB2a.novelEvalW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2a.novelEvalW
+
+/-- info: 'Rv64mc.Table.BoolB2a.extRowB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.extRowB
+
+/-- info: 'Rv64mc.Table.BoolB2a.extRowW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.extRowW
