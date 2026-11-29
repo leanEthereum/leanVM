@@ -28,13 +28,13 @@ valuation by the cells (`valOf L fp (cellOf loc)`).
 * **`Sim E st k`**: the run is at the state's offset with `k ≤ Kb` steps left, the state's scope
   holds (`ScopeHolds`: its one, zero and frame pointer cells, the instructions it files as
   dominating), and its offset is its output's length.
-* **`StmtSim E Kn Q s`**, a statement's claim: from any state `st` with `Sim E st k`, the facts
+* **`StmtSim E Kn s`**, a statement's claim: from any state `st` with `Sim E st k`, the facts
   `Kn` holding and the code agreeing with the state after the statement (`emitS … s st`), under
   any continuation `N` the run's arrival at that state gives, the statement holds under `E.σ`, with
-  `E.kret` for a return, its frame address and load atoms guarded by `Q` (`HoldsQ`, the core's
-  `Stmt.Holds` at `Q := True`, `holdsQ_true`). `BlockSim E Kn Q ss` is the same for a block
+  `E.kret` for a return, its frame address and load atoms guarded by `E.Q` (`HoldsQ`, the core's
+  `Stmt.Holds` at `Q := True`, `holdsQ_true`). `BlockSim E Kn ss` is the same for a block
   (`emitL`, `HoldsListQ`). A frame address's relation reads its word, which the block writes later:
-  its claim walks the rest of the block once with `Q := False` to learn it.
+  its claim walks the rest of the block once with `E.Q := False` to learn it.
 * **Composition**: `blockSim_nil`, `blockSim_cons` (a statement's claim and the rest's give the
   block's). Each kind's claim is its own lemma, its arms' `BlockSim` as hypotheses: the tracks'
   step lemmas.
@@ -71,6 +71,10 @@ structure Env where
   /-- The call relation and the return continuation of the body's semantics. -/
   CR : Core.CallRel
   kret : List E → Prop
+  /-- Whether the frame address and load atoms' relations are claimed (`HoldsQ`), and every
+  frame address the scope records holds its word (`ScopeHolds.fa`): `True` but in the first pass
+  of a frame address's deferral. -/
+  Q : Prop
 
 /-- The valuation of the walk: every value is the word in its cell. -/
 noncomputable def Env.σ (E : Env) : Core.Val := valOf E.L E.fp (cellOf E.loc)
@@ -121,7 +125,7 @@ structure ScopeHolds (E : Env) (sc : Scope) : Prop where
   avail : ∀ c e, getF sc.avail c = some e → ∃ pc, ESem E pc e
   loads : ∀ d l, getF sc.loads d = some l → ∀ q ∈ l, ∃ pc, ESem E pc (.deref q.1 q.2 d .cell)
   fa : ∀ p b e w, getF sc.fa p = some (b, e, w) →
-    CellIs E.L E.fp b (.fpg 0) ∧ (w = true → CellIs E.L E.fp p (.fpg e))
+    CellIs E.L E.fp b (.fpg 0) ∧ (w = true ∨ E.Q → CellIs E.L E.fp p (.fpg e))
 
 /-! ## Agreement with the code -/
 
@@ -273,14 +277,14 @@ end QTrue
 /-- **A statement's claim**, its frame address and load atoms guarded by `Q`: from a state the run
 simulates, the code agreeing with the state after it, the statement holds under any continuation
 the run's arrival there gives. -/
-def StmtSim (E : Env) (Kn Q : Prop) (s : Core.Stmt) : Prop :=
+def StmtSim (E : Env) (Kn : Prop) (s : Core.Stmt) : Prop :=
   ∀ st k, Kn → Sim E st k → Agrees E (E.S s st) → ∀ N : Prop, (∀ k', Sim E (E.S s st) k' → N) →
-    HoldsQ Q E.CR E.L.read E.σ s N E.kret
+    HoldsQ E.Q E.CR E.L.read E.σ s N E.kret
 
 /-- **A block's claim.** -/
-def BlockSim (E : Env) (Kn Q : Prop) (ss : List Core.Stmt) : Prop :=
+def BlockSim (E : Env) (Kn : Prop) (ss : List Core.Stmt) : Prop :=
   ∀ st k, Kn → Sim E st k → Agrees E (E.B ss st) → ∀ N : Prop, (∀ k', Sim E (E.B ss st) k' → N) →
-    HoldsListQ Q E.CR E.L.read E.σ ss N E.kret
+    HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret
 
 /-! ## Growth -/
 
@@ -857,7 +861,7 @@ end
 
 /-! ## Composition of the claims -/
 
-theorem blockSim_nil (E : Env) (Kn Q : Prop) : BlockSim E Kn Q [] := by
+theorem blockSim_nil (E : Env) (Kn : Prop) : BlockSim E Kn [] := by
   intro st k _ hs hag N hN
   have h1 := need_true hag (grows_need _ 48 _)
   have e1 : need (st.chain.isEmpty && !st.tail) 45 st = st := need_eq h1
@@ -873,18 +877,18 @@ theorem blockSim_nil (E : Env) (Kn Q : Prop) : BlockSim E Kn Q [] := by
   exact hN k (by rw [e]; exact hs)
 
 /-- **A block's claim from its first statement's and the rest's.** -/
-theorem blockSim_cons {E : Env} {Kn Q : Prop} {s : Core.Stmt} {ss : List Core.Stmt} (hs : StmtSim E Kn Q s)
-    (hb : BlockSim E Kn Q ss) : BlockSim E Kn Q (s :: ss) := by
+theorem blockSim_cons {E : Env} {Kn : Prop} {s : Core.Stmt} {ss : List Core.Stmt} (hs : StmtSim E Kn s)
+    (hb : BlockSim E Kn ss) : BlockSim E Kn (s :: ss) := by
   intro st k hK hsim hag N hN
   have hag' : Agrees E (E.B ss (E.S s st)) := hag
   have hagS : Agrees E (E.S s st) := hag'.of_grows (grows_emitL _ _ _ _ ss _)
-  show HoldsQ Q E.CR E.L.read E.σ s (HoldsListQ Q E.CR E.L.read E.σ ss N E.kret) E.kret
+  show HoldsQ E.Q E.CR E.L.read E.σ s (HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret) E.kret
   exact hs st k hK hsim hagS _ (fun k' hk' ↦ hb (E.S s st) k' hK hk' hag' N hN)
 
 /-- **A block's claim from each statement's.** -/
-theorem blockSim_of {E : Env} {Kn Q : Prop} : ∀ {ss : List Core.Stmt}, (∀ s ∈ ss, StmtSim E Kn Q s) →
-    BlockSim E Kn Q ss
-  | [], _ => blockSim_nil E Kn Q
+theorem blockSim_of {E : Env} {Kn : Prop} : ∀ {ss : List Core.Stmt}, (∀ s ∈ ss, StmtSim E Kn s) →
+    BlockSim E Kn ss
+  | [], _ => blockSim_nil E Kn
   | _ :: _, h => blockSim_cons (h _ List.mem_cons_self) (blockSim_of fun s hs ↦ h s (List.mem_cons_of_mem _ hs))
 
 end
