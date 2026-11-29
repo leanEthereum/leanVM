@@ -79,6 +79,7 @@ public import X86.Pilot.FoldStateTask
 public import X86.Pilot.FieldDot
 public import X86.Pilot.MbuFrame
 public import X86.Pilot.KeccakInputsTask
+public import X86.Pilot.SplitEqLanes
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -610,6 +611,16 @@ theorem keccakInputsTask [Host] (h : Host.prog = X86.Code.prog) :
   KeccakInputsTask.spec (X86.Code.F.New_call_19.placed h) (memcpy h)
     (Spec.at_entry (X86.Code.F.Keccak_lanes_of_cells.placed h) X86.Code.F.Keccak_lanes_of_cells.entry_at
       (lanesOfCells h))
+
+/-- `stable_primitives::multilinear::SplitEq::lanes`, eight `eq` values: its contract at its address in the program,
+`partial::<F128>`'s, `F128x8::mul_unreduced`'s and `Acc8::reduce`'s contracts discharged. -/
+theorem splitEqLanes [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Lanes.offset) SplitEqLanes.Pre SplitEqLanes.Post :=
+  SplitEqLanes.spec (X86.Code.F.Lanes.placed h)
+    (Spec.at_entry (X86.Code.F.Multilinear_partial_2.placed h) X86.Code.F.Multilinear_partial_2.entry_at
+      (partialF128 h))
+    (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
+    (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
 
 end
 
