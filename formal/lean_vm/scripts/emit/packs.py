@@ -62,6 +62,89 @@ def names(ks):
     return '`%s`' % ks[0] if len(ks) == 1 else '`%s` and %d more' % (ks[0], len(ks) - 1)
 
 
+# The emitter's state as a Lean literal (`Emit.St`), from `emit.py`'s at a top-level boundary of a function checked by
+# windows. A wrong literal only fails its window's check (`Emit.winOkK`); any shape not handled here fails loudly.
+INDEX_DEPTH = 20  # `Exec.indexDepth`: `setF` drops a key `n` with `n + 1 ≥ 2 ^ indexDepth`
+
+
+def lit_trie(d, val):
+    """The trie `setF` builds from the keys of `d`: key `0` at the root, `2m+1` at key `m` of the left child, `2m+2`
+    of the right; a node wherever a key below it was set."""
+    for n in d:
+        if not (isinstance(n, int) and 0 <= n and n + 1 < 2 ** INDEX_DEPTH):
+            raise SystemExit('packs.py: trie key %r out of range' % (n,))
+
+    def go(d):
+        if not d:
+            return '.nil'
+        v = '(.some %s)' % val(d[0]) if 0 in d else '.none'
+        left = {(n - 1) // 2: x for n, x in d.items() if n % 2 == 1}
+        right = {(n - 2) // 2: x for n, x in d.items() if n > 0 and n % 2 == 0}
+        return '(.node %s %s %s)' % (v, go(left), go(right))
+    return go(d)
+
+
+def lit_imm(m):
+    if m[0] == 'lit' and len(m) == 3:
+        return '(.lit %d %d)' % (m[1], m[2])
+    if m[0] in ('gp', 'pc') and len(m) == 2:
+        return '(.%s %d)' % (m[0], m[1])
+    if m[0] == 'entry' and len(m) == 2 and re.fullmatch(r'[A-Za-z0-9_]+', m[1]):
+        return '(.entry "%s")' % m[1]
+    if m == ('halt',):
+        return '.halt'
+    raise SystemExit('packs.py: immediate %r not printed' % (m,))
+
+
+def lit_instr(i):
+    """An instruction `avail` files: a `SET`, `XOR` or `MUL`."""
+    if i[0] in ('xor', 'mul') and len(i) == 4:
+        return '(.%s %d %d %d)' % i
+    if i[0] == 'set' and len(i) == 3:
+        return '(.set %d %s)' % (i[1], lit_imm(i[2]))
+    raise SystemExit('packs.py: instruction %r not printed' % (i,))
+
+
+def lit_bool(b):
+    if not isinstance(b, bool):
+        raise SystemExit('packs.py: %r is not a Bool' % (b,))
+    return 'true' if b else 'false'
+
+
+def lit_nats(xs):
+    return lst(str(x) for x in xs)
+
+
+def lit_state(st, prev=None):
+    """`st` up to its output and sites (`Emit.St.bare`), in Lean's order: the lists Lean prepends to (the table
+    obligations, each load list, the frame addresses) newest first. `prev`: the previous boundary's name and number of
+    table obligations, which this one's extend (the table only grows), printed as that one's `tbl`."""
+    if st.fas_out or st.local:
+        raise SystemExit('packs.py: a top-level state with pending frame addresses outside or local selectors')
+    sc = st.sc
+    ch = st.chain
+    if ch is None:
+        chain = '[]'
+    elif sorted(ch) == sorted(('jn', 'fp', 'one', 'tJ', 'x', 'nf')):
+        chain = lit_nats(ch[f] for f in ('jn', 'fp', 'one', 'tJ', 'x', 'nf'))
+    else:
+        raise SystemExit('packs.py: chain %r not printed' % (ch,))
+    n0, tail = (prev[1], ' ++ %s.tbl' % prev[0]) if prev else (0, '')
+    tbl = []
+    for e in reversed(st.tbl[n0:]):
+        if not (len(e) == 2 and isinstance(e[0], int)):
+            raise SystemExit('packs.py: table obligation %r not printed' % (e,))
+        tbl.append('(%d, %s)' % (e[0], lit_imm(e[1])))
+    for f in sc.fa.values():
+        if not (len(f) == 3 and isinstance(f[2], bool)):
+            raise SystemExit('packs.py: frame address %r not printed' % (f,))
+    return '⟨%d, [], [],\n    ⟨%d,\n      %s,\n      %s,\n      %s⟩,\n    %s,\n    %d,\n    %d,\n    %d, %s, %s, %s, []⟩' % (
+        st.pc, sc.fp, lit_trie(sc.avail, lit_instr),
+        lit_trie(sc.loads, lambda l: lst('(%d, %d)' % p for p in reversed(l))),
+        lit_trie(sc.fa, lambda f: '(%d, %d, %s)' % (f[0], f[1], lit_bool(f[2]))),
+        '((data%% %s)%s)' % (lst(tbl), tail) if tail else lst(tbl), st.may, st.must, st.bad, chain, lit_bool(st.tail), lit_nats(reversed(st.fas)))
+
+
 class Packs:
     def __init__(self):
         self.prog = G.Prog(G.load())
@@ -147,103 +230,98 @@ class Packs:
             self.sigmod[self.order[i - 1]] for k in ks for i in self.cidx.get(k, []))))
 
     def cuts(self, k):
-        """Function `k`'s windows: `(statements, sites, instructions)` of each, at top-level statements, about `WIN`
-        instructions each."""
+        """Function `k`'s windows: `(statements, sites, instructions, state)` of each, at top-level statements, about
+        `WIN` instructions each, `state` the literal of the emitter's state after it (`lit_state`)."""
         D = self.prog.D
         params, body = D['core'][k]
         c = D['comp'][k]
         sites, fp0 = G.choices(self.prog, k)
         em = E.Emitter(self.prog.ctx(k), c['locs'], D['fs'][k], len(params))
         st = em.init(sites, fp0)
-        out, a, pa, sa = [], 0, 0, len(st.sites)
+        out, a, pa, sa, ta = [], 0, 0, len(st.sites), 0
         for i, stmt in enumerate(body):
             em.emit_s(stmt, st)
             if st.pc - pa >= WIN or i + 1 == len(body):
-                out.append((i + 1 - a, sa - len(st.sites), st.pc - pa))
-                a, pa, sa = i + 1, st.pc, len(st.sites)
+                prev = ('emitS%d' % (len(out) - 1), ta) if out else None
+                out.append((i + 1 - a, sa - len(st.sites), st.pc - pa, lit_state(st, prev)))
+                a, pa, sa, ta = i + 1, st.pc, len(st.sites), len(st.tbl)
         return out
 
     def win_files(self, k, pack):
-        """Function `k` by windows (`Emit.WinsS`): its data, the value-to-cell trie once and each window's sites
-        (`EmitD`); one module per window (`EmitW{i}`: the state after it, a kernel literal of `emitFK` from the
-        window's own sites, its sites' count and its code); its `emit_ok` from them (`EmitWin`)."""
-        D = self.prog.D
+        """Function `k` by windows (`Emit.WinsL`): its data, each window's sites and the emitter's state after each
+        window, printed (`EmitD`); one module per window (`EmitW{i}`: its walk from the previous state, checked against
+        the next and its code by one `Emit.winOkK`, and its sites' count), all after `EmitD` alone; its `emit_ok` from
+        them (`EmitWin`)."""
         out = {}
         pre = 'LeanVM.Guest.Pack.«%s».' % pack
         ns = 'namespace LeanVM.Guest.Fn.«%s»\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n' % k
         end = 'end\nend LeanVM.Guest.Fn.«%s»\n' % k
-        # a window's `kernel_lit` normalizes outside the kernel with no heartbeat budget of its own
-        opts = ('set_option maxRecDepth 100000\nset_option maxHeartbeats 0\nset_option linter.all false\n\n'
-                'set_option Elab.async false\n\n')
+        opts = 'set_option maxRecDepth 100000\nset_option linter.all false\n\nset_option Elab.async false\n\n'
         cuts = self.cuts(k)
         sites, _ = G.choices(self.prog, k)
         sw, b = [], 0
-        for i, (_, ns_, _) in enumerate(cuts):
+        for i, (_, ns_, _, _) in enumerate(cuts):
             sw.append('/-- `%s`: window %d\'s sites. -/\nnoncomputable def emitSitesW%d : List Emit.Site := data%% [\n  ' % (k, i, i) +
                       ',\n  '.join(site(x) for x in sites[b:b + ns_]) + ']\n\n')
             b += ns_
         assert b == len(sites), (k, b, len(sites))
-        data = self.data_text(k).replace(
-            self.data_text(k)[self.data_text(k).index('/-- `%s`: the emitter\'s choices at its statements' % k):
-                              self.data_text(k).index('/-- `%s`: the emitter\'s choices. -/' % k)],
-            ''.join(sw) + '/-- `%s`: the emitter\'s choices at its statements, in pre-order. -/\n' % k +
-            'noncomputable def emitSites : List Emit.Site :=\n  List.flatten %s\n\n' % lst('emitSitesW%d' % i for i in range(len(cuts))))
+        text = self.data_text(k)
+        i0 = text.index('/-- `%s`: the emitter\'s choices at its statements' % k)
+        i1 = text.index('/-- `%s`: the emitter\'s choices. -/' % k)
+        data = (text[:i0] + ''.join(sw) + '/-- `%s`: the emitter\'s choices at its statements, in pre-order. -/\n' % k +
+                'noncomputable def emitSites : List Emit.Site :=\n  List.flatten %s\n\n' % lst(
+                    'emitSitesW%d' % i for i in range(len(cuts))) + text[i1:])
+        states = ''.join('/-- `%s`: the emitter\'s state after window %d, up to its output and sites. -/\n' % (k, i) +
+                         'noncomputable def emitS%d : Emit.St := data%%\n  %s\n\n' % (i, st)
+                         for i, (_, _, _, st) in enumerate(cuts))
         out[os.path.join(GUEST, 'Pack', pack, 'EmitD.lean')] = (
-            header(pre + 'EmitD', 'The verified emitter\'s choices of `%s`, checked by windows.' % k) +
+            header(pre + 'EmitD', 'The verified emitter\'s choices of `%s`, checked by windows, and its states between '
+                   'them.' % k) +
             'public import LeanVM.Guest.Emit.WinK\npublic import LeanVM.Guest.Emit.Cuts\n'
             'public import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n'
             'public import %sBundle\npublic import %s\n' % (pre, self.core[k]) + self.sig_imports([k]) +
-            'meta import LeanVM.Guest.DataLit\nmeta import LeanVM.Guest.KernelLit\n\n' + opts + ns + data +
-            '/-- `%s`: the value-to-cell trie, once for every window. -/\n' % k +
-            'kernel_lit emitLoc : Exec.Trie ℕ := locTrieFrom emitChoices.locs 0 .nil\n\n' + end)
-        args = 'emitCtx (cellOf emitLoc) emitChoices.fs core.params.length'
-        wargs = 'emitCtx emitLoc emitChoices.fs core.params.length'
+            'meta import LeanVM.Guest.DataLit\n\n' + opts + ns + data + states + end)
+        cl = '(cellOf (Emit.mkT Exec.indexDepth emitChoices.locs))'
+        args = 'emitCtx %s emitChoices.fs core.params.length' % cl
         a = p = 0
-        for i, (n, _, m) in enumerate(cuts):
+        for i, (n, _, m, _) in enumerate(cuts):
             last = i + 1 == len(cuts)
             ss = 'List.drop %d core.body' % a if last else 'List.take %d (List.drop %d core.body)' % (n, a)
             cs = 'List.drop %d code.code' % p if last else 'List.take %d (List.drop %d code.code)' % (m, p)
-            st0 = ('Emit.init core.params.length emitCtx.main emitChoices.fp0 []' if i == 0
-                   else 'emitR%d.strip' % (i - 1))
+            st0 = 'Emit.init core.params.length emitCtx.main emitChoices.fp0 []' if i == 0 else 'emitS%d' % (i - 1)
             out[os.path.join(GUEST, 'Pack', pack, 'EmitW%d.lean' % i)] = (
                 header(pre + 'EmitW%d' % i, 'Window %d of `%s` on the verified emitter: statements %d to %d, offsets %d '
                        'to %d.' % (i, k, a, a + n, p, p + m)) +
-                'public import %s\nmeta import LeanVM.Guest.KernelLit\n\n' % (pre + ('EmitD' if i == 0 else 'EmitW%d' % (i - 1))) +
-                opts + ns +
-                '/-- `%s`: the state after window %d. -/\n' % (k, i) +
-                'kernel_lit emitR%d : Emit.St :=\n  Emit.forceS (Emit.emitFK %s\n    (%s)\n    { %s with sites := emitSitesW%d })\n\n'
-                % (i, args, ss, st0, i) +
+                'public import %sEmitD\n\n' % pre + opts + ns +
                 '/-- `%s`: window %d pops its sites. -/\n' % (k, i) +
                 'theorem emit_cnt%d : Emit.nSites (%s) = emitSitesW%d.length := by\n  decide +kernel\n\n' % (i, ss, i) +
-                '/-- `%s`: window %d emits its code. -/\n' % (k, i) +
-                'theorem emit_win%d : Emit.lockstepK emitCtx (%s) (Emit.revK emitR%d.out []) = true := by\n  decide +kernel\n\n'
-                % (i, cs, i) + end)
+                '/-- `%s`: window %d, from the state after the previous one, reaches `emitS%d` and emits its code. -/\n'
+                % (k, i, i) +
+                'theorem emit_win%d : Emit.winOkK %s\n    (%s) emitSitesW%d\n    (%s)\n    (%s) emitS%d = true := by\n'
+                '  decide +kernel\n\n' % (i, args, ss, i, cs, st0, i) + end)
             a, p = a + n, p + m
         chain = '(.nil _)'
         for i in reversed(range(len(cuts))):
-            chain = ('(.cons _ _ _ _ _ _ _ _ _ (Emit.winStep emitR%d_eq) emit_cnt%d rfl\n'
-                     '      (Emit.lockstep_of_K emit_win%d)\n    %s)' % (i, i, i, chain))
+            chain = '(.cons emit_win%d emit_cnt%d\n    %s)' % (i, i, chain)
         lens = lambda xs: lst(str(x) for x in xs[:-1])
         last = len(cuts) - 1
         out[os.path.join(GUEST, 'Pack', pack, 'EmitWin.lean')] = (
             header(pre + 'EmitWin', '`%s` on the verified emitter, from its windows.' % k) +
-            'public import %sEmitW%d\n\n' % (pre, last) + opts + ns +
+            ''.join('public import %sEmitW%d\n' % (pre, i) for i in range(len(cuts))) + '\n' + opts + ns +
             '/-- `%s`: its windows. -/\n' % k +
-            'theorem emit_wins : Emit.WinsS %s\n    (Emit.windows core.body %s 0) %s\n    (Emit.windows code.code %s 0)\n'
-            % (wargs, lens([n for n, _, _ in cuts]), lst('emitSitesW%d' % i for i in range(len(cuts))),
-               lens([m for _, _, m in cuts])) +
-            '    (Emit.init core.params.length emitCtx.main emitChoices.fp0 []) emitR%d.strip :=\n  %s\n\n'
-            % (last, chain) +
+            'theorem emit_wins : Emit.WinsL %s\n    (Emit.windows core.body %s 0) %s\n    (Emit.windows code.code %s 0)\n'
+            % (args, lens([n for n, _, _, _ in cuts]), lst('emitSitesW%d' % i for i in range(len(cuts))),
+               lens([m for _, _, m, _ in cuts])) +
+            '    (Emit.init core.params.length emitCtx.main emitChoices.fp0 []) emitS%d :=\n  %s\n\n' % (last, chain) +
             '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
             'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
             '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices &&\n'
-            '      Check.staticAll core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
-            '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true := by\n'
+            '      Check.staticFast core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
+            '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true :=\n'
             % self.sigs(k) +
-            '  have hw := emit_wins\n  rw [← emitLoc_eq] at hw\n'
-            '  obtain ⟨h1, h2⟩ := Emit.emitOk_of_winsS hw (Emit.windows_flatten _ _).symm rfl\n'
-            '    (Emit.windows_flatten _ _).symm (by decide) (by decide) (by decide +kernel)\n'
-            '  rw [h1, Bool.true_and]\n  unfold Emit.tablesOk\n  rw [h2]\n  decide +kernel\n\n' + end)
+            '  Emit.emitOk_and_of_winsL (C := cert.withPows Data.powTree) (ss := %s) emit_wins\n'
+            '    (Emit.windows_flatten _ _).symm rfl (Emit.windows_flatten _ _).symm rfl (by decide +kernel) (by decide +kernel)\n\n'
+            % self.sigs(k) + end)
         return out, pre + 'EmitWin'
 
     def fn_text(self, k):
@@ -252,13 +330,14 @@ class Packs:
                 '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
                 '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices &&\n'
-                '      Check.staticAll core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
+                '      Check.staticFast core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
                 '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true := by\n'
                 % self.sigs(k) +
                 '  have h := Emit.emitOkK2_spec (X := emitCtx) (jt := Data.jtTrie) (cf := core) (A := emitChoices)\n'
                 '    (code := code.code) (fresh := false) (C := cert.withPows Data.powTree) (ss := %s) (by decide +kernel) rfl\n'
                 '  exact Emit.emitOk_and_of h.1\n'
-                '    (by simp only [h.2.1, h.2.2.1, h.2.2.2, Bool.and_true]; decide +kernel)\n\n' % self.sigs(k) +
+                '    (by simp only [h.2.1, h.2.2.1, h.2.2.2, Bool.and_true]; decide +kernel)\n\n'
+                % self.sigs(k) +
                 'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
 
     def files(self):

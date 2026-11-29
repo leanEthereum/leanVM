@@ -62,7 +62,7 @@ checks and the calls' arities at the callees' signatures `ss` (one `Bool`), `ss`
 `main`'s. -/
 theorem emitAt_of {j : ℕ} {X : Ctx} {A : Choices} {ss : List Sig} (hX : CtxOf j X)
     (h : (emitOk X (coreOf j) A (fnOf j).code && tablesOk X glob.jt (coreOf j) A &&
-      staticAll (coreOf j) (certOf j) && retOk (coreOf j) (certOf j) &&
+      staticFast (coreOf j) (certOf j) && retOk (coreOf j) (certOf j) &&
       (arityOk (coreOf j) ss && entryOk (coreOf j) (certOf j) A)) = true)
     (hs : (certOf j).callees.map glob.sig = ss)
     (hl : A.locs = (certOf j).locs) (hf : (certOf j).facts.fpOne = (j == 1)) : EmitAt j X A := by
