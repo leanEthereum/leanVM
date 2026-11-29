@@ -8,13 +8,16 @@ module
 
 public import LeanVM.Compiler.Complete.ProgramChecked
 public import LeanVM.Guest.Compiled.Cpl.Whole
+public import LeanVM.Guest.Compiled.K.MAll
 
 /-!
 # The guest through the checked back end
 
 `guest_compileChecked`: the checked back end accepts the guest's traced program with the code of
-`W0`, from `guest_compiles` (`W0_compiled`) and the per-function conditions already decided by the
-kernel (`guestConds`, from `CplEval.cplOkAll`); no new evaluation.
+`W0`, from `guest_compiles` (`W0_compiled`), the per-function conditions already decided by the
+kernel (`guestConds`, from `CplEval.cplOkAll`) and the checked back end's own checks (modedness,
+the loop shape, the jump tables' slots) the kernel decides for every entry (`KEval.mOkAll`,
+`Guest/Compiled/K/M*`): `guest_moded`, `guest_loopFn`, `guest_loop`, `guest_tables`.
 `guest_core_complete_checked`: `program_complete_checked` at `W0`.
 -/
 
@@ -24,9 +27,48 @@ open LeanVM.Compiler LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.
 
 @[expose] public section
 
+/-- **The checked back end's checks of a function of the guest**, at its placement. -/
+theorem guest_mOk {tf : TracedFn} (htf : tf ∈ W0.p) {pf : Placed}
+    (hp : Complete.World.PlacedAs W0 tf pf) :
+    modedB tf pf = true ∧ Complete.loopFnB GuestPiece.loopsG tf = true ∧
+      Complete.loopB GuestPiece.loopsG tf pf = true ∧ tablesB GuestPiece.slotsG pf.fn.body = true := by
+  rw [W0_p] at htf
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp htf
+  have hi' : i < core_count% := GuestPiece.guestTraced_length ▸ hi
+  obtain ⟨hat, hpa, -⟩ := guest_placed hi
+  rw [← List.getD_eq_getElem _ default hi] at hp ⊢
+  rw [← placedAs_unique W0_compiled hpa hp]
+  exact mOkWith_spec (mOkWith_of_at hat (KEval.mOkAll i hi'))
+
+theorem guest_moded : ∀ tf ∈ W0.p, ∀ pf, Complete.World.PlacedAs W0 tf pf → modedB tf pf = true :=
+  fun _ htf _ hp => (guest_mOk htf hp).1
+
+theorem guest_loopFn : ∀ tf ∈ W0.p, Complete.loopFnB (loopTable W0.p) tf = true := by
+  intro tf htf
+  rw [W0_loops]
+  have hn : tf.core.name ∈ W0.placed.map (·.fn.name) := by
+    rw [(Complete.placed_names W0_compiled).1]
+    exact List.mem_map_of_mem htf
+  obtain ⟨pf, hpf, hpn⟩ := List.mem_map.mp hn
+  exact (guest_mOk htf ⟨hpf, hpn⟩).2.1
+
+theorem guest_loop : ∀ tf ∈ W0.p, ∀ pf, Complete.World.PlacedAs W0 tf pf →
+    Complete.loopB (loopTable W0.p) tf pf = true := by
+  intro tf htf pf hp
+  rw [W0_loops]
+  exact (guest_mOk htf hp).2.2.1
+
+theorem guest_tables : ∀ pf ∈ W0.placed, tablesB W0.slots pf.fn.body = true := by
+  intro pf hpf
+  have hn : pf.fn.name ∈ W0.p.map (·.core.name) := by
+    rw [← (Complete.placed_names W0_compiled).1]
+    exact List.mem_map_of_mem hpf
+  obtain ⟨tf, htf, htn⟩ := List.mem_map.mp hn
+  exact (guest_mOk htf ⟨hpf, htn.symm⟩).2.2.2
+
 /-- **The checked back end accepts the guest.** -/
 theorem guest_compileChecked : compileChecked W0.p = .ok (W0.fns, W0.slots) :=
-  compileChecked_of W0 W0_compiled.1 guestConds
+  compileChecked_of W0 W0_compiled.1 guestConds guest_moded guest_loopFn guest_loop guest_tables
 
 /-- **The guest is complete through the checked back end from a run of its core IR.** -/
 theorem guest_core_complete_checked : ∀ (hdr : E × E) (T : Tree)
