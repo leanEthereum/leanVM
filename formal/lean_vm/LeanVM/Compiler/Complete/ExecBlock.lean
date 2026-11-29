@@ -47,7 +47,8 @@ def PathK (en : List Ev) (cs : List Stmt) (K : List Ev) : Prop :=
 
 /-- The `HeapBuf` hints `F` the path fires from the `nb`-th on pair with its `HeapBuf` atoms. -/
 def PairsL (nb : ℕ) (F : List RHint) : Prop :=
-  ∀ k rh, F[k]? = some rh → ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ hintForB X.pf.locs ch rh = true
+  ∀ k rh, F[k]? = some rh → ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧
+    bufForB X.pf.locs (powAt X.M X.fp) ch rh = true
 
 /-- **The walk's state**: `WInv` at the bump pointer past `nb` `HeapBuf`s and `nc` callees, the
 calls done `nc`, a callee frame reserved once one ran. -/
