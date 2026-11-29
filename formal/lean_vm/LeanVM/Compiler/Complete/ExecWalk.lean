@@ -100,7 +100,8 @@ noncomputable abbrev Γ : Site (logMem (X.T.total X.W.fsB)) := World.cplSite (Wo
 /-- The modedness check's context (`modedB`'s). -/
 def cx : MCx :=
   ⟨X.pf.locs, (blockCells X.pf.locs ({}, {}) X.tf.core.body).1,
-    (blockCells X.pf.locs ({}, {}) X.tf.core.body).2, X.l.code.map (·.hints)⟩
+    (blockCells X.pf.locs ({}, {}) X.tf.core.body).2, X.l.code.map (·.hints),
+    constPow X.tf.core.body⟩
 
 /-- The executor's hint of a hint of the function. -/
 def xh (lh : LHint) : XHint := execHint (resolveHint X.W.layout X.frame lh)
@@ -195,7 +196,7 @@ structure Ok : Prop where
   words : HintWordsStmt
   /-- C, the instance's `HeapBuf`s. -/
   bufRes : ∀ (k : ℕ) (ch : Core.Hint) (rh : RHint) (n sz : ℕ), (bufHints X.es)[k]? = some ch →
-    bufForB X.pf.locs (powAt X.M X.fp) ch rh = true →
+    bufForB X.pf.locs (constPow X.tf.core.body) ch rh = true →
     (∀ v ∈ hintUses ch, ∀ c, cellP X.pf.locs v = some c → X.M (X.fp + c) = X.σ v) →
     (∀ d s, ch = .allocDyn d s → X.σ s = ofK (g ^ sz)) →
     (bases X.I.cur X.bufs)[k]? = some n → X.bufs[k]? = some sz →
@@ -273,11 +274,12 @@ def TOut (pc : ℕ) (a : Track) (e : ℕ) (next : Track → Prop) (kj : E → E 
 def bufsOf (hs : List LHint) : List RHint := hs.filterMap bufHint?
 
 /-- **The `HeapBuf` hints at an instruction pair with the path's**: the `k`-th of those at `pos`
-is placed as the `nb + k`-th `HeapBuf` atom of the path (`bufForB`, a folded size's cell holding
-its power of `g`). -/
+is placed as the `nb + k`-th `HeapBuf` atom of the path (`bufForB`, a folded size one the body
+makes `g^k`, `constPow`). -/
 def PairsAt (pos nb : ℕ) : Prop :=
   ∀ k rh, (bufsOf (hintsAt X.cx pos))[k]? = some rh →
-    ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ bufForB X.pf.locs (powAt X.M X.fp) ch rh = true
+    ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧
+      bufForB X.pf.locs (constPow X.tf.core.body) ch rh = true
 
 /-- **A jump table read through cell `x` from slot `first` lands in the tables**: the cell holds
 `g` to a selector `j`, slot `first + j` one of the tables'. -/

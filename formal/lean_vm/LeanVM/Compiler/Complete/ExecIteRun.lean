@@ -296,7 +296,7 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
   have hA5 : X.At (en ++ as.map .atom ++ [.inK cv]) (nb + (IW.bufsOf (hintsAt X.cx pos)).length) nc
       (st2.add bdest).fresh (a2.add (· = X.fp + bdest)) :=
     ⟨hI4.cong rfl rfl hhq2 (grows_refl _) rfl rfl
-      ⟨fun c h => hI4.minv.S c h, fun o k h => hI4.minv.H o k h, fun c h => hI4.minv.ones c h, hI4.minv.sets⟩,
+      ⟨fun c h => hI4.minv.S c h, fun o k h => hI4.minv.H o k h, fun c h => hI4.minv.ones c h⟩,
       by rw [calls_inK, calls_atomsEv]; exact hA.calls, fun hh => (hres2 (hA.res hh)).1⟩
   have hW3 : ∀ cc, st2.has cc = true → (a2.add (· = X.fp + bdest)).W (X.fp + cc) :=
     fun cc hcc => Or.inl (hI2.minv.S cc hcc)

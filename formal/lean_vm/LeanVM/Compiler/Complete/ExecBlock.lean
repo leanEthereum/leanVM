@@ -45,10 +45,11 @@ def PathK (en : List Ev) (cs : List Stmt) (K : List Ev) : Prop :=
   | .ret E vs => en ++ E = X.es ∧ vs = X.vs
   | .stuck => False
 
-/-- The `HeapBuf` hints `F` the path fires from the `nb`-th on pair with its `HeapBuf` atoms. -/
+/-- The `HeapBuf` hints `F` the path fires from the `nb`-th on pair with its `HeapBuf` atoms
+(`bufForB`, a folded size one the body makes `g^k`, `constPow`). -/
 def PairsL (nb : ℕ) (F : List RHint) : Prop :=
   ∀ k rh, F[k]? = some rh → ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧
-    bufForB X.pf.locs (powAt X.M X.fp) ch rh = true
+    bufForB X.pf.locs (constPow X.tf.core.body) ch rh = true
 
 /-- **The walk's state**: `WInv` at the bump pointer past `nb` `HeapBuf`s and `nc` callees, the
 calls done `nc`, a callee frame reserved once one ran. -/
@@ -217,6 +218,32 @@ theorem PairsL.drop {nb : ℕ} {A B : List RHint} (h : X.PairsL nb (A ++ B)) : X
 theorem PairsL.take {nb : ℕ} {A B : List RHint} (h : X.PairsL nb (A ++ B)) : X.PairsL nb A := by
   intro k rh hk
   exact h k rh (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hk).1]; exact hk)
+
+/-- The function's entry state has empty `HeapBuf` queues. -/
+theorem entryS_queues (tf : TracedFn) : (entryS tf).bq = [] ∧ (entryS tf).cq = [] := by
+  have h1 := qeq_addRun ({} : MSt) 0 2
+  unfold entryS
+  split
+  · exact ⟨h1.1, h1.2.1⟩
+  · have h2 := h1.trans (qeq_addRun _ 2 tf.core.params.length)
+    split
+    · have h3 := h2.trans (qeq_add _ (2 + tf.core.params.length))
+      exact ⟨h3.1, h3.2.1⟩
+    · exact ⟨h2.1, h2.2.1⟩
+
+/-- **The `HeapBuf` hints of the body pair with the path's `HeapBuf` atoms** (`bufs_pair` from the
+entry state), the start of the body's tracked walk. -/
+theorem pairsL_body (hX : X.Ok) {st' : MSt}
+    (h : chkL X.cx X.pf.fn.body 0 0 X.tf.core.body (entryS X.tf) = some st') :
+    X.PairsL 0 (pbL X.cx X.σ X.pf.fn.body X.tf.core.body 0) := by
+  obtain ⟨-, hf⟩ := bufs_pair h hX.walk (entryS_queues X.tf).1 (entryS_queues X.tf).2
+  intro k rh hk
+  obtain ⟨hk1, hk2⟩ := List.getElem?_eq_some_iff.mp hk
+  have hk1' : k < (bufHints X.es).length := hf.length_eq ▸ hk1
+  refine ⟨(bufHints X.es)[k], by simp [hk1'], ?_⟩
+  have := (List.forall₂_iff_get.mp hf).2 k hk1 hk1'
+  rw [List.get_eq_getElem, List.get_eq_getElem, hk2] at this
+  exact this
 
 theorem PathK.ns {en : List Ev} {cs : List Stmt} {K : List Ev} (h : X.PathK en cs K) : NS (walk X.σ cs) := by
   unfold PathK at h

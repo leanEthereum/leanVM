@@ -23,7 +23,7 @@ body and the core body together and keeps, at each instruction, the cells it has
 (`MSt.S`), the heap slots `(ptr cell, offset)` it has surely written through a pointer cell
 (`MSt.H`), and the cells holding `1` (`MSt.ones`), by the executor's rules:
 
-* `SET` writes its cell (a constant's limbs recorded, `MSt.sets`); `XOR` needs both inputs and writes its output; `MUL` needs two of its
+* `SET` writes its cell; `XOR` needs both inputs and writes its output; `MUL` needs two of its
   three cells, a solve for a factor only by a nonzero other factor: the cell of `1` (a copy, an
   `assert ==`), a range check's pointer (in `K`), or a core `mul`'s own factor, which hypothesis
   (a) (`Core.Memory.Tree.Moded`) makes nonzero whenever the solved factor is not known;
@@ -80,8 +80,6 @@ structure MSt where
   res : Bool := false
   /-- The core `HeapBuf` atoms passed and not yet paired with their hint, in order. -/
   cq : List Core.Hint := []
-  /-- Frame cells a `SET` of a constant wrote, by the constant's limbs. -/
-  sets : NMap (Nat × Nat) := {}
 
 namespace MSt
 
@@ -94,8 +92,6 @@ def add (st : MSt) (c : Cell) : MSt := { st with S := st.S.insert c (), aS := c 
 def addH (st : MSt) (o k : Nat) : MSt := { st with H := st.H.insert (o, k) (), aH := (o, k) :: st.aH }
 
 def addOne (st : MSt) (c : Cell) : MSt := { st with ones := st.ones.insert c (), aO := c :: st.aO }
-
-def addSet (st : MSt) (c : Cell) (l : Nat × Nat) : MSt := { st with sets := st.sets.insert c l }
 
 def addRun (st : MSt) (b len : Nat) : MSt := (List.range len).foldl (fun st k => st.add (b + k)) st
 
@@ -147,6 +143,8 @@ structure MCx where
   mulCells : NMap Unit
   /-- The hints at each instruction of the function (its hoisted code's). -/
   hints : Array (List LHint) := #[]
+  /-- The folded sizes: `pk s k` when the core body makes `s` the word `g^k` (`constPow`). -/
+  pk : V → Nat → Bool
 
 /-- The cells of the core atoms' load destinations and products, added to `acc`. -/
 def atomCells (locs : VMap Loc) (acc : NMap Unit × NMap Unit) : Atom → NMap Unit × NMap Unit
@@ -259,21 +257,29 @@ def bufHint? : LHint → Option RHint
   | .resolved h@(.allocDyn ..) => some h
   | _ => none
 
-/-- Cell `n` holds `g^k` by a `SET` the walk ran. -/
-def setPow (sets : NMap (Nat × Nat)) (n k : Nat) : Bool :=
-  sets.get? n == some ((gpowK k).toBitVec.toNat, 0)
+/-- **The core block makes `v` the word `g^k` before anything names it**: a top-level
+`const v (g^k)` comes before every statement naming `v`. Every path naming `v` then has `v` hold
+`g^k`, so a dynamic `HeapBuf` size `v` the hoisting pass folded into the constant `k` is that size
+(`MCx.pk`). -/
+def constPow : List Stmt → V → Nat → Bool
+  | [], _, _ => false
+  | s :: ss, v, k =>
+      (match s with
+        | .atom (.const d e) => d == v && e == gpowE k
+        | _ => false) ||
+      (!(Stmt.uses s).contains v && constPow ss v k)
 
 /-- Pair the `HeapBuf` hints fired with the core `HeapBuf` atoms passed, first with first, each
-pair placed as its core hint (`bufForB`, a folded constant size's cell among `sets`); what is left
-of either. -/
-def pairQ (locs : VMap Loc) (sets : NMap (Nat × Nat)) :
+pair placed as its core hint (`bufForB`, a folded constant size as `pk` says); what is left of
+either. -/
+def pairQ (locs : VMap Loc) (pk : V → Nat → Bool) :
     List RHint → List Core.Hint → Option (List RHint × List Core.Hint)
-  | rh :: bq, ch :: cq => if bufForB locs (setPow sets) ch rh then pairQ locs sets bq cq else none
+  | rh :: bq, ch :: cq => if bufForB locs pk ch rh then pairQ locs pk bq cq else none
   | bq, cq => some (bq, cq)
 
 /-- The state with its `HeapBuf` queues paired. -/
 def pairBufs (cx : MCx) (st : MSt) : Option MSt :=
-  (pairQ cx.locs st.sets st.bq st.cq).map fun q => { st with bq := q.1, cq := q.2 }
+  (pairQ cx.locs cx.pk st.bq st.cq).map fun q => { st with bq := q.1, cq := q.2 }
 
 /-- The core hints firing with the hints `hs` are those they place: each core hint among `hs`,
 in order, is the next of `fired` placed (`hintForB`). -/
@@ -355,8 +361,7 @@ def opIn (cx : MCx) (cur : Option Atom) (st : MSt) : LOp → Option MSt
   | .set o k =>
       let st := st.add o
       match k with
-      | .const 1 0 => some ((st.addOne o).addSet o (1, 0))
-      | .const c0 c1 => some (st.addSet o (c0, c1))
+      | .const 1 0 => some (st.addOne o)
       | _ => some st
   | .xor a b c => need (st.has a && st.has b) (st.add c)
   | .mul x y z =>
@@ -539,10 +544,10 @@ def callStoreHints (hs : List LHint) (c : CallSite) : Option (List LHint) :=
   | none => none
 
 /-- An arm leaving through the next stage's table: its exit reads slot `x` of the table at
-`first`, `x` the cell of the next `match`'s selector `xv`. -/
+`first`, `x` the cell of the next `match`'s selector `xv`, and jumps. -/
 def exitTied (cx : MCx) (xv : V) (first : Nat) (pa : List PStmt) : Bool :=
   match pa.reverse with
-  | _ :: .op _ (.slot x f _) :: _ => isCell cx xv x && f == first
+  | .op _ (.jump ..) :: .op _ (.slot x f _) :: _ => isCell cx xv x && f == first
   | _ => false
 
 /-- The stages of a chain, from the core statements from its first `match` on, each tied to the
@@ -757,7 +762,8 @@ def modedB (tf : TracedFn) (pf : Placed) : Bool :=
   | .ok l =>
       let cells := blockCells pf.locs ({}, {}) tf.core.body
       l.code.size == blockSize pf.fn.body &&
-        (chkL ⟨pf.locs, cells.1, cells.2, l.code.map (·.hints)⟩ pf.fn.body 0 0 tf.core.body
+        (chkL ⟨pf.locs, cells.1, cells.2, l.code.map (·.hints), constPow tf.core.body⟩ pf.fn.body 0 0
+          tf.core.body
           (entryS tf)).isSome
   | .error _ => false
 
