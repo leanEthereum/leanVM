@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Compiler.Sound.Ops
+public import LeanVM.Compiler.Hoist
+import all Init.Data.String.Search
 
 /-!
 # The hints of the emitted code
@@ -173,6 +175,15 @@ theorem hintsSparse_append : ∀ (k : Nat) (a b : List (List LHint)),
       have e : k + 1 + a.length = k + (h :: a).length := by simp; omega
       rw [List.cons_append, hintsSparse, hintsSparse, hintsSparse_append (k + 1) a b, e]
       split <;> rfl
+
+/-! ## Witness stream names -/
+
+/-- **`streamNameOk` for the kernel**: `String.any` exposes no body to the kernel, the list of a
+string's characters does. -/
+def streamNameOkK (s : String) : Bool := !s.isEmpty && !s.toList.any Char.isWhitespace
+
+theorem streamNameOkK_eq (s : String) : streamNameOkK s = streamNameOk s := by
+  simp only [streamNameOkK, streamNameOk, String.any, String.contains_bool_eq]
 
 end
 end LeanVM.Compiler

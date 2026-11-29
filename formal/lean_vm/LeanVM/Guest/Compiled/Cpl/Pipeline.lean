@@ -154,7 +154,7 @@ theorem checkStreams_ok {fns : List Lowered} (h : ∀ f ∈ fns, streamsOkL f = 
     unfold streamsOkL at hs
     rw [Option.map_eq_none_iff, List.find?_eq_none]
     intro s hm
-    simp [List.all_eq_true.mp hs s hm]
+    simp [← streamNameOkK_eq, List.all_eq_true.mp hs s hm]
   rw [hn]
 
 theorem entryOk_placed (hh : HoistAll) {j : ℕ} (hj : j < guestTraced.length) :

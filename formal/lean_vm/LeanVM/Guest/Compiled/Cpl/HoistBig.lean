@@ -51,7 +51,7 @@ theorem streams_sparse (p : String → Bool) : ∀ (hs : List (List LHint)) (k :
 
 /-- **The test of entry `j` on the hints `hs` of its hoisted code by position.** -/
 noncomputable def entryOkS (j : ℕ) (hs : List (ℕ × List LHint)) : Bool :=
-  (hs.all fun q => (q.2.flatMap streamsOf).all streamNameOk) &&
+  (hs.all fun q => (q.2.flatMap streamsOf).all streamNameOkK) &&
     hintsEqB (advOf (hs.map fun q => (pcOf j + q.1, q.2.map (resolveHint layG (frameOf j)))))
       (Data.adviceFns.getD (j + 1) default).2.2
 

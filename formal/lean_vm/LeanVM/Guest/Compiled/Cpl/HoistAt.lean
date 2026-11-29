@@ -11,6 +11,7 @@ module
 
 public import LeanVM.Guest.Compiled.Cpl.At
 public import LeanVM.Compiler.Kernel.Hoist
+public import LeanVM.Compiler.Kernel.Hints
 public import LeanVM.Compiler.Compile
 public import LeanVM.Compiler.Complete.ExecSpec
 public import Statement.Data.AdviceHints
@@ -117,9 +118,10 @@ theorem hintsEqB_eq : ∀ {as bs : List (ℕ × List EHint)}, hintsEqB as bs = t
 /-- The argument cells `hoistFns` gives a placed function: its signature's in `sigsG`. -/
 noncomputable def hoistArg (pf : PFn) : ℕ := ((sigsG[pf.name]?).map (·.1)).getD 0
 
-/-- Every witness stream the function's hints pop has a name `streamNameOk` accepts. -/
+/-- Every witness stream the function's hints pop has a name `streamNameOk` accepts (in its kernel
+form `streamNameOkK`, `streamNameOkK_eq`). -/
 def streamsOkL (l : Lowered) : Bool :=
-  (l.code.toList.flatMap fun ins => ins.hints.flatMap streamsOf).all streamNameOk
+  (l.code.toList.flatMap fun ins => ins.hints.flatMap streamsOf).all streamNameOkK
 
 /-- The hints by pc of instructions `is` from pc `pc`, resolved at the layout `l` with frame size
 `fs`, as `assembleAt` lists them. -/
