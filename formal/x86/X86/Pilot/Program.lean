@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.FieldAxpy
 public import X86.Pilot.KeccakF
+public import X86.Pilot.Memset
 public import X86.Code.Placed
 
 /-!
@@ -26,6 +27,12 @@ theorem memcpy [Host] (h : Host.prog = X86.Code.prog) : Spec (Labels.label "memc
   have hp := X86.Code.F.Memcpy.placed h
   have hs := Memcpy.spec hp
   rwa [← Nat.add_zero X86.Code.F.Memcpy.offset, ← hp.label X86.Code.F.Memcpy.entry_at] at hs
+
+/-- `memset`'s contract at its label in the program. -/
+theorem memset [Host] (h : Host.prog = X86.Code.prog) : Spec (Labels.label "memset") Memset.Pre Memset.Post := by
+  have hp := X86.Code.F.Memset.placed h
+  have hs := Memset.spec hp
+  rwa [← Nat.add_zero X86.Code.F.Memset.offset, ← hp.label X86.Code.F.Memset.entry_at] at hs
 
 /-- `verifier::hash::keccak_f`'s contract at its address in the program. -/
 theorem keccakF [Host] (h : Host.prog = X86.Code.prog) :
