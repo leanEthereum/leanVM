@@ -457,7 +457,7 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
     cases Nat.beq s.form 1
     · exact ((grows_put _ _).trans (grows_push _ _)).trans (keeps_setAvail _ _ _).grows
     · exact ((grows_put _ _).trans (grows_put _ _)).trans (keeps_setAvail _ _ _).grows
-  | rangeCheck => exact ((grows_put _ _).trans (grows_put _ _)).trans (grows_put _ _)
+  | rangeCheck => exact (((grows_put _ _).trans (grows_put _ _)).trans (grows_put _ _)).trans (keeps_setAvail _ _ _).grows
   | assertInK => exact (grows_need _ _ _).trans (grows_put _ _)
   | keccak => exact grows_emitKeccak _ _ _ _ _
   | frameAddr p run =>
@@ -593,24 +593,26 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
                     some (jn, fp, one, tJ,
-                      need (Nat.beq (cellOf loc x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] })
+                      need (selOk X st1.sc xc arms.length s.sel) 46
+                        (need (Nat.beq (cellOf loc x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] }))
                 | _ => none)
             else
               (match s.cells, s.tgts with
                 | jn :: en :: fp :: one :: _, tJ :: _ =>
                     some (jn, fp, one, tJ, put (.jump one en fp) (put (.slot (cellOf loc x) s.tbl en)
                       (put (.set jn (.pc tJ))
-                        (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1))))
+                        (need (selOk X st1.sc (cellOf loc x) arms.length s.sel) 46
+                          (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1)))))
                 | _, _ => none)) = some v → Grows st v.2.2.2.2 := by
       intro v hv
       cases hf : Nat.beq (Nat.land s.form 2) 2 <;> rw [hf] at hv <;> simp only [Bool.cond_true, Bool.cond_false] at hv
       · split at hv
         · obtain rfl := Option.some.inj hv
-          exact (((h1.need _ _).put _).put _).put _
+          exact ((((h1.need _ _).need _ _).put _).put _).put _
         · exact absurd hv (by simp)
       · split at hv
         · obtain rfl := Option.some.inj hv
-          exact (Grows.congr h1 (b := { st1 with chain := [] }) rfl rfl rfl).need _ _
+          exact ((Grows.congr h1 (b := { st1 with chain := [] }) rfl rfl rfl).need _ _).need _ _
         · exact absurd hv (by simp)
     split
     · rename_i v jn fp one tJ st2 hv
@@ -690,7 +692,7 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
           | cons one cs''' =>
             cases ht : s.tgts with
             | nil => dsimp only; exact h1.push _
-            | cons tJ ts => dsimp only; exact h1.trans (grows_emitDispatch _ _ _ _ _ _ _ _ _ _ _)
+            | cons tJ ts => dsimp only; exact (h1.need _ _).trans (grows_emitDispatch _ _ _ _ _ _ _ _ _ _ _)
   | .ret vs, st => by
     simp only [emitS]
     generalize hp : pop st = p
