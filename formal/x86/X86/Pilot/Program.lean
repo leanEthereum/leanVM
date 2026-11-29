@@ -63,6 +63,8 @@ public import X86.Pilot.NttButterfly
 public import X86.Pilot.GrindTask
 public import X86.Pilot.AccReduce
 public import X86.Pilot.MulUnreduced
+public import X86.Pilot.XmssTh
+public import X86.Pilot.WotsMessageDigest
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -519,6 +521,36 @@ address in the program. -/
 theorem mulUnreduced [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Mul_unreduced.offset) MulUnreduced.Pre MulUnreduced.Post :=
   MulUnreduced.spec (X86.Code.F.Mul_unreduced.placed h)
+
+/-- `lean_xmss::hash::th`: its contract at its address in the program, `hash::hasher`'s, `Hasher::update`'s and
+`Hasher::finalize`'s contracts discharged. -/
+theorem xmssTh [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Hash_th_2.offset) XmssTh.Pre XmssTh.Post := by
+  have hhs := hashHasher h
+  have hhp := X86.Code.F.Hash_hasher.placed h
+  rw [← Nat.add_zero X86.Code.F.Hash_hasher.offset, ← hhp.label X86.Code.F.Hash_hasher.entry_at] at hhs
+  have hup := hasherUpdate h
+  have hupp := X86.Code.F.Update.placed h
+  rw [← Nat.add_zero X86.Code.F.Update.offset, ← hupp.label X86.Code.F.Update.entry_at] at hup
+  have hfin := finalize h
+  have hfp := X86.Code.F.Finalize.placed h
+  rw [← Nat.add_zero X86.Code.F.Finalize.offset, ← hfp.label X86.Code.F.Finalize.entry_at] at hfin
+  exact XmssTh.spec (X86.Code.F.Hash_th_2.placed h) hhs hup hfin
+
+/-- `lean_xmss::wots::message_digest`: its contract at its address in the program, `hash::hasher`'s,
+`Hasher::update`'s and `Hasher::finalize`'s contracts discharged. -/
+theorem wotsMessageDigest [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Wots_message_digest.offset) WotsMessageDigest.Pre WotsMessageDigest.Post := by
+  have hhs := hashHasher h
+  have hhp := X86.Code.F.Hash_hasher.placed h
+  rw [← Nat.add_zero X86.Code.F.Hash_hasher.offset, ← hhp.label X86.Code.F.Hash_hasher.entry_at] at hhs
+  have hup := hasherUpdate h
+  have hupp := X86.Code.F.Update.placed h
+  rw [← Nat.add_zero X86.Code.F.Update.offset, ← hupp.label X86.Code.F.Update.entry_at] at hup
+  have hfin := finalize h
+  have hfp := X86.Code.F.Finalize.placed h
+  rw [← Nat.add_zero X86.Code.F.Finalize.offset, ← hfp.label X86.Code.F.Finalize.entry_at] at hfin
+  exact WotsMessageDigest.spec (X86.Code.F.Wots_message_digest.placed h) hhs hup hfin
 
 end
 
