@@ -105,6 +105,8 @@ for i in mul_range 1 (GEN ^ 10) carrying fib do
 
 A constant is a number (`1`, `tag`, `GEN ^ k`), set by one pooled `SET` where it is lowered; an `FW` accumulator starts as a number (`let mut digitProduct : FW := 1`). The builder folds: `x + 0` and `x * 1` vanish, a constant subexpression is computed by Lean, so code written once serves every compile-time argument.
 
+A number in a product with a runtime value is read as the source's integer (`Ex.nat`): a power of two below `2^64` is the `g`-power `GEN ^ k`, which makes `x * n` the pointer `x·g^k` (`B.shifted`), not a `MUL` by the word `n`. A constant that multiplies a runtime word as a word is written `lit n` (`lvals[0] * lit SP_KEY_MUL_0`); in a sum the two are the same. Likewise a frame cell `r[i]` is a value that a `g`-power product shifts as a pointer: `GEN * r[i]` is `B.shifted`, and `GEN * Ex.v r[i]` multiplies the cell as a value (one `MUL`). A Nat-valued name in a Keccak message `[..]` is a constant message word (`ToMsg Nat`), not a cell: a constant the hash reads from a cell is bound first (`let one ← val SP_COUNTER_ONE`).
+
 ### What a rewrite keeps
 
 The notation emits what the builder calls emit, and a rewrite must keep the bytecode (the guest's digest `guests/lean_ethereum.digest`, `formal/lean_vm/scripts/regen-guest.sh --check`): the compiled artefact may differ only in its `P`/`L` source-line table. So a rewrite keeps the order in which values are allocated and instructions emitted:
