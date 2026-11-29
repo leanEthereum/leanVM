@@ -490,11 +490,7 @@ theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)}
     ⟨((fireH_bq h2f).2 ((hbd.2 r).2)).2, ((fireH_bq h2f).2 ((hbd.2 r).2)).1⟩
   have hnxt : IW.bufsOf (hintsAt X.cx pos) ≠ [] → X.nxtOf nb nc = X.I.cur + (X.bufs.take nb).sum := by
     intro hne'
-    have hnc : nc = 0 := by
-      by_contra hn0
-      exact hne' (hres2 (hA.res (by omega))).2
-    subst hnc
-    simp [nxtOf]
+    exact nxtOf_nil (hA.take_nil fun r => hne' (hres2 r).2) nb
   obtain ⟨as, a2, rfl, hhint, hg2, hI2⟩ := hH X hX pos hpos _ _ st st1 st2 h1d h2f hop en nb _ a hA.inv
     hp.lead hpairs hnxt
   obtain ⟨as0, rfl⟩ := hcur

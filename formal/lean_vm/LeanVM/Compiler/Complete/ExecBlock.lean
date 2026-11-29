@@ -56,12 +56,13 @@ def PairsL (nb : ℕ) (F : List RHint) : Prop :=
     bufForB X.pf.locs (constPow X.tf.core.body) ch rh = true
 
 /-- **The walk's state**: `WInv` at the bump pointer past `nb` `HeapBuf`s and `nc` callees, the
-calls done `nc`, a callee frame reserved once one ran; a loop helper past all its calls went on
-only from an untaken closing call. -/
+calls done `nc`, a callee frame reserved once the bump pointer passed a callee (a loop helper's
+closing call reserves nothing); a loop helper past all its calls went on only from an untaken
+closing call. -/
 structure At (en : List Ev) (nb nc : ℕ) (st : MSt) (a : Track) : Prop where
   inv : X.WInv en nb (X.nxtOf nb nc) st a
   calls : (calls en).length = nc
-  res : 0 < nc → st.res = true
+  res : 0 < (X.kidsB.take nc).length → st.res = true
   lastU : X.W.core.loop X.f = true → nc = (Core.Memory.calls X.es).length →
     ∀ c ∈ (Core.Memory.calls X.es).getLast?, c.taken = false
 
@@ -148,6 +149,16 @@ def TL (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
 /-! ## Pieces after one another -/
 
 variable {X}
+
+/-- No callee frame reserved: the bump pointer passed no callee. -/
+theorem At.take_nil {en : List Ev} {nb nc : ℕ} {st : MSt} {a : Track} (hA : X.At en nb nc st a)
+    (hr : st.res = true → False) : X.kidsB.take nc = [] := by
+  by_contra hn
+  exact hr (hA.res (List.length_pos_of_ne_nil hn))
+
+theorem nxtOf_nil {nc : ℕ} (h : X.kidsB.take nc = []) (nb : ℕ) :
+    X.nxtOf nb nc = X.I.cur + (X.bufs.take nb).sum := by
+  simp [nxtOf, h]
 
 theorem grows_trans {a b c : Track} (h : LeanVM.Compiler.Grows a b) (h' : LeanVM.Compiler.Grows b c) :
     LeanVM.Compiler.Grows a c := fun x hx => h' x (h x hx)
