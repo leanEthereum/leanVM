@@ -146,10 +146,11 @@ def right : Trie α → Trie α
 structural recursion; hence `noncomputable`: compiled code runs their structural twins instead
 (`getC`, …, `@[csimp]`), which the kernel never unfolds. -/
 
-/-- The value at key `n`. -/
+/-- The value at key `n`, on the kernel's own operations of literals. -/
 noncomputable def get (t : Trie α) : ℕ → Option α :=
   Trie.rec (motive := fun _ ↦ ℕ → Option α) (fun _ ↦ none)
-    (fun v _ _ gl gr n ↦ bif n == 0 then v else bif n % 2 == 1 then gl (n / 2) else gr (n / 2 - 1)) t
+    (fun v _ _ gl gr n ↦ bif Nat.beq n 0 then v
+      else bif Nat.beq (Nat.mod n 2) 1 then gl (Nat.div n 2) else gr (Nat.sub (Nat.div n 2) 1)) t
 
 /-- Store `a` at key `n`, within `d` levels (a deeper key is dropped). -/
 noncomputable def set (a : α) (d : ℕ) : Trie α → ℕ → Trie α :=
@@ -188,7 +189,8 @@ noncomputable def sub (eq : α → α → Bool) (a : Trie α) : Trie α → Bool
 /-- `get` by structural recursion. -/
 def getC : Trie α → ℕ → Option α
   | nil, _ => none
-  | node v l r, n => bif n == 0 then v else bif n % 2 == 1 then getC l (n / 2) else getC r (n / 2 - 1)
+  | node v l r, n => bif Nat.beq n 0 then v
+      else bif Nat.beq (Nat.mod n 2) 1 then getC l (Nat.div n 2) else getC r (Nat.sub (Nat.div n 2) 1)
 
 @[csimp] theorem get_eq_getC : @get = @getC := by
   funext α t n
