@@ -19,7 +19,7 @@ public meta import Lean.Elab.Command
 Everything here unfolds to the builder (`Dsl/Builder`, `Dsl/Control`, `Dsl/Placement`, `Dsl/Fold`), so a function written with it emits what the builder calls it abbreviates would, in the same order, and the builder's `Spec` lemmas apply to it. How to read and write a guest with it: `crates/zkdsl/zkDSL.md`. What each form is:
 
 * **Functions.** `guest_fn f (d : Nat) (x y : Word) (r : StackBuf 4) : Word × Ex := do … return (a, e)` is `def f (d : Nat) : GFn` named `instName "f_snake" [.L d]` (`"f_snake"` without compile-time parameters; `named "x"` overrides the derived name, which is the Lean name in snake case), its arity the parameters' cells (a `Word`, `Shifted` or `HeapBuf n` parameter one, a `StackBuf n` one `n`), its returns the cells of the return type: a `Word` returned is copied into its cell (`Ret.v`), an `Ex` is written into it (`Ex.ret`), a `Ret` is as it is. It also defines `f.Out`, what a caller gets (`Word`s), and `f.call d x y r : B f.Out` (`callWith`: the return cells, then the arguments lowered left to right, then the call). `inline_fn g (…) : α := do …` is `def g (…) : B α := B.inline "g_snake" do …`.
-* **Runtime loops.** `for i in mul_range lo hi carrying a, b do body`: `lo` is `1`, `GEN` or `GEN ^ k` (`g^0`, `g^1`, `g^k`); a bound written `GEN ^ k` is compile time (`B.loopConstF`), any other bound a runtime word (`B.loopRtF`, the bound read through `LoopBound`); the captures `a, b` (words, `HeapBuf`s, frame runs) are the helper's parameters, rebound in the body under their own names (`Carry`).
+* **Runtime loops.** `for i in mul_range lo hi carrying a, b do body`: `lo` is `1`, `GEN` or `GEN ^ k` (`g^0`, `g^1`, `g^k`); a bound written `GEN ^ k` is compile time (`B.loopConstF`), any other bound a runtime word (`B.loopRtF`, the bound read through `LoopBound`); the captures `a, b` (words, `HeapBuf`s, frame runs, `Shifted` pointers) are the helper's parameters, their cells made at the call in order (a `Shifted` pointer materialized there, `B.shifted`), rebound in the body under their own names (`CarryAt`; a `Shifted` one as a word).
 * **Runtime branches.** `vm_if a == b then … else …` is `B.ite (a + b)` (`B.ite a` at `b = 0`), `then` the zero block; without `else`, `B.ite0`. `vm_if a != b then t else e` is the same branch with the blocks swapped, without `else` an empty zero block. `a` must be a runtime value (`rt_ex%`: a `Nat`, `Prop`, `Bool` or field constant is an error), and a runtime word has no decidable equality, so a Lean `if` on one does not typecheck. `vm_return x` is a runtime `return` (`B.ret`).
 * **`match`.** `vm_match log x into t = [_, c] with | 0 => … | 1 => …` (or `for j < n => body`) is `B.matchPlaced x [none, some c]` with arm `j` the `j`-th block: the targets (`_` a fresh cell, `c` an existing cell written again, so asserted) bound as the run `t`, which the arms write. The placement (chaining from a `match` just before, the Keccak constants set before arms that hash) is `Dsl/Placement`'s.
 * **Dispatch.** `let (a, b) ← vm_dispatch log x with j < n => f j (u, v)` is a fused `match` of the calls `f j` on `(u, v)` (`B.dispatchInto`): the return cells (`f.Out`'s), then the arguments, then the dispatch. `vm_dispatch log x into t = [c, _] with j < n => f j (u, v)` writes existing cells among the targets and binds the run `t`.
@@ -274,6 +274,20 @@ instance : Carry (List V) := ⟨id, fun r cs => cs.take r.length⟩
 /-- The cells a capture takes. -/
 abbrev Carry.width {α : Type} [Carry α] (a : α) : Nat := (Carry.cells a).length
 
+/-- A capture as a loop's call passes it: its cells, made at the call (after the entry test), and the value the body sees, rebound from the helper's parameters. A `Carry` value is passed as it is; a `Shifted` pointer is materialized there (`B.shifted`) and seen in the body as a word. -/
+class CarryAt (α : Type) (β : outParam Type) where
+  width : α → Nat
+  cellsAt : α → B (List V)
+  rebind : α → List V → β
+
+instance {α : Type} [Carry α] : CarryAt α α := ⟨Carry.width, fun a => pure (Carry.cells a), Carry.rebind⟩
+instance : CarryAt Shifted Word :=
+  ⟨fun _ => 1, fun p => do return [(← B.shifted p.base p.exp).v], fun _ cs => ⟨cs.headD default⟩⟩
+
+/-- The captures' cells, made at the call in order. -/
+def CarryAt.cellsOf (ms : List (B (List V))) : B (List V) := do
+  return (← ms.mapM id).flatten
+
 /-- A runtime loop bound: a word, an action computing one (each use runs it), an `FW`, an expression. -/
 class LoopBound (α : Type) where
   act : α → B Word
@@ -425,22 +439,24 @@ macro_rules (kind := mulRange)
     let lo ← startExp lo
     let caps : Ident := mkIdent `caps
     let mut width : Term ← `(0)
-    let mut cells : Term ← `([])
+    let mut cells : Array Term := #[]
     for c in cs.reverse do
-      width ← `(Carry.width $c + $width)
-      cells ← `(Carry.cells $c ++ $cells)
+      width ← `(CarryAt.width $c + $width)
+    for c in cs do
+      cells := cells.push (← `(CarryAt.cellsAt $c))
     let mut offs : Array Term := #[]
     let mut off : Term ← `(0)
     for c in cs do
       offs := offs.push off
-      off ← `($off + Carry.width $c)
+      off ← `($off + CarryAt.width $c)
     let mut fn : Term ← `(do $body)
     for (c, o) in (cs.zip offs).reverse do
-      fn ← `(let $c := Carry.rebind $c (List.drop $o $caps); $fn)
+      fn ← `(let $c := CarryAt.rebind $c (List.drop $o $caps); $fn)
+    let capsAct ← `(CarryAt.cellsOf [$cells,*])
     match gpowExp? hi with
-    | some k => `(doElem| B.loopConstF $lo $k $width (pure $cells) fun $(binderTerm i) $caps => $fn)
+    | some k => `(doElem| B.loopConstF $lo $k $width $capsAct fun $(binderTerm i) $caps => $fn)
     | none =>
-      `(doElem| B.loopRtF $lo (LoopBound.act $hi) $width (pure $cells) fun $(binderTerm i) $caps => $fn)
+      `(doElem| B.loopRtF $lo (LoopBound.act $hi) $width $capsAct fun $(binderTerm i) $caps => $fn)
 
 /-- An arm of a `vm_match`: `| j => body`, the arms `0, 1, …` in order. -/
 syntax vmArm := ppDedent(ppLine) "| " num " => " doSeq
