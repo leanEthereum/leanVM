@@ -64,7 +64,7 @@ structure MatchChk (D : LCert) (G : Glob) (C : Cert) (st : LCert.St) (q : ℕ) (
 
 theorem match_chk {st : LCert.St} {q lo : ℕ} {v : V} {arms : List (List Stmt)}
     (h : D.ctlOk G C st q (D.recAt q) (.match_ v arms) = some lo) : ∃ base o, MatchChk D G C st q v arms lo base o := by
-  simp only [LCert.ctlOk, seqN_eq] at h
+  simp only [LCert.ctlOk, seqN_eq, sizeAR_eq] at h
   obtain ⟨hg, h⟩ := guard_some h
   have hnext : sB (D.recAt q) = done → q + 1 + sizeA arms < st.c.e ∧ rCtl (D.recAt (q + 1 + sizeA arms)) = 1 ∧
       sKind (D.recAt (q + 1 + sizeA arms)) = 7 ∧ sPrev (D.recAt (q + 1 + sizeA arms)) = q ∧

@@ -142,7 +142,7 @@ theorem armsOk_spec {st : LCert.St} {q base J : ℕ} {last : Bool} {nx : ℕ} :
     · rw [Layout.beq_t hJ, Bool.cond_true, Nat.beq_eq] at h; exact h
     · rw [Layout.beq_f hJ, Bool.cond_false, Nat.beq_eq] at h; exact h
   | arm :: rest, a, e, p, o, i, h => by
-    simp only [LCert.armsOk, seqN_eq, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
+    simp only [LCert.armsOk, seqN_eq, sizeLR_eq, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hnb, hpar⟩, hbr⟩, hsa⟩, hse⟩, hcs⟩, hslot⟩, hex⟩, hemp⟩, hmr⟩, hrest⟩ := h
     have ih := armsOk_spec rest _ _ _ _ _ hrest
     refine ⟨fun k hk ↦ ?_, ih.2.1, ih.2.2⟩

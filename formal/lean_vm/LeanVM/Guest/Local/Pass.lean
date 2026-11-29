@@ -277,7 +277,7 @@ theorem LocalPass.of_ok (hY : D.lay.ok = true) (h : LocalOk D G f cf C = true) :
   simp only [LocalOk, LCert.wholeOk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hr⟩, hx⟩, he⟩, hu⟩, hh⟩, hv⟩, hn⟩, -⟩, -⟩, hc⟩, hp⟩, hb⟩ := h
   obtain ⟨⟨d, hd, hhc⟩, hcells⟩ := shapeOk_spec (C := C) hs
-  have hroot := rootOk_spec hr
+  have hroot := rootOk_spec (sizeLR_eq cf.body ▸ hr)
   have hs := cutsSorted_of hu
   have hsp : ∀ o < D.lay.n, D.SpineAt o := fun o ho ↦ by
     simpa using spineRange_spec hd hhc (codeOk_leaves hc) hp o ho
@@ -309,7 +309,7 @@ theorem LocalPass.of_rangesA {ok : ℕ → LCert.St → Atom → Bool}
   rw [chunksLen_eq] at hlen
   obtain ⟨⟨hrc, hnr⟩, hpc⟩ := hcov
   obtain ⟨⟨d, hd, hhc⟩, hcells⟩ := shapeOk_spec (C := C) hs
-  have hroot := rootOk_spec hr
+  have hroot := rootOk_spec (sizeLR_eq cf.body ▸ hr)
   have hl := lanesSpec_of_ranges hY hd hhc (Nat.eq_of_beq_eq_true hlen) hfull hrc fun t ht ↦
     ⟨Nat.blt_eq.mp (List.all_eq_true.mp hnr t ht), (Bool.and_eq_true _ _ ▸ hcode.mem t ht).1⟩
   have hs := cutsSorted_of hu

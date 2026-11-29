@@ -89,6 +89,52 @@ theorem sizeA_take_le : ∀ (bs : List (List Stmt)) (i : ℕ), sizeA (bs.take i)
 theorem size_pos (s : Stmt) : 0 < size s := by
   cases s <;> simp [size]
 
+/-- `size`, `sizeL` and `sizeA` by the recursors, which the kernel reduces in a few steps per statement where
+the structural functions go through their `brecOn` (`sizeR_eq`, `sizeLR_eq`, `sizeAR_eq`). -/
+noncomputable def sizeR (s : Stmt) : ℕ :=
+  Stmt.rec (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
+    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
+    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) s
+
+@[inherit_doc sizeR]
+noncomputable def sizeLR (ss : List Stmt) : ℕ :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
+    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
+    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) ss
+
+@[inherit_doc sizeR]
+noncomputable def sizeAR (bs : List (List Stmt)) : ℕ :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
+    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
+    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) bs
+
+mutual
+theorem sizeR_eq : ∀ s : Stmt, sizeR s = size s
+  | .ite _ z n => by
+    show Nat.succ (Nat.add (sizeLR z) (sizeLR n)) = _
+    rw [sizeLR_eq z, sizeLR_eq n, size]; rfl
+  | .match_ _ arms => by
+    show Nat.succ (sizeAR arms) = _
+    rw [sizeAR_eq arms, size]
+  | .atom _ => rfl
+  | .call .. => rfl
+  | .callIf .. => rfl
+  | .dispatch .. => rfl
+  | .ret _ => rfl
+
+theorem sizeLR_eq : ∀ ss : List Stmt, sizeLR ss = sizeL ss
+  | [] => rfl
+  | s :: ss => by
+    show Nat.add (sizeR s) (sizeLR ss) = _
+    rw [sizeR_eq s, sizeLR_eq ss, sizeL]; rfl
+
+theorem sizeAR_eq : ∀ bs : List (List Stmt), sizeAR bs = sizeA bs
+  | [] => rfl
+  | b :: bs => by
+    show Nat.add (sizeLR b) (sizeAR bs) = _
+    rw [sizeLR_eq b, sizeAR_eq bs, sizeA]; rfl
+end
+
 /-- A block's context: its end, and, for an arm, its branch's position and its first position. -/
 structure Ctx where
   e : ℕ

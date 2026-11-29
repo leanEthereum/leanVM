@@ -1004,7 +1004,7 @@ noncomputable def armsOk (G : Check.Glob) (C : Check.Cert) (st : St) (q base J :
   | a, e, p, o, i, arm :: rest =>
     let A := D.lay.blk a
     seqN (D.ext a) fun x ↦
-    Nat.blt a D.lay.nb && Nat.beq A.par st.b && Nat.beq A.br q && Nat.beq A.sa p && Nat.beq A.se (p + sizeL arm) &&
+    Nat.blt a D.lay.nb && Nat.beq A.par st.b && Nat.beq A.br q && Nat.beq A.sa p && Nat.beq A.se (p + sizeLR arm) &&
       Nat.beq A.cs o && slotIs G (base + e) (D.entry + o) &&
       (bif Nat.beq J done then Nat.ble (xDl x) (xXt x) && D.chainOk G C st q nx a (xXt x) (xJn x) A.ce i
        else Nat.beq (xJn x) J && (Nat.beq (xXt x) done || Nat.beq (xXt x) A.ce && Nat.beq A.ce J ||
@@ -1144,7 +1144,7 @@ noncomputable def ctlOk (G : Check.Glob) (C : Check.Cert) (st : St) (q y : ℕ) 
           ((G.restrict C.callees).sig (sD y)).post.isEmpty) (x + 1)
     | none => none
   | .match_ v arms =>
-    seqN (sB y) fun J ↦ seqN (q + 1 + sizeA arms) fun qe ↦
+    seqN (sB y) fun J ↦ seqN (q + 1 + sizeAR arms) fun qe ↦
     -- arms chained (`J = done`): the block's next statement the chained `match` they jump into
     seqN (bif Nat.beq J done then D.recAtP qe else 0) fun nx ↦
     bif Nat.beq J done && !(Nat.blt qe st.c.e && Nat.beq (rCtl nx) 1 && Nat.beq (sKind nx) 7 &&
@@ -1200,9 +1200,9 @@ noncomputable def pbAfter (G : Check.Glob) (C : Check.Cert) (st : St) (y : ℕ) 
 
 /-- The position the next statement must be at after a statement of record `y` at `q`: a tail
 call's `ret []`, a chained `match`'s next (`0`: none). -/
-def tlAfter (y q : ℕ) : Stmt → ℕ
+noncomputable def tlAfter (y q : ℕ) : Stmt → ℕ
   | .callIf .. => bif Nat.beq (sKind y) 6 then q + 1 else 0
-  | .match_ _ arms => bif Nat.beq (sB y) done then q + 1 + sizeA arms else 0
+  | .match_ _ arms => bif Nat.beq (sB y) done then q + 1 + sizeAR arms else 0
   | _ => 0
 
 /-- The walk's step at position `q`, an atom accepted by `ok` (its record, the state it is checked in,
@@ -1237,7 +1237,7 @@ noncomputable def step (G : Check.Glob) (C : Check.Cert) : St → ℕ → Stmt �
 /-- **The local check of a function's body.** -/
 noncomputable def bodyOk (G : Check.Glob) (C : Check.Cert) (cf : Fn) : Bool :=
   let B := D.lay.blk 0
-  seqN (sizeL cf.body) fun n ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦
+  seqN (sizeLR cf.body) fun n ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦
   let c : Ctx := ⟨n, 0, 0⟩
   Option.rec (motive := fun _ ↦ Bool) false
     (fun r ↦ Nat.beq r.1 n && r.2.2.isEmpty && r.2.1.cr.isEmpty)
@@ -1312,7 +1312,7 @@ noncomputable def partOk (G : Check.Glob) (C : Check.Cert) : List Stmt → ℕ �
 /-- **The whole-vector checks**: the trees' shapes, the root block, the blocks' contexts and
 deadlines, the cuts, the header, the cells, the nodes, the code's length and its full chunks. -/
 noncomputable def wholeOk (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Bool :=
-  D.shapeOk && D.rootOk (sizeL cf.body) && D.ctxOk && D.extOk && D.cutsOk C cf && D.headerOk f cf C &&
+  D.shapeOk && D.rootOk (sizeLR cf.body) && D.ctxOk && D.extOk && D.cutsOk C cf && D.headerOk f cf C &&
     D.cellsOk C && D.nodesOk C.facts && Nat.beq (chunksLen f.chunks) D.lay.n && chunksFull f.chunks
 
 /-- `wholeOk` but the root block's and the cuts' checks, which walk the whole body: a large
@@ -1321,7 +1321,7 @@ noncomputable def wholeR (f : CompiledFunction) (cf : Fn) (C : Check.Cert) : Boo
   D.shapeOk && D.ctxOk && D.extOk && D.headerOk f cf C && D.cellsOk C && D.nodesOk C.facts &&
     Nat.beq (chunksLen f.chunks) D.lay.n && chunksFull f.chunks
 
-theorem wholeOk_of {f : CompiledFunction} {cf : Fn} {C : Check.Cert} (hr : D.rootOk (sizeL cf.body) = true)
+theorem wholeOk_of {f : CompiledFunction} {cf : Fn} {C : Check.Cert} (hr : D.rootOk (sizeLR cf.body) = true)
     (hc : D.cutsOk C cf = true) (h : D.wholeR f cf C = true) : D.wholeOk f cf C = true := by
   simp only [wholeR, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h

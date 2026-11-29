@@ -7170,7 +7170,7 @@ noncomputable def certs : List Check.Cert :=
           ((if skSmall j then s!"/-- `{fns[j]!.name}`: its skeleton passes. -/\ntheorem skel_ok :\n    B2C.Cplc.skelOk {sxOf j} core.body cplcEnds = true := " ++
             "by decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its atom rows pass. -/\ntheorem rows_ok :\n    B2C.Cplc.rowsOk {sxOf j} " ++
-            "(B2C.Cplc.sizeLR core.body) core.body 0 cplcEnds 0 (B2C.Cplc.sizeLR core.body) = true := by decide +kernel\n\n" else "") ++
+            "(Local.sizeLR core.body) core.body 0 cplcEnds 0 (Local.sizeLR core.body) = true := by decide +kernel\n\n" else "") ++
             s!"/-- `{fns[j]!.name}`: its instruction count. -/\ntheorem ni_ok : code.chunks.flatten.length = {fns[j]!.instructionCount} := " ++
             "by rw [← B2C.Cplc.lenFlat_eq]; decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its parameters are its first values. -/\ntheorem params_ok :\n    (core.params == (List.range core.params.length).map Core.V.n) = true := by decide +kernel\n\n" ++
@@ -7188,7 +7188,7 @@ noncomputable def certs : List Check.Cert :=
             s!"/-- `{fns[j]!.name}`: its value table holds its cells. -/\ntheorem vc_ok : B2C.Cplc.vcOk cplcVc cert.locs = true := by decide +kernel\n\n" ++
             (if skSmall j then "" else
               s!"/-- `{fns[j]!.name}`: its body's positions. -/\ntheorem size_ok : Local.sizeL core.body = {cplcNp.getD (j - 1) 0} := " ++
-              "by rw [← B2C.Cplc.sizeLR_eq]; decide +kernel\n\n" ++
+              "by rw [← Local.sizeLR_eq]; decide +kernel\n\n" ++
               s!"/-- `{fns[j]!.name}`: its arms' ends. -/\ntheorem ends_ok : cplcEnds.length = {cplcNEnds.getD (j - 1) 0} := by decide +kernel\n\n"))))] ++
       (((js.filter (!skSmall ·)).flatMap fun j => (cplcSkParts[j - 1]!).zipIdx.map fun ((t, rs), k) => (j, k, t, rs)).zipIdx.map
         fun ((j, k, t, rs), i) =>
@@ -7441,7 +7441,7 @@ noncomputable def certs : List Check.Cert :=
               (s!"(Local.rangesCover 0 {codesT} lcert.lay.n && {codesT}.all (fun t ↦ Nat.blt t.2.2 lcert.lay.nr) && " ++
                 s!"Local.partsCover 0 0 {partsT} core.body.length)")))
         files := files.push (packPath colDir s!"GR{j}", colHeader s!"GR{j}" s!"The root block's check of `{fns[j]!.name}`." [j] [] ++
-          okNs j (thm j "local_root_ok" "its root block passes" "lcert.rootOk (Local.sizeL core.body)"))
+          okNs j (thm j "local_root_ok" "its root block passes" "lcert.rootOk (Local.sizeLR core.body)"))
         files := files.push (packPath colDir s!"GU{j}", colHeader s!"GU{j}" s!"The cuts' check of `{fns[j]!.name}`." [j] [] ++
           okNs j (thm j "local_cuts_ok" "its cuts pass" "lcert.cutsOk (cert.withPows Data.powTree) core"))
         mods := mods.push (colPre ++ s!"GW{j}") |>.push (colPre ++ s!"GR{j}") |>.push (colPre ++ s!"GU{j}")

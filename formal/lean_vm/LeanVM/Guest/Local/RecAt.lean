@@ -557,7 +557,7 @@ theorem chk_of_walk {G : Check.Glob} {C : Check.Cert} {body : List Stmt} {q : �
 theorem walks_of_bodyOk {G : Check.Glob} {C : Check.Cert} {cf : Fn} (hs : D.CutsSorted)
     (hroot : RootOk D (sizeL cf.body)) (h : D.bodyOk G C cf = true) :
     D.Walks G C cf.body ⟨sizeL cf.body, 0, 0⟩ 0 cf.body := by
-  simp only [LCert.bodyOk, seqN_eq] at h
+  simp only [LCert.bodyOk, seqN_eq, sizeLR_eq] at h
   obtain ⟨x, hx, -⟩ := option_rec_some h
   obtain ⟨h1, h2⟩ := hroot
   refine walks_of_fold (ok := D.atomAt C) hs ⟨?_, ?_, ?_, by simp⟩ (fun _ _ _ _ ↦ atomGate_atomAt) hx
@@ -573,7 +573,7 @@ theorem walks_of_bodyOk {G : Check.Glob} {C : Check.Cert} {cf : Fn} (hs : D.Cuts
 theorem enter_first_of_bodyOk {G : Check.Glob} {C : Check.Cert} {cf : Fn} (hs : D.CutsSorted)
     (hroot : RootOk D (sizeL cf.body)) (h : D.bodyOk G C cf = true) {s : Stmt} {c : Ctx}
     (hat : AtL ⟨sizeL cf.body, 0, 0⟩ 0 cf.body 0 s c) : D.EnterOk 0 ⟨sizeL cf.body, 0, 0⟩ 0 0 c := by
-  simp only [LCert.bodyOk, seqN_eq] at h
+  simp only [LCert.bodyOk, seqN_eq, sizeLR_eq] at h
   obtain ⟨x, hx, -⟩ := option_rec_some h
   obtain ⟨h1, h2⟩ := hroot
   refine enter_first (ok := D.atomAt C) hs ⟨?_, ?_, ?_, by simp⟩ hx hat atomGate_atomAt

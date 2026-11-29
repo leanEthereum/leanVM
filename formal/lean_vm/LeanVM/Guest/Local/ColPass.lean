@@ -177,7 +177,7 @@ theorem LocalPass.of_cols (hY : D.lay.ok = true) (hw : D.wholeOk f cf C = true) 
   have hroot : D.rootOk (sizeL cf.body) = true := by
     have h := hw
     simp only [LCert.wholeOk, Bool.and_eq_true] at h
-    exact h.1.1.1.1.1.1.1.1.2
+    exact sizeLR_eq cf.body ▸ h.1.1.1.1.1.1.1.1.2
   have hse : (D.lay.blk 0).se = sizeL cf.body := by
     simp only [LCert.rootOk, Bool.and_eq_true, Nat.beq_eq] at hroot
     exact hroot.1.1.2
