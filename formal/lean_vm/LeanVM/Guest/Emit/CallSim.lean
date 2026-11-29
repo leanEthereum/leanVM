@@ -417,7 +417,7 @@ theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : 
   have hS0 : Sim E st0 k := by have := sim_pop hSc; rw [hp] at this; exact this
   have hc0 : st0.chain = [] := by have := (keeps_pop st').2.2.2; rw [hp] at this; exact this.trans hch
   generalize hs0 : plumbs E.X s.pre st0 = s0 at hA
-  generalize hs1 : need (fasOk s0) 49 s0 = s1 at hA
+  generalize hs1 : need (fasOk s0 (s0.fas ++ s0.fasOut)) 49 s0 = s1 at hA
   generalize hs2 : retCopies (cell0 s) (Nat.add 2 E.np) (cellsOf E.loc vs) s1 = s2 at hA
   generalize hs3 : plumbs E.X s.mid s2 = s3 at hA
   have g3 : Grows s3 (put (.jump (cell0 s) 0 1) (need (holds s3.sc (cell0 s) 1) 82 s3)) :=
@@ -691,7 +691,7 @@ theorem tail_next {st : Emit.St} (ht : st.tail = true) :
     ∀ {ss : List Core.Stmt}, Agrees E (E.B ss st) → ∃ ss', ss = .ret [] :: ss'
   | [], hA => by
     exfalso
-    have h := need_true hA (grows_need (fasOk st) 48 (need (st.chain.isEmpty && !st.tail) 45 st))
+    have h := need_true hA (grows_need (fasOk st st.fas) 48 (need (st.chain.isEmpty && !st.tail) 45 st))
     simp [ht] at h
   | s :: ss, hA => by
     have hg : Grows (chainOk s st) (E.B (s :: ss) st) :=
