@@ -69,18 +69,18 @@ variable (step : St → ℕ → Stmt → Ctx → Option St)
 
 /-- A statement without blocks: its step. -/
 noncomputable def leafF (s : Stmt) (c : Ctx) (p : ℕ) (st : St) (es : List ℕ) : Option (FoldR St) :=
-  bindO (step st p s c) fun st ↦ seqN (p + 1) fun p' ↦ some (p', st, es)
+  bindO (step st p s c) fun st ↦ seqN (Nat.succ p) fun p' ↦ some (p', st, es)
 
 /-- An `ite`: its step, then its zero and nonzero blocks as arms. -/
 noncomputable def iteF (x : V) (z n : List Stmt) (rz rn : Ctx → ℕ → St → List ℕ → Option (FoldR St)) (c : Ctx)
     (p : ℕ) (st : St) (es : List ℕ) : Option (FoldR St) :=
   bindO (step st p (.ite x z n) c) fun st ↦
-    bindO (armRun rz p (p + 1) st es) fun r ↦ armRun rn p r.1 r.2.1 r.2.2
+    bindO (armRun rz p (Nat.succ p) st es) fun r ↦ armRun rn p r.1 r.2.1 r.2.2
 
 /-- A `match`: its step, then its arms. -/
 noncomputable def matchF (x : V) (arms : List (List Stmt)) (ra : ℕ → ℕ → St → List ℕ → Option (FoldR St)) (c : Ctx)
     (p : ℕ) (st : St) (es : List ℕ) : Option (FoldR St) :=
-  bindO (step st p (.match_ x arms) c) fun st ↦ ra p (p + 1) st es
+  bindO (step st p (.match_ x arms) c) fun st ↦ ra p (Nat.succ p) st es
 
 /-- A block's next statement, then the rest. -/
 noncomputable def consF (rs rss : Ctx → ℕ → St → List ℕ → Option (FoldR St)) (c : Ctx) (p : ℕ) (st : St)
