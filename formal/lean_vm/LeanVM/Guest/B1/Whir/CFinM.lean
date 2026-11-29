@@ -62,9 +62,9 @@ theorem fin0_complete {f : String} {k tch : ℕ} {σ : Val} {Y PT PT1 : E} (htch
 theorem finHeaps_complete {n p : ℕ} {σ : Val} {BD LS LA : E} (hn6 : n ≤ 6) :
     BlkA M H σ p (p + 6) (osHeap (n * ligColsCap) p ++ osHeap n (p + 2) ++ osHeap n (p + 4))
       (fun σ' ↦ σ' (.n (p + 1)) = BD ∧ σ' (.n (p + 3)) = LS ∧ σ' (.n (p + 5)) = LA ∧
-        AllocsAt σ' (osHeap s p ++ osHeap n (p + 2) ++ osHeap n (p + 4)) =
-          [(BD, s), (LS, n), (LA, n)]) := by
-  have hS : Ssa p (osHeap s p ++ osHeap n (p + 2) ++ osHeap n (p + 4)) (p + 6) :=
+        AllocsAt σ' (osHeap (n * ligColsCap) p ++ osHeap n (p + 2) ++ osHeap n (p + 4)) =
+          [(BD, n * ligColsCap), (LS, n), (LA, n)]) := by
+  have hS : Ssa p (osHeap (n * ligColsCap) p ++ osHeap n (p + 2) ++ osHeap n (p + 4)) (p + 6) :=
     .cons (.const le_rfl) (.cons (.allocDyn (by omega) (by omega)) (.cons (.const (by omega))
       (.cons (.allocDyn (by omega) (by omega)) (.cons (.const (by omega))
         (.cons (.allocDyn (by omega) (by omega)) .nil)))))
@@ -79,7 +79,7 @@ theorem finHeaps_complete {n p : ℕ} {σ : Val} {BD LS LA : E} (hn6 : n ≤ 6) 
   have e5 := hr (p + 5) (by omega) (by omega)
   simp +arith [evalV, stepV, stepW, osHeap] at e0 e1 e2 e3 e4 e5
   refine ⟨e1, e3, e5, ?_⟩
-  rw [allocsAt_append, allocsAt_append, allocsAt_heap σ' _ _ hs e0,
+  rw [allocsAt_append, allocsAt_append, allocsAt_heap σ' _ _ (by show n * 24 < _; omega) e0,
     allocsAt_heap σ' _ _ (by omega) e2, allocsAt_heap σ' _ _ (by omega) e4, e1, e3, e5]
   rfl
 
@@ -233,8 +233,8 @@ theorem oodLoads_pinned {c : OsCfg} {tch k : ℕ} {σ : Val} {G T : List E} {rec
         have hR := (hm C rd hH).stored (ol - 1) hi
         have := readsAt_getD' hR.z0 (by rw [hR.z0len]; exact ht)
         rw [loadHolds_mul_gen_pow] at this
-        rw [hlv, hL.nextC, Nat.add_sub_cancel]
-        exact this
+        convert this using 2
+        rw [show ol - 1 + 1 = ol by omega]
       · simp only [oodCoords, List.mem_map, List.mem_range] at hx
         obtain ⟨t, ht, rfl⟩ := hx
         have hcl : (finLv c (ol - 1)).logCols - c.yrLog + c.yrLog = (finLv c (ol - 1)).logCols := by
@@ -414,13 +414,15 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
         · rw [ha3 osBetas (by show 20 < k0; omega)]; exact hR.beta
         · have := finX_src hS hM.fch hM.tchs hi' (hS.recF i hi') t ht
           rwa [ha3 _ (coordSrc_lt (by show 16 < k0; omega) htch)]
-        · have ht' : t < (finLv c i).logCols := by have := hL.pre; omega
-          obtain ⟨hbl, eb⟩ := finBdC_get (G := G) (T := T) (recs := recs) hS hi' ht'
+        · obtain ⟨-, eb⟩ := finBdC_get (G := G) (T := T) (recs := recs) hi' (by omega) ht
+            (by have := hS.cols i hi'; have := hL.pre; omega)
           rw [e1]
-          have := readsAt_getD' hM.bd (j := (finLv c i).colsOff + t) (by
-            rw [hbl]
-            have := finLv_colsOff_le hS i c.yrLevel hi' le_rfl
-            rw [hS.ctot]; omega)
+          have := readsAt_getD' hM.bd (j := i * ligColsCap + t) (by
+            rw [(finBdC_get (G := G) (T := T) (recs := recs) hi' (by omega) ht
+              (by have := hS.cols i hi'; have := hL.pre; omega)).1]
+            have : (i + 1) * ligColsCap ≤ n * ligColsCap := Nat.mul_le_mul_right _ (by omega)
+            rw [Nat.add_mul, Nat.one_mul] at this
+            have := hS.cols i hi'; have := hL.pre; unfold ligColsCap at *; omega)
           rw [eb] at this
           exact this
         · obtain ⟨hl, eb⟩ := finLsC_get (G := G) (T := T) (recs := recs) hi' (by omega)
@@ -637,8 +639,8 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
           have := hR.z0 t (by rw [hR.z0len]; exact ht)
           rw [loadHolds_mul_gen_pow] at this
           simp only [List.getD_eq_getElem _ _ (show t < (r i).z0.length by rw [hR.z0len]; exact ht)]
-          rw [hL.nextC, Nat.add_sub_cancel]
-          exact this
+          convert this using 2
+          ring
         · intro t ht
           rw [hcl] at ht
           have hx := finX_src hS hM.fch hM.tchs hi (hS.recF i hi) t (by rw [hL.pre]; exact ht)

@@ -96,9 +96,9 @@ theorem pos : ∀ l < c.levels.length, (c.levels.getD l default).posOff +
 theorem per {l : ℕ} (hl : l < c.levels.length) : 1 ≤ sqPer (c.levels.getD l default) :=
   hS.2.2.2.2.1 l hl
 
-theorem cols : ∀ l < c.yrLevel, (c.levels.getD l default).colsOff + (c.levels.getD l default).logCols ≤
-    (if l + 1 < c.yrLevel then (c.levels.getD (l + 1) default).colsOff else c.colsTotal) :=
-  hS.2.2.2.2.2.1
+theorem mid {l : ℕ} (hl : l < c.yrLevel) :
+    (c.levels.getD l default).logCols ≤ ligColsCap ∧ (c.levels.getD l default).folds ≤ hsStride :=
+  hS.2.2.2.2.2.1 l hl
 
 theorem fo0 : (c.levels.getD 0 default).foldsOff = 0 := hS.2.2.2.2.2.2.1
 
@@ -138,17 +138,6 @@ theorem sentLt {l : ℕ} (hl : l ≤ c.yrLevel) : 12 + l < (osSizesL c).length :
 
 theorem finLt {k : ℕ} (hk : k < 7) : 13 + c.yrLevel + k < (osSizesL c).length := by
   rw [hS.len]; omega
-
-/-- The non-final levels' high parts in order within `level_hs`. -/
-theorem hsChain : ∀ l < c.yrLevel, (c.levels.getD l default).foldsOff + (c.levels.getD l default).folds ≤
-    (if l + 1 < c.yrLevel then (c.levels.getD (l + 1) default).foldsOff else c.nFolds) := fun l hl ↦ by
-  have hy := hS.yr
-  have e := hS.fo (l := l) (by omega)
-  split_ifs with h1
-  · omega
-  · have := hS.foT
-    rw [show l + 1 = c.yrLevel by omega] at e
-    omega
 
 end HonStatic
 

@@ -80,12 +80,11 @@ def finPt1C (c : OsCfg) (G T : List E) : List E :=
   (rotPt G T (c.levels.headD default).folds).map (1 + ·) ++
     List.replicate (pointCap - (c.nFolds + c.yrLog)) 1
 
-/-- `basis_d`: each non-final level's row of `d`s at its offset, the earlier levels' columns. -/
+/-- `basis_d`: each non-final level's row of `d`s. -/
 def finBdC (c : OsCfg) (G T : List E) (recs : List OsRec) : List E :=
-  (List.range c.colsTotal).map fun e ↦
-    ∑ i ∈ Finset.range c.yrLevel,
-      if (finLv c i).colsOff ≤ e ∧ e < (finLv c i).colsOff + (finLv c i).logCols
-      then finD c G T recs i (e - (finLv c i).colsOff) else 0
+  (List.range (c.levels.length * ligColsCap)).map fun e ↦
+    if e / ligColsCap < c.yrLevel ∧ e % ligColsCap < (finLv c (e / ligColsCap)).prefixLen + c.yrLog
+    then finD c G T recs (e / ligColsCap) (e % ligColsCap) else 0
 
 /-- `level_scale`: `β` times the coefficients. -/
 def finLsC (c : OsCfg) (G T : List E) (recs : List OsRec) : List E :=
@@ -127,8 +126,7 @@ structure FinStatic (c : OsCfg) (G T : List E) (recs : List OsRec) : Prop where
   lane : (c.levels.headD default).folds ≤ c.nFolds
   mu40 : c.nFolds + c.yrLog ≤ pointCap
   recF : ∀ i < c.yrLevel, (recs.getD i default).F = (finLv c i).foldsOff + (finLv c i).folds
-  ctot : c.colsTotal = (finLv c c.yrLevel).colsOff
-  ctotB : c.colsTotal < 2 ^ 64 - 1
+  cols : ∀ i < c.yrLevel, (finLv c i).logCols ≤ ligColsCap
 
 /-- **What memory holds and the callees do for the finish**, at the valuation `σ` it starts
 from. -/
@@ -156,7 +154,7 @@ structure FinMem (C : CallRel) (rd : Reader) (σ : Val) (c : OsCfg) (tch : ℕ) 
 
 /-- The finish's buffers and their sizes, in allocation order. -/
 def finAllocs (c : OsCfg) (PT PT1 BD LS LA ICH : E) : List (E × ℕ) :=
-  [(PT, pointCap), (PT1, pointCap), (BD, c.colsTotal), (LS, c.levels.length),
+  [(PT, pointCap), (PT1, pointCap), (BD, c.levels.length * ligColsCap), (LS, c.levels.length),
     (LA, c.levels.length), (ICH, 2 * c.levels.length)]
 
 /-- The finish's last value plus one. -/
@@ -257,17 +255,8 @@ theorem finBdC_get {c : OsCfg} {G T : List E} {recs : List OsRec} {i t : ℕ} (h
     rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt (by omega)]
   refine ⟨by simp [finBdC], ?_⟩
   rw [List.getD_eq_getElem _ _ (by simp [finBdC]; exact hlt)]
-  simp only [finBdC, List.getElem_map, List.getElem_range]
-  rw [Finset.sum_eq_single i]
-  · rw [ite_eq_left ⟨by omega, by omega⟩, Nat.add_sub_cancel_left]
-  · intro j hj hji
-    rw [Finset.mem_range] at hj
-    refine ite_eq_right ?_
-    intro ⟨h1, h2⟩
-    rcases Nat.lt_or_gt_of_ne hji with h | h
-    · have := finLv_colsOff_le hS j i h hi.le; omega
-    · have := finLv_colsOff_le hS i j h hj.le; omega
-  · intro h; exact absurd (Finset.mem_range.mpr hi) h
+  simp only [finBdC, List.getElem_map, List.getElem_range, hd, hm]
+  simp only [show i < c.yrLevel ∧ t < (finLv c i).prefixLen + c.yrLog from ⟨hi, ht⟩, and_self, ↓reduceIte]
 
 theorem finLsC_get {c : OsCfg} {G T : List E} {recs : List OsRec} {i : ℕ} (hi : i < c.yrLevel)
     (hy : c.yrLevel < c.levels.length) :

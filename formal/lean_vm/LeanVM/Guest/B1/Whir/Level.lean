@@ -276,7 +276,7 @@ structure RecStored (rd : Reader) (σ : Val) (lvl : ℕ) (lv : OsLv) (r : OsRec)
   hlen : r.high.length = lv.folds
   lam1 : LoadHolds rd (σ (.n osOodSc)) (lvl + 1) r.lam
   z0len : r.z0.length = lv.logCols
-  z0 : ReadsAt rd (σ (.n osOodz) * gen ^ lv.colsOff) r.z0
+  z0 : ReadsAt rd (σ (.n osOodz) * gen ^ ((lvl + 1) * ligColsCap)) r.z0
   beta : LoadHolds rd (σ (.n osBetas)) lvl (r.lam ^ 2 * r.lam ^ lv.queries)
   mus : ∃ li, LoadHolds rd (σ (.n osMus)) lvl li ∧ (r.lam ≠ 0 → r.lam * li = 1)
   hs : ∀ c < lv.folds, LoadHolds rd (σ (.n osHs)) (lvl * hsStride + c)

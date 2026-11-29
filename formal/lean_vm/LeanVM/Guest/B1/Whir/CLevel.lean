@@ -127,14 +127,14 @@ structure MidC (C : CallRel) (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (l
   spf : C ("squeeze_point_from__L" ++ natStr lv.logCols)
     (capOf (omState (W.cap1 lv cap cl) W.msg (some W.n1)) ++
       [cellsOfState (omState (W.cap1 lv cap cl) W.msg (some W.n1)) false 0,
-        σ (.n osOodz) * gen ^ lv.colsOff])
+        σ (.n osOodz) * gen ^ ((lvl + 1) * ligColsCap)])
     (spfRets (W.cap1 lv cap cl) W.msg W.n1 lv.logCols)
   ys : ReadsAt rd (MidW.cur1 lv cur * gen ^ (2 + lv.folds + 1)) [W.y0, W.nq]
   g17 : ((rdCell (W.S2 lv cap cl) 1).limb 0).lane.toNat % 2 ^ queryGrind = 0
   lp : C (osPositionsName lv) (lpArgsV σ lv (rdCell (W.S2 lv cap cl) 0) (capOf (W.S2 lv cap cl)))
     (W.cap3 lv cap cl)
   hs : ∀ j < lv.folds, LoadHolds rd W.pS (2 + j) (W.high.getD j 0) ∧
-    LoadHolds rd (σ (.n osHs)) (lv.foldsOff + j) (W.high.getD j 0 *
+    LoadHolds rd (σ (.n osHs)) (lvl * hsStride + j) (W.high.getD j 0 *
       word (hsScale lv.vanish lv.highBits j (vanishInv (lv.vanish + lv.logCols))) 0)
   q : C (osQueriesName c lvl lv)
     [W.lam lv cap cl, lamInvOf (W.lam lv cap cl), σ (.n osCoefs) * gen ^ (2 * lv.foldsOff),
@@ -309,7 +309,7 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
   set s3 := (osQGrind s2).2 with hs3
   set s4 := (osPositions c lvl s3).2 with hs4
   set s5 := (osLam s4).2 with hs5
-  set s6 := (osHsMid lv s5).2 with hs6
+  set s6 := (osHsMid lvl lv s5).2 with hs6
   set s7 := (osQueries c lvl lv s6).2 with hs7
   have k0 : s0.k = k + 1 + 8 + 4 * (ligNRates - 1) + 2 := rfl
   have hn4 : ligNRates = 4 := rfl

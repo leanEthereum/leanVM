@@ -84,7 +84,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
     (hspf : ∀ C rd, HM M H C rd → C ("squeeze_point_from__L" ++ natStr lv.logCols)
       (capOf (omState (st.fsv σ) (x0 :: x1 :: high) (some n1)) ++
         [cellsOfState (omState (st.fsv σ) (x0 :: x1 :: high) (some n1)) false 0,
-          σ (.n osOodz) * gen ^ lv.colsOff])
+          σ (.n osOodz) * gen ^ ((lvl + 1) * ligColsCap)])
       (spfRets (st.fsv σ) (x0 :: x1 :: high) n1 lv.logCols))
     (hys : ∀ C rd, HM M H C rd → ReadsAt rd (st.cur σ * gen ^ (2 + lv.folds + 1)) [y0, nq]) :
     BlkA M H σ st.k (osCommit c lvl lv st).2.k (osCommit c lvl lv st).1 (fun σ' ↦
