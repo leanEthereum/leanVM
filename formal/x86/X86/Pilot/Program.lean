@@ -123,6 +123,7 @@ public import X86.Pilot.ClaimLists
 public import X86.Pilot.Concat
 public import X86.Pilot.LeafCoord
 public import X86.Pilot.HashMany
+public import X86.Pilot.NC28Spec
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -1061,6 +1062,19 @@ theorem hashMany [Host] (h : Host.prog = X86.Code.prog) :
     (Spec.at_entry (X86.Code.F.Lanes_permute_2.placed h) X86.Code.F.Lanes_permute_2.entry_at (permuteAvx2 h))
     (Spec.at_entry (X86.Code.F.Keccak256_hash_from_state.placed h) X86.Code.F.Keccak256_hash_from_state.entry_at
       (hashFromState h))
+
+/-- The pool task of `stable_pcs::whir::Dense::table` (`fold_reduce` of `map_reduce` over blocks): its contract at its
+address in the program, `block`'s, `row`'s, `memset`'s, `x_at`'s, `mul_unreduced`'s and `memcpy`'s contracts
+discharged. -/
+theorem denseTableTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_28.offset) NC28Model.Pre NC28Model.Post :=
+  NC28Spec.spec (X86.Code.F.New_call_28.placed h)
+    (Spec.at_entry (X86.Code.F.Stable_parallel_block.placed h) X86.Code.F.Stable_parallel_block.entry_at (block h))
+    (Spec.at_entry (X86.Code.F.Whir_lanes_row.placed h) X86.Code.F.Whir_lanes_row.entry_at (whirRow h))
+    (memset h)
+    (Spec.at_entry (X86.Code.F.Xmul_x_at.placed h) X86.Code.F.Xmul_x_at.entry_at (xmulXAtF128 h))
+    (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
+    (memcpy h)
 
 end
 
