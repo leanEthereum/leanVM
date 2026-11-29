@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.Emit.AtomSim
+public import LeanVM.Guest.Emit.CallSim
 public import LeanVM.Guest.Emit.SelOk
 public import LeanVM.Guest.Local.MatchSound
 
@@ -16,7 +17,7 @@ public import LeanVM.Guest.Local.MatchSound
 **`ite`** (`stmtSim_ite`). It is lowered (`emitS`) to `SET bd (pc tB)`, `JUMP c bd fp`, the
 zero block, then, the nonzero block not empty, `SET ed (pc tJ)`, `JUMP one ed fp` and the nonzero
 block at `tB`. The join is at `tJ`, or at `tB` when the nonzero block is empty. The run passes the
-plumbing (`sim_plumbs`) and the `SET`, so `fp[bd]` is the nonzero block's pc. The `JUMP` then falls
+plumbing (`sim_plumbsS`) and the `SET`, so `fp[bd]` is the nonzero block's pc. The `JUMP` then falls
 through into the zero block, or goes to `tB` in the same frame (the site's `fp` cell, which the
 scope checks, `ScopeHolds.fpOk`). Each block's claim (`BlockSim`) gives its semantics under the
 continuation of the run at the join: the zero block's end jumps there, the nonzero block's falls
@@ -211,11 +212,11 @@ theorem stmtSim_ite {E : Env} {Kn : Prop} (hE : EnvOk E)
   dsimp only at hAg hN
   have hS0 : Sim E st0 k := by have := sim_pop hS; rwa [hp] at this
   have hch0 : st0.chain = [] := by have := pop_chain st; rw [hp] at this; exact this.trans hch
-  have hP1 : ∀ fin, Agrees E fin → Grows (plumbs E.X s.pre st0) fin →
-      ∃ k' ≤ k, Sim E (plumbs E.X s.pre st0) k' ∧ (plumbs E.X s.pre st0).chain = [] :=
-    fun fin hag hg ↦ sim_plumbs hE s.pre hS0 hch0 hag hg
-  have h1 := grows_plumbs E.X s.pre st0
-  generalize plumbs E.X s.pre st0 = st1 at h1 hP1 hAg hN
+  have hP1 : ∀ fin, Agrees E fin → Grows (plumbsS E.X s.pre st0) fin →
+      ∃ k' ≤ k, Sim E (plumbsS E.X s.pre st0) k' ∧ (plumbsS E.X s.pre st0).chain = [] :=
+    fun fin hag hg ↦ sim_plumbsS hE s.pre hS0 hch0 hag hg
+  have h1 := grows_plumbsS E.X s.pre st0
+  generalize plumbsS E.X s.pre st0 = st1 at h1 hP1 hAg hN
   have hpc1 : st1.pc = st1.out.length := h1.pc_len hS0.pc
   cases hc : s.cells with
   | nil => simp only [hc] at hAg; exact absurd List.mem_cons_self (hAg.no_fail 34)
@@ -385,6 +386,10 @@ theorem chain_plumb1 (X : Emit.Ctx) (p : Plumb) (st : Emit.St) : (plumb1 X p st)
 theorem chain_plumbs (X : Emit.Ctx) : ∀ (ps : List Plumb) (st : Emit.St), (plumbs X ps st).chain = st.chain
   | [], _ => rfl
   | p :: ps, st => (chain_plumbs X ps (plumb1 X p st)).trans (chain_plumb1 X p st)
+
+theorem chain_plumbsS (X : Emit.Ctx) (ps : List Plumb) (st : Emit.St) : (plumbsS X ps st).chain = st.chain := by
+  show (need _ 54 (plumbs X ps st)).chain = _
+  rw [Ctl.chain_need, chain_plumbs]
 
 /-- **A selector the scope bounds** (`selOk`), the function's precondition bounds holding. -/
 theorem ScopeHolds.selBound {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc)
@@ -635,12 +640,12 @@ theorem stmtSim_match {E : Env} {Kn : Prop} (hE : EnvOk E) (hpre : Kn → BndHol
   obtain ⟨s, st0⟩ := p
   dsimp only at hF
   have hS0 : Sim E st0 k := by have := sim_pop hS; rwa [hp] at this
-  have h1 := grows_plumbs E.X s.pre st0
-  have hc1 := chain_plumbs E.X s.pre st0
-  have hPl : st0.chain = [] → ∀ fin, Agrees E fin → Grows (plumbs E.X s.pre st0) fin →
-      ∃ k' ≤ k, Sim E (plumbs E.X s.pre st0) k' ∧ (plumbs E.X s.pre st0).chain = [] :=
-    fun hc fin hag hg ↦ sim_plumbs hE s.pre hS0 hc hag hg
-  generalize hst1 : plumbs E.X s.pre st0 = st1 at h1 hF hc1 hPl
+  have h1 := grows_plumbsS E.X s.pre st0
+  have hc1 := chain_plumbsS E.X s.pre st0
+  have hPl : st0.chain = [] → ∀ fin, Agrees E fin → Grows (plumbsS E.X s.pre st0) fin →
+      ∃ k' ≤ k, Sim E (plumbsS E.X s.pre st0) k' ∧ (plumbsS E.X s.pre st0).chain = [] :=
+    fun hc fin hag hg ↦ sim_plumbsS hE s.pre hS0 hc hag hg
+  generalize hst1 : plumbsS E.X s.pre st0 = st1 at h1 hF hc1 hPl
   have hpc1 : st1.pc = st1.out.length := h1.pc_len hS0.pc
   split at hF
   · rename_i v jn fp one tJ st2 hv
@@ -701,8 +706,12 @@ theorem stmtSim_match {E : Env} {Kn : Prop} (hE : EnvOk E) (hpre : Kn → BndHol
         simp only [Bool.and_eq_true, Nat.beq_eq] at h43
         obtain ⟨hxc, htb⟩ := h43
         have hpre0 : s.pre = [] := List.isEmpty_iff.mp h47
+        have g1f : Grows st1 fin := (Grows.congr (Grows.refl st1) (b := { st1 with chain := [] }) rfl rfl rfl).trans hg
         rw [hpre0] at hst1
-        obtain rfl : st1 = st0 := hst1.symm
+        have e54 : plumbsS E.X [] st0 = need (fasOk st0 st0.fas) 54 st0 := rfl
+        have g54 : Grows (need (fasOk st0 st0.fas) 54 st0) fin := by rw [← e54, hst1]; exact g1f
+        have h54 := need_true hag g54
+        obtain rfl : st1 = st0 := hst1.symm.trans (e54.trans (need_eq h54))
         have hrun := hS0.run
         unfold RunAt at hrun
         rw [hch] at hrun
