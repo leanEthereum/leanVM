@@ -8,6 +8,7 @@
     `HoldsT.within`.
   * `ringCoefficientsB`, `ringCoefficientsW`: `ring_coefficients` with no abort, to its total postcondition, budget
     `rcBudget`.
+  * `inducedWeightB`, `inducedWeightW`: `induced_weight` with no abort, budget `iwBudget`.
 
   ## Main results
 
@@ -17,6 +18,7 @@
 import Rv64mc.Table.BoolB2a2
 import Rv64mc.Table.BoolB1c4
 import Rv64mc.Proof.Whir.RingCoefficientsB
+import Rv64mc.Proof.Whir.InducedWeightB
 
 namespace Rv64mc.Table.BoolB2a3
 
@@ -56,6 +58,21 @@ theorem ringCoefficientsW :
       (Spec.Whir.SretOut Layouts.Vec.byteSize) :=
   RingCoefficientsB.within (ringCoefficientsB env hd hnext) fun hE => ringCoefficientsB (env.lowerHeap hE) hd hnext
 
+theorem inducedWeightB :
+    InducedWeightB.specB env (liftProg fns) Idx.Verifier.Whir.InducedWeight Needs.Verifier.Whir.InducedWeight :=
+  InducedWeightB.total env _ _ _ Verifier.Whir.InducedWeight.tmpl_eq Verifier.Whir.InducedWeight.wf
+    (needN := Needs.Verifier.Whir.Subspace.New) (needA := Needs.Verifier.Whir.Subspace.At)
+    (needB := Needs.Verifier.Field.BaseMul) (needU := Needs.Verifier.Field.E.AsMul.Mul)
+    (by decide) (by decide) (by decide) (by decide) (BoolB2a.subspaceNewW env hd hnext)
+    (BoolB2a.subspaceAtW env hd hnext) (BoolB1a.baseMulW env hd) (BoolB1c4.eMulW env hd)
+
+theorem inducedWeightW :
+    HoldsT env (liftProg fns) Idx.Verifier.Whir.InducedWeight Needs.Verifier.Whir.InducedWeight
+      (InducedWeightB.PreB env)
+      (fun regs m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + InducedWeightB.iwBudget regs m)
+      (Spec.Whir.SretOut Layouts.ResultE.byteSize) :=
+  InducedWeightB.within (inducedWeightB env hd hnext) fun hE => inducedWeightB (env.lowerHeap hE) hd hnext
+
 end Rv64mc.Table.BoolB2a3
 
 /-- info: 'Rv64mc.Table.BoolB2a3.frobenius8W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -69,3 +86,11 @@ end Rv64mc.Table.BoolB2a3
 /-- info: 'Rv64mc.Table.BoolB2a3.ringCoefficientsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2a3.ringCoefficientsW
+
+/-- info: 'Rv64mc.Table.BoolB2a3.inducedWeightB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a3.inducedWeightB
+
+/-- info: 'Rv64mc.Table.BoolB2a3.inducedWeightW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a3.inducedWeightW
