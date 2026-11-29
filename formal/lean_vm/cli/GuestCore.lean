@@ -188,8 +188,8 @@ def captured {α : Type} (m : M α) : M (α × Array Def) := do
 def child (n x : String) : String := if n.isEmpty then x else s!"{n}_{x}"
 
 mutual
-/-- The block named `n` (the body is `""`): its list literal, or the concatenation of its chunks
-once too long. -/
+/-- The block named `n` (the body is `""`): its list literal, or its chunks joined by `Core.flatR` once too
+long. -/
 partial def pBlock (n : String) (b : List Stmt) : M Lines := do
   let items ← b.zipIdx.mapM fun (s, i) => captured (pStmt n i s)
   if len (listLit (items.map (·.1))) ≤ maxDef then
@@ -215,7 +215,7 @@ partial def pBlock (n : String) (b : List Stmt) : M Lines := do
     define s!"statements {st} to {st + c.size - 1} of {if n.isEmpty then "the body" else n}"
       name (listLit (c.toList.map (·.1)))
     names := names.push name
-  return [" ++ ".intercalate names.toList]
+  return ["Core.flatR [" ++ ", ".intercalate names.toList ++ "]"]
 
 /-- Nested blocks, defined apart when they are long together. -/
 partial def pNested (bs : List (String × List Stmt)) : M (List Lines) := do

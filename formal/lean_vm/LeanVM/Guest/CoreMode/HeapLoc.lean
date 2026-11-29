@@ -386,8 +386,8 @@ stream left is a suffix of the stream before, and a step leaving some of it read
 and `items_glue_cons` the items.
 
 A piece reads its statements from the chunk of the body holding them, never through the body's prefix: `guest-core`
-writes a long body as chunks `c0 ++ c1 ++ …`, and the kernel reaches a statement deep in it through every chunk's
-`++` before it. The walk of the body is that of `c0.drop 0 ++ (c1 ++ (… ++ []))` (a rewriting, `chunks`); a piece
+writes a long body as chunks joined by `Core.flatR`, and the kernel reaches a statement deep in it past every
+statement before it. The walk of the body is that of `c0.drop 0 ++ (c1 ++ (… ++ []))` (a rewriting, `chunks`); a piece
 the next statements of its chunk from its `a`-th (`walkOk_chunk`, `walkOk_chunk_nil`), the next chunk's start past
 a chunk's end (`walkOk_chunkNext`). A split's arm reads `F` of them, `F = selL x r` distributing over `++`
 (`selL_append`); a body whose `ite`s' continuations `H.dups` lists reads the body's statements (`walkOk_piece`).

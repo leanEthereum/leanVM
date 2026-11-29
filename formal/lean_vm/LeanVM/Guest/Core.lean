@@ -192,6 +192,29 @@ abbrev Program := List Fn
 /-- The function of a name. -/
 def Program.find? (P : Program) (f : String) : Option Fn := List.find? (fun g => g.name == f) P
 
+/-! ## Chunked lists
+
+A long generated body (`lake exe guest-core`) is its chunks joined by `flatR`: the kernel walks it at one recursor step
+per element, where `c₀ ++ c₁ ++ …`, nested to the left, costs a step of `List.append`'s `brecOn` per element and per
+chunk after it. -/
+
+/-- `a ++ b` by the recursor. -/
+noncomputable def appR {α : Type} (a b : List α) : List α := List.rec (motive := fun _ => List α) b (fun x _ r => x :: r) a
+
+theorem appR_eq {α : Type} (a b : List α) : appR a b = a ++ b := by
+  induction a with
+  | nil => rfl
+  | cons x a ih => exact congrArg (x :: ·) ih
+
+/-- The chunks `cs` joined, by the recursor. -/
+noncomputable def flatR {α : Type} (cs : List (List α)) : List α :=
+  List.rec (motive := fun _ => List α) [] (fun c _ r => appR c r) cs
+
+theorem flatR_eq {α : Type} (cs : List (List α)) : flatR cs = cs.flatten := by
+  induction cs with
+  | nil => rfl
+  | cons c cs ih => show appR c (flatR cs) = _; rw [appR_eq, ih, List.flatten_cons]
+
 /-! ## Semantics -/
 
 /-- A valuation of every value. -/

@@ -180,6 +180,8 @@ def as_list(e, env):
         return out
     if isinstance(e, tuple) and e[0] == 'id':
         return as_list(env(e[1]), env)
+    if isinstance(e, tuple) and e[0] == 'app' and e[1] == ('id', 'Core.flatR') and len(e[2]) == 1:
+        return as_list(('++', as_list(e[2][0], env)), env)
     raise ValueError(e)
 
 

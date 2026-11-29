@@ -56,12 +56,13 @@ private def decE (e : Expr) : MetaM E := do
   | (``word, #[a, b]) => return word (← decNat a) (← decNat b)
   | _ => throwError "decE: {e}"
 
-/-- The elements of a list term, through appends and the definitions it names. -/
+/-- The elements of a list term, through appends, chunks joined (`Core.flatR`) and the definitions it names. -/
 partial def decList {α : Type} (d : Expr → MetaM α) (e : Expr) : MetaM (List α) := do
   match e.getAppFnArgs with
   | (``List.cons, #[_, h, t]) => return (← d h) :: (← decList d t)
   | (``List.nil, #[_]) => return []
   | (``HAppend.hAppend, #[_, _, _, _, a, b]) => return (← decList d a) ++ (← decList d b)
+  | (``Core.flatR, #[_, cs]) => return (← decList (decList d) cs).flatten
   | _ => match e with
     | .const n _ =>
         let some v := (← getEnv).find? n |>.bind (·.value?) | throwError "decList: {n}"

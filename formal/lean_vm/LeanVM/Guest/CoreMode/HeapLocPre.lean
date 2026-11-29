@@ -14,10 +14,9 @@ public import LeanVM.Guest.CoreMode.HeapLoc
 
 `preBody` and `splitOk` read a function's whole body: its top-level atoms (`topAtoms`), every value it names
 (`noGhost`), its loads at each arm of the selector (`readsArms`). Written by structural recursion over `f.body`, the
-kernel walks them through each definition's `brecOn`, and `f.body` itself, a module's chunks joined by `++`, through
-`List.append`'s: most of their cost. Here the same checks by the recursors (`Stmt.rec`, `List.rec`), over a body `B`
-equal to `f.body`, which the generator writes as its chunks joined by the recursor (`flatR`), a split's arm as `selD`
-(`selL` by a difference list). `preBodyF_eq` and `splitOkF_eq` state them equal to the originals.
+kernel walks them through each definition's `brecOn`: most of their cost. Here the same checks by the recursors
+(`Stmt.rec`, `List.rec`), over a body `B` equal to `f.body` (its chunks joined by `Core.flatR`), a split's arm as
+`selD` (`selL` by a difference list). `preBodyF_eq` and `splitOkF_eq` state them equal to the originals.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -26,25 +25,6 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (Trie)
 
 @[expose] public noncomputable section
-
-/-! ## Lists -/
-
-/-- `a ++ b` by the recursor. -/
-def appR {α : Type} (a b : List α) : List α := List.rec (motive := fun _ => List α) b (fun x _ r => x :: r) a
-
-theorem appR_eq {α : Type} (a b : List α) : appR a b = a ++ b := by
-  induction a with
-  | nil => rfl
-  | cons x a ih => exact congrArg (x :: ·) ih
-
-/-- The chunks `cs` joined, by the recursor. -/
-def flatR {α : Type} (cs : List (List α)) : List α :=
-  List.rec (motive := fun _ => List α) [] (fun c _ r => appR c r) cs
-
-theorem flatR_eq {α : Type} (cs : List (List α)) : flatR cs = cs.flatten := by
-  induction cs with
-  | nil => rfl
-  | cons c cs ih => show appR c (flatR cs) = _; rw [appR_eq, ih, List.flatten_cons]
 
 /-! ## A body at an arm of the selector -/
 

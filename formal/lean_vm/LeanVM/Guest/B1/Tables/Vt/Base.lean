@@ -64,7 +64,7 @@ theorem verify_tables_body :
   have h13 : (core% «verify_tables» c13) = (core% «verify_tables» c13).take 420 ⧺ [.ret vtRets] :=
     stmtsEqb_sound (by decide +kernel)
   conv_lhs => rw [core_eq% «verify_tables» body, h13]
-  simp only [List.range_succ, List.range_zero, List.map_append, List.map_cons,
+  simp only [Core.flatR_eq, List.range_succ, List.range_zero, List.map_append, List.map_cons,
     List.map_nil, List.flatten_append, List.flatten_cons, List.flatten_nil, List.nil_append,
     List.append_nil, vtChunk, List.append_assoc]
 

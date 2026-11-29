@@ -23,7 +23,7 @@ import LeanVM.Guest.Exact.MainLoop2.C6
 # `main_loop2`, exact for free
 
 `main_loop2` (leanXMSS's check inline, its hints all witness entries) is too large for `exactFree`'s one kernel
-evaluation. Its body is `c0 ++ … ++ c6`; each chunk has no computed hint and calls only `main_loop2`
+evaluation. Its body is `c0`, …, `c6` joined (`Core.flatR`); each chunk has no computed hint and calls only `main_loop2`
 (`Exact/MainLoop2/C*`, one kernel evaluation each, `c1` and `c4` in two), so `exactFreeG_of_atoms` applies.
 -/
 
@@ -36,9 +36,12 @@ open LeanVM.Guest.Core
 theorem main_loop2_exactFree : ExactFreeG name% «main_loop2» := by
   have hb : Stmt.atomsAll (fun a => !isComputed a) (fn% «main_loop2»).body = true ∧
       (Stmt.blockCallees (fn% «main_loop2»).body).all (· == name% «main_loop2») = true := by
-    rw [show (fn% «main_loop2»).body = Fn.«main_loop2».core.c0 ++ Fn.«main_loop2».core.c1 ++
-      Fn.«main_loop2».core.c2 ++ Fn.«main_loop2».core.c3 ++ Fn.«main_loop2».core.c4 ++
-      Fn.«main_loop2».core.c5 ++ Fn.«main_loop2».core.c6 from rfl,
+    rw [show (fn% «main_loop2»).body = Fn.«main_loop2».core.c0 ++ (Fn.«main_loop2».core.c1 ++
+      (Fn.«main_loop2».core.c2 ++ (Fn.«main_loop2».core.c3 ++ (Fn.«main_loop2».core.c4 ++
+      (Fn.«main_loop2».core.c5 ++ Fn.«main_loop2».core.c6))))) by
+        show Fn.«main_loop2».core.body = _
+        rw [core_eq% «main_loop2» body, Core.flatR_eq]; simp only [List.flatten_cons, List.flatten_nil,
+          List.append_nil],
       ← List.take_append_drop 3 Fn.«main_loop2».core.c1, ← List.take_append_drop 3 Fn.«main_loop2».core.c4]
     simp only [Stmt.atomsAll_append, Stmt.blockCallees_append, List.all_append, main_loop2_c0.1, main_loop2_c0.2,
       main_loop2_c1a.1, main_loop2_c1a.2, main_loop2_c1b.1, main_loop2_c1b.2, main_loop2_c2.1, main_loop2_c2.2,

@@ -67,6 +67,8 @@ def tolist(e, defs):
     if e[0] == 'id':
         if e[1] == '[]': return []
         return tolist(defs[e[1]], defs)
+    if e[0] == 'app' and e[1] == ('id', 'Core.flatR') and len(e[2]) == 1:
+        return [x for c in tolist(e[2][0], defs) for x in tolist(c, defs)]
     raise ValueError('not a list: %r' % (e,))
 
 

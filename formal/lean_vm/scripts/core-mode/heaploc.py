@@ -1948,14 +1948,14 @@ def chunks_of(path, k, n):
         a = text.find(f'namespace LeanVM.Guest.Fn.«{k}»\n')
         return text, (text[a:text.index(f'end LeanVM.Guest.Fn.«{k}»\n', a)] if a >= 0 else '')
     text, sec = section(path)
-    body = re.search(r'noncomputable def body : List Core\.Stmt := data% (c\d+(?: \+\+ c\d+)*)\n', sec)
+    body = re.search(r'noncomputable def body : List Core\.Stmt := data% Core\.flatR \[(c\d+(?:, c\d+)*)\]\n', sec)
     if body is None:
         return [('core.body', 0, n)]
     pack = os.path.basename(os.path.dirname(path))
     for m in re.findall(rf'^public import LeanVM\.Guest\.Pack\.«?{re.escape(pack)}»?\.(\w+)$', text, re.M):
         sec += section(os.path.join(os.path.dirname(path), m + '.lean'))[1]
     cs = re.findall(r'statements (\d+) to (\d+) of the body\. -/\nnoncomputable def (c\d+) ', sec)
-    assert [c for _, _, c in cs] == body.group(1).split(' ++ '), k
+    assert [c for _, _, c in cs] == body.group(1).split(', '), k
     assert int(cs[-1][1]) + 1 == n, k
     return [(f'core.{c}', int(lo), int(hi) - int(lo) + 1) for lo, hi, c in cs]
 
@@ -2029,7 +2029,6 @@ class Cert:
         own statements; `arm`: an arm of a dispatch's selector (`HLoc.okArm`, `fn` the function and `cert` the
         certificate shared)."""
         self.k, self.ns, self.g, self.fn, self.cert, self.loop, self.sel = k, ns, g, fn, cert, loop, sel
-        self.allchunks = chunks
         # a split's arm: its `pre` read from the split's fused check (`HeapLoc.preAll`)
         self.fused = None
         # an arm after the first reads the first arm's theorems on the body's chunks (`Arm0.chunks`, …)
@@ -2125,13 +2124,11 @@ class Cert:
         """What the chain reads of the data alone: `pre`, the signature lists' lengths and the body's chunks."""
         g, sig = self.g, self.g.H.sig
         fn = f'(selF {self.sel[1]} {self.sel[2]} {self.fn})' if self.arm else self.fn
-        # the body by its chunks and the recursors (`HLoc.preBodyF`, `HLoc.preLoopF`)
-        b0, flat = body_flat(self.allchunks, 'flatB')
-        P0 = f'{self.sh}flatB' if flat else 'rfl'
-        flat = [flat] if flat and not self.sh else []
+        # the body (its chunks joined by `Core.flatR`) by the recursors (`HLoc.preBodyF`, `HLoc.preLoopF`)
+        b0, P0 = 'core.body', 'rfl'
         self.preF = None
         if self.loop:
-            out = flat + [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true := by\n'
+            out = [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true := by\n'
                           f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {b0}) {P0}]; decide +kernel']
         else:
             if self.arm or (self.sel and not self.disp):
@@ -2143,7 +2140,7 @@ class Cert:
                 B, P = b0, P0
             self.preF = f'HLoc.preBodyF {self.ns}.tabs {fn} {self.cert} {g.n} {B}'
             proof = 'decide +kernel' if self.fused is None else f'exact {self.fused}'
-            out = flat + [
+            out = [
                 f'theorem pre : HLoc.preBody tabs {fn} {self.cert} {g.n} = true := by\n'
                 f'  rw [← HLoc.preBodyF_eq (f := {fn}) (B := {B}) {P}]; {proof}']
         for f in ('preR', 'preP', 'prePR'):
@@ -2157,8 +2154,7 @@ class Cert:
             rhs = f'{cs[0][0]}.drop 0 ++ ' + ''.join(f'({c} ++ ' for c, _, _ in cs[1:]) + '[]' + ')' * (len(cs) - 1)
             out.append(f'/-- The body\'s chunks. -/\ntheorem chunks : Core.Fn.body core = {rhs} := by\n'
                        f'  show core.body = _\n'
-                       f'  simp only [{"core.body, " if len(cs) > 1 else ""}'
-                       f'{"List.append_assoc, " if len(cs) > 2 else ""}'
+                       f'  simp only [{"core.body, Core.flatR_eq, List.flatten_cons, List.flatten_nil, " if len(cs) > 1 else ""}'
                        'List.append_nil, List.drop_zero]')
             out += [f'theorem end{i} : ({c}.drop {m}).isEmpty = true := by decide +kernel'
                     for i, (c, _, m) in enumerate(cs[:-1])]
@@ -2211,19 +2207,6 @@ class Cert:
         return out
 
 
-def body_flat(chunks, name):
-    """A function's body as the checks of the whole body read it: its chunks joined by the recursor (`HLoc.flatR`;
-    the kernel walks `++` through `List.append`'s `brecOn`), and the theorem `name` equating it to `core.body` (none
-    for a body written whole)."""
-    if len(chunks) == 1:
-        return 'core.body', None
-    cs = ', '.join(c for c, _, _ in chunks)
-    return f'(HLoc.flatR [{cs}])', (f'theorem {name} : HLoc.flatR [{cs}] = Core.Fn.body core := by\n'
-                                    '  rw [HLoc.flatR_eq]; show _ = core.body\n'
-                                    '  simp only [core.body, List.flatten_cons, List.flatten_nil, List.append_nil'
-                                    f'{", List.append_assoc" if len(chunks) > 2 else ""}]')
-
-
 def namespace(ns, decls, header=''):
     return (f'namespace {ns}\n\n@[expose] public noncomputable section\n\n{header}' + '\n\n'.join(decls) +
             f'\n\nend\n\nend {ns}\n')
@@ -2268,13 +2251,12 @@ class Function:
             x, n = self.sel
             out.append(namespace(self.ns, [f'theorem HeapLoc.sel : HLoc.selOk core {x} {n} = true := by decide +kernel']))
         elif self.split:
-            b0, flat = body_flat(self.certs[0].allchunks, 'HeapLoc.flatS')
-            P0 = 'HeapLoc.flatS' if flat else 'rfl'
+            b0, P0 = 'core.body', 'rfl'
             sp = f'HLoc.splitOkF core hcert {b0}'
             if self.certs[0].fused is None:
                 decls = ['theorem HeapLoc.split : splitOk core hcert = true := by\n'
                          f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; decide +kernel']
-                out.append(namespace(self.ns, ([flat] if flat else []) + decls))
+                out.append(namespace(self.ns, decls))
             else:
                 parts = [sp] + [c.preF for c in self.certs]
                 conj = parts[-1]
@@ -2285,7 +2267,7 @@ class Function:
                          f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; exact HLoc.andL HeapLoc.preAll']
                 # the fused check first: the arms' `pre` read it
                 out.insert(0, namespace(self.ns, [pre_all]))
-                out.append(namespace(self.ns, ([flat] if flat else []) + decls))
+                out.append(namespace(self.ns, decls))
         return out
 
     def chain(self):
