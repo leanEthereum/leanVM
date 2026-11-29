@@ -187,7 +187,6 @@ import LeanVM.Guest.B1.Whir.Flatness
 import LeanVM.Guest.B1.Whir.Folds
 import LeanVM.Guest.B1.Whir.HelperT
 import LeanVM.Guest.B1.Whir.HsScale
-import LeanVM.Guest.B1.Whir.HsScaleCert
 import LeanVM.Guest.B1.Whir.Interface
 import LeanVM.Guest.B1.Whir.InterfaceW
 import LeanVM.Guest.B1.Whir.Lam
@@ -389,7 +388,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.Folds, []),
     (`LeanVM.Guest.B1.Whir.HelperT, []),
     (`LeanVM.Guest.B1.Whir.HsScale, []),
-    (`LeanVM.Guest.B1.Whir.HsScaleCert, []),
     (`LeanVM.Guest.B1.Whir.Interface, []),
     (`LeanVM.Guest.B1.Whir.InterfaceW, []),
     (`LeanVM.Guest.B1.Whir.Lam, []),

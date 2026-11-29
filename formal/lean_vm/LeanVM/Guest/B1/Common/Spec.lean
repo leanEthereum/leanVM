@@ -32,8 +32,53 @@ open LeanVM.Guest.Core
 `base__L{n₁}_L{n₂}…`, `ns = [n₁, n₂, …]` (`spec% «base»`). -/
 abbrev SpecTab := List (List ℕ × FnId)
 
-/-- The specialization of numbers `ns`: `0`, no function's index, if there is none. -/
-def specId (S : SpecTab) (ns : List ℕ) : FnId := ((S.find? (·.1 == ns)).map (·.2)).getD 0
+/-- `a = b` on lists of numbers, by the recursors and `Nat.beq` (`natsBeq_iff`). -/
+noncomputable def natsBeq (a : List ℕ) : List ℕ → Bool :=
+  List.rec (motive := fun _ ↦ List ℕ → Bool)
+    (fun b ↦ List.rec (motive := fun _ ↦ Bool) true (fun _ _ _ ↦ false) b)
+    (fun x _ r b ↦ List.rec (motive := fun _ ↦ Bool) false
+      (fun y ys _ ↦ Bool.rec (motive := fun _ ↦ Bool) false (r ys) (Nat.beq x y)) b) a
+
+theorem natsBeq_iff : ∀ {a b : List ℕ}, natsBeq a b = true ↔ a = b
+  | [], [] => by simp [natsBeq]
+  | [], _ :: _ => by simp [natsBeq]
+  | _ :: _, [] => by simp [natsBeq]
+  | x :: a, y :: b => by
+    show Bool.rec (motive := fun _ ↦ Bool) false (natsBeq a b) (Nat.beq x y) = true ↔ _
+    cases h : Nat.beq x y
+    · have hne : x ≠ y := fun hxy ↦ by rw [hxy, Nat.beq_refl] at h; cases h
+      show false = true ↔ _
+      simp [hne]
+    · show natsBeq a b = true ↔ _
+      rw [Nat.eq_of_beq_eq_true h, List.cons.injEq]
+      simp only [true_and]
+      exact natsBeq_iff
+
+/-- The specialization of numbers `ns`: `0`, no function's index, if there is none. Walked by the
+recursor, the numbers compared by `natsBeq` (`specId_eq`). -/
+noncomputable def specId (S : SpecTab) (ns : List ℕ) : FnId :=
+  List.rec (motive := fun _ ↦ FnId) 0
+    (fun e _ r ↦ Bool.rec (motive := fun _ ↦ FnId) r e.2 (natsBeq e.1 ns)) S
+
+/-- `specId` as the first entry of numbers `ns`, by `find?`: what compiled code runs (`specId_csimp`). -/
+def specIdFind (S : SpecTab) (ns : List ℕ) : FnId := ((S.find? (·.1 == ns)).map (·.2)).getD 0
+
+/-- **`specId` is the first entry of numbers `ns`.** -/
+theorem specId_eq (S : SpecTab) (ns : List ℕ) : specId S ns = ((S.find? (·.1 == ns)).map (·.2)).getD 0 := by
+  induction S with
+  | nil => rfl
+  | cons e S ih =>
+    show Bool.rec (motive := fun _ ↦ FnId) (specId S ns) e.2 (natsBeq e.1 ns) = _
+    rw [List.find?_cons]
+    cases h : natsBeq e.1 ns
+    · have h' : (e.1 == ns) = false := by
+        simpa using fun he ↦ absurd (natsBeq_iff.mpr he) (by simp [h])
+      simp only [h', ih]
+    · simp [natsBeq_iff.mp h]
+
+@[csimp] theorem specId_csimp : @specId = @specIdFind := by
+  funext S ns
+  exact specId_eq S ns
 
 /-- The table's indices ascend from above `p`. -/
 def idsAbove : ℕ → SpecTab → Bool
@@ -73,7 +118,7 @@ theorem specId_inj {S : SpecTab} (hS : S.Ok) {a b : List ℕ} (ha : a ∈ S.map 
     Option.isSome_iff_exists.mp (List.find?_isSome.mpr ⟨e, he, by simp⟩)
   have hx1 : x.1 = e.1 := by simpa using List.find?_some hx
   have hxS := List.mem_of_find?_eq_some hx
-  unfold specId at h
+  rw [specId_eq, specId_eq] at h
   rw [hx] at h
   cases hy : S.find? (·.1 == b) with
   | none => rw [hy] at h; exact absurd (by simpa using h) (Nat.pos_iff_ne_zero.mp (idsAbove_lt hS x hxS))

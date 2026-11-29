@@ -137,7 +137,8 @@ theorem openName_ne (μ : ℕ) : Whir.openName μ ∉ [fn_idx% «certify_placeme
   have h : ∀ x ∈ 0 :: openStackedS.map (·.2), x ∉ [fn_idx% «certify_placement», fn_idx% «verify_tables»] := by
     decide +kernel
   refine h _ ?_
-  show ((openStackedS.find? (·.1 == [μ - Whir.minOpenLog])).map (·.2)).getD 0 ∈ _
+  show specId openStackedS [μ - Whir.minOpenLog] ∈ _
+  rw [specId_eq]
   cases hf : openStackedS.find? (·.1 == [μ - Whir.minOpenLog]) with
   | none => exact List.mem_cons_self
   | some x => exact List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_of_find?_eq_some hf))

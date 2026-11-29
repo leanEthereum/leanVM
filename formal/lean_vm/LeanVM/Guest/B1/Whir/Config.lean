@@ -11,6 +11,7 @@ public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Whir.MatPlan
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.B1.Common.Spec
+public import LeanVM.Guest.Compiled
 
 /-!
 # The `LIG_*` tables and a size's configuration (TRIAGE G #42)
@@ -38,8 +39,11 @@ namespace LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-/-- Entry `i` of a constant array, its low limb. -/
-def lig (a : List (Nat × Nat)) (i : Nat) : Nat := (a.getD i (0, 0)).1
+/-- Entry `i` of a constant array, its low limb, read by the recursors (`lig_eq`). -/
+def lig (a : List (Nat × Nat)) (i : Nat) : Nat := (elemR a i (0, 0)).1
+
+theorem lig_eq (a : List (Nat × Nat)) (i : Nat) : lig a i = (a.getD i (0, 0)).1 := by
+  rw [lig, elemR_getD]
 
 /-- `LIG_MAX_LEVELS`: the rows of a size in the per-level tables. -/
 abbrev ligMaxLevels : Nat := guest_const% LIG_MAX_LEVELS

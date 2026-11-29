@@ -48,9 +48,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Pr
 
 /-! ## Small blocks -/
 
-/-- `g^e` as a word: below `2^20` by `Pow.gpowN`, products on words in `ℕ` the kernel evaluates natively
+/-- `g^e` as a word: below `2^20` by `Pow.gpowM`, one product on words in `ℕ` the kernel evaluates natively
 (`gw_eq`). -/
-def gw (e : ℕ) : E := E.ofLimbs (bif Nat.blt e (2 ^ 20) then K.ofBits (Pow.gpowN e) else gpowK e) 0
+def gw (e : ℕ) : E := E.ofLimbs (bif Nat.blt e (2 ^ 20) then K.ofBits (Pow.gpowM e) else gpowK e) 0
 
 /-- A constant. -/
 abbrev osCst (k : ℕ) (c : E) : Stmt := .atom (.const (.n k) c)
@@ -79,22 +79,10 @@ def osHeap (e k : ℕ) : List Stmt :=
 
 /-! ## Products in `K` of the vanishing tables -/
 
-/-- The carry-less product of two 64-bit words, before reduction. -/
-def clmulN (a b : ℕ) : ℕ :=
-  (List.range 64).foldl (fun r i ↦ if b.testBit i then r ^^^ (a <<< i) else r) 0
-
-/-- Reduction modulo `x^64 + x^4 + x^3 + x + 1`, from the top bit `126` down. -/
-def redN (r : ℕ) : ℕ :=
-  (List.range 63).foldl (fun r j ↦
-    if r.testBit (126 - j) then r ^^^ ((2 ^ 64 + 27) <<< (62 - j)) else r) r
-
-/-- A product in `K` of two words given by their bits. -/
-def kmulN (a b : ℕ) : ℕ := redN (clmulN a b)
-
 /-- The normalizer of a high-part coefficient: the product of the vanishing
-inverses `vanishInv (v + i)` over the set bits `i < bits` of `c`, from `init`. -/
+inverses `vanishInv (v + i)` over the set bits `i < bits` of `c`, from `init`, by `Pow.mulN`. -/
 def hsScale (v bits c init : ℕ) : ℕ :=
-  (List.range bits).foldl (fun sc i ↦ if c.testBit i then kmulN sc (vanishInv (v + i)) else sc) init
+  (List.range bits).foldl (fun sc i ↦ if c.testBit i then Pow.mulN sc (vanishInv (v + i)) else sc) init
 
 /-! ## Materialized pointers -/
 

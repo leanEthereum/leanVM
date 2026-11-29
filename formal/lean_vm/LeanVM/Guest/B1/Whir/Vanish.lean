@@ -80,7 +80,7 @@ theorem lig_run (a : List (ℕ × ℕ)) {vo n : ℕ} (h : vo + n ≤ a.length) :
       ((a.drop vo).take n).map (fun e ↦ K.ofBits e.1) := by
   apply List.ext_getElem (by simp; omega)
   intro t h1 h2
-  simp only [List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop, lig,
+  simp only [List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop, lig_eq,
     List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show vo + t < a.length by simp at h1; omega),
     Option.getD_some]
 
