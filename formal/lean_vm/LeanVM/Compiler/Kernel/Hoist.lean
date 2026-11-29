@@ -222,17 +222,226 @@ theorem hoistFn_of_lateFree {n : Nat} {pf : PFn} (h : lateFreeK pf = true) :
   unfold hoistFn hoistHints moveLate
   simp [h, pure, Except.pure, withHints_self]
 
+/-! ## Moving the late reservations, by index from tries -/
+
+/-- What `moveLate` reads of a shape: each instruction's path, the start of the statement at depth
+`0` holding it, each branch's arms, the `return` jumps, the deepest path's length. -/
+structure ShapeR where
+  path : Nat → CodePath
+  start : Nat → Nat
+  arm : Nat → Nat
+  rets : List Nat
+  depth : Nat
+
+/-- What `moveLate` reads of `s`, from its arrays. -/
+def CodeShape.reader (s : CodeShape) : ShapeR :=
+  ⟨s.path, fun i => s.starts.getD i 0, fun b => s.arms.getD b 0, s.rets.toList,
+    s.paths.foldl (fun n p => max n p.length) 0⟩
+
+/-- What `moveLate` reads of `s`, from tries. -/
+def ShapeK.reader (s : ShapeK) : ShapeR :=
+  ⟨pathAt (pathsK s), fun i => ((NMap.ofList s.starts.toList).get? i).getD 0,
+    fun b => ((NMap.ofList s.arms.toList).get? b).getD 0, s.rets.toList,
+    s.paths.toList.foldl (fun n p => max n p.length) 0⟩
+
+theorem ShapeK.reader_eq (s : ShapeK) : s.reader = s.toShape.reader := by
+  simp only [ShapeK.reader, CodeShape.reader, pathAt_pathsK, NMap.get?_ofList]
+  simp [ShapeK.toShape, Array.getD_eq_getD_getElem?]
+
+/-- `runEnd`, the paths given by `path`. -/
+def runEndG (path : Nat → CodePath) (level : Nat) (x : Nat × Nat) (k hi : Nat) : Nat :=
+  ((List.range' k (hi - k)).find? fun e => (path e)[level]? != some x).getD hi
+
+/-- `writtenIn`, the shape read by `R`, the code by `codeAt`. -/
+def writtenInG (R : ShapeR) (codeAt : Nat → LInstr) : Nat → Nat → Nat → Nat → List Cell
+  | 0, _, _, _ => []
+  | fuel + 1, lo, hi, level => Id.run do
+      let mut out : List Cell := []
+      let mut arms : ArmWrites := []
+      let mut k := lo
+      for _ in [lo:hi] do
+        if hi ≤ k then break
+        match (R.path k)[level]? with
+        | none =>
+            let ins := codeAt k
+            out := out ++ ins.hints.flatMap hintWrites ++ touched ins.op
+            k := k + 1
+        | some x =>
+            let e := runEndG R.path level x k hi
+            arms := arms.add x.1 x.2 (writtenInG R codeAt fuel k e (level + 1))
+            k := e
+      return arms.foldl (fun acc (b, as) => acc ++ ArmWrites.every (R.arm b) as) out
+
+theorem writtenIn_eq (s : CodeShape) (code : Array LInstr) : ∀ fuel lo hi level,
+    writtenIn s code fuel lo hi level = writtenInG s.reader (fun k => code.getD k default) fuel lo hi level
+  | 0, _, _, _ => by rw [writtenIn, writtenInG]
+  | fuel + 1, lo, hi, level => by
+      rw [writtenIn, writtenInG]
+      simp only [writtenIn_eq s code fuel]
+      rfl
+
+/-- `constantExponent`, the shape read by `R`, the code by `codeAt`. -/
+def constantExponentG (R : ShapeR) (codeAt : Nat → LInstr) (cell i : Nat) : Option Nat :=
+  let set := (List.range i).findSome? fun k =>
+    match (codeAt k).op with
+    | .set o (.const c0 c1) => if o == cell && (R.path k).isEmpty then some (c0, c1) else none
+    | _ => none
+  set.bind (smallLog loopLogLimit)
+
+/-- `sizedBy`, the shape read by `R`, the code by `codeAt`. -/
+def sizedByG (R : ShapeR) (codeAt : Nat → LInstr) (written : List Cell) (h : LHint) (i : Nat) :
+    Option LHint :=
+  match h with
+  | .resolved (.allocDyn ptr size) =>
+      if written.contains size then some h
+      else (constantExponentG R codeAt size i).map fun k => .resolved (.alloc ptr k)
+  | _ => some h
+
+theorem sizedBy_eq (s : CodeShape) (code : Array LInstr) :
+    sizedBy s code = sizedByG s.reader (fun k => code.getD k default) := rfl
+
+/-- `moveHints`, on lists. -/
+def moveHintsL (hs : List (List LHint)) (late : List ResSite) (moved : List LHint) (at_ : Nat × Nat) :
+    List (List LHint) :=
+  let kept := hs.zipIdx.map fun (l, i) =>
+    (l.zipIdx.filter fun (_, j) => !late.any fun x => x.i == i && x.j == j).map (·.1)
+  let l := kept.getD at_.1 []
+  kept.set at_.1 (l.take at_.2 ++ moved ++ l.drop at_.2)
+
+theorem moveHints_eq (hs : Array (List LHint)) (late : List ResSite) (moved : List LHint)
+    (at_ : Nat × Nat) : moveHints hs late moved at_ = ⟨moveHintsL hs.toList late moved at_⟩ := by
+  apply Array.toList_inj.mp
+  simp only [moveHints, moveHintsL, Array.set!_eq_setIfInBounds, Array.toList_setIfInBounds,
+    Array.toList_mapIdx, List.mapIdx_eq_zipIdx_map, Array.getD_eq_getD_getElem?,
+    List.getD_eq_getElem?_getD, ← Array.getElem?_toList]
+
+/-- `moveLate`, the shape read by `R`, the code by `codeAt`, the hints `hs` by `hsAt`. -/
+def moveLateG (R : ShapeR) (codeAt : Nat → LInstr) (hsAt : Nat → List LHint) (argCells : Nat)
+    (hs : Array (List LHint)) : Except String (Array (List LHint)) := do
+  let sites := sitesOf hs
+  let late := lateSitesK R.path R.rets sites
+  if late.isEmpty then return hs
+  let some first := sites.find? (·.frame) | throw "a HeapBuf follows no call"
+  let at_ : Nat × Nat :=
+    if (R.path first.i).isEmpty then (first.i, first.j)
+    else
+      let st := R.start first.i
+      (st, (hsAt st).length)
+  for x in late do
+    let stays := sites.find? fun y => !y.frame && !codeBefore (y.i, y.j) at_ && codeBefore (y.i, y.j) (x.i, x.j) &&
+      !late.any (fun m => m.i == y.i && m.j == y.j) && runsOnToK R.path R.rets y.i x.i
+    if let some y := stays then
+      throw s!"the HeapBuf in cell {x.ptr} follows the function's first call (instruction {first.i}), \
+        so it is allocated before the statement holding that call, which would put it ahead of the \
+        HeapBuf in cell {y.ptr}: allocate it before that statement, or move the code from it on into \
+        a function of its own"
+  let written := writtenInG R codeAt (R.depth + 1) 0 at_.1 0 ++
+    cellRun 2 argCells ++ ((hsAt at_.1).take at_.2).flatMap hintWrites
+  let mut moved : List LHint := []
+  for x in late do
+    let reached := (R.path x.i).isEmpty && !R.rets.any fun r => at_.1 ≤ r && r < x.i
+    let sized := if reached then sizedByG R codeAt written ((hsAt x.i)[x.j]?.getD default) x.i else none
+    match sized with
+    | some h => moved := moved ++ [h]
+    | none =>
+        throw s!"the HeapBuf in cell {x.ptr} follows the function's first call (instruction \
+          {first.i}): it must be allocated on every path, its size computed before that call"
+  return ⟨moveHintsL hs.toList late moved at_⟩
+
+theorem runsOnTo_eq (s : CodeShape) : s.runsOnTo = runsOnToK s.path s.rets.toList := by
+  funext a b
+  simp only [CodeShape.runsOnTo, runsOnToK, Array.any_toList]
+
+theorem moveLate_eq (s : CodeShape) (argCells : Nat) (code : Array LInstr) (hs : Array (List LHint)) :
+    moveLate s argCells code hs =
+      moveLateG s.reader (fun k => code.getD k default) (fun i => hs.getD i []) argCells hs := by
+  unfold moveLate moveLateG
+  simp only [lateSites_eq, runsOnTo_eq, writtenIn_eq, sizedBy_eq, moveHints_eq, hintAt,
+    ← Array.any_toList]
+  rfl
+
+/-- `hoistHints`, the shape read by `R`, the code `cs` by `codeAt`. -/
+def hoistHintsG (R : ShapeR) (codeAt : Nat → LInstr) (cs : List LInstr) (argCells : Nat) :
+    Except String (Array (List LHint)) :=
+  match moveLateG R codeAt (fun i => (codeAt i).hints) argCells ⟨cs.map (·.hints)⟩ with
+  | .error e => .error e
+  | .ok hs =>
+      if hs.size == cs.length && (lateSitesK R.path R.rets (sitesOf hs)).isEmpty then .ok hs
+      else .error "a HeapBuf still follows a call"
+
+theorem hoistHints_eq (s : CodeShape) (argCells : Nat) (code : Array LInstr) :
+    hoistHints s argCells code =
+      hoistHintsG s.reader (fun k => code.getD k default) code.toList argCells := by
+  have hm : code.map (·.hints) = ⟨code.toList.map (·.hints)⟩ := by
+    apply Array.toList_inj.mp
+    simp
+  have hg : (fun i => (code.map (·.hints)).getD i []) = fun i => (code.getD i default).hints := by
+    funext i
+    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map]
+    cases code[i]? <;> rfl
+  unfold hoistHints hoistHintsG
+  rw [moveLate_eq, hg, hm]
+  simp only [lateSites_eq, Array.length_toList]
+  rfl
+
+theorem hoistHintsG_size {R : ShapeR} {codeAt : Nat → LInstr} {cs : List LInstr} {n : Nat}
+    {hs : Array (List LHint)} (h : hoistHintsG R codeAt cs n = .ok hs) : hs.size = cs.length := by
+  unfold hoistHintsG at h
+  split at h
+  · cases h
+  · split at h
+    · next hc =>
+      cases h
+      simp only [Bool.and_eq_true, beq_iff_eq] at hc
+      exact hc.1
+    · cases h
+
+/-- `withHints`, on lists of one length. -/
+def withHintsL (cs : List LInstr) (hs : List (List LHint)) : List LInstr :=
+  List.zipWith (fun ins h => { ins with hints := h }) cs hs
+
+theorem withHints_eq {code : Array LInstr} {hs : Array (List LHint)} (h : hs.size = code.size) :
+    withHints code hs = ⟨withHintsL code.toList hs.toList⟩ := by
+  apply Array.ext
+  · simp [withHints, withHintsL, h]
+  · intro i h1 h2
+    simp [withHints, withHintsL, Array.getElem?_eq_getElem (h ▸ (by simpa [withHints] using h1) : i < hs.size)]
+
+/-- `hoistFn`, by index from tries. -/
+def hoistFnR (argCells : Nat) (pf : PFn) : Except String Lowered :=
+  let C := NMap.ofList (emitFn pf).1.code.toList
+  match hoistHintsG (shapeOfK pf).reader (fun k => (C.get? k).getD default) (emitFn pf).1.code.toList
+      argCells with
+  | .error e => .error s!"in {pf.name}: {e}"
+  | .ok hs => .ok { (emitFn pf).1 with code := ⟨withHintsL (emitFn pf).1.code.toList hs.toList⟩ }
+
+theorem hoistFnR_eq (argCells : Nat) (pf : PFn) : hoistFnR argCells pf = hoistFn argCells pf := by
+  have hc : (fun k => ((NMap.ofList (emitFn pf).1.code.toList).get? k).getD default) =
+      fun k => (emitFn pf).1.code.getD k default := by
+    funext k
+    simp [NMap.get?_ofList, Array.getD_eq_getD_getElem?]
+  unfold hoistFnR hoistFn
+  dsimp only
+  rw [hc, ShapeK.reader_eq, shapeOfK_toShape, ← hoistHints_eq]
+  split
+  · next e he => rw [he]
+  · next hs hh =>
+    rw [hh]
+    have hsz := hoistHintsG_size (hoistHints_eq _ _ _ ▸ hh)
+    dsimp only
+    rw [withHints_eq (by simpa using hsz)]
+
 /-- **The pass on one function**, for the kernel: `emitFn`'s code where no `HeapBuf` is late, else
-`hoistFn`. -/
+`hoistFnR`. -/
 def hoistFnK (argCells : Nat) (pf : PFn) : Except String Lowered :=
-  if lateFreeK pf then .ok (emitFn pf).1 else hoistFn argCells pf
+  if lateFreeK pf then .ok (emitFn pf).1 else hoistFnR argCells pf
 
 /-- **`hoistFnK` is `hoistFn`.** -/
 theorem hoistFnK_eq (argCells : Nat) (pf : PFn) : hoistFnK argCells pf = hoistFn argCells pf := by
   unfold hoistFnK
   split
   · next h => exact (hoistFn_of_lateFree h).symm
-  · rfl
+  · exact hoistFnR_eq argCells pf
 
 end
 end LeanVM.Compiler
