@@ -7499,7 +7499,9 @@ A pack's module of a small family costs Lake and `lean` a fixed price, its impor
 its pack's part. The families `groupedFams` are written by groups of packs, as `scripts/genfiles.py`'s `group_packs`
 writes the core route's: pack `dir`'s part of family `fam` sits in `Pack/«G<i>»/<fam>.lean`, `i` its `packGroup`, so
 an edit to a function rebuilds its group's importers, which its group's modules of the core route rebuild already; so
-does a pack's sharing checks when they fit one module (`Shared0`, no `Shared1`), in `Pack/«G<i>»/Shared.lean`. -/
+does a pack's sharing checks when they fit one module (`Shared0`, no `Shared1`), in `Pack/«G<i>»/Shared.lean`. The
+columnar atom checks' chunks (`Cols/K<c>`, a large function's `Cols/GK<j>_<c>`) go two to a module (`Cols/KM<c/2>`,
+`Cols/GKM<j>_<c/2>`): each its own declarations, the kernel's memory by declaration. -/
 
 /-- The families written by groups of packs. -/
 def groupedFams : List String := ["Sig", "Layout", "Local", "Cplc", "CplcOk", "CplcSk", "CplcSkFn"]
@@ -7532,6 +7534,11 @@ def packTarget? (paths : List System.FilePath) (dir fam : String) : Option (Stri
   if dir.startsWith "G" && (dir.drop 1).all Char.isDigit then none
   else if groupedFams.contains fam then some (packGroup dir, fam)
   else if fam == "Shared0" && !paths.contains (packPath dir "Shared1") then some (packGroup dir, "Shared")
+  else if dir == "Cols" && fam.startsWith "K" then ((fam.drop 1).toString.toNat?).map fun c => ("Cols", s!"KM{c / 2}")
+  else if dir == "Cols" && fam.startsWith "GK" then
+    match ((fam.drop 2).toString.splitOn "_").map String.toNat? with
+    | [some j, some c] => some ("Cols", s!"GKM{j}_{c / 2}")
+    | _ => none
   else none
 
 /-- `fs` with the modules of the families `groupedFams`, and the packs' single sharing modules, merged by group: each
@@ -7603,6 +7610,7 @@ def existing : IO (List System.FilePath) := do
                 gen "CplcSk" e.fileName || gen "CplcOk" e.fileName ||
                 gen "W" e.fileName || gen "K" e.fileName || gen "GW" e.fileName || gen "GC" e.fileName || gen "GP" e.fileName ||
                 gen "GK" e.fileName || gen "GL" e.fileName || gen "GR" e.fileName || gen "GU" e.fileName ||
+                gen "KM" e.fileName || gen "GKM" e.fileName ||
                 gen "Cells" e.fileName || gen "Checked" e.fileName || gen "Shared" e.fileName then
               fs := fs.push e.path
   return old ++ fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||
