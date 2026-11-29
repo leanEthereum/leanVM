@@ -528,14 +528,35 @@ theorem nodeFacts_allAt {r : Ref} (hr : r.Ok) {hc : String → HCert} {xcOf : St
       simp only [ghostsOf, ht, hmain, List.isEmpty_nil, Bool.cond_true, hd, List.map_nil]
     | phantom => simp only [ghostsOf, ht]
 
+/-- **A root needing only the public words**: its precondition cells constants `g^0` or `g^1`, no run, pointer
+fact or pointer run. -/
+theorem root_of_pub {P : Core.Program} {rd : Reader} {hc : String → HCert} {f : String} {σ : Val}
+    {bufs : List ℕ} {kids : List Tree} (h1 : ∀ c ∈ (hc f).sig.pre, c.bases = [] ∧ c.off < 2)
+    (h2 : (hc f).sig.preR = []) (h3 : (hc f).sig.preP = []) (h4 : (hc f).sig.prePR = []) :
+    ∀ x, (HeapModed.certSpec P rd hc).Pre [] (.node f σ bufs kids) x → Memory.Written [] x := by
+  rintro x ⟨fn, -, hx⟩
+  simp only [CoreMode.PreSet, CoreMode.SigSet, CoreMode.PtrSigSet, h2, h3, h4, List.not_mem_nil, false_and,
+    exists_false, or_false] at hx
+  obtain ⟨c, hc, rfl⟩ := hx
+  obtain ⟨hb, hoff⟩ := h1 c hc
+  have ha : c.addrW (slotW (fn.params.map σ ++ [])) = addressOfIndex c.off := by
+    unfold CoreMode.CCell.addrW CoreMode.CCell.valW
+    rw [hb]
+    simp [CoreMode.prodW]
+  rw [ha]
+  rcases (show c.off = 0 ∨ c.off = 1 by omega) with h | h
+  · exact Or.inl (by rw [h])
+  · exact Or.inr (Or.inl (by rw [h]))
+
 /-- **The honest tree is moded** (`HeapModed.moded_of_certs`): every function's heap certificate checked
-(`CertOk`) and its families' checks passing (`famB`), `main` with no precondition and no own parameter word. -/
+(`CertOk`) and its families' checks passing (`famB`), `main` needing only the public words and naming no own
+parameter word. -/
 theorem moded_of_ref {r : Ref} (hr : r.Ok) {hc : String → HCert} {pows : String → Exec.PowTree}
     {csigs : String → List (String × HSig)} {xcOf : String → List ℕ}
     (hcert : ∀ f fn, coreProgram.find? f = some fn → HeapModed.CertOk (pows f) hc (csigs f) f fn)
     (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) f fn = true)
-    (hgw : (hc "main").sig.gw = []) (h1 : (hc "main").sig.pre = []) (h2 : (hc "main").sig.preR = [])
-    (h3 : (hc "main").sig.preP = []) (h4 : (hc "main").sig.prePR = []) :
+    (hgw : (hc "main").sig.gw = []) (h1 : ∀ c ∈ (hc "main").sig.pre, c.bases = [] ∧ c.off < 2)
+    (h2 : (hc "main").sig.preR = []) (h3 : (hc "main").sig.preP = []) (h4 : (hc "main").sig.prePR = []) :
     r.T.Moded coreProgram := by
   refine HeapModed.moded_of_certs hcert hr.valid (nodeFacts_allAt hr hok hgw) ?_
   have hn := hr.name
@@ -544,7 +565,7 @@ theorem moded_of_ref {r : Ref} (hr : r.Ok) {hc : String → HCert} {pows : Strin
   | node f σ bufs kids =>
     rw [ht] at hn
     obtain rfl : f = "main" := hn
-    exact HeapModed.root_of_noPre h1 h2 h3 h4
+    exact root_of_pub h1 h2 h3 h4
   | phantom => rw [ht] at hv; exact hv.elim
 
 end
