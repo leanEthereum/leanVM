@@ -212,7 +212,8 @@ class Packs:
             'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
             '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices &&\n'
             '      Check.staticAll core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
-                '      Emit.arityOk core %s) = true := by\n' % self.sigs(k) +
+                '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true := by\n'
+                % self.sigs(k) +
             '  obtain ⟨h1, h2⟩ := Emit.emitOk_of_wins emit_wins (Emit.windows_flatten _ _).symm\n'
             '    (Emit.windows_flatten _ _).symm (by decide) (by decide) (by decide +kernel)\n'
             '  rw [h1, Bool.true_and]\n  unfold Emit.tablesOk\n  rw [h2]\n  decide +kernel\n\n' + end)
@@ -224,8 +225,9 @@ class Packs:
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
                 '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices &&\n'
                 '      Check.staticAll core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
-                '      Emit.arityOk core %s) = true := by\n' % self.sigs(k) +
-                '  decide +kernel\n\n'
+                '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true :=\n'
+                % self.sigs(k) +
+                '  Emit.emitOk_and_of (fresh := false) (by decide +kernel) (by decide +kernel)\n\n'
                 'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
 
     def files(self):
@@ -256,11 +258,12 @@ class Packs:
             for m, ks in enumerate(groups):
                 mod = 'LeanVM.Guest.Pack.«%s».Emit%d' % (pack, m)
                 text = (header(mod, 'The verified emitter\'s choices and checks of compiled functions %s.' % names(ks)) +
-                        'public import LeanVM.Guest.Emit.Check\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n'
+                        'public import LeanVM.Guest.Emit.EmitK\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n'
                         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
                         ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
                         'meta import LeanVM.Guest.DataLit\n\n'
-                        'set_option maxRecDepth 100000\nset_option linter.all false\n\nset_option Elab.async false\n\n' +
+                        'set_option maxRecDepth 100000\nset_option maxHeartbeats 0\nset_option linter.all false\n\n'
+                        'set_option Elab.async false\n\n' +
                         ''.join(self.fn_text(k) for k in ks))
                 out[os.path.join(GUEST, 'Pack', pack, 'Emit%d.lean' % m)] = text
                 for k in ks:
