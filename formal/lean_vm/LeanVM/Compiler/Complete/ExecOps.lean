@@ -82,11 +82,11 @@ theorem ts_op (hX : X.Ok) (hop : OpTrackedStmt) (ck : List (Opcode → ℕ)) (fi
   have hpk := hp.atoms
   have hres : st.res = true → st'.res = true := fun r => (hb.2 r).2
   refine T.mono (fun a' h' => ?_) (fun d f a' h' => ?_) (fun _ h => h.elim) (fun _ h => h.elim)
-  · refine ⟨rfl, ⟨as0 ++ as, by simp [opsS]⟩, en ++ as.map .atom, nc, ⟨?_, ?_, ?_⟩, hpk, h'.1⟩
+  · refine ⟨rfl, ⟨as0 ++ as, by simp [opsS]⟩, en ++ as.map .atom, nc, ⟨?_, ?_, ?_, hA.lastU⟩, hpk, h'.1⟩
     · rw [← nxtOf_add]; exact h'.2
     · rw [calls_atomsEv]; exact hA.calls
     · exact fun h => hres (hA.res h)
-  · refine ⟨rfl, en ++ as.map .atom, nc, ⟨?_, ?_, ?_⟩, hpk, h'.1⟩
+  · refine ⟨rfl, en ++ as.map .atom, nc, ⟨?_, ?_, ?_, hA.lastU⟩, hpk, h'.1⟩
     · rw [← nxtOf_add]; exact h'.2
     · rw [calls_atomsEv]; exact hA.calls
     · exact fun h => hres (hA.res h)

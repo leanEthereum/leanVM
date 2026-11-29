@@ -89,8 +89,27 @@ theorem nxtOf_post (hX : X.Ok) (hlp : X.W.core.loop X.f = false) {nc : ℕ} (hn 
     X.nxtOf X.bufs.length nc = X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop) := by
   subst hn
   rw [hX.node, total_node, block_node, totalKids_eq_sum]
-  simp only [nxtOf, nodeBlock, hlp, Bool.false_eq_true, ↓reduceIte, add_zero, List.take_length]
+  simp only [nxtOf, kidsB, nodeBlock, hlp, Bool.false_eq_true, ↓reduceIte, add_zero, List.take_length]
   omega
+
+/-- **A loop helper past all its callees, its last one reserving what its subtree takes** (a
+phantom): the bump pointer past its `HeapBuf`s and callees but the last is past its subtree's words
+but its block. -/
+theorem nxtOf_post_loop (hX : X.Ok) (hlp : X.W.core.loop X.f = true) {nc : ℕ} (hn : X.kids.length = nc)
+    (hlast : ∀ k ∈ X.kids.getLast?, k.block X.W.fsB X.W.core.loop = k.total X.W.fsB) :
+    X.nxtOf X.bufs.length nc = X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop) := by
+  subst hn
+  rw [hX.node, total_node, block_node, totalKids_eq_sum]
+  simp only [nxtOf, kidsB, nodeBlock, hlp, ↓reduceIte, List.take_length]
+  rcases List.eq_nil_or_concat X.kids with h | ⟨l, k, h⟩
+  · rw [h]; simp [lastBlock]
+  · have hk := hlast k (by rw [h]; simp)
+    rw [h, List.concat_eq_append, List.dropLast_concat,
+      List.take_of_length_le (show l.length ≤ (l ++ [k]).length by simp)]
+    simp only [List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons,
+      List.sum_nil, lastBlock, List.getLast?_concat, Option.map_some, Option.getD_some, Tree.sz]
+    rw [hk]
+    omega
 
 end IW
 

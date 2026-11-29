@@ -267,8 +267,9 @@ theorem tgt_land (hX : X.Ok) {q pc' fp' : ℕ} (hq : X.pc0 + q < X.C.ops.size)
 theorem ts_ret (X : IW) (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt) (ck : List (Opcode → ℕ))
     (kret khalt : Prop) (hret : kret → ∃ rpc rfp, retRegs X.L (addressOfIndex X.fp) =
       some ⟨g ^ rpc, g ^ rfp⟩ ∧ rpc < X.C.ops.size ∧ rfp < maxCells)
-    (hnx : X.nxtOf X.bufs.length (calls X.es).length =
-      X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))
+    (hnx : (X.W.core.loop X.f = true → ∀ c ∈ (calls X.es).getLast?, c.taken = false) →
+      X.nxtOf X.bufs.length (calls X.es).length =
+        X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))
     (hrc : ∀ k (hk : k < X.vs.length), cellP X.pf.locs X.vs[k] = some (2 + X.tf.core.params.length + k))
     (hh : List LHint) (one : Cell) :
     X.TS ck X.Fin kret khalt (.ret hh one) := by
@@ -320,7 +321,7 @@ theorem ts_ret (X : IW) (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt
         simp only [Out.pre, List.append_nil] at hpk
         refine ⟨1, pc', fp', a2, hseg, hg2, Or.inr (Or.inr (Or.inl ⟨by rw [hrr, e1, e2], hk, ?_⟩))⟩
         have hAt : X.At X.es X.bufs.length nc st2 a2 := by
-          refine ⟨?_, ?_, ?_⟩
+          refine ⟨?_, ?_, ?_, hA.lastU⟩
           · have e3 : nb + (IW.bufsOf (hintsAt X.cx pos)).length = X.bufs.length := by
               simpa [hFp, pbS, bufsAt] using hlen
             rw [← hpk.1, ← e3, ← nxtOf_add]
@@ -329,7 +330,8 @@ theorem ts_ret (X : IW) (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt
           · intro h
             exact ((fireH_bq h2).2 ((hbd.2 (hA.res h)).2)).2
         exact IW.fin_of_at (X := X) hX hAt (by rw [← hpk.2]; exact hcnd.1.2)
-          (by rw [(fireH_cur h2).1]; exact drain_cur h1) (by rw [← hAt.calls]; exact hnx) hrc
+          (by rw [(fireH_cur h2).1]; exact drain_cur h1)
+          (by rw [← hAt.calls]; exact hnx fun hl => hAt.lastU hl hAt.calls.symm) hrc
     · cases hc
   · cases hc
 

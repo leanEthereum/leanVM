@@ -85,16 +85,18 @@ def CtlStmt : Prop :=
       (stages : List (List (List PStmt))),
       (∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin (X.f ≠ "main") (X.f = "main") pa) →
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.chain h join x entry one sfp firsts stages)) ∧
-    (∀ (h : List LHint) (c : CallSite), X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.call h c)) ∧
+    (∀ (h : List LHint) (c : CallSite), c ∈ callSites X.pf.fn.body →
+      X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.call h c)) ∧
     (∀ (h : List LHint) (callee : String) (nfp entry oc one : Cell) (args : List Cell)
       (consts : List (ℕ × ℕ × ℕ)),
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.loopNext h callee nfp entry oc one args consts)) ∧
     (∀ (h : List LHint) (callees : List String) (nfp joinCell x entry one : Cell) (first : ℕ)
-      (args rets : List Cell),
+      (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main")
         (.dispatch h callees nfp joinCell x entry one first args rets)) ∧
-    (X.W.core.loop X.f = true → X.nxtOf X.bufs.length (calls X.es).length =
-      X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))
+    (X.W.core.loop X.f = true → (∀ c ∈ (calls X.es).getLast?, c.taken = false) →
+      X.nxtOf X.bufs.length (calls X.es).length =
+        X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))
 
 end
 end LeanVM.Compiler.Complete

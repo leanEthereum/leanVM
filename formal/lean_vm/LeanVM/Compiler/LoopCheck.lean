@@ -143,9 +143,12 @@ def loopFnB (lps : Loops) (tf : TracedFn) : Bool :=
     | none => false
 
 /-- **The loop counts of a placement** `pf` of `tf`, for the loop table `lps`: its call sites'
-counts are their callees' runs (`siteOk`), its dispatches call no loop helper (`dispatchOk`). -/
+counts are their callees' runs (`siteOk`), its dispatches call no loop helper (`dispatchOk`), and
+no call site or dispatch names the function itself (a loop helper's closing call is no call
+site). -/
 def loopB (lps : Loops) (tf : TracedFn) (pf : Placed) : Bool :=
-  (callSites pf.fn.body).all (siteOk lps tf.core.body) && (dispatchSites pf.fn.body).all dispatchOk
+  (callSites pf.fn.body).all (fun cs => siteOk lps tf.core.body cs && cs.callee != tf.core.name) &&
+    (dispatchSites pf.fn.body).all (fun d => dispatchOk d && !d.1.contains tf.core.name)
 
 end
 end LeanVM.Compiler.Complete
