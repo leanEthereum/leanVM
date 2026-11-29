@@ -11,6 +11,7 @@ public import X86.Pilot.Block
 public import X86.Pilot.Twiddle
 public import X86.Pilot.GkrKnown
 public import X86.Pilot.HashScalars
+public import X86.Pilot.Along
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -100,6 +101,11 @@ theorem gkrKnown [Host] (h : Host.prog = X86.Code.prog) :
 theorem hashToScalars [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Merkle_hash_to_scalars.offset) HashScalars.Pre HashScalars.Post :=
   HashScalars.spec (X86.Code.F.Merkle_hash_to_scalars.placed h)
+
+/-- `keccak_gkr::kernels::along`, a Keccak position along its row: its contract at its address in the program. -/
+theorem along [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Kernels_along.offset) Along.Pre Along.Post :=
+  Along.spec (X86.Code.F.Kernels_along.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
