@@ -9,7 +9,7 @@
 #   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
 #   scripts/regen-guest.sh --early 'T ...' # build the early part of targets T too (`tools/early.py`, with `pre2`)
 #
-# Run from anywhere; it works in lean_vm. Each step's generator reads only what the steps before it
+# Run from anywhere; it works in aggregation. Each step's generator reads only what the steps before it
 # wrote, so a step that fails names what to fix before the rest can run, and `--from` resumes there.
 # Writing, the parts whose inputs are written run at once (`after_<part>`, below).
 # `--check` writes nothing, so every generator reads the tree as it is: the export and the Lean builds
@@ -414,7 +414,7 @@ if [ ${#check[@]} -eq 0 ]; then
     echo "error: failed: ${failed[*]}" >&2
     exit 1
   fi
-  step "done: adapt the proofs guest-changes listed, then python3 -I ../lake-build.py . LeanVM LeanVMTests (formal/AGENTS.md, Changing the spec)"
+  step "done: adapt the proofs guest-changes listed, then python3 -I ../lake-build.py . AggregationProofs AggregationTests (formal/AGENTS.md, Changing the spec)"
   exit 0
 fi
 
@@ -449,7 +449,7 @@ fi
 built=1
 [ -z "$lean_done" ] || touch "$lean_done"
 run_parts "${parts[@]}"
-# every generated module but the export's marked (`LeanVM/Generated.lean`): no linter runs on it
+# every generated module but the export's marked (`../isa/LeanVM/Generated.lean`): no linter runs on it
 step "marks: every generated module says generated_module (scripts/genfiles.py --unmarked)"
 python3 -I scripts/genfiles.py --unmarked || failed+=(marks)
 if [ ${#failed[@]} -gt 0 ]; then

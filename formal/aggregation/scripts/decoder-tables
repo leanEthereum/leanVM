@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write lean_vm/LeanVM/Cost/Decoder/GuestTables.lean: the guest decoder's literal tables.
+"""Write aggregation/LeanVM/Cost/Decoder/GuestTables.lean: the guest decoder's literal tables.
 
 For each compiled function `j < nFns`: its entry pc (`(fnOf j).entryPc`), its number of arguments
 (`(coreOf j).params.length`), of return words (`(certOf j).nret`), and its certificate's frame
@@ -10,7 +10,7 @@ the generated sources (the core IR through `scripts/coredata.py`, `Data/Cert.lea
 `lake env lean scripts/decoder-tables-entries.lean` prints after `lake build LeanVM.Guest.Glob`, as
 `scripts/regen-guest.sh` runs it, or `decoder-tables-inputs.lean` once the tables are built);
 `Cost/Decoder/GuestTablesCheck.lean` proves the tables equal to their definitions in the kernel.
-`python3 -I scripts/decoder-tables --entries FILE`, from any directory (the paths are lean_vm's);
+`python3 -I scripts/decoder-tables --entries FILE`, from any directory (the paths are aggregation's);
 `--check` fails when the file differs (`check-all.sh` and the CI run it).
 """
 import argparse, glob, os, re, sys

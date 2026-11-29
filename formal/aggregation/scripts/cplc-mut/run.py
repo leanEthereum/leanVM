@@ -18,7 +18,7 @@ those not declared neutral first (`GAP?`); the exit status is `1` when there is 
 
 `default` samples a large table's records (the first and last two, the first of each kind), `full` takes every one,
 `fixed` every seventh mutant of `default` on the first three functions, for the gate. The functions are each statement
-kind's smallest with a certificate (`default_fns`). Run from `formal/lean_vm` after
+kind's smallest with a certificate (`default_fns`). Run from `formal/aggregation` after
 `lake exe guest-cert`; a function must be checked in one piece.
 """
 import argparse

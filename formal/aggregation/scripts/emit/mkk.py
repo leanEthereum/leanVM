@@ -13,7 +13,7 @@ Every copy reads cells through a cell function `cl` where the emitter reads `cel
 (the walks on the recursor and their equality with the emitter, `walkL_eq`) is written by hand; so are
 `EmitKH.lean`'s `sIteH`, `sMatchH` and `aConsH`, the handlers with a companion state.
 
-Usage (from `formal/lean_vm`, or anywhere):
+Usage (from `formal/aggregation`, or anywhere):
 
   python3 -I scripts/emit/mkk.py           # rewrite the region in place
   python3 -I scripts/emit/mkk.py --check   # write nothing; exit 1 if the region differs from what Emit.lean gives
@@ -212,7 +212,7 @@ def main(argv):
         return 0
     if check:
         print('error: %s is stale: its handlers differ from Emit.lean\'s cases; regenerate with '
-              '`python3 -I scripts/emit/mkk.py` (from formal/lean_vm)' % rel, file=sys.stderr)
+              '`python3 -I scripts/emit/mkk.py` (from formal/aggregation)' % rel, file=sys.stderr)
         return 1
     with open(EMITK, 'w') as f:
         f.write(new)

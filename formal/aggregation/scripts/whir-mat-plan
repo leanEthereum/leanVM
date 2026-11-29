@@ -2,7 +2,7 @@
 """Write `LeanVM/Guest/B1/Whir/MatPlan.lean`: the compiler's choice of source for each shifted
 pointer `open_stacked__L{m}` materializes from an earlier one (`materialize`, Guest/Expand.lean:
 from the nearest earlier materialization whose distance is a constant already set). Read from the
-core IR (`guest-core --show`), run from `lean_vm` after `lake build guest-core`:
+core IR (`guest-core --show`), run from `aggregation` after `lake build guest-core`:
 
     python3 -I scripts/whir-mat-plan [--check]
 

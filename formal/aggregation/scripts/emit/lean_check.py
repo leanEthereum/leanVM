@@ -1,6 +1,6 @@
 """The Lean emitter's check of the choices `gen.py` writes, test-only and outside the build: for each pack, a file
 stating `Emit.emitOk` (and `tablesOk`) of each of its functions at its choices, decided by the kernel
-(`decide +kernel`), compiled by `lean` against an existing build of `lean_vm` (`LEAN_PATH`, with
+(`decide +kernel`), compiled by `lean` against an existing build of `aggregation` (`LEAN_PATH`, with
 `LeanVM.Guest.Emit.*` built). Prints the functions whose check fails. A function `conform.py` puts on the local pass
 (a selector `Emit.selOk` does not bound) is left out and counted apart.
 

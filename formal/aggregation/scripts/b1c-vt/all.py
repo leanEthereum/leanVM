@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write every module `scripts/b1c-vt` generates from `verify_tables`' core IR and the guest's
 constants: `LeanVM/Guest/B1/Tables/Vt/*` (the templates `FormsT*`, `SortT`, `SharedT`, the totals,
-the selectors, the forms' data) and their completeness twins in `Tables/VtC/`. Run from `lean_vm`
+the selectors, the forms' data) and their completeness twins in `Tables/VtC/`. Run from `aggregation`
 after `guest-core` (`regen-guest.sh`, step `vt`):
 
     python3 -I scripts/b1c-vt/all.py [--check]

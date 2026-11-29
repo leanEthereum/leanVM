@@ -20,7 +20,7 @@ function over `BUDGET` has its own,
 `GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks, of about `PIECES` units), `Pre.lean`
 (the checks of its data alone, beside the pieces) and `Ok.lean` (the chain).
 
-Usage (from formal/lean_vm): python3 -I scripts/core-mode/heaploc.py [--check] [--scan] [--fn NAME,...]
+Usage (from formal/aggregation): python3 -I scripts/core-mode/heaploc.py [--check] [--scan] [--fn NAME,...]
 [--pack PACK,...] (`--fn` and `--pack` write the modules of those functions' groups of packs only, removing none)
 """
 import bisect

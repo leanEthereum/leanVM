@@ -2,7 +2,7 @@
 
 Goal: replace the per-function translation validation of the guest's bytecode against its core IR (several families of generated kernel checks, each re-deriving what the compiler did) with one emitter, `Emit.emit`, written once in Lean, proved once, and checked per function by one lockstep `decide +kernel` of `code = emit core choices`. The proofs downstream (`Sound`, `B2`, `B2Final`, `End`, the core route's assembly) keep their statements: the emitter's theorems target the interfaces they already read.
 
-Interface: `formal/lean_vm/LeanVM/Guest/Emit/` (branch `local-emit`, commit `78742d27e8`, on `f5921ebe87`). It builds, with no `sorry`.
+Interface: `formal/aggregation/LeanVM/Guest/Emit/` (branch `local-emit`, commit `78742d27e8`, on `f5921ebe87`). It builds, with no `sorry`.
 
 | module | holds | imports program data |
 | --- | --- | --- |
@@ -139,7 +139,7 @@ Each track works on its own branch from `local-emit`, in its own worktree on h3 
   - `Emit/Emit.lean`: its rule bodies. A shape change is a new `form` bit, announced.
   - `Emit/Chain.lean`: new; chained `match`es (`lower_match_dispatch`'s `chain_next`/`chain_in`). It is called from `emitS`'s `match_` case under a new `form` bit.
   - `crates/zkdsl_compiler`: an `emit_choices` export. Choices are best taken from the lowering itself: each `LInstr` tagged with its core statement, the scope's lazily set cells, the backpatched targets.
-  - `formal/lean_vm/scripts/emit/choices.py` (or a `guest-export` mode): writes `Guest/Data/Emit/<k>.json`.
+  - `formal/aggregation/scripts/emit/choices.py` (or a `guest-export` mode): writes `Guest/Data/Emit/<k>.json`.
   - `formal/lean_vm/cli/EmitConform.lean`: `lake exe emit-conform` runs `emitOk`, `tablesOk` and `freshOk`, compiled (`#eval` speed, not the kernel), on all 1,345 functions. On a mismatch it prints the first differing offset, the statement and its site.
 - **Known gaps to close:**
   - chained `match`es (`main_loop2`);

@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 ROOT = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
 # The statement's generated data, where `guest-export` writes the advice (`Statement/Data/AdviceHints*.lean`).
-STATEMENT_DATA = os.path.join(LEAN_VM, '..', 'Statement', 'Data')
+STATEMENT_DATA = os.path.join(LEAN_VM, 'Statement', 'Data')
 
 
 def _halt():

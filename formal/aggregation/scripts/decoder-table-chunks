@@ -19,7 +19,7 @@ Input: the rows' lengths (`--row-lengths FILE`, `guestLocsList.map List.length`)
 `rows: …` that `lake env lean scripts/decoder-tables-inputs.lean` prints after `lake build` (a
 plain `#eval` elides a long list, and `lake env` does not rebuild a stale `GuestTables`). Every
 packed number is below `2^64` (one limb), so a group's size is its longest row's length and one.
-Run after `scripts/decoder-tables`, from any directory (the paths are lean_vm's);
+Run after `scripts/decoder-tables`, from any directory (the paths are aggregation's);
 `--check` fails when a file differs, is missing, or is one the tables no longer have
 (`check-all.sh` and the CI run it).
 """

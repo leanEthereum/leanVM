@@ -13,7 +13,7 @@ By groups of packs (`genfiles.pack_module`):
 
 An added or removed function renumbers `j` and moves the jump table's slots here only.
 
-usage (from formal/lean_vm): python3 -I scripts/core-mode/glue.py [--check]
+usage (from formal/aggregation): python3 -I scripts/core-mode/glue.py [--check]
 """
 import sys, os, re, glob
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -24,7 +24,7 @@ import compiled as C  # noqa: E402
 
 LV = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 GUEST = os.path.join(LV, 'LeanVM', 'Guest')
-STMT = os.path.join(LV, '..', 'Statement', 'Data')
+STMT = os.path.join(LV, 'Statement', 'Data')
 
 
 header = genfiles.header('core-mode/glue.py')

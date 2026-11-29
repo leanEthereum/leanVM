@@ -33,7 +33,7 @@ def header(script):
 
 
 def mark(text):
-    """A generated module's text with `generated_module` after its imports (`LeanVM/Generated.lean`, whose `mark` the
+    """A generated module's text with `generated_module` after its imports (`../isa/LeanVM/Generated.lean`, whose `mark` the
     Lean generators use): no linter runs on the rest of it."""
     lines = text.split('\n')
     if 'module' not in lines or 'generated_module' in lines:
@@ -168,7 +168,7 @@ def fail_if_stale(stale, check, root=None, limit=None):
 
 
 def unmarked(root='.'):
-    """The generated Lean modules under `root` (lean_vm: `LeanVM/`, `tests/`; those git ignores) that are not marked
+    """The generated Lean modules under `root` (aggregation: `LeanVM/`, `tests/`; those git ignores) that are not marked
     (`mark`), but the export's, which `guest-export` writes; a file outside the module system (no `module` line, as
     `Cost/DecoderTablesFirewall.lean`) cannot be."""
     import subprocess
@@ -186,7 +186,7 @@ def unmarked(root='.'):
 
 
 if __name__ == '__main__':
-    # `python3 -I scripts/genfiles.py --unmarked`, from lean_vm: fail naming each generated module not marked
+    # `python3 -I scripts/genfiles.py --unmarked`, from aggregation: fail naming each generated module not marked
     if sys.argv[1:] != ['--unmarked']:
         sys.exit('usage: python3 -I scripts/genfiles.py --unmarked')
     bad = unmarked()

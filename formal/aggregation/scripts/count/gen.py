@@ -2,7 +2,7 @@
 
     python3 -I scripts/count/gen.py LEAN_VM CMD [--cache DIR]
 
-`LEAN_VM` is the `lean_vm` directory; the data is read from `LeanVM/Guest/Data/` and the modules
+`LEAN_VM` is the `aggregation` directory; the data is read from `LeanVM/Guest/Data/` and the modules
 written under `LeanVM/Guest/`. `CMD` is one of
 
 * `report`: the coverage, per family, and the bounds of the entry function's callees and its loops';
@@ -95,7 +95,7 @@ class G:
         self.jt_sets = int(re.search(r'⟨"__jump_tables", 0, (\d+),', bc).group(1))
         self.jt_base = self.fsz[1]
         first = re.search(r'def f0c0 : List OffsetInstruction := \[\s*\.set (\d+) ',
-                          open(os.path.join(lv, '..', 'Statement', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
+                          open(os.path.join(lv, 'Statement', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
         assert first and int(first.group(1)) == self.jt_base, \
             'the jump table does not start at the entry function\'s frame size'
         self.main_frame = self.jt_base + self.jt_sets

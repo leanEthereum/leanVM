@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prove small guest programs with the leanVM Rust prover and write each proof in the formats the
-# verifiers read (the Lean verifier, `cli/LeanvmVerify.lean`; `crates/verifier`'s `Proof`, as
+# verifiers read (the Lean verifier, `../snark/cli/LeanvmVerify.lean`; `crates/verifier`'s `Proof`, as
 # `scripts/rust-verifier-cli` reads it; `crates/verifier/src/wire.rs`, `Proof::to_bytes`).
 #
 # Usage: scripts/export-rust.sh fixtures|traces <output dir> [--corpus]
@@ -52,7 +52,7 @@ checkout="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
-scripts="$checkout/formal/lean_vm/scripts"
+scripts="$checkout/formal/aggregation/scripts"
 
 # The crate is `scripts/export-rust`.
 cargo run --quiet --release --manifest-path "$scripts/export-rust/Cargo.toml" -- "$checkout" "$mode" "$out" ${3:+"$3"}

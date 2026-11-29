@@ -98,7 +98,7 @@ def pow_table():
 
 
 def jump_table(pows):
-    t = ''.join(open(p, encoding='utf-8').read() for p in sorted(glob.glob(data.LEAN_VM + '/../Statement/Data/Bytecode*.lean')))
+    t = ''.join(open(p, encoding='utf-8').read() for p in sorted(glob.glob(data.LEAN_VM + '/Statement/Data/Bytecode*.lean')))
     ds = defs(t)
     env = lambda n: parse(ds[n])
     jt = {}

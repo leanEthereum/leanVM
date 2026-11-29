@@ -1,7 +1,7 @@
 """Check the exported Lean bytecode against leanVM's own disassembly of the deployed guest.
 
-Usage: python3 -I roundtrip.py <lean_vm dir> <disasm.txt>, the dump from
-`DBG_DISASM=<disasm.txt> guest-export <lean_vm dir> --check`.
+Usage: python3 -I roundtrip.py <aggregation dir> <disasm.txt>, the dump from
+`DBG_DISASM=<disasm.txt> guest-export <aggregation dir> --check`.
 
 Parses `Statement/Data/Bytecode*.lean` (every block, and the statement's `blocks`) and
 `LeanVM/Guest/Data/Functions.lean` (the function table over them), checks that the statement's blocks are
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 data, disasm = Path(sys.argv[1]), Path(sys.argv[2])
-bc = data / "../Statement/Data"
+bc = data / "Statement/Data"
 
 chunks = {}
 fns = []

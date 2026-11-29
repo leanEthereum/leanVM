@@ -27,7 +27,7 @@ call: its preconditions over the counter chained (the next one written by this i
 range, its term by the exit test, its guarantees by `retStay`. What no rule witnesses is a residual (`rules.py`) or
 stays uncovered (reported by class).
 
-usage (from formal/lean_vm): python3 -I scripts/core-mode/infer.py [--fn NAME] [--no-rules] [--json OUT]
+usage (from formal/aggregation): python3 -I scripts/core-mode/infer.py [--fn NAME] [--no-rules] [--json OUT]
   [--emit DIR [--check]]
 """
 import sys, os, collections, contextlib, time
