@@ -2225,7 +2225,8 @@ class Function:
         self.units = sum(c.units for c in certs)
         self.ns = f'LeanVM.Guest.Fn.«{k}»'
         # a walk over several declarations reads the callees' signatures by their names' keys (`SigIx.lean`): the
-        # kernel shares nothing between declarations, and each would compare the callees' names as strings again
+        # kernel shares nothing between declarations, and each would compare the callees' names as strings again; a
+        # walk in one declaration scans the names (the keys' check would encode them all)
         self.names = list(names)
         self.keyed = bool(self.names) and sum(len(c.ps) for c in certs) > 1
         if self.keyed:

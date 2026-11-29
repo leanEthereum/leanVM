@@ -26,8 +26,9 @@ namespace LeanVM.Guest.CoreMode
 @[expose] public section
 
 /-- A byte list as a number: its bytes the base-256 digits, the first the least significant, under a top
-digit `1`. -/
-def bytesKey (l : List UInt8) : ℕ := l.foldr (fun b h ↦ h * 256 + b.toNat) 1
+digit `1`. By the recursor and `Nat.add`, `Nat.mul`, which the kernel takes in one step each. -/
+def bytesKey (l : List UInt8) : ℕ :=
+  List.rec (motive := fun _ ↦ ℕ) 1 (fun b _ h ↦ Nat.add (Nat.mul h 256) b.toNat) l
 
 /-- **A string's key**: its UTF-8 bytes as one number (`bytesKey`). -/
 def strKey (s : String) : ℕ := bytesKey s.toByteArray.data.toList
@@ -58,16 +59,20 @@ theorem strKey_inj {s t : String} (h : strKey s = strKey t) : s = t :=
 private theorem beq_strKey (s t : String) : Nat.beq (strKey s) (strKey t) = (s == t) :=
   Bool.eq_iff_iff.mpr (by rw [Nat.beq_eq, beq_iff_eq]; exact ⟨strKey_inj, congrArg strKey⟩)
 
-/-- The value of the first entry of `L` whose key (the entry of `K` at its position) is `k`. -/
-def lookupK {β : Type} (k : ℕ) : List ℕ → List (String × β) → Option β
-  | k' :: K, p :: L => bif Nat.beq k k' then some p.2 else lookupK k K L
-  | _, _ => none
+/-- The value of the first entry of `L` whose key (the entry of `K` at its position) is `k`, by the recursor. -/
+def lookupK {β : Type} (k : ℕ) (K : List ℕ) : List (String × β) → Option β :=
+  List.rec (motive := fun _ ↦ List (String × β) → Option β) (fun _ ↦ none)
+    (fun k' _ r L ↦ List.casesOn (motive := fun _ ↦ Option β) L none fun p L ↦
+      bif Nat.beq k k' then some p.2 else r L) K
+
+private theorem lookupK_cons {β : Type} (k k' : ℕ) (K : List ℕ) (p : String × β) (L : List (String × β)) :
+    lookupK k (k' :: K) (p :: L) = bif Nat.beq k k' then some p.2 else lookupK k K L := rfl
 
 private theorem lookupK_eq {β : Type} (g : String) :
     ∀ L : List (String × β), lookupK (strKey g) (L.map fun p ↦ strKey p.1) L = L.lookup g
   | [] => rfl
   | (n, G) :: L => by
-    rw [List.map_cons, lookupK, beq_strKey, lookupK_eq g L, List.lookup_cons]
+    rw [List.map_cons, lookupK_cons, beq_strKey, lookupK_eq g L, List.lookup_cons]
     cases g == n <;> rfl
 
 /-- **The callees' signatures by key**: the own signature `sig` at the key `own`, else the first entry of `L`
