@@ -76,6 +76,11 @@ fn ill_formed_calls_are_rejected_when_lowered() {
             "def main():\n    b = StackBuf(41)\n    hint_decompose_bits_exponent(b, GEN, 41)\n    return\n",
             "at most 40 bits",
         ),
+        // A start past `u32` became a runtime field value: `2^32` read as `GEN ** 32`, so the digits of `n >> 32`.
+        (
+            "def main():\n    d = StackBuf(2)\n    hint_decompose_digits_exponent(d, GEN ** 5, 8, 2, 4, 4294967296)\n    return\n",
+            "does not fit in u32",
+        ),
         // `at + count` wrapped to 1, and the windows were written below the buffer.
         (
             "def main():\n    b = StackBuf(1)\n    hint_windows_exponent(b, GEN, 0, 1, 2, 4294967295)\n    return\n",
