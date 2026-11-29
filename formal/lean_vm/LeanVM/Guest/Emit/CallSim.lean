@@ -32,8 +32,8 @@ reaches the state after it, but the emitter makes `ret []` follow it (`St.tail`,
 whose `kret []` the return to the caller gives.
 
 The callee's contract is `CalleeOk`: its precondition from the frame a call sets up is an explicit
-hypothesis (callee contracts are discharged by the local check in phase 1). The plumbing's run is
-`PlumbsSim`, a hypothesis until its step lemma lands.
+hypothesis (callee contracts are discharged by the local check in phase 1). A return's claim reads
+its continuation through a hook (`RetFacts`), which the final assembly discharges for `Local.RetW`.
 -/
 
 namespace LeanVM.Guest.EmitFacts
@@ -46,15 +46,6 @@ public section
 variable {E : Env}
 
 /-! ## The run through emitted instructions -/
-
-/-- The run at a state is at any state that keeps its output, offset, chain and scope. -/
-theorem Sim.keep {st st' : Emit.St} {k : ℕ} (h : Sim E st k) (hk : Keeps st st') (hs : st'.sc = st.sc) :
-    Sim E st' k := by
-  refine ⟨h.le, ?_, hs ▸ h.scope, by rw [hk.2.1, hk.1]; exact h.pc⟩
-  have := h.run
-  unfold RunAt at this ⊢
-  rw [hk.2.2.2, hk.2.1]
-  exact this
 
 /-- The run at the offset after a state's next instruction, which held, is at the state after it. -/
 theorem Sim.put_at {st : Emit.St} {k k' : ℕ} {i : EInstr} (h : Sim E st k) (hc : st.chain = [])
@@ -124,7 +115,7 @@ theorem chainOk_sim {s : Core.Stmt} (hs : ∀ x arms, s ≠ .match_ x arms) {st 
       have e : chainOk (.ret []) st = { st with tail := false } := need_eq h
       simp only [List.isEmpty_iff] at h
       rw [e]
-      exact ⟨hS.keep (keeps_withTail st false) rfl, h⟩
+      exact ⟨hS.keeps (keeps_withTail st false) rfl, h⟩
     | cons => exact plain rfl
   | _ => exact plain rfl
 
@@ -196,7 +187,7 @@ theorem callHead_sim (hE : EnvOk E) {form : ℕ} {f : String} {nfp en oc : ℕ} 
   have hc2 : s2.chain = [] := by rw [← hs2, put_chain]; exact hch
   rw [hs2] at hS2
   have hc3 : s3.chain = [] := by rw [← hs3, (keeps_freshW nfp s2).2.2.2]; exact hc2
-  have hS3 : Sim E s3 k2 := hs3 ▸ hS2.keep (keeps_freshW nfp s2) (keeps_sc_freshW nfp s2)
+  have hS3 : Sim E s3 k2 := hs3 ▸ hS2.keeps (keeps_freshW nfp s2) (keeps_sc_freshW nfp s2)
   obtain ⟨k4, hk4, hS4, hc4, hst⟩ := derefsFrom_sim hE nfp 2 args hS3 hc3 hA (hs4 ▸ g4)
   rw [hs4] at hS4 hc4
   cases hb : Nat.beq (Nat.land form 1) 1
@@ -280,11 +271,6 @@ theorem emitCall_sim (hE : EnvOk E) {form : ℕ} {f : String} {nfp en oc : ℕ} 
 
 /-! ## Plumbing, pops and the call's claim -/
 
-/-- **The run through plumbing** (the plumbing's step lemma, a hypothesis here). -/
-def PlumbsSim (E : Env) : Prop :=
-  ∀ (ps : List Plumb) (st fin : Emit.St) (k : ℕ), Sim E st k → st.chain = [] → Agrees E fin →
-    Grows (plumbs E.X ps st) fin → ∃ k', k' ≤ k ∧ Sim E (plumbs E.X ps st) k' ∧ (plumbs E.X ps st).chain = []
-
 /-- A state that emitted a `fail` agrees with no code. -/
 theorem push_fail_absurd {st : Emit.St} {w : ℕ} (hA : Agrees E (push (.fail w) st)) : False :=
   hA.no_fail w (by simp [push])
@@ -310,7 +296,7 @@ theorem map_σ (vs : List Core.V) : vs.map E.σ = (cellsOf E.loc vs).map (wd E.L
   rfl
 
 /-- **A call's claim**: its callee's contract given (`CalleeOk`), the plumbing's run. -/
-theorem stmtSim_call (hE : EnvOk E) (hpl : PlumbsSim E) {Kn : Prop} {f : String} {args rets : List Core.V}
+theorem stmtSim_call (hE : EnvOk E) {Kn : Prop} {f : String} {args rets : List Core.V}
     (hcal : CalleeOk E Kn f args.length rets.length) : StmtSim E Kn (.call f args rets) := by
   intro st k hKn hS hA N hN
   obtain ⟨P, Q, hspec, hrel, hpre⟩ := hcal
@@ -324,7 +310,9 @@ theorem stmtSim_call (hE : EnvOk E) (hpl : PlumbsSim E) {Kn : Prop} {f : String}
   dsimp only
   have hS0 : Sim E st0 k := by have := sim_pop hSc; rw [hp] at this; exact this
   have hc0 : st0.chain = [] := by have := (keeps_pop st').2.2.2; rw [hp] at this; exact this.trans hch
-  have hpl0 := hpl s.pre st0
+  have hpl0 : ∀ (fin : Emit.St) (k : ℕ), Sim E st0 k → st0.chain = [] → Agrees E fin →
+      Grows (plumbs E.X s.pre st0) fin → ∃ k' ≤ k, Sim E (plumbs E.X s.pre st0) k' ∧ (plumbs E.X s.pre st0).chain = [] :=
+    fun _ _ h hc ha hg ↦ sim_plumbs hE s.pre h hc ha hg
   generalize plumbs E.X s.pre st0 = st1 at hpl0
   cases hc : s.cells with
   | nil => intro hA; exact (push_fail_absurd hA).elim
@@ -379,8 +367,7 @@ theorem retCopy_sim (hE : EnvOk E) {one c o : ℕ} {st fin : Emit.St} {k : ℕ} 
     obtain ⟨k1, rfl, hh, hS1⟩ := sim_put hE rfl hA hg hS hch
     have hone := wd_one (hS.scope.one h1)
     refine ⟨k1, by omega, hS1, by rw [put_chain]; exact hch, ?_⟩
-    have hh' : wd E.L E.fp o = wd E.L E.fp c * wd E.L E.fp one := hh
-    rw [hh', hone, mul_one]
+    rw [wd_mul (pc := E.X.entry + st.pc) hh, hone, mul_one]
   · rw [Bool.cond_true]
     exact ⟨k, le_rfl, hS, hch, by rw [Nat.eq_of_beq_eq_true hb]⟩
 
@@ -401,12 +388,19 @@ theorem retCopies_sim (hE : EnvOk E) (one : ℕ) : ∀ (o : ℕ) (cs : List ℕ)
     refine ⟨k2, by omega, hS2, hc2, ?_⟩
     rw [List.map_cons, List.length_cons, frameWords_succ, hw, hws]
 
-/-- **A return's claim**, outside `main`: the returned words are the frame's from `2 + np`, and the
-run, taking the `JUMP` to the frame's return registers with fewer steps than `Kb`, gives `kret` of
-them (`Local.RetW`: the words the return area's, back to the caller, the bounds after). -/
-theorem stmtSim_ret (hE : EnvOk E) (hpl : PlumbsSim E) (hmain : E.X.main = false) {Kn : Prop} {vs : List Core.V}
-    (hkret : ∀ k' < E.Kb, ∀ r, retRegs E.L E.fp = some r → SafeReached guestProgram E.L k' r →
-      E.kret (frameWords E.L E.fp (2 + E.np) vs.length)) : StmtSim E Kn (.ret vs) := by
+/-- **What a return gives its continuation**, outside `main`: the run at the state `st` of its
+`JUMP`, the returned words the frame's from `2 + np`, and the run back at the frame's return
+registers with fewer steps. -/
+structure RetFacts (E : Env) (st : Emit.St) (k : ℕ) (vs : List Core.V) : Prop where
+  sim : Sim E st k
+  words : vs.map E.σ = frameWords E.L E.fp (2 + E.np) vs.length
+  back : ∃ k' < k, ∃ r, retRegs E.L E.fp = some r ∧ SafeReached guestProgram E.L k' r
+
+/-- **A return's claim**, outside `main`, from its continuation's hook: `kret` of the returned words
+whenever a return's facts hold (`RetFacts`). The final assembly takes `kret = Local.RetW` and the
+hook from `retOk` (the arity, no bounds after). -/
+theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : List Core.V}
+    (hkret : ∀ st k, RetFacts E st k vs → E.kret (vs.map E.σ)) : StmtSim E Kn (.ret vs) := by
   intro st k hKn hS hA N _
   obtain ⟨hSc, hch⟩ := chainOk_sim (fun _ _ h ↦ Core.Stmt.noConfusion h) hS hA (grows_emitS _ _ _ _ _ _)
   simp only [Env.S] at hA
@@ -426,12 +420,12 @@ theorem stmtSim_ret (hE : EnvOk E) (hpl : PlumbsSim E) (hmain : E.X.main = false
     ((Grows.refl s3).need (holds s3.sc (cell0 s) 1) 82).put (.jump (cell0 s) 0 1)
   have g2 : Grows s2 _ := (show Grows s2 s3 by rw [← hs3]; exact grows_plumbs _ _ _).trans g3
   have g1 : Grows s1 _ := (show Grows s1 s2 by rw [← hs2]; exact grows_retCopies _ _ _ _).trans g2
-  obtain ⟨k1, -, hS1, hc1⟩ := hpl s.pre st0 _ k hS0 hc0 hA (by rw [hs1]; exact g1)
+  obtain ⟨k1, -, hS1, hc1⟩ := sim_plumbs hE s.pre hS0 hc0 hA (by rw [hs1]; exact g1)
   rw [hs1] at hS1 hc1
   obtain ⟨k2, -, hS2, hc2, hws⟩ :=
     retCopies_sim hE (cell0 s) (Nat.add 2 E.np) (cellsOf E.loc vs) hS1 hc1 hA (by rw [hs2]; exact g2)
   rw [hs2] at hS2 hc2
-  obtain ⟨k3, -, hS3, hc3⟩ := hpl s.mid s2 _ k2 hS2 hc2 hA (by rw [hs3]; exact g3)
+  obtain ⟨k3, -, hS3, hc3⟩ := sim_plumbs hE s.mid hS2 hc2 hA (by rw [hs3]; exact g3)
   rw [hs3] at hS3 hc3
   have h1 := need_true hA (grows_put _ _)
   rw [need_eq h1] at hA
@@ -442,10 +436,9 @@ theorem stmtSim_ret (hE : EnvOk E) (hpl : PlumbsSim E) (hmain : E.X.main = false
     step_taken hE.fetch hw hone (gp_ne_zero 0 E.fp) (hS3.safe hc3)
   have hr : retRegs E.L E.fp = some ⟨d.limb 0, f'.limb 0⟩ :=
     retRegs_eq_some_iff.mpr ⟨d, f', by simpa using hd, by simpa using hf', rfl⟩
-  have := hkret k4 (by have := hS3.le; omega) _ hr hs
-  show E.kret (vs.map E.σ)
+  refine hkret s3 (k4 + 1) ⟨hS3, ?_, k4, Nat.lt_succ_self _, _, hr, hs⟩
   rw [map_σ, hws, cellsOf_length]
-  exact this
+  rfl
 
 end
 
