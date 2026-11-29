@@ -64,7 +64,16 @@ kernel_lit vsFixed : ℕ :=
     wSq + wOm + busGrindMaxV + vbgMaxV + vtMaxV + vkBoundV + (fsRst + B1.VerifySub.rstBufs + vsWords.B14) +
     termBoundV)
 
-set_option maxRecDepth 100000 in
+/-- The bound's sum regrouped, over variables: regrouped at the callees' literal bounds, the kernel
+adds them in unary. -/
+private theorem vsSum_eq (s0 s1 bg l0 asg cp c l16 sq om bus vbg vt vk rst rb b14 x tb : ℕ) :
+    s0 + s1 + [bg, bg, l0 + 2 * asg, cp + c, l16 + 2 * asg, sq, om, bus, vbg, vt, vk, rst + rb + b14, x,
+      tb].sum =
+    s0 + s1 + (bg + bg + (l0 + 2 * asg) + (cp + c) + (l16 + 2 * asg) + sq + om + bus + vbg + vt + vk +
+      (rst + rb + b14) + tb) + x := by
+  simp only [List.sum_cons, List.sum_nil]
+  omega
+
 /-- **`verify_sub`'s words for a child of stack log `μ`** at the deployed instance: `vsFixed` and
 `open_stacked` at the arm (`osC`), whatever the rate. -/
 theorem vsBoundAt_eq {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) :
@@ -76,10 +85,7 @@ theorem vsBoundAt_eq {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) :
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := vs_frames
   obtain ⟨k1, k2⟩ := vs_static
   rewrite [h1, h2, h3, h4, h5, h6, k1, k2, busGrindMax_eq]
-  simp only [List.sum_cons, List.sum_nil, B1.Whir.minOpenLog]
-  generalize osC (μ - 20) = x
-  clear * -
-  omega
+  exact vsSum_eq ..
 
 end
 end LeanVM.Guest.Count
