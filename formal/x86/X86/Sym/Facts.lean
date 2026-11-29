@@ -2,6 +2,7 @@ module
 
 public import X86.Sym.Sound.Vec
 public import X86.Spec.Frame
+public import X86.Spec.Word
 
 /-!
 # Facts a proof adds to a symbolic state, and frames finer than regions
@@ -72,6 +73,34 @@ theorem Match.sameOutside_below (hm : Match env S m) (hwf : env.WF) {lim : List 
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hpw
   obtain ⟨hr, hle⟩ := hpw
   exact ⟨p, hp, b, sz, hr ▸ hb, by omega, by omega⟩
+
+omit [Labels] in
+/-- The bytes of a mapped word. -/
+theorem _root_.X86.get?_of_word {d : DataMem} {a : BitVec 64} (hmap : Mapped d a 8) {i : Nat} (hi : i < 8) :
+    d.get? (a + BitVec.ofNat 64 i) = some (byteOf (word d a) i) := by
+  have hl : (Env.ofMachine ({ dmem := d } : MachineData) [(a, 8)]).load 0 0 8 = word d (a + BitVec.ofNat 64 0) :=
+    load_eq (m := ({ dmem := d } : MachineData)) (R := [(a, 8)]) (r := 0) rfl hmap (by decide)
+  rw [BitVec.add_zero] at hl
+  have hb := byteOf_load (env := Env.ofMachine ({ dmem := d } : MachineData) [(a, 8)]) (r := 0) (off := 0) hi
+    (by decide)
+  rw [hl, Nat.zero_add, show (Env.ofMachine ({ dmem := d } : MachineData) [(a, 8)]).base 0 = a from rfl] at hb
+  rw [hb]
+  obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hmap i hi)
+  show d.get? (a + BitVec.ofNat 64 i) = some ((d.get? (a + BitVec.ofNat 64 i)).getD 0)
+  rw [hy]
+  rfl
+
+/-- **Words of initial memory a proof knows**: 8-byte descriptions whose words are their values. -/
+theorem Match.withKnownWords (hm : Match env S m) {ks : List Write}
+    (hk : ∀ w ∈ ks, w.n = 8 ∧ ∃ b sz, env.regions[w.r]? = some (b, sz) ∧
+      Mapped env.mem0 (b + BitVec.ofNat 64 w.off) 8 ∧ X86.word env.mem0 (b + BitVec.ofNat 64 w.off) = w.v.eval env) :
+    Match env (S.withKnownList ks) m :=
+  { hm with
+    known := fun w hw i hi => by
+      rcases List.mem_append.mp hw with hw | hw
+      · obtain ⟨hn, b, sz, hb, hmap, hword⟩ := hk w hw
+        rw [Env.base_eq hb, add_ofNat_add, get?_of_word hmap (by omega), hword]
+      · exact hm.known w hw i hi }
 
 omit [Labels] in
 /-- Bytes outside a frame are kept. -/

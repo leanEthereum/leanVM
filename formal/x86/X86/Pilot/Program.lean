@@ -3,6 +3,7 @@ module
 public import X86.Pilot.FieldAxpy
 public import X86.Pilot.KeccakF
 public import X86.Pilot.Memset
+public import X86.Pilot.Permute
 public import X86.Code.Placed
 
 /-!
@@ -38,6 +39,11 @@ theorem memset [Host] (h : Host.prog = X86.Code.prog) : Spec (Labels.label "mems
 theorem keccakF [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_keccak_f.offset) KeccakF.Pre KeccakF.Post :=
   KeccakF.spec (X86.Code.F.Hash_keccak_f.placed h) (memcpy h)
+
+/-- `keccak256::lanes::permute::<u64>`'s contract at its address in the program: the prover's Keccak-f[1600]. -/
+theorem permute [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Lanes_permute.offset) Permute.Pre Permute.Post :=
+  Permute.spec (X86.Code.F.Lanes_permute.placed h)
 
 end
 
