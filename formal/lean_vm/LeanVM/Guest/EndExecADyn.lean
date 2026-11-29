@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.EndExecAReady
+public import LeanVM.Guest.CoreMode.Fam.ResT
 public import LeanVM.Guest.Memory.Scope
 public import LeanVM.Guest.Checked
 public import LeanVM.Guest.B1.Placement.Common

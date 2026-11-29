@@ -9,7 +9,8 @@ module
 
 public import LeanVM.Guest.EndExecCoreRes
 public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.CoreMode.CoreSound
+public import LeanVM.Guest.CoreMode.HeapCRun
+public import LeanVM.Guest.CoreMode.CoreResG
 
 /-!
 # The caller's linked cells, sound
@@ -23,9 +24,17 @@ frame's header names its caller's frame, whose linked cells hold the slots' word
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.CoreMode (CFun slotW slotW_lt slotW_params')
+open LeanVM.Guest.CoreMode (CFun slotW slotW_append slotW_params)
 
 public section
+
+theorem slotW_lt {ws ws' : List E} {b : ℕ} (hb : b < ws.length) : slotW (ws ++ ws') b = slotW ws b := by
+  rw [slotW_append]; simp [hb]
+
+theorem slotW_params' {σ : Val} {ps : List V} (hp : ps = (List.range ps.length).map V.n) {b : ℕ}
+    (hb : b < ps.length) : slotW (ps.map σ) b = σ (V.n b) := by
+  rw [hp, List.map_map]
+  exact slotW_params hb
 
 /-- **Header cell `1` names the caller's frame** `a`, in the reference. -/
 theorem rd_hdr {r : Ref} {I : Inst} {a : ℕ} (hdr1 : r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2)
