@@ -214,10 +214,12 @@ def atomStep (s : Site) (nm : ℕ) (a : Core.Atom) : Bool × ℕ :=
     (fun h ↦ (true, addN q nm (hintUses h)))
     (fun _ x ↦ (vOk cl q x, addN q nm [x]))
 
-/-- A call's checks at its site `s`, `st'` the state after it. -/
+/-- A call's checks at its site `s`, `st'` the state after it; a loop helper never calls itself but by
+its tail call, its last. -/
 noncomputable def callOk (s : Site) (f : String) (args rets : List Core.V) (st' : St) : Bool :=
   match s.cells with
   | nfp :: en :: _ => statImm X q en (.entry f) && inF q nfp && vsOk cl q args && vsOk cl q rets &&
+      !(q.loop && f == q.name) &&
       (bif Nat.beq (Nat.land s.form 1) 1 then memN (Nat.add 2 args.length) (selfsOf q.selfs f) else true) &&
       siteOk q args rets nfp 0 (Nat.add X.entry (Nat.sub st'.pc rets.length))
   | _ => false
@@ -232,20 +234,23 @@ noncomputable def callIfOk (s : Site) (cv : Core.V) (f : String) (args : List Co
       siteOk q args [] nfp 0 (Nat.add X.entry st'.pc)
   | false, scale :: nfp :: en :: _ => plumbsOk X q s.mid && q.loop && !X.main &&
       statImm X q scale (.gp q.fs) && statImm X q en (.entry f) && vOk cl q cv && vsOk cl q args &&
-      (statFpg q nfp q.fs || (Nat.beq nfp (Nat.add q.fs (Nat.add 2 args.length)) &&
-        memN (Nat.add 2 args.length) (selfsOf q.selfs f))) && noSite q args
+      (statFpg q nfp q.fs || Nat.beq nfp (Nat.add q.fs (Nat.add 2 args.length))) &&
+        memN (Nat.add 2 args.length) (selfsOf q.selfs f) && noSite q args
   | _, _ => false
 
-noncomputable def dispatchOk (s : Site) (nm : ℕ) (x : Core.V) (args rets : List Core.V) : Bool :=
+/-- A dispatch's checks at its site `s`: a loop helper dispatches to none of itself. -/
+noncomputable def dispatchOk (s : Site) (nm : ℕ) (x : Core.V) (fs' : List String) (args rets : List Core.V) : Bool :=
   match s.cells, s.tgts with
   | nfp :: jn :: en :: _, tJ :: _ => statImm X q jn (.pc tJ) && inF q nfp &&
+      fs'.all (fun g ↦ !(q.loop && g == q.name)) &&
       inF q en && vOk cl q x && selN nm x && vsOk cl q args && vsOk cl q rets &&
       siteOk q args rets nfp en (Nat.add X.entry tJ)
   | _, _ => false
 
+/-- A `ret`'s checks at its site `s`: `main` halts, returning nothing. -/
 noncomputable def retOkC (s : Site) (vs : List Core.V) : Bool :=
   match X.main, s.cells with
-  | true, d :: _ => statImm X q d .halt
+  | true, d :: _ => statImm X q d .halt && vs.isEmpty
   | true, [] => false
   | false, _ => plumbsOk X q s.mid && runCells (Nat.add 2 np) (vs.map cl) && (vs.map cl).all (inF q)
 
@@ -254,7 +259,7 @@ noncomputable def stmtStep (s : Site) (nm : ℕ) (st' : St) : Core.Stmt → Bool
   | .atom a => atomStep cl q s nm a
   | .call f args rets => (callOk X cl q s f args rets st', addN q (addN q nm args) rets)
   | .callIf cv f args => (callIfOk X cl q s cv f args st', addN q nm (cv :: args))
-  | .dispatch x _ args rets => (dispatchOk X cl q s nm x args rets, addN q (addN q nm args) rets)
+  | .dispatch x fs' args rets => (dispatchOk X cl q s nm x fs' args rets, addN q (addN q nm args) rets)
   | .ret vs => (retOkC X cl np q s vs, nm)
   | _ => (false, nm)
 
