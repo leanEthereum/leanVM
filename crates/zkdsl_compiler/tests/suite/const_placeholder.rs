@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use crate::common::compile;
 use lean_vm_core::cpu::{prove, verify};
-use primitives::field::g_pow;
+use primitives::field::{F128, g_pow};
 use zkdsl_compiler::{parse, parse_with_replacements};
 
 /// A global constant substitutes exactly like writing its value inline: even
@@ -100,6 +100,24 @@ def main():
         let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &want, &proof).unwrap_or_else(|e| panic!("`{decl}` is not g^{exp}: {e:?}"));
     }
+}
+
+#[test]
+fn const_parameter_accepts_a_full_width_named_literal() {
+    let source = "\
+def echo(k: Const):
+    return k
+
+def main():
+    wide = 18446744073709551617
+    p = 1
+    p[1] = echo(wide)
+    return
+";
+    let program = compile(&parse(source).unwrap());
+    let want = [F128::new(1, 1), F128::ZERO];
+    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
+    verify(&program, &want, &proof).unwrap();
 }
 
 /// A constant may reference an earlier constant (chaining). `B = A` gives `B`

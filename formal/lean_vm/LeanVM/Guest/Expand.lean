@@ -670,7 +670,7 @@ def constArg (a : Expr) : M (Option Expr) := do
   | .lit k => return some (.lit k)
   | .gen => return some (.gpow 1)
   | .gpow k => return some (.gpow k)
-  | other => return (← tryConstIndex other).map .lit
+  | other => return (← tryConstInt other).map .lit
 
 /-- The `Const` substitutions of a call (`const_substs`). -/
 def constSubsts (def_ : Func) (args : List Expr) : M (Except String (List (String × Expr))) := do
