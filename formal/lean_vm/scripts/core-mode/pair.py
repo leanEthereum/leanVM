@@ -340,7 +340,8 @@ ns, imports = AL.ns, AL.imports
 def data_mod(pack, f):
     """The module of the function's heap certificate: the check without calls' (with its check), or the check with
     calls'."""
-    return f'LeanVM.Guest.CoreMode.Gen.«{pack}».' + {'c': 'DataC', 'lc': 'DataLC'}.get(f.get('kind'), 'Ok')
+    kind = {'c': 'CoreMode.GenDataC', 'lc': 'CoreMode.GenDataLC'}.get(f.get('kind'))
+    return genfiles.pack_module(kind, pack) if kind else f'LeanVM.Guest.CoreMode.Gen.«{pack}».Ok'
 
 
 def render_pack(pack, fs):
@@ -353,8 +354,8 @@ def render_pack(pack, fs):
         HEADER(mod=mod, what=f"The kernel's pairing checks of `{fs[0]['key']}` and {len(fs) - 1} more: each "
                       "function's `pairO`, the offsets of its reads' `DEREF`s (the oracle), and `pairS`, of its stores', "
                       "its `load`s paired with its `DEREF`s in order."),
-        imports(['LeanVM.Guest.CoreMode.PairDefs', f'LeanVM.Guest.CoreMode.GlueA.«{pack}»'] + [data_mod(pack, f) for f in fs]
-                + [f'LeanVM.Guest.Bridge.Align.«{f["bpack"]}»' for f in fs]),
+        imports(['LeanVM.Guest.CoreMode.PairDefs', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
+                + [genfiles.pack_module('Bridge.Align', f['bpack']) for f in fs]),
         'set_option Elab.async false\nset_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\n'
         '@[expose] public section\n\n', defs,
         '\nend\n\npublic section\n\n', thms, '\nend\n\nend LeanVM.Guest\n'])}
@@ -454,7 +455,7 @@ def render_win(pack, f):
     files[os.path.join(GEN, pack, k, 'Ctx.lean')] = (
         HEADER(mod=f'{base}.Ctx', what=f"`{k}`'s pairing oracle, its advice's parts and the pass's states at its "
                                          "windows' ends.")
-        + imports(['LeanVM.Guest.CoreMode.PairSlice', f'LeanVM.Guest.CoreMode.GlueA.«{pack}»', data_mod(pack, f),
+        + imports(['LeanVM.Guest.CoreMode.PairSlice', genfiles.pack_module('CoreMode.GlueA', pack), data_mod(pack, f),
                    f'LeanVM.Guest.Bridge.AlignCtx.«{k}».Ctx'])
         + ns(k, f'''@[expose] public section
 
@@ -559,6 +560,11 @@ def emit(out, check):
         aligns[k if own else out[k]['bpack']].append((k, po[k][0], bool(out[k]['states'])))
     for name, fs in sorted(aligns.items()):
         files.update(render_align(name, fs))
+    # by groups of the bridge's packs, as its contexts (`genfiles.pack_module`), a context of its own apart
+    files = genfiles.group_packs(files, os.path.join(GUEST, 'CoreMode', 'AlignOk'), 'CoreMode.AlignOk', HEADER,
+                                 'The functions of the packs align with their bodies (what the hint bridge reads), '
+                                 'from the pairing.',
+                                 skip={k for k in out if os.path.isdir(os.path.join(GUEST, 'Bridge', 'AlignCtx', k))})
     existing = set(glob.glob(os.path.join(GEN, '*', 'Pair.lean'))) | set(glob.glob(os.path.join(GEN, '*', '*', '*.lean'))) | \
         set(glob.glob(os.path.join(GUEST, 'CoreMode', 'AlignOk', '*.lean')))
     stale = genfiles.sync(files, existing, check)

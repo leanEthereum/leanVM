@@ -1090,6 +1090,8 @@ def _results(verbose=False):
 
 GUEST = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
 GEN = os.path.join(GUEST, 'CoreMode', 'Gen')
+GENSIG = os.path.join(GUEST, 'CoreMode', 'GenSig')
+GENDC = os.path.join(GUEST, 'CoreMode', 'GenDataC')
 head = genfiles.header('core-mode/callc.py --emit')
 HEADER = """public import LeanVM.Guest.CoreMode.Defs
 public import LeanVM.Guest.CoreMode.WitOf
@@ -1112,7 +1114,7 @@ def lcsig_aux(h, pre):
 
 
 def hcsig_ref(k):
-    """A function's own heap signature where its callers name it (`Gen/<pack>/Sig.lean`): a heap-contract
+    """A function's own heap signature where its callers name it (`GenSig/`): a heap-contract
     function's, or one its callers' signatures equal (`sig_shared`)."""
     return f'CoreMode.HcSig.«{k}».sig'
 
@@ -1131,7 +1133,7 @@ def self_sig(r):
 
 
 def sig_shared(R):
-    """The callees' signatures stated once (`Gen/<pack>/Sig.lean`) and named by their callers' `csigs`: `(shared,
+    """The callees' signatures stated once (`GenSig/`) and named by their callers' `csigs`: `(shared,
     refs)`, `shared` every function (its certificate names its own signature there), `refs` each callee's name for its
     copy (a callee's copy is the same in every caller): its own signature (`sig`), or for a copy in two callers or
     more, the copy (`csig`)."""
@@ -1160,10 +1162,11 @@ def in_sigs(k, r, shared):
 
 
 def sig_file(pack, ks, R, copies):
-    """`Gen/<pack>/Sig.lean`: the own heap signatures of the pack's functions `ks` that their callers name, each
-    with its auxiliary declarations, and the callees' copies `copies` (`[(callee, text)]`) that callers share."""
+    """`GenSig/<pack>.lean`, before its group's merge: the own heap signatures of the pack's functions `ks` that their
+    callers name, each with its auxiliary declarations, and the callees' copies `copies` (`[(callee, text)]`) that
+    callers share."""
     EM = _em()
-    out = [head(f'LeanVM.Guest.CoreMode.Gen.«{pack}».Sig', SIG_WHAT) + SIG_HEADER]
+    out = [head(f'LeanVM.Guest.CoreMode.GenSig.«{pack}»', SIG_WHAT) + SIG_HEADER]
     names = sorted(set(ks) | {c for c, _ in copies})
     cp = dict(copies)
     for k in names:
@@ -1180,7 +1183,7 @@ def sig_file(pack, ks, R, copies):
     return ''.join(out)
 
 
-SIG_WHAT = ("The heap signatures of the pack's functions that their callers name: `«f».sig`, `f`'s own, its "
+SIG_WHAT = ("The heap signatures of the packs' functions that their callers name: `«f».sig`, `f`'s own, its "
             "contract\n  (`CFun.hc`) or what its callers' copies (`csigs`) equal; `«f».csig`, the copy two callers or "
             "more hold.")
 SIG_HEADER = """public import LeanVM.Guest.CoreMode.Defs
@@ -1203,7 +1206,7 @@ def ldata(k, r, shared=frozenset(), sigs=None, refs={}, data=False):
     aux, body = EM.lcert(r['cert'], data=data)
     used = set()
     if in_sigs(k, r, shared):
-        # its own signature the one its callers name (`Gen/<pack>/Sig.lean`)
+        # its own signature the one its callers name (`GenSig/`)
         aux = [d for d in aux if not d.startswith('def sig_')]
         assert body.startswith('  sig := ')
         rest = body[body.index('\n  reads := '):]
@@ -1282,7 +1285,7 @@ def windows_of(k, r, po, epo, shared):
                 gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW', base=base, ns=ns,
                            lpre='a%d_' % a, one=True,
                            pre=f'{hcsig_ref(k)[:-len("sig")]}sig_pre' if in_sigs(k, r, shared) else 'sig_pre',
-                           data=['LeanVM.Guest.CoreMode.Gen.«%s».DataC' % po[k][0], base + '.Def'],
+                           data=[genfiles.pack_module('CoreMode.GenDataC', po[k][0]), base + '.Def'],
                            names=sorted(r['cs']))
                 d = os.path.join(GENW, k, 'A%d' % a)
                 arm = {os.path.join(d, 'Def.lean'): arm_def(k, a, H.sel, po, base, ns)}
@@ -1296,7 +1299,7 @@ def windows_of(k, r, po, epo, shared):
         return files
     gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW',
                pre=f'{hcsig_ref(k)[:-len("sig")]}sig_pre' if in_sigs(k, r, shared) else 'sig_pre',
-               data=['LeanVM.Guest.CoreMode.Gen.«%s».DataC' % po[k][0]],
+               data=[genfiles.pack_module('CoreMode.GenDataC', po[k][0])],
                names=sorted(r['cs']))
     for name, text in heapwin.one(k, H, sigOf, epo, gen):
         files[os.path.join(GENW, k, name + '.lean')] = text
@@ -1309,7 +1312,7 @@ def arm_def(k, r, sel, po, base, ns):
     return (head(base + '.Def', f'Arm {r} of `{k}`\'s heap check: the function at the arm, its certificate.') +
             'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapC\n'
             f'public import LeanVM.Guest.Pack.«{po[k][0]}».{po[k][1]}\n'
-            f'public import LeanVM.Guest.CoreMode.Gen.«{po[k][0]}».DataC\n\n'
+            f'public import {genfiles.pack_module('CoreMode.GenDataC', po[k][0])}\n\n'
             f'namespace {ns}\n\n@[expose] public section\n\n'
             f'/-- The function at arm {r} of its selector. -/\nnoncomputable def core : Core.Fn := '
             f'CoreMode.selF {sel} {r} Fn.«{k}».core\n\n'
@@ -1339,7 +1342,7 @@ def emit(R, check):
     files = {}
     shared, refs = sig_shared(R)
     for pack, ks in sorted(packs.items()):
-        out = [head(f'LeanVM.Guest.CoreMode.Gen.«{pack}».DataC', f'The heap certificates of `{ks[0]}` and '
+        out = [head(f'LeanVM.Guest.CoreMode.GenDataC.«{pack}»', f'The heap certificates of `{ks[0]}` and '
                     f"{len(ks) - 1} more (bodies with calls), their callees' heap signatures.") + HEADER]
         used = set()
         for k in ks:
@@ -1347,8 +1350,8 @@ def emit(R, check):
                        f'\nend\nend LeanVM.Guest.Fn.«{k}»\n')
         imps = sorted({po[c][0] for c in used})
         out[0] = out[0].replace('public import LeanVM.Guest.CoreMode.Defs\n', 'public import LeanVM.Guest.CoreMode.Defs\n' +
-                                ''.join(f'public import LeanVM.Guest.CoreMode.Gen.«{q}».Sig\n' for q in imps))
-        files[os.path.join(GEN, pack, 'DataC.lean')] = noncomputable(data_lit(''.join(out)))
+                                ''.join(f'public import LeanVM.Guest.CoreMode.GenSig.«{q}»\n' for q in imps))
+        files[os.path.join(GENDC, pack + '.lean')] = noncomputable(data_lit(''.join(out)))
     sigp = collections.defaultdict(lambda: ([], []))
     for k in R:
         if in_sigs(k, R[k], shared):
@@ -1357,14 +1360,21 @@ def emit(R, check):
         if n.endswith('.csig'):
             sigp[po[c][0]][1].append((c, t))
     for pack, (ks, cps) in sorted(sigp.items()):
-        files[os.path.join(GEN, pack, 'Sig.lean')] = noncomputable(sig_file(pack, ks, R, cps))
+        files[os.path.join(GENSIG, pack + '.lean')] = noncomputable(sig_file(pack, ks, R, cps))
+    # by groups of packs (`genfiles.pack_module`), the `DataC` above importing their groups'
+    files = genfiles.group_packs(files, GENSIG, 'CoreMode.GenSig', head, SIG_WHAT)
+    files = genfiles.group_packs(files, GENDC, 'CoreMode.GenDataC', head,
+                                 "The heap certificates of the packs' functions (bodies with calls), their callees' heap "
+                                 "signatures.")
     wfiles = windows(R, po, shared)
     files.update(wfiles)
     jt_sym(files)
     import glob
-    have = (glob.glob(os.path.join(GEN, '*', 'Sig.lean')) + glob.glob(os.path.join(GEN, 'HcSig.lean')) +
+    # `Gen/*/Sig.lean`, `Gen/*/DataC.lean`: the packs' modules before their groups'
+    have = (glob.glob(os.path.join(GENSIG, '*.lean')) + glob.glob(os.path.join(GEN, '*', 'Sig.lean')) +
+            glob.glob(os.path.join(GEN, 'HcSig.lean')) +
             glob.glob(os.path.join(GENW, '*', '*.lean')) + glob.glob(os.path.join(GENW, '*', 'A*', '*.lean')) +
-            glob.glob(os.path.join(GEN, '*', 'DataC.lean')))
+            glob.glob(os.path.join(GENDC, '*.lean')) + glob.glob(os.path.join(GEN, '*', 'DataC.lean')))
     stale = genfiles.sync(files, have, check)
     print('callc: %d functions, %d files, %d lines' % (len(R), len(files), sum(t.count('\n') for t in files.values())) +
           ((', stale: %d' % len(stale)) if check else ''))

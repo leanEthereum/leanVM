@@ -7,11 +7,19 @@ among `files`, then any directory those removals left empty; under `check`, touc
 those written or removed, or, under `check`, that would be. `fail_if_stale(stale, check, root)` prints them, relative
 to `root`, and exits 1 under `check` when there is one. `header(script)` gives the head of the Lean modules
 `scripts/<script>` writes, `header(script)(mod, what)`. `merge(files, groups, head)` makes several of `files`' modules
-one, each module's own import and fixed cost paid once.
+one, each module's own import and fixed cost paid once. `pack_module(fam, pack)` names the module holding a pack's
+part of a family written by groups of packs, and `group_packs` writes them.
 """
 import os
 import re
 import sys
+
+import packs
+
+# A per-pack family of small modules is written by groups of packs: a module costs Lake and `lean` a fixed price, its
+# imports' closure listed and loaded, above one pack's part. A pack's group is its name's hash mod `GROUPS`, the same in
+# every family, so where a pack's module of one family imported its own of another, its group's imports its group's.
+GROUPS = 8  # and `cli/GuestCert.lean`'s `packGroup`
 
 IMPORT = re.compile(r'^(?:public )?(?:meta )?import (?:all )?(\S+)$')
 
@@ -64,6 +72,32 @@ def merge(files, groups, head):
         h = head(mod, what) if what is not None else next(h for m, h, _, _ in parts if m == mod)
         out[p] = h + '\n'.join(sorted(imps)) + '\n' + '\n'.join(b for _, _, _, b in parts)
     return out
+
+
+def pack_group(pack):
+    return 'G%d' % (packs.fnv1a32(pack) % GROUPS)
+
+
+def pack_module(fam, pack):
+    """The module holding pack `pack`'s part of family `fam` (`CoreMode.Pows`)."""
+    return f'LeanVM.Guest.{fam}.«{pack_group(pack)}»'
+
+
+def pack_path(out, pack):
+    """The file of the module holding pack `pack`'s part of the family written in directory `out`."""
+    return os.path.join(out, pack_group(pack) + '.lean')
+
+
+def group_packs(files, out, fam, head, what, skip=()):
+    """`files` with family `fam`'s modules, `out/<pack>.lean` but those of `skip`, merged by group (`pack_module`),
+    headed `head(mod, what)`."""
+    groups = {}
+    for p in sorted(files):
+        name = os.path.basename(p)[:-len('.lean')]
+        if os.path.dirname(p) == out and name not in skip:
+            g = pack_group(name)
+            groups.setdefault(os.path.join(out, g + '.lean'), (f'LeanVM.Guest.{fam}.«{g}»', what, []))[2].append(p)
+    return merge(files, groups, head)
 
 
 def read(path):

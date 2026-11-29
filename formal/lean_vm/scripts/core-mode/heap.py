@@ -380,7 +380,7 @@ def emit(out_dir, res, check=False):
         ok = HEADER(f'LeanVM.Guest.CoreMode.Gen.«{pack}».Ok',
                     f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more, and the kernel\'s checks of them.')
         ok += (f'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.Heap\n'
-               f'public import LeanVM.Guest.CoreMode.Pows.«{pack}»\npublic import LeanVM.Guest.Pack.«{pack}».{coremod}\n'
+               f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{coremod}\n'
                '\nsection\n\nset_option maxRecDepth 100000\nset_option linter.all false\n')
         data = ''
         oks = ''
@@ -412,7 +412,7 @@ def hc_fns():
     by the check with calls, not here)."""
     import glob
     out = set()
-    for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'Gen', '*', 'DataC.lean')):
+    for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'GenDataC', '*.lean')):
         for blk in open(f, encoding='utf-8').read().split('\nnamespace LeanVM.Guest.Fn.«')[1:]:
             if 'def hcFlag : Bool := true\n' in blk:
                 out.add(blk.split('»', 1)[0])
@@ -420,10 +420,10 @@ def hc_fns():
 
 
 def callc_fns():
-    """The straight functions whose certificate `callc.py` writes (`DataC.lean`; there, not here)."""
+    """The straight functions whose certificate `callc.py` writes (`GenDataC/`; there, not here)."""
     import glob
     out = set()
-    for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'Gen', '*', 'DataC.lean')):
+    for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'GenDataC', '*.lean')):
         for blk in open(f, encoding='utf-8').read().split('\nnamespace LeanVM.Guest.Fn.«')[1:]:
             if 'def hcert : CoreMode.HCert' in blk:
                 out.add(blk.split('»', 1)[0])

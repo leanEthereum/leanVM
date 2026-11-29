@@ -1,10 +1,10 @@
-"""Writes `LeanVM/Guest/CoreMode/Sig/<pack>.lean`: each function's signature (`Fn.«k».csig : Mode.Sig`), what its
-callers are told of it: its entry, the frame cells and heap facts it needs at entry and
-guarantees at return; and the glue `LeanVM/Guest/CoreMode/GlueE/<pack>.lean`: each function's entry pc
-(`Fn.«k».entry`), the only place the core route's data names it.
+"""Writes `LeanVM/Guest/CoreMode/Sig/<group>.lean`, by groups of packs (`genfiles.pack_module`): each function's
+signature (`Fn.«k».csig : Mode.Sig`), what its callers are told of it: its entry, the frame cells and heap facts it
+needs at entry and guarantees at return; and the glue `LeanVM/Guest/CoreMode/GlueE/<group>.lean`: each function's
+entry pc (`Fn.«k».entry`), the only place the core route's data names it.
 
 Every function keeps its signature: its contract, given by hand in its rule file (`fn/<f>.py`'s `CONTRACTS`, written
-with `sigseed.py`'s literals), or else as written (`CoreMode/Sig/<pack>.lean`), which the core route's checks hold to
+with `sigseed.py`'s literals), or else as written (`CoreMode/Sig/`), which the core route's checks hold to
 its heap signature (`CoreMode.ownOk`, `fitB`), its frame cells checked against the frame layout (`compiled.fsig`). So a
 function's signature, and its callers' certificates, change only when its contract does. A function new to the guest,
 one whose frame layout changed, or one named by `--fresh` needs one in its rule file; without one there, the script
@@ -90,7 +90,9 @@ def files(lits):
         body.append('\nend\n\nend LeanVM.Guest\n'); glue.append('\nend\n\nend LeanVM.Guest\n')
         out[os.path.join(OUT, '%s.lean' % p)] = C.wrap(''.join(body))
         out[os.path.join(GLUE, '%s.lean' % p)] = ''.join(glue)
-    return out
+    out = genfiles.group_packs(out, GLUE, 'CoreMode.GlueE', header,
+                               'The entry pc of each compiled function of the packs.')
+    return genfiles.group_packs(out, OUT, 'CoreMode.Sig', lambda mod, _: SIG_HEAD % mod, '')
 
 
 def glue_g():
@@ -113,7 +115,7 @@ def main(argv):
     have = glob.glob(os.path.join(OUT, '*.lean')) + glob.glob(os.path.join(GLUE, '*.lean'))
     stale = genfiles.sync(want, have, check)
     genfiles.fail_if_stale(stale, check)
-    print('signatures: %d functions (%d kept as written), %d packs' % (len(lits), kept, len(want) // 2))
+    print('signatures: %d functions (%d kept as written), %d modules' % (len(lits), kept, len(want) // 2))
 
 
 if __name__ == '__main__':

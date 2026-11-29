@@ -5197,11 +5197,15 @@ def fnRoot : System.FilePath := "LeanVM/Guest/Fn"
 
 def fnNs (key : String) : String := s!"LeanVM.Guest.Fn.«{key}»"
 
-/-- The glue module naming the index of the function whose core IR is module `m` (`CoreMode/GlueA/<pack>.lean`, by
+/-- The group holding pack `p`'s part of a family written by groups of packs (`scripts/genfiles.py`'s `pack_group`,
+of its `GROUPS`). -/
+def packGroup (p : String) : String := s!"G{packOf 8 p}"
+
+/-- The glue module naming the index of the function whose core IR is module `m` (`CoreMode/GlueA/`, by the group of
 the pack of its core: `scripts/core-mode/glue.py`). -/
 def glueAOf (m : String) : String :=
   match (m.splitOn "«").drop 1 with
-  | t :: _ => s!"LeanVM.Guest.CoreMode.GlueA.«{(t.splitOn "»").headD ""}»"
+  | t :: _ => s!"LeanVM.Guest.CoreMode.GlueA.«{packGroup ((t.splitOn "»").headD "")}»"
   | [] => m
 
 /-- The packs: a function's is `packOf packCount` of its stable name. -/
@@ -5499,7 +5503,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     let js := ((List.range I.size).drop 1).filter fun j => packOf packCount I[j]!.key == k
     if js.isEmpty then none else
     let dir := s!"P{k}"
-    -- the entry by its stable name (`CoreMode/GlueE/<pack>.lean`'s `Fn.«k».entry`, the glue), not as a number
+    -- the entry by its stable name (`CoreMode/GlueE/`'s `Fn.«k».entry`, the glue), not as a number
     let sigText (j : ℕ) : String :=
       let lit := s!"⟨\"{fns[j]!.name}\", {fns[j]!.entryPc}, "
       if I[j]!.sig.startsWith lit then
@@ -5507,7 +5511,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       else I[j]!.sig
     some (packPath dir "Sig", packHeader dir "Sig" s!"What a caller knows of compiled functions {names js}." ++
       "public import LeanVM.Guest.Check\n" ++
-      String.join ((js.map fun j => dirOf j).eraseDups.mergeSort.map fun d =>
+      String.join ((js.map fun j => packGroup (dirOf j)).eraseDups.mergeSort.map fun d =>
         s!"public import LeanVM.Guest.CoreMode.GlueE.«{d}»\n") ++
       String.join ((js.map fun j => glueAOf I[j]!.coreMod).eraseDups.mergeSort.map fun m =>
         s!"public import {m}\n") ++ "\n" ++ dataOptions ++

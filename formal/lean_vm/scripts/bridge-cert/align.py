@@ -1,4 +1,5 @@
-"""The hint bridge's alignment contexts (`LeanVM/Guest/Bridge/Align/*.lean`; a long function's, `AlignCtx/*/*.lean`).
+"""The hint bridge's alignment contexts (`LeanVM/Guest/Bridge/Align/*.lean`, by groups of packs; a long function's,
+`AlignCtx/*/*.lean`).
 
 The pass mirrors `Bridge.alignOk` (`LeanVM/Guest/Bridge/AlignDefs.lean`) over the generated data: a forward
 walk over each function's code pairing its flow hints, branches, table jumps, call sites and returns with
@@ -348,7 +349,7 @@ noncomputable def alignCtx : Bridge.AlignCtx :=
 
 
 def ents_lit(f):
-    """The callees with their entries, each entry by its stable name (`CoreMode/GlueE/<pack>.lean`'s `Fn.«k».entry`, the
+    """The callees with their entries, each entry by its stable name (`CoreMode/GlueE/`'s `Fn.«k».entry`, the
     glue), not as a number."""
     return '[' + ', '.join(f'("{n}", Fn.«{c}».entry)' for n, c, _ in f['entk']) + ']'
 
@@ -357,18 +358,18 @@ def bases(f, pack):
     return ['LeanVM.Guest.Bridge.AlignDefs', 'Statement.Data.AdviceHints', 'LeanVM.Guest.Data.Pows', 'LeanVM.Guest.CoreMode.GlueG',
             f'LeanVM.Guest.Pack.«{pack}».Bundle',
             f'LeanVM.Guest.Pack.«{f["core_pack"]}».Core' if f['core_pack'] else data.core_module(f['key'])] + \
-        [f'LeanVM.Guest.CoreMode.GlueE.«{q}»' for _, _, q in f['entk']]
+        [genfiles.pack_module('CoreMode.GlueE', q) for _, _, q in f['entk']]
 
 
 HOME = {}
 
 
 def glue_a(k):
-    """The glue module naming function `k`'s advice and index (`CoreMode/GlueA/<pack>.lean`, by the pack holding its
+    """The glue module naming function `k`'s advice and index (`CoreMode/GlueA/`, by the pack holding its
     core, as `scripts/core-mode/glue.py` writes it)."""
     if not HOME:
         HOME.update((k, bs[0][0]) for k, bs in data.core_blocks().items())
-    return f'LeanVM.Guest.CoreMode.GlueA.«{HOME[k]}»'
+    return genfiles.pack_module('CoreMode.GlueA', HOME[k])
 
 
 def imports(ms):
@@ -590,7 +591,9 @@ def run(check):
             packs.setdefault(B['pack'], []).append(f)
     if fails:
         raise SystemExit('align: not aligned: ' + ', '.join(f'{k} ({r})' for k, r in fails))
-    files = {os.path.join(OUT, f'{p}.lean'): render(p, fs) for p, fs in packs.items()}
+    files = genfiles.group_packs({os.path.join(OUT, f'{p}.lean'): render(p, fs) for p, fs in packs.items()}, OUT,
+                                 'Bridge.Align', HEAD, "The alignment contexts of the compiled functions of the packs; their "
+                                 "alignment follows from their pairings (`CoreMode/AlignOk/`).")
     for p, f, n in wins:
         files.update(render_sliced(p, f, n) if n else render_win(p, f))
     existing = set(glob.glob(os.path.join(OUT, '*.lean'))) | set(glob.glob(os.path.join(OUTW, '*', '*.lean'))) | \

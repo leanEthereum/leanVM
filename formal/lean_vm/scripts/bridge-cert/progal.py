@@ -43,7 +43,7 @@ def contexts():
 
 def align_ok(ctx_mod):
     """The module proving the alignment of the functions whose context `ctx_mod` holds: `core-mode/pair.py`'s, from their
-    pairings, by the bridge's pack (a function with a context of its own apart)."""
+    pairings, by the bridge's group of packs (a function with a context of its own apart)."""
     return 'LeanVM.Guest.CoreMode.AlignOk.«' + ctx_mod.split('.Align.«')[-1].split('.AlignCtx.«')[-1].split('»')[0] + '»'
 
 
@@ -218,7 +218,7 @@ end LeanVM.Guest.Bridge
                       for m in sorted({mod} | {lk[c][1] for j in js for c in callees[j]}))
             # not the guest's private data (`import all`): the checks read only what it exposes, and the elaborator
             # unfolds less without it
-            + ''.join(f'public import LeanVM.Guest.CoreMode.GlueE.«{q}»\n' for q in glue)
+            + ''.join(f'public import {m}\n' for m in sorted({genfiles.pack_module('CoreMode.GlueE', q) for q in glue}))
             + '''meta import LeanVM.Guest.KernelLit
 
 namespace LeanVM.Guest.Bridge.ProgAl
