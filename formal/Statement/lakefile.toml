@@ -10,22 +10,22 @@ pp.unicode.fun = true
 
 # EthLib, the Lean specification of Ethereum. The statement imports its leanXMSS specification
 # (`Statement/LeanXmss.lean`), and `lean_xmss` carries EthLib's security theorem to the statement.
-# EthLib's VCVio is an older revision than the VCVio required below, and Lake uses the one below.
+# EthLib requires the VCVio and PolyFun revisions required below.
 [[require]]
 name = "EthLib"
 git = "https://github.com/ethereum/EthLib"
-rev = "ab79ab165e984d5f9227150db48719027018bee1"
+rev = "1507b3a645533b8e44e68a9364203042929841fa"
 
 # PolyFun is VCVio's requirement, pinned at the revision every project of the repository uses.
 [[require]]
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
-rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio.git"
-rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
 
 [[require]]
 name = "CompPoly"

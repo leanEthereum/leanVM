@@ -106,7 +106,7 @@ theorem stopped_some_mem {α : Type} (x : OracleComp SrcSpec α) :
       change some r ∈ support (pure (some (a, cache)) : ProbComp _) at hr
       rw [support_pure, Set.mem_singleton_iff, Option.some.injEq] at hr
       subst hr
-      exact Set.mem_singleton _
+      exact (mem_support_pure_iff _ _).2 rfl
   | query_bind input next ih =>
       intro known cache r hr
       rw [HiddenDebt.stopped_query_bind] at hr
@@ -132,7 +132,9 @@ theorem Sim.stopped {α β : Type} {G : α → Prop} {R : α → β → Prop} {x
       change some (a', cacheF) ∈ support (Pure.pure (some (a, cache)) : ProbComp _) at ha
       rw [support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq] at ha
       obtain ⟨rfl, rfl⟩ := ha
-      exact ⟨b, h hg, Set.mem_singleton _⟩
+      refine ⟨b, h hg, ?_⟩
+      change some (b, cacheF) ∈ support (Pure.pure (some (b, cacheF)) : ProbComp _)
+      exact (mem_support_pure_iff _ _).2 rfl
   | query input left right _ ih =>
       intro known cache a cacheF ha hg
       rw [HiddenDebt.stopped_query_bind] at ha ⊢
