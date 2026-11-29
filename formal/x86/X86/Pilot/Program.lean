@@ -15,6 +15,7 @@ public import X86.Pilot.Along
 public import X86.Pilot.WhirRow
 public import X86.Pilot.MemCell
 public import X86.Pilot.PathRange
+public import X86.Pilot.Filled
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -125,6 +126,11 @@ program. -/
 theorem pathRange [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Scheme_path_range.offset) PathRange.Pre PathRange.Post :=
   PathRange.spec (X86.Code.F.Scheme_path_range.placed h)
+
+/-- The pool task of `stable_parallel::filled::<F64>`: its contract at its address in the program. -/
+theorem filledTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_21.offset) Filled.Pre Filled.Post :=
+  Filled.spec (X86.Code.F.New_call_21.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/

@@ -125,16 +125,17 @@ theorem Match.calleeSaved (hm : Match env S m) (h : csOk S = true) :
   exact hm.regs r _ (hq r hmem)
 
 /-- **A leaf function's return**: from a walk over `Env.ofMachine d R` whose region `r` is the `sz` bytes from the
-entry's return address, returning through it with RSP 8 above, memory there as at the entry. -/
+entry's return address, returning through it with RSP 8 above, the return address as at the entry. -/
 theorem Match.ret_frame {d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {st : MachineState} {m : MachineData} (hm : Match (Env.ofMachine d R vars ret) S st.data) {r sz : Nat}
-    (hr : R[r]? = some (rspOf m, sz)) (hmap : Mapped d.dmem (rspOf m) sz) (h8 : 8 ≤ sz) (hd : d.dmem = m.dmem)
+    (hr : R[r]? = some (rspOf m, sz)) (hmap : Mapped d.dmem (rspOf m) sz) (h8 : 8 ≤ sz)
+    (hret : X86.word d.dmem (rspOf m) = X86.word m.dmem (rspOf m))
     (hsp : S.reg .rsp = some (.ptr r 8))
     (hpc : st.pc = Int64.ofBitVec ((Sym.load r 0 8).eval (Env.ofMachine d R vars ret))) :
     st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 := by
   refine ⟨?_, ?_⟩
   · rw [hpc, show (Sym.load r 0 8).eval (Env.ofMachine d R vars ret) = (Env.ofMachine d R vars ret).load r 0 8 from rfl,
-      load_eq hr hmap h8, BitVec.add_zero, hd]
+      load_eq hr hmap h8, BitVec.add_zero, hret]
     rfl
   · rw [show rspOf st.data = _ from hm.regs .rsp _ hsp]
     exact eval_ptr (env := Env.ofMachine d R vars ret) (r := r) (sz := sz) hr 8
