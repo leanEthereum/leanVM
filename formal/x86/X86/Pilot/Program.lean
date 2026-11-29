@@ -74,6 +74,7 @@ public import X86.Pilot.GPow
 public import X86.Pilot.XmulXAtF128
 public import X86.Pilot.FieldMap
 public import X86.Pilot.WrittenTask
+public import X86.Pilot.DotRowsTask
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -641,6 +642,15 @@ contract at its address in the program, `memset`'s and `memcpy`'s contracts disc
 theorem writtenTask [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_30.offset) WrittenTask.Pre WrittenTask.Post :=
   WrittenTask.spec (X86.Code.F.New_call_30.placed h) (memset h) (memcpy h)
+
+/-- The pool task of `StableProver::dot_rows` (`parallel::map_collect`): its contract at its address in the program,
+`[u128; 2]::try_map`'s contract discharged. -/
+theorem dotRowsTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_20.offset) DotRowsTask.Pre DotRowsTask.Post := by
+  have htm := reduceMap h
+  have htp := X86.Code.F.Try_map_2.placed h
+  rw [← Nat.add_zero X86.Code.F.Try_map_2.offset, ← htp.label X86.Code.F.Try_map_2.entry_at] at htm
+  exact DotRowsTask.spec (X86.Code.F.New_call_20.placed h) htm
 
 end
 
