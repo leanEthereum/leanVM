@@ -15,15 +15,18 @@ public import LeanVM.Core.Memory.StaticSound
 # The reservations of a checked program's calls
 
 `loopRes_of_checked`: in the context of `ReserveStmt`'s call clause (an instance of a run on the
-honest memory, the `j`-th call of its path taken into the callee run `k`, a call site of that callee
-whose argument cells hold the call's arguments), the call site's loop count is `k`'s
+honest memory, the `j`-th call of its path, taken or not, into the callee run `k`, a call site of
+that callee whose argument cells hold the call's arguments), the call site's loop count is `k`'s
 (`LoopRes`). `dispatch_static`: a fused dispatch's callees are no loop helpers, at most `maxCells`
-of them.
+of them. `loop_last_self`: a loop helper's path ends at its closing call.
 
 The pieces:
 
-* `start_sound` (`startL`): on a path whose events hold, every call of `f` passes the constant
+* `startL_sound` (`startL`): on a path whose events hold, every call of `f` passes the constant
   `g^st` as its first argument.
+* `skipL_sound` (`skipL`): on a path whose events hold, an untaken call of `f` passes the
+  constant `g^s` as its second argument too (its guard, the sum of its first two arguments, is
+  zero), and there is none for a callee of a constant count.
 * `chain_run`: a valid run of a loop helper of main's loop shape (`loopShape`) from `g^a` is a
   chain (`chainLen`) of `L` iterations ending in its phantom, its end `g^(a + L)`, and `a + L` the
   constant exit bound if it has one below the order of `g` and above `a`. Each iteration's counter
@@ -195,6 +198,168 @@ theorem call_mem_of_calls {es : List Ev} {j : ℕ} {c : Call} (hc : (calls es)[j
   | skip g a => cases hce; cases ht
   | _ => cases hce
 
+/-- An untaken call of a path is one of its events. -/
+theorem skip_mem_of_calls {es : List Ev} {j : ℕ} {c : Call} (hc : (calls es)[j]? = some c)
+    (ht : c.taken = false) : Ev.skip c.f c.args ∈ es := by
+  obtain ⟨e, he, hce⟩ := List.mem_filterMap.mp (List.mem_of_getElem? hc)
+  cases e with
+  | call g a r => cases hce; cases ht
+  | skip g a => cases hce; exact he
+  | _ => cases hce
+
+/-! ## The untaken calls of a loop -/
+
+/-- The `add` atoms `ads` hold under `σ`. -/
+def AddsHold (σ : Val) (ads : List (V × V × V)) : Prop := ∀ q ∈ ads, σ q.1 = σ q.2.1 + σ q.2.2
+
+/-- What `skip_sound` concludes of an outcome: if its events hold, its untaken calls of `f` pass
+as their second argument the constant `g^s` for `st = some s`, and there are none for
+`st = none`. -/
+def SkipOut (rd : Reader) (σ : Val) (f : String) (st : Option ℕ) (o : Out) : Prop :=
+  (∀ e ∈ o.evs, e.Holds rd σ) → ∀ args, Ev.skip f args ∈ o.evs →
+    ∃ s, st = some s ∧ ∃ a0 a1 rest, args = a0 :: a1 :: rest ∧ σ a1 = ofK (addressOfIndex s) ∧
+      s < 2 ^ 20
+
+theorem sameV_sound {env : List (V × E)} (henv : EnvHolds σ env) {a b : V}
+    (h : sameV env a b = true) : σ a = σ b := by
+  unfold sameV at h
+  rcases Bool.or_eq_true_iff.mp h with h | h
+  · simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    rw [h.2]
+  · rcases ha : lookupV a env with _ | w
+    · simp [ha] at h
+    rcases hb : lookupV b env with _ | w'
+    · simp [ha, hb] at h
+    simp only [ha, hb, sameW, Bool.and_eq_true, decide_eq_true_eq] at h
+    have hw : w = w' := E.ext fun i => by
+      match i with
+      | ⟨0, _⟩ => exact h.1
+      | ⟨1, _⟩ => exact h.2
+    have h1 : σ a = w := henv _ (lookupV_mem ha)
+    have h2 : σ b = w' := henv _ (lookupV_mem hb)
+    rw [h1, h2, hw]
+
+theorem guardOk_sound {env : List (V × E)} {ads : List (V × V × V)} (henv : EnvHolds σ env)
+    (hads : AddsHold σ ads) {cv : V} {args : List V} (h : guardOk env ads cv args = true)
+    (h0 : σ cv = 0) : ∃ a0 a1 rest, args = a0 :: a1 :: rest ∧ σ a1 = σ a0 := by
+  rcases hl : lookupV cv ads with _ | ⟨x, y⟩
+  · rcases args with _ | ⟨_, _ | ⟨_, _⟩⟩ <;> simp [guardOk, hl] at h
+  rcases args with _ | ⟨a0, _ | ⟨a1, rest⟩⟩
+  · simp [guardOk] at h
+  · simp [guardOk] at h
+  simp only [guardOk, hl, Bool.or_eq_true, Bool.and_eq_true] at h
+  have hxy : σ x = σ y := by
+    have := hads _ (lookupV_mem hl)
+    exact e_add_eq_zero_iff.mp (this.symm.trans h0)
+  refine ⟨a0, a1, rest, rfl, ?_⟩
+  rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · rw [← sameV_sound henv h2, ← sameV_sound henv h1, hxy]
+  · rw [← sameV_sound henv h1, ← sameV_sound henv h2, hxy]
+
+theorem addsAfter_cases (ads : List (V × V × V)) (s : Stmt) :
+    addsAfter ads s = ads ∨ ∃ d a b, s = .atom (.add d a b) ∧ addsAfter ads s = (d, a, b) :: ads := by
+  cases s with
+  | atom a =>
+      cases a with
+      | add d a b => exact Or.inr ⟨d, a, b, rfl, rfl⟩
+      | _ => exact Or.inl rfl
+  | _ => exact Or.inl rfl
+
+mutual
+theorem skipS_sound {st : Option ℕ} : ∀ (s : Stmt) (env : List (V × E)) (ads : List (V × V × V)),
+    EnvHolds σ env → AddsHold σ ads → skipS f st env ads s = true → SkipOut rd σ f st (walk1 σ s)
+  | .atom _, _, _, _, _, _, _, _, he => by simp [walk1, Out.evs] at he
+  | .ite c z n, env, ads, henv, hads, h, hh, args, he => by
+      simp only [skipS, Bool.and_eq_true] at h
+      rw [walk1] at hh he
+      rcases evs_pre_mem he with he | he
+      · simp at he
+      · by_cases h0 : σ c = 0
+        · simp only [h0, ↓reduceIte] at hh he
+          exact skipL_sound z env ads henv hads h.1 (fun e he' => hh e (mem_evs_pre he')) args he
+        · simp only [h0, ↓reduceIte] at hh he
+          exact skipL_sound n env ads henv hads h.2 (fun e he' => hh e (mem_evs_pre he')) args he
+  | .match_ x arms, env, ads, henv, hads, h, hh, args, he => by
+      rw [walk1] at hh he
+      exact skipA_sound x arms 0 env ads henv hads h hh args he
+  | .call _ _ _, _, _, _, _, _, _, _, he => by simp [walk1, Out.evs] at he
+  | .callIf c g a, env, ads, henv, hads, h, _, args, he => by
+      simp only [walk1, Out.evs, List.mem_cons, List.mem_nil_iff, or_false] at he
+      rcases he with he | he
+      · cases he
+      · by_cases h0 : σ c = 0
+        · simp only [h0, ↓reduceIte, Ev.skip.injEq] at he
+          obtain ⟨rfl, rfl⟩ := he
+          simp only [skipS, bne_self_eq_false, Bool.false_or] at h
+          cases st with
+          | none => simp at h
+          | some s =>
+              simp only [Bool.and_eq_true] at h
+              obtain ⟨a', ha', hσ, hs⟩ := startArg_sound henv h.1
+              obtain ⟨a0, a1, rest, rfl, h10⟩ := guardOk_sound henv hads h.2 h0
+              simp only [List.head?_cons, Option.some.injEq] at ha'
+              exact ⟨s, rfl, a0, a1, rest, rfl, h10.trans (by rw [ha']; exact hσ), hs⟩
+        · simp only [h0, ↓reduceIte] at he; cases he
+  | .dispatch x gs a r, _, _, _, _, _, _, _, he => by
+      rw [walk1] at he
+      obtain ⟨g, -, he⟩ := pick_evs gs 0 he
+      cases he
+  | .ret _, _, _, _, _, _, _, _, he => by simp [walk1, Out.evs] at he
+
+theorem skipL_sound {st : Option ℕ} : ∀ (ss : List Stmt) (env : List (V × E))
+    (ads : List (V × V × V)), EnvHolds σ env → AddsHold σ ads → skipL f st env ads ss = true →
+    SkipOut rd σ f st (walk σ ss)
+  | [], _, _, _, _, _, _, _, he => by simp [walk, Out.evs] at he
+  | s :: ss, env, ads, henv, hads, h, hh, args, he => by
+      simp only [skipL, Bool.and_eq_true] at h
+      rw [walk] at hh he
+      rcases hw1 : walk1 σ s with es1 | ⟨es1, vs⟩ | _
+      · rw [hw1, Out.seq] at hh he
+        rcases evs_pre es1 (walk σ ss) with hst | heq
+        · rw [hst] at he; simp [Out.pre, Out.evs] at he
+        · rw [heq] at hh he
+          have hh1 : ∀ e ∈ es1, e.Holds rd σ := fun e h' => hh e (List.mem_append_left _ h')
+          rcases List.mem_append.mp he with he | he
+          · exact skipS_sound s env ads henv hads h.1 (by rw [hw1]; exact hh1) args
+              (by rw [hw1]; exact he)
+          · have henv' : EnvHolds σ (envAfter env s) := by
+              rcases envAfter_cases env s with he' | ⟨x, w, rfl, he'⟩
+              · rw [he']; exact henv
+              · rw [he']
+                intro q hq
+                rcases List.mem_cons.mp hq with rfl | hq
+                · simp only [walk1, Out.fall.injEq] at hw1
+                  exact hh1 (.atom (.const x w)) (by rw [← hw1]; exact List.mem_singleton_self _)
+                · exact henv q hq
+            have hads' : AddsHold σ (addsAfter ads s) := by
+              rcases addsAfter_cases ads s with he' | ⟨d, a, b, rfl, he'⟩
+              · rw [he']; exact hads
+              · rw [he']
+                intro q hq
+                rcases List.mem_cons.mp hq with rfl | hq
+                · simp only [walk1, Out.fall.injEq] at hw1
+                  exact hh1 (.atom (.add d a b)) (by rw [← hw1]; exact List.mem_singleton_self _)
+                · exact hads q hq
+            exact skipL_sound ss _ _ henv' hads' h.2 (fun e h' => hh e (List.mem_append_right _ h'))
+              args he
+      · rw [hw1, Out.seq] at hh he
+        exact skipS_sound s env ads henv hads h.1 (by rw [hw1]; exact hh) args (by rw [hw1]; exact he)
+      · rw [hw1, Out.seq] at he; simp [Out.evs] at he
+
+theorem skipA_sound {st : Option ℕ} (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ)
+    (env : List (V × E)) (ads : List (V × V × V)), EnvHolds σ env → AddsHold σ ads →
+    skipA f st env ads arms = true → SkipOut rd σ f st (walkArms σ x j arms)
+  | [], _, _, _, _, _, _, _, _, he => by simp [walkArms, Out.evs] at he
+  | a :: as, j, env, ads, henv, hads, h, hh, args, he => by
+      simp only [skipA, Bool.and_eq_true] at h
+      rw [walkArms] at hh he
+      by_cases hx : σ x = ofK (addressOfIndex j)
+      · simp only [hx, ↓reduceIte] at hh he
+        exact skipL_sound a env ads henv hads h.1 hh args he
+      · simp only [hx, ↓reduceIte] at hh he
+        exact skipA_sound x as (j + 1) env ads henv hads h.2 hh args he
+end
+
 end Start
 
 /-! ## A loop's run -/
@@ -211,6 +376,23 @@ theorem kidsValid_snoc {P : Core.Program} {rd : Reader} {σ : Val} :
   | _ :: _, _, k :: _, ⟨_, _, h⟩ => by
       obtain ⟨ks1, k', rfl, h1, h2⟩ := kidsValid_snoc h
       exact ⟨k :: ks1, k', rfl, h1, h2⟩
+
+/-- The callee of each frame set up: a valid run for an entered call, a phantom for another. -/
+theorem kid_get {P : Core.Program} {rd : Reader} {σ : Val} :
+    ∀ {cs : List Call} {ks : List Tree}, Tree.KidsValid P rd σ cs ks → ∀ (i : ℕ) (c : Call),
+      cs[i]? = some c → ∃ k, ks[i]? = some k ∧ k.name = c.f ∧
+        (if c.taken then k.Valid P rd (c.args.map σ) (c.rets.map σ)
+          else (∃ f σ', k = .phantom f σ') ∧ Phantom P k (c.args.map σ))
+  | [], [], _, _, _, h => by simp at h
+  | [], _ :: _, h, _, _, _ => h.elim
+  | _ :: _, [], h, _, _, _ => h.elim
+  | _ :: _, k :: _, ⟨hn, hk, _⟩, 0, _, hc => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hc
+      subst hc
+      exact ⟨k, rfl, hn, hk⟩
+  | _ :: _, _ :: _, ⟨_, _, h⟩, i + 1, c, hc => by
+      simp only [List.getElem?_cons_succ] at hc ⊢
+      exact kid_get h i c hc
 
 theorem chainLenLast_snoc (f : String) : ∀ (ks : List Tree) (k : Tree),
     chainLenLast f (ks ++ [k]) = chainLen f k
@@ -343,6 +525,41 @@ theorem core_loop_false (hc : compileChecked W.p = .ok (W.fns, W.slots)) {g : St
   · simp [Program.loop, hf]
   · rw [core_loop_of_find hc hf, hg]
 
+/-- **A loop helper's path ends at its closing call**, taken or not. -/
+theorem loop_last_self (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : TracedFn}
+    (htf : tf ∈ W.p) (hl : W.core.loop tf.core.name = true) {σ : Val} {es : List Ev}
+    {vs : List V} (hw : walk σ tf.core.body = .ret es vs) :
+    ∃ en e cl, es = en ++ [e] ∧ e.call? = some cl ∧ cl.f = tf.core.name := by
+  have htl : tf.core.loop = true := by
+    rw [← ((compileChecked_ok hc).2 W rfl tf htf).loopNamed]
+    rcases hf : W.core.find? tf.core.name with _ | fn
+    · simp [Program.loop, hf] at hl
+    · rw [← core_loop_of_find hc hf]; exact hl
+  have hfn := (compileChecked_loop hc W rfl tf htf).1
+  unfold loopFnB at hfn
+  rw [htl, Bool.not_true, Bool.false_or] at hfn
+  rcases hli : (loopTable W.p)[tf.core.name]? with _ | li
+  · rw [hli] at hfn; cases hfn
+  rw [hli] at hfn
+  obtain ⟨pre, hpre⟩ := Option.isSome_iff_exists.mp hfn
+  obtain ⟨c, i', p0, prest, -, hbody, hnr, -⟩ := loopShape_spec hpre
+  rw [hbody, walk_append] at hw
+  rcases walk_noRet (σ := σ) pre hnr with ⟨es1, hw1⟩ | hw1
+  swap
+  · rw [hw1] at hw; simp [Out.seq] at hw
+  rw [hw1] at hw
+  have hwt : walk σ [.callIf c tf.core.name (i' :: prest), .ret []] =
+      .ret [.inK c, if σ c = 0 then .skip tf.core.name (i' :: prest)
+        else .call tf.core.name (i' :: prest) []] [] := by
+    simp [walk, walk1, Out.seq, Out.pre]
+  rw [hwt] at hw
+  simp only [Out.seq, Out.pre, Out.ret.injEq] at hw
+  obtain ⟨rfl, -⟩ := hw
+  refine ⟨es1 ++ [.inK c], if σ c = 0 then .skip tf.core.name (i' :: prest)
+    else .call tf.core.name (i' :: prest) [], ⟨tf.core.name, i' :: prest, [], !decide (σ c = 0)⟩,
+    by simp, ?_, rfl⟩
+  by_cases h0 : σ c = 0 <;> simp [h0, Ev.call?]
+
 /-- **A checked program's dispatches**: a fused dispatch calls no loop helper, through at most
 `maxCells` slots. -/
 theorem dispatch_static (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : TracedFn}
@@ -357,7 +574,8 @@ theorem dispatch_static (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : T
   exact ⟨fun g hg => core_loop_false hc (hd'.1 g hg), by unfold LeanVM.Prover.Exec.maxCells; exact hd'.2⟩
 
 /-- **The reservation of a checked program's call is its callee's run**: in the context of
-`ReserveStmt`'s call clause, the call site's loop count is the callee run's (`LoopRes`). -/
+`ReserveStmt`'s call clause, the call site's loop count is the callee run's (`LoopRes`), for a
+call taken or not (an untaken call's callee run is its phantom, of no iterations). -/
 theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr : E × E}
     {rd : Reader} {T : Tree} (h : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
     (h28 : logMem (T.total W.fsB) ≤ 28) {I : Memory.Inst}
@@ -365,7 +583,7 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {tf : TracedFn} (htf : tf ∈ W.p)
     (hname : tf.core.name = f) {pf : Placed} (hpa : World.PlacedAs W tf pf) {es : List Ev}
     {vs : List V} (hw : walk σ tf.core.body = .ret es vs) {j : ℕ} {c : Call} {k : Tree}
-    {kp : ℕ × ℕ} (hcj : (calls es)[j]? = some c) (htk : c.taken = true) (hk : kids[j]? = some k)
+    {kp : ℕ × ℕ} (hcj : (calls es)[j]? = some c) (hk : kids[j]? = some k)
     (hkp : (kidPos W.fsB W.core.loop (I.fp, I.cur) f bufs (kids.map (Tree.sz W.fsB W.core.loop)))[j]? =
       some kp)
     {cs : CallSite} (hcs : cs ∈ callSites pf.fn.body) (hcf : cs.callee = c.f)
@@ -384,19 +602,22 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
   obtain rfl : tf = tf' := (eq_of_name (nodup_of_checked hc) htf' htf (hname'.trans hname.symm)).symm
   rw [hw] at hw'
   obtain ⟨rfl, rfl⟩ : es = es' ∧ vs = vs' := by simpa using hw'
-  -- the callee's run
-  obtain ⟨-, hkw⟩ := kidsValid_getW hkv
-  obtain ⟨k', hk', hkn, hkv'⟩ := hkw j c hcj
+  -- the callee's run, or its phantom for an untaken call
+  obtain ⟨k', hk', hkn, hkv'⟩ := kid_get hkv j c hcj
   rw [hk] at hk'
   obtain rfl := Option.some.inj hk'
-  have hkval := hkv' htk
-  obtain ⟨fn2, hf2, -⟩ : ∃ fn2, W.core.find? c.f = some fn2 ∧ True := by
-    cases k with
-    | phantom => exact hkval.elim
-    | node f2 σ2 bufs2 kids2 =>
-        obtain ⟨fn2, hf2, -⟩ := hkval
-        simp only [Tree.name] at hkn
-        exact ⟨fn2, hkn ▸ hf2, trivial⟩
+  obtain ⟨fn2, hf2⟩ : ∃ fn2, W.core.find? c.f = some fn2 := by
+    by_cases htk : c.taken = true
+    · rw [ite_eq_left htk] at hkv'
+      cases k with
+      | phantom => exact hkv'.elim
+      | node f2 σ2 bufs2 kids2 =>
+          obtain ⟨fn2, hf2, -⟩ := hkv'
+          simp only [Tree.name] at hkn
+          exact ⟨fn2, hkn ▸ hf2⟩
+    · rw [ite_eq_right htk] at hkv'
+      obtain ⟨-, fn2, hf2, -⟩ := hkv'
+      exact ⟨fn2, hkn ▸ hf2⟩
   have hloop := core_loop_of_find hc hf2
   obtain ⟨tf2, htf2, rfl, hname2⟩ := core_find hf2
   -- the checks
@@ -423,11 +644,18 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
   · rw [hli] at hfn; cases hfn
   rw [hli] at hfn hsite
   obtain ⟨pre, hpre⟩ := Option.isSome_iff_exists.mp hfn
-  -- the call's start
-  have hcall := call_mem_of_calls hcj htk
-  have hrun : ∀ st, startL c.f st [] tf.core.body = true → StartP σ st c.args := fun st hst =>
-    startL_sound (rd := (W.honestB hdr T).read) tf.core.body [] (fun _ h => (List.not_mem_nil h).elim)
-      hst (by rw [hw]; exact hes) c.args c.rets (by rw [hw]; exact hcall)
+  -- a taken call's start
+  have hrun : c.taken = true → ∀ st, startL c.f st [] tf.core.body = true → StartP σ st c.args :=
+    fun htk st hst => startL_sound (rd := (W.honestB hdr T).read) tf.core.body []
+      (fun _ h => (List.not_mem_nil h).elim) hst (by rw [hw]; exact hes) c.args c.rets
+      (by rw [hw]; exact call_mem_of_calls hcj htk)
+  -- an untaken call's end, its start
+  have hskip : c.taken = false → ∀ st, skipL c.f st [] [] tf.core.body = true →
+      ∃ s, st = some s ∧ ∃ a0 a1 rest, c.args = a0 :: a1 :: rest ∧
+        σ a1 = ofK (addressOfIndex s) ∧ s < 2 ^ 20 :=
+    fun htk st hst => skipL_sound (rd := (W.honestB hdr T).read) tf.core.body [] []
+      (fun _ h => (List.not_mem_nil h).elim) (fun _ h => (List.not_mem_nil h).elim) hst
+      (by rw [hw]; exact hes) c.args (by rw [hw]; exact skip_mem_of_calls hcj htk)
   have hstart : ∀ st, StartP σ st c.args →
       (c.args.map σ).getD 0 0 = ofK (addressOfIndex st) := by
     rintro st ⟨a, ha, hσ, -⟩
@@ -444,10 +672,15 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
       rcases hhi : li.hi with _ | hi
       · simp [hhi] at hsite
       simp only [hhi, Option.map_some, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hsite
-      obtain ⟨⟨⟨h2n, hnh⟩, hho⟩, hst⟩ := hsite
+      obtain ⟨⟨⟨⟨h2n, hnh⟩, hho⟩, hst⟩, hsk⟩ := hsite
+      by_cases htk : c.taken = true
+      swap
+      · obtain ⟨s, hs, -⟩ := hskip (by simpa using htk) none hsk
+        cases hs
+      rw [ite_eq_left htk] at hkv'
       rw [hhi] at hpre
-      obtain ⟨L, hL, -, hA⟩ := chain_run hf2 hpre k.count k _ _ (hi + 1 - n) hcnt hkval hkn
-        (hstart _ (hrun _ hst)) (fun e he => by cases he; exact ⟨by omega, hho⟩)
+      obtain ⟨L, hL, -, hA⟩ := chain_run hf2 hpre k.count k _ _ (hi + 1 - n) hcnt hkv' hkn
+        (hstart _ (hrun htk _ hst)) (fun e he => by cases he; exact ⟨by omega, hho⟩)
       have := hA hi rfl
       exact ⟨hcf ▸ hlp, L, hcf ▸ hL, by omega⟩
   | bound cell st =>
@@ -455,21 +688,36 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
       swap
       · simp [hhi] at hsite
       simp only [hhi, Option.map_some, Bool.and_eq_true, beq_iff_eq] at hsite
-      obtain ⟨hcell, hst⟩ := hsite
+      obtain ⟨⟨hcell, hst⟩, hsk⟩ := hsite
+      -- the end, in the call's second argument cell
+      have h1 : 1 < cs.args.length := by
+        by_contra hlt
+        rw [List.getElem?_eq_none (by omega)] at hcell
+        cases hcell
+      have hcell' : cs.args[1] = cell := by
+        rw [List.getElem?_eq_getElem h1, Option.some.injEq] at hcell
+        exact hcell
+      by_cases htk : c.taken = true
+      swap
+      · -- untaken: the phantom, its end the start
+        obtain ⟨s, hs, a0, a1, rest, hca, ha1, hs20⟩ := hskip (by simpa using htk) (some st) hsk
+        obtain rfl := Option.some.inj hs
+        rw [ite_eq_right htk] at hkv'
+        obtain ⟨⟨g', σ', rfl⟩, -⟩ := hkv'
+        simp only [Tree.name] at hkn
+        subst hkn
+        have hget : ∀ hi : 1 < c.args.length, c.args[1] = a1 := by intro hi; simp [hca]
+        refine ⟨hcf ▸ hlp, 0, by rw [hcf]; simp [chainLen], ?_, ?_⟩
+        · rw [← hcell', hargs 1 (by omega) h1, hget, ha1, Nat.add_zero]
+        · unfold LeanVM.Prover.Exec.maxCells
+          omega
+      rw [ite_eq_left htk] at hkv'
       rw [hhi] at hpre
-      have hsp := hrun _ hst
-      obtain ⟨L, hL, hE, -⟩ := chain_run hf2 hpre k.count k _ _ st hcnt hkval hkn
+      have hsp := hrun htk _ hst
+      obtain ⟨L, hL, hE, -⟩ := chain_run hf2 hpre k.count k _ _ st hcnt hkv' hkn
         (hstart _ hsp) (fun e he => by cases he)
       refine ⟨hcf ▸ hlp, L, hcf ▸ hL, ?_, ?_⟩
-      · -- the end, in the call's second argument cell
-        have h1 : 1 < cs.args.length := by
-          by_contra hlt
-          rw [List.getElem?_eq_none (by omega)] at hcell
-          cases hcell
-        have hcell' : cs.args[1] = cell := by
-          rw [List.getElem?_eq_getElem h1, Option.some.injEq] at hcell
-          exact hcell
-        rw [← hcell', hargs 1 (by omega) h1]
+      · rw [← hcell', hargs 1 (by omega) h1]
         simp only [endOf] at hE
         rw [← hE]
         simp [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (show 1 < c.args.length by omega)]
@@ -489,7 +737,7 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
         have hblk := block_chain (fs := W.fsB) hlp k L (hcf ▸ hL)
         have hfs : W.fsB c.f = k.fsz W.fsB := by
           cases k with
-          | phantom => exact hkval.elim
+          | phantom => exact hkv'.elim
           | node f2 σ2 bufs2 kids2 =>
               simp only [Tree.name] at hkn
               simp [Tree.fsz, hkn]
@@ -508,3 +756,7 @@ end LeanVM.Compiler.Complete
 /-- info: 'LeanVM.Compiler.Complete.dispatch_static' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Compiler.Complete.dispatch_static
+
+/-- info: 'LeanVM.Compiler.Complete.loop_last_self' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Compiler.Complete.loop_last_self

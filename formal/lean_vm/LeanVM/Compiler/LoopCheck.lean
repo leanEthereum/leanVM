@@ -27,6 +27,10 @@ of the call's first argument), so `loopB` checks it against the program:
   end from the call's second argument cell; the start `g^st` is a constant every core call of that
   callee in the function passes as its first argument, defined before the call on every path to
   it (`startL`);
+* an untaken conditional call of a loop helper reserves the phantom's frame only (`skipL`): for a
+  constant count the function makes no conditional call of the callee, for a bound count each
+  conditional call's guard is the sum of its start and its end (`guardOk`), so it is untaken only
+  when the end is the start;
 * a fused dispatch calls no loop helper and has at most `maxCells` callees.
 
 `Complete/LoopRes.lean` proves that on a valid run of a program whose functions pass the check,
@@ -116,10 +120,65 @@ def startA (f : String) (st : ℕ) (env : List (V × E)) : List (List Stmt) → 
   | a :: as => startL f st env a && startA f st env as
 end
 
+/-- The `add` atoms a statement adds to those defined before what follows it: its own, if it is
+one, `d = a + b` as `(d, a, b)`. -/
+def addsAfter (ads : List (V × V × V)) : Stmt → List (V × V × V)
+  | .atom (.add d a b) => (d, a, b) :: ads
+  | _ => ads
+
+/-- Two words are equal, compared limb by limb (the kernel reduces `K`'s equality, not `E`'s). -/
+def sameW (w w' : E) : Bool :=
+  decide (w.limb 0 = w'.limb 0) && decide (w.limb 1 = w'.limb 1)
+
+/-- Two values are equal wherever the constants `env` hold: the same value, or two constants of
+one word. -/
+def sameV (env : List (V × E)) (a b : V) : Bool :=
+  (Nat.beq a.idx b.idx && decide (a = b)) ||
+    match lookupV a env, lookupV b env with
+    | some w, some w' => sameW w w'
+    | _, _ => false
+
+/-- The guard `cv` of a conditional call with arguments `a0 :: a1 :: _` is one of the `add` atoms
+`ads`, `cv = x + y`, of the values `a0` and `a1` (in either order): zero exactly when they are
+equal. -/
+def guardOk (env : List (V × E)) (ads : List (V × V × V)) (cv : V) (args : List V) : Bool :=
+  match args, lookupV cv ads with
+  | a0 :: a1 :: _, some (x, y) =>
+      (sameV env x a0 && sameV env y a1) || (sameV env x a1 && sameV env y a0)
+  | _, _ => false
+
+mutual
+/-- **The untaken calls of `f`**: for `st = some s`, every conditional call of `f` the statement
+makes passes as its first argument the constant `g^s` and is guarded by the sum of its first two
+arguments (`guardOk`), the constants `env` and the `add` atoms `ads` defined before it on every
+path to it; for `st = none`, the statement makes no conditional call of `f`. -/
+def skipS (f : String) (st : Option ℕ) (env : List (V × E)) (ads : List (V × V × V)) :
+    Stmt → Bool
+  | .ite _ z n => skipL f st env ads z && skipL f st env ads n
+  | .match_ _ arms => skipA f st env ads arms
+  | .callIf cv g args => g != f || match st with
+      | some s => startArg s env args && guardOk env ads cv args
+      | none => false
+  | _ => true
+
+/-- `skipS` of a block, each statement after the constants and `add` atoms of those before it. -/
+def skipL (f : String) (st : Option ℕ) (env : List (V × E)) (ads : List (V × V × V)) :
+    List Stmt → Bool
+  | [] => true
+  | s :: ss => skipS f st env ads s && skipL f st (envAfter env s) (addsAfter ads s) ss
+
+/-- `skipL` of a `match`'s arms. -/
+def skipA (f : String) (st : Option ℕ) (env : List (V × E)) (ads : List (V × V × V)) :
+    List (List Stmt) → Bool
+  | [] => true
+  | a :: as => skipL f st env ads a && skipA f st env ads as
+end
+
 /-- **A call site's loop count is its callee's run**, in a function of body `body`, for the loop
 table `lps`: none exactly for a callee not named a loop helper; a constant count `n = hi + 1 -
-st ≥ 2` for the table's exit bound `hi`, a bound count for a loop without one, its end in the
-call's second argument cell; the start `g^st` the first argument of every call of the callee. -/
+st ≥ 2` for the table's exit bound `hi`, the callee called unconditionally only, a bound count for
+a loop without one, its end in the call's second argument cell, its conditional calls untaken only
+at the end `g^st`; the start `g^st` the first argument of every call of the callee. -/
 def siteOk (lps : Loops) (body : List Stmt) (cs : CallSite) : Bool :=
   match cs.loop with
   | none => !isLoopName cs.callee
@@ -127,8 +186,9 @@ def siteOk (lps : Loops) (body : List Stmt) (cs : CallSite) : Bool :=
       match (lps[cs.callee]?).map (·.hi), cnt with
       | some (some hi), .constant n =>
           Nat.ble 2 n && Nat.ble n (hi + 1) && Nat.blt hi (2 ^ 64 - 1) &&
-            startL cs.callee (hi + 1 - n) [] body
-      | some none, .bound cell st => cs.args[1]? == some cell && startL cs.callee st [] body
+            startL cs.callee (hi + 1 - n) [] body && skipL cs.callee none [] [] body
+      | some none, .bound cell st => cs.args[1]? == some cell && startL cs.callee st [] body &&
+          skipL cs.callee (some st) [] [] body
       | _, _ => false
 
 /-- A fused dispatch calls no loop helper, through at most `maxCells` slots. -/

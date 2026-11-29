@@ -757,48 +757,44 @@ def entryS (tf : TracedFn) : MSt :=
 
 mutual
 /-- The atoms of a statement, its branches' and arms' included. -/
-def stmtAtoms : Stmt → List Atom
+def atomsOfS : Stmt → List Atom
   | .atom a => [a]
-  | .ite _ z n => blockAtoms z ++ blockAtoms n
-  | .match_ _ arms => armsAtoms arms
+  | .ite _ z n => atomsOfL z ++ atomsOfL n
+  | .match_ _ arms => atomsOfA arms
   | _ => []
 
 /-- The atoms of a block. -/
-def blockAtoms : List Stmt → List Atom
+def atomsOfL : List Stmt → List Atom
   | [] => []
-  | s :: ss => stmtAtoms s ++ blockAtoms ss
+  | s :: ss => atomsOfS s ++ atomsOfL ss
 
 /-- The atoms of arms. -/
-def armsAtoms : List (List Stmt) → List Atom
+def atomsOfA : List (List Stmt) → List Atom
   | [] => []
-  | a :: as => blockAtoms a ++ armsAtoms as
+  | a :: as => atomsOfL a ++ atomsOfA as
 end
 
 /-- The pointer an atom reads or writes the heap through that its placement may keep shifted: a
-load's, a heap witness's. -/
+load's, a heap-writing hint's. -/
 def ptrOf : Atom → Option V
   | .load _ p _ => some p
-  | .hint (.witness _ (.heap p _ _)) => some p
+  | .hint h => (Memory.Hint.heapDest h).map (·.1)
   | _ => none
 
-/-- The cells `frameAddr` pointers kept shifted are based on (`selfFp`'s, holding the frame). -/
-def fpCells (locs : VMap Loc) (as : List Atom) : List Cell :=
+/-- The `frameAddr` pointers among atoms. -/
+def faPtrs (as : List Atom) : List V :=
   as.filterMap fun a => match a with
-    | .frameAddr p _ =>
-        match locs[p]? with
-        | some (.shifted n _) => some n
-        | _ => none
+    | .frameAddr p _ => some p
     | _ => none
 
-/-- **A heap pointer kept shifted is a frame address**: based on a `frameAddr`'s cell, its shift
-within the frame (a pooled product kept shifted is no pointer the executor can follow). -/
+/-- **A heap pointer kept shifted is a frame address**: the pointer of a `frameAddr` (a pooled
+product kept shifted is no pointer the executor can follow). -/
 def ptrsB (tf : TracedFn) (pf : Placed) : Bool :=
-  (blockAtoms tf.core.body).all fun a =>
+  (atomsOfL tf.core.body).all fun a =>
     match ptrOf a with
     | some p =>
         match pf.locs[p]? with
-        | some (.shifted n e) =>
-            (fpCells pf.locs (blockAtoms tf.core.body)).contains n && decide (e < pf.fn.frameSize)
+        | some (.shifted _ _) => (faPtrs (atomsOfL tf.core.body)).contains p
         | _ => true
     | none => true
 

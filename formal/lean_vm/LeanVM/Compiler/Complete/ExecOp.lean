@@ -217,7 +217,7 @@ theorem Ok.cellAt_eq (hX : X.Ok) {d p : V} {off n o2 : ℕ} (he : Ev.atom (.load
   rcases hl with ⟨hc, rfl⟩ | ⟨ex, hc, rfl⟩
   · have hcp : cellP X.pf.locs p = some n := by simp [cellP, hc]
     rw [(hX.cell p hp n hcp).2]
-  · obtain ⟨-, hσ, b', hb', -⟩ := hX.shifted p hp n ex hc
+  · obtain ⟨-, hσ, b', hb', -⟩ := hX.shifted _ p he rfl n ex hc
     rw [hσ, LeanVM.Compiler.limb_mul_ofK (by rw [hb']; exact isInK_ofK _), mul_assoc, addressOfIndex,
       addressOfIndex, addressOfIndex, ← pow_add]
 

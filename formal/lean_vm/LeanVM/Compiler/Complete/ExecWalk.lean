@@ -158,8 +158,9 @@ structure Ok : Prop where
   U28 : X.U ≤ maxCells
   /-- The words of the values the path reads, held in a cell. -/
   cell : ∀ v ∈ X.reads, ∀ n, cellP X.pf.locs v = some n → n < X.frame ∧ X.M (X.fp + n) = X.σ v
-  /-- The words of the values the path reads, kept shifted. -/
-  shifted : ∀ v ∈ X.reads, ∀ n e, X.pf.locs[v]? = some (.shifted n e) →
+  /-- The words of the heap pointers the path reads through (`ptrOf`), kept shifted. -/
+  shifted : ∀ (a : Atom) (v : V), Ev.atom a ∈ X.es → ptrOf a = some v → ∀ n e,
+    X.pf.locs[v]? = some (.shifted n e) →
     n < X.frame ∧ X.σ v = X.M (X.fp + n) * ofK (addressOfIndex e) ∧
       ∃ b', X.M (X.fp + n) = ofK (g ^ b') ∧ b' + e < maxCells
   /-- A `frameAddr`'s run is in frame cells, its address that of the first. -/
