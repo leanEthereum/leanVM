@@ -25,6 +25,7 @@ public import X86.Pilot.WhirRow8
 public import X86.Pilot.XiFormBase
 public import X86.Pilot.ReaderFill
 public import X86.Pilot.LanesOfCells
+public import X86.Pilot.LayerState
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -190,6 +191,11 @@ theorem readerFill [Host] (h : Host.prog = X86.Code.prog) :
 theorem lanesOfCells [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Keccak_lanes_of_cells.offset) LanesOfCells.Pre LanesOfCells.Post :=
   LanesOfCells.spec (X86.Code.F.Keccak_lanes_of_cells.placed h)
+
+/-- `keccak_gkr::Layer::state`, a segment's block of a layer: its contract at its address in the program. -/
+theorem layerState [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.State.offset) LayerState.Pre LayerState.Post :=
+  LayerState.spec (X86.Code.F.State.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
