@@ -167,6 +167,9 @@ structure St where
   /-- The frame addresses the current block's own `frameAddr`s filed unwritten: each is written
   (materialized by `Plumb.fa`) before the block ends and before a `ret`. -/
   fas : List ℕ := []
+  /-- The enclosing blocks' pending frame addresses (`fas` stacked by `open1`), which a `ret` also
+  needs written. -/
+  fasOut : List ℕ := []
 
 end
 end LeanVM.Guest.Emit
