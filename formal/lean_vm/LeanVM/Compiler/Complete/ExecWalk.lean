@@ -132,6 +132,11 @@ structure Ok : Prop where
     LeanVM.Compiler.OpOf X.l.code[pos].op op ∧ OpSmall op
   /-- The table holds every instruction of the program. -/
   opsSize : X.C.ops.size = 2 ^ X.prog.logSize
+  /-- The table's instructions are the program's, decoded. -/
+  spec : ∀ (i : ℕ) (hi : i < 2 ^ X.prog.logSize) (hi' : i < X.C.ops.size),
+    LeanVM.Prover.Exec.OpOf (X.prog.instructions ⟨i, hi⟩) X.C.ops[i]
+  /-- The jump tables within the memory. -/
+  tablesU : ∀ s < X.W.slots.size, X.W.layout.tablesBase + s < X.U
   /-- The executor's hints at each instruction of the function are the hoisted code's. -/
   hints : ∀ pos (h : pos < X.l.code.size), X.C.hints[X.pc0 + pos]? = some (X.l.code[pos].hints.map X.xh)
   /-- The program holds the code from the entry. -/
@@ -190,7 +195,7 @@ structure Ok : Prop where
   words : HintWordsStmt
   /-- C, the instance's `HeapBuf`s. -/
   bufRes : ∀ (k : ℕ) (ch : Core.Hint) (rh : RHint) (n sz : ℕ), (bufHints X.es)[k]? = some ch →
-    hintForB X.pf.locs ch rh = true →
+    bufForB X.pf.locs (powAt X.M X.fp) ch rh = true →
     (∀ v ∈ hintUses ch, ∀ c, cellP X.pf.locs v = some c → X.M (X.fp + c) = X.σ v) →
     (∀ d s, ch = .allocDyn d s → X.σ s = ofK (g ^ sz)) →
     (bases X.I.cur X.bufs)[k]? = some n → X.bufs[k]? = some sz →
@@ -221,11 +226,12 @@ def isBufEv : Ev → Bool
   | .atom (.hint h) => isHeapBufB h
   | _ => false
 
-/-- **Named so far**: a parameter, a value an event done names (a `HeapBuf` atom apart), or a
-value of one of the first `nb` `HeapBuf`s of the path (whose hints fired). -/
+/-- **Named so far**: a parameter, a value an event done names (a `HeapBuf` atom apart), or the
+pointer of one of the first `nb` `HeapBuf`s of the path (whose hints fired; a `HeapBuf` names only
+its pointer). -/
 def Named (en : List Ev) (st : MSt) (nb : ℕ) (v : V) : Prop :=
   v ∈ X.tf.core.params ∨ (∃ e ∈ doneEv en st, isBufEv e = false ∧ v ∈ e.names) ∨
-    ∃ k < nb, ∃ h, (bufHints X.es)[k]? = some h ∧ v ∈ hintUses h
+    ∃ k < nb, ∃ h, (bufHints X.es)[k]? = some h ∧ v = bufDst h
 
 /-- The steps whose writes are on the track: but this instance's `HeapBuf` atoms whose hint has not
 fired (the `nb` first fired). -/
@@ -267,10 +273,15 @@ def TOut (pc : ℕ) (a : Track) (e : ℕ) (next : Track → Prop) (kj : E → E 
 def bufsOf (hs : List LHint) : List RHint := hs.filterMap bufHint?
 
 /-- **The `HeapBuf` hints at an instruction pair with the path's**: the `k`-th of those at `pos`
-is placed as the `nb + k`-th `HeapBuf` atom of the path (`hintForB`). -/
+is placed as the `nb + k`-th `HeapBuf` atom of the path (`bufForB`, a folded size's cell holding
+its power of `g`). -/
 def PairsAt (pos nb : ℕ) : Prop :=
   ∀ k rh, (bufsOf (hintsAt X.cx pos))[k]? = some rh →
-    ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ hintForB X.pf.locs ch rh = true
+    ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ bufForB X.pf.locs (powAt X.M X.fp) ch rh = true
+
+/-- **A jump table read through cell `x` from slot `first` lands in the tables**: the cell holds
+`g` to a selector `j`, slot `first + j` one of the tables'. -/
+def SelIn (x first : ℕ) : Prop := ∃ j, X.M (X.fp + x) = ofK (g ^ j) ∧ first + j < X.W.slots.size
 
 end IW
 
@@ -278,15 +289,19 @@ end IW
 
 /-- **One instruction of the placed body** (`PStmt.op`), its hints firing first (`stepOp`), or an
 arm's exit (`exit`): from the track `a` holding `WInv` and the instructions' meaning on the honest
-memory (`OpSem`), a tracked segment to the next instruction (or the jump's words), the check's
-atoms passed `as` entered, its `HeapBuf` hints fired (paired with the path's, the bump pointer at
-the instance's next `HeapBuf`, no callee reserved yet). -/
+memory (`OpSem`, a taken jump's target in the table, an exit's jump table read's selector in
+range), a tracked segment to the next instruction (or the jump's words), the check's atoms passed `as`
+entered, its `HeapBuf` hints fired (paired with the path's, the bump pointer at the instance's
+next `HeapBuf`, no callee reserved yet). -/
 def OpTrackedStmt : Prop :=
   ∀ (X : IW), X.Ok → ∀ (h : List LHint) (o : LOp) (pos : ℕ) (exit : Bool) (cs cs' : List Stmt)
     (st st' : MSt), chkS X.cx (.op h o) pos exit cs st = some (st', cs') →
     (exit = true → st'.hq = []) →
     (blockOps X.pf.fn.body 0)[pos]? = some o →
     ∀ (P : Prop) (KJ : E → E → Prop), OpSem X.Γ (addressOfIndex X.fp) o pos P KJ →
+    (∀ d fv, KJ d fv → ∃ pc' fp', g ^ pc' = d.limb 0 ∧ g ^ fp' = fv.limb 0 ∧
+      pc' < X.C.ops.size ∧ fp' < maxCells) →
+    (exit = true → ∀ x first dst, o = .slot x first dst → X.SelIn x first) →
     ∀ (en : List Ev) (nb nxt : ℕ) (a : Track), X.WInv en nb nxt st a →
       en ++ (IW.leadAtoms cs).map .atom <+: X.es → X.PairsAt pos nb →
       (IW.bufsOf (hintsAt X.cx pos) ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum) →
