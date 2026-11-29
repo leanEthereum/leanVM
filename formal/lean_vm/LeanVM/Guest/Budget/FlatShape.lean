@@ -25,18 +25,18 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 @[expose] public section
 
 /-- **A call of `n` within `B` words.** -/
-def NamedWithin (fs : String → ℕ) (n : String) (B : ℕ) (t : Tree) : Prop :=
+def NamedWithin (fs : FnId → ℕ) (n : FnId) (B : ℕ) (t : Tree) : Prop :=
   t.name = n ∧ t.total fs ≤ B
 
 /-- **A node of `f`, its entered callees satisfying `Ts` in call order.** -/
-def FlatShape (P : Core.Program) (f : String) (Ts : List (Tree → Prop)) (t : Tree) : Prop :=
+def FlatShape (P : Core.Program) (f : FnId) (Ts : List (Tree → Prop)) (t : Tree) : Prop :=
   ∃ σ bufs ks, t = Memory.Tree.node f σ bufs ks ∧ ∀ fn es vs, P.find? f = some fn →
     walk σ fn.body = .ret es vs → (calls es).length ≤ Ts.length ∧ KidsT (calls es) Ts ks
 
 /-- **A node of `FlatShape` weighs at most** its frame's weight and its callees' bounds by
 position. -/
-theorem FlatShape.weight_le {P : Core.Program} {f : String} {Ts : List (Tree → Prop)} {t : Tree}
-    {rd : Reader} {args rets : List E} (ω : String → ℕ) (Ws : List ℕ) (h : FlatShape P f Ts t)
+theorem FlatShape.weight_le {P : Core.Program} {f : FnId} {Ts : List (Tree → Prop)} {t : Tree}
+    {rd : Reader} {args rets : List E} (ω : FnId → ℕ) (Ws : List ℕ) (h : FlatShape P f Ts t)
     (hv : t.Valid P rd args rets) (hb : t.BufsOk P) (hl : Ts.length ≤ Ws.length)
     (hW : ∀ i (hT : i < Ts.length) (hW : i < Ws.length) (rd : Reader) (t : Tree) (args rets : List E),
       t.Valid P rd args rets → t.BufsOk P → Ts[i] t → t.weight ω ≤ Ws[i]) :

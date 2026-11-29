@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Bridge.JumpCells
 public import LeanVM.Guest.Bridge.ProgAl
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The jump cells along the reference run
@@ -27,7 +28,7 @@ variable {hdr : E × E} {rd rd0 : Reader} {T : Tree} {κ : ℕ} {L : MemoryImage
 
 /-- **The jump cells of the deployed guest**: the top frame of every state of the track against the
 run holds what its jumps read, on a memory covering the honest writes. -/
-theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2C.H B2C.C hdr T B2C.cert rd [] [])
+theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram B2C.fs B2C.H B2C.C hdr T B2C.cert rd [] [])
     (hL : Covers coreProgram B2C.fs B2C.H B2C.C hdr T L)
     (hD : ∀ j, 1 ≤ j → j < nFns → jcData j = true)
     (hCh : ChainArm rd0 (honestInsts coreProgram B2C.fs B2C.H hdr T) T M alignA) {pc fp : ℕ} {done : List Pop}
@@ -42,7 +43,7 @@ theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2
   unfold jcData jcDataD at hd
   simp only [Bool.and_eq_true] at hd
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hstat, harms⟩, hsites⟩, huniq⟩, hextra⟩, hblock⟩, hloop⟩, -⟩, -⟩ := hd
-  have hcont := Check.cont_of (End.winOk_of h1 h2)
+  have hcont := (End.staticOk_of h1 h2).cont
   have hwc : walk e.σ (coreOf (i0 + 1)).body = .ret (e.pre ++ e.es) vs := by rw [hcore]; exact hw
   have hes : ∀ es' vs', walk e.σ e.fn.body = .ret es' vs' → es' = e.pre ++ e.es := fun es' vs' h' ↦ by
     rw [hw] at h'; exact (Out.ret.inj h').1.symm
@@ -54,7 +55,7 @@ theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2
     refine ⟨hF.stat _ hm hb.1.1 hb.1.2, fun a b hw' ↦ ?_⟩
     subst hw'
     simpa only [Bool.and_eq_true, Nat.blt_eq] using hb.2
-  have hroot : ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H hdr T, I.t.name = "main" → I.fp = 0 := fun I hI hn ↦ by
+  have hroot : ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H hdr T, I.t.name = fn_idx% «main» → I.fp = 0 := fun I hI hn ↦ by
     rcases insts_main_or T _ hdr hH.toHonest.valid I hI with ⟨h0, -⟩ | h0
     · exact h0
     · exact absurd hn h0
@@ -63,9 +64,10 @@ theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2
   have hok := progAl.ok _ _ hE.find
   rw [hA] at hok
   have hlocs : (certOf (i0 + 1)).locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)) = true := by
-    rw [alignOk, AlignCtx.seq_eq] at hok
-    simp only [Bool.and_eq_true] at hok
-    exact hok.1.1.1.1
+    have hpre := hok.1
+    simp only [alignPre, Bool.and_eq_true] at hpre
+    rw [← locOkK_eq]
+    exact hpre.1.1.1
   have hfe : e.I.fp = 0 → e.I.Frame B2C.fs 0 := fun h0 ↦
     ⟨by omega, by have := two_le_fsz e.I.t; omega⟩
   have hf0 : ∀ {I : Inst}, I.t = T → I.fp = 0 → I.Frame B2C.fs 0 := fun {I} _ h0 ↦
@@ -149,28 +151,10 @@ theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2
       exact hval
     · cases hxc
   case arm =>
-    intro off oc od of hpc hcode bs x arms ps hpos a ha hax k t hσk ht'
-    rw [hA] at ha ht'
+    intro off oc od of hpc hcode bs x arms ps hpos hmem a ha hax k t hσk ht'
+    rw [hA] at ha ht' hmem
     -- the selector is numbered: the `match` is a statement of the body
-    have hnum : x = V.n x.idx := by
-      obtain ⟨-, off0, -, p0, hal0, as0, -, hpos0⟩ := h.linked.top
-      rw [alOf, hA] at hal0
-      simp only [alignAt] at hal0
-      obtain ⟨c0, hl0, rfl⟩ := Option.map_eq_some_iff.mp hal0
-      obtain ⟨l, hl, hlk⟩ := Option.bind_eq_some_iff.mp hl0
-      have hpre : alignPre (fnAl (i0 + 1)).X (fnAl (i0 + 1)).d = true := by
-        rw [alignOk, AlignCtx.seq_eq] at hok
-        simp only [Bool.and_eq_true] at hok
-        simp only [alignPre, Bool.and_eq_true]
-        exact ⟨⟨⟨hok.1.1.1.1, hok.1.1.1.2⟩, hok.1.1.2⟩, hok.1.2⟩
-      obtain ⟨-, -, -, -, -, -, hz0, -⟩ := alignRun_step hpre hl (mem_of_lookup hlk)
-      have hmem : Stmt.match_ x arms ∈ c0.pos := by
-        have : Stmt.match_ x arms ∈ e.pos := by rw [hpos]; simp
-        rw [hpos0, List.mem_append] at this
-        rcases this with h' | h'
-        · simp at h'
-        · exact h'
-      exact numbered_eq (blockB_sels _ _ hblock _ (zok_stmts hz0 hmem) x arms rfl)
+    have hnum : x = V.n x.idx := numbered_eq (blockB_sels _ _ hblock _ hmem.mem x arms rfl)
     have hσx : e.σ (V.n a.1) = ofK (addressOfIndex k) := by rw [hax, ← hnum]; exact hσk
     have hjt := End.jtHolds_of (jumpTables_cover hH.toHonest hL hT)
     have htab := jumpTables_cover hH.toHonest hL hT
@@ -251,7 +235,7 @@ theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2
     refine ⟨fun h0 ↦ ?_, kfp, hkfp, ?_, ?_, ?_⟩
     · obtain ⟨I0, hI0, hI0t, hI0fp, -⟩ := root_inst (P := coreProgram) (fs := B2C.fs) (H := B2C.H) (hdr := hdr) (T := T)
       have := insts_same hIe hI0 (hfe h0) (hf0 hI0t hI0fp)
-      have hn : e.I.t.name = "main" := by rw [this, hI0t, hT]
+      have hn : e.I.t.name = fn_idx% «main» := by rw [this, hI0t, hT]
       have := (idx_one_iff hj).mpr hn
       simp [this] at hn1
     · rw [cellAt, hread]
@@ -269,7 +253,7 @@ theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2
     intro h0
     obtain ⟨I0, hI0, hI0t, hI0fp, -⟩ := root_inst (P := coreProgram) (fs := B2C.fs) (H := B2C.H) (hdr := hdr) (T := T)
     have := insts_same hIe hI0 (hfe h0) (hf0 hI0t hI0fp)
-    have hn : e.I.t.name = "main" := by rw [this, hI0t, hT]
+    have hn : e.I.t.name = fn_idx% «main» := by rw [this, hI0t, hT]
     have h01 : i0 + 1 = 1 := (idx_one_iff hj).mpr hn
     rw [hA]
     show (i0 + 1 == 1) = true

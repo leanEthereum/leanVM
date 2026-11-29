@@ -67,10 +67,10 @@ def Ev.loadAddr? (σ : Val) : Ev → Option K
 /-- The addresses a path loads from. -/
 def loadAddrs (σ : Val) (es : List Ev) : List K := es.filterMap (Ev.loadAddr? σ)
 
-variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ)
+variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **An instance's own data**: its `HeapBuf`s from `b`, and its `frameAddr` runs in its frame. -/
-def ownData (fp b : ℕ) (f : String) (bufs : List ℕ) (es : List Ev) (i : ℕ) : Prop :=
+def ownData (fp b : ℕ) (f : FnId) (bufs : List ℕ) (es : List Ev) (i : ℕ) : Prop :=
   (∃ q ∈ bufs.zip (bases b bufs), q.2 ≤ i ∧ i < q.2 + q.1) ∨
     ∃ q ∈ runs es, fp + cert f q.1 ≤ i ∧ i < fp + cert f q.1 + q.2
 
@@ -108,7 +108,7 @@ end
 
 /-- **`Program.Rel` placed at `fp`, loading from `R`**: `RelAt` by a tree whose loads read its
 data or `R`, and whose data contains `D`. -/
-def RelAtIn (rd : Reader) (R D : ℕ → Prop) (fp n : ℕ) (f : String) (args rets : List E) : Prop :=
+def RelAtIn (rd : Reader) (R D : ℕ → Prop) (fp n : ℕ) (f : FnId) (args rets : List E) : Prop :=
   ∃ t : Tree, t.name = f ∧ t.Valid P rd args rets ∧ t.BufsOk P ∧
     t.Placed P fs cert (fp, fp + t.block fs P.loop) ∧ t.total fs = n ∧
     t.LoadsIn P fs cert R (fp, fp + t.block fs P.loop) ∧
@@ -116,7 +116,7 @@ def RelAtIn (rd : Reader) (R D : ℕ → Prop) (fp n : ℕ) (f : String) (args r
 
 /-- **`RelAtIn` of a loop's iterations from one on**: its frames, `B` words, from `fp`, the rest of
 its subtree, `n` words, from `c`. -/
-def RelAtInC (rd : Reader) (R D : ℕ → Prop) (fp c B n : ℕ) (f : String) (args rets : List E) :
+def RelAtInC (rd : Reader) (R D : ℕ → Prop) (fp c B n : ℕ) (f : FnId) (args rets : List E) :
     Prop :=
   ∃ t : Tree, t.name = f ∧ t.Valid P rd args rets ∧ t.BufsOk P ∧ t.Placed P fs cert (fp, c) ∧
     t.block fs P.loop = B ∧ t.total fs = B + n ∧ t.LoadsIn P fs cert R (fp, c) ∧
@@ -138,13 +138,13 @@ variable {P fs cert}
 
 /-! ## Unfolding -/
 
-theorem data_node {p : ℕ × ℕ} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {i : ℕ} :
+theorem data_node {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {i : ℕ} :
     (Tree.node f σ bufs kids).Data P fs cert p i ↔
       ownData cert p.1 p.2 f bufs ((Tree.node f σ bufs kids).events P) i ∨
         Tree.DataKids P fs cert (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) kids i := by
   rw [Tree.Data]
 
-theorem data_phantom {p : ℕ × ℕ} {f : String} {σ : Val} {i : ℕ} :
+theorem data_phantom {p : ℕ × ℕ} {f : FnId} {σ : Val} {i : ℕ} :
     ¬ (Tree.phantom f σ).Data P fs cert p i := by
   rw [Tree.Data]; exact id
 
@@ -167,7 +167,7 @@ theorem dataKids_append : ∀ {ps : List (ℕ × ℕ)} {ks : List Tree} {ps' : L
   | [], _ :: _, _, _, _, hl => absurd hl (by simp)
   | _ :: _, [], _, _, _, hl => absurd hl (by simp)
 
-theorem loadsIn_node {R : ℕ → Prop} {p : ℕ × ℕ} {f : String} {σ : Val} {bufs : List ℕ}
+theorem loadsIn_node {R : ℕ → Prop} {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} :
     (Tree.node f σ bufs kids).LoadsIn P fs cert R p ↔
       (∀ A ∈ loadAddrs σ ((Tree.node f σ bufs kids).events P), ∃ i, A = addressOfIndex i ∧
@@ -176,7 +176,7 @@ theorem loadsIn_node {R : ℕ → Prop} {p : ℕ × ℕ} {f : String} {σ : Val}
         (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) kids := by
   rw [Tree.LoadsIn]
 
-theorem loadsIn_phantom {R : ℕ → Prop} {p : ℕ × ℕ} {f : String} {σ : Val} :
+theorem loadsIn_phantom {R : ℕ → Prop} {p : ℕ × ℕ} {f : FnId} {σ : Val} :
     (Tree.phantom f σ).LoadsIn P fs cert R p := by
   rw [Tree.LoadsIn]; trivial
 
@@ -320,7 +320,7 @@ theorem kids_of_kidsFromIn (R : ℕ → Prop) : ∀ (cs : List Call) (Dacc : ℕ
 nothing): its callees in `KidsFromIn` from its region and its own data, its loads in its own
 data, its region or its callees' claims, and its claim within its own data and its callees'
 claims. -/
-theorem relAtIn_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : String}
+theorem relAtIn_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : FnId}
     {args rets : List E} {fn : Fn} {es : List Ev} {vs : List V} (hf : P.find? f = some fn)
     (hl : P.loop f = false ∨ calls es = []) (hp : fn.params.map σ = args)
     (hw : walk σ fn.body = .ret es vs) (hr : vs.map σ = rets) (hes : ∀ e ∈ es, e.Holds rd σ)
@@ -382,7 +382,7 @@ end Compose
 
 section Pure
 
-variable {S : List String}
+variable {S : List FnId}
 
 mutual
 /-- Every load of every instance of `t` reads `R`. -/
@@ -399,10 +399,10 @@ end
 
 /-- **`Program.Rel` loading from `R` only**, by a tree whose `HeapBuf`s are its paths'. -/
 def _root_.LeanVM.Guest.Core.Program.RelIn (P : Core.Program) (rd : Reader) (R : ℕ → Prop)
-    (f : String) (args rets : List E) : Prop :=
+    (f : FnId) (args rets : List E) : Prop :=
   ∃ t : Tree, t.name = f ∧ t.Valid P rd args rets ∧ t.BufsOk P ∧ t.LoadsR P R
 
-theorem _root_.LeanVM.Guest.Core.Program.RelIn.rel {rd : Reader} {R : ℕ → Prop} {f : String} {args rets : List E}
+theorem _root_.LeanVM.Guest.Core.Program.RelIn.rel {rd : Reader} {R : ℕ → Prop} {f : FnId} {args rets : List E}
     (h : P.RelIn rd R f args rets) : P.Rel rd f args rets :=
   let ⟨t, hn, hv, _⟩ := h
   hn ▸ hv.rel t
@@ -455,7 +455,7 @@ theorem kids_of_relIn {R : ℕ → Prop} : ∀ cs : List Call,
 
 /-- **`RelIn` along a path**: the parameters, the path, its loads in `R`, and every call entered
 `RelIn R`. -/
-theorem relIn_of_walk (hP : P.Wf) {R : ℕ → Prop} {f : String} {args rets : List E} {fn : Fn}
+theorem relIn_of_walk (hP : P.Wf) {R : ℕ → Prop} {f : FnId} {args rets : List E} {fn : Fn}
     {es : List Ev} {vs : List V} (hf : P.find? f = some fn) (hp : fn.params.map σ = args)
     (hw : walk σ fn.body = .ret es vs) (hr : vs.map σ = rets) (hes : ∀ e ∈ es, e.Holds rd σ)
     (hload : ∀ A ∈ loadAddrs σ es, ∃ i, A = addressOfIndex i ∧ R i)
@@ -479,7 +479,7 @@ def atomQuiet (a : Atom) : Bool :=
 
 mutual
 /-- A statement with quiet atoms, calling only functions of `S`. -/
-def Stmt.quiet (S : List String) : Stmt → Bool
+def Stmt.quiet (S : List FnId) : Stmt → Bool
   | .atom a => atomQuiet a
   | .ite _ z n => Stmt.quietList S z && Stmt.quietList S n
   | .match_ _ arms => Stmt.quietArms S arms
@@ -489,12 +489,12 @@ def Stmt.quiet (S : List String) : Stmt → Bool
   | .ret _ => true
 
 /-- `Stmt.quiet` of a block. -/
-def Stmt.quietList (S : List String) : List Stmt → Bool
+def Stmt.quietList (S : List FnId) : List Stmt → Bool
   | [] => true
   | s :: ss => Stmt.quiet S s && Stmt.quietList S ss
 
 /-- `Stmt.quiet` of arms. -/
-def Stmt.quietArms (S : List String) : List (List Stmt) → Bool
+def Stmt.quietArms (S : List FnId) : List (List Stmt) → Bool
   | [] => true
   | a :: as => Stmt.quietList S a && Stmt.quietArms S as
 end
@@ -505,7 +505,7 @@ def Ev.quiet : Ev → Prop
   | _ => True
 
 theorem pick_quiet {x : V} {args rets : List V} :
-    ∀ (gs : List String) (j : ℕ), (pick σ x args rets j gs).All Ev.quiet
+    ∀ (gs : List FnId) (j : ℕ), (pick σ x args rets j gs).All Ev.quiet
   | [], _ => trivial
   | g :: gs, j => by
       unfold pick

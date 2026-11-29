@@ -95,16 +95,16 @@ def spBody (w : ℕ) : List Stmt :=
   if w = 0 then [.atom (.const (.n 5) (word 0 0)), .ret [.n 5]]
   else spPre w ⧺ [.ret [.n (spR w)]]
 
-/-- The function found by name is the template. -/
+/-- The function found by index is the template. -/
 noncomputable def spCheck (w : ℕ) : Bool :=
-  match coreProgram.find? (lName "sel_partial_nibble" w) with
+  match coreProgram.find? (lName selPartialNibbleS w) with
   | some fn => decide (fn.params = [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"), .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")]) && stmtsEqb fn.body (spBody w)
   | none => false
 
 theorem spCheck_all : (List.range 4).all spCheck = true := by decide +kernel
 
 theorem spFound {w : ℕ} (hw : w < 4) : ∃ fn : Fn,
-    coreProgram.find? (lName "sel_partial_nibble" w) = some fn ∧
+    coreProgram.find? (lName selPartialNibbleS w) = some fn ∧
       fn.params = [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"), .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")] ∧ fn.body = spBody w := by
   have h := List.all_eq_true.mp spCheck_all w (List.mem_range.mpr hw)
   unfold spCheck at h

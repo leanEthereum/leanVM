@@ -56,14 +56,14 @@ def sqLoopA (lv : OsLv) : List Stmt :=
       osCst 19 (word 0 0), osKeccak [16, 16, 16, 16, 16, 17, 18, 19, 10, 11, 12, 13, 14] 20] ⧺
     ((List.range 5).map fun i ↦ osLd (28 + i) 9 (5 + i)) ⧺
     pw.1 ⧺ p1.1 ⧺ [osMul p1.2.2 p1.2.1 pw.2] ⧺ p2.1 ⧺ [osMul p2.2.2 p2.2.1 pw.2] ⧺
-    [.call ("decode_query_windows__L" ++ natStr lv.depth ++ "_L" ++ natStr lv.capDepth)
+    [.call (dqwName lv.depth lv.capDepth)
       [.n (valf% «level_positions» «_loop0» "nxt[0]"), .n p1.2.2, .n p2.2.2, .n (valf% «level_positions» «_loop0» "tabs")] []]
 
 /-- The value the loop's tail starts at. -/
 def sqLoopE (lv : OsLv) : ℕ :=
   (osMat 4 lv.posOff ((osMat 3 lv.posOff (33 + osPowLen (128 / lv.depth))).2.2 + 1)).2.2 + 1
 
-theorem sqLoopBody_split (lv : OsLv) (name : String) :
+theorem sqLoopBody_split (lv : OsLv) (name : FnId) :
     sqLoopBody lv name = (sqLoopA lv ++ osLoopTailA (sqLoopE lv)) ⧺
       [.callIf (.n (sqLoopE lv + 2)) name
         (.n (sqLoopE lv + 4) :: (List.range (6 - 1)).map fun i ↦ .n (i + 1)), .ret []] := by
@@ -80,7 +80,7 @@ meaning, the guard `x·g + N` and the next call's arguments. -/
 theorem sqLoop_step (lv : OsLv) (hpw : digitsVal (osPowDigits (128 / lv.depth)) 1 = 128 / lv.depth)
     (hpo : lv.posOff < u128Bound)
     (hdec : ∀ args rets, WinTabs rd (args.getD 3 0) →
-      P.Rel rd ("decode_query_windows__L" ++ natStr lv.depth ++ "_L" ++ natStr lv.capDepth)
+      P.Rel rd (dqwName lv.depth lv.capDepth)
         args rets → MeaningDecodeQueryWindows lv.depth lv.capDepth rd args rets)
     (σ : Val) (x N sqz qpos qbp tabs : E) (hwt : WinTabs rd tabs)
     (hp : (osParams 6).map σ = [x, N, sqz, qpos, qbp, tabs])
@@ -142,12 +142,12 @@ theorem sqLoop_step (lv : OsLv) (hpw : digitsVal (osPowDigits (128 / lv.depth)) 
 
 /-- **The squeeze loop, soundly**: entered at `g^e` with the bound `g^n`, `e < n < ord g`, the
 iteration's meaning holds at every `g^j`, `e ≤ j < n`. -/
-theorem sqLoop_sound {name : String} {fn : Fn} (hf : P.find? name = some fn)
+theorem sqLoop_sound {name : FnId} {fn : Fn} (hf : P.find? name = some fn)
     (lv : OsLv) (hps : fn.params = osParams 6) (hb : fn.body = sqLoopBody lv name)
     (hpw : digitsVal (osPowDigits (128 / lv.depth)) 1 = 128 / lv.depth)
     (hpo : lv.posOff < u128Bound)
     (hdec : ∀ args rets, WinTabs rd (args.getD 3 0) →
-      P.Rel rd ("decode_query_windows__L" ++ natStr lv.depth ++ "_L" ++ natStr lv.capDepth)
+      P.Rel rd (dqwName lv.depth lv.capDepth)
         args rets → MeaningDecodeQueryWindows lv.depth lv.capDepth rd args rets)
     {e n : ℕ} (hen : e < n) (hn : n < ordG) (sqz qpos qbp tabs : E) (hwt : WinTabs rd tabs)
     (hg : gen ^ e + gen ^ n ≠ 0 → P.Rel rd name [gen ^ e, gen ^ n, sqz, qpos, qbp, tabs] []) :

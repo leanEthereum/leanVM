@@ -2,7 +2,9 @@
 
 Reads each function's alignment context off the contexts `align.py` writes (`Bridge/Align/*.lean`,
 `Bridge/AlignCtx/*/Ctx.lean`): its hint-only cells and its callees with their entries. Writes them as
-tables by compiled index (`Bridge.alignExtras`, `Bridge.alignCallees`, the callees by index), and per link
+tables by compiled index (`Bridge.alignExtras`, `Bridge.alignCallees`, the callees by index), the program's lists by
+index (`Bridge/IdxData.lean`: each function's code, core IR, certificate and plumbing, which the
+links of `Guest/Checked` and the frame sizes' check read, `Bridge/Idx.lean`), and per link
 module of `Guest/Checked` (whose `code`, `core`, `cert` and `plumbEq` equations it reuses) each function's
 check over `Bridge.ctxOf` (`Bridge.fnAlOk_of`), and the assembly over every function (`ProgAl/All.lean`).
 Run after `align.py`; `--check` writes nothing and fails when a file is stale.
@@ -26,7 +28,7 @@ CTX1 = re.compile(r'def Fn\.«([^»]+)»\.alignCtx : Bridge\.AlignCtx := Bridge\
 
 
 def contexts():
-    """Each function's hint-only cells, callees by name and the module of its context."""
+    """Each function's hint-only cells, callees by index and the module of its context."""
     out = {}
     for p in sorted(glob.glob(os.path.join(BR, 'Align', '*.lean'))):
         mod = f'LeanVM.Guest.Bridge.Align.«{os.path.basename(p)[:-5]}»'
@@ -40,8 +42,8 @@ def contexts():
 
 
 def align_ok(ctx_mod):
-    """The module proving the check of the functions whose context `ctx_mod` holds: `core-mode/pair.py`'s, from their
-    pairings, by the bridge's pack (a function with a context of its own apart)."""
+    """The module proving the alignment of the functions whose context `ctx_mod` holds: `core-mode/pair.py`'s, from their
+    pairings, by the bridge's group of packs (a function with a context of its own apart)."""
     return 'LeanVM.Guest.CoreMode.AlignOk.«' + ctx_mod.split('.Align.«')[-1].split('.AlignCtx.«')[-1].split('»')[0] + '»'
 
 
@@ -52,7 +54,7 @@ def links():
         t = open(p, encoding='utf-8').read()
         mod = os.path.basename(p)[:-5]
         plumbs = set(int(x) for x in re.findall(r'^kernel_rfl plumbEq(\d+) ', t, re.M))
-        for m in re.finditer(r'^kernel_rfl code(\d+) : fnOf \d+ = Fn\.«([^»]+)»\.code$', t, re.M):
+        for m in re.finditer(r'^kernel_rfl code(\d+) : fnOf \d+ = Fn\.«([^»]+)»\.code\b', t, re.M):
             j = int(m.group(1))
             out[j] = (m.group(2), mod, j in plumbs)
     return out
@@ -70,39 +72,51 @@ def names():
     return out
 
 
-def trie(m):
+def trie(m, ind='  '):
     """A `Trie` literal holding `m` (key to term): key `0` at the root, `2k+1` and `2k+2` at key `k` of its
-    left and right children."""
+    left and right children. A node per line: Lean writes a reference's position in the `.ilean` by walking
+    its line from the start, so a trie on one line costs time quadratic in its length."""
     if not m:
         return '.nil'
     v = f'(some {m[0]})' if 0 in m else 'none'
     l = {(k - 1) // 2: x for k, x in m.items() if k and (k - 1) % 2 == 0}
     r = {(k - 1) // 2: x for k, x in m.items() if k and (k - 1) % 2 == 1}
-    return f'(.node {v} {trie(l)} {trie(r)})'
+    sub = ind + '  '
+    return f'(.node {v}\n{sub}{trie(l, sub)}\n{sub}{trie(r, sub)})'
 
 
 def bisect(bs, leaf):
     """`P j` for `bs[0] ≤ j < bs[-1]`, by halves over the bounds `bs`, from `h1 : bs[0] ≤ j` and `h2 : j < bs[-1]`;
-    `leaf(a, la, lb)` proves it from `la : bs[a] ≤ j` and `lb : j < bs[a + 1]`."""
-    def go(a, b, la, lb):
+    `leaf(a, la, lb)` proves it from `la : bs[a] ≤ j` and `lb : j < bs[a + 1]`. A branch per line (`trie`)."""
+    def go(a, b, la, lb, ind):
         if b - a == 1:
             return leaf(a, la, lb)
         m = (a + b + 1) // 2
         v = bs[m]
-        return (f'(if hb{v} : j < {v} then {go(a, m, la, f"hb{v}")} else '
-                f'{go(m, b, f"(Nat.le_of_not_lt hb{v})", lb)})')
-    return go(0, len(bs) - 1, 'h1', 'h2')
+        sub = ind + '  '
+        return (f'(if hb{v} : j < {v} then\n{sub}{go(a, m, la, f"hb{v}", sub)}\n{ind}else\n{sub}'
+                f'{go(m, b, f"(Nat.le_of_not_lt hb{v})", lb, sub)})')
+    return go(0, len(bs) - 1, 'h1', 'h2', '  ')
+
+
+def plumbs():
+    """`Data.plumbs`' entries by index, as `LeanVM/Guest/Data/Plumb.lean` lists them."""
+    t = open(os.path.join(data.ROOT, 'Data', 'Plumb.lean'), encoding='utf-8').read()
+    body = t[t.index('def plumbs '):]
+    return {j: 'Data.plumb0' if p == 'plumb0' else p
+            for j, p in enumerate(re.findall(r'plumb0|Fn\.«[^»]+»\.plumb', body[:body.index(':: []')]))}
 
 
 def run(check):
-    ctxs, lk, nm = contexts(), links(), names()
+    ctxs, lk = contexts(), links()
+    names()  # each function's pack (`PACK`)
     n = max(lk) + 1
-    idx = {nm[k]: j for j, (k, _, _) in lk.items()}
     extras, callees = ['[]'] * n, [[] for _ in range(n)]
     for j, (k, _, _) in lk.items():
         cells, ents, _ = ctxs[k]
         extras[j] = cells
-        callees[j] = [idx[c] for c in re.findall(r'\("([^"]*)", (?:\d+|Fn\.«[^»]+»\.entry)\)', ents)]
+        # a callee's compiled index is its `FnId`
+        callees[j] = [int(c) for c in re.findall(r'\((\d+), (?:\d+|Fn\.«[^»]+»\.entry)\)', ents)]
     files = {}
     files[os.path.join(BR, 'ProgAlData.lean')] = (
         HEAD(mod='LeanVM.Guest.Bridge.ProgAlData',
@@ -120,14 +134,49 @@ open LeanVM.Guest.Exec (Trie)
 def alignExtras : Trie (List (Nat × Nat)) :=
   ''' + trie({j: extras[j] for j in range(n) if extras[j] != '[]'}) + '''
 
-/-- Each compiled function's callees its alignment check names, by index, in the order of their names (no code: a
-dispatch's lists are long). -/
+/-- Each compiled function's callees its alignment check names, by index, in order (no code: a dispatch's lists are
+long). -/
 noncomputable def alignCallees : Trie (List Nat) :=
   ''' + trie({j: '[' + ', '.join(map(str, callees[j])) + ']' for j in range(n) if callees[j]}) + '''
 
 /-- Each compiled function's advice, by index. -/
 def alignAdvice : Trie (Nat × Nat × List (Nat × List LeanVM.Prover.Exec.Hint)) :=
   ''' + trie({j: f'Data.adviceFn{j}' for j in range(n)}) + '''
+
+end
+
+end LeanVM.Guest.Bridge
+''')
+    keys = {j: k for j, (k, _, _) in lk.items()}
+    files[os.path.join(BR, 'IdxData.lean')] = (
+        HEAD(mod='LeanVM.Guest.Bridge.IdxData',
+             what="The program's lists by index: each compiled function's code, core IR, certificate and plumbing.")
+        + '''public import LeanVM.Guest.Data.Functions
+public import LeanVM.Guest.Data.Core
+public import LeanVM.Guest.Data.Cert
+public import LeanVM.Guest.Data.Plumb
+
+namespace LeanVM.Guest.Bridge
+
+open LeanVM.Guest.Exec (Trie)
+
+@[expose] public section
+
+/-- Each compiled function's core IR, by index (`__jump_tables`, which has none, the default): `Bridge.idxCores_eq`. -/
+noncomputable def idxCores : Trie Core.Fn :=
+  ''' + trie({0: 'default', **{j: f'Fn.«{k}».core' for j, k in keys.items()}}) + '''
+
+/-- Each compiled function's certificate, by index: `Bridge.idxCerts_eq`. -/
+noncomputable def idxCerts : Trie Check.Cert :=
+  ''' + trie({0: 'Data.cert0', **{j: f'Fn.«{k}».cert' for j, k in keys.items()}}) + '''
+
+/-- Each compiled function's code, by index: `Bridge.idxFns_eq`. -/
+noncomputable def idxFns : Trie CompiledFunction :=
+  ''' + trie({j: f'Data.f{j}' for j in range(n)}) + '''
+
+/-- The plumbing of the functions `Data.plumbs` lists, by index: `Bridge.idxPlumbs_eq`. -/
+noncomputable def idxPlumbs : Trie B2C.Plumb :=
+  ''' + trie(plumbs()) + '''
 
 end
 
@@ -148,17 +197,19 @@ end LeanVM.Guest.Bridge
             cells, ents, _ = ctxs[k]
             pe = f'Checked.plumbEq{j}'
             if not hp:
-                tbody.append(f'kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb\n')
+                tbody.append(f'kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n')
                 pe = f'plumbEq{j}'
-            # the callees' names and entries by their link modules' equations, not walking the program to each
+            # the callees' names and entries by their link modules' equations, not walking the program to each; a callee
+            # and an entry a line, as `trie` writes a node
             cs = callees[j]
-            ens = ''.join(f'(Bridge.ents_cons Checked.core{c} Checked.code{c} ' for c in cs) + 'rfl' + ')' * len(cs)
+            ens = ''.join(f'\n    (Bridge.ents_cons Checked.core{c} Checked.code{c}' for c in cs) + ' rfl' + ')' * len(cs)
+            ents = ents.replace('), (', '),\n    (')
             tbody.append(f'kernel_rfl tabK{j} : (Bridge.calleesOf {j}, Bridge.extraOf {j}, Bridge.adviceOf {j}) = '
                          f'([{", ".join(map(str, cs))}], {cells}, Data.adviceFn{j})\n'
                          f'theorem tab{j} : (Bridge.extraOf {j}, Bridge.entsOf {j}, Bridge.adviceOf {j}) = '
-                         f'({cells}, {ents}, Data.adviceFn{j}) :=\n  Bridge.tab_of tabK{j} {ens}\n')
+                         f'({cells}, {ents}, Data.adviceFn{j}) :=\n  Bridge.tab_of tabK{j}{ens}\n')
             body.append(f'theorem ok{j} : Bridge.FnAlOk {j} := Bridge.fnAlOk_of Checked.code{j} Checked.core{j} '
-                        f'Checked.cert{j} {pe} tab{j} rfl Fn.«{k}».alignOk\n')
+                        f'Checked.cert{j} {pe} tab{j} rfl Fn.«{k}».aligned\n')
         files[os.path.join(OUT, f'{tmod}.lean')] = (
             HEAD(mod=f'LeanVM.Guest.Bridge.ProgAl.{tmod}',
                         what=f"The alignment tables' entries of the functions of `Checked.{mod}`.")
@@ -166,8 +217,9 @@ end LeanVM.Guest.Bridge
             # the callees' link modules, for their `core`, `code` equations
             + ''.join(f'public import LeanVM.Guest.Checked.{m}\n'
                       for m in sorted({mod} | {lk[c][1] for j in js for c in callees[j]}))
-            + 'import all LeanVM.Guest.Data.Functions\nimport all Statement.Data.AdviceHints\n'
-            + ''.join(f'public import LeanVM.Guest.CoreMode.GlueE.«{q}»\n' for q in glue)
+            # not the guest's private data (`import all`): the checks read only what it exposes, and the elaborator
+            # unfolds less without it
+            + ''.join(f'public import {m}\n' for m in sorted({genfiles.pack_module('CoreMode.GlueE', q) for q in glue}))
             + '''meta import LeanVM.Guest.KernelLit
 
 namespace LeanVM.Guest.Bridge.ProgAl
@@ -222,7 +274,7 @@ end
 end LeanVM.Guest.Bridge.ProgAl
 ''')
     existing = set(glob.glob(os.path.join(OUT, '*.lean')))
-    stale = genfiles.sync(data.quiet(files), existing, check)
+    stale = genfiles.sync(data.sequential(files), existing, check)
     print(f'bridge-cert: the alignment of {len(lk)} functions over {len(groups)} link modules')
     genfiles.fail_if_stale(stale, check, data.LEAN_VM)
 

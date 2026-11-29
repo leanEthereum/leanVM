@@ -37,30 +37,30 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 /-- A tree exact at every node on `rd`. -/
 abbrev exT (rd : Reader) (t : Tree) : Prop := t.Every (ExactAt coreProgram rd)
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **`CompleteAtFB` by a tree satisfying a predicate of the memory.** -/
-def CompleteAtFBT (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : ℕ → Layout)
+def CompleteAtFBT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : ℕ → Layout)
     (args : List E) (Out : ℕ → List E → Layout → Prop) (T : Reader → Tree → Prop) (B : ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), n ≤ B ∧ Out fp rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
       MemL rd (Lout ++ Lown ++ Lin fp) →
       RelAtInT coreProgram fs cert rd (RegionL (Lin fp)) (RegionL Lout) fp n f args rets (T rd)
 
-theorem CompleteAtFBT.mono_bound {k : ℕ} {f : String} {Lin : ℕ → Layout} {args : List E}
+theorem CompleteAtFBT.mono_bound {k : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
     {Out : ℕ → List E → Layout → Prop} {T : Reader → Tree → Prop} {B B' : ℕ}
     (h : CompleteAtFBT fs cert k f Lin args Out T B) (hB : B ≤ B') : CompleteAtFBT fs cert k f Lin args Out T B' :=
   fun fp => let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp; ⟨n, Lown, rets, Lout, hn.trans hB, ho, hw, hd, hr⟩
 
 /-- **`CompleteAtFBT` without its trees' predicate.** -/
-theorem CompleteAtFBT.toFB {k : ℕ} {f : String} {Lin : ℕ → Layout} {args : List E}
+theorem CompleteAtFBT.toFB {k : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
     {Out : ℕ → List E → Layout → Prop} {T : Reader → Tree → Prop} {B : ℕ}
     (h : CompleteAtFBT fs cert k f Lin args Out T B) : CompleteAtFB fs cert k f Lin args Out B :=
   fun fp => let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
     ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm => (hr rd hl hm).relAtIn⟩
 
 /-- **A callee of `ExactOk` complete within a bound is so by trees of `exT`.** -/
-theorem CompleteAtFB.toFBE {k : ℕ} {f : String} {Lin : ℕ → Layout} {args : List E}
+theorem CompleteAtFB.toFBE {k : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
     {Out : ℕ → List E → Layout → Prop} {B : ℕ} (h : CompleteAtFB fs cert k f Lin args Out B) (hg : ExactOk f) :
     CompleteAtFBT fs cert k f Lin args Out exT B := fun fp =>
   let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
@@ -69,7 +69,7 @@ theorem CompleteAtFB.toFBE {k : ℕ} {f : String} {Lin : ℕ → Layout} {args :
     ⟨t, ht, every_exact_of_ok hg ht.2.1 ht.1⟩⟩
 
 /-- **A callee of `ExactOk` complete within a bound is so by trees of `exT`.** -/
-theorem CompleteAtB.toDTBE {k : ℕ} {f : String} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
+theorem CompleteAtB.toDTBE {k : ℕ} {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
     {B : ℕ} (h : CompleteAtB fs cert k f Lin args Out B) (hg : ExactOk f) :
     CompleteAtDTBR fs cert k f Lin args Out exT B := fun fp =>
   let ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
@@ -92,7 +92,7 @@ theorem kidsBoundL_map (bd : Kid → ℕ) : ∀ ks : List Kid, kidsBoundL fs ks 
       List.sum_cons]
 
 /-- A node whose path is exact, its callees' trees of `exT`, is of `exT`. -/
-theorem every_node_of_exact {rd : Reader} {f : String} {fn : Fn} {σ : Val} {es : List Ev} {vs : List V}
+theorem every_node_of_exact {rd : Reader} {f : FnId} {fn : Fn} {σ : Val} {es : List Ev} {vs : List V}
     {bufs : List ℕ} {ks : List Tree} {Ts : List (Tree → Prop)} {args rets : List E}
     (hf : coreProgram.find? f = some fn) (hw : walk σ fn.body = .ret es vs) (hex : ∀ e ∈ es, e.Exact rd σ)
     (hv : (Memory.Tree.node f σ bufs ks).Valid coreProgram rd args rets) (hl : (calls es).length ≤ Ts.length)
@@ -109,7 +109,7 @@ theorem every_node_of_exact {rd : Reader} {f : String} {fn : Fn} {σ : Val} {es 
 /-- **A flat function at the frame pointer, within `fs f + sizes.sum + NB` words, by trees of `exT`**: the honest
 valuation's path exact, its callees complete within their bounds `bd` (`kidsBound` at most `NB`) by trees of
 `exT`. -/
-theorem completeAt_flatOutFBE {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem completeAt_flatOutFBE {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : ℕ → Layout) (args : List E)
     (rets : ℕ → List E) (Out : ℕ → List E → Layout → Prop)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
@@ -166,7 +166,7 @@ theorem completeAt_flatOutFBE {f : String} {fn : Fn} (hf : coreProgram.find? f =
 
 /-- The entered calls are complete within their bounds `Bs` (in order), at every prefix of frame pointers, by trees
 of `T`. -/
-def KidsGBT (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (T : Reader → Tree → Prop) :
+def KidsGBT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (T : Reader → Tree → Prop) :
     List KidG → List ℕ → Prop
   | k :: ks, Bs => (k.taken = true → ∀ ps, CompleteAtFBT fs cert κ k.f (fun p => k.Lin (ps ++ [p]))
       (k.args ps) (fun p => k.Out (ps ++ [p])) T (Bs.headD 0)) ∧ KidsGBT fs cert κ T ks Bs.tail
@@ -274,7 +274,7 @@ theorem kidsFromInT_of_kidsGBT (κ : ℕ) (T : Reader → Tree → Prop) : ∀ (
 
 /-- **`completeAt_flatGB` by trees of `exT`**: the function's paths exact, its callees within `Bs` by trees of
 `exT`. -/
-theorem completeAt_flatGBE {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem completeAt_flatGBE {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (hpx : PathExactFn fn) (κ : ℕ) (Lin : Layout) (args rets : List E)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
     (hst : pre.all Stmt.flat = true) (haddrs : pre.filterMap Main.Stmt.addrS = [])

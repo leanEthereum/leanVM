@@ -59,7 +59,7 @@ def atomsOf (l : List Stmt) : List Ev := l.filterMap fun s => match s with
 /-- The events of a flat statement. -/
 noncomputable def flEvs (σ : Val) : Stmt → List Ev
   | .ite c z n => .inK c :: atomsOf (if σ c = 0 then z else n)
-  | .dispatch x fs args rets => [.call (fs.getD (logG (σ x)) "") args rets]
+  | .dispatch x fs args rets => [.call (fs.getD (logG (σ x)) 0) args rets]
   | s => Main.slEvs σ s
 
 /-- A dispatch's selector is a power of `g` naming one of its callees. -/
@@ -68,8 +68,8 @@ def DispOk (σ : Val) : Stmt → Prop
   | _ => True
 
 /-- The frame a flat statement sets up. -/
-noncomputable def _root_.LeanVM.Guest.Core.Stmt.callSF (σ : Val) : Stmt → Option (Option V × String × List V × List V)
-  | .dispatch x fs args rets => some (none, fs.getD (logG (σ x)) "", args, rets)
+noncomputable def _root_.LeanVM.Guest.Core.Stmt.callSF (σ : Val) : Stmt → Option (Option V × FnId × List V × List V)
+  | .dispatch x fs args rets => some (none, fs.getD (logG (σ x)) 0, args, rets)
   | s => Main.Stmt.callS s
 
 theorem walk_plainAtoms (σ : Val) : ∀ l : List Stmt, l.all Stmt.plainS = true → walk σ l = .fall (atomsOf l)
@@ -257,7 +257,7 @@ theorem callsMatch_length {σ : Val} : ∀ {cs : List Call} {ks : List Kid}
   | [], _ :: _, _, h | [], [], _ :: _, h | _ :: _, [], _, h | _ :: _, _ :: _, [], h => h.elim
 
 /-- **Every walk of a flat function sets up `flatCalls`.** -/
-theorem calls_of_walk_flat {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) {pre : List Stmt}
+theorem calls_of_walk_flat {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {pre : List Stmt}
     {vs : List V} (hb : fn.body = pre ⧺ [.ret vs]) (hst : pre.all Stmt.flat = true) {σ : Val}
     (hdo : ∀ s ∈ pre, DispOk σ s) : ∀ fn' es' vs', coreProgram.find? f = some fn' →
       walk σ fn'.body = .ret es' vs' → calls es' = flatCalls pre σ := by
@@ -268,7 +268,7 @@ theorem calls_of_walk_flat {f : String} {fn : Fn} (hf : coreProgram.find? f = so
   rw [← hw'.1]
   exact (flat_parts σ pre hst).2.2.2.1
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem kidsFromIn_mono {rd : Reader} {σ : Val} {R R' : ℕ → Prop} (hR : ∀ i, R i → R' i) :
     ∀ {Dacc : ℕ → Prop} {cs : List Call} {b n : ℕ} {Dend : ℕ → Prop},
@@ -283,7 +283,7 @@ theorem kidsFromIn_mono {rd : Reader} {σ : Val} {R R' : ℕ → Prop} (hR : ∀
 /-- **A flat body's node, placed** (`relAtIn_of_walk` at a valuation satisfying the body): its
 `HeapBuf`s `bufL (fp + fs f) sizes own`, its callees placed after them (`hk`, claiming `Dk`), its
 loads in `R`, its buffers or `Dk`, its claim `D` within its buffers and `Dk`. -/
-theorem relAtIn_flat {rd : Reader} {R D Dk : ℕ → Prop} {fp N : ℕ} {f : String} {fn : Fn}
+theorem relAtIn_flat {rd : Reader} {R D Dk : ℕ → Prop} {fp N : ℕ} {f : FnId} {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hl : coreProgram.loop f = false) {args rets : List E}
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs]) (hst : pre.all Stmt.flat = true)
     (haddrs : pre.filterMap Main.Stmt.addrS = []) {sizes : List ℕ} {own : List (List E)}

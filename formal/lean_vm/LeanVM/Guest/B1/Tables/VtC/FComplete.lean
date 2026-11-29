@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Tables.VtC.FFinal
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
 
 /-!
 # The table phase's evaluations and final check, complete

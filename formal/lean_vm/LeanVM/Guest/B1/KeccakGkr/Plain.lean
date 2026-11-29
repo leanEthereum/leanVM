@@ -16,6 +16,7 @@ import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L4_L1»
 import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L6_L0»
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `keccak_plain_rounds`
@@ -255,12 +256,12 @@ def plain41T : List Stmt :=
 open LeanVM.Guest.KernelLit in
 kernel_rfl body41 : (fn% «keccak_plain_rounds__L4_L1»).body = plain41T
 
-theorem find_plain60 : coreProgram.find? "keccak_plain_rounds__L6_L0" = some
+theorem find_plain60 : coreProgram.find? fn_idx% «keccak_plain_rounds__L6_L0» = some
     fn% «keccak_plain_rounds__L6_L0» :=
   coreProgram_find?_at (j := idx% «keccak_plain_rounds__L6_L0») rfl
 
 theorem plain60_sound (rd : Reader) (args rets : List E)
-    (h : coreProgram.Rel rd "keccak_plain_rounds__L6_L0" args rets) :
+    (h : coreProgram.Rel rd fn_idx% «keccak_plain_rounds__L6_L0» args rets) :
     MeaningPlainRounds 6 0 rd args rets := by
   obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_plain60 args rets).mp h
   rw [body60] at hb
@@ -346,12 +347,12 @@ theorem plain60_sound (rd : Reader) (args rets : List E)
       simp only [List.map_cons, List.map_nil, e165, e166, e167, e168, e169, e172, e171, e170, e173,
         List.cons_append, List.nil_append, word_4096]
 
-theorem find_plain41 : coreProgram.find? "keccak_plain_rounds__L4_L1" = some
+theorem find_plain41 : coreProgram.find? fn_idx% «keccak_plain_rounds__L4_L1» = some
     fn% «keccak_plain_rounds__L4_L1» :=
   coreProgram_find?_at (j := idx% «keccak_plain_rounds__L4_L1») rfl
 
 theorem plain41_sound (rd : Reader) (args rets : List E)
-    (h : coreProgram.Rel rd "keccak_plain_rounds__L4_L1" args rets) :
+    (h : coreProgram.Rel rd fn_idx% «keccak_plain_rounds__L4_L1» args rets) :
     MeaningPlainRounds 4 1 rd args rets := by
   obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_plain41 args rets).mp h
   rw [body41] at hb

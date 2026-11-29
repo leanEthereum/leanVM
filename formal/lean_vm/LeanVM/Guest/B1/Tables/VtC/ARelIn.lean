@@ -76,7 +76,7 @@ theorem vsh_plain {C C' : CallRel} {rd : Reader} {σ : Val} {s : Stmt} (h : plai
   | _ => simp [plainStB] at h
 
 /-- A dispatch on `g^m` by `C` is one by `C'` when arm `m`'s call is. -/
-theorem vsh_disp {C C' : CallRel} {rd : Reader} {σ : Val} {x : V} {fs : List String}
+theorem vsh_disp {C C' : CallRel} {rd : Reader} {σ : Val} {x : V} {fs : List FnId}
     {a r : List V} {m : ℕ} (hx : σ x = gen ^ m) (hm : m < fs.length) (hfs : fs.length ≤ 64)
     (hup : C fs[m] (a.map σ) (r.map σ) → C' fs[m] (a.map σ) (r.map σ))
     (h : VSH C rd σ (.dispatch x fs a r)) : VSH C' rd σ (.dispatch x fs a r) := by
@@ -101,7 +101,7 @@ def porCall : Stmt := .dispatch (.n (val% «verify_tables» "g_bus_mu")) plusOne
 
 /-- Table `t`'s `shared_selector_tables` call. -/
 def shCall (t : ℕ) : Stmt :=
-  .call "shared_selector_tables" [.n (vtEqV t), .n (vtGV t), .n (vtShZ t), .n (vtShZ t + 1),
+  .call fn_idx% «shared_selector_tables» [.n (vtEqV t), .n (vtGV t), .n (vtShZ t), .n (vtShZ t + 1),
     .n (vtShZ t + 2), .n (vtShLen t)] []
 
 /-- Framework block `b`'s `block_selector` dispatch. -/
@@ -119,14 +119,14 @@ def selCall (x : ℕ × ℕ × ℕ × ℕ × Option ℕ) : Stmt :=
 
 /-- The `verify_tables_loop0` call. -/
 def loopCall : Stmt :=
-  .callIf (.n (val% «verify_tables» "s73#1")) name% «verify_tables_loop0» [.n (val% «verify_tables» "s73#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
+  .callIf (.n (val% «verify_tables» "s73#1")) fn_idx% «verify_tables_loop0» [.n (val% «verify_tables» "s73#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
 
 /-- The `eq_prefix_chain_rev` call. -/
-def epcCall : Stmt := .call "eq_prefix_chain_rev" [.n (val% «verify_tables» "zc_peq"), .n (val% «verify_tables» "chi"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "g_zc_n")] []
+def epcCall : Stmt := .call fn_idx% «eq_prefix_chain_rev» [.n (val% «verify_tables» "zc_peq"), .n (val% «verify_tables» "chi"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "g_zc_n")] []
 
 /-- The slot sumcheck's tail round `k` (`k < 3`): its capacity, cursor and claim, `tabs`. -/
 def otrCall (k : ℕ) : Stmt :=
-  .call "opening_tail_round"
+  .call fn_idx% «opening_tail_round»
     ([[.n (val% «verify_tables» "nxt[8]@2"), .n (val% «verify_tables» "nxt[9]@2"), .n (val% «verify_tables» "nxt[10]@2"), .n (val% «verify_tables» "nxt[11]@2"), .n (val% «verify_tables» "nxt[12]@2"), .n (val% «verify_tables» "bfs0@1~9"), .n (val% «verify_tables» "bc_claim@1")],
       [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2")],
       [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3")]].getD k [] ++ [.n (val% «verify_tables» "tabs")])
@@ -352,7 +352,7 @@ theorem vt_por_up (I : VtIn H B w rd) (h : VSH (coreProgram.Rel rd) rd σv porCa
   have e703 : σv (.n (val% «verify_tables» "zeta1")) = w 802 := vt_alloc' (by unfold vtAllocVars; simp)
   refine vsh_disp vt_s9 hm' (by rw [hl]; norm_num) (fun hc ↦ ?_) h
   simp only [List.map_cons, List.map_nil] at hc ⊢
-  rw [← List.getD_eq_getElem _ "" hm'] at hc ⊢
+  rw [← List.getD_eq_getElem _ 0 hm'] at hc ⊢
   refine plus_one_run_relIn (by omega) ?_ ?_ hc
   · rw [e703]
     exact ptr_own0 I.hw (j := 16 + 1) (by norm_num) rfl (le_of_eq rfl)

@@ -13,6 +13,7 @@ public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.HeapCSound
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`'s family
@@ -107,11 +108,11 @@ theorem ginv4_pow {x : E} (h : x * gen ^ 4 = 1) : x = gen ^ (gOrd - 4) := by
 /-- **`verify_keccak` at an honest instance**: `τ ∈ [9, 28]`, each value `vkE τ` knows the word `g^(vkE τ v)`, and
 step `s`'s layer returns its cursor `p + 1 + (s + 1)·(84 + 2(τ - 3))` words into its stream, with room (`VkQ`). -/
 theorem vk_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
-    (hf : coreProgram.find? f = some fn) (hn : fn.name = name% «verify_keccak») :
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    (hf : coreProgram.find? f = some fn) (hn : fn.id = fn_idx% «verify_keccak») :
     ∃ τ p, 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkNeed τ ≤ 8192 ∧ (∀ v e, vkE τ v = some e → vw σ v = gen ^ e) ∧
       ∀ s < 12, vw σ (vkCurs.getD s 0) = vw σ 12 * gen ^ (p + 1 + (s + 1) * (84 + 2 * (τ - 3))) := by
-  have hf' : f = name% «verify_keccak» := by rw [← find_name' hf, hn]
+  have hf' : f = fn_idx% «verify_keccak» := by rw [← find_name' hf, hn]
   subst hf'
   obtain rfl : fn = fn% «verify_keccak» := Option.some.inj (hf.symm.trans find_vk)
   obtain ⟨p, τ, e5, e6, hτ9, hτ28, hroom⟩ := vkQ_all hr I hI σ bufs kids ht
@@ -267,9 +268,9 @@ theorem vkAt_sound (hE : ∀ v e, vkE τ v = some e → vw σ v = gen ^ e) : ∀
 
 /-- A residual `vkAt` decides at every `τ ∈ [9, 28]` holds at an honest instance of `verify_keccak`. -/
 theorem vkAll_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes}
-    (h : (fn.name == name% «verify_keccak» && (List.range 20).all fun i ↦ vkAt (9 + i) x) = true) : x.Holds σ := by
+    (h : (fn.id == fn_idx% «verify_keccak» && (List.range 20).all fun i ↦ vkAt (9 + i) x) = true) : x.Holds σ := by
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at h
   obtain ⟨τ, p, h9, h28, -, hE, -⟩ := vk_inst hr hI ht hf h.1
   have := h.2 (τ - 9) (by omega)
@@ -279,7 +280,7 @@ theorem vkAll_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
 /-- **`verify_keccak`'s family holds** at an honest instance (`vkQC`): its reads past its layers' returned cursors
 inside its stream (`vk_inst`), and the residuals true at every `τ ∈ [9, 28]` (`vkAt_sound`). -/
 theorem vkQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, vkQC fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ vkQC_inst hr hI ht hf r' h
   | .sub c q, h => by

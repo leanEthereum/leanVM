@@ -8,6 +8,7 @@
 module
 
 public meta import Lean.Elab.Command
+public meta import Lean.Elab.Term
 
 /-!
 # A routed function's frame walk in one line
@@ -19,9 +20,11 @@ public meta import Lean.Elab.Command
 * `noncomputable def Fn.«k».frameFun : CoreMode.FFun`, its frame walk's data: facts
   `{ env := env, fpOne := fpOne, pows := fpows, scaled := scaled }`, entry, length `n`, signature,
   the callees' signatures `sigs` (the callees' by default, `.nil` for none), the halting pc, the
-  hints `advice.2.2`, `nzr`, `tidx`, `arms`, `calls`, the pairing's oracle `pairO` (and its keys,
-  which the walk reads as bits) and stores `pairS`, no cut (stride `1`, no entries);
-* `theorem Fn.«k».frameOk : CoreMode.frameOk frameFun code.chunks.flatten = true`, by the kernel.
+  hints `advice.2.2`, `nzr`, `tidx`, `arms`, `calls`, the pairing's oracle `pairO` (and its list, which
+  the walk reads as bits) and stores `pairS`, no cut (stride `1`, no entries);
+* `noncomputable def Fn.«k».frameSl : List ℕ`, the stores' list (`offs_list%`);
+* `theorem Fn.«k».frameOk : CoreMode.frameOk frameFun code.chunks.flatten = true`, from the kernel's
+  check of the walk written for it (`CoreMode.FK.frameOkK`, `FrameKEq.lean`).
 
 The clauses, each when it is not the default: `sigs [«m₀», …]`, `env e`, `fpOne`, `scaled l`,
 `nzr t`, `tidx t`, `arms t`, `calls t`, `fnz t` (`.nil` by default), `main` (`false`). Unhygienic:
@@ -34,6 +37,18 @@ public section
 namespace LeanVM.Guest.FrameLit
 
 open Lean
+
+/-- `offs_list% c`: the list `l` of a definition `c := CoreMode.offsT l` (the pairing's oracle and
+stores), the same term, so that `c = CoreMode.offsT (offs_list% c)` holds by `rfl`. -/
+syntax (name := offsList) "offs_list% " ident : term
+
+open Lean Elab Term in
+@[term_elab offsList] meta def elabOffsList : TermElab := fun stx _ ↦ do
+  let n ← realizeGlobalConstNoOverloadWithInfo stx[1]
+  let some v := ((← getEnv).find? n).bind (·.value?) | throwError "offs_list%: {n} has no value"
+  match v.getAppFnArgs with
+  | (`LeanVM.Guest.CoreMode.offsT, #[l]) => return l
+  | _ => throwError "offs_list%: {n} is not `CoreMode.offsT l`"
 
 /-- `Fn.«k».s`. -/
 meta def fnDot (k : TSyntax `ident) (s : Name) : TSyntax `ident := mkIdent (`Fn ++ k.getId ++ s)
@@ -63,10 +78,12 @@ macro_rules
       noncomputable def $(fnDot k `frameFun) : CoreMode.FFun :=
         ⟨{ env := $e, fpOne := $fpT, pows := fpows, scaled := $sc }, $(fnDot k `entry), $n, $(fnDot k `csig),
           $sigsT, CoreMode.haltPc, advice.2.2, $(nz.getD nil), $(ti.getD nil), $(ar.getD nil), $(ca.getD nil),
-          $(fnDot k `pairO), (CoreMode.Bits.keys $(fnDot k `pairO)), $(fnDot k `pairS),
+          $(fnDot k `pairO), (offs_list% $(fnDot k `pairO)), $(fnDot k `pairS),
           1, .nil⟩
-      theorem $(fnDot k `frameOk) : CoreMode.frameOk frameFun code.chunks.flatten = true := by
-        decide +kernel)
+      noncomputable def $(fnDot k `frameSl) : List Nat := offs_list% $(fnDot k `pairS)
+      set_option maxRecDepth 100000 in
+      theorem $(fnDot k `frameOk) : CoreMode.frameOk frameFun code.chunks.flatten = true :=
+        CoreMode.FK.frameOk_of_K (Sl := frameSl) rfl rfl (by decide +kernel))
 
 end LeanVM.Guest.FrameLit
 

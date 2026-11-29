@@ -1,7 +1,6 @@
 import LeanVM.Guest.B1.Bits.GPowerP
 import LeanVM.Guest.B1.Bits.MeaningP
 import LeanVM.Guest.B1.Bits.QueryWindowsAll
-import LeanVM.Guest.B1.Bits.QueryWindowsCompleteAll
 import LeanVM.Guest.B1.Fs.Message
 import LeanVM.Guest.B1.Whir.DataAll
 import LeanVM.Guest.B1.Whir.HelperAll
@@ -40,6 +39,9 @@ import LeanVM.Guest.B1.Sig.SpWotsLinks
 import LeanVM.Guest.B1.Sig.SpWotsLinks0
 import LeanVM.Guest.B1.Sig.SpWotsLinks1
 import LeanVM.Guest.B1.Sig.SpWotsLinks2
+import LeanVM.Guest.B1.Sig.SpWotsLinks3
+import LeanVM.Guest.B1.Sig.SpWotsLinks4
+import LeanVM.Guest.B1.Sig.SpWotsLinks5
 import LeanVM.Guest.B1.Sig.SpWotsLinksAll
 import LeanVM.Guest.B1.Sig.SpWotsRef
 import LeanVM.Guest.B1.Sig.SpWotsSound
@@ -185,7 +187,6 @@ import LeanVM.Guest.B1.Whir.Flatness
 import LeanVM.Guest.B1.Whir.Folds
 import LeanVM.Guest.B1.Whir.HelperT
 import LeanVM.Guest.B1.Whir.HsScale
-import LeanVM.Guest.B1.Whir.HsScaleCert
 import LeanVM.Guest.B1.Whir.Interface
 import LeanVM.Guest.B1.Whir.InterfaceW
 import LeanVM.Guest.B1.Whir.Lam
@@ -194,8 +195,7 @@ import LeanVM.Guest.B1.Whir.LevelB
 import LeanVM.Guest.B1.Whir.LevelRun
 import LeanVM.Guest.B1.Whir.LevelSpec
 import LeanVM.Guest.B1.Whir.MatPlan
-import LeanVM.Guest.B1.Whir.NameNums
-import LeanVM.Guest.B1.Whir.Names
+import LeanVM.Guest.B1.Common.Spec
 import LeanVM.Guest.B1.Whir.OodW
 import LeanVM.Guest.B1.Whir.OqKey
 import LeanVM.Guest.B1.Whir.Point
@@ -211,7 +211,6 @@ import LeanVM.Guest.B1.Whir.TableKeys
 import LeanVM.Guest.B1.Whir.TableKeysLp
 import LeanVM.Guest.B1.Whir.TableKeysLq
 import LeanVM.Guest.B1.Whir.TableKeysLr
-import LeanVM.Guest.B1.Whir.TableMem
 import LeanVM.Guest.B1.Whir.TailRun
 import LeanVM.Guest.B1.Whir.Template
 import LeanVM.Guest.B1.Whir.Vanish
@@ -300,7 +299,7 @@ import LeanVM.Guest.Ref.Verified
 every program that finds its function (`Finds`, `CoreFind.lean`), or a check of one function's
 body, imports the core module holding that function (its pack, `Guest/Pack/P<k>/Core.lean`, or its
 own, `Guest/Pack/<key>/Core*.lean`) and no other core IR: not the glue (`Data.Core`, `CoreData`,
-`Data.Names`, `CoreNames`), not another pack (the names, `Data.NameStrings`, are allowed). So an
+`Data.Names`, `CoreIds`), not another pack (the names, `Data.NameStrings`, are allowed). So an
 edit of one function rebuilds the proofs of its pack and the glue, not the others' proofs. This
 module fails to build if a listed module's imports reach other core IR. -/
 
@@ -310,17 +309,6 @@ open Lean Elab Command in
   let names := env.header.moduleNames
   let data := env.header.moduleData
   let idx : Std.HashMap Name Nat := (names.zipIdx.toList).foldl (fun m (n, i) => m.insert n i) {}
-  let closure (m : Name) : NameSet := Id.run do
-    let mut seen : NameSet := {}
-    let mut todo := [m]
-    while !todo.isEmpty do
-      let x := todo.head!
-      todo := todo.tail!
-      for i in (idx.get? x).map (data[·]!.imports) |>.getD #[] do
-        unless seen.contains i.module do
-          seen := seen.insert i.module
-          todo := i.module :: todo
-    return seen
   -- each family's modules (by prefix, or numbered: `pre` followed by digits), the functions whose
   -- core modules they may read (`none`: generated data over core packs, any),
   -- and the family's glue modules, which state its proofs at `coreProgram`
@@ -400,7 +388,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.Folds, []),
     (`LeanVM.Guest.B1.Whir.HelperT, []),
     (`LeanVM.Guest.B1.Whir.HsScale, []),
-    (`LeanVM.Guest.B1.Whir.HsScaleCert, []),
     (`LeanVM.Guest.B1.Whir.Interface, []),
     (`LeanVM.Guest.B1.Whir.InterfaceW, []),
     (`LeanVM.Guest.B1.Whir.Lam, []),
@@ -409,8 +396,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.LevelRun, []),
     (`LeanVM.Guest.B1.Whir.LevelSpec, []),
     (`LeanVM.Guest.B1.Whir.MatPlan, []),
-    (`LeanVM.Guest.B1.Whir.NameNums, []),
-    (`LeanVM.Guest.B1.Whir.Names, []),
+    (`LeanVM.Guest.B1.Common.Spec, []),
     (`LeanVM.Guest.B1.Whir.OodW, []),
     (`LeanVM.Guest.B1.Whir.OqKey, []),
     (`LeanVM.Guest.B1.Whir.Point, []),
@@ -426,7 +412,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.TableKeysLp, []),
     (`LeanVM.Guest.B1.Whir.TableKeysLq, []),
     (`LeanVM.Guest.B1.Whir.TableKeysLr, []),
-    (`LeanVM.Guest.B1.Whir.TableMem, []),
     (`LeanVM.Guest.B1.Whir.TailRun, [`opening_tail_round]),
     (`LeanVM.Guest.B1.Whir.Template, []),
     (`LeanVM.Guest.B1.Whir.Vanish, []),
@@ -521,22 +506,47 @@ open Lean Elab Command in
     (W ++ `Loops, some [], []), (W ++ `SqLoop, some [], []), (W ++ `ResLoop, some [], []),
     (W ++ `LpSound, some [], []), (W ++ `LqSound, some [], []), (W ++ `LrSound, some [], [])] ++
     single.map fun (m, ks) ↦ (m, some ks, [])
-  let numbered (pre m : Name) : Bool := !single.any (·.1 == pre) && match pre, m with
+  let singles : NameSet := single.foldl (fun s (m, _) ↦ s.insert m) {}
+  let numbered (pre m : Name) : Bool := match pre, m with
     | .str p s, .str q r => p == q && s.isPrefixOf r && r.length > s.length &&
         (r.toList.drop s.length).all Char.isDigit
     | _, _ => false
   let glue := [`LeanVM.Guest.Data.Core, `LeanVM.Guest.Data.Names, `LeanVM.Guest.CoreData,
-    `LeanVM.Guest.CoreNames]
+    `LeanVM.Guest.CoreIds]
   -- a core module, and the one that holds function `k`
   let isCore (d : Name) : Bool := (`LeanVM.Guest.Pack).isPrefixOf d && match d with
     | .str _ s => s.startsWith "Core"
     | _ => false
   let home (k : Name) : Option Name :=
     (env.getModuleIdxFor? (`LeanVM.Guest.Fn ++ k ++ `core)).map (names[·.toNat]!)
+  -- the glue and core modules, numbered, and each module's imports among them, directly or not, as a bit set:
+  -- one pass over the import graph, each module after its imports
+  let rels : Array Name := names.filter fun d ↦ glue.any (·.isPrefixOf d) || isCore d
+  let relIdx : Std.HashMap Name Nat := (rels.zipIdx.toList).foldl (fun m (n, i) => m.insert n i) {}
+  let reach : Std.HashMap Nat Nat := Id.run do
+    let mut memo : Std.HashMap Nat Nat := {}
+    for start in [0:names.size] do
+      let mut stack : Array (Nat × Bool) := #[(start, false)]
+      while !stack.isEmpty do
+        let (x, ready) := stack.back!
+        stack := stack.pop
+        if memo.contains x then continue
+        let ims := data[x]!.imports.filterMap fun i ↦ idx.get? i.module
+        if ready then
+          let r := ims.foldl (fun r k ↦ r ||| memo.getD k 0 |||
+            ((relIdx.get? names[k]!).map (2 ^ ·)).getD 0) 0
+          memo := memo.insert x r
+        else
+          stack := stack.push (x, true)
+          for k in ims do
+            unless memo.contains k do stack := stack.push (k, false)
+    return memo
   for (pre, keys, exempt) in families do
+    let isSingle := singles.contains pre
     for m in names do
-      unless (pre.isPrefixOf m || numbered pre m) && !exempt.contains m do continue
-      let bad := (closure m).toList.filter fun d ↦ glue.any (·.isPrefixOf d) ||
+      unless (pre.isPrefixOf m || (!isSingle && numbered pre m)) && !exempt.contains m do continue
+      let r := reach.getD (idx.getD m 0) 0
+      let bad := ((List.range rels.size).filter r.testBit).map (rels[·]!) |>.filter fun d ↦ glue.any (·.isPrefixOf d) ||
         (isCore d && !(keys.map fun ks ↦ ks.any fun k ↦
           (`LeanVM.Guest.Pack ++ k).isPrefixOf d || home k == some d).getD true)
       unless bad.isEmpty do

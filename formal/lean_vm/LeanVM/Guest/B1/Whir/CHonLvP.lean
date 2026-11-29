@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Whir.LevelSpec
 public import LeanVM.Guest.B1.Whir.Finish
 public import LeanVM.Guest.B1.Whir.CTail
 public import LeanVM.Guest.B1.Whir.CInvLast
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The guest's sponges are the Spec's
@@ -375,7 +376,7 @@ theorem finEnd_w {logN lane index : ℕ} {L : LvAt} {w : WhirEnd} (hF : LvAt.Fin
 it and the challenges' loads. -/
 theorem tailC_of {C : CallRel} {rd : Reader} {pT tabs : E} : ∀ (pairs : List (E × E)) (j0 : ℕ)
     (cap : List E) (cl cur : E),
-    (∀ j < pairs.length, C "opening_tail_round" ((tailRun (pairs.take j) cap cl).2.2 ++
+    (∀ j < pairs.length, C fn_idx% «opening_tail_round» ((tailRun (pairs.take j) cap cl).2.2 ++
       [cur * gen ^ (2 * j), (tailRun (pairs.take j) cap cl).2.1, tabs])
       (tailRets (tailRun (pairs.take j) cap cl).2.2 (cur * gen ^ (2 * j)) (tailRun (pairs.take j) cap cl).2.1
         (pairs.getD j (0, 0)))) →

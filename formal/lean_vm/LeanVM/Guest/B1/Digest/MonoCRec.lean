@@ -49,7 +49,7 @@ variable {rd : Reader} {A S : List Atom} {w : ℕ → E} {σ : Val}
 /-! ## The atoms' parts -/
 
 theorem mem_monoWin {A : List Atom} {p0 j : ℕ} {a : Atom} (h : a ∈ monoWin A p0 j) : a ∈ A :=
-  List.mem_of_mem_drop (List.mem_of_mem_take h)
+  List.mem_of_mem_drop (List.mem_of_mem_take (monoWin_eq A p0 j ▸ h))
 
 /-- **A block's atoms**: before its claims, a claim's own, or after them. -/
 theorem mem_mParts {A : List Atom} {p0 K : ℕ} {a : Atom} (ha : a ∈ A) :
@@ -60,8 +60,8 @@ theorem mem_mParts {A : List Atom} {p0 K : ℕ} {a : Atom} (ha : a ∈ A) :
   rcases Nat.lt_or_ge i (p0 + 11 * K) with h2 | h2
   · refine Or.inr (Or.inl ⟨(i - p0) / 11, by omega,
       List.mem_iff_getElem.mpr ⟨(i - p0) % 11, ?_, ?_⟩⟩)
-    · simp only [monoWin, List.length_take, List.length_drop]; omega
-    · simp only [monoWin, List.getElem_take, List.getElem_drop]
+    · simp only [monoWin_eq, List.length_take, List.length_drop]; omega
+    · simp only [monoWin_eq, List.getElem_take, List.getElem_drop]
       congr 1; omega
   · exact Or.inr (Or.inr (List.mem_iff_getElem.mpr ⟨i - (p0 + 11 * K), by simp; omega,
       by simp only [List.getElem_drop]; congr 1; omega⟩))

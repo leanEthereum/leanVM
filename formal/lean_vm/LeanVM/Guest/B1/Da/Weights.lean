@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Da.VerifyChk
 public import LeanVM.Guest.B1.Main.Facts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_weights»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `da_weights`, sound
@@ -34,12 +35,12 @@ variable {rd : Reader}
 /-- Column `h`'s expansion, as `da_weights` runs it. -/
 def WeightCol (rd : Reader) (tl cf zs off wt : E) (h : ℕ) : Prop :=
   ∃ t lv : E, LoadHolds rd (tl * gen ^ h) 0 t ∧
-    coreProgram.Rel rd "da_expand__L6_L7" [t, cf, zs, off * (gen ^ h) ^ 7] [lv] ∧
+    coreProgram.Rel rd fn_idx% «da_expand__L6_L7» [t, cf, zs, off * (gen ^ h) ^ 7] [lv] ∧
     LoadHolds rd (wt * gen ^ h) 0 lv
 
 /-- **`da_weights`' run** expands every column. -/
 theorem ws_sound {tl cf zs off wt : E}
-    (h : coreProgram.Rel rd name% «da_weights» [tl, cf, zs, off] [wt]) :
+    (h : coreProgram.Rel rd fn_idx% «da_weights» [tl, cf, zs, off] [wt]) :
     ∀ k < 128, WeightCol rd tl cf zs off wt k := by
   have hok := ws_ok
   unfold wsOk at hok
@@ -53,6 +54,8 @@ theorem ws_sound {tl cf zs off wt : E}
   obtain ⟨hallS, hret⟩ := holdsList_flat wsP (List.all_eq_true.mpr hflat) _ _ hb
   simp only [Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hret
   have hat := atoms_of_flat hallS
+  have hallC : ∀ k, ∀ s ∈ wsCol k, _ := fun k s hs ↦ hallS s (mem_wsP_of_wsCol hs)
+  have hatC := fun k ↦ atoms_of_flat (hallC k)
   have hw : σ (.n (val% «da_weights» "weights")) = wt := by
     rw [← copy_sound hcp hat]; simpa using hret
   have hoff : ∀ k < 128, σ (wsOff k) = off * (gen ^ k) ^ 7 := by
@@ -64,17 +67,17 @@ theorem ws_sound {tl cf zs off wt : E}
       simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hm
       rcases hm with hm | ⟨hc, hmul⟩
       · exact absurd hm (by omega)
-      rw [isMul_sound hmul hat, Nat.add_sub_cancel, ih (by omega), const_sound hc hat,
+      rw [isMul_sound hmul (hatC _), Nat.add_sub_cancel, ih (by omega), const_sound hc (hatC _),
         show (128 : ℕ) = 2 ^ 7 from rfl, word_two_pow (by norm_num)]
       ring
   intro k hk
   obtain ⟨⟨⟨hc, hl1⟩, hl2⟩, -⟩ := hall k hk
   refine ⟨σ (wsLeaf k), σ (.n (4 * k + 6)), ?_, ?_, ?_⟩
-  · rw [loadHolds_mul_gen_pow, add_zero, ← h0]; exact load_sound hl1 hat
-  · have hcall := call_of_flat hallS hc
+  · rw [loadHolds_mul_gen_pow, add_zero, ← h0]; exact load_sound hl1 (hatC k)
+  · have hcall := call_of_flat (hallC k) hc
     simp only [List.map_cons, List.map_nil] at hcall
     rwa [h1, h2, hoff k hk] at hcall
-  · rw [loadHolds_mul_gen_pow, add_zero, ← hw]; exact load_sound hl2 hat
+  · rw [loadHolds_mul_gen_pow, add_zero, ← hw]; exact load_sound hl2 (hatC k)
 
 /-- **The weights are the dual codeword of `z`**, every column expanded from `da_vector`'s
 builders. -/

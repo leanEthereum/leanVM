@@ -119,10 +119,10 @@ theorem holdsList_flat : ∀ (ss : List Stmt), ss.all Stmt.flat = true → ∀ (
         exact ⟨j, hj, hx, (holdsList_atoms arms[j] (List.all_eq_true.mpr (ha _ (List.getElem_mem hj))) _ kret).mpr ⟨ha', ih.mpr ⟨hs, hn⟩⟩⟩
 
 /-- **A dispatch at the selector `g^i`** calls its `i`-th function. -/
-theorem stmtOk_dispatch {x : V} {fs : List String} {args rets : List V} {i : ℕ}
+theorem stmtOk_dispatch {x : V} {fs : List FnId} {args rets : List V} {i : ℕ}
     (hx : σ x = ofK (Parameters.addressOfIndex i)) (hi : i < 2 ^ 64 - 1)
     (hfl : fs.length < 2 ^ 64 - 1) (h : StmtOk C rd σ (.dispatch x fs args rets)) :
-    i < fs.length ∧ C (fs.getD i "") (args.map σ) (rets.map σ) := by
+    i < fs.length ∧ C (fs.getD i 0) (args.map σ) (rets.map σ) := by
   obtain ⟨j, hj, hjx, hc⟩ := h
   have hji : j = i := gen_pow_inj (by omega) hi
     (by rw [gen_pow_eq_ofK, gen_pow_eq_ofK, ← hjx, hx])
@@ -146,17 +146,17 @@ theorem holds_copy (d s : V) : (Atom.copy d s).Holds rd σ ↔ σ d = σ s := If
 theorem holds_load (d p : V) (o : ℕ) : (Atom.load d p o).Holds rd σ ↔ LoadHolds rd (σ p) o (σ d) :=
   Iff.rfl
 theorem stmtOk_atom (a : Atom) : StmtOk C rd σ (.atom a) ↔ a.Holds rd σ := Iff.rfl
-theorem stmtOk_call (f : String) (args rets : List V) :
+theorem stmtOk_call (f : FnId) (args rets : List V) :
     StmtOk C rd σ (.call f args rets) ↔ C f (args.map σ) (rets.map σ) := Iff.rfl
 
 /-! ## Words -/
 
 /-- The template's g-power words. -/
 theorem gw_eq {e : ℕ} (h : e < u128Bound) : gw e = gen ^ e := by
-  have hk : (bif Nat.blt e (2 ^ 20) then K.ofBits (Pow.gpowN e) else gpowK e) = gpowK e := by
+  have hk : (bif Nat.blt e (2 ^ 20) then K.ofBits (Pow.gpowM e) else gpowK e) = gpowK e := by
     cases hb : Nat.blt e (2 ^ 20)
     · rfl
-    · rw [Bool.cond_true, Pow.ofBits_gpowN, Pow.gpowW_eq (Nat.blt_eq.mp hb), gpowK_eq h]
+    · rw [Bool.cond_true, Pow.ofBits_gpowM (Nat.blt_eq.mp hb), gpowK_eq h]
   rw [gw, hk, gpowK_eq h, gen_pow_eq_ofK, ofK_eq_ofLimbs]
 
 /-- A materialized pointer is the base times `gen ^ off`. -/

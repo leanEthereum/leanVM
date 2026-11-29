@@ -91,12 +91,12 @@ theorem stLoads_sound {rd : Reader} {σ : Val} {atoms : List Atom} {p : V} {vs :
 /-! ## Loop bodies -/
 
 /-- A `mul_range` helper's body: atoms, the conditional call, `ret []`. -/
-def splitLoop : List Stmt → Option (List Atom × V × String × List V)
+def splitLoop : List Stmt → Option (List Atom × V × FnId × List V)
   | [.callIf c f args, .ret []] => some ([], c, f, args)
   | .atom a :: rest => (splitLoop rest).map fun p => (a :: p.1, p.2)
   | _ => none
 
-theorem splitLoop_eq : ∀ {body : List Stmt} {as : List Atom} {c : V} {f : String} {args : List V},
+theorem splitLoop_eq : ∀ {body : List Stmt} {as : List Atom} {c : V} {f : FnId} {args : List V},
     splitLoop body = some (as, c, f, args) →
       body = as.map Stmt.atom ++ [Stmt.callIf c f args, Stmt.ret []]
   | [], _, _, _, _, h => by simp [splitLoop] at h
@@ -121,7 +121,7 @@ theorem splitLoop_eq : ∀ {body : List Stmt} {as : List Atom} {c : V} {f : Stri
   | .call .. :: _, _, _, _, _, h | .dispatch .. :: _, _, _, _, _, h => by
     simp [splitLoop] at h
 
-theorem holds_loopBody {C : CallRel} {rd : Reader} {σ : Val} (as : List Atom) (c : V) (f : String)
+theorem holds_loopBody {C : CallRel} {rd : Reader} {σ : Val} (as : List Atom) (c : V) (f : FnId)
     (args : List V) :
     Stmt.HoldsList C rd σ (as.map Stmt.atom ++ [Stmt.callIf c f args, Stmt.ret []]) False
         (fun rs => rs = []) ↔
@@ -141,7 +141,7 @@ theorem one_add_gen_pow_ne_zero {m : ℕ} (h0 : 0 < m) (hm : m < ordG) : 1 + gen
 /-- **A guarded loop, forward** (`for x in mul_range(1, N)`, `N = g^m`): if every run of the
 helper at `x` gives the body `B x` and, while `x·g ≠ N`, a run at `x·g`, then the guard and its
 call give `B` at every `g^j`, `j < m`. -/
-theorem loop_sound {rd : Reader} {f : String} {ps : List E} {N : E} {m : ℕ} {B : E → Prop}
+theorem loop_sound {rd : Reader} {f : FnId} {ps : List E} {N : E} {m : ℕ} {B : E → Prop}
     (hm : m < ordG) (hN : N = gen ^ m)
     (hstep : ∀ x, coreProgram.Rel rd f (x :: ps) [] →
       B x ∧ (x * gen + N ≠ 0 → coreProgram.Rel rd f (x * gen :: ps) []))
@@ -237,7 +237,7 @@ theorem genMul_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x p : V}
 
 /-- **The shape of a `mul_range` helper `f`** (`__loopN_g`): parameters `.n 0` (the counter `x`),
 `.n 1` (the end `N`), …; its body atoms, then `callIf (x·g + N) f [x·g, the other parameters]`. -/
-def loopShape (fn : Fn) (f : String) : Bool :=
+def loopShape (fn : Fn) (f : FnId) : Bool :=
   decide (2 ≤ fn.params.length) && decide (fn.params = (List.range fn.params.length).map V.n) &&
   match splitLoop fn.body with
   | some (atoms, c, g, args) =>
@@ -253,7 +253,7 @@ def loopAtoms (fn : Fn) : List Atom := ((splitLoop fn.body).map (·.1)).getD []
 
 /-- **A run of a loop helper**: some valuation of its body's atoms with the counter `x` and the
 other parameters `ps`, and, while `x·g ≠ N`, the run at `x·g`. -/
-theorem loop_step {rd : Reader} {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem loop_step {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hok : loopShape fn f = true) {x : E} {ps : List E} (h : coreProgram.Rel rd f (x :: ps) []) :
     ∃ σ : Val, σ (V.n 0) = x ∧ fn.params.tail.map σ = ps ∧ (∀ a ∈ loopAtoms fn, a.Holds rd σ) ∧
       (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd f (x * gen :: ps) []) := by
@@ -343,14 +343,14 @@ theorem atoms_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt} {k
   exact (h _ hs).1
 
 theorem call_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt} {kret : List E → Prop}
-    (h : ∀ s ∈ ss, Stmt.Holds C rd σ s True kret) {f : String} {args rets : List V}
+    (h : ∀ s ∈ ss, Stmt.Holds C rd σ s True kret) {f : FnId} {args rets : List V}
     (hm : ss.any (stmtEqb · (.call f args rets)) = true) : C f (args.map σ) (rets.map σ) := by
   obtain ⟨s, hs, he⟩ := List.any_eq_true.mp hm
   rw [stmtEqb_sound he] at hs
   exact (h _ hs).1
 
 theorem callIf_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt} {kret : List E → Prop}
-    (h : ∀ s ∈ ss, Stmt.Holds C rd σ s True kret) {c : V} {f : String} {args : List V}
+    (h : ∀ s ∈ ss, Stmt.Holds C rd σ s True kret) {c : V} {f : FnId} {args : List V}
     (hm : ss.any (stmtEqb · (.callIf c f args)) = true) :
     IsInK (σ c) ∧ (σ c ≠ 0 → C f (args.map σ) []) := by
   obtain ⟨s, hs, he⟩ := List.any_eq_true.mp hm
@@ -359,7 +359,7 @@ theorem callIf_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt} {
 
 theorem dispatch_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt}
     {kret : List E → Prop} (h : ∀ s ∈ ss, Stmt.Holds C rd σ s True kret) {x : V}
-    {fs : List String} {args rets : List V}
+    {fs : List FnId} {args rets : List V}
     (hm : ss.any (stmtEqb · (.dispatch x fs args rets)) = true) :
     ∃ (j : ℕ) (hj : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧
       C fs[j] (args.map σ) (rets.map σ) := by

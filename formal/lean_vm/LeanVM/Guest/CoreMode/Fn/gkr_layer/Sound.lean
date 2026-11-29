@@ -28,19 +28,19 @@ public section
 stream with room for the layer's `4L + 12`; the head rounds read past the slot's cursor (value `s4#0`), the tail past
 `8p + 32m` words on (`B1.Tables.gl_curs`). -/
 theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.glQC fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ glQC_inst hr hI ht hf r' h
   | .sub c q, h => by
     simp only [CoreMode.glQC, Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨hcs, rfl⟩ := h
-    cases hl : List.lookup fn.name CoreMode.glCurs with
+    cases hl : List.lookup fn.id CoreMode.glCurs with
     | none => rw [hl] at hcs; simp at hcs
     | some cs =>
     rw [hl] at hcs
     simp only [Option.any_some] at hcs
     -- the layer
-    obtain ⟨p, hp, o, ho, hn, rfl⟩ : ∃ p < 4, ∃ o < 2, fn.name = B1.Tables.glName p o ∧
+    obtain ⟨p, hp, o, ho, hn, rfl⟩ : ∃ p < 4, ∃ o < 2, fn.id = B1.Tables.glName p o ∧
         cs = (if p = 0 then [] else [(valf% «gkr_layer» "s4#0", 8 * p)]) ++ [(val% «gkr_layer__L0_L0» "tcur" + B1.Tables.glD p, 20 - 4 * o)] := by
       have hm := CoreMode.lookup_memL hl
       simp only [CoreMode.glCurs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm

@@ -36,16 +36,16 @@ def l8Body : List Stmt :=
     .atom (.const (.n (val% «verify_bus_gkr_loop0» "s2#0")) (word 2 0)), .atom (.mul (.n (val% «verify_bus_gkr_loop0» "s2#1")) (.n (val% «verify_bus_gkr_loop0» "xt")) (.n (val% «verify_bus_gkr_loop0» "s2#0"))),
     .atom (.add (.n (val% «verify_bus_gkr_loop0» "s2#2")) (.n (val% «verify_bus_gkr_loop0» "s2#1")) (.n (val% «verify_bus_gkr_loop0» "bound"))), .atom (.const (.n (val% «verify_bus_gkr_loop0» "s2#3")) (word 2 0)),
     .atom (.mul (.n (val% «verify_bus_gkr_loop0» "s2#4")) (.n (val% «verify_bus_gkr_loop0» "xt")) (.n (val% «verify_bus_gkr_loop0» "s2#3"))),
-    .callIf (.n (val% «verify_bus_gkr_loop0» "s2#2")) name% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr_loop0» "s2#4"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")], .ret []]
+    .callIf (.n (val% «verify_bus_gkr_loop0» "s2#2")) fn_idx% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr_loop0» "s2#4"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")], .ret []]
 
 noncomputable def l8Check : Bool :=
-  match coreProgram.find? name% «verify_bus_gkr_loop0» with
+  match coreProgram.find? fn_idx% «verify_bus_gkr_loop0» with
   | some fn => decide (fn.params = [.n (val% «verify_bus_gkr_loop0» "xt"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")]) && stmtsEqb fn.body l8Body
   | none => false
 
 theorem l8Check_eq : l8Check = true := by decide +kernel
 
-theorem l8Found : ∃ fn : Fn, coreProgram.find? name% «verify_bus_gkr_loop0» = some fn ∧
+theorem l8Found : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_bus_gkr_loop0» = some fn ∧
     fn.params = [.n (val% «verify_bus_gkr_loop0» "xt"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")] ∧ fn.body = l8Body := by
   have h := l8Check_eq
   unfold l8Check at h
@@ -57,9 +57,9 @@ theorem l8Found : ∃ fn : Fn, coreProgram.find? name% «verify_bus_gkr_loop0» 
 
 /-- **An iteration of `verify_bus_gkr_loop0`**: the word at `row·x` is the one at `zeta·x`. -/
 theorem l8_step {rd : Reader} {N zeta row : E} (d : ℕ) (x : E)
-    (h : coreProgram.relN rd (d + 1) name% «verify_bus_gkr_loop0» (x :: [N, zeta, row]) []) :
+    (h : coreProgram.relN rd (d + 1) fn_idx% «verify_bus_gkr_loop0» (x :: [N, zeta, row]) []) :
     (∀ w, LoadHolds rd (row * x) 0 w → LoadHolds rd (zeta * x) 0 w) ∧
-      (x * gen + N ≠ 0 → coreProgram.relN rd d name% «verify_bus_gkr_loop0» (x * gen :: [N, zeta,
+      (x * gen + N ≠ 0 → coreProgram.relN rd d fn_idx% «verify_bus_gkr_loop0» (x * gen :: [N, zeta,
           row]) []) := by
   revert h
   rw [B1.relN_succ_iff_fnSem (coreProgram_find?_at (j := idx% «verify_bus_gkr_loop0») rfl)]
@@ -69,7 +69,7 @@ theorem l8_step {rd : Reader} {N zeta row : E} (d : ℕ) (x : E)
 
 /-- **`verify_bus_gkr_loop0` from `1` below `g^m`**: the point at `row` is at `zeta`. -/
 theorem l8_loop {rd : Reader} {N zeta row : E} {m : ℕ} (hN : N = gen ^ m) (hm : 0 < m)
-    (hmb : m < 2 ^ 62) (h : coreProgram.Rel rd name% «verify_bus_gkr_loop0» [1, N, zeta, row] [])
+    (hmb : m < 2 ^ 62) (h : coreProgram.Rel rd fn_idx% «verify_bus_gkr_loop0» [1, N, zeta, row] [])
     {pt : List E} (hl : pt.length = m) (hpt : ReadsAt rd row pt) : ReadsAt rd zeta pt := by
   rw [← pow_zero gen] at h
   obtain ⟨m', -, hN', hall⟩ := tb_loop_sound (B := fun x ↦ ∀ w, LoadHolds rd (row * x) 0 w →

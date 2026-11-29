@@ -23,6 +23,7 @@ public import LeanVM.Guest.EndExecAExtra
 public import LeanVM.Guest.EndExecCAlign
 public import LeanVM.Guest.Budget.MainExact
 public import LeanVM.Guest.EndExecW
+public import LeanVM.Guest.CoreMode.Fam.ResGaps
 
 @[expose] public section
 

@@ -57,7 +57,7 @@ theorem filterMap_callSF {σ : Val} {pre : List Stmt} (h : pre.all noDispB = tru
   List.filterMap_congr fun s hs ↦ callSF_of_noDisp (List.all_eq_true.mp h s hs)
 
 /-- `shared_selector_tables_loop0`'s statements before its `ret`. -/
-def lpPreC : List Stmt := lpPre ⧺ [.callIf (.n (val% «shared_selector_tables_loop0» "s5#2")) name% «shared_selector_tables_loop0» [.n (val% «shared_selector_tables_loop0» "s5#4"),
+def lpPreC : List Stmt := lpPre ⧺ [.callIf (.n (val% «shared_selector_tables_loop0» "s5#2")) fn_idx% «shared_selector_tables_loop0» [.n (val% «shared_selector_tables_loop0» "s5#4"),
     .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")]]
 
 theorem lpBody_eq : lpBody = lpPreC ⧺ [.ret []] := by simp [lpBody, lpPreC]
@@ -72,7 +72,7 @@ def lpTbl : List (ℕ × ℕ) := [(12, 32), (13, 4), (14, 4), (53, 16), (54, 4)]
 theorem lp_loads : lpPreC.all (loadsViaB lpTbl) = true := by decide +kernel
 
 theorem lp_calls : lpPreC.filterMap Main.Stmt.callS =
-    [(some (.n (val% «shared_selector_tables_loop0» "s5#2")), name% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables_loop0» "s5#4"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"),
+    [(some (.n (val% «shared_selector_tables_loop0» "s5#2")), fn_idx% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables_loop0» "s5#4"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"),
         .n (val% «shared_selector_tables_loop0» "gsq_hi")], [])] := by
   decide +kernel
 
@@ -80,9 +80,9 @@ theorem lp_calls : lpPreC.filterMap Main.Stmt.callS =
 theorem loop9_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ} {eqt z z1 gt gsq : E}
     (he : PtrIn R eqt (32 * K)) (hgt : PtrIn R gt (16 * K)) (hz : PtrIn R z (4 * K))
     (hz1 : PtrIn R z1 (4 * K)) (hgs : PtrIn R gsq (4 * K)) :
-    ∀ d k, k < K → coreProgram.relN rd d name% «shared_selector_tables_loop0» [gen ^ k, gen ^ K,
+    ∀ d k, k < K → coreProgram.relN rd d fn_idx% «shared_selector_tables_loop0» [gen ^ k, gen ^ K,
         eqt, z, z1, gt, gsq] [] →
-      coreProgram.RelIn rd R name% «shared_selector_tables_loop0» [gen ^ k, gen ^ K, eqt, z, z1,
+      coreProgram.RelIn rd R fn_idx% «shared_selector_tables_loop0» [gen ^ k, gen ^ K, eqt, z, z1,
           gt, gsq] [] := by
   intro d
   induction d with

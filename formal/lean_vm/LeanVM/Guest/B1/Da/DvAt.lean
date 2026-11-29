@@ -89,14 +89,14 @@ def dvBlobLin (z : E) (bw : ℕ) (q : ℕ → ℕ) (bb : ℕ) (roots : List E) :
 
 /-- `da_verify`'s callees, on its roots' tree at `bb`. -/
 noncomputable def dvKids (r L : ℕ) (syms : ℕ → ℕ → List E) (z : E) (bb : ℕ) : List KidD :=
-  [fun _ => ⟨"da_padding", true, [gen ^ r], [], Returns [gen ^ (2 ^ L - r)]⟩,
-    fun _ => ⟨"da_vector", true, [z], [], vecOut z⟩,
-    fun pv => ⟨"da_weights", true, [gen ^ ((dvVb z pv).2.1 + 2 ^ 7), gen ^ (dvVb z pv).2.2.1,
+  [fun _ => ⟨fn_idx% «da_padding», true, [gen ^ r], [], Returns [gen ^ (2 ^ L - r)]⟩,
+    fun _ => ⟨fn_idx% «da_vector», true, [z], [], vecOut z⟩,
+    fun pv => ⟨fn_idx% «da_weights», true, [gen ^ ((dvVb z pv).2.1 + 2 ^ 7), gen ^ (dvVb z pv).2.2.1,
       gen ^ (dvVb z pv).1, gen ^ (dvVb z pv).2.2.2],
       wsLin z (dvVb z pv).1 (dvVb z pv).2.1 (dvVb z pv).2.2.1 (dvVb z pv).2.2.2, wOut z⟩,
-    fun pv => ⟨name% «da_verify_loop0», true, [1, gen ^ r, gen ^ (dvW z pv).1, gen ^ bb],
+    fun pv => ⟨fn_idx% «da_verify_loop0», true, [1, gen ^ r, gen ^ (dvW z pv).1, gen ^ bb],
       dvBlobLin z (dvW z pv).1 (dvW z pv).2 bb (rootsCells r L syms), Returns []⟩,
-    fun _ => ⟨"da_pad", true, [gen ^ bb, gen ^ r, gen ^ (2 ^ L - r)], [(bb, rootsCells r L syms)],
+    fun _ => ⟨fn_idx% «da_pad», true, [gen ^ bb, gen ^ r, gen ^ (2 ^ L - r)], [(bb, rootsCells r L syms)],
       Returns []⟩,
     fun _ => ⟨daLevelsName L, true, [gen ^ bb], [(bb, rootsCells r L syms)],
       Returns (digestCells (daTree r L syms))⟩]
@@ -124,7 +124,7 @@ def dvTsC (r L : ℕ) (Tb : Tree → Prop) : List (Tree → Prop) :=
 
 /-- **`da_verify`'s honest shape**, its challenge `z`, its blob loop by a tree of `Tb`. -/
 def dvNHzC (r L : ℕ) (z : E) (Tb : Tree → Prop) : Tree → Prop :=
-  NodeHonest coreProgram "da_verify" (dvQz r L z) (flatCalls dvP) (fun _ => dvSizes r L) (dvTsC r L Tb)
+  NodeHonest coreProgram fn_idx% «da_verify» (dvQz r L z) (flatCalls dvP) (fun _ => dvSizes r L) (dvTsC r L Tb)
 
 theorem dvNH_of_zC {r L : ℕ} {z : E} {Tb : Tree → Prop} {t : Tree} (h : dvNHzC r L z Tb t) : dvNH r L t :=
   let ⟨σ, ks, e, hQ, hw, hl, hk⟩ := h
@@ -228,20 +228,20 @@ theorem kidsAt_outsL : ∀ (ks : List KidD) (prev outs : List (List E × Layout)
   | [], _, _, _, hj, _, _, _, _ => absurd hj (by simp)
   | _ :: _, _, [], _, _, ho, _, _, _ => absurd ho (by simp)
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 set_option maxRecDepth 20000 in
 /-- **`da_verify` is complete, placed, by a tree of its honest shape exposing the hinted words, within `dvB`**, on
 `r` blobs of cells `syms` orthogonal to the dual codeword of `z`, padded to `2^L = LeanDa.maxRows`, its count table at
 `g^tb` in the layout `Lin` it reads; its blobs by trees of their honest shape. -/
-theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : String → ℕ} (hS : DvStaticB fs SB SK)
+theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : FnId → ℕ} (hS : DvStaticB fs SB SK)
     {r L : ℕ} (hr1 : 1 ≤ r) (hr : r ≤ LeanDa.maxRows) (hL : 2 ^ L = LeanDa.maxRows)
     {syms : ℕ → ℕ → List E} (hsl : ∀ i j, (syms i j).length = 128)
     {z : E} (hdot : ∀ i < r, ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
       dualAt z (128 * h + e) * (syms i h).getD e 0 = 0)
     {Lin : Layout} {tb : ℕ} (hbt : ∀ rd, MemL rd Lin → CountWords rd (gen ^ tb))
     (hbr : ∀ v ≤ LeanDa.maxRows, RegionL Lin (tb + v)) :
-    CompleteAtDTB fs cert 16 "da_verify" Lin [gen ^ tb]
+    CompleteAtDTB fs cert 16 fn_idx% «da_verify» Lin [gen ^ tb]
       (Returns (digestCells (daRoot r L syms) ++ [z]))
       (dvNHzC r L z (blobLFrom r (fun i => blobNH fs SB SK syms i) r 0)) (dvB fs SB SK r L) := by
   -- the shape
@@ -263,8 +263,8 @@ theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : String → ℕ} (
     (by rw [Program.loop_of_find? find_da_verify]; decide +kernel) 16 Lin [gen ^ tb]
     (fun _ _ => digestCells (daRoot r L syms) ++ [z]) _ hb hflat haddr hni (dvSizes r L)
     (fun _ => [rootsCells r L syms]) (fun _ => by simp [dvSizes, length_rootsCells])
-    (fun fp => dvKids r L syms z (fp + fs "da_verify"))
-    ["da_padding", "da_vector", "da_weights", name% «da_verify_loop0», "da_pad", daLevelsName L]
+    (fun fp => dvKids r L syms z (fp + fs fn_idx% «da_verify»))
+    [fn_idx% «da_padding», fn_idx% «da_vector», fn_idx% «da_weights», fn_idx% «da_verify_loop0», fn_idx% «da_pad», daLevelsName L]
     (dvKBs fs SB SK r L) (dvTsC r L (blobLFrom r (fun i => blobNH fs SB SK syms i) r 0)) (dvQz r L z)
     (fun _ => .cons (fun _ => rfl) (.cons (fun _ => rfl) (.cons (fun _ => rfl) (.cons (fun _ => rfl)
       (.cons (fun _ => rfl) (.cons (fun _ => rfl) .nil))))))
@@ -272,7 +272,7 @@ theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : String → ℕ} (
     (fun fp outs hlen ho rd hlow _ hLin _ => ?_)).mono ?_ (fun t ht => nodeHonest_mono ht
       (namedP_forall₂ _ _ _ rfl rfl)))
   · -- the callees, within their bounds
-    set bb := fp + fs "da_verify"
+    set bb := fp + fs fn_idx% «da_verify»
     refine ⟨fun pv => ⟨fun _ => ?_, fun h => absurd h (by simp)⟩,
       fun pv => ⟨fun _ => ?_, fun h => absurd h (by simp)⟩,
       fun pv => ⟨fun _ => ?_, fun h => absurd h (by simp)⟩,
@@ -298,7 +298,7 @@ theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : String → ℕ} (
         (by subst hLm; decide)))
         (fun rd hm => dl_rel hLm (reads_of_memL hm List.mem_cons_self)) hdl
   · -- the callees' regions
-    set bb := fp + fs "da_verify"
+    set bb := fp + fs fn_idx% «da_verify»
     have hown : ∀ i, RegionL [(bb, rootsCells r L syms)] i →
         RegionL (bufL bb (dvSizes r L) [rootsCells r L syms]) i := fun i hi => by rw [hbufL]; exact hi
     match outs, ho with
@@ -345,7 +345,7 @@ theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : String → ℕ} (
     | o6 :: os =>
     exact ⟨fun _ i hi => Or.inl (Or.inr (hown i hi)), by cases os <;> trivial⟩
   · -- what the callees read
-    set bb := fp + fs "da_verify"
+    set bb := fp + fs fn_idx% «da_verify»
     rw [hbufL] at hB
     intro q hq
     obtain ⟨j, hj, hjo, hq⟩ := kidsAt_lins _ [] outs q hq
@@ -387,7 +387,7 @@ theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : String → ℕ} (
     · simp only [dvKids, List.getElem_cons_succ, List.getElem_cons_zero, List.mem_singleton] at hq
       subst hq; exact hB _ List.mem_cons_self
   · -- the valuation
-    set bb := fp + fs "da_verify"
+    set bb := fp + fs fn_idx% «da_verify»
     match outs, hlen, ho with
     | [o1, o2, o3, o4, o5, o6], _, ho =>
     have h1 : o1.1 = [gen ^ (2 ^ L - r)] :=

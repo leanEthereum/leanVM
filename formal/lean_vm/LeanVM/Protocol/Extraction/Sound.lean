@@ -9,7 +9,7 @@ module
 import LeanVM.Protocol.Extraction.Halting
 import LeanVM.Protocol.Extraction.Extract
 public import LeanVM.Protocol.Extraction.Merkle
-public import LeanVM.Protocol.Compile.Rom.Log
+public import LeanVM.Protocol.Compile.Rom.Extract
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition

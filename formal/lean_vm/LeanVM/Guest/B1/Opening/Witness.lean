@@ -94,7 +94,7 @@ def oqLoopArgs (s : Oq) (σ : Val) : List E :=
 
 /-- **The queries of `opening_queries`** of a level of cap depth `cd`, from its frame `σ` (the odd
 first query at level 0 when `odd = 1`) and its `N` iterations' frames. -/
-def oqsOf (s : Oq) (cd odd : ℕ) (loop : String) (N : ℕ) (rd : Reader) (σ : Val) (V : FrameMap) :
+def oqsOf (s : Oq) (cd odd : ℕ) (loop : FnId) (N : ℕ) (rd : Reader) (σ : Val) (V : FrameMap) :
     List QW :=
   (if odd = 1 then [oqQueryW s cd rd (σ (.n 16)) 17 true σ] else []) ++
     (List.range N).flatMap fun j ↦ oqIterOf s cd rd (V loop (gen ^ j :: oqLoopArgs s σ) [])
@@ -105,7 +105,7 @@ def oqsOf (s : Oq) (cd odd : ℕ) (loop : String) (N : ℕ) (rd : Reader) (σ : 
 iterations (`args[7] = g^N`), the odd first query `args[8] = g^odd`, `odd ≤ base`, and the positions
 and window pointers naming positions of depth `pd + cd`, its meaning holds with the queries
 `oqsOf sh.oq cd odd loop N rd σ V`. -/
-def opening_queries_sound_w_SpecP (P : Program) (name loop : String) (sh : OqShape) : Prop :=
+def opening_queries_sound_w_SpecP (P : Program) (name loop : FnId) (sh : OqShape) : Prop :=
   ∀ (cd : ℕ), 1 ≤ cd → cd ≤ 8 → ∀ (rd : Reader) (C : CallRel) (V : FrameMap),
     UnfoldsVP P rd C V → CallRel.Le C (P.Rel rd) →
     ∀ (fm : Fn) (σ : Val) (args rets : List E) (N odd : ℕ), P.find? name = some fm →

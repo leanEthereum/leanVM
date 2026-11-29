@@ -38,7 +38,7 @@ noncomputable def selS (x r : ℕ) : Stmt → List Stmt :=
     (fun a ↦ [.atom a]) (fun c _ _ rz rn ↦ [.ite c rz rn])
     (fun y _ ra ↦ bif selIs x y && Nat.blt r ra.length then ra.getD r [] else [.match_ y ra])
     (fun f args rets ↦ [.call f args rets]) (fun c f args ↦ [.callIf c f args])
-    (fun y fs args rets ↦ bif selIs x y && Nat.blt r fs.length then [.call (fs.getD r "") args rets]
+    (fun y fs args rets ↦ bif selIs x y && Nat.blt r fs.length then [.call (fs.getD r 0) args rets]
       else [.dispatch y fs args rets])
     (fun vs ↦ [.ret vs]) [] (fun _ _ a b ↦ a ++ b) [] (fun _ _ a b ↦ a :: b)
 
@@ -48,7 +48,7 @@ noncomputable def selL (x r : ℕ) : List Stmt → List Stmt :=
     (fun a ↦ [.atom a]) (fun c _ _ rz rn ↦ [.ite c rz rn])
     (fun y _ ra ↦ bif selIs x y && Nat.blt r ra.length then ra.getD r [] else [.match_ y ra])
     (fun f args rets ↦ [.call f args rets]) (fun c f args ↦ [.callIf c f args])
-    (fun y fs args rets ↦ bif selIs x y && Nat.blt r fs.length then [.call (fs.getD r "") args rets]
+    (fun y fs args rets ↦ bif selIs x y && Nat.blt r fs.length then [.call (fs.getD r 0) args rets]
       else [.dispatch y fs args rets])
     (fun vs ↦ [.ret vs]) [] (fun _ _ a b ↦ a ++ b) [] (fun _ _ a b ↦ a :: b)
 
@@ -58,7 +58,7 @@ noncomputable def selA (x r : ℕ) : List (List Stmt) → List (List Stmt) :=
     (fun a ↦ [.atom a]) (fun c _ _ rz rn ↦ [.ite c rz rn])
     (fun y _ ra ↦ bif selIs x y && Nat.blt r ra.length then ra.getD r [] else [.match_ y ra])
     (fun f args rets ↦ [.call f args rets]) (fun c f args ↦ [.callIf c f args])
-    (fun y fs args rets ↦ bif selIs x y && Nat.blt r fs.length then [.call (fs.getD r "") args rets]
+    (fun y fs args rets ↦ bif selIs x y && Nat.blt r fs.length then [.call (fs.getD r 0) args rets]
       else [.dispatch y fs args rets])
     (fun vs ↦ [.ret vs]) [] (fun _ _ a b ↦ a ++ b) [] (fun _ _ a b ↦ a :: b)
 
@@ -174,10 +174,10 @@ theorem walkArms_sel {x r : ℕ} : ∀ (arms : List (List Stmt)) (j : ℕ),
         rfl
 
 /-- The same for a fused dispatch: none, or the call of callee `r`. -/
-theorem pick_sel {x r : ℕ} {args rets : List V} : ∀ (fs : List String) (j : ℕ),
+theorem pick_sel {x r : ℕ} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ),
     (∀ i, j ≤ i → i < j + fs.length → σ (V.n x) = ofK (addressOfIndex i) → i = r) →
     pick σ (V.n x) args rets j fs = .stuck ∨
-      (j ≤ r ∧ pick σ (V.n x) args rets j fs = .fall [.call (fs.getD (r - j) "") args rets])
+      (j ≤ r ∧ pick σ (V.n x) args rets j fs = .fall [.call (fs.getD (r - j) 0) args rets])
   | [], j, _ => Or.inl (by rw [pick])
   | f :: fs, j, hu => by
     rw [pick]
@@ -235,7 +235,7 @@ theorem walk1_sel {x r n : ℕ} (hu : ∀ i < n, σ (V.n x) = ofK (addressOfInde
     rw [show selS x r (.callIf c f args) = [.callIf c f args] from rfl, walk_singleC]; exact outAg_refl _
   | .dispatch y fs args rets, h => by
     have hl : (!selIs x y || Nat.ble fs.length n) = true := h
-    show OutAg (walk σ (bif selIs x y && Nat.blt r fs.length then [.call (fs.getD r "") args rets]
+    show OutAg (walk σ (bif selIs x y && Nat.blt r fs.length then [.call (fs.getD r 0) args rets]
       else [.dispatch y fs args rets])) (pick σ y args rets 0 fs)
     cases hs : selIs x y
     · simp only [Bool.false_and, Bool.cond_false]

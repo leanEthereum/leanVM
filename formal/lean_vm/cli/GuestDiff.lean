@@ -162,7 +162,7 @@ def runGuest (program : Core.Program) (c : Case) (streams : Streams) (pi : List 
     logMem := c.logMemory
     dlog := dlogOf tables small
     streams }
-  match run cfg "main" [] with
+  match run cfg 1 [] with  -- `main`, the expansion's first function (`FnId` `1`)
   | .error e => some e
   | .ok (_, st) =>
     match st.streams.filter (·.2 != []) with

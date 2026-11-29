@@ -50,22 +50,22 @@ theorem hasAtom_sound {rd : Reader} {σ : Val} {A : List Atom} {a : Atom} (h : h
   exact hat b hb
 
 /-- `da_levels`' specialization at the tree over the `DA_MAX_ROWS` blob roots. -/
-def dlTop : String := daLevelsName (guest_const% DA_LOG_MAX_ROWS)
+def dlTop : FnId := daLevelsName (guest_const% DA_LOG_MAX_ROWS)
 
 /-! ## The loops -/
 
 /-- `da_verify_loop0`: blob `x`, `da_verify_blob` on the weights, its root at `roots·x²`. -/
 def bOk (fn : Fn) : Bool :=
   let A := atomsIn (loopPre fn)
-  loopShapeF fn name% «da_verify_loop0» && decide (fn.params.length = 4) &&
-  hasCall (loopPre fn) "da_verify_blob" [.n (val% «da_verify_loop0» "weights")] [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1")] &&
+  loopShapeF fn fn_idx% «da_verify_loop0» && decide (fn.params.length = 4) &&
+  hasCall (loopPre fn) fn_idx% «da_verify_blob» [.n (val% «da_verify_loop0» "weights")] [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1")] &&
   isMul A (.n (val% «da_verify_loop0» "slot~0")) (.n (val% «da_verify_loop0» "xi")) (.n (val% «da_verify_loop0» "xi")) && isMul A (.n (val% «da_verify_loop0» "slot")) (.n (val% «da_verify_loop0» "roots")) (.n (val% «da_verify_loop0» "slot~0")) &&
   A.any (isLoadAt (.n (val% «da_verify_loop0» "b0")) (.n (val% «da_verify_loop0» "slot")) 0) && A.any (isLoadAt (.n (val% «da_verify_loop0» "b1")) (.n (val% «da_verify_loop0» "slot")) 1)
 
 /-- `da_pad_loop0`: the padding blob root's cells at `roots·n_blob²·x²`. -/
 def padLOk (fn : Fn) : Bool :=
   let A := atomsIn (loopPre fn)
-  loopShapeF fn name% «da_pad_loop0» && decide (fn.params.length = 4) &&
+  loopShapeF fn fn_idx% «da_pad_loop0» && decide (fn.params.length = 4) &&
   isMul A (.n (val% «da_pad_loop0» "pad~0")) (.n (val% «da_pad_loop0» "n_blob_g")) (.n (val% «da_pad_loop0» "n_blob_g")) && isMul A (.n (val% «da_pad_loop0» "pad~1")) (.n (val% «da_pad_loop0» "roots")) (.n (val% «da_pad_loop0» "pad~0")) && isMul A (.n (val% «da_pad_loop0» "pad~2")) (.n (val% «da_pad_loop0» "xd")) (.n (val% «da_pad_loop0» "xd")) &&
   isMul A (.n (val% «da_pad_loop0» "pad")) (.n (val% «da_pad_loop0» "pad~1")) (.n (val% «da_pad_loop0» "pad~2")) &&
   hasAtom A (.const (.n (val% «da_pad_loop0» "s1#0")) (word 8002054802297438051 4108169256045952147)) &&
@@ -76,13 +76,13 @@ def padLOk (fn : Fn) : Bool :=
 /-- `da_pad(roots, n_blob, gap)`'s body: the padding loop from `1` while `gap ≠ 1`. -/
 def dpadBody : List Stmt :=
   [.atom (.const (.n (val% «da_pad» "s0#0")) (word 1 0)), .atom (.add (.n (val% «da_pad» "s0#1")) (.n (val% «da_pad» "s0#0")) (.n (val% «da_pad» "gap_g"))), .atom (.const (.n (val% «da_pad» "s0#2")) (word 1 0)),
-    .callIf (.n (val% «da_pad» "s0#1")) name% «da_pad_loop0» [.n (val% «da_pad» "s0#2"), .n (val% «da_pad» "gap_g"), .n (val% «da_pad» "roots"), .n (val% «da_pad» "n_blob_g")], .ret []]
+    .callIf (.n (val% «da_pad» "s0#1")) fn_idx% «da_pad_loop0» [.n (val% «da_pad» "s0#2"), .n (val% «da_pad» "gap_g"), .n (val% «da_pad» "roots"), .n (val% «da_pad» "n_blob_g")], .ret []]
 
 /-- `da_pad`, checked. -/
 def dpadOk (fn : Fn) : Bool := decide (fn.params = [.n (val% «da_pad» "roots"), .n (val% «da_pad» "n_blob_g"), .n (val% «da_pad» "gap_g")]) && stmtsEqb fn.body dpadBody
 
 /-- `keccak([a, b], [c, d])`, its digest's two cells `o0`, `o1`. -/
-def pairHashVOk (atoms : List Atom) (a b c d o0 o1 : V) : Bool :=
+noncomputable def pairHashVOk (atoms : List Atom) (a b c d o0 o1 : V) : Bool :=
   (pairSpec a b c d atoms).check atoms &&
     decide ((pairSpec a b c d atoms).outV ((pairSpec a b c d atoms).nb - 1) 0 = o0) &&
     decide ((pairSpec a b c d atoms).outV ((pairSpec a b c d atoms).nb - 1) 1 = o1)
@@ -110,9 +110,21 @@ def wsLeaf (h : ℕ) : V := if h = 0 then .n (val% «da_weights» "s1.u0.s0#1") 
 /-- `da_weights`' block (its body but the final `ret`). -/
 noncomputable def wsP : List Stmt := (Fn.body fn% «da_weights»).dropLast
 
+/-- Where column `h`'s statements start in `wsP`: after the buffer's hint, column `0`'s three, then
+five a column. -/
+def wsAt (h : ℕ) : ℕ := if h = 0 then 1 else 5 * h - 1
+
+/-- Column `h`'s statements: the five from `wsAt h`, so that a column's check reads them, not the
+whole block. -/
+noncomputable def wsCol (h : ℕ) : List Stmt := (wsP.drop (wsAt h)).take 5
+
+theorem mem_wsP_of_wsCol {h : ℕ} {s : Stmt} (hs : s ∈ wsCol h) : s ∈ wsP :=
+  List.mem_of_mem_drop (List.mem_of_mem_take hs)
+
 /-- **`da_weights(top_leaves, cell_factors, zs, offsets)`, checked**: its buffer `weights` (`.n 4`),
-then per column `h < 128` the leaf `top_leaves[h]` (`wsLeaf h`), the offsets' pointer
-`wsOff h = wsOff (h-1)·g^7`, `da_expand__L6_L7` on them, its result at `weights[h]`. -/
+then per column `h < 128`, in its statements (`wsCol h`), the leaf `top_leaves[h]` (`wsLeaf h`), the
+offsets' pointer `wsOff h = wsOff (h-1)·g^7`, `da_expand__L6_L7` on them, its result at
+`weights[h]`. -/
 noncomputable def wsOk : Bool :=
   let P := wsP
   let A := atomsIn P
@@ -120,9 +132,11 @@ noncomputable def wsOk : Bool :=
   stmtsEqb (Fn.body fn% «da_weights») (P ⧺ [.ret [.n (val% «da_weights» "s2#0")]]) && P.all Stmt.flat &&
   A.any (isCopyAt (.n (val% «da_weights» "s2#0")) (.n (val% «da_weights» "weights"))) &&
   (List.range 128).all fun h =>
-    hasCall P "da_expand__L6_L7" [wsLeaf h, .n (val% «da_weights» "cell_factors"), .n (val% «da_weights» "zs"), wsOff h] [.n (4 * h + 6)] &&
-    A.any (isLoadAt (wsLeaf h) (.n (val% «da_weights» "top_leaves")) h) && A.any (isLoadAt (.n (4 * h + 6)) (.n (val% «da_weights» "weights")) h) &&
-    (h == 0 || (A.any (isConstAt (.n (4 * h + 4)) 128 0) && isMul A (wsOff h) (wsOff (h - 1)) (.n (4 * h + 4))))
+    let C := wsCol h
+    let B := atomsIn C
+    hasCall C fn_idx% «da_expand__L6_L7» [wsLeaf h, .n (val% «da_weights» "cell_factors"), .n (val% «da_weights» "zs"), wsOff h] [.n (4 * h + 6)] &&
+    B.any (isLoadAt (wsLeaf h) (.n (val% «da_weights» "top_leaves")) h) && B.any (isLoadAt (.n (4 * h + 6)) (.n (val% «da_weights» "weights")) h) &&
+    (h == 0 || (B.any (isConstAt (.n (4 * h + 4)) 128 0) && isMul B (wsOff h) (wsOff (h - 1)) (.n (4 * h + 4))))
 
 /-! ## The body -/
 
@@ -136,11 +150,11 @@ noncomputable def dvOk : Bool :=
   decide ((fn% «da_verify»).params = [.n (val% «da_verify» "byte_bits")]) &&
   stmtsEqb (Fn.body fn% «da_verify») (P ⧺ [.ret [.n (val% «da_verify» "s11#0"), .n (val% «da_verify» "s11#0[1]"), .n (val% «da_verify» "s11#0[2]")]]) &&
   P.all Stmt.flat &&
-  hasCall P "da_padding" [.n (val% «da_verify» "n_blob_g")] [.n (val% «da_verify» "gap_g")] &&
-  hasCall P "da_vector" [.n (val% «da_verify» "z")] [.n (val% «da_verify» "zs"), .n (val% «da_verify» "top_leaves"), .n (val% «da_verify» "cell_factors"), .n (val% «da_verify» "offsets")] &&
-  hasCall P "da_weights" [.n (val% «da_verify» "top_leaves"), .n (val% «da_verify» "cell_factors"), .n (val% «da_verify» "zs"), .n (val% «da_verify» "offsets")] [.n (val% «da_verify» "weights")] &&
-  guardOk P (.n (val% «da_verify» "s6#1")) name% «da_verify_loop0» (.n (val% «da_verify» "s6#2")) (.n (val% «da_verify» "n_blob_g")) [.n (val% «da_verify» "weights"), .n (val% «da_verify» "roots")] &&
-  hasCall P "da_pad" [.n (val% «da_verify» "roots"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "gap_g")] [] &&
+  hasCall P fn_idx% «da_padding» [.n (val% «da_verify» "n_blob_g")] [.n (val% «da_verify» "gap_g")] &&
+  hasCall P fn_idx% «da_vector» [.n (val% «da_verify» "z")] [.n (val% «da_verify» "zs"), .n (val% «da_verify» "top_leaves"), .n (val% «da_verify» "cell_factors"), .n (val% «da_verify» "offsets")] &&
+  hasCall P fn_idx% «da_weights» [.n (val% «da_verify» "top_leaves"), .n (val% «da_verify» "cell_factors"), .n (val% «da_verify» "zs"), .n (val% «da_verify» "offsets")] [.n (val% «da_verify» "weights")] &&
+  guardOk P (.n (val% «da_verify» "s6#1")) fn_idx% «da_verify_loop0» (.n (val% «da_verify» "s6#2")) (.n (val% «da_verify» "n_blob_g")) [.n (val% «da_verify» "weights"), .n (val% «da_verify» "roots")] &&
+  hasCall P fn_idx% «da_pad» [.n (val% «da_verify» "roots"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "gap_g")] [] &&
   hasCall P dlTop [.n (val% «da_verify» "roots")] [.n (val% «da_verify» "r0"), .n (val% «da_verify» "r1")] &&
   isMul A (.n (val% «da_verify» "s10#0")) (.n (val% «da_verify» "byte_bits")) (.n (val% «da_verify» "n_blob_g")) && A.any (isLoadAt (.n (val% «da_verify» "s10#1")) (.n (val% «da_verify» "s10#0")) 0) &&
   A.any (isConstAt (.n (val% «da_verify» "s10#2[1]")) 0 0) && pairHashVOk A (.n (val% «da_verify» "r0")) (.n (val% «da_verify» "r1")) (.n (val% «da_verify» "s10#1")) (.n (val% «da_verify» "s10#2[1]")) (.n (val% «da_verify» "commitment[0]")) (.n (val% «da_verify» "commitment[1]")) &&

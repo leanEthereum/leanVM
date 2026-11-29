@@ -52,14 +52,16 @@ structure Link (j : ℕ) (G : Glob) (f : CompiledFunction) (cf : Core.Fn) (C : C
 
 /-- What a caller knows of a function of code `f`, core IR `cf` and certificate `C` (`sigOf`). -/
 def sigFrom (f : CompiledFunction) (cf : Core.Fn) (C : Cert) : Sig :=
-  ⟨cf.name, f.entryPc, cf.params.length, C.nret, C.facts.env, C.pre, C.post, C.mem, C.sem⟩
+  ⟨cf.id, f.entryPc, cf.params.length, C.nret, C.facts.env, C.pre, C.post, C.mem, C.sem⟩
 
-/-- A function's signature in `glob`, from its code, core IR and certificate. -/
+/-- A function's signature in `glob`, from its code, core IR (of index `j`) and certificate. -/
 theorem sig_of_link {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Cert} {s : Sig} (hf : fnOf j = f)
-    (hcf : coreOf j = cf) (hC : certOf j = C) (h : sigFrom f cf C = s) : glob.sig j = s := by
-  show sigOf j = s
-  rw [← h, ← hf, ← hcf, ← hC]
-  rfl
+    (hcf : coreOf j = cf) (hC : certOf j = C) (h : sigFrom f cf C = s) (hid : cf.id = j := by rfl) :
+    glob.sig j = s := by
+  subst hf hcf hC h
+  show sigOf j = _
+  unfold sigOf sigFrom
+  rw [hid]
 
 /-- `glob` gives each of the functions `l` its signature there and counts it good. -/
 def SigsOk (l : List (ℕ × Sig)) : Prop := ∀ p ∈ l, glob.sig p.1 = p.2 ∧ glob.good p.1 = true

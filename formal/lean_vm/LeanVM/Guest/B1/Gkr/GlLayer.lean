@@ -35,7 +35,7 @@ theorem glHeadStore_noRet (p : ℕ) : Stmt.noRetList (glHeadStore p) = true := b
   unfold glHeadStore glHeadStore0 glHeadStoreP
   split <;> rw [tb_noRetList_append, tb_noRetList_mapAtoms] <;> rfl
 
-theorem glLoopCall_noRet (p : ℕ) (nm : String) : Stmt.noRetList (glLoopCall p nm) = true := by
+theorem glLoopCall_noRet (p : ℕ) (nm : FnId) : Stmt.noRetList (glLoopCall p nm) = true := by
   unfold glLoopCall glLoopCall0 glLoopCallP
   split <;> rfl
 

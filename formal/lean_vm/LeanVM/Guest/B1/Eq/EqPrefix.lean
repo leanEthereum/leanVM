@@ -15,6 +15,7 @@ import LeanVM.Guest.Data.ValNames.«eq_prefix_run__L»
 import LeanVM.Guest.B1.Common.Vc
 meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `eq_prefix_run`, `eq_prefix_chain`
@@ -77,10 +78,10 @@ theorem holds_epBlk {C : CallRel} {rd : Reader} {σ : Val} (k : ℕ) (kret : Lis
   simp only [epBlk, EpOk, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
 
 /-- The function's relation, on the conditions of its blocks. -/
-theorem ep_iff (n : ℕ) {f : Fn} (hfind : coreProgram.find? (eqPrefixRunNames.getD n "") = some f)
+theorem ep_iff (n : ℕ) {f : Fn} (hfind : coreProgram.find? (eqPrefixRunNames.getD n 0) = some f)
     (hparams : f.params = [.n (valf% «eq_prefix_run» "chain"), .n (valf% «eq_prefix_run» "seed"), .n (valf% «eq_prefix_run» "a"), .n (valf% «eq_prefix_run» "b1")]) (hbody : f.body = epBody n) (rd : Reader)
     (args rets : List E) :
-    coreProgram.Rel rd (eqPrefixRunNames.getD n "") args rets ↔ MeaningEqPrefixRun n rd args rets := by
+    coreProgram.Rel rd (eqPrefixRunNames.getD n 0) args rets ↔ MeaningEqPrefixRun n rd args rets := by
   rw [rel_iff_sem hfind, hbody, hparams, epBody]
   simp only [holdsList_append, holdsList_range_flatten n epBlk (fun _ => rfl), holds_epBlk,
     Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil, word_zero]
@@ -170,7 +171,7 @@ theorem ep_iff (n : ℕ) {f : Fn} (hfind : coreProgram.find? (eqPrefixRunNames.g
 
 /-- The deployed `eq_prefix_run__L{n}`, `n ≤ 40`, are the template. -/
 private theorem eq_prefix_run_found :
-    coreRunB (idxs% «eq_prefix_run__L» 0 41) (eqPrefixRunNames.getD · "")
+    coreRunB (idxs% «eq_prefix_run__L» 0 41) (eqPrefixRunNames.getD · 0)
     (shapeB [.n (valf% «eq_prefix_run» "chain"), .n (valf% «eq_prefix_run» "seed"),
       .n (valf% «eq_prefix_run» "a"), .n (valf% «eq_prefix_run» "b1")] epBody) = true := by
   decide +kernel
@@ -182,7 +183,7 @@ theorem eq_prefix_run_holds : eq_prefix_run_Spec := fun n hn ↦
 
 /-! ## `eq_prefix_chain` -/
 
-theorem find_eq_prefix_chain : coreProgram.find? "eq_prefix_chain" = some fn% «eq_prefix_chain» :=
+theorem find_eq_prefix_chain : coreProgram.find? fn_idx% «eq_prefix_chain» = some fn% «eq_prefix_chain» :=
   coreProgram_find?_at (j := idx% «eq_prefix_chain») rfl
 
 theorem eq_prefix_chain_body : Fn.body fn% «eq_prefix_chain» =
@@ -201,7 +202,7 @@ theorem eq_prefix_chain_holds : eq_prefix_chain_Spec := by
     simp only [MeaningEqPrefixChain]
   have hrun : ∀ j (hj : j < 41) (r : List E), coreProgram.Rel rd eqPrefixRunNames[j]
       [chain, seed, a, b1] r ↔ EqPrefix rd chain seed a b1 j ∧ r = [0] := fun j hj r =>
-    List.getD_eq_getElem eqPrefixRunNames "" hj ▸ eq_prefix_run_holds j (by omega) rd _ r
+    List.getD_eq_getElem eqPrefixRunNames 0 hj ▸ eq_prefix_run_holds j (by omega) rd _ r
   rw [word_g40]
   constructor
   · rintro ⟨y, t1, r1, r2, t2, r3, _, ⟨j, hx, hj, hcall⟩, rfl⟩

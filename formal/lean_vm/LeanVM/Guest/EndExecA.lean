@@ -44,7 +44,7 @@ open LeanVM.Prover.Exec
 /-- **Frame `e`'s cursor at offset `off`**: past the buffers its function reserves before `off`
 and its calls made, and the next callee's block while that callee's frame is reserved and not
 entered. -/
-noncomputable def cursorAt (A : String → FnAl) (e : Ent) (off : ℕ) : ℕ :=
+noncomputable def cursorAt (A : FnId → FnAl) (e : Ent) (off : ℕ) : ℕ :=
   e.I.curAt B2C.fs coreProgram.loop (nbAt (A e.I.t.name).X (A e.I.t.name).d off) e.nc +
     bif pendAt (A e.I.t.name).X (A e.I.t.name).code (A e.I.t.name).d off then
       (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0
@@ -58,13 +58,13 @@ def TailA (e : Ent) : Prop :=
 
 /-- **No call before the buffers**: at an offset at or before a buffer hint of its function, the
 frame has made no call. -/
-def NcTop (A : String → FnAl) (e : Ent) (off : ℕ) : Prop :=
+def NcTop (A : FnId → FnAl) (e : Ent) (off : ℕ) : Prop :=
   (∃ q ∈ bufsOf (A e.I.t.name).X (A e.I.t.name).d, off ≤ q.1) → e.nc = 0
 
 /-- **Each frame below resumes where the frame above ends**: at the return pc the header of the
 frame above holds in `M`, its cursor that frame's end, no call made there before the buffers
 (`NcTop`); and each frame `TailA`. -/
-def ChainA (A : String → FnAl) (M : ℕ → E) : List Ent → Prop
+def ChainA (A : FnId → FnAl) (M : ℕ → E) : List Ent → Prop
   | [] => True
   | [e] => TailA e
   | e :: e' :: st => TailA e ∧ (∃ r, M (e.I.fp + 0) = ofK (addressOfIndex r) ∧ r < 2 ^ 63 ∧
@@ -74,7 +74,7 @@ def ChainA (A : String → FnAl) (M : ℕ → E) : List Ent → Prop
 /-- **The bump pointer's track**: in the prologue the next free cell is past `main`'s frame; past
 it, a state of the tree track at the state's pc and frame whose top frame's cursor is the next free
 cell, its frames chained. -/
-def YAlloc (A : String → FnAl) (r : Ref) (s : St) : Prop :=
+def YAlloc (A : FnId → FnAl) (r : Ref) (s : St) : Prop :=
   (s.steps < proLen → s.nextFree = r.adv.mainFrame) ∧
     (proLen ≤ s.steps → s.steps < r.n → ∃ done e st, RefTrack A r s.pc s.fp (done, e :: st) ∧
       s.nextFree = cursorAt A e (s.pc - entOf A e.I.t.name) ∧ ChainA A (memOf r.img) (e :: st) ∧
@@ -85,7 +85,7 @@ end
 public section
 
 /-- **The bump pointer's track holds initially.** -/
-theorem initY_alloc (A : String → FnAl) : InitY (YAlloc A) := by
+theorem initY_alloc (A : FnId → FnAl) : InitY (YAlloc A) := by
   intro r hr C m hC hm
   refine ⟨fun _ ↦ rfl, fun h ↦ ?_⟩
   exact absurd h (by show ¬ proLen ≤ 0; rw [proLen_eq]; norm_num)

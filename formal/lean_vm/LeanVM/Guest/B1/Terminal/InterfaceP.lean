@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.Tables.InterfaceP
 public import LeanVM.Guest.B1.Placement.InterfaceP
 public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `check_opening_terminal`: the interface
@@ -132,7 +133,7 @@ def MeaningTerminal (rd : Reader) (args rets : List E) : Prop :=
 
 /-- **`check_opening_terminal` is sound**. -/
 def check_opening_terminal_SpecP (P : Program) (rd : Reader) : Prop :=
-  ∀ args rets, P.Rel rd "check_opening_terminal" args rets → MeaningTerminal rd args rets
+  ∀ args rets, P.Rel rd fn_idx% «check_opening_terminal» args rets → MeaningTerminal rd args rets
 
 end
 end LeanVM.Guest.B1.VerifySub

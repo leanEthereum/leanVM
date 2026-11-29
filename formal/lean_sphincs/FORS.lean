@@ -1,192 +1,134 @@
 module
 
-public import FORS.Base.Domination
-public import FORS.Base.Poisson
-public import FORS.Base.Prelude
-public import FORS.Base.Probability
-public import FORS.Base.Split
-public import FORS.Base.SplitCert
-public import FORS.Base.Virtual
-public import FORS.Base.VirtualMono
-public import FORS.Base.VirtualOnce
-public import FORS.Scheme
-public import FORS.Scheme.Bytes
-public import FORS.Scheme.Code
-public import FORS.Scheme.Correctness
-public import FORS.Scheme.Counter
-public import FORS.Scheme.DigestView
-public import FORS.Scheme.Domains
-public import FORS.Scheme.Encoding
-public import FORS.Scheme.LandedDigest
-public import FORS.Scheme.Landing
-public import FORS.Scheme.Layout
-public import FORS.Scheme.Lemmas
-public import FORS.Scheme.Pruning
+public import FORS.Certificates.H26
+public import FORS.Certificates.ClosingAdv
 public import FORS.Scheme.RandomOracle
-public import FORS.Scheme.Recovery
-public import FORS.Scheme.Search
-public import FORS.Scheme.Uniform
-public import FORS.Scheme.VerificationCost
-public import FORS.Statement
-public import FORS.Seed.Coupling
-public import FORS.Seed.Guess
-public import FORS.Seed.Model
-public import FORS.Reduction.AdvCountGame
-public import FORS.Reduction.CostProgram
-public import FORS.Reduction.EagerOracle
-public import FORS.Reduction.Internalize
-public import FORS.Reduction.InternalizeGame
-public import FORS.Reduction.Memo
-public import FORS.Reduction.NoRepeat
-public import FORS.Reduction.PreparedSample
-public import FORS.Reduction.SeedElimination
-public import FORS.Reduction.SeedEliminationAdv
-public import FORS.Reduction.AdvProgBridgeH
-public import FORS.Reduction.SeedFreeGame
-public import FORS.Reduction.ShortInputs
-public import FORS.Reduction.UntilSeed
-public import FORS.Reduction.UntilSeedH
-public import FORS.Reduction.WinValue
-public import FORS.Reduction.WinValueAdv
-public import FORS.ScanSigner.AfterSigning
-public import FORS.ScanSigner.FairShare
-public import FORS.ScanSigner.Group
-public import FORS.ScanSigner.LazySigner
-public import FORS.ScanSigner.LoopWalk
-public import FORS.ScanSigner.Scan
-public import FORS.ScanSigner.ScanReveals
-public import FORS.GraphView.Cache
-public import FORS.GraphView.Correctness
-public import FORS.GraphView.Cost
-public import FORS.GraphView.CountedGame
-public import FORS.GraphView.EncodingPreparation
-public import FORS.GraphView.Graph
-public import FORS.GraphView.HashCalls
-public import FORS.GraphView.HonestGame
-public import FORS.GraphView.HonestSigner
-public import FORS.GraphView.PreparedSearch
+public import FORS.Base.Poisson
+public import FORS.SmallBudget.Contact.RevealRate
 public import FORS.GraphView.Position
-public import FORS.GraphView.Pruned
-public import FORS.GraphView.Sampling
-public import FORS.GraphView.Secrets
-public import FORS.GraphView.Signer
-public import FORS.GraphView.Targets
-public import FORS.LazyRun.Cost
-public import FORS.LazyRun.Debt
-public import FORS.LazyRun.Expose
-public import FORS.LazyRun.ExposedUniform
-public import FORS.LazyRun.FixedRun
-public import FORS.LazyRun.Graph
-public import FORS.LazyRun.GraphRows
-public import FORS.LazyRun.GraphSampling
-public import FORS.LazyRun.HiddenOracle
-public import FORS.LazyRun.Interpreter
-public import FORS.LazyRun.InterpreterFacts
-public import FORS.LazyRun.HonestRead
-public import FORS.LazyRun.HonestReadFrom
-public import FORS.LazyRun.Outside
-public import FORS.LazyRun.OutsideTable
+public import FORS.GraphView.Cost
+public import FORS.ScanSigner.Scan
 public import FORS.LazyRun.PreparedEncodings
+public import FORS.Reduction.AdvProgBridgeH
+public import FORS.LazyRun.HonestRead
+public import FORS.LazyRun.ExposedUniform
+public import FORS.SmallBudget.Linear.Step
+public import FORS.LazyRun.FixedRun
 public import FORS.LazyRun.PreparedRun
-public import FORS.LazyRun.Presample
-public import FORS.LazyRun.Replay
-public import FORS.LazyRun.Resample
-public import FORS.LazyRun.Reveal
-public import FORS.LazyRun.RichProgram
-public import FORS.LazyRun.Rows
-public import FORS.LazyRun.RunSupport
-public import FORS.LazyRun.Saturation
-public import FORS.LazyRun.ShortQueries
-public import FORS.LazyRun.UntilHidden
-public import FORS.Classification.Accepted
-public import FORS.Classification.Chain
-public import FORS.Classification.Encoding
-public import FORS.Classification.Fors
-public import FORS.Classification.Hidden
-public import FORS.Classification.RecoveredFors
-public import FORS.Classification.Reference
-public import FORS.Classification.RefinedEvents
-public import FORS.Classification.Signature
 public import FORS.Classification.SignedReveals
-public import FORS.Classification.Targeting
-public import FORS.Classification.Tree
-public import FORS.Classification.Verifier
-public import FORS.Classification.Win
-public import FORS.Classification.WinRefined
-public import FORS.Classification.Wots
-public import FORS.CoverPotential.Presample
-public import FORS.CoverPotential.Basic
-public import FORS.CoverPotential.FairCoin
-public import FORS.CoverPotential.Game
-public import FORS.CoverPotential.GameH
 public import FORS.CoverPotential.GenericWitness
-public import FORS.CoverPotential.Groups
-public import FORS.CoverPotential.OneCoin
-public import FORS.CoverPotential.OneCoinH
-public import FORS.CoverPotential.Price
-public import FORS.CoverPotential.StartValue
-public import FORS.CoverBound.ClassLaw
-public import FORS.CoverBound.FirstMoment
-public import FORS.CoverBound.HTerm
-public import FORS.CoverBound.HTermCertificate
-public import FORS.CoverBound.HTermOption
+public import FORS.SmallBudget.Linear.HonestSignerFrom
 public import FORS.CoverBound.HTermOptionJ
-public import FORS.CoverBound.IndexFactor
-public import FORS.CoverBound.IntTables
-public import FORS.CoverBound.MarkAverage
-public import FORS.CoverBound.MomentBounds
-public import FORS.CoverBound.MomentTable
-public import FORS.CoverBound.Moments
-public import FORS.CoverBound.NearMoment
-public import FORS.CoverBound.NearOption
-public import FORS.CoverBound.PerIndex
-public import FORS.CoverBound.SecondMoment
+public import FORS.SmallBudget.SampleEvents
 public import FORS.SmallBudget.Closing
 public import FORS.SmallBudget.ClosingH
 public import FORS.SmallBudget.BridgeH
-public import FORS.SmallBudget.Contact.Bound
-public import FORS.SmallBudget.Contact.NearWitness
-public import FORS.SmallBudget.Contact.PaidPotential
-public import FORS.SmallBudget.Contact.PaidPotentialH
-public import FORS.SmallBudget.Contact.Potential
-public import FORS.SmallBudget.Contact.PotentialH
-public import FORS.SmallBudget.Contact.RevealRate
-public import FORS.SmallBudget.Contact.RunFacts
 public import FORS.SmallBudget.Contact.Signing
-public import FORS.SmallBudget.Contact.SigningH
-public import FORS.SmallBudget.Contact.Weights
 public import FORS.SmallBudget.Linear.ForsSteps
-public import FORS.SmallBudget.Linear.FreshAnswer
-public import FORS.SmallBudget.Linear.HonestFrom
-public import FORS.SmallBudget.Linear.HonestSignerFrom
-public import FORS.SmallBudget.Linear.Invariant
-public import FORS.SmallBudget.Linear.Payments
-public import FORS.SmallBudget.Linear.Payoff
-public import FORS.SmallBudget.Linear.Potential
-public import FORS.SmallBudget.Linear.Rate
-public import FORS.SmallBudget.Linear.Run
-public import FORS.SmallBudget.Linear.Start
-public import FORS.SmallBudget.Linear.Step
-public import FORS.SmallBudget.SampleBound
-public import FORS.SmallBudget.SampleEvents
-public import FORS.LargeBudget.HonestCoupling
-public import FORS.LargeBudget.Covers
-public import FORS.LargeBudget.Route
 public import FORS.LargeBudget.RouteH
 public import FORS.LargeBudget.RouteStartH
-public import FORS.LargeBudget.SurvivalWeight
-public import FORS.LargeBudget.WeightedPotential
-public import FORS.LargeBudget.WeightedPotentialH
-public import FORS.LargeBudget.WeightedScan
 public import FORS.Certificates.Build
-public import FORS.Certificates.ClosingAdv
-public import FORS.Certificates.H26
 public import FORS.Certificates.VerifyCost
-public import FORS.Lifetimes
-public import FORS.Configurations
-public import FORS.Crate
-public import FORS.CrateStatic
-public import FORS.CrateShort
-public import FORS.Main
+
+-- FORS/Lifetimes.lean
+section
 
 @[expose] public section
+
+/-! **Proof of the proved lifetime**: `ForsPotential.det_bitsF` applied to the configuration's
+certificates (`Certificates/H26.lean`). `Main.lean` states it again, independently of this file, and
+proves it with the theorem here. Small budgets use the linear potential, the one-coin cover potential
+at baseline `ρ / 2^128` and the contact bound A4 of the FORS leaves; large budgets use the one-coin
+covers at the survival-weighted baseline. -/
+
+namespace FORS.Lifetimes
+
+open Security ForsPotential ENNReal
+
+/-- The deployed configuration. -/
+abbrev h26Params : Params := .layered 26 3 8 24 10 1182000000
+
+section Adversary
+
+attribute [local instance] h26Params
+
+/-- The verifier makes at most 879 hash calls. -/
+theorem h26_verifyCalls : Concrete.verifyCalls = 879 := by decide
+
+/-- **127 bits at the adversary's own count**, in the deployed configuration: an adversary making at
+most `q` hash calls on every path forges with chance at most `(q + 265072) / 2^127`, where
+`265072 = keygenHashCost + verifyCalls = 264193 + 879`. -/
+theorem h26_layered_adversary (adversary : Security.Adversary) (q : ℕ)
+    (hq : ∀ pk, (adversary.main pk).IsQueryBoundP Security.AdvCount.AdvHash q) :
+    Security.forgeAdvantage adversary ≤ ((q : ℝ≥0∞) + ((265072 : ℕ) : ℝ≥0∞)) / ((2 ^ 127 : ℕ) : ℝ≥0∞) :=
+  det_bitsF (by decide) 26 26 24 10 264193 1182000000
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 512487451133699472151040029945233408
+    H0.rho_h26_b26 H0.tab_h26_b26 H0.small_h26_b26 H0.near_h26_b26 H0.tab_h26_b26_ok H0.rate_h26_b26_ok H0.small_h26_b26_ok
+    H0.near_h26_b26_ok H0.check_h26_b26_ok [H0.cover_h26_b26_0] H0.covers_h26_L_ok 879
+    (fun pk message signature => h26_verifyCalls ▸ Concrete.verify_calls pk message signature) adversary q hq
+
+end Adversary
+
+end FORS.Lifetimes
+end
+
+end
+
+-- FORS/Main.lean
+section
+
+@[expose] public section
+
+/-!
+# leanSPHINCS: the security theorem
+
+`h26_layered` is the theorem of this library. Its proof lives in `FORS.lean`, from the
+certificates of `Certificates/H26.lean`; here it is a single reference, so a statement below that is
+not exactly the one proved does not typecheck.
+
+**What is proved.** `Secure127 P slack` (below) for the scheme with parameters `P`: in the SUF-CMA
+game (`Statement.lean`), the secret key is a uniform 32-byte `SK.seed`, from which key generation
+derives `PK.seed`, `SK.prf` and every secret, and the adversary gets the public key, the hash (a
+random oracle) and a signing oracle that it may ask for at most `N` signatures (the signature limit of
+`P`); it wins if it outputs a message and a signature that verify, other than a pair the signing
+oracle answered. If the adversary itself makes at most `q` hash queries on every path
+(`AdvCount.AdvHash`: key generation's, the signer's and the final verification's are not charged), it
+wins with probability at most `(q + slack) / 2^127`; for the deployed parameters `slack = 265072`, key
+generation's 264193 hash calls and verification's 879.
+
+**The parameters** (`Scheme.lean`): `.layered (h := 26) (d := 3) (ℓ := 8) (k := 24) (a := 10)
+(N := 1_182_000_000)`, an index of 26 bits, a hypertree of three layers, the two lower ones of height 8
+and the top one of height 10, and FORS of 24 trees of height 10, up to 1,182,000,000 signatures.
+
+**The hash** is not a parameter: the random oracle stands for Keccak-256. Its size and verification
+cost are in `Position.lean`.
+-/
+
+namespace FORS
+
+open Security ENNReal
+
+/-- **The claim**, for the scheme with parameters `P`: every adversary that itself makes at most `q`
+hash queries on every path forges with probability at most `(q + slack) / 2^127`. -/
+def Secure127 (P : Params) (slack : ℕ) : Prop :=
+  letI := P
+  ∀ (adversary : Adversary) (q : ℕ), (∀ pk, (adversary.main pk).IsQueryBoundP AdvCount.AdvHash q) →
+    forgeAdvantage adversary ≤ ((q : ℝ≥0∞) + (slack : ℝ≥0∞)) / ((2 ^ 127 : ℕ) : ℝ≥0∞)
+
+/-- Layered key, 10 + 8 + 8: 1,182,000,000 signatures, at the adversary's own count. -/
+theorem h26_layered :
+    Secure127 (.layered (h := 26) (d := 3) (ℓ := 8) (k := 24) (a := 10) (N := 1_182_000_000)) 265072 :=
+  fun adversary q hq => Lifetimes.h26_layered_adversary adversary q hq
+
+end FORS
+end
+
+end
+
+-- FORS.lean
+section
+
+@[expose] public section
+end
+
+end

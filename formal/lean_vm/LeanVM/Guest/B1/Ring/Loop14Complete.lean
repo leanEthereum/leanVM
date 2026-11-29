@@ -142,7 +142,7 @@ def l13T : List Stmt :=
 def l13A : List Stmt := l13G ⧺ l13M1 ⧺ l13P ⧺ l13M2 ⧺ l13H ⧺ l13T
 
 theorem loop13T_split : loop13T = l13A ⧺
-    [.callIf (.n (val% «ring_switch_target_loop0» "s8#3")) name% «ring_switch_target_loop0» [.n (val% «ring_switch_target_loop0» "s8#5"), .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")], .ret []] := by
+    [.callIf (.n (val% «ring_switch_target_loop0» "s8#3")) fn_idx% «ring_switch_target_loop0» [.n (val% «ring_switch_target_loop0» "s8#5"), .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")], .ret []] := by
   simp only [loop13T, l13A, l13G, l13M1, l13P, l13M2, l13H, l13T, List.append_assoc,
     List.cons_append, List.nil_append]
 
@@ -395,7 +395,7 @@ theorem l13LoadIn_load {d p : V} {off : ℕ} (h : l13LoadIn (.load d p off) = tr
 theorem l13_loadIn : (rtAtoms l13A).all l13LoadIn = true := by decide +kernel
 
 /-- `ring_switch_target_loop0`'s statements before its `ret`. -/
-def l13Pre : List Stmt := l13A ⧺ [Stmt.callIf (.n (val% «ring_switch_target_loop0» "s8#3")) name% «ring_switch_target_loop0» [.n (val% «ring_switch_target_loop0» "s8#5"),
+def l13Pre : List Stmt := l13A ⧺ [Stmt.callIf (.n (val% «ring_switch_target_loop0» "s8#3")) fn_idx% «ring_switch_target_loop0» [.n (val% «ring_switch_target_loop0» "s8#5"),
     .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")]]
 
 theorem l13_body_pre : (fn% «ring_switch_target_loop0»).body = l13Pre ⧺ [.ret []] := by
@@ -405,7 +405,7 @@ theorem l13_body_pre : (fn% «ring_switch_target_loop0»).body = l13Pre ⧺ [.re
 theorem l13_straight : l13Pre.all Main.Stmt.straight = true := by decide +kernel
 
 theorem l13_callS : l13Pre.filterMap Main.Stmt.callS =
-    [(some (.n (val% «ring_switch_target_loop0» "s8#3")), name% «ring_switch_target_loop0», [.n (val% «ring_switch_target_loop0» "s8#5"), .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")],
+    [(some (.n (val% «ring_switch_target_loop0» "s8#3")), fn_idx% «ring_switch_target_loop0», [.n (val% «ring_switch_target_loop0» "s8#5"), .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")],
         [])] := by decide +kernel
 
 /-- **One iteration of `ring_switch_target_loop0`, loading its regions**: at `g^j`, `j < 8`, over
@@ -418,10 +418,10 @@ theorem l13_iter {rd : Reader} {bs bm bc : ℕ} {s chs : List E} (hs : s.length 
     {R : ℕ → Prop}
     (hR : ∀ i, (bs ≤ i ∧ i < bs + 64) ∨ (bm ≤ i ∧ i < bm + 16) ∨ (bc ≤ i ∧ i < bc + 72) → R i)
     {j : ℕ} (hj : j < 8)
-    (hnext : j < 7 → coreProgram.RelIn rd R name% «ring_switch_target_loop0» [gen ^ (j + 1),
+    (hnext : j < 7 → coreProgram.RelIn rd R fn_idx% «ring_switch_target_loop0» [gen ^ (j + 1),
       ofK (Parameters.addressOfIndex bm), ofK (Parameters.addressOfIndex bs),
       ofK (Parameters.addressOfIndex bc)] []) :
-    coreProgram.RelIn rd R name% «ring_switch_target_loop0» [gen ^ j,
+    coreProgram.RelIn rd R fn_idx% «ring_switch_target_loop0» [gen ^ j,
         ofK (Parameters.addressOfIndex bm),
       ofK (Parameters.addressOfIndex bs), ofK (Parameters.addressOfIndex bc)] [] := by
   have hgl : (chs.drop 8).length = 8 := by simp [hc]
@@ -456,8 +456,8 @@ theorem l13_iter {rd : Reader} {bs bm bc : ℕ} {s chs : List E} (hs : s.length 
   have hw := Main.walk_straight σ [] l13Pre l13_straight
   rw [← l13_body_pre] at hw
   have hev : ∀ e ∈ l13Pre.flatMap (Main.slEvs σ), (∃ a ∈ rtAtoms l13A, e = .atom a) ∨
-      e = .inK (.n (val% «ring_switch_target_loop0» "s8#3")) ∨ e = .skip name% «ring_switch_target_loop0» [.n (val% «ring_switch_target_loop0» "s8#5"), .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")] ∨
-      e = .call name% «ring_switch_target_loop0» [.n (val% «ring_switch_target_loop0» "s8#5"), .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")] [] := by
+      e = .inK (.n (val% «ring_switch_target_loop0» "s8#3")) ∨ e = .skip fn_idx% «ring_switch_target_loop0» [.n (val% «ring_switch_target_loop0» "s8#5"), .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")] ∨
+      e = .call fn_idx% «ring_switch_target_loop0» [.n (val% «ring_switch_target_loop0» "s8#5"), .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")] [] := by
     intro e he
     obtain ⟨st, hst, he⟩ := List.mem_flatMap.mp he
     rw [l13Pre, List.mem_append] at hst
@@ -525,7 +525,7 @@ theorem l13_relIn {rd : Reader} {bs bm bc : ℕ} {s chs : List E} (hs : s.length
     (hch : ReadsAt rd (ofK (Parameters.addressOfIndex bc)) (chainWords s (chs.drop 8)))
     {R : ℕ → Prop}
     (hR : ∀ i, (bs ≤ i ∧ i < bs + 64) ∨ (bm ≤ i ∧ i < bm + 16) ∨ (bc ≤ i ∧ i < bc + 72) → R i) :
-    ∀ t j, j + t = 7 → coreProgram.RelIn rd R name% «ring_switch_target_loop0»
+    ∀ t j, j + t = 7 → coreProgram.RelIn rd R fn_idx% «ring_switch_target_loop0»
       [gen ^ j, ofK (Parameters.addressOfIndex bm), ofK (Parameters.addressOfIndex bs),
         ofK (Parameters.addressOfIndex bc)] [] := by
   intro t

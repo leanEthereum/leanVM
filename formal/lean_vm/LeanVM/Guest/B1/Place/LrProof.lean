@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Place.LrProof
 
-  `level_residual` is complete placed at every specialization of `lrTable`.
+  `level_residual` and `level_residual_sum` placed: `level_residual` complete at every specialization of
+  `lrTable`.
 -/
 
 module
@@ -17,18 +18,18 @@ public import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.StmtsAppend
 
 /-!
-# `level_residual`, placed
+# The residuals, placed
 
-`level_residual` at `fp` allocates one buffer at `fp + fs name` (`lrSizes`, `lrW`): its batches'
-chains (`rcC`, from `0`), then the rest's (`rsC`, from `2·(q / resBatch)`); its loops, which place
-nothing, are placed after it by trees of one size on every memory holding its words
-(`lr_relAtIn_pure_uniform`, `lr_guarded_uniform`).
+`level_residual` (`resBody false`) and `level_residual_sum` (`resBody true`) at `fp` allocate one buffer at
+`fp + fs name` (`resSizes`, `resW`): the states after `resBatch·i` positions at its pairs `i ≤ q / resBatch`, then
+after one more a pair (`resN`); their loops, which place nothing, are placed after it by trees of one size on every
+memory holding their words (`lr_relAtIn_pure_uniform`, `lr_guarded_uniform`).
 
-* `lr_relAtIn`: the body at `fp`, its loops' trees given.
-* `lr_key`: the body at `fp`, its buffer's words honest, on every memory holding the buffer and the
-  caller's words.
-* `lrAtD_of`, `level_residual_completeAt`: `LrAtD` at every entry of `lrTable`, from its facts
-  (`LrFacts`: its sizes decided, `lrTable_sizes`; its loops pure at every row, `Place/LrPure`).
+* `res_relAtIn`: the body at `fp`, its loops' trees given.
+* `res_key`: the body at `fp`, its buffer's words honest, on every memory holding the buffer and the caller's words,
+  from its loops' completeness.
+* `lr_key`, `lrAtD_of`, `level_residual_completeAt`: `LrAtD` at every entry of `lrTable`, from its facts (`LrFacts`:
+  its sizes decided, `lrTable_sizes`; its loops pure at every row, `Place/LrPure`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -47,8 +48,8 @@ def lrVal (args : List E) : Val := fun v ↦ args.getD v.idx 0
 
 theorem lrVal_n (args : List E) (i : ℕ) : lrVal args (.n i) = args.getD i 0 := rfl
 
-/-- The size of `level_residual`'s buffer at `q` queries: the batches' chains, then the rest's. -/
-def lrSizes (q : ℕ) : List ℕ := [2 * (q / resBatch + q % resBatch + 1)]
+/-- The size of a residual's buffer at `q` queries: the batches' states, then the rest's. -/
+def resSizes (q : ℕ) : List ℕ := [2 * (q / resBatch + q % resBatch + 1)]
 
 /-- What a straight statement's events need: an atom holds, a conditional call's condition is in
 `K`. -/
@@ -96,8 +97,8 @@ theorem isInK_one_add_gen_pow (n : ℕ) : IsInK (1 + gen ^ n) :=
   isInK_add (by rw [← pow_zero gen]; exact gen_pow_isInK 0) (gen_pow_isInK n)
 
 /-- **A loop's call as a callee**: entered when its guard is not zero. -/
-theorem kidsFromIn_loopCall {fs : String → ℕ} {cert : String → V → ℕ} {rd : Reader} {σ : Val}
-    {R Dacc Rk : ℕ → Prop} {b m n' : ℕ} {f : String} {args : List V} {cv : V} {cs : List Call}
+theorem kidsFromIn_loopCall {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader} {σ : Val}
+    {R Dacc Rk : ℕ → Prop} {b m n' : ℕ} {f : FnId} {args : List V} {cv : V} {cs : List Call}
     (hRk : ∀ i, Rk i → R i)
     (h : if σ cv ≠ 0 then RelAtIn coreProgram fs cert rd Rk (fun _ ↦ False) b m f (args.map σ) []
       else m = fs (tailKey f))
@@ -108,12 +109,12 @@ theorem kidsFromIn_loopCall {fs : String → ℕ} {cert : String → V → ℕ} 
   simp only [decide_eq_true_eq, List.map_nil]
   exact h
 
-theorem lr_kidsFromIn_nil {fs : String → ℕ} {cert : String → V → ℕ} {rd : Reader} {σ : Val}
+theorem lr_kidsFromIn_nil {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader} {σ : Val}
     {R Dacc : ℕ → Prop} {b : ℕ} :
     KidsFromIn coreProgram fs cert rd σ R Dacc [] b 0 (fun _ ↦ False) :=
   ⟨rfl, fun _ h ↦ h.elim⟩
 
-theorem lr_notLoop {name : String} {fn : Fn} (hf : coreProgram.find? name = some fn)
+theorem lr_notLoop {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
     {pre : List Stmt} {vs : List V} (hv : vs ≠ []) (hb : fn.body = pre ⧺ [.ret vs]) :
     coreProgram.loop name = false := by
   obtain ⟨a, l, rfl⟩ := List.exists_cons_of_ne_nil hv
@@ -125,31 +126,110 @@ theorem lr_notLoop {name : String} {fn : Fn} (hf : coreProgram.find? name = some
 theorem lr_addr_mul (b e : ℕ) : ofK (addressOfIndex b) * gen ^ e = ofK (addressOfIndex (b + e)) :=
   ofK_addr_mul_gen_pow b e
 
+/-- The state's second cell at `12`: `0` for `level_residual`, `λ²` for the slow sum (`true`). -/
+def resZst : Bool → Stmt
+  | true => osMul 12 3 3
+  | false => osCst 12 (word 0 0)
+
+/-- Its value at `λ = X`. -/
+def resZ : Bool → E → E
+  | true, X => X * X
+  | false, _ => 0
+
+/-- What follows `resBodyA` before the `ret`: `level_residual` loads the state's second cell. -/
+def resTl : Bool → List Stmt
+  | true => []
+  | false => [osLd (18 + osPowLen resBatch + 7) (18 + osPowLen resBatch + 5) 1]
+
+/-- The returned values: the state's first cell, and for `level_residual` its second. -/
+def resRetV : Bool → List V
+  | true => [.n (18 + osPowLen resBatch + 6)]
+  | false => [.n (18 + osPowLen resBatch + 6), .n (18 + osPowLen resBatch + 7)]
+
+/-- The returned words of a state. -/
+def resOut : Bool → E × E → List E
+  | true, s => [s.1]
+  | false, s => [s.1, s.2]
+
+/-- The body before its `ret`. -/
+def resPre (sm : Bool) (l1 l2 : FnId) : List Stmt := resBodyA (resZst sm) l1 l2 ⧺ resTl sm
+
+/-- **`level_residual`'s (`false`) and `level_residual_sum`'s (`true`) body.** -/
+def resBody (sm : Bool) (l1 l2 : FnId) : List Stmt := resPre sm l1 l2 ⧺ [.ret (resRetV sm)]
+
+theorem lrBody_res (l1 l2 : FnId) : lrBody l1 l2 = resBody false l1 l2 := by
+  simp [lrBody, resBody, resPre, resZst, resTl, resRetV, List.append_assoc]
+
+theorem lsumBody_res (l1 l2 : FnId) : lsumBody l1 l2 = resBody true l1 l2 := by
+  simp [lsumBody, resBody, resPre, resZst, resTl, resRetV]
+
+theorem resPre_straight (sm : Bool) (l1 l2 : FnId) : (resPre sm l1 l2).all Main.Stmt.straight = true := by
+  cases sm <;> simp [resPre, resZst, resTl, resBodyA, osLoopCallR, Main.Stmt.straight, os_powSteps_straight]
+
+theorem resPre_allocs (sm : Bool) (l1 l2 : FnId) :
+    (resPre sm l1 l2).filterMap Main.Stmt.allocSz = [(.n 10, .inr (.n 9))] := by
+  cases sm <;>
+    (simp only [resPre, resZst, resTl, resBodyA, List.filterMap_append, fm_pow_nil Main.Stmt.allocSz (fun _ _ _ ↦ rfl)]
+     rfl)
+
+theorem resPre_addrs (sm : Bool) (l1 l2 : FnId) : (resPre sm l1 l2).filterMap Main.Stmt.addrS = [] := by
+  cases sm <;>
+    (simp only [resPre, resZst, resTl, resBodyA, List.filterMap_append, fm_pow_nil Main.Stmt.addrS (fun _ _ _ ↦ rfl)]
+     rfl)
+
+theorem resPre_calls (sm : Bool) (l1 l2 : FnId) :
+    (resPre sm l1 l2).filterMap Main.Stmt.callS =
+      [(some (.n 14), l1, [.n 15, .n 4, .n 0, .n 10, .n 1, .n 2, .n 3], []),
+        (some (.n (18 + osPowLen resBatch + 2)), l2, [.n (18 + osPowLen resBatch + 3), .n 5, .n 17,
+          .n (18 + osPowLen resBatch), .n 1, .n 2, .n 3], [])] := by
+  cases sm <;>
+    (simp only [resPre, resZst, resTl, resBodyA, List.filterMap_append, fm_pow_nil Main.Stmt.callS (fun _ _ _ ↦ rfl)]
+     rfl)
+
+theorem resPre_loads (sm : Bool) (l1 l2 : FnId) : ∀ x ∈ (resPre sm l1 l2).filterMap B1.Stmt.loadS,
+    x = (.n 10, 0) ∨ x = (.n 10, 1) ∨ x = (.n (18 + osPowLen resBatch + 5), 0) ∨
+      x = (.n (18 + osPowLen resBatch + 5), 1) := by
+  cases sm
+  · rw [show (resPre false l1 l2).filterMap B1.Stmt.loadS = [(.n 10, 0), (.n 10, 1),
+        (.n (18 + osPowLen resBatch + 5), 0), (.n (18 + osPowLen resBatch + 5), 1)] by
+      simp only [resPre, resZst, resTl, resBodyA, List.filterMap_append,
+        fm_pow_nil B1.Stmt.loadS (fun _ _ _ ↦ rfl)]
+      rfl]
+    simp
+  · rw [show (resPre true l1 l2).filterMap B1.Stmt.loadS = [(.n 10, 0), (.n 10, 1),
+        (.n (18 + osPowLen resBatch + 5), 0)] by
+      simp only [resPre, resZst, resTl, resBodyA, List.filterMap_append,
+        fm_pow_nil B1.Stmt.loadS (fun _ _ _ ↦ rfl)]
+      rfl]
+    intro x hx
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+    tauto
+
 set_option maxHeartbeats 1600000 in
-/-- **`level_residual` placed** at `fp`: its chains `W` at `fp + fs name` (the batches' from `0`,
-the rest's from `2·(q / resBatch)`), its loops' trees of `m1` and `m2` words after them. -/
-theorem lr_relAtIn {name loop1 loop2 : String} {q : ℕ}
-    (hlr : FnIs name (osParams 6) (lrBody loop1 loop2)) (hq : q < ordG)
-    (fs : String → ℕ) (cert : String → V → ℕ) {rd : Reader}
-    {R Rk1 Rk2 : ℕ → Prop} {fp m1 m2 : ℕ} {P BD HS M : E} {W : List E}
+/-- **`level_residual` or `level_residual_sum` placed** at `fp`: its state buffer `W` at `fp + fs name` (the batches'
+pairs from `0`, the rest's from `2·(q / resBatch)`), its loops' trees of `m1` and `m2` words after them. -/
+theorem res_relAtIn {name loop1 loop2 : FnId} {sm : Bool} {q : ℕ}
+    (hlr : FnIs name (osParams 6) (resBody sm loop1 loop2)) (hq : q < ordG)
+    (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader}
+    {R Rk1 Rk2 : ℕ → Prop} {fp m1 m2 : ℕ} {P X1 X2 X3 : E} {W : List E}
     (hW : ReadsAt rd (ofK (addressOfIndex (fp + fs name))) W)
     (hWl : W.length = 2 * (q / resBatch + q % resBatch + 1)) (hz0 : W.getD 0 0 = 0)
-    (hz1 : W.getD 1 0 = 0)
+    (hz1 : W.getD 1 0 = resZ sm X3)
     (hL1 : if 1 + gen ^ (q / resBatch) ≠ 0 then
       RelAtIn coreProgram fs cert rd Rk1 (fun _ ↦ False) (fp + fs name + W.length) m1 loop1
-        [1, gen ^ (q / resBatch), P, ofK (addressOfIndex (fp + fs name)), BD, HS, M] []
+        [1, gen ^ (q / resBatch), P, ofK (addressOfIndex (fp + fs name)), X1, X2, X3] []
       else m1 = fs (tailKey loop1))
     (hL2 : if 1 + gen ^ (q % resBatch) ≠ 0 then
       RelAtIn coreProgram fs cert rd Rk2 (fun _ ↦ False) (fp + fs name + W.length + m1) m2 loop2
         [1, gen ^ (q % resBatch), ofK (addressOfIndex (fp + fs name + 2 * (q / resBatch))),
-          P * gen ^ (resBatch * (q / resBatch)), BD, HS, M] []
+          P * gen ^ (resBatch * (q / resBatch)), X1, X2, X3] []
       else m2 = fs (tailKey loop2))
     (hRk1 : ∀ i, Rk1 i → R i ∨ (fp + fs name ≤ i ∧ i < fp + fs name + W.length))
     (hRk2 : ∀ i, Rk2 i → R i ∨ (fp + fs name ≤ i ∧ i < fp + fs name + W.length)) :
     RelAtIn coreProgram fs cert rd R (fun _ ↦ False) fp (fs name + W.length + (m1 + m2)) name
-      [P, BD, HS, M, gen ^ (q / resBatch), gen ^ (q % resBatch)]
-      [W.getD (2 * (q / resBatch) + 2 * (q % resBatch)) 0,
-        W.getD (2 * (q / resBatch) + 2 * (q % resBatch) + 1) 0] := by
+      [P, X1, X2, X3, gen ^ (q / resBatch), gen ^ (q % resBatch)]
+      (resOut sm (W.getD (2 * (q / resBatch) + 2 * (q % resBatch)) 0,
+        W.getD (2 * (q / resBatch) + 2 * (q % resBatch) + 1) 0)) := by
   obtain ⟨fn, hf, hps, hb⟩ := hlr
   set B := q / resBatch with hB
   set r := q % resBatch with hr
@@ -164,9 +244,11 @@ theorem lr_relAtIn {name loop1 loop2 : String} {q : ℕ}
   set CH : E := ofK (addressOfIndex b) with hCH
   set R0 := W.getD (2 * B + 2 * r) 0 with hR0
   set R1 := W.getD (2 * B + 2 * r + 1) 0 with hR1
-  set A : List E := [P, BD, HS, M, gen ^ B, gen ^ r, gen ^ B * gen ^ r, gw 1,
+  set zw : E := if sm then X3 * X3 else word 0 0 with hzw
+  have hzv : resZ sm X3 = zw := by cases sm <;> simp [resZ, hzw, word_zero]
+  set A : List E := [P, X1, X2, X3, gen ^ B, gen ^ r, gen ^ B * gen ^ r, gw 1,
     gen ^ B * gen ^ r * gw 1, gen ^ B * gen ^ r * gw 1 * (gen ^ B * gen ^ r * gw 1), CH, word 0 0,
-    word 0 0, gw 0, gw 0 + gen ^ B, gw 0, gen ^ B * gen ^ B, CH * (gen ^ B * gen ^ B)] with hA
+    zw, gw 0, gw 0 + gen ^ B, gw 0, gen ^ B * gen ^ B, CH * (gen ^ B * gen ^ B)] with hA
   set PV := lqPowVals (gen ^ B) (osPowDigits resBatch) 1 with hPV
   set T : List E := [P * (gen ^ B) ^ resBatch, gw 0, gw 0 + gen ^ r, gw 0, gen ^ r * gen ^ r,
     CH * (gen ^ B * gen ^ B) * (gen ^ r * gen ^ r), R0, R1] with hT
@@ -185,9 +267,9 @@ theorem lr_relAtIn {name loop1 loop2 : String} {q : ℕ}
       List.getD_append_right _ _ _ _ (by rw [hpl]; omega), hpl,
       show osPowLen resBatch + j - osPowLen resBatch = j by omega]
   have a0 : σ (.n 0) = P := hvA 0 (by omega)
-  have a1 : σ (.n 1) = BD := hvA 1 (by omega)
-  have a2 : σ (.n 2) = HS := hvA 2 (by omega)
-  have a3 : σ (.n 3) = M := hvA 3 (by omega)
+  have a1 : σ (.n 1) = X1 := hvA 1 (by omega)
+  have a2 : σ (.n 2) = X2 := hvA 2 (by omega)
+  have a3 : σ (.n 3) = X3 := hvA 3 (by omega)
   have a4 : σ (.n 4) = gen ^ B := hvA 4 (by omega)
   have a5 : σ (.n 5) = gen ^ r := hvA 5 (by omega)
   have a9 : σ (.n 9) = gen ^ B * gen ^ r * gw 1 * (gen ^ B * gen ^ r * gw 1) := hvA 9 (by omega)
@@ -206,26 +288,29 @@ theorem lr_relAtIn {name loop1 loop2 : String} {q : ℕ}
     (osPowDigits resBatch) 4 18 1 (by rw [pow_one]) (fun j hj ↦ by
       rw [a4] at hj ⊢; exact hvP j (by rw [← hpl]; exact hj))
   rw [a4, batch_digits] at hpow
-  -- the chains' cells
+  -- the buffer's cells
   have hld : ∀ e < W.length, LoadHolds rd CH e (W.getD e 0) := fun e he ↦ by
     rw [List.getD_eq_getElem _ _ he]; exact hW e he
   have hl0 : LoadHolds rd CH 0 (word 0 0) := by
     have := hld 0 (by rw [hWl]; exact lr_zero_lt _); rwa [hz0, ← word_zero] at this
-  have hl1 : LoadHolds rd CH 1 (word 0 0) := by
-    have := hld 1 (by rw [hWl]; exact lr_one_lt _); rwa [hz1, ← word_zero] at this
+  have hl1 : LoadHolds rd CH 1 zw := by
+    have := hld 1 (by rw [hWl]; exact lr_one_lt _); rwa [hz1, hzv] at this
   have hE5 : CH * (gen ^ B * gen ^ B) * (gen ^ r * gen ^ r) = CH * gen ^ (2 * B + 2 * r) := by ring
   have hlR0 : LoadHolds rd (CH * (gen ^ B * gen ^ B) * (gen ^ r * gen ^ r)) 0 R0 := by
     rw [hE5, loadHolds_mul_gen_pow]; exact hld _ (by rw [hWl]; omega)
   have hlR1 : LoadHolds rd (CH * (gen ^ B * gen ^ B) * (gen ^ r * gen ^ r)) 1 R1 := by
     rw [hE5, loadHolds_mul_gen_pow]; exact hld _ (by rw [hWl]; omega)
-  have hok : Whir.AllOk (fun _ _ _ ↦ True) rd σ (lrBodyA loop1 loop2) := by
-    simp only [lrBodyA, allOk_append]
-    refine ⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, hpow.1⟩, ?_⟩, ?_⟩, ?_⟩
-    · simp only [osCst, osLd, osMul, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds]
-      simp only [hvA 4 (by omega), hvA 5 (by omega), hvA 6 (by omega), hvA 7 (by omega),
-        hvA 8 (by omega), hvA 9 (by omega), hvA 10 (by omega), hvA 11 (by omega),
-        hvA 12 (by omega), hA]
-      simp [hl0, hl1]
+  have hz : StmtOk (fun _ _ _ ↦ True) rd σ (resZst sm) := by
+    cases sm <;> simp [resZst, osMul, osCst, StmtOk, Atom.Holds, hvA 12 (by omega), hvA 3 (by omega), hA, hzw]
+  have hok : Whir.AllOk (fun _ _ _ ↦ True) rd σ (resPre sm loop1 loop2) := by
+    simp only [resPre, resBodyA, allOk_append]
+    refine ⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, hpow.1⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
+    · simp only [allOk_cons, allOk_nil, and_true]
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hz, ?_⟩ <;>
+        simp only [StmtOk, Atom.Holds, hvA 4 (by omega), hvA 5 (by omega),
+          hvA 6 (by omega), hvA 7 (by omega), hvA 8 (by omega), hvA 9 (by omega), hvA 10 (by omega),
+          hvA 11 (by omega), hvA 12 (by omega), hA] <;>
+        simp [hl0, hl1]
     · simp only [osLoopCallR, osCst, osAdd, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds]
       simp only [hvA 4 (by omega), hvA 13 (by omega), hvA 14 (by omega), hvA 15 (by omega), hA]
       simp [hg0, isInK_one_add_gen_pow]
@@ -238,29 +323,25 @@ theorem lr_relAtIn {name loop1 loop2 : String} {q : ℕ}
       rw [hvT 1 (by omega), t2, t3, a5]
       simp [hT, hg0, isInK_one_add_gen_pow]
     · simp only [osMul, osLd, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds]
-      rw [hvT 4 (by omega), t5, t6, t7, a5, a17]
+      rw [hvT 4 (by omega), t5, t6, a5, a17]
       simp only [hT]
-      exact ⟨by simp, by simp, hlR0, hlR1⟩
-  have hstr : (lrBodyA loop1 loop2).all Main.Stmt.straight = true := by
-    simp [lrBodyA, osLoopCallR, Main.Stmt.straight, os_powSteps_straight]
-  have hb' : fn.body = lrBodyA loop1 loop2 ⧺
-      [.ret [.n (18 + osPowLen resBatch + 6), .n (18 + osPowLen resBatch + 7)]] := by
-    rw [hb, lrBody_split]
-  have hw := Main.walk_straight σ [.n (18 + osPowLen resBatch + 6), .n (18 + osPowLen resBatch + 7)]
-    (lrBodyA loop1 loop2) hstr
-  rw [← hb'] at hw
-  obtain ⟨i1, i2, i3, i4⟩ := Main.straight_parts σ (lrBodyA loop1 loop2) hstr
-  have hal : (lrBodyA loop1 loop2).filterMap Main.Stmt.allocSz = [(.n 10, .inr (.n 9))] := by
-    simp only [lrBodyA, List.filterMap_append, fm_pow_nil Main.Stmt.allocSz (fun _ _ _ ↦ rfl)]
-    rfl
-  set es := (lrBodyA loop1 loop2).flatMap (Main.slEvs σ) with hes
+      exact ⟨by simp, by simp, hlR0⟩
+    · cases sm
+      · simp only [resTl, osLd, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds]
+        rw [t5, t7]; exact hlR1
+      · exact allOk_nil
+  have hstr := resPre_straight sm loop1 loop2
+  have hw := Main.walk_straight σ (resRetV sm) (resPre sm loop1 loop2) hstr
+  rw [← resBody, ← hb] at hw
+  obtain ⟨i1, i2, i3, i4⟩ := Main.straight_parts σ (resPre sm loop1 loop2) hstr
+  set es := (resPre sm loop1 loop2).flatMap (Main.slEvs σ) with hes
   have hsz : W.length < 2 ^ 64 - 1 := by
     have h8 : resBatch * B ≤ q := Nat.mul_div_le q resBatch
     have hr8 : r < resBatch := Nat.mod_lt q (by rw [hrb8]; omega)
     rw [hrb8] at h8 hr8
     rw [hWl]; omega
   have hallocs : allocs σ es = [W.length] := by
-    rw [i2, hal]
+    rw [i2, resPre_allocs]
     simp only [List.map_cons, List.map_nil, Sum.elim_inr, a9, hg1]
     rw [show gen ^ B * gen ^ r * gen * (gen ^ B * gen ^ r * gen) = gen ^ W.length by
       rw [hWl]; ring, logG_gen_pow hsz]
@@ -268,39 +349,34 @@ theorem lr_relAtIn {name loop1 loop2 : String} {q : ℕ}
       decide (σ (.n 14) ≠ 0)⟩, ⟨loop2, [.n (18 + osPowLen resBatch + 3), .n 5, .n 17,
         .n (18 + osPowLen resBatch), .n 1, .n 2, .n 3], [],
       decide (σ (.n (18 + osPowLen resBatch + 2)) ≠ 0)⟩] := by
-    rw [i4]
-    simp only [lrBodyA, List.filterMap_append, fm_pow_nil Main.Stmt.callS (fun _ _ _ ↦ rfl)]
+    rw [i4, resPre_calls]
     rfl
   have hown : ∀ i, b ≤ i → i < b + W.length →
       ownData cert fp (fp + fs name) name (allocs σ es) es i :=
     fun i h1 h2 ↦ Or.inl ⟨(W.length, b), by rw [hallocs]; simp [bases, b], h1, h2⟩
+  have hrets : (resRetV sm).map σ = resOut sm (R0, R1) := by
+    cases sm <;> simp only [resRetV, resOut, List.map_cons, List.map_nil, t6, t7]
   have h := relAtIn_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd)
     coreProgram_wf (R := R) (D := fun _ ↦ False) (Dk := fun _ ↦ False) (fp := fp)
-    (N := m1 + (m2 + 0)) (args := [P, BD, HS, M, gen ^ B, gen ^ r]) (rets := [R0, R1])
-    hf (Or.inl (lr_notLoop hf (by simp) hb')) (by
+    (N := m1 + (m2 + 0)) (args := [P, X1, X2, X3, gen ^ B, gen ^ r]) (rets := resOut sm (R0, R1))
+    hf (Or.inl (lr_notLoop hf (by cases sm <;> simp [resRetV]) hb)) (by
       rw [hps]; simp only [osParams, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
         List.nil_append, List.cons_append]
-      rw [a0, a1, a2, a3, a4, a5]) hw
-    (by simp only [List.map_cons, List.map_nil]; rw [t6, t7])
+      rw [a0, a1, a2, a3, a4, a5]) hw hrets
     (lr_slEvs_holds (lr_slOk_of_allOk hok))
-    (by rw [i1, hal, hallocs]; simp [bases, a10, hCH, b])
-    (fun q' hq' ↦ by
-      have ha : (lrBodyA loop1 loop2).filterMap Main.Stmt.addrS = [] := by
-        simp only [lrBodyA, List.filterMap_append, fm_pow_nil Main.Stmt.addrS (fun _ _ _ ↦ rfl)]
-        rfl
-      rw [i3, ha] at hq'
-      simp at hq')
+    (by rw [i1, resPre_allocs, hallocs]; simp [bases, a10, hCH, b])
+    (fun q' hq' ↦ by rw [i3, resPre_addrs] at hq'; simp at hq')
     ?_ (fun A' hA' ↦ ?_) (fun _ h ↦ h.elim)
   · rw [hallocs] at h
     simpa [Nat.add_assoc] using h
   · rw [hcalls, hallocs, List.sum_cons, List.sum_nil, Nat.add_zero]
     have hargs1 : ([.n 15, .n 4, .n 0, .n 10, .n 1, .n 2, .n 3] : List V).map σ =
-        [1, gen ^ B, P, CH, BD, HS, M] := by
+        [1, gen ^ B, P, CH, X1, X2, X3] := by
       simp only [List.map_cons, List.map_nil]
       rw [a15, a4, a0, a10, a1, a2, a3, hg0]
     have hargs2 : ([.n (18 + osPowLen resBatch + 3), .n 5, .n 17, .n (18 + osPowLen resBatch), .n 1,
         .n 2, .n 3] : List V).map σ =
-        [1, gen ^ r, ofK (addressOfIndex (b + 2 * B)), P * gen ^ (resBatch * B), BD, HS, M] := by
+        [1, gen ^ r, ofK (addressOfIndex (b + 2 * B)), P * gen ^ (resBatch * B), X1, X2, X3] := by
       simp only [List.map_cons, List.map_nil]
       rw [t3, a5, a17, t0, a1, a2, a3, hg0, hCH, ← pow_add, lr_addr_mul, ← two_mul, ← pow_mul,
         Nat.mul_comm B resBatch]
@@ -314,13 +390,7 @@ theorem lr_relAtIn {name loop1 loop2 : String} {q : ℕ}
       fun _ ↦ kidsFromIn_loopCall (Rk := Rk2) (hreg Rk2 hRk2) (by rw [hargs2, t2, hg0]; exact hL2)
         fun _ ↦ lr_kidsFromIn_nil
   · rw [B1.loadAddrs_straight σ _ hstr] at hA'
-    have hl : (lrBodyA loop1 loop2).filterMap B1.Stmt.loadS =
-        [(.n 10, 0), (.n 10, 1), (.n (18 + osPowLen resBatch + 5), 0),
-          (.n (18 + osPowLen resBatch + 5), 1)] := by
-      simp only [lrBodyA, List.filterMap_append, fm_pow_nil B1.Stmt.loadS (fun _ _ _ ↦ rfl)]
-      rfl
-    rw [hl] at hA'
-    simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hA'
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hA'
     have hw1 : ∀ t < W.length, ∃ j, (ofK (addressOfIndex b) * gen ^ 0).limb 0 * addressOfIndex t =
         addressOfIndex j ∧ (ownData cert fp (fp + fs name) name (allocs σ es) es j ∨ R j ∨ False) :=
       fun t ht ↦ ⟨b + 0 + t, lp_addr _ _ _, Or.inl (hown _ (by omega) (by omega))⟩
@@ -329,7 +399,7 @@ theorem lr_relAtIn {name loop1 loop2 : String} {q : ℕ}
         (ownData cert fp (fp + fs name) name (allocs σ es) es j ∨ R j ∨ False) :=
       fun t ht ↦ ⟨b + (2 * B + 2 * r) + t, lp_addr _ _ _,
         Or.inl (hown _ (by omega) (by rw [hWl]; omega))⟩
-    rcases hA' with rfl | rfl | rfl | rfl
+    rcases resPre_loads sm loop1 loop2 x hx with rfl | rfl | rfl | rfl <;> dsimp only
     · rw [a10, hCH, ← mul_one (ofK _), ← pow_zero gen]; exact hw1 0 (by rw [hWl]; exact lr_zero_lt _)
     · rw [a10, hCH, ← mul_one (ofK _), ← pow_zero gen]; exact hw1 1 (by rw [hWl]; exact lr_one_lt _)
     · rw [t5, hE5, hCH]; exact hw2 0 (by omega)
@@ -339,8 +409,8 @@ theorem lr_relAtIn {name loop1 loop2 : String} {q : ℕ}
 
 /-- **A pure callee on the words `Lk`, one size**: its relation on every memory defined below
 `2^κ` holding `Lk`, kept on `Lk`, places it on all of them by trees of one size. -/
-theorem lr_relAtIn_pure_uniform {S : List String} (hS : coreProgram.PureIn S) {g : String}
-    (hg : g ∈ S) (fs : String → ℕ) (cert : String → V → ℕ) {κ : ℕ} {Lk : Layout}
+theorem lr_relAtIn_pure_uniform {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
+    (hg : g ∈ S) (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} {Lk : Layout}
     {args rets : List E}
     (h : ∀ rd, LowDef κ rd → MemL rd Lk →
       coreProgram.Rel (Main.restrict rd (RegionL Lk)) g args rets) :
@@ -363,8 +433,8 @@ theorem lr_relAtIn_pure_uniform {S : List String} (hS : coreProgram.PureIn S) {g
 
 /-- **A guarded pure call on the words `Lk`**, one size on every memory defined below `2^κ`
 holding them. -/
-theorem lr_guarded_uniform {S : List String} (hS : coreProgram.PureIn S) {g : String} (hg : g ∈ S)
-    (fs : String → ℕ) (cert : String → V → ℕ) {κ : ℕ} {Lk : Layout} {args : List E}
+theorem lr_guarded_uniform {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId} (hg : g ∈ S)
+    (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} {Lk : Layout} {args : List E}
     {G : Prop} [Decidable G]
     (h : G → ∀ rd, LowDef κ rd → MemL rd Lk →
       coreProgram.Rel (Main.restrict rd (RegionL Lk)) g args []) :
@@ -376,7 +446,7 @@ theorem lr_guarded_uniform {S : List String} (hS : coreProgram.PureIn S) {g : St
     exact ⟨n, fun fp' rd hl hL ↦ by simp only [hG, ↓reduceIte]; exact hn fp' rd hl hL⟩
   · exact ⟨fs (tailKey g), fun _ _ _ _ ↦ by simp only [hG, ↓reduceIte]⟩
 
-theorem lr_pureIn {loop : String} {body : List Stmt} (hl : FnIs loop (osParams 7) body)
+theorem lr_pureIn {loop : FnId} {body : List Stmt} (hl : FnIs loop (osParams 7) body)
     (hp : Stmt.pureList [loop] body = true) : coreProgram.PureIn [loop] := by
   intro g hg fn hf
   obtain ⟨fl, hfl, -, hbl⟩ := hl
@@ -388,7 +458,7 @@ theorem lr_pureIn {loop : String} {body : List Stmt} (hl : FnIs loop (osParams 7
 
 /-- An entry's static facts: its row's (`ResStatic`, but the query count's), its loops placing
 nothing, and its words few. -/
-def LrFacts (cols nhs hbits : ℕ) (l1 l2 : String) : Prop :=
+def LrFacts (cols nhs hbits : ℕ) (l1 l2 : FnId) : Prop :=
   1 ≤ cols ∧ 1 ≤ nhs ∧ hbits ≤ 3 ∧ hbits ≤ cols + 1 ∧
     Stmt.pureList [l1] (lrLoop1Body cols nhs hbits l1) = true ∧
     Stmt.pureList [l2] (lrLoop2Body cols nhs hbits l2) = true ∧ cols + nhs ≤ 2 ^ 20
@@ -412,108 +482,93 @@ theorem lrTable_facts : ∀ e ∈ lrTable,
   obtain ⟨h1, h2, h3, h4, h5⟩ := lrTable_sizes e he
   exact ⟨h1, h2, h3, h4, lrLoop1_pure .., lrLoop2_pure .., h5⟩
 
-/-! ## The statement -/
+/-! ## The state buffer -/
 
-/-- `level_residual`'s chains' buffer: the batches' chains (`rcC`), then the rest's after their
-first pair (`rsC`, from the batches' last pair). -/
-def lrW (q cols nhs hbits : ℕ) (D : ℕ → E) (hsv : List E) (p : ℕ → E) (M : E) : List E :=
+/-- The positions consumed at pair `e` of a residual's buffer: `resBatch` a pair in the batches', then one. -/
+def resN (q e : ℕ) : ℕ :=
+  if e ≤ q / resBatch then resBatch * e else resBatch * (q / resBatch) + (e - q / resBatch)
+
+theorem resN_batch {q i : ℕ} (hi : i ≤ q / resBatch) : resN q i = resBatch * i := ite_eq_left hi
+
+theorem resN_rest (q t : ℕ) : resN q (q / resBatch + t) = resBatch * (q / resBatch) + t := by
+  unfold resN
+  split_ifs with h
+  · obtain rfl : t = 0 := by omega
+    simp
+  · rw [Nat.add_sub_cancel_left]
+
+/-- **A residual's state buffer** at `q` queries: pair `e` the state from `a0` by `F` after `resN q e` positions. -/
+def resW (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E) (q : ℕ) : List E :=
   (List.range (2 * (q / resBatch + q % resBatch + 1))).map fun e ↦
-    if e < 2 * (q / resBatch + 1) then (rcC (lrRow q cols nhs hbits) D hsv p M).getD e 0
-    else (rsC (lrRow q cols nhs hbits) D hsv p M (q / resBatch) (q % resBatch)).getD
-      (e - 2 * (q / resBatch)) 0
+    if e % 2 = 0 then (resAt F a0 Pos (resN q (e / 2))).1 else (resAt F a0 Pos (resN q (e / 2))).2
 
-theorem lrW_length (q cols nhs hbits : ℕ) (D : ℕ → E) (hsv : List E) (p : ℕ → E) (M : E) :
-    (lrW q cols nhs hbits D hsv p M).length = 2 * (q / resBatch + q % resBatch + 1) := by
-  simp [lrW]
+theorem resW_length (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E) (q : ℕ) :
+    (resW F a0 Pos q).length = 2 * (q / resBatch + q % resBatch + 1) := by simp [resW]
 
-theorem lrW_getD {q cols nhs hbits : ℕ} {D : ℕ → E} {hsv : List E} {p : ℕ → E} {M : E} {e : ℕ}
-    (he : e < 2 * (q / resBatch + q % resBatch + 1)) :
-    (lrW q cols nhs hbits D hsv p M).getD e 0 =
-      if e < 2 * (q / resBatch + 1) then (rcC (lrRow q cols nhs hbits) D hsv p M).getD e 0
-      else (rsC (lrRow q cols nhs hbits) D hsv p M (q / resBatch) (q % resBatch)).getD
-        (e - 2 * (q / resBatch)) 0 := by
-  rw [List.getD_eq_getElem _ _ (by rw [lrW_length]; exact he)]
-  simp [lrW]
+theorem resW_pair {F : E × E → E → E × E} {a0 : E × E} {Pos : ℕ → E} {q i : ℕ}
+    (hi : i ≤ q / resBatch + q % resBatch) :
+    (resW F a0 Pos q).getD (2 * i) 0 = (resAt F a0 Pos (resN q i)).1 ∧
+      (resW F a0 Pos q).getD (2 * i + 1) 0 = (resAt F a0 Pos (resN q i)).2 := by
+  constructor
+  · rw [List.getD_eq_getElem _ _ (by rw [resW_length]; omega)]
+    simp [resW, show 2 * i / 2 = i by omega]
+  · rw [List.getD_eq_getElem _ _ (by rw [resW_length]; omega)]
+    simp [resW, show (2 * i + 1) / 2 = i by omega, show (2 * i + 1) % 2 = 1 by omega]
 
-/-- The buffer's pairs from `2·(q / resBatch)` on are the rest's chains. -/
-theorem lrW_rs {q cols nhs hbits : ℕ} {D : ℕ → E} {hsv : List E} {p : ℕ → E} {M : E} {j : ℕ}
-    (hj : j ≤ q % resBatch) :
-    (lrW q cols nhs hbits D hsv p M).getD (2 * (q / resBatch) + 2 * j) 0 =
-        (rsAt (lrRow q cols nhs hbits) D hsv p M (q / resBatch) j).1 ∧
-      (lrW q cols nhs hbits D hsv p M).getD (2 * (q / resBatch) + 2 * j + 1) 0 =
-        (rsAt (lrRow q cols nhs hbits) D hsv p M (q / resBatch) j).2 := by
-  rw [lrW_getD (by omega), lrW_getD (by omega)]
-  rcases Nat.eq_zero_or_pos j with rfl | hj0
-  · simp only [Nat.mul_zero, Nat.add_zero, show 2 * (q / resBatch) < 2 * (q / resBatch + 1) by omega,
-      show 2 * (q / resBatch) + 1 < 2 * (q / resBatch + 1) by omega, ↓reduceIte]
-    obtain ⟨g0, g1⟩ := rcC_get (lrRow q cols nhs hbits) D hsv p M (j := q / resBatch)
-      (show q / resBatch ≤ q / resBatch from le_rfl)
-    rw [g0, g1]
-    exact ⟨rfl, rfl⟩
-  · simp only [show ¬ 2 * (q / resBatch) + 2 * j < 2 * (q / resBatch + 1) by omega,
-      show ¬ 2 * (q / resBatch) + 2 * j + 1 < 2 * (q / resBatch + 1) by omega, ↓reduceIte,
-      show 2 * (q / resBatch) + 2 * j - 2 * (q / resBatch) = 2 * j by omega,
-      show 2 * (q / resBatch) + 2 * j + 1 - 2 * (q / resBatch) = 2 * j + 1 by omega]
-    exact rsC_get _ _ _ _ _ _ _ hj
+theorem resW_zero (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E) (q : ℕ) :
+    (resW F a0 Pos q).getD 0 0 = a0.1 ∧ (resW F a0 Pos q).getD 1 0 = a0.2 := by
+  have h := resW_pair (F := F) (a0 := a0) (Pos := Pos) (q := q) (i := 0) (Nat.zero_le _)
+  simpa [resN, resAt] using h
 
-/-- **What the rest's loop reads**: the buffer from `2·(q / resBatch)` on is `rsC`. -/
-theorem lrW_rsC {q cols nhs hbits : ℕ} {D : ℕ → E} {hsv : List E} {p : ℕ → E} {M : E} {i : ℕ}
-    (hi : i < 2 * (q % resBatch + 1)) :
-    (lrW q cols nhs hbits D hsv p M).getD (2 * (q / resBatch) + i) 0 =
-      (rsC (lrRow q cols nhs hbits) D hsv p M (q / resBatch) (q % resBatch)).getD i 0 := by
-  have hi2 : i / 2 ≤ q % resBatch := by omega
-  obtain ⟨w0, w1⟩ := lrW_rs (q := q) (cols := cols) (nhs := nhs) (hbits := hbits) (D := D) (hsv := hsv)
-    (p := p) (M := M) hi2
-  obtain ⟨r0, r1⟩ := rsC_get (lrRow q cols nhs hbits) D hsv p M (q / resBatch) (q % resBatch) hi2
-  rcases Nat.mod_two_eq_zero_or_one i with h | h
-  · rw [show i = 2 * (i / 2) by omega, w0, r0]
-  · rw [show i = 2 * (i / 2) + 1 by omega, ← Nat.add_assoc, w1, r1]
+/-- **The buffer read**: pair `i` holds the state after `resN q i` positions. -/
+theorem resW_reads {rd : Reader} {X : E} {F : E × E → E → E × E} {a0 : E × E} {Pos : ℕ → E} {q : ℕ}
+    (h : ReadsAt rd X (resW F a0 Pos q)) {i : ℕ} (hi : i ≤ q / resBatch + q % resBatch) :
+    ResPair rd X i (resAt F a0 Pos (resN q i)) := by
+  obtain ⟨g0, g1⟩ := resW_pair (F := F) (a0 := a0) (Pos := Pos) hi
+  exact ⟨g0 ▸ readsAt_getD' h (by rw [resW_length]; omega), g1 ▸ readsAt_getD' h (by rw [resW_length]; omega)⟩
 
-/-- **What the batches' loop reads**: the buffer's first `2·(q / resBatch + 1)` words are `rcC`. -/
-theorem lrW_rcC {q cols nhs hbits : ℕ} {D : ℕ → E} {hsv : List E} {p : ℕ → E} {M : E} {i : ℕ}
-    (hi : i < 2 * (q / resBatch + 1)) :
-    (lrW q cols nhs hbits D hsv p M).getD i 0 = (rcC (lrRow q cols nhs hbits) D hsv p M).getD i 0 := by
-  rw [lrW_getD (by omega)]
-  simp [hi]
+/-- A residual's buffer at `fp`. -/
+def resLb (fs : FnId → ℕ) (name : FnId) (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E) (q fp : ℕ) :
+    Layout :=
+  [(fp + fs name, resW F a0 Pos q)]
 
-/-- `level_residual`'s buffer at `fp`. -/
-def lrLb (fs : String → ℕ) (name : String) (q cols nhs hbits : ℕ) (D : ℕ → E) (hsv : List E)
-    (p : ℕ → E) (M : E) (fp : ℕ) : Layout :=
-  [(fp + fs name, lrW q cols nhs hbits D hsv p M)]
+/-- A loop guard `1 + g^n` not zero: `n` positive. -/
+theorem pos_of_guard {n : ℕ} (hg : 1 + gen ^ n ≠ 0) : 0 < n := by
+  rcases Nat.eq_zero_or_pos n with h0 | h0
+  · exact absurd (by rw [h0, pow_zero, e_add_self]) hg
+  · exact h0
 
 set_option maxHeartbeats 1600000 in
-/-- **`level_residual` at `fp`, its buffer's words honest**: by its frame, its buffer and its
-loops' trees of `m` words, on every memory holding the buffer and the caller's words. -/
-theorem lr_key {name loop1 loop2 : String} {q cols nhs hbits : ℕ}
-    (hlr : FnIs name (osParams 6) (lrBody loop1 loop2))
-    (hl1 : FnIs loop1 (osParams 7) (lrLoop1Body cols nhs hbits loop1))
-    (hl2 : FnIs loop2 (osParams 7) (lrLoop2Body cols nhs hbits loop2))
-    (hF : LrFacts cols nhs hbits loop1 loop2) (hqb : resBatch ≤ q) (hq : q < ordG)
-    (fs : String → ℕ) (cert : String → V → ℕ)
-    (κ : ℕ) {Lin : Layout} {P BD HS M : E} {D p : ℕ → E} {hsv : List E} (hlen : hsv.length = nhs)
-    (hreg : RegPtrs [(0, q), (1, cols), (2, nhs)]
-      [P, BD, HS, M, gen ^ (q / resBatch), gen ^ (q % resBatch)] (RegionL Lin))
-    (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
-      (∀ i < q, LoadHolds rd P i (p i)) ∧ (∀ s < cols, LoadHolds rd BD s (D s)) ∧
-        ∀ c < nhs, LoadHolds rd HS c (hsv.getD c 0)) (fp : ℕ) :
-    ∃ m, ∀ rd, LowDef κ rd → MemL rd (lrLb fs name q cols nhs hbits D hsv p M fp ++ Lin) →
-      RelAtIn coreProgram fs cert rd (RegionL Lin) (fun _ ↦ False) fp
-        (fs name + (lrSizes q).sum + m) name
-        [P, BD, HS, M, gen ^ (q / resBatch), gen ^ (q % resBatch)]
-        [(lrRet q cols nhs hbits D hsv p M).1, (lrRet q cols nhs hbits D hsv p M).2] := by
-  obtain ⟨hc1, hn1, hb3, hbn, hp1, hp2, -⟩ := hF
+/-- **A residual at `fp`, its buffer's words honest**: by its frame, its buffer and its loops' trees of `m` words,
+on every memory holding the buffer and the caller's words (the positions, and the words `f1`, `f2` the loops read),
+its loops complete on every memory holding their words and the buffer's states. -/
+theorem res_key {name loop1 loop2 : FnId} {sm : Bool} {S1 S2 : List FnId}
+    (hlr : FnIs name (osParams 6) (resBody sm loop1 loop2)) (hS1 : coreProgram.PureIn S1) (h1 : loop1 ∈ S1)
+    (hS2 : coreProgram.PureIn S2) (h2 : loop2 ∈ S2) {F : E × E → E → E × E} {q n1 n2 : ℕ}
+    (hq : q < ordG) (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {Lin : Layout}
+    {P X1 X2 X3 : E} {Pos f1 f2 : ℕ → E}
+    (hreg : RegPtrs [(0, q), (1, n1), (2, n2)] [P, X1, X2, X3, gen ^ (q / resBatch), gen ^ (q % resBatch)]
+      (RegionL Lin))
+    (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → (∀ i < q, LoadHolds rd P i (Pos i)) ∧
+      (∀ s < n1, LoadHolds rd X1 s (f1 s)) ∧ ∀ c < n2, LoadHolds rd X2 c (f2 c))
+    (hl1 : ∀ rd CH, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
+      (∀ c < n2, LoadHolds rd X2 c (f2 c)) →
+      (∀ i ≤ q / resBatch, ResPair rd CH i (resAt F (0, resZ sm X3) Pos (resBatch * i))) →
+      1 + gen ^ (q / resBatch) ≠ 0 → coreProgram.Rel rd loop1 [1, gen ^ (q / resBatch), P, CH, X1, X2, X3] [])
+    (hl2 : ∀ rd RS, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
+      (∀ c < n2, LoadHolds rd X2 c (f2 c)) →
+      (∀ t ≤ q % resBatch, ResPair rd RS t (resAt F (0, resZ sm X3) Pos (resBatch * (q / resBatch) + t))) →
+      1 + gen ^ (q % resBatch) ≠ 0 →
+      coreProgram.Rel rd loop2 [1, gen ^ (q % resBatch), RS, P * gen ^ (resBatch * (q / resBatch)), X1, X2, X3] [])
+    (fp : ℕ) :
+    ∃ m, ∀ rd, LowDef κ rd → MemL rd (resLb fs name F (0, resZ sm X3) Pos q fp ++ Lin) →
+      RelAtIn coreProgram fs cert rd (RegionL Lin) (fun _ ↦ False) fp (fs name + (resSizes q).sum + m) name
+        [P, X1, X2, X3, gen ^ (q / resBatch), gen ^ (q % resBatch)] (resOut sm (resAt F (0, resZ sm X3) Pos q)) := by
   classical
-  have hqd : resBatch * (q / resBatch) + (q % resBatch) = q := Nat.div_add_mod q resBatch
-  have hO : ordG = 2 ^ 64 - 1 := rfl
-  have hq8le : q / resBatch ≤ q := Nat.div_le_self _ _
-  have hq8 : 0 < q / resBatch := Nat.div_pos hqb (by norm_num [resBatch])
-  have h2B : 8 * (q / resBatch) ≤ q := Nat.mul_div_le q resBatch
-  have hst : ResStatic (lrRow q cols nhs hbits) hsv := ⟨hc1, hn1, hb3, hbn, hlen,
-    by show q / resBatch < u128Bound; simp only [u128Bound]; omega,
-    by show 2 * (q / resBatch + 1) < 2 ^ 64 - 1; omega⟩
-  set W := lrW q cols nhs hbits D hsv p M with hWd
-  have hWl : W.length = 2 * (q / resBatch + q % resBatch + 1) := lrW_length ..
-  have hsum : (lrSizes q).sum = W.length := by rw [hWl]; simp [lrSizes]
+  have hqd : resBatch * (q / resBatch) + q % resBatch = q := Nat.div_add_mod q resBatch
+  set W := resW F (0, resZ sm X3) Pos q with hWd
+  have hWl : W.length = 2 * (q / resBatch + q % resBatch + 1) := resW_length ..
+  have hsum : (resSizes q).sum = W.length := by rw [hWl]; simp [resSizes]
   set b := fp + fs name with hbd
   set Lb : Layout := [(b, W)] with hLb
   have hRb : ∀ i, RegionL Lb i → b ≤ i ∧ i < b + W.length := by
@@ -522,21 +577,6 @@ theorem lr_key {name loop1 loop2 : String} {q cols nhs hbits : ℕ}
     subst he; exact ⟨h1, h2⟩
   have hCHm : ∀ rd, MemL rd Lb → ReadsAt rd (ofK (addressOfIndex b)) W := fun rd h ↦
     h (b, W) List.mem_cons_self
-  have hrcR : ∀ rd, MemL rd Lb →
-      ReadsAt rd (ofK (addressOfIndex b)) (rcC (lrRow q cols nhs hbits) D hsv p M) := by
-    intro rd h k hk
-    have hk' : k < 2 * (q / resBatch + 1) := by rw [rcC_length] at hk; exact hk
-    have := hCHm rd h k (by rw [hWl]; omega)
-    rw [List.getElem_eq_getD 0, lrW_rcC hk', ← List.getElem_eq_getD 0] at this
-    exact this
-  have hrsR : ∀ rd, MemL rd Lb → ReadsAt rd (ofK (addressOfIndex (b + 2 * (q / resBatch))))
-      (rsC (lrRow q cols nhs hbits) D hsv p M (q / resBatch) (q % resBatch)) := by
-    intro rd h k hk
-    have hk' : k < 2 * (q % resBatch + 1) := by rw [rsC_length] at hk; exact hk
-    have := hCHm rd h (2 * (q / resBatch) + k) (by rw [hWl]; omega)
-    rw [List.getElem_eq_getD 0, lrW_rsC hk', ← List.getElem_eq_getD 0,
-      ← loadHolds_mul_gen_pow, lr_addr_mul] at this
-    exact this
   obtain ⟨Lk, hLk⟩ : ∃ L, L = Lb ++ Lin := ⟨_, rfl⟩
   have hregK : ∀ i, RegionL Lk i → RegionL Lin i ∨ (b ≤ i ∧ i < b + W.length) := by
     rintro i ⟨e, he, h1, h2⟩
@@ -550,9 +590,9 @@ theorem lr_key {name loop1 loop2 : String} {q cols nhs hbits : ℕ}
     fun i ⟨e, he, h⟩ ↦ ⟨e, by rw [hLk]; exact List.mem_append_left _ he, h⟩
   -- the loops' words, on the restricted memory
   have hres : ∀ rd, LowDef κ rd → MemL rd Lk →
-      (∀ i < q, LoadHolds (Main.restrict rd (RegionL Lk)) P i (p i)) ∧
-      (∀ s < cols, LoadHolds (Main.restrict rd (RegionL Lk)) BD s (D s)) ∧
-      (∀ c < nhs, LoadHolds (Main.restrict rd (RegionL Lk)) HS c (hsv.getD c 0)) ∧
+      (∀ i < q, LoadHolds (Main.restrict rd (RegionL Lk)) P i (Pos i)) ∧
+      (∀ s < n1, LoadHolds (Main.restrict rd (RegionL Lk)) X1 s (f1 s)) ∧
+      (∀ c < n2, LoadHolds (Main.restrict rd (RegionL Lk)) X2 c (f2 c)) ∧
       MemL (Main.restrict rd (RegionL Lk)) Lb := by
     intro rd hl hL
     rw [hLk] at hL
@@ -563,70 +603,85 @@ theorem lr_key {name loop1 loop2 : String} {q cols nhs hbits : ℕ}
       fun c hc ↦ Main.loadHolds_restrict (hH c hc) ?_, Main.memL_restrict hLb' hLbK⟩
     · obtain ⟨j, hj, hR⟩ := hreg (0, q) (by simp) i hi
       exact ⟨j, hj, hLinK j hR⟩
-    · obtain ⟨j, hj, hR⟩ := hreg (1, cols) (by simp) s hs
+    · obtain ⟨j, hj, hR⟩ := hreg (1, n1) (by simp) s hs
       exact ⟨j, hj, hLinK j hR⟩
-    · obtain ⟨j, hj, hR⟩ := hreg (2, nhs) (by simp) c hc
+    · obtain ⟨j, hj, hR⟩ := hreg (2, n2) (by simp) c hc
       exact ⟨j, hj, hLinK j hR⟩
-  obtain ⟨m1, hm1⟩ := lr_guarded_uniform (lr_pureIn hl1 hp1) (List.mem_singleton_self _) fs cert
-    (κ := κ) (Lk := Lk) (G := 1 + gen ^ (q / resBatch) ≠ 0)
-    (args := [1, gen ^ (q / resBatch), P, ofK (addressOfIndex b), BD, HS, M])
+  obtain ⟨m1, hm1⟩ := lr_guarded_uniform hS1 h1 fs cert (κ := κ) (Lk := Lk) (G := 1 + gen ^ (q / resBatch) ≠ 0)
+    (args := [1, gen ^ (q / resBatch), P, ofK (addressOfIndex b), X1, X2, X3])
     (fun hg rd hl hL ↦ by
       obtain ⟨hP, hD, hH, hB⟩ := hres rd hl hL
-      exact lrLoop1_complete hl1 hst hq8 hP hD hH (hrcR _ hB) hg)
-  obtain ⟨m2, hm2⟩ := lr_guarded_uniform (lr_pureIn hl2 hp2) (List.mem_singleton_self _) fs cert
-    (κ := κ) (Lk := Lk) (G := 1 + gen ^ (q % resBatch) ≠ 0)
+      refine hl1 _ _ hP hD hH (fun i hi ↦ ?_) hg
+      rw [← resN_batch hi]
+      exact resW_reads (hCHm _ hB) (by omega))
+  obtain ⟨m2, hm2⟩ := lr_guarded_uniform hS2 h2 fs cert (κ := κ) (Lk := Lk) (G := 1 + gen ^ (q % resBatch) ≠ 0)
     (args := [1, gen ^ (q % resBatch), ofK (addressOfIndex (b + 2 * (q / resBatch))),
-      P * gen ^ (resBatch * (q / resBatch)), BD, HS, M])
+      P * gen ^ (resBatch * (q / resBatch)), X1, X2, X3])
     (fun hg rd hl hL ↦ by
       obtain ⟨hP, hD, hH, hB⟩ := hres rd hl hL
-      have hr0 : 0 < q % resBatch := by
-        rcases Nat.eq_zero_or_pos (q % resBatch) with h0 | h0
-        · exact absurd (by rw [h0, pow_zero, e_add_self]) hg
-        · exact h0
-      refine lrLoop2_complete hl2 hst (nb := q / resBatch) (Pos := p) hr0
-        (fun k hk ↦ ?_) hD hH (hrsR _ hB) hg
-      rw [loadHolds_mul_gen_pow]
-      exact hP _ (by omega))
-  -- the chains' ends
-  have hret : lrRet q cols nhs hbits D hsv p M =
-      (W.getD (2 * (q / resBatch) + 2 * (q % resBatch)) 0,
-        W.getD (2 * (q / resBatch) + 2 * (q % resBatch) + 1) 0) := by
-    obtain ⟨g0, g1⟩ := lrW_rs (q := q) (cols := cols) (nhs := nhs) (hbits := hbits) (D := D)
-      (hsv := hsv) (p := p) (M := M) (j := q % resBatch) le_rfl
-    rw [hWd, g0, g1]
-    show _ = rsAt (lrRow q cols nhs hbits) D hsv p M (q / resBatch) (q % resBatch)
-    unfold rsAt lrRet
-    rw [hqd]
-    rfl
-  have hz : W.getD 0 0 = 0 ∧ W.getD 1 0 = 0 := by
-    obtain ⟨g0, g1⟩ := rcC_get (lrRow q cols nhs hbits) D hsv p M (j := 0) (Nat.zero_le _)
-    rw [hWd, lrW_rcC (by omega), lrW_rcC (by omega), show 1 = 2 * 0 + 1 from rfl, g0, g1]
-    exact ⟨rfl, rfl⟩
+      refine hl2 _ _ hP hD hH (fun t ht ↦ ?_) hg
+      rw [← lr_addr_mul b (2 * (q / resBatch)), resPair_mul, ← resN_rest]
+      exact resW_reads (hCHm _ hB) (by omega))
+  obtain ⟨hz0, hz1⟩ := resW_zero F (0, resZ sm X3) Pos q
+  obtain ⟨r0, r1⟩ := resW_pair (F := F) (a0 := (0, resZ sm X3)) (Pos := Pos) (q := q)
+    (i := q / resBatch + q % resBatch) le_rfl
   refine ⟨m1 + m2, fun rd hl hL ↦ ?_⟩
   have hL' : MemL rd Lk := by rw [hLk]; exact hL
-  have hB := (Main.memL_append.mp hL).1
-  rw [hret, hsum]
-  exact lr_relAtIn hlr hq fs cert (hCHm rd hB) hWl hz.1 hz.2 (hm1 _ rd hl hL') (hm2 _ rd hl hL')
-    hregK hregK
+  have h := res_relAtIn hlr hq fs cert (hCHm rd (Main.memL_append.mp hL).1) hWl hz0 hz1 (hm1 _ rd hl hL')
+    (hm2 _ rd hl hL') hregK hregK
+  rw [show 2 * (q / resBatch) + 2 * (q % resBatch) = 2 * (q / resBatch + q % resBatch) by ring, r0, r1,
+    resN_rest, hqd] at h
+  rw [hsum]
+  exact h
 
-/-- **`level_residual` at an entry is `LrAtD`.** -/
-theorem lrAtD_of {name loop1 loop2 : String} {cols nhs hbits : ℕ}
+/-- **`level_residual` at `fp`, its buffer's words honest** (`res_key`, its loops by `lrLoop1_complete`,
+`lrLoop2_complete`). -/
+theorem lr_key {name loop1 loop2 : FnId} {q cols nhs hbits : ℕ}
     (hlr : FnIs name (osParams 6) (lrBody loop1 loop2))
     (hl1 : FnIs loop1 (osParams 7) (lrLoop1Body cols nhs hbits loop1))
     (hl2 : FnIs loop2 (osParams 7) (lrLoop2Body cols nhs hbits loop2))
-    (hF : LrFacts cols nhs hbits loop1 loop2) (fs : String → ℕ) (cert : String → V → ℕ)
+    (hF : LrFacts cols nhs hbits loop1 loop2) (hqb : resBatch ≤ q) (hq : q < ordG)
+    (fs : FnId → ℕ) (cert : FnId → V → ℕ)
+    (κ : ℕ) {Lin : Layout} {P BD HS M : E} {D p : ℕ → E} {hsv : List E} (hlen : hsv.length = nhs)
+    (hreg : RegPtrs [(0, q), (1, cols), (2, nhs)]
+      [P, BD, HS, M, gen ^ (q / resBatch), gen ^ (q % resBatch)] (RegionL Lin))
+    (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
+      (∀ i < q, LoadHolds rd P i (p i)) ∧ (∀ s < cols, LoadHolds rd BD s (D s)) ∧
+        ∀ c < nhs, LoadHolds rd HS c (hsv.getD c 0)) (fp : ℕ) :
+    ∃ m, ∀ rd, LowDef κ rd → MemL rd (resLb fs name (lrF cols nhs hbits D hsv M) (0, 0) p q fp ++ Lin) →
+      RelAtIn coreProgram fs cert rd (RegionL Lin) (fun _ ↦ False) fp
+        (fs name + (resSizes q).sum + m) name
+        [P, BD, HS, M, gen ^ (q / resBatch), gen ^ (q % resBatch)]
+        [(lrRet q cols nhs hbits D hsv p M).1, (lrRet q cols nhs hbits D hsv p M).2] := by
+  obtain ⟨hc1, hn1, hb3, hbn, hp1, hp2, -⟩ := hF
+  have hO : ordG = 2 ^ 64 - 1 := rfl
+  have hqd : resBatch * (q / resBatch) + q % resBatch = q := Nat.div_add_mod q resBatch
+  have h2B : 8 * (q / resBatch) ≤ q := Nat.mul_div_le q resBatch
+  have hst : ResStatic (lrRow q cols nhs hbits) hsv := ⟨hc1, hn1, hb3, hbn, hlen,
+    by show q / resBatch < u128Bound; simp only [u128Bound]; omega,
+    by show 2 * (q / resBatch + 1) < 2 ^ 64 - 1; omega⟩
+  exact res_key (sm := false) (lrBody_res loop1 loop2 ▸ hlr) (lr_pureIn hl1 hp1) (List.mem_singleton_self _)
+    (lr_pureIn hl2 hp2) (List.mem_singleton_self _) (F := lrF cols nhs hbits D hsv M) hq fs cert κ hreg hmem
+    (fun _ _ hP hD hH hrc ↦ lrLoop1_complete hl1 hst (Nat.div_pos hqb (by norm_num [resBatch])) hP hD hH hrc)
+    (fun _ _ hP hD hH hrs hg ↦ lrLoop2_complete hl2 hst (pos_of_guard hg)
+      (fun k hk ↦ by rw [loadHolds_mul_gen_pow]; exact hP _ (by omega)) hD hH hrs hg) fp
+
+/-- **`level_residual` at an entry is `LrAtD`.** -/
+theorem lrAtD_of {name loop1 loop2 : FnId} {cols nhs hbits : ℕ}
+    (hlr : FnIs name (osParams 6) (lrBody loop1 loop2))
+    (hl1 : FnIs loop1 (osParams 7) (lrLoop1Body cols nhs hbits loop1))
+    (hl2 : FnIs loop2 (osParams 7) (lrLoop2Body cols nhs hbits loop2))
+    (hF : LrFacts cols nhs hbits loop1 loop2) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     (κ : ℕ) : LrAtD fs cert κ name cols nhs hbits := by
   intro q hqb hq Lin P BD HS M D p hsv hlen hreg hmem fp
   obtain ⟨m, hm⟩ := lr_key hlr hl1 hl2 hF hqb hq fs cert κ hlen hreg hmem fp
-  have hl : (lrSizes q).sum = (lrW q cols nhs hbits D hsv p M).length := by
-    rw [lrW_length]; simp [lrSizes]
-  refine ⟨fs name + (lrSizes q).sum + m, lrLb fs name q cols nhs hbits D hsv p M fp, _, [],
-    ⟨rfl, rfl⟩, ?_, by simp [lrLb, DisjL],
+  refine ⟨fs name + (resSizes q).sum + m, resLb fs name (lrF cols nhs hbits D hsv M) (0, 0) p q fp, _, [],
+    ⟨rfl, rfl⟩, ?_, by simp [resLb, DisjL],
     fun rd hl hL ↦ relAtIn_dmono (hm rd hl (by simpa using hL)) (fun i hi ↦ ?_)⟩
   · intro e he
-    simp only [lrLb, List.nil_append, List.mem_singleton] at he
+    simp only [resLb, List.nil_append, List.mem_singleton] at he
     subst he
-    simp only
+    simp only [resW_length, resSizes, List.sum_cons, List.sum_nil]
     omega
   · obtain ⟨e, he, _⟩ := hi; simp at he
 

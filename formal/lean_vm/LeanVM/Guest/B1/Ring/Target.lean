@@ -189,12 +189,12 @@ def loop13T : List Stmt :=
   [.atom (.const (.n (val% «ring_switch_target_loop0» "s8#0")) (word 2 0)), .atom (.mul (.n (val% «ring_switch_target_loop0» "s8#1")) (.n (val% «ring_switch_target_loop0» "x_round")) (.n (val% «ring_switch_target_loop0» "s8#0"))),
     .atom (.const (.n (val% «ring_switch_target_loop0» "s8#2")) (word 256 0)), .atom (.add (.n (val% «ring_switch_target_loop0» "s8#3")) (.n (val% «ring_switch_target_loop0» "s8#1")) (.n (val% «ring_switch_target_loop0» "s8#2"))),
     .atom (.const (.n (val% «ring_switch_target_loop0» "s8#4")) (word 2 0)), .atom (.mul (.n (val% «ring_switch_target_loop0» "s8#5")) (.n (val% «ring_switch_target_loop0» "x_round")) (.n (val% «ring_switch_target_loop0» "s8#4"))),
-    .callIf (.n (val% «ring_switch_target_loop0» "s8#3")) name% «ring_switch_target_loop0» [.n (val% «ring_switch_target_loop0» "s8#5"), .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")], .ret []]
+    .callIf (.n (val% «ring_switch_target_loop0» "s8#3")) fn_idx% «ring_switch_target_loop0» [.n (val% «ring_switch_target_loop0» "s8#5"), .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")], .ret []]
 
 theorem loop13_body : (fn% «ring_switch_target_loop0»).body = loop13T := by
   kernel_rfl
 
-theorem find_loop13 : coreProgram.find? name% «ring_switch_target_loop0» = some
+theorem find_loop13 : coreProgram.find? fn_idx% «ring_switch_target_loop0» = some
     fn% «ring_switch_target_loop0» :=
   coreProgram_find?_at (j := idx% «ring_switch_target_loop0») rfl
 
@@ -212,9 +212,9 @@ def RowOk13 (rd : Reader) (mc sl ch x : E) : Prop :=
 call at `x·g`
 one level shallower unless `x·g = g^8`. -/
 theorem loop13_step (d : ℕ) (x mc sl ch : E)
-    (h : coreProgram.relN rd (d + 1) name% «ring_switch_target_loop0» [x, mc, sl, ch] []) :
+    (h : coreProgram.relN rd (d + 1) fn_idx% «ring_switch_target_loop0» [x, mc, sl, ch] []) :
     RowOk13 rd mc sl ch x ∧
-      (x * gen + gen ^ 8 ≠ 0 → coreProgram.relN rd d name% «ring_switch_target_loop0» [x * gen, mc,
+      (x * gen + gen ^ 8 ≠ 0 → coreProgram.relN rd d fn_idx% «ring_switch_target_loop0» [x * gen, mc,
           sl, ch] []) := by
   obtain ⟨fn, hf, σ, hpar, hb⟩ := h
   rw [find_loop13] at hf
@@ -319,7 +319,7 @@ def rstT : List Stmt :=
   [.atom (.hint (.alloc (.n (val% «ring_switch_target» "rs_chain")) 72))] ⧺
   ((List.range 8).map fun p ↦
     [Stmt.atom (.const (.n ((val% «ring_switch_target» "s1.u0.s0#0") + p)) (word 0 0)), .atom (.load (.n ((val% «ring_switch_target» "s1.u0.s0#0") + p)) (.n (val% «ring_switch_target» "rs_chain")) p)]).flatten ⧺
-  [.atom (.const (.n (val% «ring_switch_target» "s2#0")) (word 1 0)), .call name% «ring_switch_target_loop0» [.n (val% «ring_switch_target» "s2#0"), .n (val% «ring_switch_target» "map_challenges"), .n (val% «ring_switch_target» "slices"),
+  [.atom (.const (.n (val% «ring_switch_target» "s2#0")) (word 1 0)), .call fn_idx% «ring_switch_target_loop0» [.n (val% «ring_switch_target» "s2#0"), .n (val% «ring_switch_target» "map_challenges"), .n (val% «ring_switch_target» "slices"),
       .n (val% «ring_switch_target» "rs_chain")] [],
     .atom (.const (.n (val% «ring_switch_target» "sums~0")) (word 27 0)), .atom (.mul (.n (val% «ring_switch_target» "sums")) (.n (val% «ring_switch_target» "rs_chain")) (.n (val% «ring_switch_target» "sums~0"))),
     .atom (.load (.n (val% «ring_switch_target» "total@1~0")) (.n (val% «ring_switch_target» "map_challenges")) 0), .atom (.load (.n (val% «ring_switch_target» "total@1~1")) (.n (val% «ring_switch_target» "sums")) 0),
@@ -330,7 +330,7 @@ def rstT : List Stmt :=
 
 theorem rst_body : (fn% «ring_switch_target»).body = rstT := by kernel_rfl
 
-theorem find_rst : coreProgram.find? "ring_switch_target" = some fn% «ring_switch_target» :=
+theorem find_rst : coreProgram.find? fn_idx% «ring_switch_target» = some fn% «ring_switch_target» :=
   coreProgram_find?_at (j := idx% «ring_switch_target») rfl
 
 
@@ -361,7 +361,7 @@ theorem ring_switch_target_holds : ring_switch_target_Spec := by
     (fun p ↦ tbBlock_noRet (p + 1)) _ _).mp hb
   -- the loop's rows
   have hrows : ∀ j, j < 8 → RowOk13 rd (σ (.n (val% «ring_switch_target» "map_challenges"))) (σ (.n (val% «ring_switch_target» "slices"))) (σ (.n (val% «ring_switch_target» "rs_chain"))) (gen ^ j) := by
-    have := loop_sound (P := coreProgram) (f := name% «ring_switch_target_loop0») (ps := [σ (.n (val% «ring_switch_target» "map_challenges")),
+    have := loop_sound (P := coreProgram) (f := fn_idx% «ring_switch_target_loop0») (ps := [σ (.n (val% «ring_switch_target» "map_challenges")),
         σ (.n (val% «ring_switch_target» "slices")), σ (.n (val% «ring_switch_target» "rs_chain"))])
       (N := gen ^ 8) (m := 8) (B := RowOk13 rd (σ (.n (val% «ring_switch_target» "map_challenges"))) (σ (.n (val% «ring_switch_target» "slices"))) (σ (.n (val% «ring_switch_target» "rs_chain"))))
       (fun d x h => loop13_step d x _ _ _ h) rfl (by decide) 0

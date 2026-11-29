@@ -51,6 +51,7 @@ partial def list {α : Type} (f : Expr → R α) (e : Expr) : R (List α) := do
   | (``List.nil, #[_]) => return []
   | (``List.cons, #[_, h, t]) => return (← f h) :: (← list f t)
   | (``HAppend.hAppend, #[_, _, _, _, a, b]) => return (← list f a) ++ (← list f b)
+  | (``Core.flatR, #[_, cs]) => return (← list (list f) cs).flatten
   | _ => bad "a list" e
 
 def app (e : Expr) : R (Name × Array Expr) := do
@@ -137,22 +138,22 @@ partial def stmt (e : Expr) : R Stmt := do
   | (``Stmt.atom, #[a]) => return .atom (← atom a)
   | (``Stmt.ite, #[c, z, n]) => return .ite (← val c) (← list stmt z) (← list stmt n)
   | (``Stmt.match_, #[x, as]) => return .match_ (← val x) (← list (list stmt) as)
-  | (``Stmt.call, #[f, a, r]) => return .call (← str f) (← vals a) (← vals r)
-  | (``Stmt.callIf, #[c, f, a]) => return .callIf (← val c) (← str f) (← vals a)
+  | (``Stmt.call, #[f, a, r]) => return .call (← nat f) (← vals a) (← vals r)
+  | (``Stmt.callIf, #[c, f, a]) => return .callIf (← val c) (← nat f) (← vals a)
   | (``Stmt.dispatch, #[x, fs, a, r]) =>
-      return .dispatch (← val x) (← list str fs) (← vals a) (← vals r)
+      return .dispatch (← val x) (← list nat fs) (← vals a) (← vals r)
   | (``Stmt.ret, #[vs]) => return .ret (← vals vs)
   | _ => bad "a statement" e
 
 def fn (e : Expr) : R Fn := do
   match ← app e with
-  | (``Fn.mk, #[n, ps, b]) => return ⟨← str n, ← vals ps, ← list stmt b⟩
+  | (``Fn.mk, #[i, ps, b]) => return ⟨← nat i, ← vals ps, ← list stmt b⟩
   | _ => bad "a function" e
 
 /-! ## The whole guest against its bytecode
 
 The guest expands to one core function per compiled function, in the compiler's order (after
-`__jump_tables`), with the compiled function's name; and its `KECCAK` atoms are the compiled
+`__jump_tables`), with the compiled function's name (`Expand.expandProgramN`) and index (`FnId`); and its `KECCAK` atoms are the compiled
 function's `KECCAK` instructions, one for one and in order: the same layouts, as many written
 cells as the instruction's `outCells`, and every value an atom reads or writes at one frame offset
 of the instructions (`keccakIns`, `keccakOuts`) throughout the function, each constant among them
@@ -217,11 +218,12 @@ def check (env : Environment) : Except String Unit := do
   let some (.defnInfo c) := env.find? `LeanVM.Guest.Data.coreCount | throw "no coreCount"
   let P ← (list fn d.value).run env
   let n ← (nat c.value).run env
-  let Q ← Expand.expandProgram Data.guest
+  let N ← Expand.expandProgramN Data.guest
+  let Q ← Expand.resolve N
   unless P.length == n && P == Q.map Fn.renumber do
     throw "coreProgram is not the renumbered expansion"
-  unless Q.head?.map (·.name) == some "main" && Q.getLast?.map (·.name) == some "residual_query_slow__L20_L4_L300" &&
-      Q.map (·.name) == Data.functions.tail.map (·.name) &&
+  unless N.head?.map (·.name) == some "main" && N.getLast?.map (·.name) == some "residual_query_slow__L20_L4_L300" &&
+      N.map (·.name) == Data.functions.tail.map (·.name) &&
       (Q.zip Data.functions.tail).all fun (f, c) => keccakAgree f c do
     throw "the expansion is not the compiled functions"
 

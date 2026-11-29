@@ -546,7 +546,7 @@ theorem nA_seq (k : Out) : ∀ o : Out, (allocDsts (evs (o.seq k))).length ≤
   | .stuck => by simp [Out.seq, evs, allocDsts]
 
 theorem nA_pick {x : V} {args rets : List V} :
-    ∀ (fs : List String) (j : ℕ), (allocDsts (evs (pick σ x args rets j fs))).length = 0
+    ∀ (fs : List FnId) (j : ℕ), (allocDsts (evs (pick σ x args rets j fs))).length = 0
   | [], _ => by simp [pick, evs, allocDsts]
   | f :: fs, j => by
     rw [pick]

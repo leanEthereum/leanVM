@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' body
@@ -64,19 +65,19 @@ theorem verify_tables_body :
   have h13 : (core% «verify_tables» c13) = (core% «verify_tables» c13).take 420 ⧺ [.ret vtRets] :=
     stmtsEqb_sound (by decide +kernel)
   conv_lhs => rw [core_eq% «verify_tables» body, h13]
-  simp only [List.range_succ, List.range_zero, List.map_append, List.map_cons,
+  simp only [Core.flatR_eq, List.range_succ, List.range_zero, List.map_append, List.map_cons,
     List.map_nil, List.flatten_append, List.flatten_cons, List.flatten_nil, List.nil_append,
     List.append_nil, vtChunk, List.append_assoc]
 
 noncomputable def vtCheck : Bool :=
-  match coreProgram.find? name% «verify_tables» with
+  match coreProgram.find? fn_idx% «verify_tables» with
   | some fn => decide (fn.params = (List.range 21).map V.n) &&
       stmtsEqb fn.body (core% «verify_tables» body)
   | none => false
 
 theorem vtCheck_eq : vtCheck = true := by decide +kernel
 
-theorem vtFound : ∃ fn : Fn, coreProgram.find? name% «verify_tables» = some fn ∧
+theorem vtFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables» = some fn ∧
     fn.params = (List.range 21).map V.n ∧
     fn.body = ((List.range 14).map vtChunk).flatten ⧺ [.ret vtRets] := by
   have h := vtCheck_eq
@@ -120,7 +121,7 @@ def VtH (rd : Reader) (σ : Val) : Prop :=
 /-- **`verify_tables` unfolded**: a valuation of its parameters, satisfying its body, returning
 `vtRets`. -/
 theorem vt_unfold {rd : Reader} {args rets : List E}
-    (h : coreProgram.Rel rd "verify_tables" args rets) :
+    (h : coreProgram.Rel rd fn_idx% «verify_tables» args rets) :
     ∃ σ : Val, (List.range 21).map (fun k ↦ σ (.n k)) = args ∧ VtH rd σ ∧
       vtRets.map σ = rets := by
   obtain ⟨fn, hf, hpar, hb⟩ := vtFound
@@ -144,19 +145,19 @@ theorem VtH.slice (h : VtH rd σ) (n : ℕ) (blk : List Stmt)
   obtain ⟨k, h⟩ := h
   exact ⟨k, tb_holds_slice vtPre_noRet h n blk heq⟩
 
-theorem VtH.call (h : VtH rd σ) (n : ℕ) (f : String) (args rets : List V)
+theorem VtH.call (h : VtH rd σ) (n : ℕ) (f : FnId) (args rets : List V)
     (heq : stmtsEqb [.call f args rets] ((vtPre.drop n).take 1) = true) :
     coreProgram.Rel rd f (args.map σ) (rets.map σ) := by
   obtain ⟨k, h⟩ := h
   exact tb_holds_call vtPre_noRet h n f args rets heq
 
-theorem VtH.callIf (h : VtH rd σ) (n : ℕ) (c : V) (f : String)
+theorem VtH.callIf (h : VtH rd σ) (n : ℕ) (c : V) (f : FnId)
     (args : List V) (heq : stmtsEqb [.callIf c f args] ((vtPre.drop n).take 1) = true) :
     IsInK (σ c) ∧ (σ c ≠ 0 → coreProgram.Rel rd f (args.map σ) []) := by
   obtain ⟨k, h⟩ := h
   exact tb_holds_callIf vtPre_noRet h n c f args heq
 
-theorem VtH.dispatch (h : VtH rd σ) (n : ℕ) (x : V) (fs : List String)
+theorem VtH.dispatch (h : VtH rd σ) (n : ℕ) (x : V) (fs : List FnId)
     (args rets : List V)
     (heq : stmtsEqb [.dispatch x fs args rets] ((vtPre.drop n).take 1) = true) :
     ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧
@@ -175,17 +176,17 @@ theorem VtH.sliceAt (h : VtH rd σ) (n : ℕ) (blk : List Stmt)
     ∃ kret : List E → Prop, Stmt.HoldsList (coreProgram.Rel rd) rd σ blk True kret :=
   h.slice n blk (vtPre_drop n ▸ heq)
 
-theorem VtH.callAt (h : VtH rd σ) (n : ℕ) (f : String) (args rets : List V)
+theorem VtH.callAt (h : VtH rd σ) (n : ℕ) (f : FnId) (args rets : List V)
     (heq : stmtsEqb [.call f args rets] ((vtAt n).take 1) = true) :
     coreProgram.Rel rd f (args.map σ) (rets.map σ) :=
   h.call n f args rets (vtPre_drop n ▸ heq)
 
-theorem VtH.callIfAt (h : VtH rd σ) (n : ℕ) (c : V) (f : String) (args : List V)
+theorem VtH.callIfAt (h : VtH rd σ) (n : ℕ) (c : V) (f : FnId) (args : List V)
     (heq : stmtsEqb [.callIf c f args] ((vtAt n).take 1) = true) :
     IsInK (σ c) ∧ (σ c ≠ 0 → coreProgram.Rel rd f (args.map σ) []) :=
   h.callIf n c f args (vtPre_drop n ▸ heq)
 
-theorem VtH.dispatchAt (h : VtH rd σ) (n : ℕ) (x : V) (fs : List String)
+theorem VtH.dispatchAt (h : VtH rd σ) (n : ℕ) (x : V) (fs : List FnId)
     (args rets : List V)
     (heq : stmtsEqb [.dispatch x fs args rets] ((vtAt n).take 1) = true) :
     ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧

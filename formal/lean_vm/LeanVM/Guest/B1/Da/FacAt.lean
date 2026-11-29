@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_factors__L»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `da_factors`, placed
@@ -71,11 +72,11 @@ theorem facCells_get {Z : ℕ → E} {top D n : ℕ} (h1 : 1 ≤ n) (h2 : n < 2 
     (facCells Z top D)[n]'(by simp [facCells]; omega) = factorAt Z top n := by
   simp [facCells, h1, h2]
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **`da_factors` is complete, placed, within its frame and its buffer**, returning the buffer
 of its nodes' factors, the powers `Z` read at `g^c`. -/
-theorem fac_completeAtB {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem fac_completeAtB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) {top D : ℕ} (hok : facOk fn top D = true)
     (hcok : facCOk fn top D = true) (hD : D ≤ 7) {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     (hzs : ∀ rd, MemL rd Lin → ∀ d < D, LoadHolds rd (gen ^ c) (top - d) (Z (top - d)))
@@ -212,8 +213,8 @@ theorem fac_completeAtB {f : String} {fn : Fn} (hf : coreProgram.find? f = some 
 theorem facTop_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     (hzs : ∀ rd, MemL rd Lin → ∀ d < 7, LoadHolds rd (gen ^ c) (13 - d) (Z (13 - d)))
     (hzr : ∀ d < 7, RegionL Lin (c + (13 - d))) :
-    CompleteAtDTB fs cert 16 "da_factors__L13_L7_L0" Lin [gen ^ c] (facOut Z 13 7) (fun _ => True)
-      (fs "da_factors__L13_L7_L0" + 128) :=
+    CompleteAtDTB fs cert 16 fn_idx% «da_factors__L13_L7_L0» Lin [gen ^ c] (facOut Z 13 7) (fun _ => True)
+      (fs fn_idx% «da_factors__L13_L7_L0» + 128) :=
   fac_completeAtB fs cert find_da_factors_L13_L7_L0
     (by rw [Program.loop_of_find? find_da_factors_L13_L7_L0]; decide +kernel) facTop_ok facTop_cok
     (by norm_num) hzs hzr
@@ -222,8 +223,8 @@ theorem facTop_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
 theorem facCell_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     (hzs : ∀ rd, MemL rd Lin → ∀ d < 7, LoadHolds rd (gen ^ c) (6 - d) (Z (6 - d)))
     (hzr : ∀ d < 7, RegionL Lin (c + (6 - d))) :
-    CompleteAtDTB fs cert 16 "da_factors__L6_L7_L128" Lin [gen ^ c] (facOut Z 6 7)
-      (fun _ => True) (fs "da_factors__L6_L7_L128" + 128) :=
+    CompleteAtDTB fs cert 16 fn_idx% «da_factors__L6_L7_L128» Lin [gen ^ c] (facOut Z 6 7)
+      (fun _ => True) (fs fn_idx% «da_factors__L6_L7_L128» + 128) :=
   fac_completeAtB fs cert find_da_factors_L6_L7_L128
     (by rw [Program.loop_of_find? find_da_factors_L6_L7_L128]; decide +kernel) facCell_ok facCell_cok
     (by norm_num) hzs hzr

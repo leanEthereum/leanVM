@@ -152,9 +152,9 @@ theorem lp_iter {rd : Reader} {eqt z z1 gt gsq : E} {q j : ℕ} (hj : j < q)
     (htab : ReadsAt rd (eqt * gen ^ (32 * j)) (eqLevels (nib zs j) (nib zs1 j)) ∧
       ReadsAt rd (gt * gen ^ (16 * j)) (gTable (nib gs j)))
     (hpad : NibPads rd (eqt * gen ^ (32 * j)) (gt * gen ^ (16 * j)) 4)
-    (hnext : j + 1 < q → coreProgram.Rel rd name% «shared_selector_tables_loop0»
+    (hnext : j + 1 < q → coreProgram.Rel rd fn_idx% «shared_selector_tables_loop0»
       [gen ^ (j + 1), gen ^ q, eqt, z, z1, gt, gsq] []) :
-    coreProgram.Rel rd name% «shared_selector_tables_loop0» [gen ^ j, gen ^ q, eqt, z, z1, gt,
+    coreProgram.Rel rd fn_idx% «shared_selector_tables_loop0» [gen ^ j, gen ^ q, eqt, z, z1, gt,
         gsq] [] := by
   obtain ⟨fn, hf, hp, hb⟩ := lpFound
   set F := lpVal j (gen ^ q) eqt z z1 gt gsq zs zs1 gs with hF
@@ -342,7 +342,7 @@ theorem lp_chain {rd : Reader} {eqt z z1 gt gsq : E} {q : ℕ} {zs zs1 gs : List
     (htab : ∀ j < q, ReadsAt rd (eqt * gen ^ (32 * j)) (eqLevels (nib zs j) (nib zs1 j)) ∧
       ReadsAt rd (gt * gen ^ (16 * j)) (gTable (nib gs j)))
     (hpad : ∀ j < q, NibPads rd (eqt * gen ^ (32 * j)) (gt * gen ^ (16 * j)) 4) :
-    ∀ j < q, coreProgram.Rel rd name% «shared_selector_tables_loop0» [gen ^ j, gen ^ q, eqt, z, z1,
+    ∀ j < q, coreProgram.Rel rd fn_idx% «shared_selector_tables_loop0» [gen ^ j, gen ^ q, eqt, z, z1,
         gt, gsq] [] := by
   intro j hj
   obtain ⟨m, hm⟩ : ∃ m, q = j + 1 + m := ⟨q - j - 1, by omega⟩

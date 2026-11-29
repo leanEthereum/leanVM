@@ -13,6 +13,8 @@ import os, sys
 from core import L, Lopt  # noqa: F401 (the rule files' hooks read `Lopt` here)
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'core-mode'))
 import fnrules  # noqa: E402
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import genfiles  # noqa: E402
 
 HDR = '''/-
   LeanVM.Guest.Count.%s
@@ -148,10 +150,6 @@ def lst(xs):
     return '[' + ', '.join(str(x) for x in xs) + ']'
 
 
-def names(xs):
-    return '[' + ', '.join('"%s"' % x for x in xs) + ']'
-
-
 def opdefl(OPS, name, doc, f):
     s = '/-- %s -/\ndef %s : Opcode → List ℕ\n' % (doc, name)
     for lop, _, k in OPS: s += '  | .%s => %s\n' % (lop, lst(f(k)))
@@ -179,11 +177,11 @@ def write(g, OPS):
         o.append('/-- **The tables check** against the `V` certificates and `B2C.plumbOf`. -/\n'
                  'noncomputable def %sTabOk (op : Opcode) : Bool :=\n%s\n'
                  % (pre, ' &&\n'.join(c for p in ps for c in p.get('check', []))))
-        open(os.path.join(D, M + '.lean'), 'w', encoding='utf-8').write(
+        genfiles.write(os.path.join(D, M + '.lean'), 
             HDR % (M, doc, imports) + '\n'.join(o) + '\nend\nend LeanVM.Guest.Count\n')
         for lop, P, k in OPS:
             nm = M[:-len('Data')] + 'Chk' + P
-            open(os.path.join(D, nm + '.lean'), 'w', encoding='utf-8').write(
+            genfiles.write(os.path.join(D, nm + '.lean'), 
                 HDR % (nm, 'The tables of `%s` checked at `%s`.' % (M, lop), 'public import LeanVM.Guest.Count.%s\n' % M)
                 + 'theorem %sTab_ok_%s : %sTabOk .%s = true := by\n  decide +kernel\n\nend\nend LeanVM.Guest.Count\n'
                 % (pre, P.lower(), pre, lop))

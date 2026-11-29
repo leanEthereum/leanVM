@@ -46,11 +46,11 @@ theorem ccl_shape_all : ∀ k < 17, ((cclAtoms k).all (fun a => !Memory.atomAllo
   decide +kernel
 
 theorem ccl_name {k : ℕ} (hk : k < 17) :
-    coreProgram.find? (cclNames.getD k "") = some (coreProgram.getD
+    coreProgram.find? (cclNames.getD k 0) = some (coreProgram.getD
         (idx% «child_claim_list_last__L0» + k) default) :=
-  find_of_idx (ccl_idx k hk)
+  ccl_idx k hk
 
-theorem ccl_loop {k : ℕ} (hk : k < 17) : coreProgram.loop (cclNames.getD k "") = false := by
+theorem ccl_loop {k : ℕ} (hk : k < 17) : coreProgram.loop (cclNames.getD k 0) = false := by
   rw [Program.loop_of_find? (ccl_name hk)]
   have := ccl_shape_all k hk
   simp only [Bool.and_eq_true, beq_iff_eq] at this

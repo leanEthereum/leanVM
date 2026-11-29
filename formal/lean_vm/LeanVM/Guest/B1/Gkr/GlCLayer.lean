@@ -14,6 +14,8 @@ public import LeanVM.Guest.B1.Gkr.SpecInv
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+public import LeanVM.Guest.B1.Gkr.GlCLoop
+public import LeanVM.Guest.B1.Gkr.GlCHead
 
 /-!
 # A radix-four layer, completely
@@ -91,7 +93,7 @@ theorem glc_chw {τ : Val} {ch0 ch1 ch2 : List E} (h0 : ch0.length = 4) (h1 : ch
 theorem glRounds_head (p : ℕ) : glHeadRounds p =
     glRounds 58 (2 * p) (.n (valf% «gkr_layer» "s4#0")) (.n (valf% «gkr_layer» "point_row")) (.n (valf% «gkr_layer» "point_row")) 42 (.n (valf% «gkr_layer» "claim@2")) (glCap (valf% «gkr_layer» "nxt[8]@1")) := rfl
 
-theorem glBodyA_noRet (p o : ℕ) (nm : String) :
+theorem glBodyA_noRet (p o : ℕ) (nm : FnId) :
     Stmt.noRetList glPre = true ∧ Stmt.noRetList (glHeadRounds p) = true ∧
       Stmt.noRetList (glHeadStore p) = true ∧ Stmt.noRetList (glLoopCall p nm) = true ∧
       Stmt.noRetList (glTailSetup p) = true ∧ Stmt.noRetList (glTailRounds p o) = true ∧

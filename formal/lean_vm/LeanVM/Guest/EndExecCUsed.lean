@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.EndExecX
 public import LeanVM.Guest.Bridge.AllocCells
+public import Clean.Utils.Field
+public import LeanVM.Guest.Mode.SoundOp
+public import LeanVM.Guest.EndExecXOp
 
 /-!
 # The cells a hint writes

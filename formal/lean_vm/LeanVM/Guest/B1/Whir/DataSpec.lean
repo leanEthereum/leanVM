@@ -26,11 +26,11 @@ open LeanVM.Guest.Core LeanVM.Guest
 @[expose] public section
 
 /-- The core IR holds the function `name` with the parameters `ps` and the body `body`. -/
-abbrev FnIs (name : String) (ps : List V) (body : List Stmt) : Prop := FnIsP coreProgram name ps body
+abbrev FnIs (name : FnId) (ps : List V) (body : List Stmt) : Prop := FnIsP coreProgram name ps body
 
 /-- **Size `m`'s core IR is its template.** -/
 def OsData (m : Nat) : Prop :=
-  FnIs ("open_stacked__L" ++ natStr m) (osParams 11) (osBody (osCfg m))
+  FnIs (openStackedName m) (osParams 11) (osBody (osCfg m))
 
 end
 end LeanVM.Guest.B1.Whir

@@ -8,7 +8,8 @@ Merkle openings phase by phase (`stream.bin`, `merkle_phases.bin`: the `verifier
 mutates every fixture and runs, on the honest proof and on every mutation,
 
   * the Lean verifier, `lake exe leanvm-verify` (cli/LeanvmVerify.lean): the statement's verifier
-    compiled, on the structured files, or `Proof.fromBytes` then that verifier on a wire proof;
+    compiled, on the structured files, or `Proof.fromBytes` then that verifier on a wire proof, in
+    `--batch` processes of consecutive cases (a case a batch leaves without a verdict runs alone);
   * the Rust verifier, scripts/rust-verifier-cli (`verifier::verify_execution` of leanVM's
     `crates/verifier`, the deployed one, after `Proof::from_bytes` on a wire proof), in one
     `--batch` process.
@@ -70,6 +71,7 @@ import argparse
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -85,7 +87,7 @@ from proofio import batch, limit, parse_phases, parse_wire, u32
 
 ROOT = Path(__file__).resolve().parent.parent
 LEAN_EXE = ROOT / ".lake" / "build" / "bin" / "leanvm-verify"
-RUST_EXE = ROOT / "scripts" / "rust-verifier-cli" / "target" / "release" / "leanvm-rust-verify"
+RUST_EXE = ROOT / "scripts" / "target" / "release" / "leanvm-rust-verify"
 
 
 # The honest proof's mutation positions ----------------------------------------------------------
@@ -402,6 +404,37 @@ def run_lean(exe: Path, paths: list, memory: int, timeout: int) -> tuple:
     return verdict, message, elapsed
 
 
+def run_lean_batch(exe: Path, cases: list, memory: int, timeout: int) -> None:
+    """`run_lean` on each case, the cases in one `leanvm-verify --batch` process: the start (the
+    executable's module initialization) paid once. A case the batch leaves without a verdict (a
+    crash, the batch's time out) runs again alone, as do the cases after it."""
+    text = "".join("\t".join(map(str, case["paths"])) + "\n" for case in cases)
+    try:
+        run = subprocess.run([str(exe), "--batch"], input=text, capture_output=True, text=True,
+                             timeout=timeout * len(cases), preexec_fn=limit(memory))
+        lines, stderr = run.stdout.splitlines(), run.stderr
+    except subprocess.TimeoutExpired:
+        lines, stderr = [], ""
+    # what each case printed on standard error, after its `case <n>` line
+    parts = re.split(r"^case (\d+)\n", stderr, flags=re.M)
+    errors = {int(parts[k]): parts[k + 1] for k in range(1, len(parts), 2)}
+    for index, case in enumerate(cases):
+        if index >= len(lines):
+            case["lean"], case["lean_message"], case["lean_time"] = run_lean(exe, case["paths"], memory, timeout)
+            continue
+        message, _, milliseconds = lines[index].rpartition("\t")
+        if message == "verification succeeded":
+            verdict = "accept"
+        elif message == "verification failed":
+            verdict = "reject"
+        else:
+            verdict = "crash"
+        error = errors.get(index, "")
+        if "PANIC" in error:
+            message += f" [Lean panic: {error.strip()[-300:]}]"
+        case["lean"], case["lean_message"], case["lean_time"] = verdict, message, int(milliseconds or 0) / 1000
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("fixtures", type=Path, help="directory of fixtures (tests/fixtures/verifier)")
@@ -469,18 +502,20 @@ def main() -> None:
 
         done = Counter()
 
-        def lean_job(case):
-            case["lean"], case["lean_message"], case["lean_time"] = run_lean(
-                arguments.lean_exe, case["paths"], arguments.memory_gb, arguments.timeout)
-            done["lean"] += 1
-            agree = "ok" if case["lean"] == case["rust"] or {case["lean"], case["rust"]} <= {"reject", "panic", "crash"} else "DIFFER"
-            print(f"[{done['lean']}/{len(cases)}] {case['fixture']} #{case['index']} {case['category']}: "
-                  f"{case['label']}: Lean {case['lean']} ({case['lean_time']:.1f} s), Rust {case['rust']} "
-                  f"{case['rust_reason']} [{agree}]", file=sys.stderr, flush=True)
+        def lean_job(chunk):
+            run_lean_batch(arguments.lean_exe, chunk, arguments.memory_gb, arguments.timeout)
+            for case in chunk:
+                done["lean"] += 1
+                agree = "ok" if case["lean"] == case["rust"] or {case["lean"], case["rust"]} <= {"reject", "panic", "crash"} else "DIFFER"
+                print(f"[{done['lean']}/{len(cases)}] {case['fixture']} #{case['index']} {case['category']}: "
+                      f"{case['label']}: Lean {case['lean']} ({case['lean_time']:.1f} s), Rust {case['rust']} "
+                      f"{case['rust_reason']} [{agree}]", file=sys.stderr, flush=True)
 
+        # Batches of consecutive cases, four per job, so that the jobs stay busy to the end.
+        size = max(1, -(-len(cases) // (4 * arguments.jobs)))
         start = time.monotonic()
         with ThreadPoolExecutor(arguments.jobs) as pool:
-            futures = [pool.submit(lean_job, case) for case in cases]
+            futures = [pool.submit(lean_job, cases[k:k + size]) for k in range(0, len(cases), size)]
             for future in futures:
                 future.result()
         lean_time = time.monotonic() - start

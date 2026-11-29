@@ -24,6 +24,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_pad»
 import LeanVM.Guest.Data.ValNames.«da_verify»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
@@ -36,17 +38,17 @@ open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam resOk idx
 
 /-- **`da_pad`'s gap at an instance**: `g^k`, `k < DA_MAX_ROWS`. -/
 def DaPadQ (J : Inst) : Prop :=
-  ∀ σ bufs kids, J.t = .node name% «da_pad» σ bufs kids → ∃ k, k < guest_const% DA_MAX_ROWS ∧
+  ∀ σ bufs kids, J.t = .node fn_idx% «da_pad» σ bufs kids → ∃ k, k < guest_const% DA_MAX_ROWS ∧
     σ (.n (val% «da_pad» "gap_g")) = Protocol.Verifier.gen ^ k
 
 /-- `da_verify` calls `da_pad` at its rows' roots, its blob count and its gap. -/
-theorem dv_pad_sites : Res.sitesB (fun f args rets ↦ f != name% «da_pad» ||
+theorem dv_pad_sites : Res.sitesB (fun f args rets ↦ f != fn_idx% «da_pad» ||
     (args == [.n (val% «da_verify» "roots"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "gap_g")] && rets == [])) (fn% «da_verify»).body = true := by
   decide +kernel
 
 theorem dv_shape : B1.stmtsEqb (fn% «da_verify»).body (B1.Da.dvP ⧺ [.ret [.n (val% «da_verify» "s11#0"),
       .n (val% «da_verify» "s11#0[1]"), .n (val% «da_verify» "s11#0[2]")]]) = true ∧
-    B1.Da.dvP.all Stmt.flat = true ∧ B1.Main.hasCall B1.Da.dvP "da_padding" [.n (val% «da_verify» "n_blob_g")]
+    B1.Da.dvP.all Stmt.flat = true ∧ B1.Main.hasCall B1.Da.dvP fn_idx% «da_padding» [.n (val% «da_verify» "n_blob_g")]
       [.n (val% «da_verify» "gap_g")] = true ∧
     (fn% «da_pad»).loop = false := by
   decide +kernel
@@ -54,7 +56,7 @@ theorem dv_shape : B1.stmtsEqb (fn% «da_verify»).body (B1.Da.dvP ⧺ [.ret [.n
 /-- **`da_verify`'s blob count and gap at an instance**: `g^n` and `g^(DA_MAX_ROWS - n)`, `1 ≤ n ≤ DA_MAX_ROWS`, by
 `da_padding`'s meaning. -/
 theorem daV_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node name% «da_verify» σ bufs kids) :
+    {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «da_verify» σ bufs kids) :
     ∃ n, 1 ≤ n ∧ n ≤ guest_const% DA_MAX_ROWS ∧
       σ (.n (val% «da_verify» "n_blob_g")) = Protocol.Verifier.gen ^ n ∧
       σ (.n (val% «da_verify» "gap_g")) = Protocol.Verifier.gen ^ (guest_const% DA_MAX_ROWS - n) := by
@@ -85,18 +87,18 @@ theorem daPadQ_step {r : Ref} (hr : r.Ok) :
   have hJv := hval hct
   rw [hJt] at hJv
   obtain ⟨fn, hfn, hpar, -⟩ := hJv
-  have hcf : c.f = name% «da_pad» := by rw [← hname, hJt]; rfl
+  have hcf : c.f = fn_idx% «da_pad» := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   obtain rfl : fn = fn% «da_pad» := Option.some.inj (hfn.symm.trans B1.Da.find_da_pad)
   obtain ⟨hbody, hflat, hpd, hpl⟩ := dv_shape
   -- the caller is `da_verify`
-  have hmem : (name% «da_pad», name% «da_verify») ∈ Res.termCallers := by decide
+  have hmem : (fn_idx% «da_pad», fn_idx% «da_verify») ∈ Res.termCallers := by decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
   have hnI := B1.Da.fn_name_of_find hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
-  have hdv : fI = name% «da_verify» := by
+  have hdv : fI = fn_idx% «da_verify» := by
     rcases hcal with h | ⟨h, hl⟩
     · rw [← hnI, h]
     · exfalso

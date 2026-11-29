@@ -4,7 +4,7 @@ the check without calls leaves uncovered), with the inference's index rules (`id
 residuals of a family the honest instances make true (`CoreMode.resFam`, sound in `EndExecCoreRes.lean`).
 
 `extend(out, why, S)` adds them to `callc.results()`'s."""
-import os, re, sys, collections
+import os, re, sys, time, collections, contextlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import infer as I  # noqa: E402
@@ -19,19 +19,55 @@ FEATURES = {'ptr', 'pfr', 'idx', 'rules'}
 VT_FEATS = {k: tuple(FEATURES | s for s in v) for k, v in R.table('FEATURES').items()}
 
 
+# The core IR's blocks and statements, nested ones included, by `id`: they live as long as the process, so a result
+# of a block or statement of theirs is kept by its `id` (`top_atoms`, `has_ret`), each asked of them many times.
+_KEPT = None
+_TOP, _RET = {}, {}
+
+
+def _kept():
+    global _KEPT
+    if _KEPT is None:
+        _KEPT = set()
+
+        def block(b):
+            _KEPT.add(id(b))
+            for s in b:
+                _KEPT.add(id(s))
+                if s[0] == 'ite':
+                    block(s[2])
+                    block(s[3])
+                elif s[0] == 'match':
+                    for arm in s[2]:
+                        block(arm)
+        for _, body in I.CORE.values():
+            block(body)
+    return _KEPT
+
+
 def top_atoms(body):
     """`Res.topAtoms`: the top-level atoms before the first statement that may return."""
+    hit = _TOP.get(id(body))
+    if hit is not None:
+        return list(hit)
     out = []
     for s in body:
         if s[0] == 'a':
             out.append(s[1])
         elif s[0] == 'ret' or has_ret(s):
             break
+    if id(body) in _kept():
+        _TOP[id(body)] = tuple(out)
     return out
 
 
 def has_ret(s):
-    return not heapc.noret(s)
+    hit = _RET.get(id(s))
+    if hit is None:
+        hit = not heapc.noret(s)
+        if id(s) in _kept():
+            _RET[id(s)] = hit
+    return hit
 
 
 def rc_bound(atoms, v):
@@ -42,12 +78,38 @@ def rc_bound(atoms, v):
             consts[a[1]] = a[2]
     for a in atoms:
         if a[0] == 'rangeCheck' and a[1] == v:
-            c = consts.get(a[5])
-            if c is None or c[1] != 0 or c[0] not in I.POWS:
-                return None
-            e = I.POWS[c[0]]
-            return e + 1 if e + 1 <= 2 ** 33 else None
+            return _rc_of(consts, a)
     return None
+
+
+def _rc_of(consts, a):
+    """`rc_bound`'s answer at its first range check `a`."""
+    c = consts.get(a[5])
+    if c is None or c[1] != 0 or c[0] not in I.POWS:
+        return None
+    e = I.POWS[c[0]]
+    return e + 1 if e + 1 <= 2 ** 33 else None
+
+
+_RCB = {}
+
+
+def rc_bound_top(body, v):
+    """`rc_bound(top_atoms(body), v)`, the atoms' first constants and range checks indexed once for a core IR block
+    (`_kept`)."""
+    if id(body) not in _kept():
+        return rc_bound(top_atoms(body), v)
+    t = _RCB.get(id(body))
+    if t is None:
+        consts, first = {}, {}
+        for a in top_atoms(body):
+            if a[0] == 'const' and a[1] not in consts:
+                consts[a[1]] = a[2]
+            elif a[0] == 'rangeCheck' and a[1] not in first:
+                first[a[1]] = a
+        t = _RCB[id(body)] = (consts, first)
+    a = t[1].get(v)
+    return None if a is None else _rc_of(t[0], a)
 
 
 def exp_diff(atoms, x):
@@ -141,6 +203,23 @@ def exp_m(atoms, f, x):
     return pow_of(_consts(atoms).get(x))
 
 
+def _by_fn(f):
+    """`f(k, ...)`, a function of the core IR and the rule files alone, found once for each arguments."""
+    memo = {}
+
+    def g(*args):
+        try:
+            return memo[args]
+        except KeyError:
+            r = memo[args] = f(*args)
+            return r
+        except TypeError:
+            return f(*args)
+    g.__doc__ = f.__doc__
+    return g
+
+
+@_by_fn
 def addr_bound(k, x):
     """`e(x) < expM + 1` (`addr`)."""
     M = exp_m(top_atoms(I.CORE[k][1]), EXP_FUEL, x)
@@ -155,6 +234,7 @@ def expq0(k, x):
     return next((b for f, v, b in EXP_VALS if f == k and v == x), None)
 
 
+@_by_fn
 def expq_bound(k, x):
     """`CoreMode.expQB`: `expq0`, or the first top-level atom defining `x` of a product `x = a·w` of such a value `a`
     and a constant `g^c` (bound plus `c`) or a copy of such a value."""
@@ -289,6 +369,7 @@ def neg_pair(body, k, x, v, off, n):
     return False
 
 
+@_by_fn
 def arm_m(k, c, x):
     """`CoreMode.armM`: `x`'s exponent bound in the arm `c ≠ 0` takes: a range check's `N - 1`, else `exp_m`."""
     at = nz_atoms(c, I.CORE[k][1])
@@ -296,11 +377,24 @@ def arm_m(k, c, x):
     return N - 1 if N is not None else exp_m(at, EXP_FUEL, x)
 
 
+_EXPM = {}
+
+
+def exp_m_top(body, x):
+    """`exp_m(top_atoms(body), EXP_FUEL, x)`, a core IR block's (`_kept`) found once."""
+    if id(body) not in _kept():
+        return exp_m(top_atoms(body), EXP_FUEL, x)
+    key = (id(body), x)
+    if key not in _EXPM:
+        _EXPM[key] = exp_m(top_atoms(body), EXP_FUEL, x)
+    return _EXPM[key]
+
+
 def top_prod(body, bs):
     """`CoreMode.topProd`: `Σ a·M` over the bases `(x, a)`, `M` the bound the top-level atoms give (`exp_m`)."""
     t = 0
     for x, a in bs:
-        M = exp_m(top_atoms(body), EXP_FUEL, x)
+        M = exp_m_top(body, x)
         if M is None:
             return None
         t += a * M
@@ -353,7 +447,7 @@ def res_fam(k, r, G):
         x, n = r[1][1], r[2][1]
         if not n < CAPE:
             return False
-        N = rc_bound(top_atoms(body), x)
+        N = rc_bound_top(body, x)
         if N is not None and N <= n:
             return True
         if any(x2 == x and m <= n for x2, m in callc.top_sels(body)):
@@ -385,7 +479,7 @@ def res_fam(k, r, G):
         if any(x == c[0][0][0] and m + c[1] <= n for x, m in callc.top_sels(body)):
             return True
         # `rc` likewise: `x` range checked against `g^(N - 1)`, `N + c <= n`
-        N = rc_bound(top_atoms(body), c[0][0][0])
+        N = rc_bound_top(body, c[0][0][0])
         if N is not None and N + c[1] <= n:
             return True
         B = expq_bound(k, c[0][0][0])
@@ -538,6 +632,7 @@ def sel_facts(EM):
     return base, fact
 
 
+@_by_fn
 def tab_of(k, x):
     """`CoreMode.tabOf`: `x` loaded at offset `0` through a top-level product `T·J`, `J` range checked below `g^N`:
     `(T, J, N)`."""
@@ -699,9 +794,14 @@ def val_exp(body, v, lo, hi):
     return const_exp(v, lo, hi, spine_atoms(body)) or arm_exp(v, lo, hi, body)
 
 
+def param_exp(L, k, params, v, lo, hi):
+    """`CoreMode.paramExpB`: `v` is a parameter of `k` whose own carried bound in `L` is within `lo, hi`."""
+    return any(g == k and p < len(params) and params[p] == v and lo <= lo2 and hi2 <= hi for g, p, lo2, hi2 in L)
+
+
 def carry_misses(L):
     """`CoreMode.carryExpB` over the whole program: the call sites of a listed `(callee, parameter, lo, hi)` whose argument
-    its caller does not pin so."""
+    its caller neither pins so nor carries so from its own parameter."""
     out = []
     for k, (params, body) in sorted(I.CORE.items()):
         for s in I.stmts(body):
@@ -709,7 +809,8 @@ def carry_misses(L):
                 [(f, s[3]) for f in s[2]] if s[0] == 'dispatch' else []
             for f, args in sites:
                 for g, p, lo, hi in L:
-                    if g == f and not (p < len(args) and val_exp(body, args[p], lo, hi)):
+                    if g == f and not (p < len(args) and (val_exp(body, args[p], lo, hi) or
+                                                           param_exp(L, k, params, args[p], lo, hi))):
                         out.append((k, f, p))
     return out
 
@@ -729,6 +830,56 @@ def leaf_candidates():
                   (heap.Fn(k).run().fail is not None or (k in S and S[k]['postP']) or callc.has_fa(I.CORE[k][1])))
 
 
+def feature_sets(k, saved):
+    """The feature sets `k`'s certificate is solved under, in order: these features, then the check with calls' own
+    (`saved`: `ptr`, `pfr`), then the arms' growing blocks (`armblock`, `ab`), each with residuals of families; `nohs`:
+    no upper bound met by its next's fact, whose residual is of no family; a dispatch's returned pointer (`retP`,
+    `retM`: `vp`) with a loop's runs at its conditional entry (`callIfR`); then its rule file's."""
+    return (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'jt'},
+            FEATURES | {'dup', 'nohs'}, FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ())
+
+
+@contextlib.contextmanager
+def hooked():
+    """`callc`'s solver with the families' hooks (a strided table's reads, the selectors', exponents' and each
+    function's own facts) and these features; yields the features before, which it restores."""
+    import callc
+    saved = set(I.F)
+    I.F.clear()
+    I.F.update(FEATURES)
+    EM = callc._em()
+    base, EM.Solver.pt = cs_reads(EM)
+    basef, EM.Solver.fact = sel_facts(EM)
+    _, EM.Solver.fact = expq_facts(EM)
+    _, EM.Solver.fact = fn_facts(EM)
+    try:
+        yield saved
+    finally:
+        I.F.clear()
+        I.F.update(saved)
+        EM.Solver.pt = base
+        EM.Solver.fact = basef
+
+
+def solve(k, saved, f):
+    """`f()` under `k`'s feature sets in turn (`feature_sets`), inside `hooked`: `(its value, None)` at the first that
+    raises no `callc.No`, else `(None, the first failure)`."""
+    import callc
+    err = None
+    try:
+        for feats in feature_sets(k, saved):
+            I.F.clear()
+            I.F.update(feats)
+            try:
+                return f(), None
+            except callc.No as e:
+                err = err or e
+    finally:
+        I.F.clear()
+        I.F.update(FEATURES)
+    return None, err
+
+
 def extend(out, why, S, verbose=False):
     """`callc`'s results, with the bodies it closes only with residuals of families."""
     import callc
@@ -741,33 +892,40 @@ def extend(out, why, S, verbose=False):
     _, EM.Solver.fact = expq_facts(EM)
     _, EM.Solver.fact = fn_facts(EM)
     got, lost = {}, collections.Counter()
-    def one(k):
-        # these features, then the check with calls' own (`ptr`, `pfr`), then the arms' growing blocks
-        # (`armblock`, `ab`), each with residuals of families; `nohs`: no upper bound met by its next's fact, whose
-        # residual is of no family; a dispatch's returned pointer (`retP`, `retM`: `vp`) with a loop's runs at its
-        # conditional entry (`callIfR`)
-        r, err = None, None
-        for feats in (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'jt'},
-                      FEATURES | {'dup', 'nohs'}, FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ()):
-            I.F.clear()
-            I.F.update(feats)
-            try:
-                r = callc.infer_one(k, S, allow=lambda k, res: res_ok(k, res, S))
-                break
-            except callc.No as e:
-                err = err or e
+
+    def tries(k):
+        return feature_sets(k, saved)
+
+    def attempt(ki):
+        # candidate `k` at its `i`-th feature set: its result or why not, and the seconds it took
+        k, i = ki
+        t = time.monotonic()
         I.F.clear()
-        I.F.update(FEATURES)
-        if r is not None:
-            r['text'] = callc.ldata(k, r)
-        return r, err
+        I.F.update(tries(k)[i])
+        try:
+            r = callc.infer_one(k, S, allow=lambda k, res: res_ok(k, res, S))
+        except callc.No as e:
+            return None, e, time.monotonic() - t
+        finally:
+            I.F.clear()
+            I.F.update(FEATURES)
+        r['text'] = callc.ldata(k, r)
+        return r, None, time.monotonic() - t
     try:
         cands = [k for k in callc.candidates() if k not in out] + [k for k in leaf_candidates() if k not in out]
         callc.fa_past_all(cands)
-        # each candidate on its own, in worker processes (`pmap.py`)
-        for k, (r, err) in zip(cands, pmap(one, cands)):
+        # each candidate at its first feature set, then each one left open at each of its others (the slowest
+        # candidates' first, by their first attempt, so that the longest attempts do not start last), every attempt on
+        # its own in a worker process (`pmap.py`); a candidate takes its first attempt that closes it, as if tried in turn
+        att = {(k, 0): x for k, x in zip(cands, pmap(attempt, [(k, 0) for k in cands]))}
+        left = sorted((k for k in cands if att[(k, 0)][0] is None), key=lambda k: -att[(k, 0)][2])
+        rest = [(k, i) for k in left for i in range(1, len(tries(k)))]
+        att.update(zip(rest, pmap(attempt, rest)))
+        for k in cands:
+            xs = [att[(k, i)] for i in range(len(tries(k))) if (k, i) in att]
+            r = next((r for r, _, _ in xs if r is not None), None)
             if r is None:
-                lost[str(err).split(':')[0]] += 1
+                lost[str(xs[0][1]).split(':')[0]] += 1
                 continue
             got[k] = r
     finally:
@@ -781,3 +939,6 @@ def extend(out, why, S, verbose=False):
         print('calls with residuals: %d of %d candidates' % (len(got), len(cands)), dict(lost.most_common()))
     return got
 
+
+# the core IR's blocks listed at import, before any worker process forks (`pmap.py`)
+_kept()

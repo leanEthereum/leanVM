@@ -67,7 +67,7 @@ def piOfW (osW : ℕ → ℕ → List E → List E → List E × List (List Open
 
 /-- `open_stacked`'s witness function at the frame map `V`. -/
 def vsOsW (rd : Reader) (V : FrameMap) : ℕ → ℕ → List E → List E → List E × List (List Opening) :=
-  fun m r args rets ↦ B1.Whir.open_stacked_osW rd m r (V (B1.Whir.openNames.getD m "") args rets) V
+  fun m r args rets ↦ B1.Whir.open_stacked_osW rd m r (V (B1.Whir.openNames.getD m 0) args rets) V
 
 /-- **The child proof `verify_sub` checks**, read off its valuation, the memory and the frame
 map. -/

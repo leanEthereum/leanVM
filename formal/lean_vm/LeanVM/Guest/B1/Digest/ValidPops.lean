@@ -31,7 +31,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 variable {P : Core.Program} {rd : Reader}
 
 /-- **A valid node's body holds at its own valuation.** -/
-theorem valid_holds {f : String} {σ : Val} {bufs : List ℕ} {ks : List Tree} {args rets : List E}
+theorem valid_holds {f : FnId} {σ : Val} {bufs : List ℕ} {ks : List Tree} {args rets : List E}
     (h : (Memory.Tree.node f σ bufs ks).Valid P rd args rets) :
     ∃ fn, P.find? f = some fn ∧ fn.params.map σ = args ∧
       Stmt.HoldsList (P.Rel rd) rd σ fn.body False (fun rs => rs = rets) := by
@@ -108,7 +108,7 @@ theorem atomsRet_eq : ∀ {body : List Stmt} {as : List Atom} {vs : List V},
     · exact absurd h (by simp)
 
 /-- **A valid tree of a function whose body is atoms then a return** pops its atoms' entries. -/
-theorem valid_pops_atomsRet {f : String} {fn : Fn} {as : List Atom} {vs : List V} (hf : P.find? f = some fn)
+theorem valid_pops_atomsRet {f : FnId} {fn : Fn} {as : List Atom} {vs : List V} (hf : P.find? f = some fn)
     (hs : atomsRet fn.body = some (as, vs)) {t : Tree} {args rets : List E} (hn : t.name = f)
     (hv : t.Valid P rd args rets) :
     ∃ σ : Val, fn.params.map σ = args ∧ vs.map σ = rets ∧ (∀ a ∈ as, a.Holds rd σ) ∧
@@ -137,7 +137,7 @@ theorem valid_pops_atomsRet {f : String} {fn : Fn} {as : List Atom} {vs : List V
 
 /-- **A valid tree of a `mul_range` helper of atoms** (`loopShape`) at the counter `x`: at a valuation of its atoms
 with the counter `x`, it pops its atoms' entries, then, while `x·g ≠ N`, a valid tree's at `x·g`. -/
-theorem valid_pops_loop {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) (hok : loopShape fn f = true)
+theorem valid_pops_loop {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) (hok : loopShape fn f = true)
     {t : Tree} {x : E} {ps rets : List E} (hn : t.name = f) (hv : t.Valid coreProgram rd (x :: ps) rets) :
     ∃ σ : Val, σ (V.n 0) = x ∧ fn.params.tail.map σ = ps ∧ (∀ a ∈ loopAtoms fn, a.Holds rd σ) ∧
       ((x * gen + ps.headD 0 = 0 ∧ t.pops coreProgram rd = (loopAtoms fn).flatMap (Atom.pops rd σ)) ∨
@@ -254,7 +254,7 @@ theorem splice_flatten {σ : Val} : ∀ (es : List Ev) (ks : List (List Pop)), (
           (by simpa [calls, Ev.call?] using hl), List.flatten_cons]
 
 /-- **A valid node whose body has no witness hint** pops its callees' entries in call order. -/
-theorem valid_pops_noWit {f : String} {fn : Fn} (hf : P.find? f = some fn) (hb : Stmt.noWitList fn.body = true)
+theorem valid_pops_noWit {f : FnId} {fn : Fn} (hf : P.find? f = some fn) (hb : Stmt.noWitList fn.body = true)
     {σ : Val} {bufs : List ℕ} {ks : List Tree} {args rets : List E}
     (hv : (Memory.Tree.node f σ bufs ks).Valid P rd args rets) :
     (Memory.Tree.node f σ bufs ks).pops P rd = (Tree.popsKids P rd ks).flatten := by

@@ -92,13 +92,39 @@ open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.B2C
 
 @[expose] public section
 
+/-- The signature of function `j` among `l`, the first with its index (`sigIn_eq`), by the recursor and
+`Nat.beq`, which the kernel reduces without the instances of `BEq`. -/
+def sigIn (l : List (ℕ × Sig)) (j : ℕ) : Sig :=
+  List.rec (motive := fun _ ↦ Sig) Sig.none (fun p _ r ↦ bif Nat.beq p.1 j then p.2 else r) l
+
+/-- Whether `l` names function `j` (`hasSig_eq`), as `sigIn`. -/
+def hasSig (l : List (ℕ × Sig)) (j : ℕ) : Bool := List.rec (motive := fun _ ↦ Bool) false (fun p _ r ↦ Nat.beq p.1 j || r) l
+
+theorem sigIn_eq (l : List (ℕ × Sig)) (j : ℕ) :
+    sigIn l j = match l.find? (·.1 == j) with
+      | some p => p.2
+      | none => Sig.none := by
+  induction l with
+  | nil => rfl
+  | cons p l ih =>
+    show (bif Nat.beq p.1 j then p.2 else sigIn l j) = _
+    have h : Nat.beq p.1 j = (p.1 == j) := Bool.eq_iff_iff.mpr (by simp only [Nat.beq_eq, beq_iff_eq])
+    rw [ih, List.find?_cons, h]
+    cases p.1 == j <;> rfl
+
+theorem hasSig_eq (l : List (ℕ × Sig)) (j : ℕ) : hasSig l j = l.any (·.1 == j) := by
+  induction l with
+  | nil => rfl
+  | cons p l ih =>
+    show (Nat.beq p.1 j || hasSig l j) = _
+    have h : Nat.beq p.1 j = (p.1 == j) := Bool.eq_iff_iff.mpr (by simp only [Nat.beq_eq, beq_iff_eq])
+    rw [ih, List.any_cons, h]
+
 /-- The context of the functions `l`, by index with their signatures, the jump table `jt` and
 the semantic relations `sem`: a function's view of the program. -/
 def Glob.ofSigs (l : List (ℕ × Sig)) (jt : Trie ℕ) (sem : ℕ → Core.Reader → List LeanVM.Parameters.E → Prop) :
     Glob :=
-  ⟨fun j ↦ match l.find? (·.1 == j) with
-    | some p => p.2
-    | none => Sig.none, fun j ↦ l.any (·.1 == j), jt, sem⟩
+  ⟨fun j ↦ sigIn l j, fun j ↦ hasSig l j, jt, sem⟩
 
 /-- A certificate with the powers of `g` `p` as its executor's. -/
 def Cert.withPows (C : Cert) (p : PowTree) : Cert :=
@@ -123,11 +149,11 @@ theorem restrict_ofSigs {G : Glob} {l : List (ℕ × Sig)} {jt : Trie ℕ}
   have hqb := List.find?_some hq
   have hqk : q.1 = p.1 := beq_iff_eq.mp hqb
   refine ⟨?_, ?_⟩
-  · show G.sig p.1 = (match l.find? (·.1 == p.1) with | some p => p.2 | none => Sig.none)
-    rw [hq, ← hqk]
+  · show G.sig p.1 = sigIn l p.1
+    rw [sigIn_eq, hq, ← hqk]
     exact (hl q (List.mem_of_find?_eq_some hq)).1
-  · show G.good p.1 = l.any (·.1 == p.1)
-    rw [(hl p hp).2, List.any_eq_true.mpr ⟨p, hp, beq_self_eq_true p.1⟩]
+  · show G.good p.1 = hasSig l p.1
+    rw [hasSig_eq, (hl p hp).2, List.any_eq_true.mpr ⟨p, hp, beq_self_eq_true p.1⟩]
 
 @[simp] theorem Glob.restrict_jt (G : Glob) (cs : List ℕ) : (G.restrict cs).jt = G.jt := rfl
 

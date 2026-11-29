@@ -48,9 +48,9 @@ theorem flatMap_range_pairs {α : Type} (f : ℕ → List α) {odd : ℕ} (hodd 
 
 /-- **`opening_queries` at level 0 is `CompleteAtEP`**: it pops its queries' entries in order, by a
 tree of exactly its bound. -/
-theorem oqMain1_completeAtEP (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ)
+theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
     {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) (hb1 : s.base = 1) {cd odd : ℕ} (hcd : 1 ≤ cd)
-    (hodd : odd ≤ 1) {name loop : String} {fm fl : Fn}
+    (hodd : odd ≤ 1) {name loop : FnId} {fm fl : Fn}
     (hfm : coreProgram.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT s loop)
     (hfl : coreProgram.find? loop = some fl) (hpl : fl.params = oqLoopParams)
@@ -147,9 +147,9 @@ theorem oqMain1_completeAtEP (fs : String → ℕ) (cert : String → V → ℕ)
 
 /-- **`opening_queries` deeper is `CompleteAtEP`**: it pops its queries' entries in order, by a
 tree of exactly its bound. -/
-theorem oqMain0_completeAtEP (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ)
+theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
     {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) (hb0 : s.base = 0) {cd : ℕ} (hcd : 1 ≤ cd)
-    {name loop : String} {fm fl : Fn}
+    {name loop : FnId} {fm fl : Fn}
     (hfm : coreProgram.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT s loop)
     (hfl : coreProgram.find? loop = some fl) (hpl : fl.params = oqLoopParams)

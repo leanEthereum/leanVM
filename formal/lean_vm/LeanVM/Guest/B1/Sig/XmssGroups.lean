@@ -74,7 +74,7 @@ theorem sum_range_58 {M : Type} [AddCommMonoid M] (g : Nat → M) :
 theorem lx_digitSum_total (K : Nat → Nat) :
     ∑ p ∈ Finset.range 15, digitSum (K p) (lxN p) = ∑ i ∈ Finset.range 58, lxDigit K i := by
   rw [sum_range_58, Finset.sum_range_succ]
-  congr 1
+  refine congrArg₂ (· + ·) ?_ ?_
   · apply Finset.sum_congr rfl
     intro p hp
     have hp' : p < 14 := Finset.mem_range.mp hp

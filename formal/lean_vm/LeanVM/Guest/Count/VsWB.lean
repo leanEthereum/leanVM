@@ -2,7 +2,7 @@
   LeanVM.Guest.Count.VsWB
 
   `verify_tables`' and the terminal's weight bounds at the deployed instance (`B1.VerifySub.vtWB`,
-  `termWB` at `Count.vsWords`), by the kernel, through the search tree's lookups: `kcVtW`,
+  `termWB` at `Count.vsWords`), by the kernel, through the lookups by index: `kcVtW`,
   `kcTermW` (`Count/VsCountData`).
 -/
 
@@ -13,6 +13,7 @@ public import LeanVM.Guest.Count.VsWords
 public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.Count.StaticV
 public import LeanVM.Guest.Count.VsCountData
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 
@@ -20,14 +21,14 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 
 @[expose] public section
 
-/-- `kuSB`, by the tree where it has the name. -/
-noncomputable def kuSBFast (op : Opcode) (f : String) : ℕ :=
+/-- `kuSB`, by core index. -/
+noncomputable def kuSBFast (op : Opcode) (f : FnId) : ℕ :=
   match wNameIdx f with
   | some j => kuSBJ op j
   | none => kuSB op f
 
-/-- `kuSK`, by the tree where it has the name. -/
-noncomputable def kuSKFast (op : Opcode) (f : String) : ℕ :=
+/-- `kuSK`, by core index. -/
+noncomputable def kuSKFast (op : Opcode) (f : FnId) : ℕ :=
   match wNameIdx f with
   | some j => kuSKJ op j
   | none => kuSK op f
@@ -46,10 +47,10 @@ theorem kuSKFast_eq : kuSKFast = kuSK := by
   · rfl
   · dsimp only; rw [kuSK_idx (wNameIdx_spec h)]
 
-/-- The xmss arm's frame weights, by the tree where the frame has the name (`main_loop2` aside). -/
-noncomputable def ωArmFast (op : Opcode) (f : String) : ℕ :=
+/-- The xmss arm's frame weights, by the frame's core index (`main_loop2` aside). -/
+noncomputable def ωArmFast (op : Opcode) (f : FnId) : ℕ :=
   match wNameIdx f with
-  | some j => if f = name% main_loop2 then B2C.ωArm B2C.xmssArmC op f
+  | some j => if f = fn_idx% main_loop2 then B2C.ωArm B2C.xmssArmC op f
       else (B2C.plumbOf (j + 1)).pmax.getD (B2C.opIdx op) 0
   | none => B2C.ωArm B2C.xmssArmC op f
 
@@ -66,7 +67,7 @@ theorem ωArmFast_eq : ωArmFast = B2C.ωArm B2C.xmssArmC := by
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 40000000 in
 /-- **`verify_tables`' weight bound at the deployed instance**: its closed form (`vtWeightB_form`) at the
-search tree's lookups. -/
+lookups by index. -/
 theorem vtWB_eq (op : Opcode) : B1.VerifySub.vtWB vsWords op = kcVtW op := by
   refine (vtWeightB_form op).trans ?_
   rw [← ωArmFast_eq, ← kuSBFast_eq, ← kuSKFast_eq]

@@ -40,22 +40,22 @@ open LeanVM.Node LeanVM.Guest.Memory
 /-! ## The statically bounded callees -/
 
 /-- `squeeze_point_from`'s arms, by the stack log `20 .. 30`. -/
-def squeezeNames : List String :=
-  ["squeeze_point_from__L20", "squeeze_point_from__L21", "squeeze_point_from__L22", "squeeze_point_from__L23", "squeeze_point_from__L24", "squeeze_point_from__L25", "squeeze_point_from__L26", "squeeze_point_from__L27", "squeeze_point_from__L28", "squeeze_point_from__L29", "squeeze_point_from__L30"]
+def squeezeNames : List FnId :=
+  [fn_idx% «squeeze_point_from__L20», fn_idx% «squeeze_point_from__L21», fn_idx% «squeeze_point_from__L22», fn_idx% «squeeze_point_from__L23», fn_idx% «squeeze_point_from__L24», fn_idx% «squeeze_point_from__L25», fn_idx% «squeeze_point_from__L26», fn_idx% «squeeze_point_from__L27», fn_idx% «squeeze_point_from__L28», fn_idx% «squeeze_point_from__L29», fn_idx% «squeeze_point_from__L30»]
 
 /-- `bus_grind_check`'s arms, by the push depth's excess `0 .. 13`. -/
-def busGrindNames : List String :=
-  ["bus_grind_check__L0", "bus_grind_check__L1", "bus_grind_check__L2", "bus_grind_check__L3", "bus_grind_check__L4", "bus_grind_check__L5", "bus_grind_check__L6", "bus_grind_check__L7", "bus_grind_check__L8", "bus_grind_check__L9", "bus_grind_check__L10", "bus_grind_check__L11", "bus_grind_check__L12", "bus_grind_check__L13"]
+def busGrindNames : List FnId :=
+  [fn_idx% «bus_grind_check__L0», fn_idx% «bus_grind_check__L1», fn_idx% «bus_grind_check__L2», fn_idx% «bus_grind_check__L3», fn_idx% «bus_grind_check__L4», fn_idx% «bus_grind_check__L5», fn_idx% «bus_grind_check__L6», fn_idx% «bus_grind_check__L7», fn_idx% «bus_grind_check__L8», fn_idx% «bus_grind_check__L9», fn_idx% «bus_grind_check__L10», fn_idx% «bus_grind_check__L11», fn_idx% «bus_grind_check__L12», fn_idx% «bus_grind_check__L13»]
 
 /-- **`verify_sub`'s statically bounded callees** but `g_power_of_word`, `log2_ceil_in_the_exponent`
 and `certify_placement`: the opening message and the two dispatches' arms. -/
-def vsStaticS : List String :=
-  ["opening_message__L1_L1"] ++ squeezeNames ++ busGrindNames
+def vsStaticS : List FnId :=
+  [fn_idx% «opening_message__L1_L1»] ++ squeezeNames ++ busGrindNames
 
 /-- A dispatch's bound: the largest of its arms'. -/
-def armMax (K : String → ℕ) (names : List String) : ℕ := lmax (names.map K)
+def armMax (K : FnId → ℕ) (names : List FnId) : ℕ := lmax (names.map K)
 
-theorem le_armMax (K : String → ℕ) {names : List String} {f : String} (h : f ∈ names) :
+theorem le_armMax (K : FnId → ℕ) {names : List FnId} {f : FnId} (h : f ∈ names) :
     K f ≤ armMax K names :=
   le_lmax (List.mem_map.2 ⟨f, h, rfl⟩)
 
@@ -69,53 +69,53 @@ the terminal's pure callees (`Beqc`,
 `TotalLeOn … LoopPre` fact; and, at the weights `ωv op` (an opcode's instructions per frame), the
 weights interface of `verify_tables` (`vtW`) and the weights of the terminal's callees (`Weqc`, `W15`,
 `Wst`, `Wcs`, `Wrsw`), which bound those two callees' trees (`vtWB`, `termWB`). -/
-structure VsWords (fs : String → ℕ) : Type where
+structure VsWords (fs : FnId → ℕ) : Type where
   Bg : ℕ
-  hg : TotalLe coreProgram fs "g_power_of_word" fun _ ↦ Bg
-  Kst : String → ℕ
+  hg : TotalLe coreProgram fs fn_idx% «g_power_of_word» fun _ ↦ Bg
+  Kst : FnId → ℕ
   hst : ∀ g ∈ vsStaticS, TotalLe coreProgram fs g fun _ ↦ Kst g
   vbg : Tables.VbgWords fs
   vt : Tables.VtWords fs
   B14 : ℕ
-  hl14 : TotalLeOn coreProgram fs name% «ring_switch_target_loop0» (fun a ↦ a.getD 0 0 = 1) fun _ ↦
+  hl14 : TotalLeOn coreProgram fs fn_idx% «ring_switch_target_loop0» (fun a ↦ a.getD 0 0 = 1) fun _ ↦
       B14
   Beqc : ℕ
   K15 : ℕ
   Bcs : ℕ
   Brs : ℕ
-  hEqc : TotalLe coreProgram fs "eq_prefix_chain" fun _ ↦ Beqc
-  hL15 : TotalLeOn coreProgram fs name% «check_opening_terminal_loop0» LoopPre
-    fun a ↦ logG (a.getD 1 0) * K15 + fs name% «check_opening_terminal_loop0»
-  hCsF : ∀ κ' < 31, fs (Tables.lName "column_selector" κ') ≤ Bcs
+  hEqc : TotalLe coreProgram fs fn_idx% «eq_prefix_chain» fun _ ↦ Beqc
+  hL15 : TotalLeOn coreProgram fs fn_idx% «check_opening_terminal_loop0» LoopPre
+    fun a ↦ logG (a.getD 1 0) * K15 + fs fn_idx% «check_opening_terminal_loop0»
+  hCsF : ∀ κ' < 31, fs (Tables.lName columnSelectorS κ') ≤ Bcs
   hrs : RsBound fs Brs
-  ωv : Opcode → String → ℕ
+  ωv : Opcode → FnId → ℕ
   vtW : Tables.VtWeights ωv
   Weqc : Opcode → ℕ
   W15 : Opcode → ℕ
   Wst : Opcode → ℕ
   Wcs : Opcode → ℕ
   Wrsw : Opcode → ℕ
-  hEqcW : ∀ op, WeightLe coreProgram (ωv op) "eq_prefix_chain" fun _ ↦ Weqc op
-  hStW : ∀ op, WeightLe coreProgram (ωv op) "selector_tables" fun _ ↦ Wst op
-  hCsW : ∀ op, ∀ κ' < 31, WeightLe coreProgram (ωv op) (Tables.lName "column_selector" κ')
+  hEqcW : ∀ op, WeightLe coreProgram (ωv op) fn_idx% «eq_prefix_chain» fun _ ↦ Weqc op
+  hStW : ∀ op, WeightLe coreProgram (ωv op) fn_idx% «selector_tables» fun _ ↦ Wst op
+  hCsW : ∀ op, ∀ κ' < 31, WeightLe coreProgram (ωv op) (Tables.lName columnSelectorS κ')
     fun _ ↦ Wcs op
   h15W : ∀ op (rd : Reader) (t : Tree) (args rets : List E),
-      t.name = name% «check_opening_terminal_loop0» →
+      t.name = fn_idx% «check_opening_terminal_loop0» →
     t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-    t.total fs ≤ (32 * K15 + fs name% «check_opening_terminal_loop0») → t.weight (ωv op) ≤ W15 op
-  hrswW : ∀ op (rd : Reader) (t : Tree) (args rets : List E), t.name = "ring_switch_weight" →
+    t.total fs ≤ (32 * K15 + fs fn_idx% «check_opening_terminal_loop0») → t.weight (ωv op) ≤ W15 op
+  hrswW : ∀ op (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «ring_switch_weight» →
     t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-    t.total fs ≤ fs "ring_switch_weight" + lit% termRswChain + Brs → t.weight (ωv op) ≤ Wrsw op
+    t.total fs ≤ fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs → t.weight (ωv op) ≤ Wrsw op
 
 /-! ## The bounds -/
 
 /-- **`verify_tables`' weight bound** at `W.ωv op`. -/
-noncomputable def vtWB {fs : String → ℕ} (W : VsWords fs) (op : Opcode) : ℕ :=
+noncomputable def vtWB {fs : FnId → ℕ} (W : VsWords fs) (op : Opcode) : ℕ :=
   Tables.vtWeightB W.vtW op
 
 /-- **The terminal's weight bound** at `W.ωv op`: its frame's and its calls' (`termWs`). -/
-noncomputable def termWB {fs : String → ℕ} (W : VsWords fs) (op : Opcode) : ℕ :=
-  W.ωv op "check_opening_terminal" + (termWs W.Weqc W.W15 W.Wst W.Wcs W.Wrsw op).sum
+noncomputable def termWB {fs : FnId → ℕ} (W : VsWords fs) (op : Opcode) : ℕ :=
+  W.ωv op fn_idx% «check_opening_terminal» + (termWs W.Weqc W.W15 W.Wst W.Wcs W.Wrsw op).sum
 
 end
 end LeanVM.Guest.B1.VerifySub

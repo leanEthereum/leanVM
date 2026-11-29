@@ -11,8 +11,11 @@ module
 
 public import LeanVM.Guest.B1.Digest.ChildListDefs
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.KernelLit
+meta import LeanVM.Guest.B1.Digest.AtomsLit
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop0»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `child_claim_list_mono`: the checks
@@ -59,11 +62,16 @@ def monoClaimOk (atoms : List Atom) (j gap pc pe : ℕ) (mark : V) : Bool :=
   atoms.any (isLoadAt mark (.n (gap + 2)) j) &&
   (List.range 4).all fun c => atoms.any (isLoadAt (.n (gap + 6 + c)) (.n (gap + 5)) (4 * j + c))
 
-/-- Claim `j`'s eleven atoms, the first claim's at `p0`. -/
-def monoWin (atoms : List Atom) (p0 j : ℕ) : List Atom := (atoms.drop (p0 + 11 * j)).take 11
+/-- Claim `j`'s eleven atoms, the first claim's at `p0`, reached by `dropR`. -/
+noncomputable def monoWin (atoms : List Atom) (p0 j : ℕ) : List Atom :=
+  (B2C.dropR atoms (p0 + 11 * j)).take 11
+
+theorem monoWin_eq (atoms : List Atom) (p0 j : ℕ) :
+    monoWin atoms p0 j = (atoms.drop (p0 + 11 * j)).take 11 := by
+  rw [monoWin, B2C.dropR_eq]
 
 /-- Claims `lo ≤ j < lo + w` of `n` (those from `n` on pass). -/
-def monoRecs (atoms : List Atom) (p0 g0 cov0 ent0 : ℕ) (mark : V) (n lo w : ℕ) : Bool :=
+noncomputable def monoRecs (atoms : List Atom) (p0 g0 cov0 ent0 : ℕ) (mark : V) (n lo w : ℕ) : Bool :=
   (List.range' lo w).all fun j => decide (n ≤ j) ||
     monoClaimOk (monoWin atoms p0 j) j (g0 + 10 * j) (mCov g0 cov0 j) (mEnt g0 ent0 j) mark
 
@@ -82,11 +90,11 @@ def outOk (atoms : List Atom) (rec : V) (off o last w : ℕ) : Bool :=
 /-! ## The frame loops -/
 
 /-- The chain of a frame loop of `m` claims: their cells, `final=0`, from the state `anySt st0`. -/
-def monoSpec (m st0 : ℕ) (atoms : List Atom) : ChainSpec :=
+noncomputable def monoSpec (m st0 : ℕ) (atoms : List Atom) : ChainSpec :=
   ⟨monoMsg 13 m, 0, false, some (anySt st0), keccakBlocks atoms⟩
 
 /-- `monoOk` but the chain's blocks and the claims (`monoOk_of_parts`). -/
-def monoHead (fn : Fn) (f : String) (m st0 cw ew : ℕ) : Bool :=
+noncomputable def monoHead (fn : Fn) (f : FnId) (m st0 cw ew : ℕ) : Bool :=
   loopShape fn f && decide (fn.params.length = 4) &&
     (monoSpec m st0 (loopAtoms fn)).shapeOk &&
     stLoadsOk (loopAtoms fn) (V.n 10) (anySt st0) 0 &&
@@ -103,7 +111,7 @@ def monoHead (fn : Fn) (f : String) (m st0 cw ew : ℕ) : Bool :=
 state, coverage pointer (`.n 11`) and table pointer (`.n 12`) loaded, `m` claims of the walk
 from the hint at `p0`, the next record at offset 15 (state; pointers `cov · g^m` at 28,
 `ent · g^(4m)` at 29, the constants `word cw`, `word ew`). -/
-def monoOk (fn : Fn) (f : String) (m p0 st0 cw ew : ℕ) : Bool :=
+noncomputable def monoOk (fn : Fn) (f : FnId) (m p0 st0 cw ew : ℕ) : Bool :=
   monoHead fn f m st0 cw ew && (monoSpec m st0 (loopAtoms fn)).check (loopAtoms fn) &&
     monoRecs (loopAtoms fn) p0 13 11 12 (.n 3) m 0 m
 
@@ -127,7 +135,7 @@ theorem monoRecs_of_wins {atoms : List Atom} {p0 g0 cov0 ent0 : ℕ} {mark : V} 
 
 /-- **`monoOk` from its parts**: the head, windows of `w` blocks covering the chain, windows of
 `v` claims covering the `m`. -/
-theorem monoOk_of_parts {fn : Fn} {f : String} {m p0 st0 cw ew w W v U : ℕ}
+theorem monoOk_of_parts {fn : Fn} {f : FnId} {m p0 st0 cw ew w W v U : ℕ}
     (hh : monoHead fn f m st0 cw ew = true)
     (hnb : (monoSpec m st0 (loopAtoms fn)).nb ≤ w * W)
     (hb : ∀ i < W, (monoSpec m st0 (loopAtoms fn)).blocksOk (loopAtoms fn) (w * i) w = true)
@@ -143,16 +151,16 @@ theorem monoOk_of_parts {fn : Fn} {f : String} {m p0 st0 cw ew w W v U : ℕ}
 /-! ## `child_claim_list_mono_last__L{k}` -/
 
 /-- The names of `child_claim_list_mono_last`'s specializations, `k ≤ 16`. -/
-def mlNames : List String :=
-  ["child_claim_list_mono_last__L0", "child_claim_list_mono_last__L1",
-   "child_claim_list_mono_last__L2", "child_claim_list_mono_last__L3",
-   "child_claim_list_mono_last__L4", "child_claim_list_mono_last__L5",
-   "child_claim_list_mono_last__L6", "child_claim_list_mono_last__L7",
-   "child_claim_list_mono_last__L8", "child_claim_list_mono_last__L9",
-   "child_claim_list_mono_last__L10", "child_claim_list_mono_last__L11",
-   "child_claim_list_mono_last__L12", "child_claim_list_mono_last__L13",
-   "child_claim_list_mono_last__L14", "child_claim_list_mono_last__L15",
-   "child_claim_list_mono_last__L16"]
+def mlNames : List FnId :=
+  [fn_idx% «child_claim_list_mono_last__L0», fn_idx% «child_claim_list_mono_last__L1»,
+   fn_idx% «child_claim_list_mono_last__L2», fn_idx% «child_claim_list_mono_last__L3»,
+   fn_idx% «child_claim_list_mono_last__L4», fn_idx% «child_claim_list_mono_last__L5»,
+   fn_idx% «child_claim_list_mono_last__L6», fn_idx% «child_claim_list_mono_last__L7»,
+   fn_idx% «child_claim_list_mono_last__L8», fn_idx% «child_claim_list_mono_last__L9»,
+   fn_idx% «child_claim_list_mono_last__L10», fn_idx% «child_claim_list_mono_last__L11»,
+   fn_idx% «child_claim_list_mono_last__L12», fn_idx% «child_claim_list_mono_last__L13»,
+   fn_idx% «child_claim_list_mono_last__L14», fn_idx% «child_claim_list_mono_last__L15»,
+   fn_idx% «child_claim_list_mono_last__L16»]
 
 /-- The state cells `child_claim_list_mono_last__L{k}` loads. -/
 def mlSt (k : ℕ) : List V := anySt (if k = 0 then 4 else 10 * k + 10)
@@ -162,7 +170,7 @@ def mlSt (k : ℕ) : List V := anySt (if k = 0 then 4 else 10 * k + 10)
 def mlEnd (k : ℕ) : ℕ := if k = 0 then 27 else 10 * k + 7
 
 /-- The chain of `child_claim_list_mono_last__L{k}`: the `k` claims' cells, padded. -/
-def mlSpec (k : ℕ) (atoms : List Atom) : ChainSpec :=
+noncomputable def mlSpec (k : ℕ) (atoms : List Atom) : ChainSpec :=
   ⟨monoMsg 6 k, 64 * k, true, some (mlSt k), keccakBlocks atoms⟩
 
 /-- The value `t` of the bound's `MUL`: `cov_end = t · region` (`.n 1`). -/
@@ -175,7 +183,7 @@ def endOf (atoms : List Atom) (ce : V) : Option V :=
 `rec`, the pointers at `rec · g^13` (`.n 4`) and `rec · g^14` (`.n 5`), `k` claims of the walk
 from the hint at 2, the end pointer `cov · g^k` (or `rec[13]`), `t` with `cov_end = t · region`
 range-checked against `limit`, the digest returned. -/
-def mlOk (k : ℕ) (f : Fn) : Bool :=
+noncomputable def mlOk (k : ℕ) (f : Fn) : Bool :=
   decide (f.params = [V.n (valf% «child_claim_list_mono_last» "rec"), V.n (valf% «child_claim_list_mono_last» "region"), V.n (valf% «child_claim_list_mono_last» "mark"), V.n (valf% «child_claim_list_mono_last» "limit_g")]) &&
   match splitBody f.body with
   | some (atoms, [r0, r1]) =>
@@ -195,9 +203,12 @@ def mlOk (k : ℕ) (f : Fn) : Bool :=
 /-! ## The big frame loop `child_claim_list_mono_loop0` (136 claims, 64 blocks), in sixteen windows
 -/
 
-/-- `child_claim_list_mono_loop0`'s atoms. -/
-noncomputable def mono136Atoms : List Atom := loopAtoms (coreProgram.getD
-    idx% «child_claim_list_mono_loop0» default)
+/-- `child_claim_list_mono_loop0`'s atoms, a literal (`loop_atoms%`). -/
+noncomputable def mono136Atoms : List Atom := loop_atoms% «child_claim_list_mono_loop0»
+
+/-- `child_claim_list_mono_loop0`'s atoms are the literal. -/
+kernel_rfl mono136Atoms_eq :
+    loopAtoms (coreProgram.getD idx% «child_claim_list_mono_loop0» default) = mono136Atoms
 
 /-- `child_claim_list_mono_loop0`'s chain. -/
 noncomputable def mono136Spec : ChainSpec := monoSpec 136 1377 mono136Atoms
@@ -206,7 +217,7 @@ noncomputable def mono136Spec : ChainSpec := monoSpec 136 1377 mono136Atoms
 on), claims
 `9i … 9i + 8`. -/
 noncomputable def monoWinOk (i : ℕ) : Bool :=
-  mono136Spec.blocksFrom mono136Atoms (4 * i) 4 &&
+  mono136Spec.blocksFrom mono136Atoms (1524 + 40 * i) (4 * i) 4 &&
     monoRecs mono136Atoms 9 13 11 12 (.n (val% «child_claim_list_mono_loop0» "base")) 136 (9 * i) 9
 
 end

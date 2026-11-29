@@ -34,7 +34,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 /-- **`f` is complete at every frame pointer `fp`, on disjoint layouts, reading the caller's words
 `Lin fp`.** -/
-def CompleteAtF (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String)
+def CompleteAtF (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
     (Lin : ℕ → Layout) (args : List E) (Out : ℕ → List E → Layout → Prop) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out fp rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
@@ -43,7 +43,7 @@ def CompleteAtF (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f
 
 /-- A call whose caller's words depend on the callee's frame pointer. -/
 structure KidF where
-  f : String
+  f : FnId
   taken : Bool
   args : List E
   Lin : ℕ → Layout
@@ -52,9 +52,9 @@ structure KidF where
 /-- The call placed at `p`. -/
 def KidF.at (k : KidF) (p : ℕ) : Kid := ⟨k.f, k.taken, k.args, k.Lin p, k.Out p⟩
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {kfB : KidF → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {kfB : KidF → ℕ}
 
-theorem CompleteAtF.mono {k k' : ℕ} {f : String} {Lin : ℕ → Layout} {args : List E}
+theorem CompleteAtF.mono {k k' : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
     {Out : ℕ → List E → Layout → Prop} (h : CompleteAtF fs cert k' f Lin args Out) (hk : k' ≤ k) :
     CompleteAtF fs cert k f Lin args Out := fun fp =>
   let ⟨n, Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
@@ -63,14 +63,14 @@ theorem CompleteAtF.mono {k k' : ℕ} {f : String} {Lin : ℕ → Layout} {args 
 /-! ## Within bounds -/
 
 /-- **`CompleteAtF` within `B` words**, before the memory. -/
-def CompleteAtFB (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String)
+def CompleteAtFB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
     (Lin : ℕ → Layout) (args : List E) (Out : ℕ → List E → Layout → Prop) (B : ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), n ≤ B ∧ Out fp rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
       MemL rd (Lout ++ Lown ++ Lin fp) →
       RelAtIn coreProgram fs cert rd (RegionL (Lin fp)) (RegionL Lout) fp n f args rets
 
-theorem CompleteAtB.toFB {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtB.toFB {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {B : ℕ} (h : CompleteAtB fs cert k f Lin args Out B) :
     CompleteAtFB fs cert k f (fun _ => Lin) args (fun _ => Out) B := fun fp =>
   let ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp

@@ -4,9 +4,8 @@ public import LeanVM.Cost.AS.Newton
 public import LeanVM.Protocol.Whir.Sound.DescentC
 import all LeanVM.Protocol.Whir.Sound.DescentC
 import all LeanVM.Protocol.Whir.Sound.DescentT
-import all LeanVM.Protocol.Whir.Sound.DescentA
 import all LeanVM.Protocol.Whir.Sound.StackA
-import all LeanVM.Protocol.Whir.Sound.LowMsgC
+import all LeanVM.Protocol.Whir.Sound.DescentV
 import all Statement.Prover.Ntt
 
 /-!

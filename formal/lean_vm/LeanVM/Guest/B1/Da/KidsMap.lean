@@ -25,7 +25,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {ι : Type}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {ι : Type}
 
 theorem kidsDTB_map {κ : ℕ} (kf : ι → Kid) (B : ι → ℕ) :
     ∀ l : List ι, (∀ i ∈ l, (kf i).taken = true →

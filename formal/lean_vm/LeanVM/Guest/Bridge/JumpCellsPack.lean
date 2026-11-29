@@ -11,7 +11,7 @@ public import LeanVM.Guest.Bridge.AlignDefs
 /-!
 # The alignment context's tables
 
-`getF_trieOf`: an entry found in `trieOf l` is one of `l`'s. `getF_buildT`: `buildT d L` finds entry `n` of `L` below `2^d - 1`. `packGo_digits`: the cells packed `2^20`-ary, 64 to a chunk (`packGo`), are read back digit by digit. `locT_buildT`: so the packed cells' trie, read by `locT`, holds the certificate's cells at every value below `2^30`. `locAt_ofData`: and the context's cell map is the certificate's cells, but for the hint-only cells, at every value below `2^30`.
+`getF_trieOf`: an entry found in `trieOf l` is one of `l`'s. `packGo_digits`: the cells packed `2^20`-ary, 64 to a chunk (`packGo`), are read back digit by digit. `locT_buildT`: so the packed cells' trie, read by `locT`, holds the certificate's cells at every value below `2^30`. `locAt_ofData`: and the context's cell map is the certificate's cells, but for the hint-only cells, at every value below `2^30`.
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -42,46 +42,6 @@ theorem getF_trieOf {α : Type} {l : List (ℕ × α)} {k : ℕ} {v : α} (h : g
   · exact h
   · rw [getF_eq] at h
     simp [Trie.get] at h
-
-/-! ## Lists by halves -/
-
-theorem evens_getElem? {α : Type} : ∀ (l : List α) (i : ℕ), (evens l)[i]? = l[2 * i]?
-  | [], _ => by simp [evens]
-  | [_], 0 => rfl
-  | [_], _ + 1 => by simp [evens]
-  | _ :: _ :: _, 0 => rfl
-  | a :: b :: l, i + 1 => by
-    rw [show 2 * (i + 1) = 2 * i + 1 + 1 by omega]
-    simp only [evens, List.getElem?_cons_succ]
-    exact evens_getElem? l i
-
-theorem getF_node_succ {α : Type} (v : Option α) (l r : Trie α) (m : ℕ) :
-    getF (.node v l r) (m + 1) = if m % 2 = 0 then getF l (m / 2) else getF r (m / 2) := by
-  show @Bool.rec (fun _ ↦ Option α) (getF r (Nat.div m 2)) (getF l (Nat.div m 2)) (Nat.beq (Nat.mod m 2) 0) = _
-  cases hb : Nat.beq (Nat.mod m 2) 0
-  · have h : ¬ m % 2 = 0 := Nat.ne_of_beq_eq_false hb
-    rw [ite_eq_right h]; rfl
-  · have h : m % 2 = 0 := Nat.eq_of_beq_eq_true hb
-    rw [ite_eq_left h]; rfl
-
-/-- **A list as a trie by halves finds its entries**, those below `2^d - 1`. -/
-theorem getF_buildT {α : Type} : ∀ (d : ℕ) (L : List α) (n : ℕ), n + 1 < 2 ^ d → getF (buildT d L) n = L[n]?
-  | 0, _, _, h => by simp at h
-  | _ + 1, [], _, _ => by simp [buildT, getF_eq, Trie.get]
-  | d + 1, a :: l, n, h => by
-    simp only [buildT, Trie.seq_eq]
-    cases n with
-    | zero => rfl
-    | succ m =>
-      rw [getF_node_succ, List.getElem?_cons_succ]
-      rw [pow_succ] at h
-      split_ifs with hm
-      · rw [getF_buildT d _ _ (by omega), evens_getElem?]
-        congr 1
-        omega
-      · rw [getF_buildT d _ _ (by omega), evens_getElem?, List.getElem?_tail]
-        congr 1
-        omega
 
 /-! ## Packed cells -/
 
@@ -185,11 +145,11 @@ theorem locT_buildT {locs : List ℕ} (hlocs : locs.all (fun c ↦ Nat.blt c (2 
 /-- **The context's cell map is the certificate's**, at a value below `2^30` without a hint-only
 cell. -/
 theorem locAt_ofData {locs : List ℕ} {extra : List (ℕ × ℕ)} {entry : ℕ} {main : Bool} {p : B2C.Plumb}
-    {pows : Exec.PowTree} {jt : Trie ℕ} {ents : List (String × ℕ)} {halt len : ℕ}
+    {pows : Exec.PowTree} {jt : Trie ℕ} {ents : List (FnId × ℕ)} {halt len : ℕ}
     (hlocs : locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)) = true) {i : ℕ} (hx : extra.lookup i = none)
     (hi : i < 2 ^ 30) :
     (AlignCtx.ofData locs extra entry main p pows jt ents halt len).locAt i = locs.getD i 0 := by
-  simp only [AlignCtx.locAt, AlignCtx.ofData, hx, Option.getD_none]
+  simp only [AlignCtx.locAt, AlignCtx.ofData, hx, Option.getD_none, packGoK_eq]
   exact locT_buildT hlocs hi
 
 end

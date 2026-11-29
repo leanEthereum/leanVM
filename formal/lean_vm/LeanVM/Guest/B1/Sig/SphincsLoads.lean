@@ -61,7 +61,7 @@ def Ev.loadOk (ptrs : List Nat) : Ev → Prop
 variable {σ : Val}
 
 theorem pick_loadOk (ptrs : List Nat) {x : V} {args rets : List V} :
-    ∀ (gs : List String) (j : ℕ), (pick σ x args rets j gs).All (Ev.loadOk ptrs)
+    ∀ (gs : List FnId) (j : ℕ), (pick σ x args rets j gs).All (Ev.loadOk ptrs)
   | [], _ => trivial
   | g :: gs, j => by
       unfold pick

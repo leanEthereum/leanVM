@@ -13,6 +13,7 @@ public import LeanVM.Guest.CoreMode.Fam.MonoChain
 public import LeanVM.Guest.CoreMode.Gen.TermCallers
 public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
 public import LeanVM.Guest.CoreMode.Fam.RefAll
+public import LeanVM.Guest.B1.VerifySub.SoundFront
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
@@ -20,6 +21,7 @@ import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
 import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
 import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_bus_gkr`'s cursors
@@ -56,7 +58,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 /-- **`verify_bus_gkr`'s cursor**: `13` words into its stream. -/
 def VbgQ (J : Inst) : Prop :=
-  ∀ σ bufs kids, J.t = .node name% «verify_bus_gkr» σ bufs kids → σ (.n (val% «verify_bus_gkr» "cursor@1")) = σ (.n (val% «verify_bus_gkr» "stream")) * gen ^ 13
+  ∀ σ bufs kids, J.t = .node fn_idx% «verify_bus_gkr» σ bufs kids → σ (.n (val% «verify_bus_gkr» "cursor@1")) = σ (.n (val% «verify_bus_gkr» "stream")) * gen ^ 13
 
 /-- `verify_bus_gkr`'s call arguments in `verify_sub`. -/
 def vbgArgsV : List V := [val% «verify_sub» "nxt[8]@19", val% «verify_sub» "nxt[9]@19", val% «verify_sub» "nxt[10]@19", val% «verify_sub» "nxt[11]@19", val% «verify_sub» "nxt[12]@19", val% «verify_sub» "cursor@1", val% «verify_sub» "g_bus_mu", val% «verify_sub» "zeta", val% «verify_sub» "fs0@3~8", val% «verify_sub» "stream"].map .n
@@ -96,7 +98,7 @@ public section
 
 /-- **`verify_sub` calls `verify_bus_gkr` only at `vbgArgsV`.** -/
 theorem vs_vbg_sites :
-    Res.sitesB (fun f args _ ↦ f != name% «verify_bus_gkr» || args == vbgArgsV) VerifySub.vsT = true := by
+    Res.sitesB (fun f args _ ↦ f != fn_idx% «verify_bus_gkr» || args == vbgArgsV) VerifySub.vsT = true := by
   decide +kernel
 
 /-! ## Down from `verify_sub` -/
@@ -104,7 +106,7 @@ theorem vs_vbg_sites :
 variable {r : Ref}
 
 /-- A callee's frame, at a call entered. -/
-theorem kid_fn {P : Core.Program} {rd : Reader} {c : Call} {σI : Val} {J : Inst} {g : String} {σ : Val}
+theorem kid_fn {P : Core.Program} {rd : Reader} {c : Call} {σI : Val} {J : Inst} {g : FnId} {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node g σ bufs kids)
     (hval : c.taken = true → J.t.Valid P rd (c.args.map σI) (c.rets.map σI))
     (hph : c.taken = false → ∃ g σ', J.t = .phantom g σ') :
@@ -125,15 +127,15 @@ theorem vbgQ_step (hr : r.Ok) :
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
-  have hcf : c.f = name% «verify_bus_gkr» := by rw [← hname, hJt]; rfl
+  have hcf : c.f = fn_idx% «verify_bus_gkr» := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   -- the caller is `verify_sub`
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
-    (name% «verify_bus_gkr», name% «verify_sub») (by decide)
+    (fn_idx% «verify_bus_gkr», fn_idx% «verify_sub») (by decide)
   have hnI := Da.fn_name_of_find hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
-  have hvs : fI = name% «verify_sub» := by
+  have hvs : fI = fn_idx% «verify_sub» := by
     rcases hcal with h | ⟨h, hl⟩
     · rw [← hnI, h]
     · exfalso
@@ -158,7 +160,7 @@ theorem vbgQ_step (hr : r.Ok) :
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  obtain ⟨hexp, hwin⟩ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (name% «verify_sub», 4, .tab)
+  obtain ⟨hexp, hwin⟩ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab)
     (by decide) rfl (.n (val% «verify_sub» "g_squares")) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img (fun _ _ _ h ↦ Res.KidRel.rel h)
     (bytecode := List.replicate (2 ^ 23) 0) List.length_replicate hexp hwin hb

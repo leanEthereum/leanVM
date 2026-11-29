@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Place.ArmRoots
 
 * `lqNameB g`: `g` names an entry of `lqTable`;
 * `armS g`: `g` is such a name or passes `noWitJ`;
-* `armMuteOk name j`: function `j` is an arm named `name`, has no witness hint in its body, and its callees have
+* `armMuteOk name j`: function `j` is an arm of id `name`, has no witness hint in its body, and its callees have
   indices, decided by the kernel per arm (`ArmOkA`, `ArmOkB`);
 * `nwLoc`: `noWitJ`'s own step (`noWitJ_succ`); `NwRootsOk`: every root (`armRoots`) names an entry of `lqTable` or
   has no witness hint in its subtree, from the groups' checks (`nwRootsOk_of`);
@@ -28,17 +28,17 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-/-- `g` names an entry of `lqTable`. -/
-def lqNameB (g : String) : Bool := lqTable.any (·.1 == g)
+/-- `g` is an entry of `lqTable`. -/
+def lqNameB (g : FnId) : Bool := lqTable.any (·.1 == g)
 
-/-- A name of `lqTable`, or a function passing `noWitJ`. -/
-noncomputable def armS (g : String) : Bool := lqNameB g || noWitS g
+/-- An entry of `lqTable`, or a function passing `noWitJ`. -/
+noncomputable def armS (g : FnId) : Bool := lqNameB g || noWitS g
 
-/-- **Function `j`, named `name`, is an arm, pops nothing itself, and its callees have indices** (each
+/-- **Function `j`, of id `name`, is an arm, pops nothing itself, and its callees have indices** (each
 `level_queries` or with no witness hint in its subtree, `armMute_find`, by the roots' check). -/
-noncomputable def armMuteOk (name : String) (j : ℕ) : Bool :=
+noncomputable def armMuteOk (name : FnId) (j : ℕ) : Bool :=
   match coreProgram[j]? with
-  | some fn => fn.name == name && armIdxs.contains j && Stmt.noWitList fn.body &&
+  | some fn => fn.id == name && armIdxs.contains j && Stmt.noWitList fn.body &&
       (Stmt.blockCallees fn.body).all fun g => (calleeIdx j g).isSome
   | none => false
 
@@ -53,8 +53,37 @@ theorem noWitJ_succ (d j : ℕ) :
   rw [noWitJ, nwLoc, coreAt_eq]
   cases coreProgram[j]? <;> rfl
 
-/-- Root `k` names an entry of `lqTable`. -/
-noncomputable def lqRootS (k : ℕ) : Bool := lqNameB ((Data.nameT.find k).getD "")
+/-! ### The forms the kernel evaluates -/
+
+/-- `nwLoc j`, as the kernel evaluates it: the callees once (`idxdCallees`), the body by the recursor. -/
+noncomputable def nwLocR (j : ℕ) : Bool :=
+  cond (idxdCallees j) (match coreAt j with | some fn => noWitLR fn.body | none => false) false
+
+theorem nwLocR_eq (j : ℕ) : nwLocR j = nwLoc j := by
+  unfold nwLocR nwLoc idxdCallees
+  cases coreAt j with
+  | none => rfl
+  | some fn => simp only [cond_false_eq, noWitLR_eq, calleeOkLR_eq]
+
+/-- `armMuteOk name j`, as the kernel evaluates it: its shared part once (`armHead`), the body by the recursor. -/
+noncomputable def armMuteOkR (name : FnId) (j : ℕ) : Bool :=
+  cond (armHead name j) (match coreAt j with | some fn => noWitLR fn.body | none => false) false
+
+theorem armMuteOkR_eq (name : FnId) (j : ℕ) : armMuteOkR name j = armMuteOk name j := by
+  unfold armMuteOkR armHead idxdCallees armMuteOk
+  rw [coreAt_eq]
+  cases coreProgram[j]? with
+  | none => rfl
+  | some fn =>
+    simp only [cond_false_eq, noWitLR_eq, calleeOkLR_eq]
+    generalize (fn.id == name) = a
+    generalize armIdxs.contains j = b
+    generalize Stmt.noWitList fn.body = c
+    generalize (Stmt.blockCallees fn.body).all (fun g => (calleeIdx j g).isSome) = d
+    cases a <;> cases b <;> cases c <;> cases d <;> rfl
+
+/-- Root `k`'s id names an entry of `lqTable`. -/
+def lqRootS (k : ℕ) : Bool := lqNameB (k + 1)
 
 /-- **Each root names an entry of `lqTable` or has no witness hint in its subtree**, from the groups' checks
 (`ArmFree0` to `ArmFree5`). -/
@@ -67,7 +96,7 @@ theorem nwRootsOk_of (e0 : armGrpOk nwLoc lqRootS 0 = true) (e1 : armGrpOk nwLoc
     armGrpOk_sound (J := noWitJ) (fun _ ↦ rfl) noWitJ_succ e
   armRoots_all (s e0) (s e1) (s e2) (s e3) (s e4) (s e5)
 
-theorem armMute_find (hR : NwRootsOk) {name : String} {j : ℕ} (h : armMuteOk name j = true) :
+theorem armMute_find (hR : NwRootsOk) {name : FnId} {j : ℕ} (h : armMuteOk name j = true) :
     ∃ fn, coreProgram.find? name = some fn ∧ Stmt.muteList armS fn.body = true := by
   unfold armMuteOk at h
   split at h
@@ -78,7 +107,7 @@ theorem armMute_find (hR : NwRootsOk) {name : String} {j : ℕ} (h : armMuteOk n
     obtain ⟨k, hk⟩ := Option.isSome_iff_exists.mp (hc g hg)
     obtain ⟨hr, hnk⟩ := calleeIdx_root hA hk
     rcases hR k hr with hs | ⟨d, hd⟩
-    · rw [lqRootS, hnk, Option.getD_some] at hs
+    · rw [lqRootS, ← hnk] at hs
       simp [armS, hs]
     · simp [armS, noWitS_iff.mpr ⟨d, k, calleeIdx_spec hk, hd⟩]
   · exact absurd h Bool.false_ne_true

@@ -75,8 +75,12 @@ def sideW (F : List Atom) (P : ClaimVs) (o0 j : ℕ) : Atom → Bool
   | _ => false
 
 /-- Claim `j`'s own atoms: from its hint, eleven for the first claim, thirteen for each other. -/
-def ccOwn (A : List Atom) (p0 j : ℕ) : List Atom :=
-  (A.drop (ccPos p0 j)).take (ccPos p0 (j + 1) - ccPos p0 j)
+noncomputable def ccOwn (A : List Atom) (p0 j : ℕ) : List Atom :=
+  (B2C.dropR A (ccPos p0 j)).take (ccPos p0 (j + 1) - ccPos p0 j)
+
+theorem ccOwn_eq (A : List Atom) (p0 j : ℕ) :
+    ccOwn A p0 j = (A.drop (ccPos p0 j)).take (ccPos p0 (j + 1) - ccPos p0 j) := by
+  rw [ccOwn, B2C.dropR_eq]
 
 /-- **Claim `j`'s record, evaluated on its own atoms `W`**: its slot hinted, its mark, its cells
 read, its side atoms. -/
@@ -86,7 +90,7 @@ def recW (W : List Atom) (P : ClaimVs) (o0 j : ℕ) : Bool :=
     W.all (fun a => !needsSide a || sideW (W.filter pureB) P o0 j a)
 
 /-- Records `lo ≤ j < lo + w` of `K` (those from `K` on pass). -/
-def recsWin (A : List Atom) (P : ClaimVs) (o0 p0 K lo w : ℕ) : Bool :=
+noncomputable def recsWin (A : List Atom) (P : ClaimVs) (o0 p0 K lo w : ℕ) : Bool :=
   (List.range' lo w).all fun j => decide (K ≤ j) || recW (ccOwn A p0 j) P o0 j
 
 /-- A load of the state, through `.n stp` below offset `13`. -/
@@ -109,7 +113,7 @@ def edgeOk (A S : List Atom) (o0 p0 K stp : ℕ) (outs : List V) : Bool :=
 
 /-- **`child_claim_list_last__L{k}`, evaluated** (`[state, entries, region, marks, last]`): in
 order, its records, around them the state's loads. -/
-def cccOk (k : ℕ) (f : Fn) : Bool :=
+noncomputable def cccOk (k : ℕ) (f : Fn) : Bool :=
   (chk 5 f.body).isSome &&
   match splitBody f.body with
   | some (A, _) =>
@@ -118,33 +122,29 @@ def cccOk (k : ℕ) (f : Fn) : Bool :=
   | none => false
 
 /-- A frame loop's shape: in order, its block atoms, its stores loads. -/
-def anycHead (fn : Fn) (f : String) : Bool :=
+def anycHead (fn : Fn) (f : FnId) : Bool :=
   loopShapeF fn f && (chk 7 fn.body).isSome && (loopPre fn).all isAtomS &&
     atomsEqbL (atomsIn (loopPre fn)) (loopAtoms fn) && (storesOf 7 fn.body).all isLoadB
 
 /-- A frame loop's next state, the chain's last outputs. -/
-def anyOuts (m o0 st0 : ℕ) (A : List Atom) : List V :=
+noncomputable def anyOuts (m o0 st0 : ℕ) (A : List Atom) : List V :=
   (List.range 13).map ((anySpec m o0 st0 A).outV ((anySpec m o0 st0 A).nb - 1))
 
 /-- A frame loop's atoms around its records, its state's loads, its pointers `chain · x^13` and
 the marks `base · x^m`. -/
-def anycEdge (fn : Fn) (m o0 p0 mk st0 : ℕ) : Bool :=
+noncomputable def anycEdge (fn : Fn) (m o0 p0 mk st0 : ℕ) : Bool :=
   let A := loopAtoms fn
   edgeOk A (storesOf 7 fn.body) o0 p0 m 12 (anyOuts m o0 st0 A) &&
     stLoadsOk A (.n 12) (anySt st0) 0 &&
     monoIs (A.filter pureB) (.n 12) (.n 2) (.n 0) 13 && monoIs (A.filter pureB) (.n mk) (.n 5) (.n 0) m
 
 /-- **A frame loop of `m` records, evaluated** (`[x, N, chain, entries, region, base, last]`). -/
-def anycOk (fn : Fn) (f : String) (m o0 p0 mk st0 : ℕ) : Bool :=
+noncomputable def anycOk (fn : Fn) (f : FnId) (m o0 p0 mk st0 : ℕ) : Bool :=
   anycHead fn f && anycEdge fn m o0 p0 mk st0 &&
     recsWin (loopAtoms fn) (anyP mk) o0 p0 m 0 m
 
-/-- `child_claim_list_any_loop0`'s atoms. -/
-noncomputable def anyc136Atoms : List Atom := loopAtoms (coreProgram.getD
-    idx% «child_claim_list_any_loop0» default)
-
 /-- Window `i` of `child_claim_list_any_loop0`'s records: `9i … 9i + 8`. -/
-noncomputable def anycWin (i : ℕ) : Bool := recsWin anyc136Atoms (anyP 21) 22 15 136 (9 * i) 9
+noncomputable def anycWin (i : ℕ) : Bool := recsWin any136Atoms (anyP 21) 22 15 136 (9 * i) 9
 
 
 set_option maxRecDepth 100000 in
@@ -159,7 +159,7 @@ theorem ccc_hi : ∀ k < 8, cccOk (9 + k) (coreProgram.getD (idx% «child_claim_
 
 set_option maxRecDepth 100000 in
 theorem any17c_ok : anycOk (coreProgram.getD idx% «child_claim_list_any_loop1» default)
-    name% «child_claim_list_any_loop1» 17 19 12 18 255 = true := by
+    fn_idx% «child_claim_list_any_loop1» 17 19 12 18 255 = true := by
   decide +kernel
 
 end

@@ -11,18 +11,27 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coredata
+import genfiles  # noqa: E402
 
 OUT = Path("LeanVM/Guest/VsAt.lean")
 D = Path("LeanVM/Guest/Data")
 
 
+NAMES = coredata.fn_names(D)
+
+
 def body(name):
-    for t in coredata.legacy_texts(D):
-        m = re.search(r'noncomputable def core(\d+) : Core\.Fn where\n  name := "%s"' % re.escape(name), t)
-        if m:
-            b = re.search(r"^namespace core%s\n(.*?)^end core%s$" % (m.group(1), m.group(1)), t, re.M | re.S)
-            return [l for l in b.group(1).split("\n") if l.startswith("  .")]
-    sys.exit(f"vs-at: no core function {name}")
+    if name not in NAMES:
+        sys.exit(f"vs-at: no core function {name}")
+    j = NAMES.index(name)
+    b = re.search(r"^namespace core%d\n(.*?)^end core%d$" % (j, j), coredata.legacy_texts(D)[j], re.M | re.S)
+    return [l for l in b.group(1).split("\n") if l.startswith("  .")]
+
+
+def callees(stmt):
+    """The names of a `call`'s or a `dispatch`'s callees (the core IR names them by index)."""
+    m = re.match(r"  \.(?:call (\d+) |dispatch \(\.n \d+\) (\[[\d, ]*\]|\((?:\d+ :: \s*)+\[\]\)))", stmt)
+    return [NAMES[int(f) - 1] for f in re.findall(r"\d+", m.group(1) or m.group(2))] if m else []
 
 
 def runtime_param(fn, param):
@@ -35,7 +44,7 @@ def runtime_param(fn, param):
 
 def args(stmt):
     return [int(x) for x in re.findall(r"\.n (\d+)", stmt.split("] [")[-2] if stmt.startswith("  .dispatch")
-                                       else stmt.split('" [', 1)[1].split("] [")[0])]
+                                       else stmt.split(" [", 1)[1].split("] [")[0])]
 
 
 st = body("verify_sub")
@@ -48,9 +57,11 @@ def at(pred, what):
     return ks[0]
 
 
-dims_at = at(lambda s: s.startswith('  .call "verify_tables" '), "calls of verify_tables")
-kb_at = at(lambda s: s.startswith('  .call "check_opening_terminal" '), "calls of check_opening_terminal")
-tabs_at = at(lambda s: s.startswith("  .dispatch ") and '["open_stacked__L' in s, "dispatches to open_stacked")
+dims_at = at(lambda s: s.startswith("  .call ") and callees(s) == ["verify_tables"], "calls of verify_tables")
+kb_at = at(lambda s: s.startswith("  .call ") and callees(s) == ["check_opening_terminal"],
+           "calls of check_opening_terminal")
+tabs_at = at(lambda s: s.startswith("  .dispatch ") and callees(s)[:1] and callees(s)[0].startswith("open_stacked__L"),
+             "dispatches to open_stacked")
 dims = args(st[dims_at])[runtime_param("verify_tables", "dims_g")]
 kb = args(st[kb_at])[runtime_param("check_opening_terminal", "kappa_base")]
 tabs = args(st[tabs_at])[runtime_param("open_stacked", "tabs")]
@@ -94,6 +105,7 @@ abbrev vsKb : Nat := {kb}
 end
 end LeanVM.Guest.End
 """
+text = genfiles.mark(text)
 if "--check" in sys.argv[1:]:
     if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
         sys.exit(f"{OUT} is stale; rerun scripts/vs-at")

@@ -14,13 +14,14 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«rs_eq_run»
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.KernelRfl
 
 /-!
 # `rs_eq_run`, placed
 
 On the caller's words, `count < 64` coordinates `zs` at `g^bz` and `ps` at `g^bp`, `rs_eq_run` is
 complete at every frame pointer: its chain (`HeapBuf` of `64 (count / 8 + 2)`
-words) at `fp + fs "rs_eq_run"` holds the honest rows `rsChain` and is returned with the last row's
+words) at `fp + fs fn_idx% «rs_eq_run»` holds the honest rows `rsChain` and is returned with the last row's
 pointer (`RsOut`); its callees, `rs_eq_run_loop0` (entered unless `count < 8`) and the remainder's
 `rs_eq_rows__L{count % 8}`, are pure, complete from their relations (`rs_kids_rel`), and its body
 holds on its honest valuation (`rs_honest`). `rs_completeAtB`: within `Brs` words when the
@@ -75,11 +76,11 @@ def RsOut (zs ps : List E) (count : ℕ) : List E → Main.Layout → Prop := fu
 /-! ## The callees -/
 
 /-- The callees' names: `rs_eq_run_loop0` and `rs_eq_rows__L{n}`, `n ≤ 8`. -/
-def rsKidNames : List String := name% «rs_eq_run_loop0» :: rsEqRowsNames
+def rsKidNames : List FnId := fn_idx% «rs_eq_run_loop0» :: rsEqRowsNames
 
 theorem rsKid_pure : coreProgram.PureIn rsKidNames := Tables.pureIn_of_pureInB (by decide +kernel)
 
-theorem rsRows_mem {r : ℕ} (hr : r < 8) : rsEqRowsNames.getD r "" ∈ rsKidNames := by
+theorem rsRows_mem {r : ℕ} (hr : r < 8) : rsEqRowsNames.getD r 0 ∈ rsKidNames := by
   interval_cases r <;> decide
 
 /-- The words the callees read: the chain, the coordinates, the point. -/
@@ -88,10 +89,10 @@ def rsKLin (b bz bp count : ℕ) (zs ps : List E) : Main.Layout :=
 
 /-- The callees, the chain at `g^b`. -/
 def rsKidsAt (b bz bp count : ℕ) (zs ps : List E) : List Kid :=
-  [⟨name% «rs_eq_run_loop0», decide (1 + gen ^ (count / 8) ≠ 0),
+  [⟨fn_idx% «rs_eq_run_loop0», decide (1 + gen ^ (count / 8) ≠ 0),
       [1, gen ^ (count / 8), ofK (addressOfIndex b), ofK (addressOfIndex bz), ofK (addressOfIndex bp)],
       rsKLin b bz bp count zs ps, Returns []⟩,
-    ⟨rsEqRowsNames.getD (count % 8) "", true,
+    ⟨rsEqRowsNames.getD (count % 8) 0, true,
       [ofK (addressOfIndex b) * gen ^ (64 * (count / 8)), ofK (addressOfIndex bz) * gen ^ (8 * (count / 8)),
         ofK (addressOfIndex bp) * gen ^ (8 * (count / 8))],
       rsKLin b bz bp count zs ps, Returns [ofK (addressOfIndex b) * gen ^ (64 * ((count + 7) / 8))]⟩]
@@ -99,9 +100,9 @@ def rsKidsAt (b bz bp count : ℕ) (zs ps : List E) : List Kid :=
 theorem rsK_rel {rd : Reader} {b bz bp count : ℕ} {zs ps : List E} (hcount : count < 64)
     (hz : zs.length = count) (hp : ps.length = count) (hL : MemL rd (rsKLin b bz bp count zs ps)) :
     (IsInK (1 + gen ^ (count / 8)) ∧ (1 + gen ^ (count / 8) ≠ 0 →
-      coreProgram.Rel rd name% «rs_eq_run_loop0» [1, gen ^ (count / 8), ofK (addressOfIndex b),
+      coreProgram.Rel rd fn_idx% «rs_eq_run_loop0» [1, gen ^ (count / 8), ofK (addressOfIndex b),
         ofK (addressOfIndex bz), ofK (addressOfIndex bp)] [])) ∧
-    coreProgram.Rel rd (rsEqRowsNames.getD (count % 8) "")
+    coreProgram.Rel rd (rsEqRowsNames.getD (count % 8) 0)
       [ofK (addressOfIndex b) * gen ^ (64 * (count / 8)), ofK (addressOfIndex bz) * gen ^ (8 * (count / 8)),
         ofK (addressOfIndex bp) * gen ^ (8 * (count / 8))]
       [ofK (addressOfIndex b) * gen ^ (64 * ((count + 7) / 8))] := by
@@ -113,7 +114,7 @@ theorem rsK_rel {rd : Reader} {b bz bp count : ℕ} {zs ps : List E} (hcount : c
 
 /-! ## The body -/
 
-theorem rs_not_loop : coreProgram.loop "rs_eq_run" = false := by decide +kernel
+theorem rs_not_loop : coreProgram.loop fn_idx% «rs_eq_run» = false := by decide +kernel
 
 theorem rs_addrs : rsPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
@@ -128,7 +129,7 @@ theorem rs_body' : Fn.body fn% «rs_eq_run» = rsPre ⧺ [.ret [.n (val% «rs_eq
 theorem rs_params : Fn.params fn% «rs_eq_run» =
     [.n (val% «rs_eq_run» "z_vals"), .n (val% «rs_eq_run» "point1"), .n (val% «rs_eq_run» "count_g")] := rfl
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **`rs_eq_run`'s honest valuation, placed**: on a memory holding its chain at `g^b` and the
 caller's words, a valuation satisfying `completeAt_flatOutDTB`'s conditions. -/
@@ -180,8 +181,8 @@ theorem rs_hσ {b bz bp count : ℕ} {zs ps : List E} (hcount : count < 64) (hz 
     · show [σ (.n (val% «rs_eq_run» "s8#2")), σ (.n (val% «rs_eq_run» "q_g@3")), σ (.n (val% «rs_eq_run» "chain")), σ (.n (val% «rs_eq_run» "z_vals")),
         σ (.n (val% «rs_eq_run» "point1"))] = _
       rw [e82, eqg, ech, ez, ep]
-    · show ["rs_eq_rows__L0", "rs_eq_rows__L1", "rs_eq_rows__L2", "rs_eq_rows__L3", "rs_eq_rows__L4",
-        "rs_eq_rows__L5", "rs_eq_rows__L6", "rs_eq_rows__L7"].getD (logG (σ (.n (val% «rs_eq_run» "r_g@3")))) "" = _
+    · show [fn_idx% «rs_eq_rows__L0», fn_idx% «rs_eq_rows__L1», fn_idx% «rs_eq_rows__L2», fn_idx% «rs_eq_rows__L3», fn_idx% «rs_eq_rows__L4»,
+        fn_idx% «rs_eq_rows__L5», fn_idx% «rs_eq_rows__L6», fn_idx% «rs_eq_rows__L7»].getD (logG (σ (.n (val% «rs_eq_run» "r_g@3")))) 0 = _
       rw [hlog, rsNames_getD _ (by omega)]
     · show [σ (.n (val% «rs_eq_run» "row")), σ (.n (val% «rs_eq_run» "last~1")), σ (.n (val% «rs_eq_run» "last~2"))] = _
       rw [erow, el1, el2]
@@ -229,28 +230,28 @@ theorem rsKids_memL {rd : Reader} {b bz bp count : ℕ} {zs ps : List E}
 /-- **`rs_eq_run`'s callees' words**: the skipped loop's tail within its frame, the loop's run within
 `K6` per iteration and its frame, each remainder's `rs_eq_rows__L{r}` within `R`, and `rs_eq_run`'s
 frame, those and its chain on at most `34` coordinates (`64 · 6`) within `Brs`. -/
-def RsBound (fs : String → ℕ) (Brs : ℕ) : Prop :=
+def RsBound (fs : FnId → ℕ) (Brs : ℕ) : Prop :=
   (∀ f, fs (Memory.tailKey f) ≤ fs f) ∧ ∃ K6 R : ℕ,
-    TotalLeOn coreProgram fs name% «rs_eq_run_loop0» LoopPre
-      (fun a ↦ logG (a.getD 1 0) * K6 + fs name% «rs_eq_run_loop0») ∧
-    (∀ r < 8, TotalLe coreProgram fs (rsEqRowsNames.getD r "") fun _ ↦ R) ∧
-    fs "rs_eq_run" + (fs name% «rs_eq_run_loop0» + 4 * K6) + R + 384 ≤ Brs
+    TotalLeOn coreProgram fs fn_idx% «rs_eq_run_loop0» LoopPre
+      (fun a ↦ logG (a.getD 1 0) * K6 + fs fn_idx% «rs_eq_run_loop0») ∧
+    (∀ r < 8, TotalLe coreProgram fs (rsEqRowsNames.getD r 0) fun _ ↦ R) ∧
+    fs fn_idx% «rs_eq_run» + (fs fn_idx% «rs_eq_run_loop0» + 4 * K6) + R + 384 ≤ Brs
 
 /-- **`rs_eq_run` is complete, placed, within `Brs` words** on at most `34` coordinates, its
 callees' words as `RsBound` says. -/
 theorem rs_completeAtB (κ : ℕ) {bz bp count : ℕ} {zs ps : List E} (hc34 : count ≤ 34)
     (hz : zs.length = count) (hp : ps.length = count) {Brs : ℕ} (hBrs : RsBound fs Brs) :
-    CompleteAtB fs cert κ "rs_eq_run" [(bz, zs), (bp, ps)]
+    CompleteAtB fs cert κ fn_idx% «rs_eq_run» [(bz, zs), (bp, ps)]
       [ofK (addressOfIndex bz), ofK (addressOfIndex bp), gen ^ count] (RsOut zs ps count) Brs := by
   obtain ⟨htl, K6, R, h6, hR, hle⟩ := hBrs
   have hcount : count < 64 := by omega
   refine ((completeAt_flatOutDTB (fs := fs) (cert := cert) find_rs_eq_run rs_not_loop κ _ _
-    (fun fp ↦ [ofK (addressOfIndex (fp + fs "rs_eq_run")) * gen ^ (64 * ((count + 7) / 8))]) _ rs_body'
+    (fun fp ↦ [ofK (addressOfIndex (fp + fs fn_idx% «rs_eq_run»)) * gen ^ (64 * ((count + 7) / 8))]) _ rs_body'
     rs_flat rs_addrs [64 * (count / 8 + 2)] (fun _ ↦ [rsChain zs ps count])
     (fun _ ↦ by simp [rsChain_length]) (fun fp ↦ ⟨_, rfl, by simp [bufL, bases]⟩)
-    (fun fp ↦ rsKidsAt (fp + fs "rs_eq_run") bz bp count zs ps) (fun _ ↦ True)
-    [fun _ ↦ True, fun _ ↦ True] [count / 8 * K6 + fs name% «rs_eq_run_loop0», R]
-    (fs name% «rs_eq_run_loop0» + count / 8 * K6 + R) ?_ ?_ (fun _ ↦ by simp [rsKidsAt])
+    (fun fp ↦ rsKidsAt (fp + fs fn_idx% «rs_eq_run») bz bp count zs ps) (fun _ ↦ True)
+    [fun _ ↦ True, fun _ ↦ True] [count / 8 * K6 + fs fn_idx% «rs_eq_run_loop0», R]
+    (fs fn_idx% «rs_eq_run_loop0» + count / 8 * K6 + R) ?_ ?_ (fun _ ↦ by simp [rsKidsAt])
     (fun _ k hk _ ↦ rsKids_region k hk) (fun _ _ hB hLin ↦ rsKids_memL hB hLin)
     (fun fp outs ho rd _ hB hLin ↦ by
       obtain ⟨σ, h1, h2, h3, h4, h5, h6, h7⟩ :=
@@ -274,7 +275,7 @@ theorem rs_completeAtB (κ : ℕ) {bz bp count : ℕ} {zs ps : List E} (hc34 : c
         (fun rd hL ↦ (rsK_rel hcount hz hp hL).2) κ fun rd t hn hv hb ↦
           hR _ (by omega) rd t _ _ hn hv hb).toDTB
   · intro fp
-    have := htl name% «rs_eq_run_loop0»
+    have := htl fn_idx% «rs_eq_run_loop0»
     simp only [rsKidsAt, kidsBoundL, List.headD, List.tail, ↓reduceIte, add_zero]
     generalize count / 8 * K6 = X
     split <;> omega

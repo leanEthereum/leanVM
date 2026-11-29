@@ -33,12 +33,12 @@ open LeanVM.Guest.B1.Whir
 
 /-- Query `k`'s windows in the level's group at `p`: decoder `k / per`'s run at position
 `k % per`. -/
-def sqEb (fs : String → ℕ) (cert : String → V → ℕ) (lv : OsLv) (L : String) (n p k : ℕ) : ℕ :=
+def sqEb (fs : FnId → ℕ) (cert : FnId → V → ℕ) (lv : OsLv) (L : FnId) (n p k : ℕ) : ℕ :=
   sqDecPos fs lv L n p (k / sqPer lv) + cert (sqDecName lv) (.n (valf% «decode_query_windows» "wins[0]")) +
     (k % sqPer lv) * qwN lv.depth lv.capDepth
 
 /-- Decoder `j`'s run is one of the group's. -/
-theorem sqGroupRuns_mem {fs : String → ℕ} {cert : String → V → ℕ} {lv : OsLv} {L : String}
+theorem sqGroupRuns_mem {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
     {n p : ℕ} {w : ℕ → E} {j : ℕ} (hj : j < n) :
     (sqDecPos fs lv L n p j + cert (sqDecName lv) (.n (valf% «decode_query_windows» "wins[0]")),
       qwRunList lv.depth lv.capDepth (w j)) ∈ sqGroupRuns fs cert lv L n p w := by
@@ -65,7 +65,7 @@ theorem sqEb_split {lv : OsLv} {n k t : ℕ} (hk : k < n * sqPer lv)
   rw [Nat.add_mul, one_mul] at h2; omega
 
 /-- **Query `k`'s windows** in the group's runs. -/
-theorem sqGroup_wins {fs : String → ℕ} {cert : String → V → ℕ} {lv : OsLv} {L : String}
+theorem sqGroup_wins {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
     {n p : ℕ} {w : ℕ → E} {rd : Reader} (hm : MemL rd (sqGroupRuns fs cert lv L n p w)) {k t : ℕ}
     (hk : k < n * sqPer lv) (ht : t < qwN lv.depth lv.capDepth) :
     LoadHolds rd (ofK (Parameters.addressOfIndex (sqEb fs cert lv L n p k))) t
@@ -80,7 +80,7 @@ theorem sqGroup_wins {fs : String → ℕ} {cert : String → V → ℕ} {lv : O
   rw [qwRunW_at _ ht] at this
   exact (loadHolds_ofK_iff (by unfold sqEb; ring)).mp this
 
-theorem sqGroup_region {fs : String → ℕ} {cert : String → V → ℕ} {lv : OsLv} {L : String}
+theorem sqGroup_region {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
     {n p : ℕ} {w : ℕ → E} {k t : ℕ} (hk : k < n * sqPer lv) (ht : t < qwN lv.depth lv.capDepth) :
     RegionL (sqGroupRuns fs cert lv L n p w) (sqEb fs cert lv L n p k + t) := by
   obtain ⟨hj, hlt⟩ := sqEb_split hk ht

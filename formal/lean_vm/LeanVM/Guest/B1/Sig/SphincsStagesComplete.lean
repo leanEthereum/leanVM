@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsBridge
 public import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # An honest signature's stages over cells
@@ -179,7 +180,7 @@ theorem layer_call {C : CallRel} (hC : SpWotsCalls C) {pk : Sphincs.PublicKey}
     {idx : Sphincs.Index} {sig : Sphincs.Signature} {l : Sphincs.Layer} {S : E}
     (hV : Sphincs.TargetSum.Valid
       (Sphincs.TargetSum.base2bDigits (cellVal (layerEnc pk idx sig l S)))) :
-    C "sp_wots" [cellOf128 pk.publicSeed, adrsCell0 l.val (Sphincs.treeOfIndex l idx).val,
+    C fn_idx% «sp_wots» [cellOf128 pk.publicSeed, adrsCell0 l.val (Sphincs.treeOfIndex l idx).val,
       adrsCell1 0 (Sphincs.leafOfIndex l idx).val 0 0, layerEnc pk idx sig l S]
       [cellOf128 (layerLeaf pk idx sig l S)] := by
   have := hC pk.publicSeed l (Sphincs.treeOfIndex l idx) (Sphincs.leafOfIndex l idx)

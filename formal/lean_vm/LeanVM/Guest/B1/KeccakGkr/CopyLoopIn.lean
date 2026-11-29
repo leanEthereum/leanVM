@@ -32,16 +32,16 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- An iteration's statements before its return. -/
-def copyPre (name : String) : List Stmt := (copyLoopT name).dropLast
+def copyPre (name : FnId) : List Stmt := (copyLoopT name).dropLast
 
-theorem copyLoopT_split (name : String) : copyLoopT name = copyPre name ⧺ [.ret []] := rfl
+theorem copyLoopT_split (name : FnId) : copyLoopT name = copyPre name ⧺ [.ret []] := rfl
 
-theorem copy_straight (name : String) : (copyPre name).all Stmt.straight = true := rfl
+theorem copy_straight (name : FnId) : (copyPre name).all Stmt.straight = true := rfl
 
-theorem copy_loads (name : String) :
+theorem copy_loads (name : FnId) :
     (copyPre name).filterMap Stmt.loadS = [(.n 4, 0), (.n 6, 0)] := rfl
 
-theorem copy_calls (name : String) :
+theorem copy_calls (name : FnId) :
     (copyPre name).filterMap Stmt.callS = [(some (.n 9), name, [.n 11, .n 1, .n 2, .n 3], [])] :=
   rfl
 
@@ -51,7 +51,7 @@ noncomputable def copyStepσ (x N dst src v : E) : Val :=
     x * word 2 0 + N, word 2 0, x * word 2 0]
 
 /-- **One iteration on its loads' region**, the next one (if any) given. -/
-theorem copyLoop_relIn_step {name : String} {fn : Fn} (hf : coreProgram.find? name = some fn)
+theorem copyLoop_relIn_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
     (hb : fn.body = copyLoopT name) (hpar : fn.params = [.n (val% «verify_keccak_loop0» «verify_keccak_loop1» «verify_keccak_loop2» "xt"), .n (val% «verify_keccak_loop0» «verify_keccak_loop1» «verify_keccak_loop2» "bound"), .n 2, .n 3])
     {rd : Reader} {R : ℕ → Prop} {dst src : E} {m k : ℕ} (hk : k < m)
     (hcp : ∃ v, LoadHolds rd (src * gen ^ k) 0 v ∧ LoadHolds rd (dst * gen ^ k) 0 v)
@@ -104,7 +104,7 @@ theorem copyLoop_relIn_step {name : String} {fn : Fn} (hf : coreProgram.find? na
     exact hnext hk1
 
 /-- **A copy loop runs on its loads' region** from `x = 1`, with `N = g^m`. -/
-theorem copyLoop_relIn {name : String} {fn : Fn} (hf : coreProgram.find? name = some fn)
+theorem copyLoop_relIn {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
     (hb : fn.body = copyLoopT name) (hpar : fn.params = [.n (val% «verify_keccak_loop0» «verify_keccak_loop1» «verify_keccak_loop2» "xt"), .n (val% «verify_keccak_loop0» «verify_keccak_loop1» «verify_keccak_loop2» "bound"), .n 2, .n 3])
     {rd : Reader} {R : ℕ → Prop} {dst src : E} {m : ℕ}
     (hcp : ∀ j < m, ∃ v, LoadHolds rd (src * gen ^ j) 0 v ∧ LoadHolds rd (dst * gen ^ j) 0 v)

@@ -3,7 +3,7 @@ module
 public import LeanVM.Cost.AS.Bounds.Newton
 import all LeanVM.Protocol.Extraction.Fast.SortedMap
 import all LeanVM.Protocol.Extraction.Fast.Lookup
-import all LeanVM.Protocol.Extraction.AS.Forward
+import all LeanVM.Protocol.Extraction.AS.TopC
 import all Statement.Field
 import all Statement.Verifier.Transcript
 import LeanVM.Protocol.Extraction.AS.TraceShape

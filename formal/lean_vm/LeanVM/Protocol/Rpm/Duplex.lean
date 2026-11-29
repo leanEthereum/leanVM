@@ -48,7 +48,7 @@ def AdmissibleVm (hist : List KeccakState) (x : KeccakState) : Prop :=
   (∀ i : Fin 25, 16 ≤ i.val → x[i] = 0) ∨ ∃ y ∈ hist, ∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]
 
 /-- The duplex discipline of an oracle computation (as `Common.Duplex`,
-`common/Common/Transfer2.lean`): along every run, every permutation query is admissible after
+`common/Common/Keccak.lean`): along every run, every permutation query is admissible after
 the answers of the earlier ones (newest first). -/
 def DuplexVm {α : Type} : OracleComp KeccakCalls α → List KeccakState → Prop
   | .pure _, _ => True

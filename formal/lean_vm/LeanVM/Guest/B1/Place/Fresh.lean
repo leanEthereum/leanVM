@@ -46,17 +46,17 @@ theorem fresh_exists (κ : ℕ) {L : Layout} (hd : DisjL L)
     (hl : ∀ q ∈ L, q.1 + q.2.length < 2 ^ 64 - 1) : ∃ rd, LowDef κ rd ∧ MemL rd L :=
   ⟨freshRd L, lowDef_freshRd κ L, memL_freshRd hd hl⟩
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **A words bound of a function's trees bounds a placed tree's words.** -/
-theorem relAtIn_le {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E}
+theorem relAtIn_le {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAtIn coreProgram fs cert rd R D fp n f args rets) {B : ℕ}
     (hT : TotalLe coreProgram fs f (fun _ ↦ B)) : n ≤ B := by
   obtain ⟨t, hn, hv, hb, -, ht, -⟩ := h
   rw [← ht]
   exact hT rd t args rets hn hv hb
 
-theorem relAtIn_leOn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E}
+theorem relAtIn_leOn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAtIn coreProgram fs cert rd R D fp n f args rets) {Pre : List E → Prop} {B : ℕ}
     (hT : TotalLeOn coreProgram fs f Pre (fun _ ↦ B)) (hp : Pre args) : n ≤ B := by
   obtain ⟨t, hn, hv, hb, -, ht, -⟩ := h

@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Sound
 public import LeanVM.Guest.B1.VerifySub.Front
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sub`'s window table (`VsTabsKnown`)

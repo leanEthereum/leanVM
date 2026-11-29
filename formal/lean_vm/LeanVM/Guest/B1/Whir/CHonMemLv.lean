@@ -100,12 +100,13 @@ theorem mid_hs (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {l : ℕ} (hl :
   have hlt : l * 8 + j < h.c.levels.length * 8 := by
     have : (l + 1) * 8 ≤ h.c.levels.length * 8 := Nat.mul_le_mul_right _ (by omega)
     omega
+  have h83 : (2 : ℕ) ^ 3 = 8 := rfl
   have t := h.load hm (hS.headLt (j := 6) (by omega)) (by unfold osIxQbpA; omega) (e := l * 8 + j)
-    (by rw [h8]; simp only [headSizes, List.getD_cons_succ, List.getD_cons_zero, hsStride]; exact hlt)
+    (by rw [h8]; simp only [headSizes, List.getD_cons_succ, List.getD_cons_zero, hsStride, h83]; exact hlt)
   have e1 : (l * 8 + j) / 8 = l := by omega
   have e2 : (l * 8 + j) % 8 = j := by omega
-  rw [ownW_hs, hsC, getD_mapRange _ (by simpa only [hsStride] using hlt)] at t
-  simp only [hsStride, e1, e2, hl, hj, and_self, ↓reduceIte] at t
+  rw [ownW_hs, hsC, getD_mapRange _ (by simpa only [hsStride, h83] using hlt)] at t
+  simp only [hsStride, h83, e1, e2, hl, hj, and_self, ↓reduceIte] at t
   exact ⟨s, t⟩
 
 theorem mid_glue (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {l : ℕ} (hl : l < h.c.yrLevel) :

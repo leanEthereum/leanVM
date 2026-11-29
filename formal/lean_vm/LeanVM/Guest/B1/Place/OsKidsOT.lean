@@ -26,12 +26,12 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
 /-- `OsLvKOkO`, and within each bound the calls before the positions by trees of `TA rd`, the positions' by one of
 `TS rd`, the calls after them by trees of `TB rd`. -/
-structure OsLvKOkOT (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (σ : Val) (Lk : Layout)
-    (W S : ℕ → Layout) (Bd : Option (String → ℕ)) (TA TS TB : Reader → Tree → Prop) (k : OsLvK) : Prop
+structure OsLvKOkOT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (σ : Val) (Lk : Layout)
+    (W S : ℕ → Layout) (Bd : Option (FnId → ℕ)) (TA TS TB : Reader → Tree → Prop) (k : OsLvK) : Prop
     extends OsLvKOkO fs cert κ σ Lk W S Bd k where
   AT : ∀ Bk ∈ Bd, ∀ c ∈ k.A, c.taken = true →
     CompleteAtDTBR fs cert κ c.f Lk (c.args.map σ) (Returns (c.rets.map σ)) TA (Bk c.f)
@@ -41,11 +41,11 @@ structure OsLvKOkOT (fs : String → ℕ) (cert : String → V → ℕ) (κ : �
     CompleteAtDTBR fs cert κ c.f (Lk ++ W p ++ S p) (c.args.map σ) (Returns (c.rets.map σ)) TB (Bk c.f)
 
 /-- A predicate within every bound of `Bd`. -/
-def bdT (Bd : Option (String → ℕ)) (T : Reader → Tree → Prop) (rd : Reader) (t : Tree) : Prop :=
+def bdT (Bd : Option (FnId → ℕ)) (T : Reader → Tree → Prop) (rd : Reader) (t : Tree) : Prop :=
   ∀ Bk ∈ Bd, T rd t
 
 /-- Level `l`'s predicate within every bound of `Bd`. -/
-def lvTB (Bd : Option (String → ℕ)) (TB : ℕ → Reader → Tree → Prop) (l : ℕ) (rd : Reader) (t : Tree) : Prop :=
+def lvTB (Bd : Option (FnId → ℕ)) (TB : ℕ → Reader → Tree → Prop) (l : ℕ) (rd : Reader) (t : Tree) : Prop :=
   ∀ Bk ∈ Bd, TB l rd t
 
 theorem lvTs_all {TA TS : Reader → Tree → Prop} {TB : ℕ → Reader → Tree → Prop} {rd : Reader}
@@ -61,7 +61,7 @@ theorem lvTs_all {TA TS : Reader → Tree → Prop} {TB : ℕ → Reader → Tre
     · exact lvTs_all hA hS h (l + 1) ks T hT t
 
 /-- **The levels' callees at an optional bound, by trees of `lvTs (bdT Bd TA) (bdT Bd TS) (lvTB Bd TB)`.** -/
-theorem os_levels_kidsOT (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout) (Bd : Option (String → ℕ))
+theorem os_levels_kidsOT (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout) (Bd : Option (FnId → ℕ))
     (TA TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop) (ks : List OsLvK) (l0 : ℕ)
     (hok : ∀ i (h : i < ks.length), OsLvKOkOT fs cert κ σ Lk (W (l0 + i)) (S (l0 + i)) Bd TA TS (TB (l0 + i)) ks[i])
     (b : ℕ) :
@@ -89,7 +89,7 @@ theorem os_levels_kidsOT (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout)
       hK⟩
 
 /-- **Calls complete on fixed words at an optional bound, within each bound by trees of `T rd`**, placed from `b`. -/
-theorem os_kids_blockOT (Lk : Layout) (σ : Val) (cs : List Call) (Bd : Option (String → ℕ))
+theorem os_kids_blockOT (Lk : Layout) (σ : Val) (cs : List Call) (Bd : Option (FnId → ℕ))
     (T : Reader → Tree → Prop)
     (hc : ∀ c ∈ cs, c.taken = true →
       CompleteAtO fs cert κ c.f Lk (c.args.map σ) (Returns (c.rets.map σ)) (Bd.map (· c.f)))

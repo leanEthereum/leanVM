@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Sumcheck.Run
 public import LeanVM.Guest.CoreFind
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.Pack.P45.Core
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `opening_tail_round` (TRIAGE G)
@@ -48,7 +49,7 @@ def MeaningOpeningTailRound (rd : Reader) : List E → List E → Prop
 /-- `opening_tail_round`'s function in `P` is its meaning. -/
 def opening_tail_round_SpecP (P : Program) : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd "opening_tail_round" args rets ↔ MeaningOpeningTailRound rd args rets
+    P.Rel rd fn_idx% «opening_tail_round» args rets ↔ MeaningOpeningTailRound rd args rets
 
 /-- The round's polynomial at `r`, in the guest's form. -/
 theorem tail_eval (c0 c2 claim r : E) :
@@ -66,7 +67,7 @@ theorem tail_sponge (cap : List E) (c0 c2 : E) :
 
 /-- **`opening_tail_round` is its meaning**, in every program that finds it. -/
 theorem opening_tail_round_holdsP (P : Program)
-    [Finds P "opening_tail_round" Fn.«opening_tail_round».core] : opening_tail_round_SpecP P := by
+    [Finds P fn_idx% «opening_tail_round» Fn.«opening_tail_round».core] : opening_tail_round_SpecP P := by
   intro rd args rets
   rw [rel_iff_fnSem (Finds.find (P := P) (fn := Fn.«opening_tail_round».core))]
   rcases args with _ | ⟨f0, _ | ⟨f1, _ | ⟨f2, _ | ⟨f3, _ | ⟨f4, _ | ⟨cur, _ | ⟨claim, _ |

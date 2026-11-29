@@ -8,12 +8,12 @@ module
 
 public import LeanVM.Guest.Bridge.PairDefs
 public import LeanVM.Guest.Bridge.StepRule
-public import LeanVM.Guest.B2C.ShareSound
+public import LeanVM.Guest.B2C.ShareFacts
 
 /-!
 # The pairing at a pc
 
-`pair_flow`: a frame of the tree track at pc `pc` (`AtPc`) is at an offset of its function's code; each flow hint of the function's advice at `pc` compiles (`compiles`, under the alignment's cell map) a hint atom on the frame's whole path. The alignment at that offset (`alignAt_step`) puts the hints' atoms at the head of the frame's position, which its path walks first.
+`pair_flow`: a frame of the tree track at pc `pc` (`AtPc`) is at an offset of its function's code; each flow hint of the function's advice at `pc` compiles (`compiles`, under the alignment's cell map) a hint atom on the frame's whole path. The alignment at that offset (`AlignSpec.step`) puts the hints' atoms at the head of the frame's position, which its path walks first.
 
 `pairChk_sound`: on a path of a body passing `pairChk`, each computed hint atom's frame values are at their certificate cells in the frame, and each buffer it names is allocated on the path and written whole by a heap hint on it.
 -/
@@ -52,13 +52,13 @@ theorem atoms_on_path {bs : List Atom} {ps : List Stmt} {es : List Ev} {vs : Lis
 
 /-- **The pairing at a pc**: a frame of the tree track at pc `pc` is at an offset `off` of its
 function's code, and each flow hint of its advice at `pc` compiles a hint atom on its path. -/
-theorem pair_flow {prog : LeanIsaProgram} {P : Core.Program} {A : String → FnAl} (hP : ProgAl prog P A)
+theorem pair_flow {prog : LeanIsaProgram} {P : Core.Program} {A : FnId → FnAl} (hP : ProgAl prog P A)
     {Is : List Inst} {e : Ent} (hE : EntOk P Is e) {pc : ℕ} (hat : AtPc (entOf A) (alOf A) e pc) :
     ∃ off, pc = (A e.I.t.name).X.entry + off ∧ off < (A e.I.t.name).code.length ∧
       ∀ h ∈ (((A e.I.t.name).d.2.2.lookup pc).getD []), isaFlowHint h = true →
         ∃ hc, Ev.atom (.hint hc) ∈ e.pre ++ e.es ∧ compiles (A e.I.t.name).X.locAt hc h = true := by
   obtain ⟨off, hpc, p, hal, as0, -, hpos⟩ := hat
-  obtain ⟨ins, z, tabs, r, as, hins, -, hp, hF2, -⟩ := alignAt_step (hP.ok _ _ hE.find) hal
+  obtain ⟨ins, as, q, hins, hp, hF2, -⟩ := (hP.spec hE.find).step hal
   refine ⟨off, hpc, (List.getElem?_eq_some_iff.mp hins).1, fun h hh hfl ↦ ?_⟩
   rw [hpc] at hh
   obtain ⟨a, ha, hc, rfl, hcomp⟩ := forall₂_mem_right hF2 h (List.mem_filter.mpr ⟨hh, hfl⟩)
@@ -120,7 +120,7 @@ theorem armsAll_sound (p : Atom → Bool) : ∀ (arms : List (List Stmt)), armsA
 end
 
 theorem pick_ne_ret {x : V} {args rets : List V} {es : List Ev} {vs : List V} :
-    ∀ (fs : List String) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
+    ∀ (fs : List FnId) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
   | [], _ => by simp [pick]
   | f :: fs, j => by
     unfold pick

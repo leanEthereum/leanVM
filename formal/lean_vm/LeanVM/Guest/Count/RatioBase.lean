@@ -12,6 +12,7 @@ public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.Memory.WeightRatio
 public import LeanVM.Guest.B2C.ArmBound
 public import LeanVM.Guest.Memory.GuestIdx
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Counts within a ratio of the words, by index
@@ -19,8 +20,7 @@ public import LeanVM.Guest.Memory.GuestIdx
 `krIn J` is the set of the core functions of indices `J`. `krClosedAt J C i` checks that the calls
 of function `i` are the functions of indices `C i`, all in `J`; `krRatioAt A i` that function `i`
 has at most `A op / 1000` of `op`'s instructions (`B2C.pathMax`) per frame word (`B2C.fs`), read
-from the compiled data by index. Both are decided over `J`, by index, comparing no names but the
-calls'. `kr_weight`: then every valid tree of a function of `J` counts at most `A op / 1000` of
+from the compiled data by index. Both are decided over `J`, by index. `kr_weight`: then every valid tree of a function of `J` counts at most `A op / 1000` of
 `op`'s instructions per word it allocates.
 -/
 
@@ -31,10 +31,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 @[expose] public section
 
 /-- The core functions of indices `J`. -/
-def krIn (J : List ℕ) (g : String) : Prop := ∃ i ∈ J, (coreProgram[i]?).map Fn.name = some g
+def krIn (J : List ℕ) (g : FnId) : Prop := ∃ i ∈ J, (coreProgram[i]?).map Fn.id = some g
 
-/-- The name of core function `k`. -/
-noncomputable def krName (k : ℕ) : String := ((coreProgram[k]?).map Fn.name).getD ""
+/-- The index (`FnId`) of core function `k`. -/
+def krName (k : ℕ) : FnId := k + 1
 
 /-- Function `i` calls the functions of indices `C i`, all in `J`. -/
 noncomputable def krClosedAt (J : List ℕ) (C : ℕ → List ℕ) (i : ℕ) : Bool :=
@@ -50,13 +50,12 @@ theorem kr_all_append {p : ℕ → Bool} {l1 l2 : List ℕ} (h1 : l1.all p = tru
     (l1 ++ l2).all p = true := by
   rw [List.all_append, h1, h2]; rfl
 
-theorem kr_idxOf {i : ℕ} (hi : i < coreProgram.length) : idxOf coreProgram[i].name = some (i + 1) := by
-  unfold idxOf
-  rw [coreProgram_indexOf?_getElem hi]
-  rfl
+theorem kr_idxOf {i : ℕ} (hi : i < coreProgram.length) : idxOf coreProgram[i].id = some (i + 1) := by
+  rw [coreProgram_getElem_id hi]
+  exact idxOf_of_lt (by omega) (by have := coreProgram_length_succ; omega)
 
-theorem kr_of_in {J : List ℕ} {g : String} (h : krIn J g) :
-    ∃ i ∈ J, ∃ hi : i < coreProgram.length, coreProgram[i].name = g := by
+theorem kr_of_in {J : List ℕ} {g : FnId} (h : krIn J g) :
+    ∃ i ∈ J, ∃ hi : i < coreProgram.length, coreProgram[i].id = g := by
   obtain ⟨i, hJ, h⟩ := h
   rcases hc : coreProgram[i]? with _ | fn
   · rw [hc] at h; exact absurd h (by simp)
@@ -80,7 +79,8 @@ theorem kr_callsIn {J : List ℕ} {C : ℕ → List ℕ} (h : J.all (krClosedAt 
   simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.blt_eq] at hk'
   have hkl : k < coreProgram.length := hk'.2
   refine ⟨k, hk'.1, ?_⟩
-  simp [krName, List.getElem?_eq_getElem hkl]
+  rw [List.getElem?_eq_getElem hkl, Option.map_some, coreProgram_getElem_id hkl]
+  rfl
 
 /-- **Every function of `J` within the ratios.** -/
 theorem kr_ratio {J : List ℕ} {A : Opcode → ℕ} (h : J.all (krRatioAt A) = true) (op : Opcode) :
@@ -96,8 +96,8 @@ theorem kr_ratio {J : List ℕ} {A : Opcode → ℕ} (h : J.all (krRatioAt A) = 
   exact Nat.le_of_ble_eq_true hr
 
 /-- Core function `j` is `main_loop2` exactly when `j` is its index `x`. -/
-theorem kr_name_xmss {x j : ℕ} (hx : (coreProgram[x]?).map Fn.name = some (name% main_loop2))
-    (hj : j < coreProgram.length) : coreProgram[j].name = (name% main_loop2) ↔ j = x := by
+theorem kr_name_xmss {x j : ℕ} (hx : (coreProgram[x]?).map Fn.id = some (fn_idx% main_loop2))
+    (hj : j < coreProgram.length) : coreProgram[j].id = (fn_idx% main_loop2) ↔ j = x := by
   constructor
   · intro h
     have := coreIdx_getElem hj
@@ -109,20 +109,20 @@ theorem kr_name_xmss {x j : ℕ} (hx : (coreProgram[x]?).map Fn.name = some (nam
 
 /-- **Off `main_loop2`, the frame weights are the path maxima.** -/
 theorem kr_ratio_om {J : List ℕ} {A : Opcode → ℕ} (h : J.all (krRatioAt A) = true) {x : ℕ}
-    (hxn : (coreProgram[x]?).map Fn.name = some (name% main_loop2)) (hx : x ∉ J)
+    (hxn : (coreProgram[x]?).map Fn.id = some (fn_idx% main_loop2)) (hx : x ∉ J)
     (op : Opcode) : ∀ g, krIn J g → 1000 * ωArm xmssArmC op g ≤ A op * fs g := by
   intro g hg
   obtain ⟨i, hJ, hi, rfl⟩ := kr_of_in hg
-  have hne : ¬ coreProgram[i].name = (name% main_loop2) := fun e => hx ((kr_name_xmss hxn hi).mp e ▸ hJ)
-  have := kr_ratio h op coreProgram[i].name ⟨i, hJ, by simp [List.getElem?_eq_getElem hi]⟩
+  have hne : ¬ coreProgram[i].id = (fn_idx% main_loop2) := fun e => hx ((kr_name_xmss hxn hi).mp e ▸ hJ)
+  have := kr_ratio h op coreProgram[i].id ⟨i, hJ, by simp [List.getElem?_eq_getElem hi]⟩
   unfold ωArm
   simp only [hne, ↓reduceIte, Nat.add_zero]
   exact this
 
 /-- **A valid tree of a function of `J` within the ratios of its words.** -/
 theorem kr_weight {J : List ℕ} {C : ℕ → List ℕ} {A : Opcode → ℕ} (hc : J.all (krClosedAt J C) = true)
-    (hr : J.all (krRatioAt A) = true) {x : ℕ} (hxn : (coreProgram[x]?).map Fn.name = some (name% main_loop2))
-    (hx : x ∉ J) {f : String} (hf : krIn J f) (op : Opcode)
+    (hr : J.all (krRatioAt A) = true) {x : ℕ} (hxn : (coreProgram[x]?).map Fn.id = some (fn_idx% main_loop2))
+    (hx : x ∉ J) {f : FnId} (hf : krIn J f) (op : Opcode)
     {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = f) (hv : t.Valid coreProgram rd args rets) :
     1000 * t.weight (ωArm xmssArmC op) ≤ A op * t.total fs :=
   weight_le_ratio (S := krIn J) (kr_callsIn hc) (kr_ratio_om hr hxn hx op) t (hn ▸ hf) hv

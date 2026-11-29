@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Bits.GPower
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«g_power_of_word»
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `g_power_of_word`, exact
@@ -63,7 +64,7 @@ theorem gpw_pathExact : PathExactFn fn% «g_power_of_word» := by
     ← hbits 5 (by omega)]
 
 /-- **`g_power_of_word` is exact on every valid tree.** -/
-theorem gpw_exactOk : ExactOk "g_power_of_word" :=
+theorem gpw_exactOk : ExactOk fn_idx% «g_power_of_word» :=
   .node find_g_power_of_word gpw_pathExact fun g hg => absurd hg (by
     rw [show Stmt.blockCallees (fn% «g_power_of_word»).body = [] by decide +kernel]
     exact List.not_mem_nil)

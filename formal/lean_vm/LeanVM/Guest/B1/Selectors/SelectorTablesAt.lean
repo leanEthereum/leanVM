@@ -11,11 +11,12 @@ public import LeanVM.Guest.B1.Selectors.SelectorTablesComplete
 public import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«selector_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `selector_tables`, placed
 
-At frame pointer `fp` the buffer lies at `ese = fp + fs "selector_tables"` (`256` words); the
+At frame pointer `fp` the buffer lies at `ese = fp + fs fn_idx% «selector_tables»` (`256` words); the
 function returns its pointer, and its returned layout is `stOwn` there (`stOut`).
 `selector_tables` is complete on the point's runs `stLin`, by `completeAt_flatOutDTB`
 on the honest valuation `stVal` (`st_sholds`), every load in the point's runs or the buffer;
@@ -41,18 +42,18 @@ theorem st_addrs : stPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
 theorem st_allocs : stPre.filterMap Main.Stmt.allocSz = [(.n (val% «selector_tables» "sel_eq"), .inl 256)] := by
   decide +kernel
 
-theorem st_not_loop : coreProgram.loop "selector_tables" = false := by decide +kernel
+theorem st_not_loop : coreProgram.loop fn_idx% «selector_tables» = false := by decide +kernel
 
 set_option maxRecDepth 10000 in
 /-- **`selector_tables` is complete within its frame and buffer**: on the point's runs, at every
 frame pointer, its buffer at the bump allocator's position, returned. -/
-theorem selector_tables_completeAtB (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ)
+theorem selector_tables_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ)
     (ept ept1 : ℕ) (p p1 : List E) (hl : p.length = 32) (hl1 : p1.length = 32) :
-    CompleteAtDTB fs cert k "selector_tables" (stLin ept ept1 p p1) [ofK (addressOfIndex ept), ofK (addressOfIndex ept1)]
+    CompleteAtDTB fs cert k fn_idx% «selector_tables» (stLin ept ept1 p p1) [ofK (addressOfIndex ept), ofK (addressOfIndex ept1)]
       (stOut ept ept1 p p1) (fun _ ↦ True)
-      (fs "selector_tables" + [256].sum) := by
+      (fs fn_idx% «selector_tables» + [256].sum) := by
   obtain ⟨fn, hf, hp, hb⟩ := stFound
-  set f := "selector_tables"
+  set f := fn_idx% «selector_tables»
   have hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s)
       [stEqWords (stVal ept ept1 (fp + fs f) p p1)] [256] := by
     intro fp; simp [stEqWords]

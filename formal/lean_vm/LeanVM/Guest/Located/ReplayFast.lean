@@ -27,7 +27,7 @@ B1's `gLog` searches the `2^34` powers. Here:
   `statesTable_eq`).
 * **The entries, indexed once.** `pcTable`: each entry pc to the functions entered there.
   `entryTable pre states rd`: from the call key `(j, args, rets)` (the callee by its index,
-  `nameIndex`, the words by their limbs, `callKey`) to the frame of the first state at which
+  the words by their limbs, `callKey`) to the frame of the first state at which
   function `j` was entered on those words with `pre` holding, a sorted map
   (`Extraction.Fast.SortedMap`, the extractor's) built in one pass over the states.
   `entryTable_get?`: with `pre = preTest rd` it answers as `firstEntered`. `frameVFast`, the frame
@@ -258,27 +258,6 @@ theorem callKey_eq_iff {j j' : ℕ} {args args' rets rets' : List E} :
     callKey j args rets = callKey j' args' rets' ↔ j = j' ∧ args = args' ∧ rets = rets' := by
   simp only [callKey, Prod.mk.injEq, (List.map_injective_iff.mpr wordCode_injective).eq_iff]
 
-/-- A callee's name is `f` exactly when its index is `f`'s (the names are distinct). -/
-theorem name_eq_iff {j : ℕ} (hj : glob.good j = true) (f : String) :
-    (glob.sig j).name = f ↔ j = nameIndex f := by
-  have hj' : 2 ≤ j ∧ j < nFns := by simpa [glob, good] using hj
-  have hl : j - 1 < coreProgram.length := by
-    have := coreProgram_length; simp only [nFns] at hj'; omega
-  have hname : (glob.sig j).name = coreProgram[j - 1].name := by
-    show (coreOf j).name = _
-    rw [coreOf, nth_eq hl]
-  rw [hname, nameIndex]
-  constructor
-  · rintro rfl
-    rw [findIdx_name_of_nodup coreProgram_names_nodup hl]
-    omega
-  · intro h
-    have hi : coreProgram.findIdx (fun g ↦ g.name == f) = j - 1 := by omega
-    have hlt : coreProgram.findIdx (fun g ↦ g.name == f) < coreProgram.length := hi ▸ hl
-    have := List.findIdx_getElem (w := hlt)
-    simp only [hi, beq_iff_eq] at this
-    exact this
-
 /-- `m` with `j` added to the functions at key `k`. -/
 def addAt (m : SortedMap ℕ (List ℕ)) (k j : ℕ) : SortedMap ℕ (List ℕ) := m.insert k (j :: m.getD k [])
 
@@ -399,9 +378,9 @@ theorem get?_entryTable_foldl (pre : ℕ → K → Bool) (rd : Reader) (k : Call
     · rw [ite_eq_right hA]
       cases m.get? k <;> rfl
 
-theorem any_entry_eq (rd : Reader) (r : Registers K) (f : String) (args rets : List E) :
+theorem any_entry_eq (rd : Reader) (r : Registers K) (f : FnId) (args rets : List E) :
     ((pcTable.getD (laneCode r.pc) []).any fun j ↦
-        preTest rd j r.fp && decide (entryKey rd r j = callKey (nameIndex f) args rets)) =
+        preTest rd j r.fp && decide (entryKey rd r j = callKey f args rets)) =
       (List.range nFns).any (enteredTest rd f args rets r) := by
   apply Bool.eq_iff_iff.mpr
   rw [List.any_eq_true, List.any_eq_true]
@@ -410,30 +389,26 @@ theorem any_entry_eq (rd : Reader) (r : Registers K) (f : String) (args rets : L
     obtain ⟨hj, hpc⟩ := mem_pcTable.mp hj
     rw [Bool.and_eq_true, decide_eq_true_iff, entryKey, callKey_eq_iff] at h
     obtain ⟨hp, hn, ha, hr⟩ := h
-    have hgood : glob.good j = true := by
-      simp only [preTest, Bool.and_eq_true] at hp; exact hp.1.1.1
     refine ⟨j, List.mem_range.mpr hj, ?_⟩
     simp only [enteredTest, Bool.and_eq_true]
-    exact ⟨⟨⟨⟨decide_eq_true hpc, decide_eq_true ((name_eq_iff hgood f).mpr hn)⟩, hp⟩,
+    exact ⟨⟨⟨⟨decide_eq_true hpc, decide_eq_true (show (glob.sig j).id = f from hn)⟩, hp⟩,
       decide_eq_true ha⟩, decide_eq_true hr⟩
   · rintro ⟨j, hj, h⟩
     simp only [enteredTest, Bool.and_eq_true] at h
     obtain ⟨⟨⟨⟨hpc, hn⟩, hp⟩, ha⟩, hr⟩ := h
-    have hgood : glob.good j = true := by
-      simp only [preTest, Bool.and_eq_true] at hp; exact hp.1.1.1
     refine ⟨j, mem_pcTable.mpr ⟨List.mem_range.mp hj, of_decide_eq_true hpc⟩, ?_⟩
     rw [Bool.and_eq_true, decide_eq_true_iff, entryKey, callKey_eq_iff]
-    exact ⟨hp, (name_eq_iff hgood f).mp (of_decide_eq_true hn), of_decide_eq_true ha,
+    exact ⟨hp, (of_decide_eq_true hn : (glob.sig j).id = f), of_decide_eq_true ha,
       of_decide_eq_true hr⟩
 
 /-- **The table answers as `firstEntered`**, its test the precondition's. -/
-theorem entryTable_get? (states : List (Registers K)) (rd : Reader) (f : String) (args rets : List E) :
-    (entryTable (preTest rd) states rd).get? (callKey (nameIndex f) args rets) =
+theorem entryTable_get? (states : List (Registers K)) (rd : Reader) (f : FnId) (args rets : List E) :
+    (entryTable (preTest rd) states rd).get? (callKey f args rets) =
       firstEntered states rd f args rets := by
   unfold entryTable firstEntered
   rw [get?_entryTable_foldl, SortedMap.get?_empty, Option.none_or]
   refine congrArg (fun F ↦ List.findSome? F states) (funext fun r ↦ ?_)
-  show stateHit (preTest rd) rd r (callKey (nameIndex f) args rets) = _
+  show stateHit (preTest rd) rd r (callKey f args rets) = _
   unfold stateHit
   rw [any_entry_eq]
 
@@ -442,8 +417,8 @@ theorem entryTable_get? (states : List (Registers K)) (rd : Reader) (f : String)
 noncomputable def frameVFast (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :
     FrameMap :=
   let table := entryTable pre states rd
-  fun f args rets ↦ match table.get? (callKey (nameIndex f) args rets) with
-    | some fp => fun v ↦ wordWith rd fp ((certByName f).locs.getD v.idx 0)
+  fun f args rets ↦ match table.get? (callKey f args rets) with
+    | some fp => fun v ↦ wordWith rd fp ((certOf f).locs.getD v.idx 0)
     | none => fun _ ↦ 0
 
 /-- **The frame map reads the table**, built once from the states. -/

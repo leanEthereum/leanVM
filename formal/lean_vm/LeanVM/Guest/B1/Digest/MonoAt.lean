@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Digest.MonoAt0
 public import LeanVM.Guest.B1.Digest.ChildListAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The gap walk, its shape
@@ -44,8 +45,8 @@ def monoQ (n : ℕ) (σ : Val) : Prop :=
 /-- `child_claim_list_mono`'s calls: `child_claim_list_mono_loop0` when `n / 136 ≠ 0`,
 `child_claim_list_mono_loop1` when `n % 136 / 17 ≠ 0`, `child_claim_list_mono_last__L{n % 17}`. -/
 def monoCalls (n : ℕ) (_ : Val) : List Call :=
-  [⟨name% «child_claim_list_mono_loop0», [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")], [], decide (n / 136 ≠ 0)⟩,
-    ⟨name% «child_claim_list_mono_loop1», [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")], [],
+  [⟨fn_idx% «child_claim_list_mono_loop0», [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")], [], decide (n / 136 ≠ 0)⟩,
+    ⟨fn_idx% «child_claim_list_mono_loop1», [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")], [],
       decide (n % 136 / 17 ≠ 0)⟩,
     ⟨mlNames[n % 17]!, [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")], [.n (val% «child_claim_list_mono» "d0"), .n (val% «child_claim_list_mono» "d1")], true⟩]
 
@@ -57,25 +58,25 @@ def monoTs : List (Tree → Prop) := [fun _ => True, fun _ => True, fun _ => Tru
 
 /-- **`child_claim_list_mono`'s honest shape** on `n` claims. -/
 def monoHonest (n : ℕ) : Tree → Prop :=
-  NodeHonest coreProgram "child_claim_list_mono" (monoQ n) (monoCalls n) (monoBufs n) monoTs
+  NodeHonest coreProgram fn_idx% «child_claim_list_mono» (monoQ n) (monoCalls n) (monoBufs n) monoTs
 
 /-- **`child_claim_list_mono`'s words** on `n = 136a + 17b + c` claims: its frame, its chain
 buffer `15 (a + b + 1)`, `child_claim_list_mono_loop0` within `a` frames and its tail (its tail when
 not entered), `child_claim_list_mono_loop1` within `b` and its tail, `child_claim_list_mono_last__L{c}` a leaf
 within its frame. -/
-def monoB (fs : String → ℕ) (n : ℕ) : ℕ :=
-  fs "child_claim_list_mono" + 15 * (n / 136 + n % 136 / 17 + 1) +
-    ((if n / 136 ≠ 0 then n / 136 * fs name% «child_claim_list_mono_loop0» + fs (tailKey name% «child_claim_list_mono_loop0») else fs
-        (tailKey name% «child_claim_list_mono_loop0»)) +
-      ((if n % 136 / 17 ≠ 0 then n % 136 / 17 * fs name% «child_claim_list_mono_loop1» + fs (tailKey name% «child_claim_list_mono_loop1») else
-          fs (tailKey name% «child_claim_list_mono_loop1»)) +
-        (fs (mlNames.getD (n % 17) "") + 0)))
+def monoB (fs : FnId → ℕ) (n : ℕ) : ℕ :=
+  fs fn_idx% «child_claim_list_mono» + 15 * (n / 136 + n % 136 / 17 + 1) +
+    ((if n / 136 ≠ 0 then n / 136 * fs fn_idx% «child_claim_list_mono_loop0» + fs (tailKey fn_idx% «child_claim_list_mono_loop0») else fs
+        (tailKey fn_idx% «child_claim_list_mono_loop0»)) +
+      ((if n % 136 / 17 ≠ 0 then n % 136 / 17 * fs fn_idx% «child_claim_list_mono_loop1» + fs (tailKey fn_idx% «child_claim_list_mono_loop1») else
+          fs (tailKey fn_idx% «child_claim_list_mono_loop1»)) +
+        (fs (mlNames.getD (n % 17) 0) + 0)))
 
-theorem mono136_find : coreProgram.find? name% «child_claim_list_mono_loop0» =
-    some (coreProgram.getD idx% «child_claim_list_mono_loop0» default) := find_of_idx mono136_idx
+theorem mono136_find : coreProgram.find? fn_idx% «child_claim_list_mono_loop0» =
+    some (coreProgram.getD idx% «child_claim_list_mono_loop0» default) := mono136_idx
 
-theorem mono17_find : coreProgram.find? name% «child_claim_list_mono_loop1» =
-    some (coreProgram.getD idx% «child_claim_list_mono_loop1» default) := find_of_idx mono17_idx
+theorem mono17_find : coreProgram.find? fn_idx% «child_claim_list_mono_loop1» =
+    some (coreProgram.getD idx% «child_claim_list_mono_loop1» default) := mono17_idx
 
 end
 end LeanVM.Guest.B1.Digest

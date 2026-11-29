@@ -16,9 +16,10 @@ def count_static(n, kind, N, certs, OPS, opdef, hcf):
         cv[k] = c[2][0]; dv[k] = sum(a for _, a in c[2][1])
     o = [opdef('kcAggC', '`aggregate_claims`\' instructions: the constant.', cv),
          opdef('kcAggD', '`aggregate_claims`\' instructions: per unit of `n`.', dv)]
+    import fnrules
     s = '''/-- **`aggregate_claims`' instructions** on `g^n`. -/
 theorem kcAgg_le (op : Opcode) : ∀ (rd : Reader) (t : Tree) (args rets : List E) (n : ℕ),
-    t.name = "aggregate_claims" → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
+    t.name = ''' + fnrules.fn_ids([n])[1:-1] + ''' → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
       args.getD 0 0 = ofK (addressOfIndex n) → 0 < n → n < 2 ^ 64 - 1 →
         t.weight (B2C.ωArm B2C.xmssArmC op) ≤ kcAggC op + kcAggD op * n := by
   intro rd t args rets n hn hv hb ha h0 h1
@@ -57,9 +58,7 @@ def deployed_value(W, name):
 def deployed_parts(W):
     """`DeployedC`'s `agA0_eq` and `agA1_eq`."""
     return [dict(mod='DeployedC', key=6, items=[
-        W.thm('agA0_eq', 'agA0 B2C.fs wSB', W.v('agA0'), 'agA0', [], fs=[W.L('aggregate_claims')],
-              sb=['batch_sumcheck__L23']),
-        W.thm('agA1_eq', 'agA1 B2C.fs wSK', W.v('agA1'), 'agA1 B1.Main.iterK', [], fs=_lps(), sk=_lps())])]
+        W.thm('agA0_eq', 'agA0 B2C.fs wSB', W.v('agA0')), W.thm('agA1_eq', 'agA1 B2C.fs wSK', W.v('agA1'))])]
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

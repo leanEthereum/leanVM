@@ -209,7 +209,7 @@ theorem length_flatMap_pair (f g : ℕ → E) (n : ℕ) :
 theorem multilinearEval_cons (m : List E) (r : E) (rs : List E) :
     multilinearEval m (r :: rs) = (rs.foldl (fun l r => foldPairs r l) (foldPairs r m)).headD 0 := rfl
 
-theorem fold_final_msg_sound_aux {name : String} {f : Fn} (L fin : ℕ)
+theorem fold_final_msg_sound_aux {name : FnId} {f : Fn} (L fin : ℕ)
     (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n (valf% «fold_final_msg» "msg"), .n (valf% «fold_final_msg» "point")])
     (hbody : f.body = ffBody L fin)
     (hfin : (ffLevels L 1 (6 + 4 * L + 5 * 2 ^ L) (ffOut0 (6 + 4 * L) (2 ^ L))).2 = [.n fin])
@@ -355,7 +355,7 @@ theorem list_eq_range_map (l : List E) : l = (List.range l.length).map fun i => 
   intro i h1 h2
   simp [List.getD_eq_getElem?_getD, h1]
 
-theorem fold_final_msg_complete_aux {name : String} {f : Fn} (L fin : ℕ)
+theorem fold_final_msg_complete_aux {name : FnId} {f : Fn} (L fin : ℕ)
     (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n (valf% «fold_final_msg» "msg"), .n (valf% «fold_final_msg» "point")])
     (hbody : f.body = ffBody L fin)
     (hfin : (ffLevels L 1 (6 + 4 * L + 5 * 2 ^ L) (ffOut0 (6 + 4 * L) (2 ^ L))).2 = [.n fin])
@@ -452,7 +452,7 @@ theorem fold_final_msg_complete_aux {name : String} {f : Fn} (L fin : ℕ)
     refine List.map_congr_left fun i _ => ?_
     rw [Nat.succ_eq_add_one, Nat.add_comm]
 
-theorem fold_final_msg_iff {name : String} {f : Fn} (L fin : ℕ)
+theorem fold_final_msg_iff {name : FnId} {f : Fn} (L fin : ℕ)
     (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n (valf% «fold_final_msg» "msg"), .n (valf% «fold_final_msg» "point")])
     (hbody : f.body = ffBody L fin)
     (hfin : (ffLevels L 1 (6 + 4 * L + 5 * 2 ^ L) (ffOut0 (6 + 4 * L) (2 ^ L))).2 = [.n fin])

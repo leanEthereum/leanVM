@@ -46,7 +46,7 @@ theorem fallPops_flatten_map_nil {α : Type} {f : α → List Stmt} :
     exact fallPops_eq ((h a (by simp)).append (fallPops_flatten_map_nil fun b hb => h b (by simp [hb]))) rfl
 
 /-- **`verify_merkle_cap` pops nothing.** -/
-theorem mc_node_pops {P : Core.Program} {name : String} {fn : Fn} (hf : P.find? name = some fn) {L : ℕ}
+theorem mc_node_pops {P : Core.Program} {name : FnId} {fn : Fn} (hf : P.find? name = some fn) {L : ℕ}
     (hb : fn.body = mcBody L) (τ : Val) (bufs : List ℕ) (kids : List Tree) :
     (Memory.Tree.node name τ bufs kids).pops P rd = [] := by
   have hx : FallPops rd τ (((List.range (4 * L - 2)).map fun i ↦ [.atom (.load (.n (i + 2)) (.n (valf% «verify_merkle_cap» "cap")) (i + 2))]).flatten ⧺

@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Terminal.TermEval
 public import LeanVM.Protocol.EndToEnd.Complete.BusStack
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The terminal's honest valuation
@@ -101,7 +102,7 @@ theorem termKids_getD_sel (Lin : Main.Layout) (D : TermData) (b0 : ℕ) {c : ℕ
     List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map, List.getElem_range]
 
 theorem termKids_getD_out (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
-    (termKids Lin D b0).getD 98 noKid = fun _ => ⟨"eq_prefix_chain", true,
+    (termKids Lin D b0).getD 98 noKid = fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 105)), word 1 0, ofK (addressOfIndex D.B.zv),
         ofK (addressOfIndex D.B.pt1), D.gtau * word 64 0],
       (b0 + 105, eqChain (word 1 0) D.outPt ((p1Of D.x).take D.outPt.length)) :: Lin,
@@ -111,7 +112,7 @@ theorem termKids_getD_out (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
   rfl
 
 theorem termKids_getD_rsw (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
-    (termKids Lin D b0).getD 99 noKid = fun _ => ⟨"ring_switch_weight", true,
+    (termKids Lin D b0).getD 99 noKid = fun _ => ⟨fn_idx% «ring_switch_weight», true,
       [ofK (addressOfIndex D.B.zv) * word 549755813888 0, ofK (addressOfIndex D.B.pt1),
         ofK (addressOfIndex D.B.ct), D.gtau * word 64 0],
       [(D.B.zv + 39, D.ringPoint), (D.B.pt1, (p1Of D.x).take (D.τ + 6)), (D.B.ct, D.coeffs)],
@@ -121,7 +122,7 @@ theorem termKids_getD_rsw (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
   rfl
 
 theorem termKids_getD_ood (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
-    (termKids Lin D b0).getD 100 noKid = fun _ => ⟨"eq_prefix_chain", true,
+    (termKids Lin D b0).getD 100 noKid = fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 146)), D.sO, ofK (addressOfIndex D.B.oz),
         ofK (addressOfIndex D.B.pt1), D.gm],
       (b0 + 146, eqChain D.sO D.ood ((p1Of D.x).take D.ood.length)) :: Lin, Returns []⟩ := by
@@ -155,6 +156,7 @@ theorem eqChain_value {s : E} {as x : List E} {n : ℕ} (hn : n ≤ as.length)
   rw [this]
   exact x1_getD hx (by simp only [termPointCap]; omega)
 
+attribute [local irreducible] specId in
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 4000 in
 /-- **`check_opening_terminal`'s honest valuation**, on a memory holding the caller's words, the
@@ -241,7 +243,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     rw [hKC, List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map, List.getElem_range]
     rfl
   have hsrc8 : ∀ c, Tables.colKappaSrc c < 8 := fun c ↦ by
-    unfold Tables.colKappaSrc; split_ifs <;> omega
+    clear * -; unfold Tables.colKappaSrc; split_ifs <;> omega
   have hk5 : kappas.take 5 = [layout.logMemory, layout.logMemory, layout.logMemory,
       Tables.guestLogBytecode, τ + 6] := kappas_small hHL
   have hksmall : ∀ c < 5, kappas.getD c 0 =
@@ -577,7 +579,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     refine callsMatch_kidsAt _ _ _ _ (by simp [termKids_length, Tables.nCommittedCols])
       (by rw [termKids_length, hol]) fun j hj => ?_
     have hj' : j < 101 := by simpa [Tables.nCommittedCols] using hj
-    rw [getD_map_lt (Main.mkCall σ) (none, "", [], []) noCall (by simpa using hj),
+    rw [getD_map_lt (Main.mkCall σ) (none, 0, [], []) noCall (by simpa using hj),
       getD_seg _ _ _ _ rfl (by simp [Tables.nCommittedCols])]
     have hOK := fun (ht : (kidAt (termKids Lin D b0) [] outs j).taken = true) =>
       outsOk_at ho j (by rw [termKids_length]; omega) (by omega) ht
@@ -611,9 +613,10 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       have hlog : logG (σ (.n (selKap c).2.1)) = KC.getD c 0 := by
         rw [e37, gen_pow_eq_ofK]; exact logG_spec (by have := hKC31 c hc; omega)
       refine ⟨?_, ?_, fun ht => ⟨?_, ?_⟩⟩
-      · show colSelNames.getD (logG (σ (.n (selKap c).2.1))) "" =
-          Tables.lName "column_selector" (KC.getD c 0)
-        rw [hlog, colSelNames, List.getD_eq_getElem _ _ (by simp; exact hKC31 c hc),
+      · show colSelNames.getD (logG (σ (.n (selKap c).2.1))) 0 =
+          Tables.lName columnSelectorS (D.KC.getD c 0)
+        have hDK : D.KC = KC := by rw [hD, hKCdef, hkdef]; rfl
+        rw [hlog, hDK, colSelNames, List.getD_eq_getElem _ _ (by simp; exact hKC31 c hc),
           List.getElem_map, List.getElem_range]
       · show true = @decide _ (Classical.propDecidable _)
         refine (@decide_eq_true _ (Classical.propDecidable _) ?_).symm

@@ -142,7 +142,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (1, "48e6b44638b23e99dd4a5cfc7004980010ca8c642e5f0d2a8901107bbc2dac1b"),
+        (2, "1e2ebbeb81707552d1105b08c67fb663d162bfb4b416a03b39f8f93b375dc5dc"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -514,6 +514,60 @@ fn grind_check_reads_the_low_bits() {
     }
     for lane in [1, 0b100, 0xFEDC_BA98_7654_321A] {
         assert!(check(lane).is_err(), "{lane:#x} has a low bit set");
+    }
+}
+
+/// No honest proof has a zero challenge, so `level_residual_slow`, the sum for a level with one, never runs on a real
+/// opening: this pins it to the factored sum `level_residual` takes on the same level, lam^(n+2) prod_t b_t times the
+/// chain, for runtime query counts n = RES_BATCH b + r.
+#[test]
+fn level_residual_slow_is_the_factored_sum() {
+    let guest = guest_snippet(
+        r#"    lam = hint_witness("lam")
+    lam_n = hint_witness("lam_n")
+    batches_g = hint_witness("batches")
+    rest_g = hint_witness("rest")
+    seed = hint_witness("seed")
+    cs = HeapBuf(GEN ** 5)
+    hint_witness(cs[0:5], "cs")
+    positions = HeapBuf(GEN ** 64)
+    for xq in mul_range(1, batches_g ** RES_BATCH * rest_g):
+        positions[xq] = seed * xq + xq
+    row_d = HeapBuf(GEN ** 5)
+    scale = lam * lam * lam_n
+    for t in unroll(0, 5):
+        b = cs[GEN ** t] * VANISH_INVS_BY_COLS[15 + t]
+        row_d[GEN ** t] = (1 + cs[GEN ** t]) * (1 / b)
+        scale *= b
+    hs = HeapBuf(GEN)
+    hs[GEN ** 0] = 0
+    h, h_high = level_residual(positions, row_d, hs, 1 / lam, batches_g, rest_g, 5, 1, 0)
+    slow = level_residual_slow(positions, cs, cs * GEN ** 3, lam, 1, batches_g, rest_g, 3, 2, 15)
+    off = level_residual_slow(positions, cs, cs * GEN ** 3, lam, 0, batches_g, rest_g, 3, 2, 15)
+    public = GEN ** 0
+    assert public[1] == slow + scale * h
+    assert public[1] == off
+    return
+"#,
+        20,
+    );
+    let mut rng = StdRng::seed_from_u64(5);
+    let mut random = || {
+        let (c0, c1) = rand::Rng::random(&mut rng);
+        F128::new(c0, c1)
+    };
+    for (batches, rest) in [(0, 1), (1, 0), (1, 3), (3, 7)] {
+        let lam = random();
+        let n = 8 * batches + rest;
+        let mut hints = Hints::default();
+        hints.push("lam", vec![lam]);
+        hints.push("lam_n", vec![(0..n).fold(F128::ONE, |acc, _| acc * lam)]);
+        hints.push("batches", vec![count(batches)]);
+        hints.push("rest", vec![count(rest)]);
+        hints.push("seed", vec![random()]);
+        hints.push("cs", (0..5).map(|_| random()).collect());
+        let execution = execute(&guest, &hints.0, [F128::ZERO, F128::ZERO]).unwrap();
+        assert!(execution.unconstrained_reads.is_empty());
     }
 }
 

@@ -43,7 +43,7 @@ theorem rsw_stores : storesOf 4 rswT = [] := by decide +kernel
 
 /-- `ring_switch_weight`'s statements before its `ret`. -/
 def rswPre : List Stmt :=
-  [.call "rs_eq_run" [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")] [.n (val% «ring_switch_weight» "prod_final")]] ⧺
+  [.call fn_idx% «rs_eq_run» [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")] [.n (val% «ring_switch_weight» "prod_final")]] ⧺
   ((List.range 64).map rswTerm).flatten ⧺ [.atom (.copy (.n (val% «ring_switch_weight» "s3#0")) (.n (val% «ring_switch_weight» "rs_weight@64")))]
 
 theorem rswT_split : rswT = rswPre ⧺ [.ret [.n (val% «ring_switch_weight» "s3#0")]] := by
@@ -60,7 +60,7 @@ theorem rsw_allocs : rswPre.filterMap Main.Stmt.allocSz = [] := by decide +kerne
 
 theorem rsw_noLoadIte : rswPre.all noLoadIte = true := by decide +kernel
 
-theorem rsw_not_loop : coreProgram.loop "ring_switch_weight" = false := by decide +kernel
+theorem rsw_not_loop : coreProgram.loop fn_idx% «ring_switch_weight» = false := by decide +kernel
 
 /-- The loads `ring_switch_weight` makes: the coefficients, the chain's last row. -/
 def rswLoadOk : Atom → Bool
@@ -82,10 +82,10 @@ theorem rsw_noDisp : rswPre.all (fun s => match s with | .dispatch .. => false |
 theorem rsw_kinds : rswPre.all atomOrCall = true := by decide +kernel
 
 theorem rsw_callS : rswPre.filterMap Main.Stmt.callS =
-    [(none, "rs_eq_run", [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")], [.n (val% «ring_switch_weight» "prod_final")])] := by decide +kernel
+    [(none, fn_idx% «rs_eq_run», [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")], [.n (val% «ring_switch_weight» "prod_final")])] := by decide +kernel
 
 theorem rsw_callSF (σ : Val) : rswPre.filterMap (Stmt.callSF σ) =
-    [(none, "rs_eq_run", [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")], [.n (val% «ring_switch_weight» "prod_final")])] := by
+    [(none, fn_idx% «rs_eq_run», [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")], [.n (val% «ring_switch_weight» "prod_final")])] := by
   rw [← rsw_callS]
   refine List.filterMap_congr fun s hs => ?_
   have := List.all_eq_true.mp rsw_kinds s hs
@@ -182,7 +182,7 @@ theorem rsw_block {rd : Reader} {bz bp bc b count : ℕ} {zs ps cs : List E}
     simp only [Good] at this
     rwa [ite_pos' ⟨hu, hv⟩] at this
   have e4 : σ (.n (val% «ring_switch_weight» "prod_final")) = ofK (addressOfIndex b) * gen ^ (64 * ((count + 7) / 8)) := by
-    have := hgS (.call "rs_eq_run" [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")] [.n (val% «ring_switch_weight» "prod_final")]) (by simp [rswPre])
+    have := hgS (.call fn_idx% «rs_eq_run» [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")] [.n (val% «ring_switch_weight» "prod_final")]) (by simp [rswPre])
     simpa [GoodS, rswW] using this
   have loadE : ∀ d p off, Stmt.atom (.load (.n d) p off) ∈ rswPre → σ (.n d) = rdAt rd (σ p) off := by
     intro d p off hm
@@ -254,7 +254,7 @@ theorem rsw_block {rd : Reader} {bz bp bc b count : ℕ} {zs ps cs : List E}
 /-- `ring_switch_weight`'s callee: `rs_eq_run` on the coordinates and the point, returning its
 chain. -/
 def rswKid (bz bp count : ℕ) (zs ps : List E) : KidG :=
-  ⟨"rs_eq_run", true, fun _ ↦ [ofK (addressOfIndex bz), ofK (addressOfIndex bp), gen ^ count],
+  ⟨fn_idx% «rs_eq_run», true, fun _ ↦ [ofK (addressOfIndex bz), ofK (addressOfIndex bp), gen ^ count],
     fun _ ↦ [(bz, zs), (bp, ps)], fun _ ↦ RsOut zs ps count⟩
 
 /-- **`ring_switch_weight`'s honest valuation, placed**: on a memory holding the caller's words and
@@ -339,7 +339,7 @@ theorem rsw_hσ {bz bp bc count : ℕ} {zs ps cs : List E} (hz : zs.length = cou
       simp only [rsChain_length]
       omega
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 end
 end LeanVM.Guest.B1.VerifySub

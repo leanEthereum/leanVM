@@ -35,10 +35,8 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 /-! ## Range checks and table reads -/
 
 theorem wBound_eq {w : ℕ} (hw : w ≤ 11) : wBound w = gen ^ (2 ^ w - 1) := by
-  rw [wBound, ← ofK_eq_ofLimbs, gpowK_eq, gen_pow_eq_ofK]
-  calc 2 ^ w - 1 < 2 ^ 128 := lt_of_le_of_lt (Nat.sub_le _ _)
-        (Nat.pow_lt_pow_right (by decide) (by omega))
-    _ = u128Bound := rfl
+  rw [wBound, Pow.ofBits_gpowM (lt_of_le_of_lt (Nat.sub_le _ _) (Nat.pow_lt_pow_right (by decide) (by omega))),
+    ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
 
 /-- **A window's range check**: on a memory image of `2^κ ≥ 2^w` words, `x = g^e`, `e < 2^w`. -/
 theorem rc_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {w : ℕ} (hw : w ≤ 11) (hwk : w ≤ κ)

@@ -7,11 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCHead
-public import LeanVM.Guest.B1.Gkr.GlCLoop
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+public import LeanVM.Guest.B1.Gkr.GlT
+public import LeanVM.Guest.B1.Sumcheck.Gkr
+public import LeanVM.Guest.B1.Gkr.EvalC
 
 /-!
 # A radix-four layer's middle, completely
@@ -92,7 +93,7 @@ theorem glc_hstore {p : ℕ} (hp : p < 4) (hG : ∀ s ∈ glHeadStore p, GoodS r
     · rw [e54, hcl]; exact hR3
 
 /-- **The loop's call** on the head, `qrow = row·g^(2p)` and `qrow·g^42`, entered iff `m ≠ 0`. -/
-theorem glc_lcall {p : ℕ} (hp : p < 4) {nm : String}
+theorem glc_lcall {p : ℕ} (hp : p < 4) {nm : FnId}
     (hG : ∀ s ∈ glLoopCall p nm, GoodS rd S w σ s) {m : ℕ} (e3 : σ (.n (valf% «gkr_layer» "x_m")) = gen ^ m)
     {row : E} (e53 : σ (.n (valf% «gkr_layer» "point_row")) = row)
     (hloop : 0 < m → coreProgram.Rel rd nm [1, gen ^ m, σ (.n (valf% «gkr_layer» "head")), row * gen ^ (2 * p),

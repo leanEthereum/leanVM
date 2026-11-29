@@ -54,7 +54,7 @@ def isOffStmt : Stmt → Bool
 def offAllocs : List (V × (ℕ ⊕ V)) := (.n (val% «da_column_offsets» "offsets"), .inl 896) :: (List.range 7).map fun b => (.n (offB b), .inl 7)
 
 /-- Its calls. -/
-def offCalls : List (Option V × String × List V × List V) := (List.range 7).map fun b =>
+def offCalls : List (Option V × FnId × List V × List V) := (List.range 7).map fun b =>
   (some (.n (offB b + 24)), offLoopName b, [.n (offB b + 25), .n (offB b + 26), .n (val% «da_column_offsets» "offsets"), .n (offB b)], [])
 
 /-- **`da_column_offsets`, evaluated.** -/

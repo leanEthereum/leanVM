@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.CoreMode.Gen.FnFams
+meta import LeanVM.Guest.CoreRef
 
 namespace LeanVM.Guest.CoreMode
 
@@ -16,13 +17,21 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- **A residual of a function's own family**, ghost-free (`FnReg.fams`). -/
-noncomputable def ownFam (fn : Fn) (r : CRes) : Bool := FnReg.fams.any fun p ↦ fn.name == p.1 && p.2 fn r
+/-- **The function's own families**, ghost-free (`FnReg.fams` under its name): selected once a check, so a residual
+tries its function's families alone. -/
+noncomputable def ownFams (fn : Fn) : List (FnId × (Fn → CRes → Bool)) := FnReg.fams.filter fun p ↦ fn.id == p.1
 
-/-- **A residual of a function's own family over its own parameter words as ghosts** (`FnReg.gwFams`), its ghost
-slots `gw` some. -/
+/-- **A residual of a function's own family**, ghost-free (`ownFams`). -/
+noncomputable def ownFam (fn : Fn) (r : CRes) : Bool := (ownFams fn).any fun p ↦ p.2 fn r
+
+/-- **The function's own families over its own parameter words as ghosts** (`FnReg.gwFams` under its name). -/
+noncomputable def gwFams (fn : Fn) : List (FnId × (Fn → List (CCell × ℕ) → CRes → Bool)) :=
+  FnReg.gwFams.filter fun p ↦ fn.id == p.1
+
+/-- **A residual of a function's own family over its own parameter words as ghosts** (`gwFams`), its ghost slots `gw`
+some. -/
 noncomputable def gwFam (fn : Fn) (gw : List (CCell × ℕ)) (r : CRes) : Bool :=
-  !gw.isEmpty && FnReg.gwFams.any fun p ↦ fn.name == p.1 && p.2 fn gw r
+  !gw.isEmpty && (gwFams fn).any fun p ↦ p.2 fn gw r
 
 theorem gwFam_nil (fn : Fn) (r : CRes) : gwFam fn [] r = false := rfl
 
@@ -44,7 +53,7 @@ noncomputable def mlGl (Cf : CFun) : Bool :=
 times `g` (`anyLink`'s), its caller's frame address its one ghost slot, after its parameters; it names no ghost
 value. -/
 noncomputable def alGl (Cf : CFun) : Bool :=
-  Res.anyLink.fams.any (fun F ↦ Cf.fn.name == F.1 &&
+  Res.anyLink.fams.any (fun F ↦ Cf.fn.id == F.1 &&
     decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1), (0, Cf.fn.params.length, 0)])) &&
     Nat.beq Cf.H.sig.ghosts 1 && ngB Cf.fn && Cf.H.sig.gw.isEmpty
 
@@ -82,6 +91,12 @@ theorem gwR_setG {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ : Val} (h : g
     hci] at h2
   exact Option.some.inj h2
 
+/-- **`glOk` of a function no ghost family names** (`cmK`, `stK`, `mlK` none): no linked cell, or `anyLink`'s, with
+no ghost; or its own parameter words as its ghost slots (`gwSlots`); or a loop callee of `anyLink` (`alGl`). -/
+noncomputable def glTail (Cf : CFun) : Bool :=
+  ((Cf.gl.isEmpty || Res.anyLink.fams.any fun F ↦ Cf.fn.id == F.1 && decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1)]))
+    && Nat.beq Cf.H.sig.ghosts 0 && Cf.H.sig.gw.isEmpty) || (Cf.gl.isEmpty && gwSlots Cf) || alGl Cf
+
 /-- **The caller's cells linked** (`CFun.gl`), of a family: none, or those of a callee of `anyLink` (a read of
 its caller's entries table, `Fam/LinkDefs.lean`): the caller's cell `2` its entries parameter, cell `5` its bound
 parameter times `g`, with no ghost slot, or for a loop the same and its caller's frame address its one ghost slot
@@ -91,9 +106,7 @@ none, the ghost slots own parameter words (`gwSlots`). -/
 noncomputable def glOk (Cf : CFun) : Bool :=
   bif (cmK Cf.fn).isSome then cmGl Cf && Cf.H.sig.gw.isEmpty else
   bif (stK Cf.fn).isSome then stGl Cf && Cf.H.sig.gw.isEmpty else
-  bif (mlK Cf.fn).isSome then mlGl Cf && Cf.H.sig.gw.isEmpty else
-    ((Cf.gl.isEmpty || Res.anyLink.fams.any fun F ↦ Cf.fn.name == F.1 && decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1)]))
-      && Nat.beq Cf.H.sig.ghosts 0 && Cf.H.sig.gw.isEmpty) || (Cf.gl.isEmpty && gwSlots Cf) || alGl Cf
+  bif (mlK Cf.fn).isSome then mlGl Cf && Cf.H.sig.gw.isEmpty else glTail Cf
 
 end
 

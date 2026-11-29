@@ -22,7 +22,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its divisor, nonzero** (`CoreMode.coreNzs`): `child_claim_list_mono_last__L0`'s parameter `1`. -/
-def nzs : List (String × V) := [(name% «child_claim_list_mono_last__L0», .n (valf% «child_claim_list_mono_last» "region"))]
+def nzs : List (FnId × V) := [(fn_idx% «child_claim_list_mono_last__L0», .n (valf% «child_claim_list_mono_last» "region"))]
 
 /-- **Its ghost family's reads** (`CoreMode.mlSub`): claim `jj`'s entry `[ent]·Π_{i ≤ jj}[gap + 10i]^4`, below the
 exponent of `limit_g`, each specialization's values, named in `L1`; and its links (`CoreMode.mlGl`): its caller's
@@ -33,8 +33,8 @@ def mlShape : ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ) :=
     valf% «child_claim_list_mono_last» "limit_g", [(2, 4, 0), (5, valf% «child_claim_list_mono_last» "limit_g", 0)])
 
 /-- **Its ghost family's specializations** (`CoreMode.mlK`): `child_claim_list_mono_last__L{k}`, `1 ≤ k < 17`. -/
-def mlLoops : List (String × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) :=
-  (List.range 16).map fun j ↦ (B1.Digest.mlNames.getD (j + 1) "", j + 1, mlShape)
+def mlLoops : List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) :=
+  (List.range 16).map fun j ↦ (B1.Digest.mlNames.getD (j + 1) 0, j + 1, mlShape)
 
 end
 

@@ -1,19 +1,35 @@
 # usage: python3 -I dump.py <lean_vm>/LeanVM/Guest/Data vt_ir.txt
 # Writes verify_tables' parameters (`params: …`, the first line) and its body (its namespace `core{j}`, chunks c0, c1,
-# …) one statement a line, indexed; the function is found by its name in the core IR (`scripts/coredata.py`).
+# …) one statement a line, indexed, each callee (an index, `FnId`, in the core IR) written `fn_idx% «stable name»`;
+# the function is found by its name (`Data/NameStrings.lean`, `scripts/coredata.py`).
 import re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import coredata
 data = Path(sys.argv[1])
 data = data if data.is_dir() else data.parent
-for src in coredata.legacy_texts(data):
-    m = re.search(r'^noncomputable def (core\d+) : Core\.Fn where\n  name := "verify_tables"\n  params := \[(.*)\]$', src,
-                  re.M)
-    if m:
-        break
-else:
+pairs, _ = coredata.name_strings(data)
+names = [c for _, c in pairs]
+if 'verify_tables' not in names:
     sys.exit(f'dump.py: no verify_tables in the core IR of {data}')
+jv = names.index('verify_tables')
+src = coredata.legacy_texts(data)[jv]
+m = re.search(rf'^noncomputable def (core{jv}) : Core\.Fn where\n  id := \d+\n  params := \[(.*)\]$', src, re.M)
+
+
+def ref(f):
+    """The callee of index `f` by its stable name."""
+    return f'fn_idx% «{pairs[int(f) - 1][0]}»'
+
+
+def callees(s):
+    """A statement's text, its callees by stable name."""
+    s = re.sub(r'\.call (\d+) ', lambda m: f'.call {ref(m.group(1))} ', s)
+    s = re.sub(r'(\.callIf \(\.n \d+\)) (\d+) ', lambda m: f'{m.group(1)} {ref(m.group(2))} ', s)
+    return re.sub(r'(\.dispatch \(\.n \d+\)) (\[[\d, ]*\]|\((?:\d+ :: )+\[\]\))',
+                  lambda m: m.group(1) + ' ' + re.sub(r'\d+', lambda d: ref(d.group(0)), m.group(2)), s)
+
+
 i = src.index(f'namespace {m.group(1)}\n')
 j = src.index(f'end {m.group(1)}', i)
 params = m.group(2)
@@ -36,5 +52,5 @@ for c in sorted(chunks, key=lambda c: int(c[1:])):
 with open(sys.argv[2], 'w') as out:
     out.write(f'params: {params}\n')
     for k, s in enumerate(stmts):
-        out.write(f'{k}: {re.sub(chr(92)+"s+", " ", s)}\n')
+        out.write(f'{k}: {callees(re.sub(chr(92)+"s+", " ", s))}\n')
 print(len(stmts))

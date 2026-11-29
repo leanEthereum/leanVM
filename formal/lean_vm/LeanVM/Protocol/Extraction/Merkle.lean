@@ -28,7 +28,7 @@ import LeanVM.Protocol.WithHash
   It replaces the classical choice.
 * `subtreeLeaves_congr`: the computed leaves depend on the pairs only through the lookup.
 
-`AnswersInj` is a verbatim copy of leanerVM `lean_vm/LeanVM/Protocol/Compile/Rom/Log.lean`
+`AnswersInj` is a verbatim copy of leanerVM `lean_vm/LeanVM/Protocol/Compile/Rom/Extract.lean`
 (`mumbai`, `935b9d40`).
 -/
 
@@ -221,7 +221,7 @@ theorem flatMap_kBytes_bytesWords (w : ℕ) (b : Bytes) (hb : b.length = 8 * w) 
 /-! ## The answer table -/
 
 /-- No two byte strings have the same answer (verbatim, leanerVM
-`lean_vm/LeanVM/Protocol/Compile/Rom/Log.lean`). -/
+`lean_vm/LeanVM/Protocol/Compile/Rom/Extract.lean`). -/
 @[expose] def AnswersInj (H : Bytes → Option Digest) : Prop :=
   ∀ x y v, H x = some v → H y = some v → x = y
 

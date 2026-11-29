@@ -7,9 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.Ref
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
 public import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.Memory.HonestX
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Carried down from the root
@@ -25,7 +26,7 @@ open LeanVM.Guest
 
 public section
 
-theorem fs_pos (f : String) : 1 ≤ B2C.fs f := le_trans (by norm_num) (B2C.two_le_fs f)
+theorem fs_pos (f : FnId) : 1 ≤ B2C.fs f := le_trans (by norm_num) (B2C.two_le_fs f)
 
 end
 
@@ -42,7 +43,7 @@ variable {r : Ref}
 /-- **The root's instance is `main`'s.** -/
 theorem root_main (hr : r.Ok) {J : Inst} {rest : List Inst}
     (he : r.T.insts B2C.fs coreProgram.loop B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr = J :: rest)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node f σ bufs kids) : f = "main" := by
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node f σ bufs kids) : f = fn_idx% «main» := by
   obtain ⟨J', rest', he', ht, -⟩ := head_insts (fs := B2C.fs) (lp := coreProgram.loop) (H := B2C.H) r.T
     (0, r.T.block B2C.fs coreProgram.loop) r.hdr
   rw [he'] at he
@@ -55,7 +56,7 @@ theorem root_main (hr : r.Ok) {J : Inst} {rest : List Inst}
 an instance of `main`. -/
 theorem insts_all (hr : r.Ok) {Q : Inst → Prop}
     (hs : Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) Q)
-    (hroot : ∀ J, (∀ f σ bufs kids, J.t = .node f σ bufs kids → f = "main") → Q J) :
+    (hroot : ∀ J, (∀ f σ bufs kids, J.t = .node f σ bufs kids → f = fn_idx% «main») → Q J) :
     ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, Q J := by
   obtain ⟨rd, hH, hXh⟩ := hr.honest
   have hv := Covers.valid hH.toHonest hXh.covers

@@ -7,7 +7,6 @@ public import LeanVM.Guest.Batch.Rpm
 public import LeanVM.Guest.Batch.Transcript
 public import LeanVM.Guest.EndRpm
 public import LeanVM.Guest.Budget.Closed
-public import LeanVM.Prover.End
 public import LeanVM.Prover.EndChild
 public import LeanVM.Protocol.Verifier.Defers
 public import LeanVM.Prover.ExecuteSound
@@ -30,6 +29,8 @@ public import LeanVM.Cost.Bounds.Guest.Budget
 public import LeanVM.Cost.GuestDecoding
 public import LeanVM.Wire.OneEncoding
 public import LeanVM.Wire.Honest
+public import LeanVM.Guest.CoreMode.HeapLocSound
+public import LeanVM.Guest.CoreMode.HeapLocLoop
 
 public section
 
@@ -127,7 +128,7 @@ replaced by the deployed verifier's acceptance), and the guest's completeness wi
 The two-oracle random-oracle model the proofs pass through (`LeanVM/Protocol/Rom/Statement.lean`:
 `LeanVM.knowledgeSoundnessRomAS`, `LeanVM.completenessRom_holds`; the batching's
 `LeanVM.Guest.Batch.batch_rom`, `batch_rom_bits`) is a proof step: its theorems are not pinned here
-(`tests/LeanVMTests/Protocol/` and `tests/LeanVMTests/Guest/Batch.lean` check their footprints).
+(`tests/LeanVMTests/Protocol/` and `tests/LeanVMTests/Guest/Vc.lean` check their footprints).
 The build fails if their axiom footprint ever grows beyond Lean's three standard axioms. -/
 
 example : LeanVM.KnowledgeSoundness LeanVM.transcriptExtractor := LeanVM.knowledgeSoundness_holds

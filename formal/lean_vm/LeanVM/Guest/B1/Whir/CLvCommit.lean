@@ -72,7 +72,7 @@ def commitCV (cap msg : List E) (n1 cur pS oz : E) (folds logCols : ℕ) : List 
 theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf)
     (hok : ∀ C rd, HM M H C rd → st.Ok σ) (x0 x1 : E) (high : List E) (n1 y0 nq pS : E)
     (hoff : (lvl + 1) * ligColsCap < u128Bound)
-    (hom : ∀ C rd, HM M H C rd → C ("opening_message__L" ++ natStr (2 + lv.folds) ++ "_L1")
+    (hom : ∀ C rd, HM M H C rd → C (omName (2 + lv.folds, 1))
       (st.fsv σ ++ [st.cur σ, pS])
       (omRets (st.fsv σ) (x0 :: x1 :: high) (some n1) (st.cur σ) (2 + lv.folds + 1)))
     (rd0 : Reader) (hl0 : LowDef 11 rd0)
@@ -81,7 +81,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
     (htab : ∀ C rd, H C rd → LowAgree rd rd0) (htW : ∀ C rd, HM M H C rd → WinTabs rd (σ (.n osTabs)))
     (hsent : ∀ C rd, HM M H C rd → LoadHolds rd pS 0 x0 ∧ LoadHolds rd pS 1 x1 ∧
       LoadHolds rd (σ (.n osRoots)) (2 * lvl + 2) x0 ∧ LoadHolds rd (σ (.n osRoots)) (2 * lvl + 3) x1)
-    (hspf : ∀ C rd, HM M H C rd → C ("squeeze_point_from__L" ++ natStr lv.logCols)
+    (hspf : ∀ C rd, HM M H C rd → C (spfName lv.logCols)
       (capOf (omState (st.fsv σ) (x0 :: x1 :: high) (some n1)) ++
         [cellsOfState (omState (st.fsv σ) (x0 :: x1 :: high) (some n1)) false 0,
           σ (.n osOodz) * gen ^ ((lvl + 1) * ligColsCap)])
@@ -143,7 +143,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
       exact hc
   -- the message, its grind and the root
   have b2 := BlkA.seq (M := M) (H := H) (le_trans (by omega) kr) (show r ≤ r + 8 by omega) b1
-    (B := [.call ("opening_message__L" ++ natStr (2 + lv.folds) ++ "_L1")
+    (B := [.call (omName (2 + lv.folds, 1))
       ((st.fs ++ [cu.2.1, k + 1]).map V.n) (osRun r 8)])
     (OutB := fun σ' ↦ ∀ j < 8, σ' (.n (r + j)) =
       (omRets cap msg (some n1) cur (2 + lv.folds + 1)).getD j 0)
@@ -201,7 +201,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
       rw [ha1 osOodz (by show 26 < k; omega)] at h
       exact h
   have b5 := BlkA.seq (M := M) (H := H) (show k ≤ q by omega) (show q ≤ q + 5 by omega) b4
-    (B := [.call ("squeeze_point_from__L" ++ natStr lv.logCols)
+    (B := [.call (spfName lv.logCols)
       ([r + 2, r + 3, r + 4, r + 5, r + 6, r, o0.2.1].map V.n) (osRun q 5)])
     (OutB := fun σ' ↦ ∀ j < 5, σ' (.n (q + j)) = spf.getD j 0) fun σ1 ha1 ho1 ↦ by
       refine call_blk _ (spfRets_length _ _ _ _) (fun i hi ↦ ?_) fun C rd hH ↦ ?_

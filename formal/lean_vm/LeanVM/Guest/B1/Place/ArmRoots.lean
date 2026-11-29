@@ -7,7 +7,10 @@
 module
 
 public import LeanVM.Guest.Memory.CalleeIdx
+public import LeanVM.Guest.B1.Common.NoWitMute
+public import LeanVM.Guest.Memory.SizeTotal
 public import LeanVM.Guest.CoreRef
+public import LeanVM.Guest.CoreIds
 
 /-!
 # The arms' callees, each subtree checked once
@@ -25,6 +28,10 @@ through each callee's subtree (`exactJ`, `noWitJ`) repeats the shared functions 
   collected function passes `J` at some depth; a function's check is evaluated once per group.
 
 The order is not trusted: any list gives a sound pass, a bad one only collects less.
+
+A group's two checks (`ArmFree0` to `ArmFree5`) are one kernel evaluation: each function's callees are checked once
+(`idxdCallees`, the major premise of a `cond`, which the kernel evaluates once per declaration), its body walked by
+the recursors, and a root `k` tested by its id `k + 1`.
 -/
 
 namespace LeanVM.Guest.B1.Arm
@@ -52,7 +59,7 @@ theorem testBit_bitsOf : ∀ (l : List ℕ) (b i : ℕ), (bitsOf b l).testBit i 
     · rintro (h | rfl | h) <;> simp [*]
 
 /-- The arms' callees, in increasing order. -/
-def armRoots : List ℕ :=
+noncomputable def armRoots : List ℕ :=
   (List.range core_count%).filter (bitsOf 0 (armIdxs.flatMap Data.calleesJ)).testBit
 
 theorem mem_armRoots {j k : ℕ} (hj : j ∈ armIdxs) (hk : k ∈ Data.calleesJ j) (hn : k < coreProgram.length) :
@@ -62,18 +69,16 @@ theorem mem_armRoots {j k : ℕ} (hj : j ∈ armIdxs) (hk : k ∈ Data.calleesJ 
   exact List.mem_flatMap.mpr ⟨j, hj, hk⟩
 
 /-- **An arm's callee is a root.** -/
-theorem calleeIdx_root {j k : ℕ} {g : String} (hj : j ∈ armIdxs) (h : calleeIdx j g = some k) :
-    k ∈ armRoots ∧ Data.nameT.find k = some g := by
+theorem calleeIdx_root {j k : ℕ} {g : FnId} (hj : j ∈ armIdxs) (h : calleeIdx j g = some k) :
+    k ∈ armRoots ∧ g = k + 1 := by
   have hs := calleeIdx_spec h
   have hn : k < coreProgram.length := by
     by_contra hc
     rw [List.getElem?_eq_none (Nat.le_of_not_lt hc)] at hs
     exact absurd hs (by simp)
-  unfold calleeIdx calleeIdxE at h
-  have hname := RangeOk.all Data.nameT_ok hn
-  simp only [decide_eq_true_eq] at hname
-  rw [List.getElem?_eq_getElem hn, Option.map_some, Option.some.injEq] at hs
-  exact ⟨mem_armRoots hj (List.mem_of_find?_eq_some h) hn, hname.trans (congrArg some hs)⟩
+  rw [List.getElem?_eq_getElem hn, Option.map_some, Option.some.injEq, coreProgram_getElem_id hn] at hs
+  unfold calleeIdx at h
+  exact ⟨mem_armRoots hj (List.mem_of_find?_eq_some h) hn, hs.symm⟩
 
 /-- `l` in chunks of `n`, at most `f` of them. -/
 def chunks {α : Type} (n : ℕ) : ℕ → List α → List (List α)
@@ -106,8 +111,22 @@ noncomputable def coreAt (j : ℕ) : Option Fn :=
 theorem coreAt_eq (j : ℕ) : coreAt j = coreProgram[j]? :=
   chunks_getElem? (by decide) _ _ _ (by rw [coreProgram_length]; omega)
 
+/-- **Function `j`'s callees have indices**, by the recursor: the major premise of the checks' `cond`s, so that the
+kernel evaluates it once per declaration whatever the checks reading it. -/
+noncomputable def idxdCallees (j : ℕ) : Bool :=
+  match coreAt j with
+  | some fn => calleeOkLR (fun g ↦ (calleeIdx j g).isSome) fn.body
+  | none => false
+
+theorem cond_false_eq (c x : Bool) : cond c x false = (x && c) := by cases c <;> cases x <;> rfl
+
+/-- Function `j` has id `name`, is an arm, and its callees have indices: the part `armExactOk` and `armMuteOk`
+share, the major premise of their `cond`s. -/
+noncomputable def armHead (name : FnId) (j : ℕ) : Bool :=
+  cond (idxdCallees j) (match coreAt j with | some fn => fn.id == name && armIdxs.contains j | none => false) false
+
 /-- Group `i` of the roots: seventy from `70 * i`, or with `last` every one from there. -/
-def armGrp (i : ℕ) (last : Bool := false) : List ℕ :=
+noncomputable def armGrp (i : ℕ) (last : Bool := false) : List ℕ :=
   bif last then armRoots.drop (70 * i) else (armRoots.drop (70 * i)).take 70
 
 /-- A property of a list's members from its chunk at `n * k` and the rest after it. -/
@@ -130,7 +149,7 @@ theorem armRoots_all {P : ℕ → Prop} (h0 : ∀ k ∈ armGrp 0, P k) (h1 : ∀
 
 /-- The depth-first walk from `k`, `fuel` calls deep: the functions not in the bit set `acc.2` under `k`, listed
 before `acc.1` with each caller before its callees. -/
-def postAux : ℕ → List ℕ × ℕ → ℕ → List ℕ × ℕ
+noncomputable def postAux : ℕ → List ℕ × ℕ → ℕ → List ℕ × ℕ
   | 0, acc, _ => acc
   | fuel + 1, acc, k =>
     if acc.2.testBit k then acc
@@ -139,10 +158,10 @@ def postAux : ℕ → List ℕ × ℕ → ℕ → List ℕ × ℕ
       (k :: a.1, a.2)
 
 /-- The functions under the roots `L`, each callee but a self-call before its caller. -/
-def postOrder (L : List ℕ) : List ℕ := (L.foldl (postAux 32) ([], 0)).1.reverse
+noncomputable def postOrder (L : List ℕ) : List ℕ := (L.foldl (postAux 32) ([], 0)).1.reverse
 
 /-- `k` joins the bit set `G` when it passes `loc` and its callees but itself are in `G`. -/
-def goodStep (loc : ℕ → Bool) (G k : ℕ) : ℕ :=
+noncomputable def goodStep (loc : ℕ → Bool) (G k : ℕ) : ℕ :=
   if G.testBit k then G
   else if loc k && (Data.calleesJ k).all (fun k' ↦ k' == k || G.testBit k') then G ||| 2 ^ k else G
 
@@ -197,6 +216,14 @@ theorem armGrpOk_sound {J : ℕ → ℕ → Bool} {loc : ℕ → Bool} (h0 : ∀
   rcases Bool.or_eq_true _ _ ▸ List.all_eq_true.mp h k hk with h | h
   · exact .inr ⟨_, goodFold h0 hJ _ (d := 0) (by simp) k h⟩
   · exact .inl h
+
+/-- A group's check by an equal step and a stronger test of the roots gives the check. -/
+theorem armGrpOk_of {loc loc' ex ex' : ℕ → Bool} (hl : ∀ j, loc' j = loc j) (he : ∀ {k}, ex' k = true → ex k = true)
+    {i : ℕ} {last : Bool} (h : armGrpOk loc' ex' i last = true) : armGrpOk loc ex i last = true := by
+  obtain rfl : loc' = loc := funext hl
+  unfold armGrpOk at h ⊢
+  simp only [List.all_eq_true, Bool.or_eq_true] at h ⊢
+  exact fun k hk ↦ (h k hk).imp id he
 
 end
 end LeanVM.Guest.B1.Arm

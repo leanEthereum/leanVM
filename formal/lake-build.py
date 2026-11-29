@@ -6,7 +6,9 @@ Lake has no job limit, and a parallel build of lean_vm's generated kernel-checke
 a machine holds. Lake still decides what is built, with which options, and writes every trace: it runs `lean` and
 `leanir` from a sysroot whose two binaries are this script (`LEAN_SYSROOT`, `LAKE_OVERRIDE_LEAN`), and the script runs
 the real ones unchanged, with Lake's arguments and environment, once it admits the module. Lake's thread pool
-(`LEAN_NUM_THREADS`) only bounds how many modules wait for admission; the `lean`s get the caller's value back.
+(`LEAN_NUM_THREADS`) is `--jobs` and `LAKE_SPARE` threads: a module holds one while it waits for admission and while its
+`lean` runs, and the spare ones compute the next modules' setups. The `lean`s get the caller's value back. The sysroot's
+`clang` compiles at -O0, not -O3, the C of the modules whose code the executables run only as they start (`COLD_C`).
 
 Admission: at most `--jobs` modules at once (default: the cores), within `--mem` (default: the machine's memory less
 4 GB) counting each running module's estimate (or its current anonymous memory, if larger) and once the largest
@@ -14,12 +16,15 @@ file-backed memory among them: the `.olean`s a `lean` maps are shared. A module 
 Among the waiting modules the longest path to the end of the build goes first, the module's own time included. The
 first that cannot be admitted holds its memory back, so a large module is not starved. The estimates are the peak
 anonymous memory from `DIR/.lake/lake-build.tsv`, which every run updates with each module's wall time, CPU time,
-peak RSS and peak anonymous memory, over `DIR/lake-build.tsv` (the heavy modules, committed, which `--seed`
-rewrites); an unknown module is taken at 2 GB.
+peak RSS, peak anonymous memory and, where the kernel lets a process count them (`perf_event_open`, Linux), the
+user-space instructions it retired, over `DIR/lake-build.tsv` (the heavy modules, committed, which `--seed`
+rewrites); an unknown module is taken at 2 GB. A module's instructions, unlike its times, do not depend on what else
+the machine runs, so they compare two builds made on a busy machine.
 
 The run is a systemd scope capped at `--cap` (default: the machine's memory less 1 GB, without `OOMPolicy=stop`): a
-module killed by the kernel there, or whose allocation fails (`std::bad_alloc`), is run again, alone; one that crashes, or runs past a multiple of its recorded
-time (`HANG_FACTOR`), is run again (`RETRIES`). After the first module that fails nothing more is admitted
+module killed by the kernel there, or whose allocation fails (`std::bad_alloc`, `INTERNAL PANIC: out of memory`), is run
+again, alone; one that crashes (a signal, or another `INTERNAL PANIC` of Lean's runtime) or runs past a multiple of its
+recorded time (`HANG_FACTOR`), is run again (`RETRIES`). After the first module that fails nothing more is admitted
 and the run fails (with `--keep-going`, every module that does not import a failed one is still built, so one run
 lists every failure, as when adapting the proofs to a spec change); otherwise `lake build --no-build` must find the targets up to date, and a plain `lake build` of
 them, which replays the warnings, ends the run.
@@ -65,14 +70,19 @@ GB = 1 << 30
 MB = 1 << 20
 DEFAULT_NEED = 2 * GB  # an unknown module's anonymous memory
 DEFAULT_WALL = 5.0  # an unknown module's time, for the priorities
-# Lean 4.35 now and then crashes (SIGSEGV) or stalls in a kernel cache's hash table on a module that otherwise builds
-# in seconds: a module past `HANG_FACTOR` times its recorded CPU time plus `HANG_SLACK` CPU seconds (`HANG_UNKNOWN`
-# without a record), doubled at each attempt, is stopped and, like a crashed one, run again, up to `RETRIES` times.
+# Lean 4.35 now and then crashes (SIGSEGV, or an `INTERNAL PANIC` from a corrupted object, such as "too many bound
+# variables", exit code 1) or stalls in a kernel cache's hash table on a module that otherwise builds in seconds: a
+# module past `HANG_FACTOR` times its recorded CPU time plus `HANG_SLACK` CPU seconds (`HANG_UNKNOWN` without a
+# record), doubled at each attempt, is stopped and, like a crashed one, run again, up to `RETRIES` times.
 # CPU time, not wall time, so that a module slowed by a busy machine is left alone.
 HANG_FACTOR, HANG_SLACK, HANG_UNKNOWN, RETRIES = 4.0, 180.0, 1800.0, 2
 TABLE = "lake-build.tsv"
-HEADER = "# module\twall s\tcpu s\tpeak rss MB\tpeak anon MB\n"
+HEADER = "# module\twall s\tcpu s\tpeak rss MB\tpeak anon MB\tinstructions G\n"
 ENV = ("LEAN_SYSROOT", "LAKE_OVERRIDE_LEAN", "LEAN_NUM_THREADS")  # what the run changes for Lake
+# Lake's threads beyond `--jobs`. Lake 4.36 writes a module's `setup.json` after two lookups per transitive import in its
+# build store, an `IO.Ref` that each lookup takes and every other thread spins on meanwhile (Lake 4.37 reads a snapshot,
+# lean4#15805): each thread more computing setups starts modules slower, and takes a core from the `lean`s.
+LAKE_SPARE = 8
 IMPORT = re.compile(r"(?:(?:public|private)\s+)?(?:meta\s+)?import\s+(?:all\s+)?([\w.«»']+)")
 
 
@@ -101,6 +111,7 @@ def wrap(tool: str, args: list[str]) -> None:
     with open(setup, encoding="utf-8") as file:
         config = json.load(file)
     name = config["name"] + ("" if tool == "lean" else f":{tool}")
+    setup_bytes = os.path.getsize(setup) if tool == "lean" else 0  # Lake writes the module's import closure in it
     kernel = os.environ.get("LAKE_BUILD_KERNEL")
     if tool == "lean" and kernel and config.get("options", {}).get("debug.skipKernelTC") and \
             config["name"] in Path(kernel).read_text(encoding="utf-8").split():
@@ -125,16 +136,27 @@ def wrap(tool: str, args: list[str]) -> None:
                 sys.exit(1)
             with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
                 start = time.monotonic()
-                child = subprocess.Popen([real, *args], env=env, stdout=out, stderr=err)
+                counter = None
+                if os.environ.get("LAKE_BUILD_COUNT"):
+                    # stopped before its `exec`, so that the counter sees every instruction
+                    child = subprocess.Popen(["/bin/sh", "-c", 'kill -STOP $$; exec "$0" "$@"', real, *args], env=env,
+                                             stdout=out, stderr=err)
+                    os.waitpid(child.pid, os.WUNTRACED)
+                    counter = open_counter(child.pid)
+                    os.kill(child.pid, signal.SIGCONT)
+                else:
+                    child = subprocess.Popen([real, *args], env=env, stdout=out, stderr=err)
                 say(f"pid {child.pid}")
                 _, status, usage = os.wait4(child.pid, 0)
+                instructions = read_counter(counter)
                 child.returncode = code = os.waitstatus_to_exitcode(status)
                 # once more, alone; or again, after the watchdog or a crash
                 again_alone = not alone and (code == -signal.SIGKILL or out_of_memory(code, err))
-                again = not again_alone and code in (-signal.SIGTERM, -signal.SIGSEGV) and attempt < RETRIES
+                crashed = code in (-signal.SIGTERM, -signal.SIGSEGV) or internal_panic(code, err)
+                again = not again_alone and crashed and attempt < RETRIES
                 maxrss = usage.ru_maxrss // 1024 if MAC else usage.ru_maxrss  # KB; macOS counts bytes
                 say(f"done {code} {time.monotonic() - start:.3f} {usage.ru_utime + usage.ru_stime:.3f} {maxrss} "
-                    f"{int(again_alone or again)}")
+                    f"{int(again_alone or again)} {instructions} {setup_bytes}")
                 if again_alone:
                     alone = True
                     continue
@@ -148,12 +170,51 @@ def wrap(tool: str, args: list[str]) -> None:
             sys.exit(code if code >= 0 else 128 - code)
 
 
+def stderr_has(err, text: bytes) -> bool:
+    err.seek(0)
+    return text in err.read()
+
+
+# A process's user-space instructions, its threads' included: a `perf_event_open` counter (`PERF_TYPE_HARDWARE`,
+# `PERF_COUNT_HW_INSTRUCTIONS`, `inherit`, `exclude_kernel`, `exclude_hv`), read once the process is gone.
+PERF_EVENT_OPEN = None if sys.platform != "linux" else {"x86_64": 298, "aarch64": 241}.get(os.uname().machine)
+
+
+def open_counter(pid: int) -> int | None:
+    """A counter of the instructions `pid` retires, or None where the kernel has none or refuses it
+    (`perf_event_paranoid`)."""
+    if PERF_EVENT_OPEN is None:
+        return None
+    import ctypes
+    import struct
+
+    attr = ctypes.create_string_buffer(struct.pack("IIQQQQQ", 0, 64, 1, 0, 0, 0, 1 << 1 | 1 << 5 | 1 << 6), 64)
+    libc = ctypes.CDLL(None, use_errno=True)
+    fd = libc.syscall(ctypes.c_long(PERF_EVENT_OPEN), attr, ctypes.c_int(pid), ctypes.c_int(-1), ctypes.c_int(-1),
+                      ctypes.c_ulong(0))
+    return fd if fd >= 0 else None
+
+
+def read_counter(fd: int | None) -> int:
+    """The count of `open_counter`'s counter, or 0 without one."""
+    if fd is None:
+        return 0
+    try:
+        return int.from_bytes(os.read(fd, 8), sys.byteorder)
+    finally:
+        os.close(fd)
+
+
 def out_of_memory(code: int, err) -> bool:
     """Whether a module stopped because an allocation failed (the scope's memory cap, or `ulimit -v`)."""
-    if code != -signal.SIGABRT:
-        return False
-    err.seek(0)
-    return b"std::bad_alloc" in err.read()
+    return (code == -signal.SIGABRT and stderr_has(err, b"std::bad_alloc")) or \
+        (code == 1 and stderr_has(err, b"INTERNAL PANIC: out of memory"))
+
+
+def internal_panic(code: int, err) -> bool:
+    """Whether Lean's runtime gave up (`lean_internal_panic`, exit code 1): a crash, never an elaboration error. A
+    deterministic one fails again on each of its `RETRIES`."""
+    return code == 1 and stderr_has(err, b"INTERNAL PANIC: ")
 
 
 # The estimates and the priorities.
@@ -164,13 +225,13 @@ def read_table(path: Path) -> dict[str, list[float]]:
     if path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():
             fields = line.split("\t")
-            if len(fields) == 5 and not line.startswith("#"):
-                table[fields[0]] = [float(x) for x in fields[1:]]
+            if len(fields) in (5, 6) and not line.startswith("#"):
+                table[fields[0]] = [*(float(x) for x in fields[1:]), 0.0][:5]
     return table
 
 
 def write_table(path: Path, table: dict[str, list[float]]) -> None:
-    rows = (f"{m}\t{w:.1f}\t{c:.1f}\t{r:.0f}\t{a:.0f}\n" for m, (w, c, r, a) in sorted(table.items()))
+    rows = (f"{m}\t{w:.1f}\t{c:.1f}\t{r:.0f}\t{a:.0f}\t{i:.1f}\n" for m, (w, c, r, a, i) in sorted(table.items()))
     path.write_text(HEADER + "".join(rows), encoding="utf-8")
 
 
@@ -178,8 +239,8 @@ def seed_rows(pkg: Path, table: dict[str, list[float]]) -> dict[str, list[float]
     """The heavy modules that still exist, rounded so that a rewrite changes few lines: 3 GB of anonymous memory or a
     minute."""
     exist = {".".join(parts[i:]) for parts in source_files(pkg) for i in range(len(parts))}
-    return {m: [round(w, -1), round(c, -1), round(r, -2), round(a, -2)] for m, (w, c, r, a) in table.items()
-            if m in exist and (a >= 3000 or w >= 60)}
+    return {m: [round(w, -1), round(c, -1), round(r, -2), round(a, -2), round(i, -1)]
+            for m, (w, c, r, a, i) in table.items() if m in exist and (a >= 3000 or w >= 60)}
 
 
 def header_imports(path: Path) -> list[str]:
@@ -366,6 +427,8 @@ class Scheduler:
         self.killed: list[str] = []
         self.done = 0
         self.busy = self.cpu = 0.0  # module-seconds, CPU seconds
+        self.instructions = 0  # the modules', where counted
+        self.setup_bytes = 0  # the built modules' `.setup.json`s
         self.peak_committed = self.peak_anon = self.peak_used = 0
         self.stop = threading.Event()
 
@@ -422,11 +485,16 @@ class Scheduler:
             if reply is None:
                 return
             code, wall, cpu, maxrss, again = int(reply[1]), float(reply[2]), float(reply[3]), int(reply[4]), reply[5] == "1"
+            instructions = int(reply[6])
             self.busy += wall
             self.cpu += cpu
+            self.instructions += instructions
             if code == 0:
                 self.done += 1
-                self.table[run.name] = [wall, cpu, maxrss / 1024, max(run.peak, run.anon) / MB]
+                self.setup_bytes += int(reply[7])
+                # an uncounted run (macOS, a kernel that refuses) keeps the last count
+                known = instructions / 1e9 or self.table.get(run.name, [0.0] * 5)[4]
+                self.table[run.name] = [wall, cpu, maxrss / 1024, max(run.peak, run.anon) / MB, known]
             elif again:
                 self.killed.append(run.name)  # its wrapper runs it again
             else:
@@ -506,8 +574,36 @@ def in_scope(cap: int, budget: int) -> None:
     log("no systemd scope can be made here; the memory budget is the only guard")
 
 
+# The C that the sysroot's `clang` compiles at -O0, not Lake's -O3 (shell patterns over the source's path): that of the
+# modules whose code the executables run only as they start, in their initializers. Those of the packages imported for
+# their proofs and tactics, and the guest's data modules, whose code builds their literals: most of the C of the
+# executables, compiled again on every cold build (Mathlib's cache holds its C, not its objects). Lean shares a
+# specialization across modules, so a little of the executables' work still runs in this C (`String.replace`'s, from
+# Mathlib's linters); the packages they compute with (CompPoly, VCVio, ...) stay at -O3.
+COLD_C = (
+    "*/.lake/packages/mathlib/*", "*/.lake/packages/batteries/*", "*/.lake/packages/aesop/*", "*/.lake/packages/Qq/*",
+    "*/.lake/packages/proofwidgets/*", "*/.lake/packages/plausible/*", "*/.lake/packages/importGraph/*",
+    "*/.lake/packages/LeanSearchClient/*", "*/.lake/packages/Cli/*",
+    "*/Statement/Data/*", "*/LeanVM/Guest/Data/*", "*/LeanVM/Guest/Pack/*",
+)
+
+
+def cold_clang(real: Path) -> str:
+    """The sysroot's `clang`: `real`, with -O0 for -O3 when it compiles a source `COLD_C` matches (Lake runs
+    `clang -c -o OUT SRC ...`). A shell script, as one runs per C file."""
+    return f"""#!/bin/sh
+if [ "$1" = -c ]; then
+  case "$4" in
+    {"|".join(COLD_C)})
+      for a do shift; [ "$a" = -O3 ] && a=-O0; set -- "$@" "$a"; done ;;
+  esac
+fi
+exec {shlex.quote(str(real))} "$@"
+"""
+
+
 def fake_sysroot(real: Path, into: Path) -> None:
-    """A sysroot like `real` whose `lean` and `leanir` are this script."""
+    """A sysroot like `real` whose `lean` and `leanir` are this script, and whose `clang` is `cold_clang`'s."""
     (into / "bin").mkdir(parents=True)
     for entry in real.iterdir():
         if entry.name != "bin":
@@ -517,6 +613,9 @@ def fake_sysroot(real: Path, into: Path) -> None:
         if entry.name in ("lean", "leanir"):
             script = shlex.join([sys.executable, "-I", os.path.abspath(__file__), "--wrap", entry.name])
             target.write_text(f'#!/bin/sh\nexec {script} "$@"\n', encoding="utf-8")
+            target.chmod(0o755)
+        elif entry.name == "clang":
+            target.write_text(cold_clang(entry), encoding="utf-8")
             target.chmod(0o755)
         else:
             target.symlink_to(entry)
@@ -592,6 +691,23 @@ def dev_config(pkg: Path) -> Path:
     return target
 
 
+def no_huge_pages() -> None:
+    """No transparent huge pages for this process and every process it starts (`PR_SET_THP_DISABLE`, inherited across
+    `fork` and kept across `exec`), on Linux, unless the host's THP `defrag` mode is `defer` or `never`: under the
+    others, a `lean` faulting a huge page into its `MADV_HUGEPAGE` heap compacts memory in the kernel first,
+    synchronously, which stalls on a fragmented host."""
+    if sys.platform != "linux":
+        return
+    try:
+        modes = Path("/sys/kernel/mm/transparent_hugepage/defrag").read_text(encoding="ascii")
+    except OSError:
+        modes = ""
+    if not re.search(r"\[(defer|never)\]", modes):
+        import ctypes
+
+        ctypes.CDLL(None, use_errno=True).prctl(41, 1, 0, 0, 0)
+
+
 def main() -> None:
     if len(sys.argv) > 2 and sys.argv[1] == "--wrap":
         wrap(sys.argv[2], sys.argv[3:])
@@ -613,6 +729,7 @@ def main() -> None:
     opts = parser.parse_args()
     if opts.dev and opts.seed:
         sys.exit("lake-build: --seed records the real build, not a --dev one")
+    no_huge_pages()
     total = meminfo("MemTotal")
     if limit := cgroup_file("memory.max"):
         text = limit.read_text(encoding="ascii").strip()
@@ -625,6 +742,9 @@ def main() -> None:
         os.environ.setdefault("LAKE_RESTORE_ARTIFACTS", "true")  # `lake env` and the tests read `.lake/build`
     pkg = opts.dir.resolve()
     lake = ["lake", "-f", str(dev_config(pkg))] if opts.dev else ["lake"]
+    counter = open_counter(os.getpid())
+    if counter is not None:
+        os.close(counter)
     if opts.dev:
         log("--dev: the kernel checks nothing; development only, never a gate")
     # A dev run's modules are lighter: its records stay apart, so they never understate the real build's.
@@ -644,8 +764,10 @@ def main() -> None:
             "LAKE_BUILD_BIN": str(Path(os.environ.get("LEAN_SYSROOT") or real) / "bin"),
             "LEAN_SYSROOT": str(work / "sysroot"),
             "LAKE_OVERRIDE_LEAN": "true",
-            "LEAN_NUM_THREADS": str(4 * opts.jobs),  # Lake's pool: the modules waiting for admission, and Lake's own work
+            "LEAN_NUM_THREADS": str(opts.jobs + LAKE_SPARE),
         }
+        if counter is not None:
+            env["LAKE_BUILD_COUNT"] = "1"
         if opts.dev and opts.dev_kernel != "none":
             (work / "kernel").mkdir()
             (work / "kernel" / "modules.txt").write_text("\n".join(kernel_modules(pkg, opts.dev_kernel)) + "\n",
@@ -664,7 +786,9 @@ def main() -> None:
     if opts.seed:
         write_table(seed, seed_rows(pkg, scheduler.table))
     peak = cgroup_file("memory.peak")
-    log(f"{scheduler.done} modules in {hms(elapsed)}, {scheduler.cpu / 3600:.2f} CPU-h; "
+    log(f"{scheduler.done} modules in {hms(elapsed)}, {scheduler.cpu / 3600:.2f} CPU-h"
+        + (f", {scheduler.instructions / 1e9:,.0f} G instructions" if scheduler.instructions else "")
+        + f", {scheduler.setup_bytes / 1e9:.2f} GB of setup files; "
         f"{scheduler.busy / max(elapsed, 1):.1f} of {opts.jobs} running on average, the machine's CPU "
         f"{100 * (busy1 - ticks[0]) / max(all1 - ticks[1], 1):.0f}% busy; peak memory: {scheduler.peak_committed / GB:.1f} GB "
         f"committed, {scheduler.peak_anon / GB:.1f} GB anonymous in the modules, {scheduler.peak_used / GB:.1f} GB used on the machine"

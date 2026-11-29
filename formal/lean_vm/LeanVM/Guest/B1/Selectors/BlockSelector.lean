@@ -71,9 +71,9 @@ def bsPre (n : ℕ) : List Stmt :=
 /-- The values `block_selector__L{n}` returns. -/
 def bsRet (n : ℕ) : List V := if n = 0 then [.n 3, .n 4] else [.n (10 * n + 1), .n (10 * n + 2)]
 
-/-- The function found by name is the template. -/
+/-- The function found by index is the template. -/
 noncomputable def bsCheck (n : ℕ) : Bool :=
-  match coreProgram.find? (lName "block_selector" n) with
+  match coreProgram.find? (lName blockSelectorS n) with
   | some fn => decide (fn.params = [.n (valf% «block_selector» "sel_bits"), .n (valf% «block_selector» "zeta1_hi"), .n (valf% «block_selector» "idxc_hi")]) &&
       stmtsEqb fn.body (bsPre n ⧺ [.ret (bsRet n)])
   | none => false
@@ -81,7 +81,7 @@ noncomputable def bsCheck (n : ℕ) : Bool :=
 theorem bsCheck_all : (List.range 34).all bsCheck = true := by decide +kernel
 
 theorem bsFound {n : ℕ} (hn : n < 34) : ∃ fn : Fn,
-    coreProgram.find? (lName "block_selector" n) = some fn ∧ fn.params = [.n (valf% «block_selector» "sel_bits"), .n (valf% «block_selector» "zeta1_hi"), .n (valf% «block_selector» "idxc_hi")] ∧
+    coreProgram.find? (lName blockSelectorS n) = some fn ∧ fn.params = [.n (valf% «block_selector» "sel_bits"), .n (valf% «block_selector» "zeta1_hi"), .n (valf% «block_selector» "idxc_hi")] ∧
       fn.body = bsPre n ⧺ [.ret (bsRet n)] := by
   have h := List.all_eq_true.mp bsCheck_all n (List.mem_range.mpr hn)
   unfold bsCheck at h
@@ -155,7 +155,7 @@ theorem tb_zip_map_range {α β : Type} (f : ℕ → α) (g : ℕ → β) (n : �
 /-- **`block_selector` is sound**: `block_selector__L{n}` reads `n` pinned bits and returns
 `Π (b + z1)` and `Π (1 + b·c)`. -/
 theorem block_selector_sound {n : ℕ} (hn : n < 34) {rd : Reader} {args rets : List E}
-    (h : coreProgram.Rel rd (lName "block_selector" n) args rets) : BlockSelOut n rd args rets := by
+    (h : coreProgram.Rel rd (lName blockSelectorS n) args rets) : BlockSelOut n rd args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := bsFound hn
   obtain ⟨σ, hpar, hpre, hret⟩ := (tb_rel_pre hf hb (bsPre_noRet n) args rets).mp h
   rw [hp] at hpar

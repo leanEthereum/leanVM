@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Common.Sponge
 public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Sumcheck rounds: meanings (TRIAGE G #30-32)
@@ -134,7 +135,7 @@ def MeaningBatchSumcheck (n : ℕ) (rd : Reader) : List E → List E → Prop
 /-- `batch_sumcheck__L23`'s function in `P` is its meaning. -/
 def batch_sumcheck_SpecP (P : Program) : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd "batch_sumcheck__L23" args rets ↔ MeaningBatchSumcheck 23 rd args rets
+    P.Rel rd fn_idx% «batch_sumcheck__L23» args rets ↔ MeaningBatchSumcheck 23 rd args rets
 
 end
 end LeanVM.Guest.B1

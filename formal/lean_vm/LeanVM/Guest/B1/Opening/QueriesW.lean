@@ -279,7 +279,7 @@ theorem oqIter0_sound_w {C : CallRel} {s : Oq} (hs : s.RowShape) (hfin : s.FinOk
 /-- **A guarded loop's iterations hold at their frames**: under a call relation unfolding at `V`,
 when the loop is called at `1` with the bound `N_v = g^N`, its iterations `j < N` hold at the
 frames `V f (g^j :: N_v :: rest) []`. -/
-theorem loopV_frames {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {f : String} {fn : Fn}
+theorem loopV_frames {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {f : FnId} {fn : Fn}
     (hf : P.find? f = some fn) {A : List Stmt} {c : ℕ} {args : List Core.V}
     (hb : fn.body = A ⧺ [.callIf (.n c) f args, .ret []]) (hA : FlatC A) {Nv : E}
     {rest : List E}

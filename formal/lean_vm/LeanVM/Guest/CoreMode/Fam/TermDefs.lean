@@ -34,17 +34,17 @@ open LeanVM.Guest.B2C (cellJ fsN)
 
 /-- **Dimension facts at listed parameters**: function, base parameter, bound parameter, pairs; each function's own
 (`FnReg.dimFacts`). -/
-abbrev dimFacts : List (String × ℕ × ℕ × List (ℕ × ℕ)) := CoreMode.FnReg.dimFacts
+abbrev dimFacts : List (FnId × ℕ × ℕ × List (ℕ × ℕ)) := CoreMode.FnReg.dimFacts
 
 /-! ## The callers -/
 
 /-- **The callees whose facts are carried and their callers** (`Res.callersG`), each callee's own
 (`FnReg.stCallers`). -/
-abbrev termCallers : List (String × String) := CoreMode.FnReg.stCallers
+abbrev termCallers : List (FnId × FnId) := CoreMode.FnReg.stCallers
 
 /-- **The callees whose facts are carried and their callers** (`Res.callersM`), each callee's own
 (`FnReg.glCallers`). -/
-abbrev glCallers : List (String × List String) := CoreMode.FnReg.glCallers
+abbrev glCallers : List (FnId × List FnId) := CoreMode.FnReg.glCallers
 
 end
 

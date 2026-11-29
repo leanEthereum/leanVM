@@ -60,7 +60,7 @@ def l10Atoms : List Stmt :=
 
 /-- `verify_tables_loop0`'s body: its atoms, the next iteration, the return. -/
 def l10Body : List Stmt :=
-  l10Atoms ⧺ [.callIf (.n 59) name% «verify_tables_loop0» [.n 61, .n 1, .n 2, .n 3, .n 4, .n 5], .ret []]
+  l10Atoms ⧺ [.callIf (.n 59) fn_idx% «verify_tables_loop0» [.n 61, .n 1, .n 2, .n 3, .n 4, .n 5], .ret []]
 
 theorem l10_atomsB : l10Atoms.all (fun s ↦ match s with | .atom _ => true | _ => false) = true := by
   decide +kernel
@@ -70,13 +70,13 @@ theorem l10_atoms : AllAtoms l10Atoms := fun s hs ↦ by
   cases s <;> simp_all
 
 noncomputable def l10Check : Bool :=
-  match coreProgram.find? name% «verify_tables_loop0» with
+  match coreProgram.find? fn_idx% «verify_tables_loop0» with
   | some fn => decide (fn.params = (List.range 6).map V.n) && stmtsEqb fn.body l10Body
   | none => false
 
 theorem l10Check_eq : l10Check = true := by decide +kernel
 
-theorem l10Found : ∃ fn : Fn, coreProgram.find? name% «verify_tables_loop0» = some fn ∧
+theorem l10Found : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables_loop0» = some fn ∧
     fn.params = (List.range 6).map V.n ∧ fn.body = l10Body := by
   have h := l10Check_eq
   unfold l10Check at h
@@ -98,11 +98,11 @@ def L10B (rd : Reader) (rounds tabs rkb cprod x : E) : Prop :=
 
 /-- **An iteration of `verify_tables_loop0`.** -/
 theorem l10_step {rd : Reader} {N rounds tabs rkb cprod : E} (d : ℕ) (x : E)
-    (h : coreProgram.relN rd (d + 1) name% «verify_tables_loop0» (x :: [N, rounds, tabs, rkb,
+    (h : coreProgram.relN rd (d + 1) fn_idx% «verify_tables_loop0» (x :: [N, rounds, tabs, rkb,
         cprod]) []) :
     L10B rd rounds tabs rkb cprod x ∧
       (x * gen + N ≠ 0 →
-        coreProgram.relN rd d name% «verify_tables_loop0» (x * gen :: [N, rounds, tabs, rkb,
+        coreProgram.relN rd d fn_idx% «verify_tables_loop0» (x * gen :: [N, rounds, tabs, rkb,
             cprod]) []) := by
   revert h
   rw [B1.relN_succ_iff_fnSem (coreProgram_find?_at (j := idx% «verify_tables_loop0») rfl)]

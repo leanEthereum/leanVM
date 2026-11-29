@@ -17,6 +17,7 @@ public import LeanVM.Guest.B1.Selectors.BlockSelectorTabComplete
 public import LeanVM.Guest.B1.Selectors.BlockSelectorComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.B1.Tables.Vt.SelBlock
 
 /-!
 # The block selectors, complete
@@ -118,7 +119,7 @@ theorem vshB_eq {σ : Val} {x y : V} (h : σ x = σ y) :
   exact e_add_eq_zero_iff.mpr h
 
 /-- **A dispatch**, its arm `j` named by `g^j`. -/
-theorem vshB_dispatch {σ : Val} {x : V} {fs : List String} {args' rets : List V} {j : ℕ}
+theorem vshB_dispatch {σ : Val} {x : V} {fs : List FnId} {args' rets : List V} {j : ℕ}
     (hj : j < fs.length) (hx : σ x = gen ^ j)
     (hr : coreProgram.Rel rd fs[j] (args'.map σ) (rets.map σ)) :
     VSH (coreProgram.Rel rd) rd σ (.dispatch x fs args' rets) :=

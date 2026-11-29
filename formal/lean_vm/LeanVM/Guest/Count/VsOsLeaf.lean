@@ -24,7 +24,7 @@ theorem alook_mem : ∀ {k e : ℕ} {l : List (ℕ × ℕ)}, alook k l = some e 
       · exact List.mem_cons_of_mem _ (alook_mem h)
 
 /-- **A certificate's bound at an assignment** bounds the words of a tree on arguments `g^e` there. -/
-theorem statAtB_sound {f : String} {pre : List (ℕ × ℕ)} {b : Aff} {ks : List (V × ℕ)}
+theorem statAtB_sound {f : FnId} {pre : List (ℕ × ℕ)} {b : Aff} {ks : List (V × ℕ)}
     (hcf : wcertOf f = .stat pre b ks) {asg : List (ℕ × ℕ)} {B : ℕ} (h : statAtB pre b asg B = true)
     {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = f) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (ha : ∀ q ∈ asg, args.getD q.1 0 = ofK (addressOfIndex q.2)) :
@@ -51,7 +51,7 @@ theorem statAtB_sound {f : String} {pre : List (ℕ × ℕ)} {b : Aff} {ks : Lis
   exact (fs_total_le_of_stat hcf hn hv hb hP).trans (hev ▸ hle)
 
 /-- **What an arm passes a callee is one of its assignments.** -/
-theorem osAsgs_sound {m : ℕ} {f : String} {args : List E} (h : B1.osArgsOk m f args) :
+theorem osAsgs_sound {m : ℕ} {f : FnId} {args : List E} (h : B1.osArgsOk m f args) :
     ∃ a ∈ osAsgs m f, ∀ q ∈ a, args.getD q.1 0 = ofK (addressOfIndex q.2) := by
   unfold B1.osArgsOk at h
   unfold osAsgs
@@ -60,18 +60,19 @@ theorem osAsgs_sound {m : ℕ} {f : String} {args : List E} (h : B1.osArgsOk m f
     refine ⟨[(9, (osLvR m r l).squeezes)], List.mem_flatMap.mpr ⟨r, List.mem_range.mpr hr,
       List.mem_filterMap.mpr ⟨l, List.mem_range.mpr hl, ite_eq_left hf⟩⟩, ?_⟩
     simpa using h9
-  · obtain ⟨r, hr, l, hl, hf, h4, h5⟩ := h
+  any_goals
+    obtain ⟨r, hr, l, hl, hf, ha, hb⟩ := h
     refine ⟨_, List.mem_flatMap.mpr ⟨r, List.mem_range.mpr hr,
       List.mem_filterMap.mpr ⟨l, List.mem_range.mpr hl, ite_eq_left hf⟩⟩, ?_⟩
     intro q hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
-    · exact h4
-    · exact h5
+    · exact ha
+    · exact hb
   · exact ⟨[], List.mem_singleton_self _, by simp⟩
 
 /-- **An arm's checked callee within `wSBos`** on the arguments the arm passes it. -/
-theorem leafOkB_sound {m : ℕ} {f : String} (h : leafOkB m f = true) :
+theorem leafOkB_sound {m : ℕ} {f : FnId} (h : leafOkB m f = true) :
     TotalLeOn coreProgram B2C.fs f (B1.osArgsOk m f) (fun _ => wSBos f) := by
   intro rd t args rets hn hpre hv hb
   simp only [leafOkB, Bool.and_eq_true] at h

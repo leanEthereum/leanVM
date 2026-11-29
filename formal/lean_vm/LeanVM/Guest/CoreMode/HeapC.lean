@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Guest.Bridge.JumpCellsDefs
 public import LeanVM.Guest.Memory.SelArm
+import LeanVM.Guest.TrieFacts
 
 /-!
 # The heap check with calls and loops
@@ -179,8 +180,8 @@ structure CX where
   res : Trie CRes
   dv : Trie Unit
   hv : Trie Unit
-  ga : List (String × List ℕ × List CCell)
-  sigOf : String → HSig
+  ga : List (FnId × List ℕ × List CCell)
+  sigOf : FnId → HSig
   sig : HSig
   params : List V
   /-- The branch conditions of the blocks enclosing the site. -/
@@ -636,7 +637,7 @@ noncomputable def derSt (X : CX) : List ℕ → CSt → CSt
 certificate names, as many as `g` has ghosts, after the arguments; first, the cells of the words at cells they
 name (`derKs`) each witnessed, then the preconditions with those words loaded from their cells (`derSt`). The
 witnesses left. -/
-noncomputable def reqG (X : CX) (st : CSt) (ma : List CCell) (g : String) (args : List V) (ws : List Wit) :
+noncomputable def reqG (X : CX) (st : CSt) (ma : List CCell) (g : FnId) (args : List V) (ws : List Wit) :
     Option (List Wit) :=
   bif Nat.beq (gargsOf X.ga g args).length (X.sigOf g).ghosts then
     (match derWs X st (derKs (gargsOf X.ga g args)) ws with
@@ -733,7 +734,7 @@ def meetC (ls : List (List CCell)) (c : CCell) : Bool := ls.all fun l ↦ l.any 
 def meetR (ls : List (List PRun)) (r : PRun) : Bool := ls.all fun l ↦ l.any fun r' ↦ r'.beq r
 
 /-- Each callee's guarantees at the slots `ms`. -/
-def instArms (sigOf : String → HSig) (ms : List CCell) : List String →
+def instArms (sigOf : FnId → HSig) (ms : List CCell) : List FnId →
     Option (List (List CCell) × List (List PRun))
   | [] => some ([], [])
   | g :: gs => match instAll ms (sigOf g).post, instAllR ms (sigOf g).postR, instArms sigOf ms gs with
@@ -783,7 +784,7 @@ noncomputable def vpPts (X : CX) (st : CSt) (mr : List CCell) : List (ℕ × Lis
 /-- **A dispatch arm's returned pointers** `vps` (`(j, offs)`: returned word `j`'s cells at `offs`), with
 the callee `g` on the arguments `ma`: in the state with the callee's guarantees pushed, its returned
 words named by its `retM`, each cell witnessed. The witnesses left. -/
-noncomputable def vpArm (X : CX) (st : CSt) (ma : List CCell) (g : String) (rets : List V)
+noncomputable def vpArm (X : CX) (st : CSt) (ma : List CCell) (g : FnId) (rets : List V)
     (vps : List (ℕ × List ℕ)) (ws : List Wit) : Option (List Wit) :=
   match vps with
   | [] => some ws
@@ -820,7 +821,7 @@ noncomputable def abRuns (X : CX) (st : CSt) (j : ℕ) : List AbE → List Wit �
 
 /-- **A dispatch arm `j`'s blocks** `abs` (`abArmR`), with the callee `g` on the arguments `ma`: in the state with the
 callee's guarantees pushed (as `vpArm`), each run witnessed. The witnesses left. -/
-noncomputable def abArm (X : CX) (st : CSt) (ma : List CCell) (g : String) (rets : List V) (j : ℕ)
+noncomputable def abArm (X : CX) (st : CSt) (ma : List CCell) (g : FnId) (rets : List V) (j : ℕ)
     (abs : List AbE) (ws : List Wit) : Option (List Wit) :=
   match abs with
   | [] => some ws
@@ -847,7 +848,7 @@ def vpCells (mr : List CCell) (vps : List (ℕ × List ℕ)) : List CCell :=
 arm `j`'s seeing the guarantees of earlier dispatches' arms `j` on the same selector (`condSt`), then its
 returned pointers (`vpArm`) and blocks (`abArm`): the witnesses left and the arms kept. -/
 noncomputable def reqArmsX (X : CX) (st : CSt) (ms : List CCell) (args rets : List V) (vps : List (ℕ × List ℕ))
-    (abs : List AbE) (x : V) (mx : CCell) : ℕ → List String → List Wit → Option (List Wit × List String)
+    (abs : List AbE) (x : V) (mx : CCell) : ℕ → List FnId → List Wit → Option (List Wit × List FnId)
   | _, [], ws => some (ws, [])
   | j, g :: gs, ws => match armSkip X st mx j ws with
     | some ws' => reqArmsX X st ms args rets vps abs x mx (j + 1) gs ws'
@@ -883,7 +884,7 @@ noncomputable def svPut : List (ℕ × CCell × CCell) → CSt → CSt
 /-- **A call**: its callee's preconditions at its arguments; its returned words' monomials (`retM`),
 then its guarantees at its words pushed, its words at return (`postV`) stored at its `post` cells'
 serials. -/
-noncomputable def callC (X : CX) (st : CSt) (g : String) (args rets : List V) : Option CSt :=
+noncomputable def callC (X : CX) (st : CSt) (g : FnId) (args rets : List V) : Option CSt :=
   match monos st.env args, getF X.C st.nc with
   | some ma, some ws => match reqG X st ma g args ws with
     | some [] => (retDefs rets (instRM ma (X.sigOf g).retM) st.nextC).seq fun st1 ↦
@@ -943,7 +944,7 @@ termination_by structural n _ => n
 /-- **A conditional call** `callIf c g args`: its callee's preconditions; pushed, each of its guarantees'
 runs whose bounds are the operands of the guard's sum (not entered, the guard is `0`, the bounds one
 word, the run empty), and those the certificate keeps (`keepL`: written where it is not entered). -/
-noncomputable def callIfC (X : CX) (st : CSt) (c : V) (g : String) (args : List V) : Option CSt :=
+noncomputable def callIfC (X : CX) (st : CSt) (c : V) (g : FnId) (args : List V) : Option CSt :=
   match monos st.env args, getF X.C st.nc with
   | some ma, some ws => match reqG (X.ext (cnz c)) st ma g args ws with
     | some wk => match sumOf st c, instAllR ma (X.sigOf g).postR, instPRL ma (X.sigOf g).postPR with
@@ -962,7 +963,7 @@ def pfBeq (p q : CCell × List ℕ) : Bool := p.1.beq q.1 && p.2 == q.2
 def prBeq (p q : PRun × List ℕ) : Bool := p.1.beq q.1 && p.2 == q.2
 
 /-- Each callee's pointer guarantees at the slots `ms`. -/
-def instArmsP (sigOf : String → HSig) (ms : List CCell) : List String →
+def instArmsP (sigOf : FnId → HSig) (ms : List CCell) : List FnId →
     Option (List (List (CCell × List ℕ)) × List (List (PRun × List ℕ)))
   | [] => some ([], [])
   | g :: gs => match instPP ms (sigOf g).postP, instPRL ms (sigOf g).postPR, instArmsP sigOf ms gs with
@@ -983,7 +984,7 @@ def meetM (ls : List (List (ℕ × CCell))) (p : ℕ × CCell) : Bool :=
 
 /-- Each arm's guarantees at the slots `ms`, in arm order (none for an arm whose guarantees do not
 instantiate). -/
-def condE (sigOf : String → HSig) (ms : List CCell) : List String → List CdA
+def condE (sigOf : FnId → HSig) (ms : List CCell) : List FnId → List CdA
   | [] => []
   | g :: gs => (match instAll ms (sigOf g).post, instAllR ms (sigOf g).postR, instPP ms (sigOf g).postP,
       instPRL ms (sigOf g).postPR with
@@ -1018,7 +1019,7 @@ def wordAt (G : HSig) (ms : List CCell) (c : CCell) : Option CCell :=
   | none => none
 
 /-- The word every arm names at return at the cell `c`. -/
-def armsV (sigOf : String → HSig) (ms : List CCell) (gs : List String) (c : CCell) : Option CCell :=
+def armsV (sigOf : FnId → HSig) (ms : List CCell) (gs : List FnId) (c : CCell) : Option CCell :=
   match gs with
   | [] => none
   | g :: gs' => match wordAt (sigOf g) ms c with
@@ -1029,7 +1030,7 @@ def armsV (sigOf : String → HSig) (ms : List CCell) (gs : List String) (c : CC
 
 /-- **A dispatch's words at return**: of its meet's cells (point serials from `n`), those every arm names
 the same word at. -/
-def meetVL (sigOf : String → HSig) (ms : List CCell) (gs : List String) : List CCell → ℕ → List (ℕ × CCell × CCell)
+def meetVL (sigOf : FnId → HSig) (ms : List CCell) (gs : List FnId) : List CCell → ℕ → List (ℕ × CCell × CCell)
   | [], _ => []
   | c :: cs, n => match armsV sigOf ms gs c with
     | some m => (n, c, m) :: meetVL sigOf ms gs cs (n + 1)
@@ -1039,7 +1040,7 @@ def meetVL (sigOf : String → HSig) (ms : List CCell) (gs : List String) : List
 returned words' monomials every arm kept gives, then what every arm kept guarantees pushed (cells, runs,
 pointer facts, pointer runs), its returned pointers' cells (`vp`) and its blocks' runs (`ab`); and each arm's
 guarantees kept under the selector (`condE`). -/
-noncomputable def dispC (X : CX) (st : CSt) (x : V) (fs : List String) (args rets : List V) : Option CSt :=
+noncomputable def dispC (X : CX) (st : CSt) (x : V) (fs : List FnId) (args rets : List V) : Option CSt :=
   match monos st.env args, monoOf st.env x, getF X.C st.nc with
   | some ma, some mx, some ws => match reqArmsX X st ma args rets (vpHead ws).1 (abHead (vpHead ws).2).1 x mx 0 fs
       (abHead (vpHead ws).2).2 with
@@ -1500,19 +1501,38 @@ def frOf : Atom → Option (ℕ × List V)
   | .frameAddr p run => (vnum p).map fun k ↦ (k, run)
   | _ => none
 
-/-- Cell `i` of a frame run: `run[i]` among the values `D` (by number), or past a nonempty run. -/
-noncomputable def faCell (D : Trie Unit) (i : ℕ) (run : List V) : Bool :=
-  (match run[i]? with
-    | some v => match vnum v with
-      | some k => (getF D k).isSome
-      | none => false
-    | none => false) || (!run.isEmpty && Nat.ble run.length i)
+/-- The first run of a `frameAddr (V.n kp)` among `fr`. -/
+def frRun (kp : ℕ) : List (ℕ × List V) → Option (List V)
+  | [] => none
+  | r :: fr => bif Nat.beq r.1 kp then some r.2 else frRun kp fr
+
+/-- A value among the values `D` (by number). -/
+noncomputable def faDef (D : Trie Unit) (v : V) : Bool :=
+  match vnum v with
+  | some k => (getF D k).isSome
+  | none => false
+
+/-- A frame run cell, given the run's suffix `s` from it and whether the run is nonempty (`ne`): `run[i]` (the head
+of `s`) among the values `D`, or past a nonempty run; then `k s ne`. -/
+noncomputable def faStep (D : Trie Unit) : Option (List V × Bool) → (List V → Bool → Bool) → Bool
+  | none, _ => false
+  | some ([], ne), k => ne && k [] ne
+  | some (v :: t, ne), k => faDef D v && k (v :: t) ne
+
+/-- `faOk`'s walk over the cells `l`: with `ok`, `rs` is the suffix from cell `j` of the run `frRun kp fr` and `ne`
+that run nonempty. A cell of the same run at `j` or after drops on from `rs`, any other finds its run again
+(`frRun`), so the cells of a run listed in order read it once. -/
+noncomputable def faGo (D : Trie Unit) (fr : List (ℕ × List V)) (ok : Bool) (kp j : ℕ) (rs : List V) (ne : Bool) :
+    List (ℕ × ℕ) → Bool
+  | [] => true
+  | q :: l => faStep D (bif ok && Nat.beq q.1 kp && Nat.ble j q.2 then some (rs.drop (q.2 - j), ne)
+      else (frRun q.1 fr).map fun run ↦ (run.drop q.2, !run.isEmpty)) fun s ne ↦ faGo D fr true q.1 q.2 s ne l
 
 /-- **The frame run cells a certificate guarantees at return** (`HCert.fas`): each `(kp, i)` cell `i` of a
-`frameAddr (V.n kp) run` among the atoms `as` (`frOf`, the runs listed once), `run[i]` defined by one of them (`D`,
-`dstKeys as`), or past a nonempty run. -/
+`frameAddr (V.n kp) run` among the atoms `as` (`frOf`, the first such run), `run[i]` defined by one of them (`D`,
+`dstKeys as`), or past a nonempty run (`faGo`). -/
 noncomputable def faOk (as : List Atom) (D : Trie Unit) (l : List (ℕ × ℕ)) : Bool :=
-  Exec.listSeq (as.filterMap frOf) fun fr ↦ l.all fun q ↦ fr.any fun r ↦ Nat.beq r.1 q.1 && faCell D q.2 r.2
+  Exec.listSeq (as.filterMap frOf) fun fr ↦ faGo D fr false 0 0 [] false l
 
 /-- `c`'s value number listed. -/
 def dupC (ds : List ℕ) (c : V) : Bool := match vnum c with
@@ -1532,7 +1552,7 @@ def bodyC (ds : List ℕ) (body : List Stmt) : List Stmt := bif ds.isEmpty then 
 /-- **The heap check with calls and loops, one certificate.** The parameters `V.n i`, the preconditions over them, no
 ghost value named, the entry state, then the pass over the body, or a loop helper's
 (`term = [(.val 0, end)]`, no returned word). -/
-noncomputable def heapOkC1 (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) : Bool :=
+noncomputable def heapOkC1 (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : Bool :=
   paramsN f.params 0 && preOver f.params.length H.sig.pre &&
     H.sig.term.all (fun p ↦ idxOver f.params.length p.1 && idxOver f.params.length p.2) && noGhost f &&
     faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas &&
@@ -1550,7 +1570,7 @@ noncomputable def heapOkC1 (pows : PowTree) (sigOf : String → HSig) (f : Fn) (
 /-! ## A certificate split at a selector -/
 
 /-- **The function at arm `r`** of the selector `V.n x` (`selL`). -/
-noncomputable def selF (x r : ℕ) (f : Fn) : Fn := ⟨f.name, f.params, selL x r f.body⟩
+noncomputable def selF (x r : ℕ) (f : Fn) : Fn := ⟨f.id, f.params, selL x r f.body⟩
 
 /-- **The reads of a block are an arm's**: each `load` of the block that the reads `R` name as a read, the arm's reads
 `Ra` name too. -/
@@ -1572,29 +1592,29 @@ noncomputable def splitOk (f : Fn) (H : HCert) : Bool :=
     Nat.blt H.arms.length capE && armLeL H.sel H.arms.length f.body && H.readT.seq fun R ↦ readsArms R f H 0 H.arms
 
 /-- Each arm's check (`heapOkC1` at the function at its arm), arms from `r`. -/
-noncomputable def selArmsOk (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) : ℕ → List HArm → Bool
+noncomputable def selArmsOk (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : ℕ → List HArm → Bool
   | _, [] => true
   | r, a :: as => heapOkC1 pows sigOf (selF H.sel r f) (H.arm a) && selArmsOk pows sigOf f H (r + 1) as
 
 /-- **The heap check with calls and loops**: `heapOkC1`, or, the certificate split at a selector (`HCert.arms`), its
 shared checks (`splitOk`) and each arm's (`selArmsOk`). -/
-noncomputable def heapOkC (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) : Bool :=
+noncomputable def heapOkC (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : Bool :=
   match H.arms with
   | [] => heapOkC1 pows sigOf f H
   | _ :: _ => splitOk f H && selArmsOk pows sigOf f H 0 H.arms
 
-theorem heapOkC_of1 {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} (ha : H.arms = [])
+theorem heapOkC_of1 {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} (ha : H.arms = [])
     (h : heapOkC1 pows sigOf f H = true) : heapOkC pows sigOf f H = true := by
   unfold heapOkC; rw [ha]; exact h
 
-theorem heapOkC_split {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} (hs : splitOk f H = true)
+theorem heapOkC_split {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} (hs : splitOk f H = true)
     (ha : selArmsOk pows sigOf f H 0 H.arms = true) : heapOkC pows sigOf f H = true := by
   unfold heapOkC
   split
   · rename_i h; simp [splitOk, h] at hs
   · rw [hs, ha]; rfl
 
-theorem heapOkC_cases {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert}
+theorem heapOkC_cases {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
     (h : heapOkC pows sigOf f H = true) :
     (H.arms = [] ∧ heapOkC1 pows sigOf f H = true) ∨ (splitOk f H = true ∧ selArmsOk pows sigOf f H 0 H.arms = true) := by
   unfold heapOkC at h
@@ -1611,13 +1631,39 @@ theorem splitOk_spec {f : Fn} {H : HCert} (h : splitOk f H = true) :
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
 
-theorem selArmsOk_cons {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {r : ℕ} {a : HArm}
+theorem selArmsOk_cons {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {r : ℕ} {a : HArm}
     {as : List HArm} (h : heapOkC1 pows sigOf (selF H.sel r f) (H.arm a) = true)
     (hs : selArmsOk pows sigOf f H (r + 1) as = true) : selArmsOk pows sigOf f H r (a :: as) = true := by
   simp [selArmsOk, h, hs]
 
-theorem selArmsOk_nil {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {r : ℕ} :
+theorem selArmsOk_nil {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {r : ℕ} :
     selArmsOk pows sigOf f H r [] = true := rfl
+
+theorem getF_keysT : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (getF (keysT l t) k).isSome = true →
+    k ∈ l ∨ (getF t k).isSome = true
+  | [], _, _, h => Or.inr h
+  | a :: l, t, k, h => by
+    rw [keysT, Trie.seq_eq] at h
+    rcases getF_keysT l _ h with h | h
+    · exact Or.inl (List.mem_cons_of_mem _ h)
+    · obtain ⟨u, hu⟩ := Option.isSome_iff_exists.mp h
+      rcases Check.getF_setF hu with ⟨rfl, -⟩ | hu
+      · exact Or.inl List.mem_cons_self
+      · exact Or.inr (by rw [hu]; rfl)
+
+theorem getF_keysT_of : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (∀ n ∈ l, n + 1 < 2 ^ Exec.indexDepth) →
+    (k ∈ l ∨ (Check.getF t k).isSome = true) → (Check.getF (keysT l t) k).isSome = true
+  | [], _, _, _, h => by simpa [keysT] using h
+  | n :: l, t, k, hl, h => by
+    rw [keysT, Trie.seq_eq]
+    refine getF_keysT_of l _ (fun m hm ↦ hl m (List.mem_cons_of_mem _ hm)) ?_
+    have hn := hl n List.mem_cons_self
+    rw [Check.getF_eq, Check.setF_eq, Check.get_set_eq () _ t n k hn, ← Check.getF_eq]
+    rcases h with h | h
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact Or.inr (by simp)
+      · exact Or.inl h
+    · exact Or.inr (by split <;> simp [h])
 
 end
 

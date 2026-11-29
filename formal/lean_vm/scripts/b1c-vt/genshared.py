@@ -50,7 +50,7 @@ def table(t, pc):
 
 
 def tables():
-    calls = [p for p in sorted(IR) if IR[p].startswith('.call "shared_selector_tables"')]
+    calls = [p for p in sorted(IR) if IR[p].startswith('.call fn_idx% «shared_selector_tables»')]
     assert len(calls) == 6, calls
     T = [table(t, pc) for t, pc in enumerate(calls)]
     # the allocations are one run, table after table, and so are the calls
@@ -70,7 +70,7 @@ def lemma(t, x):
         q = pc - 3 + i
         L.append(f'  have a{q} := h.atomAt {q} (.mul (.n {v}) (.n {s}) (.n {m})) (by decide +kernel)')
     args = f'[.n {x["eqv"]}, .n {x["gv"]}, .n {x["zv"]}, .n {x["z1v"]}, .n {x["sqv"]}, .n {x["lenv"]}]'
-    L.append(f'  have hc := h.callAt {pc} "shared_selector_tables" {args} []\n    (by decide +kernel)')
+    L.append(f'  have hc := h.callAt {pc} fn_idx% «shared_selector_tables» {args} []\n    (by decide +kernel)')
     L.append(f'  simp only [Atom.Holds] at a{p} a{p + 1} a{p + 2} a{pc - 3} a{pc - 2} a{pc - 1}')
     L.append(f'  refine ⟨by rw [a{p}, ← a{p + 1}], a{p + 3}, a{p + 2}, ?_⟩')
     L.append(f'  rw [← a{pc - 3}, ← a{pc - 2}, ← a{pc - 1}]')
@@ -78,7 +78,7 @@ def lemma(t, x):
     return (f'''theorem vt_sh{t} {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :
     σ (.n 9) = σ (.n {x["lenv"]}) * σ (.n {m}) ∧ (Atom.rangeCheck {x["rc"][len(".atom (.rangeCheck "):-1]}).Holds rd σ ∧
       σ (.n {x["k"]}) = vtW33 ∧
-      coreProgram.Rel rd "shared_selector_tables" [σ (.n {x["eqv"]}), σ (.n {x["gv"]}),
+      coreProgram.Rel rd fn_idx% «shared_selector_tables» [σ (.n {x["eqv"]}), σ (.n {x["gv"]}),
         σ (.n 8) * σ (.n {m}), σ (.n {x["z1src"]}) * σ (.n {m}), σ (.n 12) * σ (.n {m}), σ (.n {x["lenv"]})] [] := by
 ''' + '\n'.join(L))
 
@@ -95,6 +95,7 @@ HDR = '''/-
 
 module
 
+public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Tables.Vt.Base
 public import LeanVM.Guest.CoreData
 
@@ -153,7 +154,7 @@ def defs(T):
         f'  let z := vtShZ t\n'
         f'  [.atom (.mul (.n z) (.n 8) (.n (28 + t))), .atom (.mul (.n (z + 1)) (.n {z1}) (.n (28 + t))),\n'
         f'    .atom (.mul (.n (z + 2)) (.n 12) (.n (28 + t))),\n'
-        f'    .call "shared_selector_tables" [.n (vtEqV t), .n (vtGV t), .n z, .n (z + 1), .n (z + 2),\n'
+        f'    .call fn_idx% «shared_selector_tables» [.n (vtEqV t), .n (vtGV t), .n z, .n (z + 1), .n (z + 2),\n'
         f'      .n (vtShLen t)] []]',
         'theorem vtShAT_check : ∀ t < 6, stmtsEqb (vtShAT t) ((vtAt (vtShA t)).take 15) = true := by\n'
         '  decide +kernel',

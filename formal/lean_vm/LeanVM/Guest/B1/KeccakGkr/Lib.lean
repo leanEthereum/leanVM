@@ -231,7 +231,7 @@ theorem atom_of_block {ss : List Stmt} (hall : ss.all isAtom = true) {next : Pro
 /-- **A `mul_range` loop, soundness**: if the helper's relation at depth `d + 1` at `x` gives the
 body's meaning `B x` and, when `x·g ≠ N`, the call at `x·g` one level shallower, then from `g^k`
 to `N = g^m` (`m` below the order of `g`) the body holds at every `g^j`, `k ≤ j < m`. -/
-theorem loop_sound {P : Core.Program} {f : String} {ps : List E} {N : E} {B : E → Prop} {m : ℕ}
+theorem loop_sound {P : Core.Program} {f : FnId} {ps : List E} {N : E} {B : E → Prop} {m : ℕ}
     (hstep : ∀ d x, P.relN rd (d + 1) f (x :: ps) [] →
       B x ∧ (x * gen + N ≠ 0 → P.relN rd d f (x * gen :: ps) []))
     (hN : N = gen ^ m) (hm : m < ordG) :

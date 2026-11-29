@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Digest.MonoCRec
 public import LeanVM.Guest.B1.Digest.MonoCW
 public import LeanVM.Guest.B1.Digest.ChildMono
 public import LeanVM.Guest.B1.Digest.ChildListComplete
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A frame of the gap walk, completely
@@ -80,7 +81,7 @@ theorem mRecLd_load {stp : ℕ} {outs : List V} {o28 o29 : ℕ} {a : Atom}
 /-- **A frame of the gap walk's honest valuation** (a frame loop's block at `x = g^xj`), with
 where its loads read: the record's thirty words at `chain · x^15`, a claim's coverage slot at
 `region · g^(o (s + i))`, a claim's cells at `entries · g^(4 o (s + i))`. -/
-theorem mono_core {j : ℕ} {f : String} {m p0 st0 cw ew nb : ℕ}
+theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     (hok : monoOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
     (hc : mcOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
     (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (4 * m))
@@ -341,14 +342,16 @@ theorem mono17_unplaced :
         atomUnplaced = true := by decide +kernel
 
 theorem mc136_ok : mcOk (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
-    name% «child_claim_list_mono_loop0» 136 9 1377 83200 72058697844523035 = true := by
+    fn_idx% «child_claim_list_mono_loop0» 136 9 1377 83200 72058697844523035 = true := by
   have hw : ∀ i < 16, mcWin i = true := by
     intro i hi
     interval_cases i
     exacts [mcWin_0, mcWin_1, mcWin_2, mcWin_3, mcWin_4, mcWin_5, mcWin_6, mcWin_7, mcWin_8,
       mcWin_9, mcWin_10, mcWin_11, mcWin_12, mcWin_13, mcWin_14, mcWin_15]
   simp only [mcOk, mc136_head, mc136_edge, Bool.true_and]
-  exact mRecs_of_wins (w := 9) (W := 16) (by norm_num) fun i hi => hw i hi
+  exact mRecs_of_wins (w := 9) (W := 16) (by norm_num) fun i hi => by
+    have h := hw i hi
+    rwa [mcWin, ← mono136Atoms_eq] at h
 
 end
 end LeanVM.Guest.B1.Digest

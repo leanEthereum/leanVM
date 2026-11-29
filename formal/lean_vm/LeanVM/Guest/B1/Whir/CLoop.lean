@@ -52,7 +52,7 @@ theorem allOk_relN {σ : Val} : ∀ (A : List Stmt), A.all Stmt.flat = true →
     | .match_ x arms, _, hm => exact ⟨D, allOk_cons.mpr ⟨hm, hD⟩⟩
 
 /-- **A loop, honestly**: its body holding at every iteration, entered behind its guard. -/
-theorem loop_complete {f : String} {fn : Fn} (hf : P.find? f = some fn)
+theorem loop_complete {f : FnId} {fn : Fn} (hf : P.find? f = some fn)
     {A : List Stmt} (hflat : A.all Stmt.flat = true) {c : ℕ} {args : List V}
     (hb : fn.body = A ⧺ [.callIf (.n c) f args, .ret []]) {N : E} {rest : List E} {n : ℕ}
     (hn0 : 0 < n) (hN : N = gen ^ n)

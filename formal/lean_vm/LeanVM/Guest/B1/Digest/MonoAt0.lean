@@ -11,6 +11,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
 meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The gap walk, the parts
@@ -40,10 +41,10 @@ open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 def monoDispS : Stmt := .dispatch (.n (val% «child_claim_list_mono» "rest")) mlNames [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")] [.n (val% «child_claim_list_mono» "d0"), .n (val% «child_claim_list_mono» "d1")]
 
 /-- `child_claim_list_mono_loop0`'s call: the big frames. -/
-def mono31S : Stmt := .callIf (.n (val% «child_claim_list_mono» "s4#1")) name% «child_claim_list_mono_loop0» [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")]
+def mono31S : Stmt := .callIf (.n (val% «child_claim_list_mono» "s4#1")) fn_idx% «child_claim_list_mono_loop0» [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")]
 
 /-- `child_claim_list_mono_loop1`'s call: the groups. -/
-def mono41S : Stmt := .callIf (.n (val% «child_claim_list_mono» "s6#1")) name% «child_claim_list_mono_loop1» [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")]
+def mono41S : Stmt := .callIf (.n (val% «child_claim_list_mono» "s6#1")) fn_idx% «child_claim_list_mono_loop1» [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")]
 
 /-- The body before its dispatch. -/
 noncomputable def monoP1 : List Stmt := monoFlat.take (pos% «child_claim_list_mono» "d0")
@@ -68,8 +69,8 @@ theorem monoP1_allocs : monoP1.filterMap Main.Stmt.allocSz = [(.n (val% «child_
 theorem monoP1_addrs : monoP1.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
 theorem monoP1_calls : monoP1.filterMap Main.Stmt.callS =
-    [(some (.n (val% «child_claim_list_mono» "s4#1")), name% «child_claim_list_mono_loop0», [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")], []),
-      (some (.n (val% «child_claim_list_mono» "s6#1")), name% «child_claim_list_mono_loop1», [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")], [])] := by
+    [(some (.n (val% «child_claim_list_mono» "s4#1")), fn_idx% «child_claim_list_mono_loop0», [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")], []),
+      (some (.n (val% «child_claim_list_mono» "s6#1")), fn_idx% «child_claim_list_mono_loop1», [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")], [])] := by
   decide +kernel
 
 theorem monoP1_loads : monoP1.filterMap B1.Stmt.loadS =
@@ -79,7 +80,7 @@ theorem monoP1_loads : monoP1.filterMap B1.Stmt.loadS =
 theorem monoP1_kinds : monoP1.all (fun s => isAtomS s || stmtEqb s mono31S || stmtEqb s mono41S) =
     true := by decide +kernel
 
-theorem mono_loop : coreProgram.loop "child_claim_list_mono" = false := by
+theorem mono_loop : coreProgram.loop fn_idx% «child_claim_list_mono» = false := by
   rw [Program.loop_of_find? find_child_claim_list_mono]; decide +kernel
 
 theorem mono_param (σ : Val) : (Fn.params fn% «child_claim_list_mono»).map σ =
@@ -89,7 +90,7 @@ theorem mono_body : Fn.body fn% «child_claim_list_mono» =
     monoP1 ++ monoDispS :: (monoPost ⧺ [.ret [.n (val% «child_claim_list_mono» "s11#0"), .n (val% «child_claim_list_mono» "s11#0[1]")]]) := by
   rw [child_claim_list_mono_shape, monoFlat_split]; simp
 
-theorem mlNames_get {r : ℕ} (hr : r < 17) : mlNames[r]! = mlNames.getD r "" := by
+theorem mlNames_get {r : ℕ} (hr : r < 17) : mlNames[r]! = mlNames.getD r 0 := by
   have h : r < mlNames.length := by simp [mlNames]; omega
   rw [getElem!_pos mlNames r h, List.getD_eq_getElem _ _ h]
 

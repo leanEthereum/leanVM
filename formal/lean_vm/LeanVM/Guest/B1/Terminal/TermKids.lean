@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Terminal.Loop15Complete
 public import LeanVM.Guest.B1.Ring.WeightComplete
 public import LeanVM.Guest.B1.Terminal.Holds
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.KernelRfl
 
 /-!
 # The terminal's callees
@@ -172,7 +173,7 @@ def stRes (pv : List (List E × Main.Layout)) : List E × Main.Layout := pv.getD
 /-- **Committed column `c`'s selector**, on `selector_tables`' result (entered when it is one). -/
 noncomputable def selKid (D : TermData) (c : ℕ) : KidD := fun pv =>
   open Classical in
-  ⟨Tables.lName "column_selector" (D.KC.getD c 0),
+  ⟨Tables.lName columnSelectorS (D.KC.getD c 0),
     decide (Tables.stOut D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x) (stRes pv).1 (stRes pv).2),
     [gen ^ D.OF.getD c 0, (stRes pv).1.getD 0 0, ofK (addressOfIndex (D.B.gsq + 34))],
     if Tables.stOut D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x) (stRes pv).1 (stRes pv).2 then
@@ -182,31 +183,31 @@ noncomputable def selKid (D : TermData) (c : ℕ) : KidD := fun pv =>
 
 /-- **`check_opening_terminal`'s callees, in order**, its buffers from `b0`. -/
 noncomputable def termKids (Lin : Main.Layout) (D : TermData) (b0 : ℕ) : List KidD :=
-  [fun _ => ⟨"eq_prefix_chain", true,
+  [fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex b0), word 1 0, ofK (addressOfIndex D.B.zeta), ofK (addressOfIndex
           D.B.pt1), D.gmu],
       (b0, eqChain (word 1 0) D.zs ((p1Of D.x).take D.zs.length)) :: Lin, Returns []⟩,
-    fun _ => ⟨"eq_prefix_chain", true,
+    fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 35)), word 1 0, ofK (addressOfIndex D.B.chi), ofK (addressOfIndex
           D.B.pt1), D.gzcn],
       (b0 + 35, eqChain (word 1 0) D.chis ((p1Of D.x).take D.chis.length)) :: Lin, Returns []⟩,
-    fun _ => ⟨name% «check_opening_terminal_loop0», decide (word 2 0 + D.glm ≠ 0),
+    fun _ => ⟨fn_idx% «check_opening_terminal_loop0», decide (word 2 0 + D.glm ≠ 0),
       [word 2 0, D.glm, ofK (addressOfIndex (b0 + 70)), ofK (addressOfIndex D.B.pt1)],
       (b0 + 70, piW D.rm (p1Of D.x) D.m) :: Lin, Returns []⟩,
-    fun _ => ⟨"selector_tables", true, [ofK (addressOfIndex D.B.pt), ofK (addressOfIndex D.B.pt1)],
+    fun _ => ⟨fn_idx% «selector_tables», true, [ofK (addressOfIndex D.B.pt), ofK (addressOfIndex D.B.pt1)],
       Tables.stLin D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x),
       Tables.stOut D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x)⟩] ++
   (List.range Tables.nCommittedCols).map (selKid D) ++
-  [fun _ => ⟨"eq_prefix_chain", true,
+  [fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 105)), word 1 0, ofK (addressOfIndex D.B.zv), ofK (addressOfIndex D.B.pt1), D.gtau * word 64 0],
       (b0 + 105, eqChain (word 1 0) D.outPt ((p1Of D.x).take D.outPt.length)) :: Lin, Returns []⟩,
-    fun _ => ⟨"ring_switch_weight", true,
+    fun _ => ⟨fn_idx% «ring_switch_weight», true,
       [ofK (addressOfIndex D.B.zv) * word 549755813888 0, ofK (addressOfIndex D.B.pt1), ofK
           (addressOfIndex D.B.ct),
         D.gtau * word 64 0],
       [(D.B.zv + 39, D.ringPoint), (D.B.pt1, (p1Of D.x).take (D.τ + 6)), (D.B.ct, D.coeffs)],
       Returns [ringWeight D.ringPoint (((p1Of D.x).take (D.τ + 6)).map (1 + ·)) D.coeffs]⟩,
-    fun _ => ⟨"eq_prefix_chain", true,
+    fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 146)), D.sO, ofK (addressOfIndex D.B.oz), ofK (addressOfIndex D.B.pt1),
         D.gm],
       (b0 + 146, eqChain D.sO D.ood ((p1Of D.x).take D.ood.length)) :: Lin, Returns []⟩]
@@ -217,10 +218,10 @@ theorem termKids_length (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
 
 /-! ## Each callee, complete -/
 
-theorem eqc_pure : coreProgram.PureIn ("eq_prefix_chain" :: eqPrefixRunNames) :=
+theorem eqc_pure : coreProgram.PureIn (fn_idx% «eq_prefix_chain» :: eqPrefixRunNames) :=
   Tables.pureIn_of_pureInB (by decide +kernel)
 
-theorem l15_pure : coreProgram.PureIn [name% «check_opening_terminal_loop0»] :=
+theorem l15_pure : coreProgram.PureIn [fn_idx% «check_opening_terminal_loop0»] :=
   Tables.pureIn_of_pureInB (by decide +kernel)
 
 theorem low_rc {κ : ℕ} (hκ : 6 ≤ κ) {rd : Reader} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 40) :
@@ -235,7 +236,7 @@ theorem low_rc {κ : ℕ} (hκ : 6 ≤ κ) {rd : Reader} (hl : LowDef κ rd) {n 
   exact ⟨gen ^ (40 - n), t1, t2, ⟨gen_pow_isInK n, by rw [a]; exact h1⟩,
     by rw [← pow_add, Nat.add_sub_cancel' hn], ⟨gen_pow_isInK _, by rw [a]; exact h2⟩⟩
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## The callees' words -/
 
@@ -306,7 +307,7 @@ theorem regionL_cons_iff {q : ℕ × List E} {L : Main.Layout} {i : ℕ} (h : Re
   · exact Or.inr ⟨q', hq, h⟩
 
 theorem termKid3 (Lin : Main.Layout) (D : TermData) (b0 : ℕ) (outs : List (List E × Main.Layout)) :
-    kidAt (termKids Lin D b0) [] outs 3 = ⟨"selector_tables", true,
+    kidAt (termKids Lin D b0) [] outs 3 = ⟨fn_idx% «selector_tables», true,
       [ofK (addressOfIndex D.B.pt), ofK (addressOfIndex D.B.pt1)], Tables.stLin D.B.pt D.B.pt1 (pt32
           D.x) (pt132 D.x),
       Tables.stOut D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x)⟩ := rfl

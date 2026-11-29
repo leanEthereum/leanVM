@@ -37,7 +37,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 /-- A call whose arguments depend on the frame pointers of the calls before it, and whose caller's
 words on those up to it. -/
 structure KidG where
-  f : String
+  f : FnId
   taken : Bool
   args : List ℕ → List E
   Lin : List ℕ → Layout
@@ -73,7 +73,7 @@ theorem regionsOk_mono {R R' : ℕ → Prop} (hR : ∀ i, R i → R' i) :
   | _, [], _, _ => trivial
   | _, _ :: _, [], _ => trivial
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 end
 end LeanVM.Guest.B1

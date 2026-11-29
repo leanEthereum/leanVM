@@ -8,11 +8,12 @@
 module
 
 public import LeanVM.Guest.B2C.CplSpec
-public import LeanVM.Guest.B2C.CplAll
+public import LeanVM.Guest.B2C.CplOk
 public import LeanVM.Guest.B2C.Table
 public import LeanVM.Guest.Sound
 public import LeanVM.Guest.Memory.GuestMainFree
 import all LeanVM.Guest.Data.Functions
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # B2's completeness
@@ -39,24 +40,24 @@ open LeanVM.Guest.End (mainEntry JumpTables)
 the frames of any memory covering the honest writes. -/
 structure B2Hyps : Prop where
   run : ∀ j, 1 ≤ j → j < nFns → CplRun j
-  frame : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
+  frame : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
       Covers coreProgram fs H C hdr T L → ∀ I ∈ honestInsts coreProgram fs H hdr T,
       ∀ f σ bufs kids, I.t = .node f σ bufs kids → ∀ j, idxOf f = some j → ∀ es vs,
         walk σ (coreOf j).body = .ret es vs →
           FrameHolds L j I.fp σ es vs I.kidFps I.hdr
 
-/-- Each function's completeness check gives its run (`cplRun_of`). -/
+/-- Each function's completeness gives its run. -/
 theorem cplRun_of_ok (hok : ∀ j, 1 ≤ j → j < nFns → CplOk j) : ∀ j, 1 ≤ j → j < nFns → CplRun j :=
-  fun j h1 h2 => cplRun_of h1 h2 (hok j h1 h2)
+  fun j h1 h2 => (hok j h1 h2).run
 
 /-! ## Functions and their callees -/
 
 set_option maxRecDepth 100000 in
 /-- **No path calls `main`.** -/
-theorem calls_ne_main {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) {σ : Val}
+theorem calls_ne_main {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {σ : Val}
     {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) {c : Memory.Call} (hc : c ∈ calls es) :
-    c.f ≠ "main" := by
+    c.f ≠ fn_idx% «main» := by
   have hcc := walk_callees (σ := σ) fn.body (c := c) (by rw [hw]; exact hc)
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp (List.mem_of_find?_eq_some hf)
   have h := mainFree_all j (by rw [coreProgram_length] at hj; exact hj)
@@ -64,33 +65,31 @@ theorem calls_ne_main {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn
   rw [List.getElem?_eq_getElem hj] at h
   simpa using List.all_eq_true.mp h c.f hcc
 
-private theorem idxOf_main : idxOf "main" = some 1 := by decide +kernel
+private theorem idxOf_main : idxOf fn_idx% «main» = some 1 := by decide +kernel
 
-theorem idx_one_iff {f : String} {j : ℕ} (hj : idxOf f = some j) : j = 1 ↔ f = "main" := by
+theorem idx_one_iff {f : FnId} {j : ℕ} (hj : idxOf f = some j) : j = 1 ↔ f = fn_idx% «main» := by
   constructor
   · rintro rfl
     obtain ⟨i, hi1, hi, hn, -⟩ := fn_of_idx hj
     obtain rfl : i = 0 := by omega
     subst hn
-    exact (by decide +kernel : ∀ h : 0 < coreProgram.length, (coreProgram[0]'h).name = "main") hi
+    exact (by decide +kernel : ∀ h : 0 < coreProgram.length, (coreProgram[0]'h).id = fn_idx% «main») hi
   · rintro rfl
     rw [idxOf_main] at hj
     exact (Option.some.inj hj).symm
 
-theorem entryOf_of {f : String} {j : ℕ} (hj : idxOf f = some j) : entryOf f = (fnOf j).entryPc := by
+theorem entryOf_of {f : FnId} {j : ℕ} (hj : idxOf f = some j) : entryOf f = (fnOf j).entryPc := by
   unfold entryOf
   rw [hj]
 
-theorem entryOf_main : entryOf "main" = mainEntry := by
+theorem entryOf_main : entryOf fn_idx% «main» = mainEntry := by
   rw [entryOf_of idxOf_main]
   rfl
 
-private theorem idxOf_of_find {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) :
+private theorem idxOf_of_find {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) :
     ∃ j, idxOf f = some j := by
   cases hj : idxOf f with
   | none =>
-    unfold idxOf at hj
-    rw [Option.map_eq_none_iff] at hj
     rw [find?_none hj] at hf
     cases hf
   | some j => exact ⟨j, rfl⟩
@@ -116,14 +115,14 @@ theorem kidsValid_get {P : Core.Program} {rd : Reader} {σ : Val} : ∀ {cs : Li
       simp only [List.getElem?_cons_succ] at hc ⊢
       exact ih i c' hc
 
-theorem total_lt_of_kid {f : String} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {i : ℕ} {k : Memory.Tree}
+theorem total_lt_of_kid {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {i : ℕ} {k : Memory.Tree}
     (hk : kids[i]? = some k) : k.total fs < (Memory.Tree.node f σ bufs kids).total fs := by
   rw [total_node, totalKids_eq_sum]
   have := List.le_sum_of_mem (List.mem_map_of_mem (f := Tree.total fs) (List.mem_of_getElem? hk))
   have := two_le_fs f
   omega
 
-theorem weightVKids_eq_sumB (ω : String → Val → ℕ) : ∀ ks : List Tree,
+theorem weightVKids_eq_sumB (ω : FnId → Val → ℕ) : ∀ ks : List Tree,
     weightVKids ω ks = (ks.map (weightV ω)).sum
   | [] => by rw [weightVKids]; rfl
   | k :: ks => by rw [weightVKids, weightVKids_eq_sumB ω ks, List.map_cons, List.sum_cons]
@@ -210,21 +209,21 @@ there from its entry at its frame within its subtree's weight, and its returns a
 arguments. -/
 def InstRuns {κ : ℕ} (L : MemoryImage κ) (I : Inst) (args rets : List E) : Prop :=
   ∃ (r : Registers K) (c : Opcode → ℕ),
-    (if I.t.name = "main" then r = Registers.final guestProgram else retRegs L (addressOfIndex I.fp) = some r) ∧
+    (if I.t.name = fn_idx% «main» then r = Registers.final guestProgram else retRegs L (addressOfIndex I.fp) = some r) ∧
     RunC guestProgram L ⟨addressOfIndex (entryOf I.t.name), addressOfIndex I.fp⟩ r c ∧ (∀ op, c op ≤ weightV (fun f σ ↦ pathCountN f σ op) I.t) ∧
     ∀ k (hk : k < rets.length), L.read (addressOfIndex (I.fp + (2 + args.length + k))) = some
         rets[k]
 
 section Insts
 
-variable (h : B2Hyps) {hdr : E × E} {rd : Reader} {T : Memory.Tree} (hname : T.name = "main")
+variable (h : B2Hyps) {hdr : E × E} {rd : Reader} {T : Memory.Tree} (hname : T.name = fn_idx% «main»)
   (hH : HonestAt coreProgram fs H C hdr T cert rd [] []) {L : MemoryImage (logMem (T.total fs))}
   (hL : Covers coreProgram fs H C hdr T L)
 include h hname hH hL
 
 /-- **Every instance that runs runs**, by induction on the words its subtree allocates. -/
 theorem inst_runs : ∀ n, ∀ I ∈ honestInsts coreProgram fs H hdr T, I.t.total fs < n →
-    (I.t.name = "main" → I.fp = 0) → ∀ args rets,
+    (I.t.name = fn_idx% «main» → I.fp = 0) → ∀ args rets,
       I.t.Valid coreProgram L.read args rets → InstRuns L I args rets
   | 0, _, _, hn, _, _, _, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, I, hI, hn, hm, args, rets, hv => by
@@ -257,7 +256,7 @@ theorem inst_runs : ∀ n, ∀ I ∈ honestInsts coreProgram fs H hdr T, I.t.tot
               rw [hti] at hn
               rw [hJt]
               omega
-            have hne : c.f ≠ "main" := calls_ne_main hfind hw (List.mem_of_getElem? hc)
+            have hne : c.f ≠ fn_idx% «main» := calls_ne_main hfind hw (List.mem_of_getElem? hc)
             have hJn : J.t.name = c.f := by rw [hJt, hkn]
             obtain ⟨r, ci, hr, hrun, hle, hrets'⟩ := inst_runs n J hJ hlt'
               (fun hm' => absurd (hJn ▸ hm') hne) _ _ (hJt ▸ hkval htk)
@@ -288,12 +287,12 @@ theorem inst_runs : ∀ n, ∀ I ∈ honestInsts coreProgram fs H hdr T, I.t.tot
         hm (by rw [hti]; exact (idx_one_iff hj).mp h1')
       obtain ⟨r, c, hr, hrun, hle, hrets'⟩ := h.run (i + 1) (by omega) hlt L hκ (End.jtHolds_of hjt) hjt
         I.fp hmain σ es vs hw' hev I.kidFps I.hdr hF ck hK
-      have hname' : (coreOf (i + 1)).name = f := by rw [hcore]; exact hn'
+      have hname' : (coreOf (i + 1)).id = f := by rw [hcore]; exact hn'
       refine ⟨r, c, ?_, ?_, fun op => ?_, fun k hk' => ?_⟩
       · have key := idx_one_iff hj
         rw [hti]
         simp only [Tree.name]
-        by_cases hfm : f = "main"
+        by_cases hfm : f = fn_idx% «main»
         · exact ite_intro_pos hfm (ite_elim_pos (key.mpr hfm) hr)
         · exact ite_intro_neg hfm (ite_elim_neg (fun h1' => hfm (key.mp h1')) hr)
       · rw [hti]
@@ -323,7 +322,7 @@ end Insts
 /-! ## B2 -/
 
 /-- `main` runs from its entry at frame `1` to the final registers, within the tree's weight. -/
-theorem main_runC (h : B2Hyps) {hdr : E × E} {rd : Reader} {T : Memory.Tree} (hname : T.name = "main")
+theorem main_runC (h : B2Hyps) {hdr : E × E} {rd : Reader} {T : Memory.Tree} (hname : T.name = fn_idx% «main»)
     (hH : HonestAt coreProgram fs H C hdr T cert rd [] []) {L : MemoryImage (logMem (T.total fs))}
     (hL : Covers coreProgram fs H C hdr T L) :
     ∃ c : Opcode → ℕ, RunC guestProgram L ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram) c ∧
@@ -341,7 +340,7 @@ theorem main_runC (h : B2Hyps) {hdr : E × E} {rd : Reader} {T : Memory.Tree} (h
 
 /-- **B2 on a covering memory**: on any memory covering the honest writes, `main` runs from its
 entry to the final registers. -/
-theorem b2_completeL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
+theorem b2_completeL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ L : MemoryImage (logMem (T.total fs)),
       Covers coreProgram fs H C hdr T L →
         Reach guestProgram L ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram) := by
@@ -351,7 +350,7 @@ theorem b2_completeL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.n
 
 /-- **B2 on a covering memory, counted**: a halting run executes at most `cnt T op` instructions
 of each opcode. -/
-theorem b2_countL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
+theorem b2_countL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ L : MemoryImage (logMem (T.total fs)),
       Covers coreProgram fs H C hdr T L → ∀ n,
         run guestProgram L n Registers.initial = some (Registers.final guestProgram) →
@@ -368,14 +367,14 @@ theorem b2_countL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name
 
 /-- **B2**: on the honest memory, `main` runs from its entry to the final registers (`End`'s
 `b2`). -/
-theorem b2_complete (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
+theorem b2_complete (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] →
       Reach guestProgram (honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram) :=
   fun hdr rd T hname hH => b2_completeL h hdr rd T hname hH _ hH.toHonest.covers
 
 /-- **B2, counted**: a halting run on the honest memory executes at most `cnt T op` instructions
 of each opcode (`End`'s `count`). -/
-theorem b2_count (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" →
+theorem b2_count (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
       run guestProgram (honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
         ∀ op, (⟨_, honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op :=

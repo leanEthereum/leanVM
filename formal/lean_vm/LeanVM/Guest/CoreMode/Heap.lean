@@ -249,7 +249,7 @@ def HSig.pointsOnly (G : HSig) : Bool :=
 /-- **The heap check** of a function with no call and no loop: its parameters `V.n i`, its
 preconditions over them and nothing else in its signature, and the pass over its body. Callees'
 signatures (`sigOf`) are for the check with calls (`heapOkC`). -/
-noncomputable def heapOk (pows : PowTree) (_sigOf : String → HSig) (f : Fn) (H : HCert) : Bool :=
+noncomputable def heapOk (pows : PowTree) (_sigOf : FnId → HSig) (f : Fn) (H : HCert) : Bool :=
   paramsN f.params 0 && preOver f.params.length H.sig.pre && H.sig.pointsOnly &&
     H.readT.seq fun R ↦ (trieFrom H.sig.pre 0 .nil).seq fun P ↦
       (chkL ⟨pows, R, P⟩ f.body ⟨.nil, .nil, 0⟩).isSome

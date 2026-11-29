@@ -8,9 +8,8 @@
 
 module
 
-public import LeanVM.Protocol.Spine.Errors
-public import LeanVM.Protocol.ToArkLib.Typed.Batch
 public import LeanVM.Protocol.Spine.Slots
+public import LeanVM.Protocol.ToArkLib.Typed.Batch
 public import LeanVM.Protocol.ToArkLib.Sumcheck
 import CompPoly.Multivariate.MvPolyEquiv.Eval
 import Mathlib.Algebra.BigOperators.Fin
@@ -64,7 +63,7 @@ nonzero polynomial of degree at most `B + 2` in `ξ`, the true values being fixe
 determines (`finalClaims_holds_iff`). The Keccak predicate is not checked by any challenge of its
 own: the table seam asks it at the final point (`M3Instance.auxAt`), and the rounds carry it as an
 invariant along the challenges (`inv`, `M3Instance.auxStage`), the zero test of
-`Spine/KeccakZero.lean` with the high coordinates bound first, as the rounds draw them. A round that
+`Spine/Seams.lean` with the high coordinates bound first, as the rounds draw them. A round that
 restores a broken invariant does so at one challenge at most (`inv_sound`), within the round's own
 `3/|E|`: a candidate alive after the round had a true claim and a true invariant before it, or a
 challenge among the round polynomial's three agreements with the honest one or the zero test's one

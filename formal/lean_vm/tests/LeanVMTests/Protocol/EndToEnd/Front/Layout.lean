@@ -7,7 +7,7 @@ import LeanVMTests.Runs
 # Tests: the verifier's layout is the instance's
 
 * **Two size vectors against the pinned verifier.** For the two height vectors of
-  `tests/LeanVMTests/Protocol/LeanIsa.lean`, whose offsets were checked against the pinned
+  `tests/LeanVMTests/Protocol/Typed.lean`, whose offsets were checked against the pinned
   verifier's `build_layout`, announced as full tables, the verifier program builds its layout, its
   stacked size is the instance's, every committed column's placement is at the instance's block
   offset with the instance's log-size, every `KECCAK` input lane and every column riding a spare

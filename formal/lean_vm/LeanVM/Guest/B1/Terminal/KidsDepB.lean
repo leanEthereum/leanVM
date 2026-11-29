@@ -28,14 +28,14 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 /-- **The dependent callees within their bounds**: callee `j`, on every result before it, entered
 within `Bs[j]` words (`CompleteAtB`), skipped with its tail frame at most `Bs[j]`; one bound per
 callee. -/
-def KidsDepB (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) : List KidD → List ℕ → Prop
+def KidsDepB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) : List KidD → List ℕ → Prop
   | k :: ks, b :: Bs => (∀ pv, ((k pv).taken = true →
         CompleteAtB fs cert κ (k pv).f (k pv).Lin (k pv).args (k pv).Out b) ∧
       ((k pv).taken = false → fs (tailKey (k pv).f) ≤ b)) ∧ KidsDepB fs cert κ ks Bs
   | [], [] => True
   | _, _ => False
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem KidsDepB.append {κ : ℕ} : ∀ {ks ks' : List KidD} {Bs Bs' : List ℕ},
     KidsDepB fs cert κ ks Bs → KidsDepB fs cert κ ks' Bs' → KidsDepB fs cert κ (ks ++ ks') (Bs ++ Bs')

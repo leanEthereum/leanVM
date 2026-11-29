@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsT
 public import LeanVM.Guest.B1.Sig.KeccakMsg
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sig_lean_sphincs` around its calls
@@ -55,7 +56,7 @@ def sLayerPre (l : Nat) (a0 a1 signed : V) : List Stmt :=
 
 /-- Layer `l`'s call of `sp_wots`. -/
 def sLayerCall (l : Nat) (a0 a1 signed : V) : Stmt :=
-  .call "sp_wots" [sPP, a0Cell a0 (sAcOf l) (sLayerK l a0 signed).2.1, a1, .n (sLayerK l a0 signed).2.2]
+  .call fn_idx% «sp_wots» [sPP, a0Cell a0 (sAcOf l) (sLayerK l a0 signed).2.1, a1, .n (sLayerK l a0 signed).2.2]
     [.n ((sLayerK l a0 signed).2.1 + a0W (sAcOf l))]
 
 /-- Layer `l`'s path, from the leaf `sp_wots` returns. -/

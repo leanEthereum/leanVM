@@ -9,6 +9,7 @@ public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Cost.Rules
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # leanSPHINCS's signature reader, computable
@@ -248,7 +249,7 @@ theorem signature_ext {a b : Sphincs.Signature} (h1 : a.randomizer = b.randomize
   cases a; cases b; cases h1; cases h2; cases h3; rfl
 
 theorem layerA_eq (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
-    layerA spTabs σ (V "sp_wots" (spWotsArgs σ l.val) (spWotsRets σ l.val)) l.val l =
+    layerA spTabs σ (V fn_idx% «sp_wots» (spWotsArgs σ l.val) (spWotsRets σ l.val)) l.val l =
       sLayerOf σ V l := by
   obtain ⟨ha, hb, he, hf, hc⟩ := sLayerPositions l.val l.isLt
   apply layerSignature_ext
@@ -266,15 +267,15 @@ theorem layerA_eq (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
     simp only [layerA, sLayerOf, e1, e2, offAtA_tabA, hk, hbit, siblingOf, sibN]
     rfl
 
-/-- **The readers are equal**: off the frame map re-keyed by index, the reader is the witness
+/-- **The readers are equal**: off the frame map read through `canonIndex`, the reader is the witness
 `sphincsSigOf` (`B1/Sig/SphincsSig.lean`). -/
 theorem sphincsSigOfN_eq (σ : Val) (V : FrameMap) :
-    sphincsSigOfN σ (fun k ↦ V (decoderFunctionName k)) = sphincsSigOf σ V := by
+    sphincsSigOfN σ (fun k ↦ V (canonIndex k)) = sphincsSigOf σ V := by
   apply signature_ext
   · rfl
   · exact funext fun c ↦ forsOpeningA_eq σ c.isLt
   · funext l
-    simp only [sphincsSigOfN, sphincsSigOfA, sphincsSigOf, name_sp_wots]
+    simp only [sphincsSigOfN, sphincsSigOfA, sphincsSigOf, canon_sp_wots]
     match l with
     | ⟨0, _⟩ => exact layerA_eq σ V 0
     | ⟨1, _⟩ => exact layerA_eq σ V 1

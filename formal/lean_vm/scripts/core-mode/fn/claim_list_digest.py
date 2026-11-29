@@ -36,7 +36,7 @@ def cl_aff(C, k):
 def count_parts(g, OPS):
     """`MvCountData`'s tables of its callees and its affine bound."""
     import fnrules, vscount
-    C, lst, names, opdef, opdefl = vscount.cnt(g, 'V'), vscount.lst, vscount.names, vscount.opdef, vscount.opdefl
+    C, lst, opdef, opdefl = vscount.cnt(g, 'V'), vscount.lst, vscount.opdef, vscount.opdefl
     big, group = fnrules.guest_const('CLAIM_BIG'), fnrules.guest_const('CLAIM_GROUP')
     LP = _lp()
     for k in range(6):
@@ -47,13 +47,13 @@ def count_parts(g, OPS):
     return [
         dict(mod='MvCountData', key=1,
              names=['/-- The core index of `claim_list_tail`. -/\ndef clTJ : ℕ := %d\n' % g.by[_TAIL],
-                    '/-- `claim_list_digest`\'s loops, per `%d` and per `%d` claims. -/\ndef clLpNames : List String := %s\n'
-                    % (big, group, names(LP)),
+                    '/-- `claim_list_digest`\'s loops, per `%d` and per `%d` claims. -/\ndef clLpNames : List FnId := %s\n'
+                    % (big, group, fnrules.fn_ids(LP)),
                     '/-- Their core indices. -/\ndef clLpJ : List ℕ := %s\n' % lst(g.by[n] for n in LP)],
              tables=[opdef(OPS, 'kcClT', '`claim_list_tail`\'s instructions.', lambda k: _cl(C, k)[4]),
                      opdefl(OPS, 'kcClLpT', 'The instructions of `clLpNames` per iteration.', lambda k: _cl(C, k)[3])],
-             check=['  (kvOkB op clTJ "claim_list_tail" && kvSBJ op clTJ == kcClT op)',
-                    '  (List.range %d).all (fun i => kvOkK op (clLpJ.getD i 0) (clLpNames.getD i "") &&\n'
+             check=['  (kvOkB op clTJ %s && kvSBJ op clTJ == kcClT op)' % fnrules.fn_ids([_TAIL])[1:-1],
+                    '  (List.range %d).all (fun i => kvOkK op (clLpJ.getD i 0) (clLpNames.getD i 0) &&\n'
                     '    kvSKJ op (clLpJ.getD i 0) == (kcClLpT op).getD i 0)' % len(LP)]),
         dict(mod='MvCountData', key=4,
              tables=[opdef(OPS, 'kcClA', '`claim_list_digest`\'s instructions on `n` claims within `kcClA + kcClS · n`: '
@@ -83,11 +83,8 @@ def deployed_value(W, name):
 
 def deployed_parts(W):
     """`DeployedC`'s `clC_eq` and `clS_eq`."""
-    lp = _lp()
-    return [dict(mod='DeployedC', key=0, items=[W.thm('clC_eq', 'clC B2C.fs wSB', W.v('clC'), 'clC', [],
-                                                      fs=[W.L('claim_list_digest'), W.L('claim_list_chain')] + lp, sb=['list_split', _TAIL])]),
-            dict(mod='DeployedC', key=3, items=[W.thm('clS_eq', 'clS B2C.fs wSK', W.v('clS'), 'clS B1.Main.iterK', [],
-                                                      fs=lp, sk=lp)])]
+    return [dict(mod='DeployedC', key=0, items=[W.thm('clC_eq', 'clC B2C.fs wSB', W.v('clC'))]),
+            dict(mod='DeployedC', key=3, items=[W.thm('clS_eq', 'clS B2C.fs wSK', W.v('clS'))])]
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

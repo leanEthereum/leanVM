@@ -25,6 +25,7 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The digests: meanings (TRIAGE G #86-89, #94, #95)
@@ -95,12 +96,12 @@ def MeaningStatementDigest (rd : Reader) : List E → List E → Prop
 /-- `statement_digest`'s core IR gives its meaning. -/
 def statement_digest_sound_Spec : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd "statement_digest" args rets → MeaningStatementDigest rd args rets
+    coreProgram.Rel rd fn_idx% «statement_digest» args rets → MeaningStatementDigest rd args rets
 
 /-- `statement_digest`'s meaning gives its core IR. -/
 def statement_digest_complete_Spec : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    MeaningStatementDigest rd args rets → coreProgram.Rel rd "statement_digest" args rets
+    MeaningStatementDigest rd args rets → coreProgram.Rel rd fn_idx% «statement_digest» args rets
 
 /-! ## `list_split` (TRIAGE #87) -/
 
@@ -135,7 +136,7 @@ def MeaningListSplitC : List E → List E → Prop
 /-- `list_split`'s core IR gives its meaning, on a memory image. -/
 def list_split_sound_Spec : Prop :=
   ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
-    coreProgram.Rel rd "list_split" args rets → MeaningListSplit args rets
+    coreProgram.Rel rd fn_idx% «list_split» args rets → MeaningListSplit args rets
 
 /-! ## `claim_list_digest` (TRIAGE #88) -/
 
@@ -154,7 +155,7 @@ def MeaningClaimListDigest (rd : Reader) : List E → List E → Prop
 /-- `claim_list_digest`'s core IR gives its meaning, on a memory image. -/
 def claim_list_digest_sound_Spec : Prop :=
   ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
-    coreProgram.Rel rd "claim_list_digest" args rets → MeaningClaimListDigest rd args rets
+    coreProgram.Rel rd fn_idx% «claim_list_digest» args rets → MeaningClaimListDigest rd args rets
 
 /-! ## `child_claim_list_digest` (TRIAGE #89) -/
 
@@ -186,24 +187,24 @@ def MeaningChildClaimListDigest (rd : Reader) : List E → List E → Prop
 /-- `child_claim_list_digest`'s core IR gives its meaning, on a memory image. -/
 def child_claim_list_digest_sound_Spec : Prop :=
   ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
-    coreProgram.Rel rd "child_claim_list_digest" args rets →
+    coreProgram.Rel rd fn_idx% «child_claim_list_digest» args rets →
       MeaningChildClaimListDigest rd args rets
 
 /-! ## The functions, found -/
 
-theorem find_statement_digest : coreProgram.find? "statement_digest" = some fn% «statement_digest»
+theorem find_statement_digest : coreProgram.find? fn_idx% «statement_digest» = some fn% «statement_digest»
     :=
   coreProgram_find?_at (j := idx% «statement_digest») rfl
 
-theorem find_list_split : coreProgram.find? "list_split" = some fn% «list_split» :=
+theorem find_list_split : coreProgram.find? fn_idx% «list_split» = some fn% «list_split» :=
   coreProgram_find?_at (j := idx% «list_split») rfl
 
-theorem find_claim_list_digest : coreProgram.find? "claim_list_digest" = some
+theorem find_claim_list_digest : coreProgram.find? fn_idx% «claim_list_digest» = some
     fn% «claim_list_digest» :=
   coreProgram_find?_at (j := idx% «claim_list_digest») rfl
 
 theorem find_child_claim_list_digest :
-    coreProgram.find? "child_claim_list_digest" = some fn% «child_claim_list_digest» :=
+    coreProgram.find? fn_idx% «child_claim_list_digest» = some fn% «child_claim_list_digest» :=
   coreProgram_find?_at (j := idx% «child_claim_list_digest») rfl
 
 end

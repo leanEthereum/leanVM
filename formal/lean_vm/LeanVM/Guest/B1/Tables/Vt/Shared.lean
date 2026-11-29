@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Eq.PlusOne
 public import LeanVM.Guest.B1.Selectors.SharedTables
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The selector tables
@@ -90,7 +91,7 @@ theorem tbReadsAt_take {rd : Reader} {p : E} {l : List E} (h : ReadsAt rd p l) (
 theorem vt_shared_raw {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {σ : Val} (h : VtH Lm.read σ)
     {t : ℕ} (ht : t < 6) :
     σ (.n (val% «verify_tables» "g_bus_mu")) = σ (.n (vtShLen t)) * σ (.n (28 + t)) ∧ (∃ d < 34, σ (.n (vtShLen t)) = gen ^ d) ∧
-      coreProgram.Rel Lm.read "shared_selector_tables"
+      coreProgram.Rel Lm.read fn_idx% «shared_selector_tables»
         [σ (.n (vtEqV t)), σ (.n (vtGV t)), σ (.n (val% «verify_tables» "zeta")) * σ (.n (28 + t)),
           σ (.n (val% «verify_tables» "zeta1")) * σ (.n (28 + t)), σ (.n (val% «verify_tables» "g_squares")) * σ (.n (28 + t)), σ (.n (vtShLen t))] [] := by
   have rc : ∀ {x y t1 t2 k : V}, σ k = vtW33 → (Atom.rangeCheck x y t1 t2 k).Holds Lm.read σ →

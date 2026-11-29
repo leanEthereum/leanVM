@@ -49,7 +49,7 @@ def LvRate (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) : Prop :=
 
 /-- **A dispatch on the rate's selector** over the names `f` gives the rate's rows calls `f lv`. -/
 theorem dispatch_rate {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv}
-    (hr : LvRate σ c lvl lv) (f : OsLv → String) {args rets : List V}
+    (hr : LvRate σ c lvl lv) (f : OsLv → FnId) {args rets : List V}
     (h : StmtOk C rd σ (.dispatch (.n osRate) ((c.lvAt lvl).map f) args rets)) :
     C (f lv) (args.map σ) (rets.map σ) := by
   obtain ⟨ri, hri, hx, hlen, hlv⟩ := hr

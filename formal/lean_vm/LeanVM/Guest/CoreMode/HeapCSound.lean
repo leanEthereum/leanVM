@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapCStmt
+public import LeanVM.Guest.CoreMode.HeapCSplit
+public import LeanVM.Guest.CoreMode.HeapCRet
 public import LeanVM.Guest.CoreMode.Fam.LoopTree
 public import LeanVM.Guest.CoreMode.WalkS
 public import LeanVM.Guest.Memory.Tree
@@ -16,11 +18,11 @@ import LeanVM.Guest.StmtsAppend
 /-!
 # The heap check with calls and loops is sound
 
-`heapOkC_sound`: for a function passing `heapOkC`, a valuation `σ` whose path returns, its events
-holding and each entered call's callee guarantees' runs having their exponents, given its entry
-facts (`EntryF`: its preconditions' runs' exponents, its termination facts) and its residuals
-(`ResF`): every event's needs are written before it (`ReadsOkC`) and its guarantees at return are
-written (`PostOkC`).
+`heapOkC_soundP`: for a function passing `heapOkC`, a valuation `σ` whose path returns, its events
+holding, given its entry facts (`EntryF`: its preconditions' runs' exponents, its termination facts) and its
+residuals (`ResF`): every event's needs are written before it (`ReadsOkP`) and, each entered call's callee
+guarantees' runs having their exponents, its guarantees at return are written (`PostOkC`); `heapOkC_spec`, the
+route's interface (`HeapCSpec`), whose `sound_all` and `soundW` state it as the route takes it.
 
 The proof follows `heapOk_sound`'s (`HeapSound.lean`): the pass's state is valid on the path
 (`StOk rd W`: the environment's monomials are the values' words, the scope's cells and runs written in
@@ -48,9 +50,9 @@ public section
 
 section Pass
 
-variable {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} {σ : Val} {rd : Reader}
+variable {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} {σ : Val} {rd : Reader}
 
-theorem pick_idx (x : V) (args rets : List V) : ∀ (fs : List String) (j : ℕ),
+theorem pick_idx (x : V) (args rets : List V) : ∀ (fs : List FnId) (j : ℕ),
     pick σ x args rets j fs = .stuck ∨ ∃ i, ∃ hi : i < fs.length, σ x = ofK (addressOfIndex (j + i)) ∧
       pick σ x args rets j fs = .fall [.call fs[i] args rets]
   | [], _ => Or.inl rfl
@@ -137,27 +139,34 @@ theorem joinSt_ok {W : K → Prop} {st s : CSt} {bs : List (Bool × CSt × CSt)}
     StOk rd W σ (joinSt bs st s) := by
   have hm : ∀ {α : Type} (g : Bool × CSt × CSt → List (ℕ × α)),
       (false, g b) ∈ bs.map fun b ↦ (b.1, g b) := fun g ↦ List.mem_map.mpr ⟨b, hb, by rw [hb1]⟩
-  have h1 : ScOk W σ (insL (joinE CCell.beq (bs.map fun b ↦ (b.1, rng b.2.2.sc b.2.1.n (b.2.2.n - b.2.1.n)))) st.sc) :=
-    insL_ok (Q := fun c : CCell ↦ W (c.addr σ)) hs.sc (joinE_ok (Q := fun c : CCell ↦ W (c.addr σ)) (fun _ _ h ↦ CCell.beq_eq h)
-      (hm fun b ↦ rng b.2.2.sc b.2.1.n (b.2.2.n - b.2.1.n)) fun p hp ↦ hbs.sc _ _ (rng_mem hp))
+  have h1 : ScOk W σ (insL (joinE CCell.beq (bs.map fun b ↦ (b.1, rng b.2.2.sc b.2.1.n (b.2.2.n - b.2.1.n))))
+      st.sc) :=
+    insL_ok (Q := fun c : CCell ↦ W (c.addr σ)) hs.sc (joinE_ok (Q := fun c : CCell ↦ W (c.addr σ))
+      (fun _ _ h ↦ CCell.beq_eq h) (hm fun b ↦ rng b.2.2.sc b.2.1.n (b.2.2.n - b.2.1.n))
+      fun p hp ↦ hbs.sc _ _ (rng_mem hp))
   have h2 : RsOk W σ (insL (joinE PRun.beq (bs.map fun b ↦ (b.1, rng b.2.2.rs b.2.1.nr (b.2.2.nr - b.2.1.nr))))
       st.rs) :=
-    insL_ok (Q := fun R : PRun ↦ RunF W (vw σ) R.base R.stride R.lo R.hi) hs.rs (joinE_ok (Q := fun R : PRun ↦ RunF W (vw σ) R.base R.stride R.lo R.hi) (fun _ _ h ↦ PRun.beq_eq h)
+    insL_ok (Q := fun R : PRun ↦ RunF W (vw σ) R.base R.stride R.lo R.hi) hs.rs
+      (joinE_ok (Q := fun R : PRun ↦ RunF W (vw σ) R.base R.stride R.lo R.hi) (fun _ _ h ↦ PRun.beq_eq h)
       (hm fun b ↦ rng b.2.2.rs b.2.1.nr (b.2.2.nr - b.2.1.nr)) fun p hp ↦ hbs.rs _ _ (rng_mem hp))
   have h3 : PfOk rd W σ (insL (joinE pfBeq (bs.map fun b ↦ (b.1, rng b.2.2.pf b.2.1.n (b.2.2.n - b.2.1.n)))) st.pf) :=
-    insL_ok (Q := fun p : CCell × List ℕ ↦ ∀ x, PtrSet rd (p.1.addr σ) p.2 x → W x) hs.pf (joinE_ok (Q := fun p : CCell × List ℕ ↦ ∀ x, PtrSet rd (p.1.addr σ) p.2 x → W x) (fun _ _ h ↦ pfBeq_eq h)
+    insL_ok (Q := fun p : CCell × List ℕ ↦ ∀ x, PtrSet rd (p.1.addr σ) p.2 x → W x) hs.pf
+      (joinE_ok (Q := fun p : CCell × List ℕ ↦ ∀ x, PtrSet rd (p.1.addr σ) p.2 x → W x) (fun _ _ h ↦ pfBeq_eq h)
       (hm fun b ↦ rng b.2.2.pf b.2.1.n (b.2.2.n - b.2.1.n)) fun p hp ↦ hbs.pf _ _ (rng_mem hp))
   have h4 : PrOk rd W σ (insL (joinE prBeq (bs.map fun b ↦ (b.1, rng b.2.2.pr b.2.1.nr (b.2.2.nr - b.2.1.nr))))
       st.pr) :=
-    insL_ok (Q := fun p : PRun × List ℕ ↦ ∀ a, RunSet (vw σ) p.1.base p.1.stride p.1.lo p.1.hi a → ∀ x, PtrSet rd a p.2 x → W x)
-      hs.pr (joinE_ok (Q := fun p : PRun × List ℕ ↦ ∀ a, RunSet (vw σ) p.1.base p.1.stride p.1.lo p.1.hi a → ∀ x, PtrSet rd a p.2 x → W x) (fun _ _ h ↦ prBeq_eq h) (hm fun b ↦ rng b.2.2.pr b.2.1.nr (b.2.2.nr - b.2.1.nr))
+    insL_ok (Q := fun p : PRun × List ℕ ↦
+        ∀ a, RunSet (vw σ) p.1.base p.1.stride p.1.lo p.1.hi a → ∀ x, PtrSet rd a p.2 x → W x) hs.pr
+      (joinE_ok (Q := fun p : PRun × List ℕ ↦
+        ∀ a, RunSet (vw σ) p.1.base p.1.stride p.1.lo p.1.hi a → ∀ x, PtrSet rd a p.2 x → W x)
+      (fun _ _ h ↦ prBeq_eq h) (hm fun b ↦ rng b.2.2.pr b.2.1.nr (b.2.2.nr - b.2.1.nr))
       fun p hp ↦ hbs.pr _ _ (rng_mem hp))
   unfold joinSt
   exact ⟨hs.env, h1, h2, hs.ad, hs.sv, hs.src, h3, h4, hs.cd, hs.eqs, hs.dq⟩
 
 /-- A call, then a block: the call's needs, then the block's pass from the state after it. -/
 theorem blockC_call {W : K → Prop} (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ))
-    {g : String} {args rets : List V} {ss : List Stmt} {st1 st' : CSt}
+    {g : FnId} {args rets : List V} {ss : List Stmt} {st1 st' : CSt}
     (hreq : CallReq sigOf H rd σ W g args)
     (hpost : EvM sigOf rd σ (.call g args rets) →
       StOk rd (fun x ↦ W x ∨ EvW sigOf rd σ (.call g args rets) x) σ st1)
@@ -363,18 +372,7 @@ end Pass
 
 section Tail
 
-variable {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} {σ : Val} {rd : Reader} {W : K → Prop}
-
-theorem CIdx.beq_eq : ∀ {a b : CIdx}, CIdx.beq a b = true → a = b
-  | .num a, .num b, h => by rw [Nat.eq_of_beq_eq_true h]
-  | .val a, .val b, h => by rw [Nat.eq_of_beq_eq_true h]
-  | .mono a, .mono b, h => by rw [CCell.beq_eq h]
-  | .num _, .val _, h => by simp [CIdx.beq] at h
-  | .val _, .num _, h => by simp [CIdx.beq] at h
-  | .num _, .mono _, h => by simp [CIdx.beq] at h
-  | .mono _, .num _, h => by simp [CIdx.beq] at h
-  | .val _, .mono _, h => by simp [CIdx.beq] at h
-  | .mono _, .val _, h => by simp [CIdx.beq] at h
+variable {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} {σ : Val} {rd : Reader} {W : K → Prop}
 
 theorem slotW_cons_ne {a a' : E} {l : List E} {b : ℕ} (hb : b ≠ 0) : slotW (a :: l) b = slotW (a' :: l) b := by
   cases b with
@@ -592,7 +590,7 @@ its `ret []`, the guarantees written: by the path; or, entered, by the next iter
 over the counter is its own instance there), not entered, by the path at the exit (the next counter
 is the end); or a run `[counter, end)` accumulated: the counter's point by the path, the rest by the
 next iteration, none at the exit. -/
-theorem tailC_ok (hX : XOk sigOf H rd f σ X) (hself : sigOf f.name = H.sig) (hrm : H.sig.retM = [])
+theorem tailC_ok (hX : XOk sigOf H rd f σ X) (hself : sigOf f.id = H.sig) (hrm : H.sig.retM = [])
     (hpv : H.sig.postV = []) (hre : H.sig.retEq = []) (hpq : H.sig.postQ = [])
     (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ))
     {st : CSt} (hs : StOk rd W σ st) {ei : CIdx} (hterm : (CIdx.val 0, ei) ∈ H.sig.term) {endc : Option ℕ}
@@ -602,9 +600,9 @@ theorem tailC_ok (hX : XOk sigOf H rd f σ X) (hself : sigOf f.name = H.sig) (hr
     (hc : σ c = σ (V.n 0) * ofK (addressOfIndex 1) + Res.endVal σ f endc)
     (h : tailC X st (i' :: ps) ei = true) :
     PostW0 sigOf H rd σ (f.params.map σ)
-      (fun x ↦ W x ∨ EW sigOf rd σ [.inK c, if σ c = 0 then .skip f.name (i' :: ps) else .call f.name (i' :: ps) []] x)
+      (fun x ↦ W x ∨ EW sigOf rd σ [.inK c, if σ c = 0 then .skip f.id (i' :: ps) else .call f.id (i' :: ps) []] x)
       [] := by
-  set e : Ev := if σ c = 0 then .skip f.name (i' :: ps) else .call f.name (i' :: ps) [] with he
+  set e : Ev := if σ c = 0 then .skip f.id (i' :: ps) else .call f.id (i' :: ps) [] with he
   have hws0' : f.params.map σ = σ (V.n 0) :: ps.map σ := by rw [hps, List.map_cons]
   have hm0 : 0 < m := by
     have := congrArg List.length (hpar.symm.trans hps)
@@ -885,164 +883,19 @@ theorem initC_ok {X : CX} {σ : Val} {rd : Reader} {st0 : CSt} (h : initC X = so
             exact hx
 
 /-- A loop helper's path, its tail's events named: its body's, the tail's guard, then its tail call. -/
-theorem walk_tail {σ : Val} {pre : List Stmt} {c i' : V} {g : String} {ps : List V} {es1 : List Ev}
+theorem walk_tail {σ : Val} {pre : List Stmt} {c i' : V} {g : FnId} {ps : List V} {es1 : List Ev}
     (h : walk σ pre = .fall es1) :
     walk σ (pre ⧺ [.callIf c g (i' :: ps), .ret []]) =
       .ret (es1 ++ [.inK c, if σ c = 0 then .skip g (i' :: ps) else .call g (i' :: ps) []]) [] := by
   rw [walk_append, h]
   simp [walk, walk1, Out.seq, Out.pre]
 
-/-- **A top-level atom before the first `ret` is on every path that returns.** -/
-theorem topAtoms_on_path {σ : Val} : ∀ {body : List Stmt} {es : List Ev} {vs : List V},
-    walk σ body = .ret es vs → ∀ a ∈ topAtoms body, Ev.atom a ∈ es
-  | [], _, _, _, a, ha => by simp [topAtoms] at ha
-  | s :: ss, es, vs, h, a, ha => by
-    unfold topAtoms at ha
-    cases hn : Memory.Stmt.noRet s with
-    | false => rw [hn] at ha; simp at ha
-    | true =>
-      rw [hn, Bool.cond_true] at ha
-      rw [walk] at h
-      rcases walk1_noRet (σ := σ) s hn with ⟨es1, h1⟩ | h1
-      · rw [h1] at h
-        simp only [Out.seq] at h
-        cases h2 : walk σ ss with
-        | fall _ => rw [h2] at h; simp [Out.pre] at h
-        | stuck => rw [h2] at h; simp [Out.pre] at h
-        | ret es2 vs2 =>
-          rw [h2] at h
-          simp only [Out.pre, Out.ret.injEq] at h
-          obtain ⟨rfl, -⟩ := h
-          have ih := topAtoms_on_path h2 a
-          cases s with
-          | atom b =>
-            simp only at ha
-            rcases List.mem_cons.mp ha with rfl | ha
-            · simp only [walk1, Out.fall.injEq] at h1
-              subst h1
-              exact List.mem_append_left _ List.mem_cons_self
-            · exact List.mem_append_right _ (ih ha)
-          | ite _ _ _ => exact List.mem_append_right _ (ih ha)
-          | match_ _ _ => exact List.mem_append_right _ (ih ha)
-          | call _ _ _ => exact List.mem_append_right _ (ih ha)
-          | callIf _ _ _ => exact List.mem_append_right _ (ih ha)
-          | dispatch _ _ _ _ => exact List.mem_append_right _ (ih ha)
-          | ret _ => simp [Memory.Stmt.noRet] at hn
-      · rw [h1] at h; simp [Out.seq] at h
-
-theorem getF_keysT : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (getF (keysT l t) k).isSome = true →
-    k ∈ l ∨ (getF t k).isSome = true
-  | [], _, _, h => Or.inr h
-  | a :: l, t, k, h => by
-    rw [keysT, Trie.seq_eq] at h
-    rcases getF_keysT l _ h with h | h
-    · exact Or.inl (List.mem_cons_of_mem _ h)
-    · obtain ⟨u, hu⟩ := Option.isSome_iff_exists.mp h
-      rcases Check.getF_setF hu with ⟨rfl, -⟩ | hu
-      · exact Or.inl List.mem_cons_self
-      · exact Or.inr (by rw [hu]; rfl)
-
-/-- **The frame run cells a certificate guarantees at return**: each a cell of a `frameAddr` among the atoms,
-its value defined by one of them, or past a nonempty run. -/
-theorem faOk_spec {as : List Atom} {fas : List (ℕ × ℕ)} (h : faOk as (dstKeys as) fas = true) :
-    ∀ p ∈ fas, (∃ run v, Atom.frameAddr (V.n p.1) run ∈ as ∧ run[p.2]? = some v ∧ ∃ a ∈ as, v ∈ atomDst a) ∨
-      ∃ run, Atom.frameAddr (V.n p.1) run ∈ as ∧ run ≠ [] ∧ run.length ≤ p.2 := by
-  intro p hp
-  rw [faOk, Exec.listSeq_eq, List.all_eq_true] at h
-  obtain ⟨⟨k, run⟩, hr, hfa⟩ := List.any_eq_true.mp (h p hp)
-  obtain ⟨a, ha, hfr⟩ := List.mem_filterMap.mp hr
-  simp only [Bool.and_eq_true, faCell, Bool.or_eq_true] at hfa
-  obtain ⟨hk, hv⟩ := hfa
-  have hk : k = p.1 := Nat.eq_of_beq_eq_true hk
-  subst hk
-  have ha : Atom.frameAddr (V.n p.1) run ∈ as := by
-    cases a with
-    | frameAddr q run' =>
-      cases hqn : vnum q with
-      | none => simp [frOf, hqn] at hfr
-      | some k' =>
-        simp only [frOf, hqn, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hfr
-        obtain ⟨rfl, rfl⟩ := hfr
-        rwa [vnum_eq hqn] at ha
-    | _ => simp [frOf] at hfr
-  rcases hv with hv | hv
-  · left
-    cases hri : run[p.2]? with
-    | none => rw [hri] at hv; cases hv
-    | some v =>
-      simp only [hri] at hv
-      cases hvn : vnum v with
-      | none => simp only [hvn] at hv; cases hv
-      | some k' =>
-        simp only [hvn] at hv
-        rcases getF_keysT _ _ hv with hm | hm
-        · obtain ⟨v', hv', hv'n⟩ := List.mem_filterMap.mp hm
-          obtain ⟨a', ha', hva'⟩ := List.mem_flatMap.mp hv'
-          refine ⟨run, v, ha, hri, a', ha', ?_⟩
-          rw [vnum_eq hvn, ← vnum_eq hv'n]
-          exact hva'
-        · simp [getF_nil] at hm
-  · right
-    simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff, Nat.ble_eq] at hv
-    exact ⟨run, ha, hv.1, hv.2⟩
-
-/-- No frame run cell guaranteed (`HCert.fas` empty), none among them. -/
-theorem noFAX {H : HCert} (hn : H.fas = []) {σ : Val} {x : K} : ¬ FAX H σ x := by
-  rintro ⟨p, hp, -⟩
-  rw [hn] at hp
-  cases hp
-
-/-- The frame run cells the certificate guarantees at return are frame run cells of the path. -/
-theorem fax_faw {σ : Val} {H : HCert} {f : Fn} {es : List Ev} {vs : List V}
-    (hfa : faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas = true) (hw : walk σ f.body = .ret es vs)
-    {x : K} (h : FAX H σ x) : FAW σ H.fas es x := by
-  obtain ⟨p, hp, rfl⟩ := h
-  rcases faOk_spec hfa p hp with ⟨run, v, hfr, hv, a, ha, hva⟩ | ⟨run, hfr, hne, hle⟩
-  · exact Or.inl ⟨V.n p.1, run, p.2, v, topAtoms_on_path hw _ hfr, hv, ⟨a, topAtoms_on_path hw _ ha, hva⟩, rfl⟩
-  · exact Or.inr ⟨p.1, p.2, run, hp, topAtoms_on_path hw _ hfr, hne, hle, rfl⟩
-
-theorem out_pre_seqC (es : List Ev) : ∀ (o k : Out), (o.pre es).seq k = (o.seq k).pre es
-  | .fall es', k => by cases k <;> simp [Out.seq, Out.pre, List.append_assoc]
-  | .ret es' vs, k => by simp [Out.seq, Out.pre]
-  | .stuck, k => by simp [Out.seq, Out.pre]
-
-theorem out_seq_nilC : ∀ (o : Out), o.seq (.fall []) = o
-  | .fall es => by simp [Out.seq, Out.pre]
-  | .ret _ _ => rfl
-  | .stuck => rfl
-
-/-- **The body the pass reads walks as the body**: an `ite`'s continuation in each branch is one walk. -/
-theorem walk_dupB (σ : Val) (ds : List ℕ) : ∀ ss : List Stmt, walk σ (dupB ds ss) = walk σ ss
-  | [] => rfl
-  | s :: ss => by
-    cases s with
-    | ite c z n =>
-      simp only [dupB]
-      cases dupC ds c with
-      | false => simp only [Bool.cond_false, walk, walk_dupB σ ds ss]
-      | true =>
-        simp only [Bool.cond_true, walk, walk1, walk_append, out_seq_nilC]
-        rw [out_pre_seqC]
-        split_ifs <;> rfl
-    | atom a => simp only [dupB, walk, walk_dupB σ ds ss]
-    | match_ x arms => simp only [dupB, walk, walk_dupB σ ds ss]
-    | call g args rets => simp only [dupB, walk, walk_dupB σ ds ss]
-    | callIf c g args => simp only [dupB, walk, walk_dupB σ ds ss]
-    | dispatch x fs args rets => simp only [dupB, walk, walk_dupB σ ds ss]
-    | ret vs => simp only [dupB, walk, walk_dupB σ ds ss]
-
-theorem walk_bodyC (σ : Val) (ds : List ℕ) (ss : List Stmt) : walk σ (bodyC ds ss) = walk σ ss := by
-  unfold bodyC
-  cases ds.isEmpty
-  · exact walk_dupB σ ds ss
-  · rfl
-
 /-- **The heap check with calls and loops is sound, call by call**: on a path of a function passing `heapOkC`
 that returns, its events holding, given its entry facts and its residuals, every event's needs are written before
 it once the calls before it have their callees' returned words (`ReadsOkP`), and, every call having them, its
 guarantees are written at return. A loop helper's own signature is `sigOf`'s for its name. -/
-theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig} {f : Fn} {H : HCert}
-    (hok : heapOkC1 pows sigOf f H = true) (hself : sigOf f.name = H.sig) {σ : Val} {rd : Reader}
+theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} {f : Fn} {H : HCert}
+    (hok : heapOkC1 pows sigOf f H = true) (hself : sigOf f.id = H.sig) {σ : Val} {rd : Reader}
     {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
     (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ) (hG : GwOk H.sig rd σ) :
     ReadsOkP sigOf H rd σ (f.params.map σ) es ∧ ((∀ e ∈ es, EvM sigOf rd σ e) →
@@ -1129,7 +982,7 @@ theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig
               obtain ⟨c, i', p0, prest, hps, hbody, -, -⟩ := loopShape_spec hls
               have hlb := loopBody_of hbody
               -- the tail's statement, read off the reversed body
-              have htl : Stmt.callIf c0 g args = .callIf c f.name (i' :: prest) := by
+              have htl : Stmt.callIf c0 g args = .callIf c f.id (i' :: prest) := by
                 have := congrArg List.reverse hbody
                 rw [hrev] at this
                 simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
@@ -1152,7 +1005,7 @@ theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig
               obtain ⟨p0', prest', c', i'', es1, hps2, hw1, hes, hi'', hc''⟩ :=
                 Res.loop_path (rd := rd) (by rw [hlb]; exact hls) hw hh
               rw [hlb] at hw1
-              have hw2 := walk_tail (c := c) (g := f.name) (i' := i') (ps := prest) hw1
+              have hw2 := walk_tail (c := c) (g := f.id) (i' := i') (ps := prest) hw1
               rw [← hbody, hw] at hw2
               simp only [Out.ret.injEq] at hw2
               obtain ⟨hes2, rfl⟩ := hw2
@@ -1203,24 +1056,7 @@ theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig
 
 section Split
 
-variable {σ : Val}
-
-theorem readsArms_get {R : Trie (List (ℕ × ℕ × Wit))} {f : Fn} {H : HCert} :
-    ∀ (arms : List HArm) (r0 i : ℕ) {a : HArm}, readsArms R f H r0 arms = true → arms[i]? = some a →
-      readsIn R (H.arm a).readT (selL H.sel (r0 + i) f.body) = true
-  | [], _, _, _, _, h => by simp at h
-  | b :: as, r0, 0, a, h, ha => by
-    simp only [List.getElem?_cons_zero, Option.some.injEq] at ha
-    subst ha
-    simp only [readsArms, Bool.and_eq_true, Trie.seq_eq] at h
-    simpa using h.1
-  | b :: as, r0, i + 1, a, h, ha => by
-    simp only [List.getElem?_cons_succ] at ha
-    simp only [readsArms, Bool.and_eq_true] at h
-    have := readsArms_get as (r0 + 1) i h.2 ha
-    rwa [show r0 + 1 + i = r0 + (i + 1) by omega] at this
-
-theorem selArmsOk_get {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} :
+theorem selArmsOk_get {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} :
     ∀ (arms : List HArm) (r0 i : ℕ) {a : HArm}, selArmsOk pows sigOf f H r0 arms = true → arms[i]? = some a →
       heapOkC1 pows sigOf (selF H.sel (r0 + i) f) (H.arm a) = true
   | [], _, _, _, _, h => by simp at h
@@ -1235,43 +1071,14 @@ theorem selArmsOk_get {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : H
     have := selArmsOk_get as (r0 + 1) i h.2 ha
     rwa [show r0 + 1 + i = r0 + (i + 1) by omega] at this
 
-/-- **A read for the certificate is one for the arm**, where the arm's reads cover the certificate's. -/
-theorem reads_arm {H H' : HCert} {b : Atom} {x : K}
-    (hl : ∀ d p off, b = .load d p off → (H.readWit d p off).isSome = true → (H'.readWit d p off).isSome = true)
-    (h : Reads H σ b x) : Reads H' σ b x := by
-  cases b
-  case load d p off => exact ⟨hl d p off rfl h.1, h.2⟩
-  case hint hn =>
-    cases hn
-    case log2Ceil bits nbits fl dst => cases bits <;> exact h
-    all_goals exact h
-  all_goals exact h
-
-/-- **The needs of an arm's events are the certificate's**, where the arm's reads cover the certificate's on its
-events. -/
-theorem readsOkP_arm {sigOf : String → HSig} {H : HCert} {a : HArm} {rd : Reader} {ws : List E} {es : List Ev}
-    (h : ReadsOkP sigOf (H.arm a) rd σ ws es)
-    (hl : ∀ d p off, Ev.atom (.load d p off) ∈ es → (H.readWit d p off).isSome = true →
-      ((H.arm a).readWit d p off).isSome = true) :
-    ReadsOkP sigOf H rd σ ws es := by
-  intro es1 e es2 he hm
-  have h1 := h es1 e es2 he hm
-  cases e with
-  | atom b =>
-    intro x hx
-    exact h1 x (reads_arm (fun d p off hb hs ↦ hl d p off (by rw [he, ← hb]; simp) hs) hx)
-  | inK c => exact h1
-  | call g args rets => exact h1
-  | skip g args => exact h1
-
 end Split
 
 
 /-- **The heap check with calls and loops is sound, call by call** (`heapOkC1_soundP`), its certificate split at a
 selector or not: on a split, the arm the selector's word picks walks as the body (`walk_sel`), and its reads cover the
 certificate's. -/
-theorem heapOkC_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig} {f : Fn} {H : HCert}
-    (hok : heapOkC pows sigOf f H = true) (hself : sigOf f.name = H.sig) {σ : Val} {rd : Reader}
+theorem heapOkC_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} {f : Fn} {H : HCert}
+    (hok : heapOkC pows sigOf f H = true) (hself : sigOf f.id = H.sig) {σ : Val} {rd : Reader}
     {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
     (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ) (hG : GwOk H.sig rd σ) :
     ReadsOkP sigOf H rd σ (f.params.map σ) es ∧ ((∀ e ∈ es, EvM sigOf rd σ e) →
@@ -1297,29 +1104,31 @@ theorem heapOkC_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig}
   simp only [HCert.readWit] at hs ⊢
   simpa [hs] using hall
 
-/-- **The heap check with calls and loops is sound**: on a path of a function passing `heapOkC` that
-returns, its events holding and each entered call's callee guarantees' runs having their exponents,
-given its entry facts and its residuals, every event's needs are written before it and its
-guarantees are written at return. A loop helper's own signature is `sigOf`'s for its name. -/
-theorem heapOkC_sound {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig} {f : Fn} {H : HCert}
-    (hok : heapOkC pows sigOf f H = true) (hself : sigOf f.name = H.sig) {σ : Val} {rd : Reader}
-    {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
-    (hM : ∀ e ∈ es, EvM sigOf rd σ e) (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ)
-    (hG : GwOk H.sig rd σ) :
-    ReadsOkC sigOf H rd σ (f.params.map σ) es ∧ PostOkC sigOf H rd σ (f.params.map σ) es vs ∧
-      RetMOk H.sig (f.params.map σ) (vs.map σ) ∧ RetVOk rd H.sig (f.params.map σ ++ vs.map σ) ∧
-      RetEqOk H.sig (f.params.map σ ++ vs.map σ) :=
-  have h := heapOkC_soundP hp hok hself hw hh hE hR hD hG
-  ⟨readsOkC_of_P h.1 hM, (h.2 hM).1.1, (h.2 hM).2⟩
-
-/-- `heapOkC_sound` with no frame run cell guaranteed (`HCert.fas` empty): the guarantees written by the
-events. -/
-theorem heapOkC_soundW {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig} {f : Fn} {H : HCert}
-    (hok : heapOkC pows sigOf f H = true) (hself : sigOf f.name = H.sig) {σ : Val} {rd : Reader}
-    {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
-    (hM : ∀ e ∈ es, EvM sigOf rd σ e) (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ)
-    (hG : GwOk H.sig rd σ) (hn : H.fas = []) : PostOkW sigOf H rd σ (f.params.map σ) es vs :=
-  ((heapOkC_soundP hp hok hself hw hh hE hR hD hG).2 hM).1.2 hn
+/-- **`heapOkC` meets the route's interface** (`HeapCSpec`): its parameters (`paramsN`), a loop helper's empty
+returned words, words and equations at return and runs at words (`heapOkC1`'s loop branch; a split has no termination
+fact), and `heapOkC_soundP`. -/
+theorem heapOkC_spec {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
+    (hok : heapOkC pows sigOf f H = true) : HeapCSpec pows sigOf f H where
+  params := by
+    rw [List.range_eq_range']
+    rcases heapOkC_cases hok with ⟨-, h⟩ | ⟨h, -⟩
+    · unfold heapOkC1 at h
+      simp only [Bool.and_eq_true] at h
+      exact paramsN_eq _ 0 h.1.1.1.1.1
+    · exact paramsN_eq _ 0 (splitOk_spec h).1
+  loop := fun ei ht ↦ by
+    rcases heapOkC_cases hok with ⟨-, h⟩ | ⟨h, -⟩
+    swap
+    · rw [(splitOk_spec h).2.2.2.1] at ht; cases ht
+    unfold heapOkC1 at h
+    simp only [Bool.and_eq_true, Exec.Trie.seq_eq] at h
+    obtain ⟨-, hc⟩ := h
+    split at hc
+    · rw [ht] at hc
+      simp only [Bool.and_eq_true, List.isEmpty_iff] at hc
+      exact ⟨hc.1.1.1.1, hc.1.1.1.2, hc.1.1.2, hc.1.2⟩
+    · cases hc
+  sound := fun hp hself _ _ _ _ hw hh hE hR hD hG ↦ heapOkC_soundP hp hok hself hw hh hE hR hD hG
 
 end Main
 

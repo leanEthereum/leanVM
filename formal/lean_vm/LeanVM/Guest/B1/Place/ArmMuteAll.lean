@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Place.ArmMuteAll
 
-  Every arm of `open_stacked` is mute but for its `level_queries` calls, and the names of its other callees are not `level_queries`'.
+  Every arm of `open_stacked` is mute but for its `level_queries` calls, and its other callees are not `level_queries`.
 -/
 
 module
@@ -15,14 +15,13 @@ public import LeanVM.Guest.B1.Place.ArmFree3
 public import LeanVM.Guest.B1.Place.ArmFree4
 public import LeanVM.Guest.B1.Place.ArmFree5
 public import LeanVM.Guest.B1.Place.OsMean
-public import LeanVM.Guest.B1.Place.NamePre
 
 /-!
 # The arms' callees
 
 * `armMute_all`: the arm `m`'s body is mute in `armS` (`ArmOkA`, `ArmOkB`; the roots by `nwRootsOk`, `ArmFree0` to
   `ArmFree5`);
-* `lqNameB_of_kind`, `lqNameB_of_lp`, `lqNameB_of_lr`: a named callee's, a `level_positions`' and a `level_residual`'s names are not `level_queries`' (their prefixes apart, `Place/NamePre`).
+* `lqNameB_of_kind`, `lqNameB_of_lp`, `lqNameB_of_lr`: a named callee's, a `level_positions`' and a `level_residual`'s ids are not `level_queries`' (`notLq_tables`, by the kernel).
 -/
 
 namespace LeanVM.Guest.B1.Arm
@@ -36,7 +35,7 @@ theorem nwRootsOk : NwRootsOk := nwRootsOk_of armFreeM0 armFreeM1 armFreeM2 armF
 
 /-- **The arm `m`'s body is mute in `armS`.** -/
 theorem armMute_all {m : ℕ} (hm : m < 11) :
-    ∃ fn, coreProgram.find? ("open_stacked__L" ++ natStr m) = some fn ∧ Stmt.muteList armS fn.body = true := by
+    ∃ fn, coreProgram.find? (openStackedName m) = some fn ∧ Stmt.muteList armS fn.body = true := by
   interval_cases m
   · exact armMute_find nwRootsOk armOk0.2
   · exact armMute_find nwRootsOk armOk1.2
@@ -50,24 +49,23 @@ theorem armMute_all {m : ℕ} (hm : m < 11) :
   · exact armMute_find nwRootsOk armOk9.2
   · exact armMute_find nwRootsOk armOk10.2
 
-/-- **No named callee starts as a `level_queries` specialization**, by the kernel over `osKindTable`. -/
-theorem osKindTable_notLq : ∀ e ∈ osKindTable, ¬ HasPre "level_queries__L" e.1 := by decide +kernel
-
-theorem osKindOf_notLq {f : String} {K : OsKind} (h : osKindOf f = some K) : ¬ HasPre "level_queries__L" f :=
-  osKindTable_notLq _ (os_mem_of_lookup osKindTable h)
+/-- **No named callee, `level_positions` or `level_residual` is a `level_queries` specialization**, by the kernel
+over the tables' ids. -/
+theorem notLq_tables : (∀ e ∈ osKindTable, lqNameB e.1 = false) ∧ (∀ e ∈ lpTable, lqNameB e.1 = false) ∧
+    ∀ e ∈ lrTable, lqNameB e.1 = false := by decide +kernel
 
 /-- **A named callee is not `level_queries`.** -/
-theorem lqNameB_of_kind {g : String} {K : OsKind} (h : osKindOf g = some K) : lqNameB g = false :=
-  List.any_eq_false.mpr fun e he hg ↦ osKindOf_notLq h (beq_iff_eq.mp hg ▸ lqTable_hasPre e he)
+theorem lqNameB_of_kind {g : FnId} {K : OsKind} (h : osKindOf g = some K) : lqNameB g = false :=
+  notLq_tables.1 (g, K) (os_mem_of_lookup osKindTable h)
 
 /-- **`level_positions` is not `level_queries`.** -/
-theorem lqNameB_of_lp {g : String} {x : String × ℕ × ℕ} (he : (g, x) ∈ lpTable) : lqNameB g = false :=
-  any_name_eq_false apart_pos_queries (lpTable_hasPre _ he) lqTable_hasPre
+theorem lqNameB_of_lp {g : FnId} {x : FnId × ℕ × ℕ} (he : (g, x) ∈ lpTable) : lqNameB g = false :=
+  notLq_tables.2.1 (g, x) he
 
 /-- **`level_residual` is not `level_queries`.** -/
-theorem lqNameB_of_lr {g : String} {x : ℕ × ℕ × ℕ × String × String} (he : (g, x) ∈ lrTable) :
+theorem lqNameB_of_lr {g : FnId} {x : ℕ × ℕ × ℕ × FnId × FnId} (he : (g, x) ∈ lrTable) :
     lqNameB g = false :=
-  any_name_eq_false apart_res_queries (lrTable_hasPre _ he) lqTable_hasPre
+  notLq_tables.2.2 (g, x) he
 
 end
 end LeanVM.Guest.B1.Arm

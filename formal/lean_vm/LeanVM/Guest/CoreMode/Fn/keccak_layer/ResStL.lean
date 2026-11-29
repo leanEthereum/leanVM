@@ -13,6 +13,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `keccak_layer`'s cursor
@@ -238,13 +240,13 @@ theorem getD_snoc {ws : List E} {x : E} : (ws ++ [x]).getD ws.length 0 = x := by
 def stepT0 (s b : ℕ) : ℕ := iotaSegEnd s (b + 6 + flipSz s * (iotaUsed s).length)
 
 /-- Step `s`'s call: callee, arguments, returns (`stepTailT`'s). -/
-def stepCall (s b : ℕ) (cap : List ℕ) (cur _cb _pn : ℕ) : String × List V × List V :=
+def stepCall (s b : ℕ) (cap : List ℕ) (cur _cb _pn : ℕ) : FnId × List V × List V :=
   let T := stepT0 s b
   if s = 0 then
-    ("keccak_layer__L1", cap.map .n ++ [.n (val% «verify_keccak» "value_rate[0]"), .n (val% «verify_keccak» "value_rate[1]"), .n (T + 1), .n (T + 3), .n (val% «verify_keccak» "step_g@2"), .n (val% «verify_keccak» "rem_g@3"), .n (val% «verify_keccak» "claims"),
+    (fn_idx% «keccak_layer__L1», cap.map .n ++ [.n (val% «verify_keccak» "value_rate[0]"), .n (val% «verify_keccak» "value_rate[1]"), .n (T + 1), .n (T + 3), .n (val% «verify_keccak» "step_g@2"), .n (val% «verify_keccak» "rem_g@3"), .n (val% «verify_keccak» "claims"),
       .n (T + 5), .n (T - 1), .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "stream")], (List.range 6).map fun j ↦ .n (T + 6 + j))
   else
-    ("keccak_layer__L0", cap.map .n ++ [.n T, .n (T + 1), .n cur, .n (T + 3), .n (val% «verify_keccak» "step_g@2"), .n (val% «verify_keccak» "rem_g@3"), .n (T + 5),
+    (fn_idx% «keccak_layer__L0», cap.map .n ++ [.n T, .n (T + 1), .n cur, .n (T + 3), .n (val% «verify_keccak» "step_g@2"), .n (val% «verify_keccak» "rem_g@3"), .n (T + 5),
       .n (T + 7), .n (T - 1), .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "stream")], (List.range 6).map fun j ↦ .n (T + 8 + j))
 
 theorem stepCall_mem (s b : ℕ) (cap : List ℕ) (cur cb pn : ℕ) :
@@ -272,7 +274,7 @@ def vkPn (s : ℕ) : ℕ := [0, 477, 512, 546, 589, 630, 673, 706, 747, 785, 828
 def vkStep (s : ℕ) : List Stmt := stepT s (vkB s) (vkCap s) (vkCurA s) (vkCb s) (vkPn s)
 
 /-- Step `s`'s call. -/
-def vkCall (s : ℕ) : String × List V × List V := stepCall s (vkB s) (vkCap s) (vkCurA s) (vkCb s) (vkPn s)
+def vkCall (s : ℕ) : FnId × List V × List V := stepCall s (vkB s) (vkCap s) (vkCurA s) (vkCb s) (vkPn s)
 
 /-- The value of the cursor step `s` hands its layer. -/
 def vkCurV (s : ℕ) : ℕ := if s = 0 then stepT0 0 (vkB 0) + 1 else vkCurA s
@@ -361,7 +363,7 @@ theorem vkCall_mem {s : ℕ} (hs : s < 12) :
 /-! ## Down from `verify_keccak` -/
 
 /-- **`verify_keccak` calls a layer only at its steps' calls.** -/
-theorem vk_lay_sites : Res.sitesB (fun f args _ ↦ (f != "keccak_layer__L0" && f != "keccak_layer__L1") ||
+theorem vk_lay_sites : Res.sitesB (fun f args _ ↦ (f != fn_idx% «keccak_layer__L0» && f != fn_idx% «keccak_layer__L1») ||
     (List.range 12).any fun s ↦ args == (vkCall s).2.1) vkT = true := by
   decide +kernel
 
@@ -400,14 +402,14 @@ theorem layQ_step (hr : r.Ok) :
   rw [hfL] at hfn
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hfn')
   -- the caller is `verify_keccak`
-  have hmem : (layerName first, "verify_keccak") ∈ Res.termCallers := by
+  have hmem : (layerName first, fn_idx% «verify_keccak») ∈ Res.termCallers := by
     interval_cases first <;> decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
   have hnI := Da.fn_name_of_find hfI
   rw [hcf, hfL] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
-  have hvk : fI = "verify_keccak" := by
+  have hvk : fI = fn_idx% «verify_keccak» := by
     rcases hcal with h | ⟨h, hl⟩
     · rw [← hnI, h]
     · exfalso

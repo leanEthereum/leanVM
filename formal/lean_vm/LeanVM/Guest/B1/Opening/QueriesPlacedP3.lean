@@ -43,8 +43,8 @@ theorem oqMainEnd_walk (σ : Val) (rd : Reader) (s : Oq) (k : ℕ) :
 
 /-- **`opening_queries`, placed, with its pops**: its odd first query's (`oqMainPops`), then its
 loop's `kl` (`[]` when the loop is skipped). -/
-theorem oqMain_relAtInP (hP : coreProgram.Wf) (fs : String → ℕ) (cert : String → V → ℕ)
-    {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) {cd odd : ℕ} (hodd : odd ≤ s.base) {name loop : String}
+theorem oqMain_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
+    {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) {cd odd : ℕ} (hodd : odd ≤ s.base) {name loop : FnId}
     {fm : Fn} (hfm : coreProgram.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT s loop)
     {rd : Reader} {R : ℕ → Prop} {fp N m : ℕ} (hN : N + 1 < ordG)
@@ -357,9 +357,9 @@ theorem oqMain_relAtInP (hP : coreProgram.Wf) (fs : String → ℕ) (cert : Stri
 
 /-- **`opening_queries` at level 0, placed, with its pops**: its odd first query's, then its
 iterations'. -/
-theorem oqMain1_placedP (hP : coreProgram.Wf) (fs : String → ℕ) (cert : String → V → ℕ)
+theorem oqMain1_placedP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) (hb1 : s.base = 1) {cd odd : ℕ} (hodd : odd ≤ 1)
-    {name loop : String} {fm fl : Fn}
+    {name loop : FnId} {fm fl : Fn}
     (hfm : coreProgram.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT s loop)
     (hfl : coreProgram.find? loop = some fl) (hpl : fl.params = oqLoopParams)
@@ -399,9 +399,9 @@ theorem oqMain1_placedP (hP : coreProgram.Wf) (fs : String → ℕ) (cert : Stri
     · next h => exact absurd hne h
 
 /-- **`opening_queries` deeper, placed, with its pops**: its iterations'. -/
-theorem oqMain0_placedP (hP : coreProgram.Wf) (fs : String → ℕ) (cert : String → V → ℕ)
+theorem oqMain0_placedP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) (hb0 : s.base = 0) {cd : ℕ}
-    {name loop : String} {fm fl : Fn}
+    {name loop : FnId} {fm fl : Fn}
     (hfm : coreProgram.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT s loop)
     (hfl : coreProgram.find? loop = some fl) (hpl : fl.params = oqLoopParams)

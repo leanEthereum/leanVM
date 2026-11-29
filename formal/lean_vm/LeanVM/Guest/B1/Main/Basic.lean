@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Main.Interface
-public import LeanVM.Guest.B1.Digest.ChildDigest
 public import LeanVM.Facts.ClaimBytes
+public import LeanVM.Guest.B1.Digest.Steps
 
 /-!
 # `main`: claims, digests and cells

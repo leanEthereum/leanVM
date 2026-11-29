@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Write `LeanVM/Guest/WalkKnownAll.lean`: `walkKnown_proved`, one conjunct per function of `Checked.oblFns`
-(`Guest/Checked.lean`, by `guest-cert`), each the walk theorem `walk_{j}` its generator writes
+(`Guest/Checked/Static.lean`, by `guest-cert`), each the walk theorem `walk_{j}` its generator writes
 (`WalkOq*`, `WalkLq*`, `WalkOs*`), but `main` and `verify_sub`, excluded by `WalkKnown`. Function `j` is core
 function `j - 1` (the core IR, through `scripts/coredata.py`). Run from `lean_vm` after `guest-cert`
 (`scripts/regen-guest.sh` does):
@@ -13,15 +13,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coredata
+import genfiles  # noqa: E402
 
 OUT = Path("LeanVM/Guest/WalkKnownAll.lean")
 
 
 def core():
-    fns, bodies = {}, {}
+    fns, bodies = dict(enumerate(coredata.fn_names("LeanVM/Guest/Data"))), {}
     for t in coredata.legacy_texts("LeanVM/Guest/Data"):
-        for m in re.finditer(r'noncomputable def core(\d+) : Core\.Fn where\n  name := "([^"]+)"', t):
-            fns[int(m.group(1))] = m.group(2)
         for m in re.finditer(r"^namespace core(\d+)\n(.*?)^end core\1$", t, re.M | re.S):
             bodies[int(m.group(1))] = bodies.get(int(m.group(1)), "") + m.group(2)
     return fns, bodies
@@ -30,7 +29,7 @@ def core():
 def main():
     fns, bodies = core()
     obl = [int(x) for x in re.search(r"def oblFns : List ℕ := \[(.*?)\]",
-                                     Path("LeanVM/Guest/Checked.lean").read_text(encoding="utf-8")).group(1).split(",")]
+                                     Path("LeanVM/Guest/Checked/Static.lean").read_text(encoding="utf-8")).group(1).split(",")]
     idx = {n: j + 1 for j, n in fns.items()}
     main_j, vs_j = idx["main"], idx["verify_sub"]
     terms = []
@@ -93,6 +92,7 @@ theorem walkKnown_proved : WalkKnown := by
 end
 end LeanVM.Guest.End
 """
+    text = genfiles.mark(text)
     if "--check" in sys.argv[1:]:
         if OUT.read_text(encoding="utf-8") != text:
             sys.exit(f"{OUT} is stale; rerun scripts/walk-known-all")

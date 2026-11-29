@@ -12,7 +12,9 @@ public import LeanVM.Guest.CoreMode.HeapSound
 /-!
 # Words, exponents, runs and monomials
 
-The first part of `heapOkC_sound` (`HeapCSound.lean`): monomials' words over slots (`valW`), exponents (`rep`), a witness of a cell or a run written from a run in scope and the facts (`ptRun_ok`, `runRun_ok`), and a signature at a site as the cells and runs at the slots' words.
+The first part of `heapOkC_soundP` (`HeapCSound.lean`): monomials' words over slots (`valW`), exponents (`rep`), a
+witness of a cell or a run written from a run in scope and the facts (`ptRun_ok`, `runRun_ok`), and a signature at a
+site as the cells and runs at the slots' words.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -83,6 +85,41 @@ theorem prodW_congr {c : List (ℕ × ℕ)} (h : ∀ b ∈ c, w b.1 = w' b.1) : 
 theorem valW_congr {c : CCell} (h : ∀ b ∈ c.bases, w b.1 = w' b.1) : c.valW w = c.valW w' := by
   rw [CCell.valW, CCell.valW, prodW_congr h]
 
+theorem shift_shift (c : CCell) (a b : ℕ) : (c.shift a).shift b = c.shift (a + b) := by
+  simp [CCell.shift, Nat.add_assoc]
+
+theorem shift_zero (c : CCell) : c.shift 0 = c := by simp [CCell.shift]
+
+theorem valW_shift_mul (c : CCell) (a b : ℕ) :
+    (c.shift a).valW w * ofK (addressOfIndex b) = c.valW w * ofK (addressOfIndex (a + b)) := by
+  rw [valW_shift, mul_assoc, ← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
+
+/-- A cell over no slot `0` has the same word at two slot words agreeing off slot `0`. -/
+theorem valW_noSlot0 {c : CCell} (hc : noSlot0 c = true) (h : ∀ b, b ≠ 0 → w b = w' b) :
+    c.valW w = c.valW w' := valW_congr fun b hb ↦ h _ fun e ↦ by
+  have := List.all_eq_true.mp hc b hb
+  simp [e] at this
+
+theorem idx_noSlot0 {i : CIdx} (hi : noSlot0I i = true) (h : ∀ b, b ≠ 0 → w b = w' b) :
+    (idxC i).valW w = (idxC i).valW w' := by
+  cases i with
+  | num n => rfl
+  | val v =>
+    rw [idxC, valW_baseC, valW_baseC]
+    exact h v fun e ↦ by rw [e] at hi; cases hi
+  | mono c => exact valW_noSlot0 hi h
+
+theorem CIdx.beq_eq : ∀ {a b : CIdx}, CIdx.beq a b = true → a = b
+  | .num a, .num b, h => by rw [Nat.eq_of_beq_eq_true h]
+  | .val a, .val b, h => by rw [Nat.eq_of_beq_eq_true h]
+  | .mono a, .mono b, h => by rw [CCell.beq_eq h]
+  | .num _, .val _, h => by simp [CIdx.beq] at h
+  | .val _, .num _, h => by simp [CIdx.beq] at h
+  | .num _, .mono _, h => by simp [CIdx.beq] at h
+  | .mono _, .num _, h => by simp [CIdx.beq] at h
+  | .val _, .mono _, h => by simp [CIdx.beq] at h
+  | .mono _, .val _, h => by simp [CIdx.beq] at h
+
 end Words
 
 /-! ## Exponents -/
@@ -90,6 +127,11 @@ end Words
 section Rep
 
 theorem capE_eq : capE = 2 ^ 62 := by norm_num [capE]
+
+theorem gpow_zero : ofK (addressOfIndex 0) = 1 := by rw [addressOfIndex, pow_zero, ofK_one]
+
+theorem gpow_add (a b : ℕ) : ofK (addressOfIndex (a + b)) = ofK (addressOfIndex a) * ofK (addressOfIndex b) := by
+  rw [addressOfIndex, addressOfIndex, addressOfIndex, pow_add, ofK_mul]
 
 theorem gpow_inj_lt {a b : ℕ} (ha : a < 2 ^ 63) (hb : b < 2 ^ 63)
     (h : ofK (addressOfIndex a) = ofK (addressOfIndex b)) : a = b :=
@@ -155,6 +197,11 @@ theorem runSet_congr {b b' lo lo' hi hi' : CCell} {S : ℕ} (hb : b.valW w = b'.
     (hl : lo.valW w = lo'.valW w') (hh : hi.valW w = hi'.valW w') {x : K} :
     RunSet w b S lo hi x ↔ RunSet w' b' S lo' hi' x := by
   simp only [RunSet, hb, hl, hh]
+
+theorem set_noSlot0 {r : CRun} (hr : noSlot0R r = true) (h : ∀ b, b ≠ 0 → w b = w' b) {x : K} :
+    r.Set w x ↔ r.Set w' x := by
+  simp only [noSlot0R, Bool.and_eq_true] at hr
+  exact runSet_congr (valW_noSlot0 hr.1.1 h) (idx_noSlot0 hr.1.2 h) (idx_noSlot0 hr.2 h)
 
 theorem runF_congr {b b' lo lo' hi hi' : CCell} {S : ℕ} (hb : b.valW w = b'.valW w')
     (hl : lo.valW w = lo'.valW w') (hh : hi.valW w = hi'.valW w') :
@@ -669,6 +716,13 @@ theorem nth_append {α : Type} : ∀ (l1 l2 : List α) (b : ℕ),
   | a :: l1, l2, b + 1 => by
     simp only [List.cons_append, nth, nth_append l1 l2 b, List.length_cons, Nat.add_lt_add_iff_right,
       Nat.add_sub_add_right]
+
+theorem slotW_of {l : List E} {b : ℕ} {a : E} (h : l[b]? = some a) : slotW l b = a := by
+  simp [slotW, List.getD, h]
+
+theorem slotW_append_of {l : List E} {b : ℕ} {a : E} (h : l[b]? = some a) (X : List E) :
+    slotW (l ++ X) b = a :=
+  slotW_of (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp h).1, h])
 
 theorem slotW_append (ws1 ws2 : List E) (b : ℕ) :
     slotW (ws1 ++ ws2) b = if b < ws1.length then slotW ws1 b else slotW ws2 (b - ws1.length) := by

@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Da.AtTB
 public import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_column_offsets»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `da_column_offsets`, placed
@@ -50,7 +51,7 @@ def offKid (Z : ℕ → E) (b0 b : ℕ) : Kid :=
     [(b0, offCells Z), (b0 + 896 + 7 * b, stepCells Z b)], Returns []⟩
 
 /-- **The loops' words bound**: bit `b`'s `2^b` iterations and its run's phantom frame. -/
-def offKB (fs SK : String → ℕ) : ℕ :=
+def offKB (fs SK : FnId → ℕ) : ℕ :=
   ((List.range 7).map fun b => 2 ^ b * iterK fs SK (offLoopName b) + fs (offLoopName b)).sum
 
 theorem bufL_off (Z : ℕ → E) (b0 : ℕ) : bufL b0 offSizes (offOwn Z) =
@@ -128,18 +129,18 @@ theorem isOffStmt_spec {s : Stmt} (h : isOffStmt s = true) :
     simp only [List.cons.injEq, and_true] at this
     exact Or.inr ⟨b, hb, this⟩
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 set_option maxRecDepth 4000 in
 /-- **`da_column_offsets` is complete, placed, within its frame, its buffers and `offKB fs SK`**,
 returning its offsets, the powers `Z` read at `g^c`. -/
 theorem off_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     (hzs : ∀ rd, MemL rd Lin → ∀ j < 7, LoadHolds rd (gen ^ c) j (Z j))
-    (hzr : ∀ j < 7, RegionL Lin (c + j)) {SK : String → ℕ}
+    (hzr : ∀ j < 7, RegionL Lin (c + j)) {SK : FnId → ℕ}
     (hT : ∀ b < 7, TotalLeOn coreProgram fs (offLoopName b) LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK (offLoopName b) + fs (offLoopName b))) :
-    CompleteAtDTB fs cert 16 "da_column_offsets" Lin [gen ^ c] (offOut Z) (fun _ => True)
-      (fs "da_column_offsets" + 945 + offKB fs SK) := by
+    CompleteAtDTB fs cert 16 fn_idx% «da_column_offsets» Lin [gen ^ c] (offOut Z) (fun _ => True)
+      (fs fn_idx% «da_column_offsets» + 945 + offKB fs SK) := by
   have hok := off_ok
   unfold offOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hok
@@ -158,11 +159,11 @@ theorem off_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
   rw [show 945 = offSizes.sum from rfl, ← hKB]
   refine (completeAt_flatOutDTB (fs := fs) (cert := cert) find_da_column_offsets
     (by rw [Program.loop_of_find? find_da_column_offsets]; decide +kernel) 16 Lin [gen ^ c]
-    (fun fp ↦ [ofK (addressOfIndex (fp + fs "da_column_offsets"))]) (offOut Z) hb hflat haddr
+    (fun fp ↦ [ofK (addressOfIndex (fp + fs fn_idx% «da_column_offsets»))]) (offOut Z) hb hflat haddr
     offSizes (fun _ ↦ offOwn Z) (fun _ ↦ .cons (by simp [offCells]) (by simp [stepCells, List.range_succ]))
-    (fun fp ↦ ⟨fp + fs "da_column_offsets", by rw [gen_pow_eq_ofK], by
+    (fun fp ↦ ⟨fp + fs fn_idx% «da_column_offsets», by rw [gen_pow_eq_ofK], by
       rw [bufL_off]; exact List.mem_cons_self ..⟩)
-    (fun fp ↦ (List.range 7).map (offKid Z (fp + fs "da_column_offsets")))
+    (fun fp ↦ (List.range 7).map (offKid Z (fp + fs fn_idx% «da_column_offsets»)))
     (fun _ ↦ True) ((List.range 7).map fun _ => fun _ => True)
     ((List.range 7).map fun b => 2 ^ b * iterK fs SK (offLoopName b) + fs (offLoopName b)) _
     (fun fp ↦ kidsDTB_map _ _ _ fun b hb' _ => ?_)
@@ -194,7 +195,7 @@ theorem off_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     · exact hB _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨b, hb', rfl⟩))
   -- the valuation
   intro fp outs ho rd _ hB hLin
-  set b0 := fp + fs "da_column_offsets" with hb0
+  set b0 := fp + fs fn_idx% «da_column_offsets» with hb0
   rw [bufL_off] at hB
   have hRo : ReadsAt rd (gen ^ b0) (offCells Z) := reads_of_memL hB List.mem_cons_self
   have hRs : ∀ b < 7, ReadsAt rd (gen ^ (b0 + 896 + 7 * b)) (stepCells Z b) := fun b hb' =>

@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«selector_tables»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `selector_tables`
@@ -67,15 +68,15 @@ def stPre : List Stmt :=
   [.atom (.hint (.alloc (.n (val% «selector_tables» "sel_eq")) 256))] ⧺ ((List.range 8).map stNib).flatten ⧺
     [.atom (.copy (.n (val% «selector_tables» "s2#0")) (.n (val% «selector_tables» "sel_eq")))]
 
-/-- The function found by name is the template. -/
+/-- The function found by index is the template. -/
 noncomputable def stCheck : Bool :=
-  match coreProgram.find? "selector_tables" with
+  match coreProgram.find? fn_idx% «selector_tables» with
   | some fn => decide (fn.params = [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")]) && stmtsEqb fn.body (stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]])
   | none => false
 
 theorem stCheck_eq : stCheck = true := by decide +kernel
 
-theorem stFound : ∃ fn : Fn, coreProgram.find? "selector_tables" = some fn ∧
+theorem stFound : ∃ fn : Fn, coreProgram.find? fn_idx% «selector_tables» = some fn ∧
     fn.params = [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")] ∧ fn.body = stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]] := by
   have h := stCheck_eq
   unfold stCheck at h
@@ -220,7 +221,7 @@ end Sem
 /-- **`selector_tables` is sound**: for the point and its complements read at its arguments, the
 returned buffer holds their strided eq tables. -/
 theorem selector_tables_sound {rd : Reader} {args rets : List E}
-    (h : coreProgram.Rel rd "selector_tables" args rets) : SelTablesOut rd args rets := by
+    (h : coreProgram.Rel rd fn_idx% «selector_tables» args rets) : SelTablesOut rd args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := stFound
   obtain ⟨σ, hpar, hpre, hret⟩ := (tb_rel_pre hf hb stPre_noRet args rets).mp h
   rw [hp] at hpar

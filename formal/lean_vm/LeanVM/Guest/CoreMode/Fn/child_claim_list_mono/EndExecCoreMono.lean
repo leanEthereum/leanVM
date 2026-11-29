@@ -15,6 +15,7 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
 import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop0
 import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop1
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The ghost family, sound
@@ -40,7 +41,7 @@ open LeanVM.Prover.Exec
 public section
 
 theorem mlK_spec {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (h : mlK fn = some p) :
-    ∃ k, p = (k, 5, 6, 10, 3, [(2, 4, 0), (5, 3, 0)]) ∧ 1 ≤ k ∧ k < 17 ∧ mlNames.getD k "" = fn.name := by
+    ∃ k, p = (k, 5, 6, 10, 3, [(2, 4, 0), (5, 3, 0)]) ∧ 1 ≤ k ∧ k < 17 ∧ mlNames.getD k 0 = fn.id := by
   have hm := CoreMode.lookup_memL h
   simp only [CoreMode.FnReg.mlLoops, CoreMode.Own.child_claim_list_mono_last.mlLoops, List.append_nil,
     List.mem_map, List.mem_range, Prod.mk.injEq] at hm
@@ -65,14 +66,14 @@ theorem setG_ghost0 (σ : Val) (w : E) : setG σ [w] (V.n CoreMode.GB) = w := by
 
 /-- **The ghost family at an honest instance.** -/
 theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : String} {σ : Val} {bufs : List ℕ}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (hk : mlK fn = some p) :
     fn.params = [.n (valf% «child_claim_list_mono_last» "rec"), .n (valf% «child_claim_list_mono_last» "region"), .n (valf% «child_claim_list_mono_last» "mark"), .n (valf% «child_claim_list_mono_last» "limit_g")] ∧ ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧
       refMem r.img (a + 5) = σ (V.n (valf% «child_claim_list_mono_last» "limit_g")) ∧
       ∀ x, mlSub fn x = true → x.Holds (setG σ [refMem r.img (a + 2)]) := by
   obtain ⟨k, rfl, hk1, hk17, hkn⟩ := mlK_spec hk
-  have hfn : f = mlNames.getD k "" := by rw [hkn, find_name' hf]
+  have hfn : f = mlNames.getD k 0 := by rw [hkn, find_name' hf]
   have hmem : f ∈ mlNames := by
     rw [hfn, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa [mlNames] using hk17)]
     exact List.getElem_mem _
@@ -80,7 +81,7 @@ theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     (monoQ_all hO hr I hI f σ bufs kids ht).2.1 hmem
   have hfn' : fn = coreProgram.getD (idx% «child_claim_list_mono_last__L0» + k) default := by
     rw [hfn] at hf
-    exact Option.some.inj (hf.symm.trans (find_of_idx (ml_idx k hk17)))
+    exact Option.some.inj (hf.symm.trans ((ml_idx k hk17)))
   have hok : mlOk k fn = true := by rw [hfn']; exact ml_all k hk17
   clear hfn'
   obtain ⟨hpar, atoms, r0, r1, hbody, hl4, hl5, hrecs, ⟨cm, hac, hcm⟩, tv, htv, hend⟩ := mlOk_parts (by omega) hok
@@ -156,16 +157,16 @@ theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
 
 /-- **A frame loop's entry** in the `cmLoops` registry, `child_claim_list_mono`'s own. -/
 theorem cmK_spec {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (h : CoreMode.cmK fn = some p) :
-    (fn.name, p) ∈ CoreMode.Own.child_claim_list_mono.cmLoops := by
+    (fn.id, p) ∈ CoreMode.Own.child_claim_list_mono.cmLoops := by
   simpa only [CoreMode.FnReg.cmLoops, List.append_nil] using CoreMode.lookup_memL h
 
 /-- **A frame loop's reads at an honest instance**: the record at offset `O`, the next at `O'`, at most `L`
 (`MonoQ`); claim `jj`'s entry `ent · Π_{i ≤ jj} gap_i^4 · g^(4jj)` lies `4o` words into the caller's table, `o < L`. -/
 theorem cmRead {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : String} {σ : Val} {bufs : List ℕ}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {jf m p0 st0 cw ew : ℕ}
-    (hfl : f = name% «child_claim_list_mono_loop0» ∨ f = name% «child_claim_list_mono_loop1»)
-    (hidx : coreProgram.indexOf? f = some jf) (hok : monoOk (coreProgram.getD jf default) f m p0 st0 cw ew = true)
+    (hfl : f = fn_idx% «child_claim_list_mono_loop0» ∨ f = fn_idx% «child_claim_list_mono_loop1»)
+    (hidx : coreProgram.find? f = some (coreProgram.getD jf default)) (hok : monoOk (coreProgram.getD jf default) f m p0 st0 cw ew = true)
     (hcw : word cw 0 = gen ^ m) (hm136 : m ≤ 136) (hm0 : 0 < m) :
     ∃ aP L, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + 5 < maxCells ∧ refMem r.img (aP + 5) = gen ^ L ∧
       L < 2 ^ 33 ∧ ∀ jj < m, ∃ o < L, σ (.n 12) *
@@ -174,7 +175,7 @@ theorem cmRead {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   obtain ⟨aP, L, n, qc, ⟨hh2, ha5, hm5, hL⟩, hq0', hqn, hn, hn1, hrec⟩ :=
     (monoQ_all hO hr I hI f σ bufs kids ht).1 hfl
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
-  obtain rfl : fn' = coreProgram.getD jf default := Option.some.inj (hf'.symm.trans (find_of_idx hidx))
+  obtain rfl : fn' = coreProgram.getD jf default := Option.some.inj (hf'.symm.trans hidx)
   simp only [monoOk, monoHead, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, -⟩, -⟩, -⟩, -⟩, hm10⟩, hl11⟩, hl12⟩, hoc⟩, -⟩, -⟩, hrecs⟩ := hok
   -- the body's atoms, on the path
@@ -216,7 +217,7 @@ theorem cmRead {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
 
 /-- **A frame loop's family at an honest instance** (`cmSub`), its ghost words its caller's entries, bound and frame. -/
 theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : String} {σ : Val} {bufs : List ℕ}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) :
     ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧
@@ -224,8 +225,8 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
         x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 5), ofK (Parameters.g ^ a)]) := by
   obtain ⟨m, rfl, hcases⟩ : ∃ m, p = (m, val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "s4#1",
       val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "gap@1", 10, [2, 5]) ∧
-      ((f = name% «child_claim_list_mono_loop0» ∧ m = guest_const% CLAIM_BIG) ∨
-        (f = name% «child_claim_list_mono_loop1» ∧ m = guest_const% CLAIM_GROUP)) := by
+      ((f = fn_idx% «child_claim_list_mono_loop0» ∧ m = guest_const% CLAIM_BIG) ∨
+        (f = fn_idx% «child_claim_list_mono_loop1» ∧ m = guest_const% CLAIM_GROUP)) := by
     have hm := cmK_spec hk
     rw [find_name' hf] at hm
     simp only [CoreMode.Own.child_claim_list_mono.cmLoops, List.mem_cons, List.not_mem_nil, or_false,

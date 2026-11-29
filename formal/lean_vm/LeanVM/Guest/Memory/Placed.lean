@@ -68,12 +68,12 @@ def Ev.addr? : Ev → Option (V × V)
 /-- The `frameAddr`s of a path. -/
 def addrs (es : List Ev) : List (V × V) := es.filterMap Ev.addr?
 
-variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ)
+variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- An instance of `f` at `p` with valuation `σ`, `HeapBuf`s `bufs` and path `es` is placed: its
 `HeapBuf` pointers are the allocator's bases from its cursor, its `frameAddr`s the addresses of
 their runs in its frame. -/
-def NodeAt (p : ℕ × ℕ) (f : String) (σ : Val) (bufs : List ℕ) (es : List Ev) : Prop :=
+def NodeAt (p : ℕ × ℕ) (f : FnId) (σ : Val) (bufs : List ℕ) (es : List Ev) : Prop :=
   (allocDsts es).map σ = (bases p.2 bufs).map (fun b => ofK (addressOfIndex b)) ∧
     ∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (p.1 + cert f q.2))
 
@@ -94,25 +94,25 @@ end
 
 /-- **`Program.Rel` placed at `fp`**: a valid tree of `f` on `args`, `rets`, its `HeapBuf`s those
 of its paths, placed fresh at `fp`, of `n` words. -/
-def RelAt (rd : Reader) (fp n : ℕ) (f : String) (args rets : List E) : Prop :=
+def RelAt (rd : Reader) (fp n : ℕ) (f : FnId) (args rets : List E) : Prop :=
   ∃ t : Tree, t.name = f ∧ t.Valid P rd args rets ∧ t.BufsOk P ∧
     t.Placed P fs cert (fp, fp + t.block fs P.loop) ∧ t.total fs = n
 
 variable {P fs cert}
 
 /-- A placed relation is a relation. -/
-theorem RelAt.rel {rd : Reader} {fp n : ℕ} {f : String} {args rets : List E}
+theorem RelAt.rel {rd : Reader} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAt P fs cert rd fp n f args rets) : P.Rel rd f args rets :=
   let ⟨t, hn, hv, _⟩ := h
   hn ▸ hv.rel t
 
-theorem placed_node {p : ℕ × ℕ} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
+theorem placed_node {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
     (Tree.node f σ bufs kids).Placed P fs cert p ↔
       NodeAt cert p f σ bufs ((Tree.node f σ bufs kids).events P) ∧
         Tree.PlacedKids P fs cert (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) kids := by
   rw [Tree.Placed]
 
-theorem placed_phantom {p : ℕ × ℕ} {f : String} {σ : Val} : (Tree.phantom f σ).Placed P fs cert p := by
+theorem placed_phantom {p : ℕ × ℕ} {f : FnId} {σ : Val} : (Tree.phantom f σ).Placed P fs cert p := by
   rw [Tree.Placed]; trivial
 
 theorem placedKids_cons {p : ℕ × ℕ} {ps : List (ℕ × ℕ)} {k : Tree} {ks : List Tree} :
@@ -186,7 +186,7 @@ theorem takes_of_calls (hP : P.Wf) {fn : Fn} (hfn : fn ∈ P) {es : List Ev} {vs
   | atom _ => simp [Ev.call?] at hce
   | inK _ => simp [Ev.call?] at hce
 
-theorem kidPos_not_loop {fp : ℕ} {f : String} {bufs : List ℕ} {ns : List (ℕ × ℕ)}
+theorem kidPos_not_loop {fp : ℕ} {f : FnId} {bufs : List ℕ} {ns : List (ℕ × ℕ)}
     (hl : P.loop f = false ∨ ns = []) :
     nodeBlock fs P.loop f ns = fs f ∧
       kidPos fs P.loop (fp, fp + fs f) f bufs ns = basesC (fp + fs f + bufs.sum) ns := by
@@ -208,7 +208,7 @@ def atomUnplaced : Atom → Bool
 
 mutual
 /-- A statement places nothing and calls only functions of `S`. -/
-def Stmt.pure (S : List String) : Stmt → Bool
+def Stmt.pure (S : List FnId) : Stmt → Bool
   | .atom a => atomUnplaced a
   | .ite _ z n => Stmt.pureList S z && Stmt.pureList S n
   | .match_ _ arms => Stmt.pureArms S arms
@@ -218,23 +218,23 @@ def Stmt.pure (S : List String) : Stmt → Bool
   | .ret _ => true
 
 /-- A block places nothing and calls only functions of `S`. -/
-def Stmt.pureList (S : List String) : List Stmt → Bool
+def Stmt.pureList (S : List FnId) : List Stmt → Bool
   | [] => true
   | s :: ss => Stmt.pure S s && Stmt.pureList S ss
 
 /-- Arms placing nothing and calling only functions of `S`. -/
-def Stmt.pureArms (S : List String) : List (List Stmt) → Bool
+def Stmt.pureArms (S : List FnId) : List (List Stmt) → Bool
   | [] => true
   | a :: as => Stmt.pureList S a && Stmt.pureArms S as
 end
 
 /-- **A set of functions closed under calls that places nothing**: no `HeapBuf` hint and no
 `frameAddr` in any of their bodies, and every callee in the set. -/
-def _root_.LeanVM.Guest.Core.Program.PureIn (P : Core.Program) (S : List String) : Prop :=
+def _root_.LeanVM.Guest.Core.Program.PureIn (P : Core.Program) (S : List FnId) : Prop :=
   ∀ g ∈ S, ∀ fn, P.find? g = some fn → Stmt.pureList S fn.body = true
 
 /-- An event placing nothing, a frame it sets up one of `S`'s. -/
-def Ev.pure (S : List String) : Ev → Prop
+def Ev.pure (S : List FnId) : Ev → Prop
   | .atom a => atomUnplaced a = true
   | .call f _ _ => f ∈ S
   | .skip f _ => f ∈ S
@@ -242,10 +242,10 @@ def Ev.pure (S : List String) : Ev → Prop
 
 section Pure
 
-variable {S : List String} {σ : Val}
+variable {S : List FnId} {σ : Val}
 
 theorem pick_pure {x : V} {args rets : List V} :
-    ∀ (gs : List String) (j : ℕ), (gs.all fun f => decide (f ∈ S)) = true →
+    ∀ (gs : List FnId) (j : ℕ), (gs.all fun f => decide (f ∈ S)) = true →
       (pick σ x args rets j gs).All (Ev.pure S)
   | [], _, _ => trivial
   | g :: gs, j, h => by
@@ -381,7 +381,7 @@ end Pure
 
 section Insts
 
-variable {lp : String → Bool} {H : Inst → ℕ → E × E}
+variable {lp : FnId → Bool} {H : Inst → ℕ → E × E}
 
 mutual
 /-- **Every instance of a placed tree is placed at its frame.** -/
@@ -415,14 +415,14 @@ end
 
 /-- **An instance's `HeapBuf` pointers are its `bufBases`, its `frameAddr`s in its frame.** -/
 theorem Inst.nodeAt {I : Inst} (hp : I.t.Placed P fs cert (I.fp, I.cur)) (hI : I.Placed fs P.loop)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
     (allocDsts (I.t.events P)).map σ = I.bufBases.map (fun b => ofK (addressOfIndex b)) ∧
       ∀ q ∈ addrs (I.t.events P), σ q.1 = ofK (addressOfIndex (I.fp + cert f q.2)) := by
   rw [ht, placed_node] at hp
   rw [hI.2.1, ht]
   exact hp.1
 
-theorem length_kidPos_kids {p : ℕ × ℕ} {f : String} {bufs : List ℕ} {kids : List Tree} :
+theorem length_kidPos_kids {p : ℕ × ℕ} {f : FnId} {bufs : List ℕ} {kids : List Tree} :
     (kidPos fs lp p f bufs (kids.map (Tree.sz fs lp))).length = kids.length := by
   rw [length_kidPos, List.length_map]
 

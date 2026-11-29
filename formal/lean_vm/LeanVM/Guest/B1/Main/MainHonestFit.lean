@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Main.MainGoals
 public import LeanVM.Guest.B1.Main.Basic
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Batch.Node
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main`'s honest run fits
@@ -208,7 +209,7 @@ theorem readsAt_digests {rd : Reader} {p : E} {L : List Digest}
   exact h.2.1
 
 /-- **`main`'s honest counts are within its bounds**, under the deployed limits. -/
-theorem hData_bounds (hl : GuestLimits s w) (fs : String → ℕ) (fp : ℕ) :
+theorem hData_bounds (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) :
     MainBounds (2 ^ 23) ((hData seed s w).toIn fs fp) := by
   have hc := hl.planSlotsBelow2Pow23
   rw [coverage_eq] at hc
@@ -255,17 +256,17 @@ theorem mem_bufL_getD {b : ℕ} {sizes : List ℕ} {own : List (List E)} (hlen :
 
 /-- **`main`'s header-free reads hold on a memory holding its honest buffers.** -/
 theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytecode seed s w)
-    (hf : FreshShaped w) (hl : GuestLimits s w) (fs : String → ℕ) (fp : ℕ) (rd : Reader)
-    (hM : B1.Main.MemL rd (bufL (fp + fs "main") (mSizes (hData seed s w)) (hOwn seed s w)))
+    (hf : FreshShaped w) (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) (rd : Reader)
+    (hM : B1.Main.MemL rd (bufL (fp + fs fn_idx% «main») (mSizes (hData seed s w)) (hOwn seed s w)))
     (h0 : LoadHolds rd 1 0 (digestHalves (statementDigest seed s)).1)
     (h1 : LoadHolds rd gen 0 (digestHalves (statementDigest seed s)).2) :
     MainMem rd ((hData seed s w).toIn fs fp) := by
   have hlen : (hOwn seed s w).length = (mSizes (hData seed s w)).length := by
     rw [← hOwn_lengths hlog hr hf, List.length_map]
-  have hR : ∀ i < 10, ReadsAt rd (gen ^ ((mPos (hData seed s w) (fp + fs "main")).getD i 0))
+  have hR : ∀ i < 10, ReadsAt rd (gen ^ ((mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD i 0))
       ((hOwn seed s w).getD i []) := fun i hi =>
     by rw [gen_pow_eq_ofK]; exact hM _ (mem_bufL_getD hlen (by simp [mSizes]; omega))
-  have hD : ReadsAt rd (gen ^ ((mPos (hData seed s w) (fp + fs "main")).getD 4 0))
+  have hD : ReadsAt rd (gen ^ ((mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD 4 0))
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap B1.Digest.digestCells) :=
     hR 4 (by omega)
   have hdig := daPick_digest hr
@@ -277,7 +278,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, List.getElem_map,
       List.getElem_range] at this
     rw [hW_total hl, coverage_eq] at this
-    show LoadHolds rd (gen ^ ((mPos (hData seed s w) (fp + fs "main")).getD 8 0) * gen ^ w.children.length) 0
+    show LoadHolds rd (gen ^ ((mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD 8 0) * gen ^ w.children.length) 0
       (gen ^ (s.claims.xmss.length + (xPlan s w).duplicates.length + (s.claims.sphincs.length +
         (sPlan s w).duplicates.length)))
     rw [loadHolds_mul_gen_pow, Nat.add_zero]

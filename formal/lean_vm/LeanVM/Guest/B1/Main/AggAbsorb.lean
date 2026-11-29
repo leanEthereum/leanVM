@@ -9,9 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Main.AggFs
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop0»
 import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Digest.Lists
 
 /-!
 # `aggregate_claims_loop0`: the children's words
@@ -163,10 +165,10 @@ noncomputable def l25Words (rd : Reader) (cpi cfresh ccarried x : E) : List E :=
 /-! ## The check -/
 
 /-- **`aggregate_claims_loop0`'s body, checked.** -/
-def l25Ok (fn : Fn) : Bool :=
+noncomputable def l25Ok (fn : Fn) : Bool :=
   let A := atomsIn (loopPre fn)
   let s : DupSpec := ⟨keccakBlocks A, packsOf A⟩
-  loopShapeF fn name% «aggregate_claims_loop0» && decide (fn.params.length = 8) && s.check A &&
+  loopShapeF fn fn_idx% «aggregate_claims_loop0» && decide (fn.params.length = 8) && s.check A &&
       decide (s.nb = 13) &&
   rowInOk A (.n (val% «aggregate_claims_loop0» "row")) (s.ins 0) &&
   storesOk A (.n (val% «aggregate_claims_loop0» "row")) 13 5 (fun i => (s.outs 12).getD (8 + i) default) &&
@@ -184,9 +186,8 @@ theorem l25_ok : l25Ok (coreProgram.getD idx% «aggregate_claims_loop0» default
   by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem l25_idx : coreProgram.indexOf? name% «aggregate_claims_loop0» = some
-    idx% «aggregate_claims_loop0» :=
-  coreProgram_indexOf?_at (j := idx% «aggregate_claims_loop0») rfl
+theorem l25_idx : coreProgram.find? fn_idx% «aggregate_claims_loop0» = some (coreProgram.getD idx% «aggregate_claims_loop0» default) :=
+  find_of_idx
 
 /-! ## One child -/
 
@@ -213,13 +214,13 @@ theorem l25Src_pad {w : ℕ} (h1 : 50 ≤ w) : l25Src w = none := by
   unfold l25Src
   split_ifs <;> first | rfl | (exfalso; omega)
 
-theorem l25_step {x : E} {ps : List E} (h : coreProgram.Rel rd name% «aggregate_claims_loop0» (x ::
+theorem l25_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «aggregate_claims_loop0» (x ::
     ps) []) :
     (∀ N absorb cfresh lfT ccarried lcT cpi, ps = [N, absorb, cfresh, lfT, ccarried, lcT, cpi] →
       L25Step rd absorb cfresh lfT ccarried lcT cpi x) ∧
-      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd name% «aggregate_claims_loop0» (x * gen :: ps)
+      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd fn_idx% «aggregate_claims_loop0» (x * gen :: ps)
           []) := by
-  have hf := find_of_idx l25_idx
+  have hf := l25_idx
   have hok := l25_ok
   simp only [l25Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hchk⟩, hnb⟩, hrin⟩, hcst⟩, hrst⟩, hsrc⟩, hm13⟩,

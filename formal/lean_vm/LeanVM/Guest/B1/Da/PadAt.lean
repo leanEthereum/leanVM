@@ -57,13 +57,13 @@ theorem kidsT_mono : ∀ (cs : List Call) (Ts Ts' : List (Tree → Prop)) (ks : 
   | _ :: _, _ :: _, _ :: _, [], _, _ => trivial
 
 /-- An honest node under weaker predicates on its callees. -/
-theorem nodeHonest_mono {P : Core.Program} {f : String} {Q : Val → Prop} {cs : Val → List Call}
+theorem nodeHonest_mono {P : Core.Program} {f : FnId} {Q : Val → Prop} {cs : Val → List Call}
     {bs : Val → List ℕ} {Ts Ts' : List (Tree → Prop)} {t : Tree} (h : NodeHonest P f Q cs bs Ts t)
     (hT : List.Forall₂ (fun T T' => ∀ t, T t → T' t) Ts Ts') : NodeHonest P f Q cs bs Ts' t := by
   obtain ⟨σ, ks, rfl, hQ, hw, hl, hk⟩ := h
   exact ⟨σ, ks, rfl, hQ, hw, by rw [← hT.length_eq]; exact hl, kidsT_mono _ _ _ _ hT hk⟩
 
-theorem namedP_forall₂ {fs : String → ℕ} : ∀ (names : List String) (Bs : List ℕ) (Ps : List (Tree → Prop)),
+theorem namedP_forall₂ {fs : FnId → ℕ} : ∀ (names : List FnId) (Bs : List ℕ) (Ps : List (Tree → Prop)),
     names.length = Ps.length → Bs.length = Ps.length →
     List.Forall₂ (fun T T' => ∀ t, T t → T' t) (namedP fs names Bs Ps) Ps
   | [], [], [], _, _ => .nil
@@ -98,7 +98,7 @@ theorem roots_leaf {i : ℕ} (hi : i < 2 ^ L) :
 
 /-- **The padding blobs' roots** (`da_pad_loop0`). -/
 theorem padL_rel (hrL : r < 2 ^ L) (hT : ReadsAt rd (gen ^ bT) (rootsCells r L syms)) :
-    coreProgram.Rel rd name% «da_pad_loop0» [1, gen ^ (2 ^ L - r), gen ^ bT, gen ^ r] [] := by
+    coreProgram.Rel rd fn_idx% «da_pad_loop0» [1, gen ^ (2 ^ L - r), gen ^ bT, gen ^ r] [] := by
   have := loopF_complete (rd := rd) find_padL dv_loops_shape.2.1.1 (N := gen ^ (2 ^ L - r))
     (rest := [gen ^ bT, gen ^ r]) (m := 2 ^ L - r) rfl (fun d hd => ?_) 0 (by omega)
   · rwa [pow_zero] at this
@@ -143,17 +143,17 @@ theorem pad_params : (fn% «da_pad»).params = [.n (val% «da_pad» "roots"), .n
 
 /-- `da_pad`'s callee: the padding loop, entered iff the gap `d` is nonzero. -/
 noncomputable def padKids (r L : ℕ) (syms : ℕ → ℕ → List E) (bT : ℕ) : List KidD :=
-  [fun _ => ⟨name% «da_pad_loop0», decide (2 ^ L - r ≠ 0), [1, gen ^ (2 ^ L - r), gen ^ bT, gen ^ r],
+  [fun _ => ⟨fn_idx% «da_pad_loop0», decide (2 ^ L - r ≠ 0), [1, gen ^ (2 ^ L - r), gen ^ bT, gen ^ r],
     [(bT, rootsCells r L syms)], Returns []⟩]
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **`da_pad` is complete, placed, within `padB`**, on the roots' tree at `g^bT`. -/
-theorem pad_completeAtB {SK : String → ℕ}
-    (hpad : TotalLeOn coreProgram fs name% «da_pad_loop0» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK name% «da_pad_loop0» + fs name% «da_pad_loop0»))
+theorem pad_completeAtB {SK : FnId → ℕ}
+    (hpad : TotalLeOn coreProgram fs fn_idx% «da_pad_loop0» LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «da_pad_loop0» + fs fn_idx% «da_pad_loop0»))
     (htk : ∀ f, fs (tailKey f) ≤ fs f) (hrL : r ≤ 2 ^ L) (hL : L ≤ 10) :
-    CompleteAtDTB fs cert 16 "da_pad" [(bT, rootsCells r L syms)] [gen ^ bT, gen ^ r, gen ^ (2 ^ L - r)]
+    CompleteAtDTB fs cert 16 fn_idx% «da_pad» [(bT, rootsCells r L syms)] [gen ^ bT, gen ^ r, gen ^ (2 ^ L - r)]
       (Returns []) (padNH (2 ^ L - r)) (padB fs SK (2 ^ L - r)) := by
   have hN : 2 ^ L ≤ 1024 := le_trans (Nat.pow_le_pow_right (by norm_num) hL) (by norm_num)
   have hd : 2 ^ L - r < ordG := by unfold ordG; omega
@@ -161,9 +161,9 @@ theorem pad_completeAtB {SK : String → ℕ}
     (by rw [Program.loop_of_find? find_da_pad]; decide +kernel) 16 [(bT, rootsCells r L syms)]
     [gen ^ bT, gen ^ r, gen ^ (2 ^ L - r)] (fun _ _ => []) [] pad_body (by decide) (by decide)
     (by decide) [] (fun _ => []) (fun _ => .nil) (fun _ => padKids r L syms bT)
-    [name% «da_pad_loop0»]
-    [if 2 ^ L - r ≠ 0 then (2 ^ L - r) * iterK fs SK name% «da_pad_loop0» + fs name% «da_pad_loop0»
-      else fs name% «da_pad_loop0»] [fun _ => True] (padQ (2 ^ L - r))
+    [fn_idx% «da_pad_loop0»]
+    [if 2 ^ L - r ≠ 0 then (2 ^ L - r) * iterK fs SK fn_idx% «da_pad_loop0» + fs fn_idx% «da_pad_loop0»
+      else fs fn_idx% «da_pad_loop0»] [fun _ => True] (padQ (2 ^ L - r))
     (fun _ => .cons (fun _ => rfl) .nil) (fun _ => ⟨fun _ => ⟨fun ht => ?_, fun ht => ?_⟩, trivial⟩)
     (fun _ _ _ _ => rfl) (fun fp outs ho => ?_) (fun fp outs ho rd _ _ hLin _ => ?_)
     (fun fp outs hlen ho rd _ _ _ _ => ?_)).mono ?_ (fun t ht => nodeHonest_mono ht
@@ -173,7 +173,7 @@ theorem pad_completeAtB {SK : String → ℕ}
     exact pureB_loop daPure (by simp [daPureSet]) (fun rd hm => padL_rel (by omega)
       (reads_of_memL hm List.mem_cons_self)) hpad (by omega) (by omega)
   · have h0 : 2 ^ L - r = 0 := by simpa [padKids] using ht
-    simpa [h0] using htk name% «da_pad_loop0»
+    simpa [h0] using htk fn_idx% «da_pad_loop0»
   · match outs with
     | [] => trivial
     | o :: os => exact ⟨fun _ i hi => Or.inl (Or.inl hi), by cases os <;> trivial⟩

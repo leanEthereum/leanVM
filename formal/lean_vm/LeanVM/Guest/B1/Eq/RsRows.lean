@@ -14,6 +14,7 @@ import LeanVM.Guest.Data.ValNames.«rs_eq_rows__L»
 import LeanVM.Guest.Data.ValNames.«rs_eq_rows__L0»
 meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `rs_eq_rows` (lean_ethereum.py)
@@ -164,7 +165,7 @@ theorem holds_rrHeadBlk {C : CallRel} {rd : Reader} {σ : Val} (i : ℕ) (kret :
   simp only [rrHeadBlk, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
 
 /-- The body of `rs_eq_rows__L{n}`, unfolded to its conditions. -/
-theorem rr_unfold {name : String} {f : Fn} (n : ℕ) (hfind : coreProgram.find? name = some f)
+theorem rr_unfold {name : FnId} {f : Fn} (n : ℕ) (hfind : coreProgram.find? name = some f)
     (hparams : f.params = [.n (valf% «rs_eq_rows» "row"), .n (valf% «rs_eq_rows» "zs"), .n (valf% «rs_eq_rows» "ps")]) (hbody : f.body = rrBody n) (rd : Reader)
     (args rets : List E) :
     coreProgram.Rel rd name args rets ↔ ∃ σ : Val, [σ (.n (valf% «rs_eq_rows» "row")), σ (.n (valf% «rs_eq_rows» "zs")), σ (.n (valf% «rs_eq_rows» "ps"))] = args ∧
@@ -343,7 +344,7 @@ theorem ringRow_take_length (c : E) (zs ps : List E) (k : ℕ) (n : ℕ) (hz : z
     (hp : ps.length = n) : ringRow c (zs.take n) (ps.take n) k = ringRow c zs ps k := by
   rw [← hz, List.take_length, show zs.length = ps.length by omega, List.take_length]
 
-theorem rr_iff {name : String} {f : Fn} (n : ℕ) (hn : 0 < n)
+theorem rr_iff {name : FnId} {f : Fn} (n : ℕ) (hn : 0 < n)
     (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n (valf% «rs_eq_rows» "row"), .n (valf% «rs_eq_rows» "zs"), .n (valf% «rs_eq_rows» "ps")])
     (hbody : f.body = rrBody n) (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd name args rets ↔ MeaningRsEqRows n rd args rets := by
@@ -443,7 +444,7 @@ theorem rr_iff {name : String} {f : Fn} (n : ℕ) (hn : 0 < n)
     · rw [ev, rrVals_tail n row z p zs ps c 2 (by omega), w27]; rfl
 
 theorem rr0_iff (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "rs_eq_rows__L0" args rets ↔ MeaningRsEqRows 0 rd args rets := by
+    coreProgram.Rel rd fn_idx% «rs_eq_rows__L0» args rets ↔ MeaningRsEqRows 0 rd args rets := by
   rw [rel_iff_sem (coreProgram_find?_at (j := idx% «rs_eq_rows__L0») rfl), rs_eq_rows_L0_body,
     show Fn.params fn% «rs_eq_rows__L0» = [.n (val% «rs_eq_rows__L0» "row"), .n (val% «rs_eq_rows__L0» "zs"), .n (val% «rs_eq_rows__L0» "ps")] from rfl]
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
@@ -460,7 +461,7 @@ theorem rr0_iff (rd : Reader) (args rets : List E) :
 
 /-- The deployed `rs_eq_rows__L{n}`, `1 ≤ n ≤ 8`, are the template. -/
 private theorem rs_eq_rows_found :
-    coreRunB (idxs% «rs_eq_rows__L» 1 9) (fun i ↦ rsEqRowsNames.getD (i + 1) "")
+    coreRunB (idxs% «rs_eq_rows__L» 1 9) (fun i ↦ rsEqRowsNames.getD (i + 1) 0)
       (shapeB [.n (valf% «rs_eq_rows» "row"), .n (valf% «rs_eq_rows» "zs"),
         .n (valf% «rs_eq_rows» "ps")] fun i ↦ rrBody (i + 1)) = true :=
   coreRunB_iff.mpr fun i (_ : i < 8) ↦ by interval_cases i <;> decide +kernel

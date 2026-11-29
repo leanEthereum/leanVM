@@ -11,6 +11,7 @@ module
 
 public import LeanVM.Guest.EndSound
 public import LeanVM.Guest.Located.ReplayFast
+public import LeanVM.Guest.Located.ReplayUnfolds
 public import LeanVM.Facts.BytecodeShape
 
 /-!
@@ -31,7 +32,7 @@ queries hash), the batching's hints off `aggregate_claims`' frame and the memory
 nothing: it is computed by the compiled decoder program, a cost-machine program with no classical
 choice (`Cost/Decoder/TopEq.lean`, `decTop_eq`). That it runs no verifier, only the machine
 (whose `KECCAK` instruction checks Keccak-f[1600]), is checked by a test alone,
-`tests/LeanVMTests/Guest/DecodeNoChoice.lean`, which follows every definition it unfolds to.
+`tests/LeanVMTests/Guest/Vc.lean`, which follows every definition it unfolds to.
 
 * `guest_knowledge : MemoryGuestKnowledge guest decode`: every valid execution of the guest on a
   public input decodes to a statement of that input's digest under the decoded seed, and a witness

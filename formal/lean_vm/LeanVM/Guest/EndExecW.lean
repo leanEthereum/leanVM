@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.Gen.CarryOk
 public import LeanVM.Guest.B1.Bits.Log2
 public import LeanVM.Guest.B1.Bits.Tables
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Facts carried at listed parameters
@@ -82,7 +83,7 @@ theorem kOf_sound {kv : List V} {sp : List Atom} {σ : Val} {rd : Reader}
       | _ => simp at hm
 
 /-- **A top-level call is on every returning path.** -/
-theorem scanCall_sound {σ : Val} {p : String → List V → List V → Bool} :
+theorem scanCall_sound {σ : Val} {p : FnId → List V → List V → Bool} :
     ∀ {ss : List Stmt} {es : List Ev} {vs : List V}, scanCall p ss = true → walk σ ss = .ret es vs →
       ∃ f args rets, p f args rets = true ∧ Ev.call f args rets ∈ es
   | [], _, _, h, _ => by simp [scanCall] at h
@@ -106,7 +107,7 @@ theorem scanCall_sound {σ : Val} {p : String → List V → List V → Bool} :
       exact ⟨f, args, rets, hp, List.mem_append_right _ he⟩
 
 theorem cvars_mem {fn : Fn} {kd : Kd} {u : V} (h : u ∈ cvars fn kd) :
-    (∃ c ∈ carried, c.1 = fn.name ∧ c.2.2 = kd ∧ fn.params[c.2.1]? = some u) ∨
+    (∃ c ∈ carried, c.1 = fn.id ∧ c.2.2 = kd ∧ fn.params[c.2.1]? = some u) ∨
       (kd = .inK ∧ fn.loop = true ∧ u ∈ fn.params.take 1) := by
   unfold cvars at h
   rcases List.mem_append.mp h with h | h
@@ -126,7 +127,7 @@ section
 variable {r : Ref}
 
 theorem inst_valid' (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
     ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
   obtain ⟨rd, hH, hXh⟩ := hr.honest
   have hv := Covers.valid hH.toHonest hXh.covers
@@ -136,7 +137,7 @@ theorem inst_valid' (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B
 
 /-- A loop helper's counter at an honest instance is a power of `g`. -/
 theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hn : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hn : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hl : fn.loop = true) :
     ∃ p0 prest e', fn.params = p0 :: prest ∧ σ p0 = ofK (addressOfIndex e') := by
   obtain ⟨rd, hH, -⟩ := hr.honest
@@ -155,7 +156,7 @@ theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
 
 /-- **An atom on an honest instance's path pins in `K`.** -/
 theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids)
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids)
     {es : List Ev} (hev : I.t.events coreProgram = es) (hh : ∀ e ∈ es, e.Holds r.img.read σ)
     {a : Atom} (ha : Ev.atom a ∈ es) {v : V} (hp : pinK v a = true) : IsInK (σ v) := by
   have hhold : a.Holds r.img.read σ := hh _ ha
@@ -196,13 +197,13 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
 
 /-- **A pinned value holds its fact** at an honest instance with its carried facts. -/
 theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
     (hh : ∀ e ∈ es, e.Holds r.img.read σ) (hQ : CarryQ r I) {kd : Kd} {a : V} (hp : pin fn kd a = true) :
     KH r kd (σ a) := by
-  have hname : fn.name = f := fn_name_of_find hf
+  have hname : fn.id = f := fn_name_of_find hf
   have hev : I.t.events coreProgram = es := by rw [hIt]; exact events_node hf hw
-  have hcar : ∀ kd u, u ∈ cvars fn kd → (∃ c ∈ carried, c.1 = fn.name ∧ c.2.2 = kd ∧ fn.params[c.2.1]? = some u) →
+  have hcar : ∀ kd u, u ∈ cvars fn kd → (∃ c ∈ carried, c.1 = fn.id ∧ c.2.2 = kd ∧ fn.params[c.2.1]? = some u) →
       KH r kd (σ u) := fun kd u _ ⟨c, hc, h1, h2, h3⟩ ↦ by
     rw [← h2]; exact hQ f σ bufs kids hIt fn hf c hc (by rw [h1, hname]) u h3
   cases kd with
@@ -270,7 +271,7 @@ theorem carryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H 
   intro f σ bufs kids hJt fn _ c hc hcf
   have hn := hm _ _ _ _ hJt
   subst hn
-  have : ∀ c ∈ carried, c.1 ≠ "main" := by decide
+  have : ∀ c ∈ carried, c.1 ≠ fn_idx% «main» := by decide
   exact absurd hcf (this c hc)
 
 end

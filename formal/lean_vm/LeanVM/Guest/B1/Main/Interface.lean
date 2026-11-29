@@ -271,10 +271,10 @@ noncomputable def decWit (σ : Val) (rd : Reader) (wX : List E → LeanXmss.Sign
 
 /-! ## The functions, found -/
 
-theorem find_main : coreProgram.find? "main" = some fn% «main» :=
+theorem find_main : coreProgram.find? fn_idx% «main» = some fn% «main» :=
   coreProgram_find?_at (j := idx% «main») rfl
 
-theorem find_aggregate_claims : coreProgram.find? "aggregate_claims" = some fn% «aggregate_claims»
+theorem find_aggregate_claims : coreProgram.find? fn_idx% «aggregate_claims» = some fn% «aggregate_claims»
     :=
   coreProgram_find?_at (j := idx% «aggregate_claims») rfl
 

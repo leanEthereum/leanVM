@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Data.Functions
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.Bytecode
+import LeanVM.Guest.Fast.Assemble
 meta import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Code
 public import LeanVM.Guest.FunctionTable

@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Tables.Base
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The Keccak GKR reduction: the interface
@@ -125,9 +126,9 @@ def PlainCellsOk (k0 : ℕ) (args : List E) : Prop :=
 
 /-- The two specializations: `(n, k0) = (6, 0)` (the slot, `QKECCAK_SLOT_LOG = 6`) and `(4, 1)`
 (the pack, `KECCAK_PACK_LOG = 4`, after the committed outputs' word). -/
-def plainName : ℕ → String
-  | 1 => "keccak_plain_rounds__L4_L1"
-  | _ => "keccak_plain_rounds__L6_L0"
+def plainName : ℕ → FnId
+  | 1 => fn_idx% «keccak_plain_rounds__L4_L1»
+  | _ => fn_idx% «keccak_plain_rounds__L6_L0»
 
 /-- The rounds of a specialization: `4` with a scalar waiting, else `6`. -/
 def plainCount (k0 : ℕ) : ℕ := if k0 = 1 then 4 else 6
@@ -183,9 +184,9 @@ def keccakIota (logSteps step : ℕ) (c : KeccakClaim) : E :=
 /-! ## A layer -/
 
 /-- The specialization of `keccak_layer` at `first`. -/
-def layerName : ℕ → String
-  | 1 => "keccak_layer__L1"
-  | _ => "keccak_layer__L0"
+def layerName : ℕ → FnId
+  | 1 => fn_idx% «keccak_layer__L1»
+  | _ => fn_idx% «keccak_layer__L0»
 
 /-- `KR_STEP`: the pack rounds' first loop runs eight rounds an iteration. -/
 abbrev krStep : ℕ := guest_const% KR_STEP
@@ -243,7 +244,7 @@ def MeaningVerifyKeccak (rd : Reader) : List E → List E → Prop
 /-- `verify_keccak`'s core IR computes its meaning on the reader `rd` (proved on a memory image). -/
 def verify_keccak_SpecP (P : Program) (rd : Reader) : Prop :=
   ∀ (args rets : List E),
-    P.Rel rd "verify_keccak" args rets → MeaningVerifyKeccak rd args rets
+    P.Rel rd fn_idx% «verify_keccak» args rets → MeaningVerifyKeccak rd args rets
 
 end
 end LeanVM.Guest.B1.VerifySub

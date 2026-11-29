@@ -49,7 +49,7 @@ theorem gen_pow_add_isInK (a b : ℕ) : IsInK (gen ^ a + gen ^ b) :=
   isInK_add (gen_pow_isInK a) (gen_pow_isInK b)
 
 /-- **A loop runs to its end** `g^m`, its block holding at every counter on the way. -/
-theorem loopF_complete {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem loopF_complete {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hok : loopShapeF fn f = true) {N : E} {rest : List E} {m : ℕ} (hN : N = gen ^ m)
     (hblk : ∀ j < m, LoopBlock rd fn (gen ^ j) N rest) :
     ∀ k < m, coreProgram.Rel rd f (gen ^ k :: N :: rest) [] := by
@@ -115,7 +115,7 @@ theorem loopF_complete {f : String} {fn : Fn} (hf : coreProgram.find? f = some f
 
 /-- **A guarded loop runs** (`callIf (1 + g^m) f [1, g^m, …]`), its block holding at every
 counter below `m`. -/
-theorem guard_complete {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem guard_complete {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hok : loopShapeF fn f = true) {rest : List E} {m : ℕ}
     (hblk : ∀ j < m, LoopBlock rd fn (gen ^ j) (gen ^ m) rest) :
     IsInK (1 + gen ^ m) ∧ (1 + gen ^ m ≠ 0 → coreProgram.Rel rd f (1 :: gen ^ m :: rest) []) := by

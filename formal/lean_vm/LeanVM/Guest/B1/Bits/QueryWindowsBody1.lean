@@ -18,6 +18,9 @@ public import LeanVM.Guest.Pack.P25.Core
 public import LeanVM.Guest.Pack.P55.Core
 public import LeanVM.Guest.Pack.P51.Core
 meta import LeanVM.Guest.KernelLit
+meta import LeanVM.Generated
+
+generated_module
 
 namespace LeanVM.Guest.B1
 

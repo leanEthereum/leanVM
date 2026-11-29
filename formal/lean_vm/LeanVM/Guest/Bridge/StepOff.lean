@@ -39,7 +39,7 @@ open LeanVM.Guest.Check (getF)
 
 /-- **What the step at offset `off` of the top frame `e` did**, over the stack `st`, to the registers
 `(pc', fp')` and the stack `st'`. -/
-inductive StepOff (P : Core.Program) (Is : List Inst) {κ : ℕ} (img : MemoryImage κ) (A : String → FnAl) (e : Ent)
+inductive StepOff (P : Core.Program) (Is : List Inst) {κ : ℕ} (img : MemoryImage κ) (A : FnId → FnAl) (e : Ent)
     (off : ℕ) (st : List Ent) : ℕ → ℕ → List Ent → Prop
   | fall {e' : Ent} {ins : OffsetInstruction} : e'.I = e.I → e'.nc = e.nc → (A e.I.t.name).code[off]? = some ins →
       (∀ oc od of, ins = .jump oc od of →
@@ -48,11 +48,11 @@ inductive StepOff (P : Core.Program) (Is : List Inst) {κ : ℕ} (img : MemoryIm
   | fwd {e' : Ent} {oc od of t : ℕ} : e'.I = e.I → e'.nc = e.nc →
       (A e.I.t.name).code[off]? = some (.jump oc od of) → (A e.I.t.name).X.zeroAt oc = false →
       (A e.I.t.name).X.selfAt of = true →
-      ((A e.I.t.name).X.pcAt od = some t ∨ ∃ (z : Zip) (x : V) (arms : List (List Stmt)) (ss : List Stmt) (a : ℕ × ℕ)
-        (k : ℕ), ZOk (A e.I.t.name).body z ∧ z.cur = .match_ x arms :: ss ∧ getF (A e.I.t.name).X.arms od = some a ∧
+      ((A e.I.t.name).X.pcAt od = some t ∨ ∃ (x : V) (arms : List (List Stmt)) (rest : List Stmt) (a : ℕ × ℕ) (k : ℕ),
+        HeadIn (A e.I.t.name).body (.match_ x arms) rest ∧ getF (A e.I.t.name).X.arms od = some a ∧
         a.1 = x.idx ∧ k < arms.length ∧ getF (A e.I.t.name).X.jt (a.2 + k) = some t) →
       entOf A e.I.t.name + off < t → StepOff P Is img A e off st t e.I.fp (e' :: st)
-  | skip {e' : Ent} {oc od of : ℕ} {c : Call} {f : String} {σ' : Val} : e'.I = e.I → e'.nc = e.nc + 1 →
+  | skip {e' : Ent} {oc od of : ℕ} {c : Call} {f : FnId} {σ' : Val} : e'.I = e.I → e'.nc = e.nc + 1 →
       (A e.I.t.name).code[off]? = some (.jump oc od of) → (calls (e.pre ++ e.es))[e.nc]? = some c →
       e.I.t.kids[e.nc]? = some (.phantom f σ') →
       ((A e.I.t.name).X.nextAt of = true ∧ (calls (e.pre ++ e.es)).length = e.nc + 1 ∨
@@ -79,7 +79,7 @@ end
 public section
 
 variable {P : Core.Program} {rd : Reader} {Is : List Inst}
-variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {A : String → FnAl} {T : Tree}
+variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {A : FnId → FnAl} {T : Tree}
 
 theorem calls_atoms_ret : ∀ (as : List Atom) {es : List Ev} {vs : List V} {σ : Val},
     walk σ (as.map Stmt.atom ⧺ [.ret []]) = .ret es vs → calls es = []
@@ -146,9 +146,8 @@ theorem stepRule_off (hP : ProgAl prog P A)
   obtain ⟨e0, st0, hst, hE, hfp, hat⟩ := h.top
   obtain ⟨rfl, rfl⟩ := List.cons.inj hst
   subst hfp
-  have hok := hP.ok _ _ hE.find
-  obtain ⟨off, ins, z, tabs, r, as, hpc, hins, hz, ⟨bs, hbs⟩, -, hr, e', hm, hI, hfn, hp, -, hnext, h1, h2, h3⟩ :=
-    atPc_step (P := P) (rd := rd) (Is := Is) hok rfl (fun _ ↦ rfl) hat done st
+  obtain ⟨off, ins, as, p, hpc, hins, ⟨bs, hbs⟩, -, e', hm, hI, hfn, hp, -, hnext, hjump⟩ :=
+    atPc_step (P := P) (rd := rd) (Is := Is) (hP.spec hE.find) rfl rfl hat done st
   refine ⟨off, hpc, ?_⟩
   have hfetch := hP.fetch _ _ hE.find off ins hins
   rw [← hpc] at hfetch
@@ -168,8 +167,8 @@ theorem stepRule_off (hP : ProgAl prog P A)
     rw [hbs, walk_atoms_pre', hσ.symm, ← hp, hw2] at hw1
     exact (EntOk.nc_of_es hE hE' hI hfn (Out.ret.inj hw1).1.symm).trans (by rw [calls_map_atom]; rfl)
   have hent : entOf A e'.I.t.name = (A e.I.t.name).X.entry := by rw [hI]; rfl
-  have hal : ∀ o, alOf A e'.I.t.name o = alignAt (A e.I.t.name).X (A e.I.t.name).body (A e.I.t.name).code
-      (A e.I.t.name).d o := fun o ↦ by rw [hI]; rfl
+  have hl' : ∀ {o : ℕ} {q : List Stmt}, Lands flowAtom (alOf A e.I.t.name) o q →
+      Lands flowAtom (alOf A e'.I.t.name) o q := fun hl ↦ by rw [hI]; exact hl
   have hpcE : pc = entOf A e.I.t.name + off := hpc
   -- a move within the frame
   have win : ∀ {e'' : Ent} {pc' : ℕ} {done' : List Pop}, Relation.ReflTransGen (Move P rd Is) (done, e :: st) (done', e'' :: st) →
@@ -190,6 +189,7 @@ theorem stepRule_off (hP : ProgAl prog P A)
     rw [hpcE]
     exact .fall hI hnc hins fun oc od of h' ↦ absurd h' (hnj oc od of)
   obtain ⟨oc, od, of, rfl⟩ := hj
+  have hja := hjump oc od of rfl
   obtain ⟨cv, dv, fv, hcv, hdv, hfv, -, -, -, rfl⟩ := execute_jump_iff.mp hstep
   rw [read_cell] at hcv hdv hfv
   set X := (A e.I.t.name).X with hX
@@ -219,37 +219,31 @@ theorem stepRule_off (hP : ProgAl prog P A)
     exact .fall h1' h2' hins fun oc' od' of' h' ↦ by
       cases h'
       exact h3'
-  cases hz0 : X.zeroAt oc
-  swap
-  · have hr0 : r = (some z, []) := by simpa [insStep, jumpStep, hz0] using hr.symm
-    obtain rfl := hsome (hc.zero oc hz0) hcv
+  rcases hja with ⟨hz0, hl⟩ | ⟨hz0, -, hnz, hself, t, o, ht, ho, hl⟩ | ⟨hz0, -, s, rest, rfl, hin, hh⟩
+  · obtain rfl := hsome (hc.zero oc hz0) hcv
     rw [ite_eq_left rfl]
-    exact win hm hI ⟨off + 1, by rw [hent]; omega, z.pos, by rw [hal]; exact h1 z (by rw [hr0]; rfl), [],
-      by simp, by simp [hp]⟩ (hfall e' hI hnc (.inl hz0))
-  cases hfw : fwdJ X off oc od of
-  swap
-  · obtain ⟨hnz, hself, t, o, ht, ho, rfl⟩ := fwd_step hr hz0 hfw
-    obtain ⟨ho1, ho2⟩ := fwdOff_eq ho
+    have ha : AtPc (entOf A) (alOf A) e' (pc + 1) := by
+      rw [hpc, Nat.add_assoc]; exact atPc_of_lands hent hp (hl' hl)
+    exact win hm hI ha (hfall e' hI hnc (.inl hz0))
+  · obtain ⟨ho1, ho2⟩ := fwdOff_eq ho
     rw [hif t e.I.fp (hnz0 hnz) (hsome (hc.pcw od t ht) hdv) (hsome (hc.self of hself) hfv)]
-    exact win hm hI ⟨o, by rw [hent]; omega, z.pos, by rw [hal]; exact h2 (o, z) List.mem_cons_self, [],
-      by simp, by simp [hp]⟩ (.fwd hI hnc hins hz0 hself (.inl ht) ho2)
-  rcases hzc : z.cur with _ | ⟨s, ss⟩
-  · simp [insStep, jumpStep, hz0, hfw, headStep, hzc] at hr
+    have ha : AtPc (entOf A) (alOf A) e' t := by
+      rw [show t = X.entry + o by omega]; exact atPc_of_lands hent hp (hl' hl)
+    exact win hm hI ha (.fwd hI hnc hins hz0 hself (.inl ht) ho2)
   obtain ⟨vs, hwp⟩ := hE'.walk_pos
-  rw [hp, Zip.pos_head hzc] at hwp
+  rw [hp] at hwp
   cases s with
-  | atom a => simp [insStep, jumpStep, hz0, hfw, headStep, hzc] at hr
+  | atom a => exact hh.elim
   | ite c zb nb =>
-    obtain ⟨hloc, hself, t, cz, cn, o, ht, hcz, hcn, ho, rfl⟩ := ite_step hr hzc hz0 hfw
-    obtain ⟨e'', hm'', hI'', -, -, ha''⟩ := atPc_ite (P := P) (rd := rd) (Is := Is) hent hal hp hzc hcz hcn
-      (h1 _ rfl) (h2 _ List.mem_cons_self) D st
+    obtain ⟨hloc, hself, t, o, ht, ho, h1, h2⟩ := hh
+    obtain ⟨e'', hm'', hI'', -, -, ha''⟩ := atPc_ite (P := P) (rd := rd) (Is := Is) hent hp (hl' h1) (hl' h2) D st
     rw [walk_ite_cons] at hwp
     obtain ⟨es', -, hes'⟩ := pre_eq_ret hwp
     have hcell := hinK c (by rw [hes']; exact List.mem_cons_self)
     rw [hloc] at hcell
     obtain rfl := hsome hcell hcv
     rw [hσ] at ha''
-    have hnc'' : e''.nc = e.nc := (Move.nc_same hE' hm'' (by rw [hp, Zip.pos_head hzc]; intro _ _ _ _ h; cases h)).trans hnc
+    have hnc'' : e''.nc = e.nc := (Move.nc_same hE' hm'' (by rw [hp]; intro _ _ _ _ h; cases h)).trans hnc
     by_cases h0 : e.σ c = 0
     · rw [ite_eq_left h0] at ha''
       rw [ite_eq_left h0]
@@ -260,24 +254,20 @@ theorem stepRule_off (hP : ProgAl prog P A)
       exact fin e'' _ hm'' hI'' (by rw [show t = X.entry + o by omega]; exact ha'')
         (.fwd (hI''.trans hI) hnc'' hins hz0 hself (.inl ht) ho2)
   | match_ x arms =>
-    obtain ⟨a, ha⟩ : ∃ a, getF X.arms od = some a := by
-      cases ha : getF X.arms od
-      · simp [insStep, jumpStep, hz0, hfw, headStep, hzc, ha] at hr
-      · exact ⟨_, rfl⟩
-    obtain ⟨hnz, hself, hax, -⟩ := jump_match hr hzc hz0 hfw ha
+    obtain ⟨hnz, hself, a, ha, hax, harms⟩ := hh
     rw [walk_match_cons] at hwp
     obtain ⟨k, hk, hxk, hwa⟩ := walkArms_take arms 0 (seq_ne_stuck hwp)
-    obtain ⟨t, ht, hlt, c', hc', hat'⟩ := h3 oc od of x arms ss a rfl hzc hz0 hfw ha k hk
-    obtain ⟨e'', hm'', hI'', -, -, ha''⟩ := atPc_arm (P := P) (rd := rd) (Is := Is) hent hal hp hzc hk hwa hc' hat' D st
-    have hcell := hc.arm off oc od of hpc hins bs x arms (z.next ss).pos (by rw [hbs, Zip.pos_head hzc]) a ha hax k t
+    obtain ⟨t, ht, hlt, hl⟩ := harms k hk
+    obtain ⟨e'', hm'', hI'', -, -, ha''⟩ := atPc_arm (P := P) (rd := rd) (Is := Is) hent hp hk hwa (hl' hl) D st
+    have hcell := hc.arm off oc od of hpc hins bs x arms rest hbs hin a ha hax k t
       (by rw [← hσ, hxk, Nat.zero_add]) ht
     have hnc'' : e''.nc = e.nc :=
-      (Move.nc_same hE' hm'' (by rw [hp, Zip.pos_head hzc]; intro _ _ _ _ h; cases h)).trans hnc
+      (Move.nc_same hE' hm'' (by rw [hp]; intro _ _ _ _ h; cases h)).trans hnc
     rw [hif t e.I.fp (hnz0 hnz) (hsome hcell hdv) (hsome (hc.self of hself) hfv)]
     exact fin e'' _ hm'' hI'' (by rw [show t = X.entry + (t - X.entry) by omega]; exact ha'')
-      (.fwd (hI''.trans hI) hnc'' hins hz0 hself (.inr ⟨z, x, arms, ss, a, k, hz, hzc, ha, hax, hk, ht⟩) hlt)
+      (.fwd (hI''.trans hI) hnc'' hins hz0 hself (.inr ⟨x, arms, rest, a, k, hin, ha, hax, hk, ht⟩) hlt)
   | call f args rets =>
-    obtain ⟨hnz, s, t, c, o, hs, ht, hent', hc', ho, rfl⟩ := call_step hr hzc hz0 hfw
+    obtain ⟨hnz, s, t, o, hs, ht, hent', ho, hl⟩ := hh
     rw [walk_call_cons] at hwp
     obtain ⟨es', -, hes'⟩ := pre_eq_ret hwp
     have hcalls : calls e'.es = ⟨f, args, rets, true⟩ :: calls es' := by rw [hes']; rfl
@@ -286,10 +276,10 @@ theorem stepRule_off (hP : ProgAl prog P A)
       rfl hs
     rw [← hI, hkf] at hkfp
     obtain rfl := Option.some.inj hkfp
-    have hm'' : Move P rd Is (D, e' :: st) (D, Ent.enter P J fn :: e'.adv (z.next ss).pos 1 :: st) :=
-      .call (hp.trans (Zip.pos_head hzc)) hJ hk hkf hfJ
-    have ha'' := atPc_of_norm (e := e'.adv (z.next ss).pos 1) hent hal hc' rfl (h2 _ List.mem_cons_self)
-    have hnc'' : (e'.adv (z.next ss).pos 1).nc = e.nc + 1 := by
+    have hm'' : Move P rd Is (D, e' :: st) (D, Ent.enter P J fn :: e'.adv rest 1 :: st) :=
+      .call hp hJ hk hkf hfJ
+    have ha'' := atPc_of_lands (e := e'.adv rest 1) hent rfl (hl' hl)
+    have hnc'' : (e'.adv rest 1).nc = e.nc + 1 := by
       rw [← hnc]; exact Ent.adv_nc e' _ hes'
     obtain ⟨ho1, ho2⟩ := fwdOff_eq ho
     have htJ : entOf A J.t.name = t := by rw [hname]; exact hP.ent _ _ t f hE.find hent'
@@ -302,15 +292,15 @@ theorem stepRule_off (hP : ProgAl prog P A)
     · exact .push hI hnc'' hins (hcalls_e hcalls) hs ho2 (by rw [show s.r = X.entry + o by omega]; exact ha'') hJ
         (by rw [← hI, ← hnc]; exact hk) (by rw [← hI, ← hnc]; exact hkf) hfJ (memOf_of hk0)
   | callIf c f args =>
-    obtain ⟨hloc, t, ca, ht, hent', hca, rfl, hcase⟩ := callIf_step hr hzc hz0 hfw
+    obtain ⟨hloc, t, ht, hent', q, hq, hq1, hcase⟩ := hh
+    have h1 : Lands flowAtom (alOf A e'.I.t.name) (off + 1) rest := hl' ⟨q, hq, hq1⟩
     rw [walk_callIf_cons] at hwp
     obtain ⟨es', hwes, hes'⟩ := pre_eq_ret hwp
     have hcell := hinK c (by rw [hes']; exact List.mem_cons_self)
     rw [hloc] at hcell
     obtain rfl := hsome hcell hcv
-    have hlast : X.nextAt of = true → retNil ca.pos = true → calls es' = [] := fun _ hrn ↦ by
-      obtain ⟨as2, -, hpos2, -⟩ := normZ_pos _ hca
-      rw [retNil_eq hrn] at hpos2
+    have hlast : X.nextAt of = true → retNil q = true → calls es' = [] := fun _ hrn ↦ by
+      obtain ⟨as2, -, hpos2⟩ := tail_rest hq hrn
       rw [hpos2] at hwes
       exact calls_atoms_ret as2 hwes
     have hlen1 : calls es' = [] → (calls (e.pre ++ e.es)).length = e.nc + 1 := fun hnil ↦ by
@@ -324,10 +314,9 @@ theorem stepRule_off (hP : ProgAl prog P A)
       obtain ⟨k, -, hk, rv, hph⟩ := hE'.head_kid hcalls
       simp only [Bool.false_eq_true, ↓reduceIte] at hph
       obtain ⟨⟨f', σ', rfl⟩, -⟩ := hph
-      have hm'' : Move P rd Is (D, e' :: st) (D, e'.adv (z.next ss).pos 2 :: st) :=
-        .skip (hp.trans (Zip.pos_head hzc)) h0'
-      have ha'' := atPc_of_norm (e := e'.adv (z.next ss).pos 2) hent hal hca rfl (h1 _ rfl)
-      have hnc'' : (e'.adv (z.next ss).pos 2).nc = e.nc + 1 := by
+      have hm'' : Move P rd Is (D, e' :: st) (D, e'.adv rest 2 :: st) := .skip hp h0'
+      have ha'' := atPc_of_lands (e := e'.adv rest 2) hent rfl h1
+      have hnc'' : (e'.adv rest 2).nc = e.nc + 1 := by
         rw [← hnc]; exact Ent.adv_nc e' _ hes'
       rw [ite_eq_left h0]
       refine fin _ _ hm'' rfl (by rw [hpc]; exact ha'') ?_
@@ -342,8 +331,7 @@ theorem stepRule_off (hP : ProgAl prog P A)
     obtain ⟨J, hJ, fn, hk, hkf, hfJ, hname⟩ := hE'.callee_named hIs hcalls rfl
     have htJ : entOf A J.t.name = t := by rw [hname]; exact hP.ent _ _ t f hE.find hent'
     rcases hcase with ⟨hnx, hrn⟩ | ⟨-, s, hs, hsr⟩
-    · obtain ⟨as2, has2, hpos2, -⟩ := normZ_pos _ hca
-      rw [retNil_eq hrn] at hpos2
+    · obtain ⟨as2, has2, hpos2⟩ := tail_rest hq hrn
       have hnil := hlast hnx hrn
       obtain ⟨hfp0, kfp, hkfp, hq, hk0, hk1⟩ := hc.tail off oc od of hpc hins hnx _ vs0 hw0 e'.nc _
         (by rw [← hfull]; exact calls_at hcalls) rfl
@@ -351,7 +339,7 @@ theorem stepRule_off (hP : ProgAl prog P A)
       rw [← hI, hkf] at hkfp
       obtain rfl := Option.some.inj hkfp
       have hmv : Move P rd Is (D, e' :: st) (D, Ent.enter P J fn :: st) :=
-        .tail (hp.trans (Zip.pos_head hzc)) h0' ⟨as2, fun a ha ↦ flowAtom_pops (has2 a ha), hpos2⟩ hJ hk hkf hfJ
+        .tail hp h0' ⟨as2, has2, hpos2⟩ hJ hk hkf hfJ
       rw [hif t J.fp h0 (hsome (hc.pcw od t ht) hdv) (hsome hq hfv), ← htJ]
       rcases st with _ | ⟨e2, st2⟩
       · exact absurd h.linked.2.1 hfp0
@@ -365,10 +353,10 @@ theorem stepRule_off (hP : ProgAl prog P A)
         (by rw [← hfull]; exact calls_at hcalls) rfl hs
       rw [← hI, hkf] at hkfp
       obtain rfl := Option.some.inj hkfp
-      have hm'' : Move P rd Is (D, e' :: st) (D, Ent.enter P J fn :: e'.adv (z.next ss).pos 2 :: st) :=
-        .callIf (hp.trans (Zip.pos_head hzc)) h0' hJ hk hkf hfJ
-      have ha'' := atPc_of_norm (e := e'.adv (z.next ss).pos 2) hent hal hca rfl (h1 _ rfl)
-      have hnc'' : (e'.adv (z.next ss).pos 2).nc = e.nc + 1 := by
+      have hm'' : Move P rd Is (D, e' :: st) (D, Ent.enter P J fn :: e'.adv rest 2 :: st) :=
+        .callIf hp h0' hJ hk hkf hfJ
+      have ha'' := atPc_of_lands (e := e'.adv rest 2) hent rfl h1
+      have hnc'' : (e'.adv rest 2).nc = e.nc + 1 := by
         rw [← hnc]; exact Ent.adv_nc e' _ hes'
       rw [hif t J.fp h0 (hsome (hc.pcw od t ht) hdv) (hsome hq hfv), ← htJ]
       refine ⟨_, J.fp, _, rfl, ⟨h.track.moves (hm.trans (.single hm'')),
@@ -379,7 +367,7 @@ theorem stepRule_off (hP : ProgAl prog P A)
           (by rw [hsr]; exact ha'') hJ (by rw [← hI, ← hnc]; exact hk) (by rw [← hI, ← hnc]; exact hkf) hfJ
           (memOf_of hk0)
   | dispatch x fs args rets =>
-    obtain ⟨hnz, hod, s, c, o, hs, hst, hc', ho, rfl⟩ := dispatch_step hr hzc hz0 hfw
+    obtain ⟨hnz, hod, s, o, hs, hst, ho, hl⟩ := hh
     rw [walk_dispatch_cons] at hwp
     obtain ⟨i, hi, hpk⟩ := pick_take fs 0 (seq_ne_stuck hwp)
     rw [hpk, Out.seq] at hwp
@@ -390,10 +378,10 @@ theorem stepRule_off (hP : ProgAl prog P A)
       (by rw [← hfull]; exact calls_at hcalls) rfl hs
     rw [← hI, hkf] at hkfp
     obtain rfl := Option.some.inj hkfp
-    have hm'' : Move P rd Is (D, e' :: st) (D, Ent.enter P J fn :: e'.adv (z.next ss).pos 1 :: st) :=
-      .dispatch hi (hp.trans (Zip.pos_head hzc)) hpk hJ hk hkf hfJ
-    have ha'' := atPc_of_norm (e := e'.adv (z.next ss).pos 1) hent hal hc' rfl (h2 _ List.mem_cons_self)
-    have hnc'' : (e'.adv (z.next ss).pos 1).nc = e.nc + 1 := by
+    have hm'' : Move P rd Is (D, e' :: st) (D, Ent.enter P J fn :: e'.adv rest 1 :: st) :=
+      .dispatch hi hp hpk hJ hk hkf hfJ
+    have ha'' := atPc_of_lands (e := e'.adv rest 1) hent rfl (hl' hl)
+    have hnc'' : (e'.adv rest 1).nc = e.nc + 1 := by
       rw [← hnc]; exact Ent.adv_nc e' _ hes'
     obtain ⟨ho1, ho2⟩ := fwdOff_eq ho
     have hd := htg (by rw [hst]; exact hod)
@@ -407,7 +395,7 @@ theorem stepRule_off (hP : ProgAl prog P A)
     · exact .push hI hnc'' hins (hcalls_e hcalls) hs ho2 (by rw [show s.r = X.entry + o by omega]; exact ha'') hJ
         (by rw [← hI, ← hnc]; exact hk) (by rw [← hI, ← hnc]; exact hkf) hfJ (memOf_of hk0)
   | ret vs' =>
-    obtain ⟨rfl, hnz, hm0⟩ := ret_step hr hzc hz0 hfw
+    obtain ⟨hnz, hm0⟩ := hh
     rw [walk_ret_cons] at hwp
     have hes0 : e'.es = [] := (Out.ret.inj hwp).1.symm
     have hcl : (calls (e.pre ++ e.es)).length = e.nc := by
@@ -419,7 +407,7 @@ theorem stepRule_off (hP : ProgAl prog P A)
       rcases st with _ | ⟨e2, st2⟩
       · exact absurd (hc.bot h.linked.2.1) (by rw [hmain]; decide)
       obtain ⟨r0, hr0, hr1, hl⟩ := h.linked.pop
-      have hmv : Move P rd Is (D, e' :: e2 :: st2) (D, e2 :: st2) := move_ret hp hzc D (e2 :: st2)
+      have hmv : Move P rd Is (D, e' :: e2 :: st2) (D, e2 :: st2) := .ret hp
       rw [hif r0 e2.I.fp (hnz0 hnz) (by rw [← hr0]; exact (memOf_of hdv).symm)
         (by rw [← hr1]; exact (memOf_of hfv).symm)]
       exact ⟨r0, e2.I.fp, _, rfl, ⟨h.track.moves (hm.trans (.single hmv)), hl⟩,

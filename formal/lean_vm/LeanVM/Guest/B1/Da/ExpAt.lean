@@ -18,6 +18,7 @@ public import LeanVM.Guest.Memory.UniformF
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_expand__L»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `da_expand`, placed
@@ -121,12 +122,12 @@ theorem tl_b (x a b : E) (m : ℕ) : (x :: (List.replicate m 0 ++ [a, b])).getD 
     List.getElem?_append_right (by simp)]
   simp
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 set_option maxRecDepth 4000 in
 /-- **`da_expand` is complete, placed, within its frame**, its tree in its frame run, returned at
 its leaves, the factors `F`, powers `Z` and shifts `S` read at `g^cf`, `g^cz`, `g^cs`. -/
-theorem exp_completeAtFB {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem exp_completeAtFB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) {top D W : ℕ} (hok : expOk fn top D W = true)
     (hcok : expCOk top D W = true) (hD : D ≤ 7) (hDt : D ≤ top + 1)
     (hfit : cert f (.n (expB D + 1)) + 256 ≤ fs f) {Lin : Layout} {root : E} {cf cz cs : ℕ}
@@ -343,7 +344,7 @@ theorem blockAtoms_atoms : ∀ (as : List Atom) (vs : List V),
     rfl
 
 /-- **`exp_completeAtFB`, unplaced**: returning the run at its leaves (`expOut`). -/
-theorem exp_completeAtB {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem exp_completeAtB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) {top D W : ℕ} (hok : expOk fn top D W = true)
     (hcok : expCOk top D W = true) (hD : D ≤ 7) (hDt : D ≤ top + 1)
     (hfit : cert f (.n (expB D + 1)) + 256 ≤ fs f) {Lin : Layout} {root : E} {cf cz cs : ℕ}
@@ -360,8 +361,8 @@ theorem exp_completeAtB {f : String} {fn : Fn} (hf : coreProgram.find? f = some 
   ⟨n, Lown, rets, Lout, hn, ⟨_, ho⟩, hw, hd, fun rd hl hm => (hr rd hl hm).relAtInT⟩
 
 /-- `da_expand`'s run fits its frame, when every run fits its frame. -/
-theorem exp_fit {fs : String → ℕ} {cert : String → V → ℕ} (hrf : Lift.RunsFit fs cert)
-    {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) {top D W : ℕ}
+theorem exp_fit {fs : FnId → ℕ} {cert : FnId → V → ℕ} (hrf : Lift.RunsFit fs cert)
+    {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {top D W : ℕ}
     (hok : expOk fn top D W = true) (hD : D ≤ 7) : cert f (.n (expB D + 1)) + 256 ≤ fs f := by
   unfold expOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
@@ -393,8 +394,8 @@ theorem expTop_completeAtB (hrf : Lift.RunsFit fs cert) {Lin : Layout} {root : E
     (hS : ∀ rd, MemL rd Lin → ∀ d < 7, LoadHolds rd (gen ^ cs) (13 - d) (S (13 - d)))
     (hFr : ∀ n, 1 ≤ n → n < 2 ^ 7 → RegionL Lin (cf + n))
     (hZr : ∀ d < 7, RegionL Lin (cz + (13 - d))) (hSr : ∀ d < 7, RegionL Lin (cs + (13 - d))) :
-    CompleteAtDTB fs cert 16 "da_expand__L13_L7" Lin [root, gen ^ cf, gen ^ cz, gen ^ cs]
-      (expOut root F Z S 13 7) (fun _ => True) (fs "da_expand__L13_L7") :=
+    CompleteAtDTB fs cert 16 fn_idx% «da_expand__L13_L7» Lin [root, gen ^ cf, gen ^ cz, gen ^ cs]
+      (expOut root F Z S 13 7) (fun _ => True) (fs fn_idx% «da_expand__L13_L7») :=
   exp_completeAtB fs cert find_da_expand_L13_L7
     (by rw [Program.loop_of_find? find_da_expand_L13_L7]; decide +kernel) expTop_ok expTop_cok
     (by norm_num) (by norm_num) (exp_fit hrf find_da_expand_L13_L7 expTop_ok (by norm_num))
@@ -408,9 +409,9 @@ theorem expCell_completeAtFB (hrf : Lift.RunsFit fs cert) {Lin : Layout} {root :
     (hS : ∀ rd, MemL rd Lin → ∀ d < 7, LoadHolds rd (gen ^ cs) (6 - d) (S (6 - d)))
     (hFr : ∀ n, 1 ≤ n → n < 2 ^ 7 → RegionL Lin (cf + n))
     (hZr : ∀ d < 7, RegionL Lin (cz + (6 - d))) (hSr : ∀ d < 7, RegionL Lin (cs + (6 - d))) :
-    CompleteAtFB fs cert 16 "da_expand__L6_L7" (fun _ => Lin) [root, gen ^ cf, gen ^ cz, gen ^ cs]
-      (fun fp => expOutAt root F Z S 6 7 (fp + cert "da_expand__L6_L7" (.n (expB 7 + 1))))
-      (fs "da_expand__L6_L7") :=
+    CompleteAtFB fs cert 16 fn_idx% «da_expand__L6_L7» (fun _ => Lin) [root, gen ^ cf, gen ^ cz, gen ^ cs]
+      (fun fp => expOutAt root F Z S 6 7 (fp + cert fn_idx% «da_expand__L6_L7» (.n (expB 7 + 1))))
+      (fs fn_idx% «da_expand__L6_L7») :=
   exp_completeAtFB fs cert find_da_expand_L6_L7
     (by rw [Program.loop_of_find? find_da_expand_L6_L7]; decide +kernel) expCell_ok expCell_cok
     (by norm_num) (by norm_num) (exp_fit hrf find_da_expand_L6_L7 expCell_ok (by norm_num))

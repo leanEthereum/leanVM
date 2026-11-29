@@ -63,7 +63,7 @@ section
 
 variable {σ : Val}
 
-theorem pick_callOf {x : V} {args rets : List V} : ∀ (gs : List String) (j : ℕ), ∀ c ∈ calls (pick σ x args rets j gs).evs,
+theorem pick_callOf {x : V} {args rets : List V} : ∀ (gs : List FnId) (j : ℕ), ∀ c ∈ calls (pick σ x args rets j gs).evs,
     c.args = args ∧ c.rets = rets ∧ c.taken = true ∧ ∃ i, gs[i]? = some c.f ∧ σ x = ofK (addressOfIndex (j + i))
   | [], _, c, h => by simp [pick, Out.evs, calls] at h
   | g0 :: gs, j, c, h => by
@@ -284,34 +284,34 @@ end
 
 /-! ## The listed callees -/
 
-theorem calFind_spec {cs : List ℕ} {f : String} {m : ℕ} {lp : Bool} {en : Option (Option ℕ)} {t : ℕ}
+theorem calFind_spec {cs : List ℕ} {f : FnId} {m : ℕ} {lp : Bool} {en : Option (Option ℕ)} {t : ℕ}
     (h : calFind (calTbl cs) f = some (m, lp, en, t)) :
-    ∃ c ∈ cs, (coreOf c).name = f ∧ m = B2C.fsN c ∧ lp = (coreOf c).loop ∧ en = Res.endOfFn (coreOf c) ∧
+    ∃ c ∈ cs, (coreOf c).id = f ∧ m = B2C.fsN c ∧ lp = (coreOf c).loop ∧ en = Res.endOfFn (coreOf c) ∧
       t = B2C.tailN c := by
   unfold calFind at h
   obtain ⟨x, hx, hxe⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨hmem, hp⟩ := List.mem_of_find?_eq_some hx, List.find?_some hx
   obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hmem
-  simp only [nameEq_iff] at hp
+  replace hp := Nat.eq_of_beq_eq_true hp
   simp only [Prod.mk.injEq] at hxe
   obtain ⟨rfl, rfl, rfl, rfl⟩ := hxe
   exact ⟨c, hc, hp, rfl, rfl, rfl, rfl⟩
 
-/-- A listed callee's frame size and loop flag, by its name. -/
+/-- A listed callee's frame size and loop flag, by its index. -/
 theorem cal_facts {c : ℕ} (h1 : 1 ≤ c) (h2 : c < nFns) :
-    B2C.fs (coreOf c).name = B2C.fsN c ∧ coreProgram.find? (coreOf c).name = some (coreOf c) ∧
-      coreProgram.loop (coreOf c).name = (coreOf c).loop := by
+    B2C.fs (coreOf c).id = B2C.fsN c ∧ coreProgram.find? (coreOf c).id = some (coreOf c) ∧
+      coreProgram.loop (coreOf c).id = (coreOf c).loop := by
   obtain ⟨i, rfl, hi, hn, hfind, hcore, hfs, -⟩ := B2C.fn_of_idx (B2C.idxOf_coreOf h1 h2)
-  have hf' : coreProgram.find? (coreOf (i + 1)).name = some (coreOf (i + 1)) := by rw [hfind, hcore]
+  have hf' : coreProgram.find? (coreOf (i + 1)).id = some (coreOf (i + 1)) := by rw [hfind, hcore]
   exact ⟨hfs, hf', Program.loop_of_find? hf'⟩
 
 /-! ## A loop's block -/
 
 section
 
-variable {rd : Reader} {fs : String → ℕ} {P : Core.Program}
+variable {rd : Reader} {fs : FnId → ℕ} {P : Core.Program}
 
-theorem blockLast_snoc {lp : String → Bool} : ∀ (ks : List Tree) (k : Tree),
+theorem blockLast_snoc {lp : FnId → Bool} : ∀ (ks : List Tree) (k : Tree),
     Tree.blockLast fs lp (ks ++ [k]) = k.block fs lp
   | [], k => by simp only [List.nil_append, Tree.blockLast]
   | [k'], k => by simp only [List.cons_append, List.nil_append, Tree.blockLast]
@@ -321,7 +321,7 @@ theorem blockLast_snoc {lp : String → Bool} : ∀ (ks : List Tree) (k : Tree),
 
 /-- **A loop's run reaches its end, its block a frame per iteration and the tail**: `chain`, with
 the block. -/
-theorem chainB (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem chainB (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     {args rets : List E} {fn : Fn} {e : Option ℕ}, (Memory.Tree.node f σ bufs kids).total fs ≤ n →
     (Memory.Tree.node f σ bufs kids).Valid P rd args rets → P.find? f = some fn →
     loopShape fn e = some (loopBody fn) → P.loop f = true →
@@ -341,7 +341,7 @@ theorem chainB (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : String} {σ : Val}
     obtain ⟨p0, prest, c, i', es1, hps, -, hes, hi, hc⟩ := Res.loop_path hs hw hh
     subst hes
     rw [Res.loop_calls] at hk
-    have hname : fn.name = f := fn_name_of_find hf
+    have hname : fn.id = f := fn_name_of_find hf
     have htk : fs f + Tree.totalKids fs kids + bufs.sum = (Memory.Tree.node f σ bufs kids).total fs :=
       (total_node f σ bufs kids).symm
     have h1 := hfs f
@@ -486,8 +486,8 @@ theorem path_holds {r : Ref} (hr : r.Ok) {pc fp : ℕ} {done : List Pop} {e : En
     exact hh _ hmem
   · rw [ht] at hph; cases hph
 
-theorem armsFit_spec {tbl : List (String × ℕ × Bool × Option (Option ℕ) × ℕ)} {sizes : List ℕ} :
-    ∀ (fs : List String) (j0 : ℕ), armsFit tbl sizes fs j0 = true → ∀ {i : ℕ} {f : String}, fs[i]? = some f →
+theorem armsFit_spec {tbl : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ)} {sizes : List ℕ} :
+    ∀ (fs : List FnId) (j0 : ℕ), armsFit tbl sizes fs j0 = true → ∀ {i : ℕ} {f : FnId}, fs[i]? = some f →
       ∃ m ep, calFind tbl f = some (m, false, ep) ∧ sizes[j0 + i]? = some m
   | [], _, _, i, f, hi => by simp at hi
   | f0 :: fs, j0, h, i, f, hi => by
@@ -617,7 +617,7 @@ theorem frameSize_alignA : FrameSize alignA := by
   obtain ⟨hkn, hkt, hkp⟩ := Res.kidsValid_at hkv hc (List.getElem?_eq_getElem hlt)
   have hcs' := fun c' hc' ↦ hcs c' hc'
   -- the facts of a listed callee
-  have cal : ∀ {f m lp en t}, calFind (calTbl cs) f = some (m, lp, en, t) → ∃ c', (coreOf c').name = f ∧
+  have cal : ∀ {f m lp en t}, calFind (calTbl cs) f = some (m, lp, en, t) → ∃ c', (coreOf c').id = f ∧
       B2C.fs f = m ∧ coreProgram.find? f = some (coreOf c') ∧ coreProgram.loop f = lp ∧
       en = Res.endOfFn (coreOf c') ∧ B2C.fs (Memory.tailKey f) = t := fun h0 ↦ by
     obtain ⟨c', hc', hn, hm, hl, he, ht⟩ := calFind_spec h0
@@ -684,7 +684,7 @@ theorem frameSize_alignA : FrameSize alignA := by
           have he2 := endCur_chain (A := alignA) hr st e s.pc s.fp htr.track.ents htr.linked hch
           have h28 := le_two_pow_logMem (r.T.total B2C.fs)
           have h2k : 2 ^ r.κ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hκ
-          have hK := endOfFn_lt hen'
+          have hK := Res.endOfFn_lt hen'
           have hmK : e0 + m' = K := gpow_inj (by unfold Ref.κ at h2k; omega) (by omega) (ofK_injective hend')
           rw [hblk, hfsf, htl]
           show m = m' * k' + t

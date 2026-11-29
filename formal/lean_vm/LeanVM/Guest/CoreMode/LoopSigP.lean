@@ -78,7 +78,7 @@ theorem passOf_spec : ∀ {args : List V} {b o : ℕ}, o ∈ passOf args b →
     · obtain ⟨k, rfl, hk⟩ := passOf_spec h
       exact ⟨k + 1, by omega, by rw [show b + (k + 1) = b + 1 + k by omega]; simpa using hk⟩
 
-theorem tailPass_spec {body pre : List Stmt} {c : V} {f : String} {args : List V}
+theorem tailPass_spec {body pre : List Stmt} {c : V} {f : FnId} {args : List V}
     (hb : body = pre ⧺ [.callIf c f args, .ret []]) {o : ℕ} (h : o ∈ tailPass body) :
     ∃ k, o = 2 + k ∧ args[k]? = some (V.n k) := by
   subst hb

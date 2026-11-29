@@ -10,8 +10,10 @@ module
 public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.EndExecAReady
 public import LeanVM.Guest.Memory.Scope
-public import LeanVM.Guest.Checked
+public import LeanVM.Guest.Checked.PowTree
 public import LeanVM.Guest.B1.Placement.Common
+public import LeanVM.Guest.B1.Whir.Finish
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Dynamic sizes are powers of `g`
@@ -50,7 +52,7 @@ def MemNz (rd : Reader) : Prop :=
     ofK (addressOfIndex m) = x * y → LoadHolds rd y 0 t2 → ∃ e ≤ m, x = ofK (addressOfIndex e)
 
 /-- **The listed words of a node** (`Res.nzUp`), among its arguments then its returns, are `NZ`. -/
-def UpOk (f : String) (args rets : List E) : Prop :=
+def UpOk (f : FnId) (args rets : List E) : Prop :=
   ∀ c ∈ nzUp, c.1 = f → ∀ w, (args ++ rets)[c.2]? = some w → NZ w
 
 /-- **The carried parameters of an instance** (`Res.carriedNz`) are `NZ`. -/
@@ -524,10 +526,10 @@ end
 
 /-! ## The listed words of a valid tree -/
 
-theorem call_mem_calls {es : List Ev} {g : String} {args rets : List V} (h : Ev.call g args rets ∈ es) :
+theorem call_mem_calls {es : List Ev} {g : FnId} {args rets : List V} (h : Ev.call g args rets ∈ es) :
     (⟨g, args, rets, true⟩ : Call) ∈ calls es := mem_calls_of_call h
 
-theorem carryNzG_of {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) : carryNzG fn = true :=
+theorem carryNzG_of {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) : carryNzG fn = true :=
   carryNz_all fn (List.mem_of_find?_eq_some hf)
 
 section
@@ -539,7 +541,7 @@ mutual
 theorem up_valid (hrd : MemNz rd) :
     ∀ (t : Tree) {args rets : List E}, t.Valid coreProgram rd args rets → UpOk t.name args rets
   | .node f σ _ kids, args, rets, ⟨fn, hf, hp, es, vs, hw, hr, hes, hk⟩ => by
-    have hname : fn.name = f := fn_name_of_find hf
+    have hname : fn.id = f := fn_name_of_find hf
     have hG := carryNzG_of hf
     simp only [carryNzG, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq] at hG
     have hupc : ∀ ctx : List Ev, (∀ x ∈ ctx, x ∈ es) → UpCtx σ ctx := fun ctx hctx g a r hg ↦
@@ -611,9 +613,9 @@ theorem ref_memNz (hr : r.Ok) : MemNz r.img.read := by
 
 /-- The values `kvNz` lists of an honest instance are `NZ`, given its carried parameters. -/
 theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hQ : CarryNzQ I) : ∀ u ∈ kvNz fn, NZ (σ u) := by
-  have hname : fn.name = f := fn_name_of_find hf
+  have hname : fn.id = f := fn_name_of_find hf
   intro u hu
   -- what its own body pins
   have hown : ∀ u, ownChk fn u = true → NZ (σ u) := by
@@ -702,13 +704,14 @@ theorem carryNzQ_step (hr : r.Ok) :
   rw [← hav]
   exact hpin a hs'
 
+set_option maxRecDepth 4000 in
 /-- **The carried parameters at every honest instance.** -/
 theorem carryNzQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CarryNzQ J := by
   refine insts_all hr (carryNzQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt fn _ c hc hcf
   have hn := hm _ _ _ _ hJt
   subst hn
-  have : ∀ c ∈ carriedNz, c.1 ≠ "main" := by decide
+  have : ∀ c ∈ carriedNz, c.1 ≠ fn_idx% «main» := by decide
   exact absurd hcf (this c hc)
 
 end

@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 
 /-- **`RelIn` from a derivation by `C`**: along the walk of a valuation satisfying the body, the
 loads in `R` and the calls entered `RelIn R`. -/
-theorem relIn_of_sem {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : String} {fn : Fn}
+theorem relIn_of_sem {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : FnId} {fn : Fn}
     {args rets : List E} (hf : coreProgram.find? f = some fn) (hsem : fn.Sem C rd args rets)
     (H : ∀ σ, fn.params.map σ = args →
       Stmt.HoldsList C rd σ fn.body False (fun rs ↦ rs = rets) → ∀ es vs,
@@ -53,7 +53,7 @@ theorem relIn_of_sem {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : String}
 
 /-- **`RelIn` of a flat body**, from a derivation by `C`: for a valuation satisfying the body,
 its dispatches name callees, its loads lie in `R` and its calls entered load from `R`. -/
-theorem relIn_of_flat {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : String} {fn : Fn}
+theorem relIn_of_flat {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : FnId} {fn : Fn}
     {pre : List Stmt} {vs : List V} {args rets : List E} (hf : coreProgram.find? f = some fn)
     (hb : fn.body = pre ⧺ [.ret vs]) (hfl : pre.all Stmt.flat = true)
     (hsem : fn.Sem C rd args rets)
@@ -79,7 +79,7 @@ theorem relIn_of_flat {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : String
   exact hld q hq
 
 /-- `relIn_of_flat` from `Program.Rel`. -/
-theorem relIn_of_flatRel {rd : Reader} {R : ℕ → Prop} {f : String} {fn : Fn}
+theorem relIn_of_flatRel {rd : Reader} {R : ℕ → Prop} {f : FnId} {fn : Fn}
     {pre : List Stmt} {vs : List V} {args rets : List E} (hf : coreProgram.find? f = some fn)
     (hb : fn.body = pre ⧺ [.ret vs]) (hfl : pre.all Stmt.flat = true)
     (h : coreProgram.Rel rd f args rets)

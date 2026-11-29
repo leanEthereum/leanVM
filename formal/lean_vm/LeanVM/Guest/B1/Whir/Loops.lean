@@ -52,7 +52,7 @@ theorem allOk_mono {C C' : CallRel} (hC : CallRel.Le C C') {σ : Val} {ss : List
 
 /-- **A flat loop, soundly**: from the loop's relation at `g^k`, the loop ends at `g^m`, `m > k`,
 first reached there, and the body's meaning `B` holds at every `g^j`, `k ≤ j < m`. -/
-theorem loop_sound_flat {f : String} {fn : Fn} (hf : P.find? f = some fn)
+theorem loop_sound_flat {f : FnId} {fn : Fn} (hf : P.find? f = some fn)
     {A : List Stmt} (hflat : A.all Stmt.flat = true) {c : ℕ} {args : List V}
     (hb : fn.body = A ⧺ [.callIf (.n c) f args, .ret []]) {N : E} {rest : List E}
     {B : E → Prop}
@@ -93,7 +93,7 @@ theorem loop_sound_flat {f : String} {fn : Fn} (hf : P.find? f = some fn)
 
 /-- **A loop entered from `1` behind its guard `1 + g^n`** (`0 < n < ord g`) ran its body at
 every `g^j`, `j < n`. -/
-theorem loop_guarded {f : String} {N : E} {rest : List E} {B : E → Prop} {n : ℕ} (hn0 : 0 < n)
+theorem loop_guarded {f : FnId} {N : E} {rest : List E} {B : E → Prop} {n : ℕ} (hn0 : 0 < n)
     (hn : n < ordG) (hN : N = gen ^ n)
     (hloop : ∀ k, P.Rel rd f (gen ^ k :: N :: rest) [] →
       ∃ m, k < m ∧ N = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ N) ∧
@@ -120,7 +120,7 @@ theorem loop_guarded {f : String} {N : E} {rest : List E} {B : E → Prop} {n : 
 
 /-- **A loop entered at `g^e` behind its guard `g^e + g^n`** (`e < n < ord g`) ran its body at
 every `g^j`, `e ≤ j < n`. -/
-theorem loop_guarded_from {f : String} {N : E} {rest : List E} {B : E → Prop} {e n : ℕ}
+theorem loop_guarded_from {f : FnId} {N : E} {rest : List E} {B : E → Prop} {e n : ℕ}
     (hen : e < n) (hn : n < ordG) (hN : N = gen ^ n)
     (hloop : ∀ k, P.Rel rd f (gen ^ k :: N :: rest) [] →
       ∃ m, k < m ∧ N = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ N) ∧
@@ -150,7 +150,7 @@ def osLoopTailA (k : ℕ) : List Stmt :=
   [osCst k (gw 1), osMul (k + 1) 0 k, osAdd (k + 2) (k + 1) 1, osCst (k + 3) (gw 1),
     osMul (k + 4) 0 (k + 3)]
 
-theorem osLoopTail_split (name : String) (n k : ℕ) :
+theorem osLoopTail_split (name : FnId) (n k : ℕ) :
     osLoopTail name n k = osLoopTailA k ⧺
       [.callIf (.n (k + 2)) name (.n (k + 4) :: (List.range (n - 1)).map fun i ↦ .n (i + 1)),
         .ret []] := rfl

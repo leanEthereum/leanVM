@@ -10,6 +10,7 @@ module
 public import Statement.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
+public import LeanVM.GetElemDecide
 import Mathlib.Tactic.LinearCombination
 
 /-!

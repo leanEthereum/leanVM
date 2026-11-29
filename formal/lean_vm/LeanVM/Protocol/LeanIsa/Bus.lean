@@ -365,8 +365,8 @@ theorem opTable_component (w : EnsembleWitness (leanIsaEnsemble prog κ)) (j : F
 
 /-- Every message coordinate of an opcode table reads within its width. -/
 theorem opcode_withinWidth : ∀ j : Fin 6, ∀ ai ∈ (opcodeComponent j).rowOperations.interactions,
-    ∀ e ∈ ai.msg.toList, e.WithinWidth (opcodeComponent j).width := by
-  decide +kernel
+    ∀ e ∈ ai.msg.toList, e.WithinWidth (opcodeComponent j).width :=
+  fun j ai hai e he ↦ ((opcodeOk j).2.1 ai hai e he).2
 
 /-- The tuples of two lists side by side. -/
 private theorem tuplesOn_append (l₁ l₂ : List (Interaction K)) (side : Side) :

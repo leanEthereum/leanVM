@@ -25,7 +25,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-variable {P : Core.Program} {rd : Reader} {Q : String → Val → Prop}
+variable {P : Core.Program} {rd : Reader} {Q : FnId → Val → Prop}
 
 /-- **The callees of a valid node satisfy `Every Q`** when each entered one's predicate gives it. -/
 theorem everyKids_of_kidsT {σ : Val} : ∀ {cs : List Call} {Ts : List (Tree → Prop)} {ks : List Tree},
@@ -48,7 +48,7 @@ theorem everyKids_of_kidsT {σ : Val} : ∀ {cs : List Call} {Ts : List (Tree �
 
 /-- **A valid node of honest shape satisfies `Every Q`**: its own `Q f σ`, each entered callee's predicate giving
 `Every Q` on its valid trees. -/
-theorem _root_.LeanVM.Guest.Budget.NodeHonest.every {f : String} {Qh : Val → Prop} {cs : Val → List Call}
+theorem _root_.LeanVM.Guest.Budget.NodeHonest.every {f : FnId} {Qh : Val → Prop} {cs : Val → List Call}
     {bs : Val → List ℕ} {Ts : List (Tree → Prop)} {t : Tree} {args rets : List E}
     (h : Budget.NodeHonest P f Qh cs bs Ts t) (hv : t.Valid P rd args rets)
     (hq : ∀ σ bufs ks, (Tree.node f σ bufs ks).Valid P rd args rets → Q f σ)
@@ -61,7 +61,7 @@ theorem _root_.LeanVM.Guest.Budget.NodeHonest.every {f : String} {Qh : Val → P
   exact Tree.every_node.mpr ⟨hq σ _ ks hv, everyKids_of_kidsT hkv hl hT (hE σ hQ)⟩
 
 /-- **A node whose function's computed hints are pinned by the next atom is exact**, on every reader. -/
-theorem exactAt_of_body {f : String} {fn : Fn} (hf : P.find? f = some fn)
+theorem exactAt_of_body {f : FnId} {fn : Fn} (hf : P.find? f = some fn)
     (hpin : Stmt.blockNextOk isComputed pinsInverse fn.body = true) {σ : Val} {bufs : List ℕ} {ks : List Tree}
     {args rets : List E} (hv : (Tree.node f σ bufs ks).Valid P rd args rets) (rd' : Reader) :
     ExactAt P rd' f σ := by

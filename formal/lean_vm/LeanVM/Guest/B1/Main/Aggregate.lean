@@ -355,7 +355,7 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
   -- the absorbing loop
   have L25 : ∀ c < m, L25Step rd (σ (.n (val% «aggregate_claims» "absorb"))) (σ (.n (val% «aggregate_claims» "child_fresh"))) (σ (.n (val% «aggregate_claims» "fresh_row"))) (σ (.n (val% «aggregate_claims» "child_carried"))) (σ (.n (val% «aggregate_claims» "carried_row")))
       (σ (.n (val% «aggregate_claims» "child_pi"))) (gen ^ c) :=
-    loop_sound (f := name% «aggregate_claims_loop0»)
+    loop_sound (f := fn_idx% «aggregate_claims_loop0»)
       (ps := [σ (.n (val% «aggregate_claims» "n_children_g")), σ (.n (val% «aggregate_claims» "absorb")), σ (.n (val% «aggregate_claims» "child_fresh")), σ (.n (val% «aggregate_claims» "fresh_row")), σ (.n (val% «aggregate_claims» "child_carried")), σ (.n (val% «aggregate_claims» "carried_row")), σ (.n (val% «aggregate_claims» "child_pi"))])
       (by unfold ordG; omega) hN
       (fun y hy => by
@@ -491,7 +491,7 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
   -- the records
   have L26 : ∀ c < m, L26Step rd (σ (.n (val% «aggregate_claims» "bc_chain"))) (σ (.n (val% «aggregate_claims» "fresh_row"))) (σ (.n (val% «aggregate_claims» "carried_row"))) (σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]")) * σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]")))
       (σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))) (gen ^ c) := by
-    have h := loop_sound (f := name% «aggregate_claims_loop1»)
+    have h := loop_sound (f := fn_idx% «aggregate_claims_loop1»)
       (ps := [σ (.n (val% «aggregate_claims» "n_children_g")), σ (.n (val% «aggregate_claims» "bc_chain")), σ (.n (val% «aggregate_claims» "fresh_row")), σ (.n (val% «aggregate_claims» "carried_row")), σ (.n (val% «aggregate_claims» "lam_sq")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))])
       (B := fun x => L26Step rd (σ (.n (val% «aggregate_claims» "bc_chain"))) (σ (.n (val% «aggregate_claims» "fresh_row"))) (σ (.n (val% «aggregate_claims» "carried_row"))) (σ (.n (val% «aggregate_claims» "lam_sq"))) (σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))) x)
       (by unfold ordG; omega) hN
@@ -519,7 +519,7 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
   -- the weight
   have L27 : ∀ c < m, L27Step rd (σ (.n (val% «aggregate_claims» "fresh_row"))) (σ (.n (val% «aggregate_claims» "carried_row"))) (σ (.n (val% «aggregate_claims» "bc_point1"))) (σ (.n (val% «aggregate_claims» "bc_chain"))) (σ (.n (val% «aggregate_claims» "bc_wsum")))
       (σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))) (gen ^ c) :=
-    loop_sound (f := name% «aggregate_claims_loop2»)
+    loop_sound (f := fn_idx% «aggregate_claims_loop2»)
       (ps := [σ (.n (val% «aggregate_claims» "n_children_g")), σ (.n (val% «aggregate_claims» "fresh_row")), σ (.n (val% «aggregate_claims» "carried_row")), σ (.n (val% «aggregate_claims» "bc_point1")), σ (.n (val% «aggregate_claims» "bc_chain")), σ (.n (val% «aggregate_claims» "bc_wsum")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))])
       (by unfold ordG; omega) hN
       (fun y hy => by

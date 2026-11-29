@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.LoopEntry
+public import LeanVM.Guest.Memory.LoopPath
 
 /-!
 # A loop's counter on a valid tree
@@ -29,18 +30,11 @@ open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-- A loop helper's end at valuation `σ`: its second parameter, or the constant `g^e`. -/
-def endVal (σ : Val) (fn : Fn) : Option ℕ → E
-  | some e => ofK (addressOfIndex e)
-  | none => match fn.params with
-    | _ :: p1 :: _ => σ p1
-    | _ => 0
-
-/-- **What the check gives of a program's functions**: a loop helper is named so and has its shape
+/-- **What the check gives of a program's functions**: a loop helper is among `isLoop` and has its shape
 at an end, its body without the tail passing `entL`; another function's body passes `entL`. -/
 structure ProgOk (P : Core.Program) : Prop where
   loop : ∀ f fn, P.find? f = some fn → fn.loop = true →
-    isLoopName f = true ∧ ∃ e, endOfFn fn = some e ∧ loopShape fn e = some (loopBody fn) ∧
+    isLoop f = true ∧ ∃ e, endOfFn fn = some e ∧ loopShape fn e = some (loopBody fn) ∧
       entL true [] (loopBody fn) = true
   body : ∀ f fn, P.find? f = some fn → fn.loop = false → entL false [] fn.body = true
 
@@ -70,48 +64,12 @@ theorem kidsValid_snoc {P : Core.Program} {rd : Reader} {σ : Val} {c : Call} :
 theorem calls_append (es es' : List Ev) : calls (es ++ es') = calls es ++ calls es' := by
   simp [calls, List.filterMap_append]
 
-theorem totalKids_snoc {fs : String → ℕ} (ks : List Tree) (k : Tree) :
+theorem totalKids_snoc {fs : FnId → ℕ} (ks : List Tree) (k : Tree) :
     k.total fs ≤ Tree.totalKids fs (ks ++ [k]) := by
   rw [totalKids_eq_sum, List.map_append, List.sum_append]; simp
 
-/-- **A loop helper's path**: its events those of its body without the tail, the tail's guard,
-then its tail call, entered unless the next counter meets the end. -/
-theorem loop_path {rd : Reader} {σ : Val} {fn : Fn} {e : Option ℕ} (hs : loopShape fn e = some (loopBody fn))
-    {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : HoldsAll rd σ es) :
-    ∃ p0 prest c i' es1, fn.params = p0 :: prest ∧ walk σ (loopBody fn) = .fall es1 ∧
-      es = es1 ++ [.inK c, if σ c = 0 then .skip fn.name (i' :: prest) else .call fn.name (i' :: prest) []] ∧
-      σ i' = σ p0 * ofK (addressOfIndex 1) ∧ σ c = σ p0 * ofK (addressOfIndex 1) + endVal σ fn e := by
-  obtain ⟨c, i', p0, prest, hps, hb, hnr, hst, x, y, hd, hxy⟩ := loopShape_spec hs
-  rw [hb, walk_append] at hw
-  rcases walk_noRet (σ := σ) (loopBody fn) hnr with ⟨es1, h1⟩ | h1
-  · rw [h1] at hw
-    simp only [walk, walk1, Out.seq, Out.pre, List.append_nil] at hw
-    have hes : es = es1 ++ [.inK c, if σ c = 0 then .skip fn.name (i' :: prest) else .call fn.name (i' :: prest) []] := by
-      cases hw; simp
-    have hh1 : HoldsAll rd σ es1 := fun ev hev ↦ hh ev (by rw [hes]; exact List.mem_append_left _ hev)
-    have hi := isStep_val hnr h1 hh1 hst
-    have hc : σ c = σ x + σ y := defAtom_holds hnr h1 hh1 hd
-    have hend : ∀ z, isEnd (loopBody fn) prest.head? e z = true → σ z = endVal σ fn e := fun z hz ↦ by
-      obtain ⟨hn, hs'⟩ := isEnd_val hnr h1 hh1 hz
-      cases e with
-      | none =>
-        have := hn rfl
-        simp only [endVal, hps]
-        cases prest with
-        | nil => cases this
-        | cons p1 _ => simp only [List.head?_cons, Option.some.injEq] at this; rw [this]
-      | some e => exact hs' e rfl
-    refine ⟨p0, prest, c, i', es1, hps, h1, hes, hi, ?_⟩
-    rcases hxy with ⟨hx, hy⟩ | ⟨hy, hx⟩
-    · rw [hc, isStep_val hnr h1 hh1 hx, hend y hy]
-    · rw [hc, isStep_val hnr h1 hh1 hy, hend x hx, add_comm]
-  · rw [h1] at hw; simp [Out.seq] at hw
-
-theorem char2_eq {a b : E} (h : a + b = 0) : a = b := by
-  rw [add_eq_zero_iff_eq_neg, CharTwo.neg_eq] at h; exact h
-
 /-- The frames a loop helper's path sets up: those of its body without the tail, then its tail call. -/
-theorem loop_calls {σ : Val} {f : String} {c i' : V} {prest : List V} {es1 : List Ev} :
+theorem loop_calls {σ : Val} {f : FnId} {c i' : V} {prest : List V} {es1 : List Ev} :
     calls (es1 ++ [.inK c, if σ c = 0 then .skip f (i' :: prest) else .call f (i' :: prest) []]) =
       calls es1 ++ [⟨f, i' :: prest, [], decide (σ c ≠ 0)⟩] := by
   rw [calls_append]
@@ -120,11 +78,11 @@ theorem loop_calls {σ : Val} {f : String} {c i' : V} {prest : List V} {es1 : Li
 
 section
 
-variable {rd : Reader} {fs : String → ℕ} {P : Core.Program}
+variable {rd : Reader} {fs : FnId → ℕ} {P : Core.Program}
 
 /-- **A loop's run, its frames counted**: a valid tree of a loop helper of its shape at counter `i`
 makes `m` iterations, `1 ≤ m`, `m` frames within its words, `i·g^m` its end. -/
-theorem chainF (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem chainF (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     {args rets : List E} {fn : Fn} {e : Option ℕ}, (Memory.Tree.node f σ bufs kids).total fs ≤ n →
     (Memory.Tree.node f σ bufs kids).Valid P rd args rets → P.find? f = some fn →
     loopShape fn e = some (loopBody fn) →
@@ -143,7 +101,7 @@ theorem chainF (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : String} {σ : Val}
     obtain ⟨p0, prest, c, i', es1, hps, -, hes, hi, hc⟩ := loop_path hs hw hh
     subst hes
     rw [loop_calls] at hk
-    have hname : fn.name = f := fn_name_of_find hf
+    have hname : fn.id = f := fn_name_of_find hf
     have htk : fs f + Tree.totalKids fs kids + bufs.sum = (Memory.Tree.node f σ bufs kids).total fs :=
       (total_node f σ bufs kids).symm
     have h1 := hfs f
@@ -181,7 +139,7 @@ theorem chainF (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : String} {σ : Val}
       · exact hkv.elim
 
 /-- **A loop's run reaches its end**: as `chainF`, `m` at most the tree's words. -/
-theorem chain (hfs : ∀ f, 1 ≤ fs f) (n : ℕ) {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem chain (hfs : ∀ f, 1 ≤ fs f) (n : ℕ) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     {args rets : List E} {fn : Fn} {e : Option ℕ} (htot : (Memory.Tree.node f σ bufs kids).total fs ≤ n)
     (hv : (Memory.Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn)
     (hs : loopShape fn e = some (loopBody fn)) :
@@ -191,13 +149,13 @@ theorem chain (hfs : ∀ f, 1 ≤ fs f) (n : ℕ) {f : String} {σ : Val} {bufs 
   exact ⟨m, p0, prest, hps, hm1, (Nat.le_mul_of_pos_right m (hfs f)).trans hm2, hm⟩
 
 /-- **A loop's counter fits**: a power `g^e`, `e` and the subtree's words at most `B`. -/
-def CtrOk (P : Core.Program) (fs : String → ℕ) (B : ℕ) (t : Tree) : Prop :=
+def CtrOk (P : Core.Program) (fs : FnId → ℕ) (B : ℕ) (t : Tree) : Prop :=
   ∀ f σ bufs kids fn, t = .node f σ bufs kids → P.find? f = some fn → fn.loop = true →
     ∃ p0 prest e, fn.params = p0 :: prest ∧ σ p0 = ofK (addressOfIndex e) ∧ e + t.total fs ≤ B
 
 /-- A call of a loop helper starts at a power `g^e` with `e + T0 ≤ B + 1`. -/
 def CallOk (σ : Val) (B T0 : ℕ) (c : Call) : Prop :=
-  isLoopName c.f = true → ∃ a rest e, c.args = a :: rest ∧ σ a = ofK (addressOfIndex e) ∧ e + T0 ≤ B + 1
+  isLoop c.f = true → ∃ a rest e, c.args = a :: rest ∧ σ a = ofK (addressOfIndex e) ∧ e + T0 ≤ B + 1
 
 theorem callOk_start {σ : Val} {B T0 : ℕ} (hT : T0 + 1 ≤ B) {ev : Ev} (h : EntryEv σ ev) {c : Call}
     (hc : ev.call? = some c) : CallOk σ B T0 c := fun hl ↦ by
@@ -207,7 +165,7 @@ theorem callOk_start {σ : Val} {B T0 : ℕ} (hT : T0 + 1 ≤ B) {ev : Ev} (h : 
   · exact ⟨a, rest, 1, ha, hs, by omega⟩
 
 /-- **The calls of a valid node's path start their loops within `B`.** -/
-theorem calls_ok (hP : ProgOk P) {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+theorem calls_ok (hP : ProgOk P) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
     {B : ℕ} (hf : P.find? f = some fn) (hC : CtrOk P fs B (.node f σ bufs kids))
     (hB : (Memory.Tree.node f σ bufs kids).total fs + 1 ≤ B) {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) (hh : HoldsAll rd σ es) :
@@ -235,14 +193,14 @@ theorem calls_ok (hP : ProgOk P) {f : String} {σ : Val} {bufs : List ℕ} {kids
       obtain ⟨rfl, rfl⟩ := List.cons.inj hps'
       exact ⟨i', prest, e0 + 1, rfl, by rw [hi, h0, ofK_gpow_add], by omega⟩
 
-theorem kid_total_lt (hfs : ∀ f, 1 ≤ fs f) {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {k : Tree}
+theorem kid_total_lt (hfs : ∀ f, 1 ≤ fs f) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {k : Tree}
     (hk : k ∈ kids) : k.total fs + 1 ≤ (Memory.Tree.node f σ bufs kids).total fs := by
   rw [total_node, totalKids_eq_sum]
   have := List.le_sum_of_mem (List.mem_map_of_mem (f := Tree.total fs) hk)
   have := hfs f
   omega
 
-variable {lp : String → Bool} {H : Inst → ℕ → E × E}
+variable {lp : FnId → Bool} {H : Inst → ℕ → E × E}
 
 mutual
 /-- **Every loop instance's counter fits**, on a valid tree whose functions pass the check. -/

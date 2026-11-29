@@ -17,6 +17,7 @@ public import LeanVM.Guest.B1.Common.Sponge
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`: the interface
@@ -73,12 +74,12 @@ def PadWeightOut (τ : ℕ) (rd : Reader) : List E → List E → Prop
 /-- **`padding_weight`** computes `paddingWeight`: soundness. -/
 def padding_weight_SpecP (P : Program) : Prop :=
   ∀ n < 31, ∀ rd args rets,
-    P.Rel rd (lName "padding_weight" n) args rets → PadWeightOut n rd args rets
+    P.Rel rd (lName paddingWeightS n) args rets → PadWeightOut n rd args rets
 
 /-- The converse, for completeness: every outcome is a relation's. -/
 def padding_weight_complete_SpecP (P : Program) : Prop :=
   ∀ n < 31, ∀ rd args rets,
-    PadWeightOut n rd args rets → P.Rel rd (lName "padding_weight" n) args rets
+    PadWeightOut n rd args rets → P.Rel rd (lName paddingWeightS n) args rets
 
 /-! ## The layout -/
 
@@ -278,7 +279,7 @@ def TablesOut (bytecode : List K) (pi : Digest) (logMem : ℕ) (weights point va
 def verify_tables_SpecP (P : Program) (bytecode : List K) (rd : Reader) : Prop :=
   ∀ pi logMem weights point values args rets,
     TablesPre pi logMem weights point values rd args →
-    P.Rel rd "verify_tables" args rets →
+    P.Rel rd fn_idx% «verify_tables» args rets →
       TablesOut bytecode pi logMem weights point values rd args rets
 
 end

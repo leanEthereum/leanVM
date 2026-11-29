@@ -49,10 +49,10 @@ theorem holds_poBlk {C : CallRel} {rd : Reader} {σ : Val} (k : ℕ) (kret : Lis
   simp only [poBlk, PoOk, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, word_one]
 
 /-- The function's relation is its meaning, for a body `poBody n`. -/
-theorem po_iff (n : ℕ) {f : Fn} (hfind : coreProgram.find? (plusOneRunNames.getD n "") = some f)
+theorem po_iff (n : ℕ) {f : Fn} (hfind : coreProgram.find? (plusOneRunNames.getD n 0) = some f)
     (hparams : f.params = [.n (valf% «plus_one_run» "out"), .n (valf% «plus_one_run» "src")]) (hbody : f.body = poBody n) (rd : Reader)
     (args rets : List E) :
-    coreProgram.Rel rd (plusOneRunNames.getD n "") args rets ↔ MeaningPlusOneRun n rd args rets := by
+    coreProgram.Rel rd (plusOneRunNames.getD n 0) args rets ↔ MeaningPlusOneRun n rd args rets := by
   rw [rel_iff_sem hfind, hbody, hparams, poBody]
   simp only [holdsList_append, holdsList_range_flatten n poBlk (fun _ => rfl), holds_poBlk,
     Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil, word_zero]
@@ -113,7 +113,7 @@ theorem po_iff (n : ℕ) {f : Fn} (hfind : coreProgram.find? (plusOneRunNames.ge
 
 /-- The deployed `plus_one_run__L{n}`, `n ≤ 33`, are the template. -/
 private theorem plus_one_run_found :
-    coreRunB (idxs% «plus_one_run__L» 0 34) (plusOneRunNames.getD · "")
+    coreRunB (idxs% «plus_one_run__L» 0 34) (plusOneRunNames.getD · 0)
       (shapeB [.n (valf% «plus_one_run» "out"), .n (valf% «plus_one_run» "src")]
         poBody) = true := by
   decide +kernel

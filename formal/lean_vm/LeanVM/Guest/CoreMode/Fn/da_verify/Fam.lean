@@ -12,6 +12,7 @@ public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify»
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 
@@ -23,7 +24,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 `DA_MAX_ROWS < m`, and its value `gap_g`, the gap, below `m`, `DA_MAX_ROWS ≤ m`, under branch conditions
 (`EndExec.daVerifyGap_inst`). -/
 def daVerifyGap (fn : Fn) : CRes → Bool
-  | .lt a (.num m) => decide (m < capE) && fn.name == name% «da_verify» &&
+  | .lt a (.num m) => decide (m < capE) && fn.id == fn_idx% «da_verify» &&
       ((decide (a = .val (val% «da_verify» "n_blob_g")) && decide (guest_const% DA_MAX_ROWS < m)) ||
         (decide (a = .val (val% «da_verify» "gap_g")) && decide (guest_const% DA_MAX_ROWS ≤ m)))
   | .under _ r => daVerifyGap fn r
@@ -40,7 +41,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its family** (`daVerifyGap`). -/
-noncomputable def fams : List (String × (Fn → CRes → Bool)) := [(name% «da_verify», daVerifyGap)]
+noncomputable def fams : List (FnId × (Fn → CRes → Bool)) := [(fn_idx% «da_verify», daVerifyGap)]
 
 end
 

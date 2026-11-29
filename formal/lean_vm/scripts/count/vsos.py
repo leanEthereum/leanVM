@@ -8,11 +8,13 @@ The numbers come from a mirror of `B1.osBos` at `B2C.fs` and `wSBos` (`B1.osSize
 statement of the arm's core IR, which `Whir/Data*.lean` check equal to `osBody (osCfg m)`, the
 largest of its callees' frames and words bounds); a mirror the Lean definitions disagree with fails
 the module's `decide +kernel`. A callee whose words certificate reads its arguments' exponents
-(`level_positions`, `level_residual`) is bounded by `Count/VsOsTab.lean`'s `osRtTab`: the largest of its
+(`level_positions`, `level_residual`, `level_residual_slow`) is bounded by `Count/VsOsTab.lean`'s `osRtTab`: the largest of its
 certificate's bound over the exponents the arms pass it (`Count.osAsgs`, mirroring `B1.osArgsOk`)."""
 import sys, os, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import genfiles  # noqa: E402
 
 LV = sys.argv[1]
 g = gen.G(LV, None)
@@ -27,7 +29,8 @@ def arr(name):
     m = re.search(r'def arr_%s : List \(Nat × Nat\) :=\s*\[(.*?)\]\n' % name, src, re.S)
     return [int(x) for x in re.findall(r'\((\d+), \d+\)', m.group(1))]
 A = {k: arr(k) for k in ['LIG_N_LEVELS', 'LIG_YR_LEN', 'LIG_TOTAL_FOLDS', 'LIG_YR_LEVEL', 'LIG_FOLDS', 'LIG_SQUEEZES',
-                         'LIG_TREE_DEPTH', 'LIG_CAP_DEPTH', 'LIG_QUERIES', 'LIG_LOG_MSG_COLS', 'LIG_HIGH_BITS']}
+                         'LIG_TREE_DEPTH', 'LIG_CAP_DEPTH', 'LIG_QUERIES', 'LIG_LOG_MSG_COLS', 'LIG_HIGH_BITS',
+                         'LIG_RESIDUAL_PREFIX_LEN', 'LIG_YR_LOG_LEN']}
 lig = lambda a, i: A[a][i] if i < len(A[a]) else 0
 # `B1.Whir`'s buffer caps, read off its sources so a change there reaches the mirror.
 def _whir(f):
@@ -83,6 +86,12 @@ def asgs(m, f):
            for r in range(N_RATES) for l in range(lig('LIG_N_LEVELS', m)) if f == pos(r, l)]
     out = out or [[(4, q // RES_BATCH), (5, q % RES_BATCH)]
                   for r in range(N_RATES) for l in range(lig('LIG_YR_LEVEL', m)) if f == res(l)
+                  for q in [lig('LIG_QUERIES', row(r, l))]]
+    cols = lambda l: lig('LIG_LOG_MSG_COLS', i(l))
+    slow = lambda l: 'level_residual_slow__L%d_L%d_L%d' % (lig('LIG_RESIDUAL_PREFIX_LEN', i(l)), lig('LIG_YR_LOG_LEN', m),
+                                                          cols(l) * (cols(l) + 1) // 2)
+    out = out or [[(5, q // RES_BATCH), (6, q % RES_BATCH)]
+                  for r in range(N_RATES) for l in range(lig('LIG_YR_LEVEL', m)) if f == slow(l)
                   for q in [lig('LIG_QUERIES', row(r, l))]]
     return out or [[]]
 
@@ -145,7 +154,7 @@ D = os.path.join(LV, 'LeanVM', 'Guest', 'Count')
 for f in os.listdir(D):
     if re.fullmatch(r'VsOs\d\d[abcn]?\.lean', f): os.remove(os.path.join(D, f))
 def mod(name, doc, imports, body):
-    open(os.path.join(D, name + '.lean'), 'w', encoding='utf-8').write(HDR % (name, doc, imports, body))
+    genfiles.write(os.path.join(D, name + '.lean'), HDR % (name, doc, imports, body))
 mod('VsOsTab', '`open_stacked`\'s runtime-sized callees\' words bounds by core index (`Count.wSBos`).', '',
     '\n/-- The callees of `open_stacked` whose words read their arguments\' exponents, by core index: the largest bound '
     'of their certificates at the exponents the arms pass them. -/\ndef osRtTab : List (Nat × Nat) := [%s]\n'
@@ -156,13 +165,13 @@ th = 'set_option maxRecDepth 100000 in\ntheorem %s : %s := by\n  decide +kernel\
 for m in range(ARMS):
     t = osBos(m)
     total.append(t)
-    mod('VsOs%02d' % m, '`open_stacked`\'s words at the arm %d (`osCF`), and its callees\' words certificates, by '
-        'the kernel.' % m, imp,
-        '\n' + th % ('osCF_%d' % m, 'osCF %d = %d' % (m, t))
-        + '\n' + th % ('osNames_ok_%d' % m, '(B1.osCalleeNames (B1.Whir.osCfg %d)).all (leafOkB %d) = true' % (m, m)))
+    mod('VsOs%02d' % m, '`open_stacked`\'s words at the arm %d (`osCF`) and its callees\' words certificates, by '
+        'one kernel evaluation, which walks the arm\'s body once for both.' % m, imp,
+        '\n' + th % ('osArm_ok_%d' % m, 'osCF %d = %d ∧ (B1.osCalleeNames (B1.Whir.osCfg %d)).all (leafOkB %d) = true'
+                      % (m, t, m, m)))
     comb.append('/-- `open_stacked`\'s words at the arm %d. -/\ntheorem osC_%d : osC %d = %d := by\n'
-                '  rw [osC_eq_fast, osCF_%d]\n' % (m, m, m, t, m))
-    names.append('osNames_ok_%d' % m)
+                '  rw [osC_eq_fast, osArm_ok_%d.1]\n' % (m, m, m, t, m))
+    names.append('osArm_ok_%d.2' % m)
 comb.append('/-- `open_stacked`\'s words at the arms, in order. -/\ndef osCs : List ℕ := [%s]\n\n'
             '/-- `open_stacked`\'s words at an arm, from the table. -/\n'
             'theorem osC_getD {m : ℕ} (hm : m < %d) : osC m = osCs.getD m 0 := by\n'

@@ -203,9 +203,9 @@ def csPre (κ : ℕ) : List Stmt :=
 /-- The value `column_selector__L{κ}` returns. -/
 def csRet (κ : ℕ) : ℕ := if κ = 32 then 4 else csC κ (csN κ)
 
-/-- The function found by name is the template. -/
+/-- The function found by index is the template. -/
 noncomputable def csCheck (κ : ℕ) : Bool :=
-  match coreProgram.find? (lName "column_selector" κ) with
+  match coreProgram.find? (lName columnSelectorS κ) with
   | some fn => decide (fn.params = [.n (valf% «column_selector» "offset"), .n (valf% «column_selector» "sel_eq"), .n (valf% «column_selector» "sel_g")]) &&
       stmtsEqb fn.body (csPre κ ⧺ [.ret [.n (csRet κ)]])
   | none => false
@@ -213,7 +213,7 @@ noncomputable def csCheck (κ : ℕ) : Bool :=
 theorem csCheck_all : (List.range 31).all csCheck = true := by decide +kernel
 
 theorem csFound {κ : ℕ} (hκ : κ < 31) : ∃ fn : Fn,
-    coreProgram.find? (lName "column_selector" κ) = some fn ∧ fn.params = [.n (valf% «column_selector» "offset"), .n (valf% «column_selector» "sel_eq"), .n (valf% «column_selector» "sel_g")] ∧
+    coreProgram.find? (lName columnSelectorS κ) = some fn ∧ fn.params = [.n (valf% «column_selector» "offset"), .n (valf% «column_selector» "sel_eq"), .n (valf% «column_selector» "sel_g")] ∧
       fn.body = csPre κ ⧺ [.ret [.n (csRet κ)]] := by
   have h := List.all_eq_true.mp csCheck_all κ (List.mem_range.mpr hκ)
   unfold csCheck at h
@@ -379,7 +379,7 @@ end Math
 
 /-- **`column_selector` is sound**. -/
 theorem column_selector_sound {κ : ℕ} (hκ : κ < 31) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
-    {args rets : List E} (h : coreProgram.Rel Lm.read (lName "column_selector" κ) args rets) :
+    {args rets : List E} (h : coreProgram.Rel Lm.read (lName columnSelectorS κ) args rets) :
     ColSelOut κ Lm.read args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := csFound hκ
   obtain ⟨σ, hpar, hpre, hret⟩ := (tb_rel_pre hf hb (csPre_noRet κ) args rets).mp h

@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.HeapCWin
 /-!
 # The heap check of a function body in windows
 
-`HeapCWin` splits a loop helper's pass; this is the same for a function with `term = []`, whose check is
+A function with `term = []` (no loop helper: those take the lean items) has the check
 `(chkC X f.body S₀).isSome`. The body splits at cut points `a₀ = 0 < … < aₙ = N`: each window (`winOkF`) decides
 that the statements `aᵢ` to `aᵢ₊₁ - 1` have no top-level `ret` (a `ret` inside an arm is fine: the pass returns
 `st.nextT` there and joins), name no ghost value, and take the pass from `Sᵢ` to `Sᵢ₊₁` (`chkC_append`). The head
@@ -29,18 +29,19 @@ open LeanVM.Guest.Exec (Trie PowTree natSeq)
 
 /-- **A window of a body**: the statements `ss` have no top-level `ret` and name no ghost value, and the pass
 over them goes from `st` to `st'`. -/
-noncomputable def winOkF (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (ss : List Stmt)
+noncomputable def winOkF (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (ss : List Stmt)
     (st st' : CSt) : Bool :=
   !endsRet ss && ngL ss && withCx pows sigOf f H fun X ↦ decide (chkC X ss st = some st')
 
-theorem winOkF_spec {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {ss : List Stmt} {st st' : CSt}
+theorem winOkF_spec {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {ss : List Stmt} {st st' : CSt}
     (h : winOkF pows sigOf f H ss st st' = true) :
     endsRet ss = false ∧ noGhostL ss = true ∧ chkC (cxOf pows sigOf f H) ss st = some st' := by
   simp only [winOkF, withCx_eq, Bool.and_eq_true, decide_eq_true_eq, ngL_eq, Bool.not_eq_true'] at h
   exact ⟨h.1.1, h.1.2, h.2⟩
 
-/-- **Consecutive windows** of the block `L`, as `winsOk`, by `winOkF`. -/
-def winsOkF (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (L : List Stmt) :
+/-- **Consecutive windows** of the block `L`: the cut points and the states there, each window (`winOkF`) the
+statements from one cut point to the next. -/
+def winsOkF (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (L : List Stmt) :
     List (ℕ × CSt) → Prop
   | (a, S) :: (b, S') :: l => winOkF pows sigOf f H ((L.drop a).take (b - a)) S S' = true ∧ a ≤ b ∧
       winsOkF pows sigOf f H L ((b, S') :: l)
@@ -48,7 +49,7 @@ def winsOkF (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (L :
 
 /-- **Windows chained**: from the first cut point to the last, the pass goes from the first state to the last,
 and the statements between name no ghost value. -/
-theorem winsOkF_chain {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {L : List Stmt} :
+theorem winsOkF_chain {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {L : List Stmt} :
     ∀ (l : List (ℕ × CSt)) (a : ℕ) (S : CSt), winsOkF pows sigOf f H L ((a, S) :: l) →
       chkC (cxOf pows sigOf f H) (L.drop a) S =
           chkC (cxOf pows sigOf f H) (L.drop (lastW l (a, S)).1) (lastW l (a, S)).2 ∧
@@ -73,20 +74,20 @@ theorem winsOkF_chain {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : H
 
 /-- **The head of a body's check**: the parameters, the preconditions over them, no termination fact, the
 parameters naming no ghost, the frame run cells at return (`faOk`), and the entry state `S₀`. -/
-noncomputable def headOkF (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (S0 : CSt) : Bool :=
+noncomputable def headOkF (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (S0 : CSt) : Bool :=
   paramsN f.params 0 && preOver f.params.length H.sig.pre && H.sig.term.isEmpty && f.params.all okV &&
     faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas && H.dups.isEmpty &&
     withCx pows sigOf f H fun X ↦ decide (initC X = some S0)
 
 /-- **The last part of a body's check**: the statements from `N` on name no ghost value, and the pass over them
 from `Sn` succeeds (it ends at a `ret`, or at the end of the body). -/
-noncomputable def lastOkF (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (N : ℕ) (Sn : CSt) :
+noncomputable def lastOkF (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (N : ℕ) (Sn : CSt) :
     Bool :=
   ngL (f.body.drop N) && withCx pows sigOf f H fun X ↦ (chkC X (f.body.drop N) Sn).isSome
 
 /-- **A body's heap check from windows**: the head, consecutive windows from `(0, S₀)` to `(N, Sₙ)`, and the
 statements from `N` on. -/
-theorem heapOkC1_of_winsF {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {N : ℕ}
+theorem heapOkC1_of_winsF {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {N : ℕ}
     {S0 Sn : CSt} {l : List (ℕ × CSt)} (hh : headOkF pows sigOf f H S0 = true)
     (hw : winsOkF pows sigOf f H f.body ((0, S0) :: l)) (hl : lastW l (0, S0) = (N, Sn))
     (ht : lastOkF pows sigOf f H N Sn = true) : heapOkC1 pows sigOf f H = true := by
@@ -116,7 +117,7 @@ theorem heapOkC1_of_winsF {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H
   exact hlast
 
 /-- `heapOkC1_of_winsF` for a certificate with no split. -/
-theorem heapOkC_of_winsF {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {N : ℕ}
+theorem heapOkC_of_winsF {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {N : ℕ}
     {S0 Sn : CSt} {l : List (ℕ × CSt)} (hh : headOkF pows sigOf f H S0 = true)
     (hw : winsOkF pows sigOf f H f.body ((0, S0) :: l)) (hl : lastW l (0, S0) = (N, Sn))
     (ht : lastOkF pows sigOf f H N Sn = true) (ha : H.arms = [] := by rfl) : heapOkC pows sigOf f H = true :=

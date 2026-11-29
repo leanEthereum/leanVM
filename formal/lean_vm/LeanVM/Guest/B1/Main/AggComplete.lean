@@ -70,7 +70,7 @@ theorem const_good {S : List Atom} {w : ℕ → E} {σ : Val} {atoms : List Atom
   exact this
 
 /-- A guard's words: `1 + N` and the counter's `1`. -/
-theorem guardOk_vals {σ : Val} {P : List Stmt} {gc : V} {f : String} {one N : V} {rest : List V}
+theorem guardOk_vals {σ : Val} {P : List Stmt} {gc : V} {f : FnId} {one N : V} {rest : List V}
     (h : guardOk P gc f one N rest = true) (hat : ∀ a ∈ atomsIn P, a.Holds rd σ) :
     σ gc = 1 + σ N ∧ σ one = 1 := by
   simp only [guardOk, Bool.and_eq_true] at h
@@ -106,18 +106,18 @@ theorem agg_pow {cs : List ChildClaims} {n : E}
     ((cellsOfState (aggN cs n) false 1).limb 0).lane.toNat % 2 ^ 2 = 0 :=
   (grindOk_iff (s := aggAbs cs) (bits := 2) (by omega) n).mp (Or.inr h)
 
-theorem find_l25 : coreProgram.find? name% «aggregate_claims_loop0» = some (coreProgram.getD
+theorem find_l25 : coreProgram.find? fn_idx% «aggregate_claims_loop0» = some (coreProgram.getD
     idx% «aggregate_claims_loop0» default) :=
-  find_of_idx l25_idx
-theorem find_l26 : coreProgram.find? name% «aggregate_claims_loop1» = some (coreProgram.getD
+  l25_idx
+theorem find_l26 : coreProgram.find? fn_idx% «aggregate_claims_loop1» = some (coreProgram.getD
     idx% «aggregate_claims_loop1» default) :=
-  find_of_idx l26_idx
-theorem find_l27 : coreProgram.find? name% «aggregate_claims_loop2» = some (coreProgram.getD
+  l26_idx
+theorem find_l27 : coreProgram.find? fn_idx% «aggregate_claims_loop2» = some (coreProgram.getD
     idx% «aggregate_claims_loop2» default) :=
-  find_of_idx l27_idx
+  l27_idx
 
 theorem l25_shape' : loopShapeF (coreProgram.getD idx% «aggregate_claims_loop0» default)
-    name% «aggregate_claims_loop0» = true := by
+    fn_idx% «aggregate_claims_loop0» = true := by
   have hok := l25_ok
   simp only [l25Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩,
@@ -226,7 +226,7 @@ theorem agg_l27 (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh cc
 record's claim. -/
 theorem agg_bs (tabs : E) (hrl : h.sumcheckMessages.length = 23)
     (hmem : AggMem rd cfresh ccarried dst cs h P) :
-    coreProgram.Rel rd "batch_sumcheck__L23"
+    coreProgram.Rel rd fn_idx% «batch_sumcheck__L23»
       (capOf (aggN cs h.lambdaGrindNonce) ++ [P.msgs * gen, claimAt cs h cs.length, P.pt, tabs])
       ((aggRun cs h).2.cap ++ [(aggRun cs h).1.2]) := by
   have hrun : bsRun h.sumcheckMessages (claimAt cs h cs.length)
@@ -365,10 +365,10 @@ theorem agg_core {m : ℕ} {cpi cfresh ccarried dst tabs : E}
   have v107 : σ (.n (val% «aggregate_claims» "bc_point")) = P.pt := by rw [h107]; rfl
   have v116 : σ (.n (val% «aggregate_claims» "bc_point1")) = P.pt1 := by rw [h116]; rfl
   have v188 : σ (.n (val% «aggregate_claims» "bc_wsum")) = P.w := by rw [h188]; rfl
-  have hret : GoodS rd aggStores w σ (.call "batch_sumcheck__L23"
+  have hret : GoodS rd aggStores w σ (.call fn_idx% «batch_sumcheck__L23»
       [.n (val% «aggregate_claims» "fs_perm.nxt[8]"), .n (val% «aggregate_claims» "fs_perm.nxt[9]"), .n (val% «aggregate_claims» "fs_perm.nxt[10]"), .n (val% «aggregate_claims» "fs_perm.nxt[11]"), .n (val% «aggregate_claims» "fs_perm.nxt[12]"), .n (val% «aggregate_claims» "fs0~7"), .n (val% «aggregate_claims» "bc_running@1"), .n (val% «aggregate_claims» "bc_point"), .n (val% «aggregate_claims» "tabs")]
       [.n (val% «aggregate_claims» "fs0"), .n (val% «aggregate_claims» "fs1"), .n (val% «aggregate_claims» "fs2"), .n (val% «aggregate_claims» "fs3"), .n (val% «aggregate_claims» "fs4"), .n (val% «aggregate_claims» "bc_running@2")]) := by
-    obtain ⟨s, hs, he⟩ := List.any_eq_true.mp (hcallsIn (.call "batch_sumcheck__L23"
+    obtain ⟨s, hs, he⟩ := List.any_eq_true.mp (hcallsIn (.call fn_idx% «batch_sumcheck__L23»
       [.n (val% «aggregate_claims» "fs_perm.nxt[8]"), .n (val% «aggregate_claims» "fs_perm.nxt[9]"), .n (val% «aggregate_claims» "fs_perm.nxt[10]"), .n (val% «aggregate_claims» "fs_perm.nxt[11]"), .n (val% «aggregate_claims» "fs_perm.nxt[12]"), .n (val% «aggregate_claims» "fs0~7"), .n (val% «aggregate_claims» "bc_running@1"), .n (val% «aggregate_claims» "bc_point"), .n (val% «aggregate_claims» "tabs")]
       [.n (val% «aggregate_claims» "fs0"), .n (val% «aggregate_claims» "fs1"), .n (val% «aggregate_claims» "fs2"), .n (val% «aggregate_claims» "fs3"), .n (val% «aggregate_claims» "fs4"), .n (val% «aggregate_claims» "bc_running@2")])
       (by simp [aggCalls]))

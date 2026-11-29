@@ -39,10 +39,10 @@ def l4Pre : List Stmt :=
     .atom (.mul (.n (val% «main_loop3» "s2#1")) (.n (val% «main_loop3» "sp_cover")) (.n (val% «main_loop3» "off_hint"))), .atom (.load (.n (val% «main_loop3» "s2#0")) (.n (val% «main_loop3» "s2#1")) 0),
     .atom (.mul (.n (val% «main_loop3» "s3#0")) (.n (val% «main_loop3» "off_hint")) (.n (val% «main_loop3» "off_hint"))), .atom (.mul (.n (val% «main_loop3» "s3#1")) (.n (val% «main_loop3» "s3#0")) (.n (val% «main_loop3» "s3#0"))),
     .atom (.mul (.n (val% «main_loop3» "s3#2")) (.n (val% «main_loop3» "lean_sphincs_table")) (.n (val% «main_loop3» "s3#1"))),
-    .call "verify_sig_lean_sphincs" [.n (val% «main_loop3» "s3#2"), .n (val% «main_loop3» "byte_bits")] [], .atom (.const (.n (val% «main_loop3» "s5#0")) (word 2 0)),
+    .call fn_idx% «verify_sig_lean_sphincs» [.n (val% «main_loop3» "s3#2"), .n (val% «main_loop3» "byte_bits")] [], .atom (.const (.n (val% «main_loop3» "s5#0")) (word 2 0)),
     .atom (.mul (.n (val% «main_loop3» "s5#1")) (.n (val% «main_loop3» "xj")) (.n (val% «main_loop3» "s5#0"))), .atom (.add (.n (val% «main_loop3» "s5#2")) (.n (val% «main_loop3» "s5#1")) (.n (val% «main_loop3» "bound"))),
     .atom (.const (.n (val% «main_loop3» "s5#3")) (word 2 0)), .atom (.mul (.n (val% «main_loop3» "s5#4")) (.n (val% «main_loop3» "xj")) (.n (val% «main_loop3» "s5#3"))),
-    .callIf (.n (val% «main_loop3» "s5#2")) name% «main_loop3» [.n (val% «main_loop3» "s5#4"), .n (val% «main_loop3» "bound"), .n (val% «main_loop3» "lean_sphincs_slots_g"), .n (val% «main_loop3» "sp_cover"), .n (val% «main_loop3» "n_raw_x_g"), .n (val% «main_loop3» "lean_sphincs_table"), .n (val% «main_loop3» "byte_bits")]]
+    .callIf (.n (val% «main_loop3» "s5#2")) fn_idx% «main_loop3» [.n (val% «main_loop3» "s5#4"), .n (val% «main_loop3» "bound"), .n (val% «main_loop3» "lean_sphincs_slots_g"), .n (val% «main_loop3» "sp_cover"), .n (val% «main_loop3» "n_raw_x_g"), .n (val% «main_loop3» "lean_sphincs_table"), .n (val% «main_loop3» "byte_bits")]]
 
 kernel_rfl l4_body : Fn.body (coreProgram.getD idx% «main_loop3» default) = l4Pre ⧺ [.ret []]
 
@@ -53,24 +53,24 @@ theorem l4_params : (coreProgram.getD idx% «main_loop3» default).params =
 
 set_option maxRecDepth 100000 in
 
-theorem l4_find : coreProgram.find? name% «main_loop3» = some (coreProgram.getD idx% «main_loop3»
+theorem l4_find : coreProgram.find? fn_idx% «main_loop3» = some (coreProgram.getD idx% «main_loop3»
     default) :=
-  find_of_idx l4_idx
+  l4_idx
 
 /-- Every member's body places nothing and calls members only. -/
-noncomputable def pureOk (S : List String) : Bool :=
+noncomputable def pureOk (S : List FnId) : Bool :=
   S.all fun g => match coreProgram.find? g with
     | some fn => Stmt.pureList S fn.body
     | none => true
 
-theorem pureIn_of_ok {S : List String} (h : pureOk S = true) : coreProgram.PureIn S := by
+theorem pureIn_of_ok {S : List FnId} (h : pureOk S = true) : coreProgram.PureIn S := by
   intro g hg fn hf
   have h := List.all_eq_true.mp h g hg
   rw [hf] at h
   exact h
 
 set_option maxRecDepth 100000 in
-theorem raw4_pure : coreProgram.PureIn [name% «main_loop3», "verify_sig_lean_sphincs", "sp_wots"] :=
+theorem raw4_pure : coreProgram.PureIn [fn_idx% «main_loop3», fn_idx% «verify_sig_lean_sphincs», fn_idx% «sp_wots»] :=
   pureIn_of_ok (by decide +kernel)
 
 end

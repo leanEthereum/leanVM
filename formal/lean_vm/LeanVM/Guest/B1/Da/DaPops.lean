@@ -17,6 +17,7 @@ public import LeanVM.Guest.Hints
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify»
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # LeanDA's pops
@@ -53,7 +54,7 @@ def blobPops (syms : ℕ → ℕ → List E) (i : ℕ) : List Pop :=
   (List.range 128).map fun h => ("da_symbols", syms i h)
 
 /-- **A blob of honest shape pops its cells' symbols.** -/
-theorem blob_pops {fs SB SK : String → ℕ} {rd : Reader} {syms : ℕ → ℕ → List E} {i : ℕ}
+theorem blob_pops {fs SB SK : FnId → ℕ} {rd : Reader} {syms : ℕ → ℕ → List E} {i : ℕ}
     (hsl : ∀ k, (syms i k).length = 128) {t : Memory.Tree} {args rets : List E} (ht : blobNH fs SB SK syms i t)
     (hv : t.Valid coreProgram rd args rets) : t.pops coreProgram rd = blobPops syms i := by
   obtain ⟨σ, ks, rfl, -, hc, -, hT⟩ := ht
@@ -108,7 +109,7 @@ theorem blobL_pops {rd : Reader} {r : ℕ} {Tb : ℕ → Memory.Tree → Prop} {
 
 /-- `da_verify`'s first statements: its blob count's hint, the padding rows' count, its challenge's hint. -/
 def dvHead : List Stmt :=
-  [.atom (.hint (.witness "da_n_blobs" (.stack [.n (val% «da_verify» "n_blob_g")]))), .call "da_padding" [.n (val% «da_verify» "n_blob_g")] [.n (val% «da_verify» "gap_g")],
+  [.atom (.hint (.witness "da_n_blobs" (.stack [.n (val% «da_verify» "n_blob_g")]))), .call fn_idx% «da_padding» [.n (val% «da_verify» "n_blob_g")] [.n (val% «da_verify» "gap_g")],
     .atom (.hint (.witness "da_challenge" (.stack [.n (val% «da_verify» "z")])))]
 
 /-- `da_verify` starts with `dvHead`, then pops nothing itself. -/
@@ -121,7 +122,7 @@ theorem dvHead_pops (rd : Reader) (σ : Val) (k : List Pop) :
     SplicePops rd σ dvHead [k] (("da_n_blobs", [σ (.n (val% «da_verify» "n_blob_g"))]) :: (k ++ [("da_challenge", [σ (.n (val% «da_verify» "z"))])])) := by
   have h := (SplicePops.of_fallPops (rd := rd) (σ := σ)
     (FallPops.atom (.hint (.witness "da_n_blobs" (.stack [.n (val% «da_verify» "n_blob_g")]))))).append
-    ((SplicePops.call (rd := rd) (σ := σ) "da_padding" [.n (val% «da_verify» "n_blob_g")] [.n (val% «da_verify» "gap_g")] k).append
+    ((SplicePops.call (rd := rd) (σ := σ) fn_idx% «da_padding» [.n (val% «da_verify» "n_blob_g")] [.n (val% «da_verify» "gap_g")] k).append
       (SplicePops.of_fallPops (FallPops.atom (.hint (.witness "da_challenge" (.stack [.n (val% «da_verify» "z")]))))))
   simpa [dvHead, Atom.pops, Hint.pops, Dest.words] using h
 
@@ -143,7 +144,7 @@ theorem dv_pops {rd : Reader} {r L : ℕ} {z : E} {Tb : Memory.Tree → Prop} (h
   obtain ⟨n0, v0, n1, v1, n2, v2, -, v3, n4, v4, n5, v5, -⟩ := hkv
   obtain ⟨-, -, -, t3, -⟩ := hT
   have hne : (1 : E) + gen ^ r ≠ 0 := one_add_gen_pow_ne_zero (by omega) (by unfold ordG; omega)
-  have htk : (Main.mkCall σ (some (.n (val% «da_verify» "s6#1")), name% «da_verify_loop0», [.n (val% «da_verify» "s6#2"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "weights"), .n (val% «da_verify» "roots")], [])).taken = true := by
+  have htk : (Main.mkCall σ (some (.n (val% «da_verify» "s6#1")), fn_idx% «da_verify_loop0», [.n (val% «da_verify» "s6#2"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "weights"), .n (val% «da_verify» "roots")], [])).taken = true := by
     simp [Main.mkCall, s12, hne]
   have e0 := kid_pops_mute v0 n0 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by decide +kernel))
   have e1 := kid_pops_mute v1 n1 (by rw [mkCall_f]; exact noWitS_of_callee (j := idx% «da_verify») (by decide +kernel))

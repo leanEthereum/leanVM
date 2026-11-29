@@ -17,7 +17,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its caller** (`Res.callersG`): `verify_sub`. -/
-def stCallers : List (String × String) := [(name% «verify_bus_gkr», name% «verify_sub»)]
+def stCallers : List (FnId × FnId) := [(fn_idx% «verify_bus_gkr», fn_idx% «verify_sub»)]
 
 end
 

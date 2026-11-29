@@ -3,7 +3,7 @@ module
 public import LeanVM.Cost.AS.Bounds.StepUp
 public import LeanVM.Cost.AS.Bounds.Descent
 import all LeanVM.Protocol.Whir.Sound.DescentC
-import all LeanVM.Protocol.Whir.Params.Check
+import all LeanVM.Protocol.Whir.Params.Deployed
 import all LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployedTable
 
 /-!

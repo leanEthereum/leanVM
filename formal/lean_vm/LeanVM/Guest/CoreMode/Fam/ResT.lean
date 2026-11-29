@@ -32,30 +32,15 @@ entry is function `j`'s.
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Res (termChk endOfFn bodyOf entL ProgOk CtrOk endVal)
+open LeanVM.Guest.Res (termChk endOfFn endOfFn_tail endOfFn_lt bodyOf entL ProgOk CtrOk endVal)
 open LeanVM.Guest.B2C (idxOf entryOf fn_of_idx idxOf_of_find shareOk_of chainApart_of read_argsL)
 open LeanVM.Prover.Exec
 
 @[expose] public section
 
-theorem termChk_find {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) : termChk fn = true := by
+theorem termChk_find {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) : termChk fn = true := by
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp (List.mem_of_find?_eq_some hf)
   exact Res.termAll.all hj
-
-theorem endOfFn_tail {fn : Fn} {e : Option ℕ} (h : endOfFn fn = some e) : (loopTail fn e).isSome = true := by
-  unfold endOfFn at h
-  split_ifs at h with h0
-  · cases h; exact h0
-  · obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp h
-    exact List.find?_some (p := fun e ↦ (loopTail fn (some e)).isSome) hx
-
-theorem endOfFn_lt {fn : Fn} {N : ℕ} (h : endOfFn fn = some (some N)) : N < 256 := by
-  unfold endOfFn at h
-  split_ifs at h
-  · cases h
-  · obtain ⟨x, hx, hxN⟩ := Option.map_eq_some_iff.mp h
-    cases hxN
-    exact List.mem_range.mp (List.mem_of_find?_eq_some hx)
 
 /-- **The guest passes the loops' check.** -/
 theorem progOk_guest : ProgOk coreProgram where
@@ -151,8 +136,8 @@ theorem termNode_of {Ks : List Mode.Cert} (h : ∀ K ∈ Ks, TermOk K) : TermNod
   have hfp := inst_fp_lt hr hI
   -- the frame's arguments
   have hS := shareOk_of h1 h2
-  have hC := chainApart_of (B2C.Cplw.cplOk_all _ h1 h2) (End.winOk_of h1 h2) (B2C.Chained.chainOk_all _ h1 h2)
-  have hchk := End.winOk_of h1 h2
+  have hC := chainApart_of (B2C.cplOk_all _ h1 h2).last (End.staticOk_of h1 h2) (B2C.Chained.chainOk_all _ h1 h2)
+  have hchk := End.staticOk_of h1 h2
   have hgood : (∃ σJ bufs kids es vs, I.t = .node f σJ bufs kids ∧ walk σJ (coreOf (i + 1)).body = .ret es vs ∧
       ∀ e ∈ es, e.Holds rd σJ) ∨ ∃ σJ, I.t = .phantom f σJ := by
     left

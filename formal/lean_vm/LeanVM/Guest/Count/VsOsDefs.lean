@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Count.VsOsDefs
 
-  `open_stacked`'s words at an arm by the search tree's lookups (`osCF`), which the kernel
+  `open_stacked`'s words at an arm by the lookups by index (`osCF`), which the kernel
   evaluates one module per arm (`Count/VsOs*`), with its callees' words bounds (`wSBos`) and their
   checks (`leafOkB`). Few imports, so that each module stays small.
 -/
@@ -36,7 +36,7 @@ def alook (k : ℕ) : List (ℕ × ℕ) → Option ℕ
 
 /-- **`open_stacked`'s callees' words bounds**: `wSB`, but `osRtTab`'s bound for the callees it lists by core
 index. -/
-noncomputable def wSBos (f : String) : ℕ :=
+noncomputable def wSBos (f : FnId) : ℕ :=
   match wNameIdx f with
   | some j => (alook j osRtTab).getD (wSBJ j)
   | none => wSB f
@@ -55,7 +55,7 @@ def statAtB (pre : List (ℕ × ℕ)) (b : Aff) (asg : List (ℕ × ℕ)) (B : �
 
 /-- The exponents arm `m` can pass its callee `f` at the arguments `B1.osArgsOk` constrains, one assignment per
 rate and level whose row names `f`; any other callee, none. -/
-def osAsgs (m : ℕ) (f : String) : List (List (ℕ × ℕ)) :=
+def osAsgs (m : ℕ) (f : FnId) : List (List (ℕ × ℕ)) :=
   if f ∈ B1.osPosNames m then
     (List.range ligNRates).flatMap fun r ↦ (List.range (osNLevels m)).filterMap fun l ↦
       if f = osPositionsName (osLvR m r l) then some [(9, (osLvR m r l).squeezes)] else none
@@ -64,19 +64,24 @@ def osAsgs (m : ℕ) (f : String) : List (List (ℕ × ℕ)) :=
       if f = osResidualName (osLvR m 0 l) then
         some [(4, (osLvR m r l).queries / resBatch), (5, (osLvR m r l).queries % resBatch)]
       else none
+  else if f ∈ B1.osSlowNames m then
+    (List.range ligNRates).flatMap fun r ↦ (List.range (osCfg m).yrLevel).filterMap fun l ↦
+      if f = osSlowName (osCfg m) (osLvR m 0 l) then
+        some [(5, (osLvR m r l).queries / resBatch), (6, (osLvR m r l).queries % resBatch)]
+      else none
   else [[]]
 
 /-- Callee `f` of arm `m`: core function `wIdx f` is `f`, its certificate within `wSBos f` at every assignment. -/
-noncomputable def leafOkB (m : ℕ) (f : String) : Bool :=
+noncomputable def leafOkB (m : ℕ) (f : FnId) : Bool :=
   wNameB (wIdx f) f && match wcertJ (wIdx f) with
     | .stat pre b _ => (osAsgs m f).all fun a ↦ statAtB pre b a (wSBos f)
     | _ => false
 
-/-- `open_stacked`'s words at the arm `m`, the largest over the rates, its name spelled by `natStr`, by the search
-tree's lookups: its frame, the largest buffers over the rates, and its calls, which are the same at every rate
-(`Whir.osBody_rate`), so that the kernel walks the body once. -/
+/-- `open_stacked`'s words at the arm `m`, the largest over the rates, by the lookups by index: its frame, the
+largest buffers over the rates, and its calls, which are the same at every rate (`Whir.osBody_rate`), so that the
+kernel walks the body once. -/
 noncomputable def osCF (m : ℕ) : ℕ :=
-  fsFast ("open_stacked__L" ++ natStr m) +
+  fsFast (B1.openStackedName m) +
     ((List.range ligNRates).map fun ri ↦ (B1.osSizesL (osCfgR m ri)).sum).foldl max 0 +
     B1.osKidsB fsFast wSBos (osCfg m)
 

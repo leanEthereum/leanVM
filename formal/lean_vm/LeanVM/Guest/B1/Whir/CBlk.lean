@@ -216,7 +216,7 @@ theorem osRun_map (σ : Val) (r n : ℕ) :
   simp [osRun]
 
 /-- **A call at its returns**: the returns listed from `r`. -/
-theorem call_blk {σ : Val} {r n : ℕ} {f : String} {args : List ℕ} (rets : List E)
+theorem call_blk {σ : Val} {r n : ℕ} {f : FnId} {args : List ℕ} (rets : List E)
     (hl : rets.length = n) (hargs : ∀ i ∈ args, i < r)
     (hC : ∀ C rd, HM M H C rd → C f (args.map fun i ↦ σ (.n i)) rets) :
     BlkA M H σ r (r + n) [.call f (args.map V.n) (osRun r n)]

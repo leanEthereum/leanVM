@@ -10,8 +10,7 @@ module
 
 import LeanVM.Protocol.Keccak.Words
 import LeanVM.Protocol.Keccak.Layer
-public import LeanVM.Protocol.Keccak.Rounds
-public import LeanVM.Protocol.Keccak.LayerAlg
+public import LeanVM.Protocol.Keccak.LayerSum
 import LeanVM.ToMathlib.Finset
 
 /-!

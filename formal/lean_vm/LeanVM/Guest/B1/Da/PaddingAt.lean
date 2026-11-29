@@ -15,6 +15,7 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_padding»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `da_padding`, placed
@@ -43,7 +44,7 @@ def padAs : List Atom := [
 theorem pad_split : Fn.body fn% «da_padding» = padAs.map Stmt.atom ⧺ [.ret [.n (val% «da_padding» "s2#0")]] := by
   rw [da_padding_body]; rfl
 
-theorem pad_loop : coreProgram.loop "da_padding" = false := by
+theorem pad_loop : coreProgram.loop fn_idx% «da_padding» = false := by
   rw [Program.loop_of_find? find_da_padding]; decide +kernel
 
 end

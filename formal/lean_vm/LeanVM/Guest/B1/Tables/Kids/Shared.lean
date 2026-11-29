@@ -29,8 +29,8 @@ open LeanVM.Protocol.Verifier (gen)
 
 /-- `shared_selector_tables`' dispatch of the partial nibble. -/
 def ssDisp : Stmt :=
-  .dispatch (.n (val% «shared_selector_tables» "r_g")) ["sel_partial_nibble__L0", "sel_partial_nibble__L1",
-      "sel_partial_nibble__L2", "sel_partial_nibble__L3"] [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")]
+  .dispatch (.n (val% «shared_selector_tables» "r_g")) [fn_idx% «sel_partial_nibble__L0», fn_idx% «sel_partial_nibble__L1»,
+      fn_idx% «sel_partial_nibble__L2», fn_idx% «sel_partial_nibble__L3»] [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")]
       [.n (val% «shared_selector_tables» "done")]
 
 theorem ssPre_eq : ssPre = ssPre.dropLast ++ [ssDisp] := by
@@ -43,7 +43,7 @@ theorem ss_noDisp : ssPre.dropLast.all noDispB = true := by decide +kernel
 theorem ss_noLoad : ssPre.filterMap Stmt.loadS = [] := by decide +kernel
 
 theorem ss_calls : ssPre.dropLast.filterMap Main.Stmt.callS =
-    [(some (.n (val% «shared_selector_tables» "s8#1")), name% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "g_tab"),
+    [(some (.n (val% «shared_selector_tables» "s8#1")), fn_idx% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "g_tab"),
         .n (val% «shared_selector_tables» "gsq_hi")], [])] := by
   decide +kernel
 
@@ -52,8 +52,8 @@ theorem shared_selector_tables_relIn {rd : Reader} {R : ℕ → Prop} {eqt gt z 
     (hn : n < 64) {rets : List E} (he : PtrIn R eqt (8 * n))
     (hgt : PtrIn R gt (4 * n)) (hz : PtrIn R z n) (hz1 : PtrIn R z1 n)
     (hgs : PtrIn R gsq n)
-    (h : coreProgram.Rel rd "shared_selector_tables" [eqt, gt, z, z1, gsq, gen ^ n] rets) :
-    coreProgram.RelIn rd R "shared_selector_tables" [eqt, gt, z, z1, gsq, gen ^ n] rets := by
+    (h : coreProgram.Rel rd fn_idx% «shared_selector_tables» [eqt, gt, z, z1, gsq, gen ^ n] rets) :
+    coreProgram.RelIn rd R fn_idx% «shared_selector_tables» [eqt, gt, z, z1, gsq, gen ^ n] rets := by
   obtain ⟨fn, hf, hp, hb⟩ := ssFound
   refine relIn_of_flatRel hf hb ss_flat h fun σ hpar hh ↦ ?_
   rw [hp] at hpar

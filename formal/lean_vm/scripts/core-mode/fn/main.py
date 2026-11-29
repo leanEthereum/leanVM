@@ -44,22 +44,23 @@ def count_parts(g, OPS):
     return [
         dict(mod='VsCountData', key=2,
              head=(0, 'The instruction counts of `verify_sub`\'s and `child_claim_list_digest`\'s static callees, per opcode.',
-                   'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Whir.Names\n'),
+                   'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Common.Spec\n'
+                   'public import LeanVM.Guest.B1.Digest.ChildListDefs\npublic import LeanVM.Guest.B1.Digest.MonoDefs\n'),
              names=['/-- The core indices of %s. -/\ndef omJ : List ℕ := %s\n'
                     % (', '.join('`%s`' % n for n in vs), lst(g.by[n] for n in vsJ)),
-                    '/-- Their names. -/\ndef omNames : List String := [%s]\n' % ', '.join('"%s"' % n for n in vsJ)],
+                    '/-- Their indices. -/\ndef omNames : List FnId := %s\n' % fnrules.fn_ids(vsJ)],
              tables=[vscount.opdefl(OPS, 'omT', 'The frame weights of `omNames`.', lambda k: [C.om[k][n] for n in vsJ])],
-             check=['  (List.range %d).all (fun i => decide ((coreProgram[omJ.getD i 0]?).map Fn.name = some (omNames.getD i "")) &&\n'
+             check=['  (List.range %d).all (fun i => decide ((coreProgram[omJ.getD i 0]?).map Fn.id = some (omNames.getD i 0)) &&\n'
                     '    (B2C.plumbOf (omJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 == (omT op).getD i 0)' % len(vsJ)]),
         dict(mod='MvCountData', key=2, out=out,
              head=(1, 'The instruction counts of `main`\'s `da_verify`\'s and `claim_list_digest`\'s callees, per opcode.',
                    'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Da.VerifyDefs\n'
                    'public import LeanVM.Guest.B1.Digest.ClaimList\n'),
-             names=['/-- The functions whose frames the counts weigh. -/\ndef mvOmNames : List String := %s\n'
-                    % vscount.names(mvJ),
+             names=['/-- The functions whose frames the counts weigh. -/\ndef mvOmNames : List FnId := %s\n'
+                    % fnrules.fn_ids(mvJ),
                     '/-- Their core indices. -/\ndef mvOmJ : List ℕ := %s\n' % lst(g.by[n] for n in mvJ)],
              tables=[vscount.opdefl(OPS, 'mvOmT', 'The frame weights of `mvOmNames`.', lambda k: [C.om[k][n] for n in mvJ])],
-             check=['  (List.range %d).all (fun i => decide ((coreProgram[mvOmJ.getD i 0]?).map Fn.name = some (mvOmNames.getD i "")) &&\n'
+             check=['  (List.range %d).all (fun i => decide ((coreProgram[mvOmJ.getD i 0]?).map Fn.id = some (mvOmNames.getD i 0)) &&\n'
                     '    (B2C.plumbOf (mvOmJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 == (mvOmT op).getD i 0)' % len(mvJ)])]
 
 
@@ -149,7 +150,7 @@ set_option maxRecDepth 100000 in
 /-- **`deployedBudget`'s words.** -/
 theorem deployedBudget_words (Bvf : ℕ → ℕ → ℕ) :
     (Budget.deployedBudget Bvf).words = deployedWords Bvf := by
-  simp only [Budget.deployedBudget, Budget.mainBudget, mainWords, B1.Main.iterK, deployedWords]
+  simp only [Budget.deployedBudget, Budget.mainBudget, B1.Main.mainWords, B1.Main.iterK, deployedWords]
   rw [clC_eq, clS_eq, dvC_eq, dvS_eq, dvP_eq, l5A0_eq, l5A1_eq, l5A2_eq, agA0_eq, agA1_eq]
   congr 1
 
@@ -168,16 +169,16 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
     return [
         dict(mod='DeployedC', key=2,
              head=(3, 'The claim lists\', the children\'s loop\'s and `aggregate_claims`\' words.',
-                   'public import LeanVM.Guest.Count.DeployedA2\n'),
-             items=[W.thm('l5A0_eq', 'l5A0 B2C.fs', W.v('l5A0'), 'l5A0',
-                          ['B2C.fs_tailKey (j := %d) (f := "%s") (by decide +kernel)' % (g.by[l4] + 1, l4)])]),
-        dict(mod='DeployedC', key=4, items=[
-            W.thm('l5A1_eq', 'l5A1 B2C.fs wSB', W.v('l5A1'), 'l5A1', ['ccC_eq'], fs=[l4], sb=['statement_digest'])]),
-        dict(mod='DeployedC', key=5, items=[W.thm('l5A2_eq', 'l5A2 B2C.fs', W.v('l5A2'), 'l5A2 ccS', [],
-                                                  fs=fnrules.MODS['child_claim_list_digest'].walk_loops())]),
+                   'public import LeanVM.Guest.Count.Fast\npublic import LeanVM.Guest.B1.Main.WordsDefs\n'),
+             items=['theorem l5A0_eq : l5A0 B2C.fs = %d := by\n  unfold l5A0\n'
+                    '  rw [B2C.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'
+                    % (W.v('l5A0'), g.by[l4] + 1, fnrules.fn_ids([l4])[1:-1])]),
+        dict(mod='DeployedC', key=4, items=[W.thm('l5A1_eq', 'l5A1 B2C.fs wSB', W.v('l5A1'))]),
+        dict(mod='DeployedC', key=5, items=[W.thm('l5A2_eq', 'l5A2 B2C.fs', W.v('l5A2'))]),
         dict(mod='Deployed', key=0, out=out,
              head=(4, 'The numbers of the deployed budget: `deployedBudget_words`, `deployedBudget_instrs`.',
-                   'public import LeanVM.Guest.Count.DeployedB\npublic import LeanVM.Guest.Count.DeployedC\n'),
+                   'public import LeanVM.Guest.Budget.DeployedBudget\npublic import LeanVM.Guest.Count.DeployedB\n'
+                   'public import LeanVM.Guest.Count.DeployedC\n'),
              items=[body])]
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
@@ -190,6 +191,7 @@ OWN = [
     'LeanVM/Guest/Budget/Instrs.lean',
     'LeanVM/Guest/Budget/Closed.lean',
     'LeanVM/Guest/Budget/ClosedN.lean',
+    'LeanVM/Guest/Budget/ClosedDefs.lean',
     'LeanVM/Guest/Budget/ClosedP.lean',
     'LeanVM/Guest/Budget/ClosedPE.lean',
     'LeanVM/Guest/Budget/Final.lean',

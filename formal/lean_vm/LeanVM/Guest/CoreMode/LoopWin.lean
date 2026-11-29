@@ -85,7 +85,7 @@ def isBW : Stmt → Bool
   | .atom _ | .call .. | .ite .. | .match_ .. => true
   | _ => false
 
-theorem isBS_of_isBW {nm : String} {s : Stmt} (h : isBW s = true) : isBS nm s = true := by
+theorem isBS_of_isBW {nm : FnId} {s : Stmt} (h : isBW s = true) : isBS nm s = true := by
   cases s <;> simp_all [isBW, isBS]
 
 /-- **A slice of the body before the tail call**: its statements (nested ones included) atoms, calls,
@@ -178,12 +178,12 @@ theorem cwins_spec {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {code : L
 meeting `winP`, then `ret []`. -/
 noncomputable def tailL (Cf : CFun) : Bool :=
   match Cf.fn.body.drop (Cf.fn.body.length - 2) with
-  | [.callIf c g args, .ret []] => (g == Cf.fn.name) && Nat.beq args.length Cf.fn.params.length &&
+  | [.callIf c g args, .ret []] => (g == Cf.fn.id) && Nat.beq args.length Cf.fn.params.length &&
       !Cf.X.nzAt (Cf.X.locAt c.idx)
   | _ => false
 
 theorem tailL_spec {Cf : CFun} (h : tailL Cf = true) : ∃ c args, Cf.fn.body.drop (Cf.fn.body.length - 2) =
-    [.callIf c Cf.fn.name args, .ret []] ∧ args.length = Cf.fn.params.length ∧ Cf.X.nzAt (Cf.X.locAt c.idx) = false := by
+    [.callIf c Cf.fn.id args, .ret []] ∧ args.length = Cf.fn.params.length ∧ Cf.X.nzAt (Cf.X.locAt c.idx) = false := by
   unfold tailL at h
   split at h
   · rename_i c g args hd
@@ -230,12 +230,12 @@ theorem loopFields_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} 
   rw [← hml] at hw
   obtain ⟨c, args, hd, hl, hnz⟩ := tailL_spec ht
   set pre := slice Cf.fn.body 0 (Cf.fn.body.length - 2) with hpre
-  have hbody : Cf.fn.body = pre ⧺ [.callIf c Cf.fn.name args, .ret []] := by
+  have hbody : Cf.fn.body = pre ⧺ [.callIf c Cf.fn.id args, .ret []] := by
     rw [hpre, slice, List.drop_zero, Nat.sub_zero, ← hd, List.take_append_drop]
   simp only [winL, stmtsAll_eq, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hw
   obtain ⟨⟨hst, htop⟩, hmlE⟩ := hw
   -- each statement of the body
-  have hall : ∀ s ∈ stmtsOf Cf.fn.body, (isBW s = true ∧ winP Cf s = true) ∨ s = .callIf c Cf.fn.name args ∨
+  have hall : ∀ s ∈ stmtsOf Cf.fn.body, (isBW s = true ∧ winP Cf s = true) ∨ s = .callIf c Cf.fn.id args ∨
       s = .ret [] := fun s hs ↦ by
     rw [hbody] at hs
     rcases stmts_loopB hs with hs | hs | hs
@@ -323,7 +323,7 @@ theorem nzr_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} {cs : L
   have hr := h.rest
   rw [loopShapeRest, Bool.and_eq_true, Bool.and_eq_true] at hr
   unfold nzrOk
-  exact List.all_eq_true.mpr fun i _ ↦ by rw [getQ_eq, trieNil_get hr.1.2]
+  exact List.all_eq_true.mpr fun i _ ↦ by rw [Check.getF_eq, trieNil_get hr.1.2]
 
 end
 
