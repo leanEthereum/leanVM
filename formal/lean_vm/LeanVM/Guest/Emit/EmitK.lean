@@ -62,14 +62,15 @@ theorem tseqK_eq (t : Trie α) (k : Trie α → β) : tseqK t k = k t := by case
 
 end Seq
 
-/-- **The state, every field evaluated**: rebuilt from values, so that no field is a projection
-of an earlier state. -/
+/-- **The state, its fields evaluated**: rebuilt from values, so that no field read often and written
+rarely is a projection of an earlier state (`out`, `sites`, `may`, `must` change at almost every
+statement, and forcing the bitsets would copy them). -/
 def forceS (st : St) : St :=
   St.casesOn (motive := fun _ ↦ St) st fun pc out sites sc tbl may must bad chain tail fas fasOut ↦
   Scope.casesOn (motive := fun _ ↦ St) sc fun fp avail loads fa ↦
-  nseqK pc fun pc ↦ lseqK out fun out ↦ lseqK sites fun sites ↦
+  nseqK pc fun pc ↦
   nseqK fp fun fp ↦ tseqK avail fun avail ↦ tseqK loads fun loads ↦ tseqK fa fun fa ↦
-  lseqK tbl fun tbl ↦ nseqK may fun may ↦ nseqK must fun must ↦ nseqK bad fun bad ↦
+  lseqK tbl fun tbl ↦ nseqK bad fun bad ↦
   lseqK chain fun chain ↦ bseqK tail fun tail ↦ lseqK fas fun fas ↦ lseqK fasOut fun fasOut ↦
   ⟨pc, out, sites, ⟨fp, avail, loads, fa⟩, tbl, may, must, bad, chain, tail, fas, fasOut⟩
 
