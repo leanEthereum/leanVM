@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Emit.EmitKH
+public import LeanVM.Guest.Emit.EmitK2
 public import LeanVM.Guest.B2C.Types
 public import LeanVM.Guest.B2C.Tail
 public import LeanVM.Guest.Memory.Fresh
@@ -26,7 +27,9 @@ conjunction of the checks of `Emit/Plumb.lean`'s `plumbOk` (`ok`) against the co
 given per function (`Q`): the fixed cells (a trie by cell), the call sites, the table reads, the
 callees' self cells (a small list by callee), the next frame's cells of a loop's tail arguments.
 
-`emitOkKC` is `emitOkK` and the companion's verdict, from one run: `emitOkKC_spec`.
+`emitOkKC` is `emitOkK` and the companion's verdict, from one run: `emitOkKC_spec`; `emitOkK2C` is a
+pack's `emitOkK2` (the emitter, returns, arities, entry) and the verdict, from one run:
+`emitOkK2C_spec`.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -345,6 +348,40 @@ theorem emitOkKC_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {co
   obtain ⟨h1, h2⟩ := emitOkKH_spec _ hk
   refine ⟨h1, List.isEmpty_iff.mp ha, hl, fun hh ↦ ?_, h2⟩
   simpa [hh] using hf
+
+open CplK in
+/-- **A pack's emitter check and completeness's in one run**: `emitOkK2`'s (the emitter, returns,
+arities, entry) on the walk with the completeness hooks, and their verdict. -/
+noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
+    (fresh : Bool) (C : Cert) (ss : List Sig) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ)))
+    (selfs : List (String × List ℕ)) : Bool :=
+  acs.isEmpty && B2C.lastOkC cf.body &&
+    (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
+    Nat.blt A.locs.length 1048576 &&
+    (fun cl : Core.V → ℕ ↦
+      (fun q : St × CplK.CS ↦ finalOk X jt code fresh q.1 && finalC P q.2)
+          (walkLH (hooks X cl cf.params.length (qOf cf A P selfs)) X cl A.fs cf.params.length cf.body
+            (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs))) &&
+        retOkK cf C && arityOkK cf ss && entryOkT cf C A cl) (cellOf (mkT indexDepth A.locs))
+
+open CplK in
+theorem emitOkK2C_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
+    {fresh : Bool} {C : Cert} {ss : List Sig} {P : B2C.Plumb} {acs : List (ℕ × List (List ℕ))}
+    {selfs : List (String × List ℕ)} (h : emitOkK2C X jt cf A code fresh C ss P acs selfs = true) :
+    emitOkK2 X jt cf A code fresh C ss = true ∧ acs = [] ∧ B2C.lastOkC cf.body = true ∧
+      (has A.fp0 = true → statFpg (qOf cf A P selfs) A.fp0 0 = true) ∧
+      finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X cf A
+        (c0Of cf A X (qOf cf A P selfs))).2 = true := by
+  simp only [emitOkK2C, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨ha, hl⟩, hf⟩, hn⟩, ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
+  have hfst := walkLH_fst (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X
+    (cellOf (mkT indexDepth A.locs)) A.fs cf.params.length cf.body
+    (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs))
+  have hw : finalOk X jt code fresh (walkL X (cellOf (mkT indexDepth A.locs)) A.fs cf.params.length cf.body
+      (init cf.params.length X.main A.fp0 A.sites)) = true := by rw [← hfst]; exact h1
+  refine ⟨?_, List.isEmpty_iff.mp ha, hl, fun hh ↦ by simpa [hh] using hf, h2⟩
+  unfold emitOkK2
+  simp only [hn, hw, h3, h4, h5, Bool.and_self]
 
 end
 end LeanVM.Guest.Emit
