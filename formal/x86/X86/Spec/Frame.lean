@@ -180,6 +180,19 @@ macro "range_omega" : tactic => `(tactic| (
   simp (disch := omega) only [← add_ofNat_add, inRange_add_iff, inRange_iff, toNat_add_ofNat, Apart, NoWrap] <;>
     omega))
 
+/-- A byte of part of a range apart from another is not in that other range, nor in a part of it. -/
+theorem Apart.notIn {a b : BitVec 64} {N n n' : Nat} (h : Apart a N b n') (ha : NoWrap a N) (hb : NoWrap b n')
+    {o w j : Nat} (hn : n ≤ N) (hw : o + w ≤ n') (hj : j < w) :
+    ¬InRange a n (b + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by
+  unfold Apart NoWrap at *
+  range_omega
+
+/-- A range apart from another is apart from its parts. -/
+theorem Apart.part {a b : BitVec 64} {n n' : Nat} (h : Apart a n b n') (ha : NoWrap a n) (hb : NoWrap b n')
+    {o m : Nat} (hm : o + m ≤ n') (hn : 0 < n) (hp : 0 < m) : Apart a n (b + BitVec.ofNat 64 o) m := by
+  have h' := h.shift ha hb (o := 0) (m := n) (o' := o) (m' := m) (by omega) hm hn hp
+  rwa [BitVec.add_zero] at h'
+
 /-- The writes of `S` lie in its regions (checked by `decide` on a literal state). -/
 def writesIn (S : SState) : Bool :=
   S.mem.all fun w => decide (w.off + w.n ≤ (S.regions[w.r]?.getD 0))

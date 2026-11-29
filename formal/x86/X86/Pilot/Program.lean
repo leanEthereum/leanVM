@@ -46,6 +46,7 @@ public import X86.Pilot.WordMapSlot
 public import X86.Pilot.FillCounts
 public import X86.Pilot.WotsCodeword
 public import X86.Pilot.XmulXAt
+public import X86.Pilot.WordMapGet
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -371,6 +372,15 @@ program. -/
 theorem xmulXAt [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Xmul_x_at_2.offset) XmulXAt.Pre XmulXAt.Post :=
   XmulXAt.spec (X86.Code.F.Xmul_x_at_2.placed h)
+
+/-- `stable_lean_vm_core::cpu::hints::WordMap::get`: its contract at its address in the program, `WordMap::slot`'s
+contract discharged. -/
+theorem wordMapGet [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Get.offset) WordMapGet.Pre WordMapGet.Post := by
+  have hs := wordMapSlot h
+  have hsp := X86.Code.F.Slot.placed h
+  rw [← Nat.add_zero X86.Code.F.Slot.offset, ← hsp.label X86.Code.F.Slot.entry_at] at hs
+  exact WordMapGet.spec (X86.Code.F.Get.placed h) hs
 
 end
 

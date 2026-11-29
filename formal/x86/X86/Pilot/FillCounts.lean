@@ -179,20 +179,6 @@ theorem ret_at {d : MachineData} {R : List (BitVec 64 × Nat)} {S : SState} {st 
     refine (eval_ptr (env := Env.ofMachine d R (fun _ => 0) 0) (sz := 24) hr 24).trans ?_
     rw [← fk_add m, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [Host] in
-/-- A byte of a range apart from another range is not in a part of it. -/
-theorem notIn {a b : BitVec 64} {N n n' : Nat} (h : Apart a N b n') (ha : NoWrap a N) (hb : NoWrap b n') {o w j : Nat}
-    (hn : n ≤ N) (hw : o + w ≤ n') (hj : j < w) : ¬InRange a n (b + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by
-  unfold Apart NoWrap at *
-  range_omega
-
-omit [Host] in
-/-- A range apart from another is apart from its parts. -/
-theorem apR {a b : BitVec 64} {n n' : Nat} (h : Apart a n b n') (ha : NoWrap a n) (hb : NoWrap b n') {o m : Nat}
-    (hm : o + m ≤ n') (hn : 0 < n) (hp : 0 < m) : Apart a n (b + BitVec.ofNat 64 o) m := by
-  have h' := h.shift ha hb (o := 0) (m := n) (o' := o) (m' := m) (by omega) hm hn hp
-  rwa [BitVec.add_zero] at h'
-
 /-- At the loop's head, slots `s..i` filled. -/
 structure NHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 19)
@@ -237,17 +223,17 @@ theorem rd_of {m : MachineData} (hpre : Pre m) {i : Nat} (hge : sOf m ≤ i) (hl
   have hc := hpre.idx i hge hlt
   have eB := hpre.eB
   have hL : 8 * (i - sOf m) ≤ 8 * (eOf m - sOf m) := by omega
-  refine ⟨hf.word fun j hj => not_or.mpr ⟨notIn hpre.to.symm hpre.oNw hpre.tNw hL (by decide) hj,
-      notIn hpre.kt hpre.kNw hpre.tNw (by decide) (by decide) hj⟩,
-    hf.word fun j hj => not_or.mpr ⟨notIn hpre.go.symm hpre.oNw hpre.gNw hL (by decide) hj,
-      notIn hpre.kg hpre.kNw hpre.gNw (by decide) (by decide) hj⟩,
-    hf.word fun j hj => not_or.mpr ⟨notIn hpre.go.symm hpre.oNw hpre.gNw hL (by decide) hj,
-      notIn hpre.kg hpre.kNw hpre.gNw (by decide) (by decide) hj⟩,
-    hf.wordN fun j hj => not_or.mpr ⟨notIn hpre.bo.symm hpre.oNw hpre.bNw hL (by omega) hj,
-      notIn hpre.kb hpre.kNw hpre.bNw (by decide) (by omega) hj⟩,
-    hf.word fun j hj => not_or.mpr ⟨notIn hpre.qo.symm hpre.oNw hpre.qNw hL (by omega) hj,
-      notIn hpre.kq hpre.kNw hpre.qNw (by decide) (by omega) hj⟩,
-    (hf.word fun j hj => not_or.mpr ⟨notIn hpre.ko.symm hpre.oNw hpre.kNw hL (by decide) hj, ?_⟩).trans
+  refine ⟨hf.word fun j hj => not_or.mpr ⟨Apart.notIn hpre.to.symm hpre.oNw hpre.tNw hL (by decide) hj,
+      Apart.notIn hpre.kt hpre.kNw hpre.tNw (by decide) (by decide) hj⟩,
+    hf.word fun j hj => not_or.mpr ⟨Apart.notIn hpre.go.symm hpre.oNw hpre.gNw hL (by decide) hj,
+      Apart.notIn hpre.kg hpre.kNw hpre.gNw (by decide) (by decide) hj⟩,
+    hf.word fun j hj => not_or.mpr ⟨Apart.notIn hpre.go.symm hpre.oNw hpre.gNw hL (by decide) hj,
+      Apart.notIn hpre.kg hpre.kNw hpre.gNw (by decide) (by decide) hj⟩,
+    hf.wordN fun j hj => not_or.mpr ⟨Apart.notIn hpre.bo.symm hpre.oNw hpre.bNw hL (by omega) hj,
+      Apart.notIn hpre.kb hpre.kNw hpre.bNw (by decide) (by omega) hj⟩,
+    hf.word fun j hj => not_or.mpr ⟨Apart.notIn hpre.qo.symm hpre.oNw hpre.qNw hL (by omega) hj,
+      Apart.notIn hpre.kq hpre.kNw hpre.qNw (by decide) (by omega) hj⟩,
+    (hf.word fun j hj => not_or.mpr ⟨Apart.notIn hpre.ko.symm hpre.oNw hpre.kNw hL (by decide) hj, ?_⟩).trans
       (by rw [fk_add])⟩
   have k0 := hpre.kNw
   unfold NoWrap at k0
@@ -269,29 +255,29 @@ theorem wf_EL {m : MachineData} (hpre : Pre m) {i : Nat} (hge : sOf m ≤ i) (hl
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * sOf m + 8 * (i - sOf m) = 8 * i by omega]
   have a1 : Apart (Fk m) 24 (trOf m) 168 := hpre.kt
   have a2 : Apart (Fk m) 24 (bcOf m + BitVec.ofNat 64 (4 * i)) 4 :=
-    apR hpre.kb hpre.kNw hpre.bNw (by omega) (by decide) (by decide)
+    Apart.part hpre.kb hpre.kNw hpre.bNw (by omega) (by decide) (by decide)
   have a3 : Apart (Fk m) 24 (gvOf m) 24 := hpre.kg
   have a4 : Apart (Fk m) 24 (gpOf m + BitVec.ofNat 64 (8 * (bcAt m i).toNat)) 8 :=
-    apR hpre.kq hpre.kNw hpre.qNw (by omega) (by decide) (by decide)
+    Apart.part hpre.kq hpre.kNw hpre.qNw (by omega) (by decide) (by decide)
   have a5 : Apart (Fk m) 24 (baseOf m + BitVec.ofNat 64 (8 * i)) 8 := by
-    rw [hout]; exact apR hpre.ko hpre.kNw hpre.oNw (by omega) (by decide) (by decide)
+    rw [hout]; exact Apart.part hpre.ko hpre.kNw hpre.oNw (by omega) (by decide) (by decide)
   have a6 : Apart (trOf m) 168 (bcOf m + BitVec.ofNat 64 (4 * i)) 4 :=
-    apR hpre.tb hpre.tNw hpre.bNw (by omega) (by decide) (by decide)
+    Apart.part hpre.tb hpre.tNw hpre.bNw (by omega) (by decide) (by decide)
   have a7 : Apart (trOf m) 168 (gvOf m) 24 := hpre.tg
   have a8 : Apart (trOf m) 168 (gpOf m + BitVec.ofNat 64 (8 * (bcAt m i).toNat)) 8 :=
-    apR hpre.tq hpre.tNw hpre.qNw (by omega) (by decide) (by decide)
+    Apart.part hpre.tq hpre.tNw hpre.qNw (by omega) (by decide) (by decide)
   have a9 : Apart (trOf m) 168 (baseOf m + BitVec.ofNat 64 (8 * i)) 8 := by
-    rw [hout]; exact apR hpre.to hpre.tNw hpre.oNw (by omega) (by decide) (by decide)
+    rw [hout]; exact Apart.part hpre.to hpre.tNw hpre.oNw (by omega) (by decide) (by decide)
   have a10 : Apart (bcOf m + BitVec.ofNat 64 (4 * i)) 4 (gvOf m) 24 :=
-    (apR hpre.gb hpre.gNw hpre.bNw (by omega) (by decide) (by decide)).symm
+    (Apart.part hpre.gb hpre.gNw hpre.bNw (by omega) (by decide) (by decide)).symm
   have a11 : Apart (bcOf m + BitVec.ofNat 64 (4 * i)) 4 (gpOf m + BitVec.ofNat 64 (8 * (bcAt m i).toNat)) 8 :=
     hpre.bq.shift hpre.bNw hpre.qNw (by omega) (by omega) (by decide) (by decide)
   have a12 : Apart (bcOf m + BitVec.ofNat 64 (4 * i)) 4 (baseOf m + BitVec.ofNat 64 (8 * i)) 8 := by
     rw [hout]; exact hpre.bo.shift hpre.bNw hpre.oNw (by omega) (by omega) (by decide) (by decide)
   have a13 : Apart (gvOf m) 24 (gpOf m + BitVec.ofNat 64 (8 * (bcAt m i).toNat)) 8 :=
-    apR hpre.gq hpre.gNw hpre.qNw (by omega) (by decide) (by decide)
+    Apart.part hpre.gq hpre.gNw hpre.qNw (by omega) (by decide) (by decide)
   have a14 : Apart (gvOf m) 24 (baseOf m + BitVec.ofNat 64 (8 * i)) 8 := by
-    rw [hout]; exact apR hpre.go hpre.gNw hpre.oNw (by omega) (by decide) (by decide)
+    rw [hout]; exact Apart.part hpre.go hpre.gNw hpre.oNw (by omega) (by decide) (by decide)
   have a15 : Apart (gpOf m + BitVec.ofNat 64 (8 * (bcAt m i).toNat)) 8 (baseOf m + BitVec.ofNat 64 (8 * i)) 8 := by
     rw [hout]; exact hpre.qo.shift hpre.qNw hpre.oNw (by omega) (by omega) (by decide) (by decide)
   have hm0 := hpre.kMap.of_kept hkd
