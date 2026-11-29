@@ -97,6 +97,14 @@ pub fn parse_with_constants(
         }
         let t = no_comment.trim();
         let indent = no_comment.len() - no_comment.trim_start().len();
+        // A tab is one column here and four or eight in an editor, so it could put a statement in a block the source
+        // does not show it in.
+        if no_comment[..indent].contains('\t') {
+            return Err(locate(
+                src_line + 1,
+                "a tab in the indentation: indent with spaces".to_string(),
+            ));
+        }
         let mut words = t.split_whitespace();
         if let Some(kw @ ("import" | "from")) = words.next() {
             if words.next() != Some("snark_lib") {

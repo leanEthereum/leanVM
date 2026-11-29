@@ -227,7 +227,9 @@ fn fused_match_evaluates_its_selector_first() {
 /// Python ends a line at a lone carriage return, restarts the indentation after a form feed and reads an identifier
 /// NFKC-normalized, so a program spelled with any of them compiled to something other than what Python, and an
 /// editor, show: the `assert` after a comment ended by `\r` was dropped as part of the comment, the `assert` after a
-/// form feed ran only in the `if` above it, and `𝐱` was a second name beside `x`. All are rejected.
+/// form feed ran only in the `if` above it, and `𝐱` was a second name beside `x`. A tab is one column to the parser
+/// and four or eight to an editor, so an `if` body indented by spaces under tab-indented lines showed outside the `if`.
+/// All are rejected.
 #[test]
 fn source_python_reads_otherwise_is_rejected() {
     for (src, want) in [
@@ -263,11 +265,15 @@ fn source_python_reads_otherwise_is_rejected() {
             "def main():\n    x = hint_witness(\"x\")\n    print(\"#\", \u{1d431})\n    return\n",
             "non-ASCII",
         ),
+        (
+            "def main():\n\tx = hint_witness(\"x\")\n\tif x == 1:\n        p = GEN ** 0\n        p[1] = 7\n\tassert x == 2\n\treturn\n",
+            "a tab in the indentation",
+        ),
     ] {
         let err = parse(src).err().unwrap_or_else(|| panic!("accepted: {src:?}"));
         assert!(err.contains(want), "`{err}` does not say `{want}`, for: {src:?}");
     }
-    // `\r\n` line ends, tabs, and non-ASCII text in a comment or a string literal stay accepted.
-    parse("def main():\r\n\tx = hint_witness(\"x\")  # r\u{e9}sum\u{e9}\r\n\tprint(\"\u{e9}\", x)\r\n\treturn\r\n")
+    // `\r\n` line ends, tabs past the indentation, and non-ASCII text in a comment or a string literal stay accepted.
+    parse("def main():\r\n    x =\thint_witness(\"x\")  # r\u{e9}sum\u{e9}\r\n\t# a tab-indented comment\r\n    print(\"\u{e9}\", x)\r\n    return\r\n")
         .unwrap();
 }
