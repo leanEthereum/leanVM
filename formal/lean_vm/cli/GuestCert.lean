@@ -5424,11 +5424,16 @@ partial def okSplit (doc thm hyps P intro args : String) (leaf : ℕ → String)
     s!"theorem {thm} : ∀ j, 1 ≤ j → j < nFns → {hyps}{P} j := fun j h1 h2 {intro}↦\n  " ++
     s!"have h2 : j < {n + 1} := h2\n  " ++ tree 0 nb
 
-/-- The functions per module of `CheckOk` and `Plain` proofs (`Checked/Fn*.lean`). -/
-def fnBlock : ℕ := 50
+/-- The functions per module of the links to the program (`Checked/Fn*.lean`) and of what reads them by blocks
+(`Checked/LocalPass*`, `B2C/Shared/Fn*`, `B2C/CplcFn/Fn*`): a module's imports cost more than a function's part. -/
+def fnBlock : ℕ := 200
 
-/-- The functions per module of `Checked/Link*.lean`. -/
-def linkBlock : ℕ := 100
+/-- The functions per module of the windows' static checks (`Checked/Static*.lean`): a few functions' checks take
+gigabytes. -/
+def staticBlock : ℕ := 100
+
+/-- The functions per module of `Checked/Link*.lean`, a multiple of `fnBlock`. -/
+def linkBlock : ℕ := 200
 
 /-- Function `j`'s windows, but those of one `match` split by arms (`splitOf`), pass the budget
 (`maxChecked`, `perFile`, a window over `bigWin`): its pack is its own. -/
@@ -5582,13 +5587,15 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec\n\n@[expose] public section\n\n" ++
     "/-- Every power of `g` the guest names is one. -/\ntheorem powTree_ok : Data.powTree.OkW :=\n  " ++
     (powTopProof ps powCut 0).1 ++ "\n\nend\nend LeanVM.Guest.Checked\n")
-  -- each function's static checks (`Check.StaticOk`) and `Plain`, in modules of `fnBlock` functions: what
+  -- each function's static checks (`Check.StaticOk`) and `Plain`, in modules of `staticBlock` functions: what
   -- the proofs read off the windows besides the main walk's `CheckOk` (`Checked/Static*`)
+  let sblocks := ((List.range ((fns.size - 1 + staticBlock - 1) / staticBlock)).map fun b =>
+    ((List.range staticBlock).map (b * staticBlock + 1 + ·)).filter (· < fns.size))
   let plainText (j : ℕ) : String :=
     if obl.contains j then ""
     else if cut j then s!"theorem plain{j} : Plain {j} := by\n  unfold Plain\n  rw [cert{j}]\n  decide +kernel\n\n"
     else s!"theorem plain{j} : Plain {j} := plain_of_nil (by rw [cert{j}]; decide +kernel)\n\n"
-  let staticFiles := blocks.zipIdx.map fun (js, b) =>
+  let staticFiles := sblocks.zipIdx.map fun (js, b) =>
     (s!"Static{b}", checkedHeader s!"Static{b}" "Each compiled function's windows' static checks, and its windows' obligations." ++
       "public import LeanVM.Guest.CheckWinC\npublic import LeanVM.Guest.CheckStatic\nmeta import LeanVM.Guest.KernelLit\n" ++
       String.join (sigFiles.map fun (n, _) => s!"import LeanVM.Guest.Checked.{n}\n") ++
@@ -7601,6 +7608,7 @@ def existing : IO (List System.FilePath) := do
   return old ++ fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||
       gen "Snaps" e.fileName)).map (·.path) ++
     (cs.toList.filter fun e => gen "F" e.fileName || gen "G" e.fileName || gen "Fn" e.fileName || gen "Pow" e.fileName || gen "Link" e.fileName || gen "Static" e.fileName ||
+      gen "LocalPass" e.fileName ||
       gen "X" e.fileName).map (·.path) ++
     (ss.toList.filter fun e => gen "S" e.fileName || gen "H" e.fileName || gen "T" e.fileName ||
       gen "B" e.fileName || gen "N" e.fileName || gen "Fn" e.fileName).map (·.path) ++
