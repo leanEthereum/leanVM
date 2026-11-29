@@ -102,6 +102,92 @@ theorem wD_ok : (wD.S0.reg .rsp == some (.ptr 0 1912) && wD.S0.reg .rbx == some 
     wD.S0.reg .r14 == some (.load 0 1888 8) && wD.S0.reg .r15 == some (.load 0 1896 8) &&
     wD.S0.reg .rbp == some (.reg .rbp) && wD.S0.mem == []) = true := by decide +kernel
 
+
+theorem chainA_eval [Labels] (E : Env) (hl : 1200 ≤ (lenS.eval E).toNat) :
+    ∀ k ≤ 58, (chainA k).eval E = BitVec.ofNat 64 (((lenS.eval E).toNat - 16) / 16 - k)
+  | 0, _ => by
+    have hx := (lenS.eval E).isLt
+    show BinOp.apply .shr .W64 (BinOp.apply .add .W64 (lenS.eval E) (BitVec.ofNat 64 18446744073709551600))
+      (BitVec.ofNat 64 4) = _
+    simp only [BinOp.apply, low_W64, ext_W64, show shiftCount .W64 (BitVec.ofNat 64 4) = 4 from rfl]
+    apply BitVec.eq_of_toNat_eq
+    rw [show ∀ y : BitVec 64, y.ushiftRight 4 = y >>> 4 from fun _ => rfl, BitVec.toNat_ushiftRight,
+      Nat.shiftRight_eq_div_pow, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    simp only [Width.bits] at hx ⊢
+    omega
+  | k + 1, hk => by
+    have ih := chainA_eval E hl k (by omega)
+    show BinOp.apply .sub .W64 ((chainA k).eval E) (BitVec.ofNat 64 1) = _
+    rw [ih]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    have hx := (lenS.eval E).isLt
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega),
+      BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    simp only [Width.bits] at hx ⊢
+    omega
+
+theorem trapA_false [Labels] (E : Env) (hl : 1200 ≤ (lenS.eval E).toNat) (k : Nat) (hk : k < 59) :
+    (trapA k).eval E = false := by
+  have hx := (lenS.eval E).isLt
+  show CmpOp.apply .ult .W64 ((chainA k).eval E) (BitVec.ofNat 64 1) = false
+  rw [chainA_eval E hl k (by omega)]
+  simp only [CmpOp.apply, low_W64, BitVec.ult, decide_eq_false_iff_not, BitVec.toNat_ofNat]
+  simp only [Width.bits] at hx ⊢
+  omega
+
+theorem lenTrap_false [Labels] (E : Env) (hl : 1200 ≤ (lenS.eval E).toNat) : lenTrap.eval E = false := by
+  show (CmpOp.apply .ult .W64 (lenS.eval E) (BitVec.ofNat 64 15) || CmpOp.apply .eq .W64 (lenS.eval E)
+    (BitVec.ofNat 64 15)) = false
+  simp only [CmpOp.apply, low_W64, BitVec.ult, Bool.or_eq_false_iff, decide_eq_false_iff_not, beq_eq_false_iff_ne]
+  refine ⟨by simp only [BitVec.toNat_ofNat, Width.bits]; omega, fun h => ?_⟩
+  have := congrArg BitVec.toNat h
+  simp only [BitVec.toNat_ofNat] at this
+  omega
+
+theorem remB_eval [Labels] (E : Env) (hl : 1200 ≤ (lenS.eval E).toNat) :
+    ∀ k ≤ 15, (remB k).eval E = BitVec.ofNat 64 ((lenS.eval E).toNat - 960 - 16 * k)
+  | 0, _ => by
+    have hx := (lenS.eval E).isLt
+    show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551584) (BinOp.apply .sub .W64 (lenS.eval E)
+      (BitVec.ofNat 64 928)) = _
+    simp only [BinOp.apply, low_W64, ext_W64]
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_add, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat]; omega),
+      BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    simp only [Width.bits] at hx ⊢
+    omega
+  | k + 1, hk => by
+    have ih := remB_eval E hl k (by omega)
+    have hx := (lenS.eval E).isLt
+    show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551600) ((remB k).eval E) = _
+    rw [ih]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    simp only [Width.bits] at hx ⊢
+    omega
+
+theorem trapB_false [Labels] (E : Env) (hl : 1200 ≤ (lenS.eval E).toNat) (k : Nat) (hk : k < 16) :
+    (trapB k).eval E = false := by
+  have hx := (lenS.eval E).isLt
+  have hr : (Sym.bin .add .W64 (remB k) (.lit 16)).eval E = BitVec.ofNat 64 ((lenS.eval E).toNat - 944 - 16 * k) := by
+    show BinOp.apply .add .W64 ((remB k).eval E) (BitVec.ofNat 64 16) = _
+    rw [remB_eval E hl k (by omega)]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    simp only [Width.bits] at hx ⊢
+    omega
+  show (CmpOp.apply .ult .W64 ((Sym.bin .add .W64 (remB k) (.lit 16)).eval E) (BitVec.ofNat 64 15) ||
+    CmpOp.apply .eq .W64 ((Sym.bin .add .W64 (remB k) (.lit 16)).eval E) (BitVec.ofNat 64 15)) = false
+  rw [hr]
+  simp only [CmpOp.apply, low_W64, BitVec.ult, Bool.or_eq_false_iff, decide_eq_false_iff_not, beq_eq_false_iff_ne]
+  refine ⟨by simp only [BitVec.toNat_ofNat, Width.bits]; omega, fun h => ?_⟩
+  have := congrArg BitVec.toNat h
+  simp only [BitVec.toNat_ofNat] at this
+  omega
+
 end
 
 end X86.Pilot.LayerRead
