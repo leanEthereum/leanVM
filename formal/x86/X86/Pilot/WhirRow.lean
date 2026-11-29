@@ -106,12 +106,8 @@ theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := b
     rw [Bool.or_comm]
   refine walk_then hp rA hwf (by walk_ret) rfl hm ⟨fun st' ⟨hm', _, hpc'⟩ => .done _ ?_, trivial⟩
   have hd : st'.data.dmem = m.dmem := Match.dmem_eq hm' hwf hmem
-  refine ⟨?_, ?_, ?_, ?_, hd, hm'.calleeSaved hcs, hd ▸ Kept.refl _, hm'.df⟩
-  · rw [hpc', show (Sym.load 0 0 8).eval E = E.load 0 0 8 from rfl, load_eq (r := 0) rfl hmap (by decide),
-      BitVec.add_zero]
-    rfl
-  · rw [show rspOf st'.data = _ from hm'.regs .rsp _ hsp,
-      show (Sym.ptr 0 8).eval E = rspOf m + BitVec.ofNat 64 8 from eval_ptr rfl 8]
+  obtain ⟨hpcR, hspR⟩ := hm'.ret_frame (r := 0) (sz := 8) rfl hmap (by decide) rfl hsp hpc'
+  refine ⟨hpcR, hspR, ?_, ?_, hd, hm'.calleeSaved hcs, hd ▸ Kept.refl _, hm'.df⟩
   · rw [hm'.regs .rax _ hax]
     show (if okS.eval E then BinOp.apply .add .W64 (E.regs .rdi) (BinOp.apply .shl .W64 (sS.eval E) (BitVec.ofNat 64 4))
       else BitVec.ofNat 64 8) = _
