@@ -70,6 +70,10 @@ theorem gC_ok : (gC.S0.reg .r12 == some (.ptr 0 800) && gC.S0.reg .r14 == some (
 
 theorem gC_wb : writesBelow gC.S0 [(0, 800), (1, 2080)] = true := by decide +kernel
 
+theorem gA_ww : writesWithin gA.S0 [(1, 1016, 1024)] = true := by decide +kernel
+theorem gB_ww : writesWithin gB.S0 [(1, 1016, 1024), (1, 1120, 2080)] = true := by decide +kernel
+theorem gC_ww : writesWithin gC.S0 [(0, 0, 800), (1, 1120, 2080)] = true := by decide +kernel
+
 section
 variable [Host]
 
@@ -204,6 +208,68 @@ theorem writesBelow_mono {S : SState} (h : writesBelow S [(1, 2080)] = true) :
   obtain ⟨p, hp, hpw⟩ := h w hw
   exact ⟨p, List.mem_cons_of_mem _ hp, hpw⟩
 
+/-- The frame but the slots `[1024, 1120)`, RSP's first 96 bytes, which the group loop leaves to the chunk loop. -/
+def Lo (F : BitVec 64) (p : BitVec 64) : Prop := InRange F 1024 p ∨ InRange (F + BitVec.ofNat 64 1120) 960 p
+
+omit [Host] in
+theorem lo_of {F p : BitVec 64} (hF : NoWrap F 2080) {lo hi : Nat} (h1 : F.toNat + lo ≤ p.toNat)
+    (h2 : p.toNat < F.toNat + hi) (hle : hi ≤ 1024 ∨ (1120 ≤ lo ∧ hi ≤ 2080)) : Lo F p := by
+  unfold NoWrap at hF
+  rcases hle with hle | ⟨hlo, hhi⟩
+  · exact .inl ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)
+  · refine .inr ((inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega)).mpr ?_)
+    rw [toNat_add_ofNat _ _ (by omega)]
+    omega
+
+omit [Host] in
+theorem lo_of_inRange {F p : BitVec 64} (hF : NoWrap F 2080) {o n : Nat} (h : InRange (F + BitVec.ofNat 64 o) n p)
+    (hn : 0 < n) (hle : o + n ≤ 1024 ∨ (1120 ≤ o ∧ o + n ≤ 2080)) : Lo F p := by
+  have hF' := hF
+  unfold NoWrap at hF'
+  rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at h
+  exact lo_of (hi := o + n) hF h.1 (by omega) (by omega)
+
+omit [Host] in
+theorem frame_of_lo {F p : BitVec 64} (hF : NoWrap F 2080) (h : Lo F p) : InRange F 2080 p :=
+  h.elim (fun h => h.mono (by omega)) fun h => h.widen (by omega) hF (by omega)
+
+/-- A walk whose writes `writesWithin` places in the frame but the slots changes only that. -/
+theorem frame_lo {F gp : BitVec 64} {d d' : MachineData} {S : SState} {ret : BitVec 64} (hM : Mem F gp d.dmem)
+    (hm : Match (EG F gp d ret) S d') {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true)
+    (hlim : lim.all (fun p => p.1 == 1 && (decide (p.2.2 ≤ 1024) || (decide (1120 ≤ p.2.1) && decide (p.2.2 ≤ 2080)))) =
+      true) : SameOutside d.dmem d'.dmem (Lo F) := by
+  refine (hm.sameOutside_within (wf_EG hM ret) hw).mono fun q ⟨p, hp, b, sz, hbq, h1, h2⟩ => ?_
+  have h := List.all_eq_true.mp hlim p hp
+  simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, decide_eq_true_eq] at h
+  obtain ⟨hr, hle⟩ := h
+  rw [hr] at hbq
+  simp only [EG, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+    Prod.mk.injEq] at hbq
+  obtain ⟨rfl, rfl⟩ := hbq
+  exact lo_of hM.fNw h1 h2 hle
+
+/-- A walk whose writes `writesWithin` places in the group and the frame but the slots changes only those. -/
+theorem frame_out {F gp : BitVec 64} {d d' : MachineData} {S : SState} {ret : BitVec 64} (hM : Mem F gp d.dmem)
+    (hm : Match (EG F gp d ret) S d') {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true)
+    (hlim : lim.all (fun p => (p.1 == 0 && decide (p.2.2 ≤ 800)) ||
+      (p.1 == 1 && (decide (p.2.2 ≤ 1024) || (decide (1120 ≤ p.2.1) && decide (p.2.2 ≤ 2080))))) = true) :
+    SameOutside d.dmem d'.dmem fun p => InRange gp 800 p ∨ Lo F p := by
+  have g0 := hM.gNw
+  unfold NoWrap at g0
+  refine (hm.sameOutside_within (wf_EG hM ret) hw).mono fun q ⟨p, hp, b, sz, hbq, h1, h2⟩ => ?_
+  have h := List.all_eq_true.mp hlim p hp
+  simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, decide_eq_true_eq] at h
+  rcases h with ⟨hr, hle⟩ | ⟨hr, hle⟩
+  · rw [hr] at hbq
+    simp only [EG, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hbq
+    obtain ⟨rfl, rfl⟩ := hbq
+    exact .inl ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)
+  · rw [hr] at hbq
+    simp only [EG, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at hbq
+    obtain ⟨rfl, rfl⟩ := hbq
+    exact .inr (lo_of hM.fNw h1 h2 hle)
+
 omit [Host] in
 theorem gB_wb : writesBelow gB.S0 [(1, 2080)] = true := by decide +kernel
 
@@ -225,7 +291,7 @@ theorem group_step {k : Nat} (hp : Placed code k)
       Regs F (gp + BitVec.ofNat 64 800) st'.data ∧
       st'.data.regs.get64 .r15 = BitVec.ofNat 64 18446744073709551612 + st.data.regs.get64 .r15 ∧
       st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp ∧
-      SameOutside st.data.dmem st'.data.dmem (fun p => InRange gp 800 p ∨ InRange F 2080 p) ∧
+      SameOutside st.data.dmem st'.data.dmem (fun p => InRange gp 800 p ∨ Lo F p) ∧
       Kept st.data.dmem st'.data.dmem) st := by
   have g0 := hM.gNw
   have f0 := hM.fNw
@@ -240,7 +306,7 @@ theorem group_step {k : Nat} (hp : Placed code k)
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hA1, hA2⟩, hA3⟩, hA4⟩, hA5⟩, hA6⟩, hA7⟩, hA8⟩, hA9⟩, hA15⟩, hA10⟩ := hA
   refine walk_then hp gA hwfA (by walk_ret) hpc (match_SG hM hR _) ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwfA
-  have hf1 := frame_of_walk1 hM hm1 hA10
+  have hf1 : SameOutside st.data.dmem st1.data.dmem (Lo F) := frame_lo hM hm1 gA_ww (by decide)
   have hsp1 : rspOf st1.data = F + BitVec.ofNat 64 1016 := (hm1.regs .rsp _ hA4).trans (ptr_EG1 1016)
   have hpreS : Memset.Pre st1.data := by
     have hd : Memset.dst st1.data = F + BitVec.ofNat 64 1248 := (hm1.regs .rdi _ hA1).trans (ptr_EG1 1248)
@@ -268,10 +334,10 @@ theorem group_step {k : Nat} (hp : Placed code k)
       BitVec.add_sub_cancel]
   rw [hd1, hn1, hz1] at hf2
   have hk2 : Kept st.data.dmem st2.data.dmem := hk1.trans hsv2.2.1
-  have hfA : SameOutside st.data.dmem st2.data.dmem (InRange F 2080) :=
+  have hfA : SameOutside st.data.dmem st2.data.dmem (Lo F) :=
     (hf1.trans hf2).mono fun q h => h.elim id fun h => h.elim
-      (fun h => h.widen (by omega) hM.fNw (by omega)) (fun h => h.widen (by omega) hM.fNw (by omega))
-  have hM2 := mem_of_sameOutside hM (hfA.mono fun q h => .inr h) hk2
+      (fun h => lo_of_inRange hM.fNw h (by decide) (by omega)) (fun h => lo_of_inRange hM.fNw h (by decide) (by omega))
+  have hM2 := mem_of_sameOutside hM (hfA.mono fun q h => .inr (frame_of_lo hM.fNw h)) hk2
   have hR2 : Regs F gp st2.data :=
     ⟨hsp2.trans (by rw [hsp1, add_ofNat]), (hsv2.1 .r12 rfl).trans ((hm1.regs .r12 _ hA5).trans (ptr_EG0 0) |>.trans
       (BitVec.add_zero _)), (hsv2.1 .r14 rfl).trans ((hm1.regs .r14 _ hA6).trans (ptr_EG0 200)),
@@ -288,8 +354,8 @@ theorem group_step {k : Nat} (hp : Placed code k)
   simp only [List.all_eq_true, List.mem_range, beq_iff_eq] at hBl
   refine walk_then hp gB hwfB (by walk_ret) hpc2 (match_SG hM2 hR2 _) ⟨fun st3 ⟨hm3, _, hpc3⟩ => ?_, trivial⟩
   have hk3 : Kept st.data.dmem st3.data.dmem := hk2.trans (hm3.kept hwfB)
-  have hf3 : SameOutside st2.data.dmem st3.data.dmem (InRange F 2080) := gB_frame hM2 hm3
-  have hM3 := mem_of_sameOutside hM2 (hf3.mono fun q h => .inr h) (hm3.kept hwfB)
+  have hf3 : SameOutside st2.data.dmem st3.data.dmem (Lo F) := frame_lo hM2 hm3 gB_ww (by decide)
+  have hM3 := mem_of_sameOutside hM2 (hf3.mono fun q h => .inr (frame_of_lo hM.fNw h)) (hm3.kept hwfB)
   have hsp3 : rspOf st3.data = F + BitVec.ofNat 64 1016 := (hm3.regs .rsp _ hB2).trans (ptr_EG1 1016)
   have ha3 : X86.Pilot.KeccakF.a st3.data = F + BitVec.ofNat 64 1248 := (hm3.regs .rdi _ hB1).trans (ptr_EG1 1248)
   have hG3 : PermuteAvx2.G st3.data = F + BitVec.ofNat 64 176 := by
@@ -328,12 +394,12 @@ theorem group_step {k : Nat} (hp : Placed code k)
       hBl j.val j.isLt s hs, show (Sym.load 0 (200 * s + 8 * j.val) 8).eval (EG F gp st2.data _) =
         (EG F gp st2.data (Host.addrOf (k + 83)).toBitVec).load 0 (200 * s + 8 * j.val) 8 from rfl,
       load_eq (r := 0) rfl hM2.gMap (by have := j.isLt; omega)]
-    exact hfA.word fun t ht => by have := j.isLt; range_omega
+    exact hfA.word fun t ht h => absurd (frame_of_lo hM.fNw h) (by have := j.isLt; range_omega)
   have hk4 : Kept st.data.dmem st4.data.dmem := hk3.trans hsv4.2.1
-  have hf34 : SameOutside st3.data.dmem st4.data.dmem (InRange F 2080) :=
-    hf4.mono fun q h => h.elim (fun h => h.widen (by omega) hM.fNw (by omega))
-      (fun h => h.widen (by omega) hM.fNw (by omega))
-  have hM4 := mem_of_sameOutside hM3 (hf34.mono fun q h => .inr h) hsv4.2.1
+  have hf34 : SameOutside st3.data.dmem st4.data.dmem (Lo F) :=
+    hf4.mono fun q h => h.elim (fun h => lo_of_inRange hM.fNw h (by decide) (by omega))
+      (fun h => lo_of_inRange hM.fNw h (by decide) (by omega))
+  have hM4 := mem_of_sameOutside hM3 (hf34.mono fun q h => .inr (frame_of_lo hM.fNw h)) hsv4.2.1
   have hR4 : Regs F gp st4.data :=
     ⟨hsp4.trans (by rw [hsp3, add_ofNat]), (hsv4.1 .r12 rfl).trans ((hm3.regs .r12 _ hB3).trans (ptr_EG0 0) |>.trans
       (BitVec.add_zero _)), (hsv4.1 .r14 rfl).trans ((hm3.regs .r14 _ hB4).trans (ptr_EG0 200)),
@@ -360,10 +426,10 @@ theorem group_step {k : Nat} (hp : Placed code k)
       Regs F (gp + BitVec.ofNat 64 800) st5.data ∧
       st5.data.regs.get64 .r15 = BitVec.ofNat 64 18446744073709551612 + st.data.regs.get64 .r15 ∧
       st5.data.regs.get64 .rbp = st.data.regs.get64 .rbp ∧
-      SameOutside st.data.dmem st5.data.dmem (fun p => InRange gp 800 p ∨ InRange F 2080 p) ∧
+      SameOutside st.data.dmem st5.data.dmem (fun p => InRange gp 800 p ∨ Lo F p) ∧
       Kept st.data.dmem st5.data.dmem := by
     intro st5 hm5 hpc5
-    have hf5 := frame_of_walk hM4 hm5 gC_wb
+    have hf5 := frame_out hM4 hm5 gC_ww (by decide)
     have h15 : st5.data.regs.get64 .r15 = BitVec.ofNat 64 18446744073709551612 + st4.data.regs.get64 .r15 := by
       rw [hm5.regs .r15 _ hC7]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, EG, Env.ofMachine]
@@ -380,7 +446,7 @@ theorem group_step {k : Nat} (hp : Placed code k)
     · exact hm5.df.trans hR4.df
     · rw [h15, h15_4]
     · exact (hm5.regs .rbp _ hC6).trans hbp4
-    · have h4 : SameOutside st.data.dmem st4.data.dmem (InRange F 2080) :=
+    · have h4 : SameOutside st.data.dmem st4.data.dmem (Lo F) :=
         ((hfA.trans hf3).trans hf34).mono fun q h => h.elim (fun h => h.elim id id) id
       exact (h4.trans hf5).mono fun q h => h.elim .inr id
   refine walk_then hp gC hwfC (by walk_ret) hpc4 (match_SG hM4 hR4 0)
@@ -467,7 +533,7 @@ structure GHead (k : Nat) (m : MachineData) (F gp : BitVec 64) (n g : Nat) (st :
     (lane (keccakF1600 (lanesAt m.dmem (gp + BitVec.ofNat 64 (200 * t)))) j).toBitVec
   rest : ∀ t, 4 * g ≤ t → t < 4 * n → ∀ j < 25, word st.data.dmem (gp + BitVec.ofNat 64 (200 * t + 8 * j)) =
     word m.dmem (gp + BitVec.ofNat 64 (200 * t + 8 * j))
-  frame : SameOutside m.dmem st.data.dmem fun p => InRange gp (800 * n) p ∨ InRange F 2080 p
+  frame : SameOutside m.dmem st.data.dmem fun p => InRange gp (800 * n) p ∨ Lo F p
   kept : Kept m.dmem st.data.dmem
 
 /-- The groups done. -/
@@ -477,7 +543,7 @@ structure GDone (k : Nat) (m : MachineData) (F gp : BitVec 64) (n : Nat) (st : M
   rbp : st.data.regs.get64 .rbp = m.regs.get64 .rbp
   done : ∀ t < 4 * n, ∀ j < 25, word st.data.dmem (gp + BitVec.ofNat 64 (200 * t + 8 * j)) =
     (lane (keccakF1600 (lanesAt m.dmem (gp + BitVec.ofNat 64 (200 * t)))) j).toBitVec
-  frame : SameOutside m.dmem st.data.dmem fun p => InRange gp (800 * n) p ∨ InRange F 2080 p
+  frame : SameOutside m.dmem st.data.dmem fun p => InRange gp (800 * n) p ∨ Lo F p
   kept : Kept m.dmem st.data.dmem
 
 /-- **One turn of the group loop.** -/
@@ -494,7 +560,8 @@ theorem group_turn {k : Nat} (hp : Placed code k)
   have aF := hM.gF
   unfold NoWrap at g0 f0
   unfold Apart at aF
-  have hMs : MemN F gp n st.data.dmem := hM.of_sameOutside hH.frame hH.kept
+  have hMs : MemN F gp n st.data.dmem :=
+    hM.of_sameOutside (hH.frame.mono fun q h => h.elim .inl fun h => .inr (frame_of_lo hM.fNw h)) hH.kept
   refine Eventually.mono (group_step hp hms hpm st hH.pc (hMs.group hlt) hH.regs)
     fun st' ⟨hbr, hw, hR', h15, hbp, hf, hk⟩ => ?_
   have hr15 : st'.data.regs.get64 .r15 = BitVec.ofNat 64 (4 * (n - (g + 1))) := by
@@ -515,13 +582,13 @@ theorem group_turn {k : Nat} (hp : Placed code k)
       (lane (keccakF1600 (lanesAt m.dmem (gp + BitVec.ofNat 64 (200 * t)))) j).toBitVec := by
     intro t ht j hj
     by_cases hold : t < 4 * g
-    · rw [hf.word fun i hi => by range_omega]
+    · rw [hf.word fun i hi => by unfold Lo; range_omega]
       exact hH.done t hold j hj
     · have hw' := hw (t - 4 * g) (by omega) j hj
       rw [add_ofNat, show 800 * g + (200 * (t - 4 * g) + 8 * j) = 200 * t + 8 * j by omega, hlanes _ (by omega),
         show 4 * g + (t - 4 * g) = t by omega] at hw'
       exact hw'
-  have hframe : SameOutside m.dmem st'.data.dmem fun p => InRange gp (800 * n) p ∨ InRange F 2080 p :=
+  have hframe : SameOutside m.dmem st'.data.dmem fun p => InRange gp (800 * n) p ∨ Lo F p :=
     (hH.frame.trans hf).mono fun q h => h.elim id fun h => h.elim
       (fun h => .inl (h.widen (by omega) hM.gNw (by omega))) .inr
   rcases hbr with ⟨hpc', hne⟩ | ⟨hpc', heq⟩
@@ -531,7 +598,7 @@ theorem group_turn {k : Nat} (hp : Placed code k)
       · exact absurd (by rw [hr15, show n - (g + 1) = 0 by omega]; rfl) hne
     refine .inl ⟨hg1, ⟨hpc', hg1, by rw [show 800 * (g + 1) = 800 * g + 800 by omega, ← add_ofNat]; exact hR',
       hr15, hbp.trans hH.rbp, hdone, fun t ht1 ht2 j hj => ?_, hframe, hH.kept.trans hk⟩⟩
-    rw [hf.word fun i hi => by range_omega]
+    rw [hf.word fun i hi => by unfold Lo; range_omega]
     exact hH.rest t (by omega) ht2 j hj
   · have hg1 : g + 1 = n := by
       rw [hr15] at heq

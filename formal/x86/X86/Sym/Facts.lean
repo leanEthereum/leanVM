@@ -74,6 +74,21 @@ theorem Match.sameOutside_below (hm : Match env S m) (hwf : env.WF) {lim : List 
   obtain ⟨hr, hle⟩ := hpw
   exact ⟨p, hp, b, sz, hr ▸ hb, by omega, by omega⟩
 
+/-- The writes of `S` lie in bytes `[lo, hi)` of a region `r` for some `(r, lo, hi)` of `lim`. -/
+def writesWithin (S : SState) (lim : List (Nat × Nat × Nat)) : Bool :=
+  S.mem.all fun w => lim.any fun p => p.1 == w.r && decide (p.2.1 ≤ w.off) && decide (w.off + w.n ≤ p.2.2)
+
+/-- **The frame of a walk, by ranges**: memory outside the ranges of `lim` is as it was. -/
+theorem Match.sameOutside_within (hm : Match env S m) (hwf : env.WF) {lim : List (Nat × Nat × Nat)}
+    (h : writesWithin S lim = true) :
+    SameOutside env.mem0 m.dmem fun a => ∃ p ∈ lim, ∃ b sz, env.regions[p.1]? = some (b, sz) ∧
+      b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2 := by
+  refine (hm.sameOutside hwf).mono fun a ⟨w, hw, b, sz, hb, h1, h2⟩ => ?_
+  obtain ⟨p, hp, hpw⟩ := List.any_eq_true.mp (List.all_eq_true.mp h w hw)
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hpw
+  obtain ⟨⟨hr, hlo⟩, hle⟩ := hpw
+  exact ⟨p, hp, b, sz, hr ▸ hb, by omega, by omega⟩
+
 omit [Labels] in
 /-- The bytes of a mapped word. -/
 theorem _root_.X86.get?_of_word {d : DataMem} {a : BitVec 64} (hmap : Mapped d a 8) {i : Nat} (hi : i < 8) :
