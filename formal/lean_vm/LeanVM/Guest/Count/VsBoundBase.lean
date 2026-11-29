@@ -21,7 +21,7 @@ open LeanVM.Core LeanVM.Guest.B1.Whir
 
 /-- `open_stacked`'s words at the arm `m`, the largest over the rates, its name spelled by `natStr`. -/
 noncomputable def osC (m : ℕ) : ℕ :=
-  ((List.range ligNRates).map fun ri ↦ B1.osBos B2C.fs wSBos ("open_stacked__L" ++ natStr m) (osCfgR m ri)).foldl
+  ((List.range ligNRates).map fun ri ↦ B1.osBos Deployed.fs wSBos ("open_stacked__L" ++ natStr m) (osCfgR m ri)).foldl
     max 0
 
 theorem foldl_max_map_add {α : Type} (f : α → ℕ) (a b : ℕ) :
@@ -40,7 +40,7 @@ theorem foldl_max_map_add0 {α : Type} (f : α → ℕ) (a b : ℕ) :
 
 /-- `osCF` is `osC`: the calls are the same at every rate (`Whir.osBody_rate`). -/
 theorem osC_eq_fast (m : ℕ) : osC m = osCF m := by
-  have hK (ri : ℕ) : B1.osKidsB B2C.fs wSBos (osCfgR m ri) = B1.osKidsB B2C.fs wSBos (osCfg m) := by
+  have hK (ri : ℕ) : B1.osKidsB Deployed.fs wSBos (osCfgR m ri) = B1.osKidsB Deployed.fs wSBos (osCfg m) := by
     unfold B1.osKidsB B1.osCallees
     rw [← osBody_rate]
   unfold osC osCF B1.osBos
@@ -50,7 +50,7 @@ theorem osC_eq_fast (m : ℕ) : osC m = osCF m := by
 
 /-- `osBosAt` at an arm is `osC`. -/
 theorem osBosAt_eq {μ : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) :
-    B1.osBosAt B2C.fs wSBos μ = osC (μ - minOpenLog) := by
+    B1.osBosAt Deployed.fs wSBos μ = osC (μ - minOpenLog) := by
   have h : μ - minOpenLog < 11 := by simp only [minOpenLog] at h1 h2 ⊢; omega
   unfold B1.osBosAt osC openName openNames
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range h, Option.map_some,
