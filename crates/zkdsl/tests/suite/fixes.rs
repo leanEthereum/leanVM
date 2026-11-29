@@ -79,7 +79,10 @@ fn heap_bufs_keep_their_order_before_the_callee_frame() {
                 _ => None,
             })
             .collect();
-        assert!(matches!(sizes[..], [11, 13, frame] if frame != 11 && frame != 13), "{sizes:?} in body {k}");
+        assert!(
+            matches!(sizes[..], [11, 13, frame] if frame != 11 && frame != 13),
+            "{sizes:?} in body {k}"
+        );
         for a in [1, 3] {
             execute(&program, &[], [F128::from(F64(a)), F128::ONE]).unwrap_or_else(|e| panic!("body {k} at {a}: {e}"));
         }
@@ -90,7 +93,12 @@ fn heap_bufs_keep_their_order_before_the_callee_frame() {
 /// (`opt.rs`): an honest program runs, and one whose assertion fails does not.
 #[test]
 fn copy_merging_keeps_every_path() {
-    for name in ["copy_one_path", "copy_arm_temporary", "copy_assert_one_path", "copy_join"] {
+    for name in [
+        "copy_one_path",
+        "copy_arm_temporary",
+        "copy_assert_one_path",
+        "copy_join",
+    ] {
         execute(&compiled(name), &[], [F128::ZERO; 2]).unwrap_or_else(|e| panic!("{name}: {e}"));
     }
     assert!(
