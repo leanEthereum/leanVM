@@ -106,6 +106,14 @@ public import X86.Pilot.WordAt
 public import X86.Pilot.ListSplit
 public import X86.Pilot.GkrMsgSpec
 public import X86.Pilot.TransformCache
+public import X86.Pilot.RustAllocNN
+public import X86.Pilot.AllocZeroedNN
+public import X86.Pilot.FromElemUsize
+public import X86.Pilot.FromElemB32
+public import X86.Pilot.FromElemZ
+public import X86.Pilot.FieldPowers
+public import X86.Pilot.ExecErrorNew
+public import X86.Pilot.LiftSpec
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -810,25 +818,6 @@ theorem execFault [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
     Spec (Host.addrOf X86.Code.F.Execute_fault.offset) ExecFault.Pre ExecFault.Post :=
   ExecFault.spec (X86.Code.F.Execute_fault.placed h) hmal
 
-/-- `vec![0u8; n]`: its contract at its address in the program, given a `__rust_alloc_zeroed` that succeeds. -/
-theorem fromElemU8 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hz : Spec (Labels.label FromElemU8.azL) AllocZeroed.Pre (MallocKit.NonNull AllocZeroed.Post)) :
-    Spec (Host.addrOf X86.Code.F.Vec_from_elem_global_2.offset) FromElemU8.Pre FromElemU8.Post :=
-  FromElemU8.spec (X86.Code.F.Vec_from_elem_global_2.placed h) hz
-
-/-- `vec![0u64; n]`: its contract at its address in the program, given a `__rust_alloc_zeroed` that succeeds. -/
-theorem fromElemU64 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hz : Spec (Labels.label FromElemU64.azL) AllocZeroed.Pre (MallocKit.NonNull AllocZeroed.Post)) :
-    Spec (Host.addrOf X86.Code.F.Vec_from_elem_global_4.offset) FromElemU64.Pre FromElemU64.Post :=
-  FromElemU64.spec (X86.Code.F.Vec_from_elem_global_4.placed h) hz
-
-/-- `Vec<F128>::clone`: its contract at its address in the program, given a `__rust_alloc` that succeeds,
-`memcpy`'s contract discharged. -/
-theorem vecClone [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hra : Spec (Labels.label VecClone.raL) RustAlloc.Pre (MallocKit.NonNull RustAlloc.Post)) :
-    Spec (Host.addrOf X86.Code.F.Clone.offset) VecClone.Pre VecClone.Post :=
-  VecClone.spec (X86.Code.F.Clone.placed h) hra (memcpy h)
-
 /-- `stable_primitives::field::lanes::x86::transpose_bytes`, a 16 by 64 byte transpose: its contract at its address in
 the program, `memcpy`'s contract discharged. -/
 theorem transposeBytes [Host] (h : Host.prog = X86.Code.prog) :
@@ -873,6 +862,107 @@ theorem transformInCache [Host] (h : Host.prog = X86.Code.prog) :
   TransformCache.spec (X86.Code.F.Transform_in_cache.placed h)
     (Spec.at_entry (X86.Code.F.Twiddle.placed h) X86.Code.F.Twiddle.entry_at (twiddle h))
     (Spec.at_entry (X86.Code.F.Ntt_butterfly.placed h) X86.Code.F.Ntt_butterfly.entry_at (nttButterfly h))
+
+/-- `__rust_alloc` with a nonnull result, given a `malloc` and a `posix_memalign` that succeed. -/
+theorem rustAllocNN [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost))
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.Rustc_rust_alloc.offset) RustAlloc.Pre (MallocKit.NonNull RustAlloc.Post) :=
+  RustAllocNN.spec (X86.Code.F.Rustc_rust_alloc.placed h) hmal hpm
+
+/-- `__rust_alloc_zeroed` with a nonnull result, given a `calloc` and a `posix_memalign` that succeed. -/
+theorem rustAllocZeroedNN [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmc : Spec (Labels.label "calloc") Alloc.CallocPre (MallocKit.NonNull Alloc.CallocPost))
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.Rustc_rust_alloc_zeroed.offset) AllocZeroed.Pre
+      (MallocKit.NonNull AllocZeroed.Post) :=
+  AllocZeroedNN.spec (X86.Code.F.Rustc_rust_alloc_zeroed.placed h) hmc hpm (memset h)
+
+/-- `vec![0u8; n]`: its contract at its address in the program, given allocators that succeed. -/
+theorem fromElemU8 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmc : Spec (Labels.label "calloc") Alloc.CallocPre (MallocKit.NonNull Alloc.CallocPost))
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.Vec_from_elem_global_2.offset) FromElemU8.Pre FromElemU8.Post :=
+  FromElemU8.spec (X86.Code.F.Vec_from_elem_global_2.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_zeroed.placed h) X86.Code.F.Rustc_rust_alloc_zeroed.entry_at
+      (rustAllocZeroedNN h hmc hpm))
+
+/-- `vec![0u64; n]`: its contract at its address in the program, given allocators that succeed. -/
+theorem fromElemU64 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmc : Spec (Labels.label "calloc") Alloc.CallocPre (MallocKit.NonNull Alloc.CallocPost))
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.Vec_from_elem_global_4.offset) FromElemU64.Pre FromElemU64.Post :=
+  FromElemU64.spec (X86.Code.F.Vec_from_elem_global_4.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_zeroed.placed h) X86.Code.F.Rustc_rust_alloc_zeroed.entry_at
+      (rustAllocZeroedNN h hmc hpm))
+
+/-- `Vec<F128>::clone`: its contract at its address in the program, given allocators that succeed, `memcpy`'s
+contract discharged. -/
+theorem vecClone [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost))
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.Clone.offset) VecClone.Pre VecClone.Post :=
+  VecClone.spec (X86.Code.F.Clone.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+      (rustAllocNN h hmal hpm)) (memcpy h)
+
+/-- `vec![e; n]` for `usize` (`e` zero or all ones): its contract at its address in the program, given allocators
+that succeed. -/
+theorem fromElemUsize [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmc : Spec (Labels.label "calloc") Alloc.CallocPre (MallocKit.NonNull Alloc.CallocPost))
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost))
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.Vec_from_elem_global_3.offset) FromElemUsize.Pre FromElemUsize.Post :=
+  FromElemUsize.spec (X86.Code.F.Vec_from_elem_global_3.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_zeroed.placed h) X86.Code.F.Rustc_rust_alloc_zeroed.entry_at
+      (rustAllocZeroedNN h hmc hpm))
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+      (rustAllocNN h hmal hpm))
+
+/-- `vec![e; n]` for `[u8; 32]`: its contract at its address in the program, given allocators that succeed. -/
+theorem fromElemB32 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost))
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.Vec_from_elem_global.offset) FromElemB32.Pre FromElemB32.Post :=
+  FromElemB32.spec (X86.Code.F.Vec_from_elem_global.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+      (rustAllocNN h hmal hpm))
+
+/-- `vec![F128Unreduced::ZERO; n]`: its contract at its address in the program, given allocators that succeed. -/
+theorem fromElemZ [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost))
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.From_elem.offset) FromElemZ.Pre FromElemZ.Post :=
+  FromElemZ.spec (X86.Code.F.From_elem.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+      (rustAllocNN h hmal hpm))
+
+/-- `field::powers`: its contract at its address in the program, given a `malloc` that succeeds, `field::mul`'s
+contract discharged. -/
+theorem fieldPowers [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost)) :
+    Spec (Host.addrOf X86.Code.F.Field_powers.offset) FieldPowers.Pre FieldPowers.Post :=
+  FieldPowers.spec (X86.Code.F.Field_powers.placed h) hmal
+    (Spec.at_entry (X86.Code.F.Field_mul.placed h) X86.Code.F.Field_mul.entry_at (fieldMul h))
+
+/-- `ExecError::new`: its contract at its address in the program, given allocators that succeed, `memcpy`'s contract
+discharged. -/
+theorem execErrorNew [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost))
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.New_2.offset) ExecErrorNew.Pre ExecErrorNew.Post :=
+  ExecErrorNew.spec (X86.Code.F.New_2.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+      (rustAllocNN h hmal hpm)) (memcpy h)
+
+/-- `stack_open::basis::Terms::lift`'s pool task (`New_call_31`): its contract at its address in the program,
+`memset`'s, `memcpy`'s, `field::mul`'s, `mul_unreduced`'s and `Acc8::reduce`'s discharged. -/
+theorem liftTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_31.offset) LiftModel.Pre LiftModel.Post :=
+  LiftSpec.spec (X86.Code.F.New_call_31.placed h) (memset h) (memcpy h)
+    (Spec.at_entry (X86.Code.F.Field_mul.placed h) X86.Code.F.Field_mul.entry_at (fieldMul h))
+    (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
+    (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
 
 end
 
