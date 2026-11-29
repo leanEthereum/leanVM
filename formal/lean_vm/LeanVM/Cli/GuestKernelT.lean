@@ -167,7 +167,7 @@ def files (P : List TracedFn) (pls : List Placed) : Except String (List (String 
       s!"\ntheorem hoistS_{j} : entryOkS {j} hsd{j} = true := by\n  decide +kernel\n" ++
       s!"\n/-- The pipeline's test of entry {j} (`{tf.core.name}`, {sizes[j]!} instructions). -/\n" ++
       s!"theorem hoist_{j}_{j + 1} : (List.range' {j} 1).all hoistOkAt = true :=\n" ++
-      s!"  CplEval.range_one (f := hoistOkAt) (by\n    rw [hoistOkAt, placeK{j}]\n    exact entryOk_of_sparse hoistN_{j} hhK{j} hoistS_{j})\n"
+      s!"  CplEval.range_one (f := hoistOkAt) (by\n    rw [hoistOkAt, placeK{j}, Option.any_some]\n    exact entryOk_of_sparse hoistN_{j} hhK{j} hoistS_{j})\n"
     files := files ++ [(s!"TB{j}", header s!"TB{j}" s!"The kernel's test of the pipeline on entry {j} (`{tf.core.name}`), from its hoisted hints." ++
       "public import LeanVM.Guest.Compiled.Cpl.HoistBig\npublic import LeanVM.Guest.Compiled.Cpl.Eval.Split\n" ++
       s!"public import {modBase}.H{j}\n" ++ adviceImports ++ opening ++ body ++ closing)]
