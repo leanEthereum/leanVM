@@ -212,7 +212,7 @@ def atomStep (s : Site) (nm : ℕ) (a : Core.Atom) : Bool × ℕ :=
     (fun ins outs _ _ ↦ (vsOk cl q ins && vsOk cl q outs, addN q (addN q nm ins) outs))
     (fun x run ↦ (vOk cl q x, addN q nm (x :: run)))
     (fun h ↦ (true, addN q nm (hintUses h)))
-    (fun _ x ↦ (vOk cl q x, addN q nm [x]))
+    (fun t x ↦ (vOk cl q x && inF q (cl t), addN q nm [x]))
 
 /-- A call's checks at its site `s`, `st'` the state after it; a loop helper never calls itself but by
 its tail call, its last. -/
