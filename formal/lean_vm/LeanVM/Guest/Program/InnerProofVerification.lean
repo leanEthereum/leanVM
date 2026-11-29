@@ -22,32 +22,30 @@ set_option linter.unusedVariables false
 
 @[expose] public section
 
-/-- The trees' claims batched by powers of the combiner, tree t at lam^t. -/
-def gkrCombine (vals : List V) (lam : Word) : B Word := B.inline "gkr_combine" do
+/-- The trees' claims `vals` batched by powers of the combiner `lam`, tree t at lam^t: returns the sum, by Horner from the top tree. -/
+inline_fn gkrCombine (vals : List V) (lam : Word) : Word := do
   let mut claim := vals[N_GKR_TREES - 1]
   for i in [1:N_GKR_TREES] do
     claim ← val (vals[N_GKR_TREES - 1 - i] + lam * claim)
   return claim
 
-/-- Every tree's n children, tree by tree, nothing waiting before them. Returns the sponge, the rate left waiting (its last one to four scalars) and the cursor. -/
-def gkrChildren (sp : List V) (cursor : Shifted) (evals : List V) (n : Nat) : B (List V × List V × Shifted) := B.inline "gkr_children" do
+/-- Every tree's n children, tree by tree, nothing waiting before them, read from the stream at `cursor` into the frame run `evals` and observed by the sponge `sp`. Returns the sponge, the rate left waiting (its last one to four scalars) and the cursor. -/
+inline_fn gkrChildren (sp : List V) (cursor : Shifted) (evals : List V) (n : Nat) : List V × List V × Shifted := do
   let mut rate ← B.stackBuf 8
   let mut sp := sp
   let mut cursor := cursor
   for i in [0:N_GKR_TREES * n] do
-    if i % 4 = 0 then
-      if i ≠ 0 then
-        sp ← fsPerm sp rate 4
-        rate ← B.stackBuf 8
-    let (t0, t1) ← fsNext rate (i % 4) cursor
-    let ev := t0
-    cursor := t1
+    if i % 4 = 0 ∧ i ≠ 0 then  -- the rate is full: permute, a fresh rate
+      sp ← fsPerm sp rate 4
+      rate ← B.stackBuf 8
+    let (ev, next) ← fsNext rate (i % 4) cursor
+    cursor := next
     evals[i] := ev
   return (sp, rate, cursor)
 
-/-- The layer's sumcheck claim is the combined product of each tree's n children. -/
-def gkrProductCheck (evals : List V) (lam : Word) (claim : Word) (n : Nat) : B Unit := B.inline "gkr_product_check" do
-  let mut combined : FW := FW.c (lit 0)
+/-- The layer's sumcheck claim is the combined product of each tree's n children: checks claim == sum_t lam^t prod_j evals[n t + j]. -/
+inline_fn gkrProductCheck (evals : List V) (lam claim : Word) (n : Nat) : Unit := do
+  let mut combined : FW := 0
   for i in [0:N_GKR_TREES] do
     let tree := N_GKR_TREES - 1 - i  -- Horner in lam, so the top tree lands last
     let mut product := evals[n * tree]
@@ -56,8 +54,8 @@ def gkrProductCheck (evals : List V) (lam : Word) (claim : Word) (n : Nat) : B U
     combined ← fold (product + lam * combined)
   assert claim == combined
 
-/-- GKR round q from the point row `pt`: the prover sends every coefficient but c0, which the round's pulled-out eq factor leaves fixed: c0 + r (c1 + ... + c4) == claim, r being the previous point's coordinate pt[q], then the round's grind; the challenge goes to npt[q], npt being where pt is in the next row, two cells on. -/
-def gkrRound (sp : List V) (cur : Shifted) (claim : Word) (pt : Shifted) (npt : Shifted) (q : Nat) (tabs : Word) : B (List V × Shifted × Word) := B.inline "gkr_round" do
+/-- GKR round q from the point row `pt`: the prover sends every coefficient but c0, which the round's pulled-out eq factor leaves fixed: c0 + r (c1 + ... + c4) == claim, r being the previous point's coordinate pt[q], then the round's grind; the challenge goes to npt[q], npt being where pt is in the next row, two cells on. Takes the sponge `sp` and the stream cursor `cur`; returns the sponge, the cursor and the next claim. -/
+inline_fn gkrRound (sp : List V) (cur : Shifted) (claim : Word) (pt npt : Shifted) (q : Nat) (tabs : Word) : List V × Shifted × Word := do
   let rate ← B.stackBuf 8
   let (c1, cur) ← fsNext rate 0 cur
   let (c2, cur) ← fsNext rate 1 cur
@@ -69,298 +67,200 @@ def gkrRound (sp : List V) (cur : Shifted) (claim : Word) (pt : Shifted) (npt : 
   let nclaim ← val (c0 + rk * (c1 + rk * (c2 + rk * (c3 + rk * c4))))
   return (nsp, cur, nclaim)
 
-/-- Radix-four layers 4m .. 4m + 3 a loop step, then the r = rem_g's log left. -/
-def gkrLayers (odd : Nat) : GFn where
-  name := instName "gkr_layers" [.L odd]
-  arity := 9
-  rets := 1
-  body ps := do
-    let layers := ps[0]
-    let rounds := ps[1]
-    let gkrPts := ps[2]
-    let nFour := ps[3]
-    let remG := ps[4]
-    let startG := ps[5]
-    let gBusMu := ps[6]
-    let tabs := ps[7]
-    let stream := ps[8]
-    B.loopRtF 0 (pure nFour) 7 (pure ([layers.v, rounds.v, gkrPts.v, startG.v, gBusMu.v, tabs.v, stream.v])) fun xM caps => do
-      let layers := caps[0]
-      let rounds := caps[1]
-      let gkrPts := caps[2]
-      let startG := caps[3]
-      let gBusMu := caps[4]
-      let tabs := caps[5]
-      let stream := caps[6]
-      let x4 ← val (xM ^ 4)
-      call (instName "gkr_layer" [.L 0, .L odd]) [layers, rounds, gkrPts, xM, x4, startG, gBusMu, tabs, stream]
-      call (instName "gkr_layer" [.L 1, .L odd]) [layers, rounds, gkrPts, xM, x4 * GEN, startG, gBusMu, tabs, stream]
-      call (instName "gkr_layer" [.L 2, .L odd]) [layers, rounds, gkrPts, xM, x4 * GEN ^ 2, startG, gBusMu, tabs, stream]
-      call (instName "gkr_layer" [.L 3, .L odd]) [layers, rounds, gkrPts, xM, x4 * GEN ^ 3, startG, gBusMu, tabs, stream]
-    let m4 ← val (nFour ^ 4)
-    let t0 ← B.targets [none]  -- a match needs a target
-    B.dispatchInto remG ((List.range 4).map (fun arm => instName "gkr_last_layers" [.L arm, .L odd])) [layers.v, rounds.v, gkrPts.v, nFour.v, m4.v, startG.v, gBusMu.v, tabs.v, stream.v] t0
-    let done := t0[0]
-    return [.c 0]
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 10000000 in
+/-- Radix-four layer j = 4m + par (x_m = g^m = `xM`, x_j = g^j = `xJ`) sits at binary layer 2j + 2 - odd, its record's index, and runs 2j + 2 - odd rounds: 2 par rounds first, then m rounds of eight, then the last one or two. It reads row j + 1 of the point triangle and fills row j + 2, a row holding its point's coordinates from cell 0 and, at an odd length, a zero cell more; so each step's eight rounds read the cells the previous layer's wrote. The Fiat-Shamir state, the stream cursor and the claim pass from layer to layer through the layer records (`layers`) and from step to step through the round records (`rounds`); it returns nothing. -/
+guest_fn gkrLayer (par odd : Nat) (layers rounds gkrPts xM xJ startG gBusMu tabs stream : Word) : Unit := do
+  let xLayer ← val (xJ * xJ * startG)
+  let layer ← val (layers * xLayer ^ LAYER_SLOTS)
+  let layerCap ← fsLoad layer LAYER_FS 1
+  let layerRate ← B.stackBuf 8
+  let (layerSp, layerLam, layerCur) ← fsGrindSqueeze layerCap layerRate 0 (Shifted.of (← val layer[GEN ^ LAYER_CURSOR])) (Shifted.of tabs) GKR_COMBINER_GRIND_BITS
+  let layerVals ← B.stackBuf N_GKR_TREES
+  for t in [0:N_GKR_TREES] do
+    layerVals[t] := layer[GEN ^ (LAYER_VALS + t)]
+  let roundPos ← val layer[GEN ^ LAYER_POS]
+  let pointRow ← val (gkrPts * (xJ * GEN) ^ MU_CAP)
+  let nextrow : Shifted := ⟨pointRow, MU_CAP⟩
+  -- The steps' records: step i's keeps field k at rounds * g^(ROUND_SLOTS i + k), one product away from the layer's head.
+  let head ← val (rounds * roundPos)
+  let mut sp := layerSp
+  let mut cur := layerCur
+  let mut claim ← gkrCombine layerVals layerLam
+  for q in [0:2 * par] do
+    (sp, cur, claim) ← gkrRound sp cur claim (Shifted.of pointRow) ⟨nextrow.base, nextrow.exp + 2⟩ q tabs
+  fsStore (Shifted.of head) ROUND_FS 1 sp
+  head[GEN ^ ROUND_CURSOR] := cur
+  head[GEN ^ ROUND_CLAIM] := claim
+  let qrow : Shifted := ⟨pointRow, 2 * par⟩
+  let nqrow : Shifted := ⟨nextrow.base, nextrow.exp + 2 * par + 2⟩
+  -- m steps of eight rounds, step y's state in its record and its points eight cells a step along the rows.
+  for y in mul_range 1 xM carrying head, qrow, nqrow, tabs do
+    let rd ← val (head * y ^ ROUND_SLOTS)
+    let y2 ← val (y * y)
+    let y4 ← val (y2 * y2)
+    let y8 ← val (y4 * y4)
+    let pt ← val (qrow * y8)
+    let npt ← val (nqrow * y8)
+    let mut sp ← fsLoad rd ROUND_FS 1
+    let mut cur : Shifted ← Shifted.of <$> val rd[GEN ^ ROUND_CURSOR]
+    let mut claim ← val rd[GEN ^ ROUND_CLAIM]
+    for q in [0:8] do
+      (sp, cur, claim) ← gkrRound sp cur claim (Shifted.of pt) (Shifted.of npt) q tabs
+    let rdNext : Shifted := ⟨rd, ROUND_SLOTS⟩
+    fsStore rdNext ROUND_FS 1 sp
+    rdNext[GEN ^ ROUND_CURSOR] := cur
+    rdNext[GEN ^ ROUND_CLAIM] := claim
+  -- The last one or two rounds, their state kept in the frame.
+  let rdLast ← val (head * xM ^ ROUND_SLOTS)
+  let m2 ← val (xM * xM)
+  let m4 ← val (m2 * m2)
+  let m8 ← val (m4 * m4)
+  let tpt ← val (qrow * m8)
+  let ntpt ← val (nqrow * m8)
+  sp ← fsLoad rdLast ROUND_FS 1
+  cur ← Shifted.of <$> val rdLast[GEN ^ ROUND_CURSOR]
+  claim ← val rdLast[GEN ^ ROUND_CLAIM]
+  for q in [0:2 - odd] do
+    (sp, cur, claim) ← gkrRound sp cur claim (Shifted.of tpt) (Shifted.of ntpt) q tabs
+  if odd = 1 then
+    ntpt[GEN] := 0
+  let evals ← B.stackBuf (4 * N_GKR_TREES)  -- the four children of each tree, in tree order
+  let (tailSp, rate, tailCur) ← gkrChildren sp cur evals 4
+  gkrProductCheck evals layerLam claim 4
+  -- y's grind: the last layer's coordinates are also zeta's, which the table sumcheck's zerocheck reads, so its numerator doubles. `GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS` in every configuration, so every layer grinds at GKR_Y_GRIND_BITS; the zkDSL guest dispatched here on the last layer to `gkr_y_grind`, which was never written in Lean.
+  let (tailSp, c0, tailCur) ← fsGrindSqueeze tailSp rate ((4 * N_GKR_TREES + 3) % 4 + 1) tailCur (Shifted.of tabs) GKR_Y_GRIND_BITS
+  let noRate ← B.stackBuf 8
+  let (tailSp, c1) ← squeeze tailSp noRate 0
+  nextrow[GEN ^ 0] := c0
+  nextrow[GEN ^ 1] := c1
+  let nxt : Shifted := ⟨layer, 2 * LAYER_SLOTS⟩
+  fsStore nxt LAYER_FS 1 tailSp
+  nxt[GEN ^ LAYER_CURSOR] := tailCur
+  for t in [0:N_GKR_TREES] do
+    let lo ← val (evals[4 * t] + c0 * (evals[4 * t] + evals[4 * t + 1]))
+    let hi ← val (evals[4 * t + 2] + c0 * (evals[4 * t + 2] + evals[4 * t + 3]))
+    nxt[GEN ^ (LAYER_VALS + t)] := lo + c1 * (lo + hi)
+  nxt[GEN ^ LAYER_POS] := roundPos * (xM * GEN) ^ ROUND_SLOTS
 
-def gkrLastLayers (r : Nat) (odd : Nat) : GFn where
-  name := instName "gkr_last_layers" [.L r, .L odd]
-  arity := 9
-  rets := 1
-  body ps := do
-    let layers := ps[0]
-    let rounds := ps[1]
-    let gkrPts := ps[2]
-    let nFour := ps[3]
-    let m4 := ps[4]
-    let startG := ps[5]
-    let gBusMu := ps[6]
-    let tabs := ps[7]
-    let stream := ps[8]
-    for p in [0:r] do
-      call (instName "gkr_layer" [.L p, .L odd]) [layers, rounds, gkrPts, nFour, m4 * GEN ^ p, startG, gBusMu, tabs, stream]
-    return [.c 0]
+/-- The r < 4 radix-four layers left after `gkr_layers`'s steps, layer p of them at x_j = m4 g^p (`m4` = x_m^4, x_m = `nFour`). Returns 0, the target of the dispatch on r. -/
+guest_fn gkrLastLayers (r odd : Nat) (layers rounds gkrPts nFour m4 startG gBusMu tabs stream : Word) : Ex := do
+  for p in [0:r] do
+    gkrLayer.call p odd layers rounds gkrPts nFour (m4 * GEN ^ p) startG gBusMu tabs stream
+  return 0
+
+/-- Radix-four layers 4m .. 4m + 3 a loop step, m below log nFour, then the r = rem_g's log left (`gkr_last_layers`). Returns 0, the target of the dispatch on the depth's parity. -/
+guest_fn gkrLayers (odd : Nat) (layers rounds gkrPts nFour remG startG gBusMu tabs stream : Word) : Ex := do
+  for xM in mul_range 1 nFour carrying layers, rounds, gkrPts, startG, gBusMu, tabs, stream do
+    let x4 ← val (xM ^ 4)
+    for par in [0:4] do
+      gkrLayer.call par odd layers rounds gkrPts xM (x4 * GEN ^ par) startG gBusMu tabs stream
+  let m4 ← val (nFour ^ 4)
+  -- A match needs a target: the zero every arm returns.
+  vm_dispatch log remG into [_] with r < 4 =>
+    gkrLastLayers r odd (layers, rounds, gkrPts, nFour, m4, startG, gBusMu, tabs, stream)
+  return 0
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-/-- Radix-four layer j = 4m + par (x_m = g^m, x_j = g^j) sits at binary layer 2j + 2 - odd, its record's index, and runs 2j + 2 - odd rounds: 2 par rounds first, then m rounds of eight, then the last one or two. It reads row j + 1 of the point triangle and fills row j + 2, a row holding its point's coordinates from cell 0 and, at an odd length, a zero cell more; so each step's eight rounds read the cells the previous layer's wrote. -/
-def gkrLayer (par : Nat) (odd : Nat) : GFn where
-  name := instName "gkr_layer" [.L par, .L odd]
-  arity := 9
-  rets := 0
-  body ps := do
-    let layers := ps[0]
-    let rounds := ps[1]
-    let gkrPts := ps[2]
-    let xM := ps[3]
-    let xJ := ps[4]
-    let startG := ps[5]
-    let gBusMu := ps[6]
-    let tabs := ps[7]
-    let stream := ps[8]
-    let xLayer ← val (xJ * xJ * startG)
-    let layer ← val (layers * xLayer ^ LAYER_SLOTS)
-    let layerCap ← fsLoad layer LAYER_FS 1
-    let layerRate ← B.stackBuf 8
-    let (layerSp, layerLam, layerCur) ← fsGrindSqueeze layerCap layerRate 0 (Shifted.of (← val layer[GEN ^ LAYER_CURSOR])) (Shifted.of tabs) GKR_COMBINER_GRIND_BITS
-    let layerVals ← B.stackBuf N_GKR_TREES
-    for t in [0:N_GKR_TREES] do
-      layerVals[t] := layer[GEN ^ (LAYER_VALS + t)]
-    let roundPos ← val layer[GEN ^ LAYER_POS]
-    let pointRow ← val (gkrPts * (xJ * GEN) ^ MU_CAP)
-    let nextrow : Shifted := ⟨pointRow, MU_CAP⟩
-    -- The steps' records: step i's keeps field k at rounds * g^(ROUND_SLOTS i + k), one product away from the layer's head.
-    let head ← val (rounds * roundPos)
-    let mut hsp := layerSp
-    let mut hcur := layerCur
-    let mut hclaim ← gkrCombine layerVals layerLam
-    for q in [0:2 * par] do
-      let (t0, t1, t2) ← gkrRound hsp hcur hclaim (Shifted.of pointRow) ⟨nextrow.base, nextrow.exp + 2⟩ q tabs
-      hsp := t0
-      hcur := t1
-      hclaim := t2
-    fsStore (Shifted.of head) ROUND_FS 1 hsp
-    head[GEN ^ ROUND_CURSOR] := hcur
-    head[GEN ^ ROUND_CLAIM] := hclaim
-    let qrow : Shifted := ⟨pointRow, 2 * par⟩
-    let nqrow : Shifted := ⟨nextrow.base, nextrow.exp + 2 * par + 2⟩
-    B.loopRtF 0 (pure xM) 4 (do return [head.v, (← B.shifted qrow.base qrow.exp).v, (← B.shifted nqrow.base nqrow.exp).v, tabs.v]) fun y caps => do
-      let head := caps[0]
-      let qrow := caps[1]
-      let nqrow := caps[2]
-      let tabs := caps[3]
-      let rd ← val (head * y ^ ROUND_SLOTS)
-      let y2 ← val (y * y)
-      let y4 ← val (y2 * y2)
-      let y8 ← val (y4 * y4)
-      let pt ← val (qrow * y8)
-      let npt ← val (nqrow * y8)
-      let mut sp ← fsLoad rd ROUND_FS 1
-      let mut cur : Shifted ← Shifted.of <$> val rd[GEN ^ ROUND_CURSOR]
-      let mut claim ← val rd[GEN ^ ROUND_CLAIM]
-      for q in [0:8] do
-        let (t0, t1, t2) ← gkrRound sp cur claim (Shifted.of pt) (Shifted.of npt) q tabs
-        sp := t0
-        cur := t1
-        claim := t2
-      let rdNext : Shifted := ⟨rd, ROUND_SLOTS⟩
-      fsStore rdNext ROUND_FS 1 sp
-      rdNext[GEN ^ ROUND_CURSOR] := cur
-      rdNext[GEN ^ ROUND_CLAIM] := claim
-    -- The last one or two rounds, their state kept in the frame.
-    let rdLast ← val (head * xM ^ ROUND_SLOTS)
-    let m2 ← val (xM * xM)
-    let m4 ← val (m2 * m2)
-    let m8 ← val (m4 * m4)
-    let tpt ← val (qrow * m8)
-    let ntpt ← val (nqrow * m8)
-    let mut tailSp ← fsLoad rdLast ROUND_FS 1
-    let mut tcur : Shifted ← Shifted.of <$> val rdLast[GEN ^ ROUND_CURSOR]
-    let mut tclaim ← val rdLast[GEN ^ ROUND_CLAIM]
-    for q in [0:2 - odd] do
-      let (t0, t1, t2) ← gkrRound tailSp tcur tclaim (Shifted.of tpt) (Shifted.of ntpt) q tabs
-      tailSp := t0
-      tcur := t1
-      tclaim := t2
-    if odd = 1 then
-      ntpt[GEN] := 0
-    let evals ← B.stackBuf (4 * N_GKR_TREES)  -- the four children of each tree, in tree order
-    let (t3, rate, t4) ← gkrChildren tailSp tcur evals 4
-    tailSp := t3
-    tcur := t4
-    gkrProductCheck evals layerLam tclaim 4
-    -- y's grind: the last layer's coordinates are also zeta's, which the table sumcheck's zerocheck reads, so its numerator doubles.
-    let mut c0 : Word := default
-    if GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS then
-      let (t5, t6, t7) ← fsGrindSqueeze tailSp rate ((4 * N_GKR_TREES + 3) % 4 + 1) tcur (Shifted.of tabs) GKR_Y_GRIND_BITS
-      tailSp := t5
-      c0 := t6
-      tcur := t7
-    else
-      -- Unreachable: `GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS` in every configuration, so no instance takes this branch. The zkDSL guest dispatched here on the last layer to `gkr_y_grind`, which was never written in Lean.
-      pure ()
+/-- ONE GKR grand product over the N_GKR_TREES trees (push, pull, then count), batched by powers of a combiner. Push and pull have equal depth (matched blocks) and the count tree is padded with identity leaves up to it (product unchanged), so a single sumcheck serves them all. Radix four contracts two binary levels per layer, each batched by a fresh combiner drawn after a grind. All the trees reduce to the one shared point `zeta`, which this fills, returning their leaf values with the walked Fiat-Shamir state and stream cursor. The root-most layer, which has no rounds and finds the roots waiting in the sponge, runs on its own: a binary layer for an odd depth, else a radix-four one. It is never the last, the depth being at least BUS_MIN_MU (`verify_sub`).
+
+Takes the Fiat-Shamir state `fs0 .. fs4`, the stream cursor and g^depth (`gBusMu`); returns the state, the cursor and a heap buffer of the trees' leaf values. -/
+guest_fn verifyBusGkr (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (gBusMu zeta tabs stream : Word) : Ex × Ex × Ex × Ex × Ex × Ex × Word := do
+  let layers ← B.heapBufDyn (← val ((gBusMu * GEN ^ 2) ^ LAYER_SLOTS))
+  -- The round records and point rows a depth reaches, past L <= depth // 2 radix-four layers: layer j's j // 4 + 1 records after one unused, and rows 0 to L + 1 of MU_CAP cells.
+  let gkrSizes ← B.heapBuf (2 * COUNT_BITS)
+  for depth in [0:COUNT_BITS] do
+    gkrSizes[GEN ^ depth] := GEN ^ (ROUND_SLOTS * (1 + depth / 2 + 2 * (depth / 8) * (depth / 8) + (depth / 2 % 4) * (depth / 8) - 2 * (depth / 8)))
+    gkrSizes[GEN ^ (COUNT_BITS + depth)] := GEN ^ ((depth / 2 + 2) * MU_CAP)
+  assert log gBusMu < COUNT_BITS
+  let rounds ← B.heapBufDyn (← val gkrSizes[gBusMu])
+  let gkrPts ← B.heapBufDyn (← val gkrSizes[gBusMu * GEN ^ COUNT_BITS])
+  let sp ← fsCap fs0 fs1 fs2 fs3 fs4
+  let rate ← B.stackBuf 8
+  -- Push and pull's one root, then the count's.
+  let vals ← B.stackBuf N_GKR_TREES
+  let (root, cursor) ← fsNext rate 0 cursor
+  vals[PUSH_SIDE] := root
+  vals[PULL_SIDE] := root
+  let (rootCount, cursor) ← fsNext rate 1 cursor
+  vals[COUNT_SIDE] := rootCount
+  assert rootCount != 0  -- count-tree root nonzero: no read count self-cancels
+  let (sp, lam, cursor) ← fsGrindSqueeze sp rate 2 cursor (Shifted.of tabs) GKR_COMBINER_GRIND_BITS
+  let claim ← gkrCombine vals lam
+  -- Past the root-most layer, L = (depth - 1) // 2 radix-four layers: g^(L // 4) and g^(L % 4); and g exactly when the depth is odd.
+  let depthOdd ← B.heapBuf COUNT_BITS
+  depthOdd[GEN ^ 0] := 1
+  let fourBounds ← B.heapBuf COUNT_BITS
+  let fourRem ← B.heapBuf COUNT_BITS
+  fourBounds[GEN ^ 0] := 1
+  fourRem[GEN ^ 0] := 1
+  for depth in [1:COUNT_BITS] do
+    depthOdd[GEN ^ depth] := GEN ^ (depth % 2)
+    fourBounds[GEN ^ depth] := GEN ^ ((depth - 1) / 8)
+    fourRem[GEN ^ depth] := GEN ^ ((depth - 1) / 2 % 4)
+  let oddG ← val depthOdd[gBusMu]
+  let nextrow : Shifted := ⟨gkrPts, MU_CAP⟩
+  -- The root-most layer's record: binary layer 1 for an odd depth, else 2.
+  let startG ← val (GEN ^ 2 / oddG)
+  let nxt ← val (layers * startG ^ LAYER_SLOTS)
+  vm_if oddG == 1 then
+    -- An even depth: the radix-four root layer, four children a tree, y two coordinates.
+    let evals ← B.stackBuf (4 * N_GKR_TREES)
+    let (sp, rate, cursor) ← gkrChildren sp cursor evals 4
+    gkrProductCheck evals lam claim 4
+    let (sp, c0, cursor) ← fsGrindSqueeze sp rate ((4 * N_GKR_TREES + 3) % 4 + 1) cursor (Shifted.of tabs) GKR_Y_GRIND_BITS
     let noRate ← B.stackBuf 8
-    let (t8, c1) ← squeeze tailSp noRate 0
-    tailSp := t8
+    let (sp, c1) ← squeeze sp noRate 0
     nextrow[GEN ^ 0] := c0
     nextrow[GEN ^ 1] := c1
-    let nxt : Shifted := ⟨layer, 2 * LAYER_SLOTS⟩
-    fsStore nxt LAYER_FS 1 tailSp
-    nxt[GEN ^ LAYER_CURSOR] := tcur
+    fsStore (Shifted.of nxt) LAYER_FS 1 sp
+    nxt[GEN ^ LAYER_CURSOR] := cursor
     for t in [0:N_GKR_TREES] do
       let lo ← val (evals[4 * t] + c0 * (evals[4 * t] + evals[4 * t + 1]))
       let hi ← val (evals[4 * t + 2] + c0 * (evals[4 * t + 2] + evals[4 * t + 3]))
       nxt[GEN ^ (LAYER_VALS + t)] := lo + c1 * (lo + hi)
-    nxt[GEN ^ LAYER_POS] := roundPos * (xM * GEN) ^ ROUND_SLOTS
-    return []
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 10000000 in
-/-- ONE GKR grand product over the N_GKR_TREES trees (push, pull, then count), batched by powers of a combiner. Push and pull have equal depth (matched blocks) and the count tree is padded with identity leaves up to it (product unchanged), so a single sumcheck serves them all. Radix four contracts two binary levels per layer, each batched by a fresh combiner drawn after a grind. All the trees reduce to the one shared point `zeta`, which this fills, returning their leaf values with the walked Fiat-Shamir state and stream cursor. The root-most layer, which has no rounds and finds the roots waiting in the sponge, runs on its own: a binary layer for an odd depth, else a radix-four one. It is never the last, the depth being at least BUS_MIN_MU (`verify_sub`). -/
-def verifyBusGkr : GFn where
-  name := "verify_bus_gkr"
-  arity := 10
-  rets := 7
-  body ps := do
-    let fs0 := ps[0]
-    let fs1 := ps[1]
-    let fs2 := ps[2]
-    let fs3 := ps[3]
-    let fs4 := ps[4]
-    let cursor : Shifted := Shifted.of ps[5]
-    let gBusMu := ps[6]
-    let zeta := ps[7]
-    let tabs := ps[8]
-    let stream := ps[9]
-    let layers ← B.heapBufDyn (← val ((gBusMu * GEN ^ 2) ^ LAYER_SLOTS))
-    -- The round records and point rows a depth reaches, past L <= depth // 2 radix-four layers: layer j's j // 4 + 1 records after one unused, and rows 0 to L + 1 of MU_CAP cells.
-    let gkrSizes ← B.heapBuf (2 * COUNT_BITS)
-    for depth in [0:COUNT_BITS] do
-      gkrSizes[GEN ^ depth] := GEN ^ (ROUND_SLOTS * (1 + depth / 2 + 2 * (depth / 8) * (depth / 8) + (depth / 2 % 4) * (depth / 8) - 2 * (depth / 8)))
-      gkrSizes[GEN ^ (COUNT_BITS + depth)] := GEN ^ ((depth / 2 + 2) * MU_CAP)
-    assert log gBusMu < COUNT_BITS
-    let rounds ← B.heapBufDyn (← val gkrSizes[gBusMu])
-    let gkrPts ← B.heapBufDyn (← val gkrSizes[gBusMu * GEN ^ COUNT_BITS])
-    let sp ← fsCap fs0 fs1 fs2 fs3 fs4
-    let rate ← B.stackBuf 8
-    -- Push and pull's one root, then the count's.
-    let vals ← B.stackBuf N_GKR_TREES
-    let (root, cursor) ← fsNext rate 0 cursor
-    vals[PUSH_SIDE] := root
-    vals[PULL_SIDE] := root
-    let (rootCount, cursor) ← fsNext rate 1 cursor
-    vals[COUNT_SIDE] := rootCount
-    assert rootCount != 0  -- count-tree root nonzero: no read count self-cancels
-    let (sp, lam, cursor) ← fsGrindSqueeze sp rate 2 cursor (Shifted.of tabs) GKR_COMBINER_GRIND_BITS
-    let claim ← gkrCombine vals lam
-    -- Past the root-most layer, L = (depth - 1) // 2 radix-four layers: g^(L // 4) and g^(L % 4); and g exactly when the depth is odd.
-    let depthOdd ← B.heapBuf COUNT_BITS
-    depthOdd[GEN ^ 0] := GEN ^ 0
-    let fourBounds ← B.heapBuf COUNT_BITS
-    let fourRem ← B.heapBuf COUNT_BITS
-    fourBounds[GEN ^ 0] := GEN ^ 0
-    fourRem[GEN ^ 0] := GEN ^ 0
-    for depth in [1:COUNT_BITS] do
-      depthOdd[GEN ^ depth] := GEN ^ (depth % 2)
-      fourBounds[GEN ^ depth] := GEN ^ ((depth - 1) / 8)
-      fourRem[GEN ^ depth] := GEN ^ ((depth - 1) / 2 % 4)
-    let oddG ← val depthOdd[gBusMu]
-    let nextrow : Shifted := ⟨gkrPts, MU_CAP⟩
-    -- The root-most layer's record: binary layer 1 for an odd depth, else 2.
-    let startG ← val (GEN ^ 2 / oddG)
-    let nxt ← val (layers * startG ^ LAYER_SLOTS)
-    let t7 ← val (oddG + 1)
-    let _ ← B.ite t7
-      (do
-        -- The radix-four root layer: four children a tree, y two coordinates.
-        let evals ← B.stackBuf (4 * N_GKR_TREES)
-        let (sp, rate, cursor) ← gkrChildren sp cursor evals 4
-        gkrProductCheck evals lam claim 4
-        let (sp, c0, cursor) ← fsGrindSqueeze sp rate ((4 * N_GKR_TREES + 3) % 4 + 1) cursor (Shifted.of tabs) GKR_Y_GRIND_BITS
-        let noRate ← B.stackBuf 8
-        let (sp, c1) ← squeeze sp noRate 0
-        nextrow[GEN ^ 0] := c0
-        nextrow[GEN ^ 1] := c1
-        fsStore (Shifted.of nxt) LAYER_FS 1 sp
-        nxt[GEN ^ LAYER_CURSOR] := cursor
-        for t in [0:N_GKR_TREES] do
-          let lo ← val (evals[4 * t] + c0 * (evals[4 * t] + evals[4 * t + 1]))
-          let hi ← val (evals[4 * t + 2] + c0 * (evals[4 * t + 2] + evals[4 * t + 3]))
-          nxt[GEN ^ (LAYER_VALS + t)] := lo + c1 * (lo + hi)
-        nxt[GEN ^ LAYER_POS] := GEN ^ ROUND_SLOTS)
-      (do
-        -- The binary root layer: two children a tree, y one coordinate.
-        let evals ← B.stackBuf (2 * N_GKR_TREES)
-        let (sp, rate, cursor) ← gkrChildren sp cursor evals 2
-        gkrProductCheck evals lam claim 2
-        let (sp, c0, cursor) ← fsGrindSqueeze sp rate ((2 * N_GKR_TREES + 3) % 4 + 1) cursor (Shifted.of tabs) GKR_Y1_GRIND_BITS
-        nextrow[GEN ^ 0] := c0
-        nextrow[GEN ^ 1] := 0
-        fsStore (Shifted.of nxt) LAYER_FS 1 sp
-        nxt[GEN ^ LAYER_CURSOR] := cursor
-        for t in [0:N_GKR_TREES] do
-          nxt[GEN ^ (LAYER_VALS + t)] := evals[2 * t] + c0 * (evals[2 * t] + evals[2 * t + 1])
-        nxt[GEN ^ LAYER_POS] := GEN ^ ROUND_SLOTS)
-    -- The radix-four layers past the root-most, four a step (gkr_layers).
-    let nFour ← val fourBounds[gBusMu]
-    let remG ← val fourRem[gBusMu]
-    let nPairs ← val (nFour ^ 4 * remG)
-    let t8 ← B.targets [none]  -- a match needs a target
-    B.dispatchInto oddG ((List.range 2).map (fun arm => instName "gkr_layers" [.L arm])) [layers.v, rounds.v, gkrPts.v, nFour.v, remG.v, startG.v, gBusMu.v, tabs.v, stream.v] t8
-    let done := t8[0]
-    let last ← val (layers * (nPairs * nPairs * startG) ^ LAYER_SLOTS)  -- binary layer g_bus_mu
-    let cursor : Shifted ← Shifted.of <$> val last[GEN ^ LAYER_CURSOR]
-    let finalPointRow ← val (gkrPts * (nPairs * GEN) ^ MU_CAP)
-    B.loopRtF 0 (pure gBusMu) 2 (pure ([zeta.v, finalPointRow.v])) fun xt caps => do
-      let zeta := caps[0]
-      let finalPointRow := caps[1]
-      let t0 ← val finalPointRow[xt]  -- the ONE shared point
-      zeta[xt] := t0
-    let leaves ← B.heapBuf N_GKR_TREES
+    nxt[GEN ^ LAYER_POS] := GEN ^ ROUND_SLOTS
+  else
+    -- An odd depth: the binary root layer, two children a tree, y one coordinate.
+    let evals ← B.stackBuf (2 * N_GKR_TREES)
+    let (sp, rate, cursor) ← gkrChildren sp cursor evals 2
+    gkrProductCheck evals lam claim 2
+    let (sp, c0, cursor) ← fsGrindSqueeze sp rate ((2 * N_GKR_TREES + 3) % 4 + 1) cursor (Shifted.of tabs) GKR_Y1_GRIND_BITS
+    nextrow[GEN ^ 0] := c0
+    nextrow[GEN ^ 1] := 0
+    fsStore (Shifted.of nxt) LAYER_FS 1 sp
+    nxt[GEN ^ LAYER_CURSOR] := cursor
     for t in [0:N_GKR_TREES] do
-      leaves[GEN ^ t] := last[GEN ^ (LAYER_VALS + t)]
-    let t22 : V → B Unit := fun rc => do
-      B.copy (wordOf rc) (← val cursor)
-    return [.load last.v LAYER_FS, .load last.v (LAYER_FS + 1), .load last.v (LAYER_FS + 2), .load last.v (LAYER_FS + 3), .load last.v (LAYER_FS + 4), .into t22, .v leaves.v]
+      nxt[GEN ^ (LAYER_VALS + t)] := evals[2 * t] + c0 * (evals[2 * t] + evals[2 * t + 1])
+    nxt[GEN ^ LAYER_POS] := GEN ^ ROUND_SLOTS
+  -- The radix-four layers past the root-most, four a step (gkr_layers).
+  let nFour ← val fourBounds[gBusMu]
+  let remG ← val fourRem[gBusMu]
+  let nPairs ← val (nFour ^ 4 * remG)
+  -- A match needs a target: the zero every arm returns.
+  vm_dispatch log oddG into [_] with odd < 2 =>
+    gkrLayers odd (layers, rounds, gkrPts, nFour, remG, startG, gBusMu, tabs, stream)
+  let last ← val (layers * (nPairs * nPairs * startG) ^ LAYER_SLOTS)  -- binary layer g_bus_mu
+  let cursor : Shifted ← Shifted.of <$> val last[GEN ^ LAYER_CURSOR]
+  let finalPointRow ← val (gkrPts * (nPairs * GEN) ^ MU_CAP)
+  for xt in mul_range 1 gBusMu carrying zeta, finalPointRow do
+    let coord ← val finalPointRow[xt]  -- the ONE shared point
+    zeta[xt] := coord
+  let leaves ← B.heapBuf N_GKR_TREES
+  for t in [0:N_GKR_TREES] do
+    leaves[GEN ^ t] := last[GEN ^ (LAYER_VALS + t)]
+  return (last[GEN ^ LAYER_FS], last[GEN ^ (LAYER_FS + 1)], last[GEN ^ (LAYER_FS + 2)], last[GEN ^ (LAYER_FS + 3)], last[GEN ^ (LAYER_FS + 4)], cursor, leaves)
 
-/-- The Index coordinate's MLE over the block's n = κ low coords: prod_t (1 + zeta_t * (1 + g^(2^t))).
--/
-def indexMle (n : Nat) : GFn where
-  name := instName "index_mle" [.L n]
-  arity := 1
-  rets := 1
-  body ps := do
-    let zeta := ps[0]
-    let mut v : FW := FW.c (gpowE 0)
-    for t in [0:n] do
-      if t = 0 then
-        v ← fold (1 + zeta[GEN ^ t] * arrWord INDEX_MLE_FACTORS t)
-      else
-        v ← fold (v * (1 + zeta[GEN ^ t] * arrWord INDEX_MLE_FACTORS t))
-    return [Ex.ret v]
+/-- The Index coordinate's MLE over the block's n = κ low coords at `zeta`: returns prod_t (1 + zeta_t * (1 + g^(2^t))). -/
+guest_fn indexMle (n : Nat) (zeta : Word) : Ex := do
+  let mut v : FW := 1
+  for t in [0:n] do
+    v ← fold (v * (1 + zeta[GEN ^ t] * arrWord INDEX_MLE_FACTORS t))
+  return v
 
-/-- The eq tables over coordinates z[0..t] for t < width, level t at 2^(t+1) - 2, coordinate t being index bit t; z1 = 1 + z. -/
-def selEqNibble (out : Word) (z : Word) (z1 : Word) (width : Nat) : B Unit := B.inline "sel_eq_nibble" do
+/-- The eq tables over coordinates z[0..t] for t < width, level t at 2^(t+1) - 2, coordinate t being index bit t; z1 = 1 + z. Writes them to the heap from `out`, padded with zeros to 8·width words. -/
+inline_fn selEqNibble (out z z1 : Word) (width : Nat) : Unit := do
   let levels ← B.stackBuf SEL_EQ_STRIDE
   levels[0] := z1[GEN ^ 0]
   levels[1] := z[GEN ^ 0]
@@ -376,8 +276,8 @@ def selEqNibble (out : Word) (z : Word) (z1 : Word) (width : Nat) : B Unit := B.
   for i in [2 ^ (width + 1) - 2:8 * width] do
     out[GEN ^ i] := 0
 
-/-- out[u] = prod_t gs[t]^(bit t of u) for u < 2^width. -/
-def selGNibble (out : Word) (gs : Word) (width : Nat) : B Unit := B.inline "sel_g_nibble" do
+/-- out[u] = prod_t gs[t]^(bit t of u) for u < 2^width, written to the heap from `out` and padded with zeros to 4·width words. -/
+inline_fn selGNibble (out gs : Word) (width : Nat) : Unit := do
   let vals ← B.stackBuf 16
   vals[0] := 1
   vals[1] := gs[GEN ^ 0]
@@ -391,687 +291,505 @@ def selGNibble (out : Word) (gs : Word) (width : Nat) : B Unit := B.inline "sel_
   for i in [2 ^ width:4 * width] do
     out[GEN ^ i] := 0
 
-def selPartialNibble (width : Nat) : GFn where
-  name := instName "sel_partial_nibble" [.L width]
-  arity := 5
-  rets := 1
-  body ps := do
-    let eqOut := ps[0]
-    let gOut := ps[1]
-    let z := ps[2]
-    let z1 := ps[3]
-    let gs := ps[4]
-    if width ≠ 0 then
-      selEqNibble eqOut z z1 width
-      selGNibble gOut gs width
-    return [.c 0]
+/-- The tables of a selector run's last nibble, `width` < 4 coordinates wide (none at width 0): the eq tables into `eqOut` (`sel_eq_nibble`) and the g-powers into `gOut` (`sel_g_nibble`). Returns 0, the target of the dispatch on the width. -/
+guest_fn selPartialNibble (width : Nat) (eqOut gOut z z1 gs : Word) : Ex := do
+  if width ≠ 0 then
+    selEqNibble eqOut z z1 width
+    selGNibble gOut gs width
+  return 0
 
-/-- Per nibble j of a selector run of length n = 4q + r (coordinates 4j..4j+3 past κ, the last nibble r wide), the eq tables over its low 1..4 coordinates and the g-powers of its indices' offset shares. The split of n is advice, each bit pinned and the whole tied back to len_g. -/
-def sharedSelectorTables : GFn where
-  name := "shared_selector_tables"
-  arity := 6
-  rets := 0
-  body ps := do
-    let eqTab := ps[0]
-    let gTab := ps[1]
-    let zetaHi := ps[2]
-    let zeta1Hi := ps[3]
-    let gsqHi := ps[4]
-    let lenG := ps[5]
-    let nb ← B.stackBuf 6
-    B.hintBitsExpTo (.stack nb[0:6]) lenG 6
-    for k in [0:6] do
-      let b := nb[k]
-      nb[k] := b * b
-    let rG ← val ((1 + nb[0] * (1 + GEN)) * (1 + nb[1] * (1 + GEN ^ 2)))
-    let mut qG : FW := FW.c (gpowE 0)
-    for k in [2:6] do
-      qG ← fold (qG * (1 + nb[k] * (1 + GEN ^ (2 ^ (k - 2)))))
-    let q4 ← val (qG ^ 4)
-    assert q4 * rG == lenG
-    B.loopRtF 0 (FW.val qG) 5 (pure ([eqTab.v, zetaHi.v, zeta1Hi.v, gTab.v, gsqHi.v])) fun xq caps => do
-      let eqTab := caps[0]
-      let zetaHi := caps[1]
-      let zeta1Hi := caps[2]
-      let gTab := caps[3]
-      let gsqHi := caps[4]
-      let x4 ← val (xq ^ 4)
-      let x16 ← val (x4 ^ 4)
-      selEqNibble (← val (eqTab * x16 * x16)) (← val (zetaHi * x4)) (← val (zeta1Hi * x4)) 4
-      selGNibble (← val (gTab * x16)) (← val (gsqHi * x4)) 4
-    let q16 ← val (q4 ^ 4)
-    let t0 ← B.targets [none]  -- a match needs a target
-    let t1 ← val (eqTab * q16 * q16)
-    let t2 ← val (gTab * q16)
-    let t3 ← val (zetaHi * q4)
-    let t4 ← val (zeta1Hi * q4)
-    let t5 ← val (gsqHi * q4)
-    B.dispatchInto rG ((List.range 4).map (fun arm => instName "sel_partial_nibble" [.L arm])) [t1.v, t2.v, t3.v, t4.v, t5.v] t0
-    let done := t0[0]
-    return []
+/-- Per nibble j of a selector run of length n = 4q + r (coordinates 4j..4j+3 past κ, the last nibble r wide), the eq tables over its low 1..4 coordinates and the g-powers of its indices' offset shares. The split of n is advice, each bit pinned and the whole tied back to len_g. Takes the tables' heap buffers `eqTab` and `gTab`, the run's coordinates `zetaHi`, `zeta1Hi` = 1 + zetaHi and weights `gsqHi`, and len_g = g^n; returns nothing. -/
+guest_fn sharedSelectorTables (eqTab gTab zetaHi zeta1Hi gsqHi lenG : Word) : Unit := do
+  -- Advice: the six bits of n, low first; each pinned boolean (b = b^2, write-once), then rebuilt into len_g below.
+  let nb ← B.stackBuf 6
+  hint_bits_exp nb[0:6] lenG 6
+  for k in [0:6] do
+    let b := nb[k]
+    nb[k] := b * b
+  let rG ← val ((1 + nb[0] * (1 + GEN)) * (1 + nb[1] * (1 + GEN ^ 2)))
+  let mut qG : FW := 1
+  for k in [2:6] do
+    qG ← fold (qG * (1 + nb[k] * (1 + GEN ^ (2 ^ (k - 2)))))
+  let q4 ← val (qG ^ 4)
+  assert q4 * rG == lenG
+  -- The q whole nibbles, one a step.
+  for xq in mul_range 1 qG carrying eqTab, zetaHi, zeta1Hi, gTab, gsqHi do
+    let x4 ← val (xq ^ 4)
+    let x16 ← val (x4 ^ 4)
+    selEqNibble (← val (eqTab * x16 * x16)) (← val (zetaHi * x4)) (← val (zeta1Hi * x4)) 4
+    selGNibble (← val (gTab * x16)) (← val (gsqHi * x4)) 4
+  -- The last r-wide nibble. A match needs a target: the zero every arm returns.
+  let q16 ← val (q4 ^ 4)
+  vm_dispatch log rG into [_] with width < 4 =>
+    selPartialNibble width (eqTab * q16 * q16, gTab * q16, zetaHi * q4, zeta1Hi * q4, gsqHi * q4)
 
-/-- d = g^u with u < 2^width: three cycles, no XOR. -/
-def assertDigit (d : Word) (width : Nat) : B Unit := B.inline "assert_digit" do
-  if width = 1 then
-    assert log d < 2
-    pure ()
-  if width = 2 then
-    assert log d < 4
-    pure ()
-  if width = 3 then
-    assert log d < 8
-    pure ()
-  if width = 4 then
-    assert log d < 16
-    pure ()
+/-- d = g^u with u < 2^width, width 1 to 4: three cycles, no XOR. -/
+inline_fn assertDigit (d : Word) (width : Nat) : Unit := do
+  assert log d < 2 ^ width
 
-/-- block_selector off the shared tables: per nibble, a hinted g-power digit g^u, range-checked below the nibble's table size, reads its eq factor and its share of g^offset. The caller pins the shares' product to the certified offset, which makes every digit the offset's own (a base-16 representation is unique). -/
-def blockSelectorTab (n : Nat) : GFn where
-  name := instName "block_selector_tab" [.L n]
-  arity := 3
-  rets := 2
-  body ps := do
-    let digits := ps[0]
-    let eqTab := ps[1]
-    let gTab := ps[2]
-    let mut eq : FW := FW.c (gpowE 0)
-    let mut rebuilt : FW := FW.c (gpowE 0)
-    for j in [0:(n + 3) / 4] do
-      let mut width := 4
-      if j = n / 4 then
-        width := n - 4 * j
-      let d ← val digits[GEN ^ j]
-      assertDigit d width
-      if j = 0 then
-        eq ← fold eqTab[GEN ^ (SEL_TAB_EQ_STRIDE * j + 2 ^ width - 2) * d]
-        rebuilt ← fold gTab[GEN ^ (16 * j) * d]
-      else
-        eq ← fold (eq * eqTab[GEN ^ (SEL_TAB_EQ_STRIDE * j + 2 ^ width - 2) * d])
-        rebuilt ← fold (rebuilt * gTab[GEN ^ (16 * j) * d])
-    return [Ex.ret eq, Ex.ret rebuilt]
+/-- block_selector off the shared tables: per nibble, a hinted g-power digit g^u, range-checked below the nibble's table size, reads its eq factor and its share of g^offset. The caller pins the shares' product to the certified offset, which makes every digit the offset's own (a base-16 representation is unique). Takes the hinted digits' heap buffer and the run's tables `eqTab`, `gTab`; returns the eq and the rebuilt g^offset. -/
+guest_fn blockSelectorTab (n : Nat) (digits eqTab gTab : Word) : Ex × Ex := do
+  let mut eq : FW := 1
+  let mut rebuilt : FW := 1
+  for j in [0:(n + 3) / 4] do
+    let width := if j = n / 4 then n - 4 * j else 4  -- the last nibble is n % 4 wide
+    let d ← val digits[GEN ^ j]
+    assertDigit d width
+    eq ← fold (eq * eqTab[GEN ^ (SEL_TAB_EQ_STRIDE * j + 2 ^ width - 2) * d])
+    rebuilt ← fold (rebuilt * gTab[GEN ^ (16 * j) * d])
+  return (eq, rebuilt)
 
-/-- A bus block's eq over its n = mu - κ selector bits, the offset's bits above κ, each boolean-pinned, and g^offset rebuilt from those bits alone (weights g^(2^(κ+k)) = idxc_hi[k] + 1), which the caller pins to the certified offset. -/
-def blockSelector (n : Nat) : GFn where
-  name := instName "block_selector" [.L n]
-  arity := 3
-  rets := 2
-  body ps := do
-    let selBits := ps[0]
-    let zeta1Hi := ps[1]
-    let idxcHi := ps[2]
-    let mut eq : FW := FW.c (gpowE 0)
-    let mut rebuilt : FW := FW.c (gpowE 0)
-    for k in [0:n] do
-      let sbit ← val selBits[GEN ^ k]
-      selBits[GEN ^ k] := sbit * sbit  -- booleanity as a write-once pin
-      if k = 0 then
-        eq ← fold (sbit + zeta1Hi[GEN ^ k])  -- eq over GF(2) is 1 + b + z
-        rebuilt ← fold (1 + sbit * idxcHi[GEN ^ k])
-      else
-        eq ← fold (eq * (sbit + zeta1Hi[GEN ^ k]))
-        rebuilt ← fold (rebuilt * (1 + sbit * idxcHi[GEN ^ k]))
-    return [Ex.ret eq, Ex.ret rebuilt]
+/-- A bus block's eq over its n = mu - κ selector bits, the offset's bits above κ, each boolean-pinned, and g^offset rebuilt from those bits alone (weights g^(2^(κ+k)) = idxc_hi[k] + 1), which the caller pins to the certified offset. Takes the hinted bits' heap buffer `selBits` and the coordinates and weights above κ; returns the eq and the rebuilt g^offset. -/
+guest_fn blockSelector (n : Nat) (selBits zeta1Hi idxcHi : Word) : Ex × Ex := do
+  let mut eq : FW := 1
+  let mut rebuilt : FW := 1
+  for k in [0:n] do
+    let sbit ← val selBits[GEN ^ k]
+    selBits[GEN ^ k] := sbit * sbit  -- booleanity as a write-once pin
+    eq ← fold (eq * (sbit + zeta1Hi[GEN ^ k]))  -- eq over GF(2) is 1 + b + z
+    rebuilt ← fold (rebuilt * (1 + sbit * idxcHi[GEN ^ k]))
+  return (eq, rebuilt)
 
-/-- pad_n(zeta[..tau]) for n = rows <= 2^tau (doc lem:suffix). The advice is the bits of n + (2^tau - 1): the complements of n's low bits, as the step reads them, then n's bit tau, set only alone. -/
-def paddingWeight (tau : Nat) : GFn where
-  name := instName "padding_weight" [.L tau]
-  arity := 2
-  rets := 3
-  body ps := do
-    let rows := ps[0]
-    let zeta := ps[1]
-    let word ← val (rows + lit (2 ^ tau - 1))
-    let bits ← B.stackBuf N_COLUMN_LOGS
-    B.hintBits (.stack bits[0:tau + 1]) word 0 (tau + 1)
-    let mut pad : FW := FW.c (lit 1)
-    for k in [0:tau] do
-      let c := bits[k]
-      bits[k] := c * c
-      let z ← val zeta[GEN ^ k]
-      pad ← fold (c * z + (c + z) * pad)
-    let top := bits[tau]
-    bits[tau] := top * top
-    -- tau is the least height holding n iff lead == 1 and rest != 0: n's highest bit is tau - 1 with more below it, or n = 2^tau.
-    let mut low : FW := default
-    let mut lead : FW := default
-    let mut rest : FW := default
-    if tau = 0 then
-      low := FW.c (lit 0)
-      lead := FW.c (lit 1)
-      rest := FW.c (lit 1)
-    else
-      -- The bits below bit tau - 1, by Horner from their high end: one constant, 2.
-      let mut below : FW := FW.c (lit 0)
-      for k in [1:tau] do
-        below ← fold (below * 2 + bits[tau - 1 - k])
-      low ← fold (below + bits[tau - 1] * 2 ^ (tau - 1))
-      lead ← fold (top + 1 + bits[tau - 1])
-      rest ← fold (top + below + lit (2 ^ (tau - 1) - 1))
-    assert low + top * 2 ^ tau == word
-    assert top * (low + lit (2 ^ tau - 1)) == 0
-    return [Ex.ret ((1 + top) * pad), Ex.ret lead, Ex.ret rest]
+/-- pad_n(zeta[..tau]) for n = rows <= 2^tau (doc lem:suffix). The advice is the bits of n + (2^tau - 1): the complements of n's low bits, as the step reads them, then n's bit tau, set only alone. Returns the padding weight and `lead`, `rest`, which the caller checks to certify tau. -/
+guest_fn paddingWeight (tau : Nat) (rows zeta : Word) : Ex × Ex × Ex := do
+  let word ← val (rows + lit (2 ^ tau - 1))
+  let bits ← B.stackBuf N_COLUMN_LOGS
+  hint_bits bits[0:tau + 1] word 0 (tau + 1)
+  let mut pad : FW := 1
+  for k in [0:tau] do
+    let c := bits[k]
+    bits[k] := c * c
+    let z ← val zeta[GEN ^ k]
+    pad ← fold (c * z + (c + z) * pad)
+  let top := bits[tau]
+  bits[tau] := top * top
+  -- tau is the least height holding n iff lead == 1 and rest != 0: n's highest bit is tau - 1 with more below it, or n = 2^tau.
+  let (low, lead, rest) ← if tau = 0 then pure ((0, 1, 1) : FW × FW × FW) else do
+    -- The bits below bit tau - 1, by Horner from their high end: one constant, 2.
+    let mut below : FW := 0
+    for k in [1:tau] do
+      below ← fold (below * 2 + bits[tau - 1 - k])
+    let low ← fold (below + bits[tau - 1] * 2 ^ (tau - 1))
+    let lead ← fold (top + 1 + bits[tau - 1])
+    let rest ← fold (top + below + lit (2 ^ (tau - 1) - 1))
+    pure (low, lead, rest)
+  assert low + top * 2 ^ tau == word
+  assert top * (low + lit (2 ^ tau - 1)) == 0
+  return ((1 + top) * pad, lead, rest)
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
 /-- Settle the bus against the six tables, in four steps: certify each side's leaf-cube tiling, decompose the sides' GKR leaf values over it, run the ONE table sumcheck they all reduce to, and bind the public input. Pooled claims land in claim_pool, the reduced point in `chi` and the bytecode sumcheck's in `bc_point`; the batch's round count g^n, the bytecode value there (the deferred claim) and the PI point come back.
 
+Takes the Fiat-Shamir state `fs0 .. fs4` and the stream cursor, the public input `pi0`, `pi1`, the bus GKR's point `zeta` and g^depth (`gBusMu`), the tables' dimensions and heights, the exponent tables (`gSquares`), the fingerprint weights `fpW` and `beta`, and the GKR's leaf values; returns the state, the cursor, g^n, the bytecode value, the PI point and where the column evaluations are in the stream.
+
 Bus-leaf packing offsets, for the selector certification. Each side's blocks tile its leaf cube, block b at offset_b, and offsets accumulate as g^offset = Π_{earlier} g^(2^κ). The hinted order is certified to be the native one, as certify_placement does for the columns: descending κ, then ascending block index, the guest's per-side block order being the native verifier's (framework blocks, then each table's in table order). The decompose below pins each block's selector bits against this offset, forcing κ-alignment. Pull's blocks mirror push's and share zeta, so only push and count need offsets (pull's slots go unread).
 -/
-def verifyTables : GFn where
-  name := "verify_tables"
-  arity := 21
-  rets := 10
-  body ps := do
-    let fs0 := ps[0]
-    let fs1 := ps[1]
-    let fs2 := ps[2]
-    let fs3 := ps[3]
-    let fs4 := ps[4]
-    let mut cursor : Shifted := Shifted.of ps[5]
-    let pi0 := ps[6]
-    let pi1 := ps[7]
-    let zeta := ps[8]
-    let gBusMu := ps[9]
-    let dimsG := ps[10]
-    let tableRows := ps[11]
-    let gSquares := ps[12]
-    let fpW := ps[13]
-    let beta := ps[14]
-    let claimPool := ps[15]
-    let chi := ps[16]
-    let gkrLeaves := ps[17]
-    let tabs := ps[18]
-    let bcPoint := ps[19]
-    let stream := ps[20]
-    let mut sp ← fsCap fs0 fs1 fs2 fs3 fs4
-    let mut rate ← B.stackBuf 8
-    let kb ← B.stackBuf 8  -- kappa_base, in the frame
-    kb[0] := 1
-    for t_k in [0:N_TABLES + 1] do
-      kb[1 + t_k] := dimsG[GEN ^ t_k]
-    -- A block group, a run of a side's blocks sharing one kappa source, is consecutive in its side's order, so a hinted order of the groups, certified strictly descending in its rank key (descending κ, then ascending first index: a side's blocks share one base, so the native ascending index), places every block.
-    let groupSideTab : Shifted := ⟨gSquares, SIDE_TAB_AT⟩  -- group -> its side (exponent_tables)
-    let rankKeys : Shifted := ⟨gSquares, RANK_KEYS_AT⟩
-    let groupKey ← B.heapBuf N_BLOCK_GROUPS
-    let groupSize ← B.heapBuf N_BLOCK_GROUPS
-    let groupBase ← B.heapBuf N_BLOCK_GROUPS
-    let groupOrder ← B.heapBuf N_BLOCK_GROUPS
-    B.witness "block_group_order" (.heap groupOrder.v 0 N_BLOCK_GROUPS)
-    let blockOff ← B.stackBuf N_BLOCKS  -- g^offset per push and count block
-    let mut s : Nat := default
-    let mut b0 : Nat := default
-    let mut kappaG : Word := default
-    let mut gi : Word := default
-    let mut key : Word := default
+guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi gkrLeaves tabs bcPoint stream : Word) : Word × Word × Word × Word × Word × Ex × Word × Word × Word × Ex := do
+  let mut cursor := cursor
+  let mut sp ← fsCap fs0 fs1 fs2 fs3 fs4
+  let mut rate ← B.stackBuf 8
+  let kb ← B.stackBuf 8  -- kappa_base, in the frame
+  kb[0] := 1
+  for t_k in [0:N_TABLES + 1] do
+    kb[1 + t_k] := dimsG[GEN ^ t_k]
+  -- A block group, a run of a side's blocks sharing one kappa source, is consecutive in its side's order, so a hinted order of the groups, certified strictly descending in its rank key (descending κ, then ascending first index: a side's blocks share one base, so the native ascending index), places every block.
+  let groupSideTab : Shifted := ⟨gSquares, SIDE_TAB_AT⟩  -- group -> its side (exponent_tables)
+  let rankKeys : Shifted := ⟨gSquares, RANK_KEYS_AT⟩
+  let groupKey ← B.heapBuf N_BLOCK_GROUPS
+  let groupSize ← B.heapBuf N_BLOCK_GROUPS
+  let groupBase ← B.heapBuf N_BLOCK_GROUPS
+  let groupOrder ← B.heapBuf N_BLOCK_GROUPS
+  hint_witness groupOrder[0:N_BLOCK_GROUPS] "block_group_order"
+  let blockOff ← B.stackBuf N_BLOCKS  -- g^offset per push and count block
+  for cert in [0:2] do
+    let s := COUNT_SIDE * cert  -- PUSH_SIDE (0), then COUNT_SIDE (2)
+    let first := arrInt SIDE_GROUP_START s
+    let stop := arrInt SIDE_GROUP_START (s + 1)
+    for gi_k in [first:stop] do
+      let b0 := arrInt BLOCK_GROUP_START gi_k
+      let kappaG ← val (Ex.v kb[arrInt BLOCK_KAPPA_SRC b0] * GEN ^ (arrInt BLOCK_KAPPA_ADJ b0))
+      groupKey[GEN ^ gi_k] := rankKeys[kappaG] * INV_GEN ^ b0
+      groupSize[GEN ^ gi_k] := gSquares[kappaG] ^ (arrInt BLOCK_GROUP_START (gi_k + 1) - b0)
+    let mut gOff : FW := 1
     let mut prevKey : Word := default
-    let mut step : Word := default
-    for cert in [0:2] do
-      s := COUNT_SIDE * cert  -- PUSH_SIDE (0), then COUNT_SIDE (2)
-      for gi_k in [arrInt SIDE_GROUP_START s:arrInt SIDE_GROUP_START (s + 1)] do
-        b0 := arrInt BLOCK_GROUP_START gi_k
-        kappaG ← val (Ex.v kb[arrInt BLOCK_KAPPA_SRC b0] * GEN ^ (arrInt BLOCK_KAPPA_ADJ b0))
-        groupKey[GEN ^ gi_k] := rankKeys[kappaG] * INV_GEN ^ b0
-        groupSize[GEN ^ gi_k] := gSquares[kappaG] ^ (arrInt BLOCK_GROUP_START (gi_k + 1) - b0)
-      let mut gOff : FW := FW.c (gpowE 0)
-      for r in [arrInt SIDE_GROUP_START s:arrInt SIDE_GROUP_START (s + 1)] do
-        gi ← val groupOrder[GEN ^ r]
-        assert log gi < N_BLOCK_GROUPS  -- a valid group...
-        let t0 ← val (lit s)  -- ...of THIS side
-        groupSideTab[gi] := t0
-        key ← val groupKey[gi]
-        if r ≠ arrInt SIDE_GROUP_START s then
-          assert log (prevKey / key * INV_GEN) < RANK_KEY_BOUND
-          pure ()
-        -- write-once: a repeat collides (g_off has grown since), so the side's ranks name as many distinct groups of the side as it has, omitting none
-        let t1 ← val gOff
-        groupBase[gi] := t1
-        gOff ← fold (gOff * groupSize[gi])
-        prevKey := key
-      for gi_k in [arrInt SIDE_GROUP_START s:arrInt SIDE_GROUP_START (s + 1)] do
-        b0 := arrInt BLOCK_GROUP_START gi_k
-        step ← val gSquares[GEN ^ (arrInt BLOCK_KAPPA_ADJ b0) * kb[arrInt BLOCK_KAPPA_SRC b0]]
-        blockOff[b0] := groupBase[GEN ^ gi_k]
-        for b_k in [b0 + 1:arrInt BLOCK_GROUP_START (gi_k + 1)] do
-          blockOff[b_k] := blockOff[b_k - 1] * step
-    -- ---- the leaf decomposition (claims pooled; bytecode Public DEFERRED) ---- Reconstruct Ṽ₀(ζ) per side and assert it equals the GKR leaf value. The committed-coordinate values ride the stream (observed, pooled); Index coordinates use the factored index MLE; and the program's whole share of a bytecode leaf, its slots being aligned with the tuple, is ONE sum over the slots of the stacked polynomial at ζ_lo, which rides the stream after the framework values and a sumcheck reduces to one evaluation, the deferred claim (doc sec:e2e-bc).
-    --
-    -- Pull's blocks mirror push's (same kappas, same offsets, generator-asserted pairing) and share zeta, so each pull block REUSES its push twin's eq_hi and Index-MLE value instead of recomputing them; its column values are mostly deduped pool reads (COORD_FRESH). The identity check against pull's own GKR claim still binds everything. Each table's padding rows: their weight on a claim at zeta[..tau], dispatched on its hinted log height tau, which this certifies: the least holding its rows, or its floor. A table is at most the stack, so tau has an arm.
-    -- Table t's selector run and its shared tables (below), sized before this function's first call.
-    let sharedLen ← B.stackBuf N_TABLES
-    let sharedEq ← B.stackBuf N_TABLES
-    let sharedG ← B.stackBuf N_TABLES
-    for t_k in [0:N_TABLES] do
-      B.copy sharedLen[t_k] (← val (gBusMu / kb[2 + t_k]))
-      assert log sharedLen[t_k] < SIZE_BITS
-      let len1 ← val (Ex.v sharedLen[t_k] * GEN)
-      let eqT ← B.heapBufDyn (← val (len1 ^ 8))
-      sharedEq[t_k] := eqT
-      let gT ← B.heapBufDyn (← val (len1 ^ 4))
-      sharedG[t_k] := gT
-    let padWeight ← B.stackBuf N_TABLES
-    let mut tauG : Word := default
-    for t_k in [0:N_TABLES] do
-      tauG := kb[2 + t_k]
-      assert log tauG < N_COLUMN_LOGS
-      let rows ← val tableRows[GEN ^ t_k]
-      let t2 ← B.targets [some padWeight[t_k].v, none, none]
-      B.dispatchInto tauG ((List.range N_COLUMN_LOGS).map (fun arm => instName "padding_weight" [.L arm])) [rows.v, zeta.v] t2
-      let lead := t2[1]
-      let rest := t2[2]
-      if arrInt FLOORS t_k = 0 then
+    for r in [first:stop] do
+      let gi ← val groupOrder[GEN ^ r]
+      assert log gi < N_BLOCK_GROUPS  -- a valid group...
+      let side ← val (lit s)  -- ...of THIS side
+      groupSideTab[gi] := side
+      let key ← val groupKey[gi]
+      if r ≠ first then
+        assert log (prevKey / key * INV_GEN) < RANK_KEY_BOUND
+      -- write-once: a repeat collides (g_off has grown since), so the side's ranks name as many distinct groups of the side as it has, omitting none
+      let base ← val gOff
+      groupBase[gi] := base
+      gOff ← fold (gOff * groupSize[gi])
+      prevKey := key
+    for gi_k in [first:stop] do
+      let b0 := arrInt BLOCK_GROUP_START gi_k
+      let step ← val gSquares[GEN ^ (arrInt BLOCK_KAPPA_ADJ b0) * kb[arrInt BLOCK_KAPPA_SRC b0]]
+      blockOff[b0] := groupBase[GEN ^ gi_k]
+      for b_k in [b0 + 1:arrInt BLOCK_GROUP_START (gi_k + 1)] do
+        blockOff[b_k] := blockOff[b_k - 1] * step
+  -- ---- the leaf decomposition (claims pooled; bytecode Public DEFERRED) ---- Reconstruct Ṽ₀(ζ) per side and assert it equals the GKR leaf value. The committed-coordinate values ride the stream (observed, pooled); Index coordinates use the factored index MLE; and the program's whole share of a bytecode leaf, its slots being aligned with the tuple, is ONE sum over the slots of the stacked polynomial at ζ_lo, which rides the stream after the framework values and a sumcheck reduces to one evaluation, the deferred claim (doc sec:e2e-bc).
+  --
+  -- Pull's blocks mirror push's (same kappas, same offsets, generator-asserted pairing) and share zeta, so each pull block REUSES its push twin's eq_hi and Index-MLE value instead of recomputing them; its column values are mostly deduped pool reads (COORD_FRESH). The identity check against pull's own GKR claim still binds everything. Each table's padding rows: their weight on a claim at zeta[..tau], dispatched on its hinted log height tau, which this certifies: the least holding its rows, or its floor. A table is at most the stack, so tau has an arm.
+  -- Table t's selector run and its shared tables (below), sized before this function's first call.
+  let sharedLen ← B.stackBuf N_TABLES
+  let sharedEq ← B.stackBuf N_TABLES
+  let sharedG ← B.stackBuf N_TABLES
+  for t_k in [0:N_TABLES] do
+    sharedLen[t_k] := gBusMu / kb[2 + t_k]
+    assert log sharedLen[t_k] < SIZE_BITS
+    let len1 ← val (Ex.v sharedLen[t_k] * GEN)  -- a frame cell times g: a product, not a shifted pointer
+    let eqT ← B.heapBufDyn (← val (len1 ^ 8))
+    sharedEq[t_k] := eqT
+    let gT ← B.heapBufDyn (← val (len1 ^ 4))
+    sharedG[t_k] := gT
+  let padWeight ← B.stackBuf N_TABLES
+  for t_k in [0:N_TABLES] do
+    let tauG := kb[2 + t_k]
+    assert log tauG < N_COLUMN_LOGS
+    let rows ← val tableRows[GEN ^ t_k]
+    -- Every arm writes table t's padding weight into padWeight[t] and returns lead and rest.
+    vm_dispatch log tauG into pw = [padWeight[t_k], _, _] with tau < N_COLUMN_LOGS =>
+      paddingWeight tau (rows, zeta)
+    let lead := pw[1]
+    let rest := pw[2]
+    let floorLog := arrInt FLOORS t_k
+    if floorLog = 0 then
+      assert lead == 1
+      assert rest != 0
+    else
+      assert log (tauG / GEN ^ floorLog) < N_COLUMN_LOGS
+      vm_if tauG != GEN ^ floorLog then  -- above its floor, tau is the least height holding the rows
         assert lead == 1
         assert rest != 0
-      else
-        assert log (tauG / GEN ^ (arrInt FLOORS t_k)) < N_COLUMN_LOGS
-        let t4 ← val (tauG + GEN ^ (arrInt FLOORS t_k))
-        let _ ← B.ite t4
-          (do
-            pure ())
-          (do
-            assert lead == 1
-            assert rest != 0)
-        pure ()
-    let idxcTab ← B.heapBuf SIZE_BITS  -- INDEX_MLE_FACTORS[t] = 1 + g^(2^t)
-    for t_k in [0:SIZE_BITS] do
-      idxcTab[GEN ^ t_k] := arrWord INDEX_MLE_FACTORS t_k
-    let zeta1 ← B.heapBufDyn gBusMu  -- 1 + zeta, so an eq factor 1 + b + z is one XOR
-    let t3 ← B.targets [none]  -- a match needs a target
-    B.dispatchInto gBusMu ((List.range SIZE_BITS).map (fun arm => instName "plus_one_run" [.L arm])) [zeta1.v, zeta.v] t3
-    let zeta1Done := t3[0]
-    -- A block sized by table t's tau (kappa source 2 + t, unadjusted) has block_kappa = kappa_base[2 + t] = dims_g[t + 1] (verify_sub), so all of one table's blocks walk the same selector run and read the same tables. A run of n = 4q + r coordinates fills 32q eq cells and 16q g cells, then at most 2^(r+1) - 2 and 2^r: 8(n + 1) and 4(n + 1) bound them.
-    for t_k in [0:N_TABLES] do
-      tauG := kb[2 + t_k]
-      call "shared_selector_tables" [sharedEq[t_k], sharedG[t_k], zeta * tauG, zeta1 * tauG, gSquares * tauG, sharedLen[t_k]]
-    let blockEqHi ← B.stackBuf N_BLOCKS  -- every block's eq_hi, reused below
-    let blockIndexMle ← B.heapBuf N_BLOCKS  -- per push block with an Index coord
-    -- A framework coordinate's value at zeta, and a table coordinate's at the table sumcheck's point (a pull one's less its push twin's), by coordinate index.
-    let coordVals ← B.stackBuf N_COORDS
-    let selectorSums ← B.stackBuf N_GKR_SIDES  -- per side, its blocks' eq_hi summed
-    let publicEqs ← B.stackBuf N_GKR_SIDES  -- per side, the eq_hi of its blocks with public slots
-    let mut blockHasPublic : Nat := default
-    let mut shared : Nat := default
-    let mut selLenG : Word := default
-    let mut offsetBits : Word := default
-    let mut selBits : Word := default
-    let mut zeta1Hi : Word := default
-    let mut idxcHi : Word := default
-    let mut eqHi : Word := default
-    let mut goff : Word := default
-    let mut ci : Nat := default
-    let mut coordVal : Word := default
-    let mut rawv : Word := default
-    let mut t : Nat := default
-    let mut digits : Word := default
-    let mut lenG : Word := default
-    let mut tabEq : Word := default
-    let mut tabG : Word := default
-    for s_k in [0:N_GKR_SIDES] do
-      let mut selectorSum : FW := FW.c (lit 0)
-      let mut publicEq : FW := FW.c (lit 0)
-      for b_k in [arrInt SIDE_BLOCK_START s_k:arrInt SIDE_BLOCK_START (s_k + 1)] do
-        blockHasPublic := 0
-        kappaG ← val (Ex.v kb[arrInt BLOCK_KAPPA_SRC b_k] * GEN ^ (arrInt BLOCK_KAPPA_ADJ b_k))
-        -- Every certified log is under SIZE_BITS (log_mem below COUNT_BITS, a tau below N_COLUMN_LOGS), so only an adjusted one needs bounding.
-        if arrInt BLOCK_KAPPA_SRC b_k ≠ 0 then
-          if arrInt BLOCK_KAPPA_ADJ b_k ≠ 0 then
-            assert log kappaG < SIZE_BITS
-            pure ()
-        if s_k = PULL_SIDE then
-          eqHi := blockEqHi[b_k - arrInt SIDE_BLOCK_START PULL_SIDE]
+  let idxcTab ← B.heapBuf SIZE_BITS  -- INDEX_MLE_FACTORS[t] = 1 + g^(2^t)
+  for t_k in [0:SIZE_BITS] do
+    idxcTab[GEN ^ t_k] := arrWord INDEX_MLE_FACTORS t_k
+  let zeta1 ← B.heapBufDyn gBusMu  -- 1 + zeta, so an eq factor 1 + b + z is one XOR
+  -- A match needs a target: the zero every arm returns.
+  vm_dispatch log gBusMu into [_] with n < SIZE_BITS => plusOneRun n (zeta1, zeta)
+  -- A block sized by table t's tau (kappa source 2 + t, unadjusted) has block_kappa = kappa_base[2 + t] = dims_g[t + 1] (verify_sub), so all of one table's blocks walk the same selector run and read the same tables. A run of n = 4q + r coordinates fills 32q eq cells and 16q g cells, then at most 2^(r+1) - 2 and 2^r: 8(n + 1) and 4(n + 1) bound them.
+  for t_k in [0:N_TABLES] do
+    let tauG := kb[2 + t_k]
+    sharedSelectorTables.call sharedEq[t_k] sharedG[t_k] (zeta * tauG) (zeta1 * tauG) (gSquares * tauG) sharedLen[t_k]
+  let blockEqHi ← B.stackBuf N_BLOCKS  -- every block's eq_hi, reused below
+  let blockIndexMle ← B.heapBuf N_BLOCKS  -- per push block with an Index coord
+  -- A framework coordinate's value at zeta, and a table coordinate's at the table sumcheck's point (a pull one's less its push twin's), by coordinate index.
+  let coordVals ← B.stackBuf N_COORDS
+  let selectorSums ← B.stackBuf N_GKR_SIDES  -- per side, its blocks' eq_hi summed
+  let publicEqs ← B.stackBuf N_GKR_SIDES  -- per side, the eq_hi of its blocks with public slots
+  for s_k in [0:N_GKR_SIDES] do
+    let mut selectorSum : FW := 0
+    let mut publicEq : FW := 0
+    for b_k in [arrInt SIDE_BLOCK_START s_k:arrInt SIDE_BLOCK_START (s_k + 1)] do
+      let src := arrInt BLOCK_KAPPA_SRC b_k
+      let adj := arrInt BLOCK_KAPPA_ADJ b_k
+      let kappaG ← val (Ex.v kb[src] * GEN ^ adj)
+      -- Every certified log is under SIZE_BITS (log_mem below COUNT_BITS, a tau below N_COLUMN_LOGS), so only an adjusted one needs bounding.
+      if src ≠ 0 ∧ adj ≠ 0 then
+        assert log kappaG < SIZE_BITS
+      let eqHi ← if s_k = PULL_SIDE then
+          pure blockEqHi[b_k - arrInt SIDE_BLOCK_START PULL_SIDE]
         else
           -- eq_hi over the ζ coords above κ against the selector bits, whose run is mu_s − κ = g^mu_s / g^κ long. Selector bits = offset >> κ:
           -- advice-decompose the offset and read it shifted by κ. Rebuilding g^offset from those high bits alone (weights g^(2^(κ+k))) and asserting it equals block_off_g pins the bits AND the κ-alignment in one shot; the low κ bit cells are written but never read.
-          shared := 0
-          if arrInt BLOCK_KAPPA_SRC b_k / 2 ≠ 0 then
-            if arrInt BLOCK_KAPPA_ADJ b_k = 0 then
-              shared := 1
-          if shared = 1 then
-            t := arrInt BLOCK_KAPPA_SRC b_k - 2
-            digits ← B.heapBuf SEL_TAB_NIBBLES
-            B.hintDigitsExp (.heap digits.v 0 SEL_TAB_NIBBLES) blockOff[b_k] SIZE_BITS SEL_TAB_NIBBLES 4 0 (startCell := some kb[2 + t])
-            lenG := sharedLen[t]
-            tabEq := sharedEq[t]
-            tabG := sharedG[t]
-            let t4 ← B.targets [none, none]
-            B.dispatchInto lenG ((List.range SIZE_BITS).map (fun arm => instName "block_selector_tab" [.L arm])) [digits.v, tabEq.v, tabG.v] t4
-            eqHi := t4[0]
-            goff := t4[1]
-          else
-            selLenG ← val (gBusMu / kappaG)  -- g^(mu - κ)
-            assert log selLenG < SIZE_BITS
-            offsetBits ← B.heapBufDyn (← val (GEN ^ SIZE_BITS))
-            B.hintBitsExpTo (.heap offsetBits.v 0 SIZE_BITS) blockOff[b_k] SIZE_BITS
-            selBits ← val (offsetBits * kappaG)
-            zeta1Hi ← val (zeta1 * kappaG)
-            idxcHi ← val (idxcTab * kappaG)
-            let t4 ← B.targets [none, none]
-            B.dispatchInto selLenG ((List.range SIZE_BITS).map (fun arm => instName "block_selector" [.L arm])) [selBits.v, zeta1Hi.v, idxcHi.v] t4
-            eqHi := t4[0]
-            goff := t4[1]
+          let (eqHi, goff) ← if src / 2 ≠ 0 ∧ adj = 0 then
+              -- A table's block (unadjusted kappa source 2 + t): the shared tables, read by hinted base-16 digits.
+              let t := src - 2
+              let digits ← B.heapBuf SEL_TAB_NIBBLES
+              B.hintDigitsExp digits[0:SEL_TAB_NIBBLES] blockOff[b_k] SIZE_BITS SEL_TAB_NIBBLES 4 0 (startCell := some kb[2 + t])
+              let lenG := sharedLen[t]
+              vm_dispatch log lenG with n < SIZE_BITS => blockSelectorTab n (digits, sharedEq[t], sharedG[t])
+            else
+              let selLenG ← val (gBusMu / kappaG)  -- g^(mu - κ)
+              assert log selLenG < SIZE_BITS
+              let offsetBits ← B.heapBufDyn (← val (GEN ^ SIZE_BITS))
+              hint_bits_exp offsetBits[0:SIZE_BITS] blockOff[b_k] SIZE_BITS
+              let selBits ← val (offsetBits * kappaG)
+              let zeta1Hi ← val (zeta1 * kappaG)
+              let idxcHi ← val (idxcTab * kappaG)
+              vm_dispatch log selLenG with n < SIZE_BITS => blockSelector n (selBits, zeta1Hi, idxcHi)
           assert goff == blockOff[b_k]  -- bits == offset >> κ, κ-aligned
-        selectorSum ← fold (selectorSum + eqHi)
-        blockEqHi[b_k] := eqHi
-        -- A TABLE's block streams no value here: the table sumcheck settles its fingerprint from that table's column evaluations. Only the framework blocks (boundary, memory, bytecode) still decompose.
-        if arrInt BLOCK_TABLE b_k = NO_TABLE then
-          for i in [0:arrInt BLOCK_COORD_COUNT b_k] do
-            ci := arrInt BLOCK_COORD_OFF b_k + i  -- a compile-time index, so `ci` costs nothing
-            if arrInt COORD_TYPE ci = COORD_KIND_CONST then
-              coordVals[ci] := arrWord COORD_CONST ci
-            if arrInt COORD_TYPE ci = COORD_KIND_COL then
-              if arrInt COORD_FRESH ci = 1 then
-                if arrInt COORD_FRESH_POS ci % 4 = 0 then
-                  if arrInt COORD_FRESH_POS ci ≠ 0 then
-                    sp ← fsPerm sp rate 4
-                    rate ← B.stackBuf 8
-                let (t4, t5) ← fsNext rate (arrInt COORD_FRESH_POS ci % 4) cursor
-                coordVal := t4
-                cursor := t5
-                claimPool[GEN ^ (arrInt COORD_CLAIM_SLOT ci)] := coordVal
+          pure eqHi
+      selectorSum ← fold (selectorSum + eqHi)
+      blockEqHi[b_k] := eqHi
+      -- A TABLE's block streams no value here: the table sumcheck settles its fingerprint from that table's column evaluations. Only the framework blocks (boundary, memory, bytecode) still decompose.
+      if arrInt BLOCK_TABLE b_k = NO_TABLE then
+        let mut blockHasPublic := false
+        for i in [0:arrInt BLOCK_COORD_COUNT b_k] do
+          let ci := arrInt BLOCK_COORD_OFF b_k + i  -- a compile-time index, so `ci` costs nothing
+          let kind := arrInt COORD_TYPE ci
+          if kind = COORD_KIND_CONST then
+            coordVals[ci] := arrWord COORD_CONST ci
+          if kind = COORD_KIND_COL ∨ kind = COORD_KIND_GCOL then
+            -- A fresh value rides the stream, observed, and is pooled; any other is read back from the pool.
+            let slot := arrInt COORD_CLAIM_SLOT ci
+            let raw ← if arrInt COORD_FRESH ci = 1 then
+                let pos := arrInt COORD_FRESH_POS ci
+                if pos % 4 = 0 ∧ pos ≠ 0 then  -- the rate is full: permute, a fresh rate
+                  sp ← fsPerm sp rate 4
+                  rate ← B.stackBuf 8
+                let (raw, next) ← fsNext rate (pos % 4) cursor
+                cursor := next
+                claimPool[GEN ^ slot] := raw
+                pure raw
               else
-                coordVal ← val claimPool[GEN ^ (arrInt COORD_CLAIM_SLOT ci)]
-              coordVals[ci] := coordVal
-            if arrInt COORD_TYPE ci = COORD_KIND_GCOL then
-              if arrInt COORD_FRESH ci = 1 then
-                if arrInt COORD_FRESH_POS ci % 4 = 0 then
-                  if arrInt COORD_FRESH_POS ci ≠ 0 then
-                    sp ← fsPerm sp rate 4
-                    rate ← B.stackBuf 8
-                let (t4, t5) ← fsNext rate (arrInt COORD_FRESH_POS ci % 4) cursor
-                rawv := t4
-                cursor := t5
-                claimPool[GEN ^ (arrInt COORD_CLAIM_SLOT ci)] := rawv
-              else
-                rawv ← val claimPool[GEN ^ (arrInt COORD_CLAIM_SLOT ci)]
-              coordVals[ci] := arrWord COORD_CONST ci * rawv
-            if arrInt COORD_TYPE ci = COORD_KIND_INDEX then
-              if s_k = PULL_SIDE then
-                coordVals[ci] := blockIndexMle[GEN ^ (b_k - arrInt SIDE_BLOCK_START PULL_SIDE)]
-              else
-                let t4 ← B.targets [none]
-                B.dispatchInto kappaG ((List.range SIZE_BITS).map (fun arm => instName "index_mle" [.L arm])) [zeta.v] t4
-                coordVal := t4[0]
-                coordVals[ci] := coordVal
-                if s_k = PUSH_SIDE then
-                  blockIndexMle[GEN ^ b_k] := coordVal
-            if arrInt COORD_TYPE ci = COORD_KIND_PUBLIC then
-              -- The public slots carry no value of their own here: their weighted sum IS bc_share, added once per block below (push and pull share zeta, so both get the same one).
-              coordVals[ci] := 0
-              blockHasPublic := 1
-          if blockHasPublic = 1 then
-            publicEq ← fold (publicEq + eqHi)
-      selectorSums[s_k] := selectorSum
-      publicEqs[s_k] := publicEq
-    -- ---- the bytecode's share (verifier::bus) ---- S = sum_x fp_w[x] P(ζ_lo, x) over the stacked bytecode P's slots x, after the framework values, then a sumcheck over x, low bit first, of degree two: each round sends c0 and c2, and the first round's two join S in the rate.
-    let bcMsg ← B.stackBuf 3  -- S, then the first round's c0 and c2
-    for j in [0:3] do
-      if (4 + j) % 4 = 0 then
+                val claimPool[GEN ^ slot]
+            if kind = COORD_KIND_COL then
+              coordVals[ci] := raw
+            else
+              coordVals[ci] := arrWord COORD_CONST ci * raw
+          if kind = COORD_KIND_INDEX then
+            if s_k = PULL_SIDE then
+              coordVals[ci] := blockIndexMle[GEN ^ (b_k - arrInt SIDE_BLOCK_START PULL_SIDE)]
+            else
+              let mle ← vm_dispatch log kappaG with n < SIZE_BITS => indexMle n (zeta)
+              coordVals[ci] := mle
+              if s_k = PUSH_SIDE then
+                blockIndexMle[GEN ^ b_k] := mle
+          if kind = COORD_KIND_PUBLIC then
+            -- The public slots carry no value of their own here: their weighted sum IS bc_share, added once per block below (push and pull share zeta, so both get the same one).
+            coordVals[ci] := 0
+            blockHasPublic := true
+        if blockHasPublic then
+          publicEq ← fold (publicEq + eqHi)
+    selectorSums[s_k] := selectorSum
+    publicEqs[s_k] := publicEq
+  -- ---- the bytecode's share (verifier::bus) ---- S = sum_x fp_w[x] P(ζ_lo, x) over the stacked bytecode P's slots x, after the framework values, then a sumcheck over x, low bit first, of degree two: each round sends c0 and c2, and the first round's two join S in the rate.
+  let bcMsg ← B.stackBuf 3  -- S, then the first round's c0 and c2
+  for j in [0:3] do
+    if (4 + j) % 4 = 0 then  -- the rate is full: permute, a fresh rate
+      sp ← fsPerm sp rate 4
+      rate ← B.stackBuf 8
+    let (bcWord, next) ← fsNext rate ((4 + j) % 4) cursor
+    cursor := next
+    bcMsg[j] := bcWord
+  let bcShare := bcMsg[0]
+  let (spNext, bcR, next) ← fsGrindSqueeze sp rate ((4 + 2) % 4 + 1) cursor (Shifted.of tabs) ROUND2_GRIND_BITS
+  sp := spNext
+  cursor := next
+  bcPoint[GEN ^ 0] := bcR
+  let mut bcClaim ← val (bcMsg[1] + bcR * (bcShare + (1 + bcR) * bcMsg[2]))
+  let mut bfs0 := sp[8]
+  let mut bfs1 := sp[9]
+  let mut bfs2 := sp[10]
+  let mut bfs3 := sp[11]
+  let mut bfs4 := sp[12]
+  for x in [1:N_TUPLE_BITS] do
+    let outs ← callN openingTailRound [bfs0, bfs1, bfs2, bfs3, bfs4, cursor, bcClaim, tabs] 8
+    bfs0 := outs[0]!
+    bfs1 := outs[1]!
+    bfs2 := outs[2]!
+    bfs3 := outs[3]!
+    bfs4 := outs[4]!
+    cursor := Shifted.of outs[5]!
+    bcClaim := outs[6]!
+    bcPoint[GEN ^ x] := outs[7]!  -- the round's challenge
+  -- It ends on fp_w's multilinear at bc_point times P(ζ_lo, bc_point), the value read next, which the deferred claim pins. fp_w folds a round at a time: round j's 2^(3 - j) values from offset N_TUPLE_SLOTS - 2^(4 - j).
+  sp ← fsCap bfs0 bfs1 bfs2 bfs3 bfs4
+  rate ← B.stackBuf 8
+  let (bcValue, next) ← fsNext rate 0 cursor
+  cursor := next
+  let wFold ← B.stackBuf 15
+  let r0 ← val bcPoint[GEN ^ 0]
+  for i in [0:N_TUPLE_SLOTS / 2] do
+    let wLo ← val fpW[GEN ^ (2 * i)]
+    wFold[i] := wLo + r0 * (wLo + fpW[GEN ^ (2 * i + 1)])
+  for j in [1:N_TUPLE_BITS] do
+    let rj ← val bcPoint[GEN ^ j]
+    for i in [0:2 ^ (N_TUPLE_BITS - 1 - j)] do
+      let wLo := wFold[N_TUPLE_SLOTS - 2 ^ (N_TUPLE_BITS + 1 - j) + 2 * i]
+      let wHi := wFold[N_TUPLE_SLOTS - 2 ^ (N_TUPLE_BITS + 1 - j) + 2 * i + 1]
+      wFold[N_TUPLE_SLOTS - 2 ^ (N_TUPLE_BITS - j) + i] := wLo + rj * (wLo + wHi)
+  assert bcClaim == wFold[N_TUPLE_SLOTS - 2] * bcValue
+  -- ---- the sides' framework decomposition ---- Per side, what its tables' blocks owe: its GKR leaf value less the framework blocks' fingerprints and the padding mass. DERIVED, not read: a transmitted total would be a free value in its own check. The table sumcheck's target pins it below. Pull's padding is push's (same blocks, same padding tuples), and the count side weighs its counts alone, at beta = 0.
+  let busTableTotal ← B.stackBuf N_GKR_SIDES
+  let beta1 ← val (beta + 1)
+  let mut pushPadding : Word := default  -- push's padding mass, which pull reuses
+  for s_k in [0:N_GKR_SIDES] do
+    let mut acc : FW := 0
+    for b_k in [arrInt SIDE_BLOCK_START s_k:arrInt SIDE_BLOCK_START (s_k + 1)] do
+      if arrInt BLOCK_TABLE b_k = NO_TABLE then
+        let mut innerSum : FW := 0
+        for i in [0:arrInt BLOCK_COORD_COUNT b_k] do
+          let ci := arrInt BLOCK_COORD_OFF b_k + i
+          if arrInt COORD_TYPE ci ≠ COORD_KIND_PUBLIC then
+            if s_k = COUNT_SIDE then
+              innerSum ← fold (innerSum + coordVals[ci])
+            else
+              innerSum ← fold (innerSum + fpW[GEN ^ i] * coordVals[ci])
+        if s_k = COUNT_SIDE then
+          acc ← fold (acc + Ex.v blockEqHi[b_k] * innerSum)
+        else
+          acc ← fold (acc + blockEqHi[b_k] * (beta + innerSum))
+    if s_k ≠ COUNT_SIDE then
+      acc ← fold (acc + Ex.v publicEqs[s_k] * bcShare)
+    -- The table sumcheck sums a table block's form phi over every row, padding rows included, whose leaves are 1 instead: the difference, (1 - phi(p_j)) times the table's pad_weight, is public and joins the padding mass.
+    if s_k = PULL_SIDE then
+      acc ← fold (acc + pushPadding)
+    else
+      let mut paddingSum : FW := 0
+      for t_k in [0:N_TABLES] do
+        let mut tableSum : FW := 0
+        for b_k in [arrInt SIDE_BLOCK_START s_k:arrInt SIDE_BLOCK_START (s_k + 1)] do
+          if arrInt BLOCK_TABLE b_k = t_k then
+            let mut coeff : FW := if s_k = COUNT_SIDE then 1 else beta1
+            for i in [0:arrInt BLOCK_COORD_COUNT b_k] do
+              let ci := arrInt BLOCK_COORD_OFF b_k + i
+              if arrInt COORD_PADDING ci ≠ 0 then
+                if s_k = COUNT_SIDE then
+                  coeff ← fold (coeff + arrWord COORD_PADDING ci)
+                else
+                  coeff ← fold (coeff + fpW[GEN ^ i] * arrWord COORD_PADDING ci)
+            tableSum ← fold (tableSum + Ex.v blockEqHi[b_k] * coeff)
+        paddingSum ← fold (paddingSum + Ex.v padWeight[t_k] * tableSum)
+      acc ← fold (acc + paddingSum)
+      if s_k = PUSH_SIDE then
+        pushPadding ← val paddingSum
+    acc ← fold (acc + (1 + selectorSums[s_k]))
+    busTableTotal[s_k] := acc + gkrLeaves[GEN ^ s_k]
+  let mut claimIdx := N_BUS_CLAIMS  -- the table and public-input claims follow the deduped bus claims
+  -- ---- ONE table sumcheck for all six tables ---- Mirrors crates/verifier's table_sumcheck. zc_xi ONCE, each table folding its own identities with a DISJOINT range of its powers (ETA_OFFSET[t]); one shared point zeta (the bus GKR's); n = max_t tau_t rounds. Rounds bind the HIGHEST variable first, so a 2^tau table sits out the first n - tau and joins carrying the challenges it sat out, weighing cprod[n - tau] * peq[tau] where peq[tau] = eq(zeta[..tau], chi[..tau]); the zc_xi-powers are inside constraint_eval.
+  --
+  -- g^n is hinted, then pinned exactly: the range-checked division slacks force it to dominate every certified tau and the product identity forces it to BE one.
+  let gZcN ← hint_witness "zc_tau_max"
+  let mut zcIsATau : FW := 1
+  for t_k in [0:N_TABLES] do
+    let tauG := kb[2 + t_k]
+    assert log (gZcN / tauG) < COUNT_BITS
+    zcIsATau ← fold (zcIsATau * (gZcN + tauG))
+  assert zcIsATau == 0
+  -- n <= mu, the `Error::Truncated` of constraints.rs. Every table pushes at kappa = tau, so it holds structurally, but zc_peq below reads zeta[..n] and zeta only holds mu coords: unwritten heap there is prover-chosen.
+  assert log (gBusMu / gZcN) < COUNT_BITS
+  -- xi, after its grind, the bytecode value waiting: the batch is of degree N_ETA_POWS - 1 in it.
+  let (spNext, zcXi, next) ← fsGrindSqueeze sp rate 1 cursor (Shifted.of tabs) XI_GRIND_BITS
+  sp := spNext
+  cursor := next
+  let zcXiPows ← B.stackBuf N_ETA_POWS
+  zcXiPows[0] := 1
+  for k in [1:N_ETA_POWS] do
+    zcXiPows[k] := zcXiPows[k - 1] * zcXi
+  -- The eq point is the bus GKR's zeta, NOT a fresh one, which is what lets the batch settle the bus forms alongside the constraints. It is also why no target is read: what the three sides' tables owe, each in its own shared power of zc_xi, IS the sum the batch must reach, and zc_xi is squeezed after those totals are fixed, so hitting one number forces all three side equations.
+  let mut busTarget : FW := 0
+  for sd in [0:N_GKR_SIDES] do
+    busTarget ← fold (busTarget + zcXiPows[ETA_FORM_BASE + sd] * busTableTotal[sd])
+  -- n vanilla sumcheck rounds: the round polynomial arrives whole, so a round is `h(0) + h(1) == claim` and a fold, with no eq to reapply. The tables still waiting ride inside h, so nothing here is indexed by height; the heights enter only the per-table weights below.
+  -- Sized at their cap, n <= mu <= SIZE_BITS, so that they are reserved before the first call.
+  let zcRounds ← B.heapBuf ((SIZE_BITS + 1) * ROUND_SLOTS)
+  let zcCprod ← B.heapBuf (SIZE_BITS + 1)  -- the challenges bound so far, multiplied
+  fsStore (Shifted.of zcRounds) ROUND_FS 1 sp
+  zcRounds[GEN ^ ROUND_CURSOR] := cursor
+  zcRounds[GEN ^ ROUND_CLAIM] := busTarget
+  zcCprod[GEN ^ 0] := 1
+  let zcRk ← B.heapBuf SIZE_BITS  -- round j's challenge, as chi holds at most SIZE_BITS
+  for xk in mul_range 1 gZcN carrying zcRounds, tabs, zcRk, zcCprod do
+    let rd ← val (zcRounds * xk ^ ROUND_SLOTS)
+    let rdCur ← val rd[GEN ^ ROUND_CURSOR]
+    let rdClaim ← val rd[GEN ^ ROUND_CLAIM]
+    let (ncur, nclaim, rk) ← sumcheckRound4 rd (Shifted.of rdCur) rdClaim tabs
+    zcRk[xk] := rk
+    let nxt : Shifted := ⟨rd, ROUND_SLOTS⟩
+    nxt[GEN ^ ROUND_CURSOR] := ncur
+    nxt[GEN ^ ROUND_CLAIM] := nclaim
+    -- cprod is the weight of a table that joins here; peq below is the rest
+    let cprod ← val (zcCprod[xk] * rk)
+    zcCprod[GEN * xk] := cprod
+  let zcLast ← val (zcRounds * gZcN ^ ROUND_SLOTS)
+  sp ← fsLoad zcLast ROUND_FS 1
+  rate ← B.stackBuf 8
+  cursor ← Shifted.of <$> val zcLast[GEN ^ ROUND_CURSOR]
+  let claim ← val zcLast[GEN ^ ROUND_CLAIM]
+  -- peq[g^tau] = eq(zeta[..tau], chi[..tau]), as a prefix chain.
+  let zcPeq ← B.heapBuf (SIZE_BITS + 1)
+  -- chi[i]: the variable round n - 1 - i binds, written in the order chi is read
+  call eqPrefixChainRev [zcPeq, chi, zcRk, zeta1, gZcN]
+  -- Per table: every committed column's evaluation (pooled), its AIR constraint at its own reduced point chi[..tau_t], weighted into the batch's final claim.
+  let mut airAcc : FW := 0
+  -- The column evaluations stay where the stream holds them, N_COL_EVALS consecutive words that fs_next bound: the pool's slots from N_BUS_CLAIMS on are read there rather than copied.
+  let colEvalWords : Shifted := cursor
+  for t_k in [0:N_TABLES] do
+    let tauG := kb[2 + t_k]
+    let colEvals ← B.stackBuf TABLE_COLS_CAP
+    let colBase := arrInt TABLE_COL_BASE t_k
+    for pos in [colBase:colBase + arrInt N_TABLE_COLS t_k] do
+      if pos % 4 = 0 ∧ pos ≠ 0 then  -- the rate is full: permute, a fresh rate
         sp ← fsPerm sp rate 4
         rate ← B.stackBuf 8
-      let (t4, t5) ← fsNext rate ((4 + j) % 4) cursor
-      let bcWord := t4
-      cursor := t5
-      bcMsg[j] := bcWord
-    let bcShare := bcMsg[0]
-    let (t6, t7, t8) ← fsGrindSqueeze sp rate ((4 + 2) % 4 + 1) cursor (Shifted.of tabs) ROUND2_GRIND_BITS
-    sp := t6
-    let bcR := t7
-    cursor := t8
-    bcPoint[GEN ^ 0] := bcR
-    let mut bcClaim ← val (bcMsg[1] + bcR * (bcShare + (1 + bcR) * bcMsg[2]))
-    let mut bfs0 := sp[8]
-    let mut bfs1 := sp[9]
-    let mut bfs2 := sp[10]
-    let mut bfs3 := sp[11]
-    let mut bfs4 := sp[12]
-    for x in [1:N_TUPLE_BITS] do
-      let t9 ← callN "opening_tail_round" [bfs0, bfs1, bfs2, bfs3, bfs4, cursor, bcClaim, tabs] 8
-      bfs0 := t9[0]!
-      bfs1 := t9[1]!
-      bfs2 := t9[2]!
-      bfs3 := t9[3]!
-      bfs4 := t9[4]!
-      cursor := Shifted.of t9[5]!
-      bcClaim := t9[6]!
-      let bcR := t9[7]!
-      bcPoint[GEN ^ x] := bcR
-    -- It ends on fp_w's multilinear at bc_point times P(ζ_lo, bc_point), the value read next, which the deferred claim pins. fp_w folds a round at a time: round j's 2^(3 - j) values from offset N_TUPLE_SLOTS - 2^(4 - j).
-    sp ← fsCap bfs0 bfs1 bfs2 bfs3 bfs4
-    rate ← B.stackBuf 8
-    let (t10, t11) ← fsNext rate 0 cursor
-    let bcValue := t10
-    cursor := t11
-    let wFold ← B.stackBuf 15
-    let r0 ← val bcPoint[GEN ^ 0]
-    let mut wLo : Word := default
-    for i in [0:N_TUPLE_SLOTS / 2] do
-      wLo ← val fpW[GEN ^ (2 * i)]
-      wFold[i] := wLo + r0 * (wLo + fpW[GEN ^ (2 * i + 1)])
-    let mut wHi : Word := default
-    for j in [1:N_TUPLE_BITS] do
-      let rj ← val bcPoint[GEN ^ j]
-      for i in [0:2 ^ (N_TUPLE_BITS - 1 - j)] do
-        wLo := wFold[N_TUPLE_SLOTS - 2 ^ (N_TUPLE_BITS + 1 - j) + 2 * i]
-        wHi := wFold[N_TUPLE_SLOTS - 2 ^ (N_TUPLE_BITS + 1 - j) + 2 * i + 1]
-        wFold[N_TUPLE_SLOTS - 2 ^ (N_TUPLE_BITS - j) + i] := wLo + rj * (wLo + wHi)
-    assert bcClaim == wFold[N_TUPLE_SLOTS - 2] * bcValue
-    -- ---- the sides' framework decomposition ---- Per side, what its tables' blocks owe: its GKR leaf value less the framework blocks' fingerprints and the padding mass. DERIVED, not read: a transmitted total would be a free value in its own check. The table sumcheck's target pins it below. Pull's padding is push's (same blocks, same padding tuples), and the count side weighs its counts alone, at beta = 0.
-    let busTableTotal ← B.stackBuf N_GKR_SIDES
-    let beta1 ← val (beta + 1)
-    let mut innerSum : FW := default
-    let mut paddingSum : FW := default
-    let mut tableSum : FW := default
-    let mut coeff : FW := default
-    let mut pushPadding : Word := default
-    for s_k in [0:N_GKR_SIDES] do
-      let mut acc : FW := FW.c (lit 0)
-      for b_k in [arrInt SIDE_BLOCK_START s_k:arrInt SIDE_BLOCK_START (s_k + 1)] do
-        if arrInt BLOCK_TABLE b_k = NO_TABLE then
-          innerSum := FW.c (lit 0)
-          for i in [0:arrInt BLOCK_COORD_COUNT b_k] do
-            ci := arrInt BLOCK_COORD_OFF b_k + i
-            if arrInt COORD_TYPE ci ≠ COORD_KIND_PUBLIC then
-              if s_k = COUNT_SIDE then
-                innerSum ← fold (innerSum + coordVals[ci])
-              else
-                innerSum ← fold (innerSum + fpW[GEN ^ i] * coordVals[ci])
-          if s_k = COUNT_SIDE then
-            acc ← fold (acc + Ex.v blockEqHi[b_k] * innerSum)
-          else
-            acc ← fold (acc + blockEqHi[b_k] * (beta + innerSum))
-      if s_k ≠ COUNT_SIDE then
-        acc ← fold (acc + Ex.v publicEqs[s_k] * bcShare)
-      -- The table sumcheck sums a table block's form phi over every row, padding rows included, whose leaves are 1 instead: the difference, (1 - phi(p_j)) times the table's pad_weight, is public and joins the padding mass.
-      if s_k = PULL_SIDE then
-        acc ← fold (acc + pushPadding)
-      else
-        paddingSum := FW.c (lit 0)
-        for t_k in [0:N_TABLES] do
-          tableSum := FW.c (lit 0)
-          for b_k in [arrInt SIDE_BLOCK_START s_k:arrInt SIDE_BLOCK_START (s_k + 1)] do
-            if arrInt BLOCK_TABLE b_k = t_k then
-              if s_k = COUNT_SIDE then
-                coeff := FW.c (lit 1)
-              else
-                coeff := FW.w beta1
-              for i in [0:arrInt BLOCK_COORD_COUNT b_k] do
-                ci := arrInt BLOCK_COORD_OFF b_k + i
-                if arrInt COORD_PADDING ci ≠ 0 then
-                  if s_k = COUNT_SIDE then
-                    coeff ← fold (coeff + arrWord COORD_PADDING ci)
-                  else
-                    coeff ← fold (coeff + fpW[GEN ^ i] * arrWord COORD_PADDING ci)
-              tableSum ← fold (tableSum + Ex.v blockEqHi[b_k] * coeff)
-          paddingSum ← fold (paddingSum + Ex.v padWeight[t_k] * tableSum)
-        acc ← fold (acc + paddingSum)
-        if s_k = PUSH_SIDE then
-          pushPadding ← val paddingSum
-      acc ← fold (acc + (1 + selectorSums[s_k]))
-      busTableTotal[s_k] := acc + gkrLeaves[GEN ^ s_k]
-    let mut claimIdx := N_BUS_CLAIMS  -- the table and public-input claims follow the deduped bus claims
-    -- ---- ONE table sumcheck for all six tables ---- Mirrors crates/verifier's table_sumcheck. zc_xi ONCE, each table folding its own identities with a DISJOINT range of its powers (ETA_OFFSET[t]); one shared point zeta (the bus GKR's); n = max_t tau_t rounds. Rounds bind the HIGHEST variable first, so a 2^tau table sits out the first n - tau and joins carrying the challenges it sat out, weighing cprod[n - tau] * peq[tau] where peq[tau] = eq(zeta[..tau], chi[..tau]); the zc_xi-powers are inside constraint_eval.
-    --
-    -- g^n is hinted, then pinned exactly: the range-checked division slacks force it to dominate every certified tau and the product identity forces it to BE one.
-    let gZcN ← hinted (B.witnessCell "zc_tau_max")
-    let mut zcIsATau : FW := FW.c (lit 1)
-    for t_k in [0:N_TABLES] do
-      tauG := kb[2 + t_k]
-      assert log (gZcN / tauG) < COUNT_BITS
-      zcIsATau ← fold (zcIsATau * (gZcN + tauG))
-    assert zcIsATau == 0
-    -- n <= mu, the `Error::Truncated` of constraints.rs. Every table pushes at kappa = tau, so it holds structurally, but zc_peq below reads zeta[..n] and zeta only holds mu coords: unwritten heap there is prover-chosen.
-    assert log (gBusMu / gZcN) < COUNT_BITS
-    -- xi, after its grind, the bytecode value waiting: the batch is of degree N_ETA_POWS - 1 in it.
-    let (t14, t15, t16) ← fsGrindSqueeze sp rate 1 cursor (Shifted.of tabs) XI_GRIND_BITS
-    sp := t14
-    let zcXi := t15
-    cursor := t16
-    let zcXiPows ← B.stackBuf N_ETA_POWS
-    zcXiPows[0] := 1
-    for k in [1:N_ETA_POWS] do
-      zcXiPows[k] := zcXiPows[k - 1] * zcXi
-    -- The eq point is the bus GKR's zeta, NOT a fresh one, which is what lets the batch settle the bus forms alongside the constraints. It is also why no target is read: what the three sides' tables owe, each in its own shared power of zc_xi, IS the sum the batch must reach, and zc_xi is squeezed after those totals are fixed, so hitting one number forces all three side equations.
-    let mut busTarget : FW := FW.c (lit 0)
+      let (e, next) ← fsNext rate (pos % 4) cursor
+      cursor := next
+      colEvals[pos - colBase] := e
+      claimIdx := claimIdx + 1
+    -- The table's AIR constraint at the final point (col_evals is indexed by local column index; the formulas mirror tables.rs Table::constraint). Every value relation now rides the bus as a degree-2 coordinate, so only JUMP's is-nonzero indicator is left with an identity of its own.
+    let mut constraintEval : FW := 0
+    if t_k = TABLE_JUMP then
+      -- `b = c*w` and `c*(b+1) = 0`. The condition is K-valued, its memory read carrying literal zeros above the low limb, so both identities are single-lane (tables.rs JumpTable::constraint). Local columns: v_cond at 5, w at 12, the indicator b at 13.
+      let c := colEvals[5]
+      let b := colEvals[13]
+      constraintEval ← fold (zcXiPows[arrInt ETA_OFFSET t_k] * (b + c * Ex.v colEvals[12]))
+      constraintEval ← fold (constraintEval + zcXiPows[arrInt ETA_OFFSET t_k + 1] * (c * (b + 1)))
+    -- The table's bus coordinates, evaluated at the SAME column evaluations, each the sum of its terms over this table's column evaluations (a product term, an address or an arithmetic result, is degree 2, which the batch's round polynomial already allows); a pull coordinate as its difference from its push twin's, where the two differ. This is what replaces opening those columns at ζ.
+    for b_k in [0:N_BLOCKS] do
+      if arrInt BLOCK_TABLE b_k = t_k then
+        for i in [0:arrInt BLOCK_COORD_COUNT b_k] do
+          let ci := arrInt BLOCK_COORD_OFF b_k + i  -- a compile-time index, so `ci` costs nothing
+          let (nTerms, first) := if arrInt BLOCK_SIDE b_k = PULL_SIDE then
+              (arrInt COORD_DIFF_COUNT ci, arrInt COORD_DIFF_OFF ci)
+            else
+              (arrInt COORD_TERM_COUNT ci, arrInt COORD_TERM_OFF ci)
+          if nTerms ≠ 0 then
+            let mut cv : FW := 0
+            for j in [0:nTerms] do
+              let tj := first + j
+              let kind := arrInt TERM_TYPE tj
+              if kind = COORD_KIND_CONST then
+                cv ← fold (cv + arrWord TERM_CONST tj)
+              if kind = COORD_KIND_COL then
+                cv ← fold (cv + colEvals[arrInt TERM_COL_A tj])
+              if kind = COORD_KIND_GCOL then
+                cv ← fold (cv + arrWord TERM_CONST tj * colEvals[arrInt TERM_COL_A tj])
+              if kind = COORD_KIND_PROD then
+                cv ← fold (cv + arrWord TERM_CONST tj * (colEvals[arrInt TERM_COL_A tj] * colEvals[arrInt TERM_COL_B tj]))
+            coordVals[ci] := cv
+    -- Its forms, one a side: Σ_b eq_hi(b) · (β + Σ_i w(i) · coord_i). A pull block shares its push twin's eq_hi, so a pull form is push's plus the coordinates where the two differ.
+    let mut pushForm : Word := default  -- push's form, which pull's adds to
     for sd in [0:N_GKR_SIDES] do
-      busTarget ← fold (busTarget + zcXiPows[ETA_FORM_BASE + sd] * busTableTotal[sd])
-    -- n vanilla sumcheck rounds: the round polynomial arrives whole, so a round is `h(0) + h(1) == claim` and a fold, with no eq to reapply. The tables still waiting ride inside h, so nothing here is indexed by height; the heights enter only the per-table weights below.
-    -- Sized at their cap, n <= mu <= SIZE_BITS, so that they are reserved before the first call.
-    let zcRounds ← B.heapBuf ((SIZE_BITS + 1) * ROUND_SLOTS)
-    let zcCprod ← B.heapBuf (SIZE_BITS + 1)  -- the challenges bound so far, multiplied
-    fsStore (Shifted.of zcRounds) ROUND_FS 1 sp
-    zcRounds[GEN ^ ROUND_CURSOR] := cursor
-    zcRounds[GEN ^ ROUND_CLAIM] := busTarget
-    zcCprod[GEN ^ 0] := 1
-    let zcRk ← B.heapBuf SIZE_BITS  -- round j's challenge, as chi holds at most SIZE_BITS
-    B.loopRtF 0 (pure gZcN) 4 (pure ([zcRounds.v, tabs.v, zcRk.v, zcCprod.v])) fun xk caps => do
-      let zcRounds := caps[0]
-      let tabs := caps[1]
-      let zcRk := caps[2]
-      let zcCprod := caps[3]
-      let rd ← val (zcRounds * xk ^ ROUND_SLOTS)
-      let rdCur ← val rd[GEN ^ ROUND_CURSOR]
-      let rdClaim ← val rd[GEN ^ ROUND_CLAIM]
-      let (ncur, nclaim, rk) ← sumcheckRound4 rd (Shifted.of rdCur) rdClaim tabs
-      zcRk[xk] := rk
-      let nxt : Shifted := ⟨rd, ROUND_SLOTS⟩
-      nxt[GEN ^ ROUND_CURSOR] := ncur
-      nxt[GEN ^ ROUND_CLAIM] := nclaim
-      -- cprod is the weight of a table that joins here; peq below is the rest
-      let t1 ← val (zcCprod[xk] * rk)
-      zcCprod[GEN ^ 1 * xk] := t1
-    let zcLast ← val (zcRounds * gZcN ^ ROUND_SLOTS)
-    sp ← fsLoad zcLast ROUND_FS 1
-    rate ← B.stackBuf 8
-    cursor ← Shifted.of <$> val zcLast[GEN ^ ROUND_CURSOR]
-    let claim ← val zcLast[GEN ^ ROUND_CLAIM]
-    -- peq[g^tau] = eq(zeta[..tau], chi[..tau]), as a prefix chain.
-    let zcPeq ← B.heapBuf (SIZE_BITS + 1)
-    -- chi[i]: the variable round n - 1 - i binds, written in the order chi is read
-    call "eq_prefix_chain_rev" [zcPeq, chi, zcRk, zeta1, gZcN]
-    -- Per table: every committed column's evaluation (pooled), its AIR constraint at its own reduced point chi[..tau_t], weighted into the batch's final claim.
-    let mut airAcc : FW := FW.c (lit 0)
-    -- The column evaluations stay where the stream holds them, N_COL_EVALS consecutive words that fs_next bound: the pool's slots from N_BUS_CLAIMS on are read there rather than copied.
-    let colEvalWords : Shifted := cursor
-    let mut e : Word := default
-    let mut c : Word := default
-    let mut b : Word := default
-    let mut nTerms : Nat := default
-    let mut first : Nat := default
-    let mut cv : FW := default
-    let mut tj : Nat := default
-    let mut form : FW := default
-    let mut inner : FW := default
-    let mut pushForm : Word := default
-    for t_k in [0:N_TABLES] do
-      tauG := kb[2 + t_k]
-      let colEvals ← B.stackBuf TABLE_COLS_CAP
-      for pos in [arrInt TABLE_COL_BASE t_k:arrInt TABLE_COL_BASE t_k + arrInt N_TABLE_COLS t_k] do
-        if pos % 4 = 0 then
-          if pos ≠ 0 then
-            sp ← fsPerm sp rate 4
-            rate ← B.stackBuf 8
-        let (t17, t18) ← fsNext rate (pos % 4) cursor
-        e := t17
-        cursor := t18
-        colEvals[pos - arrInt TABLE_COL_BASE t_k] := e
-        claimIdx := claimIdx + 1
-      -- The table's AIR constraint at the final point (col_evals is indexed by local column index; the formulas mirror tables.rs Table::constraint). Every value relation now rides the bus as a degree-2 coordinate, so only JUMP's is-nonzero indicator is left with an identity of its own.
-      let mut constraintEval : FW := FW.c (lit 0)
-      if t_k = TABLE_JUMP then
-        -- `b = c*w` and `c*(b+1) = 0`. The condition is K-valued, its memory read carrying literal zeros above the low limb, so both identities are single-lane (tables.rs JumpTable::constraint). Local columns: v_cond at 5, w at 12, the indicator b at 13.
-        c := colEvals[5]
-        b := colEvals[13]
-        constraintEval ← fold (zcXiPows[arrInt ETA_OFFSET t_k] * (b + c * Ex.v colEvals[12]))
-        constraintEval ← fold (constraintEval + zcXiPows[arrInt ETA_OFFSET t_k + 1] * (c * (b + 1)))
-      -- The table's bus coordinates, evaluated at the SAME column evaluations, each the sum of its terms over this table's column evaluations (a product term, an address or an arithmetic result, is degree 2, which the batch's round polynomial already allows); a pull coordinate as its difference from its push twin's, where the two differ. This is what replaces opening those columns at ζ.
-      for b_k in [0:N_BLOCKS] do
+      let mut form : FW := 0
+      for b_k in [arrInt SIDE_BLOCK_START sd:arrInt SIDE_BLOCK_START (sd + 1)] do
         if arrInt BLOCK_TABLE b_k = t_k then
+          let mut inner : FW := 0
           for i in [0:arrInt BLOCK_COORD_COUNT b_k] do
-            ci := arrInt BLOCK_COORD_OFF b_k + i  -- a compile-time index, so `ci` costs nothing
-            if arrInt BLOCK_SIDE b_k = PULL_SIDE then
-              nTerms := arrInt COORD_DIFF_COUNT ci
-              first := arrInt COORD_DIFF_OFF ci
-            else
-              nTerms := arrInt COORD_TERM_COUNT ci
-              first := arrInt COORD_TERM_OFF ci
+            let ci := arrInt BLOCK_COORD_OFF b_k + i
+            let nTerms := if sd = PULL_SIDE then arrInt COORD_DIFF_COUNT ci else arrInt COORD_TERM_COUNT ci
             if nTerms ≠ 0 then
-              cv := FW.c (lit 0)
-              for j in [0:nTerms] do
-                tj := first + j
-                if arrInt TERM_TYPE tj = COORD_KIND_CONST then
-                  cv ← fold (cv + arrWord TERM_CONST tj)
-                if arrInt TERM_TYPE tj = COORD_KIND_COL then
-                  cv ← fold (cv + colEvals[arrInt TERM_COL_A tj])
-                if arrInt TERM_TYPE tj = COORD_KIND_GCOL then
-                  cv ← fold (cv + arrWord TERM_CONST tj * colEvals[arrInt TERM_COL_A tj])
-                if arrInt TERM_TYPE tj = COORD_KIND_PROD then
-                  cv ← fold (cv + arrWord TERM_CONST tj * (colEvals[arrInt TERM_COL_A tj] * colEvals[arrInt TERM_COL_B tj]))
-              coordVals[ci] := cv
-      -- Its forms, one a side: Σ_b eq_hi(b) · (β + Σ_i w(i) · coord_i). A pull block shares its push twin's eq_hi, so a pull form is push's plus the coordinates where the two differ.
-      for sd in [0:N_GKR_SIDES] do
-        form := FW.c (lit 0)
-        for b_k in [arrInt SIDE_BLOCK_START sd:arrInt SIDE_BLOCK_START (sd + 1)] do
-          if arrInt BLOCK_TABLE b_k = t_k then
-            inner := FW.c (lit 0)
-            for i in [0:arrInt BLOCK_COORD_COUNT b_k] do
-              ci := arrInt BLOCK_COORD_OFF b_k + i
-              if sd = PULL_SIDE then
-                nTerms := arrInt COORD_DIFF_COUNT ci
+              if sd = COUNT_SIDE then
+                inner ← fold (inner + coordVals[ci])
               else
-                nTerms := arrInt COORD_TERM_COUNT ci
-              if nTerms ≠ 0 then
-                if sd = COUNT_SIDE then
-                  inner ← fold (inner + coordVals[ci])
-                else
-                  inner ← fold (inner + fpW[GEN ^ i] * coordVals[ci])
-            if sd = PUSH_SIDE then
-              form ← fold (form + blockEqHi[b_k] * (beta + inner))
-            else
-              form ← fold (form + Ex.v blockEqHi[b_k] * inner)
-        if sd = PUSH_SIDE then
-          pushForm ← val form
-        if sd = PULL_SIDE then
-          form ← fold (pushForm + form)
-        constraintEval ← fold (constraintEval + Ex.v zcXiPows[ETA_FORM_BASE + sd] * form)
-      airAcc ← fold (airAcc + zcCprod[GEN ^ 0 * (gZcN / tauG)] * zcPeq[tauG] * constraintEval)  -- cprod[n - tau] * peq[tau]
-    assert airAcc == claim
-    -- ---- public-input binding claim: one per MEM limb, read off no stream ---- The VM's bind_pi_claim claims each committed MEM limb at [rm, 0..] equals that limb's line through the public words, lo_0 + rm*(lo_0 + lo_1) and so on, which the statement alone determines. split_limbs binds each word's limbs (doc sec:e2e-pi).
-    let (t19, t20) ← squeeze sp rate ((N_COL_EVALS + 3) % 4 + 1)
-    sp := t19
-    let rm := t20
-    let (lo0, hi0) ← splitLimbs pi0
-    let (lo1, hi1) ← splitLimbs pi1
-    claimPool[GEN ^ claimIdx] := lo0 + rm * (lo0 + lo1)
-    claimIdx := claimIdx + 1
-    claimPool[GEN ^ claimIdx] := hi0 + rm * (hi0 + hi1)
-    claimIdx := claimIdx + 1
-    let t25 : V → B Unit := fun rc => do
-      B.copy (wordOf rc) (← val cursor)
-    let t26 : V → B Unit := fun rc => do
-      B.copy (wordOf rc) (← val colEvalWords)
-    return [.v sp[8].v, .v sp[9].v, .v sp[10].v, .v sp[11].v, .v sp[12].v, .into t25, .v gZcN.v, .v bcValue.v, .v rm.v, .into t26]
+                inner ← fold (inner + fpW[GEN ^ i] * coordVals[ci])
+          if sd = PUSH_SIDE then
+            form ← fold (form + blockEqHi[b_k] * (beta + inner))
+          else
+            form ← fold (form + Ex.v blockEqHi[b_k] * inner)
+      if sd = PUSH_SIDE then
+        pushForm ← val form
+      if sd = PULL_SIDE then
+        form ← fold (pushForm + form)
+      constraintEval ← fold (constraintEval + Ex.v zcXiPows[ETA_FORM_BASE + sd] * form)
+    airAcc ← fold (airAcc + zcCprod[GEN ^ 0 * (gZcN / tauG)] * zcPeq[tauG] * constraintEval)  -- cprod[n - tau] * peq[tau]
+  assert airAcc == claim
+  -- ---- public-input binding claim: one per MEM limb, read off no stream ---- The VM's bind_pi_claim claims each committed MEM limb at [rm, 0..] equals that limb's line through the public words, lo_0 + rm*(lo_0 + lo_1) and so on, which the statement alone determines. split_limbs binds each word's limbs (doc sec:e2e-pi).
+  let (finalSp, rm) ← squeeze sp rate ((N_COL_EVALS + 3) % 4 + 1)
+  let (lo0, hi0) ← splitLimbs pi0
+  let (lo1, hi1) ← splitLimbs pi1
+  claimPool[GEN ^ claimIdx] := lo0 + rm * (lo0 + lo1)
+  claimPool[GEN ^ (claimIdx + 1)] := hi0 + rm * (hi0 + hi1)
+  return (finalSp[8], finalSp[9], finalSp[10], finalSp[11], finalSp[12], cursor, gZcN, bcValue, rm, colEvalWords)
 
-/-- Extend every t-bit prefix p of r by bit t of r, to p and p + 2^t: c0[p], c1[p] weigh the carry 0 and 1 into bit t, and e_t, u_t, v_t are bit t's weights for (x, y) equal, (1, 0) and (0, 1). The zero prefix never carries. -/
-def carryStep (c0 : List V) (c1 : List V) (n0 : List V) (n1 : List V) (eT : Word) (uT : Word) (vT : Word) (t : Nat) : B Unit := B.inline "carry_step" do
+/-- Extend every t-bit prefix p of r by bit t of r, to p and p + 2^t: c0[p], c1[p] weigh the carry 0 and 1 into bit t, and e_t, u_t, v_t are bit t's weights for (x, y) equal, (1, 0) and (0, 1). The zero prefix never carries. Writes the extended weights into the frame runs n0, n1. -/
+inline_fn carryStep (c0 c1 n0 n1 : List V) (eT uT vT : Word) (t : Nat) : Unit := do
   for p in [0:2 ^ t] do
     if p = 0 then
       n0[0] := c0[0] * eT
@@ -1083,8 +801,8 @@ def carryStep (c0 : List V) (c1 : List V) (n0 : List V) (n1 : List V) (eT : Word
       n0[p + 2 ^ t] := c0[p] * uT
       n1[p + 2 ^ t] := c0[p] * vT + c1[p] * eT
 
-/-- carry_step's last bit, the carry out dropped: u_t + v_t = s_t weighs it either way. -/
-def carryWrap (c0 : List V) (c1 : List V) (out : List V) (eT : Word) (sT : Word) (t : Nat) : B Unit := B.inline "carry_wrap" do
+/-- carry_step's last bit, the carry out dropped: u_t + v_t = s_t weighs it either way. Writes the weights into the frame run `out`. -/
+inline_fn carryWrap (c0 c1 out : List V) (eT sT : Word) (t : Nat) : Unit := do
   for p in [0:2 ^ t] do
     if p = 0 then
       out[0] := c0[0] * eT
@@ -1093,8 +811,8 @@ def carryWrap (c0 : List V) (c1 : List V) (out : List V) (eT : Word) (sT : Word)
       out[p] := c0[p] * eT + c1[p] * sT
       out[p + 2 ^ t] := c0[p] * sT + c1[p] * eT
 
-/-- shifts[r] for every used r: the multilinear extension of "x = y + r mod 64" at (a, b), a ripple of the carry over the six bits. Split r = rl + 8 rh: the low three bits leave a carry c into the high three, which then add rh + c, so shifts[r] = L0[rl] H[rh] + L1[rl] H[rh + 1] over tables of eight. -/
-def keccakShiftsEq (a : Word) (b : Word) (shifts : List V) : B Unit := B.inline "keccak_shifts_eq" do
+/-- shifts[r] for every used r: the multilinear extension of "x = y + r mod 64" at (a, b), a ripple of the carry over the six bits. Split r = rl + 8 rh: the low three bits leave a carry c into the high three, which then add rh + c, so shifts[r] = L0[rl] H[rh] + L1[rl] H[rh + 1] over tables of eight. Reads the six coordinates of the heap points `a`, `b`; writes the frame run `shifts`. -/
+inline_fn keccakShiftsEq (a b : Word) (shifts : List V) : Unit := do
   let wEq ← B.stackBuf KECCAK_Z_BITS
   let wSum ← B.stackBuf KECCAK_Z_BITS
   let wUp ← B.stackBuf KECCAK_Z_BITS
