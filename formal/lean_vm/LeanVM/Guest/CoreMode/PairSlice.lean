@@ -153,7 +153,7 @@ theorem pairOk_of_chainS {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : Li
   change (alignPre X d && (pairRun (PairCtx.ofH X H O S) body C.flatten d).isSome) = true
   rw [hpre, Bool.true_and]
   have h0 : stOfK body (restL A (0, 0)) ⟨0, some ([], 0), [], []⟩ = ⟨0, d.2.2, some (Zip.init body), [], []⟩ := by
-    simp [stOfK, zipOf, zUp, blockAt, Zip.init, restL, hA]
+    simp [stOfK, zipOfR_eq, zipOf, zUp, blockAt, Zip.init, restL, hA]
   have hst : StOk body (restL A (0, 0)) (stOfK body (restL A (0, 0)) ⟨0, some ([], 0), [], []⟩) := by
     rw [h0]
     exact ⟨⟨0, by simp [restL, hA]⟩, by simpa using zOk_init body, by simp, by simp⟩

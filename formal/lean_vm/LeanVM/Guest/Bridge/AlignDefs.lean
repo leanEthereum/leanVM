@@ -293,6 +293,23 @@ def zUp (body : List Stmt) : List (ℕ × ℕ) → List (ℕ × ℕ × List Stmt
 /-- **The zipper of a cursor.** -/
 def zipOf (body : List Stmt) (up : List (ℕ × ℕ)) (k : ℕ) : Zip := ⟨zUp body up, k, (blockAt body up).drop k⟩
 
+/-- `l.getD n d`, by the recursors (`getR_eq`). -/
+def getR {α : Type} (l : List α) (n : ℕ) (d : α) : α :=
+  List.rec (motive := fun _ ↦ ℕ → α) (fun _ ↦ d) (fun a _ r n ↦ Nat.rec (motive := fun _ ↦ α) a (fun m _ ↦ r m) n) l n
+
+/-- `blockAt`, a `match`'s arm read by the recursors (`blockAtR_eq`). -/
+def blockAtR (body : List Stmt) (up : List (ℕ × ℕ)) : List Stmt :=
+  List.rec (motive := fun _ ↦ List Stmt) body (fun e _ r ↦ match r.getD e.1 default with
+    | .ite _ z n => bif Nat.beq e.2 0 then z else n
+    | .match_ _ arms => getR arms e.2 []
+    | _ => []) up
+
+/-- **`zipOf` for the kernel** (`zipOfR_eq`): a window's start names its pending arrivals' zippers by their
+cursors, each `match`'s arm read by the recursors, not by `List.getD`'s compiled recursion. -/
+def zipOfR (body : List Stmt) (up : List (ℕ × ℕ)) (k : ℕ) : Zip :=
+  ⟨List.rec (motive := fun _ ↦ List (ℕ × ℕ × List Stmt)) [] (fun e up r ↦ (e.1, e.2, (blockAtR body up).drop
+    (Nat.succ e.1)) :: r) up, k, (blockAtR body up).drop k⟩
+
 /-- **A pass state by its cursors**: the offset, the cursor falling in, the arrivals pending. -/
 structure KSt where
   i : ℕ
@@ -303,8 +320,8 @@ structure KSt where
 
 /-- The state a `KSt` names, its hints `hs`. -/
 def stOfK (body : List Stmt) (hs : List (ℕ × List Prover.Exec.Hint)) (K : KSt) : St :=
-  ⟨K.i, hs, K.cur.map (fun c ↦ zipOf body c.1 c.2), K.pend.map (fun p ↦ (p.1, zipOf body p.2.1 p.2.2)),
-    K.tabs.map fun t ↦ (t.1, zipOf body t.2.1.1 t.2.1.2, t.2.2)⟩
+  ⟨K.i, hs, K.cur.map (fun c ↦ zipOfR body c.1 c.2), K.pend.map (fun p ↦ (p.1, zipOfR body p.2.1 p.2.2)),
+    K.tabs.map fun t ↦ (t.1, zipOfR body t.2.1.1 t.2.1.2, t.2.2)⟩
 
 /-- The length of `l` plus `n`, by a tail call the kernel runs in a loop. -/
 def lenTR {α : Type} : List α → ℕ → ℕ

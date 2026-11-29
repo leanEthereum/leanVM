@@ -170,12 +170,40 @@ theorem lenTR_eq {α : Type} : ∀ (l : List α) (n : ℕ), lenTR l n = l.length
 theorem zipOf_key {body : List Stmt} {z : Zip} (h : ZOk body z) : zipOf body z.key.1 z.key.2 = z := h.symm
 
 /-- **A state is its name rebuilt**, with its hints. -/
+theorem getR_eq {α : Type} : ∀ (l : List α) (n : ℕ) (d : α), getR l n d = l.getD n d
+  | [], _, _ => rfl
+  | _ :: _, 0, _ => rfl
+  | _ :: l, n + 1, d => getR_eq l n d
+
+theorem blockAtR_eq (body : List Stmt) : ∀ up, blockAtR body up = blockAt body up
+  | [] => rfl
+  | (k, c) :: up => by
+    show (match (blockAtR body up).getD k default with
+      | .ite _ z n => bif Nat.beq c 0 then z else n
+      | .match_ _ arms => getR arms c []
+      | _ => []) = _
+    rw [blockAtR_eq body up, blockAt]
+    generalize (blockAt body up).getD k default = s
+    cases s <;> simp [subBlock, getR_eq]
+
+theorem zipOfR_eq (body : List Stmt) (up : List (ℕ × ℕ)) (k : ℕ) : zipOfR body up k = zipOf body up k := by
+  have hz : ∀ up, (List.rec (motive := fun _ ↦ List (ℕ × ℕ × List Stmt)) [] (fun e up r ↦ (e.1, e.2,
+      (blockAtR body up).drop (Nat.succ e.1)) :: r) up : List (ℕ × ℕ × List Stmt)) = zUp body up := by
+    intro up
+    induction up with
+    | nil => rfl
+    | cons e up ih =>
+      obtain ⟨k', c⟩ := e
+      show (k', c, (blockAtR body up).drop (Nat.succ k')) :: _ = _
+      rw [ih, blockAtR_eq, zUp]
+  rw [zipOfR, zipOf, hz, blockAtR_eq]
+
 theorem stOfK_keyOfSt {body : List Stmt} {hs : List (ℕ × List Prover.Exec.Hint)} {st : St}
     (h : StOk body hs st) : stOfK body st.hs (keyOfSt st) = st := by
   obtain ⟨i, shs, cur, pend, tabs⟩ := st
   obtain ⟨-, hcur, hpend, htabs⟩ := h
   simp only at hcur hpend htabs
-  simp only [stOfK, keyOfSt, St.mk.injEq, true_and]
+  simp only [stOfK, keyOfSt, zipOfR_eq, St.mk.injEq, true_and]
   refine ⟨?_, ?_, ?_⟩
   · cases cur with
     | none => rfl
