@@ -420,6 +420,40 @@ pub(super) fn strip_comment(raw: &str) -> &str {
     raw
 }
 
+/// The first thing on a comment-free line that Python reads as string syntax other than this parser's, which takes
+/// a string literal to run from one `"` to the next. Python reads a backslash in one as an escape (`"a\"` does not
+/// end there), a `'` as opening one, two literals in a row as one (`"""` opening a triple-quoted string, which may
+/// span lines), and a letter before the quote as a prefix (`f"{check(x)}"` runs `check(x)`). Each time the parser
+/// found a different end to the string, and so to the line: a `#` that Python reads inside a string began a comment
+/// here, dropping the statement after it, and a `#` that Python reads as a comment hid nothing.
+pub(super) fn python_string_mismatch(line: &str) -> Option<&'static str> {
+    let b = line.as_bytes();
+    let mut in_str = false;
+    for (i, &c) in b.iter().enumerate() {
+        if c == b'\\' {
+            return Some("a backslash, which Python reads as an escape");
+        }
+        if in_str {
+            in_str = c != b'"';
+            continue;
+        }
+        match c {
+            b'\'' => return Some("a `'`, which opens a string in Python"),
+            b'"' if line[..i].trim_end().ends_with('"') => {
+                return Some(
+                    "two string literals in a row, which Python reads as one (`\"\"\"` opens a triple-quoted one)",
+                );
+            }
+            b'"' if i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_') => {
+                return Some("a string prefix, which changes how Python reads the string (`f\"{e}\"` evaluates `e`)");
+            }
+            b'"' => in_str = true,
+            _ => {}
+        }
+    }
+    None
+}
+
 /// The first non-ASCII character of a comment-free line outside its string literals. Python reads only an
 /// identifier there, NFKC-normalized (`𝐱` is `x`), where this parser would read another name.
 pub(super) fn non_ascii_code(line: &str) -> Option<char> {
