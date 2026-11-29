@@ -11,6 +11,8 @@ module
 public import LeanVM.Compiler.Complete.ExecFnOk
 public import LeanVM.Compiler.Complete.ExecEnv
 public import LeanVM.Compiler.Complete.ExecCall
+public import LeanVM.Compiler.Complete.ExecCtl
+public import LeanVM.Compiler.Complete.ExecOpStep
 
 /-!
 # An instance's run tracked
@@ -373,5 +375,284 @@ theorem IW.ok_of_env (hfw : ShiftAddrStmt) {X : IW} {ck : List (Opcode → ℕ)}
       rw [← hsz, hσe, hlg]
     nbufs := by rw [hbo.1, List.length_map] }
 
+/-! ## The instance's run -/
+
+/-- `main`'s instance of a run is its root. -/
+theorem main_root {κ₀ : ℕ} {W : World κ₀} (hW : W.Compiled) {fs : String → ℕ} {lp : String → Bool}
+    {H : Memory.Inst → ℕ → E × E} {rd : Reader} :
+    ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E × E) {args rets : List E},
+    t.Valid W.core rd args rets → ∀ I ∈ t.insts fs lp H p hdr, I.t.name = "main" → I.t = t
+  | .node f σ bufs kids, p, hdr, args, rets, hv, I, hI, hm => by
+      obtain ⟨fn, hf, _, es, vs, hw, _, _, hk⟩ := hv
+      rw [insts_node, List.mem_cons] at hI
+      rcases hI with rfl | hI
+      · rfl
+      · obtain ⟨tf, htf, rfl, -⟩ := core_find hf
+        exact absurd hm (instsKids_facts hW kids σ (calls es) _ 0 _ hk (no_main_call hW htf hw) I hI).2
+  | .phantom .., _, _, _, _, hv, _, _, _ => hv.elim
+
+/-- A function's start state has its arguments' cells, but in `main`. -/
+theorem entryS_param (tf : TracedFn) (hm : tf.core.name ≠ "main") {k : ℕ} (hk : k < tf.core.params.length) :
+    (entryS tf).has (2 + k) = true := by
+  have h1 : ((({} : MSt).addRun 0 2).addRun 2 tf.core.params.length).has (2 + k) = true :=
+    MSt.has_addRun.mpr (Or.inl ⟨by omega, by omega⟩)
+  have hb : (tf.core.name == "main") = false := by simpa using hm
+  unfold entryS
+  simp only [hb, Bool.false_eq_true, ↓reduceIte]
+  split
+  · exact MSt.has_add.mpr (Or.inr h1)
+  · exact h1
+
+/-- **A. An instance's run is tracked if its callees' are**, given its calls tracked (`CtlStmt`)
+and the frame words `ShiftAddrStmt` asks. -/
+theorem fn_tracked_of (hctl : CtlStmt) (hsa : ShiftAddrStmt) : FnTrackedStmt := by
+  intro hB hC hD p a hp κ₀ W hWp hW hs hdr rd T streams C hT hH h28 ht28 hm hx hst hhr hdy hCtx I hI f σ
+    bufs kids hIt id pre pops hkids hpreId hplace hpplace a0 hpre
+  have hl0 := (compileChecked_ok hW).1
+  obtain ⟨hsz, -⟩ := compileTraced_program hp hWp hl0
+  have hWc : W.Compiled := compiled_of_checked hW (hsz.symm.trans hs)
+  have hCond := (compileChecked_ok hW).2 W rfl
+  have hnd := nodup_of_checked hW
+  -- the instance's function and path
+  obtain ⟨args, rets, hv⟩ : ∃ args rets, I.t.Valid W.core (W.honestB hdr T).read args rets := by
+    rcases hH.toHonest.inst_good hI with hg | ⟨f', σ', hph⟩
+    · exact hg
+    · rw [hIt] at hph; cases hph
+  rw [hIt] at hv
+  obtain ⟨fn, hf, -, es, vs, hw, -, hholds, hkv⟩ := hv
+  obtain ⟨tf, htf, rfl, hnm⟩ := core_find hf
+  subst hnm
+  obtain ⟨pf, hfo, hpa⟩ := fnOf_of_mem hWc htf
+  obtain ⟨l, hl', -⟩ := ((hB p a hp W hWp hW hs).2 streams C hCtx).2 tf htf pf hpa
+  have hl : hoistFn (sigOf tf).1 pf.fn = .ok l := by
+    have := hl'
+    rw [sigTable_self hnd htf] at this
+    exact this
+  have hfm : tf.core.name = "main" → I.fp = 0 := fun h =>
+    ((insts_facts hWc T _ hdr hH.toHonest.valid I hI).2 (by rw [hIt]; exact h)).1
+  have hmain_params : tf.core.name = "main" → tf.core.params = [] := by
+    intro hmn
+    have hroot := main_root hWc T _ hdr hH.toHonest.valid I hI (by rw [hIt]; exact hmn)
+    have hv0 := hH.toHonest.valid
+    rw [← hroot, hIt] at hv0
+    obtain ⟨fn0, hf0, hpar0, -⟩ := hv0
+    rw [hf] at hf0
+    obtain rfl := Option.some.inj hf0
+    exact List.map_eq_nil_iff.mp hpar0
+  -- the frame of the honest memory
+  obtain ⟨tf3, pf3, hfo3, hfok, haddr⟩ := frame_honestB hWc hCond hdr rd T hT hH I hI tf.core.name σ bufs kids
+    hIt hfm tf htf rfl es vs hw
+  rw [hfo] at hfo3
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hfo3)
+  -- the callees' runs, counted
+  have hComp : ComposeHyps W (FHB W) (fun f σ op => W.fnCost (fun _ => false) f σ op) W.fsB W.hdrB W.cellsB
+      W.cellB :=
+    ⟨cplRun_B hWc hCond (fun _ => false), frame_honestB hWc hCond, fun _ _ _ hT' hH' => jt_honestB hWc hT' hH',
+      fun _ htf' _ _ _ hw' => no_main_call hWc htf' hw'⟩
+  have hkv2 := kidsValid_getW hkv
+  have hex : ∀ i' : ℕ, ∃ ci : Opcode → ℕ, ∀ (c : Call) (kfp : ℕ), (calls es)[i']? = some c →
+      I.kidFps[i']? = some kfp → c.taken = true →
+        (∃ r, KidRuns W.prog (W.honestB hdr T) (W.ent c.f) kfp ci r) ∧
+        ∀ k (hk : k < c.rets.length),
+          (W.honestB hdr T).read (addressOfIndex (kfp + (2 + c.args.length + k))) = some (σ c.rets[k]) := by
+    intro i'
+    cases hc : (calls es)[i']? with
+    | none => exact ⟨0, fun c _ h' => absurd h' (by simp)⟩
+    | some c =>
+      obtain ⟨k, hk', hkn, hkval⟩ := hkv2.2 i' c hc
+      by_cases htk : c.taken = true
+      · obtain ⟨J, hJ, hJt, hJfp, -⟩ := honest_kid hI (k := k) (by rw [hIt]; exact hk')
+        have hne : c.f ≠ "main" := no_main_call hWc htf hw c (List.mem_of_getElem? hc)
+        have hJn : J.t.name = c.f := by rw [hJt, hkn]
+        obtain ⟨r, ci, hr, hrun, -, hrets'⟩ := inst_runsW hComp hT hH _ J hJ (Nat.lt_succ_self _)
+          (fun hm' => absurd (hJn ▸ hm') hne) _ _ (hJt ▸ hkval htk)
+        refine ⟨ci, fun c' kfp hc' hkfp _ => ?_⟩
+        obtain rfl : c' = c := (Option.some.inj hc').symm
+        obtain rfl : kfp = J.fp := Option.some.inj (hkfp.symm.trans hJfp)
+        rw [hJn] at hr hrun
+        simp only [hne, ↓reduceIte] at hr
+        refine ⟨⟨r, hr, hrun⟩, fun k' hk'' => ?_⟩
+        have := hrets' k' (by simpa using hk'')
+        simpa using this
+      · refine ⟨0, fun c' kfp hc' _ ht' => ?_⟩
+        obtain rfl : c' = c := (Option.some.inj hc').symm
+        exact absurd ht' htk
+  choose cf hcf using hex
+  set ck := (List.range (calls es).length).map cf with hck
+  have hK : World.KidsRunP (World.withL W (W.honestB hdr T)) σ es I.kidFps ck := by
+    refine ⟨by simp [hck], fun i' c kfp hc hkfp ht => ?_⟩
+    have hi' : i' < (calls es).length := (List.getElem?_eq_some_iff.mp hc).1
+    have hget : ck.getD i' 0 = cf i' := by simp [hck, hi']
+    rw [hget]
+    exact hcf i' c kfp hc hkfp ht
+  -- the instance's walk
+  let X : IW := ⟨κ₀, W, hdr, T, C, streams, I, σ, bufs, kids, tf, pf, l, es, vs, id, pre, pops⟩
+  have hlp := compileChecked_loop hW W rfl tf htf
+  have hE : X.Env ck := {
+    hB := hB, hC := hC, hD := hD
+    comp := ⟨p, a, hp, hWp, hW, hs, hCtx⟩
+    main := hT
+    honest := ⟨rd, hH⟩
+    log28 := h28
+    total28 := ht28
+    moded := hm
+    exact := hx
+    streamsOf := hst
+    heapRuns := hhr
+    dynBufs := hdy
+    inst := hI
+    fnOf := hfo
+    hoist := hl
+    checked := compileChecked_moded hW W rfl tf htf pf hpa
+    node := hIt
+    walk := hw
+    frame := hfok
+    loopFn := hlp.1
+    loopOk := hlp.2 pf hpa
+    kidsValid := hkv
+    ckLen := (by simp [hck] : ck.length = (calls es).length)
+    kidsRun := hK
+    kids := hkids
+    ret := fun h => hpre.ret (by rw [hIt]; exact h) }
+  have hX : X.Ok := IW.ok_of_env hsa hE hplace hpplace hpreId
+  -- the instructions' meaning on the honest memory
+  have hcb : World.CplBody (World.withL W (W.honestB hdr T)) tf pf I.fp σ (I.kidFps.zip ck) :=
+    ((famB_ok hWc htf (hCond tf htf) hpa hfm I.kidFps I.hdr).2 σ es vs hw haddr).2 (W.honestB hdr T) ck hfok
+      hholds (jt_honestB hWc hT hH) hK
+  -- the check of the body from the entry state
+  have hmod := compileChecked_moded hW W rfl tf htf pf hpa
+  simp only [modedB, hl, Bool.and_eq_true, beq_iff_eq] at hmod
+  obtain ⟨-, -, hchk0⟩ := hmod
+  obtain ⟨st', hst'⟩ := Option.isSome_iff_exists.mp hchk0
+  have hchk : chkL X.cx X.pf.fn.body 0 0 X.tf.core.body (entryS X.tf) = some st' := hst'
+  have hrest := entryS_rest tf
+  have hq := IW.entryS_queues tf
+  have hpb := bufs_pair hchk hX.walk hq.1 hq.2
+  -- the body's tracked run
+  have hfin : X.f = "main" → ∀ d, d = OffsetInstruction.immediateWord (X.Γ.l.pow X.Γ.l.sentinel) 0 →
+      ∃ pcF, g ^ pcF = d.limb 0 ∧ pcF < X.C.ops.size ∧
+        (⟨g ^ pcF, g ^ X.fp⟩ : Registers K) = Registers.final X.prog := by
+    intro hmn d hd
+    have h1 := halt_final hWc hd
+    refine ⟨2 ^ W.prog.logSize - 1, ?_, ?_, ?_⟩
+    · rw [h1]; rfl
+    · rw [hX.opsSize]; exact Nat.sub_lt (Nat.two_pow_pos _) one_pos
+    · show (⟨g ^ (2 ^ W.prog.logSize - 1), g ^ I.fp⟩ : Registers K) = Registers.final W.prog
+      rw [hfm hmn]
+      simp [Registers.final, LeanIsaProgram.pcFinal]
+  have hfnx : (X.W.core.loop X.f = true → ∀ c ∈ (calls X.es).getLast?, c.taken = false) →
+      X.nxtOf X.bufs.length (calls X.es).length =
+        X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop) := by
+    intro hu
+    cases hlf : W.core.loop tf.core.name
+    · exact IW.nxtOf_post hX hlf hkv2.1
+    · exact (hctl X ck hX hE).2.2.2.2 hlf (hu hlf)
+  have hBH : X.BodyHyps ck (X.f ≠ "main") (X.f = "main") := {
+    ok := hX
+    drain := IW.drain_stmt
+    op := op_tracked
+    head := head_tracked
+    jump := IW.jump_tracked
+    ret := hE.ret
+    fnx := hfnx
+    frets := placed_rets hWc htf hpa hw
+    ite := fun _ _ _ _ _ _ _ _ _ hz hn => IW.ts_ite (X := X) hX head_tracked IW.enter_stmt hz hn
+    chain := (hctl X ck hX hE).1
+    call := (hctl X ck hX hE).2.1
+    loop := (hctl X ck hX hE).2.2.1
+    disp := (hctl X ck hX hE).2.2.2.1
+    halt := IW.ts_halt (X := X) hX head_tracked IW.jump_tracked ck _ _ hfin hfnx (placed_rets hWc htf hpa hw) }
+  have hA : X.At [] 0 0 (entryS tf) a0 := {
+    inv := {
+      minv := {
+        S := fun c hc => hpre.entry tf htf (by rw [hIt]; rfl) c hc
+        H := fun o k hk => by simp [MSt.hasH, hrest.1, PMap.contains] at hk
+        ones := fun c hc => by simp [hrest.2.1, NMap.contains] at hc }
+      names := by
+        intro v c hN hc
+        rcases hN with hv | ⟨e, he, -⟩ | ⟨k, hk, -⟩
+        · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hv
+          have hc2 : cellP pf.locs tf.core.params[k] = some (2 + k) := placed_params hWc htf hpa k hk
+          rw [IW.vcell_eq] at hc
+          rw [hc2] at hc
+          obtain rfl := Option.some.inj hc
+          refine hpre.entry tf htf (by rw [hIt]; rfl) (2 + k) ?_
+          by_cases hmn : tf.core.name = "main"
+          · exact absurd hk (by rw [hmain_params hmn]; simp)
+          · exact entryS_param tf hmn hk
+        · simp [IW.doneEv, hrest.2.2.2] at he
+        · exact absurd hk (Nat.not_lt_zero _)
+      written := by
+        intro x b hx hxb hb
+        have hd : X.dsteps [] (entryS tf) 0 = [] := by
+          unfold IW.dsteps IW.doneEv
+          rw [hrest.2.2.2]
+          rfl
+        rw [hd, List.append_nil] at hx
+        exact hpre.written x b hx hxb hb
+      next := by rw [hpre.next]; simp [IW.nxtOf]; rfl
+      cur := fun s => by rw [hpre.cur s]; simp [IW.popsOf, splice]; rfl
+      bufs := by rw [hq.1, hq.2]; rfl
+      hq := hrest.2.2.1
+      tables := hpre.tables
+      pfx := List.nil_prefix
+      last := fun c hc => by rw [hrest.2.2.2] at hc; cases hc }
+    calls := rfl
+    res := fun h => absurd h (Nat.lt_irrefl 0)
+    lastU := fun _ h c hc => by
+      have h0 : calls X.es = [] := List.eq_nil_of_length_eq_zero h.symm
+      rw [h0] at hc
+      simp at hc }
+  have hpath : X.PathK [] X.tf.core.body [] := by
+    unfold IW.PathK
+    rw [hX.walk]
+    exact ⟨rfl, rfl⟩
+  have hpairs : X.PairsL 0 (pbL X.cx X.σ X.pf.fn.body X.tf.core.body 0 ++ []) := by
+    rw [List.append_nil]
+    exact IW.pairsL_body hX hchk
+  have hlenb : 0 + (pbL X.cx X.σ X.pf.fn.body X.tf.core.body 0).length + ([] : List RHint).length =
+      X.bufs.length := by
+    rw [List.length_nil, Nat.zero_add, Nat.add_zero, hpb.2.length_eq]
+    exact hX.nbufs
+  have hTO := IW.body_tracked hBH 0 0 X.tf.core.body X.tf.core.body (entryS X.tf) st' (fun _ => False)
+    (fun _ _ _ => False) [] 0 0 a0 [] [] (codeAt_self _) hchk hcb (fun _ _ _ h => h.elim) ⟨[], rfl⟩ hA hpath
+    hpairs hlenb (fun _ _ => rfl) (fun _ => rfl) (fun _ _ _ _ _ _ _ hlt => absurd hlt (Nat.not_lt_zero _))
+  -- the run done
+  have hname : I.t.name = tf.core.name := by rw [hIt]; rfl
+  have hpost : ∀ a', LeanVM.Compiler.Grows a0 a' → X.Fin a' → InstPost W hdr T I id pre pops a0 a' := by
+    intro a' hg hF
+    have hip : I.t.pops W.core (W.honestB hdr T).read = X.popsOf X.es := hX.ipops
+    have histeps : I.t.steps W.core id = X.stepsOf X.es := hX.steps
+    refine ⟨fun c h => hg c h, hF.1, fun s => by rw [hF.2.1 s, hip], fun x b hx hxb hb => ?_, ?_⟩
+    · rw [histeps] at hx
+      exact hF.2.2.1 x b hx hxb hb
+    · intro fn' hf' es' vs' hw' k hk
+      rw [hname, hf] at hf'
+      obtain rfl := Option.some.inj hf'
+      rw [show I.t.val = σ by rw [hIt]; rfl, hw] at hw'
+      obtain ⟨rfl, rfl⟩ : es = es' ∧ vs = vs' := by simpa using hw'
+      exact hF.2.2.2 k hk
+  obtain ⟨n, pc', fp', a', hseg, hg, hxo⟩ := hTO
+  have hent : X.pc0 + 0 = W.ent I.t.name := by rw [hname]; rfl
+  rw [hent] at hseg
+  rcases hxo with ⟨-, -, -, en', nc', -, -, hQ⟩ | ⟨d, fv, -, -, -, en', nc', -, -, hQ⟩ | ⟨hr, hk, hF⟩ |
+    ⟨hfr, hk, hF⟩
+  · exact hQ.elim
+  · exact hQ.elim
+  · refine ⟨n, pc', fp', a', hseg, ?_, hpost a' hg hF⟩
+    rw [hname]
+    split
+    · next h => exact absurd h hk
+    · exact hr
+  · refine ⟨n, pc', fp', a', hseg, ?_, hpost a' hg hF⟩
+    rw [hname]
+    split
+    · exact hfr
+    · next h => exact absurd hk h
+
 end
 end LeanVM.Compiler.Complete
+
+/-- info: 'LeanVM.Compiler.Complete.fn_tracked_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Compiler.Complete.fn_tracked_of
