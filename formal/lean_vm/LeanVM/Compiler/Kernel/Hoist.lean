@@ -252,14 +252,15 @@ theorem ShapeK.reader_eq (s : ShapeK) : s.reader = s.toShape.reader := by
 def runEndG (path : Nat → CodePath) (level : Nat) (x : Nat × Nat) (k hi : Nat) : Nat :=
   ((List.range' k (hi - k)).find? fun e => (path e)[level]? != some x).getD hi
 
-/-- `writtenIn`, the shape read by `R`, the code by `codeAt`. -/
+/-- `writtenIn`, the shape read by `R`, the code by `codeAt`, its loop over a list (the kernel does
+not unfold `Std.Range`'s, by well-founded recursion). -/
 def writtenInG (R : ShapeR) (codeAt : Nat → LInstr) : Nat → Nat → Nat → Nat → List Cell
   | 0, _, _, _ => []
   | fuel + 1, lo, hi, level => Id.run do
       let mut out : List Cell := []
       let mut arms : ArmWrites := []
       let mut k := lo
-      for _ in [lo:hi] do
+      for _ in List.range' lo (hi - lo) do
         if hi ≤ k then break
         match (R.path k)[level]? with
         | none =>
@@ -277,7 +278,8 @@ theorem writtenIn_eq (s : CodeShape) (code : Array LInstr) : ∀ fuel lo hi leve
   | 0, _, _, _ => by rw [writtenIn, writtenInG]
   | fuel + 1, lo, hi, level => by
       rw [writtenIn, writtenInG]
-      simp only [writtenIn_eq s code fuel]
+      simp only [writtenIn_eq s code fuel, Std.Legacy.Range.forIn_eq_forIn_range',
+        Std.Legacy.Range.size, Nat.add_sub_cancel, Nat.div_one]
       rfl
 
 /-- `constantExponent`, the shape read by `R`, the code by `codeAt`. -/

@@ -201,30 +201,28 @@ def tfOf (j : Nat) : String := s!"(guestTraced.getD {j} default)"
 
 /-! ## Tries -/
 
-/-- The keys of a trie, the key of its root `k`'s. -/
-partial def trieKeys {α : Type} (t : Trie α) (k : Nat := 0) : List Nat :=
-  match t with
-  | .nil => []
-  | .node v l r =>
-      (if v.isSome then [k] else []) ++ trieKeys l (2 * k + 1) ++ trieKeys r (2 * k + 2)
+/-- The keys of a trie whose key `m` (from its root) is `s * m + o` (`Trie.get`: key `0` the root,
+an odd key `2m + 1` the left child's `m`, an even one `2m + 2` the right child's `m`). -/
+def trieKeysAt {α : Type} : Trie α → Nat → Nat → List Nat
+  | .nil, _, _ => []
+  | .node v l r, s, o =>
+      (if v.isSome then [o] else []) ++ trieKeysAt l (2 * s) (o + s) ++ trieKeysAt r (2 * s) (o + 2 * s)
+
+/-- The keys of a trie. -/
+def trieKeys {α : Type} (t : Trie α) : List Nat := trieKeysAt t 1 0
 
 def nmapKeys {α : Type} (m : NMap α) : List Nat := trieKeys m.t
 
-/-- The keys of a trie's paths: the root of `k` is key `k`, its left child of the next level. -/
-partial def trieKeysAt {α : Type} : Trie α → Nat → List Nat
-  | .nil, _ => []
-  | .node v l r, k => (if v.isSome then [k] else []) ++ trieKeysAt l (2 * k + 1) ++ trieKeysAt r (2 * k + 2)
-
-/-- The keys of a pool. -/
-partial def pmapKeys {α : Type} (m : PMap α) : List (Nat × Nat) :=
-  go m.t 0
+/-- The keys of a pool: the outer trie's keys, each with its inner trie's. -/
+def pmapKeys {α : Type} (m : PMap α) : List (Nat × Nat) :=
+  go m.t 1 0
 where
-  go : Trie (Trie α) → Nat → List (Nat × Nat)
-    | .nil, _ => []
-    | .node v l r, k =>
+  go : Trie (Trie α) → Nat → Nat → List (Nat × Nat)
+    | .nil, _, _ => []
+    | .node v l r, s, o =>
         (match v with
-          | some inner => (trieKeysAt inner 0).map (k, ·)
-          | none => []) ++ go l (2 * k + 1) ++ go r (2 * k + 2)
+          | some inner => (trieKeys inner).map (o, ·)
+          | none => []) ++ go l (2 * s) (o + s) ++ go r (2 * s) (o + 2 * s)
 
 /-! ## States written out -/
 
@@ -262,6 +260,9 @@ def pMSt (name dname : String) (prev : Option (String × MSt)) (st : MSt) :
   let (bS, bH, bO, kS, kH, kO) := match prev with
     | some (p, ps) => (s!"{p}.S", s!"{p}.H", s!"{p}.ones", nmapKeys ps.S, pmapKeys ps.H, nmapKeys ps.ones)
     | none => ("{}", "{}", "{}", [], [], [])
+  if !((nmapKeys st.S).all st.S.contains && (pmapKeys st.H).all st.H.contains &&
+      (nmapKeys st.ones).all st.ones.contains) then
+    throw s!"{name}: a key read off a trie is not in it"
   let some aS := added kS (nmapKeys st.S) | throw s!"{name}: the cells written shrank"
   let some aH := addedP kH (pmapKeys st.H) | throw s!"{name}: the slots written shrank"
   let some aO := added kO (nmapKeys st.ones) | throw s!"{name}: the cells of 1 shrank"
@@ -424,6 +425,8 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
   let hs := hintsSparse 0 (code.map (·.hints))
   if lf && hs != hintsSparse 0 (blockHints pb) then throw s!"entry {j}: the emitted hints differ"
   let cells := blockCells pf.locs ({}, {}) cb
+  if !((nmapKeys cells.1).all cells.1.contains && (nmapKeys cells.2).all cells.2.contains) then
+    throw s!"entry {j}: a key read off a trie is not in it"
   let cx : MCx := ⟨pf.locs, cells.1, cells.2, l.code.map (·.hints), constPow cb⟩
   let hk := hintsOf (hintsTrieS hs)
   if !ptrsB tf pf then throw s!"entry {j}: shifted pointers"
