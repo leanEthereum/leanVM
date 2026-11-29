@@ -44,8 +44,9 @@ theorem EntriesOk.cons {f : String} {e : ℕ} {es : List (String × ℕ)} (i : �
 /-- `CtxOf` from its parts, the callees' entries by `EntriesOk`. -/
 theorem ctxOf_of {j : ℕ} {X : Ctx} (hE : X.entry = (fnOf j).entryPc) (hM : X.main = (j == 1))
     (hP : X.pows = Data.powTree) (hes : EntriesOk X.entries)
-    (hH : X.main = false ∨ (Registers.final guestProgram).pc = addressOfIndex X.halt) : CtxOf j X := by
-  refine ⟨hE, hM, hP ▸ PowTree.ok_of_okW Checked.powTree_ok, fun f e h ↦ ?_, fun hm ↦ ?_⟩
+    (hH : X.main = false ∨ (Registers.final guestProgram).pc = addressOfIndex X.halt)
+    (hpre : X.pre = (certOf j).pre) : CtxOf j X := by
+  refine ⟨hE, hM, hP ▸ PowTree.ok_of_okW Checked.powTree_ok, fun f e h ↦ ?_, fun hm ↦ ?_, hpre⟩
   · unfold entryOf at h
     obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.mp h
     obtain ⟨i, h1, h2, hn, he⟩ := hes p (List.mem_of_find?_eq_some hp)

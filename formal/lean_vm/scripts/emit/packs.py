@@ -7,7 +7,7 @@
 * `Emit/All.lean`: every function's `RunSound`, from `EmitSound` where the emitter's modules check it, from its local
   check elsewhere (`runSound_of_localPass`), and the list of functions on the emitter.
 
-A function is on the emitter when it conforms (`conform.check`), it is not `main` (whose `CtxOf` names the halting
+A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), it is not `main` (whose `CtxOf` names the halting
 pc) and its code is at most `MAX_FN` instructions (the larger ones wait for windows, `Emit/Win.lean`). Nothing here
 is trusted: a wrong choice fails the kernel's check.
 
@@ -39,10 +39,10 @@ def plumb(p):
 
 
 def site(s):
-    return '⟨%s, %s, %s, %s, %d, %d, %s⟩' % (
+    return '⟨%s, %s, %s, %s, %d, %d, %s, %s⟩' % (
         lst(plumb(p) for p in s['pre']), lst(plumb(p) for p in s['mid']), lst(str(x) for x in s.get('cells', [])),
         lst(str(x) for x in s.get('tgts', [])), s.get('form', 0), s.get('tbl', 0),
-        lst(str(x) for x in s.get('chain', [])))
+        lst(str(x) for x in s.get('chain', [])), lst(str(x) for x in s.get('sel', [])))
 
 
 def header(mod, what):
@@ -80,8 +80,9 @@ class Packs:
         D = self.prog.D
         if k == 'main' or D['comp'][k]['count'] > MAX_FN:
             return False
-        ok, _, _ = C.check(self.prog, k)
-        return ok
+        ok, _, det = C.check(self.prog, k)
+        # a selector `selOk` does not bound: the local pass (`conform.py` counts it apart)
+        return ok and not det[1]
 
     def fn_text(self, k):
         D = self.prog.D
@@ -95,7 +96,7 @@ class Packs:
                 '/-- `%s`: the emitter\'s choices. -/\n' % k +
                 'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, %d, %d⟩\n\n' % (D['fs'][k], fp0) +
                 '/-- `%s`: its context. -/\n' % k +
-                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d⟩\n\n' % (
+                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre⟩\n\n' % (
                     X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base) +
                 '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
@@ -151,7 +152,7 @@ class Packs:
                     ents = ('\n      (EntriesOk.cons %d (by decide) (by decide) (by rw [core%d]; try rfl) (by rw [code%d]; try rfl) %s)'
                             % (i, i, i, ents))
                 body += ('theorem emitAt%d : EmitAt %d Fn.«%s».emitCtx Fn.«%s».emitChoices :=\n' % (j, j, k, k) +
-                         '  emitAt_of (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s (.inl rfl))\n' % (j, ents) +
+                         '  emitAt_of (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s (.inl rfl) (by rw [cert%d]; try rfl))\n' % (j, ents, j) +
                          '    (by rw [code%d, core%d]; exact Fn.«%s».emit_ok) (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n\n'
                          % (j, j, k, j, j))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
