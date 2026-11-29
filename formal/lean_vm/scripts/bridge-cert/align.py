@@ -309,16 +309,26 @@ def align(F, body, A, locs, plumb_cells, pows, jt, ents, cuts=()):
                 tabs.insert(0, (F['arms'][a[1]][1], z, min(min(o for o, _ in tg), 1 << 64)))
         else:
             cur, tg = z, []
-        for t in reversed(tg):
-            n = 0
-            while n < len(pend) and pend[n][0] < t[0]:
-                n += 1
-            pend.insert(n, t)
+        pend = merge_p(tg, pend)
     if cur is not None or pend:
         raise Fail('falls off the end')
     if len(code) in cut_set:
         states[len(code)] = (len(code), nd, None, [], [(b, key(z), m) for b, z, m in tabs])
     return sorted(extra.items()), states
+
+
+def merge_p(tg, pend):
+    """`Bridge.mergeP`: the arrivals `tg` merged into the pending ones by offset in one pass, an arrival before the
+    pending ones at its offset or later, the arrivals left once the pending ones are passed after them."""
+    out, j = [], 0
+    for n, t in enumerate(tg):
+        while j < len(pend) and pend[j][0] < t[0]:
+            out.append(pend[j])
+            j += 1
+        if j == len(pend):
+            return out + tg[n:]
+        out.append(t)
+    return out + pend[j:]
 
 
 def data_flow():

@@ -223,11 +223,7 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
                 O.append(i)  # a dispatch's read of the jump table (`CoreMode.jtd`, checked at its `JUMP`: `jtdGo`)
         else:
             cur, tg = z, []
-        for t in reversed(tg):
-            n = 0
-            while n < len(pend) and pend[n][0] < t[0]:
-                n += 1
-            pend.insert(n, t)
+        pend = AL.merge_p(tg, pend)
     if cur is not None or pend:
         raise Fail('falls off the end')
     if len(code) in cut_set:

@@ -19,9 +19,9 @@ A **cursor** `(up, k)` names a body position: index `k` of the innermost block, 
 
 The pairing's pass (`CoreMode.pairOk`) carries a cursor with its statements, a **zipper** (`Zip`): each enclosing level's index, sub-block and statements after it, and the innermost block's statements from `k`, so a step reads the head and never walks from the body's root. `Zip.pos` is the position; two arrivals at one offset agree when their cursors (`Zip.keyEq`) are equal.
 
-`AlignCtx` is what the bridge reads of a function's cells (`AlignSpec.lean`, the alignment's interface, by positions): its jumps' cells (`stat`: the frame's fixed cells, `sites`: the call sites by callee frame cell, `arms`: the table jumps by target cell, the chained `match`es' among them, `pows`: the powers of `g` the constants name, `jt`: the jump table, `ents`: the callees by entry) and the cell map its flow hints compile under (`AlignCtx.locAt`, the certificate's cells but for the hint-only ones). `fwdJ`: a forward jump in the frame. The pass's state (`St`), its pending arrivals by offset (`insP`, `spanP`), its registered table jumps (`tabReg`, `tabHit`) and its windows' names (`KSt`) are the pairing's. `alignPre`: the advice's pcs increase from the entry, the cells fit.
+`AlignCtx` is what the bridge reads of a function's cells (`AlignSpec.lean`, the alignment's interface, by positions): its jumps' cells (`stat`: the frame's fixed cells, `sites`: the call sites by callee frame cell, `arms`: the table jumps by target cell, the chained `match`es' among them, `pows`: the powers of `g` the constants name, `jt`: the jump table, `ents`: the callees by entry) and the cell map its flow hints compile under (`AlignCtx.locAt`, the certificate's cells but for the hint-only ones). `fwdJ`: a forward jump in the frame. The pass's state (`St`), its pending arrivals by offset (`mergeP`, `spanP`), its registered table jumps (`tabReg`, `tabHit`) and its windows' names (`KSt`) are the pairing's. `alignPre`: the advice's pcs increase from the entry, the cells fit.
 
-The kernel evaluates by substitution, sharing nothing between a term's copies, so the context is written for it: its tables are tries (`Check.getF`) built once and handed on evaluated (`AlignCtx.seq`), the certificate's cells packed `2^20`-ary, 64 to a chunk (`packGo`), the chunks a trie built by halves (`buildT`); arrivals pending are kept by offset (`insP`), so an offset takes its own from the front (`spanP`).
+The kernel evaluates by substitution, sharing nothing between a term's copies, so the context is written for it: its tables are tries (`Check.getF`) built once and handed on evaluated (`AlignCtx.seq`), the certificate's cells packed `2^20`-ary, 64 to a chunk (`packGo`), the chunks a trie built by halves (`buildT`); arrivals pending are kept by offset, merged in one pass (`mergeP`), so an offset takes its own from the front (`spanP`).
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -237,13 +237,12 @@ def hintsAt (pc : ℕ) : List (ℕ × List Prover.Exec.Hint) → List Prover.Exe
   | (p, l) :: hs => bif Nat.beq p pc then (l, hs) else ([], (p, l) :: hs)
   | [] => ([], [])
 
-/-- A pending arrival inserted by offset. -/
-def insP (a : ℕ × Zip) (l : List (ℕ × Zip)) : List (ℕ × Zip) :=
-  List.rec (motive := fun _ ↦ List (ℕ × Zip)) [a] (fun b l r ↦ bif Nat.blt b.1 a.1 then b :: r else a :: b :: l) l
-
-/-- Pending arrivals inserted by offset. -/
-def mergeP (as l : List (ℕ × Zip)) : List (ℕ × Zip) :=
-  List.rec (motive := fun _ ↦ List (ℕ × Zip)) l (fun a _ r ↦ insP a r) as
+/-- **Arrivals `as` merged into the pending ones `l`** by offset in one pass: an arrival before the pending ones at
+its offset or later, the arrivals left once `l` is passed after it. -/
+def mergeP (as : List (ℕ × Zip)) : List (ℕ × Zip) → List (ℕ × Zip) :=
+  List.rec (motive := fun _ ↦ List (ℕ × Zip) → List (ℕ × Zip)) (fun l ↦ l)
+    (fun a as ih l ↦ List.rec (motive := fun _ ↦ List (ℕ × Zip)) (a :: as)
+      (fun b l' r ↦ bif Nat.blt b.1 a.1 then b :: r else a :: ih (b :: l')) l) as
 
 /-- The arrivals at offset `i` in front, and the rest. -/
 def spanP (i : ℕ) (l : List (ℕ × Zip)) : List (ℕ × Zip) × List (ℕ × Zip) :=

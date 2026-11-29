@@ -46,32 +46,8 @@ theorem spanP_split (i : ℕ) : ∀ (l : List (ℕ × Zip)) {p : ℕ × Zip}, p 
         · exact Or.inl ⟨List.mem_cons_of_mem _ h1, h2⟩
         · exact Or.inr h1
 
-theorem mem_insP (a : ℕ × Zip) : ∀ (l : List (ℕ × Zip)) {p : ℕ × Zip}, p = a ∨ p ∈ l → p ∈ insP a l
-  | [], p, h => by
-    rcases h with rfl | h
-    · exact List.mem_singleton_self _
-    · simp at h
-  | b :: l, p, h => by
-    change p ∈ (bif Nat.blt b.1 a.1 then b :: insP a l else a :: b :: l)
-    cases hb : Nat.blt b.1 a.1 <;> simp only [Bool.cond_true, Bool.cond_false]
-    · rcases h with rfl | h
-      · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ h
-    · rcases h with h | h
-      · exact List.mem_cons_of_mem _ (mem_insP a l (Or.inl h))
-      · rcases List.mem_cons.mp h with h | h
-        · exact h ▸ List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (mem_insP a l (Or.inr h))
-
-theorem mem_mergeP : ∀ (as l : List (ℕ × Zip)) {p : ℕ × Zip}, p ∈ as ∨ p ∈ l → p ∈ mergeP as l
-  | [], _, _, h => h.elim (fun h ↦ by simp at h) id
-  | a :: as, l, p, h => by
-    change p ∈ insP a (mergeP as l)
-    rcases h with h | h
-    · rcases List.mem_cons.mp h with rfl | h
-      · exact mem_insP _ _ (Or.inl rfl)
-      · exact mem_insP _ _ (Or.inr (mem_mergeP as l (Or.inl h)))
-    · exact mem_insP _ _ (Or.inr (mem_mergeP as l (Or.inr h)))
+theorem mem_mergeP (as l : List (ℕ × Zip)) {p : ℕ × Zip} (h : p ∈ as ∨ p ∈ l) : p ∈ mergeP as l :=
+  (mergeP_mem_iff as l).mpr h
 
 theorem minOff_le : ∀ (tg : List (ℕ × Zip)) {p : ℕ × Zip}, p ∈ tg → minOff tg ≤ p.1
   | [], _, h => by simp at h

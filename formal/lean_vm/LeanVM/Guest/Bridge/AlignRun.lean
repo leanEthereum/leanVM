@@ -102,29 +102,21 @@ structure StOk (body : List Stmt) (hs : List (ℕ × List Prover.Exec.Hint)) (st
   pend : ∀ p ∈ st.pend, ZOk body p.2
   tabs : ∀ t ∈ st.tabs, ZOk body t.2.1
 
-theorem insP_mem (a : ℕ × Zip) : ∀ (l : List (ℕ × Zip)) {p : ℕ × Zip}, p ∈ insP a l → p = a ∨ p ∈ l
-  | [], p, h => by simp [insP] at h; exact Or.inl h
-  | b :: l, p, h => by
-    change p ∈ (bif Nat.blt b.1 a.1 then b :: insP a l else a :: b :: l) at h
-    cases hb : Nat.blt b.1 a.1 <;> simp only [hb, Bool.cond_true, Bool.cond_false] at h
-    · rcases List.mem_cons.mp h with h | h
-      · exact Or.inl h
-      · exact Or.inr h
-    · rcases List.mem_cons.mp h with rfl | h
-      · exact Or.inr List.mem_cons_self
-      · rcases insP_mem a l h with h | h
-        · exact Or.inl h
-        · exact Or.inr (List.mem_cons_of_mem _ h)
+theorem mergeP_mem_iff : ∀ (as l : List (ℕ × Zip)) {p : ℕ × Zip}, p ∈ mergeP as l ↔ p ∈ as ∨ p ∈ l
+  | [], _, _ => by simp [mergeP]
+  | a :: as, l, p => by
+    induction l with
+    | nil => simp [mergeP]
+    | cons b l ih =>
+      change p ∈ (bif Nat.blt b.1 a.1 then b :: mergeP (a :: as) l else a :: mergeP as (b :: l)) ↔ _
+      cases Nat.blt b.1 a.1
+      · simp only [Bool.cond_false, List.mem_cons, mergeP_mem_iff as (b :: l)]
+        tauto
+      · simp only [Bool.cond_true, List.mem_cons, ih]
+        tauto
 
-theorem mergeP_mem : ∀ (as l : List (ℕ × Zip)) {p : ℕ × Zip}, p ∈ mergeP as l → p ∈ as ∨ p ∈ l
-  | [], _, _, h => Or.inr h
-  | a :: as, l, p, h => by
-    change p ∈ insP a (mergeP as l) at h
-    rcases insP_mem a _ h with rfl | h
-    · exact Or.inl List.mem_cons_self
-    · rcases mergeP_mem as l h with h | h
-      · exact Or.inl (List.mem_cons_of_mem _ h)
-      · exact Or.inr h
+theorem mergeP_mem (as l : List (ℕ × Zip)) {p : ℕ × Zip} (h : p ∈ mergeP as l) : p ∈ as ∨ p ∈ l :=
+  (mergeP_mem_iff as l).mp h
 
 theorem spanP_mem (i : ℕ) : ∀ (l : List (ℕ × Zip)) {p : ℕ × Zip},
     (p ∈ (spanP i l).1 → p ∈ l) ∧ (p ∈ (spanP i l).2 → p ∈ l)
