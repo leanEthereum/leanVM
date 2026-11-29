@@ -196,6 +196,8 @@ theorem step_spec {ok : ℕ → LCert.St → Atom → Bool} {G : Check.Glob} {C 
   cases s with
   | atom a =>
     obtain ⟨h0, h⟩ := cond_some h
+    rw [LCert.atomStep_eq] at h
+    unfold LCert.atomSlow at h
     obtain ⟨st2, he, h⟩ := bindO_eq_some h
     obtain ⟨st3, hc, h⟩ := bindO_eq_some h
     obtain ⟨hb, h⟩ := cond_some h

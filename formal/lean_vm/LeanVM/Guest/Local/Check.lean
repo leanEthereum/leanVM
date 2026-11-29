@@ -1205,6 +1205,55 @@ noncomputable def tlAfter (y q : ℕ) : Stmt → ℕ
   | .match_ _ arms => bif Nat.beq (sB y) done then q + 1 + sizeAR arms else 0
   | _ => 0
 
+/-- An atom of record `y` at position `q`: its block entered, a cut at `q` crossed, `ok` and the block's exit
+checked (`stepA`'s case as its proofs read it, `atomStep_eq`). -/
+noncomputable def atomSlow (ok : ℕ → St → Atom → Bool) (st : St) (q y : ℕ) (a : Atom) (c : Ctx) : Option St :=
+  bindO (D.enter st (AtomRec.ofNat y).blk c y q) fun st ↦ bindO (D.cross st q) fun st ↦
+    bif ok y st a && D.lastOk st q st.lo then some st else none
+
+/-- `atomSlow` as the kernel runs it: where the record's block and context are the state's, the run is at its
+`rFr`, no cut is at `q` and `q` is not the block's last, entering, crossing and the exit leave the state as it is,
+and only `ok` runs, on the state taken apart once. -/
+noncomputable def atomStep (ok : ℕ → St → Atom → Bool) (st : St) (q y : ℕ) (a : Atom) (c : Ctx) : Option St :=
+  St.rec (motive := fun _ ↦ Option St) (fun b _ _ c0 _ lo _ cr _ _ _ _ _ ↦
+    Ctx.rec (motive := fun _ ↦ Option St) (fun e0 t0 a0 ↦
+      Ctx.rec (motive := fun _ ↦ Option St) (fun e t a' ↦
+        Bool.rec (D.atomSlow ok st q y a c) (Bool.rec none (some st) (ok y st a))
+          (Nat.beq e0 e && Nat.beq t0 t && Nat.beq a0 a' && Nat.beq b (fld y 104 16) && Nat.beq (rFr y) lo &&
+            !Nat.beq (Nat.succ q) e && List.rec (motive := fun _ ↦ Bool) true (fun r _ _ ↦ !Nat.beq r.1 q) cr)) c) c0) st
+
+theorem atomStep_eq (ok : ℕ → St → Atom → Bool) (st : St) (q y : ℕ) (a : Atom) (c : Ctx) :
+    D.atomStep ok st q y a c = D.atomSlow ok st q y a c := by
+  obtain ⟨b, cs, ce, ⟨e0, t0, a0⟩, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ := st
+  obtain ⟨e, t, a'⟩ := c
+  unfold atomStep
+  cases hk : (Nat.beq e0 e && Nat.beq t0 t && Nat.beq a0 a' && Nat.beq b (fld y 104 16) && Nat.beq (rFr y) lo &&
+      !Nat.beq (Nat.succ q) e && List.rec (motive := fun _ ↦ Bool) true (fun r _ _ ↦ !Nat.beq r.1 q) cr)
+  · exact congrArg (Bool.rec (motive := fun _ ↦ Option St) _ _) hk
+  · refine (congrArg (Bool.rec (motive := fun _ ↦ Option St) _ _) hk).trans ?_
+    simp only [Bool.and_eq_true, Nat.beq_eq, Bool.not_eq_true'] at hk
+    obtain ⟨⟨⟨⟨⟨⟨he, ht⟩, ha⟩, hb⟩, hlo⟩, hq⟩, hcr⟩ := hk
+    subst he ht ha hb
+    have hen : D.enter ⟨fld y 104 16, cs, ce, ⟨e0, t0, a0⟩, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ (AtomRec.ofNat y).blk
+        ⟨e0, t0, a0⟩ y q = some ⟨fld y 104 16, cs, ce, ⟨e0, t0, a0⟩, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ := by
+      show (bif Nat.beq e0 e0 && Nat.beq t0 t0 && Nat.beq a0 a0 && Nat.beq (fld y 104 16) (fld y 104 16) then
+        bif Nat.beq (rFr y) lo then some _ else none else _) = _
+      simp only [Nat.beq_refl, Bool.and_self, Bool.cond_true, hlo]
+    have hcx : D.cross ⟨fld y 104 16, cs, ce, ⟨e0, t0, a0⟩, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ q =
+        some ⟨fld y 104 16, cs, ce, ⟨e0, t0, a0⟩, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ := by
+      cases cr with
+      | nil => rfl
+      | cons r rs =>
+        replace hcr : Nat.beq r.1 q = false := by simpa using hcr
+        show (bif Nat.beq r.1 q then _ else _) = _
+        rw [hcr]; rfl
+    have hl : D.lastOk ⟨fld y 104 16, cs, ce, ⟨e0, t0, a0⟩, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ q lo = true := by
+      show (bif Nat.beq (q + 1) e0 then _ else true) = true
+      rw [show Nat.beq (q + 1) e0 = false from hq]; rfl
+    unfold atomSlow
+    rw [hen, bindO_some, hcx, bindO_some]
+    cases ok y ⟨fld y 104 16, cs, ce, ⟨e0, t0, a0⟩, dl, lo, ci, cr, pb, tl, ax, ak, ar⟩ a <;> simp [hl]
+
 /-- The walk's step at position `q`, an atom accepted by `ok` (its record, the state it is checked in,
 the atom): the statement's record popped, its block entered, a cut at `q` passed, the statement checked
 against it; the block's exit checked after its last atom; after a tail call only its `ret []`,
@@ -1215,12 +1264,7 @@ noncomputable def stepA (ok : ℕ → St → Atom → Bool) (G : Check.Glob) (C 
   bif !(Nat.beq st.tl 0 || Nat.blt q st.tl || Nat.beq st.tl q && (retNil s || Nat.beq (rCtl y) 1 && Nat.beq (sKind y) 7))
   then none else
   match s with
-  | .atom a =>
-    let r := AtomRec.ofNat y
-    bif Nat.beq (rCtl y) 0 then
-      bindO (D.enter st r.blk c y q) fun st ↦ bindO (D.cross st q) fun st ↦
-        bif ok y st a && D.lastOk st q st.lo then some st else none
-    else none
+  | .atom a => bif Nat.beq (rCtl y) 0 then D.atomStep ok st q y a c else none
   | s => bif Nat.beq (rCtl y) 1 && kindOk (sKind y) s then
       bindO (D.enter st (sBlk y) c y q) fun st ↦ bindO (D.cross st q) fun st ↦
       bindO (D.ctlOk G C st q y s) fun lo ↦
