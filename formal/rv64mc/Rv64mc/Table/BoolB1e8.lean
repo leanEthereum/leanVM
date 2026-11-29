@@ -19,6 +19,9 @@
   * `memoryB`, `memoryW` (`memoryBE`, `memoryWE`): `Flushes::memory` (197) with no abort, returning
     `Model.FlushesRust.memory`, under `Fits` of `memBudget` (`constant`'s `47`, `col`'s `62`, `counted`'s at its call),
     and its heap use that budget; the same hypotheses.
+  * `memoryColsB`, `memoryColsW` (`memoryColsBE`, `memoryColsWE`): `Flushes::memory_cols` (196) with no abort,
+    returning `Model.FlushesRust.memoryCols`, under `Fits` of `mcBudget` (`218` for two `constant`s and two `col`s,
+    `memory`'s at its call), and its heap use that budget; the same hypotheses.
 
   ## Main results
 
@@ -31,6 +34,7 @@ import Rv64mc.Proof.Layout.SpecExtendFormB
 import Rv64mc.Proof.Layout.ConcatFormB
 import Rv64mc.Proof.Layout.CountedB
 import Rv64mc.Proof.Layout.MemoryB
+import Rv64mc.Proof.Layout.MemoryColsB
 
 namespace Rv64mc.Table.BoolB1e8
 
@@ -140,6 +144,29 @@ theorem memoryW (fl : LeanVM.Protocol.Verifier.Flushes) (addr : LeanVM.Protocol.
   MemoryB.within (memoryB e₀ h hnext hend hds hdc hd)
     (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact memoryB e₀ _ hnext hend hds hdc hd) fl addr c vals
 
+/-- `Flushes::memory_cols` with no abort, returning `Model.FlushesRust.memoryCols`. -/
+theorem memoryColsB :
+    MemoryColsB.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Flushes.MemoryCols
+      Needs.Verifier.Layout.Flushes.MemoryCols :=
+  MemoryColsB.total (e₀.lowerHeap h) _ _ _ Verifier.Layout.Flushes.MemoryCols.tmpl_eq
+    Verifier.Layout.Flushes.MemoryCols.wf (by decide) (by decide) (by decide)
+    (LayoutLimbB.constBF_lower (by rw [hend]; decide) (fun v => BoolB1e.constantW (e₀.lowerHeap h) hnext v)
+      (FormT6e.constantAl e₀ hnext hend))
+    (LayoutLimbB.colBF_lower (by rw [hend]; decide) (BoolB1e.colW (e₀.lowerHeap h) hnext hd)
+      (LayoutLimbF.colAF_of (FormT6e.colAl e₀ hnext hend hd) (LayoutP8P5d.colSelfF e₀ hnext hend hd)))
+    (memoryW e₀ h hnext hend hds hdc hd)
+
+/-- Its heap use: `NEXT` at most `mcBudget` higher. -/
+theorem memoryColsW (fl : LeanVM.Protocol.Verifier.Flushes) (addr : LeanVM.Protocol.Verifier.Form) (c : Nat)
+    (cols : List Word) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Flushes.MemoryCols
+      Needs.Verifier.Layout.Flushes.MemoryCols (MemoryColsB.PreB (e₀.lowerHeap h) fl addr c cols)
+      (fun regs m r' m' => MemoryColsF.PostF (e₀.lowerHeap h) fl addr cols regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + MemoryColsB.mcBudget addr c cols regs m)
+      PairT.OutT :=
+  MemoryColsB.within (memoryColsB e₀ h hnext hend hds hdc hd)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact memoryColsB e₀ _ hnext hend hds hdc hd) fl addr c cols
+
 end
 
 section
@@ -225,6 +252,24 @@ theorem memoryWE (fl : LeanVM.Protocol.Verifier.Flushes) (addr : LeanVM.Protocol
   HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
     memoryW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds hdc hd fl addr c vals
 
+/-- `Flushes::memory_cols` with no abort, at `env`. -/
+theorem memoryColsBE :
+    MemoryColsB.SpecB env (liftProg fns) Idx.Verifier.Layout.Flushes.MemoryCols
+      Needs.Verifier.Layout.Flushes.MemoryCols :=
+  fun fl addr c cols => HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    memoryColsB (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds hdc hd fl addr c cols
+
+/-- Its heap use at `env`: `NEXT` at most `mcBudget` higher. -/
+theorem memoryColsWE (fl : LeanVM.Protocol.Verifier.Flushes) (addr : LeanVM.Protocol.Verifier.Form) (c : Nat)
+    (cols : List Word) :
+    HoldsT env (liftProg fns) Idx.Verifier.Layout.Flushes.MemoryCols Needs.Verifier.Layout.Flushes.MemoryCols
+      (MemoryColsB.PreB env fl addr c cols)
+      (fun regs m r' m' => MemoryColsF.PostF env fl addr cols regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + MemoryColsB.mcBudget addr c cols regs m)
+      PairT.OutT :=
+  HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    memoryColsW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds hdc hd fl addr c cols
+
 end
 
 end Rv64mc.Table.BoolB1e8
@@ -292,3 +337,19 @@ end Rv64mc.Table.BoolB1e8
 /-- info: 'Rv64mc.Table.BoolB1e8.memoryWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e8.memoryWE
+
+/-- info: 'Rv64mc.Table.BoolB1e8.memoryColsB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.memoryColsB
+
+/-- info: 'Rv64mc.Table.BoolB1e8.memoryColsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.memoryColsW
+
+/-- info: 'Rv64mc.Table.BoolB1e8.memoryColsBE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.memoryColsBE
+
+/-- info: 'Rv64mc.Table.BoolB1e8.memoryColsWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.memoryColsWE
