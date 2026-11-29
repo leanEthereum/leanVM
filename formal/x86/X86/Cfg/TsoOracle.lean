@@ -17,8 +17,8 @@ Corrects two problems of the prototype (`ConcPool`), superseding its `OracleLoca
   concrete oracle meeting the frame rule by construction (`allocOracle_frame`), and `free` of a live block, the case
   the old rule made impossible, has an outcome (`allocOracle_free_total`).
 * `PoolModel` was a free parameter (`Inv := False` made `dispatch`'s contract hold for every oracle). `PoolModelOk`
-  pins it: its invariant holds at the start (one thread, the pool uninitialized) and its bytes lie within a given
-  bound (the pool's block, the workers' stacks and thread-local storage, the threads' `IN_TASK` bytes).
+  pins it: its invariant holds at the start (`TsoPool.PoolInit`) and its bytes lie within a given bound (the pool's
+  static, the workers' stacks and thread-local storage, the threads' `IN_TASK` bytes).
 -/
 
 namespace X86.Conc
@@ -134,18 +134,12 @@ theorem allocOracle_free_total (stack : Nat) (ext : Int64 → Option AllocFn) {a
 
 variable [Host]
 
-/-- **A pool model that means something**: its invariant holds at the start (`init`: one thread, the pool not yet
-created), and its bytes lie within `bound` (the pool's block, the workers' stacks and thread-local storage, the
+/-- **A pool model that means something**: its invariant holds at the start (`init`, such as `PoolInit` in
+`TsoPool`), and its bytes lie within `bound` (the pool's static, the workers' stacks and thread-local storage, the
 threads' `IN_TASK` bytes, which the pool's proof names). `ConcDispatch`, `PoolCode` and `LiftSeq` are to be used only
 with a model meeting it. -/
 def PoolModelOk (P : PoolModel) (init : CState → Prop) (bound : CState → BitVec 64 → Prop) : Prop :=
   (∀ σ, init σ → P.Inv σ) ∧ ∀ σ p, P.uses σ p → bound σ p
-
-/-- The start of the machine: only the main thread, at `entry`, and the 8-byte static holding the pool's pointer
-zero (the `OnceLock` not yet initialized). -/
-def PoolInit (entry : Int64) (poolStatic : BitVec 64) (σ : CState) : Prop :=
-  (∃ t, σ.threads 0 = some t ∧ t.status = .run ∧ t.pc = entry) ∧ (∀ j, j ≠ 0 → σ.threads j = none) ∧
-    BytesAt σ.mem poolStatic [0, 0, 0, 0, 0, 0, 0, 0]
 
 end
 
