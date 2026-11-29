@@ -4,8 +4,8 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AggregateError {
     /// The request is inconsistent: too many children, a rate out of range, nothing to publish, or
-    /// [`OutputClaims::Only`](super::OutputClaims::Only) asking for a claim or DA root the inputs do not
-    /// cover. The message says which.
+    /// [`OutputClaims::Only`](super::OutputClaims::Only) asking for lists that are not strictly sorted, or for a
+    /// claim or DA root the inputs do not cover. The message says which.
     InvalidInput(&'static str),
     /// A raw signature is invalid. Only some are caught here; the others make proving fail
     /// ([`Self::ProvingFailed`]).

@@ -87,6 +87,11 @@ pub fn aggregate<P: Prover>(
     if !children.iter().all(|(claims, _)| is_sorted(claims)) {
         return Err(AggregateError::InvalidChild);
     }
+    if declare.is_some_and(|claims| !is_sorted(claims)) {
+        return Err(AggregateError::InvalidInput(
+            "the requested claim lists are not strictly sorted",
+        ));
+    }
     let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss);
     let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
     let cover = plan_coverage(&raw_lean_xmss_claims, &raw_lean_sphincs_claims, children, declare)?;
