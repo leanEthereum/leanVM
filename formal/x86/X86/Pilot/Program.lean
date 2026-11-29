@@ -5,6 +5,7 @@ public import X86.Pilot.KeccakF
 public import X86.Pilot.Memset
 public import X86.Pilot.Permute
 public import X86.Pilot.PermuteAvx2
+public import X86.Pilot.KeccakOutputs
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -62,6 +63,18 @@ theorem keccak256KeccakF [Host] (h : Host.prog = X86.Code.prog) :
   rw [show X86.Code.F.Keccak256_keccak_f.code = (.label X86.Code.F.Keccak256_keccak_f.sym : Directive) ::
     Sym.jmpD "_RINvNtCs2PBT4gprX9H_9keccak2565lanes7permuteyEB4_" :: [] from rfl] at hk
   exact Sym.Spec.of_tail hk hperm
+
+/-- The pool task of `lean_vm_core::tables::keccak_outputs`: its contract at its address in the program, its callees'
+contracts (`memset`, `lanes::permute::<Avx2>`, `keccak256::keccak_f`) discharged. -/
+theorem keccakOutputsTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_9.offset) KeccakOutputs.Pre KeccakOutputs.Post := by
+  have hpa := permuteAvx2 h
+  have hpp := X86.Code.F.Lanes_permute_2.placed h
+  rw [← Nat.add_zero X86.Code.F.Lanes_permute_2.offset, ← hpp.label X86.Code.F.Lanes_permute_2.entry_at] at hpa
+  have hkf := keccak256KeccakF h
+  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
+  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  exact KeccakOutputs.spec (X86.Code.F.New_call_9.placed h) (memset h) hpa hkf
 
 end
 
