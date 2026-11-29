@@ -84,6 +84,8 @@ public import X86.Pilot.RustAlloc
 public import X86.Pilot.LanesDrop
 public import X86.Pilot.ProductsTask
 public import X86.Pilot.PolyEvalFrame
+public import X86.Pilot.AllocZeroed
+public import X86.Pilot.CellsTask
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -652,6 +654,21 @@ theorem productsTask [Host] (h : Host.prog = X86.Code.prog) :
 theorem polyEvalS [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Multilinear_poly_eval.offset) PolyEval.Pre PolyEvalFrame.PostS :=
   PolyEvalFrame.spec (X86.Code.F.Multilinear_poly_eval.placed h)
+
+/-- `__rust_alloc_zeroed`: its contract at its address in the program, libc's `calloc` and `posix_memalign` assumed,
+`memset`'s contract discharged. -/
+theorem rustAllocZeroed [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmc : Spec (Labels.label "calloc") Alloc.CallocPre Alloc.CallocPost)
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre Alloc.PosixMemalignPost) :
+    Spec (Host.addrOf X86.Code.F.Rustc_rust_alloc_zeroed.offset) AllocZeroed.Pre AllocZeroed.Post :=
+  AllocZeroed.spec (X86.Code.F.Rustc_rust_alloc_zeroed.placed h) hmc hpm (memset h)
+
+/-- The pool task of `layout::build`'s cells pass (`map_reduce_chunks_mut` over three `F64` buffers): its contract
+at its address in the program, `stable_parallel::block`'s contract discharged. -/
+theorem cellsTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_16.offset) CellsTask.Pre CellsTask.Post :=
+  CellsTask.spec (X86.Code.F.New_call_16.placed h)
+    (Spec.at_entry (X86.Code.F.Stable_parallel_block.placed h) X86.Code.F.Stable_parallel_block.entry_at (block h))
 
 end
 
