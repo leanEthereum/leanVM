@@ -512,6 +512,9 @@ structure At600 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (
   bd : Body m t d0 A st
   rbx : st.data.regs.get64 .rbx = tmP m
   ps : PsMem m t st.data.dmem A (psAt m t (bL m t))
+  /-- `end_run`'s arguments at 606, live from 460/464 on every path. -/
+  rdi : st.data.regs.get64 .rdi = A.rp
+  rsi : st.data.regs.get64 .rsi = ew m (tmP m) 64
 
 /-- **One turn of the `h` loop** (134 to 134 or 600, `.LNew_call_35_15` to its back edge at 596): `sequences.block`
 (`whir_lanes::row`, `x_at`, `memcpy`, `memset`), `feed` (`end_run`, `memcpy`, `mul_base_unreduced`, `memset`,
