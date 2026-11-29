@@ -225,8 +225,8 @@ class Packs:
 
     def fn_text(self, k):
         return ('namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k + self.data_text(k) +
-                '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
                 ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
+                '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
                 '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices &&\n'
                 '      Check.staticAll core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
