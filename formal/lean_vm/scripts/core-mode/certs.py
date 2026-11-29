@@ -28,7 +28,7 @@ CM = os.path.join(ROOT, 'CoreMode')
 OUT = os.path.join(CM, 'Gen')
 CERT = os.path.join(CM, 'GenCert')
 # packs per `In<k>` and `Sig<k>` module
-SIGPACKS = 8
+SIGPACKS = 24
 
 
 header = genfiles.header('core-mode/certs.py')
