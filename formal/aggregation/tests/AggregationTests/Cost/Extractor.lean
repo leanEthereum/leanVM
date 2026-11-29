@@ -1,4 +1,4 @@
-import Snark.Cost.FastLib
+import Aggregation.Cost.FastLibGuest
 import Aggregation.Guest.Fast.Sphincs
 import Aggregation.Statement.Theorems
 import Snark.Cost.Efficient

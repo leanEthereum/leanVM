@@ -518,7 +518,7 @@ open Lean Elab Command in
     | .str _ s => s.startsWith "Core"
     | _ => false
   let home (k : Name) : Option Name :=
-    (env.getModuleIdxFor? (`Aggregation.Guest.Fn ++ k ++ `core)).map (names[·.toNat]!)
+    (env.getModuleIdxFor? (`LeanVM.Guest.Fn ++ k ++ `core)).map (names[·.toNat]!)
   -- the glue and core modules, numbered, and each module's imports among them, directly or not, as a bit set:
   -- one pass over the import graph, each module after its imports
   let rels : Array Name := names.filter fun d ↦ glue.any (·.isPrefixOf d) || isCore d
