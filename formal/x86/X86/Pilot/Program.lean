@@ -30,6 +30,7 @@ public import X86.Pilot.Partial
 public import X86.Pilot.Partial16
 public import X86.Pilot.Sample
 public import X86.Pilot.HintName
+public import X86.Pilot.ReduceMap
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -233,6 +234,11 @@ theorem sample [Host] (h : Host.prog = X86.Code.prog) :
 theorem hintName [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Execute_hint_name.offset) HintName.Pre HintName.Post :=
   HintName.spec (X86.Code.F.Execute_hint_name.placed h)
+
+/-- `[u128; 2]::map(gf2_64::reduce)`, two products reduced: its contract at its address in the program. -/
+theorem reduceMap [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Try_map_2.offset) ReduceMap.Pre ReduceMap.Post :=
+  ReduceMap.spec (X86.Code.F.Try_map_2.placed h)
 
 end
 
