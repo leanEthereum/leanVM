@@ -107,7 +107,8 @@ theorem total_raw (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat)
     unfold InRange at h1 h2
     omega
   · have hn2 := hret1_14.2.1
-    exact .inr ⟨.inl ⟨by omega, by omega⟩, by unfold OffStack; omega, inWindow_iff.2 (.inl ⟨by omega, by omega⟩),
+    exact .inr ⟨.inl ⟨by omega, by omega⟩, by unfold OffStack; omega,
+      inWindow_iff.2 (.inl ⟨by omega, by omega⟩),
       by unfold OffStack; omega⟩
   pick_goal 3
   -- the bytes copied: the header's six stores apart, `memcpy`'s copy, the source kept by the prologue and `alloc`

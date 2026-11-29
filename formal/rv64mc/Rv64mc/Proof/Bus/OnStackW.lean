@@ -32,7 +32,8 @@ open Rv64mc.Proof.Bus.OnStack
 open Rv64mc.Gen.Verifier.Bus.ColumnClaim.OnStack (Link tmpl)
 
 /-- Every placement's `variables` at most `stack_log`. -/
-def Bound (l : Model.LayoutRust) : Prop := ∀ q ∈ l.placements, ∀ pl, q = some pl → pl.variableCount ≤ l.stackLog
+def Bound (l : Model.LayoutRust) : Prop :=
+  ∀ q ∈ l.placements, ∀ pl, q = some pl → pl.variableCount ≤ l.stackLog
 
 /-- What the windowed proof adds to `OnStack.Pre`, sealed for the executor: `OnStackT.PreT`, `Bound`, `Windows`. -/
 @[irreducible] def ExtraW (env : Env) (l : Model.LayoutRust) (regs : Reg → Word) (m : MachineState) : Prop :=
@@ -71,7 +72,8 @@ theorem ok_atW (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   obtain ⟨pcap, hpv⟩ := hpre_15
   simp only [Layouts.ColumnClaim.column, Layouts.ColumnClaim.point, Layouts.ColumnClaim.value, vecPtr, vecLen,
     Layouts.Vec.ptr, Layouts.Vec.len, Layouts.Layout.placements, Layouts.Layout.stack_log, BitVec.add_zero,
-    BitVec.add_assoc, BitVec.ofNat_add_ofNat, Nat.reduceAdd] at hpre_13 hpv hpre_16 hpre_17 hpre_18 hpre_19 hpre_20 hpre_21 hpre_22
+    BitVec.add_assoc, BitVec.ofNat_add_ofNat, Nat.reduceAdd]
+    at hpre_13 hpv hpre_16 hpre_17 hpre_18 hpre_19 hpre_20 hpre_21 hpre_22
   obtain ⟨hS1, hS2, hS3⟩ := saved_facts (a := ret) (b := regs .x8) (c := regs .x9) hstk hpre_4 hpre_5
   obtain ⟨_, _⟩ := room0 hpre_3
   rv_sym hp stop [14] with [hL] using [hsp, hpanic]
@@ -159,13 +161,16 @@ theorem ok_atW (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   · rw [hpre_2] at hWin
     exact (hWin.after (by simp only [MachineState.code_setMem]) (by rw [hS2])).callee (by omega)
   -- after `stack_point`: the saved registers
-  · rw [Env.Frame.getMem_above hret1_14 hlim32 (slot_ge (k := 8) 18446744073709551608#64 rfl (by omega) (by omega) (by omega))
+  · rw [Env.Frame.getMem_above hret1_14 hlim32
+      (slot_ge (k := 8) 18446744073709551608#64 rfl (by omega) (by omega) (by omega))
       (sret8_not_slot hown hpre_5 hstk (k := 8) 18446744073709551608#64 rfl (by omega) (by omega))]
     simp
-  · rw [Env.Frame.getMem_above hret1_14 hlim32 (slot_ge (k := 16) 18446744073709551600#64 rfl (by omega) (by omega) (by omega))
+  · rw [Env.Frame.getMem_above hret1_14 hlim32
+      (slot_ge (k := 16) 18446744073709551600#64 rfl (by omega) (by omega) (by omega))
       (sret8_not_slot hown hpre_5 hstk (k := 16) 18446744073709551600#64 rfl (by omega) (by omega))]
     simp
-  · rw [Env.Frame.getMem_above hret1_14 hlim32 (slot_ge (k := 24) 18446744073709551592#64 rfl (by omega) (by omega) (by omega))
+  · rw [Env.Frame.getMem_above hret1_14 hlim32
+      (slot_ge (k := 24) 18446744073709551592#64 rfl (by omega) (by omega) (by omega))
       (sret8_not_slot hown hpre_5 hstk (k := 24) 18446744073709551592#64 rfl (by omega) (by omega))]
     simp
   · exact Proof.Layout.frame_setMem_out (Proof.Layout.frame_setMem_out (Proof.Layout.frame_setMem_out
