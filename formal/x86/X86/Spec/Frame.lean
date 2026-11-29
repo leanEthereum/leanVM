@@ -32,6 +32,11 @@ theorem word_congr {d d' : DataMem} {a : BitVec 64}
   unfold word
   rw [loadInt_congr h]
 
+theorem wordN_congr {d d' : DataMem} {a : BitVec 64} {n : Nat}
+    (h : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : wordN d' a n = wordN d a n := by
+  unfold wordN
+  rw [loadInt_congr h]
+
 theorem word128_congr {d d' : DataMem} {a : BitVec 64}
     (h : ∀ i < 16, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     word128 d' a = word128 d a := by
@@ -61,6 +66,10 @@ theorem SameOutside.loadInt {d d' : DataMem} {R : BitVec 64 → Prop} (h : SameO
 theorem SameOutside.word {d d' : DataMem} {R : BitVec 64 → Prop} (h : SameOutside d d' R) {a : BitVec 64}
     (ha : ∀ i < 8, ¬R (a + BitVec.ofNat 64 i)) : word d' a = word d a :=
   word_congr fun i hi => h _ (ha i hi)
+
+theorem SameOutside.wordN {d d' : DataMem} {R : BitVec 64 → Prop} (h : SameOutside d d' R) {a : BitVec 64} {n : Nat}
+    (ha : ∀ i < n, ¬R (a + BitVec.ofNat 64 i)) : wordN d' a n = wordN d a n :=
+  wordN_congr fun i hi => h _ (ha i hi)
 
 theorem SameOutside.word128 {d d' : DataMem} {R : BitVec 64 → Prop} (h : SameOutside d d' R) {a : BitVec 64}
     (ha : ∀ i < 16, ¬R (a + BitVec.ofNat 64 i)) : X86.word128 d' a = X86.word128 d a :=

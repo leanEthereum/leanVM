@@ -43,6 +43,8 @@ public import X86.Pilot.LayerRead
 public import X86.Pilot.FoldedCount
 public import X86.Pilot.LanesCount
 public import X86.Pilot.WordMapSlot
+public import X86.Pilot.FillCounts
+public import X86.Pilot.WotsCodeword
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -351,6 +353,17 @@ theorem lanesCount [Host] (h : Host.prog = X86.Code.prog) :
 theorem wordMapSlot [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Slot.offset) WordMapSlot.Pre WordMapSlot.Post :=
   WordMapSlot.spec (X86.Code.F.Slot.placed h)
+
+/-- The pool task of `stable_lean_vm_core::cpu::layout::build`'s bytecode counters (`parallel::fill`): its contract at
+its address in the program. -/
+theorem fillCounts [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_11.offset) FillCounts.Pre FillCounts.Post :=
+  FillCounts.spec (X86.Code.F.New_call_11.placed h)
+
+/-- `lean_xmss::wots::codeword`, a digest's codeword digits: its contract at its address in the program. -/
+theorem wotsCodeword [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Wots_codeword.offset) WotsCodeword.Pre WotsCodeword.Post :=
+  WotsCodeword.spec (X86.Code.F.Wots_codeword.placed h)
 
 end
 
