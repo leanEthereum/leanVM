@@ -86,6 +86,7 @@ public import X86.Pilot.ProductsTask
 public import X86.Pilot.PolyEvalFrame
 public import X86.Pilot.AllocZeroed
 public import X86.Pilot.CellsTask
+public import X86.Code.F.Field_g_pow
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -669,6 +670,16 @@ theorem cellsTask [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_16.offset) CellsTask.Pre CellsTask.Post :=
   CellsTask.spec (X86.Code.F.New_call_16.placed h)
     (Spec.at_entry (X86.Code.F.Stable_parallel_block.placed h) X86.Code.F.Stable_parallel_block.entry_at (block h))
+
+/-- `stable_primitives::field::g_pow`, a tail jump to `isa::program::g_pow`: its contract at its address in the
+program, the target's contract. -/
+theorem fieldGPow [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Field_g_pow.offset) GPow.Pre GPow.Post := by
+  have hk := (X86.Code.F.Field_g_pow.placed h).1
+  rw [show X86.Code.F.Field_g_pow.code = (.label X86.Code.F.Field_g_pow.sym : Directive) ::
+    Sym.jmpD "_RNvNtCsaLbVFTWdKgj_3isa7program5g_pow" :: [] from rfl] at hk
+  exact Sym.Spec.of_tail hk
+    (Spec.at_entry (X86.Code.F.Program_g_pow.placed h) X86.Code.F.Program_g_pow.entry_at (gPow h))
 
 end
 
