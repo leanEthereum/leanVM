@@ -72,6 +72,7 @@ public import X86.Pilot.Transpose64
 public import X86.Pilot.EndRun
 public import X86.Pilot.GPow
 public import X86.Pilot.XmulXAtF128
+public import X86.Pilot.FieldMap
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -627,6 +628,12 @@ theorem xmulXAtF128 [Host] (h : Host.prog = X86.Code.prog) :
   have htp := X86.Code.F.Try_map_2.placed h
   rw [← Nat.add_zero X86.Code.F.Try_map_2.offset, ← htp.label X86.Code.F.Try_map_2.entry_at] at htm
   exact XmulXAtF128.spec (X86.Code.F.Xmul_x_at.placed h) htm
+
+/-- `stable_keccak_gkr::kernels::field_map`, eight images spread into sixteen byte maps: its contract at its address in
+the program. -/
+theorem kernelsFieldMap [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Kernels_field_map.offset) FieldMap.Pre FieldMap.Post :=
+  FieldMap.spec (X86.Code.F.Kernels_field_map.placed h)
 
 end
 
