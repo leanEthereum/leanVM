@@ -74,7 +74,7 @@ statement whose deferred claim holds, and the extracted execution's decoding doe
 statement, or explains it with a witness holding directly a raw leanXMSS signature, under one of
 `k ≤ 2^32` honest keys, that wins against that key's transcript (a fresh signature its honest signer
 never returned), with probability at most the knowledge-soundness bound plus `δ` plus
-`k · (q_h + 2^10 + k) · 2^-127`, for an adversary making at most `Q ≤ 2^128` calls of `π`, `q_h` of
+`k · (q_h + 2^10 + k) · 2^-127`, for an adversary making at most `Q` calls of `π`, `q_h` of
 `π_h` and `lifetime` requests to each key.
 
 Stated without `AggregateSound`, which
@@ -91,7 +91,7 @@ def AggregateRawXmssSignaturesGenuineIfKeccakLikeIdeal (P D : Cost.MachineProgra
   ∀ {k : ℕ}, 1 ≤ k → k ≤ 2 ^ 32 →
     ∀ (A : Common.Compose.ComposedAdversary k HashSig.PublicKey LeanXmss.SigningRequest
         (Option LeanXmss.Signature)) (Q qh : ℕ),
-    (∀ pks, Common.QueryCostAtMost (A pks) Common.Compose.piCost Q) → Q ≤ 2 ^ 128 →
+    (∀ pks, Common.QueryCostAtMost (A pks) Common.Compose.piCost Q) →
     (∀ pks, Common.QueryCostAtMost (A pks) Common.Compose.piHCost qh) →
     (∀ pks j, Common.QueryCostAtMost (A pks) (Common.Compose.requestToKey j)
         LeanXmss.lifetime) →
@@ -136,12 +136,12 @@ theorem aggregate_raw_xmss_signatures_genuine_if_keccak_like_ideal_of_aggregateS
     {P D : Cost.MachineProgram}
     (hagg : AggregateSound guestProgram D (extractorComputedBy P)) :
     AggregateRawXmssSignaturesGenuineIfKeccakLikeIdeal P D := by
-  intro k hk1 hk A Q qh hQ hQ' hqh hn δ hδ
+  intro k hk1 hk A Q qh hQ hqh hn δ hδ
   have : Inhabited LeanXmss.Forgery :=
     ⟨⟨0, ⟨⟨0, Nat.two_pow_pos _⟩, fun _ ↦ ⟨0, fun _ ↦ 0, fun _ ↦ 0⟩⟩⟩⟩
   have h := Common.Compose.composed_sound LeanXmss.RandomPermutationModel.sufCmaScheme k
     guestProgram D (extractorComputedBy P) xmssRaws xmssDeployedVerify hagg
-    XmssSecurity.leanXmss_multiKey hk1 hk A Q qh hQ hQ' hqh hn
+    XmssSecurity.leanXmss_multiKey hk1 hk A Q qh hQ hqh hn
     (Common.Compose.extractorComputedBy_readsPermutationQueries P) xmssRaws_verify hδ
   rwa [show ((LeanXmss.RandomPermutationModel.securitySlack : ℕ) : ℝ≥0∞) = 2 ^ 10 by
     norm_num [LeanXmss.RandomPermutationModel.securitySlack]] at h
@@ -173,7 +173,7 @@ statement whose deferred claim holds, and the extracted execution's decoding doe
 statement, or explains it with a witness holding directly a raw leanSPHINCS signature, under one of
 `k ≤ 2^32` honest keys, that wins against that key's transcript (a fresh signature its honest signer
 never returned), with probability at most the knowledge-soundness bound plus `δ` plus
-`k · (q_h + 2^19 + k) · 2^-127`, for an adversary making at most `Q ≤ 2^128` calls of `π`, `q_h` of
+`k · (q_h + 2^19 + k) · 2^-127`, for an adversary making at most `Q` calls of `π`, `q_h` of
 `π_h` and `signatureLimit` requests to each key.
 
 Stated without `AggregateSound`, which
@@ -190,7 +190,7 @@ def AggregateRawSphincsSignaturesGenuineIfKeccakLikeIdeal (P D : Cost.MachinePro
   ∀ {k : ℕ}, 1 ≤ k → k ≤ 2 ^ 32 →
     ∀ (A : Common.Compose.ComposedAdversary k Sphincs.PublicKey HashSig.Message
         (Option Sphincs.Signature)) (Q qh : ℕ),
-    (∀ pks, Common.QueryCostAtMost (A pks) Common.Compose.piCost Q) → Q ≤ 2 ^ 128 →
+    (∀ pks, Common.QueryCostAtMost (A pks) Common.Compose.piCost Q) →
     (∀ pks, Common.QueryCostAtMost (A pks) Common.Compose.piHCost qh) →
     (∀ pks j, Common.QueryCostAtMost (A pks) (Common.Compose.requestToKey j)
         Sphincs.signatureLimit) →
@@ -235,12 +235,12 @@ theorem aggregate_raw_sphincs_signatures_genuine_if_keccak_like_ideal_of_aggrega
     {P D : Cost.MachineProgram}
     (hagg : AggregateSound guestProgram D (extractorComputedBy P)) :
     AggregateRawSphincsSignaturesGenuineIfKeccakLikeIdeal P D := by
-  intro k hk1 hk A Q qh hQ hQ' hqh hn δ hδ
+  intro k hk1 hk A Q qh hQ hqh hn δ hδ
   have : Inhabited Sphincs.Forgery :=
     ⟨⟨0, ⟨0, fun _ ↦ ⟨0, fun _ ↦ 0⟩, fun _ ↦ ⟨0, fun _ ↦ 0, fun _ ↦ 0⟩⟩⟩⟩
   have h := Common.Compose.composed_sound Sphincs.RandomPermutationModel.sufCmaScheme k
     guestProgram D (extractorComputedBy P) sphincsRaws sphincsDeployedVerify hagg
-    Sphincs.leanSphincs_multiKey hk1 hk A Q qh hQ hQ' hqh hn
+    Sphincs.leanSphincs_multiKey hk1 hk A Q qh hQ hqh hn
     (Common.Compose.extractorComputedBy_readsPermutationQueries P) sphincsRaws_verify hδ
   rwa [show ((Sphincs.securitySlack : ℕ) : ℝ≥0∞) = 2 ^ 19 by
     norm_num [Sphincs.securitySlack]] at h

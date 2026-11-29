@@ -108,7 +108,7 @@ theorem candidate_of_mem_support (A : ComposedAdversary k PK Req Resp)
 /-- **The conditional composition theorem.** For a guest program, its decoder program and a
 straight-line extractor with `AggregateSound`, a signature scheme with multi-key SUF-CMA security
 over `π_h` (`MultiKeyStronglyUnforgeable`, up to `maxKeys` keys and `n` signatures per key), and
-an adversary against `1 ≤ k ≤ maxKeys` honest keys that makes at most `Q ≤ 2^128` calls of `π`,
+an adversary against `1 ≤ k ≤ maxKeys` honest keys that makes at most `Q` calls of `π`,
 `q_h` of `π_h` and `n` requests to each key: if the extractor reads the transcript only through
 its permutation queries, every raw signature of a witness holding a statement is accepted by the
 deployed verification (`hraws`), and the deployed Keccak's verification behaves like the ideal one
@@ -121,7 +121,7 @@ theorem composed_sound [Inhabited F] {maxKeys n slack bits : ℕ}
     (hagg : AggregateSound guest decoder extractor)
     (hmk : MultiKeyStronglyUnforgeable scheme maxKeys n slack bits)
     (hk1 : 1 ≤ k) (hk : k ≤ maxKeys) (A : ComposedAdversary k PK Req Resp) (Q qh : ℕ)
-    (hQ : ∀ pks, QueryCostAtMost (A pks) piCost Q) (hQ' : Q ≤ 2 ^ 128)
+    (hQ : ∀ pks, QueryCostAtMost (A pks) piCost Q)
     (hqh : ∀ pks, QueryCostAtMost (A pks) piHCost qh)
     (hn : ∀ pks j, QueryCostAtMost (A pks) (requestToKey j) n)
     (hext : ExtractorReadsPermutationQueries extractor)
@@ -171,7 +171,7 @@ theorem composed_sound [Inhabited F] {maxKeys n slack bits : ℕ}
       5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
     rw [← prEvent_map ex (·.1) E1, (composed_outcome_evalDistEq scheme k guest decoder extractor
       raws deployedVerify A).prEvent_eq E1]
-    exact hagg _ Q (honest_cost scheme k A Q hQ) hQ'
+    exact hagg _ Q (honest_cost scheme k A Q hQ)
   -- the third event: the forger's win
   have h3 : Pr{let z ← ex}[z.2.2.2.1.isSome ∧ z.2.2.2.2 = true] ≤
       (k : ℝ≥0∞) * ((qh : ℝ≥0∞) + slack + k) * (2 : ℝ≥0∞)⁻¹ ^ bits := by

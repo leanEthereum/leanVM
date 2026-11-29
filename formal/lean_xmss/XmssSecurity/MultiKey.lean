@@ -2,7 +2,6 @@ module
 
 public import XmssSecurity.Rpm
 public import Common.MultiKey.Main
-public import LeanXmss.Bytes
 public import XmssSecurity.Proof.RandomOracle
 
 @[expose] public section
@@ -36,6 +35,71 @@ open OracleComp OracleSpec ENNReal Common Common.SufCma Common.SufCma.MultiKey
 open HashSig HashSig.OverPermutation LeanXmss
 
 namespace LeanXmss.MultiKey
+
+/-! ## Byte encodings
+
+An input `P || A || payload` determines its parameter, its address and its payload; the seed
+derivation's input `"leanXMSS" || S_0` is 40 bytes and determines `S_0`. -/
+
+theorem bytesLE_injective {n : Nat} {x y : BitVec (8 * n)} (h : littleEndianBytes n x =
+    littleEndianBytes n y) :
+    x = y := by
+  have hfun := List.ofFn_inj.mp h
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  have hj : i / 8 < n := by omega
+  have hbyte := congrFun hfun ⟨i / 8, hj⟩
+  have hbits : (x.extractLsb' (8 * (i / 8)) 8) = (y.extractLsb' (8 * (i / 8)) 8) := by
+    simpa using congrArg UInt8.toBitVec hbyte
+  have hlsb := congrArg (fun b : BitVec 8 => b.getLsbD (i % 8)) hbits
+  simp only [BitVec.getLsbD_extractLsb'] at hlsb
+  have hmod : i % 8 < 8 := by omega
+  have hsum : 8 * (i / 8) + i % 8 = i := by omega
+  simpa [hmod, hsum] using hlsb
+
+theorem bytesLE_length (n : Nat) (x : BitVec (8 * n)) : (littleEndianBytes n x).length = n := by
+  simp [littleEndianBytes]
+
+/-- A concatenation determines its two halves. -/
+theorem bitVec_append_inj {n m : Nat} {a a' : BitVec n} {b b' : BitVec m}
+    (h : a ++ b = a' ++ b') : a = a' ∧ b = b' := by
+  constructor
+  · apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    have := congrArg (fun v : BitVec (n + m) => v.getLsbD (m + i)) h
+    simpa [BitVec.getLsbD_append] using this
+  · apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    have := congrArg (fun v : BitVec (n + m) => v.getLsbD i) h
+    simpa [BitVec.getLsbD_append, hi] using this
+
+/-- The 16 address bytes determine the type, the step and the two fields. -/
+theorem fieldBytes_injective {t1 t2 : TweakFields} (h : addressBytes t1 = addressBytes t2) :
+    t1 = t2 := by
+  obtain ⟨tag1, step1, hi1, lo1⟩ := t1
+  obtain ⟨tag2, step2, hi2, lo2⟩ := t2
+  simp only [addressBytes] at h
+  obtain ⟨h, _⟩ := List.append_inj' h (by simp [bytesLE_length])
+  obtain ⟨h, htag⟩ := List.append_inj' h (by simp [bytesLE_length])
+  obtain ⟨hlo, hhi⟩ := List.append_inj' h (by simp [bytesLE_length])
+  obtain ⟨hstep, htag⟩ := bitVec_append_inj (bytesLE_injective htag)
+  simp only [bytesLE_injective hlo, bytesLE_injective hhi, hstep, htag]
+
+/-- `P || A || payload` determines the parameter, the address and the payload. -/
+theorem fieldInput_injective {fields fields' : TweakFields}
+    {parameter parameter' : PublicParameter} {payload payload' : HashInput}
+    (h : littleEndianBytes 16 parameter ++ addressBytes fields ++ payload =
+      littleEndianBytes 16 parameter' ++ addressBytes fields' ++ payload') :
+    fields = fields' ∧ parameter = parameter' ∧ payload = payload' := by
+  obtain ⟨hprefix, hpayload⟩ := List.append_inj h (by simp [addressBytes, bytesLE_length])
+  obtain ⟨hparameter, hfields⟩ := List.append_inj hprefix (by simp [bytesLE_length])
+  exact ⟨fieldBytes_injective hfields, bytesLE_injective hparameter, hpayload⟩
+
+theorem seedHashInput_length (keySeed : MasterSeed) : (seedHashInput keySeed).length = 40 := by
+  simp [seedHashInput, seedTag, bytesLE_length]
+
+theorem seedHashInput_injective : Function.Injective seedHashInput :=
+  fun _ _ h => bytesLE_injective (List.append_cancel_left h)
 
 /-! ## Inputs and their ownership -/
 
