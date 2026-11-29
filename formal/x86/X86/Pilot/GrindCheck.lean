@@ -533,6 +533,183 @@ theorem toAbs {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (s
     rw [hf1 p fun h => hp (h.elim .inl fun h => .inr (h.mono (by omega))),
       hA.frame p fun h => hp (.inr (h.widen (by omega) hnFr32 (by omega)))]
 
+
+/-- Back from `absorb`: any machine with this sponge has `duplex`'s input `kIn`. -/
+structure AtB (k : Nat) (m : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 24)
+  bits : bitsOf m ≠ 0
+  lt : (offOf m).toNat < lenOf m
+  rsp : rspOf st.data = Fr m + BitVec.ofNat 64 8
+  r14 : st.data.regs.get64 .r14 = selfOf m
+  rbx : st.data.regs.get64 .rbx = UnOp.apply .trunc .W32 (m.regs.get64 .rsi)
+  kept : ∀ q ∈ kept4, st.data.regs.get64 q = m.regs.get64 q
+  inpOk : ∀ d : MachineData, selfOf d = selfOf m → (∀ o, 24 ≤ o → o + 8 ≤ 328 →
+    word d.dmem (selfOf m + BitVec.ofNat 64 o) = word st.data.dmem (selfOf m + BitVec.ofNat 64 o)) → inp d = kIn m
+  cnt : (word st.data.dmem (selfOf m + BitVec.ofNat 64 320)).toNat ≤ 4
+  off : word st.data.dmem (selfOf m + BitVec.ofNat 64 336) = offOf m + 1
+  chk : st.data.dmem.get? (selfOf m + BitVec.ofNat 64 352) = m.dmem.get? (selfOf m + BitVec.ofNat 64 352)
+  rbxS : word st.data.dmem (Fr m + BitVec.ofNat 64 16) = m.regs.get64 .rbx
+  r14S : word st.data.dmem (Fr m + BitVec.ofNat 64 24) = m.regs.get64 .r14
+  retS : word st.data.dmem (Fr m + BitVec.ofNat 64 32) = word m.dmem (rspOf m)
+  frame : SameOutside m.dmem st.data.dmem (fun p => InRange (selfOf m) 360 p ∨ InRange (F m) 1000 p)
+  kptm : Kept m.dmem st.data.dmem
+  df : st.data.df = m.df
+
+theorem absPre {k : Nat} {m : MachineData} (hpre : Pre m) {st1 : MachineState} (h : AtAbs k m st1) :
+    SpongeAbsorb.Pre st1.data := by
+  obtain ⟨hFr, hF⟩ := fr_nat hpre
+  have s0 := hpre.sNw
+  have f0 := hpre.fNw
+  have r0 := hpre.rcNw
+  have rh0 := hpre.rhoNw
+  have pi0 := hpre.piNw
+  have sF := hpre.sF
+  have rF := hpre.rcF
+  have rhF := hpre.rhoF
+  have piF := hpre.piF
+  have rS := hpre.rcS
+  have rhS := hpre.rhoS
+  have piS := hpre.piS
+  have hsp := hpre.sp
+  have hal := hpre.al
+  unfold NoWrap at s0 f0 r0 rh0 pi0
+  unfold Apart at sF rF rhF piF rS rhS piS
+  have hs1 : selfOf st1.data = selfOf m := h.rdi
+  have hn1 : nOf st1.data = nOf m := by unfold nOf; rw [hs1, h.sponge 320 (by decide)]
+  have hFA : SpongeAbsorb.F st1.data = F m := by
+    unfold SpongeAbsorb.F
+    rw [h.rsp]
+    unfold Fr
+    exact BitVec.add_sub_cancel _ _
+  have hk1 := h.kptm
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hpre.rcNw, hpre.rcLo, ?_, ?_, hpre.rhoNw, ?_, ?_, hpre.piNw, ?_,
+    hpre.rhoPi⟩ <;> try simp only [hs1, hFA, hn1]
+  · have h0 := h.sponge 0 (by decide)
+    simp only [BitVec.add_zero] at h0
+    rw [h0]
+    exact hpre.ground
+  · exact hpre.n4
+  · exact (hpre.sMap.mono (by omega)).of_kept hk1
+  · exact hpre.sNw.mono (by omega)
+  · rw [h.rsp]; omega
+  · exact (hpre.fMap.mono (by omega)).of_kept hk1
+  · exact hpre.fNw.mono (by omega)
+  · rw [h.rsp]; omega
+  · exact h.df.trans hpre.df
+  · unfold Apart; omega
+  · exact hpre.rcAt.of_sameOutside h.frame fun i hi => by rw [rcBytes_length] at hi; range_omega
+  · unfold Apart; omega
+  · exact hpre.rhoAt.of_sameOutside h.frame fun i hi => by rw [rhoBytes_length] at hi; range_omega
+  · unfold Apart; omega
+  · exact hpre.piAt.of_sameOutside h.frame fun i hi => by rw [piBytes_length] at hi; range_omega
+  · unfold Apart; omega
+
+theorem inpOk_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 : MachineState} (h : AtAbs k m st1)
+    {d2 : MachineData} (hQ : SpongeAbsorb.Post st1.data d2) (d : MachineData) (hds : selfOf d = selfOf m)
+    (hdw : ∀ o, 24 ≤ o → o + 8 ≤ 328 →
+      word d.dmem (selfOf m + BitVec.ofNat 64 o) = word d2.dmem (selfOf m + BitVec.ofNat 64 o)) :
+    inp d = kIn m := by
+  obtain ⟨hFr, hF⟩ := fr_nat hpre
+  have s0 := hpre.sNw
+  have sF := hpre.sF
+  have hsp := hpre.sp
+  unfold NoWrap at s0
+  unfold Apart at sF
+  have hs1 : selfOf st1.data = selfOf m := h.rdi
+  have hn1 : nOf st1.data = nOf m := by unfold nOf; rw [hs1, h.sponge 320 (by decide)]
+  have hFA : SpongeAbsorb.F st1.data = F m := by
+    unfold SpongeAbsorb.F
+    rw [h.rsp]
+    unfold Fr
+    exact BitVec.add_sub_cancel _ _
+  obtain ⟨hlt4, heq4, -, -⟩ := hQ
+  have hc0 : SpongeAbsorb.c0Of st1.data = n0Of m := h.rsi
+  have hc1 : SpongeAbsorb.c1Of st1.data = n1Of m := h.rdx
+  have hct : SpongeAbsorb.tagOf st1.data = 4 := h.rcx
+  simp only [hs1, hn1, hc0, hc1, hct, hFA] at hlt4 heq4
+  have hds' : selfOf d = selfOf st1.data := hds.trans hs1.symm
+  have hinp1 : inp st1.data = inp m := Duplex.inp_congr hs1 (fun o h1 h2 => h.sponge o (by omega)) hpre.n4
+  have hn4 := hpre.n4
+  unfold kIn
+  by_cases hn : nOf m < 4
+  · obtain ⟨w0, w1, w2, wc, hf'⟩ := hlt4 hn
+    simp only [hn, ↓reduceIte]
+    have hn' : nOf st1.data < 4 := hn1 ▸ hn
+    rw [SpongeAbsorb.inp_after_lt (m := st1.data) (m' := d) hds' hn'
+      (by rw [hs1, hn1, hdw _ (by omega) (by omega), w0, hc0])
+      (by rw [hs1, hn1, hdw _ (by omega) (by omega), w1, hc1])
+      (by rw [hs1, hn1, hdw _ (by omega) (by omega), w2, hct])
+      (by rw [hs1, hn1, hdw _ (by omega) (by omega), wc])
+      (fun o h1 h2 => by
+        rw [hs1, hdw _ h1 (by rw [hn1] at h2; omega), hf'.word fun i hi => by rw [hn1] at h2; range_omega]),
+      hc0, hc1, hct]
+    exact SpongeAbsorb.inpAbs_congr hs1 (fun o h1 h2 => h.sponge o (by omega)) hn _ _ _
+  · have hn' : nOf m = 4 := by omega
+    obtain ⟨hl, w0, w1, w2, wc⟩ := heq4 hn'
+    simp only [hn, ↓reduceIte]
+    rw [SpongeAbsorb.inp_after_eq (m := st1.data) (m' := d) hds'
+      (fun j hj => by rw [hs1, hdw _ (by omega) (by omega), hl j hj, hinp1])
+      (by rw [hs1, hdw _ (by omega) (by omega), w0, hc0])
+      (by rw [hs1, hdw _ (by omega) (by omega), w1, hc1])
+      (by rw [hs1, hdw _ (by omega) (by omega), w2, hct])
+      (by rw [hs1, hdw _ (by omega) (by omega), wc]), hc0, hc1, hct]
+    unfold SpongeAbsorb.inpAbs4 SpongeAbsorb.inWAbs4
+    rw [hinp1]
+
+theorem atB_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 : MachineState} (h : AtAbs k m st1)
+    {st2 : MachineState} (hpc2 : st2.pc = Host.addrOf (k + 24)) (hsp2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (hQ : SpongeAbsorb.Post st1.data st2.data) : AtB k m st2 := by
+  obtain ⟨hFr, hF⟩ := fr_nat hpre
+  have s0 := hpre.sNw
+  have f0 := hpre.fNw
+  have sF := hpre.sF
+  have hsp := hpre.sp
+  unfold NoWrap at s0 f0
+  unfold Apart at sF
+  have hs1 : selfOf st1.data = selfOf m := h.rdi
+  have hn1 : nOf st1.data = nOf m := by unfold nOf; rw [hs1, h.sponge 320 (by decide)]
+  have hFA : SpongeAbsorb.F st1.data = F m := by
+    unfold SpongeAbsorb.F
+    rw [h.rsp]
+    unfold Fr
+    exact BitVec.add_sub_cancel _ _
+  have hinp := inpOk_of hpre h hQ
+  have hn4 := hpre.n4
+  obtain ⟨hlt4, heq4, hfA, hsvA⟩ := hQ
+  simp only [hs1, hn1, hFA] at hlt4 heq4 hfA
+  have hk1 := h.kptm
+  refine ⟨hpc2, h.bits, h.lt, hsp2.trans (by rw [h.rsp]), (hsvA.1 .r14 rfl).trans h.r14,
+    (hsvA.1 .rbx rfl).trans h.rbx, fun q hq => ?_, hinp, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hk1.trans hsvA.2.1,
+    hsvA.2.2.trans h.df⟩
+  · have hcs : calleeSaved q = true := by
+      simp only [kept4, List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with rfl | rfl | rfl | rfl <;> rfl
+    exact (hsvA.1 q hcs).trans (h.kept q hq)
+  · by_cases hn : nOf m < 4
+    · obtain ⟨-, -, -, wc, -⟩ := hlt4 hn
+      rw [wc, BitVec.toNat_ofNat]
+      omega
+    · obtain ⟨-, -, -, -, wc⟩ := heq4 (by omega)
+      rw [wc]
+      decide
+  · rw [hfA.word fun i hi => by range_omega]; exact h.off
+  · rw [hfA _ fun h => by revert h; range_omega]; exact h.chk
+  · rw [hfA.word fun i hi => by range_omega]; exact h.rbxS
+  · rw [hfA.word fun i hi => by range_omega]; exact h.r14S
+  · rw [hfA.word fun i hi => by range_omega]; exact h.retS
+  · refine (h.frame.trans hfA).mono fun p hp => ?_
+    rcases hp with (hp | hp) | (hp | hp)
+    · exact .inl (hp.widen (by omega) hpre.sNw (by omega))
+    · exact .inr ((show InRange (F m + BitVec.ofNat 64 968) 32 p from hp).widen (by omega) (hpre.fNw.mono (by omega))
+        (by omega))
+    · exact .inl (hp.mono (by omega))
+    · exact .inr (hp.mono (by omega))
+
+theorem absStep (hab : Spec (Labels.label absL) SpongeAbsorb.Pre SpongeAbsorb.Post) {k : Nat} {m : MachineData}
+    (hpre : Pre m) (st1 : MachineState) (h : AtAbs k m st1) {R : MachineState → Prop}
+    (cont : ∀ st2, AtB k m st2 → Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st1 :=
+  call_leaf (env := Env.ofMachine st1.data [] (fun _ => 0) 0) (k := k) (i := 24) ⟨h.pc, h.ret⟩ hab (absPre hpre h)
+    fun st2 hpc2 hsp2 hQ => cont st2 (atB_of hpre h hpc2 hsp2 hQ)
+
 end
 
 end

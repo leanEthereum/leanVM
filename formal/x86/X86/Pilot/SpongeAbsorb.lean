@@ -83,7 +83,7 @@ theorem inp_after_lt {m m' : MachineData} (hs : selfOf m' = selfOf m) (hn : nOf 
     (h1 : word m'.dmem (selfOf m + BitVec.ofNat 64 (232 + 24 * nOf m)) = c1Of m)
     (h2 : word m'.dmem (selfOf m + BitVec.ofNat 64 (240 + 24 * nOf m)) = tagOf m)
     (hc : word m'.dmem (selfOf m + BitVec.ofNat 64 320) = BitVec.ofNat 64 (nOf m + 1))
-    (hw : ∀ o, o + 8 ≤ 224 + 24 * nOf m →
+    (hw : ∀ o, 24 ≤ o → o + 8 ≤ 224 + 24 * nOf m →
       word m'.dmem (selfOf m + BitVec.ofNat 64 o) = word m.dmem (selfOf m + BitVec.ofNat 64 o)) :
     inp m' = inpAbs m (c0Of m) (c1Of m) (tagOf m) := by
   have hn' : nOf m' = nOf m + 1 := by
@@ -100,7 +100,7 @@ theorem inp_after_lt {m m' : MachineData} (hs : selfOf m' = selfOf m) (hn : nOf 
     by_cases hlt : j.val / 4 < nOf m
     · simp only [show j.val / 4 < nOf m + 1 by omega, hlt, ↓reduceIte]
       unfold Duplex.pend
-      rw [hs, hw _ (by omega), hw _ (by omega), hw _ (by omega)]
+      rw [hs, hw _ (by omega) (by omega), hw _ (by omega) (by omega), hw _ (by omega) (by omega)]
     · by_cases heq : j.val / 4 = nOf m
       · rw [heq]
         simp only [Nat.lt_add_one, Nat.lt_irrefl, ↓reduceIte]
@@ -110,7 +110,7 @@ theorem inp_after_lt {m m' : MachineData} (hs : selfOf m' = selfOf m) (hn : nOf 
           h0, h1, h2]
       · simp only [show ¬j.val / 4 < nOf m + 1 by omega, hlt, heq, ↓reduceIte]
   · simp only [h16, ↓reduceIte]
-    rw [hs, hw _ (by omega)]
+    rw [hs, hw _ (by omega) (by omega)]
 
 /-- Lane `j` of `duplex`'s input after `absorb` of `(v0, v1)` with tag `vt` at four pending: the duplexed state, the
 entry first. -/
