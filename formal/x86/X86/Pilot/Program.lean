@@ -117,6 +117,7 @@ public import X86.Pilot.LiftSpec
 public import X86.Pilot.KWordAt
 public import X86.Pilot.Unpack
 public import X86.Pilot.NC33Spec
+public import X86.Pilot.LeavesSpec
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -997,6 +998,20 @@ theorem foldTask [Host] (h : Host.prog = X86.Code.prog) :
       Spec.at_entry (X86.Code.F.Mul_base_unreduced.placed h) X86.Code.F.Mul_base_unreduced.entry_at
         (mulBaseUnreducedS h),
       Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h)⟩
+
+/-- `stable_lean_vm_core::leaf::Formula::leaves`: its contract at its address in the program, `partial::<F64>`'s,
+`mul_base_unreduced`'s (with its frame), `Acc8::reduce`'s, `field::g_pow`'s, `[u128; 2]::try_map`'s and `memcpy`'s
+contracts discharged. -/
+theorem leaves [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Leaves.offset) LeavesModel.Pre LeavesModel.Post :=
+  LeavesSpec.spec (X86.Code.F.Leaves.placed h)
+    (Spec.at_entry (X86.Code.F.Multilinear_partial.placed h) X86.Code.F.Multilinear_partial.entry_at (partialF64 h))
+    (Spec.at_entry (X86.Code.F.Mul_base_unreduced.placed h) X86.Code.F.Mul_base_unreduced.entry_at
+      (mulBaseUnreducedS h))
+    (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
+    (Spec.at_entry (X86.Code.F.Field_g_pow.placed h) X86.Code.F.Field_g_pow.entry_at (fieldGPow h))
+    (Spec.at_entry (X86.Code.F.Try_map_2.placed h) X86.Code.F.Try_map_2.entry_at (reduceMap h))
+    (memcpy h)
 
 end
 
