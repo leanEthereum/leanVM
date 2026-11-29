@@ -474,7 +474,7 @@ theorem sim_plumb1 {E : Env} (hE : EnvOk E) (p : Plumb) {st fin : Emit.St} {k : 
           · rename_i b' e' w' hsrc
             simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at hb
             obtain ⟨⟨⟨rfl, rfl⟩, hlt⟩, hk⟩ := hb
-            have := cellIs_mulFpg he ((hs.scope.fa src b' e' true hsrc).2 rfl) (hs.scope.holdsGp hE hk)
+            have := cellIs_mulFpg he ((hs.scope.fa src b' e' true hsrc).2 (Or.inl rfl)) (hs.scope.holdsGp hE hk)
             rwa [Nat.sub_eq, Nat.add_sub_cancel' (Nat.le_of_lt hlt)] at this
           · exact absurd hb (by simp)
       refine ⟨k', by omega, ?_, by show (put _ (need true 19 st)).chain = []; rw [put_chain]; exact hc⟩
@@ -730,13 +730,14 @@ theorem keeps_sc_hintW (loc : Trie ℕ) (h : Core.Hint) (st : Emit.St) : (hintW 
 
 /-- A frame address filed: its base holds the frame pointer. -/
 theorem ScopeHolds.fileFa {E : Env} {st : Emit.St} (h : ScopeHolds E st.sc) {p fpc r0 : ℕ}
-    (hb : CellIs E.L E.fp fpc (.fpg 0)) : ScopeHolds E (fileFa p fpc r0 st).sc := by
+    (hb : CellIs E.L E.fp fpc (.fpg 0)) (hP : E.Q → CellIs E.L E.fp p (.fpg r0)) :
+    ScopeHolds E (fileFa p fpc r0 st).sc := by
   have hnew : ScopeHolds E { st.sc with fa := setF (fpc, r0, false) indexDepth st.sc.fa p } := by
     refine ⟨h.fp, h.avail, h.loads, fun p' b e w h2 ↦ ?_⟩
     have h2' : getF (setF (fpc, r0, false) indexDepth st.sc.fa p) p' = some (b, e, w) := h2
-    rcases getF_setF_cases h2' with ⟨-, he⟩ | h2
+    rcases getF_setF_cases h2' with ⟨rfl, he⟩ | h2
     · cases he
-      exact ⟨hb, fun h ↦ absurd h (by simp)⟩
+      exact ⟨hb, fun h ↦ hP (h.resolve_left Bool.false_ne_true)⟩
     · exact h.fa p' b e w h2
   unfold Emit.fileFa
   split
@@ -758,11 +759,11 @@ theorem Sim.keepsSc {E : Env} {st st' : Emit.St} {k : ℕ} (h : Sim E st k) (hk 
 /-- An atom's step: it holds, and the run is at the state after its instructions, no chain
 pending. -/
 def AtomStep (E : Env) (a : Core.Atom) (t : Emit.St) (k : ℕ) : Prop :=
-  a.Holds E.L.read E.σ ∧ ∃ k' ≤ k, Sim E t k' ∧ t.chain = []
+  atomQ E.Q E.L.read E.σ a ∧ ∃ k' ≤ k, Sim E t k' ∧ t.chain = []
 
 theorem AtomStep.of_put {E : Env} {a : Core.Atom} {i : EInstr} {st : Emit.St} {k k' : ℕ} (hk : k = k' + 1)
     (ha : a.Holds E.L.read E.σ) (hs : Sim E (put i st) k') (hc : st.chain = []) : AtomStep E a (put i st) k :=
-  ⟨ha, k', by omega, hs, by rw [put_chain, hc]⟩
+  ⟨atomQ_of_holds ha, k', by omega, hs, by rw [put_chain, hc]⟩
 
 theorem perm3_refl (a b c : ℕ) : perm3 a b c a b c = true := by simp [perm3]
 
@@ -777,13 +778,12 @@ theorem outCellsOf_count {n : ℕ} {oc : KeccakOutputCells} (h : outCellsOf n = 
   · cases h; exact (Nat.eq_of_beq_eq_true h1).symm
 
 /-- **An atom's instructions**, its plumbing done, no chain pending: the atom holds and the run
-passes them. A frame address's and a folded load's relations read the frame addresses' words,
-which `hP` gives (`Env`'s deferred facts, `blockSim_cons_fa`). -/
+passes them, its relation guarded as `atomQ E.Q`. A folded load reads its frame address's word from
+the scope (`ScopeHolds.fa` under `E.Q`); a frame address's own word is `hPa`, which the deferral
+gives (`blockSim_cons_fa`). -/
 theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin : Emit.St} {k : ℕ}
     (hs : Sim E st k) (hc : st.chain = []) (hag : Agrees E fin) (hg : Grows (emitAtom E.X E.loc s a st) fin)
-    (hP : (∃ d p off, a = .load d p off) → ∀ p b e w, getF st.sc.fa p = some (b, e, w) →
-      CellIs E.L E.fp p (.fpg e))
-    (hPa : ∀ p run r0 rs, a = .frameAddr p run → cellsOf E.loc run = r0 :: rs →
+    (hPa : ∀ p run r0 rs, a = .frameAddr p run → cellsOf E.loc run = r0 :: rs → E.Q →
       CellIs E.L E.fp (cellOf E.loc p) (.fpg r0)) :
     AtomStep E a (emitAtom E.X E.loc s a st) k := by
   cases a with
@@ -860,7 +860,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
     cases hf1 : Nat.beq s.form 1 <;> simp only [hf1, Bool.cond_true, Bool.cond_false] at hg ⊢
     · cases hf2 : Nat.beq s.form 2 <;> simp only [hf2, Bool.cond_true, Bool.cond_false] at hg ⊢
       · obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg hs hc
-        exact AtomStep.of_put rfl (holds_load he) hs' hc
+        exact ⟨fun _ ↦ holds_load he, k', by omega, hs', (put_chain _ _).trans hc⟩
       · cases hfa : getF st.sc.fa (cellOf E.loc p) with
         | none =>
           rw [hfa] at hg
@@ -870,8 +870,8 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
           rw [hfa] at hg
           dsimp only at hg ⊢
           obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg hs hc
-          refine AtomStep.of_put rfl ?_ hs' hc
-          have hpv := hP ⟨d, p, off, rfl⟩ _ _ _ _ hfa
+          refine ⟨fun hQ ↦ ?_, k', by omega, hs', (put_chain _ _).trans hc⟩
+          have hpv := (hs.scope.fa _ _ _ _ hfa).2 (Or.inr hQ)
           have hb := (hs.scope.fa _ _ _ _ hfa).1
           obtain ⟨pv, v3, hpr, hpK, h3, hrd⟩ := he
           obtain rfl := Option.some.inj (hpr.symm.trans hb)
@@ -887,7 +887,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
           exact hrd
     · have hb := need_true hag hg
       rw [hb]
-      refine ⟨?_, k, le_rfl, hs, hc⟩
+      refine ⟨fun _ ↦ ?_, k, le_rfl, hs, hc⟩
       unfold availLoad at hb
       split at hb
       · rename_i l hl
@@ -965,9 +965,9 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
       rw [hb]
       simp only [Bool.cond_true]
       simp only [Bool.and_eq_true] at hb
-      have hpv := hPa p run r0 rs rfl hR
-      refine ⟨?_, k, le_rfl, hs.keepsSc (keeps_fileFa _ _ _ _) (hs.scope.fileFa (hs.scope.fpOk hE hb.1)),
-        (keeps_fileFa _ _ _ _).2.2.2.trans hc⟩
+      refine ⟨fun hQ ↦ ?_, k, le_rfl, hs.keepsSc (keeps_fileFa _ _ _ _)
+        (hs.scope.fileFa (hs.scope.fpOk hE hb.1) (hPa p run r0 rs rfl hR)), (keeps_fileFa _ _ _ _).2.2.2.trans hc⟩
+      have hpv := hPa p run r0 rs rfl hR hQ
       have hrun : ∀ k (hk : k < run.length), cellOf E.loc run[k] = r0 + k := by
         have := hb.2
         rw [← hR, runCells_cellsOf] at this
@@ -991,9 +991,8 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
 
 /-! ## An atom statement -/
 
-/-- An atom whose relation reads no frame address's word: not `frameAddr`, not a load (which
-may be folded through one). -/
-def PlainAtom (a : Core.Atom) : Prop := (∀ p run, a ≠ .frameAddr p run) ∧ ∀ d p off, a ≠ .load d p off
+/-- An atom other than a frame address, whose word the block may write later. -/
+def PlainAtom (a : Core.Atom) : Prop := (∀ p run, a ≠ .frameAddr p run) ∧ True
 
 /-- The atom statement's emitter run: its site popped, its plumbing, its instructions. -/
 theorem S_atom {E : Env} {a : Core.Atom} {st : Emit.St} (h : (st.chain.isEmpty && !st.tail) = true) :
@@ -1002,9 +1001,10 @@ theorem S_atom {E : Env} {a : Core.Atom} {st : Emit.St} (h : (st.chain.isEmpty &
   rw [need_eq h]
   rfl
 
-/-- **An atom statement's claim**, for an atom whose relation reads no frame address. -/
-theorem stmtSim_atom {E : Env} (hE : EnvOk E) {Kn Q : Prop} {a : Core.Atom} (ha : PlainAtom a) :
-    StmtSim E Kn Q (.atom a) := by
+/-- **An atom statement's claim**, for an atom other than a frame address (a load folded through
+one reads the scope's promise, `ScopeHolds.fa` under `E.Q`). -/
+theorem stmtSim_atom {E : Env} (hE : EnvOk E) {Kn : Prop} {a : Core.Atom} (ha : PlainAtom a) :
+    StmtSim E Kn (.atom a) := by
   intro st k _ hs hag N hN
   have hb : (st.chain.isEmpty && !st.tail) = true :=
     need_true hag (grows_emitS E.X E.loc E.fs E.np (.atom a) _)
@@ -1017,8 +1017,8 @@ theorem stmtSim_atom {E : Env} (hE : EnvOk E) {Kn Q : Prop} {a : Core.Atom} (ha 
   have hc0 : (pop st).2.chain = [] := (keeps_pop st).2.2.2.trans hc
   obtain ⟨k1, hk1, hs1, hc1⟩ := sim_plumbs hE (pop st).1.pre hs0 hc0 hag (grows_emitAtom _ _ _ _ _)
   obtain ⟨hh, k2, hk2, hs2, -⟩ := sim_emitAtom hE (pop st).1 a hs1 hc1 hag (Grows.refl _)
-    (fun ⟨d, p, off, h⟩ ↦ absurd h (ha.2 d p off)) (fun p run _ _ h ↦ absurd h (ha.1 p run))
-  exact ⟨atomQ_of_holds hh, hN k2 hs2⟩
+    (fun p run _ _ h ↦ absurd h (ha.1 p run))
+  exact ⟨hh, hN k2 hs2⟩
 
 /-! ## The final state agrees -/
 
