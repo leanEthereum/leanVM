@@ -439,7 +439,7 @@ theorem layQ_step (hr : r.Ok) :
   -- `verify_keccak`'s cursors
   obtain ⟨p, τ, e5, e6, hτ9, hτ28, hroom⟩ := vkQ_all hr I hI σI bufsI kidsI hIt
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
+  have hfs := hr.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   obtain ⟨h35, h49, hcur⟩ := vk_curs (fun _ _ _ h ↦ Res.KidRel.rel h) hτ9 hτ28 e6 vk_body hb
   have hL : (s + 1) * (84 + 2 * (τ - 3)) ≤ 12 * (84 + 2 * (τ - 3)) := Nat.mul_le_mul_right _ (by omega)

@@ -166,7 +166,7 @@ theorem csQ_step (hr : r.Ok) :
       have hc'n := List.mem_range.mp hc'
       -- the body at its own valuation
       obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-      have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
+      have hfs := hr.fs_pos
       obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
       obtain ⟨fn0, hf0, -, hbody0⟩ := termFound
       obtain rfl : fn0 = fn% «check_opening_terminal» := Option.some.inj (hf0.symm.trans VerifySub.find_term)

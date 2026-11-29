@@ -77,7 +77,7 @@ theorem loop_term {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreP
   rw [hIt] at hv
   obtain ⟨-, e, he, hs, -⟩ := progOk_guest.loop f _ hf hl
   have hT : r.T.total r.fs ≤ 2 ^ 28 := hr.total.trans (Nat.pow_le_pow_right (by norm_num) hr.log28)
-  have hfs : ∀ g, 1 ≤ r.fs g := hr.fs_pos
+  have hfs := hr.fs_pos
   have hroot : CtrOk coreProgram r.fs (r.T.total r.fs + 1) r.T := by
     intro g σ' _ _ fn' hT' hg hl'
     have := (progOk_guest.loop g fn' hg hl').1

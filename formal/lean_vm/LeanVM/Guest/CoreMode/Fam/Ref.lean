@@ -16,8 +16,8 @@ public import LeanVM.Guest.CoreData
 
 `Ref`: the frame sizes `fs`, callee headers `H`, frame cells `C` and value cells `cert` of a
 placement, `main`'s header `hdr`, a tree `T`, and a memory `img`. `Ref.Ok`: `T` is `main`'s, honest
-on some reader (`HonestAt`: valid, placed, its frames' cells consistent), every frame has a word past
-its header, and `img`, of at most `2^28` words, covers the honest writes (`Covers`), so `T` is valid
+on some reader (`HonestAt`: valid, placed, its frames' cells consistent), every function's frame has
+its two header words, and `img`, of at most `2^28` words, covers the honest writes (`Covers`), so `T` is valid
 on it (`Covers.valid`) and every frame cell reads back there.
 
 The families' soundness is stated at the honest instances of such a run (`honestInsts`). The back
@@ -53,8 +53,8 @@ structure Ref.Ok (r : Ref) : Prop where
   honest : ∃ rd, HonestAt coreProgram r.fs r.H r.C r.hdr r.T r.cert rd [] []
   /-- The memory covers the honest writes. -/
   covers : Covers coreProgram r.fs r.H r.C r.hdr r.T r.img
-  /-- Every frame has its two header words. -/
-  fs2 : ∀ f, 2 ≤ r.fs f
+  /-- Every function's frame has its two header words. -/
+  fs2 : ∀ f fn, coreProgram.find? f = some fn → 2 ≤ r.fs f
   /-- The words allocated are words of the memory. -/
   total : r.T.total r.fs ≤ 2 ^ r.κ
   /-- The memory has at least `2^23` words. -/
@@ -81,8 +81,9 @@ theorem valid : r.T.Valid coreProgram r.img.read [] [] := by
 /-- The memory has fewer than `2^64` words. -/
 theorem lt_64 : r.κ < 64 := by have := hr.log28; omega
 
-/-- Every frame has a word. -/
-theorem fs_pos (f : String) : 1 ≤ r.fs f := le_trans (by norm_num) (hr.fs2 f)
+/-- Every function's frame has a word. -/
+theorem fs_pos : ∀ f fn, coreProgram.find? f = some fn → 1 ≤ r.fs f :=
+  fun f fn hf ↦ le_trans (by norm_num) (hr.fs2 f fn hf)
 
 /-- **A node's parameter reads back** in its frame's cell `2 + k`. -/
 theorem param_read {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : String} {σ : Val}

@@ -28,7 +28,7 @@ theorem loop_ctr_lt (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r
     ∃ j < n, σ (.n 0) = gen ^ j := by
   obtain ⟨rd, hH⟩ := hr.honest
   have hκ := hr.log28
-  have hfs : ∀ g, 1 ≤ r.fs g := hr.fs_pos
+  have hfs := hr.fs_pos
   have hroot : Res.CtrOk coreProgram r.fs (r.T.total r.fs + 1) r.T := by
     intro f' σ' _ _ fn' hT' hg hl'
     have := (progOk_guest.loop f' fn' hg hl').1
