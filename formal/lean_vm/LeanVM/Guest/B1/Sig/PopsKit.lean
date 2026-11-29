@@ -20,7 +20,7 @@ import LeanVM.Guest.StmtsAppend
 * `SameStreams.refl`, `.symm`, `.trans`, `sameStreams_flatMap_split`: stream-by-stream equality.
 -/
 
-namespace LeanVM.Guest.Memory
+namespace LeanVM.Core.Memory
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Sig
 
@@ -31,16 +31,16 @@ variable {rd : Reader}
 /-! ## Outcomes -/
 
 /-- The events of an outcome. -/
-def _root_.LeanVM.Core.Memory.Out.evList : Out → List Ev
+def Out.evList : Out → List Ev
   | .fall es => es
   | .ret es _ => es
   | .stuck => []
 
-theorem _root_.LeanVM.Core.Memory.Out.mem_evList_pre {e : Ev} (es : List Ev) : ∀ (o : Out), e ∈ (o.pre es).evList → e ∈ es ∨ e ∈ o.evList
+theorem Out.mem_evList_pre {e : Ev} (es : List Ev) : ∀ (o : Out), e ∈ (o.pre es).evList → e ∈ es ∨ e ∈ o.evList
   | .fall _, h | .ret _ _, h => by simpa [Out.pre, Out.evList] using h
   | .stuck, h => by simp [Out.pre, Out.evList] at h
 
-theorem _root_.LeanVM.Core.Memory.Out.mem_evList_seq {e : Ev} (k : Out) : ∀ (o : Out), e ∈ (o.seq k).evList → e ∈ o.evList ∨ e ∈ k.evList
+theorem Out.mem_evList_seq {e : Ev} (k : Out) : ∀ (o : Out), e ∈ (o.seq k).evList → e ∈ o.evList ∨ e ∈ k.evList
   | .fall es, h => by
       simp only [Out.seq] at h
       rcases Out.mem_evList_pre es k h with h | h
@@ -169,23 +169,23 @@ end Congr
 section Rename
 
 /-- An event's values renamed. -/
-def _root_.LeanVM.Core.Memory.Ev.rename (r : V → V) : Ev → Ev
+def Ev.rename (r : V → V) : Ev → Ev
   | .atom a => .atom (a.rename r)
   | .inK c => .inK (r c)
   | .call f args rets => .call f (args.map r) (rets.map r)
   | .skip f args => .skip f (args.map r)
 
 /-- An outcome's values renamed. -/
-def _root_.LeanVM.Core.Memory.Out.rename (r : V → V) : Out → Out
+def Out.rename (r : V → V) : Out → Out
   | .fall es => .fall (es.map (Ev.rename r))
   | .ret es vs => .ret (es.map (Ev.rename r)) (vs.map r)
   | .stuck => .stuck
 
-theorem _root_.LeanVM.Core.Memory.Out.rename_pre (r : V → V) (es : List Ev) : ∀ (o : Out),
+theorem Out.rename_pre (r : V → V) (es : List Ev) : ∀ (o : Out),
     (o.pre es).rename r = (o.rename r).pre (es.map (Ev.rename r))
   | .fall _ | .ret _ _ | .stuck => by simp [Out.pre, Out.rename]
 
-theorem _root_.LeanVM.Core.Memory.Out.rename_seq (r : V → V) (k : Out) : ∀ (o : Out), (o.seq k).rename r = (o.rename r).seq (k.rename r)
+theorem Out.rename_seq (r : V → V) (k : Out) : ∀ (o : Out), (o.seq k).rename r = (o.rename r).seq (k.rename r)
   | .fall es => by simp only [Out.seq, Out.rename_pre]; rfl
   | .ret _ _ | .stuck => rfl
 
@@ -410,4 +410,4 @@ theorem sameStreams_flatMap_split {α : Type} (A B : α → List Pop)
 end Streams
 
 end
-end LeanVM.Guest.Memory
+end LeanVM.Core.Memory

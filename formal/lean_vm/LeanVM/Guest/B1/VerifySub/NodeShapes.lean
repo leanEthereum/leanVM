@@ -26,7 +26,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 
 @[expose] public section
 

@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Sig.SpWotsT
 
   The layout of `sp_wots`'s groups as a template, written from the guest's structure
-  (`lean_ethereum.py`) with the values numbered uniformly, every chain step taking three fresh
+  (`LeanVM/Guest/Program/`) with the values numbered uniformly, every chain step taking three fresh
   values, and its constants; the guest's numbering is this one with the two values the steps
   without an address constant leave unused removed (`SpWotsLayout`'s `spRen`).
 -/
@@ -41,8 +41,9 @@ read that run.
 * `spDigitPos`, `spDigitsC`: where the encoding digest holds digit `j`, most significant first in
   each byte (`base_2b`, two bits a digit), and the constant arm `k` adds to the encoding (the
   digits' fields `XOR`ed: they are apart);
-* `spL`, `spPre`, `spSlot`, `spProd`, `spEnc`, `spGroupT`: a group's layout base, the run the
-  first group sets, a chain's slots, the group's outputs, a group;
+* `spDg`, `spPad`, `padRun`: the first digit word's cell, the padding run's base, the run;
+* `spN`, `spSlot`, `spProd`, `spEnc`, `spGroupArms`: a group's digits, a chain's slots, the group's
+  outputs, a group's `64` arms;
 * `spTarget`, `spPkC`: `g^128` (`SP_TARGET_SUM`) and `SP_WOTS_PK`.
 -/
 
