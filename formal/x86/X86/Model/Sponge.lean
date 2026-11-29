@@ -41,6 +41,12 @@ def absorb (s : Sponge) (c0 c1 tag : BitVec 64) : Sponge :=
   let s' := if s.pending.length = 4 then duplex s else s
   { s' with pending := s'.pending ++ [(c0, c1, tag)] }
 
+/-- `Sponge::sample`: the ground challenge if one is held, else a duplex's first two lanes. -/
+def sample (s : Sponge) : Sponge × (BitVec 64 × BitVec 64) :=
+  match s.ground with
+  | some v => ({ s with ground := none }, v)
+  | none => let s' := duplex s; (s', ((lane s'.state 0).toBitVec, (lane s'.state 1).toBitVec))
+
 end
 
 end X86.Model.Sponge
