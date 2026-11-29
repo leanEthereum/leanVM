@@ -20,7 +20,7 @@ public import LeanVM.Guest.CoreNames
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Core
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

@@ -27,7 +27,7 @@ are fresh (`extraFresh_guest`) and name one value (`extraUses_guest`).
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B2C
 
 @[expose] public section
 
@@ -180,7 +180,7 @@ theorem extraFresh_guest (hdr : E × E) (T : Tree) : ExtraFresh coreProgram fs c
 
 /-- A value an instance's path names is one of its function's body. -/
 theorem uses_events {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {v : V}
-    (hv : v ∈ ((Tree.node f σ bufs kids).events coreProgram).flatMap Ev.uses) :
+    (hv : v ∈ ((Core.Memory.Tree.node f σ bufs kids).events coreProgram).flatMap Ev.uses) :
     ∃ j, idxOf f = some j ∧ v ∈ Stmt.usesList (coreOf j).body := by
   obtain ⟨e, he, hve⟩ := List.mem_flatMap.mp hv
   unfold Tree.events at he
@@ -201,7 +201,7 @@ theorem uses_events {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     · cases he
 
 /-- **Each value a path names at a hint-only index is the one of that index.** -/
-theorem extraUses_guest : ∀ f σ bufs kids, ∀ v ∈ ((Tree.node f σ bufs kids).events coreProgram).flatMap Ev.uses,
+theorem extraUses_guest : ∀ f σ bufs kids, ∀ v ∈ ((Core.Memory.Tree.node f σ bufs kids).events coreProgram).flatMap Ev.uses,
     ∀ c, (refExtra f).lookup v.idx = some c → v = ⟨[], 0, v.idx⟩ := by
   intro f σ bufs kids v hv c hc
   obtain ⟨j, hj, hu⟩ := uses_events hv

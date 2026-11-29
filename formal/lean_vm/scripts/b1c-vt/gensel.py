@@ -98,10 +98,10 @@ def vtBstNames : List String := (List.range 34).map (lName "block_selector_tab")
 def vtSelE (w _t : ℕ) : ℕ := w + 1
 
 /-- A table block's running sum and copy. -/
-def vtSelTail (w : ℕ) : Option ℕ → List Stmt
-  | none => [.atom (.copy (.n (w + 3)) (.n (w + 1)))]
-  | some p => [.atom (.add (.n (w + 3)) (.n p) (.n (w + 1))),
-      .atom (.copy (.n (w + 4)) (.n (w + 1)))]
+def vtSelTail (w t : ℕ) : Option ℕ → List Stmt
+  | none => [.atom (.copy (.n (vtSelE w t + 2)) (.n (vtSelE w t)))]
+  | some p => [.atom (.add (.n (vtSelE w t + 2)) (.n p) (.n (vtSelE w t))),
+      .atom (.copy (.n (vtSelE w t + 3)) (.n (vtSelE w t)))]
 
 /-- A table block's statements. -/
 def vtSelT (w b t : ℕ) (prev : Option ℕ) : List Stmt :=

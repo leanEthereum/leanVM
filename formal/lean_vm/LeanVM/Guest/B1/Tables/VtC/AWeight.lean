@@ -209,7 +209,7 @@ theorem verify_tables_completeAtTBWR {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest}
     refine ⟨fun s hs ↦ ?_, fp + fs "verify_tables", rfl, (Main.memL_append.mp hL).2, ?_, (hvals fp rd hlow hL).1⟩
     swap
     · have e := congrArg (fun l ↦ l[3]?) (hrun fp rd hlow hL).2.2.2.1
-      rw [show (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map Prod.fst =
+      rw [show (vtPre.filterMap LeanVM.Core.Memory.Stmt.allocSz).map Prod.fst =
         vtAllocVars.map V.n from vt_allocs] at e
       simp only [List.map_map, List.getElem?_map] at e
       rw [show vtAllocVars[3]? = some 37 from rfl,

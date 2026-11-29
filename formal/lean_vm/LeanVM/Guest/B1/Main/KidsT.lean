@@ -206,8 +206,8 @@ theorem relAtInWT_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : 
       | nil => exact Or.inr rfl
       | cons _ _ => exact hkv.elim
   obtain ⟨hbb, hkpos⟩ := kidPos_not_loop (fs := fs) (fp := fp) (bufs := allocs σ es) hl'
-  have hblk : (Memory.Tree.node f σ (allocs σ es) ks).block fs P.loop = fs f := by rw [block_node, hbb]
-  have hdata : ∀ i, (Memory.Tree.node f σ (allocs σ es) ks).Data P fs cert (fp, fp + fs f) i ↔
+  have hblk : (Core.Memory.Tree.node f σ (allocs σ es) ks).block fs P.loop = fs f := by rw [block_node, hbb]
+  have hdata : ∀ i, (Core.Memory.Tree.node f σ (allocs σ es) ks).Data P fs cert (fp, fp + fs f) i ↔
       ownData cert fp (fp + fs f) f (allocs σ es) es i ∨
         Tree.DataKids P fs cert (basesC (fp + fs f + (allocs σ es).sum) (ks.map (Tree.sz fs P.loop)))
           ks i := by
@@ -296,7 +296,7 @@ theorem relAtInWT_of_walk_loop (hP : P.Wf) {R D Dk Rt Dt : ℕ → Prop} {fp c B
     rw [hns, kidPos_loop hl, map_sz_fst, hks]
   have hlen : (basesC (c + (allocs σ es).sum) (ks.map (Tree.sz fs P.loop))).length = ks.length := by
     rw [length_basesC, List.length_map]
-  have hdata : ∀ i, (Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i ↔
+  have hdata : ∀ i, (Core.Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i ↔
       ownData cert fp c f (allocs σ es) es i ∨
         Tree.DataKids P fs cert (basesC (c + (allocs σ es).sum) (ks.map (Tree.sz fs P.loop))) ks i ∨
         k.Data P fs cert (fp + fs f, c + (allocs σ es).sum + N) i := by
@@ -319,13 +319,13 @@ theorem relAtInWT_of_walk_loop (hP : P.Wf) {R D Dk Rt Dt : ℕ → Prop} {fp c B
   · rw [total_node, totalKids_eq_sum, List.map_append, List.sum_append, hks]
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, hkt]
     omega
-  · have hDk : ∀ i, Dk i → (Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
+  · have hDk : ∀ i, Dk i → (Core.Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
       fun i h => (hkd i h).elim (fun h => h.elim) fun h => (hdata i).mpr (Or.inr (Or.inl h))
     have hDt : ∀ i, ct.taken = true ∧ Dt i →
-        (Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
+        (Core.Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
       fun i h => (hdata i).mpr (Or.inr (Or.inr (hkd' h.1 i h.2)))
     have hown : ∀ i, ownData cert fp c f (allocs σ es) es i →
-        (Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
+        (Core.Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
       fun i h => (hdata i).mpr (Or.inl h)
     rw [loadsIn_node, events_node hf hw, hkpos]
     refine ⟨fun A hA => ?_, loadsInKids_append hlen ?_ ?_⟩

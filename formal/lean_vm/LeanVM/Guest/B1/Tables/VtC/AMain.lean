@@ -153,7 +153,7 @@ theorem ownW_length (H : VtHonest) (B : VtBases) : (H.ownW B).length = 122 := by
   simp [VtHonest.ownW, shW_length]
 
 theorem ownB_length (H : VtHonest) (B : VtBases) : (H.ownB B).length = 122 := by
-  simp [VtHonest.ownB, VtHonest.sizes, VtHonest.shSizes, LeanVM.Guest.Memory.length_bases]
+  simp [VtHonest.ownB, VtHonest.sizes, VtHonest.shSizes, LeanVM.Core.Memory.length_bases]
 
 /-- The own buffers' honest words fill their allocations. -/
 theorem ownW_lengths (H : VtHonest) (B : VtBases) : (H.ownW B).map List.length = H.sizes := by

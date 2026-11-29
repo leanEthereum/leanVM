@@ -25,12 +25,12 @@ placed instances, and does not see the temporaries' values (`heapHintAddrs_congr
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
 /-- The words an event's hint writes to the heap. -/
-def Ev.hintAddrs (σ : Val) : Ev → List K
+def _root_.LeanVM.Core.Memory.Ev.hintAddrs (σ : Val) : Ev → List K
   | .atom (.hint h) => match (hintDest? h).bind destHeap? with
     | some (p, off, len) => (List.range len).map fun k => (σ p).limb 0 * addressOfIndex (off + k)
     | none => []
@@ -38,6 +38,15 @@ def Ev.hintAddrs (σ : Val) : Ev → List K
 
 /-- The words a path's hints write to the heap. -/
 def heapHintAddrs (σ : Val) (es : List Ev) : List K := es.flatMap (Ev.hintAddrs σ)
+
+end
+end LeanVM.Guest.Memory
+
+namespace LeanVM.Core.Memory
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Memory
+
+@[expose] public section
 
 variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ)
 
@@ -58,8 +67,19 @@ def Tree.HintsInKids : (ℕ → Prop) → List (ℕ × ℕ) → List Tree → Pr
   | R, p :: ps, k :: ks => k.HintsIn R p ∧ Tree.HintsInKids R ps ks
 end
 
+end
+end LeanVM.Core.Memory
+
+namespace LeanVM.Guest.Memory
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+
+@[expose] public section
+
+variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ)
+
 /-- The heap words an instance's hints write, none for a phantom. -/
-noncomputable def Inst.hintAddrs (I : Inst) : List K :=
+noncomputable def _root_.LeanVM.Core.Memory.Inst.hintAddrs (I : Inst) : List K :=
   match I.t with
   | .node _ σ _ _ => heapHintAddrs σ (I.t.events P)
   | .phantom .. => []
@@ -72,15 +92,15 @@ variable {P fs cert}
 
 theorem hintsIn_node {R : ℕ → Prop} {p : ℕ × ℕ} {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} :
-    (Tree.node f σ bufs kids).HintsIn P fs cert R p ↔
-      (∀ A ∈ heapHintAddrs σ ((Tree.node f σ bufs kids).events P), ∃ i, A = addressOfIndex i ∧
-        ((Tree.node f σ bufs kids).Data P fs cert p i ∨ R i)) ∧
-      Tree.HintsInKids P fs cert (fun i => (Tree.node f σ bufs kids).Data P fs cert p i ∨ R i)
+    (Core.Memory.Tree.node f σ bufs kids).HintsIn P fs cert R p ↔
+      (∀ A ∈ heapHintAddrs σ ((Core.Memory.Tree.node f σ bufs kids).events P), ∃ i, A = addressOfIndex i ∧
+        ((Core.Memory.Tree.node f σ bufs kids).Data P fs cert p i ∨ R i)) ∧
+      Tree.HintsInKids P fs cert (fun i => (Core.Memory.Tree.node f σ bufs kids).Data P fs cert p i ∨ R i)
         (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) kids := by
   rw [Tree.HintsIn]
 
 theorem hintsIn_phantom {R : ℕ → Prop} {p : ℕ × ℕ} {f : String} {σ : Val} :
-    (Tree.phantom f σ).HintsIn P fs cert R p := by
+    (Core.Memory.Tree.phantom f σ).HintsIn P fs cert R p := by
   rw [Tree.HintsIn]; trivial
 
 theorem hintsInKids_cons {R : ℕ → Prop} {p : ℕ × ℕ} {ps : List (ℕ × ℕ)} {k : Tree}
@@ -169,7 +189,7 @@ theorem mem_hintUses {h : Hint} {p : V} {off len : ℕ}
     simp [hintUses, hd _ hp]
 
 /-- **An event's heap hint words do not see what its uses do not**: a hint's pointer is a use. -/
-theorem Ev.hintAddrs_congr {σ σ' : Val} (e : Ev) (h : ∀ v ∈ e.uses, σ' v = σ v) :
+theorem _root_.LeanVM.Core.Memory.Ev.hintAddrs_congr {σ σ' : Val} (e : Ev) (h : ∀ v ∈ e.uses, σ' v = σ v) :
     e.hintAddrs σ' = e.hintAddrs σ := by
   unfold Ev.hintAddrs
   split
