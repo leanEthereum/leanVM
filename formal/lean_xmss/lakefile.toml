@@ -7,11 +7,6 @@ warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
 
-# The statement: definitions and end statements only (`Statement/`).
-[[require]]
-name = "statement"
-path = "../Statement"
-
 # The proofs shared by the projects: the random-permutation model's indifferentiability and
 # transfers, the duplex lemma.
 [[require]]

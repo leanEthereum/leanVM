@@ -1,0 +1,216 @@
+# leanVM's proof system: the verifier, the honest prover, and their knowledge soundness and
+# completeness in the random-permutation model, for executions of leanISA programs (`isa`).
+name = "snark"
+version = "0.1.0"
+defaultTargets = ["SnarkStatement", "SnarkProofs"]
+# Tests are `#guard`s and `example`s checked while the test library compiles.
+testDriver = "SnarkTests"
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+
+# The machine (`Statement/LeanIsa.lean`, the executor `Statement/Prover/Execute.lean`).
+[[require]]
+name = "isa"
+path = "../isa"
+
+# The shared base: Keccak-256, the random-permutation model, the fields, the duplex sponge.
+[[require]]
+name = "common"
+path = "../common"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+# Clean's last main commit on this toolchain before `ProverData` became a structure (f3abad7c);
+# from d7b65e4a its `Vector.get_eq_getElem` also clashes with Batteries' (imported through CompPoly).
+# Older Clean, before its bus API changed (0d764091, b4af9072), no longer builds on this Mathlib.
+[[require]]
+name = "Clean"
+git = "https://github.com/Verified-zkEVM/clean"
+rev = "b41c196b10cf0f389d2badf5e19e1435e78e6d98"
+
+# Root requirements take precedence over inherited manifests. Mathlib stays on the release
+# matching the toolchain.
+[[require]]
+name = "Arklib"
+git = "https://github.com/Verified-zkEVM/ArkLib"
+rev = "608f550b89b881cc1c9c6c32825fcc61b53c96ab"
+
+# Native probability carriers and the free monads used by Protocol oracle computations.
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio"
+rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+
+# The statement: definitions and end statements only, importing no proof.
+[[lean_lib]]
+name = "SnarkStatement"
+globs = [
+  "Statement.CostMachine",
+  "Statement.LeanVm",
+  "Statement.LeanVmVerifier",
+  "Statement.Prover.Bus",
+  "Statement.Prover.Columns",
+  "Statement.Prover.Gkr",
+  "Statement.Prover.Keccak",
+  "Statement.Prover.KeccakLayer",
+  "Statement.Prover.KeccakTables",
+  "Statement.Prover.Mle",
+  "Statement.Prover.Ntt",
+  "Statement.Prover.Prove",
+  "Statement.Prover.Run",
+  "Statement.Prover.Script",
+  "Statement.Prover.Table",
+  "Statement.Prover.Whir",
+  "Statement.Prover.Witness",
+  "Statement.Verifier.Bus",
+  "Statement.Verifier.Keccak",
+  "Statement.Verifier.Layout",
+  "Statement.Verifier.Lib",
+  "Statement.Verifier.Multilinear",
+  "Statement.Verifier.RingSwitch",
+  "Statement.Verifier.Whir",
+]
+
+[[lean_lib]]
+name = "SnarkProofs"
+globs = [
+  "LeanVM.Arithmetization.+",
+  "LeanVM.Cli.Common",
+  "LeanVM.Cli.Execute",
+  "LeanVM.Cli.FastBytecode",
+  "LeanVM.Cli.WireRead",
+  "LeanVM.Cost.AS.+",
+  "LeanVM.Cost.Bounds.Basic",
+  "LeanVM.Cost.Bounds.FastPath",
+  "LeanVM.Cost.Bounds.FieldLib",
+  "LeanVM.Cost.Bounds.Layout",
+  "LeanVM.Cost.Bounds.Leaves",
+  "LeanVM.Cost.Bounds.ListLib",
+  "LeanVM.Cost.Bounds.Replay",
+  "LeanVM.Cost.Bounds.Runner",
+  "LeanVM.Cost.Bounds.Sizes.+",
+  "LeanVM.Cost.Bounds.SortedMap",
+  "LeanVM.Cost.Bounds.Step",
+  "LeanVM.Cost.Bounds.Transcript",
+  "LeanVM.Cost.Bounds.TranscriptReplay",
+  "LeanVM.Cost.CompPolyLib",
+  "LeanVM.Cost.Compiler",
+  "LeanVM.Cost.Efficient",
+  "LeanVM.Cost.Encoding",
+  "LeanVM.Cost.Extractor.+",
+  "LeanVM.Cost.ExtractorProgram",
+  "LeanVM.Cost.FastLib",
+  "LeanVM.Cost.FieldMul",
+  "LeanVM.Cost.Fold",
+  "LeanVM.Cost.InitLib",
+  "LeanVM.Cost.KnowledgeExtractor",
+  "LeanVM.Cost.Library",
+  "LeanVM.Cost.Machine",
+  "LeanVM.Cost.Prices",
+  "LeanVM.Cost.Rules",
+  "LeanVM.Cost.Spec",
+  "LeanVM.Facts.Verifier",
+  "LeanVM.Parameters.CleanField",
+  "LeanVM.Parameters.Whir",
+  "LeanVM.Protocol.+",
+  "LeanVM.Prover.Advice",
+  "LeanVM.Prover.Assemble",
+  "LeanVM.Prover.Corr",
+  "LeanVM.Prover.ExecuteCompleteX",
+  "LeanVM.Prover.Fast.Arith",
+  "LeanVM.Prover.Fast.Copy",
+  "LeanVM.Prover.Fast.Prover",
+  "LeanVM.Prover.Fast.Sponge",
+  "LeanVM.Prover.Fast.Verifier",
+  "LeanVM.Prover.Keccak.+",
+  "LeanVM.Prover.Mle",
+  "LeanVM.Prover.Ntt",
+  "LeanVM.Prover.Refine",
+  "LeanVM.Prover.Sumcheck",
+  "LeanVM.Prover.WhirTables",
+  "LeanVM.Prover.Witness",
+  "LeanVM.ToMathlib.+",
+  "LeanVM.Wire.+",
+]
+
+[[lean_lib]]
+# Tests deliberately load full module bodies for kernel evaluation and axiom inspection.
+name = "SnarkTests"
+srcDir = "tests"
+globs = [
+  "LeanVMTests.Arithmetization.+",
+  "LeanVMTests.Cost.Bounds",
+  "LeanVMTests.Cost.Compiler",
+  "LeanVMTests.Cost.Machine",
+  "LeanVMTests.Cost.Replay",
+  "LeanVMTests.Cost.Samples.*",
+  "LeanVMTests.Parameters.Whir",
+  "LeanVMTests.Protocol.AmbientStacking",
+  "LeanVMTests.Protocol.Bus",
+  "LeanVMTests.Protocol.BusSecurity",
+  "LeanVMTests.Protocol.Compile.+",
+  "LeanVMTests.Protocol.EndToEnd.+",
+  "LeanVMTests.Protocol.GrandProduct",
+  "LeanVMTests.Protocol.GrandProductSecurity",
+  "LeanVMTests.Protocol.LeanIsaComplete",
+  "LeanVMTests.Protocol.Multilinear",
+  "LeanVMTests.Protocol.Rom.+",
+  "LeanVMTests.Protocol.Stacking",
+  "LeanVMTests.Protocol.TableSumcheck",
+  "LeanVMTests.Protocol.Toy",
+  "LeanVMTests.Protocol.Verifier.+",
+  "LeanVMTests.Protocol.Whir.+",
+  "LeanVMTests.Prover.+",
+  "LeanVMTests.Runs",
+  "LeanVMTests.Wire.+",
+]
+allowNonModules = true
+
+# The statement's executor (`LeanVM.Prover.Exec.execute`), compiled, against the Rust interpreter's
+# executions (cli/LeanvmExecute.lean); not a default target.
+[[lean_exe]]
+name = "leanvm-execute"
+root = "LeanvmExecute"
+srcDir = "cli"
+
+# The statement's honest prover (`LeanVM.Prover.prove`), compiled, on a program, its public input
+# and an execution (cli/LeanvmProve.lean): writes the proof in the four-file format; not a
+# default target. scripts/prover-diff.py runs it against the Lean and the Rust verifier.
+[[lean_exe]]
+name = "leanvm-prove"
+root = "LeanvmProve"
+srcDir = "cli"
+
+# The deployed verifier, compiled, on the four proof files of the Rust prover; not a default
+# target. scripts/fuzz-verifier.py runs it against the Rust verifier, and reads the mutation
+# positions of an honest proof from its `--events` mode.
+[[lean_exe]]
+name = "leanvm-verify"
+root = "LeanvmVerify"
+srcDir = "cli"
+
+# The statement's proof wire encoding (`Proof.fromBytes`, `Proof.toBytes`), compiled, on byte files
+# (cli/WireDiff.lean); not a default target. scripts/wire-diff.py runs it against the Rust's
+# `Proof::from_bytes` and `Proof::to_bytes` (scripts/wire-diff).
+[[lean_exe]]
+name = "wire-diff"
+root = "WireDiff"
+srcDir = "cli"

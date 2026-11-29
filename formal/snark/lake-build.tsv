@@ -1,0 +1,3 @@
+# module	wall s	cpu s	peak rss MB	peak anon MB
+LeanVM.Cost.Extractor.Runner	70.0	50.0	1700	400
+LeanVM.Protocol.Keccak.Rmfe	30.0	30.0	6900	5600
