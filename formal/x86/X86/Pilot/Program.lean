@@ -58,6 +58,7 @@ public import X86.Pilot.SkipScalars
 public import X86.Pilot.MerklePaths
 public import X86.Pilot.HashTh
 public import X86.Pilot.HashHasher
+public import X86.Pilot.ClmulLow
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -480,6 +481,11 @@ theorem hashHasher [Host] (h : Host.prog = X86.Code.prog) :
   have hupp := X86.Code.F.Update.placed h
   rw [← Nat.add_zero X86.Code.F.Update.offset, ← hupp.label X86.Code.F.Update.entry_at] at hup
   exact HashHasher.spec (X86.Code.F.Hash_hasher.placed h) (memset h) hup (memcpy h)
+
+/-- `verifier::field::clmul_low`, the low half of a carry-less product: its contract at its address in the program. -/
+theorem clmulLow [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Field_clmul_low.offset) ClmulLow.Pre ClmulLow.Post :=
+  ClmulLow.spec (X86.Code.F.Field_clmul_low.placed h)
 
 end
 
