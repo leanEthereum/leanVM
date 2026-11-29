@@ -58,6 +58,9 @@ abbrev ligColsCap : Nat := guest_const% LIG_LOG_MSG_COLS_CAP
 /-- `YR_LOG_CAP`: the length of `tail_challenges`. -/
 abbrev yrLogCap : Nat := guest_const% YR_LOG_CAP
 
+/-- `2 ^ HIGH_BITS_CAP`: the stride of a level's high part in `level_hs`. -/
+abbrev hsStride : Nat := 2 ^ guest_const% HIGH_BITS_CAP
+
 /-- One level's row of the tables. -/
 structure OsLv where
   /-- `LIG_FOLDS`: the level's fold rounds. -/
@@ -86,8 +89,6 @@ structure OsLv where
   resFoldOff : Nat
   /-- The level's first entry in the vanishing tables, `n(n+1)/2` for `n` message columns. -/
   vanish : Nat
-  /-- The message columns of the levels before it: its row's first slot in `ood_z` and `basis_d`. -/
-  colsOff : Nat
   deriving Repr, Inhabited, DecidableEq
 
 /-- The row of level `lvl` of size `m` at rate `r` in the tables a rate changes. -/
@@ -132,7 +133,7 @@ structure OsCfg where
   deriving Repr, Inhabited
 
 /-- The number of levels of size `m`. -/
-def osNLevels (m : Nat) : Nat := lig Placeholders.LIG_N_LEVELS m
+def osNLevels (m : Nat) : Nat := lig Data.arr_LIG_N_LEVELS m
 
 /-- Size `m`'s levels at rate `r`. -/
 def osLevelsR (m r : Nat) : List OsLv := (List.range (osNLevels m)).map (osLvR m r)
@@ -151,34 +152,15 @@ abbrev OsCfg.withLevels (c : OsCfg) (L : List OsLv) : OsCfg := { c with levels :
 /-- Size `m`'s configuration with its levels at rate `ri`. -/
 def osCfgR (m ri : Nat) : OsCfg := (osCfg m).withLevels (osLevelsR m ri)
 
-theorem osCfgR_getD_lv {m ri l : Nat} (hl : l < (osCfgR m ri).levels.length) :
-    (osCfgR m ri).levels.getD l default = osLvR m ri l := by
-  have hn : (osCfgR m ri).levels.length = osNLevels m := by simp [osCfgR, osLevelsR]
-  rw [hn] at hl
-  simp [osCfgR, osLevelsR, List.getD_eq_getElem?_getD, hl]
-
-/-- A size's next level's row of `ood_z` and `basis_d` follows the level's message columns. -/
-theorem osCfgR_colsOff_succ {m ri l : Nat} (hl : l + 1 < (osCfgR m ri).levels.length) :
-    ((osCfgR m ri).levels.getD (l + 1) default).colsOff =
-      ((osCfgR m ri).levels.getD l default).colsOff + ((osCfgR m ri).levels.getD l default).logCols := by
-  rw [osCfgR_getD_lv hl, osCfgR_getD_lv (by omega)]
-  exact osLvR_colsOff_succ m ri l
-
-/-- The words of `ood_z` and `basis_d` are the final level's row offset. -/
-theorem osCfgR_colsTotal {m ri : Nat} (hl : (osCfgR m ri).yrLevel < (osCfgR m ri).levels.length) :
-    (osCfgR m ri).colsTotal = ((osCfgR m ri).levels.getD (osCfgR m ri).yrLevel default).colsOff := by
-  rw [osCfgR_getD_lv hl]
-  rfl
-
 /-- Level `lvl` at every rate, by rate: the rows the dispatches' arms specialize on. -/
 def OsCfg.lvAt (c : OsCfg) (lvl : Nat) : List OsLv :=
   c.levelsAt.map fun ls ↦ ls.getD lvl default
 
 /-- The vanishing value `VANISH_BY_COLS[i]` (a word of `K`, its low limb). -/
-def vanishVal (i : Nat) : Nat := lig Placeholders.VANISH_BY_COLS i
+def vanishVal (i : Nat) : Nat := lig Data.arr_VANISH_BY_COLS i
 
 /-- The vanishing inverse `VANISH_INVS_BY_COLS[i]`. -/
-def vanishInv (i : Nat) : Nat := lig Placeholders.VANISH_INVS_BY_COLS i
+def vanishInv (i : Nat) : Nat := lig Data.arr_VANISH_INVS_BY_COLS i
 
 /-! ## Names -/
 

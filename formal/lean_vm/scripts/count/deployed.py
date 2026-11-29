@@ -21,7 +21,7 @@ module
 %s
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest
 open LeanVM.Guest.B1.Main (nameSum dlK clC clS ccC ccS dvC dvS dvP l5A0 l5A1 l5A2 agA0 agA1
   mainWords)
 
@@ -33,11 +33,9 @@ end LeanVM.Guest.Count
 
 
 def jt_sets(lv):
-    """`B2C.jtSets .setConstant`: the entry function's jump table's `SET`s (`Data.jtSlots`, `Data/FrameSizes.lean`)."""
-    t = open(os.path.join(lv, 'LeanVM', 'Guest', 'Data', 'FrameSizes.lean'), encoding='utf-8').read()
-    m = re.search(r'abbrev jtSlots : ℕ := (\d+)', t)
-    assert m, 'Data.jtSlots not found'
-    return int(m.group(1))
+    """`Deployed.jtSets .setConstant`: the entry function's jump table's `SET`s (`Deployed.Data.jtSlots`)."""
+    import core
+    return core.load_scalar(os.path.join(lv, 'LeanVM', 'Guest', 'Data'), 'jtSlots')
 
 
 class W:
@@ -125,7 +123,7 @@ module
 @IMPORTS@
 namespace LeanVM.Guest.Count
 
-open LeanVM.Core LeanVM.Core.Memory LeanVM.Core.Memory LeanVM.Guest.Data
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data
 
 @[expose] public section
 
@@ -190,7 +188,7 @@ module
 %s
 namespace LeanVM.Guest.Count
 
-open LeanVM.Core LeanVM.Core.Memory LeanVM.Core.Memory LeanVM.Guest.Data
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data
 
 @[expose] public section
 %s

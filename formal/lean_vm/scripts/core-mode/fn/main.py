@@ -66,19 +66,9 @@ def count_parts(g, OPS):
 # ---- its deployed words and instructions (`scripts/count/deployed.py`, `B1.Main.mainWords`, `Budget.mainInstrs`)
 
 def tail_words(W, stable):
-    """`B2C.tailN` of `stable`: its header, parameters and self cell and its self frame pointer cells (its bundle's
-    `env`), within its frame."""
-    import glob, os, re
-    n = W.L(stable)
-    np_ = len(W.g.fns[W.g.by[n]]['params'])
-    for b in sorted(glob.glob(os.path.join(W.g.lv, 'LeanVM', 'Guest', 'Pack', '*', 'Bundle.lean'))):
-        parts = re.sub(r'\(nat_lit (\w+)\)', r'\1', open(b, encoding='utf-8').read()).split('\nnamespace LeanVM.Guest.Fn.')
-        for blk in parts[1:]:
-            if blk.split('\n', 1)[0].strip().strip('«»') == stable:
-                env = re.search(r'env := \[(.*?)\], fpOne', blk).group(1)
-                offs = [int(x) for x in re.findall(r'\((\d+), \(', env)]
-                return min(W.fs(n), max([np_ + 3] + [o + 1 for o in offs]))
-    raise SystemExit('main.py: no bundle of %s' % stable)
+    """`Deployed.fs (tailKey stable)`: `tailKey` names no core function, so `Deployed.fs` gives it the header, `2`."""
+    assert W.L(stable) in W.g.by
+    return 2
 
 
 def deployed_value(W, name):
