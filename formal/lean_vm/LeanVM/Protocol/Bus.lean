@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.Fingerprint
-import LeanVM.Protocol.Spine.Errors
+import LeanVM.Protocol.Spine.Slots
 public import LeanVM.Protocol.Stack
 public import LeanVM.Protocol.ToArkLib.GrandProduct
 public import LeanVM.Protocol.ToArkLib.Typed.SendChecked

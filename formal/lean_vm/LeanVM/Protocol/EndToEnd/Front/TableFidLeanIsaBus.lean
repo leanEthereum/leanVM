@@ -17,7 +17,7 @@ import LeanVM.Protocol.EndToEnd.Front.BusPadding
 import LeanVM.Protocol.EndToEnd.Front.EqKernel
 public import LeanVM.Protocol.EndToEnd.Front.InstanceWith
 public import LeanVM.Protocol.TableSumcheck
-public import LeanVM.Protocol.EndToEnd.Front.BusPhase
+public import LeanVM.Protocol.EndToEnd.Front.TablePhase
 public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Finset

@@ -7,8 +7,8 @@ import LeanVM.Cost.AS.Glue
 import all LeanVM.Protocol.Extraction.AS.Lite
 import all LeanVM.Protocol.Extraction.AS.TraceShape
 import all LeanVM.Protocol.EndToEnd.Sound.SkelPairs
-import all LeanVM.Protocol.EndToEnd.Sound.SkelWhir
-import all LeanVM.Protocol.EndToEnd.Sound.Avail
+import all LeanVM.Protocol.EndToEnd.Sound.SkelDecode
+import all LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
 
 /-!
 # Bounds: the agreement-set extractor's price

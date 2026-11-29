@@ -31,7 +31,7 @@ permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the adversary 
 
 **Knowledge soundness.** The pieces of the transfer, which `LeanVM/Protocol/LeanVMRpmAS.lean`
 assembles for the agreement-set extractor (`knowledgeSoundnessAS_holds`): the adversary's coins do
-not help (`rpmExperiment_le_det`, `Coins.lean`); a deterministic adversary's experiment is
+not help (`rpmExperiment_le_det`, `Game.lean`); a deterministic adversary's experiment is
 `common`'s real world of a transfer game (`detExperiment_evalDistEq`, `RpmRelabel.lean`); the
 verifier's permutation calls follow the duplex discipline (`duplex_postR`, from `Duplex.lean`), and
 the game makes at most `Q + verifierPermCalls` permutation calls (`isWeightBound_game`, from
@@ -297,7 +297,7 @@ namespace LeanVM
 /-! ## The statements of `Statement/LeanVm.lean` -/
 
 -- `LeanVM.completeness_holds`, for the statement's prover `LeanVM.Prover.prove`, is proved in
--- `LeanVM/Prover/End.lean` from `completeness_of_spec` (`LeanVM/Prover/Complete.lean`).
+-- `LeanVM/Prover/EndChild.lean` from `completeness_of_spec` (`LeanVM/Prover/EndChild.lean`).
 
 /-- Keccak-256 over the deployed Keccak-f[1600] is the deployed Keccak-256, and `common`'s
 Keccak-256 sponge over it, read on bytes. -/

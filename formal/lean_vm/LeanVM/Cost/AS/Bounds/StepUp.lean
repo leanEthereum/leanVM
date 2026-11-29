@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Cost.AS.Bounds.Newton
 import all LeanVM.Protocol.Whir.Sound.DescentT
-import all LeanVM.Protocol.Whir.Sound.LowMsgC
+import all LeanVM.Protocol.Whir.Sound.DescentV
 import all LeanVM.Protocol.Whir.Sound.StackA
 import all Statement.Prover.Ntt
 import all Statement.LeanVmVerifier
@@ -14,9 +14,9 @@ import all Statement.Verifier.Whir
 import all Statement.Verifier.Keccak
 import all Statement.Verifier.RingSwitch
 import all Statement.Verifier.Lib
-import all LeanVM.Protocol.Whir.Sound.State
+import all LeanVM.Protocol.Whir.Sound.Spec
 import all LeanVM.Protocol.Whir.Sound.DescentC
-import all LeanVM.Protocol.Whir.Params.Check
+import all LeanVM.Protocol.Whir.Params.Deployed
 import all LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployedTable
 import all LeanVM.Protocol.Extraction.Extractor
 import all LeanVM.Protocol.Extraction.Fast.Lookup

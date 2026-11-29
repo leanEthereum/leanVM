@@ -4,8 +4,8 @@ public import LeanVM.Cost.Efficient
 public import LeanVM.Cost.AS.Program
 import all LeanVM.Protocol.Extraction.AS.Lite
 import all LeanVM.Protocol.EndToEnd.Sound.SkelPairs
-import all LeanVM.Protocol.EndToEnd.Sound.SkelWhir
-import all LeanVM.Protocol.EndToEnd.Sound.Avail
+import all LeanVM.Protocol.EndToEnd.Sound.SkelDecode
+import all LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
 import all Statement.LeanVmVerifier
 import all Statement.Verifier.Transcript

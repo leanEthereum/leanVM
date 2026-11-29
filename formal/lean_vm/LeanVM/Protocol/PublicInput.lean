@@ -9,7 +9,6 @@
 
 module
 
-public import LeanVM.Protocol.Spine.Errors
 public import LeanVM.Protocol.Spine.Slots
 import LeanVM.Protocol.ToCompPoly.Multilinear
 import LeanVM.Protocol.ToVCVio.UniformSample

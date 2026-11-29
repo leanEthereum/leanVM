@@ -2,14 +2,8 @@ module
 
 public import LeanVM.Cost.AS.Descent
 public import LeanVM.Protocol.Extraction.AS.TopC
-import all LeanVM.Protocol.Extraction.AS.Forward
-import all LeanVM.Protocol.Extraction.AS.Hash
-import all LeanVM.Protocol.EndToEnd.Sound.Skeleton
+import all LeanVM.Protocol.Extraction.AS.TopC
 import all LeanVM.Protocol.EndToEnd.Sound.SkelDecode
-import all LeanVM.Protocol.EndToEnd.Sound.SkelWhir
-import all LeanVM.Protocol.EndToEnd.Sound.SkelFront
-import all LeanVM.Protocol.EndToEnd.Sound.SkelBus
-import all LeanVM.Protocol.EndToEnd.Sound.SkelLeaves
 import all Statement.Field
 import all Statement.Keccak
 import all LeanVM.Protocol.RunWithHash

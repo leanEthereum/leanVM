@@ -13,8 +13,7 @@ public import Statement.LeanXmss
 public import Common.WithHash
 public import Common.AdvBudget
 public import Common.XmssCost
-public import Common.WithHashBridge
-public import Common.SeedKey
+public import Common.StaticSwap
 
 -- XmssSecurity/Proof/CappedExactFirstLaneTransportReduction.lean
 section

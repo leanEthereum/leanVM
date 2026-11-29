@@ -140,7 +140,7 @@ structure WireDecodable (h : Bytes → Digest) (proof : Proof) : Prop where
 
 /-! ## The statements the wire modules prove -/
 
-/-- **The round trip** (`LeanVM.Wire.RoundTrip`): a proof that survives its encoding with `h`
+/-- **The round trip** (`LeanVM.Wire.OneEncoding`): a proof that survives its encoding with `h`
 decodes from it, with the hash `h`. -/
 def RoundTripStatement : Prop :=
   ∀ (h : Bytes → Digest) (proof : Proof), WireDecodable h proof →
