@@ -55,48 +55,59 @@ TOK = re.compile(r'\s*(?:("(?:[^"\\]|\\.)*")|(::|\+\+|[()\[\],⟨⟩])|([A-Za-z_
 
 
 def tokens(s):
-    out, i, n = [], 0, len(s)
+    """`s`'s tokens, `(kind, value)`: every character but whitespace in one."""
+    out = []
+    append = out.append
+    match = TOK.match
+    i, n = 0, len(s)
     while i < n:
-        m = TOK.match(s, i)
+        m = match(s, i)
         if not m:
             if s[i:].strip() == '':
                 break
             raise ValueError(s[i:i + 60])
         i = m.end()
-        if m.group(1) is not None:
-            out.append(('s', m.group(1)[1:-1]))
-        elif m.group(2) is not None:
-            out.append(('p', m.group(2)))
-        elif m.group(3) is not None:
-            out.append(('i', m.group(3)))
-        elif m.group(4) is not None:
-            out.append(('n', int(m.group(4), 0)))
+        # the one alternative that matched
+        g = m.lastindex
+        v = m.group(g)
+        if g == 1:
+            append(('s', v[1:-1]))
+        elif g == 2:
+            append(('p', v))
+        elif g == 3:
+            append(('i', v))
+        else:
+            append(('n', int(v, 0)))
     return out
 
 
+_END = ('e', None)
+
+
 class P:
-    """A term: `expr := cons ('++' cons)*`, `cons := app ('::' cons)?`, `app := atom+`."""
+    """A term: `expr := cons ('++' cons)*`, `cons := app ('::' cons)?`, `app := atom+`. The tokens end with `_END`, which
+    `peek` gives past the last."""
 
     def __init__(self, toks):
-        self.t, self.k = toks, 0
+        self.t, self.k, self.n = toks + [_END], 0, len(toks)
 
     def peek(self):
-        return self.t[self.k] if self.k < len(self.t) else ('e', None)
+        return self.t[self.k]
 
     def eat(self, v):
-        assert self.peek() == ('p', v), (self.peek(), v, self.t[max(0, self.k - 5):self.k + 5])
+        assert self.t[self.k] == ('p', v), (self.t[self.k], v, self.t[max(0, self.k - 5):self.k + 5])
         self.k += 1
 
     def expr(self):
         xs = [self.cons()]
-        while self.peek() == ('p', '++'):
+        while self.t[self.k] == ('p', '++'):
             self.k += 1
             xs.append(self.cons())
         return xs[0] if len(xs) == 1 else ('++', xs)
 
     def cons(self):
         hs = [self.app()]
-        while self.peek() == ('p', '::'):
+        while self.t[self.k] == ('p', '::'):
             self.k += 1
             hs.append(self.app())
         if len(hs) == 1:
@@ -107,9 +118,10 @@ class P:
 
     def app(self):
         xs = [self.atom()]
+        t = self.t
         while True:
-            k, v = self.peek()
-            if k in ('s', 'i', 'n') or (k == 'p' and v in ('(', '[', '⟨')):
+            k, v = t[self.k]
+            if k == 's' or k == 'i' or k == 'n' or (k == 'p' and v in ('(', '[', '⟨')):
                 xs.append(self.atom())
             else:
                 break
@@ -117,27 +129,30 @@ class P:
 
     def seq(self, close):
         xs = []
-        if self.peek() == ('p', close):
+        t = self.t
+        if t[self.k] == ('p', close):
             self.k += 1
             return xs
         while True:
             xs.append(self.expr())
-            if self.peek() == ('p', ','):
+            if t[self.k] == ('p', ','):
                 self.k += 1
                 continue
             self.eat(close)
             return xs
 
     def atom(self):
-        k, v = self.peek()
+        k, v = self.t[self.k]
         self.k += 1
-        if k == 'p' and v == '(':
-            xs = self.seq(')')
-            return xs[0] if len(xs) == 1 else ('tuple', xs)
-        if k == 'p' and v == '[':
-            return ('list', self.seq(']'))
-        if k == 'p' and v == '⟨':
-            return ('tuple', self.seq('⟩'))
+        if k == 'p':
+            if v == '(':
+                xs = self.seq(')')
+                return xs[0] if len(xs) == 1 else ('tuple', xs)
+            if v == '[':
+                return ('list', self.seq(']'))
+            if v == '⟨':
+                return ('tuple', self.seq('⟩'))
+            raise ValueError((k, v))
         if k == 's':
             return ('str', v)
         if k == 'n':
@@ -150,7 +165,7 @@ class P:
 def parse(s):
     p = P(tokens(s))
     e = p.expr()
-    assert p.k == len(p.t), p.t[p.k:p.k + 10]
+    assert p.k == p.n, p.t[p.k:p.k + 10]
     return e
 
 
