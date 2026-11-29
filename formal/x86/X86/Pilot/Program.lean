@@ -114,6 +114,7 @@ public import X86.Pilot.FromElemZ
 public import X86.Pilot.FieldPowers
 public import X86.Pilot.ExecErrorNew
 public import X86.Pilot.LiftSpec
+public import X86.Pilot.KWordAt
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -963,6 +964,15 @@ theorem liftTask [Host] (h : Host.prog = X86.Code.prog) :
     (Spec.at_entry (X86.Code.F.Field_mul.placed h) X86.Code.F.Field_mul.entry_at (fieldMul h))
     (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
     (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
+
+/-- `cpu::execute::k_word_at`, a frame's word that must lie in `K`: its contract at its address in the program, given a
+`malloc` that succeeds. -/
+theorem kWordAt [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost)) :
+    Spec (Host.addrOf X86.Code.F.Execute_k_word_at.offset) KWordAt.Pre KWordAt.Post :=
+  KWordAt.spec (X86.Code.F.Execute_k_word_at.placed h)
+    (Spec.at_entry (X86.Code.F.Execute_word_at.placed h) X86.Code.F.Execute_word_at.entry_at (wordAt h hmal))
+    (Spec.at_entry (X86.Code.F.Execute_fault.placed h) X86.Code.F.Execute_fault.entry_at (execFault h hmal))
 
 end
 
