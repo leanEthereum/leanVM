@@ -873,6 +873,130 @@ theorem rems {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Permu
       h.elim (fun ⟨hq, hH'⟩ => .inr ⟨r - (q + 1), by omega, q + 1, rfl, hH'⟩) fun ⟨_, hD⟩ => .inl hD)
     ⟨0, rfl, h0⟩
 
+/-! ## A chunk: its length, groups and remainder, from the chunk loop's slots -/
+
+omit [Host] in
+/-- The chunk's states in groups of four: `AND` with `2 ^ 56 - 4`. -/
+theorem mask56 {x : Nat} (hx : x < 2 ^ 56) :
+    BitVec.ofNat 64 x &&& BitVec.ofNat 64 72057594037927932 = BitVec.ofNat 64 (4 * (x / 4)) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+    Nat.mod_eq_of_lt (by decide), Nat.mod_eq_of_lt (by omega)]
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [show (72057594037927932 : Nat) = (2 ^ 56 - 1) ^^^ (2 ^ 2 - 1) by decide, Nat.testBit_and, Nat.testBit_xor,
+    Nat.testBit_two_pow_sub_one, Nat.testBit_two_pow_sub_one,
+    show 4 * (x / 4) = (x >>> 2) <<< 2 by rw [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]; omega,
+    Nat.testBit_shiftLeft, Nat.testBit_shiftRight]
+  by_cases h2 : i < 2
+  · simp [h2, show i < 56 by omega, show ¬(2 ≤ i) by omega]
+  · by_cases h56 : i < 56
+    · simp only [h2, h56, decide_true, decide_false, Bool.xor_false, Bool.and_true, ge_iff_le,
+        show 2 ≤ i by omega, Bool.true_and]
+      congr 1; omega
+    · simp only [h2, h56, decide_false, Bool.xor_false, Bool.and_false, ge_iff_le, show 2 ≤ i by omega,
+        decide_true, Bool.true_and]
+      rw [show 2 + (i - 2) = i by omega, Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx
+        (Nat.pow_le_pow_right (by decide) (by omega)))]
+
+def cutsC : List Nat := [30, 53, 114, 140]
+
+/-- The chunk loop's state: the frame (region 0), RSP 1024 into it; the slots are its initial memory. -/
+def SC : SState := init [2080] [(.rsp, .ptr 0 1024)]
+
+-- From the chunk loop's head to the group loop, or past it when the chunk has no group.
+sym_walk cA := run code jumps cutsC 30 SC
+
+-- The remainder's test: to the remainder loop, or past it.
+sym_walk cR := run code jumps [123, 130] 114 SC
+
+-- To the next chunk, or past the last.
+sym_walk cZ := run code jumps [30, 140] 130 SC
+
+/-- `RSI * R8`, the chunk's first state. -/
+def iwS : Sym := .bin .mul .W64 (.reg .rsi) (.reg .r8)
+/-- The states from the chunk's first: the length (slot 32) less `iwS`. -/
+def leftS : Sym := .bin .sub .W64 (.load 0 1056 8) iwS
+/-- The chunk's length, twice: from RDI, and from `leftS`. -/
+def cl1S : Sym := .ite (.cmp .ult .W64 (.reg .r8) (.reg .rdi)) (.reg .r8) (.reg .rdi)
+def cl2S : Sym := .ite (.cmp .ult .W64 (.reg .r8) leftS) (.reg .r8) leftS
+/-- The chunk's states in groups. -/
+def gsS : Sym := .bin .and .W64 cl2S (.lit 72057594037927932)
+/-- The chunk's address: the states' (slot 48) and 200 bytes a state. -/
+def cbS : Sym := .bin .add .W64 (.load 0 1072 8) (.bin .mul .W64 iwS (.lit 200))
+
+omit [Host] in
+theorem cA_mem : (cA.S0.mem == cA.S1.mem && (loadSym cA.S0.mem 0 1032 8 == gsS && loadSym cA.S0.mem 0 1040 8 == cbS &&
+    loadSym cA.S0.mem 0 1088 8 == cl1S && loadSym cA.S0.mem 0 1096 8 == cl2S &&
+    loadSym cA.S0.mem 0 1104 8 == .reg .rdi && loadSym cA.S0.mem 0 1112 8 == .reg .rsi)) = true := by decide +kernel
+
+omit [Host] in
+theorem cA_ww : (writesWithin cA.S0 [(0, 1032, 1048), (0, 1088, 1120)] &&
+    writesWithin cA.S1 [(0, 1032, 1048), (0, 1088, 1120)]) = true := by decide +kernel
+
+omit [Host] in
+theorem cA_regs : (cA.S1.reg .r12 == some cbS && cA.S1.reg .r14 == some (.load 0 1024 8) &&
+    cA.S1.reg .r15 == some gsS && cA.S1.reg .rsp == some (.ptr 0 1024) && cA.S0.reg .rsp == some (.ptr 0 1024) &&
+    cA.S0.reg .rbx == some (.reg .rbx) && cA.S1.reg .rbx == some (.reg .rbx) &&
+    cA.S0.reg .r13 == some (.reg .r13) && cA.S1.reg .r13 == some (.reg .r13) &&
+    cA.S0.reg .rbp == some (.reg .rbp) && cA.S1.reg .rbp == some (.reg .rbp)) = true := by decide +kernel
+
+omit [Host] in
+theorem ofNat_mul_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    BitVec.ofNat 64 a * BitVec.ofNat 64 b = BitVec.ofNat 64 (a * b) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+
+omit [Host] in
+theorem ofNat_sub_ofNat {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 64) :
+    BitVec.ofNat 64 a - BitVec.ofNat 64 b = BitVec.ofNat 64 (a - b) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]
+  omega
+
+omit [Host] in
+theorem ite_ult_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    (if BitVec.ult (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = true then BitVec.ofNat 64 a else BitVec.ofNat 64 b) =
+      BitVec.ofNat 64 (min a b) := by
+  have hu : BitVec.ult (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a < b) := by
+    simp [BitVec.ult, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+  rw [hu]
+  by_cases h : a < b
+  · simp only [h, decide_true, ↓reduceIte, Nat.min_eq_left (Nat.le_of_lt h)]
+  · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.min_eq_right (Nat.le_of_not_lt h)]
+
+variable {E : Env} in
+/-- **The chunk's values**, from RSI the chunk, R8 the width, RDI the states left, slot 32 the length and slot 48 the
+states' address. -/
+theorem chunk_eval {i w len : Nat} {base : BitVec 64} (hw : 0 < w) (hw64 : w < 2 ^ 64) (hiw : i * w < len)
+    (hlen : len < 2 ^ 56)
+    (hrsi : E.regs .rsi = BitVec.ofNat 64 i) (hr8 : E.regs .r8 = BitVec.ofNat 64 w)
+    (hrdi : E.regs .rdi = BitVec.ofNat 64 (len - i * w)) (hl : E.load 0 1056 8 = BitVec.ofNat 64 len)
+    (hb : E.load 0 1072 8 = base) :
+    cl1S.eval E = BitVec.ofNat 64 (min w (len - i * w)) ∧ cl2S.eval E = BitVec.ofNat 64 (min w (len - i * w)) ∧
+      gsS.eval E = BitVec.ofNat 64 (4 * (min w (len - i * w) / 4)) ∧
+      cbS.eval E = base + BitVec.ofNat 64 (200 * (i * w)) := by
+  have hi : i ≤ i * w := Nat.le_mul_of_pos_right i hw
+  have hw' : w ≤ i * w + w := by omega
+  have hiw' : iwS.eval E = BitVec.ofNat 64 (i * w) := by
+    simp only [iwS, Sym.eval, BinOp.apply, low_W64, ext_W64, hrsi, hr8]
+    exact ofNat_mul_ofNat (by omega) (by omega)
+  have hleft : leftS.eval E = BitVec.ofNat 64 (len - i * w) := by
+    simp only [leftS, Sym.eval, BinOp.apply, low_W64, ext_W64, hiw', hl]
+    exact ofNat_sub_ofNat (by omega) (by omega)
+  have hmin : min w (len - i * w) ≤ len - i * w := Nat.min_le_right _ _
+  have hc1 : cl1S.eval E = BitVec.ofNat 64 (min w (len - i * w)) := by
+    simp only [cl1S, Sym.eval, SBool.eval, CmpOp.apply, low_W64, hr8, hrdi]
+    exact ite_ult_ofNat hw64 (by omega)
+  have hc2 : cl2S.eval E = BitVec.ofNat 64 (min w (len - i * w)) := by
+    simp only [cl2S, Sym.eval, SBool.eval, CmpOp.apply, low_W64, hr8, hleft]
+    exact ite_ult_ofNat hw64 (by omega)
+  refine ⟨hc1, hc2, ?_, ?_⟩
+  · simp only [gsS, Sym.eval, BinOp.apply, low_W64, ext_W64, hc2]
+    exact mask56 (by omega)
+  · simp only [cbS, Sym.eval, BinOp.apply, low_W64, ext_W64, hiw', hb]
+    rw [ofNat_mul_ofNat (by omega) (by decide), Nat.mul_comm (i * w) 200]
+
 end
 
 end
