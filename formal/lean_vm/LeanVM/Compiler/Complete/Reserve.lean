@@ -223,23 +223,39 @@ theorem reserve_stmt : ReserveStmt := by
     simp only at hz
     have hnU : n + sz ≤ 2 ^ logMem (T.total W.fsB) := by omega
     have hbuf := isHeapBufB_of_mem (List.mem_of_getElem? hk)
-    cases ch with
-    | alloc d m =>
-        cases rh <;> simp only [hintForB, Bool.false_eq_true] at hfor
-        rename_i c m'
-        simp only [Bool.and_eq_true, beq_iff_eq] at hfor
-        obtain ⟨rfl, hcell⟩ := hfor
-        have hm := (huse d (by simp [hintUses]) c (cellP_of_cellIs hcell)).trans hdst
-        exact ⟨by simpa [bufSize] using hsz'.symm, allocV_of hm hnU hU⟩
-    | allocDyn d s =>
-        cases rh <;> simp only [hintForB, Bool.false_eq_true] at hfor
-        rename_i c cs
-        simp only [Bool.and_eq_true] at hfor
-        have hm := (huse d (by simp [hintUses]) c (cellP_of_cellIs hfor.1)).trans hdst
-        have hs := huse s (by simp [hintUses]) cs (cellP_of_cellIs hfor.2)
-        rw [hdyn d s rfl] at hs
-        exact ⟨⟨hs, by omega⟩, allocV_of hm hnU hU⟩
-    | _ => simp [isHeapBufB] at hbuf
+    rcases bufForB_cases hfor with hfor' | ⟨d, s, c, e, m, rfl, rfl, hc, he, hm', hpw⟩
+    · clear hfor
+      have hfor := hfor'
+      clear hfor'
+      cases ch with
+      | alloc d m =>
+          cases rh <;> simp only [hintForB, Bool.false_eq_true] at hfor
+          rename_i c m'
+          simp only [Bool.and_eq_true, beq_iff_eq] at hfor
+          obtain ⟨rfl, hcell⟩ := hfor
+          have hm := (huse d (by simp [hintUses]) c (cellP_of_cellIs hcell)).trans hdst
+          exact ⟨by simpa [bufSize] using hsz'.symm, allocV_of hm hnU hU⟩
+      | allocDyn d s =>
+          cases rh <;> simp only [hintForB, Bool.false_eq_true] at hfor
+          rename_i c cs
+          simp only [Bool.and_eq_true] at hfor
+          have hm := (huse d (by simp [hintUses]) c (cellP_of_cellIs hfor.1)).trans hdst
+          have hs := huse s (by simp [hintUses]) cs (cellP_of_cellIs hfor.2)
+          rw [hdyn d s rfl] at hs
+          exact ⟨⟨hs, by omega⟩, allocV_of hm hnU hU⟩
+      | _ => simp [isHeapBufB] at hbuf
+    · -- a dynamic size the hoisting pass folded into the constant `e`: its cell holds `g^e`
+      have hm := (huse d (by simp [hintUses]) c (cellP_of_cellIs hc)).trans hdst
+      have hs := huse s (by simp [hintUses]) m (by simp [cellP, hm'])
+      have hpe : LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + m) = ofK (g ^ e) := by
+        simpa [powAt] using hpw
+      rw [hpe, hdyn d s rfl] at hs
+      have he' : e < 2 ^ 64 - 1 := lt_of_lt_of_le he (by unfold u32Bound; norm_num)
+      have hsz64 : sz < 2 ^ 64 - 1 := lt_of_le_of_lt
+        (le_trans (by omega : sz ≤ 2 ^ logMem (T.total W.fsB)) (Nat.pow_le_pow_right (by norm_num) h28))
+        (by norm_num)
+      have hes : e = sz := gpow_injOn (by simpa using he') (by simpa using hsz64) (ofK_injective hs)
+      exact ⟨hes, allocV_of hm hnU hU⟩
   · -- a callee's frame: its position and block
     obtain ⟨-, hkw⟩ := kidsValid_getW hkv
     obtain ⟨k', hk', hkn, hkv'⟩ := hkw j c hcj

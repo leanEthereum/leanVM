@@ -117,10 +117,12 @@ theorem names_sub_uses : ∀ (e : Ev) (v : V), v ∈ e.names → v ∈ e.uses
   | .atom (.frameAddr p run), v, h => by
       simp only [Ev.names, atomNames, List.mem_singleton] at h
       subst h; simp [Ev.uses, atomUses]
+  | .atom (.hint h), v, hv => by
+      cases h <;> simp_all [Ev.names, Ev.uses, atomNames, atomUses, hintUses]
   | .atom (.const ..), _, h | .atom (.add ..), _, h | .atom (.mul ..), _, h | .atom (.copy ..), _, h
   | .atom (.load ..), _, h | .atom (.assertEq ..), _, h | .atom (.assertNe ..), _, h
   | .atom (.rangeCheck ..), _, h | .atom (.assertInK ..), _, h | .atom (.keccak ..), _, h
-  | .atom (.hint ..), _, h | .atom (.touch ..), _, h => h
+  | .atom (.touch ..), _, h => h
   | .inK _, _, h | .call .., _, h | .skip .., _, h => h
 
 /-- A value the path names held in a cell is in a frame cell. -/
@@ -152,8 +154,8 @@ theorem WInv.extend (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Tr
     (hlast : ∀ c, st'.cur = some c → (en ++ as.map Ev.atom).getLast? = some (Ev.atom c))
     (hn : ∀ y ∈ ys, isBufEv (Ev.atom y) = false → ∀ v ∈ atomNames y, ∀ c,
       vcell X.pf.locs v = some c → a'.W (X.fp + c))
-    (hnb' : ∀ k, nb ≤ k → k < nb' → ∀ h, (bufHints X.es)[k]? = some h → ∀ v ∈ hintUses h, ∀ c,
-      vcell X.pf.locs v = some c → a'.W (X.fp + c))
+    (hnb' : ∀ k, nb ≤ k → k < nb' → ∀ h, (bufHints X.es)[k]? = some h → ∀ c,
+      vcell X.pf.locs (bufDst h) = some c → a'.W (X.fp + c))
     (hw : ∀ s ∈ weave X.id X.σ X.tf.core.params (ys.map .atom) (doneEv en st)
         (X.kss.drop (calls (doneEv en st)).length), X.keep nb' s = true →
       ∀ x, s.Writes x → ∀ b, x = addressOfIndex b → b < X.U → a'.W b) :
@@ -162,7 +164,7 @@ theorem WInv.extend (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Tr
   have hnames : ∀ v c, X.Named (en ++ as.map .atom) st' nb' v → vcell X.pf.locs v = some c →
       a'.W (X.fp + c) := by
     intro v c hv hc
-    rcases hv with hv | ⟨e, he, hbe, hv⟩ | ⟨k, hk, h, hh, hv⟩
+    rcases hv with hv | ⟨e, he, hbe, hv⟩ | ⟨k, hk, h, hh, rfl⟩
     · exact hg _ (hI.names v c (Or.inl hv) hc)
     · rw [hd, List.mem_append] at he
       rcases he with he | he
@@ -170,8 +172,8 @@ theorem WInv.extend (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Tr
       · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp he
         exact hn y hy hbe v hv c hc
     · by_cases hkn : k < nb
-      · exact hg _ (hI.names v c (Or.inr (Or.inr ⟨k, hkn, h, hh, hv⟩)) hc)
-      · exact hnb' k (by omega) hk h hh v hv c hc
+      · exact hg _ (hI.names _ c (Or.inr (Or.inr ⟨k, hkn, h, hh, rfl⟩)) hc)
+      · exact hnb' k (by omega) hk h hh c hc
   -- the steps done
   have hds : X.dsteps (en ++ as.map .atom) st' nb' =
       (X.stepsOf (doneEv en st)).filter (X.keep nb') ++
@@ -284,7 +286,9 @@ theorem WInv.extend (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Tr
             he.2, decide_eq_true_eq] at hkeep
           refine ⟨(bufHints s2.pre).length, hkeep, h, bufHints_at he.2 ?_, ?_⟩
           · rw [← he.1]; exact (hpre2.trans (doneEv_prefix _ _)).trans hpfx
-          · rw [he.1] at hv; simpa [Ev.names, atomNames, atomUses] using hv
+          · rw [he.1] at hv
+            have hb := he.2
+            cases h <;> simp_all [isHeapBufB, Ev.names, atomNames, atomUses, hintUses, bufDst]
     · have hN' := hNamed _ _ _ hid hN
       have hs' : s ∈ X.pre ++ X.dsteps en st nb := by
         rw [List.mem_append] at hs ⊢
