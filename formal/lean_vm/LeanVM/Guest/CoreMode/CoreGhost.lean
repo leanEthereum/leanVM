@@ -42,6 +42,10 @@ theorem ownG_setG {σ : Val} {gw : List E} {G : HSig} (h : gw.length = G.ghosts)
   simp only [ownG, List.getElem_map, List.getElem_range, vw, setG, V.n]
   simp [h2]
 
+theorem setG_ghost0 (σ : Val) (w : E) : setG σ [w] (V.n GB) = w := by
+  have h := ownG_setG (G := ({ ghosts := 1 } : HSig)) (σ := σ) (gw := [w]) rfl
+  simpa [ownG, vw] using h
+
 /-- A heap hint's pointer is a value it names. -/
 theorem hintHeap_uses {h : Hint} {p : V} {off len : ℕ} (hh : hintHeap h = some (p, off, len)) : p ∈ hintUses h := by
   cases h <;> simp only [hintHeap] at hh <;> (try split at hh) <;> simp_all [hintUses, destUses]

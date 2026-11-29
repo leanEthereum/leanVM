@@ -62,13 +62,12 @@ theorem resQ_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.f
   exact resQ_sound (expVQ_all hr I hI) (expQ_all hr I hI) (dimQ_all hr I hI) ht hf hall x h
 
 /-- **The stream-cursor family at an honest instance**: its header names its caller's frame `a`, its reads past its
-cursor lie in the stream at the caller's cell `D`, its ghost words that stream and the frame's address (`StLoopOk`, its
-function's own). -/
+cursor lie in the stream at the caller's cell `D`, its ghost word that stream (`StLoopOk`, its function's own). -/
 theorem st_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {D v S : ℕ} (hk : stK fn = some (D, v, S)) :
     ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + D < maxCells ∧
-      ∀ x, stSub fn x = true → x.Holds (setG σ [refMem r.img (a + D), ofK (Parameters.g ^ a)]) := by
+      ∀ x, stSub fn x = true → x.Holds (setG σ [refMem r.img (a + D)]) := by
   have hname : fn.name = f := find_name' hf
   obtain ⟨-, hv, hst⟩ := CoreMode.FnReg.stLoops_ok _ (CoreMode.lookup_memL hk)
   rw [hname] at hst

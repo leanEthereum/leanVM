@@ -27,7 +27,8 @@ fact of `J`'s function holding at `J` on the reference memory.
 * `StLoopOk c`: a stream-cursor loop (`CoreMode.stLoops`): at every honest instance its header names its caller's frame
   `a`, whose cell `D` holds the proof stream `M`, its cursor `v` is `M·g^q` with room for an iteration's `S` words;
 * `MlLoopOk c`, `CmLoopOk c`: a ghost family specialization (`CoreMode.mlK`), a frame loop over its caller's table
-  (`CoreMode.cmK`): at every honest instance, ghost words at which its reads hold, and its caller's cells linked;
+  (`CoreMode.cmK`): at every honest instance its header names its caller's frame `a`, at whose cells (`2`; the entry's
+  cells) as its ghost words its reads hold;
 * `NzOk c`: a listed parameter is nonzero at every honest instance (`NzVal`, `CoreMode.coreNzs`);
 * `OwnOk c`: a ghost-free family's residuals hold at every honest instance of its function (`CoreMode.ownFam`);
 * `GwFamOk c`: a family over the function's own parameter words as ghosts holds at a valuation agreeing below `GB` with
@@ -92,29 +93,21 @@ def StLoopOk (c : String × ℕ × ℕ × ℕ) : Prop :=
         ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + c.2.1 < maxCells ∧
         σ (.n c.2.2.1) = refMem r.img (a + c.2.1) * gen ^ q ∧ q + c.2.2.2 ≤ 8192
 
-/-- **A ghost family specialization's reads and links** (`CoreMode.mlK`) at every honest instance whose header cell `1`
-holds its caller's frame: ghost words at which its reads (`CoreMode.mlSub`) hold, and its caller's cells linked as its
-entry says (`CoreMode.mlGl`) holding there. -/
+/-- **A ghost family specialization's reads** (`CoreMode.mlK`) at every honest instance: its header names its caller's
+frame `a`, at whose cell `2` as its ghost word its reads (`CoreMode.mlSub`) hold. -/
 def MlLoopOk (c : String × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) : Prop :=
   ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.mlK fn = some c.2 →
-      r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 → ∃ gw : List E,
-        (∀ x, CoreMode.mlSub fn x = true → x.Holds (CoreMode.setG σ gw)) ∧
-        ∀ Cf : CoreMode.CFun, Cf.fn = fn → Cf.gl = c.2.2.2.2.2.2 → Cf.H.sig.ghosts = 1 →
-          CoreMode.GlF r.img Cf.gl I.fp
-            (Cf.fn.params.map (CoreMode.setG σ gw) ++ CoreMode.ownG Cf.H.sig (CoreMode.setG σ gw))
+      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 2 < maxCells ∧
+        ∀ x, CoreMode.mlSub fn x = true → x.Holds (CoreMode.setG σ [refMem r.img (a + 2)])
 
-/-- **A frame loop's reads and links** (`CoreMode.cmK`) at every honest instance whose header cell `1` holds its
-caller's frame: ghost words at which its reads (`CoreMode.cmSub`) hold, and its caller's cells linked as its entry
-says (`CoreMode.cmGl`) holding there. -/
+/-- **A frame loop's reads** (`CoreMode.cmK`) at every honest instance: its header names its caller's frame `a`, at
+whose cells (the entry's) as its ghost words its reads (`CoreMode.cmSub`) hold. -/
 def CmLoopOk (c : String × ℕ × ℕ × ℕ × ℕ × List ℕ) : Prop :=
   ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.cmK fn = some c.2 →
-      r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 → ∃ gw : List E,
-        (∀ x, CoreMode.cmSub fn x = true → x.Holds (CoreMode.setG σ gw)) ∧
-        ∀ Cf : CoreMode.CFun, Cf.fn = fn → Cf.gl = CoreMode.loopGl Cf.fn.params.length c.2.2.2.2.2 →
-          Cf.H.sig.ghosts = 3 → CoreMode.GlF r.img Cf.gl I.fp
-            (Cf.fn.params.map (CoreMode.setG σ gw) ++ CoreMode.ownG Cf.H.sig (CoreMode.setG σ gw))
+      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ (∀ d ∈ c.2.2.2.2.2, a + d < maxCells) ∧
+        ∀ x, CoreMode.cmSub fn x = true → x.Holds (CoreMode.setG σ (c.2.2.2.2.2.map fun d ↦ refMem r.img (a + d)))
 
 /-- **A listed parameter is nonzero** at every honest instance of its function. -/
 def NzOk (c : String × V) : Prop := NzVal c.1 c.2
