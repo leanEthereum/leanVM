@@ -17,7 +17,7 @@ the pack rounds' and the position rounds' messages, `t`). From them, on the run
 `verifyKeccakLayer` makes (`layerSq`, `layerPack`, `layerLocal`, `layerBeta`, `layerClaim`):
 
 * `run k`: the first `k` pack rounds (`packRunF`); `recWords cur`: the round records' buffer,
-  field `f` of record `j` at `11 f + j`, record `j` the state after `8j` rounds for
+  field `f` of record `j` at `16 f + j`, record `j` the state after `8j` rounds for
   `j ≤ ⌊y/8⌋` (the eight-round loop), then one round a record (the remainder loop) (`recK`);
 * `chs`, `locPt`, `beta`, `next`: the pack challenges, the local point, `β`, the next claim;
 * `outW`: the next claim's record (its pointers given); `rets cur`: the returns.

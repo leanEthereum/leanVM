@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Ring.CompleteB
 
-  `ring_switch_target`, `rs_eq_run` and `ring_switch_weight` complete, placed, within a bound
-  (`CompleteAtB`): their frame, their chain and their callees' words.
+  `ring_switch_target` and `ring_switch_weight` complete, placed, within a bound (`CompleteAtB`):
+  their frame, their chain and their loop's or `rs_eq_run`'s words.
 -/
 
 module
@@ -27,11 +27,9 @@ fs-generic; `completeAt_flatDTB`, forgetting the tree's shape); `ring_switch_wei
 
 namespace LeanVM.Guest.B1.VerifySub
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Core.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

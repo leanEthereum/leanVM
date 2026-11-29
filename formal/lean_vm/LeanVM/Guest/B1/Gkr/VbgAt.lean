@@ -36,7 +36,7 @@ namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd LeanVM.Core.Memory
+open LeanVM.Guest.B1.Fwd LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -70,8 +70,6 @@ theorem vbg_allocs : vbgPre.filterMap Main.Stmt.allocSz = [(.n (val% «verify_bu
     (.n (val% «verify_bus_gkr» "gkr_pts"), .inr (.n (val% «verify_bus_gkr» "gkr_pts~1"))), (.n (val% «verify_bus_gkr» "depth_odd"), .inl 33), (.n (val% «verify_bus_gkr» "four_bounds"), .inl 33), (.n (val% «verify_bus_gkr» "four_rem"), .inl 33),
     (.n (val% «verify_bus_gkr» "leaves"), .inl 3)] := by
   decide +kernel
-
-theorem vbgRecs_le : ∀ d < 33, vbgRecs d ≤ 256 := by decide +kernel
 
 theorem vsh_atomsDeep {C C' : CallRel} {rd : Reader} {σ : Val} :
     ∀ {s : Stmt}, atomsDeep s = true → VSH C rd σ s → VSH C' rd σ s
@@ -511,12 +509,6 @@ theorem vbg_lift_facts {κ depth : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) 
       ∀ i < ws.length, RegionL (vbgL fs depth cap0 xs r.2.1 ec ez fp) (b + i) :=
     fun fp b ws hm i hi ↦ by
       rw [hreg]; exact regionL_append_right ⟨(b, ws), hm, by omega, by simpa using hi⟩
-  have ownL := fun fp ↦ own fp (vbgEL fs fp)
-    (vbgLayersW depth cap0 xs (ofK (addressOfIndex ec)) (vbgEP fs depth fp)) (by simp)
-  have ownR := fun fp ↦ own fp (vbgER fs depth fp)
-    (vbgRoundsW depth cap0 xs (ofK (addressOfIndex ec))) (by simp)
-  have ownP := fun fp ↦ own fp (vbgEP fs depth fp) (vbgRowsW depth cap0 xs) (by simp)
-  have ownK := fun fp ↦ own fp (vbgEK fs fp) kmnWords (by simp)
   refine ⟨hown, ?_, ?_⟩
   · -- the buffers lie in the layout
     intro fp q hq
@@ -549,7 +541,7 @@ theorem vbg_lift_facts {κ depth : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) 
         (vbgEL fs fp) (vbgER fs depth fp) (vbgEP fs depth fp) :=
       ⟨fun i hi ↦ by
           rw [hreg]; exact regionL_append_left ⟨(ez, r.2.1), by simp, by simp, by rw [hrp]; omega⟩,
-        fun i hi ↦ ownP fp i (by rw [hlp]; exact hi),
+        fun i hi ↦ own fp (vbgEP fs depth fp) (vbgRowsW depth cap0 xs) (by simp) i (by rw [hlp]; exact hi),
         fun i hi ↦ by
           rw [hreg]; exact regionL_append_left ⟨(ec, xs), by simp, by simp, by simpa using hi⟩,
         fun i hi ↦ own fp (vbgEL fs fp) (vbgLayersW depth cap0 xs (ofK (addressOfIndex ec))) (by simp) i (by rw [vbgLayersW_length hcl]; exact hi),

@@ -28,7 +28,7 @@ kernel, the body once per arm (`bodyOk_rate`: it is the same at every rate).
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section
@@ -113,8 +113,7 @@ def LvFacts (c : OsCfg) (l : ℕ) : Prop :=
   ((oqSA c l).final = 1 ↔ l = c.yrLevel) ∧
   2 * (osLvA c l).foldsOff + 2 * (oqSA c l).folds ≤ 2 * c.nFolds ∧
   (l = c.yrLevel → (oqSA c l).nHs ≤ c.yrLen + (osLvA c l).folds) ∧
-  (l < c.yrLevel → (osLvA c l).colsOff + (osLvA c l).logCols ≤ c.colsTotal) ∧
-  (osLvA c l).foldsOff + (osLvA c l).folds ≤ c.nFolds ∧
+  (osLvA c l).logCols ≤ ligColsCap ∧ (osLvA c l).folds ≤ hsStride ∧
   oqQA c l = (osLvA c l).queries
 
 /-- `LvFacts` by numbers, at the `opening_queries` shape `S`: `LvFacts c l` is it at the shape of

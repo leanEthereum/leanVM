@@ -193,7 +193,7 @@ theorem vt_sels {σ : Val} (h : VtH Lm.read σ) {point : List E}
     exact ⟨e1, e2, e3⟩
   -- the push table blocks
   have hP : ∀ i < 51,
-      σ (.n ((vtPushSel.getD i default).2.2.1 + 1)) =
+      σ (.n (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1)) =
         blockSel (vtSizesP lm τ) point.length (3 + i) point ∧
       σ (.n (vtPushPadData.getD i default).2.2.1) = σ (.n (vtSelE (vtPushSel.getD i default).2.2.1
         (vtPushSel.getD i default).2.2.2.1)) ∧
@@ -218,7 +218,7 @@ theorem vt_sels {σ : Val} (h : VtH Lm.read σ) {point : List E}
     rw [e3, d5]
   -- the count blocks
   have hC : ∀ i < 45,
-      σ (.n ((vtCountSel.getD i default).2.2.1 + 1)) =
+      σ (.n (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1)) =
         blockSel (vtSizesC τ) point.length i point ∧
       σ (.n (vtCountPadData.getD i default).2.2.1) = σ (.n (vtSelE (vtCountSel.getD i default).2.2.1
         (vtCountSel.getD i default).2.2.2.1)) ∧
