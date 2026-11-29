@@ -14,8 +14,8 @@ Per pack (the pack holding the function's core, `coreir.pack_of`), in `CoreMode/
 * `Fam.lean`: `Fn.«f».famOk : EndExec.famB hcertOf (xcOf n) n Fn.«f».core = true`.
 
 `Gen/Hc.lean`: `CoreMode.hcertOf`, `powsOf`, `csigsOf`, `xcOf` (a trie keyed by the name's code modulo `namesMod`,
-`HeapAll.nameLook`), each function's `ent_eq`/`hc_eq`. `Gen/All.lean`: `CoreMode.certOk_all`, `famOk_all` over
-`coreProgram`, `main`'s signature facts and `moded_ref` (`EndExec.moded_of_ref` applied).
+`HeapAll.nameLook`), each function's `ent_eq`/`hc_eq`. `Gen/CertAll.lean`: `CoreMode.certOk_all` over `coreProgram`,
+`main`'s signature facts. `Gen/All.lean`: `CoreMode.famOk_all` and `moded_ref` (`EndExec.moded_of_ref` applied).
 """
 import os, sys, re, glob, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -365,11 +365,12 @@ def emit(R, check):
         '  (FnReg.expCarry.filter fun c ↦ c.1 == f && Nat.ble c.2.2.2 (2 ^ 62)).map fun c ↦ 2 + c.2.1\n\n'
         'end\n\nend LeanVM.Guest.CoreMode\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n' + eqs +
         '\nend\n\nend LeanVM.Guest\n')
-    files[os.path.join(GEN, 'All.lean')] = all_file(order, names, sorted(packs))
+    files.update(all_files(order, names, sorted(packs)))
     have = (glob.glob(os.path.join(GEN, '*', 'Sig.lean')) + glob.glob(os.path.join(GEN, '*', 'DataC.lean')) +
             glob.glob(os.path.join(GEN, '*', 'DataLC.lean')) + glob.glob(os.path.join(GEN, '*', 'Ok*.lean')) +
             glob.glob(os.path.join(GEN, '*', 'Cert.lean')) + glob.glob(os.path.join(GEN, '*', 'Fam.lean')) +
-            glob.glob(os.path.join(GEN, 'Hc.lean')) + glob.glob(os.path.join(GEN, 'All.lean')) +
+            glob.glob(os.path.join(GEN, 'Hc.lean')) + glob.glob(os.path.join(GEN, 'CertAll.lean')) +
+            glob.glob(os.path.join(GEN, 'All.lean')) +
             glob.glob(os.path.join(GENW, '**', '*.lean'), recursive=True) +
             glob.glob(os.path.join(GENWL, '**', '*.lean'), recursive=True))
     stale = genfiles.sync(files, have, check)
@@ -379,23 +380,18 @@ def emit(R, check):
     genfiles.fail_if_stale(stale, check)
 
 
-def all_file(order, names, packs):
-    """`Gen/All.lean`: `certOk_all`, `famOk_all`, `main`'s signature facts, `moded_ref`."""
+def all_files(order, names, packs):
+    """`Gen/CertAll.lean`: `certOk_all`, `main`'s signature facts; `Gen/All.lean`: `famOk_all`, `moded_ref`."""
     chunks = [order[i:i + CHUNK] for i in range(0, len(order), CHUNK)]
-    out = [head(f'{NS}.All', 'Every function\'s heap certificate and family checks (`certOk_all`, `famOk_all`); the '
-                'guest\'s tree moded (`moded_ref`).') +
-           ''.join(f'public import {NS}.«{p}».Cert\npublic import {NS}.«{p}».Fam\n' for p in packs) +
-           'public import LeanVM.Guest.Data.Core\n'
-           '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest.CoreMode\n\n'
-           '@[expose] public section\n\n']
-    for i, ch in enumerate(chunks):
-        out.append(f'/-- Functions {i * CHUNK} to {i * CHUNK + len(ch) - 1} of the core program. -/\n'
-                   f'noncomputable def coreChunk{i} : List Core.Fn :=\n  [' +
-                   ',\n    '.join(f'Fn.«{k}».core' for k in ch) + ']\n\n')
-    out.append('theorem coreProgram_chunks : coreProgram = ' +
-               ' ++ '.join(f'coreChunk{i}' for i in range(len(chunks))) + ' := rfl\n\n')
-    for what, stmt, thm in (('cert', 'HeapModed.CertOk (powsOf fn.name) hcertOf (csigsOf fn.name) fn.name fn', 'certOk'),
-                            ('fam', 'EndExec.famB hcertOf (xcOf fn.name) fn.name fn = true', 'famOk')):
+    opn = '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest.CoreMode\n\n' \
+          '@[expose] public section\n\n'
+
+    def guards(*ts):
+        return '\n'.join(f'/-- info: \'LeanVM.Guest.CoreMode.{t}\' depends on axioms: [propext, Classical.choice, '
+                         f'Quot.sound] -/\n#guard_msgs in\n#print axioms LeanVM.Guest.CoreMode.{t}\n' for t in ts)
+
+    def mem(what, stmt, thm):
+        out = []
         for i, ch in enumerate(chunks):
             t = 'HeapAll.all_nil'
             for k in reversed(ch):
@@ -405,28 +401,40 @@ def all_file(order, names, packs):
         for i in reversed(range(len(chunks) - 1)):
             t = f'HeapAll.all_append {what}Chunk{i} ({t})'
         out.append(f'theorem {what}Mem : ∀ fn ∈ coreProgram, {stmt} := by\n  rw [coreProgram_chunks]\n  exact {t}\n\n')
-    out.append(
+        return out
+    cert = [head(f'{NS}.CertAll', 'Every function\'s heap certificate checked (`certOk_all`), `main`\'s signature '
+                 'facts.') +
+            ''.join(f'public import {NS}.«{p}».Cert\n' for p in packs) + 'public import LeanVM.Guest.Data.Core\n' + opn]
+    for i, ch in enumerate(chunks):
+        cert.append(f'/-- Functions {i * CHUNK} to {i * CHUNK + len(ch) - 1} of the core program. -/\n'
+                    f'noncomputable def coreChunk{i} : List Core.Fn :=\n  [' +
+                    ',\n    '.join(f'Fn.«{k}».core' for k in ch) + ']\n\n')
+    app = f'coreChunk{len(chunks) - 1}'
+    for i in reversed(range(len(chunks) - 1)):
+        app = f'coreChunk{i} ++ ({app})'
+    cert.append(f'theorem coreProgram_chunks : coreProgram = {app} := rfl\n\n')
+    cert += mem('cert', 'HeapModed.CertOk (powsOf fn.name) hcertOf (csigsOf fn.name) fn.name fn', 'certOk')
+    cert.append(
         '/-- **Every function\'s heap certificate checks** at its view of its callees, their own signatures. -/\n'
         'theorem certOk_all : ∀ f fn, coreProgram.find? f = some fn →\n'
         '    HeapModed.CertOk (powsOf f) hcertOf (csigsOf f) f fn :=\n'
         '  HeapAll.found_of_all (Q := fun f fn ↦ HeapModed.CertOk (powsOf f) hcertOf (csigsOf f) f fn) certMem\n\n'
-        '/-- **Every function\'s family checks** (`EndExec.famB`). -/\n'
-        'theorem famOk_all : ∀ f fn, coreProgram.find? f = some fn → EndExec.famB hcertOf (xcOf f) f fn = true :=\n'
-        '  HeapAll.found_of_all (Q := fun f fn ↦ EndExec.famB hcertOf (xcOf f) f fn = true) famMem\n\n'
         'theorem main_gw : (hcertOf "main").sig.gw = [] := by decide +kernel\n'
         '/-- `main` needs the public words `g^0`, `g^1` only (`EndExec.root_of_pub`). -/\n'
         'theorem main_pre : ∀ c ∈ (hcertOf "main").sig.pre, c.bases = [] ∧ c.off < 2 := by decide +kernel\n'
         'theorem main_preR : (hcertOf "main").sig.preR = [] := by decide +kernel\n'
         'theorem main_preP : (hcertOf "main").sig.preP = [] := by decide +kernel\n'
         'theorem main_prePR : (hcertOf "main").sig.prePR = [] := by decide +kernel\n\n'
+        'end\n\nend LeanVM.Guest.CoreMode\n\n' + guards('certOk_all'))
+    fam = [head(f'{NS}.All', 'Every function\'s family checks (`famOk_all`); the guest\'s tree moded (`moded_ref`).') +
+           f'public import {NS}.CertAll\n' + ''.join(f'public import {NS}.«{p}».Fam\n' for p in packs) + opn]
+    fam += mem('fam', 'EndExec.famB hcertOf (xcOf fn.name) fn.name fn = true', 'famOk')
+    fam.append(
+        '/-- **Every function\'s family checks** (`EndExec.famB`). -/\n'
+        'theorem famOk_all : ∀ f fn, coreProgram.find? f = some fn → EndExec.famB hcertOf (xcOf f) f fn = true :=\n'
+        '  HeapAll.found_of_all (Q := fun f fn ↦ EndExec.famB hcertOf (xcOf f) f fn = true) famMem\n\n'
         '/-- **The honest tree is moded** (`EndExec.moded_of_ref` at the guest\'s certificates). -/\n'
         'theorem moded_ref {r : EndExec.Ref} (hr : r.Ok) : r.T.Moded coreProgram :=\n'
         '  EndExec.moded_of_ref hr certOk_all famOk_all main_gw main_pre main_preR main_preP main_prePR\n\n'
-        'end\n\nend LeanVM.Guest.CoreMode\n\n'
-        '/-- info: \'LeanVM.Guest.CoreMode.certOk_all\' depends on axioms: [propext, Classical.choice, Quot.sound] -/\n'
-        '#guard_msgs in\n#print axioms LeanVM.Guest.CoreMode.certOk_all\n\n'
-        '/-- info: \'LeanVM.Guest.CoreMode.famOk_all\' depends on axioms: [propext, Classical.choice, Quot.sound] -/\n'
-        '#guard_msgs in\n#print axioms LeanVM.Guest.CoreMode.famOk_all\n\n'
-        '/-- info: \'LeanVM.Guest.CoreMode.moded_ref\' depends on axioms: [propext, Classical.choice, Quot.sound] -/\n'
-        '#guard_msgs in\n#print axioms LeanVM.Guest.CoreMode.moded_ref\n')
-    return ''.join(out)
+        'end\n\nend LeanVM.Guest.CoreMode\n\n' + guards('famOk_all', 'moded_ref'))
+    return {os.path.join(GEN, 'CertAll.lean'): ''.join(cert), os.path.join(GEN, 'All.lean'): ''.join(fam)}
