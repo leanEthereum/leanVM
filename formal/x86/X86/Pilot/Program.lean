@@ -14,6 +14,7 @@ public import X86.Pilot.HashScalars
 public import X86.Pilot.Along
 public import X86.Pilot.WhirRow
 public import X86.Pilot.MemCell
+public import X86.Pilot.PathRange
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -118,6 +119,12 @@ theorem whirRow [Host] (h : Host.prog = X86.Code.prog) :
 theorem memCell [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Cell.offset) MemCell.Pre MemCell.Post :=
   MemCell.spec (X86.Code.F.Cell.placed h)
+
+/-- `lean_sphincs::scheme::path_range`, a layer's path among a signature's nodes: its contract at its address in the
+program. -/
+theorem pathRange [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Scheme_path_range.offset) PathRange.Pre PathRange.Post :=
+  PathRange.spec (X86.Code.F.Scheme_path_range.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
