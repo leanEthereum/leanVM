@@ -22,6 +22,7 @@ public import LeanVM.Guest.Emit.Emit
 * `tablesOk X jt cf A`: the jump-table slots the emitted code reads hold the targets it assumes
   (`St.tbl`), against the program's table `Glob.jt`.
 * `retOk cf C`: every `ret` returns `C.nret` words, and `C.post` is empty.
+* `arityOk cf ss`: every call names a callee of `ss` of its arity.
 * `freshOk X cf A`: the emitter met no freshness violation (`St.bad`): on every path, a cell is
   written once. A write is fresh (unwritten on every path); or a check of a word the instruction
   determines, into a cell written on every path (a `SET`'s constant, a `KECCAK`'s outputs, a
@@ -129,6 +130,36 @@ end
 has no bounds after (`Cert.post`), which the emitter does not discharge: a function with them takes
 the local check (`runSound_of_localPass`). -/
 def retOk (cf : Core.Fn) (C : Cert) : Bool := retsL C.nret cf.body && C.post.isEmpty
+
+/-- A callee among the signatures `ss` named `f` takes `na` arguments and returns `nr` words. -/
+def sigIs (ss : List Sig) (f : String) (na nr : ℕ) : Bool :=
+  ss.any fun s ↦ s.name == f && Nat.beq s.nargs na && Nat.beq s.nret nr
+
+mutual
+/-- Every call of a block, its arms' included, names a callee of `ss` of its arity. -/
+def aritiesL (ss : List Sig) : List Core.Stmt → Bool
+  | [] => true
+  | s :: rest => aritiesS ss s && aritiesL ss rest
+
+/-- A statement's calls name callees of `ss` of their arity. -/
+def aritiesS (ss : List Sig) : Core.Stmt → Bool
+  | .call f args rets => sigIs ss f args.length rets.length
+  | .callIf _ f args => sigIs ss f args.length 0
+  | .dispatch _ fs args rets => fs.all fun f ↦ sigIs ss f args.length rets.length
+  | .ite _ z m => aritiesL ss z && aritiesL ss m
+  | .match_ _ arms => aritiesA ss arms
+  | _ => true
+
+/-- A `match`'s arms' calls name callees of `ss` of their arity. -/
+def aritiesA (ss : List Sig) : List (List Core.Stmt) → Bool
+  | [] => true
+  | a :: as => aritiesL ss a && aritiesA ss as
+end
+
+/-- **The calls' arities**: every call, conditional call and dispatch target names a callee among
+`ss` (the certificate's callees' signatures) taking as many arguments and returning as many words
+as the statement, which the emitter does not test and the callee's contract reads. -/
+def arityOk (cf : Core.Fn) (ss : List Sig) : Bool := aritiesL ss cf.body
 
 /-- **Freshness** of the emitted code on every path (completeness's and sharing's). -/
 noncomputable def freshOk (X : Ctx) (cf : Core.Fn) (A : Choices) : Bool := Nat.beq (run X cf A).bad 0
