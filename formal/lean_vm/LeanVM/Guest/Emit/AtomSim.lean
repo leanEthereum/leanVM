@@ -781,7 +781,8 @@ passes them. A frame address's and a folded load's relations read the frame addr
 which `hP` gives (`Env`'s deferred facts, `blockSim_cons_fa`). -/
 theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin : Emit.St} {k : ℕ}
     (hs : Sim E st k) (hc : st.chain = []) (hag : Agrees E fin) (hg : Grows (emitAtom E.X E.loc s a st) fin)
-    (hP : ∀ p b e w, getF st.sc.fa p = some (b, e, w) → CellIs E.L E.fp p (.fpg e))
+    (hP : (∃ d p off, a = .load d p off) → ∀ p b e w, getF st.sc.fa p = some (b, e, w) →
+      CellIs E.L E.fp p (.fpg e))
     (hPa : ∀ p run r0 rs, a = .frameAddr p run → cellsOf E.loc run = r0 :: rs →
       CellIs E.L E.fp (cellOf E.loc p) (.fpg r0)) :
     AtomStep E a (emitAtom E.X E.loc s a st) k := by
@@ -870,7 +871,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
           dsimp only at hg ⊢
           obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg hs hc
           refine AtomStep.of_put rfl ?_ hs' hc
-          have hpv := hP _ _ _ _ hfa
+          have hpv := hP ⟨d, p, off, rfl⟩ _ _ _ _ hfa
           have hb := (hs.scope.fa _ _ _ _ hfa).1
           obtain ⟨pv, v3, hpr, hpK, h3, hrd⟩ := he
           obtain rfl := Option.some.inj (hpr.symm.trans hb)
@@ -987,6 +988,37 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
     simp only [emitAtom] at hg ⊢
     obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg hs hc
     exact AtomStep.of_put rfl (holds_touch he) hs' hc
+
+/-! ## An atom statement -/
+
+/-- An atom whose relation reads no frame address's word: not `frameAddr`, not a load (which
+may be folded through one). -/
+def PlainAtom (a : Core.Atom) : Prop := (∀ p run, a ≠ .frameAddr p run) ∧ ∀ d p off, a ≠ .load d p off
+
+/-- The atom statement's emitter run: its site popped, its plumbing, its instructions. -/
+theorem S_atom {E : Env} {a : Core.Atom} {st : Emit.St} (h : (st.chain.isEmpty && !st.tail) = true) :
+    E.S (.atom a) st = emitAtom E.X E.loc (pop st).1 a (plumbs E.X (pop st).1.pre (pop st).2) := by
+  show emitS E.X E.loc E.fs E.np (.atom a) (need _ 45 st) = _
+  rw [need_eq h]
+  rfl
+
+/-- **An atom statement's claim**, for an atom whose relation reads no frame address. -/
+theorem stmtSim_atom {E : Env} (hE : EnvOk E) {Kn : Prop} {a : Core.Atom} (ha : PlainAtom a) :
+    StmtSim E Kn (.atom a) := by
+  intro st k _ hs hag N hN
+  have hb : (st.chain.isEmpty && !st.tail) = true :=
+    need_true hag (grows_emitS E.X E.loc E.fs E.np (.atom a) _)
+  have hc : st.chain = [] := by
+    simp only [Bool.and_eq_true, List.isEmpty_iff] at hb
+    exact hb.1
+  have e := S_atom (E := E) (a := a) hb
+  rw [e] at hag hN
+  have hs0 := sim_pop hs
+  have hc0 : (pop st).2.chain = [] := (keeps_pop st).2.2.2.trans hc
+  obtain ⟨k1, hk1, hs1, hc1⟩ := sim_plumbs hE (pop st).1.pre hs0 hc0 hag (grows_emitAtom _ _ _ _ _)
+  obtain ⟨hh, k2, hk2, hs2, -⟩ := sim_emitAtom hE (pop st).1 a hs1 hc1 hag (Grows.refl _)
+    (fun ⟨d, p, off, h⟩ ↦ absurd h (ha.2 d p off)) (fun p run _ _ h ↦ absurd h (ha.1 p run))
+  exact ⟨hh, hN k2 hs2⟩
 
 /-! ## The final state agrees -/
 
