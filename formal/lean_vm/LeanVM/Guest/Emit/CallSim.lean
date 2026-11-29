@@ -709,12 +709,14 @@ theorem tail_next {st : Emit.St} (ht : st.tail = true) :
     | dispatch => exfalso; have h := need_true hA hg; simp [ht] at h
 
 /-- **A block starting with a conditional call**: its callee's contract given (`CalleeOk`), the
-rest of the block's claim, and `kret []` from a return to the caller with fewer than `Kb` steps.
+rest of the block's claim, and, the rest a `ret []`, `kret []` from a return to the caller with
+fewer than `Kb` steps.
 A plain conditional call goes on at the state after it; a tail call, taken, returns to the caller,
 the next statement `ret []` (`tail_next`), its block holding by `kret []`. -/
 theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : String}
     {args : List Core.V} {ss : List Core.Stmt} (hss : BlockSim E Kn ss) (hcal : CalleeOk E Kn f args.length 0)
-    (hkret : ∀ k' < E.Kb, ∀ r, retRegs E.L E.fp = some r → SafeReached guestProgram E.L k' r → E.kret []) :
+    (hkret : (∃ ss', ss = .ret [] :: ss') → ∀ k' < E.Kb, ∀ r, retRegs E.L E.fp = some r →
+      SafeReached guestProgram E.L k' r → E.kret []) :
     BlockSim E Kn (.callIf c f args :: ss) := by
   intro st k hKn hS hA N hN
   obtain ⟨P, Q, hspec, hrel, hpre⟩ := hcal
@@ -722,10 +724,10 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : String
   have hAS : Agrees E (E.S (.callIf c f args) st) := hA'.of_grows (grows_emitL _ _ _ _ ss _)
   have hnext : ∀ k', Sim E (E.S (.callIf c f args) st) k' →
       HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret := fun k' h ↦ hss _ k' hKn h hA' N hN
-  have hfin : (E.S (.callIf c f args) st).tail = true → E.kret [] →
+  have hfin : (E.S (.callIf c f args) st).tail = true → ((∃ ss', ss = .ret [] :: ss') → E.kret []) →
       HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret := fun ht hk ↦ by
     obtain ⟨ss', rfl⟩ := tail_next ht hA'
-    exact hk
+    exact hk ⟨ss', rfl⟩
   show IsInK (E.σ c) ∧ (E.σ c ≠ 0 → E.CR f (args.map E.σ) []) ∧ HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret
   obtain ⟨hSc, hch⟩ := chainOk_sim (fun _ _ h ↦ Core.Stmt.noConfusion h) hS hAS (grows_emitS _ _ _ _ _ _)
   simp only [Env.S] at hAS hnext hfin
@@ -782,7 +784,7 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : String
           · by_cases h0 : cv = 0
             · exact hnext k' ((hz h0).keeps (keeps_tail _ true) rfl)
             · obtain ⟨hk', -, -, -, r, hr, hs⟩ := hnz h0
-              exact hfin (by trivial) (hkret k' (by have := hS1.le; omega) r hr hs)
+              exact hfin (by trivial) fun h ↦ hkret h k' (by have := hS1.le; omega) r hr hs
   | false =>
     cases hc : s.cells with
     | nil => intro hA; exact (push_fail_absurd hA).elim
@@ -811,7 +813,7 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : String
         · by_cases h0 : cv = 0
           · exact hnext k' ((hz h0).keeps (keeps_tail _ true) rfl)
           · obtain ⟨hk', -, -, -, r, hr, hs⟩ := hnz h0
-            exact hfin (by trivial) (hkret k' (by have := hS1.le; omega) r hr hs)
+            exact hfin (by trivial) fun h ↦ hkret h k' (by have := hS1.le; omega) r hr hs
 
 /-! ## A dispatch -/
 
@@ -965,7 +967,7 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List String} {first nfp
 
 /-- **A dispatch's claim**: the selector-bound test (73) read with the function's bounds, each
 callee's contract given (`CalleeOk`). -/
-theorem stmtSim_dispatch (hE : EnvOk E) (hpre : BndHolds E.L E.fp E.X.pre) {Kn : Prop} {x : Core.V}
+theorem stmtSim_dispatch (hE : EnvOk E) {Kn : Prop} (hpre : Kn → BndHolds E.L E.fp E.X.pre) {x : Core.V}
     {fs : List String} {args rets : List Core.V}
     (hcal : ∀ j (hj : j < fs.length), CalleeOk E Kn fs[j] args.length rets.length) :
     StmtSim E Kn (.dispatch x fs args rets) := by
@@ -1004,7 +1006,7 @@ theorem stmtSim_dispatch (hE : EnvOk E) (hpre : BndHolds E.L E.fp E.X.pre) {Kn :
     obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hA ((grows_need _ 73 st1).trans (grows_emitDispatch _ _ _ _ _ _ _ _ _ _ _))
     have hs := need_true hA (grows_emitDispatch _ _ _ _ _ _ _ _ _ _ _)
     rw [need_eq hs] at hA hN
-    have hsel := hS1.scope.sel hE hpre hs
+    have hsel := hS1.scope.sel hE (hpre hKn) hs
     obtain ⟨k', hSf, -, j, hj, hxj, pv, hR, ha, hr⟩ := emitDispatch_sim (R := fun j pv ↦ ∀ hj : j < fs.length,
         E.CR fs[j] (frameWords E.L pv 2 args.length) (frameWords E.L pv (2 + args.length) rets.length))
       hE hS1 hc1 hA (Grows.refl _) hsel fun j hj e he pv k1 hk1 hf hs1 ↦ by
