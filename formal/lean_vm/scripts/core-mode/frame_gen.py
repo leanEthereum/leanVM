@@ -1,10 +1,9 @@
 """Writes the frame walk's checks (`LeanVM/Guest/CoreMode/Frame.lean`): per pack,
 `LeanVM/Guest/CoreMode/Pack/<pack>/Frame{k}.lean`, each function's data (`CoreMode.FFun`: its
 executor facts, its signature and its callees', its hints, residual divisors, table targets, the
-oracle) with the kernel's check of its walk (`frameOk … = true := by decide +kernel`); a long
+oracle) with the kernel's check of its walk (`frameOk … = true`, from `CoreMode.FK.frameOkK` by the kernel); a long
 function in windows (`frameWin`), each its own module `FrameD{k}W{m}.lean`, from the cut states
-`frame.py` computes (its data `FrameD{k}.lean`, the check that its oracle's list is the pairing's
-`FrameO{k}.lean`, the chain `FrameL{k}.lean`). For a function on the core route, beside its walk, its frame interface's data
+`frame.py` computes (its data `FrameD{k}.lean`, the chain `FrameL{k}.lean`). For a function on the core route, beside its walk, its frame interface's data
 (`envC`, its callees' signatures by key, `CoreMode.envOf`; `funC`, its entry, length, signature
 (`sigc.py`) and nonzero residuals). A function takes its oracle and stores from its pairing and its residual divisors
 from its own walk (`frame_run.own_nz`). The frame signatures are the frame layout's (`compiled.fsig`).
@@ -140,6 +139,9 @@ def cutsFor(D, n):
     """Offsets to cut a long function at, about every `WIN` instructions (`WINS`)."""
     f = D['fns'][n]
     w = WINS.get(f['ns'], WIN)
+    # at chunk boundaries, so that a window walks whole chunks (`CoreMode.FK.frameWinK`)
+    c0 = chunk_lens(f['ns'])[0]
+    w = max(1, round(w / c0)) * c0
     return list(range(w, f['count'] - w // 4, w))
 
 
@@ -219,9 +221,10 @@ def fnData(D, n, cuts):
         assert ln == f['count']
         return ('frame_fn%% %s %d [%s]%s\n' % (q(n), ln, ', '.join(callees), ''.join(' ' + c for c in cl))), defs, packs
     defs += envDefs(D, n, nzr)
-    lit = ('⟨%s, %s.entry, %d, %s.csig, %s, %d, %s, %s, %s, %s, %s, %s, data%% %s, %s, %d, %s⟩' % (
+    # the oracle's list is the pairing's (`offs_list%`, `CoreMode/FrameLit.lean`), so that the oracle's check is a lemma
+    lit = ('⟨%s, %s.entry, %d, %s.csig, %s, %d, %s, %s, %s, %s, %s, %s, (offs_list%% %s), %s, %d, %s⟩' % (
         facts, MG.fnq(n), ln, MG.fnq(n), sigTrie(sigs.values()), D['halt'], hints, nzT, tidxT, armsT, callsT, O,
-        lst(sorted(O_)), S, cutW, cutT))
+        O, S, cutW, cutT))
     return lit, defs, packs
 
 
@@ -250,7 +253,7 @@ def envDefs(D, n, nzr):
 
 
 def imports(pack, packs, gens, glue, pows=True):
-    out = ['public import LeanVM.Guest.CoreMode.Frame', 'public import LeanVM.Guest.CoreMode.FrameLit',
+    out = ['public import LeanVM.Guest.CoreMode.FrameKEq', 'public import LeanVM.Guest.CoreMode.FrameLit',
            'public import LeanVM.Guest.DataLit',
            *(['public import LeanVM.Guest.CoreMode.GlueP.«%s»' % pack] if pows else ['public import LeanVM.Guest.Pow']),
            'public import LeanVM.Guest.CoreMode.Env',
@@ -319,8 +322,17 @@ def cut_of(clens, i):
     return '(%d, %d)' % (p, i)
 
 
+def chunk_cut(clens, i):
+    """`cut_of` at a chunk boundary, the window's cuts (`cutsFor`)."""
+    c = cut_of(clens, i)
+    assert c.endswith(', 0)'), (i, c)
+    return c
+
+
 def funDef(D, n, lit, defs):
-    return ''.join(defs) + 'noncomputable def frameFun : CoreMode.FFun :=\n  %s\n\n' % lit
+    return (''.join(defs) + 'noncomputable def frameFun : CoreMode.FFun :=\n  %s\n\n' % lit +
+            '/-- `%s`: its stores\' offsets, the pairing\'s. -/\nnoncomputable def frameSl : List ℕ := offs_list%% %s.pairS\n\n'
+            % (n, MG.fnq(n)))
 
 
 def main(argv):
@@ -396,18 +408,12 @@ def main(argv):
                 files[os.path.join(OUT, p, 'FrameD%dW%d.lean' % (k, w // WPM))] = (
                     header(wm, 'Windows of `%s`\'s frame walk.' % n) +
                     'public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%d\nimport all Statement.Data.AdviceHints\n\nset_option Elab.async false\n' % (p, k) +
-                    ''.join(ns(ns_, '/-- `%s`: its frame walk accepts offsets %d to %d. -/\ntheorem frameWin%d : CoreMode.frameWinS '
-                               'frameFun code.chunks %s %s %d %d = true := by\n  decide +kernel\n' % (
-                                   n, bounds[m], bounds[m + 1], m, cut_of(clens, bounds[m]), cut_of(clens, bounds[m + 1]),
+                    ''.join(ns(ns_, 'set_option maxRecDepth 100000 in\n/-- `%s`: its frame walk accepts offsets %d to %d. -/\ntheorem frameWin%d : CoreMode.frameWinS '
+                               'frameFun code.chunks %s %s %d %d = true :=\n  CoreMode.FK.frameWinS_of_K (Sl := frameSl) rfl '
+                               '(by decide +kernel)\n' % (
+                                   n, bounds[m], bounds[m + 1], m, chunk_cut(clens, bounds[m]), chunk_cut(clens, bounds[m + 1]),
                                    bounds[m], bounds[m + 1])) for m in range(w, min(nw, w + WPM))))
             pairs = list(zip(bounds[:-1], bounds[1:]))
-            # the oracle's offsets the windows read, checked once (`CoreMode.oracleChk`), beside the windows
-            wo = 'LeanVM.Guest.CoreMode.Pack.«%s».FrameO%d' % (p, k)
-            files[os.path.join(OUT, p, 'FrameO%d.lean' % k)] = (
-                header(wo, 'The oracle\'s offsets `%s`\'s frame walk reads.' % n) +
-                'public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%d\n\nset_option Elab.async false\n' % (p, k) +
-                ns(ns_, '/-- `%s`: its frame walk reads offsets of its oracle. -/\ntheorem frameOracle : '
-                   'CoreMode.oracleChk frameFun = true := by\n  decide +kernel\n' % n))
             wl = 'LeanVM.Guest.CoreMode.Pack.«%s».FrameL%d' % (p, k)
             chain = 'trivial'
             for m in reversed(range(len(pairs))):
@@ -416,20 +422,24 @@ def main(argv):
                 lst(bounds[1:], lambda x: '(%s, %d)' % (cut_of(clens, x), x)), chain)
             files[os.path.join(OUT, p, 'FrameL%d.lean' % k)] = (
                 header(wl, 'The windows of `%s`\'s frame walk, chained.' % n) +
-                'public import LeanVM.Guest.CoreMode.FrameSlice\npublic import %s\n' % wo +
+                'public import LeanVM.Guest.CoreMode.FrameSlice\n' +
                 ''.join('public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%dW%d\n' % (p, k, w)
                         for w in range((len(pairs) + WPM - 1) // WPM)) +
                 'import all Statement.Data.AdviceHints\n\nset_option Elab.async false\n' +
-                ns(ns_, '/-- `%s`: its hints by pc increase. -/\ntheorem frameHints : Mode.pcsIncr frameFun.hints = true := by\n'
-                   '  decide +kernel\n\n/-- `%s`: its code\'s length. -/\ntheorem frameLen : code.chunks.flatten.length = %d := by\n'
-                   '  decide +kernel\n\n/-- `%s`: its frame walk accepts its code, its windows chained. -/\n'
+                ns(ns_, 'set_option maxRecDepth 100000 in\n/-- `%s`: its frame walk reads offsets of its oracle (the pairing\'s, '
+                   '`offs_list%%`). -/\ntheorem frameOracle : CoreMode.oracleChk frameFun = true :=\n'
+                   '  CoreMode.FK.oracleChk_of_offsT rfl (by decide +kernel)\n\n'
+                   '/-- `%s`: its hints by pc increase. -/\ntheorem frameHints : Mode.pcsIncr frameFun.hints = true :=\n'
+                   '  CoreMode.FK.pcsIncr_of_K (by decide +kernel)\n\n/-- `%s`: its code\'s length. -/\n'
+                   'theorem frameLen : code.chunks.flatten.length = %d :=\n  CoreMode.FK.len_of_K (by decide +kernel)\n\n'
+                   '/-- `%s`: its frame walk accepts its code, its windows chained. -/\n'
                    'theorem frameAcc : CoreMode.FrameAcc frameFun code.chunks.flatten := by\n'
                    '  have hl : frameFun.len = code.chunks.flatten.length := by rw [frameLen]; rfl\n'
                    '  have hc0 : frameFun.cutAt 0 = none := rfl\n'
                    '  refine CoreMode.frameAcc_of_wins frameOracle frameHints hl %s 0 _\n    (by rw [frameLen]; decide) rfl\n'
                    '    ⟨_, by simp [CoreMode.winStart, hc0], fun _ _ ↦ rfl⟩ ?_\n'
                    '  rw [frameLen]\n  show ∀ p ∈ %s, CoreMode.frameWin frameFun code.chunks.flatten p.1 p.2 = true\n'
-                   '  exact %s\n' % (n, n, D['fns'][n]['count'], n, lst(bounds[1:-1]),
+                   '  exact %s\n' % (n, n, n, D['fns'][n]['count'], n, lst(bounds[1:-1]),
                                     lst(pairs, lambda q: '(%d, %d)' % q), chain)))
             stats['fns'] += 1; stats['windows'] += len(bounds) - 1
         return files, stats
