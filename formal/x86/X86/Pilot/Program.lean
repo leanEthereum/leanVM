@@ -56,6 +56,8 @@ public import X86.Pilot.CommitStatesTask
 public import X86.Pilot.F64Inv
 public import X86.Pilot.SkipScalars
 public import X86.Pilot.MerklePaths
+public import X86.Pilot.HashTh
+public import X86.Pilot.HashHasher
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -457,6 +459,27 @@ checked: its contract at its address in the program. -/
 theorem merklePaths [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Merkle_paths.offset) MerklePaths.Pre MerklePaths.Post :=
   MerklePaths.spec (X86.Code.F.Merkle_paths.placed h)
+
+/-- `lean_sphincs::hash::th`, the tweakable hash: its contract at its address in the program, `memset`'s,
+`Hasher::update`'s and `Hasher::finalize`'s contracts discharged. -/
+theorem hashTh [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Hash_th.offset) HashTh.Pre HashTh.Post := by
+  have hup := hasherUpdate h
+  have hupp := X86.Code.F.Update.placed h
+  rw [← Nat.add_zero X86.Code.F.Update.offset, ← hupp.label X86.Code.F.Update.entry_at] at hup
+  have hfin := finalize h
+  have hfp := X86.Code.F.Finalize.placed h
+  rw [← Nat.add_zero X86.Code.F.Finalize.offset, ← hfp.label X86.Code.F.Finalize.entry_at] at hfin
+  exact HashTh.spec (X86.Code.F.Hash_th.placed h) (memset h) hup hfin
+
+/-- `lean_xmss::hash::hasher`, the prefixed hasher of a parameter and a tweak: its contract at its address in the
+program, `memset`'s, `Hasher::update`'s and `memcpy`'s contracts discharged. -/
+theorem hashHasher [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Hash_hasher.offset) HashHasher.Pre HashHasher.Post := by
+  have hup := hasherUpdate h
+  have hupp := X86.Code.F.Update.placed h
+  rw [← Nat.add_zero X86.Code.F.Update.offset, ← hupp.label X86.Code.F.Update.entry_at] at hup
+  exact HashHasher.spec (X86.Code.F.Hash_hasher.placed h) (memset h) hup (memcpy h)
 
 end
 
