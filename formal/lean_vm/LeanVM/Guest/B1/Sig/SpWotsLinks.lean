@@ -17,20 +17,21 @@ meta import LeanVM.Guest.B1.Sig.SpWotsRef
 # `sp_wots`, linked in pieces
 
 The link check (`LeanVM.Guest.Ref.Link`) of `sp_wots` against `spWotsRef`, too large for one kernel
-evaluation, in pieces (`Map.Pieces`): the body cut before each digit group's hint (`spCuts`), the
-commands before each group's range check (`spRefCuts`), all against one map, `spMap`. The map is
-computed when this module is elaborated (`sp_wots_map%`: the inference `infer` run on the core
-function read off its definition, `LeanVM.Guest.Ref.Elab`), unverified: a wrong entry can only make
-a piece's check fail. Each piece but the first starts from the values every group reads known
-(`spKc`: the parameters, `at`, `powers`, the first group's word, its range check, the padding run
-and the constant set before the first `match`). A piece's check (`spPiece`, the last one's
-`spPieceLast`) first reads the map in order up to where the piece starts (`Map.warm`), which only
-keeps the kernel's recursion shallow.
+evaluation, in pieces (`Map.Pieces`): the body cut after the first group's `match` and after each
+other group's (`spCuts`), the commands likewise (`spRefCuts`), all against one map, `spMap`. The
+map is computed when this module is elaborated (`sp_wots_map%`: the inference `infer` run on the
+core function read off its definition, `LeanVM.Guest.Ref.Elab`), unverified: a wrong entry can only
+make a piece's check fail. The first piece is what precedes the dispatches (the copies, the powers,
+the 22 digit words' hints and range checks, the padding run and the hoisted constant) and the first
+`match`; each piece but the first starts from the values every `match` reads known (`spKc`: all set
+before the first `match`). A piece's check (`spPiece`, the last one's `spPieceLast`) first reads
+the map in order up to where the piece starts (`Map.warm`), which only keeps the kernel's recursion
+shallow.
 
-`spPositions` are the values the decoder reads (each group's digit word at `spSel`, each arm's
-chains' starts at `spTabOf`, as `Guest/Fast/` reads them), which own the names of the reference
-function's hints there. `SpWotsLinks0` to `SpWotsLinks2` check the pieces, one declaration each,
-and the owners; `SpWotsLinksAll` assembles them.
+`spPositions` are the values the decoder reads (each group's digit word at `spDg + p`, each arm's
+chains' starts at the group's base `spBase` plus `spOff`, as `Guest/Fast/` reads them), which own
+the names of the reference function's hints there. `SpWotsLinks0` to `SpWotsLinks2` check the
+pieces, one declaration each, and the owners; `SpWotsLinksAll` assembles them.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -58,14 +59,16 @@ attribute [local term_elab spWotsMapStx] elabSpWotsMap
 /-- `sp_wots`'s map, computed at elaboration. -/
 noncomputable def spMap : Map SpName := sp_wots_map%
 
-/-- The body's pieces: the first group with what precedes it, each other group, the rest. -/
-def spCuts : List ℕ := 22 :: List.replicate 21 5
+/-- The body's pieces: what precedes the dispatches with the first group's, each other group's,
+the rest: the copies (`2`), the powers (`10`), the hints (`22`), the range checks (`2` each), the
+padding run (`5`), the hoisted constant and the first `match`. -/
+def spCuts : List ℕ := 85 :: List.replicate 21 1
 
-/-- The commands' pieces, as the body's. -/
-def spRefCuts : List ℕ := 12 :: List.replicate 21 2
+/-- The commands' pieces, as the body's: the powers, the range checks and the first `match`. -/
+def spRefCuts : List ℕ := 33 :: List.replicate 21 1
 
-/-- The values every group reads known: the first `27`. -/
-def spKc : ℕ := 2 ^ 27 - 1
+/-- The values every `match` reads known: those set before the first, `n0 ..< n132`. -/
+def spKc : ℕ := 2 ^ 132 - 1
 
 /-- The known values after the parameters. -/
 noncomputable def spK0 : ℕ := (spMap.uses 0 Fn.«sp_wots».core.params).getD 0
@@ -78,18 +81,18 @@ def spQ (i : ℕ) : List (Cmd SpName) := (cutAt spRefCuts spWotsRef.body).getD i
 
 /-- Piece `i`'s check, `i < 22`. -/
 noncomputable def spPiece (i : ℕ) : Bool :=
-  spMap.warm (spSel.getD i 0) && spMap.segOk (if i = 0 then spK0 else spKc) spKc (spP i) (spQ i)
+  spMap.warm (spBase.getD i 0) && spMap.segOk (if i = 0 then spK0 else spKc) spKc (spP i) (spQ i)
 
 /-- The last piece's check: the codeword's checks and the leaf. -/
 noncomputable def spPieceLast : Bool :=
-  spMap.warm (spSel.getD 21 0) && spMap.body spKc (spP 22) (spQ 22) spWotsRef.rets
+  spMap.warm (spBase.getD 21 0) && spMap.body spKc (spP 22) (spQ 22) spWotsRef.rets
 
 /-- The values the signature's decoder reads and the names they own: group `p`'s digit word, and
-in each arm `k` each chain's start. -/
+in each of its `64` arms `k` each chain's start. -/
 def spPositions : List (ℕ × SpName) :=
-  (List.range 22).flatMap fun p => (spSel.getD p 0, .group p) ::
-    (List.range (4 ^ spN p)).flatMap fun k => (List.range (spN p)).map fun r =>
-      (spSel.getD p 0 + offAt (spTabOf p) r k, spStartN (3 * p + r) k)
+  (List.range 22).flatMap fun p => (spDg + p, .group p) ::
+    (List.range 64).flatMap fun k => (List.range (spN p)).map fun r =>
+      (spBase.getD p 0 + spOff p r k, spStartN (3 * p + r) k)
 
 end
 end LeanVM.Guest.B1.Sig

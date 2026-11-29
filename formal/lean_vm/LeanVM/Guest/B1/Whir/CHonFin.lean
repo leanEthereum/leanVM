@@ -26,7 +26,7 @@ values `finCV`.
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 

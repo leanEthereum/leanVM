@@ -568,7 +568,7 @@ theorem dispatch_static (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : T
     (∀ g ∈ d.1, W.core.loop g = false) ∧ d.1.length ≤ LeanVM.Prover.Exec.maxCells := by
   have hL := ((compileChecked_loop hc W rfl tf htf).2 pf hpa)
   simp only [loopB, Bool.and_eq_true, List.all_eq_true] at hL
-  have hd' := (hL.2 d hd).1
+  have hd' := (hL.1.2 d hd).1
   simp only [dispatchOk, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
     Nat.ble_eq] at hd'
   exact ⟨fun g hg => core_loop_false hc (hd'.1 g hg), by unfold LeanVM.Prover.Exec.maxCells; exact hd'.2⟩
@@ -623,7 +623,7 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
   -- the checks
   have hsites := ((compileChecked_loop hc W rfl tf htf).2 pf hpa)
   simp only [loopB, Bool.and_eq_true, List.all_eq_true] at hsites
-  have hsite := (hsites.1 cs hcs).1
+  have hsite := (hsites.1.1 cs hcs).1
   have hfn := (compileChecked_loop hc W rfl tf2 htf2).1
   unfold LoopRes
   unfold siteOk at hsite
