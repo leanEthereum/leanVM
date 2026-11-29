@@ -25,7 +25,7 @@ namespace LeanVM.Guest.CoreMode
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (stmtsOf)
 
-public section
+@[expose] public section
 
 /-- **A valuation with ghost words**: the values `V.n (GB + j)`, `j` below their count, hold `gw[j]`. -/
 def setG (σ : Val) (gw : List E) : Val := fun v ↦

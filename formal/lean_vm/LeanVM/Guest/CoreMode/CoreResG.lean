@@ -36,18 +36,36 @@ noncomputable def resFamG (fn : Fn) (xc : List ℕ) (gw : List (CCell × ℕ)) (
 /-- **Every residual of the function's heap certificate of a family.** -/
 noncomputable def resOk (Cf : CFun) : Bool := Cf.H.res.all (resFamG Cf.fn Cf.xc Cf.H.sig.gw)
 
-/-- **The caller's cells of a function's ghost words**: a frame loop's (`cmK`: the entries, `limit`), a stream-cursor
-loop's (`stK`: the stream), a ghost family specialization's (`mlK`: the entries table), none else. Ghost `j` of an
-instance is the word at cell `ghostDs fn [j]` of the frame its header names: at a call from another function its
-caller's parameter `d - 2`, at a loop's tail call its own ghost `j`. -/
-noncomputable def ghostDs (fn : Fn) : List ℕ :=
-  match cmK fn with
+/-- **The caller's cells of a function's ghost words**, by its name: a frame loop's (`cmK`: the entries, `limit`), a
+stream-cursor loop's (`stK`: the stream), a ghost family specialization's (`mlK`: the entries table), none else. Ghost
+`j` of an instance is the word at cell `ghostDs f [j]` of the frame its header names: at a call from another function
+its caller's parameter `d - 2`, at a loop's tail call its own ghost `j`. -/
+noncomputable def ghostDs (f : String) : List ℕ :=
+  match FnReg.cmLoops.lookup f with
   | some p => p.2.2.2.2
-  | none => match stK fn with
+  | none => match stLoops.lookup f with
     | some p => [p.1]
-    | none => match mlK fn with
+    | none => match FnReg.mlLoops.lookup f with
       | some _ => [2]
       | none => []
+
+theorem ghostDs_cm {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (h : cmK fn = some p) : ghostDs fn.name = p.2.2.2.2 := by
+  simp only [cmK] at h
+  simp [ghostDs, h]
+
+theorem ghostDs_st {fn : Fn} {p : ℕ × ℕ × ℕ} (hc : cmK fn = none) (h : stK fn = some p) : ghostDs fn.name = [p.1] := by
+  simp only [cmK, stK] at hc h
+  simp [ghostDs, hc, h]
+
+theorem ghostDs_ml {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (hc : cmK fn = none) (hs : stK fn = none)
+    (h : mlK fn = some p) : ghostDs fn.name = [2] := by
+  simp only [cmK, stK, mlK] at hc hs h
+  simp [ghostDs, hc, hs, h]
+
+theorem ghostDs_none {fn : Fn} (hc : cmK fn = none) (hs : stK fn = none) (hm : mlK fn = none) :
+    ghostDs fn.name = [] := by
+  simp only [cmK, stK, mlK] at hc hs hm
+  simp [ghostDs, hc, hs, hm]
 
 /-- **Own parameter words as the ghost slots** (`HSig.gw`): ghost `j` the word at the `j`-th cell, one per ghost, over
 values below `GB`, and the function naming no ghost value (`ngB`). -/
