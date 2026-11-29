@@ -9,6 +9,7 @@ public import X86.Pilot.KeccakOutputs
 public import X86.Pilot.FirstNonceSpec
 public import X86.Pilot.Block
 public import X86.Pilot.Twiddle
+public import X86.Pilot.GkrKnown
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -88,6 +89,11 @@ theorem block [Host] (h : Host.prog = X86.Code.prog) :
 theorem twiddle [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Twiddle.offset) Twiddle.Pre Twiddle.Post :=
   Twiddle.spec (X86.Code.F.Twiddle.placed h)
+
+/-- `lean_vm_core::gkr::known`, a binary search: its contract at its address in the program. -/
+theorem gkrKnown [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Gkr_known.offset) GkrKnown.Pre GkrKnown.Post :=
+  GkrKnown.spec (X86.Code.F.Gkr_known.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
