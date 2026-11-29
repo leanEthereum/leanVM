@@ -26,9 +26,56 @@ namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Guest.Bridge
 open LeanVM.Guest.Core (Stmt)
-open LeanVM.Guest.Exec (Trie)
+open LeanVM.Guest.Exec (Trie natSeq natSeq_eq)
 
 @[expose] public section
+
+/-! ## Slices and states by the recursors
+
+The kernel walks `slice`'s `List.drop`, `take` and `flatten`, `sliceOk`'s lengths and the derived equality of the named
+states by their compiled recursion; a window reads them by the recursors instead (`sliceK_eq`, `sliceOkK_eq`, `kstEqK_iff`). -/
+
+/-- `l.drop n`, by the recursors. -/
+noncomputable def dropK {α : Type} (l : List α) (n : ℕ) : List α :=
+  List.rec (motive := fun _ ↦ ℕ → List α) (fun _ ↦ [])
+    (fun a as r n ↦ Nat.rec (motive := fun _ ↦ List α) (a :: as) (fun m _ ↦ r m) n) l n
+
+/-- `l.take n`, by the recursors. -/
+noncomputable def takeK {α : Type} (l : List α) (n : ℕ) : List α :=
+  List.rec (motive := fun _ ↦ ℕ → List α) (fun _ ↦ [])
+    (fun a _ r n ↦ Nat.rec (motive := fun _ ↦ List α) [] (fun m _ ↦ a :: r m) n) l n
+
+/-- `l.length + n`, by the recursor, the count evaluated at each element. -/
+noncomputable def lenK {α : Type} (l : List α) (n : ℕ) : ℕ :=
+  List.rec (motive := fun _ ↦ ℕ → ℕ) (fun n ↦ n) (fun _ _ r n ↦ natSeq (Nat.succ n) r) l n
+
+/-- What a slice cuts from: the parts it spans whole, then the last one's prefix. -/
+noncomputable def sliceBody {α : Type} (L : List (List α)) (a b : PCut) : List α :=
+  Core.appR (Core.flatR (takeK (dropK L a.1) (Nat.sub b.1 a.1))) (takeK (getR L b.1 []) b.2)
+
+/-- `slice`, by the recursors. -/
+noncomputable def sliceK {α : Type} (L : List (List α)) (a b : PCut) : List α := dropK (sliceBody L a b) a.2
+
+/-- `sliceOk`, by the recursors. -/
+noncomputable def sliceOkK {α : Type} (L : List (List α)) (a b : PCut) : Bool :=
+  Nat.ble a.1 b.1 && Nat.ble a.2 (lenK (sliceBody L a b) 0) && Nat.ble b.2 (lenK (getR L b.1 []) 0)
+
+/-- Two lists agree, entry by entry by `e`. -/
+noncomputable def eqLK {α : Type} (e : α → α → Bool) (l m : List α) : Bool :=
+  List.rec (motive := fun _ ↦ List α → Bool) (fun m ↦ List.rec (motive := fun _ ↦ Bool) true (fun _ _ _ ↦ false) m)
+    (fun a _ r m ↦ List.rec (motive := fun _ ↦ Bool) false (fun b bs _ ↦ Bool.rec false (r bs) (e a b)) m) l m
+
+/-- Two cursors agree. -/
+noncomputable def curEqK (c d : Cur) : Bool :=
+  Bool.rec false (eqLK (fun x y ↦ Bool.rec false (Nat.beq x.2 y.2) (Nat.beq x.1 y.1)) c.1 d.1) (Nat.beq c.2 d.2)
+
+/-- Two named states agree. -/
+noncomputable def kstEqK (K L : KSt) : Bool :=
+  Bool.rec false (Bool.rec false (Bool.rec false
+    (eqLK (fun x y ↦ Bool.rec false (Bool.rec false (Nat.beq x.2.2 y.2.2) (curEqK x.2.1 y.2.1)) (Nat.beq x.1 y.1)) K.tabs L.tabs)
+    (eqLK (fun x y ↦ Bool.rec false (curEqK x.2 y.2) (Nat.beq x.1 y.1)) K.pend L.pend))
+    (Option.rec (motive := fun _ ↦ Bool) (Option.rec (motive := fun _ ↦ Bool) true (fun _ ↦ false) L.cur)
+      (fun c ↦ Option.rec (motive := fun _ ↦ Bool) false (fun d ↦ curEqK c d) L.cur) K.cur)) (Nat.beq K.i L.i)
 
 /-- **A window of the pairing over a slice**: from the named state `Ka`, the pass over the code's
 chunks `C` between the cuts `a` and `b`, with the hints of the advice's parts `A` between the cuts
@@ -36,9 +83,9 @@ chunks `C` between the cuts `a` and `b`, with the hints of the advice's parts `A
 noncomputable def winOkHS (X : AlignCtx) (H : HCert) (O S : Trie Unit) (body : List Stmt)
     (C : List (List OffsetInstruction)) (A : List (List (ℕ × List Prover.Exec.Hint))) (a b ha hb : PCut)
     (Ka Kb : KSt) : Bool :=
-  sliceOk C a b && sliceOk A ha hb && (PairCtx.ofH X H O S).seq fun P ↦
-    (pairGo P (slice C a b) (stOfK body (slice A ha hb) Ka) []).any fun p ↦
-      p.1.hs.isEmpty && decide (keyOfSt p.1 = Kb)
+  sliceOkK C a b && sliceOkK A ha hb && (PairCtx.ofH X H O S).seq fun P ↦
+    (pairGo P (sliceK C a b) (stOfK body (sliceK A ha hb) Ka) []).any fun p ↦
+      p.1.hs.isEmpty && kstEqK (keyOfSt p.1) Kb
 
 /-- The last cuts and state: at the chunks' end, no hint left, nothing pending. -/
 def chainEndS (C : List (List OffsetInstruction)) (A : List (List (ℕ × List Prover.Exec.Hint))) (c h : PCut)
@@ -57,19 +104,89 @@ end
 
 public section
 
+theorem dropK_eq {α : Type} : ∀ (l : List α) (n : ℕ), dropK l n = l.drop n
+  | [], n => by cases n <;> rfl
+  | _ :: _, 0 => rfl
+  | _ :: l, n + 1 => dropK_eq l n
+
+theorem takeK_eq {α : Type} : ∀ (l : List α) (n : ℕ), takeK l n = l.take n
+  | [], n => by cases n <;> rfl
+  | _ :: _, 0 => rfl
+  | a :: l, n + 1 => congrArg (a :: ·) (takeK_eq l n)
+
+theorem lenK_eq {α : Type} : ∀ (l : List α) (n : ℕ), lenK l n = l.length + n
+  | [], _ => by simp [lenK]
+  | _ :: l, n => by
+    show natSeq (Nat.succ n) (lenK l) = _
+    rw [natSeq_eq, lenK_eq l]; simp; omega
+
+theorem sliceBody_eq {α : Type} (L : List (List α)) (a b : PCut) :
+    sliceBody L a b = ((L.drop a.1).take (b.1 - a.1)).flatten ++ (L.getD b.1 []).take b.2 := by
+  simp only [sliceBody, Core.appR_eq, Core.flatR_eq, takeK_eq, dropK_eq, getR_eq]; rfl
+
+theorem sliceK_eq {α : Type} (L : List (List α)) (a b : PCut) : sliceK L a b = slice L a b := by
+  rw [sliceK, dropK_eq, sliceBody_eq, slice]
+
+theorem sliceOkK_eq {α : Type} (L : List (List α)) (a b : PCut) : sliceOkK L a b = sliceOk L a b := by
+  rw [sliceOkK, sliceOk, lenK_eq, lenK_eq, lenTR_eq, lenTR_eq, sliceBody_eq, getR_eq]
+
+private theorem beq_iff' (a b : ℕ) : Nat.beq a b = true ↔ a = b :=
+  ⟨Nat.eq_of_beq_eq_true, fun h ↦ h ▸ Nat.beq_refl a⟩
+
+private theorem rec_and_iff {a b : Bool} {P Q : Prop} (ha : a = true ↔ P) (hb : b = true ↔ Q) :
+    Bool.rec false b a = true ↔ P ∧ Q := by
+  cases a <;> cases b <;> simp_all
+
+theorem eqLK_iff {α : Type} {e : α → α → Bool} (he : ∀ a b, e a b = true ↔ a = b) :
+    ∀ l m : List α, eqLK e l m = true ↔ l = m
+  | [], [] => by simp [eqLK]
+  | [], _ :: _ => by simp [eqLK]
+  | _ :: _, [] => by simp [eqLK]
+  | a :: l, b :: m => by
+    show Bool.rec false (eqLK e l m) (e a b) = true ↔ _
+    rw [rec_and_iff (he a b) (eqLK_iff he l m), List.cons.injEq]
+
+theorem curEqK_iff (c d : Cur) : curEqK c d = true ↔ c = d := by
+  obtain ⟨c1, c2⟩ := c
+  obtain ⟨d1, d2⟩ := d
+  have he : ∀ x y : ℕ × ℕ, Bool.rec false (Nat.beq x.2 y.2) (Nat.beq x.1 y.1) = true ↔ x = y := fun x y ↦ by
+    rw [rec_and_iff (beq_iff' _ _) (beq_iff' _ _), Prod.ext_iff]
+  show Bool.rec false (eqLK _ c1 d1) (Nat.beq c2 d2) = true ↔ _
+  rw [rec_and_iff (beq_iff' _ _) (eqLK_iff he c1 d1), Prod.mk.injEq, and_comm]
+
+theorem kstEqK_iff (K L : KSt) : kstEqK K L = true ↔ K = L := by
+  obtain ⟨i, cur, pend, tabs⟩ := K
+  obtain ⟨i', cur', pend', tabs'⟩ := L
+  have hcur : Option.rec (motive := fun _ ↦ Bool) (Option.rec (motive := fun _ ↦ Bool) true (fun _ ↦ false) cur')
+      (fun c ↦ Option.rec (motive := fun _ ↦ Bool) false (fun d ↦ curEqK c d) cur') cur = true ↔ cur = cur' := by
+    cases cur <;> cases cur' <;> simp [curEqK_iff]
+  have hp : ∀ x y : ℕ × Cur, Bool.rec false (curEqK x.2 y.2) (Nat.beq x.1 y.1) = true ↔ x = y := fun x y ↦ by
+    rw [rec_and_iff (beq_iff' _ _) (curEqK_iff _ _)]; exact Prod.ext_iff.symm
+  have ht : ∀ x y : ℕ × Cur × ℕ,
+      Bool.rec false (Bool.rec false (Nat.beq x.2.2 y.2.2) (curEqK x.2.1 y.2.1)) (Nat.beq x.1 y.1) = true ↔ x = y :=
+    fun x y ↦ by
+      rw [rec_and_iff (beq_iff' _ _) (rec_and_iff (curEqK_iff _ _) (beq_iff' _ _))]
+      obtain ⟨x1, x2, x3⟩ := x
+      obtain ⟨y1, y2, y3⟩ := y
+      simp
+  show Bool.rec false (Bool.rec false (Bool.rec false (eqLK _ tabs tabs') (eqLK _ pend pend')) (Option.rec _ _ cur))
+    (Nat.beq i i') = true ↔ _
+  rw [rec_and_iff (beq_iff' _ _) (rec_and_iff hcur (rec_and_iff (eqLK_iff hp pend pend') (eqLK_iff ht tabs tabs'))),
+    KSt.mk.injEq]
+
 theorem winOkHS_run {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List Stmt}
     {C : List (List OffsetInstruction)} {A : List (List (ℕ × List Prover.Exec.Hint))} {a b ha hb : PCut}
     {Ka Kb : KSt} (h : winOkHS X H O S body C A a b ha hb Ka Kb = true) :
     sliceOk C a b = true ∧ sliceOk A ha hb = true ∧ ∃ st acc,
       pairGo (PairCtx.ofH X H O S) (slice C a b) (stOfK body (slice A ha hb) Ka) [] = some (st, acc) ∧
         st.hs = [] ∧ keyOfSt st = Kb := by
-  simp only [winOkHS, Bool.and_eq_true, PairCtx.seq_eq] at h
+  simp only [winOkHS, Bool.and_eq_true, PairCtx.seq_eq, sliceOkK_eq, sliceK_eq] at h
   obtain ⟨⟨hc, ha⟩, h⟩ := h
   refine ⟨hc, ha, ?_⟩
   generalize pairGo _ _ _ _ = r at h
   obtain _ | ⟨st, acc⟩ := r
   · cases h
-  · simp only [Option.any_some, Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq] at h
+  · simp only [Option.any_some, Bool.and_eq_true, List.isEmpty_iff, kstEqK_iff] at h
     exact ⟨st, acc, rfl, h⟩
 
 /-- The hints a chain leaves are at its first state's offsets or later. -/
