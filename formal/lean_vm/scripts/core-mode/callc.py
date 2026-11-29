@@ -177,17 +177,8 @@ def gl_of(k):
         return g
     import callcres
     if k in callcres.ST_LOOPS:
-        # a stream-cursor loop (`CoreMode.stGl`, `loopGl`): the caller's cell `D` its first ghost slot, the caller's
-        # frame address (`0`) its second
-        np = len(CORE[k][0])
-        return {callcres.ST_LOOPS[k][0]: (np, 0), 0: (np + 1, 0)}
-    if k in I.IS_LOOP:
-        if not _LINKS.get(k):
-            return {}
-        # a loop callee of `anyLink` (`CoreMode.alGl`): its links, then the caller's frame address its one ghost slot
-        g = dict(_LINKS[k])
-        g[0] = (len(CORE[k][0]), 0)
-        return g
+        # a stream-cursor loop (`CoreMode.stGl`, `loopGl`): the caller's cell `D` its ghost slot
+        return {callcres.ST_LOOPS[k][0]: (len(CORE[k][0]), 0)}
     return dict(_LINKS.get(k) or {})
 
 
@@ -716,10 +707,11 @@ def exp_cells(G):
             if b[0] == 'ex' and b[1][0] == 'fr'}
 
 
-def exp_bounds(h, args, body, np, expc, k=None, acc=None):
+def exp_bounds(h, args, body, np, expc, k=None, acc=None, strict=True):
     """`CoreMode.callsB`'s exponents (`idxPowC`): each bound `.val b` of the callee's runs an argument a top-level
     `const` sets to a power of `g`, a parameter `k` whose cell `2 + k` an entry run bounds (`expArg`), or an argument
-    of an exponent fact or range checked, its residual `e(a) < m` added to `acc` (`resArg`)."""
+    of an exponent fact or range checked, its residual `e(a) < m` added to `acc` (`resArg`). Not `strict` (a callee
+    at its own heap signature, `heapall.py`): a bound none of these gives is left to `heapOkC`'s run check."""
     for r in h.preR + [p[0] for p in h.prePR]:
         for b in (r[2], r[3]):
             if b[0]:
@@ -727,9 +719,11 @@ def exp_bounds(h, args, body, np, expc, k=None, acc=None):
                 if sl >= I.GB:
                     # a ghost slot (`CoreMode.ghostArg`): the caller's cell `d` an entry run bounds, its parameter's word
                     gh = h.ghosts[sl - I.GB] if sl - I.GB < len(h.ghosts) else None
-                    if b[1] == 0 and gh and gh[0] == 'hp1' and 2 <= gh[1] and gh[1] - 2 < np and gh[1] in expc:
+                    if b[1] == 0 and gh and gh[0] in ('hp1', 'link') and 2 <= gh[1] and gh[1] - 2 < np and gh[1] in expc:
                         continue
-                    raise No('callee bound not a constant power')
+                    if strict:
+                        raise No('callee bound not a constant power')
+                    continue
                 a = args[sl]
                 if const_pow(body, a, b[1]) or (b[1] == 0 and a < np and 2 + a in expc):
                     continue
@@ -747,14 +741,30 @@ def exp_bounds(h, args, body, np, expc, k=None, acc=None):
                     if B is not None and not B + b[1] < 2 ** 62:
                         B = None
                 if B is None or acc is None:
-                    raise No('callee bound not a constant power')
+                    if strict:
+                        raise No('callee bound not a constant power')
+                    continue
                 acc.add((a, B))
 
 
-def infer_one(k, S, allow=None, hcsig=None, drop=()):
+def add_guarantees(h, extra):
+    """`h` with the guarantees `extra`, `(field, item)` (`retM`'s items `(j, m)`), those it lacks; a pointer run's run
+    among its runs (`postR`)."""
+    for fld, x in extra:
+        if fld == 'retM':
+            h.retM.setdefault(x[0], x[1])
+            continue
+        if x not in getattr(h, fld):
+            getattr(h, fld).append(x)
+        if fld == 'postPR' and x[0] not in h.postR:
+            h.postR.append(x[0])
+
+
+def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
     """`hcsig`: callees whose contract is their own heap signature (`callhc.py`), by stable name: their signature
-    as is (`CFun.hcs`), no translation. `drop`: the own guarantees left out, `(field, index)` of the translated
-    signature (`heapall.py`: guarantees of the contract no path writes)."""
+    as is (`CFun.hcs`), no translation. `drop`: the own guarantees left out, `(field, item)` (`heapall.py`: guarantees
+    of the contract no path writes). `extra`: guarantees `(field, item)` stated besides, before `drop` applies
+    (`heapall.py`: its callers' views of it, runs narrowed to what the paths write)."""
     EM = _em()
     params, body = CORE[k]
     np = len(params)
@@ -765,8 +775,9 @@ def infer_one(k, S, allow=None, hcsig=None, drop=()):
     CORE_BODY['body'] = body
     CORE_BODY['k'] = k
     own = own_sig(G, np, len(rets), gl_of(k))
+    add_guarantees(own, extra)
     for fld in {f for f, _ in drop}:
-        setattr(own, fld, [x for i, x in enumerate(getattr(own, fld)) if (fld, i) not in drop])
+        setattr(own, fld, [x for x in getattr(own, fld) if (fld, x) not in drop])
     if own.gw and gl_of(k):
         # own parameter words (`HSig.gw`) as the ghost slots only where no caller's cell is linked (`CoreMode.gwSlots`)
         raise No('own parameter words and links')
@@ -794,13 +805,16 @@ def infer_one(k, S, allow=None, hcsig=None, drop=()):
             else:
                 h = callee_sig(Gf, len(args), nr, postq=True)
             for a in h.ghosts:
-                # the caller's cells, its own parameters' entry cells; the words at an argument's cells, values a
-                # top-level `load` names (`CoreMode.hpArgOk`)
-                if a[0] == 'hp1' and not (2 <= a[1] and a[1] - 2 < np and a[1] < 2 ** 28 and a[1] in G['entry']):
+                # the caller's cells (`hp1`, `link`), its own parameters' entry cells; the words at an argument's cells,
+                # values a top-level `load` names (`CoreMode.hpArgOk`)
+                if a[0] in ('hp1', 'link') and not (2 <= a[1] and a[1] - 2 < np and a[1] < 2 ** 28 and
+                                                    a[1] in G['entry']):
                     raise No('callee caller cell')
                 if a[0] == 'hpw' and hp_val_s(body, args[a[1] - 2], a[2]) is None:
                     raise No('callee argument word')
-            exp_bounds(h, args, body, np, exp_cells(G), k, arg_res)
+                if a[0] == 'gw' and hp_val_s(body, args[a[1][0]], a[1][1]) is None:
+                    raise No('callee parameter word')
+            exp_bounds(h, args, body, np, exp_cells(G), k, arg_res, strict=(f, len(args), nr) not in hcs)
             if f in cs and cs[f].key() != h.key():
                 raise No('callee arity')
             cs[f] = h

@@ -50,9 +50,9 @@ def candidates(S=None):
     return out
 
 
-def infer_one(k, S, hcsig=None):
-    """`hcsig`: callees whose own heap signature their callers name (`callc.infer_one`'s), by stable name."""
-    EM = callc._em()
+def own_of(k, S, drop=(), extra=()):
+    """The loop helper's own heap signature (`CoreMode.sigOkLP`), with the guarantees `extra` stated besides and
+    `drop` left out, `(field, item)` (`callc.infer_one`'s)."""
     params, body = CORE[k]
     np = len(params)
     G = S.get(k)
@@ -71,7 +71,7 @@ def infer_one(k, S, hcsig=None):
     ps = [2 + b for b, a in enumerate(body[-2][3]) if a == params[b]]
     G2 = dict(G)
     G2['preP'], G2['postLP'] = [], []
-    # the caller's cells and frame as ghost slots (`CoreMode.loopGl`, `sigOkLP`'s `gl`)
+    # the caller's cells as ghost slots (`CoreMode.loopGl`, `sigOkLP`'s `gl`)
     own = loopc.own_sig(G2, np, ps, callc.gl_of(k) or None)
     # `sigOkLP`: the loop's pointer runs, its preconditions' and its loop's, translated, offsets as they are
     for f, src, kps in (('prePR', G['preP'], ps), ('postPR', G['postLP'], loopc.exp_cells(G))):
@@ -79,10 +79,25 @@ def infer_one(k, S, hcsig=None):
             if list(offs) != sorted(set(offs)):
                 raise No('offsets')
             getattr(own, f).append((loopc.run(G, np, r, kps), tuple(offs)))
+    callc.add_guarantees(own, extra)
+    for fld in {f for f, _ in drop}:
+        setattr(own, fld, [x for x in getattr(own, fld) if (fld, x) not in drop])
     if any(p[0] not in own.preR for p in own.prePR) or any(p[0] not in own.postR for p in own.postPR):
         raise No('own pointer run cells')
     if I.loop_params(k)[0] != 0:
         raise No('counter not 0')
+    return own
+
+
+def infer_one(k, S, hcsig=None, drop=(), extra=()):
+    """`hcsig`: callees whose own heap signature their callers name (`callc.infer_one`'s), by stable name. `drop`,
+    `extra`: as `own_of`'s."""
+    EM = callc._em()
+    params, body = CORE[k]
+    np = len(params)
+    G = S[k]
+    own = own_of(k, S, drop, extra)
+    mem_read = any(s[0] == 'a' and s[1][0] in ('rangeCheck', 'touch') for s in I.stmts(body))
     cs = {}
     for s in I.stmts(body[:-2]):
         if s[0] == 'callIf':
