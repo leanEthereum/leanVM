@@ -751,9 +751,10 @@ def exp_bounds(h, args, body, np, expc, k=None, acc=None):
                 acc.add((a, B))
 
 
-def infer_one(k, S, allow=None, hcsig=None):
+def infer_one(k, S, allow=None, hcsig=None, drop=()):
     """`hcsig`: callees whose contract is their own heap signature (`callhc.py`), by stable name: their signature
-    as is (`CFun.hcs`), no translation."""
+    as is (`CFun.hcs`), no translation. `drop`: the own guarantees left out, `(field, index)` of the translated
+    signature (`heapall.py`: guarantees of the contract no path writes)."""
     EM = _em()
     params, body = CORE[k]
     np = len(params)
@@ -764,6 +765,8 @@ def infer_one(k, S, allow=None, hcsig=None):
     CORE_BODY['body'] = body
     CORE_BODY['k'] = k
     own = own_sig(G, np, len(rets), gl_of(k))
+    for fld in {f for f, _ in drop}:
+        setattr(own, fld, [x for i, x in enumerate(getattr(own, fld)) if (fld, i) not in drop])
     if own.gw and gl_of(k):
         # own parameter words (`HSig.gw`) as the ghost slots only where no caller's cell is linked (`CoreMode.gwSlots`)
         raise No('own parameter words and links')
@@ -860,7 +863,7 @@ def infer_one(k, S, allow=None, hcsig=None):
         H.fas = []
         if split_check(k, H, sigOf) is not None:
             H.fas = fas
-    return dict(cert=H, cs=hs, hcs=sorted(hcs))
+    return dict(cert=H, cs=hs, hcs=sorted(hcs), own=own)
 
 
 def split_of(k):
