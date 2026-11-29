@@ -39,10 +39,10 @@ def plumb(p):
 
 
 def site(s):
-    return '⟨%s, %s, %s, %s, %d, %d, %s⟩' % (
+    return '⟨%s, %s, %s, %s, %d, %d, %s, %s⟩' % (
         lst(plumb(p) for p in s['pre']), lst(plumb(p) for p in s['mid']), lst(str(x) for x in s.get('cells', [])),
         lst(str(x) for x in s.get('tgts', [])), s.get('form', 0), s.get('tbl', 0),
-        lst(str(x) for x in s.get('chain', [])))
+        lst(str(x) for x in s.get('chain', [])), lst(str(x) for x in s.get('sel', [])))
 
 
 def header(mod, what):
@@ -95,8 +95,9 @@ class Packs:
                 '/-- `%s`: the emitter\'s choices. -/\n' % k +
                 'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, %d, %d⟩\n\n' % (D['fs'][k], fp0) +
                 '/-- `%s`: its context. -/\n' % k +
-                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d⟩\n\n' % (
-                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base) +
+                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, data%% %s⟩\n\n' % (
+                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base,
+                    lst('(%d, %d)' % p for p in X.pre)) +
                 '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
                 '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices) = true := by\n  decide +kernel\n\n'
