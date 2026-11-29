@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Tables.Base
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Program.Config
+import LeanVM.Guest.Data.Consts
 
 /-!
 # `certify_placement`: the interface
