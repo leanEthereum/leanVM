@@ -181,6 +181,65 @@ theorem WInv.call (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Trac
     rw [bufHints_snoc_na en hna]; omega
   · intro c h; rw [hcur'] at h; cases h
 
+/-! ## A callee's place in the run -/
+
+theorem stepsKids_get (P : Core.Program) (id : List ℕ) :
+    ∀ (c : ℕ) (ks : List Memory.Tree) (i : ℕ) (k : Memory.Tree), ks[i]? = some k →
+      (Memory.Tree.stepsKids P id c ks).drop i = k.steps P (id ++ [c + i]) :: (Memory.Tree.stepsKids P id (c + i + 1) (ks.drop (i + 1)))
+  | c, [], i, k, h => by simp at h
+  | c, k0 :: ks, 0, k, h => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+      subst h
+      simp [Memory.Tree.stepsKids]
+  | c, k0 :: ks, i + 1, k, h => by
+      simp only [List.getElem?_cons_succ] at h
+      have := stepsKids_get P id (c + 1) ks i k h
+      simp only [Memory.Tree.stepsKids, List.drop_succ_cons]
+      rw [this, show c + 1 + i = c + (i + 1) by omega]
+
+theorem popsKids_get (P : Core.Program) (rd : Reader) :
+    ∀ (ks : List Memory.Tree) (i : ℕ) (k : Memory.Tree), ks[i]? = some k →
+      (Memory.Tree.popsKids P rd ks).drop i = k.pops P rd :: Memory.Tree.popsKids P rd (ks.drop (i + 1))
+  | [], i, k, h => by simp at h
+  | k0 :: ks, 0, k, h => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+      subst h
+      simp [Memory.Tree.popsKids]
+  | k0 :: ks, i + 1, k, h => by
+      simp only [List.getElem?_cons_succ] at h
+      simp only [Memory.Tree.popsKids, List.drop_succ_cons]
+      exact popsKids_get P rd ks i k h
+
+/-- **A callee's steps follow the instance's steps before its call** in the run's steps. -/
+theorem Ok.kid_place (hX : X.Ok) {en : List Ev} {e : Ev} {cl : Call} (he : e.call? = some cl)
+    (hpfx : en ++ [e] <+: X.es) {k : Memory.Tree} (hk : X.kids[(calls en).length]? = some k) :
+    ∃ post, X.T.steps X.W.core [] = (X.pre ++ X.stepsOf en) ++
+      k.steps X.W.core (X.id ++ [(calls en).length]) ++ post := by
+  obtain ⟨post, hpost⟩ := hX.place
+  obtain ⟨r, hr⟩ := hpfx
+  have hkss : (X.kss.drop (calls en).length).headD [] = k.steps X.W.core (X.id ++ [(calls en).length]) := by
+    unfold kss
+    rw [stepsKids_get _ _ 0 _ _ k hk]
+    simp
+  refine ⟨[⟨X.id, X.σ, X.tf.core.params, en, e⟩] ++
+    weave X.id X.σ X.tf.core.params r (en ++ [e]) (X.kss.drop (calls (en ++ [e])).length) ++ post, ?_⟩
+  rw [hpost, ← hr, stepsOf, weave_append, ← stepsOf, stepsOf_snoc_call en he, hkss]
+  simp
+
+/-- **A callee's pops follow the instance's pops before its call** in the run's pops. -/
+theorem Ok.kid_pplace (hX : X.Ok) {en : List Ev} {e : Ev} {cl : Call} (he : e.call? = some cl)
+    (hpfx : en ++ [e] <+: X.es) {k : Memory.Tree} (hk : X.kids[(calls en).length]? = some k) :
+    ∃ post, X.T.pops X.W.core X.rd = (X.pops ++ X.popsOf en) ++ k.pops X.W.core X.rd ++ post := by
+  obtain ⟨post, hpost⟩ := hX.pplace
+  obtain ⟨r, hr⟩ := hpfx
+  have hkps : (X.kps.drop (calls en).length).headD [] = k.pops X.W.core X.rd := by
+    unfold kps
+    rw [popsKids_get _ _ _ _ k hk]
+    rfl
+  refine ⟨splice X.rd X.σ r (X.kps.drop (calls (en ++ [e])).length) ++ post, ?_⟩
+  rw [hpost, ← hr, popsOf, splice_append, ← popsOf, popsOf_snoc_call en he, hkps]
+  simp
+
 end IW
 
 end
@@ -189,3 +248,11 @@ end LeanVM.Compiler.Complete
 /-- info: 'LeanVM.Compiler.Complete.IW.WInv.call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Compiler.Complete.IW.WInv.call
+
+/-- info: 'LeanVM.Compiler.Complete.IW.Ok.kid_place' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Compiler.Complete.IW.Ok.kid_place
+
+/-- info: 'LeanVM.Compiler.Complete.IW.Ok.kid_pplace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Compiler.Complete.IW.Ok.kid_pplace
