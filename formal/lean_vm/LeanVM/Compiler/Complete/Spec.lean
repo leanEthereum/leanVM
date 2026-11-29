@@ -79,6 +79,14 @@ section Cpl
 
 variable {κ : ℕ} (prog : LeanIsaProgram) (Γ : Site κ) (fp : K) (σ : Val)
 
+/-- **The frame's own pointer** (`selfFp`, the only fp-`DEREF` placement emits as a straight-line
+instruction): its pointer cell holds the address of the next cell, as its `cellAddress` hint
+writes it. -/
+def FpSem (o : LOp) : Prop :=
+  match o with
+  | .deref p _ _ .fp => Γ.L.read (fp * addressOfIndex p) = some (ofK (fp * addressOfIndex (p + 1)))
+  | _ => True
+
 mutual
 /-- **What the instructions of the placed statement `s`, the first at instruction `pos`, need of
 the memory** on `σ`'s path, the core block from `s` on being `cs`: `next cs' ks'` after its last
@@ -88,7 +96,7 @@ closing jump. Only the last statement of a block may leave by `kj` (an arm's exi
 table or to the join); a straight-line jump elsewhere, and in an `ite`'s blocks, falls through. -/
 def cplS : PStmt → List Stmt → ℕ → List Kid → (List Stmt → List Kid → Prop) →
     (List Kid → E → E → Prop) → Prop → Prop → Prop
-  | .op _ o, cs, pos, ks, next, kj, _, _ => OpSem Γ fp o pos (next cs ks) (kj ks)
+  | .op _ o, cs, pos, ks, next, kj, _, _ => FpSem Γ fp o ∧ OpSem Γ fp o pos (next cs ks) (kj ks)
   | .ite _ c bdest sfp zero hasElse edest one nonzero, cs, pos, ks, next, _, kret, khalt =>
       match ctrlSplit cs with
       | some (.ite cv z n, rest) =>
@@ -531,6 +539,12 @@ def HW (pc : ℕ) (o : LOp) : Prop :=
 def SegW (ops : List LOp) (pos : ℕ) : Prop :=
   ∀ i (h : i < ops.length), HW Γ fp Ag (Γ.pc0 + pos + i) ops[i]
 
+/-- The frame's own pointer (`FpSem`) on every memory `Ag` admits: the pointer cell `p` of the
+frame pointer's `DEREF` holds the address of the next cell. -/
+def FpW (p : ℕ) : Prop :=
+  ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
+    L.read (addressOfIndex (fp + p)) = some (ofK (addressOfIndex (fp + (p + 1))))
+
 /-- A `JUMP` on frame words: its three cells hold their frame words on every memory `Ag` admits. -/
 def JW (oc od of : ℕ) (fall : Prop) (taken : E → E → Prop) : Prop :=
   (∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L → ∀ n ∈ [oc, od, of],
@@ -552,6 +566,8 @@ def wS : PStmt → List Stmt → ℕ → List (ℕ × ℕ) → (List Stmt → Li
   | .op _ o, cs, pos, ks, next, kj, _, _ =>
       match o with
       | .jump oc od of => JW fp hdr FS Ag oc od of (next cs ks) (kj ks)
+      | .deref p off d .fp =>
+          HW Γ fp Ag (Γ.pc0 + pos) (.deref p off d .fp) ∧ FpW fp Ag p ∧ next cs ks
       | o => HW Γ fp Ag (Γ.pc0 + pos) o ∧ next cs ks
   | .ite _ c bdest sfp zero hasElse edest one nonzero, cs, pos, ks, next, _, kret, khalt =>
       match ctrlSplit cs with

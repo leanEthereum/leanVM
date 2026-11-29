@@ -472,7 +472,8 @@ end IW
 
 /-- **One instruction of the placed body**, tracked. -/
 theorem op_tracked : OpTrackedStmt := by
-  intro X hX h o pos exit cs cs' st st' hc hex ho P KJ hsem hKJ hsel en nb nxt a hI hpfx hpair hnx
+  intro X hX h o pos exit cs cs' st st' hc hex ho P KJ hsem hfps hKJ hsel en nb nxt a hI hpfx hpair
+    hnx
   obtain ⟨hpos, -, -, -⟩ := hX.code ho
   cases exit with
   | true =>
@@ -516,12 +517,18 @@ theorem op_tracked : OpTrackedStmt := by
         · simp [h'] at hc
         · rfl
       simp only [hop, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hc
+      have hca0 : (hintsAt X.cx pos).all (caOn (some o)) = true := by
+        cases h' : (hintsAt X.cx pos).all (caOn (some o))
+        · simp [h'] at hc
+        · rfl
+      simp only [hca0, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hc
       split at hc
       · next st1 cs1 hfl =>
           split at hc
           · next st2 hf =>
               obtain ⟨as1, a2, rfl, hH, hg, hW⟩ :=
-                hX.fill_fire_tracked hI hpos hfl hf hop hpfx hpair hnx
+                hX.fill_fire_tracked hI hpos hfl hf hop (hX.caOk_op ho hsem hfps hca0) hpfx hpair
+                  hnx
               have hq2 : st2.hq = [] := hW.hq
               obtain ⟨hns, hpl | ⟨p, stt, hsk, hqt, hcq, hin⟩⟩ := opAt_cases hc
               · obtain ⟨hin, rfl⟩ := hpl
