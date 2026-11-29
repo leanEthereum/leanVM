@@ -745,7 +745,8 @@ def emit(k, H, sts, cs, po, splits, gen):
     one = '1' if gen.get('one') else ''
     if one:
         thm = thm.replace('heapOkC', 'heapOkC1')
-    ok += (f'/-- `{k}`: the heap check, in {n} windows. -/\ntheorem {gen["final"]} : CoreMode.heapOkC{one} Fn.«{k}».pows\n'
+    ok += (f'set_option maxRecDepth 100000 in\n/-- `{k}`: the heap check, in {n} windows. -/\ntheorem {gen["final"]} : '
+           f'CoreMode.heapOkC{one} Fn.«{k}».pows\n'
            f'    {SIGW}\n    core hcert = true :=\n'
            f'  CoreMode.{thm} (l := [{lst}]) {sub}.head_ok\n    {f"⟨{wins}trivial⟩" if n else "trivial"} rfl '
            f'{sub}.{last}\n')
