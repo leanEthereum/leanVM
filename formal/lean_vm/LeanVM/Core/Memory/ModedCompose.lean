@@ -113,6 +113,43 @@ def Tree.AllKidsAt {C : Type} (kid : C → Tree → ℕ → C) (p : C → Tree �
   | k, i, t :: ts => Tree.AllAt kid p (k i) t ∧ Tree.AllKidsAt kid p k (i + 1) ts
 end
 
+mutual
+/-- **Every node of a tree with its context**, in preorder: the root at `c`, callee `i` of a node at
+`kid c node i`. -/
+def Tree.nodesAt {C : Type} (kid : C → Tree → ℕ → C) : C → Tree → List (C × Tree)
+  | c, .node f σ bufs kids => (c, .node f σ bufs kids) ::
+      Tree.nodesKidsAt kid (kid c (.node f σ bufs kids)) 0 kids
+  | c, .phantom f σ => [(c, .phantom f σ)]
+
+/-- Every node of the trees `ts` with its context, tree `j` at `k (i + j)`. -/
+def Tree.nodesKidsAt {C : Type} (kid : C → Tree → ℕ → C) : (ℕ → C) → ℕ → List Tree → List (C × Tree)
+  | _, _, [] => []
+  | k, i, t :: ts => Tree.nodesAt kid (k i) t ++ Tree.nodesKidsAt kid k (i + 1) ts
+end
+
+mutual
+/-- **A property of every node with its context holds at every node** (`Tree.AllAt`). -/
+theorem Tree.allAt_of_nodesAt {C : Type} {kid : C → Tree → ℕ → C} {p : C → Tree → Prop} :
+    ∀ (c : C) (t : Tree), (∀ q ∈ t.nodesAt kid c, p q.1 q.2) → t.AllAt kid p c
+  | c, .node f σ bufs kids, h => by
+    simp only [Tree.nodesAt, List.mem_cons, forall_eq_or_imp] at h
+    simp only [Tree.AllAt]
+    exact ⟨h.1, Tree.allKidsAt_of_nodesKidsAt _ 0 kids h.2⟩
+  | c, .phantom f σ, h => by
+    simp only [Tree.AllAt]
+    exact h (c, .phantom f σ) (by simp [Tree.nodesAt])
+
+theorem Tree.allKidsAt_of_nodesKidsAt {C : Type} {kid : C → Tree → ℕ → C} {p : C → Tree → Prop} :
+    ∀ (k : ℕ → C) (i : ℕ) (ts : List Tree), (∀ q ∈ Tree.nodesKidsAt kid k i ts, p q.1 q.2) →
+      Tree.AllKidsAt kid p k i ts
+  | _, _, [], _ => by simp [Tree.AllKidsAt]
+  | k, i, t :: ts, h => by
+    simp only [Tree.nodesKidsAt, List.mem_append] at h
+    simp only [Tree.AllKidsAt]
+    exact ⟨Tree.allAt_of_nodesAt (k i) t fun q hq => h q (Or.inl hq),
+      Tree.allKidsAt_of_nodesKidsAt k (i + 1) ts fun q hq => h q (Or.inr hq)⟩
+end
+
 /-! ## Steps moded after a prefix -/
 
 /-- Every step of `L` moded after `B` and the steps of `L` before it. -/
