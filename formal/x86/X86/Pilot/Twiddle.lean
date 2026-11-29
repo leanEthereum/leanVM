@@ -38,6 +38,8 @@ def iS : Sym := .bin .add .W64 subS (.lit 18446744073709551615)
 def stS : Sym := .bin .sub .W64 (.bin .mul .W64 (.load 0 24 8) iS) (.bin .shr .W64 (.bin .mul .W64 subS iS) (.lit 1))
 /-- The row's address. -/
 def rowS : Sym := .bin .add .W64 (.load 0 8 8) (.bin .shl .W64 stS (.lit 3))
+/-- What the row leaves from its offset. -/
+def remS : Sym := .bin .sub .W64 (.load 0 16 8) stS
 
 /-- The callee-saved registers as at the walk's start. -/
 def csOk (S : SState) : Bool := ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64).all fun q => S.reg q == some (.reg q)
@@ -86,6 +88,7 @@ structure Pre (m : MachineData) : Prop where
   rMap : Mapped m.dmem (rowOf m) (8 * layerOf m)
   rNw : NoWrap (rowOf m) (8 * layerOf m)
   rK : Apart (rowOf m) (8 * layerOf m) (rspOf m) 8
+  sK : Apart (selfOf m) 32 (rspOf m) 8
 
 /-- The postcondition: RAX the twiddle; memory and the callee-saved registers kept. -/
 def Post (m m' : MachineData) : Prop :=
@@ -253,6 +256,98 @@ theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} {R : BitVec 64}
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [hword, hT.rax]
     simp only [acc, hb, Bool.not_false, ↓reduceIte]
+
+/-- **The contract**: placed anywhere, `twiddle` returns the XOR of row `i`'s words at `block`'s set bits below
+`layer`. -/
+theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by
+  intro m hpre
+  have s0 := hpre.sNw
+  have k0 := hpre.kNw
+  have aK := hpre.sK
+  unfold NoWrap at s0 k0
+  let E := Env.ofMachine m [(selfOf m, 32), (rspOf m, 8)] (fun _ => 0) 0
+  have hwf : E.WF := Env.wf_of ⟨⟨hpre.sMap, hpre.sNw⟩, ⟨hpre.kMap, hpre.kNw⟩, trivial⟩ (by simp [E, hpre.sK])
+  have hm : Match E T0 m :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm,
+      ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm, trivial⟩ trivial trivial trivial
+  have hL8 : E.load 0 8 8 = ptrOf m := load_eq (r := 0) rfl hpre.sMap (by decide)
+  have hL16 : E.load 0 16 8 = lenOf m := load_eq (r := 0) rfl hpre.sMap (by decide)
+  have hL24 : E.load 0 24 8 = dimOf m := load_eq (r := 0) rfl hpre.sMap (by decide)
+  have hst : stS.eval E = startOf m := by
+    show BinOp.apply .sub .W64 (BinOp.apply .mul .W64 (E.load 0 24 8) (BinOp.apply .add .W64
+      (BinOp.apply .sub .W64 (E.load 0 24 8) (E.regs .rsi)) (BitVec.ofNat 64 18446744073709551615)))
+      (BinOp.apply .shr .W64 (BinOp.apply .mul .W64 (BinOp.apply .sub .W64 (E.load 0 24 8) (E.regs .rsi))
+      (BinOp.apply .add .W64 (BinOp.apply .sub .W64 (E.load 0 24 8) (E.regs .rsi))
+      (BitVec.ofNat 64 18446744073709551615))) (BitVec.ofNat 64 1)) = _
+    rw [hL24]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [show shiftCount .W64 (BitVec.ofNat 64 1) = 1 from rfl]
+    rfl
+  have hrow : rowS.eval E = rowOf m := by
+    show BinOp.apply .add .W64 (E.load 0 8 8) (BinOp.apply .shl .W64 (stS.eval E) (BitVec.ofNat 64 3)) = _
+    rw [hL8, hst]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [show shiftCount .W64 (BitVec.ofNat 64 3) = 3 from rfl]
+    rfl
+  have hrem : remS.eval E = lenOf m - startOf m := by
+    show BinOp.apply .sub .W64 (E.load 0 16 8) (stS.eval E) = _
+    rw [hL16, hst]
+    simp only [BinOp.apply, low_W64, ext_W64]
+  have hok := tA_ok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hcx, hax⟩, hdi⟩, hdx⟩, hsi⟩, hsp⟩, hcs⟩, hmem⟩, hax2⟩, hsp2⟩, hcs2⟩, hmem2⟩ := hok
+  refine walk_then hp tA hwf (by walk_ret) rfl hm ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_,
+    fun st' ⟨hm', hc, hpc'⟩ => .done _ ?_, fun st' ⟨hm', hc, hpc'⟩ => ?_, trivial⟩
+  · -- The row past `self.rows`: the trap, which the precondition excludes.
+    have h1 : (SBool.cmp .ult .W64 (.load 0 16 8) stS).eval E = true := hc.1
+    simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq] at h1
+    rw [show (Sym.load 0 16 8).eval E = lenOf m from hL16, hst] at h1
+    exact absurd h1 (Nat.not_lt.mpr hpre.st)
+  · -- `layer` past the row's end: the trap, which the precondition excludes.
+    have h1 : (SBool.and (.not (.cmp .ult .W64 (.reg .rsi) remS)) (.not (.cmp .eq .W64 (.reg .rsi) remS))).eval E =
+      true := hc.1
+    simp only [SBool.eval, CmpOp.apply, low_W64, Bool.and_eq_true, Bool.not_eq_true', BitVec.ult,
+      decide_eq_false_iff_not, beq_eq_false_iff_ne] at h1
+    rw [hrem, show (Sym.reg .rsi).eval E = m.regs.get64 .rsi from rfl] at h1
+    obtain ⟨h1, h2⟩ := h1
+    have hly := hpre.ly
+    exact absurd (BitVec.eq_of_toNat_eq (by unfold layerOf at hly; omega)) h2
+  · -- `layer = 0`: zero.
+    have h1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rsi) (.reg .rsi)) (.lit 0)).eval E = true := hc.1
+    simp only [SBool.eval, CmpOp.apply, low_W64, beq_iff_eq, Sym.eval, BinOp.apply, ext_W64, BitVec.and_self] at h1
+    have hl0 : layerOf m = 0 := by
+      unfold layerOf
+      rw [show E.regs .rsi = m.regs.get64 .rsi from rfl] at h1
+      rw [h1]
+      rfl
+    have hd : st'.data.dmem = m.dmem := Match.dmem_eq hm' hwf hmem2
+    refine ⟨?_, ?_, ?_, hd, fun r hr => cs_of hm' hcs2 r hr, hd ▸ Kept.refl _, hm'.df⟩
+    · rw [show st'.pc = Int64.ofBitVec ((Sym.load 1 0 8).eval E) from hpc', show (Sym.load 1 0 8).eval E = E.load 1 0 8 from rfl,
+        load_eq (r := 1) rfl hpre.kMap (by decide), BitVec.add_zero]
+      rfl
+    · rw [show rspOf st'.data = _ from hm'.regs .rsp _ hsp2,
+        show (Sym.ptr 1 8).eval E = rspOf m + BitVec.ofNat 64 8 from eval_ptr rfl 8]
+    · rw [hm'.regs .rax _ hax2, hl0]
+      rfl
+  · -- The loop.
+    have h1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rsi) (.reg .rsi)) (.lit 0)).eval E = false := hc.1
+    simp only [SBool.eval, CmpOp.apply, low_W64, beq_eq_false_iff_ne, Sym.eval, BinOp.apply, ext_W64,
+      BitVec.and_self] at h1
+    rw [show E.regs .rsi = m.regs.get64 .rsi from rfl] at h1
+    have hl0 : 0 < layerOf m := by
+      unfold layerOf
+      rcases Nat.eq_zero_or_pos (m.regs.get64 .rsi).toNat with h | h
+      · exact absurd (BitVec.eq_of_toNat_eq (by rw [h]; rfl)) h1
+      · exact h
+    have hd : st'.data.dmem = m.dmem := Match.dmem_eq hm' hwf hmem
+    have hT : THead k m (rowOf m) 0 st' := ⟨hpc', hl0, (hm'.regs .rax _ hax).trans rfl,
+      (hm'.regs .rcx _ hcx).trans hrow, hm'.regs .rdx _ hdx, hm'.regs .rsi _ hsi, (hm'.regs .rdi _ hdi).trans rfl,
+      (hm'.regs .rsp _ hsp).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), cs_of hm' hcs, hd, hm'.df⟩
+    exact Sym.loop (Q := Fin m (rowOf m)) (fun n st => ∃ j, n = layerOf m - j ∧ THead k m (rowOf m) j st)
+      (fun _ st ⟨j, hj, hT⟩ => Eventually.mono (turn hp hpre.rMap hpre.rNw hpre.rK hpre.kMap hpre.kNw st hT)
+        fun st' h => h.elim .inl fun hT' => .inr ⟨layerOf m - (j + 1), by have := hT.lt; have := hT'.lt; omega,
+          j + 1, rfl, hT'⟩)
+      ⟨0, rfl, hT⟩
 
 end
 
