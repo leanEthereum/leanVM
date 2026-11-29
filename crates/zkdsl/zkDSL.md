@@ -96,7 +96,7 @@ for i in mul_range 1 (GEN ^ 10) carrying fib do
 ```
 
 - The counter walks `g^lo, g^(lo+1), …` up to the exclusive bound: the start is `1`, `GEN` or `GEN ^ k`; a bound written `GEN ^ k` is a compile-time count, any other bound a runtime word (range-check it first, or the walk need not end). A runtime loop whose bound is a constant is written `mul_range 1 (val (GEN ^ k))`.
-- The body becomes a helper function with a frame of its own. `carrying a, b` lists the values it reads from outside (words, heap buffers, frame runs); they are passed by value and rebound in the body under their own names. A reviewer checks that every runtime name the body reads is carried: a name that is not refers to a value of the enclosing frame, which the helper does not have. Nothing carries a value out of the loop: results go through the heap.
+- The body becomes a helper function with a frame of its own. `carrying a, b` lists the values it reads from outside (words, heap buffers, frame runs, `Shifted` pointers); they are passed by value, their cells made at the call in order, and rebound in the body under their own names (a `Shifted` pointer is materialized at the call, after the entry test, and is a word in the body). A reviewer checks that every runtime name the body reads is carried: a name that is not refers to a value of the enclosing frame, which the helper does not have. Nothing carries a value out of the loop: results go through the heap.
 - A compile-time loop is a Lean `for` (`for node in [1:nLeaves] do`), with no overhead.
 
 ### Keccak
@@ -129,7 +129,7 @@ To check a function while rewriting it, compare its elaboration with the old one
 
 ### Not covered by the notation
 
-These stay builder calls, read as the builder's docs say: hand-made loop helpers (`B.helper`, a step other than `g`), `B.hintDigitsExp` and `B.hintWindowsExp`, `B.addr`, `B.sliceRt`, `B.rangeCheckK`, `callShapedWith` (calls returning `StackBuf` runs), returned values that are raw `Ret` actions (`.into w`), and a `vm_dispatch` whose family is not a `guest_fn` (its `into` form). A captured value that must be materialized at the call (a `Shifted` pointer or a constant) is made a word with `val` before the loop.
+These stay builder calls, read as the builder's docs say: hand-made loop helpers (`B.helper`, a step other than `g`), `B.hintDigitsExp` and `B.hintWindowsExp`, `B.addr`, `B.sliceRt`, `callShapedWith` (calls returning `StackBuf` runs), returned values that are raw `Ret` actions (`.into w`), and a `vm_dispatch` whose family is not a `guest_fn` (its `into` form). A captured constant that must be materialized at the call is made a word with `val` before the loop; a `Shifted` pointer is carried as it is.
 
 ## Programs
 
