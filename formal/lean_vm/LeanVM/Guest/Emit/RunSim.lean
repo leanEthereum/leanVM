@@ -28,11 +28,13 @@ valuation by the cells (`valOf L fp (cellOf loc)`).
 * **`Sim E st k`**: the run is at the state's offset with `k ≤ Kb` steps left, the state's scope
   holds (`ScopeHolds`: its one, zero and frame pointer cells, the instructions it files as
   dominating), and its offset is its output's length.
-* **`StmtSim E Kn s`**, a statement's claim: from any state `st` with `Sim E st k`, the facts `Kn`
-  holding and the code agreeing with the state after the statement (`emitS … s st`), under any
-  continuation `N` the run's arrival at that state gives, the statement holds (`Stmt.Holds`) under
-  `E.σ`, with `E.kret` for a return. `BlockSim E Kn ss` is the same for a block (`emitL`,
-  `Stmt.HoldsList`), and `ArmsSim` for a `match`'s arms.
+* **`StmtSim E Kn Q s`**, a statement's claim: from any state `st` with `Sim E st k`, the facts
+  `Kn` holding and the code agreeing with the state after the statement (`emitS … s st`), under
+  any continuation `N` the run's arrival at that state gives, the statement holds under `E.σ`, with
+  `E.kret` for a return, its frame address and load atoms guarded by `Q` (`HoldsQ`, the core's
+  `Stmt.Holds` at `Q := True`, `holdsQ_true`). `BlockSim E Kn Q ss` is the same for a block
+  (`emitL`, `HoldsListQ`). A frame address's relation reads its word, which the block writes later:
+  its claim walks the rest of the block once with `Q := False` to learn it.
 * **Composition**: `blockSim_nil`, `blockSim_cons` (a statement's claim and the rest's give the
   block's). Each kind's claim is its own lemma, its arms' `BlockSim` as hypotheses: the tracks'
   step lemmas.
@@ -181,19 +183,104 @@ theorem RunAt.of_safe {E : Env} {st : Emit.St} {k : ℕ} (hc : st.chain = [])
   rw [hc]
   exact h
 
-/-- **A statement's claim**: from a state the run simulates, the code agreeing with the state
-after it, the statement holds under any continuation the run's arrival there gives. -/
-def StmtSim (E : Env) (Kn : Prop) (s : Core.Stmt) : Prop :=
+/-! ## Guarded relations -/
+
+/-- An atom's relation, a frame address's and a load's only under `Q`: they read a frame address's
+word, which the walk learns later in the block (the first pass of a frame address's deferral runs
+with `Q := False`). -/
+def atomQ (Q : Prop) (rd : Core.Reader) (σ : Core.Val) : Core.Atom → Prop
+  | .frameAddr p rn => Q → (Core.Atom.frameAddr p rn).Holds rd σ
+  | .load d p off => Q → (Core.Atom.load d p off).Holds rd σ
+  | a => a.Holds rd σ
+
+mutual
+/-- **`Core.Stmt.Holds` with the atoms guarded by `atomQ Q`.** -/
+def HoldsQ (Q : Prop) (C : Core.CallRel) (rd : Core.Reader) (σ : Core.Val) :
+    Core.Stmt → Prop → (List E → Prop) → Prop
+  | .atom a, next, _ => atomQ Q rd σ a ∧ next
+  | .ite c z n, next, kret =>
+      IsInK (σ c) ∧ (σ c = 0 → HoldsListQ Q C rd σ z next kret) ∧
+        (σ c ≠ 0 → HoldsListQ Q C rd σ n next kret)
+  | .match_ x arms, next, kret => HoldsArmsQ Q C rd σ x 0 arms next kret
+  | .call f args rets, next, _ => C f (args.map σ) (rets.map σ) ∧ next
+  | .callIf c f args, next, _ => IsInK (σ c) ∧ (σ c ≠ 0 → C f (args.map σ) []) ∧ next
+  | .dispatch x fs args rets, next, _ =>
+      (∃ (j : ℕ) (h : j < fs.length), σ x = ofK (addressOfIndex j) ∧ C fs[j] (args.map σ)
+          (rets.map σ)) ∧
+        next
+  | .ret vs, _, kret => kret (vs.map σ)
+
+/-- A block, guarded. -/
+def HoldsListQ (Q : Prop) (C : Core.CallRel) (rd : Core.Reader) (σ : Core.Val) :
+    List Core.Stmt → Prop → (List E → Prop) → Prop
+  | [], next, _ => next
+  | s :: ss, next, kret => HoldsQ Q C rd σ s (HoldsListQ Q C rd σ ss next kret) kret
+
+/-- A `match`'s arms, guarded. -/
+def HoldsArmsQ (Q : Prop) (C : Core.CallRel) (rd : Core.Reader) (σ : Core.Val) (x : Core.V) :
+    ℕ → List (List Core.Stmt) → Prop → (List E → Prop) → Prop
+  | _, [], _, _ => False
+  | j, a :: as, next, kret =>
+      (σ x = ofK (addressOfIndex j) ∧ HoldsListQ Q C rd σ a next kret) ∨
+        HoldsArmsQ Q C rd σ x (j + 1) as next kret
+end
+
+theorem atomQ_of_holds {Q : Prop} {rd : Core.Reader} {σ : Core.Val} {a : Core.Atom} (h : a.Holds rd σ) :
+    atomQ Q rd σ a := by
+  cases a <;> first | exact h | exact fun _ ↦ h
+
+theorem atomQ_true {rd : Core.Reader} {σ : Core.Val} (a : Core.Atom) : atomQ True rd σ a ↔ a.Holds rd σ := by
+  cases a <;> simp [atomQ]
+
+section QTrue
+
+variable {C : Core.CallRel} {rd : Core.Reader} {σ : Core.Val}
+
+mutual
+/-- **Unguarded, the guarded relation is the core's.** -/
+theorem holdsQ_true : ∀ (s : Core.Stmt) (next : Prop) (kret : List E → Prop),
+    HoldsQ True C rd σ s next kret ↔ Core.Stmt.Holds C rd σ s next kret
+  | .atom a, next, kret => by
+    simp only [HoldsQ, Core.Stmt.Holds, atomQ_true]
+  | .ite c z n, next, kret => by
+    simp only [HoldsQ, Core.Stmt.Holds, holdsListQ_true z, holdsListQ_true n]
+  | .match_ x arms, next, kret => by
+    simp only [HoldsQ, Core.Stmt.Holds]
+    exact holdsArmsQ_true x 0 arms next kret
+  | .call f args rets, next, kret => by simp only [HoldsQ, Core.Stmt.Holds]
+  | .callIf c f args, next, kret => by simp only [HoldsQ, Core.Stmt.Holds]
+  | .dispatch x fs args rets, next, kret => by simp only [HoldsQ, Core.Stmt.Holds]
+  | .ret vs, next, kret => by simp only [HoldsQ, Core.Stmt.Holds]
+
+theorem holdsListQ_true : ∀ (ss : List Core.Stmt) (next : Prop) (kret : List E → Prop),
+    HoldsListQ True C rd σ ss next kret ↔ Core.Stmt.HoldsList C rd σ ss next kret
+  | [], next, kret => by simp only [HoldsListQ, Core.Stmt.HoldsList]
+  | s :: ss, next, kret => by
+    simp only [HoldsListQ, Core.Stmt.HoldsList, holdsListQ_true ss next kret]
+    exact holdsQ_true s _ kret
+
+theorem holdsArmsQ_true (x : Core.V) : ∀ (j : ℕ) (arms : List (List Core.Stmt)) (next : Prop)
+    (kret : List E → Prop), HoldsArmsQ True C rd σ x j arms next kret ↔ Core.Stmt.HoldsArms C rd σ x j arms next kret
+  | j, [], next, kret => by simp only [HoldsArmsQ, Core.Stmt.HoldsArms]
+  | j, a :: as, next, kret => by
+    simp only [HoldsArmsQ, Core.Stmt.HoldsArms, holdsListQ_true a next kret, holdsArmsQ_true x (j + 1) as next kret]
+end
+
+end QTrue
+
+/-! ## The claims -/
+
+/-- **A statement's claim**, its frame address and load atoms guarded by `Q`: from a state the run
+simulates, the code agreeing with the state after it, the statement holds under any continuation
+the run's arrival there gives. -/
+def StmtSim (E : Env) (Kn Q : Prop) (s : Core.Stmt) : Prop :=
   ∀ st k, Kn → Sim E st k → Agrees E (E.S s st) → ∀ N : Prop, (∀ k', Sim E (E.S s st) k' → N) →
-    Core.Stmt.Holds E.CR E.L.read E.σ s N E.kret
+    HoldsQ Q E.CR E.L.read E.σ s N E.kret
 
 /-- **A block's claim.** -/
-def BlockSim (E : Env) (Kn : Prop) (ss : List Core.Stmt) : Prop :=
+def BlockSim (E : Env) (Kn Q : Prop) (ss : List Core.Stmt) : Prop :=
   ∀ st k, Kn → Sim E st k → Agrees E (E.B ss st) → ∀ N : Prop, (∀ k', Sim E (E.B ss st) k' → N) →
-    Core.Stmt.HoldsList E.CR E.L.read E.σ ss N E.kret
-
-/-! ## Composition -/
-
+    HoldsListQ Q E.CR E.L.read E.σ ss N E.kret
 
 /-! ## Growth -/
 
@@ -770,7 +857,7 @@ end
 
 /-! ## Composition of the claims -/
 
-theorem blockSim_nil (E : Env) (Kn : Prop) : BlockSim E Kn [] := by
+theorem blockSim_nil (E : Env) (Kn Q : Prop) : BlockSim E Kn Q [] := by
   intro st k _ hs hag N hN
   have h1 := need_true hag (grows_need _ 48 _)
   have e1 : need (st.chain.isEmpty && !st.tail) 45 st = st := need_eq h1
@@ -786,17 +873,18 @@ theorem blockSim_nil (E : Env) (Kn : Prop) : BlockSim E Kn [] := by
   exact hN k (by rw [e]; exact hs)
 
 /-- **A block's claim from its first statement's and the rest's.** -/
-theorem blockSim_cons {E : Env} {Kn : Prop} {s : Core.Stmt} {ss : List Core.Stmt} (hs : StmtSim E Kn s)
-    (hb : BlockSim E Kn ss) : BlockSim E Kn (s :: ss) := by
+theorem blockSim_cons {E : Env} {Kn Q : Prop} {s : Core.Stmt} {ss : List Core.Stmt} (hs : StmtSim E Kn Q s)
+    (hb : BlockSim E Kn Q ss) : BlockSim E Kn Q (s :: ss) := by
   intro st k hK hsim hag N hN
   have hag' : Agrees E (E.B ss (E.S s st)) := hag
   have hagS : Agrees E (E.S s st) := hag'.of_grows (grows_emitL _ _ _ _ ss _)
-  show Core.Stmt.Holds E.CR E.L.read E.σ s (Core.Stmt.HoldsList E.CR E.L.read E.σ ss N E.kret) E.kret
+  show HoldsQ Q E.CR E.L.read E.σ s (HoldsListQ Q E.CR E.L.read E.σ ss N E.kret) E.kret
   exact hs st k hK hsim hagS _ (fun k' hk' ↦ hb (E.S s st) k' hK hk' hag' N hN)
 
 /-- **A block's claim from each statement's.** -/
-theorem blockSim_of {E : Env} {Kn : Prop} : ∀ {ss : List Core.Stmt}, (∀ s ∈ ss, StmtSim E Kn s) → BlockSim E Kn ss
-  | [], _ => blockSim_nil E Kn
+theorem blockSim_of {E : Env} {Kn Q : Prop} : ∀ {ss : List Core.Stmt}, (∀ s ∈ ss, StmtSim E Kn Q s) →
+    BlockSim E Kn Q ss
+  | [], _ => blockSim_nil E Kn Q
   | _ :: _, h => blockSim_cons (h _ List.mem_cons_self) (blockSim_of fun s hs ↦ h s (List.mem_cons_of_mem _ hs))
 
 end

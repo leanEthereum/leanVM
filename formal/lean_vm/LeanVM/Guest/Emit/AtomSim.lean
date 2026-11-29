@@ -1003,8 +1003,8 @@ theorem S_atom {E : Env} {a : Core.Atom} {st : Emit.St} (h : (st.chain.isEmpty &
   rfl
 
 /-- **An atom statement's claim**, for an atom whose relation reads no frame address. -/
-theorem stmtSim_atom {E : Env} (hE : EnvOk E) {Kn : Prop} {a : Core.Atom} (ha : PlainAtom a) :
-    StmtSim E Kn (.atom a) := by
+theorem stmtSim_atom {E : Env} (hE : EnvOk E) {Kn Q : Prop} {a : Core.Atom} (ha : PlainAtom a) :
+    StmtSim E Kn Q (.atom a) := by
   intro st k _ hs hag N hN
   have hb : (st.chain.isEmpty && !st.tail) = true :=
     need_true hag (grows_emitS E.X E.loc E.fs E.np (.atom a) _)
@@ -1018,7 +1018,7 @@ theorem stmtSim_atom {E : Env} (hE : EnvOk E) {Kn : Prop} {a : Core.Atom} (ha : 
   obtain ⟨k1, hk1, hs1, hc1⟩ := sim_plumbs hE (pop st).1.pre hs0 hc0 hag (grows_emitAtom _ _ _ _ _)
   obtain ⟨hh, k2, hk2, hs2, -⟩ := sim_emitAtom hE (pop st).1 a hs1 hc1 hag (Grows.refl _)
     (fun ⟨d, p, off, h⟩ ↦ absurd h (ha.2 d p off)) (fun p run _ _ h ↦ absurd h (ha.1 p run))
-  exact ⟨hh, hN k2 hs2⟩
+  exact ⟨atomQ_of_holds hh, hN k2 hs2⟩
 
 /-! ## The final state agrees -/
 
