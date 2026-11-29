@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.FieldAxpy
+public import X86.Pilot.KeccakF
 public import X86.Code.Placed
 
 /-!
@@ -19,6 +20,11 @@ namespace X86.Pilot
 theorem fieldAxpy [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Field_axpy.offset) FieldAxpy.Pre FieldAxpy.Post :=
   FieldAxpy.spec (X86.Code.F.Field_axpy.placed h) (X86.Code.F.Field_mul.placed h)
+
+/-- `verifier::hash::keccak_f`'s contract at its address in the program, given `memcpy`'s. -/
+theorem keccakF [Host] (h : Host.prog = X86.Code.prog) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) :
+    Spec (Host.addrOf X86.Code.F.Hash_keccak_f.offset) KeccakF.Pre KeccakF.Post :=
+  KeccakF.spec (X86.Code.F.Hash_keccak_f.placed h) hmc
 
 end
 
