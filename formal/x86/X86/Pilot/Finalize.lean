@@ -41,12 +41,9 @@ sym_walk wC := run code jumps [] 46 SC
 def kfL : Label := "_RNvCs2PBT4gprX9H_9keccak2568keccak_f"
 
 /-- A lane of a `vxorps` of a value with itself. -/
-def zS (v : VSym) (k : Nat) : Sym := .vlane (.un .low .W256 (.bin .xor .W128 v v)) k
+def zS (_v : VSym) (_k : Nat) : Sym := .lit 0
 
-theorem zS_eval [Labels] (E : Env) (v : VSym) (k : Nat) : (zS v k).eval E = 0 := by
-  simp only [zS, Sym.eval, VSym.eval, VBin.apply, VUn.apply, BitVec.xor_self, vext, vlow]
-  apply BitVec.eq_of_toNat_eq
-  simp [BitVec.take]
+theorem zS_eval [Labels] (E : Env) (v : VSym) (k : Nat) : (zS v k).eval E = 0 := rfl
 
 def stV : VSym := .lanes4 (.load 0 0 8) (.load 0 8 8) (.load 0 16 8) (.load 0 24 8)
 

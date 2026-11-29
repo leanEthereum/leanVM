@@ -35,7 +35,7 @@ def trapS (j : Nat) : SBool :=
   (SBool.cmp .ult .W64 (if j = 0 then .reg .rcx else .bin .add .W64 (.reg .rcx) (.lit j)) (.reg .rdx)).not
 
 /-- A lane of the zeroed XMM0 (`VXORPS`), the zero slot's word. -/
-def zS (k : Nat) : Sym := .vlane (.un .low .W128 (.bin .xor .W128 (.reg .mm0) (.reg .mm0))) k
+def zS (_k : Nat) : Sym := .lit 0
 
 /-- A return leaf: the `n` values, then zeros. -/
 def retOk (n : Nat) (lf : Leaf) : Bool :=
@@ -83,10 +83,7 @@ def Post (m m' : MachineData) : Prop :=
       if q < 2 * nOf m then word m.dmem (valOf m + BitVec.ofNat 64 (8 * q)) else 0) ∧
     SameOutside m.dmem m'.dmem (fun q => InRange (outOf m) 128 q ∨ InRange (zoneOf m) 152 q) ∧ Saved m m'
 
-theorem zS_eval [Labels] (E : Env) (k : Nat) : (zS k).eval E = 0 := by
-  simp only [zS, Sym.eval, VSym.eval, VBin.apply, VUn.apply, BitVec.xor_self, vext, vlow]
-  apply BitVec.eq_of_toNat_eq
-  simp [BitVec.take]
+theorem zS_eval [Labels] (E : Env) (k : Nat) : (zS k).eval E = 0 := rfl
 
 section
 variable [Host]

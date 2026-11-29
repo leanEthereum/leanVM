@@ -210,12 +210,27 @@ theorem eval_foldVUn {op : VUn} {w : AvxWidth} {a v : VSym} (h : foldVUn op w a 
   show _ = op.apply w (a.eval env)
   rw [eval_litVal hx]
 
+/-- Zero lanes are the zero vector. -/
+theorem eval_zeroLanes : (VSym.lanes4 (.lit 0) (.lit 0) (.lit 0) (.lit 0)).eval env = 0 := by
+  show ((BitVec.ofNat 64 0 ++ BitVec.ofNat 64 0) ++ (BitVec.ofNat 64 0 ++ BitVec.ofNat 64 0)).zeroExtend 512 = 0
+  decide +kernel
+
+omit [Labels] in
+/-- `XOR` and `ANDN` of a value with itself are zero. -/
+theorem selfZero_apply {op : VBin} (h : selfZero op = true) (w : AvxWidth) (x : BitVec 512) : op.apply w x x = 0 := by
+  cases op <;> simp_all [selfZero, VBin.apply, vext]
+
 theorem eval_mkVBin (op : VBin) (w : AvxWidth) (a b : VSym) :
     (mkVBin op w a b).eval env = (VSym.bin op w a b).eval env := by
   unfold mkVBin
   split
   · rename_i v hv
     exact eval_foldVBin hv
+  split
+  · rename_i h
+    obtain ⟨h1, rfl⟩ := h
+    rw [eval_zeroLanes]
+    exact (selfZero_apply h1 w _).symm
   split
   · split
     · rename_i r hr

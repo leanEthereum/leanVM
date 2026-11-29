@@ -39,7 +39,7 @@ sym_walk wC := run code jumps [] 30 SC
 def kfL : Label := "_RNvNtCskJOmfFTGJj7_8verifier4hash8keccak_f"
 
 /-- A lane of a `vxorps` of a value with itself. -/
-def zS (v : VSym) (k : Nat) : Sym := .vlane (.un .low .W256 (.bin .xor .W128 v v)) k
+def zS (_v : VSym) (_k : Nat) : Sym := .lit 0
 
 /-- The public input as the vector `vxorps` reads. -/
 def piV : VSym := .lanes4 (.load 1 0 8) (.load 1 8 8) (.load 1 16 8) (.load 1 24 8)
@@ -49,10 +49,7 @@ def initS (j : Nat) : Sym :=
   if j < 4 then .load 0 (8 * j) 8 else if j < 8 then .load 1 (8 * (j - 4)) 8 else if j < 24 then zS piV (j % 4)
   else .lit 0
 
-theorem zS_eval [Labels] (E : Env) (v : VSym) (k : Nat) : (zS v k).eval E = 0 := by
-  simp only [zS, Sym.eval, VSym.eval, VBin.apply, VUn.apply, BitVec.xor_self, vext, vlow]
-  apply BitVec.eq_of_toNat_eq
-  simp [BitVec.take]
+theorem zS_eval [Labels] (E : Env) (v : VSym) (k : Nat) : (zS v k).eval E = 0 := rfl
 
 def kept3 : List Reg64 := [.rbp, .r12, .r13]
 

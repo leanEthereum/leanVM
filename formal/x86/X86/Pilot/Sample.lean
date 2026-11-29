@@ -35,7 +35,7 @@ sym_walk wB := run code jumps [] 10 SB
 def kfL : Label := "_RNvCs2PBT4gprX9H_9keccak2568keccak_f"
 
 /-- A lane of the zero `vxorps` leaves. -/
-def zV (k : Nat) : Sym := .vlane (.un .low .W256 (.bin .xor .W128 (.reg .mm0) (.reg .mm0))) k
+def zV (_k : Nat) : Sym := .lit 0
 
 /-- The registers both walks keep, RBX aside. -/
 def kept5 : List Reg64 := [.rbp, .r12, .r13, .r14, .r15]
@@ -58,10 +58,7 @@ theorem wB_ok : (wB.S0.reg .rax == some (.load 0 24 8) && wB.S0.reg .rdx == some
     loadSym wB.S0.mem 0 224 8 == .lit 0 && writesWithin wB.S0 [(0, 0, 232)] && wB.S0.regions == [232, 16]) = true := by
   decide +kernel
 
-theorem zV_eval [Labels] (E : Env) (k : Nat) : (zV k).eval E = 0 := by
-  simp only [zV, Sym.eval, VSym.eval, VBin.apply, VUn.apply, BitVec.xor_self, vext, vlow]
-  apply BitVec.eq_of_toNat_eq
-  simp [BitVec.take]
+theorem zV_eval [Labels] (E : Env) (k : Nat) : (zV k).eval E = 0 := rfl
 
 /-- The tag's low bit, as the binary tests it. -/
 theorem tag_test : ∀ t < 2 ^ 8, ((low .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 t) (BitVec.ofNat 64 1)) ==

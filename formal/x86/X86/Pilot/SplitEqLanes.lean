@@ -76,7 +76,7 @@ def blkS : Sym := .bin .shr .W64 kbS (.un (.zext .W8) .W32 (.load 2 48 1))
 /-- `at`, over `self` (region 1). -/
 def atS : Sym := .bin .and .W64 (.bin .add .W64 (.load 1 16 8) (.lit 18446744073709551615)) (.reg .rax)
 /-- A lane of the zeroed YMM0. -/
-def zS (j : Nat) : Sym := .vlane (.un .low .W256 (.bin .xor .W128 (.reg .mm0) (.reg .mm0))) j
+def zS (_j : Nat) : Sym := .lit 0
 /-- The two words of the high value. -/
 def pairV : VSym := .bin (.unpack 64 false) .W128 (.lanes4 (.reg .r14) (.lit 0) (.lit 0) (.lit 0))
   (.lanes4 (.reg .r15) (.lit 0) (.lit 0) (.lit 0))
@@ -135,10 +135,7 @@ theorem wG_ok : (wG.S0.reg .rsp == some (.ptr 0 40) &&
     [0, 1, 2, 3].all (fun i => wG.S0.reg ([Reg64.rbx, .r14, .r15, .rbp].getD i .rax) == some (.load 0 (8 * i) 8)) &&
     kept2.all (fun q => wG.S0.reg q == some (.reg q)) && wG.S0.mem == []) = true := by decide +kernel
 
-theorem zS_eval [Labels] (E : Env) (j : Nat) : (zS j).eval E = 0 := by
-  simp only [zS, Sym.eval, VSym.eval, VBin.apply, VUn.apply, BitVec.xor_self, vext, vlow]
-  apply BitVec.eq_of_toNat_eq
-  simp [BitVec.take]
+theorem zS_eval [Labels] (E : Env) (j : Nat) : (zS j).eval E = 0 := rfl
 
 theorem ext_ext {n : Nat} (x : BitVec n) {s : Nat} (hs : s + 64 ≤ 128) :
     (x.extractLsb' 0 128).extractLsb' s 64 = x.extractLsb' s 64 := by

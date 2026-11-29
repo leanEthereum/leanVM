@@ -64,10 +64,7 @@ def kept6 : List Reg64 := [.rbx, .r12, .r13, .r14, .r15, .rbp]
 def alS : Sym := .bin .sub .W64 (.bin .and .W64 (.ptr 0 0) (.lit 18446744073709551584)) (.lit 832)
 
 /-- A lane of a `vpxor` of a register with itself: zero. -/
-def isZW (s : Sym) : Bool :=
-  match s with
-  | .vlane (.un .low .W256 (.bin .xor .W128 v v')) _ => v == v'
-  | _ => false
+def isZW (s : Sym) : Bool := s == .lit 0
 
 /-- Accumulator `p`'s slot (`mul_unreduced`'s output piece `p`: register `p / 2`, coefficient `p % 2`). -/
 def sl (p : Nat) : Nat := [96, 160, 128, 224, 192, 288, 256, 64].getD p 0
@@ -83,10 +80,6 @@ def yT (c w : Nat) : Sym :=
 /-- The two 128-bit lanes XORed. -/
 def vT (c : Nat) : VSym :=
   .bin .xor .W128 (.lanes4 (yT c 2) (yT c 3) (.lit 0) (.lit 0)) (.lanes4 (yT c 0) (yT c 1) (yT c 2) (yT c 3))
-
-/-- The zero accumulators' reduction (no chunks). -/
-def zV (r : RegMm) : VSym := .bin .xor .W128 (.un (.extract128 1) .W256 (.bin .xor .W128 (.reg r) (.reg r)))
-  (.bin .xor .W128 (.reg r) (.reg r))
 
 /-- The tail's counter, `16 (n % 8)`. -/
 def cntS (x : Sym) : Sym := .bin .shl .W32 (.bin .and .W64 x (.lit 7)) (.lit 4)
@@ -108,8 +101,7 @@ def keepG (S : SState) : Bool :=
 theorem wP_ok : ((wP.S0.reg .r15 == some (.lit 0) && wP.S0.reg .r12 == some (.lit 0) && keepG wP.S0 &&
       wP.S0.mem == []) &&
     (wP.S1.reg .r15 == some (.lit 0) && wP.S1.reg .r12 == some (.lit 0) && keepG wP.S1 && wP.S1.mem == []) &&
-    (wP.S4.reg .r15 == some (redX (.vlane (zV .mm1) 0) (.vlane (zV .mm1) 1)) &&
-      wP.S4.reg .r12 == some (redX (.vlane (zV .mm0) 0) (.vlane (zV .mm0) 1)) &&
+    (wP.S4.reg .r15 == some (.lit 0) && wP.S4.reg .r12 == some (.lit 0) &&
       wP.S4.reg .r13 == some (.lit 0) && wP.S4.reg .rbx == some (bT (.reg .rsi) (.reg .rdx)) &&
       wP.S4.reg .r14 == some (bT (.reg .rsi) (.reg .rdi)) && keepG wP.S4 &&
       loadSym wP.S4.mem 0 64 8 == cntS (.reg .rsi) && writesWithin wP.S4 [(0, 64, 72)]) &&
@@ -176,24 +168,8 @@ theorem wX_ok : (wX.S0.reg .rsp == some (.ptr 0 56) && wX.S0.reg .rax == some (.
 
 theorem isZW_eval [Labels] (E : Env) {s : Sym} (h : isZW s = true) : s.eval E = 0 := by
   unfold isZW at h
-  split at h
-  · rename_i v v' k'
-    rw [beq_iff_eq] at h
-    subst h
-    simp only [Sym.eval, VSym.eval, VBin.apply, VUn.apply, BitVec.xor_self, vext, vlow]
-    apply BitVec.eq_of_toNat_eq
-    simp [BitVec.take]
-  · exact absurd h (by decide)
-
-theorem zV0 [Labels] (E : Env) (r : RegMm) : (zV r).eval E = 0 := by
-  simp only [zV, VSym.eval, VUn.apply, VBin.apply, BitVec.xor_self]
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
-  simp [vext, vlow, BitVec.lane, BitVec.take]
-
-theorem zV_lane [Labels] (E : Env) (r : RegMm) (k : Nat) : (Sym.vlane (zV r) k).eval E = 0 := by
-  simp only [Sym.eval, zV0]
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
-  simp
+  rw [beq_iff_eq.mp h]
+  rfl
 
 /-! ## The model -/
 
@@ -708,10 +684,10 @@ theorem toLoop {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (
       exact congrArg (· + _) hP.rdx
     · rw [hm'.word hwf (r := 0) (o := 64) (sz := 864) (by rw [(keepG_eq hkC).2.2]; rfl) rfl (by decide), hcntc,
         cnt_eval, hsiN]
-    · rw [hm'.regs .r15 _ h15c, redX_eval, zV_lane, zV_lane]
+    · rw [hm'.regs .r15 _ h15c]
       simp only [part, h2, vsum, xs, BitVec.xor_zero]
       rfl
-    · rw [hm'.regs .r12 _ h12c, redX_eval, zV_lane, zV_lane]
+    · rw [hm'.regs .r12 _ h12c]
       simp only [part, h2, vsum, xs, BitVec.xor_zero]
       rfl
   · -- The first chunk's head.

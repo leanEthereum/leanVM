@@ -289,12 +289,11 @@ theorem entry_step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "mem
   have hm2 : Match (Env.ofMachine st2.data []) (init []) st2.data := match_nil _
   refine walk_then hp setup (Env.wf_nil _) (by walk_ret) hpc2 hm2 ⟨fun st3 ⟨hm3, _, hpc3⟩ => ?_, trivial⟩
   have hd3 : st3.data.dmem = st2.data.dmem := Match.dmem_eq hm3 (Env.wf_nil _) rfl
-  have hzero : ∀ r : RegMm, (VSym.bin .xor .W128 (.reg r) (.reg r)).eval (Env.ofMachine st2.data []) = 0 :=
-    fun r => by simp [VSym.eval, VBin.apply, vext]
+  have hzero : (VSym.lanes4 (.lit 0) (.lit 0) (.lit 0) (.lit 0)).eval (Env.ofMachine st2.data []) = 0 := eval_zeroLanes
   refine .done _ ⟨hpc3, by decide, (hm3.regs .rdx _ rfl).trans rfl, (hm3.regs .rbx _ rfl).trans hbx2,
     (hm3.regs .rsp _ rfl).trans hsp2', (hm3.regs .rax _ rfl).trans ?_, (hm3.regs .rdi _ rfl).trans ?_,
     (hm3.regs .rsi _ rfl).trans rfl,
-    (hm3.regs .rbp _ rfl).trans ((hsv2.1 .rbp rfl).trans (hm1.regs .rbp _ rfl)), (hm3.vregs .mm0 _ rfl).trans (hzero _), (hm3.vregs .mm1 _ rfl).trans (hzero _),
+    (hm3.regs .rbp _ rfl).trans ((hsv2.1 .rbp rfl).trans (hm1.regs .rbp _ rfl)), (hm3.vregs .mm0 _ rfl).trans hzero, (hm3.vregs .mm1 _ rfl).trans hzero,
     ⟨fun j hj => ?_, ?_, fun p hp => ?_, ?_, hd3 ▸ hk2, hm3.df.trans (hsv2.2.2.trans hm1.df)⟩⟩
   · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     rw [show st2.data.regs.get64 .rsp = _ from hsp2']

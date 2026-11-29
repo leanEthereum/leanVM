@@ -1069,12 +1069,18 @@ def foldVUn (op : VUn) (w : AvxWidth) (a : VSym) : Option VSym := do
   let x ← litVal a
   ofVal (op.apply w x)
 
-/-- A binary vector operation; on closed operands its value; of two 256-bit `lanes4`, a lane-wise one or a byte
-rotation of each lane is its lanes. -/
+/-- An operation zero on equal operands (`XOR`, `ANDN` of a register with itself). -/
+def selfZero : VBin → Bool
+  | .xor | .andn => true
+  | _ => false
+
+/-- A binary vector operation; on closed operands its value; on equal operands of `XOR` or `ANDN` zero; of two
+256-bit `lanes4`, a lane-wise one or a byte rotation of each lane is its lanes. -/
 def mkVBin (op : VBin) (w : AvxWidth) (a b : VSym) : VSym :=
   match foldVBin op w a b with
   | some v => v
   | none =>
+  if selfZero op ∧ a = b then .lanes4 (.lit 0) (.lit 0) (.lit 0) (.lit 0) else
   match op, w, a, b with
   | .shuffleBytes, .W256, .lanes4 a0 a1 a2 a3, .lanes4 b0 b1 b2 b3 => match rotOfMask b0 b1 b2 b3 with
     | some r => .lanes4 (.bin .rol .W64 a0 (.lit (8 * r))) (.bin .rol .W64 a1 (.lit (8 * r)))

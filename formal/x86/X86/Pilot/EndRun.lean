@@ -54,10 +54,7 @@ def alS : Sym := .bin .sub .W64 (.bin .and .W64 (.ptr 0 0) (.lit 184467440737095
 /-- The runs' end, `rdi + 3136 rsi`. -/
 def endS : Sym := .bin .add .W64 (.reg .rdi) (.bin .mul .W64 (.reg .rsi) (.lit 3136))
 /-- A lane `k` of a `vxorps` of a value with itself: zero. -/
-def isZ (s : Sym) (k : Nat) : Bool :=
-  match s with
-  | .vlane (.un .low .W128 (.bin .xor .W128 v v')) k' => v == v' && k' == k
-  | _ => false
+def isZ (s : Sym) (_k : Nat) : Bool := s == .lit 0
 /-- The mass broadcast, lane `j`. -/
 def splS (j : Nat) : Sym := .vlane (.un .low .W256 (.un .broadcast128 .W256 (.lanes4 (.load 1 3104 8) (.load 1 3112 8)
   (.lit 0) (.lit 0)))) j
@@ -134,14 +131,8 @@ theorem wX_ok : (wX.S0.reg .rsp == some (.ptr 0 56) && popsOk wX.S0 0 pops && wX
 
 theorem isZ_eval [Labels] (E : Env) {s : Sym} {k : Nat} (h : isZ s k = true) : s.eval E = 0 := by
   unfold isZ at h
-  split at h
-  · rename_i v v' k'
-    simp only [Bool.and_eq_true, beq_iff_eq] at h
-    obtain ⟨rfl, -⟩ := h
-    simp only [Sym.eval, VSym.eval, VBin.apply, VUn.apply, BitVec.xor_self, vext, vlow]
-    apply BitVec.eq_of_toNat_eq
-    simp [BitVec.take]
-  · exact absurd h (by decide)
+  rw [beq_iff_eq.mp h]
+  rfl
 
 theorem splS_eval [Labels] (E : Env) {j : Nat} (hj : j < 4) :
     (splS j).eval E = (Sym.load 1 (3104 + 8 * (j % 2)) 8).eval E := by
