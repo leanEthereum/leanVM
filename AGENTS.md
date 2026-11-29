@@ -63,7 +63,7 @@ Rules:
 
 ## Versions
 
-- The bindings' package version follows the API: `!` marks a break of a public API or a stored format (keys).
+- The bindings' version (release-please, `bindings/`): before 1.0, every `PROTOCOL_VERSION` bump and every break of a public API or a stored format (keys) moves the minor version (0.19 to 0.20); fixes move the patch. A protocol change is titled `feat(protocol):`, an API or format break takes `!` (`feat!:`, `fix!:`), which `bump-minor-pre-major` turns into a minor bump until 1.0 and a major one after.
 - `PROTOCOL_VERSION` (`crates/aggregation/src/lib.rs`): proofs and signatures interoperate only between builds with the same one. Bump it when proofs or signatures made before stop verifying or aggregating (the protocol, the proof's bytes, a scheme's signatures or keys, the guest's bytecode), and title the PR `feat(protocol):` (`feat(protocol)!:` from 1.0).
 - `protocol_version_pins_the_guest` pins it to the guest's Fiat-Shamir IV, so it fails when the guest moves until both are updated.
 
