@@ -997,6 +997,329 @@ theorem chunk_eval {i w len : Nat} {base : BitVec 64} (hw : 0 < w) (hw64 : w < 2
   · simp only [cbS, Sym.eval, BinOp.apply, low_W64, ext_W64, hiw', hb]
     rw [ofNat_mul_ofNat (by omega) (by decide), Nat.mul_comm (i * w) 200]
 
+/-- What the chunk loop needs of the frame `F`, the `len` states from `base` and the tables. -/
+structure MemC (F base : BitVec 64) (len : Nat) (d : DataMem) : Prop where
+  sMap : Mapped d base (200 * len)
+  sNw : NoWrap base (200 * len)
+  fMap : Mapped d F 2080
+  fNw : NoWrap F 2080
+  fAl : F.toNat % 2 ^ 5 = 0
+  sF : Apart base (200 * len) F 2080
+  rcAt : BytesAt d (tbl rcL) rcBytes
+  rcNw : NoWrap (tbl rcL) 192
+  m0At : BytesAt d (tbl m0L) (maskBytes 1)
+  m0Nw : NoWrap (tbl m0L) 32
+  m0Al : (tbl m0L).toNat % 2 ^ 5 = 0
+  m1At : BytesAt d (tbl m1L) (maskBytes 7)
+  m1Nw : NoWrap (tbl m1L) 32
+  m1Al : (tbl m1L).toNat % 2 ^ 5 = 0
+  sRc : Apart base (200 * len) (tbl rcL) 192
+  sM0 : Apart base (200 * len) (tbl m0L) 32
+  sM1 : Apart base (200 * len) (tbl m1L) 32
+  fRc : Apart F 2080 (tbl rcL) 192
+  fM0 : Apart F 2080 (tbl m0L) 32
+  fM1 : Apart F 2080 (tbl m1L) 32
+  rcM0 : Apart (tbl rcL) 192 (tbl m0L) 32
+  rcM1 : Apart (tbl rcL) 192 (tbl m1L) 32
+  m0M1 : Apart (tbl m0L) 32 (tbl m1L) 32
+
+theorem MemC.of_sameOutside {F base : BitVec 64} {len : Nat} {d d' : DataMem} (hM : MemC F base len d)
+    (hs : SameOutside d d' fun p => InRange base (200 * len) p ∨ InRange F 2080 p) (hk : Kept d d') :
+    MemC F base len d' := by
+  have g0 := hM.sNw
+  have f0 := hM.fNw
+  have r0 := hM.rcNw
+  have h0 := hM.m0Nw
+  have h1 := hM.m1Nw
+  have a1 := hM.sRc
+  have a2 := hM.sM0
+  have a3 := hM.sM1
+  have a4 := hM.fRc
+  have a5 := hM.fM0
+  have a6 := hM.fM1
+  unfold NoWrap at g0 f0 r0 h0 h1
+  unfold Apart at a1 a2 a3 a4 a5 a6
+  refine { hM with sMap := hM.sMap.of_kept hk, fMap := hM.fMap.of_kept hk, rcAt := ?_, m0At := ?_, m1At := ?_ }
+  · exact hM.rcAt.of_sameOutside hs fun i hi => by rw [rcBytes_length] at hi; range_omega
+  · exact hM.m0At.of_sameOutside hs fun i hi => by rw [show (maskBytes 1).length = 32 by decide] at hi; range_omega
+  · exact hM.m1At.of_sameOutside hs fun i hi => by rw [show (maskBytes 7).length = 32 by decide] at hi; range_omega
+
+/-- The `n` groups from state `a` of the chunk loop's states. -/
+theorem MemC.memN {F base : BitVec 64} {len : Nat} {d : DataMem} (hM : MemC F base len d) {a n : Nat}
+    (h : a + 4 * n ≤ len) (hn : 0 < n) : MemN F (base + BitVec.ofNat 64 (200 * a)) n d := by
+  have g0 := hM.sNw
+  have f0 := hM.fNw
+  have a0 := hM.sF
+  have a1 := hM.sRc
+  have a2 := hM.sM0
+  have a3 := hM.sM1
+  unfold NoWrap at g0 f0
+  unfold Apart at a0 a1 a2 a3
+  exact { hM with
+    gMap := hM.sMap.shift (by omega)
+    gNw := hM.sNw.shift (by omega) (by omega)
+    gF := by range_omega
+    gRc := by range_omega
+    gM0 := by range_omega
+    gM1 := by range_omega }
+
+/-- The `r` states from state `a` of the chunk loop's states. -/
+theorem MemC.memR {F base : BitVec 64} {len : Nat} {d : DataMem} (hM : MemC F base len d) {a r : Nat}
+    (h : a + r ≤ len) (hr : 0 < r) : MemR F (base + BitVec.ofNat 64 (200 * a)) r d := by
+  have g0 := hM.sNw
+  have f0 := hM.fNw
+  have a0 := hM.sF
+  have a1 := hM.sRc
+  unfold NoWrap at g0 f0
+  unfold Apart at a0 a1
+  exact { hM with
+    sMap := hM.sMap.shift (by omega)
+    sNw := hM.sNw.shift (by omega) (by omega)
+    sF := by range_omega
+    sRc := by range_omega }
+
+/-- What every point of chunk `i`'s step keeps, against the machine `m` at the chunk loop's first head: the frame's
+registers, the slots that do not change, memory but the states and the frame. -/
+structure CFix (m : MachineData) (F base : BitVec 64) (w len e i : Nat) (d : MachineData) : Prop where
+  rsp : rspOf d = F + BitVec.ofNat 64 1024
+  rbx : d.regs.get64 .rbx = F + BitVec.ofNat 64 1184
+  r13 : d.regs.get64 .r13 = F + BitVec.ofNat 64 1160
+  rbp : d.regs.get64 .rbp = m.regs.get64 .rbp
+  df : d.df = false
+  s0 : word d.dmem (F + BitVec.ofNat 64 1024) = base + BitVec.ofNat 64 (200 + 200 * (i * w))
+  s24 : word d.dmem (F + BitVec.ofNat 64 1048) = BitVec.ofNat 64 (200 * w)
+  s32 : word d.dmem (F + BitVec.ofNat 64 1056) = BitVec.ofNat 64 len
+  s40 : word d.dmem (F + BitVec.ofNat 64 1064) = BitVec.ofNat 64 w
+  s48 : word d.dmem (F + BitVec.ofNat 64 1072) = base
+  s56 : word d.dmem (F + BitVec.ofNat 64 1080) = BitVec.ofNat 64 e
+  frame : SameOutside m.dmem d.dmem fun p => InRange base (200 * len) p ∨ InRange F 2080 p
+  kept : Kept m.dmem d.dmem
+
+/-- The states before `b` are Keccak-f[1600] of `m`'s, the others up to `len` are `m`'s. -/
+structure CDone (m : MachineData) (base : BitVec 64) (len b : Nat) (d : MachineData) : Prop where
+  done : ∀ t < b, ∀ j < 25, word d.dmem (base + BitVec.ofNat 64 (200 * t + 8 * j)) =
+    (lane (keccakF1600 (lanesAt m.dmem (base + BitVec.ofNat 64 (200 * t)))) j).toBitVec
+  rest : ∀ t, b ≤ t → t < len → ∀ j < 25, word d.dmem (base + BitVec.ofNat 64 (200 * t + 8 * j)) =
+    word m.dmem (base + BitVec.ofNat 64 (200 * t + 8 * j))
+
+/-- The chunk loop's head, chunk `i` next. -/
+structure CHead (k : Nat) (m : MachineData) (F base : BitVec 64) (w len e i : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 30)
+  lt : i < e
+  rsi : st.data.regs.get64 .rsi = BitVec.ofNat 64 i
+  r8 : st.data.regs.get64 .r8 = BitVec.ofNat 64 w
+  rdi : st.data.regs.get64 .rdi = BitVec.ofNat 64 (len - i * w)
+  fix : CFix m F base w len e i st.data
+  cdone : CDone m base len (i * w) st.data
+
+/-- At the remainder's test, chunk `i`'s groups done; the chunk's values in their slots. -/
+structure C114 (k : Nat) (m : MachineData) (F base : BitVec 64) (w len e i : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 114)
+  lt : i < e
+  fix : CFix m F base w len e i st.data
+  cdone : CDone m base len (i * w + 4 * (min w (len - i * w) / 4)) st.data
+  s8 : word st.data.dmem (F + BitVec.ofNat 64 1032) = BitVec.ofNat 64 (4 * (min w (len - i * w) / 4))
+  s16 : word st.data.dmem (F + BitVec.ofNat 64 1040) = base + BitVec.ofNat 64 (200 * (i * w))
+  s64 : word st.data.dmem (F + BitVec.ofNat 64 1088) = BitVec.ofNat 64 (min w (len - i * w))
+  s72 : word st.data.dmem (F + BitVec.ofNat 64 1096) = BitVec.ofNat 64 (min w (len - i * w))
+  s80 : word st.data.dmem (F + BitVec.ofNat 64 1104) = BitVec.ofNat 64 (len - i * w)
+  s88 : word st.data.dmem (F + BitVec.ofNat 64 1112) = BitVec.ofNat 64 i
+
+/-- The environment of a chunk walk: the frame. -/
+abbrev EC (F : BitVec 64) (d : MachineData) : Env := Env.ofMachine d [(F, 2080)] (fun _ => 0) 0
+
+theorem ptr_EC (F : BitVec 64) (d : MachineData) (n : Nat) :
+    (Sym.ptr 0 (n : Int)).eval (EC F d) = F + BitVec.ofNat 64 n := by
+  show (EC F d).base 0 + BitVec.ofInt 64 (n : Int) = _
+  rw [Env.base_eq (b := F) (n := 2080) rfl, BitVec.ofInt_natCast]
+
+/-- A chunk walk's frame: memory outside the frame's ranges `lim` is as it was. -/
+theorem frame_EC {F : BitVec 64} {d d' : MachineData} {S : SState} (hwf : (EC F d).WF) (hF : NoWrap F 2080)
+    (hm : Match (EC F d) S d') {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true)
+    (hlim : lim.all (fun p => p.1 == 0 && decide (p.2.2 ≤ 2080)) = true) :
+    SameOutside d.dmem d'.dmem fun q => ∃ p ∈ lim, InRange (F + BitVec.ofNat 64 p.2.1) (p.2.2 - p.2.1) q := by
+  have f0 := hF
+  unfold NoWrap at f0
+  refine (hm.sameOutside_within hwf hw).mono fun q ⟨p, hp, b, sz, hbq, h1, h2⟩ => ⟨p, hp, ?_⟩
+  have h := List.all_eq_true.mp hlim p hp
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+  obtain ⟨hr, hle⟩ := h
+  rw [hr] at hbq
+  simp only [EC, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hbq
+  obtain ⟨rfl, rfl⟩ := hbq
+  rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
+  omega
+
+/-- What the chunk walk to the groups leaves: the chunk's values in their slots, the rest of memory as it was. -/
+structure CAPost (F base : BitVec 64) (w len i cl : Nat) (d d' : MachineData) : Prop where
+  s8 : word d'.dmem (F + BitVec.ofNat 64 1032) = BitVec.ofNat 64 (4 * (cl / 4))
+  s16 : word d'.dmem (F + BitVec.ofNat 64 1040) = base + BitVec.ofNat 64 (200 * (i * w))
+  s64 : word d'.dmem (F + BitVec.ofNat 64 1088) = BitVec.ofNat 64 cl
+  s72 : word d'.dmem (F + BitVec.ofNat 64 1096) = BitVec.ofNat 64 cl
+  s80 : word d'.dmem (F + BitVec.ofNat 64 1104) = BitVec.ofNat 64 (len - i * w)
+  s88 : word d'.dmem (F + BitVec.ofNat 64 1112) = BitVec.ofNat 64 i
+  frame : SameOutside d.dmem d'.dmem fun q =>
+    InRange (F + BitVec.ofNat 64 1032) 16 q ∨ InRange (F + BitVec.ofNat 64 1088) 32 q
+  kept : Kept d.dmem d'.dmem
+
+theorem cA_post {F base : BitVec 64} {w len i cl : Nat} {d d' : MachineData} {S : SState} (hF : NoWrap F 2080)
+    (hwf : (EC F d).WF) (hm : Match (EC F d) S d') (hS : S.mem = cA.S0.mem) (hr : S.regions = [2080])
+    (hw : writesWithin S [(0, 1032, 1048), (0, 1088, 1120)] = true)
+    (hc1 : cl1S.eval (EC F d) = BitVec.ofNat 64 cl) (hc2 : cl2S.eval (EC F d) = BitVec.ofNat 64 cl)
+    (hgs : gsS.eval (EC F d) = BitVec.ofNat 64 (4 * (cl / 4)))
+    (hcb : cbS.eval (EC F d) = base + BitVec.ofNat 64 (200 * (i * w)))
+    (hrdi : d.regs.get64 .rdi = BitVec.ofNat 64 (len - i * w)) (hrsi : d.regs.get64 .rsi = BitVec.ofNat 64 i) :
+    CAPost F base w len i cl d d' := by
+  have hmem := cA_mem
+  simp only [Bool.and_eq_true, beq_iff_eq] at hmem
+  obtain ⟨-, ⟨⟨⟨⟨⟨h1032, h1040⟩, h1088⟩, h1096⟩, h1104⟩, h1112⟩⟩ := hmem
+  have hr0 : S.regions[0]? = some 2080 := by rw [hr]; rfl
+  have hfr := frame_EC hwf hF hm hw (by decide)
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hfr.mono fun q ⟨p, hp, h⟩ => ?_, hm.kept hwf⟩
+  · rw [hm.word hwf hr0 rfl (by decide), hS, h1032, hgs]
+  · rw [hm.word hwf hr0 rfl (by decide), hS, h1040, hcb]
+  · rw [hm.word hwf hr0 rfl (by decide), hS, h1088, hc1]
+  · rw [hm.word hwf hr0 rfl (by decide), hS, h1096, hc2]
+  · rw [hm.word hwf hr0 rfl (by decide), hS, h1104]; exact hrdi
+  · rw [hm.word hwf hr0 rfl (by decide), hS, h1112]; exact hrsi
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact .inl h
+    · exact .inr h
+
+/-- **A chunk's groups**: from the chunk loop's head to the remainder's test, the chunk's groups done. -/
+theorem chunk_a {k : Nat} (hp : Placed code k)
+    (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
+    (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
+    {m : MachineData} {F base : BitVec 64} {w len e i : Nat} (hw : 0 < w) (hw64 : w < 2 ^ 64) (hlen : len < 2 ^ 56)
+    (he : (e - 1) * w < len) (hM : MemC F base len m.dmem) (st : MachineState)
+    (hH : CHead k m F base w len e i st) : Eventually (step1 Host.exe) (C114 k m F base w len e i) st := by
+  have hlt := hH.lt
+  have hiw : i * w < len := Nat.lt_of_le_of_lt (Nat.mul_le_mul_right w (by omega : i ≤ e - 1)) he
+  obtain ⟨cl, hcl⟩ : ∃ c, c = min w (len - i * w) := ⟨_, rfl⟩
+  have hcl1 : cl ≤ len - i * w := hcl ▸ Nat.min_le_right _ _
+  have hfx := hH.fix
+  have hMs : MemC F base len st.data.dmem := hM.of_sameOutside hfx.frame hfx.kept
+  have f0 := hM.fNw
+  have s0 := hM.sNw
+  have aSF := hM.sF
+  unfold NoWrap at f0 s0
+  unfold Apart at aSF
+  have hwf : (EC F st.data).WF := Env.wf_of ⟨⟨hMs.fMap, hMs.fNw⟩, trivial⟩ (by simp)
+  have hm : Match (EC F st.data) SC st.data :=
+    match_ofMachine ⟨rfl, trivial⟩ ⟨hfx.rsp.trans (ptr_EC F st.data 1024).symm, trivial⟩ trivial trivial trivial
+  have hev := chunk_eval (E := EC F st.data) hw hw64 hiw hlen hH.rsi hH.r8 hH.rdi
+    ((load_eq (r := 0) rfl hMs.fMap (by decide)).trans hfx.s32) ((load_eq (r := 0) rfl hMs.fMap (by decide)).trans hfx.s48)
+  rw [← hcl] at hev
+  obtain ⟨hc1, hc2, hgs, hcb⟩ := hev
+  have hww := cA_ww
+  simp only [Bool.and_eq_true] at hww
+  have hrg := cA_regs
+  simp only [Bool.and_eq_true, beq_iff_eq] at hrg
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hR12, hR14⟩, hR15⟩, hRsp1⟩, hRsp0⟩, hRbx0⟩, hRbx1⟩, hR130⟩, hR131⟩, hRbp0⟩, hRbp1⟩ := hrg
+  have hS01 : cA.S1.mem = cA.S0.mem := by
+    have hmem := cA_mem
+    simp only [Bool.and_eq_true, beq_iff_eq] at hmem
+    exact hmem.1.symm
+  -- What the chunk's step keeps, after the walk.
+  have hkeep : ∀ d : MachineData, CAPost F base w len i cl st.data d → rspOf d = F + BitVec.ofNat 64 1024 →
+      d.regs.get64 .rbx = st.data.regs.get64 .rbx → d.regs.get64 .r13 = st.data.regs.get64 .r13 →
+      d.regs.get64 .rbp = st.data.regs.get64 .rbp → d.df = st.data.df → CFix m F base w len e i d ∧
+      CDone m base len (i * w) d := by
+    intro d hP hsp hbx h13 hbp hdf
+    have hw' := fun o (ho : o + 8 ≤ 2080 ∧ (o + 8 ≤ 1032 ∨ (1048 ≤ o ∧ o + 8 ≤ 1088) ∨ 1120 ≤ o)) =>
+      hP.frame.word (a := F + BitVec.ofNat 64 o)
+      fun t ht h => by rcases h with h | h <;> revert h <;> range_omega
+    refine ⟨⟨hsp, hbx.trans hfx.rbx, h13.trans hfx.r13, hbp.trans hfx.rbp, hdf.trans hfx.df,
+      (hw' 1024 (by omega)).trans hfx.s0, (hw' 1048 (by omega)).trans hfx.s24, (hw' 1056 (by omega)).trans hfx.s32,
+      (hw' 1064 (by omega)).trans hfx.s40, (hw' 1072 (by omega)).trans hfx.s48, (hw' 1080 (by omega)).trans hfx.s56,
+      fun q hq => (hP.frame q fun h => hq (.inr (h.elim (fun h => h.widen (by omega) hM.fNw (by omega))
+        (fun h => h.widen (by omega) hM.fNw (by omega))))).trans (hfx.frame q hq), hfx.kept.trans hP.kept⟩,
+      fun t ht j hj => ?_, fun t ht1 ht2 j hj => ?_⟩
+    · rw [hP.frame.word fun i hi h => by rcases h with h | h <;> revert h <;> range_omega]
+      exact hH.cdone.done t ht j hj
+    · rw [hP.frame.word fun i hi h => by rcases h with h | h <;> revert h <;> range_omega]
+      exact hH.cdone.rest t ht1 ht2 j hj
+  have hgs0 : ∀ d : MachineData, gsS.eval (EC F st.data) = 0 ↔ cl / 4 = 0 := fun _ => by
+    rw [hgs]
+    constructor
+    · intro h
+      have := congrArg BitVec.toNat h
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), show (0 : BitVec 64).toNat = 0 from rfl] at this
+      omega
+    · intro h; rw [h]; rfl
+  refine walk_then hp cA hwf (by walk_ret) hH.pc hm
+    ⟨fun st1 ⟨hm1, hcc, hpc1⟩ => .done _ ?_, fun st1 ⟨hm1, hcc, hpc1⟩ => ?_, trivial⟩
+  · -- No group.
+    have hc : (SBool.cmp .eq .W64 gsS (.lit 0)).eval (EC F st.data) = true := hcc.1
+    simp only [SBool.eval, CmpOp.apply, low_W64, beq_iff_eq] at hc
+    have hn0 : cl / 4 = 0 := (hgs0 st.data).mp (hc.trans rfl)
+    have hP := cA_post hM.fNw hwf hm1 rfl rfl hww.1 hc1 hc2 hgs hcb hH.rdi hH.rsi
+    obtain ⟨hfix, hcd⟩ := hkeep st1.data hP ((hm1.regs .rsp _ hRsp0).trans (ptr_EC F st.data 1024))
+      (hm1.regs .rbx _ hRbx0) (hm1.regs .r13 _ hR130) (hm1.regs .rbp _ hRbp0) hm1.df
+    subst hcl
+    exact ⟨hpc1, hlt, hfix, by rw [hn0, Nat.mul_zero, Nat.add_zero]; exact hcd, hP.s8, hP.s16, hP.s64, hP.s72,
+      hP.s80, hP.s88⟩
+  · -- The groups.
+    have hc : (SBool.cmp .eq .W64 gsS (.lit 0)).eval (EC F st.data) = false := hcc.1
+    simp only [SBool.eval, CmpOp.apply, low_W64, beq_eq_false_iff_ne, ne_eq] at hc
+    have hn0 : cl / 4 ≠ 0 := fun h => hc (((hgs0 st.data).mpr h).trans rfl)
+    have hP := cA_post hM.fNw hwf hm1 hS01 rfl hww.2 hc1 hc2 hgs hcb hH.rdi hH.rsi
+    have hbx1 : st1.data.regs.get64 .rbx = st.data.regs.get64 .rbx := hm1.regs .rbx _ hRbx1
+    have h131 : st1.data.regs.get64 .r13 = st.data.regs.get64 .r13 := hm1.regs .r13 _ hR131
+    have hbp1 : st1.data.regs.get64 .rbp = st.data.regs.get64 .rbp := hm1.regs .rbp _ hRbp1
+    have hsp1 : rspOf st1.data = F + BitVec.ofNat 64 1024 := (hm1.regs .rsp _ hRsp1).trans (ptr_EC F st.data 1024)
+    obtain ⟨hfix, hcd⟩ := hkeep st1.data hP hsp1 hbx1 h131 hbp1 hm1.df
+    obtain ⟨n, hn⟩ : ∃ n, n = cl / 4 := ⟨_, rfl⟩
+    have hn4 : i * w + 4 * n ≤ len := by omega
+    have hnp : 0 < n := by omega
+    have hMN : MemN F (base + BitVec.ofNat 64 (200 * (i * w))) n st1.data.dmem :=
+      (hM.of_sameOutside hfix.frame hfix.kept).memN hn4 hnp
+    have hG0 : GHead k st1.data F (base + BitVec.ofNat 64 (200 * (i * w))) n 0 st1 := by
+      refine ⟨hpc1, hnp, ⟨hsp1, ?_, ?_, hbx1.trans hfx.rbx, h131.trans hfx.r13, hm1.df.trans hfx.df⟩, ?_, rfl,
+        fun t ht => absurd ht (Nat.not_lt_zero t), fun _ _ _ _ _ => rfl, fun _ _ => rfl, fun _ h => h⟩
+      · rw [hm1.regs .r12 _ hR12, hcb, add_ofNat, Nat.mul_zero, Nat.add_zero]
+      · rw [hm1.regs .r14 _ hR14, show (Sym.load 0 1024 8).eval (EC F st.data) = (EC F st.data).load 0 1024 8 from rfl,
+          load_eq (r := 0) rfl hMs.fMap (by decide), hfx.s0, add_ofNat, add_ofNat]
+        congr 2
+        omega
+      · rw [hm1.regs .r15 _ hR15, hgs, hn, Nat.sub_zero]
+    refine Eventually.mono (groups hp hms hpm (by omega) hMN st1 hG0) fun st2 hD => ?_
+    have hfr2 := hD.frame
+    have hnot : ∀ o, o + 8 ≤ 2080 → 1024 ≤ o → o + 8 ≤ 1120 → word st2.data.dmem (F + BitVec.ofNat 64 o) =
+        word st1.data.dmem (F + BitVec.ofNat 64 o) := fun o h1 h2 h3 =>
+      hfr2.word fun t ht h => by unfold Lo at h; rcases h with h | h | h <;> revert h <;> range_omega
+    subst hcl
+    refine ⟨hD.pc, hlt, ⟨hD.regs.rsp, hD.regs.rbx, hD.regs.r13, hD.rbp.trans hfix.rbp, hD.regs.df,
+      (hnot 1024 (by omega) (by omega) (by omega)).trans hfix.s0, (hnot 1048 (by omega) (by omega) (by omega)).trans
+      hfix.s24, (hnot 1056 (by omega) (by omega) (by omega)).trans hfix.s32,
+      (hnot 1064 (by omega) (by omega) (by omega)).trans hfix.s40, (hnot 1072 (by omega) (by omega) (by omega)).trans
+      hfix.s48, (hnot 1080 (by omega) (by omega) (by omega)).trans hfix.s56, fun q hq => (hfr2 q fun h => hq (h.elim
+        (fun h => .inl (h.widen (by omega) hM.sNw (by omega)))
+        (fun h => .inr (frame_of_lo hM.fNw h)))).trans (hfix.frame q hq), hfix.kept.trans hD.kept⟩,
+      ⟨fun t ht j hj => ?_, fun t ht1 ht2 j hj => ?_⟩, (hnot 1032 (by omega) (by omega) (by omega)).trans
+      (hn ▸ hP.s8), (hnot 1040 (by omega) (by omega) (by omega)).trans hP.s16,
+      (hnot 1088 (by omega) (by omega) (by omega)).trans hP.s64, (hnot 1096 (by omega) (by omega) (by omega)).trans
+      hP.s72, (hnot 1104 (by omega) (by omega) (by omega)).trans hP.s80,
+      (hnot 1112 (by omega) (by omega) (by omega)).trans hP.s88⟩
+    · by_cases hti : t < i * w
+      · rw [hfr2.word fun i' hi' h => by unfold Lo at h; rcases h with h | h | h <;> revert h <;> range_omega]
+        exact hcd.done t hti j hj
+      · have hd := hD.done (t - i * w) (by omega) j hj
+        rw [add_ofNat, show 200 * (i * w) + (200 * (t - i * w) + 8 * j) = 200 * t + 8 * j by omega] at hd
+        have hl : lanesAt st1.data.dmem (base + BitVec.ofNat 64 (200 * (i * w)) + BitVec.ofNat 64 (200 * (t - i * w))) =
+            lanesAt m.dmem (base + BitVec.ofNat 64 (200 * t)) := by
+          unfold lanesAt
+          congr 1
+          funext j'
+          congr 1
+          rw [add_ofNat, add_ofNat, add_ofNat,
+            show 200 * (i * w) + (200 * (t - i * w) + 8 * j'.val) = 200 * t + 8 * j'.val by omega]
+          exact hcd.rest t (by omega) (by omega) j'.val j'.isLt
+        rw [hd, hl]
+    · rw [hfr2.word fun i' hi' h => by unfold Lo at h; rcases h with h | h | h <;> revert h <;> range_omega]
+      exact hcd.rest t (by omega) ht2 j hj
+
 end
 
 end
