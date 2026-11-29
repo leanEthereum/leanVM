@@ -41,7 +41,8 @@ table is restated with symbolic coefficients (`FormC`, `FlushesC`, the `…C` ta
 the transcription), and the transcription *is* the restatement read through `Coef.ev`, by
 definitional unfolding (`refSide_eq`, `rfl`). The symbolic coefficients evaluate in `K`
 (`Coef.evK`, `Coef.ev_eq`), and the two sides' canonical forms are compared by kernel evaluation
-over `K` (`refNF_eq_clNF`), once per table and side. No mismatch.
+over `K` (`refNF_eq_clNF`), with the opcode tables' other facts in one evaluation of the components
+(`LeanIsa.opcodeOk`, where `exprTerms` and `clNF` are defined). No mismatch.
 
 The symbolic restatement and the polynomials as terms, which read only the verifier's tables, are
 in `FlushesC.lean`.
@@ -55,13 +56,6 @@ open LeanVM.Protocol.LeanIsa CompPoly CPoly
 @[expose] public section
 
 /-! ## Clean's messages -/
-
-/-- A Clean expression as a list of terms. -/
-def exprTerms : Expression K → Terms K
-  | .var v => [([v.index], 1)]
-  | .const c => [([], c)]
-  | .add a b => exprTerms a ++ exprTerms b
-  | .mul a b => termsMul (exprTerms a) (exprTerms b)
 
 /-- An expression's terms evaluate, at a row, as its polynomial in the row's variables. -/
 theorem termsEval_exprTerms {n : ℕ} (row : Fin n → K) (e : Expression K) :
@@ -80,17 +74,6 @@ theorem termsEval_exprTerms {n : ℕ} (row : Fin n → K) (e : Expression K) :
   | mul a b ha hb =>
     simp only [exprTerms, termsEval_termsMul, ha, hb, Expression.toCMvPolynomial,
       CMvPolynomial.eval_mul]
-
-/-- Slot `k` of an interaction's flush, as terms: the separator, then the message. -/
-def coordTerms (i : AbstractInteraction K) (k : ℕ) : Terms K :=
-  if k = 0 then [([], channelSep i.channel)]
-  else exprTerms ((i.msg.toArray[k - 1]?).getD (.const 0))
-
-/-- The canonical forms of the instance's flushes of a side, sixteen slots each. -/
-def clNF (t : Fin 6) (side : Side) : List (List (Terms K)) :=
-  (((opcodeComponent t).rowOperations.interactions.filter
-    fun i ↦ decide (sideOf (channelDir i.channel) = side)).map
-      fun i ↦ (List.range 16).map fun k ↦ canon (coordTerms i k))
 
 /-- Slot `k` of an interaction's flush polynomials, evaluated on a row, is the value of its
 terms. -/
@@ -129,26 +112,11 @@ theorem instSide_eval (t : Fin 6) (side : Side) (row : Fin (width (opIdx t)) →
 
 /-! ## The flushes -/
 
-/-- The `KECCAK` table's two sides in one kernel evaluation, which computes its interactions once. -/
-private theorem refNF_eq_clNF_keccak :
-    refNF 5 .push = clNF 5 .push ∧ refNF 5 .pull = clNF 5 .pull := by
-  decide +kernel
-
 /-- The verifier's canonical flushes are Clean's, table by table and side by side (kernel
-evaluation over `K`). -/
+evaluation over `K`, `LeanIsa.opcodeOk`). -/
 theorem refNF_eq_clNF : ∀ (t : Fin 6) (side : Side), refNF t side = clNF t side
-  | 0, .push => by decide +kernel
-  | 0, .pull => by decide +kernel
-  | 1, .push => by decide +kernel
-  | 1, .pull => by decide +kernel
-  | 2, .push => by decide +kernel
-  | 2, .pull => by decide +kernel
-  | 3, .push => by decide +kernel
-  | 3, .pull => by decide +kernel
-  | 4, .push => by decide +kernel
-  | 4, .pull => by decide +kernel
-  | 5, .push => refNF_eq_clNF_keccak.1
-  | 5, .pull => refNF_eq_clNF_keccak.2
+  | t, .push => (opcodeOk t).2.2.2.2.1
+  | t, .pull => (opcodeOk t).2.2.2.2.2
 
 /-- **The verifier's flushes are the instance's.** On every row of opcode table `t`, the verifier
 table's flushes of a side, each coordinate evaluated on the row and padded to sixteen slots, are
