@@ -114,6 +114,7 @@ __pycache__/
 /lean_vm/LeanVM/Guest/Compiled/Cpl/Eval/R[0-9]*.lean
 /lean_vm/LeanVM/Guest/Compiled/Cpl/Eval/B[0-9]*.lean
 /lean_vm/LeanVM/Guest/Compiled/Cpl/Eval/All.lean
+/lean_vm/LeanVM/Guest/Compiled/K/
 /lean_vm/tests/LeanVMTests/Compiler/Pieces.lean
 
 # The verifier fixtures, the Rust prover's proofs: written by `lean_vm/scripts/export-verifier-fixtures-rust.sh`

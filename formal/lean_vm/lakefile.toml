@@ -215,6 +215,13 @@ name = "guest-cpleval"
 root = "GuestCplEval"
 srcDir = "cli"
 
+# The kernel's checks of the guest through the checked back end (cli/GuestKernel.lean): writes
+# Guest/Compiled/K/ (`--check` compares). Not a default target.
+[[lean_exe]]
+name = "guest-kernel"
+root = "GuestKernel"
+srcDir = "cli"
+
 # The back end's tables of the guest (cli/GuestTables.lean): writes LeanVM/Guest/Deployed/Data.lean
 # (`--check` compares) and the input of `scripts/decoder-tables` (`--decoder-inputs FILE`). Not a
 # default target.
