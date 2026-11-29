@@ -255,7 +255,7 @@ def envDefs(D, n, nzr):
 def imports(pack, packs, gens, glue, pows=True):
     out = ['public import LeanVM.Guest.CoreMode.FrameKEq', 'public import LeanVM.Guest.CoreMode.FrameLit',
            'public import LeanVM.Guest.DataLit',
-           *(['public import LeanVM.Guest.CoreMode.GlueP.«%s»' % pack] if pows else ['public import LeanVM.Guest.Pow']),
+           *(['public import LeanVM.Guest.CoreMode.GlueP.«%s»' % pack] if pows else ['public import LeanVM.Guest.Checked.PowTree']),
            'public import LeanVM.Guest.CoreMode.Env',
            *['public import %s' % m for m in sorted({genfiles.pack_module('CoreMode.GlueA', q) for q in set(glue) or {pack}})],
            'public import LeanVM.Guest.Pack.«%s».Bundle' % pack]
@@ -292,8 +292,8 @@ FPOWS = None
 
 def fpowsDef(k):
     """`k`'s frame walk's powers of `g`: the immediates of its code's `SET`s that `Data.powTree` names (code
-    pointers among them: glue, `CoreMode/GlueP/<pack>.lean`, or the pack's frame module when it has one), checked by
-    the kernel."""
+    pointers among them: glue, `CoreMode/GlueP/<pack>.lean`, or the pack's frame module when it has one), each found
+    by the kernel in the guest's, which `Checked.powTree_ok` checks (`CoreMode.FK.okW_of_powSub`)."""
     global FPOWS
     if FPOWS is None:
         import pows as PW
@@ -302,7 +302,8 @@ def fpowsDef(k):
             FPOWS.setdefault(key, set()).update(int(x) for x in PW.SET.findall(blk) if int(x) in G)
         FPOWS = {key: PW.tree(sorted((x, G[x]) for x in xs)) for key, xs in FPOWS.items()}
     return ('noncomputable def Fn.«%s».fpows : PowTree :=\n  %s\n'
-            'theorem Fn.«%s».fpows_ok : fpows.OkW :=\n  PowTree.okW_of_okWB (by decide +kernel)\n' % (k, FPOWS.get(k, '.leaf'), k))
+            'theorem Fn.«%s».fpows_ok : fpows.OkW :=\n  CoreMode.FK.okW_of_powSub Checked.powTree_ok (by decide +kernel)\n'
+            % (k, FPOWS.get(k, '.leaf'), k))
 
 
 def chunk_lens(k):
@@ -457,7 +458,8 @@ def main(argv):
         files[os.path.join(FD.ROOT, 'CoreMode', 'GlueP', '%s.lean' % p)] = (
             header('LeanVM.Guest.CoreMode.GlueP.«%s»' % p, 'The powers of `g` the code of each function of the pack names, '
                    'code pointers among them.') +
-            'public import LeanVM.Guest.Pow\n\nset_option Elab.async false\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n'
+            'public import LeanVM.Guest.Checked.PowTree\npublic import LeanVM.Guest.CoreMode.FrameKEq\n\n'
+            'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n'
             '@[expose] public section\n\n' + defs + '\nend\n\nend LeanVM.Guest\n')
     files = {path: wrap(text) for path, text in files.items()}
     # a window, module or pack no longer written (fewer windows, a function moved, a pack gone)

@@ -488,6 +488,14 @@ noncomputable def frameWinK (Fn : FFun) (Sl : List ℕ) (C : List (List OffsetIn
   keysOk Sl && Nat.ble p p' && Nat.ble a b && Nat.beq (lenC ((C.drop p).take (p' - p))) (b - a) &&
     frameWinOnK Fn (ofNatsR Sl) (ofNatsR Fn.Ol) ((C.drop p).take (p' - p)) a b
 
+
+/-- Every pair of `t` is one of the search tree `g`'s, its exponent below `2^20`: a function's powers of `g`
+checked by lookups in the guest's, which `Checked.powTree_ok` checks once (`okW_of_powSub`). -/
+noncomputable def powSubB (g t : PowTree) : Bool :=
+  PowTree.rec (motive := fun _ ↦ Bool) true (fun k e _ _ bl br ↦
+    andK (Nat.blt e 1048576) (andK (Option.casesOn (motive := fun _ ↦ Bool) (findK g k) false (Nat.beq e))
+      (andK bl br))) t
+
 end
 
 end LeanVM.Guest.CoreMode.FK

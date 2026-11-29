@@ -3,6 +3,7 @@ module
 public import LeanVM.Guest.CoreMode.FrameK
 public import LeanVM.Guest.CoreMode.FrameSlice
 public import LeanVM.Guest.CoreMode.PairDefs
+public import LeanVM.Guest.Pow
 import LeanVM.Guest.CheckSplit
 import LeanVM.Guest.Bridge.JumpCellsPack
 import LeanVM.Guest.Bridge.AlignRun
@@ -859,6 +860,39 @@ theorem frameWinS_of_K' {Fn : FFun} {Sl : List ℕ} {C : List (List OffsetInstru
   · simpa [lenC, hlen] using hl
   · simp only [frameWinOnK, frameRunC_eq Fn _ _ (storesOk hS hks) (oracleBits Fn)] at hw
     exact hw
+
+/-! ## Powers of `g` -/
+
+open LeanVM.Parameters in
+theorem find_okW {g : PowTree} (hg : g.OkW) {k e : ℕ} (h : g.find k = some e) :
+    e < 2 ^ 20 ∧ K.ofBits k = Pow.gpowW e := by
+  induction g with
+  | leaf => exact absurd h (by simp [PowTree.find])
+  | node k' e' l r ihl ihr =>
+    have hf : (PowTree.node k' e' l r).find k =
+        (bif k == k' then some e' else bif Nat.blt k k' then l.find k else r.find k) := rfl
+    rw [hf] at h
+    simp only [Bool.cond_eq_ite, beq_iff_eq] at h
+    split_ifs at h with h1 h2
+    · subst h1
+      obtain rfl := Option.some.inj h
+      exact ⟨hg.1, hg.2.1⟩
+    · exact ihl hg.2.2.1 h
+    · exact ihr hg.2.2.2 h
+
+/-- **A function's powers of `g`**, each one of the guest's. -/
+theorem okW_of_powSub {g : PowTree} (hg : g.OkW) : ∀ {t : PowTree}, powSubB g t = true → t.OkW
+  | .leaf, _ => trivial
+  | .node k e l r, h => by
+    simp only [powSubB, andK_eq, Bool.and_eq_true, blt_dec, decide_eq_true_eq] at h
+    obtain ⟨he, hf, hl, hr⟩ := h
+    have hf' : g.find k = some e := by
+      rw [← findK_eq]
+      revert hf
+      cases findK g k with
+      | none => intro hf; cases hf
+      | some x => intro hf; simp only [beq_dec, decide_eq_true_eq] at hf; rw [hf]
+    exact ⟨he, (find_okW hg hf').2, okW_of_powSub hg hl, okW_of_powSub hg hr⟩
 
 /-! ### The generated checks' forms
 
