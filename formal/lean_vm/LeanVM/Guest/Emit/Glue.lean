@@ -2,14 +2,13 @@
   LeanVM.Guest.Emit.Glue
 
   What the generated glue (`Emit/Glue/Fn*`, `Emit/All`) reads: `CtxOf` and `EmitAt` from a pack's
-  checks, and every function's `RunSound` from the local checks alone.
+  checks.
 -/
 
 module
 
 public import LeanVM.Guest.Emit.Spec
 public import LeanVM.Guest.Checked.PowTree
-import LeanVM.Guest.Checked.LocalPass
 
 /-!
 # The emitter's glue
@@ -18,8 +17,8 @@ A pack's `Emit` module decides, per function, `emitOk` and `tablesOk` at a conte
 and choices `Fn.«k».emitChoices` (`lake exe guest-cert`). `emitAt_of` and `ctxOf_of` turn that,
 with the function's links to the program (`Checked/Link*`), into `EmitAt j`; `Emit/All.lean` takes
 each function's `RunSound` from it under `EmitSound`, or from the local check
-(`runSound_of_localPass`) where the emitter does not reproduce the code. `runSound_local` is the
-local checks' alone, which `Sound.lean` reads until `EmitSound` is proved.
+(`runSound_of_localPass`) where the emitter does not reproduce the code; `Sound.lean` reads it with
+`emit_sound`.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -70,10 +69,6 @@ theorem emitAt_of {j : ℕ} {X : Ctx} {A : Choices} {ss : List Sig} (hX : CtxOf 
   simp only [Bool.and_eq_true] at h
   subst hs
   exact ⟨hX, h.1.1.1.1, h.1.1.1.2, hl, hf, h.1.1.2, h.1.2, h.2.1, h.2.2, hc, hg⟩
-
-/-- **Every function's `RunSound`, from the local checks.** -/
-theorem runSound_local : ∀ j, 1 ≤ j → j < nFns → RunSound j :=
-  fun j h1 h2 ↦ runSound_of_localPass h2 (Checked.localOk_of j h1 h2)
 
 end
 end LeanVM.Guest.Emit

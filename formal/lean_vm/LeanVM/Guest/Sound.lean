@@ -9,7 +9,8 @@ module
 
 public import LeanVM.Guest.SoundFacts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Emit.Glue
+import LeanVM.Guest.Emit.All
+import LeanVM.Guest.Emit.SoundGlue
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
@@ -21,8 +22,8 @@ The contracts are checker K's over `glob`: function `j`'s entry, `Check.Pre glob
 on that run (`Check.EnteredAt`).
 
 * `b2_step`: a function's contract for runs shorter than `n + 1`, given every contract for runs
-  shorter than `n` (its `Emit.RunSound`, today from its local check, `Emit.runSound_local`). Each window after
-  the first takes its memory bounds and semantic tuples from the statements before it, the
+  shorter than `n` (its `Emit.RunSound`, from the verified emitter's checks or its local check,
+  `Emit.runSound_all`). Each window after the first takes its memory bounds and semantic tuples from the statements before it, the
   function's cut obligations (`CutsKnown`, `cutsKnown_of`): none for a `Plain` function; in
   `verify_sub`, whose second window starts at its call of `verify_tables`, the
   bound of entry `0` of `dims_g` from `VsDimsKnown`, and whose third starts at its call of
@@ -226,7 +227,7 @@ theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
   have hpre' := hpre
   obtain ⟨hgood, hjt, henv, hbnd, hmem, hsem⟩ := hpre
   have hj : 2 ≤ j ∧ j < nFns := by simpa [glob, good] using hgood
-  obtain ⟨hfp1, hrun⟩ := Emit.runSound_local j (by omega) hj.2
+  obtain ⟨hfp1, hrun⟩ := Emit.runSound_all Emit.emit_sound j (by omega) hj.2
   have hj1 : (j == 1) = false := by rw [beq_eq_false_iff_ne]; omega
   have hfp : (certOf j).facts.fpOne = false := by rw [hfp1, hj1]
   obtain ⟨hbody, hpost, hret, hin, -⟩ := hrun L fp k coreProgram certByName (EnteredAt glob L)
@@ -251,7 +252,7 @@ theorem b2_mainL (hexp : ExpTablesSound) :
         Stmt.HoldsList (RL coreProgram L certByName (EnteredAt glob L)) L.read (valG L 1 (certOf 1)) (coreOf 1).body
           False (fun rs ↦ rs = []) := by
   intro κ L _ h32 hjtab k hlt hsafe
-  obtain ⟨-, hrun⟩ := Emit.runSound_local 1 le_rfl (by decide)
+  obtain ⟨-, hrun⟩ := Emit.runSound_all Emit.emit_sound 1 le_rfl (by decide)
   obtain ⟨henv, hpre, hmem, hsem, hnret, hparams, hname⟩ := main_facts
   obtain ⟨-, -, -, -, -, hbody⟩ := hrun L 1 k coreProgram certByName (EnteredAt glob L)
     (coreOf_find le_rfl (by decide)) (certOf_pows_ok 1)

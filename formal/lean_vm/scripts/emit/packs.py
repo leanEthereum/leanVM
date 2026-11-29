@@ -466,46 +466,61 @@ class Packs:
 
     def all_text(self, on, onset, glue_mods):
         n = self.n
-
-        def leaf(j):
-            k = self.order[j - 1]
-            if k in onset:
-                return '(fun hS ↦ hS %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
-            return '(fun _ ↦ runSound_of_localPass (by decide) Checked.localPass%d)' % j
-
-        def tree(lo, cnt, lb, ub, ind):
-            if cnt <= 1:
-                return '(at_of_bounds (P := fun j ↦ EmitSound → RunSound j) %s %s %s)' % (lb, ub, leaf(lo))
-            m = lo + cnt // 2
-            sub = ind + '  '
-            return ('(if hb%d : j < %d then\n%s%s\n%selse\n%s%s)' % (
-                m, m, sub, tree(lo, cnt // 2, lb, 'hb%d' % m, sub), ind, sub,
-                tree(m, cnt - cnt // 2, '(Nat.le_of_not_lt hb%d)' % m, ub, sub)))
-
         nb = (n + OK_BLOCK - 1) // OK_BLOCK
         lo = lambda b: 1 + b * OK_BLOCK
         hi = lambda b: min(n + 1, lo(b + 1))
-        blocks = ''.join('theorem runSoundOf_%d : ∀ j, %d ≤ j → j < %d → EmitSound → RunSound j := fun j h1 h2 ↦\n  %s\n\n'
-                         % (b, lo(b), hi(b), tree(lo(b), hi(b) - lo(b), 'h1', 'h2', '  ')) for b in range(nb))
 
-        def top(b, k):
-            if k <= 1:
-                return '(runSoundOf_%d j (by omega) (by omega) hS)' % b
-            return '(if h : j < %d then %s else %s)' % (lo(b + k // 2), top(b, k // 2), top(b + k // 2, k - k // 2))
+        def split(name, P, leaf, hyp, arg):
+            """`∀ j, 1 ≤ j → j < nFns → hyp P j` by blocks of `OK_BLOCK` functions, each a tree of bounds on `j`."""
+            def tree(lo, cnt, lb, ub, ind):
+                if cnt <= 1:
+                    return '(at_of_bounds (P := fun j ↦ %s%s j) %s %s %s)' % (hyp, P, lb, ub, leaf(lo))
+                m = lo + cnt // 2
+                sub = ind + '  '
+                return ('(if hb%d : j < %d then\n%s%s\n%selse\n%s%s)' % (
+                    m, m, sub, tree(lo, cnt // 2, lb, 'hb%d' % m, sub), ind, sub,
+                    tree(m, cnt - cnt // 2, '(Nat.le_of_not_lt hb%d)' % m, ub, sub)))
 
-        return (header('LeanVM.Guest.Emit.All', '`RunSound` of every compiled function: the verified emitter\'s where '
-                       'its checks pass, the local check\'s elsewhere.') +
-                'public import LeanVM.Guest.Emit.Glue\nimport LeanVM.Guest.Checked.LocalPass\n' +
+            def top(b, k):
+                if k <= 1:
+                    return '(%s_%d j (by omega) (by omega)%s)' % (name, b, arg)
+                return '(if h : j < %d then %s else %s)' % (lo(b + k // 2), top(b, k // 2), top(b + k // 2, k - k // 2))
+            blocks = ''.join('theorem %s_%d : ∀ j, %d ≤ j → j < %d → %s%s j := fun j h1 h2 ↦\n  %s\n\n'
+                             % (name, b, lo(b), hi(b), hyp, P, tree(lo(b), hi(b) - lo(b), 'h1', 'h2', '  '))
+                             for b in range(nb))
+            return blocks, '  have h2 : j < %d := h2\n  %s' % (n + 1, top(0, nb))
+
+        def sound(j):
+            if self.order[j - 1] in onset:
+                return '(fun hS ↦ hS %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
+            return '(fun _ ↦ runSound_of_localPass (by decide) Checked.localPass%d)' % j
+
+        def static(j):
+            if self.order[j - 1] in onset:
+                return '(emit_static %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
+            return 'Checked.static%d' % j
+
+        sb, st = split('runSoundOf', 'RunSound', sound, 'EmitSound → ', ' hS')
+        tb, tt = split('staticOf', 'StaticAt', static, '', '')
+        return (header('LeanVM.Guest.Emit.All', '`RunSound` and the windows\' static checks of every compiled function: '
+                       'the verified emitter\'s where its checks pass, the local checks\' elsewhere.') +
+                'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n'
+                'import LeanVM.Guest.Checked.LocalPass\nimport LeanVM.Guest.Checked.Static\n' +
                 ''.join('import %s\n' % m for m in glue_mods) +
                 '\nset_option linter.all false\n\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
                 '@[expose] public section\n\n'
                 '/-- The functions on the verified emitter, by index: %d of %d. -/\n' % (len(on), n) +
-                'def onEmitter : List ℕ := %s\n\n' % lst(str(self.j[k]) for k in on) + blocks +
+                'def onEmitter : List ℕ := %s\n\n' % lst(str(self.j[k]) for k in on) + sb +
                 '/-- **Every function\'s `RunSound`**, given the emitter\'s soundness: the emitter\'s checks where they '
                 'pass, the local check elsewhere. -/\n'
-                'theorem runSound_all (hS : EmitSound) : ∀ j, 1 ≤ j → j < nFns → RunSound j := fun j h1 h2 ↦\n'
-                '  have h2 : j < %d := h2\n  %s\n\nend\nend LeanVM.Guest.Emit\n' % (n + 1, top(0, nb)))
-
+                'theorem runSound_all (hS : EmitSound) : ∀ j, 1 ≤ j → j < nFns → RunSound j := fun j h1 h2 ↦\n' +
+                st + '\n\n'
+                '/-- Function `j`\'s windows pass their static checks. -/\n'
+                'def StaticAt (j : ℕ) : Prop := StaticOk (coreOf j) (certOf j)\n\n' + tb +
+                '/-- **Every function\'s windows pass their static checks**: the emitter\'s where its checks pass '
+                '(`emit_static`), their own elsewhere. -/\n'
+                'theorem staticOk_all : ∀ j, 1 ≤ j → j < nFns → StaticAt j := fun j h1 h2 ↦\n' +
+                tt + '\n\nend\nend LeanVM.Guest.Emit\n')
 
 def existing():
     """The files this writes, as the tree has them."""
