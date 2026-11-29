@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Program.Support
 
-  What the guest's functions read beside the builder and its notation (`LeanVM.Dsl.Notation`): a source literal as a field word, a hint's output cell as a word.
+  What the guest's functions read beside the builder and its notation (`LeanVM.Dsl.Notation`): a source literal as a field word.
 -/
 
 module
@@ -14,7 +14,7 @@ public meta import LeanVM.Dsl.Lines
 
 The guest is one Lean definition per function of the guest program (`LeanVM.Guest.Program`), written in the builder's notation (`LeanVM.Dsl.Notation`; the guide for authors and reviewers is `crates/zkdsl/zkDSL.md`):
 
-* A function is `guest_fn f (d : Nat) (x : Word) : Word × Word := do …`, a `GFn` named from its Lean name (`instName "f" [.L d]` for a member of a `Const` family, whose compile-time parameters are its `Nat` parameters), called as `f.call d x`; an `@inline` function is `inline_fn`, emitting into its caller's frame. Modules not yet rewritten write the `GFn` structure and `B.inline` by hand, and call by core name (`call`, `call1`, `callN`).
+* A function is `guest_fn f (d : Nat) (x : Word) : Word × Word := do …`, a `GFn` named from its Lean name (`instName "f" [.L d]` for a member of a `Const` family, whose compile-time parameters are its `Nat` parameters), called as `f.call d x`; an `@inline` function is `inline_fn`, emitting into its caller's frame. A recursive or forward reference, or a function not written with `guest_fn`, is called by its core name or its `GFn` (`call`, `call1`, `callN`).
 * Compile time is Lean: a compile-time parameter or loop counter is a `Nat`, an `unroll` a `for` over a `Nat` range, an `if` on them a Lean `if`. Runtime control is `vm_if`, `for … in mul_range … carrying …`, `vm_match`, `vm_dispatch`.
 * Runtime values are `Word`s. Arithmetic on them is an `Ex`, lowered where it is bound: `val e` for a word, `fold e` for an `FW` (a value that is a constant for some arguments: the builder folds it). `GEN ^ k` is the constant `g^k`, which shifts a pointer it multiplies; a `Shifted` is such a pointer held without a value.
 * Memory: `r[i]` is cell `i` of a frame run `r : List V` (`B.stackBuf n`), `p[GEN ^ k]` the heap word at `p·g^k` (`B.heapBuf n`), `r[i] := e` and `p[GEN ^ k] := e` write them, `r[lo:hi]` and `p[lo:hi]` are runs.
@@ -34,13 +34,6 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 /-- A source literal as the field word the guest reads it as (`litField`). -/
 abbrev lit (n : Nat) : E := litField n
-
-/-- A value as a word. -/
-def wordOf (v : V) : Word := ⟨v⟩
-
-/-- The cell a hint wrote, read unchecked. -/
-def hinted (m : B Hinted) : B Word := do
-  return ⟨(← m).v⟩
 
 end
 end LeanVM.Guest.Program

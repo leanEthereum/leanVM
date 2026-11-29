@@ -3,7 +3,8 @@ import Statement.LeanVmGuestProver
 import LeanVM.Guest.Limits
 import LeanVM.Core.Interp
 import LeanVM.Core.Renumber
-import LeanVM.Guest.Expand
+import LeanVM.Guest.Program
+import LeanVM.Dsl.Program
 import LeanVM.Guest.Data.Functions
 import LeanVM.Core.Code
 import LeanVM.Guest.B1.Da.DualMath
