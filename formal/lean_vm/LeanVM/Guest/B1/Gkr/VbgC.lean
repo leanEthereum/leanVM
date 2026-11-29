@@ -33,8 +33,6 @@ slot and row, the point's copy (`l8_complete`) and the values' buffer.
 
 namespace LeanVM.Guest.B1.Tables
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
@@ -408,7 +406,7 @@ theorem vbg_body_of {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {cap0 
   have e20 : σ (.n (val% «verify_bus_gkr» "s3#1")) = gen ^ (32 - depth) := by
     have h3 : σ (.n (val% «verify_bus_gkr» "s3#1")) = σ (.n (val% «verify_bus_gkr» "s3#0")) * (σ (.n (val% «verify_bus_gkr» "g_bus_mu")))⁻¹ := by
       have := grc.2.2
-      simpa only [h910, ↓reduceIte] using this
+      simpa only [h1920, ↓reduceIte] using this
     have hp32 : gen ^ 32 = gen ^ (32 - depth) * gen ^ depth := by
       rw [← pow_add, Nat.sub_add_cancel hd]
     rw [h3, c19, w32, e6, hp32, mul_assoc, mul_inv_cancel₀ (gen_pow_ne_zero _), mul_one]
@@ -817,7 +815,7 @@ theorem vbg_body_of {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {cap0 
     refine holdsList_straightN _ (by decide +kernel) ?_ trivial
     simp only [vbR2, fsNextT, fsPackT, List.forall_mem_append, List.forall_mem_cons,
       List.not_mem_nil, IsEmpty.forall_iff, implies_true, and_true, and_assoc]
-    exact ⟨l18, p18.1, p18.2, q21, q22, l23, p23.1, p23.2, q26⟩
+    exact ⟨l28, p28.1, p28.2, q31, q32, l33, p33.1, p33.2, q36⟩
   have R3 : Stmt.HoldsList (coreProgram.Rel rd) rd σ vbR3 True
       (fun rs => rs = sF.cap ++ [curF, vals]) := by
     refine holdsList_straightN _ (by decide +kernel) ?_ trivial

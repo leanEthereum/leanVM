@@ -24,7 +24,7 @@ for free (`child_claim_list_digest_exactFree`). So a valid tree of `L5From` whos
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Core
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

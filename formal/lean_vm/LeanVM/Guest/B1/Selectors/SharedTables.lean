@@ -20,12 +20,12 @@ import LeanVM.Guest.StmtsAppend
 /-!
 # `shared_selector_tables`
 
-`shared_selector_tables(eq_tab, g_tab, zeta_hi, zeta1_hi, gsq_hi, len_g, q_g)` takes the run's
-split from `selector_run_nibbles` (`q_g = g^q`, `len_g = g^n`, `n = 4q + r`), recovers `r_g = g^r`
-as `len_g / q_g^4`, runs its loop over `x = g^j`, `j < q` (`shared_selector_tables_loop0`: nibble
-`j`'s eq levels and `g` table by the inline `sel_eq_nibble`, `sel_g_nibble`), range-checks `r_g`
-below `g^4` (for the back end's selector analysis), then dispatches the partial nibble `q` of width
-`r` to `sel_partial_nibble__L{r}`, into the tables its caller allocated.
+`shared_selector_tables(eq_tab, g_tab, zeta_hi, zeta1_hi, gsq_hi, len_g)` hints the
+six bits of `len_g`'s exponent, pins them Boolean, rebuilds `r_g = g^r` from the low two and
+`q_g = g^q` from the high four, asserts `q_g^4·r_g = len_g` (so `len_g = g^n`, `n = 4q + r < 64`),
+runs its loop over `x = g^j`, `j < q` (`shared_selector_tables_loop0`: nibble `j`'s eq levels and
+`g` table by the inline `sel_eq_nibble`, `sel_g_nibble`), then dispatches the partial nibble `q` of
+width `r` to `sel_partial_nibble__L{r}`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -275,11 +275,9 @@ theorem shared_selector_tables_holds : shared_selector_tables_Spec := by
     obtain ⟨m, hm0, hN, hall⟩ := tb_loop_sound (fun d x hx => lp_step d x hx) 0 hrun
     have hmq : q ≤ m := by
       by_contra hc
-      have := gen_pow_inj (by omega) (by omega) (h6.symm.trans hN)
+      have := gen_pow_inj (by omega) (by omega) (hqg.symm.trans hN)
       omega
     exact hall j (by omega) (by omega)
-  have hn4 : n = 4 * q + r := by omega
-  rw [hn4] at hz hz1 hg
   rcases Nat.lt_or_ge j q with hjq | hjq
   · -- a full nibble
     have hlen : ∀ l : List E, l.length = 4 * q + r → (nib l j).length = 4 := fun l hl => by

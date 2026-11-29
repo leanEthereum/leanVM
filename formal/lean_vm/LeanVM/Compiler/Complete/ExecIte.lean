@@ -295,11 +295,7 @@ theorem ts_ret (X : IW) (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt
         simpa using this
       have hnxt : IW.bufsOf (hintsAt X.cx pos) ≠ [] → X.nxtOf nb nc = X.I.cur + (X.bufs.take nb).sum := by
         intro hne
-        have hnc : nc = 0 := by
-          by_contra hn
-          exact hne (by simpa [pbS, bufsAt] using hcq.2 (hA.res (by omega)))
-        subst hnc
-        simp [nxtOf]
+        exact nxtOf_nil (hA.take_nil fun r => hne (by simpa [pbS, bufsAt] using hcq.2 r)) nb
       obtain ⟨as, a2, rfl, hhint, hg2, hI2⟩ := hH X hX pos hpos _ _ st st1 st2 h1 h2 hop en nb
         (X.nxtOf nb nc) a hA.inv hp.lead hpr.take hnxt
       have hW : ∀ c, st2.has c = true → a2.W (X.fp + c) := fun c hc => hI2.minv.S c hc

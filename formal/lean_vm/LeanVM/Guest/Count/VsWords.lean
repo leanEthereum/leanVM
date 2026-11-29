@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Count.VsWords
 
-  `verify_sub`'s callees' words at the deployed frame sizes (`VsWords B2C.fs`), from the words
+  `verify_sub`'s callees' words at the deployed frame sizes (`VsWords Deployed.fs`), from the words
   certificates (`wSB`, `wSK`), B1-d's terminal words (`TermWordsFs`) and `verify_bus_gkr`'s and
   `verify_tables`' words interfaces (`Count/Fn/verify_bus_gkr`, `Count/Fn/verify_tables`), and the terminal's
   callees' weights (`Count/Fn/check_opening_terminal`).
@@ -53,7 +53,7 @@ noncomputable def vsWords : B1.VerifySub.VsWords Deployed.fs where
   hL15 := B1.VerifySub.l15_totalLeOn_fs
   hCsF := B1.VerifySub.cs_fs_le
   hrs := B1.VerifySub.rs_bound_fs
-  ωv := fun op => B2C.ωArm B2C.xmssArmC op
+  ωv := fun op => Deployed.ωArm Deployed.xmssArmC op
   vtW := vtWeights
   Weqc := termWeqc
   W15 := termW15

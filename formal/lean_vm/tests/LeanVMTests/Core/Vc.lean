@@ -141,4 +141,4 @@ example (C : CallRel) (rd : Reader) (p : E) (rets : List E) :
   vc [-keccak_cells_all, keccak_cells_all_fn]
   with_reducible exact Iff.rfl
 
-end LeanVMTests.Guest.Vc
+end LeanVMTests.Core.Vc

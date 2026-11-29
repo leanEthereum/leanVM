@@ -65,7 +65,7 @@ def vtCallKindB : Stmt → Bool
 
 theorem vt_callKinds : vtPre.all vtCallKindB = true := by decide +kernel
 
-theorem vt_ncalls : (vtPre.filter callB).length = 125 := by decide +kernel
+theorem vt_ncalls : (vtPre.filter callB).length = 119 := by decide +kernel
 
 end
 end LeanVM.Guest.B1.Tables

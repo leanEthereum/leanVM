@@ -43,27 +43,29 @@ namespace OsHD
 
 variable (h : OsHD) {rd : Reader} {b : ℕ}
 
-theorem oodz_seg (hS : HonStatic h.c) {i t : ℕ} (hi : i < h.c.yrLevel)
-    (ht : t < (h.c.levels.getD i default).logCols) :
-    h.oodzC.getD ((h.c.levels.getD i default).colsOff + t) 0 = ((h.L i).osRec h.logN).z0.getD t 0 := by
-  obtain ⟨hd, htop⟩ := chain_disj hS.cols
-  have := htop i hi
-  rw [oodzC, getD_mapRange _ (by omega)]
-  exact segAt_at hd hi ht
-
 /-- **A non-final level's out-of-domain point** in `ood_z`. -/
 theorem ood_rows (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {i : ℕ} (hi : i < h.c.yrLevel)
     (hz0 : ((h.L i).osRec h.logN).z0.length = ((h.c.levels.getD i default)).logCols) :
-    ReadsAt rd (osPtrA h.c b 7 * gen ^ (h.c.levels.getD i default).colsOff) ((h.L i).osRec h.logN).z0 := by
-  have hT := (chain_disj hS.cols).2 i hi
-  have h7 : (osSizesL h.c).getD 7 0 = h.c.colsTotal := by
+    ReadsAt rd (osPtrA h.c b 7 * gen ^ ((i + 1) * ligColsCap)) ((h.L i).osRec h.logN).z0 := by
+  have hyr := hS.yr
+  have hc := (hS.mid hi).1
+  have h7 : (osSizesL h.c).getD 7 0 = h.c.levels.length * 24 := by
     rw [hS.head (j := 7) (by omega)]; rfl
+  have hc' : ((h.c.levels.getD i default)).logCols ≤ 24 := hc
+  unfold ligColsCap
+  have hn : (i + 1) * 24 + 24 ≤ h.c.levels.length * 24 := by
+    have : i + 1 + 1 ≤ h.c.levels.length := by omega
+    have := Nat.mul_le_mul_right 24 this
+    rw [Nat.add_mul] at this; omega
   intro t ht
   rw [← List.getD_eq_getElem _ 0 ht, loadHolds_mul_gen_pow]
-  rw [hz0] at ht
   have a := h.load hm (hS.headLt (j := 7) (by omega)) (by unfold osIxQbpA; omega)
-    (e := (h.c.levels.getD i default).colsOff + t) (by rw [h7]; omega)
-  rwa [ownW_oodz, h.oodz_seg hS hi ht] at a
+    (e := (i + 1) * 24 + t) (by rw [h7]; omega)
+  rw [ownW_oodz, oodzC, getD_mapRange _ (by show _ < h.c.levels.length * 24; omega)] at a
+  have e1 : ((i + 1) * 24 + t) / 24 = i + 1 := by omega
+  have e2 : ((i + 1) * 24 + t) % 24 = t := by omega
+  simp only [e1, e2, Nat.add_sub_cancel, show 1 ≤ i + 1 by omega, hi, and_self, ↓reduceIte] at a
+  exact a
 
 /-- **A non-final level's record in memory** (`RecStored`), at a valuation holding the head's
 pointers. -/

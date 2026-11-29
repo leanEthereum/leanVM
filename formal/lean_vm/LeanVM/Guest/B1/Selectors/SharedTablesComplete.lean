@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Selectors.SharedTables
 public import LeanVM.Guest.B1.Selectors.SelPartialComplete
-public import LeanVM.Guest.B1.Selectors.ColumnSelectorComplete
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
@@ -405,17 +404,25 @@ theorem ssB_mul_self (n k : ℕ) : ssB n k = ssB n k * ssB n k := by rw [ssB, bi
 theorem shared_selector_tables_complete_holds : shared_selector_tables_complete_Spec := by
   intro rd eqt gt z z1 gsq n zs zs1 gs hn hzl hz1l hgl hz hz1 hg hrt hrp
   obtain ⟨fn, hf, hp, hb⟩ := ssFound
-  refine (tb_rel_pre hf hb ssPre_noRet _ _).mpr ⟨fun x ↦ ssVal rd eqt gt z z1 gsq n x.idx,
+  obtain ⟨hr, hq⟩ := ss_bits hn
+  have v20 : ssF n 0 0 * ssF n 1 1 = gen ^ (n % 4) := by
+    rw [ssF_eq n 0 0 (by norm_num), ssF_eq n 1 1 (by norm_num), ← pow_add, hr]; ring_nf
+  have v39 : ssF n 2 0 * ssF n 3 1 * ssF n 4 2 * ssF n 5 3 = gen ^ (n / 4) := by
+    rw [ssF_eq n 2 0 (by norm_num), ssF_eq n 3 1 (by norm_num), ssF_eq n 4 2 (by norm_num),
+      ssF_eq n 5 3 (by norm_num), ← pow_add, ← pow_add, ← pow_add, hq]; ring_nf
+  have hn4 : n = 4 * (n / 4) + n % 4 := by omega
+  refine (tb_rel_pre hf hb ssPre_noRet _ _).mpr ⟨fun x ↦ ssVal eqt gt z z1 gsq n x.idx,
     by rw [hp]; rfl, ?_, rfl⟩
-  simp only [ssPre, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, List.map_cons,
+  simp only [ssPre, Stmt.HoldsList, Stmt.Holds, Atom.Holds, true_and, and_true, List.map_cons,
     List.map_nil]
   simp (config := { decide := true }) only [ssVal, List.getD_eq_getElem?_getD,
-    List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some, true_and]
+    List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some, true_and, v20, v39]
   set q := n / 4 with hqd
   have p4 : gen ^ q * gen ^ q * (gen ^ q * gen ^ q) = gen ^ (4 * q) := by
     simp only [← pow_add]; congr 1; omega
   have p16 : gen ^ (4 * q) * gen ^ (4 * q) * (gen ^ (4 * q) * gen ^ (4 * q)) = gen ^ (16 * q) := by
     simp only [← pow_add]; congr 1; omega
+  rw [p4, p16]
   have hlz : 4 * q ≤ zs.length := by omega
   have hlz1 : 4 * q ≤ zs1.length := by omega
   have hlg : 4 * q ≤ gs.length := by omega
@@ -426,7 +433,6 @@ theorem shared_selector_tables_complete_holds : shared_selector_tables_complete_
     exact e_add_self _
   · rw [word_one, ← pow_zero gen]; exact lp_isInK_add_pow 0 _
   · -- the loop over the full nibbles
-    intro hne
     have hq0 : 0 < q := by
       rcases Nat.eq_zero_or_pos q with h0 | h0
       · exfalso; apply hne; rw [h0, word_one, pow_zero]; exact e_add_self 1
@@ -437,7 +443,6 @@ theorem shared_selector_tables_complete_holds : shared_selector_tables_complete_
         have h4 : (nib zs j).length = 4 := by simp [nib]; omega
         exact h4 ▸ hrp j (by omega)) 0 hq0
   · -- the partial nibble
-    rw [p4, p16]
     have hr4 : n % 4 < 4 := by omega
     refine ⟨n % 4, by simpa using hr4, gen_pow_eq_ofK _, ?_⟩
     rw [lName_sel_partial (n % 4) hr4, mul_assoc, ← pow_add, show 16 * q + 16 * q = 32 * q by omega]

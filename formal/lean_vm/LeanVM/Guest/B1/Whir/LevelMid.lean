@@ -92,7 +92,7 @@ theorem osLevelMid_sound {V : FrameMap} (hU : UnfoldsV rd C V)
       let gr := osQGrind m.2
       let sq := osPositions c lvl gr.2
       let la := osLam sq.2
-      let h := osHsMid lv la.2
+      let h := osHsMid lvl lv la.2
       let q := osQueries c lvl lv h.2
       let g := osGlue lvl q.2
       (rt.1 ++ f.1 ++ m.1 ++ gr.1 ++ sq.1 ++ la.1 ++ h.1 ++ q.1 ++ g.1, g.2) := by
@@ -106,7 +106,7 @@ theorem osLevelMid_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   set gr := osQGrind m.2 with hgr
   set sq := osPositions c lvl gr.2 with hsq
   set la := osLam sq.2 with hla
-  set h := osHsMid lv la.2 with hh
+  set h := osHsMid lvl lv la.2 with hh
   set q := osQueries c lvl lv h.2 with hq
   set g := osGlue lvl q.2 with hg
   simp only [allOk_append] at hok

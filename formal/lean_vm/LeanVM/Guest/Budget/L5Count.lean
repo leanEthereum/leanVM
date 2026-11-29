@@ -36,7 +36,7 @@ namespace LeanVM.Guest.Budget
 
 open LeanVM.Guest.Completeness
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -128,12 +128,12 @@ theorem ml_ne {k : ℕ} (hk : k < 17) :
 /-- **`child_claim_list_mono`'s instructions** on a tree of honest shape (`monoHonest n`). -/
 theorem mono_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd : Reader} {t : Tree}
     {args rets : List E} (h : B1.Digest.monoHonest n t) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ monoW op n := by
+    (hb : t.BufsOk coreProgram) : t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ monoW op n := by
   let W : Call → ℕ := fun c =>
     if c.f = (name% child_claim_list_mono_loop0) then n / 136 * kcL19 op
     else if c.f = (name% child_claim_list_mono_loop1) then n % 136 / 17 * kcL20 op
     else (kcCcmT op).getD (n % 17) 0
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (Deployed.ωArm Deployed.xmssArmC op) (fun _ => W) h hv hb
     (by
       intro σ hQ c T hmem ht t' rets' hn' hv' hb' _
       obtain ⟨h4, h5, -, -, h32, h42⟩ := hQ
@@ -178,10 +178,10 @@ theorem mono_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd :
 walk `mono`). -/
 theorem ccl_weight_le (op : Opcode) {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {mono : Bool} {rd : Reader}
     {t : Tree} {args rets : List E} (h : ccHonest n mono t) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ ccW op n mono := by
+    (hb : t.BufsOk coreProgram) : t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ ccW op n mono := by
   let W : Call → ℕ := fun c => if c.f = "list_split" then kcLs op else
     if mono then monoW op n else anyW op n
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (Deployed.ωArm Deployed.xmssArmC op) (fun _ => W) h hv hb
     (by
       intro σ _ c T hmem _ t' rets' hn' hv' hb' hT'
       by_cases h0 : n = 0
@@ -241,7 +241,7 @@ theorem l5_weight_le (op : Opcode) {ex es X S : ℕ → ℕ} {MX MS : ℕ → Bo
     ∀ m c (rd : Reader) (t : Tree) (args rets : List E), c + m ≤ N →
       L5From ex es (fun c => ccHonest (X c) (MX c)) (fun c => ccHonest (S c) (MS c)) Pvs m c t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤ iterSum (l5B op X S MX MS V) c m
+        t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ iterSum (l5B op X S MX MS V) c m
   | 0, _, _, _, _, _, _, h, _, _ => h.elim
   | m + 1, c, rd, t, args, rets, hN, h, hv, hb => by
     obtain ⟨σ, bufs, ks, rfl, -, -, hcalls, hKT⟩ := h
@@ -250,7 +250,7 @@ theorem l5_weight_le (op : Opcode) {ex es X S : ℕ → ℕ} {MX MS : ℕ → Bo
     have he := l5_walk hf hw
     subst he
     rw [hcalls] at hk
-    have hk' := kids_weight_leL (B2C.ωArm B2C.xmssArmC op) (l5CallList σ)
+    have hk' := kids_weight_leL (Deployed.ωArm Deployed.xmssArmC op) (l5CallList σ)
       (l5Ts (ccHonest (X c) (MX c)) (ccHonest (S c) (MS c)) (Pvs c)
         (L5From ex es (fun c => ccHonest (X c) (MX c)) (fun c => ccHonest (S c) (MS c)) Pvs m
           (c + 1)))
@@ -360,7 +360,7 @@ theorem vs_weight_le_deployed (op : Opcode) {μ r d : ℕ} (hμ1 : 20 ≤ μ) (h
     (h : FlatShape coreProgram "verify_sub"
       (B1.VerifySub.vsTs Deployed.fs Count.vsWordsOs B1.VerifySub.vkBound μ r d) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ vsCnt op μ r :=
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ vsCnt op μ r :=
   vs_weight_le_vsTs op hμ1 hμ2 hd (vbgMax_eq.trans_le (by decide)) (vkBound_eq.trans_le (by decide))
     h hv hb
 

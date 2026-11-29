@@ -188,16 +188,14 @@ theorem ring_switch_weight_holds : ring_switch_weight_Spec := by
   have hpk : ∀ k < 64, σ (.n (rswP k)) = ringRow 1 zs ps k := by
     intro k hk
     have l := (ht k hk).2.1
-    rw [hret4, loadHolds_mul_gen_pow] at l
+    rw [hret77, loadHolds_mul_gen_pow] at l
     rcases Nat.eq_zero_or_pos count with h0 | hpos
     · subst h0
       have hz0 : zs = [] := List.length_eq_zero_iff.mp hzl
       have hp0 : ps = [] := List.length_eq_zero_iff.mp hpl
       subst hz0 hp0
       simp only [Nat.zero_add, Nat.reduceDiv, mul_zero] at l
-      have o := readsAt_getD hones (i := k) (by simp; omega)
-      rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_replicate] at o
-      rw [loadHolds_unique l o]
+      rw [loadHolds_unique l (hrow0 k hk)]
       rfl
     · have hH : 1 ≤ (count + 7) / 8 := by omega
       have r := hrows _ hH le_rfl k hk

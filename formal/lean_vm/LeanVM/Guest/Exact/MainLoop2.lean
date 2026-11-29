@@ -29,7 +29,7 @@ evaluation. Its body is `c0 ++ … ++ c6`; each chunk has no computed hint and c
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Core
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

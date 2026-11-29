@@ -81,18 +81,6 @@ theorem zeta1_ok (hl : args.length = 21) {point : List E}
   simp only [List.map_cons, List.map_nil, MeaningPlusOneRun]
   exact ⟨⟨point, rfl, hz, hz1⟩, by rw [hg]; simp [hw]⟩
 
-/-- **A call's one return is the oracle's answer.** -/
-theorem vtc_ret1 (hl : args.length = 20) (n : ℕ) (f : String) (a : List V) (r : ℕ)
-    (heq : tbStmtsEqb [.call f a [.n r]] ((vtAt n).take 1) = true) :
-    vtσ rd w args (.n r) = w r := by
-  have h := vt_goodAt (rd := rd) (w := w) hl n _ heq
-  simp only [fixNe, GoodS, List.mem_cons, List.not_mem_nil, or_false, forall_eq] at h
-  exact h
-
-theorem sr_call {n : ℕ} (hn : n < 64) :
-    coreProgram.Rel rd "selector_run_nibbles" [gen ^ n] [gen ^ (n / 4)] :=
-  selector_run_nibbles_complete_holds rd n hn
-
 theorem sh_call {μ τ : ℕ} {point : List E} (hμ : point.length = μ) (hμ33 : μ < 33)
     (hτμ : τ ≤ μ) {eqt gt z z1 gsq : E}
     (hzv : ReadsAt rd z (point.drop τ)) (hz1v : ReadsAt rd z1 ((point.map (1 + ·)).drop τ))

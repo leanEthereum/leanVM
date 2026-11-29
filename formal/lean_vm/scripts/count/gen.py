@@ -11,7 +11,7 @@ written under `LeanVM/Guest/`. `CMD` is one of
 * `words`: `Memory/GuestWords/` and `Memory/GuestWords.lean`, the certificates counting words at
   the deployed frame sizes `Deployed.fs`, over every function;
 * `cnt`: `Memory/GuestCnt/` and `Memory/GuestCnt.lean`, the certificates counting each opcode's
-  instructions at `B2C.ωArm B2C.xmssArmC op` (`pathMax`, and the separately counted arms of the one
+  instructions at `Deployed.ωArm Deployed.xmssArmC op` (`pathMax`, and the separately counted arms of the one
   function `Data/CplArms.lean` gives arms), one vector certificate per function (`Memory/StaticVec`),
   over the closure of the static roots and the families' roots (`vscount.roots`);
 * `ratiov`: `Count/RatioVData.lean`, `Count/RatioVChk*.lean`, `Count/RatioV.lean`, the counts of
@@ -112,7 +112,7 @@ class G:
         return vscount.fnrules.first('count_arms', self)
 
     def arm_max(self, k):
-        """`B2C.costMaxW` of the separately counted function's body at opcode `k`."""
+        """`Deployed.costMaxW` of the separately counted function's body at opcode `k`."""
         acs = self.arms[self.xj + 1] if self.xj + 1 < len(self.arms) else []
         def key(x):
             for p in acs:
@@ -347,7 +347,7 @@ def cmd_static(g, wcert=None, fams=None):
     for n, kind, N in roots:
         if kind not in ('const', 'loop'):
             o += vscount.fnrules.first('count_static', n, kind, N, certs, OPS, opdef, hcf)
-    o.append('/-! ## Words at the frame sizes `B2C.fs` -/\n')
+    o.append('/-! ## Words at the frame sizes `Deployed.fs` -/\n')
     for n, kind, N in roots:
         if kind != 'const': continue
         c = wcert.get(n)
@@ -416,7 +416,7 @@ def calls(ss):
 
 def cmd_report(g):
     wcert = g.words_certs()
-    print('functions', g.N, '; %s arms (B2C.xmssArmC):' % g.xn, g.C)
+    print('functions', g.N, '; %s arms (Deployed.xmssArmC):' % g.xn, g.C)
     print('words: certified %d of %d; not: %s' % (len(wcert), g.N,
           [f['name'] for i, f in sorted(g.fns.items()) if f['name'] not in wcert]))
     allc = []

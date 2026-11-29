@@ -31,9 +31,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 theorem osNLevels_le : ∀ m < 11, osNLevels m ≤ 6 := by decide +kernel
 
-/-- `ood_z` and `basis_d` fit an allocation at every size. -/
-theorem osCfg_colsTotal_lt : ∀ m < 11, (osCfg m).colsTotal < 2 ^ 64 - 1 := by decide +kernel
-
 /-- A level's rate-free columns are every rate's. -/
 theorem osLvR_rateFree (m ri l : ℕ) : (osLvR m ri l).folds = (osLv m l).folds ∧
     (osLvR m ri l).vanish = (osLv m l).vanish ∧ (osLvR m ri l).highBits = (osLv m l).highBits ∧

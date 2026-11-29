@@ -40,7 +40,7 @@ at most `vsCountT op c`.
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Count
 
 @[expose] public section
@@ -124,7 +124,7 @@ theorem kcOs_weightLe (op : Opcode) {c : ℕ} (hc : c < 11) :
 
 /-- **`verify_sub`'s static callees.** -/
 theorem vsSt_weightLe (op : Opcode) {i : ℕ} (hi : i < 31) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (vsStNames.getD i "")
+    WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) (vsStNames.getD i "")
       fun _ => (kcVsStT op).getD i 0 :=
   weightLe_tab ((vsTab_parts op).2.1 i hi)
 
@@ -162,16 +162,16 @@ def kcL19 (op : Opcode) : ℕ := (kcCcLpT op).getD 2 0
 def kcL20 (op : Opcode) : ℕ := (kcCcLpT op).getD 3 0
 
 /-- **`child_claim_list_mono_loop0`, per iteration.** -/
-theorem l19_loop (op : Opcode) : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (name% child_claim_list_mono_loop0) (kcL19 op) :=
+theorem l19_loop (op : Opcode) : LoopWeightLe (Deployed.ωArm Deployed.xmssArmC op) (name% child_claim_list_mono_loop0) (kcL19 op) :=
   loopWeightLe_tab (by simpa [ccLpNames, kcL19] using (vsTab_parts op).2.2.2.2.1 2 (by norm_num))
 
 /-- **`child_claim_list_mono_loop1`, per iteration.** -/
-theorem l20_loop (op : Opcode) : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (name% child_claim_list_mono_loop1) (kcL20 op) :=
+theorem l20_loop (op : Opcode) : LoopWeightLe (Deployed.ωArm Deployed.xmssArmC op) (name% child_claim_list_mono_loop1) (kcL20 op) :=
   loopWeightLe_tab (by simpa [ccLpNames, kcL20] using (vsTab_parts op).2.2.2.2.1 3 (by norm_num))
 
 /-- **`child_claim_list_mono_last__L{k}`.** -/
 theorem ccm_weightLe (op : Opcode) {k : ℕ} (hk : k < 17) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) ("child_claim_list_mono_last__L" ++ B1.Whir.natStr k)
+    WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) ("child_claim_list_mono_last__L" ++ B1.Whir.natStr k)
       fun _ => (kcCcmT op).getD k 0 := by
   have h := vsTab_ok op
   simp only [vsTabOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
@@ -266,7 +266,7 @@ theorem vsWs_mono (op : Opcode) (c : ℕ) {Bs Bs' : List ℕ} (h8 : Bs.getD 8 0 
 words: at most `vsCountT op` at the arm `μ - 20`. -/
 theorem vs_weight_le_vsTs (op : Opcode) {Bvk μ r d : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30)
     (hd : d < 14)
-    (h5 : B1.Tables.vbgMax B2C.fs vsWords.vbg ≤ 39767) (h7 : Bvk ≤ 56404)
+    (h5 : B1.Tables.vbgMax Deployed.fs vsWords.vbg ≤ 39767) (h7 : Bvk ≤ 56404)
     {rd : Reader} {t : Tree} {args rets : List E}
     (h : FlatShape coreProgram "verify_sub" (B1.VerifySub.vsTs Deployed.fs vsWordsOs Bvk μ r d) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :

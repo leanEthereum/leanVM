@@ -35,8 +35,7 @@ def HonStatic (c : OsCfg) : Prop :=
   (∀ l < n, (lv l).posOff + (lv l).squeezes * sqPer (lv l) ≤
     (if l + 1 < n then (lv (l + 1)).posOff else osPosTotal c)) ∧
   (∀ l < n, 1 ≤ sqPer (lv l)) ∧
-  (∀ l < c.yrLevel, (lv l).colsOff + (lv l).logCols ≤
-    (if l + 1 < c.yrLevel then (lv (l + 1)).colsOff else c.colsTotal)) ∧
+  (∀ l < c.yrLevel, (lv l).logCols ≤ ligColsCap ∧ (lv l).folds ≤ hsStride) ∧
   (lv 0).foldsOff = 0 ∧ (∀ l < c.yrLevel, (lv (l + 1)).foldsOff = (lv l).foldsOff + (lv l).folds) ∧
   (lv c.yrLevel).foldsOff + (lv c.yrLevel).folds = c.nFolds ∧
   (osSizesL c).length = 20 + c.yrLevel ∧
@@ -50,6 +49,32 @@ def HonStatic (c : OsCfg) : Prop :=
 
 instance (c : OsCfg) : Decidable (HonStatic c) := by
   unfold HonStatic; dsimp only; infer_instance
+
+/-- **Segments in order are disjoint.** -/
+theorem chain_disj {n top : ℕ} {a w : ℕ → ℕ}
+    (h : ∀ l < n, a l + w l ≤ (if l + 1 < n then a (l + 1) else top)) :
+    (∀ l l', l < n → l' < n → l < l' → a l + w l ≤ a l') ∧ ∀ l < n, a l + w l ≤ top := by
+  have step : ∀ l, l + 1 < n → a l + w l ≤ a (l + 1) := fun l hl ↦ by
+    have := h l (by omega); simpa only [hl, ↓reduceIte] using this
+  have up : ∀ d l, l + d < n → a l + w l ≤ a (l + d) + w (l + d) := by
+    intro d
+    induction d with
+    | zero => intro l _; exact le_rfl
+    | succ d ih =>
+      intro l hl
+      have h1 := ih l (by omega)
+      have h2 := step (l + d) (by omega)
+      rw [show l + (d + 1) = l + d + 1 by omega]
+      omega
+  refine ⟨fun l l' _ hl' hll ↦ ?_, fun l hl ↦ ?_⟩
+  · have h1 := up (l' - 1 - l) l (by omega)
+    have h2 := step (l + (l' - 1 - l)) (by omega)
+    rw [show l + (l' - 1 - l) + 1 = l' by omega] at h2
+    omega
+  · have h1 := up (n - 1 - l) l (by omega)
+    have h2 := h (l + (n - 1 - l)) (by omega)
+    simp only [show ¬ (l + (n - 1 - l) + 1 < n) by omega, ↓reduceIte] at h2
+    omega
 
 end
 end LeanVM.Guest.B1.Whir

@@ -26,21 +26,19 @@ entered weighs its frame).
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- **`shared_selector_tables` is within its weight**: every valid tree on a length `g^n`, `n < 64`,
-split as `g^(n / 4)`. -/
+/-- **`shared_selector_tables` is within its weight**: every valid tree on a length `g^n`, `n < 64`. -/
 theorem ss_weightLeOn (ω : String → ℕ) (K9 Ksp : ℕ) (h9 : Budget.LoopW ω
     name% «shared_selector_tables_loop0» K9)
     (hsp : ∀ j < 4, WeightLe coreProgram ω (lName "sel_partial_nibble" j) (fun _ ↦ Ksp)) :
     ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = "shared_selector_tables" →
-      (∃ n < 64, args.getD 5 0 = gen ^ n ∧ args.getD 6 0 = gen ^ (n / 4)) →
-      t.Valid coreProgram rd args rets →
+      (∃ n < 64, args.getD 5 0 = gen ^ n) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → t.weight ω ≤ ω "shared_selector_tables" + 15 * K9 + Ksp := by
-  intro rd t args rets hname ⟨n, hn, h5, h6⟩ hv hb
+  intro rd t args rets hname ⟨n, hn, h5⟩ hv hb
   cases t with
   | phantom => exact hv.elim
   | node f σ bufs ks =>
@@ -53,8 +51,6 @@ theorem ss_weightLeOn (ω : String → ℕ) (K9 Ksp : ℕ) (h9 : Budget.LoopW ω
   subst hf'
   have hσ5 : σ (.n (val% «shared_selector_tables» "len_g")) = gen ^ n := by
     rw [← h5, ← hpar, hp]; rfl
-  have e39 : σ (.n 6) = gen ^ (n / 4) := by
-    rw [← h6, ← hpar, hp]; rfl
   -- the walk: the straight statements, then the dispatch
   have hws : walk σ fn.body =
       (walk σ [ssDispV, .ret []]).pre (ssS.flatMap (Main.slEvs σ)) := by
@@ -74,8 +70,8 @@ theorem ss_weightLeOn (ω : String → ℕ) (K9 Ksp : ℕ) (h9 : Budget.LoopW ω
       exact hes _ (hw.1 ▸ List.mem_append_left _ hX)
     | fall _ => rw [hd, Out.pre] at hw; cases hw
     | stuck => rw [hd, Out.pre] at hw; cases hw
-  obtain ⟨e20, e44, e45⟩ := ss_body_vals
-    (holdsList_of_atoms (C := fun _ _ _ ↦ True) ssA ssA_atoms hatoms) hσ5 e39
+  obtain ⟨e39, e20, e44, e45⟩ := ss_body_vals
+    (holdsList_of_atoms (C := fun _ _ _ ↦ True) ssA ssA_atoms hatoms) hn hσ5
   -- the dispatch enters `sel_partial_nibble__L{n % 4}`
   have hdisp : walk σ [ssDispV, .ret []] =
       .ret [.call (lName "sel_partial_nibble" (n % 4)) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")]

@@ -22,7 +22,7 @@ path ends at.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Core
+open LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Bridge (noRet noRetArms walk1_noRet pick_ne_ret seq_eq_ret pre_eq_ret)
 
 @[expose] public section

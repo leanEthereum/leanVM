@@ -15,7 +15,7 @@ public import Statement.Field
 
 A position of shape `(d, cd)` is hinted in `qwN d cd` windows (`qwWin`: offset and width; the
 path's six bits at a time, the last the remainder, the cap child bit, the cap parent index), written
-by `decode_query_windows` (`lean_ethereum.py`). `WinsAt`, `WinWalk`, `WinWalk2`, `OqMainWins` are
+by `decode_query_windows` (`LeanVM/Guest/Program/`). `WinsAt`, `WinWalk`, `WinWalk2`, `OqMainWins` are
 `level_queries`' obligation on the window pointers it hands `opening_queries` (`lqTag`).
 
 `opening_queries` (`walk_path` inline) dispatches only on the path windows, whose widths depend on
@@ -24,8 +24,7 @@ obligations are: `WinsP` (a pointer's path windows), `WinWalkP` (a deeper loop's
 (a level-0 loop's, two pointers an iteration at offsets `0`, `1`), `OqStartP` (a level-0
 specialization's on its window pointers `t`, `n_iters_g` and `odd_g`).
 
-They are defined here so that the check context (`Glob`), and with it the kernel-checked
-certificates and the decoder's table checks, do not import B1 (`B1/Bits/QueryWindowsT.lean`,
+They are defined here apart from B1's proofs (`B1/Bits/QueryWindowsT.lean`,
 `B1/Opening/WalkDefs.lean` re-export them; their facts are `B1/Opening/QueriesWalk.lean`'s).
 -/
 

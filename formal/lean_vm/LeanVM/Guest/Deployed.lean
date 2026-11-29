@@ -296,6 +296,38 @@ theorem two_le_fs (f : String) : 2 ≤ fs f := by
   · omega
   · exact le_rfl
 
+/-- Every function's name is shorter than a tail key, in bytes (the kernel reads a string's bytes
+fast, its characters slowly). -/
+theorem coreProgram_names_short : coreProgram.all (fun g ↦ Nat.blt g.name.utf8ByteSize 256) = true := by
+  decide +kernel
+
+theorem tailKey_size (f : String) : (tailKey f).utf8ByteSize = 256 + f.utf8ByteSize := by
+  unfold tailKey
+  rw [String.utf8ByteSize_append,
+    show (String.ofList (List.replicate 256 '#')).utf8ByteSize = 256 by decide +kernel]
+
+/-- No function is named a tail key. -/
+theorem indexOf_tailKey (f : String) : coreProgram.indexOf? (tailKey f) = none := by
+  unfold Program.indexOf?
+  rw [List.findIdx?_eq_none_iff]
+  intro g hg
+  have hs := List.all_eq_true.mp coreProgram_names_short g hg
+  rw [Nat.blt_eq] at hs
+  apply beq_false_of_ne
+  intro h
+  rw [h, tailKey_size] at hs
+  omega
+
+/-- A skipped call's phantom frame (`fs (tailKey f)`) is the header: no function is named a tail key. -/
+theorem fs_tailKey (f : String) : fs (tailKey f) = 2 := by
+  unfold fs
+  rw [indexOf_tailKey]
+
+/-- **A skipped call's phantom frame is within its function's frame.** -/
+theorem fs_tailKey_le (f : String) : fs (tailKey f) ≤ fs f := by
+  rw [fs_tailKey]
+  exact two_le_fs f
+
 theorem main_idx : idxOf "main" = some 1 := by decide +kernel
 
 theorem fs_main : fs "main" = mainFrame := by decide +kernel
@@ -798,15 +830,15 @@ theorem pathCountN_retemp (hfr : coreProgram.Fresh) (ν : ℕ → String → Val
 
 mutual
 theorem weightV_retemp (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E) (op : Opcode) :
-    ∀ (t : Tree) (fp : ℕ), weightV (fun f σ ↦ pathCountN f σ op) (t.retemp coreProgram fs ν fp) =
+    ∀ (t : Tree) (pos : ℕ × ℕ), weightV (fun f σ ↦ pathCountN f σ op) (t.retemp coreProgram fs ν pos) =
       weightV (fun f σ ↦ pathCountN f σ op) t
-  | .node f σ bufs kids, fp => by
+  | .node f σ bufs kids, pos => by
       rw [retemp_node, weightV, weightV, pathCountN_retemp hfr, weightVKids_retempKids hfr ν op kids _
         (by rw [length_kidPos, List.length_map])]
-  | .phantom .., fp => by rw [retemp_phantom]
+  | .phantom .., pos => by rw [retemp_phantom]
 
 theorem weightVKids_retempKids (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E) (op : Opcode) :
-    ∀ (ks : List Tree) (ps : List ℕ), ps.length = ks.length →
+    ∀ (ks : List Tree) (ps : List (ℕ × ℕ)), ps.length = ks.length →
       weightVKids (fun f σ ↦ pathCountN f σ op) (Tree.retempKids coreProgram fs ν ps ks) =
         weightVKids (fun f σ ↦ pathCountN f σ op) ks
   | [], _, _ => by rw [retempKids_nil]
@@ -818,7 +850,8 @@ end
 
 /-- **The instruction counts do not see the temporaries' values** (`End.CntRetemp`). -/
 theorem cntRetemp (hfr : coreProgram.Fresh) :
-    ∀ (ν : ℕ → String → Val → V → E) (t : Tree), cnt (t.retemp coreProgram fs ν 0) = cnt t := by
+    ∀ (ν : ℕ → String → Val → V → E) (t : Tree),
+      cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t := by
   intro ν t
   funext op
   simp only [cnt, weightV_retemp hfr]

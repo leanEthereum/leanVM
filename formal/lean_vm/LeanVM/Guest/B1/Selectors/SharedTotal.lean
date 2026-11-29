@@ -1,9 +1,8 @@
 /-
   LeanVM.Guest.B1.Selectors.SharedTotal
 
-  Every valid tree of `shared_selector_tables` on a length `g^n`, `n < 64`, split as `g^(n / 4)`,
-  allocates at most its frame, `shared_selector_tables_loop0`'s `n / 4` iterations' bound and the
-  partial nibble's bound.
+  Every valid tree of `shared_selector_tables` on a length `g^n`, `n < 64`, allocates at most its
+  frame, `shared_selector_tables_loop0`'s `n / 4` iterations' bound and the partial nibble's bound.
 -/
 
 module
@@ -20,10 +19,9 @@ import LeanVM.Guest.StmtsAppend
 /-!
 # `shared_selector_tables` within its words
 
-On a valid tree at arguments whose length is `g^n`, `n < 64`, and whose split is `g^(n / 4)`
-(`TotalLeOn`): the body's atoms before its loop hold (they are events of its walk), so its loop runs
-to `g^(n / 4)` and its dispatch enters `sel_partial_nibble__L{n % 4}` (`ss_body_vals`); its walk's
-calls are those two
+On a valid tree at arguments whose length is `g^n`, `n < 64` (`TotalLeOn`): the body's atoms
+before its loop hold (they are events of its walk), so its loop runs to `g^(n / 4)` and its
+dispatch enters `sel_partial_nibble__L{n % 4}` (`ss_body_vals`); its walk's calls are those two
 (`ss_calls`). With `shared_selector_tables_loop0`'s run's bound (`TotalLeOn … LoopPre`: `K9` per
 iteration and its one phantom frame) and the partial nibbles' (`TotalLe`), as hypotheses over any
 frame sizes `fs`, `ss_totalLeOn` bounds the tree by `fs "shared_selector_tables" + (fs
@@ -33,9 +31,7 @@ frame sizes `fs`, `ss_totalLeOn` bounds the tree by `fs "shared_selector_tables"
 
 namespace LeanVM.Guest.B1.Tables
 
-
-open LeanVM.Core
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -87,7 +83,7 @@ theorem ss_totalLeOn (K9 Ksp : ℕ)
     TotalLeOn coreProgram fs "shared_selector_tables" (fun a ↦ ∃ n < 64, a.getD 5 0 = gen ^ n)
       (fun _ ↦ fs "shared_selector_tables" + (fs name% «shared_selector_tables_loop0» + 15 * K9) +
           Ksp) := by
-  intro rd t args rets hname ⟨n, hn, h5, h6⟩ hv hb
+  intro rd t args rets hname ⟨n, hn, h5⟩ hv hb
   cases t with
   | phantom => exact hv.elim
   | node f σ bufs ks =>
@@ -100,8 +96,6 @@ theorem ss_totalLeOn (K9 Ksp : ℕ)
   subst hf'
   have hσ5 : σ (.n (val% «shared_selector_tables» "len_g")) = gen ^ n := by
     rw [← h5, ← hpar, hp]; rfl
-  have e39 : σ (.n 6) = gen ^ (n / 4) := by
-    rw [← h6, ← hpar, hp]; rfl
   -- the walk: the straight statements, then the dispatch
   have hws : walk σ fn.body =
       (walk σ [ssDispV, .ret []]).pre (ssS.flatMap (Main.slEvs σ)) := by
@@ -121,8 +115,8 @@ theorem ss_totalLeOn (K9 Ksp : ℕ)
       exact hes _ (hw.1 ▸ List.mem_append_left _ hX)
     | fall _ => rw [hd, Out.pre] at hw; cases hw
     | stuck => rw [hd, Out.pre] at hw; cases hw
-  obtain ⟨e20, e44, e45⟩ := ss_body_vals
-    (holdsList_of_atoms (C := fun _ _ _ ↦ True) ssA ssA_atoms hatoms) hσ5 e39
+  obtain ⟨e39, e20, e44, e45⟩ := ss_body_vals
+    (holdsList_of_atoms (C := fun _ _ _ ↦ True) ssA ssA_atoms hatoms) hn hσ5
   -- the dispatch enters `sel_partial_nibble__L{n % 4}`
   have hdisp : walk σ [ssDispV, .ret []] =
       .ret [.call (lName "sel_partial_nibble" (n % 4)) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")]

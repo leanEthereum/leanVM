@@ -113,7 +113,7 @@ theorem osHsMid_complete {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : s
       (fun σ' ↦ OsStep σ σ' st (osHsMid lvl lv st).2) := by
   have k36 : 43 ≤ st.k := hsf.k
   set K := (osHsCoefs st.sent osHs
-    (fun c ↦ hsScale lv.vanish lv.highBits c (vanishInv (lv.vanish + lv.logCols))) 2 lv.foldsOff
+    (fun c ↦ hsScale lv.vanish lv.highBits c (vanishInv (lv.vanish + lv.logCols))) 2 (lvl * hsStride)
     lv.folds 0 st.k).2 with hK
   have kk : st.k ≤ K := osHsCoefs_k _ _ _ _ _ _ _ _
   have h := osHsCoefs_complete (M := M) (H := H) st.sent osHs
@@ -259,7 +259,7 @@ theorem osQueries_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ :
   -- the high part
   have b5 := BlkA.seq (M := M) (H := H) (le_trans k3 k4) k5 b4 (B := hp.1)
     (OutB := fun σ' ↦ σ' (.n hp.2.1) =
-      (if lvl = c.yrLevel then σ (.n st.hs) else σ (.n osHs) * gen ^ lv.foldsOff) ∧
+      (if lvl = c.yrLevel then σ (.n st.hs) else σ (.n osHs) * gen ^ (lvl * hsStride)) ∧
       MatsOk σ' hp.2.2.mats) fun σ1 ha1 ho1 ↦ by
       rw [hhpD]
       split_ifs with hf

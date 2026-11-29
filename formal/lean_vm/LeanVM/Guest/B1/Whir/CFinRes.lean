@@ -24,7 +24,7 @@ dispatch's arguments and returns (`osResCallsL`) and the calls' values (`resCV`)
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Protocol.Verifier
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol.Verifier
 
 @[expose] public section
 

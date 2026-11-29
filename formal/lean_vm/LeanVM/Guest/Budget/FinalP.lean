@@ -19,7 +19,7 @@ public import LeanVM.Guest.B1.Main.MainPushes
 namespace LeanVM.Guest.Budget
 
 open LeanVM.Guest.Completeness
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode)
 open LeanVM.Guest.B1 (LowDef)
