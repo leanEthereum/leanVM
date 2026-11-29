@@ -291,7 +291,9 @@ executables() {
 lean_vm() {
   no_escapes lean_vm
   cache_get lean_vm
+  # the checks that need no build but their executables, during the regeneration
   lean_vm_runs
+  if wants leanvm; then vectors; fi
   regen
   early_wait
   # Fails on any warning and on an axiom footprint beyond Lean's three (`LeanVM.lean`).
