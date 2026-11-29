@@ -6,39 +6,50 @@
 //! The LCH novel basis over `K` (standard basis `v_i = x^i`), and the induction of a level's query weights onto the
 //! message's coefficients.
 
-use primitives::field::{Acc8, F64, F64x8, F128, F128x8};
-use verifier::Subspace;
+use primitives::field::{Acc8, F64, F64x8, F128, F128x8, axpy};
 
-/// `basis_poly[j] = sum_i w_i X_j(q_i)` over the `2^log_msg_cols` coefficients `j`: the queries' column weights,
-/// batched by `weights`.
+use crate::xmul::novel_basis_at;
+
+/// `basis[j] += lambda eq[j] + sum_i w_i X_j(q_i)` over the `2^log_msg_cols` coefficients `j`: the OOD claim's
+/// weight and the queries' column weights, batched by `weights`.
 ///
 /// `X_j` is the product of `What_k` over the bits `k` of `j`, so it splits into a factor `L(j_lo)` on the low bits
 /// and `H(j_hi)` on the high ones, and a run of coefficients that share `j_hi` is `sum_i (w_i H_i(j_hi)) L_i(j_lo)`.
-pub(crate) fn induce_basis(log_msg_cols: usize, queries: &[usize], weights: &[F128]) -> Vec<F128> {
+pub(crate) fn induce_basis(
+    basis: &mut [F128],
+    lambda: F128,
+    eq: &[F128],
+    log_msg_cols: usize,
+    queries: &[usize],
+    weights: &[F128],
+) {
     assert_eq!(queries.len(), weights.len());
+    assert!(basis.len() == 1 << log_msg_cols && eq.len() == basis.len());
     let lo = log_msg_cols / 2;
-    let subspace = Subspace::new(log_msg_cols);
+    // Per query, `L` and `w H`.
     let tables = parallel::map_collect(queries.len(), |i| {
-        let what = novel_basis_at(&subspace, queries[i]);
+        let what = novel_basis_at(log_msg_cols, queries[i]);
         let mut low = tensor(&what[..lo]);
         // Whole lanes of eight, zero past the table.
         low.resize(low.len().next_multiple_of(8), F64::ZERO);
-        (low, tensor(&what[lo..log_msg_cols]))
+        let high: Vec<F128> = tensor(&what[lo..log_msg_cols])
+            .into_iter()
+            .map(|h| weights[i].mul_base(h))
+            .collect();
+        (low, high)
     });
-    let mut basis = parallel::filled(1 << log_msg_cols, F128::ZERO);
-    parallel::chunks_mut(&mut basis, 1 << lo, |j_hi, out| {
-        let mut acc = vec![Acc8::ZERO; out.len().div_ceil(8)];
-        for ((low, high), &w) in tables.iter().zip(weights) {
-            let scale = F128x8::splat(w.mul_base(high[j_hi]));
-            for (acc, low) in acc.iter_mut().zip(low.as_chunks::<8>().0) {
-                *acc += scale.mul_base_unreduced(F64x8::from_array(low));
+    parallel::chunks_mut(basis, 1 << lo, |j_hi, out| {
+        axpy(out, lambda, &eq[j_hi << lo..][..out.len()]);
+        for (k, out) in out.chunks_mut(8).enumerate() {
+            let mut acc = Acc8::ZERO;
+            for (low, high) in &tables {
+                acc += F128x8::splat(high[j_hi]).mul_base_unreduced(F64x8::load(&low[8 * k..][..8]));
+            }
+            for (o, induced) in out.iter_mut().zip(acc.reduce().to_array()) {
+                *o += induced;
             }
         }
-        for (o, acc) in out.chunks_mut(8).zip(acc) {
-            o.copy_from_slice(&acc.reduce().to_array()[..o.len()]);
-        }
     });
-    basis
 }
 
 /// `t[j] = prod_k s[k]^(bit k of j)`.
@@ -50,16 +61,6 @@ fn tensor(s: &[F64]) -> Vec<F64> {
         t[half..].iter_mut().for_each(|v| *v *= x);
     }
     t
-}
-
-/// `What_i(x)` for `i <= mu`, `subspace` being `Subspace::new(mu)`, at the domain point `x`, the integer's `K`
-/// element.
-pub(crate) fn novel_basis_at(subspace: &Subspace, x: usize) -> Vec<F64> {
-    subspace
-        .at(verifier::K(x as u64))
-        .into_iter()
-        .map(|k| F64(k.0))
-        .collect()
 }
 
 #[cfg(test)]
@@ -83,7 +84,7 @@ pub(crate) mod tests {
     }
 
     /// The induced basis is the query weights times each coefficient's basis polynomial at the query, written out,
-    /// repeated positions included.
+    /// repeated positions included, added with the scaled `eq` to the weight.
     #[test]
     fn induce_matches_the_basis_written_out() {
         let mut rng = Rng::new(9);
@@ -92,23 +93,24 @@ pub(crate) mod tests {
             let mut queries: Vec<usize> = (0..n_queries).map(|_| rng.next_u64() as usize % block_len).collect();
             queries.push(queries[0]);
             let weights = powers(rng.ext(), queries.len());
-            let what: Vec<Vec<F64>> = queries
-                .iter()
-                .map(|&q| novel_basis_at(&Subspace::new(log_msg_cols), q))
-                .collect();
+            let what: Vec<Vec<F64>> = queries.iter().map(|&q| novel_basis_at(log_msg_cols, q)).collect();
+            let (mut basis, lambda, eq) = (
+                rng.ext_vec(1 << log_msg_cols),
+                rng.ext(),
+                rng.ext_vec(1 << log_msg_cols),
+            );
             let want: Vec<F128> = (0..1usize << log_msg_cols)
                 .map(|j| {
-                    what.iter()
+                    let induced: F128 = what
+                        .iter()
                         .zip(&weights)
                         .map(|(what, &w)| w.mul_base(novel_x_c(j, what)))
-                        .sum()
+                        .sum();
+                    basis[j] + lambda * eq[j] + induced
                 })
                 .collect();
-            assert_eq!(
-                induce_basis(log_msg_cols, &queries, &weights),
-                want,
-                "log_msg_cols={log_msg_cols}, rate={log_inv_rate}"
-            );
+            induce_basis(&mut basis, lambda, &eq, log_msg_cols, &queries, &weights);
+            assert_eq!(basis, want, "log_msg_cols={log_msg_cols}, rate={log_inv_rate}");
         }
     }
 }

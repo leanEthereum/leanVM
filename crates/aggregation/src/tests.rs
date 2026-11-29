@@ -1,11 +1,11 @@
-use super::cells::{count, pack_16_bytes};
+use super::cells::{cell_bytes, count, pack_16_bytes};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
-use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
+use super::guest::unified_guest;
 use super::hints::{FORGE, Forgery, Hints};
-use super::placeholders::placeholder_map;
+use super::placeholders::{GUEST_SOURCE, compile_guest, placeholder_map};
 use super::proof::{AggregateProof, decode, encode};
-use super::statement::{CLAIM_GROUP, claim_list_digest, list_split};
+use super::statement::{CLAIM_GROUP, Claim, claim_list_digest, claim_lists, list_split};
 use super::*;
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::Program;
@@ -103,7 +103,7 @@ fn guest_snippet(main: &str, kbc: usize) -> Program {
 fn the_wire_layout_is_pinned() {
     let le = u64::to_le_bytes;
     let (point, proof) = (vec![F128::new(1, 2), F128::new(4, 5)], vec![9, 8, 7]);
-    let bytes = encode(&point, &proof);
+    let bytes = encode(&point, |out| out.extend(&proof));
     assert_eq!(bytes, [&le(2)[..], &le(1), &le(2), &le(4), &le(5), &proof].concat());
     assert_eq!(decode(&bytes), Some((point, &proof[..])));
     // A count beyond the input, or beyond any input, fails whatever it claims.
@@ -202,9 +202,9 @@ fn aggregate_mixed_leaf() {
 fn forged_lean_sphincs_hints_are_rejected() {
     let signers = get_lean_sphincs_signers::<StableProver>(1);
     let forgeries: [Forgery; 3] = [
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_unused", 0)[0] *= count(1)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_unused", 0)[0] *= to_scalar(&count(1))),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_nodes", 0).swap(0, 1)),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_counter", 1)[0] *= count(1)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_counter", 1)[0] *= to_scalar(&count(1))),
     ];
     for forgery in forgeries {
         assert_forgery_rejected(forgery, &[], vec![], signers.clone(), &[]);
@@ -218,9 +218,9 @@ fn forged_lean_sphincs_hints_are_rejected() {
 fn forged_lean_xmss_hints_are_rejected() {
     let signers = get_signers::<StableProver>(1);
     let forgeries: [Forgery; 3] = [
-        Box::new(|hints: &mut Hints| hints.entry_mut("lx_index", 0)[0] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("lx_windows", 0)[0] *= count(1)),
-        Box::new(|hints: &mut Hints| hints.entry_mut("lx_digits", 0)[0] *= count(1)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_index", 0)[0] += verifier::E::new(1, 0)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_windows", 0)[0] *= to_scalar(&count(1))),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_digits", 0)[0] *= to_scalar(&count(1))),
     ];
     for forgery in forgeries {
         assert_forgery_rejected(forgery, &[], signers.clone(), vec![], &[]);
@@ -243,19 +243,19 @@ fn forged_da_hints_are_rejected() {
     .unwrap();
     let forgeries: [(Forgery, bool); 4] = [
         (
-            Box::new(|hints: &mut Hints| hints.entry_mut("child_da", 0)[0] += F128::ONE),
+            Box::new(|hints: &mut Hints| hints.entry_mut("child_da", 0)[0] += verifier::E::new(1, 0)),
             false,
         ),
         (
-            Box::new(|hints: &mut Hints| hints.entry_mut("da_pick", 0)[0] *= count(2)),
+            Box::new(|hints: &mut Hints| hints.entry_mut("da_pick", 0)[0] *= to_scalar(&count(2))),
             false,
         ),
         (
-            Box::new(|hints: &mut Hints| hints.entry_mut("da_pick", 0)[0] = count(0)),
+            Box::new(|hints: &mut Hints| hints.entry_mut("da_pick", 0)[0] = to_scalar(&count(0))),
             true,
         ),
         (
-            Box::new(|hints: &mut Hints| hints.entry_mut("da_challenge", 0)[0] += F128::ONE),
+            Box::new(|hints: &mut Hints| hints.entry_mut("da_challenge", 0)[0] += verifier::E::new(1, 0)),
             true,
         ),
     ];
@@ -270,8 +270,8 @@ fn forged_da_hints_are_rejected() {
 fn forged_opening_hints_are_rejected() {
     let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
     let forgeries: [Forgery; 2] = [
-        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_leaf_rows", 0)[0] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_caps", 0)[4] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_leaf_rows", 0)[0] += verifier::E::new(1, 0)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_caps", 0)[4] += verifier::E::new(1, 0)),
     ];
     for forgery in forgeries {
         assert_forgery_rejected(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
@@ -323,7 +323,7 @@ fn guest_column_selectors_match_native_eq() {
                 hints.push("point", point.clone());
                 hints.push("offset", vec![count(offset)]);
                 hints.push("kappa", vec![count(kappa)]);
-                let execution = execute(&guest, &hints.0, [expected, F128::ZERO]).unwrap();
+                let execution = execute(&guest, &hints.named(), [expected, F128::ZERO]).unwrap();
                 assert!(execution.unconstrained_reads.is_empty());
             }
         }
@@ -341,9 +341,10 @@ fn aggregate_two_to_one() {
     let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE + big);
     let left = prove(&[], &signers[..SMALL_LEAF_SIZE], &[]);
     let right = prove(&[], &signers[SMALL_LEAF_SIZE - 3..], &[]);
-    let cover = super::coverage::plan_coverage(&[], &[], &[left.clone(), right.clone()], None).unwrap();
+    let lists = [&left, &right].map(|(claims, _)| claim_lists(claims));
+    let cover = super::coverage::plan_coverage([&[], &[]], &lists, None).unwrap();
     assert!(
-        !cover.lean_xmss.children[1].is_sorted_by(|a, b| a < b),
+        !cover[0].slots[lists[0][0].len()..].is_sorted_by(|a, b| a < b),
         "the right list takes the repeated-slot walk"
     );
     // A child whose claims are out of order, or whose proof the replay cannot walk, is refused before proving.
@@ -480,7 +481,7 @@ fn list_split_rejects_a_negative_rest() {
         let mut hints = Hints::default();
         hints.push("n", vec![count(6)]);
         hints.push("signers_split", vec![count(0), body, rest]);
-        execute(&guest, &hints.0, [body, rest])
+        execute(&guest, &hints.named(), [body, rest])
     };
     // Six claims: no whole group, then six.
     assert!(split(count(0), count(6)).is_ok());
@@ -507,7 +508,7 @@ fn grind_check_reads_the_low_bits() {
     let check = |lane: u64| {
         let mut hints = Hints::default();
         hints.push("w", vec![F128::new(lane, 0x0123_4567_89AB_CDEF)]);
-        execute(&guest, &hints.0, [F128::ZERO, F128::ZERO])
+        execute(&guest, &hints.named(), [F128::ZERO, F128::ZERO])
     };
     for lane in [0, 0b1000, 1 << 63, 0xFEDC_BA98_7654_3218] {
         assert!(check(lane).is_ok(), "{lane:#x} has its low 3 bits zero");
@@ -555,7 +556,7 @@ fn da_guest_checks_codeword_membership() {
         }
         execute(
             &guest,
-            &hints.0,
+            &hints.named(),
             hash_to_scalars(&verifier::da::digest(Some(commitment))),
         )
     };
@@ -724,7 +725,9 @@ fn a_child_walk_cannot_step_back() {
         for &gap in gaps {
             hints.push("child_claim_gap", vec![gap]);
         }
-        execute(&guest, &hints.0, claim_list_digest(child.iter().copied()))
+        let bytes = cell_bytes(child.iter().flatten().copied());
+        let claims: Vec<Claim> = bytes.as_chunks::<32>().0.as_chunks::<2>().0.to_vec();
+        execute(&guest, &hints.named(), claim_list_digest(&claims))
     };
     assert!(walk(&[claim(0), claim(1)], &[count(0), count(0)]).is_ok());
     let back = count(1).inv();
@@ -771,17 +774,23 @@ fn aggregate_three_levels() {
 #[test]
 fn bytecode_values_are_the_bytecode_evaluation() {
     let mut rng = StdRng::seed_from_u64(11);
-    let limbs = (0..bytecode_vars()).map(|_| rand::Rng::random::<(u64, u64)>(&mut rng));
-    let points = [
+    let guest = unified_guest();
+    let table = guest.stacked_bytecode();
+    let limbs = (0..bytecode_vars(table)).map(|_| rand::Rng::random::<(u64, u64)>(&mut rng));
+    let points: [Vec<F128>; 2] = [
         limbs.map(|(c0, c1)| F128::new(c0, c1)).collect(),
-        DeferredBytecodeClaim::leaf().bytecode_point,
+        DeferredBytecodeClaim::leaf(table).bytecode_point,
     ];
     StableProver::init();
-    for (sums, point) in bytecode_sums::<StableProver>(&points).iter().zip(&points) {
+    for point in &points {
+        let sums = &bytecode_sums::<StableProver>(table, point);
         let scalars: Vec<_> = point.iter().map(to_scalar).collect();
-        let value = from_scalar(unified_guest().bytecode().evaluate(&scalars).unwrap());
+        let value = from_scalar(guest.bytecode().evaluate(&scalars).unwrap());
         assert_eq!(bytecode_value(sums, point), value);
-        assert_eq!(DeferredBytecodeClaim::recompute(point.clone()).bytecode_value, value);
+        assert_eq!(
+            DeferredBytecodeClaim::recompute(guest, point.clone()).bytecode_value,
+            value
+        );
     }
 }
 

@@ -51,11 +51,14 @@ impl StackShape {
 /// a virtual (uncommitted) column. Depends only on lengths, so the verifier can
 /// reconstruct it.
 pub(crate) fn placements_of(kappas: &[Option<usize>]) -> (Vec<Placement>, StackShape) {
-    let committed: Vec<usize> = kappas.iter().flatten().copied().collect();
+    let (mut committed, mut placed) = (Vec::new(), 0usize);
+    for &k in kappas.iter().flatten() {
+        committed.push(k);
+        placed += 1 << k;
+    }
     let (offsets, placed_log) = verifier::stack_offsets(&committed);
     let mut offsets = offsets.into_iter();
-    let placements = kappas
-        .iter()
+    let placements = (kappas.iter())
         .map(|k| match *k {
             Some(n_vars) => Placement {
                 n_vars,
@@ -67,7 +70,6 @@ pub(crate) fn placements_of(kappas: &[Option<usize>]) -> (Vec<Placement>, StackS
     // Floor at the PCS minimum (WHIR's level ladder needs room); tiny
     // witnesses zero-pad up. Both sides derive this identically from the kappas.
     let mu = placed_log.max(crate::pcs::MIN_STACKED_LOG);
-    let placed: usize = committed.iter().map(|k| 1 << k).sum();
     // The columns tile from 0, so the padding is the tail: round it up to a whole
     // lane and the lanes past that are never committed at all.
     let n_lanes = placed.div_ceil(1 << (mu - crate::pcs::LOG_BATCH)).max(1);
@@ -78,22 +80,16 @@ pub(crate) fn placements_of(kappas: &[Option<usize>]) -> (Vec<Placement>, StackS
 /// written in its final place. A virtual column gets an empty window: it is not in the stack, so its values need
 /// storage of their own.
 pub(crate) fn split_stack<'a>(q: &'a mut [F64], placements: &[Placement]) -> Vec<&'a mut [F64]> {
-    let mut order: Vec<usize> = (0..placements.len()).filter(|&i| !placements[i].is_virtual()).collect();
-    order.sort_unstable_by_key(|&i| placements[i].offset);
-
     let mut windows: Vec<&mut [F64]> = Vec::with_capacity(placements.len());
     windows.resize_with(placements.len(), || &mut []);
     let mut rest = q;
-    let mut placed = 0usize;
-    for &i in &order {
-        assert_eq!(
-            placements[i].offset, placed,
-            "the stacked columns must tile from 0 with no gap"
-        );
-        let (window, tail) = rest.split_at_mut(1 << placements[i].n_vars);
-        windows[i] = window;
-        rest = tail;
-        placed += 1 << placements[i].n_vars;
+    // In `verifier::stack_offsets`' order: largest first, each size's columns in column order.
+    for n_vars in (0..=crate::pcs::MAX_STACKED_LOG).rev() {
+        for (window, p) in windows.iter_mut().zip(placements) {
+            if p.n_vars == n_vars {
+                (*window, rest) = std::mem::take(&mut rest).split_at_mut(1 << n_vars);
+            }
+        }
     }
     windows
 }

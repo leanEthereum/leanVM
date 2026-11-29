@@ -15,7 +15,7 @@
 //! The stack's absent lanes are zero, so they take no projection, but `A` keeps a row for every lane: a claim's
 //! weight may reach past the committed lanes. A lane without a partner folds against zero.
 
-use primitives::field::{F64, F64x8, F128, F128x8, dot};
+use primitives::field::{F64, F64x8, F128, F128x8, axpy, dot};
 use primitives::multilinear::fold;
 
 use crate::stack_open::{LOW_VARS, Terms};
@@ -25,6 +25,7 @@ use crate::xmul::x_at;
 const BLOCK: usize = 1 << LOW_VARS;
 
 /// Row `l` of a table of rows of `n` values, empty past the table: a lane without data.
+#[inline(never)]
 fn row<T>(v: &[T], n: usize, l: usize) -> &[T] {
     v.get(l * n..(l + 1) * n).unwrap_or_default()
 }
@@ -34,38 +35,81 @@ fn coefs<T: Copy + Default>(lane: &[T], c: usize) -> [T; 8] {
     core::array::from_fn(|j| lane.get(c + j).copied().unwrap_or_default())
 }
 
+/// Lanes of `len` coefficients, `stride` apart, a multiple of eight, zeros between.
+#[derive(Default)]
+pub(crate) struct Folded {
+    pub(crate) coefs: Vec<F128>,
+    pub(crate) len: usize,
+    pub(crate) stride: usize,
+}
+
+impl Folded {
+    /// The `n_lanes` lanes of `v`, coefficient `c` of lane `l` at `c * n_lanes + l`.
+    pub(crate) fn transpose(v: &[F128], n_lanes: usize) -> Self {
+        let len = v.len() / n_lanes;
+        let stride = len.next_multiple_of(8);
+        let coefs = crate::collect_chunks(n_lanes * stride, |k| {
+            let (l, c) = (8 * k / stride, 8 * k % stride);
+            core::array::from_fn::<_, 8, _>(|j| {
+                if c + j < len {
+                    v[(c + j) * n_lanes + l]
+                } else {
+                    F128::ZERO
+                }
+            })
+        });
+        Self { coefs, len, stride }
+    }
+
+    #[inline(never)]
+    pub(crate) fn count(&self) -> usize {
+        self.coefs.len() / self.stride
+    }
+
+    /// Lane `l`.
+    pub(crate) fn lane(&self, l: usize) -> &[F128] {
+        row(&self.coefs, self.stride, l)
+    }
+
+    /// The one lane left.
+    pub(crate) fn into_lane(mut self) -> Vec<F128> {
+        assert_eq!(self.count(), 1, "every lane variable is folded");
+        self.coefs.truncate(self.len);
+        self.coefs
+    }
+}
+
 /// The lanes that carry data.
-enum Lanes {
+pub(crate) enum Lanes {
     /// Round 1's: the committed stack, lanes of `len` words end to end.
     Stack { words: Vec<F64>, len: usize },
-    /// A later round's: lanes of `len` coefficients, `stride` apart, zeros between.
-    Folded {
-        coefs: Vec<F128>,
-        len: usize,
-        stride: usize,
-    },
+    /// A later round's.
+    Folded(Folded),
 }
 
 impl Lanes {
+    #[inline(never)]
     fn count(&self) -> usize {
         match self {
             Lanes::Stack { words, len } => words.len() / len,
-            Lanes::Folded { coefs, stride, .. } => coefs.len() / stride,
+            Lanes::Folded(lanes) => lanes.count(),
         }
     }
 
     fn len(&self) -> usize {
         match self {
-            Lanes::Stack { len, .. } | Lanes::Folded { len, .. } => *len,
+            Lanes::Stack { len, .. } | Lanes::Folded(Folded { len, .. }) => *len,
         }
     }
 
     /// The lanes `G + alpha F + beta X F`, one coefficient longer, written by the pool eight coefficients at a time.
-    fn fold(&self, ch: &FoldChallenges) -> Lanes {
+    /// Out of line: one copy for both levels' rounds.
+    #[inline(never)]
+    pub(crate) fn fold(&self, ch: &FoldChallenges) -> Folded {
         let (alpha, beta) = (F128x8::splat(ch.alpha), F128x8::splat(ch.beta));
         let (n_pairs, len) = (self.count().div_ceil(2), 1 + self.len());
         let stride = len.next_multiple_of(8);
-        let coefs = parallel::map_collect(n_pairs * stride / 8, |k| {
+        let coefs = crate::collect_chunks(n_pairs * stride, |k| {
             let (m, c) = (8 * k / stride, 8 * k % stride);
             let p = match self {
                 Lanes::Stack { words, len } => {
@@ -75,17 +119,49 @@ impl Lanes {
                     (alpha.mul_base_unreduced(f) + beta.mul_base_unreduced(xf)).reduce()
                         + F128x8::from_array(&coefs(g, c).map(F128::from))
                 }
-                Lanes::Folded { coefs: v, stride, .. } => {
-                    let (f, g) = (row(v, *stride, 2 * m), row(v, *stride, 2 * m + 1));
+                Lanes::Folded(lanes) => {
+                    let (f, g) = (lanes.lane(2 * m), lanes.lane(2 * m + 1));
                     let xf = F128x8::from_array(&core::array::from_fn(|j| x_at(f, c + j)));
                     let f = F128x8::from_array(&coefs(f, c));
                     (alpha.mul_unreduced(f) + beta.mul_unreduced(xf)).reduce() + F128x8::from_array(&coefs(g, c))
                 }
             };
             p.to_array()
-        })
-        .into_flattened();
-        Lanes::Folded { coefs, len, stride }
+        });
+        Folded { coefs, len, stride }
+    }
+}
+
+/// The `K` sequences a round projects ([`Terms::project`]), two or one per pair `m` of lanes `F`, `G`: the stack's
+/// `F` and `G`, the stack's `X F`, or a folded `X F` as its two limbs.
+pub(crate) enum Sequences<'a> {
+    Lanes(&'a [F64], usize),
+    StackXf(&'a [F64], usize),
+    FoldedXf(&'a Folded),
+}
+
+impl Sequences<'_> {
+    /// Block `h` of pair `m`'s sequence `j`.
+    pub(crate) fn block(&self, m: usize, j: usize, h: usize, out: &mut [F64; BLOCK]) {
+        let at = h * BLOCK;
+        match *self {
+            Sequences::Lanes(words, len) => match row(words, len, 2 * m + j).get(at..at + BLOCK) {
+                Some(lane) => out.copy_from_slice(lane),
+                None => out.fill(F64::ZERO),
+            },
+            Sequences::StackXf(words, len) => {
+                let f = row(words, len, 2 * m);
+                for (i, o) in out.iter_mut().enumerate() {
+                    *o = x_at(f, at + i);
+                }
+            }
+            Sequences::FoldedXf(lanes) => {
+                let f = lanes.lane(2 * m);
+                for (i, o) in out.iter_mut().enumerate() {
+                    o.0 = x_at(f, at + i).to_limbs()[j];
+                }
+            }
+        }
     }
 }
 
@@ -123,54 +199,31 @@ impl LaneRounds {
             (1, self.terms.n_terms()),
             "every lane variable is folded"
         );
-        let Lanes::Folded { mut coefs, len, .. } = self.lanes else {
+        let Lanes::Folded(lanes) = self.lanes else {
             panic!("a fold before the end")
         };
-        coefs.truncate(len);
-        let w = tracing::info_span!("Lift").in_scope(|| self.terms.lift(&self.a));
-        (coefs, w)
+        (lanes.into_lane(), self.terms.lift(&self.a))
     }
 }
 
 impl FoldRounds for LaneRounds {
     fn table(&mut self) -> FoldTable {
         let (nt, n_pairs) = (self.terms.n_terms(), self.lanes.count().div_ceil(2));
-        let span = tracing::info_span!("Project", pairs = n_pairs).entered();
         match &self.lanes {
             Lanes::Stack { words, len } => {
-                // Each pair's `F`, `G` and `X F`, in one pass over the pair.
-                let rows = self.terms.project(n_pairs, |m, h, [f_out, g_out, xf_out]| {
-                    let (f, g) = (row(words, *len, 2 * m), row(words, *len, 2 * m + 1));
-                    f_out.copy_from_slice(&f[h * BLOCK..][..BLOCK]);
-                    match g.get(h * BLOCK..(h + 1) * BLOCK) {
-                        Some(g) => g_out.copy_from_slice(g),
-                        None => g_out.fill(F64::ZERO),
-                    }
-                    for (i, o) in xf_out.iter_mut().enumerate() {
-                        *o = x_at(f, h * BLOCK + i);
-                    }
-                });
-                self.p = rows.chunks_exact(3 * nt).flat_map(|r| &r[..2 * nt]).copied().collect();
-                self.pxf = rows.chunks_exact(3 * nt).flat_map(|r| &r[2 * nt..]).copied().collect();
+                self.p = self.terms.project(n_pairs, 2, &Sequences::Lanes(words, *len));
+                self.pxf = self.terms.project(n_pairs, 1, &Sequences::StackXf(words, *len));
             }
-            Lanes::Folded { coefs, stride, .. } => {
-                // `X F` as its two limbs, each a `K` sequence.
-                let rows = self.terms.project(n_pairs, |m, h, [lo, hi]| {
-                    let f = row(coefs, *stride, 2 * m);
-                    for (i, (lo, hi)) in lo.iter_mut().zip(hi).enumerate() {
-                        [lo.0, hi.0] = x_at(f, h * BLOCK + i).to_limbs();
-                    }
-                });
-                self.pxf = rows
-                    .chunks_exact(2 * nt)
-                    .flat_map(|r| {
-                        let (lo, hi) = r.split_at(nt);
-                        lo.iter().zip(hi).map(|(&lo, &hi)| lo + F128::Y * hi)
-                    })
-                    .collect();
+            Lanes::Folded(lanes) => {
+                let rows = self.terms.project(n_pairs, 2, &Sequences::FoldedXf(lanes));
+                self.pxf = vec![F128::ZERO; nt * n_pairs];
+                for (out, limbs) in self.pxf.chunks_exact_mut(nt).zip(rows.chunks_exact(2 * nt)) {
+                    let (lo, hi) = limbs.split_at(nt);
+                    out.copy_from_slice(lo);
+                    axpy(out, F128::Y, hi);
+                }
             }
         }
-        drop(span);
 
         let mut table = [F128::ZERO; 4];
         for m in 0..n_pairs {
@@ -193,15 +246,15 @@ impl FoldRounds for LaneRounds {
     fn fold(&mut self, ch: &FoldChallenges) {
         let (nt, n_pairs) = (self.terms.n_terms(), self.lanes.count().div_ceil(2));
         let FoldChallenges { alpha, beta } = *ch;
-        let p = &self.p;
         self.a = fold(&self.a, nt, alpha);
-        self.p = (0..n_pairs * nt)
-            .map(|i| {
-                let (m, t) = (i / nt, i % nt);
-                let at = |l: usize| p.get(l * nt + t).copied().unwrap_or(F128::ZERO);
-                at(2 * m + 1) + alpha * at(2 * m) + beta * self.pxf[i]
-            })
-            .collect();
-        self.lanes = tracing::info_span!("Lanes").in_scope(|| self.lanes.fold(ch));
+        let mut p = vec![F128::ZERO; n_pairs * nt];
+        for (m, out) in p.chunks_exact_mut(nt).enumerate() {
+            let g = row(&self.p, nt, 2 * m + 1);
+            out[..g.len()].copy_from_slice(g);
+            axpy(out, alpha, row(&self.p, nt, 2 * m));
+            axpy(out, beta, row(&self.pxf, nt, m));
+        }
+        self.p = p;
+        self.lanes = Lanes::Folded(self.lanes.fold(ch));
     }
 }

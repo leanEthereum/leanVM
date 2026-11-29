@@ -8,12 +8,14 @@
 //! 4. a sumcheck over the bit position, on tables of 2048;
 //! 5. `beta`, which batches what that leaves into one claim, which the linear map takes to the round's input.
 
-use primitives::field::F128;
-use primitives::multilinear::{fold, poly_eval};
+use primitives::field::{F128, mul, powers};
+use primitives::multilinear::{eq_table, fold, poly_eval};
 use primitives::transcript::ProverState;
-use verifier::keccak::{BITS, LOCAL_BITS, PRODUCT_BITS, along};
+use verifier::keccak::{BITS, LOCAL_BITS, PRODUCT_BITS};
 
+use crate::kernels::{PACKS_LOG, along};
 use crate::protocol::{Claim, instance_weights, next_weights};
+use crate::skip::SKIP;
 use crate::table::{Summand, Tables};
 use crate::witness::Witness;
 use crate::{product, skip, table};
@@ -27,10 +29,15 @@ pub(crate) fn prove_layer(
     claim: &Claim,
     tables: &mut Tables,
 ) -> Claim {
-    let layer = Layer::new(witness, step);
+    let layer = Layer { witness, step };
+    // The weights of a block's pairs of groups, by block then segment, and of the tasks: step 1 weighs a block by
+    // them too, its packs' low variables being the skip's and the half.
+    const { assert!(PACKS_LOG == SKIP + 1) };
+    let eq = eq_table(&claim.point[PACKS_LOG..]);
+    let tasks = layer.task_weights(&eq);
 
     // 1. The product polynomial.
-    let (product, per_pack) = tracing::info_span!("Product").in_scope(|| product::polynomial(&layer, claim));
+    let (product, per_pack) = product::polynomial(&layer, claim, &tasks);
     ps.add_scalars(&product);
 
     // 2. `s`: the product polynomial has degree PRODUCT_BITS - 1.
@@ -38,7 +45,8 @@ pub(crate) fn prove_layer(
     // accepts any passing nonce, so the prover grinds on.
     let bits = fiat_shamir::grinding_bits(PRODUCT_BITS as u128 - 1);
     let s = ps.grind_sample(bits, |s| s.to_limbs()[1] != 0);
-    let mu = instance_weights(s);
+    let powers = powers(s, skip::COEFFS);
+    let mu = instance_weights(&powers);
     let kappa = mu.iter().sum();
     let mut sumcheck = Sumcheck {
         value: poly_eval(&product, s),
@@ -46,13 +54,11 @@ pub(crate) fn prove_layer(
     };
 
     // 3. The pack and the segment.
-    let sums = tracing::info_span!("Skip").in_scope(|| skip::sums(&layer, claim, s, &per_pack));
+    let sums = skip::sums(&layer, claim, &powers, &tasks, &per_pack);
     skip::prove_rounds(ps, claim, sums, &mut sumcheck);
     let summand = Summand::new(claim, kappa);
-    let values =
-        tracing::info_span!("Tables").in_scope(|| table::fill(&layer, claim, &summand, &mu, &sumcheck.point, tables));
-    let folded = tracing::info_span!("Tail")
-        .in_scope(|| table::prove_rounds(ps, claim, &summand, values, tables, &mut sumcheck));
+    let values = table::fill(&layer, &summand, &mu, &sumcheck.point, &eq, tables);
+    let folded = table::prove_rounds(ps, claim, &summand, values, tables, &mut sumcheck);
 
     // 4. The bit position.
     let (local, t) = prove_positions(ps, &claim.weights, folded, kappa);
@@ -72,19 +78,13 @@ pub(crate) fn prove_layer(
 /// written ones all standing for the padding block, which is walked once.
 pub(crate) struct Layer<'a> {
     witness: &'a Witness,
-    /// Per segment, the round whose `chi` its claim is on.
-    rounds: Vec<usize>,
+    /// Layers below the outputs.
+    step: usize,
 }
 
 impl<'a> Layer<'a> {
-    fn new(witness: &'a Witness, step: usize) -> Self {
-        let shape = witness.shape;
-        let rounds = (0..shape.segments()).map(|m| shape.round(m, step)).collect();
-        Self { witness, rounds }
-    }
-
     pub fn segments(&self) -> usize {
-        self.rounds.len()
+        self.witness.shape.segments()
     }
 
     pub fn n_blocks(&self) -> usize {
@@ -100,9 +100,11 @@ impl<'a> Layer<'a> {
         self.segments() * self.witness.held()
     }
 
-    /// Block `g` of segment `segment`'s state, sliced: the padding block for every `g` past the written ones.
+    /// Block `g` of segment `segment`'s state, sliced: the padding block for every `g` past the written ones. Out of
+    /// line: one copy for every pass.
+    #[inline(never)]
     pub fn state(&self, segment: usize, g: usize) -> &'a [u64] {
-        self.witness.layer(self.rounds[segment], g)
+        self.witness.layer(self.witness.shape.round(segment, self.step), g)
     }
 
     /// Task `held * segment + g`'s block.
@@ -114,14 +116,14 @@ impl<'a> Layer<'a> {
     /// Each task's weight in `eq`, a table over the blocks then the segment: the padding block's is the sum over
     /// the blocks it stands for.
     pub fn task_weights(&self, eq: &[F128]) -> Vec<F128> {
-        let (n_blocks, written) = (self.n_blocks(), self.written());
-        let eq = |segment: usize| &eq[n_blocks * segment..][..n_blocks];
-        (0..self.segments())
-            .flat_map(|m| {
-                let padding = (written < n_blocks).then(|| eq(m)[written..].iter().sum());
-                eq(m)[..written].iter().copied().chain(padding)
-            })
-            .collect()
+        let (n_blocks, written, held) = (self.n_blocks(), self.written(), self.witness.held());
+        let mut out = vec![F128::ZERO; self.n_tasks()];
+        for (task, out) in out.iter_mut().enumerate() {
+            let (segment, g) = (task / held, task % held);
+            let end = if g < written { g + 1 } else { n_blocks };
+            *out = eq[segment * n_blocks..][g..end].iter().sum();
+        }
+        out
     }
 }
 
@@ -135,12 +137,13 @@ impl Sumcheck {
     /// Send the next round, whose polynomial without the `eq` factor on its variable has the values `zero`,
     /// `one` and `infinity` at `0`, `1` and infinity, and bind its variable, the claim's coordinate on which is `r`.
     /// Returns the challenge. Without `one`, `value = (1 + r) h(0) + r h(1) = c0 + r (c1 + c2)` gives the coefficient
-    /// the other values do not, which needs `r` nonzero.
+    /// the other values do not, which needs `r` nonzero. Out of line: one copy for both sumchecks.
+    #[inline(never)]
     pub fn round(&mut self, ps: &mut ProverState, zero: F128, one: Option<F128>, infinity: F128, r: F128) -> F128 {
         let (c0, c2) = (zero, infinity);
         let c1 = match one {
             Some(one) => zero + one + infinity,
-            None => (self.value + c0) * r.inv() + c2,
+            None => mul(self.value + c0, r.inv()) + c2,
         };
         let coeffs = [c0, c1, c2];
         ps.add_round_poly(&coeffs, true);
@@ -154,44 +157,49 @@ impl Sumcheck {
 /// Step 4: the sumcheck of `sum over j of w[j] (kappa T[j] + (kappa + T[j + 1]) T[j + 2])` over the bit
 /// position, `T` being `folded`, the state at the bound pack and segment. Returns its point and `T`, `T[j + 1]` and
 /// `T[j + 2]` there.
-fn prove_positions(ps: &mut ProverState, weights: &[F128], folded: Vec<F128>, kappa: F128) -> (Vec<F128>, [F128; 3]) {
-    let cube = 1 << LOCAL_BITS;
-    let shift = |k: usize| -> Vec<F128> {
-        (0..cube)
-            .map(|j| if j < BITS { folded[along(j, k)] } else { F128::ZERO })
-            .collect()
-    };
-    let mut t: [Vec<F128>; 3] = [0, 1, 2].map(shift);
-    let mut w = weights.to_vec();
-    w.resize(cube, F128::ZERO);
-    let mut point = Vec::with_capacity(LOCAL_BITS);
-    for _ in 0..LOCAL_BITS {
-        ps.add_round_poly(&position_round(&w, &t, kappa), false);
-        let challenge = ps.sample();
-        point.push(challenge);
-        w = fold(&w, 1, challenge);
-        t = t.map(|v| fold(&v, 1, challenge));
+fn prove_positions(
+    ps: &mut ProverState,
+    weights: &[F128],
+    folded: Vec<F128>,
+    kappa: F128,
+) -> ([F128; LOCAL_BITS], [F128; 3]) {
+    // Per position `j`, four in a row: `w`, then `T`, `T[j + 1]` and `T[j + 2]`, zero past the positions.
+    let mut t = vec![F128::ZERO; 4 << LOCAL_BITS];
+    for (j, t) in t.as_chunks_mut::<4>().0[..BITS].iter_mut().enumerate() {
+        *t = [weights[j], folded[j], folded[along(j, 1)], folded[along(j, 2)]];
     }
-    (point, t.map(|v| v[0]))
+    let mut point = [F128::ZERO; LOCAL_BITS];
+    for challenge in &mut point {
+        ps.add_round_poly(&position_round(&t, kappa), false);
+        *challenge = ps.sample();
+        t = fold(&t, 4, *challenge);
+    }
+    (point, [t[1], t[2], t[3]])
 }
 
-/// The coefficients of a round of step 4 in the variable it binds, the lowest.
-fn position_round(w: &[F128], t: &[Vec<F128>; 3], kappa: F128) -> [F128; 4] {
+/// The coefficients of a round of step 4 in the variable it binds, the lowest, from rows of `w` and the three shifts
+/// of `T`.
+fn position_round(t: &[F128], kappa: F128) -> [F128; 4] {
     let mut h = [F128::ZERO; 4];
-    for i in 0..w.len() / 2 {
+    for pair in t.as_chunks::<8>().0 {
         // Each factor as `a + b X`.
-        let line = |v: &[F128]| (v[2 * i], v[2 * i] + v[2 * i + 1]);
-        let (w, t0, t1, t2) = (line(w), line(&t[0]), line(&t[1]), line(&t[2]));
-        let u = (kappa + t1.0, t1.1);
-        let a = [
-            kappa * t0.0 + u.0 * t2.0,
-            kappa * t0.1 + u.0 * t2.1 + u.1 * t2.0,
-            u.1 * t2.1,
-        ];
-        h[0] += w.0 * a[0];
-        h[1] += w.0 * a[1] + w.1 * a[0];
-        h[2] += w.0 * a[2] + w.1 * a[1];
-        h[3] += w.1 * a[2];
+        let line = |k: usize| [pair[k], pair[k] + pair[4 + k]];
+        let t1 = line(2);
+        // `kappa T[j] + (kappa + T[j + 1]) T[j + 2]`, then times the weight.
+        let mut a = [F128::ZERO; 3];
+        mul_add(&mut a, &[kappa], &line(1));
+        mul_add(&mut a, &[kappa + t1[0], t1[1]], &line(3));
+        mul_add(&mut h, &line(0), &a);
     }
     h
+}
+
+/// `acc += a * b`, polynomials with their constant coefficients first. Out of line: one copy for every product.
+#[inline(never)]
+fn mul_add(acc: &mut [F128], a: &[F128], b: &[F128]) {
+    for (i, &a) in a.iter().enumerate() {
+        for (acc, &b) in acc[i..].iter_mut().zip(b) {
+            *acc += a * b;
+        }
+    }
 }

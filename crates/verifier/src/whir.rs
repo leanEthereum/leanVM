@@ -4,7 +4,7 @@ use crate::field::{E, K, ONE, ZERO, powers};
 use crate::hash::Digest;
 use crate::layout::{MAX_STACKED_LOG, MIN_STACKED_LOG};
 use crate::multilinear::{log2_strict, multilinear_eval};
-use crate::transcript::{Transcript, sumcheck};
+use crate::transcript::{Transcript, replay_sumcheck, sumcheck};
 use crate::{VerifierError, require};
 
 /// The smallest `log_inv_rate` a proof can use, its code rate being `2^-log_inv_rate`.
@@ -221,6 +221,41 @@ struct GluedClaim {
     scalar: E,         // the power of lambda it was glued with
     fold_start: usize, // how many fold rounds preceded the level
     weight_at: WeightAt,
+}
+
+/// [`verify_whir`]'s transcript alone, for a replay: every level's rounds, openings and queries, no value computed.
+pub(crate) fn replay_whir(transcript: &mut Transcript, log_n: usize, log_inv_rate: usize) -> Result<(), VerifierError> {
+    let config = derive_config(log_n, log_inv_rate)?;
+    let mut folded = 0;
+    for (level, (&fold_count, &level_rate)) in config.folds.iter().zip(&config.log_inv_rates).enumerate() {
+        for _ in 0..fold_count {
+            transcript.skip_scalars(4)?;
+            transcript.grind_check(FOLD_GRINDING_BITS)?;
+            transcript.skip_samples(2);
+        }
+        folded += fold_count;
+        let mu = log_n - folded;
+        let block_length = 1 << (mu + level_rate);
+        let leaf_words = if level == 0 { 1 << fold_count } else { 2 << fold_count };
+        if level == config.folds.len() - 1 {
+            transcript.skip_scalars((1 << mu) + fold_count)?;
+            transcript.grind_check(QUERY_GRINDING_BITS)?;
+            let queries = sample_queries(transcript, block_length, config.queries[level])?;
+            transcript.merkle_paths(block_length, &queries, leaf_words)?;
+            replay_sumcheck(transcript, 3, mu, false, None)?;
+            break;
+        }
+        // The next root and the high part, the OOD sample, then the queries and lambda.
+        transcript.skip_scalars(2 + fold_count)?;
+        transcript.grind_check(OOD_GRINDING_BITS)?;
+        transcript.skip_samples(mu);
+        transcript.next_scalar()?;
+        transcript.grind_check(QUERY_GRINDING_BITS)?;
+        let queries = sample_queries(transcript, block_length, config.queries[level])?;
+        transcript.sample();
+        transcript.merkle_paths(block_length, &queries, leaf_words)?;
+    }
+    Ok(())
 }
 
 /// Verify the base-field multilevel opening with a one-point terminal check.

@@ -6,7 +6,6 @@
 use std::any::Any;
 use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-use std::ptr::NonNull;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, Once, OnceLock};
 
@@ -14,8 +13,10 @@ static NUM_THREADS: OnceLock<usize> = OnceLock::new();
 
 /// Worker count including the dispatcher: [`set_num_threads`]'s, else one per physical core (the logical CPUs, halved
 /// where Linux says SMT is active: a second hardware thread per core slows a proof).
+///
+/// Out of line, as [`for_each_chunk`]'s dispatch is: the pool's machinery stays in functions of its own.
 #[must_use]
-#[inline]
+#[inline(never)]
 pub fn num_threads() -> usize {
     *NUM_THREADS.get_or_init(|| {
         let logical = std::thread::available_parallelism().map_or(1, |n| n.get());
@@ -33,6 +34,10 @@ pub fn set_num_threads(n: usize) {
     assert_eq!(set, n, "the thread pool already runs with {set} threads");
 }
 
+/// The tasks a partition offers the pool, enough to balance it: a constant, so that no result depends on the thread
+/// count.
+pub const TASKS: usize = 128;
+
 /// How finely guided scheduling divides the remaining work.
 const CLAIM_DIVISOR: usize = 4;
 
@@ -40,21 +45,48 @@ const CLAIM_DIVISOR: usize = 4;
 const MAX_CLAIM_BATCH: usize = 1 << 12;
 
 thread_local! {
-    static WORKER_ID: Cell<usize> = const { Cell::new(0) };
     static IN_TASK: Cell<bool> = const { Cell::new(false) };
 }
 
-/// A type-erased work unit: `f(start, end)` over ranges tiling `0..n_tasks`.
-///
-/// The closure's lifetime is erased to `'static`. The dispatcher waits for every worker to finish the job
-/// before it returns, so the borrow outlives every call.
+/// A closure `f(start, end)` erased to a pointer to it and the one function that calls it. Unlike a `dyn Fn`, it
+/// makes no vtable, which would hold a second copy of the closure's body, for a call by value.
+#[derive(Clone, Copy)]
+struct Task {
+    data: *const (),
+    call: unsafe fn(*const (), usize, usize),
+}
+
+impl Task {
+    fn new<F: Fn(usize, usize) + Sync>(f: &F) -> Self {
+        /// # Safety
+        /// `data` points to a live `F`.
+        unsafe fn call<F: Fn(usize, usize)>(data: *const (), start: usize, end: usize) {
+            // SAFETY: the caller's contract.
+            unsafe { (*data.cast::<F>())(start, end) }
+        }
+        Self {
+            data: (f as *const F).cast(),
+            call: call::<F>,
+        }
+    }
+
+    /// # Safety
+    /// The closure it was made from is still alive.
+    unsafe fn run(self, start: usize, end: usize) {
+        // SAFETY: the caller's contract.
+        unsafe { (self.call)(self.data, start, end) }
+    }
+}
+
+/// A work unit: its task over ranges tiling `0..n_tasks`. The dispatcher waits for every worker to finish the job
+/// before it returns, so the closure outlives every call.
 #[derive(Clone, Copy)]
 struct Job {
-    f: NonNull<dyn Fn(usize, usize) + Sync>,
+    task: Task,
     n_tasks: usize,
 }
 
-// SAFETY: the closure behind `f` is `Sync`, and it outlives every worker's use of it (see `Job`).
+// SAFETY: the closure behind the task is `Sync`, and it outlives every worker's use of it (see `Job`).
 unsafe impl Send for Job {}
 
 /// What the workers wait on: the current job, numbered by its generation, and how many workers sleep on `start`.
@@ -114,15 +146,14 @@ fn pool() -> &'static Pool {
         for id in 1..num_threads() {
             std::thread::Builder::new()
                 .name(format!("parallel-{id}"))
-                .spawn(move || worker_main(pool, id))
+                .spawn(move || worker_main(pool))
                 .expect("failed to spawn a pool worker");
         }
         pool
     })
 }
 
-fn worker_main(pool: &'static Pool, id: usize) {
-    WORKER_ID.set(id);
+fn worker_main(pool: &'static Pool) {
     IN_TASK.set(true); // a worker only ever runs tasks
     let mut seen = 0;
     loop {
@@ -161,8 +192,6 @@ fn spin_while(busy: impl Fn() -> bool) {
 /// claims cut counter contention, and the proportional shrink keeps the tail
 /// balanced across cores of different speeds.
 fn drain(pool: &Pool, job: Job) {
-    // SAFETY: the dispatcher keeps the closure alive until every worker has finished the job.
-    let f = unsafe { job.f.as_ref() };
     let n = job.n_tasks;
     // Catch a task panic so it cannot unwind out of a worker, which would leave the dispatcher waiting.
     let result = catch_unwind(AssertUnwindSafe(|| {
@@ -176,7 +205,8 @@ fn drain(pool: &Pool, job: Job) {
             if start >= n {
                 break;
             }
-            f(start, (start + batch).min(n));
+            // SAFETY: the dispatcher keeps the closure alive until every worker has finished the job.
+            unsafe { job.task.run(start, (start + batch).min(n)) };
         }
     }));
     if let Err(payload) = result {
@@ -212,13 +242,21 @@ impl Drop for InTask {
 /// it panics rather than silently serializing. Fan out over the outermost
 /// independent unit and keep the levels below it sequential.
 pub fn for_each_chunk<F: Fn(usize, usize) + Sync>(n_tasks: usize, f: F) {
+    dispatch(n_tasks, Task::new(&f));
+}
+
+/// [`for_each_chunk`] with the closure erased: every dispatch goes through this one function, out of line, so the
+/// pool's machinery stays apart from the tasks it runs.
+#[inline(never)]
+fn dispatch(n_tasks: usize, task: Task) {
     assert!(!IN_TASK.get(), "nested parallel dispatch from inside a pool task");
     // The caller runs tasks too, inline or as worker 0, so nesting panics on every path.
     let _task = InTask::enter();
 
     if num_threads() <= 1 || n_tasks <= 1 {
         if n_tasks > 0 {
-            f(0, n_tasks);
+            // SAFETY: the caller's closure lives until this returns.
+            unsafe { task.run(0, n_tasks) };
         }
         return;
     }
@@ -226,14 +264,7 @@ pub fn for_each_chunk<F: Fn(usize, usize) + Sync>(n_tasks: usize, f: F) {
     let pool = pool();
     let guard = pool.dispatch.lock().unwrap();
 
-    // SAFETY: erase the borrow to `'static` so it fits in `Job`; the dispatcher waits for every worker
-    // before returning, so `f` outlives every dereference. `transmute` rather than a `*const dyn` cast,
-    // which would force `F: 'static`.
-    let f_ref: &(dyn Fn(usize, usize) + Sync) = &f;
-    let job = Job {
-        f: unsafe { std::mem::transmute::<NonNull<_>, NonNull<_>>(NonNull::from(f_ref)) },
-        n_tasks,
-    };
+    let job = Job { task, n_tasks };
 
     pool.counter.store(0, Ordering::Relaxed);
     pool.running.store(num_threads() - 1, Ordering::Relaxed);
@@ -270,7 +301,7 @@ pub fn for_each_chunk<F: Fn(usize, usize) + Sync>(n_tasks: usize, f: F) {
 
 /// `f(i)` for every `i` in `0..n_tasks`, in parallel.
 pub fn for_each<F: Fn(usize) + Sync>(n_tasks: usize, f: F) {
-    for_each_chunk(n_tasks, |start, end| {
+    for_each_chunk(n_tasks, move |start, end| {
         for i in start..end {
             f(i);
         }
@@ -307,7 +338,7 @@ where
 {
     let view = Chunks::new(data, chunk);
     // SAFETY: the dispatch runs each task `i` once, and `data` stays borrowed until it returns.
-    for_each(view.count(), |i| f(i, unsafe { view.get(i) }));
+    for_each(view.count, move |i| f(i, unsafe { view.get(i) }));
 }
 
 /// A `chunks_mut` view that can be handed to tasks: `get(i)` is item `i`'s slice.
@@ -315,30 +346,26 @@ struct Chunks<T> {
     base: SendPtr<T>,
     width: usize,
     len: usize,
+    /// Number of chunks.
+    count: usize,
 }
 
 impl<T> Chunks<T> {
     /// View `data` as `len.div_ceil(width)` chunks of `width` (the last shorter).
-    #[must_use]
     fn new(data: &mut [T], width: usize) -> Self {
         assert!(width > 0, "chunk width must be non-zero");
         Self {
             base: SendPtr(data.as_mut_ptr()),
             width,
             len: data.len(),
+            count: data.len().div_ceil(width),
         }
-    }
-
-    /// Number of chunks.
-    #[must_use]
-    const fn count(&self) -> usize {
-        self.len.div_ceil(self.width)
     }
 
     /// Chunk `i`.
     ///
     /// # Safety
-    /// `i < self.count()`, no other live borrow covers chunk `i`, and the
+    /// `i < self.count`, no other live borrow covers chunk `i`, and the
     /// underlying buffer outlives `'a`. Calling this once per `i` inside a
     /// [`for_each`] body satisfies all three.
     #[inline]
@@ -370,7 +397,7 @@ where
 {
     let mut widths = widths.into_iter();
     let views = bufs.map(|buf| Chunks::new(buf, widths.next().expect("one width per buffer")));
-    let n_tasks = views.iter().map(Chunks::count).max().unwrap_or(0);
+    let n_tasks = views.iter().map(|view| view.count).max().unwrap_or(0);
     fold_reduce(
         n_tasks,
         init,
@@ -378,7 +405,7 @@ where
             // SAFETY: the dispatch runs each task `i` once, and `bufs` stays borrowed until it returns, so chunk `i`
             // of each buffer is taken once and the slices are disjoint.
             let chunks = views.each_ref().map(|view| {
-                if i < view.count() {
+                if i < view.count {
                     unsafe { view.get(i) }
                 } else {
                     &mut []
@@ -407,7 +434,7 @@ pub fn filled<T: Copy + Send + Sync>(n: usize, value: T) -> Vec<T> {
 pub fn map_collect<T: Send, F: Fn(usize) -> T + Sync>(n_tasks: usize, f: F) -> Vec<T> {
     let mut out: Vec<T> = Vec::with_capacity(n_tasks);
     let base = SendPtr(out.as_mut_ptr());
-    for_each(n_tasks, |i| {
+    for_each(n_tasks, move |i| {
         // SAFETY: distinct `i` write disjoint in-bounds slots, each exactly once,
         // and the dispatch blocks until every write is finished. A panic in `f`
         // leaks the slots written so far, which is acceptable: a task panic is
@@ -419,44 +446,34 @@ pub fn map_collect<T: Send, F: Fn(usize) -> T + Sync>(n_tasks: usize, f: F) -> V
     out
 }
 
-/// The smallest `i` in `0..n_tasks` with `pred(i)`, or `None`. Deterministic
-/// regardless of how the claims fall, because the answer is the global minimum
-/// rather than whichever hit landed first.
-///
-/// Workers publish hits into a shared minimum and stop a claim at any index past
-/// it, so the search stops early without giving up determinism.
+/// The smallest `i` in `0..n_tasks` with `pred(i)`, or `None`: each [`fold_reduce`] block tests its indices in order up
+/// to its first hit.
 pub fn find_first<P: Fn(usize) -> bool + Sync>(n_tasks: usize, pred: P) -> Option<usize> {
-    let best = AtomicUsize::new(usize::MAX);
-    for_each_chunk(n_tasks, |start, end| {
-        for i in start..end {
-            if i >= best.load(Ordering::Relaxed) {
-                return; // a smaller hit already exists
+    fold_reduce(
+        n_tasks,
+        || None,
+        |first, i| {
+            if first.is_none() && pred(i) {
+                *first = Some(i);
             }
-            if pred(i) {
-                best.fetch_min(i, Ordering::Relaxed);
-                return; // later hits in this claim are larger
-            }
-        }
-    });
-    let index = best.load(Ordering::Relaxed);
-    (index != usize::MAX).then_some(index)
+        },
+        Option::or,
+    )
 }
 
-/// One slot per cache line: a worker writes through its accumulator on the
-/// per-item path, so a dense array would false-share the boundary lines. 128
-/// rather than 64 because that is the line on Apple silicon.
-#[repr(align(128))]
-struct Slot<S>(Mutex<Option<S>>);
+/// Block `b` of `0..n` cut into `blocks`, out of line: one copy for every fold.
+#[inline(never)]
+fn block(b: usize, n: usize, blocks: usize) -> std::ops::Range<usize> {
+    b * n / blocks..(b + 1) * n / blocks
+}
 
-/// Parallel fold-then-reduce: each worker builds one accumulator with `init`,
-/// folds every index it claims into it, and the accumulators `combine` on the
-/// dispatcher. Which indices a worker claims varies, so `combine` must be
-/// associative and commutative, with `init()` neutral.
+/// Parallel fold-then-reduce: `0..n_tasks` is cut into [`TASKS`] blocks (or `n_tasks` of one index), each block folds
+/// its indices in order into an accumulator of its own, built with `init`, and the accumulators `combine` on the
+/// dispatcher in block order, from `init()`.
 ///
-/// This is the shape for a reduction whose accumulator is itself a buffer (a
-/// 64-slot bit-fold, say): the buffer is allocated once per worker rather than
-/// once per item, and no two workers share a cache line. Scratch a worker reuses
-/// across items rides in the accumulator too, `combine` keeping either side's.
+/// This is the shape for a reduction whose accumulator is itself a buffer (a 64-slot bit-fold, say): the buffer is
+/// allocated once per block rather than once per item. Scratch a block reuses across items rides in the accumulator
+/// too, `combine` keeping either side's.
 pub fn fold_reduce<A, I, F, C>(n_tasks: usize, init: I, fold: F, combine: C) -> A
 where
     A: Send,
@@ -464,47 +481,33 @@ where
     F: Fn(&mut A, usize) + Sync,
     C: Fn(A, A) -> A,
 {
-    // Each worker's accumulator persists across its claims. A worker's id is unique among the live workers, so its
-    // lock is never contended.
-    let slots: Vec<Slot<A>> = (0..num_threads()).map(|_| Slot(Mutex::new(None))).collect();
-    for_each_chunk(n_tasks, |start, end| {
-        let mut slot = slots[WORKER_ID.get()].0.lock().unwrap();
-        let acc = slot.get_or_insert_with(&init);
-        for i in start..end {
-            fold(acc, i);
+    let blocks = n_tasks.min(TASKS);
+    let accs = map_collect(blocks, |b| {
+        let mut acc = init();
+        for i in block(b, n_tasks, blocks) {
+            fold(&mut acc, i);
         }
+        acc
     });
-    // A task panic was re-raised above, so no lock is poisoned here.
-    let accs = slots.into_iter().filter_map(|slot| slot.0.into_inner().unwrap());
-    accs.fold(init(), combine)
+    accs.into_iter().fold(init(), combine)
 }
 
-/// Parallel map-reduce over `0..n_tasks`, i.e. `(0..n).map(map).reduce(identity,
-/// reduce)`. Each worker folds its claimed indices into one local partial; the
-/// partials combine on the dispatcher. Which indices a worker claims varies, so
-/// `reduce` must be associative and commutative, with `identity()` neutral.
+/// Parallel map-reduce over `0..n_tasks`, i.e. `(0..n).map(map).fold(identity(), reduce)`. Each block of
+/// [`fold_reduce`] folds its indices into one partial from `identity()`; the partials combine on the dispatcher, so
+/// `reduce` must be associative, with `identity()` neutral.
 pub fn map_reduce<T, ID, M, R>(n_tasks: usize, identity: ID, map: M, reduce: R) -> T
 where
-    T: Send,
-    ID: FnOnce() -> T,
+    T: Copy + Send,
+    ID: Fn() -> T + Sync,
     M: Fn(usize) -> T + Sync,
     R: Fn(T, T) -> T + Sync,
 {
-    // A worker's partial starts at its first `map`, keeping `identity` off the per-item path.
-    let merge = |a: Option<T>, b: T| match a {
-        Some(a) => reduce(a, b),
-        None => b,
-    };
     fold_reduce(
         n_tasks,
-        || None,
-        |partial, i| *partial = Some(merge(partial.take(), map(i))),
-        |a, b| match b {
-            Some(b) => Some(merge(a, b)),
-            None => a,
-        },
+        identity,
+        |partial, i| *partial = reduce(*partial, map(i)),
+        &reduce,
     )
-    .unwrap_or_else(identity)
 }
 
 #[cfg(test)]

@@ -37,21 +37,6 @@ const _: () = {
     assert!(crate::keccak::SLOTS == QKECCAK_SLOTS && 1 << crate::keccak::SLOT_LOG == QKECCAK_SLOTS + QKECCAK_SPARE);
 };
 
-/// Offset a table's local flush coordinates to global column indices.
-fn offset_coords(base: usize, coords: Vec<Coord>) -> Vec<Coord> {
-    coords.into_iter().map(|c| offset_coord(base, c)).collect()
-}
-
-fn offset_coord(base: usize, c: Coord) -> Coord {
-    match c {
-        Coord::Col(i) => Coord::Col(base + i),
-        Coord::GCol(i, k) => Coord::GCol(base + i, k),
-        Coord::Prod(i, j, k) => Coord::Prod(base + i, base + j, k),
-        Coord::Sum(cs) => Coord::Sum(offset_coords(base, cs)),
-        other => other,
-    }
-}
-
 /// The public proof structure: everything the verifier reconstructs from the program and the announced sizes, with no
 /// witness values. The flush blocks reference columns by index ([`crate::leaf::Coord`]).
 pub struct Layout {
@@ -86,9 +71,9 @@ impl Layout {
 /// announce it).
 pub(crate) struct Witness {
     pub(crate) q: Vec<F64>,
-    /// The KECCAK output lanes' values as `(global column index, values)`. They carry
-    /// data for the bus but are not committed, so they are not in `q`.
-    pub(crate) virt: Vec<(usize, Vec<F64>)>,
+    /// The KECCAK output lanes' values, lane `l`'s from `l·2^τ`. They carry data for the bus but are not committed,
+    /// so they are not in `q`.
+    pub(crate) virt: Vec<F64>,
     pub(crate) layout: Layout,
     /// What the Keccak reduction needs beside `q`, which holds the states it rebuilds its witness from.
     pub(crate) keccak_reduction: crate::keccak::Reduction,
@@ -97,24 +82,22 @@ pub(crate) struct Witness {
 impl Witness {
     /// One read-only view per column, in global column order: the window into the
     /// stack for a committed column or a KECCAK input lane (its slot of `q_keccak`),
-    /// the private buffer for an output lane.
-    pub(crate) fn columns(&self) -> Vec<&[F64]> {
+    /// the private buffer for an output lane. Then the stacked bytecode's columns, which
+    /// [`Coord::Public`] names.
+    pub(crate) fn columns<'a>(&'a self, stacked_bytecode: &'a [u64]) -> Vec<&'a [F64]> {
         let q_keccak = self.layout.placements[QKECCAK].offset;
         let steps = 1 << self.layout.taus[verifier::layout::OP_KECCAK];
-        let mut cols: Vec<&[F64]> = self
-            .layout
-            .placements
-            .iter()
-            .enumerate()
-            .map(|(i, p)| match keccak_value(i) {
+        let public = primitives::cast_slice(stacked_bytecode);
+        let mut cols: Vec<&[F64]> = Vec::with_capacity(N_COLUMNS + (1 << verifier::layout::BUS_BITS));
+        for (i, p) in self.layout.placements.iter().enumerate() {
+            cols.push(match keccak_value(i) {
                 Some(KeccakLane::Slot(slot)) => &self.q[q_keccak + slot * steps..][..steps],
+                Some(KeccakLane::Output(lane)) => &self.virt[lane * steps..][..steps],
                 _ if p.is_virtual() => &[][..],
                 _ => &self.q[p.offset..][..1 << p.n_vars],
-            })
-            .collect();
-        for (i, buf) in &self.virt {
-            cols[*i] = buf;
+            });
         }
+        cols.extend(public.chunks_exact(public.len() >> verifier::layout::BUS_BITS));
         cols
     }
 }
@@ -137,7 +120,7 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
         k[base..base + TABLE_WIDTHS[t]].fill(Some((2 + t, 0)));
     }
     // The columns `q_keccak` carries are virtual: it holds the input lanes and the KECCAK columns riding its spare
-    // slots, whose claims route to those slots (`slot_claim`), and the output lanes are the reduction's to prove.
+    // slots, whose claims route to those slots (`push_claim`), and the output lanes are the reduction's to prove.
     for (col, k) in k.iter_mut().enumerate() {
         if keccak_value(col).is_some() {
             *k = None;
@@ -153,10 +136,9 @@ pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
     let mut pull = vec![(0, 0), (1, 0), (0, log_bytecode)];
     let mut count = Vec::new();
     for (t, table) in tables::tables().iter().enumerate() {
-        let mut fb = tables::FlushBuilder::new();
-        table.flushes(&mut fb);
-        push.extend(std::iter::repeat_n((2 + t, 0), fb.push.len()));
-        pull.extend(std::iter::repeat_n((2 + t, 0), fb.pull.len()));
+        let n = table.flushes(0)[0].len();
+        push.extend(std::iter::repeat_n((2 + t, 0), n));
+        pull.extend(std::iter::repeat_n((2 + t, 0), n));
         count.extend(std::iter::repeat_n((2 + t, 0), table.count_columns().len()));
     }
     push.extend(pull);
@@ -167,8 +149,9 @@ pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
 /// Each column's log size (`kappa`): [`col_kappa_sources`] at the announced sizes, `None` for a virtual column.
 /// Depends only on the public sizes, so the verifier can reconstruct the placements.
 fn col_kappas(log_mem: usize, log_bytecode: usize, taus: [usize; tables::N_TABLES]) -> Vec<Option<usize>> {
-    let mut values = vec![0usize, log_mem];
-    values.extend(taus);
+    let mut values = [0; 2 + tables::N_TABLES];
+    values[1] = log_mem;
+    values[2..].copy_from_slice(&taus);
     col_kappa_sources(log_bytecode)
         .iter()
         .map(|s| s.map(|(source, adj)| values[source] + adj))
@@ -178,75 +161,25 @@ fn col_kappas(log_mem: usize, log_bytecode: usize, taus: [usize; tables::N_TABLE
 /// The public [`Layout`] of a run of a `2^log_bytecode`-instruction program with `2^log_mem` cells of memory and `rows`
 /// rows in each table. The flush blocks reference columns only by index and the program only through its public
 /// columns ([`Coord::Public`]), so this needs no committed witness: prover and verifier reconstruct the same structure.
+#[inline(never)]
 pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TABLES]) -> Layout {
     let taus = table_logs(rows);
-    let bytecode_size = 1 << log_bytecode;
+    let (mut push, mut pull) = (
+        boundary_blocks(false, log_bytecode, log_mem),
+        boundary_blocks(true, log_bytecode, log_mem),
+    );
 
-    // Derived boundary: the run starts at (pc,fp) = (0,0) and, by convention, the
-    // final pc is the bytecode's last cell g^{B-1} (the compiler emits a halt jump
-    // there), with fp returned to 0. All public, no trace needed.
-    let final_pc = (bytecode_size - 1) as u32;
-
-    let one = F64::ONE;
-
-    // ---- bus blocks ----
-    use Coord::{Col, Const, Index, Public};
-
-    let mut push: Vec<Block> = Vec::new();
-    let mut pull: Vec<Block> = Vec::new();
-
-    // Shared blocks (cross-instruction infra, not owned by any single table).
-    // boundary state.
-    push.push(Block::full(0, vec![Const(SEP_STATE), Const(one), Const(one)]));
-    pull.push(Block::full(
-        0,
-        vec![Const(SEP_STATE), Const(g_pow(final_pc as usize)), Const(one)],
-    ));
-    // memory seed + finalize (every address real, no padding). The value is the
-    // full two-limb 128-bit word.
-    push.push(Block::full(
-        log_mem,
-        vec![Const(SEP_MEM), Index, Const(one), Col(MEMORY_0), Col(MEMORY_1)],
-    ));
-    pull.push(Block::full(
-        log_mem,
-        vec![
-            Const(SEP_MEM),
-            Index,
-            Col(MEMORY_FINAL_COUNTERS),
-            Col(MEMORY_0),
-            Col(MEMORY_1),
-        ],
-    ));
-    // bytecode seed + finalize (program columns are public; padding entries
-    // self-cancel at count 1, so the whole 2^log_bytecode is "real").
-    let bytecode_block = |count: Coord| {
-        // Each later slot is the stacked bytecode's column of that slot.
-        let mut coords = vec![Const(SEP_BYTECODE), Index, count];
-        coords.extend((coords.len()..1 << verifier::layout::BUS_BITS).map(Public));
-        Block::full(log_bytecode, coords)
-    };
-    push.push(bytecode_block(Const(one)));
-    pull.push(bytecode_block(Col(BYTECODE_FINAL_COUNTERS)));
-
-    // Per-table blocks: each table declares its flushes and read-count columns in
-    // local indices; offset them to the table's global columns.
+    // Per-table blocks: each table's flushes and read-count columns, at the table's global columns.
     let mut count_blocks: Vec<Block> = Vec::new();
-    for (t, table) in tables::tables().iter().enumerate() {
-        let base = GLOBAL_COLUMN_BASES[t];
+    for (t, table) in tables::tables().into_iter().enumerate() {
         let padding = table.padding();
-        let table_block = |coords: Vec<Coord>| Block {
-            kappa: taus[t],
-            rows: rows[t],
-            padding: coords.iter().map(|c| crate::leaf::coord_at(c, &padding)).collect(),
-            coords: offset_coords(base, coords),
-            owner: Some(t),
-        };
-        let mut fb = FlushBuilder::new();
-        table.flushes(&mut fb);
-        push.extend(fb.push.into_iter().map(table_block));
-        pull.extend(fb.pull.into_iter().map(table_block));
-        count_blocks.extend(table.count_columns().map(|c| table_block(vec![Col(c)])));
+        let [push_flushes, pull_flushes] = table.flushes(GLOBAL_COLUMN_BASES[t]);
+        let counts = (table.count_columns())
+            .map(|c| vec![Coord::Col(GLOBAL_COLUMN_BASES[t] + c)])
+            .collect();
+        table_blocks(&mut push, t, taus[t], rows[t], &padding, push_flushes);
+        table_blocks(&mut pull, t, taus[t], rows[t], &padding, pull_flushes);
+        table_blocks(&mut count_blocks, t, taus[t], rows[t], &padding, counts);
     }
 
     let (placements, shape) = witness::placements_of(&col_kappas(log_mem, log_bytecode, taus));
@@ -258,6 +191,55 @@ pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TA
         shape,
         taus,
         rows,
+    }
+}
+
+/// The shared blocks of one side, owned by no table: the boundary state, the memory's seed or finalize (every address
+/// real, no padding; the value is the full two-limb word), the bytecode's.
+#[inline(never)]
+fn boundary_blocks(pull: bool, log_bytecode: usize, log_mem: usize) -> Vec<Block> {
+    use Coord::{Col, Const, Index, Public};
+    const ONE: Coord = Const(F64::ONE);
+    // The run starts at `(pc, fp) = (0, 0)` and halts at the bytecode's last slot `g^{B-1}` with `fp = 0`.
+    let (state, memory_count, bytecode_count) = if pull {
+        let final_pc = primitives::field::g_pow((1 << log_bytecode) - 1);
+        (
+            Const(final_pc),
+            Col(MEMORY_FINAL_COUNTERS),
+            Col(BYTECODE_FINAL_COUNTERS),
+        )
+    } else {
+        (ONE, ONE, ONE)
+    };
+    // The program columns are public, and a padding entry cancels itself at count 1, so the whole `2^log_bytecode`
+    // flushes; each slot past the count is the stacked bytecode's column of that slot.
+    let mut bytecode = vec![Const(SEP_BYTECODE), Index, bytecode_count];
+    bytecode.extend((bytecode.len()..1 << verifier::layout::BUS_BITS).map(Public));
+    vec![
+        Block::full(0, vec![Const(SEP_STATE), state, ONE]),
+        Block::full(
+            log_mem,
+            vec![Const(SEP_MEM), Index, memory_count, Col(MEMORY_0), Col(MEMORY_1)],
+        ),
+        Block::full(log_bytecode, bytecode),
+    ]
+}
+
+/// Table `t`'s blocks of `flushes`, at the table's height, onto `out`.
+#[inline(never)]
+fn table_blocks(out: &mut Vec<Block>, t: usize, kappa: usize, rows: usize, padding: &[F64], flushes: Vec<Vec<Coord>>) {
+    for coords in flushes {
+        let padding = coords
+            .iter()
+            .map(|c| crate::leaf::coord_at(c, padding, GLOBAL_COLUMN_BASES[t]))
+            .collect();
+        out.push(Block {
+            kappa,
+            rows,
+            padding,
+            coords,
+            owner: Some(t),
+        });
     }
 }
 
@@ -274,6 +256,7 @@ pub(crate) fn table_logs(rows: [usize; tables::N_TABLES]) -> [usize; tables::N_T
 
 /// The witness of a run: every committed column written straight into its window of the stack, at the heights the
 /// layout `l` fixes.
+#[inline(never)]
 pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
     let (tr, cells) = (&exec.trace, exec.mem.len());
     // Every pc, frame base, operand and access count a fill writes is a `g`-power below this.
@@ -283,12 +266,11 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
     let mut windows = witness::split_stack(&mut q, &l.placements);
     // An output lane is in neither the stack nor `q_keccak`, but the bus reads it: it has a buffer of its own.
     let steps = 1 << l.taus[verifier::layout::OP_KECCAK];
-    let mut virt: Vec<(usize, Vec<F64>)> = (0..N_COLUMNS)
-        .filter(|&i| matches!(keccak_value(i), Some(KeccakLane::Output(_))))
-        .map(|i| (i, vec![F64::ZERO; steps]))
-        .collect();
-    for (i, buf) in virt.iter_mut() {
-        windows[*i] = buf;
+    let mut virt = vec![F64::ZERO; primitives::hash::STATE_LANES * steps];
+    let out = GLOBAL_COLUMN_BASES[verifier::layout::OP_KECCAK] + tables::keccakt::V_OUT;
+    for (lane, buf) in virt.chunks_exact_mut(steps).enumerate() {
+        debug_assert_eq!(keccak_value(out + lane), Some(KeccakLane::Output(lane)));
+        windows[out + lane] = buf;
     }
     // `q_keccak`'s window is the committed states, then a spare slot per KECCAK column riding there.
     let (states, spare) = std::mem::take(&mut windows[QKECCAK]).split_at_mut(crate::keccak::SLOTS * steps);
@@ -297,49 +279,56 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
         windows[GLOBAL_COLUMN_BASES[verifier::layout::OP_KECCAK] + verifier::layout::spare_local(k)] = window;
     }
 
-    crate::stage!("Fill columns", || {
-        for (t, table) in tables::tables().iter().enumerate() {
-            let (base, n) = (GLOBAL_COLUMN_BASES[t], TABLE_WIDTHS[t]);
-            let ctx = FillCtx::new(tr, &exec.mem, &gpow, &program.prog, 1 << l.taus[t], table.padding());
-            table.fill(&ctx, &mut windows[base..base + n]);
-        }
-        // The shared columns, from one pass over the image: each cell's two limbs and final count `g^{A[i]}`, then each
-        // pc's final count.
-        const _: () = assert!(NUM_GLOBAL_COLUMNS == 5, "a new shared column needs a fill here");
-        const CHUNK: usize = 1 << 12;
-        let [lo, hi, count] = windows
-            .get_disjoint_mut([MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS])
-            .unwrap();
-        assert!(
-            [&lo, &hi, &count].iter().all(|w| w.len() == cells),
-            "a memory column spans the image"
-        );
-        parallel::map_reduce_chunks_mut(
-            [&mut **lo, &mut **hi, &mut **count],
-            [CHUNK; 3],
-            || (),
-            |_, task, [lo, hi, count]| {
-                for (j, ((lo, hi), count)) in lo.iter_mut().zip(hi.iter_mut()).zip(count.iter_mut()).enumerate() {
-                    let cell = exec.mem.cell(task * CHUNK + j);
-                    (*lo, *hi, *count) = (F64(cell.word.c0), F64(cell.word.c1), gpow[cell.count as usize]);
-                }
-            },
-            |_, _| (),
-        );
-        parallel::fill(windows[BYTECODE_FINAL_COUNTERS], |i| {
-            gpow[tr.bytecode_count[i] as usize]
-        });
+    // Each KECCAK row's input lanes, read back from the final memory image, which is write-once.
+    let keccak_rows = tr.rows[verifier::layout::OP_KECCAK]
+        .as_chunks::<{ super::trace::MAX_ROW }>()
+        .0;
+    let inputs = parallel::map_collect(keccak_rows.len(), |i| {
+        let [pc, fp, ..] = keccak_rows[i];
+        let op = tables::KeccakOp::of(&program.prog[pc as usize]);
+        crate::keccak::state_of_cells(op.in_odd, |c| exec.mem.word(op.cell(fp, c) as usize))
     });
-    // The committed Keccak states, step `j` the `j`-th KECCAK row, its input read back from the final memory
-    // image, which is write-once.
-    let keccak_reduction = crate::stage!("Build q_keccak", || {
-        let inputs = parallel::map_collect(tr.keccak.len(), |i| {
-            let row = &tr.keccak[i];
-            let op = tables::KeccakOp::of(&program.prog[row.pc as usize]);
-            crate::keccak::state_of_cells(op.in_odd, |c| exec.mem.word(op.cell(row.fp, c) as usize))
-        });
-        crate::keccak::place(&inputs, windows[QKECCAK])
+    let outputs = tables::keccak_outputs(&inputs);
+    let ctx = FillCtx {
+        trace: tr,
+        mem: &exec.mem,
+        gpow: &gpow,
+        program,
+    };
+    for (t, table) in tables::tables().into_iter().enumerate() {
+        let (base, n) = (GLOBAL_COLUMN_BASES[t], TABLE_WIDTHS[t]);
+        ctx.fill(table, 1 << l.taus[t], &mut windows[base..base + n], &outputs);
+    }
+    drop(outputs);
+    // The shared columns, from one pass over the image: each cell's two limbs and final count `g^{A[i]}`, then each
+    // pc's final count.
+    const _: () = assert!(NUM_GLOBAL_COLUMNS == 5, "a new shared column needs a fill here");
+    const CHUNK: usize = 1 << 12;
+    let [lo, hi, count] = windows
+        .get_disjoint_mut([MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS])
+        .unwrap();
+    assert!(
+        [&lo, &hi, &count].iter().all(|w| w.len() == cells),
+        "a memory column spans the image"
+    );
+    parallel::map_reduce_chunks_mut(
+        [&mut **lo, &mut **hi, &mut **count],
+        [CHUNK; 3],
+        || (),
+        |_, task, [lo, hi, count]| {
+            for (j, ((lo, hi), count)) in lo.iter_mut().zip(hi.iter_mut()).zip(count.iter_mut()).enumerate() {
+                let cell = exec.mem.cell(task * CHUNK + j);
+                (*lo, *hi, *count) = (F64(cell.word.c0), F64(cell.word.c1), gpow[cell.count as usize]);
+            }
+        },
+        |_, _| (),
+    );
+    parallel::fill(windows[BYTECODE_FINAL_COUNTERS], |i| {
+        gpow[tr.bytecode_count[i] as usize]
     });
+    // The committed Keccak states, step `j` the `j`-th KECCAK row.
+    let keccak_reduction = crate::keccak::place(&inputs, windows[QKECCAK]);
+    drop(inputs);
     drop(windows);
     Witness {
         q,

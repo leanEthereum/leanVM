@@ -2,7 +2,7 @@
 //! run on ([`crate::whir_lanes`]) so that the weight is never written out over the stack.
 //!
 //! A claim's weight is a product over the bits of the stack index `y = l * 2^lane_vars + x`, each bit carrying a
-//! [`Factor`]. Splitting `x` into a low part `x_lo` of [`LOW_VARS`] bits and a block index `h` gives
+//! factor ([`eq_part`]). Splitting `x` into a low part `x_lo` of [`LOW_VARS`] bits and a block index `h` gives
 //!
 //! ```text
 //!     claim:  lambda * L(l) * gamma(h) * pi(x_lo)
@@ -20,10 +20,12 @@ use std::ops::Range;
 
 use primitives::bit_fold::BitFold;
 use primitives::field::lanes::transpose_bits;
-use primitives::field::{Acc8, F64, F64x8, F128, F128x8};
+use primitives::field::{Acc8, F64, F64x8, F128, F128x8, mul};
+use primitives::multilinear::eq_table_serial;
 
-use super::StackClaim;
-use crate::ring_switch::{DEGREE_E, RingFold, RingWeight, transpose_s_hat};
+use super::{RingSwitchOpen, StackClaim};
+use crate::ring_switch::{self, DEGREE_E, RingFold, transpose_s_hat};
+use crate::whir_lanes::Sequences;
 
 /// Bits of a block's low part: a block is the 64 bit rows a ring claim folds at once.
 pub(crate) const LOW_VARS: usize = 6;
@@ -37,36 +39,25 @@ fn in_lanes(v: &[F128; BLOCK]) -> [F128x8; LANES] {
 }
 
 /// `sum_x pi[x] * words[x]` over a block, reduced once.
-fn dot_block(pi: &[F128x8; LANES], words: &[F64; BLOCK]) -> F128 {
+fn dot_block(pi: &[F128; BLOCK], words: &[F64; BLOCK]) -> F128 {
     let mut acc = Acc8::ZERO;
-    for (p, w) in pi.iter().zip(words.as_chunks::<8>().0) {
-        acc += p.mul_base_unreduced(F64x8::from_array(w));
+    for (p, w) in pi.as_chunks::<8>().0.iter().zip(words.as_chunks::<8>().0) {
+        acc += F128x8::from_array(p).mul_base_unreduced(F64x8::from_array(w));
     }
     acc.sum()
 }
 
-/// What a weight does to one bit of the stack index: its factor where the bit is 0, and where it is 1.
-type Factor = [F128; 2];
-
-/// `prod_i factors[i](bit i of x)` for every `x`.
-fn table(factors: &[Factor]) -> Vec<F128> {
-    let mut out = vec![F128::ONE];
-    for &[lo, hi] in factors {
-        out = out.iter().map(|&v| v * lo).chain(out.iter().map(|&v| v * hi)).collect();
-    }
+/// The weight of a claim at `point` placed at `offset` over the bits `bits` of the stack index, for every value of
+/// those bits: the product of `eq(p_i, bit i)` over the point's coordinates and the indicator of the offset's bits
+/// past them.
+#[inline(never)]
+fn eq_part(point: &[F128], offset: usize, bits: Range<usize>) -> Vec<F128> {
+    let mid = point.len().clamp(bits.start, bits.end);
+    let eq = eq_table_serial(point.get(bits.start..mid).unwrap_or_default());
+    let mut out = vec![F128::ZERO; 1 << bits.len()];
+    let at = (offset >> mid) & ((1 << (bits.end - mid)) - 1);
+    out[at << (mid - bits.start)..][..eq.len()].copy_from_slice(&eq);
     out
-}
-
-/// The factors on the low `bits` bits of the stack index of a claim at `point`, placed at `offset`: `eq(p, bit)` on
-/// the point's coordinates, then the offset's bits.
-fn point_factors(point: &[F128], offset: usize, bits: usize) -> Vec<Factor> {
-    (0..bits)
-        .map(|b| match point.get(b) {
-            Some(&p) => [F128::ONE + p, p],
-            None if (offset >> b) & 1 == 1 => [F128::ZERO, F128::ONE],
-            None => [F128::ONE, F128::ZERO],
-        })
-        .collect()
 }
 
 /// A claim's `gamma(h)` over every block, nonzero on `range` only.
@@ -75,12 +66,10 @@ struct ClaimBlocks {
     range: Range<usize>,
 }
 
-/// The claims that share one low factor list, its table `pi`, and the blocks where one of them is nonzero.
+/// The claims that share one low part `pi`.
 struct Pattern {
-    factors: Vec<Factor>,
-    pi: [F128x8; LANES],
+    pi: [F128; BLOCK],
     claims: Vec<usize>,
-    active: Vec<bool>,
 }
 
 /// A ring claim's block structure and where its terms sit.
@@ -129,31 +118,30 @@ impl Terms {
         self.claims.len() + DEGREE_E * self.rings.len()
     }
 
-    /// The projections of `n` items onto the terms, each item `S` sequences of `2^lane_vars` words: `blocks(i, h, out)`
-    /// writes block `h` of each of item `i`'s sequences. A row of [`Self::n_terms`] per sequence, item by item.
-    pub(crate) fn project<const S: usize>(
-        &self,
-        n: usize,
-        blocks: impl Fn(usize, usize, &mut [[F64; BLOCK]; S]) + Sync,
-    ) -> Vec<F128> {
-        let (row, n_blocks) = (S * self.n_terms(), self.n_blocks());
-        // Each item's blocks in ranges, enough tasks to balance the pool.
-        let per = n_blocks.div_ceil((8 * parallel::num_threads()).div_ceil(n.max(1)));
+    /// Whether one of `pattern`'s claims is nonzero on block `h`.
+    fn active(&self, pattern: &Pattern, h: usize) -> bool {
+        pattern.claims.iter().any(|&c| self.claims[c].range.contains(&h))
+    }
+
+    /// The projections of `n` items onto the terms, each item `s` sequences of `2^lane_vars` words read from
+    /// `sequences`. A row of [`Self::n_terms`] per sequence, item by item.
+    pub(crate) fn project(&self, n: usize, s: usize, sequences: &Sequences) -> Vec<F128> {
+        let (row, n_blocks, n_sequences) = (self.n_terms(), self.n_blocks(), n * s);
+        // Each sequence's blocks in ranges, enough tasks to balance the pool.
+        let per = n_blocks.div_ceil(parallel::TASKS.div_ceil(n_sequences.max(1)));
         let n_ranges = n_blocks.div_ceil(per);
-        let parts = parallel::map_collect(n * n_ranges, |task| {
-            let (item, k) = (task / n_ranges, task % n_ranges);
+        let parts = parallel::map_collect(n_sequences * n_ranges, |task| {
+            let (sequence, k) = (task / n_ranges, task % n_ranges);
             let range = k * per..((k + 1) * per).min(n_blocks);
-            let mut sequences: [Projection; S] = core::array::from_fn(|_| Projection::new(self, range.clone()));
-            let mut words = [[F64::ZERO; BLOCK]; S];
+            let mut projection = Projection::new(self, range.clone());
+            let mut words = [F64::ZERO; BLOCK];
             for h in range {
-                blocks(item, h, &mut words);
-                for (sequence, words) in sequences.iter_mut().zip(&words) {
-                    sequence.feed(h, words);
-                }
+                sequences.block(sequence / s, sequence % s, h, &mut words);
+                projection.feed(h, &words);
             }
-            sequences.map(Projection::finish).concat()
+            projection.finish()
         });
-        let mut rows = vec![F128::ZERO; n * row];
+        let mut rows = vec![F128::ZERO; n_sequences * row];
         for (task, part) in parts.iter().enumerate() {
             let rows = &mut rows[task / n_ranges * row..][..row];
             rows.iter_mut().zip(part).for_each(|(r, &p)| *r += p);
@@ -176,19 +164,19 @@ impl Terms {
                 (RingFold::new(phi, &ring.point[..vars]), ring.x_offset, 1usize << vars)
             })
             .collect();
-        let mut w = parallel::filled(1 << self.lane_vars, F128::ZERO);
-        parallel::chunks_mut(&mut w, BLOCK, |h, out| {
+        crate::collect_chunks(1 << self.lane_vars, |h| {
+            let mut out = [F128::ZERO; BLOCK];
             for pattern in &self.patterns {
                 let g: F128 = pattern
                     .claims
                     .iter()
                     .filter(|&&c| self.claims[c].range.contains(&h))
-                    .map(|&c| a[c] * self.claims[c].gamma[h])
+                    .map(|&c| mul(a[c], self.claims[c].gamma[h]))
                     .sum();
                 if g != F128::ZERO {
                     let g = F128x8::splat(g);
-                    for (o, pi) in out.as_chunks_mut::<8>().0.iter_mut().zip(&pattern.pi) {
-                        (F128x8::load(o) + *pi * g).store(o);
+                    for (o, pi) in out.as_chunks_mut::<8>().0.iter_mut().zip(pattern.pi.as_chunks::<8>().0) {
+                        (F128x8::load(o) + F128x8::from_array(pi) * g).store(o);
                     }
                 }
             }
@@ -198,74 +186,83 @@ impl Terms {
                     fold.add_chunk(lo - offset, &mut out[lo - h * BLOCK..hi - h * BLOCK]);
                 }
             }
-        });
-        w
+            out
+        })
     }
+}
+
+/// A ring's part of a [`Projection`]: its fold of the run's block once one is needed, its `e_hi` summed over the run
+/// of equal blocks, and its folds weighted by those sums.
+struct RingRun {
+    fold: Option<[F128x8; LANES]>,
+    mass: F128,
+    sigma: [Acc8; LANES],
 }
 
 /// One sequence's projections over a range of blocks.
 struct Projection<'a> {
     terms: &'a Terms,
     blocks: Range<usize>,
-    /// The block before, and its dot with each pattern and fold by each ring once one is needed: an equal block
-    /// shares them.
+    /// The block before: an equal block shares its dots and folds.
     last: Option<[F64; BLOCK]>,
-    dots: Vec<Option<F128>>,
-    folds: Vec<Option<[F128x8; LANES]>>,
     /// Each pattern's dot with every block of the range.
     q: Vec<F128>,
-    /// Each ring's `e_hi` summed over the run of equal blocks, and its folds weighted by those sums.
-    masses: Vec<F128>,
-    sigmas: Vec<[Acc8; LANES]>,
+    rings: Vec<RingRun>,
 }
 
 impl<'a> Projection<'a> {
     fn new(terms: &'a Terms, blocks: Range<usize>) -> Self {
-        let (n_patterns, n_rings) = (terms.patterns.len(), terms.rings.len());
+        let run = |_| RingRun {
+            fold: None,
+            mass: F128::ZERO,
+            sigma: [Acc8::ZERO; LANES],
+        };
         Self {
             terms,
             last: None,
-            dots: vec![None; n_patterns],
-            folds: vec![None; n_rings],
-            q: vec![F128::ZERO; n_patterns * blocks.len()],
-            masses: vec![F128::ZERO; n_rings],
-            sigmas: vec![[Acc8::ZERO; LANES]; n_rings],
+            q: vec![F128::ZERO; terms.patterns.len() * blocks.len()],
+            rings: terms.rings.iter().map(run).collect(),
             blocks,
         }
     }
 
     fn feed(&mut self, h: usize, words: &[F64; BLOCK]) {
-        if self.last.as_ref() != Some(words) {
+        let same = self.last.as_ref() == Some(words);
+        if !same {
             self.end_run();
             self.last = Some(*words);
-            self.dots.fill(None);
         }
         let terms = self.terms;
         for (p, pattern) in terms.patterns.iter().enumerate() {
-            if pattern.active[h] {
-                let dot = *self.dots[p].get_or_insert_with(|| dot_block(&pattern.pi, words));
-                self.q[p * self.blocks.len() + h - self.blocks.start] = dot;
+            if terms.active(pattern, h) {
+                let i = p * self.blocks.len() + h - self.blocks.start;
+                // Block `h - 1` was fed just before.
+                self.q[i] = if same && terms.active(pattern, h - 1) {
+                    self.q[i - 1]
+                } else {
+                    dot_block(&pattern.pi, words)
+                };
             }
         }
-        for (r, ring) in terms.rings.iter().enumerate() {
+        for (run, ring) in self.rings.iter_mut().zip(&terms.rings) {
             if ring.e_hi[h] != F128::ZERO {
-                self.masses[r] += ring.e_hi[h];
-                self.folds[r].get_or_insert_with(|| ring.fold(words));
+                run.mass += ring.e_hi[h];
+                run.fold.get_or_insert_with(|| ring.fold(words));
             }
         }
     }
 
     /// Adds each ring's fold of the run, weighted by its mass, to its sum.
+    #[inline(never)]
     fn end_run(&mut self) {
-        for ((fold, mass), sigma) in self.folds.iter_mut().zip(&mut self.masses).zip(&mut self.sigmas) {
-            if let Some(fold) = fold.take() {
-                let mass = F128x8::splat(*mass);
-                sigma
-                    .iter_mut()
-                    .zip(fold)
-                    .for_each(|(s, f)| *s += f.mul_unreduced(mass));
+        for run in &mut self.rings {
+            if let Some(fold) = &run.fold {
+                let mass = F128x8::splat(run.mass);
+                for (s, f) in run.sigma.iter_mut().zip(fold) {
+                    *s += f.mul_unreduced(mass);
+                }
             }
-            *mass = F128::ZERO;
+            (run.fold, run.mass) = (None, F128::ZERO);
         }
     }
 
@@ -288,8 +285,8 @@ impl<'a> Projection<'a> {
             }
         }
         // A ring's 128 terms are the transpose of its 64 bit slices.
-        for (ring, sigma) in terms.rings.iter().zip(&self.sigmas) {
-            let slices: [[F128; 8]; LANES] = sigma.map(|s| s.reduce().to_array());
+        for (ring, run) in terms.rings.iter().zip(&self.rings) {
+            let slices: [[F128; 8]; LANES] = run.sigma.map(|s| s.reduce().to_array());
             let slices = slices.as_flattened().try_into().expect("a block");
             for (term, k) in row[ring.first..].iter_mut().zip(transpose_s_hat(slices)) {
                 *term = F128::from(k);
@@ -300,28 +297,26 @@ impl<'a> Projection<'a> {
 }
 
 /// The opening's weight as terms, and its table `A`: a row of [`Terms::n_terms`] for each of the
-/// `2^(log_n - lane_vars)` lanes.
+/// `2^(log_n - lane_vars)` lanes. `lambdas` are the ring claims' batching scalars, then the point claims', and `phi`
+/// the ring switch's map by its images of the coordinate basis.
 ///
-/// `lane_vars` must be at least [`LOW_VARS`], and every claim must lie inside `2^log_n` words. The ring claims lie at
-/// `ring_offset`.
+/// `lane_vars` must be at least [`LOW_VARS`], and every claim must lie inside `2^log_n` words.
 pub(super) fn initial_basis(
     log_n: usize,
     lane_vars: usize,
-    claims: &[StackClaim],
+    claims: &[&StackClaim],
     lambdas: &[F128],
-    ring_offset: usize,
-    rings: &[RingWeight],
+    ring: &RingSwitchOpen,
+    phi: &[F128; DEGREE_E],
 ) -> (Terms, Vec<F128>) {
+    let (ring_lambdas, lambdas) = lambdas.split_at(ring.points.len());
     assert_eq!(claims.len(), lambdas.len());
     assert!(lane_vars >= LOW_VARS, "a lane block holds at least one block");
-    let factors: Vec<Vec<Factor>> = claims
-        .iter()
-        .map(|StackClaim { offset, low_point }| point_factors(low_point, *offset, log_n))
-        .collect();
+    let part = |claim: &StackClaim, bits| eq_part(&claim.low_point, claim.offset, bits);
     let mut terms = Terms {
         lane_vars,
         claims: parallel::map_collect(claims.len(), |c| {
-            let gamma = table(&factors[c][LOW_VARS..lane_vars]);
+            let gamma = part(claims[c], LOW_VARS..lane_vars);
             let first = gamma.iter().position(|g| *g != F128::ZERO).unwrap_or(0);
             let end = gamma.iter().rposition(|g| *g != F128::ZERO).map_or(0, |h| h + 1);
             ClaimBlocks {
@@ -332,52 +327,38 @@ pub(super) fn initial_basis(
         patterns: Vec::new(),
         rings: Vec::new(),
     };
-    for (c, factors) in factors.iter().enumerate() {
-        let low = &factors[..LOW_VARS];
-        match terms.patterns.iter_mut().find(|p| p.factors == low) {
+    for (c, claim) in claims.iter().enumerate() {
+        let pi = part(claim, 0..LOW_VARS).try_into().expect("a block");
+        match terms.patterns.iter_mut().find(|p| p.pi == pi) {
             Some(pattern) => pattern.claims.push(c),
-            None => terms.patterns.push(Pattern {
-                pi: in_lanes(table(low).as_slice().try_into().expect("a block")),
-                factors: low.to_vec(),
-                claims: vec![c],
-                active: Vec::new(),
-            }),
+            None => terms.patterns.push(Pattern { pi, claims: vec![c] }),
         }
     }
-    for pattern in &mut terms.patterns {
-        pattern.active = vec![false; 1 << (lane_vars - LOW_VARS)];
-        for &c in &pattern.claims {
-            pattern.active[terms.claims[c].range.clone()].fill(true);
-        }
-    }
-    let mut ring_lanes = Vec::new();
-    for (i, weight) in rings.iter().enumerate() {
-        let factors = point_factors(&weight.point, ring_offset, log_n);
-        terms.rings.push(Ring {
-            fold: BitFold::new(&table(&factors[..LOW_VARS])),
-            e_hi: table(&factors[LOW_VARS..lane_vars]),
-            point: weight.point.clone(),
-            x_offset: ring_offset & ((1 << lane_vars) - 1),
-            first: claims.len() + DEGREE_E * i,
-        });
-        ring_lanes.push(table(&factors[lane_vars..]));
-    }
-
     // `A(l, c) = lambda_c L_c(l)`, and a ring's `A(l, w) = Phi(b_w s(l))`.
-    let claim_lanes: Vec<Vec<F128>> = factors.iter().map(|factors| table(&factors[lane_vars..])).collect();
-    let n_terms = terms.n_terms();
+    let n_terms = claims.len() + DEGREE_E * ring.points.len();
     let mut a = vec![F128::ZERO; n_terms << (log_n - lane_vars)];
-    for (l, row) in a.chunks_exact_mut(n_terms).enumerate() {
-        for ((term, lanes), &lambda) in row.iter_mut().zip(&claim_lanes).zip(lambdas) {
-            *term = lambda * lanes[l];
+    for (c, (claim, &lambda)) in claims.iter().zip(lambdas).enumerate() {
+        for (l, lane) in part(claim, lane_vars..log_n).into_iter().enumerate() {
+            a[l * n_terms + c] = mul(lambda, lane);
         }
-        for ((ring, weight), lanes) in terms.rings.iter().zip(rings).zip(&ring_lanes) {
-            if lanes[l] != F128::ZERO {
-                for (w, term) in row[ring.first..][..DEGREE_E].iter_mut().enumerate() {
-                    *term = weight.apply(F128::from(1u128 << w) * lanes[l]);
+    }
+    for (i, (point, &lambda)) in ring.points.iter().zip(ring_lambdas).enumerate() {
+        let part = |bits| eq_part(point, ring.offset, bits);
+        let first = claims.len() + DEGREE_E * i;
+        for (l, lane) in part(lane_vars..log_n).into_iter().enumerate() {
+            if lane != F128::ZERO {
+                for (w, term) in a[l * n_terms + first..][..DEGREE_E].iter_mut().enumerate() {
+                    *term = mul(lambda, ring_switch::apply(phi, mul(F128::from(1u128 << w), lane)));
                 }
             }
         }
+        terms.rings.push(Ring {
+            fold: BitFold::new(&part(0..LOW_VARS)),
+            e_hi: part(LOW_VARS..lane_vars),
+            point: point.clone(),
+            x_offset: ring.offset & ((1 << lane_vars) - 1),
+            first,
+        });
     }
     (terms, a)
 }

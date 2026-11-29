@@ -41,12 +41,15 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
         }
     }
 
+    #[inline(never)]
     pub fn sample(&mut self) -> F {
         self.fs.sample()
     }
 
+    /// `n` challenges, in order.
+    #[inline(never)]
     pub fn sample_vec(&mut self, n: usize) -> Vec<F> {
-        self.fs.sample_vec(n)
+        (0..n).map(|_| self.sample()).collect()
     }
 
     /// Hand the next opening phase's Merkle data to the verifier. Not absorbed:
@@ -57,13 +60,14 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
 
     /// Transmit a scalar into the proof AND bind it into the state (the two are
     /// inseparable: you cannot send without binding).
-    #[inline]
+    #[inline(never)]
     pub fn add_scalar(&mut self, x: F) {
         self.fs.observe(x);
         let [c0, c1] = x.to_limbs();
         self.stream.push(verifier::E::new(c0, c1));
     }
 
+    #[inline(never)]
     pub fn add_scalars(&mut self, xs: &[F]) {
         for &x in xs {
             self.add_scalar(x);
@@ -90,6 +94,7 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
     ///
     /// Then the round's grind: the round's error is its degree over `|E|`, the degree of the whole round
     /// polynomial, eq factor included.
+    #[inline(never)]
     pub fn add_round_poly(&mut self, coeffs: &[F], eq: bool) {
         assert!(coeffs.len() >= 2, "a round polynomial has at least two coefficients");
         let fixed = usize::from(!eq);
@@ -105,10 +110,17 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
     /// round-by-round error by `2^bits` (the prover must redo the work to re-roll it). Binds the nonce and
     /// transmits it on the stream as raw transport (already bound, so NOT re-absorbed). A grind of zero bits
     /// is nothing: no nonce, no permutation.
+    #[inline(never)]
     pub fn grind(&mut self, bits: u32) {
-        if let Some(nonce) = self.fs.grind::<S>(bits) {
+        if let Some(nonce) = Self::grind_from(&mut self.fs, bits, 0) {
             self.stream.push(verifier::E::new(nonce, 0));
         }
+    }
+
+    /// [`FiatShamirState::grind_from`] on `S`, out of line: one copy for both grinds.
+    #[inline(never)]
+    fn grind_from(fs: &mut FiatShamirState<F>, bits: u32, from: u64) -> Option<u64> {
+        fs.grind_from::<S>(bits, from)
     }
 
     /// [`Self::grind`] of `bits > 0`, then [`Self::sample`], stepping past passing nonces whose challenge is not
@@ -117,7 +129,7 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
         let mut from = 0;
         loop {
             let mut fs = self.fs.clone();
-            let nonce = fs.grind_from::<S>(bits, from).expect("a grind of nonzero bits");
+            let nonce = Self::grind_from(&mut fs, bits, from).expect("a grind of nonzero bits");
             let challenge = fs.sample();
             if usable(challenge) {
                 self.fs = fs;

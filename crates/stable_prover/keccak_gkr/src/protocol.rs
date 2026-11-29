@@ -6,9 +6,10 @@
 //!                 eq(point, (y, m)) * weights[j] * mu[i] * bit(y, j, i)
 //! ```
 
-use primitives::field::{F128, powers};
+use crate::kernels::along;
+use primitives::field::{F128, mul};
 use primitives::multilinear::eq_table;
-use verifier::keccak::{BITS, EMBED_BITS, PACK, RMFE_EMBED, along, linear_transpose};
+use verifier::keccak::{BITS, EMBED_BITS, PACK, RMFE_EMBED, linear_transpose};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Claim {
@@ -27,13 +28,15 @@ pub fn first_claim(instance: &[F128], segment: &[F128], r_lane: &[F128]) -> Clai
     Claim {
         mu: eq_table(&instance[..4]).try_into().expect("four low variables"),
         point: [&instance[4..], segment].concat(),
-        weights: (0..BITS).map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0)).collect(),
+        weights: (0..BITS)
+            .map(|j| mul(lanes[j / 64], F128::new(1 << (j % 64), 0)))
+            .collect(),
     }
 }
 
-/// The instance weights of a claim made at the polynomial point `s`: each unit vector's embedding at `s`.
-pub fn instance_weights(s: F128) -> [F128; PACK] {
-    let powers = powers(s, EMBED_BITS);
+/// The instance weights of a claim made at the polynomial point `s`, from its `powers`: each unit vector's embedding
+/// at `s`.
+pub fn instance_weights(powers: &[F128]) -> [F128; PACK] {
     std::array::from_fn(|i| {
         (0..EMBED_BITS)
             .filter(|b| RMFE_EMBED[i] >> b & 1 == 1)
@@ -46,11 +49,11 @@ pub fn instance_weights(s: F128) -> [F128; PACK] {
 /// before `chi`, `t[k] = sum_j eq(local, j) * u[j + k]` batched by `beta`, then moved through the linear map.
 pub fn next_weights(local: &[F128], beta: F128) -> Vec<F128> {
     let eq = eq_table(local);
-    let mut w = vec![F128::ZERO; BITS];
-    for j in 0..BITS {
-        w[j] += eq[j];
-        w[along(j, 1)] += beta * eq[j];
-        w[along(j, 2)] += beta.square() * eq[j];
+    let mut w = [F128::ZERO; BITS];
+    for (k, b) in [F128::ONE, beta, mul(beta, beta)].into_iter().enumerate() {
+        for j in 0..BITS {
+            w[along(j, k)] += mul(b, eq[j]);
+        }
     }
     linear_transpose(&w)
 }

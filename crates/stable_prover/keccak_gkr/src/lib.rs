@@ -63,6 +63,7 @@ impl Witness {
     /// commitment, as `crates/verifier`'s `verify_keccak` reads it. `committed` is the whole committed block, its
     /// state slots the ones this witness was built from or wrote: the openings are claims on all of it, so they fold
     /// whatever rides the spare slots (`lean_vm_core::cpu::keccak_value`).
+    #[inline(never)]
     pub fn prove(&self, ps: &mut ProverState, committed: &[F64], output: &OutputClaim) -> Openings {
         let shape = self.shape;
         assert_eq!(output.instance.len(), shape.n_log);
@@ -77,22 +78,20 @@ impl Witness {
         let r_lane = ps.sample_vec(LANE_BITS);
         let first = first_claim(&output.instance, &segment, &r_lane);
         // The last segment's output is the caller's, and the prover sends the committed ones' part.
-        let (words, committed_value) =
-            tracing::info_span!("Outputs").in_scope(|| open::output_words(shape, committed, &output.instance, &first));
+        let weights = open::word_weights(shape, &first);
+        let (words, committed_value) = open::output_words(shape, committed, &output.instance, &weights);
         if shape.segments() > 1 {
             ps.add_scalar(committed_value);
         }
 
         let mut tables = table::Tables::new(shape);
-        let mut claim = first.clone();
+        let mut claim = first;
         for step in 0..shape.depth {
-            claim =
-                tracing::info_span!("Layer", step).in_scope(|| layer::prove_layer(ps, self, step, &claim, &mut tables));
+            claim = layer::prove_layer(ps, self, step, &claim, &mut tables);
         }
         drop(tables);
 
-        let _span = tracing::info_span!("Openings").entered();
-        let outputs = (shape.segments() > 1).then(|| open::open_outputs(ps, shape, &output.instance, &first, words));
+        let outputs = (shape.segments() > 1).then(|| open::open_outputs(ps, &output.instance, words, weights));
         let inputs = open::open_inputs(ps, shape, committed, &claim);
         Openings { outputs, inputs }
     }

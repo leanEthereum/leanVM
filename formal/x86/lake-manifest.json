@@ -1,0 +1,16 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"url": "https://github.com/TomWambsgans/kraken",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "2fb5cd4e7eba6b9d154f25a06262e14f3682f0cc",
+   "name": "Kraken",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "2fb5cd4e7eba6b9d154f25a06262e14f3682f0cc",
+   "inherited": false,
+   "configFile": "lakefile.toml"}],
+ "name": "x86",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

@@ -115,11 +115,13 @@ fn parities<S: Lane>(a: &[S; STATE_LANES]) -> [S; 5] {
 /// θ's effect on each column, from the column parities `c`.
 #[inline(always)]
 fn theta<S: Lane>(c: &[S; 5]) -> [S; 5] {
-    let mut d = *c;
-    for (x, d) in d.iter_mut().enumerate() {
-        *d = S::theta_d(c[(x + 4) % 5], c[(x + 1) % 5]);
-    }
-    d
+    [
+        S::theta_d(c[4], c[1]),
+        S::theta_d(c[0], c[2]),
+        S::theta_d(c[1], c[3]),
+        S::theta_d(c[2], c[4]),
+        S::theta_d(c[3], c[0]),
+    ]
 }
 
 /// Lane `i` of `a` after θ.
@@ -175,20 +177,31 @@ fn pi_row<S: Lane>(a: &[S; STATE_LANES], d: &[S; 5], y: usize) -> [S; 5] {
 /// into the column parities `c`.
 #[inline(always)]
 fn chi_row<S: Lane>(out: &mut [S; STATE_LANES], c: &mut [S; 5], y: usize, [b0, b1, b2, b3, b4]: [S; 5], rc: u64) {
-    let mut r = [
-        S::chi(b0, b1, b2),
+    let mut r0 = S::chi(b0, b1, b2);
+    if y == 0 {
+        r0 = r0.xor(S::splat(rc));
+    }
+    // Written out, not looped: a build that does not unroll would keep a loop over the lanes.
+    let r = [
+        r0,
         S::chi(b1, b2, b3),
         S::chi(b2, b3, b4),
         S::chi(b3, b4, b0),
         S::chi(b4, b0, b1),
     ];
-    if y == 0 {
-        r[0] = r[0].xor(S::splat(rc));
-    }
-    for x in 0..5 {
-        out[5 * y + x] = r[x];
-        c[x] = if y == 0 { r[x] } else { c[x].xor(r[x]) };
-    }
+    let row: &mut [S; 5] = (&mut out[5 * y..][..5]).try_into().unwrap();
+    *row = r;
+    *c = if y == 0 {
+        r
+    } else {
+        [
+            c[0].xor(r[0]),
+            c[1].xor(r[1]),
+            c[2].xor(r[2]),
+            c[3].xor(r[3]),
+            c[4].xor(r[4]),
+        ]
+    };
 }
 
 // The x86 rounds go in pairs, one into each state.
@@ -202,30 +215,47 @@ const _: () = assert!(RC.len().is_multiple_of(2));
 /// from where π takes them, then χ, then the row is stored and folded into the next round's column parities. A row
 /// at a time keeps about sixteen values live, which fits AVX2's sixteen registers, where forming all twenty-five lanes
 /// before χ spills.
+///
+/// With `static-dispatch`, one copy per backend, out of line: a backend is then picked only where the build enables its
+/// feature, so the copy runs its instructions. Without, `dispatch!` enables the feature on the caller alone, into which
+/// the rounds must inline.
 #[cfg(target_arch = "x86_64")]
-#[inline(always)]
+#[cfg_attr(feature = "static-dispatch", inline(never))]
+#[cfg_attr(not(feature = "static-dispatch"), inline(always))]
 pub(crate) fn permute<S: Lane>(a: &mut [S; STATE_LANES]) {
-    let mut c = parities(a);
-    let mut e = *a;
-    for &[rc0, rc1] in RC.as_chunks::<2>().0 {
-        round::<S, 5>(a, &mut e, &mut c, rc0);
-        round::<S, 5>(&e, a, &mut c, rc1);
-    }
+    permute_rows(a, false);
 }
 
 /// [`permute`] where only the first row of the result is read, as a digest, a grind's lane or a challenge reads it:
-/// lanes `0..5` come out permuted, the others are left stale. The last round computes that row alone.
+/// lanes `0..5` come out permuted, the others are left stale. The last round computes that row alone, except with
+/// `static-dispatch`, where it is [`permute`]: one copy of the rounds per backend.
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
 pub(crate) fn permute_first_row<S: Lane>(a: &mut [S; STATE_LANES]) {
+    if cfg!(feature = "static-dispatch") {
+        permute(a);
+    } else {
+        permute_rows(a, true);
+    }
+}
+
+/// [`permute`], or with `first_row` [`permute_first_row`]: one source for both, each caller passing a constant.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn permute_rows<S: Lane>(a: &mut [S; STATE_LANES], first_row: bool) {
     let mut c = parities(a);
     let mut e = *a;
-    for &[rc0, rc1] in RC[..RC.len() - 2].as_chunks::<2>().0 {
+    let pairs = RC.as_chunks::<2>().0;
+    for (i, &[rc0, rc1]) in pairs.iter().enumerate() {
         round::<S, 5>(a, &mut e, &mut c, rc0);
+        if first_row && i == pairs.len() - 1 {
+            break;
+        }
         round::<S, 5>(&e, a, &mut c, rc1);
     }
-    round::<S, 5>(a, &mut e, &mut c, RC[RC.len() - 2]);
-    round::<S, 1>(&e, a, &mut c, RC[RC.len() - 1]);
+    if first_row {
+        round::<S, 1>(&e, a, &mut c, RC[RC.len() - 1]);
+    }
 }
 
 /// One round from `a` into the first `ROWS` rows of `out`, `c` holding the column parities of `a` on entry and, for a
@@ -311,7 +341,8 @@ impl Lane for u64 {
     }
 }
 
-/// Whether the CPU runs target feature `$f`: the OS's answer with `std`, else whether the build enables it.
+/// Whether the CPU runs target feature `$f`: the OS's answer with `std` (unless `static-dispatch`), else whether the
+/// build enables it.
 #[cfg(any(
     all(target_arch = "x86_64", target_feature = "sse2"),
     all(target_arch = "aarch64", target_endian = "little", target_feature = "neon")
@@ -319,8 +350,12 @@ impl Lane for u64 {
 macro_rules! cpu_has {
     ($f:tt) => {
         cfg_select! {
-            all(feature = "std", target_arch = "x86_64") => std::arch::is_x86_feature_detected!($f),
-            all(feature = "std", target_arch = "aarch64") => std::arch::is_aarch64_feature_detected!($f),
+            all(feature = "std", not(feature = "static-dispatch"), target_arch = "x86_64") => {
+                std::arch::is_x86_feature_detected!($f)
+            }
+            all(feature = "std", not(feature = "static-dispatch"), target_arch = "aarch64") => {
+                std::arch::is_aarch64_feature_detected!($f)
+            }
             _ => cfg!(target_feature = $f),
         }
     };

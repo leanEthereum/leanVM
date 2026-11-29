@@ -124,10 +124,8 @@ fn hints_header(module: &str, about: &str, imports: &str) -> String {
 pub fn data_files() -> Vec<File> {
     let g = guest();
     let main_frame = g.main_frame;
-    let mut pcs: Vec<(&u32, &Vec<RHint>)> = g.hints.iter().collect();
-    pcs.sort_by_key(|(pc, _)| **pc);
-    let entries: Vec<(u64, String)> = (pcs.into_iter())
-        .map(|(&pc, hs)| {
+    let entries: Vec<(u64, String)> = (g.hints.iter())
+        .map(|&(pc, ref hs)| {
             let hs: Vec<String> = hs.iter().filter_map(hint_lean).collect();
             (u64::from(pc), format!("({pc}, [{}])", hs.join(", ")))
         })

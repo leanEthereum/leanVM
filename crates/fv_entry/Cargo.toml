@@ -1,0 +1,28 @@
+[package]
+name = "fv_entry"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The stable prover's aggregation as one function from bytes to bytes, for the proofs about its x86 binary"
+
+[dependencies]
+# Without the compiler: the guest is an input.
+aggregation = { path = "../aggregation", default-features = false }
+isa.workspace = true
+verifier.workspace = true
+lean_xmss.workspace = true
+lean_sphincs.workspace = true
+stable_lean_vm_core = { path = "../stable_prover/lean_vm_core" }
+# Every span compiled out, and Keccak's backend fixed by the target: the binary the proofs are about.
+tracing = { workspace = true, features = ["max_level_off"] }
+keccak256 = { workspace = true, features = ["static-dispatch"] }
+
+[dev-dependencies]
+aggregation = { workspace = true, features = ["signers-cache"] }
+
+[lints]
+workspace = true
+
+# Named only for their features.
+[package.metadata.cargo-machete]
+ignored = ["tracing", "keccak256"]

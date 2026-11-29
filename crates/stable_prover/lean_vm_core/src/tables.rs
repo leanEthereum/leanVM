@@ -1,7 +1,7 @@
-//! Per-instruction tables (`doc/leanvm/body/07-instruction-tables.tex`). Each opcode is one `Table` impl that declares,
-//! in one place, its committed columns, how to fill them from the trace, its bus
+//! Per-instruction tables (`doc/leanvm/body/07-instruction-tables.tex`). Each opcode's section declares, in one
+//! place, its committed columns, how to fill them from the trace, its bus
 //! interactions (flushes), the read-count columns that feed the count channel,
-//! and its degree-2 constraint. Column indices here are *local* (`0..n_committed_columns`);
+//! and its degree-2 constraint; `Table` names them. Column indices here are *local* (`0..n_committed_columns`);
 //! `cpu` offsets them by the verifier's `GLOBAL_COLUMN_BASES` to global witness columns.
 //!
 //! Columns are `K`-valued (`F64`). The pc/fp, operands, counts, opcodes and
@@ -15,9 +15,10 @@
 //! identities to the table sumcheck as a degree-2 form (`Table::constraint`).
 
 use crate::constraints::Form;
-use crate::cpu::{Drow, Jrow, Krow, Memory, Op, Srow, Trace};
+use crate::cpu::{Memory, Op, Trace, row_len};
 use crate::leaf::Coord::{self, Col, Const, GCol, Prod};
 use primitives::field::{F64, F128, mul_by_g};
+use primitives::hash::STATE_LANES;
 use std::ops::Range;
 use verifier::layout::TABLE_WIDTHS;
 
@@ -25,19 +26,13 @@ use verifier::layout::TABLE_WIDTHS;
 //
 // Every identity is `K`-valued, like the columns it reads and like the bus
 // coordinates (§sec:air). A relation between machine words is therefore written out
-// lane by lane, with the tower multiplication unrolled by hand ([`TOWER_LANES`]),
+// lane by lane, with the tower multiplication unrolled by hand (`MUL`'s result),
 // rather than assembled into one `E` equation.
-
-/// The tower product `x·y` in `E = K[y]/(y²+x·y+1)` as two lane sums: lane `i` is
-/// `Σ g^e·x_j·y_k` over `(j, k, e)` in `TOWER_LANES[i]`, so `c0 = x0y0 + x1y1` and
-/// `c1 = x0y1 + x1y0 + g·x1y1`; written once here for `MUL`'s result coordinate
-/// ([`arith_result`]) and the test that pins it against the field.
-const TOWER_LANES: [&[(usize, usize, u32)]; 2] = [&[(0, 0, 0), (1, 1, 0)], &[(0, 1, 0), (1, 0, 0), (1, 1, 1)]];
 
 // ---- shared bus vocabulary ---------------------------------------------------
 
-/// `g^k` at compile time (`g = x`, so repeated `mul_by_g` from `g^0 = 1`).
-const fn g_pow(k: usize) -> F64 {
+/// `g^k` by repeated `mul_by_g` from `g^0 = 1` (`g = x`): at compile time, or for a small `k`.
+pub(crate) const fn g_pow(k: usize) -> F64 {
     let mut acc = F64::ONE;
     let mut i = 0;
     while i < k {
@@ -58,258 +53,322 @@ pub(crate) const OP_DEREF: F64 = g_pow(verifier::layout::OP_DEREF);
 pub(crate) const OP_JUMP: F64 = g_pow(verifier::layout::OP_JUMP);
 pub(crate) const OP_KECCAK: F64 = g_pow(verifier::layout::OP_KECCAK);
 
-// ---- flush builder -----------------------------------------------------------
+// ---- flushes -----------------------------------------------------------------
 
-/// Collects a table's push/pull bus interactions in *local* column indices. The
-/// push/pull of a memory-checked entry differ only by one coordinate carrying the
-/// post-increment `g·count` (`GCol`) instead of the pre-increment (`Col`); these
-/// helpers encode that pairing so each table reads declaratively.
-pub(crate) struct FlushBuilder {
-    pub(crate) push: Vec<Vec<Coord>>,
-    pub(crate) pull: Vec<Vec<Coord>>,
+/// A [`Coord`] of a table's in a static declaration.
+#[derive(Clone, Copy)]
+enum C {
+    K(F64),
+    Col(usize),
+    G(usize, u32),
+    P(usize, usize, u32),
+    S(&'static [C]),
 }
 
-impl FlushBuilder {
-    pub(crate) fn new() -> Self {
-        Self {
-            push: Vec::new(),
-            pull: Vec::new(),
+impl C {
+    /// The coordinate, its columns offset by `base`.
+    fn coord(self, base: usize) -> Coord {
+        match self {
+            C::K(v) => Const(v),
+            C::Col(i) => Col(base + i),
+            C::G(i, k) => GCol(base + i, k),
+            C::P(i, j, k) => Prod(base + i, base + j, k),
+            C::S(cs) => Coord::Sum(cs.iter().map(|c| c.coord(base)).collect()),
         }
     }
+}
 
-    fn pair(&mut self, push: Vec<Coord>, pull: Vec<Coord>) {
-        self.push.push(push);
-        self.pull.push(pull);
+/// A table's bus interaction, declared in its local columns, `pc` and `fp` columns 0 and 1: the push's tuple, its
+/// first `len` slots, and the pull's, which is the push's but in the two slots `pull` sets (a memory-checked entry's
+/// post-increment `g·count` is the pre-increment `count` on the pull).
+#[derive(Clone, Copy)]
+struct Flush {
+    push: [C; 1 << verifier::layout::BUS_BITS],
+    len: usize,
+    pull: [(usize, C); 2],
+}
+
+const fn flush(tuple: &[C], pull: [(usize, C); 2]) -> Flush {
+    let mut push = [ZERO; 1 << verifier::layout::BUS_BITS];
+    let mut i = 0;
+    while i < tuple.len() {
+        push[i] = tuple[i];
+        i += 1;
     }
-
-    /// Fall-through state step: the next pc is `g·pc`, fp unchanged.
-    pub(crate) fn state_step(&mut self, pc: usize, fp: usize) {
-        self.pair(
-            vec![Const(SEP_STATE), GCol(pc, 1), Col(fp)],
-            vec![Const(SEP_STATE), Col(pc), Col(fp)],
-        );
-    }
-
-    /// Explicit state transition (JUMP): push the next state, which the row
-    /// derives from its columns rather than committing, and pull `(pc, fp)`.
-    pub(crate) fn state_derived(&mut self, pc: usize, fp: usize, npc: Coord, nfp: Coord) {
-        self.pair(
-            vec![Const(SEP_STATE), npc, nfp],
-            vec![Const(SEP_STATE), Col(pc), Col(fp)],
-        );
-    }
-
-    /// Bytecode read at `pc`: the program tuple (opcode + twelve operand slots),
-    /// with the per-pc execution count advanced by ×g on the push side.
-    pub(crate) fn bytecode(&mut self, pc: usize, count: usize, opcode: F64, operands: &[Coord]) {
-        let mut push = vec![Const(SEP_BYTECODE), Col(pc), GCol(count, 1), Const(opcode)];
-        let mut pull = vec![Const(SEP_BYTECODE), Col(pc), Col(count), Const(opcode)];
-        push.extend_from_slice(operands);
-        pull.extend_from_slice(operands);
-        self.pair(push, pull);
-    }
-
-    /// The shape every memory interaction shares: the word at `addr` carried as
-    /// two value coordinates, with the cell's access count advanced by ×g on the
-    /// push side. A value the row derives rather than commits (an `XOR`/`MUL`
-    /// result, a `DEREF` store) is passed here as its form: the cell then holds
-    /// whatever the form says, with no value column and no identity to tie one
-    /// (§sec:m3).
-    pub(crate) fn memory_coords(&mut self, addr: Coord, count: usize, vals: [Coord; 2]) {
-        self.memory_pushing(GCol(count, 1), addr, count, vals);
-    }
-
-    /// [`Self::memory_coords`] when the column `flag` is 1. The push's counter is `count·(1 + flag·(g + 1))`:
-    /// `g·count` at 1, and the pull's `count` at 0, so the pair cancels and touches no cell.
-    pub(crate) fn memory_coords_if(&mut self, flag: usize, addr: Coord, count: usize, vals: [Coord; 2]) {
-        let counter = Coord::Sum(vec![Col(count), Prod(flag, count, 1), Prod(flag, count, 0)]);
-        self.memory_pushing(counter, addr, count, vals);
-    }
-
-    fn memory_pushing(&mut self, counter: Coord, addr: Coord, count: usize, vals: [Coord; 2]) {
-        let mut push = vec![Const(SEP_MEM), addr.clone(), counter];
-        let mut pull = vec![Const(SEP_MEM), addr, Col(count)];
-        push.extend_from_slice(&vals);
-        pull.extend(vals);
-        self.pair(push, pull);
-    }
-
-    /// Memory access: read the two-limb word at `addr`.
-    pub(crate) fn memory(&mut self, addr: Coord, count: usize, val0: usize, val1: usize) {
-        self.memory_coords(addr, count, [Col(val0), Col(val1)]);
-    }
-
-    /// Memory read of a K-valued word: the high limb is literal zero. Used where
-    /// the word is carried by a single K column (e.g. the DEREF pointer). Sound
-    /// because the bus balances only if the stored value's high lane is likewise 0.
-    pub(crate) fn memory_k(&mut self, addr: Coord, count: usize, val: usize) {
-        self.memory_coords(addr, count, [Col(val), Const(F64::ZERO)]);
+    Flush {
+        push,
+        len: tuple.len(),
+        pull,
     }
 }
+
+/// Fall-through state step: the next pc is `g·pc`, fp unchanged.
+const STEP: Flush = flush(&[C::K(SEP_STATE), C::G(0, 1), C::Col(1)], [(1, C::Col(0)); 2]);
+
+/// Explicit state transition (JUMP): push the next state, which the row derives from its columns rather than
+/// committing, and pull `(pc, fp)`.
+const fn derived(npc: C, nfp: C) -> Flush {
+    flush(&[C::K(SEP_STATE), npc, nfp], [(1, C::Col(0)), (2, C::Col(1))])
+}
+
+/// Bytecode read at `pc`: the program tuple (opcode and operand slots), with the per-pc execution count, column
+/// `count`, advanced by ×g on the push side.
+const fn code(count: usize, opcode: F64, operands: &[C]) -> Flush {
+    let mut tuple = [ZERO; 1 << verifier::layout::BUS_BITS];
+    (tuple[0], tuple[1], tuple[2], tuple[3]) = (C::K(SEP_BYTECODE), C::Col(0), C::G(count, 1), C::K(opcode));
+    let mut i = 0;
+    while i < operands.len() {
+        tuple[OPERAND_SLOT + i] = operands[i];
+        i += 1;
+    }
+    flush(tuple.split_at(OPERAND_SLOT + operands.len()).0, [(2, C::Col(count)); 2])
+}
+
+/// The shape every memory interaction shares: the word at `addr` carried as two value coordinates, with the cell's
+/// access count advanced by ×g on the push side. A value the row derives rather than commits (an `XOR`/`MUL` result, a
+/// `DEREF` store) is passed here as its form: the cell then holds whatever the form says, with no value column and no
+/// identity to tie one (§sec:m3).
+const fn mem(addr: C, count: usize, [lo, hi]: [C; 2]) -> Flush {
+    flush(&[C::K(SEP_MEM), addr, C::G(count, 1), lo, hi], [(2, C::Col(count)); 2])
+}
+
+/// A literal zero: an unused bytecode slot, or the high limb of a `K`-valued word, which the bus then forces the
+/// stored word's to be.
+const ZERO: C = C::K(F64::ZERO);
 
 // ---- fill context ------------------------------------------------------------
 
 /// Inputs a table needs to fill its columns: the trace rows, the final memory
-/// image (for read values), and `g^0..` for O(1) address/operand lookups.
+/// image (for read values), `g^0..` for O(1) address lookups, and the program.
 pub(crate) struct FillCtx<'a> {
     pub(crate) trace: &'a Trace,
     pub(crate) mem: &'a Memory,
     pub(crate) gpow: &'a [F64],
-    pub(crate) prog: &'a [Op],
-    /// This table's height `2^tau`, the length of every window in `out`. Rows past the
-    /// trace's are padding rows, each holding `padding` ([`Table::padding`]).
-    height: usize,
-    padding: Vec<F64>,
+    pub(crate) program: &'a isa::Program,
 }
 
-impl<'a> FillCtx<'a> {
-    pub(crate) fn new(
-        trace: &'a Trace,
-        mem: &'a Memory,
-        gpow: &'a [F64],
-        prog: &'a [Op],
-        height: usize,
-        padding: Vec<F64>,
-    ) -> Self {
-        Self {
-            trace,
-            mem,
-            gpow,
-            prog,
-            height,
-            padding,
-        }
-    }
-
-    fn g_at(&self, i: u32) -> F64 {
-        self.gpow[i as usize]
-    }
-
-    /// The three frame offsets of an `XOR`/`MUL` row. A row records
-    /// only its `(pc, fp)`; the operands are the instruction's, so they are read
-    /// back from the bytecode rather than copied into every row (`cpu::trace`).
-    fn ternary_operands(&self, pc: u32) -> (u32, u32, u32) {
-        match self.prog[pc as usize] {
-            Op::Xor { a, b, c } | Op::Mul { a, b, c } => (a, b, c),
-            op => unreachable!("a three-operand row's pc {pc} holds {op:?}"),
-        }
-    }
-
-    /// Write local column `at`: `f` over the trace rows, then its padding value to the
-    /// end of the window.
-    fn col<R: Sync>(&self, out: &mut [&mut [F64]], rows: &[R], at: usize, f: impl Fn(&R) -> F64 + Sync) {
-        self.cols(out, rows, at, |r| [f(r)]);
-    }
-
-    /// Write the `N` local columns at `at..at + N` from one closure per row, so that columns fed by the same read
-    /// fill together.
-    fn cols<const N: usize, R: Sync>(
-        &self,
-        out: &mut [&mut [F64]],
-        rows: &[R],
-        at: usize,
-        f: impl Fn(&R) -> [F64; N] + Sync,
-    ) {
-        self.cols_at(out, rows.len(), at, |i| f(&rows[i]));
-    }
-
-    /// [`Self::cols`] over row indices, for values held in a side buffer rather
-    /// than read off the row.
-    fn cols_at<const N: usize>(
-        &self,
-        out: &mut [&mut [F64]],
-        n_rows: usize,
-        at: usize,
-        f: impl Fn(usize) -> [F64; N] + Sync,
-    ) {
+impl FillCtx<'_> {
+    /// Fill `table`'s columns from the trace: `out[i]` is local column `i`'s window of `height` rows, those past the
+    /// trace's padding rows ([`Table::padding`]), but for `KECCAK`'s input lanes, which are `q_keccak`'s and have no
+    /// window here. `outputs` are the `KECCAK` rows' output lanes ([`keccak_outputs`]).
+    pub(crate) fn fill(&self, table: Table, height: usize, out: &mut [&mut [F64]], outputs: &[[u64; STATE_LANES]]) {
         /// Rows per task.
         const CHUNK: usize = 1 << 12;
-        /// Rows staged at a time. A row's values go to `N` windows a power of two apart, which share cache sets, so
-        /// they are written a column's run at a time rather than a row at a time.
+        /// Rows staged at a time. A row's values go to windows a power of two apart, which share cache sets, so they
+        /// are written a column's run at a time rather than a row at a time.
         const STAGE: usize = 64;
-        assert!(n_rows <= self.height, "a table's rows must fit its cube");
-        let padding: [F64; N] = std::array::from_fn(|k| self.padding[at + k]);
-        let window: &mut [&mut [F64]; N] = (&mut out[at..at + N]).try_into().unwrap();
-        let columns = window.each_mut().map(|column| {
-            assert_eq!(column.len(), self.height, "a column's window is the table's height");
-            &mut **column
-        });
-        // All `N` columns in one pass, each row's values computed once.
-        parallel::map_reduce_chunks_mut(
-            columns,
-            [CHUNK; N],
-            || (),
-            |_, task, mut chunks| {
-                for start in (0..chunks[0].len()).step_by(STAGE) {
-                    let len = STAGE.min(chunks[0].len() - start);
-                    let mut staged = [[F64::ZERO; N]; STAGE];
-                    for (i, values) in staged[..len].iter_mut().enumerate() {
-                        let row = task * CHUNK + start + i;
-                        *values = if row < n_rows { f(row) } else { padding };
-                    }
-                    for (k, column) in chunks.iter_mut().enumerate() {
-                        for (slot, values) in column[start..start + len].iter_mut().zip(&staged) {
-                            *slot = values[k];
-                        }
+        let skip = if table == Table::Keccak {
+            keccakt::V_IN..keccakt::V_OUT
+        } else {
+            0..0
+        };
+        let padding = table.padding();
+        let n_rows = self.trace.row_counts()[table as usize];
+        assert!(n_rows <= height, "a table's rows must fit its cube");
+        let width = out.len() - skip.len();
+        let (head, rest) = out.split_at_mut(skip.start);
+        // Every column's chunk for each task, split up front, so that the tasks write disjoint slices.
+        let mut tasks: Vec<Vec<&mut [F64]>> = (0..height.div_ceil(CHUNK)).map(|_| Vec::with_capacity(width)).collect();
+        for column in head.iter_mut().chain(&mut rest[skip.len()..]) {
+            assert_eq!(column.len(), height, "a column's window is the table's height");
+            for (task, chunk) in tasks.iter_mut().zip(column.chunks_mut(CHUNK)) {
+                task.push(chunk);
+            }
+        }
+        // All the columns in one pass, each row's values computed once.
+        parallel::chunks_mut(&mut tasks, 1, |task, chunks| {
+            let chunks = &mut chunks[0];
+            let mut staged = vec![F64::ZERO; STAGE * width];
+            for stage in 0..chunks[0].len().div_ceil(STAGE) {
+                let start = stage * STAGE;
+                let len = STAGE.min(chunks[0].len() - start);
+                for (i, values) in staged.chunks_mut(width).take(len).enumerate() {
+                    let row = task * CHUNK + start + i;
+                    if row < n_rows {
+                        self.row(table, outputs, row, values);
+                    } else {
+                        let (head, tail) = values.split_at_mut(skip.start);
+                        head.copy_from_slice(&padding[..skip.start]);
+                        tail.copy_from_slice(&padding[skip.end..]);
                     }
                 }
-            },
-            |_, _| (),
-        );
+                for (k, column) in chunks.iter_mut().enumerate() {
+                    for (slot, values) in column[start..start + len].iter_mut().zip(staged.chunks(width)) {
+                        *slot = values[k];
+                    }
+                }
+            }
+        });
     }
 
-    /// The two `K`-lanes of the 128-bit word in memory cell `addr`.
-    fn limbs(&self, addr: u32) -> [F64; 2] {
-        self.mem.word(addr as usize).to_limbs().map(F64)
+    /// The values of row `i`'s columns ([`Self::fill`]'s), `outputs` being `KECCAK`'s permutations.
+    fn row(&self, table: Table, outputs: &[[u64; STATE_LANES]], i: usize, v: &mut [F64]) {
+        let r = &self.trace.rows[table as usize][row_len(table) * i..][..row_len(table)];
+        let (pc, fp) = (r[0], r[1]);
+        let g = |k: u32| self.gpow[k as usize];
+        (v[0], v[1]) = (g(pc), g(fp));
+        // The operands are the instruction's bytecode tuple's, which the stacked bytecode holds: they are read back
+        // rather than copied into every row (`cpu::trace`).
+        for (j, slot) in v[table.operands()].iter_mut().enumerate() {
+            *slot = F64(self.program.stacked_bytecode()[(OPERAND_SLOT + j) * self.program.prog.len() + pc as usize]);
+        }
+        // `KECCAK`'s input lanes, before its counts, have no window here.
+        let counts = table.count_columns();
+        let skip = if table == Table::Keccak { STATE_LANES } else { 0 };
+        for (slot, &k) in v[counts.start - skip..counts.end - skip].iter_mut().zip(&r[2..]) {
+            *slot = g(k);
+        }
+        let word = |cell: u32| self.mem.word(cell as usize);
+        let op = &self.program.prog[pc as usize];
+        match table {
+            Table::Set => {}
+            Table::Keccak => {
+                use keccakt::*;
+                let k = KeccakOp::of(op);
+                let (cell, high) = FREE_LIMB[usize::from(k.in_odd)];
+                let free = word(k.cell(fp, cell));
+                v[FREE] = F64(if high { free.c1 } else { free.c0 });
+                for (slot, &w) in v[V_IN..V_IN + STATE_LANES].iter_mut().zip(&outputs[i]) {
+                    *slot = F64(w);
+                }
+            }
+            _ => {
+                let offsets = match *op {
+                    Op::Xor { a, b, c } | Op::Mul { a, b, c } => [a, b, c],
+                    Op::Deref { o1, o2, o3, .. } => [o1, o2, o3],
+                    Op::Jump { oc, od, of } => [oc, od, of],
+                    op => unreachable!("a row's pc {pc} holds {op:?}"),
+                };
+                // The words read, `(operand, column, both limbs)`: a `K`-valued one commits its low limb alone.
+                let reads: &[(usize, usize, bool)] = match table {
+                    Table::Deref => &[(0, deref::P, false), (2, deref::V3_LO, true)],
+                    Table::Jump => &[(0, jump::V_COND, false), (1, jump::V_PC, false), (2, jump::V_FP, false)],
+                    _ => &[(0, arith::VA_LO, true), (1, arith::VB_LO, true)],
+                };
+                for &(k, col, both) in reads {
+                    let w = word(fp + offsets[k]);
+                    v[col] = F64(w.c0);
+                    if both {
+                        v[col + 1] = F64(w.c1);
+                    }
+                }
+                if table == Table::Jump {
+                    // The is-nonzero witness `w = c⁻¹` (0 where c = 0) and the taken indicator `b = [c ≠ 0]`. The
+                    // conditions lie in K, a subfield, so the inversion runs in K.
+                    let cond = v[jump::V_COND];
+                    (v[jump::W], v[jump::B]) = (cond.inv(), F64(u64::from(!cond.is_zero())));
+                }
+            }
+        }
     }
 }
 
-// ---- the trait ---------------------------------------------------------------
+/// Where a bytecode tuple's operands start: after its tag, pc, read count and opcode ([`code`]).
+const OPERAND_SLOT: usize = 4;
 
-/// One instruction table. Indices in [`flushes`](Table::flushes) and
-/// [`count_columns`](Table::count_columns) are local to this table.
-pub(crate) trait Table: Sync {
-    /// Number of committed columns (local indices `0..n_committed_columns`).
-    fn n_committed_columns(&self) -> usize;
-    /// Local indices of this table's read-count columns, one contiguous run: the `g^{count}` of each accessed cell
-    /// (and the pc), each of which gets its own single-column count bus block.
-    fn count_columns(&self) -> Range<usize>;
-    /// The row a padding row holds, past the rows the program executed (§sec:e2e-pad): public, and satisfying the
-    /// table's constraint. All zeros by default.
-    fn padding(&self) -> Vec<F64> {
-        vec![F64::ZERO; self.n_committed_columns()]
-    }
-    /// How many identities [`constraint`](Table::constraint) folds, the length of this table's range of `xi`-powers
-    /// (§sec:air). None but for `JUMP`: a value that rides the bus as a coordinate needs no identity (§sec:m3).
-    fn n_constraints(&self) -> usize {
-        0
-    }
-    /// The table's identities as one degree-2 form over its local columns, identity `i` weighted by `pows[i]`, this
-    /// table's [`n_constraints`](Table::n_constraints) `xi`-powers. It vanishes on every valid row (§sec:air).
-    fn constraint(&self, pows: &[F128]) -> Form {
-        assert!(pows.is_empty(), "a table with constraints must state them");
-        Form::new(self.n_committed_columns())
-    }
-    /// Declare the table's bus interactions.
-    fn flushes(&self, f: &mut FlushBuilder);
-    /// Fill this table's columns from the trace: `out[i]` is local column `i`'s window, at its padded length, written
-    /// in full by `FillCtx::col` / `FillCtx::cols`.
-    fn fill(&self, ctx: &FillCtx, out: &mut [&mut [F64]]);
-}
+// ---- the tables --------------------------------------------------------------
 
 /// The tables in fixed order `[XOR, MUL, SET, DEREF, JUMP, KECCAK]`, the
 /// order of `row_counts` / `taus` throughout `cpu`.
 pub use verifier::layout::N_TABLES;
 
-pub(crate) fn tables() -> [&'static dyn Table; N_TABLES] {
+/// One instruction table. Indices in [`flushes`](Table::flushes) and
+/// [`count_columns`](Table::count_columns) are local to this table.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Table {
+    Xor,
+    Mul,
+    Set,
+    Deref,
+    Jump,
+    Keccak,
+}
+
+pub(crate) fn tables() -> [Table; N_TABLES] {
     [
-        &Arith { is_xor: true },
-        &Arith { is_xor: false },
-        &SetTable,
-        &DerefTable,
-        &JumpTable,
-        &KeccakTable,
+        Table::Xor,
+        Table::Mul,
+        Table::Set,
+        Table::Deref,
+        Table::Jump,
+        Table::Keccak,
     ]
+}
+
+impl Table {
+    /// Number of committed columns (local indices `0..n_committed_columns`).
+    pub(crate) fn n_committed_columns(self) -> usize {
+        TABLE_WIDTHS[self as usize]
+    }
+
+    /// Local indices of this table's read-count columns, one contiguous run: the `g^{count}` of each accessed cell
+    /// (and the pc), each of which gets its own single-column count bus block.
+    pub(crate) fn count_columns(self) -> Range<usize> {
+        match self {
+            Table::Xor | Table::Mul => arith::RA..arith::RBC + 1,
+            Table::Set => set::R..set::RBC + 1,
+            Table::Deref => deref::R1..deref::RBC + 1,
+            Table::Jump => jump::RC..jump::RBC + 1,
+            Table::Keccak => keccakt::R0..keccakt::RBC + 1,
+        }
+    }
+
+    /// Local indices of this table's operand columns, from 2: its bytecode tuple's operands, in slot order.
+    pub(crate) fn operands(self) -> Range<usize> {
+        match self {
+            Table::Xor | Table::Mul => arith::OA..arith::OC + 1,
+            Table::Set => set::O..set::K_HI + 1,
+            Table::Deref => deref::O1..deref::FFP + 1,
+            Table::Jump => jump::OC..jump::OF + 1,
+            Table::Keccak => keccakt::O_M0..keccakt::OUT_ALL + 1,
+        }
+    }
+
+    /// The row a padding row holds, past the rows the program executed (§sec:e2e-pad): public, and satisfying the
+    /// table's constraint. All zeros but for `KECCAK` ([`keccak_padding`]).
+    #[inline(never)]
+    pub(crate) fn padding(self) -> Vec<F64> {
+        match self {
+            Table::Keccak => keccak_padding(),
+            _ => vec![F64::ZERO; self.n_committed_columns()],
+        }
+    }
+
+    /// How many identities [`constraint`](Table::constraint) folds, the length of this table's range of `xi`-powers
+    /// (§sec:air). None but for `JUMP`'s two: a value that rides the bus as a coordinate needs no identity (§sec:m3).
+    pub(crate) fn n_constraints(self) -> usize {
+        if self == Table::Jump { 2 } else { 0 }
+    }
+
+    /// The table's identities as one degree-2 form over its local columns, identity `i` weighted by `pows[i]`, this
+    /// table's [`n_constraints`](Table::n_constraints) `xi`-powers. It vanishes on every valid row (§sec:air).
+    pub(crate) fn constraint(self, pows: &[F128]) -> Form {
+        assert_eq!(pows.len(), self.n_constraints(), "one power per identity");
+        match self {
+            Table::Jump => jump_constraint(pows),
+            _ => Form::default(),
+        }
+    }
+
+    /// The table's bus interactions, their push tuples and their pull tuples, local column 0 being column `base`.
+    pub(crate) fn flushes(self, base: usize) -> [Vec<Vec<Coord>>; 2] {
+        let flushes = if self == Table::Keccak {
+            &KECCAK_FLUSHES
+        } else {
+            [XOR, MUL, SET, DEREF, JUMP][self as usize]
+        };
+        let coords = |tuple: &[C]| tuple.iter().map(|c| c.coord(base)).collect::<Vec<_>>();
+        let (mut push, mut pull) = (Vec::new(), Vec::new());
+        for flush in flushes {
+            let mut pulled = flush.push;
+            for (at, c) in flush.pull {
+                pulled[at] = c;
+            }
+            push.push(coords(&flush.push[..flush.len]));
+            pull.push(coords(&pulled[..flush.len]));
+        }
+        [push, pull]
+    }
 }
 
 /// Each table's least log height: 0, but the Keccak reduction's block of steps for `KECCAK`.
@@ -398,18 +457,8 @@ const fn free_limb(odd: bool) -> (usize, bool) {
 
 // ---- XOR / MUL ---------------------------------------------------------------
 
-/// `XOR` and `MUL_NATIVE` share their column layout, flushes, and fill; they
-/// differ only in the opcode tag and in how the destination cell's value rides
-/// the bus (`v_A + v_B` for `XOR`, `v_A·v_B` in `E = K[y]/(y²+x·y+1)` for `MUL`).
-/// Neither commits that value and neither has an identity: the destination's
-/// memory flush carries the result as a degree-≤2 coordinate over the operand
-/// lanes, so bus balance is the assertion (§sec:m3).
-struct Arith {
-    is_xor: bool,
-}
-
 mod arith {
-    pub const PC: usize = 0;
+    // Column 0 is `pc`.
     pub const FP: usize = 1;
     pub const OA: usize = 2;
     pub const OB: usize = 3;
@@ -428,63 +477,46 @@ mod arith {
     pub const N: usize = 13;
 }
 
-/// The result word's two K-lanes as forms over the operand lanes. For `XOR`
-/// that is the lane-wise sum; for `MUL` it is the tower product, unrolled through
-/// [`TOWER_LANES`].
-fn arith_result(is_xor: bool) -> [Coord; 2] {
+/// `XOR` and `MUL` share their column layout, flushes, and fill; they
+/// differ only in the opcode tag and in how the destination cell's value rides
+/// the bus (`v_A + v_B` for `XOR`, `v_A·v_B` in `E = K[y]/(y²+x·y+1)` for `MUL`).
+/// Neither commits that value and neither has an identity: the destination's
+/// memory flush carries the result as a degree-≤2 coordinate over the operand
+/// lanes, so bus balance is the assertion (§sec:m3).
+const fn arith(opcode: F64, result: [C; 2]) -> [Flush; 5] {
     use arith::*;
-    if is_xor {
-        return [
-            Coord::Sum(vec![Col(VA_LO), Col(VB_LO)]),
-            Coord::Sum(vec![Col(VA_HI), Col(VB_HI)]),
-        ];
-    }
-    let (a, b) = ([VA_LO, VA_HI], [VB_LO, VB_HI]);
-    let lane = |i: usize| Coord::Sum(TOWER_LANES[i].iter().map(|&(j, k, e)| Prod(a[j], b[k], e)).collect());
-    [lane(0), lane(1)]
+    [
+        STEP,
+        code(RBC, opcode, &[C::Col(OA), C::Col(OB), C::Col(OC), ZERO, ZERO]),
+        mem(C::P(FP, OA, 0), RA, [C::Col(VA_LO), C::Col(VA_HI)]),
+        mem(C::P(FP, OB, 0), RB, [C::Col(VB_LO), C::Col(VB_HI)]),
+        mem(C::P(FP, OC, 0), RC, result),
+    ]
 }
 
-impl Table for Arith {
-    fn n_committed_columns(&self) -> usize {
-        arith::N
-    }
-    fn count_columns(&self) -> Range<usize> {
-        arith::RA..arith::RBC + 1
-    }
-    fn flushes(&self, f: &mut FlushBuilder) {
-        use arith::*;
-        f.state_step(PC, FP);
-        f.bytecode(
-            PC,
-            RBC,
-            if self.is_xor { OP_XOR } else { OP_MUL },
-            &[Col(OA), Col(OB), Col(OC), Const(F64::ZERO), Const(F64::ZERO)],
-        );
-        f.memory(Prod(FP, OA, 0), RA, VA_LO, VA_HI);
-        f.memory(Prod(FP, OB, 0), RB, VB_LO, VB_HI);
-        f.memory_coords(Prod(FP, OC, 0), RC, arith_result(self.is_xor));
-    }
-    fn fill(&self, ctx: &FillCtx, out: &mut [&mut [F64]]) {
-        use arith::*;
-        let rows = if self.is_xor { &ctx.trace.xor } else { &ctx.trace.mul };
-        ctx.col(out, rows, PC, |r| ctx.g_at(r.pc));
-        ctx.col(out, rows, FP, |r| ctx.g_at(r.fp));
-        ctx.cols(out, rows, OA, |r| {
-            let (a, b, c) = ctx.ternary_operands(r.pc);
-            let (va, vb) = (ctx.limbs(r.fp + a), ctx.limbs(r.fp + b));
-            [ctx.g_at(a), ctx.g_at(b), ctx.g_at(c), va[0], va[1], vb[0], vb[1]]
-        });
-        ctx.cols(out, rows, RA, |r| [r.ra, r.rb, r.rc].map(|k| ctx.g_at(k)));
-        ctx.col(out, rows, RBC, |r| ctx.g_at(r.bytecode_read));
-    }
-}
+/// `XOR`'s result is the lane-wise sum.
+const XOR: &[Flush] = &arith(
+    OP_XOR,
+    [
+        C::S(&[C::Col(arith::VA_LO), C::Col(arith::VB_LO)]),
+        C::S(&[C::Col(arith::VA_HI), C::Col(arith::VB_HI)]),
+    ],
+);
+
+/// `MUL`'s result is the tower product: `c0 = x0y0 + x1y1` and `c1 = x0y1 + x1y0 + g·x1y1`.
+const MUL: &[Flush] = &arith(OP_MUL, MUL_RESULT);
+const MUL_RESULT: [C; 2] = {
+    use arith::*;
+    [
+        C::S(&[C::P(VA_LO, VB_LO, 0), C::P(VA_HI, VB_HI, 0)]),
+        C::S(&[C::P(VA_LO, VB_HI, 0), C::P(VA_HI, VB_LO, 0), C::P(VA_HI, VB_HI, 1)]),
+    ]
+};
 
 // ---- SET ---------------------------------------------------------------------
 
-struct SetTable;
-
 mod set {
-    pub const PC: usize = 0;
+    // Column 0 is `pc`.
     pub const FP: usize = 1;
     pub const O: usize = 2;
     // The stored immediate's two K-limbs ride the bytecode's spare slots.
@@ -495,50 +527,18 @@ mod set {
     pub const N: usize = 7;
 }
 
-impl Table for SetTable {
-    fn n_committed_columns(&self) -> usize {
-        set::N
-    }
-    fn count_columns(&self) -> Range<usize> {
-        set::R..set::RBC + 1
-    }
-    fn flushes(&self, f: &mut FlushBuilder) {
-        use set::*;
-        f.state_step(PC, FP);
-        // The immediate's two limbs occupy bytecode operand slots o2, o3 (as `isa::Program`'s encoding lays out a
-        // SET).
-        f.bytecode(
-            PC,
-            RBC,
-            OP_SET,
-            &[Col(O), Col(K_LO), Col(K_HI), Const(F64::ZERO), Const(F64::ZERO)],
-        );
-        // The stored constant K is the cell's value.
-        f.memory(Prod(FP, O, 0), R, K_LO, K_HI);
-    }
-    fn fill(&self, ctx: &FillCtx, out: &mut [&mut [F64]]) {
-        use set::*;
-        let rows = &ctx.trace.set;
-        // The offset and the stored immediate are the instruction's.
-        let imm = |r: &Srow| match ctx.prog[r.pc as usize] {
-            Op::Set { o, k } => (o, crate::cpu::from_scalar(k)),
-            op => unreachable!("a SET row's pc {} holds {op:?}", r.pc),
-        };
-        ctx.col(out, rows, PC, |r| ctx.g_at(r.pc));
-        ctx.col(out, rows, FP, |r| ctx.g_at(r.fp));
-        ctx.col(out, rows, O, |r| ctx.g_at(imm(r).0));
-        ctx.cols(out, rows, K_LO, |r| {
-            let k = imm(r).1;
-            k.to_limbs().map(F64)
-        });
-        ctx.col(out, rows, R, |r| ctx.g_at(r.r));
-        ctx.col(out, rows, RBC, |r| ctx.g_at(r.bytecode_read));
-    }
-}
+/// The immediate's two limbs occupy bytecode operand slots o2, o3 (as `isa::Program`'s encoding lays out a SET),
+/// and are the stored word.
+const SET: &[Flush] = {
+    use set::*;
+    &[
+        STEP,
+        code(RBC, OP_SET, &[C::Col(O), C::Col(K_LO), C::Col(K_HI), ZERO, ZERO]),
+        mem(C::P(FP, O, 0), R, [C::Col(K_LO), C::Col(K_HI)]),
+    ]
+};
 
 // ---- DEREF -------------------------------------------------------------------
-
-struct DerefTable;
 
 mod deref {
     pub const PC: usize = 0;
@@ -564,76 +564,40 @@ mod deref {
     pub const N: usize = 14;
 }
 
-/// The stored word's two K-lanes as forms:
-/// `v_2 = (1+f_pc+f_fp)·v_3 + f_pc·(g²·pc) + f_fp·fp`, the flag-selected source
-/// of §sec:tab-deref. The `pc` source is the virtual return target `g²·pc`, a
-/// free `×g²` on the product coordinate. Only the low lane takes the two K-valued
-/// sources; the high one is the gated local lane alone.
-fn deref_store() -> [Coord; 2] {
+/// The pointer cell and the local cell are frame-relative; the store target is pointer-relative, so its address is
+/// `p·o2`, and its value is the flag-selected source rather than a column: its two K-lanes as forms,
+/// `v_2 = (1+f_pc+f_fp)·v_3 + f_pc·(g²·pc) + f_fp·fp` (§sec:tab-deref). The `pc` source is the virtual return target
+/// `g²·pc`, a free `×g²` on the product coordinate. Only the low lane takes the two K-valued sources; the high one is
+/// the gated local lane alone.
+const DEREF: &[Flush] = {
     use deref::*;
-    let gated = |v: usize| vec![Col(v), Prod(FPC, v, 0), Prod(FFP, v, 0)];
-    let mut lo = gated(V3_LO);
-    lo.push(Prod(FPC, PC, 2));
-    lo.push(Prod(FFP, FP, 0));
-    [Coord::Sum(lo), Coord::Sum(gated(V3_HI))]
-}
-
-impl Table for DerefTable {
-    fn n_committed_columns(&self) -> usize {
-        deref::N
-    }
-    fn count_columns(&self) -> Range<usize> {
-        deref::R1..deref::RBC + 1
-    }
-    fn flushes(&self, f: &mut FlushBuilder) {
-        use deref::*;
-        f.state_step(PC, FP);
-        f.bytecode(PC, RBC, OP_DEREF, &[Col(O1), Col(O2), Col(O3), Col(FPC), Col(FFP)]);
-        // The pointer cell and the local cell are frame-relative; the store target
-        // is pointer-relative, so its address is `p·o2`, and its value is the
-        // flag-selected source rather than a column.
-        f.memory_k(Prod(FP, O1, 0), R1, P);
-        f.memory_coords(Prod(P, O2, 0), R2, deref_store());
-        f.memory(Prod(FP, O3, 0), R3, V3_LO, V3_HI);
-    }
-    fn fill(&self, ctx: &FillCtx, out: &mut [&mut [F64]]) {
-        use deref::*;
-        let rows = &ctx.trace.deref;
-        // Offsets and store mode are the instruction's. Neither the store target's
-        // address nor its value is committed.
-        let ins = |r: &Drow| match ctx.prog[r.pc as usize] {
-            Op::Deref { o1, o2, o3, mode } => (o1, o2, o3, mode),
-            op => unreachable!("a DEREF row's pc {} holds {op:?}", r.pc),
-        };
-        ctx.col(out, rows, PC, |r| ctx.g_at(r.pc));
-        ctx.col(out, rows, FP, |r| ctx.g_at(r.fp));
-        debug_assert!(
-            rows.iter()
-                .all(|r| ctx.mem.word((r.fp + ins(r).0) as usize).as_base().is_some()),
-            "deref pointer must be K-valued"
-        );
-        ctx.cols(out, rows, O1, |r| {
-            let (o1, o2, o3, mode) = ins(r);
-            let v3 = ctx.limbs(r.fp + o3);
+    &[
+        STEP,
+        code(
+            RBC,
+            OP_DEREF,
+            &[C::Col(O1), C::Col(O2), C::Col(O3), C::Col(FPC), C::Col(FFP)],
+        ),
+        mem(C::P(FP, O1, 0), R1, [C::Col(P), ZERO]),
+        mem(
+            C::P(P, O2, 0),
+            R2,
             [
-                ctx.g_at(o1),
-                ctx.g_at(o2),
-                ctx.g_at(o3),
-                F64(u64::from(mode.f_pc())),
-                F64(u64::from(mode.f_fp())),
-                F64(ctx.mem.word((r.fp + o1) as usize).c0),
-                v3[0],
-                v3[1],
-            ]
-        });
-        ctx.cols(out, rows, R1, |r| [r.r1, r.r2, r.r3].map(|k| ctx.g_at(k)));
-        ctx.col(out, rows, RBC, |r| ctx.g_at(r.bytecode_read));
-    }
-}
+                C::S(&[
+                    C::Col(V3_LO),
+                    C::P(FPC, V3_LO, 0),
+                    C::P(FFP, V3_LO, 0),
+                    C::P(FPC, PC, 2),
+                    C::P(FFP, FP, 0),
+                ]),
+                C::S(&[C::Col(V3_HI), C::P(FPC, V3_HI, 0), C::P(FFP, V3_HI, 0)]),
+            ],
+        ),
+        mem(C::P(FP, O3, 0), R3, [C::Col(V3_LO), C::Col(V3_HI)]),
+    ]
+};
 
 // ---- JUMP --------------------------------------------------------------------
-
-struct JumpTable;
 
 mod jump {
     pub const PC: usize = 0;
@@ -642,7 +606,7 @@ mod jump {
     pub const OD: usize = 3;
     pub const OF: usize = 4;
     // The condition, destination and frame words are all K-valued, so each is a
-    // single lane read through `memory_k`: bus balance forces the stored words
+    // single lane read with a zero high limb: bus balance forces the stored words
     // into K, exactly as for the DEREF pointer. A guest branches on g-powers,
     // never on an arbitrary word: `assert a != b` takes an inverse hint instead
     // of a branch (§sec:prog-div-ne).
@@ -661,98 +625,41 @@ mod jump {
     pub const N: usize = 14;
 }
 
-impl Table for JumpTable {
-    fn n_committed_columns(&self) -> usize {
-        jump::N
-    }
-    fn count_columns(&self) -> Range<usize> {
-        jump::RC..jump::RBC + 1
-    }
-    fn n_constraints(&self) -> usize {
-        2 // the two indicator identities; the selections ride the state push
-    }
-    /// `b = cond·w` and `cond·(b+1) = 0` (§sec:tab-jump), weighted `pows[0]` and `pows[1]`.
-    ///
-    /// The two relations together force `b = [cond ≠ 0]`: when `cond ≠ 0` the second
-    /// gives `b = 1` (and the first `w = cond⁻¹`); when `cond = 0` the first gives
-    /// `b = 0`. The two selections need no identity: the state push carries each as its
-    /// own degree-2 coordinate (§sec:m3).
-    ///
-    /// The condition is `K`-valued, so both identities are single-lane. Its memory
-    /// flush carries literal zeros above the low limb (`memory_k`), so a word outside
-    /// `K` cannot balance the bus; the interpreter rejects one outright.
-    fn constraint(&self, pows: &[F128]) -> Form {
-        use jump::*;
-        let mut form = Form::new(N);
-        form.coeffs[B] = pows[0];
-        form.coeffs[V_COND] = pows[1];
-        form.prods = vec![(V_COND, W, pows[0]), (V_COND, B, pows[1])];
-        form
-    }
-    fn flushes(&self, f: &mut FlushBuilder) {
-        use jump::*;
-        // The successor state is derived: `b·d + (b+1)·g·pc` and `b·f + (b+1)·fp`,
-        // each degree 2 in K columns, so neither successor is committed. Written
-        // out in characteristic 2 as `b·d + b·(g·pc) + g·pc`.
-        f.state_derived(
-            PC,
-            FP,
-            Coord::Sum(vec![Prod(B, V_PC, 0), Prod(B, PC, 1), GCol(PC, 1)]),
-            Coord::Sum(vec![Prod(B, V_FP, 0), Prod(B, FP, 0), Col(FP)]),
-        );
-        f.bytecode(
-            PC,
-            RBC,
-            OP_JUMP,
-            &[Col(OC), Col(OD), Col(OF), Const(F64::ZERO), Const(F64::ZERO)],
-        );
-        f.memory_k(Prod(FP, OC, 0), RC, V_COND);
-        f.memory_k(Prod(FP, OD, 0), RD, V_PC);
-        f.memory_k(Prod(FP, OF, 0), RF, V_FP);
-    }
-    fn fill(&self, ctx: &FillCtx, out: &mut [&mut [F64]]) {
-        use jump::*;
-        let rows = &ctx.trace.jump;
-        let ins = |r: &Jrow| match ctx.prog[r.pc as usize] {
-            Op::Jump { oc, od, of } => (oc, od, of),
-            op => unreachable!("a JUMP row's pc {} holds {op:?}", r.pc),
-        };
-        let cell = |r: &Jrow, o: u32| ctx.mem.word((r.fp + o) as usize);
-        let cond = |r: &Jrow| {
-            let c = cell(r, ins(r).0);
-            debug_assert!(c.as_base().is_some(), "a JUMP condition outside K at pc {}", r.pc);
-            F64(c.c0)
-        };
-        ctx.col(out, rows, PC, |r| ctx.g_at(r.pc));
-        ctx.col(out, rows, FP, |r| ctx.g_at(r.fp));
-        // The three cells the offsets name are K-valued on every row, taken or not (`cpu::execute`
-        // rejects anything else), so each is one lane and the memory flush carries
-        // literal zeros above it.
-        ctx.cols(out, rows, OC, |r| {
-            let (oc, od, of) = ins(r);
-            [
-                ctx.g_at(oc),
-                ctx.g_at(od),
-                ctx.g_at(of),
-                F64(cell(r, oc).c0),
-                F64(cell(r, od).c0),
-                F64(cell(r, of).c0),
-            ]
-        });
-        // The is-nonzero witness `w = c⁻¹` (0 where c = 0) and the taken indicator `b = [c ≠ 0]`. The
-        // conditions lie in K, a subfield, so the inversion runs in K.
-        ctx.cols(out, rows, W, |r| {
-            let c = cond(r);
-            if c.is_zero() {
-                [F64::ZERO; 2]
-            } else {
-                [c.inv(), F64::ONE]
-            }
-        });
-        ctx.cols(out, rows, RC, |r| [r.rc, r.rd, r.rf].map(|k| ctx.g_at(k)));
-        ctx.col(out, rows, RBC, |r| ctx.g_at(r.bytecode_read));
-    }
+/// `b = cond·w` and `cond·(b+1) = 0` (§sec:tab-jump), weighted `pows[0]` and `pows[1]`.
+///
+/// The two relations together force `b = [cond ≠ 0]`: when `cond ≠ 0` the second
+/// gives `b = 1` (and the first `w = cond⁻¹`); when `cond = 0` the first gives
+/// `b = 0`. The two selections need no identity: the state push carries each as its
+/// own degree-2 coordinate (§sec:m3).
+///
+/// The condition is `K`-valued, so both identities are single-lane. Its memory
+/// flush carries literal zeros above the low limb, so a word outside
+/// `K` cannot balance the bus; the interpreter rejects one outright.
+fn jump_constraint(pows: &[F128]) -> Form {
+    use jump::*;
+    let mut form = Form::default();
+    form.add_linear(V_COND, pows[1]);
+    form.add_linear(B, pows[0]);
+    form.add_product(V_COND, W, pows[0]);
+    form.add_product(V_COND, B, pows[1]);
+    form
 }
+
+/// The successor state is derived: `b·d + (b+1)·g·pc` and `b·f + (b+1)·fp`, each degree 2 in K columns, so neither
+/// successor is committed. Written out in characteristic 2 as `b·d + b·(g·pc) + g·pc`.
+const JUMP: &[Flush] = {
+    use jump::*;
+    &[
+        derived(
+            C::S(&[C::P(B, V_PC, 0), C::P(B, PC, 1), C::G(PC, 1)]),
+            C::S(&[C::P(B, V_FP, 0), C::P(B, FP, 0), C::Col(FP)]),
+        ),
+        code(RBC, OP_JUMP, &[C::Col(OC), C::Col(OD), C::Col(OF), ZERO, ZERO]),
+        mem(C::P(FP, OC, 0), RC, [C::Col(V_COND), ZERO]),
+        mem(C::P(FP, OD, 0), RD, [C::Col(V_PC), ZERO]),
+        mem(C::P(FP, OF, 0), RF, [C::Col(V_FP), ZERO]),
+    ]
+};
 
 // ---- KECCAK ---------------------------------------------------------------------
 
@@ -773,13 +680,11 @@ impl Table for JumpTable {
 /// `cpu` treats them as virtual ([`crate::cpu::keccak_value`]): the input lanes are `q_keccak`'s
 /// slots, which hold those words, so their claims route there and the fill leaves them alone,
 /// and the output lanes' claims are the Keccak reduction's claim on the output.
-struct KeccakTable;
-
 pub(crate) mod keccakt {
     use crate::keccak::ROW_CELLS;
     use primitives::hash::STATE_LANES;
 
-    pub const PC: usize = 0;
+    // Column 0 is `pc`.
     pub const FP: usize = 1;
     pub const O_M0: usize = 2; // the g-powers of the eight offset operands, as `KeccakOp` orders them
     pub const IN_ODD: usize = O_M0 + 8; // the layout read …
@@ -794,114 +699,134 @@ pub(crate) mod keccakt {
     pub const N: usize = RBC + 1;
 }
 
-/// A cell limb holding lane `even` in the even layout and `odd` in the odd one, as `flag`
-/// selects: `a + flag·(a + b)`, a missing lane being `missing`.
-fn layout_limb(even: Option<usize>, odd: Option<usize>, values: usize, flag: usize, missing: Option<usize>) -> Coord {
-    let col = |lane: Option<usize>| lane.map(|l| values + l).or(missing);
-    let (a, b) = (col(even), col(odd));
-    if a == b {
-        return a.map_or(Const(F64::ZERO), Col);
+/// `KECCAK`'s operand columns, as [`KeccakOp`] orders them.
+const KECCAK_OPERANDS: [C; keccakt::OUT_ALL + 1 - keccakt::O_M0] = {
+    let mut ops = [ZERO; keccakt::OUT_ALL + 1 - keccakt::O_M0];
+    let mut i = 0;
+    while i < ops.len() {
+        ops[i] = C::Col(keccakt::O_M0 + i);
+        i += 1;
     }
-    Coord::Sum(
-        [a.map(Col), a.map(|a| Prod(flag, a, 0)), b.map(|b| Prod(flag, b, 0))]
-            .into_iter()
-            .flatten()
-            .collect(),
-    )
+    ops
+};
+
+/// The terms of a cell limb holding lane `even` in the even layout and `odd` in the odd one, as `flag` selects:
+/// `a + flag·(a + b)`, a missing lane being `missing`, how many there are, and whether they are a sum. When the layouts
+/// agree the limb is that column, or zero, alone: one term, no sum.
+const fn limb_terms(
+    even: Option<usize>,
+    odd: Option<usize>,
+    values: usize,
+    flag: usize,
+    missing: Option<usize>,
+) -> ([C; 3], usize, bool) {
+    let mut terms = [ZERO; 3];
+    match (lane_column(even, values, missing), lane_column(odd, values, missing)) {
+        (Some(a), Some(b)) if a == b => {
+            terms[0] = C::Col(a);
+            (terms, 1, false)
+        }
+        (None, None) => (terms, 1, false),
+        (a, b) => {
+            let mut n = 0;
+            if let Some(a) = a {
+                (terms[0], terms[1], n) = (C::Col(a), C::P(flag, a, 0), 2);
+            }
+            if let Some(b) = b {
+                terms[n] = C::P(flag, b, 0);
+                n += 1;
+            }
+            (terms, n, true)
+        }
+    }
 }
 
-impl Table for KeccakTable {
-    fn n_committed_columns(&self) -> usize {
-        keccakt::N
+/// The value column of `lane`, if any, else `missing`.
+const fn lane_column(lane: Option<usize>, values: usize, missing: Option<usize>) -> Option<usize> {
+    match lane {
+        Some(l) => Some(values + l),
+        None => missing,
     }
-    fn count_columns(&self) -> Range<usize> {
-        keccakt::R0..keccakt::RBC + 1
-    }
-    /// Zeros, but for the output lanes: a padding row, like the Keccak reduction's padding
-    /// steps, permutes zeros, in the even layout.
-    fn padding(&self) -> Vec<F64> {
-        let mut row = vec![F64::ZERO; keccakt::N];
-        let mut out = [0; primitives::hash::STATE_LANES];
-        primitives::hash::keccak_f(&mut out);
-        for (lane, w) in out.into_iter().enumerate() {
-            row[keccakt::V_OUT + lane] = F64(w);
-        }
-        row
-    }
-    fn flushes(&self, f: &mut FlushBuilder) {
-        use crate::keccak::STATE_CELLS;
-        use keccakt::*;
-        use verifier::layout::keccak_cell_lanes;
-        f.state_step(PC, FP);
-        let operands: Vec<Coord> = (O_M0..=OUT_ALL).map(Col).collect();
-        f.bytecode(PC, RBC, OP_KECCAK, &operands);
-        // Thirteen cells read, then up to thirteen written: output cell 0 always, cell 1 as `OUT_TWO` says, the
-        // rest as `OUT_ALL` says. A consecutive cell is a free ×g on the product's g-power.
-        let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
-        for (c, &(operand, step)) in KECCAK_CELLS.iter().enumerate() {
-            let (s, values, flag, free) = if c < STATE_CELLS {
-                (c, V_IN, IN_ODD, Some(FREE))
-            } else {
-                (c - STATE_CELLS, V_OUT, OUT_ODD, None)
-            };
-            let lo = layout_limb(even[s].0, odd[s].0, values, flag, free);
-            let hi = layout_limb(even[s].1, odd[s].1, values, flag, free);
-            let (addr, vals) = (Prod(FP, O_M0 + operand, step), [lo, hi]);
-            match c.checked_sub(STATE_CELLS) {
-                None | Some(0) => f.memory_coords(addr, R0 + c, vals),
-                Some(1) => f.memory_coords_if(OUT_TWO, addr, R0 + c, vals),
-                Some(_) => f.memory_coords_if(OUT_ALL, addr, R0 + c, vals),
+}
+
+/// Each `KECCAK` cell's sums, in flush order: its low limb's terms, its high limb's and its counter's
+/// ([`KECCAK_FLUSHES`]), each with how many there are and whether they are a sum.
+static KECCAK_SUMS: [([C; 3], usize, bool); 3 * crate::keccak::ROW_CELLS] = {
+    use crate::keccak::STATE_CELLS;
+    use keccakt::*;
+    let [even, odd] = crate::keccak::CELL_LANES;
+    let mut sums = [([ZERO; 3], 0, false); 3 * crate::keccak::ROW_CELLS];
+    let mut c = 0;
+    while c < sums.len() / 3 {
+        let (s, values, flag, free) = if c < STATE_CELLS {
+            (c, V_IN, IN_ODD, Some(FREE))
+        } else {
+            (c - STATE_CELLS, V_OUT, OUT_ODD, None)
+        };
+        sums[3 * c] = limb_terms(even[s].0, odd[s].0, values, flag, free);
+        sums[3 * c + 1] = limb_terms(even[s].1, odd[s].1, values, flag, free);
+        // Output cell 0 is always written, cell 1 as `OUT_TWO` says, the rest as `OUT_ALL` says. The counter of a cell
+        // written when the column `flag` is 1 is `count·(1 + flag·(g + 1))`: `g·count` at 1, and the pull's `count` at
+        // 0, so the pair cancels and touches no cell.
+        let count = R0 + c;
+        sums[3 * c + 2] = match c {
+            _ if c <= STATE_CELLS => ([C::G(count, 1), ZERO, ZERO], 1, false),
+            _ => {
+                let flag = if c == STATE_CELLS + 1 { OUT_TWO } else { OUT_ALL };
+                ([C::Col(count), C::P(flag, count, 1), C::P(flag, count, 0)], 3, true)
             }
+        };
+        c += 1;
+    }
+    sums
+};
+
+/// `KECCAK`'s bus interactions: its state step and bytecode read, then its thirteen cells read and up to thirteen
+/// written. A consecutive cell is a free ×g on the product's g-power.
+const KECCAK_FLUSHES: [Flush; 2 + crate::keccak::ROW_CELLS] = {
+    use keccakt::*;
+    const fn sum(k: usize) -> C {
+        match KECCAK_SUMS[k] {
+            (terms, _, false) => terms[0],
+            (_, n, true) => C::S(KECCAK_SUMS[k].0.split_at(n).0),
         }
     }
-    /// Every column but the input lanes, which are `q_keccak`'s and have no window here. The output lanes are the
-    /// input permuted again, since a row writes only the output cells its bytecode requests.
-    fn fill(&self, ctx: &FillCtx, out: &mut [&mut [F64]]) {
-        use crate::keccak::state_of_cells;
-        use keccakt::*;
-        let rows = &ctx.trace.keccak;
-        let op = |r: &Krow| KeccakOp::of(&ctx.prog[r.pc as usize]);
-        let flag = |b: bool| F64(u64::from(b));
-        ctx.col(out, rows, PC, |r| ctx.g_at(r.pc));
-        ctx.col(out, rows, FP, |r| ctx.g_at(r.fp));
-        ctx.cols(out, rows, O_M0, |r| {
-            let k = op(r);
-            let [m0, m1, m2, m3, tail, b8, cap, o] = k.offsets.map(|o| ctx.g_at(o));
-            let (cell, high) = FREE_LIMB[usize::from(k.in_odd)];
-            let free = ctx.mem.word(k.cell(r.fp, cell) as usize);
-            let free = F64(if high { free.c1 } else { free.c0 });
-            let (two, all) = k.out_cells.flags();
-            [
-                m0,
-                m1,
-                m2,
-                m3,
-                tail,
-                b8,
-                cap,
-                o,
-                flag(k.in_odd),
-                flag(k.out_odd),
-                flag(two),
-                flag(all),
-                free,
-            ]
-        });
-        // The permutations eight at a time, with the batched one.
-        let outputs = parallel::map_collect(rows.len().div_ceil(8), |g| {
-            let mut states = [[0; primitives::hash::STATE_LANES]; 8];
-            for (state, r) in states.iter_mut().zip(&rows[8 * g..]) {
-                let k = op(r);
-                *state = state_of_cells(k.in_odd, |c| ctx.mem.word(k.cell(r.fp, c) as usize));
-            }
-            primitives::hash::keccak_f_many(&mut states);
-            states
-        })
-        .into_flattened();
-        ctx.cols_at(out, rows.len(), V_OUT, |i| outputs[i].map(F64));
-        ctx.cols(out, rows, R0, |r| r.r.map(|k| ctx.g_at(k)));
-        ctx.col(out, rows, RBC, |r| ctx.g_at(r.bytecode_read));
+    let mut flushes = [STEP; 2 + crate::keccak::ROW_CELLS];
+    flushes[1] = code(RBC, OP_KECCAK, &KECCAK_OPERANDS);
+    let mut c = 0;
+    while c < crate::keccak::ROW_CELLS {
+        let (operand, step) = KECCAK_CELLS[c];
+        let tuple = [
+            C::K(SEP_MEM),
+            C::P(FP, O_M0 + operand, step),
+            sum(3 * c + 2),
+            sum(3 * c),
+            sum(3 * c + 1),
+        ];
+        flushes[2 + c] = flush(&tuple, [(2, C::Col(R0 + c)); 2]);
+        c += 1;
     }
+    flushes
+};
+
+/// The `KECCAK` rows' output lanes, their input lanes permuted again, since a row writes only the output cells its
+/// bytecode requests.
+pub(crate) fn keccak_outputs(inputs: &[[u64; STATE_LANES]]) -> Vec<[u64; STATE_LANES]> {
+    let mut outputs = inputs.to_vec();
+    parallel::chunks_mut(&mut outputs, 64, |_, states| primitives::hash::keccak_f_many(states));
+    outputs
+}
+
+/// Zeros, but for the output lanes: a padding row, like the Keccak reduction's padding steps, permutes zeros, in the
+/// even layout.
+fn keccak_padding() -> Vec<F64> {
+    let mut state = [0; STATE_LANES];
+    primitives::hash::keccak_f(&mut state);
+    let mut row = vec![F64::ZERO; keccakt::N];
+    for (lane, w) in state.into_iter().enumerate() {
+        row[keccakt::V_OUT + lane] = F64(w);
+    }
+    row
 }
 
 /// The fewest committed columns of a table's row, `SET`'s: a run of `n` steps commits at least `n` times it, which
@@ -917,6 +842,9 @@ const _: () = {
     assert!(set::N == TABLE_WIDTHS[OP_SET] && deref::N == TABLE_WIDTHS[OP_DEREF] && jump::N == TABLE_WIDTHS[OP_JUMP]);
     assert!(keccakt::N == TABLE_WIDTHS[verifier::layout::OP_KECCAK]);
     assert!(keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT && keccakt::R0 == KECCAK_CNT);
+    assert!(Table::Xor as usize == OP_XOR && Table::Mul as usize == OP_MUL && Table::Set as usize == OP_SET);
+    assert!(Table::Deref as usize == OP_DEREF && Table::Jump as usize == OP_JUMP);
+    assert!(Table::Keccak as usize == verifier::layout::OP_KECCAK);
 };
 
 #[cfg(test)]
@@ -924,24 +852,17 @@ mod tests {
     use super::*;
     use primitives::field::powers;
 
-    const C: F128 = F128::new(0x0123_4567_89ab_cdef, 0xfeed_face_dead_beef);
-
-    /// One lane of the tower product, in the columns' own field.
-    fn tower_lane(lane: usize, x: [F64; 2], y: [F64; 2]) -> F64 {
-        TOWER_LANES[lane]
-            .iter()
-            .map(|&(j, k, e)| g_pow(e as usize) * x[j] * y[k])
-            .sum()
-    }
-
     /// The hand-unrolled tower product is `E`'s multiplication, lane by lane. `MUL`'s
-    /// result coordinate is written out from [`TOWER_LANES`] and rides the bus, where
-    /// nothing checks it against the field at run time, so pin the unrolling here.
+    /// result coordinate rides the bus, where nothing checks it against the field at
+    /// run time, so pin the unrolling here.
     #[test]
     fn unrolled_tower_product_matches_field_product() {
-        let lanes = |v: F128| v.to_limbs().map(F64);
-        let (x, y) = (C, C * C + F128::ONE);
-        let got = [0, 1].map(|i| tower_lane(i, lanes(x), lanes(y)).0);
+        let x = F128::new(0x0123_4567_89ab_cdef, 0xfeed_face_dead_beef);
+        let y = x * x + F128::ONE;
+        let mut row = vec![F64::ZERO; arith::N];
+        (row[arith::VA_LO], row[arith::VA_HI]) = (F64(x.c0), F64(x.c1));
+        (row[arith::VB_LO], row[arith::VB_HI]) = (F64(y.c0), F64(y.c1));
+        let got = MUL_RESULT.map(|lane| crate::leaf::coord_at(&lane.coord(0), &row, 0).0);
         assert_eq!(F128::from_limbs(got), x * y);
     }
 
@@ -949,7 +870,7 @@ mod tests {
     #[test]
     fn jump_identities_vanish_on_an_honest_row() {
         let pows = powers(F128::new(0x9e37_79b9_7f4a_7c15, 0x1234_5678_9abc_def0), 2);
-        // The condition is K-valued (`memory_k` on its read, §sec:tab-jump), so the
+        // The condition is K-valued (a zero high limb on its read, §sec:tab-jump), so the
         // pair is single-lane: `w = c⁻¹` in K too.
         for cond in [F64::ZERO, F64(0x9e37_79b9_7f4a_7c15)] {
             let mut row = vec![F64::ZERO; jump::N];
@@ -958,11 +879,7 @@ mod tests {
             row[jump::W] = w;
             row[jump::B] = if cond.is_zero() { F64::ZERO } else { F64::ONE };
             let row: Vec<F128> = row.into_iter().map(F128::from).collect();
-            assert_eq!(
-                JumpTable.constraint(&pows).eval(&row, false),
-                F128::ZERO,
-                "cond = {cond:?}"
-            );
+            assert_eq!(jump_constraint(&pows).eval(&row, false), F128::ZERO, "cond = {cond:?}");
         }
     }
 }

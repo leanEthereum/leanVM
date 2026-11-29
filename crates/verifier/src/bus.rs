@@ -3,12 +3,13 @@
 use crate::field::{E, ONE, ZERO};
 use crate::layout::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, KECCAK_MIN_STEPS_LOG, Layout, MEMORY_0, MEMORY_1,
-    MEMORY_FINAL_COUNTERS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, constant, gpow,
+    MEMORY_FINAL_COUNTERS, PUSH_BLOCKS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Sizes, Table, constant, gpow,
 };
 use crate::multilinear::{
-    Placement, dot, eq_eval, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, stack_offsets,
+    Placement, dot, eq_eval, eq_kernel, index_mle, log2_ceil, multilinear_eval, padding_weight, poly_eval,
+    stack_offsets,
 };
-use crate::transcript::{Transcript, grinding_bits, sumcheck};
+use crate::transcript::{Transcript, grinding_bits, replay_sumcheck, sumcheck};
 use crate::{StackClaim, VerifierError, require};
 
 /// The grind before the fingerprint `(weights, beta)`: unequal push and pull multisets pass the product check with
@@ -72,6 +73,42 @@ fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Resul
     }
 
     Ok((count, point, values))
+}
+
+/// [`verify_bus_balance`]'s transcript alone, for a replay: where the bytecode sumcheck leaves the stacked bytecode.
+pub fn replay_bus(sizes: &Sizes, transcript: &mut Transcript) -> Result<Vec<E>, VerifierError> {
+    // The push side's depth, from its blocks' rows: the framework's (`framework_log_rows`), then each table's.
+    let mut rows: u64 = 1 + (1 << sizes.log_memory) + (1 << sizes.log_bytecode);
+    for (&blocks, &height) in PUSH_BLOCKS.iter().zip(&sizes.table_log_heights) {
+        rows += (blocks as u64) << height;
+    }
+    let depth = log2_ceil(rows);
+    require(depth < 64, VerifierError::AnnouncedTableSizes)?;
+    transcript.grind_check(bus_grinding_bits(depth))?;
+    transcript.skip_samples((1 << BUS_BITS) + 1); // the weights, then beta
+    // The GKR: the roots, then each layer's combiner, rounds, children and `y`.
+    transcript.skip_scalars(2)?;
+    let mut point: Vec<E> = Vec::new();
+    let mut layer = depth;
+    while layer > 0 {
+        let step = if layer % 2 == 1 { 1 } else { 2 };
+        transcript.grind_check(grinding_bits(N_TREES as u128 - 1))?;
+        transcript.sample();
+        let mut x = Vec::new();
+        replay_sumcheck(transcript, (1 << step) + 1, point.len(), true, Some(&mut x))?;
+        transcript.skip_scalars(N_TREES << step)?;
+        transcript.grind_check(grinding_bits((step << usize::from(layer == step)) as u128))?;
+        // The point is `y`, then `x`.
+        (0..step).for_each(|i| x.insert(i, transcript.sample()));
+        point = x;
+        layer -= step;
+    }
+    // The framework columns and the bytecode's share, then its sumcheck and its value.
+    transcript.skip_scalars(5)?;
+    point.truncate(sizes.log_bytecode);
+    replay_sumcheck(transcript, 3, BUS_BITS, false, Some(&mut point))?;
+    transcript.next_scalar()?;
+    Ok(point)
 }
 
 /// Where a side's blocks sit in the stacked leaf cube. Split by kind because framework coordinates are

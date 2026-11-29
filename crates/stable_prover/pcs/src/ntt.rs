@@ -31,21 +31,21 @@ const RUN: usize = 1 << 7;
 const ITEM: usize = 1 << 12;
 
 /// `u' = u + v t; v' = v + u'`.
-#[inline(always)]
+#[inline]
 fn forward<T: Copy + Add<Output = T> + Mul<Output = T>>(u: T, v: T, t: T) -> (T, T) {
     let u = u + v * t;
     (u, v + u)
 }
 
 /// The inverse of [`forward`]: `v' = v + u; u' = u + v' t`.
-#[inline(always)]
+#[inline]
 fn inverse<T: Copy + Add<Output = T> + Mul<Output = T>>(u: T, v: T, t: T) -> (T, T) {
     let v = v + u;
     (u + v * t, v)
 }
 
 /// `step` on every word pair of two rows under twiddle `t`: eight words at a time, then the rest one by one.
-#[inline(always)]
+#[inline]
 fn zip_rows(
     top: &mut [F64],
     bot: &mut [F64],
@@ -65,6 +65,7 @@ fn zip_rows(
 }
 
 /// [`forward`] over a pair of rows.
+#[inline(never)]
 fn butterfly(top: &mut [F64], bot: &mut [F64], t: F64) {
     zip_rows(top, bot, t, forward, forward);
 }
@@ -105,12 +106,19 @@ impl AdditiveNttF64 {
         assert!(dim <= 63, "standard NTT requires dim <= 63");
         // `s_0(v) = v` and `s_(i+1)(v) = s_i(v) (s_i(v) + s_i(x^i))`; row `i` is scaled so that `s_i(x^i) = 1`, which
         // it leaves out.
-        let mut rows = Vec::with_capacity(dim * (dim + 1) / 2);
-        let mut s: Vec<F64> = (0..dim).map(|j| F64(1 << j)).collect();
-        while let Some((&first, rest)) = s.split_first() {
-            let inv = first.inv();
-            rows.extend(rest.iter().map(|&v| v * inv));
-            s = rest.iter().map(|&v| v * (v + first)).collect();
+        let mut rows = vec![F64::ZERO; dim * dim.saturating_sub(1) / 2];
+        let mut s = [F64::ZERO; 63];
+        for (j, s) in s.iter_mut().enumerate() {
+            *s = F64(1 << j);
+        }
+        let mut at = 0;
+        for i in 0..dim {
+            let (first, inv) = (s[i], s[i].inv());
+            for j in i + 1..dim {
+                rows[at] = s[j] * inv;
+                s[j] *= s[j] + first;
+                at += 1;
+            }
         }
         Self { rows, dim }
     }
@@ -136,17 +144,18 @@ impl AdditiveNttF64 {
         num_ntts: usize,
         start: usize,
         out: &mut [O],
-        done: impl Fn(&[F64], &mut [O]) + Sync,
+        done: &(dyn Fn(&[F64], &mut [O]) + Sync),
     ) {
         let log_d = log2_strict_usize(data.len() / num_ntts);
         assert!(log_d <= self.dim && start <= log_d);
         assert_eq!(data.len(), out.len() * num_ntts, "one output per row");
-        // The first layer with as many blocks as the pool has tasks, `start` for a buffer too small to share out.
-        let tasks = 4 * parallel::num_threads();
+        // The first layer with as many blocks as the pool takes tasks, `start` for a buffer too small to share out.
         let split = if data.len() < CHUNK {
             start
         } else {
-            (start..log_d).find(|&layer| 1 << layer >= tasks).unwrap_or(log_d)
+            (start..log_d)
+                .find(|&layer| 1 << layer >= parallel::TASKS)
+                .unwrap_or(log_d)
         };
         self.top_layers(data, num_ntts << (log_d - split), start, split);
         let rows = 1 << (log_d - split);
@@ -156,7 +165,7 @@ impl AdditiveNttF64 {
             .collect();
         parallel::chunks_mut(&mut blocks, 1, |b, block| {
             let (block, out) = &mut block[0];
-            self.transform_block(block, out, num_ntts, split, b, &done);
+            self.transform_block(block, out, num_ntts, split, b, done);
         });
     }
 
@@ -170,18 +179,18 @@ impl AdditiveNttF64 {
             return;
         }
         let run = (CHUNK >> g).max(64);
-        let mut tasks = Vec::new();
-        for (b, block) in data.chunks_exact_mut(slab << g).enumerate() {
+        let n_runs = slab.div_ceil(run);
+        // Task by task, the same run of each slab.
+        let mut runs = Vec::with_capacity(data.len() / slab * n_runs);
+        for block in data.chunks_exact_mut(slab << g) {
             let mut slabs: Vec<_> = block.chunks_exact_mut(slab).map(|s| s.chunks_mut(run)).collect();
-            for _ in 0..slab.div_ceil(run) {
-                let runs: Vec<&mut [F64]> = slabs.iter_mut().map(|s| s.next().expect("equal slabs")).collect();
-                tasks.push((b, runs));
+            for _ in 0..n_runs {
+                for s in &mut slabs {
+                    runs.push(s.next().expect("equal slabs"));
+                }
             }
         }
-        parallel::chunks_mut(&mut tasks, 1, |_, task| {
-            let (b, runs) = &mut task[0];
-            self.layers(runs, start, *b);
-        });
+        parallel::chunks_mut(&mut runs, 1 << g, |task, runs| self.layers(runs, start, task / n_runs));
     }
 
     /// Layers `layer..layer + g` over block `index` of `layer`, on equal runs of words at one place in each of its `2^g`
@@ -189,14 +198,13 @@ impl AdditiveNttF64 {
     fn layers(&self, runs: &mut [&mut [F64]], layer: usize, index: usize) {
         let g = runs.len().ilog2() as usize;
         // Layer `layer + i` pairs the runs `2^(g - 1 - i)` apart, under one twiddle per `2^(g - i)` runs.
-        let pairs: Vec<(usize, usize, F64)> = (0..g)
-            .flat_map(|i| {
-                let half = 1 << (g - 1 - i);
-                (0..1usize << g)
-                    .filter(move |j| j & half == 0)
-                    .map(move |j| (j, half, self.twiddle(layer + i, index << i | j >> (g - i))))
-            })
-            .collect();
+        let mut pairs = Vec::with_capacity(g << g);
+        for i in 0..g {
+            let half = 1 << (g - 1 - i);
+            for j in (0..1usize << g).filter(|j| j & half == 0) {
+                pairs.push((j, half, self.twiddle(layer + i, index << i | j >> (g - i))));
+            }
+        }
         let len = runs[0].len();
         for at in (0..len).step_by(RUN) {
             let at = at..(at + RUN).min(len);
@@ -216,7 +224,7 @@ impl AdditiveNttF64 {
         num_ntts: usize,
         layer: usize,
         index: usize,
-        done: &impl Fn(&[F64], &mut [O]),
+        done: &(dyn Fn(&[F64], &mut [O]) + Sync),
     ) {
         let rows = block.len() / num_ntts;
         if block.len() <= CHUNK || rows == 1 {
@@ -260,43 +268,34 @@ impl AdditiveNttF64 {
         }
     }
 
-    /// The codeword of a row-major message held apart, `num_ntts` lanes a row, each block of its rows handed to `done`
-    /// once finished, with their outputs in `out`, one per row.
-    pub(crate) fn encode_rows<O: Send>(
-        &self,
-        msg: &[F64],
-        num_ntts: usize,
-        log_inv_rate: usize,
-        out: &mut [O],
-        done: impl Fn(&[F64], &mut [O]) + Sync,
-    ) -> Vec<F64> {
-        let mut data = written(msg.len() << log_inv_rate, |w, out| copy_cyclic(msg, w, out));
-        self.transform(&mut data, num_ntts, log_inv_rate, out, done);
-        data
-    }
-
-    /// The codeword of a lane-major message, `n_lanes` blocks of `2^log_rows` words: a row of the codeword holds one
-    /// word of every block, block `n_lanes - 1 - t` in lane `t`. Its rows go to `done` as in [`Self::encode_rows`].
-    pub(crate) fn encode_lane_major<O: Send>(
+    /// The codeword of a message held apart, `n_lanes` lanes of a power of two rows, each block of its rows handed to
+    /// `done` once finished, with their outputs in `out`, one per row. The message is row-major, or lane-major: blocks
+    /// of a lane's words, block `n_lanes - 1 - t` in lane `t`.
+    pub(crate) fn encode<O: Send>(
         &self,
         msg: &[F64],
         n_lanes: usize,
+        lane_major: bool,
         log_inv_rate: usize,
         out: &mut [O],
-        done: impl Fn(&[F64], &mut [O]) + Sync,
+        done: &(dyn Fn(&[F64], &mut [O]) + Sync),
     ) -> Vec<F64> {
         let msg_rows = msg.len() / n_lanes;
         assert!(
             msg.len() == n_lanes * msg_rows && msg_rows.is_power_of_two(),
-            "the message is n_lanes lane blocks"
+            "the message is whole rows"
         );
-        // A piece of the codeword reads each lane block along the rows it covers: the blocks lie a power of two apart,
-        // and reading them across would keep evicting each other from the cache.
+        // Row `r` of lane `t` is `msg[lane(t) + r * row_stride]`.
+        let row_stride = if lane_major { 1 } else { n_lanes };
+        let lane = |t: usize| if lane_major { (n_lanes - 1 - t) * msg_rows } else { t };
+        // A piece of the codeword reads each lane along the rows it covers: a lane-major message's lanes lie a power
+        // of two apart, and reading them across would keep evicting each other from the cache.
         let mut data = written(msg.len() << log_inv_rate, |w, out| {
-            for (t, block) in msg.chunks_exact(msg_rows).rev().enumerate() {
+            for t in 0..n_lanes {
+                let lane = lane(t);
                 for r in w / n_lanes..(w + out.len()).div_ceil(n_lanes) {
                     if let Some(o) = (r * n_lanes + t).checked_sub(w).and_then(|i| out.get_mut(i)) {
-                        *o = block[r & (msg_rows - 1)];
+                        *o = msg[lane + (r & (msg_rows - 1)) * row_stride];
                     }
                 }
             }
@@ -413,7 +412,7 @@ mod tests {
             ntt.encode_interleaved_in_place(&mut got, lanes, rate);
             assert_eq!(got, want, "in place, {context}");
             let held = sunk(1 << log_d, lanes, |out, done| {
-                ntt.encode_rows(&msg, lanes, rate, out, done)
+                ntt.encode(&msg, lanes, false, rate, out, done)
             });
             assert_eq!(held, want, "held apart, {context}");
 
@@ -433,7 +432,7 @@ mod tests {
             let rows = 1usize << log_rows;
             let msg = random(&mut rng, rows * n_lanes);
             let got = sunk(rows << rate, n_lanes, |out, done| {
-                ntt.encode_lane_major(&msg, n_lanes, rate, out, done)
+                ntt.encode(&msg, n_lanes, true, rate, out, done)
             });
             for t in 0..n_lanes {
                 let block = &msg[(n_lanes - 1 - t) * rows..][..rows];
@@ -468,7 +467,7 @@ mod tests {
                 }
             }
             let got = sunk(1 << log_d, 2 * lanes, |out, done| {
-                ntt.encode_rows(primitives::cast_slice(&msg), 2 * lanes, rate, out, done)
+                ntt.encode(primitives::cast_slice(&msg), 2 * lanes, false, rate, out, done)
             });
             assert_eq!(
                 got,

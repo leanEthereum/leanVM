@@ -7,9 +7,9 @@
 use primitives::field::F64;
 use primitives::hash::positions::{iota_bit, linear};
 use primitives::hash::{ROUNDS, STATE_LANES};
-use verifier::keccak::{BITS, along};
+use verifier::keccak::BITS;
 
-use crate::kernels::xor;
+use crate::kernels::{along, xor};
 
 /// Instances a block holds, and the words one position of a block takes.
 pub const BLOCK: usize = 512;
@@ -24,6 +24,8 @@ pub struct Shape {
     pub(crate) n_log: usize,
     /// Rounds between two committed states. Divides 24.
     pub(crate) depth: usize,
+    /// `24 / depth`.
+    segments: usize,
 }
 
 impl Shape {
@@ -31,7 +33,11 @@ impl Shape {
         assert!(ROUNDS.is_multiple_of(depth), "depth must divide the round count");
         let n = if n_instances < BLOCK { BLOCK } else { n_instances };
         let n_log = n.next_power_of_two().ilog2() as usize;
-        let shape = Self { n_log, depth };
+        let shape = Self {
+            n_log,
+            depth,
+            segments: ROUNDS / depth,
+        };
         // Every size this crate derives is at most the `2^stack_log` words of the committed
         // block (`slots <= 2^slot_log`), so bounding that one keeps them all from wrapping.
         assert!(
@@ -54,7 +60,7 @@ impl Shape {
         self.n() / BLOCK
     }
     pub const fn segments(&self) -> usize {
-        ROUNDS / self.depth
+        self.segments
     }
     pub const fn seg_log(&self) -> usize {
         self.segments().next_power_of_two().ilog2() as usize
@@ -84,13 +90,15 @@ impl Shape {
 pub struct Witness {
     pub shape: Shape,
     /// The blocks holding inputs, then the padding block if any block follows them, which every later one equals:
-    /// per block, every round's sliced state, round `r` at `r * BLOCK_LEN`, the input state being round 0.
+    /// per block, the sliced state each round applies `chi` to, round `r` at `(r - 1) * BLOCK_LEN`.
     pub(crate) blocks: Vec<Vec<u64>>,
     /// The blocks holding inputs: every later one is the padding block, each instance of which is the all-zero input.
     pub(crate) written: usize,
 }
 
-/// Transpose a 64 by 64 bit matrix: bit `c` of row `r` becomes bit `r` of row `c`.
+/// Transpose a 64 by 64 bit matrix: bit `c` of row `r` becomes bit `r` of row `c`. Out of line: one copy for every
+/// caller.
+#[inline(never)]
 pub(crate) fn transpose64(a: &mut [u64; 64]) {
     // Swap the off-diagonal `j` by `j` blocks of every `2j` by `2j` block, `j` halving: rows `i` and `i + j` of a
     // block, which the compiler vectorizes over `i`.
@@ -115,23 +123,51 @@ pub(crate) fn transpose64(a: &mut [u64; 64]) {
     }
 }
 
-/// One position of a block.
-type Word = [u64; BLOCK_WORDS];
+/// Where the blocks' inputs are read, lane `l` of instance `i`: the instances' lanes, or `count` instances of a
+/// committed block, lane `l` of instance `i` at `l * n + i`. Past the inputs, every instance is the all-zero input.
+#[derive(Clone, Copy)]
+pub(crate) enum Inputs<'a> {
+    Rows(&'a [[u64; STATE_LANES]]),
+    Committed { words: &'a [F64], n: usize, count: usize },
+}
 
-/// Run one block of instances, padded with all-zero inputs. Returns its committed lanes, slot `s`
-/// at `s * BLOCK ..` and a word per instance, slot `s` being lane `s % 25` of the state after
-/// `depth * (s / 25)` rounds: every state a segment starts from, the output not being committed.
-/// With `keep`, it also returns its input state and the state each round applies `chi` to, all
-/// sliced, round after round; without, the run ends at the last committed state.
-pub(crate) fn run_block(depth: usize, inputs: &[[u64; STATE_LANES]], keep: bool) -> (Vec<u64>, Vec<u64>) {
-    assert!(inputs.len() <= BLOCK);
-    let mut state = vec![[0u64; BLOCK_WORDS]; BITS];
-    let mut u = vec![[0u64; BLOCK_WORDS]; BITS];
+impl Inputs<'_> {
+    fn len(self) -> usize {
+        match self {
+            Self::Rows(rows) => rows.len(),
+            Self::Committed { count, .. } => count,
+        }
+    }
+
+    fn lane(self, i: usize, lane: usize) -> u64 {
+        match self {
+            Self::Rows(rows) => rows.get(i).map_or(0, |x| x[lane]),
+            Self::Committed { words, n, count } => {
+                if i < count {
+                    words[lane * n + i].0
+                } else {
+                    0
+                }
+            }
+        }
+    }
+}
+
+/// Run block `g` of `inputs`. Without `keep`, returns its committed lanes, slot `s` at `s * BLOCK ..` and a word per
+/// instance, slot `s` being lane `s % 25` of the state after `depth * (s / 25)` rounds: every state a segment starts
+/// from, the output not being committed. With `keep`, returns the state each round applies `chi` to, sliced, round
+/// after round.
+pub(crate) fn run_block(depth: usize, inputs: Inputs, g: usize, keep: bool) -> Vec<u64> {
+    let (mut state, mut u) = (vec![0u64; BLOCK_LEN], vec![0u64; BLOCK_LEN]);
+    let (state, u) = (
+        state.as_chunks_mut::<BLOCK_WORDS>().0,
+        u.as_chunks_mut::<BLOCK_WORDS>().0,
+    );
     let mut rows = [0u64; 64];
     for lane in 0..STATE_LANES {
         for w in 0..BLOCK_WORDS {
             for (i, row) in rows.iter_mut().enumerate() {
-                *row = inputs.get(64 * w + i).map_or(0, |x| x[lane]);
+                *row = inputs.lane(BLOCK * g + 64 * w + i, lane);
             }
             transpose64(&mut rows);
             for z in 0..64 {
@@ -139,47 +175,55 @@ pub(crate) fn run_block(depth: usize, inputs: &[[u64; STATE_LANES]], keep: bool)
             }
         }
     }
-    let mut lanes = vec![0u64; STATE_LANES * (ROUNDS / depth) * BLOCK];
-    let mut commit = |m: usize, state: &[Word]| {
-        for lane in 0..STATE_LANES {
-            for w in 0..BLOCK_WORDS {
-                for z in 0..64 {
-                    rows[z] = state[64 * lane + z][w];
-                }
-                transpose64(&mut rows);
-                lanes[(STATE_LANES * m + lane) * BLOCK + 64 * w..][..64].copy_from_slice(&rows);
-            }
-        }
+    let (len, last) = match keep {
+        true => (ROUNDS * BLOCK_LEN, ROUNDS),
+        false => (STATE_LANES * (ROUNDS / depth) * BLOCK, ROUNDS - depth),
     };
-    let mut rounds = Vec::with_capacity(if keep { (ROUNDS + 1) * BLOCK_LEN } else { 0 });
-    let last = if keep { ROUNDS } else { ROUNDS - depth };
-    if keep {
-        rounds.extend_from_slice(state.as_flattened());
-    }
-    commit(0, &state);
-    for round in 1..=last {
-        linear(&state, &mut u, xor);
-        if keep {
-            rounds.extend_from_slice(u.as_flattened());
-        }
-        for lane in 0..STATE_LANES {
-            let (a, b, c) = (64 * lane, along(64 * lane, 1), along(64 * lane, 2));
-            // A lane's 64 positions are 512 consecutive words in each table: `chi` word by word
-            // over them, which vectorizes with plain loads (by position, it took gathers).
-            let flat = |at: usize| -> &[u64] { u[at..at + 64].as_flattened() };
-            let (ua, ub, uc) = (flat(a), flat(b), flat(c));
-            for (k, s) in state[a..a + 64].as_flattened_mut().iter_mut().enumerate() {
-                *s = ua[k] ^ (!ub[k] & uc[k]);
+    let (mut out, mut at) = (vec![0u64; len], 0);
+    for round in 0..=last {
+        if round > 0 {
+            linear(state, u, xor);
+            for lane in 0..STATE_LANES {
+                let (a, b, c) = (64 * lane, along(64 * lane, 1), along(64 * lane, 2));
+                // A lane's 64 positions are 512 consecutive words in each table: `chi` word by word
+                // over them, which vectorizes with plain loads (by position, it took gathers).
+                let flat = |at: usize| -> &[u64] { u[at..at + 64].as_flattened() };
+                let (ua, ub, uc) = (flat(a), flat(b), flat(c));
+                for (k, s) in state[a..a + 64].as_flattened_mut().iter_mut().enumerate() {
+                    *s = ua[k] ^ (!ub[k] & uc[k]);
+                }
+            }
+            for z in (0..64).filter(|&z| iota_bit(round, z)) {
+                for w in &mut state[z] {
+                    *w = !*w;
+                }
+            }
+            if keep {
+                out[(round - 1) * BLOCK_LEN..][..BLOCK_LEN].copy_from_slice(u.as_flattened());
             }
         }
-        for z in (0..64).filter(|&z| iota_bit(round, z)) {
-            state[z] = state[z].map(|w| !w);
-        }
-        if round.is_multiple_of(depth) && round < ROUNDS {
-            commit(round / depth, &state);
+        if !keep && round.is_multiple_of(depth) {
+            // The lanes of the state a segment starts from, slot after slot.
+            for lane in 0..STATE_LANES {
+                for w in 0..BLOCK_WORDS {
+                    for z in 0..64 {
+                        rows[z] = state[64 * lane + z][w];
+                    }
+                    transpose64(&mut rows);
+                    out[at..][..64].copy_from_slice(&rows);
+                    at += 64;
+                }
+            }
         }
     }
-    (lanes, rounds)
+    out
+}
+
+/// [`run_block`] of each block holding inputs, then of the padding block if any block follows them.
+fn run_blocks(shape: Shape, inputs: Inputs, keep: bool) -> Vec<Vec<u64>> {
+    let written = inputs.len().div_ceil(BLOCK);
+    let held = written + usize::from(written < shape.n_blocks());
+    parallel::map_collect(held, |g| run_block(shape.depth, inputs, g, keep))
 }
 
 /// Run every instance of `inputs`, padding the batch with all-zero inputs, and write the committed states into
@@ -195,14 +239,10 @@ pub fn commit_states(shape: Shape, inputs: &[[u64; STATE_LANES]], states: &mut [
         shape.slots() * n,
         "the committed states are the wrong size"
     );
-    let block_lanes = |inputs: &[[u64; STATE_LANES]]| run_block(shape.depth, inputs, false).0;
-    let lanes = parallel::map_collect(inputs.len().div_ceil(BLOCK), |g| {
-        block_lanes(&inputs[g * BLOCK..((g + 1) * BLOCK).min(inputs.len())])
-    });
-    let padding = (lanes.len() < shape.n_blocks()).then(|| block_lanes(&[]));
+    let lanes = run_blocks(shape, Inputs::Rows(inputs), false);
     parallel::chunks_mut(states, n, |slot, column| {
         for (g, out) in column.chunks_mut(BLOCK).enumerate() {
-            let lanes = lanes.get(g).or(padding.as_ref()).expect("a padding block");
+            let lanes = &lanes[g.min(lanes.len() - 1)];
             for (out, &word) in out.iter_mut().zip(&lanes[slot * BLOCK..][..BLOCK]) {
                 *out = F64(word);
             }
@@ -225,21 +265,16 @@ impl Witness {
     pub fn from_committed(shape: Shape, instances: usize, committed: &[F64]) -> Self {
         let n = shape.n();
         assert!(instances <= n && committed.len() >= STATE_LANES * n);
-        let written = instances.div_ceil(BLOCK);
-        let held = written + usize::from(written < shape.n_blocks());
-        let blocks = parallel::map_collect(held, |g| {
-            // Slot `l` holds lane `l` of every input, a word per instance. A step past the last
-            // input reads the all-zero input the block pads with.
-            let inputs: Vec<[u64; STATE_LANES]> = if g < written {
-                (g * BLOCK..(g + 1) * BLOCK)
-                    .map(|i| std::array::from_fn(|lane| committed[lane * n + i].0))
-                    .collect()
-            } else {
-                Vec::new()
-            };
-            run_block(shape.depth, &inputs, true).1
-        });
-        Self { shape, blocks, written }
+        let inputs = Inputs::Committed {
+            words: committed,
+            n,
+            count: instances,
+        };
+        Self {
+            shape,
+            blocks: run_blocks(shape, inputs, true),
+            written: instances.div_ceil(BLOCK),
+        }
     }
 
     /// The blocks held: those written, then the padding block if any block follows them.
@@ -247,11 +282,10 @@ impl Witness {
         self.blocks.len()
     }
 
-    /// Block `g` of the state round `round` applies `chi` to, rounds counted from 1, or of the
-    /// input state for `round` 0, sliced.
+    /// Block `g` of the state round `round` applies `chi` to, rounds counted from 1, sliced.
     pub(crate) fn layer(&self, round: usize, g: usize) -> &[u64] {
         assert!(g < self.shape.n_blocks(), "a block of the batch");
-        &self.blocks[g.min(self.written)][round * BLOCK_LEN..][..BLOCK_LEN]
+        &self.blocks[g.min(self.written)][(round - 1) * BLOCK_LEN..][..BLOCK_LEN]
     }
 }
 

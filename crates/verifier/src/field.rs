@@ -94,10 +94,17 @@ impl Add for K {
     }
 }
 
+impl K {
+    /// `self * rhs`, at compile time too.
+    pub const fn const_mul(self, rhs: Self) -> Self {
+        Self(base_mul(self.0, rhs.0))
+    }
+}
+
 impl Mul for K {
     type Output = Self;
     fn mul(self, rhs: Self) -> Self {
-        Self(base_mul(self.0, rhs.0))
+        self.const_mul(rhs)
     }
 }
 

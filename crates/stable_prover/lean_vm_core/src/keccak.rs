@@ -40,32 +40,36 @@ pub(crate) fn n_steps_log(n: usize) -> usize {
 
 /// The 25 lanes the thirteen state cells `cell(0..13)` hold in a layout.
 pub(crate) fn state_of_cells(odd: bool, cell: impl Fn(usize) -> F128) -> [u64; STATE_LANES] {
-    // The layout a constant, the loop compiles to straight-line moves.
-    fn read<const ODD: bool>(cell: impl Fn(usize) -> F128) -> [u64; STATE_LANES] {
-        let mut s = [0; STATE_LANES];
-        for c in 0..STATE_CELLS {
-            let (lo, hi) = const { keccak_cell_lanes(ODD) }[c];
-            let w = cell(c);
-            if let Some(l) = lo {
-                s[l] = w.c0;
-            }
-            if let Some(h) = hi {
-                s[h] = w.c1;
-            }
+    lanes_of_cells(odd, &std::array::from_fn(cell))
+}
+
+/// [`state_of_cells`] of the cells read. Out of line: one copy for every caller.
+#[inline(never)]
+fn lanes_of_cells(odd: bool, cells: &[F128; STATE_CELLS]) -> [u64; STATE_LANES] {
+    let mut s = [0; STATE_LANES];
+    for (&(lo, hi), w) in CELL_LANES[usize::from(odd)].iter().zip(cells) {
+        if let Some(l) = lo {
+            s[l] = w.c0;
         }
-        s
+        if let Some(h) = hi {
+            s[h] = w.c1;
+        }
     }
-    if odd { read::<true>(cell) } else { read::<false>(cell) }
+    s
 }
 
 /// The thirteen state cells holding 25 lanes in a layout, a free limb zero.
 pub(crate) fn cells_of_state(s: &[u64; STATE_LANES], odd: bool) -> [F128; STATE_CELLS] {
-    let lanes = keccak_cell_lanes(odd);
+    let lanes = &CELL_LANES[usize::from(odd)];
     std::array::from_fn(|c| {
         let (lo, hi) = lanes[c];
         F128::new(lo.map_or(0, |l| s[l]), hi.map_or(0, |h| s[h]))
     })
 }
+
+/// The lanes each state cell holds ([`keccak_cell_lanes`]), in the even layout and the odd one.
+pub(crate) const CELL_LANES: [[(Option<usize>, Option<usize>); STATE_CELLS]; 2] =
+    [keccak_cell_lanes(false), keccak_cell_lanes(true)];
 
 /// What a `KECCAK` instruction writes, given the cells it reads.
 #[cfg(test)]
@@ -85,8 +89,7 @@ pub(crate) struct Reduction {
 impl Reduction {
     /// Rebuild the witness from `q_keccak`, the whole committed column, and run the reduction.
     pub(crate) fn prove(self, ps: &mut ProverState, q_keccak: &[F64], output: &OutputClaim) -> Openings {
-        let witness =
-            tracing::info_span!("Witness").in_scope(|| Witness::from_committed(self.shape, self.steps, q_keccak));
+        let witness = Witness::from_committed(self.shape, self.steps, q_keccak);
         witness.prove(ps, q_keccak, output)
     }
 }

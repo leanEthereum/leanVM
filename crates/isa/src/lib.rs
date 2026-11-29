@@ -4,15 +4,15 @@
 //! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. Each prover tree implements [`Prover`]. [`pretty_integer`] and [`pretty_f64`] format the
 //! counts the compiler, provers and benchmarks print.
 
+mod bytes;
 mod export_hints;
 mod pretty;
 mod program;
 mod prover;
 
 pub use pretty::{pretty_f64, pretty_integer};
-pub use program::{Program, g_pow};
+pub use program::{BYTECODE_SLOTS, Program, g_pow};
 pub use prover::{Prover, Stats};
-use std::collections::HashMap;
 use verifier::{E, K};
 
 /// Cells a sponge state occupies.
@@ -27,8 +27,9 @@ pub type Off = u32;
 #[derive(Clone, Debug)]
 pub struct CompiledProgram {
     pub prog: Vec<Op>,
-    /// Allocation and advice hints, keyed by global pc: the nondeterminism an execution needs.
-    pub hints: HashMap<u32, Vec<RHint>>,
+    /// Allocation and advice hints by global pc, in increasing pc order, each pc once: the nondeterminism an
+    /// execution needs.
+    pub hints: Vec<(u32, Vec<RHint>)>,
     /// The size of `main`'s frame.
     pub main_frame: u32,
     /// Function pc-ranges `(name, entry, len)`, for profiles and failure reports.
@@ -56,8 +57,8 @@ impl CompiledProgram {
         }
     }
 
-    /// The compiled function containing `pc`.
-    fn fn_at(&self, pc: u32) -> &str {
+    /// The compiled function containing `pc`, `"<unknown fn>"` past every one.
+    pub fn fn_at(&self, pc: u32) -> &str {
         self.fn_ranges
             .iter()
             .find(|(_, entry, len)| pc >= *entry && pc < *entry + *len)

@@ -8,16 +8,15 @@
 //! odd-depth tree starts with one binary layer.
 //!
 //! The layer below a claim is held as rows of four children, row `x` holding `V_{i-2}(·, ·, x)`, and only as the
-//! prefix that covers its non-identity rows. An identity pair of rows adds only its eq weight to a round
-//! polynomial's constant, which never travels, and folds to an identity row, so no pass reads past the prefix. The
-//! bus's padding rows make long runs of identity leaves inside it, which the bus hands over as `Ones`: no pass
-//! reads them either.
+//! prefix that covers its non-identity rows, padded with the identity to whole blocks of `BLOCK` values. An identity
+//! pair of rows adds only its eq weight to a round polynomial's constant, which never travels, and folds to an
+//! identity row, so no pass reads past the prefix. The bus's padding rows make long runs of identity leaves inside it,
+//! which the bus hands over as `Ones`: no pass reads them either.
 
 use std::ops::Range;
 
-use crate::eq::SplitEq;
-use primitives::field::{Acc8, F128, F128x8};
-use primitives::multilinear::interp;
+use primitives::field::{Acc8, F128, F128x8, dot, mul};
+use primitives::multilinear::{SplitEq, eq_table};
 use primitives::transcript::ProverState;
 use verifier::N_BUS_TREES;
 
@@ -38,26 +37,26 @@ pub fn y_grind(step: usize, last: bool) -> u32 {
 }
 
 /// Prove the bus's grand products as one batched radix-four GKR: push, pull, then count. Push and pull have one
-/// product by construction, so one root is sent for both, then the count's. `ones` are each tree's runs of leaves
-/// known to be the identity. Returns the leaf claims it ends on: the shared point and every tree's value there.
+/// product by construction, so one root is sent for both, then the count's. Each tree comes as its leaves and its
+/// runs of leaves known to be the identity. Returns the leaf claims it ends on: the shared point and every tree's
+/// value there.
 ///
-/// Per layer: a grind and the combiner `λ`, the sumcheck rounds, the trees' children, then a grind and `(u_0, u_1)`.
+/// Per layer: a grind and the combiner `λ`, the sumcheck rounds, the trees' children, then a grind and `(u_0, u_1)`, or
+/// `u_0` in a binary layer.
 pub(crate) fn prove_products(
-    leaves: [Vec<F128>; N_BUS_TREES],
-    ones: [Ones; N_BUS_TREES],
+    trees: [(Vec<F128>, Ones); N_BUS_TREES],
     ps: &mut ProverState,
 ) -> (Vec<F128>, [F128; N_BUS_TREES]) {
-    let mu = crate::log2_ceil_usize(leaves[0].len());
+    let mu = crate::log2_ceil_usize(trees[0].0.len());
     assert!(
-        leaves.iter().all(|tree| !tree.is_empty() && tree.len() <= 1 << mu),
+        trees.iter().all(|(tree, _)| !tree.is_empty() && tree.len() <= 1 << mu),
         "batched trees must be nonempty prefixes of the first tree's logical tree"
     );
     // Levels `0, 2, 4, …` of each tree, read as rows of four, up to the top, which has one node, or two when `μ` is
     // odd. A level's rows known to be the identity are the nodes two levels up made of identity leaves only.
-    let mut trees = leaves.into_iter().zip(ones);
-    let mut levels: [Vec<(Vec<F128>, Ones)>; N_BUS_TREES] = std::array::from_fn(|_| {
-        let (leaves, ones) = trees.next().unwrap();
+    let mut levels: [Vec<(Vec<F128>, Ones)>; N_BUS_TREES] = trees.map(|(mut leaves, ones)| {
         let row_ones = |level: usize| coarsen(&ones, 4 << (2 * level));
+        pad(&mut leaves);
         let mut levels = vec![(leaves, row_ones(0))];
         while levels.len() <= mu / 2 {
             let (values, ones) = levels.last().unwrap();
@@ -66,280 +65,228 @@ pub(crate) fn prove_products(
         }
         levels
     });
-    let tops = levels.each_mut().map(|levels| {
-        let (mut top, _) = levels.pop().unwrap();
-        top.resize(1 << (mu % 2), F128::ONE);
-        top
+    // An odd-depth tree's root-most layer is binary: one row, the top level's two nodes, and no sumcheck rounds.
+    let roots: [F128; N_BUS_TREES] = levels.each_mut().map(|levels| {
+        let (top, _) = levels.pop().unwrap();
+        let root = top.iter().fold(F128::ONE, |acc, &v| mul(acc, v));
+        if mu % 2 == 1 {
+            levels.push((top, Ones::new()));
+        }
+        root
     });
-    let roots: [F128; N_BUS_TREES] = tops.each_ref().map(|top| top.iter().copied().product());
     assert_eq!(roots[0], roots[1], "push and pull products must agree");
     ps.add_scalar(roots[0]);
     ps.add_scalar(roots[2]);
     let (mut point, mut values) = (Vec::new(), roots);
-
-    if mu % 2 == 1 {
-        // The root-most layer is binary, its two children the top level, with no sumcheck rounds.
-        // Its `λ` is drawn as every layer's, though it batches nothing.
-        ps.grind(fiat_shamir::grinding_bits(N_BUS_TREES as u128 - 1));
-        let _: F128 = ps.sample();
-        for top in &tops {
-            ps.add_scalars(top);
-        }
-        ps.grind(y_grind(1, mu == 1));
-        let u = ps.sample();
-        values = tops.each_ref().map(|top| interp(top[0], top[1], u));
-        point = vec![u];
-    }
     while !levels[0].is_empty() {
+        let step = if point.is_empty() && mu % 2 == 1 { 1 } else { 2 };
         let layer = Layer::new(levels.each_mut().map(|levels| levels.pop().unwrap()));
         ps.grind(fiat_shamir::grinding_bits(N_BUS_TREES as u128 - 1));
         let lambda = ps.sample();
         let (chi, mut children) = layer.sumcheck(&point, lambda, ps);
-        for children in &mut children {
-            children.resize(4, F128::ONE);
+        for (children, _) in &mut children {
+            // The rows are padded, so they hold the whole row the layer folded to.
+            children.truncate(1 << step);
             ps.add_scalars(children);
         }
-        ps.grind(y_grind(2, levels[0].is_empty()));
-        let (u0, u1) = (ps.sample(), ps.sample());
-        values = children
-            .each_ref()
-            .map(|c| interp(interp(c[0], c[1], u0), interp(c[2], c[3], u0), u1));
-        point = [vec![u0, u1], chi].concat();
+        ps.grind(y_grind(step, levels[0].is_empty()));
+        let mut u = ps.sample_vec(step);
+        let weights = eq_table(&u);
+        values = children.each_ref().map(|c| dot(&weights, &c.0));
+        u.extend_from_slice(&chi);
+        point = u;
     }
     (point, values)
 }
 
 /// The rows of a level `by` times coarser all of whose rows are in `ones`.
+#[inline(never)]
 fn coarsen(ones: &[Range<usize>], by: usize) -> Ones {
-    ones.iter()
-        .map(|r| r.start.div_ceil(by)..r.end / by)
-        .filter(|r| !r.is_empty())
-        .collect()
+    let mut coarse = Vec::with_capacity(ones.len());
+    for r in ones {
+        let r = r.start.div_ceil(by)..r.end / by;
+        if !r.is_empty() {
+            coarse.push(r);
+        }
+    }
+    coarse
 }
 
 /// Whether the `n` rows from `first` all lie in `ones`.
-#[inline(always)]
+#[inline(never)]
 fn known(ones: &[Range<usize>], first: usize, n: usize) -> bool {
     let i = ones.partition_point(|r| r.end < first + n);
     ones.get(i).is_some_and(|r| r.start <= first)
 }
 
-/// The level two above `values`: each row's product, the rows past the end and those in `ones` the identity.
+/// Values in a block: a tree's rows are held padded with the identity to a multiple of it, two groups of rows.
+pub(crate) const BLOCK: usize = 2 * 4 * GROUP;
+
+/// Pad `values` with the identity to a multiple of [`BLOCK`]: nothing to do on the bus's leaves.
+fn pad(values: &mut Vec<F128>) {
+    values.resize(values.len().next_multiple_of(BLOCK), F128::ONE);
+}
+
+/// The level two above `values`, padded: each row's product, those in `ones` the identity.
 fn products(values: &[F128], ones: &[Range<usize>]) -> Vec<F128> {
-    let n = values.len().div_ceil(4);
-    let eight = |k: usize| {
-        if known(ones, 8 * k, 8) {
-            return [F128::ONE; 8];
-        }
-        let v: [F128; 32] = padded(values, 32 * k);
-        let child = |c: usize| lanes(|p| v[4 * p + c]);
-        ((child(0) * child(1)) * (child(2) * child(3))).to_array()
-    };
-    let mut next = if n < 8 * crate::SERIAL_BELOW {
-        (0..n.div_ceil(8)).map(eight).collect::<Vec<_>>()
-    } else {
-        parallel::map_collect(n.div_ceil(8), eight)
+    let n = (values.len() / 4).next_multiple_of(BLOCK) / 8;
+    parallel::map_collect(n, |k| eight_products(values, ones, k)).into_flattened()
+}
+
+/// The products of rows `8k..8k + 8` of `values`.
+fn eight_products(values: &[F128], ones: &[Range<usize>], k: usize) -> [F128; 8] {
+    if 32 * k >= values.len() || known(ones, 8 * k, 8) {
+        return [F128::ONE; 8];
     }
-    .into_flattened();
-    next.truncate(n);
-    next
+    let v: &[F128; 32] = values[32 * k..][..32].try_into().unwrap();
+    let child = |c: usize| lanes(|p| v[4 * p + c]);
+    ((child(0) * child(1)) * (child(2) * child(3))).to_array()
 }
 
 /// Eight lanes, lane `p` being `value(p)`.
-#[inline(always)]
+#[inline]
 fn lanes(value: impl Fn(usize) -> F128) -> F128x8 {
     F128x8::from_array(&std::array::from_fn(value))
-}
-
-/// `values[start..start + N]`, the identity past the end.
-#[inline(always)]
-fn padded<const N: usize>(values: &[F128], start: usize) -> [F128; N] {
-    match values.get(start..start + N) {
-        Some(run) => run.try_into().unwrap(),
-        None => std::array::from_fn(|i| values.get(start + i).copied().unwrap_or(F128::ONE)),
-    }
 }
 
 /// A round's messages: per tree, `[q(0) + q(1), c2, c3, c4]` of its round polynomial `q`.
 type Messages = [[F128; 4]; N_BUS_TREES];
 
-fn add_messages(a: Messages, b: Messages) -> Messages {
-    std::array::from_fn(|t| std::array::from_fn(|c| a[t][c] + b[t][c]))
+fn add_messages(mut a: Messages, b: Messages) -> Messages {
+    for (a, b) in a.as_flattened_mut().iter_mut().zip(b.as_flattened()) {
+        *a += *b;
+    }
+    a
 }
 
 /// The three trees' layer below the claim, during its sumcheck. A round binds the lowest row variable: a fold makes
 /// row `i` `interp(row 2i, row 2i + 1, χ)`, child by child.
 struct Layer {
-    /// Each tree's held rows, four children a row.
-    rows: [Vec<F128>; N_BUS_TREES],
-    /// Each tree's rows known to be the identity.
-    ones: [Ones; N_BUS_TREES],
+    /// Each tree's held rows, four children a row, padded, and its rows known to be the identity.
+    trees: [(Vec<F128>, Ones); N_BUS_TREES],
     /// Each tree's buffer the next fold writes, reused round after round.
     spare: [Vec<F128>; N_BUS_TREES],
-    /// The first round's challenge, which the rows are not yet folded by: the second round's fold applies both, so
-    /// a layer is read three times and written once, at a quarter of its size, the second round's messages read
-    /// through the pending fold.
-    pending: Option<F128>,
 }
 
 /// Rows per group: the unit of every pass, eight pairs of rows, which the lanes take one pair each.
 const GROUP: usize = 16;
 
 impl Layer {
-    fn new(levels: [(Vec<F128>, Ones); N_BUS_TREES]) -> Self {
-        let [a, b, c] = levels;
-        Self {
-            rows: [a.0, b.0, c.0],
-            ones: [a.1, b.1, c.1],
-            spare: Default::default(),
-            pending: None,
-        }
+    fn new(trees: [(Vec<F128>, Ones); N_BUS_TREES]) -> Self {
+        let spare = Default::default();
+        Self { trees, spare }
     }
 
     /// The sumcheck rounds of the claim on `Ṽ_i(point)`, the trees batched by `λ`: their challenges `χ`, and each
     /// tree's children at the end, its rows folded to one.
-    fn sumcheck(mut self, point: &[F128], lambda: F128, ps: &mut ProverState) -> (Vec<F128>, [Vec<F128>; N_BUS_TREES]) {
+    fn sumcheck(
+        mut self,
+        point: &[F128],
+        lambda: F128,
+        ps: &mut ProverState,
+    ) -> (Vec<F128>, [(Vec<F128>, Ones); N_BUS_TREES]) {
         let rounds = point.len();
-        let mut chi = Vec::with_capacity(rounds);
+        let (mut chi, mut r) = (Vec::with_capacity(rounds), None);
         // Round `j` binds `point[j]`'s variable and weights each pair of rows by `eq(point[j + 1..], ·)`; the
-        // verifier multiplies in the line `eq(point[j], X)`.
-        let mut messages = match rounds {
-            0 => [[F128::ZERO; 4]; N_BUS_TREES],
-            _ => self.messages(&SplitEq::new(&point[1..])),
-        };
-        for j in 0..rounds {
+        // verifier multiplies in the line `eq(point[j], X)`. Its pass folds the previous round's challenge in, and
+        // a last pass folds the last one.
+        for j in 0..=rounds {
+            let eq = (j < rounds).then(|| SplitEq::new(&point[j + 1..]));
+            let messages = self.pass(r, eq.as_ref());
+            if j == rounds {
+                break;
+            }
             let mut coeffs: [F128; 4] = std::array::from_fn(|c| {
                 // `Σ_t λ^t message_t`, by Horner.
-                messages.iter().rev().fold(F128::ZERO, |acc, m| m[c] + lambda * acc)
+                messages.iter().rev().fold(F128::ZERO, |acc, m| m[c] + mul(lambda, acc))
             });
             // `c1 = (q(0) + q(1)) + c2 + c3 + c4`: the claim fixes `c0`, so only `c1..c4` travel.
             coeffs[0] = coeffs.iter().copied().sum();
             ps.add_scalars(&coeffs);
             ps.grind(ROUND_GRIND);
-            let r = ps.sample();
-            chi.push(r);
-            let next = (j + 1 < rounds).then(|| SplitEq::new(&point[j + 2..]));
-            messages = match (j, &next) {
-                (0, Some(eq)) => {
-                    self.pending = Some(r);
-                    self.messages(eq)
-                }
-                _ => self.fold(r, next.as_ref()),
-            };
+            chi.push(ps.sample());
+            r = chi.last().copied();
         }
-        (chi, self.rows)
+        (chi, self.trees)
     }
 
-    /// The challenges the rows are folded by when read, as lanes: the pending one, then `r` if given.
-    fn folds(&self, r: Option<F128>) -> Vec<F128x8> {
-        self.pending.into_iter().chain(r).map(F128x8::splat).collect()
-    }
-
-    /// Each tree's round polynomial, the pairs of its rows (as folded by `pending`) weighted by `eq`.
-    fn messages(&self, eq: &SplitEq) -> Messages {
-        let folds = self.folds(None);
-        let span = GROUP << folds.len();
-        let groups = self.rows.each_ref().map(|rows| rows.len().div_ceil(4 * span));
-        // The trees' groups end to end, tree `t`'s from `first[t]`, a task a chunk of them.
-        let first: [usize; N_BUS_TREES] = std::array::from_fn(|t| groups[..t].iter().sum());
-        let total = groups.iter().sum();
-        let chunk = crate::chunk(total);
-        parallel::map_reduce(
-            total.div_ceil(chunk),
-            || [[F128::ZERO; 4]; N_BUS_TREES],
-            |task| {
-                std::array::from_fn(|t| {
-                    let mut acc = [Acc8::ZERO; 4];
-                    let start = (task * chunk).max(first[t]) - first[t];
-                    let end = ((task + 1) * chunk).min(first[t] + groups[t]).saturating_sub(first[t]);
-                    for k in start..end {
-                        if !known(&self.ones[t], span * k, span) {
-                            let mut group = [F128::ONE; 4 * GROUP];
-                            fold_group(&self.rows[t], k, &folds, &mut group);
-                            add_message(&group, eq.lanes(k), &mut acc);
-                        }
-                    }
-                    acc.map(Acc8::sum)
-                })
-            },
-            add_messages,
-        )
-    }
-
-    /// Bind the lowest row variable to `r`, after the pending challenge if any, writing the folded rows over the
-    /// spare buffers, which then hold the rows they replace. With `next`, also the next round's messages, from the
-    /// folded rows while they are at hand.
-    fn fold(&mut self, r: F128, next: Option<&SplitEq>) -> Messages {
-        let folds = self.folds(Some(r));
-        self.pending = None;
-        let span = GROUP << folds.len();
-        for (rows, spare) in self.rows.iter().zip(&mut self.spare) {
-            let len = 4 * GROUP * rows.len().div_ceil(4 * span);
+    /// Each tree's round polynomial, the pairs of its rows weighted by `eq`: with `r`, of the rows with the lowest row
+    /// variable bound to `r`, written over the spare buffers, which then hold the rows they replace; without, of the
+    /// rows as they are, read in place.
+    fn pass(&mut self, r: Option<F128>, eq: Option<&SplitEq>) -> Messages {
+        let span = 2 * GROUP;
+        let mut groups = 0;
+        for ((rows, _), spare) in self.trees.iter().zip(&mut self.spare) {
+            let len = (rows.len() / 2).next_multiple_of(BLOCK);
             if spare.len() < len {
-                *spare = crate::filled(len, F128::ONE);
+                *spare = parallel::filled(len, F128::ZERO);
             }
             spare.truncate(len);
+            groups += len / (4 * GROUP);
         }
-        let chunk = crate::chunk(self.spare.iter().map(|spare| spare.len() / (4 * GROUP)).sum());
-        let (rows, ones) = (&self.rows, &self.ones);
+        let width = 4 * GROUP * crate::chunk(groups);
+        let chunk = width / (4 * GROUP);
+        let (trees, r) = (&self.trees, r.map(F128x8::splat));
+        let [a, b, c] = &mut self.spare;
         let messages = parallel::map_reduce_chunks_mut(
-            self.spare.each_mut().map(|spare| spare.as_mut_slice()),
-            [4 * GROUP * chunk; N_BUS_TREES],
+            [a.as_mut_slice(), b, c],
+            [width; N_BUS_TREES],
             || [[F128::ZERO; 4]; N_BUS_TREES],
             |messages, task, outs| {
                 for (t, out) in outs.into_iter().enumerate() {
+                    let (rows, ones) = &trees[t];
                     let mut acc = [Acc8::ZERO; 4];
                     for (j, group) in out.as_chunks_mut().0.iter_mut().enumerate() {
                         let k = task * chunk + j;
-                        if known(&ones[t], span * k, span) {
-                            *group = [F128::ONE; 4 * GROUP];
+                        // A group past the rows pads the folded ones.
+                        if 4 * span * k >= rows.len() || known(ones, span * k, span) {
+                            group.fill(F128::ONE);
                             continue;
                         }
-                        fold_group(&rows[t], k, &folds, group);
-                        if let Some(eq) = next {
-                            add_message(group, eq.lanes(k), &mut acc);
+                        match (r, eq) {
+                            (Some(r), eq) => {
+                                fold_rows(rows, 4 * span * k, r, group);
+                                if let Some(eq) = eq {
+                                    add_message(group, eq.lanes(k), &mut acc);
+                                }
+                            }
+                            (None, Some(eq)) => {
+                                for k in [2 * k, 2 * k + 1] {
+                                    if !known(ones, GROUP * k, GROUP) {
+                                        let group = rows[4 * GROUP * k..][..4 * GROUP].try_into().unwrap();
+                                        add_message(group, eq.lanes(k), &mut acc);
+                                    }
+                                }
+                            }
+                            (None, None) => {}
                         }
                     }
-                    for (m, acc) in messages[t].iter_mut().zip(acc) {
+                    for (m, acc) in messages[t].iter_mut().zip(&acc) {
                         *m += acc.sum();
                     }
                 }
             },
             add_messages,
         );
-        std::mem::swap(&mut self.rows, &mut self.spare);
-        for ones in &mut self.ones {
-            *ones = coarsen(ones, 1 << folds.len());
+        if r.is_some() {
+            for ((rows, ones), spare) in self.trees.iter_mut().zip(&mut self.spare) {
+                std::mem::swap(rows, spare);
+                *ones = coarsen(ones, 2);
+            }
         }
         messages
     }
 }
 
-/// Group `k` of `rows` folded by each of `folds` in turn, written over `out`: the [`GROUP`] rows folded from the
-/// `GROUP << folds.len()` rows from `(GROUP << folds.len())·k`, the identity past the end of `rows`.
-#[inline(always)]
-fn fold_group(rows: &[F128], k: usize, folds: &[F128x8], out: &mut [F128; 4 * GROUP]) {
-    match *folds {
-        [] => *out = padded(rows, 4 * GROUP * k),
-        [r] => fold_rows(rows, 8 * GROUP * k, r, out),
-        [r0, r1] => {
-            let mut half = [F128::ONE; 8 * GROUP];
-            fold_rows(rows, 16 * GROUP * k, r0, &mut half);
-            fold_rows(&half, 0, r1, out);
-        }
-        _ => unreachable!("a fold applies at most two challenges"),
-    }
-}
-
 /// `out`'s row `i` is `interp(row 2i, row 2i + 1, r)` of the rows from `rows[start]`, child by child, two output rows
 /// at a time.
-#[inline(always)]
+#[inline]
 fn fold_rows(rows: &[F128], start: usize, r: F128x8, out: &mut [F128]) {
-    for (i, out) in out.as_chunks_mut::<8>().0.iter_mut().enumerate() {
-        let pairs: [F128; 16] = padded(rows, start + 16 * i);
-        // Lane `l` takes child `l mod 4` of the pair `l / 4`.
-        let lo = lanes(|l| pairs[8 * (l / 4) + l % 4]);
-        let hi = lanes(|l| pairs[8 * (l / 4) + 4 + l % 4]);
+    let rows: &[[F128; 4]] = rows[start..][..2 * out.len()].as_chunks().0;
+    for (out, rows) in out.as_chunks_mut::<8>().0.iter_mut().zip(rows.as_chunks::<4>().0) {
+        // Lane `l` takes child `l mod 4` of the pair `l / 4`: the lower rows' children, then the upper rows'.
+        let [a, b, c, d] = *rows;
+        let (lo, hi) = (F128x8::load([a, c].as_flattened()), F128x8::load([b, d].as_flattened()));
         *out = (lo + r * (lo + hi)).to_array();
     }
 }
@@ -349,7 +296,7 @@ fn fold_rows(rows: &[F128], start: usize, r: F128x8, out: &mut [F128]) {
 /// weight scales child 0's line, and with it the product.
 ///
 /// Karatsuba throughout: in characteristic two, `x_i·y_j + x_j·y_i = (x_i + x_j)·(y_i + y_j) + x_i·y_i + x_j·y_j`.
-#[inline(always)]
+#[inline]
 fn add_message(group: &[F128; 4 * GROUP], eq: F128x8, acc: &mut [Acc8; 4]) {
     // `g[c]` is child `c` of each pair's lower row, `g[4 + c]` of its upper.
     let g: [F128x8; 8] = std::array::from_fn(|j| lanes(|p| group[8 * p + j]));
@@ -378,7 +325,7 @@ fn add_message(group: &[F128; 4 * GROUP], eq: F128x8, acc: &mut [Acc8; 4]) {
 mod tests {
     use super::*;
     use crate::cpu::to_scalar;
-    use primitives::multilinear::eq_table;
+    use primitives::multilinear::interp;
 
     fn mle_eval_e(table: &[F128], point: &[F128]) -> F128 {
         assert_eq!(table.len(), 1 << point.len());
@@ -400,11 +347,12 @@ mod tests {
     #[test]
     fn quartic_round_message_matches_direct_evaluation() {
         for width in [2, 4, 8, 16, 1 << 13] {
-            let below: Vec<F128> = (0..4 * width).map(|i| element(i, width)).collect();
+            let mut below: Vec<F128> = (0..4 * width).map(|i| element(i, width)).collect();
+            pad(&mut below);
             let point: Vec<F128> = (0..width.ilog2() - 1).map(|i| element(31 * i as usize, 5)).collect();
             let equality = eq_table(&point);
-            let layer = Layer::new([0, 1, 2].map(|_| (below.clone(), Ones::new())));
-            let message = layer.messages(&SplitEq::new(&point))[2];
+            let mut layer = Layer::new([0, 1, 2].map(|_| (below.clone(), Ones::new())));
+            let message = layer.pass(None, Some(&SplitEq::new(&point)))[2];
             let direct = |x: F128| {
                 (0..width / 2)
                     .map(|row| {
@@ -443,7 +391,7 @@ mod tests {
             });
             balance(&mut leaves);
             let mut ps = ProverState::from_label(b"radix-four-gkr-test");
-            let (point, values) = prove_products(leaves.clone(), Default::default(), &mut ps);
+            let (point, values) = prove_products(leaves.clone().map(|l| (l, Ones::new())), &mut ps);
             let stream = ps.into_proof().stream;
             assert_eq!(
                 stream[..2],
@@ -471,7 +419,7 @@ mod tests {
                 padded
             });
             let mut sparse_ps = ProverState::from_label(b"sparse-radix-four-gkr-test");
-            let proved = prove_products(leaves, Default::default(), &mut sparse_ps);
+            let proved = prove_products(leaves.map(|l| (l, Ones::new())), &mut sparse_ps);
             let (point, values) = &proved;
             for lane in 0..3 {
                 assert_eq!(values[lane], mle_eval_e(&dense[lane], point));
@@ -482,7 +430,7 @@ mod tests {
                 [product(&dense[0]), product(&dense[2])].map(|x| to_scalar(&x))
             );
             let mut dense_ps = ProverState::from_label(b"sparse-radix-four-gkr-test");
-            assert_eq!(prove_products(dense, Default::default(), &mut dense_ps), proved);
+            assert_eq!(prove_products(dense.map(|l| (l, Ones::new())), &mut dense_ps), proved);
             assert_eq!(dense_ps.into_proof().stream, proof.stream);
         }
     }
@@ -502,14 +450,14 @@ mod tests {
                     .collect()
             });
             balance(&mut leaves);
-            let prove = |ones: [Ones; 3]| {
+            let prove = |ones: Ones| {
                 let mut ps = ProverState::from_label(b"known-identity-runs");
-                (prove_products(leaves.clone(), ones, &mut ps), ps.into_proof().stream)
+                (
+                    prove_products(leaves.clone().map(|l| (l, ones.clone())), &mut ps),
+                    ps.into_proof().stream,
+                )
             };
-            assert!(
-                prove(Default::default()) == prove([0, 1, 2].map(|_| runs.to_vec())),
-                "mu {mu}"
-            );
+            assert!(prove(Ones::new()) == prove(runs.to_vec()), "mu {mu}");
         }
     }
 }

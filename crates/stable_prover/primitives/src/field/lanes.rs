@@ -15,59 +15,33 @@
 //! - [`map_fields`]: every 16-bit field through one GF(2)-linear map to 32 bits ([`Linear16`]).
 //! - [`transpose_words`], [`transpose_bits`], [`transpose_bytes`]: 8 by 8 words, 8 by 64 bits, 16 by 64 bytes.
 //!
-//! One element at a time: [`mul_wide`], the carry-less product every field product is built from, and the backend's
-//! `E` product, which `F128 * F128` calls.
+//! One element at a time: [`mul_wide`], the carry-less product every field product is built from, and the `E`
+//! product, which `F128 * F128` calls.
 //!
-//! Each operation has one portable body (`portable.rs`, plain scalar code), which defines it: it is the backend of a
-//! target without a vector carry-less multiplier, and the tests hold every vector arm to it, bit for bit. The vector
-//! backends are `x86.rs` (AVX2 or AVX-512, with VPCLMULQDQ, and GFNI for the byte maps and the bit transpose) and
-//! `neon.rs` (aarch64 with PMULL); each reuses the portable body of an operation it has no arm for. This module adds
-//! what follows from a backend's core: the operators, the slice loads and stores, and the reduced products.
+//! For x86-64 with AVX2, VPCLMULQDQ and GFNI only (`x86.rs`); the tests hold every operation to its scalar
+//! definition, bit for bit. This module adds what follows from the vector core: the operators, the slice loads and
+//! stores, and the reduced products.
 
 use core::ops::{Add, AddAssign, Mul, MulAssign};
 
 use super::{F64, F128};
 
-#[allow(dead_code, reason = "a vector backend uses only the bodies it has no arm for")]
-mod portable;
+mod x86;
 
-cfg_select! {
-    all(target_arch = "x86_64", target_feature = "avx2", target_feature = "vpclmulqdq") => {
-        mod x86;
-        use x86 as backend;
-    }
-    all(target_arch = "aarch64", target_feature = "aes") => {
-        mod neon;
-        use neon as backend;
-    }
-    _ => {
-        use portable as backend;
-    }
-}
-pub(crate) use backend::mul;
-pub use backend::{
+pub(crate) use x86::mul;
+pub use x86::{
     Acc8, ByteMap, F64x8, F128x8, Wide8, clmul8_low, map_bytes, map_fields, transpose_bits, transpose_bytes,
-    transpose_words,
+    transpose_words, xor8,
 };
 
-/// The carry-less product of two 64-bit polynomials: PMULL on aarch64, PCLMULQDQ on x86-64, the portable schoolbook
-/// elsewhere. Its own arms rather than the backend's, as x86-64 has PCLMULQDQ well before VPCLMULQDQ.
-#[inline(always)]
+/// The carry-less product of two 64-bit polynomials, by PCLMULQDQ.
+#[inline]
 pub fn mul_wide(a: u64, b: u64) -> u128 {
-    cfg_select! {
-        all(target_arch = "aarch64", target_feature = "aes") => {
-            // SAFETY: the cfg enables aes, which carries PMULL.
-            unsafe { core::arch::aarch64::vmull_p64(a, b) }
-        }
-        all(target_arch = "x86_64", target_feature = "pclmulqdq") => {
-            use core::arch::x86_64::{__m128i, _mm_clmulepi64_si128, _mm_cvtsi64_si128};
-            // SAFETY: the cfg enables pclmulqdq; both sides of the transmute are 128 plain bits.
-            unsafe {
-                let p = _mm_clmulepi64_si128::<0x00>(_mm_cvtsi64_si128(a as i64), _mm_cvtsi64_si128(b as i64));
-                core::mem::transmute::<__m128i, u128>(p)
-            }
-        }
-        _ => portable::mul_wide(a, b),
+    use core::arch::x86_64::{__m128i, _mm_clmulepi64_si128, _mm_cvtsi64_si128};
+    // SAFETY: the build enables pclmulqdq; both sides of the transmute are 128 plain bits.
+    unsafe {
+        let p = _mm_clmulepi64_si128::<0x00>(_mm_cvtsi64_si128(a as i64), _mm_cvtsi64_si128(b as i64));
+        core::mem::transmute::<__m128i, u128>(p)
     }
 }
 
@@ -107,7 +81,7 @@ impl Linear16 {
     }
 
     /// The image of `x`.
-    #[inline(always)]
+    #[inline]
     pub fn apply(&self, x: u16) -> u32 {
         self.bytes[0][x as usize & 0xff] ^ self.bytes[1][x as usize >> 8]
     }
@@ -115,7 +89,7 @@ impl Linear16 {
 
 impl F64x8 {
     /// The eight elements of `src`, which holds exactly eight.
-    #[inline(always)]
+    #[inline]
     pub fn load(src: &[F64]) -> Self {
         Self::from_array(src.try_into().expect("a lane load reads eight elements"))
     }
@@ -123,20 +97,20 @@ impl F64x8 {
 
 impl F128x8 {
     /// The eight elements of `src`, which holds exactly eight.
-    #[inline(always)]
+    #[inline]
     pub fn load(src: &[F128]) -> Self {
         Self::from_array(src.try_into().expect("a lane load reads eight elements"))
     }
 
     /// Write the eight elements over `dst`, which holds exactly eight.
-    #[inline(always)]
+    #[inline]
     pub fn store(self, dst: &mut [F128]) {
         let dst: &mut [F128; 8] = dst.try_into().expect("a lane store writes eight elements");
         *dst = self.to_array();
     }
 
     /// The eight mixed products `self[i] * k[i]`.
-    #[inline(always)]
+    #[inline]
     pub fn mul_base(self, k: F64x8) -> Self {
         self.mul_base_unreduced(k).reduce()
     }
@@ -144,7 +118,7 @@ impl F128x8 {
 
 impl Wide8 {
     /// The sum of the eight lanes.
-    #[inline(always)]
+    #[inline]
     pub fn sum(self) -> u128 {
         self.to_array().into_iter().fold(0, |a, b| a ^ b)
     }
@@ -154,14 +128,14 @@ macro_rules! additive {
     ($($t:ty),*) => {$(
         impl Add for $t {
             type Output = Self;
-            #[inline(always)]
+            #[inline]
             fn add(self, rhs: Self) -> Self {
                 self.xor(rhs)
             }
         }
 
         impl AddAssign for $t {
-            #[inline(always)]
+            #[inline]
             fn add_assign(&mut self, rhs: Self) {
                 *self = self.xor(rhs);
             }
@@ -172,7 +146,7 @@ additive!(F64x8, F128x8, Acc8, Wide8);
 
 impl Mul for F64x8 {
     type Output = Self;
-    #[inline(always)]
+    #[inline]
     fn mul(self, rhs: Self) -> Self {
         self.product(rhs)
     }
@@ -180,14 +154,14 @@ impl Mul for F64x8 {
 
 impl Mul for F128x8 {
     type Output = Self;
-    #[inline(always)]
+    #[inline]
     fn mul(self, rhs: Self) -> Self {
         self.mul_unreduced(rhs).reduce()
     }
 }
 
 impl MulAssign for F128x8 {
-    #[inline(always)]
+    #[inline]
     fn mul_assign(&mut self, rhs: Self) {
         *self = *self * rhs;
     }
@@ -218,7 +192,12 @@ mod tests {
         core::array::from_fn(f)
     }
 
-    /// Every field operation against the portable body: the scalar operation, lane by lane.
+    /// The carry-less product by schoolbook: `b * x^i` for every set bit `i` of `a`.
+    fn schoolbook(a: u64, b: u64) -> u128 {
+        (0..64).filter(|i| a >> i & 1 == 1).fold(0, |acc, i| acc ^ (u128::from(b) << i))
+    }
+
+    /// Every field operation against its scalar definition, lane by lane.
     #[test]
     fn field_lanes_match_the_scalar_field() {
         let mut rng = Rng::new(0x1A4E5);
@@ -231,8 +210,8 @@ mod tests {
 
             // One element.
             for i in 0..8 {
-                assert_eq!(mul_wide(k[i].0, l[i].0), portable::mul_wide(k[i].0, l[i].0));
-                assert_eq!(mul(a[i], b[i]), portable::mul(a[i], b[i]));
+                assert_eq!(mul_wide(k[i].0, l[i].0), schoolbook(k[i].0, l[i].0));
+                assert_eq!(mul(a[i], b[i]), a[i].mul_unreduced(b[i]).reduce());
             }
 
             // Moves.
@@ -271,14 +250,14 @@ mod tests {
 
             // Carry-less products of words.
             let (p, q) = (k.map(|k| k.0), l.map(|l| l.0));
-            assert_eq!(clmul8_low(p, q), lanes(|i| portable::mul_wide(p[i], q[i]) as u64));
+            assert_eq!(clmul8_low(p, q), lanes(|i| schoolbook(p[i], q[i]) as u64));
             let wide = Wide8::mul(p, q) + Wide8::mul(q, q);
-            let want = lanes(|i| portable::mul_wide(p[i], q[i]) ^ portable::mul_wide(q[i], q[i]));
+            let want = lanes(|i| schoolbook(p[i], q[i]) ^ schoolbook(q[i], q[i]));
             assert_eq!((wide.to_array(), wide.sum()), (want, want.iter().fold(0, |a, b| a ^ b)));
         }
     }
 
-    /// The byte operations of the backend and the portable bodies against their definitions, bit by bit.
+    /// The byte operations against their definitions, bit by bit.
     #[test]
     fn byte_operations_match_their_definitions() {
         let mut rng = Rng::new(0xB17E5);
@@ -290,31 +269,26 @@ mod tests {
             let image = |b: u8| (0..8).filter(|c| b >> c & 1 == 1).fold(0, |a, c| a ^ images[c]);
             let want = bytes(&x).map(image);
             assert_eq!(bytes(&map_bytes(&ByteMap::new(images), x)), want);
-            assert_eq!(bytes(&portable::map_bytes(&portable::ByteMap::new(images), x)), want);
 
             let images: [u32; 16] = core::array::from_fn(|_| rng.next_u64() as u32);
             let image = |v: u64| (0..16).filter(|t| v >> t & 1 == 1).fold(0, |a, t| a ^ images[t]);
             let m = Linear16::new(images);
             let want: [[u64; 8]; 4] = core::array::from_fn(|f| x.map(|w| u64::from(image(w >> (16 * f) & 0xffff))));
             assert_eq!(map_fields(&m, x), want);
-            assert_eq!(portable::map_fields(&m, x), want);
 
             let rows: [[u64; 8]; 8] = core::array::from_fn(|_| word(&mut rng));
             let want: [[u64; 8]; 8] = core::array::from_fn(|c| core::array::from_fn(|r| rows[r][c]));
             assert_eq!(transpose_words(&rows), want);
-            assert_eq!(portable::transpose_words(&rows), want);
 
-            for t in [transpose_bits(x), portable::transpose_bits(x)].map(|t| bytes(&t)) {
-                for (n, k) in (0..64).flat_map(|n| (0..8).map(move |k| (n, k))) {
-                    assert_eq!(t[n] >> k & 1, (x[k] >> n & 1) as u8, "bit {k} of byte {n}");
-                }
+            let t = bytes(&transpose_bits(x));
+            for (n, k) in (0..64).flat_map(|n| (0..8).map(move |k| (n, k))) {
+                assert_eq!(t[n] >> k & 1, (x[k] >> n & 1) as u8, "bit {k} of byte {n}");
             }
 
             let rows: [[u64; 8]; 16] = core::array::from_fn(|_| word(&mut rng));
-            for t in [transpose_bytes(&rows), portable::transpose_bytes(&rows)] {
-                for (n, b) in (0..64).flat_map(|n| (0..16).map(move |b| (n, b))) {
-                    assert_eq!((t[n] >> (8 * b)) as u8, bytes(&rows[b])[n], "byte {b} of {n}");
-                }
+            let t = transpose_bytes(&rows);
+            for (n, b) in (0..64).flat_map(|n| (0..16).map(move |b| (n, b))) {
+                assert_eq!((t[n] >> (8 * b)) as u8, bytes(&rows[b])[n], "byte {b} of {n}");
             }
         }
     }

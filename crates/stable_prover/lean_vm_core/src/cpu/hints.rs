@@ -2,8 +2,6 @@
 //! compiler shares), and the g-power table + reverse index the hint interpreter grows on demand.
 
 use primitives::field::{F64, div_by_g, mul_by_g};
-use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hasher};
 
 pub(crate) use isa::{BitsDest, RHint};
 
@@ -24,41 +22,69 @@ pub(crate) const MAX_INDEX: usize = 1 << verifier::MAX_LOG_BYTECODE;
 /// bases of the frames and buffers the run stores as pointers, and every `STRIDE`th
 /// one: a lookup that misses divides by `g` until it meets one of those, then
 /// announces the result. Past the table, a hinted g-power or a range check's
-/// complement, it falls back to `bounded_dlog` below the caller's bound.
+/// complement, it falls back to [`Self::dlog`] below the caller's bound.
 pub struct GPow {
     pow: Vec<F64>,
     /// `g^k ↦ k` for the announced `k`.
     index: WordMap,
     /// The same for every multiple `k` of `STRIDE` that `pow` covers.
     coarse: WordMap,
+    /// [`Self::dlog`]'s baby steps `g^j ↦ j` for `j < 2^LOG_BABY` and its giant step `g^(-2^LOG_BABY)`, built on
+    /// first use.
+    baby: Option<Box<(WordMap, F64)>>,
 }
 
-/// A map for the interpreter's hot lookups, by field element, cell or stream name, which the default hasher would
-/// make cost more than the step that looks them up. The keys are not chosen by an adversary.
-pub(crate) type QuickMap<K, V> = HashMap<K, V, BuildHasherDefault<QuickHasher>>;
-type WordMap = QuickMap<u64, u32>;
-
-/// One multiply per word, FNV-1a over bytes.
+/// A map from 64-bit keys to `u32` for the interpreter's hot lookups, by field element or cell: open addressing with
+/// linear probing, never deleting or overwriting. The keys are not chosen by an adversary.
 #[derive(Default)]
-pub(crate) struct QuickHasher(u64);
+pub(crate) struct WordMap {
+    slots: Vec<Option<(u64, u32)>>,
+    len: usize,
+}
 
-impl Hasher for QuickHasher {
-    fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.0 = (self.0 ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+impl WordMap {
+    /// The slot holding `key`, or the empty one it would go in. The table is not empty.
+    fn slot(&self, key: u64) -> usize {
+        let mask = self.slots.len() - 1;
+        let hash = (key ^ (key >> 32)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut i = (hash >> (64 - self.slots.len().trailing_zeros())) as usize;
+        while let Some((k, _)) = &self.slots[i] {
+            if *k == key {
+                break;
+            }
+            i = (i + 1) & mask;
         }
+        i
     }
 
-    fn write_u32(&mut self, x: u32) {
-        self.write_u64(x.into());
+    pub(crate) fn get(&self, key: u64) -> Option<u32> {
+        if self.slots.is_empty() {
+            return None;
+        }
+        self.slots[self.slot(key)].map(|(_, v)| v)
     }
 
-    fn write_u64(&mut self, x: u64) {
-        self.0 = (self.0 ^ x ^ (x >> 32)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    }
-
-    fn finish(&self) -> u64 {
-        self.0
+    /// The value at `key`, `value` put there first if there is none.
+    #[inline(never)]
+    pub(crate) fn get_or_insert(&mut self, key: u64, value: u32) -> u32 {
+        if 2 * (self.len + 1) > self.slots.len() {
+            // At most half full: double, and put every entry back.
+            let size = (2 * self.slots.len()).max(16);
+            let old = std::mem::replace(&mut self.slots, vec![None; size]);
+            for (k, v) in old.into_iter().flatten() {
+                let i = self.slot(k);
+                self.slots[i] = Some((k, v));
+            }
+        }
+        let i = self.slot(key);
+        match self.slots[i] {
+            Some((_, v)) => v,
+            None => {
+                self.slots[i] = Some((key, value));
+                self.len += 1;
+                value
+            }
+        }
     }
 }
 
@@ -71,8 +97,10 @@ impl GPow {
         let mut g = Self {
             pow: vec![F64::ONE],
             index: WordMap::default(),
-            coarse: WordMap::from_iter([(F64::ONE.0, 0)]),
+            coarse: WordMap::default(),
+            baby: None,
         };
+        g.coarse.get_or_insert(F64::ONE.0, 0);
         g.grow_to(upto);
         g
     }
@@ -85,16 +113,22 @@ impl GPow {
 
     /// Extend the forward table to cover index `upto`.
     pub fn grow_to(&mut self, upto: usize) {
-        if upto < self.pow.len() {
-            return;
+        if upto >= self.pow.len() {
+            self.extend(upto);
         }
+    }
+
+    #[inline(never)]
+    fn extend(&mut self, upto: usize) {
         assert!(upto < MAX_INDEX, "address space overflow (program too large)");
         // ×g is ×x = `mul_by_g` (shift+fold), not a full product.
-        for k in self.pow.len()..=upto {
+        let from = self.pow.len();
+        self.pow.resize(upto + 1, F64::ZERO);
+        for k in from..=upto {
             let p = mul_by_g(self.pow[k - 1]);
-            self.pow.push(p);
+            self.pow[k] = p;
             if k.is_multiple_of(STRIDE) {
-                self.coarse.insert(p.0, k as u32);
+                self.coarse.get_or_insert(p.0, k as u32);
             }
         }
     }
@@ -103,7 +137,7 @@ impl GPow {
     /// is about to store it in memory as an address. Covers `k` first.
     pub fn note(&mut self, k: usize) {
         self.grow_to(k);
-        self.index.insert(self.pow[k].0, k as u32);
+        self.index.get_or_insert(self.pow[k].0, k as u32);
     }
 
     /// The discrete log of `x`, if it is a g-power below `MAX_CELLS`, covering it.
@@ -119,7 +153,7 @@ impl GPow {
         }
         let k = self
             .resolve(x)
-            .or_else(|| bounded_dlog(x, crate::log2_ceil_usize(bound) as u32).map(|k| k as usize))?;
+            .or_else(|| self.dlog(x, crate::log2_ceil_usize(bound) as u32).map(|k| k as usize))?;
         (k < bound).then(|| {
             self.note(k);
             k as u32
@@ -128,7 +162,7 @@ impl GPow {
 
     /// The exponent of `x` if announced.
     pub(crate) fn lookup(&self, x: F64) -> Option<u32> {
-        self.index.get(&x.0).copied()
+        self.index.get(x.0)
     }
 
     /// The exponent of `x` if it is not announced: divide by `g` down to a multiple of
@@ -137,44 +171,39 @@ impl GPow {
     fn resolve(&self, x: F64) -> Option<usize> {
         let mut y = x;
         for j in 0..STRIDE {
-            if let Some(&k) = self.coarse.get(&y.0) {
+            if let Some(k) = self.coarse.get(y.0) {
                 return Some(k as usize + j);
             }
             y = div_by_g(y);
         }
         None
     }
+
+    /// Find `n < 2^nbits` with `g^n = x` (for `nbits` below `LOG_BABY`, any `n < 2^LOG_BABY`), by baby-step
+    /// giant-step.
+    pub(crate) fn dlog(&mut self, x: F64, nbits: u32) -> Option<u128> {
+        let (baby, giant) = &**self.baby.get_or_insert_with(|| {
+            let (mut baby, mut p) = (WordMap::default(), F64::ONE);
+            for j in 0..1u32 << LOG_BABY {
+                baby.get_or_insert(p.0, j);
+                p = mul_by_g(p);
+            }
+            // `p = g^(2^LOG_BABY)`, one past the table.
+            Box::new((baby, p.inv()))
+        });
+        let mut y = x;
+        for a in 0..1u64 << nbits.saturating_sub(LOG_BABY) {
+            if let Some(j) = baby.get(y.0) {
+                return Some((a as u128) << LOG_BABY | j as u128);
+            }
+            y *= *giant;
+        }
+        None
+    }
 }
 
-/// Find `n < 2^nbits` with `g^n = x` (for `nbits` below 17, any `n < 2^17`), by
-/// baby-step giant-step: a baby table of `g^j` for `j < 2^17`, built once per
-/// process, and the giant step `×g^(-2^17)`.
-pub(crate) fn bounded_dlog(x: F64, nbits: u32) -> Option<u128> {
-    const LOG_BABY: u32 = 17;
-    static TABLE: std::sync::OnceLock<(GPow, F64)> = std::sync::OnceLock::new();
-    let (baby, giant) = TABLE.get_or_init(|| {
-        let mut baby = GPow::new((1usize << LOG_BABY) - 1);
-        for j in 0..1usize << LOG_BABY {
-            baby.note(j);
-        }
-        // g^(2^17), one past the table; its inverse is the giant step.
-        let giant = mul_by_g(baby.pow((1usize << LOG_BABY) - 1)).inv();
-        (baby, giant)
-    });
-    let mut y = x;
-    let max_giant = if nbits > LOG_BABY {
-        1u64 << (nbits - LOG_BABY)
-    } else {
-        1
-    };
-    for a in 0..max_giant {
-        if let Some(j) = baby.lookup(y) {
-            return Some((a as u128) << LOG_BABY | j as u128);
-        }
-        y *= *giant;
-    }
-    None
-}
+/// The baby steps of [`GPow::dlog`].
+const LOG_BABY: u32 = 17;
 
 #[cfg(test)]
 mod tests {

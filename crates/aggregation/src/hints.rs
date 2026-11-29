@@ -6,6 +6,7 @@ use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::to_scalar;
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F128;
+use verifier::E;
 
 // Both schemes' one-time keys go through the guest's one WOTS+C walk: the same chain
 // length and digits dispatched a group at a time. leanSPHINCS groups DIGIT_GROUP
@@ -48,9 +49,6 @@ const SP_LANE_END: usize = 32 + 8;
 const _: () =
     assert!(lean_sphincs::internals::DIGEST_BYTES > 32 && lean_sphincs::internals::DIGEST_BYTES <= SP_LANE_END);
 
-/// Named hint entries for a single sub-proof, ordered within each stream.
-pub(super) type SubHints = Vec<(&'static str, Vec<F128>)>;
-
 /// An edit to a node's hints: how a test hands the guest a witness the honest host
 /// would not.
 #[cfg(test)]
@@ -62,37 +60,60 @@ thread_local! {
     pub(super) static FORGE: std::cell::RefCell<Option<Forgery>> = const { std::cell::RefCell::new(None) };
 }
 
-/// The `hint_witness` streams of a run: each a name and its entries, in the order the guest pops them.
+/// The `hint_witness` streams of a run as [`isa::Prover::prove`] takes them: each a name and its entries, in the order
+/// the guest pops them.
 #[derive(Default)]
-pub(super) struct Hints(pub(super) Vec<(String, Vec<Vec<F128>>)>);
+pub(super) struct Hints(pub(super) Vec<(String, Vec<Vec<E>>)>);
 
 impl Hints {
+    /// Stream `name`'s entries, an empty stream at the end if there is none yet.
+    fn stream(&mut self, name: &str) -> &mut Vec<Vec<E>> {
+        let i = match self.0.iter().position(|(n, _)| n == name) {
+            Some(i) => i,
+            None => {
+                self.0.push((name.to_string(), Vec::new()));
+                self.0.len() - 1
+            }
+        };
+        &mut self.0[i].1
+    }
+
     pub(super) fn push(&mut self, name: &str, entry: Vec<F128>) {
-        match self.0.iter_mut().find(|(n, _)| n == name) {
-            Some((_, entries)) => entries.push(entry),
-            None => self.0.push((name.to_string(), vec![entry])),
+        let entry = entry.into_iter().map(|x| to_scalar(&x)).collect();
+        self.stream(name).push(entry);
+    }
+
+    /// An entry of one count ([`count`]).
+    pub(super) fn push_count(&mut self, name: &str, n: usize) {
+        self.push(name, vec![count(n)]);
+    }
+
+    /// `other`'s entries after this one's, stream by stream, taken out of `other`.
+    pub(super) fn extend(&mut self, other: &mut Hints) {
+        for (name, entries) in &mut other.0 {
+            self.stream(name).append(entries);
         }
     }
 
-    pub(super) fn extend(&mut self, entries: SubHints) {
-        for (name, entry) in entries {
-            self.push(name, entry);
-        }
+    /// A one-cell entry: a 16-byte native value ([`pack_16_bytes`]).
+    fn push_packed(&mut self, name: &str, bytes: &[u8]) {
+        self.push(name, vec![pack_16_bytes(bytes)]);
     }
 
     /// Entry `i` of stream `name`, for a test to forge.
     #[cfg(test)]
-    pub(super) fn entry_mut(&mut self, name: &str, i: usize) -> &mut Vec<F128> {
+    pub(super) fn entry_mut(&mut self, name: &str, i: usize) -> &mut Vec<E> {
         let (_, entries) = self.0.iter_mut().find(|(n, _)| n == name).expect("a hinted stream");
         &mut entries[i]
     }
 
-    /// The streams as [`isa::Prover::prove`] takes them.
-    pub(super) fn witness(self) -> Vec<(String, Vec<Vec<verifier::E>>)> {
-        let scalars = |entry: Vec<F128>| entry.iter().map(to_scalar).collect();
-        let streams = self.0.into_iter();
+    /// The streams as `cpu::execute` takes them, for a test to run the guest on.
+    #[cfg(test)]
+    pub(super) fn named(&self) -> Vec<(String, Vec<Vec<F128>>)> {
+        let cells = |entry: &Vec<E>| entry.iter().copied().map(lean_vm_core::cpu::from_scalar).collect();
+        let streams = self.0.iter();
         streams
-            .map(|(name, entries)| (name, entries.into_iter().map(scalars).collect()))
+            .map(|(name, entries)| (name.clone(), entries.iter().map(cells).collect()))
             .collect()
     }
 }
@@ -100,13 +121,16 @@ impl Hints {
 /// The digits of a WOTS+C codeword as the guest dispatches on them: `group` at a
 /// time, then the rest, each group's index little endian in base `CHAIN_LEN`, in the
 /// exponent.
-fn digit_hints(codeword: &[u8], size: usize) -> impl Iterator<Item = Vec<F128>> + '_ {
-    codeword.chunks(size).map(|group| {
-        let index = group.iter().rev().fold(0, |index, &digit| {
-            index * lean_xmss::internals::CHAIN_LEN + digit as usize
-        });
-        vec![count(index)]
-    })
+fn digit_hints(codeword: &[u8], size: usize) -> Vec<F128> {
+    let mut out = Vec::new();
+    for group in codeword.chunks(size) {
+        let mut index = 0;
+        for &digit in group.iter().rev() {
+            index = index * lean_xmss::internals::CHAIN_LEN + digit as usize;
+        }
+        out.push(count(index));
+    }
+    out
 }
 
 /// One leanXMSS signature's witness: its leaf index shifted by each multiple of
@@ -117,18 +141,18 @@ pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
     message: &lean_xmss::Message,
-) -> Result<SubHints, AggregateError> {
+) -> Result<Hints, AggregateError> {
     use lean_xmss::internals::{codeword, layer_index, layer_root, message_digest, sig_bottom, sig_top};
     let pp = lean_xmss::internals::pk_public_param(pk);
     let index = u64::from(sig.leaf_index());
-    let windows = (0..lean_xmss::LOG_LIFETIME).step_by(LX_WINDOW).map(|s| index >> s);
-    let mut hints: SubHints = vec![
-        ("lx_index", windows.clone().map(|x| F128::new(x, 0)).collect()),
-        (
-            "lx_windows",
-            windows.map(|x| count((x % (1 << LX_WINDOW)) as usize)).collect(),
-        ),
-    ];
+    let (mut shifted, mut windows) = (Vec::new(), Vec::new());
+    for shift in (0..lean_xmss::LOG_LIFETIME).step_by(LX_WINDOW) {
+        shifted.push(F128::new(index >> shift, 0));
+        windows.push(count(((index >> shift) % (1 << LX_WINDOW)) as usize));
+    }
+    let mut hints = Hints::default();
+    hints.push("lx_index", shifted);
+    hints.push("lx_windows", windows);
     let (bottom, top) = (sig_bottom(sig), sig_top(sig));
     let e = |layer| layer_index(sig.leaf_index(), layer);
     let (bottom_codeword, root) =
@@ -138,12 +162,12 @@ pub(super) fn lean_xmss_hints(
         codeword(&message_digest(pp, 1, e(1), top.randomizer(), &root)).ok_or(AggregateError::InvalidSignature)?;
     for (layer_sig, codeword) in [(bottom, bottom_codeword), (top, top_codeword)] {
         for sibling in layer_sig.path() {
-            hints.push(("lx_path", vec![pack_16_bytes(sibling)]));
+            hints.push_packed("lx_path", sibling);
         }
-        hints.push(("randomizer", vec![pack_16_bytes(layer_sig.randomizer())]));
-        hints.push(("lx_digits", digit_hints(&codeword, LX_DIGIT_GROUP).flatten().collect()));
+        hints.push_packed("randomizer", layer_sig.randomizer());
+        hints.push("lx_digits", digit_hints(&codeword, LX_DIGIT_GROUP));
         for value in layer_sig.chain_values() {
-            hints.push(("chain_starts", vec![pack_16_bytes(value)]));
+            hints.push_packed("chain_starts", value);
         }
     }
     Ok(hints)
@@ -163,12 +187,10 @@ pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,
     message: &lean_sphincs::Message,
-) -> Result<SubHints, AggregateError> {
+) -> Result<Hints, AggregateError> {
     let pk_seed = lean_sphincs::internals::pk_seed(pk);
-    let mut hints: SubHints = vec![(
-        "sp_rand",
-        vec![pack_16_bytes(lean_sphincs::internals::sig_randomizer(sig))],
-    )];
+    let mut hints = Hints::default();
+    hints.push_packed("sp_rand", lean_sphincs::internals::sig_randomizer(sig));
     let digest = lean_sphincs::internals::h_msg(
         lean_sphincs::internals::sig_randomizer(sig),
         pk_seed,
@@ -176,29 +198,31 @@ pub(super) fn lean_sphincs_hints(
         message,
     );
     let (idx, leaves) = lean_sphincs::internals::digest_fields(&digest);
-    hints.push((
+    hints.push(
         "sp_unused",
         exponent_bytes(&digest[lean_sphincs::internals::DIGEST_BYTES..SP_LANE_END]),
-    ));
+    );
     for tree in lean_sphincs::internals::sig_fors(sig) {
-        hints.push(("sp_fors_secrets", vec![pack_16_bytes(tree.secret())]));
+        hints.push_packed("sp_fors_secrets", tree.secret());
     }
     // On every path the guest does not order a node and its sibling: it is handed the
     // two children in order and checks that the node it holds is the one its bit names.
     let ordered = |pair: &[lean_sphincs::internals::Digest; 2]| vec![pack_16_bytes(&pair[0]), pack_16_bytes(&pair[1])];
     let mut signed =
         lean_sphincs::internals::fors_recover(pk_seed, idx, &leaves, lean_sphincs::internals::sig_fors(sig), |pair| {
-            hints.push(("sp_fors_nodes", ordered(pair)));
+            hints.push("sp_fors_nodes", ordered(pair));
         });
     for (layer, layer_sig) in lean_sphincs::internals::sig_layers(sig).iter().enumerate() {
         let key = lean_sphincs::internals::OtsKey::of_index(layer, idx);
         let (codeword, leaf) =
             lean_sphincs::internals::wots_leaf(pk_seed, &key, &signed, layer_sig.counter(), layer_sig.wots())
                 .ok_or(AggregateError::InvalidSignature)?;
-        hints.push(("sp_counter", exponent_bytes(&layer_sig.counter().to_be_bytes())));
-        hints.extend(digit_hints(&codeword, DIGIT_GROUP).map(|entry| ("digits", entry)));
+        hints.push("sp_counter", exponent_bytes(&layer_sig.counter().to_be_bytes()));
+        for digits in digit_hints(&codeword, DIGIT_GROUP) {
+            hints.push("digits", vec![digits]);
+        }
         for value in layer_sig.wots() {
-            hints.push(("chain_starts", vec![pack_16_bytes(value)]));
+            hints.push_packed("chain_starts", value);
         }
         signed = lean_sphincs::internals::tree_fold(
             pk_seed,
@@ -206,7 +230,7 @@ pub(super) fn lean_sphincs_hints(
             leaf,
             lean_sphincs::internals::sig_path(sig, layer),
             |pair| {
-                hints.push(("siblings", ordered(pair)));
+                hints.push("siblings", ordered(pair));
             },
         );
     }

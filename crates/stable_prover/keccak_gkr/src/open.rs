@@ -10,9 +10,9 @@
 use pcs::sumcheck::product_sumcheck;
 use pcs::{RingSwitchOpen, StackClaim};
 use primitives::bit_fold::BitFold;
-use primitives::field::{F64, F128, dot};
+use primitives::field::{F64, F128, dot, mul};
 use primitives::hash::STATE_LANES;
-use primitives::multilinear::{eq_table, mle_eval};
+use primitives::multilinear::{eq_sums, eq_table, fold};
 use primitives::transcript::ProverState;
 use verifier::keccak::BITS;
 
@@ -50,7 +50,7 @@ fn slot_weights(shape: Shape, claim: &Claim, first: usize, count: usize) -> Vec<
     for segment in 0..count {
         let base = 64 * STATE_LANES * (first + segment);
         for j in 0..BITS {
-            out[base + j] = segments[segment] * claim.weights[j];
+            out[base + j] = mul(segments[segment], claim.weights[j]);
         }
     }
     out
@@ -66,62 +66,52 @@ fn slot_weights(shape: Shape, claim: &Claim, first: usize, count: usize) -> Vec<
 /// [`BitFold`] of those packs' weights.
 fn slices(shape: Shape, committed: &[F64], point: &[F128]) -> Vec<F128> {
     let n = shape.n();
-    let eq = eq_table(point);
-    let chunks = eq.len().div_ceil(64);
-    let folds: Vec<BitFold> = parallel::map_collect(chunks, |chunk| {
-        let weights: [F128; 64] = std::array::from_fn(|t| eq.get(64 * chunk + t).copied().unwrap_or(F128::ZERO));
-        BitFold::new(&weights)
-    });
-    let slots: Vec<Vec<F128>> = parallel::map_collect(1 << shape.slot_log(), |slot| {
+    let mut eq = eq_table(point);
+    eq.resize(eq.len().next_multiple_of(64), F128::ZERO);
+    let folds: Vec<BitFold> = eq.chunks(64).map(BitFold::new).collect();
+    let mut slices = vec![F128::ZERO; (16 * 64) << shape.slot_log()];
+    parallel::chunks_mut(&mut slices, 16 * 64, |slot, out| {
         let words = &committed[slot * n..][..n];
-        let mut out = vec![F128::ZERO; 16 * 64];
-        for (i, out) in out.as_chunks_mut::<64>().0.iter_mut().enumerate() {
-            for chunk in 0..chunks {
+        // A chunk's fold table and words serve the sixteen instances while they are in cache.
+        for (chunk, fold) in folds.iter().enumerate() {
+            for (i, out) in out.as_chunks_mut::<64>().0.iter_mut().enumerate() {
                 let mut rows: [u64; 64] =
                     std::array::from_fn(|t| words.get(16 * (64 * chunk + t) + i).map_or(0, |w| w.0));
                 transpose64(&mut rows);
                 for (out, row) in out.iter_mut().zip(rows) {
-                    *out += folds[chunk].fold_row(&row.to_le_bytes());
+                    *out += fold.fold_row(&row.to_le_bytes());
                 }
             }
         }
-        out
     });
-    slots.concat()
+    slices
 }
 
 /// The weight a word-level claim puts on each slot of the committed segment outputs, every
 /// segment's but the last: what [`slot_weights`] gives its bit 0.
-fn word_weights(shape: Shape, claim: &Claim) -> Vec<F128> {
+pub fn word_weights(shape: Shape, claim: &Claim) -> Vec<F128> {
     slot_weights(shape, claim, 1, shape.segments() - 1)
-        .into_iter()
+        .iter()
         .step_by(64)
+        .copied()
         .collect()
 }
 
-/// Every slot of the committed block as a word, at an instance point, and the part of the
-/// word-level `claim` on the committed segment outputs among them. An opening is of the whole
-/// block, so the slots the claim puts no weight on are evaluated too: the spare ones past
-/// [`Shape::slots`] carry other columns (`lean_vm_core::cpu::keccak_value`), and the fold that follows must see them.
-pub fn output_words(shape: Shape, committed: &[F64], instance: &[F128], claim: &Claim) -> (Vec<F128>, F128) {
-    let n = shape.n();
-    let words = parallel::map_collect(1 << shape.slot_log(), |slot| {
-        mle_eval(&committed[slot * n..][..n], instance)
-    });
-    let value = dot(&words, &word_weights(shape, claim));
+/// Every slot of the committed block as a word, at an instance point, and the part of a word-level claim on the
+/// committed segment outputs among them, `weights` being its [`word_weights`]. An opening is of the whole block, so
+/// the slots the claim puts no weight on are evaluated too: the spare ones past [`Shape::slots`] carry other columns
+/// (`lean_vm_core::cpu::keccak_value`), and the fold that follows must see them.
+pub fn output_words(shape: Shape, committed: &[F64], instance: &[F128], weights: &[F128]) -> (Vec<F128>, F128) {
+    let words = eq_sums(instance, &committed.chunks_exact(shape.n()).collect::<Vec<_>>());
+    let value = dot(&words, weights);
     (words, value)
 }
 
 /// Open the part of the first claim on the committed segment outputs, whose instance weights are `eq(instance, .)`
-/// and whose position weights are those of a word, from `words`, every slot at `instance`. Returns the opening's point.
-pub fn open_outputs(
-    ps: &mut ProverState,
-    shape: Shape,
-    instance: &[F128],
-    claim: &Claim,
-    words: Vec<F128>,
-) -> Vec<F128> {
-    let (word, _, slot) = product_sumcheck(ps, words, word_weights(shape, claim), 1, F128::ONE);
+/// and whose position weights are those of a word, its [`word_weights`] `weights`, from `words`, every slot at
+/// `instance`. Returns the opening's point.
+pub fn open_outputs(ps: &mut ProverState, instance: &[F128], words: Vec<F128>, weights: Vec<F128>) -> Vec<F128> {
+    let (word, _, slot) = product_sumcheck(ps, words, weights, 1, F128::ONE);
     ps.add_scalar(word[0]);
     [instance, &slot].concat()
 }
@@ -140,16 +130,8 @@ pub fn open_inputs(ps: &mut ProverState, shape: Shape, committed: &[F64], claim:
         })
         .collect();
     let (_, mu, low) = product_sumcheck(ps, per_instance, claim.mu.to_vec(), 1, F128::ONE);
-    // The slots of the stack at that instance: entry `(i + 16 * slot) * 64 + z` folds over `i`.
-    let mut at_instance = vec![F128::ZERO; 64 << shape.slot_log()];
-    let low_eq = eq_table(&low);
-    for (slot, out) in at_instance.as_chunks_mut::<64>().0.iter_mut().enumerate() {
-        for i in 0..16 {
-            for z in 0..64 {
-                out[z] += low_eq[i] * folded[(i + 16 * slot) * 64 + z];
-            }
-        }
-    }
+    // The slots of the stack at that instance: rows of 64, row `i + 16 * slot` folded over `i`.
+    let at_instance = low.iter().fold(folded, |rows, &c| fold(&rows, 64, c));
     let (slices, _, slot) = product_sumcheck(ps, at_instance, weights, 64, mu[0]);
     ps.add_scalars(&slices);
     [&low, pack, &slot].concat()

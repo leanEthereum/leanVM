@@ -18,14 +18,15 @@
 
 use primitives::bit_fold::BitFold;
 use primitives::field::lanes::Wide8;
-use primitives::field::{F128, F128Unreduced, clmul8_low, powers};
+use primitives::field::{F128, F128Unreduced, clmul8_low, mul};
 use primitives::hash::positions::row_positions;
 use primitives::multilinear::{eq_table, poly_eval};
 use primitives::transcript::ProverState;
-use verifier::keccak::PRODUCT_BITS;
+use verifier::keccak::BITS;
 
 use crate::kernels::{PACKS, Run, embed_run, xor};
 use crate::layer::{Layer, Sumcheck};
+use crate::product::PACK_SUMS;
 use crate::protocol::Claim;
 
 /// The rounds the skip proves, and the packs of a group they bind.
@@ -35,90 +36,109 @@ const GROUP: usize = 1 << SKIP;
 /// digit at infinity.
 const TERNARY: usize = 3usize.pow(SKIP as u32);
 const MIXED: usize = TERNARY - GROUP;
-/// A block's mixed points, both groups'.
-const SLOTS: usize = 2 * MIXED;
+/// A run's packs at every point of each group, group `h`'s point `t` at `TERNARY h + t`.
+const SLOTS: usize = 2 * TERNARY;
 
-/// The point of `{0, 1, infinity}^SKIP` of a pack of a group.
+/// A pack's slot: its group's, at its point of `{0, 1, infinity}^SKIP`.
 const fn ternary(q: usize) -> usize {
-    (q & 1) + 3 * (q >> 1 & 1) + 9 * (q >> 2 & 1) + 27 * (q >> 3 & 1)
+    (q & 1) + 3 * (q >> 1 & 1) + 9 * (q >> 2 & 1) + 27 * (q >> 3 & 1) + TERNARY * (q >> SKIP & 1)
 }
 
-/// The mixed points in increasing order, each with the points at `0` and `1` along its lowest digit at infinity,
-/// whose values sum to its own.
-const MIXED_POINTS: [[usize; 3]; MIXED] = {
-    let mut out = [[0; 3]; MIXED];
-    let (mut i, mut t) = (0, 0);
-    while t < TERNARY {
-        let (mut k, mut step) = (0, 1);
-        while k < SKIP && t / step % 3 != 2 {
-            k += 1;
-            step *= 3;
+/// The slots of the mixed points of each group, each with the place value of its highest digit at infinity: the
+/// points at `0` and `1` there, `2 place` and `place` below it, have values summing to its own. In order of that digit,
+/// so a point's two come before it.
+const MIXED_POINTS: [(usize, usize); 2 * MIXED] = {
+    let mut out = [(0, 0); 2 * MIXED];
+    let (mut i, mut place) = (0, 1);
+    while place < TERNARY {
+        let mut p = 0;
+        while p < SLOTS {
+            // The highest digit at infinity, or the digit at `place`.
+            let mut high = TERNARY / 3;
+            while high > place && p % TERNARY / high % 3 != 2 {
+                high /= 3;
+            }
+            if high == place && p % TERNARY / place % 3 == 2 {
+                out[i] = (p, place);
+                i += 1;
+            }
+            p += 1;
         }
-        if k < SKIP {
-            out[i] = [t, t - 2 * step, t - step];
-            i += 1;
-        }
-        t += 1;
+        place *= 3;
     }
     out
 };
 
-/// The summand at every point of `{0, 1, infinity}^SKIP`, by its ternary digits. `per_pack` are the packs' parts of
-/// `U` from the product pass.
-pub(crate) fn sums(layer: &Layer, claim: &Claim, s: F128, per_pack: &[[F128; PRODUCT_BITS]]) -> Vec<F128> {
-    let at = AtS::new(s);
-    // Word `k` of each position's weight as a polynomial in `s`, at `words[k][j]`.
-    let polys: Vec<[u64; 2]> = claim.weights.iter().map(|&w| at.poly(w).to_limbs()).collect();
-    let words = [0, 1].map(|k| polys.iter().map(|p| p[k]).collect::<Vec<u64>>());
-    // Each task's weight, for each half: the groups of a block alternate.
-    let eq = eq_table(&claim.point[SKIP..]);
-    let groups = [0, 1].map(|half| layer.task_weights(&eq.iter().skip(half).step_by(2).copied().collect::<Vec<_>>()));
-    // Each worker's scratch rides beside its sums.
-    let scratch = || (vec![[[0; 8]; SLOTS]; 5], vec![[Wide8::ZERO; 2]; SLOTS]);
-    let (_, mixed) = parallel::fold_reduce(
+/// The runs `x + 1` and `x + 2` of a row of five, for each `x`.
+const CHI_RUNS: [[usize; 2]; 5] = [[1, 2], [2, 3], [3, 4], [4, 0], [0, 1]];
+
+/// The summand at every point of `{0, 1, infinity}^SKIP`, by its ternary digits, from the [`COEFFS`] `powers` of
+/// `s`. `tasks` are the tasks' weights in `eq(point[SKIP + 1..])`, and `per_pack` the packs' parts of `U` from the
+/// product pass.
+pub(crate) fn sums(
+    layer: &Layer,
+    claim: &Claim,
+    powers: &[F128],
+    tasks: &[F128],
+    per_pack: &[F128],
+) -> [F128; TERNARY] {
+    let at = AtS::new(powers);
+    // Word `k` of each position's weight as a polynomial in `s`, at `words[BITS * k + j]`.
+    let mut words = [0; 2 * BITS];
+    for (j, &w) in claim.weights.iter().enumerate() {
+        [words[j], words[BITS + j]] = at.poly(w).to_limbs();
+    }
+    let mixed = parallel::fold_reduce(
         layer.n_tasks(),
-        || (scratch(), [F128Unreduced::ZERO; TERNARY]),
-        |((extended, block), sums), task| {
-            block_sums(layer.task(task), &words, extended, block);
-            for (half, groups) in groups.iter().enumerate() {
-                for (i, &[t, ..]) in MIXED_POINTS.iter().enumerate() {
-                    let product = block[MIXED * half + i].map(Wide8::sum);
-                    sums[t] ^= at.eval(product).mul_unreduced(groups[task]);
-                }
+        || [F128Unreduced::ZERO; SLOTS],
+        |sums, task| {
+            let mut block = [[Wide8::ZERO; 2]; 2 * MIXED];
+            block_sums(layer.task(task), &words, &mut block);
+            for (&(p, _), &[p0, p1]) in MIXED_POINTS.iter().zip(&block) {
+                sums[p] ^= at.eval([p0.sum(), p1.sum()]).mul_unreduced(tasks[task]);
             }
         },
-        |(kept, mut a), (_, b)| {
+        |mut a, b| {
             for (a, b) in a.iter_mut().zip(b) {
                 *a ^= b;
             }
-            (kept, a)
+            a
         },
     );
-    let mut sums: Vec<F128> = mixed.iter().map(|s| s.reduce()).collect();
-    let half = claim.point[SKIP];
-    for q in 0..GROUP {
-        sums[ternary(q)] = (F128::ONE + half) * poly_eval(&per_pack[q], s) + half * poly_eval(&per_pack[GROUP + q], s);
+    let mut sums = mixed.map(F128Unreduced::reduce);
+    for (q, p) in per_pack.as_chunks::<PACK_SUMS>().0.iter().enumerate() {
+        sums[ternary(q)] = poly_eval(p, powers[1]);
     }
-    sums
+    // The two groups of a block, the half being the variable after the skip's.
+    let (low, high) = sums.split_at(TERNARY);
+    std::array::from_fn(|t| low[t] + mul(claim.point[SKIP], low[t] + high[t]))
 }
 
-/// A block's sums at the mixed points of each group: slot `MIXED * half + i` holds `sum over positions j of
-/// weights[j] * S[j + 1] * S[j + 2]` at mixed point `i` of group `half`, as its two partial products with the words
+/// A block's sums at the mixed points of each group: `out[i]` holds `sum over positions j of
+/// weights[j] * S[j + 1] * S[j + 2]` at the slot of `MIXED_POINTS[i]`, as its two partial products with the words
 /// of the weights. Lane `i` of a slot holds the positions `z + i` of every run: a row of five runs, which `chi`
 /// mixes, has eight consecutive positions' weights per run.
-fn block_sums(block: &[u64], words: &[Vec<u64>; 2], extended: &mut [[Run; SLOTS]], out: &mut [[Wide8; 2]]) {
-    out.fill([Wide8::ZERO; 2]);
+fn block_sums(block: &[u64], words: &[u64], out: &mut [[Wide8; 2]; 2 * MIXED]) {
+    let mut extended = [[[0; 8]; SLOTS]; 5];
     for r in 0..5 {
         for z in (0..64).step_by(8) {
             let js = row_positions(r, z);
             for (extended, &j) in extended.iter_mut().zip(&js) {
-                extend(&embed_run(block, j), extended);
+                embed_run(block, j, extended.first_chunk_mut().expect("the packs"));
+                // The packs moved to their slots, the last first: each lands at or past its own.
+                for q in (0..PACKS).rev() {
+                    extended[ternary(q)] = extended[q];
+                }
             }
-            let w: [[Run; 2]; 5] = js.map(|j| words.each_ref().map(|w| w[j..][..8].try_into().expect("a run")));
-            for (p, out) in out.iter_mut().enumerate() {
+            let w: [[Run; 2]; 5] = js.map(|j| [j, BITS + j].map(|at| words[at..][..8].try_into().expect("a run")));
+            for (&(p, place), out) in MIXED_POINTS.iter().zip(out.iter_mut()) {
+                // Along a variable, the value at infinity is the sum of the two others.
+                for slots in &mut extended {
+                    slots[p] = xor(slots[p - 2 * place], slots[p - place]);
+                }
                 let mut sum = [Wide8::ZERO; 2];
-                for (x, w) in w.iter().enumerate() {
-                    let product = clmul8_low(extended[(x + 1) % 5][p], extended[(x + 2) % 5][p]);
+                for (w, &[a, b]) in w.iter().zip(&CHI_RUNS) {
+                    let product = clmul8_low(extended[a][p], extended[b][p]);
                     sum[0] += Wide8::mul(product, w[0]);
                     sum[1] += Wide8::mul(product, w[1]);
                 }
@@ -129,49 +149,32 @@ fn block_sums(block: &[u64], words: &[Vec<u64>; 2], extended: &mut [[Run; SLOTS]
     }
 }
 
-/// A run's packs at the mixed points of each group, by slot: along a variable, the value at infinity is the sum of
-/// the two others.
-fn extend(packs: &[Run; PACKS], out: &mut [Run; SLOTS]) {
-    // Both groups at once, group `half` in bits `32 * half ..` of each value.
-    let mut values = [[0u64; 8]; TERNARY];
-    for q in 0..GROUP {
-        values[ternary(q)] = std::array::from_fn(|i| packs[q][i] | packs[GROUP + q][i] << 32);
-    }
-    for &[t, zero, one] in &MIXED_POINTS {
-        values[t] = xor(values[zero], values[one]);
-    }
-    for half in 0..2 {
-        for (i, &[t, ..]) in MIXED_POINTS.iter().enumerate() {
-            out[MIXED * half + i] = values[t].map(|v| v >> (32 * half) & 0xffff_ffff);
+/// Send the skip's rounds from the summand at every point they read.
+pub(crate) fn prove_rounds(ps: &mut ProverState, claim: &Claim, mut sums: [F128; TERNARY], sumcheck: &mut Sumcheck) {
+    let mut len = TERNARY;
+    for i in 0..SKIP {
+        // The round's values at `0`, `1` and infinity, summed over the later variables' binary points.
+        let later = eq_table(&claim.point[i + 1..SKIP]);
+        let mut v = [F128::ZERO; 3];
+        for (b, &eq) in later.iter().enumerate() {
+            for (d, v) in v.iter_mut().enumerate() {
+                *v += mul(eq, sums[d + 3 * ternary(b)]);
+            }
+        }
+        let [zero, one, infinity] = v;
+        let c = sumcheck.round(ps, zero, Some(one), infinity, claim.point[i]);
+        // At `c`, a value along the variable is `v0 + c (v0 + v1) + (c^2 + c) v_infinity`.
+        let c2 = mul(c, c + F128::ONE);
+        len /= 3;
+        for k in 0..len {
+            let v = &sums[3 * k..][..3];
+            sums[k] = v[0] + mul(c, v[0] + v[1]) + mul(c2, v[2]);
         }
     }
 }
 
-/// Send the skip's rounds from the summand at every point they read.
-pub(crate) fn prove_rounds(ps: &mut ProverState, claim: &Claim, mut sums: Vec<F128>, sumcheck: &mut Sumcheck) {
-    for i in 0..SKIP {
-        // The round's values at `0`, `1` and infinity, summed over the later variables' binary points.
-        let later = eq_table(&claim.point[i + 1..SKIP]);
-        let at = |d: usize| -> F128 {
-            later
-                .iter()
-                .enumerate()
-                .map(|(b, &eq)| eq * sums[d + 3 * ternary(b)])
-                .sum()
-        };
-        let c = sumcheck.round(ps, at(0), Some(at(1)), at(2), claim.point[i]);
-        // At `c`, a value along the variable is `v0 + c (v0 + v1) + (c^2 + c) v_infinity`.
-        sums = sums
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|v| v[0] + c * (v[0] + v[1]) + (c.square() + c) * v[2])
-            .collect();
-    }
-}
-
 /// Coefficients a polynomial [`AtS::eval`] reads may have: a weight's 128 and a product's 47.
-const COEFFS: usize = 192;
+pub const COEFFS: usize = 192;
 
 /// Field elements as binary polynomials at `s`.
 struct AtS {
@@ -182,11 +185,14 @@ struct AtS {
 }
 
 impl AtS {
-    fn new(s: F128) -> Self {
+    /// From the [`COEFFS`] powers of `s`.
+    fn new(powers: &[F128]) -> Self {
         // Gauss-Jordan on the powers of `s` below 128, each tagged with its exponent: the reduced rows are the unit
         // vectors, tagged with their polynomials.
-        let powers = powers(s, COEFFS);
-        let mut rows: Vec<(u128, u128)> = (0..128).map(|i| (u128::from(powers[i]), 1u128 << i)).collect();
+        let mut rows = [(0u128, 0u128); 128];
+        for (i, row) in rows.iter_mut().enumerate() {
+            *row = (u128::from(powers[i]), 1 << i);
+        }
         for k in 0..128 {
             let pivot = (k..128)
                 .find(|&r| rows[r].0 >> k & 1 == 1)
@@ -199,10 +205,10 @@ impl AtS {
                 }
             }
         }
-        let unit: Vec<F128> = rows.iter().map(|row| F128::from(row.1)).collect();
+        let unit = rows.map(|row| F128::from(row.1));
         Self {
             unit: BitFold::new(&unit),
-            powers: BitFold::new(&powers),
+            powers: BitFold::new(powers),
         }
     }
 
@@ -222,13 +228,14 @@ impl AtS {
 mod tests {
     use super::*;
     use primitives::field::gf2_64::mul_wide;
+    use primitives::field::powers;
     use primitives::test_rng::Rng;
 
     #[test]
     fn polynomials_take_their_values_at_s() {
         let mut rng = Rng::new(41);
         let s = rng.ext();
-        let at = AtS::new(s);
+        let at = AtS::new(&powers(s, COEFFS));
         let eval = |words: &[u64]| -> F128 {
             let powers = powers(s, 64 * words.len());
             (0..64 * words.len())

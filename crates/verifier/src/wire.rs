@@ -1,7 +1,5 @@
 //! The proof's one encoding, [`Proof::to_bytes`], and its decoding, which unprunes each Merkle phase.
 
-use std::collections::BTreeMap;
-
 use crate::field::{E, K};
 use crate::merkle::{MerklePath, hash_leaf, hash_pair};
 use crate::transcript::Proof;
@@ -29,18 +27,27 @@ impl Proof {
     /// On a proof no prover makes, such as one with an empty phase, or with more phases, queries, leaf words or tree
     /// levels than decoding accepts.
     pub fn to_bytes(&self) -> Vec<u8> {
-        assert!(self.merkle_openings.len() <= MAX_PHASES);
         let mut out = Vec::new();
-        write_u32(&mut out, self.stream.len());
-        for element in &self.stream {
-            out.extend(element.c0.to_le_bytes());
-            out.extend(element.c1.to_le_bytes());
-        }
-        write_u32(&mut out, self.merkle_openings.len());
-        for phase in &self.merkle_openings {
-            write_phase(&mut out, phase);
-        }
+        self.write_bytes(&mut out);
         out
+    }
+
+    /// [`Self::to_bytes`] appended to `out`.
+    ///
+    /// # Panics
+    ///
+    /// As [`Self::to_bytes`].
+    pub fn write_bytes(&self, out: &mut Vec<u8>) {
+        assert!(self.merkle_openings.len() <= MAX_PHASES);
+        write_u32(out, self.stream.len());
+        for element in &self.stream {
+            out.extend_from_slice(&element.c0.to_le_bytes());
+            out.extend_from_slice(&element.c1.to_le_bytes());
+        }
+        write_u32(out, self.merkle_openings.len());
+        for phase in &self.merkle_openings {
+            write_phase(out, phase);
+        }
     }
 
     /// The proof `bytes` encode, or `None` unless they are exactly one proof's encoding. Nothing is verified.
@@ -50,7 +57,10 @@ impl Proof {
         let words = input.words(length.checked_mul(2)?)?;
         let stream = words.as_chunks().0.iter().map(|[c0, c1]| E::new(c0.0, c1.0)).collect();
         let phases = input.u32().filter(|&phases| phases as usize <= MAX_PHASES)?;
-        let merkle_openings = (0..phases).map(|_| read_phase(&mut input)).collect::<Option<_>>()?;
+        let mut merkle_openings = Vec::new();
+        for _ in 0..phases {
+            merkle_openings.push(read_phase(&mut input)?);
+        }
         input.0.is_empty().then_some(Self {
             stream,
             merkle_openings,
@@ -64,9 +74,13 @@ fn write_phase(out: &mut Vec<u8>, paths: &[MerklePath]) {
     assert!(!paths.is_empty(), "a Merkle phase opens at least one path");
     let (height, leaf_words) = (paths[0].siblings.len(), paths[0].leaf.len());
     assert!(paths.len() <= MAX_QUERIES && leaf_words <= MAX_LEAF_WORDS && height <= MAX_HEIGHT);
-    let mut distinct: Vec<&MerklePath> = paths.iter().collect();
-    distinct.sort_by_key(|path| path.leaf_index);
-    distinct.dedup_by_key(|path| path.leaf_index);
+    // The first path at each position, in order of position.
+    let mut distinct: Vec<&MerklePath> = Vec::new();
+    for path in paths {
+        if let Err(at) = distinct.binary_search_by_key(&path.leaf_index, |p| p.leaf_index) {
+            distinct.insert(at, path);
+        }
+    }
     let zeros = distinct
         .iter()
         .map(|path| path.leaf.iter().take_while(|word| word.0 == 0).count())
@@ -77,11 +91,13 @@ fn write_phase(out: &mut Vec<u8>, paths: &[MerklePath]) {
     for path in paths {
         write_u32(out, usize::try_from(path.leaf_index).expect("a position fits in usize"));
     }
-    for size in [height, leaf_words, leaf_words - zeros] {
-        write_u32(out, size);
-    }
+    write_u32(out, height);
+    write_u32(out, leaf_words);
+    write_u32(out, leaf_words - zeros);
     for path in &distinct {
-        out.extend(path.leaf[zeros..].iter().flat_map(|word| word.to_bytes()));
+        for word in &path.leaf[zeros..] {
+            out.extend_from_slice(&word.to_bytes());
+        }
     }
     for level in 0..height {
         let mut nodes: Vec<(u64, [u8; 32])> = distinct
@@ -91,7 +107,7 @@ fn write_phase(out: &mut Vec<u8>, paths: &[MerklePath]) {
         nodes.dedup_by_key(|&mut (node, _)| node);
         for &(node, sibling) in &nodes {
             if nodes.binary_search_by_key(&(node ^ 1), |&(node, _)| node).is_err() {
-                out.extend(sibling);
+                out.extend_from_slice(&sibling);
             }
         }
     }
@@ -101,11 +117,17 @@ fn write_phase(out: &mut Vec<u8>, paths: &[MerklePath]) {
 /// verifier checks every path; what is refused is anything but the one encoding of a phase within the bounds.
 fn read_phase(input: &mut Reader) -> Option<Vec<MerklePath>> {
     let count = input.u32().filter(|&count| count as usize <= MAX_QUERIES)?;
-    let queries: Vec<u64> = (0..count).map(|_| input.u32().map(u64::from)).collect::<Option<_>>()?;
+    let mut queries = Vec::with_capacity(count as usize);
+    for _ in 0..count {
+        queries.push(u64::from(input.u32()?));
+    }
     let (height, leaf_words, row_words) = (input.u32()? as usize, input.u32()? as usize, input.u32()? as usize);
-    let mut positions = queries.clone();
-    positions.sort_unstable();
-    positions.dedup();
+    let mut positions: Vec<u64> = Vec::new();
+    for &query in &queries {
+        if let Err(at) = positions.binary_search(&query) {
+            positions.insert(at, query);
+        }
+    }
     if !(height <= MAX_HEIGHT
         && leaf_words <= MAX_LEAF_WORDS
         && row_words <= leaf_words
@@ -128,25 +150,34 @@ fn read_phase(input: &mut Reader) -> Option<Vec<MerklePath>> {
         return None;
     }
 
-    // Level by level, the nodes the paths climb through.
-    let mut nodes: BTreeMap<u64, [u8; 32]> = distinct
+    // Level by level, the nodes the paths climb through, in order of position.
+    let mut nodes: Vec<(u64, [u8; 32])> = distinct
         .iter()
         .map(|path| (path.leaf_index, hash_leaf(&path.leaf).0))
         .collect();
+    let at = |nodes: &[(u64, [u8; 32])], p: u64| nodes.binary_search_by_key(&p, |&(q, _)| q);
     for level in 0..height {
-        let mut siblings = BTreeMap::new();
-        let mut parents = BTreeMap::new();
-        for (&p, node) in &nodes {
-            let sibling = match nodes.get(&(p ^ 1)) {
-                Some(&sibling) => sibling,
-                None => input.hash()?,
+        let mut siblings = Vec::with_capacity(nodes.len());
+        let mut parents: Vec<(u64, [u8; 32])> = Vec::with_capacity(nodes.len());
+        for &(p, node) in &nodes {
+            let sibling = match at(&nodes, p ^ 1) {
+                Ok(i) => nodes[i].1,
+                Err(_) => input.hash()?,
             };
-            siblings.insert(p, sibling);
-            let (left, right) = if p & 1 == 0 { (node, &sibling) } else { (&sibling, node) };
-            parents.entry(p >> 1).or_insert_with(|| hash_pair(left, right).0);
+            siblings.push(sibling);
+            // A pair's two nodes are consecutive, so its parent is the last one pushed.
+            if parents.last().is_none_or(|&(q, _)| q != p >> 1) {
+                let (left, right) = if p & 1 == 0 {
+                    (&node, &sibling)
+                } else {
+                    (&sibling, &node)
+                };
+                parents.push((p >> 1, hash_pair(left, right).0));
+            }
         }
         for path in &mut distinct {
-            path.siblings.push(siblings[&(path.leaf_index >> level)]);
+            let i = at(&nodes, path.leaf_index >> level).expect("a path climbs through a node");
+            path.siblings.push(siblings[i]);
         }
         nodes = parents;
     }
@@ -155,7 +186,7 @@ fn read_phase(input: &mut Reader) -> Option<Vec<MerklePath>> {
 }
 
 fn write_u32(out: &mut Vec<u8>, value: usize) {
-    out.extend(u32::try_from(value).expect("fits in u32").to_le_bytes());
+    out.extend_from_slice(&u32::try_from(value).expect("fits in u32").to_le_bytes());
 }
 
 /// Bytes being decoded, each read refused past their end.

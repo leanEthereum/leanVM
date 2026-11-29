@@ -70,7 +70,9 @@ fn bytes32(rng: &mut StdRng) -> [u8; 32] {
 
 pub fn file() -> File {
     let mut rng = StdRng::seed_from_u64(0x6c65_616e_766d);
-    let kbcv = bytecode_vars();
+    let guest = unified_guest();
+    let table = guest.stacked_bytecode();
+    let kbcv = bytecode_vars(table);
 
     // Claims as raw keys: the root and parameter halves the lists hash.
     let xmss: Vec<([u8; 32], [u8; 32])> = (0..3).map(|_| (bytes32(&mut rng), bytes32(&mut rng))).collect();
@@ -91,8 +93,6 @@ pub fn file() -> File {
             (key, *m)
         })
         .collect();
-    let xmss_digest = claim_list_digest(xmss_typed.iter().map(lean_xmss_claim_cells));
-    let sphincs_digest = claim_list_digest(sphincs_typed.iter().map(lean_sphincs_claim_cells));
     let root = bytes32(&mut rng);
     let challenge = from_scalar(verifier::da::membership_challenge(&root));
     let da = verifier::da::digest(Some(root));
@@ -102,23 +102,25 @@ pub fn file() -> File {
         bytecode_point: elements(&mut rng, kbcv),
         bytecode_value: element(&mut rng),
     };
-    let seed = fs_seed();
+    let seed = fs_seed(guest);
     let claims = AggregateClaims { lean_xmss: xmss_typed, lean_sphincs: sphincs_typed, da_commitment: Some(root) };
-    let statement = statement_digest(&claims, &defer);
+    let lists = claim_lists(&claims);
+    let (xmss_digest, sphincs_digest) = (claim_list_digest(&lists[0]), claim_list_digest(&lists[1]));
+    let statement = statement_digest(guest, &lists, claims.da_commitment, &defer);
 
     // Two children with true claims on the stacked bytecode: each one's public input and fresh claim.
     let subproofs: Vec<([F128; 2], DeferredBytecodeClaim)> = (0..2)
         .map(|_| {
             let point = elements(&mut rng, kbcv);
             let scalars: Vec<_> = point.iter().map(to_scalar).collect();
-            let value = from_scalar(unified_guest().bytecode().evaluate(&scalars).unwrap());
+            let value = from_scalar(guest.bytecode().evaluate(&scalars).unwrap());
             let canonical = |rng: &mut StdRng| F128::new(rng.random(), rng.random());
             let public_input = [canonical(&mut rng), canonical(&mut rng)];
             (public_input, DeferredBytecodeClaim { bytecode_point: point, bytecode_value: value })
         })
         .collect();
     let carried: Vec<DeferredBytecodeClaim> = (0..2)
-        .map(|_| DeferredBytecodeClaim::recompute(elements(&mut rng, kbcv)))
+        .map(|_| DeferredBytecodeClaim::recompute(guest, elements(&mut rng, kbcv)))
         .collect();
     // Each child's fresh claim, then its carried one: the batch's order, which its sums follow.
     let public_inputs: Vec<[F128; 2]> = subproofs.iter().map(|(public_input, _)| *public_input).collect();
@@ -129,9 +131,12 @@ pub fn file() -> File {
         .collect();
     let points: Vec<Vec<F128>> = claims.iter().map(|claim| claim.bytecode_point.clone()).collect();
     <StableProver as isa::Prover>::init();
-    let sums = bytecode_sums::<StableProver>(&points);
-    let (hints, batched) = aggregate_deferred_claims::<StableProver>(&public_inputs, &claims, sums);
-    let hint = |name: &str| &hints.iter().find(|(n, _)| *n == name).unwrap().1;
+    // Each claim's sums in the batch's order, one after the other.
+    let sums: Vec<F128> = points.iter().flat_map(|point| bytecode_sums::<StableProver>(table, point)).collect();
+    let (hints, batched) = aggregate_deferred_claims::<StableProver>(table, &public_inputs, &claims, sums);
+    let hint = |name: &str| -> Vec<F128> {
+        hints.0.iter().find(|(n, _)| *n == name).unwrap().1.concat().into_iter().map(from_scalar).collect()
+    };
     let msgs = hint("bc_sumcheck_msgs");
     let star = hint("bc_star_hint");
     assert_eq!(star.len(), 1);

@@ -1,0 +1,166 @@
+module
+
+public import X86.Spec.Frame
+
+/-!
+# The allocator's contracts
+
+`malloc`, `calloc`, `posix_memalign`, `realloc` and `free` are libc's, outside the binary: their contracts are
+assumptions of the end statement, taken as hypotheses `Spec (Labels.label "malloc") Alloc.MallocPre Alloc.MallocPost`
+and so on, never proved.
+
+The model: `DataMem` is the program's view of memory, as for CompCert's external calls. The allocator's own bookkeeping
+(chunk headers, arenas, free lists) is not in it. An allocation makes bytes data memory that were not; `free` makes a
+live block's bytes not data memory again, so a later allocation may reuse them. Which blocks are live, and their sizes,
+is ghost state: `AllocModel.live`, read from a ghost region (`AllocModel.base`, `size`) where no program data lives, so
+a program write elsewhere keeps it (`live_congr`). Each call may also write `AllocModel.stack` bytes below its entry
+RSP.
+-/
+
+namespace X86
+
+@[expose] public section
+
+/-- The allocator's ghost state and stack use. -/
+class AllocModel where
+  /-- The ghost region holding the registry of live blocks. -/
+  base : BitVec 64
+  size : Nat
+  base_nw : NoWrap base size
+  /-- The live block at an address, its requested size. -/
+  live : DataMem → BitVec 64 → Option Nat
+  live_congr : ∀ {d d' : DataMem}, (∀ i < size, d'.get? (base + BitVec.ofNat 64 i) = d.get? (base + BitVec.ofNat 64 i)) →
+    live d' = live d
+  /-- The bytes of stack below its entry RSP an allocator call may write. -/
+  stack : Nat
+
+namespace Alloc
+
+open AllocModel
+
+variable [AllocModel]
+
+/-- The stack an allocator call may use: `stack` bytes below RSP, then the return address. -/
+def win (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 stack
+
+/-- What every allocator call needs: its stack and return address data memory, not wrapping, apart from the
+registry; DF clear, as at a call. -/
+structure Base (m : MachineData) : Prop where
+  sp : stack ≤ (rspOf m).toNat
+  wMap : Mapped m.dmem (win m) (stack + 8)
+  wNw : NoWrap (win m) (stack + 8)
+  wG : Apart (win m) (stack + 8) base size
+  df : m.df = false
+
+/-- A live block's bytes data memory, not wrapping, apart from the registry and the call's stack. -/
+def Owned (m : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
+  live m.dmem p = some n ∧ Mapped m.dmem p n ∧ NoWrap p n ∧ Apart p n base size ∧ Apart p n (win m) (stack + 8)
+
+/-- A fresh block: `n` bytes at `p`, not data memory before, data memory after, not wrapping, apart from the
+registry. -/
+def Fresh (d d' : DataMem) (p : BitVec 64) (n : Nat) : Prop :=
+  NoWrap p n ∧ (∀ i < n, d.get? (p + BitVec.ofNat 64 i) = none) ∧ Mapped d' p n ∧ Apart p n base size
+
+/-- The registry the same. -/
+def Same (d d' : DataMem) : Prop := ∀ q, live d' q = live d q
+
+/-- The registry gains `p ↦ n`, every other entry kept. -/
+def Adds (d d' : DataMem) (p : BitVec 64) (n : Nat) : Prop := live d' p = some n ∧ ∀ q, q ≠ p → live d' q = live d q
+
+/-- A call's frame: every byte outside `R`, the registry and the call's stack as it was. -/
+def AFrame (m m' : MachineData) (R : BitVec 64 → Prop) : Prop :=
+  SameOutside m.dmem m'.dmem (fun q => R q ∨ InRange base size q ∨ InRange (win m) stack q)
+
+/-- What a call that may free keeps: the callee-saved registers, DF, and every byte outside `R` that was data memory. -/
+def SavedOut (m m' : MachineData) (R : BitVec 64 → Prop) : Prop :=
+  (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧
+    (∀ q, ¬R q → (m.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧ m'.df = m.df
+
+/-- `malloc(n)`. -/
+def MallocPre (m : MachineData) : Prop := Base m
+
+/-- Null with nothing allocated, or a fresh block of `n` bytes, 16-byte aligned (glibc's `MALLOC_ALIGNMENT`). -/
+def MallocPost (m m' : MachineData) : Prop :=
+  (reg m' .rax = 0 → Same m.dmem m'.dmem ∧ AFrame m m' fun _ => False) ∧
+  (reg m' .rax ≠ 0 → Fresh m.dmem m'.dmem (reg m' .rax) (reg m .rdi).toNat ∧ (reg m' .rax).toNat % 16 = 0 ∧
+    Adds m.dmem m'.dmem (reg m' .rax) (reg m .rdi).toNat ∧ AFrame m m' (InRange (reg m' .rax) (reg m .rdi).toNat)) ∧
+  Saved m m'
+
+/-- `calloc(k, s)`. -/
+def CallocPre (m : MachineData) : Prop := Base m
+
+/-- As `malloc` of `k * s` bytes (null if that overflows), the bytes zero. -/
+def CallocPost (m m' : MachineData) : Prop :=
+  (reg m' .rax = 0 → Same m.dmem m'.dmem ∧ AFrame m m' fun _ => False) ∧
+  (reg m' .rax ≠ 0 → (reg m .rdi).toNat * (reg m .rsi).toNat < 2 ^ 64 ∧
+    Fresh m.dmem m'.dmem (reg m' .rax) ((reg m .rdi).toNat * (reg m .rsi).toNat) ∧
+    (∀ i < (reg m .rdi).toNat * (reg m .rsi).toNat, m'.dmem.get? (reg m' .rax + BitVec.ofNat 64 i) = some 0) ∧
+    (reg m' .rax).toNat % 16 = 0 ∧ Adds m.dmem m'.dmem (reg m' .rax) ((reg m .rdi).toNat * (reg m .rsi).toNat) ∧
+    AFrame m m' (InRange (reg m' .rax) ((reg m .rdi).toNat * (reg m .rsi).toNat))) ∧
+  Saved m m'
+
+/-- `posix_memalign(memptr, align, n)`: the result's word data memory, apart from the call's stack and the
+registry. -/
+structure PosixMemalignPre (m : MachineData) : Prop where
+  call : Base m
+  pMap : Mapped m.dmem (reg m .rdi) 8
+  pNw : NoWrap (reg m .rdi) 8
+  pW : Apart (reg m .rdi) 8 (win m) (stack + 8)
+  pG : Apart (reg m .rdi) 8 base size
+
+/-- EAX zero: `*memptr` a fresh nonnull block of `n` bytes, aligned to `align` when that is a power of two and a
+multiple of 8; else nothing allocated and `*memptr` untouched. -/
+def PosixMemalignPost (m m' : MachineData) : Prop :=
+  ((reg m' .rax).toNat % 2 ^ 32 = 0 → word m'.dmem (reg m .rdi) ≠ 0 ∧
+    Fresh m.dmem m'.dmem (word m'.dmem (reg m .rdi)) (reg m .rdx).toNat ∧
+    ((reg m .rsi).toNat = 2 ^ (reg m .rsi).toNat.log2 → 8 ∣ (reg m .rsi).toNat →
+      (word m'.dmem (reg m .rdi)).toNat % (reg m .rsi).toNat = 0) ∧
+    Adds m.dmem m'.dmem (word m'.dmem (reg m .rdi)) (reg m .rdx).toNat ∧
+    AFrame m m' (fun q => InRange (reg m .rdi) 8 q ∨ InRange (word m'.dmem (reg m .rdi)) (reg m .rdx).toNat q)) ∧
+  ((reg m' .rax).toNat % 2 ^ 32 ≠ 0 → Same m.dmem m'.dmem ∧ AFrame m m' fun _ => False) ∧
+  Saved m m'
+
+/-- `free(p)`: null, or a live block. -/
+def FreePre (m : MachineData) : Prop :=
+  Base m ∧ (reg m .rdi = 0 ∨ ∃ n, Owned m (reg m .rdi) n)
+
+/-- Null: nothing. A live block: its bytes no longer data memory, its entry gone, every other byte as it was. -/
+def FreePost (m m' : MachineData) : Prop :=
+  (reg m .rdi = 0 → Same m.dmem m'.dmem ∧ AFrame m m' (fun _ => False) ∧ SavedOut m m' fun _ => False) ∧
+  (∀ n, live m.dmem (reg m .rdi) = some n → reg m .rdi ≠ 0 →
+    (∀ i < n, m'.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) = none) ∧ live m'.dmem (reg m .rdi) = none ∧
+    (∀ q, q ≠ reg m .rdi → live m'.dmem q = live m.dmem q) ∧ AFrame m m' (InRange (reg m .rdi) n) ∧
+    SavedOut m m' (InRange (reg m .rdi) n))
+
+/-- `realloc(p, n)`: `n` nonzero (Rust's `GlobalAlloc::realloc` contract); `p` null or a live block. -/
+def ReallocPre (m : MachineData) : Prop :=
+  Base m ∧ (reg m .rsi) ≠ 0 ∧ (reg m .rdi = 0 ∨ ∃ old, Owned m (reg m .rdi) old)
+
+/-- The old block's size, zero for null. -/
+def oldOf (m : MachineData) : Nat := ((live m.dmem (reg m .rdi)).getD 0)
+
+/-- Null: the old block kept, nothing else. Else a 16-byte aligned block of `n` bytes at RAX holding the old block's
+first `min old n` bytes; its bytes past the old block were not data memory; the old block's bytes past it no longer
+are; the registry moves the entry. -/
+def ReallocPost (m m' : MachineData) : Prop :=
+  (reg m' .rax = 0 → Same m.dmem m'.dmem ∧ AFrame m m' (fun _ => False) ∧ SavedOut m m' fun _ => False) ∧
+  (reg m' .rax ≠ 0 →
+    NoWrap (reg m' .rax) (reg m .rsi).toNat ∧ Mapped m'.dmem (reg m' .rax) (reg m .rsi).toNat ∧
+    Apart (reg m' .rax) (reg m .rsi).toNat base size ∧ (reg m' .rax).toNat % 16 = 0 ∧
+    (∀ i < min (oldOf m) (reg m .rsi).toNat,
+      m'.dmem.get? (reg m' .rax + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rdi + BitVec.ofNat 64 i)) ∧
+    (∀ i < (reg m .rsi).toNat, ¬InRange (reg m .rdi) (oldOf m) (reg m' .rax + BitVec.ofNat 64 i) →
+      m.dmem.get? (reg m' .rax + BitVec.ofNat 64 i) = none) ∧
+    (∀ i < oldOf m, ¬InRange (reg m' .rax) (reg m .rsi).toNat (reg m .rdi + BitVec.ofNat 64 i) →
+      m'.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) = none) ∧
+    live m'.dmem (reg m' .rax) = some (reg m .rsi).toNat ∧
+    (reg m .rdi ≠ 0 → reg m .rdi ≠ reg m' .rax → live m'.dmem (reg m .rdi) = none) ∧
+    (∀ q, q ≠ reg m .rdi → q ≠ reg m' .rax → live m'.dmem q = live m.dmem q) ∧
+    AFrame m m' (fun q => InRange (reg m .rdi) (oldOf m) q ∨ InRange (reg m' .rax) (reg m .rsi).toNat q) ∧
+    SavedOut m m' (InRange (reg m .rdi) (oldOf m)))
+
+end Alloc
+
+end
+
+end X86

@@ -13,77 +13,75 @@
 //! on the nested point `χ_{<τ_j}`. The prover takes `σ_j` from the first round table `j` is active in, which reads no
 //! challenge: `eq` factors, so `σ_j = (1 + ζ_m)·p_j(0) + ζ_m·p_j(1)` at `m = τ_j - 1`.
 //!
-//! A table's rows are read from its `K` columns until it joins. From then on it is held as its summand's few linear
-//! parts, folded as `E` columns (`Grouped`), rather than as its columns folded one by one.
+//! A table joins in its first active round: its summand's few linear parts are written out from its `K` columns as `E`
+//! columns ([`Form`]'s groups), which every round then reads and folds, rather than its columns folded one by one.
 
-use crate::{load_e, load_k};
+use crate::{load_e, load_k, mul};
 use primitives::field::{Acc8, F64, F64x8, F128, F128x8};
 use primitives::multilinear::{eq_table, poly_eval, shrink_eq_high};
 use primitives::transcript::ProverState;
 
-/// A degree-two form over one table's columns: `constant + Σ_c coeffs[c]·col_c + Σ q·col_a·col_b` over `prods`.
-#[derive(Clone, Debug)]
+/// A linear form over a table's columns, as `(column, coefficient)` terms.
+type Lin = Vec<(usize, F128)>;
+
+/// A degree-two form over one table's columns, in its local indices:
+/// `P(v) = constant + lin(v) + Σ_g v[left_g]·right_g(v)`.
+///
+/// The `right_g` and `lin` are linear, so a joined table folds them as single `E` columns instead of folding every
+/// column it reads: its state is `[lin, left_0, right_0, left_1, right_1, …]`.
+#[derive(Clone, Debug, Default)]
 pub struct Form {
-    pub coeffs: Vec<F128>,
-    /// `(a, b, q)`, in the table's local column indices.
-    pub(crate) prods: Vec<(usize, usize, F128)>,
     pub constant: F128,
+    lin: Lin,
+    /// The products grouped by their lesser column `left_g`, each pair once: a table's products share few columns
+    /// (a flag, `fp`), so a group costs one product beside its linear `right_g`.
+    groups: Vec<(usize, Lin)>,
 }
 
 impl Form {
-    /// The zero form over `n_cols` columns.
-    pub(crate) fn new(n_cols: usize) -> Self {
-        Self {
-            coeffs: vec![F128::ZERO; n_cols],
-            prods: Vec::new(),
-            constant: F128::ZERO,
-        }
+    /// Add `w·col_c`.
+    pub(crate) fn add_linear(&mut self, c: usize, w: F128) {
+        add_term(&mut self.lin, c, w);
     }
 
-    /// The form scaled by `w`.
-    pub fn scaled(&self, w: F128) -> Self {
-        Self {
-            coeffs: self.coeffs.iter().map(|&c| c * w).collect(),
-            prods: self.prods.iter().map(|&(a, b, q)| (a, b, q * w)).collect(),
-            constant: self.constant * w,
-        }
+    /// Add `q·col_a·col_b`.
+    pub(crate) fn add_product(&mut self, a: usize, b: usize, q: F128) {
+        let (a, b) = (a.min(b), a.max(b));
+        let g = self.groups.iter().position(|g| g.0 == a).unwrap_or_else(|| {
+            self.groups.push((a, Vec::new()));
+            self.groups.len() - 1
+        });
+        add_term(&mut self.groups[g].1, b, q);
     }
 
-    /// The sum of forms over the same columns, their products listed together.
-    pub fn sum(forms: impl IntoIterator<Item = Self>) -> Self {
-        let mut forms = forms.into_iter();
-        let mut out = forms.next().expect("a table has at least one form");
-        for form in forms {
-            assert_eq!(out.coeffs.len(), form.coeffs.len(), "forms over the same columns");
-            for (slot, c) in out.coeffs.iter_mut().zip(form.coeffs) {
-                *slot += c;
-            }
-            out.constant += form.constant;
-            out.prods.extend(form.prods);
-        }
-        out
+    /// Columns of the joined state.
+    fn width(&self) -> usize {
+        1 + 2 * self.groups.len()
     }
 
-    /// `constant + Σ coeffs[c]·evals[c]`.
+    /// The form at one row, `v` the columns' values there; only its degree-two terms when `quadratic`.
     #[cfg(test)]
-    fn linear(&self, evals: &[F128]) -> F128 {
-        self.coeffs
-            .iter()
-            .zip(evals)
-            .fold(self.constant, |acc, (&w, &v)| acc + w * v)
-    }
-
-    /// The form at one row, `evals` the columns' values there; only its degree-two terms when `quadratic`.
-    #[cfg(test)]
-    pub(crate) fn eval(&self, evals: &[F128], quadratic: bool) -> F128 {
-        let linear = if quadratic { F128::ZERO } else { self.linear(evals) };
-        self.prods
-            .iter()
-            .fold(linear, |acc, &(a, b, q)| acc + evals[a] * evals[b] * q)
+    pub(crate) fn eval(&self, v: &[F128], quadratic: bool) -> F128 {
+        let dot = |terms: &Lin| terms.iter().fold(F128::ZERO, |acc, &(c, w)| acc + w * v[c]);
+        let products = (self.groups.iter()).fold(F128::ZERO, |acc, (a, right)| acc + v[*a] * dot(right));
+        if quadratic {
+            products
+        } else {
+            products + self.constant + dot(&self.lin)
+        }
     }
 }
 
-/// One table's columns' evaluations at the sumcheck's point `χ_{<τ_j}`.
+/// Add `w` to the coefficient of column `c`.
+fn add_term(terms: &mut Lin, c: usize, w: F128) {
+    match terms.iter_mut().find(|t| t.0 == c) {
+        Some(t) => t.1 += w,
+        None => terms.push((c, w)),
+    }
+}
+
+/// The sumcheck's point `χ`, and every table's columns' evaluations at its prefix `χ_{<τ_j}`, one table's after
+/// another in input order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Claims {
     pub chi: Vec<F128>,
@@ -111,8 +109,9 @@ pub fn xi_offsets(n_constraints: impl Iterator<Item = usize>) -> Vec<usize> {
 }
 
 /// Prove what every table's summand sums to against `eq(ζ_{<τ}, ·)`, as one sumcheck over `τ_max` variables, the `eq`
-/// point `zeta` (the bus GKR's `ζ`). Returns each table's column claims, in input order.
-pub(crate) fn prove(airs: &[Air<'_>], zeta: &[F128], ps: &mut ProverState) -> Vec<Claims> {
+/// point `zeta` (the bus GKR's `ζ`). Returns the tables' column claims.
+#[inline(never)]
+pub(crate) fn prove(airs: &[Air<'_>], zeta: &[F128], ps: &mut ProverState) -> Claims {
     let n = airs.iter().map(|a| a.tau).max().unwrap_or(0);
     debug_assert!(zeta.len() >= n, "the eq point must cover the tallest table");
     let mut tables: Vec<Table> = airs
@@ -120,7 +119,7 @@ pub(crate) fn prove(airs: &[Air<'_>], zeta: &[F128], ps: &mut ProverState) -> Ve
         .map(|air| Table {
             tau: air.tau,
             weight: F128::ONE,
-            form: Grouped::new(&air.form),
+            form: &air.form,
             cols: air.cols,
             state: None,
         })
@@ -135,43 +134,34 @@ pub(crate) fn prove(airs: &[Air<'_>], zeta: &[F128], ps: &mut ProverState) -> Ve
     for m in (0..n).rev() {
         // The joined tables' `p(Y)`: an endpoint and its quadratic coefficient.
         let mut p = [F128::ZERO; 2];
-        for t in tables.iter().filter(|t| t.tau > m) {
+        for t in tables.iter_mut().filter(|t| t.tau > m) {
             let [end, quadratic] = t.message(&eqr, m, zeta[m], &mut u);
-            p = [p[0] + t.weight * end, p[1] + t.weight * quadratic];
+            p = [p[0] + mul(t.weight, end), p[1] + mul(t.weight, quadratic)];
         }
         shrink_eq_high(&mut eqr);
         let h = round_polynomial(p, zeta[m], claim, u);
         ps.add_round_poly(&h, false);
         let r = ps.sample();
         claim = poly_eval(&h, r);
-        u *= r;
+        u = mul(u, r);
         chi[m] = r;
         for t in &mut tables {
-            if t.tau > m {
-                t.weight *= F128::ONE + zeta[m] + r;
+            let joined = t.tau > m;
+            if joined {
                 t.bind(r, m);
-            } else {
-                t.weight *= r;
             }
+            t.weight = mul(t.weight, if joined { F128::ONE + zeta[m] + r } else { r });
         }
     }
 
     // Every column at its table's point, a table's in one pass: the columns themselves were never folded.
-    crate::stage!("Constraint evals", || {
-        tables
-            .iter()
-            .map(|t| {
-                let chi = &chi[..t.tau];
-                let columns: Vec<_> = t.cols.iter().map(|&c| (c, None)).collect();
-                let evals = crate::eq::eq_sums(chi, &columns);
-                ps.add_scalars(&evals);
-                Claims {
-                    chi: chi.to_vec(),
-                    evals,
-                }
-            })
-            .collect()
-    })
+    let mut evals = Vec::new();
+    for t in &tables {
+        let table = primitives::multilinear::eq_sums(&chi[..t.tau], t.cols);
+        ps.add_scalars(&table);
+        evals.extend_from_slice(&table);
+    }
+    Claims { chi, evals }
 }
 
 /// The round polynomial `h(Y) = eq(ζ, Y)·p(Y) + Y·u`, `eq(ζ, Y) = 1 + ζ + Y`, from `p`'s endpoint at `0` (at `1`
@@ -181,11 +171,11 @@ fn round_polynomial([end, quadratic]: [F128; 2], zeta: F128, claim: F128, u: F12
     let (p0, p1) = if zeta.is_zero() {
         (claim + u, end)
     } else {
-        (end, (claim + u + eq0 * end) * zeta.inv())
+        (end, mul(claim + u + mul(eq0, end), zeta.inv()))
     };
     // `p(Y) = p0 + (p0 + p1 + quadratic)·Y + quadratic·Y²`, and `h1 = claim + h2 + h3`.
-    let h2 = eq0 * quadratic + p0 + p1 + quadratic;
-    [eq0 * p0, claim + h2 + quadratic, h2, quadratic]
+    let h2 = mul(eq0, quadratic) + p0 + p1 + quadratic;
+    [mul(eq0, p0), claim + h2 + quadratic, h2, quadratic]
 }
 
 /// One table of the batch, and what the rounds have made of it.
@@ -193,231 +183,147 @@ struct Table<'a> {
     tau: usize,
     /// Its factor in `F`: the challenges it waited, then `eq(ζ_m, χ_m)` of each round since it joined.
     weight: F128,
-    form: Grouped,
+    form: &'a Form,
     cols: &'a [&'a [F64]],
-    /// Its folded state, once the table has joined.
+    /// Its state, once the table has joined, folded by the rounds since.
     state: Option<State>,
 }
 
 impl Table<'_> {
     /// `[Σ_i eqr[i]·P(end_i), Σ_i eqr[i]·Q(lo_i + hi_i)]` for the round binding variable `m` (of weight `half`): `P`
     /// the summand, `Q` its quadratic part, `lo` and `hi` the rows `i` and `i + half`, `end` the upper ones when
-    /// `ζ_m = 0`. `eqr` sums to one, so the form's constant is added once. The first, from both endpoints, adds the
-    /// table's `weight·σ` to `u`.
-    fn message(&self, eqr: &[F128], m: usize, zeta: F128, u: &mut F128) -> [F128; 2] {
-        let c = self.form.constant;
-        let Some(state) = &self.state else {
-            let [p0, p1, quadratic] = message_waiting(&self.form, self.cols, eqr, 1 << m);
-            let (p0, p1) = (p0 + c, p1 + c);
-            *u += self.weight * ((F128::ONE + zeta) * p0 + zeta * p1);
-            return [if zeta.is_zero() { p1 } else { p0 }, quadratic];
-        };
-        let [end, quadratic] = message_joined(&self.form, state, eqr, 1 << m, zeta.is_zero());
-        [end + c, quadratic]
-    }
-
-    /// Bind variable `m` to `r`: the join of a table that has not joined, the fold of one that has.
-    fn bind(&mut self, r: F128, m: usize) {
-        match &mut self.state {
-            Some(state) => fold_state(state, r, 1 << m),
-            None => self.state = Some(join(&self.form, self.cols, r, 1 << m)),
-        }
-    }
-}
-
-/// A linear form over a table's columns, as `(column, coefficient)` terms.
-type Lin = Vec<(usize, F128)>;
-
-/// A [`Form`] as the rounds read it: `P(v) = constant + lin(v) + Σ_g v[left_g]·right_g(v)`.
-///
-/// The `right_g` and `lin` are linear, so a joined table folds them as single `E` columns instead of folding every
-/// column it reads: its [`State`] is `[lin, left_0, right_0, left_1, right_1, …]`.
-struct Grouped {
-    constant: F128,
-    lin: Lin,
-    /// The products grouped by their lesser column `left_g`, each pair once: a table's products share few columns
-    /// (a flag, `fp`), so a group costs one product beside its linear `right_g`.
-    groups: Vec<(usize, Lin)>,
-}
-
-impl Grouped {
-    fn new(form: &Form) -> Self {
-        let lin: Lin = form
-            .coeffs
-            .iter()
-            .copied()
-            .enumerate()
-            .filter(|(_, c)| !c.is_zero())
-            .collect();
-        let mut pairs: Vec<(usize, usize, F128)> =
-            form.prods.iter().map(|&(a, b, q)| (a.min(b), a.max(b), q)).collect();
-        pairs.sort_unstable_by_key(|&(a, b, _)| (a, b));
-        let mut groups: Vec<(usize, Lin)> = Vec::new();
-        for (a, b, q) in pairs {
-            match groups.last_mut() {
-                Some((left, right)) if *left == a => match right.last_mut() {
-                    Some(last) if last.0 == b => last.1 += q,
-                    _ => right.push((b, q)),
-                },
-                _ => groups.push((a, vec![(b, q)])),
+    /// `ζ_m = 0`. `eqr` sums to one, so the form's constant is added once. The table joins in its first round, its
+    /// state written from the `K` columns, and that round, from both endpoints, adds the table's `weight·σ` to `u`.
+    fn message(&mut self, eqr: &[F128], m: usize, zeta: F128, u: &mut F128) -> [F128; 2] {
+        let (first, form, rows) = (self.state.is_none(), self.form, 2 << m);
+        let state = &*self.state.get_or_insert_with(|| {
+            let state = expand(form, self.cols, rows);
+            if rows <= 8 {
+                unpack(&state, form.width(), rows)
+            } else {
+                state
             }
+        });
+        let c = form.constant;
+        let at_one = zeta.is_zero();
+        let [p0, p1, quadratic] = message_joined(form, state, eqr, 1 << m, [first || !at_one, first || at_one]);
+        let (p0, p1) = (p0 + c, p1 + c);
+        if first {
+            // `(1 + ζ)·p0 + ζ·p1`
+            *u += mul(self.weight, p0 + mul(zeta, p0 + p1));
         }
-        Self {
-            constant: form.constant,
-            lin,
-            groups,
-        }
+        [if at_one { p1 } else { p0 }, quadratic]
     }
 
-    /// Columns of the joined state.
-    fn width(&self) -> usize {
-        1 + 2 * self.groups.len()
+    /// Bind variable `m` to `r`.
+    fn bind(&mut self, r: F128, m: usize) {
+        let state = self.state.as_mut().expect("a table joins before it binds");
+        fold_state(state, r);
+        // Eight rows left.
+        if m == 3 {
+            *state = unpack(state, self.form.width(), 8);
+        }
     }
 }
 
-/// A joined table's state: per vector of eight rows, its [`Grouped::width`] columns side by side,
-/// `state[b·width + c]`. Below eight rows one vector per column holds them all, zero past them.
+/// A joined table's state: per vector of eight rows, its [`Form::width`] columns side by side,
+/// `state[b·width + c]`. From eight rows down a vector holds one row, in lane 0 ([`unpack`]), so that a round's two
+/// halves are always whole vectors.
 type State = Vec<F128x8>;
 
 /// `Σ_terms w·v(c)`, unreduced.
-#[inline(always)]
-fn dot(terms: &[(usize, F128x8)], v: impl Fn(usize) -> F64x8) -> Acc8 {
-    terms
-        .iter()
-        .fold(Acc8::ZERO, |acc, &(c, w)| acc + w.mul_base_unreduced(v(c)))
-}
-
-fn splat(terms: &Lin) -> Vec<(usize, F128x8)> {
-    terms.iter().map(|&(c, w)| (c, F128x8::splat(w))).collect()
+#[inline]
+fn dot(terms: &Lin, v: impl Fn(usize) -> F64x8) -> Acc8 {
+    terms.iter().fold(Acc8::ZERO, |acc, &(c, w)| {
+        acc + F128x8::splat(w).mul_base_unreduced(v(c))
+    })
 }
 
 /// `Σ_b f(b)` over the vectors of eight rows `0..vectors`, reduced once per task.
 fn sum_vectors<const N: usize>(vectors: usize, f: impl Fn(usize, &mut [Acc8; N]) + Sync) -> [F128; N] {
     let chunk = crate::chunk(vectors);
-    parallel::map_reduce(
+    parallel::fold_reduce(
         vectors.div_ceil(chunk),
         || [F128::ZERO; N],
-        |task| {
+        |sums, task| {
             let mut acc = [Acc8::ZERO; N];
             for b in task * chunk..vectors.min((task + 1) * chunk) {
                 f(b, &mut acc);
             }
-            acc.map(Acc8::sum)
+            for (sum, acc) in sums.iter_mut().zip(&acc) {
+                *sum += acc.sum();
+            }
         },
         |a, b| std::array::from_fn(|k| a[k] + b[k]),
     )
 }
 
-/// The message of a table that has not joined, from its `K` columns, less the constant, with both endpoints:
-/// `[Σ_i eqr[i]·P(lo_i), Σ_i eqr[i]·P(hi_i), Σ_i eqr[i]·Q(lo_i + hi_i)]`.
-fn message_waiting(form: &Grouped, cols: &[&[F64]], eqr: &[F128], half: usize) -> [F128; 3] {
-    let lin = splat(&form.lin);
-    let rights: Vec<_> = form.groups.iter().map(|(_, right)| splat(right)).collect();
-    sum_vectors(half.div_ceil(8), |b, acc| {
-        let (i, n) = (8 * b, (half - 8 * b).min(8));
-        let lo = |c: usize| load_k(cols[c], i, n);
-        let hi = |c: usize| load_k(cols[c], i + half, n);
-        let sum = |c: usize| lo(c) + hi(c);
-        let (mut at_zero, mut at_one, mut quadratic) = (dot(&lin, lo), dot(&lin, hi), Acc8::ZERO);
-        for ((left, _), right) in form.groups.iter().zip(&rights) {
-            at_zero += dot(right, lo).reduce().mul_base_unreduced(lo(*left));
-            at_one += dot(right, hi).reduce().mul_base_unreduced(hi(*left));
-            quadratic += dot(right, sum).reduce().mul_base_unreduced(sum(*left));
-        }
-        let eq = load_e(eqr, i, n);
-        acc[0] += at_zero.reduce().mul_unreduced(eq);
-        acc[1] += at_one.reduce().mul_unreduced(eq);
-        acc[2] += quadratic.reduce().mul_unreduced(eq);
-    })
-}
-
-/// [`Table::message`] of a joined table, from its state, less the constant.
-fn message_joined(form: &Grouped, state: &State, eqr: &[F128], half: usize, at_one: bool) -> [F128; 2] {
-    let width = form.width();
-    if half < 8 {
-        let lo: Vec<F128x8> = state.iter().map(|&v| shifted(v, 0, half)).collect();
-        let hi: Vec<F128x8> = state.iter().map(|&v| shifted(v, half, half)).collect();
-        let mut acc = [Acc8::ZERO; 2];
-        add_state_message(&lo, &hi, load_e(eqr, 0, half), at_one, &mut acc);
-        return acc.map(Acc8::sum);
-    }
-    let (lows, highs) = state.split_at(half / 8 * width);
-    sum_vectors(half / 8, |b, acc| {
+/// [`Table::message`] from the state, less the constant: `[Σ_i eqr[i]·P(lo_i), Σ_i eqr[i]·P(hi_i),
+/// Σ_i eqr[i]·Q(lo_i + hi_i)]`, each endpoint's only if `ends` asks for it.
+fn message_joined(form: &Form, state: &State, eqr: &[F128], half: usize, ends: [bool; 2]) -> [F128; 3] {
+    let (width, per) = (form.width(), if half < 8 { 1 } else { 8 });
+    let (lows, highs) = state.split_at(half / per * width);
+    sum_vectors(half / per, |b, acc| {
         let rows = b * width..(b + 1) * width;
-        add_state_message(&lows[rows.clone()], &highs[rows], load_e(eqr, 8 * b, 8), at_one, acc);
+        add_state_message(&lows[rows.clone()], &highs[rows], load_e(eqr, per * b, per), ends, acc);
     })
 }
 
 /// One vector of rows' terms of a joined table's message, its lower and upper rows `lo` and `hi`.
-#[inline(always)]
-fn add_state_message(lo: &[F128x8], hi: &[F128x8], eq: F128x8, at_one: bool, acc: &mut [Acc8; 2]) {
-    let end = if at_one { hi } else { lo };
-    let (mut end_value, mut quadratic) = (Acc8::ZERO, Acc8::ZERO);
-    for g in (1..lo.len()).step_by(2) {
-        end_value += end[g].mul_unreduced(end[g + 1]);
-        quadratic += (lo[g] + hi[g]).mul_unreduced(lo[g + 1] + hi[g + 1]);
-    }
-    acc[0] += (end_value.reduce() + end[0]).mul_unreduced(eq);
-    acc[1] += quadratic.reduce().mul_unreduced(eq);
-}
-
-/// Lanes `shift..shift + n` of `v` moved down to `0..n`, zero past them.
-fn shifted(v: F128x8, shift: usize, n: usize) -> F128x8 {
-    let v = v.to_array();
-    F128x8::from_array(&std::array::from_fn(|p| if p < n { v[p + shift] } else { F128::ZERO }))
-}
-
-/// The state of a table joining in the round binding the variable of weight `half` to `r`: `lo + r·(lo + hi)` of
-/// every state column, built straight from the `K` columns. By linearity `lin` and `right_g` take the terms
-/// `w·lo + (w·r)·(lo + hi)`, so no row pays an `E x E` product.
-fn join(form: &Grouped, cols: &[&[F64]], r: F128, half: usize) -> State {
-    let width = form.width();
-    let pair = |terms: &Lin| -> Vec<_> {
-        terms
-            .iter()
-            .map(|&(c, w)| (c, F128x8::splat(w), F128x8::splat(w * r)))
-            .collect()
+#[inline]
+fn add_state_message(lo: &[F128x8], hi: &[F128x8], eq: F128x8, ends: [bool; 2], acc: &mut [Acc8; 3]) {
+    // Sum `e` reads row `i` of the lower rows, of the upper ones, or of their sum.
+    let row = |e: usize, i: usize| match e {
+        0 => lo[i],
+        1 => hi[i],
+        _ => lo[i] + hi[i],
     };
-    let lin = pair(&form.lin);
-    let rights: Vec<_> = form.groups.iter().map(|(_, right)| pair(right)).collect();
-    let r = F128x8::splat(r);
-    let vectors = half.div_ceil(8);
-    let mut state = crate::filled(vectors * width, F128x8::ZERO);
-    let chunk = crate::chunk(vectors);
-    parallel::chunks_mut(&mut state, chunk * width, |task, out| {
-        for (b, out) in (task * chunk..).zip(out.chunks_exact_mut(width)) {
-            let (i, n) = (8 * b, (half - 8 * b).min(8));
-            let lo = |c: usize| load_k(cols[c], i, n);
-            let sum = |c: usize| lo(c) + load_k(cols[c], i + half, n);
-            let dot = |terms: &[(usize, F128x8, F128x8)]| {
-                terms
-                    .iter()
-                    .fold(Acc8::ZERO, |acc, &(c, w, wr)| {
-                        acc + w.mul_base_unreduced(lo(c)) + wr.mul_base_unreduced(sum(c))
-                    })
-                    .reduce()
-            };
-            out[0] = dot(&lin);
-            for (g, ((left, _), right)) in form.groups.iter().zip(&rights).enumerate() {
-                let lifted = F128x8::from_array(&lo(*left).to_array().map(F128::from));
-                out[1 + 2 * g] = lifted + r.mul_base(sum(*left));
-                out[2 + 2 * g] = dot(right);
+    for (e, acc) in acc.iter_mut().enumerate() {
+        let mut sum = Acc8::ZERO;
+        if e == 2 || ends[e] {
+            for g in 0..lo.len() / 2 {
+                sum += row(e, 2 * g + 1).mul_unreduced(row(e, 2 * g + 2));
             }
         }
-    });
-    state
+        let linear = if e == 2 { F128x8::ZERO } else { row(e, 0) };
+        *acc += (sum.reduce() + linear).mul_unreduced(eq);
+    }
+}
+
+/// A state of `rows` rows, at most eight, in one vector per column, as one vector per row: row `i` of column `c` in
+/// lane 0 of `state[i·width + c]`.
+#[inline(never)]
+fn unpack(state: &State, width: usize, rows: usize) -> State {
+    (0..rows * width)
+        .map(|v| shifted(state[v % width], v / width))
+        .collect()
+}
+
+/// Lane `lane` of `v` in lane 0, zero elsewhere.
+fn shifted(v: F128x8, lane: usize) -> F128x8 {
+    let mut lanes = [F128::ZERO; 8];
+    lanes[0] = v.to_array()[lane];
+    F128x8::from_array(&lanes)
+}
+
+/// The state of the first `rows` rows of a table, from its `K` columns: per vector of rows, `lin`, then each group's
+/// `left_g` lifted to `E` and `right_g`.
+fn expand(form: &Form, cols: &[&[F64]], rows: usize) -> State {
+    let width = form.width();
+    parallel::map_collect(rows.div_ceil(8) * width, |v| {
+        let (b, c) = (v / width, v % width);
+        let load = |col: usize| load_k(cols[col], 8 * b, rows - 8 * b);
+        if c % 2 == 1 {
+            return F128x8::from_array(&load(form.groups[c / 2].0).to_array().map(F128::from));
+        }
+        // The linear parts, `lin` then each `right_g`, in the even columns.
+        dot(if c == 0 { &form.lin } else { &form.groups[c / 2 - 1].1 }, load).reduce()
+    })
 }
 
 /// The state folded by `r`: row `i` becomes `lo + r·(lo + hi)` of rows `i` and `i + half` in every column, the upper
 /// half dropped.
-fn fold_state(state: &mut State, r: F128, half: usize) {
-    if half < 8 {
-        for v in state.iter_mut() {
-            let (lo, hi) = (shifted(*v, 0, half), shifted(*v, half, half));
-            *v = lo + F128x8::splat(r) * (lo + hi);
-        }
-        return;
-    }
+fn fold_state(state: &mut State, r: F128) {
     let r = F128x8::splat(r);
     let n = state.len() / 2;
     let (lows, highs) = state.split_at_mut(n);
@@ -441,16 +347,22 @@ mod tests {
     /// Products sharing column 0, one of them named twice and either way round, a square, linear
     /// terms and a constant.
     fn synth(pows: &[F128]) -> Form {
-        let mut form = Form::new(COLS);
-        form.constant = F128::ONE;
-        (form.coeffs[2], form.coeffs[1], form.coeffs[4]) = (pows[0], pows[1], pows[2]);
-        form.prods = vec![
+        let mut form = Form {
+            constant: F128::ONE,
+            ..Form::default()
+        };
+        for (c, w) in [(2, pows[0]), (1, pows[1]), (4, pows[2])] {
+            form.add_linear(c, w);
+        }
+        for (a, b, q) in [
             (0, 1, pows[0]),
             (3, 0, pows[1]),
             (0, 4, pows[1]),
             (5, 5, pows[2]),
             (1, 0, pows[2]),
-        ];
+        ] {
+            form.add_product(a, b, q);
+        }
         form
     }
 
@@ -474,12 +386,12 @@ mod tests {
         })
     }
 
-    /// Every round of a table's life, from its `K` columns and then from its folded state, against the naive
-    /// formulas.
+    /// Every round of a table's life, from its joining to its last fold, against the naive formulas.
     #[test]
     fn round_messages_match_naive_evaluation() {
         let mut rng = Rng::new(7);
         let pows = rng.ext_vec(3);
+        let form = synth(&pows);
         for m in [1usize, 3, 4, 11] {
             let kcols = random_columns(&mut rng, 2 << m);
             let views: Vec<&[F64]> = kcols.iter().map(|c| &c[..]).collect();
@@ -490,7 +402,7 @@ mod tests {
             let mut table = Table {
                 tau: m + 1,
                 weight: F128::ONE,
-                form: Grouped::new(&synth(&pows)),
+                form: &form,
                 cols: &views,
                 state: None,
             };
@@ -501,6 +413,9 @@ mod tests {
                 // The first message also adds `σ = (1 + ζ)·p(0) + ζ·p(1)`, affine in `ζ`, so its ends pin it.
                 let first = table.state.is_none();
                 for (zeta, at_one) in [(F128::ONE, false), (F128::ZERO, true)] {
+                    if first {
+                        table.state = None;
+                    }
                     let mut u = F128::ZERO;
                     let message = table.message(&eqr, var, zeta, &mut u);
                     assert_eq!(message, naive[usize::from(at_one)], "m {m} half {half}");

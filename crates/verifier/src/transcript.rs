@@ -33,6 +33,7 @@ pub struct Sponge {
 
 impl Sponge {
     /// One permutation of the IV and the public input, from the zero state.
+    #[inline(never)]
     pub fn new(fiat_shamir_iv: Digest, public_input: Digest) -> Self {
         let mut state = [0u64; STATE_LANES];
         state[..4].copy_from_slice(&fiat_shamir_iv.words());
@@ -72,6 +73,7 @@ impl Sponge {
         self.absorb(value, DS_OBSERVE);
     }
 
+    #[inline(never)]
     pub fn sample(&mut self) -> E {
         self.ground.take().unwrap_or_else(|| {
             self.duplex();
@@ -161,6 +163,23 @@ impl<'a> Transcript<'a> {
         (0..count).map(|_| self.next_scalar()).collect()
     }
 
+    /// [`Self::next_scalars`] for a replay, which keeps none of them.
+    #[inline(never)]
+    pub fn skip_scalars(&mut self, count: usize) -> Result<(), VerifierError> {
+        for _ in 0..count {
+            self.next_scalar()?;
+        }
+        Ok(())
+    }
+
+    /// [`Self::samples`] for a replay, which reads none of them.
+    #[inline(never)]
+    pub fn skip_samples(&mut self, count: usize) {
+        for _ in 0..count {
+            self.sample();
+        }
+    }
+
     /// The nonce is absorbed with its own tag, and the permutation that draws the next challenge must leave its third
     /// lane with the low `bits` bits zero. A grind of zero bits is nothing: no nonce, no permutation.
     pub fn grind_check(&mut self, bits: u32) -> Result<(), VerifierError> {
@@ -177,9 +196,6 @@ impl<'a> Transcript<'a> {
     }
 
     /// The leaf images at `queries`, authenticated against `root`.
-    ///
-    /// The paths' positions and sizes must be the protocol's, which is reading the proof, as the stream's length is,
-    /// so a replay refuses paths that differ too.
     pub fn merkle(
         &mut self,
         root: Digest,
@@ -187,6 +203,24 @@ impl<'a> Transcript<'a> {
         queries: &[u64],
         leaf_words: usize,
     ) -> Result<Vec<&'a [K]>, VerifierError> {
+        let paths = self.merkle_paths(block_length, queries, leaf_words)?;
+        require(
+            !self.checked || paths.iter().all(|path| path.root() == root),
+            VerifierError::MerkleRootMismatch,
+        )?;
+        Ok(paths.iter().map(|path| &path.leaf[..]).collect())
+    }
+
+    /// The next phase's paths, unauthenticated: what a replay reads of [`Self::merkle`].
+    ///
+    /// The paths' positions and sizes must be the protocol's, which is reading the proof, as the stream's length is,
+    /// so a replay refuses paths that differ too.
+    pub fn merkle_paths(
+        &mut self,
+        block_length: u64,
+        queries: &[u64],
+        leaf_words: usize,
+    ) -> Result<&'a [MerklePath], VerifierError> {
         let height = log2_strict(block_length)?;
         let paths = self
             .proof
@@ -204,11 +238,7 @@ impl<'a> Transcript<'a> {
             paths.iter().map(|path| path.leaf_index).eq(queries.iter().copied()),
             VerifierError::MerkleOpeningPosition,
         )?;
-        require(
-            !self.checked || paths.iter().all(|path| path.root() == root),
-            VerifierError::MerkleRootMismatch,
-        )?;
-        Ok(paths.iter().map(|path| &path.leaf[..]).collect())
+        Ok(paths)
     }
 
     /// returns q(X) := c0 + c1X + c2X^2 + ..., after the round's grind: the round's error is the degree of the whole
@@ -247,6 +277,27 @@ impl<'a> Transcript<'a> {
             VerifierError::MerkleNotConsumed,
         )
     }
+}
+
+/// [`sumcheck`]'s transcript alone, for a replay: each of `rounds` rounds reads its `count - 1` coefficients, grinds as
+/// [`Transcript::sumcheck_round_poly`] does (one more for an eq factor) and draws its challenge, appended to
+/// `challenges` if given.
+pub fn replay_sumcheck(
+    transcript: &mut Transcript,
+    count: usize,
+    rounds: usize,
+    eq_factor: bool,
+    mut challenges: Option<&mut Vec<E>>,
+) -> Result<(), VerifierError> {
+    for _ in 0..rounds {
+        transcript.skip_scalars(count - 1)?;
+        transcript.grind_check(grinding_bits((count - 1 + usize::from(eq_factor)) as u128))?;
+        let challenge = transcript.sample();
+        if let Some(challenges) = challenges.as_deref_mut() {
+            challenges.push(challenge);
+        }
+    }
+    Ok(())
 }
 
 pub fn sumcheck(

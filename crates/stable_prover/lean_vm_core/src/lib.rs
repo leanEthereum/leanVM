@@ -16,7 +16,6 @@
 
 pub mod constraints;
 pub mod cpu;
-mod eq;
 pub mod gkr;
 pub mod keccak;
 pub mod leaf;
@@ -27,18 +26,7 @@ pub mod witness;
 
 pub use prover::StableProver;
 
-/// `stage!("Commit", || …)`: one named prover stage, run inside its `tracing` span, which is what the CLI's
-/// `--tracing` tree shows.
-macro_rules! stage {
-    ($name:literal, $f:expr) => {
-        tracing::info_span!($name).in_scope($f)
-    };
-}
-pub(crate) use stage;
-
 pub(crate) use primitives::{log2_ceil_usize, log2_strict_usize};
-
-use primitives::field::{F64, F64x8, F128, F128x8};
 
 /// Vectors of eight rows below which a pass runs on the calling thread: waking the pool would cost more than it
 /// saves, and a proof makes many such passes (the GKR's and the table sumcheck's last rounds, the small tables).
@@ -50,31 +38,5 @@ pub(crate) fn chunk(n: usize) -> usize {
     if n < SERIAL_BELOW { n.max(1) } else { 1 << 7 }
 }
 
-/// `n` copies of `value`, written by the pool only when the buffer is large.
-pub(crate) fn filled<T: Copy + Send + Sync>(n: usize, value: T) -> Vec<T> {
-    if n < 8 * SERIAL_BELOW {
-        vec![value; n]
-    } else {
-        parallel::filled(n, value)
-    }
-}
-
-/// `values[i..i + n]` as lanes, zero past `n` (`n` at least eight takes eight).
-#[inline(always)]
-pub(crate) fn load_k(values: &[F64], i: usize, n: usize) -> F64x8 {
-    if n >= 8 {
-        F64x8::load(&values[i..i + 8])
-    } else {
-        F64x8::from_array(&std::array::from_fn(|p| if p < n { values[i + p] } else { F64::ZERO }))
-    }
-}
-
-/// `values[i..i + n]` as lanes, zero past `n` (`n` at least eight takes eight).
-#[inline(always)]
-pub(crate) fn load_e(values: &[F128], i: usize, n: usize) -> F128x8 {
-    if n >= 8 {
-        F128x8::load(&values[i..i + 8])
-    } else {
-        F128x8::from_array(&std::array::from_fn(|p| if p < n { values[i + p] } else { F128::ZERO }))
-    }
-}
+pub(crate) use primitives::field::mul;
+pub(crate) use primitives::multilinear::{load_e, load_k};
