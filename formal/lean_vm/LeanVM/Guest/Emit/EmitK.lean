@@ -466,21 +466,6 @@ theorem walkA_eq (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) :
 end
 
 
-/-! ## A window's step -/
-
-/-- **A window's walk**: the statements `ss` from state `st`, no test at their end (`Emit/Win.lean`'s
-`emitF`), each statement's walk on the recursor (`walkS`), the state forced before it. -/
-noncomputable def emitFK (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (ss : List Core.Stmt) (st : St) : St :=
-  List.rec (motive := fun _ ↦ St → St) (fun st ↦ st)
-    (fun s _ r st ↦ r (walkS X cl fs np s (chainOk s (forceS st)))) ss st
-
-theorem emitFK_nil (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (st : St) : emitFK X (cellOf loc) fs np [] st = st := rfl
-
-theorem emitFK_cons (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (s : Core.Stmt) (ss : List Core.Stmt) (st : St) :
-    emitFK X (cellOf loc) fs np (s :: ss) st = emitFK X (cellOf loc) fs np ss (emitS X loc fs np s (chainOk s st)) := by
-  show emitFK X (cellOf loc) fs np ss (walkS X (cellOf loc) fs np s (chainOk s (forceS st))) = _
-  rw [walkS_eq, forceS_eq]
-
 /-! ## The code's check
 
 `lockstep`, `instrOk` and `List.reverse` are structural recursions and one `match` on a pair of
