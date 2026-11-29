@@ -268,6 +268,77 @@ theorem zone_toNat {m : MachineData} (hpre : Pre m) : (zone m).toNat = (rspOf m)
   refine ⟨?_, hsp⟩
   unfold zone; rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp
 
+/-- **The entry, 65 bytes or more**: the machine reaches the loop's head with no turn done. -/
+theorem entry_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (h65 : 65 ≤ len m) :
+    Eventually (step1 Host.exe) (Inv k m 0) ⟨m, Host.addrOf k⟩ := by
+  have hsmall := hpre.small
+  have hx : (m.regs.get64 .rdx).toNat = len m := rfl
+  let RE : List (BitVec 64 × Nat) := [(zone m, 48)]
+  have hwf : (Env.ofMachine m RE).WF := Env.wf_of ⟨⟨hpre.zMap, hpre.zNw⟩, trivial⟩ (by simp [RE])
+  have hm0 : Match (Env.ofMachine m RE) (init [48] [(.rsp, .ptr 0 40)]) m := by
+    refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
+    show rspOf m = zone m + BitVec.ofInt 64 40
+    rw [← zone_add]; rfl
+  have hm : Match (Env.ofMachine m RE) SE m := hm0.withAlign (r := 0) (by
+    show (zone m).toNat % 2 ^ 4 = 0
+    have := hpre.al; have := zone_toNat hpre; omega)
+  refine walk_then hp mEntry hwf (by walk_ret) rfl hm ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+  · rintro st ⟨-, hc, -⟩
+    walk_conds at hc
+    rw [BitVec.and_self] at hc
+    have := congrArg BitVec.toNat hc
+    rw [hx, show (0#64 : BitVec 64).toNat = 0 from rfl] at this
+    omega
+  · rintro st ⟨-, hc, -⟩
+    walk_conds at hc
+    have e : (m.regs.get64 .rdx + 18446744073709551584#64).toNat = len m - 32 := by
+      rw [BitVec.toNat_add, hx, show (18446744073709551584#64 : BitVec 64).toNat = 2 ^ 64 - 32 from rfl]
+      simp only [Width.bits]; omega
+    have h1 := hc.1
+    unfold BitVec.ult at h1
+    have := of_decide_eq_true h1
+    rw [e, show (33#64 : BitVec 64).toNat = 33 from rfl] at this
+    omega
+  · rintro st ⟨-, hc, -⟩
+    walk_conds at hc
+    obtain ⟨⟨h1, h2⟩, -⟩ := hc
+    have e : (m.regs.get64 .rdx + 18446744073709551551#64).toNat = len m - 65 := by
+      rw [BitVec.toNat_add, hx, show (18446744073709551551#64 : BitVec 64).toNat = 2 ^ 64 - 65 from rfl]
+      simp only [Width.bits]; omega
+    unfold BitVec.ult at h1
+    have e1 := of_decide_eq_false h1
+    rw [e, show (4031#64 : BitVec 64).toNat = 4031 from rfl] at e1
+    have e2 : len m - 65 ≠ 4031 := fun h => h2 (BitVec.eq_of_toNat_eq (by rw [e, h]; rfl))
+    omega
+  · rintro st ⟨hm', hc, hpc⟩
+    have hd : st.data.dmem = m.dmem := Match.dmem_eq hm' hwf rfl
+    have hr64 : m.regs.get64 .rdx = BitVec.ofNat 64 (len m) := by
+      apply BitVec.eq_of_toNat_eq; rw [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    refine .done _ ⟨hpc, by omega, (hm'.regs .rdx _ rfl).trans (by rw [Nat.mul_zero, Nat.sub_zero]; exact hr64),
+      (hm'.regs .rdi _ rfl).trans (by rw [Nat.mul_zero]; exact (BitVec.add_zero _).symm),
+      (hm'.regs .r8 _ rfl).trans (by rw [Nat.mul_zero]; exact (BitVec.add_zero _).symm),
+      hm'.regs .rax _ rfl, hm'.regs .rsi _ rfl, (hm'.regs .rcx _ rfl).trans ?_,
+      (hm'.regs .rsp _ rfl).trans (by show zone m + BitVec.ofInt 64 40 = rspOf m; rw [← zone_add]; rfl),
+      hm.saved hm' hwf rfl (by decide +kernel), fun t ht => absurd ht (Nat.not_lt_zero _),
+      SameOutside.of_eq hd _⟩
+    rw [eval_add_lit]
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_add, show (BitVec.ofNat 64 18446744073709551584).toNat = 2 ^ 64 - 32 from rfl,
+      BitVec.toNat_ofNat]
+    show ((m.regs.get64 .rdx).toNat + (2 ^ 64 - 32)) % 2 ^ Width.W64.bits = (len m - 32) % 2 ^ 64
+    rw [hx]
+    simp only [Width.bits]
+    omega
+  all_goals
+    rintro st ⟨-, hc, -⟩
+    walk_conds at hc
+    first
+    | exact absurd hc.1 (mask16 _ (by rw [hx]; exact h65))
+    | exact absurd hc.1 (mask8 _ (by rw [hx]; exact h65))
+    | exact absurd hc.1 (mask4 _ (by rw [hx]; exact h65))
+    | exact absurd hc.1 (mask2 _ (by rw [hx]; exact h65))
+    | (have := congrArg BitVec.toNat hc.1; rw [hx, show (1#64 : BitVec 64).toNat = 1 from rfl] at this; omega)
+
 end
 
 end

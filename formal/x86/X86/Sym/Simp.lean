@@ -28,6 +28,12 @@ theorem Match.read (hm : Match env S m) (hwf : env.WF) {r o n sz : Nat}
   rw [Env.base_eq hb]
   exact (hm.loadSym hwf hb hle hn).1
 
+/-- A sum with a constant, its constant a `BitVec` literal: rewrite with this rather than unfold `Sym.eval` by
+definitional unfolding, which makes the kernel reduce a large literal through `setWidth`. -/
+theorem eval_add_lit (a : Sym) (c : Nat) :
+    (Sym.bin .add .W64 a (.lit c)).eval env = a.eval env + BitVec.ofNat 64 c := by
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+
 end
 
 /-- Unfolds the evaluation of symbolic values and booleans to `BitVec` terms. -/
