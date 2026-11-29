@@ -676,7 +676,7 @@ theorem inpOk_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 : MachineState}
       hc0, hc1, hct]
     exact SpongeAbsorb.inpAbs_congr hs1 (fun o h1 h2 => h.sponge o (by omega)) hn _ _ _
   · have hn' : nOf m = 4 := by omega
-    obtain ⟨hl, w0, w1, w2, wc⟩ := heq4 hn'
+    obtain ⟨hl, w0, w1, w2, wc, -⟩ := heq4 hn'
     simp only [hn, ↓reduceIte]
     rw [SpongeAbsorb.inp_after_eq (m := st1.data) (m' := d) hds'
       (fun j hj => by rw [hs1, hdw _ (by omega) (by omega), hl j hj, hinp1])
@@ -719,7 +719,7 @@ theorem atB_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 : MachineState} (
     · obtain ⟨-, -, -, wc, -⟩ := hlt4 hn
       rw [wc, BitVec.toNat_ofNat]
       omega
-    · obtain ⟨-, -, -, -, wc⟩ := heq4 (by omega)
+    · obtain ⟨-, -, -, -, wc, -⟩ := heq4 (by omega)
       rw [wc]
       decide
   · rw [hfA.word fun i hi => by range_omega]; exact h.off

@@ -59,7 +59,7 @@ theorem wB_ok : (wB.S0.reg .rsp == some (.ptr 1 56) && wB.S0.reg .rbx == some (.
     loadSym wB.S0.mem 0 224 8 == .reg .r12 && loadSym wB.S0.mem 0 232 8 == .reg .r15 &&
     loadSym wB.S0.mem 0 240 8 == .reg .rbx && loadSym wB.S0.mem 0 320 8 == .lit 1 &&
     (List.range 25).all (fun j => loadSym wB.S0.mem 0 (24 + 8 * j) 8 == .load 0 (24 + 8 * j) 8) &&
-    writesWithin wB.S0 [(0, 224, 328)] && wB.S0.regions == [328, 56]) = true := by decide +kernel
+    writesWithin wB.S0 [(0, 224, 248), (0, 320, 328)] && wB.S0.regions == [328, 56]) = true := by decide +kernel
 
 def F (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 968
 def c0Of (m : MachineData) : BitVec 64 := m.regs.get64 .rsi
@@ -209,7 +209,10 @@ def Post (m m' : MachineData) : Prop :=
   (nOf m = 4 → (∀ j < 25, word m'.dmem (selfOf m + BitVec.ofNat 64 (24 + 8 * j)) =
       (lane (keccakF1600 (inp m)) j).toBitVec) ∧
     word m'.dmem (selfOf m + BitVec.ofNat 64 224) = c0Of m ∧ word m'.dmem (selfOf m + BitVec.ofNat 64 232) = c1Of m ∧
-    word m'.dmem (selfOf m + BitVec.ofNat 64 240) = tagOf m ∧ word m'.dmem (selfOf m + BitVec.ofNat 64 320) = 1) ∧
+    word m'.dmem (selfOf m + BitVec.ofNat 64 240) = tagOf m ∧ word m'.dmem (selfOf m + BitVec.ofNat 64 320) = 1 ∧
+    SameOutside m.dmem m'.dmem (fun p => InRange (selfOf m + BitVec.ofNat 64 24) 200 p ∨
+      InRange (selfOf m + BitVec.ofNat 64 224) 24 p ∨ InRange (selfOf m + BitVec.ofNat 64 320) 8 p ∨
+      InRange (F m) 968 p)) ∧
   SameOutside m.dmem m'.dmem (fun p => InRange (selfOf m) 328 p ∨ InRange (F m) 968 p) ∧ Saved m m'
 
 theorem spec {k : Nat} (hp : Placed code k) (hdx : Spec (Labels.label dupL) Duplex.Pre Duplex.Post) :
@@ -383,10 +386,23 @@ theorem spec {k : Nat} (hp : Placed code k) (hdx : Spec (Labels.label dupL) Dupl
         rw [hf2.word fun i hi => by range_omega, hw1' o ho]
       have hf3 : SameOutside st2.data.dmem st3.data.dmem (InRange (selfOf m + BitVec.ofNat 64 224) (328 - 224)) :=
         hm3.sameOutside_range hwf2 hwwB (r := 0) (sz := 328) (lo := 224) (hi := 328) rfl hpre.sNw (by decide)
+      have hf3' : SameOutside st2.data.dmem st3.data.dmem (fun q => InRange (selfOf m + BitVec.ofNat 64 224) 24 q ∨
+          InRange (selfOf m + BitVec.ofNat 64 320) 8 q) :=
+        (hm3.sameOutside_within hwf2 hwwB).mono fun q ⟨p, hp, b, sz, hbq, h1, h2⟩ => by
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+          rcases hp with rfl | rfl <;>
+            simp only [EB, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hbq <;>
+            obtain ⟨rfl, rfl⟩ := hbq
+          · dsimp only at h1 h2
+            exact .inl ((inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega)).mpr
+              ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩)
+          · dsimp only at h1 h2
+            exact .inr ((inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega)).mpr
+              ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩)
       have hpc3' : st3.pc = Int64.ofBitVec ((Sym.load 1 48 8).eval EB) := hpc3
       have hpcR : st3.pc = retOf m := by rw [hpc3', hL2' 48 (by decide), hslot 48 (by decide), s48, hl48]; rfl
       refine ⟨hpcR, (hm3.regs .rsp _ hspB).trans ((eval_ptr rfl 56).trans hR8),
-        fun h => absurd hn (by omega), fun _ => ⟨fun j hj => ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+        fun h => absurd hn (by omega), fun _ => ⟨fun j hj => ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
       · rw [hw3 _ (by omega), beq_iff_eq.mp (List.all_eq_true.mp hlnB j (List.mem_range.mpr hj)),
           show (Sym.load 0 (24 + 8 * j) 8).eval EB = word st2.data.dmem (selfOf m + BitVec.ofNat 64 (24 + 8 * j)) from
             load_eq (r := 0) rfl (hpre.sMap.of_kept hk2) (by omega)]
@@ -398,6 +414,15 @@ theorem spec {k : Nat} (hp : Placed code k) (hdx : Spec (Labels.label dupL) Dupl
       · rw [hw3 240 (by decide), q2]
         exact (hsv2.1 .rbx rfl).trans (hm1.regs .rbx _ hbx1)
       · rw [hw3 320 (by decide), qn]; rfl
+      · refine (hf1.trans (hf2.trans hf3')).mono fun p h => ?_
+        rcases h with h | (h | h | h) | h | h
+        · exact .inr (.inr (.inr ((show InRange (F m + BitVec.ofNat 64 920) 48 p from h).widen (by omega)
+            (hpre.fNw.mono (by omega)) (by omega))))
+        · exact .inl h
+        · exact .inr (.inr (.inl h))
+        · exact .inr (.inr (.inr (h.mono (by omega))))
+        · exact .inr (.inl h)
+        · exact .inr (.inr (.inl h))
       · refine (hf1.trans (hf2.trans hf3)).mono fun p h => ?_
         rcases h with h | (h | h | h) | h
         · exact .inr ((show InRange (F m + BitVec.ofNat 64 920) 48 p from h).widen (by omega) (hpre.fNw.mono
