@@ -313,7 +313,7 @@ guest_fn levelPositions (depth capDepth : Nat) (word0 fs0 fs1 fs2 fs3 fs4 positi
   let sqz ← B.heapBufDyn (← val ((squeezesG * GEN) ^ FS_CELLS))
   for (f, j) in [fs0, fs1, fs2, fs3, fs4].zipIdx do
     sqz[GEN ^ (FS_CELLS + j)] := f
-  call (decodeQueryWindows depth capDepth) [word0, positions, winPtrs, tabs]
+  decodeQueryWindows.call depth capDepth word0 positions winPtrs tabs
   for xs in mul_range GEN squeezesG carrying sqz, positions, winPtrs, tabs do
     let row ← val (sqz * xs ^ FS_CELLS)
     let rowCap ← fsLoad row 0 1
@@ -321,7 +321,7 @@ guest_fn levelPositions (depth capDepth : Nat) (word0 fs0 fs1 fs2 fs3 fs4 positi
     let (rowSp, packedWord) ← squeeze rowCap noRate 0
     fsStore ⟨row, FS_CELLS⟩ 0 1 rowSp
     let queryPtr ← val (xs ^ (FIELD_BITS / depth))
-    call (decodeQueryWindows depth capDepth) [packedWord, positions * queryPtr, winPtrs * queryPtr, tabs]
+    decodeQueryWindows.call depth capDepth packedWord (positions * queryPtr) (winPtrs * queryPtr) tabs
   let sp ← fsLoad (← val (sqz * squeezesG ^ FS_CELLS)) 0 1
   return (sp[0], sp[1], sp[2], sp[3], sp[4])
 
@@ -448,7 +448,7 @@ guest_fn openStacked (mIdx : Nat) (rateSel fs0 fs1 fs2 fs3 fs4 target commitRoot
         let sp ← fsCap fs0 fs1 fs2 fs3 fs4
         let noRate ← B.stackBuf 8
         let (sp, lam) ← squeeze sp noRate 0
-        let lamInv ← fold (1 / (lam + Ex.act (call1 isZero [lam])))  -- any value at lam = 0, which scales every use
+        let lamInv ← fold (1 / (lam + isZero.call lam))  -- any value at lam = 0, which scales every use
         (fs0, fs1, fs2, fs3, fs4) := (sp[8], sp[9], sp[10], sp[11], sp[12])
         pure (FW.w lam, lamInv)
       else
@@ -533,7 +533,7 @@ guest_fn openStacked (mIdx : Nat) (rateSel fs0 fs1 fs2 fs3 fs4 target commitRoot
     for j in [0:yrLog] do
       after ← fold (after * tailChallenges[GEN ^ j])
     -- On a level with a zero challenge every division takes 1, and the scale, from the true coef_b, is zero: level_residual_slow sums that level.
-    let zero ← call1 isZero [after]
+    let zero ← isZero.call after
     let nonzero ← val (1 + zero)
     for t in [0:prefixLen] do
       let foldC ← val foldChallenges[GEN ^ (arrInt LIG_RESIDUAL_FOLD_OFF ml + t)]
@@ -559,7 +559,7 @@ guest_fn openStacked (mIdx : Nat) (rateSel fs0 fs1 fs2 fs3 fs4 target commitRoot
     let levelPos ← val (queryPositions * rates[4 * lvl])
     let (h, hHigh) ← levelResidual.call mu (arrInt LIG_FOLDS ml) (arrInt LIG_HIGH_BITS ml) levelPos (basisD * GEN ^ (lvl * LIG_LOG_MSG_COLS_CAP)) (levelHs * GEN ^ (lvl * 2 ^ HIGH_BITS_CAP)) levelLamInvs[GEN ^ lvl] rates[4 * lvl + 2] rates[4 * lvl + 3]
     -- accumulate lam^(n+2) * prod_t b_t * (the level's residual chain), or on a level with a zero challenge its slow sum, into the total, and lam^(n+2) * (the challenges after the level) * (its high chain) into the claim
-    let zero ← call1 isZero [levelAfter[GEN ^ lvl]]
+    let zero ← isZero.call levelAfter[GEN ^ lvl]
     let slow ← vm_dispatch log rateSel with r < LIG_N_RATES =>
       levelResidualSlow (arrInt LIG_QUERIES (atRate r)) (arrInt LIG_RESIDUAL_PREFIX_LEN ml) yrLog (mu * (mu + 1) / 2) (levelPos, foldChallenges * GEN ^ (arrInt LIG_RESIDUAL_FOLD_OFF ml), tailChallenges, oodScalars[GEN ^ (lvl + 1)], zero)
     let acc : Shifted := ⟨innerChain, 2 * lvl⟩

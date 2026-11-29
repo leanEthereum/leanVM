@@ -212,8 +212,8 @@ guest_fn main : Unit := do
   let daDigests ← B.heapBufDyn daDigestsSize
   let ownDa ← val (daDigests * nChildrenG ^ 2)
   vm_if nDirectDaG == GEN then
-    let (root0, root1, z) ← daVerify.call byteBits  -- the blob matrix's root, then the challenge
-    keccak [root0, root1] [z, 0] ownDa[0:2]
+    let (root0, root1, challenge) ← daVerify.call byteBits  -- the blob matrix's root, then the challenge
+    keccak [root0, root1] [challenge, 0] ownDa[0:2]
   else
     ownDa[GEN ^ 0] := 0
     ownDa[GEN ^ 1] := 0

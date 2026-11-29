@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Program.Support
 
-  What the guest's functions read beside the builder and its notation (`LeanVM.Dsl.Notation`): a source literal as a field word, a hint's output cell as a word.
+  What the guest's functions read beside the builder and its notation (`LeanVM.Dsl.Notation`): a source literal as a field word.
 -/
 
 module
@@ -34,13 +34,6 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 /-- A source literal as the field word the guest reads it as (`litField`). -/
 abbrev lit (n : Nat) : E := litField n
-
-/-- A value as a word. -/
-def wordOf (v : V) : Word := ⟨v⟩
-
-/-- The cell a hint wrote, read unchecked. -/
-def hinted (m : B Hinted) : B Word := do
-  return ⟨(← m).v⟩
 
 end
 end LeanVM.Guest.Program
