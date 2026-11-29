@@ -115,6 +115,7 @@ public import X86.Pilot.FieldPowers
 public import X86.Pilot.ExecErrorNew
 public import X86.Pilot.LiftSpec
 public import X86.Pilot.KWordAt
+public import X86.Pilot.Unpack
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -973,6 +974,13 @@ theorem kWordAt [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
   KWordAt.spec (X86.Code.F.Execute_k_word_at.placed h)
     (Spec.at_entry (X86.Code.F.Execute_word_at.placed h) X86.Code.F.Execute_word_at.entry_at (wordAt h hmal))
     (Spec.at_entry (X86.Code.F.Execute_fault.placed h) X86.Code.F.Execute_fault.entry_at (execFault h hmal))
+
+/-- `stable_lean_vm_core::constraints::unpack`: its contract at its address in the program, given a
+`posix_memalign` that succeeds. -/
+theorem constraintsUnpack [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.Constraints_unpack.offset) Unpack.Pre Unpack.Post :=
+  Unpack.spec (X86.Code.F.Constraints_unpack.placed h) hpm
 
 end
 
