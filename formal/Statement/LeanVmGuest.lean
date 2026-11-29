@@ -360,59 +360,30 @@ namespace LeanVM.Machine
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 
-/-! ### The encodings of a decoding: a structure as its fields in order -/
+/-! ### The encodings of a decoding: each structure the tuple of its fields -/
 
-instance : Encode HashSig.PublicKey :=
-  ⟨fun k ↦ encode k.root ++ encode k.parameter⟩
-
-instance : Encode Sphincs.PublicKey :=
-  ⟨fun k ↦ encode k.publicSeed ++ encode k.root⟩
-
+instance : Encode HashSig.PublicKey := .via fun k ↦ (k.root, k.parameter)
+instance : Encode Sphincs.PublicKey := .via fun k ↦ (k.publicSeed, k.root)
 instance : Encode LeanXmss.LayerSignature :=
-  ⟨fun σ ↦ encode σ.randomizer ++ encode σ.chainValues ++ encode σ.authenticationPath⟩
-
-instance : Encode LeanXmss.Signature :=
-  ⟨fun σ ↦ encode σ.leafIndex ++ encode σ.layers⟩
-
-instance : Encode Sphincs.ForsTreeOpening :=
-  ⟨fun o ↦ encode o.secret ++ encode o.path⟩
-
+  .via fun σ ↦ (σ.randomizer, σ.chainValues, σ.authenticationPath)
+instance : Encode LeanXmss.Signature := .via fun σ ↦ (σ.leafIndex, σ.layers)
+instance : Encode Sphincs.ForsTreeOpening := .via fun o ↦ (o.secret, o.path)
 instance (layer : Sphincs.Layer) : Encode (Sphincs.LayerSignature layer) :=
-  ⟨fun σ ↦ encode σ.counter ++ encode σ.chainValues ++ encode σ.authenticationPath⟩
-
-/-- A signature; its layers, a dependent function of the layer, as their values, bottom
-first. -/
+  .via fun σ ↦ (σ.counter, σ.chainValues, σ.authenticationPath)
+/-- A signature; its layers, a dependent function of the layer, bottom first. -/
 instance : Encode Sphincs.Signature :=
-  ⟨fun σ ↦ encode σ.randomizer ++ encode σ.forsOpening ++
-    (List.ofFn fun layer ↦ encode (σ.layers layer)).flatten⟩
-
-instance : Encode BytecodeClaim :=
-  ⟨fun c ↦ encode c.bytecodePoint ++ encode c.bytecodeValue⟩
-
-instance : Encode DaClaim :=
-  ⟨fun c ↦ encode c.daRoot ++ encode c.membershipChallenge⟩
-
-instance : Encode Da.MatrixWitness :=
-  ⟨fun m ↦ encode m.rows⟩
-
-instance : Encode NodeClaims :=
-  ⟨fun c ↦ encode c.xmss ++ encode c.sphincs ++ encode c.daDigest⟩
-
-instance : Encode NodeStatement :=
-  ⟨fun s ↦ encode s.claims ++ encode s.deferredClaim⟩
-
-instance : Encode Child :=
-  ⟨fun c ↦ encode c.statement ++ encode c.freshClaim ++ encode c.proof⟩
-
+  ⟨fun σ ↦ encode (σ.randomizer, σ.forsOpening) ++ (List.ofFn fun l ↦ encode (σ.layers l)).flatten⟩
+instance : Encode BytecodeClaim := .via fun c ↦ (c.bytecodePoint, c.bytecodeValue)
+instance : Encode DaClaim := .via fun c ↦ (c.daRoot, c.membershipChallenge)
+instance : Encode Da.MatrixWitness := .via (·.rows)
+instance : Encode NodeClaims := .via fun c ↦ (c.xmss, c.sphincs, c.daDigest)
+instance : Encode NodeStatement := .via fun s ↦ (s.claims, s.deferredClaim)
+instance : Encode Child := .via fun c ↦ (c.statement, c.freshClaim, c.proof)
 instance : Encode BatchingHints :=
-  ⟨fun h ↦ encode h.lambdaGrindNonce ++ encode h.sumcheckMessages ++ encode h.finalBytecodeValue⟩
-
-instance : Encode NodeWitness :=
-  ⟨fun w ↦ encode w.children ++ encode w.xmssSignatures ++ encode w.sphincsSignatures ++
-    encode w.daMatrix ++ encode w.batchingHints⟩
-
-instance : Encode Decoding :=
-  ⟨fun decoding ↦ encode decoding.seed ++ encode decoding.statement ++ encode decoding.witness⟩
+  .via fun h ↦ (h.lambdaGrindNonce, h.sumcheckMessages, h.finalBytecodeValue)
+instance : Encode NodeWitness := .via fun w ↦
+  (w.children, w.xmssSignatures, w.sphincsSignatures, w.daMatrix, w.batchingHints)
+instance : Encode Decoding := .via fun d ↦ (d.seed, d.statement, d.witness)
 
 /-- **The decoder's input**: the program and its execution (the memory's log-size `κ`, its `2^κ`
 words, the steps). -/

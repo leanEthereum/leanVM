@@ -130,8 +130,10 @@ def outputWithin (program : Program) (sizeBound budget : ℕ) (input : List ℕ)
 
 /-! ## The encoding: a value as a list of numbers
 
-A number is itself; a structure its fields in order; a list its length, then its elements; a
-choice between constructors the constructor's index, then its fields. -/
+Four primitive encodings: a number is itself; a pair, its two parts in order; a list, its length
+then its elements; a function on `Fin n`, its values in order (its length is in its type). Every
+other type is encoded as one of these (`Encode.via`): a structure as the tuple of its fields, a
+choice among constructors as the constructor's index and its fields. -/
 
 /-- A machine encoding of `α`. -/
 class Encode (α : Type) where
@@ -140,58 +142,46 @@ class Encode (α : Type) where
 
 export Encode (encode)
 
+/-- The encoding of `α` as that of `f a`. -/
+abbrev Encode.via {α β : Type} [Encode β] (f : α → β) : Encode α := ⟨fun a ↦ encode (f a)⟩
+
 open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
 
+variable {α β : Type} [Encode α] [Encode β]
+
 instance : Encode ℕ := ⟨fun n ↦ [n]⟩
-instance : Encode UInt64 := ⟨fun x ↦ [x.toNat]⟩
-instance {n : ℕ} : Encode (Fin n) := ⟨fun i ↦ [i.val]⟩
-instance : Encode Bool := ⟨fun b ↦ [if b then 1 else 0]⟩
-instance {w : ℕ} : Encode (BitVec w) := ⟨fun v ↦ [v.toNat]⟩
-instance : Encode K := ⟨fun a ↦ [a.lane.toNat]⟩
-instance : Encode E := ⟨fun x ↦ encode (x.limb 0) ++ encode (x.limb 1)⟩
+instance : Encode (α × β) := ⟨fun (a, b) ↦ encode a ++ encode b⟩
+instance : Encode (List α) := ⟨fun l ↦ l.length :: l.flatMap encode⟩
+instance {n : ℕ} : Encode (Fin n → α) := ⟨fun f ↦ (List.ofFn f).flatMap encode⟩
 
-instance {α : Type} [Encode α] : Encode (List α) := ⟨fun l ↦ l.length :: l.flatMap encode⟩
-
-instance {α β : Type} [Encode α] [Encode β] : Encode (α × β) := ⟨fun p ↦ encode p.1 ++ encode p.2⟩
-
-instance {α : Type} [Encode α] : Encode (Option α) where
-  encode | none => [0] | some a => 1 :: encode a
-
-/-- A vector: its values (its length is its type's). -/
-instance {α : Type} [Encode α] {n : ℕ} : Encode (Vector α n) := ⟨fun v ↦ v.toList.flatMap encode⟩
-
-/-- A function of a finite domain: its values in order. -/
-instance {α : Type} [Encode α] {n : ℕ} : Encode (Fin n → α) :=
-  ⟨fun f ↦ (List.ofFn f).flatMap encode⟩
-
-instance {S : Type} [Encode S] : Encode (PermutationQuery S) where
-  encode | .forward x => 0 :: encode x | .inverse y => 1 :: encode y
-
-instance : Encode PublicInput := ⟨fun p ↦ encode p.lanes⟩
-
-instance : Encode DerefMode where
-  encode | .cell => [0] | .pc => [1] | .fp => [2]
-
-instance : Encode KeccakOutputCells where
-  encode | .one => [0] | .two => [1] | .all => [2]
+instance {n : ℕ} : Encode (Fin n) := .via (·.val)
+instance : Encode UInt64 := .via (·.toNat)
+instance {w : ℕ} : Encode (BitVec w) := .via (·.toNat)
+instance : Encode Bool := .via (·.toNat)
+instance : Encode K := .via (·.lane)
+instance : Encode E := .via (·.limb)
+instance {n : ℕ} : Encode (Vector α n) := .via (·.get)
+instance : Encode (Option α) := .via (·.toList)
+instance : Encode DerefMode := .via (·.ctorIdx)
+instance : Encode KeccakOutputCells := .via (·.ctorIdx)
+instance {S : Type} [Encode S] : Encode (PermutationQuery S) :=
+  .via fun | .forward x => (0, x) | .inverse y => (1, y)
 
 instance : Encode LeanIsaInstruction where
   encode
-    | .xor a b c => 0 :: encode a ++ encode b ++ encode c
-    | .mulNative a b c => 1 :: encode a ++ encode b ++ encode c
-    | .setConstant o k => 2 :: encode o ++ encode k
-    | .deref a b c m => 3 :: encode a ++ encode b ++ encode c ++ encode m
-    | .jump c d f => 4 :: encode c ++ encode d ++ encode f
-    | .keccak om t b c o i j n =>
-      5 :: encode om ++ encode t ++ encode b ++ encode c ++ encode o ++ encode i ++ encode j ++
-        encode n
+    | .xor a b c => 0 :: encode (a, b, c)
+    | .mulNative a b c => 1 :: encode (a, b, c)
+    | .setConstant o k => 2 :: encode (o, k)
+    | .deref a b c m => 3 :: encode (a, b, c, m)
+    | .jump c d f => 4 :: encode (c, d, f)
+    | .keccak om t b c o i j n => 5 :: encode (om, t, b, c, o, i, j, n)
 
+instance : Encode PublicInput := .via (·.lanes)
+/-- A program: its log-size, then its instructions (their number depends on the log-size). -/
 instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
-
-instance : Encode Opening := ⟨fun o ↦ encode o.leafIndex ++ encode o.leaf ++ encode o.path⟩
-
-instance : Encode Proof := ⟨fun π ↦ encode π.stream ++ encode π.openings⟩
-
+instance : Encode Opening := .via fun o ↦ (o.leafIndex, o.leaf, o.path)
+instance : Encode Proof := .via fun π ↦ (π.stream, π.openings)
+/-- An execution: its memory's log-size `κ`, its `2^κ` words, its steps. -/
 instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
   ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount⟩
 
