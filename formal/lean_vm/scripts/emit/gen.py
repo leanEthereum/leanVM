@@ -10,6 +10,7 @@ How a site is read (each statement's own first instruction is fixed by its kind 
 * `form`: a `const`, `add` or `mul` an identical instruction dominates is `1` (shared, nothing emitted); `assertNe`
   `1` when its `SET` comes first; a call's bits from its stores; a `callIf` `4` when a conditional call;
 * `cells`, `tgts`, `tbl`, `mid`: the plumbing cells, jump targets and table slot its instructions name."""
+import glob
 import os
 import re
 import sys
@@ -28,6 +29,15 @@ def load():
     D = coreir.load()
     t = open(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Data', 'FrameSizes.lean')).read()
     sizes = [int(x) for x in re.search(r'def frameSizes : List ℕ := \[([^\]]*)\]', t).group(1).split(',')]
+    # each function's precondition bounds (`Cert.pre`), which the selector-bound test reads
+    D['pre'] = {}
+    for p in glob.glob(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', '*', 'Bundle.lean')):
+        parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', open(p).read(), flags=re.M)
+        for k, seg in zip(parts[1::2], parts[2::2]):
+            m = re.search(r'^  pre := \[(.*)\]$', seg, re.M)
+            if m:
+                D['pre'][k] = [(int(a), int(b)) for a, b in
+                               re.findall(r'\(\(nat_lit (\d+)\), \(nat_lit (\d+)\)\)', m.group(1))]
     order = sorted(D['comp'], key=lambda k: D['comp'][k]['entry'])
     # index 0 is the jump tables' prologue, then the functions by entry
     D['fs'] = {k: sizes[i + 1] for i, k in enumerate(order)}
@@ -57,7 +67,8 @@ class Prog:
 
     def ctx(self, k):
         c = self.D['comp'][k]
-        return E.Ctx(c['entry'], k == 'main', self.pows, self.entries, self.halt, self.tbl_base)
+        return E.Ctx(c['entry'], k == 'main', self.pows, self.entries, self.halt, self.tbl_base,
+                     self.D['pre'].get(k, []))
 
 
 def k_exp(X, k0, k1):
@@ -80,6 +91,8 @@ class Gen(E.Emitter):
     def __init__(self, X, locs, fs, np, code, prog):
         super().__init__(X, locs, fs, np)
         self.code, self.prog, self.sites = code, prog, []
+        # the generator follows the code: a selector the bound test does not cover is the replay's to report
+        self.soft = True
         self.n = len(code)
 
     # reading the code
@@ -238,15 +251,10 @@ class Gen(E.Emitter):
             return 0, ret_first
         raise Miss('stmt ' + k)
 
-    def emit_l(self, stmts, st):
-        for j, s in enumerate(stmts):
-            self.last = j + 1 == len(stmts)
-            self.emit_s(s, st)
-
     def next_site(self, stmt, st):
         i = st.pc
         if stmt[0] == 'match' and st.chain is not None:
-            s = E.site(form=2, tbl=st.chain['nf'])
+            s = E.site(form=2, tbl=st.chain['nf'], sel=self.sel_of(st.sc, st.chain['x'], len(stmt[2])))
             self.chain_of(s, stmt, s['tbl'])
             self.sites.append(s)
             return s
@@ -271,10 +279,30 @@ class Gen(E.Emitter):
         s = E.site(pre=pre, form=form or 0)
         try:
             self.fill(s, stmt, j, sc, st)
-        except (IndexError, TypeError):  # the code is not this statement's: the replay reports where
-            pass
+        except (IndexError, TypeError) as ex:  # the code is not this statement's: the replay reports where
+            if os.environ.get("GEN_DEBUG"):
+                print("fill", stmt[0], repr(ex), file=sys.stderr)
         self.sites.append(s)
         return s
+
+    def sel_of(self, sc, xc, n):
+        """The witness cells `[t1, y, t2, k, e]` of a dominating range check of the selector `xc` below `n`
+        (`selRange`), `[]` when the precondition bounds it or none does."""
+        if any(p == xc and m <= n for p, m in self.X.pre):
+            return []
+        for t2, i in sc.avail.items():
+            if i[0] != 'mul' or i[3] == t2 or xc not in (i[1], i[2]):
+                continue
+            y, k = (i[2] if i[1] == xc else i[1]), i[3]
+            m = sc.avail.get(k)
+            e = None
+            if m is not None and m[0] == 'set':
+                e = m[2][1] if m[2][0] == 'gp' else k_exp(self.X, m[2][1], m[2][2])
+            t1 = next((c for c, l in sc.loads.items() if (xc, 0) in l), None)
+            w = [t1, y, t2, k, e]
+            if e is not None and t1 is not None and self.sel_range(sc, xc, n, w):
+                return w
+        return []
 
     def chain_of(self, s, stmt, tbl):
         """Whether the `match`'s arms end in the next one's table jump (`ChainNext`): read before arm `1`, whose
@@ -323,6 +351,7 @@ class Gen(E.Emitter):
                 s['tgts'].append(self.imm_t(tB - 2))
             return
         if k == 'match':
+            s['sel'] = self.sel_of(sc, self.c(stmt[1]), len(stmt[2]))
             s['cells'] = [at(j)[1][0], at(j + 1)[1][2], at(j + 2)[1][2], at(j + 2)[1][0]]
             s['tgts'] = [self.imm_t(j)]
             s['tbl'] = at(j + 1)[1][1] - self.X.tbl_base
@@ -355,6 +384,7 @@ class Gen(E.Emitter):
             s['mid'] = mid
             return
         if k == 'dispatch':
+            s['sel'] = self.sel_of(sc, self.c(stmt[1]), len(stmt[2]))
             nargs = len(stmt[3])
             nfp = at(j)[1][0]
             js = j + nargs + 1

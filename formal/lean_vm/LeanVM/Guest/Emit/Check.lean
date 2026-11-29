@@ -22,10 +22,13 @@ public import LeanVM.Guest.Emit.Emit
 * `tablesOk X jt cf A`: the jump-table slots the emitted code reads hold the targets it assumes
   (`St.tbl`), against the program's table `Glob.jt`.
 * `retOk cf C`: every `ret` returns `C.nret` words, and `C.post` is empty.
-* `freshOk X cf A`: the emitter met no freshness violation (`St.bad`): on every path, a written
-  cell is fresh unless the same `SET` dominates, an `XOR` or `MUL` writes at most one unwritten
-  cell, a read cell is written on every path. Completeness and sharing read it; soundness does
-  not.
+* `freshOk X cf A`: the emitter met no freshness violation (`St.bad`): on every path, a cell is
+  written once. A write is fresh (unwritten on every path); or a check of a word the instruction
+  determines, into a cell written on every path (a `SET`'s constant, a `KECCAK`'s outputs, a
+  `DEREF`'s frame side), or a `SET` an identical one dominates; an `XOR` or `MUL` writes at most
+  one unwritten cell; a read cell is written on every path. A callee frame pointer and a table
+  read's target are always fresh. A hinted value with no cell writes nothing. Completeness and
+  sharing read it; soundness does not.
 
 All three are `Bool`s the kernel decides per function (`decide +kernel`), their soundness proved
 once (`Emit/Spec.lean` names the targets).

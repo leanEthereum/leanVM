@@ -10,8 +10,9 @@ Instructions are tuples: `('xor', a, b, c)`, `('mul', a, b, c)`, `('set', o, imm
 `('const', c, k0, k1)`, `('gp', c, e)`, `('selfFp', q, o)`. A site is a dict with the fields of `Emit.Site`."""
 
 
-def site(pre=(), mid=(), cells=(), tgts=(), form=0, tbl=0, chain=()):
-    return dict(pre=list(pre), mid=list(mid), cells=list(cells), tgts=list(tgts), form=form, tbl=tbl, chain=list(chain))
+def site(pre=(), mid=(), cells=(), tgts=(), form=0, tbl=0, chain=(), sel=()):
+    return dict(pre=list(pre), mid=list(mid), cells=list(cells), tgts=list(tgts), form=form, tbl=tbl, chain=list(chain),
+                sel=list(sel))
 
 
 DEFAULT_SITE = site()
@@ -19,11 +20,11 @@ DEFAULT_SITE = site()
 
 class Ctx:
     """`Emit.Ctx`: the entry, whether `main`, the powers of `g` (bits to exponent), the callees' entries by name, the
-    halting pc and the jump tables' base."""
+    halting pc, the jump tables' base and the precondition's bounds `(cell, n)`."""
 
-    def __init__(self, entry, main, pows, entries, halt, tbl_base):
+    def __init__(self, entry, main, pows, entries, halt, tbl_base, pre=()):
         self.entry, self.main, self.pows, self.entries = entry, main, pows, entries
-        self.halt, self.tbl_base = halt, tbl_base
+        self.halt, self.tbl_base, self.pre = halt, tbl_base, list(pre)
 
 
 class Scope:
@@ -50,8 +51,13 @@ class St:
         self.pc, self.out, self.sites, self.sc, self.tbl = 0, [], sites, Scope(), []
         # the chain a `match` chained into the next one leaves for it (`ChainIn`)
         self.chain = None
+        # selectors whose bound `selOk` does not cover, under `Emitter.soft`: the function stays on the local pass
+        self.local = 0
         # a tail call was emitted: the next statement must be `ret []` (`St.tail`)
         self.tail = False
+        # the frame addresses this block's own `frameAddr`s filed unwritten: each is materialized before the block
+        # ends and before a `ret` (`St.fas`)
+        self.fas = []
         self.may, self.must, self.bad = w, w, 0
 
 
@@ -92,6 +98,8 @@ class Emitter:
             self.push(('fail', why), st)
 
     def fresh_w(self, c, st):
+        if c == 0:
+            return
         if bit(st.may, c):
             st.bad += 1
         else:
@@ -128,6 +136,8 @@ class Emitter:
         return i is not None and i[0] == 'mul' and i[3] == d and (i[1], i[2]) in ((a, b), (b, a))
 
     def w_set(self, o, k, st):
+        if bit(st.must, o):
+            return
         if bit(st.may, o):
             if not self.avail_set(st.sc, o, k):
                 st.bad += 1
@@ -156,14 +166,14 @@ class Emitter:
                 self.w_deref(i[3], st)
         elif k == 'slot':
             self.rd(i[1], st)
-            self.w_deref(i[3], st)
+            self.fresh_w(i[3], st)
         elif k == 'jump':
             self.rd(i[1], st), self.rd(i[2], st), self.rd(i[3], st)
         elif k == 'keccak':
             for c in keccak_ins(*i[1:8]):
                 self.rd(c, st)
             for j in range(i[11]):
-                self.fresh_w(i[8] + j, st)
+                self.w_deref(i[8] + j, st)
 
     def put(self, i, st):
         self.eff(i, st)
@@ -195,6 +205,27 @@ class Emitter:
             return False
         m = i[2]
         return (m[0] == 'gp' and m[1] == e) or (m[0] == 'lit' and m[2] == 0 and gp_ok(self.X, m[1], e))
+
+    def sel_range(self, sc, xc, n, w):
+        """`selRange`: a dominating range check of `xc` below `n` on the witness cells `w = [t1, y, t2, k, e]`."""
+        if len(w) != 5:
+            return False
+        t1, y, t2, k, e = w
+        i = sc.avail.get(t2)
+        return (self.avail_load(sc, t1, xc, 0) and self.avail_load(sc, t2, y, 0) and i is not None and i[0] == 'mul'
+                and i[3] == k and (i[1], i[2]) in ((y, xc), (xc, y)) and self.holds_gp(sc, k, e) and e < n
+                and e < 2 ** 32)
+
+    def sel_ok(self, sc, xc, n, w, st):
+        """`selOk`: a precondition bound `(xc, m)`, `m <= n`, or a dominating range check. Under `soft` (`conform.py`) a
+        selector the test does not cover is recorded as on the local pass instead of failing."""
+        ok = any(p == xc and m <= n for p, m in self.X.pre) or self.sel_range(sc, xc, n, w)
+        if not ok and self.soft:
+            st.local += 1
+            return True
+        return ok
+
+    soft = False
 
     def fp_ok(self, sc, c):
         """Cell `c` holds the frame pointer: the self frame pointer cell, or in `main` (`fp = g^0`) a cell holding
@@ -334,6 +365,8 @@ class Emitter:
             self.put(('deref', x, 0, t1, 'cell'), st)
             self.put(('mul', y, x, kk), st)
             self.put(('deref', y, 0, t2, 'cell'), st)
+            # filed under `t2` for a selector's bound (`selRange`)
+            self.set_avail(t2, ('mul', y, x, kk), st)
         elif k == 'assertInK':
             zero = (s['cells'] or [0])[0]
             self.need(self.holds(sc, zero, 0), 15, st)
@@ -347,6 +380,7 @@ class Emitter:
                 f = sc.fa.get(p)
                 if not (f is not None and f[:2] == (fpc, run[0])):
                     sc.fa[p] = (fpc, run[0], False)
+                    st.fas.append(p)
             else:
                 self.push(('fail', 16), st)
         elif k == 'hint':
@@ -421,10 +455,18 @@ class Emitter:
         st.sc, st.may, st.must = sc0.copy(), other[0] | st.may, other[1] & st.must
 
     # statements
+    def fas_ok(self, st):
+        return all(st.sc.fa.get(p, (0, 0, False))[2] for p in st.fas)
+
     def emit_l(self, stmts, st):
-        for s in stmts:
+        """A block (`emitB`): its own frame addresses, checked written at its end."""
+        outer, st.fas = st.fas, []
+        for j, s in enumerate(stmts):
+            self.last = j + 1 == len(stmts)
             self.emit_s(s, st)
         self.need(st.chain is None and not st.tail, 45, st)
+        self.need(self.fas_ok(st), 48, st)
+        st.fas = outer
 
     def emit_s(self, stmt, st):
         s = self.next_site(stmt, st)
@@ -476,8 +518,12 @@ class Emitter:
                     self.push(('fail', 43), st)
                     return
                 st.chain = None
+                # the chain's jumps land in the arms: nothing above them runs
                 jn, fp, one, tJ = ch['jn'], ch['fp'], ch['one'], ch['tJ']
                 self.need(self.c(xv) == ch['x'] and s['tbl'] == ch['nf'], 43, st)
+                # the chain's jumps land in the arms: nothing above them runs
+                self.need(not s["pre"], 47, st)
+                self.need(self.sel_ok(st.sc, ch['x'], len(arms), s['sel'], st), 46, st)
                 sc1 = st.sc.copy()
             else:
                 if not (len(s['cells']) >= 4 and s['tgts']):
@@ -487,6 +533,7 @@ class Emitter:
                 tJ = s['tgts'][0]
                 sc1 = st.sc.copy()
                 self.need(self.fp_ok(sc1, fp) and self.holds(sc1, one, 1), 40, st)
+                self.need(self.sel_ok(sc1, self.c(xv), len(arms), s['sel'], st), 46, st)
                 self.put(('set', jn, ('pc', tJ)), st)
                 self.put(('slot', self.c(xv), s['tbl'], en), st)
                 self.put(('jump', one, en, fp), st)
@@ -546,10 +593,12 @@ class Emitter:
                 self.push(('fail', 72), st)
                 return
             nfp, jn, en, one = s['cells'][:4]
+            self.need(self.sel_ok(st.sc, self.c(xv), len(fs_), s['sel'], st), 73, st)
             self.emit_dispatch(self.c(xv), fs_, s['tbl'], nfp, jn, en, one, s['tgts'][0], self.cs(args), self.cs(rets),
                                st)
         elif k == 'ret':
             vs = stmt[1]
+            self.need(self.fas_ok(st), 49, st)
             if self.X.main:
                 if len(s['cells']) < 2:
                     self.push(('fail', 81), st)
@@ -577,8 +626,9 @@ class Emitter:
         return st
 
 
-def run(X, params, body, locs, sites, fs, fp0):
+def run(X, params, body, locs, sites, fs, fp0, soft=False):
     em = Emitter(X, locs, fs, len(params))
+    em.soft = soft
     st = em.init(sites, fp0)
     em.emit_l(body, st)
     return st
