@@ -19,8 +19,8 @@ import windows  # noqa: E402
 BUDGET = windows.RANGE_BUDGET
 # a range, at most this many functions
 MAXN = 150
-# ranges per module
-PERMOD = 1
+# ranges per module: each its own declaration, the kernel's memory per range; a module's imports cost more than a range
+PERMOD = 6
 
 
 def names():
