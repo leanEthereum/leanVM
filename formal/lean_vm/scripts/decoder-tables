@@ -17,6 +17,7 @@ import argparse, glob, os, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coredata
+import genfiles  # noqa: E402
 
 N = None  # the number of compiled functions: the entry list's length, the certificates'
 PART = 512  # entries per part of a long array literal
@@ -157,6 +158,7 @@ end
 
 end LeanVM.Cost.Decoder
 '''
+    text = genfiles.mark(text)
     if a.check:
         if open(OUT).read() != text:
             sys.exit(f"{OUT} is stale: run scripts/decoder-tables")

@@ -25,6 +25,8 @@ Run after `scripts/decoder-tables`, from any directory (the paths are lean_vm's)
 """
 import argparse, os, re, sys, textwrap
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import genfiles  # noqa: E402
 
 SIZE_DIR = Path("LeanVM/Cost/DecoderSize")
 LOCS = SIZE_DIR / "Locs.lean"
@@ -132,7 +134,8 @@ def main():
     rows = nums(a.row_lengths)
     os.chdir(Path(__file__).resolve().parent.parent)
     groups, slots = lane_groups(rows)
-    files = {LANES: lanes_file(groups, slots), LOCS: locs_file(rows), FIREWALL: firewall()}
+    files = {p: genfiles.mark(t) for p, t in
+             {LANES: lanes_file(groups, slots), LOCS: locs_file(rows), FIREWALL: firewall()}.items()}
     stale = [str(p) for p, t in files.items() if not p.exists() or p.read_text() != t]
     # what an earlier version wrote: the chunks of the sizes and of the cells' bound, and the
     # equality's former chunks

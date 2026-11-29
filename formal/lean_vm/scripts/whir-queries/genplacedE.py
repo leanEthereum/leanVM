@@ -2,6 +2,8 @@
 exact (`CompleteAtE`, `OqCompleteDE`), copied from `QueriesPlacedD0/D2`'s `CompleteAtB` theorems:
 their trees are exactly `oqBound` words (`CompleteAtEP.toE`), only their statements say `≤`."""
 import os, re, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import genfiles  # noqa: E402
 D = os.path.join(sys.argv[1], 'LeanVM') + '/' + 'Guest/B1/Opening/'
 
 
@@ -82,4 +84,4 @@ out.append(exact(defn('QueriesPlacedD2.lean', 'OqCompleteDB')) + '\n')
 for name in ['oqCompleteDB1', 'oqCompleteDB0']:
     out.append(exact(theorem('QueriesPlacedD2.lean', name)) + '\n')
 out.append('end\nend LeanVM.Guest.B1\n')
-open(D + 'QueriesPlacedE.lean', 'w').write(''.join(out))
+genfiles.write(D + 'QueriesPlacedE.lean', ''.join(out))

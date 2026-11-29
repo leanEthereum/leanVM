@@ -34,6 +34,8 @@ The checker is `checker.py`, a mirror of `Memory/Static.lean`; `--cache` keeps t
 import sys, os, re, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core, checker, writelean, ratio, deployed, vscount, family
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import genfiles  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # the cost of a module of ranges (`family.write_family`'s `MB`), each range its own theorem of cost at most 120: a
@@ -165,7 +167,7 @@ class G:
 
 
 def write_tpl(path, text):
-    open(path, 'w', encoding='utf-8').write(text)
+    genfiles.write(path, text)
 
 
 def tpl(name):

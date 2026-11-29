@@ -13,6 +13,8 @@ certificate's bound over the exponents the arms pass it (`Count.osAsgs`, mirrori
 import sys, os, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import genfiles  # noqa: E402
 
 LV = sys.argv[1]
 g = gen.G(LV, None)
@@ -145,7 +147,7 @@ D = os.path.join(LV, 'LeanVM', 'Guest', 'Count')
 for f in os.listdir(D):
     if re.fullmatch(r'VsOs\d\d[abcn]?\.lean', f): os.remove(os.path.join(D, f))
 def mod(name, doc, imports, body):
-    open(os.path.join(D, name + '.lean'), 'w', encoding='utf-8').write(HDR % (name, doc, imports, body))
+    genfiles.write(os.path.join(D, name + '.lean'), HDR % (name, doc, imports, body))
 mod('VsOsTab', '`open_stacked`\'s runtime-sized callees\' words bounds by core index (`Count.wSBos`).', '',
     '\n/-- The callees of `open_stacked` whose words read their arguments\' exponents, by core index: the largest bound '
     'of their certificates at the exponents the arms pass them. -/\ndef osRtTab : List (Nat × Nat) := [%s]\n'

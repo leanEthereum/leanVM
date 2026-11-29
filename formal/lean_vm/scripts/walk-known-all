@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coredata
+import genfiles  # noqa: E402
 
 OUT = Path("LeanVM/Guest/WalkKnownAll.lean")
 
@@ -93,6 +94,7 @@ theorem walkKnown_proved : WalkKnown := by
 end
 end LeanVM.Guest.End
 """
+    text = genfiles.mark(text)
     if "--check" in sys.argv[1:]:
         if OUT.read_text(encoding="utf-8") != text:
             sys.exit(f"{OUT} is stale; rerun scripts/walk-known-all")

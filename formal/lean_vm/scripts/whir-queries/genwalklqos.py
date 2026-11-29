@@ -5,6 +5,7 @@ in core order over four modules a family."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
+import genfiles  # noqa: E402 (`gen` puts scripts/ on the path)
 D = os.path.join(sys.argv[1], 'LeanVM') + '/' + 'Guest/'
 HEAD = '''/-
   LeanVM.Guest.%s
@@ -31,7 +32,7 @@ def family(prefix):
 
 
 def write(name, doc, imports, thms):
-    open(D + name + '.lean', 'w').write('\n'.join([HEAD % (name, doc, imports)] + thms + ['end\nend LeanVM.Guest.End\n']))
+    genfiles.write(D + name + '.lean', '\n'.join([HEAD % (name, doc, imports)] + thms + ['end\nend LeanVM.Guest.End\n']))
 
 
 def lq_args(name):

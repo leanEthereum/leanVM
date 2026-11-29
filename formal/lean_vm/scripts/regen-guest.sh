@@ -81,7 +81,7 @@ parts_res=(res) targets_res=()
 parts_whir=(whir_data whir_mat_plan walk_known whir_queries) targets_whir=(guest-core)
 parts_count=(count_gen count_vsos count_loops) targets_count=()
 parts_tables=(tables) targets_tables=(LeanVM.Guest.Fast.WhirTemplate LeanVM.Guest.B1.Opening.QueriesT
-  LeanVM.Guest.Memory.GuestCallees)
+  LeanVM.Guest.Memory.GuestCallees LeanVM.Generated)
 parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.Glob LeanVM.Cost.Decoder.GuestTables)
 
 part_export() {
@@ -459,6 +459,9 @@ fi
 built=1
 [ -z "$lean_done" ] || touch "$lean_done"
 run_parts "${parts[@]}"
+# every generated module but the export's marked (`LeanVM/Generated.lean`): no linter runs on it
+step "marks: every generated module says generated_module (scripts/genfiles.py --unmarked)"
+python3 -I scripts/genfiles.py --unmarked || failed+=(marks)
 if [ ${#failed[@]} -gt 0 ]; then
   echo "error: stale or failed: ${failed[*]}" >&2
   exit 1

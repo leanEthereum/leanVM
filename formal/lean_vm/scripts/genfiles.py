@@ -9,13 +9,15 @@ those written or removed, or, under `check`, that would be. `fail_if_stale(stale
 to `root`, and exits 1 under `check` when there is one. `header(script)` gives the head of the Lean modules
 `scripts/<script>` writes, `header(script)(mod, what)`. `merge(files, groups, head)` makes several of `files`' modules
 one, each module's own import and fixed cost paid once. `pack_module(fam, pack)` names the module holding a pack's
-part of a family written by groups of packs, and `group_packs` writes them.
+part of a family written by groups of packs, and `group_packs` writes them. `write(path, text)` writes one file, a Lean module marked. `unmarked()` lists
+the generated Lean modules not marked (`--unmarked`, which `regen-guest.sh --check` runs).
 """
 import os
 import re
 import sys
 
-import packs
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script too (`--unmarked`)
+import packs  # noqa: E402
 
 # A per-pack family of small modules is written by groups of packs: a module costs Lake and `lean` a fixed price, its
 # imports' closure listed and loaded, above one pack's part. A pack's group is its name's hash mod `GROUPS`, the same in
@@ -124,6 +126,15 @@ def read(path):
         return fh.read()
 
 
+def write(path, text):
+    """Writes `text` to `path`, a Lean module marked generated (`mark`), its directory made if need be."""
+    if path.endswith('.lean'):
+        text = mark(text)
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write(text)
+
+
 def sync(files, existing=(), check=False):
     stale = []
     for path, text in sorted(files.items()):
@@ -154,3 +165,31 @@ def fail_if_stale(stale, check, root=None, limit=None):
     for p in stale[:limit]:
         print('stale:', os.path.relpath(p, root) if root else p, file=sys.stderr)
     sys.exit(1)
+
+
+def unmarked(root='.'):
+    """The generated Lean modules under `root` (lean_vm: `LeanVM/`, `tests/`; those git ignores) that are not marked
+    (`mark`), but the export's, which `guest-export` writes; a file outside the module system (no `module` line, as
+    `Cost/DecoderTablesFirewall.lean`) cannot be."""
+    import subprocess
+    out = subprocess.run(['git', 'ls-files', '-z', '-o', '-i', '--exclude-standard', '--', 'LeanVM', 'tests'],
+                         cwd=root, capture_output=True, text=True, check=True).stdout.split('\0')
+    bad = []
+    for rel in out:
+        if not rel.endswith('.lean'):
+            continue
+        text = read(os.path.join(root, rel)) or ''
+        lines = text.split('\n')
+        if 'module' in lines and 'generated_module' not in lines and 'guest-export' not in text[:600]:
+            bad.append(rel)
+    return sorted(bad)
+
+
+if __name__ == '__main__':
+    # `python3 -I scripts/genfiles.py --unmarked`, from lean_vm: fail naming each generated module not marked
+    if sys.argv[1:] != ['--unmarked']:
+        sys.exit('usage: python3 -I scripts/genfiles.py --unmarked')
+    bad = unmarked()
+    for rel in bad:
+        print('not marked generated (scripts/genfiles.py, `mark`):', rel, file=sys.stderr)
+    sys.exit(1 if bad else 0)

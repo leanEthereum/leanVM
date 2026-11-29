@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coredata
+import genfiles  # noqa: E402
 
 OUT = Path("LeanVM/Guest/VsAt.lean")
 D = Path("LeanVM/Guest/Data")
@@ -94,6 +95,7 @@ abbrev vsKb : Nat := {kb}
 end
 end LeanVM.Guest.End
 """
+text = genfiles.mark(text)
 if "--check" in sys.argv[1:]:
     if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
         sys.exit(f"{OUT} is stale; rerun scripts/vs-at")

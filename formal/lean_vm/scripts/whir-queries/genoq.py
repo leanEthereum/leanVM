@@ -2,6 +2,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
+import genfiles  # noqa: E402 (`gen` puts scripts/ on the path)
 D = os.path.join(sys.argv[1], 'LeanVM') + '/' + 'Guest/B1/Opening/'
 sp = gen.oq_specs()
 
@@ -46,7 +47,7 @@ kernel_rfl oqLoopBody_%s : (Fn.«%s».core).body = %s
 ''' % (d['name'], gen.key_of(d['name']), gen.key_of(d['name']), sh, loop, loop, gen.key_of(d['name']), loop,
        loopT))
     out.append('end\nend LeanVM.Guest.B1\n')
-    open(D + 'QueriesBody%d.lean' % k, 'w').write(gen.wrap('\n'.join(out)))
+    genfiles.write(D + 'QueriesBody%d.lean' % k, gen.wrap('\n'.join(out)))
 # QueriesFns.lean: from `MARK` on, each entry of `openingQueriesLoops` (in `gen.oq_specs`' order)
 # found with its functions and bodies, one theorem each, and `oqFns_all`.
 p = D + 'QueriesFns.lean'

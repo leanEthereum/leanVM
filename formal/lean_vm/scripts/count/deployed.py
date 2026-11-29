@@ -7,7 +7,10 @@ answers `deployed_value(W, name)` for its own values (`W.v`), and contributes `d
 part a dict `mod`, `key` (its order in the module), and any of `head` (`(order, doc, imports)`, the
 module's), `items` (theorem texts) and `out` (run once written); this module names none."""
 import os, re
+import sys
 import vscount
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import genfiles  # noqa: E402
 
 HDR = '''/-
   LeanVM.Guest.Count.%s
@@ -95,7 +98,7 @@ def write(g, certs, ops):
         _, doc, imports = hp['head']
         ps = sorted((p for p in parts if p['mod'] == M), key=lambda p: p['key'])
         body = ''.join('\n' + x for p in ps for x in p.get('items', []))
-        open(os.path.join(D, M + '.lean'), 'w', encoding='utf-8').write(HDR % (M, doc, imports, body))
+        genfiles.write(os.path.join(D, M + '.lean'), HDR % (M, doc, imports, body))
     write_fast(g)
     for hp in heads:
         for p in sorted((p for p in parts if p['mod'] == hp['mod']), key=lambda p: p['key']):
@@ -196,4 +199,4 @@ def write_fast(g):
     for f in os.listdir(D):
         if re.fullmatch(r'FastChk\d+\.lean|FastData\.lean', f): os.remove(os.path.join(D, f))
     path = os.path.join(D, 'Fast.lean')
-    open(path, 'w', encoding='utf-8').write(FAST.replace('@IMPORTS@', 'public import LeanVM.Guest.Count.Words\n'))
+    genfiles.write(path, FAST.replace('@IMPORTS@', 'public import LeanVM.Guest.Count.Words\n'))

@@ -11,6 +11,7 @@
 import LeanVM.Guest.Fast.WhirTemplate
 import LeanVM.Guest.B1.Opening.QueriesLoops
 import LeanVM.Guest.Memory.GuestCallees
+import LeanVM.Generated
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
   LeanVM.Guest.Fast
@@ -97,7 +98,7 @@ end LeanVM.Guest.Fast
 "
 
 def main (args : List String) : IO UInt32 := do
-  let s := text
+  let s := LeanVM.Generated.mark text
   if args.contains "--check" then
     let same ← if ← out.pathExists then pure ((← IO.FS.readFile out) == s) else pure false
     if !same then

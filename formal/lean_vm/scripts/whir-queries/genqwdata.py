@@ -3,6 +3,7 @@ and QueryWindowsData.lean (the functions found in `coreProgram`) from the guest 
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
+import genfiles  # noqa: E402 (`gen` puts scripts/ on the path)
 B = os.path.join(sys.argv[1], 'LeanVM') + '/' + 'Guest/B1/Bits/'
 shapes = sorted((tuple(map(int, n[len('decode_query_windows__L'):].split('_L'))), n, i)
                 for n, i in gen.fns.items() if n.startswith('decode_query_windows__L'))
@@ -33,7 +34,7 @@ open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
         out.append('''kernel_rfl qwBody_L%d_L%d : (Fn.«%s».core).body = qwBody %d %d
 ''' % (d, cd, gen.key_of(n), d, cd))
     out.append('end\nend LeanVM.Guest.B1\n')
-    open(B + 'QueryWindowsBody%d.lean' % k, 'w').write(gen.wrap('\n'.join(out)))
+    genfiles.write(B + 'QueryWindowsBody%d.lean' % k, gen.wrap('\n'.join(out)))
 out = ['''/-
   LeanVM.Guest.B1.Bits.QueryWindowsData
 
@@ -80,4 +81,4 @@ theorem queryWindows_data : ∀ p ∈ queryWindowsShapes, QwIs p.1 (qwBody p.2.1
 end
 end LeanVM.Guest.B1
 ''' % (' | '.join(['rfl'] * N), ', '.join(names)))
-open(B + 'QueryWindowsData.lean', 'w').write(gen.wrap('\n'.join(out)))
+genfiles.write(B + 'QueryWindowsData.lean', gen.wrap('\n'.join(out)))
