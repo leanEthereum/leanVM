@@ -1,0 +1,328 @@
+/-
+  LeanVM.Guest.Emit.CplK
+
+  Completeness's checks of the emitter's choices, riding the kernel's walk (`EmitK.lean`): a
+  companion state threaded beside the emitter's, one run.
+-/
+
+module
+
+public import LeanVM.Guest.Emit.EmitKH
+public import LeanVM.Guest.B2C.Types
+public import LeanVM.Guest.B2C.Tail
+public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Guest.Memory.Alloc
+
+/-!
+# Completeness's checks on the kernel's walk
+
+The completeness hooks (`hooks`, `EmitKH.lean`'s `Hooks`) update a companion `CS` beside the
+emitter's state, from each statement, its site and the states before and after it; the emitter's
+state is `walkL`'s (`walkLH_fst`), so the companion never changes what is emitted.
+
+The companion holds the path's instruction counts by opcode (`cnt`, the most over a branch's
+paths at its join), the renumbered values named on every path (`nm`, a bitset, scoped), and the
+conjunction of the checks of `Emit/Plumb.lean`'s `plumbOk` (`ok`) against the completeness data,
+given per function (`Q`): the fixed cells (a trie by cell), the call sites, the table reads, the
+callees' self cells (a small list by callee), the next frame's cells of a loop's tail arguments.
+
+`emitOkKC` is `emitOkK` and the companion's verdict, from one run: `emitOkKC_spec`.
+-/
+
+namespace LeanVM.Guest.Emit
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Guest.Memory
+
+@[expose] public section
+
+namespace CplK
+
+/-! ## Counts -/
+
+/-- Counts by opcode, in `Opcode`'s order. -/
+structure C6 where
+  xor : ℕ := 0
+  mul : ℕ := 0
+  set : ℕ := 0
+  deref : ℕ := 0
+  jump : ℕ := 0
+  keccak : ℕ := 0
+
+def C6.add (a b : C6) : C6 :=
+  ⟨Nat.add a.xor b.xor, Nat.add a.mul b.mul, Nat.add a.set b.set, Nat.add a.deref b.deref,
+    Nat.add a.jump b.jump, Nat.add a.keccak b.keccak⟩
+
+def C6.max (a b : C6) : C6 :=
+  ⟨Nat.max a.xor b.xor, Nat.max a.mul b.mul, Nat.max a.set b.set, Nat.max a.deref b.deref,
+    Nat.max a.jump b.jump, Nat.max a.keccak b.keccak⟩
+
+/-- At most the list `l`, in `Opcode`'s order, `0` past its end. -/
+def C6.le (a : C6) (l : List ℕ) : Bool :=
+  Nat.ble a.xor (l.getD 0 0) && Nat.ble a.mul (l.getD 1 0) && Nat.ble a.set (l.getD 2 0) &&
+    Nat.ble a.deref (l.getD 3 0) && Nat.ble a.jump (l.getD 4 0) && Nat.ble a.keccak (l.getD 5 0)
+
+/-- One instruction's count. -/
+def C6.one : EInstr → C6
+  | .xor .. => { xor := 1 }
+  | .mul .. => { mul := 1 }
+  | .set .. => { set := 1 }
+  | .deref .. => { deref := 1 }
+  | .slot .. => { deref := 1 }
+  | .jump .. => { jump := 1 }
+  | .keccak .. => { keccak := 1 }
+  | .fail _ => {}
+
+/-- `c` plus the counts of the first `n` instructions of `out`. -/
+def outCnt : ℕ → List EInstr → C6 → C6
+  | 0, _, c => c
+  | _, [], c => c
+  | n + 1, i :: is, c => outCnt n is (C6.add (C6.one i) c)
+
+/-- `c` plus what was emitted from `st` to `st'`. -/
+def spanAdd (st st' : St) (c : C6) : C6 := outCnt (Nat.sub st'.pc st.pc) st'.out c
+
+/-! ## The completeness data -/
+
+/-- **Completeness's data of a function**: its fixed cells by cell, its call sites, its table
+reads `(selector, target cell, base)`, its callees' self cells, the next frame's cells of its tail
+arguments, its frame size and whether it is a loop helper. -/
+structure Q where
+  stat : Trie B2C.PC
+  sites : List B2C.Site
+  arms : List (ℕ × ℕ × ℕ)
+  selfs : List (String × List ℕ)
+  nx : List ℕ
+  fs : ℕ
+  loop : Bool
+  name : String
+
+/-- **The companion**: the path's counts, the values named, the checks so far. -/
+structure CS where
+  cnt : C6 := {}
+  nm : ℕ := 0
+  ok : Bool := true
+
+def memN (c : ℕ) : List ℕ → Bool
+  | [] => false
+  | d :: ds => Nat.beq c d || memN c ds
+
+def beqL : List ℕ → List ℕ → Bool
+  | [], [] => true
+  | a :: as, b :: bs => Nat.beq a b && beqL as bs
+  | _, _ => false
+
+def idxs (vs : List Core.V) : List ℕ := vs.map (·.idx)
+
+/-- A callee's self cells, by name. -/
+def selfsOf (l : List (String × List ℕ)) (f : String) : List ℕ :=
+  match l.find? (fun p ↦ p.1 == f) with
+  | some p => p.2
+  | none => []
+
+section Checks
+
+variable (X : Ctx) (cl : Core.V → ℕ) (q : Q)
+
+def inF (c : ℕ) : Bool := Nat.ble 2 c && Nat.blt c q.fs
+def vOk (v : Core.V) : Bool := inF q (cl v) || memN (cl v) q.nx
+def vsOk : List Core.V → Bool
+  | [] => true
+  | v :: vs => vOk cl q v && vsOk vs
+noncomputable def statImm (c : ℕ) (k : Imm) : Bool :=
+  inF q c && (match getF q.stat c with
+    | some (.k k0 k1) => immOk X k0 k1 k
+    | _ => false)
+noncomputable def statFpg (c e : ℕ) : Bool :=
+  inF q c && (match getF q.stat c with
+    | some (.fpg e') => Nat.beq e e'
+    | _ => false)
+noncomputable def plumbOk1 : Plumb → Bool
+  | .const c k0 k1 => statImm X q c (.lit k0 k1)
+  | .gp c e => statImm X q c (.gp e)
+  | .selfFp a o => statFpg q a o && statFpg q o 0
+  | .fa _ _ _ => true
+noncomputable def plumbsOk : List Plumb → Bool
+  | [] => true
+  | p :: ps => plumbOk1 X q p && plumbsOk ps
+def atomOk (s : Site) : Core.Atom → Bool
+  | .const d _ => bif Nat.beq s.form 1 then true else vOk cl q d
+  | .add d a b => bif Nat.beq s.form 1 then true else vsOk cl q [d, a, b]
+  | .mul d a b => bif Nat.beq s.form 1 then true else vsOk cl q [d, a, b]
+  | .copy d s' => bif Nat.beq (cl d) (cl s') then true else vsOk cl q [d, s']
+  | .load d p _ => bif Nat.beq s.form 1 then true else vsOk cl q [d, p]
+  | .assertEq a b => vsOk cl q [a, b]
+  | .assertNe x i p => vsOk cl q [x, i, p]
+  | .rangeCheck x y t1 t2 k => vsOk cl q [x, y, k] && inF q (cl t1) && inF q (cl t2)
+  | .assertInK a b => vsOk cl q [a, b]
+  | .keccak ins outs _ _ => vsOk cl q ins && vsOk cl q outs
+  | .frameAddr p _ => vOk cl q p
+  | .hint _ => true
+  | .touch t p => vOk cl q p && inF q (cl t)
+def isN (v : Core.V) : Bool := v.path.isEmpty && Nat.beq v.tag 0
+def addN (nm : ℕ) : List Core.V → ℕ
+  | [] => nm
+  | v :: vs => addN (bif isN v then setb nm v.idx else nm) vs
+def selN (nm : ℕ) (x : Core.V) : Bool := isN x && bit nm x.idx
+/-- The first site with these arguments and returns (`B2C.siteOf`'s). -/
+def siteBy (args rets : List Core.V) : Option B2C.Site :=
+  q.sites.find? fun s ↦ beqL s.args (idxs args) && beqL s.rets (idxs rets)
+def siteOk (args rets : List Core.V) (nfp tgt r : ℕ) : Bool :=
+  match siteBy q args rets with
+  | some s => Nat.beq s.q nfp && Nat.beq s.tgt tgt && Nat.beq s.r r
+  | none => false
+def noSite (args : List Core.V) : Bool :=
+  match siteBy q args [] with
+  | some _ => false
+  | none => true
+def armOk (x : Core.V) (en base : ℕ) : Bool :=
+  q.arms.any fun a ↦ Nat.beq a.1 x.idx && Nat.beq a.2.1 en && Nat.beq a.2.2 base
+
+end Checks
+
+/-! ## The hooks -/
+
+/-- The companion, every field evaluated. -/
+def forceC (c : CS) : CS :=
+  CS.casesOn (motive := fun _ ↦ CS) c fun cnt nm ok ↦
+  C6.casesOn (motive := fun _ ↦ CS) cnt fun a b d e f g ↦
+  nseqK a fun a ↦ nseqK b fun b ↦ nseqK d fun d ↦ nseqK e fun e ↦ nseqK f fun f ↦ nseqK g fun g ↦
+  nseqK nm fun nm ↦ bseqK ok fun ok ↦ ⟨⟨a, b, d, e, f, g⟩, nm, ok⟩
+
+section Hooks
+
+variable (X : Ctx) (cl : Core.V → ℕ) (np : ℕ) (q : Q)
+
+/-- An atom's checks (`atomOk`) and the values it names, one dispatch. -/
+def atomStep (s : Site) (nm : ℕ) (a : Core.Atom) : Bool × ℕ :=
+  Core.Atom.casesOn (motive := fun _ ↦ Bool × ℕ) a
+    (fun d _ ↦ (bif Nat.beq s.form 1 then true else vOk cl q d, addN nm [d]))
+    (fun d x y ↦ (bif Nat.beq s.form 1 then true else vsOk cl q [d, x, y], addN nm [d, x, y]))
+    (fun d x y ↦ (bif Nat.beq s.form 1 then true else vsOk cl q [d, x, y], addN nm [d, x, y]))
+    (fun d s' ↦ (bif Nat.beq (cl d) (cl s') then true else vsOk cl q [d, s'], addN nm [d, s']))
+    (fun d x _ ↦ (bif Nat.beq s.form 1 then true else vsOk cl q [d, x], addN nm [d, x]))
+    (fun x y ↦ (vsOk cl q [x, y], addN nm [x, y]))
+    (fun x i y ↦ (vsOk cl q [x, i, y], addN nm [x, i, y]))
+    (fun x y t1 t2 k ↦ (vsOk cl q [x, y, k] && inF q (cl t1) && inF q (cl t2), addN nm [x, y, k]))
+    (fun x y ↦ (vsOk cl q [x, y], addN nm [x, y]))
+    (fun ins outs _ _ ↦ (vsOk cl q ins && vsOk cl q outs, addN (addN nm ins) outs))
+    (fun x run ↦ (vOk cl q x, addN nm (x :: run)))
+    (fun h ↦ (true, addN nm (hintUses h)))
+    (fun _ x ↦ (vOk cl q x, addN nm [x]))
+
+/-- A call's checks at its site `s`, `st'` the state after it. -/
+noncomputable def callOk (s : Site) (f : String) (args rets : List Core.V) (st' : St) : Bool :=
+  match s.cells with
+  | nfp :: en :: _ => statImm X q en (.entry f) && inF q nfp && vsOk cl q args && vsOk cl q rets &&
+      (bif Nat.beq (Nat.land s.form 1) 1 then memN (Nat.add 2 args.length) (selfsOf q.selfs f) else true) &&
+      siteOk q args rets nfp 0 (Nat.add X.entry (Nat.sub st'.pc rets.length))
+  | _ => false
+
+/-- A `callIf`'s checks at its site `s`: a conditional call, never a loop helper's call of itself, or
+a loop helper's tail call (the emitter's `tail` keeps it before the body's `ret []`). -/
+noncomputable def callIfOk (s : Site) (cv : Core.V) (f : String) (args : List Core.V) (st' : St) : Bool :=
+  match Nat.beq (Nat.land s.form 4) 4, s.cells with
+  | true, nfp :: en :: _ => statImm X q en (.entry f) && inF q nfp &&
+      vOk cl q cv && vsOk cl q args && Nat.beq (Nat.land s.form 2) 0 && !(q.loop && f == q.name) &&
+      (bif Nat.beq (Nat.land s.form 1) 1 then memN (Nat.add 2 args.length) (selfsOf q.selfs f) else true) &&
+      siteOk q args [] nfp 0 (Nat.add X.entry st'.pc)
+  | false, scale :: nfp :: en :: _ => plumbsOk X q s.mid && q.loop && !X.main &&
+      statImm X q scale (.gp q.fs) && statImm X q en (.entry f) && vOk cl q cv && vsOk cl q args &&
+      (statFpg q nfp q.fs || (Nat.beq nfp (Nat.add q.fs (Nat.add 2 args.length)) &&
+        memN (Nat.add 2 args.length) (selfsOf q.selfs f))) && noSite q args
+  | _, _ => false
+
+noncomputable def dispatchOk (s : Site) (nm : ℕ) (x : Core.V) (args rets : List Core.V) : Bool :=
+  match s.cells, s.tgts with
+  | nfp :: jn :: en :: _, tJ :: _ => statImm X q jn (.pc tJ) && inF q nfp &&
+      inF q en && vOk cl q x && selN nm x && vsOk cl q args && vsOk cl q rets &&
+      siteOk q args rets nfp en (Nat.add X.entry tJ)
+  | _, _ => false
+
+noncomputable def retOkC (s : Site) (vs : List Core.V) : Bool :=
+  match X.main, s.cells with
+  | true, d :: _ => statImm X q d .halt
+  | true, [] => false
+  | false, _ => plumbsOk X q s.mid && runCells (Nat.add 2 np) (vs.map cl) && (vs.map cl).all (inF q)
+
+/-- **A statement that does not branch**: its checks at its site and the values it names. -/
+noncomputable def stmtStep (s : Site) (nm : ℕ) (st' : St) : Core.Stmt → Bool × ℕ
+  | .atom a => atomStep cl q s nm a
+  | .call f args rets => (callOk X cl q s f args rets st', addN (addN nm args) rets)
+  | .callIf cv f args => (callIfOk X cl q s cv f args st', addN nm (cv :: args))
+  | .dispatch x _ args rets => (dispatchOk X cl q s nm x args rets, addN (addN nm args) rets)
+  | .ret vs => (retOkC X cl np q s vs, nm)
+  | _ => (false, nm)
+
+/-- An `ite`'s header checks at its site `s`. -/
+noncomputable def iteOk (s : Site) (cv : Core.V) : Bool :=
+  plumbsOk X q s.pre && vOk cl q cv &&
+    (match s.cells, s.tgts with
+     | bd :: _ :: ed :: _, tB :: tJ :: _ => statImm X q bd (.pc tB) && statImm X q ed (.pc tJ)
+     | bd :: _, tB :: _ => statImm X q bd (.pc tB)
+     | _, _ => false)
+
+/-- A `match_`'s header checks at its site `s`. -/
+noncomputable def matchOk (s : Site) (nm : ℕ) (x : Core.V) : Bool :=
+  Nat.beq (Nat.land s.form 3) 0 && plumbsOk X q s.pre && vOk cl q x && selN nm x &&
+    (match s.cells, s.tgts with
+     | jn :: en :: _, tJ :: _ => statImm X q jn (.pc tJ) && inF q en && armOk q x en (Nat.add X.tblBase s.tbl)
+     | _, _ => false)
+
+/-- **The completeness hooks.** -/
+noncomputable def hooks : Hooks CS where
+  stmt t st st' c :=
+    match (pop st).1 with
+    | s =>
+      match stmtStep X cl np q s c.nm st' t with
+      | (ok, nm) => ⟨spanAdd st st' c.cnt, nm, c.ok && plumbsOk X q s.pre && ok⟩
+  iteIn cv st st2 c := ⟨spanAdd st st2 c.cnt, addN c.nm [cv], c.ok && iteOk X cl q (pop st).1 cv⟩
+  iteElse _ _ c2 cA := ⟨c2.cnt, c2.nm, cA.ok⟩
+  iteEnd1 _ c2 cA := ⟨cA.cnt, c2.nm, cA.ok⟩
+  iteEnd sA sA' c2 cA cB := ⟨C6.max (spanAdd sA sA' cA.cnt) cB.cnt, c2.nm, cB.ok⟩
+  matchIn x st st2 c := ⟨spanAdd st st2 c.cnt, c.nm, c.ok && matchOk X cl q (pop st).1 c.nm x⟩
+  armIn c0 r := ⟨c0.cnt, c0.nm, r.ok⟩
+  armOut sA sJ c0 r a := ⟨C6.max r.cnt (spanAdd sA sJ a.cnt), c0.nm, a.ok⟩
+  matchOut c r := ⟨r.cnt, c.nm, r.ok⟩
+  nil _ c := c
+  force := forceC
+
+end Hooks
+
+/-- The completeness data of function `cf` at choices `A`, from its plumbing data `P` and its
+callees' self cells `selfs`. -/
+noncomputable def qOf (cf : Core.Fn) (A : Choices) (P : B2C.Plumb) (selfs : List (String × List ℕ)) : Q :=
+  ⟨P.stat.foldl (fun t p ↦ setF p.2 indexDepth t p.1) .nil, P.sites, P.arms, selfs,
+    B2C.nextCells A.locs A.fs (B2C.tailArgsL cf), A.fs, cf.loop, cf.name⟩
+
+/-- The companion's verdict. -/
+def finalC (P : B2C.Plumb) (c : CS) : Bool := c.ok && C6.le c.cnt P.pmax
+
+end CplK
+
+open CplK in
+/-- **The emitter's check and completeness's, for the kernel**: one run of the walk with the
+completeness hooks (`emitOkKH`), the function's static conditions. -/
+noncomputable def emitOkKC (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
+    (fresh : Bool) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ))) (selfs : List (String × List ℕ)) : Bool :=
+  acs.isEmpty && B2C.lastOkC cf.body &&
+    (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
+    emitOkKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X jt cf A code fresh
+      ⟨{}, addN 0 cf.params, true⟩ (fun _ c ↦ finalC P c)
+
+open CplK in
+theorem emitOkKC_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
+    {fresh : Bool} {P : B2C.Plumb} {acs : List (ℕ × List (List ℕ))} {selfs : List (String × List ℕ)}
+    (h : emitOkKC X jt cf A code fresh P acs selfs = true) :
+    emitOkK X jt cf A code fresh = true ∧ acs = [] ∧ B2C.lastOkC cf.body = true ∧
+      (has A.fp0 = true → statFpg (qOf cf A P selfs) A.fp0 0 = true) ∧
+      finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X cf A
+        ⟨{}, addN 0 cf.params, true⟩).2 = true := by
+  simp only [emitOkKC, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨ha, hl⟩, hf⟩, hk⟩ := h
+  obtain ⟨h1, h2⟩ := emitOkKH_spec _ hk
+  refine ⟨h1, List.isEmpty_iff.mp ha, hl, fun hh ↦ ?_, h2⟩
+  simpa [hh] using hf
+
+end
+end LeanVM.Guest.Emit
