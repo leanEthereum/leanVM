@@ -109,7 +109,7 @@ def write_callees(LD, fns):
     body += tree_defs('calleeT', 'List ℕ', cl, lambda l: '[' + ', '.join(map(str, l)) + ']',
                       'The functions\' callees\' indices, by index.') + '\n'
     body += ('/-- The indices of function `j`\'s callees. -/\n'
-             'def calleesJ (j : ℕ) : List ℕ := (calleeT.find j).getD []\n\nend\nend LeanVM.Guest.Data\n')
+             'noncomputable def calleesJ (j : ℕ) : List ℕ := (calleeT.find j).getD []\n\nend\nend LeanVM.Guest.Data\n')
     write(os.path.join(LD, 'GuestCallees.lean'), body)
     ok = header('LeanVM.Guest.Memory.GuestCalleesOk',
                 'The callees\' indices of `Memory/GuestCallees` are in range.',

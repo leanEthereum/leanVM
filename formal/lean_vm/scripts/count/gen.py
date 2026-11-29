@@ -217,7 +217,7 @@ def cmd_loops(g):
     data += family.tree_defs('loopT', 'Bool × Option (Option ℕ)', [(i, f) for i, f in enumerate(facts) if f[0]], lit,
                              'The loop helpers\' loop flags and ends, by index.') + '\n'
     data += ('/-- Function `j`\'s loop flag and end (`Res.loopFacts`). -/\n'
-             'def loopsJ (j : ℕ) : Bool × Option (Option ℕ) := (loopT.find j).getD (false, none)\n\n'
+             'noncomputable def loopsJ (j : ℕ) : Bool × Option (Option ℕ) := (loopT.find j).getD (false, none)\n\n'
              'end\nend LeanVM.Guest.Data\n')
     # the check's cost: the top-level statements walked to the last two, a loop helper's about four times more to
     # find the definitions its tail reads
@@ -242,8 +242,8 @@ def cmd_words(g):
                              lit, 'The certificates, by index.') + '\n'
     data += family.tree_defs('womegaT', 'ℕ', [(i, fs[g.fns[i]['name']]) for i in range(g.N)], str,
                              'The frame sizes, by index.') + '\n'
-    data += ('/-- The certificate of function `j`. -/\ndef wcertJ (j : ℕ) : Cert := (wcertT.find j).getD .none\n\n'
-             '/-- The frame size of function `j`. -/\ndef womegaJ (j : ℕ) : ℕ := (womegaT.find j).getD 0\n\n'
+    data += ('/-- The certificate of function `j`. -/\nnoncomputable def wcertJ (j : ℕ) : Cert := (wcertT.find j).getD .none\n\n'
+             '/-- The frame size of function `j`. -/\nnoncomputable def womegaJ (j : ℕ) : ℕ := (womegaT.find j).getD 0\n\n'
              'end\nend LeanVM.Guest.Data\n')
     def ctx(j):
         fn = g.fns[j]; c = cert[fn['name']]
@@ -320,9 +320,9 @@ def cmd_cnt(g):
                              lambda n: '%s, %s' % (lean_certv([c[n] for c in certs]), vec([om[n] for om in oms])),
                              'The certificates and frame weights, by index.') + '\n'
     data += ('/-- The certificate of function `j`. -/\n'
-             'def cntJ (j : ℕ) : CertV := ((cntT.find j).map (·.1)).getD .none\n\n'
+             'noncomputable def cntJ (j : ℕ) : CertV := ((cntT.find j).map (·.1)).getD .none\n\n'
              '/-- The frame weights of function `j`. -/\n'
-             'def cntOmJ (j : ℕ) : Vec := ((cntT.find j).map (·.2)).getD []\n\nend\nend LeanVM.Guest.Data\n')
+             'noncomputable def cntOmJ (j : ℕ) : Vec := ((cntT.find j).map (·.2)).getD []\n\nend\nend LeanVM.Guest.Data\n')
     cv = {n: certv([c[n] for c in certs]) for _, n in items}
     def ctx(j):
         fn = g.fns[j]

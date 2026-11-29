@@ -59,7 +59,7 @@ theorem testBit_bitsOf : ∀ (l : List ℕ) (b i : ℕ), (bitsOf b l).testBit i 
     · rintro (h | rfl | h) <;> simp [*]
 
 /-- The arms' callees, in increasing order. -/
-def armRoots : List ℕ :=
+noncomputable def armRoots : List ℕ :=
   (List.range core_count%).filter (bitsOf 0 (armIdxs.flatMap Data.calleesJ)).testBit
 
 theorem mem_armRoots {j k : ℕ} (hj : j ∈ armIdxs) (hk : k ∈ Data.calleesJ j) (hn : k < coreProgram.length) :
@@ -126,7 +126,7 @@ noncomputable def armHead (name : FnId) (j : ℕ) : Bool :=
   cond (idxdCallees j) (match coreAt j with | some fn => fn.id == name && armIdxs.contains j | none => false) false
 
 /-- Group `i` of the roots: seventy from `70 * i`, or with `last` every one from there. -/
-def armGrp (i : ℕ) (last : Bool := false) : List ℕ :=
+noncomputable def armGrp (i : ℕ) (last : Bool := false) : List ℕ :=
   bif last then armRoots.drop (70 * i) else (armRoots.drop (70 * i)).take 70
 
 /-- A property of a list's members from its chunk at `n * k` and the rest after it. -/
@@ -149,7 +149,7 @@ theorem armRoots_all {P : ℕ → Prop} (h0 : ∀ k ∈ armGrp 0, P k) (h1 : ∀
 
 /-- The depth-first walk from `k`, `fuel` calls deep: the functions not in the bit set `acc.2` under `k`, listed
 before `acc.1` with each caller before its callees. -/
-def postAux : ℕ → List ℕ × ℕ → ℕ → List ℕ × ℕ
+noncomputable def postAux : ℕ → List ℕ × ℕ → ℕ → List ℕ × ℕ
   | 0, acc, _ => acc
   | fuel + 1, acc, k =>
     if acc.2.testBit k then acc
@@ -158,10 +158,10 @@ def postAux : ℕ → List ℕ × ℕ → ℕ → List ℕ × ℕ
       (k :: a.1, a.2)
 
 /-- The functions under the roots `L`, each callee but a self-call before its caller. -/
-def postOrder (L : List ℕ) : List ℕ := (L.foldl (postAux 32) ([], 0)).1.reverse
+noncomputable def postOrder (L : List ℕ) : List ℕ := (L.foldl (postAux 32) ([], 0)).1.reverse
 
 /-- `k` joins the bit set `G` when it passes `loc` and its callees but itself are in `G`. -/
-def goodStep (loc : ℕ → Bool) (G k : ℕ) : ℕ :=
+noncomputable def goodStep (loc : ℕ → Bool) (G k : ℕ) : ℕ :=
   if G.testBit k then G
   else if loc k && (Data.calleesJ k).all (fun k' ↦ k' == k || G.testBit k') then G ||| 2 ^ k else G
 

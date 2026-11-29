@@ -566,10 +566,18 @@ inductive NTree (α : Type) where
   | leaf
   | node (k : ℕ) (v : α) (l r : NTree α)
 
-/-- The value of an index. -/
-def NTree.find {α : Type} : NTree α → ℕ → Option α
-  | .leaf, _ => none
-  | .node k v l r, i => if Nat.beq i k then some v else if Nat.blt i k then l.find i else r.find i
+/-- **The value of an index**, by the recursor and raw `Nat` tests, for the kernel (`find_leaf`, `find_node`). -/
+noncomputable def NTree.find {α : Type} (t : NTree α) (i : ℕ) : Option α :=
+  @NTree.rec α (fun _ ↦ Option α) none
+    (fun k v _ _ fl fr ↦ Bool.rec (Bool.rec fr fl (Nat.blt i k)) (some v) (Nat.beq i k)) t
+
+@[simp] theorem NTree.find_leaf {α : Type} (i : ℕ) : (NTree.leaf : NTree α).find i = none := rfl
+
+theorem NTree.find_node {α : Type} (k : ℕ) (v : α) (l r : NTree α) (i : ℕ) :
+    (NTree.node k v l r).find i = if Nat.beq i k then some v else if Nat.blt i k then l.find i else r.find i := by
+  change @Bool.rec (fun _ ↦ Option α) (@Bool.rec (fun _ ↦ Option α) (r.find i) (l.find i) (Nat.blt i k)) (some v)
+    (Nat.beq i k) = _
+  cases Nat.beq i k <;> cases Nat.blt i k <;> rfl
 
 /-- Every value of the tree satisfies `p`. -/
 def NTree.all {α : Type} (p : α → Bool) : NTree α → Bool
@@ -578,10 +586,10 @@ def NTree.all {α : Type} (p : α → Bool) : NTree α → Bool
 
 theorem NTree.find_all {α : Type} {p : α → Bool} : ∀ {t : NTree α} {k : ℕ} {v : α}, t.all p = true →
     t.find k = some v → p v = true
-  | .leaf, _, _, _, h => by simp [NTree.find] at h
+  | .leaf, _, _, _, h => by simp at h
   | .node k' v' l r, k, v, ha, h => by
       simp only [NTree.all, Bool.and_eq_true] at ha
-      simp only [NTree.find] at h
+      rw [NTree.find_node] at h
       split_ifs at h
       · cases h; exact ha.1.1
       · exact NTree.find_all ha.1.2 h

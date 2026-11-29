@@ -42,7 +42,7 @@ noncomputable def selTabS (sp : List Ev) (sels : List (V × ℕ)) (v : V) : Bool
     | _ => false
 
 /-- `kvNz` by the tables of `carriedNz` and `ownNz`. -/
-def kvNzH (T O : NTab ℕ) (fn : Fn) : List V :=
+noncomputable def kvNzH (T O : NTab ℕ) (fn : Fn) : List V :=
   ((T.at fn.id).filterMap fun i ↦ fn.params[i]?) ++ (if fn.loop then fn.params.take 1 else []) ++
     (O.at fn.id).map V.n
 

@@ -300,13 +300,13 @@ def notMain (g : FnId) : Bool := decide (g ≠ fn_idx% «main»)
 
 /-- Function `j`'s `callIf` to `f` with `n` arguments: `f` is its callee of an index `tt` gives
 arity `n`. -/
-def takesJ (tt : NTree ℕ) (j : ℕ) (f : FnId) (n : ℕ) : Bool :=
+noncomputable def takesJ (tt : NTree ℕ) (j : ℕ) (f : FnId) (n : ℕ) : Bool :=
   match calleeIdx j f with
   | some k => decide (tt.find k = some n)
   | none => false
 
 /-- Function `j` takes the arity `tt` gives it, its parameters distinct. -/
-def takesOk (tt : NTree ℕ) (j : ℕ) (fn : Fn) : Bool :=
+noncomputable def takesOk (tt : NTree ℕ) (j : ℕ) (fn : Fn) : Bool :=
   match tt.find j with
   | some n => Nat.beq fn.params.length n && nodupBits (fn.params.map V.idx) 0
   | none => true

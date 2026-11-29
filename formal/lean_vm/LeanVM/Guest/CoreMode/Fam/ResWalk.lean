@@ -59,10 +59,10 @@ theorem tab_all {α β : Type} [BEq α] [LawfulBEq α] {L : List (FnId × β)} {
 
 theorem NTree.find_allK {α : Type} {p : ℕ → α → Bool} : ∀ {t : NTree α} {k : ℕ} {v : α}, NTree.allK p t = true →
     t.find k = some v → p k v = true
-  | .leaf, _, _, _, h => by simp [NTree.find] at h
+  | .leaf, _, _, _, h => by simp at h
   | .node k' v' l r, k, v, ha, h => by
     simp only [NTree.allK, Bool.and_eq_true] at ha
-    simp only [NTree.find] at h
+    rw [NTree.find_node] at h
     split_ifs at h with h1 h2
     · cases h; rw [Nat.eq_of_beq_eq_true h1]; exact ha.1.1
     · exact NTree.find_allK ha.1.2 h
@@ -89,34 +89,34 @@ theorem tabOk.mem {α β : Type} [BEq α] [LawfulBEq α] {L : List (FnId × β)}
 
 private theorem find_ins_self {α : Type} (k : ℕ) (a : α) : ∀ (t : NTab α),
     ((NTab.ins k a t).find k).getD [] = a :: (t.find k).getD []
-  | .leaf => by simp [NTab.ins, NTree.find]
+  | .leaf => by simp [NTab.ins, NTree.find_node]
   | .node k0 v l r => by
     unfold NTab.ins
     by_cases h1 : Nat.beq k k0 = true
-    · simp only [h1, ↓reduceIte]; simp [NTree.find, h1]
+    · simp only [h1, ↓reduceIte]; simp [NTree.find_node, h1]
     · simp only [h1, Bool.false_eq_true, ↓reduceIte]
       by_cases h2 : Nat.blt k k0 = true
-      · simp only [h2, ↓reduceIte]; simp [NTree.find, h1, h2, find_ins_self k a l]
-      · simp only [h2, Bool.false_eq_true, ↓reduceIte]; simp [NTree.find, h1, h2, find_ins_self k a r]
+      · simp only [h2, ↓reduceIte]; simp [NTree.find_node, h1, h2, find_ins_self k a l]
+      · simp only [h2, Bool.false_eq_true, ↓reduceIte]; simp [NTree.find_node, h1, h2, find_ins_self k a r]
 
 private theorem find_ins_ne {α : Type} (k k' : ℕ) (a : α) (hk : k' ≠ k) : ∀ (t : NTab α),
     ((NTab.ins k a t).find k').getD [] = (t.find k').getD []
-  | .leaf => by simp [NTab.ins, NTree.find, hk]
+  | .leaf => by simp [NTab.ins, NTree.find_node, hk]
   | .node k0 v l r => by
     unfold NTab.ins
     by_cases h1 : Nat.beq k k0 = true
     · simp only [h1, ↓reduceIte]
       have e := Nat.eq_of_beq_eq_true h1
       subst e
-      simp [NTree.find, hk]
+      simp [NTree.find_node, hk]
     · simp only [h1, Bool.false_eq_true, ↓reduceIte]
       by_cases h2 : Nat.blt k k0 = true
-      · simp only [h2, ↓reduceIte, NTree.find]
+      · simp only [h2, ↓reduceIte, NTree.find_node]
         split_ifs
         · rfl
         · exact find_ins_ne k k' a hk l
         · rfl
-      · simp only [h2, Bool.false_eq_true, ↓reduceIte, NTree.find]
+      · simp only [h2, Bool.false_eq_true, ↓reduceIte, NTree.find_node]
         split_ifs
         · rfl
         · rfl

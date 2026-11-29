@@ -38,7 +38,7 @@ def pickB {α : Type} (b : ℕ) (l : List α) : List α :=
 abbrev NTab (α : Type) := NTree (List α)
 
 /-- The payloads under an index, the index evaluated first. -/
-def NTab.at {α : Type} (t : NTab α) (k : ℕ) : List α := natSeq k fun k ↦ (t.find k).getD []
+noncomputable def NTab.at {α : Type} (t : NTab α) (k : ℕ) : List α := natSeq k fun k ↦ (t.find k).getD []
 
 /-- `a` added under key `k`. -/
 def NTab.ins {α : Type} (k : ℕ) (a : α) : NTab α → NTab α
@@ -54,7 +54,7 @@ def NTab.ofNamed {α β : Type} (φ : β → α) (L : List (FnId × β)) : NTab 
   NTab.ofList (L.map fun c ↦ (c.1, φ c.2))
 
 /-- A function's hint by its index, `0` when it has none, the index evaluated first. -/
-def witAt (t : NTree ℕ) (j : ℕ) : ℕ := natSeq j fun j ↦ (t.find j).getD 0
+noncomputable def witAt (t : NTree ℕ) (j : ℕ) : ℕ := natSeq j fun j ↦ (t.find j).getD 0
 
 /-- Every entry of a search tree passes `p` of its key and value. -/
 def NTree.allK {α : Type} (p : ℕ → α → Bool) : NTree α → Bool
@@ -62,12 +62,12 @@ def NTree.allK {α : Type} (p : ℕ → α → Bool) : NTree α → Bool
   | .node k v l r => p k v && NTree.allK p l && NTree.allK p r
 
 /-- **A table holds a list**: each entry's payload under its function. -/
-def tabIn {α β : Type} [BEq α] (L : List (FnId × β)) (t : NTab α) (φ : β → α) : Bool :=
+noncomputable def tabIn {α β : Type} [BEq α] (L : List (FnId × β)) (t : NTab α) (φ : β → α) : Bool :=
   L.all fun c ↦ (t.at c.1).contains (φ c.2)
 
 /-- **A table of a list**: it holds the list (`tabIn`), and each payload under an index is an entry's of that
 function. -/
-def tabOk {α β : Type} [BEq α] (L : List (FnId × β)) (t : NTab α) (φ : β → α) : Bool :=
+noncomputable def tabOk {α β : Type} [BEq α] (L : List (FnId × β)) (t : NTab α) (φ : β → α) : Bool :=
   tabIn L t φ &&
     NTree.allK (fun k is ↦ is.all fun i ↦ L.any fun c ↦ Nat.beq c.1 k && φ c.2 == i) t
 

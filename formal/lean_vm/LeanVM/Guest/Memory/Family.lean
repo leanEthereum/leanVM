@@ -38,7 +38,7 @@ def RangeOk (chk : ℕ → Fn → Bool) (a n : ℕ) : Prop :=
   walkOk chk a ((coreProgram.drop a).take n) = true
 
 /-- The index of function `j`'s callee `g`, if it is one. -/
-def calleeIdx (j : ℕ) (g : FnId) : Option ℕ :=
+noncomputable def calleeIdx (j : ℕ) (g : FnId) : Option ℕ :=
   (Data.calleesJ j).find? fun k => Nat.beq (k + 1) g
 
 /-- A vector family's certificates of the callees. -/
@@ -48,7 +48,7 @@ def lookV (cert : ℕ → CertV) (g : FnId) : CertV := cert (g - 1)
 def lookS (cert : ℕ → Cert) (g : FnId) : Cert := cert (g - 1)
 
 /-- A scalar family's frame weights of function `j`'s callees. -/
-def omLookS (om : ℕ → ℕ) (j : ℕ) (g : FnId) : Option ℕ := (calleeIdx j g).map om
+noncomputable def omLookS (om : ℕ → ℕ) (j : ℕ) (g : FnId) : Option ℕ := (calleeIdx j g).map om
 
 /-- The check of function `j` in a vector family. -/
 noncomputable def chkV (cert : ℕ → CertV) (om : ℕ → Vec) (j : ℕ) (fn : Fn) : Bool :=

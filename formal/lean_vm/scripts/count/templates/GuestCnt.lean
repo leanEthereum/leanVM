@@ -25,7 +25,7 @@ open LeanVM.Parameters LeanVM.Semantics Core Memory
 def cntArmJ (j : ℕ) : Vec := if j = @XJ@ then @ARMS@ else []
 
 /-- Function `j`'s frame weights, if certified, are its `pathMax` and arms, `pl` its plumbing. -/
-def cntOmOk (j : ℕ) (pl : B2C.Plumb) : Bool :=
+noncomputable def cntOmOk (j : ℕ) (pl : B2C.Plumb) : Bool :=
   match Data.cntT.find j with
   | some q => Vec.le q.2 (Vec.add pl.pmax (cntArmJ j)) && Vec.le (Vec.add pl.pmax (cntArmJ j)) q.2
   | none => true
