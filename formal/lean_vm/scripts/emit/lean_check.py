@@ -6,6 +6,7 @@ stating `Emit.emitOk` (and `tablesOk`) of each of its functions at its choices, 
 Usage: python3 -I scripts/emit/lean_check.py OUT_DIR [--jobs N] [--only F ...] [--packs P ...]"""
 import collections
 import concurrent.futures
+import glob
 import os
 import re
 import subprocess
@@ -72,11 +73,25 @@ def theorem(prog, k, i):
             % (i, ctx, k, ch, k))
 
 
-def pack_file(prog, pack, fns):
-    hdr = ('import LeanVM.Guest.Emit.Check\nimport LeanVM.Guest.Data.Pows\n'
-           'import LeanVM.Guest.Pack.«%s».Core\nimport LeanVM.Guest.Pack.«%s».Bundle\n\n'
-           'set_option maxRecDepth 100000\nset_option maxHeartbeats 0\n'
-           'open LeanVM.Guest LeanVM.Guest.Emit LeanVM.Guest.Exec\n\n' % (pack, pack))
+def core_modules():
+    """The module stating each function's `core`, by stable name."""
+    out = {}
+    for p in glob.glob(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', '*', 'Core*.lean')):
+        mod = 'LeanVM.Guest.Pack.«%s».%s' % (os.path.basename(os.path.dirname(p)), os.path.basename(p)[:-5])
+        t = open(p).read()
+        parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', t, flags=re.M)
+        for k, seg in zip(parts[1::2], parts[2::2]):
+            if 'def core : Core.Fn' in seg:
+                out[k] = mod
+    return out
+
+
+def pack_file(prog, pack, fns, cores):
+    mods = ['LeanVM.Guest.Emit.Check', 'LeanVM.Guest.Data.Pows', 'LeanVM.Guest.Pack.«%s».Bundle' % pack]
+    mods += sorted(set(cores[k] for k in fns))
+    hdr = (''.join('import %s\n' % m for m in mods) +
+           '\nset_option maxRecDepth 100000\nset_option maxHeartbeats 0\n'
+           'open LeanVM.Guest LeanVM.Guest.Emit LeanVM.Guest.Exec\n\n')
     return hdr + ''.join('-- %s\n%s' % (k, theorem(prog, k, i)) for i, k in enumerate(fns))
 
 
@@ -104,11 +119,12 @@ def main(argv):
         if (only is None or m['ns'] in only) and (packs_only is None or m['pack'] in packs_only):
             packs[m['pack']].append(m['ns'])
     files = {}
+    cores = core_modules()
     for pack, fns in packs.items():
         fns.sort(key=lambda k: prog.D['comp'][k]['entry'])
         path = os.path.join(out, 'Emit_%s.lean' % re.sub(r'\W', '_', pack))
         with open(path, 'w') as f:
-            f.write(pack_file(prog, pack, fns))
+            f.write(pack_file(prog, pack, fns, cores))
         files[path] = fns
     bad = []
     with concurrent.futures.ThreadPoolExecutor(jobs) as ex:

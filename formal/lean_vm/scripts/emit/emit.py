@@ -52,6 +52,9 @@ class St:
         self.chain = None
         # a tail call was emitted: the next statement must be `ret []` (`St.tail`)
         self.tail = False
+        # the frame addresses this block's own `frameAddr`s filed unwritten: each is materialized before the block
+        # ends and before a `ret` (`St.fas`)
+        self.fas = []
         self.may, self.must, self.bad = w, w, 0
 
 
@@ -351,6 +354,7 @@ class Emitter:
                 f = sc.fa.get(p)
                 if not (f is not None and f[:2] == (fpc, run[0])):
                     sc.fa[p] = (fpc, run[0], False)
+                    st.fas.append(p)
             else:
                 self.push(('fail', 16), st)
         elif k == 'hint':
@@ -425,10 +429,18 @@ class Emitter:
         st.sc, st.may, st.must = sc0.copy(), other[0] | st.may, other[1] & st.must
 
     # statements
+    def fas_ok(self, st):
+        return all(st.sc.fa.get(p, (0, 0, False))[2] for p in st.fas)
+
     def emit_l(self, stmts, st):
-        for s in stmts:
+        """A block (`emitB`): its own frame addresses, checked written at its end."""
+        outer, st.fas = st.fas, []
+        for j, s in enumerate(stmts):
+            self.last = j + 1 == len(stmts)
             self.emit_s(s, st)
         self.need(st.chain is None and not st.tail, 45, st)
+        self.need(self.fas_ok(st), 48, st)
+        st.fas = outer
 
     def emit_s(self, stmt, st):
         s = self.next_site(stmt, st)
@@ -480,6 +492,8 @@ class Emitter:
                     self.push(('fail', 43), st)
                     return
                 st.chain = None
+                # the chain's jumps land in the arms: nothing above them runs
+                self.need(not s["pre"], 47, st)
                 jn, fp, one, tJ = ch['jn'], ch['fp'], ch['one'], ch['tJ']
                 self.need(self.c(xv) == ch['x'] and s['tbl'] == ch['nf'], 43, st)
                 sc1 = st.sc.copy()
@@ -554,6 +568,7 @@ class Emitter:
                                st)
         elif k == 'ret':
             vs = stmt[1]
+            self.need(self.fas_ok(st), 49, st)
             if self.X.main:
                 if len(s['cells']) < 2:
                     self.push(('fail', 81), st)

@@ -238,11 +238,6 @@ class Gen(E.Emitter):
             return 0, ret_first
         raise Miss('stmt ' + k)
 
-    def emit_l(self, stmts, st):
-        for j, s in enumerate(stmts):
-            self.last = j + 1 == len(stmts)
-            self.emit_s(s, st)
-
     def next_site(self, stmt, st):
         i = st.pc
         if stmt[0] == 'match' and st.chain is not None:
