@@ -119,6 +119,7 @@ public import X86.Pilot.Unpack
 public import X86.Pilot.NC33Spec
 public import X86.Pilot.LeavesSpec
 public import X86.Pilot.MessageSpec
+public import X86.Pilot.ClaimLists
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -1026,6 +1027,15 @@ theorem messageTask [Host] (h : Host.prog = X86.Code.prog) :
       (partialF128 h))
     (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
     (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
+
+/-- `statement::claim_lists`: its contract at its address in the program, given allocators that succeed. -/
+theorem claimLists [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost))
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.Statement_claim_lists.offset) ClaimLists.Pre ClaimLists.Post :=
+  ClaimLists.spec (X86.Code.F.Statement_claim_lists.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+      (rustAllocNN h hmal hpm))
 
 end
 
