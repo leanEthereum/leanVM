@@ -68,7 +68,7 @@ theorem _root_.LeanVM.Core.Program.loop_of_find? {P : Core.Program} {f : String}
 
 /-- The size key of `f`'s phantom (`fs (tailKey f)`): the words an untaken call of a loop helper
 reserves, its frame's header, parameters and self cell (`RHint::AllocFrames`' `tail`). Its first
-256 bytes are `#`, more than any function's name has (`B2C.coreProgram_names_short`). -/
+256 bytes are `#`, more than any function's name has (`Deployed.coreProgram_names_short`). -/
 @[irreducible] def tailKey (f : String) : String := String.ofList (List.replicate 256 '#') ++ f
 
 /-- The words of a call instance's frame: its function's frame, or a phantom's tail. -/

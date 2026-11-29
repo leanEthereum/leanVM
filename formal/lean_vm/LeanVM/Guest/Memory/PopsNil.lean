@@ -17,7 +17,7 @@ public import LeanVM.Core.Memory.SizeTotal
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -50,7 +50,7 @@ def _root_.LeanVM.Core.Program.NoWitIn (P : Core.Program) (S : String → Prop) 
   ∀ f, S f → ∀ fn, P.find? f = some fn → Stmt.noWitList fn.body = true ∧ ∀ g ∈ Stmt.blockCallees fn.body, S g
 
 /-- An event with no witness hint. -/
-def Ev.noWit : Ev → Prop
+def _root_.LeanVM.Core.Memory.Ev.noWit : Ev → Prop
   | .atom a => atomNoWit a = true
   | _ => True
 
