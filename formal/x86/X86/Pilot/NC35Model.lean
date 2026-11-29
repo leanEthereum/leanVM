@@ -9,8 +9,8 @@ public import X86.Spec.Alloc
 
 The Rust (`Terms::project`, `crates/stable_prover/pcs/src/stack_open/basis.rs`): for each task of `s..e`,
 `out[task] = Projection::new(..).feed(..)...finish()`, a `Vec<F128>` of `n_terms` values (`vec![ZERO; n_terms]`
-from `from_elem`, then filled). The closure: 0 `&n_ranges`, 8 `&per`, 16 `&n_blocks`, 24 `&Terms`, 32 `&s`,
-40 `&Sequences`, 48 the output. `n_terms` is `claims.len() + 128 rings.len()` (`Terms` words 16 and 64).
+from `from_elem`, then filled). The closure: 0 `&n_ranges`, 8 `&per`, 16 `&n_blocks`, 24 `&Terms`, 32 `&Sequences`,
+40 `&s`, 48 the output. `n_terms` is `claims.len() + 128 rings.len()` (`Terms` words 16 and 64).
 
 The task's body (directives 32 to 852: the projection, its run, `finish`, the frees) is the hypothesis `TaskOk`,
 stated from the head (`AtH`) to the task's end (`At852`) for an extra precondition `P` and the values `V` it
