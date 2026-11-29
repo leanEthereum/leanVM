@@ -2034,6 +2034,8 @@ class Cert:
         # an arm after the first reads the first arm's theorems on the body's chunks (`Arm0.chunks`, …)
         self.sh = 'Arm0.' if sel and sel[2] > 0 else ''
         self.arm, self.disp = arm, disp
+        # the callees' signatures the walks read: by name (`sigOf`), or by key (`sigOfK`, `Function.keyed`)
+        self.sig = 'sigOf'
         self.body = f'({fn}).body' if loop else f'(CoreMode.bodyC ({cert}).dups ({fn}).body)'
         # a body written whole is cheap to slice; a split's arm is read at its arm (`selL`) piece by piece, a body
         # with dispatches at `dispL`
@@ -2094,10 +2096,10 @@ class Cert:
 
     def checks(self):
         """The kernel's checks of each piece: `(units, declarations)`."""
-        g, wk = self.g, f'(HLoc.gOf tabs pows sigOf {self.fn} {self.cert})'
+        g, wk = self.g, f'(HLoc.gOf tabs pows {self.sig} {self.fn} {self.cert})'
         if self.arm:
             x, r = self.sel[1], self.sel[2]
-            wk = f'(HLoc.gArm tabs pows sigOf (selF {x} {r} {self.fn}) {self.cert} {x} {r})'
+            wk = f'(HLoc.gArm tabs pows {self.sig} (selF {x} {r} {self.fn}) {self.cert} {x} {r})'
         out = []
         for j, pc in enumerate(self.ps):
             ds = []
@@ -2185,9 +2187,9 @@ class Cert:
             if pc.a1 == a0 + m:
                 steps.append(f'refine (HLoc.walkOk_chunkNext {F} {self.sh}end{pc.ci}).trans ?_')
         steps += (['rw [HLoc.glue_one]'] if self.last == len(self.ps) - 1 else []) + [f'exact piece{len(self.ps) - 1}']
-        head = f'tabs pows sigOf {self.fn} {self.cert} {g.n} ends items'
+        head = f'tabs pows {self.sig} {self.fn} {self.cert} {g.n} ends items'
         if self.arm:
-            head = f'tabs pows sigOf {self.fn} {self.cert} {self.sel[1]} {self.sel[2]} {g.n} ends items'
+            head = f'tabs pows {self.sig} {self.fn} {self.cert} {self.sel[1]} {self.sel[2]} {g.n} ends items'
         start = ['HLoc.walkOk_drop0']
         if self.chunks is not None:
             start = [f'{self.sh}chunks']
@@ -2215,18 +2217,33 @@ def namespace(ns, decls, header=''):
 class Function:
     """A function's certificates (one, or one per arm of a split) and its final theorem, `Fn.«k».heap_okL`."""
 
-    def __init__(self, k, certs, split, po, imports, sel=None, disp=False):
+    def __init__(self, k, certs, split, po, imports, sel=None, disp=False, names=()):
         """`split`: one certificate per arm, of a split (`HLoc.okSplit`) or, `sel = (x, n)`, of a dispatch's selector
-        (`HLoc.okSel`)."""
+        (`HLoc.okSel`); `names`: the callees' names, as `csigs` lists them."""
         self.k, self.certs, self.split, self.po, self.imports, self.sel = k, certs, split, po, imports, sel
         self.disp = disp
         self.units = sum(c.units for c in certs)
         self.ns = f'LeanVM.Guest.Fn.«{k}»'
+        # a walk over several declarations reads the callees' signatures by their names' keys (`SigIx.lean`): the
+        # kernel shares nothing between declarations, and each would compare the callees' names as strings again
+        self.names = list(names)
+        self.keyed = bool(self.names) and sum(len(c.ps) for c in certs) > 1
+        if self.keyed:
+            self.imports = self.imports | {'LeanVM.Guest.CoreMode.SigIx'}
+            for c in certs:
+                c.sig = 'sigOfK'
 
     def data(self):
-        sig = (f'/-- `{self.k}`\'s signatures: its own, its callees\'. -/\nabbrev sigOf : String → HSig :=\n'
-               '  fun f ↦ bif f == core.name then hcert.sig else (csigs.lookup f).getD {}')
-        out = [namespace(f'{self.ns}.HeapLoc', [sig] + ([] if self.split else self.certs[0].data()))]
+        sig = [f'/-- `{self.k}`\'s signatures: its own, its callees\'. -/\nabbrev sigOf : String → HSig :=\n'
+               '  fun f ↦ bif f == core.name then hcert.sig else (csigs.lookup f).getD {}']
+        if self.keyed:
+            import heapwin
+            keys = ', '.join(str(heapwin.str_key(f)) for f in self.names)
+            sig += [f'/-- The keys of the callees\' names (`strKey`). -/\nnoncomputable def sigKeys : List ℕ :=\n'
+                    f'  data% [{keys}]',
+                    f'/-- `sigOf` by the names\' keys (`hsigK`). -/\nabbrev sigOfK : String → HSig :=\n'
+                    f'  sigK {heapwin.str_key(heapwin.core_name(self.k))} hcert.sig sigKeys csigs']
+        out = [namespace(f'{self.ns}.HeapLoc', sig + ([] if self.split else self.certs[0].data()))]
         if self.split:
             out += [namespace(c.ns, c.data()) for c in self.certs]
         return out
@@ -2276,27 +2293,36 @@ class Function:
             x, n = self.sel
             arms = ', '.join(f'(HeapLoc.Arm{r}.tabs, {c.g.n}, HeapLoc.Arm{r}.ends, HeapLoc.Arm{r}.items)'
                              for r, c in enumerate(self.certs))
-            chain = f'HLoc.okArms_nil pows HeapLoc.sigOf core hcert {x} {n}'
+            chain = f'HLoc.okArms_nil pows HeapLoc.{self.certs[0].sig} core hcert {x} {n}'
             for r in range(n - 1, -1, -1):
                 chain = f'HLoc.okArms_cons HeapLoc.Arm{r}.ok ({chain})'
             final = [f'/-- `{self.k}`\'s heap check, arm by arm at its dispatch\'s selector. -/\n'
                      f'theorem heap_okL : HLoc.okSel pows HeapLoc.sigOf core hcert {x} [{arms}] = true :=\n'
-                     f'  HLoc.okSel_of HeapLoc.sel ({chain})']
+                     f'  {self.rw_key()}HLoc.okSel_of HeapLoc.sel ({chain})']
         elif self.split:
             arms = ', '.join(f'(HeapLoc.Arm{r}.tabs, {c.g.n}, HeapLoc.Arm{r}.ends, HeapLoc.Arm{r}.items)'
                              for r, c in enumerate(self.certs))
-            chain = f'HLoc.armsGo_nil pows HeapLoc.sigOf core hcert {len(self.certs)}'
+            chain = f'HLoc.armsGo_nil pows HeapLoc.{self.certs[0].sig} core hcert {len(self.certs)}'
             for r in range(len(self.certs) - 1, -1, -1):
                 chain = f'HLoc.armsGo_cons HeapLoc.Arm{r}.ok ({chain})'
             final = [f'/-- `{self.k}`\'s heap check, arm by arm. -/\n'
                      f'theorem heap_okL : HLoc.okSplit pows HeapLoc.sigOf core hcert [{arms}] = true := by\n'
-                     f'  rw [HLoc.okSplit, HeapLoc.split, Bool.true_and]\n  exact {chain}']
+                     f'  rw [{"HeapLoc.hsigK, " if self.keyed else ""}HLoc.okSplit, HeapLoc.split, Bool.true_and]\n'
+                     f'  exact {chain}']
         else:
             c = self.certs[0]
             nm = 'okLoop' if c.loop else 'okDisp' if self.disp else 'okBody'
             final = [f'/-- `{self.k}`\'s heap check. -/\ntheorem heap_okL : HLoc.{nm} HeapLoc.tabs pows HeapLoc.sigOf '
-                     f'core hcert {c.g.n} HeapLoc.ends HeapLoc.items = true :=\n  HeapLoc.ok']
+                     f'core hcert {c.g.n} HeapLoc.ends HeapLoc.items = true :=\n  {self.rw_key()}HeapLoc.ok']
+        if self.keyed:
+            final.insert(0, '/-- The callees\' signatures by key: the names\' keys checked once. -/\n'
+                            'theorem HeapLoc.hsigK : HeapLoc.sigOf = HeapLoc.sigOfK :=\n'
+                            '  sigK_eq (by decide +kernel) (by decide +kernel)')
         return out + [namespace(self.ns, final)]
+
+    def rw_key(self):
+        """The final theorem's proof first states its goal at `sigOfK` (`hsigK`), if keyed."""
+        return 'by rw [HeapLoc.hsigK]; exact ' if self.keyed else ''
 
 
 def module(mod, what, imports, parts):
@@ -2463,6 +2489,19 @@ def functions(only=None):
                 yield k, None, H, sigOf, I.CORE[k][0], I.CORE[k][1], loop, None
 
 
+CALLEES = {}
+
+
+def callees(k):
+    """The callees' names of `k` as its `csigs` lists them (`callc.ldata`)."""
+    if not CALLEES:
+        import callc
+        import loopcc
+        for R in (loopcc.results()[0], callc.results()[0]):
+            CALLEES.update((j, sorted(r['cs'])) for j, r in R.items())
+    return CALLEES.get(k, [])
+
+
 def walk(H, sigOf, params, body):
     g = Gen(H, sigOf, params, body)
     g.run(body)
@@ -2523,7 +2562,7 @@ def collect(only=None):
                 continue
             certs.append(Cert(k, ns, g, body, fn, cert, loop, chunks,
                               ('hcert.sel', callc.split_of(k)[0], r, I.CORE[k][1]) if split else None))
-        out.append(Function(k, certs, split, (pack, mod), imports, sel, disp=k in DISPL))
+        out.append(Function(k, certs, split, (pack, mod), imports, sel, disp=k in DISPL, names=callees(k)))
     return out, why
 
 
