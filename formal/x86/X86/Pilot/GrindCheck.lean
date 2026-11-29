@@ -710,6 +710,154 @@ theorem absStep (hab : Spec (Labels.label absL) SpongeAbsorb.Pre SpongeAbsorb.Po
   call_leaf (env := Env.ofMachine st1.data [] (fun _ => 0) 0) (k := k) (i := 24) ⟨h.pc, h.ret⟩ hab (absPre hpre h)
     fun st2 hpc2 hsp2 hQ => cont st2 (atB_of hpre h hpc2 hsp2 hQ)
 
+
+/-- At `duplex`'s entry, from `st2` back from `absorb`. -/
+structure AtDup (k : Nat) (m : MachineData) (st2 st3 : MachineState) : Prop where
+  pc : st3.pc = Labels.label dupL
+  ret : retOf st3.data = Host.addrOf (k + 26)
+  rsp : rspOf st3.data = Fr m
+  rdi : st3.data.regs.get64 .rdi = selfOf m
+  r14 : st3.data.regs.get64 .r14 = selfOf m
+  regs : ∀ q ∈ kept5, st3.data.regs.get64 q = st2.data.regs.get64 q
+  frame : SameOutside st2.data.dmem st3.data.dmem (InRange (Fr m) 8)
+  kptm : Kept st2.data.dmem st3.data.dmem
+  df : st3.data.df = st2.data.df
+
+theorem toDup {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st2 : MachineState) (h : AtB k m st2)
+    {R : MachineState → Prop} (cont : ∀ st3, AtDup k m st2 st3 → Eventually (step1 Host.exe) R st3) :
+    Eventually (step1 Host.exe) R st2 := by
+  obtain ⟨hFr, hF⟩ := fr_nat hpre
+  have s0 := hpre.sNw
+  have f0 := hpre.fNw
+  have sF := hpre.sF
+  have hsp := hpre.sp
+  unfold NoWrap at s0 f0
+  unfold Apart at sF
+  have hnFr : NoWrap (Fr m) 40 := hpre.fNw.shift (o := 968) (by omega) (by omega)
+  have hsFr : Apart (selfOf m) 360 (Fr m) 40 := by unfold Apart; omega
+  let EB := Env.ofMachine st2.data [(selfOf m, 360), (Fr m, 40)] (fun _ => 0) (Host.addrOf (k + 26)).toBitVec
+  have hwf : EB.WF := Env.wf_of ⟨⟨hpre.sMap.of_kept h.kptm, hpre.sNw⟩,
+    ⟨(hpre.fMap.shift (o := 968) (by omega)).of_kept h.kptm, hnFr⟩, trivial⟩ (by simp [EB, hsFr])
+  have hm : Match EB SB st2.data :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.r14.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm,
+      h.rsp.trans (eval_ptr rfl 8).symm, trivial⟩ trivial trivial trivial
+  have hok := wB_ok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hdi, hsp3⟩, hk5⟩, h14⟩, -⟩, -⟩, -⟩, hww⟩, hr⟩ := hok
+  refine walk_then hp wB hwf (by walk_ret) h.pc hm ⟨fun st3 hh => ?_, trivial⟩
+  obtain ⟨hm3, _, hpc3⟩ := hh
+  have hpc3' : st3.pc = Labels.label dupL ∧ retOf st3.data = Host.addrOf (k + 26) := hpc3
+  apply cont
+  have hf := hm3.sameOutside_range hwf hww (r := 1) (sz := 40) (lo := 0) (hi := 8) rfl (hnFr.mono (by omega))
+    (by decide)
+  simp only [BitVec.add_zero, Nat.sub_zero] at hf
+  exact ⟨hpc3'.1, hpc3'.2, (hm3.regs .rsp _ hsp3).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)),
+    (hm3.regs .rdi _ hdi).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)),
+    (hm3.regs .r14 _ h14).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)),
+    fun q hq => hm3.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp hk5 q hq)), hf, hm3.kept hwf, hm3.df⟩
+
+
+theorem dupF {k : Nat} {m : MachineData} {st2 st3 : MachineState} (hd : AtDup k m st2 st3) :
+    Duplex.F st3.data = F m + BitVec.ofNat 64 48 := by
+  unfold Duplex.F
+  rw [hd.rsp]
+  unfold Fr
+  rw [show BitVec.ofNat 64 968 = BitVec.ofNat 64 48 + BitVec.ofNat 64 920 from rfl, ← BitVec.add_assoc,
+    BitVec.add_sub_cancel]
+
+theorem dupPre {k : Nat} {m : MachineData} (hpre : Pre m) {st2 st3 : MachineState} (h : AtB k m st2)
+    (hd : AtDup k m st2 st3) : Duplex.Pre st3.data := by
+  obtain ⟨hFr, hF⟩ := fr_nat hpre
+  have s0 := hpre.sNw
+  have f0 := hpre.fNw
+  have r0 := hpre.rcNw
+  have rh0 := hpre.rhoNw
+  have pi0 := hpre.piNw
+  have sF := hpre.sF
+  have rF := hpre.rcF
+  have rhF := hpre.rhoF
+  have piF := hpre.piF
+  have rS := hpre.rcS
+  have rhS := hpre.rhoS
+  have piS := hpre.piS
+  have hsp := hpre.sp
+  have hal := hpre.al
+  unfold NoWrap at s0 f0 r0 rh0 pi0
+  unfold Apart at sF rF rhF piF rS rhS piS
+  have hs3 : selfOf st3.data = selfOf m := hd.rdi
+  have hDF := dupF hd
+  have hk3 : Kept m.dmem st3.data.dmem := h.kptm.trans hd.kptm
+  have hfr := h.frame.trans hd.frame
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hpre.rcNw, hpre.rcLo, ?_, ?_, hpre.rhoNw, ?_, ?_, hpre.piNw, ?_,
+    hpre.rhoPi⟩ <;> try simp only [hs3, hDF]
+  · unfold nOf
+    rw [hs3, hd.frame.word fun i hi => by range_omega]
+    exact h.cnt
+  · exact (hpre.sMap.mono (by omega)).of_kept hk3
+  · exact hpre.sNw.mono (by omega)
+  · rw [hd.rsp]; omega
+  · exact (hpre.fMap.shift (by omega)).of_kept hk3
+  · exact hpre.fNw.shift (by omega) (by omega)
+  · rw [hd.rsp]; omega
+  · exact hd.df.trans (h.df.trans hpre.df)
+  · unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · exact hpre.rcAt.of_sameOutside hfr fun i hi => by rw [rcBytes_length] at hi; range_omega
+  · unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · exact hpre.rhoAt.of_sameOutside hfr fun i hi => by rw [rhoBytes_length] at hi; range_omega
+  · unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · exact hpre.piAt.of_sameOutside hfr fun i hi => by rw [piBytes_length] at hi; range_omega
+  · unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega
+
+theorem atRet_of {k : Nat} {m : MachineData} (hpre : Pre m) {st2 st3 st4 : MachineState} (h : AtB k m st2)
+    (hd : AtDup k m st2 st3) (hpc4 : st4.pc = Host.addrOf (k + 26)) (hsp4 : rspOf st4.data = rspOf st3.data + 8#64)
+    (hQ : Duplex.Post st3.data st4.data) : AtRet k m st4 := by
+  obtain ⟨hFr, hF⟩ := fr_nat hpre
+  have s0 := hpre.sNw
+  have f0 := hpre.fNw
+  have sF := hpre.sF
+  have hsp := hpre.sp
+  unfold NoWrap at s0 f0
+  unfold Apart at sF
+  have hs3 : selfOf st3.data = selfOf m := hd.rdi
+  have hDF := dupF hd
+  obtain ⟨hout, h320, hfD, hsvD⟩ := hQ
+  simp only [hs3, hDF] at hout h320 hfD
+  have hinp : inp st3.data = kIn m := h.inpOk st3.data hs3 fun o h1 h2 => hd.frame.word fun i hi => by range_omega
+  rw [hinp] at hout
+  have hk4 : Kept m.dmem st4.data.dmem := h.kptm.trans (hd.kptm.trans hsvD.2.1)
+  have hw4 : ∀ a : BitVec 64, (∀ i < 8, ¬(InRange (selfOf m + BitVec.ofNat 64 24) 200 (a + BitVec.ofNat 64 i) ∨
+      InRange (selfOf m + BitVec.ofNat 64 320) 8 (a + BitVec.ofNat 64 i) ∨
+      InRange (F m + BitVec.ofNat 64 48) 920 (a + BitVec.ofNat 64 i))) →
+      (∀ i < 8, ¬InRange (Fr m) 8 (a + BitVec.ofNat 64 i)) → word st4.data.dmem a = word st2.data.dmem a :=
+    fun a h1 h2 => (hfD.word h1).trans (hd.frame.word h2)
+  refine ⟨hpc4, h.bits, h.lt, hsp4.trans (by rw [hd.rsp]), (hsvD.1 .r14 rfl).trans hd.r14,
+    (hsvD.1 .rbx rfl).trans ((hd.regs .rbx (by simp [kept5])).trans h.rbx), fun q hq => ?_, fun j hj => hout j hj,
+    h320, ?_, ?_, ?_, ?_, ?_, ?_, hk4, hsvD.2.2.trans (hd.df.trans h.df)⟩
+  · have hcs : calleeSaved q = true := by
+      simp only [kept4, List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with rfl | rfl | rfl | rfl <;> rfl
+    have hq5 : q ∈ kept5 := by
+      simp only [kept4, List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with rfl | rfl | rfl | rfl <;> simp [kept5]
+    exact (hsvD.1 q hcs).trans ((hd.regs q hq5).trans (h.kept q hq))
+  · rw [hw4 _ (fun i hi => by range_omega) (fun i hi => by range_omega)]; exact h.off
+  · rw [hfD _ (fun h => by revert h; range_omega), hd.frame _ (fun h => by revert h; range_omega)]; exact h.chk
+  · rw [hw4 _ (fun i hi => by range_omega) (fun i hi => by range_omega)]; exact h.rbxS
+  · rw [hw4 _ (fun i hi => by range_omega) (fun i hi => by range_omega)]; exact h.r14S
+  · rw [hw4 _ (fun i hi => by range_omega) (fun i hi => by range_omega)]; exact h.retS
+  · refine (h.frame.trans (hd.frame.trans hfD)).mono fun p hp => ?_
+    rcases hp with hp | hp | hp | hp | hp
+    · exact hp
+    · exact .inr ((show InRange (F m + BitVec.ofNat 64 968) 8 p from hp).widen (by omega) (hpre.fNw.mono (by omega))
+        (by omega))
+    · exact .inl (hp.widen (by omega) hpre.sNw (by omega))
+    · exact .inl (hp.widen (by omega) hpre.sNw (by omega))
+    · exact .inr (hp.widen (by omega) (hpre.fNw.mono (by omega)) (by omega))
+
+theorem dupStep (hdx : Spec (Labels.label dupL) Duplex.Pre Duplex.Post) {k : Nat} {m : MachineData} (hpre : Pre m)
+    {st2 : MachineState} (h : AtB k m st2) (st3 : MachineState) (hd : AtDup k m st2 st3) :
+    Eventually (step1 Host.exe) (AtRet k m) st3 :=
+  call_leaf (env := Env.ofMachine st3.data [] (fun _ => 0) 0) (k := k) (i := 26) ⟨hd.pc, hd.ret⟩ hdx
+    (dupPre hpre h hd) fun _ hpc4 hsp4 hQ => .done _ (atRet_of hpre h hd hpc4 hsp4 hQ)
+
 end
 
 end
