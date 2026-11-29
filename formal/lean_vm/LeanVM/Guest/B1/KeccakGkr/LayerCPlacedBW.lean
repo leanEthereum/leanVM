@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.LayerCPlacedBW
 
-  `keccak_layer`'s words at the deployed frame sizes (`B2C.fs`): the callees' words from their
+  `keccak_layer`'s words at the deployed frame sizes (`Deployed.fs`): the callees' words from their
   words certificates, the bound in numbers.
 -/
 
@@ -14,7 +14,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `keccak_layer` within its words at `Deployed.fs`
 
-At the deployed frame sizes the words certificates (`Count.Words`) bound the eight-round pack loops by `374` words per iteration and their frame by as many, the remainder loops by `77` per iteration and their frame by as many, and the layers' frames by `2242`. Thus `layerWords B2C.fs first y 374 77` is at most `2242 + (y + 171) + (374 + ⌊y/8⌋ * 374) + (77 + (y % 8) * 77)` (`layerWords_fs_le_y`).
+At the deployed frame sizes the words certificates (`Count.Words`) bound the eight-round pack loops by `374` words per iteration and their frame by as many, the remainder loops by `77` per iteration and their frame by as many, and the layers' frames by `2242`. Thus `layerWords Deployed.fs first y 374 77` is at most `2242 + (y + 171) + (374 + ⌊y/8⌋ * 374) + (77 + (y % 8) * 77)` (`layerWords_fs_le_y`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -61,9 +61,9 @@ theorem remLoop_totalLeOn_fs {first : ℕ} (hf : first < 2) :
   · exact loop_totalLeOn_at (j := idx% «keccak_layer__L1_loop1») (by decide +kernel)
       (by decide +kernel) (by decide +kernel)
 
-/-- The pack loops' frame at `B2C.fs`: at most their words per iteration. -/
+/-- The pack loops' frame at `Deployed.fs`: at most their words per iteration. -/
 theorem packLoopName_fs {first : ℕ} (hf : first < 2) :
-    LeanVM.Guest.B2C.fs (packLoopName first) ≤ 374 := by
+    LeanVM.Guest.Deployed.fs (packLoopName first) ≤ 374 := by
   interval_cases first
   · rw [show packLoopName 0 = name% «keccak_layer__L0_loop0» from rfl,
       fs_idx (j := idx% «keccak_layer__L0_loop0») (f := name% «keccak_layer__L0_loop0»)
@@ -74,9 +74,9 @@ theorem packLoopName_fs {first : ℕ} (hf : first < 2) :
           (by decide +kernel)]
     decide +kernel
 
-/-- The remainder loops' frame at `B2C.fs`: at most their words per iteration. -/
+/-- The remainder loops' frame at `Deployed.fs`: at most their words per iteration. -/
 theorem remLoopName_fs {first : ℕ} (hf : first < 2) :
-    LeanVM.Guest.B2C.fs (remLoopName first) ≤ 77 := by
+    LeanVM.Guest.Deployed.fs (remLoopName first) ≤ 77 := by
   interval_cases first
   · rw [show remLoopName 0 = name% «keccak_layer__L0_loop1» from rfl,
       fs_idx (j := idx% «keccak_layer__L0_loop1») (f := name% «keccak_layer__L0_loop1»)
@@ -87,9 +87,9 @@ theorem remLoopName_fs {first : ℕ} (hf : first < 2) :
           (by decide +kernel)]
     decide +kernel
 
-/-- The layers' frames at `B2C.fs`: at most `2242`. -/
+/-- The layers' frames at `Deployed.fs`: at most `2242`. -/
 theorem layerName_fs {first : ℕ} (hf : first < 2) :
-    LeanVM.Guest.B2C.fs (layerName first) ≤ 2242 := by
+    LeanVM.Guest.Deployed.fs (layerName first) ≤ 2242 := by
   interval_cases first
   · rw [show layerName 0 = "keccak_layer__L0" from rfl,
       fs_idx (j := idx% «keccak_layer__L0») (f := "keccak_layer__L0") (by decide +kernel)]
@@ -98,9 +98,9 @@ theorem layerName_fs {first : ℕ} (hf : first < 2) :
       fs_idx (j := idx% «keccak_layer__L1») (f := "keccak_layer__L1") (by decide +kernel)]
     decide +kernel
 
-/-- **A layer's words at `B2C.fs`**, its frame at most `2242`. -/
+/-- **A layer's words at `Deployed.fs`**, its frame at most `2242`. -/
 theorem layerWords_fs_le_y {first : ℕ} (hf : first < 2) (y : ℕ) :
-    layerWords LeanVM.Guest.B2C.fs first y 374 77 ≤
+    layerWords LeanVM.Guest.Deployed.fs first y 374 77 ≤
       2242 + (y + 171) + (374 + y / 8 * 374) + (77 + y % 8 * 77) := by
   have := layerName_fs hf
   have := packLoopName_fs hf
