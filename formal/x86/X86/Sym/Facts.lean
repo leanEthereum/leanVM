@@ -199,6 +199,18 @@ theorem _root_.X86.BytesAt.take {d : DataMem} {a : BitVec 64} {bs : List UInt8} 
   rw [List.getElem_take]
   exact h _ (by simp at hi; omega)
 
+omit [Labels] in
+/-- `BZHI` at a count below 64: the low bits of the source. -/
+theorem bzhi_toNat (x y : BitVec 64) (hy : (low .W8 y).toNat < 64) :
+    (BinOp.apply .bzhi .W64 x y).toNat = x.toNat % 2 ^ (low .W8 y).toNat := by
+  simp only [BinOp.apply, low_W64, ext_W64, Width.bits, hy, ↓reduceIte]
+  rw [BitVec.toNat_and, BitVec.toNat_sub, BitVec.toNat_shiftLeft, show BitVec.toNat (1 : BitVec 64) = 1 from rfl,
+    Nat.shiftLeft_eq, Nat.one_mul]
+  have hp : 2 ^ (low .W8 y).toNat < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) hy
+  have hp1 : 1 ≤ 2 ^ (low .W8 y).toNat := Nat.one_le_two_pow
+  rw [Nat.mod_eq_of_lt hp, show (2 ^ 64 - 1 + 2 ^ (low .W8 y).toNat) % 2 ^ 64 = 2 ^ (low .W8 y).toNat - 1 by omega]
+  exact Nat.and_two_pow_sub_one_eq_mod _ _
+
 end
 
 end X86.Sym
