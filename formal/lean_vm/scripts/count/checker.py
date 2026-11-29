@@ -271,13 +271,13 @@ def defAtom(d, pre):
             return s
     return None
 
-def loop_shape(fn, endc):
+def loop_tail(fn, endc):
+    """Mirror of `loopTail`: a loop helper's body without its tail, the tail of its shape at the end `endc`."""
     body = fn['body']; ps = fn['params']
     if len(body) < 2 or body[-1] != ('ret', []) or body[-2][0] != 'callIf' or not ps: return None
     _, c, g, targs = body[-2]
     if g != fn['name'] or not targs or targs[1:] != ps[1:]: return None
     pre = body[:-2]
-    if not no_ret(pre): return None
     p0 = ps[0]; p1 = ps[1] if len(ps) > 1 else None
     def isG(z):
         a = defAtom(z, pre); return a is not None and a[1] == 'const' and word_exp(a[2][1]) == 1
@@ -295,6 +295,20 @@ def loop_shape(fn, endc):
     _, x, y = a[2]
     if (isStep(p0, x) and isEnd(y)) or (isStep(p0, y) and isEnd(x)): return pre
     return None
+
+def loop_shape(fn, endc):
+    """Mirror of `loopShape`: `loop_tail` without `ret`."""
+    pre = loop_tail(fn, endc)
+    return pre if pre is not None and no_ret(pre) else None
+
+def loop_facts(fn):
+    """Mirror of `Res.loopFacts`: the loop flag (`Fn.loop`) and the end (`Res.endOfFn`), `None` or `('end', e)`, `e`
+    `None` for the second parameter."""
+    body = fn['body']
+    loop = len(body) >= 2 and body[-1] == ('ret', []) and body[-2][0] == 'callIf' and body[-2][2] == fn['name']
+    if loop_tail(fn, None) is not None: return loop, ('end', None)
+    e = next((e for e in range(256) if loop_tail(fn, e) is not None), None)
+    return loop, (None if e is None else ('end', e))
 
 def const_end(fn):
     """The constant end of a helper whose guard compares with a constant, if any."""

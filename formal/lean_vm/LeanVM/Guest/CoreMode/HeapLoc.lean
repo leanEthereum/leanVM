@@ -2573,8 +2573,8 @@ def entryOk (T : Tabs) (n m : ℕ) (H : HCert) : Bool :=
 /-- A loop helper's tail (`term = [(.val 0, ei)]`, the body ending `callIf _ _ (i' :: _)` then `ret []`): `i'`'s
 number and the end `ei`. -/
 def lpOf (f : Fn) (H : HCert) : Option (ℕ × CIdx) :=
-  match H.sig.term, f.body.reverse with
-  | [(.val 0, ei)], .ret [] :: .callIf _ _ (i' :: _) :: _ => (vnum i').map (·, ei)
+  match H.sig.term, last2 f.body with
+  | [(.val 0, ei)], some (.callIf _ _ (i' :: _), .ret []) => (vnum i').map (·, ei)
   | _, _ => none
 
 /-- What the walk of `f`'s body reads. -/

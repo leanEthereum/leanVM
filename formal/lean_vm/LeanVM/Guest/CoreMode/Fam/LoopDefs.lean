@@ -216,13 +216,6 @@ every loop entry but a loop helper's tail call starting at `g^0` or `g^1`. -/
 def termChk (fn : Fn) : Bool :=
   (!fn.loop || isLoopName fn.name && (endOfFn fn).isSome) && entL fn.loop [] (bodyOf fn)
 
-/-- `termChk` with `entL` by the recursor (`entLK`): what the kernel evaluates (`termChk_eq_K`). -/
-noncomputable def termChkK (fn : Fn) : Bool :=
-  (!fn.loop || isLoopName fn.name && (endOfFn fn).isSome) && entLK fn.loop (bodyOf fn) []
-
-theorem termChk_eq_K : termChk = termChkK := by
-  funext fn; rw [termChk, termChkK, entLK_eq]
-
 theorem termChk_of {fn : Fn} (h : fn.loop = true → isLoopName fn.name = true ∧ (endOfFn fn).isSome = true)
     (he : entL fn.loop [] (bodyOf fn) = true) : termChk fn = true := by
   unfold termChk

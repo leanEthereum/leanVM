@@ -17,7 +17,7 @@ with its callees `c₀, …` by index, `allocOk`, the last over the code's jumps
 `Bridge.allocRest_of_fast`), each `… = true` by the kernel. Unhygienic: names resolve where the macro is
 written (in `namespace LeanVM.Guest`). `allocShapeOk` is a plain `decide +kernel` of the check; `curBodyOk`, `frOk` and `allocOk` decide fast forms (the checks over the code's jumps listed once,
 and `Bridge.frChkT` over the callees' rows by index) and conclude through `Bridge.curBody_of_fast`,
-`Bridge.frChk_of_rows` and `Bridge.allocRest_of_fast`.
+`Bridge.frChk_of_rows` and `Bridge.allocRest_of_fast`, `allocOk` reading the loop flag by index (`Bridge.loop_of_idx`).
 -/
 
 public section
@@ -40,8 +40,9 @@ macro "alloc_chk% " k:ident "[" cs:ident,* "]" : command => do
     theorem $(fnDot k `frOk) : Bridge.frChk alignCtx fs [$idx,*] core.params core.body $adv = true :=
       Bridge.frChk_of_rows (by decide +kernel)
     theorem $(fnDot k `allocOk) :
-        Bridge.allocRest alignCtx fs core.loop plumb core.body code.code $adv = true :=
-      Bridge.allocRest_of_fast (by decide +kernel))
+        Bridge.allocRest alignCtx fs core.loop plumb core.body code.code $adv = true := by
+      rw [Bridge.loop_of_idx (c := $(fnDot k `idx)) (f := core) rfl (by decide +kernel)]
+      exact Bridge.allocRest_of_fast (by decide +kernel))
 
 end LeanVM.Guest.ChkLit
 

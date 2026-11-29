@@ -167,10 +167,10 @@ class Cut:
     associativity, its certificates and its `*_of_run` lemma; `walk(j)` the statements function
     `j`'s check walks, `run(j, rho, ss)` the mirror's walk of the range `ss` from `rho`
     (`checker.run_range`) and `acc` a result's literal; for a check split at a selector, `of_split`, `split` and
-    `arm`."""
-    def __init__(self, step, add, zero, assoc, cert, of_run, walk, run, acc, of_split, split, arm):
+    `arm`; `tail_of` the lemma giving a certificate's tail from the loop facts by index (`Res.loopsAt`)."""
+    def __init__(self, step, add, zero, assoc, cert, of_run, tail_of, walk, run, acc, of_split, split, arm):
         self.step = step; self.add = add; self.zero = zero; self.assoc = assoc; self.cert = cert
-        self.of_run = of_run; self.walk = walk; self.run = run; self.acc = acc
+        self.of_run = of_run; self.tail_of = tail_of; self.walk = walk; self.run = run; self.acc = acc
         # a check split at a selector: its `*_of_split` lemma, `split(j)` the selector and arms or `None`, `arm(j, r)`
         # arm `r`'s walk
         self.of_split = of_split; self.split = split; self.arm = arm
@@ -225,7 +225,8 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
     sp = cut.split(j)
     if sp is None:
         names, steps = cut_walk(D, mod, pre, j, cut, RB, MB, cut.walk(j), '((%s %d).walk Data.core%d)' % (cut.cert, j, j), '')
-        proof = '  exact RangeOk.one (fn := Data.core%d) rfl (%s (by decide +kernel) h0 (by decide +kernel))' % (j, cut.of_run)
+        proof = ('  exact RangeOk.one (fn := Data.core%d) rfl\n    (%s (%s (j := %d) (fn := Data.core%d) rfl (by decide +kernel)) h0 (by decide +kernel))'
+                 % (j, cut.of_run, cut.tail_of, j, j))
     else:
         x, n = sp
         names, steps, alts = [], [], []
@@ -238,7 +239,7 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
         proof = ('  exact RangeOk.one (fn := Data.core%d) rfl (%s (x := %d) (n := %d) rfl (by decide +kernel)\n'
                  '    (by decide +kernel) fun r hr ↦ by\n    interval_cases r\n%s)' % (j, cut.of_split, x, n, '\n'.join(alts)))
     t = header('%s.Fn%d' % (mod, j), 'Function %d passes `%s`, by ranges of its walk.' % (j, chk),
-               ''.join('public import %s.%s\n' % (mod, nm) for nm in names))
+               ''.join('public import %s.%s\n' % (mod, nm) for nm in names) + 'public import LeanVM.Guest.CoreMode.Fam.LoopIdx\n')
     t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Guest\n\npublic section\n'
     t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d 1 := by\n%s\n%s\n'
           % (pre, j, chk, j, '\n'.join(steps), proof))
@@ -246,11 +247,12 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
     write(os.path.join(D, 'Fn%d.lean' % j), t)
 
 
-def write_family(LD, fns, fam, pre, data, chk, cost, RB, MB, doc, cut=None, CB=None):
+def write_family(LD, fns, fam, pre, data, chk, rng, cost, RB, MB, doc, cut=None, CB=None,
+                  imp='LeanVM.Guest.CoreMode.Fam.LoopIdx'):
     """`Memory/<fam>/`: `Data.lean` (the text `data`), the checks `<pre>Range_<a> : RangeOk chk a n`
-    in `PartNN.lean`, ranges packed by `cost` (per function) into modules of cost at most `MB`, and `<pre>_all` in
-    `All.lean`; with `cut`, a function costlier than `CB` (a theorem's, by default `MB`) by ranges of its walk
-    (`write_cuts`)."""
+    in `PartNN.lean` (by `rng` from another check, or `None`) importing `imp`, ranges packed by `cost` (per function)
+    into modules of cost at most `MB`, and `<pre>_all` in `All.lean`; with `cut`, a function costlier than `CB` (a
+    theorem's, by default `MB`) by ranges of its walk (`write_cuts`)."""
     D = os.path.join(LD, fam)
     os.makedirs(D, exist_ok=True)
     for f in glob.glob(os.path.join(D, '*.lean')): os.remove(f)
@@ -263,11 +265,12 @@ def write_family(LD, fns, fam, pre, data, chk, cost, RB, MB, doc, cut=None, CB=N
     for j in big: write_cuts(D, mod, pre, chk, j, cut, RB, MB)
     for k, m in enumerate(mods):
         t = header('%s.Part%02d' % (mod, k), 'Ranges of the core IR passing `%s`.' % chk,
-                   'public import %s.Data\npublic import LeanVM.Guest.Memory.Family\n' % mod)
+                   'public import %s.Data\npublic import %s\n' % (mod, imp))
         t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Guest\n\npublic section\n'
         for a, n, _ in m:
-            t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d %d := by\n'
-                  '  unfold RangeOk; decide +kernel\n' % (pre, a, chk, a, n))
+            t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d %d :=%s\n'
+                  % (pre, a, chk, a, n, ' by\n  unfold RangeOk; decide +kernel' if rng is None else
+                     '\n  %s (by unfold RangeOk; decide +kernel)' % rng))
         t += '\nend\nend LeanVM.Guest.Memory\n'
         write(os.path.join(D, 'Part%02d.lean' % k), t)
     rs = sorted([(a, n) for m in mods for a, n, _ in m] + [(j, 1) for j in big])

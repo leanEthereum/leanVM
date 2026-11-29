@@ -197,6 +197,34 @@ def cmd_callees(g):
     print('callees: %d functions' % g.N)
 
 
+def cmd_loops(g):
+    """`Memory/GuestLoops/`: each function's loop flag and end by index (`Data.loopsJ`), the loop helpers' in a tree,
+    checked against `Res.loopFactsF` by ranges, about six modules."""
+    facts = [checker.loop_facts(g.fns[i]) for i in range(g.N)]
+    def lit(f):
+        e = 'none' if f[1] is None else 'some none' if f[1][1] is None else 'some (some %d)' % f[1][1]
+        return '%s, %s' % ('true' if f[0] else 'false', e)
+    assert all(f[0] or f[1] is None for f in facts), 'a function with an end but no loop flag'
+    data = family.header('LeanVM.Guest.Memory.GuestLoops.Data',
+                         'Each function of the guest\'s core IR\'s loop flag and end, by index.',
+                         'public import LeanVM.Guest.Memory.Static\n')
+    data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
+    data += family.tree_defs('loopT', 'Bool × Option (Option ℕ)', [(i, f) for i, f in enumerate(facts) if f[0]], lit,
+                             'The loop helpers\' loop flags and ends, by index.') + '\n'
+    data += ('/-- Function `j`\'s loop flag and end (`Res.loopFacts`). -/\n'
+             'def loopsJ (j : ℕ) : Bool × Option (Option ℕ) := (loopT.find j).getD (false, none)\n\n'
+             'end\nend LeanVM.Guest.Data\n')
+    # the check's cost: the top-level statements walked to the last two, a loop helper's about four times more to
+    # find the definitions its tail reads
+    costs = [1 + len(g.fns[i]['body']) * (5 if facts[i][0] else 1) for i in range(g.N)]
+    MB = sum(costs) / 6 + 1
+    family.write_family(g.LD, g.fns, 'GuestLoops', 'loops', data, 'fun j fn => Res.loopFactsF fn == Data.loopsJ j', None,
+                        lambda i: costs[i], RB=MB / 3, MB=MB,
+                        doc='Every function of the guest\'s core IR has the loop facts `Data.loopsJ` lists.',
+                        imp='LeanVM.Guest.CoreMode.Fam.LoopFast')
+    print('loops: %d loop helpers' % sum(1 for f in facts if f[0]))
+
+
 def cmd_words(g):
     fs = g.fs_words()
     cert = g.words_certs()
@@ -216,11 +244,11 @@ def cmd_words(g):
         fn = g.fns[j]; c = cert[fn['name']]
         return checker.Ctx(cert, cert_ks(c), fn['params'], fn['name'], True, fs)
     cut = family.Cut('stepS true Data.wcertJ Data.womegaJ', 'Acc.add', 'Acc.zero', 'Acc.add_assoc', 'Data.wcertJ',
-                     'chkS_of_run', lambda j: walked(g.fns[j], cert[g.fns[j]['name']]),
+                     'chkS_of_run', 'Res.Cert.tail_of_at', lambda j: walked(g.fns[j], cert[g.fns[j]['name']]),
                      lambda j, rho, ss: checker.run_range(checker.stmt_step, checker.add, ctx(j), rho, ss),
                      writelean.lean_acc, 'chkS_of_split', lambda j: split_of(g.fns, j), lambda j, r: arm_of(g.fns, j, r))
     rs, mods = family.write_family(g.LD, g.fns, 'GuestWords', 'w', data, 'chkS true Data.wcertJ Data.womegaJ',
-                                   lambda i: fam_cost(g.fns, cert, i), RB=40, MB=MODB, CB=120,
+                                   'Res.chkS_range', lambda i: fam_cost(g.fns, cert, i), RB=40, MB=MODB, CB=120,
                                    doc='Every function of the guest\'s core IR passes its check counting words.', cut=cut)
     write_tpl(os.path.join(g.LD, 'GuestWords.lean'), tpl('GuestWords.lean').replace('NFNS', str(g.N)))
     print('words: certified %d of %d; %d ranges, %d parts' % (len(cert), g.N, len(rs), len(mods)))
@@ -295,11 +323,11 @@ def cmd_cnt(g):
         fn = g.fns[j]
         return checker.Ctx(cv, cert_ks(cv[fn['name']]), fn['params'], fn['name'])
     cut = family.Cut('stepV Data.cntJ', 'AccV.add', 'AccV.zero', 'AccV.add_assoc', 'Data.cntJ', 'chkV_of_run',
-                     lambda j: walked(g.fns[j], cv[g.fns[j]['name']]),
+                     'Res.CertV.tail_of_at', lambda j: walked(g.fns[j], cv[g.fns[j]['name']]),
                      lambda j, rho, ss: checker.run_range(checker.stmt_stepV, checker.addv, ctx(j), rho, ss),
                      writelean.lean_accv, 'chkV_of_split', lambda j: split_of(g.fns, j), lambda j, r: arm_of(g.fns, j, r))
     rs, mods = family.write_family(g.LD, g.fns, 'GuestCnt', 'cnt', data, 'chkV Data.cntJ Data.cntOmJ',
-                                   lambda i: fam_cost(g.fns, certs[0], i), RB=40, MB=MODB, CB=120,
+                                   'Res.chkV_range', lambda i: fam_cost(g.fns, certs[0], i), RB=40, MB=MODB, CB=120,
                                    doc='Every function of the guest\'s core IR passes its check counting instructions.', cut=cut)
     write_tpl(os.path.join(g.LD, 'GuestCnt.lean'),
               tpl('GuestCnt.lean').replace('@XJ@', str(g.xj)).replace('@XN@', g.xn).replace('@ARMS@', vec(g.C)))
@@ -439,7 +467,7 @@ def cmd_report(g):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('lean_vm')
-    ap.add_argument('cmd', choices=['report', 'callees', 'words', 'cnt', 'static', 'ratiov', 'vscount', 'deployed',
+    ap.add_argument('cmd', choices=['report', 'callees', 'loops', 'words', 'cnt', 'static', 'ratiov', 'vscount', 'deployed',
                                     'all'])
     ap.add_argument('--cache', default=None)
     a = ap.parse_args()
@@ -447,6 +475,7 @@ def main():
     if a.cmd == 'report': cmd_report(g)
     elif a.cmd == 'words': cmd_words(g)
     elif a.cmd == 'callees': cmd_callees(g)
+    elif a.cmd == 'loops': cmd_loops(g)
     elif a.cmd == 'cnt': cmd_cnt(g)
     elif a.cmd == 'static': cmd_static(g)
     elif a.cmd == 'ratiov': ratio.write(g, ratiov_roots(), opdef, fam='RatioV', CH=24, W=450, two=True)
@@ -455,6 +484,7 @@ def main():
     elif a.cmd == 'deployed': cmd_deployed(g)
     else:
         cmd_callees(g)
+        cmd_loops(g)
         w = cmd_words(g)
         cmd_cnt(g)
         fams = g.cnt_certs()[1]

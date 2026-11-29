@@ -39,11 +39,18 @@ conditional call on `V.n ip` first, then `ret []`. -/
 theorem lpOf_spec {ip : ℕ} {ei : CIdx} (h : lpOf f H = some (ip, ei)) :
     H.sig.term = [(.val 0, ei)] ∧ ∃ c g as rest, f.body.reverse = .ret [] :: .callIf c g (V.n ip :: as) :: rest := by
   unfold lpOf at h
+  rw [last2_eq] at h
+  unfold last2S at h
   split at h
-  · rename_i ei' c g i' as rest ht hb
+  · rename_i ei' c g i' as ht hb
     obtain ⟨k, hk, he⟩ := Option.map_eq_some_iff.mp h
     cases he
-    exact ⟨ht, c, g, as, rest, by rw [hb, vnum_eq hk]⟩
+    split at hb
+    · rename_i b a rest hr
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact ⟨ht, c, g, as, rest, by rw [hr, vnum_eq hk]⟩
+    · cases hb
   · cases h
 
 /-- **The shape of a loop helper `okLoop` accepts**: its parameters `V.n 0 :: prest`, its body without the tail

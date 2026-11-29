@@ -684,7 +684,7 @@ theorem frameSize_alignA : FrameSize alignA := by
           have he2 := endCur_chain (A := alignA) hr st e s.pc s.fp htr.track.ents htr.linked hch
           have h28 := le_two_pow_logMem (r.T.total B2C.fs)
           have h2k : 2 ^ r.κ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hκ
-          have hK := endOfFn_lt hen'
+          have hK := Res.endOfFn_lt hen'
           have hmK : e0 + m' = K := gpow_inj (by unfold Ref.κ at h2k; omega) (by omega) (ofK_injective hend')
           rw [hblk, hfsf, htl]
           show m = m' * k' + t

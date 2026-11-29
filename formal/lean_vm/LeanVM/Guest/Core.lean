@@ -237,6 +237,97 @@ theorem takeR_eq {α : Type} (l : List α) (n : ℕ) : takeR l n = l.take n := b
     | zero => rfl
     | succ n => show x :: takeR l (Nat.sub (n + 1) 1) = _; rw [ih]; rfl
 
+/-! A list's last two elements (`last2`) and the list without them (`dropLast2`), each in one pass of the recursor:
+a loop helper's tail and body. -/
+
+/-- A step of `last2`, `x` read after `b`: a definition, which the kernel unfolds in its loop rather than by a
+nested call, so a long list does not exhaust its stack. -/
+def last2Step {α : Type} (r : Option α → Option α → Option (α × α)) (b : Option α) (x : α) : Option (α × α) :=
+  r b (some x)
+
+/-- The last two elements of a list, by the recursor in one pass. -/
+noncomputable def last2 {α : Type} (l : List α) : Option (α × α) :=
+  List.rec (motive := fun _ => Option α → Option α → Option (α × α))
+    (fun a b => match a, b with
+      | some a, some b => some (a, b)
+      | _, _ => none)
+    (fun x _ r _ b => last2Step r b x) l none none
+
+/-- The last two elements of a list, from its reverse. -/
+def last2S {α : Type} (l : List α) : Option (α × α) :=
+  match l.reverse with
+  | b :: a :: _ => some (a, b)
+  | _ => none
+
+theorem last2S_cons {α : Type} (x : α) (l : List α) (h : 2 ≤ l.length) : last2S (x :: l) = last2S l := by
+  unfold last2S
+  rw [List.reverse_cons]
+  match hr : l.reverse with
+  | [] => rw [← List.length_reverse, hr] at h; simp at h
+  | [_] => rw [← List.length_reverse, hr] at h; simp at h
+  | b :: a :: r => rfl
+
+theorem last2_eq {α : Type} (l : List α) : last2 l = last2S l := by
+  have h : ∀ (l : List α) (a b : Option α), (a.isSome → b.isSome) →
+      (List.rec (motive := fun _ => Option α → Option α → Option (α × α))
+        (fun a b => match a, b with
+          | some a, some b => some (a, b)
+          | _, _ => none)
+        (fun x _ r _ b => last2Step r b x) l a b : Option (α × α)) = last2S (a.toList ++ b.toList ++ l) := by
+    intro l
+    induction l with
+    | nil =>
+      intro a b hab
+      rcases a with _ | x <;> rcases b with _ | y
+      · rfl
+      · rfl
+      · simp at hab
+      · rfl
+    | cons z l ih =>
+      intro a b hab
+      refine (ih b (some z) (fun _ ↦ rfl)).trans ?_
+      rcases a with _ | x
+      · simp
+      · rcases b with _ | y
+        · simp at hab
+        · simp only [Option.toList_some, List.cons_append, List.nil_append]
+          exact (last2S_cons x (y :: z :: l) (by simp)).symm
+  exact (h l none none (fun h ↦ h)).trans (by simp)
+
+/-- A list without its last two elements, by the recursor in one pass, each element as it is read. -/
+noncomputable def dropLast2 {α : Type} (l : List α) : List α :=
+  List.rec (motive := fun _ => Option α → Option α → List α) (fun _ _ => [])
+    (fun x _ r a b => match a with
+      | some a => a :: r b (some x)
+      | none => r b (some x)) l none none
+
+theorem dropLast2_eq {α : Type} (l : List α) : dropLast2 l = l.take (l.length - 2) := by
+  have h : ∀ (l : List α) (a b : Option α), (a.isSome → b.isSome) →
+      (List.rec (motive := fun _ => Option α → Option α → List α) (fun _ _ => [])
+        (fun x _ r a b => match a with
+          | some a => a :: r b (some x)
+          | none => r b (some x)) l a b : List α) =
+        (a.toList ++ b.toList ++ l).take ((a.toList ++ b.toList ++ l).length - 2) := by
+    intro l
+    induction l with
+    | nil =>
+      intro a b hab
+      rcases a with _ | x <;> rcases b with _ | y
+      · rfl
+      · rfl
+      · simp at hab
+      · rfl
+    | cons z l ih =>
+      intro a b hab
+      rcases a with _ | x
+      · refine (ih b (some z) (fun _ ↦ rfl)).trans ?_
+        simp
+      · rcases b with _ | y
+        · simp at hab
+        · refine congrArg (x :: ·) ((ih (some y) (some z) (fun _ ↦ rfl)).trans ?_)
+          simp
+  exact (h l none none (fun h ↦ h)).trans (by simp)
+
 /-! ## Semantics -/
 
 /-- A valuation of every value. -/

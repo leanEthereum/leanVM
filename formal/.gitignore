@@ -92,6 +92,7 @@ __pycache__/
 /lean_vm/LeanVM/Guest/Memory/GuestCalleesOk.lean
 /lean_vm/LeanVM/Guest/Memory/GuestCnt/
 /lean_vm/LeanVM/Guest/Memory/GuestCnt.lean
+/lean_vm/LeanVM/Guest/Memory/GuestLoops/
 /lean_vm/LeanVM/Guest/Memory/GuestMem/
 /lean_vm/LeanVM/Guest/Memory/GuestMem.lean
 /lean_vm/LeanVM/Guest/Memory/GuestWords/

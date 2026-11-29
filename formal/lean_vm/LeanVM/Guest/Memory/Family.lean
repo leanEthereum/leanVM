@@ -91,6 +91,26 @@ theorem RangeOk.get {chk : ℕ → Fn → Bool} {a n j : ℕ} {fn : Fn} (h : Ran
   have := walkOk_get h hk
   rwa [Nat.add_sub_cancel' h1] at this
 
+/-- A range passing `chk` passes `chk'` where every function passing `chk` passes `chk'`. -/
+theorem RangeOk.mono {chk chk' : ℕ → Fn → Bool} {a n : ℕ} (h : RangeOk chk a n)
+    (hc : ∀ j fn, coreProgram[j]? = some fn → chk j fn = true → chk' j fn = true) : RangeOk chk' a n := by
+  unfold RangeOk at *
+  have hw : ∀ (i : ℕ) (l : List Fn), (∀ k x, l[k]? = some x → coreProgram[i + k]? = some x) →
+      walkOk chk i l = true → walkOk chk' i l = true := by
+    intro i l
+    induction l generalizing i with
+    | nil => intro _ _; rfl
+    | cons x l ih =>
+      intro hl hwl
+      simp only [walkOk, Bool.and_eq_true] at hwl ⊢
+      refine ⟨hc i x (by simpa using hl 0 x rfl) hwl.1, ih (i + 1) (fun k y hy ↦ ?_) hwl.2⟩
+      have := hl (k + 1) y (by simpa using hy)
+      rwa [show i + 1 + k = i + (k + 1) by omega]
+  refine hw a _ (fun k x hx ↦ ?_) h
+  rw [List.getElem?_take] at hx
+  split_ifs at hx
+  rwa [List.getElem?_drop] at hx
+
 /-- A function checked alone is a range. -/
 theorem RangeOk.one {chk : ℕ → Fn → Bool} {j : ℕ} {fn : Fn} (hj : coreProgram[j]? = some fn)
     (h : chk j fn = true) : RangeOk chk j 1 := by

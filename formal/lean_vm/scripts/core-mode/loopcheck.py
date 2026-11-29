@@ -1,5 +1,5 @@
 """Writes `Guest/CoreMode/Gen/LoopCheck*.lean`: the kernel's check of `Res.termChk` (`Guest/CoreMode/Fam/LoopDefs.lean`,
-evaluated as `termChkK`, its walk by the recursor) over the guest's core IR, by ranges of functions (`Memory.RangeOk`),
+evaluated as `termChkT`, the loop facts read by index (`Res.loopsAt`) and its walk by the recursor) over the guest's core IR, by ranges of functions (`Memory.RangeOk`),
 each range at most `BUDGET` bytes of core IR, a function with a pack of its own alone; a function the memory check splits by ranges of its statements
 (`Memory/GuestMem/Fn{j}.lean`) is checked by the same ranges (`Res.entL_drop`). The functions' names
 and order are `Memory/GuestCallees.lean`'s, their sizes their `Pack/*/Core*.lean` text.
@@ -74,8 +74,8 @@ header = genfiles.header('core-mode/loopcheck.py')
 
 
 def rangeThm(a, n):
-    return ('set_option maxRecDepth 100000 in\ntheorem termRange_%d : RangeOk (fun _ fn => termChk fn) %d %d := by\n'
-            '  rw [termChk_eq_K]; unfold RangeOk; decide +kernel\n\n') % (a, a, n)
+    return ('set_option maxRecDepth 100000 in\ntheorem termRange_%d : RangeOk (fun _ fn => termChk fn) %d %d :=\n'
+            '  termRange_of (by unfold RangeOk; decide +kernel)\n\n') % (a, a, n)
 
 
 def render():
@@ -98,7 +98,7 @@ def render():
     for k in range(0, len(plain), PERMOD):
         mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheck%d' % (k // PERMOD)
         t = [header(mod, 'Kernel checks of `Res.termChk` on ranges of the guest\'s functions.')]
-        t.append('public import LeanVM.Guest.CoreMode.Fam.LoopDefs\n\nnamespace LeanVM.Guest.Res\n\n'
+        t.append('public import LeanVM.Guest.CoreMode.Fam.LoopIdx\n\nnamespace LeanVM.Guest.Res\n\n'
                  'open LeanVM.Guest.Core LeanVM.Guest.Memory\n\n@[expose] public section\n\n')
         for r in plain[k:k + PERMOD]: t.append(rangeThm(r[1], r[2]))
         t.append('end\n\nend LeanVM.Guest.Res\n')
@@ -108,13 +108,15 @@ def render():
         for m in range(0, len(rs), 8):
             mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheckBig%d_%d' % (j, m // 8)
             t = [header(mod, 'Kernel checks of `Res.entL` on ranges of function %d\'s statements.' % j)]
-            t.append('public import LeanVM.Guest.CoreMode.Fam.LoopDefs\npublic import LeanVM.Guest.Memory.GuestMem.Data\n\n'
+            t.append('public import LeanVM.Guest.CoreMode.Fam.LoopIdx\npublic import LeanVM.Guest.Memory.GuestMem.Data\n\n'
                      'namespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory\n\n'
                      '@[expose] public section\n\n')
             for a, n in rs[m:m + 8]:
                 t.append(('set_option maxRecDepth 100000 in\ntheorem term%d_%d : entL Data.core%d.loop [] '
-                          '(((bodyOf Data.core%d).drop %d).take %d) = true := by\n  rw [← entLK_eq]; decide +kernel\n\n')
-                         % (j, a, j, j, a, n))
+                          '(((bodyOf Data.core%d).drop %d).take %d) = true := by\n'
+                          '  rw [bodyOf_at (j := %d) (fn := Data.core%d) rfl, loop_of_at (j := %d) (fn := Data.core%d) rfl, '
+                          '← entLK_eq]\n  decide +kernel\n\n')
+                         % (j, a, j, j, a, n, j, j, j, j))
             t.append('end\n\nend LeanVM.Guest.Res\n')
             files[mod] = ''.join(t); parts.append(mod)
         mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheckFn%d' % j
@@ -124,7 +126,7 @@ def render():
                  '@[expose] public section\n\nset_option maxRecDepth 100000 in\n'
                  'theorem termRange_%d : RangeOk (fun _ fn => termChk fn) %d 1 := by\n' % (j, j))
         t.append('  have h%d : entL Data.core%d.loop [] ((bodyOf Data.core%d).drop %d) = true :=\n'
-                 '    entL_end (by decide +kernel)\n' % (end, j, j, end))
+                 '    entL_end (by rw [bodyOf_at (j := %d) (fn := Data.core%d) rfl]; decide +kernel)\n' % (end, j, j, end, j, j))
         nxt = end
         for a, n in reversed(rs):
             assert a + n == nxt, (j, a, n, nxt)
@@ -132,8 +134,8 @@ def render():
                      '    entL_drop (n := %d) term%d_%d h%d\n' % (a, j, j, a, n, j, a, nxt))
             nxt = a
         assert nxt == 0
-        t.append('  exact RangeOk.one (fn := Data.core%d) rfl (termChk_of (by decide +kernel) h0)\n\n'
-                 'end\n\nend LeanVM.Guest.Res\n' % j)
+        t.append('  exact RangeOk.one (fn := Data.core%d) rfl (termChk_at (j := %d) rfl (by decide +kernel) h0)\n\n'
+                 'end\n\nend LeanVM.Guest.Res\n' % (j, j))
         files[mod] = ''.join(t); mods.append(mod)
     # the assembly
     mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheck'
