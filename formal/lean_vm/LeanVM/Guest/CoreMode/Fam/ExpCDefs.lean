@@ -21,7 +21,7 @@ instance of the callee then has its parameter's word `g^e`, `lo ≤ e < hi`).
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -43,7 +43,7 @@ noncomputable def armExpB (v : V) (lo hi : ℕ) : List Stmt → Bool
   | [] => false
   | s :: ss => (match s with
       | .match_ _ (a :: as) => (a :: as).all fun b ↦ copyExpS v lo hi (spineE b)
-      | _ => false) || (Bridge.noRet [s] && armExpB v lo hi ss)
+      | _ => false) || (Res.noRet [s] && armExpB v lo hi ss)
 
 /-- **`v` is `g^e`, `lo ≤ e < hi`, on every returning path of `body`**: a constant of its spine, or `armExpB`. -/
 noncomputable def valExpB (body : List Stmt) (v : V) (lo hi : ℕ) : Bool :=
