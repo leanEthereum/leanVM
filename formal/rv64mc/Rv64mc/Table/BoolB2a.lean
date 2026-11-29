@@ -16,6 +16,8 @@
   * `subspaceAtB`, `subspaceAtW`: `Subspace::at` with no abort, budget `saBudget`.
   * `novelEvalB`, `novelEvalW`: `novel_eval` with no abort, budget `neBudget`.
   * `extRowB`, `extRowW`: `ext_row` with no abort, budget `erBudget`.
+  * `ringWeightB`, `ringWeightW`: `ring_weight` with no abort, budget `rwBudget`.
+  * `ringWeightEvaluateB`, `ringWeightEvaluateW`: `RingWeight::evaluate` with no abort, budget `rweBudget`.
 
   ## Main results
 
@@ -34,6 +36,8 @@ import Rv64mc.Proof.Whir.SubspaceNewB
 import Rv64mc.Proof.Whir.SubspaceAtB
 import Rv64mc.Proof.Whir.NovelEvalB
 import Rv64mc.Proof.Whir.ExtRowB
+import Rv64mc.Proof.Whir.RingWeightEvaluateB
+import Rv64mc.Table.CopyUseT
 import Rv64mc.Table.SumT6f
 
 namespace Rv64mc.Table.BoolB2a
@@ -219,6 +223,36 @@ theorem extRowW (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr 
       (Spec.Whir.SretOut Layouts.Vec.byteSize) :=
   ExtRowB.within (extRowB env hnext) fun hE => extRowB (env.lowerHeap hE) hnext
 
+theorem ringWeightB (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    RingWeightB.specB env (liftProg fns) Idx.Verifier.RingSwitch.RingWeight Needs.Verifier.RingSwitch.RingWeight :=
+  RingWeightB.total env _ _ _ Verifier.RingSwitch.RingWeight.tmpl_eq Verifier.RingSwitch.RingWeight.wf (by decide)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (BoolB1a.allocW env hnext)
+    (RuntimeT.handleError env) (CopyUseT.memcpy env) (FieldT.eMul env hd) (FieldT.eSquare env)
+    (RuntimeT.assertFailedUsizeUsize env)
+
+theorem ringWeightW (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    HoldsT env (liftProg fns) Idx.Verifier.RingSwitch.RingWeight Needs.Verifier.RingSwitch.RingWeight
+      (RingWeightB.PreB env)
+      (fun regs m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + RingWeightB.rwBudget regs m) :=
+  RingWeightB.within (ringWeightB env hd hnext) fun hE => ringWeightB (env.lowerHeap hE) hd hnext
+
+theorem ringWeightEvaluateB (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    RingWeightEvaluateB.specB env (liftProg fns) Idx.Verifier.RingSwitch.RingWeight.Evaluate
+      Needs.Verifier.RingSwitch.RingWeight.Evaluate :=
+  RingWeightEvaluateB.total env _ _ _ Verifier.RingSwitch.RingWeight.Evaluate.tmpl_eq
+    Verifier.RingSwitch.RingWeight.Evaluate.wf (by decide) (ringWeightB env hd hnext)
+
+theorem ringWeightEvaluateW (hd : FieldT.ClmulTable env)
+    (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr) :
+    HoldsT env (liftProg fns) Idx.Verifier.RingSwitch.RingWeight.Evaluate
+      Needs.Verifier.RingSwitch.RingWeight.Evaluate (RingWeightEvaluateB.PreB env)
+      (fun regs m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + RingWeightEvaluateB.rweBudget regs m) :=
+  RingWeightEvaluateB.within (ringWeightEvaluateB env hd hnext) fun hE =>
+    ringWeightEvaluateB (env.lowerHeap hE) hd hnext
+
 end Rv64mc.Table.BoolB2a
 
 /-- info: 'Rv64mc.Table.BoolB2a.whirQueriesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -300,3 +334,19 @@ end Rv64mc.Table.BoolB2a
 /-- info: 'Rv64mc.Table.BoolB2a.extRowW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2a.extRowW
+
+/-- info: 'Rv64mc.Table.BoolB2a.ringWeightB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.ringWeightB
+
+/-- info: 'Rv64mc.Table.BoolB2a.ringWeightW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.ringWeightW
+
+/-- info: 'Rv64mc.Table.BoolB2a.ringWeightEvaluateB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.ringWeightEvaluateB
+
+/-- info: 'Rv64mc.Table.BoolB2a.ringWeightEvaluateW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a.ringWeightEvaluateW
