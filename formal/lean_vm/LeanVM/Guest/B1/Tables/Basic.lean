@@ -36,7 +36,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- A function whose body is `pre ++ [ret vs]`, `pre` without `ret`: its relation is some
 valuation of its parameters satisfying `pre` and returning `vs`. -/
-theorem tb_rel_pre {P : Core.Program} {rd : Reader} {f : String} {fn : Fn} (hf : P.find? f = some fn)
+theorem tb_rel_pre {P : Core.Program} {rd : Reader} {f : FnId} {fn : Fn} (hf : P.find? f = some fn)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
     (hnr : Stmt.noRetList pre = true) (args rets : List E) :
     P.Rel rd f args rets ↔
@@ -158,7 +158,7 @@ theorem tb_holds_atom {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
 
 /-- One call of a body without `ret` holds. -/
 theorem tb_holds_call {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
-    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (f : String) (args rets : List V)
+    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (f : FnId) (args rets : List V)
     (heq : stmtsEqb [.call f args rets] ((pre.drop n).take 1) = true) :
     C f (args.map σ) (rets.map σ) := by
   have := tb_holds_slice hnr h n [.call f args rets] heq
@@ -166,7 +166,7 @@ theorem tb_holds_call {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
 
 /-- One conditional call of a body without `ret` holds. -/
 theorem tb_holds_callIf {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
-    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (c : V) (f : String) (args : List V)
+    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (c : V) (f : FnId) (args : List V)
     (heq : stmtsEqb [.callIf c f args] ((pre.drop n).take 1) = true) :
     IsInK (σ c) ∧ (σ c ≠ 0 → C f (args.map σ) []) := by
   have := tb_holds_slice hnr h n [.callIf c f args] heq
@@ -175,7 +175,7 @@ theorem tb_holds_callIf {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
 
 /-- One fused `match` of calls of a body without `ret` holds. -/
 theorem tb_holds_dispatch {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
-    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (x : V) (fs : List String)
+    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (x : V) (fs : List FnId)
     (args rets : List V)
     (heq : stmtsEqb [.dispatch x fs args rets] ((pre.drop n).take 1) = true) :
     ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧
@@ -267,7 +267,7 @@ end Blocks
 /-- **A `mul_range` loop, soundness**: if `f`'s relation at depth `d + 1` gives its body's meaning
 `B x` and the next call, then `f` holding at `g^k` gives `N = g^m` for some `m > k` and `B` at every
 `g^j`, `k ≤ j < m`. -/
-theorem tb_loop_sound {P : Core.Program} {rd : Reader} {f : String} {ps : List E} {N : E}
+theorem tb_loop_sound {P : Core.Program} {rd : Reader} {f : FnId} {ps : List E} {N : E}
     {B : E → Prop}
     (hstep : ∀ d x, P.relN rd (d + 1) f (x :: ps) [] →
       B x ∧ (x * gen + N ≠ 0 → P.relN rd d f (x * gen :: ps) []))

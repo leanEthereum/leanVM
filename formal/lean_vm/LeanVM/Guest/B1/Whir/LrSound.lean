@@ -76,14 +76,14 @@ def res1A (st : List Stmt × ℕ × ℕ × ℕ) : List Stmt :=
     osLd (7 + batchLen + 4) (7 + batchLen + 2) 1] ⧺ st.1 ⧺
     [osLd st.2.1 (7 + batchLen + 2) 2, osLd st.2.2.1 (7 + batchLen + 2) 3]
 
-theorem resLoop1Body_split (st : List Stmt × ℕ × ℕ × ℕ) (name : String) :
+theorem resLoop1Body_split (st : List Stmt × ℕ × ℕ × ℕ) (name : FnId) :
     resLoop1Body st name =
       (res1A st ++ osLoopTailA st.2.2.2) ⧺
         [.callIf (.n (st.2.2.2 + 2)) name (.n (st.2.2.2 + 4) :: (List.range (7 - 1)).map fun i ↦ .n (i + 1)),
           .ret []] := by
   simp only [resLoop1Body, res1A, osLoopTail_split, List.append_assoc]
 
-theorem lrLoop1Body_split (cols nhs hbits : ℕ) (name : String) :
+theorem lrLoop1Body_split (cols nhs hbits : ℕ) (name : FnId) :
     lrLoop1Body cols nhs hbits name =
       (lr1A cols nhs hbits ++ osLoopTailA (lr1St cols nhs hbits).2.2.2) ⧺
         [.callIf (.n ((lr1St cols nhs hbits).2.2.2 + 2)) name
@@ -164,7 +164,7 @@ theorem lrLoop1_step (cols nhs hbits : ℕ) {D : ℕ → E} {hsv : List E} (σ :
   rfl
 
 /-- **The batches' loop, soundly**: entered from `1` with the bound `g^n`, `0 < n < ord g`. -/
-theorem lrLoop1_sound {cols nhs hbits : ℕ} {name : String} (hl : FnIsP P name (osParams 7) (lrLoop1Body cols nhs hbits name))
+theorem lrLoop1_sound {cols nhs hbits : ℕ} {name : FnId} (hl : FnIsP P name (osParams 7) (lrLoop1Body cols nhs hbits name))
     {D : ℕ → E} {hsv : List E} {n : ℕ} (hn0 : 0 < n) (hn : n < ordG) (pos chain bd hs mu : E)
     (hR : LrRead rd cols nhs hbits bd hs D hsv)
     (hg : 1 + gen ^ n ≠ 0 → P.Rel rd name [1, gen ^ n, pos, chain, bd, hs, mu] []) :
@@ -194,7 +194,7 @@ def lr2A (cols nhs hbits : ℕ) : List Stmt :=
 /-- A rest's loop's body before its tail, its block `blk` (`resLoop2Body`). -/
 def res2A (blk : List Stmt) : List Stmt := [osMul 7 2 0, osMul 8 7 0, osMul 9 3 0, osLd 10 9 0] ⧺ blk
 
-theorem resLoop2Body_split (blk : List Stmt) (e : ℕ) (name : String) :
+theorem resLoop2Body_split (blk : List Stmt) (e : ℕ) (name : FnId) :
     resLoop2Body blk e name =
       (res2A blk ++ osLoopTailA e) ⧺
         [.callIf (.n (e + 2)) name (.n (e + 4) :: (List.range (7 - 1)).map fun i ↦ .n (i + 1)), .ret []] := by
@@ -210,7 +210,7 @@ theorem lr2A_eq (cols nhs hbits : ℕ) :
         osLd ((lr2Q cols nhs hbits).2.2.2 + 5) 8 3]) := by
   simp only [lr2A, res2A, List.append_assoc]
 
-theorem lrLoop2Body_split (cols nhs hbits : ℕ) (name : String) :
+theorem lrLoop2Body_split (cols nhs hbits : ℕ) (name : FnId) :
     lrLoop2Body cols nhs hbits name =
       (lr2A cols nhs hbits ++ osLoopTailA ((lr2Q cols nhs hbits).2.2.2 + 6)) ⧺
         [.callIf (.n ((lr2Q cols nhs hbits).2.2.2 + 6 + 2)) name
@@ -293,7 +293,7 @@ theorem lrLoop2_step (cols nhs hbits : ℕ) {D : ℕ → E} {hsv : List E} (σ :
     simp only [resStep]; rw [← e]; exact sb
 
 /-- **The rest's loop, soundly**: entered from `1` with the bound `g^n`, `0 < n < ord g`. -/
-theorem lrLoop2_sound {cols nhs hbits : ℕ} {name : String} (hl : FnIsP P name (osParams 7) (lrLoop2Body cols nhs hbits name))
+theorem lrLoop2_sound {cols nhs hbits : ℕ} {name : FnId} (hl : FnIsP P name (osParams 7) (lrLoop2Body cols nhs hbits name))
     {D : ℕ → E} {hsv : List E} {n : ℕ} (hn0 : 0 < n) (hn : n < ordG) (rest tail bd hs mu : E)
     (hR : LrRead rd cols nhs hbits bd hs D hsv)
     (hg : 1 + gen ^ n ≠ 0 → P.Rel rd name [1, gen ^ n, rest, tail, bd, hs, mu] []) :
@@ -346,7 +346,7 @@ theorem restChain {P H : E → E} {tail rest mu : E} {n : ℕ} {Pos : ℕ → E}
 /-! ## `level_residual` -/
 
 /-- `level_residual`'s body but its return. -/
-def lrBodyA (l1 l2 : String) : List Stmt :=
+def lrBodyA (l1 l2 : FnId) : List Stmt :=
   [osMul 6 4 5, osCst 7 (gw 1), osMul 8 6 7, osMul 9 8 8, .atom (.hint (.allocDyn (.n 10) (.n 9))),
     osCst 11 (word 0 0), osLd 11 10 0, osCst 12 (word 0 0), osLd 12 10 1] ⧺
     osLoopCallR l1 0 4 [0, 10, 1, 2, 3] 13 ⧺
@@ -357,26 +357,26 @@ def lrBodyA (l1 l2 : String) : List Stmt :=
       osLd (18 + osPowLen resBatch + 6) (18 + osPowLen resBatch + 5) 0,
       osLd (18 + osPowLen resBatch + 7) (18 + osPowLen resBatch + 5) 1]
 
-theorem lrBody_split (l1 l2 : String) :
+theorem lrBody_split (l1 l2 : FnId) :
     lrBody l1 l2 = lrBodyA l1 l2 ⧺
       [.ret [.n (18 + osPowLen resBatch + 6), .n (18 + osPowLen resBatch + 7)]] := by
   simp [lrBody, lrBodyA, resBodyA, List.append_assoc]
 
-theorem lrBodyA_flat (l1 l2 : String) : (lrBodyA l1 l2).all Stmt.flat = true := by
+theorem lrBodyA_flat (l1 l2 : FnId) : (lrBodyA l1 l2).all Stmt.flat = true := by
   simp [lrBodyA, osLoopCallR, Stmt.flat, osPowSteps_flat]
 
-theorem lrBodyA_eq (l1 l2 : String) :
+theorem lrBodyA_eq (l1 l2 : FnId) :
     lrBodyA l1 l2 = resBodyA (osCst 12 (word 0 0)) l1 l2 ⧺
       [osLd (18 + osPowLen resBatch + 7) (18 + osPowLen resBatch + 5) 1] := by
   simp [lrBodyA, resBodyA, List.append_assoc]
 
-theorem resBodyA_flat (z : Stmt) (hz : Stmt.flat z = true) (l1 l2 : String) : (resBodyA z l1 l2).all Stmt.flat = true := by
+theorem resBodyA_flat (z : Stmt) (hz : Stmt.flat z = true) (l1 l2 : FnId) : (resBodyA z l1 l2).all Stmt.flat = true := by
   simp only [resBodyA, List.all_append, List.all_cons, hz, Bool.true_and]
   simp [osLoopCallR, Stmt.flat, osPowSteps_flat]
 
 /-- The loop entry `osLoopCallR name 0 nv args k` holds at `σ nv = g^n`: the loop's relation at
 `[1, g^n] ++ args`, behind its guard. -/
-theorem osLoopCallR0_val {C : CallRel} {σ : Val} {name : String} {nv : ℕ} {n : ℕ} {args : List ℕ} {k : ℕ}
+theorem osLoopCallR0_val {C : CallRel} {σ : Val} {name : FnId} {nv : ℕ} {n : ℕ} {args : List ℕ} {k : ℕ}
     (hn : σ (.n nv) = gen ^ n) (h : AllOk C rd σ (osLoopCallR name 0 nv args k)) :
     1 + gen ^ n ≠ 0 → C name (1 :: gen ^ n :: args.map (σ ∘ V.n)) [] := by
   simp only [osLoopCallR, allOk_cons, allOk_nil, and_true, osCst, osAdd, StmtOk, List.map_cons,
@@ -391,7 +391,7 @@ theorem osLoopCallR0_val {C : CallRel} {σ : Val} {name : String} {nv : ℕ} {n 
 /-- **`resBodyA`, soundly**: at `g^(q / resBatch)`, `g^(q % resBatch)` (values `4, 5`), its loops advancing the
 state by `F` (`hl1`, `hl2`) over the `q` positions at value `0`, from `0` and value `12`: the first value returned,
 `σ (k + 6)`, and the second at cell `1` of `σ (k + 5)`. -/
-theorem resBody_sound {z : Stmt} {l1 l2 : String} {F : E × E → E → E × E} {σ : Val} {q : ℕ} {Pos : ℕ → E}
+theorem resBody_sound {z : Stmt} {l1 l2 : FnId} {F : E × E → E → E × E} {σ : Val} {q : ℕ} {Pos : ℕ → E}
     (hq8 : resBatch ≤ q) (hqo : q < ordG)
     (h4 : σ (.n 4) = gen ^ (q / resBatch)) (h5 : σ (.n 5) = gen ^ (q % resBatch))
     (hPos : ∀ i < q, LoadHolds rd (σ (.n 0)) i (Pos i))
@@ -453,7 +453,7 @@ theorem resBody_sound {z : Stmt} {l1 l2 : String} {F : E × E → E → E × E} 
 /-- **`level_residual`, soundly**: a call of a specialization whose body is `lrBody l1 l2` and
 whose loops are the templates, at `g^(q / resBatch)`, `g^(q % resBatch)`, establishes
 `MeaningLevelResidual`. -/
-theorem lr_sound {name l1 l2 : String} {q cols nhs hbits : ℕ}
+theorem lr_sound {name l1 l2 : FnId} {q cols nhs hbits : ℕ}
     (hf : FnIsP P name (osParams 6) (lrBody l1 l2))
     (hl1 : FnIsP P l1 (osParams 7) (lrLoop1Body cols nhs hbits l1))
     (hl2 : FnIsP P l2 (osParams 7) (lrLoop2Body cols nhs hbits l2))

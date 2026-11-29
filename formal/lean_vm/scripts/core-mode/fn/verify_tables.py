@@ -345,7 +345,8 @@ def count_walk(C, k, n):
 
 
 def count_words_by_name(g):
-    """`vtPairs` (`Count/Words.lean`): its callees, directly or not, but those `Count/VsWords` bounds apart."""
+    """`vtPairs` (`Count/Words.lean`): its callees (by index, `FnId`), directly or not, but those `Count/VsWords`
+    bounds apart."""
     import vscount, ratio
     L, Lopt = vscount.L, vscount.Lopt
     VT_APART = [f for f in [L('verify_tables_loop0'), Lopt('verify_tables_loop1'), L('shared_selector_tables_loop0'),
@@ -354,7 +355,7 @@ def count_words_by_name(g):
     vt = sorted(g.closure([n]) - {n} - set(VT_APART))
     return ('/-- `verify_tables`\' callees, directly or not, with their core indices, but those\n'
             '`Count/VsWords` bounds apart (`VT_APART`). -/\n'
-            + ratio.wrap('def vtPairs : List (String × ℕ) := [', ['("%s", %d)' % (m, g.by[m]) for m in vt]) + '\n')
+            + ratio.wrap('def vtPairs : List (FnId × ℕ) := [', ['(%s, %d)' % (fnrules.fn_ids([m])[1:-1], g.by[m]) for m in vt]) + '\n')
 
 
 def count_parts(g, OPS):

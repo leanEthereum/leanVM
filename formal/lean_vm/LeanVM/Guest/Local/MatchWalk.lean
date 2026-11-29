@@ -245,7 +245,7 @@ of an arm's context landing at an arm's chain jump, inside the block, and no arm
 section Transfer
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {code : List OffsetInstruction} {entry Kb i : ℕ} {P : Spots}
-  {Prog : Program} {cert : String → Cert} {A : String → K → List E → List E → Prop}
+  {Prog : Program} {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop}
 
 /-- **A `match`'s transfer**: the run goes straight to its anchor, or is at a chain jump into it,
 and jumps through the table into the arm its selector picks; unchained, an arm's landing or finish

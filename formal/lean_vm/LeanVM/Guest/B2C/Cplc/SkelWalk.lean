@@ -912,9 +912,9 @@ theorem body_ret (H : RunH L X f j fp σ es vs kfps hdr ck) (F : ForceH L X j fp
     swap
     · rw [hwA] at hwb; cases hwb
     rw [hwA] at hwb
-    have e2 : walk σ [Stmt.callIf cv (coreOf j).name (tailArgs (coreOf j)), .ret []] =
-        .ret [Ev.inK cv, if σ cv = 0 then Ev.skip (coreOf j).name (tailArgs (coreOf j))
-          else Ev.call (coreOf j).name (tailArgs (coreOf j)) []] [] := rfl
+    have e2 : walk σ [Stmt.callIf cv (coreOf j).id (tailArgs (coreOf j)), .ret []] =
+        .ret [Ev.inK cv, if σ cv = 0 then Ev.skip (coreOf j).id (tailArgs (coreOf j))
+          else Ev.call (coreOf j).id (tailArgs (coreOf j)) []] [] := rfl
     rw [e2] at hwb
     simp only [Out.seq, Out.pre, Out.ret.injEq] at hwb
     obtain ⟨rfl, rfl⟩ := hwb
@@ -940,8 +940,8 @@ theorem body_ret (H : RunH L X f j fp σ es vs kfps hdr ck) (F : ForceH L X j fp
       rw [← (exitAt_spec hx).2.1, hsel] at hin
       have hsn : mid.si < X.D.T.nseg := by rw [hst2] at hsi; simp only at hsi; omega
       have hcin := inFr_mem hin _ List.mem_cons_self
-      have hn : (calls (eA ++ [Ev.inK cv, if σ cv = 0 then Ev.skip (coreOf j).name (tailArgs (coreOf j))
-          else Ev.call (coreOf j).name (tailArgs (coreOf j)) []])).length = (calls eA).length + 1 := by
+      have hn : (calls (eA ++ [Ev.inK cv, if σ cv = 0 then Ev.skip (coreOf j).id (tailArgs (coreOf j))
+          else Ev.call (coreOf j).id (tailArgs (coreOf j)) []])).length = (calls eA).length + 1 := by
         by_cases h0 : σ cv = 0 <;> simp only [h0, ↓reduceIte, calls, List.filterMap_append, List.length_append] <;> rfl
       obtain ⟨hz, hnz⟩ := tail_run H h1 hk hT hsn hcin (rest := []) (by simp) hp
       have hb' : ∀ n op, cnt X.pmax op + costW X.acs σ A op + kSum ck n op ≤

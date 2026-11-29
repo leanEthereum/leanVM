@@ -37,7 +37,7 @@ variable {rd : Reader}
 
 /-! ## Blocks off bodies -/
 
-theorem splitLoopF_append {c : V} {f : String} {args : List V} :
+theorem splitLoopF_append {c : V} {f : FnId} {args : List V} :
     ∀ pre : List Stmt, pre.all Stmt.flat = true →
       splitLoopF (pre ⧺ [.callIf c f args, .ret []]) = some (pre, c, f, args)
   | [], _ => rfl
@@ -56,18 +56,18 @@ theorem splitLoopF_append {c : V} {f : String} {args : List V} :
       ite_pos' h.1, ih]
     rfl
 
-theorem loopPre_of_body {fn : Fn} {pre : List Stmt} {c : V} {f : String} {args : List V}
+theorem loopPre_of_body {fn : Fn} {pre : List Stmt} {c : V} {f : FnId} {args : List V}
     (h : fn.body = pre ⧺ [.callIf c f args, .ret []]) (hf : pre.all Stmt.flat = true) :
     loopPre fn = pre := by
   simp [loopPre, h, splitLoopF_append pre hf]
 
-theorem find_blobL : coreProgram.find? name% «da_verify_loop0» = some (coreProgram.getD
+theorem find_blobL : coreProgram.find? fn_idx% «da_verify_loop0» = some (coreProgram.getD
     idx% «da_verify_loop0» default) :=
-  find_of_idx dv_loops_idx.1
+  dv_loops_idx.1
 
-theorem find_padL : coreProgram.find? name% «da_pad_loop0» = some (coreProgram.getD
+theorem find_padL : coreProgram.find? fn_idx% «da_pad_loop0» = some (coreProgram.getD
     idx% «da_pad_loop0» default) :=
-  find_of_idx dv_loops_idx.2
+  dv_loops_idx.2
 
 /-! ## The blocks -/
 

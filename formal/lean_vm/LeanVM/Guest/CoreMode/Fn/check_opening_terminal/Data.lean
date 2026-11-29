@@ -42,23 +42,23 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 /-- **Its exponent facts**: `tau_keccak_g`, `kappa_base`'s words (`[1, g^log_mem, g^τ_0, …]`) and `gmv = g^sl`,
 `sl ≤ 30` (`Res.TermFront`). -/
-def expFacts : List (String × ℕ × Option ℕ × ℕ) :=
-  [(name% «check_opening_terminal», param% check_opening_terminal "tau_keccak_g", none, 31),
-    (name% «check_opening_terminal», param% check_opening_terminal "kappa_base", some 0, 1)] ++
+def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
+  [(fn_idx% «check_opening_terminal», param% check_opening_terminal "tau_keccak_g", none, 31),
+    (fn_idx% «check_opening_terminal», param% check_opening_terminal "kappa_base", some 0, 1)] ++
   ((List.range 7).map fun k ↦
-    (name% «check_opening_terminal», param% check_opening_terminal "kappa_base", some (k + 1), 31)) ++
-  [(name% «check_opening_terminal», param% check_opening_terminal "gmv", none, 31)]
+    (fn_idx% «check_opening_terminal», param% check_opening_terminal "kappa_base", some (k + 1), 31)) ++
+  [(fn_idx% «check_opening_terminal», param% check_opening_terminal "gmv", none, 31)]
 
 /-- **Its dimension facts**: the pooled claims' `kappa_base` sources and adjustments, the bus's against `g_bus_mu`, the
 tables' against `g_zc_n` (`Res.busPairs`, `Res.tabPairs`). -/
-def dimFacts : List (String × ℕ × ℕ × List (ℕ × ℕ)) :=
-  [(name% «check_opening_terminal», param% check_opening_terminal "kappa_base",
+def dimFacts : List (FnId × ℕ × ℕ × List (ℕ × ℕ)) :=
+  [(fn_idx% «check_opening_terminal», param% check_opening_terminal "kappa_base",
       param% check_opening_terminal "g_bus_mu", Res.busPairs),
-    (name% «check_opening_terminal», param% check_opening_terminal "kappa_base",
+    (fn_idx% «check_opening_terminal», param% check_opening_terminal "kappa_base",
       param% check_opening_terminal "g_zc_n", Res.tabPairs)]
 
 /-- **Its caller** (`Res.callersG`): `verify_sub`. -/
-def stCallers : List (String × String) := [(name% «check_opening_terminal», name% «verify_sub»)]
+def stCallers : List (FnId × FnId) := [(fn_idx% «check_opening_terminal», fn_idx% «verify_sub»)]
 
 end
 

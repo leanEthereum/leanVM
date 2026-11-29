@@ -39,7 +39,7 @@ def Ev.hintAddrs (σ : Val) : Ev → List K
 /-- The words a path's hints write to the heap. -/
 def heapHintAddrs (σ : Val) (es : List Ev) : List K := es.flatMap (Ev.hintAddrs σ)
 
-variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ)
+variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 mutual
 /-- **Heap hints in a region**: every heap word a hint of an instance of `t` placed from `p` writes
@@ -70,7 +70,7 @@ noncomputable def hintWords (H : Inst → ℕ → E × E) (hdr : E × E) (T : Tr
 
 variable {P fs cert}
 
-theorem hintsIn_node {R : ℕ → Prop} {p : ℕ × ℕ} {f : String} {σ : Val} {bufs : List ℕ}
+theorem hintsIn_node {R : ℕ → Prop} {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} :
     (Tree.node f σ bufs kids).HintsIn P fs cert R p ↔
       (∀ A ∈ heapHintAddrs σ ((Tree.node f σ bufs kids).events P), ∃ i, A = addressOfIndex i ∧
@@ -79,7 +79,7 @@ theorem hintsIn_node {R : ℕ → Prop} {p : ℕ × ℕ} {f : String} {σ : Val}
         (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) kids := by
   rw [Tree.HintsIn]
 
-theorem hintsIn_phantom {R : ℕ → Prop} {p : ℕ × ℕ} {f : String} {σ : Val} :
+theorem hintsIn_phantom {R : ℕ → Prop} {p : ℕ × ℕ} {f : FnId} {σ : Val} :
     (Tree.phantom f σ).HintsIn P fs cert R p := by
   rw [Tree.HintsIn]; trivial
 

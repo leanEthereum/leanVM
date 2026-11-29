@@ -12,6 +12,7 @@ public import LeanVM.Guest.CheckStatic
 public import LeanVM.Guest.Value.Tower
 public import LeanVM.Guest.Memory.HonestX
 import Mathlib.Data.List.GetD
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The frame an instance runs on
@@ -130,7 +131,7 @@ theorem cellJ_mem {j : ℕ} {v : V} (h : 2 ≤ cellJ j v) : cellJ j v ∈ (certO
   · rw [List.getD_eq_default _ _ (by omega)] at h; omega
 
 /-- A node instance's path: its events and returned values. -/
-theorem node_path {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ}
+theorem node_path {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) :
     I.t.events coreProgram = es ∧ pathRets I.t = vs := by
@@ -159,7 +160,7 @@ variable {j : ℕ} {G : Glob} {fc : CompiledFunction} {main : Bool}
 /-- **Every candidate at a value's cell carries its word.** -/
 theorem cand_val (hS : ShareOk j) (hC : ChainApart j)
     (hchk : StaticOk (coreOf j) (certOf j))
-    {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) {Ψ : ℕ → E}
     (hΨ : ∀ u ∈ namedOf (coreOf j).params es vs, 2 ≤ cellJ j u → σ u = Ψ (cellJ j u))
@@ -242,7 +243,7 @@ theorem read_valL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
     (hchk : StaticOk (coreOf j) (certOf j))
-    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (he : ∀ e ∈ es, e.Holds rd σ)
     {v : V} (hv : v ∈ namedOf (coreOf j).params es vs) (h2 : 2 ≤ cellJ j v) (hn : cellJ j v < fsN j) :
@@ -269,7 +270,7 @@ section Others
 variable {j : ℕ} {G : Glob} {fc : CompiledFunction} {main : Bool}
 
 /-- The run value at a fixed cell is a named value of the path at it. -/
-theorem run_named {f : String} {σ : Val} (hj : idxOf f = some j) {es : List Ev} {vs : List V}
+theorem run_named {f : FnId} {σ : Val} (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (FS : FnStatic j) {x : ℕ × E} (hx : x ∈ runsE f σ es) :
     ∃ u ∈ namedOf (coreOf j).params es vs, cellJ j u = x.1 ∧ x.2 = σ u := by
   obtain ⟨i, rfl, -, -, -, -, -, hcert, -⟩ := fn_of_idx hj
@@ -294,7 +295,7 @@ theorem read_statL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
     (hchk : StaticOk (coreOf j) (certOf j))
-    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (he : ∀ e ∈ es, e.Holds rd σ)
     {q : ℕ × PC} (hq : q ∈ (plumbOf j).stat) (h2 : 2 ≤ q.1) (hn : q.1 < fsN j) :
@@ -361,7 +362,7 @@ theorem read_tmpL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
     (hchk : StaticOk (coreOf j) (certOf j))
-    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) {t : V} (htm : t ∈ coreProgram.temps f)
     (h2 : 2 ≤ cellJ j t) (hn : cellJ j t < fsN j) :
@@ -428,7 +429,7 @@ theorem read_armL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
     (hchk : StaticOk (coreOf j) (certOf j))
-    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs)
     {a : ℕ × ℕ × ℕ} (ha : a ∈ (plumbOf j).arms) (h2 : 2 ≤ a.2.1) (hn : a.2.1 < fsN j) :
@@ -486,7 +487,7 @@ theorem read_chainL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
     (hchk : StaticOk (coreOf j) (certOf j))
-    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs)
     {ch : ℕ × ℕ × List ℕ × ℕ × ℕ} (hch : ch ∈ (plumbOf j).chains) {k t : ℕ} (hkt : ch.2.2.1[k]? = some t)
@@ -551,7 +552,7 @@ theorem read_argsL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
     (hchk : StaticOk (coreOf j) (certOf j))
-    {J : Inst} (hJ : J ∈ honestInsts coreProgram fs H hdr T) {g : String} (hj : idxOf g = some j)
+    {J : Inst} (hJ : J ∈ honestInsts coreProgram fs H hdr T) {g : FnId} (hj : idxOf g = some j)
     (hgood : (∃ σ bufs kids es vs, J.t = .node g σ bufs kids ∧
       walk σ (coreOf j).body = .ret es vs ∧ ∀ e ∈ es, e.Holds rd σ) ∨ ∃ σ, J.t = .phantom g σ)
     (k : ℕ) (hk : k < (coreOf j).params.length) :
@@ -598,7 +599,7 @@ theorem read_selfL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
     (hchk : StaticOk (coreOf j) (certOf j))
-    {J : Inst} (hJ : J ∈ honestInsts coreProgram fs H hdr T) {g : String} (hj : idxOf g = some j)
+    {J : Inst} (hJ : J ∈ honestInsts coreProgram fs H hdr T) {g : FnId} (hj : idxOf g = some j)
     (hgood : (∃ σ bufs kids es vs, J.t = .node g σ bufs kids ∧
       walk σ (coreOf j).body = .ret es vs ∧ ∀ e ∈ es, e.Holds rd σ) ∨ ∃ σ, J.t = .phantom g σ)
     {o : ℕ} (ho : o ∈ (certOf j).facts.env.map Prod.fst) :
@@ -645,7 +646,7 @@ theorem kidsValid_length {rd : Reader} {σ : Val} : ∀ {cs : List Call} {ks : L
   | _ :: _, [], h => h.elim
 
 /-- A node instance valid on a reader, along its function's path. -/
-theorem node_valid {rd : Reader} {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem node_valid {rd : Reader} {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) (hg : I.Good coreProgram rd) :
     ∃ es vs, walk σ (coreOf j).body = .ret es vs ∧ (∀ e ∈ es, e.Holds rd σ) ∧
       Tree.KidsValid coreProgram rd σ (calls es) kids := by
@@ -659,7 +660,7 @@ theorem node_valid {rd : Reader} {I : Inst} {f : String} {σ : Val} {bufs : List
 
 /-- **One callee frame per call.** -/
 theorem frame_len {hdr : E × E} {T : Tree} {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T)
-    {rd : Reader} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
+    {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
     {es : List Ev} (hk : Tree.KidsValid coreProgram rd σ (calls es) kids) :
     I.kidFps.length = (calls es).length := by
   rw [honest_kidFps hI, List.length_map, length_kidPos, List.length_map, ht]
@@ -668,7 +669,7 @@ theorem frame_len {hdr : E × E} {T : Tree} {I : Inst} (hI : I ∈ honestInsts c
 /-- **The frame addresses** are the runs' addresses in the frame. -/
 theorem frame_addr {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
     (h : HonestAt coreProgram fs H C hdr T cert rd args rets) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) :
     ∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (I.fp + cellJ j q.2)) := by
@@ -679,7 +680,7 @@ theorem frame_addr {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
 
 /-- **A loop's last callee frame** is right after its own. -/
 theorem frame_tail {hdr : E × E} {T : Tree} {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
     (hj : idxOf f = some j) (hl : (coreOf j).loop = true) {kfp : ℕ} (hk : I.kidFps.getLast? = some kfp) :
     kfp = I.fp + fsN j := by
   obtain ⟨i, rfl, hi, -, hf, hc, hfs, -⟩ := fn_of_idx hj
@@ -743,7 +744,7 @@ def SitesApart (j : ℕ) (es : List Ev) : Prop :=
 /-- Every candidate at a cell of a call's site, other than that site's, is ruled out. -/
 theorem cand_site (hS : ShareOk j) (hC : ChainApart j)
     (hchk : StaticOk (coreOf j) (certOf j))
-    {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) {o : ℕ} (ho : o ∈ siteCells (plumbOf j)) (h2 : 2 ≤ o)
     {x : ℕ × E} (hx : x ∈ nodeE j f σ I) (hxc : x.1 = o) : x ∈ siteE j I es := by
@@ -872,11 +873,11 @@ theorem instsKids_hdrK {I : Inst} (hI : ∀ i, KHdr (H I i)) :
         · exact hk
       · exact instsKids_hdrK hI ks ps (i + 1) J hJ
 
-theorem main_not_loop : coreProgram.loop "main" = false := by decide +kernel
+theorem main_not_loop : coreProgram.loop fn_idx% «main» = false := by decide +kernel
 
 /-- **Every instance but `main`'s returns to registers of `K`.** -/
-theorem honest_hdrK {hdr : E × E} {T : Tree} (hT : T.name = "main") {J : Inst}
-    (hJ : J ∈ honestInsts coreProgram fs H hdr T) (hn : J.t.name ≠ "main") : KHdr J.hdr := by
+theorem honest_hdrK {hdr : E × E} {T : Tree} (hT : T.name = fn_idx% «main») {J : Inst}
+    (hJ : J ∈ honestInsts coreProgram fs H hdr T) (hn : J.t.name ≠ fn_idx% «main») : KHdr J.hdr := by
   unfold honestInsts at hJ
   cases T with
   | phantom f σ =>
@@ -917,7 +918,7 @@ theorem kidsValid_at {rd : Reader} {σ : Val} : ∀ {cs : List Call} {ks : List 
 /-- **The `i`-th callee of a path**: an instance at the `i`-th callee frame, with the header
 `H I i`, valid if the call is taken, else a phantom with the arguments. -/
 theorem kid_inst {hdr : E × E} {T : Tree} {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T)
-    {rd : Reader} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
+    {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
     {es : List Ev} (hk : Tree.KidsValid coreProgram rd σ (calls es) kids) {i : ℕ} {c : Call} {kfp : ℕ}
     (hc : (calls es)[i]? = some c) (hp : I.kidFps[i]? = some kfp) :
     ∃ J ∈ honestInsts coreProgram fs H hdr T, J.fp = kfp ∧ J.hdr = H I i ∧ J.t.name = c.f ∧

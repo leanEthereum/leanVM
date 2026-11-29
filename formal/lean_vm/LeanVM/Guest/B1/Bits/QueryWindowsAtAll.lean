@@ -26,7 +26,7 @@ open LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Every deployed specialization, placed and exact.** -/
-theorem qwDecodeAtDE_holds {fs : String → ℕ} {cert : String → V → ℕ} (hfit : Lift.RunsFit fs cert)
+theorem qwDecodeAtDE_holds {fs : FnId → ℕ} {cert : FnId → V → ℕ} (hfit : Lift.RunsFit fs cert)
     (hcons : RunsConsec cert) {k : ℕ} (hk : 7 ≤ k) :
     ∀ p ∈ queryWindowsShapes, QwDecodeAtDE fs cert k p.2.1 p.2.2 p.1 :=
   fun p hp ↦ qwDecodeAtDE_of hfit hcons (qwShape_all p hp) (queryWindows_data p hp) hk

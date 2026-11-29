@@ -277,7 +277,7 @@ open LeanVM.Guest.Memory
 
 variable {σ : Val}
 
-theorem pick_atoms {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ) {a : Core.Atom},
+theorem pick_atoms {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {a : Core.Atom},
     Ev.atom a ∉ (pick σ x args rets j fs).evs
   | [], _, _, h => by simp [pick, Out.evs] at h
   | f :: fs, j, a, h => by

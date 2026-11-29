@@ -3,7 +3,7 @@
 
   `verify_bus_gkr`'s and `verify_tables`' largest bounds at `vsWords` (`Count/VbgMax`'s `vbgMaxV`, `Count/VtMax`'s
   `vtMaxV`, tied here to their count modules' words: `vbgWordsMax_eq`, `vtWordsMax_eq`), `verify_keccak`'s and the
-  terminal's bounds, written out by the kernel (`kernel_lit`) through the search tree's lookups (`Count.Fast`), so
+  terminal's bounds, written out by the kernel (`kernel_lit`) through the lookups by index (`Count.Fast`), so
   that no number here changes with the guest.
 -/
 
@@ -39,7 +39,7 @@ kernel_lit vkBoundV : ℕ := B1.VerifySub.vkBound
 
 theorem vkBound_eq : B1.VerifySub.vkBound = vkBoundV := vkBoundV_eq
 
-/-- The terminal's bound, at the search tree's lookups. -/
+/-- The terminal's bound, at the lookups by index. -/
 kernel_lit termBoundV : ℕ :=
   B1.VerifySub.termBound fsFast vsWords.Beqc vsWords.K15 vsWords.Bcs vsWords.Brs
 

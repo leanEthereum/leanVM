@@ -14,7 +14,7 @@ import LeanVM.Guest.Data.ValNames.«verify_keccak»
 # The frames
 
 `calls_match`: on the layout, the eighteen frames the body sets up are the callees `D.kids` at
-the frame pointers `fps`: their names, whether entered, their arguments, and their returns are
+the frame pointers `fps`: their ids, whether entered, their arguments, and their returns are
 what the callees return.
 -/
 
@@ -30,7 +30,7 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 namespace VkData
 
-variable {D : VkData} {rd : Reader} {B curE chiE olE zvE slE tbE stE : ℕ} {fs : String → ℕ}
+variable {D : VkData} {rd : Reader} {B curE chiE olE zvE slE tbE stE : ℕ} {fs : FnId → ℕ}
   {fps : List ℕ}
 
 theorem gen_ne (h : D.Ok) : 1 + gen ^ (D.τ - 4) ≠ 0 :=

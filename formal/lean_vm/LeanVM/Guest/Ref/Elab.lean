@@ -98,7 +98,7 @@ private partial def decStmt (e : Expr) : MetaM Stmt := do
 def decFn (n : Name) : MetaM Fn := do
   let some v := (← getEnv).find? n |>.bind (·.value?) | throwError "decFn: {n}"
   match v.getAppFnArgs with
-  | (``Fn.mk, #[.lit (.strVal s), ps, b]) => return ⟨s, ← decList decV ps, ← decList decStmt b⟩
+  | (``Fn.mk, #[f, ps, b]) => return ⟨← decNat f, ← decList decV ps, ← decList decStmt b⟩
   | _ => throwError "decFn: {v.getAppFn}"
 
 /-- The term of a word, by its limbs. -/

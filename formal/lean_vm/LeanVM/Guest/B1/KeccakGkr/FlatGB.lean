@@ -30,17 +30,17 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- The entered calls are complete within their bounds `Bs` (in order), at every prefix of frame
 pointers. -/
-def KidsGB (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) : List KidG → List ℕ → Prop
+def KidsGB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) : List KidG → List ℕ → Prop
   | k :: ks, Bs => (k.taken = true → ∀ ps, CompleteAtFB fs cert κ k.f (fun p => k.Lin (ps ++ [p]))
       (k.args ps) (fun p => k.Out (ps ++ [p])) (Bs.headD 0)) ∧ KidsGB fs cert κ ks Bs.tail
   | [], _ => True
 
 /-- The callees' words: an entered call's bound, a skipped call's frame. -/
-def kidsGBound (fs : String → ℕ) : List KidG → List ℕ → ℕ
+def kidsGBound (fs : FnId → ℕ) : List KidG → List ℕ → ℕ
   | k :: ks, Bs => (if k.taken then Bs.headD 0 else fs (tailKey k.f)) + kidsGBound fs ks Bs.tail
   | [], _ => 0
 
@@ -126,7 +126,7 @@ theorem kidsFromIn_of_kidsGB (κ : ℕ) : ∀ (pre : List ℕ) (ks : List KidG) 
 
 /-- **A flat function complete within `fs f + sizes.sum + NB` words**: the callees within `Bs`, their
 words (`kidsGBound`) at most `NB` at every frame pointer. -/
-theorem completeAt_flatGB {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem completeAt_flatGB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args rets : List E)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
     (hst : pre.all Stmt.flat = true) (haddrs : pre.filterMap Main.Stmt.addrS = [])

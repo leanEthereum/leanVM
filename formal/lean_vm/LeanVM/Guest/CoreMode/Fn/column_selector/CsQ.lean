@@ -13,6 +13,7 @@ public import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `column_selector`'s arguments
@@ -79,26 +80,26 @@ theorem walk_flat_disp {σ : Val} {vs vs' : List V} : ∀ {pre : List Stmt} {es 
 theorem term_dispSmall : termPre.all dispSmall = true := by decide +kernel
 
 /-- The other calls of the terminal name no selector. -/
-theorem term_other_names : ([(none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")], []),
-      (none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")], []),
-      (some (.n (val% «check_opening_terminal» "s9#1")), name% «check_opening_terminal_loop0», [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")], []),
-      (none, "selector_tables", [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")], [.n (val% «check_opening_terminal» "sel_eq")])] ++
-    [(none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "out_eq_chain"), .n (val% «check_opening_terminal» "s24#0"), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "s24#2")], []),
-      (none, "ring_switch_weight", [.n (val% «check_opening_terminal» "rs_weight~2"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "rs_weight~4")], [.n (val% «check_opening_terminal» "rs_weight")]),
-      (none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "s28#0"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
-        List (Option V × String × List V × List V)).all
-      (fun t ↦ (List.range 31).all fun κ ↦ t.2.1 != Tables.lName "column_selector" κ) = true := by
+theorem term_other_names : ([(none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")], []),
+      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")], []),
+      (some (.n (val% «check_opening_terminal» "s9#1")), fn_idx% «check_opening_terminal_loop0», [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")], []),
+      (none, fn_idx% «selector_tables», [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")], [.n (val% «check_opening_terminal» "sel_eq")])] ++
+    [(none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "out_eq_chain"), .n (val% «check_opening_terminal» "s24#0"), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "s24#2")], []),
+      (none, fn_idx% «ring_switch_weight», [.n (val% «check_opening_terminal» "rs_weight~2"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "rs_weight~4")], [.n (val% «check_opening_terminal» "rs_weight")]),
+      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "s28#0"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
+        List (Option V × FnId × List V × List V)).all
+      (fun t ↦ (List.range 31).all fun κ ↦ t.2.1 != Tables.lName B1.columnSelectorS κ) = true := by
   decide +kernel
 
-theorem main_not_cs : (List.range 31).all (fun κ ↦ "main" != Tables.lName "column_selector" κ) = true := by
+theorem main_not_cs : (List.range 31).all (fun κ ↦ fn_idx% «main» != Tables.lName B1.columnSelectorS κ) = true := by
   decide +kernel
 
 theorem lName_cs_inj : (List.range 31).all (fun a ↦ (List.range 31).all fun b ↦
-    Tables.lName "column_selector" a != Tables.lName "column_selector" b || a == b) = true := by
+    Tables.lName B1.columnSelectorS a != Tables.lName B1.columnSelectorS b || a == b) = true := by
   decide +kernel
 
 theorem cs_not_loop {κ : ℕ} (hκ : κ < 31) {fn : Fn}
-    (hf : coreProgram.find? (Tables.lName "column_selector" κ) = some fn) : fn.loop = false := by
+    (hf : coreProgram.find? (Tables.lName B1.columnSelectorS κ) = some fn) : fn.loop = false := by
   obtain ⟨fn', hf', -, hb⟩ := Tables.csFound hκ
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   simp [Core.Fn.loop, hb, List.reverse_append]
@@ -132,12 +133,12 @@ theorem csQ_step (hr : r.Ok) :
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   -- the caller is the terminal
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
-    (Tables.lName "column_selector" κ, name% «check_opening_terminal»)
+    (Tables.lName B1.columnSelectorS κ, fn_idx% «check_opening_terminal»)
     (CoreMode.FnReg.stCallers_of_column_selector _ (List.mem_map.mpr ⟨κ, List.mem_range.mpr hκ, rfl⟩))
   have hnI := Da.fn_name_of_find hfI
   rw [hcf, hf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
-  have hct : fI = name% «check_opening_terminal» := by
+  have hct : fI = fn_idx% «check_opening_terminal» := by
     rcases hcal with h | ⟨h, hl⟩
     · rw [← hnI, h]
     · exfalso
@@ -154,7 +155,7 @@ theorem csQ_step (hr : r.Ok) :
   obtain ⟨rfl, -⟩ := Out.ret.inj hw
   rw [(flat_parts σI termPre VerifySub.term_flat).2.2.2.1, VerifySub.term_callSF] at hc
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc
-  have htf : t.2.1 = Tables.lName "column_selector" κ := by
+  have htf : t.2.1 = Tables.lName B1.columnSelectorS κ := by
     have : (Memory.mkCall σI t).f = t.2.1 := by rcases t with ⟨_ | _, _, _, _⟩ <;> rfl
     rw [← this, hcf, hf]
   rcases List.mem_append.mp ht with ht | ht
@@ -246,7 +247,7 @@ theorem csQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.h
   intro f σ bufs kids hJt κ hκ hf
   have hn := hm _ _ _ _ hJt
   subst hn
-  have hmain : "main" ≠ Tables.lName "column_selector" κ := by
+  have hmain : fn_idx% «main» ≠ Tables.lName B1.columnSelectorS κ := by
     have := List.all_eq_true.mp main_not_cs κ (List.mem_range.mpr hκ)
     simpa using this
   exact absurd hf hmain

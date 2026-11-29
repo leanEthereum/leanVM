@@ -639,7 +639,7 @@ theorem vbg_body_of {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {cap0 
       trivial, l391, ?_, l392, ?_, l393, ?_, fun k hk => (rC k hk).2, q399, q400⟩
     · rw [a388, c387, word_one, e6]
       exact isInK_add tb_isInK_one (gen_pow_isInK _)
-    · show coreProgram.Rel rd name% «verify_bus_gkr_loop0» (List.map σ [.n (val% «verify_bus_gkr» "s36#2"), .n (val% «verify_bus_gkr» "g_bus_mu"), .n (val% «verify_bus_gkr» "zeta"),
+    · show coreProgram.Rel rd fn_idx% «verify_bus_gkr_loop0» (List.map σ [.n (val% «verify_bus_gkr» "s36#2"), .n (val% «verify_bus_gkr» "g_bus_mu"), .n (val% «verify_bus_gkr» "zeta"),
         .n (val% «verify_bus_gkr» "final_point_row")]) []
       simp only [List.map_cons, List.map_nil]
       rw [c389, word_one, e6, e7, e386]

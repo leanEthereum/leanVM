@@ -101,9 +101,9 @@ theorem selfRun_spec (X : SX) : ∀ (fuel k0 : ℕ), selfRun X fuel k0 = true �
     · rw [hz, Bool.cond_true] at h
       exact absurd (ptBelow_sound h (show 256 * k0 ≤ 256 * k by omega)) h0
 
-/-- A callee the function sees, entered at `e`, is the guest's function of that name. -/
+/-- A callee the function sees, entered at `e`, is the guest's function of that index. -/
 theorem calleeSig_spec {X : SX} {j : ℕ} (hp : Pins X j) {e : ℕ} {js : ℕ × Check.Sig}
-    (h : calleeSig X e = some js) : js.2 = sigOf js.1 ∧ idxOf (coreOf js.1).name = some js.1 := by
+    (h : calleeSig X e = some js) : js.2 = sigOf js.1 ∧ idxOf (coreOf js.1).id = some js.1 := by
   unfold calleeSig at h
   obtain ⟨j', hf, rfl⟩ := Option.map_eq_some_iff.1 h
   have hm := List.mem_of_find?_eq_some hf
@@ -116,7 +116,7 @@ theorem calleeSig_spec {X : SX} {j : ℕ} (hp : Pins X j) {e : ℕ} {js : ℕ ×
   · have := hg.1; simp only [glob, good, Bool.and_eq_true, Nat.blt_eq] at this; exact this.2
 
 /-- **A callee's self cells, as the self table lists them.** -/
-theorem self_of {X : SX} {j : ℕ} (hp : Pins X j) (ht : tabsOk X = true) {f : String} {na nr t k o : ℕ}
+theorem self_of {X : SX} {j : ℕ} (hp : Pins X j) (ht : tabsOk X = true) {f : FnId} {na nr t k o : ℕ}
     (hc : calleeOk X f na nr t = true) (ho : 0 < o) (ho' : o < 256)
     (h1 : gv wSelf X.D.self (k * 256) = t + 2) (h2 : gv wSelf X.D.self (k * 256 + o) = 1) :
     o ∈ selfCells f := by
@@ -132,7 +132,8 @@ theorem self_of {X : SX} {j : ℕ} (hp : Pins X j) (ht : tabsOk X = true) {f : S
   obtain ⟨hsig, hidx⟩ := calleeSig_spec hp hjs
   rw [hc.1.1, hsig]
   unfold selfCells
-  rw [show (sigOf js.1).name = (coreOf js.1).name from rfl, hidx]
+  obtain ⟨he, -⟩ := idxOf_eq_some hidx
+  rw [show (sigOf js.1).id = (coreOf js.1).id from he, hidx]
   cases ha : js.2.env.any (fun c ↦ Nat.beq c.1 o)
   · rw [ha, Bool.cond_false] at hr; cases hr
   · obtain ⟨c, hcm, hco⟩ := List.any_eq_true.1 ha
@@ -212,7 +213,7 @@ theorem ok_A : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c' 
         exact ok_A h hr hw
 end
 
-theorem pick_some {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ), pick σ x args rets j fs ≠ .stuck →
+theorem pick_some {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ), pick σ x args rets j fs ≠ .stuck →
     ∃ g ∈ fs, pick σ x args rets j fs = .fall [.call g args rets]
   | [], _, h => absurd rfl h
   | g :: fs, j, h => by
@@ -247,7 +248,7 @@ theorem callHolds_of (hF : FrameHolds L j fp σ es vs kfps hdr) (hK : KidsRun L 
     (hw : walk σ (coreOf j).body = .ret es vs) (hl : lastOkS (coreOf j).body = true)
     (hp : Pins X j) (hpin : pinOk X = true) (ht : tabsOk X = true) (hv : vcOk X.vc (certOf j).locs = true)
     {i x t : ℕ} {c : Call} {e : Ev} (he : e ∈ es) (hc : e.call? = some c)
-    (hf : c.f ≠ (coreOf j).name) (htk : c.rets ≠ [] → c.taken = true) (hu : ∀ v ∈ c.args ++ c.rets, v ∈ e.uses)
+    (hf : c.f ≠ (coreOf j).id) (htk : c.rets ≠ [] → c.taken = true) (hu : ∀ v ∈ c.args ++ c.rets, v ∈ e.uses)
     (hs : siteOkS X c.args c.rets (cQ x) (X.entry + cR x) t = true)
     (hin : ∀ d ∈ cQ x :: cellsV X (c.args ++ c.rets), 2 ≤ d ∧ d < X.fs)
     (hfr : frameOk X i (cellsV X (c.args ++ c.rets)) = true)
@@ -331,7 +332,7 @@ theorem force_call (hW : Walked X (coreOf j).body) (hok : X.D.L.ok = true)
     rw [← hcB] at hq'
     exact Taken.runs hW (fine_of_lastOkS hl) hw (Taken.anc hW hok ha hB) hq'
   have hns : walk σ (coreOf j).body ≠ .stuck := by rw [hw]; exact Out.noConfusion
-  have hname : ∀ {g : String}, (g == X.name) = false → g ≠ (coreOf j).name := fun hg e ↦ by
+  have hname : ∀ {g : FnId}, (g == X.name) = false → g ≠ (coreOf j).id := fun hg e ↦ by
     rw [hp.name, ← e, beq_self_eq_true] at hg; cases hg
   cases s with
   | atom a => exact absurd rfl (hna a)

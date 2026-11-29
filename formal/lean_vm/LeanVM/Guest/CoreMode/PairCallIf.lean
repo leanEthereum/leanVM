@@ -51,7 +51,7 @@ theorem pair_callAny {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
       ∃ as : List Atom, List.Forall₂ (Pairs X) (as.filter flowAtom)
         (((d.2.2.lookup (X.entry + i)).getD []).filter isaFlowHint) ∧
       ((Stmt.call f args rets ∈ stmtsOf body ∧
-        ∀ {sigOf : String → HSig} {rd : Reader} {ws0 : List E} {σ : Val} {pre es : List Ev} {vs : List V},
+        ∀ {sigOf : FnId → HSig} {rd : Reader} {ws0 : List E} {σ : Val} {pre es : List Ev} {vs : List V},
         walk σ pos = .ret es vs → ReadsAt sigOf H rd σ ws0 pre es →
         ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev),
           es = evs ++ Ev.call f args rets :: (cs.map Ev.atom ++ es') ∧ walk σ pos' = .ret es' vs ∧
@@ -59,7 +59,7 @@ theorem pair_callAny {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
           (∀ e ∈ evs, EvM sigOf rd σ e) ∧ ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x ∨
             ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∨
        ∃ c, Stmt.callIf c f args ∈ stmtsOf body ∧ X.locAt c.idx = oc ∧ rets = [] ∧
-        ∀ {sigOf : String → HSig} {rd : Reader} {ws0 : List E} {σ : Val} {pre es : List Ev} {vs : List V},
+        ∀ {sigOf : FnId → HSig} {rd : Reader} {ws0 : List E} {σ : Val} {pre es : List Ev} {vs : List V},
         walk σ pos = .ret es vs → ReadsAt sigOf H rd σ ws0 pre es →
         ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev),
           es = evs ++ Ev.inK c :: (if σ c = 0 then Ev.skip f args else Ev.call f args []) ::
@@ -117,7 +117,7 @@ theorem pair_callAny {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
       (by simpa [List.append_assoc] using hrw) hq hbs hx
 
 theorem pick_seq_ret {σ : Val} {x : V} {args rets : List V} {k : Out} {es : List Ev} {vs : List V} :
-    ∀ (fs : List String) (j : ℕ), (pick σ x args rets j fs).seq k = .ret es vs →
+    ∀ (fs : List FnId) (j : ℕ), (pick σ x args rets j fs).seq k = .ret es vs →
       ∃ f ∈ fs, k.pre [.call f args rets] = .ret es vs
   | [], _, h => by simp [pick, Out.seq] at h
   | f :: fs, j, h => by
@@ -127,7 +127,7 @@ theorem pick_seq_ret {σ : Val} {x : V} {args rets : List V} {k : Out} {es : Lis
     · obtain ⟨f', hf', h'⟩ := pick_seq_ret fs (j + 1) h
       exact ⟨f', List.mem_cons_of_mem _ hf', h'⟩
 
-theorem walk_dispatch_ret {σ : Val} {x : V} {fs : List String} {args rets : List V} {ps : List Stmt}
+theorem walk_dispatch_ret {σ : Val} {x : V} {fs : List FnId} {args rets : List V} {ps : List Stmt}
     {es : List Ev} {vs : List V} (h : walk σ (.dispatch x fs args rets :: ps) = .ret es vs) :
     ∃ f ∈ fs, ∃ es', es = Ev.call f args rets :: es' ∧ walk σ ps = .ret es' vs := by
   rw [walk, walk1] at h
@@ -149,7 +149,7 @@ theorem pair_dispatch {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
       s.tgt = od ∧ X.fwdOff i s.r = some o ∧ pa o = some pos' ∧
       ∃ as : List Atom, List.Forall₂ (Pairs X) (as.filter flowAtom)
         (((d.2.2.lookup (X.entry + i)).getD []).filter isaFlowHint) ∧
-      ∀ {sigOf : String → HSig} {rd : Reader} {ws0 : List E} {σ : Val} {pre es : List Ev} {vs : List V},
+      ∀ {sigOf : FnId → HSig} {rd : Reader} {ws0 : List E} {σ : Val} {pre es : List Ev} {vs : List V},
         walk σ pos = .ret es vs → ReadsAt sigOf H rd σ ws0 pre es →
         ∃ f ∈ fs, ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev),
           es = evs ++ Ev.call f args rets :: (cs.map Ev.atom ++ es') ∧ walk σ pos' = .ret es' vs ∧

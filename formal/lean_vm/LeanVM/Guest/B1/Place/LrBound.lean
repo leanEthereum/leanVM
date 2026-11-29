@@ -36,7 +36,7 @@ theorem resSizes_sum_le (q : ℕ) : (resSizes q).sum ≤ 2 * q + 4 := by
   simp only [resSizes, resBatch, List.sum_cons, List.sum_nil]
   omega
 
-theorem resLb_within (fs : String → ℕ) (name : String) (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E)
+theorem resLb_within (fs : FnId → ℕ) (name : FnId) (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E)
     (q fp : ℕ) : Within (resLb fs name F a0 Pos q fp) fp (fs name + (resSizes q).sum) := by
   intro e he
   simp only [resLb, List.mem_singleton] at he
@@ -44,19 +44,19 @@ theorem resLb_within (fs : String → ℕ) (name : String) (F : E × E → E →
   simp only [resW_length, resSizes, List.sum_cons, List.sum_nil]
   omega
 
-theorem resLb_disj (fs : String → ℕ) (name : String) (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E)
+theorem resLb_disj (fs : FnId → ℕ) (name : FnId) (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E)
     (q fp : ℕ) : DisjL (resLb fs name F a0 Pos q fp) := by
   simp [resLb, DisjL]
 
 set_option maxHeartbeats 800000 in
 /-- **A words bound of `level_residual`'s trees is at least its frame and buffer**, frames below
 `2^32`, at query counts below `2^20`. -/
-theorem lr_size_le {name loop1 loop2 : String} {q cols nhs hbits : ℕ}
+theorem lr_size_le {name loop1 loop2 : FnId} {q cols nhs hbits : ℕ}
     (hlr : FnIs name (osParams 6) (lrBody loop1 loop2))
     (hl1 : FnIs loop1 (osParams 7) (lrLoop1Body cols nhs hbits loop1))
     (hl2 : FnIs loop2 (osParams 7) (lrLoop2Body cols nhs hbits loop2))
     (hF : LrFacts cols nhs hbits loop1 loop2) (hqb : resBatch ≤ q) (hq20 : q ≤ 2 ^ 20)
-    (fs : String → ℕ) (cert : String → V → ℕ)
+    (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     (κ : ℕ) (hfs : ∀ f, fs f < 2 ^ 32) {B : ℕ}
     (hT : TotalLeOn coreProgram fs name (fun a ↦ a.getD 4 0 = ofK (addressOfIndex (q / resBatch)) ∧
       a.getD 5 0 = ofK (addressOfIndex (q % resBatch))) (fun _ ↦ B)) :
@@ -126,7 +126,7 @@ theorem lr_size_le {name loop1 loop2 : String} {q cols nhs hbits : ℕ}
   omega
 
 /-- **`level_residual` within every words bound of its trees**, frames below `2^32`. -/
-theorem level_residual_completeAtB (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ)
+theorem level_residual_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
     (hfs : ∀ f, fs f < 2 ^ 32) :
     ∀ e ∈ lrTable, ∀ q, resBatch ≤ q → q ≤ 2 ^ 20 → ∀ B,
       TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex (q / resBatch)) ∧

@@ -145,7 +145,7 @@ end
 /-- **A path of a body**: the callees' signatures, the certificate, the memory, the valuation, the parameters' words
 and the body. -/
 structure Sem where
-  sigOf : String → HSig
+  sigOf : FnId → HSig
   H : HCert
   rd : Reader
   σ : Val

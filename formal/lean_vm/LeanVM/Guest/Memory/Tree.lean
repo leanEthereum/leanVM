@@ -46,7 +46,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 /-! ## Well-formed programs -/
 
 /-- `f` takes any `n` argument words: a function of `P` with `n` parameters, all distinct. -/
-def _root_.LeanVM.Guest.Core.Program.Takes (P : Core.Program) (f : String) (n : ℕ) : Bool :=
+def _root_.LeanVM.Guest.Core.Program.Takes (P : Core.Program) (f : FnId) (n : ℕ) : Bool :=
   match P.find? f with
   | some fn => fn.params.length == n && decide fn.params.Nodup
   | none => false
@@ -90,7 +90,7 @@ section Converse
 variable {C : CallRel} {rd : Reader} {σ : Val} {P : Core.Program}
 
 theorem pick_sat_of {x : V} {args rets : List V} {next : Prop} {kret : List E → Prop} :
-    ∀ (fs : List String) (j : ℕ), j + fs.length ≤ 2 ^ 64 - 1 →
+    ∀ (fs : List FnId) (j : ℕ), j + fs.length ≤ 2 ^ 64 - 1 →
       (∃ (i : ℕ) (h : i < fs.length), σ x = ofK (addressOfIndex (j + i)) ∧
         C fs[i] (args.map σ) (rets.map σ)) → next → (pick σ x args rets j fs).Sat C rd σ next kret
   | [], _, _, ⟨i, hi, _⟩, _ => absurd hi (by simp)
@@ -228,7 +228,7 @@ theorem Out.all_seq {p : Ev → Prop} {k : Out} (hk : k.All p) :
   | .stuck, _ => trivial
 
 theorem pick_wf {x : V} {args rets : List V} :
-    ∀ (fs : List String) (j : ℕ), (pick σ x args rets j fs).All (Ev.Wf P)
+    ∀ (fs : List FnId) (j : ℕ), (pick σ x args rets j fs).All (Ev.Wf P)
   | [], _ => trivial
   | f :: fs, j => by
       unfold pick
@@ -354,7 +354,7 @@ theorem map_phantomVal : ∀ (ps : List V) (ws : List E), ps.Nodup → ps.length
   | _ :: _, [], _, hl => by simp at hl
 
 /-- A callee that `Takes` the call's arguments has a phantom on any words written. -/
-theorem phantom_of_takes {P : Core.Program} {f : String} {ws : List E}
+theorem phantom_of_takes {P : Core.Program} {f : FnId} {ws : List E}
     (h : P.Takes f ws.length = true) :
     ∃ σ', Phantom P (.phantom f σ') ws := by
   unfold Program.Takes at h
@@ -370,7 +370,7 @@ section Tree
 
 variable {P : Core.Program} {rd : Reader}
 
-theorem events_node {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+theorem events_node {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
     {es : List Ev} {vs : List V} (hf : P.find? f = some fn) (hw : walk σ fn.body = .ret es vs) :
     (Tree.node f σ bufs kids).events P = es := by
   simp only [Tree.events, Tree.name, Tree.val, hf, hw]
@@ -402,7 +402,7 @@ theorem kids_of_events {n : ℕ} {σ : Val}
           exact ⟨rfl, by simpa using hph, by simpa [calls] using hk⟩
 
 /-- **A derivation of `Program.relN` is a valid tree**, of a well-formed program. -/
-theorem relN_tree (hP : P.Wf) : ∀ (n : ℕ) (f : String) (args rets : List E),
+theorem relN_tree (hP : P.Wf) : ∀ (n : ℕ) (f : FnId) (args rets : List E),
     P.relN rd n f args rets → ∃ t : Tree, t.name = f ∧ t.Valid P rd args rets ∧ t.BufsOk P
   | 0, _, _, _, h => h.elim
   | n + 1, f, args, rets, ⟨fn, hf, σ, hp, hb⟩ => by
@@ -427,7 +427,7 @@ theorem relN_tree (hP : P.Wf) : ∀ (n : ℕ) (f : String) (args rets : List E),
 /-- **A derivation of `Program.Rel` is a valid tree** of a well-formed program: a call tree of
 `f` on its argument and return words, every instance's `HeapBuf`s those of its path and every
 untaken `callIf` a phantom holding the words written. -/
-theorem _root_.LeanVM.Guest.Core.Program.Rel.tree (hP : P.Wf) {f : String} {args rets : List E}
+theorem _root_.LeanVM.Guest.Core.Program.Rel.tree (hP : P.Wf) {f : FnId} {args rets : List E}
     (h : P.Rel rd f args rets) :
     ∃ t : Tree, t.name = f ∧ t.Valid P rd args rets ∧ t.BufsOk P :=
   let ⟨n, hn⟩ := h

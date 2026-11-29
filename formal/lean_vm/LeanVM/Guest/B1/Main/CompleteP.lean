@@ -26,13 +26,13 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 /-- **`CompleteAtD` by a tree popping `ps rd` on the memory `rd`.** -/
-def CompleteAtDP (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtDP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (ps : Reader → List Pop) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd → MemL rd (Lout ++ Lown ++ Lin) →
       RelAtInP coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets (ps rd)
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
   {Out : List E → Layout → Prop} {ps : Reader → List Pop}
 
 /-! ## Composition -/

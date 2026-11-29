@@ -39,7 +39,7 @@ open LeanVM.Guest.Check (getF)
 
 /-- **What the step at offset `off` of the top frame `e` did**, over the stack `st`, to the registers
 `(pc', fp')` and the stack `st'`. -/
-inductive StepOff (P : Core.Program) (Is : List Inst) {κ : ℕ} (img : MemoryImage κ) (A : String → FnAl) (e : Ent)
+inductive StepOff (P : Core.Program) (Is : List Inst) {κ : ℕ} (img : MemoryImage κ) (A : FnId → FnAl) (e : Ent)
     (off : ℕ) (st : List Ent) : ℕ → ℕ → List Ent → Prop
   | fall {e' : Ent} {ins : OffsetInstruction} : e'.I = e.I → e'.nc = e.nc → (A e.I.t.name).code[off]? = some ins →
       (∀ oc od of, ins = .jump oc od of →
@@ -52,7 +52,7 @@ inductive StepOff (P : Core.Program) (Is : List Inst) {κ : ℕ} (img : MemoryIm
         HeadIn (A e.I.t.name).body (.match_ x arms) rest ∧ getF (A e.I.t.name).X.arms od = some a ∧
         a.1 = x.idx ∧ k < arms.length ∧ getF (A e.I.t.name).X.jt (a.2 + k) = some t) →
       entOf A e.I.t.name + off < t → StepOff P Is img A e off st t e.I.fp (e' :: st)
-  | skip {e' : Ent} {oc od of : ℕ} {c : Call} {f : String} {σ' : Val} : e'.I = e.I → e'.nc = e.nc + 1 →
+  | skip {e' : Ent} {oc od of : ℕ} {c : Call} {f : FnId} {σ' : Val} : e'.I = e.I → e'.nc = e.nc + 1 →
       (A e.I.t.name).code[off]? = some (.jump oc od of) → (calls (e.pre ++ e.es))[e.nc]? = some c →
       e.I.t.kids[e.nc]? = some (.phantom f σ') →
       ((A e.I.t.name).X.nextAt of = true ∧ (calls (e.pre ++ e.es)).length = e.nc + 1 ∨
@@ -79,7 +79,7 @@ end
 public section
 
 variable {P : Core.Program} {rd : Reader} {Is : List Inst}
-variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {A : String → FnAl} {T : Tree}
+variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {A : FnId → FnAl} {T : Tree}
 
 theorem calls_atoms_ret : ∀ (as : List Atom) {es : List Ev} {vs : List V} {σ : Val},
     walk σ (as.map Stmt.atom ⧺ [.ret []]) = .ret es vs → calls es = []

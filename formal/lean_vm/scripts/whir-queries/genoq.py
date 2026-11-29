@@ -37,10 +37,10 @@ for k, part in enumerate(parts):
     for d in part:
         sh = shape(d)
         loop = gen.stable[d['loop']]
-        loopT = ('oqLoop1T %s.oq name%% «%s»' % (sh, loop)) if d['base'] == 1 else \
-                ('oqLoop0T %s.oq name%% «%s»' % (sh, loop))
+        loopT = ('oqLoop1T %s.oq fn_idx%% «%s»' % (sh, loop)) if d['base'] == 1 else \
+                ('oqLoop0T %s.oq fn_idx%% «%s»' % (sh, loop))
         out.append('''/-- `%s`. -/
-kernel_rfl oqBody_%s : (Fn.«%s».core).body = oqMainT %s.oq name%% «%s»
+kernel_rfl oqBody_%s : (Fn.«%s».core).body = oqMainT %s.oq fn_idx%% «%s»
 
 /-- `%s`. -/
 kernel_rfl oqLoopBody_%s : (Fn.«%s».core).body = %s

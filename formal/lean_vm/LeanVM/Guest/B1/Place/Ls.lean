@@ -39,7 +39,7 @@ open LeanVM.Protocol.Verifier (gen)
 /-- **`level_residual_slow` at `(name, pre, yr, vo)` and `Q` queries, placed at an optional words bound**: its loads
 among the caller's words, on every memory holding the positions `p` and the challenges `cs`, at a flag `z ∈ {0, 1}`,
 complete, returning `slowVal`. -/
-def LsAtO (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name : String) (Q pre yr vo : ℕ)
+def LsAtO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId) (Q pre yr vo : ℕ)
     (Bd : Option ℕ) : Prop :=
   ∀ (Lin : Layout) (P F T lam z : E) (p cs : ℕ → E), (z = 0 ∨ z = 1) →
     RegPtrs [(0, Q), (1, pre), (2, yr)] [P, F, T, lam, z, gen ^ (Q / resBatch), gen ^ (Q % resBatch)]
@@ -55,7 +55,7 @@ cells consecutive, on memories defined below `2^κ`, at every entry of `lrsTable
 `resBatch ≤ Q ≤ 2^20`, at no bound and, frames below `2^32`, within every bound of its trees on the arguments of that
 count. -/
 def level_residual_slow_completeAt_Spec : Prop :=
-  ∀ (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ), Lift.RunsFit fs cert → RunsConsec cert →
+  ∀ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ), Lift.RunsFit fs cert → RunsConsec cert →
     11 ≤ κ → ∀ e ∈ lrsTable, ∀ Q, resBatch ≤ Q → Q ≤ 2 ^ 20 → ∀ Bd : Option ℕ,
       (∀ B ∈ Bd, (∀ f, fs f < 2 ^ 32) ∧
         TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 5 0 = ofK (addressOfIndex (Q / resBatch)) ∧

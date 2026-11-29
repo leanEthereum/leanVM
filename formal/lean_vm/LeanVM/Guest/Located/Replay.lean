@@ -20,7 +20,7 @@ its precondition holding there and its argument and return cells holding the cal
 (`Check.EnteredAt`). The frame map `replayFrameV L` finds such a frame by replaying the run: it
 steps the machine from `(g^0, 1)` (`statesIn`, reading the memory and the bytecode through the
 indices of their addresses, `Extraction.powIndex`), and gives a call `f args rets` the valuation
-of the first state that is the entry of a function named `f`, whose precondition holds at the
+of the first state that is the entry of function `f`, whose precondition holds at the
 state's frame (`preTest`, decided) and whose frame's argument and return cells hold `args` and
 `rets` (`enteredTest`). It chooses nothing: every test is decided by evaluation.
 
@@ -299,17 +299,17 @@ end Tests
 /-! ## The replayed frame map -/
 
 /-- **Function `j` was entered at the state `r` on the words `args`, `rets`**, decided: `r` is at
-`j`'s entry, `j` is named `f`, its precondition holds at `r`'s frame (but the jump table), and the
+`j`'s entry, `j` is `f`, its precondition holds at `r`'s frame (but the jump table), and the
 frame's argument and return cells hold `args` and `rets`. -/
-noncomputable def enteredTest (rd : Reader) (f : String) (args rets : List E) (r : Registers K)
+noncomputable def enteredTest (rd : Reader) (f : FnId) (args rets : List E) (r : Registers K)
     (j : ℕ) : Bool :=
-  decide (r.pc = addressOfIndex (glob.sig j).entry) && decide ((glob.sig j).name = f) && preTest rd
+  decide (r.pc = addressOfIndex (glob.sig j).entry) && decide ((glob.sig j).id = f) && preTest rd
       j r.fp &&
     decide (wordsWith rd r.fp 2 (glob.sig j).nargs = args) &&
     decide (wordsWith rd r.fp (2 + (glob.sig j).nargs) (glob.sig j).nret = rets)
 
-/-- **The first frame of `states` at which a function named `f` was entered on `args`, `rets`**. -/
-noncomputable def firstEntered (states : List (Registers K)) (rd : Reader) (f : String)
+/-- **The first frame of `states` at which function `f` was entered on `args`, `rets`**. -/
+noncomputable def firstEntered (states : List (Registers K)) (rd : Reader) (f : FnId)
     (args rets : List E) : Option K :=
   states.findSome? fun r ↦ if (List.range nFns).any (enteredTest rd f args rets r) then some r.fp else none
 
@@ -317,7 +317,7 @@ noncomputable def firstEntered (states : List (Registers K)) (rd : Reader) (f : 
 frame of `states` its callee was entered at on the call's words. -/
 noncomputable def frameVWith (states : List (Registers K)) (rd : Reader) : FrameMap :=
   fun f args rets ↦ match firstEntered states rd f args rets with
-    | some fp => fun v ↦ wordWith rd fp ((certByName f).locs.getD v.idx 0)
+    | some fp => fun v ↦ wordWith rd fp ((certOf f).locs.getD v.idx 0)
     | none => fun _ ↦ 0
 
 /-- **The replayed frame map of the memory `L`**: the run from `(g^0, 1)` replayed through the

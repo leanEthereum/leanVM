@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Da.CellLAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The blob loop, within its bound
@@ -42,7 +43,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
 
 /-- `da_verify_loop0`'s statements before its `ret`. -/
 def blobLP : List Stmt :=
-  blobLPre ⧺ [.callIf (.n (val% «da_verify_loop0» "s5#2")) name% «da_verify_loop0» (.n (val% «da_verify_loop0» "s5#4") :: (List.range 3).map fun k => V.n (k + (val% «da_verify_loop0» "bound")))]
+  blobLPre ⧺ [.callIf (.n (val% «da_verify_loop0» "s5#2")) fn_idx% «da_verify_loop0» (.n (val% «da_verify_loop0» "s5#4") :: (List.range 3).map fun k => V.n (k + (val% «da_verify_loop0» "bound")))]
 
 theorem blobL_body_split : Fn.body (coreProgram.getD idx% «da_verify_loop0» default) = blobLP ⧺ [.ret []] := by
   rw [dv_loops_body.1, blobLP, List.append_assoc]
@@ -50,17 +51,17 @@ theorem blobL_body_split : Fn.body (coreProgram.getD idx% «da_verify_loop0» de
 
 theorem blobLP_straight : blobLP.all Main.Stmt.straight = true := rfl
 
-theorem blobL_loop : coreProgram.loop name% «da_verify_loop0» = true := by
+theorem blobL_loop : coreProgram.loop fn_idx% «da_verify_loop0» = true := by
   rw [Program.loop_of_find? find_blobL]; decide +kernel
 
 /-- An iteration's calls: the blob, then the tail call, taken unless `i + 1 = r`. -/
 def blobLCalls (i r : ℕ) : List Call :=
-  [⟨"da_verify_blob", [.n (val% «da_verify_loop0» "weights")], [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1")], true⟩] ++
-    [⟨name% «da_verify_loop0», .n (val% «da_verify_loop0» "s5#4") :: (List.range 3).map fun k => V.n (k + (val% «da_verify_loop0» "bound")), [], decide (i + 1 ≠ r)⟩]
+  [⟨fn_idx% «da_verify_blob», [.n (val% «da_verify_loop0» "weights")], [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1")], true⟩] ++
+    [⟨fn_idx% «da_verify_loop0», .n (val% «da_verify_loop0» "s5#4") :: (List.range 3).map fun k => V.n (k + (val% «da_verify_loop0» "bound")), [], decide (i + 1 ≠ r)⟩]
 
 /-- **An iteration's honest shape.** -/
 def blobLNH (i r : ℕ) (Tb Tt : Tree → Prop) : Tree → Prop :=
-  NodeHonest coreProgram name% «da_verify_loop0» (fun σ => σ (.n (val% «da_verify_loop0» "xi")) = gen ^ i) (fun _ => blobLCalls i r)
+  NodeHonest coreProgram fn_idx% «da_verify_loop0» (fun σ => σ (.n (val% «da_verify_loop0» "xi")) = gen ^ i) (fun _ => blobLCalls i r)
     (fun _ => []) [Tb, Tt]
 
 /-- **`t` iterations from `i`**, blob `j` by a tree of `Tb j`; none (`False`) past the last. -/
@@ -68,30 +69,30 @@ def blobLFrom (r : ℕ) (Tb : ℕ → Tree → Prop) : ℕ → ℕ → Tree → 
   | 0, _ => fun _ => False
   | t + 1, i => blobLNH i r (Tb i) (blobLFrom r Tb t (i + 1))
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **One iteration of the blob loop, placed, by a tree of its honest shape**: blob `i`, its root among the roots'
 leaves. -/
 theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ} {syms : ℕ → ℕ → List E}
     {Lin : Layout} (hi : i + 1 ≤ r) (hrL : r ≤ 2 ^ L) (hL : L ≤ 10) (hTm : (bT, rootsCells r L syms) ∈ Lin)
-    (hblob : CompleteAtDTB fs cert 16 "da_verify_blob" Lin [gen ^ bw] (Returns (digestCells (blobLeaf r syms i)))
+    (hblob : CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob» Lin [gen ^ bw] (Returns (digestCells (blobLeaf r syms i)))
       Tb Bb)
-    (htail : i + 1 < r → CompleteAtL fs cert 16 name% «da_verify_loop0» Lin
+    (htail : i + 1 < r → CompleteAtL fs cert 16 fn_idx% «da_verify_loop0» Lin
       [gen ^ (i + 1), gen ^ r, gen ^ bw, gen ^ bT] (Returns []) Tt (· ≤ Bt))
-    (hBt : fs name% «da_verify_loop0» ≤ Bt)
-    (htk : fs (tailKey name% «da_verify_loop0») ≤ fs name% «da_verify_loop0») :
-    CompleteAtL fs cert 16 name% «da_verify_loop0» Lin [gen ^ i, gen ^ r, gen ^ bw, gen ^ bT] (Returns [])
-      (blobLNH i r Tb Tt) (· ≤ fs name% «da_verify_loop0» + Bt + Bb) := by
+    (hBt : fs fn_idx% «da_verify_loop0» ≤ Bt)
+    (htk : fs (tailKey fn_idx% «da_verify_loop0») ≤ fs fn_idx% «da_verify_loop0») :
+    CompleteAtL fs cert 16 fn_idx% «da_verify_loop0» Lin [gen ^ i, gen ^ r, gen ^ bw, gen ^ bT] (Returns [])
+      (blobLNH i r Tb Tt) (· ≤ fs fn_idx% «da_verify_loop0» + Bt + Bb) := by
   have hN : 2 ^ L ≤ 1024 := le_trans (Nat.pow_le_pow_right (by norm_num) hL) (by norm_num)
   -- the rest of the loop
-  obtain ⟨Bt', hRest⟩ := completeAtL_tail (fs := fs) (cert := cert) (g := name% «da_verify_loop0»)
+  obtain ⟨Bt', hRest⟩ := completeAtL_tail (fs := fs) (cert := cert) (g := fn_idx% «da_verify_loop0»)
     (last := i + 1 = r) fun h => htail (by omega)
-  refine ⟨fs name% «da_verify_loop0» + Bt', fun fp cur hcur => ?_⟩
+  refine ⟨fs fn_idx% «da_verify_loop0» + Bt', fun fp cur hcur => ?_⟩
   -- the blob
   obtain ⟨nc, Lc, rc, Loc, hncB, ⟨rfl, rfl⟩, hWc, hDc, hRc⟩ := hblob cur
   simp only [List.nil_append] at hWc hDc hRc
   obtain ⟨nt, Lt, hlt, hBdt, hWt, hDt, hRt⟩ :=
-    hRest (fp + fs name% «da_verify_loop0») (cur + nc) (by omega)
+    hRest (fp + fs fn_idx% «da_verify_loop0») (cur + nc) (by omega)
   refine ⟨nc + nt, Lc ++ Lt, [], [], ?_, ⟨rfl, rfl⟩, ?_,
     by simpa using disj_append hDc hDt hWc hWt le_rfl, fun rd hlow hm => ?_⟩
   · by_cases hlast : i + 1 = r
@@ -130,8 +131,8 @@ theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ}
     rw [h10]; exact gen_pow_add_ne (by omega) (by omega)
   have hcalls : calls (blobLP.flatMap (Main.slEvs σ)) = blobLCalls i r := by
     rw [hpc, show blobLP.filterMap Main.Stmt.callS =
-      [(none, "da_verify_blob", [.n (val% «da_verify_loop0» "weights")], [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1")]),
-        (some (.n (val% «da_verify_loop0» "s5#2")), name% «da_verify_loop0», .n (val% «da_verify_loop0» "s5#4") :: (List.range 3).map fun k => V.n (k + (val% «da_verify_loop0» "bound")), [])] from rfl]
+      [(none, fn_idx% «da_verify_blob», [.n (val% «da_verify_loop0» "weights")], [.n (val% «da_verify_loop0» "b0"), .n (val% «da_verify_loop0» "b1")]),
+        (some (.n (val% «da_verify_loop0» "s5#2")), fn_idx% «da_verify_loop0», .n (val% «da_verify_loop0» "s5#4") :: (List.range 3).map fun k => V.n (k + (val% «da_verify_loop0» "bound")), [])] from rfl]
     simp only [List.map_cons, List.map_nil, Main.mkCall, htk, blobLCalls, List.cons_append, List.nil_append]
   have hal : allocs σ (blobLP.flatMap (Main.slEvs σ)) = [] := by
     rw [hpa, show blobLP.filterMap Main.Stmt.allocSz = [] from rfl]; rfl
@@ -196,20 +197,20 @@ theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ}
 `r · Kb` and its frame, blob `i` by a tree of `Tb i` within `Bb` and `fs loop + Bb ≤ Kb`. -/
 theorem blobL_completeAtTB {Bb Kb : ℕ} {Tb : ℕ → Tree → Prop} {r L bw bT : ℕ} {syms : ℕ → ℕ → List E}
     {Lin : Layout} (hr1 : 1 ≤ r) (hrL : r ≤ 2 ^ L) (hL : L ≤ 10) (hTm : (bT, rootsCells r L syms) ∈ Lin)
-    (hblob : ∀ i < r, CompleteAtDTB fs cert 16 "da_verify_blob" Lin [gen ^ bw]
+    (hblob : ∀ i < r, CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob» Lin [gen ^ bw]
       (Returns (digestCells (blobLeaf r syms i))) (Tb i) Bb)
-    (hK : fs name% «da_verify_loop0» + Bb ≤ Kb)
-    (htk : fs (tailKey name% «da_verify_loop0») ≤ fs name% «da_verify_loop0») :
-    CompleteAtDTB fs cert 16 name% «da_verify_loop0» Lin [1, gen ^ r, gen ^ bw, gen ^ bT] (Returns [])
-      (blobLFrom r Tb r 0) (r * Kb + fs name% «da_verify_loop0») := by
+    (hK : fs fn_idx% «da_verify_loop0» + Bb ≤ Kb)
+    (htk : fs (tailKey fn_idx% «da_verify_loop0») ≤ fs fn_idx% «da_verify_loop0») :
+    CompleteAtDTB fs cert 16 fn_idx% «da_verify_loop0» Lin [1, gen ^ r, gen ^ bw, gen ^ bT] (Returns [])
+      (blobLFrom r Tb r 0) (r * Kb + fs fn_idx% «da_verify_loop0») := by
   have key : ∀ t i, i + 1 + t = r →
-      CompleteAtL fs cert 16 name% «da_verify_loop0» Lin [gen ^ i, gen ^ r, gen ^ bw, gen ^ bT] (Returns [])
-        (blobLFrom r Tb (t + 1) i) (· ≤ (t + 1) * Kb + fs name% «da_verify_loop0») := by
+      CompleteAtL fs cert 16 fn_idx% «da_verify_loop0» Lin [gen ^ i, gen ^ r, gen ^ bw, gen ^ bT] (Returns [])
+        (blobLFrom r Tb (t + 1) i) (· ≤ (t + 1) * Kb + fs fn_idx% «da_verify_loop0») := by
     intro t
     induction t with
     | zero =>
       intro i hi
-      have h := blobL_stepAtTB (Tt := blobLFrom r Tb 0 (i + 1)) (Bt := fs name% «da_verify_loop0») fs cert
+      have h := blobL_stepAtTB (Tt := blobLFrom r Tb 0 (i + 1)) (Bt := fs fn_idx% «da_verify_loop0») fs cert
         (by omega) hrL hL hTm (hblob i (by omega)) (fun h => absurd h (by omega)) le_rfl htk
       exact h.mono (fun x hx => by omega) fun _ h => h
     | succ t ih =>

@@ -36,7 +36,7 @@ open LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.Memory
 
 /-! ## Purity -/
 
-theorem rqsSteps_pure (S : List String) (pre vo : ℕ) :
+theorem rqsSteps_pure (S : List FnId) (pre vo : ℕ) :
     ∀ f t, (rqsSteps pre vo t f).all (Stmt.pure S) = true
   | 0, _ => rfl
   | f + 1, t => by
@@ -44,30 +44,30 @@ theorem rqsSteps_pure (S : List String) (pre vo : ℕ) :
     simp [rqsStep, Stmt.pure, atomUnplaced]
 
 /-- **`residual_query_slow` places nothing and calls nothing.** -/
-theorem rqs_pure (S : List String) (pre yr vo : ℕ) : Stmt.pureList S (rqsBody pre yr vo) = true := by
+theorem rqs_pure (S : List FnId) (pre yr vo : ℕ) : Stmt.pureList S (rqsBody pre yr vo) = true := by
   rw [pureList_eq_all, rqsBody, rqsPre, List.all_append, List.all_append, List.all_append,
     rqsSteps_pure]
   simp [rqsHead, Stmt.pure, atomUnplaced]
 
-theorem lrsSteps_pure (S : List String) (rq : String) (hrq : rq ∈ S) (y : ℕ) :
+theorem lrsSteps_pure (S : List FnId) (rq : FnId) (hrq : rq ∈ S) (y : ℕ) :
     ∀ (js : List ℕ) (a p k : ℕ), (lrsSteps rq y js a p k).1.all (Stmt.pure S) = true
   | [], _, _, _ => rfl
   | j :: js, a, p, k => by
     simp [lrsSteps, Stmt.pure, atomUnplaced, osLd, osMul, osAdd, hrq, lrsSteps_pure S rq hrq y js]
 
 /-- **The batches' loop places nothing and calls only itself and its `residual_query_slow`.** -/
-theorem lrsLoop1_pure (rq name : String) : Stmt.pureList [name, rq] (lrsLoop1Body rq name) = true := by
+theorem lrsLoop1_pure (rq name : FnId) : Stmt.pureList [name, rq] (lrsLoop1Body rq name) = true := by
   rw [pureList_eq_all]
   simp only [lrsLoop1Body, resLoop1Body, osBatchPow, List.all_append, osPowSteps_pure,
     lrsSteps_pure [name, rq] rq (by simp), Bool.true_and]
   simp [Stmt.pure, atomUnplaced, osLoopTail]
 
 /-- **The rest's loop places nothing and calls only itself and its `residual_query_slow`.** -/
-theorem lrsLoop2_pure (rq name : String) : Stmt.pureList [name, rq] (lrsLoop2Body rq name) = true := by
+theorem lrsLoop2_pure (rq name : FnId) : Stmt.pureList [name, rq] (lrsLoop2Body rq name) = true := by
   rw [pureList_eq_all]
   simp [lrsLoop2Body, resLoop2Body, lrsBlk2, Stmt.pure, atomUnplaced, osLoopTail]
 
-theorem ls_pureIn {loop rq : String} {body : List Stmt} {pre yr vo : ℕ}
+theorem ls_pureIn {loop rq : FnId} {body : List Stmt} {pre yr vo : ℕ}
     (hl : FnIs loop (osParams 7) body) (hp : Stmt.pureList [loop, rq] body = true)
     (hr : FnIs rq (osParams 3) (rqsBody pre yr vo)) : coreProgram.PureIn [loop, rq] := by
   intro g hg fn hf
@@ -86,7 +86,7 @@ def lrsVals (w : E → E) (lam : E) : List E → E × E → List E
   | [], _ => []
   | x :: xs, s => [x, w x, s.2 * w x, s.1 + s.2 * w x, s.2 * lam] ++ lrsVals w lam xs (lrsStep w lam s x)
 
-theorem lrsSteps_end (rq : String) (y : ℕ) : ∀ (js : List ℕ) (a p k : ℕ),
+theorem lrsSteps_end (rq : FnId) (y : ℕ) : ∀ (js : List ℕ) (a p k : ℕ),
     (lrsSteps rq y js a p k).2.2.2 = k + 5 * js.length
   | [], _, _, _ => by simp [lrsSteps]
   | j :: js, a, p, k => by
@@ -96,7 +96,7 @@ theorem lrsSteps_end (rq : String) (y : ℕ) : ∀ (js : List ℕ) (a p k : ℕ)
 
 /-- **The slow steps hold at their values**: the positions read at `y`, the weights returned by `rq`, the state from
 `s` at `a`, `p` advanced by `lrsStep`, `λ` at `6`. -/
-theorem lrsSteps_complete {C : CallRel} {rd : Reader} {σ : Val} {rq : String} {y : ℕ} {w : E → E}
+theorem lrsSteps_complete {C : CallRel} {rd : Reader} {σ : Val} {rq : FnId} {y : ℕ} {w : E → E}
     (hrq : ∀ x, C rq [x, σ (.n 4), σ (.n 5)] [w x]) :
     ∀ (js : List ℕ) (ps : List E) (a p k : ℕ) (s : E × E),
       List.Forall₂ (fun j x ↦ LoadHolds rd (σ (.n y)) j x) js ps → (σ (.n a), σ (.n p)) = s →
@@ -131,7 +131,7 @@ theorem lrsSteps_complete {C : CallRel} {rd : Reader} {σ : Val} {rq : String} {
 
 /-- **The batches' loop holds at its honest arguments**: entered at `1` with the bound `g^(q/resBatch)`, its
 `residual_query_slow` returning the weight at every position. -/
-theorem lrsLoop1_complete {name rq : String} (hfn : FnIs name (osParams 7) (lrsLoop1Body rq name))
+theorem lrsLoop1_complete {name rq : FnId} (hfn : FnIs name (osParams 7) (lrsLoop1Body rq name))
     {rd : Reader} {n vo q : ℕ} {cs Pos : ℕ → E} {P CH Fp Tp lam : E} (hn0 : 0 < q / resBatch)
     (hrq : ∀ x, coreProgram.Rel rd rq [x, Fp, Tp] [rqsW n vo cs x])
     (hpos : ∀ k < q, LoadHolds rd P k (Pos k))
@@ -161,7 +161,7 @@ theorem lrsLoop1_complete {name rq : String} (hfn : FnIs name (osParams 7) (lrsL
   rw [hst, e6, show resBatch * (j + 1) = resBatch * j + resBatch by ring, resAt_add, ← hs]
 
 /-- **The rest's loop holds at its honest arguments**: entered at `1` with the bound `g^r`. -/
-theorem lrsLoop2_complete {name rq : String} (hfn : FnIs name (osParams 7) (lrsLoop2Body rq name))
+theorem lrsLoop2_complete {name rq : FnId} (hfn : FnIs name (osParams 7) (lrsLoop2Body rq name))
     {rd : Reader} {n vo nb r : ℕ} {cs Pos : ℕ → E} {RS T Fp Tp lam : E} (hr0 : 0 < r)
     (hrq : ∀ x, coreProgram.Rel rd rq [x, Fp, Tp] [rqsW n vo cs x])
     (hpos : ∀ k < r, LoadHolds rd T k (Pos (resBatch * nb + k)))

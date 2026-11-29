@@ -44,8 +44,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 
 @[expose] public section
 
-/-- A callee's entry pc, by name. -/
-def entryOf (X : Ctx) (f : String) : Option ℕ := (X.entries.find? fun p ↦ p.1 == f).map (·.2)
+/-- A callee's entry pc, by index. -/
+def entryOf (X : Ctx) (f : FnId) : Option ℕ := (X.entries.find? fun p ↦ p.1 == f).map (·.2)
 
 /-- A `SET` immediate's limbs against its symbolic form. -/
 noncomputable def immOk (X : Ctx) (k0 k1 : ℕ) : Imm → Bool
@@ -153,9 +153,9 @@ noncomputable def entryOk (cf : Core.Fn) (C : Cert) (A : Choices) : Bool :=
       | some (.fpg 0) => true
       | _ => false))
 
-/-- A callee among the signatures `ss` named `f` takes `na` arguments and returns `nr` words. -/
-def sigIs (ss : List Sig) (f : String) (na nr : ℕ) : Bool :=
-  ss.any fun s ↦ s.name == f && Nat.beq s.nargs na && Nat.beq s.nret nr
+/-- A callee `f` among the signatures `ss` takes `na` arguments and returns `nr` words. -/
+def sigIs (ss : List Sig) (f : FnId) (na nr : ℕ) : Bool :=
+  ss.any fun s ↦ s.id == f && Nat.beq s.nargs na && Nat.beq s.nret nr
 
 mutual
 /-- Every call of a block, its arms' included, names a callee of `ss` of its arity. -/
@@ -186,9 +186,9 @@ def arityOk (cf : Core.Fn) (ss : List Sig) : Bool := aritiesL ss cf.body
 /-- A callee's contract that the emitter's calls establish: no bounds, memory or tagged tuples,
 and no entry environment but a loop callee's own pointer at `2 + n`, the callee among `loops`
 (whose calls store it, `loopOk`). -/
-def calleeOk (loops : List String) (s : Sig) : Bool :=
+def calleeOk (loops : List FnId) (s : Sig) : Bool :=
   s.pre.isEmpty && s.mem.isEmpty && s.sem.isEmpty &&
-    (s.env.isEmpty || (s.env == [(2 + s.nargs, .fpg 0)] && loops.contains s.name))
+    (s.env.isEmpty || (s.env == [(2 + s.nargs, .fpg 0)] && loops.contains s.id))
 
 /-- **The callees' contracts**: each of the signatures `ss` one the emitter's calls establish. -/
 def calleesOk (X : Ctx) (ss : List Sig) : Bool := ss.all (calleeOk X.loops)

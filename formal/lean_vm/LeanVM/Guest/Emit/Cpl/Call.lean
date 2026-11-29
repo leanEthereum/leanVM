@@ -101,7 +101,7 @@ pointer cell holds `g^kfp`, the entry cell the callee's entry `g^e`, the argumen
 loop callee's own pointer and the return registers written into its frame; on a condition `c0 ≠ 0`
 the callee runs back to the call's return offset and the returns are loaded, on `0` the call falls
 through. -/
-theorem seg_emitCall (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin) {form : ℕ} {f : String}
+theorem seg_emitCall (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin) {form : ℕ} {f : FnId}
     {nfp en oc : ℕ} {A R : List ℕ} {st : St} (hg : Grows (emitCall form f nfp en oc A R st) fin)
     (h2 : Nat.beq (Nat.land form 2) 2 = false) {kfp e : ℕ}
     (hn : L.read (addressOfIndex fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfp)))
@@ -200,7 +200,7 @@ theorem seg_emitCall (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin
 written (its return pc the join `tJ`'s, held by `jn`), the slot read of the selector's table entry into
 `en`, the jump to the callee, which runs back to the join, the returns loaded. -/
 theorem seg_emitDispatch (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin) {xc first nfp jn en one tJ : ℕ}
-    {fs' : List String} {A R : List ℕ} {st : St} (hg : Grows (emitDispatch xc fs' first nfp jn en one tJ A R st) fin)
+    {fs' : List FnId} {A R : List ℕ} {st : St} (hg : Grows (emitDispatch xc fs' first nfp jn en one tJ A R st) fin)
     {kfp kk e : ℕ}
     (hn : L.read (addressOfIndex fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfp)))
     (hA : ∀ k (hk : k < A.length), ∃ w, L.read (addressOfIndex fp * addressOfIndex A[k]) = some w ∧
@@ -316,7 +316,7 @@ into `nfp`, the `mid` plumbing, the entry, the arguments and the next frame's ow
 the function's return registers copied into the next frame. -/
 theorem seg_emitTail (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin) (hm : X.main = true → fp = 0)
     {q : Q} (hS : StatOk q L fp) (hhd : ∃ v, L.read (addressOfIndex (fp + 0)) = some v)
-    {fs' : ℕ} {f : String} {mid : List Plumb} {scale nfp en fpc oc : ℕ} {A : List ℕ} {st : St}
+    {fs' : ℕ} {f : FnId} {mid : List Plumb} {scale nfp en fpc oc : ℕ} {A : List ℕ} {st : St}
     (hg : Grows (emitTail X fs' f mid scale nfp en fpc oc A st) fin) (hmid : plumbsOk X q mid = true)
     (hscale : L.read (addressOfIndex fp * addressOfIndex scale) = some (immVal X (.gp fs')))
     (hn : L.read (addressOfIndex fp * addressOfIndex nfp) = some (ofK (addressOfIndex (fp + fs'))))

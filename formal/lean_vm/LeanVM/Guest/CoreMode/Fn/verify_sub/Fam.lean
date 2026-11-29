@@ -10,6 +10,7 @@ public import LeanVM.Guest.CoreMode.CoreRes
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 
@@ -64,8 +65,8 @@ def vsLt (a b : CIdx) : Bool :=
 /-- **`verify_sub`'s exponent family**: an order its bounds decide
 (`vsLt`), a read `c < 207` words past a cursor inside its stream, either under branch conditions (`EndExec.vsExp_inst`). -/
 def vsExp (fn : Fn) : CRes → Bool
-  | .lt a b => fn.name == name% «verify_sub» && vsLt a b
-  | .sub c q => fn.name == name% «verify_sub» && decide (q = ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩) &&
+  | .lt a b => fn.id == fn_idx% «verify_sub» && vsLt a b
+  | .sub c q => fn.id == fn_idx% «verify_sub» && decide (q = ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩) &&
       (match c.bases with
         | [(x, 1)] => vsCurs.contains x
         | _ => false) && decide (c.off < 207)
@@ -83,7 +84,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its family**: its exponent family (`vsExp`). -/
-noncomputable def fams : List (String × (Fn → CRes → Bool)) := [(name% «verify_sub», vsExp)]
+noncomputable def fams : List (FnId × (Fn → CRes → Bool)) := [(fn_idx% «verify_sub», vsExp)]
 
 end
 

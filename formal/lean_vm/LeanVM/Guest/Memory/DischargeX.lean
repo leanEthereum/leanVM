@@ -35,7 +35,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-variable {P : Core.Program} {fs : String → ℕ} {cert : String → V → ℕ} {H : Inst → ℕ → E × E}
+variable {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {H : Inst → ℕ → E × E}
   {C : Inst → List (ℕ × E)} {hdr : E × E} {T : Tree} {R : ℕ → Prop}
   {M : MemoryImage (logMem (T.total fs))} {args rets : List E}
 

@@ -68,7 +68,7 @@ def rqsBody (pre yr vo : ℕ) : List Stmt := rqsPre pre yr vo ⧺ [.ret [.n (11 
 /-- The slow sum's steps from `k`, the positions at `y`, the challenges at `4, 5`, `λ` at `6`: query `j`'s weight
 `w` by `rq`, `acc ← acc + pw·w`, `pw ← pw·λ`, from `acc` at `a` and `pw` at `p`. The statements, the last `acc`, `pw`
 and the next free value. -/
-def lrsSteps (rq : String) (y : ℕ) : List ℕ → ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ × ℕ
+def lrsSteps (rq : FnId) (y : ℕ) : List ℕ → ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ × ℕ
   | [], a, p, k => ([], a, p, k)
   | j :: js, a, p, k =>
     let r := lrsSteps rq y js (k + 3) (k + 4) (k + 5)
@@ -77,25 +77,25 @@ def lrsSteps (rq : String) (y : ℕ) : List ℕ → ℕ → ℕ → ℕ → List
 
 /-- **The batches' loop** (`xr, g^b, positions, st, fold_cs, tail_cs, λ`): `resLoop1Body`, `resBatch` steps
 (`lrsSteps`), `rq` the level's `residual_query_slow`. -/
-def lrsLoop1Body (rq name : String) : List Stmt :=
+def lrsLoop1Body (rq name : FnId) : List Stmt :=
   resLoop1Body (lrsSteps rq (7 + batchLen) (List.range resBatch) (7 + batchLen + 3) (7 + batchLen + 4)
     (7 + batchLen + 5)) name
 
 /-- The rest's step: the weight `w` of the position at `10` by `rq`, `rest[x·g] = acc + pw·w, pw·λ`. -/
-def lrsBlk2 (rq : String) : List Stmt :=
+def lrsBlk2 (rq : FnId) : List Stmt :=
   [.call rq [.n 10, .n 4, .n 5] [.n 11], osLd 12 8 0, osLd 13 8 1, osMul 14 13 11, osAdd 15 12 14, osLd 15 8 2,
     osLd 16 8 1, osMul 17 16 6, osLd 17 8 3]
 
 /-- **The rest's loop** (`xq, g^r, rest, tail, fold_cs, tail_cs, λ`): `resLoop2Body`, its step `lrsBlk2`. -/
-def lrsLoop2Body (rq name : String) : List Stmt := resLoop2Body (lrsBlk2 rq) 18 name
+def lrsLoop2Body (rq name : FnId) : List Stmt := resLoop2Body (lrsBlk2 rq) 18 name
 
 /-- **`level_residual_sum`'s body** (`positions, fold_cs, tail_cs, λ, batches_g, rest_g`), its loops `loop1`,
 `loop2`: `resBodyA` from `0, λ²`, the sum returned. -/
-def lsumBody (loop1 loop2 : String) : List Stmt :=
+def lsumBody (loop1 loop2 : FnId) : List Stmt :=
   resBodyA (osMul 12 3 3) loop1 loop2 ⧺ [.ret [.n (18 + osPowLen resBatch + 6)]]
 
 /-- **`level_residual_slow`'s body**, its sum `sum`: at a zero flag the flag, else the sum at its query counts. -/
-def lrsBody (sum : String) : List Stmt :=
+def lrsBody (sum : FnId) : List Stmt :=
   [.ite (.n 4) [.atom (.copy (.n 7) (.n 4))] [.call sum [.n 0, .n 1, .n 2, .n 3, .n 5, .n 6] [.n 7]],
     .atom (.copy (.n 8) (.n 7)), .ret [.n 8]]
 

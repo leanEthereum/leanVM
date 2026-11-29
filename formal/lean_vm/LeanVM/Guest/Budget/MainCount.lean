@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Main.MainGoalsClT
 public import LeanVM.Guest.B1.Da.DvShape
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main`'s instruction counts
@@ -44,58 +45,58 @@ open LeanVM.Guest.B1.Main (MainIn MVals MainBounds mCalls mTs mEvs MainPreds Mai
 @[expose] public section
 
 /-- **The weights of `main`'s callees at `ω`.** -/
-structure MainCounts (ω fs : String → ℕ) : Type where
+structure MainCounts (ω fs : FnId → ℕ) : Type where
   kExp : ℕ
-  exp : WeightLe coreProgram ω "exponent_tables" fun _ => kExp
+  exp : WeightLe coreProgram ω fn_idx% «exponent_tables» fun _ => kExp
   kSd : ℕ
-  sd : WeightLe coreProgram ω "statement_digest" fun _ => kSd
+  sd : WeightLe coreProgram ω fn_idx% «statement_digest» fun _ => kSd
   kL1 : ℕ
-  l1 : LoopW ω (name% main_loop0) kL1
+  l1 : LoopW ω (fn_idx% main_loop0) kL1
   kL2 : ℕ
-  l2 : LoopW ω (name% main_loop1) kL2
+  l2 : LoopW ω (fn_idx% main_loop1) kL2
   kL3 : ℕ
-  l3 : LoopW ω (name% main_loop2) kL3
+  l3 : LoopW ω (fn_idx% main_loop2) kL3
   kL4 : ℕ
-  l4 : LoopW ω (name% main_loop3) kL4
+  l4 : LoopW ω (fn_idx% main_loop3) kL4
   aggC : ℕ
   aggD : ℕ
-  agg : ∀ (rd : Reader) (t : Tree) (args rets : List E) (n : ℕ), t.name = "aggregate_claims" →
+  agg : ∀ (rd : Reader) (t : Tree) (args rets : List E) (n : ℕ), t.name = fn_idx% «aggregate_claims» →
     t.Valid coreProgram rd args rets → t.BufsOk coreProgram → args.getD 0 0 = ofK
         (addressOfIndex n) →
     0 < n → n < 2 ^ 64 - 1 → t.weight ω ≤ aggC + aggD * n
   clA : ℕ
   clS : ℕ
-  cl : ∀ (rd : Reader) (t : Tree) (args rets : List E) (n : ℕ), t.name = "claim_list_digest" →
+  cl : ∀ (rd : Reader) (t : Tree) (args rets : List E) (n : ℕ), t.name = fn_idx% «claim_list_digest» →
     t.Valid coreProgram rd args rets → t.BufsOk coreProgram → B1.Main.clHonest n t →
     n / 17 < 2 ^ 64 - 1 → t.weight ω ≤ clA + clS * n
   dvA : ℕ
   dvR : ℕ
   dvP : ℕ
-  dv : ∀ (rd : Reader) (t : Tree) (args rets : List E) (r L : ℕ), t.name = "da_verify" →
+  dv : ∀ (rd : Reader) (t : Tree) (args rets : List E) (r L : ℕ), t.name = fn_idx% «da_verify» →
     t.Valid coreProgram rd args rets → t.BufsOk coreProgram → B1.Da.dvNH r L t → 1 ≤ r →
     r ≤ LeanDa.maxRows → 2 ^ L = LeanDa.maxRows → t.weight ω ≤ dvA + dvR * r + dvP * 2 ^ L
 
-variable {ω fs : String → ℕ}
+variable {ω fs : FnId → ℕ}
 
 /-- **`main`'s weight bound** at the counts `m`, the claim lists' weights `Kx`, `Ks`,
 `da_verify`'s `Kd` and the children's loop's `K5`. -/
 def mainCount (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kd K5 : ℕ) : ℕ :=
-  ω "main" + (H.kExp + Kx + Ks + m.nxd * H.kL1 +
+  ω fn_idx% «main» + (H.kExp + Kx + Ks + m.nxd * H.kL1 +
     m.nsd * H.kL2 + m.nrx * H.kL3 + m.nrs * H.kL4 + (if m.nd = 1 then Kd else 0) +
     (if m.nc = 0 then 0 else K5 + (H.aggC + H.aggD * m.nc)) + H.kSd)
 
 /-- A call's bound, by its callee. -/
 def mainCallW (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kd K5 : ℕ) (c : Call) : ℕ :=
-  if c.f = "exponent_tables" then H.kExp
-  else if c.f = "claim_list_digest" then (if c.args = [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")] then Kx else Ks)
-  else if c.f = (name% main_loop0) then m.nxd * H.kL1
-  else if c.f = (name% main_loop1) then m.nsd * H.kL2
-  else if c.f = (name% main_loop2) then m.nrx * H.kL3
-  else if c.f = (name% main_loop3) then m.nrs * H.kL4
-  else if c.f = "da_verify" then Kd
-  else if c.f = (name% main_loop4) then (if m.nc = 0 then 0 else K5)
-  else if c.f = "aggregate_claims" then H.aggC + H.aggD * m.nc
-  else if c.f = "statement_digest" then H.kSd
+  if c.f = fn_idx% «exponent_tables» then H.kExp
+  else if c.f = fn_idx% «claim_list_digest» then (if c.args = [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")] then Kx else Ks)
+  else if c.f = (fn_idx% main_loop0) then m.nxd * H.kL1
+  else if c.f = (fn_idx% main_loop1) then m.nsd * H.kL2
+  else if c.f = (fn_idx% main_loop2) then m.nrx * H.kL3
+  else if c.f = (fn_idx% main_loop3) then m.nrs * H.kL4
+  else if c.f = fn_idx% «da_verify» then Kd
+  else if c.f = (fn_idx% main_loop4) then (if m.nc = 0 then 0 else K5)
+  else if c.f = fn_idx% «aggregate_claims» then H.aggC + H.aggD * m.nc
+  else if c.f = fn_idx% «statement_digest» then H.kSd
   else 0
 
 theorem callsW_le_sum (W : Call → ℕ) : ∀ cs : List Call, callsW W cs ≤ (cs.map W).sum
@@ -108,7 +109,7 @@ theorem callsW_le_sum (W : Call → ℕ) : ∀ cs : List Call, callsW W cs ≤ (
 
 /-- `main`'s calls' bounds sum to `mainCount` past its frame. -/
 theorem mainCalls_sum (H : MainCounts ω fs) (σ : Val) (m : MainIn) (Kx Ks Kd K5 : ℕ) :
-    ω "main" + ((mCalls σ m).map (mainCallW H m Kx Ks Kd K5)).sum ≤ mainCount H m Kx Ks Kd K5 := by
+    ω fn_idx% «main» + ((mCalls σ m).map (mainCallW H m Kx Ks Kd K5)).sum ≤ mainCount H m Kx Ks Kd K5 := by
   unfold mCalls mainCount
   by_cases hd : m.nd = 1 <;> by_cases hc : m.nc = 0 <;>
     simp [hd, hc, mainCallW] <;> omega
@@ -123,7 +124,7 @@ theorem orc_cnt (hMV : MVals rd σ m) (j : ℕ) (hj : j < 8) :
   simp [mOrc, hj]
 
 /-- A loop of `main` from `1` to `g^n`, entered. -/
-theorem loop_case {f : String} {K : ℕ} (hL : LoopW ω f K) {args : List V} {t : Tree} {rets : List E}
+theorem loop_case {f : FnId} {K : ℕ} (hL : LoopW ω f K) {args : List V} {t : Tree} {rets : List E}
     {n : ℕ} (hn : t.name = f) (hv : t.Valid coreProgram rd (args.map σ) rets)
     (hb : t.BufsOk coreProgram) (h0 : σ (args.getD 0 (.n 0)) = 1)
     (h1 : σ (args.getD 1 (.n 0)) = gen ^ n) (hn0 : n ≠ 0) (hn64 : n < 2 ^ 64 - 1)
@@ -142,19 +143,19 @@ claim lists within `Kx`, `Ks`, `da_verify` within `Kd` (a direct blob held) and 
 loop within `K5` on their predicates' trees. -/
 theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tree} {p : MainPreds}
     {b : MainBs} (Kx Ks Kd K5 : ℕ)
-    (hclx : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = "claim_list_digest" →
+    (hclx : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.Px t → t.weight ω ≤ Kx)
-    (hcls : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = "claim_list_digest" →
+    (hcls : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.Ps t → t.weight ω ≤ Ks)
-    (hdv : m.nd = 1 → ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = "da_verify" →
+    (hdv : m.nd = 1 → ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «da_verify» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.Pd t → t.weight ω ≤ Kd)
-    (h5 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (name% main_loop4) →
+    (h5 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop4) →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.T5 t → t.weight ω ≤ K5)
-    (hv : (Memory.Tree.node "main" σ bufs ks).Valid coreProgram rd [] [])
-    (hb : (Memory.Tree.node "main" σ bufs ks).BufsOk coreProgram)
+    (hv : (Memory.Tree.node fn_idx% «main» σ bufs ks).Valid coreProgram rd [] [])
+    (hb : (Memory.Tree.node fn_idx% «main» σ bufs ks).BufsOk coreProgram)
     (hc : calls (mEvs σ) = mCalls σ m) (hMV : MVals rd σ m) (hB : MainBounds (2 ^ 23) m)
     (hT : KidsT (mCalls σ m) ((fun _ => True) :: mTs m (p.withTotal fs b)) ks) :
-    (Memory.Tree.node "main" σ bufs ks).weight ω ≤ mainCount H m Kx Ks Kd K5 := by
+    (Memory.Tree.node fn_idx% «main» σ bufs ks).weight ω ≤ mainCount H m Kx Ks Kd K5 := by
   have hl : (mCalls σ m).length ≤ ((fun _ => True) :: mTs m (p.withTotal fs b)).length := by
     unfold mCalls mTs
     by_cases hd : m.nd = 1 <;> by_cases hc0 : m.nc = 0 <;> simp [hd, hc0]
@@ -170,7 +171,7 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
       MainPreds.withTotal] at hmem <;>
     rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-    simp only [mainCallW, ↓reduceIte, String.reduceEq, hc0] at hn ⊢ <;>
+    simp only [mainCallW, ↓reduceIte, Nat.reduceEqDiff, hc0] at hn ⊢ <;>
     first
     | exact H.exp rd t _ rets hn hv' hb'
     | exact H.sd rd t _ rets hn hv' hb'

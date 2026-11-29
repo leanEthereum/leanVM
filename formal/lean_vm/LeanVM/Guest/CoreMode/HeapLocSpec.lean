@@ -97,7 +97,7 @@ theorem preBody_parts {f : Fn} {H : HCert} {n : ℕ} (h : preBody T f H n = true
   exact paramsN_eq _ 0 hp
 
 /-- **What `okBody` checks.** -/
-theorem okBody_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
+theorem okBody_parts {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okBody T pows sigOf f H n ends I = true) :
     items T I = true ∧ paramsN f.params 0 = true ∧ faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas = true ∧
       H.arms = [] ∧ H.sig.term = [] ∧ entryOk T n f.params.length H = true ∧
@@ -185,7 +185,7 @@ theorem sizeL_append : ∀ (a b : List Stmt), Local.sizeL (a ++ b) = Local.sizeL
 
 /-- **No `ret` before a loop helper's tail**, from its walk: the walk takes a loop helper's `ret` only as its last
 top-level statement (`stepStmt`), and every position before the last is not that. -/
-theorem noRet_of_walk {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends : List ℕ}
+theorem noRet_of_walk {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends : List ℕ}
     {st0 st : WS} {ip : ℕ} {ei : CIdx} (hlp : lpOf f H = some (ip, ei))
     (hw : walk (gOf T pows sigOf f H) f.body n ends st0 = some (n, st)) :
     Memory.Stmt.noRetListS (loopBody f) = true := by
@@ -226,7 +226,7 @@ theorem noRet_of_walk {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : H
   · rfl
 
 /-- **What `okLoop` checks.** -/
-theorem okLoop_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
+theorem okLoop_parts {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okLoop T pows sigOf f H n ends I = true) :
     items T I = true ∧ paramsN f.params 0 = true ∧ H.fas = [] ∧ H.dups = [] ∧ H.arms = [] ∧ H.sig.retM = [] ∧
       H.sig.postV = [] ∧ H.sig.retEq = [] ∧ H.sig.postQ = [] ∧ entryOk T n f.params.length H = true ∧
@@ -247,19 +247,19 @@ theorem okLoop_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HC
   · cases hl
 
 /-- **`HeapCSpec.params`** from `okBody`. -/
-theorem okBody_params {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
+theorem okBody_params {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okBody T pows sigOf f H n ends I = true) : f.params = (List.range f.params.length).map V.n := by
   rw [List.range_eq_range']
   exact paramsN_eq _ 0 (okBody_parts h).2.1
 
 /-- **`HeapCSpec.params`** from `okLoop`. -/
-theorem okLoop_params {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
+theorem okLoop_params {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okLoop T pows sigOf f H n ends I = true) : f.params = (List.range f.params.length).map V.n := by
   rw [List.range_eq_range']
   exact paramsN_eq _ 0 (okLoop_parts h).2.1
 
 /-- **`HeapCSpec.loop`** from `okBody`: no termination fact, so not a loop helper. -/
-theorem okBody_loop {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
+theorem okBody_loop {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
     (h : okBody T pows sigOf f H n ends I = true) (ei : CIdx) (ht : H.sig.term = [(.val 0, ei)]) :
     H.sig.retM = [] ∧ H.sig.postV = [] ∧ H.sig.retEq = [] ∧ H.sig.postQ = [] := by
   rw [(okBody_parts h).2.2.2.2.1] at ht

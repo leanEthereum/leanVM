@@ -34,28 +34,28 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **`ring_switch_target` is complete, placed, within `fs "ring_switch_target" + 72 + B14`**: its
+/-- **`ring_switch_target` is complete, placed, within `fs fn_idx% «ring_switch_target» + 72 + B14`**: its
 frame, its chain (`72` words) and `ring_switch_target_loop0`'s words, at most `B14` when called from
 `1`
 (`hl14`). -/
 theorem rst_completeAtB (κ : ℕ) {bs bm : ℕ} {s chs : List E} (hs : s.length = 64)
     (hc : chs.length = 16) {B14 : ℕ}
-    (hl14 : TotalLeOn coreProgram fs name% «ring_switch_target_loop0» (fun a => a.getD 0 0 = 1) fun
+    (hl14 : TotalLeOn coreProgram fs fn_idx% «ring_switch_target_loop0» (fun a => a.getD 0 0 = 1) fun
         _ => B14) :
-    CompleteAtB fs cert κ "ring_switch_target" [(bs, s), (bm, chs)]
+    CompleteAtB fs cert κ fn_idx% «ring_switch_target» [(bs, s), (bm, chs)]
       [ofK (Parameters.addressOfIndex bs), ofK (Parameters.addressOfIndex bm)]
       (Returns [ringTarget s (chs.take ringMapWidth) (chs.drop ringMapWidth)])
-      (fs "ring_switch_target" + 72 + B14) := by
-  have e : fs "ring_switch_target" + 72 + B14 = fs "ring_switch_target" + [72].sum + B14 := by simp
+      (fs fn_idx% «ring_switch_target» + 72 + B14) := by
+  have e : fs fn_idx% «ring_switch_target» + 72 + B14 = fs fn_idx% «ring_switch_target» + [72].sum + B14 := by simp
   rw [e]
   refine B1.CompleteAtDTB.toCompleteAtB (completeAt_flatDTB (fs := fs) (cert := cert) find_rst
     rst_not_loop κ _ _ _ rst_body' rst_flat rst_addrs [72] (fun _ ↦ [chainWords s (chs.drop 8)])
     (fun _ ↦ by simp [chainWords_length])
-    (fun fp ↦ [⟨name% «ring_switch_target_loop0», true, [1, ofK (Parameters.addressOfIndex bm),
-      ofK (Parameters.addressOfIndex bs), ofK (Parameters.addressOfIndex (fp + fs "ring_switch_target"))],
-      l13Lin bs bm (fp + fs "ring_switch_target") s chs, Returns []⟩])
+    (fun fp ↦ [⟨fn_idx% «ring_switch_target_loop0», true, [1, ofK (Parameters.addressOfIndex bm),
+      ofK (Parameters.addressOfIndex bs), ofK (Parameters.addressOfIndex (fp + fs fn_idx% «ring_switch_target»))],
+      l13Lin bs bm (fp + fs fn_idx% «ring_switch_target») s chs, Returns []⟩])
     (fun _ => True) [fun _ => True] [B14] B14 ?_ (fun _ => by simp [kidsBoundL]) (fun _ => le_rfl)
     ?_ ?_ ?_)
   · -- the loop, placed, within `B14`
@@ -82,7 +82,7 @@ theorem rst_completeAtB (κ : ℕ) {bs bm : ℕ} {s chs : List E} (hs : s.length
     rcases hq with rfl | rfl | rfl
     · exact hLin (bs, s) (by simp)
     · exact hLin (bm, chs) (by simp)
-    · exact hB (fp + fs "ring_switch_target", chainWords s (chs.drop 8)) (by simp [bufL, bases])
+    · exact hB (fp + fs fn_idx% «ring_switch_target», chainWords s (chs.drop 8)) (by simp [bufL, bases])
   · -- the honest valuation
     intro fp outs ho rd _ hB hLin
     rcases outs with _ | ⟨o, _ | ⟨o', os⟩⟩
@@ -96,15 +96,15 @@ theorem rst_completeAtB (κ : ℕ) {bs bm : ℕ} {s chs : List E} (hs : s.length
 
 
 /-- **`ring_switch_weight` is complete, placed, within
-`fs "ring_switch_weight" + 64 · (count + 1) + Brs`**: its frame and `rs_eq_run`'s words, at most
+`fs fn_idx% «ring_switch_weight» + 64 · (count + 1) + Brs`**: its frame and `rs_eq_run`'s words, at most
 `Brs` on `count ≤ 34` coordinates (`rs_completeAtB`, the callees' words as `RsBound` says). -/
 theorem rsw_completeAtB (κ : ℕ) {bz bp bc count : ℕ} {zs ps cs : List E} (hc34 : count ≤ 34)
     (hz : zs.length = count) (hp : ps.length = count) (hc : cs.length = 64) {Brs : ℕ}
     (hrs : RsBound fs Brs) :
-    CompleteAtB fs cert κ "ring_switch_weight" [(bz, zs), (bp, ps), (bc, cs)]
+    CompleteAtB fs cert κ fn_idx% «ring_switch_weight» [(bz, zs), (bp, ps), (bc, cs)]
       [ofK (addressOfIndex bz), ofK (addressOfIndex bp), ofK (addressOfIndex bc), gen ^ count]
       (Returns [ringWeight zs (ps.map (1 + ·)) cs])
-      (fs "ring_switch_weight" + 64 * (count + 1) + Brs) := by
+      (fs fn_idx% «ring_switch_weight» + 64 * (count + 1) + Brs) := by
   refine (completeAt_flatGB (fs := fs) (cert := cert) find_rsw rsw_not_loop κ _ _ _ rsw_body' rsw_flat
     rsw_addrs rsw_noLoadIte [] (fun _ _ ↦ []) (fun _ _ ↦ .nil)
     (fun _ ↦ [rswKid bz bp count zs ps]) [Brs] Brs

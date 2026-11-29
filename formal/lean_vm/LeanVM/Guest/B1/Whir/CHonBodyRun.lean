@@ -40,7 +40,7 @@ structure BodyFacts (h : OsHD) (args xs : List E) (lane : ℕ) (w : WhirEnd) : P
   rrun : ∀ i < h.c.yrLevel, RecRun h i
   ylen : 2 ^ h.c.yrLog = h.c.yrLen
   fold : h.c.yrLen ≤ h.Lf.fw.fold.length
-  ffm : osKindOf ("fold_final_msg__L" ++ natStr h.c.yrLog) = some (.ffm h.c.yrLog)
+  ffm : osKindOf (foldFinalMsgName h.c.yrLog) = some (.ffm h.c.yrLog)
   res : ∀ l < h.c.yrLevel, finRes h.c h.G h.T h.recs h.li l = osLrRetA h.c h.own l (h.li l)
   slow : ∀ l < h.c.yrLevel, h.lamAt l = (h.recs.getD l default).lam ∧
     finZ h.c h.G h.T h.recs l = osZA h.c h.own l ∧

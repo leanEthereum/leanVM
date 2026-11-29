@@ -27,7 +27,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **Callees `KidsFromIn` by trees of predicates every tree satisfies.** -/
 theorem kidsFromIn_toT {rd : Reader} {σ : Val} {R : ℕ → Prop} : ∀ {cs : List Call} {Dacc : ℕ → Prop} {b n : ℕ}
@@ -63,7 +63,7 @@ theorem kidsFromInT_append {rd : Reader} {σ : Val} {R : ℕ → Prop} :
   | [], _, _ :: _, _, _, _, _, _, _, _, hl, _, _ | _ :: _, _, [], _, _, _, _, _, _, _, hl, _, _ => by
     simp at hl
 
-theorem os_kidsBoundL_le (σ : Val) (Lk : Layout) (Bk : String → ℕ) : ∀ cs : List Call,
+theorem os_kidsBoundL_le (σ : Val) (Lk : Layout) (Bk : FnId → ℕ) : ∀ cs : List Call,
     kidsBoundL fs (osKidsOf σ Lk cs) (cs.map fun c => Bk c.f) ≤ (cs.map fun c => max (fs (tailKey c.f)) (Bk c.f)).sum
   | [] => by simp [kidsBoundL, osKidsOf]
   | c :: cs => by
@@ -74,7 +74,7 @@ theorem os_kidsBoundL_le (σ : Val) (Lk : Layout) (Bk : String → ℕ) : ∀ cs
     · exact le_max_right _ _
     · exact le_max_left _ _
 
-theorem os_kidsDTBR (κ : ℕ) (Lk : Layout) (σ : Val) (Bk : String → ℕ) (T : Reader → Tree → Prop) :
+theorem os_kidsDTBR (κ : ℕ) (Lk : Layout) (σ : Val) (Bk : FnId → ℕ) (T : Reader → Tree → Prop) :
     ∀ cs : List Call, (∀ c ∈ cs, c.taken = true →
       CompleteAtDTBR fs cert κ c.f Lk (c.args.map σ) (Returns (c.rets.map σ)) T (Bk c.f)) →
     KidsDTBR fs cert κ (osKidsOf σ Lk cs) (fun rd => cs.map fun _ => T rd) (cs.map fun c => Bk c.f)
@@ -83,7 +83,7 @@ theorem os_kidsDTBR (κ : ℕ) (Lk : Layout) (σ : Val) (Bk : String → ℕ) (T
       os_kidsDTBR κ Lk σ Bk T cs fun c' hc' ht => h c' (List.mem_cons_of_mem _ hc') ht⟩
 
 /-- **Calls on fixed words within their bounds by trees of `T rd`**, placed from `b`. -/
-theorem os_kids_blockBT (κ : ℕ) (Lk : Layout) (σ : Val) (cs : List Call) (Bk : String → ℕ)
+theorem os_kids_blockBT (κ : ℕ) (Lk : Layout) (σ : Val) (cs : List Call) (Bk : FnId → ℕ)
     (T : Reader → Tree → Prop)
     (hc : ∀ c ∈ cs, c.taken = true →
       CompleteAtDTBR fs cert κ c.f Lk (c.args.map σ) (Returns (c.rets.map σ)) T (Bk c.f))
@@ -106,13 +106,13 @@ theorem os_kids_blockBT (κ : ℕ) (Lk : Layout) (σ : Val) (cs : List Call) (Bk
     exact hR i hi
 
 /-- **`OsCompleteAtPB` by a tree satisfying a predicate of the memory.** -/
-def OsCompleteAtPBT (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (f : String) (Lin : ℕ → Layout)
+def OsCompleteAtPBT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (f : FnId) (Lin : ℕ → Layout)
     (args rets : List E) (Lout : ℕ → Layout) (T : Reader → Tree → Prop) (B : ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout), Within (Lout fp ++ Lown) fp n ∧ DisjL (Lout fp ++ Lown) ∧ n ≤ B ∧
     ∀ rd, LowDef κ rd → MemL rd (Lout fp ++ Lown ++ Lin fp) →
       RelAtInT coreProgram fs cert rd (RegionL (Lin fp)) (RegionL (Lout fp)) fp n f args rets (T rd)
 
-theorem OsCompleteAtPBT.mono {κ : ℕ} {f : String} {Lin : ℕ → Layout} {args rets : List E}
+theorem OsCompleteAtPBT.mono {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args rets : List E}
     {Lout : ℕ → Layout} {T T' : Reader → Tree → Prop} {B B' : ℕ}
     (h : OsCompleteAtPBT fs cert κ f Lin args rets Lout T B) (hB : B ≤ B') (hT : ∀ rd t, T rd t → T' rd t) :
     OsCompleteAtPBT fs cert κ f Lin args rets Lout T' B' := fun fp =>
@@ -122,7 +122,7 @@ theorem OsCompleteAtPBT.mono {κ : ℕ} {f : String} {Lin : ℕ → Layout} {arg
     ⟨t, ht, hT rd t hTt⟩⟩
 
 /-- **One such callee within `B` by a tree of `T rd`**, placed at `b`, claiming its buffers. -/
-theorem os_kidsFromIn_onePBT {κ : ℕ} {f : String} {Lin : ℕ → Layout} {args rets : List E}
+theorem os_kidsFromIn_onePBT {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args rets : List E}
     {Lout : ℕ → Layout} {T : Reader → Tree → Prop} {B : ℕ}
     (h : OsCompleteAtPBT fs cert κ f Lin args rets Lout T B) (σ : Val) (c : Call) (hf : c.f = f)
     (ht : c.taken = true) (ha : c.args.map σ = args) (hr : c.rets.map σ = rets) (b : ℕ) :
@@ -139,8 +139,8 @@ theorem os_kidsFromIn_onePBT {κ : ℕ} {f : String} {Lin : ℕ → Layout} {arg
 
 /-- `OsLvKOkB` with the calls before the positions by trees of `TA rd`, the positions' by one of `TS rd`, the calls
 after them by trees of `TB rd`. -/
-structure OsLvKOkBT (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (σ : Val) (Lk : Layout)
-    (W S : ℕ → Layout) (Bk : String → ℕ) (TA TS TB : Reader → Tree → Prop) (k : OsLvK) : Prop where
+structure OsLvKOkBT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (σ : Val) (Lk : Layout)
+    (W S : ℕ → Layout) (Bk : FnId → ℕ) (TA TS TB : Reader → Tree → Prop) (k : OsLvK) : Prop where
   A : ∀ c ∈ k.A, c.taken = true →
     CompleteAtDTBR fs cert κ c.f Lk (c.args.map σ) (Returns (c.rets.map σ)) TA (Bk c.f)
   taken : k.sq.taken = true
@@ -157,7 +157,7 @@ def lvTs (TA TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Pr
   | l, k :: ks => (k.A.map fun _ => TA rd) ++ (TS rd :: k.B.map fun _ => TB l rd) ++ lvTs TA TS TB rd (l + 1) ks
 
 /-- **`os_levels_kidsB` with level `l`'s calls by trees of `lvTs TA TS TB`.** -/
-theorem os_levels_kidsBT (κ : ℕ) (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout) (Bk : String → ℕ)
+theorem os_levels_kidsBT (κ : ℕ) (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout) (Bk : FnId → ℕ)
     (TA TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop) :
     ∀ (ks : List OsLvK) (l0 : ℕ),
       (∀ i (h : i < ks.length), OsLvKOkBT fs cert κ σ Lk (W (l0 + i)) (S (l0 + i)) Bk TA TS (TB (l0 + i)) ks[i]) →

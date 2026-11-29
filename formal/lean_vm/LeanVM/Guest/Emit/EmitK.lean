@@ -167,7 +167,7 @@ noncomputable def sMatch (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (x : Core
           | none => push (.fail 42) st1
 
 /-- `emitS` at `.call`. -/
-noncomputable def sCall (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (f : String) (args rets : List Core.V) (st : St) : St :=
+noncomputable def sCall (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (f : FnId) (args rets : List Core.V) (st : St) : St :=
       match pop st with
       | (s, st0) =>
         match s.cells, plumbsS X s.pre st0 with
@@ -177,7 +177,7 @@ noncomputable def sCall (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (f : Strin
         | _, st1 => push (.fail 50) st1
 
 /-- `emitS` at `.callIf`. -/
-noncomputable def sCallIf (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (c : Core.V) (f : String) (args : List Core.V) (st : St) : St :=
+noncomputable def sCallIf (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (c : Core.V) (f : FnId) (args : List Core.V) (st : St) : St :=
       match pop st with
       | (s, st0) =>
         match Nat.beq (Nat.land s.form 4) 4, s.cells, plumbsS X s.pre st0 with
@@ -193,7 +193,7 @@ noncomputable def sCallIf (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (c : Cor
         | _, _, st1 => push (.fail 61) st1
 
 /-- `emitS` at `.dispatch`. -/
-noncomputable def sDispatch (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (x : Core.V) (fs' : List String) (args rets : List Core.V) (st : St) : St :=
+noncomputable def sDispatch (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (x : Core.V) (fs' : List FnId) (args rets : List Core.V) (st : St) : St :=
       match pop st with
       | (s, st0) =>
         match s.cells, s.tgts, plumbsS X s.pre st0 with
@@ -414,11 +414,11 @@ theorem emitS_match (x : Core.V) (arms : List (List Core.Stmt)) (st : St) :
     emitS X loc fs np (.match_ x arms) st =
       sMatch X (cellOf loc) fs np x arms (fun first jn one fpc nx sc0 ent j ↦ emitArms X loc fs np first jn one fpc nx sc0 ent j arms) st := by
   simp only [emitS, sMatch]; rfl
-theorem emitS_call (f : String) (args rets : List Core.V) (st : St) :
+theorem emitS_call (f : FnId) (args rets : List Core.V) (st : St) :
     emitS X loc fs np (.call f args rets) st = sCall X (cellOf loc) fs np f args rets st := by simp only [emitS, sCall]; rfl
-theorem emitS_callIf (c : Core.V) (f : String) (args : List Core.V) (st : St) :
+theorem emitS_callIf (c : Core.V) (f : FnId) (args : List Core.V) (st : St) :
     emitS X loc fs np (.callIf c f args) st = sCallIf X (cellOf loc) fs np c f args st := by simp only [emitS, sCallIf]; rfl
-theorem emitS_dispatch (x : Core.V) (fs' : List String) (args rets : List Core.V) (st : St) :
+theorem emitS_dispatch (x : Core.V) (fs' : List FnId) (args rets : List Core.V) (st : St) :
     emitS X loc fs np (.dispatch x fs' args rets) st = sDispatch X (cellOf loc) fs np x fs' args rets st := by
   simp only [emitS, sDispatch]; rfl
 theorem emitS_ret (vs : List Core.V) (st : St) : emitS X loc fs np (.ret vs) st = sRet X (cellOf loc) fs np vs st := by
@@ -485,61 +485,22 @@ theorem beq_eq_nat_beq (a b : ℕ) : (a == b) = Nat.beq a b := by
 theorem perm3K_eq (x y z p q r : ℕ) : perm3K x y z p q r = perm3 x y z p q r := by
   simp only [perm3K, perm3, beq_eq_nat_beq]
 
-/-! Callee names. A `String` literal is compared in the kernel through its UTF-8 bytes, which it
-builds a byte at a time, and two names of the program share long prefixes: `strEqK` compares the
-byte lists from their ends, and `entryOfK` finds a callee's entry on the recursor. -/
+/-! Callees: `entryOfK` finds a callee's entry on the recursor. -/
 
-/-- Two byte lists, equal, by `Nat.beq` on the bytes. -/
-def bytesEq : List UInt8 → List UInt8 → Bool :=
-  List.rec (motive := fun _ ↦ List UInt8 → Bool) (fun l ↦ List.casesOn (motive := fun _ ↦ Bool) l true fun _ _ ↦ false)
-    (fun x _ r l ↦ List.casesOn (motive := fun _ ↦ Bool) l false fun y ys ↦ Nat.beq x.toNat y.toNat && r ys)
+/-- `entryOf` on the recursor. -/
+def entryOfK (X : Ctx) (f : FnId) : Option ℕ :=
+  List.rec (motive := fun _ ↦ Option ℕ) none (fun p _ r ↦ bif Nat.beq p.1 f then some p.2 else r) X.entries
 
-theorem bytesEq_iff : ∀ (xs ys : List UInt8), bytesEq xs ys = true ↔ xs = ys
-  | [], [] => by simp [bytesEq]
-  | [], _ :: _ => by simp [bytesEq]
-  | _ :: _, [] => by simp [bytesEq]
-  | x :: xs, y :: ys => by
-      have h : bytesEq (x :: xs) (y :: ys) = (Nat.beq x.toNat y.toNat && bytesEq xs ys) := rfl
-      rw [h, Bool.and_eq_true, bytesEq_iff xs ys, List.cons.injEq]
-      constructor
-      · rintro ⟨h1, h2⟩
-        exact ⟨UInt8.toNat_inj.mp (Nat.eq_of_beq_eq_true h1), h2⟩
-      · rintro ⟨rfl, rfl⟩
-        exact ⟨Nat.beq_refl _, rfl⟩
-
-/-- Two strings, equal: their bytes compared from the end. -/
-def strEqK (a b : String) : Bool :=
-  bytesEq a.toByteArray.data.toList.reverse b.toByteArray.data.toList.reverse
-
-theorem strEqK_eq (a b : String) : strEqK a b = (a == b) := by
-  have hi : strEqK a b = true ↔ a = b := by
-    rw [strEqK, bytesEq_iff, List.reverse_inj, Array.toList_inj]
-    constructor
-    · intro h
-      obtain ⟨⟨a⟩, ha⟩ := a
-      obtain ⟨⟨b⟩, hb⟩ := b
-      simp only at h
-      subst h
-      rfl
-    · rintro rfl; rfl
-  cases h : strEqK a b
-  · exact (beq_eq_false_iff_ne.mpr fun he ↦ by simp [hi.mpr he] at h).symm
-  · exact (beq_iff_eq.mpr (hi.mp h)).symm
-
-/-- `entryOf` on the recursor, the names compared by `strEqK`. -/
-def entryOfK (X : Ctx) (f : String) : Option ℕ :=
-  List.rec (motive := fun _ ↦ Option ℕ) none (fun p _ r ↦ bif strEqK p.1 f then some p.2 else r) X.entries
-
-theorem entryOfK_go (f : String) : ∀ (l : List (String × ℕ)),
-    List.rec (motive := fun _ ↦ Option ℕ) none (fun p _ r ↦ bif strEqK p.1 f then some p.2 else r) l =
+theorem entryOfK_go (f : FnId) : ∀ (l : List (FnId × ℕ)),
+    List.rec (motive := fun _ ↦ Option ℕ) none (fun p _ r ↦ bif Nat.beq p.1 f then some p.2 else r) l =
       (l.find? fun p ↦ p.1 == f).map (·.2)
   | [] => rfl
   | p :: l => by
-      show (bif strEqK p.1 f then some p.2 else _) = _
-      rw [entryOfK_go f l, strEqK_eq, List.find?_cons]
+      show (bif Nat.beq p.1 f then some p.2 else _) = _
+      rw [entryOfK_go f l, ← beq_eq_nat_beq, List.find?_cons]
       cases p.1 == f <;> rfl
 
-theorem entryOfK_eq (X : Ctx) (f : String) : entryOfK X f = entryOf X f := entryOfK_go f X.entries
+theorem entryOfK_eq (X : Ctx) (f : FnId) : entryOfK X f = entryOf X f := entryOfK_go f X.entries
 
 /-- `immOk` with `entryOfK`. -/
 noncomputable def immOkK (X : Ctx) (k0 k1 : ℕ) : Imm → Bool

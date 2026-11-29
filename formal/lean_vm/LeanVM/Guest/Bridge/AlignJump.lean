@@ -21,7 +21,7 @@ open LeanVM.Guest.Check (getF)
 
 public section
 
-variable {X : AlignCtx} {ent : String → ℕ} {al : String → ℕ → Option (List Stmt)}
+variable {X : AlignCtx} {ent : FnId → ℕ} {al : FnId → ℕ → Option (List Stmt)}
 variable {P : Core.Program} {rd : Reader} {Is : List Inst}
 
 /-! ## The frame's move on the side its path takes -/
@@ -49,7 +49,7 @@ theorem atPc_arm {e : Ent} (hent : ent e.I.t.name = X.entry) {x : V} {arms : Lis
   ⟨_, .arm hk hp hw, rfl, rfl, rfl, atPc_of_lands (e := e.adv (arms[k] ++ rest) 0) hent rfl ho⟩
 
 /-- **A call**: the callee entered, the caller at the site's return pc. -/
-theorem atPc_call {e : Ent} (hent : ent e.I.t.name = X.entry) {f : String} {args rets : List V} {rest : List Stmt}
+theorem atPc_call {e : Ent} (hent : ent e.I.t.name = X.entry) {f : FnId} {args rets : List V} {rest : List Stmt}
     (hp : e.pos = .call f args rets :: rest) {o : ℕ} (ho : Lands flowAtom (al e.I.t.name) o rest)
     {J : Inst} {fn : Fn} (hJ : J ∈ Is) (hk : e.I.t.kids[e.nc]? = some J.t) (hkf : e.I.kidFps[e.nc]? = some J.fp)
     (hf : P.find? J.t.name = some fn) (done : List Pop) (st : List Ent) :
@@ -58,7 +58,7 @@ theorem atPc_call {e : Ent} (hent : ent e.I.t.name = X.entry) {f : String} {args
   ⟨_, .call hp hJ hk hkf hf, rfl, rfl, rfl, atPc_of_lands (e := e.adv rest 1) hent rfl ho⟩
 
 /-- **A conditional call not taken**: a phantom, the frame at the next pc. -/
-theorem atPc_skip {e : Ent} (hent : ent e.I.t.name = X.entry) {i : ℕ} {c : V} {f : String} {args : List V}
+theorem atPc_skip {e : Ent} (hent : ent e.I.t.name = X.entry) {i : ℕ} {c : V} {f : FnId} {args : List V}
     {rest : List Stmt} (hp : e.pos = .callIf c f args :: rest) (h0 : e.σ c = 0)
     (h1 : Lands flowAtom (al e.I.t.name) (i + 1) rest) (done : List Pop) (st : List Ent) :
     ∃ e', Move P rd Is (done, e :: st) (done, e' :: st) ∧ e'.I = e.I ∧ e'.fn = e.fn ∧ e'.nb = e.nb ∧
@@ -66,7 +66,7 @@ theorem atPc_skip {e : Ent} (hent : ent e.I.t.name = X.entry) {i : ℕ} {c : V} 
   ⟨_, .skip hp h0, rfl, rfl, rfl, atPc_of_lands (e := e.adv rest 2) hent rfl h1⟩
 
 /-- **A conditional call taken at a site**: the callee entered, the caller at the next pc. -/
-theorem atPc_callIf {e : Ent} (hent : ent e.I.t.name = X.entry) {i : ℕ} {c : V} {f : String} {args : List V}
+theorem atPc_callIf {e : Ent} (hent : ent e.I.t.name = X.entry) {i : ℕ} {c : V} {f : FnId} {args : List V}
     {rest : List Stmt} (hp : e.pos = .callIf c f args :: rest) (h0 : e.σ c ≠ 0)
     (h1 : Lands flowAtom (al e.I.t.name) (i + 1) rest) {J : Inst} {fn : Fn} (hJ : J ∈ Is)
     (hk : e.I.t.kids[e.nc]? = some J.t) (hkf : e.I.kidFps[e.nc]? = some J.fp) (hf : P.find? J.t.name = some fn)
@@ -76,7 +76,7 @@ theorem atPc_callIf {e : Ent} (hent : ent e.I.t.name = X.entry) {i : ℕ} {c : V
   ⟨_, .callIf hp h0 hJ hk hkf hf, rfl, rfl, rfl, atPc_of_lands (e := e.adv rest 2) hent rfl h1⟩
 
 /-- **A dispatch**: the callee its selector picks entered, the caller at the site's return pc. -/
-theorem atPc_dispatch {e : Ent} (hent : ent e.I.t.name = X.entry) {x : V} {fs : List String}
+theorem atPc_dispatch {e : Ent} (hent : ent e.I.t.name = X.entry) {x : V} {fs : List FnId}
     {args rets : List V} {rest : List Stmt} (hp : e.pos = .dispatch x fs args rets :: rest)
     {o : ℕ} (ho : Lands flowAtom (al e.I.t.name) o rest)
     {i : ℕ} (hi : i < fs.length) (hpk : pick e.σ x args rets 0 fs = .fall [.call fs[i] args rets])

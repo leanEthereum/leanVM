@@ -11,11 +11,12 @@ public import LeanVM.Guest.B1.Placement.CertifyComplete
 public import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `certify_placement`, placed
 
-At frame pointer `fp` the buffers lie at `e10 = fp + fs "certify_placement"` (the groups' keys),
+At frame pointer `fp` the buffers lie at `e10 = fp + fs fn_idx% «certify_placement»` (the groups' keys),
 `e11 = e10 + 9` (their sizes), `e136 = e11 + 9` (the group order), `e137 = e136 + 9` (the groups'
 bases) and `e293 = e137 + 9` (the columns' offsets, `94` words); the function returns the stack's
 total and the offsets' pointer, and its returned layout is `cpOwn` there (`cpOut`).
@@ -63,7 +64,7 @@ theorem cp_allocs : cpPre.filterMap Main.Stmt.allocSz =
     [(.n (val% «certify_placement» "group_key"), .inl 9), (.n (val% «certify_placement» "group_size"), .inl 9), (.n (val% «certify_placement» "group_order"), .inl 9), (.n (val% «certify_placement» "group_base"), .inl 9), (.n (val% «certify_placement» "col_off_g"), .inl 94)] := by
   decide +kernel
 
-theorem cp_not_loop : coreProgram.loop "certify_placement" = false := by decide +kernel
+theorem cp_not_loop : coreProgram.loop fn_idx% «certify_placement» = false := by decide +kernel
 
 theorem cp_noLoadIte : cpPre.all noLoadIte = true := by decide +kernel
 
@@ -233,16 +234,16 @@ def cpQn (lm : ℕ) (hs : List ℕ) (ekb esq : ℕ) (rd : Reader) (σ : Val) : P
 
 /-- **`certify_placement` complete, placed, within its bound, by its honest node**: its valuation the honest one at its buffers, which the
 memory holds (`cpQn`). -/
-theorem certify_placement_completeAtBR (fs : String → ℕ) (cert : String → V → ℕ) {k : ℕ}
+theorem certify_placement_completeAtBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : ℕ}
     (hk : 14 ≤ k) {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6) (hlm : lm ≤ 32)
     (hhs : ∀ h ∈ hs, h < 33) (h5 : hs.getD 5 0 ≤ 27) (ekb esq : ℕ) :
-    CompleteAtDTBR fs cert k "certify_placement" (cpLin lm hs ekb esq)
+    CompleteAtDTBR fs cert k fn_idx% «certify_placement» (cpLin lm hs ekb esq)
       [ofK (addressOfIndex ekb), ofK (addressOfIndex esq)] (cpOut lm hs)
-      (fun rd ↦ Budget.NodeHonest coreProgram "certify_placement" (cpQn lm hs ekb esq rd) (flatCalls cpPre)
+      (fun rd ↦ Budget.NodeHonest coreProgram fn_idx% «certify_placement» (cpQn lm hs ekb esq rd) (flatCalls cpPre)
         (fun _ ↦ cpSizes) [])
-      (fs "certify_placement" + cpSizes.sum) := by
+      (fs fn_idx% «certify_placement» + cpSizes.sum) := by
   obtain ⟨fn, hf, hp, hb⟩ := cpFound
-  set f := "certify_placement"
+  set f := fn_idx% «certify_placement»
   refine (completeAt_flatOutDTBR (fs := fs) (cert := cert) hf cp_not_loop k (cpLin lm hs ekb esq) _
     (fun fp ↦ [gen ^ stackTotal (columnKappas lm guestLogBytecode hs),
       ofK (addressOfIndex (fp + fs f + 9 + 9 + 9 + 9))]) _ hb cp_flat cp_addrs

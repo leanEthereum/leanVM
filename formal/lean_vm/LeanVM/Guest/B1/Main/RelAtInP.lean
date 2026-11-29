@@ -23,15 +23,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ)
+variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **`RelAtIn` by a tree popping `ps`.** -/
-abbrev RelAtInP (rd : Reader) (R D : ℕ → Prop) (fp n : ℕ) (f : String) (args rets : List E) (ps : List Pop) :
+abbrev RelAtInP (rd : Reader) (R D : ℕ → Prop) (fp n : ℕ) (f : FnId) (args rets : List E) (ps : List Pop) :
     Prop :=
   RelAtInT P fs cert rd R D fp n f args rets fun t => t.pops P rd = ps
 
 /-- **`RelAtInC` by a tree popping `ps`.** -/
-abbrev RelAtInCP (rd : Reader) (R D : ℕ → Prop) (fp c B n : ℕ) (f : String) (args rets : List E)
+abbrev RelAtInCP (rd : Reader) (R D : ℕ → Prop) (fp c B n : ℕ) (f : FnId) (args rets : List E)
     (ps : List Pop) : Prop :=
   RelAtInCT P fs cert rd R D fp c B n f args rets fun t => t.pops P rd = ps
 
@@ -63,12 +63,12 @@ theorem KidsPopsOk.snoc {c : Call} {p : List Pop} (hp : c.taken = false → p = 
   | _ :: _, _ :: _, h => ⟨h.1, h.2.snoc hp⟩
   | [], [], _ => ⟨hp, trivial⟩
 
-theorem RelAtInP.relAtIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E}
+theorem RelAtInP.relAtIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     {ps : List Pop} (h : RelAtInP P fs cert rd R D fp n f args rets ps) : RelAtIn P fs cert rd R D fp n f args rets :=
   RelAtInT.relAtIn h
 
 /-- **A loop entered fresh**, with its pops. -/
-theorem RelAtInCP.relAtInP {rd : Reader} {R D : ℕ → Prop} {fp B n : ℕ} {f : String} {args rets : List E}
+theorem RelAtInCP.relAtInP {rd : Reader} {R D : ℕ → Prop} {fp B n : ℕ} {f : FnId} {args rets : List E}
     {ps : List Pop} (h : RelAtInCP P fs cert rd R D fp (fp + B) B n f args rets ps) :
     RelAtInP P fs cert rd R D fp (B + n) f args rets ps :=
   RelAtInCT.relAtInT h
@@ -118,7 +118,7 @@ theorem splice_of_body {body xs ys : List Stmt} {ks : List (List Pop)} {p : List
 
 /-- **Composition with regions and pops**: `relAtIn_of_walk`, the callees popping `pss`, the path's entries with theirs
 spliced in `ps`. -/
-theorem relAtInP_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : String}
+theorem relAtInP_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : FnId}
     {args rets : List E} {fn : Fn} {es : List Ev} {vs : List V} (hf : P.find? f = some fn)
     (hl : P.loop f = false ∨ calls es = []) (hp : fn.params.map σ = args)
     (hw : walk σ fn.body = .ret es vs) (hr : vs.map σ = rets) (hes : ∀ e ∈ es, e.Holds rd σ)
@@ -143,7 +143,7 @@ theorem relAtInP_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : S
 
 /-- **Composition with regions and pops, a loop iteration**: the other callees popping `pss`,
 the tail call `pt` (`[]` when not taken), the path's entries with theirs spliced in `ps`. -/
-theorem relAtInP_of_walk_loop (hP : P.Wf) {R D Dk Rt Dt : ℕ → Prop} {fp c Bt m N : ℕ} {f : String}
+theorem relAtInP_of_walk_loop (hP : P.Wf) {R D Dk Rt Dt : ℕ → Prop} {fp c Bt m N : ℕ} {f : FnId}
     {args rets : List E} {fn : Fn} {es : List Ev} {vs : List V} {cs : List Call} {ct : Call}
     {pss : List (List Pop)} {pt ps : List Pop}
     (hf : P.find? f = some fn) (hl : P.loop f = true) (hp : fn.params.map σ = args)

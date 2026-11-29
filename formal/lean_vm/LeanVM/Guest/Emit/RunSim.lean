@@ -590,13 +590,13 @@ theorem grows_tbl (st : Emit.St) (t : List (ℕ × Imm)) (h : ∃ u, t = u ++ st
   obtain ⟨u, rfl⟩ := h
   exact ⟨[], by simp, by simp, u, rfl⟩
 
-theorem entriesObl_ext : ∀ (first : ℕ) (fs : List String) (t : List (ℕ × Imm)), ∃ u, entriesObl first fs t = u ++ t
+theorem entriesObl_ext : ∀ (first : ℕ) (fs : List FnId) (t : List (ℕ × Imm)), ∃ u, entriesObl first fs t = u ++ t
   | _, [], t => ⟨[], rfl⟩
   | first, f :: fs, t => by
     obtain ⟨u, hu⟩ := entriesObl_ext (first + 1) fs ((first, .entry f) :: t)
     exact ⟨u ++ [(first, .entry f)], by simp only [entriesObl, Nat.succ_eq_add_one]; rw [hu]; simp⟩
 
-theorem grows_emitCall (form : ℕ) (f : String) (nfp en oc : ℕ) (args rets : List ℕ) (st : Emit.St) :
+theorem grows_emitCall (form : ℕ) (f : FnId) (nfp en oc : ℕ) (args rets : List ℕ) (st : Emit.St) :
     Grows st (emitCall form f nfp en oc args rets st) := by
   have hZ := (((Grows.refl st).need (has oc) 51).put (.set en (.entry f))).trans (keeps_freshW nfp _).grows
     |>.trans (grows_derefsFrom nfp 2 args _)
@@ -605,7 +605,7 @@ theorem grows_emitCall (form : ℕ) (f : String) (nfp en oc : ℕ) (args rets : 
     ((hY.put (.deref nfp 1 1 .cell)).put (.deref nfp 0 0 .cell)) ((hY.put (.deref nfp 1 0 .fp)).put (.deref nfp 0 0 .pc))
   exact (hX.put (.jump oc en nfp)).trans (grows_derefsFrom nfp (Nat.add 2 args.length) rets _)
 
-theorem grows_emitTail (X : Emit.Ctx) (fs : ℕ) (f : String) (mid : List Plumb) (scale nfp en fpc oc : ℕ)
+theorem grows_emitTail (X : Emit.Ctx) (fs : ℕ) (f : FnId) (mid : List Plumb) (scale nfp en fpc oc : ℕ)
     (args : List ℕ) (st : Emit.St) : Grows st (emitTail X fs f mid scale nfp en fpc oc args st) := by
   have hZ := ((((Grows.refl st).need (fpOk X st.sc fpc && has oc) 60).put (.set scale (.gp fs))).put
     (.mul fpc scale nfp)).trans (grows_plumbs X mid _) |>.put (.set en (.entry f))
@@ -614,7 +614,7 @@ theorem grows_emitTail (X : Emit.Ctx) (fs : ℕ) (f : String) (mid : List Plumb)
     (hZ.put (.deref nfp (Nat.add 2 args.length) nfp .cell))
   exact ((hY.put (.deref nfp 1 1 .cell)).put (.deref nfp 0 0 .cell)).put (.jump oc en nfp)
 
-theorem grows_emitDispatch (xc : ℕ) (fs : List String) (first nfp jn en one tJ : ℕ) (args rets : List ℕ)
+theorem grows_emitDispatch (xc : ℕ) (fs : List FnId) (first nfp jn en one tJ : ℕ) (args rets : List ℕ)
     (st : Emit.St) : Grows st (emitDispatch xc fs first nfp jn en one tJ args rets st) := by
   have hZ := (((Grows.refl st).need (holds st.sc one 1) 70).trans (keeps_freshW nfp _).grows).trans
     (grows_derefsFrom nfp 2 args _)

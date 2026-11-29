@@ -14,6 +14,7 @@ public import LeanVM.Guest.B2C.FrameAll
 public import LeanVM.Guest.B2C.KFacts
 public import LeanVM.Guest.B2C.Chained
 public import LeanVM.Guest.B2C.Chain
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # B2's completeness at the deployed instance
@@ -47,13 +48,13 @@ theorem b2Hyps : B2Hyps := ⟨cplRun_all, frameHolds_cover (fun j σ es vs h1 h2
   fun j h1 h2 ↦ chainApart_of (cplOk_all j h1 h2).last (End.staticOk_of h1 h2) (Chained.chainOk_all j h1 h2)⟩
 
 /-- **B2**: the honest memory runs from `main`'s entry to the end. -/
-theorem b2cB2 : ∀ hdr (rd : Reader) (T : Tree), T.name = "main" →
+theorem b2cB2 : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] →
       Reach guestProgram (honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram) :=
   b2_complete b2Hyps
 
 /-- **B2, counted**: a run of the honest memory to the end is within the counts. -/
-theorem b2cCount : ∀ hdr (rd : Reader) (T : Tree), T.name = "main" →
+theorem b2cCount : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
       run guestProgram (honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
         ∀ op, (⟨_, honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op :=

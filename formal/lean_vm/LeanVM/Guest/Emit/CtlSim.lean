@@ -170,7 +170,7 @@ theorem blockEnd_chain {E : Env} : ∀ (ss : List Core.Stmt) (st st' : Emit.St),
     exact List.isEmpty_iff.mp hb.1
   | s :: ss, st, st', ha, hg => blockEnd_chain ss _ st' ha hg
 
-/-- A block's end, by name. -/
+/-- A block's end, by its statements. -/
 theorem blockEnd_chain' {E : Env} {ss : List Core.Stmt} {st sA : Emit.St}
     (h : emitL E.X E.loc E.fs E.np ss st = sA) (ha : Agrees E sA) : sA.chain = [] := by
   have := blockEnd_chain (E := E) ss st sA ha (by simp only [Env.B]; rw [h]; exact Grows.refl _)

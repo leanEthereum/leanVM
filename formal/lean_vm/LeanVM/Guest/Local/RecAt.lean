@@ -373,7 +373,7 @@ theorem cross_spec (hs : D.CutsSorted) {st st' : LCert.St} {q : ℕ} (hcr : st.c
 
 /-- A tail call's check: its block's context ends past the next position, its atoms' limit at most
 past its anchor, the next cut not at the next position. -/
-theorem ctlOk_tail {G : Check.Glob} {C : Check.Cert} {st : LCert.St} {q y lo : ℕ} {v : V} {f : String}
+theorem ctlOk_tail {G : Check.Glob} {C : Check.Cert} {st : LCert.St} {q y lo : ℕ} {v : V} {f : FnId}
     {args : List V} (h : D.ctlOk G C st q y (.callIf v f args) = some lo) (h6 : sKind y = 6) :
     q + 2 = st.c.e ∧ D.lim st ≤ sAnchor y + 1 ∧ ∀ r, st.cr.head? = some r → r.1 ≠ q + 1 := by
   simp only [LCert.ctlOk, seqN_eq] at h

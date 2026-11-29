@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Common.NoWitMute
 public import LeanVM.Guest.Hints
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The batching's pops
@@ -77,9 +78,9 @@ theorem aggregate_claims_complete_pops {rd : Reader} {m : ℕ} {cpi cfresh ccarr
     (ht : WinTabs rd tabs) :
     AggVals rd (aggσ rd m cpi cfresh ccarried dst tabs P cs h) m cpi cfresh ccarried dst tabs P cs h ∧
       ∀ (bufs : List ℕ) (kids : List Memory.Tree) (args rets : List E),
-        (Memory.Tree.node "aggregate_claims" (aggσ rd m cpi cfresh ccarried dst tabs P cs h) bufs kids).Valid
+        (Memory.Tree.node fn_idx% «aggregate_claims» (aggσ rd m cpi cfresh ccarried dst tabs P cs h) bufs kids).Valid
           coreProgram rd args rets →
-        (Memory.Tree.node "aggregate_claims" (aggσ rd m cpi cfresh ccarried dst tabs P cs h) bufs kids).pops
+        (Memory.Tree.node fn_idx% «aggregate_claims» (aggσ rd m cpi cfresh ccarried dst tabs P cs h) bufs kids).pops
           coreProgram rd = Hints.batchPushes h := by
   have hV := agg_core (tabs := tabs) hcl hcw hrl hb hmem hrc ht
   refine ⟨hV, fun bufs kids args rets hv => ?_⟩

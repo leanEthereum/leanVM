@@ -886,7 +886,7 @@ theorem evOf_tmps {s : Stmt} {e : Ev} (h : EvOf s e) {v : V} (hv : v ∈ e.tmps)
     | (rcases h with rfl | rfl | rfl <;> simp [Ev.tmps] at hv)
     | (obtain ⟨_, -, rfl⟩ := h; simp [Ev.tmps] at hv)
 
-theorem pick_evs {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ) {e : Ev},
+theorem pick_evs {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {e : Ev},
     e ∈ (pick σ x args rets j fs).evs → ∃ f ∈ fs, e = .call f args rets
   | [], _, _, h => by simp [pick, Out.evs] at h
   | f :: fs, j, e, h => by
@@ -896,7 +896,7 @@ theorem pick_evs {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ)
       · obtain ⟨g, hg, rfl⟩ := pick_evs fs (j + 1) h
         exact ⟨g, List.mem_cons_of_mem _ hg, rfl⟩
 
-theorem pick_ret {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ) {es : List Ev}
+theorem pick_ret {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {es : List Ev}
     {vs : List V}, pick σ x args rets j fs ≠ .ret es vs
   | [], _, _, _, h => by simp [pick] at h
   | f :: fs, j, _, _, h => by

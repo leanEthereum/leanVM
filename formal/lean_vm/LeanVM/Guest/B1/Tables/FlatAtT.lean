@@ -29,7 +29,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem kidsFromInT_mono {rd : Reader} {σ : Val} {R R' : ℕ → Prop} (hR : ∀ i, R i → R' i) :
     ∀ {Dacc : ℕ → Prop} {cs : List Call} {Ts : List (Tree → Prop)} {b n : ℕ} {Dend : ℕ → Prop},
@@ -42,7 +42,7 @@ theorem kidsFromInT_mono {rd : Reader} {σ : Val} {R R' : ℕ → Prop} (hR : �
     exact ⟨m, n', Rk, Dk, hn, fun i hi => (hRk i hi).imp_left (hR i), hc, kidsFromInT_mono hR hs⟩
 
 /-- **`relAtIn_flat` by the node at `σ`**, its callees' trees satisfying `Ts` (`KidsT`). -/
-theorem relAtInT_flat {rd : Reader} {R D Dk : ℕ → Prop} {fp N : ℕ} {f : String} {fn : Fn}
+theorem relAtInT_flat {rd : Reader} {R D Dk : ℕ → Prop} {fp N : ℕ} {f : FnId} {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hl : coreProgram.loop f = false) {args rets : List E}
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs]) (hst : pre.all Stmt.flat = true)
     (haddrs : pre.filterMap Main.Stmt.addrS = []) {sizes : List ℕ} {own : List (List E)}
@@ -89,7 +89,7 @@ theorem relAtInT_flat {rd : Reader} {R D Dk : ℕ → Prop} {fp N : ℕ} {f : St
 
 /-- **`completeAt_flatDTB` with a valuation property of the memory**: the node's valuation satisfies `Q rd` on each
 memory `rd`. -/
-theorem completeAt_flatDTBR {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem completeAt_flatDTBR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args rets : List E)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
     (hst : pre.all Stmt.flat = true) (haddrs : pre.filterMap Main.Stmt.addrS = [])
@@ -137,7 +137,7 @@ theorem completeAt_flatDTBR {f : String} {fn : Fn} (hf : coreProgram.find? f = s
     hkT⟩
 
 /-- **`completeAt_flatOutDTB` with a valuation property of the memory.** -/
-theorem completeAt_flatOutDTBR {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem completeAt_flatOutDTBR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args : List E) (rets : ℕ → List E)
     (Res : List E → Layout → Prop)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
@@ -186,7 +186,7 @@ theorem completeAt_flatOutDTBR {f : String} {fn : Fn} (hf : coreProgram.find? f 
 
 /-- **A flat function complete, placed, by a node of honest shape, within a bound**: the frame, the `HeapBuf`s and
 the callees' bounds `Bs` (`kidsBoundL`, at most `KB` at every frame pointer). -/
-theorem completeAt_flatDTB {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem completeAt_flatDTB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args rets : List E)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
     (hst : pre.all Stmt.flat = true) (haddrs : pre.filterMap Main.Stmt.addrS = [])
@@ -216,7 +216,7 @@ theorem completeAt_flatDTB {f : String} {fn : Fn} (hf : coreProgram.find? f = so
     hkm hσ).toDTB fun _ _ h ↦ h
 
 /-- **A flat function returning a buffer, complete, placed, by a node of honest shape, within a bound.** -/
-theorem completeAt_flatOutDTB {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem completeAt_flatOutDTB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args : List E) (rets : ℕ → List E)
     (Res : List E → Layout → Prop)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])

@@ -49,14 +49,14 @@ variable {j : ℕ} {X : Ctx} {cl : V → ℕ} {q : Q} {fin : St} {σ : Val} {es 
 theorem SEnv.loop_vs (S : SEnv j X cl q fin σ es vs) (hl : (coreOf j).loop = true) : vs = [] := by
   obtain ⟨A, c, args, hb⟩ := loop_split hl
   obtain ⟨A', vs', hb', hA'⟩ := lastOkC_split S.last
-  rw [hb, show A ++ [Stmt.callIf c (coreOf j).name args, .ret []] =
-    (A ++ [.callIf c (coreOf j).name args]) ++ [.ret []] by simp] at hb'
+  rw [hb, show A ++ [Stmt.callIf c (coreOf j).id args, .ret []] =
+    (A ++ [.callIf c (coreOf j).id args]) ++ [.ret []] by simp] at hb'
   obtain ⟨rfl, -⟩ := List.append_inj' hb' rfl
   rw [noRetList_append] at hA'
   have hw := S.walk
   rw [hb, walk_appendC] at hw
-  have hw2 : Memory.walk σ [Stmt.callIf c (coreOf j).name args, .ret []] =
-      Out.ret [Ev.inK c, if σ c = 0 then Ev.skip (coreOf j).name args else Ev.call (coreOf j).name args []] [] := rfl
+  have hw2 : Memory.walk σ [Stmt.callIf c (coreOf j).id args, .ret []] =
+      Out.ret [Ev.inK c, if σ c = 0 then Ev.skip (coreOf j).id args else Ev.call (coreOf j).id args []] [] := rfl
   rw [hw2] at hw
   rcases walk_noRetC A ((Bool.and_eq_true _ _).mp hA').1 with ⟨eA, h1⟩ | h1 <;> rw [h1] at hw <;>
     simp [Out.seq, Out.pre] at hw
@@ -73,14 +73,14 @@ theorem kidHdr_last {fp : ℕ} {hdr : Parameters.E × Parameters.E} {i : ℕ} {c
 
 /-- A call of `f` other than the function itself is not a loop helper's last. -/
 theorem SEnv.notLast (S : SEnv j X cl q fin σ es vs) {i : ℕ} {c : Call} (hc : (calls es)[i]? = some c)
-    (hf : c.f ≠ (coreOf j).name) : ¬((coreOf j).loop = true ∧ i + 1 = (calls es).length) := by
+    (hf : c.f ≠ (coreOf j).id) : ¬((coreOf j).loop = true ∧ i + 1 = (calls es).length) := by
   rintro ⟨hl, hi⟩
   refine hf (lastCall_of S.walk hl S.last c ?_)
   rw [List.getLast?_eq_getElem?, ← hi, Nat.add_sub_cancel]
   exact hc
 
 /-- `entryOf` of the context is the program's. -/
-theorem SEnv.entry (S : SEnv j X cl q fin σ es vs) {f : String} {e : ℕ} (h : entryOf X f = some e) :
+theorem SEnv.entry (S : SEnv j X cl q fin σ es vs) {f : FnId} {e : ℕ} (h : entryOf X f = some e) :
     B2C.entryOf f = e := by
   obtain ⟨i, h1, h2, hn, he⟩ := S.ctx.2.2.2.1 f e h
   rw [← hn, ← he]

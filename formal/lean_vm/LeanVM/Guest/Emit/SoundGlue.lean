@@ -19,7 +19,7 @@ the return words `Local.RetW`, `Q := True`); `blockSim_body` gives the body's cl
 its entry (`sim_init`) and the code agreeing (`agrees_run`), under `BodyHyps`:
 
 * the callees' contracts (`calleeOk_of`): the callee a call names with its arity (`arityOk`) is
-  the one its entry is (`sig_name_inj`), its contract `RunSound`'s premise, its precondition
+  the one its entry is (its index), its contract `RunSound`'s premise, its precondition
   empty but a loop callee's own pointer, which the call's frame holds (`CallFrame`);
 * the return's continuation (`RetFacts` to `RetW`, `retOk`: the arity, none in `main`, no bounds
   after), a tail call's `kret []`;
@@ -38,7 +38,7 @@ public section
 
 /-- The walk's environment of function `j` at frame `fp`. -/
 @[expose] noncomputable def walkEnv (j : ℕ) (X : Ctx) (A : Choices) {κ : ℕ} (L : MemoryImage κ) (fp : K) (k : ℕ)
-    (Prog : Core.Program) (cert : String → Cert) (A' : String → K → List E → List E → Prop) : Env where
+    (Prog : Core.Program) (cert : FnId → Cert) (A' : FnId → K → List E → List E → Prop) : Env where
   X := X
   loc := locTrieFrom A.locs 0 .nil
   fs := A.fs
@@ -52,19 +52,19 @@ public section
   kret := RetW L fp (certOf j) (coreOf j).params.length (j == 1) k
   Q := True
 
-theorem sigIs_spec {ss : List Sig} {f : String} {na nr : ℕ} (h : sigIs ss f na nr = true) :
-    ∃ s ∈ ss, s.name = f ∧ s.nargs = na ∧ s.nret = nr := by
+theorem sigIs_spec {ss : List Sig} {f : FnId} {na nr : ℕ} (h : sigIs ss f na nr = true) :
+    ∃ s ∈ ss, s.id = f ∧ s.nargs = na ∧ s.nret = nr := by
   obtain ⟨s, hs, he⟩ := List.any_eq_true.mp h
   simp only [Bool.and_eq_true, beq_iff_eq, Nat.beq_eq] at he
   exact ⟨s, hs, he.1.1, he.1.2, he.2⟩
 
 /-- **A callee's contract** as the walk reads it. -/
 theorem calleeOk_of {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImage κ} {fp : K} {k : ℕ}
-    {Prog : Core.Program} {cert : String → Cert} {A' : String → K → List E → List E → Prop} {Kn : Prop}
+    {Prog : Core.Program} {cert : FnId → Cert} {A' : FnId → K → List E → List E → Prop} {Kn : Prop}
     (hX : CtxOf j X) (hs : calleesOk X ((certOf j).callees.map glob.sig) = true)
     (hg : (certOf j).callees.all good = true)
     (hC : ∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L i) (Post Prog glob L cert A' i))
-    (hjt : JTHolds glob L) {f : String} {na nr : ℕ}
+    (hjt : JTHolds glob L) {f : FnId} {na nr : ℕ}
     (hsig : sigIs ((certOf j).callees.map glob.sig) f na nr = true) :
     CalleeOk (walkEnv j X A L fp k Prog cert A') Kn f na nr := by
   obtain ⟨s, hsm, hname, hna, hnr⟩ := sigIs_spec hsig
@@ -79,7 +79,10 @@ theorem calleeOk_of {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImag
   refine ⟨Pre glob L i, Post Prog glob L cert A' i, fun e he ↦ ?_, fun pv hQ ↦ ?_,
     fun _ _ args loop pv _ _ hlen hloop hf ↦ ⟨hgood, hjt, ?_, ?_, ?_, ?_⟩⟩
   · obtain ⟨i', h1, h2, hn, he'⟩ := hX.2.2.2.1 f e he
-    have : i = i' := End.sig_name_inj (by omega) hg'.2 h1 h2 (by rw [hname]; exact hn.symm)
+    have : i = i' := by
+      have := End.coreOf_id h1 h2
+      have h' : (glob.sig i).id = i := rfl
+      omega
     subst this
     rw [← he']
     exact hC i

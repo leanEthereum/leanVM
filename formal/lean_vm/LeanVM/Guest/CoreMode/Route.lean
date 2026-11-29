@@ -298,7 +298,7 @@ theorem valCell_congr {c c' : V → ℕ} {D : FnV}
 packed chunks' trie) where `valCell` reads them: a long body's windows read the cells there, not by a walk of the
 certificate's list. -/
 theorem valCell_cellJ {j : ℕ} {C : Check.Cert} {ex : List (ℕ × ℕ)} {fs entry halt len : ℕ} {main : Bool}
-    {p : B2C.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (String × ℕ)} {X : Bridge.AlignCtx}
+    {p : B2C.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (FnId × ℕ)} {X : Bridge.AlignCtx}
     (hC : certOf j = C.withPows Data.powTree) (hex : Bridge.extraOf j = ex) (hfs : B2C.fsN j = fs)
     (hX : Bridge.AlignCtx.ofData C.locs ex entry main p pows jt ents halt len = X)
     (hl : C.locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true) :
@@ -310,7 +310,7 @@ theorem valCell_cellJ {j : ℕ} {C : Check.Cert} {ex : List (ℕ × ℕ)} {fs en
 
 /-- The cells fit, from a context with its cells packed (`AlignCtx.ofPacked`) that is equal to the one built from them. -/
 theorem locs_all_of_eq {locs : List ℕ} {ex : List (ℕ × ℕ)} {entry halt len : ℕ} {main : Bool}
-    {p : B2C.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (String × ℕ)} {Y : Bridge.AlignCtx}
+    {p : B2C.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (FnId × ℕ)} {Y : Bridge.AlignCtx}
     (h : Bridge.AlignCtx.ofData locs ex entry main p pows jt ents halt len = Y) (hY : Y.locOk = true) :
     locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true := by
   rw [← hY, ← h]; rfl
@@ -340,7 +340,7 @@ def CfOk (Cf : CFun) : Prop :=
 
 /-- **Core data of the deployed guest**, from the tables' entries of function `j` and its checks. -/
 theorem cfOk_of {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : B2C.Plumb} {ex : List (ℕ × ℕ)}
-    {en : List (String × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {Cf : CFun} (hj : j < nFns)
+    {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {Cf : CFun} (hj : j < nFns)
     (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : B2C.plumbOf j = P)
     (ht : (Bridge.extraOf j, Bridge.entsOf j, Bridge.adviceOf j) = (ex, en, d)) (he : f.entryPc = Cf.frame.entry)
     (hfn : cf = Cf.fn)
@@ -355,7 +355,7 @@ theorem cfOk_of {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P :
 
 /-- **`FnV.of` from the tables at `j`** (the glue's `Fn.«k».tie`) and its frame size (`Checked.fsEq`). -/
 theorem FnV.of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : B2C.Plumb} {ex : List (ℕ × ℕ)}
-    {en : List (String × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {fs : ℕ}
+    {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {fs : ℕ}
     (ht : fnOf j = f ∧ coreOf j = cf ∧ certOf j = C.withPows Data.powTree ∧ B2C.plumbOf j = P ∧
       (Bridge.extraOf j, Bridge.entsOf j, Bridge.adviceOf j) = (ex, en, d)) (hfs : B2C.fsN j = fs) :
     FnV.of j = ⟨C.locs, ex, fs⟩ := by
@@ -368,7 +368,7 @@ theorem FnV.of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {
 /-- `cfOk_of` from the tables at `j` as one fact (the glue's `Fn.«k».tie`, so the route names a function by its
 key, its index only in the glue). -/
 theorem cfOk_of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : B2C.Plumb} {ex : List (ℕ × ℕ)}
-    {en : List (String × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {Cf : CFun} (hj : j < nFns)
+    {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {Cf : CFun} (hj : j < nFns)
     (ht : fnOf j = f ∧ coreOf j = cf ∧ certOf j = C.withPows Data.powTree ∧ B2C.plumbOf j = P ∧
       (Bridge.extraOf j, Bridge.entsOf j, Bridge.adviceOf j) = (ex, en, d)) (he : f.entryPc = Cf.frame.entry)
     (hfn : cf = Cf.fn)

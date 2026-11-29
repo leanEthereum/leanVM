@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Whir.CFinRs
 public import LeanVM.Guest.B1.Whir.CLevel
 public import LeanVM.Guest.B1.Place.OsProtoSpec
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The residuals, honestly
@@ -256,7 +257,7 @@ theorem osResidual_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls l
     exact ⟨mo3, eargs, by simpa using erets 0 (by omega), by simpa using erets 1 (by omega)⟩
   -- the zero flag
   have c6 := BlkA.seq (M := M) (H := H) (show k ≤ j + 1 + 2 by omega) (show j + 1 + 2 ≤ j + 5 by omega) c5
-    (B := [osLd (j + 3) la lvl, .call "is_zero" [.n (j + 3)] [.n (j + 4)]])
+    (B := [osLd (j + 3) la lvl, .call fn_idx% «is_zero» [.n (j + 3)] [.n (j + 4)]])
     (OutB := fun σ' ↦ σ' (.n (j + 4)) = zeroOf a ∧ σ' (.n (j + 3)) = a) fun σ1 ha1 _ ↦ by
       have e : j + 1 + 2 = j + 3 := by omega
       rw [e]

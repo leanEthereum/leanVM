@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Merkle.CapMaps
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_merkle_cap__L2 .. L8`, linked
@@ -24,14 +25,14 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
 @[expose] public section
 
 /-- The deployed specializations: name, core function, cap depth. -/
-noncomputable def capSpecs : List (String × Fn × ℕ) :=
-  [("verify_merkle_cap__L2", Fn.«verify_merkle_cap__L2».core, 2),
-    ("verify_merkle_cap__L3", Fn.«verify_merkle_cap__L3».core, 3),
-    ("verify_merkle_cap__L4", Fn.«verify_merkle_cap__L4».core, 4),
-    ("verify_merkle_cap__L5", Fn.«verify_merkle_cap__L5».core, 5),
-    ("verify_merkle_cap__L6", Fn.«verify_merkle_cap__L6».core, 6),
-    ("verify_merkle_cap__L7", Fn.«verify_merkle_cap__L7».core, 7),
-    ("verify_merkle_cap__L8", Fn.«verify_merkle_cap__L8».core, 8)]
+noncomputable def capSpecs : List (FnId × Fn × ℕ) :=
+  [(fn_idx% «verify_merkle_cap__L2», Fn.«verify_merkle_cap__L2».core, 2),
+    (fn_idx% «verify_merkle_cap__L3», Fn.«verify_merkle_cap__L3».core, 3),
+    (fn_idx% «verify_merkle_cap__L4», Fn.«verify_merkle_cap__L4».core, 4),
+    (fn_idx% «verify_merkle_cap__L5», Fn.«verify_merkle_cap__L5».core, 5),
+    (fn_idx% «verify_merkle_cap__L6», Fn.«verify_merkle_cap__L6».core, 6),
+    (fn_idx% «verify_merkle_cap__L7», Fn.«verify_merkle_cap__L7».core, 7),
+    (fn_idx% «verify_merkle_cap__L8», Fn.«verify_merkle_cap__L8».core, 8)]
 
 /-- Every deployed specialization is linked to the reference function at its depth. -/
 theorem capSpecs_linked : (capSpecs.all fun s ↦ (capMap s.2.2).check s.2.1 (capRef s.2.2)) := by

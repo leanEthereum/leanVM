@@ -34,7 +34,7 @@ theorem loopBody_eq (fn : Fn) : loopBody fn = dropLast2 fn.body := by
 /-- `Fn.loop`, from the last two statements. -/
 noncomputable def loopF (fn : Fn) : Bool :=
   match last2 fn.body with
-  | some (.callIf _ g _, .ret []) => g == fn.name
+  | some (.callIf _ g _, .ret []) => g == fn.id
   | _ => false
 
 theorem loopF_eq (fn : Fn) : loopF fn = fn.loop := by
@@ -48,7 +48,7 @@ theorem loopF_eq (fn : Fn) : loopF fn = fn.loop := by
   · rcases b with _ | _ | _ | _ | _ | _ | ⟨_ | ⟨_, _⟩⟩ <;> rcases a with _ | _ | _ | _ | _ | _ | _ <;> rfl
 
 /-- No `ret` or call statement defines a value. -/
-theorem defAtom_tail (d : V) (pre : List Stmt) (c : V) (g : String) (args vs : List V) :
+theorem defAtom_tail (d : V) (pre : List Stmt) (c : V) (g : FnId) (args vs : List V) :
     defAtom d (pre ++ [.callIf c g args, .ret vs] : List Stmt) = defAtom d pre := by
   induction pre with
   | nil => rfl
@@ -58,7 +58,7 @@ theorem defAtom_tail (d : V) (pre : List Stmt) (c : V) (g : String) (args vs : L
 noncomputable def loopTailB (fn : Fn) (endc : Option ℕ) : Bool :=
   match last2 fn.body, fn.params with
   | some (.callIf c g (i' :: rest), .ret []), p0 :: prest =>
-      decide (g = fn.name) && decide (rest = prest) && isStep fn.body p0 i' &&
+      decide (g = fn.id) && decide (rest = prest) && isStep fn.body p0 i' &&
         (match defAtom c fn.body with
           | some (.add _ x y) => (isStep fn.body p0 x && isEnd fn.body prest.head? endc y) ||
               (isStep fn.body p0 y && isEnd fn.body prest.head? endc x)

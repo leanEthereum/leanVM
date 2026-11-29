@@ -259,7 +259,7 @@ theorem adv_nest (o st : St) : Adv st (nest o st) := adv_same rfl rfl rfl rfl rf
 theorem adv_withTbl {a b : St} (l : List (ℕ × Imm)) (h : Adv a b) : Adv a { b with tbl := l ++ b.tbl } :=
   ⟨h.gr, h.bad, h.may, h.tbl.trans ⟨l, rfl⟩⟩
 
-theorem entriesObl_eq (first : ℕ) : ∀ (fs : List String) (t : List (ℕ × Imm)), ∃ l, entriesObl first fs t = l ++ t
+theorem entriesObl_eq (first : ℕ) : ∀ (fs : List FnId) (t : List (ℕ × Imm)), ∃ l, entriesObl first fs t = l ++ t
   | [], t => ⟨[], rfl⟩
   | f :: fs, t => by
       obtain ⟨l, h⟩ := entriesObl_eq (Nat.succ first) fs ((first, .entry f) :: t)
@@ -322,7 +322,7 @@ theorem adv_retCopies (one : ℕ) : ∀ (o : ℕ) (cs : List ℕ) (st : St), Adv
     · exact ((adv_need _ _ _).trans (adv_put _ _)).trans (adv_retCopies one (o + 1) cs _)
 
 /-- A call's steps around its callee frame pointer's fresh write. -/
-theorem emitCall_fresh (form : ℕ) (f : String) (nfp en oc : ℕ) (args rets : List ℕ) (st : St) :
+theorem emitCall_fresh (form : ℕ) (f : FnId) (nfp en oc : ℕ) (args rets : List ℕ) (st : St) :
     ∃ Y, Adv st Y ∧ Adv (freshW nfp Y) (emitCall form f nfp en oc args rets st) := by
   refine ⟨put (.set en (.entry f)) (need (has oc) 51 st), (adv_need _ _ _).trans (adv_put _ _), ?_⟩
   simp only [emitCall, Bool.cond_eq_ite]
@@ -340,12 +340,12 @@ theorem emitCall_fresh (form : ℕ) (f : String) (nfp en oc : ℕ) (args rets : 
     · exact (adv_derefsFrom _ _ _ _).trans (adv_put _ _)
     · exact adv_derefsFrom _ _ _ _
 
-theorem adv_emitCall (form : ℕ) (f : String) (nfp en oc : ℕ) (args rets : List ℕ) (st : St) :
+theorem adv_emitCall (form : ℕ) (f : FnId) (nfp en oc : ℕ) (args rets : List ℕ) (st : St) :
     Adv st (emitCall form f nfp en oc args rets st) := by
   obtain ⟨Y, h1, h2⟩ := emitCall_fresh form f nfp en oc args rets st
   exact (h1.trans (adv_freshW _ _)).trans h2
 
-theorem adv_emitTail (X : Ctx) (fs : ℕ) (f : String) (mid : List Plumb) (scale nfp en fpc oc : ℕ) (args : List ℕ)
+theorem adv_emitTail (X : Ctx) (fs : ℕ) (f : FnId) (mid : List Plumb) (scale nfp en fpc oc : ℕ) (args : List ℕ)
     (st : St) : Adv st (emitTail X fs f mid scale nfp en fpc oc args st) := by
   simp only [emitTail, Bool.cond_eq_ite]
   refine Adv.trans ?_ (adv_put _ _)
@@ -358,13 +358,13 @@ theorem adv_emitTail (X : Ctx) (fs : ℕ) (f : String) (mid : List Plumb) (scale
     refine Adv.trans ?_ (adv_storesNext _ _ _ _ _)
     adv
 
-theorem adv_withTblE {a b : St} (first : ℕ) (fs : List String) (h : Adv a b) :
+theorem adv_withTblE {a b : St} (first : ℕ) (fs : List FnId) (h : Adv a b) :
     Adv a { b with tbl := entriesObl first fs b.tbl } := by
   obtain ⟨l, hl⟩ := entriesObl_eq first fs b.tbl
   exact ⟨h.gr, h.bad, h.may, h.tbl.trans ⟨l, hl⟩⟩
 
 /-- A dispatch's steps around its callee frame pointer's and target cell's fresh writes. -/
-theorem emitDispatch_fresh (xc : ℕ) (fs : List String) (first nfp jn en one tJ : ℕ) (args rets : List ℕ) (st : St) :
+theorem emitDispatch_fresh (xc : ℕ) (fs : List FnId) (first nfp jn en one tJ : ℕ) (args rets : List ℕ) (st : St) :
     ∃ Y Z, Adv st Y ∧ Adv (freshW nfp Y) Z ∧
       Adv (freshW en Z) (emitDispatch xc fs first nfp jn en one tJ args rets st) := by
   refine ⟨need (holds st.sc one 1) 70 st,
@@ -382,7 +382,7 @@ theorem emitDispatch_fresh (xc : ℕ) (fs : List String) (first nfp jn en one tJ
     refine Adv.trans ?_ (adv_put _ _)
     exact (adv_push _ _).trans (adv_fileLoad _ _)
 
-theorem adv_emitDispatch (xc : ℕ) (fs : List String) (first nfp jn en one tJ : ℕ) (args rets : List ℕ) (st : St) :
+theorem adv_emitDispatch (xc : ℕ) (fs : List FnId) (first nfp jn en one tJ : ℕ) (args rets : List ℕ) (st : St) :
     Adv st (emitDispatch xc fs first nfp jn en one tJ args rets st) := by
   obtain ⟨Y, Z, h1, h2, h3⟩ := emitDispatch_fresh xc fs first nfp jn en one tJ args rets st
   exact (((h1.trans (adv_freshW _ _)).trans h2).trans (adv_freshW _ _)).trans h3
@@ -437,7 +437,7 @@ variable (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ)
 theorem adv_sAtom (a : Core.Atom) (st : St) : Adv st (sAtom X cl fs np a st) :=
   (adv_pop st).trans ((adv_plumbs _ _ _).trans (adv_emitAtomK _ _ _ _ _))
 
-theorem adv_sCall (f : String) (args rets : List Core.V) (st : St) : Adv st (sCall X cl fs np f args rets st) := by
+theorem adv_sCall (f : FnId) (args rets : List Core.V) (st : St) : Adv st (sCall X cl fs np f args rets st) := by
   unfold sCall
   rcases hp : pop st with ⟨s, st0⟩
   have h0 := adv_pop' hp
@@ -448,7 +448,7 @@ theorem adv_sCall (f : String) (args rets : List Core.V) (st : St) : Adv st (sCa
   · exact h1.trans ((adv_need _ _ _).trans (adv_emitCall _ _ _ _ _ _ _ _))
   · exact h1.trans (adv_push _ _)
 
-theorem adv_sCallIf (c : Core.V) (f : String) (args : List Core.V) (st : St) :
+theorem adv_sCallIf (c : Core.V) (f : FnId) (args : List Core.V) (st : St) :
     Adv st (sCallIf X cl fs np c f args st) := by
   unfold sCallIf
   rcases hp : pop st with ⟨s, st0⟩
@@ -464,7 +464,7 @@ theorem adv_sCallIf (c : Core.V) (f : String) (args : List Core.V) (st : St) :
   · exact (h1.trans ((adv_need _ _ _).trans (adv_emitTail _ _ _ _ _ _ _ _ _ _ _))).congr rfl rfl rfl rfl rfl
   · exact h1.trans (adv_push _ _)
 
-theorem adv_sDispatch (x : Core.V) (fs' : List String) (args rets : List Core.V) (st : St) :
+theorem adv_sDispatch (x : Core.V) (fs' : List FnId) (args rets : List Core.V) (st : St) :
     Adv st (sDispatch X cl fs np x fs' args rets st) := by
   unfold sDispatch
   rcases hp : pop st with ⟨s, st0⟩

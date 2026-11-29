@@ -46,7 +46,7 @@ theorem termT_split : termT = termPre ⧺ [.ret []] := by
   rw [termT, termClaims_end, termTail_split, termPre]
   simp only [List.append_assoc]
 
-theorem find_term : coreProgram.find? "check_opening_terminal" = some fn% «check_opening_terminal»
+theorem find_term : coreProgram.find? fn_idx% «check_opening_terminal» = some fn% «check_opening_terminal»
     :=
   coreProgram_find?_at (j := idx% «check_opening_terminal») rfl
 
@@ -78,7 +78,7 @@ theorem term_addrs : termPre.filterMap Main.Stmt.addrS = [] := term_facts.2.2.2.
 
 theorem term_allocs : termPre.filterMap Main.Stmt.allocSz = [(.n (val% «check_opening_terminal» "zeta_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "chi_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "pi_chain"), .inl 35), (.n (val% «check_opening_terminal» "out_eq_chain"), .inl 41), (.n (val% «check_opening_terminal» "ood_chain"), .inl 31)] := term_facts.2.2.2.2
 
-theorem term_not_loop : coreProgram.loop "check_opening_terminal" = false := by decide +kernel
+theorem term_not_loop : coreProgram.loop fn_idx% «check_opening_terminal» = false := by decide +kernel
 
 /-! ## The calls -/
 
@@ -100,22 +100,22 @@ theorem claims_noDisp : termClaims.1.all noDispB = true := by decide +kernel
 theorem tail_noDisp : termTailPre.all noDispB = true := by decide +kernel
 
 theorem head_callS : termHeadT.filterMap Main.Stmt.callS =
-    [(none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")], []),
-      (none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")], []),
-      (some (.n (val% «check_opening_terminal» "s9#1")), name% «check_opening_terminal_loop0», [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")], []),
-      (none, "selector_tables", [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")], [.n (val% «check_opening_terminal» "sel_eq")])] := by decide +kernel
+    [(none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")], []),
+      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")], []),
+      (some (.n (val% «check_opening_terminal» "s9#1")), fn_idx% «check_opening_terminal_loop0», [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")], []),
+      (none, fn_idx% «selector_tables», [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")], [.n (val% «check_opening_terminal» "sel_eq")])] := by decide +kernel
 
 theorem claims_callS : termClaims.1.filterMap Main.Stmt.callS = [] := by decide +kernel
 
 theorem tail_callS : termTailPre.filterMap Main.Stmt.callS =
-    [(none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "out_eq_chain"), .n (val% «check_opening_terminal» "s24#0"), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "s24#2")], []),
-      (none, "ring_switch_weight", [.n (val% «check_opening_terminal» "rs_weight~2"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "rs_weight~4")], [.n (val% «check_opening_terminal» "rs_weight")]),
-      (none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "s28#0"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] := by
+    [(none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "out_eq_chain"), .n (val% «check_opening_terminal» "s24#0"), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "s24#2")], []),
+      (none, fn_idx% «ring_switch_weight», [.n (val% «check_opening_terminal» "rs_weight~2"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "rs_weight~4")], [.n (val% «check_opening_terminal» "rs_weight")]),
+      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "s28#0"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] := by
   decide +kernel
 
 /-- Committed column `c`'s selector's call. -/
-noncomputable def selCall (σ : Val) (c : ℕ) : Option V × String × List V × List V :=
-  (none, colSelNames.getD (logG (σ (.n (selKap c).2.1))) "",
+noncomputable def selCall (σ : Val) (c : ℕ) : Option V × FnId × List V × List V :=
+  (none, colSelNames.getD (logG (σ (.n (selKap c).2.1))) 0,
     [.n (selStart c), .n (val% «check_opening_terminal» "sel_eq"), .n ((selKap c).2.2 + 1)], [.n (selV c)])
 
 theorem kapT_callSF (σ : Val) (src adj r : ℕ) : (kapT src adj r).1.filterMap (Stmt.callSF σ) = [] := by
@@ -137,15 +137,15 @@ theorem sels_callSF (σ : Val) :
 
 /-- **The calls, in order.** -/
 theorem term_callSF (σ : Val) : termPre.filterMap (Stmt.callSF σ) =
-    ([(none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")], []),
-      (none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")], []),
-      (some (.n (val% «check_opening_terminal» "s9#1")), name% «check_opening_terminal_loop0», [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")], []),
-      (none, "selector_tables", [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")], [.n (val% «check_opening_terminal» "sel_eq")])] : List (Option V × String × List V × List V)) ++
+    ([(none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")], []),
+      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")], []),
+      (some (.n (val% «check_opening_terminal» "s9#1")), fn_idx% «check_opening_terminal_loop0», [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")], []),
+      (none, fn_idx% «selector_tables», [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")], [.n (val% «check_opening_terminal» "sel_eq")])] : List (Option V × FnId × List V × List V)) ++
     (List.range Tables.nCommittedCols).map (selCall σ) ++
-    ([(none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "out_eq_chain"), .n (val% «check_opening_terminal» "s24#0"), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "s24#2")], []),
-      (none, "ring_switch_weight", [.n (val% «check_opening_terminal» "rs_weight~2"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "rs_weight~4")], [.n (val% «check_opening_terminal» "rs_weight")]),
-      (none, "eq_prefix_chain", [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "s28#0"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
-      List (Option V × String × List V × List V)) := by
+    ([(none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "out_eq_chain"), .n (val% «check_opening_terminal» "s24#0"), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "s24#2")], []),
+      (none, fn_idx% «ring_switch_weight», [.n (val% «check_opening_terminal» "rs_weight~2"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "rs_weight~4")], [.n (val% «check_opening_terminal» "rs_weight")]),
+      (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "s28#0"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
+      List (Option V × FnId × List V × List V)) := by
   rw [termPre, List.filterMap_append, List.filterMap_append, List.filterMap_append,
     callSF_of_noDisp σ head_noDisp, head_callS, sels_callSF, callSF_of_noDisp σ claims_noDisp,
     claims_callS, callSF_of_noDisp σ tail_noDisp, tail_callS, List.append_nil]

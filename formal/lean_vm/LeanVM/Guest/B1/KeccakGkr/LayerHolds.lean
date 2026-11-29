@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerWeight0
 public import LeanVM.Guest.B1.KeccakGkr.LayerBody264
 public import LeanVM.Guest.B1.KeccakGkr.LayerBody265
 public import LeanVM.Guest.B1.Bits.Meaning
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.VerifySub
 
@@ -19,9 +20,9 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-theorem find_layer264 : coreProgram.find? "keccak_layer__L1" = some fn% «keccak_layer__L1» :=
+theorem find_layer264 : coreProgram.find? fn_idx% «keccak_layer__L1» = some fn% «keccak_layer__L1» :=
   coreProgram_find?_at (j := idx% «keccak_layer__L1») rfl
-theorem find_layer265 : coreProgram.find? "keccak_layer__L0" = some fn% «keccak_layer__L0» :=
+theorem find_layer265 : coreProgram.find? fn_idx% «keccak_layer__L0» = some fn% «keccak_layer__L0» :=
   coreProgram_find?_at (j := idx% «keccak_layer__L0») rfl
 
 /-- **`keccak_layer`** on a reader where the inlined `grind_check` of `3` bits is sound. -/

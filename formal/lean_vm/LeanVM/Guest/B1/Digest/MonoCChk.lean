@@ -85,7 +85,7 @@ def mOutOk (F : List Atom) (o last w : ℕ) : Bool :=
   | none => false
 
 /-- A frame loop's shape: in order, its block atoms, its stores loads. -/
-def mcHead (fn : Fn) (f : String) : Bool :=
+def mcHead (fn : Fn) (f : FnId) : Bool :=
   loopShapeF fn f && (chk 4 fn.body).isSome && (loopPre fn).all isAtomS &&
     atomsEqbL (atomsIn (loopPre fn)) (loopAtoms fn) && (storesOf 4 fn.body).all isLoadB
 
@@ -107,7 +107,7 @@ noncomputable def mcEdge (fn : Fn) (m p0 st0 cw ew : ℕ) : Bool :=
     mOutOk ((loopAtoms fn).filter pureB) (16 + 10 * m) (mEnt 13 12 m) ew
 
 /-- **A frame loop of `m` claims, evaluated** (`[x, N, chain, mark]`). -/
-noncomputable def mcOk (fn : Fn) (f : String) (m p0 st0 cw ew : ℕ) : Bool :=
+noncomputable def mcOk (fn : Fn) (f : FnId) (m p0 st0 cw ew : ℕ) : Bool :=
   mcHead fn f && mcEdge fn m p0 st0 cw ew && mRecsC (loopAtoms fn) p0 13 11 12 (.n 3) m 0 m
 
 /-- `child_claim_list_mono_last__L{k}`'s side atoms around its claims: the record's reads, the
@@ -143,11 +143,11 @@ theorem mlc_hi : ∀ k < 8, mlcOk (9 + k) (coreProgram.getD (idx% «child_claim_
   decide +kernel
 
 theorem mc17_ok : mcOk (coreProgram.getD idx% «child_claim_list_mono_loop1» default)
-    name% «child_claim_list_mono_loop1» 17 9 187 131072 432 = true := by
+    fn_idx% «child_claim_list_mono_loop1» 17 9 187 131072 432 = true := by
   decide +kernel
 
 theorem mc136_head : mcHead (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
-    name% «child_claim_list_mono_loop0» = true := by
+    fn_idx% «child_claim_list_mono_loop0» = true := by
   decide +kernel
 
 theorem mc136_edge : mcEdge (coreProgram.getD idx% «child_claim_list_mono_loop0» default) 136 9 1377

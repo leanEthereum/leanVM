@@ -10,7 +10,8 @@
 A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), it is not `main` (whose `CtxOf` names the halting
 pc), its code is at most `MAX_FN` instructions (the larger ones stay on the local pass) and its callees'
 contracts are ones its calls establish (`Emit.calleesOk`: no bounds, memory or tagged tuples, a loop callee's own
-pointer). Nothing here is trusted: a wrong choice fails the kernel's check.
+pointer). Nothing here is trusted: a wrong choice fails the kernel's check. Callees are written by their
+index (`Core.FnId`, `data.fn_id` of the compiler's name).
 
 It reports the conformance of every function first (`conform.report`), and fails if one does not conform.
 
@@ -114,7 +115,7 @@ class Packs:
 
     def selfs_of(self, k):
         """Function `k`'s callees' self cells (`(certOf i).facts.env`'s cells for the callee `i` a call names), as
-        `(name, cells)`."""
+        `(compiler's name, cells)`."""
         if not hasattr(self.prog, '_plumbs'):
             self.prog._plumbs = K.plumbs()
         out = []
@@ -125,7 +126,7 @@ class Packs:
         return out
 
     def selfs(self, k):
-        return lst('("%s", %s)' % (f, lst(str(c) for c in cs)) for f, cs in self.selfs_of(k))
+        return lst('(%d, %s)' % (G.BD.fn_id(f), lst(str(c) for c in cs)) for f, cs in self.selfs_of(k))
 
     def cpl_glue(self, k):
         """Function `k`'s completeness from its pack's `emit_cpl` (`cplOk_of_emitOkK2C`)."""
@@ -178,7 +179,7 @@ class Packs:
         D = self.prog.D
         X = self.prog.ctx(k)
         sites, fp0 = G.choices(self.prog, k)
-        ents = lst('("%s", %d)' % (f, X.entries[f]) for f in self.callees(k))
+        ents = lst('(%d, %d)' % (G.BD.fn_id(f), X.entries[f]) for f in self.callees(k))
         return ('/-- `%s`: the emitter\'s choices at its statements, in pre-order. -/\n' % k +
                 'noncomputable def emitSites : List Emit.Site := data% [\n  ' +
                 ',\n  '.join(site(s) for s in sites) + ']\n\n' +
@@ -186,7 +187,7 @@ class Packs:
                 'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, %d, %d⟩\n\n' % (D['fs'][k], fp0) +
                 '/-- `%s`: its context. -/\n' % k +
                 'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s⟩\n\n' % (
-                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, lst('"%s"' % f for f in X.loops)))
+                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, lst(str(G.BD.fn_id(f)) for f in X.loops)))
 
     def sigs(self, k):
         """Function `k`'s certificate's callees' signatures, as the packs name them."""
@@ -199,7 +200,7 @@ class Packs:
     def cpl_text(self, k):
         """Function `k`'s `emit_cpl`: `emitOkK2`'s checks and completeness's, from one run."""
         return ('/-- `%s`: its callees\' self cells, by name. -/\n' % k +
-                'def emitSelfs : List (String × List ℕ) := %s\n\n' % self.selfs(k) +
+                'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % self.selfs(k) +
                 ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                 '/-- `%s`: its code is the emitted code, and completeness\'s checks of its choices pass. -/\n' % k +
                 'theorem emit_cpl : Emit.emitOkK2C emitCtx Data.jtTrie core emitChoices code.code true\n'

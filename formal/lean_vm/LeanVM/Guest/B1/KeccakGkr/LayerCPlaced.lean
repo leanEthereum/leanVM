@@ -11,7 +11,6 @@ public import LeanVM.Guest.B1.Tables.VtC.Kids
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.KernelRfl
 
 /-!
 # `keccak_layer`, complete and placed
@@ -102,11 +101,11 @@ noncomputable def layerKids (D : LayerData) (first : ℕ) (CL : ClaimLay) (bcur 
     layerLin D first CL bcur bout tbE b ++ layerBufs D first (ptr bcur) b, Returns []⟩]
 
 /-- The layer's pure callees, directly or not. -/
-def layerKidS : List String := [name% «keccak_layer__L1_loop0», name% «keccak_layer__L1_loop1»,
-    name% «keccak_layer__L0_loop0», name% «keccak_layer__L0_loop1»]
+def layerKidS : List FnId := [fn_idx% «keccak_layer__L1_loop0», fn_idx% «keccak_layer__L1_loop1»,
+    fn_idx% «keccak_layer__L0_loop0», fn_idx% «keccak_layer__L0_loop1»]
 
 theorem layerKidS_pure : coreProgram.PureIn layerKidS :=
-  Tables.pureIn_of_pureInI (js := core_idxs% layerKidS) (by kernel_rfl) (by decide +kernel)
+  Tables.pureIn_of_pureInB (by decide +kernel)
 
 theorem packLoopName_mem (first : ℕ) : packLoopName first ∈ layerKidS := by
   unfold packLoopName; split <;> simp [layerKidS]
@@ -160,7 +159,7 @@ theorem tabs_mem {D : LayerData} {first : ℕ} {CL : ClaimLay} {bcur bout tbE b 
     (tbE, winTabWords) ∈ layerLin D first CL bcur bout tbE b := by
   simp [layerLin]
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 set_option maxHeartbeats 300000 in
 set_option maxRecDepth 20000 in

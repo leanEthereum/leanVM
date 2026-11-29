@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Main.MainLoop3E
 public import LeanVM.Guest.Exact.MainLoop2
 public import LeanVM.Guest.B1.Main.L5E
 public import LeanVM.Guest.B1.Main.VsDeployedE
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main` within the deployed budget, every node exact
@@ -76,7 +77,7 @@ theorem mainCompletePE_deployed (hE : MainExactHyp) :
 def MainExactHypL5 : Prop :=
   ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
     (B1.Main.hm B2C.fs 0 seed s w).nc ≠ 0 →
-    B1.CompleteAtDTBR B2C.fs B2C.cert 23 name% «main_loop4» (B1.Main.hLmain B2C.fs 0 seed s w)
+    B1.CompleteAtDTBR B2C.fs B2C.cert 23 fn_idx% «main_loop4» (B1.Main.hLmain B2C.fs 0 seed s w)
       [1, gen ^ (B1.Main.hm B2C.fs 0 seed s w).nc, (B1.Main.hm B2C.fs 0 seed s w).a409,
         (B1.Main.hm B2C.fs 0 seed s w).a77, (B1.Main.hm B2C.fs 0 seed s w).a117,
         gen ^ ((B1.Main.hm B2C.fs 0 seed s w).nlx + (B1.Main.hm B2C.fs 0 seed s w).nxd),

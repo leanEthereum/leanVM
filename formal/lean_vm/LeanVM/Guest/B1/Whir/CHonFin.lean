@@ -116,7 +116,7 @@ theorem fin_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {D : ℕ → Os
     (hNm : HonNames h.c) (hF : FinStatic h.c h.G h.T h.recs) (hL : h.Ls.length = h.c.levels.length)
     (hrun : ∀ i < h.c.yrLevel, RecRun h i) (hylen : 2 ^ h.c.yrLog = h.c.yrLen)
     (hfold : h.c.yrLen ≤ h.Lf.fw.fold.length)
-    (hffm : osKindOf ("fold_final_msg__L" ++ natStr h.c.yrLog) = some (.ffm h.c.yrLog))
+    (hffm : osKindOf (foldFinalMsgName h.c.yrLog) = some (.ffm h.c.yrLog))
     (hD : ∀ l < h.c.yrLevel, (D l).mu = h.li l ∧
       finRes h.c h.G h.T h.recs h.li l = osLrRetA h.c h.own l (D l).mu)
     (hDs : ∀ l < h.c.yrLevel, (D l).lam = (h.recs.getD l default).lam ∧

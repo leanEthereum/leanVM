@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Bridge.TrackHonest
 public import LeanVM.Guest.Executor
 public import LeanVM.Guest.Memory.GuestExtra
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
@@ -58,13 +59,13 @@ structure Ref.Ok (r : Ref) : Prop where
   kids : ChildrenOk bytecode r.seed r.w
   /-- `T` re-chooses the temporaries of a tree valid on `rd0`, placed, its loads and heap hints in
   its data, every node exact on `rd0`. -/
-  tree : ∃ (t : Tree) (ν : ℕ → String → Val → V → E), t.Valid coreProgram r.rd0 [] [] ∧
+  tree : ∃ (t : Tree) (ν : ℕ → FnId → Val → V → E), t.Valid coreProgram r.rd0 [] [] ∧
     t.BufsOk coreProgram ∧ t.Placed coreProgram B2C.fs B2C.cert (0, t.block B2C.fs coreProgram.loop) ∧
     t.LoadsIn coreProgram B2C.fs B2C.cert (fun i => i < 2) (0, t.block B2C.fs coreProgram.loop) ∧
     t.HintsIn coreProgram B2C.fs B2C.cert (fun i => i < 2) (0, t.block B2C.fs coreProgram.loop) ∧
     t.Every (ExactAt coreProgram r.rd0) ∧
     r.T = t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)
-  name : r.T.name = "main"
+  name : r.T.name = fn_idx% «main»
   honest : ∃ rd, HonestAt coreProgram B2C.fs B2C.H B2C.C r.hdr r.T B2C.cert rd [] [] ∧
     HonestX coreProgram B2C.fs B2C.H B2C.C r.hdr r.T rd [] [] r.X
   valid : ValidExecution guestProgram r.input r.exec

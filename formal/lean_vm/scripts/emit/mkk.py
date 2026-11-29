@@ -36,9 +36,9 @@ STMTS = [
     ('ite', 'c z n', 'sIte', '(c : Core.V) (z n : List Core.Stmt) (rz rn : St → St)'),
     ('match_', 'x arms', 'sMatch', '(x : Core.V) (arms : List (List Core.Stmt))\n'
      '    (ra : ℕ → ℕ → ℕ → ℕ → List ℕ → Scope → St → ℕ → St → St)'),
-    ('call', 'f args rets', 'sCall', '(f : String) (args rets : List Core.V)'),
-    ('callIf', 'c f args', 'sCallIf', '(c : Core.V) (f : String) (args : List Core.V)'),
-    ('dispatch', "x fs' args rets", 'sDispatch', "(x : Core.V) (fs' : List String) (args rets : List Core.V)"),
+    ('call', 'f args rets', 'sCall', '(f : FnId) (args rets : List Core.V)'),
+    ('callIf', 'c f args', 'sCallIf', '(c : Core.V) (f : FnId) (args : List Core.V)'),
+    ('dispatch', "x fs' args rets", 'sDispatch', "(x : Core.V) (fs' : List FnId) (args rets : List Core.V)"),
     ('ret', 'vs', 'sRet', '(vs : List Core.V)'),
 ]
 STMT_DOC = {'ite': ', its blocks walked by `rz` and `rn`', 'match_': ', its arms walked by `ra`'}

@@ -72,22 +72,22 @@ structure CFun where
   d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)
   pows : Exec.PowTree
   post : List (CCell × Wit)
-  /-- The callees' heap signatures, by name: their mode signatures', translated. -/
-  cs : List (String × HSig)
+  /-- The callees' heap signatures, by index: their mode signatures', translated. -/
+  cs : List (FnId × HSig)
   /-- Each dispatch's callees, by its call site's callee frame cell. -/
-  dsp : List (ℕ × List String)
+  dsp : List (ℕ × List FnId)
   /-- Its contract is its heap signature's (`heapCtr`), not its mode signature's. -/
   hc : Bool
-  /-- The callees whose contract is their heap signature's (`Cf.sigOf f`), by name, with their numbers of
+  /-- The callees whose contract is their heap signature's (`Cf.sigOf f`), by index, with their numbers of
   arguments and returned words. -/
-  hcs : List (String × ℕ × ℕ)
+  hcs : List (FnId × ℕ × ℕ)
   /-- The caller's frame cells its mode signature names (`.hp 1 d`, through header cell `1`), each linked to a
   slot: `(d, b, k)`, cell `d` of the caller's frame holding slot `b`'s word times `g^k` at every honest frame. -/
   gl : List (ℕ × ℕ × ℕ)
 
-/-- **The heap signatures the heap check reads**: its own at its own name, its callees' (`cs`). -/
-def CFun.sigOf (Cf : CFun) (f : String) : HSig :=
-  bif f == Cf.fn.name then Cf.H.sig else (Cf.cs.lookup f).getD {}
+/-- **The heap signatures the heap check reads**: its own at its own index, its callees' (`cs`). -/
+def CFun.sigOf (Cf : CFun) (f : FnId) : HSig :=
+  bif f == Cf.fn.id then Cf.H.sig else (Cf.cs.lookup f).getD {}
 
 /-- The heap cells the function promises, over slots (parameters, then returned words): `heapOk`'s
 over parameters, the heap signature's. -/
@@ -616,7 +616,7 @@ noncomputable def idxPowC (Cf : CFun) (args : List V) (i : CIdx) : Bool :=
 
 /-- **A callee's run bound at a call on `args` its ghost slot `b`** (`|args| ≤ b`): the word the certificate names there
 (`gargsOf`) a parameter's whose entry cell's word has an exponent (`xc`). -/
-noncomputable def ghostArg (Cf : CFun) (f : String) (args : List V) : CIdx → Bool
+noncomputable def ghostArg (Cf : CFun) (f : FnId) (args : List V) : CIdx → Bool
   | .val b => decide (args.length ≤ b) && match (gargsOf Cf.H.gargs f args)[b - args.length]? with
     | some c => match c.bases with
       | [(k, 1)] => Nat.beq c.off 0 && decide (k < Cf.fn.params.length) && Cf.xc.contains (2 + k)
@@ -625,7 +625,7 @@ noncomputable def ghostArg (Cf : CFun) (f : String) (args : List V) : CIdx → B
   | _ => false
 
 /-- A callee's run bound at a call of `f` on `args` has an exponent: `idxPowC`, or its ghost slot's (`ghostArg`). -/
-noncomputable def idxPowG (Cf : CFun) (f : String) (args : List V) (i : CIdx) : Bool :=
+noncomputable def idxPowG (Cf : CFun) (f : FnId) (args : List V) (i : CIdx) : Bool :=
   idxPowC Cf args i || ghostArg Cf f args i
 
 /-- **A pointer-based product** `g^k · [[q] · g^d]`: its frame cell `q` and offset `d`. -/
@@ -1020,7 +1020,7 @@ noncomputable def ghostW (Cf : CFun) (as : List ℕ) (p : ℕ × ℕ) : Option C
 
 /-- **A callee's ghost words** (`hpBs`): each caller cell `d` an entry cell of a parameter, and each ghost list the
 certificate gives the callee `f` (`HCert.gargs`) the words `ghostW` names. -/
-noncomputable def hpArgOk (Cf : CFun) (G : Mode.Sig) (f : String) : Bool :=
+noncomputable def hpArgOk (Cf : CFun) (G : Mode.Sig) (f : FnId) : Bool :=
   (hpBs G).all (fun p ↦ !Nat.beq p.1 1 || (decide (2 ≤ p.2) && decide (p.2 - 2 < Cf.fn.params.length) &&
     decide (p.2 < 2 ^ 28) && Cf.frame.sig.entry.contains p.2)) &&
   Cf.H.gargs.all fun x ↦ !(x.1 == f) || decide (x.2.2.map some = (hpBs G).map (ghostW Cf x.2.1))
@@ -1028,7 +1028,7 @@ noncomputable def hpArgOk (Cf : CFun) (G : Mode.Sig) (f : String) : Bool :=
 /-- **A call's callee** `f` at a site of `na` arguments and `nr` returned words, of mode signature `G`: a
 callee whose contract is its heap signature's (`hcs`), its counts the site's, its header cells entry cells; or
 its mode signature holding of its heap signature (`fitB`). -/
-noncomputable def callOkC (Cf : CFun) (G : Mode.Sig) (f : String) (na nr : ℕ) : Bool :=
+noncomputable def callOkC (Cf : CFun) (G : Mode.Sig) (f : FnId) (na nr : ℕ) : Bool :=
   match Cf.hcs.lookup f with
   | some p => decide (p = (na, nr)) && G.entry.contains 0 && G.entry.contains 1
   | none => fitB G (Cf.sigOf f) na nr && hpArgOk Cf G f
@@ -1069,22 +1069,22 @@ def retIs (n : ℕ) : Stmt → Bool
 /-- A call of `g` on `args`: not of `f`, a heap contract's callee's heap signature naming no ghost, and no returned word's
 monomial, word at return or equation unless its contract is its heap signature's (`hcs`: its guarantees then
 give them at the call's resumption), its runs' bounds having exponents at the call (`idxPowC`). -/
-noncomputable def callChk (Cf : CFun) (g : String) (args : List V) : Bool :=
-  !(g == Cf.fn.name) && ((Cf.hcs.lookup g).isSome || (Cf.sigOf g).retM.isEmpty && (Cf.sigOf g).postV.isEmpty &&
+noncomputable def callChk (Cf : CFun) (g : FnId) (args : List V) : Bool :=
+  !(g == Cf.fn.id) && ((Cf.hcs.lookup g).isSome || (Cf.sigOf g).retM.isEmpty && (Cf.sigOf g).postV.isEmpty &&
     (Cf.sigOf g).retEq.isEmpty) && ((Cf.hcs.lookup g).isNone || Nat.beq (Cf.sigOf g).ghosts 0) &&
     ((Cf.sigOf g).preR.all fun q ↦ idxPowC Cf args q.lo && idxPowC Cf args q.hi) &&
     (Cf.sigOf g).prePR.all fun p ↦ idxPowC Cf args p.1.lo && idxPowC Cf args p.1.hi
 
 /-- **A call of `g` on `args` in a body checked whole** (`callsB`): `callChk`, a callee on a mode contract
 also naming returned words' monomials (its mode signature's `retV`, `fitB`'s `retMIn`). -/
-noncomputable def callChkM (Cf : CFun) (g : String) (args : List V) : Bool :=
-  !(g == Cf.fn.name) && ((Cf.hcs.lookup g).isSome || (Cf.sigOf g).postV.isEmpty &&
+noncomputable def callChkM (Cf : CFun) (g : FnId) (args : List V) : Bool :=
+  !(g == Cf.fn.id) && ((Cf.hcs.lookup g).isSome || (Cf.sigOf g).postV.isEmpty &&
     (Cf.sigOf g).retEq.isEmpty) && ((Cf.hcs.lookup g).isNone || Nat.beq (Cf.sigOf g).ghosts 0) &&
     ((Cf.sigOf g).preR.all fun q ↦ idxPowG Cf g args q.lo && idxPowG Cf g args q.hi) &&
     (Cf.sigOf g).prePR.all fun p ↦ idxPowG Cf g args p.1.lo && idxPowG Cf g args p.1.hi
 
 /-- A checked call of a callee on a mode contract gives nothing beyond its writes. -/
-theorem callChk_evM {Cf : CFun} {g : String} {args rets : List V} (h : callChk Cf g args = true)
+theorem callChk_evM {Cf : CFun} {g : FnId} {args rets : List V} (h : callChk Cf g args = true)
     (hl : Cf.hcs.lookup g = none) (rd : Reader) (σ : Val) : EvM Cf.sigOf rd σ (.call g args rets) := by
   simp only [callChk, hl, Option.isSome_none, Bool.false_or, Bool.and_eq_true, List.isEmpty_iff] at h
   obtain ⟨⟨⟨⟨-, ⟨⟨h1, h2⟩, h3⟩⟩, -⟩, -⟩, -⟩ := h
@@ -1612,11 +1612,11 @@ noncomputable def heapCtr (img : MemoryImage κ) (h : HSig) (G : Mode.Sig) (np n
 
 /-- The contract the core data `Cf` assumes of its callee `f`, of mode signature `G`: its heap contract
 (`hcs`), or its mode signature's. -/
-noncomputable def hcAt (img : MemoryImage κ) (Cf : CFun) (G : Mode.Sig) (f : String) : Option Mode.Ctr :=
+noncomputable def hcAt (img : MemoryImage κ) (Cf : CFun) (G : Mode.Sig) (f : FnId) : Option Mode.Ctr :=
   (Cf.hcs.lookup f).map fun p ↦ heapCtr img (Cf.sigOf f) G p.1 p.2
 
 /-- **The contracts the core data `Cf` of `K` assumes**: its own (its heap contract iff `Cf.hc`), and at each
-callee entry of its environment the one `hcAt` names by the callee's name there. -/
+callee entry of its environment the one `hcAt` names by the callee's index there. -/
 def CtOk (img : MemoryImage κ) (Ct : Mode.Cts) (K : Mode.Cert) (Cf : CFun) : Prop :=
   Ct K.F.entry = (bif Cf.hc then some (heapCtr img Cf.H.sig K.F.sig Cf.fn.params.length (retN Cf.fn.body))
     else none) ∧
@@ -1640,9 +1640,9 @@ theorem postAt_ownH {img : MemoryImage κ} {Ct : Mode.Cts} {K : Mode.Cert} {Cf :
       (heapCtr img Cf.H.sig K.F.sig Cf.fn.params.length (retN Cf.fn.body)).post m fp := by
   unfold Mode.PostAt; rw [h.1, hc]; rfl
 
-/-- A callee's contract, by its name at its entry. -/
+/-- A callee's contract, by its index at its entry. -/
 theorem ct_callee {img : MemoryImage κ} {Ct : Mode.Cts} {K : Mode.Cert} {Cf : CFun} (h : CtOk img Ct K Cf)
-    {t : ℕ} {G : Mode.Sig} {f : String} (hG : K.E.sigs.get t = some G) (hf : getF Cf.X.ents t = some f) :
+    {t : ℕ} {G : Mode.Sig} {f : FnId} (hG : K.E.sigs.get t = some G) (hf : getF Cf.X.ents t = some f) :
     Ct t = hcAt img Cf G f := by
   rw [h.2 t G hG, hf]; rfl
 

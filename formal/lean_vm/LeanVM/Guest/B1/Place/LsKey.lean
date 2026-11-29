@@ -33,13 +33,13 @@ open LeanVM.Protocol.Verifier (gen)
 /-! ## The helper, placed -/
 
 /-- `level_residual_slow`'s body before its `ret`. -/
-theorem lrsBody_split (sum : String) :
+theorem lrsBody_split (sum : FnId) :
     lrsBody sum = [.ite (.n 4) [.atom (.copy (.n 7) (.n 4))]
       [.call sum [.n 0, .n 1, .n 2, .n 3, .n 5, .n 6] [.n 7]], .atom (.copy (.n 8) (.n 7))] ⧺ [.ret [.n 8]] := rfl
 
 /-- **`level_residual_slow` at a zero flag, placed** at `fp`: its frame alone. -/
-theorem lrs_relAtIn0 {name sum : String} (hl : FnIs name (osParams 7) (lrsBody sum))
-    (fs : String → ℕ) (cert : String → V → ℕ) {rd : Reader} {R : ℕ → Prop} {fp : ℕ} {P F T lam gb gr : E} :
+theorem lrs_relAtIn0 {name sum : FnId} (hl : FnIs name (osParams 7) (lrsBody sum))
+    (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {R : ℕ → Prop} {fp : ℕ} {P F T lam gb gr : E} :
     RelAtIn coreProgram fs cert rd R (fun _ ↦ False) fp (fs name) name [P, F, T, lam, 0, gb, gr] [0] := by
   obtain ⟨fn, hf, hps, hb⟩ := hl
   set σ := lrVal [P, F, T, lam, 0, gb, gr, 0, 0] with hσ
@@ -65,8 +65,8 @@ theorem lrs_relAtIn0 {name sum : String} (hl : FnIs name (osParams 7) (lrsBody s
 
 /-- **`level_residual_slow` at the flag `1`, placed** at `fp`: its frame, then its sum's tree of `m`
 words at `fp + fs name`. -/
-theorem lrs_relAtIn1 {name sum : String} (hl : FnIs name (osParams 7) (lrsBody sum))
-    (fs : String → ℕ) (cert : String → V → ℕ) {rd : Reader} {R Rk : ℕ → Prop} {fp m : ℕ}
+theorem lrs_relAtIn1 {name sum : FnId} (hl : FnIs name (osParams 7) (lrsBody sum))
+    (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {R Rk : ℕ → Prop} {fp m : ℕ}
     {P F T lam gb gr r : E}
     (hS : RelAtIn coreProgram fs cert rd Rk (fun _ ↦ False) (fp + fs name) m sum [P, F, T, lam, gb, gr] [r])
     (hRk : ∀ i, Rk i → R i) :
@@ -102,16 +102,16 @@ theorem lrs_relAtIn1 {name sum : String} (hl : FnIs name (osParams 7) (lrsBody s
 
 /-- The sum's buffer at the flag `z`: none at `0`, else its states (`resW`) after the helper's and the sum's
 frames. -/
-def lsLb (fs : String → ℕ) (name sum : String) (F : E × E → E → E × E) (lam : E) (p : ℕ → E) (Q : ℕ) (z : E)
+def lsLb (fs : FnId → ℕ) (name sum : FnId) (F : E × E → E → E × E) (lam : E) (p : ℕ → E) (Q : ℕ) (z : E)
     (fp : ℕ) : Layout :=
   if z = 0 then [] else resLb fs sum F (0, lam * lam) p Q (fp + fs name)
 
 /-- The words of `level_residual_slow`'s tree beyond the loops': its frame, and at a nonzero flag its sum's frame
 and buffer. -/
-def lsN (fs : String → ℕ) (name sum : String) (Q : ℕ) (z : E) : ℕ :=
+def lsN (fs : FnId → ℕ) (name sum : FnId) (Q : ℕ) (z : E) : ℕ :=
   if z = 0 then fs name else fs name + (fs sum + (resSizes Q).sum)
 
-theorem lsLb_within (fs : String → ℕ) (name sum : String) (F : E × E → E → E × E) (lam : E) (p : ℕ → E)
+theorem lsLb_within (fs : FnId → ℕ) (name sum : FnId) (F : E × E → E → E × E) (lam : E) (p : ℕ → E)
     (Q : ℕ) (z : E) (fp : ℕ) : Within (lsLb fs name sum F lam p Q z fp) fp (lsN fs name sum Q z) := by
   unfold lsLb lsN
   split
@@ -122,7 +122,7 @@ theorem lsLb_within (fs : String → ℕ) (name sum : String) (F : E × E → E 
     simp only [resW_length, resSizes, List.sum_cons, List.sum_nil]
     omega
 
-theorem lsLb_disj (fs : String → ℕ) (name sum : String) (F : E × E → E → E × E) (lam : E) (p : ℕ → E)
+theorem lsLb_disj (fs : FnId → ℕ) (name sum : FnId) (F : E × E → E → E × E) (lam : E) (p : ℕ → E)
     (Q : ℕ) (z : E) (fp : ℕ) : DisjL (lsLb fs name sum F lam p Q z fp) := by
   unfold lsLb
   split
@@ -134,8 +134,8 @@ theorem lrsTable_small : ∀ e ∈ lrsTable, e.2.1 + e.2.2.1 ≤ 2 ^ 20 := by de
 
 /-- **`level_residual_slow` at `fp`, its sum's buffer honest**: by its frame, its sum's frame and buffer and its
 loops' trees of `m` words, on every memory holding the buffer and the caller's words. -/
-theorem lsKey {e : String × ℕ × ℕ × ℕ × String × String × String × String} (he : e ∈ lrsTable)
-    (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) {Q : ℕ} (hQ8 : resBatch ≤ Q) (hQo : Q < ordG)
+theorem lsKey {e : FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId} (he : e ∈ lrsTable)
+    (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {Q : ℕ} (hQ8 : resBatch ≤ Q) (hQo : Q < ordG)
     {Lin : Layout} {P F T lam z : E} {p cs : ℕ → E} (hz : z = 0 ∨ z = 1)
     (hreg : RegPtrs [(0, Q), (1, e.2.1), (2, e.2.2.1)]
       [P, F, T, lam, z, gen ^ (Q / resBatch), gen ^ (Q % resBatch)] (RegionL Lin))

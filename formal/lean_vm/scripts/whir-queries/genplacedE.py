@@ -67,7 +67,7 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
 
-theorem CompleteAtE.of_eq {fs : String → ℕ} {cert : String → V → ℕ} {k : ℕ} {f : String}
+theorem CompleteAtE.of_eq {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
     {Lin : Main.Layout} {args : List E} {Out : List E → Main.Layout → Prop} {B : ℕ}
     (h : ∀ fp, ∃ (n : ℕ) (Lown : Main.Layout) (rets : List E) (Lout : Main.Layout), Out rets Lout ∧
       Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ n = B ∧ ∀ rd, LowDef k rd →

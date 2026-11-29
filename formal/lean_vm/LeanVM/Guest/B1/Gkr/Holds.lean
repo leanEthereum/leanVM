@@ -55,13 +55,13 @@ noncomputable def vbgPre : List Stmt := vbgBody.dropLast
 def vbgRets : List V := (List.range 7).map fun k ↦ .n ((val% «verify_bus_gkr» "s39#0") + k)
 
 noncomputable def vbgCheck : Bool :=
-  match coreProgram.find? name% «verify_bus_gkr» with
+  match coreProgram.find? fn_idx% «verify_bus_gkr» with
   | some fn => decide (fn.params = vbgParams) && stmtsEqb fn.body (vbgPre ⧺ [.ret vbgRets])
   | none => false
 
 theorem vbgCheck_eq : vbgCheck = true := by decide +kernel
 
-theorem vbgFound : ∃ fn : Fn, coreProgram.find? name% «verify_bus_gkr» = some fn ∧
+theorem vbgFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_bus_gkr» = some fn ∧
     fn.params = vbgParams ∧ fn.body = vbgPre ⧺ [.ret vbgRets] := by
   have h := vbgCheck_eq
   unfold vbgCheck at h
@@ -235,7 +235,7 @@ theorem vbg_walk {rd : Reader} {σ : Val} {kret : List E → Prop}
     ring_nf
   -- the radix-four layers
   obtain ⟨jj, hjj, hx, hls⟩ := tb_holds_dispatch hnr h 396 (.n (val% «verify_bus_gkr» "odd_g"))
-    [name% «gkr_layers__L0», name% «gkr_layers__L1»]
+    [fn_idx% «gkr_layers__L0», fn_idx% «gkr_layers__L1»]
     [.n (val% «verify_bus_gkr» "layers"), .n (val% «verify_bus_gkr» "rounds"), .n (val% «verify_bus_gkr» "gkr_pts"), .n (val% «verify_bus_gkr» "n_four"), .n (val% «verify_bus_gkr» "rem_g"), .n (val% «verify_bus_gkr» "start_g"), .n (val% «verify_bus_gkr» "g_bus_mu"), .n (val% «verify_bus_gkr» "tabs"), .n (val% «verify_bus_gkr» "stream")] [.n (val% «verify_bus_gkr» "done")] (by decide +kernel)
   have hjo : jj = depth % 2 := by
     simp only [List.length_cons, List.length_nil] at hjj
@@ -244,7 +244,7 @@ theorem vbg_walk {rd : Reader} {σ : Val} {kret : List E → Prop}
   have hls' : coreProgram.Rel rd (glcLsN (depth % 2)) [σ (.n (val% «verify_bus_gkr» "layers")), σ (.n (val% «verify_bus_gkr» "rounds")), σ (.n (val% «verify_bus_gkr» "gkr_pts")),
       gen ^ ((depth - 1) / 8), gen ^ (((depth - 1) / 2) % 4), gen ^ (2 - depth % 2), σ (.n (val% «verify_bus_gkr» "g_bus_mu")),
       σ (.n (val% «verify_bus_gkr» "tabs")), σ (.n (val% «verify_bus_gkr» "stream"))] [σ (.n (val% «verify_bus_gkr» "done"))] := by
-    have e : [name% «gkr_layers__L0», name% «gkr_layers__L1»][jj] = glcLsN (depth % 2) := by
+    have e : [fn_idx% «gkr_layers__L0», fn_idx% «gkr_layers__L1»][jj] = glcLsN (depth % 2) := by
       subst hjo
       simp only [List.length_cons, List.length_nil] at hjj
       interval_cases h2 : depth % 2 <;> rfl
@@ -407,7 +407,7 @@ theorem verify_bus_gkr_holds {μ : ℕ} (hμ : μ ≤ 32)
     exact l2
   have e414 := loadHolds_unique (ld _ _ l414) hcur
   -- the point's copy
-  obtain ⟨-, h7⟩ := tb_holds_callIf hnr h 417 (.n (val% «verify_bus_gkr» "s36#1")) name% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr» "s36#2"), .n (val% «verify_bus_gkr» "g_bus_mu"),
+  obtain ⟨-, h7⟩ := tb_holds_callIf hnr h 417 (.n (val% «verify_bus_gkr» "s36#1")) fn_idx% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr» "s36#2"), .n (val% «verify_bus_gkr» "g_bus_mu"),
       .n (val% «verify_bus_gkr» "zeta"), .n (val% «verify_bus_gkr» "final_point_row")]
     (by decide +kernel)
   have hne7 : σ (.n (val% «verify_bus_gkr» "s36#1")) ≠ 0 := by

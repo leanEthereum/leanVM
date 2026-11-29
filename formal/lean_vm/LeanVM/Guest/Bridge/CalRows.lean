@@ -14,7 +14,7 @@ public import LeanVM.Guest.CoreMode.Fam.LoopIdx
 /-!
 # The listed callees' rows
 
-`frChk` reads, of each listed callee `c`, `calRow c`: its name, frame size, loop flag, loop end and
+`frChk` reads, of each listed callee `c`, `calRow c`: its index, frame size, loop flag, loop end and
 tail. Read by index (`coreOf c`, `B2C.fsN c`, `B2C.tailN c`), each walks a list of the program's
 functions from its start, at every call edge of every function. `calRowAt c` reads the same from
 tries by index (`Bridge/Idx.lean`): the core IR and certificates from `idxCores` and `idxCerts`, the loop flags and
@@ -32,14 +32,14 @@ open LeanVM.Guest.Exec (Trie)
 @[expose] public section
 
 /-- `calRow c`, read from the tries by index. -/
-noncomputable def calRowAt (c : ℕ) : String × ℕ × Bool × Option (Option ℕ) × ℕ :=
-  ((getF idxCores c).getD default |>.name, fsNAt c,
+noncomputable def calRowAt (c : ℕ) : FnId × ℕ × Bool × Option (Option ℕ) × ℕ :=
+  ((getF idxCores c).getD default |>.id, fsNAt c,
     (Data.loopsJ (c - 1)).1, (Data.loopsJ (c - 1)).2,
     min (fsNAt c) (max (((getF idxCores c).getD default).params.length + 3)
         ((((getF idxCerts c).getD default).facts.env.map (·.1 + 1)).foldr max 0)))
 
 /-- The listed callees' rows, read from the tries. -/
-noncomputable def calRowsOf (cs : List ℕ) : List (String × ℕ × Bool × Option (Option ℕ) × ℕ) :=
+noncomputable def calRowsOf (cs : List ℕ) : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ) :=
   cs.map calRowAt
 
 end

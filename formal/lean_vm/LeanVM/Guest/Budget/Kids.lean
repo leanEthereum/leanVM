@@ -31,7 +31,7 @@ def callsW (W : Call → ℕ) (cs : List Call) : ℕ := (cs.map fun c => if c.ta
 
 /-- The words of the calls: a bound for an entered call, the callee's tail (its phantom) for the
 others. -/
-def callsT (fs : String → ℕ) (T : Call → ℕ) (cs : List Call) : ℕ :=
+def callsT (fs : FnId → ℕ) (T : Call → ℕ) (cs : List Call) : ℕ :=
   (cs.map fun c => if c.taken then T c else fs (tailKey c.f)).sum
 
 variable {P : Core.Program} {rd : Reader} {σ : Val}
@@ -41,7 +41,7 @@ variable {P : Core.Program} {rd : Reader} {σ : Val}
 The same, a call's bound holding of its callee's valid trees that satisfy the call's predicate
 (`KidsT`: an entered call's callee satisfies its predicate). -/
 
-theorem kids_weight_leT (ω : String → ℕ) (W : Call → ℕ) :
+theorem kids_weight_leT (ω : FnId → ℕ) (W : Call → ℕ) :
     ∀ (cs : List Call) (Ts : List (Tree → Prop)) (ks : List Tree), Tree.KidsValid P rd σ cs ks →
       Tree.BufsOkKids P ks → cs.length ≤ Ts.length → KidsT cs Ts ks →
       (∀ c T, (c, T) ∈ cs.zip Ts → c.taken = true → ∀ (t : Tree) (rets : List E), t.name = c.f →
@@ -66,7 +66,7 @@ theorem kids_weight_leT (ω : String → ℕ) (W : Call → ℕ) :
       rw [Tree.weight]
       omega
 
-theorem kids_total_leT (fs : String → ℕ) (T : Call → ℕ) :
+theorem kids_total_leT (fs : FnId → ℕ) (T : Call → ℕ) :
     ∀ (cs : List Call) (Ts : List (Tree → Prop)) (ks : List Tree), Tree.KidsValid P rd σ cs ks →
       Tree.BufsOkKids P ks → cs.length ≤ Ts.length → KidsT cs Ts ks →
       (∀ c Q, (c, Q) ∈ cs.zip Ts → c.taken = true → ∀ (t : Tree) (rets : List E), t.name = c.f →
@@ -96,7 +96,7 @@ theorem kids_total_leT (fs : String → ℕ) (T : Call → ℕ) :
 /-! ## A node -/
 
 /-- A valid node's callees, at the calls `cs` its walk makes. -/
-theorem node_kids {f : String} {bufs : List ℕ} {ks : List Tree} {args rets : List E} {cs : List Call}
+theorem node_kids {f : FnId} {bufs : List ℕ} {ks : List Tree} {args rets : List E} {cs : List Call}
     (hv : (Memory.Tree.node f σ bufs ks).Valid P rd args rets) (hb : (Memory.Tree.node f σ bufs ks).BufsOk P)
     (hc : ∀ fn es vs, P.find? f = some fn → walk σ fn.body = .ret es vs → calls es = cs) :
     Tree.KidsValid P rd σ cs ks ∧ Tree.BufsOkKids P ks := by
@@ -105,7 +105,7 @@ theorem node_kids {f : String} {bufs : List ℕ} {ks : List Tree} {args rets : L
   exact ⟨hk, hb.2⟩
 
 /-- **A node's weight**: its frame's, and its callees' bounds call by call. -/
-theorem node_weight_le (ω : String → ℕ) (W : Call → ℕ) (Ts : List (Tree → Prop)) {f : String}
+theorem node_weight_le (ω : FnId → ℕ) (W : Call → ℕ) (Ts : List (Tree → Prop)) {f : FnId}
     {bufs : List ℕ} {ks : List Tree} {args rets : List E} {cs : List Call}
     (hv : (Memory.Tree.node f σ bufs ks).Valid P rd args rets) (hb : (Memory.Tree.node f σ bufs ks).BufsOk P)
     (hc : ∀ fn es vs, P.find? f = some fn → walk σ fn.body = .ret es vs → calls es = cs)
@@ -118,7 +118,7 @@ theorem node_weight_le (ω : String → ℕ) (W : Call → ℕ) (Ts : List (Tree
   exact Nat.add_le_add_left (kids_weight_leT ω W cs Ts ks hk hbk hl hT hB) _
 
 /-- **A node's words**: its frame, its `HeapBuf`s, and its callees' bounds call by call. -/
-theorem node_total_le (fs : String → ℕ) (T : Call → ℕ) (Ts : List (Tree → Prop)) {f : String}
+theorem node_total_le (fs : FnId → ℕ) (T : Call → ℕ) (Ts : List (Tree → Prop)) {f : FnId}
     {bufs : List ℕ} {ks : List Tree} {args rets : List E} {cs : List Call}
     (hv : (Memory.Tree.node f σ bufs ks).Valid P rd args rets) (hb : (Memory.Tree.node f σ bufs ks).BufsOk P)
     (hc : ∀ fn es vs, P.find? f = some fn → walk σ fn.body = .ret es vs → calls es = cs)
@@ -139,16 +139,16 @@ walk's calls `cs σ`, its `HeapBuf`s `bs σ`, and its callees satisfying their p
 (`KidsT`: an entered call's callee satisfies its predicate). -/
 
 /-- **A node's honest shape.** -/
-def NodeHonest (P : Core.Program) (f : String) (Q : Val → Prop) (cs : Val → List Call)
+def NodeHonest (P : Core.Program) (f : FnId) (Q : Val → Prop) (cs : Val → List Call)
     (bs : Val → List ℕ) (Ts : List (Tree → Prop)) (t : Tree) : Prop :=
   ∃ σ ks, t = .node f σ (bs σ) ks ∧ Q σ ∧
     (∀ fn es vs, P.find? f = some fn → walk σ fn.body = .ret es vs → calls es = cs σ) ∧
     (cs σ).length ≤ Ts.length ∧ KidsT (cs σ) Ts ks
 
 /-- **A node of honest shape weighs at most** its frame and its callees' bounds. -/
-theorem NodeHonest.weight_le {f : String} {Q : Val → Prop} {cs : Val → List Call}
+theorem NodeHonest.weight_le {f : FnId} {Q : Val → Prop} {cs : Val → List Call}
     {bs : Val → List ℕ} {Ts : List (Tree → Prop)} {t : Tree} {args rets : List E}
-    (ω : String → ℕ) (W : Val → Call → ℕ) (h : NodeHonest P f Q cs bs Ts t)
+    (ω : FnId → ℕ) (W : Val → Call → ℕ) (h : NodeHonest P f Q cs bs Ts t)
     (hv : t.Valid P rd args rets) (hb : t.BufsOk P)
     (hB : ∀ σ, Q σ → ∀ c T, (c, T) ∈ (cs σ).zip Ts → c.taken = true → ∀ (t : Tree) (rets : List E),
       t.name = c.f → t.Valid P rd (c.args.map σ) rets → t.BufsOk P → T t → t.weight ω ≤ W σ c) :
@@ -161,7 +161,7 @@ theorem NodeHonest.weight_le {f : String} {Q : Val → Prop} {cs : Val → List 
 The callees' bounds as a list aligned with the calls (`Ws[i]` for call `i`), the form a chain of
 loop iterations takes (the tail call's bound is the next iterations'). -/
 
-theorem kids_weight_leL (ω : String → ℕ) :
+theorem kids_weight_leL (ω : FnId → ℕ) :
     ∀ (cs : List Call) (Ts : List (Tree → Prop)) (Ws : List ℕ) (ks : List Tree),
       Tree.KidsValid P rd σ cs ks → Tree.BufsOkKids P ks → KidsT cs Ts ks →
       cs.length ≤ Ts.length → cs.length ≤ Ws.length →

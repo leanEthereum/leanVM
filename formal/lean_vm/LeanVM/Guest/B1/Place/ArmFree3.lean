@@ -15,12 +15,12 @@ namespace LeanVM.Guest.B1.Arm
 @[expose] public section
 
 /-- Group 3's two checks in one kernel evaluation, which shares each function's callees' check (`idxdCallees`). -/
-theorem armFree3 : armGrpOk exLocR exRootB 3 = true ∧ armGrpOk nwLocR lqRootB 3 = true := by
+theorem armFree3 : armGrpOk exLocR exRootS 3 = true ∧ armGrpOk nwLocR lqRootS 3 = true := by
   decide +kernel
 
-theorem armFreeE3 : armGrpOk exLoc exRootS 3 = true := armGrpOk_of exLocR_eq exRootS_of armFree3.1
+theorem armFreeE3 : armGrpOk exLoc exRootS 3 = true := armGrpOk_of exLocR_eq (fun h ↦ h) armFree3.1
 
-theorem armFreeM3 : armGrpOk nwLoc lqRootS 3 = true := armGrpOk_of nwLocR_eq lqRootS_of armFree3.2
+theorem armFreeM3 : armGrpOk nwLoc lqRootS 3 = true := armGrpOk_of nwLocR_eq (fun h ↦ h) armFree3.2
 
 end
 end LeanVM.Guest.B1.Arm

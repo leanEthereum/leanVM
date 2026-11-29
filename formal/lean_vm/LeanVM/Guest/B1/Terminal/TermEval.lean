@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Terminal.ClaimsComplete
 public import LeanVM.Guest.B1.Terminal.TermKids
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The head, the selectors and the tail, evaluated
@@ -271,15 +272,15 @@ theorem sel_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Main
 theorem termTailPre_eq : termTailPre =
     [.atom (.hint (.alloc (.n (val% «check_opening_terminal» "out_eq_chain")) 41)), .atom (.const (.n (val% «check_opening_terminal» "s24#0")) (word 1 0)),
       .atom (.const (.n (val% «check_opening_terminal» "s24#1")) (word 64 0)), .atom (.mul (.n (val% «check_opening_terminal» "s24#2")) (.n (val% «check_opening_terminal» "tau_keccak_g")) (.n (val% «check_opening_terminal» "s24#1"))),
-      .call "eq_prefix_chain" [.n (val% «check_opening_terminal» "out_eq_chain"), .n (val% «check_opening_terminal» "s24#0"), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "s24#2")] [],
+      .call fn_idx% «eq_prefix_chain» [.n (val% «check_opening_terminal» "out_eq_chain"), .n (val% «check_opening_terminal» "s24#0"), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "s24#2")] [],
       .atom (.const (.n (val% «check_opening_terminal» "rs_weight~1")) (word 549755813888 0)), .atom (.mul (.n (val% «check_opening_terminal» "rs_weight~2")) (.n (val% «check_opening_terminal» "z_vals")) (.n (val% «check_opening_terminal» "rs_weight~1"))),
       .atom (.const (.n (val% «check_opening_terminal» "rs_weight~3")) (word 64 0)), .atom (.mul (.n (val% «check_opening_terminal» "rs_weight~4")) (.n (val% «check_opening_terminal» "tau_keccak_g")) (.n (val% «check_opening_terminal» "rs_weight~3"))),
-      .call "ring_switch_weight" [.n (val% «check_opening_terminal» "rs_weight~2"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "rs_weight~4")] [.n (val% «check_opening_terminal» "rs_weight")],
+      .call fn_idx% «ring_switch_weight» [.n (val% «check_opening_terminal» "rs_weight~2"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "rs_weight~4")] [.n (val% «check_opening_terminal» "rs_weight")],
       .atom (.mul (.n (val% «check_opening_terminal» "inner_sum@135~0")) (.n (val% «check_opening_terminal» "out_eq_chain")) (.n (val% «check_opening_terminal» "tau_keccak_g"))), .atom (.load (.n (val% «check_opening_terminal» "inner_sum@135~1")) (.n (val% «check_opening_terminal» "inner_sum@135~0")) 6),
       .atom (.mul (.n (val% «check_opening_terminal» "inner_sum@135~2")) (.n (val% «check_opening_terminal» "lam_pow@134")) (.n (val% «check_opening_terminal» "inner_sum@135~1"))), .atom (.add (.n (val% «check_opening_terminal» "inner_sum@135~3")) (.n (val% «check_opening_terminal» "rs_weight")) (.n (val% «check_opening_terminal» "inner_sum@135~2"))),
       .atom (.mul (.n (val% «check_opening_terminal» "inner_sum@135~4")) (.n (val% «check_opening_terminal» "inner_sum@135~3")) (.n (selV 4))), .atom (.add (.n (val% «check_opening_terminal» "inner_sum@135")) (.n (val% «check_opening_terminal» "inner_sum@134")) (.n (val% «check_opening_terminal» "inner_sum@135~4"))),
       .atom (.hint (.alloc (.n (val% «check_opening_terminal» "ood_chain")) 31)), .atom (.mul (.n (val% «check_opening_terminal» "s28#0")) (.n (val% «check_opening_terminal» "lam_pow@134")) (.n (val% «check_opening_terminal» "lam_cl"))),
-      .call "eq_prefix_chain" [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "s28#0"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")] [],
+      .call fn_idx% «eq_prefix_chain» [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "s28#0"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")] [],
       .atom (.mul (.n (val% «check_opening_terminal» "s29#0")) (.n (val% «check_opening_terminal» "ood_chain")) (.n (val% «check_opening_terminal» "gmv"))), .atom (.load (.n (val% «check_opening_terminal» "s29#1")) (.n (val% «check_opening_terminal» "s29#0")) 0),
       .atom (.add (.n (val% «check_opening_terminal» "s29#2")) (.n (val% «check_opening_terminal» "inner_sum@135")) (.n (val% «check_opening_terminal» "s29#1"))), .atom (.mul (.n (val% «check_opening_terminal» "s29#3")) (.n (val% «check_opening_terminal» "s29#2")) (.n (val% «check_opening_terminal» "yr_at_tail"))),
       .atom (.assertEq (.n (val% «check_opening_terminal» "s29#3")) (.n (val% «check_opening_terminal» "sumcheck_target")))] := rfl

@@ -63,8 +63,8 @@ example (W : Val → Reader → FrameMap → NodeWitness) {κ : ℕ} (L : Memory
     (decodeWith W L).witness = W (valG L 1 (certOf 1)) L.read (Located.frameV L) := rfl
 
 /-- A call's valuation in the frame map is the valuation of the call's frame. -/
-example {κ : ℕ} (L : MemoryImage κ) (f : String) (args rets : List E) :
-    Located.frameV L f args rets = frameVal L certByName f (addressOfIndex (Located.frameOf L f args
+example {κ : ℕ} (L : MemoryImage κ) (f : FnId) (args rets : List E) :
+    Located.frameV L f args rets = frameVal L certOf f (addressOfIndex (Located.frameOf L f args
         rets)) :=
   rfl
 

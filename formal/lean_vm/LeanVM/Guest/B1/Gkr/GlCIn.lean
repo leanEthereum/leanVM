@@ -53,33 +53,33 @@ def glLoopPostA : List Stmt :=
     .atom (.mul (.n (valf% «gkr_layer» «_loop0» "s15#4")) (.n (valf% «gkr_layer» «_loop0» "y")) (.n (valf% «gkr_layer» «_loop0» "s15#3")))]
 
 /-- The loop's next call. -/
-def glLoopNext (nm : String) : Stmt := .callIf (.n (valf% «gkr_layer» «_loop0» "s15#2")) nm [.n (valf% «gkr_layer» «_loop0» "s15#4"), .n (valf% «gkr_layer» «_loop0» "bound"), .n (valf% «gkr_layer» «_loop0» "head"), .n (valf% «gkr_layer» «_loop0» "qrow"), .n (valf% «gkr_layer» «_loop0» "nqrow"), .n (valf% «gkr_layer» «_loop0» "tabs")]
+def glLoopNext (nm : FnId) : Stmt := .callIf (.n (valf% «gkr_layer» «_loop0» "s15#2")) nm [.n (valf% «gkr_layer» «_loop0» "s15#4"), .n (valf% «gkr_layer» «_loop0» "bound"), .n (valf% «gkr_layer» «_loop0» "head"), .n (valf% «gkr_layer» «_loop0» "qrow"), .n (valf% «gkr_layer» «_loop0» "nqrow"), .n (valf% «gkr_layer» «_loop0» "tabs")]
 
 /-- The loop's statements before its `ret`. -/
-def glLoopPreK (nm : String) : List Stmt :=
+def glLoopPreK (nm : FnId) : List Stmt :=
   glLoopPre ⧺ glLoopRounds ⧺ glLoopPostA ⧺ [glLoopNext nm]
 
-theorem glLoopBody_eq (nm : String) : glLoopBody nm = glLoopPreK nm ⧺ [.ret []] := by
+theorem glLoopBody_eq (nm : FnId) : glLoopBody nm = glLoopPreK nm ⧺ [.ret []] := by
   simp [glLoopBody, glLoopPreK, glLoopPostA, glLoopNext, glLoopPost]
 
 theorem gll_all {f : Stmt → Bool} (h : (glLoopPre ++ glLoopRounds ++ glLoopPostA).all f = true)
-    (nm : String) (hp : f (glLoopNext nm) = true) : (glLoopPreK nm).all f = true := by
+    (nm : FnId) (hp : f (glLoopNext nm) = true) : (glLoopPreK nm).all f = true := by
   rw [glLoopPreK, List.all_append, h, List.all_cons, hp]; rfl
 
-theorem gll_flat (nm : String) : (glLoopPreK nm).all Stmt.flat = true :=
+theorem gll_flat (nm : FnId) : (glLoopPreK nm).all Stmt.flat = true :=
   gll_all (by decide +kernel) nm rfl
 
-theorem gll_noDisp (nm : String) : (glLoopPreK nm).all noDispB = true :=
+theorem gll_noDisp (nm : FnId) : (glLoopPreK nm).all noDispB = true :=
   gll_all (by decide +kernel) nm rfl
 
-theorem gll_noLoadIte (nm : String) : (glLoopPreK nm).all noLoadIte = true :=
+theorem gll_noLoadIte (nm : FnId) : (glLoopPreK nm).all noLoadIte = true :=
   gll_all (by decide +kernel) nm rfl
 
-theorem gll_loads (nm : String) :
+theorem gll_loads (nm : FnId) :
     (glLoopPreK nm).all (loadsViaB [(valf% «gkr_layer» «_loop0» "rd", 14), (valf% «gkr_layer» «_loop0» "pt", 8), (valf% «gkr_layer» «_loop0» "npt", 8), (valf% «gkr_layer» «_loop0» "cur", 32)]) = true :=
   gll_all (by decide +kernel) nm rfl
 
-theorem gll_calls (nm : String) : (glLoopPreK nm).filterMap Main.Stmt.callS =
+theorem gll_calls (nm : FnId) : (glLoopPreK nm).filterMap Main.Stmt.callS =
     [(some (.n (valf% «gkr_layer» «_loop0» "s15#2")), nm, [.n (valf% «gkr_layer» «_loop0» "s15#4"), .n (valf% «gkr_layer» «_loop0» "bound"), .n (valf% «gkr_layer» «_loop0» "head"), .n (valf% «gkr_layer» «_loop0» "qrow"), .n (valf% «gkr_layer» «_loop0» "nqrow"), .n (valf% «gkr_layer» «_loop0» "tabs")], [])] := by
   rw [glLoopPreK, List.filterMap_append,
     show (glLoopPre ++ glLoopRounds ++ glLoopPostA).filterMap Main.Stmt.callS = [] by
@@ -263,7 +263,7 @@ theorem gl_tailW {p : ℕ} (h : Stmt.HoldsList C rd σ (glTailSetup p) True kret
     rw [a4, a3, a2, a1, a0]; ring
 
 /-- The loop's guard and arguments. -/
-theorem gl_loopCallV {p : ℕ} (hp4 : p < 4) {nm : String} (h : Stmt.HoldsList C rd σ (glLoopCall p nm) True kret) :
+theorem gl_loopCallV {p : ℕ} (hp4 : p < 4) {nm : FnId} (h : Stmt.HoldsList C rd σ (glLoopCall p nm) True kret) :
     σ (.n (glG p)) = 1 + σ (.n (valf% «gkr_layer» "x_m")) ∧ (glLA p).map σ = [1, σ (.n (valf% «gkr_layer» "x_m")), σ (.n (valf% «gkr_layer» "head")),
       σ (.n (valf% «gkr_layer» "point_row")) * gen ^ (2 * p), σ (.n (valf% «gkr_layer» "point_row")) * gen ^ (2 * p) * gen ^ 42, σ (.n (valf% «gkr_layer» "tabs"))] := by
   rcases Nat.eq_zero_or_pos p with rfl | hp1

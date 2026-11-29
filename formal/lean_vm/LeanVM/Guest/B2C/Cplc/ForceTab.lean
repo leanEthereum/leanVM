@@ -73,7 +73,7 @@ theorem ForceH.runs (H : ForceH L X j fp σ es vs kfps hdr ck) {b q : ℕ} {s : 
     Local.RunsL σ 0 (coreOf j).body q :=
   Taken.runs H.walked (fine_of_lastOkS H.last) H.path hb hq
 
-theorem pick_at {x : V} {args rets : List V} : ∀ (fs : List String) (j0 : ℕ), pick σ x args rets j0 fs ≠ .stuck →
+theorem pick_at {x : V} {args rets : List V} : ∀ (fs : List FnId) (j0 : ℕ), pick σ x args rets j0 fs ≠ .stuck →
     ∃ k, ∃ hk : k < fs.length, σ x = ofK (addressOfIndex (j0 + k)) ∧
       pick σ x args rets j0 fs = .fall [.call fs[k] args rets]
   | [], _, h => absurd rfl h
@@ -152,7 +152,7 @@ theorem ForceH.val_rd (H : ForceH L X j fp σ es vs kfps hdr ck) {v : V} (hv : v
 
 /-! ## Table reads -/
 
-theorem tcOkS_spec {base na nr : ℕ} : ∀ (fs : List String) (k0 : ℕ), tcOkS X base na nr fs k0 = true →
+theorem tcOkS_spec {base na nr : ℕ} : ∀ (fs : List FnId) (k0 : ℕ), tcOkS X base na nr fs k0 = true →
     ∀ k (hk : k < fs.length), ∃ pc, X.G.jt.get (base + (k0 + k)) = some pc ∧ calleeOk X fs[k] na nr pc = true
   | [], _, _, k, hk => absurd hk (Nat.not_lt_zero _)
   | f :: fs, k0, h, k, hk => by
@@ -397,10 +397,10 @@ theorem nxHolds_zero {D : CD} {o : ℕ} : NxHolds L fp D o 0 :=
 
 /-- A loop helper ends with its tail call, then `ret []`. -/
 theorem tail_split {fn : Core.Fn} (hl : fn.loop = true) (hok : B2C.lastOkC fn.body = true) :
-    ∃ A cv, fn.body = A ++ [.callIf cv fn.name (tailArgs fn), .ret []] ∧ Stmt.noRetList A = true := by
+    ∃ A cv, fn.body = A ++ [.callIf cv fn.id (tailArgs fn), .ret []] ∧ Stmt.noRetList A = true := by
   obtain ⟨A, c, args, hb⟩ := loop_split hl
   obtain ⟨A', vs', hb', hA'⟩ := lastOkC_split hok
-  rw [hb, show A ++ [Stmt.callIf c fn.name args, .ret []] = (A ++ [.callIf c fn.name args]) ++ [.ret []] by simp] at hb'
+  rw [hb, show A ++ [Stmt.callIf c fn.id args, .ret []] = (A ++ [.callIf c fn.id args]) ++ [.ret []] by simp] at hb'
   obtain ⟨rfl, -⟩ := List.append_inj' hb' rfl
   rw [noRetList_append] at hA'
   have hA := ((Bool.and_eq_true _ _).mp hA').1
@@ -410,16 +410,16 @@ theorem tail_split {fn : Core.Fn} (hl : fn.loop = true) (hok : B2C.lastOkC fn.bo
 /-- **A loop helper's last call is its tail call**, its arguments `tailArgs`. -/
 theorem lastCall_tail {fn : Core.Fn} {σ : Val} {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
     (hl : fn.loop = true) (hok : B2C.lastOkC fn.body = true) :
-    ∃ c, (calls es).getLast? = some c ∧ c.f = fn.name ∧ c.args = tailArgs fn := by
+    ∃ c, (calls es).getLast? = some c ∧ c.f = fn.id ∧ c.args = tailArgs fn := by
   obtain ⟨A, cv, hb, hA⟩ := tail_split hl hok
   rw [hb, walk_appendC] at hw
   rcases walk_noRetC A hA with ⟨eA, h1⟩ | h1
-  · have hw2 : walk σ [Stmt.callIf cv fn.name (tailArgs fn), .ret []] =
-        .ret [Ev.inK cv, if σ cv = 0 then Ev.skip fn.name (tailArgs fn) else Ev.call fn.name (tailArgs fn) []] [] := rfl
+  · have hw2 : walk σ [Stmt.callIf cv fn.id (tailArgs fn), .ret []] =
+        .ret [Ev.inK cv, if σ cv = 0 then Ev.skip fn.id (tailArgs fn) else Ev.call fn.id (tailArgs fn) []] [] := rfl
     rw [h1, hw2] at hw
     simp only [Out.seq, Out.pre, Out.ret.injEq] at hw
     obtain ⟨rfl, -⟩ := hw
-    exact ⟨⟨fn.name, tailArgs fn, [], !(decide (σ cv = 0))⟩, by simp [calls, List.filterMap_append, callIf_ev], rfl, rfl⟩
+    exact ⟨⟨fn.id, tailArgs fn, [], !(decide (σ cv = 0))⟩, by simp [calls, List.filterMap_append, callIf_ev], rfl, rfl⟩
   · rw [h1] at hw; cases hw
 
 theorem call?_args {e : Ev} {c : Call} (h : e.call? = some c) : ∀ v ∈ c.args, v ∈ e.uses := by
@@ -439,7 +439,7 @@ theorem ForceH.tail_cells (H : ForceH L X j fp σ es vs kfps hdr ck) (hloop : (c
     (cellsV X (tailArgs (coreOf j))).all (cellOkS X) = true := by
   obtain ⟨A, cv, hb, -⟩ := tail_split hloop (lastOkC_of H.last)
   have hq : Local.AtL (bodyCtx (Local.sizeL (coreOf j).body)) 0 (coreOf j).body (0 + Local.sizeL A)
-      (.callIf cv (coreOf j).name (tailArgs (coreOf j))) (bodyCtx (Local.sizeL (coreOf j).body)) := by
+      (.callIf cv (coreOf j).id (tailArgs (coreOf j))) (bodyCtx (Local.sizeL (coreOf j).body)) := by
     rw [hb]; exact atL_append A (.head _ _ _ _)
   obtain ⟨st, -, -, -, -, hstep⟩ := H.walked.pos _ _ _ hq
   rcases hstep with ⟨a, ha, -⟩ | ⟨-, st', hs⟩

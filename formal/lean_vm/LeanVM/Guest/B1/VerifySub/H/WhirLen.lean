@@ -153,7 +153,7 @@ theorem w_point_length : S.w.point.length = S.μs :=
   RunsWith.always (P := fun w ↦ w.point.length = S.μs) S.runW (sp := ⟨S.s7.perm, [], none⟩) ⟨rfl, rfl, rfl⟩
     (always_whirOpen _ _ _)
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 end ChildSegs
 

@@ -12,6 +12,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 
@@ -21,8 +22,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 /-- `keccak_layer__L{first}`'s last record's cursor value, `cursor@2` (`EndExec.layer_cur`). -/
 def layCur (fn : Fn) : Option ℕ :=
-  bif fn.name == name% «keccak_layer__L0» then some (val% «keccak_layer__L0» "cursor@2")
-  else bif fn.name == name% «keccak_layer__L1» then some (val% «keccak_layer__L1» "cursor@2") else none
+  bif fn.id == fn_idx% «keccak_layer__L0» then some (val% «keccak_layer__L0» "cursor@2")
+  else bif fn.id == fn_idx% «keccak_layer__L1» then some (val% «keccak_layer__L1» "cursor@2") else none
 
 /-- **`keccak_layer`'s family** (`EndExec.LayQ`): a read `c < 36` words past its last record's cursor, one of its
 stream's, parameter `stream`'s `[0, 8192)`; its pack rounds' words `e(step_g), e(rem_g) < n`, `32 ≤ n`; either under branch
@@ -47,7 +48,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its family** (`layQC`). -/
-noncomputable def fams : List (String × (Fn → CRes → Bool)) := [(name% «keccak_layer__L0», layQC), (name% «keccak_layer__L1», layQC)]
+noncomputable def fams : List (FnId × (Fn → CRes → Bool)) := [(fn_idx% «keccak_layer__L0», layQC), (fn_idx% «keccak_layer__L1», layQC)]
 
 end
 

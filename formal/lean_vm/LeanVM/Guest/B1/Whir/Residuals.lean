@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Whir.ResLoop
 public import LeanVM.Guest.B1.Whir.LrSound
 public import LeanVM.Guest.B1.Whir.RateCfg
 public import LeanVM.Guest.B1.Whir.SlowSpec
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The residuals
@@ -43,7 +44,7 @@ structure ResIn (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (rts : List (
   call : ∀ a r, a.getD 4 0 = gen ^ (lv.queries / resBatch) → a.getD 5 0 = gen ^ (lv.queries % resBatch) →
     C (osResidualName lv) a r → MeaningLevelResidual lv.queries lv.logCols lv.folds lv.highBits rd a r
   slow : ∀ a r, C (osSlowName c lv) a r → SlowRet lv.queries lv.prefixLen c.yrLog lv.vanish rd a r
-  iz : ∀ a r, C "is_zero" a r → MeaningIsZero a r
+  iz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r
   van : lv.vanish = lv.logCols * (lv.logCols + 1) / 2
   read : ResRead rd lvl lv (σ (.n bd)) (σ (.n osHs)) D hsv
   rowOff : lvl * ligColsCap < u128Bound

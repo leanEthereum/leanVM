@@ -139,7 +139,7 @@ theorem land_land2 (x : ℕ) : Nat.beq (Nat.land (Nat.land x 1) 2) 2 = false := 
     rw [Nat.and_assoc, show (1 : ℕ) &&& 2 = 0 from rfl, Nat.and_zero]
   rw [this]; rfl
 
-theorem statImm_entry {c : ℕ} {f : String} (h : statImm X q c (.entry f) = true) :
+theorem statImm_entry {c : ℕ} {f : FnId} (h : statImm X q c (.entry f) = true) :
     ∃ e, entryOf X f = some e ∧ immVal X (.entry f) = ofK (addressOfIndex e) := by
   simp only [statImm, Bool.and_eq_true] at h
   obtain ⟨-, h⟩ := h
@@ -248,7 +248,7 @@ theorem notLast_of (S : SEnv j X cl q fin σ es vs) {i : ℕ} {cc : Call} (hci :
   · exact fun h' ↦ hl h'.1
 
 /-- **A call statement.** -/
-theorem leaf_call (S : SEnv j X cl q fin σ es vs) (f : String) (args rets : List V) {st : St} {c : CplK.CS}
+theorem leaf_call (S : SEnv j X cl q fin σ es vs) (f : FnId) (args rets : List V) {st : St} {c : CplK.CS}
     {pre post : List Ev} (hes : es = pre ++ [.call f args rets] ++ post) (hb : Grows c.base st)
     (hnm : NmOk (coreOf j).params pre c.nm) (hW : Weak (sCall X cl q.fs (coreOf j).params.length f args rets st) fin)
     (hok : ((H).stmt (.call f args rets) st (sCall X cl q.fs (coreOf j).params.length f args rets st) c).ok = true) :
@@ -339,7 +339,7 @@ theorem jumpsTo_fall' {κ : ℕ} {L : MemoryImage κ} {pc oc od of : ℕ} {fp' :
   jumpsTo_fall h0 hd hf (inK_ofK _) (inK_ofK _)
 
 /-- **A conditional call or a loop helper's tail call.** -/
-theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : String) (args : List V) {st : St} {c : CplK.CS}
+theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args : List V) {st : St} {c : CplK.CS}
     {pre post : List Ev}
     (hes : es = pre ++ [.inK cv, if σ cv = 0 then .skip f args else .call f args []] ++ post) (hb : Grows c.base st)
     (hnm : NmOk (coreOf j).params pre c.nm) (hW : Weak (sCallIf X cl q.fs (coreOf j).params.length cv f args st) fin)
@@ -535,7 +535,7 @@ theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : String) (args
 
 /-! ## Dispatches -/
 
-theorem pick_fall {x : V} {args rets : List V} : ∀ (fs' : List String) (k0 : ℕ) {o : Out},
+theorem pick_fall {x : V} {args rets : List V} : ∀ (fs' : List FnId) (k0 : ℕ) {o : Out},
     pick σ x args rets k0 fs' = o → o ≠ .stuck →
       ∃ k fk, fs'[k]? = some fk ∧ σ x = ofK (addressOfIndex (k0 + k)) ∧ o = .fall [.call fk args rets]
   | [], _, o, h, ho => by subst h; exact absurd rfl ho
@@ -546,7 +546,7 @@ theorem pick_fall {x : V} {args rets : List V} : ∀ (fs' : List String) (k0 : �
       · obtain ⟨k, fk, h1, h2, h3⟩ := pick_fall gs (k0 + 1) h ho
         exact ⟨k + 1, fk, by simpa using h1, by rw [h2]; congr 2; omega, h3⟩
 
-theorem entriesObl_mem : ∀ (fs' : List String) (first : ℕ) (t : List (ℕ × Imm)) (k : ℕ) (fk : String),
+theorem entriesObl_mem : ∀ (fs' : List FnId) (first : ℕ) (t : List (ℕ × Imm)) (k : ℕ) (fk : FnId),
     fs'[k]? = some fk → (first + k, Imm.entry fk) ∈ entriesObl first fs' t
   | [], _, _, _, _, h => by simp at h
   | g :: gs, first, t, k, fk, h => by
@@ -583,15 +583,15 @@ theorem good_fresh2 {st Y Z st' : St} {x y : ℕ} {evs : List Ev} (hc : siteCell
     · rfl
     · have := h2.may c ((adv_freshW x Y).may c (h1.may c hh)); rw [hy0] at this; cases this
 
-theorem tbl_dispatch {xc : ℕ} {fs' : List String} {first nfp jn en one tJ : ℕ} {A R : List ℕ} {st : St} {k : ℕ}
-    {fk : String} (h : fs'[k]? = some fk) :
+theorem tbl_dispatch {xc : ℕ} {fs' : List FnId} {first nfp jn en one tJ : ℕ} {A R : List ℕ} {st : St} {k : ℕ}
+    {fk : FnId} (h : fs'[k]? = some fk) :
     (first + k, Imm.entry fk) ∈ (emitDispatch xc fs' first nfp jn en one tJ A R st).tbl := by
   unfold emitDispatch
   exact (adv_derefsFrom _ _ _ _).tbl.mem (entriesObl_mem _ _ _ _ _ h)
 
 /-- **A dispatch statement**, on its path's callee `fk`, selector `g^k`. -/
-theorem leaf_dispatch (S : SEnv j X cl q fin σ es vs) (x : V) (fs' : List String) (args rets : List V) {k : ℕ}
-    {fk : String} (hfk : fs'[k]? = some fk) (hxk : σ x = ofK (addressOfIndex k)) {st : St} {c : CplK.CS}
+theorem leaf_dispatch (S : SEnv j X cl q fin σ es vs) (x : V) (fs' : List FnId) (args rets : List V) {k : ℕ}
+    {fk : FnId} (hfk : fs'[k]? = some fk) (hxk : σ x = ofK (addressOfIndex k)) {st : St} {c : CplK.CS}
     {pre post : List Ev} (hes : es = pre ++ [.call fk args rets] ++ post) (hb : Grows c.base st)
     (hnm : NmOk (coreOf j).params pre c.nm)
     (hW : Weak (sDispatch X cl q.fs (coreOf j).params.length x fs' args rets st) fin)

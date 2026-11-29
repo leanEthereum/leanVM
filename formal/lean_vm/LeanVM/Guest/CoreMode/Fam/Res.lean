@@ -12,6 +12,7 @@ public import LeanVM.Guest.EndExecX
 public import LeanVM.Guest.Mode.ResFam
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.Bridge.FrameMap
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The residuals at the honest frames
@@ -42,7 +43,7 @@ open LeanVM.Prover.Exec
 along `r`'s run at offset `i` of `K`'s code, a `node` instance of `K`'s function (index `j`) on its
 path, its frame holding what the completeness check reads and within `2^62`, and the instruction at
 `i` holding on the reference at its frame. -/
-structure TopAt (A : String → FnAl) (r : Ref) (K : Mode.Cert) (i : ℕ) (e : Ent) (j : ℕ) : Prop where
+structure TopAt (A : FnId → FnAl) (r : Ref) (K : Mode.Cert) (i : ℕ) (e : Ent) (j : ℕ) : Prop where
   inst : e.I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T
   node : ∃ f bufs kids, e.I.t = .node f e.σ bufs kids
   idx : idxOf e.I.t.name = some j
@@ -58,14 +59,14 @@ structure TopAt (A : String → FnAl) (r : Ref) (K : Mode.Cert) (i : ℕ) (e : E
 
 /-- **The residuals at the honest frames**: at each honest frame at an offset of a certificate, each
 residual there whose bases have words holds of the reference at the frame. -/
-def ResTop (Ks : List Mode.Cert) (A : String → FnAl) : Prop :=
+def ResTop (Ks : List Mode.Cert) (A : FnId → FnAl) : Prop :=
   ∀ r : Ref, r.Ok → ∀ K ∈ Ks, ∀ i < K.code.length, ∀ e j, TopAt A r K i e j →
     ∀ x ∈ (K.F.res.get i).getD [], RIn (refMem r.img) e.I.fp x → RRes (refMem r.img) e.I.fp x
 
 /-- **`ExecGaps.res` from the honest frames**, for the tracks' invariant `XOf Y`. -/
-theorem res_of_top {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : String → FnAl}
+theorem res_of_top {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : FnId → FnAl}
     {Y : Ref → St → Prop} (certs : ModeCerts Ks Km E0) (hKs : ∀ K ∈ Ks, K.F.entry ≠ 0)
-    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A "main" = End.mainEntry) (hJ : JumpCellsAt A)
+    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A fn_idx% «main» = End.mainEntry) (hJ : JumpCellsAt A)
     (hL : AlLayout A) (h : ResTop Ks A) : ∀ r, r.Ok → ResRef guestProgram r.img r.n Ks (XOf Y r) := by
   intro r hr K hK s i hX hs hon hi hpc x hx hin
   have hon' : OnRun (XOf Y) r s := ⟨hX, hs, hon⟩
@@ -130,7 +131,7 @@ theorem res_of_top {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : S
 
 section
 
-variable {A : String → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Ent} {j : ℕ}
+variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Ent} {j : ℕ}
 
 /-- A name is no fact. -/
 theorem rres_name {M : ℕ → E} {fp o : ℕ} : RRes M fp (.name o) := trivial
@@ -150,8 +151,8 @@ def TermNode (Ks : List Mode.Cert) : Prop :=
 /-- **A frame of the tracks at a function's entry is an entered instance of it** (the instance a
 `node`). -/
 theorem entryNode_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {Y : Ref → St → Prop}
-    {A : String → FnAl} (certs : ModeCerts Ks Km E0) (hKs : ∀ K ∈ Ks, K.F.entry ≠ 0)
-    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A "main" = End.mainEntry) (hJ : JumpCellsAt A)
+    {A : FnId → FnAl} (certs : ModeCerts Ks Km E0) (hKs : ∀ K ∈ Ks, K.F.entry ≠ 0)
+    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A fn_idx% «main» = End.mainEntry) (hJ : JumpCellsAt A)
     (hL : AlLayout A) {r : Ref} (hr : r.Ok) {K : Mode.Cert} (hK : K ∈ Ks) {s : St} (hon : OnRun (XOf Y) r s)
     (hpc : s.pc = K.F.entry) :
     ∃ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, (∃ f σ bufs kids, I.t = .node f σ bufs kids) ∧
@@ -176,8 +177,8 @@ theorem entryNode_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {Y : 
 
 /-- **`TermRef` from the entered instances.** -/
 theorem termRef_of_node {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {Y : Ref → St → Prop}
-    {A : String → FnAl} (certs : ModeCerts Ks Km E0) (hKs : ∀ K ∈ Ks, K.F.entry ≠ 0)
-    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A "main" = End.mainEntry) (hJ : JumpCellsAt A)
+    {A : FnId → FnAl} (certs : ModeCerts Ks Km E0) (hKs : ∀ K ∈ Ks, K.F.entry ≠ 0)
+    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A fn_idx% «main» = End.mainEntry) (hJ : JumpCellsAt A)
     (hL : AlLayout A) (hT : TermNode Ks) : TermRef Ks (XOf Y) := fun r hr K hK s hon hpc p hp hin ↦ by
   obtain ⟨I, hI, hn, he, hfp⟩ := entryNode_X certs hKs hP hmain hJ hL hr hK hon hpc
   rw [← hfp] at hin ⊢

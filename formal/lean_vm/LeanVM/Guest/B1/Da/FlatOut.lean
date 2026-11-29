@@ -35,7 +35,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem disjL_perm {L L' : Layout} (hp : L.Perm L') (h : DisjL L) : DisjL L' :=
   (hp.pairwise_iff fun {_ _} h => h.symm).mp h
@@ -61,7 +61,7 @@ theorem outRegion_of_outsL : ∀ {ks : List Kid} {outs : List (List E × Layout)
 
 /-- **`KidsDepBP`'s callees placed, their layout a permutation of their returned buffers and
 the rest.** -/
-theorem kidsFromInT_of_depBPo (κ : ℕ) : ∀ (ks : List KidD) (names : List String) (Bs : List ℕ)
+theorem kidsFromInT_of_depBPo (κ : ℕ) : ∀ (ks : List KidD) (names : List FnId) (Bs : List ℕ)
     (Ps : List (Tree → Prop))
     (prev : List (List E × Layout)), List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) ks names →
     KidsDepBP fs cert κ ks Bs Ps → ∀ b : ℕ,
@@ -153,7 +153,7 @@ theorem kidsFromInT_of_depBPo (κ : ℕ) : ∀ (ks : List KidD) (names : List St
 /-- **A flat function with dependent callees, returning its own and its callees' buffers, is
 complete within `fs f + sizes.sum + Bs.sum`** by a node of honest shape: its walk's calls, its
 `HeapBuf`s, its callees by `namedP fs names Bs Ps`, its valuation satisfying `Q`. -/
-theorem completeAt_flatDepOut {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem completeAt_flatDepOut {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args : List E)
     (rets : ℕ → List (List E × Layout) → List E) (Res : List E → Layout → Prop)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
@@ -161,7 +161,7 @@ theorem completeAt_flatDepOut {f : String} {fn : Fn} (hf : coreProgram.find? f =
     (hni : pre.all notIteB = true)
     (sizes : List ℕ) (own : ℕ → List (List E))
     (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) sizes) (kids : ℕ → List KidD)
-    (names : List String) (Bs : List ℕ) (Ps : List (Tree → Prop)) (Q : Val → Prop)
+    (names : List FnId) (Bs : List ℕ) (Ps : List (Tree → Prop)) (Q : Val → Prop)
     (hn : ∀ fp, List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (kids fp) names)
     (hkc : ∀ fp, KidsDepBP fs cert κ (kids fp) Bs Ps)
     (hout : ∀ fp outs, outs.length = (kids fp).length → OutsOk (kidsAt (kids fp) [] outs) outs →
@@ -221,7 +221,7 @@ theorem completeAt_flatDepOut {f : String} {fn : Fn} (hf : coreProgram.find? f =
 
 /-- **`completeAt_flatDepOut`, returning words and no buffer**: its own and its callees' buffers
 are its own layout (`Returns R`). -/
-theorem completeAt_flatDepRet {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem completeAt_flatDepRet {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args : List E)
     (rets : ℕ → List (List E × Layout) → List E) (R : List E)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
@@ -229,7 +229,7 @@ theorem completeAt_flatDepRet {f : String} {fn : Fn} (hf : coreProgram.find? f =
     (hni : pre.all notIteB = true)
     (sizes : List ℕ) (own : ℕ → List (List E))
     (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) sizes) (kids : ℕ → List KidD)
-    (names : List String) (Bs : List ℕ) (Ps : List (Tree → Prop)) (Q : Val → Prop)
+    (names : List FnId) (Bs : List ℕ) (Ps : List (Tree → Prop)) (Q : Val → Prop)
     (hn : ∀ fp, List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (kids fp) names)
     (hkc : ∀ fp, KidsDepBP fs cert κ (kids fp) Bs Ps)
     (hout : ∀ fp outs, outs.length = (kids fp).length → OutsOk (kidsAt (kids fp) [] outs) outs →

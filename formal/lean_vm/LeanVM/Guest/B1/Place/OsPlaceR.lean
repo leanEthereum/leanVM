@@ -36,7 +36,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- A statement the selection at arm `r` of `V.n x` handles: an atom, a call, a conditional call, a
 dispatch (on `V.n x`, of more than `r` and at most `n` names), a `match` on `V.n x` of more than `r`
@@ -85,10 +85,10 @@ theorem selS_match {x r n : ℕ} {y : V} {arms : List (List Stmt)} (h : SelOk x 
   · rw [List.getD_eq_getElem _ _ hi]; exact hq _ (List.getElem_mem hi)
   · rw [List.getD_eq_default _ _ (by omega)]; rfl
 
-theorem selS_dispatch {x r : ℕ} {y : V} {fs : List String} {a rs : List V} :
-    selS x r (.dispatch y fs a rs) = if selIs x y && Nat.blt r fs.length then [.call (fs.getD r "") a rs]
+theorem selS_dispatch {x r : ℕ} {y : V} {fs : List FnId} {a rs : List V} :
+    selS x r (.dispatch y fs a rs) = if selIs x y && Nat.blt r fs.length then [.call (fs.getD r 0) a rs]
       else [.dispatch y fs a rs] := by
-  show (bif selIs x y && Nat.blt r fs.length then [Stmt.call (fs.getD r "") a rs]
+  show (bif selIs x y && Nat.blt r fs.length then [Stmt.call (fs.getD r 0) a rs]
     else [Stmt.dispatch y fs a rs]) = _
   cases selIs x y && Nat.blt r fs.length <;> rfl
 
@@ -333,7 +333,7 @@ theorem walk_selRet {σ : Val} {C : CallRel} {rd : Reader} {x r n : ℕ} (hx : �
 the returns, the callees' layout and frames `cs` fixed; on every memory holding the buffers and the
 caller's words, a valuation with the selector at `g^r` satisfying the body, setting up `cs`,
 allocating the buffers, its loads in the caller's words or the buffers, its callees `KidsFromInT`. -/
-theorem os_completeAt_placeR {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem os_completeAt_placeR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args : List E)
     (Out : List E → Layout → Prop) (Bd : Option ℕ) {body : List Stmt} {vs : List V}
     (hb : fn.body = body ⧺ [.ret vs]) (x r n : ℕ) (hrn : r < n) (hn : n < 2 ^ 64 - 1)

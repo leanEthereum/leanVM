@@ -83,7 +83,7 @@ instance : Coded N where
 
 /-- The core function. -/
 def f : Fn where
-  name := "mini"
+  id := 0
   params := [.n 0, .n 1]
   body := [.atom (.hint (.witness "w" (.stack [.n 2]))), .atom (.const (.n 3) (word 2 0)),
     .atom (.rangeCheck (.n 2) (.n 4) (.n 5) (.n 6) (.n 3)),
@@ -175,26 +175,26 @@ def hintS (k : Nat) : Stmt := .atom (.hint (.witness "w" (.stack [.n k])))
 
 /-- Two values owning one name: `two` returns any two words, its reference function two equal
 ones. -/
-def two : Fn := ⟨"two", [.n 0], [hintS 1, hintS 2, .ret [.n 1, .n 2]]⟩
+def two : Fn := ⟨0, [.n 0], [hintS 1, hintS 2, .ret [.n 1, .n 2]]⟩
 
 example : (⟨[(.v .a, true), (.v .x, true), (.v .x, true)]⟩ : Map N).check two
     ⟨[.a], [], [.v .x, .v .x]⟩ = false := by decide +kernel
 
 /-- A value defined in one arm of a `match`, or one block of a branch, read after the join. -/
-example : Linked ⟨"arm", [.n 0], [.match_ (.n 0) [[.atom (.const (.n 1) (word 1 0))], []],
+example : Linked ⟨0, [.n 0], [.match_ (.n 0) [[.atom (.const (.n 1) (word 1 0))], []],
     .ret [.n 1]]⟩ (⟨[.a], [.match_ (.v .a) [[], []]], [.const (word 1 0)]⟩ : Func N) = false := by
   decide +kernel
 
-example : Linked ⟨"ite", [.n 0], [.ite (.n 0) [.atom (.const (.n 1) (word 1 0))] [],
+example : Linked ⟨0, [.n 0], [.ite (.n 0) [.atom (.const (.n 1) (word 1 0))] [],
     .ret [.n 1]]⟩ (⟨[.a], [.ifNz (.v .a) [] []], [.const (word 1 0)]⟩ : Func N) = false := by
   decide +kernel
 
 /-- A core value that is not `V.n k`. -/
-example : Linked ⟨"tag", [.n 0], [.ret [⟨[], 1, 0⟩]]⟩ (⟨[.a], [], [.v .a]⟩ : Func N) = false := by
+example : Linked ⟨0, [.n 0], [.ret [⟨[], 1, 0⟩]]⟩ (⟨[.a], [], [.v .a]⟩ : Func N) = false := by
   decide +kernel
 
 /-- A hint first read by an assertion is named there. -/
-example : Linked ⟨"assert", [.n 0], [hintS 1, .atom (.assertEq (.n 1) (.n 0)), .ret [.n 1]]⟩
+example : Linked ⟨0, [.n 0], [hintS 1, .atom (.assertEq (.n 1) (.n 0)), .ret [.n 1]]⟩
     (⟨[.a], [.eq (.v .x) (.v .a)], [.v .x]⟩ : Func N) = true := by decide +kernel
 
 /-! Accepted, and equal in meaning: the range check's two read words exchanged (both are names
@@ -233,7 +233,7 @@ example : m.segOk K0 15 ((cutAt [4] f.body).getD 0 []) (Q.getD 0 []) = false := 
 
 /-- A function whose second piece reads a value the boundary drops: defined, but not an owner. -/
 def f2 : Fn where
-  name := "mini2"
+  id := 0
   params := [.n 0, .n 1]
   body := [.atom (.const (.n 3) (word 2 0)), .atom (.hint (.witness "w" (.stack [.n 2]))),
     .atom (.rangeCheck (.n 2) (.n 4) (.n 5) (.n 6) (.n 3)), .ret [.n 2]]
@@ -275,7 +275,7 @@ instance : Coded SN where
 `1` XORs cells `0`, `1` and `8` (the message's last cell, the padding's `0x01` and `0x80`) and reads
 cells `2` to `7`. -/
 def f (zero : List Stmt := []) (c2 : V := .n 14) : Fn where
-  name := "sponge"
+  id := 0
   params := [.n 0]
   body := [.atom (.hint (.witness "w" (.stack ((List.range 9).map (.n <| · + 1))))),
     .atom (.const (.n 10) (word 1 0)), .atom (.const (.n 11) (word 0 0)),

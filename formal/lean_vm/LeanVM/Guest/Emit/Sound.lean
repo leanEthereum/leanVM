@@ -19,7 +19,7 @@ whose returns return `nret` words (`retsL`) has its claim (`BlockSim`), each sta
 kind's lemma: B1's atoms (`stmtSim_atom`, a frame address's `blockSim_cons_fa`), B2's `ite` and
 `match` (`stmtSim_ite`, `stmtSim_match`), and the calls, conditional calls (`blockSim_cons_callIf`
 in place of `blockSim_cons`), dispatches and returns (`Emit/CallSim.lean`). What the claims read
-beyond the emitter's run is `BodyHyps`: the function's bounds, its callees' contracts by name and
+beyond the emitter's run is `BodyHyps`: the function's bounds, its callees' contracts by index and
 arity, the return's continuation and the cells' bound.
 -/
 

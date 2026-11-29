@@ -17,7 +17,7 @@ public import LeanVM.Guest.Memory.Family
 # Hints and walkers
 
 A search over the events at the set bits of a number is one over the spine (`mem_pickB`, with each search's `_mono`);
-a check of the payloads under a callee's code in a table its list's `tabOk` pins is the check of the list's entries of
+a check of the payloads under a callee's index in a table its list's `tabOk` pins is the check of the list's entries of
 that callee (`tab_all`, `tabOk.all`, `tabOk.mem`). The walkers are monotone in their predicates (`sitesB_imp`,
 `blockAll_imp`, `RangeOk.imp`, `allB_ctx`, with every context `allB` passes extending its first), and one walk of a
 body (`allB`) gives the call sites' check (`allB_sites`) and the atoms' (`allB_block`).
@@ -42,11 +42,11 @@ theorem mem_pickB {α : Type} {x : α} : ∀ {l : List α} {b : ℕ}, x ∈ pick
       · exact List.mem_cons_self
       · exact List.mem_cons_of_mem _ (mem_pickB h)
 
-/-- **A check of a list's entries of one name, by the table**: the entries `(g, b)` of `L` pass `P b` when the
-payloads under `g`'s code pass `Q`, the table holding each entry's payload `φ b` under its name's code. -/
-theorem tab_all {α β : Type} [BEq α] [LawfulBEq α] {L : List (String × β)} {t : NTab α} {φ : β → α}
-    (hc : tabIn L t φ = true) {g : String} {P : β → Bool} {Q : α → Bool}
-    (hPQ : ∀ b, Q (φ b) = true → P b = true) (h : (t.at (encS g)).all Q = true) :
+/-- **A check of a list's entries of one function, by the table**: the entries `(g, b)` of `L` pass `P b` when the
+payloads under `g` pass `Q`, the table holding each entry's payload `φ b` under its function. -/
+theorem tab_all {α β : Type} [BEq α] [LawfulBEq α] {L : List (FnId × β)} {t : NTab α} {φ : β → α}
+    (hc : tabIn L t φ = true) {g : FnId} {P : β → Bool} {Q : α → Bool}
+    (hPQ : ∀ b, Q (φ b) = true → P b = true) (h : (t.at g).all Q = true) :
     L.all (fun c ↦ c.1 != g || P c.2) = true := by
   unfold tabIn at hc
   rw [List.all_eq_true] at hc ⊢
@@ -68,24 +68,24 @@ theorem NTree.find_allK {α : Type} {p : ℕ → α → Bool} : ∀ {t : NTree �
     · exact NTree.find_allK ha.1.2 h
     · exact NTree.find_allK ha.2 h
 
-theorem tabOk.all {α β : Type} [BEq α] [LawfulBEq α] {L : List (String × β)} {t : NTab α} {φ : β → α}
+theorem tabOk.all {α β : Type} [BEq α] [LawfulBEq α] {L : List (FnId × β)} {t : NTab α} {φ : β → α}
     (h : tabOk L t φ = true) : tabIn L t φ = true :=
   (Bool.and_eq_true _ _ ▸ h).1
 
-/-- A payload under a name's code is an entry's of that name. -/
-theorem tabOk.mem {α β : Type} [BEq α] [LawfulBEq α] {L : List (String × β)} {t : NTab α} {φ : β → α}
-    (h : tabOk L t φ = true) {g : String} {i : α} (hi : i ∈ t.at (encS g)) : ∃ c ∈ L, c.1 = g ∧ φ c.2 = i := by
+/-- A payload under a function is an entry's of that function. -/
+theorem tabOk.mem {α β : Type} [BEq α] [LawfulBEq α] {L : List (FnId × β)} {t : NTab α} {φ : β → α}
+    (h : tabOk L t φ = true) {g : FnId} {i : α} (hi : i ∈ t.at g) : ∃ c ∈ L, c.1 = g ∧ φ c.2 = i := by
   have h2 := (Bool.and_eq_true _ _ ▸ h).2
   unfold NTab.at at hi
   rw [natSeq_eq] at hi
-  cases hf : t.find (encS g) with
+  cases hf : t.find g with
   | none => rw [hf] at hi; simp at hi
   | some is =>
     rw [hf, Option.getD_some] at hi
     have := List.all_eq_true.mp (NTree.find_allK h2 hf) i hi
     obtain ⟨c, hc, he⟩ := List.any_eq_true.mp this
     simp only [Bool.and_eq_true, beq_iff_eq] at he
-    exact ⟨c, hc, encS_inj (Nat.eq_of_beq_eq_true he.1), he.2⟩
+    exact ⟨c, hc, Nat.eq_of_beq_eq_true he.1, he.2⟩
 
 private theorem find_ins_self {α : Type} (k : ℕ) (a : α) : ∀ (t : NTab α),
     ((NTab.ins k a t).find k).getD [] = a :: (t.find k).getD []
@@ -141,8 +141,8 @@ theorem mem_at_ofList {α : Type} {k : ℕ} {a : α} : ∀ {l : List (ℕ × α)
       rw [natSeq_eq] at ih
       split_ifs <;> simp [ih]
 
-/-- **A named list's own table holds each entry.** -/
-theorem ofNamed_all {α β : Type} [BEq α] [LawfulBEq α] (φ : β → α) (L : List (String × β)) :
+/-- **A keyed list's own table holds each entry.** -/
+theorem ofNamed_all {α β : Type} [BEq α] [LawfulBEq α] (φ : β → α) (L : List (FnId × β)) :
     tabIn L (NTab.ofNamed φ L) φ = true := by
   rw [tabIn, List.all_eq_true]
   intro c hc
@@ -199,7 +199,7 @@ theorem allB_append (p : List Ev → Stmt → Bool) (ctx : List Ev) :
 
 section
 
-variable {p q : String → List V → List V → Bool}
+variable {p q : FnId → List V → List V → Bool}
 
 mutual
 theorem sitesS_imp (h : ∀ f a r, q f a r = true → p f a r = true) :
@@ -341,7 +341,7 @@ end
 /-! ## The walk gives each family's -/
 
 /-- A call site's check `p`, `true` at any other statement. -/
-@[expose] public def atSite (p : String → List V → List V → Bool) : Stmt → Bool
+@[expose] public def atSite (p : FnId → List V → List V → Bool) : Stmt → Bool
   | .call f args rets => p f args rets
   | .callIf _ f args => p f args []
   | .dispatch _ fs args rets => fs.all fun f ↦ p f args rets
@@ -351,7 +351,7 @@ public section
 
 section
 
-variable {q : Stmt → Bool} {p : String → List V → List V → Bool}
+variable {q : Stmt → Bool} {p : FnId → List V → List V → Bool}
 
 mutual
 theorem allS_sites (h : ∀ s, q s = true → atSite p s = true) :

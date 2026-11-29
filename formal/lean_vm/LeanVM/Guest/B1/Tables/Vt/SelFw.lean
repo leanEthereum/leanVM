@@ -27,10 +27,10 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- `block_selector`'s 34 arms. -/
-def vtBsNames : List String := (List.range 34).map (lName "block_selector")
+def vtBsNames : List FnId := (List.range 34).map (lName blockSelectorS)
 
 /-- `index_mle`'s 34 arms. -/
-def vtImNames : List String := (List.range 34).map (lName "index_mle")
+def vtImNames : List FnId := (List.range 34).map (lName indexMleS)
 
 /-- `2^34`'s word: the offset bits' buffer, `g^34` words. -/
 abbrev vtW34 : E := word 17179869184 0

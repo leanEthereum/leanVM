@@ -49,7 +49,7 @@ theorem pair_tailL {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
       pa (i + 1) = some pos' ∧ retNil pos' = true ∧
       ∃ as : List Atom, List.Forall₂ (Pairs X) (as.filter flowAtom)
         (((d.2.2.lookup (X.entry + i)).getD []).filter isaFlowHint) ∧
-      ∀ {sigOf : String → HSig} {rd : Reader} {ws0 : List E} {σ : Val} {pre es : List Ev} {vs : List V},
+      ∀ {sigOf : FnId → HSig} {rd : Reader} {ws0 : List E} {σ : Val} {pre es : List Ev} {vs : List V},
         walk σ pos = .ret es vs → ReadsAt sigOf H rd σ ws0 pre es →
         ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev),
           es = evs ++ Ev.inK c :: (if σ c = 0 then Ev.skip f args else Ev.call f args []) :: (cs.map Ev.atom ++ es') ∧
@@ -97,7 +97,7 @@ theorem pair_retL {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
     (hat : pa i = some pos) {oc : ℕ}
     (hci : code[i]? = some (.jump oc 0 1)) (hz : X.zeroAt oc = false) (hsf : X.selfAt 1 = false)
     (h0 : X.pcAt 0 = none) (hst : ∀ s ∈ stmtsOf body, loopStmtC s = true)
-    {sigOf : String → HSig} {rd : Reader} {ws0 : List E} {σ : Val}
+    {sigOf : FnId → HSig} {rd : Reader} {ws0 : List E} {σ : Val}
     {pre es : List Ev} {vs : List V} (hp : walk σ pos = .ret es vs) (hrw : ReadsAt sigOf H rd σ ws0 pre es) :
     ∃ as : List Atom, List.Forall₂ (Pairs X) (as.filter flowAtom) (((d.2.2.lookup (X.entry + i)).getD []).filter isaFlowHint) ∧
       ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ es) x → WrittenC sigOf H rd σ ws0 pre x ∨

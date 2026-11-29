@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Sig.SphincsSoundKey
 public import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
 public import LeanVM.Guest.B1.Sig.SphincsData
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sig_lean_sphincs`, sound
@@ -50,7 +51,7 @@ open Sphincs Sphincs.Verification
 
 /-- **`verify_sig_lean_sphincs` is sound**, for the signature read off its valuation and the frames
 of its `sp_wots` calls. -/
-theorem verify_sig_lean_sphincs_sound_holdsP (P : Program) [Finds P "sp_wots" Fn.«sp_wots».core] :
+theorem verify_sig_lean_sphincs_sound_holdsP (P : Program) [Finds P fn_idx% «sp_wots» Fn.«sp_wots».core] :
     verify_sig_lean_sphincs_sound_SpecP P sphincsSigOf := by
   intro C Vm κ L hκ hV σ rets h
   rw [sBody_eq, sBody_split] at h

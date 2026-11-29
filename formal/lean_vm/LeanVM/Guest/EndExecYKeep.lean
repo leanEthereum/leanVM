@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.EndExecY
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The witness streams' track along the run
@@ -30,8 +31,8 @@ open LeanVM.Guest.End (mainEntry)
 public section
 
 /-- **The track at `main`'s entry**: `main`'s frame at its body, at frame `0`, nothing done. -/
-theorem refTrack_main {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A "main" = mainEntry) {r : Ref} (hr : r.Ok) : ∃ st, RefTrack A r mainEntry 0 ([], st) := by
+theorem refTrack_main {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
+    (hmain : entOf A fn_idx% «main» = mainEntry) {r : Ref} (hr : r.Ok) : ∃ st, RefTrack A r mainEntry 0 ([], st) := by
   obtain ⟨rd, hH, -⟩ := hr.honest
   obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := coreProgram) (fs := B2C.fs) (H := B2C.H) (hdr := r.hdr)
     (T := r.T)
@@ -45,8 +46,8 @@ theorem refTrack_main {A : String → FnAl} (hP : ProgAl guestProgram coreProgra
     · rw [hIt'] at hv; exact hv.elim
   have htr := trackOk_init (rd := r.rd0) hI hf hv
   rw [hIt] at htr
-  have hname : I.t.name = "main" := by rw [hIt]; exact hr.name
-  have hal0 : alOf A "main" 0 = some fn.body := by
+  have hname : I.t.name = fn_idx% «main» := by rw [hIt]; exact hr.name
+  have hal0 : alOf A fn_idx% «main» 0 = some fn.body := by
     rw [hname] at hf
     rw [(hP.spec hf).zero, hP.body _ _ hf]
   have h0 := refOk_init (M := memOf r.img) (ent := entOf A) (al := alOf A) htr hfp (by rw [hname]; exact hal0)
@@ -79,14 +80,14 @@ theorem step_done {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : Mem
   exact ⟨r1, k, hk, hstep, hrun1, d2⟩
 
 /-- **The executor starts with every cursor at `0`.** -/
-theorem initY_cur (A : String → FnAl) : InitY (YCur A) := by
+theorem initY_cur (A : FnId → FnAl) : InitY (YCur A) := by
   intro r hr C m hC hm
   refine ⟨fun _ S ↦ Std.HashMap.getD_empty, fun h ↦ ?_⟩
   exact absurd h (by show ¬ proLen ≤ 0; rw [proLen_eq]; norm_num)
 
 /-- **Each step keeps the witness streams' track.** -/
-theorem keepY_cur {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A "main" = mainEntry) (hJ : JumpCellsAt A) (hL : AlLayout A) (hAd : AdvAl A)
+theorem keepY_cur {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
+    (hmain : entOf A fn_idx% «main» = mainEntry) (hJ : JumpCellsAt A) (hL : AlLayout A) (hAd : AdvAl A)
     {Y : Ref → St → Prop} (hD : DerefPow Y) (hY : ∀ r s, Y r s → YCur A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op s1 s', OnRun (XOf Y) r s →
       C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →

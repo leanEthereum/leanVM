@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.EndExecCoreRes
 public import LeanVM.Guest.CoreMode.Fn.da_pad.EndExecCoreDa
 public import LeanVM.Guest.CoreMode.Fn.da_pad.Fam
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
@@ -19,13 +20,13 @@ public section
 
 /-- **`da_pad`'s gap holds** at an honest instance (`daPadGap`): `DaPadQ`. -/
 theorem daPadGap_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.daPadGap fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ daPadGap_inst hr hI ht hf r' h
   | .lt a (.num m), h => by
     simp only [CoreMode.daPadGap, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨⟨hm, hn⟩, rfl⟩, hmr⟩ := h
-    have hf' : f = name% «da_pad» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «da_pad» := by rw [← find_name' hf, hn]
     subst hf'
     obtain ⟨k, hk, e2⟩ := daPadQ_all hr I hI σ bufs kids ht
     exact ltF_of_pow (e := k) hm (by omega) (by rw [e2, Value.gen_pow_eq_ofK])

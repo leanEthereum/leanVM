@@ -24,7 +24,7 @@ before its loop hold (they are events of its walk), so its loop runs to `g^(n / 
 dispatch enters `sel_partial_nibble__L{n % 4}` (`ss_body_vals`); its walk's calls are those two
 (`ss_calls`). With `shared_selector_tables_loop0`'s run's bound (`TotalLeOn … LoopPre`: `K9` per
 iteration and its one phantom frame) and the partial nibbles' (`TotalLe`), as hypotheses over any
-frame sizes `fs`, `ss_totalLeOn` bounds the tree by `fs "shared_selector_tables" + (fs
+frame sizes `fs`, `ss_totalLeOn` bounds the tree by `fs fn_idx% «shared_selector_tables» + (fs
 "shared_selector_tables_loop0" + 15·K9) + Ksp` (`n / 4 ≤ 15`; when skipped,
 `shared_selector_tables_loop0`'s phantom, at most its frame, `htk`).
 -/
@@ -39,7 +39,7 @@ open LeanVM.Protocol.Verifier (gen)
 theorem ssS_straight : ssS.all Main.Stmt.straight = true := by decide
 
 theorem ssS_callS : ssS.filterMap Main.Stmt.callS =
-    [(some (.n (val% «shared_selector_tables» "s8#1")), name% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "g_tab"),
+    [(some (.n (val% «shared_selector_tables» "s8#1")), fn_idx% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "g_tab"),
         .n (val% «shared_selector_tables» "gsq_hi")], [])] := rfl
 
 theorem ssS_allocSz : ssS.filterMap Main.Stmt.allocSz = [] := rfl
@@ -68,20 +68,20 @@ theorem kidsT_true2 : ∀ (cs : List Call) (ks : List Tree),
   | _ :: _ :: _, _ :: [] => by simp [KidsT]
   | _ :: _ :: _, _ :: _ :: _ => by simp [KidsT]
 
-theorem lName_sel_ne {j : ℕ} (hj : j < 4) : lName "sel_partial_nibble" j ≠
-    name% «shared_selector_tables_loop0» := by
+theorem lName_sel_ne {j : ℕ} (hj : j < 4) : lName selPartialNibbleS j ≠
+    fn_idx% «shared_selector_tables_loop0» := by
   interval_cases j <;> decide
 
-variable {fs : String → ℕ}
+variable {fs : FnId → ℕ}
 
 /-- **`shared_selector_tables` is within its words.** -/
 theorem ss_totalLeOn (K9 Ksp : ℕ)
-    (h9 : TotalLeOn coreProgram fs name% «shared_selector_tables_loop0» LoopPre
-      (fun a ↦ logG (a.getD 1 0) * K9 + fs name% «shared_selector_tables_loop0»))
-    (hsp : ∀ j < 4, TotalLe coreProgram fs (lName "sel_partial_nibble" j) (fun _ ↦ Ksp))
-    (htk : fs (tailKey name% «shared_selector_tables_loop0») ≤ fs name% «shared_selector_tables_loop0») :
-    TotalLeOn coreProgram fs "shared_selector_tables" (fun a ↦ ∃ n < 64, a.getD 5 0 = gen ^ n)
-      (fun _ ↦ fs "shared_selector_tables" + (fs name% «shared_selector_tables_loop0» + 15 * K9) +
+    (h9 : TotalLeOn coreProgram fs fn_idx% «shared_selector_tables_loop0» LoopPre
+      (fun a ↦ logG (a.getD 1 0) * K9 + fs fn_idx% «shared_selector_tables_loop0»))
+    (hsp : ∀ j < 4, TotalLe coreProgram fs (lName selPartialNibbleS j) (fun _ ↦ Ksp))
+    (htk : fs (tailKey fn_idx% «shared_selector_tables_loop0») ≤ fs fn_idx% «shared_selector_tables_loop0») :
+    TotalLeOn coreProgram fs fn_idx% «shared_selector_tables» (fun a ↦ ∃ n < 64, a.getD 5 0 = gen ^ n)
+      (fun _ ↦ fs fn_idx% «shared_selector_tables» + (fs fn_idx% «shared_selector_tables_loop0» + 15 * K9) +
           Ksp) := by
   intro rd t args rets hname ⟨n, hn, h5⟩ hv hb
   cases t with
@@ -119,25 +119,25 @@ theorem ss_totalLeOn (K9 Ksp : ℕ)
     (holdsList_of_atoms (C := fun _ _ _ ↦ True) ssA ssA_atoms hatoms) hn hσ5
   -- the dispatch enters `sel_partial_nibble__L{n % 4}`
   have hdisp : walk σ [ssDispV, .ret []] =
-      .ret [.call (lName "sel_partial_nibble" (n % 4)) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")]
+      .ret [.call (lName selPartialNibbleS (n % 4)) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")]
         [.n (val% «shared_selector_tables» "done")]] [] := by
     have hpk := LeanVM.Guest.B1.pick_eq σ (.n (val% «shared_selector_tables» "r_g")) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")] [.n (val% «shared_selector_tables» "done")]
-      ["sel_partial_nibble__L0", "sel_partial_nibble__L1", "sel_partial_nibble__L2",
-        "sel_partial_nibble__L3"] 0 (n % 4) (Nat.zero_le _) (by simp; omega) (by omega)
+      [fn_idx% «sel_partial_nibble__L0», fn_idx% «sel_partial_nibble__L1», fn_idx% «sel_partial_nibble__L2»,
+        fn_idx% «sel_partial_nibble__L3»] 0 (n % 4) (Nat.zero_le _) (by simp; omega) (by omega)
       (by rw [e20, gen_pow_eq_ofK])
     simp only [Nat.sub_zero] at hpk
     rw [lName_sel_partial (n % 4) (by omega)] at hpk
     simp only [ssDispV, walk, walk1, hpk, Out.seq, Out.pre, List.append_nil]
   have hes : es = ssS.flatMap (Main.slEvs σ) ++
-      [.call (lName "sel_partial_nibble" (n % 4)) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")] [.n (val% «shared_selector_tables» "done")]] := by
+      [.call (lName selPartialNibbleS (n % 4)) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")] [.n (val% «shared_selector_tables» "done")]] := by
     rw [hws, hdisp, Out.pre, Out.ret.injEq] at hw
     exact hw.1.symm
   obtain ⟨-, i2, -, i4⟩ := Main.straight_parts σ ssS ssS_straight
   -- the calls
-  let cs : List Call := [⟨name% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"),
+  let cs : List Call := [⟨fn_idx% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"),
       .n (val% «shared_selector_tables» "g_tab"), .n (val% «shared_selector_tables» "gsq_hi")], [],
       decide (σ (.n (val% «shared_selector_tables» "s8#1")) ≠ 0)⟩,
-    ⟨lName "sel_partial_nibble" (n % 4), [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")], [.n (val% «shared_selector_tables» "done")], true⟩]
+    ⟨lName selPartialNibbleS (n % 4), [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")], [.n (val% «shared_selector_tables» "done")], true⟩]
   have hcalls : calls es = cs := by
     rw [hes, calls, List.filterMap_append, ← calls, i4, ssS_callS]
     rfl
@@ -150,8 +150,8 @@ theorem ss_totalLeOn (K9 Ksp : ℕ)
   subst hbufs
   have hq15 : n / 4 ≤ 15 := by omega
   have htot := Budget.node_total_le fs
-    (fun c ↦ if c.f = name% «shared_selector_tables_loop0» then n / 4 * K9 + fs
-        name% «shared_selector_tables_loop0» else Ksp) [fun _ ↦ True, fun _ ↦ True] hv hb
+    (fun c ↦ if c.f = fn_idx% «shared_selector_tables_loop0» then n / 4 * K9 + fs
+        fn_idx% «shared_selector_tables_loop0» else Ksp) [fun _ ↦ True, fun _ ↦ True] hv hb
     (fun fn' es' vs' hf'' hw' ↦ by
       rw [hf, Option.some.injEq] at hf''
       subst hf''
@@ -162,8 +162,8 @@ theorem ss_totalLeOn (K9 Ksp : ℕ)
     simp only [Budget.callsT, cs, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
       lName_sel_ne (show n % 4 < 4 by omega), ↓reduceIte, add_zero]
     have h1 : (if decide (σ (.n (val% «shared_selector_tables» "s8#1")) ≠ 0) = true then n / 4 * K9 + fs
-        name% «shared_selector_tables_loop0» else fs (tailKey name% «shared_selector_tables_loop0»)) ≤
-        fs name% «shared_selector_tables_loop0» + 15 * K9 := by
+        fn_idx% «shared_selector_tables_loop0» else fs (tailKey fn_idx% «shared_selector_tables_loop0»)) ≤
+        fs fn_idx% «shared_selector_tables_loop0» + 15 * K9 := by
       split
       · have := Nat.mul_le_mul_right K9 hq15; omega
       · omega

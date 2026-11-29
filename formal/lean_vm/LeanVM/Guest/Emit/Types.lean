@@ -47,7 +47,7 @@ inductive Imm where
   /-- `g^(entry + t)`: offset `t` of this function (`KVal::Local`, `KVal::At`). -/
   | pc (t : ℕ)
   /-- `g^(entry of f)` (`KVal::Entry`). -/
-  | entry (f : String)
+  | entry (f : FnId)
   /-- The halting pc `g^(B-1)` (`KVal::EndSentinel`). -/
   | halt
 
@@ -118,7 +118,7 @@ structure Choices where
 
 /-- **What resolves a function's symbolic immediates**: its entry pc, whether it is `main` (its
 frame pointer is the cell holding `1`), the powers of `g` the constants name (`Exec.PowTree`,
-checked once, `Checked.powTree_ok`), its callees' entries by name, the halting pc and the jump
+checked once, `Checked.powTree_ok`), its callees' entries by index, the halting pc and the jump
 tables' base, the function's precondition bounds, which the selector-bound test reads
 (`selOk`), and its loop callees, whose calls store their own pointer (`loopOk`). The glue checks
 it against the program (`Emit/Spec.lean`, `CtxOf`, `calleesOk`). -/
@@ -126,11 +126,11 @@ structure Ctx where
   entry : ℕ
   main : Bool
   pows : PowTree
-  entries : List (String × ℕ)
+  entries : List (FnId × ℕ)
   halt : ℕ
   tblBase : ℕ
   pre : List (ℕ × ℕ) := []
-  loops : List String := []
+  loops : List FnId := []
 
 /-- What dominates the current position: the self frame pointer cell (`0` if none: cell `0` is
 the return pc, never plumbing); the instructions every path here ran, by the cell they wrote

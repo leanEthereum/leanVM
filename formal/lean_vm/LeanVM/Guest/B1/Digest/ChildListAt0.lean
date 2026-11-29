@@ -46,11 +46,11 @@ open LeanVM.Guest.B1.Da (relAtIn_atoms)
 /-! ## The path -/
 
 /-- `child_claim_list_any_loop0`'s call: the big frames. -/
-def any17S : Stmt := .callIf (.n (val% «child_claim_list_any» "s3#1")) name% «child_claim_list_any_loop0» [.n (val% «child_claim_list_any» "s3#2"), .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "chain"), .n (val% «child_claim_list_any» "entries_ptr"),
+def any17S : Stmt := .callIf (.n (val% «child_claim_list_any» "s3#1")) fn_idx% «child_claim_list_any_loop0» [.n (val% «child_claim_list_any» "s3#2"), .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "chain"), .n (val% «child_claim_list_any» "entries_ptr"),
     .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "base"), .n (val% «child_claim_list_any» "last_g")]
 
 /-- `child_claim_list_any_loop1`'s call: the groups. -/
-def any18S : Stmt := .callIf (.n (val% «child_claim_list_any» "s6#1")) name% «child_claim_list_any_loop1» [.n (val% «child_claim_list_any» "s6#2"), .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "mid"), .n (val% «child_claim_list_any» "entries_ptr"),
+def any18S : Stmt := .callIf (.n (val% «child_claim_list_any» "s6#1")) fn_idx% «child_claim_list_any_loop1» [.n (val% «child_claim_list_any» "s6#2"), .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "mid"), .n (val% «child_claim_list_any» "entries_ptr"),
     .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "mid_base"), .n (val% «child_claim_list_any» "last_g")]
 
 /-- The dispatch on the rest. -/
@@ -79,9 +79,9 @@ theorem anyP1_allocs : anyP1.filterMap Main.Stmt.allocSz = [(.n (val% «child_cl
 theorem anyP1_addrs : anyP1.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
 theorem anyP1_calls : anyP1.filterMap Main.Stmt.callS =
-    [(some (.n (val% «child_claim_list_any» "s3#1")), name% «child_claim_list_any_loop0», [.n (val% «child_claim_list_any» "s3#2"), .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "chain"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "base"),
+    [(some (.n (val% «child_claim_list_any» "s3#1")), fn_idx% «child_claim_list_any_loop0», [.n (val% «child_claim_list_any» "s3#2"), .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "chain"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "base"),
         .n (val% «child_claim_list_any» "last_g")], []),
-      (some (.n (val% «child_claim_list_any» "s6#1")), name% «child_claim_list_any_loop1», [.n (val% «child_claim_list_any» "s6#2"), .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "mid"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "mid_base"),
+      (some (.n (val% «child_claim_list_any» "s6#1")), fn_idx% «child_claim_list_any_loop1», [.n (val% «child_claim_list_any» "s6#2"), .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "mid"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "mid_base"),
           .n (val% «child_claim_list_any» "last_g")], [])] := by
   decide +kernel
 
@@ -91,7 +91,7 @@ theorem anyP1_loads : anyP1.filterMap B1.Stmt.loadS = (List.range 13).map fun c 
 theorem anyP1_kinds : anyP1.all (fun s => isAtomS s || stmtEqb s any17S || stmtEqb s any18S) =
     true := by decide +kernel
 
-theorem any_loop : coreProgram.loop "child_claim_list_any" = false := by
+theorem any_loop : coreProgram.loop fn_idx% «child_claim_list_any» = false := by
   rw [Program.loop_of_find? find_child_claim_list_any]; decide +kernel
 
 theorem any_param (σ : Val) : (Fn.params fn% «child_claim_list_any»).map σ =
@@ -101,7 +101,7 @@ theorem any_body : Fn.body fn% «child_claim_list_any» =
     anyP1 ++ anyDispS :: (anyPost ⧺ [.ret [.n (val% «child_claim_list_any» "s11#0"), .n (val% «child_claim_list_any» "s11#0[1]")]]) := by
   rw [child_claim_list_any_shape, anyFlat_split]; simp
 
-theorem cclNames_get {r : ℕ} (hr : r < 17) : cclNames[r]! = cclNames.getD r "" := by
+theorem cclNames_get {r : ℕ} (hr : r < 17) : cclNames[r]! = cclNames.getD r 0 := by
   have h : r < cclNames.length := by simp [cclNames]; omega
   rw [getElem!_pos cclNames r h, List.getD_eq_getElem _ _ h]
 

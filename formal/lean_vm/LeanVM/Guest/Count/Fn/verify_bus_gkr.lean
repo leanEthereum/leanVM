@@ -12,6 +12,7 @@ public import LeanVM.Guest.Count.StaticW
 public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.B1.Gkr.VbgWords
 public import LeanVM.Guest.B1.Gkr.GlsWords
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 
@@ -33,7 +34,7 @@ theorem gl_loops_totalLeOn : ∀ p < 4, ∀ o < 2,
 /-- **`verify_bus_gkr`'s words facts at `B2C.fs`.** -/
 noncomputable def vbgWords : B1.Tables.VbgWords B2C.fs where
   KL := B1.Tables.glsKL B2C.fs kGl
-  K8 := wSK (name% verify_bus_gkr_loop0) - B2C.fs (name% verify_bus_gkr_loop0)
+  K8 := wSK (fn_idx% verify_bus_gkr_loop0) - B2C.fs (fn_idx% verify_bus_gkr_loop0)
   hL := B1.Tables.gls_totalLeOn B2C.fs_tailKey_le gl_loops_totalLeOn
   h8 := by simpa only [wSKt_eq] using wSKt_totalLeOn (j := idx% verify_bus_gkr_loop0) (by decide +kernel)
 

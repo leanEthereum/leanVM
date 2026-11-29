@@ -15,8 +15,8 @@ def load_ir():
         s=s.strip()
         if s.endswith(' ::'): s=s[:-3]
         for base,name in NAMES:
-            s=re.sub(r'\("'+base+r'__L0"( :: "'+base+r'__L\d+")* :: \[\]\)', name, s)
-            s=re.sub(r'\["'+base+r'__L0"(, "'+base+r'__L\d+")*\]', name, s)
+            s=re.sub(r'\(fn_idx% «'+base+r'__L0»( :: fn_idx% «'+base+r'__L\d+»)* :: \[\]\)', name, s)
+            s=re.sub(r'\[fn_idx% «'+base+r'__L0»(, fn_idx% «'+base+r'__L\d+»)*\]', name, s)
         ir[int(k)]=s
     return ir
 IR=load_ir()

@@ -12,11 +12,12 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«exponent_tables»
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `exponent_tables`, placed
 
-`exponent_tables` allocates one `HeapBuf(236 + 2^11)` from `b = fp + fs "exponent_tables"` and
+`exponent_tables` allocates one `HeapBuf(236 + 2^11)` from `b = fp + fs fn_idx% «exponent_tables»` and
 writes the table and its bit windows there (`expTabAllWords`). `et_at`: on a memory holding them,
 it holds at `fp` by its frame and its buffer, returning `g^b` and claiming the buffer.
 -/
@@ -51,7 +52,7 @@ theorem et_straight : (etAs.map Stmt.atom).all Main.Stmt.straight = true := by
   simp [Main.Stmt.straight]
 
 /-- The table's first word at `fp`. -/
-abbrev etB (fs : String → ℕ) (fp : ℕ) : ℕ := fp + fs "exponent_tables"
+abbrev etB (fs : FnId → ℕ) (fp : ℕ) : ℕ := fp + fs fn_idx% «exponent_tables»
 
 theorem expTables_of_reads {rd : Reader} {b : ℕ} (h : ReadsAt rd (gen ^ b) expTabAllWords) :
     ExpTables rd (gen ^ b) ∧ ExpWinTab rd (gen ^ b) :=
@@ -63,10 +64,10 @@ theorem expTables_of_reads {rd : Reader} {b : ℕ} (h : ReadsAt rd (gen ^ b) exp
 
 set_option maxRecDepth 20000 in
 /-- **`exponent_tables` at `fp`**, on a memory holding its table. -/
-theorem et_at (fs : String → ℕ) (cert : String → V → ℕ) {rd : Reader} {fp : ℕ} {R : ℕ → Prop}
+theorem et_at (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {fp : ℕ} {R : ℕ → Prop}
     (hm : ExpTables rd (gen ^ etB fs fp) ∧ ExpWinTab rd (gen ^ etB fs fp)) :
     RelAtIn coreProgram fs cert rd R (fun i => etB fs fp ≤ i ∧ i < etB fs fp + lit% B1.expTabN) fp
-      (fs "exponent_tables" + lit% B1.expTabN) "exponent_tables" [] [gen ^ etB fs fp] := by
+      (fs fn_idx% «exponent_tables» + lit% B1.expTabN) fn_idx% «exponent_tables» [] [gen ^ etB fs fp] := by
   have hrel := (exponent_tables_holds rd [] [gen ^ etB fs fp]).mpr hm
   obtain ⟨σ, hp, hh⟩ := (rel_iff_sem find_exponent_tables _ _).mp hrel
   rw [et_split, Digest.holdsList_atoms_ret] at hh
@@ -82,7 +83,7 @@ theorem et_at (fs : String → ℕ) (cert : String → V → ℕ) {rd : Reader} 
   have hal : allocs σ ((etAs.map Stmt.atom).flatMap (Main.slEvs σ)) = [lit% B1.expTabN] := by
     rw [hpa, hsz]; rfl
   have hown : ∀ i, etB fs fp ≤ i → i < etB fs fp + lit% B1.expTabN →
-      ownData cert fp (fp + fs "exponent_tables") "exponent_tables" [lit% B1.expTabN]
+      ownData cert fp (fp + fs fn_idx% «exponent_tables») fn_idx% «exponent_tables» [lit% B1.expTabN]
         ((etAs.map Stmt.atom).flatMap (Main.slEvs σ)) i :=
     fun i h1 h2 => Or.inl ⟨(lit% B1.expTabN, etB fs fp), by simp [bases], h1, h2⟩
   have h := relAtIn_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd)

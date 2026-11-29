@@ -10,6 +10,7 @@ public import LeanVM.Guest.CoreMode.CoreRes
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 
@@ -74,12 +75,12 @@ def vkAt (τ : ℕ) : CRes → Bool
 cursor (`vkCurs`), one of its stream's, parameter `stream`'s `[0, 8192)`; else a residual that holds at every `τ` of
 `[9, 28]` (`vkAt`); either under branch conditions. -/
 def vkQC (fn : Fn) : CRes → Bool
-  | .sub c q => fn.name == name% «verify_keccak» && decide (q = ⟨⟨[(val% «verify_keccak» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩) &&
+  | .sub c q => fn.id == fn_idx% «verify_keccak» && decide (q = ⟨⟨[(val% «verify_keccak» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩) &&
       match c.bases with
       | [(x, 1)] => (List.range 12).any fun s ↦ Nat.beq (vkCurs.getD s 0) x && decide (c.off < (11 - s) * 96 + 97)
       | _ => false
   | .under _ r => vkQC fn r
-  | r => fn.name == name% «verify_keccak» && (List.range 20).all fun i ↦ vkAt (9 + i) r
+  | r => fn.id == fn_idx% «verify_keccak» && (List.range 20).all fun i ↦ vkAt (9 + i) r
 
 end
 
@@ -92,7 +93,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its family** (`vkQC`). -/
-noncomputable def fams : List (String × (Fn → CRes → Bool)) := [(name% «verify_keccak», vkQC)]
+noncomputable def fams : List (FnId × (Fn → CRes → Bool)) := [(fn_idx% «verify_keccak», vkQC)]
 
 end
 

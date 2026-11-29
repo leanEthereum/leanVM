@@ -22,7 +22,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 @[expose] public section
 
-variable {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {sigOf : String → HSig} {rd : Reader} {σ : Val}
+variable {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {sigOf : FnId → HSig} {rd : Reader} {σ : Val}
   {ws0 : List E}
 
 theorem writtenC_prefix {l l' : List Ev} {x : K} (h : WrittenC sigOf H rd σ ws0 l x) :

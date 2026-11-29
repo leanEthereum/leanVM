@@ -78,7 +78,7 @@ def dv_aff(C, k):
 def count_parts(g, OPS):
     """`MvCountData`'s tables of its callees and its affine bound."""
     import vscount
-    C, lst, names, opdef, opdefl = vscount.cnt(g, 'V'), vscount.lst, vscount.names, vscount.opdef, vscount.opdefl
+    C, lst, opdef, opdefl = vscount.cnt(g, 'V'), vscount.lst, vscount.opdef, vscount.opdefl
     rows, LP, DL = da_rows(), _lp(), da_levels()
     for k in range(6):
         A, R, P = dv_aff(C, k)
@@ -86,18 +86,18 @@ def count_parts(g, OPS):
     return [
         dict(mod='MvCountData', key=0,
              names=['/-- `da_verify`\'s statically bounded callees but the tree over the blob roots. -/\n'
-                    'def dvStNames : List String := %s\n' % names(_ST),
+                    'def dvStNames : List FnId := %s\n' % fnrules.fn_ids(_ST),
                     '/-- Their core indices. -/\ndef dvStJ : List ℕ := %s\n' % lst(g.by[n] for n in _ST),
-                    '/-- `da_verify`\'s blob loop and the padding loop. -/\ndef dvLpNames : List String := %s\n' % names(LP),
+                    '/-- `da_verify`\'s blob loop and the padding loop. -/\ndef dvLpNames : List FnId := %s\n' % fnrules.fn_ids(LP),
                     '/-- Their core indices. -/\ndef dvLpJ : List ℕ := %s\n' % lst(g.by[n] for n in LP),
                     '/-- The core index of the tree over the blob roots, `B1.Da.dlTop`. -/\ndef dlJ : ℕ := %d\n' % g.by[DL]],
              tables=[opdefl(OPS, 'kcDvStT', 'The instructions of `dvStNames`.', lambda k: [C.stat(k, n) for n in _ST]),
                      opdefl(OPS, 'kcDvLpT', 'The instructions of `dvLpNames` per iteration.',
                             lambda k: [C.loop(k, n) for n in LP]),
                      opdef(OPS, 'kcDl', 'The instructions of the tree over the blob roots.', lambda k: C.stat(k, DL))],
-             check=['  (List.range %d).all (fun i => kvOkB op (dvStJ.getD i 0) (dvStNames.getD i "") &&\n'
+             check=['  (List.range %d).all (fun i => kvOkB op (dvStJ.getD i 0) (dvStNames.getD i 0) &&\n'
                     '    kvSBJ op (dvStJ.getD i 0) == (kcDvStT op).getD i 0)' % len(_ST),
-                    '  (List.range %d).all (fun i => kvOkK op (dvLpJ.getD i 0) (dvLpNames.getD i "") &&\n'
+                    '  (List.range %d).all (fun i => kvOkK op (dvLpJ.getD i 0) (dvLpNames.getD i 0) &&\n'
                     '    kvSKJ op (dvLpJ.getD i 0) == (kcDvLpT op).getD i 0)' % len(LP),
                     '  (kvOkB op dlJ B1.Da.dlTop && kvSBJ op dlJ == kcDl op)']),
         dict(mod='MvCountData', key=3,

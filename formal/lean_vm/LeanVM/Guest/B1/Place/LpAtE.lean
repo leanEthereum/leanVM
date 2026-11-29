@@ -26,14 +26,14 @@ open LeanVM.Protocol.Verifier hiding Layout
 @[expose] public section
 
 /-- **`CompleteAtPO` by a tree popping nothing whose every node is exact on the memory.** -/
-def CompleteAtPOE (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String)
+def CompleteAtPOE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
     (Lin : ℕ → Layout) (args rets : List E) (Lout : ℕ → Layout) (Bd : Option ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout), Within (Lout fp ++ Lown) fp n ∧ DisjL (Lout fp ++ Lown) ∧
     (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd → MemL rd (Lout fp ++ Lown ++ Lin fp) →
       RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) (RegionL (Lin fp)) (RegionL (Lout fp)) fp n f args
         rets []
 
-theorem CompleteAtPOE.toPO {fs : String → ℕ} {cert : String → V → ℕ} {k : ℕ} {f : String} {Lin : ℕ → Layout}
+theorem CompleteAtPOE.toPO {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId} {Lin : ℕ → Layout}
     {args rets : List E} {Lout : ℕ → Layout} {Bd : Option ℕ} (h : CompleteAtPOE fs cert k f Lin args rets Lout Bd) :
     CompleteAtPO fs cert k f Lin args rets Lout Bd := fun fp =>
   let ⟨n, Lown, hW, hD, hB, hr⟩ := h fp
@@ -41,7 +41,7 @@ theorem CompleteAtPOE.toPO {fs : String → ℕ} {cert : String → V → ℕ} {
 
 /-- **`level_positions` placed at an optional words bound, by a tree popping nothing whose every node is exact on
 the memory.** -/
-def LpAtOE (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name loop : String) (S d cd : ℕ)
+def LpAtOE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name loop : FnId) (S d cd : ℕ)
     (Bd : Option ℕ) : Prop :=
   ∀ (w0 : E) (cap : List E) (ep ew : ℕ) (tabs : E) (Lin : ℕ → Layout), cap.length = 5 →
     (∀ fp, ∀ k < S * (128 / d), RegionL (Lin fp) (ep + k) ∧ RegionL (Lin fp) (ew + k)) →

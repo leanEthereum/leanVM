@@ -38,17 +38,15 @@ theorem shareOk_of {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : ShareOk j :=
   shareOk_of_checked (Shared.all j h1 h2) (tailArgs_of_lastOkC (cplOk_all j h1 h2).last)
 
 /-- **The sharing check's facts of function `f`'s index.** -/
-theorem fnStatic_of {f : String} {j : ℕ} (hj : idxOf f = some j) : FnStatic j := by
+theorem fnStatic_of {f : FnId} {j : ℕ} (hj : idxOf f = some j) : FnStatic j := by
   obtain ⟨i, rfl, -, -, -, -, -, -, h1, h2⟩ := fn_of_idx hj
   exact fnStatic (shareOk_of h1 h2)
 
-theorem idx_of_find {f : String} {fn : Fn} (h : coreProgram.find? f = some fn) :
+theorem idx_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) :
     ∃ j, idxOf f = some j ∧ coreOf j = fn ∧ fs f = fsN j ∧ ∀ v, cert f v = cellJ j v := by
   cases hj : idxOf f with
   | none =>
-    have : coreProgram.indexOf? f = none := by
-      unfold idxOf at hj; exact Option.map_eq_none_iff.mp hj
-    rw [find?_none this] at h
+    rw [find?_none hj] at h
     cases h
   | some j =>
     obtain ⟨i, rfl, hi, hn, hf, hc, hfs, hcert, -⟩ := fn_of_idx hj

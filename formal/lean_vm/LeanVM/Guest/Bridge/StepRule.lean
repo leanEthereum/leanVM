@@ -11,7 +11,7 @@ public import LeanVM.Guest.Bridge.AlignJump
 /-!
 # The step rule at the register level
 
-`FnAl`: what the rule reads of a function, by name: its alignment check's context, body, code and advice; `alOf A` and `entOf A` are the alignment (positions meeting the interface, `AlignSpec`, where the function has some) and the entries the tree track is at. `memOf img` reads the memory by index. `ProgAl prog P A`: every function of `P` aligns with its body (`Aligned`), its code is `prog`'s at its entry, a callee the check names by entry is entered there, and `main`'s halting pc is the final one.
+`FnAl`: what the rule reads of a function: its alignment check's context, body, code and advice; `alOf A` and `entOf A` are the alignment (positions meeting the interface, `AlignSpec`, where the function has some) and the entries the tree track is at. `memOf img` reads the memory by index. `ProgAl prog P A`: every function of `P` aligns with its body (`Aligned`), its code is `prog`'s at its entry, a callee the check names by entry is entered there, and `main`'s halting pc is the final one.
 
 `JumpCells img A e pc`: what the frame `e` at pc `pc` reads of the memory at its jumps, at the cells its function's check names: a constant `0` or nonzero constant, its own frame, a pc; a branch's or conditional call's condition `σ c` (any value its path tests); a `match`'s target word at the jump at `pc`, the arm the selector `g^k` picks (`k`-th slot of the table); a call's callee frame, its header (the site's return pc and the frame), a dispatch's target the callee's entry; a loop's tail call (its last, at `pc`) its next frame, whose header is the frame's own, not at frame `0`; the frame's own header; `main` at frame `0`, and only `main`.
 
@@ -34,12 +34,12 @@ structure FnAl where
   code : List OffsetInstruction
   d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)
 
-/-- **The alignment, by name and offset**: positions meeting the interface, where the function has some. -/
-noncomputable def alOf (A : String → FnAl) (f : String) : ℕ → Option (List Stmt) :=
+/-- **The alignment, by function and offset**: positions meeting the interface, where the function has some. -/
+noncomputable def alOf (A : FnId → FnAl) (f : FnId) : ℕ → Option (List Stmt) :=
   Classical.epsilon fun al ↦ AlignSpec (A f).X (A f).body (A f).code (A f).d al
 
-/-- The entries, by name. -/
-def entOf (A : String → FnAl) (f : String) : ℕ := (A f).X.entry
+/-- The entries, by function. -/
+def entOf (A : FnId → FnAl) (f : FnId) : ℕ := (A f).X.entry
 
 /-- The memory by index. -/
 noncomputable def memOf {κ : ℕ} (img : MemoryImage κ) (n : ℕ) : E := (img.read (addressOfIndex n)).getD 0
@@ -49,7 +49,7 @@ noncomputable abbrev cellAt {κ : ℕ} (img : MemoryImage κ) (fp o : ℕ) : Opt
 
 /-- **The program's functions align**: each passes its check on its body, its code at its entry, a
 callee named by entry entered there, `main`'s halting pc the final one. -/
-structure ProgAl (prog : LeanIsaProgram) (P : Core.Program) (A : String → FnAl) : Prop where
+structure ProgAl (prog : LeanIsaProgram) (P : Core.Program) (A : FnId → FnAl) : Prop where
   ok : ∀ f fn, P.find? f = some fn → Aligned (A f).X (A f).body (A f).code (A f).d
   body : ∀ f fn, P.find? f = some fn → (A f).body = fn.body
   fetch : ∀ f fn, P.find? f = some fn → ∀ off ins, (A f).code[off]? = some ins →
@@ -58,7 +58,7 @@ structure ProgAl (prog : LeanIsaProgram) (P : Core.Program) (A : String → FnAl
   halt : ∀ f fn, P.find? f = some fn → (A f).X.main = true → regs (A f).X.halt 0 = Registers.final prog
 
 /-- **What a frame's jumps read**, at the cells its function's check names. -/
-structure JumpCells {κ : ℕ} (img : MemoryImage κ) (A : String → FnAl) (e : Ent) (pc : ℕ) : Prop where
+structure JumpCells {κ : ℕ} (img : MemoryImage κ) (A : FnId → FnAl) (e : Ent) (pc : ℕ) : Prop where
   zero : ∀ o, (A e.I.t.name).X.zeroAt o = true → cellAt img e.I.fp o = some 0
   nz : ∀ o, (A e.I.t.name).X.nzAt o = true → ∃ w, cellAt img e.I.fp o = some w ∧ w ≠ 0
   self : ∀ o, (A e.I.t.name).X.selfAt o = true → cellAt img e.I.fp o = some (ofK (addressOfIndex e.I.fp))
@@ -121,7 +121,7 @@ theorem walkArms_take {x : V} : ∀ (arms : List (List Stmt)) (j : ℕ), walkArm
       exact ⟨k + 1, by simpa using hk, by rw [h1]; congr 2; omega, by rw [h2]; rfl⟩
 
 /-- A dispatch not stuck calls a callee. -/
-theorem pick_take {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ), pick σ x args rets j fs ≠ .stuck →
+theorem pick_take {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ), pick σ x args rets j fs ≠ .stuck →
     ∃ i, ∃ hi : i < fs.length, pick σ x args rets j fs = .fall [.call fs[i] args rets]
   | [], _, h => absurd (by rw [pick]) h
   | f :: fs, j, h => by
@@ -142,7 +142,7 @@ variable {P : Core.Program} {rd : Reader} {Is : List Inst}
 theorem EntOk.walk_pos {e : Ent} (h : EntOk P Is e) : ∃ vs, walk e.σ e.pos = .ret e.es vs :=
   let ⟨vs, _, h2⟩ := h.path; ⟨vs, h2⟩
 
-/-- **The callee of a call left, by name**: an instance at the frame's next callee frame, of the
+/-- **The callee of a call left, by index**: an instance at the frame's next callee frame, of the
 called function. -/
 theorem EntOk.callee_named {e : Ent} (h : EntOk P Is e)
     (hIs : ∀ I ∈ Is, ∀ (i : ℕ) (k : Tree), I.t.kids[i]? = some k → ∃ J ∈ Is, J.t = k ∧ I.kidFps[i]? = some J.fp)
@@ -180,24 +180,24 @@ theorem regs_ofK (a b : ℕ) :
 section Moves
 
 /-- **A function's alignment meets the interface**, where it has positions that do. -/
-theorem alOf_spec {A : String → FnAl} {f : String}
+theorem alOf_spec {A : FnId → FnAl} {f : FnId}
     (h : ∃ al, AlignSpec (A f).X (A f).body (A f).code (A f).d al) :
     AlignSpec (A f).X (A f).body (A f).code (A f).d (alOf A f) :=
   Classical.epsilon_spec h
 
 /-- **A function of the program's alignment meets the interface.** -/
-theorem ProgAl.spec {prog : LeanIsaProgram} {A : String → FnAl} (hP : ProgAl prog P A) {f : String} {fn : Fn}
+theorem ProgAl.spec {prog : LeanIsaProgram} {A : FnId → FnAl} (hP : ProgAl prog P A) {f : FnId} {fn : Fn}
     (hf : P.find? f = some fn) : AlignSpec (A f).X (A f).body (A f).code (A f).d (alOf A f) :=
   alOf_spec (hP.ok f fn hf).2
 
 /-- **An offset of a function of the program with a position is one of its code's.** -/
-theorem ProgAl.code_at {prog : LeanIsaProgram} {A : String → FnAl} (hP : ProgAl prog P A) {f : String} {fn : Fn}
+theorem ProgAl.code_at {prog : LeanIsaProgram} {A : FnId → FnAl} (hP : ProgAl prog P A) {f : FnId} {fn : Fn}
     (hf : P.find? f = some fn) {off : ℕ} {p : List Stmt} (hal : alOf A f off = some p) :
     ∃ ins, (A f).code[off]? = some ins :=
   (hP.spec hf).code_at hal
 
 /-- **A callee entered at its entry**, where its function's alignment puts its body. -/
-theorem atPc_enter {prog : LeanIsaProgram} {A : String → FnAl} (hP : ProgAl prog P A) {J : Inst} {fn : Fn}
+theorem atPc_enter {prog : LeanIsaProgram} {A : FnId → FnAl} (hP : ProgAl prog P A) {J : Inst} {fn : Fn}
     (hf : P.find? J.t.name = some fn) : AtPc (entOf A) (alOf A) (Ent.enter P J fn) (entOf A J.t.name) := by
   refine ⟨0, rfl, fn.body, ?_, [], by simp, rfl⟩
   change alOf A J.t.name 0 = some fn.body
@@ -280,7 +280,7 @@ theorem Move.kind {D D' : List Pop} {e : Ent} {st st' : List Ent} (hE : EntOk P 
 
 /-! ## The step rule -/
 
-variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {A : String → FnAl} {T : Tree}
+variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {A : FnId → FnAl} {T : Tree}
 
 /-- The track moved inside the top frame, at a new pc of the frame, its entries done kept. -/
 private theorem withinK {pc fp pc' : ℕ} {done done' : List Pop} {e e' : Ent} {st : List Ent} {I : Inst} {nc : ℕ}

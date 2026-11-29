@@ -1237,19 +1237,16 @@ def main(check=False):
                 rsplit |= {'LeanVM.Guest.CoreMode.ResTab', 'LeanVM.Guest.CoreMode.CellLanes'}
                 hb = (f'(by rw [CoreMode.honB_of hon{i}_body hon{i}_ptr hon{i}_ret hon{i}_sel hon{i}_rest{"".join(", " + x for x in rw)}]; '
                       f'decide +kernel)')
-            # its links checked by its index (`CoreMode.glByIdx`), its name never read;
+            # its links (`CoreMode.glOk`) evaluated with the rest, the registries read by index;
             # a short body's cells read from a lane vector (`CoreMode.honL`), checked with its frame in one pass, at its
             # data the glue states (`CoreMode.FnV.of_tie`), not looked up by its index
-            gl = [f'CoreMode.glOk_of_idx CoreMode.FnReg.glIdx_ok (j := Fn.«{k}».idx) (Cf := Fn.«{k}».cfun) Fn.«{k}».tie.2.1 (by decide +kernel)']
-            rsplit.add('LeanVM.Guest.CoreMode.Gen.FnCodes')
             if k not in LONG and nstmts(heap.CORE[k][1]) <= HON_SPLIT:
-                gl.append(f'CoreMode.honB_of_honL (j := {x}) (fn := Fn.«{k}».cfun.fn) (L := {cell_lanes(k)}) '
-                          f'(CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) (by decide +kernel)')
+                gl = (f'CoreMode.honB_of_honL (j := {x}) (fn := Fn.«{k}».cfun.fn) (L := {cell_lanes(k)}) '
+                      f'(CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) (by decide +kernel)')
                 rsplit.add('LeanVM.Guest.CoreMode.CellLanes')
-            gl = ', '.join(gl)
-            hb = (f'(by rw [{gl}]; decide +kernel)' if hb == '(by decide +kernel)' else
-                  hb.replace('(by rw [', f'(by rw [{gl}, ', 1))
-            assert gl in hb, hb
+                hb = (f'(by rw [{gl}]; decide +kernel)' if hb == '(by decide +kernel)' else
+                      hb.replace('(by rw [', f'(by rw [{gl}, ', 1))
+                assert gl in hb, hb
             # each its own declaration, its own heartbeats
             hx = f'Fn.«{k}».alignCtxEq' if k in LONG and align_ctx(k)[1] == 'alignCtxP' else 'rfl'
             decls.append(f'theorem cfOk{i} : CoreMode.CfOk Fn.«{k}».cfun := CoreMode.cfOk_of_tie (by decide) Fn.«{k}».tie '

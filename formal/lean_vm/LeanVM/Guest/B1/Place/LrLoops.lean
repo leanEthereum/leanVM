@@ -191,7 +191,7 @@ theorem res1_iter {st : List Stmt × ℕ × ℕ × ℕ} {F : E × E → E → E 
 
 /-- **A batches' loop holds at its honest arguments**: entered at `1` with the bound `g^(q/resBatch)`, on memory
 holding the positions and the states at the buffer's pairs, its steps complete at every iteration. -/
-theorem res1_complete {name : String} {st : List Stmt × ℕ × ℕ × ℕ}
+theorem res1_complete {name : FnId} {st : List Stmt × ℕ × ℕ × ℕ}
     (hfn : FnIs name (osParams 7) (resLoop1Body st name))
     (hflat : (res1A st ++ osLoopTailA st.2.2.2).all Stmt.flat = true) (hw : 7 + batchLen + 5 ≤ st.2.2.2)
     {F : E × E → E → E × E} {a0 : E × E} {rd : Reader}
@@ -297,7 +297,7 @@ theorem res2_iter {blk : List Stmt} {e : ℕ} {F : E × E → E → E × E} {a0 
 
 /-- **A rest's loop holds at its honest arguments**: entered at `1` with the bound `g^r`, on memory holding the
 rest's positions at `tail` and the states at the buffer's pairs, its block complete at every iteration. -/
-theorem res2_complete {name : String} {blk : List Stmt} {e : ℕ}
+theorem res2_complete {name : FnId} {blk : List Stmt} {e : ℕ}
     (hfn : FnIs name (osParams 7) (resLoop2Body blk e name))
     (hflat : (res2A blk ++ osLoopTailA e).all Stmt.flat = true) (he : 11 ≤ e) {F : E × E → E → E × E}
     {a0 : E × E} {rd : Reader} {RS T a b c : E} {Pos : ℕ → E} {nb r : ℕ} (hr0 : 0 < r)
@@ -319,7 +319,7 @@ abbrev lrF (cols nhs hbits : ℕ) (D : ℕ → E) (hsv : List E) (mu : E) : E ×
 
 /-- **`level_residual`'s batches' loop holds at its honest arguments**: entered at `1` with the bound
 `g^(q/resBatch)`. -/
-theorem lrLoop1_complete {name : String} {q cols nhs hbits : ℕ}
+theorem lrLoop1_complete {name : FnId} {q cols nhs hbits : ℕ}
     (hfn : FnIs name (osParams 7) (lrLoop1Body cols nhs hbits name)) {hsv : List E}
     (hst : ResStatic (lrRow q cols nhs hbits) hsv) (hn0 : 0 < q / resBatch)
     {rd : Reader} {P CH BD HS mu : E} {D Pos : ℕ → E}
@@ -486,7 +486,7 @@ theorem lr2Blk_ok {q cols nhs hbits : ℕ} {hsv : List E} (hst : ResStatic (lrRo
   exact h
 
 /-- **`level_residual`'s rest's loop holds at its honest arguments**: entered at `1` with the bound `g^r`. -/
-theorem lrLoop2_complete {name : String} {q cols nhs hbits : ℕ}
+theorem lrLoop2_complete {name : FnId} {q cols nhs hbits : ℕ}
     (hfn : FnIs name (osParams 7) (lrLoop2Body cols nhs hbits name)) {hsv : List E}
     (hst : ResStatic (lrRow q cols nhs hbits) hsv) {nb r : ℕ} (hr0 : 0 < r)
     {rd : Reader} {RS T BD HS mu : E} {D Pos : ℕ → E}

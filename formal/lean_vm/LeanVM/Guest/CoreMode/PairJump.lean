@@ -103,7 +103,7 @@ theorem headH_ret {vs : List V} {ss : List Stmt} (h : headStepH P i oc od of tab
     exact ⟨rfl, hb.1.1, by simpa using ⟨hb.1.2, hb.2⟩⟩
 
 /-- A call site: the callee's entry the destination, the rest at the site's return pc. -/
-theorem headH_call {f : String} {args rets : List V} {ss : List Stmt} (h : headStepH P i oc od of tabs zs = some r)
+theorem headH_call {f : FnId} {args rets : List V} {ss : List Stmt} (h : headStepH P i oc od of tabs zs = some r)
     (hz : zs.cur = .call f args rets :: ss) :
     P.X.nzAt oc = true ∧ ∃ s t c o, P.X.siteAt of args rets = some s ∧ P.X.pcAt od = some t ∧ P.X.entOk t f = true ∧
       P.nL (zs.next ss) = some c ∧ P.X.fwdOff i s.r = some o ∧ r = (none, [(o, c)]) := by
@@ -119,7 +119,7 @@ theorem headH_call {f : String} {args rets : List V} {ss : List Stmt} (h : headS
 
 /-- A conditional call: on its condition's cell, the callee's entry the destination, the rest falling
 through, at a site returning to the next offset or a loop's tail call before the closing `ret []`. -/
-theorem headH_callIf {c : V} {f : String} {args : List V} {ss : List Stmt} (h : headStepH P i oc od of tabs zs = some r)
+theorem headH_callIf {c : V} {f : FnId} {args : List V} {ss : List Stmt} (h : headStepH P i oc od of tabs zs = some r)
     (hz : zs.cur = .callIf c f args :: ss) :
     P.X.locAt c.idx = oc ∧ ∃ t ca, P.X.pcAt od = some t ∧ P.X.entOk t f = true ∧ P.nL (zs.next ss) = some ca ∧
       r = (some ca, []) ∧ ((P.X.nextAt of = true ∧ retNil ca.pos = true) ∨
@@ -148,7 +148,7 @@ theorem headH_callIf {c : V} {f : String} {args : List V} {ss : List Stmt} (h : 
 
 /-- A dispatch: on a nonzero constant, its site's target cell the destination, the rest at the site's
 return pc. -/
-theorem headH_dispatch {x : V} {fs : List String} {args rets : List V} {ss : List Stmt}
+theorem headH_dispatch {x : V} {fs : List FnId} {args rets : List V} {ss : List Stmt}
     (h : headStepH P i oc od of tabs zs = some r) (hz : zs.cur = .dispatch x fs args rets :: ss) :
     P.X.nzAt oc = true ∧ od ≠ 0 ∧ ∃ s c o, P.X.siteAt of args rets = some s ∧ s.tgt = od ∧
       P.nL (zs.next ss) = some c ∧ P.X.fwdOff i s.r = some o ∧ r = (none, [(o, c)]) := by

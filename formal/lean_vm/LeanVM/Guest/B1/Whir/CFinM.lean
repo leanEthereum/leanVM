@@ -29,7 +29,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
 
 /-- **`fold_final_msg` and the point buffers, honestly.** -/
-theorem fin0_complete {f : String} {k tch : ℕ} {σ : Val} {Y PT PT1 : E} (htch : tch < k)
+theorem fin0_complete {f : FnId} {k tch : ℕ} {σ : Val} {Y PT PT1 : E} (htch : tch < k)
     (hk : 43 ≤ k) (hC : ∀ C rd, HM M H C rd → C f [σ (.n osFmsg), σ (.n tch)] [Y]) :
     BlkA M H σ k (k + 3) [.call f [.n osFmsg, .n tch] [.n k], .atom (.hint (.alloc (.n (k + 1)) pointCap)),
       .atom (.hint (.alloc (.n (k + 1 + 1)) pointCap))]
@@ -379,7 +379,7 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
     rs.2 (by omega) (by omega) (by simp)
   have w4 : rs.2 ≤ K := o1.le
   -- the blocks
-  have b0 := fin0_complete (M := M) (H := H) (f := "fold_final_msg__L" ++ natStr c.yrLog) (k := k0) (tch := tch)
+  have b0 := fin0_complete (M := M) (H := H) (f := foldFinalMsgName c.yrLog) (k := k0) (tch := tch)
     (σ := σ) (Y := Y) (PT := PT) (PT1 := PT1) htch hk fun C rd hH ↦ (hm C rd hH).ffm
   have s1 := BlkA.seq (M := M) (H := H) (by omega) (show k0 + 1 + 2 ≤ P2 from w1) b0 fun σ1 ha1 hO1 ↦
     osPtBlks_complete (M := M) (H := H) (c := c) (pt := k0 + 1) (pt1 := k0 + 1 + 1) (tch := tch)
@@ -573,7 +573,7 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
         refine ⟨?_, ?_⟩
         · have := readsAt_getD' hM.ich (j := 2 * y + 1) (by rw [hl]; omega); rwa [g1] at this
         · have := readsAt_getD' hM.ich (j := 2 * y) (by rw [hl]; omega); rwa [g0] at this
-  have e : (osFinishA c st tch).1 = [.call ("fold_final_msg__L" ++ natStr c.yrLog) [.n osFmsg, .n tch] [.n k0],
+  have e : (osFinishA c st tch).1 = [.call (foldFinalMsgName c.yrLog) [.n osFmsg, .n tch] [.n k0],
       .atom (.hint (.alloc (.n (k0 + 1)) pointCap)), .atom (.hint (.alloc (.n (k0 + 1 + 1)) pointCap))] ⧺
       pts.1 ++ (osHeap (n * ligColsCap) P2 ++ osHeap n (P2 + 2) ++ osHeap n (P2 + 4)) ++ bs.1 ++
       (osHeap (2 * n) B ++ [osCst (B + 2) (word 0 0), osLd (B + 2) (B + 1) 0, osLd st.claim (B + 1) 1]) ++

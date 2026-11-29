@@ -21,6 +21,8 @@ import emit as E  # noqa: E402
 
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(LEAN_VM, 'scripts', 'core-mode'))
+sys.path.insert(0, os.path.join(LEAN_VM, 'scripts', 'bridge-cert'))
+import data as BD  # noqa: E402
 
 
 def load():
@@ -60,8 +62,9 @@ def _fields(s):
 
 
 def sigs():
-    """Each compiled function's signature (`Fn.«k».sig`, `Pack/*/Sig.lean`) by its name: `nargs`, and its entry
-    environment, bounds, memory and tagged tuples as their literals, and `ns` its namespace."""
+    """Each compiled function's signature (`Fn.«k».sig`, `Pack/*/Sig.lean`) by its compiler's name (`BD.fn_name` of the
+    signature's index): `nargs`, and its entry environment, bounds, memory and tagged tuples as their literals, and
+    `ns` its namespace."""
     out = {}
     for p in glob.glob(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', '*', 'Sig.lean')):
         parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', open(p).read(), flags=re.M)
@@ -69,7 +72,8 @@ def sigs():
             m = re.search(r'def sig : Check\.Sig :=\s*⟨(.*?)⟩\s*\nend', seg, re.S)
             if m:
                 f = _fields(m.group(1))
-                out[f[0].strip('"')] = dict(name=f[0].strip('"'), ns=ns, nargs=int(f[2]), env=f[4], pre=f[5], mem=f[7], sem=f[8])
+                nm = BD.fn_name(int(f[0]))
+                out[nm] = dict(name=nm, ns=ns, nargs=int(f[2]), env=f[4], pre=f[5], mem=f[7], sem=f[8])
     return out
 
 

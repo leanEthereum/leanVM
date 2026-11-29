@@ -19,14 +19,14 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 /-- **The function's own families**, ghost-free (`FnReg.fams` under its name): selected once a check, so a residual
 tries its function's families alone. -/
-noncomputable def ownFams (fn : Fn) : List (String × (Fn → CRes → Bool)) := FnReg.fams.filter fun p ↦ fn.name == p.1
+noncomputable def ownFams (fn : Fn) : List (FnId × (Fn → CRes → Bool)) := FnReg.fams.filter fun p ↦ fn.id == p.1
 
 /-- **A residual of a function's own family**, ghost-free (`ownFams`). -/
 noncomputable def ownFam (fn : Fn) (r : CRes) : Bool := (ownFams fn).any fun p ↦ p.2 fn r
 
 /-- **The function's own families over its own parameter words as ghosts** (`FnReg.gwFams` under its name). -/
-noncomputable def gwFams (fn : Fn) : List (String × (Fn → List (CCell × ℕ) → CRes → Bool)) :=
-  FnReg.gwFams.filter fun p ↦ fn.name == p.1
+noncomputable def gwFams (fn : Fn) : List (FnId × (Fn → List (CCell × ℕ) → CRes → Bool)) :=
+  FnReg.gwFams.filter fun p ↦ fn.id == p.1
 
 /-- **A residual of a function's own family over its own parameter words as ghosts** (`gwFams`), its ghost slots `gw`
 some. -/
@@ -53,7 +53,7 @@ noncomputable def mlGl (Cf : CFun) : Bool :=
 times `g` (`anyLink`'s), its caller's frame address its one ghost slot, after its parameters; it names no ghost
 value. -/
 noncomputable def alGl (Cf : CFun) : Bool :=
-  Res.anyLink.fams.any (fun F ↦ Cf.fn.name == F.1 &&
+  Res.anyLink.fams.any (fun F ↦ Cf.fn.id == F.1 &&
     decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1), (0, Cf.fn.params.length, 0)])) &&
     Nat.beq Cf.H.sig.ghosts 1 && ngB Cf.fn && Cf.H.sig.gw.isEmpty
 
@@ -94,7 +94,7 @@ theorem gwR_setG {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ : Val} (h : g
 /-- **`glOk` of a function no ghost family names** (`cmK`, `stK`, `mlK` none): no linked cell, or `anyLink`'s, with
 no ghost; or its own parameter words as its ghost slots (`gwSlots`); or a loop callee of `anyLink` (`alGl`). -/
 noncomputable def glTail (Cf : CFun) : Bool :=
-  ((Cf.gl.isEmpty || Res.anyLink.fams.any fun F ↦ Cf.fn.name == F.1 && decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1)]))
+  ((Cf.gl.isEmpty || Res.anyLink.fams.any fun F ↦ Cf.fn.id == F.1 && decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1)]))
     && Nat.beq Cf.H.sig.ghosts 0 && Cf.H.sig.gw.isEmpty) || (Cf.gl.isEmpty && gwSlots Cf) || alGl Cf
 
 /-- **The caller's cells linked** (`CFun.gl`), of a family: none, or those of a callee of `anyLink` (a read of
@@ -107,74 +107,6 @@ noncomputable def glOk (Cf : CFun) : Bool :=
   bif (cmK Cf.fn).isSome then cmGl Cf && Cf.H.sig.gw.isEmpty else
   bif (stK Cf.fn).isSome then stGl Cf && Cf.H.sig.gw.isEmpty else
   bif (mlK Cf.fn).isSome then mlGl Cf && Cf.H.sig.gw.isEmpty else glTail Cf
-
-/-! ## A function no ghost family names, by its index -/
-
-/-- **A function at an index of `is` has the name `n`** (`coreOf`, indices from `1`). -/
-noncomputable def idxIn (is : List ℕ) (n : String) : Bool :=
-  is.any fun i ↦ Nat.ble 1 i && Nat.ble i coreProgram.length && (coreOf i).name == n
-
-/-- **The indices `is` hold every function a ghost family names** (`cmLoops`, `stLoops`, `mlLoops`). -/
-noncomputable def glIdxOk (is : List ℕ) : Bool :=
-  (FnReg.cmLoops.all fun p ↦ idxIn is p.1) && (stLoops.all fun p ↦ idxIn is p.1) &&
-    FnReg.mlLoops.all fun p ↦ idxIn is p.1
-
-/-- **`glOk` of function `j`** (`coreOf j`): at an index outside `is` (`glIdxOk`), a function of no ghost family, so
-`glTail` alone, its name never read: the kernel encodes a name it compares, once a declaration. -/
-noncomputable def glByIdx (is : List ℕ) (j : ℕ) (Cf : CFun) : Bool :=
-  bif Nat.ble 1 j && Nat.ble j core_count% && !is.contains j then glTail Cf else glOk Cf
-
-end
-
-public section
-
-private theorem led_getElem {α : Type} : ∀ (l : List α) (n : ℕ) (d : α) (h : n < l.length),
-    listElementOrDefault l n d = l[n]
-  | [], _, _, h => absurd h (Nat.not_lt_zero _)
-  | _ :: _, 0, _, _ => rfl
-  | _ :: l, n + 1, d, h => led_getElem l n d (by simp at h; omega)
-
-/-- **Functions of one name have one index.** -/
-theorem coreOf_name_inj {i j : ℕ} (hi : 1 ≤ i ∧ i ≤ coreProgram.length) (hj : 1 ≤ j ∧ j ≤ coreProgram.length)
-    (h : (coreOf i).name = (coreOf j).name) : i = j := by
-  unfold coreOf at h
-  rw [led_getElem _ _ _ (by omega), led_getElem _ _ _ (by omega)] at h
-  have := (List.Nodup.getElem_inj_iff coreProgram_names_nodup (i := i - 1) (j := j - 1)
-    (hi := by simp; omega) (hj := by simp; omega)).mp (by simpa using h)
-  omega
-
-theorem lookup_none_of_idx {β : Type} {is : List ℕ} {j : ℕ} (hj : 1 ≤ j ∧ j ≤ coreProgram.length)
-    (hn : is.contains j = false) :
-    ∀ {L : List (String × β)}, (L.all fun p ↦ idxIn is p.1) = true → L.lookup (coreOf j).name = none
-  | [], _ => rfl
-  | (k, b) :: L, hs => by
-    rw [List.all_cons, Bool.and_eq_true] at hs
-    have hne : (coreOf j).name ≠ k := by
-      rintro rfl
-      obtain ⟨i, hi, hc⟩ := List.any_eq_true.mp hs.1
-      simp only [Bool.and_eq_true, Nat.ble_eq, beq_iff_eq] at hc
-      obtain rfl := coreOf_name_inj ⟨hc.1.1, hc.1.2⟩ hj hc.2
-      rw [List.contains_iff_mem.mpr hi] at hn
-      exact Bool.noConfusion hn
-    simp only [List.lookup, beq_eq_false_iff_ne.mpr hne]
-    exact lookup_none_of_idx hj hn hs.2
-
-theorem glOk_of_idx {is : List ℕ} (hs : glIdxOk is = true) {j : ℕ} {Cf : CFun} (hj : coreOf j = Cf.fn)
-    (h : glByIdx is j Cf = true) : glOk Cf = true := by
-  unfold glByIdx at h
-  cases hc : (Nat.ble 1 j && Nat.ble j core_count% && !is.contains j)
-  · rw [hc] at h
-    exact h
-  · rw [hc] at h
-    simp only [Bool.and_eq_true, Nat.ble_eq, Bool.not_eq_true'] at hc
-    have hv : 1 ≤ j ∧ j ≤ coreProgram.length := ⟨hc.1.1, by rw [coreProgram_length]; exact hc.1.2⟩
-    simp only [glIdxOk, Bool.and_eq_true] at hs
-    have hcm : cmK Cf.fn = none := by rw [← hj]; exact lookup_none_of_idx hv hc.2 hs.1.1
-    have hst : stK Cf.fn = none := by rw [← hj]; exact lookup_none_of_idx hv hc.2 hs.1.2
-    have hml : mlK Cf.fn = none := by rw [← hj]; exact lookup_none_of_idx hv hc.2 hs.2
-    unfold glOk
-    rw [hcm, hst, hml]
-    exact h
 
 end
 

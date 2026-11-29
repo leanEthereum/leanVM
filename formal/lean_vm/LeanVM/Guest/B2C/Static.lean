@@ -120,20 +120,18 @@ end Atoms
 
 section Static
 
-theorem temps_of {f : String} {t : V} (ht : t ∈ coreProgram.temps f) :
+theorem temps_of {f : FnId} {t : V} (ht : t ∈ coreProgram.temps f) :
     ∃ j, idxOf f = some j ∧ t ∈ Stmt.tmpsList (coreOf j).body := by
   unfold Program.temps at ht
   cases hj : idxOf f with
   | none =>
-    have : coreProgram.indexOf? f = none := by
-      unfold idxOf at hj; exact Option.map_eq_none_iff.mp hj
-    rw [find?_none this] at ht; cases ht
+    rw [find?_none hj] at ht; cases ht
   | some j =>
     obtain ⟨i, rfl, hi, -, hf, hc, -⟩ := fn_of_idx hj
     rw [hf] at ht
     exact ⟨i + 1, rfl, by rw [hc]; exact ht⟩
 
-theorem mem_runsE {f : String} {σ : Val} {es : List Ev} {x : ℕ × E} (h : x ∈ runsE f σ es) :
+theorem mem_runsE {f : FnId} {σ : Val} {es : List Ev} {x : ℕ × E} (h : x ∈ runsE f σ es) :
     ∃ p r rs, Ev.atom (.frameAddr p (r :: rs)) ∈ es ∧ ∃ k, ∃ hk : k < (r :: rs).length,
       x = (cert f r + k, σ (r :: rs)[k]) := by
   simp only [runsE, List.mem_flatMap] at h

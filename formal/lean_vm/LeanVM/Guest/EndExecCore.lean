@@ -18,6 +18,7 @@ public import LeanVM.Guest.EndExecLoop
 public import LeanVM.Guest.EndExecChain
 public import LeanVM.Guest.EndExecCoreResAll
 public import LeanVM.Guest.EndExecCoreSt
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The core route's honest frames
@@ -411,7 +412,7 @@ theorem ptrOf_uses {a : Atom} {p : V} (h : CoreMode.ptrOf a = some p) : p ∈ Me
   | _ => cases h
 
 /-- **A callee a context names by entry** is a compiled function entered there. -/
-theorem ctxOf_ent {j t : ℕ} {g : String} (h : (Bridge.ctxOf j).entOk t g = true) :
+theorem ctxOf_ent {j t : ℕ} {g : FnId} (h : (Bridge.ctxOf j).entOk t g = true) :
     ∃ c, B2C.idxOf g = some c ∧ (Bridge.ctxOf c).entry = t := by
   simp only [Bridge.ctxOf, Bridge.AlignCtx.ofData, Bridge.AlignCtx.entOk] at h
   have hb : ∀ p ∈ (Bridge.entsOf j).map (fun e ↦ (e.2, e.1)), p.1 + 1 < 2 ^ Exec.indexDepth := by
@@ -421,7 +422,7 @@ theorem ctxOf_ent {j t : ℕ} {g : String} (h : (Bridge.ctxOf j).entOk t g = tru
     exact Bridge.entry_key (Bridge.calleesOf_mem hc).2
   split at h
   · rename_i g' hg
-    have hgg : g' = g := nameEq_iff.mp h
+    have hgg : g' = g := Nat.eq_of_beq_eq_true h
     subst hgg
     have hm := Bridge.trieOf_mem hb hg
     simp only [Bridge.entsOf, List.map_map, List.mem_map, Function.comp_apply, Prod.mk.injEq] at hm
@@ -431,9 +432,9 @@ theorem ctxOf_ent {j t : ℕ} {g : String} (h : (Bridge.ctxOf j).entOk t g = tru
   · cases h
 
 /-- **The core route's frames are honest**, on the tracks' invariant. -/
-theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : String → FnAl}
+theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : FnId → FnAl}
     {Y : Ref → St → Prop} (certs : ModeCerts Ks Km E0) (hKs : ∀ K ∈ Ks, K.F.entry ≠ 0)
-    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A "main" = End.mainEntry) (hJ : JumpCellsAt A)
+    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A fn_idx% «main» = End.mainEntry) (hJ : JumpCellsAt A)
     (hL : AlLayout A) (hAX : ∀ f j, B2C.idxOf f = some j → (A f).X = Bridge.ctxOf j) (hLk : LinkOk Res.anyLink) :
     CoreHonAll Ks (XOf Y) := by
   intro r hr K hK Cf hCf hent s i hon' hi hpc
@@ -680,7 +681,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [hfe, hw, Memory.Out.ret.injEq] at hw'
     obtain ⟨rfl, rfl⟩ := hw'
     rw [hfe, ← hfn] at hargs
-    have hnm : e.I.t.name = "main" → e.I.fp = 0 := fun hm ↦ hfpL.trans (hroot ((B2C.idx_one_iff hj).mpr hm))
+    have hnm : e.I.t.name = fn_idx% «main» → e.I.fp = 0 := fun hm ↦ hfpL.trans (hroot ((B2C.idx_one_iff hj).mpr hm))
     obtain ⟨-, -, -, -, -, hrr⟩ := B2C.inst_runs B2C.b2Hyps hr.name hH hXh.covers (e.I.t.total B2C.fs + 1) e.I hI
       (Nat.lt_succ_self _) hnm args rets (by rw [hIt]; exact hv)
     subst hargs hrets

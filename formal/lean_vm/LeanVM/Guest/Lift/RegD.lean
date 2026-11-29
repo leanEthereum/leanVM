@@ -33,7 +33,7 @@ open LeanVM.Guest.Lift (anyAtom)
 @[expose] public section
 
 /-- **Complete placed, on the regions the arguments' pointers load.** -/
-def CompleteRelRegD (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String)
+def CompleteRelRegD (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
     (Pre : Reader → List E → List E → Prop) (Reg : List E → (ℕ → Prop) → Prop) : Prop :=
   ∀ args rets Lin, Reg args (RegionL Lin) → (∀ rd, LowDef k rd → MemL rd Lin → Pre rd args rets) →
     CompleteAtD fs cert k f Lin args (Returns rets)
@@ -49,7 +49,7 @@ def specLoad (spec : List (ℕ × ℕ)) : Atom → Bool
 
 /-- **The kernel's check of a callee**: found, its parameters `.n j` at the spec's indices, its body
 a leaf loading as the spec says. -/
-def LeafSpecOk (f : String) (spec : List (ℕ × ℕ)) : Prop :=
+def LeafSpecOk (f : FnId) (spec : List (ℕ × ℕ)) : Prop :=
   ∃ fn, coreProgram.find? f = some fn ∧ (∀ q ∈ spec, fn.params[q.1]? = some (.n q.1)) ∧
     Lift.Stmt.leafOkList (specLoad spec) fn.body = true
 
@@ -72,10 +72,10 @@ theorem loads_spec {spec : List (ℕ × ℕ)} {σ : Val} {es : List Ev}
     | _ => simp [Ev.loadAddr?] at hea
   | _ => simp [Ev.loadAddr?] at hea
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **A leaf callee whose relation is its meaning, placed on its regions.** -/
-theorem completeRelRegD_of_iff {f : String} {spec : List (ℕ × ℕ)}
+theorem completeRelRegD_of_iff {f : FnId} {spec : List (ℕ × ℕ)}
     {Pre : Reader → List E → List E → Prop} (hok : LeafSpecOk f spec)
     (hiff : ∀ rd args rets, coreProgram.Rel rd f args rets ↔ Pre rd args rets) (k : ℕ) :
     CompleteRelRegD fs cert k f Pre (RegPtrs spec) := by
@@ -100,13 +100,13 @@ theorem completeRelRegD_of_iff {f : String} {spec : List (ℕ × ℕ)}
 /-! ## The kernel's check -/
 
 /-- `LeafSpecOk`, decided. -/
-noncomputable def leafSpecB (f : String) (spec : List (ℕ × ℕ)) : Bool :=
+noncomputable def leafSpecB (f : FnId) (spec : List (ℕ × ℕ)) : Bool :=
   match coreProgram.find? f with
   | some fn => (spec.all fun q => decide (fn.params[q.1]? = some (.n q.1))) &&
       Lift.Stmt.leafOkList (specLoad spec) fn.body
   | none => false
 
-theorem leafSpecOk_of {f : String} {spec : List (ℕ × ℕ)} (h : leafSpecB f spec = true) :
+theorem leafSpecOk_of {f : FnId} {spec : List (ℕ × ℕ)} (h : leafSpecB f spec = true) :
     LeafSpecOk f spec := by
   unfold leafSpecB at h
   split at h
@@ -115,7 +115,7 @@ theorem leafSpecOk_of {f : String} {spec : List (ℕ × ℕ)} (h : leafSpecB f s
     exact ⟨fn, hf, fun q hq => of_decide_eq_true (h.1 q hq), h.2⟩
   · cases h
 
-theorem leafSpecOk_all {names : List (String × ℕ)} {spec : ℕ → List (ℕ × ℕ)}
+theorem leafSpecOk_all {names : List (FnId × ℕ)} {spec : ℕ → List (ℕ × ℕ)}
     (h : (names.all fun p => leafSpecB p.1 (spec p.2)) = true) :
     ∀ p ∈ names, LeafSpecOk p.1 (spec p.2) := fun p hp =>
   leafSpecOk_of (List.all_eq_true.mp h p hp)

@@ -7,8 +7,11 @@
 module
 
 public import LeanVM.Guest.B1.Da.Offsets
+import LeanVM.Guest.B1.Digest.Lists
 
 namespace LeanVM.Guest.B1.Da
+
+open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
@@ -20,10 +23,9 @@ theorem offLoop_ok : ∀ b < 7, offLoopOk (coreProgram.getD (idx% «da_column_of
     default) b = true := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
-theorem offLoop_idx : ∀ b < 7, coreProgram.indexOf? (offLoopName b) = some
-    (idx% «da_column_offsets_loop0» + b) :=
-  coreProgram_indexOf?_run (by decide +kernel)
+theorem offLoop_idx : ∀ b < 7, coreProgram.find? (offLoopName b) =
+    some (coreProgram.getD (idx% «da_column_offsets_loop0» + b) default) :=
+  find_run (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.Da

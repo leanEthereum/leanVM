@@ -18,8 +18,8 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 /-- **Its family**: `e(squeezes_g) > 1` (its loop writes the rows from `2`, its body row `1`), `squeezes_g` its parameter
 `V.n p`. -/
-noncomputable def fams : List (String × (Fn → CRes → Bool)) :=
-  names.map fun k ↦ (k, fun fn r ↦ decide (r = .lt (.num 1) (.val (param% level_positions "squeezes_g"))) &&
+noncomputable def fams : List (FnId × (Fn → CRes → Bool)) :=
+  fns.map fun k ↦ (k, fun fn r ↦ decide (r = .lt (.num 1) (.val (param% level_positions "squeezes_g"))) &&
     decide (fn.params[param% level_positions "squeezes_g"]? = some (V.n (param% level_positions "squeezes_g"))))
 
 end

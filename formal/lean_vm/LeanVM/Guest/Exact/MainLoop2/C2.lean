@@ -17,7 +17,7 @@ open LeanVM.Guest.Core
 public section
 
 theorem main_loop2_c2 : Stmt.atomsAll (fun a => !isComputed a) Fn.«main_loop2».core.c2 = true ∧
-    (Stmt.blockCallees Fn.«main_loop2».core.c2).all (· == name% «main_loop2») = true := by
+    (Stmt.blockCallees Fn.«main_loop2».core.c2).all (· == fn_idx% «main_loop2») = true := by
   decide +kernel
 
 end

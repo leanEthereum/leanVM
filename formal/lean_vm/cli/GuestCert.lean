@@ -65,6 +65,13 @@ instance : Inhabited CompiledFunction := ⟨⟨"", 0, 0, []⟩⟩
 
 def dataDir : System.FilePath := "LeanVM/Guest/Data"
 
+/-- The compiled functions' names, by index (`FnId`): for messages, documentation and the name patterns of
+the generator's choices; the core IR names its callees by index. -/
+def fnNames : Array String := Data.functions.toArray.map (·.name)
+
+/-- The name of function `f`. -/
+def fnName (f : FnId) : String := fnNames.getD f s!"#{f}"
+
 /-! ## Powers of `g` -/
 
 /-- The bits of `g^e` for `e < 2^20` (`Pow.gpowW`'s range), by exponent. -/
@@ -861,8 +868,8 @@ structure CtlG where
   end in. -/
   jn : ℕ := 0
   /-- A call's callee, a dispatch's callees. -/
-  fn : String := ""
-  fs : List String := []
+  fn : FnId := 0
+  fs : List FnId := []
 
 instance : Inhabited CtlG := ⟨{ pos := 0, blk := 0, kind := 0 }⟩
 
@@ -1070,8 +1077,8 @@ partial def walk (b : ℕ) (ss : List Core.Stmt) (p0 : Pos) (q0 : ℕ) : LM (Opt
     | .call _ args rets | .dispatch _ _ args rets =>
       let (fn, fs) := match s with
         | .call f .. => (f, [])
-        | .dispatch _ fs .. => ("", fs)
-        | _ => ("", [])
+        | .dispatch _ fs .. => (0, fs)
+        | _ => (0, [])
       let (x, anchor) ← toEndOwn b p
       let .call pt cq r := x.kind | throw "call: no call exit"
       let E := (← read).entry
@@ -1780,7 +1787,6 @@ def factsFor (C : NCtx) (s : NSt) (entry x : ℕ) (byK byU byQ : Std.HashMap ℕ
 /-- What a call's tests read of a callee (`Check.Sig`), and its index. -/
 structure GSig where
   j : ℕ
-  name : String
   nargs : ℕ
   nret : ℕ
   env : List (ℕ × Sym)
@@ -1799,10 +1805,10 @@ structure GOb where
   cuts : Array (List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ) × List (ℕ × List ℕ)) := #[]
 
 /-- What a call needs of callee `g` into the frame `fp[q]` (`Check.callOk`). -/
-def callTest (g : GSig) (f : String) (q : ℕ) (args : List ℕ) (nrets : ℕ) (ne : ℕ → ℕ → TM Bool)
+def callTest (g : GSig) (f : FnId) (q : ℕ) (args : List ℕ) (nrets : ℕ) (ne : ℕ → ℕ → TM Bool)
     (sel : Option (ℕ × ℕ)) (mem : List (ℕ × ℕ × ℕ)) (bnd : List (ℕ × ℕ)) (known : List (ℕ × ℕ × ℕ))
     (sems : List (ℕ × List ℕ)) : TM Bool :=
-  Tests.andT (pure (f == g.name && args.length == g.nargs && nrets == g.nret)) <| Tests.andT (Tests.storesOk q 2 args) <|
+  Tests.andT (pure (f == g.j && args.length == g.nargs && nrets == g.nret)) <| Tests.andT (Tests.storesOk q 2 args) <|
     Tests.andT (Tests.envStoresOk q g.env) <| Tests.andT (Tests.preOk mem bnd args g.pre) <|
     Tests.andT (pure (Check.memOk known args g.mem)) <|
     Tests.andT (Tests.semOk ne sel sems args g.sem) (pure (g.post.all fun p => 2 ≤ p.1 && p.1 < 2 + g.nargs + g.nret))
@@ -2201,7 +2207,7 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
         nst := s1
         match r with
         | some l => side := (side.push l.length) ++ l.toArray
-        | none => bad := bad.push s!"the callee's contract ({g.name})"
+        | none => bad := bad.push s!"the callee's contract ({fnName g.j})"
         if c.kind == 3 then
           for (cl, k) in Check.postBnd ((c.args ++ c.rets).map cell) g.post do pbs := pbs.push (c.pos, se c.blk, cl, k)
     | 6, some (.jump oc od of) =>
@@ -2217,7 +2223,7 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
         dd := g.j
         let S := a
         let args := c.args.map cell
-        let t : TM Bool := Tests.andT (pure (c.fn == g.name && args.length == g.nargs && g.nret == 0 &&
+        let t : TM Bool := Tests.andT (pure (c.fn == g.j && args.length == g.nargs && g.nret == 0 &&
             nretSelf == 0 && g.mem.isEmpty && ob.post.isEmpty && !F.fpOne)) <|
           Tests.andT (Tests.preOk mem bnd args g.pre) <| Tests.andT (Tests.semOk (Tests.neAt oc) none sems args g.sem) <|
           Tests.andT (Tests.tailArgsOk S 2 args) <|
@@ -2228,7 +2234,7 @@ def soundOf (F : GFacts) (f : CompiledFunction) (locs : List ℕ) (L : Lay) (st 
         nst := s1
         match r with
         | some l => side := (side.push l.length) ++ l.toArray
-        | none => bad := bad.push s!"the tail call's contract ({g.name})"
+        | none => bad := bad.push s!"the tail call's contract ({fnName g.j})"
     | 2, some (.jump oc t of) =>
       bb := if chained then done else c.jn
       let (r2, s1) := gpAt oc x (fun _ => true) nst
@@ -2982,8 +2988,8 @@ def factsOf (T : Tables) (f : CompiledFunction) (main : Bool) : GFacts := Id.run
     | _, _ => pure ()
   return ⟨T.pows, env, main, arms⟩
 
-/-- The callees of a core function, by name. -/
-partial def calleesOf : List Core.Stmt → List String
+/-- The callees of a core function, by index. -/
+partial def calleesOf : List Core.Stmt → List FnId
   | [] => []
   | s :: ss => (match s with
     | .call f _ _ => [f]
@@ -2995,7 +3001,7 @@ partial def calleesOf : List Core.Stmt → List String
 
 /-- The memory bounds a function's top-level calls need of their arguments, `(statement, value,
 offset, n)`: obligations its proof takes from the statements before the call. -/
-def knownOf (body : List Core.Stmt) (memOf : String → List (ℕ × ℕ × ℕ)) :
+def knownOf (body : List Core.Stmt) (memOf : FnId → List (ℕ × ℕ × ℕ)) :
     List (ℕ × ℕ × ℕ × ℕ) :=
   body.zipIdx.flatMap fun
     | (.call g args _, i) => (memOf g).filterMap fun (o, c, n) =>
@@ -3027,7 +3033,7 @@ def lqParams (name : String) : Option (ℕ × ℕ × ℕ × ℕ) :=
 /-- The loops a function's body calls at its top level (`callIf`). -/
 def loopsOf (body : List Core.Stmt) : List String :=
   body.filterMap fun
-    | .callIf _ g _ => if g.startsWith "__loop" then some g else none
+    | .callIf _ g _ => if (fnName g).startsWith "__loop" then some (fnName g) else none
     | _ => none
 
 /-- The tagged tuples of frame cells each function assumes in the semantic relations
@@ -3045,8 +3051,9 @@ def semTab (P : List Core.Fn) : Std.HashMap String (List (ℕ × List ℕ)) := I
   m := m.insert "verify_sub" [(0, [6])]
   m := m.insert "__loop4_main" [(0, [16])]
   for cf in P do
-    if let some (base, pd) := oqParams cf.name then
-      m := m.insert cf.name (if base == 1 then
+    let name := fnName cf.id
+    if let some (base, pd) := oqParams name then
+      m := m.insert name (if base == 1 then
           [(oqTag 3 0 pd, [8, 9, 10]), (oqTag 3 1 pd, [8, 9, 10]), (tagOdd, [10])]
         else [(oqTag 2 0 pd, [8, 9])])
       for g in loopsOf cf.body do
@@ -3054,20 +3061,20 @@ def semTab (P : List Core.Fn) : Std.HashMap String (List (ℕ × List ℕ)) := I
     -- `open_stacked`'s window table `tabs` (argument 10, cell 12), which its grinds read and its
     -- rate dispatch hands `level_positions` (argument 8, cell 10, its decodes'): `verify_sub` hands
     -- it on at its dispatch
-    if cf.name.startsWith "open_stacked__L" then
-      m := m.insert cf.name [(tagTabs, [12])]
-    if cf.name.startsWith "level_positions__L" then
-      m := m.insert cf.name [(tagTabs, [10])]
-    if let some (q, base, d, cd) := lqParams cf.name then
+    if name.startsWith "open_stacked__L" then
+      m := m.insert name [(tagTabs, [12])]
+    if name.startsWith "level_positions__L" then
+      m := m.insert name [(tagTabs, [10])]
+    if let some (q, base, d, cd) := lqParams name then
       let (n, odd) := if base == 1 then (q / 2, q % 2) else (q, 0)
-      m := m.insert cf.name [(lqTag n odd base d cd, [7])]
+      m := m.insert name [(lqTag n odd base d cd, [7])]
   return m
 
 /-- The semantic tuples a function learns from a top-level call, `(statement after it, value)`:
 the table `exponent_tables` returns. -/
 def semsOf (body : List Core.Stmt) : List (ℕ × ℕ) :=
   body.zipIdx.filterMap fun
-    | (.call "exponent_tables" [] [q], i) => some (i + 1, q.idx)
+    | (.call g [] [q], i) => if fnName g == "exponent_tables" then some (i + 1, q.idx) else none
     | _ => none
 
 /-- The statement after the first top-level atom naming value `v` first, its definition (`0` for a
@@ -3106,7 +3113,7 @@ def callObligations (semMap : Std.HashMap String (List (ℕ × List ℕ))) (body
   let mut lastCall := 0
   for (s, i) in body.zipIdx do
     let shared := match s with
-      | .dispatch _ (g :: fs) _ _ => fs.all fun f => semMap.getD f [] == semMap.getD g []
+      | .dispatch _ (g :: fs) _ _ => fs.all fun f => semMap.getD (fnName f) [] == semMap.getD (fnName g) []
       | _ => false
     if shared then
       prevDispatch := i + 1
@@ -3116,7 +3123,7 @@ def callObligations (semMap : Std.HashMap String (List (ℕ × List ℕ))) (body
         let mut tu : List (ℕ × List ℕ) := []
         let mut lo := prevDispatch
         for (g, e) in fs.zipIdx do
-          for (t, os) in (semMap.getD g []).filter (·.1 ≥ 2) do
+          for (t, os) in (semMap.getD (fnName g) []).filter (·.1 ≥ 2) do
             let vs := os.map fun o => (args.getD (o - 2) (.n 0)).idx
             if vs.any consts.contains then throw s!"statement {i}: a dispatch's tuple with a constant"
             tu := tu ++ [(Check.selTag t e, vs ++ [x.idx])]
@@ -3133,9 +3140,9 @@ def callObligations (semMap : Std.HashMap String (List (ℕ × List ℕ))) (body
       | .dispatch _ (g :: _) args _ => some (g, args)
       | _ => none) | continue
     if let .dispatch _ fs _ _ := s then
-      if fs.any (fun f => semMap.getD f [] != semMap.getD g []) then
+      if fs.any (fun f => semMap.getD (fnName f) [] != semMap.getD (fnName g) []) then
         throw s!"statement {i}: a dispatch's targets with different tuples"
-    let tus := (semMap.getD g []).filter (·.1 ≥ 2)
+    let tus := (semMap.getD (fnName g) []).filter (·.1 ≥ 2)
     if tus.isEmpty then continue
     let mut tu : List (ℕ × List ℕ) := []
     let mut lo := 0
@@ -3361,12 +3368,12 @@ def cutAtMark (segMap : Std.HashMap ℕ GSeg) (entry : ℕ)
 selectors and bounded call arguments, the arguments and guard of a call to a function with walk
 obligations (`walk`: `Check.neAt`, a conditional tag's constant), and the constants' cells and
 limbs. -/
-partial def laterNeeds (walk : String → Bool) (cellOf : Core.V → ℕ) :
+partial def laterNeeds (walk : FnId → Bool) (cellOf : Core.V → ℕ) :
     List Core.Stmt → List ℕ × List (ℕ × ℕ × ℕ)
   | [] => ([], [])
   | s :: ss =>
-    let preCells (g : String) (args : List Core.V) : List ℕ :=
-      (bounds g).1.filterMap fun (o, _) => (args[o - 2]?).map cellOf
+    let preCells (g : FnId) (args : List Core.V) : List ℕ :=
+      (bounds (fnName g)).1.filterMap fun (o, _) => (args[o - 2]?).map cellOf
     let (a, b) := laterNeeds walk cellOf ss
     let (a', b') : List ℕ × List (ℕ × ℕ × ℕ) := match s with
       | .atom (.frameAddr q _) => ([cellOf q], [])
@@ -3389,7 +3396,7 @@ three times `maxWin`), wherever the next window would grow past it. -/
 def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : Core.Fn) (locs : List ℕ)
     (marks : Array (ℕ × Pos × ℕ × Option (ℕ × ℕ × ℕ))) (spine : Array Exec.Atom)
     (uses : Array (ℕ × ℕ)) (segMap : Std.HashMap ℕ GSeg)
-    (pre : List (ℕ × ℕ)) (walk : String → Bool)
+    (pre : List (ℕ × ℕ)) (walk : FnId → Bool)
     (forced0 : List (ℕ × ℕ × List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ) × List (ℕ × List ℕ)))
     (entered : Array (ℕ × List ℕ)) :
     Except String (List CutG) := do
@@ -3509,7 +3516,7 @@ def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : Core.Fn) 
         | _ => false).bind fun d => if d < idx then some (cellOf (.n v), 2) else none
     -- the bounds earlier top-level calls return (`bounds`' after), handed on as bounds
     let posts := (cf.body.take idx).flatMap fun
-      | .call g args rets => ((bounds g).2.1).filterMap fun (o, n) =>
+      | .call g args rets => ((bounds (fnName g)).2.1).filterMap fun (o, n) =>
           ((args ++ rets)[o - 2]?).map fun v => (cellOf v, n)
       | _ => []
     -- a chained `match` is entered at its arms, the selector's cell its scrutinee's
@@ -3564,8 +3571,8 @@ def forcedOf (semMap : Std.HashMap String (List (ℕ × List ℕ))) (cf : Core.F
     Except String (List (ℕ × ℕ × List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ) × List (ℕ × List ℕ))) := do
   let none3 : List (ℕ × ℕ × ℕ) := []
   let noneS : List (ℕ × List ℕ) := []
-  let walkFn := (semMap.getD cf.name []).any (·.1 ≥ 2)
-  return (knownOf cf.body (fun g => (bounds g).2.2.1)).map (fun (i, v, c, n) =>
+  let walkFn := (semMap.getD (fnName cf.id) []).any (·.1 ≥ 2)
+  return (knownOf cf.body (fun g => (bounds (fnName g)).2.2.1)).map (fun (i, v, c, n) =>
       (i, i, [(cell v, c, n)], none3, noneS)) ++
     (semsOf cf.body).map (fun (i, q) => (i, i, none3, none3, [(0, [cell q])])) ++
     (← callObligations semMap cf.body cell).map (fun (i, lo, tu) =>
@@ -3581,7 +3588,7 @@ def oblFnsOf (semMap : Std.HashMap String (List (ℕ × List ℕ))) (P : List Co
     | _ => none
 
 /-- The certificate of function `j`, its windows `coarse` or not (`planCuts`). -/
-def certOf (coarse : Bool) (T : Tables) (fns : Array CompiledFunction) (index : Std.HashMap String ℕ)
+def certOf (coarse : Bool) (T : Tables) (fns : Array CompiledFunction)
     (semMap : Std.HashMap String (List (ℕ × List ℕ))) (j : ℕ) (cf : Core.Fn) : Except String (String × List ℕ × ℕ × List ℕ × Array GSeg ×
       (Array ℕ × Array ℕ × Array ℕ × Array (List (ℕ × ℕ × ℕ)) ×
         Array (List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ) × List (ℕ × List ℕ))) × List (ℕ × List (ℕ × Sym) × ℕ) ×
@@ -3591,14 +3598,14 @@ def certOf (coarse : Bool) (T : Tables) (fns : Array CompiledFunction) (index : 
   let F := factsOf T f main
   let segs := execG F f 0 f.instructionCount (F.env.foldl (fun m (o, s) => m.insert o s) {})
   let (locs, nr, marks, spine, uses, entered) ← (inferLocs segs f cf main).mapError (s!"{f.name}: " ++ ·)
-  let callees := ((calleesOf cf.body).filterMap index.get?).eraseDups.mergeSort
+  let callees := (calleesOf cf.body).eraseDups.mergeSort
   let (pre, post, mem, _) := bounds f.name
   let locA := locs.toArray
   let cell (v : ℕ) : ℕ := locA.getD v 0
   let forced ← (forcedOf semMap cf cell).mapError (s!"{f.name}: " ++ ·)
   let segMap := segs.foldl (fun m s => m.insert s.start s) ({} : Std.HashMap ℕ GSeg)
   let cuts ← planCuts coarse F f cf locs marks spine uses segMap pre
-    (fun g => (semMap.getD g []).any (·.1 ≥ 2)) forced entered
+    (fun g => (semMap.getD (fnName g) []).any (·.1 ≥ 2)) forced entered
   let cutT := listText (cuts.map fun c =>
     s!"⟨{c.J}, {listLines "        " (c.env.map fun (o, s) => s!"({o}, {symText s})")}, {c.start},\n      " ++
     s!"{listLines "        " (c.facts.map fun (k, a) => s!"({k}, {atomText a})")},\n      " ++
@@ -3704,7 +3711,7 @@ noncomputable def cert{j} : Check.Cert where
   cuts := {cutT}
   ends := {listText (cuts.map (toString ·.b))}
   entered := {listText (entW.map fun (i, sel, succ) => s!"({i}, {sel}, {armsRef succ})")}
-" ++ sigMark ++ s!"⟨\"{cf.name}\", {f.entryPc}, {cf.params.length}, {nr}, {envT}, {listText (pre.map pairText)},
+" ++ sigMark ++ s!"⟨{j}, {f.entryPc}, {cf.params.length}, {nr}, {envT}, {listText (pre.map pairText)},
     {listText (post.map pairText)}, {listText (mem.map tripText)}, {listText ((semMap.getD f.name []).map tagText)}⟩
 " ++ sigMark ++ ",".intercalate (callees.map toString)
 
@@ -3715,7 +3722,7 @@ def sigsOf (T : Tables) (fns : Array CompiledFunction) (P : List Core.Fn)
   P.zipIdx.foldl (fun m (cf, i) =>
     let f := fns[i + 1]!
     let (pre, post, mem, _) := bounds f.name
-    m.insert f.entryPc ⟨i + 1, cf.name, cf.params.length, (LayoutGen.retLen cf.body).getD 0, (factsOf T f (i == 0)).env,
+    m.insert f.entryPc ⟨i + 1, cf.params.length, (LayoutGen.retLen cf.body).getD 0, (factsOf T f (i == 0)).env,
       pre, post, mem, semMap.getD f.name []⟩) {}
 
 /-- What function `f`'s tests read of its certificate, its cuts' obligations `obs`. -/
@@ -3758,8 +3765,8 @@ partial def firsts (cell : Core.V → ℕ) (m : Std.HashMap ℕ (String × List 
   ss.foldl (fun m s =>
     let sig : String × List ℕ × String := match s with
       | .atom a => atomSig cell a
-      | .call f args rets => ("call " ++ f, (args ++ rets).map cell, "")
-      | .callIf _ f args => ("callIf " ++ f, args.map cell, "")
+      | .call f args rets => (s!"call {f}", (args ++ rets).map cell, "")
+      | .callIf _ f args => (s!"callIf {f}", args.map cell, "")
       | .dispatch _ fs args rets => ("dispatch " ++ toString fs.length, (args ++ rets).map cell, "")
       | .ite c _ _ => ("ite", [cell c], "")
       | .match_ x _ => ("match", [cell x], "")
@@ -3825,7 +3832,7 @@ structure Ctx where
 def tailArgsOf (cf : Core.Fn) : List ℕ :=
   match cf.body.reverse with
   | .ret [] :: .callIf _ g args :: rpre =>
-    if g == cf.name && Core.Stmt.noRetList rpre.reverse then args.map (·.idx) else []
+    if g == cf.id && Core.Stmt.noRetList rpre.reverse then args.map (·.idx) else []
   | _ => []
 
 /-- A value's cell in the frame, or the next frame's cell of the tail call's `k`-th argument
@@ -5519,9 +5526,9 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     let dir := s!"P{k}"
     -- the entry by its stable name (`CoreMode/GlueE/`'s `Fn.«k».entry`, the glue), not as a number
     let sigText (j : ℕ) : String :=
-      let lit := s!"⟨\"{fns[j]!.name}\", {fns[j]!.entryPc}, "
+      let lit := s!"⟨{j}, {fns[j]!.entryPc}, "
       if I[j]!.sig.startsWith lit then
-        s!"⟨\"{fns[j]!.name}\", Fn.«{I[j]!.key}».entry, " ++ (I[j]!.sig.drop lit.length).toString
+        s!"⟨{j}, Fn.«{I[j]!.key}».entry, " ++ (I[j]!.sig.drop lit.length).toString
       else I[j]!.sig
     some (packPath dir "Sig", packHeader dir "Sig" s!"What a caller knows of compiled functions {names js}." ++
       "public import LeanVM.Guest.Check\n" ++
@@ -5532,7 +5539,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       String.join (js.map fun j =>
         let k := I[j]!.key
         s!"namespace {fnNs k}\n\n@[expose] public section\n\n" ++
-        s!"/-- `{fns[j]!.name}`: name, entry, arguments, return words, entry environment, bounds, memory and\n" ++
+        s!"/-- `{fns[j]!.name}`: index, entry, arguments, return words, entry environment, bounds, memory and\n" ++
         s!"semantic relations it assumes. -/\ndef sig : Check.Sig :=\n  {sigText j}\nend\nend {fnNs k}\n\n"))
   let powFiles := (chunksOf powsPerFile (List.range nPow)).map fun (is, c) =>
     (powName (c / powsPerFile), checkedHeader (powName (c / powsPerFile)) "The kernel's checks of subtrees of the powers of `g`." ++
@@ -6270,13 +6277,13 @@ structure Ctx where
   /-- A value's cell and selector index `+ 1`. -/
   cell : ℕ → ℕ
   sid : ℕ → ℕ
-  name : String
+  name : FnId
   nargs : ℕ
   fs : ℕ
   entry : ℕ
   pd : PlumbD
   jt : Std.HashMap ℕ ℕ
-  callee : ℕ → Option (String × ℕ)
+  callee : ℕ → Option (FnId × ℕ)
   chainRow : ℕ → ℕ
 
 abbrev M := Except String
@@ -6303,7 +6310,7 @@ def site (X : Ctx) (args rets : List Core.V) (q r t : ℕ) : M Unit := do
     unless q' == q && r' == r && t' == t do throw s!"site {(q', r', t')}, the code's {(q, r, t)}"
   | none => throw "no site"
 
-def callee (X : Ctx) (f : String) (na e : ℕ) : M Unit := do
+def callee (X : Ctx) (f : FnId) (na e : ℕ) : M Unit := do
   match X.callee e with
   | some (g, n) => unless g == f && n == na do throw s!"callee at {e} is {g}/{n}, not {f}/{na}"
   | none => throw s!"no callee at {e}"
@@ -6595,7 +6602,7 @@ structure Out where
 cells `statL`, its segments and its layout's walk `ws`. -/
 def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap ℕ (List ℕ)) (j : ℕ) (cf : Core.Fn)
     (fsz : ℕ) (locs : List ℕ) (statL : List (ℕ × Cpl.PC)) (segs : Array GSeg) (lay : LayoutGen.Lay) (ws : LayoutGen.WS)
-    (acs : List (ℕ × List (List ℕ))) (pd : PlumbD) (jt : Std.HashMap ℕ ℕ) (calleeOf : Std.HashMap ℕ (String × ℕ)) :
+    (acs : List (ℕ × List (List ℕ))) (pd : PlumbD) (jt : Std.HashMap ℕ ℕ) (calleeOf : Std.HashMap ℕ (FnId × ℕ)) :
     Except String Out := do
   let f := fns[j]!
   let main := j == 1
@@ -6853,7 +6860,7 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
   let vcT := vcDefs ++ s!"/-- `{f.name}`: its value table (`B2C.Cplc.vlane`). -/\nnoncomputable def cplcVc : List (List ℕ) :=\n  " ++
     s!"[{", ".intercalate ((List.range nGrp).map fun g => s!"cplcVc_{g}")}]\n\n"
   let X : Sim.Ctx := ⟨fun i => segRows.getD i 0, fun i => ctlRow.getD i 0, fun b => (ws.blocks[b]?.map (·.hi)).getD 0,
-    Sim.cOf (List.replicate 6 (2 ^ 23)), acs, main, (locA.getD · 0), (sidOf.getD · 0), cf.name, cf.params.length, fsz,
+    Sim.cOf (List.replicate 6 (2 ^ 23)), acs, main, (locA.getD · 0), (sidOf.getD · 0), cf.id, cf.params.length, fsz,
     f.entryPc, pd, jt, calleeOf.get?, (chainRow.getD · 0)⟩
   let bounds ← match Sim.run X cf.body ends.toList segRows.size with
     | .ok b => pure b
@@ -6918,8 +6925,6 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
     | none => false
   let fns := Data.functions.toArray
   let T := tables Data.functions
-  let index := (fns.toList.zipIdx.map fun (f, j) => (f.name, j)).foldl
-    (fun m (n, j) => if m.contains n then m else m.insert n j) ({} : Std.HashMap String ℕ)
   let semMap := semTab P
   let sigs := sigsOf T fns P semMap
   let mut certs : Array String := #[]
@@ -6929,8 +6934,8 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
   let selfByEntry : Std.HashMap ℕ (List ℕ) := (fns.toList.drop 1).foldl (fun m f =>
     m.insert f.entryPc ((factsOf T f false).env.map (·.1))) {}
   let jtab := jumpTable fns[0]!
-  let calleeOf : Std.HashMap ℕ (String × ℕ) :=
-    P.zipIdx.foldl (fun m (cf, i) => m.insert fns[i + 1]!.entryPc (cf.name, cf.params.length)) {}
+  let calleeOf : Std.HashMap ℕ (FnId × ℕ) :=
+    P.foldl (fun m cf => m.insert fns[cf.id]!.entryPc (cf.id, cf.params.length)) {}
   let expTable : Std.HashMap ℕ ℕ := logTable.fold (fun m k e => m.insert e k) {}
   let mut shares : Array (ℕ × ShareX.Out) := #[]
   let mut armRows : Array (Array (ℕ × List (List ℕ))) := #[#[]]
@@ -6958,10 +6963,10 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
     -- `verify_sub`, whose windows `Sound`'s obligations name
     let attempt (coarse : Bool) := do
       let (c, sizes, fsz, locs, segs, (starts, los, _, insW, obs), _, _) ←
-        certOf coarse T fns index semMap (i + 1) cf
+        certOf coarse T fns semMap (i + 1) cf
       let (pt, statL, _, _, acs, ent, pd) ← if kOnly then pure default else
         plumbOfFn T fns selfByEntry expTable armed (i + 1) cf locs segs fsz
-      let sh ← if kOnly then pure none else some <$> ShareX.tabs cf.name cf locs.toArray statL
+      let sh ← if kOnly then pure none else some <$> ShareX.tabs (fnName cf.id) cf locs.toArray statL
       let nw := starts.size
       let sp := (List.range nw).filterMap fun w =>
         let a := starts[w]!
@@ -6970,7 +6975,7 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
         | [] => none
         | gs => some (w, gs)
       pure (c, sizes, fsz, locs, segs, starts, pt, acs, sh, sp, ent, statL, pd, obs)
-    let r : FnCert ← if h : i < pre.size then pure pre[i] else if i + 1 == 1 || cf.name == vsName then attempt true
+    let r : FnCert ← if h : i < pre.size then pure pre[i] else if i + 1 == 1 || fnName cf.id == vsName then attempt true
       else match attempt false with
         | .ok r => pure r
         | .error _ => attempt true
@@ -6982,12 +6987,12 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
     let (lay, ws) ← LayoutGen.layoutWith fns[j]! cf segs
     let o ← if !keepC j then pure none else do
       let o ← CplcGen.gen T fns selfByEntry j cf fsz locs statL segs lay ws acs.toList pd jtab calleeOf
-      unless o.fails.isEmpty do throw s!"{cf.name}: {o.fails.size} offsets unjustified: {o.fails.toList.take 4}"
+      unless o.fails.isEmpty do throw s!"{fnName cf.id}: {o.fails.size} offsets unjustified: {o.fails.toList.take 4}"
       pure (some o)
     let loc ← if !keep j then pure none else do
       let t ← LayoutGen.soundOf (factsOf T fns[j]! (i == 0)) fns[j]! locs lay ws cf (starts.toList.drop 1)
         sigs.get? (obOf fns[j]! semMap obs) T.jt.get?
-      unless t.misses.isEmpty do throw s!"{cf.name}: no witness for {t.misses.toList.take 4}"
+      unless t.misses.isEmpty do throw s!"{fnName cf.id}: no witness for {t.misses.toList.take 4}"
       let lc ← LayoutGen.lcertText fns[j]! locs lay ws t "layout"
       let (cls, cws) ← LayoutGen.colLanes fns[j]! lay ws t
       pure (some ((lc, LayoutGen.localParts cf ws lay LayoutGen.localCode LayoutGen.localBody), (cls, cws, locs.toArray),
@@ -7005,7 +7010,7 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
   for (i, t) in tasks do
     results := results.set! i (some t.get)
   for (cf, i) in P.zipIdx do
-    let some res := results[i]! | throw s!"{cf.name}: no result"
+    let some res := results[i]! | throw s!"{fnName cf.id}: no result"
     let (r, layText, o, lc) ← res
     cache := cache.push r
     let (c, sizes, fsz, _, _, starts, pt, acs, sh, sp, ent, _, _, _) := r
@@ -7025,7 +7030,7 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
     locals := locals.push loc
     colAtoms := colAtoms.push col
     shapes := shapes.push shape
-    if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, cf.name, starts.size)
+    if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, fnName cf.id, starts.size)
     for (w, gs) in sp do splits := splits.insert (i + 1, w) gs
     armRows := armRows.push acs
     plumbs := plumbs.push pt
@@ -7043,7 +7048,7 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
   for (c, i) in certs.zipIdx do
     let j := i + 1
     let key := keys.getD j ""
-    if key.isEmpty then throw s!"{fns[j]!.name}: no stable name in Data/Names.lean"
+    if key.isEmpty then throw s!"{fns[j]!.name}: no stable name in Data/NameStrings.lean"
     let parts := c.splitOn certMark
     let cells := parts.getD 0 ""
     let rest := (parts.getD 1 "").splitOn sigMark
@@ -7692,14 +7697,12 @@ def main (args : List String) : IO UInt32 := do
   if args.head? == some "--local" then
     let fns := Data.functions.toArray
     let T := tables Data.functions
-    let index := (fns.toList.zipIdx.map fun (f, j) => (f.name, j)).foldl
-      (fun m (n, j) => if m.contains n then m else m.insert n j) ({} : Std.HashMap String ℕ)
     let semMap := semTab P
     let j := (args[1]?).map String.toNat! |>.getD 0
     let cf := P[j - 1]!
-    let r := match certOf false T fns index semMap j cf with
+    let r := match certOf false T fns semMap j cf with
       | .ok r => Except.ok r
-      | .error _ => certOf true T fns index semMap j cf
+      | .error _ => certOf true T fns semMap j cf
     match r >>= fun (_, _, _, locs, segs, (ws, _, _, _, obs), _, _) => do
         let (L, st) ← LayoutGen.layoutWith fns[j]! cf segs
         let t ← LayoutGen.soundOf (factsOf T fns[j]! (j == 1)) fns[j]! locs L st cf (ws.toList.drop 1)
@@ -7727,8 +7730,6 @@ def main (args : List String) : IO UInt32 := do
   if args.head? == some "--tables" then
     let fns := Data.functions.toArray
     let T := tables Data.functions
-    let index := (fns.toList.zipIdx.map fun (f, j) => (f.name, j)).foldl
-      (fun m (n, j) => if m.contains n then m else m.insert n j) ({} : Std.HashMap String ℕ)
     let semMap := semTab P
     let only := (args[1]?).map String.toNat!
     let sigs := sigsOf T fns P semMap
@@ -7736,17 +7737,17 @@ def main (args : List String) : IO UInt32 := do
     let mut tot2 := 0
     for (cf, i) in P.zipIdx do
       if only.isSome && only != some (i + 1) then continue
-      let r := match certOf false T fns index semMap (i + 1) cf with
+      let r := match certOf false T fns semMap (i + 1) cf with
         | .ok r => Except.ok r
-        | .error _ => certOf true T fns index semMap (i + 1) cf
+        | .error _ => certOf true T fns semMap (i + 1) cf
       match r with
-      | .error e => IO.println s!"{i + 1} {cf.name}: {e}"
+      | .error e => IO.println s!"{i + 1} {fnName cf.id}: {e}"
       | .ok (_, _, _, locs, segs, (ws, _, _, _, obs), _, _) =>
         match LayoutGen.layoutWith fns[i + 1]! cf segs >>= fun (L, st) =>
             (LayoutGen.soundOf (factsOf T fns[i + 1]! (i == 0)) fns[i + 1]! locs L st cf (ws.toList.drop 1)
               sigs.get? (obOf fns[i + 1]! semMap obs) T.jt.get?).map
               fun t => (L, t) with
-        | .error e => IO.println s!"{i + 1} {cf.name}: {e}"
+        | .error e => IO.println s!"{i + 1} {fnName cf.id}: {e}"
         | .ok (L, t) =>
           tot2 := tot2 + t.nodes.size
           tot := (tot.1 + 1, tot.2.1, tot.2.2.1 + t.atoms.size, tot.2.2.2.1 + t.ctls.size,
@@ -7756,29 +7757,27 @@ def main (args : List String) : IO UInt32 := do
               let b := (r >>> 4) % (1 <<< 16)
               let x := (r >>> 20) % (1 <<< 20)
               let ce := (L.blocks.getD b default).2.2.2.1
-              if x + 1 != ce then IO.println s!"RETMID {i + 1} {cf.name}: ret at {x}, block {b} ends at {ce}"
+              if x + 1 != ce then IO.println s!"RETMID {i + 1} {fnName cf.id}: ret at {x}, block {b} ends at {ce}"
           if only.isSome || !t.misses.isEmpty then
-            IO.println s!"{i + 1} {cf.name}: {L.blocks.size} blocks, {t.atoms.size} atoms, {t.ctls.size} controls, {t.misses.size} misses {t.misses.toList.take 6}"
+            IO.println s!"{i + 1} {fnName cf.id}: {L.blocks.size} blocks, {t.atoms.size} atoms, {t.ctls.size} controls, {t.misses.size} misses {t.misses.toList.take 6}"
     IO.println s!"{tot.1} functions, {tot.2.2.1} atoms, {tot.2.2.2.1} controls, {tot.2.2.2.2} misses, {tot2} nodes"
     return 0
   if args.head? == some "--windows" then
     let fns := Data.functions.toArray
     let T := tables Data.functions
-    let index := (fns.toList.zipIdx.map fun (f, j) => (f.name, j)).foldl
-      (fun m (n, j) => if m.contains n then m else m.insert n j) ({} : Std.HashMap String ℕ)
     let semMap := semTab P
     let only := (args[1]?).map String.toNat!
     for (cf, i) in P.zipIdx do
       if only.isSome && only != some (i + 1) then continue
-      let r1 := certOf false T fns index semMap (i + 1) cf
-      match r1, (match r1 with | .ok r => Except.ok r | .error _ => certOf true T fns index semMap (i + 1) cf) with
+      let r1 := certOf false T fns semMap (i + 1) cf
+      match r1, (match r1 with | .ok r => Except.ok r | .error _ => certOf true T fns semMap (i + 1) cf) with
       | _, .ok (_, sizes, _, _, _, (ws, _), _, entW) =>
-        if only.isSome then IO.println s!"{i + 1} {cf.name}: {sizes.zip ws.toList}, entered {entW.map (·.1)}"
-      | .error e1, .error e => IO.println s!"{i + 1} {cf.name}: {e1} / coarse: {e}"
+        if only.isSome then IO.println s!"{i + 1} {fnName cf.id}: {sizes.zip ws.toList}, entered {entW.map (·.1)}"
+      | .error e1, .error e => IO.println s!"{i + 1} {fnName cf.id}: {e1} / coarse: {e}"
       | .ok _, .error _ => pure ()
     return 0
-  -- each compiled function's stable name (`Data.Names`, `I.«s»`: its core index)
-  let names ← IO.FS.readFile (dataDir / "Names.lean")
+  -- each compiled function's stable name (`Data.NameStrings`, `I.«s»`: its core index)
+  let names ← IO.FS.readFile (dataDir / "NameStrings.lean")
   let mut keys : Array String := Array.replicate (P.length + 1) ""
   let mut inI := false
   for l in names.splitOn "\n" do
@@ -7800,9 +7799,9 @@ def main (args : List String) : IO UInt32 := do
             if l.startsWith "namespace LeanVM.Guest.Fn.«" then
               cores := cores.insert ((l.drop 27).takeWhile (· != '»')).toString s!"{pre}.«{d.fileName}».Core"
   -- the names of `armedKeys`' functions
-  let armed := armedKeys.filterMap fun k => (keys.toList.zipIdx.find? (·.1 == k)).bind fun (_, j) => P[j - 1]?.map (·.name)
+  let armed := armedKeys.filterMap fun k => (keys.toList.zipIdx.find? (·.1 == k)).bind fun (_, j) => P[j - 1]?.map (fnName ·.id)
   unless armed.length == armedKeys.length do
-    IO.eprintln s!"{armedKeys} not all in {dataDir / "Names.lean"}"
+    IO.eprintln s!"{armedKeys} not all in {dataDir / "NameStrings.lean"}"
     return 1
   -- One set of files, written or checked (`--check`): without `emitted`, all but the local soundness checks
   -- (`localFamily`); with it, those of the functions the verified emitter does not cover. Its code, and every

@@ -10,6 +10,8 @@ module
 
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Bits.MeaningP
+public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Common.Spec
 
 /-!
 # Messages and challenge runs (TRIAGE G, `opening_message`, `squeeze_point_from`)
@@ -62,16 +64,6 @@ def MeaningOpeningMessage (n nonce : ℕ) (rd : Reader) : List E → List E → 
 /-- The deployed messages: `(n, nonce)` of every `opening_message__L{n}_L{nonce}`. -/
 def omDeployed : List (ℕ × ℕ) := [(1, 1), (6, 1), (8, 1), (12, 1), (20, 1), (36, 1)]
 
-/-- `opening_message__L{n}_L{nonce}`. -/
-def omName : ℕ × ℕ → String
-  | (1, 1) => "opening_message__L1_L1"
-  | (6, 1) => "opening_message__L6_L1"
-  | (8, 1) => "opening_message__L8_L1"
-  | (12, 1) => "opening_message__L12_L1"
-  | (20, 1) => "opening_message__L20_L1"
-  | (36, 1) => "opening_message__L36_L1"
-  | _ => "opening_message"
-
 /-- `P`'s relation at `opening_message__L{n}_L{nonce}` is its meaning, for every deployed
 message. -/
 def opening_message_SpecP (P : Program) : Prop :=
@@ -91,10 +83,6 @@ def MeaningSqueezePointFrom (n : ℕ) (rd : Reader) : List E → List E → Prop
 
 /-- The deployed `squeeze_point_from__L{n}`. -/
 def spfDeployed : List ℕ := (List.range 25).map (· + 6)
-
-/-- `squeeze_point_from__L{n}`, from `n = 6`. -/
-def spfName (n : ℕ) : String :=
-  ["squeeze_point_from__L6", "squeeze_point_from__L7", "squeeze_point_from__L8", "squeeze_point_from__L9", "squeeze_point_from__L10", "squeeze_point_from__L11", "squeeze_point_from__L12", "squeeze_point_from__L13", "squeeze_point_from__L14", "squeeze_point_from__L15", "squeeze_point_from__L16", "squeeze_point_from__L17", "squeeze_point_from__L18", "squeeze_point_from__L19", "squeeze_point_from__L20", "squeeze_point_from__L21", "squeeze_point_from__L22", "squeeze_point_from__L23", "squeeze_point_from__L24", "squeeze_point_from__L25", "squeeze_point_from__L26", "squeeze_point_from__L27", "squeeze_point_from__L28", "squeeze_point_from__L29", "squeeze_point_from__L30"].getD (n - 6) ""
 
 /-- `P`'s relation at `squeeze_point_from__L{n}` is its meaning, for every deployed `n`. -/
 def squeeze_point_from_SpecP (P : Program) : Prop :=

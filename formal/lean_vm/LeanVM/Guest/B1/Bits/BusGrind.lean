@@ -13,6 +13,7 @@ import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«bus_grind_check__L»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `bus_grind_check`
@@ -37,9 +38,9 @@ open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 /-- The deployed `bus_grind_check__L{d}`. -/
 def busGrindDeployed : List ℕ := List.range 14
 
-/-- `bus_grind_check__L{d}` (a table: `toString`'s body is not exposed to a `module`'s kernel). -/
-def busGrindName (d : ℕ) : String :=
-  ["bus_grind_check__L0", "bus_grind_check__L1", "bus_grind_check__L2", "bus_grind_check__L3", "bus_grind_check__L4", "bus_grind_check__L5", "bus_grind_check__L6", "bus_grind_check__L7", "bus_grind_check__L8", "bus_grind_check__L9", "bus_grind_check__L10", "bus_grind_check__L11", "bus_grind_check__L12", "bus_grind_check__L13"].getD d ""
+/-- `bus_grind_check__L{d}`. -/
+def busGrindName (d : ℕ) : FnId :=
+  [fn_idx% «bus_grind_check__L0», fn_idx% «bus_grind_check__L1», fn_idx% «bus_grind_check__L2», fn_idx% «bus_grind_check__L3», fn_idx% «bus_grind_check__L4», fn_idx% «bus_grind_check__L5», fn_idx% «bus_grind_check__L6», fn_idx% «bus_grind_check__L7», fn_idx% «bus_grind_check__L8», fn_idx% «bus_grind_check__L9», fn_idx% «bus_grind_check__L10», fn_idx% «bus_grind_check__L11», fn_idx% «bus_grind_check__L12», fn_idx% «bus_grind_check__L13»].getD d 0
 
 /-- `BUS_MIN_MU`: the least push depth of an execution of the guest's bytecode, where the bus
 grind's arms start (`placeholders.rs`). -/

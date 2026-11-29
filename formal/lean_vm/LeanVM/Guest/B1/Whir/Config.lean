@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Whir.MatPlan
 public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.B1.Common.Spec
 
 /-!
 # The `LIG_*` tables and a size's configuration (TRIAGE G #42)
@@ -159,23 +160,6 @@ def vanishVal (i : Nat) : Nat := lig Data.arr_VANISH_BY_COLS i
 
 /-- The vanishing inverse `VANISH_INVS_BY_COLS[i]`. -/
 def vanishInv (i : Nat) : Nat := lig Data.arr_VANISH_INVS_BY_COLS i
-
-/-! ## Names -/
-
-/-- A decimal digit's character. -/
-def digitLit : Nat → Char
-  | 0 => '0' | 1 => '1' | 2 => '2' | 3 => '3' | 4 => '4' | 5 => '5' | 6 => '6' | 7 => '7'
-  | 8 => '8' | _ => '9'
-
-/-- The decimal digits of `n`, at most `fuel` of them. -/
-def natStrAux : Nat → Nat → String
-  | 0, _ => ""
-  | f + 1, n => if n < 10 then String.singleton (digitLit n)
-      else natStrAux f (n / 10) ++ String.singleton (digitLit (n % 10))
-
-/-- `toString n`, by a definition the kernel evaluates (`toString` on `Nat` is not exposed to
-importing modules); `natStr_eq` proves them equal. -/
-def natStr (n : Nat) : String := natStrAux (n + 1) n
 
 end
 end LeanVM.Guest.B1.Whir

@@ -30,7 +30,7 @@ open LeanVM.Guest.Exec (Trie)
 
 /-- `X` with its tries `loc`, `stat`, `sites`, `arms` and `ents` replaced. -/
 def AlignCtx.withTries (X : AlignCtx) (loc : Trie ℕ) (stat : Trie B2C.PC) (sites : Trie B2C.Site)
-    (arms : Trie (ℕ × ℕ)) (ents : Trie String) : AlignCtx :=
+    (arms : Trie (ℕ × ℕ)) (ents : Trie FnId) : AlignCtx :=
   { X with loc, stat, sites, arms, ents }
 
 end
@@ -39,7 +39,7 @@ public section
 
 /-- **A context with its tries stated**: equal to `X` when each stated trie is `X`'s. -/
 theorem AlignCtx.eq_withTries {X : AlignCtx} {loc : Trie ℕ} {stat : Trie B2C.PC} {sites : Trie B2C.Site}
-    {arms : Trie (ℕ × ℕ)} {ents : Trie String} (h1 : X.loc = loc) (h2 : X.stat = stat) (h3 : X.sites = sites)
+    {arms : Trie (ℕ × ℕ)} {ents : Trie FnId} (h1 : X.loc = loc) (h2 : X.stat = stat) (h3 : X.sites = sites)
     (h4 : X.arms = arms) (h5 : X.ents = ents) : X = X.withTries loc stat sites arms ents := by
   subst h1 h2 h3 h4 h5; rfl
 

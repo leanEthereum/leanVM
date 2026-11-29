@@ -40,25 +40,25 @@ open LeanVM.Guest.B1
 @[expose] public section
 
 /-- `gkr_layers__L{o}`. -/
-def glcLsN : ℕ → String
-  | 0 => name% «gkr_layers__L0»
-  | _ => name% «gkr_layers__L1»
+def glcLsN : ℕ → FnId
+  | 0 => fn_idx% «gkr_layers__L0»
+  | _ => fn_idx% «gkr_layers__L1»
 
 /-- `gkr_layers__L{o}`'s loop. -/
-def glcLsLN : ℕ → String
-  | 0 => name% «gkr_layers__L0_loop0»
-  | _ => name% «gkr_layers__L1_loop0»
+def glcLsLN : ℕ → FnId
+  | 0 => fn_idx% «gkr_layers__L0_loop0»
+  | _ => fn_idx% «gkr_layers__L1_loop0»
 
 /-- `gkr_last_layers__L{r}_L{o}`. -/
-def glcLastN : ℕ → ℕ → String
-  | 0, 0 => name% «gkr_last_layers__L0_L0»
-  | 0, _ => name% «gkr_last_layers__L0_L1»
-  | 1, 0 => name% «gkr_last_layers__L1_L0»
-  | 1, _ => name% «gkr_last_layers__L1_L1»
-  | 2, 0 => name% «gkr_last_layers__L2_L0»
-  | 2, _ => name% «gkr_last_layers__L2_L1»
-  | _, 0 => name% «gkr_last_layers__L3_L0»
-  | _, _ => name% «gkr_last_layers__L3_L1»
+def glcLastN : ℕ → ℕ → FnId
+  | 0, 0 => fn_idx% «gkr_last_layers__L0_L0»
+  | 0, _ => fn_idx% «gkr_last_layers__L0_L1»
+  | 1, 0 => fn_idx% «gkr_last_layers__L1_L0»
+  | 1, _ => fn_idx% «gkr_last_layers__L1_L1»
+  | 2, 0 => fn_idx% «gkr_last_layers__L2_L0»
+  | 2, _ => fn_idx% «gkr_last_layers__L2_L1»
+  | _, 0 => fn_idx% «gkr_last_layers__L3_L0»
+  | _, _ => fn_idx% «gkr_last_layers__L3_L1»
 
 /-! ## The chain of layer calls -/
 
@@ -102,12 +102,12 @@ def glcLsBody (o : ℕ) : List Stmt :=
 
 def glcPar9 : List V := (List.range 9).map V.n
 
-noncomputable def glcFnCheck (f : String) (b : List Stmt) : Bool :=
+noncomputable def glcFnCheck (f : FnId) (b : List Stmt) : Bool :=
   match coreProgram.find? f with
   | some fn => decide (fn.params = glcPar9) && stmtsEqb fn.body b
   | none => false
 
-theorem glcFnCheck_sound {f : String} {b : List Stmt} (h : glcFnCheck f b = true) :
+theorem glcFnCheck_sound {f : FnId} {b : List Stmt} (h : glcFnCheck f b = true) :
     ∃ fn : Fn, coreProgram.find? f = some fn ∧ fn.params = glcPar9 ∧ fn.body = b := by
   unfold glcFnCheck at h
   split at h
@@ -137,13 +137,13 @@ def glcLastIdx : ℕ → ℕ → ℕ
   | _, 0 => idx% «gkr_last_layers__L3_L0»
   | _, _ => idx% «gkr_last_layers__L3_L1»
 
-/-- `glcFnCheck` at function `j`, found by its index (`coreProgram.find?` compares every name on the way). -/
-noncomputable def glcFnCheckAt (j : ℕ) (f : String) (b : List Stmt) : Bool :=
+/-- `glcFnCheck` at function `j`, read at its position (`coreProgram.find?` scans the ids before it). -/
+noncomputable def glcFnCheckAt (j : ℕ) (f : FnId) (b : List Stmt) : Bool :=
   match coreProgram[j]? with
-  | some fn => fn.name == f && decide (fn.params = glcPar9) && stmtsEqb fn.body b
+  | some fn => fn.id == f && decide (fn.params = glcPar9) && stmtsEqb fn.body b
   | none => false
 
-theorem glcFnCheck_of_at {j : ℕ} {f : String} {b : List Stmt} (h : glcFnCheckAt j f b = true) :
+theorem glcFnCheck_of_at {j : ℕ} {f : FnId} {b : List Stmt} (h : glcFnCheckAt j f b = true) :
     glcFnCheck f b = true := by
   unfold glcFnCheckAt at h
   split at h

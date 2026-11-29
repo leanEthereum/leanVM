@@ -37,7 +37,7 @@ theorem lrsTable_shapes : ∀ e ∈ lrsTable, (e.2.2.2.2.2.2.2, e.2.1, e.2.2.1, 
 theorem osParams_three : osParams 3 = [.n 0, .n 1, .n 2] := rfl
 
 /-- **`residual_query_slow`, every specialization**: at a call of depth `d`, the query weight. -/
-theorem rqsTable_sound {rd : Reader} {e : String × ℕ × ℕ × ℕ} (he : e ∈ rqsTable) {fc tc : E}
+theorem rqsTable_sound {rd : Reader} {e : FnId × ℕ × ℕ × ℕ} (he : e ∈ rqsTable) {fc tc : E}
     {cs : ℕ → E} (hf : ∀ t < e.2.1, LoadHolds rd fc t (cs t))
     (hy : ∀ j < e.2.2.1, LoadHolds rd tc j (cs (e.2.1 + j))) (d : ℕ) :
     RqOk (coreProgram.relN rd d) e.1 (e.2.1 + e.2.2.1) e.2.2.2 fc tc cs := by
@@ -54,7 +54,7 @@ theorem rqsTable_sound {rd : Reader} {e : String × ℕ × ℕ × ℕ} (he : e �
 /-- **`level_residual_slow`, every specialization**: at `Q` queries, `resBatch ≤ Q < ord g`, a call returns `slowVal`
 at the `Q` positions at `positions`, the `pre` fold challenges at `fold_cs` and the `yr` tail challenges at `tail_cs`
 it reads (`SlowRet`). -/
-theorem lrsTable_sound (rd : Reader) {e : String × ℕ × ℕ × ℕ × String × String × String × String}
+theorem lrsTable_sound (rd : Reader) {e : FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId}
     (he : e ∈ lrsTable) {a r : List E} (h : coreProgram.Rel rd e.1 a r) {Q : ℕ} (hQ8 : resBatch ≤ Q)
     (hQo : Q < ordG) : SlowRet Q e.2.1 e.2.2.1 e.2.2.2.1 rd a r := by
   intro h5 h6 pos cs hpos hf hy

@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Budget.ClosedP
 public import LeanVM.Guest.B1.Whir.CRecHosPE
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sub` at the deployed instance, every node exact
@@ -32,12 +33,12 @@ open LeanVM.Guest.Budget (deployedVsT)
 
 /-- **`verify_sub` on a child `VsChildOk` holds of**, at its announced stack log (in `[20, 30]`) and rate, by a tree
 popping the child's hints, stream by stream, every node exact, given `VsKidsExact`. -/
-theorem vs_completeRE {bc : List K} (hbl : bc.length = 2 ^ 23) {fs : String → ℕ} {cert : String → V → ℕ}
+theorem vs_completeRE {bc : List K} (hbl : bc.length = 2 ^ 23) {fs : FnId → ℕ} {cert : FnId → V → ℕ}
     (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (W : VsWordsOs fs)
     {Bvk κ : ℕ} (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) (seed : Digest) (c : Child)
     (sqE outE : ℕ) (Lin : Layout) (hok : VsChildOk bc seed c) (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin)
     (hout : (outE, DeferredBytecodeClaim.cells c.freshClaim) ∈ Lin) :
-    CompleteAtDTBR fs cert κ "verify_sub" Lin (vsArgs seed c sqE outE) (Returns [])
+    CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs seed c sqE outE) (Returns [])
       (fun rd t ↦ ((20 ≤ (childShape bc c).1 ∧ (childShape bc c).1 ≤ 30 ∧
         vsTsAny fs W Bvk (childShape bc c).1 (childShape bc c).2 t) ∧
         SameStreams (t.pops coreProgram rd) (Hints.childHints bc seed c)) ∧

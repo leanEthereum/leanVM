@@ -15,7 +15,7 @@ public import LeanVM.Guest.Emit.EmitK
 `emitOkK2` decides `emitOkK`, `retOk`, `arityOk` and `entryOk` (`Emit/Check.lean`) from one run:
 the walk and the entry's run of the parameters read their cells through one trie (`mkT`), and the
 returns' and arities' checks walk the body on `Core.Stmt.rec` (`retsK`, `aritiesK`) rather than the
-structural recursions' `brecOn`, the callees' names compared by `strEqK`. Each part is proved equal
+structural recursions' `brecOn`. Each part is proved equal
 to its check (`retOkK_eq`, `arityOkK_eq`, `entryOkT_eq`), and `emitOkK2_spec` gives the four.
 -/
 
@@ -102,21 +102,21 @@ theorem retOkK_eq (cf : Core.Fn) (C : Cert) : retOkK cf C = retOk cf C := by
 
 /-! ## Arities -/
 
-/-- `sigIs` on the recursor, the names compared by `strEqK`. -/
-def sigIsK (ss : List Sig) (f : String) (na nr : ℕ) : Bool :=
+/-- `sigIs` on the recursor. -/
+def sigIsK (ss : List Sig) (f : FnId) (na nr : ℕ) : Bool :=
   List.rec (motive := fun _ ↦ Bool) false
-    (fun s _ r ↦ (strEqK s.name f && Nat.beq s.nargs na && Nat.beq s.nret nr) || r) ss
+    (fun s _ r ↦ (Nat.beq s.id f && Nat.beq s.nargs na && Nat.beq s.nret nr) || r) ss
 
-theorem sigIsK_eq (ss : List Sig) (f : String) (na nr : ℕ) : sigIsK ss f na nr = sigIs ss f na nr := by
+theorem sigIsK_eq (ss : List Sig) (f : FnId) (na nr : ℕ) : sigIsK ss f na nr = sigIs ss f na nr := by
   simp only [sigIsK, sigIs]
   induction ss with
   | nil => rfl
   | cons s ss ih =>
-    simp only [List.any_cons, strEqK_eq] at ih ⊢
+    simp only [List.any_cons, beq_eq_nat_beq] at ih ⊢
     rw [← ih]
 
 /-- Every callee of a dispatch: `List.all` on the recursor. -/
-def allSigK (ss : List Sig) (na nr : ℕ) (fs : List String) : Bool :=
+def allSigK (ss : List Sig) (na nr : ℕ) (fs : List FnId) : Bool :=
   List.rec (motive := fun _ ↦ Bool) true (fun f _ r ↦ sigIsK ss f na nr && r) fs
 
 theorem allSigK_eq (ss : List Sig) (na nr : ℕ) :

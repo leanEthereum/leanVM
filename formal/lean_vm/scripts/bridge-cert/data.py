@@ -282,9 +282,32 @@ def core_atom(e, env):
     raise ValueError(k)
 
 
+@functools.cache
+def id_names():
+    """The compiler's name of each function by its index (`Core.FnId`, from `1`), in `NameStrings.lean`'s order."""
+    return [None] + re.findall(r'abbrev «[^»]+» : String := "([^"]*)"', read_text(ROOT + '/Data/NameStrings.lean'))
+
+
+def fn_name(i):
+    """The compiler's name of the function of index `i`."""
+    return id_names()[i]
+
+
+@functools.cache
+def name_ids():
+    """Each function's index (`Core.FnId`) by its compiler's name."""
+    return {n: i for i, n in enumerate(id_names()) if n is not None}
+
+
+def fn_id(name):
+    """The index (`Core.FnId`) of the function of the compiler's name `name`."""
+    return name_ids()[name]
+
+
 def core_stmt(e, env):
     """A statement: `('a', atom)`, `('ite', c, zero, nonzero)`, `('match', x, arms)`, `('call', f, args, rets)`,
-    `('callIf', c, f, args)`, `('dispatch', x, fs, args, rets)`, `('ret', vs)`."""
+    `('callIf', c, f, args)`, `('dispatch', x, fs, args, rets)`, `('ret', vs)`, its callees by the compiler's name
+    (`fn_name` of their index)."""
     h, a = head(e)
     if h == '.atom':
         return ('a', core_atom(a[0], env))
@@ -293,11 +316,11 @@ def core_stmt(e, env):
     if h == '.match_':
         return ('match', val(a[0]), [core_block(x, env) for x in as_list(a[1], env)])
     if h == '.call':
-        return ('call', a[0][1], vals(a[1], env), vals(a[2], env))
+        return ('call', fn_name(a[0]), vals(a[1], env), vals(a[2], env))
     if h == '.callIf':
-        return ('callIf', val(a[0]), a[1][1], vals(a[2], env))
+        return ('callIf', val(a[0]), fn_name(a[1]), vals(a[2], env))
     if h == '.dispatch':
-        return ('dispatch', val(a[0]), [x[1] for x in as_list(a[1], env)], vals(a[2], env), vals(a[3], env))
+        return ('dispatch', val(a[0]), [fn_name(x) for x in as_list(a[1], env)], vals(a[2], env), vals(a[3], env))
     if h == '.ret':
         return ('ret', vals(a[0], env))
     raise ValueError(h)
@@ -318,7 +341,7 @@ def core_fn(text):
             cache[n] = parse(ds[n])
         return cache[n]
     params = vals(parse(re.search(r'params := (.*)', text).group(1)), env)
-    name = re.search(r'name := "([^"]*)"', text).group(1)
+    name = fn_name(int(re.search(r'id := (\d+)', text).group(1)))
     return params, core_block(env('body'), env), name
 
 

@@ -13,6 +13,7 @@ public import LeanVM.Guest.CoreMode.Fam.ResExp
 public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
 public import LeanVM.Guest.CoreMode.Gen.ExpCarry
 public import LeanVM.Guest.EndExecCoreFn
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Exponents a body pins, carried down
@@ -116,7 +117,7 @@ theorem valExpB_sound {body : List Stmt} {v : V} {lo hi : ℕ} {es : List Ev} {v
 end
 
 /-- **What a listed callee's honest instance gets**: each listed parameter's word `g^e`, `lo ≤ e < hi`. -/
-@[expose] def ExpCQ (L : List (String × ℕ × ℕ × ℕ)) (J : Inst) : Prop :=
+@[expose] def ExpCQ (L : List (FnId × ℕ × ℕ × ℕ)) (J : Inst) : Prop :=
   ∀ c ∈ L, ∀ σ bufs kids, J.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → ∀ v,
     fn.params[c.2.1]? = some v → ∃ e, c.2.2.1 ≤ e ∧ e < c.2.2.2 ∧ σ v = ofK (addressOfIndex e)
 
@@ -127,7 +128,7 @@ variable {r : Ref}
 /-- **`ExpCQ` passes down a call**: the caller's call site carries the bound (`carryExpB`), its argument pinned on its
 returning path (`valExpB_sound`) or a parameter of the caller's, bounded by the caller's `ExpCQ`, the callee's parameter
 that argument's word. -/
-theorem expCQ_step {L : List (String × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
+theorem expCQ_step {L : List (FnId × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
     Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (ExpCQ L) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQ
     cc hcc σ bufs kids hJt fn hf v hv
@@ -162,14 +163,14 @@ theorem expCQ_step {L : List (String × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ c
       obtain ⟨c', hc', hb⟩ := List.any_eq_true.mp hs2
       simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Nat.ble_eq] at hb
       obtain ⟨⟨⟨hn, hp⟩, hlo⟩, hhi⟩ := hb
-      have hnm : fnI.name = fI := by simpa using List.find?_some hfI
+      have hnm : fnI.id = fI := by simpa using List.find?_some hfI
       obtain ⟨e, h1, h2, h3⟩ := hQ c' hc' σI bufsI kidsI (by rw [hIt, hn, hnm]) fnI (by rw [hn, hnm]; exact hfI) a hp
       exact ⟨e, by omega, by omega, by rw [hpv, h3]⟩
 
 /-- **`ExpCQ` at every honest instance**, every function's call sites carrying the listed bounds and no listed callee
 `main`. -/
-theorem expCQ_all (hr : r.Ok) {L : List (String × ℕ × ℕ × ℕ)}
-    (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) (hmain : ∀ c ∈ L, c.1 ≠ "main") :
+theorem expCQ_all (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)}
+    (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) (hmain : ∀ c ∈ L, c.1 ≠ fn_idx% «main») :
     ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ExpCQ L J := by
   refine insts_all hr (expCQ_step hall) fun J hm ↦ ?_
   intro cc hcc σ bufs kids hJt
@@ -183,7 +184,7 @@ theorem expCarryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C
 end
 
 /-- **A carried bound's exponent fact**: its upper bound. -/
-theorem expOk_of_carry {c : String × ℕ × ℕ × ℕ} (hc : c ∈ CoreMode.FnReg.expCarry) : ExpOk (c.1, c.2.1, none, c.2.2.2) := by
+theorem expOk_of_carry {c : FnId × ℕ × ℕ × ℕ} (hc : c ∈ CoreMode.FnReg.expCarry) : ExpOk (c.1, c.2.1, none, c.2.2.2) := by
   intro r hr J hJ σ bufs kids hJt fn hf v hv
   obtain ⟨e, -, he, hσ⟩ := expCarryQ_all hr J hJ c hc σ bufs kids hJt fn hf v hv
   exact ⟨e, he, by rw [hσ, Value.gen_pow_eq_ofK]⟩

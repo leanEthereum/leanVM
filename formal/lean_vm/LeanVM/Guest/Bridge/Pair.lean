@@ -52,7 +52,7 @@ theorem atoms_on_path {bs : List Atom} {ps : List Stmt} {es : List Ev} {vs : Lis
 
 /-- **The pairing at a pc**: a frame of the tree track at pc `pc` is at an offset `off` of its
 function's code, and each flow hint of its advice at `pc` compiles a hint atom on its path. -/
-theorem pair_flow {prog : LeanIsaProgram} {P : Core.Program} {A : String → FnAl} (hP : ProgAl prog P A)
+theorem pair_flow {prog : LeanIsaProgram} {P : Core.Program} {A : FnId → FnAl} (hP : ProgAl prog P A)
     {Is : List Inst} {e : Ent} (hE : EntOk P Is e) {pc : ℕ} (hat : AtPc (entOf A) (alOf A) e pc) :
     ∃ off, pc = (A e.I.t.name).X.entry + off ∧ off < (A e.I.t.name).code.length ∧
       ∀ h ∈ (((A e.I.t.name).d.2.2.lookup pc).getD []), isaFlowHint h = true →
@@ -120,7 +120,7 @@ theorem armsAll_sound (p : Atom → Bool) : ∀ (arms : List (List Stmt)), armsA
 end
 
 theorem pick_ne_ret {x : V} {args rets : List V} {es : List Ev} {vs : List V} :
-    ∀ (fs : List String) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
+    ∀ (fs : List FnId) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
   | [], _ => by simp [pick]
   | f :: fs, j => by
     unfold pick

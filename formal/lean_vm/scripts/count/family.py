@@ -1,4 +1,4 @@
-"""Writes the guest's certificate families for `Memory/Family.lean`: the callees' indices and names
+"""Writes the guest's certificate families for `Memory/Family.lean`: the callees' indices
 (`Memory/GuestCallees.lean`, checked by `Memory/GuestCalleesOk.lean`), and a family's data and
 kernel checks (`Memory/<fam>/{Data,PartNN,All}.lean`): ranges of functions, each one `decide
 +kernel` of `RangeOk`, packed into modules by an estimate of their kernel cost, and `All` joining
@@ -6,7 +6,6 @@ them over the core IR."""
 import os, glob, sys
 import writelean
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from packed import enc as enc_name  # noqa: E402
 import genfiles  # noqa: E402
 from checker import callees
 
@@ -96,62 +95,29 @@ def pack(costs, RB, MB, skip=()):
 
 
 def write_callees(LD, fns):
-    """`Memory/GuestCallees.lean`, each function's name and callees' indices, and
-    `Memory/GuestCalleesOk.lean`, their checks."""
+    """`Memory/GuestCallees.lean`, each function's callees' indices, and `Memory/GuestCalleesOk.lean`,
+    their check."""
     N = len(fns)
     by = {fns[i]['name']: i for i in range(N)}
-    names = [(i, fns[i]['name']) for i in range(N)]
     cl = [(i, sorted(by[g] for g in callees(fns[i]['body'], set()))) for i in range(N)]
     cl = [(i, l) for i, l in cl if l]
     body = header('LeanVM.Guest.Memory.GuestCallees',
-                  'The functions of the guest\'s core IR by index: their names (`nameT`) and their encodings\n'
-                  '  (`encT`, `encS`), and their callees\' indices (`calleeT`), for the certificate families\n'
-                  '  (`Memory/Family`).',
+                  'The functions of the guest\'s core IR by index: their callees\' indices (`calleeT`), for the\n'
+                  '  certificate families (`Memory/Family`).',
                   'public import LeanVM.Guest.Memory.Static\n')
     body += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
-    body += tree_defs('nameT', 'String', names, lambda s: '"%s"' % s, 'The functions\' names, by index.') + '\n'
-    encs = [(i, enc_name(n)) for i, n in names]
-    body += tree_defs('encT', 'ℕ', encs, str, 'The functions\' names\' encodings (`encS`), by index.') + '\n'
     body += tree_defs('calleeT', 'List ℕ', cl, lambda l: '[' + ', '.join(map(str, l)) + ']',
                       'The functions\' callees\' indices, by index.') + '\n'
     body += ('/-- The indices of function `j`\'s callees. -/\n'
              'def calleesJ (j : ℕ) : List ℕ := (calleeT.find j).getD []\n\nend\nend LeanVM.Guest.Data\n')
     write(os.path.join(LD, 'GuestCallees.lean'), body)
-    R = 400
-    rs = [(a, min(R, N - a)) for a in range(0, N, R)]
     ok = header('LeanVM.Guest.Memory.GuestCalleesOk',
-                'The names of `Memory/GuestCallees` and their encodings are the functions\', and its callees\' indices in range.',
-                'public import LeanVM.Guest.Memory.Family\nimport LeanVM.Guest.KernelRfl\n')
+                'The callees\' indices of `Memory/GuestCallees` are in range.',
+                'public import LeanVM.Guest.Memory.Family\n')
     ok += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\npublic section\n'
-    ok += ('\n/-- **The names are the functions\'**, the kernel comparing their literals as terms, never their '
-           'characters. -/\n'
-           'theorem nameT_eq : coreProgram.map (fun fn => some fn.name) = (List.range %d).map nameT.find := by\n'
-           '  kernel_rfl\n' % N)
-    echk = '(fun j fn => decide (Data.encT.find j = some (encS fn.name)))'
-    for a, n in rs:
-        ok += '\ntheorem encT_ok_%d : RangeOk %s %d %d := by\n  unfold RangeOk; decide +kernel\n' % (a, echk, a, n)
-    ok += ('\n/-- **The encodings are the functions\' names\'.** -/\ntheorem encT_ok : RangeOk %s 0 coreProgram.length := by\n'
-           '  rw [coreProgram_length]\n  have h := %s\n  exact h\n' % (echk, chain(rs, lambda a: 'encT_ok_%d' % a)))
     ok += ('\n/-- **The callees\' indices are in range.** -/\n'
            'theorem calleeT_lt : calleeT.all (fun l => l.all fun k => Nat.blt k %d) = true := by\n'
-           '  decide +kernel\n' % N)
-    ok += ('\n/-- **`nameT` at a function\'s index is its name.** -/\n'
-           'theorem nameT_find {k : ℕ} (hk : k < coreProgram.length) : nameT.find k = some coreProgram[k].name := by\n'
-           '  have hk\' : k < %d := by simpa [coreProgram_length] using hk\n'
-           '  have e := congrArg (·[k]?) nameT_eq\n'
-           '  simp only [List.getElem?_map, List.getElem?_range hk\', List.getElem?_eq_getElem hk, Option.map_some] at e\n'
-           '  exact (Option.some.inj e).symm\n' % N)
-    ok += ('\n/-- **`nameT` names the functions.** -/\n'
-           'theorem nameT_spec {k : ℕ} {g : String} (hk : k < coreProgram.length) (h : nameT.find k = some g) :\n'
-           '    (coreProgram[k]?).map Core.Fn.name = some g := by\n'
-           '  rw [List.getElem?_eq_getElem hk, Option.map_some, ← h, nameT_find hk]\n')
-    ok += ('\n/-- **`encT` encodes the functions\' names.** -/\n'
-           'theorem encT_spec {k e : ℕ} (hk : k < coreProgram.length) (h : encT.find k = some e) :\n'
-           '    encS coreProgram[k].name = e := by\n'
-           '  have he := RangeOk.all encT_ok hk\n'
-           '  simp only [decide_eq_true_eq] at he\n'
-           '  rw [he, Option.some.injEq] at h\n'
-           '  exact h\n\nend\nend LeanVM.Guest.Data\n')
+           '  decide +kernel\n\nend\nend LeanVM.Guest.Data\n' % N)
     write(os.path.join(LD, 'GuestCalleesOk.lean'), ok)
 
 

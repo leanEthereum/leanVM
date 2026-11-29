@@ -160,7 +160,7 @@ theorem callFrame_of {nfp : ℕ} {args : List ℕ} {loop : Bool} {p}
 
 /-- A call's lowering up to its return registers: the test, the entry, the stores, the self
 store of a loop callee. -/
-theorem callHead_sim (hE : EnvOk E) {form : ℕ} {f : String} {nfp en oc : ℕ} {args : List ℕ}
+theorem callHead_sim (hE : EnvOk E) {form : ℕ} {f : FnId} {nfp en oc : ℕ} {args : List ℕ}
     {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hch : st.chain = []) (hA : Agrees E fin)
     (hg : Grows (bif Nat.beq (Nat.land form 1) 1 then put (.deref nfp (Nat.add 2 args.length) nfp .cell)
           (derefsFrom nfp 2 args (freshW nfp (put (.set en (.entry f)) (need (has oc) 51 st))))
@@ -206,7 +206,7 @@ the condition `fp[oc]` is a word of `K`; when it is not zero, the callee at its 
 the frame `pv` the call set up (`CallFrame`, which gives its precondition `P`), returns by its
 contract with `Q pv`, the arguments' and returned cells' words those of the frame; the run is at
 the state after. -/
-theorem emitCall_sim (hE : EnvOk E) {form : ℕ} {f : String} {nfp en oc : ℕ} {args rets : List ℕ}
+theorem emitCall_sim (hE : EnvOk E) {form : ℕ} {f : FnId} {nfp en oc : ℕ} {args rets : List ℕ}
     {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hch : st.chain = []) (hA : Agrees E fin)
     (hg : Grows (emitCall form f nfp en oc args rets st) fin) (hnt : Nat.beq (Nat.land form 2) 2 = false)
     {P Q : K → Prop} (hC : ∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q)
@@ -293,14 +293,14 @@ theorem push_fail_absurd {st : Emit.St} {w : ℕ} (hA : Agrees E (push (.fail w)
 contract from `P` to `Q` at `f`'s entry, `Q` at a frame giving the call relation on the frame's
 words, and `P` at any frame a call sets up (`CallFrame`), the facts `Kn` known and the call's scope
 holding, the frame holding its own pointer if `f` is a loop callee (`loopOk`, `noLoops`). -/
-@[expose] def CalleeOk (E : Env) (Kn : Prop) (f : String) (na nr : ℕ) : Prop :=
+@[expose] def CalleeOk (E : Env) (Kn : Prop) (f : FnId) (na nr : ℕ) : Prop :=
   ∃ P Q : K → Prop, (∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q) ∧
     (∀ pv, Q pv → E.CR f (frameWords E.L pv 2 na) (frameWords E.L pv (2 + na) nr)) ∧
     ∀ (sc : Scope) (nfp : ℕ) (args : List ℕ) (loop : Bool) (pv : K), Kn → ScopeHolds E sc →
       args.length = na → (E.X.loops.contains f = true → loop = true) → CallFrame E nfp args loop pv → P pv
 
 /-- A loop callee's call stores its own pointer. -/
-theorem loopOk_loop {X : Emit.Ctx} {f : String} {form : ℕ} (h : loopOk X f form = true) (hc : X.loops.contains f = true) :
+theorem loopOk_loop {X : Emit.Ctx} {f : FnId} {form : ℕ} (h : loopOk X f form = true) (hc : X.loops.contains f = true) :
     Nat.beq (Nat.land form 1) 1 = true := by
   unfold loopOk at h
   rw [hc, Bool.not_true, Bool.false_or] at h
@@ -321,7 +321,7 @@ theorem map_σ (vs : List Core.V) : vs.map E.σ = (cellsOf E.loc vs).map (wd E.L
   rfl
 
 /-- **A call's claim**: its callee's contract given (`CalleeOk`), the plumbing's run. -/
-theorem stmtSim_call (hE : EnvOk E) {Kn : Prop} {f : String} {args rets : List Core.V}
+theorem stmtSim_call (hE : EnvOk E) {Kn : Prop} {f : FnId} {args rets : List Core.V}
     (hcal : CalleeOk E Kn f args.length rets.length) : StmtSim E Kn (.call f args rets) := by
   intro st k hKn hS hA N hN
   obtain ⟨P, Q, hspec, hrel, hpre⟩ := hcal
@@ -560,7 +560,7 @@ theorem copy_cell {κ : ℕ} {L : MemoryImage κ} {fp : K} {pc nfp o : ℕ} {w :
 `fp[oc]` a word of `K`; zero, the run at the state after; not zero, the callee entered at the
 frame `pv` the call set up returns to this frame's caller with `Q pv`, the arguments' words the
 frame's. -/
-theorem emitCallTail_sim (hE : EnvOk E) {form : ℕ} {f : String} {nfp en oc : ℕ} {args : List ℕ}
+theorem emitCallTail_sim (hE : EnvOk E) {form : ℕ} {f : FnId} {nfp en oc : ℕ} {args : List ℕ}
     {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hch : st.chain = []) (hA : Agrees E fin)
     (hg : Grows (emitCall form f nfp en oc args [] st) fin) (htl : Nat.beq (Nat.land form 2) 2 = true)
     {P Q : K → Prop} (hC : ∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q)
@@ -606,7 +606,7 @@ theorem emitCallTail_sim (hE : EnvOk E) {form : ℕ} {f : String} {nfp en oc : �
 pointer and return registers stored; the condition `fp[oc]` a word of `K`; zero, the run at the
 state after; not zero, the callee entered at the next frame with its precondition (from the frame,
 `CallFrame`) returns to this frame's caller with `Q`, the arguments' words the frame's. -/
-theorem emitTail_sim (hE : EnvOk E) {fs : ℕ} {f : String} {mid : List Plumb}
+theorem emitTail_sim (hE : EnvOk E) {fs : ℕ} {f : FnId} {mid : List Plumb}
     {scale nfp en fpc oc : ℕ} {args : List ℕ} {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hch : st.chain = [])
     (hA : Agrees E fin) (hg : Grows (emitTail E.X fs f mid scale nfp en fpc oc args st) fin)
     {P Q : K → Prop} (hC : ∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q)
@@ -737,7 +737,7 @@ rest of the block's claim, and, the rest a `ret []`, `kret []` from a return to 
 fewer than `Kb` steps.
 A plain conditional call goes on at the state after it; a tail call, taken, returns to the caller,
 the next statement `ret []` (`tail_next`), its block holding by `kret []`. -/
-theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : String}
+theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : FnId}
     {args : List Core.V} {ss : List Core.Stmt} (hss : BlockSim E Kn ss) (hcal : CalleeOk E Kn f args.length 0)
     (hkret : (∃ ss', ss = .ret [] :: ss') → ∀ k' < E.Kb, ∀ r, retRegs E.L E.fp = some r →
       SafeReached guestProgram E.L k' r → E.kret []) :
@@ -865,7 +865,7 @@ theorem ScopeHolds.sel (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc) (hpre :
     · subst he; rw [wd_of hw]; exact hi
     · subst hk; rw [wd_of hw]; exact hi
 
-theorem mem_entriesObl : ∀ (first : ℕ) (fs : List String) (t : List (ℕ × Imm)) (j : ℕ) (hj : j < fs.length),
+theorem mem_entriesObl : ∀ (first : ℕ) (fs : List FnId) (t : List (ℕ × Imm)) (j : ℕ) (hj : j < fs.length),
     (first + j, Imm.entry fs[j]) ∈ entriesObl first fs t
   | _, [], _, _, hj => absurd hj (Nat.not_lt_zero _)
   | first, f :: fs, t, j, hj => by
@@ -882,7 +882,7 @@ theorem mem_entriesObl : ∀ (first : ℕ) (fs : List String) (t : List (ℕ × 
 /-- **A dispatch's lowering, run** (`emitDispatch`): the selector `fp[xc] = g^j`, `j` below the
 callees' number, the callee `fs[j]` its table slot names entered at the frame `pv` the dispatch set
 up (`CallFrame`), returns to the join with `R j pv` (`hC`, its contract), the arguments' and returned cells' words those of the frame; the run at the state after. -/
-theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List String} {first nfp jn en one tJ : ℕ}
+theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List FnId} {first nfp jn en one tJ : ℕ}
     {args rets : List ℕ} {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hch : st.chain = []) (hA : Agrees E fin)
     (hg : Grows (emitDispatch xc fs first nfp jn en one tJ args rets st) fin)
     (hsel : ∃ j < fs.length, CellIs E.L E.fp xc (.gp j))
@@ -995,7 +995,7 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List String} {first nfp
 /-- **A dispatch's claim**: the selector-bound test (73) read with the function's bounds, each
 callee's contract given (`CalleeOk`), none a loop callee. -/
 theorem stmtSim_dispatch (hE : EnvOk E) {Kn : Prop} (hpre : Kn → BndHolds E.L E.fp E.X.pre) {x : Core.V}
-    {fs : List String} {args rets : List Core.V}
+    {fs : List FnId} {args rets : List Core.V}
     (hcal : ∀ j (hj : j < fs.length), CalleeOk E Kn fs[j] args.length rets.length) :
     StmtSim E Kn (.dispatch x fs args rets) := by
   intro st k hKn hS hA N hN

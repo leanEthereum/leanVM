@@ -62,7 +62,7 @@ theorem pre_fall {o : Out} {es : List Ev} (h : (∃ es', o = .fall es') ∨ o = 
   · exact Or.inl ⟨_, rfl⟩
   · exact Or.inr rfl
 
-theorem pick_fall {x : V} {a r : List V} : ∀ (gs : List String) (j : ℕ),
+theorem pick_fall {x : V} {a r : List V} : ∀ (gs : List FnId) (j : ℕ),
     (∃ es, pick σ x a r j gs = .fall es) ∨ pick σ x a r j gs = .stuck
   | [], _ => Or.inr rfl
   | g :: gs, j => by
@@ -346,7 +346,7 @@ theorem scope_atom {a : Atom} (hf : Fine body) (hw : walk σ body = .ret es vs) 
   scope_ev hf hw hc hq hy hin fun _ ↦ List.mem_singleton_self _
 
 /-- A call in scope is a call of the path. -/
-theorem scope_call {f : String} {args rets : List V} (hf : Fine body) (hw : walk σ body = .ret es vs)
+theorem scope_call {f : FnId} {args rets : List V} (hf : Fine body) (hw : walk σ body = .ret es vs)
     (hc : c.a = 0) (hq : AtL c 0 body q (.call f args rets) c') {y : ℕ} (hy : RunsL σ 0 body y)
     (hin : c' = c ∨ (c'.a ≤ y ∧ y < c'.e)) : Ev.call f args rets ∈ es :=
   scope_ev hf hw hc hq hy hin fun _ ↦ List.mem_singleton_self _

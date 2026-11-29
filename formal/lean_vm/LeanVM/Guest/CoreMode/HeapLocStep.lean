@@ -772,10 +772,10 @@ inductive StmtV (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k
       fld x 89 1048576 = cn.nR → fld x 233 18446744073709551616 = defSc q c →
       vIs ptr (fld x 25 18446744073709551616) = true → fld x 129 1048576 = off →
       fld x 169 18446744073709551616 = len → StmtV g q s c cn cu x k (cn.setR (cn.nR + 1)) cu .none
-  | call {f : String} {args rets : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .call f args rets →
+  | call {f : FnId} {args rets : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .call f args rets →
       CallV q c cn cu x k args rets (g.sigOf f).retM (g.sigOf f).retEq (gargsOf g.ga f args) cn' cu' e →
       StmtV g q s c cn cu x k cn' cu' e
-  | callIf {cv : V} {f : String} {args : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .callIf cv f args →
+  | callIf {cv : V} {f : FnId} {args : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .callIf cv f args →
       CallIfV cn cu x k cv args (gargsOf g.ga f args) cn' cu' e → StmtV g q s c cn cu x k cn' cu' e
   | ret {vs : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .ret vs → g.lp = none →
       RetV g q c cn cu x k vs cn' cu' e → StmtV g q s c cn cu x k cn' cu' e

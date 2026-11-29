@@ -142,7 +142,7 @@ structure FinMem (C : CallRel) (rd : Reader) (σ : Val) (c : OsCfg) (tch : ℕ) 
   ls : ReadsAt rd LS (finLsC c G T recs)
   la : ReadsAt rd LA (finLaC c G T recs)
   ich : ReadsAt rd ICH (finIchC c G T recs li cl)
-  ffm : C ("fold_final_msg__L" ++ natStr c.yrLog) [σ (.n osFmsg), σ (.n tch)] [Y]
+  ffm : C (foldFinalMsgName c.yrLog) [σ (.n osFmsg), σ (.n tch)] [Y]
   res : ∀ i < c.yrLevel, C (osResidualName (finLv c i))
     [σ (.n osQpos) * gen ^ (finLv c i).posOff, BD * gen ^ (i * ligColsCap),
       σ (.n osHs) * gen ^ (i * hsStride), li i, gen ^ ((finLv c i).queries / resBatch),

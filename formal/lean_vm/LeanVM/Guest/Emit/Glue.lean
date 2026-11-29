@@ -28,13 +28,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Check LeanVM.G
 @[expose] public section
 
 /-- Each named entry is the entry pc of a function of that name. -/
-def EntriesOk (es : List (String × ℕ)) : Prop :=
-  ∀ p ∈ es, ∃ i, 1 ≤ i ∧ i < nFns ∧ (coreOf i).name = p.1 ∧ (fnOf i).entryPc = p.2
+def EntriesOk (es : List (FnId × ℕ)) : Prop :=
+  ∀ p ∈ es, ∃ i, 1 ≤ i ∧ i < nFns ∧ (coreOf i).id = p.1 ∧ (fnOf i).entryPc = p.2
 
 theorem EntriesOk.nil : EntriesOk [] := fun _ h ↦ by simp at h
 
-theorem EntriesOk.cons {f : String} {e : ℕ} {es : List (String × ℕ)} (i : ℕ) (h1 : 1 ≤ i) (h2 : i < nFns)
-    (hn : (coreOf i).name = f) (he : (fnOf i).entryPc = e) (h : EntriesOk es) : EntriesOk ((f, e) :: es) := by
+theorem EntriesOk.cons {f : FnId} {e : ℕ} {es : List (FnId × ℕ)} (i : ℕ) (h1 : 1 ≤ i) (h2 : i < nFns)
+    (hn : (coreOf i).id = f) (he : (fnOf i).entryPc = e) (h : EntriesOk es) : EntriesOk ((f, e) :: es) := by
   intro p hp
   rcases List.mem_cons.mp hp with rfl | hp
   · exact ⟨i, h1, h2, hn, he⟩

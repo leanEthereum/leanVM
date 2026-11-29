@@ -78,19 +78,11 @@ theorem unfoldsV_replay (hb2 : End.B2SoundL) {input : PublicInput} {t : Executio
     simp only [enteredTest, Bool.and_eq_true] at htest'
     obtain ⟨⟨⟨⟨hpc, hname'⟩, hpre'⟩, hw1'⟩, hw2'⟩ := htest'
     have hpc : r.pc = addressOfIndex (glob.sig j').entry := of_decide_eq_true hpc
-    have hname' : (glob.sig j').name = f := of_decide_eq_true hname'
+    have hname' : (glob.sig j').id = f := of_decide_eq_true hname'
     have hw1' : frameWords L r.fp 2 (glob.sig j').nargs = args := of_decide_eq_true hw1'
     have hw2' : frameWords L r.fp (2 + (glob.sig j').nargs) (glob.sig j').nret = rets :=
       of_decide_eq_true hw2'
-    have hgood : glob.good j' = true := by
-      simp only [preTest, Bool.and_eq_true] at hpre'
-      exact hpre'.1.1.1
-    have hj' : 2 ≤ j' ∧ j' < nFns := by simpa [glob, good] using hgood
-    have hj2 : 2 ≤ j := by
-      have := hpre.1
-      simp only [glob, good, Bool.and_eq_true, Nat.ble_eq] at this
-      exact this.1
-    obtain rfl : j' = j := End.sig_name_inj (by omega) hj'.2 (by omega) hj (hname'.trans hname.symm)
+    obtain rfl : j' = j := hname'.trans hname.symm
     have hpre'' := (preTest_iff hjt (semHolds_of_args (End.sigSem_args hj) (hw1.trans hw1'.symm)
       hpre.2.2.2.2.2)).mp hpre'
     obtain ⟨n', hn'⟩ := run_of_mem_statesIn hS hr

@@ -8,13 +8,13 @@ module
 
 public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.Template
-public import LeanVM.Guest.B1.Whir.NameNums
+public import LeanVM.Guest.B1.Common.Spec
 
 /-!
 # The slow residuals in `lrsTable`
 
 `lsIn_of`: at every non-final level `l` of every arm, `lrsTable` has an entry named
-`osSlowName` of the level's shape (`lsIn_all`, by the kernel, by numbers: each entry is named by its numbers,
+`osSlowName` of the level's shape (`lsIn_all`, by the kernel, by numbers: each entry's id is its numbers',
 `lrs_names`).
 -/
 
@@ -23,14 +23,14 @@ namespace LeanVM.Guest.B1.Whir
 @[expose] public section
 
 /-- An `lrsTable` entry's numbers: prefix, tail rounds, vanishing offset. -/
-def lrsKey (x : ℕ × ℕ × ℕ × String × String × String × String) : List ℕ := [x.1, x.2.1, x.2.2.1]
+def lrsKey (x : ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId) : List ℕ := [x.1, x.2.1, x.2.2.1]
 
 set_option maxRecDepth 100000 in
-theorem lrs_names : ∀ e ∈ lrsTable, e.1 = keyStr "level_residual_slow__L" (lrsKey e.2) := by
+theorem lrs_names : ∀ e ∈ lrsTable, e.1 = specId levelResidualSlowS (lrsKey e.2) := by
   decide +kernel
 
 theorem osSlowName_eq (c : OsCfg) (lv : OsLv) :
-    osSlowName c lv = keyStr "level_residual_slow__L" [lv.prefixLen, c.yrLog, lv.vanish] := rfl
+    osSlowName c lv = specId levelResidualSlowS [lv.prefixLen, c.yrLog, lv.vanish] := rfl
 
 /-- Every non-final level's `level_residual_slow` is an entry of `lrsTable` at the level's shape, by numbers. -/
 def lsInB (c : OsCfg) : Bool :=

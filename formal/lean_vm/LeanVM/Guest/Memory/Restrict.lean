@@ -90,7 +90,7 @@ end
 
 /-- **A relation on a reader that reads nothing outside `R` loads from `R`.** -/
 theorem relIn_of_rel_supp (hP : P.Wf) (hR : ∀ A v, rd A = some v → ∃ i, A = addressOfIndex i ∧ R i)
-    {f : String} {args rets : List E} (h : P.Rel rd f args rets) : P.RelIn rd R f args rets := by
+    {f : FnId} {args rets : List E} (h : P.Rel rd f args rets) : P.RelIn rd R f args rets := by
   obtain ⟨t, hn, hv, hb⟩ := Program.Rel.tree hP h
   exact ⟨t, hn, hv, hb, loadsR_of_supp hR t hv⟩
 
@@ -104,7 +104,7 @@ end Supp
 
 section Uniform
 
-variable {P : Core.Program} {rd0 : Reader} {S : List String}
+variable {P : Core.Program} {rd0 : Reader} {S : List FnId}
 
 theorem atomEqns_read_pure {σ : Val} : ∀ (a : Atom), atomUnplaced a = true → a.Holds rd0 σ →
     ∀ q ∈ atomEqns σ a, rd0 q.1 = some q.2
@@ -161,8 +161,8 @@ end
 
 /-- **A pure function's relation on a reader reading nothing outside `R`, uniformly**: one size,
 placed anywhere, on every memory extending that reader. -/
-theorem relAtIn_uniform_of_supp (fs : String → ℕ) (cert : String → V → ℕ) (hP : P.Wf)
-    (hS : P.PureIn S) {g : String} (hg : g ∈ S) {R : ℕ → Prop}
+theorem relAtIn_uniform_of_supp (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hP : P.Wf)
+    (hS : P.PureIn S) {g : FnId} (hg : g ∈ S) {R : ℕ → Prop}
     (hR : ∀ A v, rd0 A = some v → ∃ i, A = addressOfIndex i ∧ R i) {args rets : List E}
     (h : P.Rel rd0 g args rets) :
     ∃ n, ∀ fp (rd : Reader), (∀ A v, rd0 A = some v → rd A = some v) →

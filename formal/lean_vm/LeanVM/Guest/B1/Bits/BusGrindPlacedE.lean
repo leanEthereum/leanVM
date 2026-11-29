@@ -25,7 +25,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **`bus_grind_check__L{d}`, placed, within its frame**: a tree popping nothing, every node exact
 on the memory. -/

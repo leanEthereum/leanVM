@@ -52,7 +52,7 @@ def os_witness(i):
     chunks = ['\n'.join(lines[a:b]) for a, b in zip(starts, starts[1:] + [len(lines)])]
     out = []
     for k, c in enumerate(chunks):
-        if not (c.startswith('  .dispatch') and '"level_positions__L' in c):
+        if not any(n.startswith('level_positions__L') for n in gen.dispatch_names(c)):
             continue
         args = [int(x) for x in re.findall(r'\.n (\d+)', c.split('] [')[1].split(']')[0])]
         wv, sv = args[7], args[9]

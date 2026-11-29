@@ -30,7 +30,7 @@ capacity, cursor and the values' buffer. The radix-four layers' dispatch loads f
 (`vbg_layers_relIn`), and the point's copy `verify_bus_gkr_loop0` (`vbz_relIn`).
 
 `verify_bus_gkr_completeAtTB` (`Gkr/VbgB`): `flat_completeAtOutTB` for `vbgFlat`, the buffers at the
-bump allocator's positions from `fp + fs "verify_bus_gkr"`, returned (`VbgOut`: the values' buffer
+bump allocator's positions from `fp + fs fn_idx% «verify_bus_gkr»`, returned (`VbgOut`: the values' buffer
 is among them).
 -/
 
@@ -59,7 +59,7 @@ def vbgCallL : Stmt :=
     .n (val% «verify_bus_gkr» "stream")] [.n (val% «verify_bus_gkr» "done")]
 
 /-- `verify_bus_gkr_loop0`'s call. -/
-def vbgCallZ : Stmt := .callIf (.n (val% «verify_bus_gkr» "s36#1")) name% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr» "s36#2"), .n (val% «verify_bus_gkr» "g_bus_mu"), .n (val% «verify_bus_gkr» "zeta"), .n (val% «verify_bus_gkr» "final_point_row")]
+def vbgCallZ : Stmt := .callIf (.n (val% «verify_bus_gkr» "s36#1")) fn_idx% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr» "s36#2"), .n (val% «verify_bus_gkr» "g_bus_mu"), .n (val% «verify_bus_gkr» "zeta"), .n (val% «verify_bus_gkr» "final_point_row")]
 
 /-- Every statement is an atom, an `ite` of atoms, the dispatch or the call. -/
 def vbgKindB (s : Stmt) : Bool :=
@@ -401,27 +401,27 @@ theorem vbgLayersW_length {depth : ℕ} {cap0 xs : List E} {cur : E}
     simp [vbgLayBlock_length hcl]
   rw [this, List.sum_replicate, smul_eq_mul, mul_comm]
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- `verify_bus_gkr`'s buffers' first words at `fp`: layers, `gkr_sizes`, rounds, rows,
 `depth_odd`, `four_bounds`, `four_rem`, the values. -/
-def vbgEL (fs : String → ℕ) (fp : ℕ) : ℕ := fp + fs "verify_bus_gkr"
-def vbgES (fs : String → ℕ) (depth fp : ℕ) : ℕ := vbgEL fs fp + 10 * (depth + 2)
-def vbgER (fs : String → ℕ) (depth fp : ℕ) : ℕ := vbgES fs depth fp + 66
-def vbgEP (fs : String → ℕ) (depth fp : ℕ) : ℕ := vbgER fs depth fp + 7 * gkRecCount depth
-def vbgEO (fs : String → ℕ) (depth fp : ℕ) : ℕ := vbgEP fs depth fp + (depth / 2 + 2) * 40
-def vbgEB (fs : String → ℕ) (depth fp : ℕ) : ℕ := vbgEO fs depth fp + 33
-def vbgEM (fs : String → ℕ) (depth fp : ℕ) : ℕ := vbgEB fs depth fp + 33
-def vbgEV (fs : String → ℕ) (depth fp : ℕ) : ℕ := vbgEM fs depth fp + 33
+def vbgEL (fs : FnId → ℕ) (fp : ℕ) : ℕ := fp + fs fn_idx% «verify_bus_gkr»
+def vbgES (fs : FnId → ℕ) (depth fp : ℕ) : ℕ := vbgEL fs fp + 10 * (depth + 2)
+def vbgER (fs : FnId → ℕ) (depth fp : ℕ) : ℕ := vbgES fs depth fp + 66
+def vbgEP (fs : FnId → ℕ) (depth fp : ℕ) : ℕ := vbgER fs depth fp + 7 * gkRecCount depth
+def vbgEO (fs : FnId → ℕ) (depth fp : ℕ) : ℕ := vbgEP fs depth fp + (depth / 2 + 2) * 40
+def vbgEB (fs : FnId → ℕ) (depth fp : ℕ) : ℕ := vbgEO fs depth fp + 33
+def vbgEM (fs : FnId → ℕ) (depth fp : ℕ) : ℕ := vbgEB fs depth fp + 33
+def vbgEV (fs : FnId → ℕ) (depth fp : ℕ) : ℕ := vbgEM fs depth fp + 33
 
 /-- `verify_bus_gkr`'s layout at `fp`: the cursor's words, the point, the buffers. -/
-noncomputable def vbgL (fs : String → ℕ) (depth : ℕ) (cap0 xs point : List E) (ec ez fp : ℕ) :
+noncomputable def vbgL (fs : FnId → ℕ) (depth : ℕ) (cap0 xs point : List E) (ec ez fp : ℕ) :
     List (ℕ × List E) :=
-  flatL "verify_bus_gkr" [(ec, xs), (ez, point)] (vbgSizes depth)
+  flatL fn_idx% «verify_bus_gkr» [(ec, xs), (ez, point)] (vbgSizes depth)
     (fun _ ↦ vbgOwnW depth cap0 xs (ofK (addressOfIndex ec))) fs fp
 
 /-- The buffers `verify_bus_gkr` loads from, at `fp`. -/
-noncomputable def vbgBufs (fs : String → ℕ) (depth : ℕ) (xs : List E) (ec fp : ℕ) : List (E × ℕ) :=
+noncomputable def vbgBufs (fs : FnId → ℕ) (depth : ℕ) (xs : List E) (ec fp : ℕ) : List (E × ℕ) :=
   [(ofK (addressOfIndex ec), xs.length), (ofK (addressOfIndex (vbgEL fs fp)), 10 * (depth + 2)),
     (ofK (addressOfIndex (vbgES fs depth fp)), 66),
     (ofK (addressOfIndex (vbgER fs depth fp)), 7 * gkRecCount depth),
@@ -429,8 +429,8 @@ noncomputable def vbgBufs (fs : String → ℕ) (depth : ℕ) (xs : List E) (ec 
     (ofK (addressOfIndex (vbgEO fs depth fp)), 33), (ofK (addressOfIndex (vbgEB fs depth fp)), 33),
     (ofK (addressOfIndex (vbgEM fs depth fp)), 33), (ofK (addressOfIndex (vbgEV fs depth fp)), 3)]
 
-theorem vbg_bufL (fs : String → ℕ) (depth : ℕ) (cap0 xs : List E) (cur : E) (fp : ℕ) :
-    bufL (fp + fs "verify_bus_gkr") (vbgSizes depth)
+theorem vbg_bufL (fs : FnId → ℕ) (depth : ℕ) (cap0 xs : List E) (cur : E) (fp : ℕ) :
+    bufL (fp + fs fn_idx% «verify_bus_gkr») (vbgSizes depth)
       (vbgOwnW depth cap0 xs cur) =
       [(vbgEL fs fp, vbgLayersW depth cap0 xs cur), (vbgES fs depth fp, vbgSizesW),
         (vbgER fs depth fp, vbgRoundsW depth cap0 xs cur),
@@ -463,7 +463,7 @@ theorem vbg_lift_facts {κ depth : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) 
         (vbgPre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) =
           vbgSizes depth ∧
         ((vbgPre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
-          (bases (fp + fs "verify_bus_gkr") (vbgSizes depth)).map (fun b
+          (bases (fp + fs fn_idx% «verify_bus_gkr») (vbgSizes depth)).map (fun b
               => ofK (addressOfIndex b)) ∧
         vbgRets.map σ = cap' ++ [ofK (addressOfIndex ec) * gen ^ xs.length,
           ofK (addressOfIndex (vbgEV fs depth fp))]) ∧

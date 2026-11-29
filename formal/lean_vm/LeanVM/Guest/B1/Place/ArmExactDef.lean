@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.Exact.Kids
 public import LeanVM.Guest.B1.Bits.MeaningP
 public import LeanVM.Guest.B1.Place.ArmRoots
-import LeanVM.Guest.KernelRfl
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The arms' exactness check
@@ -20,9 +20,9 @@ import LeanVM.Guest.KernelRfl
 * `armExactS g`: `g` is `is_zero` or an entry of `lpTable`: the callees whose exactness the arm's composition carries;
 * `isWinHint`: a `windowsExp` hint, as the inlined grind checks (`gcInlineT`) write, pinned by no next atom: their
   exactness comes from the honest valuation (`Whir.WinEx`, from `gcInline_exact_of_vals`), not from the check;
-* `armExactOk name j`: function `j` is an arm named `name`, its computed hints but the window hints are pinned by the
+* `armExactOk name j`: function `j` is an arm of id `name`, its computed hints but the window hints are pinned by the
   next atom, and its callees have indices, decided by the kernel per arm (`ArmOkA`, `ArmOkB`);
-* `exLoc`: `exactJ`'s own step (`exactJ_succ`); `ExRootsOk`: every root (`armRoots`) is `armExactS` by name or
+* `exLoc`: `exactJ`'s own step (`exactJ_succ`); `ExRootsOk`: every root (`armRoots`) is `armExactS` by id or
   exact for free, from the groups' checks (`exRootsOk_of`);
 * `armExact_find`: so an arm's callees not `armExactS` are exact for free;
   `armExact_every`: so a valid node of it whose window hints are exact and whose `armExactS` callees' predicates give
@@ -36,8 +36,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 @[expose] public section
 
 /-- `is_zero` or an entry of `lpTable`. -/
-def armExactS (g : String) : Bool :=
-  g == "is_zero" || lpTable.any (·.1 == g)
+def armExactS (g : FnId) : Bool :=
+  g == fn_idx% «is_zero» || lpTable.any (·.1 == g)
 
 /-- A `windowsExp` hint. -/
 def isWinHint : Atom → Bool
@@ -47,11 +47,11 @@ def isWinHint : Atom → Bool
 /-- A computed hint but a window hint. -/
 def isComputedNW (a : Atom) : Bool := isComputed a && !isWinHint a
 
-/-- **Function `j`, named `name`, is an arm, has its computed hints but the window hints pinned by the next atom,
+/-- **Function `j`, of id `name`, is an arm, has its computed hints but the window hints pinned by the next atom,
 and its callees have indices** (each `armExactS` or exact for free, `armExact_find`, by the roots' check). -/
-noncomputable def armExactOk (name : String) (j : ℕ) : Bool :=
+noncomputable def armExactOk (name : FnId) (j : ℕ) : Bool :=
   match coreProgram[j]? with
-  | some fn => fn.name == name && armIdxs.contains j && Stmt.blockNextOk isComputedNW pinsInverse fn.body &&
+  | some fn => fn.id == name && armIdxs.contains j && Stmt.blockNextOk isComputedNW pinsInverse fn.body &&
       (Stmt.blockCallees fn.body).all fun g => (calleeIdx j g).isSome
   | none => false
 
@@ -67,8 +67,8 @@ theorem exactJ_succ (d j : ℕ) :
   rw [exactJ, exLoc, coreAt_eq]
   cases coreProgram[j]? <;> rfl
 
-/-- Root `k`'s name is `armExactS`. -/
-noncomputable def exRootS (k : ℕ) : Bool := armExactS ((Data.nameT.find k).getD "")
+/-- Root `k`'s id is `armExactS`. -/
+def exRootS (k : ℕ) : Bool := armExactS (k + 1)
 
 /-! ### The forms the kernel evaluates -/
 
@@ -141,46 +141,24 @@ theorem exLocR_eq (j : ℕ) : exLocR j = exLoc j := by
   | some fn => simp only [cond_false_eq, nextLR_eq, calleeOkLR_eq]
 
 /-- `armExactOk name j`, as the kernel evaluates it: its shared part once (`armHead`), the body by the recursor. -/
-noncomputable def armExactOkR (name : String) (j : ℕ) : Bool :=
+noncomputable def armExactOkR (name : FnId) (j : ℕ) : Bool :=
   cond (armHead name j) (match coreAt j with | some fn => nextLR isComputedNW pinsInverse fn.body | none => false)
     false
 
-theorem armExactOkR_eq (name : String) (j : ℕ) : armExactOkR name j = armExactOk name j := by
+theorem armExactOkR_eq (name : FnId) (j : ℕ) : armExactOkR name j = armExactOk name j := by
   unfold armExactOkR armHead idxdCallees armExactOk
   rw [coreAt_eq]
   cases coreProgram[j]? with
   | none => rfl
   | some fn =>
     simp only [cond_false_eq, nextLR_eq, calleeOkLR_eq]
-    generalize (fn.name == name) = a
+    generalize (fn.id == name) = a
     generalize armIdxs.contains j = b
     generalize Stmt.blockNextOk isComputedNW pinsInverse fn.body = c
     generalize (Stmt.blockCallees fn.body).all (fun g => (calleeIdx j g).isSome) = d
     cases a <;> cases b <;> cases c <;> cases d <;> rfl
 
-/-- The indices of `armExactS`'s names: `is_zero` and `lpTable`'s, in order. -/
-def exIdxs : List ℕ := idx% «is_zero» :: names_idx% lpTable
-
-theorem exIdxs_names : exIdxs.map Data.nameT.find = ("is_zero" :: lpTable.map (·.1)).map some := by
-  kernel_rfl
-
-/-- Root `k` is `armExactS` by its index (`exRootS_of`): the kernel tests a bit, never a name's characters. -/
-noncomputable def exRootB (k : ℕ) : Bool := (bitsOf 0 exIdxs).testBit k
-
-theorem exRootS_of {k : ℕ} (h : exRootB k = true) : exRootS k = true := by
-  have hk : k ∈ exIdxs := by simpa using (testBit_bitsOf exIdxs 0 k).mp h
-  have hm := List.mem_map_of_mem (f := Data.nameT.find) hk
-  rw [exIdxs_names, List.mem_map] at hm
-  obtain ⟨g, hg, he⟩ := hm
-  unfold exRootS armExactS
-  rw [← he, Option.getD_some]
-  simp only [List.mem_cons, List.mem_map] at hg
-  rcases hg with rfl | ⟨e, he', rfl⟩
-  · simp
-  · simp only [Bool.or_eq_true, List.any_eq_true, beq_iff_eq]
-    exact .inr ⟨e, he', rfl⟩
-
-/-- **Each root's name is `armExactS` or it is exact for free**, from the groups' checks (`ArmFree0` to
+/-- **Each root's id is `armExactS` or it is exact for free**, from the groups' checks (`ArmFree0` to
 `ArmFree5`). -/
 def ExRootsOk : Prop := ∀ k ∈ armRoots, exRootS k = true ∨ ∃ d, exactJ d k = true
 
@@ -191,7 +169,7 @@ theorem exRootsOk_of (e0 : armGrpOk exLoc exRootS 0 = true) (e1 : armGrpOk exLoc
     armGrpOk_sound (J := exactJ) (fun _ ↦ rfl) exactJ_succ e
   armRoots_all (s e0) (s e1) (s e2) (s e3) (s e4) (s e5)
 
-theorem armExact_find (hR : ExRootsOk) {name : String} {j : ℕ} (h : armExactOk name j = true) :
+theorem armExact_find (hR : ExRootsOk) {name : FnId} {j : ℕ} (h : armExactOk name j = true) :
     ∃ fn, coreProgram.find? name = some fn ∧ Stmt.blockNextOk isComputedNW pinsInverse fn.body = true ∧
       ∀ g ∈ Stmt.blockCallees fn.body, armExactS g = true ∨ ExactFreeG g := by
   unfold armExactOk at h
@@ -204,13 +182,13 @@ theorem armExact_find (hR : ExRootsOk) {name : String} {j : ℕ} (h : armExactOk
     obtain ⟨hr, hnk⟩ := calleeIdx_root hA hk
     rcases hR k hr with hs | ⟨d, hd⟩
     · left
-      rwa [exRootS, hnk, Option.getD_some] at hs
+      rwa [exRootS, ← hnk] at hs
     · exact .inr ⟨d, k, calleeIdx_spec hk, hd⟩
   · exact absurd h Bool.false_ne_true
 
 /-- **A valid node of an arm passing the check is exact at every node** when its window hints are exact and each
 entered `armExactS` callee's predicate gives `Every` exact on its valid trees. -/
-theorem armExact_every (hR : ExRootsOk) {name : String} {j : ℕ} (h : armExactOk name j = true) {rd : Reader} {σ : Val}
+theorem armExact_every (hR : ExRootsOk) {name : FnId} {j : ℕ} (h : armExactOk name j = true) {rd : Reader} {σ : Val}
     {bufs : List ℕ} {ks : List Tree} {args rets : List E} {Ts : List (Memory.Tree → Prop)}
     (hv : (Memory.Tree.node name σ bufs ks).Valid coreProgram rd args rets)
     (hW : ∀ fn es vs, coreProgram.find? name = some fn → walk σ fn.body = .ret es vs →

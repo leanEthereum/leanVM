@@ -38,7 +38,7 @@ open LeanVM.Prover.Exec
 
 @[expose] public section
 
-theorem termChk_find {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) : termChk fn = true := by
+theorem termChk_find {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) : termChk fn = true := by
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp (List.mem_of_find?_eq_some hf)
   exact Res.termAll.all hj
 

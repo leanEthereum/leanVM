@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Fs.TailRound
 public import LeanVM.Guest.B1.Merkle.CapLinksAll
 public import LeanVM.Guest.B1.Eq.FoldFinal
 public import LeanVM.Guest.B1.Whir.IsZero
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `open_stacked`'s callees, placed on their regions
@@ -36,7 +37,7 @@ open LeanVM.Guest.Lift (anyAtom)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## The callees' loads -/
 
@@ -57,17 +58,17 @@ def merkleCapSpec (D : ℕ) : List (ℕ × ℕ) := [(0, 2 ^ (D + 2)), (1, 2 ^ D)
 def foldFinalSpec (n : ℕ) : List (ℕ × ℕ) := [(0, 2 ^ n), (1, n)]
 
 /-- **`open_stacked`'s leaf callees, placed on their regions.** -/
-structure OsCalleesRegD (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) : Prop where
+structure OsCalleesRegD (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) : Prop where
   msg : ∀ p ∈ omDeployed, CompleteRelRegD fs cert k (omName p) (MeaningOpeningMessage p.1 p.2)
     (RegPtrs (msgSpec p.1 p.2))
   spf : ∀ n ∈ spfDeployed, CompleteRelRegD fs cert k (spfName n) (MeaningSqueezePointFrom n)
     (RegPtrs (spfSpec n))
-  tail : CompleteRelRegD fs cert k "opening_tail_round" MeaningOpeningTailRound (RegPtrs tailSpec)
+  tail : CompleteRelRegD fs cert k fn_idx% «opening_tail_round» MeaningOpeningTailRound (RegPtrs tailSpec)
   merkleCap : ∀ p ∈ merkleCapNames, CompleteRelRegD fs cert k p.1 (MeaningVerifyMerkleCap p.2)
     (RegPtrs (merkleCapSpec p.2))
   foldFinal : ∀ p ∈ foldFinalMsgNames, CompleteRelRegD fs cert k p.1 (MeaningFoldFinalMsg p.2)
     (RegPtrs (foldFinalSpec p.2))
-  iz : CompleteRelRegD fs cert k "is_zero" (fun _ ↦ MeaningIsZero) (RegPtrs [])
+  iz : CompleteRelRegD fs cert k fn_idx% «is_zero» (fun _ ↦ MeaningIsZero) (RegPtrs [])
 
 /-! ### The kernel's checks -/
 
@@ -80,15 +81,15 @@ theorem spf_leafSpec : (spfDeployed.all fun n => leafSpecB (spfName n) (spfSpec 
   decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem tail_leafSpec : leafSpecB "opening_tail_round" tailSpec = true := by decide +kernel
+theorem tail_leafSpec : leafSpecB fn_idx% «opening_tail_round» tailSpec = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem merkleCap_leafSpec :
     (merkleCapNames.all fun p => leafSpecB p.1 (merkleCapSpec p.2)) = true := by
   decide +kernel
 
-theorem iz_leafSpec : LeafSpecOk "is_zero" [] := by
-  have hf : coreProgram.find? "is_zero" = some Fn.«is_zero».core := coreProgram_find?_at (j := idx% «is_zero») rfl
+theorem iz_leafSpec : LeafSpecOk fn_idx% «is_zero» [] := by
+  have hf : coreProgram.find? fn_idx% «is_zero» = some Fn.«is_zero».core := coreProgram_find?_at (j := idx% «is_zero») rfl
   exact ⟨_, hf, fun _ hq ↦ absurd hq List.not_mem_nil, by decide +kernel⟩
 
 set_option maxRecDepth 100000 in
@@ -96,7 +97,7 @@ theorem foldFinal_leafSpec :
     (foldFinalMsgNames.all fun p => leafSpecB p.1 (foldFinalSpec p.2)) = true := by
   decide +kernel
 
-theorem leafSpecOk_allP {α : Type} {xs : List α} {name : α → String} {spec : α → List (ℕ × ℕ)}
+theorem leafSpecOk_allP {α : Type} {xs : List α} {name : α → FnId} {spec : α → List (ℕ × ℕ)}
     (h : (xs.all fun p => leafSpecB (name p) (spec p)) = true) :
     ∀ p ∈ xs, LeafSpecOk (name p) (spec p) := fun p hp =>
   leafSpecOk_of (List.all_eq_true.mp h p hp)

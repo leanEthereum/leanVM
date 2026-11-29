@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Da.WeightsAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A blob's cell loop, popping its cells' symbols
@@ -52,7 +53,7 @@ theorem gen_pow_add_ne {a b : ℕ} (ha : a < 2 ^ 34) (hb : b < 2 ^ 34) :
     fun h he => h (gen_pow_inj' ha hb (e_add_eq_zero_iff.mp he))⟩
 
 /-- `da_verify_blob_loop0`'s statements before its `ret`. -/
-def cellLP : List Stmt := cellLPre ⧺ [.callIf (.n (val% «da_verify_blob_loop0» "s7#3")) name% «da_verify_blob_loop0» [.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")]]
+def cellLP : List Stmt := cellLPre ⧺ [.callIf (.n (val% «da_verify_blob_loop0» "s7#3")) fn_idx% «da_verify_blob_loop0» [.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")]]
 
 theorem cellL_body_split : Fn.body (coreProgram.getD idx% «da_verify_blob_loop0» default) = cellLP ⧺ [.ret []] := by
   rw [dv_loops_body.2.2, cellLBody, cellLP, List.append_assoc]
@@ -60,18 +61,18 @@ theorem cellL_body_split : Fn.body (coreProgram.getD idx% «da_verify_blob_loop0
 
 theorem cellLP_straight : cellLP.all Main.Stmt.straight = true := rfl
 
-theorem cellL_loop : coreProgram.loop name% «da_verify_blob_loop0» = true := by
+theorem cellL_loop : coreProgram.loop fn_idx% «da_verify_blob_loop0» = true := by
   rw [Program.loop_of_find? find_c]; decide +kernel
 
 /-- An iteration's calls: the cell check, then the tail call, taken unless `k + 1 = 128`. -/
 def cellLCalls (k : ℕ) : List Call :=
-  [⟨"da_verify_cell", [.n (val% «da_verify_blob_loop0» "d0~4")], [.n (val% «da_verify_blob_loop0» "d0"), .n (val% «da_verify_blob_loop0» "d1"), .n (val% «da_verify_blob_loop0» "s")], true⟩] ++
-    [⟨name% «da_verify_blob_loop0», [.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")], [], decide (k + 1 ≠ 128)⟩]
+  [⟨fn_idx% «da_verify_cell», [.n (val% «da_verify_blob_loop0» "d0~4")], [.n (val% «da_verify_blob_loop0» "d0"), .n (val% «da_verify_blob_loop0» "d1"), .n (val% «da_verify_blob_loop0» "s")], true⟩] ++
+    [⟨fn_idx% «da_verify_blob_loop0», [.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")], [], decide (k + 1 ≠ 128)⟩]
 
 /-- **An iteration's honest shape**: at the counter `g^k`, its cell check by a tree of `Tc`, its tail call by a tree
 of `Tt`. -/
 def cellLNH (k : ℕ) (Tc Tt : Tree → Prop) : Tree → Prop :=
-  NodeHonest coreProgram name% «da_verify_blob_loop0» (fun σ => σ (.n (val% «da_verify_blob_loop0» "xb")) = gen ^ k) (fun _ => cellLCalls k)
+  NodeHonest coreProgram fn_idx% «da_verify_blob_loop0» (fun σ => σ (.n (val% «da_verify_blob_loop0» "xb")) = gen ^ k) (fun _ => cellLCalls k)
     (fun _ => []) [Tc, Tt]
 
 /-- **`t` iterations from `k`**, the cell check of iteration `j` by a tree of `Tc j`. -/
@@ -79,25 +80,25 @@ def cellLFrom (Tc : ℕ → Tree → Prop) : ℕ → ℕ → Tree → Prop
   | 0, _ => fun _ => False
   | t + 1, k => cellLNH k (Tc k) (cellLFrom Tc t (k + 1))
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **One iteration of the cell loop, placed, its cell check holding the cell's symbols**: blob `i`'s cell `k`. -/
 theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ → List E} {z : E} {Lin : Layout} (hk : k < 128)
     (hsl : (syms i k).length = 128) (hBm : (bb, regionCells syms z i) ∈ Lin) (hWm : (bw, wtsCells q) ∈ Lin)
     (hCm : (q k, colRun z k) ∈ Lin) {Tt : Tree → Prop}
-    (htail : k + 1 < 128 → PlacedLF fs cert 16 name% «da_verify_blob_loop0» Lin [gen ^ (k + 1), gen ^ bw, gen ^ bb] Tt) :
-    PlacedLF fs cert 16 name% «da_verify_blob_loop0» Lin [gen ^ k, gen ^ bw, gen ^ bb]
+    (htail : k + 1 < 128 → PlacedLF fs cert 16 fn_idx% «da_verify_blob_loop0» Lin [gen ^ (k + 1), gen ^ bw, gen ^ bb] Tt) :
+    PlacedLF fs cert 16 fn_idx% «da_verify_blob_loop0» Lin [gen ^ k, gen ^ bw, gen ^ bb]
       (cellLNH k (cellNH (syms i k)) Tt) := by
-  obtain ⟨Bt', hRest⟩ := placedLF_tail (fs := fs) (cert := cert) (g := name% «da_verify_blob_loop0»)
+  obtain ⟨Bt', hRest⟩ := placedLF_tail (fs := fs) (cert := cert) (g := fn_idx% «da_verify_blob_loop0»)
     (last := k + 1 = 128) fun h' => htail (by omega)
   have hcell := cell_placedF (fs := fs) (cert := cert) (Lin := Lin) (b := q k + 128) (syms i k) (colWs z k) hsl
     (by simp [colWs]) (fun rd hm => colRun_reads hm z k hCm)
     (fun e he => by
       have := regionL_of_mem hCm (k := 128 + e) (by rw [length_colRun]; omega)
       rwa [← Nat.add_assoc] at this)
-  refine ⟨fs name% «da_verify_blob_loop0» + Bt', fun fp cur hcur => ?_⟩
+  refine ⟨fs fn_idx% «da_verify_blob_loop0» + Bt', fun fp cur hcur => ?_⟩
   obtain ⟨nc, hRc⟩ := hcell cur
-  obtain ⟨nt, hlt, hRt⟩ := hRest (fp + fs name% «da_verify_blob_loop0») (cur + nc) (by omega)
+  obtain ⟨nt, hlt, hRt⟩ := hRest (fp + fs fn_idx% «da_verify_blob_loop0») (cur + nc) (by omega)
   refine ⟨nc + nt, fun rd hlow hm => ?_⟩
   have hc := hRc rd hlow hm
   have ht := hRt rd hlow hm
@@ -139,8 +140,8 @@ theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ →
     rw [h16]; exact gen_pow_add_ne (by omega) (by norm_num)
   have hcalls : calls (cellLP.flatMap (Main.slEvs σ)) = cellLCalls k := by
     rw [hpc, show cellLP.filterMap Main.Stmt.callS =
-      [(none, "da_verify_cell", [.n (val% «da_verify_blob_loop0» "d0~4")], [.n (val% «da_verify_blob_loop0» "d0"), .n (val% «da_verify_blob_loop0» "d1"), .n (val% «da_verify_blob_loop0» "s")]),
-        (some (.n (val% «da_verify_blob_loop0» "s7#3")), name% «da_verify_blob_loop0», [.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")], [])] from rfl]
+      [(none, fn_idx% «da_verify_cell», [.n (val% «da_verify_blob_loop0» "d0~4")], [.n (val% «da_verify_blob_loop0» "d0"), .n (val% «da_verify_blob_loop0» "d1"), .n (val% «da_verify_blob_loop0» "s")]),
+        (some (.n (val% «da_verify_blob_loop0» "s7#3")), fn_idx% «da_verify_blob_loop0», [.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")], [])] from rfl]
     simp only [List.map_cons, List.map_nil, Main.mkCall, htk, cellLCalls, List.cons_append, List.nil_append]
   have hal : allocs σ (cellLP.flatMap (Main.slEvs σ)) = [] := by
     rw [hpa, show cellLP.filterMap Main.Stmt.allocSz = [] from rfl]; rfl
@@ -214,13 +215,13 @@ theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ →
 /-- **The cell loop, placed from its first iteration within its static bound**, its cell checks holding blob `i`'s
 cells' symbols. -/
 theorem cellL_completeAtTB {B : ℕ}
-    (hT : TotalLeOn coreProgram fs name% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1) (fun _ => B))
+    (hT : TotalLeOn coreProgram fs fn_idx% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1) (fun _ => B))
     {i bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ → List E} {z : E} {Lin : Layout}
     (hsl : ∀ k, (syms i k).length = 128) (hBm : (bb, regionCells syms z i) ∈ Lin) (hWm : (bw, wtsCells q) ∈ Lin)
     (hCm : ∀ k < 128, (q k, colRun z k) ∈ Lin) :
-    CompleteAtDTB fs cert 16 name% «da_verify_blob_loop0» Lin [1, gen ^ bw, gen ^ bb]
+    CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob_loop0» Lin [1, gen ^ bw, gen ^ bb]
       (Returns []) (cellLFrom (fun k => cellNH (syms i k)) 128 0) B := by
-  have key : ∀ t k, k + t + 1 = 128 → PlacedLF fs cert 16 name% «da_verify_blob_loop0» Lin
+  have key : ∀ t k, k + t + 1 = 128 → PlacedLF fs cert 16 fn_idx% «da_verify_blob_loop0» Lin
       [gen ^ k, gen ^ bw, gen ^ bb] (cellLFrom (fun k => cellNH (syms i k)) (t + 1) k) := by
     intro t
     induction t with
@@ -237,8 +238,8 @@ theorem cellL_body_mute : Stmt.muteList (fun _ => true)
 
 /-- **An iteration of the cell loop pops its callees' entries**: its cell's, then the next iteration's. -/
 theorem cellL_iter_pops {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {args rets : List E}
-    (hv : (Memory.Tree.node name% «da_verify_blob_loop0» σ bufs kids).Valid coreProgram rd args rets) :
-    (Memory.Tree.node name% «da_verify_blob_loop0» σ bufs kids).pops coreProgram rd =
+    (hv : (Memory.Tree.node fn_idx% «da_verify_blob_loop0» σ bufs kids).Valid coreProgram rd args rets) :
+    (Memory.Tree.node fn_idx% «da_verify_blob_loop0» σ bufs kids).pops coreProgram rd =
       (Memory.Tree.popsKids coreProgram rd kids).flatten := by
   rw [Tree.pops_of_prefix hv find_c (List.nil_append _).symm (splicePops_nil rd σ) cellL_body_mute rfl,
     List.nil_append]

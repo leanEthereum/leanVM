@@ -8,11 +8,12 @@ module
 
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.CoreNames
+public import LeanVM.Guest.CoreIds
 import LeanVM.Guest.Exact.SpWots.C0a
 import LeanVM.Guest.Exact.SpWots.C0b
 import LeanVM.Guest.Exact.SpWots.C0c
 import LeanVM.Guest.Exact.SpWots.C1
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Memory
 
@@ -20,7 +21,7 @@ open LeanVM.Guest.Core
 
 public section
 
-theorem sp_wots_exactFree : ExactFreeG name% «sp_wots» := by
+theorem sp_wots_exactFree : ExactFreeG fn_idx% «sp_wots» := by
   have hb : (fn% «sp_wots»).body = Fn.«sp_wots».core.c0.take 51 ++ ((Fn.«sp_wots».core.c0.drop 51).take 40 ++
       Fn.«sp_wots».core.c0.drop 91) ++ Fn.«sp_wots».core.c1 := by
     rw [show Fn.«sp_wots».core.c0.drop 91 = (Fn.«sp_wots».core.c0.drop 51).drop 40 by rw [List.drop_drop],

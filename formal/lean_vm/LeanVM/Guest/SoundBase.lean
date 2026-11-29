@@ -2,19 +2,21 @@
   LeanVM.Guest.SoundBase
 
   The certificate facts B2's soundness reads off the deployed bytecode and the certificates' data,
-  before the kernel's checks: the functions' names and their windows' hand-overs.
+  before the kernel's checks: the functions' indices and their windows' hand-overs.
 -/
 
 module
 
 public import LeanVM.Guest.CheckWinC
-public import LeanVM.Guest.CoreNames
+public import LeanVM.Guest.CheckSound
+public import LeanVM.Guest.Glob
+public import LeanVM.Guest.CoreIds
 public import LeanVM.Guest.JumpTable
-public import LeanVM.Guest.CertName
 public import LeanVM.Guest.VsAt
 import all LeanVM.Guest.Data.Functions
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The certificates' facts, unchecked
@@ -49,12 +51,24 @@ theorem fnOf_mem {j : ℕ} (h : j < nFns) : fnOf j ∈ Data.functions := by
   rw [nth_eq (functions_length ▸ h)]
   exact List.getElem_mem _
 
+/-- Function `j`'s index is `j`. -/
+theorem coreOf_id {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : (coreOf j).id = j := by
+  have h : j - 1 < coreProgram.length := by have := coreProgram_length'; omega
+  unfold coreOf
+  rw [nth_eq h, coreProgram_getElem_id h]
+  exact Nat.sub_add_cancel h1
+
 theorem coreOf_find {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
-    coreProgram.find? (coreOf j).name = some (coreOf j) := by
+    coreProgram.find? (coreOf j).id = some (coreOf j) := by
   have h : j - 1 < coreProgram.length := by have := coreProgram_length'; omega
   unfold coreOf
   rw [nth_eq h]
   exact coreProgram_find_getElem h
+
+/-- Function `j` is found at its index `j`. -/
+theorem find_coreOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : coreProgram.find? j = some (coreOf j) := by
+  conv_lhs => rw [← coreOf_id h1 h2]
+  exact coreOf_find h1 h2
 
 /-- A function's cuts hand nothing on (`Checked.Plain`): every cut's memory bounds, conditional
 memory bounds and semantic tuples hold, vacuously. -/
@@ -125,20 +139,8 @@ theorem sigSem_args {j : ℕ} (hj : j < nFns) :
   simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h'
   exact h'
 
-theorem nameIndex_coreOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : nameIndex (coreOf j).name = j := by
-  have hl : j - 1 < coreProgram.length := by
-    have := coreProgram_length
-    simp only [nFns] at h2
-    omega
-  unfold nameIndex coreOf
-  rw [nth_eq hl, findIdx_name_of_nodup coreProgram_names_nodup hl]
-  omega
-
-/-- Two functions of one name are one (`coreProgram_names_nodup`). -/
-theorem sig_name_inj {j j' : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) (h1' : 1 ≤ j') (h2' : j' < nFns)
-    (h : (glob.sig j).name = (glob.sig j').name) : j = j' := by
-  have e : (coreOf j).name = (coreOf j').name := h
-  rw [← nameIndex_coreOf h1 h2, ← nameIndex_coreOf h1' h2', e]
+/-- Function `j`'s signature names it by `j`. -/
+theorem glob_sig_id (j : ℕ) : (glob.sig j).id = j := rfl
 
 /-! ## `verify_sub`'s window -/
 
@@ -192,7 +194,7 @@ theorem main_cut : (certOf 1).cuts.length = 1 ∧ ((certOf 1).cutAt 1).known = [
   decide +kernel
 
 /-- `main`'s statement `g_squares` is its call of `exponent_tables`, before its cut, after no `ret`. -/
-theorem main_exp : (coreOf 1).body[34]? = some (.call "exponent_tables" [] [.n (val% «main» "g_squares")]) := rfl
+theorem main_exp : (coreOf 1).body[34]? = some (.call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")]) := rfl
 
 theorem main_exp_lt : 34 < ((certOf 1).cutAt 1).start := by decide +kernel
 
@@ -200,13 +202,13 @@ theorem main_exp_noRet : Stmt.noRetList ((coreOf 1).body.take (pos% «main» "g_
 
 /-- The statements before `main`'s cut, at its call of `exponent_tables` (wherever the cut is). -/
 theorem main_call : (coreOf 1).body.take ((certOf 1).cutAt 1).start =
-    (coreOf 1).body.take (pos% «main» "g_squares") ++ .call "exponent_tables" [] [.n (val% «main» "g_squares")] ::
+    (coreOf 1).body.take (pos% «main» "g_squares") ++ .call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")] ::
       ((coreOf 1).body.take ((certOf 1).cutAt 1).start).drop 35 := by
   have h1 := main_exp
   have h2 := main_exp_lt
   generalize (coreOf 1).body = l at h1 ⊢
   generalize ((certOf 1).cutAt 1).start = n at h2 ⊢
-  have h : (l.take n)[34]? = some (.call "exponent_tables" [] [.n (val% «main» "g_squares")]) := by
+  have h : (l.take n)[34]? = some (.call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")]) := by
     rw [List.getElem?_take_of_lt h2, h1]
   have hl : 34 < (l.take n).length := (List.getElem?_eq_some_iff.mp h).1
   conv_lhs => rw [← List.take_append_drop 34 (l.take n)]
@@ -215,7 +217,7 @@ theorem main_call : (coreOf 1).body.take ((certOf 1).cutAt 1).start =
   exact (List.getElem?_eq_some_iff.mp h).2
 
 theorem main_facts : (certOf 1).facts.env = [] ∧ (certOf 1).pre = [] ∧ (certOf 1).mem = [] ∧
-    (certOf 1).sem = [] ∧ (certOf 1).nret = 0 ∧ (coreOf 1).params = [] ∧ (coreOf 1).name = "main" := by
+    (certOf 1).sem = [] ∧ (certOf 1).nret = 0 ∧ (coreOf 1).params = [] ∧ (coreOf 1).id = fn_idx% «main» := by
   decide +kernel
 
 theorem fnOf_1 : (fnOf 1).entryPc = mainEntry := by rfl

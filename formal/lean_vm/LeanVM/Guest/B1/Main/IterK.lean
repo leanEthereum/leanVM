@@ -6,6 +6,8 @@
 
 module
 
+public import LeanVM.Guest.Core
+
 namespace LeanVM.Guest.B1.Main
 
 @[expose] public section
@@ -13,7 +15,7 @@ namespace LeanVM.Guest.B1.Main
 /-- **A static loop helper's words per iteration, its run's phantom frame apart**: `SK g` charges
 each iteration the phantom frame `fs g` that a run leaves once (its last iteration's untaken tail
 call); a call site charges `iterK fs SK g` per iteration and `fs g` once for the run. -/
-def iterK (fs SK : String → Nat) (g : String) : Nat := SK g - fs g
+def iterK (fs SK : FnId → Nat) (g : FnId) : Nat := SK g - fs g
 
 end
 end LeanVM.Guest.B1.Main

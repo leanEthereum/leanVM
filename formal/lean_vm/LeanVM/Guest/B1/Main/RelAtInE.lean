@@ -30,20 +30,20 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ)
+variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **`RelAtIn` by a tree popping `ps`, its every node satisfying `Q`.** -/
-abbrev RelAtInPE (rd : Reader) (Q : String → Val → Prop) (R D : ℕ → Prop) (fp n : ℕ) (f : String)
+abbrev RelAtInPE (rd : Reader) (Q : FnId → Val → Prop) (R D : ℕ → Prop) (fp n : ℕ) (f : FnId)
     (args rets : List E) (ps : List Pop) : Prop :=
   RelAtInT P fs cert rd R D fp n f args rets fun t => t.pops P rd = ps ∧ t.Every Q
 
 /-- **`RelAtInC` by a tree popping `ps`, its every node satisfying `Q`.** -/
-abbrev RelAtInCPE (rd : Reader) (Q : String → Val → Prop) (R D : ℕ → Prop) (fp c B n : ℕ) (f : String)
+abbrev RelAtInCPE (rd : Reader) (Q : FnId → Val → Prop) (R D : ℕ → Prop) (fp c B n : ℕ) (f : FnId)
     (args rets : List E) (ps : List Pop) : Prop :=
   RelAtInCT P fs cert rd R D fp c B n f args rets fun t => t.pops P rd = ps ∧ t.Every Q
 
 /-- **`KidsFromInP`, each entered callee's tree satisfying `Every Q`.** -/
-def KidsFromInPE (rd : Reader) (σ : Val) (Q : String → Val → Prop) (R : ℕ → Prop) :
+def KidsFromInPE (rd : Reader) (σ : Val) (Q : FnId → Val → Prop) (R : ℕ → Prop) :
     (ℕ → Prop) → List Call → List (List Pop) → ℕ → ℕ → (ℕ → Prop) → Prop
   | Dacc, [], [], _, n, Dend => n = 0 ∧ ∀ i, Dend i → Dacc i
   | Dacc, c :: cs, p :: pss, b, n, Dend => ∃ (m n' : ℕ) (Rk Dk : ℕ → Prop), n = m + n' ∧
@@ -53,22 +53,22 @@ def KidsFromInPE (rd : Reader) (σ : Val) (Q : String → Val → Prop) (R : ℕ
       KidsFromInPE rd σ Q R (fun i => Dacc i ∨ (c.taken = true ∧ Dk i)) cs pss (b + m) n' Dend
   | _, _, _, _, _, _ => False
 
-variable {P fs cert} {rd : Reader} {σ : Val} {Q : String → Val → Prop}
+variable {P fs cert} {rd : Reader} {σ : Val} {Q : FnId → Val → Prop}
 
 /-! ## Forgetting -/
 
-theorem RelAtInPE.toP {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E} {ps : List Pop}
+theorem RelAtInPE.toP {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E} {ps : List Pop}
     (h : RelAtInPE P fs cert rd Q R D fp n f args rets ps) : RelAtInP P fs cert rd R D fp n f args rets ps :=
   let ⟨t, ht, hp, _⟩ := h
   ⟨t, ht, hp⟩
 
-theorem RelAtInCPE.toP {R D : ℕ → Prop} {fp c B n : ℕ} {f : String} {args rets : List E} {ps : List Pop}
+theorem RelAtInCPE.toP {R D : ℕ → Prop} {fp c B n : ℕ} {f : FnId} {args rets : List E} {ps : List Pop}
     (h : RelAtInCPE P fs cert rd Q R D fp c B n f args rets ps) : RelAtInCP P fs cert rd R D fp c B n f args rets ps :=
   let ⟨t, ht, hp, _⟩ := h
   ⟨t, ht, hp⟩
 
 /-- **A loop entered fresh**, with its pops and `Every Q`. -/
-theorem RelAtInCPE.relAtInPE {R D : ℕ → Prop} {fp B n : ℕ} {f : String} {args rets : List E} {ps : List Pop}
+theorem RelAtInCPE.relAtInPE {R D : ℕ → Prop} {fp B n : ℕ} {f : FnId} {args rets : List E} {ps : List Pop}
     (h : RelAtInCPE P fs cert rd Q R D fp (fp + B) B n f args rets ps) :
     RelAtInPE P fs cert rd Q R D fp (B + n) f args rets ps :=
   RelAtInCT.relAtInT h
@@ -112,7 +112,7 @@ theorem kidsT_every : ∀ {cs : List Call} {Ts : List (Tree → Prop)} {ks : Lis
   | [], _, _ :: _, h, _, _ | _ :: _, _, [], h, _, _ => h.elim
 
 /-- **`relAtInWT_of_walk`'s node satisfies `Every Q`**: its own `Q f σ`, its callees' trees `T ∧ Every Q`. -/
-theorem RelAtInT.every_of_walk {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E} {fn : Fn}
+theorem RelAtInT.every_of_walk {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E} {fn : Fn}
     {es : List Ev} {vs : List V} {bufs : List ℕ} {Ts : List (Tree → Prop)} (hf : P.find? f = some fn)
     (hw : walk σ fn.body = .ret es vs) (hl : (calls es).length ≤ Ts.length) (hq : Q f σ)
     (h : RelAtInT P fs cert rd R D fp n f args rets fun t =>
@@ -127,7 +127,7 @@ theorem RelAtInT.every_of_walk {R D : ℕ → Prop} {fp n : ℕ} {f : String} {a
   exact ⟨_, ht, ⟨ks, rfl, hT⟩, Tree.every_node.mpr ⟨hq, hE⟩⟩
 
 /-- **`relAtInWT_of_walk_loop`'s node satisfies `Every Q`**: its own `Q f σ`, its callees' trees `T ∧ Every Q`. -/
-theorem RelAtInCT.every_of_walk {R D : ℕ → Prop} {fp c B n : ℕ} {f : String} {args rets : List E} {fn : Fn}
+theorem RelAtInCT.every_of_walk {R D : ℕ → Prop} {fp c B n : ℕ} {f : FnId} {args rets : List E} {fn : Fn}
     {es : List Ev} {vs : List V} {bufs : List ℕ} {Ts : List (Tree → Prop)} (hf : P.find? f = some fn)
     (hw : walk σ fn.body = .ret es vs) (hl : (calls es).length ≤ Ts.length) (hq : Q f σ)
     (h : RelAtInCT P fs cert rd R D fp c B n f args rets fun t =>
@@ -144,14 +144,14 @@ theorem RelAtInCT.every_of_walk {R D : ℕ → Prop} {fp c B n : ℕ} {f : Strin
 /-! ## Free callees -/
 
 /-- **A callee all of whose valid trees satisfy `Every Q`** gains it. -/
-theorem RelAtInT.and_every {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E} {T : Tree → Prop}
+theorem RelAtInT.and_every {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E} {T : Tree → Prop}
     (h : RelAtInT P fs cert rd R D fp n f args rets T)
     (hQ : ∀ t : Tree, t.name = f → t.Valid P rd args rets → t.Every Q) :
     RelAtInT P fs cert rd R D fp n f args rets fun t => T t ∧ t.Every Q :=
   let ⟨t, ht, hT⟩ := h
   ⟨t, ht, hT, hQ t ht.1 ht.2.1⟩
 
-theorem RelAtInP.withEvery {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E} {ps : List Pop}
+theorem RelAtInP.withEvery {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E} {ps : List Pop}
     (h : RelAtInP P fs cert rd R D fp n f args rets ps)
     (hQ : ∀ t : Tree, t.name = f → t.Valid P rd args rets → t.Every Q) :
     RelAtInPE P fs cert rd Q R D fp n f args rets ps :=
@@ -161,7 +161,7 @@ theorem RelAtInP.withEvery {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args 
 
 /-- **Composition with regions, pops and `Every Q`**: `relAtInP_of_walk`, the callees satisfying `Every Q` too, and
 the node's own `Q f σ`. -/
-theorem relAtInPE_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : String}
+theorem relAtInPE_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : FnId}
     {args rets : List E} {fn : Fn} {es : List Ev} {vs : List V} (hf : P.find? f = some fn)
     (hl : P.loop f = false ∨ calls es = []) (hp : fn.params.map σ = args)
     (hw : walk σ fn.body = .ret es vs) (hr : vs.map σ = rets) (hes : ∀ e ∈ es, e.Holds rd σ)
@@ -188,7 +188,7 @@ theorem relAtInPE_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : 
 
 /-- **Composition with regions, pops and `Every Q`, a loop iteration**: `relAtInP_of_walk_loop`, the callees and the
 tail call satisfying `Every Q` too, and the node's own `Q f σ`. -/
-theorem relAtInPE_of_walk_loop (hP : P.Wf) {R D Dk Rt Dt : ℕ → Prop} {fp c Bt m N : ℕ} {f : String}
+theorem relAtInPE_of_walk_loop (hP : P.Wf) {R D Dk Rt Dt : ℕ → Prop} {fp c Bt m N : ℕ} {f : FnId}
     {args rets : List E} {fn : Fn} {es : List Ev} {vs : List V} {cs : List Call} {ct : Call}
     {pss : List (List Pop)} {pt ps : List Pop}
     (hf : P.find? f = some fn) (hl : P.loop f = true) (hp : fn.params.map σ = args)

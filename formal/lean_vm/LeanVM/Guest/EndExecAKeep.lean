@@ -15,6 +15,7 @@ public import LeanVM.Guest.Bridge.StepOff
 public import LeanVM.Guest.EndExecCUsed
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The bump pointer's track along the run
@@ -56,7 +57,7 @@ open LeanVM.Guest.End (mainEntry)
 def hintsAtOff (F : FnAl) (off : ℕ) : List Hint := (F.d.2.2.lookup (F.X.entry + off)).getD []
 
 /-- **The words the hints at offset `off` of frame `e` reserve on the honest tree**, in order. -/
-noncomputable def treeSizes (A : String → FnAl) (e : Ent) (off : ℕ) : List ℕ :=
+noncomputable def treeSizes (A : FnId → FnAl) (e : Ent) (off : ℕ) : List ℕ :=
   let F := A e.I.t.name
   let hs := hintsAtOff F off
   (List.range hs.length).map fun i ↦ match hs[i]? with
@@ -70,7 +71,7 @@ noncomputable def treeSizes (A : String → FnAl) (e : Ent) (off : ℕ) : List �
 /-- **Each hint reserves its `treeSizes` entry**: at a state of the tree track on the reference run, its
 frames chained, no call before its buffers, the `i`-th hint at its pc, run from the state the hints before it reach,
 whose written cells hold the reference's words. -/
-def SizesAt (A : String → FnAl) : Prop :=
+def SizesAt (A : FnId → FnAl) : Prop :=
   ∀ r : Ref, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ done e st (s : St),
     RefTrack A r s.pc s.fp (done, e :: st) → ChainA A (memOf r.img) (e :: st) →
     NcTop A e (s.pc - entOf A e.I.t.name) → Fine (refMem r.img) s → OnRef guestProgram r.img r.n s →
@@ -83,7 +84,7 @@ def SizesAt (A : String → FnAl) : Prop :=
 track on the reference run, its frames chained, no call before its buffers, the `i`-th hint at its pc, an allocation whose cells it reads are written,
 run from the state the hints before it reach, whose bump pointer is the frame's cursor moved by the
 words those hints reserve, has what it needs. -/
-def AllocReady (A : String → FnAl) : Prop :=
+def AllocReady (A : FnId → FnAl) : Prop :=
   ∀ r : Ref, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ done e st (s : St),
     RefTrack A r s.pc s.fp (done, e :: st) → ChainA A (memOf r.img) (e :: st) →
     NcTop A e (s.pc - entOf A e.I.t.name) → Fine (refMem r.img) s → OnRef guestProgram r.img r.n s →
@@ -97,7 +98,7 @@ def AllocReady (A : String → FnAl) : Prop :=
 frames chained, no call before its buffers, the reference step to registers short of the final ones
 lands at a state of the track whose top frame's cursor is the old one moved by the words the hints at
 `pc` reserve, its frames chained, no call before its buffers. -/
-def CurArith (A : String → FnAl) : Prop :=
+def CurArith (A : FnId → FnAl) : Prop :=
   ∀ r : Ref, r.Ok → ∀ pc fp done e st r', RefTrack A r pc fp (done, e :: st) →
     ChainA A (memOf r.img) (e :: st) → NcTop A e (pc - entOf A e.I.t.name) →
     step guestProgram r.img (regs pc fp) = some r' → r' ≠ Registers.final guestProgram →
@@ -187,8 +188,8 @@ theorem block_main {r : Ref} (hr : r.Ok) : r.T.block B2C.fs coreProgram.loop = r
 
 /-- **The track at `main`'s entry, its cursor past `main`'s frame**: `main`'s frame at its body, at
 frame `0`, nothing done. -/
-theorem refTrack_mainA {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A "main" = mainEntry) {r : Ref} (hr : r.Ok) :
+theorem refTrack_mainA {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
+    (hmain : entOf A fn_idx% «main» = mainEntry) {r : Ref} (hr : r.Ok) :
     ∃ e, RefTrack A r mainEntry 0 ([], [e]) ∧ cursorAt A e (mainEntry - entOf A e.I.t.name) = r.adv.mainFrame ∧
       ChainA A (memOf r.img) [e] ∧ NcTop A e (mainEntry - entOf A e.I.t.name) ∧ e.I.t = r.T ∧ e.nc = 0 ∧
       mainEntry - entOf A e.I.t.name = 0 := by
@@ -207,8 +208,8 @@ theorem refTrack_mainA {A : String → FnAl} (hP : ProgAl guestProgram coreProgr
     · rw [hIt'] at hv; exact hv.elim
   have htr := trackOk_init (rd := r.rd0) hI hf hv
   rw [hIt] at htr
-  have hname : I.t.name = "main" := by rw [hIt]; exact hr.name
-  have hal0 : alOf A "main" 0 = some fn.body := by
+  have hname : I.t.name = fn_idx% «main» := by rw [hIt]; exact hr.name
+  have hal0 : alOf A fn_idx% «main» 0 = some fn.body := by
     rw [hname] at hf
     rw [(hP.spec hf).zero, hP.body _ _ hf]
   have h0 := refOk_init (M := memOf r.img) (ent := entOf A) (al := alOf A) htr hfp (by rw [hname]; exact hal0)
@@ -233,8 +234,8 @@ theorem refTrack_mainA {A : String → FnAl} (hP : ProgAl guestProgram coreProgr
 /-! ## The step -/
 
 /-- **Each step keeps the bump pointer's track**, from `SizesAt` and `CurArith`. -/
-theorem keepY_alloc {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A "main" = mainEntry) (hJ : JumpCellsAt A) (hL : AlLayout A) (hAd : AdvAl A)
+theorem keepY_alloc {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
+    (hmain : entOf A fn_idx% «main» = mainEntry) (hJ : JumpCellsAt A) (hL : AlLayout A) (hAd : AdvAl A)
     (hS : SizesAt A) (hCA : CurArith A) {Y : Ref → St → Prop} (hD : DerefPow Y) (hY : ∀ r s, Y r s → YAlloc A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op s1 s', OnRun (XOf Y) r s →
       C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →
@@ -340,7 +341,7 @@ theorem keepY_alloc {A : String → FnAl} (hP : ProgAl guestProgram coreProgram 
 /-! ## The allocation hints -/
 
 /-- **The hints' list at a frame of the track has its `treeSizes`' length.** -/
-theorem hints_len {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A) (hAd : AdvAl A) {r : Ref}
+theorem hints_len {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A) (hAd : AdvAl A) {r : Ref}
     {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) {s : St} {done : List Pop} {e : Ent} {st : List Ent}
     (htr : RefTrack A r s.pc s.fp (done, e :: st)) (hpcS : s.pc < C.ops.size) :
     ((C.hints[s.pc]?).getD []).length = (treeSizes A e (s.pc - entOf A e.I.t.name)).length := by
@@ -359,7 +360,7 @@ theorem hints_len {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
 
 /-- **`hintAlloc` from `YAlloc`**, `SizesAt` and `AllocReady`: the hints before an allocation hint
 move the bump pointer by the words they reserve on the tree. -/
-theorem hintAllocW_of {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A) (hAd : AdvAl A)
+theorem hintAllocW_of {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A) (hAd : AdvAl A)
     (hS : SizesAt A) (hR : AllocReady A) {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YAlloc A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
@@ -403,7 +404,7 @@ theorem hintAllocW_of {A : String → FnAl} (hP : ProgAl guestProgram coreProgra
   rw [hs1, hcur]
 
 /-- **`hintAlloc` from `YAlloc`**, `SizesAt` and `AllocReady`. -/
-theorem hintAlloc_of {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A) (hAd : AdvAl A)
+theorem hintAlloc_of {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A) (hAd : AdvAl A)
     (hS : SizesAt A) (hR : AllocReady A) {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YAlloc A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →

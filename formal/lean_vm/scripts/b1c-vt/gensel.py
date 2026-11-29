@@ -19,7 +19,7 @@ def nums(s): return [int(x) for x in re.findall(r'\.n (\d+)', s)]
 
 def shared():
     """each table's `shared_len`, `shared_eq`, `shared_g`, from its `shared_selector_tables` call"""
-    calls = [nums(IR[p]) for p in sorted(IR) if IR[p].startswith('.call "shared_selector_tables"')]
+    calls = [nums(IR[p]) for p in sorted(IR) if IR[p].startswith('.call fn_idx% «shared_selector_tables»')]
     assert len(calls) == 6
     return [c[5] for c in calls], [c[0] for c in calls], [c[1] for c in calls]
 
@@ -92,7 +92,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- `block_selector_tab`'s 34 arms. -/
-def vtBstNames : List String := (List.range 34).map (lName "block_selector_tab")
+def vtBstNames : List FnId := (List.range 34).map (lName blockSelectorTabS)
 
 /-- The eq weight's value of a block from `w`, of any table. -/
 def vtSelE (w _t : ℕ) : ℕ := w + 1

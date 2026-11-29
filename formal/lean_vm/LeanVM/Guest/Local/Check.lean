@@ -947,22 +947,22 @@ def bndAt (C : Check.Cert) (st : St) (q : ℕ) : List (ℕ × ℕ) := C.pre ++ p
 `f args` into the frame `fp[q]` returning `nrets` words meeting it (`Check.callOk`) on the facts
 `B`, `ψ` named at its anchor, pairs `ne` knows different. -/
 noncomputable def calleeOk (G : Check.Glob) (C : Check.Cert) (st : St) (p : ℕ) (B : Check.Book)
-    (ψ : Exec.Trie Exec.Sym) (ne : ℕ → ℕ → Bool) (sel : Option (ℕ × ℕ)) (j e : ℕ) (f : String) (q : ℕ)
+    (ψ : Exec.Trie Exec.Sym) (ne : ℕ → ℕ → Bool) (sel : Option (ℕ × ℕ)) (j e : ℕ) (f : FnId) (q : ℕ)
     (args : List V) (nrets : ℕ) : Bool :=
   (G.restrict C.callees).good j && Nat.beq ((G.restrict C.callees).sig j).entry e &&
     Check.callOk (fxAt G C st.ci) B ψ (bndAt C st p) ne sel ((G.restrict C.callees).sig j) f q (args.map D.cellAt)
       nrets
 
 /-- **A loop's tail call** to `s` at the next frame `fp·g^S`, guarded by `fp[oc]`, on the facts `B`,
-`ψ` named at anchor `x` (`Check.tailOk`'s tests): the callee's name and arity, no returns, its
+`ψ` named at anchor `x` (`Check.tailOk`'s tests): the callee's index and arity, no returns, its
 bounded arguments and semantic tuples (pairs `neAt oc` knows different), no bounds on memory or
 after, the arguments, the self frame pointer cells and the return registers in the next frame; the
 function returning nothing, not `main`. -/
 noncomputable def tailOk (G : Check.Glob) (C : Check.Cert) (st : St) (p : ℕ) (B : Check.Book)
-    (ψ : Exec.Trie Exec.Sym) (oc S : ℕ) (s : Check.Sig) (f : String) (args : List V) : Bool :=
+    (ψ : Exec.Trie Exec.Sym) (oc S : ℕ) (s : Check.Sig) (f : FnId) (args : List V) : Bool :=
   let X := fxAt G C st.ci
   let ca := args.map D.cellAt
-  f == s.name && Nat.beq ca.length s.nargs && Nat.beq s.nret 0 && Nat.beq D.nret 0 && !D.main &&
+  f == s.id && Nat.beq ca.length s.nargs && Nat.beq s.nret 0 && Nat.beq D.nret 0 && !D.main &&
     Check.preOk X.F ψ X.mem B (bndAt C st p) ca s.pre && s.mem.isEmpty && C.post.isEmpty &&
     Check.semOk B (Check.neAt B oc) none X.sems ca s.sem && Check.tailArgsOk B ψ S 2 ca &&
     s.env.all (fun p ↦ Exec.Sym.beq p.2 (.fpg 0) && Check.tailEnvOk B ψ S p.1) &&
@@ -1018,7 +1018,7 @@ noncomputable def armsOk (G : Check.Glob) (C : Check.Cert) (st : St) (q base J :
 index the side list's at `i + e`, the call meeting its contract when the selector `fp[cell v]` is
 `g^e` (`calleeOk`), with no bounds after. -/
 noncomputable def dispatchOk (G : Check.Glob) (C : Check.Cert) (st : St) (p : ℕ) (B : Check.Book)
-    (ψ : Exec.Trie Exec.Sym) (base i q : ℕ) (v : V) (args : List V) (nrets : ℕ) : ℕ → List String → Bool
+    (ψ : Exec.Trie Exec.Sym) (base i q : ℕ) (v : V) (args : List V) (nrets : ℕ) : ℕ → List FnId → Bool
   | _, [] => true
   | e, f :: fs =>
     seqN (D.sideAt (i + e)) fun j ↦

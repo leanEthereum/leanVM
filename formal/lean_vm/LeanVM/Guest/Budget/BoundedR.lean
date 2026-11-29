@@ -25,13 +25,13 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 /-- **The entered callees within their bounds `Bs`, by trees satisfying `Ts rd` on each memory `rd`.** -/
-def KidsDTBR (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) :
+def KidsDTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) :
     List Kid → (Reader → List (Tree → Prop)) → List ℕ → Prop
   | k :: ks, Ts, Bs => (k.taken = true → CompleteAtDTBR fs cert κ k.f k.Lin k.args k.Out
       (fun rd => (Ts rd).headD fun _ => True) (Bs.headD 0)) ∧ KidsDTBR fs cert κ ks (fun rd => (Ts rd).tail) Bs.tail
   | [], _, _ => True
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **The callees at their running offsets, within their bounds, by trees of their predicates of the memory.** -/
 theorem kidsFromInT_of_kidsDTBR (κ : ℕ) : ∀ (ks : List Kid) (Ts : Reader → List (Tree → Prop)) (Bs : List ℕ),
@@ -104,7 +104,7 @@ theorem kidsFromInT_of_kidsDTBR (κ : ℕ) : ∀ (ks : List Kid) (Ts : Reader �
 
 /-! ## Pops in the predicate -/
 
-variable {k : ℕ} {f : String} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {B : ℕ}
+variable {k : ℕ} {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {B : ℕ}
   {ps : Reader → List Pop}
 
 /-- A bounded completeness on memories defined below `2^k` holds on those defined below `2^k'`, `k ≤ k'`. -/

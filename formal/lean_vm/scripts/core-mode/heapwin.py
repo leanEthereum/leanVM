@@ -12,8 +12,7 @@ windows cover a function's body before a last part that holds its first top-leve
 `GenW/<fn>/`:
 
 * `Cx.lean` (parts `CxD<j>`, equations `CxH<j>` if long): `sigW` (the callees' signatures as `CFun.sigOf` reads
-  them), which the context of a function with at least `SIGK` callees reads by the names' keys (`sigK`, `hsigK`,
-  `SigIx.lean`: no string compared); each trie `cxOf` builds from the certificate as a literal of its shape whose
+  them, by function index); each trie `cxOf` builds from the certificate as a literal of its shape whose
   entries are positions of the certificate's lists (`nthO`, `lrefs`: nothing restated), `hcx<field>` its equation
   (one `decide +kernel`); the context `cxL` and `hcx : cxOf .. = cxL` (`cxOf_lit`), so that no window builds the
   tries (each window's proof rewrites `withCx` by `withCx_cx hcx`); `S<j>.lean`: the states `st<i>`, in modules of at
@@ -37,11 +36,8 @@ import genfiles
 # the windows' sizes (`windows.py`)
 BUDGET, WIN, ATOMS, FIXW = windows.HEAP_BUDGET, windows.HEAP_WIN, windows.HEAP_ATOMS, windows.HEAP_FIXW
 CXPART, CXDEC, SPART = windows.HEAP_CXPART, windows.HEAP_CXDEC, windows.HEAP_SPART
-# the callees' signatures as `CFun.sigOf` reads them (`sigW`), and the number of callees from which a context reads
-# them by the names' keys instead (`sigK`, `SigIx.lean`'s `sigK_eq`, whose left side is `SIGW`): each window would
-# scan the names again, the kernel sharing nothing between declarations
-SIGW = '(fun f ↦ bif f == core.name then hcert.sig else (csigs.lookup f).getD {})'
-SIGK = 1
+# the callees' signatures as `CFun.sigOf` reads them (`sigW`), by function index
+SIGW = '(fun f ↦ bif f == core.id then hcert.sig else (csigs.lookup f).getD {})'
 # The kernel's work, in thousands of heartbeats (the heartbeat limit's unit), estimated from `heapc.py`'s pass: per
 # line it executes (`Meter`), per atom (the ghost check), per character of the certificate (the context's tries), per
 # frame run cell and top-level statement (`faOk`), per trie entry or list element of a window's states (comparing the
@@ -412,19 +408,6 @@ HEADER = genfiles.header('core-mode/heapwin.py')
 DATA = 'public meta import LeanVM.Guest.DataLit\n'
 
 
-def core_name(k):
-    """The name `core.name` holds: the compiler's name whose stable name is `k` (`coreir.load`'s `stable`)."""
-    ns = [n for n, s in I.STABLE.items() if s == k]
-    if len(ns) > 1:
-        raise SystemExit(f'heapwin: {k} is the stable name of {ns}')
-    return ns[0] if ns else k
-
-
-def str_key(name):
-    """`CoreMode.strKey`: the name's UTF-8 bytes as base-256 digits, the first the least significant, under a 1."""
-    return int.from_bytes(name.encode() + b'\x01', 'little')
-
-
 def repack(text):
     """Code lines over 120 characters packed (`pack`), at their indentation plus four."""
     out = []
@@ -539,7 +522,7 @@ def emit(k, H, sts, cs, po, gen):
     fl = lcx(H, pre=gen.get('pre', 'sig_pre'), lpre=gen.get('lpre', ''))
     head = (f'public import LeanVM.Guest.CoreMode.HeapCWinF\n' +
             ''.join(f'public import {m}\n' for m in data) + imps)
-    sigd = f'/-- The callees\' signatures. -/\nnoncomputable def sigW : String → CoreMode.HSig := {SIGW}\n'
+    sigd = f'/-- The callees\' signatures. -/\nnoncomputable def sigW : FnId → CoreMode.HSig := {SIGW}\n'
     # the equations, in groups of at most `CXDEC` characters of the certificate's lists they read (`CxH<j>`, each
     # importing the definitions) if more than one, else in `Cx`
     groups, g = [], []
@@ -579,25 +562,15 @@ def emit(k, H, sts, cs, po, gen):
         cx += ''.join(f'public import {base}.CxH{j}\n' for j in range(len(groups)))
     else:
         cx += f'public import {prev}\n' if prev else head
-    sigk = len(gen['names']) >= SIGK
-    cx += ('public import LeanVM.Guest.CoreMode.SigIx\n' if sigk else '') + DATA
+    cx += DATA
     cx += '\nset_option maxRecDepth 100000\nset_option Elab.async false\n\n' + opn
     cx += '\n' + ''.join(cur) if cur else ''
     cx += thm(groups[0]) if len(groups) == 1 else ''
-    # past `SIGK` callees, their signatures read by their names' keys (`SigIx.lean`), the keys stated once
-    sig = 'sigW'
-    if sigk:
-        own, keys = str_key(core_name(k)), ', '.join(str(str_key(f)) for f in gen['names'])
-        sig = f'sigK {own} hcert.sig sigKeys csigs'
-        cx += (f'\n/-- The keys of the callees\' names (`strKey`). -/\nnoncomputable def sigKeys : List ℕ :=\n'
-               f'  data% [{keys}]\n\n/-- The callees\' signatures, read by key. -/\n'
-               f'theorem hsigK : sigW = {sig} :=\n  sigK_eq (by decide +kernel) (by decide +kernel)\n')
     cx += (f'\n/-- The context, its tries stated. -/\n'
            f'noncomputable def cxL : CX := ⟨Fn.«{k}».pows, cxR, cxP, cxC, cxT, '
-           f'cxRS, cxDV, cxHV, hcert.gargs, {sig}, hcert.sig, core.params, [], cxEQ, hcert.fas, hcert.ders⟩\n')
+           f'cxRS, cxDV, cxHV, hcert.gargs, sigW, hcert.sig, core.params, [], cxEQ, hcert.fas, hcert.ders⟩\n')
     lit = 'cxOf_lit hcxR hcxP hcxC hcxT hcxRS hcxDV hcxHV hcxEQ'
-    prf = f' by\n  rw [hsigK]\n  exact {lit}' if sigk else f'\n  {lit}'
-    cx += f'\ntheorem hcx : cxOf Fn.«{k}».pows sigW core hcert = cxL :={prf}\n'
+    cx += f'\ntheorem hcx : cxOf Fn.«{k}».pows sigW core hcert = cxL :=\n  {lit}\n'
     # the states, in modules of at most `SPART` characters (the first in `Cx`, then `S<j>`, each importing the last),
     # each sharing the previous state's tries (`Lits`); `smod[i]` the module of `st<i>`
     lits = Lits()

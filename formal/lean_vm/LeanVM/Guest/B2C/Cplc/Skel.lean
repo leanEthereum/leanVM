@@ -226,7 +226,7 @@ structure SkSt where
 
 /-- What the walk reads beside the certificate: `Plumb.pmax`, the arms counted apart
 (`Data.cplArms`: selector value, each arm's caps), whether the function is `main`, its view of
-its callees (`G`, `Glob.restrict` to them, `cs`), its name, arity, returned words (`Cert.nret`),
+its callees (`G`, `Glob.restrict` to them, `cs`), its index, arity, returned words (`Cert.nret`),
 frame size (`fsN`) and entry pc, its completeness data (`Plumb`), its value table, and the next
 frame's cells where a loop helper's tail call's arguments are computed (`nextCells`). -/
 structure SX where
@@ -236,7 +236,7 @@ structure SX where
   main : Bool
   G : Check.Glob
   cs : List ℕ
-  name : String
+  name : FnId
   nargs : ℕ
   nret : ℕ
   fs : ℕ
@@ -279,7 +279,7 @@ def setK (s n : ℕ) : ℕ := Nat.lor s (Nat.shiftLeft 1 n)
 itself, then `ret []`. -/
 def loopS (fn : Core.Fn) : Bool :=
   match fn.body.reverse with
-  | .ret [] :: .callIf _ g _ :: _ => g == fn.name
+  | .ret [] :: .callIf _ g _ :: _ => g == fn.id
   | _ => false
 
 /-- The context the pack of function `f` (core IR `cf`, certificate `C`) checks it in: its
@@ -289,7 +289,7 @@ numbers of instructions `ni` and of body positions `np`. -/
 noncomputable def sxOf (D : CD) (acs : List (ℕ × List (List ℕ))) (main : Bool) (V : Check.Glob)
     (f : CompiledFunction) (cf : Core.Fn) (C : Check.Cert) (fs : ℕ) (P : B2C.Plumb) (vc : List (List ℕ))
     (nx : List ℕ) (ni np : ℕ) : SX :=
-  ⟨D, cOfL P.pmax, acs, main, V.restrict C.callees, C.callees, cf.name, cf.params.length, C.nret, fs, f.entryPc,
+  ⟨D, cOfL P.pmax, acs, main, V.restrict C.callees, C.callees, cf.id, cf.params.length, C.nret, fs, f.entryPc,
     P, vc, nx, C.facts.env.map (·.1), ni, B2C.tailArgsL cf, np, loopS cf⟩
 
 /-- A body returns only at its end (`B2C.lastOkC`). -/
@@ -465,8 +465,8 @@ noncomputable def calleeSig (e : ℕ) : Option (ℕ × Check.Sig) :=
   (X.cs.find? fun j ↦ X.G.good j && Nat.beq (X.G.sig j).entry e).map fun j ↦ (j, X.G.sig j)
 
 /-- A call of `f` with `na` arguments and `nr` returns into the callee entered at `e`. -/
-noncomputable def calleeOk (f : String) (na nr e : ℕ) : Bool :=
-  Option.rec (motive := fun _ ↦ Bool) false (fun js ↦ f == js.2.name && Nat.beq js.2.nargs na && Nat.beq js.2.nret nr)
+noncomputable def calleeOk (f : FnId) (na nr e : ℕ) : Bool :=
+  Option.rec (motive := fun _ ↦ Bool) false (fun js ↦ f == js.2.id && Nat.beq js.2.nargs na && Nat.beq js.2.nret nr)
     (calleeSig X e)
 
 /-- The call site of a call with these argument and return values (`siteOf`). -/
@@ -479,9 +479,9 @@ def siteOkS (args rets : List V) (q r t : ℕ) : Bool :=
   Option.rec (motive := fun _ ↦ Bool) false (fun s ↦ Nat.beq s.q q && Nat.beq s.r r && Nat.beq s.tgt t)
     (siteS X args rets)
 
-/-- Slot `base + k` of the jump table holds the entry of the callee named `fs[k]`, of `na`
+/-- Slot `base + k` of the jump table holds the entry of the callee `fs[k]`, of `na`
 arguments and `nr` returns (`tcOk`). -/
-noncomputable def tcOkS (base na nr : ℕ) (fs : List String) (k : ℕ) : Bool :=
+noncomputable def tcOkS (base na nr : ℕ) (fs : List FnId) (k : ℕ) : Bool :=
   List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
     (fun f _ r k ↦ Option.rec (motive := fun _ ↦ Bool) false (fun pc ↦ calleeOk X f na nr pc)
       (X.G.jt.get (Nat.add base k)) && r (Nat.add k 1)) fs k

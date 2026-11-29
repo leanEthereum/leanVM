@@ -207,7 +207,7 @@ theorem wk_match (x : V) {arms : List (List Stmt)} {ss : List Stmt}
     (fun c' hc' h ↦ (rest ((hjoin c' hc').1 h)).1) iha hAa (hgo hR)
   exact ⟨hl, hr.elim (fun h ↦ (rest ((hjoin c' hc').1 h)).2) fun h ↦ .inr ((hjoin c' hc').2 h)⟩
 
-theorem wk_call (f : String) (args rets : List V) {ss : List Stmt} (ih : WalkClaim CR rd σ kret R Fin ss) :
+theorem wk_call (f : FnId) (args rets : List V) {ss : List Stmt} (ih : WalkClaim CR rd σ kret R Fin ss) :
     WalkClaim CR rd σ kret R Fin (.call f args rets :: ss) := by
   intro c q e he hA N hR hN
   obtain ⟨hgo, -, hA⟩ := hA
@@ -216,7 +216,7 @@ theorem wk_call (f : String) (args rets : List V) {ss : List Stmt} (ih : WalkCla
   obtain ⟨hl, hr⟩ := ih c (q + 1) e (by omega) hA N hR' hN
   exact ⟨⟨hc, hl⟩, hr⟩
 
-theorem wk_dispatch (x : V) (fs : List String) (args rets : List V) {ss : List Stmt}
+theorem wk_dispatch (x : V) (fs : List FnId) (args rets : List V) {ss : List Stmt}
     (ih : WalkClaim CR rd σ kret R Fin ss) : WalkClaim CR rd σ kret R Fin (.dispatch x fs args rets :: ss) := by
   intro c q e he hA N hR hN
   obtain ⟨hgo, -, hA⟩ := hA
@@ -225,7 +225,7 @@ theorem wk_dispatch (x : V) (fs : List String) (args rets : List V) {ss : List S
   obtain ⟨hl, hr⟩ := ih c (q + 1) e (by omega) hA N hR' hN
   exact ⟨⟨hc, hl⟩, hr⟩
 
-theorem wk_callIf (x : V) (f : String) (args : List V) {ss : List Stmt} (ih : WalkClaim CR rd σ kret R Fin ss) :
+theorem wk_callIf (x : V) (f : FnId) (args : List V) {ss : List Stmt} (ih : WalkClaim CR rd σ kret R Fin ss) :
     WalkClaim CR rd σ kret R Fin (.callIf x f args :: ss) := by
   intro c q e he hA N hR hN
   obtain ⟨hgo, -, hA⟩ := hA

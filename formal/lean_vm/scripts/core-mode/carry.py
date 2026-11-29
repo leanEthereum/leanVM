@@ -369,7 +369,7 @@ def lean_carried(path):
     t = open(path, encoding='utf-8').read()
     t = t[t.index('def carried :'):]
     t = t[:t.index('\n\n')]
-    return [(f, int(p), k) for f, p, k in re.findall(r'name% «([^»]+)», (\d+), \.(\w+)\)', t)]
+    return [(f, int(p), k) for f, p, k in re.findall(r'fn_idx% «([^»]+)», (\d+), \.(\w+)\)', t)]
 
 
 def lists():

@@ -17,6 +17,7 @@ public import LeanVM.Guest.B1.Da.FlatOut
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_vector»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `da_vector`, placed
@@ -42,12 +43,12 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK)
 
 /-- `da_vector`'s callees' words bounds: the factors' frames and buffers, the top tree's frame,
 the offsets'. -/
-def vecBs (fs : String → ℕ) (SK : String → ℕ) : List ℕ :=
-  [fs "da_factors__L13_L7_L0" + 128, fs "da_expand__L13_L7", fs "da_factors__L6_L7_L128" + 128,
-    fs "da_column_offsets" + 945 + offKB fs SK]
+def vecBs (fs : FnId → ℕ) (SK : FnId → ℕ) : List ℕ :=
+  [fs fn_idx% «da_factors__L13_L7_L0» + 128, fs fn_idx% «da_expand__L13_L7», fs fn_idx% «da_factors__L6_L7_L128» + 128,
+    fs fn_idx% «da_column_offsets» + 945 + offKB fs SK]
 
 /-- **`da_vector`'s words bound**: its frame, its two buffers, its callees'. -/
-def vecB (fs : String → ℕ) (SK : String → ℕ) : ℕ := fs "da_vector" + 28 + (vecBs fs SK).sum
+def vecB (fs : FnId → ℕ) (SK : FnId → ℕ) : ℕ := fs fn_idx% «da_vector» + 28 + (vecBs fs SK).sum
 
 /-- The first callee's factors: their buffer's base. -/
 noncomputable def vecBf (z : E) (pv : List (List E × Layout)) : ℕ :=
@@ -55,12 +56,12 @@ noncomputable def vecBf (z : E) (pv : List (List E × Layout)) : ℕ :=
 
 /-- `da_vector`'s callees at `bz`. -/
 noncomputable def vecKids (z : E) (bz : ℕ) : List KidD :=
-  [fun _ => ⟨"da_factors__L13_L7_L0", true, [gen ^ bz], [(bz, zsCells z)], facOut (zsVal z) 13 7⟩,
-    fun pv => ⟨"da_expand__L13_L7", true, [1, gen ^ vecBf z pv, gen ^ bz, gen ^ (bz + 14)],
+  [fun _ => ⟨fn_idx% «da_factors__L13_L7_L0», true, [gen ^ bz], [(bz, zsCells z)], facOut (zsVal z) 13 7⟩,
+    fun pv => ⟨fn_idx% «da_expand__L13_L7», true, [1, gen ^ vecBf z pv, gen ^ bz, gen ^ (bz + 14)],
       [(bz, zsCells z), (bz + 14, aboveCells), (vecBf z pv, facCells (zsVal z) 13 7)],
       expOut 1 (factorAt (zsVal z) 13) (zsVal z) (fun _ => 0) 13 7⟩,
-    fun _ => ⟨"da_factors__L6_L7_L128", true, [gen ^ bz], [(bz, zsCells z)], facOut (zsVal z) 6 7⟩,
-    fun _ => ⟨"da_column_offsets", true, [gen ^ bz], [(bz, zsCells z)], offOut (zsVal z)⟩]
+    fun _ => ⟨fn_idx% «da_factors__L6_L7_L128», true, [gen ^ bz], [(bz, zsCells z)], facOut (zsVal z) 6 7⟩,
+    fun _ => ⟨fn_idx% «da_column_offsets», true, [gen ^ bz], [(bz, zsCells z)], offOut (zsVal z)⟩]
 
 /-- `da_vector`'s returns on its callees' results. -/
 def vecRets (bz : ℕ) (outs : List (List E × Layout)) : List E :=
@@ -93,16 +94,16 @@ theorem vec_sholds {rd : Reader} (z bz r24 r26 r27 r28 : E)
   all_goals first | exact word_zero.symm | exact word_one.symm |
     (refine hzv _ _ (by norm_num) (by simp [zsVal])) | (refine hav _ _ (by norm_num) rfl) | ring
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 set_option maxRecDepth 20000 in
 /-- **`da_vector` is complete, placed, within `vecB fs SK`**, returning the powers, the top tree's
 run, the cell factors and the column offsets of `z`. -/
-theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : String → ℕ}
+theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : FnId → ℕ}
     (hT : ∀ b < 7, TotalLeOn coreProgram fs (offLoopName b) LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK (offLoopName b) + fs (offLoopName b)))
     (Lin : Layout) (z : E) :
-    CompleteAtDTB fs cert 16 "da_vector" Lin [z] (vecOut z) (fun _ => True) (vecB fs SK) := by
+    CompleteAtDTB fs cert 16 fn_idx% «da_vector» Lin [z] (vecOut z) (fun _ => True) (vecB fs SK) := by
   have hcok := vec_cok
   unfold vecCOk at hcok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hcok
@@ -117,17 +118,17 @@ theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : String → ℕ}
     fun hq j hj => regionL_of_mem hq (by simp [zsCells]; exact hj)
   refine (completeAt_flatDepOut (fs := fs) (cert := cert) find_da_vector
     (by rw [Program.loop_of_find? find_da_vector]; decide +kernel) 16 Lin [z]
-    (fun fp outs => vecRets (fp + fs "da_vector") outs) (vecOut z) hb hflat haddr hni [14, 14]
+    (fun fp outs => vecRets (fp + fs fn_idx% «da_vector») outs) (vecOut z) hb hflat haddr hni [14, 14]
     (fun _ => [zsCells z, aboveCells]) (fun _ => by simp [zsCells, aboveCells])
-    (fun fp => vecKids z (fp + fs "da_vector"))
-    ["da_factors__L13_L7_L0", "da_expand__L13_L7", "da_factors__L6_L7_L128", "da_column_offsets"]
+    (fun fp => vecKids z (fp + fs fn_idx% «da_vector»))
+    [fn_idx% «da_factors__L13_L7_L0», fn_idx% «da_expand__L13_L7», fn_idx% «da_factors__L6_L7_L128», fn_idx% «da_column_offsets»]
     (vecBs fs SK) [fun _ => True, fun _ => True, fun _ => True, fun _ => True] (fun _ => True)
     (fun _ => .cons (fun _ => rfl) (.cons (fun _ => rfl) (.cons (fun _ => rfl)
       (.cons (fun _ => rfl) .nil))))
     (fun fp => ?_) (fun fp outs hlen ho => ?_) (fun fp outs ho => ?_)
     (fun fp outs ho rd _ hB _ hO => ?_) ?_).mono (by simp [vecB]) fun _ _ => trivial
   · -- the callees, within their bounds
-    set bz := fp + fs "da_vector"
+    set bz := fp + fs fn_idx% «da_vector»
     refine ⟨fun pv => ⟨fun _ => ?_, fun h => absurd h (by simp)⟩,
       fun pv => ⟨fun _ => ?_, fun h => absurd h (by simp)⟩,
       fun pv => ⟨fun _ => ?_, fun h => absurd h (by simp)⟩,
@@ -151,7 +152,7 @@ theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : String → ℕ}
     · exact off_completeAtB fs cert (fun rd hm j hj => hzsR List.mem_cons_self hm _ (by omega))
         (fun j hj => hzsr List.mem_cons_self _ (by omega)) hT
   · -- the returns
-    set bz := fp + fs "da_vector"
+    set bz := fp + fs fn_idx% «da_vector»
     match outs, hlen, ho with
     | [o1, o2, o3, o4], _, ho =>
       obtain ⟨h1, h2, h3, h4, -⟩ := ho
@@ -169,7 +170,7 @@ theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : String → ℕ}
       · simp only [kidsAt, outsL, vecKids, ↓reduceIte, List.mem_append]
         exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl m4))))
   · -- the callees' regions
-    set bz := fp + fs "da_vector"
+    set bz := fp + fs fn_idx% «da_vector»
     have hown : ∀ {xs : List E} {b : ℕ}, (b, xs) ∈ [(bz, zsCells z), (bz + 14, aboveCells)] →
         ∀ i, RegionL [(b, xs)] i → RegionL (bufL bz [14, 14] [zsCells z, aboveCells]) i :=
       fun hq i ⟨q, hq', h1, h2⟩ => ⟨q, by rw [List.mem_singleton] at hq'; subst hq'; exact hq, h1, h2⟩
@@ -201,7 +202,7 @@ theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : String → ℕ}
           | [] => trivial
           | o4 :: os => exact ⟨fun _ i hi => Or.inl (hzR i hi), by cases os <;> trivial⟩
   · -- what the callees read
-    set bz := fp + fs "da_vector"
+    set bz := fp + fs fn_idx% «da_vector»
     intro q hq
     have hzq : (bz, zsCells z) ∈ bufL bz [14, 14] [zsCells z, aboveCells] := List.mem_cons_self ..
     have haq : (bz + 14, aboveCells) ∈ bufL bz [14, 14] [zsCells z, aboveCells] :=
@@ -225,7 +226,7 @@ theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : String → ℕ}
       · exact hO _ hfq
   · -- the valuation
     intro fp outs hlen ho rd _ hB _ _
-    set bz := fp + fs "da_vector"
+    set bz := fp + fs fn_idx% «da_vector»
     match outs, hlen, ho with
     | [o1, o2, o3, o4], _, ho =>
       obtain ⟨h1, h2, h3, h4, -⟩ := ho

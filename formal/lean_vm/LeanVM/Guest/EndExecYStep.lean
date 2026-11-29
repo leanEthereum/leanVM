@@ -26,7 +26,7 @@ open LeanVM.Guest.Check (getF)
 public section
 
 variable {P : Core.Program} {rd : Reader} {Is : List Inst}
-variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {A : String → FnAl} {T : Tree}
+variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {A : FnId → FnAl} {T : Tree}
 
 /-- **The step rule with the entries it pops**: from a state of the track at `(pc, fp)`, its top
 frame's jumps' cells read, a step to registers short of the final ones lands at registers of a

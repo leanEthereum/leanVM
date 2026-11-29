@@ -48,7 +48,7 @@ def selDS (x r : ℕ) (s : Stmt) : List Stmt → List Stmt :=
     (fun a t ↦ .atom a :: t) (fun c _ _ rz rn t ↦ .ite c (rz []) (rn []) :: t)
     (fun y _ ra t ↦ bif selIsF x y && Nat.blt r ra.length then appR (ra.getD r []) t else .match_ y ra :: t)
     (fun f args rets t ↦ .call f args rets :: t) (fun c f args t ↦ .callIf c f args :: t)
-    (fun y fs args rets t ↦ bif selIsF x y && Nat.blt r fs.length then .call (fs.getD r "") args rets :: t
+    (fun y fs args rets t ↦ bif selIsF x y && Nat.blt r fs.length then .call (fs.getD r 0) args rets :: t
       else .dispatch y fs args rets :: t)
     (fun vs t ↦ .ret vs :: t) id (fun _ _ a b t ↦ a (b t)) [] (fun _ _ a b ↦ a [] :: b) s
 
@@ -59,7 +59,7 @@ def selDL (x r : ℕ) (ss : List Stmt) : List Stmt → List Stmt :=
     (fun a t ↦ .atom a :: t) (fun c _ _ rz rn t ↦ .ite c (rz []) (rn []) :: t)
     (fun y _ ra t ↦ bif selIsF x y && Nat.blt r ra.length then appR (ra.getD r []) t else .match_ y ra :: t)
     (fun f args rets t ↦ .call f args rets :: t) (fun c f args t ↦ .callIf c f args :: t)
-    (fun y fs args rets t ↦ bif selIsF x y && Nat.blt r fs.length then .call (fs.getD r "") args rets :: t
+    (fun y fs args rets t ↦ bif selIsF x y && Nat.blt r fs.length then .call (fs.getD r 0) args rets :: t
       else .dispatch y fs args rets :: t)
     (fun vs t ↦ .ret vs :: t) id (fun _ _ a b t ↦ a (b t)) [] (fun _ _ a b ↦ a [] :: b) ss
 
@@ -70,7 +70,7 @@ def selDA (x r : ℕ) (as : List (List Stmt)) : List (List Stmt) :=
     (fun a t ↦ .atom a :: t) (fun c _ _ rz rn t ↦ .ite c (rz []) (rn []) :: t)
     (fun y _ ra t ↦ bif selIsF x y && Nat.blt r ra.length then appR (ra.getD r []) t else .match_ y ra :: t)
     (fun f args rets t ↦ .call f args rets :: t) (fun c f args t ↦ .callIf c f args :: t)
-    (fun y fs args rets t ↦ bif selIsF x y && Nat.blt r fs.length then .call (fs.getD r "") args rets :: t
+    (fun y fs args rets t ↦ bif selIsF x y && Nat.blt r fs.length then .call (fs.getD r 0) args rets :: t
       else .dispatch y fs args rets :: t)
     (fun vs t ↦ .ret vs :: t) id (fun _ _ a b t ↦ a (b t)) [] (fun _ _ a b ↦ a [] :: b) as
 
@@ -90,9 +90,9 @@ theorem selDL_eq (x r : ℕ) (ss : List Stmt) : ∀ t, selDL x r ss t = selL x r
       rw [ha, selIsF_eq, appR_eq]; cases (selIs x y && Nat.blt r (selA x r arms).length) <;> rfl)
     (fun _ _ _ _ ↦ rfl) (fun _ _ _ _ ↦ rfl)
     (fun y fs args rets t ↦ by
-      show (bif selIsF x y && Nat.blt r fs.length then Stmt.call (fs.getD r "") args rets :: t
+      show (bif selIsF x y && Nat.blt r fs.length then Stmt.call (fs.getD r 0) args rets :: t
         else .dispatch y fs args rets :: t) =
-        (bif selIs x y && Nat.blt r fs.length then [Stmt.call (fs.getD r "") args rets]
+        (bif selIs x y && Nat.blt r fs.length then [Stmt.call (fs.getD r 0) args rets]
           else [.dispatch y fs args rets]) ++ t
       rw [selIsF_eq]; cases (selIs x y && Nat.blt r fs.length) <;> rfl)
     (fun _ _ ↦ rfl) (fun _ ↦ rfl)
@@ -421,7 +421,7 @@ theorem preBodyF_eq {T : Tabs} {f : Fn} {H : HCert} {n : ℕ} {B : List Stmt} (h
   rw [preBodyF, preBody, topAtomsR_eq, h]
 
 /-- **`preLoop`** of a function whose body is `B`: the function with that body. -/
-def preLoopF (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) (B : List Stmt) : Bool := preLoop T ⟨f.name, f.params, B⟩ H n
+def preLoopF (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) (B : List Stmt) : Bool := preLoop T ⟨f.id, f.params, B⟩ H n
 
 theorem preLoopF_eq {T : Tabs} {f : Fn} {H : HCert} {n : ℕ} {B : List Stmt} (h : B = f.body) :
     preLoopF T f H n B = preLoop T f H n := by

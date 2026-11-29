@@ -36,8 +36,8 @@ abbrev LsArgs (Q : ℕ) (a : List E) : Prop :=
 
 /-- **A words bound of `level_residual_slow`'s trees is at least its frames and its sum's buffer**, frames below
 `2^32`. -/
-theorem ls_size_le {e : String × ℕ × ℕ × ℕ × String × String × String × String} (he : e ∈ lrsTable)
-    (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (hfs : ∀ f, fs f < 2 ^ 32) {Q : ℕ} (hQ8 : resBatch ≤ Q)
+theorem ls_size_le {e : FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId} (he : e ∈ lrsTable)
+    (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (hfs : ∀ f, fs f < 2 ^ 32) {Q : ℕ} (hQ8 : resBatch ≤ Q)
     (hQ20 : Q ≤ 2 ^ 20) {B : ℕ} (hT : TotalLeOn coreProgram fs e.1 (LsArgs Q) (fun _ ↦ B)) :
     lsN fs e.1 e.2.2.2.2.1 Q 1 ≤ B := by
   have hsm := lrsTable_small e he
@@ -108,15 +108,15 @@ theorem ls_size_le {e : String × ℕ × ℕ × ℕ × String × String × Strin
     hLD hLW hlt
   exact (Nat.le_add_right _ m).trans (relAtIn_leOn (hm rd hlow hmm) hT (by simp [LsArgs, gen_pow_eq_ofK]))
 
-theorem lsN_le (fs : String → ℕ) (name sum : String) (Q : ℕ) (z : E) :
+theorem lsN_le (fs : FnId → ℕ) (name sum : FnId) (Q : ℕ) (z : E) :
     lsN fs name sum Q z ≤ lsN fs name sum Q 1 := by
   rw [lsN, lsN, ite_eq_right one_ne_zero]
   split <;> omega
 
 /-- **`level_residual_slow` at an entry of `lrsTable` and `Q` queries is `LsAtO`**, at every optional bound of its
 trees on the arguments of that count, frames below `2^32` when bounded. -/
-theorem lsAtO_of {e : String × ℕ × ℕ × ℕ × String × String × String × String} (he : e ∈ lrsTable)
-    (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) {Q : ℕ} (hQ8 : resBatch ≤ Q) (hQ20 : Q ≤ 2 ^ 20)
+theorem lsAtO_of {e : FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId} (he : e ∈ lrsTable)
+    (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {Q : ℕ} (hQ8 : resBatch ≤ Q) (hQ20 : Q ≤ 2 ^ 20)
     (Bd : Option ℕ) (hBd : ∀ B ∈ Bd, (∀ f, fs f < 2 ^ 32) ∧ TotalLeOn coreProgram fs e.1 (LsArgs Q) (fun _ ↦ B)) :
     LsAtO fs cert κ e.1 Q e.2.1 e.2.2.1 e.2.2.2.1 Bd := by
   intro Lin P F T lam z p cs hz hreg hmem fp

@@ -57,7 +57,7 @@ theorem rcConst_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Ato
 
 /-! ## Loop helpers with calls -/
 
-theorem splitLoopF_eq : ∀ {body : List Stmt} {pre : List Stmt} {c : V} {f : String}
+theorem splitLoopF_eq : ∀ {body : List Stmt} {pre : List Stmt} {c : V} {f : FnId}
     {args : List V}, splitLoopF body = some (pre, c, f, args) →
       body = pre ++ [Stmt.callIf c f args, Stmt.ret []] ∧ pre.all Stmt.flat = true
   | [], _, _, _, _, h => by simp [splitLoopF] at h
@@ -82,7 +82,7 @@ theorem splitLoopF_eq : ∀ {body : List Stmt} {pre : List Stmt} {c : V} {f : St
     · simp at h
 
 theorem holds_loopBodyF {C : CallRel} {rd : Reader} {σ : Val} {pre : List Stmt} {c : V}
-    {f : String} {args : List V} (hf : pre.all Stmt.flat = true)
+    {f : FnId} {args : List V} (hf : pre.all Stmt.flat = true)
     (h : Stmt.HoldsList C rd σ (pre ++ [Stmt.callIf c f args, Stmt.ret []]) False
       (fun rs => rs = [])) :
     (∀ s ∈ pre, Stmt.Holds C rd σ s True (fun rs => rs = [])) ∧ IsInK (σ c) ∧
@@ -94,7 +94,7 @@ theorem holds_loopBodyF {C : CallRel} {rd : Reader} {σ : Val} {pre : List Stmt}
 
 /-- **A run of a loop helper with calls**: some valuation of its block with the counter `x` and
 the other parameters `ps`, and, while `x·g ≠ N`, the run at `x·g`. -/
-theorem loop_stepF {rd : Reader} {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem loop_stepF {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hok : loopShapeF fn f = true) {x : E} {ps : List E}
     (h : coreProgram.Rel rd f (x :: ps) []) :
     ∃ σ : Val, σ (V.n 0) = x ∧ fn.params.tail.map σ = ps ∧

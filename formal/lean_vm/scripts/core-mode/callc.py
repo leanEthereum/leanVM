@@ -19,6 +19,9 @@ import callcres  # noqa: E402,F401  (its core IR index built before the workers 
 from pmap import pmap  # noqa: E402
 
 CORE, STABLE = I.CORE, I.STABLE
+# a callee's index (`FnId`) by its compiler name, as the generated data names it
+from compiled import BD  # noqa: E402
+FID = BD.fn_id
 
 
 def kinds(body, acc):
@@ -168,7 +171,7 @@ def gl_of(k):
     if not _LINKS:
         import re
         t = open(os.path.join(GUEST, 'CoreMode', 'Gen', 'AnyLink.lean'), encoding='utf-8').read()
-        for f, e, b in re.findall(r'\(name% «([^»]+)», (\d+), (\d+)\)', t):
+        for f, e, b in re.findall(r'\(fn_idx% «([^»]+)», (\d+), (\d+)\)', t):
             _LINKS[f] = {2: (int(e), 0), 5: (int(b), 1)}
         _LINKS.setdefault(None, None)
     # a ghost family's or a frame loop's (`CoreMode.mlGl`, `cmGl`): its function's own (its rule file's `gl`)
@@ -1238,16 +1241,17 @@ def ldata(k, r, shared=frozenset(), sigs=None, refs={}, data=False):
             t, ds = lcsig_aux(h, f'cs{i}_')
             cdefs.extend(ds)
         return t
-    cs = ',\n    '.join(f'("{f}", {entry(i, f, h)})' for i, (f, h) in enumerate(sorted(r['cs'].items())))
+    # callees by their index (`FnId`), in the order of their compiler names
+    cs = ',\n    '.join(f'({FID(f)}, {entry(i, f, h)})' for i, (f, h) in enumerate(sorted(r['cs'].items())))
     auxt += ''.join(f'{d}\n' for d in cdefs)
     if sigs is not None:
         sigs |= used
     return (f'{auxt}def hcert : CoreMode.HCert where\n{body}\n'
-            f'def csigs : List (String × CoreMode.HSig) :={" " if len(cs) < 60 and "\n" not in cs else "\n  "}[{cs}]\n' + (
-                'def dsp : List (ℕ × List String) :=\n  [%s]\n' % (', '.join(
-                    '(%d, [%s])' % (q, ', '.join('"%s"' % f for f in fs)) for q, fs in r['dsp'])) if r.get('dsp') else '') +
+            f'def csigs : List (FnId × CoreMode.HSig) :={" " if len(cs) < 60 and "\n" not in cs else "\n  "}[{cs}]\n' + (
+                'def dsp : List (ℕ × List FnId) :=\n  [%s]\n' % (', '.join(
+                    '(%d, [%s])' % (q, ', '.join(str(FID(f)) for f in fs)) for q, fs in r['dsp'])) if r.get('dsp') else '') +
             f'def hcFlag : Bool := {"true" if r.get("hc") else "false"}\n'
-            f'def hcCallees : List (String × ℕ × ℕ) := [{", ".join(f'("{f}", {a}, {b})' for f, a, b in r.get("hcs", []))}]\n')
+            f'def hcCallees : List (FnId × ℕ × ℕ) := [{", ".join(f'({FID(f)}, {a}, {b})' for f, a, b in r.get("hcs", []))}]\n')
 
 
 GENW = os.path.join(GUEST, 'CoreMode', 'GenW')

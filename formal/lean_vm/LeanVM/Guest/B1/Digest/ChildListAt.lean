@@ -54,9 +54,9 @@ def anyQ (n : ℕ) (σ : Val) : Prop :=
 `child_claim_list_any_loop1` when
 `n % 136 / 17 ≠ 0`, `child_claim_list_last__L{n % 17}`. -/
 def anyCalls (n : ℕ) (_ : Val) : List Call :=
-  [⟨name% «child_claim_list_any_loop0», [.n (val% «child_claim_list_any» "s3#2"), .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "chain"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "base"), .n (val% «child_claim_list_any» "last_g")], [],
+  [⟨fn_idx% «child_claim_list_any_loop0», [.n (val% «child_claim_list_any» "s3#2"), .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "chain"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "base"), .n (val% «child_claim_list_any» "last_g")], [],
       decide (n / 136 ≠ 0)⟩,
-    ⟨name% «child_claim_list_any_loop1», [.n (val% «child_claim_list_any» "s6#2"), .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "mid"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "mid_base"), .n (val% «child_claim_list_any» "last_g")], [],
+    ⟨fn_idx% «child_claim_list_any_loop1», [.n (val% «child_claim_list_any» "s6#2"), .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "mid"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "mid_base"), .n (val% «child_claim_list_any» "last_g")], [],
         decide (n % 136 / 17 ≠ 0)⟩,
     ⟨cclNames[n % 17]!, [.n (val% «child_claim_list_any» "last"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "d0~6"), .n (val% «child_claim_list_any» "last_g")], [.n (val% «child_claim_list_any» "d0"), .n (val% «child_claim_list_any» "d1")], true⟩]
 
@@ -68,19 +68,19 @@ def anyTs : List (Tree → Prop) := [fun _ => True, fun _ => True, fun _ => True
 
 /-- **`child_claim_list_any`'s honest shape** on `n` claims. -/
 def anyHonest (n : ℕ) : Tree → Prop :=
-  NodeHonest coreProgram "child_claim_list_any" (anyQ n) (anyCalls n) (anyBufs n) anyTs
+  NodeHonest coreProgram fn_idx% «child_claim_list_any» (anyQ n) (anyCalls n) (anyBufs n) anyTs
 
 /-- **`child_claim_list_any`'s words** on `n = 136a + 17b + c` claims: its frame, its chain buffer
 `13 (a + b + 1)`, `child_claim_list_any_loop0` within `a` frames and its tail (its tail when not
 entered), `child_claim_list_any_loop1` within `b` and its tail, `child_claim_list_last__L{c}` a leaf
 within its frame. -/
-def anyB (fs : String → ℕ) (n : ℕ) : ℕ :=
-  fs "child_claim_list_any" + 13 * (n / 136 + n % 136 / 17 + 1) +
-    ((if n / 136 ≠ 0 then n / 136 * fs name% «child_claim_list_any_loop0» + fs (tailKey name% «child_claim_list_any_loop0») else fs
-        (tailKey name% «child_claim_list_any_loop0»)) +
-      ((if n % 136 / 17 ≠ 0 then n % 136 / 17 * fs name% «child_claim_list_any_loop1» + fs (tailKey name% «child_claim_list_any_loop1») else fs
-          (tailKey name% «child_claim_list_any_loop1»)) +
-        (fs (cclNames.getD (n % 17) "") + 0)))
+def anyB (fs : FnId → ℕ) (n : ℕ) : ℕ :=
+  fs fn_idx% «child_claim_list_any» + 13 * (n / 136 + n % 136 / 17 + 1) +
+    ((if n / 136 ≠ 0 then n / 136 * fs fn_idx% «child_claim_list_any_loop0» + fs (tailKey fn_idx% «child_claim_list_any_loop0») else fs
+        (tailKey fn_idx% «child_claim_list_any_loop0»)) +
+      ((if n % 136 / 17 ≠ 0 then n % 136 / 17 * fs fn_idx% «child_claim_list_any_loop1» + fs (tailKey fn_idx% «child_claim_list_any_loop1») else fs
+          (tailKey fn_idx% «child_claim_list_any_loop1»)) +
+        (fs (cclNames.getD (n % 17) 0) + 0)))
 
 end
 end LeanVM.Guest.B1.Digest

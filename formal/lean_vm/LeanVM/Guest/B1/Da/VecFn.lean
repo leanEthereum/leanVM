@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Da.Expand
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_vector»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `da_vector`
@@ -77,10 +78,10 @@ noncomputable def vecOk : Bool :=
   A.any (isConstAt (.n (val% «da_vector» "s3#0")) 0 0) && A.any (isLoadAt (.n (val% «da_vector» "s3#0")) (.n (val% «da_vector» "zs")) 13) &&
   (List.range 7).all (fun i ↦ A.any (isConstAt (.n ((val% «da_vector» "s5.u7.s0#0") + i)) 0 0) &&
     A.any (isLoadAt (.n ((val% «da_vector» "s5.u7.s0#0") + i)) (.n (val% «da_vector» "above_top")) (7 + i))) &&
-  hasCall P "da_factors__L13_L7_L0" [.n (val% «da_vector» "zs")] [.n (val% «da_vector» "top_factors")] && A.any (isConstAt (.n (val% «da_vector» "top_leaves~1")) 1 0) &&
-  hasCall P "da_expand__L13_L7" [.n (val% «da_vector» "top_leaves~1"), .n (val% «da_vector» "top_factors"), .n (val% «da_vector» "zs"), .n (val% «da_vector» "above_top")] [.n (val% «da_vector» "top_leaves")] &&
-  hasCall P "da_factors__L6_L7_L128" [.n (val% «da_vector» "zs")] [.n (val% «da_vector» "cell_factors")] &&
-  hasCall P "da_column_offsets" [.n (val% «da_vector» "zs")] [.n (val% «da_vector» "offsets")] &&
+  hasCall P fn_idx% «da_factors__L13_L7_L0» [.n (val% «da_vector» "zs")] [.n (val% «da_vector» "top_factors")] && A.any (isConstAt (.n (val% «da_vector» "top_leaves~1")) 1 0) &&
+  hasCall P fn_idx% «da_expand__L13_L7» [.n (val% «da_vector» "top_leaves~1"), .n (val% «da_vector» "top_factors"), .n (val% «da_vector» "zs"), .n (val% «da_vector» "above_top")] [.n (val% «da_vector» "top_leaves")] &&
+  hasCall P fn_idx% «da_factors__L6_L7_L128» [.n (val% «da_vector» "zs")] [.n (val% «da_vector» "cell_factors")] &&
+  hasCall P fn_idx% «da_column_offsets» [.n (val% «da_vector» "zs")] [.n (val% «da_vector» "offsets")] &&
   A.any (isCopyAt (.n (val% «da_vector» "s10#0")) (.n (val% «da_vector» "zs"))) && A.any (isCopyAt (.n (val% «da_vector» "s10#0[1]")) (.n (val% «da_vector» "top_leaves"))) &&
   A.any (isCopyAt (.n (val% «da_vector» "s10#0[2]")) (.n (val% «da_vector» "cell_factors"))) && A.any (isCopyAt (.n (val% «da_vector» "s10#0[3]")) (.n (val% «da_vector» "offsets")))
 

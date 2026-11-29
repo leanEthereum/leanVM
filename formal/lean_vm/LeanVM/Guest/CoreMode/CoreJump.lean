@@ -124,14 +124,14 @@ theorem siteAt_eq {X : AlignCtx} {q : ℕ} {args rets : List V} {s : B2C.Site} (
     exact ⟨hs', hh.1, hh.2⟩
   · cases h
 
-theorem entOk_spec {X : AlignCtx} {t : ℕ} {f : String} (h : X.entOk t f = true) : getF X.ents t = some f := by
+theorem entOk_spec {X : AlignCtx} {t : ℕ} {f : FnId} (h : X.entOk t f = true) : getF X.ents t = some f := by
   unfold AlignCtx.entOk at h
   split at h
   · rename_i f' hf'
-    rw [hf', nameEq_iff.mp h]
+    rw [hf']; simpa using h
   · cases h
 
-theorem jumpCallOk_spec {Cf : CFun} {oc od of t : ℕ} {f : String} (h : jumpCallOk Cf (.jump oc od of) = true)
+theorem jumpCallOk_spec {Cf : CFun} {oc od of t : ℕ} {f : FnId} (h : jumpCallOk Cf (.jump oc od of) = true)
     (hpt : Cf.X.pcAt od = some t) (hent : getF Cf.X.ents t = some f) :
     ¬ (Cf.frame.entry ≤ t ∧ t < Cf.frame.entry + Cf.frame.len) ∧ t < 2 ^ 30 ∧ Cf.X.selfAt of = false ∧
       ∃ G s, Cf.frame.sigs.get t = some G ∧ getF Cf.X.sites of = some s ∧ s.r < 2 ^ 30 ∧
@@ -163,7 +163,7 @@ theorem jumpCallOk_tgt {Cf : CFun} {oc od of t : ℕ} (h : jumpCallOk Cf (.jump 
   have := (jumpCallOk_dsp h hs he).2.1
   rw [hpt] at this; cases this
 
-theorem jumpCallOk_next {Cf : CFun} {oc od of t : ℕ} {f : String} (h : jumpCallOk Cf (.jump oc od of) = true)
+theorem jumpCallOk_next {Cf : CFun} {oc od of t : ℕ} {f : FnId} (h : jumpCallOk Cf (.jump oc od of) = true)
     (hpt : Cf.X.pcAt od = some t) (hent : getF Cf.X.ents t = some f) : Cf.X.nextAt of = false := by
   simp only [jumpCallOk, hpt, hent, Bool.and_eq_true, Bool.not_eq_true'] at h
   exact h.2.1.2
@@ -273,7 +273,7 @@ theorem tgtGo_none {Cf : CFun} {ml : List (ℕ × ℕ)} : ∀ {n : ℕ} {code : 
 
 /-- **A jump's hints' atoms and reads** write only what is written once its hints ran. -/
 theorem jump_events {img : MemoryImage κ} (hκ : κ ≤ 28) {X : AlignCtx} {H : HCert} {C : Ctx}
-    {sigOf : String → HSig} {rd : Reader} {ws0 : List E}
+    {sigOf : FnId → HSig} {rd : Reader} {ws0 : List E}
     {hs : List Prover.Exec.Hint} {s s1 : St} (e1 : hs.foldlM (Prover.Exec.runHint C) s = .ok s1)
     (hs0 : Fine (refMem img) s) (hm : Moves (refMem img) s s1) {σ : Val} {as bs : List Atom}
     (hq : ∀ a ∈ as, flowAtom a = false → stopS H.readT a = false) (hbs : ∀ a ∈ bs, stopS H.readT a = false)
@@ -318,7 +318,7 @@ theorem dspSite_of {X : AlignCtx} {od of : ℕ} {args rets : List V} {s : B2C.Si
 /-- **A dispatch's `JUMP` the walk reads callees for**: its callees' entries `dspPc`, each callee of the
 dispatch at its site among them. -/
 theorem dsp_at {Cf : CFun} (hcb : (stmtsOf Cf.fn.body).all (dspB Cf) = true) {k od of : ℕ} (hdj : dspJ Cf k od of = true) {x : V}
-    {fs : List String} {args rets : List V} {s : B2C.Site} (hst : Stmt.dispatch x fs args rets ∈ stmtsOf Cf.fn.body)
+    {fs : List FnId} {args rets : List V} {s : B2C.Site} (hst : Stmt.dispatch x fs args rets ∈ stmtsOf Cf.fn.body)
     (hsite : Cf.X.siteAt of args rets = some s) :
     ∃ pcs, Cf.frame.calls.get k = some pcs ∧ Cf.frame.arms.get k = none ∧ Cf.X.selfAt of = false ∧
       Cf.X.nextAt of = false ∧ s.r < 2 ^ 30 ∧ s.tgt = od ∧ (∀ t ∈ pcs, dspPc Cf s t = true) ∧
@@ -343,7 +343,7 @@ theorem dsp_at {Cf : CFun} (hcb : (stmtsOf Cf.fn.body).all (dspB Cf) = true) {k 
   · cases hdj
 
 /-- **A dispatch's target cell holds the picked callee's entry**, by `HonF.tgt`, at a call on the path. -/
-theorem honF_dsp {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} (hσ : HonF img Cf fp σ) {f : String}
+theorem honF_dsp {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} (hσ : HonF img Cf fp σ) {f : FnId}
     {args rets : List V} {pre es : List Ev}
     {vs : List V} (hb : walk σ Cf.fn.body = .ret (pre ++ Ev.call f args rets :: es) vs) {q : ℕ} {s : B2C.Site}
     (hsite : Cf.X.siteAt q args rets = some s) (htg : s.tgt ≠ 0) {t : ℕ} (he : Cf.X.entOk t f = true) :
@@ -650,7 +650,7 @@ theorem jtdGo_at {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {dl : List 
     | succ i => exact jtdGo_at h.2 (by simpa using hi) hj
 
 theorem pick_seq_sel {σ : Val} {x : V} {args rets : List V} {k : Out} {es : List Ev} {vs : List V} :
-    ∀ (fs : List String) (j : ℕ), (pick σ x args rets j fs).seq k = .ret es vs →
+    ∀ (fs : List FnId) (j : ℕ), (pick σ x args rets j fs).seq k = .ret es vs →
       ∃ i < fs.length, σ x = ofK (g ^ (j + i))
   | [], _, h => by simp [pick, Out.seq] at h
   | f :: fs, j, h => by
@@ -661,7 +661,7 @@ theorem pick_seq_sel {σ : Val} {x : V} {args rets : List V} {k : Out} {es : Lis
       exact ⟨i + 1, by simpa using hi, by rw [hxi]; congr 2; omega⟩
 
 /-- A path through a `dispatch` takes callee `k` of its list at its selector's word `g^k`. -/
-theorem side_dsp {σ : Val} {x : V} {fs : List String} {args rets : List V} {rest : List Stmt} {es : List Ev}
+theorem side_dsp {σ : Val} {x : V} {fs : List FnId} {args rets : List V} {rest : List Stmt} {es : List Ev}
     {vs : List V} (hp : walk σ (.dispatch x fs args rets :: rest) = .ret es vs) :
     ∃ k < fs.length, σ x = ofK (g ^ k) := by
   rw [walk, walk1] at hp
@@ -1080,7 +1080,7 @@ theorem hpValS_rd {pows : Exec.PowTree} (hp : pows.Ok) {body : List Stmt} (htop 
 
 /-- **A callee's ghost words** (`hpArgOk`): ghost `j` the word of the monomial `ghostW` names for the callee's pointer
 base `(hpBs G)[j]`, at the call's argument values `ks`. -/
-theorem gargsW_ghost {Cf : CFun} {G : Mode.Sig} {f : String} {args : List V} {σ : Val}
+theorem gargsW_ghost {Cf : CFun} {G : Mode.Sig} {f : FnId} {args : List V} {σ : Val}
     (hgl : (gargsOf Cf.H.gargs f args).length = (Cf.sigOf f).ghosts)
     (hgh : Nat.beq (Cf.sigOf f).ghosts (hpBs G).length = true) (hpa : hpArgOk Cf G f = true) :
     (gargsW Cf.H σ f args).length = (hpBs G).length ∧ ∀ (j : ℕ) (p : ℕ × ℕ), (hpBs G)[j]? = some p → ∃ ks c, keyOk args ks = true ∧
@@ -1238,7 +1238,7 @@ theorem slotGetL_call {img : MemoryImage κ} (hκ : κ ≤ 28) {s : St} (hs : Fi
       rw [hu, ← hrx, hs.agree.get _ _ hu]
 
 /-- A call checked by `callChkM` names no callee ghost. -/
-theorem callChk_ghosts {Cf : CFun} {g : String} {args : List V} (h : callChkM Cf g args = true)
+theorem callChk_ghosts {Cf : CFun} {g : FnId} {args : List V} (h : callChkM Cf g args = true)
     (hl : (Cf.hcs.lookup g).isSome = true) : (Cf.sigOf g).ghosts = 0 := by
   simp only [callChkM, Bool.and_eq_true, Bool.or_eq_true, Option.isNone_iff_eq_none] at h
   rcases h.1.1.2 with h1 | h1
@@ -1248,7 +1248,7 @@ theorem callChk_ghosts {Cf : CFun} {g : String} {args : List V} (h : callChkM Cf
 /-- **A call of a callee on a mode contract has its returned words' monomials** (`EvM`), once the callee returned
 in a memory agreeing with the reference, its frame's cells holding the call's words and its signature's
 `retV` (`RetHolds`): each returned word's monomial `fitB` checked one its mode signature promises. -/
-theorem evM_mode {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {f : String} {args rets : List V}
+theorem evM_mode {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {f : FnId} {args rets : List V}
     (hchk : callChkM Cf f args = true) (hl : Cf.hcs.lookup f = none) {G : Mode.Sig}
     (hrm : ∀ p ∈ (Cf.sigOf f).retM, retMIn G args.length rets.length p = true) {rd : Reader} {σ : Val}
     {m : Mem} {fp : ℕ} (hR : RetHolds (Mode.stOf m fp) G) (ha : Agree m (refMem img)) (hfp : fp < maxCells)
@@ -1618,7 +1618,7 @@ theorem post_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {G : Mode.Sig} {h : HS
 /-- **A callee's entry facts at a call through `fitB`**, its ghost slots the caller's pointer bases (`hpArgOk`): the
 callee frame's entry cells written, its preconditions at the call's words and its ghosts' (`gargsW`) from the
 caller's writes `hW` and the words in the reference, its termination facts and the jump table's run. -/
-theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mode.Sig} {E0 : Mode.Env} {f : String}
+theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mode.Sig} {E0 : Mode.Env} {f : FnId}
     {args rets : List V} {σ : Val} {rd : Reader} {pre es evs : List Ev} {vs : List V} {s s' : St}
     (hf' : Fine (refMem img) s') (hle : s.mem ≤ s'.mem) (hu : s'.mem.used ≤ 2 ^ κ) (hentry : EntryFr img G s')
     (hwsE : ∀ b < args.length + rets.length, Rd img s'.fp (2 + b) = some (slotW ((args ++ rets).map σ) b))
@@ -1825,7 +1825,7 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
 /-- **A call's split, and the callee frame**: the path's events at a call's position are the events up to the
 call (`evs`), the call, atoms writing nothing and the rest (`hk`, the pairing's); the call's preconditions
 are written by the events before it (`hrw`); the callee frame holds the header and the call's words. -/
-theorem call_split {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {s s1 s' : St} {f : String} {args rets : List V}
+theorem call_split {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {s s1 s' : St} {f : FnId} {args rets : List V}
     {st : B2C.Site} {of : ℕ} {pos' : List Stmt} {as : List Atom} {σ : Val} {pre es : List Ev} {vs : List V}
     {rd : Reader} (hm : Moves (refMem img) s s1) (sof : of < 2 ^ 28)
     (h1 : s1.mem.get (s1.fp + of) = some (ofK (g ^ s'.fp))) (hsite : Cf.X.siteAt of args rets = some st)
@@ -1869,7 +1869,7 @@ theorem call_split {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {s s1 s'
 flow), the callee's guarantees (`hcall`), atoms after the call writing nothing. -/
 theorem resume_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {C : Ctx} {hl : List Prover.Exec.Hint}
     {s s1 : St} {m' : Mem} {σ : Val} {rd : Reader} {pre evs es' : List Ev} {cs as : List Atom} {vs : List V}
-    {f : String} {args rets : List V} {y : K} (hs : Fine (refMem img) s) (hm : Moves (refMem img) s s1)
+    {f : FnId} {args rets : List V} {y : K} (hs : Fine (refMem img) s) (hm : Moves (refMem img) s s1)
     (hle0 : s.mem ≤ m') (hle1 : s1.mem ≤ m') (e1 : hl.foldlM (Prover.Exec.runHint C) s = .ok s1)
     (hpairs : List.Forall₂ (Pairs Cf.X) (as.filter flowAtom) (hl.filter isaFlowHint)) (hσ : HonF img Cf s.fp σ)
     (hb : walk σ Cf.fn.body = .ret (pre ++ (evs ++ Ev.call f args rets :: (cs.map Ev.atom ++ es'))) vs)

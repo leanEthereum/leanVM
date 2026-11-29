@@ -30,7 +30,7 @@ open LeanVM.Guest.Check (getF)
 
 public section
 
-variable {sigOf : String → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
+variable {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
 
 theorem writtenC_append {a b : List Ev} {x : K} (h : WrittenC sigOf H rd σ ws0 (a ++ b) x) :
     WrittenC sigOf H rd σ ws0 a x ∨ ∃ e ∈ b, EvW sigOf rd σ e x := by

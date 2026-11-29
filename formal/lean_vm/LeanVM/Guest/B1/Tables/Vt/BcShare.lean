@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Gkr.Spec
 public import LeanVM.Protocol.EndToEnd.Complete.BusShare
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The bytecode share
@@ -49,7 +50,7 @@ theorem vt_tail_cons (cap : List E) (c0 c2 claim : E) {rest : List (Option E)} {
 
 /-- `opening_tail_round`'s returns, by its meaning. -/
 theorem vt_otr {rd : Reader} {f0 f1 f2 f3 f4 cur claim tabs : E} {rets : List E}
-    (h : coreProgram.Rel rd "opening_tail_round" [f0, f1, f2, f3, f4, cur, claim, tabs] rets) :
+    (h : coreProgram.Rel rd fn_idx% «opening_tail_round» [f0, f1, f2, f3, f4, cur, claim, tabs] rets) :
     ∃ c0 c2 : E, ReadsAt rd cur [c0, c2] ∧
       rets = ((⟨[f0, f1, f2, f3, f4], []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.cap ++
         [cur * gen ^ 2, c0 + ((⟨[f0, f1, f2, f3, f4], []⟩ : Fs).absorbAll [c0, c2]
@@ -103,15 +104,15 @@ theorem vt_bc {rd : Reader} {σ : Val} (h : VtH rd σ) {weights : List E}
   have a1937 := h.atomAt 1632 (.add (.n (val% «verify_tables» "bc_claim@1")) (.n (val% «verify_tables» "bc_msg[1]")) (.n (val% «verify_tables» "bc_claim@1~4"))) (by decide +kernel)
   have a1938 := h.atomAt 1633 (.const (.n (val% «verify_tables» "bfs0@1~8")) (word 128 0)) (by decide +kernel)
   have a1939 := h.atomAt 1634 (.mul (.n (val% «verify_tables» "bfs0@1~9")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "bfs0@1~8"))) (by decide +kernel)
-  have k1 := h.callAt 1635 "opening_tail_round" [.n (val% «verify_tables» "nxt[8]@2"), .n (val% «verify_tables» "nxt[9]@2"), .n (val% «verify_tables» "nxt[10]@2"), .n (val% «verify_tables» "nxt[11]@2"), .n (val% «verify_tables» "nxt[12]@2"),
+  have k1 := h.callAt 1635 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "nxt[8]@2"), .n (val% «verify_tables» "nxt[9]@2"), .n (val% «verify_tables» "nxt[10]@2"), .n (val% «verify_tables» "nxt[11]@2"), .n (val% «verify_tables» "nxt[12]@2"),
     .n (val% «verify_tables» "bfs0@1~9"), .n (val% «verify_tables» "bc_claim@1"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"),
     .n (val% «verify_tables» "bc_r@1")] (by decide +kernel)
   have s1 := h.atomAt 1636 (.load (.n (val% «verify_tables» "bc_r@1")) (.n (val% «verify_tables» "bc_point")) 1) (by decide +kernel)
-  have k2 := h.callAt 1637 "opening_tail_round" [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"),
+  have k2 := h.callAt 1637 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"),
     .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"),
     .n (val% «verify_tables» "bc_r@2")] (by decide +kernel)
   have s2 := h.atomAt 1638 (.load (.n (val% «verify_tables» "bc_r@2")) (.n (val% «verify_tables» "bc_point")) 2) (by decide +kernel)
-  have k3 := h.callAt 1639 "opening_tail_round" [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"),
+  have k3 := h.callAt 1639 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"),
     .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "bfs1@3"), .n (val% «verify_tables» "bfs2@3"), .n (val% «verify_tables» "bfs3@3"), .n (val% «verify_tables» "bfs4@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"),
     .n (val% «verify_tables» "bc_r@3")] (by decide +kernel)
   have s3 := h.atomAt 1640 (.load (.n (val% «verify_tables» "bc_r@3")) (.n (val% «verify_tables» "bc_point")) 3) (by decide +kernel)

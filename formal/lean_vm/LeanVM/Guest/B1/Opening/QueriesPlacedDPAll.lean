@@ -26,7 +26,7 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 /-- **`opening_queries`, the specialization `name` of the shape `s`, is `CompleteAtEP`** by a tree
 of exactly `oqBound` words, popping its queries' rows and siblings in order. -/
-def OqCompleteDEP (fs : String → ℕ) (cert : String → V → ℕ) (name loop : String) (s : Oq) : Prop :=
+def OqCompleteDEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop : FnId) (s : Oq) : Prop :=
   ∀ (κ : ℕ) (Lin : Main.Layout) (N cd odd : ℕ) (ecap eflags ecoefs ehs epos eqp : ℕ) (lamInv : E)
     (rounds : List FoldRound) (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K)
     (sibs : ℕ → List Digest), 1 ≤ cd → odd ≤ s.base → N + 1 < ordG → rounds.length = s.folds →
@@ -47,7 +47,7 @@ def OqCompleteDEP (fs : String → ℕ) (cert : String → V → ℕ) (name loop
       (oqBound fs name loop N) (fun _ => oqPops s (oqW qs rows sibs) (oqCount odd s.base N))
 
 /-- **Every deployed `opening_queries` is `CompleteAtEP`.** -/
-theorem opening_queries_completeAtEP (fs : String → ℕ) (cert : String → V → ℕ) :
+theorem opening_queries_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) :
     ∀ p ∈ openingQueriesLoops, OqCompleteDEP fs cert p.1 p.2.1 p.2.2.oq := by
   intro p hp
   obtain ⟨fm, fl, hfm, hpm, hbm, hfl, hpl, hbl⟩ := oqFns_all p hp

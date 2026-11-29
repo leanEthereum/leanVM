@@ -31,8 +31,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 public section
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {D : LCert} {code : List OffsetInstruction} {entry Kb : ℕ}
-  {P : Spots} {C : Cert} {G : Glob} {Prog : Program} {cert : String → Cert}
-  {A : String → K → List E → List E → Prop}
+  {P : Spots} {C : Cert} {G : Glob} {Prog : Program} {cert : FnId → Cert}
+  {A : FnId → K → List E → List E → Prop}
 
 /-- **What a statement's transfer needs beyond its check**, at position `q` of segment `i`: an
 atom's witnesses before its block's atom limit, at most the block's landing; an `ite`'s
@@ -216,15 +216,15 @@ theorem blk_root (hinj : CtxInj D) {n : ℕ} (hn : 0 < n)
 local check gives (`LocalPass`) and `Check.checkWins_run`'s hypotheses. -/
 theorem localOk_run {main : Bool} {k : ℕ} (hpass : LocalPass D G f cf C)
     (hf : f ∈ Data.functions)
-    (hfind : Prog.find? cf.name = some cf) (hpows : C.facts.pows.Ok) (hκ : κ ≤ 32)
-    (hfp : C.facts.fpOne = true → fp = 1) (hcert : cert cf.name = C)
+    (hfind : Prog.find? cf.id = some cf) (hpows : C.facts.pows.Ok) (hκ : κ ≤ 32)
+    (hfp : C.facts.fpOne = true → fp = 1) (hcert : cert cf.id = C)
     (hC : ∀ j, FunSpecLtReached guestProgram L k (G.sig j).entry (Pre G L j) (Post Prog G L cert A j))
     (hjt : JTHolds G L) (henv : EnvHolds L fp C.facts.entryEnv) (hpre : BndHolds L fp C.pre)
     (hmem : MemPre L fp C.mem) (hsem : SemHolds G L fp C.sem)
     (hknown : ∀ i ≤ C.cuts.length, 0 < i → Stmt.HoldsList (RL Prog L cert A) L.read
       (valG L fp C) (cf.body.take (C.cutAt i).start) True (fun _ ↦ True) → CutKn G L fp C i)
     (hmain : main = C.facts.fpOne) (hsafe : SafeReached guestProgram L k ⟨addressOfIndex f.entryPc, fp⟩) :
-    BodyHoldsAt Prog L cert A cf.name fp (frameWords L fp 2 cf.params.length)
+    BodyHoldsAt Prog L cert A cf.id fp (frameWords L fp 2 cf.params.length)
         (frameWords L fp (2 + cf.params.length) C.nret) ∧ BndHolds L fp C.post ∧
       (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
       InMem κ fp ∧ cf.params.map (valG L fp C) = frameWords L fp 2 cf.params.length ∧

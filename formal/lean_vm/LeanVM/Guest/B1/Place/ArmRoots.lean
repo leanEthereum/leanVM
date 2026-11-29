@@ -10,7 +10,7 @@ public import LeanVM.Guest.Memory.CalleeIdx
 public import LeanVM.Guest.B1.Common.NoWitMute
 public import LeanVM.Guest.Memory.SizeTotal
 public import LeanVM.Guest.CoreRef
-public meta import Lean.Elab.Term
+public import LeanVM.Guest.CoreIds
 
 /-!
 # The arms' callees, each subtree checked once
@@ -31,60 +31,8 @@ The order is not trusted: any list gives a sound pass, a bad one only collects l
 
 A group's two checks (`ArmFree0` to `ArmFree5`) are one kernel evaluation: each function's callees are checked once
 (`idxdCallees`, the major premise of a `cond`, which the kernel evaluates once per declaration), its body walked by
-the recursors, and a root's name tested by its index in a bit set (`names_idx%`), never by its characters: the
-kernel builds a string's UTF-8 bytes from its characters before it compares two.
+the recursors, and a root `k` tested by its id `k + 1`.
 -/
-
-public meta section
-
-namespace LeanVM.Guest.B1.Arm
-
-open Lean Elab Term Meta
-
-/-- The string of a table entry: the entry, or its tuple's first component. -/
-partial def entryName? (e : Expr) : Option String :=
-  match e.consumeMData with
-  | .lit (.strVal s) => some s
-  | e => if e.isAppOfArity ``Prod.mk 4 then entryName? e.appFn!.appArg! else none
-
-/-- The entries of a list literal. -/
-partial def listElems (e : Expr) (acc : Array Expr := #[]) : MetaM (Array Expr) := do
-  let e := e.consumeMData
-  if let .letE _ _ v b _ := e then listElems (b.instantiate1 v) acc
-  else if e.isHeadBetaTarget then listElems e.headBeta acc
-  else if e.isAppOfArity ``List.cons 3 then listElems e.appArg! (acc.push e.appFn!.appArg!)
-  else if e.isAppOfArity ``List.nil 1 then return acc
-  else throwError "names_idx%: not a list literal{indentExpr e}"
-
-/-- `names_idx% t`: the indices in `coreProgram` of the names that start the entries of the table `t` (a list
-literal of strings, or of tuples whose first component is one), in order, as a list literal: read off the
-generated stable names (`Data.N.«s»`, `Data.I.«s»`) at elaboration. Nothing here is trusted: a proof pairs the
-indices with the names (`List.map Data.nameT.find`, by `kernel_rfl`). -/
-elab:max "names_idx% " t:ident : term => do
-  let n ← realizeGlobalConstNoOverloadWithInfo t
-  let env := (← getEnv).setExporting false
-  let some (.defnInfo d) := env.find? n | throwErrorAt t "names_idx%: {n} is not a definition"
-  let pre := `LeanVM.Guest.Data.N
-  let idxOf : Std.HashMap String Name := env.constants.map₁.fold (init := {}) fun m c ci ↦
-    if pre.isPrefixOf c then
-      match ci.value? with
-      | some (.lit (.strVal s)) => m.insert s c.componentsRev.head!
-      | _ => m
-    else m
-  let mut out := #[]
-  for e in ← listElems d.value do
-    let some s := entryName? e | throwErrorAt t "names_idx%: an entry of {n} starts with no string literal"
-    let some st := idxOf.get? s | throwErrorAt t "names_idx%: no core function named {s}"
-    let some (.defnInfo i) := env.find? (`LeanVM.Guest.Data.I ++ st) | throwErrorAt t "names_idx%: no index for {s}"
-    let v := i.value
-    let some k := (if v.isAppOfArity ``OfNat.ofNat 3 then v.appFn!.appArg!.rawNatLit? else v.rawNatLit?)
-      | throwErrorAt t "names_idx%: the index of {s} is not a numeral"
-    out := out.push (mkNatLit k)
-  mkListLit (mkConst ``Nat) out.toList
-
-end LeanVM.Guest.B1.Arm
-
-end
 
 namespace LeanVM.Guest.B1.Arm
 
@@ -121,17 +69,16 @@ theorem mem_armRoots {j k : ℕ} (hj : j ∈ armIdxs) (hk : k ∈ Data.calleesJ 
   exact List.mem_flatMap.mpr ⟨j, hj, hk⟩
 
 /-- **An arm's callee is a root.** -/
-theorem calleeIdx_root {j k : ℕ} {g : String} (hj : j ∈ armIdxs) (h : calleeIdx j g = some k) :
-    k ∈ armRoots ∧ Data.nameT.find k = some g := by
+theorem calleeIdx_root {j k : ℕ} {g : FnId} (hj : j ∈ armIdxs) (h : calleeIdx j g = some k) :
+    k ∈ armRoots ∧ g = k + 1 := by
   have hs := calleeIdx_spec h
   have hn : k < coreProgram.length := by
     by_contra hc
     rw [List.getElem?_eq_none (Nat.le_of_not_lt hc)] at hs
     exact absurd hs (by simp)
-  unfold calleeIdx calleeIdxE at h
-  have hname := Data.nameT_find hn
-  rw [List.getElem?_eq_getElem hn, Option.map_some, Option.some.injEq] at hs
-  exact ⟨mem_armRoots hj (List.mem_of_find?_eq_some h) hn, hname.trans (congrArg some hs)⟩
+  rw [List.getElem?_eq_getElem hn, Option.map_some, Option.some.injEq, coreProgram_getElem_id hn] at hs
+  unfold calleeIdx at h
+  exact ⟨mem_armRoots hj (List.mem_of_find?_eq_some h) hn, hs.symm⟩
 
 /-- `l` in chunks of `n`, at most `f` of them. -/
 def chunks {α : Type} (n : ℕ) : ℕ → List α → List (List α)
@@ -173,10 +120,10 @@ noncomputable def idxdCallees (j : ℕ) : Bool :=
 
 theorem cond_false_eq (c x : Bool) : cond c x false = (x && c) := by cases c <;> cases x <;> rfl
 
-/-- Function `j` is named `name`, is an arm, and its callees have indices: the part `armExactOk` and `armMuteOk`
+/-- Function `j` has id `name`, is an arm, and its callees have indices: the part `armExactOk` and `armMuteOk`
 share, the major premise of their `cond`s. -/
-noncomputable def armHead (name : String) (j : ℕ) : Bool :=
-  cond (idxdCallees j) (match coreAt j with | some fn => fn.name == name && armIdxs.contains j | none => false) false
+noncomputable def armHead (name : FnId) (j : ℕ) : Bool :=
+  cond (idxdCallees j) (match coreAt j with | some fn => fn.id == name && armIdxs.contains j | none => false) false
 
 /-- Group `i` of the roots: seventy from `70 * i`, or with `last` every one from there. -/
 def armGrp (i : ℕ) (last : Bool := false) : List ℕ :=

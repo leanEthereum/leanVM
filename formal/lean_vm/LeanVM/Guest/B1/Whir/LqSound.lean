@@ -46,7 +46,7 @@ def lqBodyA (q base folds leaf d cd mu nhs hbits fin : ℕ) : List Stmt :=
     [.atom (.hint (.witness "merkle_caps" (.heap (.n 7) 0 (4 * 2 ^ cd))))] ⧺
     osHeap (2 ^ cd) 8 ⧺
     [.atom (.hint (.witness "merkle_cap_active" (.heap (.n 9) 0 (2 ^ cd)))),
-      .call ("verify_merkle_cap__L" ++ natStr cd) [.n 7, .n 9] [.n 10, .n 11],
+      .call (merkleCapName cd) [.n 7, .n 9] [.n 10, .n 11],
       osCst 12 (gw (2 ^ (cd + 1))), osMul 13 7 12, osCst 14 (gw (2 ^ (cd - 1))), osMul 15 9 14,
       osCst 16 (gw (lqIters q base)), osCst 17 (gw (lqOdd q base)),
       .call (oqName base folds leaf (d - cd) mu nhs hbits fin)
@@ -64,7 +64,7 @@ theorem lqBodyA_flat (q base folds leaf d cd mu nhs hbits fin : ℕ) :
   simp [lqBodyA, osHeap, Stmt.flat, osPowSteps_flat]
 
 /-- **`level_queries`, unfolded at `V`.** -/
-theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name : String}
+theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name : FnId}
     {q base folds leaf d cd mu nhs hbits fin : ℕ}
     (hf : FnIsP P name (osParams 6) (lqBody q base folds leaf d cd mu nhs hbits fin))
     (hit : lqIters q base < u128Bound) (hodd : lqOdd q base < u128Bound)
@@ -72,7 +72,7 @@ theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name :
     (hq : digitsVal (osPowDigits q) 1 = q)
     {args rets : List E} (hc : C name args rets) :
     (∀ i < 6, V name args rets (.n i) = args.getD i 0) ∧
-      C ("verify_merkle_cap__L" ++ natStr cd) [V name args rets (.n 7), V name args rets (.n 9)]
+      C (merkleCapName cd) [V name args rets (.n 7), V name args rets (.n 9)]
         [V name args rets (.n 10), V name args rets (.n 11)] ∧
       V name args rets (.n 13) = V name args rets (.n 7) * gen ^ 2 ^ (cd + 1) ∧
       V name args rets (.n 15) = V name args rets (.n 9) * gen ^ 2 ^ (cd - 1) ∧

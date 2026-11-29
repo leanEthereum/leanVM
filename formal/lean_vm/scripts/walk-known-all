@@ -19,10 +19,8 @@ OUT = Path("LeanVM/Guest/WalkKnownAll.lean")
 
 
 def core():
-    fns, bodies = {}, {}
+    fns, bodies = dict(enumerate(coredata.fn_names("LeanVM/Guest/Data"))), {}
     for t in coredata.legacy_texts("LeanVM/Guest/Data"):
-        for m in re.finditer(r'noncomputable def core(\d+) : Core\.Fn where\n  name := "([^"]+)"', t):
-            fns[int(m.group(1))] = m.group(2)
         for m in re.finditer(r"^namespace core(\d+)\n(.*?)^end core\1$", t, re.M | re.S):
             bodies[int(m.group(1))] = bodies.get(int(m.group(1)), "") + m.group(2)
     return fns, bodies

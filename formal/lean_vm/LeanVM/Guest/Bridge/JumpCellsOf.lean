@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Bridge.JumpCells
 public import LeanVM.Guest.Bridge.ProgAl
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The jump cells along the reference run
@@ -27,7 +28,7 @@ variable {hdr : E × E} {rd rd0 : Reader} {T : Tree} {κ : ℕ} {L : MemoryImage
 
 /-- **The jump cells of the deployed guest**: the top frame of every state of the track against the
 run holds what its jumps read, on a memory covering the honest writes. -/
-theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2C.H B2C.C hdr T B2C.cert rd [] [])
+theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram B2C.fs B2C.H B2C.C hdr T B2C.cert rd [] [])
     (hL : Covers coreProgram B2C.fs B2C.H B2C.C hdr T L)
     (hD : ∀ j, 1 ≤ j → j < nFns → jcData j = true)
     (hCh : ChainArm rd0 (honestInsts coreProgram B2C.fs B2C.H hdr T) T M alignA) {pc fp : ℕ} {done : List Pop}
@@ -54,7 +55,7 @@ theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2
     refine ⟨hF.stat _ hm hb.1.1 hb.1.2, fun a b hw' ↦ ?_⟩
     subst hw'
     simpa only [Bool.and_eq_true, Nat.blt_eq] using hb.2
-  have hroot : ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H hdr T, I.t.name = "main" → I.fp = 0 := fun I hI hn ↦ by
+  have hroot : ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H hdr T, I.t.name = fn_idx% «main» → I.fp = 0 := fun I hI hn ↦ by
     rcases insts_main_or T _ hdr hH.toHonest.valid I hI with ⟨h0, -⟩ | h0
     · exact h0
     · exact absurd hn h0
@@ -233,7 +234,7 @@ theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2
     refine ⟨fun h0 ↦ ?_, kfp, hkfp, ?_, ?_, ?_⟩
     · obtain ⟨I0, hI0, hI0t, hI0fp, -⟩ := root_inst (P := coreProgram) (fs := B2C.fs) (H := B2C.H) (hdr := hdr) (T := T)
       have := insts_same hIe hI0 (hfe h0) (hf0 hI0t hI0fp)
-      have hn : e.I.t.name = "main" := by rw [this, hI0t, hT]
+      have hn : e.I.t.name = fn_idx% «main» := by rw [this, hI0t, hT]
       have := (idx_one_iff hj).mpr hn
       simp [this] at hn1
     · rw [cellAt, hread]
@@ -251,7 +252,7 @@ theorem jumpCells_of (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2
     intro h0
     obtain ⟨I0, hI0, hI0t, hI0fp, -⟩ := root_inst (P := coreProgram) (fs := B2C.fs) (H := B2C.H) (hdr := hdr) (T := T)
     have := insts_same hIe hI0 (hfe h0) (hf0 hI0t hI0fp)
-    have hn : e.I.t.name = "main" := by rw [this, hI0t, hT]
+    have hn : e.I.t.name = fn_idx% «main» := by rw [this, hI0t, hT]
     have h01 : i0 + 1 = 1 := (idx_one_iff hj).mpr hn
     rw [hA]
     show (i0 + 1 == 1) = true

@@ -37,7 +37,7 @@ open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- What `residual_query_slow` at `rq` returns, as its callers read it. -/
-def RqOk (C : CallRel) (rq : String) (n vo : ℕ) (fc tc : E) (cs : ℕ → E) : Prop :=
+def RqOk (C : CallRel) (rq : FnId) (n vo : ℕ) (fc tc : E) (cs : ℕ → E) : Prop :=
   ∀ x r, C rq [x, fc, tc] [r] → r = ∏ t ∈ Finset.range n, rqsFac vo n cs x t
 
 /-- A query's weight, `residual_query_slow`'s product at `x`. -/
@@ -50,7 +50,7 @@ variable {P : Program} {rd : Reader}
 
 /-- **The batches' loop's steps**: from `acc`, `pw` at `a`, `p`, each step's position read at `y` and its weight
 returned by `rq` (`RqOk`): the state advanced over the positions by `lrsStep`, `λ` at `6`. -/
-theorem lrsSteps_val {C : CallRel} {σ : Val} {rq : String} {y n vo : ℕ} {cs : ℕ → E}
+theorem lrsSteps_val {C : CallRel} {σ : Val} {rq : FnId} {y n vo : ℕ} {cs : ℕ → E}
     (hrq : RqOk C rq n vo (σ (.n 4)) (σ (.n 5)) cs) :
     ∀ (js : List ℕ) (a p k : ℕ), AllOk C rd σ (lrsSteps rq y js a p k).1 →
       ∃ ps : List E, List.Forall₂ (fun j x ↦ LoadHolds rd (σ (.n y)) j x) js ps ∧
@@ -73,14 +73,14 @@ theorem lrsSteps_val {C : CallRel} {σ : Val} {rq : String} {y n vo : ℕ} {cs :
     simp only [lrsStep, Prod.mk.injEq]
     exact ⟨by rw [ha, hm, hw]; rfl, by rw [hm2]⟩
 
-theorem lrsSteps_flat (rq : String) (y : ℕ) :
+theorem lrsSteps_flat (rq : FnId) (y : ℕ) :
     ∀ (js : List ℕ) (a p k : ℕ), (lrsSteps rq y js a p k).1.all Stmt.flat = true
   | [], _, _, _ => rfl
   | j :: js, a, p, k => by simp [lrsSteps, Stmt.flat, osLd, osMul, osAdd, lrsSteps_flat rq y js]
 
 /-- **The batches' loop, soundly**: entered from `1` with the bound `g^n`, `0 < n < ord g`, its `residual_query_slow`
 returning the query weight. -/
-theorem lrsLoop1_sound {rq name : String} (hl : FnIsP P name (osParams 7) (lrsLoop1Body rq name)) {n vo m : ℕ}
+theorem lrsLoop1_sound {rq name : FnId} (hl : FnIsP P name (osParams 7) (lrsLoop1Body rq name)) {n vo m : ℕ}
     {cs : ℕ → E} (hn0 : 0 < n) (hn : n < ordG) (pos st fc tc lam : E) (hrq : RqOk (P.Rel rd) rq m vo fc tc cs)
     (hg : 1 + gen ^ n ≠ 0 → P.Rel rd name [1, gen ^ n, pos, st, fc, tc, lam] []) :
     ∀ j < n, ResIterF rd (lrsStep (rqsW m vo cs) lam) 0 pos st (gen ^ j) := by
@@ -103,7 +103,7 @@ theorem lrsLoop1_sound {rq name : String} (hl : FnIsP P name (osParams 7) (lrsLo
   exact ⟨ps, hF, by rw [hv, h6]⟩
 
 /-- **The rest's loop, soundly**: entered from `1` with the bound `g^n`, `0 < n < ord g`. -/
-theorem lrsLoop2_sound {rq name : String} (hl : FnIsP P name (osParams 7) (lrsLoop2Body rq name)) {n vo m : ℕ}
+theorem lrsLoop2_sound {rq name : FnId} (hl : FnIsP P name (osParams 7) (lrsLoop2Body rq name)) {n vo m : ℕ}
     {cs : ℕ → E} (hn0 : 0 < n) (hn : n < ordG) (rest tail fc tc lam : E) (hrq : RqOk (P.Rel rd) rq m vo fc tc cs)
     (hg : 1 + gen ^ n ≠ 0 → P.Rel rd name [1, gen ^ n, rest, tail, fc, tc, lam] []) :
     ∀ j < n, RestIterF rd (lrsStep (rqsW m vo cs) lam) tail rest (gen ^ j) := by
@@ -147,7 +147,7 @@ theorem lrs_fold (n vo : ℕ) (pos cs : ℕ → E) (lam : E) :
 /-- **`level_residual_sum`'s body returns `λ²·Σ_{k<Q} λ^k·w_k`** (`lrsAcc … Q`), at `g^(Q / resBatch)`,
 `g^(Q % resBatch)`, `resBatch ≤ Q < ord g`, the positions it reads, its loops' bodies the templates and
 `residual_query_slow` at `rq` returning the query weight. -/
-theorem lsum_sound {name l1 l2 rq : String} {Q n vo : ℕ}
+theorem lsum_sound {name l1 l2 rq : FnId} {Q n vo : ℕ}
     (hf : FnIsP P name (osParams 6) (lsumBody l1 l2)) (hl1 : FnIsP P l1 (osParams 7) (lrsLoop1Body rq l1))
     (hl2 : FnIsP P l2 (osParams 7) (lrsLoop2Body rq l2)) (hQ8 : resBatch ≤ Q) (hQo : Q < ordG)
     {a rets : List E} (h : P.Rel rd name a rets) {pos cs : ℕ → E}
@@ -182,7 +182,7 @@ theorem lsum_sound {name l1 l2 rq : String} {Q n vo : ℕ}
 
 /-- **`level_residual_slow`'s body returns `slowVal`**: at a zero flag the flag, else its sum's
 value, `sum` returning `lrsAcc` at the query counts (`lsum_sound`). -/
-theorem lrs_sound {C : CallRel} {Q n vo : ℕ} {sum : String} {fo : Fn} (hpar : fo.params = osParams 7)
+theorem lrs_sound {C : CallRel} {Q n vo : ℕ} {sum : FnId} {fo : Fn} (hpar : fo.params = osParams 7)
     (hb : fo.body = lrsBody sum) {a rets : List E} (h : fo.Sem C rd a rets) {pos cs : ℕ → E}
     (hsum : ∀ r, C sum [a.getD 0 0, a.getD 1 0, a.getD 2 0, a.getD 3 0, a.getD 5 0, a.getD 6 0] [r] →
       r = lrsAcc n vo pos cs (a.getD 3 0) Q) :

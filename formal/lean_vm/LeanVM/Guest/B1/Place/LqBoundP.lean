@@ -25,7 +25,7 @@ open LeanVM.Protocol.Verifier hiding Layout
 @[expose] public section
 
 /-- **`LqAtEP` gives `LqAtOP` within every words bound of its trees**, frames below `2^32`. -/
-theorem lqAtOP_of_EP {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ} {name : String}
+theorem lqAtOP_of_EP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}
     {q base folds leaf d cd mu nhs hbits fin : ℕ}
     (hE : LqAtEP fs cert κ name q base folds leaf d cd mu nhs hbits fin)
     (hfs : ∀ f, fs f < 2 ^ 32) (hS : LqSmall q base folds leaf d cd mu nhs hbits fin) {B : ℕ}
@@ -38,7 +38,7 @@ theorem lqAtOP_of_EP {fs : String → ℕ} {cert : String → V → ℕ} {κ : �
     hst hcaps hreg hmem).toOP fun B' h ↦ by cases h; exact hb
 
 /-- **`level_queries` with its pops within every words bound of its trees**, frames below `2^32`. -/
-theorem level_queries_completeAtBP (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ)
+theorem level_queries_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
     (hfs : ∀ f, fs f < 2 ^ 32) :
     ∀ e ∈ lqTable, ∀ B, TotalLe coreProgram fs e.1 (fun _ ↦ B) →
       LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
@@ -46,7 +46,7 @@ theorem level_queries_completeAtBP (fs : String → ℕ) (cert : String → V �
   fun e he _ hT ↦ lqAtOP_of_EP (level_queries_completeAtEP fs cert κ e he) hfs (lqTable_small e he) hT
 
 /-- **`level_queries` with its pops at no words bound.** -/
-theorem level_queries_completeAtOP (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) :
+theorem level_queries_completeAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) :
     ∀ e ∈ lqTable,
       LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
         e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 none :=

@@ -21,7 +21,7 @@ def logs : Std.HashMap Nat Nat := Id.run do
 
 def wordOf (c : Nat × Nat) : E := word c.1 c.2
 
-/-- Expand `p` and run its `main` on the public input `pi` and the witness streams. -/
+/-- Expand `p` and run its `main` (`FnId` `1`, the expansion's first) on the public input `pi` and the witness streams. -/
 def runMain (p : Source.Program) (pi : List E) (streams : List (String × List (List E)) := []) :
     Except String Unit := do
   let fns ← Expand.expandProgram p
@@ -30,7 +30,7 @@ def runMain (p : Source.Program) (pi : List E) (streams : List (String × List (
     initMem := fun a => if a == gpowK 0 then pi[0]? else if a == gpowK 1 then pi[1]? else none,
     dlog := fun a => logs[keyOf a]?,
     streams }
-  discard <| run cfg "main" []
+  discard <| run cfg 1 []
 
 def runTest (t : TestProgram) (pi : List E) : Except String Unit :=
   runMain t.program pi (t.streams.map fun (s, es) => (s, es.map (·.map wordOf)))
@@ -56,14 +56,14 @@ def showProgram (p : Source.Program) : String :=
   | .ok fns => String.intercalate "\n" (fns.map showFn)
   | .error e => e
 
-/-- info: def main():
+/-- info: def #1():
   hint %s0#0 = HeapBuf(12)
   %s1#0 = 1
   %s1#0 = mem[%s0#0 g^0]
   %s2#0 = 2
   %s2#0 = mem[%s0#0 g^1]
   %s3#0 = 1
-  [] = __loop0_main(%s3#0, %s0#0)
+  [] = #2(%s3#0, %s0#0)
   %s4#0 = mem[%s0#0 g^11]
   %s5#0 = 905969664
   assert %s4#0 == %s5#0
@@ -76,7 +76,7 @@ def showProgram (p : Source.Program) : String :=
   %s9#2 = %s9#0 * %s9#1
   %s4#0 = mem[%s9#2 g^0]
   return
-def __loop0_main(%#0, %#0[1]):
+def #2(%#0, %#0[1]):
   %s0#0 = %#0[1] * %#0
   %s0#1 = mem[%s0#0 g^0]
   %s0#2 = %#0[1] * %#0
@@ -90,11 +90,11 @@ def __loop0_main(%#0, %#0[1]):
   %s2#3 = %s2#1 + %s2#2
   %s2#4 = 2
   %s2#5 = %#0 * %s2#4
-  if %s2#3 != 0: __loop0_main(%s2#5, %#0[1])
+  if %s2#3 != 0: #2(%s2#5, %#0[1])
   return -/
 #guard_msgs in
 #eval IO.println (showProgram prog_fibonacci.program)
-/-- info: def main():
+/-- info: def #1():
   hint %s0#0 = HeapBuf(4)
   %s1#0 = 5
   %s1#0 = mem[%s0#0 g^0]
@@ -104,9 +104,9 @@ def __loop0_main(%#0, %#0[1]):
   %s3#0 = mem[%s0#0 g^2]
   %s4#0 = 13
   %s4#0 = mem[%s0#0 g^3]
-  [%s5#0, %s5#1] = hash_pair__L0(%s0#0)
+  [%s5#0, %s5#1] = #2(%s0#0)
   %s7#1 = 2
-  [%s7#0, %s7#0[1]] = match log %s7#1: hash_pair__L0 | hash_pair__L1(%s0#0)
+  [%s7#0, %s7#0[1]] = match log %s7#1: #2 | #3(%s0#0)
   %s9#0 = %s5#0 + %s7#0
   %s9#1 = 1
   %s9#0 = mem[%s9#1 g^0]
@@ -116,7 +116,7 @@ def __loop0_main(%#0, %#0[1]):
   %s10#3 = %s10#1 * %s10#2
   %s10#0 = mem[%s10#3 g^0]
   return
-def hash_pair__L0(%#0):
+def #2(%#0):
   %s1#0 = mem[%#0 g^0]
   %s1#0[1] = mem[%#0 g^1]
   %s1#1 = mem[%#0 g^0]
@@ -131,7 +131,7 @@ def hash_pair__L0(%#0):
   %s2#0 = %s0#0
   %s2#0[1] = %s0#0[1]
   return %s2#0, %s2#0[1]
-def hash_pair__L1(%#0):
+def #3(%#0):
   %s1#0 = mem[%#0 g^2]
   %s1#0[1] = mem[%#0 g^3]
   %s1#1 = mem[%#0 g^2]
@@ -172,7 +172,7 @@ def withGuest (fs : List String) (body : List Source.Stmt) : Source.Program :=
 def packMain (a b : Expr) : Source.Program :=
   withGuest ["pack64x2"] ([st (.let_ "r" (.call "pack64x2" [a, b]))] ++ publish (.var "r") (.lit 0))
 
-/-- info: def main():
+/-- info: def #1():
   %s0.i0:pack64x2.s0#0 = 3
   %s0.i0:pack64x2.s0#1 = 5
   assert_in_k %s0.i0:pack64x2.s0#0, %s0.i0:pack64x2.s0#1
@@ -223,7 +223,7 @@ def kw (k : String) (v : Expr) : Expr := .call s!"__kw_{k}" [v]
 def keccak64 : Source.Program :=
   hashMain [st (.call "keccak" [.list [.lit 7, .lit 9], .list [.lit 11, .lit 13], .var "h"])]
 
-/-- info: def main():
+/-- info: def #1():
   %s1#0 = 7
   %s1#1 = 9
   %s1#2 = 11
@@ -326,7 +326,7 @@ def gpowMain (v : Nat) : Source.Program :=
   withGuest ["g_power_of_word"]
     ([st (.let_ "r" (.call "g_power_of_word" [.lit v]))] ++ publish (.var "r") (.lit 0))
 
-#guard (Expand.expandProgram (gpowMain 5)).toOption.map (·.map Core.Fn.name) ==
+#guard (Expand.expandProgramN (gpowMain 5)).toOption.map (·.map (·.name)) ==
   some ["main", "g_power_of_word"]
 #guard isOk (runMain (gpowMain 5) [gpowE 5, 0])
 #guard isOk (runMain (gpowMain 63) [gpowE 63, 0])

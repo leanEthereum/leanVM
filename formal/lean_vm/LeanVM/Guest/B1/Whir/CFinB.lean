@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Whir.CFinEval
 public import LeanVM.Guest.B1.Whir.Bases
 public import LeanVM.Guest.B1.Whir.CCalls
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The basis rows, honestly
@@ -347,7 +348,7 @@ theorem osBasisLv_complete {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k :
         exact ((hm C rd hH).1.2 t ht).2
   -- the flag
   have hZ := BlkA.seq (M := M) (H := H) (show k ≤ z by omega) (show z ≤ z + 3 by omega) hA.agree
-    (B := [.call "is_zero" [.n a] [.n z], osCst (z + 1) (word 1 0), osAdd (z + 2) (z + 1) z])
+    (B := [.call fn_idx% «is_zero» [.n a] [.n z], osCst (z + 1) (word 1 0), osAdd (z + 2) (z + 1) z])
     (OutB := fun σ' ↦ σ' (.n z) = zeroOf P ∧ σ' (.n (z + 2)) = 1 + zeroOf P) fun σ1 ha1 ho1 ↦
       blk_lst [zeroOf P, word 1 0, word 1 0 + zeroOf P] (by simp) fun C rd hH σ' ha hv ↦ by
         have v0 := hv 0 (by simp)

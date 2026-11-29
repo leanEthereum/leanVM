@@ -40,17 +40,17 @@ open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtL complet
 @[expose] public section
 
 /-- **An iteration's words but its frame and its tail call's.** -/
-def l5K (SB : String → ℕ) (Bx Bs Bv : ℕ) : ℕ := Bx + Bs + SB "statement_digest" + Bv
+def l5K (SB : FnId → ℕ) (Bx Bs Bv : ℕ) : ℕ := Bx + Bs + SB fn_idx% «statement_digest» + Bv
 
 /-- **`main_loop4`'s words over its last `t + 1` iterations from child `c`**: each iteration's frame
 and constant part `K c`, the last one's phantom tail call's tail. -/
-def l5ChainB (fs : String → ℕ) (K : ℕ → ℕ) : ℕ → ℕ → ℕ
-  | 0, c => fs name% «main_loop4» + fs (tailKey name% «main_loop4») + K c
-  | t + 1, c => fs name% «main_loop4» + l5ChainB fs K t (c + 1) + K c
+def l5ChainB (fs : FnId → ℕ) (K : ℕ → ℕ) : ℕ → ℕ → ℕ
+  | 0, c => fs fn_idx% «main_loop4» + fs (tailKey fn_idx% «main_loop4») + K c
+  | t + 1, c => fs fn_idx% «main_loop4» + l5ChainB fs K t (c + 1) + K c
 
 /-- **The honest children loop's words bound**: `l5ChainB` over the `nc` children, child `c`'s
 iteration within its frame and its callees' bounds (`l5K`). -/
-def l5B (fs : String → ℕ) (SB : String → ℕ) (Bxs Bss Bv : ℕ → ℕ) (w : NodeWitness) : ℕ :=
+def l5B (fs : FnId → ℕ) (SB : FnId → ℕ) (Bxs Bss Bv : ℕ → ℕ) (w : NodeWitness) : ℕ :=
   l5ChainB fs (fun c => l5K SB (Bxs c) (Bss c) (Bv c)) (w.children.length - 1) 0
 
 end

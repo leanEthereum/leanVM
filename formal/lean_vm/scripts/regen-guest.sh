@@ -69,7 +69,7 @@ in_place() {
 
 # Each step's parts, and the Lean targets they run.
 parts_export=(export) targets_export=()
-parts_core=(core_ir core_names core_vsat core_valnames) targets_core=(guest-core)
+parts_core=(core_ir core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
 parts_cert=(cert cert_local emit_k) targets_cert=(guest-cert)
@@ -104,11 +104,6 @@ part_export() {
 part_core_ir() {
   step "core: the core IR (guest-core)"
   gen guest-core
-}
-
-part_core_names() {
-  step "core: the names' modulus (CoreNames)"
-  python3 -I scripts/core-names-modulus ${check[@]+"${check[@]}"}
 }
 
 part_core_valnames() {
@@ -330,9 +325,9 @@ done
 # what the tables' and the decoder's builds import of no file the regeneration writes after the export (`pre2`).
 # A part's output is printed when it ends; a part whose inputs failed does not run.
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
-after_core_ir=(exes) after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
+after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
 after_changes=(core_ir)
-after_vt=(core_ir) after_cert=() after_cert_local=(exes2 core_names core_vsat core_valnames changes vt) after_memory=(exes2 core_ir core_valnames)
+after_vt=(core_ir) after_cert=() after_cert_local=(exes2 core_vsat core_valnames changes vt) after_memory=(exes2 core_ir core_valnames)
 after_emit_k=()
 after_bridge_align=(cert) after_bridge_checks=(bridge_align)
 after_core_mode_fnreg=(cert) after_core_mode_anylink=(cert) after_core_mode_sigc=(cert) after_core_mode_pows=(cert)

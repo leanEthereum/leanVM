@@ -37,7 +37,7 @@ theorem cellOf_mkT_eq {l : List ℕ} (h : l.length < 2 ^ indexDepth) (v : V) :
 
 /-- **A function's completeness from its pack's check.** -/
 theorem cplOk_of_emitOkK2C {j : ℕ} (hj1 : 1 ≤ j) (hj2 : j < nFns) {X : Ctx} {A : Choices} {C : Cert}
-    {ss : List Sig} {acs : List (ℕ × List (List ℕ))} {selfs : List (String × List ℕ)}
+    {ss : List Sig} {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)}
     (hX : CtxOf j X) (hl : A.locs = (certOf j).locs) (hfs : A.fs = fsN j)
     (hselfs : ∀ f o, o ∈ selfsOf selfs f → o ∈ selfCells f)
     (h : emitOkK2C X glob.jt (coreOf j) A (fnOf j).code true C ss (plumbOf j) acs selfs = true) : CplOk j := by

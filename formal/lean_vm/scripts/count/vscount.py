@@ -150,10 +150,6 @@ def lst(xs):
     return '[' + ', '.join(str(x) for x in xs) + ']'
 
 
-def names(xs):
-    return '[' + ', '.join('"%s"' % x for x in xs) + ']'
-
-
 def opdefl(OPS, name, doc, f):
     s = '/-- %s -/\ndef %s : Opcode → List ℕ\n' % (doc, name)
     for lop, _, k in OPS: s += '  | .%s => %s\n' % (lop, lst(f(k)))

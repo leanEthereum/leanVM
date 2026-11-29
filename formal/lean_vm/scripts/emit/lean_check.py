@@ -4,6 +4,8 @@ stating `Emit.emitOk` (and `tablesOk`) of each of its functions at its choices, 
 `LeanVM.Guest.Emit.*` built). Prints the functions whose check fails. A function `conform.py` puts on the local pass
 (a selector `Emit.selOk` does not bound) is left out and counted apart.
 
+Callees are written by their index (`Core.FnId`).
+
 Usage: python3 -I scripts/emit/lean_check.py OUT_DIR [--jobs N] [--only F ...] [--packs P ...]"""
 import collections
 import concurrent.futures
@@ -66,7 +68,7 @@ def theorem(prog, k, i):
     c = D['comp'][k]
     X = prog.ctx(k)
     sites, fp0 = G.choices(prog, k)
-    ents = lit_list('("%s", %d)' % (f, X.entries[f]) for f in sorted(callees(body, set())))
+    ents = lit_list('(%d, %d)' % (G.BD.fn_id(f), X.entries[f]) for f in sorted(callees(body, set())))
     pre = lit_list('(%d, %d)' % p for p in X.pre)
     ctx = '⟨%d, %s, Data.powTree, %s, %d, %d, %s⟩' % (
         X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, pre)

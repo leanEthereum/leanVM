@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Tables.FlatLift
 public import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_bus_gkr` flat, and its buffers
@@ -39,7 +40,7 @@ open LeanVM.Guest.B1.Fwd
 
 /-- **`verify_bus_gkr` as a flat function.** -/
 noncomputable def vbgFlat : FlatFn where
-  name := "verify_bus_gkr"
+  name := fn_idx% «verify_bus_gkr»
   fn := vbgFound.choose
   k := 10
   pre := vbgPre

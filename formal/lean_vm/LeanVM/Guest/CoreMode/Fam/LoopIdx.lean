@@ -46,7 +46,7 @@ end
 
 /-- `termChk` with the loop facts `lf`, `entL` by the recursor. -/
 noncomputable def termChkT (lf : Bool × Option (Option ℕ)) (fn : Fn) : Bool :=
-  (!lf.1 || isLoopName fn.name && lf.2.isSome) && entLK lf.1 (bif lf.1 then dropLast2 fn.body else fn.body) []
+  (!lf.1 || isLoop fn.id && lf.2.isSome) && entLK lf.1 (bif lf.1 then dropLast2 fn.body else fn.body) []
 
 /-- A vector family's check of function `j` (`chkV`), its loop facts read from `Data.loopsJ`: a loop helper's end
 compared with its certificate's, its body but its tail walked (`runB`). -/
@@ -91,7 +91,7 @@ theorem termRange_of {a n : ℕ} (h : RangeOk (fun j fn => termChkT (Data.loopsJ
 
 /-- `termChk` of function `j` from its loop facts by index and its walk. -/
 theorem termChk_at {j : ℕ} {fn : Fn} (hj : coreProgram[j]? = some fn)
-    (h : (Data.loopsJ j).1 = true → isLoopName fn.name = true ∧ (Data.loopsJ j).2.isSome = true)
+    (h : (Data.loopsJ j).1 = true → isLoop fn.id = true ∧ (Data.loopsJ j).2.isSome = true)
     (he : entL fn.loop [] (bodyOf fn) = true) : termChk fn = true := by
   rw [loopsJ_of hj] at h
   exact termChk_of h he

@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.ResQuery
 public import LeanVM.Guest.B1.Whir.IsZeroDef
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The slow residual, as `open_stacked` reads it
@@ -38,7 +39,7 @@ def zeroOf (a : E) : E := if a = 0 then 1 else 0
 theorem zeroOf_of_meaning {w r : E} (h : MeaningIsZero [w] [r]) : r = zeroOf w := (List.cons.inj h).1
 
 /-- `is_zero` on every word, at the relations `H` admits. -/
-def IsZeroC (H : CallRel → Reader → Prop) : Prop := ∀ C rd, H C rd → ∀ w, C "is_zero" [w] [zeroOf w]
+def IsZeroC (H : CallRel → Reader → Prop) : Prop := ∀ C rd, H C rd → ∀ w, C fn_idx% «is_zero» [w] [zeroOf w]
 
 /-- `residual_query_slow`'s product at the position `x`, over the challenges `cs` and the
 vanishing inverses `inv`. -/

@@ -9,7 +9,6 @@ module
 public import LeanVM.Guest.Bridge.Defs
 public import LeanVM.Guest.Bridge.ListTrie
 public import LeanVM.Guest.Check
-public import LeanVM.Guest.NameIx
 import LeanVM.Guest.StmtsAppend
 
 /-!
@@ -135,7 +134,7 @@ structure AlignCtx where
   arms : Trie (ℕ × ℕ)
   pows : PowTree
   jt : Trie ℕ
-  ents : Trie String
+  ents : Trie FnId
   halt : ℕ
   len : ℕ
   fuel : ℕ
@@ -150,7 +149,7 @@ def armsOf (p : B2C.Plumb) : List (ℕ × ℕ × ℕ) :=
 it is `main`, plumbing, callees with their entries and length, with the program's powers of `g` and
 jump table. -/
 noncomputable def AlignCtx.ofData (locs : List ℕ) (extra : List (ℕ × ℕ)) (entry : ℕ) (main : Bool)
-    (p : B2C.Plumb) (pows : PowTree) (jt : Trie ℕ) (ents : List (String × ℕ)) (halt len : ℕ) : AlignCtx :=
+    (p : B2C.Plumb) (pows : PowTree) (jt : Trie ℕ) (ents : List (FnId × ℕ)) (halt len : ℕ) : AlignCtx :=
   ⟨buildT 32 (packGo locs 0 0), locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)), extra, entry, main, trieOf p.stat,
     trieOf (p.sites.map fun s ↦ (s.q, s)), trieOf (armsOf p), pows, jt, trieOf (ents.map fun e ↦ (e.2, e.1)),
     halt, len, 1048576, p.nxt⟩
@@ -207,9 +206,9 @@ noncomputable def siteAt (q : ℕ) (args rets : List V) : Option B2C.Site := mat
   | some s => bif s.args == args.map (·.idx) && s.rets == rets.map (·.idx) then some s else none
   | none => none
 
-/-- `f` is the callee of entry `t`, names compared by their codes (`nameEq`). -/
-noncomputable def entOk (t : ℕ) (f : String) : Bool := match getF X.ents t with
-  | some f' => nameEq f' f
+/-- `f` is the callee of entry `t`. -/
+noncomputable def entOk (t : ℕ) (f : FnId) : Bool := match getF X.ents t with
+  | some f' => Nat.beq f' f
   | none => false
 
 /-- A pc of the function past offset `i`, as an offset. -/

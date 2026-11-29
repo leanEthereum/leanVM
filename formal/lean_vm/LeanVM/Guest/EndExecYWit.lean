@@ -131,7 +131,7 @@ theorem streamNext_of {r : Ref} {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok 
 
 /-- **Each witness hint pops the next entry of its stream, the reference's words at its
 destination**, after the hints of its pc before it, a buffer's below `2^κ`. -/
-theorem witness_core {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A) (hAd : AdvAl A)
+theorem witness_core {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A) (hAd : AdvAl A)
     (hW : WitCells A) (hSh : PushShape) {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YCur A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
@@ -235,7 +235,7 @@ theorem witness_core {A : String → FnAl} (hP : ProgAl guestProgram coreProgram
 
 /-- **Each witness hint pops the next entry of its stream, the reference's words at its
 destination**, after the hints of its pc before it. -/
-theorem hintWitness_cur {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A) (hAd : AdvAl A)
+theorem hintWitness_cur {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A) (hAd : AdvAl A)
     (hW : WitCells A) (hSh : PushShape) {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YCur A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →

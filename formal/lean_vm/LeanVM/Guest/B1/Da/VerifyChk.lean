@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Da.VerifyDefs
 public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Digest.Lists
 public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Da
@@ -32,15 +33,15 @@ set_option maxRecDepth 100000 in
 theorem dpad_ok : dpadOk fn% «da_pad» = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem dv_loops_idx : coreProgram.indexOf? name% «da_verify_loop0» = some idx% «da_verify_loop0» ∧
-    coreProgram.indexOf? name% «da_pad_loop0» = some idx% «da_pad_loop0» :=
-  ⟨coreProgram_indexOf?_at (j := idx% «da_verify_loop0») rfl,
-    coreProgram_indexOf?_at (j := idx% «da_pad_loop0») rfl⟩
+theorem dv_loops_idx :
+    coreProgram.find? fn_idx% «da_verify_loop0» = some (coreProgram.getD idx% «da_verify_loop0» default) ∧
+      coreProgram.find? fn_idx% «da_pad_loop0» = some (coreProgram.getD idx% «da_pad_loop0» default) :=
+  ⟨find_of_idx, find_of_idx⟩
 
-theorem find_da_weights : coreProgram.find? name% «da_weights» = some fn% «da_weights» :=
+theorem find_da_weights : coreProgram.find? fn_idx% «da_weights» = some fn% «da_weights» :=
   coreProgram_find?_at (j := idx% «da_weights») rfl
 
-theorem find_da_pad : coreProgram.find? name% «da_pad» = some fn% «da_pad» :=
+theorem find_da_pad : coreProgram.find? fn_idx% «da_pad» = some fn% «da_pad» :=
   coreProgram_find?_at (j := idx% «da_pad») rfl
 
 end

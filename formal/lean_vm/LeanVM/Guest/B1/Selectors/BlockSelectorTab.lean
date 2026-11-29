@@ -77,9 +77,9 @@ def btPre (n : ℕ) : List Stmt :=
 def btRet (n : ℕ) : List V :=
   if n = 0 then [.n 3, .n 4] else [.n (btC (btN n)), .n (btC (btN n) + 1)]
 
-/-- The function found by name is the template. -/
+/-- The function found by index is the template. -/
 noncomputable def btCheck (n : ℕ) : Bool :=
-  match coreProgram.find? (lName "block_selector_tab" n) with
+  match coreProgram.find? (lName blockSelectorTabS n) with
   | some fn => decide (fn.params = [.n (valf% «block_selector_tab» "digits"), .n (valf% «block_selector_tab» "eq_tab"), .n (valf% «block_selector_tab» "g_tab")]) &&
       stmtsEqb fn.body (btPre n ⧺ [.ret (btRet n)])
   | none => false
@@ -87,7 +87,7 @@ noncomputable def btCheck (n : ℕ) : Bool :=
 theorem btCheck_all : (List.range 34).all btCheck = true := by decide +kernel
 
 theorem btFound {n : ℕ} (hn : n < 34) : ∃ fn : Fn,
-    coreProgram.find? (lName "block_selector_tab" n) = some fn ∧ fn.params = [.n (valf% «block_selector_tab» "digits"), .n (valf% «block_selector_tab» "eq_tab"), .n (valf% «block_selector_tab» "g_tab")] ∧
+    coreProgram.find? (lName blockSelectorTabS n) = some fn ∧ fn.params = [.n (valf% «block_selector_tab» "digits"), .n (valf% «block_selector_tab» "eq_tab"), .n (valf% «block_selector_tab» "g_tab")] ∧
       fn.body = btPre n ⧺ [.ret (btRet n)] := by
   have h := List.all_eq_true.mp btCheck_all n (List.mem_range.mpr hn)
   unfold btCheck at h
@@ -208,7 +208,7 @@ theorem nib_length {l : List E} {n k : ℕ} (hl : l.length = n) (hk : k < btN n)
 
 /-- **`block_selector_tab` is sound** at its 34 specializations. -/
 theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
-    {args rets : List E} (h : coreProgram.Rel Lm.read (lName "block_selector_tab" n) args rets) :
+    {args rets : List E} (h : coreProgram.Rel Lm.read (lName blockSelectorTabS n) args rets) :
     BlockSelTabOut n Lm.read args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := btFound hn
   obtain ⟨σ, hpar, hpre, hret⟩ := (tb_rel_pre hf hb (btPre_noRet n) args rets).mp h

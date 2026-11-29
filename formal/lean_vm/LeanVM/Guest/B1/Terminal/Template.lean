@@ -61,7 +61,7 @@ def slotBit (j k : ℕ) : Bool := (Data.arr_CLAIM_QKECCAK_SLOT_BITS.getD (6 * j 
 def termSlot (j : ℕ) : ℕ := ((List.range 6).map fun k ↦ if slotBit j k then 2 ^ k else 0).sum
 
 /-- The selectors' specializations, `column_selector__L{κ}`, `κ < 31`. -/
-def colSelNames : List String := (List.range 31).map (Tables.lName "column_selector")
+def colSelNames : List FnId := (List.range 31).map (Tables.lName columnSelectorS)
 
 /-- The value holding `kappa_base[i]`, read in the head. -/
 abbrev kbV (i : ℕ) : ℕ := 35 + i
@@ -89,22 +89,22 @@ def selV (c : ℕ) : ℕ := (selKap c).2.2 + 2
 `kappa_base` (`35 .. 42`), the selector tables (`43`). -/
 def termHeadT : List Stmt :=
   [.atom (.hint (.alloc (.n (val% «check_opening_terminal» "zeta_eq_chain")) 35)), .atom (.const (.n (val% «check_opening_terminal» "s1#0")) (word 1 0)),
-    .call "eq_prefix_chain" [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")] [],
+    .call fn_idx% «eq_prefix_chain» [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")] [],
     .atom (.hint (.alloc (.n (val% «check_opening_terminal» "chi_eq_chain")) 35)), .atom (.const (.n (val% «check_opening_terminal» "s3#0")) (word 1 0)),
-    .call "eq_prefix_chain" [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")] [],
+    .call fn_idx% «eq_prefix_chain» [.n (val% «check_opening_terminal» "chi_eq_chain"), .n (val% «check_opening_terminal» "s3#0"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_zc_n")] [],
     .atom (.mul (.n (val% «check_opening_terminal» "slot_point")) (.n (val% «check_opening_terminal» "point")) (.n (val% «check_opening_terminal» "tau_keccak_g"))), .atom (.mul (.n (val% «check_opening_terminal» "slot_point1")) (.n (val% «check_opening_terminal» "point1")) (.n (val% «check_opening_terminal» "tau_keccak_g"))),
     .atom (.hint (.alloc (.n (val% «check_opening_terminal» "pi_chain")) 35)), .atom (.const (.n (val% «check_opening_terminal» "s7#0")) (word 1 0)),
     .atom (.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0), .atom (.load (.n (val% «check_opening_terminal» "s8#0")) (.n (val% «check_opening_terminal» "point1")) 0),
     .atom (.add (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "rm")) (.n (val% «check_opening_terminal» "s8#0"))), .atom (.load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1),
     .atom (.const (.n (val% «check_opening_terminal» "s9#0")) (word 2 0)), .atom (.add (.n (val% «check_opening_terminal» "s9#1")) (.n (val% «check_opening_terminal» "s9#0")) (.n (val% «check_opening_terminal» "g_log_mem"))),
     .atom (.const (.n (val% «check_opening_terminal» "s9#2")) (word 2 0)),
-    .callIf (.n (val% «check_opening_terminal» "s9#1")) name% «check_opening_terminal_loop0» [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")],
+    .callIf (.n (val% «check_opening_terminal» "s9#1")) fn_idx% «check_opening_terminal_loop0» [.n (val% «check_opening_terminal» "s9#2"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "pi_chain"), .n (val% «check_opening_terminal» "point1")],
     .atom (.mul (.n (val% «check_opening_terminal» "pi_eq~0")) (.n (val% «check_opening_terminal» "pi_chain")) (.n (val% «check_opening_terminal» "g_log_mem"))), .atom (.load (.n (val% «check_opening_terminal» "pi_eq")) (.n (val% «check_opening_terminal» "pi_eq~0")) 0),
     .atom (.load (.n (val% «check_opening_terminal» "kb[0]")) (.n (val% «check_opening_terminal» "kappa_base")) 0), .atom (.load (.n (val% «check_opening_terminal» "kb[1]")) (.n (val% «check_opening_terminal» "kappa_base")) 1),
     .atom (.load (.n (val% «check_opening_terminal» "kb[2]")) (.n (val% «check_opening_terminal» "kappa_base")) 2), .atom (.load (.n (val% «check_opening_terminal» "kb[3]")) (.n (val% «check_opening_terminal» "kappa_base")) 3),
     .atom (.load (.n (val% «check_opening_terminal» "kb[4]")) (.n (val% «check_opening_terminal» "kappa_base")) 4), .atom (.load (.n (val% «check_opening_terminal» "kb[5]")) (.n (val% «check_opening_terminal» "kappa_base")) 5),
     .atom (.load (.n (val% «check_opening_terminal» "kb[6]")) (.n (val% «check_opening_terminal» "kappa_base")) 6), .atom (.load (.n (val% «check_opening_terminal» "kb[7]")) (.n (val% «check_opening_terminal» "kappa_base")) 7),
-    .call "selector_tables" [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")] [.n (val% «check_opening_terminal» "sel_eq")]]
+    .call fn_idx% «selector_tables» [.n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1")] [.n (val% «check_opening_terminal» "sel_eq")]]
 
 /-- Committed column `c`'s selector: its offset, its `g^κ`, `sel_g = g_squares·g^34`
 and the dispatch on `κ`. -/
@@ -188,18 +188,18 @@ chain seeded with `lam_out·lam_cl`, the terminal check. -/
 def termTailT (b acc lo : ℕ) : List Stmt :=
   [.atom (.hint (.alloc (.n b) 41)), .atom (.const (.n (b + 1)) (word 1 0)),
     .atom (.const (.n (b + 2)) (word 64 0)), .atom (.mul (.n (b + 3)) (.n (val% «check_opening_terminal» "tau_keccak_g")) (.n (b + 2))),
-    .call "eq_prefix_chain" [.n b, .n (b + 1), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (b + 3)] [],
+    .call fn_idx% «eq_prefix_chain» [.n b, .n (b + 1), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (b + 3)] [],
     .atom (.const (.n (b + 4)) (word 549755813888 0)),
     .atom (.mul (.n (b + 5)) (.n (val% «check_opening_terminal» "z_vals")) (.n (b + 4))),
     .atom (.const (.n (b + 6)) (word 64 0)), .atom (.mul (.n (b + 7)) (.n (val% «check_opening_terminal» "tau_keccak_g")) (.n (b + 6))),
-    .call "ring_switch_weight" [.n (b + 5), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (b + 7)] [.n (b + 8)],
+    .call fn_idx% «ring_switch_weight» [.n (b + 5), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (b + 7)] [.n (b + 8)],
     .atom (.mul (.n (b + 9)) (.n b) (.n (val% «check_opening_terminal» "tau_keccak_g"))), .atom (.load (.n (b + 10)) (.n (b + 9)) 6),
     .atom (.mul (.n (b + 11)) (.n lo) (.n (b + 10))),
     .atom (.add (.n (b + 12)) (.n (b + 8)) (.n (b + 11))),
     .atom (.mul (.n (b + 13)) (.n (b + 12)) (.n (selV 4))),
     .atom (.add (.n (b + 14)) (.n acc) (.n (b + 13))),
     .atom (.hint (.alloc (.n (b + 15)) 31)), .atom (.mul (.n (b + 16)) (.n lo) (.n (val% «check_opening_terminal» "lam_cl"))),
-    .call "eq_prefix_chain" [.n (b + 15), .n (b + 16), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")] [],
+    .call fn_idx% «eq_prefix_chain» [.n (b + 15), .n (b + 16), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")] [],
     .atom (.mul (.n (b + 17)) (.n (b + 15)) (.n (val% «check_opening_terminal» "gmv"))), .atom (.load (.n (b + 18)) (.n (b + 17)) 0),
     .atom (.add (.n (b + 19)) (.n (b + 14)) (.n (b + 18))),
     .atom (.mul (.n (b + 20)) (.n (b + 19)) (.n (val% «check_opening_terminal» "yr_at_tail"))), .atom (.assertEq (.n (b + 20)) (.n (val% «check_opening_terminal» "sumcheck_target"))),

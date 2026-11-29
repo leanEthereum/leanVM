@@ -23,7 +23,7 @@ variable {r : Ref}
 
 /-- **A loop's counter lies below its bound** at an honest instance: `g^j`, `j < n`, the bound `g^n`. -/
 theorem loop_ctr_lt (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node f σ bufs kids)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node f σ bufs kids)
     {fn : Fn} (hf : coreProgram.find? f = some fn) (hl : fn.loop = true) (he : Res.endOfFn fn = some none)
     {rest : List V} (hps : fn.params = .n 0 :: .n 1 :: rest) {n : ℕ} (h1 : σ (.n 1) = gen ^ n) (hn : n < 34) :
     ∃ j < n, σ (.n 0) = gen ^ j := by
@@ -56,7 +56,7 @@ theorem loop_ctr_lt (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B
 
 /-- **A loop helper's tail call**: the last call of its path, the counter one step on, the rest of its
 parameters kept. -/
-theorem loop_tail {rd : Reader} {fI : String} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI)
+theorem loop_tail {rd : Reader} {fI : FnId} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI)
     (hl : fnI.loop = true) (hnc : fI ∉ Stmt.blockCallees (loopBody fnI)) {σI : Val} {es : List Ev} {vs : List V}
     (hw : walk σI fnI.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σI) {i : ℕ} {c : Call}
     (hci : (calls es)[i]? = some c) (hcf : c.f = fI) :
@@ -65,7 +65,7 @@ theorem loop_tail {rd : Reader} {fI : String} {fnI : Fn} (hfI : coreProgram.find
   obtain ⟨-, e0, -, hsh, -⟩ := progOk_guest.loop _ _ hfI hl
   obtain ⟨p0, prest, c0, i0, es1, hps, hw1, hes, hi0, -⟩ := Res.loop_path hsh hw hh
   subst hes
-  have hnm : fnI.name = fI := Memory.fn_name_of_find hfI
+  have hnm : fnI.id = fI := Memory.fn_name_of_find hfI
   rw [Res.loop_calls, hnm] at hci ⊢
   have hi : i = (calls es1).length := by
     by_contra hne
@@ -83,7 +83,7 @@ theorem loop_tail {rd : Reader} {fI : String} {fnI : Fn} (hfI : coreProgram.find
   exact ⟨p0, prest, i0, hps, rfl, hi0, by simp⟩
 
 /-- **A loop helper's tail call keeps its header** (`B2C.H`), as `loop_tail`. -/
-theorem loop_tail_hdr {rd : Reader} {fI : String} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI)
+theorem loop_tail_hdr {rd : Reader} {fI : FnId} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI)
     (hl : fnI.loop = true) (hnc : fI ∉ Stmt.blockCallees (loopBody fnI)) {I : Inst} {σI : Val} {bufsI : List ℕ}
     {kidsI : List Tree} (hIt : I.t = .node fI σI bufsI kidsI) {es : List Ev} {vs : List V}
     (hw : walk σI fnI.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σI) {i : ℕ} {c : Call}

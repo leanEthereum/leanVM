@@ -50,7 +50,7 @@ public import LeanVM.Guest.B1.Common.Find
 /-!
 # `decode_query_windows`' specializations
 
-`queryWindowsShapes`: the deployed `(name, depth, cap depth)`; `queryWindows_data`: each is found
+`queryWindowsShapes`: the deployed `(index, depth, cap depth)`; `queryWindows_data`: each is found
 in the core IR with the parameters `0 .. 3` and the body `qwBody d cd` (`QueryWindowsBody*.lean`,
 one kernel evaluation each).
 -/
@@ -61,14 +61,14 @@ open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 
-/-- A core function of the name with the parameters `0 .. 3` and the body. -/
-abbrev QwIs (name : String) (body : List Stmt) : Prop := QwIsP coreProgram name body
+/-- A core function of the index with the parameters `0 .. 3` and the body. -/
+abbrev QwIs (name : FnId) (body : List Stmt) : Prop := QwIsP coreProgram name body
 ''' % (N, '\n'.join('public import LeanVM.Guest.B1.Bits.QueryWindowsBody%d' % k for k in range(CHUNKS)))]
 names = []
 for (d, cd), n, i in shapes:
     t = 'qw_L%d_L%d' % (d, cd); names.append(t)
     out.append('''set_option maxRecDepth 100000 in
-theorem %s : QwIs "%s" (qwBody %d %d) :=
+theorem %s : QwIs fn_idx%% «%s» (qwBody %d %d) :=
   ⟨fn%% «%s», coreProgram_find?_at (j := idx%% «%s») rfl, rfl, qwBody_L%d_L%d⟩
 ''' % (t, n, d, cd, n, n, d, cd))
 out.append('''/-- **Every deployed specialization is its template.** -/

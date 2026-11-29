@@ -99,7 +99,7 @@ set_option maxHeartbeats 4000000 in
 /-- **A frame of child claims' honest valuation** (a frame loop's block at `x = g^xj`), with
 where its loads read: the state's `13` words and the next state's at `chain · x^13`, a record's
 mark at `region · g^(os j)`, a record's cells at `entries · g^(4 os j)`. -/
-theorem any_core {j : ℕ} {f : String} {m o0 p0 mk st0 nb : ℕ}
+theorem any_core {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
     (hok : anyOk (coreProgram.getD j default) f m o0 p0 mk st0 = true)
     (hhd : anycHead (coreProgram.getD j default) f = true)
     (hedge : anycEdge (coreProgram.getD j default) m o0 p0 mk st0 = true)
@@ -275,7 +275,7 @@ theorem any136c_recs : ∀ i < 136,
     rwa [anycWin, ← any136Atoms_eq] at h
 
 theorem any17c_parts : anycHead (coreProgram.getD idx% «child_claim_list_any_loop1» default)
-    name% «child_claim_list_any_loop1» = true ∧
+    fn_idx% «child_claim_list_any_loop1» = true ∧
     anycEdge (coreProgram.getD idx% «child_claim_list_any_loop1» default) 17 19 12 18 255 = true ∧
     ∀ i < 17, recW (ccOwn (loopAtoms (coreProgram.getD idx% «child_claim_list_any_loop1» default))
         12 i) (anyP 18) 19 i = true := by

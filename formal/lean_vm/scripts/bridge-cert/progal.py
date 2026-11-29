@@ -28,7 +28,7 @@ CTX1 = re.compile(r'def Fn\.«([^»]+)»\.alignCtx : Bridge\.AlignCtx := Bridge\
 
 
 def contexts():
-    """Each function's hint-only cells, callees by name and the module of its context."""
+    """Each function's hint-only cells, callees by index and the module of its context."""
     out = {}
     for p in sorted(glob.glob(os.path.join(BR, 'Align', '*.lean'))):
         mod = f'LeanVM.Guest.Bridge.Align.«{os.path.basename(p)[:-5]}»'
@@ -108,14 +108,15 @@ def plumbs():
 
 
 def run(check):
-    ctxs, lk, nm = contexts(), links(), names()
+    ctxs, lk = contexts(), links()
+    names()  # each function's pack (`PACK`)
     n = max(lk) + 1
-    idx = {nm[k]: j for j, (k, _, _) in lk.items()}
     extras, callees = ['[]'] * n, [[] for _ in range(n)]
     for j, (k, _, _) in lk.items():
         cells, ents, _ = ctxs[k]
         extras[j] = cells
-        callees[j] = [idx[c] for c in re.findall(r'\("([^"]*)", (?:\d+|Fn\.«[^»]+»\.entry)\)', ents)]
+        # a callee's compiled index is its `FnId`
+        callees[j] = [int(c) for c in re.findall(r'\((\d+), (?:\d+|Fn\.«[^»]+»\.entry)\)', ents)]
     files = {}
     files[os.path.join(BR, 'ProgAlData.lean')] = (
         HEAD(mod='LeanVM.Guest.Bridge.ProgAlData',
@@ -133,8 +134,8 @@ open LeanVM.Guest.Exec (Trie)
 def alignExtras : Trie (List (Nat × Nat)) :=
   ''' + trie({j: extras[j] for j in range(n) if extras[j] != '[]'}) + '''
 
-/-- Each compiled function's callees its alignment check names, by index, in the order of their names (no code: a
-dispatch's lists are long). -/
+/-- Each compiled function's callees its alignment check names, by index, in order (no code: a dispatch's lists are
+long). -/
 noncomputable def alignCallees : Trie (List Nat) :=
   ''' + trie({j: '[' + ', '.join(map(str, callees[j])) + ']' for j in range(n) if callees[j]}) + '''
 

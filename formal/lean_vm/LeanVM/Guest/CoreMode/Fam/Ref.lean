@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.RefDefs
 public import LeanVM.Guest.Budget.ClosedPE
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The reference run of a node
@@ -84,7 +85,7 @@ theorem ref_exists (hE : Budget.MainExactHyp) :
       tmp := hkf.tmp
       keep := hkf.keep }
   obtain ⟨ν, hν, hX, hsub, hrd⟩ := honestX_retempE hd (extraFresh_guest hdr t) hhint
-  have hname : (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)).name = "main" := by
+  have hname : (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)).name = fn_idx% «main» := by
     rw [name_retemp]; exact hn
   have hw : (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)).total B2C.fs ≤
       (Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).words.eval (work s w) := by

@@ -6,8 +6,8 @@
 written under `LeanVM/Guest/`. `CMD` is one of
 
 * `report`: the coverage, per family, and the bounds of the entry function's callees and its loops';
-* `callees`: `Memory/GuestCallees.lean` and `Memory/GuestCalleesOk.lean`, every function's name
-  and callees' indices, which the families' checks look their call sites up by (`Memory/Family`);
+* `callees`: `Memory/GuestCallees.lean` and `Memory/GuestCalleesOk.lean`, every function's callees'
+  indices, which the families' checks read their call sites' frame weights by (`Memory/Family`);
 * `words`: `Memory/GuestWords/` and `Memory/GuestWords.lean`, the certificates counting words at
   the deployed frame sizes `B2C.fs`, over every function;
 * `cnt`: `Memory/GuestCnt/` and `Memory/GuestCnt.lean`, the certificates counting each opcode's
@@ -19,7 +19,7 @@ written under `LeanVM/Guest/`. `CMD` is one of
 * `vscount`: `Count/<M>CountData.lean`, `Count/<M>CountChk*.lean`, the `V` and `W` families' counts as
   tables (`vscount.py`, used by `Budget/VsCount.lean`, `Budget/L5Count.lean`, `Budget/MvCount.lean`);
 * `static`: `Count/Static.lean`, the bounds of the static roots the families give, per opcode and in words,
-  and `Count/Words.lean`, every function's words by name (`wSB`, `wSK`; `Count/Instances.lean`
+  and `Count/Words.lean`, every function's words by index (`wSB`, `wSK`; `Count/Instances.lean`
   instantiates the budget's hypotheses with them);
 * `deployed`: `Count/Deployed*.lean`, the numbers of `Budget.deployedBudget Bv` (`deployed.py`);
 * `all`: `callees`, `words`, `cnt`, `static`, `ratiov`, `vscount` and `deployed`.
@@ -29,7 +29,8 @@ tables by stable name (`STATIC`: the entry function's statically bounded callees
 `RATIO_WORDS`, `COUNT_OM`) and hooks (`count_arms`, `count_static`, `count_walk`, `count_words_by_name`,
 `count_parts`); this module names none.
 
-The checker is `checker.py`, a mirror of `Memory/Static.lean`; `--cache` keeps the parsed core IR.
+The checker is `checker.py`, a mirror of `Memory/Static.lean`; `--cache` keeps the parsed core IR. The
+functions are named by the compiler's names here and printed into Lean by their index (`Core.FnId`, `G.fid`).
 """
 import sys, os, re, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -103,6 +104,10 @@ class G:
             'abbrev jtSlots : ℕ := %d\n' % self.jt_sets in frames, \
             'Data.mainCells, Data.jtSlots (B2C.mainFrame, B2C.jtSets) are not %d, %d: rerun guest-cert' % (
                 self.jt_base, self.jt_sets)
+
+    def fid(self, n):
+        """The index (`Core.FnId`) of the function of the compiler's name `n`: its core index plus one."""
+        return self.by[n] + 1
 
     def family(self, prefix):
         """The specializations `prefix{k}...` of a function, by name."""
@@ -330,7 +335,7 @@ def cmd_cnt(g):
                                    'Res.chkV_range', lambda i: fam_cost(g.fns, certs[0], i), RB=40, MB=MODB, CB=120,
                                    doc='Every function of the guest\'s core IR passes its check counting instructions.', cut=cut)
     write_tpl(os.path.join(g.LD, 'GuestCnt.lean'),
-              tpl('GuestCnt.lean').replace('@XJ@', str(g.xj)).replace('@XN@', g.xn).replace('@ARMS@', vec(g.C)))
+              tpl('GuestCnt.lean').replace('@XJ@', str(g.xj)).replace('@XN@', str(g.xj + 1)).replace('@ARMS@', vec(g.C)))
     print('cnt: certified %d; %d ranges, %d parts' % (len(S), len(rs), len(mods)))
     return S, fams
 
@@ -349,10 +354,10 @@ def cmd_static(g, wcert=None, fams=None):
     ops = {P: lop for lop, P, _ in OPS}
     def hcf(P, n, c, pre='kw'):
         if pre == 'kw':
-            return ('(by rw [cntCert_idx (op := .%s) (j := %d) (by decide +kernel)]; rfl : cntCert .%s "%s" = %s)'
-                    % (ops[P], g.by[n], ops[P], n, lit(c)))
-        return ('(by rw [%scertOf_of_idx (j := %d) (by decide +kernel)]; rfl : %scertOf "%s" = %s)'
-                % (pre, g.by[n], pre, n, lit(c)))
+            return ('(by rw [cntCert_idx (op := .%s) (j := %d) (by decide +kernel)]; rfl : cntCert .%s %d = %s)'
+                    % (ops[P], g.by[n], ops[P], g.fid(n), lit(c)))
+        return ('(by rw [%scertOf_of_idx (j := %d) (by decide +kernel)]; rfl : %scertOf %d = %s)'
+                % (pre, g.by[n], pre, g.fid(n), lit(c)))
     o = [tpl('Static.lean')]
     roots = static_roots()
     for n, kind, N in roots:
@@ -362,7 +367,7 @@ def cmd_static(g, wcert=None, fams=None):
             c = certs[P][n]; assert c[0] == 'stat' and c[1] == [] and c[2][1] == [], (n, c); vals[k] = c[2][0]
         o.append(opdef('kc' + N, '`%s`\'s instructions.' % n, vals))
         s = ('/-- **`%s`\'s instructions.** -/\ntheorem kc%s_weightLe (op : Opcode) :\n'
-             '    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) "%s" fun _ => kc%s op := by\n  cases op\n' % (n, N, n, N))
+             '    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) %d fun _ => kc%s op := by\n  cases op\n' % (n, N, g.fid(n), N))
         for lop, P, k in OPS:
             s += '  · exact cnt_weightLe %s\n' % hcf(P, n, certs[P][n])
         o.append(s)
@@ -374,8 +379,8 @@ def cmd_static(g, wcert=None, fams=None):
             assert c[0] == 'loop' and c[1] is None and c[2] == [] and c[3][1] == [], (n, c); vals[k] = c[3][0]
         o.append(opdef('kc' + N, '`%s`\'s instructions per iteration.' % n, vals))
         s = ('/-- **`%s`\'s instructions.** -/\ntheorem kc%s_loop (op : Opcode) :\n'
-             '    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) "%s" (kc%s op) := by\n'
-             '  intro rd t args rets a e hn hv hb ha he hae heo\n  cases op\n' % (n, N, n, N))
+             '    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) %d (kc%s op) := by\n'
+             '  intro rd t args rets a e hn hv hb ha he hae heo\n  cases op\n' % (n, N, g.fid(n), N))
         for lop, P, k in OPS:
             s += ('  · exact cnt_weight_le_of_loop %s hn hv hb ha he hae heo\n'
                   '      (fun _ h => (List.not_mem_nil h).elim)\n' % hcf(P, n, certs[P][n]))
@@ -389,32 +394,29 @@ def cmd_static(g, wcert=None, fams=None):
         c = wcert.get(n)
         if c is None or not (c[0] == 'stat' and c[1] == [] and c[2][1] == []):
             o.append('-- `%s`: no constant words certificate.\n' % n); continue
-        o.append('/-- **`%s`**: at most %d words. -/\ntheorem kw%s_totalLe : TotalLe coreProgram B2C.fs "%s" fun _ => %d :=\n'
-                 '  fs_totalLe %s\n' % (n, c[2][0], N, n, c[2][0], hcf(None, n, c, 'w')))
+        o.append('/-- **`%s`**: at most %d words. -/\ntheorem kw%s_totalLe : TotalLe coreProgram B2C.fs %d fun _ => %d :=\n'
+                 '  fs_totalLe %s\n' % (n, c[2][0], N, g.fid(n), c[2][0], hcf(None, n, c, 'w')))
     for n, kind, N in roots:
         if kind != 'loop': continue
         c = wcert.get(n)
         if c is None or not (c[0] == 'loop' and c[1] is None and c[2] == [] and c[3][1] == []):
             o.append('-- `%s`: no words certificate per iteration.\n' % n); continue
         o.append('/-- **`%s`**: at most %d words per iteration and its run\'s phantom frame. -/\n'
-                 'theorem kw%s_loopRunLe : LoopRunLe B2C.fs "%s" %d :=\n'
-                 '  kw_loopRunLe_of %s\n' % (n, c[3][0], N, n, c[3][0], hcf(None, n, c, 'w')))
+                 'theorem kw%s_loopRunLe : LoopRunLe B2C.fs %d %d :=\n'
+                 '  kw_loopRunLe_of %s\n' % (n, c[3][0], N, g.fid(n), c[3][0], hcf(None, n, c, 'w')))
     o.append('end\nend LeanVM.Guest.Count\n')
     path = os.path.join(g.lv, 'LeanVM', 'Guest', 'Count', 'Static.lean')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     write_tpl(path, '\n'.join(o))
     print('static: wrote', path)
-    cmd_words_by_name(g, wcert)
+    cmd_words_by_index(g)
 
 
-def cmd_words_by_name(g, wcert):
-    items = sorted((family.enc_name(f['name']), i) for i, f in g.fns.items())
-    assert len(set(k for k, _ in items)) == len(items)
-    tab = (family.tree_defs('wNameT', 'ℕ', items, str, 'Every function\'s core index, by its name\'s `encS`.') + '\n'
-           + ''.join(h(g) for h in vscount.fnrules.hooks('count_words_by_name')))
+def cmd_words_by_index(g):
+    tab = ''.join(h(g) for h in vscount.fnrules.hooks('count_words_by_name'))
     path = os.path.join(g.lv, 'LeanVM', 'Guest', 'Count', 'Words.lean')
     write_tpl(path, tpl('Words.lean').replace('@TABLES@', tab).replace('NFNS', str(g.N)))
-    print('words by name: %d functions' % g.N)
+    print('words by index: %d functions' % g.N)
 
 
 def cmd_deployed(g, fams=None):

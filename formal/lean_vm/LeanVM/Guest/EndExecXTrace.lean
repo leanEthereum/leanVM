@@ -13,6 +13,7 @@ public import LeanVM.Guest.Bridge.TrackHonest
 public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Guest.EndExecDefs
 public import LeanVM.Guest.EndExecEntry
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The tree track along the reference run
@@ -39,14 +40,14 @@ open LeanVM.Prover.Exec
 @[expose] public section
 
 /-- **The tree track against `r`'s run**, at the entries and alignment `A` gives. -/
-abbrev RefTrack (A : String → FnAl) (r : Ref) : ℕ → ℕ → List Pop × List Ent → Prop :=
+abbrev RefTrack (A : FnId → FnAl) (r : Ref) : ℕ → ℕ → List Pop × List Ent → Prop :=
   Bridge.RefOk coreProgram r.rd0 (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) r.T (memOf r.img) (entOf A)
     (alOf A)
 
 /-- **The trace along a node's reference run**, from `main`'s entry: a track state at the run's
 registers after each of its `N` steps to the final registers but the last. -/
-theorem traceRef {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A "main" = mainEntry) {r : Ref} (hr : r.Ok)
+theorem traceRef {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
+    (hmain : entOf A fn_idx% «main» = mainEntry) {r : Ref} (hr : r.Ok)
     (hJ : ∀ pc fp done e st, RefTrack A r pc fp (done, e :: st) → JumpCells r.img A e pc) {N : ℕ}
     (hN : run guestProgram r.img N (regs mainEntry 0) = some (Registers.final guestProgram)) :
     ∃ tr : ℕ → ℕ × ℕ × (List Pop × List Ent), ∀ k < N,
@@ -65,8 +66,8 @@ theorem traceRef {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
     · rw [hIt'] at hv; exact hv.elim
   have htr := trackOk_init (rd := r.rd0) hI hf hv
   rw [hIt] at htr
-  have hname : I.t.name = "main" := by rw [hIt]; exact hr.name
-  have hal0 : alOf A "main" 0 = some fn.body := by
+  have hname : I.t.name = fn_idx% «main» := by rw [hIt]; exact hr.name
+  have hal0 : alOf A fn_idx% «main» 0 = some fn.body := by
     rw [hname] at hf
     rw [(hP.spec hf).zero, hP.body _ _ hf]
   have h0 := refOk_init (M := memOf r.img) (ent := entOf A) (al := alOf A) htr hfp (by rw [hname]; exact hal0)
@@ -107,13 +108,13 @@ theorem consecutive_entry : ∀ {s e : ℕ} {fns : List CompiledFunction}, conse
 
 /-- **The alignments at the compiled functions**: each function's alignment is at its compiled
 function's entry, over at most its instructions, the entry `B2C.entryOf` names. -/
-def AlLayout (A : String → FnAl) : Prop :=
+def AlLayout (A : FnId → FnAl) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∃ cf ∈ Data.functions, entOf A f = cf.entryPc ∧
     B2C.entryOf f = cf.entryPc ∧ (A f).code.length ≤ cf.instructionCount
 
 /-- **A frame at a function's entry is an instance of that function**: a frame of the track at pc
 `pc`, where `pc` is a guest function's entry, is an instance of a function entered at `pc`. -/
-theorem entry_of_atPc {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A) (hL : AlLayout A)
+theorem entry_of_atPc {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A) (hL : AlLayout A)
     {Is : List Inst} {e : Ent} (hE : EntOk coreProgram Is e) {pc : ℕ} (hat : AtPc (entOf A) (alOf A) e pc) :
     pc < 2 ^ guestProgram.logSize - 1 ∧
       ∀ f' ∈ Data.functions, f'.entryPc = pc → B2C.entryOf e.I.t.name = pc := by

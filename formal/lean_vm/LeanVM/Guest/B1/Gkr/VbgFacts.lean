@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Tables.FlatLift
 public import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
-import LeanVM.Guest.KernelRfl
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Tables
 
@@ -26,13 +26,13 @@ open LeanVM.Guest.B1.Fwd
 /-! ## Kernel facts -/
 
 /-- `verify_bus_gkr`'s callees, directly or not. -/
-def vbgKidS : List String :=
+def vbgKidS : List FnId :=
   [glcLsN 0, glcLsN 1, glcLsLN 0, glcLsLN 1] ++
     ((List.range 4).flatMap fun r ↦ [glcLastN r 0, glcLastN r 1]) ++
     ((List.range 4).flatMap fun p ↦ [glName p 0, glName p 1, glLoopName p 0, glLoopName p 1]) ++
-    [name% «verify_bus_gkr_loop0»]
+    [fn_idx% «verify_bus_gkr_loop0»]
 
-theorem vbg_kids_pure : coreProgram.PureIn vbgKidS := pureIn_of_pureInI (js := core_idxs% vbgKidS) (by kernel_rfl) (by decide +kernel)
+theorem vbg_kids_pure : coreProgram.PureIn vbgKidS := pureIn_of_pureInB (by decide +kernel)
 
 /-- The range check's reads. -/
 def vbgAux (i : ℕ) : Bool := i == val% «verify_bus_gkr» "s3#2" || i == val% «verify_bus_gkr» "s3#3"
@@ -46,7 +46,7 @@ theorem vbg_flat : vbgPre.all Stmt.flat = true := by decide +kernel
 
 theorem vbg_addrs : vbgPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
-theorem vbg_not_loop : coreProgram.loop "verify_bus_gkr" = false := by decide +kernel
+theorem vbg_not_loop : coreProgram.loop fn_idx% «verify_bus_gkr» = false := by decide +kernel
 
 theorem vbg_iteOk : vbgPre.all iteOk = true := by decide +kernel
 

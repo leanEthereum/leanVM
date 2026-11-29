@@ -27,7 +27,7 @@ open LeanVM.Guest.Exec (natSeq natSeq_eq PowTree)
 
 @[expose] public noncomputable section
 
-variable {T : Tabs} {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
+variable {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
 
 theorem done_spec {st : WS} (h : done T st = true) :
     st.I = [] ∧ ∀ i ≤ 7, ctr i (cs st) = cnt T i := by
@@ -86,7 +86,7 @@ theorem okLoop_wk (h : okLoop T pows sigOf f H n ends I = true) :
   exact wk_of hit he hw hdn
 
 /-- **What the walk of `f`'s body reads**, the path holding `R` from the root: `gOf`'s for `[]`, `gArm`'s for an arm. -/
-def gRoot (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (R : List CCond) : G :=
+def gRoot (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (R : List CCond) : G :=
   { gOf T pows sigOf f H with root := R }
 
 /-- **The walk of a dispatch arm `okArm` accepts**: the function at the arm, from the root `arm x r`. -/
@@ -100,7 +100,7 @@ theorem okArm_wk {x r : ℕ} (h : okArm T pows sigOf f H x r n ends I = true) :
 
 /-- The path of `f`'s body at the memory `rd` and the valuation `σ`, the continuations `H.dups` lists in each
 branch (`bodyC`, walking as the body). -/
-def semOf (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (f : Fn) : Sem :=
+def semOf (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (f : Fn) : Sem :=
   ⟨sigOf, H, rd, σ, f.params.map σ, bodyC H.dups f.body⟩
 
 /-- The own preconditions are written at every position. -/

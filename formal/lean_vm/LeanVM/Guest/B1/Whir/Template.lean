@@ -21,6 +21,7 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The template of `open_stacked` (TRIAGE G #42)
@@ -165,7 +166,7 @@ def osPowLen (e : ℕ) : ℕ := (osPowDigits e).length + ((osPowDigits e).filter
 
 /-- The `mul_range` loop's tail (`x·g ≠ N`: call the loop at `x·g`), from `k`, for a helper of
 `n` parameters, the first the counter and the second the bound. -/
-def osLoopTail (name : String) (n k : ℕ) : List Stmt :=
+def osLoopTail (name : FnId) (n k : ℕ) : List Stmt :=
   [osCst k (gw 1), osMul (k + 1) 0 k, osAdd (k + 2) (k + 1) 1, osCst (k + 3) (gw 1),
     osMul (k + 4) 0 (k + 3), .callIf (.n (k + 2)) name (.n (k + 4) :: (List.range (n - 1)).map fun i ↦ .n (i + 1)),
     .ret []]
@@ -420,7 +421,7 @@ into `final_msg`. -/
 def osFinalMsg (c : OsCfg) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :=
   let cu := osCurS s
   let r := cu.2.2.k
-  (cu.1 ⧺ [.call ("opening_message__L" ++ natStr (c.yrLen + lv.folds) ++ "_L1")
+  (cu.1 ⧺ [.call (omName (c.yrLen + lv.folds, 1))
       ((s.fs ++ [cu.2.1, osFmsg]).map V.n) (osRun r 8)],
    { cu.2.2 with k := r + 8, fs := [r + 2, r + 3, r + 4, r + 5, r + 6], cb := r + 7, co := 0,
                  word0 := r, pow0 := r + 1 })
@@ -447,13 +448,13 @@ def osCommit (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt 
   let p := pd.2.1
   let j := pd.2.2
   (osHeap (2 + lv.folds) k ++ cu.1 ⧺
-    [.call ("opening_message__L" ++ natStr (2 + lv.folds) ++ "_L1") ((s.fs ++ [cu.2.1, sent]).map V.n)
+    [.call (omName (2 + lv.folds, 1)) ((s.fs ++ [cu.2.1, sent]).map V.n)
       (osRun r 8),
 ] ⧺
     gcInlineT levelOodGrind (r + 8) (.n (r + 1)) (.n osTabs) ++
     [osLd g sent 0, osLd g osRoots (2 * lvl + 2), osLd (g + 1) sent 1, osLd (g + 1) osRoots (2 * lvl + 3)] ++
     o0.1 ⧺
-    [.call ("squeeze_point_from__L" ++ natStr lv.logCols)
+    [.call (spfName lv.logCols)
       ([r + 2, r + 3, r + 4, r + 5, r + 6, r, o0.2.1].map V.n) (osRun q 5)] ⧺
     ((List.range 5).map fun i ↦ osCp (q + 5 + i) (q + i)) ++
     [osLd b cb 0, osCp (b + 1) b, osCst (b + 2) (word 0 1),
@@ -466,9 +467,8 @@ def osCommit (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt 
 /-- `QUERY_GRIND_BITS`. -/
 abbrev queryGrind : ℕ := guest_const% QUERY_GRIND_BITS
 
-/-- The name of `level_positions`' specialization at a level's row. -/
-def osPositionsName (lv : OsLv) : String :=
-  "level_positions__L" ++ natStr lv.depth ++ "_L" ++ natStr lv.capDepth
+/-- The index of `level_positions`' specialization at a level's row. -/
+def osPositionsName (lv : OsLv) : FnId := specId levelPositionsS [lv.depth, lv.capDepth]
 
 /-- `RES_BATCH`: the queries a residual loop iteration takes. -/
 abbrev resBatch : ℕ := guest_const% RES_BATCH
@@ -513,7 +513,7 @@ def osLam (s : OsSt) : List Stmt × OsSt :=
   let j := pd.2.2
   ((s.fs.zipIdx.map fun (f, i) ↦ osCp (k + i) f) ++ pd.1 ++
     [osKeccak ([p + 1, p + 1, p + 1, p + 1, p + 1, p + 2, p + 3, p + 4] ++ [k, k + 1, k + 2, k + 3, k + 4]) j,
-      osCst (j + 13) (word 1 0), .call "is_zero" [.n j] [.n (j + 14)], osAdd (j + 15) j (j + 14),
+      osCst (j + 13) (word 1 0), .call fn_idx% «is_zero» [.n j] [.n (j + 14)], osAdd (j + 15) j (j + 14),
       osMul (j + 13) (j + 16) (j + 15)],
    { s with k := j + 17, fs := [j + 8, j + 9, j + 10, j + 11, j + 12], pad := some p,
             lam := j, lamInv := j + 16 })
@@ -546,17 +546,15 @@ def osHsFinal (c : OsCfg) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :=
   let r := osHsCoefs osFmsg hs (fun i ↦ hsScale lv.vanish (c.yrLog + 1) i 1) 0 0 n 0 (s.k + 2)
   (osHeap n s.k ++ r.1, { s with k := r.2, hs := hs })
 
-/-- The name of `level_queries`' specialization at a level's row: the queries, the base (`1` at
+/-- The index of `level_queries`' specialization at a level's row: the queries, the base (`1` at
 level `0`), the folds, the leaf's cells, the tree and cap depths, and at the final level the
 message log, the lane's length and index bits and `1` (else zeros). -/
-def osQueriesName (c : OsCfg) (lvl : ℕ) (lv : OsLv) : String :=
+def osQueriesName (c : OsCfg) (lvl : ℕ) (lv : OsLv) : FnId :=
   let base := if lvl = 0 then 1 else 0
   let fin := lvl = c.yrLevel
-  "level_queries__L" ++ natStr lv.queries ++ "_L" ++ natStr base ++ "_L" ++
-    natStr lv.folds ++ "_L" ++ natStr lv.leafCells ++ "_L" ++ natStr lv.depth ++ "_L" ++
-    natStr lv.capDepth ++ "_L" ++ natStr (if fin then lv.logCols else 0) ++ "_L" ++
-    natStr (if fin then c.yrLen + lv.folds else 0) ++ "_L" ++ natStr (if fin then c.yrLog + 1 else 0) ++
-    "_L" ++ natStr (if fin then 1 else 0)
+  specId levelQueriesS [lv.queries, base, lv.folds, lv.leafCells, lv.depth, lv.capDepth,
+    if fin then lv.logCols else 0, if fin then c.yrLen + lv.folds else 0,
+    if fin then c.yrLog + 1 else 0, if fin then 1 else 0]
 
 /-- The level's queries: `λ` and `1/(λ + is_zero(λ))` (`0, 0` at the final level), the round coefficients, the
 high part, the positions and windows, the dispatch on the rate into `level_queries` (the cap
@@ -616,7 +614,7 @@ def osLevels (c : OsCfg) : ℕ → List OsLv → OsSt → List Stmt × OsSt
 def osTailRound (tch j : ℕ) (s : OsSt) : List Stmt × OsSt :=
   let cu := osCurS s
   let r := cu.2.2.k
-  (cu.1 ⧺ [.call "opening_tail_round" ((s.fs ++ [cu.2.1, s.claim, osTabs]).map V.n) (osRun r 8),
+  (cu.1 ⧺ [.call fn_idx% «opening_tail_round» ((s.fs ++ [cu.2.1, s.claim, osTabs]).map V.n) (osRun r 8),
       osLd (r + 7) tch j],
    { cu.2.2 with k := r + 8, fs := [r, r + 1, r + 2, r + 3, r + 4], cb := r + 5, co := 0,
                  claim := r + 6 })
@@ -716,7 +714,7 @@ def osBasisLv (c : OsCfg) (tch bd ls la lvl : ℕ) (lv : OsLv) (k : ℕ) : List 
   let z := af.2.2
   let r := osBasisRow bd cs k z (z + 2) (z + 3)
   (osLd k osBetas lvl :: af.1 ⧺
-      [.call "is_zero" [.n a] [.n z], osCst (z + 1) (word 1 0), osAdd (z + 2) (z + 1) z] ⧺
+      [.call fn_idx% «is_zero» [.n a] [.n z], osCst (z + 1) (word 1 0), osAdd (z + 2) (z + 1) z] ⧺
       r.1 ++ [osLd r.2.1 ls lvl, osLd a la lvl],
     r.2.2)
 
@@ -735,15 +733,13 @@ def osBatchPow (k : ℕ) : List Stmt × ℕ := osPowSteps 0 (osPowDigits resBatc
 /-- The values `osBatchPow` takes. -/
 abbrev batchLen : ℕ := osPowLen resBatch
 
-/-- The name of `level_residual`'s specialization at a level's row: the message columns, the high
+/-- The index of `level_residual`'s specialization at a level's row: the message columns, the high
 part's length and index bits. -/
-def osResidualName (lv : OsLv) : String :=
-  "level_residual__L" ++ natStr lv.logCols ++ "_L" ++ natStr lv.folds ++ "_L" ++ natStr lv.highBits
+def osResidualName (lv : OsLv) : FnId := specId levelResidualS [lv.logCols, lv.folds, lv.highBits]
 
-/-- The name of `level_residual_slow`'s specialization at a level's row: its prefix's length, the tail's
+/-- The index of `level_residual_slow`'s specialization at a level's row: its prefix's length, the tail's
 and its vanishing offset. -/
-def osSlowName (c : OsCfg) (lv : OsLv) : String :=
-  "level_residual_slow__L" ++ natStr lv.prefixLen ++ "_L" ++ natStr c.yrLog ++ "_L" ++ natStr lv.vanish
+def osSlowName (c : OsCfg) (lv : OsLv) : FnId := specId levelResidualSlowS [lv.prefixLen, c.yrLog, lv.vanish]
 
 /-- Non-final level `lvl`'s residual chains, from `k` and the materializations `mats`: the level's
 slots of `query_positions`, its row of `basis_d` and its high part materialized, `λ⁻¹` read from
@@ -770,7 +766,7 @@ def osResidual (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la lvl : ℕ) 
     [osLd j osMus lvl,
       .call (osResidualName lv) [.n k, .n bp.2.1, .n hp.2.1, .n j, .n (rt.getD 2 0), .n (rt.getD 3 0)]
         (osRun (j + 1) 2),
-      osLd (j + 3) la lvl, .call "is_zero" [.n (j + 3)] [.n (j + 4)]] ++
+      osLd (j + 3) la lvl, .call fn_idx% «is_zero» [.n (j + 3)] [.n (j + 4)]] ++
     fp.1 ++
     [osLd l osOodSc (lvl + 1),
       .call (osSlowName c lv) [.n k, .n fp.2.1, .n tch, .n l, .n (j + 4), .n (rt.getD 2 0), .n (rt.getD 3 0)]
@@ -843,7 +839,7 @@ def osFinish (c : OsCfg) (st : OsSt) (tch : ℕ) : List Stmt :=
   let rs := osResiduals c st.rts tch ich bd ls la 0 mid st.mats (bs.2 + 3)
   let od := osOodWeights c tch ((c.levels.headD default).logCols) 1 c.levels.tail none rs.2
   let k := od.2.2
-  [.call ("fold_final_msg__L" ++ natStr c.yrLog) [.n osFmsg, .n tch] [.n yat],
+  [.call (foldFinalMsgName c.yrLog) [.n osFmsg, .n tch] [.n yat],
     .atom (.hint (.alloc (.n pt) pointCap)), .atom (.hint (.alloc (.n (pt + 1)) pointCap))] ⧺
     pts.1 ⧺ osHeap (n * ligColsCap) pts.2 ⧺ osHeap n (pts.2 + 2) ⧺ osHeap n (pts.2 + 4) ⧺ bs.1 ⧺
     osHeap (2 * n) bs.2 ⧺ [osCst (bs.2 + 2) (word 0 0), osLd (bs.2 + 2) ich 0, osLd st.claim ich 1] ⧺
@@ -869,7 +865,7 @@ the shape of `level_residual`'s batches' loop chains `resBatch` queries' induced
 /-- The squeeze loop's body, at `x, N, sqz, qpos, qwp, tabs` (values `0 .. 5`):
 the row `sqz·x^5`, its capacity loaded, one squeeze, the next capacity stored, the decoded
 positions and windows at `g^posOff·x^(128/depth)`, then the loop's tail. -/
-def sqLoopBody (lv : OsLv) (name : String) : List Stmt :=
+def sqLoopBody (lv : OsLv) (name : FnId) : List Stmt :=
   let pw := osPowSteps 0 (osPowDigits (128 / lv.depth)) 0 33
   let p1 := osMat 3 lv.posOff (33 + osPowLen (128 / lv.depth))
   let p2 := osMat 4 lv.posOff (p1.2.2 + 1)
@@ -880,7 +876,7 @@ def sqLoopBody (lv : OsLv) (name : String) : List Stmt :=
       osCst 19 (word 0 0), osKeccak [16, 16, 16, 16, 16, 17, 18, 19, 10, 11, 12, 13, 14] 20] ⧺
     ((List.range 5).map fun i ↦ osLd (28 + i) 9 (5 + i)) ⧺
     pw.1 ⧺ p1.1 ⧺ [osMul p1.2.2 p1.2.1 pw.2] ⧺ p2.1 ⧺ [osMul p2.2.2 p2.2.1 pw.2] ⧺
-    [.call ("decode_query_windows__L" ++ natStr lv.depth ++ "_L" ++ natStr lv.capDepth)
+    [.call (dqwName lv.depth lv.capDepth)
       [.n (valf% «level_positions» «_loop0» "nxt[0]"), .n p1.2.2, .n p2.2.2, .n (valf% «level_positions» «_loop0» "tabs")] []] ⧺
     osLoopTail name 6 e
 

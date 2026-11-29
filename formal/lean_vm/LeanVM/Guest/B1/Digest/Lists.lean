@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.Chain
+import LeanVM.Guest.CoreIds
 
 /-!
 # Chains over loaded cells
@@ -14,7 +15,7 @@ public import LeanVM.Guest.B1.Digest.Chain
 A straight-line body (`splitBody`: atoms, then a `ret`) that loads its message cells through a
 pointer (`loadsOk`), hashes them by a padded chain (`ChainSpec.check`) and returns copies of the
 digest's cells (`retOk`) returns the digest of the cells read (`straight_digest`). `find_of_idx`:
-a function found by its core index.
+function `j` (from `0`) found at its index `j + 1`; `find_run`: a run of them.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -125,16 +126,18 @@ theorem straight_digest {rd : Reader} {σ : Val} {atoms : List Atom} {s : ChainS
   simp only [retOk, Bool.and_eq_true] at hr
   rw [copy_sound hr.1 hat, copy_sound hr.2 hat, digestCells, ← hd]
 
-theorem idx_lt {name : String} {j : ℕ} (h : coreProgram.indexOf? name = some j) : j <
-    coreProgram.length :=
-  (List.findIdx?_eq_some_iff_getElem.mp h).1
-
-theorem find_of_idx {name : String} {j : ℕ} (h : coreProgram.indexOf? name = some j)
-    (hj : j < coreProgram.length := idx_lt h) :
-    coreProgram.find? name = some (coreProgram.getD j default) := by
-  refine Program.find?_of_indexOf? h ?_
-  rw [List.getElem?_eq_getElem hj, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]
+theorem find_of_idx {j : ℕ} (hj : j < coreProgram.length := by rw [coreProgram_length]; decide) :
+    coreProgram.find? (j + 1) = some (coreProgram.getD j default) := by
+  rw [coreProgram_find_succ hj, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]
   rfl
+
+/-- **Functions `j0 .. j0 + n - 1` are found at the indices `l.getD k 0`**, from one kernel evaluation of the
+indices. -/
+theorem find_run {l : List FnId} {j0 n : ℕ} (h : (List.range n).all (fun k ↦ l.getD k 0 == j0 + k + 1) = true)
+    (hn : j0 + n ≤ coreProgram.length := by rw [coreProgram_length]; decide) :
+    ∀ k < n, coreProgram.find? (l.getD k 0) = some (coreProgram.getD (j0 + k) default) := fun k hk ↦ by
+  rw [beq_iff_eq.mp (List.all_eq_true.mp h k (List.mem_range.mpr hk))]
+  exact find_of_idx (by omega)
 
 end
 end LeanVM.Guest.B1.Digest

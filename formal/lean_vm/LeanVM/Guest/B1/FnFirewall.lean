@@ -196,8 +196,7 @@ import LeanVM.Guest.B1.Whir.LevelB
 import LeanVM.Guest.B1.Whir.LevelRun
 import LeanVM.Guest.B1.Whir.LevelSpec
 import LeanVM.Guest.B1.Whir.MatPlan
-import LeanVM.Guest.B1.Whir.NameNums
-import LeanVM.Guest.B1.Whir.Names
+import LeanVM.Guest.B1.Common.Spec
 import LeanVM.Guest.B1.Whir.OodW
 import LeanVM.Guest.B1.Whir.OqKey
 import LeanVM.Guest.B1.Whir.Point
@@ -213,7 +212,6 @@ import LeanVM.Guest.B1.Whir.TableKeys
 import LeanVM.Guest.B1.Whir.TableKeysLp
 import LeanVM.Guest.B1.Whir.TableKeysLq
 import LeanVM.Guest.B1.Whir.TableKeysLr
-import LeanVM.Guest.B1.Whir.TableMem
 import LeanVM.Guest.B1.Whir.TailRun
 import LeanVM.Guest.B1.Whir.Template
 import LeanVM.Guest.B1.Whir.Vanish
@@ -302,7 +300,7 @@ import LeanVM.Guest.Ref.Verified
 every program that finds its function (`Finds`, `CoreFind.lean`), or a check of one function's
 body, imports the core module holding that function (its pack, `Guest/Pack/P<k>/Core.lean`, or its
 own, `Guest/Pack/<key>/Core*.lean`) and no other core IR: not the glue (`Data.Core`, `CoreData`,
-`Data.Names`, `CoreNames`), not another pack (the names, `Data.NameStrings`, are allowed). So an
+`Data.Names`, `CoreIds`), not another pack (the names, `Data.NameStrings`, are allowed). So an
 edit of one function rebuilds the proofs of its pack and the glue, not the others' proofs. This
 module fails to build if a listed module's imports reach other core IR. -/
 
@@ -400,8 +398,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.LevelRun, []),
     (`LeanVM.Guest.B1.Whir.LevelSpec, []),
     (`LeanVM.Guest.B1.Whir.MatPlan, []),
-    (`LeanVM.Guest.B1.Whir.NameNums, []),
-    (`LeanVM.Guest.B1.Whir.Names, []),
+    (`LeanVM.Guest.B1.Common.Spec, []),
     (`LeanVM.Guest.B1.Whir.OodW, []),
     (`LeanVM.Guest.B1.Whir.OqKey, []),
     (`LeanVM.Guest.B1.Whir.Point, []),
@@ -417,7 +414,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.TableKeysLp, []),
     (`LeanVM.Guest.B1.Whir.TableKeysLq, []),
     (`LeanVM.Guest.B1.Whir.TableKeysLr, []),
-    (`LeanVM.Guest.B1.Whir.TableMem, []),
     (`LeanVM.Guest.B1.Whir.TailRun, [`opening_tail_round]),
     (`LeanVM.Guest.B1.Whir.Template, []),
     (`LeanVM.Guest.B1.Whir.Vanish, []),
@@ -518,7 +514,7 @@ open Lean Elab Command in
         (r.toList.drop s.length).all Char.isDigit
     | _, _ => false
   let glue := [`LeanVM.Guest.Data.Core, `LeanVM.Guest.Data.Names, `LeanVM.Guest.CoreData,
-    `LeanVM.Guest.CoreNames]
+    `LeanVM.Guest.CoreIds]
   -- a core module, and the one that holds function `k`
   let isCore (d : Name) : Bool := (`LeanVM.Guest.Pack).isPrefixOf d && match d with
     | .str _ s => s.startsWith "Core"

@@ -1359,10 +1359,10 @@ structure G where
   pows : PowTree
   res : List CRes
   term : List (CIdx × CIdx)
-  sigOf : String → HSig
+  sigOf : FnId → HSig
   own : HSig
   m : ℕ
-  ga : List (String × List ℕ × List CCell)
+  ga : List (FnId × List ℕ × List CCell)
   lp : Option (ℕ × CIdx)
   reads : List (ℕ × List (ℕ × ℕ × Wit))
   fas : List (ℕ × ℕ)
@@ -2578,12 +2578,12 @@ def lpOf (f : Fn) (H : HCert) : Option (ℕ × CIdx) :=
   | _, _ => none
 
 /-- What the walk of `f`'s body reads. -/
-def gOf (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) : G :=
+def gOf (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : G :=
   ⟨T, pows, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs, lpOf f H, H.reads, H.fas, []⟩
 
 /-- What the walk of `f`'s body at arm `r` of the selector `V.n x` reads: `gOf`'s, the path holding `arm x r` from the
 root. -/
-def gArm (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x r : ℕ) : G :=
+def gArm (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (x r : ℕ) : G :=
   ⟨T, pows, H.res, H.sig.term, sigOf, H.sig, f.params.length, H.gargs, lpOf f H, H.reads, H.fas, [.arm x r]⟩
 
 /-- A body with calls and returns but its walk: its parameters `V.n 0, …`, its frame run cells at return (`faOk`), no
@@ -2605,31 +2605,31 @@ def preLoop (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) : Bool :=
 
 /-- **`okBody` but its items**: `preBody` and the walk of the whole body to its end `n`, the continuations of the
 `ite`s `H.dups` lists in each branch (`bodyC`). -/
-def okBodyW (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
+def okBodyW (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
     Bool :=
   preBody T f H n && walkOk (gOf T pows sigOf f H) (bodyC H.dups f.body) n 0
     (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length 0) ends
 
 /-- **`okLoop` but its items**: `preLoop` and the walk of the whole body, the `ret` by `loopRetItem` at the next
 counter `i'`. -/
-def okLoopW (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
+def okLoopW (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
     Bool :=
   preLoop T f H n && walkOk (gOf T pows sigOf f H) f.body n 0
     (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length 0) ends
 
 /-- **A body with calls and returns**: its items one by one and `okBodyW`. -/
-def okBody (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
+def okBody (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
     Bool :=
   items T I && okBodyW T pows sigOf f H n ends I
 
 /-- **A loop helper**: its items one by one and `okLoopW`. -/
-def okLoop (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
+def okLoop (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
     Bool :=
   items T I && okLoopW T pows sigOf f H n ends I
 
 /-- Each arm `r` of a split, from `r`: its certificate (tables, size, arm ends, stream) checks the function at that arm
 (`okBody` of `selF H.sel r f` by `H.arm a`). -/
-def armsGo (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) :
+def armsGo (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) :
     ℕ → List HArm → List (Tabs × ℕ × List ℕ × List ℕ) → Bool
   | _, [], [] => true
   | r, a :: as, (T, n, ends, I) :: Ts =>
@@ -2637,15 +2637,15 @@ def armsGo (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) :
   | _, _, _ => false
 
 /-- **A body split at a selector** (`HCert.arms`): the split's shared checks (`splitOk`) and each arm's (`armsGo`). -/
-def okSplit (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert)
+def okSplit (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert)
     (Ts : List (Tabs × ℕ × List ℕ × List ℕ)) :
     Bool :=
   splitOk f H && armsGo pows sigOf f H 0 H.arms Ts
 
-theorem armsGo_nil (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (r : ℕ) :
+theorem armsGo_nil (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (r : ℕ) :
     armsGo pows sigOf f H r [] [] = true := rfl
 
-theorem armsGo_cons {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {r n : ℕ} {a : HArm}
+theorem armsGo_cons {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {r n : ℕ} {a : HArm}
     {as : List HArm} {T : Tabs} {ends I : List ℕ} {Ts : List (Tabs × ℕ × List ℕ × List ℕ)}
     (h : okBody T pows sigOf (selF H.sel r f) (H.arm a) n ends I = true)
     (hs : armsGo pows sigOf f H (r + 1) as Ts = true) :
@@ -2653,7 +2653,7 @@ theorem armsGo_cons {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCe
   simp only [armsGo, h, hs, Bool.and_self]
 
 /-- **Every arm checked**: arm `r + i` of `as` by the certificate `Ts[i]`. -/
-theorem armsGo_spec {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} :
+theorem armsGo_spec {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} :
     ∀ {r : ℕ} {as : List HArm} {Ts : List (Tabs × ℕ × List ℕ × List ℕ)},
       armsGo pows sigOf f H r as Ts = true →
       as.length = Ts.length ∧ ∀ i (hi : i < as.length) (hT : i < Ts.length),
@@ -2683,18 +2683,18 @@ def selRuns (x : ℕ) (ss : List Stmt) : Bool :=
 
 /-- **`okArm` but its items**: `preBody` of the function at arm `r` of the selector `V.n x` (`selF`) and the walk of its
 body, the path holding `arm x r` from the root (`gArm`). -/
-def okArmW (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x r n : ℕ) (ends I : List ℕ) :
+def okArmW (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (x r n : ℕ) (ends I : List ℕ) :
     Bool :=
   preBody T (selF x r f) H n && walkOk (gArm T pows sigOf (selF x r f) H x r) (bodyC H.dups (selF x r f).body) n 0
     (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length 0) ends
 
 /-- **An arm of a dispatch's selector**: its items one by one and `okArmW`. -/
-def okArm (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x r n : ℕ) (ends I : List ℕ) :
+def okArm (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (x r n : ℕ) (ends I : List ℕ) :
     Bool :=
   items T I && okArmW T pows sigOf f H x r n ends I
 
 /-- Each arm `r` of the selector `V.n x`, from `r`, checked by its certificate (tables, size, arm ends, stream). -/
-def okArms (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x : ℕ) :
+def okArms (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (x : ℕ) :
     ℕ → List (Tabs × ℕ × List ℕ × List ℕ) → Bool
   | _, [] => true
   | r, (T, n, ends, I) :: Ts => okArm T pows sigOf f H x r n ends I && okArms pows sigOf f H x (r + 1) Ts
@@ -2706,25 +2706,25 @@ def selOk (f : Fn) (x n : ℕ) : Bool :=
 
 /-- **A body checked arm by arm at a dispatch's selector** `V.n x`, the certificate `H` shared: the selector's checks
 (`selOk`), each arm's (`okArms`). -/
-def okSel (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x : ℕ)
+def okSel (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (x : ℕ)
     (Ts : List (Tabs × ℕ × List ℕ × List ℕ)) : Bool :=
   selOk f x Ts.length && okArms pows sigOf f H x 0 Ts
 
-theorem okArms_nil (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (x r : ℕ) :
+theorem okArms_nil (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (x r : ℕ) :
     okArms pows sigOf f H x r [] = true := rfl
 
-theorem okArms_cons {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {x r n : ℕ} {T : Tabs}
+theorem okArms_cons {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {x r n : ℕ} {T : Tabs}
     {ends I : List ℕ} {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okArm T pows sigOf f H x r n ends I = true)
     (hs : okArms pows sigOf f H x (r + 1) Ts = true) : okArms pows sigOf f H x r ((T, n, ends, I) :: Ts) = true := by
   simp only [okArms, h, hs, Bool.and_self]
 
-theorem okSel_of {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {x : ℕ}
+theorem okSel_of {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {x : ℕ}
     {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : selOk f x Ts.length = true)
     (ha : okArms pows sigOf f H x 0 Ts = true) : okSel pows sigOf f H x Ts = true := by
   rw [okSel, h, ha, Bool.and_self]
 
 /-- **Every arm checked**: arm `r + i` by the certificate `Ts[i]`. -/
-theorem okArms_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {x : ℕ} :
+theorem okArms_parts {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {x : ℕ} :
     ∀ {r : ℕ} {Ts : List (Tabs × ℕ × List ℕ × List ℕ)}, okArms pows sigOf f H x r Ts = true →
       ∀ i (hi : i < Ts.length),
         okArm Ts[i].1 pows sigOf f H x (r + i) Ts[i].2.1 Ts[i].2.2.1 Ts[i].2.2.2 = true
@@ -2738,7 +2738,7 @@ theorem okArms_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HC
       simpa [Nat.add_assoc, Nat.add_comm 1 i] using this
 
 /-- **A body checked arm by arm**, unfolded: the selector's checks, and arm `r` by `Ts[r]` for every `r < |Ts|`. -/
-theorem okSel_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {x : ℕ}
+theorem okSel_parts {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {x : ℕ}
     {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okSel pows sigOf f H x Ts = true) :
     0 < Ts.length ∧ Ts.length ≤ 4294967296 ∧ armLeL x Ts.length f.body = true ∧ selRuns x f.body = true ∧
       ∀ r (hr : r < Ts.length),
@@ -2749,7 +2749,7 @@ theorem okSel_parts {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCe
 
 /-- **An arm**, unfolded: its items, `preBody` of the function at the arm and the walk of its body from the root
 `arm x r`. -/
-theorem okArm_parts {T : Tabs} {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {x r n : ℕ}
+theorem okArm_parts {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {x r n : ℕ}
     {ends I : List ℕ} (h : okArm T pows sigOf f H x r n ends I = true) :
     items T I = true ∧ preBody T (selF x r f) H n = true ∧
       walkOk (gArm T pows sigOf (selF x r f) H x r) (bodyC H.dups (selF x r f).body) n 0
@@ -2770,12 +2770,12 @@ def dispL (ss : List Stmt) : List Stmt := ss.map dispS
 theorem dispL_append (a b : List Stmt) : dispL (a ++ b) = dispL a ++ dispL b := List.map_append ..
 
 /-- The function with its top-level dispatches as matches. -/
-def dispF (f : Fn) : Fn := ⟨f.name, f.params, dispL f.body⟩
+def dispF (f : Fn) : Fn := ⟨f.id, f.params, dispL f.body⟩
 
 /-- **A body with dispatches**: `okBody` of the function with its top-level dispatches as matches (`dispF`): each
 arm the call of its callee, its preconditions under the arm's condition, the guarantees every arm gives joined after
 the branch. -/
-def okDisp (T : Tabs) (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
+def okDisp (T : Tabs) (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
     Bool :=
   okBody T pows sigOf (dispF f) H n ends I
 

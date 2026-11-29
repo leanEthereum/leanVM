@@ -15,6 +15,7 @@ public import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.B1.Placement.Certify
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `certify_placement`'s residuals
@@ -151,7 +152,7 @@ theorem cp_onto {rd : Reader} {σ : Core.Val}
 
 
 /-- **Rank `1`'s key is nonzero** at every honest instance: the word at its group's cell (`cp_keys`). -/
-theorem nzVal_cp155 : NzVal "certify_placement" (.n (val% «certify_placement» "key@2")) := by
+theorem nzVal_cp155 : NzVal fn_idx% «certify_placement» (.n (val% «certify_placement» "key@2")) := by
   intro r hr I hI σ bufs kids hIt
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI hIt
@@ -159,7 +160,7 @@ theorem nzVal_cp155 : NzVal "certify_placement" (.n (val% «certify_placement» 
   obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.Res.fs_pos hv hfn
   rw [hbody, holdsList_append, holdsList_noRet _ cpPre_noRet] at hb
   have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
-    (carryQ_all hr I hI _ σ bufs kids hIt fn hfn ("certify_placement", 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
+    (carryQ_all hr I hI _ σ bufs kids hIt fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
       (by rw [hps]; rfl)).1
   obtain ⟨hK, hf, -⟩ := cp_keys (by omega) r.img hb.1 htab
   obtain ⟨⟨gi, hgi, hg⟩, hld, -⟩ := hf 1 (by omega)

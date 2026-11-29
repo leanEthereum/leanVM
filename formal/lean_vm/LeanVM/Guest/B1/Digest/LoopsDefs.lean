@@ -41,7 +41,7 @@ def rcConstOk (atoms : List Atom) (x : V) (lo : ℕ) : Bool :=
   | none => false
 
 /-- A `mul_range` helper's body: a flat block, the conditional call, `ret []`. -/
-def splitLoopF : List Stmt → Option (List Stmt × V × String × List V)
+def splitLoopF : List Stmt → Option (List Stmt × V × FnId × List V)
   | [] => none
   | [_] => none
   | [s, t] => match s, t with
@@ -51,7 +51,7 @@ def splitLoopF : List Stmt → Option (List Stmt × V × String × List V)
     if Stmt.flat s then (splitLoopF (t :: u :: rest)).map fun p => (s :: p.1, p.2) else none
 
 /-- **The shape of a `mul_range` helper with calls** (`loopShape` for a flat block). -/
-def loopShapeF (fn : Fn) (f : String) : Bool :=
+def loopShapeF (fn : Fn) (f : FnId) : Bool :=
   decide (2 ≤ fn.params.length) && decide (fn.params = (List.range fn.params.length).map V.n) &&
   match splitLoopF fn.body with
   | some (pre, c, g, args) =>

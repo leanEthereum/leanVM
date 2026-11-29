@@ -15,6 +15,7 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Data.ValNames.«exponent_tables»
 meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `exponent_tables`
@@ -331,7 +332,7 @@ def etBody : List Stmt :=
 theorem exponent_tables_body : Fn.body fn% «exponent_tables» = etBody := by
   kernel_rfl
 
-theorem find_exponent_tables : coreProgram.find? "exponent_tables" = some fn% «exponent_tables» :=
+theorem find_exponent_tables : coreProgram.find? fn_idx% «exponent_tables» = some fn% «exponent_tables» :=
   coreProgram_find?_at (j := idx% «exponent_tables») rfl
 
 theorem etOff_lt {t : ℕ} (ht : t < lit% expTabN) : etOff t < lit% expTabN := by

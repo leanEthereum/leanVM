@@ -2,9 +2,7 @@
 
 - `nat_hex(n)`: the Lean literal `nat_hex% "…"` of `n` (`Packed/NatLit.lean`), read in time quasi-linear in its length.
 - `bits(xs)`: the literal of the bitset of `xs`.
-- `enc(s)`: a name's code (`encS`, `Guest/NameIx.lean`).
-- `ntree(items, val)`, `ntab(entries, val)`: the literal of an `NTree` search tree, of an `NTab` name table
-  (`CoreMode/Fam/TabDefs.lean`).
+- `ntree(items, val)`: the literal of an `NTree` search tree (`CoreMode/Fam/TabDefs.lean`).
 - `pack(values, w)`: the vector whose lane `i` of `w` bits is `values[i]` (`Packed.pack`).
 - `chunks(values, w, c)`: the Lean list of the chunks of `c` lanes of a long vector (`Packed.Chunks`).
 - `pmap(entries, w)`: the packed map of a dict `key -> value`, slots of `w` bits, salted by `salt` (`Packed.PMap`).
@@ -22,14 +20,6 @@ def bits(xs):
     return nat_hex(sum(1 << x for x in set(xs)))
 
 
-def enc(s):
-    """`encS`: the name's UTF-8 bytes as digits in base `2^9`, each shifted by one, the first the lowest."""
-    n = 0
-    for c in reversed(s.encode('utf-8')):
-        n = n * 512 + c + 1
-    return n
-
-
 def ntree(items, val, ind='  '):
     """A balanced `NTree` literal over sorted `(key, value)` items."""
     if not items:
@@ -38,16 +28,6 @@ def ntree(items, val, ind='  '):
     k, v = items[m]
     return '(.node %d %s\n%s%s\n%s%s)' % (k, val(v), ind, ntree(items[:m], val, ind + ' '), ind,
                                          ntree(items[m + 1:], val, ind + ' '))
-
-
-def ntab(entries, val):
-    """An `NTab` literal of `(name, payload)` entries: the payloads by the name's code."""
-    by = {}
-    for f, p in entries:
-        ps = by.setdefault(enc(f), [])
-        if p not in ps:
-            ps.append(p)
-    return ntree(sorted(by.items()), lambda ps: '[%s]' % ', '.join(map(val, ps)))
 
 
 def pack(values, w):

@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.CoreNames
+public import LeanVM.Guest.CoreIds
 import LeanVM.Guest.Exact.MainLoop2.C0
 import LeanVM.Guest.Exact.MainLoop2.C1a
 import LeanVM.Guest.Exact.MainLoop2.C1b
@@ -18,6 +18,7 @@ import LeanVM.Guest.Exact.MainLoop2.C4a
 import LeanVM.Guest.Exact.MainLoop2.C4b
 import LeanVM.Guest.Exact.MainLoop2.C5
 import LeanVM.Guest.Exact.MainLoop2.C6
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main_loop2`, exact for free
@@ -33,9 +34,9 @@ open LeanVM.Guest.Core
 
 @[expose] public section
 
-theorem main_loop2_exactFree : ExactFreeG name% «main_loop2» := by
+theorem main_loop2_exactFree : ExactFreeG fn_idx% «main_loop2» := by
   have hb : Stmt.atomsAll (fun a => !isComputed a) (fn% «main_loop2»).body = true ∧
-      (Stmt.blockCallees (fn% «main_loop2»).body).all (· == name% «main_loop2») = true := by
+      (Stmt.blockCallees (fn% «main_loop2»).body).all (· == fn_idx% «main_loop2») = true := by
     rw [show (fn% «main_loop2»).body = Fn.«main_loop2».core.c0 ++ (Fn.«main_loop2».core.c1 ++
       (Fn.«main_loop2».core.c2 ++ (Fn.«main_loop2».core.c3 ++ (Fn.«main_loop2».core.c4 ++
       (Fn.«main_loop2».core.c5 ++ Fn.«main_loop2».core.c6))))) by
@@ -48,7 +49,7 @@ theorem main_loop2_exactFree : ExactFreeG name% «main_loop2» := by
       main_loop2_c3.1, main_loop2_c3.2, main_loop2_c4a.1, main_loop2_c4a.2, main_loop2_c4b.1, main_loop2_c4b.2,
       main_loop2_c5.1, main_loop2_c5.2, main_loop2_c6.1, main_loop2_c6.2, Bool.and_self]
     exact ⟨trivial, trivial⟩
-  have hidx : (calleeIdx (idx% «main_loop2») (name% «main_loop2»)).isSome = true := by decide +kernel
+  have hidx : (calleeIdx (idx% «main_loop2») (fn_idx% «main_loop2»)).isSome = true := by decide +kernel
   exact exactFreeG_of_atoms (j := idx% «main_loop2») rfl rfl hb.1
     (fun g hg => by rw [beq_iff_eq.mp (List.all_eq_true.mp hb.2 g hg)]; exact hidx) (by decide +kernel)
 

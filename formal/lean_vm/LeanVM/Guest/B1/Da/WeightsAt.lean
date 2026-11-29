@@ -95,7 +95,7 @@ def wsS (h : ℕ) : List Stmt :=
   .atom (.load (wsLeaf h) (.n (val% «da_weights» "top_leaves")) h) ::
     ((if h = 0 then [] else [.atom (.const (.n (4 * h + 4)) (word 128 0)),
       .atom (.mul (wsOff h) (wsOff (h - 1)) (.n (4 * h + 4)))]) ⧺
-    [.call "da_expand__L6_L7" [wsLeaf h, .n (val% «da_weights» "cell_factors"), .n (val% «da_weights» "zs"), wsOff h] [.n (4 * h + 6)],
+    [.call fn_idx% «da_expand__L6_L7» [wsLeaf h, .n (val% «da_weights» "cell_factors"), .n (val% «da_weights» "zs"), wsOff h] [.n (4 * h + 6)],
       .atom (.load (.n (4 * h + 6)) (.n (val% «da_weights» "weights")) h)])
 
 /-- `da_weights`' block: its buffer, the columns, the returned pointer. -/
@@ -104,8 +104,8 @@ def wsPre : List Stmt :=
     ((List.range 128).flatMap wsS ⧺ [.atom (.copy (.n (val% «da_weights» "s2#0")) (.n (val% «da_weights» "weights")))])
 
 /-- Column `h`'s call. -/
-def wsCallS (h : ℕ) : Option V × String × List V × List V :=
-  (none, "da_expand__L6_L7", [wsLeaf h, .n (val% «da_weights» "cell_factors"), .n (val% «da_weights» "zs"), wsOff h], [.n (4 * h + 6)])
+def wsCallS (h : ℕ) : Option V × FnId × List V × List V :=
+  (none, fn_idx% «da_expand__L6_L7», [wsLeaf h, .n (val% «da_weights» "cell_factors"), .n (val% «da_weights» "zs"), wsOff h], [.n (4 * h + 6)])
 
 /-- **`da_weights`' body, exactly** (kernel evaluation). -/
 noncomputable def wsXOk : Bool :=
@@ -265,7 +265,7 @@ theorem lins_kidsU : ∀ {a : ℕ} {fps : List ℕ} {q : ℕ × List E}, q ∈ K
 
 end KidsU
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem kidsGB_range {κ B N : ℕ} (K : ℕ → KidG) (hK : ∀ h < N, (K h).taken = true → ∀ ps,
     CompleteAtFB fs cert κ (K h).f (fun p => (K h).Lin (ps ++ [p])) ((K h).args ps)
@@ -286,7 +286,7 @@ theorem kidsGBound_range {B : ℕ} (K : ℕ → KidG) (hK : ∀ h, (K h).taken =
 /-! ## The weights -/
 
 /-- The run's offset in `da_expand__L6_L7`'s frame. -/
-noncomputable def wsC8 (cert : String → V → ℕ) : ℕ := cert "da_expand__L6_L7" (.n (expB 7 + 1))
+noncomputable def wsC8 (cert : FnId → V → ℕ) : ℕ := cert fn_idx% «da_expand__L6_L7» (.n (expB 7 + 1))
 
 /-- What the expansions read: `zs`, the cell factors, the offsets. -/
 def wsKLin (z : E) (bz bc bo : ℕ) : Layout :=
@@ -297,20 +297,20 @@ def wsLin (z : E) (bz bt bc bo : ℕ) : Layout :=
   [(bz, zsCells z), (bt, topRun z), (bc, facCells (zsVal z) 6 7), (bo, offCells (zsVal z))]
 
 /-- Column `h`'s expansion. -/
-noncomputable def wsKid (cert : String → V → ℕ) (z : E) (bz bc bo h : ℕ) : KidG :=
-  ⟨"da_expand__L6_L7", true, fun _ => [topLeaf z h, gen ^ bc, gen ^ bz, gen ^ (bo + 7 * h)],
+noncomputable def wsKid (cert : FnId → V → ℕ) (z : E) (bz bc bo h : ℕ) : KidG :=
+  ⟨fn_idx% «da_expand__L6_L7», true, fun _ => [topLeaf z h, gen ^ bc, gen ^ bz, gen ^ (bo + 7 * h)],
     fun _ => wsKLin z bz bc bo,
     fun ps => expOutAt (topLeaf z h) (factorAt (zsVal z) 6) (zsVal z) (colShift z h) 6 7
       (ps.getLastD 0 + wsC8 cert)⟩
 
 /-- Column `h`'s expansion, placed at `p`. -/
-noncomputable def wsU (cert : String → V → ℕ) (z : E) (bz bc bo : ℕ) (h p : ℕ) : Kid :=
-  ⟨"da_expand__L6_L7", true, [topLeaf z h, gen ^ bc, gen ^ bz, gen ^ (bo + 7 * h)],
+noncomputable def wsU (cert : FnId → V → ℕ) (z : E) (bz bc bo : ℕ) (h p : ℕ) : Kid :=
+  ⟨fn_idx% «da_expand__L6_L7», true, [topLeaf z h, gen ^ bc, gen ^ bz, gen ^ (bo + 7 * h)],
     wsKLin z bz bc bo,
     expOutAt (topLeaf z h) (factorAt (zsVal z) 6) (zsVal z) (colShift z h) 6 7 (p + wsC8 cert)⟩
 
 /-- The buffer: column `h`'s pointer to word `128` of its run in the frame at `fps[h]`. -/
-noncomputable def wsCells (cert : String → V → ℕ) (fps : List ℕ) : List E :=
+noncomputable def wsCells (cert : FnId → V → ℕ) (fps : List ℕ) : List E :=
   (List.range 128).map fun h => gen ^ (fps.getD h 0 + wsC8 cert + 128)
 
 /-- **`da_weights` returns its buffer** `g^b`, word `h` a pointer to word `128` of column `h`'s
@@ -333,9 +333,9 @@ set_option maxRecDepth 2000 in
 /-- **`da_weights` is complete, placed, within its frame, its buffer and its expansions'
 frames.** -/
 theorem ws_completeAtB (hrf : Lift.RunsFit fs cert) (z : E) (bz bt bc bo : ℕ) :
-    CompleteAtB fs cert 16 "da_weights" (wsLin z bz bt bc bo)
+    CompleteAtB fs cert 16 fn_idx% «da_weights» (wsLin z bz bt bc bo)
       [gen ^ (bt + 2 ^ 7), gen ^ bc, gen ^ bz, gen ^ bo] (wOut z)
-      (fs "da_weights" + 128 + 128 * fs "da_expand__L6_L7") := by
+      (fs fn_idx% «da_weights» + 128 + 128 * fs fn_idx% «da_expand__L6_L7») := by
   have hx := ws_xok
   unfold wsXOk at hx
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hx
@@ -348,10 +348,10 @@ theorem ws_completeAtB (hrf : Lift.RunsFit fs cert) (z : E) (bz bt bc bo : ℕ) 
   have e := completeAt_flatGOutB (fs := fs) (cert := cert) find_da_weights
     (by rw [Program.loop_of_find? find_da_weights]; decide +kernel) 16 (wsLin z bz bt bc bo)
     [gen ^ (bt + 2 ^ 7), gen ^ bc, gen ^ bz, gen ^ bo]
-    (fun fp _ => [gen ^ (fp + fs "da_weights")]) (wOut z) hb hflat haddr hnli [128]
+    (fun fp _ => [gen ^ (fp + fs fn_idx% «da_weights»)]) (wOut z) hb hflat haddr hnli [128]
     (fun _ fps => [wsCells cert fps]) (fun _ _ => .cons (by simp [wsCells]) .nil)
     (fun _ => (List.range' 0 128).map (wsKid cert z bz bc bo))
-    (List.replicate 128 (fs "da_expand__L6_L7")) (128 * fs "da_expand__L6_L7")
+    (List.replicate 128 (fs fn_idx% «da_expand__L6_L7»)) (128 * fs fn_idx% «da_expand__L6_L7»)
     (fun _ => kidsGB_range (N := 128) _ (fun h hh _ ps => ?_) 128 0 le_rfl)
     (fun _ => le_of_eq (kidsGBound_range _ (fun _ => rfl) 128 0)) (fun fp fps outs hl ho => ?_)
     (fun fp fps outs hl _ ho rd _ hB hLin _ => ?_)
@@ -383,7 +383,7 @@ theorem ws_completeAtB (hrf : Lift.RunsFit fs cert) (z : E) (bz bt bc bo : ℕ) 
   · -- the result
     have hl' : fps.length = 128 := by simpa using hl
     rw [ws_atAllG z bz bc bo hl'] at ho ⊢
-    refine ⟨fp + fs "da_weights", fun h => fps.getD h 0 + wsC8 cert, rfl,
+    refine ⟨fp + fs fn_idx% «da_weights», fun h => fps.getD h 0 + wsC8 cert, rfl,
       List.mem_append_left _ (by simp [bufL, bases, wsCells]), fun h hh => ?_⟩
     obtain ⟨o, -, hO, hT⟩ := outsOk_kidsU ho h (by omega)
     simp only [wsU, Nat.zero_add] at hO hT
@@ -392,11 +392,11 @@ theorem ws_completeAtB (hrf : Lift.RunsFit fs cert) (z : E) (bz bt bc bo : ℕ) 
     have hl' : fps.length = 128 := by simpa using hl
     rw [ws_atAllG z bz bc bo hl'] at ho ⊢
     set R : ℕ → E := fun h => gen ^ (fps.getD h 0 + wsC8 cert + 128) with hR
-    set σ := wsσ z bt bc bz bo (fp + fs "da_weights") R with hσdef
-    have hbuf : ReadsAt rd (gen ^ (fp + fs "da_weights")) (wsCells cert fps) :=
+    set σ := wsσ z bt bc bz bo (fp + fs fn_idx% «da_weights») R with hσdef
+    have hbuf : ReadsAt rd (gen ^ (fp + fs fn_idx% «da_weights»)) (wsCells cert fps) :=
       reads_of_memL hB (by simp [bufL, bases])
     have s0 : σ (.n (val% «da_weights» "top_leaves")) = gen ^ (bt + 2 ^ 7) := by simp [hσdef, wsσ_n, wsv]
-    have s4 : σ (.n (val% «da_weights» "weights")) = gen ^ (fp + fs "da_weights") := by simp [hσdef, wsσ_n, wsv]
+    have s4 : σ (.n (val% «da_weights» "weights")) = gen ^ (fp + fs fn_idx% «da_weights») := by simp [hσdef, wsσ_n, wsv]
     have hall : ∀ s ∈ wsPre, SHolds (fun _ _ _ => True) rd σ s := by
       intro s hs
       simp only [wsPre, List.mem_cons, List.mem_append, List.mem_flatMap, List.mem_range,
@@ -477,8 +477,8 @@ theorem ws_completeAtB (hrf : Lift.RunsFit fs cert) (z : E) (bz bt bc bo : ℕ) 
         have := regionL_of_mem (L := wsLin z bz bt bc bo) (k := 2 ^ 7 + h)
           (List.mem_cons_of_mem _ List.mem_cons_self) (by rw [length_topRun]; omega)
         rwa [← Nat.add_assoc] at this
-      · exact ⟨fp + fs "da_weights" + h, by rw [s4]; exact limb0_gen_pow_mul _ _,
-          Or.inr (Or.inl (regionL_of_mem (L := bufL (fp + fs "da_weights") [128] [wsCells cert fps])
+      · exact ⟨fp + fs fn_idx% «da_weights» + h, by rw [s4]; exact limb0_gen_pow_mul _ _,
+          Or.inr (Or.inl (regionL_of_mem (L := bufL (fp + fs fn_idx% «da_weights») [128] [wsCells cert fps])
             (xs := wsCells cert fps) (by simp [bufL, bases]) (by simp [wsCells]; omega)))⟩
 
 

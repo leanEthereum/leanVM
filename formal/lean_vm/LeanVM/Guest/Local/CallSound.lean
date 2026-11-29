@@ -69,8 +69,8 @@ variable {D : LCert} {code : List OffsetInstruction} {entry Kb : ℕ} {F : Exec.
 /-- **A call's jump into a callee with a contract**: taken to the callee's entry in the frame
 `fp[q] = pv` on a nonzero condition, whose return registers are `(g^(entry + x + 1), fp)`, the callee's precondition
 there gives its postcondition and the run back at `x + 1` with fewer steps. -/
-theorem call_step (hf : Fetches guestProgram entry code) {G : Glob} {Prog : Program} {cert : String → Cert}
-    {A : String → K → List E → List E → Prop} {x k oc od q j : ℕ}
+theorem call_step (hf : Fetches guestProgram entry code) {G : Glob} {Prog : Program} {cert : FnId → Cert}
+    {A : FnId → K → List E → List E → Prop} {x k oc od q j : ℕ}
     (hw : code[x]? = some (.jump oc od q)) {cv : E} (hc : L.read (fp * addressOfIndex oc) = some cv) (hc0 : cv ≠ 0)
     (hd : CellIs L fp od (.gp (G.sig j).entry))
     {pv : E} (hq : L.read (fp * addressOfIndex q) = some pv)
@@ -209,19 +209,19 @@ theorem loadsTo_spec {i q nargs x lo : ℕ} {rets : List V} (h : D.loadsTo i q n
   obtain ⟨h1, h2⟩ := loadsTo_go rets 0 (x + 1) lo h
   exact ⟨by omega, fun j hj ↦ by simpa using h2 j hj⟩
 
-variable {G : Glob} {C : Cert} {i : ℕ} {Prog : Program} {cert : String → Cert}
-  {A : String → K → List E → List E → Prop}
+variable {G : Glob} {C : Cert} {i : ℕ} {Prog : Program} {cert : FnId → Cert}
+  {A : FnId → K → List E → List E → Prop}
 
 /-- **A callee's precondition from the local check's call tests** (`LCert.calleeOk`'s `callOk`) at
 the frame `fp[q] = pv`, on facts and bounds that hold. -/
 theorem pre_of_callOk (CE : SegEnv G L fp C i Kb Prog cert A) (hF : C.facts.pows.Ok) {B : Book} (hB : BookHolds L fp B) {ψ : Trie Sym}
     (hψ : EnvHolds L fp ψ) {bnd : List (ℕ × ℕ)} (hbnd : BndHolds L fp bnd) {ne : ℕ → ℕ → Bool}
     (hne : ∀ a b, ne a b = true → wd L fp a ≠ wd L fp b) {sel : Option (ℕ × ℕ)}
-    (hsel : ∀ c e, sel = some (c, e) → wd L fp c = ofK (addressOfIndex e)) {j q nr : ℕ} {f : String} {ca : List ℕ}
+    (hsel : ∀ c e, sel = some (c, e) → wd L fp c = ofK (addressOfIndex e)) {j q nr : ℕ} {f : FnId} {ca : List ℕ}
     (hgood : (G.restrict C.callees).good j = true)
     (hco : callOk (LCert.fxAt G C i) B ψ bnd ne sel ((G.restrict C.callees).sig j) f q ca nr = true) {pv : E}
     (hq : L.read (fp * addressOfIndex q) = some pv) (hpK : IsInK pv) :
-    Pre (G.restrict C.callees) L j (pv.limb 0) ∧ f = ((G.restrict C.callees).sig j).name ∧
+    Pre (G.restrict C.callees) L j (pv.limb 0) ∧ f = ((G.restrict C.callees).sig j).id ∧
       ca.length = ((G.restrict C.callees).sig j).nargs ∧ nr = ((G.restrict C.callees).sig j).nret ∧
       ca.map (wd L fp) = frameWords L (pv.limb 0) 2 ca.length ∧
       (∀ i (hi : i < ca.length), ∃ v, L.read (fp * addressOfIndex ca[i]) = some v ∧
@@ -243,12 +243,12 @@ frame's, the arguments its words from `2`; the callee and the function returning
 function not `main` and without bounds after. -/
 theorem tail_spec (CE : SegEnv G L fp C i Kb Prog cert A) (hF : C.facts.pows.Ok) {B : Book}
     (hB : BookHolds L fp B) {ψ : Trie Sym} (hψ : EnvHolds L fp ψ) {st : LCert.St} (hci : st.ci = i)
-    {p : ℕ} (hbnd : BndHolds L fp (LCert.bndAt C st p)) {oc S j : ℕ} {f : String} {args : List V}
+    {p : ℕ} (hbnd : BndHolds L fp (LCert.bndAt C st p)) {oc S j : ℕ} {f : FnId} {args : List V}
     (hgood : (G.restrict C.callees).good j = true) (hc : wd L fp oc ≠ 0)
     (h : D.tailOk G C st p B ψ oc S ((G.restrict C.callees).sig j) f args = true) :
     Pre (G.restrict C.callees) L j (fp * addressOfIndex S) ∧ retRegs L (fp * addressOfIndex S) = retRegs L fp ∧
       (args.map D.cellAt).map (wd L fp) = frameWords L (fp * addressOfIndex S) 2 args.length ∧
-      f = ((G.restrict C.callees).sig j).name ∧ args.length = ((G.restrict C.callees).sig j).nargs ∧
+      f = ((G.restrict C.callees).sig j).id ∧ args.length = ((G.restrict C.callees).sig j).nargs ∧
       ((G.restrict C.callees).sig j).nret = 0 ∧ D.nret = 0 ∧ D.main = false ∧ C.post = [] := by
   unfold LCert.tailOk at h
   simp only [Bool.and_eq_true, beq_iff_eq, Nat.beq_eq, List.isEmpty_iff, Bool.not_eq_true', List.all_eq_true,
@@ -298,7 +298,7 @@ variable {P : Spots} {kret : List E → Prop}
 /-- **What the walk gives a call's transfer**, at position `q` of context `c` in segment `i`: its
 check in a state of the block, at cut `i`, the bounds it keeps after earlier calls; and the block's
 run ahead from where the call resumes. -/
-@[expose] def CallObl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (f : String)
+@[expose] def CallObl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (f : FnId)
     (args rets : List V) (rest : List Stmt) : Prop :=
   ∃ st lo, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ st.ci = i ∧
     D.ctlOk G C st q (D.recAt q) (.call f args rets) = some lo ∧ D.PbFrom G C P.body q st.pb ∧
@@ -309,7 +309,7 @@ straight past the loads of the returned words to where it resumes, and on; the c
 postcondition is the call relation on the arguments' and returned values. -/
 theorem call_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : SegEnv G L fp C i Kb Prog cert A)
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {e q : ℕ} {c : Ctx} {rest : List Stmt}
-    {f : String} {args rets : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.call f args rets) c)
+    {f : FnId} {args rets : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.call f args rets) c)
     (hk7 : sKind (D.recAt q) ≠ 7)
     (hob : CallObl D P G C i c q f args rets rest) :
     StmtOk (RL Prog L cert A) L.read (valG L fp C) kret (RunR D code P L fp entry Kb G C i)
@@ -385,7 +385,7 @@ theorem call_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : Seg
   exact hPost.rl
 
 /-- A conditional call resumes past its anchor. -/
-theorem ctlOk_callIf_lo {st : LCert.St} {q y lo : ℕ} {v : V} {f : String} {args : List V}
+theorem ctlOk_callIf_lo {st : LCert.St} {q y lo : ℕ} {v : V} {f : FnId} {args : List V}
     (h : D.ctlOk G C st q y (.callIf v f args) = some lo) : lo = sAnchor y + 1 := by
   simp only [LCert.ctlOk, seqN_eq] at h
   split at h
@@ -397,7 +397,7 @@ theorem ctlOk_callIf_lo {st : LCert.St} {q y lo : ℕ} {v : V} {f : String} {arg
 segment `i`: its check in a state of the block, at cut `i`, the bounds it keeps after earlier calls;
 the block's run ahead from past the anchor; a tail call (record kind `6`) followed by `ret []`, the
 block's atoms resting before past its anchor. -/
-@[expose] def CallIfObl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (v : V) (f : String) (args : List V) (rest : List Stmt) : Prop :=
+@[expose] def CallIfObl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (v : V) (f : FnId) (args : List V) (rest : List Stmt) : Prop :=
   ∃ st, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ st.ci = i ∧
     D.ctlOk G C st q (D.recAt q) (.callIf v f args) = some (sAnchor (D.recAt q) + 1) ∧
     D.PbFrom G C P.body q st.pb ∧ Ahead D P i (sBlk (D.recAt q)) (q + 1) rest (sAnchor (D.recAt q) + 1) ∧
@@ -410,7 +410,7 @@ finished. -/
 theorem callIf_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) (CE : SegEnv G L fp C i Kb Prog cert A)
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {nargs : ℕ} {main : Bool}
     (hhdr : D.nargs = nargs ∧ D.nret = C.nret ∧ D.main = main) {e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V}
-    {f : String} {args : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.callIf v f args) c)
+    {f : FnId} {args : List V} (hat : AtL (bodyCtx P.body) 0 P.body q (.callIf v f args) c)
     (hk7 : sKind (D.recAt q) ≠ 7)
     (hnext : ∀ s rest', rest = s :: rest' → AtL (bodyCtx P.body) 0 P.body (q + 1) s c)
     (hob : CallIfObl D P G C i c q v f args rest) :

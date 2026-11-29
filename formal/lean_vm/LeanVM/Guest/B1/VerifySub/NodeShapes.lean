@@ -14,6 +14,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The bodies' shapes
@@ -43,10 +44,10 @@ theorem stmtAt_sound {l : List Stmt} {a : ℕ} {s : Stmt} (h : stmtAt l a s = tr
   simpa [B2C.dropR_eq, List.getElem?_take, List.getElem?_drop] using e
 
 /-- The `open_stacked` arms. -/
-def vsOpen : List String :=
-  ["open_stacked__L0", "open_stacked__L1", "open_stacked__L2", "open_stacked__L3", "open_stacked__L4",
-    "open_stacked__L5", "open_stacked__L6", "open_stacked__L7", "open_stacked__L8", "open_stacked__L9",
-    "open_stacked__L10"]
+def vsOpen : List FnId :=
+  [fn_idx% «open_stacked__L0», fn_idx% «open_stacked__L1», fn_idx% «open_stacked__L2», fn_idx% «open_stacked__L3», fn_idx% «open_stacked__L4»,
+    fn_idx% «open_stacked__L5», fn_idx% «open_stacked__L6», fn_idx% «open_stacked__L7», fn_idx% «open_stacked__L8», fn_idx% «open_stacked__L9»,
+    fn_idx% «open_stacked__L10»]
 
 /-- `verify_sub`'s stream hint. -/
 def vsStreamA : Atom := .hint (.witness "stream" (.heap (.n (val% «verify_sub» "stream")) 0 8192))
@@ -55,11 +56,11 @@ def vsStreamA : Atom := .hint (.witness "stream" (.heap (.n (val% «verify_sub»
 def vsLogsA : Atom := .hint (.witness "table_logs" (.heap (.n (val% «verify_sub» "dims_g")) 1 6))
 
 /-- `verify_sub`'s call of `certify_placement`. -/
-def vsCpS : Stmt := .call "certify_placement" [.n (val% «verify_sub» "kappa_base"), .n (val% «verify_sub» "g_squares")] [.n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "col_offsets")]
+def vsCpS : Stmt := .call fn_idx% «certify_placement» [.n (val% «verify_sub» "kappa_base"), .n (val% «verify_sub» "g_squares")] [.n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "col_offsets")]
 
 /-- `verify_sub`'s call of `verify_tables`. -/
 def vsVtS : Stmt :=
-  .call "verify_tables" ([597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4, 386, 582, 6, 604, 603, 607, 605, 25].map .n)
+  .call fn_idx% «verify_tables» ([597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4, 386, 582, 6, 604, 603, 607, 605, 25].map .n)
     ((List.range 10).map fun k => .n (608 + k))
 
 /-- `verify_sub`'s dispatch to `open_stacked`. -/

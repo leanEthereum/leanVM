@@ -94,14 +94,14 @@ def imPre (n : ℕ) : List Stmt :=
 /-- The value `index_mle__L{n}` returns. -/
 def imRet (n : ℕ) : ℕ := if n = 0 then 1 else 6 * n
 
-/-- The function `P` finds by name is the template. -/
+/-- The function `P` finds by index is the template. -/
 noncomputable def imCheckP (P : Program) (n : ℕ) : Bool :=
-  match P.find? (lName "index_mle" n) with
+  match P.find? (lName indexMleS n) with
   | some fn => decide (fn.params = [.n (valf% «index_mle» "zeta")]) && stmtsEqb fn.body (imPre n ⧺ [.ret [.n (imRet n)]])
   | none => false
 
 theorem imFound {P : Program} (hall : (List.range 34).all (imCheckP P) = true) {n : ℕ} (hn : n < 34) :
-    ∃ fn : Fn, P.find? (lName "index_mle" n) = some fn ∧
+    ∃ fn : Fn, P.find? (lName indexMleS n) = some fn ∧
     fn.params = [.n (valf% «index_mle» "zeta")] ∧ fn.body = imPre n ⧺ [.ret [.n (imRet n)]] := by
   have h := List.all_eq_true.mp hall n (List.mem_range.mpr hn)
   unfold imCheckP at h
@@ -160,7 +160,7 @@ end Sem
 at `zeta`. -/
 theorem index_mle_sound {P : Program} (hall : (List.range 34).all (imCheckP P) = true) {n : ℕ}
     (hn : n < 34) {rd : Reader} {args rets : List E}
-    (h : P.Rel rd (lName "index_mle" n) args rets) : IndexMleOut n rd args rets := by
+    (h : P.Rel rd (lName indexMleS n) args rets) : IndexMleOut n rd args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := imFound hall hn
   obtain ⟨σ, hpar, hpre, hret⟩ := (tb_rel_pre hf hb (imPre_noRet n) args rets).mp h
   rw [hp] at hpar

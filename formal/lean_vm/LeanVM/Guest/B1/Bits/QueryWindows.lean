@@ -54,7 +54,7 @@ def MeaningDecodeQueryWindows (d cd : ℕ) (rd : Reader) : List E → List E →
 
 /-- `P`'s relation at `decode_query_windows__L{d}_L{cd}` establishes its meaning, on a memory
 image of at most `2^32` words holding the window table at `tabs`. -/
-def decode_query_windows_SpecP (P : Program) (name : String) (d cd : ℕ) : Prop :=
+def decode_query_windows_SpecP (P : Program) (name : FnId) (d cd : ℕ) : Prop :=
   ∀ {κ : ℕ}, κ ≤ 32 → ∀ (L : MemoryImage κ) (args rets : List E), WinTabs L.read (args.getD 3 0) →
     P.Rel L.read name args rets → MeaningDecodeQueryWindows d cd L.read args rets
 
@@ -636,7 +636,7 @@ theorem qwBody_atoms (d cd : ℕ) :
     isAtomB, Bool.and_true]
 
 /-- **`decode_query_windows` is sound** at a shape of the template. -/
-theorem qw_sound {P : Program} {name : String} {d cd : ℕ} (hs : QwShape d cd)
+theorem qw_sound {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
     (hq : QwIsP P name (qwBody d cd)) : decode_query_windows_SpecP P name d cd := by
   intro κ hκ L args rets hT hrel
   obtain ⟨fn, hfind, hps, hbody⟩ := hq

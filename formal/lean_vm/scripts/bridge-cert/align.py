@@ -359,9 +359,9 @@ noncomputable def alignCtx : Bridge.AlignCtx :=
 
 
 def ents_lit(f):
-    """The callees with their entries, each entry by its stable name (`CoreMode/GlueE/`'s `Fn.«k».entry`, the
-    glue), not as a number."""
-    return '[' + ', '.join(f'("{n}", Fn.«{c}».entry)' for n, c, _ in f['entk']) + ']'
+    """The callees by index (`Core.FnId`, `data.fn_id`) with their entries, each entry by its stable name
+    (`CoreMode/GlueE/`'s `Fn.«k».entry`, the glue), not as a number."""
+    return '[' + ', '.join(f'({data.fn_id(n)}, Fn.«{c}».entry)' for n, c, _ in f['entk']) + ']'
 
 
 def bases(f, pack):
@@ -592,7 +592,7 @@ def run(check):
             fails.append((key, str(e)))
             continue
         f = dict(key=key, j=A['j'], extra=extra, main=F['name'] == 'main', ents=sorted(ents.items()),
-                 entk=[(n, key_by_name[n], bundles[key_by_name[n]]['pack']) for n in sorted(ents)],
+                 entk=[(n, key_by_name[n], bundles[key_by_name[n]]['pack']) for n in sorted(ents, key=data.fn_id)],
                  core_pack=core_pack.get(key))
         if cuts:
             f['states'] = [states[c] for c in cuts]

@@ -138,7 +138,7 @@ theorem queryWinsOk_of_lp {S d cd q : ℕ} (hd : 1 ≤ 128 / d) (hq : q ≤ S * 
 /-- **A call of `level_positions`** of `lpTable` at `[w0, fs0..fs4, qpos, qbp, tabs, g^S]`, the
 table at `tabs`: its window pointers at `qbp` name windows for the walk of `oqCount odd base n`
 queries its `S` squeezes cover. -/
-theorem lp_walk {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {e : String × String × ℕ × ℕ}
+theorem lp_walk {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {e : FnId × FnId × ℕ × ℕ}
     (he : e ∈ lpTable) {S n odd base : ℕ} (hodd : odd = 1 → base = 1)
     (hcov : lpCovers S n odd base e.2.2.1 e.2.2.2 = true)
     {args rets : List E} (hwt : WinTabs L.read (args.getD 8 0)) (hSg : args.getD 9 0 = gen ^ S)

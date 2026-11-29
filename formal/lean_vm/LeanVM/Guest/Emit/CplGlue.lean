@@ -26,12 +26,12 @@ open LeanVM.Guest LeanVM.Guest.B2C
 @[expose] public section
 
 /-- Each entry's cells are its callee's self cells. -/
-def SelfsOk (selfs : List (String × List ℕ)) : Prop := ∀ p ∈ selfs, ∀ o ∈ p.2, o ∈ selfCells p.1
+def SelfsOk (selfs : List (FnId × List ℕ)) : Prop := ∀ p ∈ selfs, ∀ o ∈ p.2, o ∈ selfCells p.1
 
 theorem SelfsOk.nil : SelfsOk [] := fun _ h ↦ by simp at h
 
-theorem SelfsOk.cons {f : String} {cs : List ℕ} {rest : List (String × List ℕ)} (i : ℕ) (h1 : 1 ≤ i) (h2 : i < nFns)
-    (hn : (coreOf i).name = f) (hc : (cs.all fun o ↦ ((certOf i).facts.env.map (·.1)).contains o) = true)
+theorem SelfsOk.cons {f : FnId} {cs : List ℕ} {rest : List (FnId × List ℕ)} (i : ℕ) (h1 : 1 ≤ i) (h2 : i < nFns)
+    (hn : (coreOf i).id = f) (hc : (cs.all fun o ↦ ((certOf i).facts.env.map (·.1)).contains o) = true)
     (h : SelfsOk rest) : SelfsOk ((f, cs) :: rest) := by
   intro p hp
   rcases List.mem_cons.mp hp with rfl | hp
@@ -43,7 +43,7 @@ theorem SelfsOk.cons {f : String} {cs : List ℕ} {rest : List (String × List �
   · exact h p hp
 
 /-- **`cplOk_of_emitOkK2C`'s hypothesis on the selfs.** -/
-theorem selfs_of {selfs : List (String × List ℕ)} (h : SelfsOk selfs) :
+theorem selfs_of {selfs : List (FnId × List ℕ)} (h : SelfsOk selfs) :
     ∀ f o, o ∈ CplK.selfsOf selfs f → o ∈ selfCells f := by
   intro f o ho
   unfold CplK.selfsOf at ho

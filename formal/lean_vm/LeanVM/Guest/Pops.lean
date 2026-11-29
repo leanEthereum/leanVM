@@ -228,7 +228,7 @@ section Tree
 variable {P : Core.Program} {rd : Reader}
 
 /-- A node's entries: its path's, its callees' spliced in. -/
-theorem Tree.pops_node {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+theorem Tree.pops_node {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
     {es : List Ev} {vs : List V} (hf : P.find? f = some fn) (hw : walk σ fn.body = .ret es vs) :
     (Tree.node f σ bufs kids).pops P rd = splice rd σ es (Tree.popsKids P rd kids) := by
   have : (Tree.node f σ bufs kids).events P = es := by

@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.VerifySub.Sound
 public import LeanVM.Guest.B1.VerifySub.KnownAll
 public import LeanVM.Guest.VsTabs
 public import LeanVM.Guest.WalkKnownAll
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # B2, proved, and the end theorems from B1's statements

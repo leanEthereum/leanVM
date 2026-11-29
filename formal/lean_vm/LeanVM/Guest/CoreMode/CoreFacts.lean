@@ -183,7 +183,7 @@ theorem retIs_len {σ : Val} {body : List Stmt} {n : ℕ} (hn : stmtsAll (retIs 
   rw [stmtsAll_eq] at hn
   simpa [retIs] using List.all_eq_true.mp hn _ (Bridge.walk_retS body hw)
 
-theorem calls_mid {a b : List Ev} {f : String} {args rets : List V} :
+theorem calls_mid {a b : List Ev} {f : FnId} {args rets : List V} :
     (calls (a ++ Ev.call f args rets :: b))[(calls a).length]? = some ⟨f, args, rets, true⟩ := by
   simp [calls, List.filterMap_append, Ev.call?]
 
@@ -270,21 +270,21 @@ theorem noFAW {body : List Stmt} (h : noFA body = true) {σ : Val} {es : List Ev
     have := List.all_eq_true.mp h _ hs
     simp at this
 
-theorem postOkW_of {sigOf : String → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev}
+theorem postOkW_of {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev}
     {vs : List V} (hn : ∀ x, ¬ FAW σ H.fas es x) (h : PostOkC sigOf H rd σ ws0 es vs) :
     PostOkW sigOf H rd σ ws0 es vs :=
   ⟨h.1.mono fun x hx ↦ hx.resolve_right (hn x), fun x hx ↦ (h.2.1 x hx).resolve_right (hn x),
     fun x hx ↦ (h.2.2.1 x hx).resolve_right (hn x), h.2.2.2.mono fun x hx ↦ hx.resolve_right (hn x)⟩
 
 /-- A call needs its callee's preconditions written, no word at a cell (`HCert.ders`) among its ghosts. -/
-theorem callReq_pre {sigOf : String → HSig} {H : HCert} {rd : Reader} {σ : Val} {W : K → Prop} {g : String}
+theorem callReq_pre {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {W : K → Prop} {g : FnId}
     {args : List V} (hd : H.ders = []) (h : CallReq sigOf H rd σ W g args) : CallPre sigOf H rd σ W g args :=
   h.2 fun k _ c hc ↦ by rw [hd] at hc; cases hc
 
 /-- What made a call event of a body the core route takes: a `call` statement, or a `callIf`
 returning nothing. -/
 theorem body_callS {body : List Stmt} (_hb : bodyCore body = true) {σ : Val} {es : List Ev} {vs : List V}
-    (hw : walk σ body = .ret es vs) {f : String} {a r : List V} (he : Ev.call f a r ∈ es) :
+    (hw : walk σ body = .ret es vs) {f : FnId} {a r : List V} (he : Ev.call f a r ∈ es) :
     Stmt.call f a r ∈ stmtsOf body ∨ (r = [] ∧ ∃ c, Stmt.callIf c f a ∈ stmtsOf body) ∨
       ∃ x fs, Stmt.dispatch x fs a r ∈ stmtsOf body ∧ f ∈ fs := by
   obtain ⟨t, ht, hc⟩ := Bridge.walk_callS body (by rw [hw]; exact he)
@@ -304,7 +304,7 @@ theorem body_callS {body : List Stmt} (_hb : bodyCore body = true) {σ : Val} {e
   | _ => simp [Bridge.CallS] at hc
 
 /-- A call of the body passes `callChk`. -/
-theorem callsB_chk {Cf : CFun} (hcb : callsB Cf = true) {f : String} {a r : List V}
+theorem callsB_chk {Cf : CFun} (hcb : callsB Cf = true) {f : FnId} {a r : List V}
     (hs : Stmt.call f a r ∈ stmtsOf Cf.fn.body ∨ (r = [] ∧ ∃ c, Stmt.callIf c f a ∈ stmtsOf Cf.fn.body) ∨
       ∃ x fs, Stmt.dispatch x fs a r ∈ stmtsOf Cf.fn.body ∧ f ∈ fs) :
     callChkM Cf f a = true := by
@@ -321,7 +321,7 @@ theorem callsB_chk {Cf : CFun} (hcb : callsB Cf = true) {f : String} {a r : List
 def WrF (Cf : CFun) (rd : Reader) (σ : Val) (es : List Ev) (x : K) : Prop :=
   WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es x ∨ (faNeed Cf = true ∧ FAW σ Cf.H.fas es x)
 
-theorem heapOkC_params {pows : Exec.PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert}
+theorem heapOkC_params {pows : Exec.PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
     (h : HeapCSpec pows sigOf f H) : f.params = (List.range f.params.length).map V.n := h.params
 
 /-- **The heap facts of an honest path**, each call's callee's returned words given: its parameters `V.n k`;
@@ -387,7 +387,7 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
       exact h1
   | c hok hterm hcb hpost hders =>
     have hpar' := hok.params
-    have hself : Cf.sigOf Cf.fn.name = Cf.H.sig := by simp [CFun.sigOf]
+    have hself : Cf.sigOf Cf.fn.id = Cf.H.sig := by simp [CFun.sigOf]
     obtain ⟨hreads, hpo, hretm, hrv, hre⟩ := hok.sound_all hp hself hw hh hM
       (fun p hp ↦ (by rw [hterm] at hp; cases hp)) hR (derOk_nil hders rd σ) hG
     have hW : SigOk (WrF Cf rd σ es) Cf.H.sig.post Cf.H.sig.postR (Cf.fn.params.map σ ++ vs.map σ) ∧
@@ -444,7 +444,7 @@ theorem heapK_reads {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
 
 /-- A path through a call: the function's heap check is the one with calls. -/
 theorem callsB_of {Cf : CFun} (hk : HeapK Cf) (hst : bodyCore Cf.fn.body = true) {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) {f : String} {args rets : List V}
+    {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) {f : FnId} {args rets : List V}
     (he : Ev.call f args rets ∈ es) : callsB Cf = true := by
   cases hk with
   | m1 _ _ hstr0 _ _ _ =>
@@ -465,7 +465,7 @@ theorem callsB_of' {Cf : CFun} (hk : HeapK Cf) : callsB Cf = true := by
 
 /-- A path through a call: no word at a cell among the heap certificate's ghosts. -/
 theorem ders_of {Cf : CFun} (hk : HeapK Cf) (hst : bodyCore Cf.fn.body = true) {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) {f : String} {args rets : List V}
+    {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) {f : FnId} {args rets : List V}
     (he : Ev.call f args rets ∈ es) : Cf.H.ders = [] := by
   cases hk with
   | m1 _ _ hstr0 _ _ _ =>
@@ -475,7 +475,7 @@ theorem ders_of {Cf : CFun} (hk : HeapK Cf) (hst : bodyCore Cf.fn.body = true) {
   | c _ _ _ _ hd => exact hd
 
 /-- **A call's callee runs' bounds have exponents** (`callsB`'s `idxPow`). -/
-theorem callsB_spec {Cf : CFun} (hcb : callsB Cf = true) {f : String} {args rets : List V}
+theorem callsB_spec {Cf : CFun} (hcb : callsB Cf = true) {f : FnId} {args rets : List V}
     (hs : Stmt.call f args rets ∈ stmtsOf Cf.fn.body ∨
       (rets = [] ∧ ∃ c, Stmt.callIf c f args ∈ stmtsOf Cf.fn.body) ∨
       ∃ x fs, Stmt.dispatch x fs args rets ∈ stmtsOf Cf.fn.body ∧ f ∈ fs) :
@@ -1006,7 +1006,7 @@ whose entry cell has an exponent (`ExpW`). -/
 theorem idxPowG_rep {img : MemoryImage κ} {Cf : CFun} (hp : Cf.pows.Ok) (htop : Cf.fn.body.all topOk = true)
     {fp : ℕ} {σ : Val} {rd : Reader} {es : List Ev} {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs)
     (hh : ∀ e ∈ es, e.Holds rd σ) (hpar : ∀ k < Cf.fn.params.length, Rd img fp (2 + k) = some (σ (V.n k)))
-    (hx : ExpW img Cf.xc fp) (hres : ResF Cf.H σ) {f : String} {args : List V} {i : CIdx}
+    (hx : ExpW img Cf.xc fp) (hres : ResF Cf.H σ) {f : FnId} {args : List V} {i : CIdx}
     (h : idxPowG Cf f args i = true) : IdxEx (slotW (args.map σ ++ gargsW Cf.H σ f args)) i := by
   rcases Bool.or_eq_true_iff.mp h with h | h
   · exact idxPowC_rep hp htop hw hh hpar hx hres h

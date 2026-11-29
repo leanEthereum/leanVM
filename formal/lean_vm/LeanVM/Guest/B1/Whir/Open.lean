@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Whir.Flatness
 public import LeanVM.Guest.B1.Whir.Witness
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«open_stacked__L»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A candidate, soundly
@@ -95,8 +96,8 @@ structure FinStaticS (rd : Reader) (C : CallRel) (c : OsCfg) : Prop where
   nF : lvsFolds c.levels = c.nFolds
   lane : (c.levels.headD default).folds ≤ c.nFolds
   mu40 : c.nFolds + c.yrLog ≤ pointCap
-  ffm : ∀ a r, C ("fold_final_msg__L" ++ natStr c.yrLog) a r → MeaningFoldFinalMsg c.yrLog rd a r
-  iz : ∀ a r, C "is_zero" a r → MeaningIsZero a r
+  ffm : ∀ a r, C (foldFinalMsgName c.yrLog) a r → MeaningFoldFinalMsg c.yrLog rd a r
+  iz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r
   slow : ∀ i < c.yrLevel, ∀ a r, C (osSlowName c (c.levels.getD i default)) a r →
     SlowRet (c.levels.getD i default).queries (c.levels.getD i default).prefixLen c.yrLog
       (c.levels.getD i default).vanish rd a r

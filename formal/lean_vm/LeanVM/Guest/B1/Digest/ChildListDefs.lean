@@ -13,6 +13,7 @@ meta import LeanVM.Guest.B1.Digest.AtomsLit
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `child_claim_list_any`: the checks
@@ -102,13 +103,13 @@ def ccMsg (o0 n : ℕ) : List (Option V) :=
   (List.range (4 * n)).map fun i => some (.n (ccCell o0 (i / 4) (i % 4)))
 
 /-- The names of `child_claim_list_last`'s specializations, `k ≤ 16`. -/
-def cclNames : List String :=
-  ["child_claim_list_last__L0", "child_claim_list_last__L1", "child_claim_list_last__L2",
-   "child_claim_list_last__L3", "child_claim_list_last__L4", "child_claim_list_last__L5",
-   "child_claim_list_last__L6", "child_claim_list_last__L7", "child_claim_list_last__L8",
-   "child_claim_list_last__L9", "child_claim_list_last__L10", "child_claim_list_last__L11",
-   "child_claim_list_last__L12", "child_claim_list_last__L13", "child_claim_list_last__L14",
-   "child_claim_list_last__L15", "child_claim_list_last__L16"]
+def cclNames : List FnId :=
+  [fn_idx% «child_claim_list_last__L0», fn_idx% «child_claim_list_last__L1», fn_idx% «child_claim_list_last__L2»,
+   fn_idx% «child_claim_list_last__L3», fn_idx% «child_claim_list_last__L4», fn_idx% «child_claim_list_last__L5»,
+   fn_idx% «child_claim_list_last__L6», fn_idx% «child_claim_list_last__L7», fn_idx% «child_claim_list_last__L8»,
+   fn_idx% «child_claim_list_last__L9», fn_idx% «child_claim_list_last__L10», fn_idx% «child_claim_list_last__L11»,
+   fn_idx% «child_claim_list_last__L12», fn_idx% «child_claim_list_last__L13», fn_idx% «child_claim_list_last__L14»,
+   fn_idx% «child_claim_list_last__L15», fn_idx% «child_claim_list_last__L16»]
 
 /-- The state cells `child_claim_list_last__L{k}` loads. -/
 def cclSt (k : ℕ) : List V :=
@@ -145,7 +146,7 @@ noncomputable def anySpec (m o0 st0 : ℕ) (atoms : List Atom) : ChainSpec :=
 
 /-- **A frame loop's body**: `m` records with the marks `base · x^m` (`.n mk`), the state at
 `chain · x^13` (`.n 12`), the next at `chain · x^13 · g^13`. -/
-noncomputable def anyOk (fn : Fn) (f : String) (m o0 p0 mk st0 : ℕ) : Bool :=
+noncomputable def anyOk (fn : Fn) (f : FnId) (m o0 p0 mk st0 : ℕ) : Bool :=
   loopShape fn f && decide (fn.params.length = 7) &&
     (anySpec m o0 st0 (loopAtoms fn)).check (loopAtoms fn) &&
     stLoadsOk (loopAtoms fn) (V.n 12) (anySt st0) 0 &&
@@ -180,7 +181,7 @@ theorem recordsOk_of_wins {atoms : List Atom} {P : ClaimVs} {o0 p0 n w W : ℕ} 
   · exact h'
 
 /-- `anyOk` but the chain's blocks and the records (`anyOk_of_parts`). -/
-noncomputable def anyHead (fn : Fn) (f : String) (m o0 mk st0 : ℕ) : Bool :=
+noncomputable def anyHead (fn : Fn) (f : FnId) (m o0 mk st0 : ℕ) : Bool :=
   loopShape fn f && decide (fn.params.length = 7) &&
     (anySpec m o0 st0 (loopAtoms fn)).shapeOk &&
     stLoadsOk (loopAtoms fn) (V.n 12) (anySt st0) 0 &&
@@ -192,7 +193,7 @@ noncomputable def anyHead (fn : Fn) (f : String) (m o0 mk st0 : ℕ) : Bool :=
 
 /-- **`anyOk` from its parts**: the head, windows of `w` blocks covering the chain, windows of
 `v` records covering the `m`. -/
-theorem anyOk_of_parts {fn : Fn} {f : String} {m o0 p0 mk st0 w W v U : ℕ}
+theorem anyOk_of_parts {fn : Fn} {f : FnId} {m o0 p0 mk st0 w W v U : ℕ}
     (hh : anyHead fn f m o0 mk st0 = true)
     (hnb : (anySpec m o0 st0 (loopAtoms fn)).nb ≤ w * W)
     (hb : ∀ i < W, (anySpec m o0 st0 (loopAtoms fn)).blocksOk (loopAtoms fn) (w * i) w = true)

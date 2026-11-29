@@ -122,7 +122,7 @@ noncomputable def cccOk (k : ℕ) (f : Fn) : Bool :=
   | none => false
 
 /-- A frame loop's shape: in order, its block atoms, its stores loads. -/
-def anycHead (fn : Fn) (f : String) : Bool :=
+def anycHead (fn : Fn) (f : FnId) : Bool :=
   loopShapeF fn f && (chk 7 fn.body).isSome && (loopPre fn).all isAtomS &&
     atomsEqbL (atomsIn (loopPre fn)) (loopAtoms fn) && (storesOf 7 fn.body).all isLoadB
 
@@ -139,7 +139,7 @@ noncomputable def anycEdge (fn : Fn) (m o0 p0 mk st0 : ℕ) : Bool :=
     monoIs (A.filter pureB) (.n 12) (.n 2) (.n 0) 13 && monoIs (A.filter pureB) (.n mk) (.n 5) (.n 0) m
 
 /-- **A frame loop of `m` records, evaluated** (`[x, N, chain, entries, region, base, last]`). -/
-noncomputable def anycOk (fn : Fn) (f : String) (m o0 p0 mk st0 : ℕ) : Bool :=
+noncomputable def anycOk (fn : Fn) (f : FnId) (m o0 p0 mk st0 : ℕ) : Bool :=
   anycHead fn f && anycEdge fn m o0 p0 mk st0 &&
     recsWin (loopAtoms fn) (anyP mk) o0 p0 m 0 m
 
@@ -159,7 +159,7 @@ theorem ccc_hi : ∀ k < 8, cccOk (9 + k) (coreProgram.getD (idx% «child_claim_
 
 set_option maxRecDepth 100000 in
 theorem any17c_ok : anycOk (coreProgram.getD idx% «child_claim_list_any_loop1» default)
-    name% «child_claim_list_any_loop1» 17 19 12 18 255 = true := by
+    fn_idx% «child_claim_list_any_loop1» 17 19 12 18 255 = true := by
   decide +kernel
 
 end

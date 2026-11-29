@@ -24,7 +24,7 @@ public section
 variable {P : Core.Program} {rd : Reader} {Is : List Inst}
 
 /-- **A frame at a position an offset lands at is at its pc.** -/
-theorem atPc_of_lands {X : AlignCtx} {ent : String → ℕ} {al : String → ℕ → Option (List Stmt)} {e : Ent}
+theorem atPc_of_lands {X : AlignCtx} {ent : FnId → ℕ} {al : FnId → ℕ → Option (List Stmt)} {e : Ent}
     (hent : ent e.I.t.name = X.entry) {o : ℕ} {p : List Stmt} (hp : e.pos = p) (hl : Lands flowAtom (al e.I.t.name) o p) :
     AtPc ent al e (X.entry + o) := by
   obtain ⟨p', ⟨as, has, rfl⟩, ho⟩ := hl
@@ -35,7 +35,7 @@ compiling the offset's flow hints one for one) to the position its instruction s
 straight-line instruction it is at the next pc, at a jump the jump steps as `JumpAtA` says. -/
 theorem atPc_step {X : AlignCtx} {body : List Stmt} {code : List OffsetInstruction}
     {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {al : ℕ → Option (List Stmt)} (hs : AlignSpec X body code d al)
-    {ent : String → ℕ} {alF : String → ℕ → Option (List Stmt)} {e : Ent} {pc : ℕ}
+    {ent : FnId → ℕ} {alF : FnId → ℕ → Option (List Stmt)} {e : Ent} {pc : ℕ}
     (hent : ent e.I.t.name = X.entry) (hal : alF e.I.t.name = al)
     (hat : AtPc ent alF e pc) (done : List Pop) (st : List Ent) :
     ∃ off ins, ∃ as : List Atom, ∃ p : List Stmt, pc = X.entry + off ∧ code[off]? = some ins ∧

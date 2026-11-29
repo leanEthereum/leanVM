@@ -28,18 +28,18 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 /-- The words an event adds to its instance's frame: a `HeapBuf`'s size, an untaken call's
 tail. -/
-noncomputable def Ev.words (fs : String → ℕ) (σ : Val) (e : Ev) : ℕ :=
+noncomputable def Ev.words (fs : FnId → ℕ) (σ : Val) (e : Ev) : ℕ :=
   (e.alloc? σ).getD 0 + match e.call? with
     | some c => if c.taken then 0 else fs (tailKey c.f)
     | none => 0
 
 /-- The paths of the functions of `S` call only functions of `S`. -/
-def CallsIn (P : Core.Program) (S : String → Prop) : Prop :=
+def CallsIn (P : Core.Program) (S : FnId → Prop) : Prop :=
   ∀ f, S f → ∀ fn, P.find? f = some fn → ∀ σ es vs, walk σ fn.body = .ret es vs →
     ∀ c ∈ calls es, S c.f
 
 /-- `TotalLe` on the arguments satisfying `Pre`. -/
-def TotalLeOn (P : Core.Program) (fs : String → ℕ) (f : String) (Pre : List E → Prop)
+def TotalLeOn (P : Core.Program) (fs : FnId → ℕ) (f : FnId) (Pre : List E → Prop)
     (B : List E → ℕ) : Prop :=
   ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = f → Pre args → t.Valid P rd args rets →
     t.BufsOk P → t.total fs ≤ B args
@@ -53,14 +53,14 @@ def atomWords? : Atom → Option ℕ
   | _ => some 0
 
 /-- Words `c + Σ fs gs` as `(c, gs)`: added, `none` if either is. -/
-def Option.addW : Option (ℕ × List String) → Option (ℕ × List String) → Option (ℕ × List String)
+def Option.addW : Option (ℕ × List FnId) → Option (ℕ × List FnId) → Option (ℕ × List FnId)
   | some a, some b => some (a.1 + b.1, a.2 ++ b.2)
   | _, _ => none
 
 mutual
 /-- A bound `(c, gs)` on the words of a statement's paths, `c + Σ fs gs`: the `HeapBuf`s'
 sizes, the `callIf`s' callees, both sides of a branch. -/
-def Stmt.words : Stmt → Option (ℕ × List String)
+def Stmt.words : Stmt → Option (ℕ × List FnId)
   | .atom a => (atomWords? a).map fun n => (n, [])
   | .ite _ z n => Option.addW (Stmt.blockWords z) (Stmt.blockWords n)
   | .match_ _ arms => Stmt.armsWords arms
@@ -68,19 +68,19 @@ def Stmt.words : Stmt → Option (ℕ × List String)
   | _ => some (0, [])
 
 /-- A bound on the words of a block's paths. -/
-def Stmt.blockWords : List Stmt → Option (ℕ × List String)
+def Stmt.blockWords : List Stmt → Option (ℕ × List FnId)
   | [] => some (0, [])
   | s :: ss => Option.addW (Stmt.words s) (Stmt.blockWords ss)
 
 /-- A bound on the words of any arm's paths. -/
-def Stmt.armsWords : List (List Stmt) → Option (ℕ × List String)
+def Stmt.armsWords : List (List Stmt) → Option (ℕ × List FnId)
   | [] => some (0, [])
   | a :: as => Option.addW (Stmt.blockWords a) (Stmt.armsWords as)
 end
 
 mutual
 /-- The functions a statement can call. -/
-def Stmt.callees : Stmt → List String
+def Stmt.callees : Stmt → List FnId
   | .ite _ z n => Stmt.blockCallees z ++ Stmt.blockCallees n
   | .match_ _ arms => Stmt.armsCallees arms
   | .call f _ _ => [f]
@@ -89,22 +89,22 @@ def Stmt.callees : Stmt → List String
   | _ => []
 
 /-- The functions a block can call. -/
-def Stmt.blockCallees : List Stmt → List String
+def Stmt.blockCallees : List Stmt → List FnId
   | [] => []
   | s :: ss => Stmt.callees s ++ Stmt.blockCallees ss
 
 /-- The functions any arm can call. -/
-def Stmt.armsCallees : List (List Stmt) → List String
+def Stmt.armsCallees : List (List Stmt) → List FnId
   | [] => []
   | a :: as => Stmt.blockCallees a ++ Stmt.armsCallees as
 end
 
 section Syntax
 
-variable {fs : String → ℕ} {σ : Val}
+variable {fs : FnId → ℕ} {σ : Val}
 
 /-- The words of an outcome's events. -/
-noncomputable def Out.words (fs : String → ℕ) (σ : Val) (o : Out) : ℕ := (o.evs.map (Ev.words fs σ)).sum
+noncomputable def Out.words (fs : FnId → ℕ) (σ : Val) (o : Out) : ℕ := (o.evs.map (Ev.words fs σ)).sum
 
 theorem Out.calls_seq {o k : Out} {c : Call} (h : c ∈ calls (o.seq k).evs) :
     c ∈ calls o.evs ∨ c ∈ calls k.evs := by
@@ -114,7 +114,7 @@ theorem Out.calls_seq {o k : Out} {c : Call} (h : c ∈ calls (o.seq k).evs) :
 theorem Out.calls_pre_inK (c : V) (o : Out) : calls (o.pre [.inK c]).evs = calls o.evs := by
   rcases o with es | ⟨es, vs⟩ | _ <;> simp [Out.pre, Out.evs, calls, Ev.call?, List.filterMap_cons]
 
-theorem pick_words {x : V} {args rets : List V} : ∀ (gs : List String) (j : ℕ),
+theorem pick_words {x : V} {args rets : List V} : ∀ (gs : List FnId) (j : ℕ),
     (pick σ x args rets j gs).words fs σ = 0 ∧ ∀ c ∈ calls (pick σ x args rets j gs).evs, c.f ∈ gs
   | [], _ => by simp [pick, Out.words, Out.evs, calls]
   | g :: gs, j => by
@@ -176,7 +176,7 @@ end
 end Syntax
 
 /-- **`CallsIn` from the syntax.** -/
-theorem callsIn_of_callees {P : Core.Program} {S : String → Prop}
+theorem callsIn_of_callees {P : Core.Program} {S : FnId → Prop}
     (h : ∀ f, S f → ∀ fn, P.find? f = some fn → ∀ g ∈ Stmt.blockCallees fn.body, S g) :
     CallsIn P S := by
   intro f hs fn hf σ es vs hw c hc

@@ -752,7 +752,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               · rw [hds] at h; cases h
             obtain ⟨pcs, -, -, -, -, hr30, -, hpcs, hfs⟩ := dsp_at (dspB_of_callsB (callsB_of' hok.heap)) hdj hmem hsite
             -- the callee a path's dispatch calls: entered at the entry its target cell holds
-            have hpick : ∀ {σ : Val} {pre es : List Ev} {vs : List V} {f : String} {evs es' : List Ev},
+            have hpick : ∀ {σ : Val} {pre es : List Ev} {vs : List V} {f : FnId} {evs es' : List Ev},
                 HonF img Cf s.fp σ → walk σ Cf.fn.body = .ret (pre ++ es) vs →
                 es = evs ++ Ev.call f args rets :: es' → f ∈ fs → ∃ t ∈ pcs, Cf.X.entOk t f = true ∧
                   Rd img s.fp od = some (ofK (g ^ t)) := by

@@ -13,7 +13,7 @@ import LeanVM.Guest.Data.ValNames.«da_verify»
 # The guest decoder's compiled chain: the DA matrix
 
 `da_verify`'s witness off its callees' frames, keyed by the functions' indices
-(`Guest.Fast.dvWitN`, equal to `Da.dvWit` at the frame map re-keyed by `decoderFunctionName`,
+(`Guest.Fast.dvWitN`, equal to `Da.dvWit` at the frame map read through `canonIndex`,
 `Guest.Fast.dvWitN_eq`): the blobs' rows of the cells' symbols, staged, each frame looked up once:
 
 * the number of blobs (a logarithm, `gLogD D`, the logarithm's tables `D` given, at most `DA_MAX_ROWS`,

@@ -66,27 +66,27 @@ theorem rs_dispOk {σ : Val} (h : ∃ j < 8, σ (.n (val% «rs_eq_run» "r_g@3")
   · trivial
 
 theorem rs_callSF (σ : Val) : rsPre.filterMap (Stmt.callSF σ) =
-    [(some (.n (val% «rs_eq_run» "s8#1")), name% «rs_eq_run_loop0», [.n (val% «rs_eq_run» "s8#2"), .n (val% «rs_eq_run» "q_g@3"), .n (val% «rs_eq_run» "chain"), .n (val% «rs_eq_run» "z_vals"), .n (val% «rs_eq_run» "point1")], []),
-      (none, ["rs_eq_rows__L0", "rs_eq_rows__L1", "rs_eq_rows__L2", "rs_eq_rows__L3",
-        "rs_eq_rows__L4", "rs_eq_rows__L5", "rs_eq_rows__L6", "rs_eq_rows__L7"].getD
-          (logG (σ (.n (val% «rs_eq_run» "r_g@3")))) "", [.n (val% «rs_eq_run» "row"), .n (val% «rs_eq_run» "last~1"), .n (val% «rs_eq_run» "last~2")], [.n (val% «rs_eq_run» "last")])] := rfl
+    [(some (.n (val% «rs_eq_run» "s8#1")), fn_idx% «rs_eq_run_loop0», [.n (val% «rs_eq_run» "s8#2"), .n (val% «rs_eq_run» "q_g@3"), .n (val% «rs_eq_run» "chain"), .n (val% «rs_eq_run» "z_vals"), .n (val% «rs_eq_run» "point1")], []),
+      (none, [fn_idx% «rs_eq_rows__L0», fn_idx% «rs_eq_rows__L1», fn_idx% «rs_eq_rows__L2», fn_idx% «rs_eq_rows__L3»,
+        fn_idx% «rs_eq_rows__L4», fn_idx% «rs_eq_rows__L5», fn_idx% «rs_eq_rows__L6», fn_idx% «rs_eq_rows__L7»].getD
+          (logG (σ (.n (val% «rs_eq_run» "r_g@3")))) 0, [.n (val% «rs_eq_run» "row"), .n (val% «rs_eq_run» "last~1"), .n (val% «rs_eq_run» "last~2")], [.n (val% «rs_eq_run» "last")])] := rfl
 
 theorem rs_allocSz : rsPre.filterMap Main.Stmt.allocSz =
     [(.n (val% «rs_eq_run» "chain"), .inr (.n (val% «rs_eq_run» "chain~7")))] := rfl
 
 /-- `rs_eq_run`'s frames: `rs_eq_run_loop0`'s (entered unless `q = 0`), the remainder's. -/
 noncomputable def rsCalls (σ : Val) : List Call :=
-  [⟨name% «rs_eq_run_loop0», [.n (val% «rs_eq_run» "s8#2"), .n (val% «rs_eq_run» "q_g@3"), .n (val% «rs_eq_run» "chain"), .n (val% «rs_eq_run» "z_vals"), .n (val% «rs_eq_run» "point1")], [], decide (σ (.n (val% «rs_eq_run» "s8#1")) ≠ 0)⟩,
-    ⟨["rs_eq_rows__L0", "rs_eq_rows__L1", "rs_eq_rows__L2", "rs_eq_rows__L3", "rs_eq_rows__L4",
-      "rs_eq_rows__L5", "rs_eq_rows__L6", "rs_eq_rows__L7"].getD (logG (σ (.n (val% «rs_eq_run» "r_g@3")))) "",
+  [⟨fn_idx% «rs_eq_run_loop0», [.n (val% «rs_eq_run» "s8#2"), .n (val% «rs_eq_run» "q_g@3"), .n (val% «rs_eq_run» "chain"), .n (val% «rs_eq_run» "z_vals"), .n (val% «rs_eq_run» "point1")], [], decide (σ (.n (val% «rs_eq_run» "s8#1")) ≠ 0)⟩,
+    ⟨[fn_idx% «rs_eq_rows__L0», fn_idx% «rs_eq_rows__L1», fn_idx% «rs_eq_rows__L2», fn_idx% «rs_eq_rows__L3», fn_idx% «rs_eq_rows__L4»,
+      fn_idx% «rs_eq_rows__L5», fn_idx% «rs_eq_rows__L6», fn_idx% «rs_eq_rows__L7»].getD (logG (σ (.n (val% «rs_eq_run» "r_g@3")))) 0,
       [.n (val% «rs_eq_run» "row"), .n (val% «rs_eq_run» "last~1"), .n (val% «rs_eq_run» "last~2")], [.n (val% «rs_eq_run» "last")], true⟩]
 
 theorem rsNames_getD (r : ℕ) (hr : r < 8) :
-    ["rs_eq_rows__L0", "rs_eq_rows__L1", "rs_eq_rows__L2", "rs_eq_rows__L3", "rs_eq_rows__L4",
-      "rs_eq_rows__L5", "rs_eq_rows__L6", "rs_eq_rows__L7"].getD r "" = rsEqRowsNames.getD r "" := by
+    [fn_idx% «rs_eq_rows__L0», fn_idx% «rs_eq_rows__L1», fn_idx% «rs_eq_rows__L2», fn_idx% «rs_eq_rows__L3», fn_idx% «rs_eq_rows__L4»,
+      fn_idx% «rs_eq_rows__L5», fn_idx% «rs_eq_rows__L6», fn_idx% «rs_eq_rows__L7»].getD r 0 = rsEqRowsNames.getD r 0 := by
   interval_cases r <;> rfl
 
-variable {fs : String → ℕ}
+variable {fs : FnId → ℕ}
 
 end
 end LeanVM.Guest.B1

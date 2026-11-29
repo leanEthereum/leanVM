@@ -27,8 +27,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- **A deeper iteration, placed, with its pops**: its query's (`oqQE`), then its tail's `kn`
 (`[]` after the last). -/
-theorem oqIter0_relAtInP (hP : coreProgram.Wf) (fs : String → ℕ) (cert : String → V → ℕ)
-    {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) {loop : String} {fl : Fn}
+theorem oqIter0_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
+    {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) {loop : FnId} {fl : Fn}
     (hfl : coreProgram.find? loop = some fl) (hpl : fl.params = oqLoopParams)
     (hbl : fl.body = oqLoop0T s loop) (hlp : coreProgram.loop loop = true)
     {rd : Reader} {R : ℕ → Prop} {fp c Bt m cd j : ℕ} {N positions qptrs cap flags coefs hsp ch mu : E}
@@ -145,8 +145,8 @@ theorem oqIter0_relAtInP (hP : coreProgram.Wf) (fs : String → ℕ) (cert : Str
 
 /-- **The deeper loop, placed, with its pops**: entered at `g^0`, its frames at `fp` and its last
 call's tail frame after them, it pops its iterations' entries in order. -/
-theorem oqLoop0_relAtInP (hP : coreProgram.Wf) (fs : String → ℕ) (cert : String → V → ℕ)
-    {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) {loop : String} {fl : Fn}
+theorem oqLoop0_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
+    {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) {loop : FnId} {fl : Fn}
     (hfl : coreProgram.find? loop = some fl) (hpl : fl.params = oqLoopParams)
     (hbl : fl.body = oqLoop0T s loop) (hlp : coreProgram.loop loop = true)
     {rd : Reader} {R : ℕ → Prop} {fp N cd : ℕ} (hN : N < ordG)

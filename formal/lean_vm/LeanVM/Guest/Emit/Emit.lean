@@ -407,14 +407,14 @@ noncomputable def storesNext (nfp fs : ℕ) : ℕ → List ℕ → St → St
       storesNext nfp fs (Nat.succ o) as (bif Nat.beq a (Nat.add fs o) then st else put (.deref nfp o a .cell) st)
 
 /-- A call of `f` with site form `form` stores a loop callee's own pointer (bit `1`). -/
-def loopOk (X : Ctx) (f : String) (form : ℕ) : Bool := !X.loops.contains f || Nat.beq (Nat.land form 1) 1
+def loopOk (X : Ctx) (f : FnId) (form : ℕ) : Bool := !X.loops.contains f || Nat.beq (Nat.land form 1) 1
 
 /-- A dispatch's callees are no loop callees. -/
-def noLoops (X : Ctx) (fs : List String) : Bool := fs.all fun f ↦ !X.loops.contains f
+def noLoops (X : Ctx) (fs : List FnId) : Bool := fs.all fun f ↦ !X.loops.contains f
 
 /-- **A call** of `f` on condition cell `oc` (`one` for a plain call), callee frame pointer `nfp`
 (hinted) and entry cell `en`. `form` bit `1`: a loop callee; bit `2`: a tail call. -/
-noncomputable def emitCall (form : ℕ) (f : String) (nfp en oc : ℕ) (args rets : List ℕ) (st : St) : St :=
+noncomputable def emitCall (form : ℕ) (f : FnId) (nfp en oc : ℕ) (args rets : List ℕ) (st : St) : St :=
   derefsFrom nfp (Nat.add 2 args.length) rets
     (put (.jump oc en nfp)
       ((fun st ↦ bif Nat.beq (Nat.land form 2) 2 then put (.deref nfp 0 0 .cell) (put (.deref nfp 1 1 .cell) st)
@@ -425,7 +425,7 @@ noncomputable def emitCall (form : ℕ) (f : String) (nfp en oc : ℕ) (args ret
 /-- **A loop tail**: the next frame `nfp = fp · g^fs` (`fpc` the frame pointer cell), the
 arguments, its frame pointer and the return registers stored into it, a jump on `oc` to the
 entry `en`. -/
-noncomputable def emitTail (X : Ctx) (fs : ℕ) (f : String) (mid : List Plumb) (scale nfp en fpc oc : ℕ)
+noncomputable def emitTail (X : Ctx) (fs : ℕ) (f : FnId) (mid : List Plumb) (scale nfp en fpc oc : ℕ)
     (args : List ℕ) (st : St) : St :=
   put (.jump oc en nfp)
     (put (.deref nfp 0 0 .cell) (put (.deref nfp 1 1 .cell)
@@ -438,14 +438,14 @@ noncomputable def emitTail (X : Ctx) (fs : ℕ) (f : String) (mid : List Plumb) 
                 (put (.set scale (.gp fs)) (need (fpOk X st.sc fpc && has oc) 60 st)))))))))
 
 /-- Slots `first + j` hold the entries of `fs`. -/
-def entriesObl (first : ℕ) : List String → List (ℕ × Imm) → List (ℕ × Imm)
+def entriesObl (first : ℕ) : List FnId → List (ℕ × Imm) → List (ℕ × Imm)
   | [], t => t
   | f :: fs, t => entriesObl (Nat.succ first) fs ((first, .entry f) :: t)
 
 /-- **A fused dispatch** on the selector cell `xc` into the callees `fs` through the table at
 `first`: one callee frame `nfp`, the return pc the join `tJ` (cell `jn`), the entry read into
 `en`, `one` holding `1`. -/
-noncomputable def emitDispatch (xc : ℕ) (fs : List String) (first nfp jn en one tJ : ℕ)
+noncomputable def emitDispatch (xc : ℕ) (fs : List FnId) (first nfp jn en one tJ : ℕ)
     (args rets : List ℕ) (st : St) : St :=
   derefsFrom nfp (Nat.add 2 args.length) rets
     ((fun st ↦ { st with tbl := entriesObl first fs st.tbl })

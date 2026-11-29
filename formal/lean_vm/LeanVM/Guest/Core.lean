@@ -14,8 +14,9 @@ public import LeanVM.Guest.Word
 # The core IR
 
 One core function (`Fn`) per function the compiler lowers: an original function, a `Const`
-specialization (`f__L3_L5`) or a `mul_range` helper (`__loopN_f`), with the names the compiler
-gives them. Its values (`V`) are named by their position in the expansion (`Seg`), never by a
+specialization (`f__L3_L5`) or a `mul_range` helper (`__loopN_f`), numbered as the compiled functions
+(`FnId`, `Fn.id`): a call names its callee by that index, never by the compiler's name, which only the front end
+(`Expand`) and the generated data's comments keep. Its values (`V`) are named by their position in the expansion (`Seg`), never by a
 frame offset: a certificate from the compiler maps each to the frame cell holding it, several
 names possibly to one cell (the compiler shares pure results, pooled constants and repeated
 loads, which changes no relation).
@@ -45,6 +46,19 @@ range check in the function, a precondition of the function or a postcondition o
 And `frameAddr p run` says that `p` is in `K` and that every readable word at `p·g^k`,
 `k < run.length`, is the run's cell `k`, which is what the frame being memory gives.
 -/
+
+namespace LeanVM.Guest
+
+@[expose] public section
+
+/-- A function, by its index among the compiled functions (`1` the first core function, `main`; `0` the jump
+tables'): the program's `id`s (`Fn.id`), never its name, which the kernel would compare byte by byte. A notation, not a
+definition, so that every fact about one is a fact about a `Nat` (`omega`, `simp`'s arithmetic). -/
+notation "FnId" => Nat
+
+end
+
+end LeanVM.Guest
 
 namespace LeanVM.Guest.Core
 
@@ -160,6 +174,7 @@ inductive Atom where
   | touch (t p : V)
   deriving DecidableEq, Inhabited
 
+
 /-- A statement. -/
 inductive Stmt where
   | atom (a : Atom)
@@ -168,19 +183,20 @@ inductive Stmt where
   /-- `match`: arm `j` runs, inline, at `x = g^j`; the semantics requires `j < arms.length`. -/
   | match_ (x : V) (arms : List (List Stmt))
   /-- A call: the callee's relation on the argument and return words. -/
-  | call (f : String) (args rets : List V)
+  | call (f : FnId) (args rets : List V)
   /-- The conditional call ending a loop helper (`CallIfNe`): `f` runs at `c ≠ 0`. -/
-  | callIf (c : V) (f : String) (args : List V)
+  | callIf (c : V) (f : FnId) (args : List V)
   /-- A fused `match` of calls: `fs[j]` runs at `x = g^j`, `j < fs.length`, on one shared
   frame. -/
-  | dispatch (x : V) (fs : List String) (args rets : List V)
+  | dispatch (x : V) (fs : List FnId) (args rets : List V)
   /-- Return these words. -/
   | ret (vs : List V)
   deriving Inhabited, BEq
 
 /-- A core function. -/
 structure Fn where
-  name : String
+  /-- Its index (`FnId`). -/
+  id : FnId
   /-- The argument cells, flattened (`V.param k`). -/
   params : List V
   body : List Stmt
@@ -189,8 +205,8 @@ structure Fn where
 /-- A core program: its functions, `main` first. -/
 abbrev Program := List Fn
 
-/-- The function of a name. -/
-def Program.find? (P : Program) (f : String) : Option Fn := List.find? (fun g => g.name == f) P
+/-- The function of an index. -/
+def Program.find? (P : Program) (f : FnId) : Option Fn := List.find? (fun g => g.id == f) P
 
 /-! ## Chunked lists
 
@@ -337,7 +353,7 @@ abbrev Val := V → E
 abbrev Reader := K → Option E
 
 /-- A call relation: callee, argument words, return words. -/
-abbrev CallRel := String → List E → List E → Prop
+abbrev CallRel := FnId → List E → List E → Prop
 
 /-- A `DEREF` through the pointer word `p`: `p` is in `K` and the word at `p·g^off` is `d`. -/
 def LoadHolds (rd : Reader) (p : E) (off : Nat) (d : E) : Prop :=

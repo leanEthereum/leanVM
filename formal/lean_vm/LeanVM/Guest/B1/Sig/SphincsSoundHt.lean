@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
 public import LeanVM.Guest.B1.Sig.SphincsBridge
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A layer, sound
@@ -264,11 +265,11 @@ theorem sLayerPath_sound (hp : PadOK σ sPad) {T : Nat} (hD : DigestAt σ T) {l 
 call of `sp_wots` at the key `K_l(idx)`'s address cells (`a0 = sA0Of l`, `a1 = sA1Of l`) and its
 path reach, from the message `signed`, the root the path computes, with the layer's signature
 `sphincsSigOf σ Vm`'s, when the digest `T` gives the leaf. -/
-theorem layer_sound {P : Program} [Finds P "sp_wots" Fn.«sp_wots».core] {κ : Nat} (hκ : κ ≤ 32)
+theorem layer_sound {P : Program} [Finds P fn_idx% «sp_wots» Fn.«sp_wots».core] {κ : Nat} (hκ : κ ≤ 32)
     {L : MemoryImage κ} {Vm : FrameMap} (hV : UnfoldsVP P L.read C Vm) (hbb : ByteBits L.read (σ (.n 1))) (hp : PadOK σ sPad) {T : Nat}
     (hD : DigestAt σ T) (l : Layer) {signed : V}
     (hpre : AtomsHold L.read σ (sLayerPre l.val (sA0Of l.val) (sA1Of l.val) signed))
-    (hcall : C "sp_wots" ([sPP, sA0Of l.val, sA1Of l.val,
+    (hcall : C fn_idx% «sp_wots» ([sPP, sA0Of l.val, sA1Of l.val,
       .n (sLayerK l.val (sA0Of l.val) signed).2.2].map σ)
       ([.n ((sLayerK l.val (sA0Of l.val) signed).2.1 + a0W (sAcOf l.val))].map σ))
     (hpath : AtomsHold L.read σ (sLayerPath l.val (sA0Of l.val) signed).1) {idx : Index}
@@ -292,7 +293,7 @@ theorem layer_sound {P : Program} [Finds P "sp_wots" Fn.«sp_wots».core] {κ : 
     simp only [sphincsSigOf, sLayerOf, hctr, cellNat_eOfNat (show N < 2 ^ 64 by omega)]
     rfl
   have hvals : ((sphincsSigOf σ Vm).layers l).chainValues =
-      sChainValuesOf (Vm "sp_wots" [σ sPP, σ (sA0Of l.val), σ (sA1Of l.val),
+      sChainValuesOf (Vm fn_idx% «sp_wots» [σ sPP, σ (sA0Of l.val), σ (sA1Of l.val),
         σ (.n (sLayerK l.val (sA0Of l.val) signed).2.2)]
         [σ (.n ((sLayerK l.val (sA0Of l.val) signed).2.1 + a0W (sAcOf l.val)))]) := by
     rw [← eL, eK.1]

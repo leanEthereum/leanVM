@@ -91,11 +91,11 @@ structure Q where
   stat : Trie B2C.PC
   sites : List B2C.Site
   arms : List (ℕ × ℕ × ℕ)
-  selfs : List (String × List ℕ)
+  selfs : List (FnId × List ℕ)
   nx : List ℕ
   fs : ℕ
   loop : Bool
-  name : String
+  name : FnId
   /-- The values a `match` or a dispatch selects on, by number, as a bitset (`0`: none). -/
   sels : ℕ
 
@@ -118,8 +118,8 @@ def beqL : List ℕ → List ℕ → Bool
 
 def idxs (vs : List Core.V) : List ℕ := vs.map (·.idx)
 
-/-- A callee's self cells, by name. -/
-def selfsOf (l : List (String × List ℕ)) (f : String) : List ℕ :=
+/-- A callee's self cells, by index. -/
+def selfsOf (l : List (FnId × List ℕ)) (f : FnId) : List ℕ :=
   match l.find? (fun p ↦ p.1 == f) with
   | some p => p.2
   | none => []
@@ -216,7 +216,7 @@ def atomStep (s : Site) (nm : ℕ) (a : Core.Atom) : Bool × ℕ :=
 
 /-- A call's checks at its site `s`, `st'` the state after it; a loop helper never calls itself but by
 its tail call, its last. -/
-noncomputable def callOk (s : Site) (f : String) (args rets : List Core.V) (st' : St) : Bool :=
+noncomputable def callOk (s : Site) (f : FnId) (args rets : List Core.V) (st' : St) : Bool :=
   match s.cells with
   | nfp :: en :: _ => statImm X q en (.entry f) && inF q nfp && vsOk cl q args && vsOk cl q rets &&
       !(q.loop && f == q.name) &&
@@ -226,7 +226,7 @@ noncomputable def callOk (s : Site) (f : String) (args rets : List Core.V) (st' 
 
 /-- A `callIf`'s checks at its site `s`: a conditional call, never a loop helper's call of itself, or
 a loop helper's tail call (the emitter's `tail` keeps it before the body's `ret []`). -/
-noncomputable def callIfOk (s : Site) (cv : Core.V) (f : String) (args : List Core.V) (st' : St) : Bool :=
+noncomputable def callIfOk (s : Site) (cv : Core.V) (f : FnId) (args : List Core.V) (st' : St) : Bool :=
   match Nat.beq (Nat.land s.form 4) 4, s.cells with
   | true, nfp :: en :: _ => statImm X q en (.entry f) && inF q nfp &&
       vOk cl q cv && vsOk cl q args && Nat.beq (Nat.land s.form 2) 0 && !(q.loop && f == q.name) &&
@@ -239,7 +239,7 @@ noncomputable def callIfOk (s : Site) (cv : Core.V) (f : String) (args : List Co
   | _, _ => false
 
 /-- A dispatch's checks at its site `s`: a loop helper dispatches to none of itself. -/
-noncomputable def dispatchOk (s : Site) (nm : ℕ) (x : Core.V) (fs' : List String) (args rets : List Core.V) : Bool :=
+noncomputable def dispatchOk (s : Site) (nm : ℕ) (x : Core.V) (fs' : List FnId) (args rets : List Core.V) : Bool :=
   match s.cells, s.tgts with
   | nfp :: jn :: en :: _, tJ :: _ => statImm X q jn (.pc tJ) && inF q nfp &&
       fs'.all (fun g ↦ !(q.loop && g == q.name)) &&
@@ -317,9 +317,9 @@ end
 
 /-- The completeness data of function `cf` at choices `A`, from its plumbing data `P` and its
 callees' self cells `selfs`. -/
-noncomputable def qOf (cf : Core.Fn) (A : Choices) (P : B2C.Plumb) (selfs : List (String × List ℕ)) : Q :=
+noncomputable def qOf (cf : Core.Fn) (A : Choices) (P : B2C.Plumb) (selfs : List (FnId × List ℕ)) : Q :=
   ⟨P.stat.foldl (fun t p ↦ setF p.2 indexDepth t p.1) .nil, P.sites, P.arms, selfs,
-    B2C.nextCells A.locs A.fs (B2C.tailArgsL cf), A.fs, cf.loop, cf.name, selsL cf.body 0⟩
+    B2C.nextCells A.locs A.fs (B2C.tailArgsL cf), A.fs, cf.loop, cf.id, selsL cf.body 0⟩
 
 /-- The companion at a function's entry: no counts, its parameters named. -/
 def c0Of (cf : Core.Fn) (A : Choices) (X : Ctx) (q : Q) : CS :=
@@ -334,7 +334,7 @@ open CplK in
 /-- **The emitter's check and completeness's, for the kernel**: one run of the walk with the
 completeness hooks (`emitOkKH`), the function's static conditions. -/
 noncomputable def emitOkKC (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
-    (fresh : Bool) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ))) (selfs : List (String × List ℕ)) : Bool :=
+    (fresh : Bool) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ))) (selfs : List (FnId × List ℕ)) : Bool :=
   acs.isEmpty && B2C.lastOkC cf.body &&
     (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
     emitOkKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X jt cf A code fresh
@@ -342,7 +342,7 @@ noncomputable def emitOkKC (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices
 
 open CplK in
 theorem emitOkKC_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
-    {fresh : Bool} {P : B2C.Plumb} {acs : List (ℕ × List (List ℕ))} {selfs : List (String × List ℕ)}
+    {fresh : Bool} {P : B2C.Plumb} {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)}
     (h : emitOkKC X jt cf A code fresh P acs selfs = true) :
     emitOkK X jt cf A code fresh = true ∧ acs = [] ∧ B2C.lastOkC cf.body = true ∧
       (has A.fp0 = true → statFpg (qOf cf A P selfs) A.fp0 0 = true) ∧
@@ -359,7 +359,7 @@ open CplK in
 arities, entry) on the walk with the completeness hooks, and their verdict. -/
 noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
     (fresh : Bool) (C : Cert) (ss : List Sig) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ)))
-    (selfs : List (String × List ℕ)) : Bool :=
+    (selfs : List (FnId × List ℕ)) : Bool :=
   acs.isEmpty && B2C.lastOkC cf.body &&
     (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
     Nat.blt A.locs.length 1048576 &&
@@ -372,7 +372,7 @@ noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choice
 open CplK in
 theorem emitOkK2C_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
     {fresh : Bool} {C : Cert} {ss : List Sig} {P : B2C.Plumb} {acs : List (ℕ × List (List ℕ))}
-    {selfs : List (String × List ℕ)} (h : emitOkK2C X jt cf A code fresh C ss P acs selfs = true) :
+    {selfs : List (FnId × List ℕ)} (h : emitOkK2C X jt cf A code fresh C ss P acs selfs = true) :
     emitOkK2 X jt cf A code fresh C ss = true ∧ acs = [] ∧ B2C.lastOkC cf.body = true ∧
       (has A.fp0 = true → statFpg (qOf cf A P selfs) A.fp0 0 = true) ∧
       finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X cf A

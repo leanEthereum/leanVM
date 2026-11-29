@@ -162,6 +162,12 @@ def param(f, p):
     raise SystemExit('fnrules: %s has no runtime scalar parameter %s up front' % (f, p))
 
 
+def fn_ids(names):
+    """The Lean list of the functions of compiler names `names`, by index (`FnId`, `data.fn_id`)."""
+    from compiled import BD
+    return '[' + ', '.join(str(BD.fn_id(n)) for n in names) + ']'
+
+
 def guest_const(name):
     """The guest's constant `name` (`guest_const%`)."""
     t = open(CONSTS, encoding='utf-8').read()
@@ -272,7 +278,7 @@ def _tokens(body, where):
 def lean_def(f, mod, name, *args):
     """The literal of `def name` in `CoreMode/Fn/<f>/<mod>.lean`, read: what a rule file mirrors of its function's
     Lean data, so the two never disagree. Lists, `++`, `l.map fun x ↦ e`, `(List.range n)`, tuples and `⟨…⟩`, natural
-    numerals and `+ - * / % ^` on them (Lean's precedence, `-` truncated), strings, `none`, `some x`, `name% «k»` (`k`),
+    numerals and `+ - * / % ^` on them (Lean's precedence, `-` truncated), strings, `none`, `some x`, `fn_idx% «k»` (`k`),
     `val%`, `valf%`, `pos%`, `param%`, `guest_const%` (resolved as above), `word a b` (`(a, b)`), `.n x` (`x`), an
     atom `.op a ...` (`('op', a, ...)`), the def's explicit parameters (bound to `args`) and another def of the same
     module without parameters. Anything else, or a token left over, fails: the body is read whole or not at all."""
@@ -429,7 +435,7 @@ class _Lean:
             if not isinstance(n, int):
                 self.fail(i, '`List.range` of a non-numeral')
             return list(range(n)), i
-        if x == 'name%':
+        if x in ('name%', 'fn_idx%'):
             return self.ident(i + 1)
         if x == 'guest_const%':
             n, i = self.ident(i + 1)

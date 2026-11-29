@@ -24,7 +24,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-theorem fn_loop_main {P : Program} {s : Oq} {name loop : String} {fm : Fn}
+theorem fn_loop_main {P : Program} {s : Oq} {name loop : FnId} {fm : Fn}
     (hfm : P.find? name = some fm) (hbm : fm.body = oqMainT s loop) :
     P.loop name = false := by
   rw [Program.loop_of_find? hfm, Fn.loop, hbm]
@@ -51,7 +51,7 @@ def oqMainRet (s : Oq) (k : ℕ) : ℕ := if s.final = 1 then k + 3 else k + 5
 def oqMainRest (s : Oq) (ch nG hN : E) : List E :=
   if s.final = 1 then [word 0 0] else [ch * nG, hN, hN]
 
-theorem oqMainT_eq (s : Oq) (loop : String) :
+theorem oqMainT_eq (s : Oq) (loop : FnId) :
     oqMainT s loop = oqMainA s ++ (.callIf (.n (oqMK s + 1)) loop (oqCallArgs s) ::
       (oqMainEnd s (oqMK s) ⧺ [.ret [.n (oqMainRet s (oqMK s))]])) := by
   unfold oqMainT oqMainEnd oqMainRet oqCallArgs

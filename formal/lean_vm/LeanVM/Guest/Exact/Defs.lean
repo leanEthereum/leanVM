@@ -189,7 +189,7 @@ theorem partnered_seq {k : Out} (hk : Partnered p q k.evs) :
   | .stuck, _ => partnered_noAtom (by simp [Out.seq, Out.evs])
 
 theorem partnered_pick {x : V} {args rets : List V} :
-    ∀ (j : ℕ) (fs : List String), Partnered p q (pick σ x args rets j fs).evs
+    ∀ (j : ℕ) (fs : List FnId), Partnered p q (pick σ x args rets j fs).evs
   | _, [] => partnered_noAtom (by simp [pick, Out.evs])
   | j, f :: fs => by
     unfold pick

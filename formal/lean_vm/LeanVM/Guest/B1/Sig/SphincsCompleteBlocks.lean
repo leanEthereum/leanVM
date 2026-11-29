@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Sig.CompleteKit
 public import LeanVM.Guest.B1.Sig.SphincsFieldsComplete
 public import LeanVM.Guest.B1.Sig.SphincsSoundFors
 public import LeanVM.Guest.B1.Sig.SphincsClimbPops
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The blocks' completeness, as the assembly consumes it
@@ -132,7 +133,7 @@ def HtLayerCompletes : Prop :=
     (e : Nat) (sib : Nat → E),
     l < 3 → 1372 ≤ b → (sAcOf l = none → NBv b a0) → NBv b a1 → NBv b signed → NBv b ctr →
     PadOK σ sPad → (∃ N < 2 ^ 32, σ ctr = eOfNat (beWordAt 0 N)) →
-    C "sp_wots" [σ sPP, a0Val σ a0 (sAcOf l), σ a1,
+    C fn_idx% «sp_wots» [σ sPP, a0Val σ a0 (sAcOf l), σ a1,
       encDigestCell (σ sPP) (a0Val σ a0 (sAcOf l)) (σ a1 + lit (7 * 2 ^ 24)) (σ signed) (σ ctr)] [lv] →
     e < 2 ^ sHeightOf l →
     (∀ z < sHeightOf l, σ (sLeafBit (sOffOf l + z)) = if e.testBit z then 1 else 0) →

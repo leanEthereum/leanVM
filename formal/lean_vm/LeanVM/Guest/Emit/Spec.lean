@@ -63,7 +63,7 @@ certificate's (which the selector-bound test reads, `selOk`). The jump tables' b
 condition: `tablesOk` reads the program's table from it, and `JTHolds` places the table. -/
 def CtxOf (j : ℕ) (X : Ctx) : Prop :=
   X.entry = (fnOf j).entryPc ∧ X.main = (j == 1) ∧ X.pows.Ok ∧
-    (∀ f e, entryOf X f = some e → ∃ i, 1 ≤ i ∧ i < nFns ∧ (coreOf i).name = f ∧ (fnOf i).entryPc = e) ∧
+    (∀ f e, entryOf X f = some e → ∃ i, 1 ≤ i ∧ i < nFns ∧ (coreOf i).id = f ∧ (fnOf i).entryPc = e) ∧
     (X.main = true → (Registers.final guestProgram).pc = addressOfIndex X.halt) ∧ X.pre = (certOf j).pre
 
 /-- **Function `j`'s emitter checks** at choices `A` in context `X`. -/
@@ -85,10 +85,10 @@ hypotheses, at `glob`, `fnOf j`, `coreOf j`, `certOf j`, `main = (j == 1)`; with
 frame is `main`'s. -/
 def RunSound (j : ℕ) : Prop :=
   (certOf j).facts.fpOne = (j == 1) ∧
-  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : K) (k : ℕ) (Prog : Program) (cert : String → Cert)
-    (A : String → K → List E → List E → Prop),
-    Prog.find? (coreOf j).name = some (coreOf j) → (certOf j).facts.pows.Ok → κ ≤ 32 →
-    ((certOf j).facts.fpOne = true → fp = 1) → cert (coreOf j).name = certOf j →
+  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : K) (k : ℕ) (Prog : Program) (cert : FnId → Cert)
+    (A : FnId → K → List E → List E → Prop),
+    Prog.find? (coreOf j).id = some (coreOf j) → (certOf j).facts.pows.Ok → κ ≤ 32 →
+    ((certOf j).facts.fpOne = true → fp = 1) → cert (coreOf j).id = certOf j →
     (∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L i)
       (Post Prog glob L cert A i)) →
     JTHolds glob L → EnvHolds L fp (certOf j).facts.entryEnv → BndHolds L fp (certOf j).pre →
@@ -97,7 +97,7 @@ def RunSound (j : ℕ) : Prop :=
       (valG L fp (certOf j)) ((coreOf j).body.take ((certOf j).cutAt i).start) True (fun _ ↦ True) →
         Local.CutKn glob L fp (certOf j) i) →
     SafeReached guestProgram L k ⟨addressOfIndex (fnOf j).entryPc, fp⟩ →
-    BodyHoldsAt Prog L cert A (coreOf j).name fp (frameWords L fp 2 (coreOf j).params.length)
+    BodyHoldsAt Prog L cert A (coreOf j).id fp (frameWords L fp 2 (coreOf j).params.length)
         (frameWords L fp (2 + (coreOf j).params.length) (certOf j).nret) ∧
       BndHolds L fp (certOf j).post ∧
       ((j == 1) = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧

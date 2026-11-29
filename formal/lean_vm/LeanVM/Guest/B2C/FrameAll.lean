@@ -13,6 +13,7 @@ public import LeanVM.Guest.B2C.KFacts
 public import LeanVM.Guest.Sound
 import LeanVM.Guest.B2C.CplPath
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The frames of the honest memory
@@ -31,18 +32,18 @@ open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 
-theorem idxOf_of_find {f : String} {fn : Fn} (h : coreProgram.find? f = some fn) : ∃ j, idxOf f = some j := by
-  have h' : List.find? (fun g ↦ g.name == f) coreProgram = some fn := h
-  have hany : coreProgram.any (fun g ↦ g.name == f) = true :=
-    List.any_eq_true.mpr ⟨fn, List.mem_of_find?_eq_some h', List.find?_some (p := fun g : Fn ↦ g.name == f) h'⟩
-  rw [← List.findIdx?_isSome] at hany
-  obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp hany
-  exact ⟨i + 1, by unfold idxOf Core.Program.indexOf?; rw [hi]; rfl⟩
+theorem idxOf_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) : ∃ j, idxOf f = some j := by
+  have h' : List.find? (fun g ↦ g.id == f) coreProgram = some fn := h
+  have hid : fn.id = f := by simpa using List.find?_some h'
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp (List.mem_of_find?_eq_some h')
+  rw [coreProgram_getElem_id hi] at hid
+  have := coreProgram_length_succ
+  exact ⟨f, idxOf_of_lt (by omega) (by omega)⟩
 
-theorem idxOf_main : idxOf "main" = some 1 := by decide +kernel
+theorem idxOf_main : idxOf fn_idx% «main» = some 1 := by decide +kernel
 
 /-- The header of the `i`-th callee, as the check reads it. -/
-theorem H_eq_kidHdr {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ}
+theorem H_eq_kidHdr {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (i : ℕ) : H I i = kidHdr j I.fp I.hdr es i := by
   obtain ⟨hev, -⟩ := node_path ht hj hw
@@ -60,7 +61,7 @@ theorem read_siteL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E} 
     (h : Honest coreProgram fs H C hdr T rd args rets) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hS : ShareOk j) (hC : ChainApart j)
     (hchk : StaticOk (coreOf j) (certOf j))
-    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    {I : Inst} (hI : I ∈ honestInsts coreProgram fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (hsa : SitesApart j es)
     (i : ℕ) (c : Call) (kfp : ℕ) (s : Site) (hc : (calls es)[i]? = some c) (hp : I.kidFps[i]? = some kfp)
@@ -171,7 +172,7 @@ theorem tailArgs_last {fn : Fn} {σ : Val} {es : List Ev} {vs : List V} (hw : wa
   split at hk
   case h_2 => simp at hk
   rename_i cc g args rpre hrev
-  cases hb : (g == fn.name && Stmt.noRetList rpre.reverse)
+  cases hb : (g == fn.id && Stmt.noRetList rpre.reverse)
   · rw [hb] at hk; simp at hk
   rw [hb, Bool.cond_true] at hk
   simp only [Bool.and_eq_true] at hb
@@ -209,7 +210,7 @@ theorem tailArgs_last {fn : Fn} {σ : Val} {es : List Ev} {vs : List V} (hw : wa
 covering the honest writes, the check keeping each path's call sites apart. -/
 theorem frameHolds_cover (hsa : ∀ j σ es vs, 1 ≤ j → j < nFns → walk σ (coreOf j).body = .ret es vs →
       SitesApart j es) (hca : ∀ j, 1 ≤ j → j < nFns → ChainApart j) :
-    ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = "main" → HonestAt coreProgram fs H C hdr T cert rd [] [] →
+    ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» → HonestAt coreProgram fs H C hdr T cert rd [] [] →
       ∀ {κ : ℕ} (L : MemoryImage κ), Covers coreProgram fs H C hdr T L → ∀ I ∈ honestInsts coreProgram fs H hdr T, ∀ f σ bufs kids, I.t = .node f σ bufs kids → ∀ j,
         idxOf f = some j → ∀ es vs, walk σ (coreOf j).body = .ret es vs →
           FrameHolds L j I.fp σ es vs I.kidFps I.hdr := by

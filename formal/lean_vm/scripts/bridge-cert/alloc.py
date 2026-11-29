@@ -240,11 +240,11 @@ def fr_stmt(e, env):
     if h == '.match_':
         return ('match', data.val(a[0]), [fr_block(x, env) for x in data.as_list(a[1], env)])
     if h == '.call':
-        return ('call', a[0][1], data.vals(a[1], env), data.vals(a[2], env))
+        return ('call', data.fn_name(a[0]), data.vals(a[1], env), data.vals(a[2], env))
     if h == '.callIf':
-        return ('callIf', data.val(a[0]), a[1][1], data.vals(a[2], env))
+        return ('callIf', data.val(a[0]), data.fn_name(a[1]), data.vals(a[2], env))
     if h == '.dispatch':
-        return ('dispatch', data.val(a[0]), [x[1] for x in data.as_list(a[1], env)], data.vals(a[2], env),
+        return ('dispatch', data.val(a[0]), [data.fn_name(x) for x in data.as_list(a[1], env)], data.vals(a[2], env),
                 data.vals(a[3], env))
     if h == '.ret':
         return ('ret', data.vals(a[0], env))
@@ -492,7 +492,7 @@ def gen():
     passed = {}
     fbs, byname, nps = {}, {}, {}
     for j, (k, _, _) in sorted(lk.items()):
-        name = re.search(r'name := "([^"]*)"', cores[k]).group(1)
+        name = data.fn_name(int(re.search(r'id := (\d+)', cores[k]).group(1)))
         fbs[k] = fr_body(cores[k])
         np_ = len(re.findall(r'\.n \d+', re.search(r'params := ([^\n]*)', cores[k]).group(1)))
         nps[k] = np_
@@ -505,7 +505,7 @@ def gen():
         F = dict(fns[k], main=(j == 1))
         extra = {int(a): int(b) for a, b in re.findall(r'\((\d+), (\d+)\)', ctxs[k][0])}
         ab = align.body_of(cores[k])
-        name = re.search(r'name := "([^"]*)"', cores[k]).group(1)
+        name = data.fn_name(int(re.search(r'id := (\d+)', cores[k]).group(1)))
         cur, why = chk(F, data.body_of(cores[k]), ab, adv[F['entry']], bund[k]['locs'], extra,
                        pows, jt, fss[k], is_loop(ab, name))
         if cur:

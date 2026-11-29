@@ -15,6 +15,7 @@ import LeanVM.Guest.KernelLit
 meta import LeanVM.Guest.B1.Digest.AtomsLit
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop0»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `child_claim_list_mono`: the checks
@@ -93,7 +94,7 @@ noncomputable def monoSpec (m st0 : ℕ) (atoms : List Atom) : ChainSpec :=
   ⟨monoMsg 13 m, 0, false, some (anySt st0), keccakBlocks atoms⟩
 
 /-- `monoOk` but the chain's blocks and the claims (`monoOk_of_parts`). -/
-noncomputable def monoHead (fn : Fn) (f : String) (m st0 cw ew : ℕ) : Bool :=
+noncomputable def monoHead (fn : Fn) (f : FnId) (m st0 cw ew : ℕ) : Bool :=
   loopShape fn f && decide (fn.params.length = 4) &&
     (monoSpec m st0 (loopAtoms fn)).shapeOk &&
     stLoadsOk (loopAtoms fn) (V.n 10) (anySt st0) 0 &&
@@ -110,7 +111,7 @@ noncomputable def monoHead (fn : Fn) (f : String) (m st0 cw ew : ℕ) : Bool :=
 state, coverage pointer (`.n 11`) and table pointer (`.n 12`) loaded, `m` claims of the walk
 from the hint at `p0`, the next record at offset 15 (state; pointers `cov · g^m` at 28,
 `ent · g^(4m)` at 29, the constants `word cw`, `word ew`). -/
-noncomputable def monoOk (fn : Fn) (f : String) (m p0 st0 cw ew : ℕ) : Bool :=
+noncomputable def monoOk (fn : Fn) (f : FnId) (m p0 st0 cw ew : ℕ) : Bool :=
   monoHead fn f m st0 cw ew && (monoSpec m st0 (loopAtoms fn)).check (loopAtoms fn) &&
     monoRecs (loopAtoms fn) p0 13 11 12 (.n 3) m 0 m
 
@@ -134,7 +135,7 @@ theorem monoRecs_of_wins {atoms : List Atom} {p0 g0 cov0 ent0 : ℕ} {mark : V} 
 
 /-- **`monoOk` from its parts**: the head, windows of `w` blocks covering the chain, windows of
 `v` claims covering the `m`. -/
-theorem monoOk_of_parts {fn : Fn} {f : String} {m p0 st0 cw ew w W v U : ℕ}
+theorem monoOk_of_parts {fn : Fn} {f : FnId} {m p0 st0 cw ew w W v U : ℕ}
     (hh : monoHead fn f m st0 cw ew = true)
     (hnb : (monoSpec m st0 (loopAtoms fn)).nb ≤ w * W)
     (hb : ∀ i < W, (monoSpec m st0 (loopAtoms fn)).blocksOk (loopAtoms fn) (w * i) w = true)
@@ -150,16 +151,16 @@ theorem monoOk_of_parts {fn : Fn} {f : String} {m p0 st0 cw ew w W v U : ℕ}
 /-! ## `child_claim_list_mono_last__L{k}` -/
 
 /-- The names of `child_claim_list_mono_last`'s specializations, `k ≤ 16`. -/
-def mlNames : List String :=
-  ["child_claim_list_mono_last__L0", "child_claim_list_mono_last__L1",
-   "child_claim_list_mono_last__L2", "child_claim_list_mono_last__L3",
-   "child_claim_list_mono_last__L4", "child_claim_list_mono_last__L5",
-   "child_claim_list_mono_last__L6", "child_claim_list_mono_last__L7",
-   "child_claim_list_mono_last__L8", "child_claim_list_mono_last__L9",
-   "child_claim_list_mono_last__L10", "child_claim_list_mono_last__L11",
-   "child_claim_list_mono_last__L12", "child_claim_list_mono_last__L13",
-   "child_claim_list_mono_last__L14", "child_claim_list_mono_last__L15",
-   "child_claim_list_mono_last__L16"]
+def mlNames : List FnId :=
+  [fn_idx% «child_claim_list_mono_last__L0», fn_idx% «child_claim_list_mono_last__L1»,
+   fn_idx% «child_claim_list_mono_last__L2», fn_idx% «child_claim_list_mono_last__L3»,
+   fn_idx% «child_claim_list_mono_last__L4», fn_idx% «child_claim_list_mono_last__L5»,
+   fn_idx% «child_claim_list_mono_last__L6», fn_idx% «child_claim_list_mono_last__L7»,
+   fn_idx% «child_claim_list_mono_last__L8», fn_idx% «child_claim_list_mono_last__L9»,
+   fn_idx% «child_claim_list_mono_last__L10», fn_idx% «child_claim_list_mono_last__L11»,
+   fn_idx% «child_claim_list_mono_last__L12», fn_idx% «child_claim_list_mono_last__L13»,
+   fn_idx% «child_claim_list_mono_last__L14», fn_idx% «child_claim_list_mono_last__L15»,
+   fn_idx% «child_claim_list_mono_last__L16»]
 
 /-- The state cells `child_claim_list_mono_last__L{k}` loads. -/
 def mlSt (k : ℕ) : List V := anySt (if k = 0 then 4 else 10 * k + 10)

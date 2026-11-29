@@ -40,35 +40,35 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 @[expose] public section
 
 /-- The loop helper's template at the shape's base. -/
-def oqLoopT (s : Oq) (loop : String) : List Stmt :=
+def oqLoopT (s : Oq) (loop : FnId) : List Stmt :=
   match s.base with
   | 0 => oqLoop0T s loop
   | _ => oqLoop1T s loop
 
-theorem oqLoopT_zero {s : Oq} (h : s.base = 0) (loop : String) :
+theorem oqLoopT_zero {s : Oq} (h : s.base = 0) (loop : FnId) :
     oqLoopT s loop = oqLoop0T s loop := by
   unfold oqLoopT; rw [h]; rfl
 
-theorem oqLoopT_one {s : Oq} (h : s.base = 1) (loop : String) :
+theorem oqLoopT_one {s : Oq} (h : s.base = 1) (loop : FnId) :
     oqLoopT s loop = oqLoop1T s loop := by
   unfold oqLoopT; rw [h]; rfl
 
 /-- **Entry `p`'s functions**: the function and loop helper with the templates' parameters and
 bodies. -/
-def OqFns (p : String × String × OqShape) : Prop :=
+def OqFns (p : FnId × FnId × OqShape) : Prop :=
   ∃ fm fl : Fn, coreProgram.find? p.1 = some fm ∧ fm.params = oqMainParams ∧
     fm.body = oqMainT p.2.2.oq p.2.1 ∧
     coreProgram.find? p.2.1 = some fl ∧ fl.params = oqLoopParams ∧ fl.body = oqLoopT p.2.2.oq p.2.1
 
 /-- **Entry `p`'s shape facts.** -/
-def OqSide (p : String × String × OqShape) : Prop :=
+def OqSide (p : FnId × FnId × OqShape) : Prop :=
   p.2.2.oq.RowShape ∧ p.2.2.oq.FinOk ∧ (p.2.2.base = 0 ∨ p.2.2.base = 1 ∧ p.2.2.final = 0)
 
-instance (p : String × String × OqShape) : Decidable (OqSide p) := by
+instance (p : FnId × FnId × OqShape) : Decidable (OqSide p) := by
   unfold OqSide; infer_instance
 
 /-- No entry: `getD`'s fallback. -/
-def oqNone : String × String × OqShape := ("", "", ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, []⟩)
+def oqNone : FnId × FnId × OqShape := (0, 0, ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, []⟩)
 
 set_option maxRecDepth 100000 in
 /-- **Every entry has its shape facts**, by the kernel. -/

@@ -33,7 +33,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest.B1
 /-- `verify_bus_gkr_loop0`'s atoms. -/
 def l8A : List Stmt := l8Body.take 9
 
-theorem l8Body_eq : l8Body = l8A ⧺ [.callIf (.n (val% «verify_bus_gkr_loop0» "s2#2")) name% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr_loop0» "s2#4"), .n (val% «verify_bus_gkr_loop0» "bound"),
+theorem l8Body_eq : l8Body = l8A ⧺ [.callIf (.n (val% «verify_bus_gkr_loop0» "s2#2")) fn_idx% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr_loop0» "s2#4"), .n (val% «verify_bus_gkr_loop0» "bound"),
     .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")], .ret []] :=
   rfl
 
@@ -46,14 +46,14 @@ set_option maxRecDepth 10000 in
 /-- **`verify_bus_gkr_loop0`, completely.** -/
 theorem l8_complete {rd : Reader} {zeta row : E} {m : ℕ} (hm : 0 < m) (hmb : m < 2 ^ 62)
     {pt : List E} (hl : pt.length = m) (hr : ReadsAt rd row pt) (hz : ReadsAt rd zeta pt) :
-    coreProgram.Rel rd name% «verify_bus_gkr_loop0» [1, gen ^ m, zeta, row] [] := by
+    coreProgram.Rel rd fn_idx% «verify_bus_gkr_loop0» [1, gen ^ m, zeta, row] [] := by
   obtain ⟨fn, hf, hp, hb⟩ := l8Found
   rw [l8Body_eq] at hb
-  have hstep : ∀ d x, coreProgram.relN rd (d + 1) name% «verify_bus_gkr_loop0» (x :: [gen ^ m,
+  have hstep : ∀ d x, coreProgram.relN rd (d + 1) fn_idx% «verify_bus_gkr_loop0» (x :: [gen ^ m,
       zeta, row]) [] ↔
       AtomsBody rd fn.params l8A (x :: [gen ^ m, zeta, row]) ∧ IsInK (x * gen + gen ^ m) ∧
         (x * gen + gen ^ m ≠ 0 →
-          coreProgram.relN rd d name% «verify_bus_gkr_loop0» (x * gen :: [gen ^ m, zeta,
+          coreProgram.relN rd d fn_idx% «verify_bus_gkr_loop0» (x * gen :: [gen ^ m, zeta,
               row]) []) := by
     intro d x
     refine loop_step_atoms hf hb l8A_atoms (fun σ hpar hall => ?_) d

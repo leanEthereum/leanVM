@@ -30,14 +30,14 @@ def endVal (σ : Val) (fn : Fn) : Option ℕ → E
     | _ :: p1 :: _ => σ p1
     | _ => 0
 
-/-- **A loop helper's path at its tail** `callIf c fn.name (i' :: prest)`: its events those of its body without the
+/-- **A loop helper's path at its tail** `callIf c fn.id (i' :: prest)`: its events those of its body without the
 tail, the tail's guard, then its tail call, entered unless the next counter meets the end. -/
 theorem loop_tail {rd : Reader} {σ : Val} {fn : Fn} {e : Option ℕ} (hs : loopShape fn e = some (loopBody fn))
     {p0 c i' : V} {prest : List V} (hps : fn.params = p0 :: prest)
-    (hb : fn.body = loopBody fn ++ [Stmt.callIf c fn.name (i' :: prest), Stmt.ret []]) {es : List Ev} {vs : List V}
+    (hb : fn.body = loopBody fn ++ [Stmt.callIf c fn.id (i' :: prest), Stmt.ret []]) {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) (hh : HoldsAll rd σ es) :
     vs = [] ∧ ∃ es1, walk σ (loopBody fn) = .fall es1 ∧
-      es = es1 ++ [.inK c, if σ c = 0 then .skip fn.name (i' :: prest) else .call fn.name (i' :: prest) []] ∧
+      es = es1 ++ [.inK c, if σ c = 0 then .skip fn.id (i' :: prest) else .call fn.id (i' :: prest) []] ∧
       σ i' = σ p0 * ofK (addressOfIndex 1) ∧ σ c = σ p0 * ofK (addressOfIndex 1) + endVal σ fn e := by
   obtain ⟨c', i'', p0', prest', hps', hb', hnr, hst, x, y, hd, hxy⟩ := loopShape_spec hs
   rw [hps] at hps'
@@ -49,7 +49,7 @@ theorem loop_tail {rd : Reader} {σ : Val} {fn : Fn} {e : Option ℕ} (hs : loop
   rcases walk_noRet (σ := σ) (loopBody fn) hnr with ⟨es1, h1⟩ | h1
   · rw [h1] at hw
     simp only [walk, walk1, Out.seq, Out.pre, List.append_nil] at hw
-    have hes : es = es1 ++ [.inK c, if σ c = 0 then .skip fn.name (i' :: prest) else .call fn.name (i' :: prest) []] := by
+    have hes : es = es1 ++ [.inK c, if σ c = 0 then .skip fn.id (i' :: prest) else .call fn.id (i' :: prest) []] := by
       cases hw; simp
     have hvs : vs = [] := by cases hw; rfl
     have hh1 : HoldsAll rd σ es1 := fun ev hev ↦ hh ev (by rw [hes]; exact List.mem_append_left _ hev)
@@ -76,7 +76,7 @@ then its tail call, entered unless the next counter meets the end. -/
 theorem loop_path {rd : Reader} {σ : Val} {fn : Fn} {e : Option ℕ} (hs : loopShape fn e = some (loopBody fn))
     {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : HoldsAll rd σ es) :
     ∃ p0 prest c i' es1, fn.params = p0 :: prest ∧ walk σ (loopBody fn) = .fall es1 ∧
-      es = es1 ++ [.inK c, if σ c = 0 then .skip fn.name (i' :: prest) else .call fn.name (i' :: prest) []] ∧
+      es = es1 ++ [.inK c, if σ c = 0 then .skip fn.id (i' :: prest) else .call fn.id (i' :: prest) []] ∧
       σ i' = σ p0 * ofK (addressOfIndex 1) ∧ σ c = σ p0 * ofK (addressOfIndex 1) + endVal σ fn e := by
   obtain ⟨c, i', p0, prest, hps, hb, -⟩ := loopShape_spec hs
   obtain ⟨-, es1, h1, hes, hi, hc⟩ := loop_tail hs hps hb hw hh
