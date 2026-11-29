@@ -1,7 +1,6 @@
 module
 
 public import LeanVM.Ram.Steps
-public import LeanVM.Ram.Price
 
 /-!
 # The compiler to the RAM
@@ -15,8 +14,7 @@ into a fresh slot; then the node's own code reads its children's operands (`fetc
 `load` at `fp + off`, a constant's `const`) and writes its value to its destination (`putI`).
 * a primitive: its operands into `rA`, `rB`, `rG`, then one `op` (`bitwiseOr`, `modulo`: three;
   `equal`, `lessThan`: the comparison plus `tagBase`, a boolean's record), or for the arrays a
-  header and pointer loops (`copyLoopI`) writing a new record at `rHP` (`primBodyI`), or for
-  the dictionary a `load` or `store` at `(k + 1) <<< 64A`, above the heap (`Ram/Runs.lean`);
+  header and pointer loops (`copyLoopI`) writing a new record at `rHP` (`primBodyI`);
 * a constructor with fields, a closure: their record at `rHP` (`ctorI`, `closureI`), which then
   moves past it;
 * `field i`: a `load` at the record's pointer plus `1 + i`;
@@ -329,7 +327,7 @@ def primBodyLen : PrimitiveOperation → ℕ
   | .bitwiseAnd | .bitwiseXor | .shiftLeft | .shiftRight | .add | .truncatedSubtract
   | .multiply | .divide | .carrylessMultiply | .arraySize => 3
   | .bitwiseOr | .modulo | .lessThan => 5
-  | .equal | .dictGet | .dictSet => 6
+  | .equal => 6
   | .arrayGet | .arrayReplicate => 13
   | .arraySet => 40
   | .arrayPush | .arrayOfList | .arrayToList => 20
@@ -458,11 +456,6 @@ def primBodyI (L : Layout) (o : PrimitiveOperation) (p : ℕ) (dest : Dest) : Li
     fwdI L rHP 1 rV ++ fwdI L rHP 2 rP ++
     [.op .add rP rHP rZero, .op .add rHP rHP (L.poolBase + 3), .op .lessThan rC rB rS] ++
     jnzI rC (p + 6) ++ putI L dest rP
-  | .dictGet =>
-    [.op .add rT rA rOne, .const rC (64 * A), .op .shiftLeft rT rT rC, .load rV rT] ++ putI L dest rV
-  | .dictSet =>
-    [.op .add rT rA rOne, .const rC (64 * A), .op .shiftLeft rT rT rC, .store rT rB] ++
-      putI L dest rZero
 
 /-- A primitive's own code at `p`: its operands fetched, then its body. -/
 def primI (L : Layout) (o : PrimitiveOperation) (os : List Operand) (p : ℕ) (dest : Dest) :

@@ -100,7 +100,6 @@ def primBodySize : PrimitiveOperation → ℕ
   | .arrayToList => 44
   | .arrayAppend => 69
   | .arrayExtract => 63
-  | .dictGet | .dictSet => 10
 
 mutual
 /-- The size of a term's code into `rRes` (`res`) or a slot (`size_compileTerm`), `ks` the
@@ -225,7 +224,7 @@ local macro "size_simp" : tactic => `(tactic| (simp (config := { failIfUnchanged
   size_nil, Instruction.numbers, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
   List.cons_append, List.nil_append, rZero, rOne, rHP, rFP, rRes, rT, rA, rB, rC, rP, rV, rS, rD,
   rE, rM, rG, limbs_eq_one, addrI, fetchI, putI, fwdI, jmpI, jnzI, copyI, copyLoopI, callCoreI,
-  opSize, putSize, Dest.isRes, A] <;> try omega))
+  opSize, putSize, Dest.isRes] <;> try omega))
 
 /-- The operands' slots are at most `B`. -/
 def SlotsLe (B : ℕ) (ops : List Operand) : Prop := ∀ off, Operand.slot off ∈ ops → off ≤ B

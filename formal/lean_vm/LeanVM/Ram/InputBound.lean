@@ -1,7 +1,6 @@
 module
 
 public import Statement.CostMachine
-import LeanVM.Facts.Encode
 import LeanVM.Protocol.Verifier.Cost
 import LeanVM.Wire.Honest
 
@@ -269,8 +268,7 @@ theorem encode_list_length_le {α : Type} [Encode α] (l : List α) (c : ℕ)
   omega
 
 theorem encode_instruction_length_le (i : LeanIsaInstruction) : (encode i).length ≤ 12 := by
-  cases i <;> simp [Machine.encode_E, Machine.encode_fun, Machine.encode_derefMode,
-    Machine.encode_keccakOutputCells]
+  cases i <;> simp [encode] <;> (rename_i x; cases x <;> simp)
 
 theorem encode_program_length_le (program : LeanIsaProgram) :
     (encode program).length ≤ 1 + 12 * 2 ^ 30 := by

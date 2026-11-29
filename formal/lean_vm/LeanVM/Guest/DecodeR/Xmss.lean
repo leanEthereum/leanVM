@@ -1,0 +1,89 @@
+module
+
+public import LeanVM.Guest.DecodeR.Cells
+
+/-!
+# leanXMSS's signature, off the sites
+
+`xmssSigR T lanes d L fo` reads the leanXMSS signature `main_loop2`'s iteration checks off its
+frame `fo`, the dictionary `d` an argument: the windows', randomizers' and digits' words, then each
+chain's start at the arm its group's digit takes (`xmssStartCells`), each level's sibling (one
+cell at every arm), at the sites' cells (`Sites/Inventory.lean`). **`xmssSigR_eq`**: it is
+`Fast.xmssSigOfN` of the frame map's frame.
+-/
+
+namespace LeanVM.Guest.DecodeR
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
+open LeanVM.Ram LeanVM.Guest.B1.Sig
+
+@[expose] public section
+
+variable {κ : ℕ}
+
+/-- Chain `q % 58`'s start in layer `q / 58`, at the arm its group's digit takes (`ks`: the
+digits' exponents, `15` a layer). -/
+def xmssStartCells (T : CellTabs) (ks : List ℕ) : List ℕ :=
+  (List.range 116).map fun q ↦ siteAt T.xmssStarts (q * 256 + ks.getD (q / 58 * 15 + q % 58 / 4) 0)
+
+/-- **leanXMSS's signature, off `main_loop2`'s frame `fo`** (`xmssSigOfN`). -/
+def xmssSigR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    LeanXmss.Signature :=
+  let kw := (fwList d L fo (siteList T.xmssWins)).map (logGTWith lanes · 256)
+  let rhos := (fwList d L fo (siteList T.xmssRhos)).toArray
+  let ks := (fwList d L fo (siteList T.xmssDigits)).map (logGTWith lanes · 256)
+  let starts := (fwList d L fo (xmssStartCells T ks)).toArray
+  let sibs := (fwList d L fo (siteList T.xmssSibs)).toArray
+  ⟨⟨lxLeafOf kw, lxLeafOf_lt kw⟩, fun lay ↦ ⟨xv (rhos.getD lay.val 0),
+    fun i ↦ xv (starts.getD (58 * lay.val + i.val) 0),
+    fun l ↦ xv (sibs.getD (16 * lay.val + l.val) 0)⟩⟩
+
+/-! ## The reader is `xmssSigOfN` -/
+
+/-- **Off the frame map's frame, the reader is `xmssSigOfN`.** -/
+theorem xmssSigR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
+    xmssSigR cellTabs gLanes d L (frR d (fn_idx% main_loop2) args []) =
+      xmssSigOfN (framesR d L (fn_idx% main_loop2) args []) := by
+  generalize hσ' : framesR d L (fn_idx% main_loop2) args [] = σ
+  generalize hfo : frR d (fn_idx% main_loop2) args [] = fo
+  have hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf (fn_idx% main_loop2) v) := fun v ↦ by
+    rw [← hσ', ← hfo, framesR_n, canon_xmss]
+  have hkw : (fwList d L fo (siteList cellTabs.xmssWins)).map (logGTWith gLanes · 256) =
+      (List.range 4).map fun w ↦ logGTWith gLanes (σ (.n (71 + w))) 256 := by
+    simp only [xmssWins_list, fwList_map, List.map_map, Function.comp_def, hσ]
+  have hks : (fwList d L fo (siteList cellTabs.xmssDigits)).map (logGTWith gLanes · 256) =
+      (List.range 30).map fun k ↦
+        logGTWith gLanes (σ (.n (lxDigitBase (k / 15) + k % 15))) 256 := by
+    simp only [xmssDigits_list, fwList_map, List.map_map, Function.comp_def, hσ]
+  have hk256 : ∀ x : E, logGTWith gLanes x 256 < 256 := fun x ↦ logGTWith_lt _ x (by norm_num)
+  unfold xmssSigR xmssSigOfN xmssSigOfA
+  simp only [hkw]
+  rw [LeanXmss.Signature.mk.injEq]
+  refine ⟨rfl, funext fun lay ↦ ?_⟩
+  have hl : lay.val < 2 := lay.isLt
+  unfold xPartA
+  rw [LeanXmss.LayerSignature.mk.injEq]
+  refine ⟨?_, funext fun i ↦ ?_, funext fun l ↦ ?_⟩
+  · rw [xmssRhos_list, fwList_map, getD_toArray_map_range _ _ hl, hσ]
+  · have hi : i.val < 58 := i.isLt
+    rw [hks, xmssStartCells, fwList_map, getD_toArray_map_range _ _ (by omega),
+      show (58 * lay.val + i.val) / 58 * 15 + (58 * lay.val + i.val) % 58 / 4 =
+        lay.val * 15 + i.val / 4 by omega,
+      getD_map_range _ _ (by omega), show (lay.val * 15 + i.val / 4) / 15 = lay.val by omega,
+      show (lay.val * 15 + i.val / 4) % 15 = i.val / 4 by omega,
+      show 58 * lay.val + i.val = lay.val * 58 + i.val by omega,
+      xmssStarts_at hl hi (hk256 _)]
+    unfold lxChainCell lxArmsTaken
+    rw [lxGroupTab_eq, offAtA_tabA, getD_map_range _ _ (by omega)]
+    simp only [xmssTabs, hσ]
+  · have hl16 : l.val < 16 := l.isLt
+    have hw : 2 * lay.val + l.val / 8 < 4 := by omega
+    rw [xmssSibs_list (hk256 (σ (.n (71 + (2 * lay.val + l.val / 8))))), fwList_map,
+      getD_toArray_map_range _ _ (by omega), getD_map_range _ _ hw,
+      show (16 * lay.val + l.val) / 8 = 2 * lay.val + l.val / 8 by omega,
+      show (16 * lay.val + l.val) % 8 = l.val % 8 by omega]
+    simp only [xmssTabs, hσ]
+
+end
+
+end LeanVM.Guest.DecodeR

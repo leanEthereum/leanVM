@@ -15,6 +15,9 @@ skeleton's replay reading them (`seedD`, `skelReplayD`), the transcript's preima
 descent with erasure decoding (`descendTraceF erasureDec`), and the candidate run on the address
 tables `tagMem`, `tagCode` (`candidateD`). The sizes' and the body's decoders are `extractL`'s.
 
+`extractFD` runs it from a given dictionary and returns the one it leaves (what the RAM's entry
+compiles, `Ram/Extractor/CompiledEntry.lean`); `extractF` is it from `Dict.empty`.
+
 **`extractF_eq`**: `extractF = extractL`, unconditionally. The descent's equality needs an
 admissible shape (`descTraceF_eq`), which the sizes' check gives wherever the descent runs
 (`admissible_of_decSizesL`); every table starts empty (`Dict.empty`, then `Keeps`).
@@ -48,30 +51,37 @@ def finishF (prog : LeanIsaProgram) (input : PublicInput)
     | none => (d, none)
   else (d, none)
 
-/-- **The agreement-set extractor, fast form.** -/
-def extractF (prog : LeanIsaProgram) (input : PublicInput)
+/-- **The agreement-set extractor, fast form**, its tables in `d`: the dictionary it leaves, the
+execution. -/
+def extractFD (d : Dict) (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
-    Option (Execution prog) :=
+    Dict × Option (Execution prog) :=
   let ht := hatTable
   let dc := derivConsts
   let kc := KConsts.std
-  let d := fwdIndexD qs Dict.empty
+  let d := fwdIndexD qs d
   let bc := bytecodeWordsF prog
   match seedD d bc (publicInputDigest input) with
-  | none => none
+  | none => (d, none)
   | some seed =>
     match skelReplayD d skSizes (startState π seed) with
-    | none => none
+    | none => (d, none)
     | some r₁ =>
       match decSizesL bc r₁.1 with
-      | none => none
+      | none => (d, none)
       | some a =>
         match skelReplayD d (skBodyL a.1 a.2) r₁.2 with
-        | none => none
+        | none => (d, none)
         | some r₂ =>
           match decBodyL a.1 a.2 r₂.1 with
-          | none => none
-          | some tr => (finishF prog input qs ht dc kc d a.1 a.2 tr r₂.2.roots).2
+          | none => (d, none)
+          | some tr => finishF prog input qs ht dc kc d a.1 a.2 tr r₂.2.roots
+
+/-- **The agreement-set extractor, fast form**, from the empty dictionary. -/
+def extractF (prog : LeanIsaProgram) (input : PublicInput)
+    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
+    Option (Execution prog) :=
+  (extractFD Dict.empty prog input qs π).2
 
 /-- The sizes' check admits only admissible shapes. -/
 theorem admissible_of_decSizesL {bc : List K} {h : List EvP} {a : LayoutLite × ℕ}
@@ -118,7 +128,7 @@ theorem extractF_eq (prog : LeanIsaProgram) (input : PublicInput)
     fwdD_fwdIndexD qs fun _ ↦ rfl
   have hfr : ∀ t, 1 ≤ t → t ≤ 7 → Fresh (fwdIndexD qs Dict.empty) t := fun t h1 h7 ↦
     (keeps_fwdIndexD qs Dict.empty).fresh (by omega) (by simp [tagFwd]; omega) fun _ ↦ rfl
-  unfold extractF extractL
+  unfold extractF extractFD extractL
   simp only [← hF, ← seedD_eq, ← skelReplayD_eq, bytecodeWordsF_eq]
   cases seedD (fwdIndexD qs Dict.empty) (bytecodeWords prog) (publicInputDigest input) with
   | none => rfl

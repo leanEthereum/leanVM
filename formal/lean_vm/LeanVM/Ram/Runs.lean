@@ -22,6 +22,10 @@ dictionary (`RunsS`) also take it from `d` to `d'`.
 * `Runs`, `RunsList`, `RunsBody`, `RunsApp`: the same, whatever the dictionary holds, which they
   leave alone.
 
+Every run with code ends in a `RunPost` (its steps and price, the invariants, the frozen cells
+kept, the heap's growth, the dictionary), then the facts of its kind: where the code ends, the
+frame, the new frozen cells, the value.
+
 **The dictionary** (`Dict`) is the memory above the heap: key `k` at `dictAddr k = (k + 1) <<<
 (64·A)`, at least `heapCap`, `0` where never written (`DictOK`). Every other store is below
 `heapCap`, so every construct but `dictSet` keeps it. In the machine's values, a dictionary is a
@@ -96,12 +100,71 @@ def scalarResult : PrimitiveOperation → ℕ → ℕ → Option MachineValue
   | .carrylessMultiply, a, b => some (.nat (Protocol.Verifier.carryless a b))
   | _, _, _ => none
 
+
+/-! ## The end of a run -/
+
+/-- **The end of a run** from `s` to `s'` at price `c`, the frozen cells from `D` to `D'`: the
+program's steps, at most `c` spent, the input and output unchanged (`run`); the invariants, the
+heap below `heapCap` (`inv`); `D`'s cells frozen with their values (`ext`); the heap pointer grown
+by at most `(maxFrame + 2) · c` (`hp_le`, `hp_grow`); the dictionary `d'` in memory (`dict`). -/
+structure RunPost (P : MachineProgram) (s s' : State) (D D' : ℕ → Prop) (d' : Dict) (c : ℕ) :
+    Prop where
+  run : StepsWithin (compile P) s s' c
+  inv : Inv (layoutOf P) D' s' heapCap
+  ext : Extends D D' s.m s'.m
+  hp_le : s.m rHP ≤ s'.m rHP
+  hp_grow : s'.m rHP ≤ s.m rHP + ((layoutOf P).maxFrame + 2) * c
+  dict : DictOK s'.m d'
+
+/-- The heap's room for a price leaves room for a smaller one. -/
+theorem room_mono {h W c c' H : ℕ} (hc : c ≤ c') (hH : h + W * c' ≤ H) : h + W * c ≤ H :=
+  Nat.le_trans (Nat.add_le_add_left (Nat.mul_le_mul_left W hc) h) hH
+
+namespace RunPost
+
+variable {P : MachineProgram} {s s₁ s₂ : State} {D D₁ D₂ : ℕ → Prop} {d₁ d₂ : Dict} {c e : ℕ}
+
+theorem mono (h : RunPost P s s₁ D D₁ d₁ c) (hc : c ≤ e) : RunPost P s s₁ D D₁ d₁ e :=
+  { h with
+    run := h.run.mono hc
+    hp_grow := h.hp_grow.trans (Nat.add_le_add_left (Nat.mul_le_mul_left _ hc) _) }
+
+theorem trans (h₁ : RunPost P s s₁ D D₁ d₁ c) (h₂ : RunPost P s₁ s₂ D₁ D₂ d₂ e) :
+    RunPost P s s₂ D D₂ d₂ (c + e) where
+  run := h₁.run.trans h₂.run
+  inv := h₂.inv
+  ext x hx := ⟨(h₂.ext x (h₁.ext x hx).1).1, (h₂.ext x (h₁.ext x hx).1).2.trans (h₁.ext x hx).2⟩
+  hp_le := h₁.hp_le.trans h₂.hp_le
+  hp_grow := by have := h₁.hp_grow; have := h₂.hp_grow; rw [Nat.mul_add]; omega
+  dict := h₂.dict
+
+/-- No step. -/
+theorem refl (hI : Inv (layoutOf P) D s heapCap) (hd : DictOK s.m d₁) : RunPost P s s D D d₁ 0 :=
+  ⟨.refl _ s, hI, fun _ hx ↦ ⟨hx, rfl⟩, le_rfl, Nat.le_add_right _ _, hd⟩
+
+/-- A run that leaves the heap pointer where it was. -/
+theorem keep (h : StepsWithin (compile P) s s₁ c) (hI : Inv (layoutOf P) D₁ s₁ heapCap)
+    (he : Extends D D₁ s.m s₁.m) (hp : s₁.m rHP = s.m rHP) (hd : DictOK s₁.m d₁) :
+    RunPost P s s₁ D D₁ d₁ c :=
+  ⟨h, hI, he, hp.ge, hp ▸ Nat.le_add_right _ _, hd⟩
+
+/-- The heap's room left after a run at price `c`, for the rest `e` of a price `x`. -/
+theorem room (h : RunPost P s s₁ D D₁ d₁ c) {e x : ℕ}
+    (hH : s.m rHP + ((layoutOf P).maxFrame + 2) * x ≤ heapCap) (hx : c + e ≤ x) :
+    s₁.m rHP + ((layoutOf P).maxFrame + 2) * e ≤ heapCap := by
+  have := h.hp_grow
+  have := Nat.mul_le_mul_left ((layoutOf P).maxFrame + 2) hx
+  rw [Nat.mul_add] at this
+  omega
+
+end RunPost
+
 /-! ## The judgments -/
 
 /-- **A term's code runs**: from any state where the invariants hold, the environment `env` in
-its operands and the dictionary `d` in memory, `t`'s code ends past itself with `v` in its
-destination and `d'` in memory, at most `c` spent, the heap grown by at most `(maxFrame + 2) · c`,
-new frozen cells only in its own slots, its destination and the new heap (`Footprint`). -/
+its operands and the dictionary `d` in memory, `t`'s code ends past itself (`RunPost`: at most `c`
+spent, `d'` in memory), new frozen cells only in its own slots, its destination and the new heap
+(`Footprint`), `v` in its destination. -/
 def RunsCode (P : MachineProgram) (env : List MachineValue) (d : Dict) (t : Term)
     (v : MachineValue) (d' : Dict) (c : ℕ) : Prop :=
   ∀ ⦃ops : List Operand⦄ ⦃next pc : ℕ⦄ ⦃dest : Dest⦄ ⦃s : State⦄ ⦃D : ℕ → Prop⦄ ⦃f fp : ℕ⦄,
@@ -111,11 +174,8 @@ def RunsCode (P : MachineProgram) (env : List MachineValue) (d : Dict) (t : Term
     Inv L D s heapCap → FrameInv L D s f fp next → EnvOK L D s.m fp ops env →
     (∀ off, Operand.slot off ∈ ops → off < next) →
     DestFree D fp next dest → DictOK s.m d → s.m rHP + (L.maxFrame + 2) * c ≤ heapCap →
-    ∃ s' D', Steps (compile P) s s' ∧ s'.pc = pc + r.1.length ∧ Inv L D' s' heapCap ∧
-      FrameInv L D' s' f fp r.2 ∧ Extends D D' s.m s'.m ∧
-      Footprint D D' fp next r.2 dest (s.m rHP) ∧ DestHolds L D' s'.m fp dest v ∧
-      s.m rHP ≤ s'.m rHP ∧ s'.m rHP ≤ s.m rHP + (L.maxFrame + 2) * c ∧ DictOK s'.m d' ∧
-      s'.cost ≤ s.cost + c ∧ s'.input = s.input ∧ s'.output = s.output
+    ∃ s' D', RunPost P s s' D D' d' c ∧ s'.pc = pc + r.1.length ∧ FrameInv L D' s' f fp r.2 ∧
+      Footprint D D' fp next r.2 dest (s.m rHP) ∧ DestHolds L D' s'.m fp dest v
 
 /-- **A run** of `t` in `env` to `v` at price `c`, taking the dictionary from `d` to `d'`: in a
 program the compilation covers, a leaf's operand holds `v` wherever the environment's do (the
@@ -145,12 +205,10 @@ def RunsListS (P : MachineProgram) (env : List MachineValue) (d : Dict) (ts : Li
     Inv L D s heapCap → FrameInv L D s f fp next → EnvOK L D s.m fp ops env →
     (∀ off, Operand.slot off ∈ ops → off < next) → DictOK s.m d →
     s.m rHP + (L.maxFrame + 2) * c ≤ heapCap →
-    ∃ s' D', Steps (compile P) s s' ∧ s'.pc = pc + r.1.length ∧ Inv L D' s' heapCap ∧
-      FrameInv L D' s' f fp r.2.2 ∧ Extends D D' s.m s'.m ∧
-      Footprint D D' fp next r.2.2 .res (s.m rHP) ∧ EnvOK L D' s'.m fp r.2.1 vs ∧
-      r.2.1.length = vs.length ∧ (∀ off, Operand.slot off ∈ r.2.1 → off < r.2.2) ∧
-      s.m rHP ≤ s'.m rHP ∧ s'.m rHP ≤ s.m rHP + (L.maxFrame + 2) * c ∧ DictOK s'.m d' ∧
-      s'.cost ≤ s.cost + c ∧ s'.input = s.input ∧ s'.output = s.output
+    ∃ s' D', RunPost P s s' D D' d' c ∧ s'.pc = pc + r.1.length ∧
+      FrameInv L D' s' f fp r.2.2 ∧ Footprint D D' fp next r.2.2 .res (s.m rHP) ∧
+      EnvOK L D' s'.m fp r.2.1 vs ∧ r.2.1.length = vs.length ∧
+      ∀ off, Operand.slot off ∈ r.2.1 → off < r.2.2
 
 /-- A run of terms that leaves the dictionary alone. -/
 def RunsList (P : MachineProgram) (env : List MachineValue) (ts : List Term)
@@ -158,8 +216,8 @@ def RunsList (P : MachineProgram) (env : List MachineValue) (ts : List Term)
   ∀ d, RunsListS P env d ts vs d c
 
 /-- **A call's run**: function `f` on `vs`, from its entry (the caller's sequence done,
-`CallFrame`) to its return, the caller's frame pointer back, `v` in `rRes`, new frozen cells only
-from the callee's frame on; its prologue and return included in `c`. -/
+`CallFrame`) to its return, the caller's frame pointer back, new frozen cells only from the
+callee's frame on, `v` in `rRes`; its prologue and return included in `c`. -/
 def RunsBodyS (P : MachineProgram) (f : ℕ) (d : Dict) (vs : List MachineValue) (v : MachineValue)
     (d' : Dict) (c : ℕ) : Prop :=
   RamSupported P = true →
@@ -167,11 +225,8 @@ def RunsBodyS (P : MachineProgram) (f : ℕ) (d : Dict) (vs : List MachineValue)
     let L := layoutOf P
     s.pc = L.entry f → Inv L D s heapCap → CallFrame L D s f vs callerFp ret → DictOK s.m d →
     s.m rHP + (L.maxFrame + 2) * c ≤ heapCap →
-    ∃ s' D', Steps (compile P) s s' ∧ s'.pc = ret ∧ s'.m rFP = callerFp ∧ Inv L D' s' heapCap ∧
-      Extends D D' s.m s'.m ∧ (∀ x, D' x → ¬ D x → s.m rFP ≤ x) ∧
-      ValRep L D' s'.m (s'.m rRes) v ∧ s.m rHP ≤ s'.m rHP ∧
-      s'.m rHP ≤ s.m rHP + (L.maxFrame + 2) * c ∧ DictOK s'.m d' ∧ s'.cost ≤ s.cost + c ∧
-      s'.input = s.input ∧ s'.output = s.output
+    ∃ s' D', RunPost P s s' D D' d' c ∧ s'.pc = ret ∧ s'.m rFP = callerFp ∧
+      (∀ x, D' x → ¬ D x → s.m rFP ≤ x) ∧ ValRep L D' s'.m (s'.m rRes) v
 
 /-- A call's run that leaves the dictionary alone. -/
 def RunsBody (P : MachineProgram) (f : ℕ) (vs : List MachineValue) (v : MachineValue) (c : ℕ) :
@@ -197,14 +252,10 @@ section Mono
 variable {P : MachineProgram} {env : List MachineValue} {d d' : Dict} {c c' : ℕ}
 
 theorem RunsCode.mono {t : Term} {v : MachineValue} (h : RunsCode P env d t v d' c)
-    (hc : c ≤ c') : RunsCode P env d t v d' c' := by
-  intro ops next pc dest s D f fp
-  dsimp only
-  intro hcode hpc hle hI hF hE hops hdf hd hH
-  have hW := Nat.mul_le_mul_left ((layoutOf P).maxFrame + 2) hc
-  obtain ⟨s', D', hs, hpc', hI', hF', hE', hfp, hdh, hhp, hhp', hd', hcost, hin, hout⟩ :=
-    h hcode hpc hle hI hF hE hops hdf hd (by omega)
-  exact ⟨s', D', hs, hpc', hI', hF', hE', hfp, hdh, hhp, by omega, hd', by omega, hin, hout⟩
+    (hc : c ≤ c') : RunsCode P env d t v d' c' :=
+  fun _ _ _ _ _ _ _ _ hcode hpc hle hI hF hE hops hdf hd hH ↦
+    (h hcode hpc hle hI hF hE hops hdf hd (room_mono hc hH)).imp fun _ ↦
+      .imp fun _ h ↦ ⟨h.1.mono hc, h.2⟩
 
 theorem RunsS.mono {t : Term} {v : MachineValue} (h : RunsS P env d t v d' c) (hc : c ≤ c') :
     RunsS P env d t v d' c' := fun hP hin ↦
@@ -214,28 +265,18 @@ theorem Runs.mono {t : Term} {v : MachineValue} (h : Runs P env t v c) (hc : c �
     Runs P env t v c' := fun d ↦ (h d).mono hc
 
 theorem RunsListS.mono {ts : List Term} {vs : List MachineValue}
-    (h : RunsListS P env d ts vs d' c) (hc : c ≤ c') : RunsListS P env d ts vs d' c' := by
-  intro hP hin ops next pc s D f fp
-  dsimp only
-  intro hcode hpc hle hI hF hE hops hd hH
-  have hW := Nat.mul_le_mul_left ((layoutOf P).maxFrame + 2) hc
-  obtain ⟨s', D', hs, hpc', hI', hF', hE', hfp, hEnv, hlen, hsl, hhp, hhp', hd', hcost, hin',
-    hout⟩ := h hP hin hcode hpc hle hI hF hE hops hd (by omega)
-  exact ⟨s', D', hs, hpc', hI', hF', hE', hfp, hEnv, hlen, hsl, hhp, by omega, hd', by omega,
-    hin', hout⟩
+    (h : RunsListS P env d ts vs d' c) (hc : c ≤ c') : RunsListS P env d ts vs d' c' :=
+  fun hP hin _ _ _ _ _ _ _ hcode hpc hle hI hF hE hops hd hH ↦
+    (h hP hin hcode hpc hle hI hF hE hops hd (room_mono hc hH)).imp fun _ ↦
+      .imp fun _ h ↦ ⟨h.1.mono hc, h.2⟩
 
 theorem RunsList.mono {ts : List Term} {vs : List MachineValue} (h : RunsList P env ts vs c)
     (hc : c ≤ c') : RunsList P env ts vs c' := fun d ↦ (h d).mono hc
 
 theorem RunsBodyS.mono {f : ℕ} {vs : List MachineValue} {v : MachineValue}
-    (h : RunsBodyS P f d vs v d' c) (hc : c ≤ c') : RunsBodyS P f d vs v d' c' := by
-  intro hP s D callerFp ret
-  dsimp only
-  intro hpc hI hCF hd hH
-  have hW := Nat.mul_le_mul_left ((layoutOf P).maxFrame + 2) hc
-  obtain ⟨s', D', hs, hpc', hfp, hI', hE', hnew, hv, hhp, hhp', hd', hcost, hin, hout⟩ :=
-    h hP hpc hI hCF hd (by omega)
-  exact ⟨s', D', hs, hpc', hfp, hI', hE', hnew, hv, hhp, by omega, hd', by omega, hin, hout⟩
+    (h : RunsBodyS P f d vs v d' c) (hc : c ≤ c') : RunsBodyS P f d vs v d' c' :=
+  fun hP _ _ _ _ hpc hI hCF hd hH ↦
+    (h hP hpc hI hCF hd (room_mono hc hH)).imp fun _ ↦ .imp fun _ h ↦ ⟨h.1.mono hc, h.2⟩
 
 theorem RunsBody.mono {f : ℕ} {vs : List MachineValue} {v : MachineValue}
     (h : RunsBody P f vs v c) (hc : c ≤ c') : RunsBody P f vs v c' := fun d ↦ (h d).mono hc
@@ -265,6 +306,7 @@ theorem RunsBody.of_eq {f : ℕ} {vs : List MachineValue} {v : MachineValue}
     (h : RunsBody P f vs v c) (hc : c = c') : RunsBody P f vs v c' := hc ▸ h
 
 end Mono
+
 
 /-! ## Specs by strong induction
 

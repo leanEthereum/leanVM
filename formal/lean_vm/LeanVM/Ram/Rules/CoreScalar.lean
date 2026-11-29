@@ -1,13 +1,11 @@
 module
 
-public import LeanVM.Ram.Rules.CoreData
 public import LeanVM.Ram.Rules.Prim
 
 /-!
 # Core rules: the scalar primitives
 
-Today's `sim_primitive` on the scalars (`Ram/SimPrim.lean`, `Ram/SimPrim/Scalar.lean`), over the
-new judgment: both operands fetched, the operation's code (`primBodyI`), the result put, at
+`RunsS.op`: both operands fetched, the operation's code (`primBodyI`), the result put, at
 `Price.op o a b`. One RAM operation for `and`, `xor`, the shifts, `+`, `−`, `·`, `/` and the
 carry-less product, three for `or` and `%`; a comparison then the tag record's address for `=`
 and `<`, at one limb each since the tag records are below `2^64` (`tagBase_lt`).

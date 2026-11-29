@@ -15,13 +15,14 @@ public meta import LeanVM.Ram.Rules.Data
 /-!
 # The compiler to the RAM's judgments
 
-`ram_compile` is `cost_compile` (`Cost/Compiler.lean`) over the RAM's judgments (`Ram/Runs.lean`)
-and rules (`LeanVM.Ram.Rule`, the core rules of `Ram/Rules/Core*.lean`). `translate` takes a Lean
+`ram_compile` compiles Lean definitions to the RAM's judgments (`Ram/Runs.lean`) by its rules
+(`LeanVM.Ram.Rule`, from the core rules of `Ram/Rules/Core*.lean`). `translate` takes a Lean
 expression `e` (its free variables bound in the machine's environment) and returns code `t`, a
 price `c` (a Lean expression of `ℕ` in the same variables, a sum of named `Price`s) and a proof of
-`Runs P env t (encodeValue e) c`, as `cost_compile`'s does. Per compiled function `f` it emits:
+`Runs P env t (encodeValue e) c`. Per compiled function `f` it emits:
 
-* `f.costBody`, `f.costIdx`, `f.costDeps`, as `cost_compile`;
+* `f.costBody` (the code), `f.costIdx` (its index in the program), `f.costDeps` (the bodies its
+  spec needs, by index);
 * `f.price`, a Lean function of `f`'s arguments: the price folded (`foldPrice`), a function
   argument `g` followed by its price `pg`. A recursive `f`'s is `WellFounded.fix` on its measure,
   each recursive price guarded by the decrease (`if h : m y < m x then pr y h else 0`);
@@ -45,7 +46,9 @@ dictionary is stale once a run threaded it on: no rule applies to it, so a read,
 or a match of a stale dictionary, or a result holding one, does not compile. A dictionary is never
 captured by a closure.
 
-Nothing here is trusted: the kernel checks every proof the compiler builds.
+Around it: `ram_measure` (a recursion's measure), `ram_rewrite` (a definition compiled through an
+equal form), `ram_enc` (a type encoded by its constructors), `ram_given` (a function compiled by
+hand). Nothing here is trusted: the kernel checks every proof the compiler builds.
 -/
 
 namespace LeanVM.Ram.Compiler
@@ -53,6 +56,15 @@ namespace LeanVM.Ram.Compiler
 open LeanVM.Cost (MachineValue MachineProgram Term encodeValue)
 
 @[expose] public section
+
+/-- Both cases of a number leaving the same dictionary. -/
+theorem natCasesOn_self (n : ℕ) (d : Dict) :
+    Nat.casesOn (motive := fun _ ↦ Dict) n d (fun _ ↦ d) = d := by
+  cases n <;> rfl
+
+/-- Both branches of a dependent `if` leaving the same dictionary. -/
+theorem dite_self (p : Prop) [Decidable p] (d : Dict) : (if _ : p then d else d) = d := by
+  split <;> rfl
 
 /-- Sums nested to the left. -/
 theorem add_left_nest (a b c : ℕ) : a + (b + c) = a + b + c := (Nat.add_assoc a b c).symm
@@ -103,75 +115,87 @@ open LeanVM.Cost (MachineValue MachineProgram MachineEncoding Term Includes)
 
 initialize registerTraceClass `ram.compile
 
-/-- The rules, by the head constant of the Lean expressions they translate: `Cost/Compiler.lean`'s
-table in `LeanVM.Ram.Rule`. A rule not stated yet is skipped. -/
+/-- The rules (`LeanVM.Ram.Rule`), by the head constant of the Lean expressions they translate. -/
 def rules : List (Name × Name) := [
-  (``Option.none, `none), (``Option.some, `some), (``List.nil, `nil), (``List.cons, `cons),
-  (``Prod.mk, `pair), (``Prod.fst, `fst), (``Prod.snd, `snd),
-  (``Option.casesOn, `caseOption), (``List.casesOn, `caseList), (``Prod.casesOn, `casePair),
-  (``Nat.casesOn, `caseNat), (``ite, `ite), (``dite, `dite), (``cond, `cond),
-  (``Bool.or, `boolOr), (``Bool.and, `boolAnd), (``Bool.not, `boolNot),
-  (``HAdd.hAdd, `natAdd), (``HAdd.hAdd, `kAdd), (``HSub.hSub, `natSub), (``HMul.hMul, `natMul),
-  (``HMul.hMul, `kMul), (``HDiv.hDiv, `natDiv), (``HMod.hMod, `natMod),
-  (``Decidable.decide, `natLt), (``Decidable.decide, `natLe), (``Decidable.decide, `natEq),
-  (``Decidable.decide, `wordLt), (``Decidable.decide, `wordEq), (``Decidable.decide, `kEq),
-  (``Decidable.decide, `decideEqTrue), (``Decidable.decide, `uint8Eq),
-  (``Decidable.decide, `decideAnd), (``Decidable.decide, `decideOr),
-  (``Decidable.decide, `decideNot),
-  (``HXor.hXor, `wXor), (``HXor.hXor, `u8Xor), (``HAnd.hAnd, `wAnd), (``HAnd.hAnd, `u8And),
-  (``HAnd.hAnd, `natAnd), (``HOr.hOr, `natOr), (``HXor.hXor, `natXor), (``HOr.hOr, `wOr),
-  (``HOr.hOr, `u8Or), (``Complement.complement, `wNot), (``HShiftLeft.hShiftLeft, `wShl),
-  (``HShiftRight.hShiftRight, `wShr), (``HShiftRight.hShiftRight, `natShiftRight),
-  (``UInt64.toNat, `wToNat), (``Nat.toUInt64, `natToUInt64),
-  (``LeanVM.Parameters.K.lane, `kLane), (``UInt8.toUInt64, `u8ToUInt64),
-  (``UInt64.toUInt8, `u64ToUInt8), (``BEq.beq, `natBEq), (``BEq.beq, `wordBEq),
-  (``BEq.beq, `kBEq), (``Array.size, `arrSize), (``Array.replicate, `arrReplicate),
-  (``Array.toList, `arrToList), (``List.toArray, `listToArray), (``Array.getD, `arrGetD),
-  (``GetElem?.getElem?, `arrGetElem?), (``GetElem.getElem, `arrGetElem),
-  (``GetElem.getElem, `vecGetElem), (``Vector.get, `vecGet), (``Vector.toArray, `vecToArray),
-  (``CompPoly.Extension.Ext.coeff, `eLimb0), (``CompPoly.Extension.Ext.coeff, `eLimb1),
-  (``LeanVM.Parameters.E.ofLimbs, `eOfLimbs), (``Decidable.decide, `u8Lt),
-  (``LeanVM.Parameters.K.ofLane, `kOfLane), (``UInt8.toNat, `uint8ToNat),
-  (``UInt64.ofNat, `uint64OfNat), (``HShiftLeft.hShiftLeft, `natShiftLeft),
-  (``Vector.toList, `vecToList), (``Vector.mk, `vecMk), (``Subtype.val, `subtypeVal),
-  (``Subtype.mk, `subtypeMk), (``Array.mk, `arrayMk), (``Fin.val, `finVal), (``Fin.mk, `finMk),
-  (``HSub.hSub, `kSub), (``BitVec.ofFin, `bvOfFin), (``BitVec.toNat, `bvToNat),
-  (``BitVec.toFin, `bvToFin), (``BitVec.ofNat, `bvOfNat), (`LeanVM.Cost.depFin3, `depFin3),
+  (``Option.none, ``Rule.none), (``Option.some, ``Rule.some), (``List.nil, ``Rule.nil),
+  (``List.cons, ``Rule.cons), (``Prod.mk, ``Rule.pair), (``Prod.fst, ``Rule.fst),
+  (``Prod.snd, ``Rule.snd), (``Option.casesOn, ``Rule.caseOption),
+  (``List.casesOn, ``Rule.caseList), (``Prod.casesOn, ``Rule.casePair),
+  (``Nat.casesOn, ``Rule.caseNat), (``ite, ``Rule.ite), (``dite, ``Rule.dite),
+  (``cond, ``Rule.cond), (``Bool.or, ``Rule.boolOr), (``Bool.and, ``Rule.boolAnd),
+  (``Bool.not, ``Rule.boolNot), (``HAdd.hAdd, ``Rule.natAdd), (``HAdd.hAdd, ``Rule.kAdd),
+  (``HSub.hSub, ``Rule.natSub), (``HMul.hMul, ``Rule.natMul), (``HMul.hMul, ``Rule.kMul),
+  (``HDiv.hDiv, ``Rule.natDiv), (``HMod.hMod, ``Rule.natMod), (``Decidable.decide, ``Rule.natLt),
+  (``Decidable.decide, ``Rule.natLe), (``Decidable.decide, ``Rule.natEq),
+  (``Decidable.decide, ``Rule.wordLt), (``Decidable.decide, ``Rule.wordEq),
+  (``Decidable.decide, ``Rule.kEq), (``Decidable.decide, ``Rule.decideEqTrue),
+  (``Decidable.decide, ``Rule.uint8Eq), (``Decidable.decide, ``Rule.decideAnd),
+  (``Decidable.decide, ``Rule.decideOr), (``Decidable.decide, ``Rule.decideNot),
+  (``HXor.hXor, ``Rule.wXor), (``HXor.hXor, ``Rule.u8Xor), (``HAnd.hAnd, ``Rule.wAnd),
+  (``HAnd.hAnd, ``Rule.u8And), (``HAnd.hAnd, ``Rule.natAnd), (``HOr.hOr, ``Rule.natOr),
+  (``HXor.hXor, ``Rule.natXor), (``HOr.hOr, ``Rule.wOr), (``HOr.hOr, ``Rule.u8Or),
+  (``Complement.complement, ``Rule.wNot), (``HShiftLeft.hShiftLeft, ``Rule.wShl),
+  (``HShiftRight.hShiftRight, ``Rule.wShr), (``HShiftRight.hShiftRight, ``Rule.natShiftRight),
+  (``UInt64.toNat, ``Rule.wToNat), (``Nat.toUInt64, ``Rule.natToUInt64),
+  (``LeanVM.Parameters.K.lane, ``Rule.kLane), (``UInt8.toUInt64, ``Rule.u8ToUInt64),
+  (``UInt64.toUInt8, ``Rule.u64ToUInt8), (``BEq.beq, ``Rule.natBEq), (``BEq.beq, ``Rule.wordBEq),
+  (``BEq.beq, ``Rule.kBEq), (``Array.size, ``Rule.arrSize),
+  (``Array.replicate, ``Rule.arrReplicate), (``Array.toList, ``Rule.arrToList),
+  (``List.toArray, ``Rule.listToArray), (``Array.getD, ``Rule.arrGetD),
+  (``GetElem?.getElem?, ``Rule.arrGetElem?), (``GetElem.getElem, ``Rule.arrGetElem),
+  (``GetElem.getElem, ``Rule.vecGetElem), (``Vector.get, ``Rule.vecGet),
+  (``Vector.toArray, ``Rule.vecToArray), (``CompPoly.Extension.Ext.coeff, ``Rule.eLimb0),
+  (``CompPoly.Extension.Ext.coeff, ``Rule.eLimb1),
+  (``LeanVM.Parameters.E.ofLimbs, ``Rule.eOfLimbs), (``Decidable.decide, ``Rule.u8Lt),
+  (``LeanVM.Parameters.K.ofLane, ``Rule.kOfLane), (``UInt8.toNat, ``Rule.uint8ToNat),
+  (``UInt64.ofNat, ``Rule.uint64OfNat), (``HShiftLeft.hShiftLeft, ``Rule.natShiftLeft),
+  (``Vector.toList, ``Rule.vecToList), (``Vector.mk, ``Rule.vecMk),
+  (``Subtype.val, ``Rule.subtypeVal), (``Subtype.mk, ``Rule.subtypeMk),
+  (``Array.mk, ``Rule.arrayMk), (``Fin.val, ``Rule.finVal), (``Fin.mk, ``Rule.finMk),
+  (``HSub.hSub, ``Rule.kSub), (``BitVec.ofFin, ``Rule.bvOfFin), (``BitVec.toNat, ``Rule.bvToNat),
+  (``BitVec.toFin, ``Rule.bvToFin), (``BitVec.ofNat, ``Rule.bvOfNat),
+  (`LeanVM.Cost.depFin3, ``Rule.depFin3),
   -- the guest decoder's tables (`Cost/Decoder/GuestTables.lean`), as literals
-  (`LeanVM.Cost.Decoder.guestEntries, `literalNats),
-  (`LeanVM.Cost.Decoder.guestArgCounts, `literalNats),
-  (`LeanVM.Cost.Decoder.guestRetCounts, `literalNats),
-  (`LeanVM.Cost.Decoder.guestLocsLit, `literalNatArrays)
-].map fun (k, r) ↦ (k, `LeanVM.Ram.Rule ++ r)
+  (`LeanVM.Cost.Decoder.guestEntries, ``Rule.literalNats),
+  (`LeanVM.Cost.Decoder.guestArgCounts, ``Rule.literalNats),
+  (`LeanVM.Cost.Decoder.guestRetCounts, ``Rule.literalNats),
+  (`LeanVM.Cost.Decoder.guestLocsLit, ``Rule.literalNatArrays)
+]
 
 /-- The rules that thread the dictionary (`RunsS`), by head constant: its reads and writes, and
 the binding forms the generic match (`translateCasesCore`) does not cover; for a value holding
 the dictionary (`Dict × β`), the form ending with its first component. -/
 def rulesS : List (Name × Name × Name) := [
-  (``Dict.get, `dictGet, `dictGet), (``Dict.set, `dictSet, `dictSet), (``ite, `iteS, `iteP),
-  (``dite, `diteS, `diteP), (``cond, `condS, `condP), (``Nat.casesOn, `caseNatS, `caseNatP)
-].map fun (k, r, r') ↦ (k, `LeanVM.Ram.Rule ++ r, `LeanVM.Ram.Rule ++ r')
+  (``Dict.get, ``Rule.dictGet, ``Rule.dictGet), (``Dict.set, ``Rule.dictSet, ``Rule.dictSet),
+  (``ite, ``Rule.iteS, ``Rule.iteP), (``dite, ``Rule.diteS, ``Rule.diteP),
+  (``cond, ``Rule.condS, ``Rule.condP), (``Nat.casesOn, ``Rule.caseNatS, ``Rule.caseNatP)
+]
 
-/-- Rewrites: a library function compiled through an equal form (`lhs = rhs`), `Cost/Rules.lean`'s
-(machine-free) where its module is imported. -/
+open LeanVM.Cost in
+/-- Rewrites: a library function compiled through an equal form (`lhs = rhs`). -/
 def rewrites : List (Name × Name) := [
-  (``Array.zipWith, `arrayZipWith), (``HPow.hPow, `natTwoPow), (``HPow.hPow, `pow_eq_powSq),
-  (``Decidable.decide, `decideEqList), (``ite, `iteApp), (``Nat.succ, `natSucc),
-  (``CompPoly.Extension.Ext.coeff, `eLimbVar), (``dite, `diteApp),
-  (``Decidable.decide, `decideEqArray), (``Decidable.decide, `decideEqE),
-  (``Decidable.decide, `decideEqSubtype), (``Decidable.decide, `decideForallFin),
-  (``Decidable.decide, `decideEqFin), (``Decidable.decide, `decideBAll),
-  (``Decidable.decide, `decideMemList), (``LeanVM.Parameters.K.ofBits, `kOfBits),
-  (``HAdd.hAdd, `eAdd), (``HMul.hMul, `eMul), (``OfNat.ofNat, `eZero), (``OfNat.ofNat, `eOne),
-  (``Array.ofFn, `arrOfFn), (``List.finRange, `listFinRange), (``List.ofFn, `listOfFn),
-  (``Finset.prod, `finsetProdRange), (``Nat.log2, `natLog2), (``Inhabited.default, `uint64Default),
-  (``Eq.ndrec, `eqNdrecConst), (``List.getLastD, `listGetLastD),
-  (``Inhabited.default, `uint8Default), (``Vector.ofFn, `vecOfFn), (``Array.map, `arrMap),
-  (``Array.foldl, `arrFoldl), (``Array.foldr, `arrFoldr), (``Array.zipIdx, `arrZipIdx),
-  (``Array.filter, `arrFilter), (``Array.any, `arrAny), (``Array.isEqv, `arrIsEqv),
-  (``BEq.beq, `arrBEq), (``Array.all, `arrAll), (``Array.mapIdx, `arrMapIdx),
-  (``List.mapIdx, `listMapIdx)
-].map fun (k, r) ↦ (k, `LeanVM.Cost.Rewrite ++ r)
+  (``Array.zipWith, ``Rewrite.arrayZipWith), (``HPow.hPow, ``Rewrite.natTwoPow),
+  (``HPow.hPow, ``Rewrite.pow_eq_powSq), (``Decidable.decide, ``Rewrite.decideEqList),
+  (``ite, ``Rewrite.iteApp), (``Nat.succ, ``Rewrite.natSucc),
+  (``CompPoly.Extension.Ext.coeff, ``Rewrite.eLimbVar), (``dite, ``Rewrite.diteApp),
+  (``Decidable.decide, ``Rewrite.decideEqArray), (``Decidable.decide, ``Rewrite.decideEqE),
+  (``Decidable.decide, ``Rewrite.decideEqSubtype), (``Decidable.decide, ``Rewrite.decideForallFin),
+  (``Decidable.decide, ``Rewrite.decideEqFin), (``Decidable.decide, ``Rewrite.decideBAll),
+  (``Decidable.decide, ``Rewrite.decideMemList), (``LeanVM.Parameters.K.ofBits, ``Rewrite.kOfBits),
+  (``HAdd.hAdd, ``Rewrite.eAdd), (``HMul.hMul, ``Rewrite.eMul), (``OfNat.ofNat, ``Rewrite.eZero),
+  (``OfNat.ofNat, ``Rewrite.eOne), (``Array.ofFn, ``Rewrite.arrOfFn),
+  (``List.finRange, ``Rewrite.listFinRange), (``List.ofFn, ``Rewrite.listOfFn),
+  (``Finset.prod, ``Rewrite.finsetProdRange), (``Nat.log2, ``Rewrite.natLog2),
+  (``Inhabited.default, ``Rewrite.uint64Default), (``Eq.ndrec, ``Rewrite.eqNdrecConst),
+  (``List.getLastD, ``Rewrite.listGetLastD), (``Inhabited.default, ``Rewrite.uint8Default),
+  (``Vector.ofFn, ``Rewrite.vecOfFn), (``Array.map, ``Rewrite.arrMap),
+  (``Array.foldl, ``Rewrite.arrFoldl), (``Array.foldr, ``Rewrite.arrFoldr),
+  (``Array.zipIdx, ``Rewrite.arrZipIdx), (``Array.filter, ``Rewrite.arrFilter),
+  (``Array.any, ``Rewrite.arrAny), (``Array.isEqv, ``Rewrite.arrIsEqv),
+  (``BEq.beq, ``Rewrite.arrBEq), (``Array.all, ``Rewrite.arrAll),
+  (``Array.mapIdx, ``Rewrite.arrMapIdx), (``List.mapIdx, ``Rewrite.listMapIdx),
+  (``LeanVM.Parameters.ofK, ``LeanVM.Parameters.ofK_eq_ofLimbs)
+]
 
 /-- Measures registered by `ram_measure`, by function: over all its parameters. -/
 initialize measureExt : SimplePersistentEnvExtension (Name × Expr) (NameMap Expr) ←
@@ -187,8 +211,7 @@ initialize rewriteExt : SimplePersistentEnvExtension (Name × Name) (List (Name 
 
 /-- All rewrites present in the environment. -/
 def allRewrites : MetaM (List (Name × Name)) := do
-  let env ← getEnv
-  return (rewrites.filter fun (_, r) ↦ env.contains r) ++ rewriteExt.getState env
+  return rewrites ++ rewriteExt.getState (← getEnv)
 
 /-- What a parameter is: an encoded value, or a function of `arity` arguments (the machine holds
 a closure, the spec assumes the closure computes the function at a price), a type, a proof, or an
@@ -397,16 +420,15 @@ def proveByTactic (goal : Expr) : MetaM Expr := do
   unless remaining.isEmpty do throwError "could not prove {goal}"
   instantiateMVars mvar
 
-/-- `Prod.fst (a, b)` to `a` and `Prod.snd (a, b)` to `b`, everywhere in `e`, innermost first,
-after `β`. -/
+/-- `Prod.fst (a, b)` to `a` and `Prod.snd (a, b)` to `b`, everywhere in `e` (inside out), after
+`β`. -/
 def cleanTuples (e : Expr) : MetaM Expr := do
-  let step (s : Expr) : Expr :=
-    if s.isAppOfArity ``Prod.fst 3 && s.appArg!.isAppOfArity ``Prod.mk 4 then
-      s.appArg!.appFn!.appArg!
-    else if s.isAppOfArity ``Prod.snd 3 && s.appArg!.isAppOfArity ``Prod.mk 4 then
-      s.appArg!.appArg!
-    else s
-  Core.transform (← Core.betaReduce (← instantiateMVars e)) (post := fun s ↦ pure (.done (step s)))
+  let e ← Core.betaReduce (← instantiateMVars e)
+  let pair (s : Expr) : Bool := s.appArg!.isAppOfArity ``Prod.mk 4
+  Meta.transform e (post := fun s ↦ do
+    if s.isAppOfArity ``Prod.fst 3 && pair s then return .done s.appArg!.appFn!.appArg!
+    if s.isAppOfArity ``Prod.snd 3 && pair s then return .done s.appArg!.appArg!
+    return .done s)
 
 /-- The occurrences of the loose bound variable `i` in `e`. -/
 partial def bvarCount (e : Expr) (i : Nat) : Nat :=
@@ -638,13 +660,16 @@ def foldPrice (e : Expr) (extra : Array Expr := #[]) : MetaM Simp.Result := do
   for h in extra do
     thms ← thms.add (.other `guard) #[] h
   let config : Simp.Config :=
-    { iota := false, proj := false, beta := true, zeta := false, dsimp := false }
+    { iota := false, proj := false, beta := true, zeta := false, dsimp := false,
+      maxSteps := 10000000 }
   let ctx ← Simp.mkContext config (simpTheorems := #[thms])
     (congrTheorems := ← getSimpCongrTheorems)
   let anyKeys ← withSimpGlobalConfig do
     DiscrTree.mkPath (← mkFreshExprMVar (mkConst ``Nat))
   let s := ({} : Simprocs).addCore anyKeys `LeanVM.Ram.Compiler.guardPrice false (.inl guardPrice)
-  let (r, _) ← Meta.simp e ctx #[s]
+  -- a literal table's price is a sum as deep as the table is long
+  let (r, _) ← withTheReader Core.Context
+    (fun c ↦ { c with maxRecDepth := max c.maxRecDepth 100000 }) (Meta.simp e ctx #[s])
   return r
 
 /-- `e = e'` from a fold's result. -/
@@ -713,7 +738,7 @@ def branchEqs (name : Name) (binders encXs : Array Expr) (lhs rhs pf : Expr) : M
           let args := s.getAppArgs
           some (mkAppN (args[m0 + ci]!.beta fields) (args.extract (m0 + ind.numCtors) args.size))
         else none
-      let rhs' ← Core.betaReduce (rhs'.replaceFVar x v)
+      let rhs' ← cleanTuples (rhs'.replaceFVar x v)
       -- the guards, decided
       let mut extra := #[]
       for g in guards rhs' do
@@ -765,7 +790,6 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
   if e.isAppOfArity ``OfNat.ofNat 3 && !e.hasFVar then
     let ty ← inferType e
     let lit (rule : Name) (num : Expr) : MetaM (Option (Expr × Expr × Expr)) := do
-      unless (← getEnv).contains rule do return none
       let r ← withTransparency .all <| reduce num
       let n := match r.rawNatLit? with
         | some k => mkNatLit k
@@ -775,12 +799,12 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
       let hn ← mkExpectedTypeHint (← mkEqRefl n) (← mkEq num n)
       some <$> parts (← mkAppOptM rule #[ctx.P, ctx.env, e, n, hn])
     let r? ← if ← isDefEq ty (mkConst ``LeanVM.Parameters.K) then
-        lit `LeanVM.Ram.Rule.kLit
+        lit ``Rule.kLit
           (← mkAppM ``UInt64.toNat #[← mkAppM ``LeanVM.Parameters.K.lane #[e]])
       else if ← isDefEq ty (mkConst ``UInt64) then
-        lit `LeanVM.Ram.Rule.wordLit (← mkAppM ``UInt64.toNat #[e])
+        lit ``Rule.wordLit (← mkAppM ``UInt64.toNat #[e])
       else if ← isDefEq ty (mkConst ``UInt8) then
-        lit `LeanVM.Ram.Rule.u8Lit (← mkAppM ``UInt8.toNat #[e])
+        lit ``Rule.u8Lit (← mkAppM ``UInt8.toNat #[e])
       else pure none
     if let some r := r? then return r
   -- `let`: the body with the value itself, read from the environment where it occurs
@@ -807,13 +831,13 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
         | none => pure false
       | _ => pure false
     let isData := gf.isFVar || g.isProj || projApplied
-    if !g.isLambda && !isClosure && isData && (← getEnv).contains `LeanVM.Ram.Rule.finFunApp then
+    if !g.isLambda && !isClosure && isData then
       let gty ← whnf (← inferType g)
       if let .forallE _ dom _ _ := gty then
         if (← whnf dom).isAppOf ``Fin && !gty.bindingBody!.hasLooseBVars then
           let (_, _, pg) ← translate ctx g
           let (_, _, pi) ← translate ctx i
-          return ← parts (← mkAppM `LeanVM.Ram.Rule.finFunApp #[pg, pi])
+          return ← parts (← mkAppM ``Rule.finFunApp #[pg, pi])
   -- an application of a closure of the environment
   if let .fvar _ := e.getAppFn then
     for h : i in [0:ctx.vals.size] do
@@ -832,8 +856,12 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
           fun (a, b) ↦ isDefEq a b then
         let (t, c, p, _) ← translateSelfCall ctx self e
         return (t, c, p)
-  if let some (cf, args) ← findCompiled? e then
-    return ← translateCall ctx cf args
+  -- a non-recursive function given a lambda calling the function being compiled (a `bind` of
+  -- `Option`): unfolded, the lambda applied in place, not called
+  let inlined ← givenSelfLambda ctx e
+  if !inlined then
+    if let some (cf, args) ← findCompiled? e then
+      return ← translateCall ctx cf args
   -- a constructor, a `casesOn`, a projection of a type encoded as constructors
   if let .const f _ := e.getAppFn then
     let env ← getEnv
@@ -881,9 +909,8 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
   -- a rule
   let fn := e.getAppFn
   if let .const f _ := fn then
-    let env ← getEnv
     for (key, rule) in rules do
-      if key == f && env.contains rule then
+      if key == f then
         if let some r ← tryRule ctx rule e then return r
     -- a rewrite
     for (key, rw) in ← allRewrites do
@@ -893,7 +920,7 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
     if f == ``Decidable.decide && e.getAppNumArgs == 2 then
       if let some r ← decideUnfolded ctx e then return r
     -- a recursive definition: compiled on demand, then called
-    if (← compileOnDemand ctx f e).isSome then
+    if !inlined && (← compileOnDemand ctx f e).isSome then
       if let some (cf', args) ← findCompiled? e then
         return ← translateCall ctx cf' args
     -- a definition: unfolded (the run stated at `e`, definitionally equal), its compound
@@ -904,12 +931,22 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
         catch ex => throwError "{ex.toMessageData}\n  in the unfolding of {f}"
       return (t, c, ← mkExpectedTypeHint p (runsAt ctx t encE c))
   -- a function of a finite domain as data: the array of its values
-  if e.isLambda && (← getEnv).contains `LeanVM.Ram.Rule.finFunOfArray then
+  if e.isLambda then
     if let .forallE _ dom _ _ ← whnfR (← inferType e) then
       if (← whnfR dom).isAppOfArity ``Fin 1 then
         let (_, _, p) ← translate ctx (← mkAppM ``Array.ofFn #[e])
-        return ← parts (← mkAppM `LeanVM.Ram.Rule.finFunOfArray #[p])
+        return ← parts (← mkAppM ``Rule.finFunOfArray #[p])
   throwError "translate: no rule for {e} (head {e.getAppFn})"
+
+/-- Whether `e` applies a non-recursive definition to a lambda calling the function being
+compiled. -/
+partial def givenSelfLambda (ctx : Ctx) (e : Expr) : MetaM Bool := do
+  let some self := ctx.self | return false
+  let .const f _ := e.getAppFn | return false
+  unless e.getAppArgs.any fun a ↦
+      a.isLambda && (a.find? (·.getAppFn == self.term.getAppFn)).isSome do
+    return false
+  return !(← isRecursive f)
 
 /-- A product in `K`, `a * b`: a call of the product's compiled body (`Rule.kMulFn`, compiled by
 `ram_compile`) at a constant price (`Rule.kMulCall`); `none` before it is compiled (its own body,
@@ -918,7 +955,7 @@ partial def translateKMul (ctx : Ctx) (e : Expr) : MetaM (Option (Expr × Expr �
   unless e.isAppOfArity ``HMul.hMul 6 do return none
   let kTy := mkConst ``LeanVM.Parameters.K
   unless ← isDefEq (← inferType e) kTy do return none
-  let some cands := (compiledExt.getState (← getEnv)).find? `LeanVM.Ram.Rule.kMulFn | return none
+  let some cands := (compiledExt.getState (← getEnv)).find? ``Rule.kMulFn | return none
   let some cf := cands[0]? | return none
   let a := e.getArg! 4
   let b := e.getArg! 5
@@ -929,8 +966,8 @@ partial def translateKMul (ctx : Ctx) (e : Expr) : MetaM (Option (Expr × Expr �
   let hInc ← ctx.premise cf.deps
   let body := mkConst cf.body
   let hbody ← mkExpectedTypeHint (← mkEqRefl body)
-    (← mkEq body (mkConst `LeanVM.Ram.Rule.kMulBody))
-  let (t, c, pf) ← parts (← mkAppOptM `LeanVM.Ram.Rule.kMulCall
+    (← mkEq body (mkConst ``Rule.kMulBody))
+  let (t, c, pf) ← parts (← mkAppOptM ``Rule.kMulCall
     #[ctx.P, ctx.env, none, none, a, b, none, none, ← idxExpr cf.index cf.body, body, hInc, hbody,
       pa, pb])
   return some (t, c, ← mkExpectedTypeHint pf
@@ -1016,16 +1053,6 @@ partial def decideUnfolded (ctx : Ctx) (e : Expr) : MetaM (Option (Expr × Expr 
     mkLambdaFVars #[z] (runsAt ctx t (← mkAppM ``MachineEncoding.encodeValue #[z]) c)
   return some (t, c, ← mkEqMPR (← mkCongrArg motive eqPf) pf)
 
-/-- Whether `encodeValue x` is a constructor of tag `j` (the type's encoding is the
-constructors'). -/
-partial def encodesAsCtor (x : Expr) (j : Nat) : MetaM Bool := do
-  try
-    let v ← whnfD (← mkAppM ``MachineEncoding.encodeValue #[x])
-    unless v.isAppOfArity ``MachineValue.constructor 2 do return false
-    let tag ← whnfD (← instantiateMVars v.appFn!.appArg!)
-    return tag.nat? == some j || tag.rawNatLit? == some j
-  catch _ => return false
-
 /-- Which of the fields `fs` hold data (not proofs). -/
 partial def dataMask (fs : Array Expr) : MetaM (Array Bool) :=
   fs.mapM fun f ↦ do return !(← isProp (← inferType f))
@@ -1035,11 +1062,25 @@ partial def encList (xs : Array Expr) : MetaM Expr := do
   xs.foldrM (fun x l ↦ do mkAppM ``List.cons #[← mkAppM ``MachineEncoding.encodeValue #[x], l])
     (← mkAppOptM ``List.nil #[mkConst ``MachineValue])
 
+/-- Whether `encodeValue x`, `x` a constructor applied to `fields`, is `.constructor j` of its
+data fields' encodings (the type's encoding is the constructors', not one of its own such as
+`E`'s limbs). -/
+partial def encodesAsCtor (x : Expr) (j : Nat) (fields : Array Expr) : MetaM Bool := do
+  try
+    let v ← whnfD (← mkAppM ``MachineEncoding.encodeValue #[x])
+    unless v.isAppOfArity ``MachineValue.constructor 2 do return false
+    let tag ← whnfD (← instantiateMVars v.appFn!.appArg!)
+    unless tag.nat? == some j || tag.rawNatLit? == some j do return false
+    let dataFs := (fields.zip (← dataMask fields)).filterMap fun (f, m) ↦
+      if m then some f else none
+    isDefEq v.appArg! (← encList dataFs)
+  catch _ => return false
+
 /-- A constructor application: `.constructor j` of its data fields. -/
 partial def translateCtor (ctx : Ctx) (ci : ConstructorVal) (e : Expr) :
     MetaM (Option (Expr × Expr × Expr)) := do
-  unless ← encodesAsCtor e ci.cidx do return none
   let fields := e.getAppArgs.extract ci.numParams e.getAppNumArgs
+  unless ← encodesAsCtor e ci.cidx fields do return none
   let mask ← dataMask fields
   let dataFs := (fields.zip mask).filterMap fun (f, m) ↦ if m then some f else none
   let k := mkNatLit ci.cidx
@@ -1071,8 +1112,8 @@ partial def translateProj (ctx : Ctx) (ctorName : Name) (i : Nat) (s e : Expr) :
     if fieldsOf[j]! then
       if j == i then k := projs.size
       projs := projs.push (Expr.proj structName j s)
-  unless ← encodesAsCtor (mkAppN (mkAppN (mkConst ctorName lvls) params)
-      (← (List.range fieldsOf.size).toArray.mapM fun j ↦ pure (Expr.proj structName j s))) 0 do
+  let allProjs := (List.range fieldsOf.size).toArray.map fun j ↦ Expr.proj structName j s
+  unless ← encodesAsCtor (mkAppN (mkAppN (mkConst ctorName lvls) params) allProjs) 0 allProjs do
     return none
   let (t, c, p) ← translate ctx s
   let fs ← encList projs
@@ -1128,7 +1169,7 @@ partial def translateCasesCore (ctx : Ctx) (major : Expr)
     let ctorTy ← instantiateForall (← inferType (mkConst ctorName lvls)) params
     let r ← forallTelescopeReducing ctorTy fun fields _ ↦ do
       let ctorApp := mkAppN (mkAppN (mkConst ctorName lvls) params) fields
-      unless ← encodesAsCtor ctorApp j do return none
+      unless ← encodesAsCtor ctorApp j fields do return none
       let mask ← dataMask fields
       let dataFs := (fields.zip mask).filterMap fun (f, m) ↦ if m then some f else none
       withLocalDeclD `hx (← mkEq major ctorApp) fun hx ↦ do
@@ -1455,9 +1496,6 @@ partial def closureOf (ctx : Ctx) (f : Expr) (arity : Nat) :
   forallBoundedTelescope fty arity fun ps _ ↦ do
     let body ← Core.betaReduce (mkAppN f ps)
     if ← touchesDict body then throwError "closure: {f} touches a dictionary (no closure holds one)"
-    if let some self := ctx.self then
-      if (body.find? fun s ↦ s.getAppFn == self.term.getAppFn).isSome then
-        throwError "closure: a lambda calling the function being compiled is not supported yet"
     -- values bound by `let` (in the environment by value) that the lambda uses: captured, so
     -- that the lambda reads them instead of recomputing them; abstracted as parameters (the
     -- larger first, a value inside another replaced with it)
@@ -1480,18 +1518,27 @@ partial def closureOf (ctx : Ctx) (f : Expr) (arity : Nat) :
           | continue
         cands := cands.push a
     -- kept when abstracting it leaves the lambda well typed (a value may occur in types)
+    -- (one only inside a larger value kept is not)
     let mut used : Array Expr := #[]
+    let mut rest := body
     for x in cands.qsort fun a b ↦ a.approxDepth > b.approxDepth do
+      unless (rest.find? (· == x)).isSome do continue
       let ok ← withLocalDeclD `c (← inferType x) fun y ↦ do
         let b := body.replace fun s ↦ if s == x then some y else none
         isTypeCorrect (← mkLambdaFVars (#[y] ++ ps) b)
-      if ok then used := used.push x
+      if ok then
+        used := used.push x
+        rest := rest.replace fun s ↦ if s == x then some (mkConst ``Unit.unit) else none
     let letVals := used
     let letDecls ← letVals.mapIdxM fun i x ↦ do
       pure (Name.mkSimple s!"cap{i}", ← inferType x)
     withLocalDeclsDND letDecls fun ys ↦ do
     let body' := (letVals.zip ys).foldl (fun b (x, y) ↦
       b.replace fun s ↦ if s == x then some y else none) body
+    -- a recursive call in a value bound by `let` is captured, not called
+    if let some self := ctx.self then
+      if (body'.find? fun s ↦ s.getAppFn == self.term.getAppFn).isSome then
+        throwError "closure: a lambda calling the function being compiled is not supported yet"
     let fvs := (← body'.collectFVars.run {}).2.fvarIds.filter fun x ↦
       !ps.contains (.fvar x) && !ys.contains (.fvar x)
     let caps := (ctx.vals.filter fun en ↦ match en with
@@ -1558,8 +1605,10 @@ partial def closureOf (ctx : Ctx) (f : Expr) (arity : Nat) :
         #[ctx.P, j, ← mkAppM ``HAppend.hAppend #[us, vs], w, pr])
       let hb ← mkAppOptM ``RunsApp.of_body #[ctx.P, j, us, vs, w, pr, spec]
       return (← mkAdd pr (mkApp (mkConst ``Price.capture) nCap), hb)
+    -- a parameter's type may name the earlier parameters (a dependent function)
     let (pfn, hf) ← withLocalDeclsD (← ps.mapM fun p ↦ do
-        pure ((← p.fvarId!.getUserName), fun _ ↦ inferType p)) fun qs ↦ do
+        pure ((← p.fvarId!.getUserName), fun prev ↦ do
+          return (← inferType p).replaceFVars (ps.extract 0 prev.size) prev)) fun qs ↦ do
       let (pr, hb) ← mkFor qs
       return (← mkLambdaFVars qs pr, ← mkLambdaFVars qs hb)
     let hfTy ← runsAppType ctx.P f v pfn fty
@@ -1818,8 +1867,9 @@ partial def translateS (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr × E
     if e.getAppFn == self.term.getAppFn &&
         e.getAppNumArgs == self.term.getAppNumArgs + self.args.size then
       if let (t, c, p, some d') ← translateSelfCall ctx self e then return (t, c, p, d')
+  let inlined ← givenSelfLambda ctx e
   if let some (cf, args) ← findCompiled? e then
-    if cf.params.contains .dict then return ← translateCallS ctx cf args
+    if cf.params.contains .dict && !inlined then return ← translateCallS ctx cf args
   if let .const f _ := e.getAppFn then
     let env ← getEnv
     if ← Meta.isMatcher f then
@@ -1835,7 +1885,7 @@ partial def translateS (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr × E
       if !n.hasLooseBVars && !ctx.holds n && (← touchesDict n) then return ← bindS ctx n e e
     let pair := (← dictOf? e).any (· != e)
     for (key, rule, ruleP) in rulesS do
-      if key == f && env.contains rule then
+      if key == f then
         if let some r ← tryRuleS ctx (if pair then ruleP else rule) e then return r
     if f == ``Dict.get || f == ``Dict.set then
       -- the dictionary read or written computed here: bound first
@@ -1843,7 +1893,7 @@ partial def translateS (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr × E
       throwError "translate: {e} is not on the current dictionary {d}"
     -- a definition taking a dictionary: compiled (recursive or large), or unfolded
     if ← takesDict e then
-      if (← compileOnDemand ctx f e).isSome then
+      if !inlined && (← compileOnDemand ctx f e).isSome then
         if let some (cf, args) ← findCompiled? e then return ← translateCallS ctx cf args
       if let some e' ← unfoldApp? e then
         return ← restate (← translateS ctx (← unfoldMatchers e'.headBeta))
@@ -1868,6 +1918,8 @@ and a read, a write or a call (taking a dictionary), a match or a `let`; the out
 left to right, none in a value of the environment. -/
 partial def hoistable? (ctx : Ctx) (e : Expr) (here : Bool) : MetaM (Option Expr) := do
   if ctx.holds e then return none
+  if !e.hasLooseBVars then
+    if ← isProof e then return none
   if here && !e.hasLooseBVars && (← touchesDict e) then
     if e.isLet || (← isBranch e) || (e.isApp && (← takesDict e)) then return some e
   match e with
@@ -1924,6 +1976,25 @@ partial def tryRuleS (ctx : Ctx) (rule : Name) (e : Expr) :
   if t.hasMVar || c.hasMVar || d'.hasMVar then
     s.restore
     throwError "translate: rule {rule} left the code, the price or the dictionary open"
+  -- branches leaving the same dictionary: that dictionary
+  if d'.isAppOfArity ``ite 5 && d'.getArg! 3 == d'.getArg! 4 then
+    let a := d'.getArg! 3
+    let h ← mkAppOptM ``ite_self #[none, d'.getArg! 1, d'.getArg! 2, a]
+    return some (t, c, ← mkAppM ``RunsS.of_dict #[pf, h], a)
+  if d'.isAppOfArity ``Nat.casesOn 4 then
+    if let .lam _ _ b _ := d'.getArg! 3 then
+      if !b.hasLooseBVars && b == d'.getArg! 2 then
+        return some (t, c, ← mkAppM ``RunsS.of_dict #[pf,
+          ← mkAppM ``natCasesOn_self #[d'.getArg! 1, b]], b)
+  if d'.isAppOfArity ``dite 5 then
+    if let (.lam _ _ a _, .lam _ _ b _) := (d'.getArg! 3, d'.getArg! 4) then
+      if !a.hasLooseBVars && a == b then
+        let h ← mkAppOptM ``dite_self #[d'.getArg! 1, d'.getArg! 2, a]
+        return some (t, c, ← mkAppM ``RunsS.of_dict #[pf, h], a)
+  if d'.isAppOfArity ``cond 4 && d'.getArg! 2 == d'.getArg! 3 then
+    let a := d'.getArg! 2
+    let h ← mkAppOptM ``Bool.cond_self #[none, d'.getArg! 1, a]
+    return some (t, c, ← mkAppM ``RunsS.of_dict #[pf, h], a)
   return some (t, c, pf, d')
 
 /-- **Compile** the function `term` (closed) to the body of function `idx`: add `name.costIdx`,
@@ -2178,6 +2249,9 @@ partial def compileFn (name : Name) (term : Expr) (idx : Nat) (measure? : Option
         -- `F y pr' := price[x := y, pr z := if h : m z < m y then pr' z h else 0]`
         let wf ← mkAppOptM ``WellFoundedRelation.wf #[none, ← mkAppM ``invImage #[mf.eta,
           mkConst ``Nat.lt_wfRel]]
+        -- well-founded through `Classical.choice`: the kernel never unfolds the recursion, so it
+        -- never computes a price (a closed call's, when it checks a caller's equations)
+        let wf ← mkAppM ``Classical.choice #[← mkAppM ``Nonempty.intro #[wf]]
         let rel := (← inferType wf).appArg!
         let F ← withLocalDeclD `y tupleTy fun y ↦ do
           let comps ← tupleComponents y encXs.size
@@ -2330,7 +2404,12 @@ syntax (name := ramCompile) "ram_compile " ident (" at " num)? (&" measure " ter
       let m ← Term.elabTerm stx[3][1] (some mty)
       Term.synthesizeSyntheticMVarsNoPostponing
       pure (some (← instantiateMVars m))
-    discard <| compileFn name term idx measure?
+    -- a failed compilation leaves nothing behind
+    let st ← saveState
+    try discard <| compileFn name term idx measure?
+    catch ex =>
+      st.restore
+      throw ex
 
 /-- `ram_measure f := m`: the measure (of all `f`'s parameters) that `f`'s recursive calls
 decrease, used when `f` is compiled on demand. -/
@@ -2362,5 +2441,96 @@ elab "ram_rewrite " id:ident : command => Command.liftTermElabM do
     let some k := l.getAppFn.constName? | throwError "{thm}: the left side has no head constant"
     pure k
   modifyEnv (rewriteExt.addEntry · (key, thm))
+
+/-- `ram_enc T`: the encoding of the inductive type `T` by its constructors, constructor `j` of
+data fields `x…` (proofs dropped) `.constructor j [encodeValue x…]`, an instance for every
+encoding of `T`'s type parameters. -/
+elab "ram_enc " id:ident : command => Command.liftTermElabM do
+  let T ← realizeGlobalConstNoOverloadWithInfo id
+  let ind ← getConstInfoInduct T
+  let lvls := ind.levelParams.map fun _ ↦ Level.zero
+  forallTelescopeReducing (ind.type.instantiateLevelParams ind.levelParams lvls) fun params _ ↦ do
+  let typeParams ← params.filterM fun p ↦ do return (← whnf (← inferType p)).isSort
+  withEncInsts typeParams #[] fun insts ↦ do
+    let Tapp := mkAppN (mkConst T lvls) params
+    let encOf ← withLocalDeclD `x Tapp fun x ↦ do
+      let motive ← mkLambdaFVars #[x] (mkConst ``MachineValue)
+      let minors ← ind.ctors.toArray.mapIdxM fun j c ↦ do
+        let cty ← instantiateForall (← inferType (mkConst c lvls)) params
+        forallTelescopeReducing cty fun fields _ ↦ do
+          let dataFs ← fields.filterM fun f ↦ do return !(← isProp (← inferType f))
+          mkLambdaFVars fields
+            (mkApp2 (mkConst ``MachineValue.constructor) (mkNatLit j) (← encList dataFs))
+      mkLambdaFVars #[x] (mkAppN (mkConst (mkCasesOnName T) (Level.one :: lvls))
+        (params ++ #[motive, x] ++ minors))
+    let bs := params ++ insts.map (·.2)
+    let ty ← mkForallFVars bs (← mkAppM ``MachineEncoding #[Tapp])
+    let val ← mkLambdaFVars bs (← mkAppOptM ``MachineEncoding.mk #[Tapp, encOf])
+    let name := `LeanVM.Ram.EncOf ++ T
+    -- exposed: a module importing this one unfolds the encoding (`encodesAsCtor`)
+    addExposedDef name (← instantiateMVars ty) (← instantiateMVars val) (.regular 0)
+    setReducibilityStatus name .instanceReducible
+    addInstance name .global 1000
+
+/-- `ram_given name := h`: a function compiled by hand. `h` runs a body `b` as function `j` of
+every program holding it, at a price `c` of the arguments:
+`h : ∀ (P : MachineProgram) (j : ℕ), Includes P [(j, b)] →`
+`∀ x…, RunsBody P j [encodeValue x…] (encodeValue (f x…)) c`.
+It adds `name.costBody` (`b`), `name.costIdx` (the next free index), `name.costDeps`,
+`name.price` (`fun x… ↦ c`), `name.price_eq` and `name.costSpec` (`h` there), and registers `f`
+(a constant, applied to closed arguments then to the `x…`) as compiled there. -/
+elab "ram_given " id:ident " := " h:ident : command => Command.liftTermElabM do
+  let name := (← getCurrNamespace) ++ id.getId
+  let thm ← realizeGlobalConstNoOverloadWithInfo h
+  let thmTy := (← getConstInfo thm).type
+  let bad : MessageData :=
+    m!"{thm} is not `∀ P j, Includes P [(j, b)] → ∀ x…, RunsBody …`"
+  forallBoundedTelescope thmTy (some 3) fun pre ty ↦ do
+  let #[P, j, hP] := pre | throwError bad
+  let some (_, [pair]) := (← inferType hP).appArg!.listLit? | throwError bad
+  let b := pair.appArg!
+  forallTelescope ty fun xs run ↦ do
+  unless run.isAppOfArity ``RunsBody 5 do throwError bad
+  let #[_, _, vs, v, c] := run.getAppArgs | throwError bad
+  let some fx := encArg? v | throwError bad
+  let args := fx.getAppArgs
+  let static := args.extract 0 (args.size - xs.size)
+  unless fx.getAppFn.isConst && args.extract static.size args.size == xs &&
+      !static.any (·.hasFVar) && (← isDefEq vs (← encList xs)) &&
+      !(b.hasFVar || c.containsFVar P.fvarId! || c.containsFVar j.fvarId!) do
+    throwError bad
+  -- every parameter encoded (`vs`), a function among them as its encoding (data)
+  let kinds ← xs.mapIdxM fun i x ↦ do
+    let later := xs.extract (i + 1) xs.size
+    if ← later.anyM fun y ↦ do return (← inferType y).containsFVar x.fvarId! then
+      return ParamKind.fixed
+    return ParamKind.enc
+  let idx ← nextIndex
+  let bodyName := name.str "costBody"
+  addExposedDef bodyName (mkConst ``LeanVM.Cost.Term) b
+  addExposedDef (name.str "costIdx") (mkConst ``Nat) (mkNatLit idx)
+  let idxE := mkConst (name.str "costIdx")
+  let deps := #[(idx, bodyName)]
+  let depsTy ← mkAppM ``List #[← mkAppM ``Prod #[mkConst ``Nat, mkConst ``LeanVM.Cost.Term]]
+  addExposedDef (name.str "costDeps") depsTy (← depsExpr deps)
+  let priceName := name.str "price"
+  addPriceDef priceName (← mkForallFVars xs (mkConst ``Nat)) (← mkLambdaFVars xs c)
+  let priceX := mkAppN (mkConst priceName) xs
+  let eqTy ← mkForallFVars xs (← mkEq priceX c)
+  let eqVal ← mkLambdaFVars xs (← mkEqRefl priceX)
+  addDecl <| .thmDecl
+    { name := name.str "price_eq", levelParams := [], type := eqTy, value := eqVal }
+  let depsC := mkConst (name.str "costDeps")
+  withLocalDeclD `hP (mkAppN (mkConst ``Includes) #[P, depsC]) fun hP' ↦ do
+    let specTy ← mkForallFVars (#[P, hP'] ++ xs)
+      (mkAppN (mkConst ``RunsBody) #[P, idxE, vs, v, priceX])
+    let specVal ← mkLambdaFVars (#[P, hP'] ++ xs) (mkAppN (mkConst thm) (#[P, idxE, hP'] ++ xs))
+    let specVal ← mkExpectedTypeHint specVal specTy
+    addDecl <| .thmDecl
+      { name := name.str "costSpec", levelParams := [], type := specTy, value := specVal }
+  modifyEnv (compiledExt.addEntry · {
+    head := fx.getAppFn.constName!, static, params := kinds, index := idx, body := bodyName,
+    price := priceName, priceArgs := (Array.range xs.size).map .param,
+    spec := name.str "costSpec", deps })
 
 end LeanVM.Ram.Compiler

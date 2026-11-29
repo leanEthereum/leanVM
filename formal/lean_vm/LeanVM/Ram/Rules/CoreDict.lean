@@ -90,9 +90,11 @@ theorem RunsS.dictGet {d d' : Dict} {ts : List Term} {k : ℕ} {c : ℕ}
   have hp1 : 1 ≤ Price.dictGet k := by simp only [Price.dictGet, Price.fetch, A]; omega
   have hWr := heap_le (W := (layoutOf P).maxFrame + 2) (y := 1) (by omega)
     (Nat.add_le_add_left hp1 c)
-  obtain ⟨s₁, D₁, hs₁, hpc₁, hI₁, hF₁, hE₁, hfp₁, hEnv₁, hlen₁, hsl₁, hhp₁, hhp₁', hd₁, hcost₁,
-    hin₁, hout₁⟩ := hl hP (fun u hu ↦ hin.of_child (by simpa [Term.children] using hu)) hc₁ hpc
-      hle hI hF hE hops hd (by omega)
+  obtain ⟨s₁, D₁, h₁, hpc₁, hF₁, hfp₁, hEnv₁, hlen₁, hsl₁⟩ :=
+    hl hP (fun u hu ↦ hin.of_child (by simpa [Term.children] using hu)) hc₁ hpc hle hI hF hE hops
+      hd (room_mono (Nat.le_add_right _ _) hH)
+  have hI₁ := h₁.inv
+  have hg₁ := h₁.hp_grow
   have hn₁ := compileArgs_snd (layoutOf P) ops next pc ts
   generalize compileArgs (layoutOf P) ops next pc ts = r at *
   replace hn₁ : next ≤ r.2.2 := by omega
@@ -137,7 +139,7 @@ theorem RunsS.dictGet {d d' : Dict} {ts : List Term} {k : ℕ} {c : ℕ}
   have hv₄ : s₄.m rV = d'.get k := by
     rw [hm₄, Function.update_self, hm₃, Function.update_of_ne (ne_of_heapTop hDk),
       Function.update_of_ne (ne_of_heapTop hDk), Function.update_of_ne (ne_of_heapTop hDk),
-      hk₂ _ (.inr (by have := regEnd_lt_heapCap; omega)), hd₁ k]
+      hk₂ _ (.inr (by have := regEnd_lt_heapCap; omega)), h₁.dict k]
   have hk₁₄ := hk₁₂.trans hk₂₄
   have hI₄ := hI₁'.keeps hk₁₄
   have hF₄ := hF₁.keeps hk₁₄
@@ -148,24 +150,19 @@ theorem RunsS.dictGet {d d' : Dict} {ts : List Term} {k : ℕ} {c : ℕ}
   have hk := hk₁₄.trans hk₅
   obtain ⟨hI', hF', hE', hfp', hd'⟩ := freeze_dest hL (hI₁'.keeps hk) (hF₁.keeps hk) hdf₁ hle
   have := hI₄.hp.2
-  refine ⟨s₅, _, hs₁.trans (h₂.trans (h₃.steps.trans (h₄.steps.trans h₅.steps))), ?_, hI'.cap,
-    hF', hE₁.trans (hk.ext.trans hE'),
-    (hfp₁.of_res (dest := dest)).trans ((hfp' _ _ _).mono hn₁ (Nat.le_refl _) hhp₁),
-    destHolds_of ?_ hd', by rw [hk.hp]; exact hhp₁, by rw [hk.hp]; omega,
-    hd₁.frame fun x hx ↦ ?_, ?_, ?_, ?_⟩
+  have := limbs_dictAddr k
+  simp only [List.length_cons, List.length_nil] at hcost₂
+  refine ⟨s₅, _, h₁.trans (.keep ((StepsWithin.mk h₂ hcost₂ hin₂ hout₂).trans
+      (h₃.trans (h₄.trans h₅)) |>.mono (by unfold Price.dictGet Price.fetch Price.put; omega))
+      hI'.cap (hk.ext.trans hE') hk.hp (h₁.dict.frame fun x hx ↦ ?_)), ?_, hF',
+    (hfp₁.of_res (dest := dest)).trans ((hfp' _ _ _).mono hn₁ (Nat.le_refl _) h₁.hp_le),
+    destHolds_of ?_ hd'⟩
+  · rw [hx₅ x (ne_of_heapTop hx) (by omega), hhigh x hx]
   · rw [hpc₅, hpc₂, hpc₁]
     simp only [primI, primBodyI, List.length_append, List.length_cons, List.length_nil,
       putI_length]
     omega
   · rw [hw₅, hv₄]; exact .nat _
-  · rw [hx₅ x (ne_of_heapTop hx) (by omega), hhigh x hx]
-  · have c₂ := hcost₂; have c₃ := h₃.cost_le; have c₄ := h₄.cost_le; have c₅ := h₅.cost_le
-    have := limbs_dictAddr k
-    simp only [List.length_cons, List.length_nil] at c₂
-    unfold Price.dictGet Price.fetch Price.put
-    omega
-  · rw [h₅.input_eq, h₄.input_eq, h₃.input_eq, hin₂, hin₁]
-  · rw [h₅.output_eq, h₄.output_eq, h₃.output_eq, hout₂, hout₁]
 
 /-- The dictionary with key `k` set to `w`: its value is the token. -/
 theorem RunsS.dictSet {d d' : Dict} {ts : List Term} {k w : ℕ} {c : ℕ}
@@ -187,9 +184,11 @@ theorem RunsS.dictSet {d d' : Dict} {ts : List Term} {k w : ℕ} {c : ℕ}
   have hp1 : 1 ≤ Price.dictSet k := by simp only [Price.dictSet, Price.fetch, A]; omega
   have hWr := heap_le (W := (layoutOf P).maxFrame + 2) (y := 1) (by omega)
     (Nat.add_le_add_left hp1 c)
-  obtain ⟨s₁, D₁, hs₁, hpc₁, hI₁, hF₁, hE₁, hfp₁, hEnv₁, hlen₁, hsl₁, hhp₁, hhp₁', hd₁, hcost₁,
-    hin₁, hout₁⟩ := hl hP (fun u hu ↦ hin.of_child (by simpa [Term.children] using hu)) hc₁ hpc
-      hle hI hF hE hops hd (by omega)
+  obtain ⟨s₁, D₁, h₁, hpc₁, hF₁, hfp₁, hEnv₁, hlen₁, hsl₁⟩ :=
+    hl hP (fun u hu ↦ hin.of_child (by simpa [Term.children] using hu)) hc₁ hpc hle hI hF hE hops
+      hd (room_mono (Nat.le_add_right _ _) hH)
+  have hI₁ := h₁.inv
+  have hg₁ := h₁.hp_grow
   have hn₁ := compileArgs_snd (layoutOf P) ops next pc ts
   generalize compileArgs (layoutOf P) ops next pc ts = r at *
   replace hn₁ : next ≤ r.2.2 := by omega
@@ -235,7 +234,7 @@ theorem RunsS.dictSet {d d' : Dict} {ts : List Term} {k w : ℕ} {c : ℕ}
     rw [hm₄]
     exact Keeps.update_unfrozen (by have := regEnd_lt_heapCap; omega)
       ((hI₁'.keeps hk₁₃).fresh _ (by have := (hI₁'.keeps hk₁₃).hp.2; omega))
-  have hdict₃ : DictOK s₃.m d' := hd₁.frame fun x hx ↦ by
+  have hdict₃ : DictOK s₃.m d' := h₁.dict.frame fun x hx ↦ by
     have := regEnd_lt_heapCap
     rw [hm₃, Function.update_of_ne (ne_of_heapTop hx), Function.update_of_ne (ne_of_heapTop hx),
       Function.update_of_ne (ne_of_heapTop hx), hk₂ x (.inr (by omega))]
@@ -250,23 +249,19 @@ theorem RunsS.dictSet {d d' : Dict} {ts : List Term} {k w : ℕ} {c : ℕ}
   have hk := hk₁₄.trans hk₅
   obtain ⟨hI', hF', hE', hfp', hd'⟩ := freeze_dest hL (hI₁'.keeps hk) (hF₁.keeps hk) hdf₁ hle
   have := hI₄.hp.2
-  refine ⟨s₅, _, hs₁.trans (h₂.trans (h₃.steps.trans (h₄.steps.trans h₅.steps))), ?_, hI'.cap,
-    hF', hE₁.trans (hk.ext.trans hE'),
-    (hfp₁.of_res (dest := dest)).trans ((hfp' _ _ _).mono hn₁ (Nat.le_refl _) hhp₁),
-    destHolds_of ?_ hd', by rw [hk.hp]; exact hhp₁, by rw [hk.hp]; omega,
-    hdict₄.frame fun x hx ↦ hx₅ x (ne_of_heapTop hx) (by omega), ?_, ?_, ?_⟩
+  have := limbs_dictAddr k
+  simp only [List.length_cons, List.length_nil] at hcost₂
+  refine ⟨s₅, _, h₁.trans (.keep ((StepsWithin.mk h₂ hcost₂ hin₂ hout₂).trans
+      (h₃.trans (h₄.trans h₅)) |>.mono (by unfold Price.dictSet Price.fetch Price.put; omega))
+      hI'.cap (hk.ext.trans hE') hk.hp (hdict₄.frame fun x hx ↦ hx₅ x (ne_of_heapTop hx)
+        (by omega))), ?_, hF',
+    (hfp₁.of_res (dest := dest)).trans ((hfp' _ _ _).mono hn₁ (Nat.le_refl _) h₁.hp_le),
+    destHolds_of ?_ hd'⟩
   · rw [hpc₅, hpc₂, hpc₁]
     simp only [primI, primBodyI, List.length_append, List.length_cons, List.length_nil,
       putI_length]
     omega
   · rw [hw₅, hk₁₄ _ (.inl rfl), hI₁.zero]; exact .nat 0
-  · have c₂ := hcost₂; have c₃ := h₃.cost_le; have c₄ := h₄.cost_le; have c₅ := h₅.cost_le
-    have := limbs_dictAddr k
-    simp only [List.length_cons, List.length_nil] at c₂
-    unfold Price.dictSet Price.fetch Price.put
-    omega
-  · rw [h₅.input_eq, h₄.input_eq, h₃.input_eq, hin₂, hin₁]
-  · rw [h₅.output_eq, h₄.output_eq, h₃.output_eq, hout₂, hout₁]
 
 /-! ## The rules on `Dict.get` and `Dict.set`
 

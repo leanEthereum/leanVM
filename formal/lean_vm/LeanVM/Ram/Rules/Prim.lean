@@ -10,8 +10,7 @@ public import LeanVM.Ram.SimPrim
 code (`BodyRuns`): the arguments' price, `2A` per operand, the body's. The body runs below
 `heapCap - 1` (`Ram/Rules/Kit.lean`), whose addresses have at most `A` limbs, and writes nothing
 above it, so the dictionary stays (`DictOK.frame`). A body ends with a put (`BodyRuns.put`,
-`BodyRuns.regs`) or an allocation at the heap pointer (`BodyRuns.alloc`): `Ram/SimPrim/Basic.lean`'s
-`finish_*` at their own prices.
+`BodyRuns.regs`) or an allocation at the heap pointer (`BodyRuns.alloc`).
 -/
 
 namespace LeanVM.Ram
@@ -21,16 +20,27 @@ open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
 
-/-- After a primitive's own code, from `s`, at `pcEnd`: its value in its destination, new frozen
-cells only there and from the heap pointer on, the heap grown by at most `g`, nothing above `Hmax`
-written, at most `c` spent. -/
+/-- The end of a primitive's own code, from `s` to `s'` at `pcEnd`, the frozen cells from `D` to
+`D'`: at most `c` spent (`run`); the invariants below `Hmax`, `D` kept; new frozen cells only in
+the destination and from the heap pointer on (`new`); `v` in the destination (`holds`); the frame
+pointer kept; the heap grown by at most `g`; nothing above `Hmax` written (`high`). -/
+structure BodyEnd (Q : Program) (L : Layout) (Hmax : ℕ) (D : ℕ → Prop) (s : State) (dest : Dest)
+    (v : MachineValue) (g c pcEnd : ℕ) (s' : State) (D' : ℕ → Prop) : Prop where
+  run : StepsWithin Q s s' c
+  pc : s'.pc = pcEnd
+  inv : Inv L D' s' Hmax
+  ext : Extends D D' s.m s'.m
+  new : ∀ x, D' x → ¬ D x → (∃ off, dest = .slot off ∧ x = s.m rFP + off) ∨ s.m rHP ≤ x
+  holds : DestHolds L D' s'.m (s.m rFP) dest v
+  fp : s'.m rFP = s.m rFP
+  hp_le : s.m rHP ≤ s'.m rHP
+  hp_grow : s'.m rHP ≤ s.m rHP + g
+  high : ∀ x, Hmax < x → s'.m x = s.m x
+
+/-- A primitive's own code runs from `s` (`BodyEnd`). -/
 def BodyRuns (Q : Program) (L : Layout) (Hmax : ℕ) (D : ℕ → Prop) (s : State) (dest : Dest)
     (v : MachineValue) (g c pcEnd : ℕ) : Prop :=
-  ∃ s' D', Steps Q s s' ∧ s'.pc = pcEnd ∧ Inv L D' s' Hmax ∧ Extends D D' s.m s'.m ∧
-    (∀ x, D' x → ¬ D x → (∃ off, dest = .slot off ∧ x = s.m rFP + off) ∨ s.m rHP ≤ x) ∧
-    DestHolds L D' s'.m (s.m rFP) dest v ∧ s'.m rFP = s.m rFP ∧ s.m rHP ≤ s'.m rHP ∧
-    s'.m rHP ≤ s.m rHP + g ∧ (∀ x, Hmax < x → s'.m x = s.m x) ∧ s'.cost ≤ s.cost + c ∧
-    s'.input = s.input ∧ s'.output = s.output
+  ∃ s' D', BodyEnd Q L Hmax D s dest v g c pcEnd s' D'
 
 section Body
 
@@ -61,10 +71,10 @@ theorem BodyRuns.put {D₁ : ℕ → Prop} {s₁ : State} {R g c pcEnd : ℕ} {v
       rw [hm₂]
       exact (Extends.update_reg (by decide) h₁.noReg).trans
         (Extends.update_reg (by decide) h₁.noReg)
-    refine ⟨s₂, D₁, hsteps.trans h₂.steps, by omega, ?_, hext.trans he,
+    refine ⟨s₂, D₁, ⟨hsteps.trans h₂.steps, by have := h₂.cost_le; omega,
+      h₂.input_eq.trans hin, h₂.output_eq.trans hout⟩, by omega, ?_, hext.trans he,
       fun x hx hx' ↦ .inr (hnew x hx hx'), ?_, by rw [hfp₂, hfp], by omega, by omega,
-      fun x hx ↦ ?_, by have := h₂.cost_le; omega, h₂.input_eq.trans hin,
-      h₂.output_eq.trans hout⟩
+      fun x hx ↦ ?_⟩
     · exact (h₁.update_reg (s' := { s₁ with m := Function.update s₁.m rT rRes }) rfl
         (by decide) (by decide)).update_reg hm₂ (by decide) (by decide)
     · show ValRep L D₁ s₂.m (s₂.m rRes) v
@@ -94,9 +104,9 @@ theorem BodyRuns.put {D₁ : ℕ → Prop} {s₁ : State} {R g c pcEnd : ℕ} {v
       exact (Extends.update_reg (by decide) h₁.noReg).trans (Extends.update_fresh hfree)
     have hinv₁ : Inv L D₁ { s₁ with m := Function.update s₁.m rT x } Hmax :=
       h₁.update_reg rfl (by decide) (by decide)
-    refine ⟨s₂, fun y ↦ D₁ y ∨ y = x, hsteps.trans h₂.steps, by omega, ?_, hext.trans he,
-      fun y hy hy' ↦ ?_, ?_, by rw [hfp₂, hfp], by omega, by omega, fun y hy ↦ ?_,
-      by have := h₂.cost_le; omega, h₂.input_eq.trans hin, h₂.output_eq.trans hout⟩
+    refine ⟨s₂, fun y ↦ D₁ y ∨ y = x, ⟨hsteps.trans h₂.steps, by have := h₂.cost_le; omega,
+      h₂.input_eq.trans hin, h₂.output_eq.trans hout⟩, by omega, ?_, hext.trans he,
+      fun y hy hy' ↦ ?_, ?_, by rw [hfp₂, hfp], by omega, by omega, fun y hy ↦ ?_⟩
     · refine hinv₁.write_freeze hm₂ hreg ?_ ?_
       · exact hfree
       · show Function.update s₁.m rT x rHP > x
@@ -215,10 +225,9 @@ theorem BodyRuns.alloc {c q n X : ℕ} {v : MachineValue} (pre : BodyPre L Hmax 
     · exact hread x (hregs x (hD x hx).1).1 (hDW x hx) (hregs x (hD x hx).1).2
     · exact hread x (hregs x (by omega)).1 (hWlt x hx.1).symm (hregs x (by omega)).2
   have hv' : ValRep L D' s₃.m h₀ v := hv.mono he₁
-  refine ⟨s₃, D', hst.trans h₃.steps, by rw [hpc₃, hpc], hinv,
-    fun x hx ↦ ⟨.inl (.inl hx), hkeep x hx⟩, fun x hx hx' ↦ ?_, ?_, ?_, by rw [hrH]; omega,
-    hrH.le, fun x hx ↦ ?_, by have := h₃.cost_le; omega, h₃.input_eq.trans hin,
-    h₃.output_eq.trans hout⟩
+  refine ⟨s₃, D', ⟨hst.trans h₃.steps, by have := h₃.cost_le; omega, h₃.input_eq.trans hin,
+    h₃.output_eq.trans hout⟩, by rw [hpc₃, hpc], hinv, fun x hx ↦ ⟨.inl (.inl hx), hkeep x hx⟩,
+    fun x hx hx' ↦ ?_, ?_, ?_, by rw [hrH]; omega, hrH.le, fun x hx ↦ ?_⟩
   · rcases hx with (hx | hx) | ⟨off, h, rfl⟩
     · exact absurd hx hx'
     · exact .inr hx.1
@@ -259,34 +268,34 @@ theorem RunsS.prim {P : MachineProgram} {env : List MachineValue} {d d' : Dict}
   have hin' : ∀ t ∈ ts, InProgram P t := fun t ht ↦ hin.of_child (by simpa [Term.children] using ht)
   have hWc : ((layoutOf P).maxFrame + 2) * (c + p) =
       ((layoutOf P).maxFrame + 2) * c + ((layoutOf P).maxFrame + 2) * p := Nat.mul_add _ _ _
-  obtain ⟨sA, DA, stA, pcA, invA, frA, extA, ftA, envA, lenA, slotsA, hpA, hpA', hdA, costA, inA,
-    outA⟩ := hl hP hin' hcA hpc hfs hinv hfr henv hops hd (by omega)
+  obtain ⟨sA, DA, hA, pcA, frA, ftA, envA, lenA, slotsA⟩ :=
+    hl hP hin' hcA hpc hfs hinv hfr henv hops hd (by omega)
   have hWp : p ≤ ((layoutOf P).maxFrame + 2) * p := Nat.le_mul_of_pos_left p (by omega)
-  set L := layoutOf P with hL
-  set ra := compileArgs L ops next pc ts with hra
-  have hfs' : ra.2.2 ≤ L.frameSize f := hfs
+  set ra := compileArgs (layoutOf P) ops next pc ts with hra
+  have hfs' : ra.2.2 ≤ (layoutOf P).frameSize f := hfs
   have hnext : next ≤ ra.2.2 := by rw [hra, compileArgs_snd]; omega
-  have hfsm : L.frameSize f ≤ L.maxFrame := frameSize_le_maxFrame f
-  have hpool : L.maxFrame + 3 ≤ L.poolSize := by
+  have hfsm : (layoutOf P).frameSize f ≤ (layoutOf P).maxFrame := frameSize_le_maxFrame f
+  have hpool : (layoutOf P).maxFrame + 3 ≤ (layoutOf P).poolSize := by
     show (layoutOf P).maxFrame + 3 ≤ (layoutOf P).poolSize
     rw [layoutOf_poolSize]; omega
-  have hmf : 3 ≤ L.maxFrame := by
+  have hmf : 3 ≤ (layoutOf P).maxFrame := by
     show 3 ≤ (layoutOf P).maxFrame
     have := one_le_argCap (P := P); rw [layoutOf_maxFrame]; omega
-  have hrh : regEnd ≤ L.heapBase := regEnd_le_heapBase
+  have hrh : regEnd ≤ (layoutOf P).heapBase := regEnd_le_heapBase
   have hfpA : sA.m rFP = fp := frA.fpReg
-  have hfpH : L.heapBase ≤ fp ∧ fp + L.frameSize f ≤ sA.m rHP := frA.inHeap
-  have invA' : Inv L DA sA (heapCap - 1) := invA.below (by omega)
+  have hfpH : (layoutOf P).heapBase ≤ fp ∧ fp + (layoutOf P).frameSize f ≤ sA.m rHP := frA.inHeap
+  have hgrowA := hA.hp_grow
+  have invA' : Inv (layoutOf P) DA sA (heapCap - 1) := hA.inv.below (by omega)
   obtain ⟨hcF, hcB⟩ := codeAt_primI hcP
   obtain ⟨sF, stF, pcF, keepF, argsF, costF, inF, outF⟩ := fetchAll_spec (s := sA)
     (by rw [pcA]; exact hcF) invA' hfpA (by omega) envA lenA
     (fun off h ↦ by have := slotsA off h; omega) limbs_heapTop
-  have hpcF : sF.pc = pc + ra.1.length + (fetchAllI L ra.2.1).length := by rw [pcF, pcA]
+  have hpcF : sF.pc = pc + ra.1.length + (fetchAllI (layoutOf P) ra.2.1).length := by rw [pcF, pcA]
   rw [← hpcF] at hcB
   have hfpF : sF.m rFP = fp := (keepF _ (.inl (by decide))).trans hfpA
   have hhpF : sF.m rHP = sA.m rHP := keepF _ (.inl (by decide))
   have hfr0 := hfr.inHeap
-  have pre : BodyPre L (heapCap - 1) A DA sF dest :=
+  have pre : BodyPre (layoutOf P) (heapCap - 1) A DA sF dest :=
     { inv := invA'.of_regs keepF
       ha := limbs_heapTop
       pool := by omega
@@ -304,22 +313,24 @@ theorem RunsS.prim {P : MachineProgram} {env : List MachineValue} {d d' : Dict}
         · omega
         · cases h'
         · omega }
-  obtain ⟨s', D', st', pc', inv', ext', ft', dh', fp', hp1', hp2', hi', cost', in', out'⟩ :=
-    hbody hP pre hcB argsF (by rw [hhpF]; omega)
+  obtain ⟨s', D', hB⟩ := hbody hP pre hcB argsF (by rw [hhpF]; omega)
+  have hgrowB := hB.hp_grow
+  have hleB := hB.hp_le
   have hextF : Extends DA DA sA.m sF.m :=
-    extends_of_regs invA.noReg fun x hx ↦ keepF x (.inr hx)
-  refine ⟨s', D', stA.trans (stF.trans st'), ?_, inv'.cap, ?_,
-    extA.trans (hextF.trans ext'), ?_, ?_, by omega, by omega,
-    hdA.frame fun x hx ↦ (hi' x hx).trans (keepF x (.inr (by have := regEnd_lt_heapCap; omega))),
-    ?_,
-    by rw [out', outF, outA] at *; exact in'.trans (inF.trans inA), out'.trans (outF.trans outA)⟩
-  · rw [pc', hpcF]
+    extends_of_regs hA.inv.noReg fun x hx ↦ keepF x (.inr hx)
+  have hown : RunPost P sA s' DA D' d' p :=
+    ⟨(StepsWithin.mk stF costF inF outF |>.trans hB.run).mono hp, hB.inv.cap,
+      hextF.trans hB.ext, by rw [← hhpF]; exact hB.hp_le, by omega,
+      hA.dict.frame fun x hx ↦
+        (hB.high x hx).trans (keepF x (.inr (by have := regEnd_lt_heapCap; omega)))⟩
+  refine ⟨s', D', hA.trans hown, ?_, ?_, ?_, ?_⟩
+  · rw [hB.pc, hpcF]
     simp only [compileTerm, List.length_append, primI, primBodyI_length, ← hra]
     omega
-  · refine (frA.congr (by rw [fp', hfpF, hfpA]) (by omega)).extend fun x hx ↦ ?_
+  · refine (frA.congr (by rw [hB.fp, hfpF, hfpA]) (by omega)).extend fun x hx ↦ ?_
     by_cases hxA : DA x
     · exact .inl hxA
-    · rcases ft' x hx hxA with ⟨off, rfl, rfl⟩ | h'
+    · rcases hB.new x hx hxA with ⟨off, rfl, rfl⟩ | h'
       · obtain ⟨hoff, -⟩ := hdest
         exact .inr (.inl (by rw [hfpF]; omega))
       · exact .inr (.inr (by omega))
@@ -329,11 +340,10 @@ theorem RunsS.prim {P : MachineProgram} {env : List MachineValue} {d d' : Dict}
       · exact .inl h'
       · cases h'
       · exact .inr (.inr h')
-    · rcases ft' x hx hxA with ⟨off, rfl, rfl⟩ | h'
+    · rcases hB.new x hx hxA with ⟨off, rfl, rfl⟩ | h'
       · exact .inr (.inl ⟨off, rfl, by rw [hfpF]⟩)
-      · exact .inr (.inr (by omega))
-  · rw [← hfpF]; exact dh'
-  · omega
+      · exact .inr (.inr (by have := hA.hp_le; omega))
+  · rw [← hfpF]; exact hB.holds
 
 end
 

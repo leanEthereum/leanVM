@@ -9,7 +9,6 @@ import LeanVM.Guest.Data.ValNames.«main»
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.Data.ValNames.«da_verify»
 import LeanVM.ToMathlib.List
-import LeanVM.Facts.Encode
 
 /-!
 # The decoder's output: its encoding's length
@@ -89,8 +88,10 @@ theorem length_encode_bytecodeClaim (c : BytecodeClaim) :
 theorem length_encode_statement (s : NodeStatement) :
     (encode s).length = 9 + 3 * s.claims.xmss.length + 3 * s.claims.sphincs.length +
       2 * s.deferredClaim.bytecodePoint.length := by
-  rw [encode_nodeStatement, encode_nodeClaims, List.length_append, List.length_append,
-    List.length_append, length_encode_list_eq s.claims.xmss 3 (fun _ _ ↦ rfl),
+  show (encode s.claims.xmss ++ encode s.claims.sphincs ++ encode s.claims.daDigest ++
+    encode s.deferredClaim).length = _
+  rw [List.length_append, List.length_append, List.length_append,
+    length_encode_list_eq s.claims.xmss 3 (fun _ _ ↦ rfl),
     length_encode_list_eq s.claims.sphincs 3 (fun _ _ ↦ rfl), length_encode_digest,
     length_encode_bytecodeClaim]
   omega
@@ -358,8 +359,8 @@ theorem length_decKidD_le (D : DiscreteLogTables) (R : ReaderTabs) (rd : Reader)
   have hf := fixed_point_le rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c))
   obtain ⟨j, hj⟩ := length_encode_vsPiOfA rd (Vn (fn_idx% verify_sub) (subArgsK rd σ c) []) Vn cl
   have hpt := proofTableLength_le j
-  show (encode (kidStmtD D rd σ c) ++ (encode (fixedOfCells _) ++
-    encode (proofAtFrame R rd Vn cl (subArgs rd σ c)))).length ≤ _
+  show (encode (kidStmtD D rd σ c) ++ encode (fixedOfCells _) ++
+    encode (proofAtFrame R rd Vn cl (subArgs rd σ c))).length ≤ _
   rw [List.length_append, List.length_append, length_encode_bytecodeClaim, subArgs_eq,
     proofAtFrame, hR, hj]
   omega
@@ -368,8 +369,10 @@ theorem length_daWitness_le (D : DiscreteLogTables) (σ : Val) (Vn : NFrames) :
     (encode (daWitness D σ (daAtFrame D Vn))).length ≤ 1048616 := by
   unfold daWitness
   split
-  · rw [encode_some, encode_prod, encode_daClaim, encode_matrixWitness, List.length_cons,
-      List.length_append, List.length_append, length_encode_digest, length_encode_E]
+  · show (1 :: (encode (dvClaim σ).daRoot ++ encode (dvClaim σ).membershipChallenge ++
+      encode (daAtFrame D Vn _ _).rows)).length ≤ _
+    rw [List.length_cons, List.length_append, List.length_append, length_encode_digest,
+      length_encode_E]
     unfold daAtFrame dvWitND dvWitNAt
     generalize Vn (fn_idx% da_verify) _ _ = σ'
     have hr := daRowCount_le (gLogD D (σ' (.n (val% «da_verify» "n_blob_g"))))
@@ -425,9 +428,15 @@ theorem length_decoderOutput_le (D : DiscreteLogTables) (R : ReaderTabs) (σ : V
       (hintsAtFrame rd Vn (aggArgs σ)) :=
     decWitStaged_eq_lists D σ rd wX wS (daAtFrame D Vn) (proofAtFrame R rd Vn cl)
       (hintsAtFrame rd Vn)
+  show (encode (decSeed σ) ++ encode (decStmtD D σ rd) ++
+    encode (decWitNStaged D R σ rd Vn wX wS cl)).length ≤ _
   rw [hw]
-  simp only [decoderOutput, decodedOf, nodeWitnessOf, encode_decoding, encode_nodeWitness,
-    List.length_append]
+  show (encode (decSeed σ) ++ encode (decStmtD D σ rd) ++
+    (encode (kidsAt D rd σ (proofAtFrame R rd Vn cl) (nKidsD D σ)) ++
+      encode (xmssRawsAt D rd σ wX (nRawXD D σ)) ++
+      encode (sphincsRawsAt D rd σ wS (nRawSD D σ)) ++ encode (daWitness D σ (daAtFrame D Vn)) ++
+      encode (hintsAtFrame rd Vn (aggArgs σ)))).length ≤ _
+  simp only [List.length_append]
   have hk : (encode (kidsAt D rd σ (proofAtFrame R rd Vn cl) (nKidsD D σ))).length ≤
       1 + nKidsD D σ * (71283 + 3 * M) := by
     have h := length_encode_list_le (kidsAt D rd σ (proofAtFrame R rd Vn cl) (nKidsD D σ))

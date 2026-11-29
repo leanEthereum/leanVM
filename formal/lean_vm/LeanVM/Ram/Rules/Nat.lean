@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Ram.Rules.CoreData
 public import LeanVM.Ram.Rules.CoreScalar
 
 /-!

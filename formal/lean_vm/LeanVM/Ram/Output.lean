@@ -9,9 +9,8 @@ import LeanVM.Ram.Rules.Kit
 
 The prelude reads the input into an array and calls function `0` on it with the dictionary empty
 (the memory above the heap never written), the entry's run (`RunsBodyS`) returns the output list,
-the epilogue writes it out: `outputWithin_of_runsBody`. It replaces `Ram/Bridge.lean`'s
-`outputWithin_compile`, without the price factor: the price is the run's plus the input's and
-the output's (`Price.io`).
+the epilogue writes it out: `outputWithin_of_runsBody`. The price is the run's plus the input's
+and the output's (`Price.io`).
 -/
 
 namespace LeanVM.Ram
@@ -39,17 +38,25 @@ private theorem runs_of_body {P : MachineProgram} {l out : List ℕ} {d : Dict} 
   unfold heapBound at hH
   obtain ⟨s₁, w₁, pc₁, hHP₁, h₁, hf₁, hz₁⟩ := prelude_spec (P := P) (l := l)
     (Hmax := heapCap - 1) (by omega) limbs_heapTop
-  obtain ⟨s₂, D₂, st₂, pc₂, -, h₂, -, -, hv₂, -, hHP₂, -, cost₂, -, out₂⟩ :=
+  obtain ⟨s₂, D₂, h₂, pc₂, -, -, hv₂⟩ :=
     h hP pc₁ h₁.cap hf₁ (fun k ↦ hz₁ _ (by have := heapCap_le_dictAddr k; omega))
       (by rw [hHP₁]; omega)
+  have hHP₂ := h₂.hp_grow
+  have cost₂ := h₂.run.cost_le
   obtain ⟨s₃, st₃, pc₃, out₃, cost₃⟩ :=
-    epilogue_spec limbs_heapTop pc₂ (h₂.below (by omega)) hv₂
-  refine ⟨s₃, w₁.steps.trans (st₂.trans st₃), ?_, ?_, ?_⟩
+    epilogue_spec limbs_heapTop pc₂ (h₂.inv.below (by omega)) hv₂
+  refine ⟨s₃, w₁.steps.trans (h₂.run.steps.trans st₃), ?_, ?_, ?_⟩
   · rw [pc₃, ← compile_length]; exact List.getElem?_eq_none (Nat.le_refl _)
-  · rw [out₃, out₂, w₁.output_eq]; rfl
+  · rw [out₃, h₂.run.output_eq, w₁.output_eq]; rfl
   · have := w₁.cost_le
     simp only [Price.io, preludePrice, initState] at this ⊢
     omega
+
+/-- `outputWithin` within its size bound: the run's output, if within the budget. -/
+private theorem outputWithin_eq {Q : Program} {S B : ℕ} {l : List ℕ} (h : Q.size ≤ S) :
+    Machine.outputWithin Q S B l = (Machine.run Q (B + 1) (initState l)).bind fun s ↦
+      if s.cost ≤ B then some s.output else none := by
+  unfold Machine.outputWithin; rw [ite_eq_left h]; rfl
 
 /-- **The output**: where function `0` maps the input array to the list `out` at price `c` from
 the empty dictionary, and the heap stays below `heapCap` (`heapBound`), the compiled program
@@ -63,12 +70,7 @@ theorem outputWithin_of_runsBody {P : MachineProgram} {l out : List ℕ} {d : Di
   obtain ⟨s', hs, hend, hout, hcost⟩ := runs_of_body hP h hH
   have hr : Machine.run (compile P) (B + 1) (initState l) = some s' :=
     run_of_steps hs hend (by simp only [initState]; omega)
-  unfold Machine.outputWithin
-  rw [ite_eq_left hS]
-  change (Machine.run (compile P) (B + 1) (initState l)).bind _ = _
-  rw [hr]
-  simp only [Option.bind_some]
-  rw [ite_eq_left (by omega), hout]
+  rw [outputWithin_eq hS, hr, Option.bind_some, ite_eq_left (by omega), hout]
 
 /-- Any output it gives is `out`. -/
 theorem outputWithin_of_runsBody_eq {P : MachineProgram} {l out w : List ℕ} {d : Dict}
@@ -77,14 +79,14 @@ theorem outputWithin_of_runsBody_eq {P : MachineProgram} {l out w : List ℕ} {d
     (hH : heapBound P l.length c ≤ heapCap)
     (hw : Machine.outputWithin (compile P) S B l = some w) : w = out := by
   obtain ⟨s', hs, hend, hout, -⟩ := runs_of_body hP h hH
-  unfold Machine.outputWithin at hw
-  split_ifs at hw
-  change (Machine.run (compile P) (B + 1) (initState l)).bind _ = _ at hw
-  obtain ⟨s'', hr, hw⟩ := Option.bind_eq_some_iff.1 hw
-  rw [run_eq_of_steps hs hend hr] at hw
-  split_ifs at hw
-  cases hw
-  exact hout
+  by_cases hS : (compile P).size ≤ S
+  · rw [outputWithin_eq hS] at hw
+    obtain ⟨s'', hr, hw⟩ := Option.bind_eq_some_iff.1 hw
+    rw [run_eq_of_steps hs hend hr] at hw
+    split_ifs at hw
+    cases hw
+    exact hout
+  · simp [Machine.outputWithin, hS] at hw
 
 end
 

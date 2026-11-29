@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Rules.CoreCall
+public import LeanVM.Ram.Rules.CoreData
 
 /-!
 # Rules: variables, literals, `let`, constructors, fields, matches, calls, closures

@@ -1,19 +1,18 @@
 module
 
-public import LeanVM.Ram.Rules.CoreData
 public import LeanVM.Ram.Rules.Prim
 
 /-!
 # Core rules: the array primitives
 
-Today's `sim_primitive` on the arrays that stay (`Ram/SimPrim/Arrays.lean`, `body_get`,
-`body_size` of `Ram/SimPrim/Scalar.lean`): size, entry, from a list, to a list, copies of a value.
-The mutators (`arraySet`, `arrayPush`, `arrayAppend`, `arrayExtract`) have no rule: sources use
-the dictionary for in-place updates, a list then `arrayOfList` for pushes; their constructors and
-code go with the old route (T9).
+An array's size, its entry, an array from a list, its list, copies of a value: each primitive's
+own code (`BodyRuns`), then its rule by `RunsS.prim`. The mutators (`arraySet`, `arrayPush`,
+`arrayAppend`, `arrayExtract`) have no rule: sources use the dictionary for in-place updates, a
+list then `arrayOfList` for pushes.
 
-`arrayToList`'s loop is `Ram/SimPrim/Arrays.lean`'s with one more invariant, nothing written above
-the heap's bound (`ToListRun`); the other loops (`fill_spec`, `ofList_loop`) say so already.
+`arrayToList` builds cons records from the last entry in a loop (`ToListRun`: `ToListInv`, nothing
+written above the heap's bound); `arrayReplicate`'s fill loop and `arrayOfList`'s walk
+(`fill_spec`, `ofList_loop`) are `Ram/SimPrim/Arrays.lean`'s.
 -/
 
 namespace LeanVM.Ram
@@ -62,6 +61,7 @@ theorem BodyRuns.get {xs : Array MachineValue} {i : ℕ} {dv : MachineValue}
   have hp16 := pre.inv.noReg p hDp
   have h1 := pre.inv.one
   refine BodyRuns.regs (R := rV) pre (by decide) ?_ (hc.drop 11)
+  clear pre hA
   rstep hc 0 a [hp, hsz]
   rstep hc 1 a [hp, hsz, hB]
   rstep hc 2 1 []
@@ -175,10 +175,52 @@ theorem BodyRuns.ofList {l : MachineValue} {xs : List MachineValue}
   have := hent₂ k u (by simpa using hk)
   exact this.mono (Extends.of_eq fun x hx ↦ by have := (hDlt x hx).1; step_simp [])
 
-/-- `ToListInv`, nothing above `H` written. -/
+/-- `arrayToList`'s loop head with `r` entries left (`ToListInv`), nothing above `H` written. -/
 abbrev ToListRun (L : Layout) (D : ℕ → Prop) (s : State) (p q h₀ n a c₀ H : ℕ)
     (xs : Array MachineValue) (r : ℕ) (s₁ : State) : Prop :=
   ToListInv L D s p q h₀ n a c₀ xs r s₁ ∧ ∀ x, H < x → s₁.m x = s.m x
+
+/-- `arrayToList`'s loop at `p + 6`: a cons record, the loop's test. -/
+private def toListLoopI (L : Layout) (p : ℕ) : List Instruction :=
+  [.op .sub rS rS rOne, .load rV rS, .store rHP rOne, .op .add rT rHP (L.poolBase + 1),
+    .store rT rV, .op .add rT rHP (L.poolBase + 2), .store rT rP, .op .add rP rHP rZero,
+    .op .add rHP rHP (L.poolBase + 3), .op .lessThan rC rB rS, .const rT (p + 6), .jumpIf rC rT]
+
+private theorem toList_loop_at {p : ℕ} (hc : CodeAt Q p (primBodyI L .arrayToList p dest)) :
+    CodeAt Q (p + 6) (toListLoopI L p) :=
+  (hc.drop 6).take 12
+
+/-- One round's code, from the loop head at `p + 15` with `r + 1` entries left: the cons record of
+the entry at `q + r` (holding `w`) and the list at `rP` (`P`), at the heap pointer `h`. -/
+private theorem toList_round_run {s : State} {p q r h H P w : ℕ}
+    (hl : CodeAt Q (p + 6) (toListLoopI L p))
+    (ha : limbs H ≤ a) (hpc : s.pc = p + 15) (hS : s.m rS = q + (r + 1)) (hB : s.m rB = q)
+    (hh : s.m rHP = h) (hP : s.m rP = P) (h0 : s.m rZero = 0) (h1 : s.m rOne = 1)
+    (hq1 : s.m (L.poolBase + 1) = 1) (hq2 : s.m (L.poolBase + 2) = 2)
+    (hq3 : s.m (L.poolBase + 3) = 3) (hw : s.m (q + r) = w) (hq : regEnd ≤ q)
+    (hqh : q + r < h) (hpool : regEnd ≤ L.poolBase + 1 ∧ L.poolBase + 3 < h) (hH : h + 3 ≤ H) :
+    RunsTo Q s (10 * a + 2) fun s₂ ↦ s₂.pc = p + 15 ∧ s₂.m rS = q + r ∧ s₂.m rB = q ∧
+      s₂.m rHP = h + 3 ∧ s₂.m rP = h ∧ s₂.m h = 1 ∧ s₂.m (h + 1) = w ∧ s₂.m (h + 2) = P ∧
+      (∀ x, x < rHP ∨ x = rFP ∨ (regEnd ≤ x ∧ x < h) → s₂.m x = s.m x) ∧
+      ∀ x, H < x → s₂.m x = s.m x := by
+  have hlt : q < q + (r + 1) := by omega
+  rstep hl 9 a [hpc, hS, hB]
+  rstep hl 10 1 []
+  rstep hl 11 1 [hS, hB, hlt]
+  rstep hl 0 a [hS, hB, h1]
+  rstep hl 1 a [hS, hB, h1]
+  rstep hl 2 a [hS, hB, h1, hh]
+  rstep hl 3 a [hS, hB, h1, hh, hq1]
+  rstep hl 4 a [hS, hB, h1, hh, hq1]
+  rstep hl 5 a [hS, hB, h1, hh, hq1, hq2]
+  rstep hl 6 a [hS, hB, h1, hh, hq1, hq2, hP]
+  rstep hl 7 a [hS, hB, h1, hh, hq1, hq2, hP, h0]
+  rstep hl 8 a [hS, hB, h1, hh, hq1, hq2, hq3, hP, h0]
+  exact RunsTo.stop ⟨by step_close [], by step_close [hS, h1], by step_simp [hB],
+    by step_close [hh, hq3], by step_close [hh, h0], by step_simp [hh, h1],
+    by step_simp [hh, hS, h1, hq1, Nat.add_sub_cancel, ← Nat.add_assoc, hw],
+    by step_simp [hh, hq2, hP],
+    fun x hx ↦ by step_simp [], fun x hx ↦ by step_simp []⟩
 
 /-- A round of `arrayToList`'s loop: one cons record. -/
 theorem toListRun_round {s : State} {p q h₀ n H c₀ : ℕ} {xs : Array MachineValue}
@@ -191,46 +233,20 @@ theorem toListRun_round {s : State} {p q h₀ n H c₀ : ℕ} {xs : Array Machin
     (hI : ToListRun L D s p q h₀ n a c₀ H xs (r + 1) s₁) :
     Reaches Q s₁ (ToListRun L D s p q h₀ n a c₀ H xs r) := by
   have ha1 : 1 ≤ a := (LeanVM.Cost.one_le_limbs _).trans ha
-  have h16 : regEnd ≤ h₀ := by omega
   obtain ⟨⟨j, hj, hpc₁, hS₁, hB₁, hh₁, hv₁, hk₁, hcost⟩, hhi₁⟩ := hI
   have hP1 := hDlt _ hP.1
   have hP2 := hDlt _ hP.2.1
   have hP3 := hDlt _ hP.2.2
-  have hq1 : s₁.m (L.poolBase + 1) = 1 := (hk₁ _ (.inr (.inr hP1))).trans hp.1
-  have hq2 : s₁.m (L.poolBase + 2) = 2 := (hk₁ _ (.inr (.inr hP2))).trans hp.2.1
-  have hq3 : s₁.m (L.poolBase + 3) = 3 := (hk₁ _ (.inr (.inr hP3))).trans hp.2.2
-  have h0₁ : s₁.m rZero = 0 := (hk₁ _ (.inl (by decide))).trans h0
-  have h1₁ : s₁.m rOne = 1 := (hk₁ _ (.inl (by decide))).trans h1
-  have hsrc : s₁.m (q + r) = s.m (q + r) := hk₁ _ (.inr (.inr ⟨by omega, by omega⟩))
-  have hlt : q < q + (r + 1) := by omega
   obtain ⟨P, hPv⟩ : ∃ P, s₁.m rP = P := ⟨_, rfl⟩
   rw [hPv] at hv₁
-  have hrun : RunsTo Q s₁ (10 * a + 2) fun s₂ ↦ s₂.pc = p + 15 ∧ s₂.m rS = q + r ∧
-      s₂.m rB = q ∧ s₂.m rHP = h₀ + 3 * (j + 1) ∧ s₂.m rP = h₀ + 3 * j ∧
-      s₂.m (h₀ + 3 * j) = 1 ∧ s₂.m (h₀ + 3 * j + 1) = s.m (q + r) ∧
-      s₂.m (h₀ + 3 * j + 2) = P ∧
-      (∀ x, x < rHP ∨ x = rFP ∨ (regEnd ≤ x ∧ x < h₀ + 3 * j) → s₂.m x = s₁.m x) ∧
-      ∀ x, H < x → s₂.m x = s₁.m x := by
-    rstep hc 15 a [hpc₁, hS₁, hB₁]
-    rstep hc 16 1 []
-    rstep hc 17 1 [hS₁, hB₁, hlt]
-    rstep hc 6 a [hS₁, hB₁, h1₁]
-    rstep hc 7 a [hS₁, hB₁, h1₁]
-    rstep hc 8 a [hS₁, hB₁, h1₁, hh₁]
-    rstep hc 9 a [hS₁, hB₁, h1₁, hh₁, hq1]
-    rstep hc 10 a [hS₁, hB₁, h1₁, hh₁, hq1]
-    rstep hc 11 a [hS₁, hB₁, h1₁, hh₁, hq1, hq2]
-    rstep hc 12 a [hS₁, hB₁, h1₁, hh₁, hq1, hq2, hPv]
-    rstep hc 13 a [hS₁, hB₁, h1₁, hh₁, hq1, hq2, hPv, h0₁]
-    rstep hc 14 a [hS₁, hB₁, h1₁, hh₁, hq1, hq2, hq3, hPv, h0₁]
-    refine RunsTo.stop ⟨by step_close [], by step_close [hS₁, h1₁], by step_simp [hB₁],
-      by step_close [hh₁, hq3], by step_close [hh₁, h0₁], by step_simp [hh₁, h1₁],
-      by step_simp [hh₁, hS₁, h1₁, hq1, Nat.add_sub_cancel, ← Nat.add_assoc, hsrc],
-      by step_simp [hh₁, hq2, hPv],
-      fun x hx ↦ by step_simp [], fun x hx ↦ by step_simp []⟩
+  have hrun := toList_round_run (toList_loop_at hc) ha hpc₁ hS₁ hB₁ hh₁ hPv
+    ((hk₁ _ (.inl (by decide))).trans h0) ((hk₁ _ (.inl (by decide))).trans h1)
+    ((hk₁ _ (.inr (.inr hP1))).trans hp.1) ((hk₁ _ (.inr (.inr hP2))).trans hp.2.1)
+    ((hk₁ _ (.inr (.inr hP3))).trans hp.2.2)
+    (hk₁ _ (.inr (.inr ⟨by omega, by omega⟩))) hq (by omega) ⟨hP1.1, by omega⟩ (by omega)
   have hrn : r < xs.toList.length := by simp; omega
   refine Reaches.mono hrun fun s₂ ⟨hc₂, hpc₂, hS₂, hB₂, hh₂, hP₂, hm0, hm1, hm2, hk₂, hhi₂⟩ ↦
-    ⟨⟨j + 1, by omega, hpc₂, hS₂, hB₂, hh₂, ?_, fun x hx ↦ ?_, ?_⟩,
+    ⟨⟨j + 1, by omega, hpc₂, hS₂, hB₂, by rw [hh₂]; omega, ?_, fun x hx ↦ ?_, ?_⟩,
       fun x hx ↦ (hhi₂ x hx).trans (hhi₁ x hx)⟩
   · rw [hP₂, List.drop_eq_getElem_cons hrn]
     have hD : ∀ x, D x → s₂.m x = s.m x := fun x hx ↦
@@ -241,7 +257,7 @@ theorem toListRun_round {s : State} {p q h₀ n H c₀ : ℕ} {xs : Array Machin
     · rw [hm1]
       exact ((hf.get (List.getElem?_eq_getElem hrn)).2).mono fun x hx ↦
         ⟨.inl hx, hD x hx⟩
-    · rw [show h₀ + 3 * j + 1 + 1 = h₀ + 3 * j + 2 by omega, hm2]
+    · rw [hm2]
       exact hv₁.mono fun x hx ↦ ⟨by
         rcases hx with hx | hx
         · exact .inl hx
@@ -358,6 +374,7 @@ theorem BodyRuns.toList {xs : Array MachineValue}
         (MachineValue.ofList xs.toList) ∧
       (∀ x, x < rHP ∨ x = rFP ∨ (regEnd ≤ x ∧ x < h₀) → s₁.m x = s.m x) ∧
       ∀ x, Hmax < x → s₁.m x = s.m x := by
+    clear pre hA
     rstep hc 0 1 []
     rstep hc 1 a [hp, h1]
     rstep hc 2 a [hp, h1, hsz]

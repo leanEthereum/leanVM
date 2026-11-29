@@ -61,9 +61,6 @@ inductive PrimitiveOperation where
   /-- An array from a list; a list from an array; two arrays appended; entries `[i, j)`; `n`
   copies of a value. -/
   | arrayOfList | arrayToList | arrayAppend | arrayExtract | arrayReplicate
-  /-- The dictionary's value at a key; the dictionary with a key set (`Ram/Dict.lean`): the
-  memory above the heap, only on the RAM (`Ram/Runs.lean`; `apply` has no value for them). -/
-  | dictGet | dictSet
   deriving DecidableEq, Repr
 
 /-- The result `r` of an operation reading `a` and `b` once: the limbs it reads or writes, the

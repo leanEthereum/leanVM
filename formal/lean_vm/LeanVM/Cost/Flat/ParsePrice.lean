@@ -3,7 +3,6 @@ module
 public import LeanVM.Cost.Flat.Compiled
 public import LeanVM.Cost.Bounds.Basic
 public meta import Lean.Elab.Tactic
-import LeanVM.Facts.Encode
 
 /-!
 # The parsers' prices
@@ -275,9 +274,8 @@ theorem readK4_price (hP : Includes P readK4C.costDeps) {i : ℕ} {f : Fin 4 →
 theorem readState_price (hP : Includes P readStateC.costDeps) {i : ℕ} {x : KeccakState}
     (h : At A i (Machine.encode x)) (hA : A.size < 2 ^ 192) :
     machineCost P readStateC.costIdx [encodeValue A, encodeValue i] ≤ 1811 := by
-  have hl : (x.toList.flatMap Machine.encode).length = 25 := by
-    rw [← Machine.encode_vector]; exact len_state x
-  rw [Machine.encode_vector] at h
+  have hl : (x.toList.flatMap Machine.encode).length = 25 := len_state x
+  change At A i (x.toList.flatMap Machine.encode) at h
   have hr := readU64s_at h
   have hc := readU64s_price P (by includes) hA _ _ h
   rw [Vector.length_toList] at hr hc
@@ -290,9 +288,8 @@ theorem readState_price (hP : Includes P readStateC.costDeps) {i : ℕ} {x : Kec
 theorem readDigest_price (hP : Includes P readDigestC.costDeps) {i : ℕ} {x : Digest256}
     (h : At A i (Machine.encode x)) (hA : A.size < 2 ^ 192) :
     machineCost P readDigestC.costIdx [encodeValue A, encodeValue i] ≤ 320 := by
-  have hl : (x.toList.flatMap Machine.encode).length = 4 := by
-    rw [← Machine.encode_vector]; exact len_digest x
-  rw [Machine.encode_vector] at h
+  have hl : (x.toList.flatMap Machine.encode).length = 4 := len_digest x
+  change At A i (x.toList.flatMap Machine.encode) at h
   have hr := readU64s_at h
   have hc := readU64s_price P (by includes) hA _ _ h
   rw [Vector.length_toList] at hr hc
