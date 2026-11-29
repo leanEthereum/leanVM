@@ -11,8 +11,6 @@ public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Whir.MatPlan
 public import LeanVM.Guest.GuestConst
 
-import LeanVM.Guest.Program.Config
-
 /-!
 # The `LIG_*` tables and a size's configuration (TRIAGE G #42)
 
