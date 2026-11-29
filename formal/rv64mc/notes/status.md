@@ -263,7 +263,7 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 28 | `verifier::multilinear::dot` | 44 | A | Table/Multilinear `dot`; over owned slices (`DotOwn.PreOwn`: frame slices, empty vectors): Table/MultilinearP8p4 `dotOwn` (Proof/Multilinear/DotOwn) | none (clmul table) |
 | 59 | `verifier::multilinear::multilinear_eval::<verifier::field::K> @veri...` | 110 | C | Spec/Multilinear/MultilinearEvalK (unprovable); use MultilinearEvalKV.spec (Spec/Multilinear/MultilinearEvalKV): the two `K`s in `a1`, `a2` and the point's `E` in `a3`, `a4` by value | - |
-| 90 | `verifier::multilinear::multilinear_eval::<verifier::field::E> @veri...` | 146 | C | Spec/Multilinear/MultilinearEvalE | - |
+| 90 | `verifier::multilinear::multilinear_eval::<verifier::field::E> @veri...` | 146 | A | Table/MultilinearP8P3j `multilinearEvalEW` (windowed, the existing spec Spec/Multilinear/MultilinearEvalE `Pre` with `MultilinearEvalET.PreT`, `Post` unchanged; from the functional total `multilinearEvalEF`, `Proof/Multilinear/MultilinearEvalEW`: `MultilinearEvalET`'s cuts with the table copied, the table after each coordinate (`curT`) and each pass folded in place (`stepJ`), over `Scaler::new`'s and `Scaler::mul`'s functional total contracts) | env; clmul table; Scaled::new's divisor; Scaled::new (96) |
 | 93 | `<verifier::multilinear::Scaler>::new` | 9 | A | Table/Multilinear `scalerNew` | Scaled::new (96) |
 | 94 | `<verifier::multilinear::Scaler>::mul` | 17 | A | Table/Multilinear `scalerMul` | none |
 | 98 | `verifier::multilinear::eq_eval` | 40 | A | Table/Field `eqEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `eqEvalOwn` (Proof/Multilinear/EqEvalOwn) | clmul table |
