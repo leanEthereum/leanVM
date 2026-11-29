@@ -23,9 +23,8 @@ computed when this module is elaborated (`sp_wots_map%`: the inference `infer` r
 function read off its definition, `LeanVM.Guest.Ref.Elab`), unverified: a wrong entry can only make
 a piece's check fail. Each piece but the first starts from the values every group reads known
 (`spKc`: the parameters, `at`, `powers`, the first group's word, its range check, the padding run
-and the constant set before the first `match`). A piece's check (`spPiece`, the last one's
-`spPieceLast`) first reads the map in order up to where the piece starts (`Map.warm`), which only
-keeps the kernel's recursion shallow.
+and the constant set before the first `match`). A piece's check is `spPiece`, the last one's
+`spPieceLast`.
 
 `spPositions` are the values the decoder reads (each group's digit word at `spSel`, each arm's
 chains' starts at `spTabOf`, as `Guest/Fast/` reads them), which own the names of the reference
@@ -78,11 +77,11 @@ def spQ (i : ℕ) : List (Cmd SpName) := (cutAt spRefCuts spWotsRef.body).getD i
 
 /-- Piece `i`'s check, `i < 22`. -/
 noncomputable def spPiece (i : ℕ) : Bool :=
-  spMap.warm (spSel.getD i 0) && spMap.segOk (if i = 0 then spK0 else spKc) spKc (spP i) (spQ i)
+  spMap.segOk (if i = 0 then spK0 else spKc) spKc (spP i) (spQ i)
 
 /-- The last piece's check: the codeword's checks and the leaf. -/
 noncomputable def spPieceLast : Bool :=
-  spMap.warm (spSel.getD 21 0) && spMap.body spKc (spP 22) (spQ 22) spWotsRef.rets
+  spMap.body spKc (spP 22) (spQ 22) spWotsRef.rets
 
 /-- The values the signature's decoder reads and the names they own: group `p`'s digit word, and
 in each arm `k` each chain's start. -/

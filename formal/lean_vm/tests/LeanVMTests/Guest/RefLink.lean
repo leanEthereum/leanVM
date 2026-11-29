@@ -152,9 +152,9 @@ example : Linked f (mutant (List.map fun
     | .keccak ins outs a b => .keccak ins (outs ++ outs) a b
     | c => c)) = false := by decide +kernel
 
-example : ({ ent := m.ent.set 7 (.v .m, false) } : Map N).check f r = false := by decide +kernel
+example : (Map.ofList (m.ent.set 7 (.v .m, false)) : Map N).check f r = false := by decide +kernel
 
-example : ({ ent := m.ent.set 3 (.const (word 4 0), false) } : Map N).check f r = false := by
+example : (Map.ofList (m.ent.set 3 (.const (word 4 0), false)) : Map N).check f r = false := by
   decide +kernel
 
 /-- A core `const` before the `ret`, pinning the parameter `a`. -/
@@ -177,7 +177,7 @@ def hintS (k : Nat) : Stmt := .atom (.hint (.witness "w" (.stack [.n k])))
 ones. -/
 def two : Fn := ⟨0, [.n 0], [hintS 1, hintS 2, .ret [.n 1, .n 2]]⟩
 
-example : (⟨[(.v .a, true), (.v .x, true), (.v .x, true)]⟩ : Map N).check two
+example : (Map.ofList [(.v .a, true), (.v .x, true), (.v .x, true)] : Map N).check two
     ⟨[.a], [], [.v .x, .v .x]⟩ = false := by decide +kernel
 
 /-- A value defined in one arm of a `match`, or one block of a branch, read after the join. -/

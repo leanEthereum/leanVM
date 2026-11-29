@@ -131,22 +131,37 @@ theorem Tm.eqbs_sound : ∀ {as bs : List (Tm X)}, Tm.eqbs as bs = true → as =
 /-! ## The check -/
 
 /-- A link's data: the term of each core value, by index, and whether the value is the owner of
-the name its term is (the value that stands for the name). -/
+the name its term is (the value that stands for the name). The entries are in chunks: value `k`'s
+is at `k % 256` in chunk `k / 256`, so that reading it walks its chunk only. -/
 structure Map (X : Type) where
-  ent : List (Tm X × Bool)
+  ch : List (List (Tm X × Bool))
 
-/-- The entry of a core value. -/
-def Map.e (m : Map X) (k : Nat) : Tm X × Bool := (sfx m.ent k).headD (.const 0, false)
+/-- The entries, in order. -/
+def Map.ent (m : Map X) : List (Tm X × Bool) := m.ch.flatten
 
-/-- The rests of the entries from every `128`th value below `n`, evaluated in order, so that a
-check that starts reading at `n` recurses no deeper through `sfx`. Always `true`. It works because
-the kernel reuses the `sfx` terms it has evaluated and evaluates `||` left to right. -/
-def Map.warm (m : Map X) (n : Nat) : Bool :=
-  (List.range (n / 128)).all fun j => (sfx m.ent (128 * j)).isEmpty || true
+/-- The map of the given entries, in chunks of `256`. -/
+def Map.ofList (l : List (Tm X × Bool)) : Map X :=
+  ⟨(List.range ((l.length + 255) / 256)).map fun j => (l.drop (256 * j)).take 256⟩
+
+/-- Chunk `q` of the entries. -/
+def Map.chunk (m : Map X) (q : Nat) : List (Tm X × Bool) := (sfx m.ch q).headD []
+
+/-- The entry of a core value. The chunk's number is evaluated first, so that the reads in a chunk
+walk one term, which the kernel evaluates once. -/
+def Map.e (m : Map X) (k : Nat) : Tm X × Bool :=
+  Nat.rec (motive := fun _ => Tm X × Bool)
+    ((sfx (m.chunk 0) (Nat.mod k 256)).headD (.const 0, false))
+    (fun q _ => (sfx (m.chunk (Nat.succ q)) (Nat.mod k 256)).headD (.const 0, false))
+    (Nat.div k 256)
 
 omit [DecidableEq X] in
-theorem Map.e_eq (m : Map X) (k : Nat) : m.e k = (m.ent.drop k).headD (.const 0, false) := by
-  rw [Map.e, sfx_eq_drop]
+theorem Map.e_eq (m : Map X) (k : Nat) :
+    m.e k = ((m.ch.getD (k / 256) [])[k % 256]?).getD (.const 0, false) := by
+  have : m.e k = (sfx (m.chunk (Nat.div k 256)) (Nat.mod k 256)).headD (.const 0, false) := by
+    unfold Map.e; cases Nat.div k 256 <;> rfl
+  simp only [this, Map.chunk, sfx_eq_drop, List.headD_eq_head?_getD, List.head?_drop,
+    List.getD_eq_getElem?_getD]
+  rfl
 
 /-- The term of a core value. -/
 def Map.h (m : Map X) (d : V) : Tm X := (m.e d.idx).1
@@ -391,7 +406,7 @@ end
 check. -/
 def infer [Coded X] (f : Fn) (r : Func X) : Map X :=
   match ((⟨[], 0, 0⟩ : Acc X).names f.params (r.params.map .v)).stmts f.body r.body with
-  | (⟨rev, _, _⟩, _) => ⟨rev.reverse.map (·.getD (.const 0, false))⟩
+  | (⟨rev, _, _⟩, _) => Map.ofList (rev.reverse.map (·.getD (.const 0, false)))
 
 /-- The core function `f` is the reference function `r`, as the kernel evaluates it. -/
 def Linked [Coded X] (f : Fn) (r : Func X) : Bool := (infer f r).check f r
@@ -488,17 +503,69 @@ theorem distinct_spec [Coded X] : ∀ (l : List (Tm X × Bool)) (U : Nat), disti
       · rcases i with _ | i <;> rcases j with _ | j
         exacts [rfl, absurd hi (by simp [hc]), absurd hj (by simp [hc]), by rw [hb _ _ c hi hj]]
 
+/-- The lengths of the first `a` chunks. -/
+private def chunkStart {α : Type} (ch : List (List α)) (a : Nat) : Nat :=
+  ((ch.take a).map List.length).sum
+
+private theorem chunkStart_succ {α : Type} (ch : List (List α)) (a : Nat) :
+    chunkStart ch (a + 1) = chunkStart ch a + (ch.getD a []).length := by
+  rw [chunkStart, chunkStart, List.take_add_one, List.map_append, List.sum_append,
+    List.getD_eq_getElem?_getD]
+  cases ch[a]? <;> simp
+
+private theorem chunkStart_mono {α : Type} (ch : List (List α)) {a a' : Nat} (h : a ≤ a') :
+    chunkStart ch a ≤ chunkStart ch a' := by
+  induction h with
+  | refl => exact le_rfl
+  | step _ ih => rw [chunkStart_succ]; omega
+
+private theorem getElem?_flatten_at {α : Type} : ∀ (ch : List (List α)) (a b : Nat),
+    b < (ch.getD a []).length → ch.flatten[chunkStart ch a + b]? = (ch.getD a [])[b]?
+  | [], _, _, h => by simp at h
+  | c :: cs, 0, b, h => by
+    simp only [List.getD_cons_zero] at h
+    simp [chunkStart, List.getElem?_append_left h]
+  | c :: cs, a + 1, b, h => by
+    simp only [List.getD_cons_succ] at h
+    simp only [chunkStart, List.take_succ_cons, List.map_cons, List.sum_cons, List.flatten_cons,
+      List.getD_cons_succ, Nat.add_assoc]
+    rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left]
+    exact getElem?_flatten_at cs a b h
+
+private theorem chunk_pos_inj {α : Type} (ch : List (List α)) {a b a' b' : Nat}
+    (hb : b < (ch.getD a []).length) (hb' : b' < (ch.getD a' []).length)
+    (h : chunkStart ch a + b = chunkStart ch a' + b') : a = a' := by
+  rcases Nat.lt_trichotomy a a' with h1 | h1 | h1
+  · have := chunkStart_mono ch (Nat.succ_le_of_lt h1)
+    rw [chunkStart_succ] at this
+    omega
+  · exact h1
+  · have := chunkStart_mono ch (Nat.succ_le_of_lt h1)
+    rw [chunkStart_succ] at this
+    omega
+
 omit [DecidableEq X] in
 /-- Under the check, a name's word is its owner's. -/
 theorem Map.rho_owner [Coded X] (hd : distinct m.ent 0 = true) (σ : Val) {k : Nat} {x : X}
     (hk : m.e k = (.v x, true)) : m.rho σ x = σ (.n k) := by
-  have key : ∀ j, m.e j = (.v x, true) → m.ent[j]?.bind ownerCode = some (Coded.code x) :=
+  have at_ : ∀ j, m.e j = (.v x, true) → (m.ch.getD (j / 256) [])[j % 256]? = some (.v x, true) :=
     fun j hj => by
-      rw [Map.e_eq, List.headD_eq_head?_getD, List.head?_drop] at hj
-      cases he : m.ent[j]? <;> simp_all [ownerCode]
+      rw [Map.e_eq] at hj
+      cases he : (m.ch.getD (j / 256) [])[j % 256]? <;> simp_all
+  have key : ∀ j, m.e j = (.v x, true) →
+      m.ent[chunkStart m.ch (j / 256) + j % 256]?.bind ownerCode = some (Coded.code x) :=
+    fun j hj => by
+      rw [Map.ent, getElem?_flatten_at _ _ _ (List.getElem?_eq_some_iff.mp (at_ j hj)).1,
+        at_ j hj]
+      rfl
   have hex : ∃ k, m.e k = (.v x, true) := ⟨k, hk⟩
-  rw [Map.rho, dite_eq_left hex,
-    (distinct_spec _ _ hd).2 _ _ _ (key _ (Classical.choose_spec hex)) (key _ hk)]
+  have hc := Classical.choose_spec hex
+  have e := (distinct_spec _ _ hd).2 _ _ _ (key _ hc) (key _ hk)
+  have ea := chunk_pos_inj m.ch (List.getElem?_eq_some_iff.mp (at_ _ hc)).1
+    (List.getElem?_eq_some_iff.mp (at_ _ hk)).1 e
+  rw [ea, Nat.add_left_cancel_iff] at e
+  rw [Map.rho, dite_eq_left hex, ← Nat.div_add_mod (Classical.choose hex) 256, ea, e,
+    Nat.div_add_mod]
 
 omit [DecidableEq X] in
 theorem Map.use_fwd {σ : Val} {K K' : Nat} {d : V} (h : m.use K d = some K')

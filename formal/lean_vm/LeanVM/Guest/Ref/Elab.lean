@@ -20,7 +20,7 @@ computes it here, at elaboration, and writes it into a definition as literal dat
 
 * `decFn n`: the core function the constant `n` holds, read off its definition's term (the
   generated packs' constructors, lists, appends and the definitions they name);
-* `mapE`: the term of a map, its entries in chunks.
+* `mapE`: the term of a map, its entries in chunks (`Map.e`).
 
 Nothing here is trusted: the kernel checks the map written, and a wrong entry can only make a
 check fail.
@@ -112,24 +112,18 @@ def tmE {X : Type} [ToExpr X] : Tm X → Expr
   | .add a b => mkApp3 (mkConst ``Tm.add) (toTypeExpr X) (tmE a) (tmE b)
   | .mul a b => mkApp3 (mkConst ``Tm.mul) (toTypeExpr X) (tmE a) (tmE b)
 
-/-- The term of a list of type `ty`: itself up to `4096` elements, else chunks of `4096`,
-flattened, so that no term is deeper. -/
+/-- The term of a list of type `ty`. -/
 def listE (ty : Expr) (l : List Expr) : Expr :=
-  let cons (t : Expr) (x acc : Expr) := mkApp3 (mkConst ``List.cons [.zero]) t x acc
-  let nil (t : Expr) := mkApp (mkConst ``List.nil [.zero]) t
-  let rec chunks : Nat → List Expr → List (List Expr)
-    | 0, _ => []
-    | f + 1, xs => if xs.isEmpty then [] else xs.take 4096 :: chunks f (xs.drop 4096)
-  let lty := mkApp (mkConst ``List [.zero]) ty
-  match (chunks (l.length + 1) l).map fun c => c.foldr (cons ty) (nil ty) with
-  | [c] => c
-  | cs => mkApp2 (mkConst ``List.flatten [.zero]) ty (cs.foldr (cons lty) (nil lty))
+  l.foldr (mkApp3 (mkConst ``List.cons [.zero]) ty) (mkApp (mkConst ``List.nil [.zero]) ty)
 
-/-- The term of a map. -/
+/-- The term of a map, its entries in chunks of `256` (`Map.e`). -/
 def mapE {X : Type} [ToExpr X] (m : Map X) : Expr :=
   let tmTy := mkApp (mkConst ``Tm) (toTypeExpr X)
   let ety := mkApp2 (mkConst ``Prod [.zero, .zero]) tmTy (mkConst ``Bool)
-  mkApp2 (mkConst ``Map.mk) (toTypeExpr X) (listE ety (m.ent.map fun (t, b) =>
-    mkApp4 (mkConst ``Prod.mk [.zero, .zero]) tmTy (mkConst ``Bool) (tmE t) (toExpr b)))
+  let es := m.ent.map fun (t, b) =>
+    mkApp4 (mkConst ``Prod.mk [.zero, .zero]) tmTy (mkConst ``Bool) (tmE t) (toExpr b)
+  let chunks := (List.range ((es.length + 255) / 256)).map fun j => (es.drop (256 * j)).take 256
+  mkApp2 (mkConst ``Map.mk) (toTypeExpr X)
+    (listE (mkApp (mkConst ``List [.zero]) ety) (chunks.map (listE ety)))
 
 end LeanVM.Guest.Ref.Elab
