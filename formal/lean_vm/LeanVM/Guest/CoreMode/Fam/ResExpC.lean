@@ -18,7 +18,8 @@ public import LeanVM.Guest.EndExecCoreFn
 # Exponents a body pins, carried down
 
 `valExpB_sound`: on a returning path whose events hold, a value `valExpB` names is `g^e`, `lo ≤ e < hi`: a constant
-of the spine (`spineE_sub`), or a copy of one on the spine of the arm the top-level `match` takes (`walkArms_arm`).
+of the spine (`spineE_sub`), or a copy of one on the spine of the arm the top-level `match` takes (`walkArms_arm`);
+`rcExpB_sound`: a value a top-level range check bounds (`rcBound_sound`).
 `expCQ_all`: where every function's call sites carry the listed bounds (`carryExpB`) and no listed callee is `main`,
 every honest instance of a listed callee has its parameter's word `g^e`, `lo ≤ e < hi` (`insts_all`: the caller's
 path returns, its argument is pinned there, and the callee's parameter is that argument's word); at the registry of
@@ -112,6 +113,22 @@ theorem valExpB_sound {body : List Stmt} {v : V} {lo hi : ℕ} {es : List Ev} {v
     rwa [hw] at this
   · exact armExpB_sound hw hh h
 
+/-- **A value a body range checks** (`rcExpB`) is `g^e`, `lo ≤ e < hi`, on a returning path whose events hold on a
+memory of at most `2^32` words (`rcBound_sound`). -/
+theorem rcExpB_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {body : List Stmt} {v : V} {lo hi : ℕ}
+    {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ)
+    (h : CoreMode.rcExpB body v lo hi = true) : ∃ e, lo ≤ e ∧ e < hi ∧ σ v = ofK (addressOfIndex e) := by
+  unfold CoreMode.rcExpB at h
+  simp only [Bool.and_eq_true, Nat.beq_eq] at h
+  obtain ⟨rfl, h⟩ := h
+  cases hN : Res.rcBound (Res.topAtoms body) v with
+  | none => rw [hN] at h; cases h
+  | some N =>
+    rw [hN, Option.any_some, Nat.ble_eq] at h
+    have hall : ∀ a ∈ Res.topAtoms body, a.Holds Lm.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+    obtain ⟨e, he, hσ⟩ := rcBound_sound hμ Lm hall hN
+    exact ⟨e, Nat.zero_le _, by omega, by rw [hσ, Value.gen_pow_eq_ofK]⟩
+
 end
 
 /-- **What a listed callee's honest instance gets**: each listed parameter's word `g^e`, `lo ≤ e < hi`. -/
@@ -123,9 +140,10 @@ section
 
 variable {r : Ref}
 
-/-- **`ExpCQ` passes down a call**: the caller's call site carries the bound (`carryExpB`), its argument pinned on its
-returning path (`valExpB_sound`), the callee's parameter that argument's word. -/
-theorem expCQ_step {L : List (String × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
+/-- **`ExpCQ` passes down a call**: the caller's call site carries the bound (`carryExpB`), its argument pinned or range
+checked on its returning path (`valExpB_sound`, `rcExpB_sound`), the callee's parameter that argument's word. -/
+theorem expCQ_step (hr : r.Ok) {L : List (String × ℕ × ℕ × ℕ)}
+    (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
     Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (ExpCQ L) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     cc hcc σ bufs kids hJt fn hf v hv
@@ -152,7 +170,10 @@ theorem expCQ_step {L : List (String × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ c
   | none => rw [ha] at hpv; cases hpv
   | some a =>
     rw [ha] at hs2 hpv
-    obtain ⟨e, h1, h2, h3⟩ := valExpB_sound hw hh hs2
+    obtain ⟨e, h1, h2, h3⟩ : ∃ e, cc.2.2.1 ≤ e ∧ e < cc.2.2.2 ∧ σI a = ofK (addressOfIndex e) := by
+      rcases Bool.or_eq_true_iff.mp hs2 with hs2 | hs2
+      · exact valExpB_sound hw hh hs2
+      · exact rcExpB_sound (by have := hr.log28; omega) r.img hw hh hs2
     refine ⟨e, h1, h2, ?_⟩
     simp only [Option.map_some, Option.some.injEq] at hpv
     rw [hpv, h3]
@@ -162,7 +183,7 @@ theorem expCQ_step {L : List (String × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ c
 theorem expCQ_all (hr : r.Ok) {L : List (String × ℕ × ℕ × ℕ)}
     (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) (hmain : ∀ c ∈ L, c.1 ≠ "main") :
     ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ExpCQ L J := by
-  refine insts_all hr (expCQ_step hall) fun J hm ↦ ?_
+  refine insts_all hr (expCQ_step hr hall) fun J hm ↦ ?_
   intro cc hcc σ bufs kids hJt
   exact absurd (hm _ _ _ _ hJt) (hmain cc hcc)
 

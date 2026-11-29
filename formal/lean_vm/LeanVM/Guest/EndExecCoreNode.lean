@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapModed
 public import LeanVM.Guest.CoreMode.Fam.Nodes
-public import LeanVM.Guest.CoreMode.Fam.MulNz
+public import LeanVM.Guest.CoreMode.Fam.MulNzC
 public import LeanVM.Guest.CoreMode.Fam.LoopCtr
 public import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.EndExecCoreResAll
@@ -143,18 +143,54 @@ noncomputable def termB (H : HCert) (fn : Fn) : Bool :=
     | some (some e) => decide (p.2 = .num e)
     | none => false
 
+/-- **A value's defining step among atoms**: a constant `g^e` (`.inl e`), or `σ v = σ u · g^j` (`.inr (u, j)`): a
+copy, or a product by a constant power of `g`. -/
+noncomputable def stepV (as : List Atom) (v : V) : Option (ℕ ⊕ (V × ℕ)) :=
+  as.findSome? fun
+    | .const d w => if d = v then (Res.powOf1 w).map Sum.inl else none
+    | .copy d s => if d = v then some (.inr (s, 0)) else none
+    | .mul d a b => if d = v then
+        match (Res.constOf as b).bind Res.powOf1 with
+        | some j => some (.inr (a, j))
+        | none => ((Res.constOf as a).bind Res.powOf1).map fun j ↦ .inr (b, j)
+      else none
+    | _ => none
+
+/-- **A value as a monomial** over the values its atoms define it from (`stepV`, at most `n` steps): a constant
+`⟨[], e⟩`, or a value `u` times `g^j`, `⟨[(u, 1)], j⟩`. -/
+noncomputable def normV (as : List Atom) : ℕ → V → Option CCell
+  | 0, v => bif v == V.n v.idx then some ⟨[(v.idx, 1)], 0⟩ else none
+  | n + 1, v => match stepV as v with
+    | some (.inl e) => some ⟨[], e⟩
+    | some (.inr (u, j)) => (normV as n u).map fun c ↦ ⟨c.bases, c.off + j⟩
+    | none => normV as 0 v
+
+/-- **A normalized ghost monomial** `m` for the callee's word at `a · g^off`, `a` the call's argument: `a` is
+`V.n b` times `g^j` (`normV`) and a top-level `load x (V.n b) (j + off)` names a value `x` whose monomial is `m`, over
+the caller's own values. -/
+noncomputable def gwArgN (fn : Fn) (a : V) (off : ℕ) (m : CCell) : Bool :=
+  m.bases.all (fun p ↦ Nat.blt p.1 GB) && match normV (Res.topAtoms fn.body) 16 a with
+  | some ⟨[(b, 1)], j⟩ => (Res.topAtoms fn.body).any fun
+      | .load x p k => decide (p = V.n b) && Nat.beq k (j + off) &&
+          decide (normV (Res.topAtoms fn.body) 16 x = some m)
+      | _ => false
+  | _ => false
+
 /-- **A ghost monomial for a callee's own parameter word** at its cell `⟨[(pp, 1)], d⟩` over its parameters, the
 call's arguments `args`: the caller's value `x` a top-level `load x args[pp] d` names, or the caller's own ghost
-`x - GB`, its own parameter word at the cell `⟨[(q, 1)], d⟩`, `args[pp] = V.n q`. -/
+`x - GB`, its own parameter word at the cell `⟨[(q, 1)], d⟩`, `args[pp] = V.n q`, or a monomial `gwArgN` accepts. -/
 noncomputable def gwArgB (H : HCert) (fn : Fn) (args : List V) (c m : CCell) : Bool :=
-  match c.bases, m.bases with
+  (match c.bases, m.bases with
   | [(pp, 1)], [(x, 1)] => Nat.beq m.off 0 && match args[pp]? with
     | some a => (Nat.blt x GB && Res.scanAt (fun t ↦ decide (t = .load (V.n x) a c.off)) fn.body) ||
         (Nat.ble GB x && (H.sig.gw[x - GB]?).any fun e ↦ Nat.beq e.1.off c.off && match e.1.bases with
           | [(q, 1)] => decide (a = V.n q)
           | _ => false)
     | none => false
-  | _, _ => false
+  | _, _ => false) ||
+  match c.bases with
+  | [(pp, 1)] => (args[pp]?).any fun a ↦ gwArgN fn a c.off m
+  | _ => false
 
 /-- **Each call site's ghost monomials**: a call of `f` itself is a loop's tail call passing its ghost values,
 `f` naming no own parameter word; a callee of caller cells (`ghostDs`) gets the parameter `d - 2` for each cell
@@ -169,10 +205,19 @@ noncomputable def linkB (hc : String → HCert) (f : String) (fn : Fn) : Bool :=
     else Nat.beq (gargsOf (hc f).gargs g args).length (hc g).sig.gw.length &&
       ((hc g).sig.gw.zip (gargsOf (hc f).gargs g args)).all fun p ↦ gwArgB (hc f) fn args p.1.1 p.2) fn.body
 
-/-- **A function's checks against the certificate data** (`hc`, its frame cells `xc`). -/
-noncomputable def famB (hc : String → HCert) (xc : List ℕ) (f : String) (fn : Fn) : Bool :=
+/-- **A function's checks against the certificate data** (`hc`, its frame cells `xc`, the runs `mz` its back-solved
+products' check goes by, `Res.mulNzC`). -/
+noncomputable def famB (hc : String → HCert) (xc : List ℕ) (mz : List (ℕ × List V × List V)) (f : String) (fn : Fn) :
+    Bool :=
   resOk ⟨fn, hc f, xc, []⟩ && xcB f fn.params.length xc && paramsN fn.params 0 && kindB (hc f) f fn &&
-    termB (hc f) fn && Res.mulNzB (nzOf f) fn && linkB hc f fn
+    termB (hc f) fn && Res.mulNzC (nzOf f) fn mz && linkB hc f fn
+
+/-- **`famB` from its checks**, each decided apart. -/
+theorem famB_of {hc : String → HCert} {xc : List ℕ} {mz : List (ℕ × List V × List V)} {f : String} {fn : Fn}
+    (h1 : resOk ⟨fn, hc f, xc, []⟩ = true) (h2 : xcB f fn.params.length xc = true) (h3 : paramsN fn.params 0 = true)
+    (h4 : kindB (hc f) f fn = true) (h5 : termB (hc f) fn = true) (h6 : Res.mulNzC (nzOf f) fn mz = true)
+    (h7 : linkB hc f fn = true) : famB hc xc mz f fn = true := by
+  simp only [famB, h1, h2, h3, h4, h5, h6, h7, Bool.and_self]
 
 /-! ## One instance -/
 
@@ -196,10 +241,10 @@ theorem loop_last {rd : Reader} {f : String} {fn : Fn} (hf : coreProgram.find? f
 
 /-- **An honest instance's certificate facts** (`HeapModed.InstFacts`) at its ghost words, its function passing
 `famB`. -/
-theorem instFacts_of (hr : r.Ok) {hc : String → HCert} {xc : List ℕ} {I : Inst}
+theorem instFacts_of (hr : r.Ok) {hc : String → HCert} {xc : List ℕ} {mz : List (ℕ × List V × List V)} {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
-    (hok : famB hc xc f fn = true) : InstFacts r.img.read hc (ghostsOf r.img hc I) f σ fn := by
+    (hok : famB hc xc mz f fn = true) : InstFacts r.img.read hc (ghostsOf r.img hc I) f σ fn := by
   simp only [famB, Bool.and_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨⟨hres, hxc⟩, hpn⟩, hkind⟩, hterm⟩, hmul⟩, -⟩ := hok
   have hname : fn.name = f := find_name' hf
@@ -259,7 +304,7 @@ theorem instFacts_of (hr : r.Ok) {hc : String → HCert} {xc : List ℕ} {I : In
       rw [hend]
       exact rep_const (by unfold capE; omega)
   -- the back-solved products
-  have hmulF := Res.mulNzB_sound hmul (fun v hv ↦ nzOf_ok hv r hr I hI σ bufs kids ht) hw hh
+  have hmulF := Res.mulNzC_sound hmul (fun v hv ↦ nzOf_ok hv r hr I hI σ bufs kids ht) hw hh
   have hmulL : ∀ pre d a b rest, pathEvs σ fn.body = pre ++ .atom (.mul d a b) :: rest → ¬ NamedBy fn.params pre a →
       σ b ≠ 0 := fun pre d a b rest he hn ↦ (hmulF pre d a b rest (hpe ▸ he)).1 hn
   have hmulR : ∀ pre d a b rest, pathEvs σ fn.body = pre ++ .atom (.mul d a b) :: rest → ¬ NamedBy fn.params pre b →
@@ -345,8 +390,131 @@ theorem addrW_single (w : ℕ → E) {c : CCell} {pp : ℕ} (h : c.bases = [(pp,
   simp only [CoreMode.prodW, pow_one, mul_one]
   rw [mul_comm, LeanVM.Prover.Enc.limb_ofK_mul, mul_comm]
 
+/-- What a defining step (`stepV`) says of a value. -/
+def StepHolds (σ : Val) (v : V) : ℕ ⊕ (V × ℕ) → Prop
+  | .inl e => σ v = ofK (addressOfIndex e)
+  | .inr (u, j) => σ v = σ u * ofK (addressOfIndex j)
+
+/-- **A defining step holds** where the atoms hold. -/
+theorem stepV_sound {rd : Reader} {σ : Val} {as : List Atom} (hh : ∀ a ∈ as, a.Holds rd σ) {v : V}
+    {s : ℕ ⊕ (V × ℕ)} (h : stepV as v = some s) : StepHolds σ v s := by
+  unfold stepV at h
+  obtain ⟨a, ha, hf⟩ := List.exists_of_findSome?_eq_some h
+  have hA := hh a ha
+  cases a with
+  | const d w =>
+    simp only at hf
+    split_ifs at hf with hd
+    subst hd
+    obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp hf
+    simp only [Atom.Holds] at hA
+    simp only [StepHolds]
+    rw [hA, powOf1_sound he]
+  | copy d t =>
+    simp only at hf
+    split_ifs at hf with hd
+    subst hd
+    obtain rfl := Option.some.inj hf
+    simp only [Atom.Holds] at hA
+    simp only [StepHolds]
+    rw [hA, addressOfIndex, pow_zero, ofK_one, mul_one]
+  | mul d x y =>
+    simp only at hf
+    split_ifs at hf with hd
+    subst hd
+    simp only [Atom.Holds] at hA
+    cases hy : (Res.constOf as y).bind Res.powOf1 with
+    | some j =>
+      rw [hy] at hf
+      obtain rfl := Option.some.inj hf
+      obtain ⟨w, hw, hj⟩ := Option.bind_eq_some_iff.mp hy
+      have hyw : σ y = w := hh _ (constOf_sound hw)
+      simp only [StepHolds]
+      rw [hA, hyw, powOf1_sound hj]
+    | none =>
+      rw [hy] at hf
+      obtain ⟨j, hj, rfl⟩ := Option.map_eq_some_iff.mp hf
+      obtain ⟨w, hw, hj'⟩ := Option.bind_eq_some_iff.mp hj
+      have hxw : σ x = w := hh _ (constOf_sound hw)
+      simp only [StepHolds]
+      rw [hA, hxw, powOf1_sound hj', mul_comm]
+  | _ => simp at hf
+
+/-- **A value's monomial** (`normV`) is its word, where the atoms hold. -/
+theorem normV_sound {rd : Reader} {σ : Val} {as : List Atom} (hh : ∀ a ∈ as, a.Holds rd σ) :
+    ∀ (n : ℕ) {v : V} {c : CCell}, normV as n v = some c → c.valW (vw σ) = σ v
+  | 0, v, c, h => by
+    cases hv : (v == V.n v.idx)
+    · simp [normV, hv] at h
+    · simp only [normV, hv, Bool.cond_true, Option.some.injEq] at h
+      subst h
+      have hvn : v = V.n v.idx := beq_iff_eq.mp hv
+      simp only [CoreMode.CCell.valW, CoreMode.prodW, vw, pow_one, mul_one, addressOfIndex, pow_zero, ofK_one]
+      exact congrArg σ hvn.symm
+  | n + 1, v, c, h => by
+    simp only [normV] at h
+    cases hs : stepV as v with
+    | none => rw [hs] at h; exact normV_sound hh 0 (by simpa [normV] using h)
+    | some s =>
+      have hS := stepV_sound hh hs
+      rw [hs] at h
+      rcases s with e | ⟨u, j⟩
+      · obtain rfl := Option.some.inj h
+        simp only [StepHolds] at hS
+        simp only [CoreMode.CCell.valW, CoreMode.prodW, one_mul, hS]
+      · obtain ⟨c', hc', rfl⟩ := Option.map_eq_some_iff.mp h
+        simp only [StepHolds] at hS
+        have hu := normV_sound hh n hc'
+        unfold CoreMode.CCell.valW at hu ⊢
+        rw [hS, ← hu, addressOfIndex, addressOfIndex, addressOfIndex, pow_add, ofK_mul, mul_assoc]
+
+theorem prodW_congr {w w' : ℕ → E} :
+    ∀ {l : List (ℕ × ℕ)}, (∀ p ∈ l, w p.1 = w' p.1) → CoreMode.prodW w l = CoreMode.prodW w' l
+  | [], _ => rfl
+  | (b, e) :: l, h => by
+    simp only [CoreMode.prodW]
+    rw [h (b, e) List.mem_cons_self, prodW_congr fun p hp ↦ h p (List.mem_cons_of_mem _ hp)]
+
+/-- **A normalized ghost monomial `gwArgN` accepts names the word at `a · g^off`**: the loaded value's monomial, its
+address `a`'s. -/
+theorem gwArgN_val {img : MemoryImage κ} {fn : Fn} {σ : Val} {gI : List E} {es : List Ev} {vs : List V}
+    (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds img.read σ) {a : V} {off : ℕ} {m : CCell}
+    (hp : gwArgN fn a off m = true) :
+    (img.read ((σ a).limb 0 * addressOfIndex off)).getD 0 = m.valW (vw (withGhosts σ gI)) := by
+  have hall : ∀ t ∈ Res.topAtoms fn.body, t.Holds img.read σ := fun t ht ↦ hh _ (topAtoms_on_path hw ht)
+  unfold gwArgN at hp
+  rw [Bool.and_eq_true] at hp
+  obtain ⟨hgb, hp⟩ := hp
+  have hR : m.valW (vw (withGhosts σ gI)) = m.valW (vw σ) := by
+    unfold CoreMode.CCell.valW
+    rw [prodW_congr fun p hp ↦ ?_]
+    have hlt := List.all_eq_true.mp hgb p hp
+    rw [Nat.blt_eq] at hlt
+    exact withGhosts_eq (show (V.n p.1).idx < GB from hlt)
+  rw [hR]
+  split at hp
+  next b j hn =>
+    obtain ⟨t, ht, hte⟩ := List.any_eq_true.mp hp
+    cases t with
+    | load x p k =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.beq_eq] at hte
+      obtain ⟨⟨rfl, rfl⟩, hx⟩ := hte
+      have hl := hall _ ht
+      simp only [Atom.Holds, LoadHolds] at hl
+      have ha := normV_sound hall 16 hn
+      have hlimb : (σ a).limb 0 * addressOfIndex off = (σ (V.n b)).limb 0 * addressOfIndex (j + off) := by
+        rw [← ha]
+        simp only [CoreMode.CCell.valW, CoreMode.prodW, vw, pow_one, mul_one]
+        rw [show σ (V.n b) * ofK (addressOfIndex j) = ofK (addressOfIndex j) * σ (V.n b) from mul_comm _ _,
+          LeanVM.Prover.Enc.limb_ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, pow_add]
+        ring
+      rw [hlimb, hl.2, Option.getD_some, normV_sound hall 16 hx]
+    | _ => simp at hte
+  next => cases hp
+
 /-- **A ghost monomial `gwArgB` accepts names the word at its callee's cell**: the caller's loaded value, or its
-own ghost word at the same cell, the callee's parameters the call's arguments' words. -/
+own ghost word at the same cell, or a normalized monomial (`gwArgN_val`), the callee's parameters the call's
+arguments' words. -/
 theorem gwArg_val {img : MemoryImage κ} {H : HCert} {fn : Fn} {args : List V} {σ σJ : Val} {gI : List E}
     {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds img.read σ)
     (hσJ : ∀ pp a, args[pp]? = some a → σJ (V.n pp) = σ a)
@@ -354,54 +522,69 @@ theorem gwArg_val {img : MemoryImage κ} {H : HCert} {fn : Fn} {args : List V} {
     {cc m : CCell} (hp : gwArgB H fn args cc m = true) :
     (img.read (cc.addrW (vw σJ))).getD 0 = m.valW (vw (withGhosts σ gI)) := by
   unfold gwArgB at hp
-  split at hp
-  · rename_i pp x hcb hmb
-    simp only [Bool.and_eq_true, Nat.beq_eq] at hp
-    obtain ⟨hm0, hp⟩ := hp
-    cases ha : args[pp]? with
-    | none => rw [ha] at hp; cases hp
-    | some a =>
-      rw [ha] at hp
-      have hL : cc.addrW (vw σJ) = (σ a).limb 0 * addressOfIndex cc.off := by
-        rw [addrW_single _ hcb]
-        simp only [vw]
-        rw [hσJ pp a ha]
-      have hR : m.valW (vw (withGhosts σ gI)) = withGhosts σ gI (V.n x) := by
-        unfold CoreMode.CCell.valW
-        rw [hmb, hm0]
-        simp [CoreMode.prodW, vw]
-      rw [hL, hR]
-      simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq] at hp
-      rcases hp with ⟨hx, hsc⟩ | ⟨hx, hany⟩
-      · obtain ⟨t, ht, hte⟩ := Res.scanAt_sound hsc hw
-        rw [decide_eq_true_eq] at ht
-        subst ht
-        have hl := hh _ hte
-        simp only [Ev.Holds, Atom.Holds, LoadHolds] at hl
-        rw [hl.2, Option.getD_some, withGhosts_eq (show (V.n x).idx < GB from hx)]
-      · cases he : H.sig.gw[x - GB]? with
-        | none => rw [he] at hany; cases hany
-        | some e =>
-          rw [he, Option.any_some, Bool.and_eq_true, Nat.beq_eq] at hany
-          obtain ⟨hoff, hq⟩ := hany
-          split at hq
-          · rename_i q heb
-            rw [decide_eq_true_eq] at hq
-            subst hq
-            have hne : H.sig.gw ≠ [] := fun h0 ↦ by rw [h0] at he; simp at he
-            have hg : withGhosts σ gI (V.n x) = (img.read (e.1.addrW (vw σ))).getD 0 := by
-              unfold withGhosts
-              rw [hgI hne]
-              simp [V.n, hx, he]
-            rw [hg, addrW_single _ heb, hoff]
-            rfl
-          · cases hq
-  · cases hp
+  rcases Bool.or_eq_true_iff.mp hp with hp | hp
+  · split at hp
+    · rename_i pp x hcb hmb
+      simp only [Bool.and_eq_true, Nat.beq_eq] at hp
+      obtain ⟨hm0, hp⟩ := hp
+      cases ha : args[pp]? with
+      | none => rw [ha] at hp; cases hp
+      | some a =>
+        rw [ha] at hp
+        have hL : cc.addrW (vw σJ) = (σ a).limb 0 * addressOfIndex cc.off := by
+          rw [addrW_single _ hcb]
+          simp only [vw]
+          rw [hσJ pp a ha]
+        have hR : m.valW (vw (withGhosts σ gI)) = withGhosts σ gI (V.n x) := by
+          unfold CoreMode.CCell.valW
+          rw [hmb, hm0]
+          simp [CoreMode.prodW, vw]
+        rw [hL, hR]
+        simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq] at hp
+        rcases hp with ⟨hx, hsc⟩ | ⟨hx, hany⟩
+        · obtain ⟨t, ht, hte⟩ := Res.scanAt_sound hsc hw
+          rw [decide_eq_true_eq] at ht
+          subst ht
+          have hl := hh _ hte
+          simp only [Ev.Holds, Atom.Holds, LoadHolds] at hl
+          rw [hl.2, Option.getD_some, withGhosts_eq (show (V.n x).idx < GB from hx)]
+        · cases he : H.sig.gw[x - GB]? with
+          | none => rw [he] at hany; cases hany
+          | some e =>
+            rw [he, Option.any_some, Bool.and_eq_true, Nat.beq_eq] at hany
+            obtain ⟨hoff, hq⟩ := hany
+            split at hq
+            · rename_i q heb
+              rw [decide_eq_true_eq] at hq
+              subst hq
+              have hne : H.sig.gw ≠ [] := fun h0 ↦ by rw [h0] at he; simp at he
+              have hg : withGhosts σ gI (V.n x) = (img.read (e.1.addrW (vw σ))).getD 0 := by
+                unfold withGhosts
+                rw [hgI hne]
+                simp [V.n, hx, he]
+              rw [hg, addrW_single _ heb, hoff]
+              rfl
+            · cases hq
+    · cases hp
+  · split at hp
+    · rename_i pp hcb
+      cases ha : args[pp]? with
+      | none => rw [ha] at hp; cases hp
+      | some a =>
+        rw [ha, Option.any_some] at hp
+        have hL : cc.addrW (vw σJ) = (σ a).limb 0 * addressOfIndex cc.off := by
+          rw [addrW_single _ hcb]
+          simp only [vw]
+          rw [hσJ pp a ha]
+        rw [hL]
+        exact gwArgN_val hw hh hp
+    · cases hp
 
 /-- **An entered callee's ghost words are its caller's monomials at the call** (`kidG`), every function passing
 `famB`. -/
 theorem kidCtx_ghosts (hr : r.Ok) {hc : String → HCert} {xcOf : String → List ℕ}
-    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) f fn = true) :
+    {mzOf : String → List (ℕ × List V × List V)}
+    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) (mzOf f) f fn = true) :
     Res.KidCtx coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (ghostsOf r.img hc)
       (kidG coreProgram hc) := by
   intro I hI f σ bufs kids hIt fn hf es vs hw hh i c J hci htk hJ hkJ hfp hhdr hname hval
@@ -510,9 +693,10 @@ end
 
 /-- **Every node of the honest tree has its certificate's facts at its ghost words**, the ghost words passed down
 by the callers' monomials from `main`'s, none; every function passing `famB` against the certificate data
-(`hc`, `xcOf`), `main` naming no own parameter word. -/
+(`hc`, `xcOf`, `mzOf`), `main` naming no own parameter word. -/
 theorem nodeFacts_allAt {r : Ref} (hr : r.Ok) {hc : String → HCert} {xcOf : String → List ℕ}
-    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) f fn = true)
+    {mzOf : String → List (ℕ × List V × List V)}
+    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) (mzOf f) f fn = true)
     (hmain : (hc "main").sig.gw = []) :
     r.T.AllAt (kidG coreProgram hc) (NodeFacts coreProgram r.img.read hc) [] := by
   refine allAt_honest hr (kidCtx_ghosts hr hok) (fun J hJ ↦ ?_) (fun _ _ _ ↦ trivial) (fun J hm ↦ ?_)
@@ -552,9 +736,9 @@ theorem root_of_pub {P : Core.Program} {rd : Reader} {hc : String → HCert} {f 
 (`CertOk`) and its families' checks passing (`famB`), `main` needing only the public words and naming no own
 parameter word. -/
 theorem moded_of_ref {r : Ref} (hr : r.Ok) {hc : String → HCert} {pows : String → Exec.PowTree}
-    {csigs : String → List (String × HSig)} {xcOf : String → List ℕ}
+    {csigs : String → List (String × HSig)} {xcOf : String → List ℕ} {mzOf : String → List (ℕ × List V × List V)}
     (hcert : ∀ f fn, coreProgram.find? f = some fn → HeapModed.CertOk (pows f) hc (csigs f) f fn)
-    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) f fn = true)
+    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) (mzOf f) f fn = true)
     (hgw : (hc "main").sig.gw = []) (h1 : ∀ c ∈ (hc "main").sig.pre, c.bases = [] ∧ c.off < 2)
     (h2 : (hc "main").sig.preR = []) (h3 : (hc "main").sig.preP = []) (h4 : (hc "main").sig.prePR = []) :
     r.T.Moded coreProgram := by

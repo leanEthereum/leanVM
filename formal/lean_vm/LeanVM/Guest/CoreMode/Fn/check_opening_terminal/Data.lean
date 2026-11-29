@@ -2,7 +2,7 @@
   LeanVM.Guest.CoreMode.Fn.check_opening_terminal.Data
 
   `check_opening_terminal`'s own routing data (`CoreMode/FnReg.lean`): its exponent and dimension
-  facts, which `verify_sub` hands it (`Res.TermFront`), and its caller.
+  facts, which `verify_sub` hands it (`Res.TermFront`), its caller, and the exponent bound of `g_log_mem`, which `verify_sub` range checks (`CoreMode.carryExpB`).
 -/
 
 module
@@ -59,6 +59,11 @@ def dimFacts : List (String × ℕ × ℕ × List (ℕ × ℕ)) :=
 
 /-- **Its caller** (`Res.callersG`): `verify_sub`. -/
 def stCallers : List (String × String) := [(name% «check_opening_terminal», name% «verify_sub»)]
+
+/-- **Its carried exponent bound**: `g_log_mem = g^e`, `e < 31`, every call site passing a value its caller range checks so
+(`verify_sub`). -/
+def expCarry : List (String × ℕ × ℕ × ℕ) :=
+  [(name% «check_opening_terminal», param% check_opening_terminal "g_log_mem", 0, 31)]
 
 end
 

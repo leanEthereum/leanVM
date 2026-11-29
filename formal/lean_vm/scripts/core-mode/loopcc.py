@@ -181,7 +181,7 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
             if any(b >= np for b, _ in q[3][0]) or not any(x[0] == 'lt' and x[2] == hi for x in H.res):
                 raise No('linked bound without residual')
     import callcres
-    if H.res and not callcres.res_ok(k, H.res, S):
+    if H.res and not callcres.res_ok(k, H.res):
         raise No('residuals')
     return dict(cert=H, cs=hs, own=own)
 
