@@ -1,21 +1,24 @@
 module
 
-public import LeanVM.Cost.Decoder.GuestTables
+public import LeanVM.Cost.Decoder.GuestPlaces
 public import LeanVM.Cost.Decoder.GuestLanes
+public import LeanVM.Cost.Decoder.PlaceLane
+import Mathlib.Tactic.NormNum
 
 /-!
-# The guest's frame cells, packed four to a number
+# The guest's place codes, packed four to a number
 
-The decoder program holds the guest's frame cells (`guestLocs`, `GuestTables.lean`, every cell
-below `2^16`) as one literal (`guestLocsLit`, `Rule.literalNatArrays`), packed: the functions in
-groups of four (`guestLaneGroups`, `GuestLanes.lean`), group `g`'s row of the table (row `g + 1`)
-the numbers whose lane `k`, bits `16k … 16k + 15`, is function `groups[g][k]`'s cell at the same
-position (`packLanes`), and row `0` each function's slot `4·(g + 1) + k` (`guestSlotsList`). Cell
-`i` of function `j` (`locAt`) is read with two lookups of `j` and one of `i`, and arithmetic on the
-slot alone: the price of a read does not depend on `i`, which may be any number. Packing within a
-function's row instead would divide `i`, whose limbs a reader does not bound.
+The decoder program holds the guest's place codes (`guestPlaces`, `GuestPlaces.lean`, each code a
+lane of `16` bits, `laneOfPlace`, `PlaceLane.lean`) as one literal (`guestLanesLit`,
+`Rule.literalNatArrays`), packed: the functions in groups of four (`guestLaneGroups`,
+`GuestLanes.lean`), group `g`'s row of the table (row `g + 1`) the numbers whose lane `k`, bits
+`16k … 16k + 15`, is function `groups[g][k]`'s code's lane at the same position (`packLanes`), and
+row `0` each function's slot `4·(g + 1) + k` (`guestSlotsList`). Code `i` of function `j`
+(`placeAt`) is read with two lookups of `j` and one of `i`, arithmetic on the slot and the lane
+read back (`placeOfLane`): the price of a read does not depend on `i`, which may be any number.
+Packing within a function's row instead would divide `i`, whose limbs a reader does not bound.
 
-`LanesCheck.lean` proves `locAt j i` the cell of `guestLocs`, function by function.
+`LanesCheck.lean` proves `placeAt j i` the code of `guestPlaces`, function by function.
 -/
 
 namespace LeanVM.Cost.Decoder
@@ -39,26 +42,36 @@ def maxLength (rows : List (List ℕ)) : ℕ := (rows.map List.length).foldr max
 /-- The rows packed, as many entries as the longest. -/
 def packLanes (rows : List (List ℕ)) : List ℕ := packLanesN (maxLength rows) rows
 
-/-- **The packed table**: the slots, then each group's rows packed. -/
+/-- **The packed table**: the slots, then each group's rows of lanes packed. -/
 def guestLanesList : List (List ℕ) :=
-  guestSlotsList :: guestLaneGroups.map fun g ↦ packLanes (g.map fun j ↦ guestLocsList.getD j [])
+  guestSlotsList :: guestLaneGroups.map fun g ↦
+    packLanes (g.map fun j ↦ (guestPlacesList.getD j []).map laneOfPlace)
 
 /-- The packed table, as arrays: the decoder's literal (reducible: the compiler's literal rule
 reads its list). -/
-abbrev guestLocsLit : Array (Array ℕ) := (guestLanesList.map List.toArray).toArray
+abbrev guestLanesLit : Array (Array ℕ) := (guestLanesList.map List.toArray).toArray
 
 /-- The packed table (`Cost/Decoder/Witness.lean` compiles its uses as calls of one function
 holding the literal). -/
-def guestLanes : Array (Array ℕ) := guestLocsLit
+def guestLanes : Array (Array ℕ) := guestLanesLit
 
-/-- **Function `j`'s frame cell `i`**: its slot `s` (row `0`), lane `s % 4` of row `s / 4`'s entry
-`i`. -/
-def locAt (j i : ℕ) : ℕ :=
+/-- Function `j`'s lane `i`: its slot `s` (row `0`), lane `s % 4` of row `s / 4`'s entry `i`. -/
+def laneAt (j i : ℕ) : ℕ :=
   let t := guestLanes
   let s := (t.getD 0 #[]).getD j 0
   ((t.getD (s / 4) #[]).getD i 0 >>> (16 * (s % 4))) % 65536
 
-theorem locAt_lt (j i : ℕ) : locAt j i < 2 ^ 16 := Nat.mod_lt _ (by norm_num)
+/-- **Function `j`'s place code `i`**: its lane (`laneAt`) read back (`placeOfLane`), in one
+body. -/
+def placeAt (j i : ℕ) : ℕ :=
+  let t := guestLanes
+  let s := (t.getD 0 #[]).getD j 0
+  let v := ((t.getD (s / 4) #[]).getD i 0 >>> (16 * (s % 4))) % 65536
+  if v < 2 ^ 15 then v else v % 2 ^ 11 + 2 ^ 20 * (v / 2 ^ 11 - 15)
+
+theorem placeAt_eq_placeOfLane (j i : ℕ) : placeAt j i = placeOfLane (laneAt j i) := rfl
+
+theorem laneAt_lt (j i : ℕ) : laneAt j i < 2 ^ 16 := Nat.mod_lt _ (by norm_num)
 
 /-! ## The lanes -/
 

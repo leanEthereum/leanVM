@@ -2,7 +2,6 @@ module
 
 public import LeanVM.Cost.Bounds.ListLib
 public import LeanVM.Cost.Bounds.FieldLib
-public import LeanVM.Cost.Bounds.Decoder.GuestPlacesOk
 public import LeanVM.Cost.Bounds.Decoder.GuestTablesBounds
 public import LeanVM.Cost.Decoder.EntryTable
 
@@ -12,14 +11,13 @@ public import LeanVM.Cost.Decoder.EntryTable
 The prices of the words the decoder reads off a frame, a memory read (the reader closure `rdVal`)
 at most `R`:
 
-* the guest's tables' maxima (`argCount_le`, `retCount_le`, `registered_le`) and every place code's
-  cell below `2^13` and shift below `g^8` (`place_ok`, from `GuestPlacesOk.lean`);
+* the guest's tables' maxima (`argCount_le`, `retCount_le`, `registered_le`);
 * `powSqW_cost`: a power `g^o`, `o < 2^W`, by squaring, at most `psAt W = 5 + 73·W`;
   `powSqE_cost`: a power in `E` by squaring;
 * `wordWith_cost`: a frame cell's word, its offset below `2^W`, at most `psAt W + R + 43`;
 * **`placeWord_cost`**: the word a place code names (`placeWordC`, `Decoder/Witness.lean`), its
   cell below `2^13` and its shift below `g^8` (every code of the guest's table:
-  `GuestPlacesOk.lean`), at most `R + 1320`;
+  `Decoder/LanesCheck.lean`, `placeAt_ok`), at most `R + 1320`;
 * **`selfTest_cost`**: the self test the decoder files a state under (`selfTestC`,
   `Located.selfTest`: a callee, and a registered loop helper's own pointer past its at most `56`
   arguments), at most `2·R + 1104`.
@@ -57,39 +55,6 @@ theorem guestRegisteredList_le : guestRegisteredList.all (· ≤ 1) = true := by
 
 theorem registered_le (j : ℕ) : guestRegistered.getD j 0 ≤ 1 :=
   toArray_getD_le_of_all guestRegisteredList_le j
-
-/-- An entry of a table of rows, `0` past the rows, has a property `0` has and every entry has. -/
-theorem getD_getD_of (A : Array (Array ℕ)) (p : ℕ → Prop) (h0 : p 0)
-    (h : ∀ a ∈ A, ∀ x ∈ a, p x) (j i : ℕ) : p ((A.getD j #[]).getD i 0) := by
-  by_cases h1 : j < A.size
-  · have e : A.getD j #[] = A[j] := by simp [Array.getD, h1]
-    rw [e]
-    by_cases h2 : i < A[j].size
-    · have e2 : A[j].getD i 0 = A[j][i] := by simp [Array.getD, h2]
-      rw [e2]
-      exact h _ (Array.getElem_mem h1) _ (Array.getElem_mem h2)
-    · have e2 : A[j].getD i 0 = 0 := by simp [Array.getD, h2]
-      rw [e2]
-      exact h0
-  · have e : A.getD j #[] = #[] := by simp [Array.getD, h1]
-    rw [e]
-    simpa using h0
-
-/-- **Every place code of the guest's table** names a cell below `2^13`, shifted by at most `g^7`. -/
-theorem place_ok (j i : ℕ) :
-    (guestPlaces.getD j #[]).getD i 0 % 2 ^ 20 < 2 ^ 13 ∧ (guestPlaces.getD j #[]).getD i 0 < 9 * 2 ^ 20 := by
-  refine getD_getD_of _ (fun c ↦ c % 2 ^ 20 < 2 ^ 13 ∧ c < 9 * 2 ^ 20) (by norm_num)
-    (fun a ha x hx ↦ ?_) j i
-  have h := guestPlacesList_ok
-  rw [List.all_eq_true] at h
-  rw [show guestPlaces = (guestPlacesList.map List.toArray).toArray from rfl, List.mem_toArray,
-    List.mem_map] at ha
-  obtain ⟨l, hl, rfl⟩ := ha
-  have hl' := h l hl
-  rw [List.all_eq_true] at hl'
-  have := hl' x (by simpa using hx)
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at this
-  exact this
 
 variable (P : LeanVM.Cost.MachineProgram)
 

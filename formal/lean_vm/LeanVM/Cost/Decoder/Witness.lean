@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Cost.Decoder.Frames
 public import LeanVM.Guest.Located.Replay
-public import LeanVM.Cost.Decoder.GuestPlaces
+public import LeanVM.Cost.Decoder.Lanes
 import all LeanVM.Guest.Located.Replay
 import all LeanVM.Guest.PlaceCode
 
@@ -16,7 +16,7 @@ import all LeanVM.Guest.PlaceCode
   partial application; `Guest.Fast.decWitN` is the deployed decoder's witness at the frame map
   keyed by index (`decWitN_eq`, `decode_eq_numbered`);
 * **`main`'s valuation** off the reader (`mainVal`: `EndFinal.mainValWith`'s word, by the back
-  end's places, read off the literal table `guestPlaces`).
+  end's places, read off the packed table, `placeAt`).
 -/
 
 namespace LeanVM.Cost.Decoder
@@ -70,24 +70,27 @@ cost_rewrite placeWith_eq_placeWord
 
 /-! ## The guest's table of places, held once -/
 
-/-- **The guest's place codes**, a function of no argument whose body is the literal
-(`guestPlacesLit`, `Rule.literalNatArrays`): every use of `guestPlaces` calls it
-(`guestPlaces_eq_table`), so the program holds the table once, however many readers read it. -/
-def guestPlacesTable : Array (Array ℕ) := guestPlacesLit
+/-- **The guest's packed place codes**, a function of no argument whose body is the literal
+(`guestLanesLit`, `Rule.literalNatArrays`): every use of `guestLanes` calls it
+(`guestLanes_eq_table`), so the program holds the table once, however many readers read it. -/
+def guestLanesTable : Array (Array ℕ) := guestLanesLit
 
-theorem guestPlaces_eq_table : guestPlaces = guestPlacesTable := rfl
+theorem guestLanes_eq_table : guestLanes = guestLanesTable := rfl
 
 set_option maxRecDepth 100000 in
-cost_compile guestPlacesTableC := guestPlacesTable
-cost_rewrite guestPlaces_eq_table
+cost_compile guestLanesTableC := guestLanesTable
+cost_rewrite guestLanes_eq_table
+
+-- a place code, read off the packed table (`placeAt`): its readers' one function
+cost_compile placeAtC := placeAt
 
 /-! ## `main`'s valuation -/
 
-/-- The word of `main`'s value `v` at `fp = 1`, read with `rd`: its place read off `main`'s row of
-the guest's table of places (`guestPlaces`, the literal held once, `guestPlacesTable`), in `O(1)`
-whatever `v` (`Equations.lean`: `mainVal_eq`). -/
+/-- The word of `main`'s value `v` at `fp = 1`, read with `rd`: its place read off the packed
+table (`placeAt 1`, the literal held once, `guestLanesTable`), in `O(1)` whatever `v`
+(`Equations.lean`: `mainVal_eq`). -/
 def mainVal (rd : Reader) (v : V) : E :=
-  LeanVM.Guest.placeWith rd 1 ((guestPlaces.getD 1 #[]).getD v.idx 0)
+  LeanVM.Guest.placeWith rd 1 (placeAt 1 v.idx)
 
 cost_compile mainValC := mainVal
 

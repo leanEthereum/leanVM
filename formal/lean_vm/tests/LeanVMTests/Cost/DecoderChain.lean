@@ -180,7 +180,7 @@ test_runs runs := [
   ("mainValC", fun _ ↦
     runOn (mainValC.costDeps ++ smallReaderC.costDeps) mainValC.costIdx
       [rdVal, encodeValue (V.n 47)] == some (encodeValue (mainVal smallReader (V.n 47)))),
-  -- read off the literal table, the back end's places of `main`'s values
+  -- read off the packed table (`placeAt`), the back end's places of `main`'s values
   ("main's values, off the table of places", fun _ ↦
     (List.range 430).all fun i ↦ mainVal smallReader (V.n i) ==
       LeanVM.Guest.placeWith smallReader 1 ((guestPlaces.getD 1 #[]).getD (V.n i).idx 0)),

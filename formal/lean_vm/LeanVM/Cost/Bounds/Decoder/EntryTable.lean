@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Cost.Bounds.Decoder.EntryMaps
 public import LeanVM.Cost.Bounds.Decoder.SelfTest
+public import LeanVM.Cost.Decoder.EntryTableEq
 
 /-!
 # Bound: the replayed frame map's parts, compiled
@@ -14,8 +15,9 @@ Parameters: `R` a memory read (the reader closure).
 * `wordsWith_cost`, `callKey_cost`, **`entryKeyT_cost`**: a state's key, its `56 + 10` words read
   (`guestArgCounts`, `guestRetCounts`), at most `66R + 41200`, of at most `56` argument and `10`
   return codes (`entryKeyT_ok`);
-* `isFunctionIndex_cost` (`11`), **`frameWordAt_cost`**: a frame's word, the table of places and
-  the place's word (`placeWord_cost`), at most `R + 1535`.
+* `placeAt_cost` (`60`): a place code off the packed table, whatever the function and the value;
+* `isFunctionIndex_cost` (`11`), **`frameWordAt_cost`**: a frame's word, its place code off the
+  packed table and the place's word (`placeWord_cost`), at most `R + 1535`.
 -/
 
 namespace LeanVM.Cost.Bounds
@@ -165,6 +167,36 @@ theorem entryKeyT_ok (s : Registers K) {j : ℕ} (hj : j < 2 ^ 64) :
 
 /-! ## The frame map -/
 
+/-- **A place code off the packed table** (`placeAtC`): at most `60`, whatever the function and
+the value (the slot and the packed number one limb each, `guestLanes_lt`; the value an array's
+index, read at `1`; the lane below `2^16`). -/
+theorem placeAt_cost (hP : Includes P placeAtC.costDeps) (j i : ℕ) :
+    machineCost P placeAtC.costIdx [encodeValue j, encodeValue i] ≤ 60 := by
+  rw [placeAtC.costEq P hP, guestLanesTableC.costEq P (by includes)]
+  have hs := guestLanes_lt 0 j
+  generalize (guestLanes.getD 0 #[]).getD j 0 = s at hs ⊢
+  have hw := guestLanes_lt (s / 4) i
+  generalize (guestLanes.getD (s / 4) #[]).getD i 0 = w at hw ⊢
+  have h4 : s % 4 < 4 := Nat.mod_lt _ (by norm_num)
+  have hsh : w >>> (16 * (s % 4)) < 2 ^ 64 := lt_of_le_of_lt (Nat.shiftRight_le _ _) hw
+  have hv : (w >>> (16 * (s % 4))) % 65536 < 65536 := Nat.mod_lt _ (by norm_num)
+  generalize (w >>> (16 * (s % 4))) % 65536 = v at hv ⊢
+  rw [limbs_of_lt hs, limbs_of_lt hw, limbs_of_lt (show 16 * (s % 4) < 2 ^ 64 by omega),
+    limbs_of_lt (show s % 4 < 2 ^ 64 by omega), limbs_of_lt hsh, limbs_of_lt (show v < 2 ^ 64 by omega)]
+  have c1 : limbCount ((1 : ℕ) <<< 15) = 1 := limbs_of_lt (by norm_num)
+  have c2 : limbCount ((2 : ℕ) ^ 15) = 1 := limbs_of_lt (by norm_num)
+  have c3 : limbCount ((1 : ℕ) <<< 11) = 1 := limbs_of_lt (by norm_num)
+  have c4 : limbCount ((2 : ℕ) ^ 11) = 1 := limbs_of_lt (by norm_num)
+  have c5 : limbCount ((1 : ℕ) <<< 20) = 1 := limbs_of_lt (by norm_num)
+  have c6 : limbCount ((2 : ℕ) ^ 20) = 1 := limbs_of_lt (by norm_num)
+  have v1 : limbCount (v % 2 ^ 11) = 1 := limbs_of_lt (by omega)
+  have v2 : limbCount (v / 2 ^ 11) = 1 := limbs_of_lt (by omega)
+  have v3 : limbCount (v / 2 ^ 11 - 15) = 1 := limbs_of_lt (by omega)
+  have v4 : limbCount (2 ^ 20 * (v / 2 ^ 11 - 15)) = 1 := limbs_of_lt (by omega)
+  have v5 : limbCount (v % 2 ^ 11 + 2 ^ 20 * (v / 2 ^ 11 - 15)) = 1 := limbs_of_lt (by omega)
+  have v6 : limbCount ((2 : ℕ) ^ 20) * limbCount (v / 2 ^ 11 - 15) = 1 := by rw [c6, v3]
+  split_ifs <;> omega
+
 /-- Whether `j` is a function's index (`isFunctionIndexC`), `j` word-sized: at most `11`. -/
 theorem isFunctionIndex_cost (hP : Includes P isFunctionIndexC.costDeps) (j : ℕ) (hj : j < 2 ^ 64) :
     machineCost P isFunctionIndexC.costIdx [encodeValue j] ≤ 11 := by
@@ -172,17 +204,17 @@ theorem isFunctionIndex_cost (hP : Includes P isFunctionIndexC.costDeps) (j : �
   split_ifs <;> omega
 
 include hrd hR in
-/-- A frame's word (`frameWordAtC`): the table of places (`guestPlacesTableC`, a literal) and the
+/-- A frame's word (`frameWordAtC`): its place code off the packed table (`placeAt_cost`) and the
 place's word, at most `R + 1535`. -/
 theorem frameWordAt_cost (hP : Includes P frameWordAtC.costDeps) (fp : K) (j : ℕ)
     (hj : j < 2 ^ 64) (v : V) :
     machineCost P frameWordAtC.costIdx [rdVal, encodeValue fp, encodeValue j, encodeValue v] ≤
       R + 1535 := by
   rw [frameWordAtC.costEq P hP rd rdVal hrd]
-  have h0 := guestPlacesTableC.costEq P (by includes)
+  have h0 := placeAt_cost P (by includes) (canonIndex j) v.idx
   have h1 := isFunctionIndex_cost P (by includes) j hj
-  have h2 := placeWord_cost P rd rdVal hrd R hR (by includes) fp _
-    (place_ok (canonIndex j) v.idx).1 (place_ok (canonIndex j) v.idx).2
+  have hok := placeAt_ok (canonIndex_lt_places j) v.idx
+  have h2 := placeWord_cost P rd rdVal hrd R hR (by includes) fp _ hok.1 hok.2
   split_ifs <;> omega
 
 theorem canonIndex_lt64 (j : ℕ) : canonIndex j < 2 ^ 64 := by
