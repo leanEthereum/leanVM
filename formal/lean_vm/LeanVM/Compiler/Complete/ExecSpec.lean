@@ -148,6 +148,9 @@ structure RunHyps {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T : Tree)
   size : T.total W.fsB ≤ 2 ^ 30
   eqns : ∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i
   log28 : logMem (T.total W.fsB) ≤ 28
+  /-- The words allocated fit below `2^28` (the executor's cells), so the frame past any instance's
+  frame is a cell. -/
+  total28 : T.total W.fsB < 2 ^ 28
   /-- `main`'s frame is not the whole memory (the executor needs a word past it). -/
   frame : W.fsB "main" < 2 ^ logMem (T.total W.fsB)
 
@@ -322,7 +325,7 @@ def ReserveStmt : Prop :=
     ∀ tf ∈ W.p, tf.core.name = f → ∀ pf, World.PlacedAs W tf pf →
     ∀ es vs, walk σ tf.core.body = .ret es vs →
       (∀ (k : ℕ) (ch : Core.Hint) (rh : RHint) (n sz : ℕ), (bufHints es)[k]? = some ch →
-        bufForB pf.locs (powAt (LeanVM.Prover.Exec.refMem (W.honestB hdr T)) I.fp) ch rh = true →
+        bufForB pf.locs (constPow tf.core.body) ch rh = true →
         (∀ v ∈ hintUses ch, ∀ c, cellP pf.locs v = some c →
           LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + c) = σ v) →
         (∀ d s, ch = .allocDyn d s → σ s = ofK (g ^ sz)) →
@@ -364,7 +367,7 @@ def HintWordsStmt : Prop :=
     hintForB locs ch rh = true → isHeapBufB ch = false →
     (∀ i < U, rd (addressOfIndex i) = some (M i)) →
     (∀ v ∈ hintUses ch, ∀ n, locs[v]? = some (.cell n) → fp + n < U ∧ M (fp + n) = σ v) →
-    (∀ v ∈ hintUses ch, ∀ n e, locs[v]? = some (.shifted n e) →
+    (∀ v, ptrOf (.hint ch) = some v → ∀ n e, locs[v]? = some (.shifted n e) →
       fp + n < U ∧ σ v = M (fp + n) * ofK (addressOfIndex e) ∧
         ∃ b', M (fp + n) = ofK (g ^ b') ∧ b' + e < LeanVM.Prover.Exec.maxCells) →
     (∀ p off len, hintHeapRun ch = some (p, off, len) → ∃ b, σ p = ofK (g ^ b) ∧ b + off + len ≤ U) →

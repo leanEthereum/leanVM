@@ -1,7 +1,7 @@
 size 64
 main_frame 13
 F main 0 21
-F __loop0 21 20
+F __loop0_main 21 20
 S 3 1 0
 D 2 0 3 0
 S 4 2 0

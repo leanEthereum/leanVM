@@ -199,7 +199,7 @@ theorem hint_words : HintWordsStmt := by
         · next n ex hn =>
           simp only [Bool.and_eq_true, beq_iff_eq] at hr
           obtain ⟨rfl, rfl⟩ := hr
-          obtain ⟨-, hσ, b', hb'1, hb'2⟩ := hshift p (by simp [hintUses, destUses]) _ _ hn
+          obtain ⟨-, hσ, b', hb'1, hb'2⟩ := hshift p (by simp [ptrOf, Memory.Hint.heapDest]) _ _ hn
           have hk : ofK (g ^ b) = ofK (g ^ (b' + ex)) := by
             rw [← hp, hσ, hb'1, pow_add, ofK_mul]
           have hbe : b = b' + ex :=

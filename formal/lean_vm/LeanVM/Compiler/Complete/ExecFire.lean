@@ -165,8 +165,8 @@ theorem fire_spec {cx : MCx} {st st2 : MSt} {hs : List LHint} (h : fire cx st hs
       · cases h
     · cases h
 
-theorem pairQ_len {locs : VMap Loc} {sets : NMap (ℕ × ℕ)} : ∀ {bq : List RHint} {cq : List Core.Hint} {q},
-    pairQ locs sets bq cq = some q → bq.length + q.2.length = cq.length + q.1.length
+theorem pairQ_len {locs : VMap Loc} {pk : V → ℕ → Bool} : ∀ {bq : List RHint} {cq : List Core.Hint} {q},
+    pairQ locs pk bq cq = some q → bq.length + q.2.length = cq.length + q.1.length
   | [], _, q, h => by simp [pairQ] at h; subst h; simp
   | _ :: _, [], q, h => by simp [pairQ] at h; subst h; simp
   | rh :: bq, ch :: cq, q, h => by
@@ -181,11 +181,6 @@ theorem pairBufs_eq {cx : MCx} {st st' : MSt} (h : pairBufs cx st = some st') :
   unfold pairBufs at h
   obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨rfl, rfl, rfl, rfl, rfl, pairQ_len hq⟩
-
-theorem pairBufs_sets {cx : MCx} {st st' : MSt} (h : pairBufs cx st = some st') : st'.sets = st.sets := by
-  unfold pairBufs at h
-  obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp h
-  rfl
 
 /-- Two check states with the same queues and atom. -/
 def SameQ (st st' : MSt) : Prop := st'.hq = st.hq ∧ st'.cur = st.cur ∧ st'.bq = st.bq ∧ st'.cq = st.cq
@@ -269,7 +264,8 @@ theorem Ok.rd_M (hX : X.Ok) : ∀ i < X.U, X.rd (addressOfIndex i) = some (X.M i
   refine (MemoryImage.read_eq_some_iff (by omega) X.L).mpr ⟨⟨i, hi⟩, rfl, ?_⟩
   simp [refMem, hi]
 
-theorem Ok.cellAt_eq' (hX : X.Ok) {p : V} {off n o2 : ℕ} (hp : p ∈ X.reads)
+theorem Ok.cellAt_eq' (hX : X.Ok) {a : Atom} {p : V} {off n o2 : ℕ} (hp : p ∈ X.reads)
+    (ha : Ev.atom a ∈ X.es) (hpa : ptrOf a = some p)
     (hl : (X.pf.locs[p]? = some (.cell n) ∧ o2 = off) ∨
       ∃ ex, X.pf.locs[p]? = some (.shifted n ex) ∧ o2 = ex + off) :
     Memory.cellAt X.σ p off = (X.M (X.fp + n)).limb 0 * addressOfIndex o2 := by
@@ -277,7 +273,7 @@ theorem Ok.cellAt_eq' (hX : X.Ok) {p : V} {off n o2 : ℕ} (hp : p ∈ X.reads)
   rcases hl with ⟨hc, rfl⟩ | ⟨ex, hc, rfl⟩
   · have hcp : cellP X.pf.locs p = some n := by simp [cellP, hc]
     rw [(hX.cell p hp n hcp).2]
-  · obtain ⟨-, hσ, b', hb', -⟩ := hX.shifted p hp n ex hc
+  · obtain ⟨-, hσ, b', hb', -⟩ := hX.shifted a p ha hpa n ex hc
     rw [hσ, LeanVM.Compiler.limb_mul_ofK (by rw [hb']; exact isInK_ofK _), mul_assoc, addressOfIndex,
       addressOfIndex, addressOfIndex, ← pow_add]
 
@@ -359,7 +355,7 @@ theorem Ok.core_step (hX : X.Ok) {evs : List Ev} {ch : Core.Hint} {rh : RHint}
       have := hX.cell v (hint_uses_reads hX he hv) n (by simp [cellP, hn])
       exact ⟨lt_of_lt_of_le (Nat.add_lt_add_left this.1 _) hfr, this.2⟩
     · intro v hv n e hn
-      obtain ⟨h1, h2, h3⟩ := hX.shifted v (hint_uses_reads hX he hv) n e hn
+      obtain ⟨h1, h2, h3⟩ := hX.shifted (.hint ch) v he hv n e hn
       exact ⟨lt_of_lt_of_le (Nat.add_lt_add_left h1 _) hfr, h2, h3⟩
     · intro p off len hh
       exact hX.heapRuns _ (hX.step_mem rfl hpfx) ch rfl p off len hh
@@ -416,7 +412,8 @@ theorem Ok.core_step (hX : X.Ok) {evs : List Ev} {ch : Core.Hint} {rh : RHint}
   · intro p off len hd k hk b hb hbU
     obtain ⟨x, hx, hh⟩ := hint_heap (cx := X.cx) hf hr hd
     have hp : p ∈ X.reads := hint_uses_reads hX he (heapDest_uses hd)
-    have e := hX.cellAt_eq' (off := off + k) (n := x.1) (o2 := x.2 + k) hp (by
+    have e := hX.cellAt_eq' (off := off + k) (n := x.1) (o2 := x.2 + k) hp he
+      (by simp [ptrOf, hd]) (by
       rcases slotOf_cases hx with ⟨h1, h2⟩ | ⟨ex, h1, h2⟩
       · exact Or.inl ⟨h1, by omega⟩
       · exact Or.inr ⟨ex, h1, by omega⟩)
@@ -518,7 +515,7 @@ variable (hX : X.Ok) {a : Track} {qs : List Core.Hint} {en : List Ev} {as : List
   (hok : firedOk X.cx H qs = true)
   (hk : H.countP isCoreHint = qs.length)
   (hpair : ∀ k rh, (IW.bufsOf H)[k]? = some rh →
-    ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ bufForB X.pf.locs (powAt X.M X.fp) ch rh = true)
+    ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ bufForB X.pf.locs (constPow X.tf.core.body) ch rh = true)
   (hnx : IW.bufsOf H ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum)
   (hbits : ∀ ptr nbits, bitsFired X.cx qs ptr nbits = true → cq0.length ≤ bq0.length → ∀ b,
     X.M (X.fp + ptr) = ofK (g ^ b) → b < maxCells → ∀ j < nbits, a.W (b + j))
@@ -834,7 +831,7 @@ theorem Ok.fire_tracked_of (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2
     (hf : fire X.cx st1 H = some st2) (hq2 : st2.hq = [])
     (hop : H.all opHint = true)
     (hpair : ∀ k rh, (IW.bufsOf H)[k]? = some rh →
-      ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ bufForB X.pf.locs (powAt X.M X.fp) ch rh = true)
+      ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ bufForB X.pf.locs (constPow X.tf.core.body) ch rh = true)
     (hnx : IW.bufsOf H ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum) :
     ∃ a2, LeanVM.Prover.Exec.HintsAt X.C X.M X.U X.fp a (H.map X.xh) a2 ∧
       LeanVM.Compiler.Grows a a2 ∧
@@ -857,7 +854,7 @@ theorem Ok.fire_tracked_of (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2
   rw [hfired] at hfold hok
   have hFQ0 : X.FQ a (as.flatMap qOf) en nb nxt (([] : List LHint).countP isCoreHint)
       (IW.bufsOf ([] : List LHint)).length st1 a :=
-    ⟨hI.minv.congr hp.S hp.H hp.ones hp.sets, fun _ h => h, by rw [hI.next]; simp [IW.bufsOf],
+    ⟨hI.minv.congr hp.S hp.H hp.ones, fun _ h => h, by rw [hI.next]; simp [IW.bufsOf],
       fun s => by rw [hI.cur s]; simp,
       fun i hi => absurd hi (by simp), fun i hi => absurd hi (by simp),
       fun k hk => absurd hk (by simp [IW.bufsOf])⟩
@@ -872,7 +869,7 @@ theorem Ok.fire_tracked_of (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2
     have hm : g ∈ as.flatMap qOf := List.mem_flatMap.mpr ⟨.hint g, hg, by simp [qOf, hb]⟩
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
     exact ⟨i, by rw [hk]; exact (List.getElem?_eq_some_iff.mp hi).1, hi⟩
-  refine ⟨a2, hats, hF.grows, hI.extend hX hpfx hd2 hF.grows (hF.minv.congr pS pH pO (by rw [pairBufs_sets hpb]; rfl)) hF.next
+  refine ⟨a2, hats, hF.grows, hI.extend hX hpfx hd2 hF.grows (hF.minv.congr pS pH pO) hF.next
     ?_ ?_ hq2 ?_ ?_ ?_ ?_⟩
   · intro s
     rw [hF.cur s, hk, List.take_length, popsOf_atoms, flatMap_pops_qOf, List.append_assoc]

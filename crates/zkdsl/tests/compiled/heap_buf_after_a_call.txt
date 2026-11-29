@@ -1,0 +1,22 @@
+size 16
+main_frame 9
+F main 0 12
+F sq 12 3
+S 2 1 0
+D 2 0 3 0
+S 6 4096 0
+D 5 2 3 0
+D 5 1 0 2
+D 5 0 0 1
+J 2 6 5
+D 5 3 4 0
+D 7 0 4 0
+D 2 1 4 0
+S 8 32768 0
+J 2 8 2
+M 2 2 3
+S 4 1 0
+J 4 0 1
+H 3 alloc 7 2
+H 3 alloc 5 5
+L 0 0

@@ -72,8 +72,10 @@ structure InstPost (I : Memory.Inst) (id : List ℕ) (pre : List Step) (pops : L
   rets : ∀ fn, W.core.find? I.t.name = some fn → ∀ es vs, walk I.t.val fn.body = .ret es vs →
     ∀ k < vs.length, a'.W (I.fp + (2 + fn.params.length + k))
 
-/-- **An instance's run is tracked** at its place `pre`, `pops` of the run's steps and pops. -/
+/-- **An instance's run is tracked** at its place `pre`, `pops` of the run's steps and pops (no
+step before it its own or its subtree's). -/
 def InstTracked (I : Memory.Inst) (id : List ℕ) (pre : List Step) (pops : List Pop) : Prop :=
+  (∀ s ∈ pre, ¬ id <+: s.id) →
   (∃ post, T.steps W.core [] = pre ++ I.t.steps W.core id ++ post) →
   (∃ post, T.pops W.core (W.honestB hdr T).read = pops ++ I.t.pops W.core (W.honestB hdr T).read ++ post) →
   ∀ a, InstPre W hdr T C I pre pops a →
@@ -97,6 +99,7 @@ def FnTrackedStmt : Prop :=
     ∀ (hdr : E × E) (rd : Reader) (T : Tree) (streams : List (String × List (List E)))
       (C : LeanVM.Prover.Exec.Ctx), T.name = "main" →
     HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] → logMem (T.total W.fsB) ≤ 28 →
+    T.total W.fsB < 2 ^ 28 →
     T.Moded W.core → T.Exact W.core (W.honestB hdr T).read →
     StreamsOf (T.pops W.core (W.honestB hdr T).read) streams →
     HeapRunsIn W.core T (2 ^ logMem (T.total W.fsB)) → DynBufsPow W.core T →
@@ -116,7 +119,7 @@ theorem inst_tracked (hA : FnTrackedStmt) (hB : HintTableStmt) (hC : ReserveStmt
     (hs : a.size = 2 ^ W.logSize) {hdr : E × E} {rd : Reader} {T : Tree}
     {streams : List (String × List (List E))} {C : LeanVM.Prover.Exec.Ctx} (hT : T.name = "main")
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
-    (h28 : logMem (T.total W.fsB) ≤ 28) (hm : T.Moded W.core)
+    (h28 : logMem (T.total W.fsB) ≤ 28) (ht28 : T.total W.fsB < 2 ^ 28) (hm : T.Moded W.core)
     (hx : T.Exact W.core (W.honestB hdr T).read)
     (hst : StreamsOf (T.pops W.core (W.honestB hdr T).read) streams)
     (hhr : HeapRunsIn W.core T (2 ^ logMem (T.total W.fsB))) (hdy : DynBufsPow W.core T)
@@ -125,7 +128,7 @@ theorem inst_tracked (hA : FnTrackedStmt) (hB : HintTableStmt) (hC : ReserveStmt
       ∀ f σ bufs kids, I.t = .node f σ bufs kids → ∀ id pre pops, InstTracked W hdr T C I id pre pops
   | 0, _, _, hn, _, _, _, _, _, _, _, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, I, hI, hn, f, σ, bufs, kids, hIt, id, pre, pops => by
-      refine hA hB hC hD p a hp W hWp hW hs hdr rd T streams C hT hH h28 hm hx hst hhr hdy hCtx I hI f σ
+      refine hA hB hC hD p a hp W hWp hW hs hdr rd T streams C hT hH h28 ht28 hm hx hst hhr hdy hCtx I hI f σ
         bufs kids hIt id pre pops fun i k J hk hJ hJt _ hnode pre' pops' => ?_
       obtain ⟨g, σ', bufs', kids', rfl⟩ := hnode
       have h2 : 2 ≤ W.fsB f := by
@@ -136,7 +139,7 @@ theorem inst_tracked (hA : FnTrackedStmt) (hB : HintTableStmt) (hC : ReserveStmt
         rw [hIt] at hn
         rw [hJt]
         omega
-      exact inst_tracked hA hB hC hD hp hWp hW hs hT hH h28 hm hx hst hhr hdy hCtx n J hJ hlt g σ' bufs'
+      exact inst_tracked hA hB hC hD hp hWp hW hs hT hH h28 ht28 hm hx hst hhr hdy hCtx n J hJ hlt g σ' bufs'
         kids' hJt (id ++ [i]) pre' pops'
 
 end

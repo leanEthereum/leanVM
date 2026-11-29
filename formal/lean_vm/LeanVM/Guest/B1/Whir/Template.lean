@@ -17,7 +17,7 @@ public import LeanVM.Core.Renumber
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.B1.Bits.GrindT
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Program.Config
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
 import LeanVM.Guest.StmtsAppend
@@ -533,9 +533,9 @@ def osHsCoefs (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) : ℕ → ℕ →
     (r.1 ++ t.1, t.2)
 
 /-- A non-final level's high part, normalized, into `level_hs`. -/
-def osHsMid (lv : OsLv) (s : OsSt) : List Stmt × OsSt :=
+def osHsMid (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :=
   let r := osHsCoefs s.sent osHs
-    (fun c ↦ hsScale lv.vanish lv.highBits c (vanishInv (lv.vanish + lv.logCols))) 2 lv.foldsOff
+    (fun c ↦ hsScale lv.vanish lv.highBits c (vanishInv (lv.vanish + lv.logCols))) 2 (lvl * hsStride)
     lv.folds 0 s.k
   (r.1, { s with k := r.2 })
 
@@ -597,7 +597,7 @@ def osLevel (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :
   let gr := osQGrind m.2
   let sq := osPositions c lvl gr.2
   let la := if fin then (([] : List Stmt), sq.2) else osLam sq.2
-  let h := if fin then osHsFinal c lv la.2 else osHsMid lv la.2
+  let h := if fin then osHsFinal c lv la.2 else osHsMid lvl lv la.2
   let q := osQueries c lvl lv h.2
   let g := if fin then (([] : List Stmt), q.2) else osGlue lvl q.2
   (rt.1 ++ f.1 ++ m.1 ++ gr.1 ++ sq.1 ++ la.1 ++ h.1 ++ q.1 ++ g.1, g.2)
@@ -692,9 +692,9 @@ def osBasisBlk (bd slot : ℕ) (src : ℕ × ℕ) (inv sc z nz : ℕ) (k : ℕ) 
 
 /-- A level's basis coordinates `(slot, source, inverse)`: the fold challenges after its folds,
 then the tail challenges. -/
-def osBasisCoords (c : OsCfg) (tch : ℕ) (lv : OsLv) : List (ℕ × (ℕ × ℕ) × ℕ) :=
+def osBasisCoords (c : OsCfg) (tch lvl : ℕ) (lv : OsLv) : List (ℕ × (ℕ × ℕ) × ℕ) :=
   (List.range (lv.prefixLen + c.yrLog)).map fun t ↦
-    (lv.colsOff + t,
+    (lvl * ligColsCap + t,
       (if t < lv.prefixLen then (osFch, lv.resFoldOff + t) else (tch, t - lv.prefixLen)),
       vanishInv (lv.vanish + t))
 
@@ -805,7 +805,7 @@ def osOodFacs (sc : ℕ) : List (ℕ × ℕ × ℕ) → ℕ → List Stmt × ℕ
 `prevCols` message coordinates, from `k`: its scalar, then the factors. -/
 def osOodWeight (c : OsCfg) (tch prevCols ol : ℕ) (lv : OsLv) (k : ℕ) : List Stmt × ℕ × ℕ :=
   let zf := prevCols - c.yrLog
-  let row := lv.colsOff - prevCols
+  let row := ol * ligColsCap
   let r := osOodFacs k ((List.range (zf + c.yrLog)).map fun t ↦
     (row + t, if t < zf then (osFch, lv.foldsOff + t) else (tch, t - zf))) (k + 1)
   (osLd k osOodSc ol :: r.1, r.2)
