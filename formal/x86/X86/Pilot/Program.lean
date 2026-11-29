@@ -76,6 +76,7 @@ public import X86.Pilot.FieldMap
 public import X86.Pilot.WrittenTask
 public import X86.Pilot.DotRowsTask
 public import X86.Pilot.FoldStateTask
+public import X86.Pilot.FieldDot
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -664,6 +665,18 @@ theorem foldStateTask [Host] (h : Host.prog = X86.Code.prog) :
   have hrp := X86.Code.F.Reduce.placed h
   rw [← Nat.add_zero X86.Code.F.Reduce.offset, ← hrp.label X86.Code.F.Reduce.entry_at] at hr
   exact FoldStateTask.spec (X86.Code.F.New_call_12.placed h) hm hr
+
+/-- `stable_primitives::field::dot`, `sum_i a[i] b[i]` reduced once: its contract at its address in the program,
+`F128x8::mul_unreduced`'s and `field::mul`'s contracts discharged. -/
+theorem fieldDot [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Field_dot.offset) FieldDot.Pre FieldDot.Post := by
+  have hm := mulUnreduced h
+  have hmp := X86.Code.F.Mul_unreduced.placed h
+  rw [← Nat.add_zero X86.Code.F.Mul_unreduced.offset, ← hmp.label X86.Code.F.Mul_unreduced.entry_at] at hm
+  have hf := fieldMul h
+  have hfp := X86.Code.F.Field_mul.placed h
+  rw [← Nat.add_zero X86.Code.F.Field_mul.offset, ← hfp.label X86.Code.F.Field_mul.entry_at] at hf
+  exact FieldDot.spec (X86.Code.F.Field_dot.placed h) hm hf
 
 end
 
