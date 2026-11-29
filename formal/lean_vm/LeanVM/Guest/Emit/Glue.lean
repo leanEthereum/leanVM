@@ -57,13 +57,16 @@ theorem ctxOf_of {j : ℕ} {X : Ctx} (hE : X.entry = (fnOf j).entryPc) (hM : X.m
     · rw [h] at hm; cases hm
     · exact h
 
-/-- **`EmitAt` from a pack's checks**: the context, the code and tables check (one `Bool`), the cells
-the certificate's, and whether the frame is `main`'s. -/
+/-- **`EmitAt` from a pack's checks**: the context, the code, tables, windows' static and returns'
+checks (one `Bool`), the calls' arities, the cells the certificate's, and whether the frame is
+`main`'s. -/
 theorem emitAt_of {j : ℕ} {X : Ctx} {A : Choices} (hX : CtxOf j X)
-    (h : (emitOk X (coreOf j) A (fnOf j).code && tablesOk X glob.jt (coreOf j) A) = true)
+    (h : (emitOk X (coreOf j) A (fnOf j).code && tablesOk X glob.jt (coreOf j) A &&
+      staticAll (coreOf j) (certOf j) && retOk (coreOf j) (certOf j)) = true)
+    (ha : arityOk (coreOf j) ((certOf j).callees.map glob.sig) = true)
     (hl : A.locs = (certOf j).locs) (hf : (certOf j).facts.fpOne = (j == 1)) : EmitAt j X A := by
-  rw [Bool.and_eq_true] at h
-  exact ⟨hX, h.1, h.2, hl, hf⟩
+  simp only [Bool.and_eq_true] at h
+  exact ⟨hX, h.1.1.1, h.1.1.2, hl, hf, h.1.2, h.2, ha⟩
 
 /-- **Every function's `RunSound`, from the local checks.** -/
 theorem runSound_local : ∀ j, 1 ≤ j → j < nFns → RunSound j :=
