@@ -706,7 +706,11 @@ theorem walk_ret_cons (vs : List V) (rest : List Stmt) : walk σ (.ret vs :: res
 
 theorem walk_retNext {rest : List Stmt} (h : retNext rest = true) : ∃ vs, walk σ rest = .ret [] vs := by
   match rest, h with
-  | .ret vs :: rest, _ => exact ⟨vs, walk_ret_cons σ vs rest⟩
+  | .ret [] :: rest, _ => exact ⟨[], walk_ret_cons σ [] rest⟩
+
+theorem walk_retNext_nil {rest : List Stmt} (h : retNext rest = true) : walk σ rest = .ret [] [] := by
+  match rest, h with
+  | .ret [] :: rest, _ => exact walk_ret_cons σ [] rest
 
 theorem opsS_ctrl {cs₁ cs₂ : List Stmt} (h : ctrlSplit cs₁ = ctrlSplit cs₂) : ∀ s : PStmt,
     (opsS σ s cs₁).1 = (opsS σ s cs₂).1 ∧ (opsS σ s cs₁).2.2 = (opsS σ s cs₂).2.2 ∧

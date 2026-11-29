@@ -70,12 +70,7 @@ theorem ts_op (hX : X.Ok) (hop : OpTrackedStmt) (ck : List (Opcode → ℕ)) (fi
   have hpairs : X.PairsAt pos nb := hpr.take
   have hnxt : IW.bufsOf (hintsAt X.cx pos) ≠ [] → X.nxtOf nb nc = X.I.cur + (X.bufs.take nb).sum := by
     intro hne
-    have hnc : nc = 0 := by
-      by_contra hn
-      have := (hb.2 (hA.res (by omega))).1
-      exact hne (by simpa [pbS, bufsAt] using this)
-    subst hnc
-    simp [nxtOf]
+    exact nxtOf_nil (hA.take_nil fun r => hne (by simpa [pbS, bufsAt] using (hb.2 r).1)) nb
   obtain ⟨as, rfl, T⟩ := hop X hX h o pos exit csk csk' st st' hc (fun e => hex e ⟨h, o, rfl⟩) hat' _ _
     hcpl.2 hcpl.1 (hkb _) (fun e x first dst ho => hsl e h x first dst (by rw [ho])) en nb
       (X.nxtOf nb nc) a hA.inv hp.lead hpairs hnxt

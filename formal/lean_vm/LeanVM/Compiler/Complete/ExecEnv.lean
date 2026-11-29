@@ -88,7 +88,7 @@ def CtlStmt : Prop :=
     (∀ (h : List LHint) (c : CallSite), c ∈ callSites X.pf.fn.body →
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.call h c)) ∧
     (∀ (h : List LHint) (callee : String) (nfp entry oc one : Cell) (args : List Cell)
-      (consts : List (ℕ × ℕ × ℕ)),
+      (consts : List (ℕ × ℕ × ℕ)), callee ∈ loopNexts X.pf.fn.body →
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.loopNext h callee nfp entry oc one args consts)) ∧
     (∀ (h : List LHint) (callees : List String) (nfp joinCell x entry one : Cell) (first : ℕ)
       (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →

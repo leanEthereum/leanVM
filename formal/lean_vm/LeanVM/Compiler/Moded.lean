@@ -543,9 +543,9 @@ def sameBufs (cx : MCx) (base w : MSt) : Bool :=
   | _, _ => false
 
 /-- The core statements after a call that leaves the frame (a loop's closing call, a tail call)
-begin with the `return`: nothing the core path names after the call is skipped. -/
+begin with the `return` of no value: nothing the core path names after the call is skipped. -/
 def retNext : List Stmt → Bool
-  | .ret _ :: _ => true
+  | .ret [] :: _ => true
   | _ => false
 
 /-- The hints at a call's first store: `HeapBuf` hints moved there, then its frame's reservation. -/

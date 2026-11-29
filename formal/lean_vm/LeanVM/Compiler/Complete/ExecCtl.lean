@@ -59,11 +59,7 @@ theorem ts_halt (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt) (ck : 
         simpa using (ite_none h2).1
       have hnxt : IW.bufsOf (hintsAt X.cx pos) ≠ [] → X.nxtOf nb nc = X.I.cur + (X.bufs.take nb).sum := by
         intro hne
-        have hnc : nc = 0 := by
-          by_contra hn
-          exact hne (by simpa [pbS, bufsAt] using hcq.2 (hA.res (by omega)))
-        subst hnc
-        simp [nxtOf]
+        exact nxtOf_nil (hA.take_nil fun r => hne (by simpa [pbS, bufsAt] using hcq.2 r)) nb
       obtain ⟨as, a2, rfl, hhint, hg2, hI2⟩ := hH X hX pos hpos _ _ st st1 st2 h1d h2 hop en nb
         (X.nxtOf nb nc) a hA.inv hp.lead hpr.take hnxt
       have T0 := instr_tracked X hX pos _ h0 rfl hset a a2 (a2.add (· = X.fp + dest)) hhint
