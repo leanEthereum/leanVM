@@ -65,6 +65,7 @@ public import X86.Pilot.AccReduce
 public import X86.Pilot.MulUnreduced
 public import X86.Pilot.XmssTh
 public import X86.Pilot.WotsMessageDigest
+public import X86.Pilot.F128Inv
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -551,6 +552,15 @@ theorem wotsMessageDigest [Host] (h : Host.prog = X86.Code.prog) :
   have hfp := X86.Code.F.Finalize.placed h
   rw [← Nat.add_zero X86.Code.F.Finalize.offset, ← hfp.label X86.Code.F.Finalize.entry_at] at hfin
   exact WotsMessageDigest.spec (X86.Code.F.Wots_message_digest.placed h) hhs hup hfin
+
+/-- `stable_primitives::field::gf2_64x2::F128::inv`: its contract at its address in the program, `F64::inv`'s contract
+discharged. -/
+theorem f128Inv [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Inv_2.offset) F128Inv.Pre F128Inv.Post := by
+  have hi := f64Inv h
+  have hip := X86.Code.F.Inv.placed h
+  rw [← Nat.add_zero X86.Code.F.Inv.offset, ← hip.label X86.Code.F.Inv.entry_at] at hi
+  exact F128Inv.spec (X86.Code.F.Inv_2.placed h) hi
 
 end
 
