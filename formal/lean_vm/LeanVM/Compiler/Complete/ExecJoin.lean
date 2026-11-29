@@ -93,7 +93,7 @@ theorem At.join {en : List Ev} {nb nc : ℕ} {base w : MSt} {ws : List MSt} {a :
     (hA : X.At en nb nc w a) (hb : MInv X.M X.fp base a) (hw : w ∈ ws)
     (hs : sameBufs X.cx base w = true) (hcur : w.cur = base.cur) (hhq : base.hq = []) :
     X.At en nb nc (joinAll base ws) a :=
-  ⟨hA.inv.join hb hw hs hcur hhq, hA.calls, fun h => (joinAll_q base ws).2.2.2 w hw (hA.res h)⟩
+  ⟨hA.inv.join hb hw hs hcur hhq, hA.calls, fun h => (joinAll_q base ws).2.2.2 w hw (hA.res h), hA.lastU⟩
 
 /-- No hint at an instruction of the function. -/
 theorem Ok.noHint (hX : X.Ok) {p : ℕ} (hp : p < X.l.code.size) (h : (hintsAt X.cx p).isEmpty = true)

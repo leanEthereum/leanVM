@@ -137,7 +137,7 @@ theorem Ok.kjOk (hX : X.Ok) (hne : 0 < (blockOps X.pf.fn.body 0).length) {q : �
 theorem At.fresh {en : List Ev} {nb nc : ℕ} {st : MSt} {a : Track} (hA : X.At en nb nc st a) :
     X.At en nb nc st.fresh a :=
   ⟨hA.inv.cong rfl rfl hA.inv.hq (grows_refl _) rfl rfl ⟨hA.inv.minv.S, hA.inv.minv.H, hA.inv.minv.ones⟩,
-    hA.calls, hA.res⟩
+    hA.calls, hA.res, hA.lastU⟩
 
 theorem SelExit.mono {ps : List PStmt} {ex ex' : ℕ} (h : X.SelExit ps ex') (he : ex ≤ ex') : X.SelExit ps ex :=
   fun hh x first dst ps' k hk hl => h hh x first dst ps' k hk (by omega)
@@ -545,7 +545,7 @@ theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)}
   rw [nxtOf_add] at hI4
   have hA4 : X.At (en ++ as.map .atom) (nb + (IW.bufsOf (hintsAt X.cx pos)).length) nc
       ((st2.add join).add entry) a4 :=
-    ⟨hI4, by rw [calls_atomsEv]; exact hA.calls, fun hh => (hres2 (hA.res hh)).1⟩
+    ⟨hI4, by rw [calls_atomsEv]; exact hA.calls, fun hh => (hres2 (hA.res hh)).1, hA.lastU⟩
   obtain ⟨m, pc', fp', a', hs, hg, hx⟩ := stages_tr hX hne stages hT _ (pos + 3) _
     ((st2.add join).add entry) st' csk' d f pc1 fp1 (en ++ as.map .atom)
     (nb + (IW.bufsOf (hintsAt X.cx pos)).length) nc a4 K Fpost

@@ -25,8 +25,9 @@ theorem ts_halt (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt) (ck : 
     (hfin : khalt → ∀ d, d = OffsetInstruction.immediateWord (X.Γ.l.pow X.Γ.l.sentinel) 0 →
       ∃ pcF, g ^ pcF = d.limb 0 ∧ pcF < X.C.ops.size ∧
         (⟨g ^ pcF, g ^ X.fp⟩ : Registers K) = Registers.final X.prog)
-    (hnx : X.nxtOf X.bufs.length (calls X.es).length =
-      X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))
+    (hnx : (X.W.core.loop X.f = true → ∀ c ∈ (calls X.es).getLast?, c.taken = false) →
+      X.nxtOf X.bufs.length (calls X.es).length =
+        X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))
     (hrc : ∀ k (hk : k < X.vs.length), cellP X.pf.locs X.vs[k] = some (2 + X.tf.core.params.length + k))
     (hh : List LHint) (one dest : Cell) :
     X.TS ck X.Fin kret khalt (.halt hh one dest) := by
@@ -91,7 +92,7 @@ theorem ts_halt (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt) (ck : 
           grows_trans hg2 (grows_add _ _), Or.inr (Or.inr (Or.inr ⟨?_, hk, ?_⟩))⟩
         · rw [← hR, e1, ← e3, e2, hf, limb_ofK]
         have hAt : X.At X.es X.bufs.length nc st2 (a2.add (· = X.fp + dest)) := by
-          refine ⟨?_, ?_, ?_⟩
+          refine ⟨?_, ?_, ?_, hA.lastU⟩
           · have e4 : nb + (IW.bufsOf (hintsAt X.cx pos)).length = X.bufs.length := by
               simpa [hFp, pbS, bufsAt] using hlen
             rw [← hpk.1, ← e4, ← nxtOf_add]
@@ -100,7 +101,8 @@ theorem ts_halt (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt) (ck : 
           · intro h
             exact ((fireH_bq h2).2 ((hbd.2 (hA.res h)).2)).2
         exact IW.fin_of_at (X := X) hX hAt (by rw [← hpk.2]; exact hcnd'.2)
-          (by rw [(fireH_cur h2).1]; exact drain_cur h1d) (by rw [← hAt.calls]; exact hnx) hrc
+          (by rw [(fireH_cur h2).1]; exact drain_cur h1d)
+          (by rw [← hAt.calls]; exact hnx fun hl => hAt.lastU hl hAt.calls.symm) hrc
     · cases hc
   · cases hc
 

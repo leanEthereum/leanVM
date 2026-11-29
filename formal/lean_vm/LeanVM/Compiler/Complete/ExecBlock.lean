@@ -33,9 +33,13 @@ namespace IW
 
 variable (X : IW)
 
+/-- The callees whose subtrees the bump pointer passes: a loop helper's last callee (its closing
+call, at the next frame) reserves nothing. -/
+def kidsB : List Tree := if X.W.core.loop X.f then X.kids.dropLast else X.kids
+
 /-- The bump pointer past the first `nb` `HeapBuf`s and the subtrees of the first `nc` callees. -/
 def nxtOf (nb nc : ℕ) : ℕ :=
-  X.I.cur + (X.bufs.take nb).sum + ((X.kids.take nc).map (Tree.total X.W.fsB)).sum
+  X.I.cur + (X.bufs.take nb).sum + ((X.kidsB.take nc).map (Tree.total X.W.fsB)).sum
 
 /-- The path from the core block `cs` on, the events entered before it `en`, the events after the
 block `K`. -/
@@ -52,11 +56,14 @@ def PairsL (nb : ℕ) (F : List RHint) : Prop :=
     bufForB X.pf.locs (constPow X.tf.core.body) ch rh = true
 
 /-- **The walk's state**: `WInv` at the bump pointer past `nb` `HeapBuf`s and `nc` callees, the
-calls done `nc`, a callee frame reserved once one ran. -/
+calls done `nc`, a callee frame reserved once one ran; a loop helper past all its calls went on
+only from an untaken closing call. -/
 structure At (en : List Ev) (nb nc : ℕ) (st : MSt) (a : Track) : Prop where
   inv : X.WInv en nb (X.nxtOf nb nc) st a
   calls : (calls en).length = nc
   res : 0 < nc → st.res = true
+  lastU : X.W.core.loop X.f = true → nc = (Core.Memory.calls X.es).length →
+    ∀ c ∈ (Core.Memory.calls X.es).getLast?, c.taken = false
 
 /-- **The atoms up to a control statement passed** (`drain`), no core hint queued after them: the
 walk's invariant carries to them, on the same track. -/
@@ -281,7 +288,7 @@ theorem tl_nil (hX : X.Ok) (hD : DrainStmt) (ck : List (Opcode → ℕ)) (fin : 
     have eas : as' = as := List.map_injective_iff.mpr (fun _ _ h => Stmt.atom.inj h) (by simpa using he.symm)
     subst eas
     simp only [cplL] at hcpl
-    refine (TOut.refl (X := X) (e := pos) ⟨rfl, en ++ as'.map .atom, nc, ⟨hI, ?_, ?_⟩, ?_, hcpl⟩).cast_e
+    refine (TOut.refl (X := X) (e := pos) ⟨rfl, en ++ as'.map .atom, nc, ⟨hI, ?_, ?_, hA.lastU⟩, ?_, hcpl⟩).cast_e
       (by simp [blockSize])
     · rw [calls_atomsEv]; exact hA.calls
     · exact fun h => hb.2 (hA.res h) |>.2
@@ -415,7 +422,7 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
         have eas : as' = as :=
           List.map_injective_iff.mpr (fun _ _ h => Stmt.atom.inj h) (by simpa using he.symm)
         subst eas
-        refine ⟨en1 ++ as'.map .atom, nc1, ⟨hI, ?_, ?_⟩, ?_, hk⟩
+        refine ⟨en1 ++ as'.map .atom, nc1, ⟨hI, ?_, ?_, hA1.lastU⟩, ?_, hk⟩
         · rw [calls_atomsEv]; exact hA1.calls
         · exact fun h => hb.2 (hA1.res h) |>.2
         · unfold PathK; rw [walk]; simpa using hP
