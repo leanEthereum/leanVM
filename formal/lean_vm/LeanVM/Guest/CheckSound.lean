@@ -3103,9 +3103,9 @@ theorem funSpec_restrict {cs : List ℕ} {Kb : ℕ}
   cases hj : cs.contains j
   · intro fp k _ hP
     have := hP.1
-    simp only [Glob.restrict, hj, Bool.false_and, Bool.false_eq_true] at this
-  · have hs : (G.restrict cs).sig j = G.sig j := by simp only [Glob.restrict, hj, Bool.cond_true]
-    have hg : (G.restrict cs).good j = G.good j := by simp only [Glob.restrict, hj, Bool.true_and]
+    simp only [Glob.restrict, memNat_eq, hj, Bool.false_and, Bool.false_eq_true] at this
+  · have hs : (G.restrict cs).sig j = G.sig j := by simp only [Glob.restrict, memNat_eq, hj, Bool.cond_true]
+    have hg : (G.restrict cs).good j = G.good j := by simp only [Glob.restrict, memNat_eq, hj, Bool.true_and]
     have hP : Pre (G.restrict cs) L j = Pre G L j := by
       unfold Pre
       rw [hs, hg]

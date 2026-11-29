@@ -110,8 +110,8 @@ theorem calleeSig_spec {X : SX} {j : ℕ} (hp : Pins X j) {e : ℕ} {js : ℕ ×
   have hg := List.find?_some hf
   rw [hp.G] at hg ⊢
   have hc : X.cs.contains j' = true := List.contains_iff_mem.2 hm
-  simp only [Check.Glob.restrict, hc, Bool.cond_true, Bool.true_and, Bool.and_eq_true] at hg
-  refine ⟨by simp only [Check.Glob.restrict, hc, Bool.cond_true]; rfl, idxOf_coreOf ?_ ?_⟩
+  simp only [Check.Glob.restrict, Check.memNat_eq, hc, Bool.cond_true, Bool.true_and, Bool.and_eq_true] at hg
+  refine ⟨by simp only [Check.Glob.restrict, Check.memNat_eq, hc, Bool.cond_true]; rfl, idxOf_coreOf ?_ ?_⟩
   · have := hg.1; simp only [glob, good, Bool.and_eq_true, Nat.ble_eq] at this; omega
   · have := hg.1; simp only [glob, good, Bool.and_eq_true, Nat.blt_eq] at this; exact this.2
 

@@ -220,8 +220,8 @@ theorem calleeOk_spec (hG : X.G = glob.restrict X.cs) {f : FnId} {na nr e : ℕ}
     have hp := List.find?_some hf
     have hm := List.mem_of_find?_eq_some hf
     have hcs : X.cs.contains j' = true := List.contains_iff_mem.mpr hm
-    have hsg : X.G.sig j' = glob.sig j' := by rw [hG]; simp only [Glob.restrict, hcs, Bool.cond_true]
-    have hg : X.G.good j' = glob.good j' := by rw [hG]; simp only [Glob.restrict, hcs, Bool.true_and]
+    have hsg : X.G.sig j' = glob.sig j' := by rw [hG]; simp only [Glob.restrict, memNat_eq, hcs, Bool.cond_true]
+    have hg : X.G.good j' = glob.good j' := by rw [hG]; simp only [Glob.restrict, memNat_eq, hcs, Bool.true_and]
     rw [hg, hsg, Bool.and_eq_true, Nat.beq_eq] at hp
     obtain ⟨hp1, hp2⟩ := hp
     simp only [glob, good, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hp1
