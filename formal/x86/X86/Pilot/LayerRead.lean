@@ -459,6 +459,146 @@ theorem m1Step (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {k : 
   call_leaf (env := Env.ofMachine st1.data [] (fun _ => 0) 0) (k := k) (i := 30) ⟨h.pc, h.ret⟩ hmc (m1Pre hpre h)
     fun st2 hpc2 hsp2 hQ => cont st2 (at30_of hpre h hpc2 hsp2 hQ)
 
+
+/-- At the second `memcpy`'s entry: the path copied to the frame, the slice advanced. -/
+structure AtM2 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Labels.label "memcpy"
+  ret : retOf st.data = Host.addrOf (k + 53)
+  rsp : rspOf st.data = Fr m
+  rdi : st.data.regs.get64 .rdi = outOf m
+  rsi : st.data.regs.get64 .rsi = Fr m + BitVec.ofNat 64 8
+  rdx : st.data.regs.get64 .rdx = 256
+  rbx : st.data.regs.get64 .rbx = outOf m
+  r15 : st.data.regs.get64 .r15 = inOf m
+  rbp : st.data.regs.get64 .rbp = m.regs.get64 .rbp
+  path : ∀ j < 32, word st.data.dmem (Fr m + BitVec.ofNat 64 (8 + 8 * j)) =
+    word m.dmem (inOf m + BitVec.ofNat 64 (944 + 8 * j))
+  cv : ∀ j < 116, word st.data.dmem (Fr m + BitVec.ofNat 64 (936 + 8 * j)) =
+    word m.dmem (inOf m + BitVec.ofNat 64 (16 + 8 * j))
+  sl0 : word st.data.dmem (slOf m) = inOf m + BitVec.ofNat 64 1200
+  sl8 : word st.data.dmem (slOf m + BitVec.ofNat 64 8) = BitVec.ofNat 64 (lenOf m - 1200)
+  slots : ∀ p ∈ slotL, word st.data.dmem (Fr m + BitVec.ofNat 64 p.2) = m.regs.get64 p.1
+  retS : word st.data.dmem (Fr m + BitVec.ofNat 64 1904) = word m.dmem (rspOf m)
+  frame : SameOutside m.dmem st.data.dmem (fun p => InRange (slOf m) 16 p ∨ InRange (F m) 1944 p)
+  kptm : Kept m.dmem st.data.dmem
+  df : st.data.df = m.df
+
+theorem toM2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st2 : MachineState) (h : At30 k m st2)
+    {R : MachineState → Prop} (cont : ∀ st3, AtM2 k m st3 → Eventually (step1 Host.exe) R st3) :
+    Eventually (step1 Host.exe) R st2 := by
+  obtain ⟨hFr, hF, hR⟩ := fr_nat hpre
+  have o0 := hpre.oNw
+  have l0 := hpre.lNw
+  have i0 := hpre.iNw
+  have f0 := hpre.fNw
+  have ol := hpre.ol
+  have oi := hpre.oi
+  have oF := hpre.oF
+  have li := hpre.li
+  have lF := hpre.lF
+  have iF := hpre.iF
+  have hsp := hpre.sp
+  unfold NoWrap at o0 l0 i0 f0
+  unfold Apart at ol oi oF li lF iF
+  have hk := h.kptm
+  have hmFr : Mapped m.dmem (Fr m) 1912 := hpre.fMap.shift (o := 40) (by omega)
+  have hnFr : NoWrap (Fr m) 1912 := hpre.fNw.shift (o := 40) (by omega) (by omega)
+  have hst : ∀ a : BitVec 64, (∀ i < 8, ¬InRange (F m) 1944 (a + BitVec.ofNat 64 i)) →
+      word st2.data.dmem a = word m.dmem a := fun a ha => h.frame.word ha
+  let EB := Env.ofMachine st2.data [(outOf m, 1200), (slOf m, 16), (inOf m, 1200), (Fr m, 1912)] (fun _ => 0)
+    (Host.addrOf (k + 53)).toBitVec
+  have hwf : EB.WF := Env.wf_of ⟨⟨hpre.oMap.of_kept hk, hpre.oNw⟩, ⟨hpre.lMap.of_kept hk, hpre.lNw⟩,
+    ⟨hpre.iMap.of_kept hk, hpre.iNw⟩, ⟨hmFr.of_kept hk, hnFr⟩, trivial⟩
+    (by simp only [EB, Env.ofMachine_regions]; unfold Apart; simp; omega)
+  have hl0 : (Sym.load 1 0 8).eval EB = inOf m := (load_eq (r := 1) rfl (hpre.lMap.of_kept hk) (by decide)).trans
+    (by rw [BitVec.add_zero]; exact hst _ fun i hi => by range_omega)
+  have hl8 : lenS.eval EB = word m.dmem (slOf m + BitVec.ofNat 64 8) :=
+    (load_eq (r := 1) rfl (hpre.lMap.of_kept hk) (by decide)).trans (hst _ fun i hi => by range_omega)
+  have hm : Match EB SB st2.data := by
+    have h0 : Match EB (init [1200, 16, 1200, 1912] [(.rbx, .ptr 0 0), (.r14, .ptr 1 0), (.r15, .ptr 2 0),
+        (.rsp, .ptr 3 8), (.r13, .lit 928), (.r12, .load 1 8 8)]) st2.data :=
+      match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨h.rbx.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm,
+        h.r14.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm,
+        h.r15.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm, h.rsp.trans (eval_ptr rfl 8).symm, h.r13,
+        h.r12.trans hl8.symm, trivial⟩ trivial trivial trivial
+    refine h0.withAlias ?_
+    show (Sym.load 1 0 8).eval EB = EB.base 2 + BitVec.ofInt 64 0
+    rw [hl0, Env.base_eq (b := inOf m) (n := 1200) rfl]
+    exact (BitVec.add_zero _).symm
+  have hlen : 1200 ≤ (lenS.eval EB).toNat := hl8 ▸ hpre.len
+  have hok := okB_ok
+  unfold okB at hok
+  split at hok
+  next lv hlv =>
+    have hall := List.all_eq_true.mp hok
+    refine walk_cases hp hlv hwf (fun lf hlf => ?_) h.pc hm fun lf hlf st3 ⟨hm3, hc, hpc3⟩ => ?_
+    · have h1 := hall lf hlf
+      simp only [isTrapB, isCallB, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h1
+      rcases h1 with ⟨h, -⟩ | h
+      · rw [h]; trivial
+      · rw [h.1.1.1.1.1.1.1.1.1.1.1.1]
+        rfl
+    · have h1 := hall lf hlf
+      rcases Bool.or_eq_true _ _ ▸ h1 with ht | hcall
+      · exfalso
+        simp only [isTrapB, Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at ht
+        obtain ⟨-, c, hcm, hc2, hc1⟩ := ht
+        have hv := CondsOk.of_mem hc hcm
+        rw [hc2] at hv
+        simp only [List.mem_range] at hc1
+        obtain ⟨j, hj, hcj⟩ := hc1
+        rw [hcj, trapB_false EB hlen j hj] at hv
+        exact absurd hv (by decide)
+      · simp only [isCallB, Bool.and_eq_true, beq_iff_eq] at hcall
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hdi⟩, hsi⟩, hdx⟩, hsp3⟩, hbp⟩, hbx⟩, h15⟩, hs0⟩, hs8⟩, hpath⟩, hww⟩, hr⟩ := hcall
+        rw [hstop] at hpc3
+        have hpc3' : st3.pc = Labels.label "memcpy" ∧ retOf st3.data = Host.addrOf (k + 53) := hpc3
+        apply cont
+        have hw3 : ∀ o, o + 8 ≤ 1912 → word st3.data.dmem (Fr m + BitVec.ofNat 64 o) = (loadSym lf.S.mem 3 o 8).eval EB :=
+          fun o ho => hm3.word hwf (r := 3) (by rw [hr]; rfl) rfl ho
+        have hw1 : ∀ o, o + 8 ≤ 16 → word st3.data.dmem (slOf m + BitVec.ofNat 64 o) = (loadSym lf.S.mem 1 o 8).eval EB :=
+          fun o ho => hm3.word hwf (r := 1) (by rw [hr]; rfl) rfl ho
+        have hf : SameOutside st2.data.dmem st3.data.dmem (fun q => InRange (slOf m) 16 q ∨ InRange (Fr m) 264 q) :=
+          (hm3.sameOutside_within hwf hww).mono fun q ⟨p, hp, b, sz, hbq, h1, h2⟩ => by
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+            rcases hp with rfl | rfl
+            · simp only [EB, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+                Prod.mk.injEq] at hbq
+              obtain ⟨rfl, rfl⟩ := hbq
+              dsimp only at h1 h2
+              exact .inl ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)
+            · simp only [EB, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+                Prod.mk.injEq] at hbq
+              obtain ⟨rfl, rfl⟩ := hbq
+              dsimp only at h1 h2
+              exact .inr ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)
+        refine ⟨hpc3'.1, hpc3'.2, (hm3.regs .rsp _ hsp3).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)),
+          (hm3.regs .rdi _ hdi).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), (hm3.regs .rsi _ hsi).trans
+          (eval_ptr rfl 8), hm3.regs .rdx _ hdx, (hm3.regs .rbx _ hbx).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)),
+          (hm3.regs .r15 _ h15).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), (hm3.regs .rbp _ hbp).trans h.rbp,
+          fun j hj => ?_, fun j hj => ?_, ?_, ?_, fun p hp => ?_, ?_, ?_, hk.trans (hm3.kept hwf), hm3.df.trans h.df⟩
+        · rw [hw3 _ (by omega), beq_iff_eq.mp (List.all_eq_true.mp hpath j (List.mem_range.mpr hj)),
+            show (Sym.load 2 (944 + 8 * j) 8).eval EB = word st2.data.dmem (inOf m + BitVec.ofNat 64 (944 + 8 * j)) from
+              load_eq (r := 2) rfl (hpre.iMap.of_kept hk) (by omega), hst _ fun i hi => by range_omega]
+        · rw [hf.word fun i hi => by range_omega]; exact h.cv j hj
+        · rw [show slOf m = slOf m + BitVec.ofNat 64 0 from (BitVec.add_zero _).symm, hw1 0 (by decide), hs0]
+          exact eval_ptr (env := EB) (r := 2) (b := inOf m) (sz := 1200) rfl 1200
+        · rw [hw1 8 (by decide), hs8, remB_eval EB hlen 15 (by decide), hl8]
+          unfold lenOf
+          rw [show ∀ x : Nat, x - 960 - 16 * 15 = x - 1200 from fun x => by omega]
+        · have hp' := hp
+          simp only [slotL, List.mem_cons, List.not_mem_nil, or_false] at hp'
+          have ho : 1864 ≤ p.2 ∧ p.2 + 8 ≤ 1904 := by rcases hp' with rfl | rfl | rfl | rfl | rfl <;> decide
+          rw [hf.word fun i hi => by range_omega]; exact h.slots p hp
+        · rw [hf.word fun i hi => by range_omega]; exact h.retS
+        · refine (h.frame.trans hf).mono fun p hp => ?_
+          rcases hp with hp | hp | hp
+          · exact .inr hp
+          · exact .inl hp
+          · exact .inr ((show InRange (F m + BitVec.ofNat 64 40) 264 p from hp).widen (by omega)
+              (hpre.fNw.mono (by omega)) (by omega))
+  next => exact absurd hok Bool.false_ne_true
+
 end
 
 end
