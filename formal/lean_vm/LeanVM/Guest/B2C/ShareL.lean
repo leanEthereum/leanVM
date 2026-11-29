@@ -676,9 +676,65 @@ noncomputable def tmpsOk (T : Tabs) (tmps : List (ℕ × ℕ)) : Bool :=
   allR (fun p ↦ Nat.beq (T.oLane p.2) (4 * p.1 + 1)) tmps
 
 /-- The table's cells are the certificate's (`Cert.locs`), value by value. -/
-noncomputable def locsOk (T : Tabs) (locs : List ℕ) : Bool :=
-  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
-    (fun c _ r v ↦ Nat.beq (vCell (T.vLane v)) c && Local.seqN (v + 1) r) locs 0
+noncomputable def locsOk (T : Tabs) (locs : List ℕ) : Bool := locsFrom T locs 0
+where
+  /-- From value `v`. -/
+  locsFrom (T : Tabs) (locs : List ℕ) : ℕ → Bool :=
+    List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
+      (fun c _ r v ↦ Nat.beq (vCell (T.vLane v)) c && Local.seqN (v + 1) r) locs
+
+/-- `k (v + 1)`, the number forced by the recursor: a chain of `Nat.succ` handed on would be compared
+term by term in the kernel's caches. -/
+noncomputable def nextN (v : ℕ) (k : ℕ → Bool) : Bool :=
+  Nat.rec (motive := fun _ ↦ Bool) (k 0) (fun m _ ↦ k (Nat.succ m)) (Nat.succ v)
+
+theorem nextN_eq (v : ℕ) (k : ℕ → Bool) : nextN v k = k (v + 1) := rfl
+
+/-- `locsOk` over a window of the certificate's cells from value `v`, then `k` of the value after
+it, on the recursors. -/
+noncomputable def locsIn (T : Tabs) (w : List ℕ) (k : ℕ → Bool) : ℕ → Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) k
+    (fun c _ r v ↦ Bool.rec (motive := fun _ ↦ Bool) false (nextN v r) (Nat.beq (vCell (T.vLane v)) c)) w
+
+/-- **The table's cells are the certificate's and `T.nv` counts them**, window by window
+(`Cert.locs` is the windows' cells joined): `locsOk T C.locs` and `T.nv = C.locs.length`
+(`locsW_spec`) without joining the windows or counting by `List.length`. -/
+noncomputable def locsW (T : Tabs) (cells : List (List ℕ)) : Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun v ↦ Nat.beq v T.nv) (fun w _ r v ↦ locsIn T w r v) cells 0
+
+theorem locsIn_eq (T : Tabs) (k : ℕ → Bool) : ∀ (w : List ℕ) (v : ℕ),
+    locsIn T w k v = (locsOk.locsFrom T w v && k (v + w.length))
+  | [], v => by simp [locsIn, locsOk.locsFrom]
+  | c :: cs, v => by
+    show Bool.rec false (nextN v (locsIn T cs k)) (Nat.beq (vCell (T.vLane v)) c) =
+      ((Nat.beq (vCell (T.vLane v)) c && Local.seqN (v + 1) (locsOk.locsFrom T cs)) && k (v + (cs.length + 1)))
+    rw [nextN_eq, locsIn_eq T k cs, Local.seqN_eq, show v + (cs.length + 1) = v + 1 + cs.length by omega]
+    cases Nat.beq (vCell (T.vLane v)) c <;> rfl
+
+theorem locsFrom_append (T : Tabs) : ∀ (l l' : List ℕ) (v : ℕ),
+    locsOk.locsFrom T (l ++ l') v = (locsOk.locsFrom T l v && locsOk.locsFrom T l' (v + l.length))
+  | [], l', v => by simp [locsOk.locsFrom]
+  | c :: cs, l', v => by
+    show (Nat.beq (vCell (T.vLane v)) c && Local.seqN (v + 1) (locsOk.locsFrom T (cs ++ l'))) =
+      ((Nat.beq (vCell (T.vLane v)) c && Local.seqN (v + 1) (locsOk.locsFrom T cs)) &&
+        locsOk.locsFrom T l' (v + (cs.length + 1)))
+    rw [Local.seqN_eq, Local.seqN_eq, locsFrom_append T cs l', Bool.and_assoc,
+      show v + 1 + cs.length = v + (cs.length + 1) by omega]
+
+theorem locsW_go (T : Tabs) : ∀ (cells : List (List ℕ)) (v : ℕ),
+    List.rec (motive := fun _ ↦ ℕ → Bool) (fun v ↦ Nat.beq v T.nv) (fun w _ r v ↦ locsIn T w r v) cells v =
+      (locsOk.locsFrom T cells.flatten v && Nat.beq (v + cells.flatten.length) T.nv)
+  | [], v => by simp [locsOk.locsFrom]
+  | w :: ws, v => by
+    show locsIn T w _ v = _
+    rw [locsIn_eq, locsW_go T ws, List.flatten_cons, locsFrom_append, List.length_append, Bool.and_assoc,
+      Nat.add_assoc]
+
+theorem locsW_spec {T : Tabs} {cells : List (List ℕ)} (h : locsW T cells = true) :
+    locsOk T cells.flatten = true ∧ T.nv = cells.flatten.length := by
+  have h' := (locsW_go T cells 0).symm.trans h
+  simp only [Bool.and_eq_true, Nat.zero_add] at h'
+  exact ⟨h'.1, (Nat.eq_of_beq_eq_true h'.2).symm⟩
 
 /-- No value in the cells `cs` (their owner lanes empty). -/
 noncomputable def freeOk (T : Tabs) (cs : List ℕ) : Bool :=
@@ -830,7 +886,7 @@ theorem segArity_def (ss : List Stmt) (m n : ℕ) :
 /-- The once-per-function parts of the check. -/
 noncomputable def staticL (cf : Core.Fn) (C : Cert) (P : Plumb) (fs : ℕ) (main : Bool) (mc : ℕ) (T : Tabs) : Bool :=
   listsOk P fs && apartOkL C P main mc && freeOk T (siteCells P) && freeOk T (P.arms.map fun a ↦ a.2.1) &&
-  statOk T P.stat && tmpsOk T P.tmps && locsOk T C.locs && Nat.beq T.nv C.locs.length &&
+  statOk T P.stat && tmpsOk T P.tmps && locsW T C.cells &&
   allR (fun v ↦ Nat.blt (vCell (T.vLane v.idx)) fs) cf.params
 
 /-- The walk of the parameters and the body. -/
