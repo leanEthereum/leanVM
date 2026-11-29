@@ -19,8 +19,8 @@ mutual structure of `emitL`, `emitS` and `emitArms`, each `match` split on both 
 
 A generator checks a long function as a chain of windows (`Wins`): blocks of top-level statements
 run by the plain fold `emitF` (`emitL` without its block-end tests: no chained `match` or tail
-call pending, the block's frame addresses written; so a window may cut inside a chain), each from the previous window's state with its
-output emptied, its output checked against its piece of the code (`lockstep`). The intermediate
+call pending, the block's frame addresses written; so a window may cut inside a chain), each
+from the previous window's state with its output emptied, its output checked against its piece of the code (`lockstep`). The intermediate
 states are kernel-computed literals. `emitOk_of_wins` gives the function's `emitOk` and its jump
 table obligations from the windows, the block-end tests holding at the last state.
 -/
@@ -170,7 +170,7 @@ local macro_rules
     rw [plumb1_shift, plumbs_shift X ps]
 
 theorem pop_shift (st : St) : pop (shift o st) = ((pop st).1, shift o (pop st).2) := by
-  rcases st with ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, _, _, _, _, _⟩ <;> rfl
+  cases st with | mk _ _ sites => cases sites <;> rfl
 
 @[local simp] theorem emitKeccak_shift (ins outs : List ℕ) (iO oO : Bool) (st : St) :
     emitKeccak ins outs iO oO (shift o st) = shift o (emitKeccak ins outs iO oO st) := by
@@ -241,6 +241,10 @@ theorem pop_shift (st : St) : pop (shift o st) = ((pop st).1, shift o (pop st).2
 @[local simp] theorem nest_shift (outer st : St) : nest outer (shift o st) = shift o (nest outer st) := rfl
 @[local simp] theorem nest_shift' (o' : List EInstr) (outer st : St) : nest (shift o' outer) st = nest outer st := rfl
 
+@[local simp] theorem plumbsS_shift (X : Ctx) (ps : List Plumb) (st : St) :
+    plumbsS X ps (shift o st) = shift o (plumbsS X ps st) := by
+  simp [plumbsS]
+
 @[local simp] theorem chainOk_shift (s : Core.Stmt) (st : St) : chainOk s (shift o st) = shift o (chainOk s st) := by
   unfold chainOk; split <;> simp
 
@@ -268,9 +272,10 @@ theorem emitS_shift (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) :
     simp only [emitS, pop_shift]
     generalize pop st = p
     rcases p with ⟨s, st0⟩
-    simp only [plumbs_shift]
-    generalize plumbs X s.pre st0 = st1
-    rcases st1 with ⟨pc, out, sites, sc, tbl, may, must, bad, ch, tl, fa, fo⟩
+    simp only [plumbsS_shift]
+    generalize plumbsS X s.pre st0 = st1
+    simp only [shift_chain]
+    generalize st1.chain = ch
     cases Nat.beq (Nat.land s.form 2) 2
     · simp only [Bool.cond_false]
       generalize s.cells = cells
@@ -356,7 +361,7 @@ theorem Wins.run {X : Ctx} {loc : Trie ℕ} {fs np : ℕ} {ws : List (List Core.
   induction h with
   | nil st =>
     refine ⟨[], ?_, rfl⟩
-    rcases st with ⟨_, _, _, _, _, _, _, _, _, _, _, _⟩
+    cases st
     subst h0
     rfl
   | cons ss c st r fin ws cs hr hl _ ih =>
