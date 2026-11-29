@@ -113,14 +113,13 @@ variable {cx : MCx} {st st1 st2 : MSt} {as : List Atom} {fl : Bool}
 
 theorem nil (st : MSt) : Pass cx st st [] false where
   eq := by
-    obtain ⟨S, H, ones, aS, aH, aO, hq, cur, bq, res, cq, sets⟩ := st
+    obtain ⟨S, H, ones, aS, aH, aO, hq, cur, bq, res, cq⟩ := st
     cases cur <;> simp
   done := by intro x hx; cases h : st.cur <;> simp_all
 
 theorem S (h : Pass cx st st1 as fl) : st1.S = st.S := by rw [h.eq]
 theorem H (h : Pass cx st st1 as fl) : st1.H = st.H := by rw [h.eq]
 theorem ones (h : Pass cx st st1 as fl) : st1.ones = st.ones := by rw [h.eq]
-theorem sets (h : Pass cx st st1 as fl) : st1.sets = st.sets := by rw [h.eq]
 theorem bq (h : Pass cx st st1 as fl) : st1.bq = st.bq := by rw [h.eq]
 theorem res (h : Pass cx st st1 as fl) : st1.res = st.res := by rw [h.eq]
 theorem hq (h : Pass cx st st1 as fl) : st1.hq = st.hq ++ as.flatMap qOf := by rw [h.eq]

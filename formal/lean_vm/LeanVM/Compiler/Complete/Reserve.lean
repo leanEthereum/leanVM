@@ -175,6 +175,22 @@ theorem kidsValid_getP {P : Core.Program} {rd : Reader} {σ : Val} :
           simpa [ht] using hk
       | succ i => exact kidsValid_getP h i c k (by simpa using hc) (by simpa using hkk) ht
 
+/-- The values a `HeapBuf` hint of a path names are an event's of the path. -/
+theorem uses_of_bufHints {es : List Ev} {ch : Core.Hint} (h : ch ∈ bufHints es) :
+    ∃ e ∈ es, ∀ v ∈ hintUses ch, v ∈ e.uses := by
+  obtain ⟨e, he, hf⟩ := List.mem_filterMap.mp h
+  refine ⟨e, he, fun v hv => ?_⟩
+  rcases e with a | c | ⟨f, args, rets⟩ | ⟨f, args⟩
+  · cases a with
+    | hint h' =>
+        simp only at hf
+        split at hf
+        · cases hf
+          simpa [Ev.uses, atomUses] using hv
+        · cases hf
+    | _ => simp at hf
+  all_goals simp at hf
+
 /-- **C. The reservations.** -/
 theorem reserve_stmt : ReserveStmt := by
   intro κ₀ W hc hdr rd T _ h h28 I hI f σ bufs kids ht tf htf hname pf _ es vs hw
@@ -187,7 +203,7 @@ theorem reserve_stmt : ReserveStmt := by
     · exact hg
     · rw [ht] at hp; cases hp
   rw [ht] at hv
-  obtain ⟨fn, hf, -, es', vs', hw', -, -, hkv⟩ := hv
+  obtain ⟨fn, hf, -, es', vs', hw', -, hhold, hkv⟩ := hv
   obtain ⟨tf', htf', rfl, hname'⟩ := core_find hf
   obtain rfl : tf' = tf := eq_of_name (nodup_of_checked hc) htf' htf (hname'.trans hname.symm)
   rw [hw] at hw'
@@ -223,7 +239,7 @@ theorem reserve_stmt : ReserveStmt := by
     simp only at hz
     have hnU : n + sz ≤ 2 ^ logMem (T.total W.fsB) := by omega
     have hbuf := isHeapBufB_of_mem (List.mem_of_getElem? hk)
-    rcases bufForB_cases hfor with hfor' | ⟨d, s, c, e, m, rfl, rfl, hc, he, hm', hpw⟩
+    rcases bufForB_cases hfor with hfor' | ⟨d, s, c, e, rfl, rfl, hc, he, hpw⟩
     · clear hfor
       have hfor := hfor'
       clear hfor'
@@ -244,12 +260,12 @@ theorem reserve_stmt : ReserveStmt := by
           rw [hdyn d s rfl] at hs
           exact ⟨⟨hs, by omega⟩, allocV_of hm hnU hU⟩
       | _ => simp [isHeapBufB] at hbuf
-    · -- a dynamic size the hoisting pass folded into the constant `e`: its cell holds `g^e`
+    · -- a dynamic size the hoisting pass folded into the constant `e`: the body makes it `g^e`
       have hm := (huse d (by simp [hintUses]) c (cellP_of_cellIs hc)).trans hdst
-      have hs := huse s (by simp [hintUses]) m (by simp [cellP, hm'])
-      have hpe : LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + m) = ofK (g ^ e) := by
-        simpa [powAt] using hpw
-      rw [hpe, hdyn d s rfl] at hs
+      obtain ⟨ev, hev', hvu⟩ := uses_of_bufHints (List.mem_of_getElem? hk)
+      have hs := (constPow_holds hpw hw hhold ⟨ev, hev', hvu s (by simp [hintUses])⟩).symm.trans
+        (hdyn d s rfl)
+      rw [gpowE, gpowK_eq (lt_of_lt_of_le he (by unfold u32Bound u128Bound; norm_num))] at hs
       have he' : e < 2 ^ 64 - 1 := lt_of_lt_of_le he (by unfold u32Bound; norm_num)
       have hsz64 : sz < 2 ^ 64 - 1 := lt_of_le_of_lt
         (le_trans (by omega : sz ≤ 2 ^ logMem (T.total W.fsB)) (Nat.pow_le_pow_right (by norm_num) h28))
@@ -335,3 +351,7 @@ end
 
 end
 end LeanVM.Compiler.Complete
+
+/-- info: 'LeanVM.Compiler.Complete.reserve_stmt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Compiler.Complete.reserve_stmt

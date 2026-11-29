@@ -136,7 +136,7 @@ theorem Ok.kjOk (hX : X.Ok) (hne : 0 < (blockOps X.pf.fn.body 0).length) {q : �
 
 theorem At.fresh {en : List Ev} {nb nc : ℕ} {st : MSt} {a : Track} (hA : X.At en nb nc st a) :
     X.At en nb nc st.fresh a :=
-  ⟨hA.inv.cong rfl rfl hA.inv.hq (grows_refl _) rfl rfl ⟨hA.inv.minv.S, hA.inv.minv.H, hA.inv.minv.ones, hA.inv.minv.sets⟩,
+  ⟨hA.inv.cong rfl rfl hA.inv.hq (grows_refl _) rfl rfl ⟨hA.inv.minv.S, hA.inv.minv.H, hA.inv.minv.ones⟩,
     hA.calls, hA.res⟩
 
 theorem SelExit.mono {ps : List PStmt} {ex ex' : ℕ} (h : X.SelExit ps ex') (he : ex ≤ ex') : X.SelExit ps ex :=

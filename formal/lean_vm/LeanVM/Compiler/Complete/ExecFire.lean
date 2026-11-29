@@ -165,8 +165,8 @@ theorem fire_spec {cx : MCx} {st st2 : MSt} {hs : List LHint} (h : fire cx st hs
       · cases h
     · cases h
 
-theorem pairQ_len {locs : VMap Loc} {sets : NMap (ℕ × ℕ)} : ∀ {bq : List RHint} {cq : List Core.Hint} {q},
-    pairQ locs sets bq cq = some q → bq.length + q.2.length = cq.length + q.1.length
+theorem pairQ_len {locs : VMap Loc} {pk : V → ℕ → Bool} : ∀ {bq : List RHint} {cq : List Core.Hint} {q},
+    pairQ locs pk bq cq = some q → bq.length + q.2.length = cq.length + q.1.length
   | [], _, q, h => by simp [pairQ] at h; subst h; simp
   | _ :: _, [], q, h => by simp [pairQ] at h; subst h; simp
   | rh :: bq, ch :: cq, q, h => by
@@ -181,11 +181,6 @@ theorem pairBufs_eq {cx : MCx} {st st' : MSt} (h : pairBufs cx st = some st') :
   unfold pairBufs at h
   obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨rfl, rfl, rfl, rfl, rfl, pairQ_len hq⟩
-
-theorem pairBufs_sets {cx : MCx} {st st' : MSt} (h : pairBufs cx st = some st') : st'.sets = st.sets := by
-  unfold pairBufs at h
-  obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp h
-  rfl
 
 /-- Two check states with the same queues and atom. -/
 def SameQ (st st' : MSt) : Prop := st'.hq = st.hq ∧ st'.cur = st.cur ∧ st'.bq = st.bq ∧ st'.cq = st.cq
@@ -520,7 +515,7 @@ variable (hX : X.Ok) {a : Track} {qs : List Core.Hint} {en : List Ev} {as : List
   (hok : firedOk X.cx H qs = true)
   (hk : H.countP isCoreHint = qs.length)
   (hpair : ∀ k rh, (IW.bufsOf H)[k]? = some rh →
-    ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ bufForB X.pf.locs (powAt X.M X.fp) ch rh = true)
+    ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ bufForB X.pf.locs (constPow X.tf.core.body) ch rh = true)
   (hnx : IW.bufsOf H ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum)
   (hbits : ∀ ptr nbits, bitsFired X.cx qs ptr nbits = true → cq0.length ≤ bq0.length → ∀ b,
     X.M (X.fp + ptr) = ofK (g ^ b) → b < maxCells → ∀ j < nbits, a.W (b + j))
@@ -836,7 +831,7 @@ theorem Ok.fire_tracked_of (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2
     (hf : fire X.cx st1 H = some st2) (hq2 : st2.hq = [])
     (hop : H.all opHint = true)
     (hpair : ∀ k rh, (IW.bufsOf H)[k]? = some rh →
-      ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ bufForB X.pf.locs (powAt X.M X.fp) ch rh = true)
+      ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ bufForB X.pf.locs (constPow X.tf.core.body) ch rh = true)
     (hnx : IW.bufsOf H ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum) :
     ∃ a2, LeanVM.Prover.Exec.HintsAt X.C X.M X.U X.fp a (H.map X.xh) a2 ∧
       LeanVM.Compiler.Grows a a2 ∧
@@ -859,7 +854,7 @@ theorem Ok.fire_tracked_of (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2
   rw [hfired] at hfold hok
   have hFQ0 : X.FQ a (as.flatMap qOf) en nb nxt (([] : List LHint).countP isCoreHint)
       (IW.bufsOf ([] : List LHint)).length st1 a :=
-    ⟨hI.minv.congr hp.S hp.H hp.ones hp.sets, fun _ h => h, by rw [hI.next]; simp [IW.bufsOf],
+    ⟨hI.minv.congr hp.S hp.H hp.ones, fun _ h => h, by rw [hI.next]; simp [IW.bufsOf],
       fun s => by rw [hI.cur s]; simp,
       fun i hi => absurd hi (by simp), fun i hi => absurd hi (by simp),
       fun k hk => absurd hk (by simp [IW.bufsOf])⟩
@@ -874,7 +869,7 @@ theorem Ok.fire_tracked_of (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2
     have hm : g ∈ as.flatMap qOf := List.mem_flatMap.mpr ⟨.hint g, hg, by simp [qOf, hb]⟩
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
     exact ⟨i, by rw [hk]; exact (List.getElem?_eq_some_iff.mp hi).1, hi⟩
-  refine ⟨a2, hats, hF.grows, hI.extend hX hpfx hd2 hF.grows (hF.minv.congr pS pH pO (by rw [pairBufs_sets hpb]; rfl)) hF.next
+  refine ⟨a2, hats, hF.grows, hI.extend hX hpfx hd2 hF.grows (hF.minv.congr pS pH pO) hF.next
     ?_ ?_ hq2 ?_ ?_ ?_ ?_⟩
   · intro s
     rw [hF.cur s, hk, List.take_length, popsOf_atoms, flatMap_pops_qOf, List.append_assoc]

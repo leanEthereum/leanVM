@@ -325,7 +325,7 @@ def ReserveStmt : Prop :=
     ∀ tf ∈ W.p, tf.core.name = f → ∀ pf, World.PlacedAs W tf pf →
     ∀ es vs, walk σ tf.core.body = .ret es vs →
       (∀ (k : ℕ) (ch : Core.Hint) (rh : RHint) (n sz : ℕ), (bufHints es)[k]? = some ch →
-        bufForB pf.locs (powAt (LeanVM.Prover.Exec.refMem (W.honestB hdr T)) I.fp) ch rh = true →
+        bufForB pf.locs (constPow tf.core.body) ch rh = true →
         (∀ v ∈ hintUses ch, ∀ c, cellP pf.locs v = some c →
           LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + c) = σ v) →
         (∀ d s, ch = .allocDyn d s → σ s = ofK (g ^ sz)) →

@@ -46,13 +46,13 @@ theorem WInv.cong {en : List Ev} {nb nxt : ℕ} {st st' : MSt} {a a' : Track}
   pfx := hI.pfx
   last c h := hI.last c (hcur ▸ h)
 
-theorem pairQ_len {locs : VMap Loc} {sets : NMap (ℕ × ℕ)} : ∀ (x : List RHint) (y : List Core.Hint) {b : List RHint}
-    {c : List Core.Hint}, pairQ locs sets x y = some (b, c) → x.length + c.length = y.length + b.length
+theorem pairQ_len {locs : VMap Loc} {pk : V → ℕ → Bool} : ∀ (x : List RHint) (y : List Core.Hint) {b : List RHint}
+    {c : List Core.Hint}, pairQ locs pk x y = some (b, c) → x.length + c.length = y.length + b.length
   | [], y, b, c, h => by
-      have e : pairQ locs sets [] y = some ([], y) := by cases y <;> simp [pairQ]
+      have e : pairQ locs pk [] y = some ([], y) := by cases y <;> simp [pairQ]
       rw [e] at h; cases h; simp
   | rh :: bq, [], b, c, h => by
-      have e : pairQ locs sets (rh :: bq) [] = some (rh :: bq, []) := by simp [pairQ]
+      have e : pairQ locs pk (rh :: bq) [] = some (rh :: bq, []) := by simp [pairQ]
       rw [e] at h; cases h; simp
   | rh :: bq, ch :: cq, b, c, h => by
       simp only [pairQ] at h
