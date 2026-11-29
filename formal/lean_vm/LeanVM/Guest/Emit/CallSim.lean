@@ -95,6 +95,8 @@ theorem derefsFrom_sim (hE : EnvOk E) (nfp : ℕ) : ∀ (o : ℕ) (cs : List ℕ
       obtain ⟨pc, h⟩ := hall i (by simpa using hi)
       exact ⟨pc, by rw [show o + (i + 1) = o + 1 + i by omega]; simpa using h⟩
 
+theorem keeps_tail (st : Emit.St) (b : Bool) : Keeps st { st with tail := b } := ⟨rfl, rfl, rfl, rfl⟩
+
 /-- **A statement's start**, but a `match`'s: no chain pending, the run there. -/
 theorem chainOk_sim {s : Core.Stmt} (hs : ∀ x arms, s ≠ .match_ x arms) {st fin : Emit.St} {k : ℕ}
     (hS : Sim E st k) (hA : Agrees E fin) (hg : Grows (chainOk s st) fin) :
@@ -115,7 +117,7 @@ theorem chainOk_sim {s : Core.Stmt} (hs : ∀ x arms, s ≠ .match_ x arms) {st 
       have e : chainOk (.ret []) st = { st with tail := false } := need_eq h
       simp only [List.isEmpty_iff] at h
       rw [e]
-      exact ⟨hS.keeps (keeps_withTail st false) rfl, h⟩
+      exact ⟨hS.keeps (keeps_tail st false) rfl, h⟩
     | cons => exact plain rfl
   | _ => exact plain rfl
 
@@ -413,15 +415,19 @@ theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : 
   intro hA
   have hS0 : Sim E st0 k := by have := sim_pop hSc; rw [hp] at this; exact this
   have hc0 : st0.chain = [] := by have := (keeps_pop st').2.2.2; rw [hp] at this; exact this.trans hch
-  generalize hs1 : plumbs E.X s.pre st0 = s1 at hA
+  generalize hs0 : plumbs E.X s.pre st0 = s0 at hA
+  generalize hs1 : need (fasOk s0) 49 s0 = s1 at hA
   generalize hs2 : retCopies (cell0 s) (Nat.add 2 E.np) (cellsOf E.loc vs) s1 = s2 at hA
   generalize hs3 : plumbs E.X s.mid s2 = s3 at hA
   have g3 : Grows s3 (put (.jump (cell0 s) 0 1) (need (holds s3.sc (cell0 s) 1) 82 s3)) :=
     ((Grows.refl s3).need (holds s3.sc (cell0 s) 1) 82).put (.jump (cell0 s) 0 1)
   have g2 : Grows s2 _ := (show Grows s2 s3 by rw [← hs3]; exact grows_plumbs _ _ _).trans g3
   have g1 : Grows s1 _ := (show Grows s1 s2 by rw [← hs2]; exact grows_retCopies _ _ _ _).trans g2
-  obtain ⟨k1, -, hS1, hc1⟩ := sim_plumbs hE s.pre hS0 hc0 hA (by rw [hs1]; exact g1)
-  rw [hs1] at hS1 hc1
+  have g0 : Grows s0 _ := (show Grows s0 s1 by rw [← hs1]; exact grows_need _ _ _).trans g1
+  obtain ⟨k1, -, hS1, hc1⟩ := sim_plumbs hE s.pre hS0 hc0 hA (by rw [hs0]; exact g0)
+  rw [hs0] at hS1 hc1
+  rw [need_eq (need_true hA (by rw [hs1]; exact g1))] at hs1
+  subst hs1
   obtain ⟨k2, -, hS2, hc2, hws⟩ :=
     retCopies_sim hE (cell0 s) (Nat.add 2 E.np) (cellsOf E.loc vs) hS1 hc1 hA (by rw [hs2]; exact g2)
   rw [hs2] at hS2 hc2
@@ -439,6 +445,243 @@ theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : 
   refine hkret s3 (k4 + 1) ⟨hS3, ?_, k4, Nat.lt_succ_self _, _, hr, hs⟩
   rw [map_σ, hws, cellsOf_length]
   rfl
+
+/-! ## Tail calls -/
+
+/-- A frame's cell at `a + b` is the frame `fp·g^a`'s at `b`. -/
+theorem addr_shift (fp : K) (a b : ℕ) : fp * addressOfIndex (a + b) = fp * addressOfIndex a * addressOfIndex b := by
+  rw [mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
+
+theorem isInK_ofK (a : K) : IsInK (ofK a) := by
+  show (ofK a).limb 1 = 0
+  simp
+
+/-- **A tail call's jump**: the frame `fp[nfp] = w` holding this frame's return registers, the
+`JUMP` on `oc` to the entry `en` of a callee at `e`: on a zero condition the run is at the state
+after; otherwise the callee, entered at `w`'s frame with its precondition, returns to this
+frame's caller with its postcondition, with fewer steps. -/
+theorem tailJump_sim (hE : EnvOk E) {st fin : Emit.St} {k : ℕ} {oc en nfp e : ℕ}
+    (hS : Sim E st k) (hch : st.chain = []) (hA : Agrees E fin) (hg : Grows (put (.jump oc en nfp) st) fin)
+    (hen : E.L.read (E.fp * addressOfIndex en) = some (ofK (addressOfIndex e)))
+    {w : Parameters.E} (hw : E.L.read (E.fp * addressOfIndex nfp) = some w)
+    (hregs : retRegs E.L (w.limb 0) = retRegs E.L E.fp)
+    {P Q : K → Prop} (hC : FunSpecLtReached guestProgram E.L E.Kb e P Q) (hP : P (w.limb 0)) :
+    ∃ c k', E.L.read (E.fp * addressOfIndex oc) = some c ∧ IsInK c ∧
+      (c = 0 → Sim E (put (.jump oc en nfp) st) k') ∧
+      (c ≠ 0 → k' < k ∧ Q (w.limb 0) ∧ ∃ r, retRegs E.L E.fp = some r ∧ SafeReached guestProgram E.L k' r) := by
+  have hj := code_jump hS hA hg
+  obtain ⟨k1, c, d, f', rfl, -, hc, hd, hf', hcK, hdK, hfK, hs⟩ := step_jump hE.fetch hj (hS.safe hch)
+  obtain rfl := Option.some.inj (hd.symm.trans hen)
+  obtain rfl := Option.some.inj (hf'.symm.trans hw)
+  have hjs : ∃ pc, ESem E pc (.jump oc en nfp) := ⟨0, c, _, _, hc, hd, hf', hcK, hdK, hfK⟩
+  by_cases hc0 : c = 0
+  · simp only [hc0, ↓reduceIte] at hs
+    exact ⟨c, k1, hc, hcK, fun _ ↦ hS.put_at hch hjs (by have := hS.le; omega) hs, fun h ↦ absurd hc0 h⟩
+  · simp only [hc0, ↓reduceIte, limb_ofK0] at hs
+    obtain ⟨k2, hk2, r, hr, hQ, hs2⟩ := hC _ k1 (by have := hS.le; omega) hP hs
+    rw [hregs] at hr
+    exact ⟨c, k2, hc, hcK, fun h ↦ absurd h hc0, fun _ ↦ ⟨by omega, hQ, r, hr, hs2⟩⟩
+
+theorem storesNext_cons (nfp fs o a : ℕ) (as : List ℕ) (st : Emit.St) : storesNext nfp fs o (a :: as) st =
+    storesNext nfp fs (o + 1) as (bif Nat.beq a (Nat.add fs o) then st else put (.deref nfp o a .cell) st) := by
+  rw [storesNext]
+
+/-- **A loop tail's stores**: each argument stored into the next frame through `nfp`, or its cell
+already the next frame's. -/
+theorem storesNext_sim (hE : EnvOk E) (nfp fs : ℕ) : ∀ (o : ℕ) (as : List ℕ) {st fin : Emit.St} {k : ℕ},
+    Sim E st k → st.chain = [] → Agrees E fin → Grows (storesNext nfp fs o as st) fin →
+    ∃ k', k' ≤ k ∧ Sim E (storesNext nfp fs o as st) k' ∧ (storesNext nfp fs o as st).chain = [] ∧
+      ∀ i (hi : i < as.length), as[i] = fs + (o + i) ∨ ∃ pc, Guest.Holds E.L pc E.fp (.deref nfp (o + i) as[i] .cell)
+  | o, [], st, fin, k, hS, hch, _, _ => ⟨k, le_rfl, hS, hch, fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩
+  | o, a :: as, st, fin, k, hS, hch, hA, hg => by
+    rw [storesNext_cons] at hg ⊢
+    have g1 := (grows_storesNext nfp fs (o + 1) as _).trans hg
+    obtain ⟨k1, hk1, hS1, hc1, h0⟩ : ∃ k1, k1 ≤ k ∧
+        Sim E (bif Nat.beq a (Nat.add fs o) then st else put (.deref nfp o a .cell) st) k1 ∧
+        (bif Nat.beq a (Nat.add fs o) then st else put (.deref nfp o a .cell) st).chain = [] ∧
+        (a = fs + o ∨ ∃ pc, Guest.Holds E.L pc E.fp (.deref nfp o a .cell)) := by
+      cases hb : Nat.beq a (Nat.add fs o)
+      · rw [hb, Bool.cond_false] at g1
+        rw [Bool.cond_false]
+        obtain ⟨k1, rfl, hh, hS1⟩ := sim_put hE rfl hA g1 hS hch
+        exact ⟨k1, by omega, hS1, by rw [put_chain]; exact hch, .inr ⟨_, hh⟩⟩
+      · rw [Bool.cond_true]
+        exact ⟨k, le_rfl, hS, hch, .inl (Nat.eq_of_beq_eq_true hb)⟩
+    obtain ⟨k2, hk2, hS2, hc2, hall⟩ := storesNext_sim hE nfp fs (o + 1) as hS1 hc1 hA hg
+    refine ⟨k2, by omega, hS2, hc2, fun i hi ↦ ?_⟩
+    cases i with
+    | zero => simpa using h0
+    | succ i =>
+      rcases hall i (by simpa using hi) with h | ⟨pc, h⟩
+      · exact .inl (by simp only [List.getElem_cons_succ]; omega)
+      · exact .inr ⟨pc, by rw [show o + (i + 1) = o + 1 + i by omega]; simpa using h⟩
+
+/-- The return registers of a frame whose cells `0`, `1` read as this frame's. -/
+theorem retRegs_copied {κ : ℕ} {L : MemoryImage κ} {fp fp' : K}
+    (h0 : L.read (fp' * addressOfIndex 0) = L.read (fp * addressOfIndex 0))
+    (h1 : L.read (fp' * addressOfIndex 1) = L.read (fp * addressOfIndex 1)) : retRegs L fp' = retRegs L fp := by
+  unfold retRegs
+  rw [h0, h1]
+
+/-- A `DEREF fp[nfp]·g^o ← fp[o]` that held, `fp[nfp] = w`: `w`'s frame's cell `o` reads as this one's. -/
+theorem copy_cell {κ : ℕ} {L : MemoryImage κ} {fp : K} {pc nfp o : ℕ} {w : Parameters.E}
+    (hw : L.read (fp * addressOfIndex nfp) = some w) (h : Guest.Holds L pc fp (.deref nfp o o .cell)) :
+    L.read (w.limb 0 * addressOfIndex o) = L.read (fp * addressOfIndex o) := by
+  obtain ⟨p, v, hp, -, hv, h4⟩ := deref_cell h
+  obtain rfl := Option.some.inj (hp.symm.trans hw)
+  rw [hv, h4]
+
+/-- **A conditional tail call's lowering, run** (`emitCall`, `form` bit `2`): the condition
+`fp[oc]` a word of `K`; zero, the run at the state after; not zero, the callee entered at the
+frame `pv` the call set up returns to this frame's caller with `Q pv`, the arguments' words the
+frame's. -/
+theorem emitCallTail_sim (hE : EnvOk E) {form : ℕ} {f : String} {nfp en oc : ℕ} {args : List ℕ}
+    {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hch : st.chain = []) (hA : Agrees E fin)
+    (hg : Grows (emitCall form f nfp en oc args [] st) fin) (htl : Nat.beq (Nat.land form 2) 2 = true)
+    {P Q : K → Prop} (hC : ∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q)
+    (hP : ∀ pv, CallFrame E nfp args (Nat.beq (Nat.land form 1) 1) pv → P pv) :
+    ∃ c k', E.L.read (E.fp * addressOfIndex oc) = some c ∧ IsInK c ∧
+      (c = 0 → Sim E (emitCall form f nfp en oc args [] st) k') ∧
+      (c ≠ 0 → k' < k ∧ ∃ pv, Q pv ∧ args.map (wd E.L E.fp) = frameWords E.L pv 2 args.length ∧
+        ∃ r, retRegs E.L E.fp = some r ∧ SafeReached guestProgram E.L k' r) := by
+  have hcall : emitCall form f nfp en oc args [] st = put (.jump oc en nfp) (put (.deref nfp 0 0 .cell)
+      (put (.deref nfp 1 1 .cell)
+        (bif Nat.beq (Nat.land form 1) 1 then put (.deref nfp (Nat.add 2 args.length) nfp .cell)
+          (derefsFrom nfp 2 args (freshW nfp (put (.set en (.entry f)) (need (has oc) 51 st))))
+         else derefsFrom nfp 2 args (freshW nfp (put (.set en (.entry f)) (need (has oc) 51 st)))))) := by
+    unfold emitCall; rw [htl]; rfl
+  rw [hcall] at hg ⊢
+  generalize hs5 : (bif Nat.beq (Nat.land form 1) 1 then put (.deref nfp (Nat.add 2 args.length) nfp .cell)
+          (derefsFrom nfp 2 args (freshW nfp (put (.set en (.entry f)) (need (has oc) 51 st))))
+         else derefsFrom nfp 2 args (freshW nfp (put (.set en (.entry f)) (need (has oc) 51 st)))) = s5 at hg
+  generalize hs6 : put (.deref nfp 1 1 .cell) s5 = s6 at hg
+  generalize hs7 : put (.deref nfp 0 0 .cell) s6 = s7 at hg ⊢
+  have g7 : Grows s7 fin := (grows_put _ s7).trans hg
+  have g6 : Grows s6 fin := (grows_put (.deref nfp 0 0 .cell) s6).trans (hs7 ▸ g7)
+  have g5 : Grows s5 fin := (grows_put (.deref nfp 1 1 .cell) s5).trans (hs6 ▸ g6)
+  obtain ⟨k5, e, hk5, he, hen, hS5, hc5, hst, hself⟩ := callHead_sim hE hS hch hA (hs5 ▸ g5)
+  rw [hs5] at hS5 hc5
+  obtain ⟨k6, rfl, h1, hS6⟩ := sim_put hE rfl hA (hs6 ▸ g6) hS5 hc5
+  have hc6 : s6.chain = [] := by rw [← hs6, put_chain]; exact hc5
+  rw [hs6] at hS6
+  obtain ⟨k7, rfl, h0, hS7⟩ := sim_put hE rfl hA (hs7 ▸ g7) hS6 hc6
+  have hc7 : s7.chain = [] := by rw [← hs7, put_chain]; exact hc6
+  rw [hs7] at hS7
+  have h1' : Guest.Holds E.L _ E.fp (.deref nfp 1 1 .cell) := h1
+  have h0' : Guest.Holds E.L _ E.fp (.deref nfp 0 0 .cell) := h0
+  obtain ⟨p, -, hp, hpK, -, -⟩ := deref_cell h1'
+  have hframe : CallFrame E nfp args (Nat.beq (Nat.land form 1) 1) (p.limb 0) := callFrame_of hp hpK hst hself
+  obtain ⟨c, k', hc, hcK, hz, hnz⟩ := tailJump_sim hE hS7 hc7 hA hg hen hp
+    (retRegs_copied (copy_cell hp h0') (copy_cell hp h1')) (hC e he) (hP _ hframe)
+  refine ⟨c, k', hc, hcK, hz, fun hc0 ↦ ?_⟩
+  obtain ⟨hk', hQ, r, hr, hs⟩ := hnz hc0
+  exact ⟨by omega, _, hQ, words_of_reads fun i hi ↦ hframe.stored i hi, r, hr, hs⟩
+
+/-- **A loop tail's lowering, run** (`emitTail`): the next frame `fp·g^fs`, its arguments, frame
+pointer and return registers stored; the condition `fp[oc]` a word of `K`; zero, the run at the
+state after; not zero, the callee entered at the next frame with its precondition (from the frame,
+`CallFrame`) returns to this frame's caller with `Q`, the arguments' words the frame's. -/
+theorem emitTail_sim (hE : EnvOk E) {fs : ℕ} {f : String} {mid : List Plumb}
+    {scale nfp en fpc oc : ℕ} {args : List ℕ} {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hch : st.chain = [])
+    (hA : Agrees E fin) (hg : Grows (emitTail E.X fs f mid scale nfp en fpc oc args st) fin)
+    {P Q : K → Prop} (hC : ∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q)
+    (hP : ∀ pv, CallFrame E nfp args true pv → P pv) :
+    ∃ c k', E.L.read (E.fp * addressOfIndex oc) = some c ∧ IsInK c ∧
+      (c = 0 → Sim E (emitTail E.X fs f mid scale nfp en fpc oc args st) k') ∧
+      (c ≠ 0 → k' < k ∧ ∃ pv, Q pv ∧ args.map (wd E.L E.fp) = frameWords E.L pv 2 args.length ∧
+        ∃ r, retRegs E.L E.fp = some r ∧ SafeReached guestProgram E.L k' r) := by
+  have ht : emitTail E.X fs f mid scale nfp en fpc oc args st = put (.jump oc en nfp)
+      (put (.deref nfp 0 0 .cell) (put (.deref nfp 1 1 .cell)
+        (bif Nat.beq nfp (Nat.add fs (Nat.add 2 args.length)) then
+          storesNext nfp fs 2 args (put (.set en (.entry f)) (plumbs E.X mid (put (.mul fpc scale nfp)
+            (put (.set scale (.gp fs)) (need (fpOk E.X st.sc fpc && has oc) 60 st)))))
+         else put (.deref nfp (Nat.add 2 args.length) nfp .cell) (storesNext nfp fs 2 args (put (.set en (.entry f))
+           (plumbs E.X mid (put (.mul fpc scale nfp) (put (.set scale (.gp fs))
+             (need (fpOk E.X st.sc fpc && has oc) 60 st))))))))) := by
+    unfold emitTail; rfl
+  rw [ht] at hg ⊢
+  generalize hs1 : need (fpOk E.X st.sc fpc && has oc) 60 st = t1 at hg
+  generalize hs2 : put (.set scale (.gp fs)) t1 = t2 at hg
+  generalize hs3 : put (.mul fpc scale nfp) t2 = t3 at hg
+  generalize hs4 : plumbs E.X mid t3 = t4 at hg
+  generalize hs5 : put (.set en (.entry f)) t4 = t5 at hg
+  generalize hs6 : storesNext nfp fs 2 args t5 = t6 at hg
+  generalize hs7 : (bif Nat.beq nfp (Nat.add fs (Nat.add 2 args.length)) then t6
+    else put (.deref nfp (Nat.add 2 args.length) nfp .cell) t6) = t7 at hg
+  generalize hs8 : put (.deref nfp 1 1 .cell) t7 = t8 at hg
+  generalize hs9 : put (.deref nfp 0 0 .cell) t8 = t9 at hg ⊢
+  have g9 : Grows t9 fin := (grows_put _ t9).trans hg
+  have g8 : Grows t8 fin := (grows_put (.deref nfp 0 0 .cell) t8).trans (hs9 ▸ g9)
+  have g7 : Grows t7 fin := (grows_put (.deref nfp 1 1 .cell) t7).trans (hs8 ▸ g8)
+  have g6 : Grows t6 fin := (grows_cond (c := Nat.beq nfp (Nat.add fs (Nat.add 2 args.length))) (Grows.refl t6)
+    (grows_put (.deref nfp (Nat.add 2 args.length) nfp .cell) t6)).trans (hs7 ▸ g7)
+  have g5 : Grows t5 fin := (grows_storesNext nfp fs 2 args t5).trans (hs6 ▸ g6)
+  have g4 : Grows t4 fin := (grows_put (.set en (.entry f)) t4).trans (hs5 ▸ g5)
+  have g3 : Grows t3 fin := (grows_plumbs E.X mid t3).trans (hs4 ▸ g4)
+  have g2 : Grows t2 fin := (grows_put (.mul fpc scale nfp) t2).trans (hs3 ▸ g3)
+  have g1 : Grows t1 fin := (grows_put (.set scale (.gp fs)) t1).trans (hs2 ▸ g2)
+  have hok := need_true hA (hs1 ▸ g1)
+  rw [need_eq hok] at hs1
+  subst hs1
+  simp only [Bool.and_eq_true] at hok
+  have hfpc := hS.scope.fpOk hE hok.1
+  -- the next frame `nfp = fp·g^fs`
+  obtain ⟨k2, rfl, ⟨ws, hsc, hws⟩, hS2⟩ := sim_put hE rfl hA (hs2 ▸ g2) hS hch
+  have hc2 : t2.chain = [] := by rw [← hs2, put_chain]; exact hch
+  rw [hs2] at hS2
+  obtain ⟨k3, rfl, hh3, hS3⟩ := sim_put hE rfl hA (hs3 ▸ g3) hS2 hc2
+  have hc3 : t3.chain = [] := by rw [← hs3, put_chain]; exact hc2
+  rw [hs3] at hS3
+  have hW : E.L.read (E.fp * addressOfIndex nfp) = some (ofK (E.fp * addressOfIndex fs)) := by
+    unfold CellIs at hfpc
+    obtain ⟨vA, vB, hA', hB', hC'⟩ := (hh3 : Guest.Holds E.L _ E.fp (.mul fpc scale nfp))
+    rw [hC', Option.some.inj (hA'.symm.trans hfpc), Option.some.inj (hB'.symm.trans hsc), hws]
+    simp only [Sym.val, gpow_zero', mul_one, ← ofK_mul]
+  obtain ⟨k4, hk4, hS4, hc4⟩ := sim_plumbs hE mid hS3 hc3 hA (hs4 ▸ g4)
+  rw [hs4] at hS4 hc4
+  obtain ⟨k5, rfl, ⟨w5, hen, e, he, rfl⟩, hS5⟩ := sim_put hE rfl hA (hs5 ▸ g5) hS4 hc4
+  have hc5 : t5.chain = [] := by rw [← hs5, put_chain]; exact hc4
+  rw [hs5] at hS5
+  obtain ⟨k6, hk6, hS6, hc6, hst⟩ := storesNext_sim hE nfp fs 2 args hS5 hc5 hA (hs6 ▸ g6)
+  rw [hs6] at hS6 hc6
+  obtain ⟨k7, hk7, hS7, hc7, hself⟩ : ∃ k7, k7 ≤ k6 ∧ Sim E t7 k7 ∧ t7.chain = [] ∧
+      (nfp = fs + (2 + args.length) ∨ ∃ pc, Guest.Holds E.L pc E.fp (.deref nfp (2 + args.length) nfp .cell)) := by
+    cases hb : Nat.beq nfp (Nat.add fs (Nat.add 2 args.length))
+    · rw [hb, Bool.cond_false] at hs7
+      subst hs7
+      obtain ⟨k7, rfl, hh, hS7⟩ := sim_put hE rfl hA g7 hS6 hc6
+      exact ⟨k7, by omega, hS7, by rw [put_chain]; exact hc6, .inr ⟨_, hh⟩⟩
+    · rw [hb, Bool.cond_true] at hs7
+      subst hs7
+      exact ⟨k6, le_rfl, hS6, hc6, .inl (Nat.eq_of_beq_eq_true hb)⟩
+  obtain ⟨k8, rfl, h1, hS8⟩ := sim_put hE rfl hA (hs8 ▸ g8) hS7 hc7
+  have hc8 : t8.chain = [] := by rw [← hs8, put_chain]; exact hc7
+  rw [hs8] at hS8
+  obtain ⟨k9, rfl, h0, hS9⟩ := sim_put hE rfl hA (hs9 ▸ g9) hS8 hc8
+  have hc9 : t9.chain = [] := by rw [← hs9, put_chain]; exact hc8
+  rw [hs9] at hS9
+  have hregs := retRegs_copied (copy_cell hW (h0 : Guest.Holds E.L _ E.fp (.deref nfp 0 0 .cell)))
+    (copy_cell hW (h1 : Guest.Holds E.L _ E.fp (.deref nfp 1 1 .cell)))
+  have hframe : CallFrame E nfp args true (E.fp * addressOfIndex fs) := by
+    refine ⟨⟨_, hW, isInK_ofK _, limb_ofK0 _, fun _ ↦ ?_⟩, fun i hi ↦ ?_⟩
+    · rcases hself with h | ⟨pc, hh⟩
+      · rw [← addr_shift, ← h]; exact hW
+      · obtain ⟨p, v, hp, -, hv, h4⟩ := deref_cell hh
+        obtain rfl := Option.some.inj (hp.symm.trans hW)
+        obtain rfl := Option.some.inj (hv.symm.trans hW)
+        rwa [limb_ofK0] at h4
+    · rcases hst i hi with h | ⟨pc, hh⟩
+      · rw [h, addr_shift]
+      · obtain ⟨p, v, hp, -, hv, h4⟩ := deref_cell hh
+        obtain rfl := Option.some.inj (hp.symm.trans hW)
+        rw [limb_ofK0] at h4
+        rw [hv, h4]
+  have hP' : P ((ofK (E.fp * addressOfIndex fs)).limb 0) := by rw [limb_ofK0]; exact hP _ hframe
+  obtain ⟨c, k', hc, hcK, hz, hnz⟩ := tailJump_sim hE hS9 hc9 hA hg hen hW hregs (hC e he) hP'
+  refine ⟨c, k', hc, hcK, hz, fun hc0 ↦ ?_⟩
+  obtain ⟨hk', hQ, r, hr, hs⟩ := hnz hc0
+  rw [limb_ofK0] at hQ
+  exact ⟨by omega, _, hQ, words_of_reads fun i hi ↦ hframe.stored i hi, r, hr, hs⟩
 
 end
 
