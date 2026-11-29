@@ -23,6 +23,7 @@ public import X86.Pilot.Filled16b
 public import X86.Pilot.Filled32
 public import X86.Pilot.WhirRow8
 public import X86.Pilot.XiFormBase
+public import X86.Pilot.ReaderFill
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -178,6 +179,11 @@ theorem whirRow8 [Host] (h : Host.prog = X86.Code.prog) :
 theorem xiFormBase [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Cpu_xi_form_base.offset) XiFormBase.Pre XiFormBase.Post :=
   XiFormBase.spec (X86.Code.F.Cpu_xi_form_base.placed h)
+
+/-- `isa::bytes::Reader::fill`, little-endian words from a byte reader: its contract at its address in the program. -/
+theorem readerFill [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Fill.offset) ReaderFill.Pre ReaderFill.Post :=
+  ReaderFill.spec (X86.Code.F.Fill.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/

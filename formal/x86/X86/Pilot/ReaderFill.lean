@@ -301,6 +301,127 @@ theorem part2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
     simp only [↓reduceIte, BinOp.apply, X86.Sym.Gf2.low8_replaceLow, show nOf m ≤ lenOf m / 4 by omega]
     rfl
 
+/-- **A turn**: the length test, then the word or the return. -/
+theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
+    (hH : FHead k m i st) : Eventually (step1 Host.exe) (fun st' => Q m st' ∨ FHead k m (i + 1) st') st := by
+  have hlt := hH.lt
+  have hle := hH.le
+  have s0 := hpre.sNw
+  have o0 := hpre.oNw
+  have k0 := hpre.kNw
+  have ask := hpre.sk
+  have aok := hpre.ok
+  unfold NoWrap at s0 o0 k0
+  unfold Apart at ask aok
+  have hl64 : lenOf m < 2 ^ 64 := (word m.dmem (selfOf m + BitVec.ofNat 64 8)).isLt
+  have hmapK : Mapped st.data.dmem (rspOf m) 8 := hpre.kMap.of_kept hH.kept
+  let E := Env.ofMachine st.data [(rspOf m, 8)] (fun _ => 0) 0
+  have hwf : E.WF := Env.wf_of ⟨⟨hmapK, hpre.kNw⟩, trivial⟩ (List.pairwise_singleton _ _)
+  have hm : Match E RT st.data :=
+    match_ofMachine ⟨rfl, trivial⟩ ⟨hH.rsp.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm, trivial⟩ trivial
+      trivial trivial
+  have hok := rT_ok
+  simp only [Bool.and_eq_true, beq_iff_eq, List.all_cons, List.all_nil, Bool.and_true] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hax0, hsp0⟩, hcs0⟩, hm0⟩, hax1, hcx1, hdx1, hsi1, hdi1, h81⟩, h91⟩, hsp1⟩, hcs1⟩, hm1⟩ := hok
+  have hcond : ∀ b : Bool, ((SBool.cmp .ult .W64 (.reg .r8) (.lit 3)).or (SBool.cmp .eq .W64 (.reg .r8) (.lit 3))).eval E =
+      b → (b = true ↔ lenOf m - 4 * i ≤ 3) := by
+    intro b hb
+    simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult] at hb
+    rw [← hb, show (Sym.reg .r8).eval E = _ from hH.r8, show (Sym.lit 3).eval E = BitVec.ofNat 64 3 from rfl]
+    simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq]
+    constructor
+    · rintro (h | h)
+      · simp only [BitVec.toNat_ofNat, Width.bits] at h
+        omega
+      · have := congrArg BitVec.toNat h
+        simp only [BitVec.toNat_ofNat] at this
+        omega
+    · intro h
+      rcases Nat.lt_or_ge (lenOf m - 4 * i) 3 with h' | h'
+      · exact .inl (by simp only [BitVec.toNat_ofNat, Width.bits]; omega)
+      · exact .inr (BitVec.eq_of_toNat_eq (by simp only [BitVec.toNat_ofNat]; omega))
+  refine walk_then hp rT hwf (by walk_ret) hH.pc hm ⟨fun st' ⟨hm', hc, hpc'⟩ => .done _ (.inl ?_),
+    fun st' ⟨hm', hc, hpc'⟩ => ?_, trivial⟩
+  · -- Fewer than four bytes left: the return.
+    have h3 := (hcond _ hc.1).mp rfl
+    have hkO : kOf m = i := by unfold kOf; omega
+    have hd : st'.data.dmem = st.data.dmem := Match.dmem_eq hm' hwf hm0
+    have hret : word st.data.dmem (rspOf m) = word m.dmem (rspOf m) :=
+      hH.frame.word fun j hj h => by rcases h with h | h <;> revert h <;> range_omega
+    obtain ⟨hpcR, hspR⟩ := hm'.ret_frame (r := 0) (sz := 8) rfl hmapK (by decide) hret hsp0 hpc'
+    refine ⟨hpcR, hspR, fun j hj t ht => by rw [hd]; exact hH.done j (by omega) t ht, by rw [hd, hkO]; exact hH.w0,
+      by rw [hd, hkO]; exact hH.w8, ?_, by rw [hd, hkO]; exact hH.frame,
+      fun r hr => (hm'.calleeSaved hcs0 r hr).trans (hH.cs r hr), hd ▸ hH.kept, hm'.df.trans hH.df⟩
+    rw [hm'.regs .rax _ hax0]
+    show low .W8 (BinOp.apply .merge .W8 _ (if (SBool.not (SBool.cmp .ult .W64 (.reg .r8) (.lit 4))).eval E then
+      BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) = _
+    have h4 : (SBool.not (SBool.cmp .ult .W64 (.reg .r8) (.lit 4))).eval E = false := by
+      simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult, Bool.not_eq_false', decide_eq_true_eq]
+      rw [show (Sym.reg .r8).eval E = _ from hH.r8, show (Sym.lit 4).eval E = BitVec.ofNat 64 4 from rfl]
+      simp only [BitVec.toNat_ofNat, Width.bits]
+      omega
+    rw [h4]
+    simp only [Bool.false_eq_true, ↓reduceIte, BinOp.apply, X86.Sym.Gf2.low8_replaceLow,
+      show ¬nOf m ≤ lenOf m / 4 by omega]
+    rfl
+  · -- Four bytes or more: the word.
+    have h3 : ¬lenOf m - 4 * i ≤ 3 := fun h => absurd ((hcond _ hc.1).mpr h) (by decide)
+    have hd : st'.data.dmem = st.data.dmem := Match.dmem_eq hm' hwf hm1
+    exact part2 hp hpre st' ⟨hpc', hlt, by omega, (hm'.regs .rax _ hax1).trans hH.rax, (hm'.regs .rcx _ hcx1).trans hH.rcx,
+      (hm'.regs .rdx _ hdx1).trans hH.rdx, (hm'.regs .rsi _ hsi1).trans hH.rsi, (hm'.regs .rdi _ hdi1).trans hH.rdi,
+      (hm'.regs .r9 _ h91).trans hH.r8, (hm'.regs .rsp _ hsp1).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)),
+      fun r hr => (hm'.calleeSaved hcs1 r hr).trans (hH.cs r hr), hm'.df.trans hH.df,
+      fun j hj t ht => by rw [hd]; exact hH.done j hj t ht, hd ▸ hH.frame, hd ▸ hH.kept⟩
+
+/-- **The contract**: placed anywhere, `fill` reads the reader's next words into the output, as many as it holds. -/
+theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by
+  intro m hpre
+  have hn0 := hpre.n0
+  have o0 := hpre.oNw
+  unfold NoWrap at o0
+  have hn64 : nOf m < 2 ^ 64 := (m.regs.get64 .rdx).isLt
+  let E := Env.ofMachine m [(selfOf m, 16), (rspOf m, 8)] (fun _ => 0) 0
+  have hwf : E.WF := Env.wf_of ⟨⟨hpre.sMap, hpre.sNw⟩, ⟨hpre.kMap, hpre.kNw⟩, trivial⟩ (by simp [E, hpre.sk])
+  have hm : Match E R0 m :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm,
+      ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm, trivial⟩ trivial trivial trivial
+  have hok := rA_ok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hax, hcx⟩, hdx⟩, hsi⟩, hdi⟩, h8⟩, hsp⟩, hcs⟩, hmem⟩ := hok
+  refine walk_then hp rA hwf (by walk_ret) rfl hm ⟨fun st' ⟨hm', _, hpc'⟩ => ?_, trivial⟩
+  have hd : st'.data.dmem = m.dmem := Match.dmem_eq hm' hwf hmem
+  have h0 : FHead k m 0 st' := by
+    refine ⟨hpc', hn0, Nat.zero_le _, ?_, (hm'.regs .rcx _ hcx).trans rfl, ?_, hm'.regs .rsi _ hsi,
+      (hm'.regs .rdi _ hdi).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), ?_,
+      (hm'.regs .rsp _ hsp).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), hm'.calleeSaved hcs, hm'.df,
+      fun j hj => absurd hj (Nat.not_lt_zero j), by rw [hd, Nat.mul_zero, BitVec.add_zero]; rfl, ?_,
+      fun q _ => by rw [hd], hd ▸ Kept.refl _⟩
+    · rw [hm'.regs .rax _ hax]
+      show BinOp.apply .add .W64 (BitVec.ofNat 64 4) (E.load 0 0 8) = _
+      rw [load_eq (r := 0) rfl hpre.sMap (by decide), BitVec.add_zero]
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [BitVec.add_comm]
+      rfl
+    · rw [hm'.regs .rdx _ hdx]
+      show UnOp.apply .neg .W64 (BinOp.apply .shl .W64 (m.regs.get64 .rdx) (BitVec.ofNat 64 2)) = _
+      simp only [UnOp.apply, BinOp.apply, low_W64, ext_W64, show shiftCount .W64 (BitVec.ofNat 64 2) = 2 from rfl]
+      congr 1
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+      rw [show (m.regs.get64 .rdx).toNat = nOf m from rfl]
+      simp only [Width.bits]
+      omega
+    · rw [hm'.regs .r8 _ h8]
+      show E.load 0 8 8 = _
+      rw [load_eq (r := 0) rfl hpre.sMap (by decide), Nat.mul_zero, Nat.sub_zero]
+      exact (BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat]; exact (Nat.mod_eq_of_lt (BitVec.isLt _)).symm))
+    · rw [hd, Nat.mul_zero, Nat.sub_zero]
+      exact (BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat]; exact (Nat.mod_eq_of_lt (BitVec.isLt _)).symm))
+  exact Sym.loop (Q := Q m) (fun n st => ∃ i, n = nOf m - i ∧ FHead k m i st)
+    (fun _ st ⟨i, hn, hH⟩ => Eventually.mono (turn hp hpre st hH) fun st' h =>
+      h.elim .inl fun hH' => .inr ⟨nOf m - (i + 1), by have := hH.lt; omega, i + 1, rfl, hH'⟩)
+    ⟨0, rfl, h0⟩
+
 end
 
 end
