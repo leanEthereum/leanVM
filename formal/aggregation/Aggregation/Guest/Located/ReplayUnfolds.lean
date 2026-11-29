@@ -28,11 +28,11 @@ open LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Extraction LeanVM.Protocol.Halting
 the replay finds for a call is one the run entered the callee at, its precondition holding and its
 cells holding the call's words, so the callee's contract gives its body there. -/
 theorem unfoldsV_replay (hb2 : End.B2SoundL) {input : PublicInput} {t : Execution guestProgram}
-    (hv : ValidExecution guestProgram input t) :
+    (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
     UnfoldsV t.memory.read (RLg t.memory) (replayFrameV t.memory) := by
   obtain ⟨κ, L, T⟩ := t
-  have h16 : minLogMem ≤ κ := hv.1.1
-  have h32 : κ ≤ maxLogMem := hv.1.2.1
+  have h16 : minLogMem ≤ κ := hl.1
+  have h32 : κ ≤ maxLogMem := hl.2
   have hκ : κ < 64 := by unfold maxLogMem at h32; omega
   have hS : ∀ r, stepIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L r = step guestProgram L r :=
     stepIn_powIndex hκ L

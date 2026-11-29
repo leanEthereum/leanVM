@@ -522,7 +522,7 @@ theorem walk_run : run walkProg (walkImage kLout) 4 Registers.initial = some (Re
 
 /-- The public words are in place. -/
 theorem walk_boundary : HoldsPublicInput mulInput walkTrace :=
-  ⟨(by decide : minLogMem ≤ 16), by decide, read_at kLout 0 (cellK 1), read_at kLout 1 (cellK (K.ofBits 2))⟩
+  ⟨read_at kLout 0 (cellK 1), read_at kLout 1 (cellK (K.ofBits 2))⟩
 
 /-- The extended program is a valid execution of the executor's on the same input. -/
 example : ValidExecution walkProg mulInput walkTrace := ⟨walk_boundary, walk_run⟩

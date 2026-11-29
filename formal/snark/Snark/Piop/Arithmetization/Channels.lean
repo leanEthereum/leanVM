@@ -9,6 +9,7 @@ module
 
 public import Snark.Parameters.CleanField
 public import Isa.Semantics.Lemmas
+public import Snark.Statement.Limits
 public import Snark.Piop.Arithmetization.Bytecode
 public import Clean.Circuit.Basic
 public import Clean.Utils.Tactics.ProvableStructDeriving

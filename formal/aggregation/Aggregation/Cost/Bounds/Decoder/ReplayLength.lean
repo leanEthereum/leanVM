@@ -41,13 +41,14 @@ theorem statesIn_length_le {memIdx codeIdx : Std.HashMap UInt64 ℕ} {prog : Lea
       simp only [List.length_cons]
       omega
 
-/-- **The replay's length**: on a valid execution of the guest, at most its steps and one. -/
+/-- **The replay's length**: on a valid execution of the guest within leanVM's limits, at most its
+steps and one. -/
 theorem replayStatesOf_length {input : PublicInput} {t : Execution LeanVM.Guest.guestProgram}
-    (hv : ValidExecution LeanVM.Guest.guestProgram input t) :
+    (hv : ValidExecution LeanVM.Guest.guestProgram input t) (hl : WithinLimits t) :
     (replayStatesOf (powTable t.logMemorySize) (powTable LeanVM.Guest.guestProgram.logSize)
       LeanVM.Guest.guestProgram (memoryVector t.memory)).length ≤ t.stepCount + 1 := by
   obtain ⟨κ, L, T⟩ := t
-  have h32 : κ ≤ maxLogMem := hv.1.2.1
+  have h32 : κ ≤ maxLogMem := hl.2
   have hκ : κ < 64 := by unfold maxLogMem at h32; omega
   have hT : LeanVM.Semantics.run LeanVM.Guest.guestProgram L T ⟨addressOfIndex 0, 1⟩ =
       some (Registers.final LeanVM.Guest.guestProgram) :=

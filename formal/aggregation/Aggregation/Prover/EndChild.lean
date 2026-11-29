@@ -187,9 +187,11 @@ namespace LeanVM
 
 open LeanVM.Prover
 
-/-- Completeness in the experiment with the two calls, for the honest prover with them. -/
+/-- Completeness in the experiment with the two calls, for the honest prover with them; the limits
+are the committed-size cap's (`withinLimits_of_committedSize`), which the proof reads instead. -/
 theorem completenessWithHash_holds : CompletenessWithHash :=
-  completeness_of_spec LeanVM.proverWithHash specOnValid_prove_honest
+  fun prog input t ρ hv _ hs hρ ↦
+    completeness_of_spec LeanVM.proverWithHash specOnValid_prove_honest prog input t ρ hv hs hρ
 
 /-- **Completeness holds** (in the random-permutation model), for the honest prover
 `LeanVM.Prover.prove`: its experiment is the one with the two calls

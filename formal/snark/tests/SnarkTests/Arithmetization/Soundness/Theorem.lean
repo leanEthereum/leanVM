@@ -83,8 +83,8 @@ theorem bad_roundtrip :
     ∃ w : EnsembleWitness (leanIsaEnsemble jumpProg badTrace.logMemorySize),
       SatisfiedBy jumpProg badInput w ∧
         ∃ t, AssignmentRepresents w t ∧ ValidExecution jumpProg badInput t ∧ t.stepCount = 1 := by
-  obtain ⟨w, hs, hr'⟩ := constraintCompleteness badTrace_valid (by decide)
-  obtain ⟨t, hr, hv⟩ := constraintSoundness hs
+  obtain ⟨w, hs, hr'⟩ := constraintCompleteness badTrace_valid ⟨by decide, by decide⟩ (by decide)
+  obtain ⟨t, hr, hv, -⟩ := constraintSoundness hs
   refine ⟨w, hs, t, hr, hv, ?_⟩
   have himg := (assignmentRepresents_image hr).symm.trans (assignmentRepresents_image hr')
   show t.stepCount = badTrace.stepCount

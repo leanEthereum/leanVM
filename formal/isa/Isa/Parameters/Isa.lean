@@ -15,8 +15,8 @@ public import FastFields.FieldWords
 /-!
 # Opcodes and instance caps
 
-The opcodes, their codes and the
-memory and bytecode caps are defined in `Isa.Statement.LeanIsa`; the two table-height caps are here.
+The opcodes, their codes and the bytecode cap are defined in `Isa.Statement.LeanIsa`, the memory caps
+in `Snark.Statement.Limits` (`WithinLimits`); the two table-height caps are here.
 Transcribed at leanVM
 pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, the opcodes checked again at `4af2cddd`:
 
@@ -34,7 +34,7 @@ pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, the opcodes checked again at `4a
 The verifier rejects an announcement outside these caps before any reduction runs
 (`crates/verifier/src/layout.rs`); they are what keeps the total read count below
 `2^64 - 1`, the bound the bus argument needs (specification §6.2). Each cap is a log-2 size, as
-announced, so that `LeanIsaProgram.logSize_le`, `HoldsPublicInput` and `Caps` state the verifier's
+announced, so that `LeanIsaProgram.logSize_le`, `WithinLimits` and `Caps` state the verifier's
 checks by name. The codes are symbolic powers of `g`; the value of `g`
 appears only in `Isa.Parameters.Generator`.
 -/

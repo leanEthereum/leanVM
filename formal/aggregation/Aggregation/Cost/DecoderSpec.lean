@@ -69,16 +69,17 @@ theorem outputWithin_decoderProgram (t : Execution LeanVM.Guest.guestProgram) {b
       (memoryVector t.memory)) hb
 
 /-- **The decoder program's price is within its budget** on every valid execution of the guest
-(`guestWitnessDecoderBudget`, `Aggregation/Statement/LeanVmGuest.lean`): the fact the decoder's specification takes,
-proved by `LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget` (`Cost/Bounds/Guest/Budget.lean`). -/
+within leanVM's limits (`guestWitnessDecoderBudget`, `Aggregation/Statement/LeanVmGuest.lean`): the
+fact the decoder's specification takes, proved by
+`LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget` (`Cost/Bounds/Guest/Budget.lean`). -/
 @[expose] def DecoderPriceWithinBudget : Prop :=
   ∀ input (t : Execution LeanVM.Guest.guestProgram), ValidExecution LeanVM.Guest.guestProgram input t →
-    decoderProgramPrice LeanVM.Guest.guestProgram t ≤ guestWitnessDecoderBudget t
+    WithinLimits t → decoderProgramPrice LeanVM.Guest.guestProgram t ≤ guestWitnessDecoderBudget t
 
 /-- The specification for `memoryDecoder`. -/
 theorem decoderProgram_spec_memoryDecoder (hprice : DecoderPriceWithinBudget) :
     LeanVM.Guest.End.DecoderProgramSpec compiledGuestWitnessDecoder memoryDecoder :=
-  ⟨decoderProgram_size_le, fun input t hv ↦ outputWithin_decoderProgram t (hprice input t hv)⟩
+  ⟨decoderProgram_size_le, fun input t hv hl ↦ outputWithin_decoderProgram t (hprice input t hv hl)⟩
 
 /-- **The decoder program's specification**, its price within the budget given
 (`DecoderPriceWithinBudget`, proved in `Cost/Bounds/Guest/Budget.lean`). -/

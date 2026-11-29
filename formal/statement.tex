@@ -66,6 +66,7 @@ any \lean{Statement/}.
 \item \lean{snark/Snark/Statement/LeanVmVerifier.lean}: the verifier's constants: the WHIR parameters, the security target and the grinding rule, the stacked claims' cap.
 \item \lean{snark/Snark/Statement/Verifier/}: \lean{Multilinear.lean}, \lean{Layout.lean}, \lean{Bus.lean}, \lean{Whir.lean}, \lean{Keccak.lean}, \lean{RingSwitch.lean}: the verifier's arithmetic, layout, sumchecks and bus, WHIR opening, Keccak by GKR and ring switching, each beside its file of \lean{crates/verifier/src}.
 \item \lean{snark/Snark/Statement/Verifier/Lib.lean}: the verifier, the readable reference of \lean{crates/verifier}.
+\item \lean{snark/Snark/Statement/Limits.lean}: the memory sizes the proof system handles, \lean{WithinLimits}.
 \item \lean{snark/Snark/Statement/LeanVm.lean}: statements, \lean{KnowledgeSoundness} and \lean{Completeness}.
 \item \lean{snark/Snark/Statement/CostMachine.lean}: the cost machine, the extractor's encodings, size bound and budget.
 \item \lean{aggregation/Statement/}: \lean{LeanVmGuest.lean}, \lean{LeanVmGuestBatching.lean}: a node's statement, relation and digest, the guest program, the batching's soundness (\lean{BatchingSound}), the decoder; the batching, over any permutation (\lean{batchWith}).
@@ -128,7 +129,7 @@ costs are included in the bounds below.
 
 \section{The zkVM: knowledge soundness and completeness}\label{sec:zkvm}
 
-\paragraph{What a proof claims.} A proof claims that a program $\mathit{prog}$ (leanVM bytecode) runs to completion on a public input $x$. A \emph{valid execution} of $\mathit{prog}$ on $x$ (\lean{ValidExecution}, \lean{isa/Isa/Statement/LeanIsa.lean}) is a memory of $2^\kappa$ words, $2 \le 2^\kappa \le 2^{30}$, holding $x$ in words $0$ and $1$, together with a number of steps that run $\mathit{prog}$ on it from $(\mathit{pc}, \mathit{fp}) = (1, 1)$ to the final state $(g^{N_{\mathit{prog}}-1}, 1)$, where $N_{\mathit{prog}}$ is the bytecode's size: the last bytecode slot, in \texttt{main}'s frame. The machine halts when both registers equal the final state's, checked before each step. This is exactly the state the verifier's state bus checks for.
+\paragraph{What a proof claims.} A proof claims that a program $\mathit{prog}$ (leanVM bytecode) runs to completion on a public input $x$. A \emph{valid execution} of $\mathit{prog}$ on $x$ (\lean{ValidExecution}, \lean{isa/Isa/Statement/LeanIsa.lean}) is a memory of $2^\kappa$ words holding $x$ in words $0$ and $1$, together with a number of steps that run $\mathit{prog}$ on it from $(\mathit{pc}, \mathit{fp}) = (1, 1)$ to the final state $(g^{N_{\mathit{prog}}-1}, 1)$, where $N_{\mathit{prog}}$ is the bytecode's size: the last bytecode slot, in \texttt{main}'s frame. The machine halts when both registers equal the final state's, checked before each step. This is exactly the state the verifier's state bus checks for. The machine runs on a memory of any size; the proof system handles $2 \le 2^\kappa \le 2^{30}$ words (\lean{WithinLimits}, \lean{snark/Snark/Statement/Limits.lean}), the sizes the verifier accepts: knowledge soundness promises an execution within them, and completeness assumes one. The bytecode's cap stays the program's own: the verifier hashes the program into its transcript before it checks the program's size.
 
 \paragraph{Well-formed programs only.} A program (\lean{LeanIsaProgram}) is $2^{k} \le 2^{30}$ typed instructions (\lean{LeanIsaInstruction}), and the verifier reads it as the table of words \lean{bytecodeWords}, sixteen per instruction (\lean{instructionSlots}). Such a table is well formed by construction: slots $0$ to $2$ and every slot the instruction does not use are zero, slot $3$ is one of the six opcodes, the \texttt{DEREF} flags are $(0,0)$, $(1,0)$ or $(0,1)$, never $(1,1)$ (\lean{derefFlags}), the \texttt{KECCAK} layout flags are $0$ or $1$, and its output flags are $(0,0)$, $(1,0)$ or $(1,1)$, one, two or all thirteen cells (\lean{keccakOutputFlags}); operands and immediates are any words. \textbf{The statement assumes this form}: the adversary outputs a typed program, and the Lean verifier does not check it. The Rust verifier rejects any other table (\texttt{Bytecode::new}). For a well-formed program, knowledge soundness needs no further condition.
 
@@ -211,7 +212,8 @@ checks it with Keccak-256 the sponge over $\pi$ and Keccak-f the permutation $\p
 adversary making at most $Q$ queries to $\pi$ and $\pi^{-1}$ on every path,
 \[
 \boxed{\ \Pr\left[\begin{array}{l}\text{the verifier accepts } (\mathit{prog},x,\text{proof}) \text{ and the}\\
-\text{extractor outputs no valid execution of } \mathit{prog} \text{ on } x\end{array}\right]
+\text{extractor outputs no valid execution of } \mathit{prog} \text{ on } x\\
+\text{within leanVM's limits}\end{array}\right]
 \le (Q+2^{14})\cdot 2^{-125} + 5\,(Q+2^{14})^2\cdot 2^{-256}\ }
 \]
 (\lean{LeanVM.knowledgeSoundness_holds}). The bound exceeds $1$ for $Q > 2^{128}$, so no cap on $Q$ is stated. Each call may complete a verifier message, whose
@@ -235,7 +237,7 @@ before the Keccak GKR's $s$ the smallest whose challenge also lies outside $K$, 
 as the challenges the verifier samples. On the test corpus ($17$ programs at $4$ rates) its proofs are byte-identical to
 the Rust prover's, and both verifiers reject every mutation of them.
 
-For every program $\mathit{prog}$, public input $x$ and valid execution of $\mathit{prog}$ on $x$ of committed size at
+For every program $\mathit{prog}$, public input $x$ and valid execution of $\mathit{prog}$ on $x$ within leanVM's limits, of committed size at
 most $2^{30}$ cells, at every inverse rate $2^\rho$ with $1 \le \rho \le 4$, trying $2^{35}$ nonces
 per proof of work (the widest grind within that size is the bus's, $27$ bits),
 \[
@@ -489,7 +491,7 @@ Section~\ref{sec:zkvm}). Except with probability
 the extractor returns a valid execution $t$ of $G$ on $x$. This is the only step with an oracle
 and a probability.
 \item \textbf{Every execution of $G$ proves a statement} (\lean{GuestKnowledgeSoundness}). From
-every valid execution $t$ of $G$ on any public input $x$, the decoder program $D$ outputs, within
+every valid execution $t$ of $G$ within leanVM's limits (\lean{WithinLimits}) on any public input $x$, the decoder program $D$ outputs, within
 its budget, a seed $\sigma'$, a statement $s'$ and a witness $w'$ with
 \[
 \mathrm{dig}_{\sigma'}(s') = x \qquad\text{and}\qquad \mathrm{NodeRel}(B, \sigma', s', w').
@@ -564,7 +566,7 @@ $2^{24}$, $2^{51.42}$ at $\kappa = 28$ and $2^{28}$, $2^{53.42}$ at $\kappa = 30
 $2^{70.25}$ at $\kappa = 30$ and $2^{49}$, and $2^{81.30}$ at $\kappa = 30$ and $2^{60}$ (the price
 there, at counts up to the memory's size: $2^{43.19}$, $2^{47.02}$, $2^{51.02}$, $2^{53.03}$,
 $2^{69.92}$, $2^{80.98}$). The budget prices the witness at the bounds above, not at the run's, so
-with fewer children and claims it is several times the compiled decoder's price. There is no cap on the steps in the budget. A valid execution of $G$ (\lean{ValidExecution})
+with fewer children and claims it is several times the compiled decoder's price. There is no cap on the steps in the budget. A valid execution of $G$ (\lean{ValidExecution}) within leanVM's limits
 has fewer than $2^{49}$ steps: the memory is fixed and every instruction reads a cell at
 $\mathit{fp}\cdot o$ for an offset $o$ fixed by $\mathit{pc}$, so at each $\mathit{pc}$ at most
 $2^\kappa$ values of $\mathit{fp}$ let a step succeed; the run is determined by

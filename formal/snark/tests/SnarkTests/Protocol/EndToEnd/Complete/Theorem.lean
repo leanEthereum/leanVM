@@ -353,7 +353,7 @@ example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {κ : ℕ} {w : Ense
   exists_prove_verify
 
 example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog},
-    ValidExecution prog input t → t.stepCount ≤ 2 ^ maxLogRows →
+    ValidExecution prog input t → LeanVM.WithinLimits t → t.stepCount ≤ 2 ^ maxLogRows →
     ∃ (w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize))
       (s : Sizes), SatisfiedBy prog input w ∧ AssignmentRepresents w t ∧
       Sizes.ofWitness w = some s ∧

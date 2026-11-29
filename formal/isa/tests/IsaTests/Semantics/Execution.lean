@@ -132,7 +132,7 @@ theorem mul_run : run mulProg mulImage 3 Registers.initial = some (Registers.fin
 /-- The two public words are in place, whatever the program and the step count. -/
 theorem mulImage_boundary {prog : LeanIsaProgram} (steps : ℕ) :
     HoldsPublicInput mulInput (⟨16, mulImage, steps⟩ : Execution prog) := by
-  refine ⟨(by decide : minLogMem ≤ 16), (by decide : 16 ≤ maxLogMem), ?_, ?_⟩
+  refine ⟨?_, ?_⟩
   · show mulImage.read (addressOfIndex 0) = some (mulImage ⟨0, by decide⟩)
     exact read_lit mulImage 0
   · show mulImage.read (addressOfIndex 1) = some (mulImage ⟨1, by decide⟩)
@@ -675,7 +675,7 @@ theorem jumpLast_run : run jumpLast finalImage 5 Registers.initial = some (Regis
 
 /-- **`halts_in_the_final_state` is a valid execution.** -/
 theorem jumpLast_valid : ValidExecution jumpLast finalInput ⟨16, finalImage, 5⟩ := by
-  refine ⟨⟨(by decide : minLogMem ≤ 16), (by decide : 16 ≤ maxLogMem), ?_, ?_⟩, jumpLast_run⟩
+  refine ⟨⟨?_, ?_⟩, jumpLast_run⟩
   · show finalImage.read (addressOfIndex 0) = some (finalImage ⟨0, by decide⟩)
     exact read_lit finalImage 0
   · show finalImage.read (addressOfIndex 1) = some (finalImage ⟨1, by decide⟩)

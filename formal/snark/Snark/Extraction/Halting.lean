@@ -182,7 +182,7 @@ theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
     haltingRunC prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _)))
         (stepCap (verifierLayout prog s)) =
       haltingRun prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _))) := by
-  obtain ⟨t, hrep, hv⟩ := execution_of_extracted hs h
+  obtain ⟨t, hrep, hv, -⟩ := execution_of_extracted hs h
   have hsteps : t.stepCount ≤ stepCap (verifierLayout prog s) :=
     (steps_le_rows hrep hv.2).trans (rows_le_stepCap s q hs.logMem_lt hs.rows_le_size)
   obtain ⟨t', ht', hst'⟩ := haltingRun_of_represents hrep hv.2
@@ -197,17 +197,17 @@ theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
   omega
 
 /-- **A stack satisfying the leanISA relation at admissible sizes has a valid execution**, the one
-`candidateExecution` returns. -/
+`candidateExecution` returns, within leanVM's limits. -/
 theorem candidateExecution_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
     (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
     ∃ t, candidateExecution prog input (verifierLayout prog s) (q.values : Vector K (2 ^ _)) =
-        some t ∧ ValidExecution prog input t := by
-  obtain ⟨t, hrep, hv⟩ := execution_of_extracted hs h
-  obtain ⟨t', ht', hv'⟩ := Sound.haltingRun_valid hrep hv
+        some t ∧ ValidExecution prog input t ∧ WithinLimits t := by
+  obtain ⟨t, hrep, hv, hl⟩ := execution_of_extracted hs h
+  obtain ⟨t', ht', hv', hl'⟩ := Sound.haltingRun_valid hrep hv hl
   rw [Sound.haltingRun_imageOf s hs.2.1 q] at ht'
-  refine ⟨t', ?_, hv'⟩
+  refine ⟨t', ?_, hv', hl'⟩
   rw [candidateExecution_eq, haltingRunC_eq_of_extracted hs h, ht']
-  exact Option.filter_eq_some_iff.mpr ⟨rfl, (boundaryOK_iff input t').mpr hv'.1⟩
+  exact Option.filter_eq_some_iff.mpr ⟨rfl, (boundaryOK_iff input t').mpr ⟨hv'.1, hl'⟩⟩
 
 end Extracted
 

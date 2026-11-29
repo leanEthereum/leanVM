@@ -185,9 +185,9 @@ theorem verifierCompletenessExperiment_eq_withHash (prog : LeanIsaProgram) (inpu
 
 /-- **Completeness, from the two-call experiment.** -/
 theorem completeness_of_withHash (h : CompletenessWithHash) : Completeness := by
-  intro prog input t ρ hv hs hρ
+  intro prog input t ρ hv hl hs hρ
   rw [verifierCompletenessExperiment_eq_withHash]
-  exact h prog input t ρ hv hs hρ
+  exact h prog input t ρ hv hl hs hρ
 
 end LeanVM
 

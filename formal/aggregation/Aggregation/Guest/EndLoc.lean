@@ -74,15 +74,15 @@ theorem mainBodyL_of_safe (hb2 : B2SoundL) {κ : ℕ} {L : MemoryImage κ}
   exact hb2.mainL L h16 h32 hjt k' (fun j ↦ (globSpec hb2 h16 h32 j).lt k')
     ⟨hk', reach_jumpTables hjt⟩
 
-/-- **B2 at `main`, located, for a valid execution**: `main`'s body under its frame's valuation,
-its calls located, and the public input's cells at `g^0`, `g^1`. -/
+/-- **B2 at `main`, located, for a valid execution within the limits**: `main`'s body under its
+frame's valuation, its calls located, and the public input's cells at `g^0`, `g^1`. -/
 theorem mainBodyL_of (hb2 : B2SoundL) {input : PublicInput}
-    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
+    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
     Stmt.HoldsList (Located.RLg t.memory) t.memory.read (valG t.memory 1 (certOf 1)) Data.core0.body
       False (fun rs ↦ rs = []) ∧
     LoadHolds t.memory.read 1 0 (digestHalves (publicInputDigest input)).1 ∧
     LoadHolds t.memory.read 1 1 (digestHalves (publicInputDigest input)).2 :=
-  ⟨mainBodyL_of_safe hb2 hv.1.1 hv.1.2.1 (safe_of_validExecution hv), pub_loads hv⟩
+  ⟨mainBodyL_of_safe hb2 hl.1 hl.2 (safe_of_validExecution hv), pub_loads hv⟩
 
 end
 end LeanVM.Guest.End

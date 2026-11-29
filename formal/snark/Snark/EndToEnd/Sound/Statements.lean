@@ -677,7 +677,8 @@ theorem leanVm_execution (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
     (fun z c hv hb ↦ by
       simp only [leanVmSeeds, nodeAt_stmtHistory] at hv
       obtain ⟨hd, hg⟩ := doomed_of_not_extracted O z.1.1 z.1.2 hv
-        fun ⟨s, q, hx, hs, hM⟩ ↦ hb ⟨s, q, hx, execution_of_extracted hs hM⟩
+        fun ⟨s, q, hx, hs, hM⟩ ↦
+          hb ⟨s, q, hx, (execution_of_extracted hs hM).imp fun _ h ↦ ⟨h.1, h.2.1⟩⟩
       exact ⟨doomed_of_doomedRun O hv hd, not_anyG_of O hv hg⟩)
   rwa [leanVmQueryBound_eq] at h
 

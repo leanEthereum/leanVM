@@ -584,11 +584,12 @@ and its numbers, with the axioms each depends on. Knowledge soundness is locked 
 open LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa LeanVM
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ}
+    (hv : ValidExecution prog input t) (hl : LeanVM.WithinLimits t)
+    (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ}
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
     Pr{let z ← experiment (honestProver prog input t ρ fuel)}[z.1.2 = false] ≤
       completenessError fuel :=
-  completenessRom hv hbudget hρ hfuel
+  completenessRom hv hl hbudget hρ hfuel
 
 example : completenessError (2 ^ 35) ≤ (2 : ENNReal)⁻¹ ^ 257 := completenessError_le
 
@@ -629,7 +630,7 @@ example {A : RandomPermutationAdversary} {Q : ℕ}
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
     Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted = true ∧
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
-        ValidExecution z.program z.input t] ≤
+        ValidExecution z.program z.input t ∧ LeanVM.WithinLimits t] ≤
       (Q + 2 ^ 14 : ENNReal) * (2 : ENNReal)⁻¹ ^ 125 +
         5 * (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 256 :=
   knowledgeSoundness_holds A Q hA

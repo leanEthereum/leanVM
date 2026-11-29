@@ -241,9 +241,10 @@ end Search
 
 /-! ## 4. The boundary and a candidate's execution -/
 
-/-- **The Boolean boundary is `HoldsPublicInput`.** -/
+/-- **The Boolean boundary is `HoldsPublicInput` within the memory bounds.** -/
 theorem boundaryOK_iff {prog : LeanIsaProgram} (input : PublicInput) (t : Execution prog) :
-    boundaryOK input t = true ↔ HoldsPublicInput input t := by
+    boundaryOK input t = true ↔ HoldsPublicInput input t ∧
+      minLogMem ≤ t.logMemorySize ∧ t.logMemorySize ≤ maxLogMem := by
   unfold boundaryOK HoldsPublicInput
   split_ifs with h
   · have hκ : t.logMemorySize < 64 := by have := h.2; unfold maxLogMem at this; omega
@@ -252,9 +253,9 @@ theorem boundaryOK_iff {prog : LeanIsaProgram} (input : PublicInput) (t : Execut
       show addressOfIndex 1 = addressOfIndex ((⟨1, h1⟩ : Fin (2 ^ t.logMemorySize)) : ℕ) from rfl,
       MemoryImage.read_gpow hκ, MemoryImage.read_gpow hκ]
     simp only [Bool.and_eq_true, decide_eq_true_eq, Option.some.injEq]
-    exact ⟨fun h' ↦ ⟨h.1, h.2, h'⟩, fun h' ↦ h'.2.2⟩
+    exact ⟨fun h' ↦ ⟨h', h⟩, fun h' ↦ h'.1⟩
   · simp only [false_iff]
-    exact fun h' ↦ h ⟨h'.1, h'.2.1⟩
+    exact fun h' ↦ h h'.2
 
 /-- A candidate's execution is the capped halting run of its memory image, filtered by the
 boundary. -/

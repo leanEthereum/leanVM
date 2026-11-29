@@ -12,9 +12,11 @@ a decoding. The proofs read a decoding off an execution (`decoder : Execution gu
 `guest_knowledge` for `decode`, which reads it off the memory). Two facts relate them:
 
 * **`DecoderProgramSpec D decoder`**: `D`'s size is within `guestWitnessDecoderSizeBound`, and on
-  every valid execution `D` outputs, within its budget, the encoding of `decoder`'s decoding;
-* **`DecoderExplains decoder`**: on every valid execution, `decoder`'s decoding explains the public
-  input (`ExplainsPublicInput`); for `decode` it is `guest_knowledge` (`decoderExplains_decode`).
+  every valid execution within leanVM's limits `D` outputs, within its budget, the encoding of
+  `decoder`'s decoding;
+* **`DecoderExplains decoder`**: on every valid execution within leanVM's limits, `decoder`'s
+  decoding explains the public input (`ExplainsPublicInput`); for `decode` it is `guest_knowledge`
+  (`decoderExplains_decode`).
 
 From them, **`guestKnowledge_of_spec : GuestKnowledgeSoundness D`**, the decoding `decoder t`.
 For the compiled decoder `LeanVM.Cost.compiledGuestWitnessDecoder` and `decode`, both are proved
@@ -31,20 +33,24 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Cost
 
 /-- **What the guest decoder program must satisfy**, for a decoder of executions
 `decoder`: its size is within `guestWitnessDecoderSizeBound`, and on every valid execution of the guest
-it outputs, within its budget, the encoding of `decoder`'s decoding. -/
+within leanVM's limits it outputs, within its budget, the encoding of `decoder`'s decoding. -/
 structure DecoderProgramSpec (decoderProgram : Cost.MachineProgram) (decoder : Execution guestProgram → SeedStatementAndWitness) :
     Prop where
   /-- The size bound. -/
   size : decoderProgram.size ≤ guestWitnessDecoderSizeBound
-  /-- The program computes `decoder` within its budget on every valid execution. -/
+  /-- The program computes `decoder` within its budget on every valid execution within leanVM's
+  limits. -/
   computes : ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →
+    WithinLimits t →
     outputWithin decoderProgram guestWitnessDecoderSizeBound (guestWitnessDecoderBudget t)
         (encodeGuestWitnessDecoderInput guestProgram t) = some (encodeValue (decoder t))
 
 /-- **The decoder's decodings explain the public input**: on every valid execution of the guest
-on a public input, `decoder`'s decoding explains it (`ExplainsPublicInput`). -/
+on a public input within leanVM's limits, `decoder`'s decoding explains it
+(`ExplainsPublicInput`). -/
 def DecoderExplains (decoder : Execution guestProgram → SeedStatementAndWitness) : Prop :=
-  ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t → ExplainsPublicInput guestProgram input (decoder t)
+  ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t → WithinLimits t →
+    ExplainsPublicInput guestProgram input (decoder t)
 
 /-- `decode`, read off the memory, explains the public input: `guest_knowledge`. -/
 theorem decoderExplains_decode : DecoderExplains fun t ↦ decode t.memory := guest_knowledge
@@ -54,7 +60,7 @@ explaining the input. -/
 theorem guestKnowledge_of_spec {decoderProgram : Cost.MachineProgram}
     {decoder : Execution guestProgram → SeedStatementAndWitness} (h : DecoderProgramSpec decoderProgram decoder)
     (hx : DecoderExplains decoder) : GuestKnowledgeSoundness decoderProgram :=
-  fun input t hv ↦ ⟨decoder t, h.computes input t hv, hx input t hv⟩
+  fun input t hv hl ↦ ⟨decoder t, h.computes input t hv hl, hx input t hv hl⟩
 
 /-- **`GuestKnowledgeSoundness` of a program that computes `decode`**: its spec alone. -/
 theorem guestKnowledge_of_decode {decoderProgram : Cost.MachineProgram}

@@ -68,12 +68,12 @@ theorem completenessError_eq (fuel : ℕ) :
   rw [LeanVM.completenessError, completenessError, hQ]
   rfl
 
-/-- **Completeness in the statement's experiment.** For a valid execution whose committed size
-is at most `2^30`, at an inverse rate `2^ρ` with `1 ≤ ρ ≤ 4`, and a fuel of at most `2^64`
-nonces: the verifier rejects the honest prover's proof with probability at most
+/-- **Completeness in the statement's experiment.** For a valid execution within leanVM's limits
+whose committed size is at most `2^30`, at an inverse rate `2^ρ` with `1 ≤ ρ ≤ 4`, and a fuel of
+at most `2^64` nonces: the verifier rejects the honest prover's proof with probability at most
 `completenessError fuel`. -/
 theorem completeness_le {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ}
+    (hv : ValidExecution prog input t) (hl : WithinLimits t) (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ}
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
     Pr{let z ← LeanVM.experiment (honestProverRom prog input t ρ fuel)}[z.rejected] ≤
       LeanVM.completenessError fuel := by
@@ -81,7 +81,7 @@ theorem completeness_le {prog : LeanIsaProgram} {input : PublicInput} {t : Execu
       verifierComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
         (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) :=
     funext fun π ↦ (verifierComp_leanVm _ _ π).symm
-  have h := romComplete_leanVm hv hbudget hρ hfuel
+  have h := romComplete_leanVm hv hl hbudget hρ hfuel
   rw [← hV, ← completenessError_eq] at h
   have e := prEvent_map (LeanVM.experiment (honestProverRom prog input t ρ fuel))
     (fun z ↦ (z.1, z.2.1)) (fun z ↦ z.1.2 = false)

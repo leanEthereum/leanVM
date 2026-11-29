@@ -48,14 +48,6 @@ def Opcode.busCode : Opcode → K
   | .jump => addressOfIndex 4
   | .keccak => addressOfIndex 5
 
-/-- The least memory log-size, `2^1` cells, the public input's two (`MIN_LOG_MEMORY`,
-`crates/verifier/src/layout.rs`). -/
-def minLogMem : ℕ := 1
-
-/-- The greatest memory log-size, `2^30` cells (`crates/verifier/src/layout.rs`,
-`MAX_LOG_MEMORY`). -/
-def maxLogMem : ℕ := 30
-
 /-- The greatest bytecode log-size, in instructions (`crates/verifier/src/layout.rs`,
 `MAX_LOG_BYTECODE`). -/
 def maxLogBytecode : ℕ := 30
@@ -374,12 +366,10 @@ structure Execution (program : LeanIsaProgram) where
   /-- The number of steps the run takes. -/
   stepCount : ℕ
 
-/-- The memory has between `2^minLogMem` and `2^maxLogMem` words and holds the public input in words
-`0`, `1`. -/
+/-- The memory holds the public input in words `0`, `1`. -/
 def HoldsPublicInput {program : LeanIsaProgram} (input : PublicInput)
     (execution : Execution program) : Prop :=
-  minLogMem ≤ execution.logMemorySize ∧ execution.logMemorySize ≤ maxLogMem ∧
-    execution.memory.read (addressOfIndex 0) = some input.word0 ∧
+  execution.memory.read (addressOfIndex 0) = some input.word0 ∧
     execution.memory.read (addressOfIndex 1) = some input.word1
 
 /-- **A valid execution** of `program` on `input`: the memory holds the public input, and

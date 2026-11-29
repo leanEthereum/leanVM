@@ -47,7 +47,7 @@ input's digest at `g^0` and `g^1`. -/
 theorem pub_loads {input : PublicInput} {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
     LoadHolds t.memory.read 1 0 (digestHalves (publicInputDigest input)).1 ∧
       LoadHolds t.memory.read 1 1 (digestHalves (publicInputDigest input)).2 := by
-  obtain ⟨⟨-, -, h0, h1⟩, -⟩ := hv
+  obtain ⟨⟨h0, h1⟩, -⟩ := hv
   rw [EndToEnd.Complete.digestScalars_publicDigest input]
   exact ⟨loadHolds_one h0, loadHolds_one h1⟩
 

@@ -775,7 +775,7 @@ theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProg
     (hroots : ¬ RootsAnswered (bytecodeWords prog) (publicInputDigest input) π ℓ₀ ℓ)
     {keys : List Bytes} (hkeys : Extraction.MerkleProofs.KeysCover (lookH ℓ₀) keys) :
     ∃ t, extractAS D prog input (lookH ℓ₀) keys (lookF ℓ₀) π = some t ∧
-      ValidExecution prog input t := by
+      ValidExecution prog input t ∧ WithinLimits t := by
   have hℓ₀ : ℓ₀ = ℓ.take ℓ₀.length := List.prefix_iff_eq_take.mp hpre
   have hinj : Extraction.MerkleProofs.AnswersInj (lookH ℓ₀) := by
     rw [hℓ₀]; exact answersInj_lookH (not_fail_take hf _)

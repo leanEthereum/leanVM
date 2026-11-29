@@ -253,7 +253,7 @@ theorem execute_complete_inv {prog : LeanIsaProgram} {input : PublicInput} {adv 
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   have hsz : C.ops.size ≤ 2 ^ 30 := hsize ▸ Nat.pow_le_pow_right (by norm_num) prog.logSize_le
   have hrd := refRd_img hκ img
-  obtain ⟨⟨-, -, h0, h1⟩, hrun⟩ := hval
+  obtain ⟨⟨h0, h1⟩, hrun⟩ := hval
   have hM0 : refMem img 0 = input.word0 := (hrd 0 _ (by norm_num) h0).2
   have hM1 : refMem img 1 = input.word1 := (hrd 1 _ (by norm_num) h1).2
   have hA0 : Agree ⟨#[], #[], #[], #[], max adv.mainFrame 2⟩ (refMem img) :=

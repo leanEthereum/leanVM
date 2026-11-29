@@ -43,7 +43,7 @@ theorem honestExecution_complete_of_childrenOk (G : ExecGaps Ks Km E0 X Pro) (st
     ∃ execution, guestRun honestAdvice statement witness = .ok execution ∧
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) statement)) execution ∧
-      execution.committedSize ≤ 2 ^ 30 :=
+      WithinLimits execution ∧ execution.committedSize ≤ 2 ^ 30 :=
   execute_guest_complete G _ _ _ hrel (GuestLimits.of_limits (hlim.toB hrel) hrel.1) hok
     (budget_of_limits (hlim.toB hrel) hrel.1 hok)
 

@@ -260,11 +260,12 @@ constraint statement and representing it, whose six opcode tables, in the ensemb
 exactly the run's rows. -/
 theorem constraintCompleteness_rows {prog : LeanIsaProgram} {input : PublicInput} {t :
     Execution prog}
-    (h : ValidExecution prog input t) (hrows : ∀ op, t.runRows op ≤ 2 ^ maxLogRows) :
+    (h : ValidExecution prog input t) (hl : WithinLimits t) (hrows : ∀ op, t.runRows op ≤ 2 ^ maxLogRows) :
     ∃ w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize),
       SatisfiedBy prog input w ∧ AssignmentRepresents w t ∧
         ∀ j : Fin 6, (tableAt w ⟨j, by omega⟩).table.length = t.runRows (tableOpcode j) := by
-  obtain ⟨⟨hmin, hcap, hw0, hw1⟩, hrun⟩ := h
+  obtain ⟨⟨hw0, hw1⟩, hrun⟩ := h
+  obtain ⟨hmin, hcap⟩ := hl
   have hS : ∀ sk ∈ t.runSkels, SkelOk prog t.memory sk := by
     intro sk hsk
     rw [runSkels_eq hrun] at hsk
@@ -287,16 +288,17 @@ theorem constraintCompleteness_rows {prog : LeanIsaProgram} {input : PublicInput
     fin_cases j
     exacts [hlen .xor, hlen .mulNative, hlen .setConstant, hlen .deref, hlen .jump, hlen .keccak]
 
-/-- **Constraint completeness**. A valid execution of at most `2^maxLogRows` steps has a witness,
+/-- **Constraint completeness**. A valid execution within leanVM's limits, of at most
+`2^maxLogRows` steps, has a witness,
 at the trace's memory log-size, satisfying the constraint statement and representing it: the rows
 of the run in the six tables, the image as the memory block and the program as the bytecode
 block, with the counts that balance the buses (`constraintCompleteness_rows`, which also gives
 the tables' row counts). -/
 theorem constraintCompleteness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (h : ValidExecution prog input t) (hsteps : t.stepCount ≤ 2 ^ maxLogRows) :
+    (h : ValidExecution prog input t) (hl : WithinLimits t) (hsteps : t.stepCount ≤ 2 ^ maxLogRows) :
     ∃ w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize),
       SatisfiedBy prog input w ∧ AssignmentRepresents w t := by
-  obtain ⟨w, hw, hrep, -⟩ := constraintCompleteness_rows h
+  obtain ⟨w, hw, hrep, -⟩ := constraintCompleteness_rows h hl
     fun op ↦ (t.runRows_le_steps h.2 op).trans hsteps
   exact ⟨w, hw, hrep⟩
 

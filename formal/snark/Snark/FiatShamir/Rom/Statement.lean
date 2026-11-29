@@ -104,10 +104,10 @@ abbrev Extractor : Type :=
 
 /-- **The adversary breaks soundness**: the verifier accepts its statement and proof, and the
 execution extracted from the adversary's answers and the proof is not a valid execution of the
-program on the public input. -/
+program on the public input within leanVM's limits. -/
 def Breaks (extract : Extractor) (z : Outcome) : Prop :=
   z.accepted ∧ ¬ ∃ t, extract z.program z.input z.adversaryCache z.proof = some t ∧
-    ValidExecution z.program z.input t
+    ValidExecution z.program z.input t ∧ WithinLimits t
 
 /-! ## Completeness -/
 
@@ -115,7 +115,7 @@ def Breaks (extract : Extractor) (z : Outcome) : Prop :=
 proof (`none`) enters it as the empty proof, which the verifier rejects. -/
 def CompletenessRom : Prop :=
   ∃ prover : HonestProverWithHash, ∀ (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ),
-    ValidExecution prog input t →
+    ValidExecution prog input t → WithinLimits t →
     t.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 → fuel ≤ 2 ^ 64 →
     Pr{let z ← experiment
         ((fun proof ↦ ((prog, input), proof.getD ⟨[], []⟩)) <$> prover prog input t ρ fuel)}[

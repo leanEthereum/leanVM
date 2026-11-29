@@ -54,16 +54,16 @@ open Air.Flat (Component EnsembleWitness)
 
 /-- **Constraint soundness**. A witness satisfying the
 constraint statement of well-formed bytecode on `input` represents a valid execution of the
-program on `input`: the trace is the image the data names and the run the state channel's balance
-contains, each of whose steps is a row of the witness. -/
+program on `input` within leanVM's limits: the trace is the image the data names and the run the
+state channel's balance contains, each of whose steps is a row of the witness. -/
 theorem constraintSoundness {prog : LeanIsaProgram} {input : PublicInput} {κ : ℕ}
     {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : SatisfiedBy prog input w) :
-    ∃ t, AssignmentRepresents w t ∧ ValidExecution prog input t := by
+    ∃ t, AssignmentRepresents w t ∧ ValidExecution prog input t ∧ WithinLimits t := by
   obtain ⟨f, hf, n, hn, hsteps⟩ := exists_walk h
   let t : Execution prog := ⟨(imageOf w.data).1, (imageOf w.data).2, n⟩
   have hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog) := hn
-  refine ⟨t, ⟨rfl, fun _ _ ↦ rfl, ?_⟩,
-    ⟨h.caps.minLogMem_le, h.caps.le_maxLogMem, h.word0_eq, h.word1_eq⟩, hn⟩
+  refine ⟨t, ⟨rfl, fun _ _ ↦ rfl, ?_⟩, ⟨⟨h.word0_eq, h.word1_eq⟩, hn⟩,
+    h.caps.minLogMem_le, h.caps.le_maxLogMem⟩
   intro k hk
   have hlen : t.regs.length = n + 1 := Execution.regs_length hv
   have e : ∀ j (hj : j < t.regs.length), t.regs[j] = stateAt t j := fun j hj ↦ by

@@ -10,6 +10,7 @@ public import Snark.Piop.LeanIsa.Complete
 public import Snark.EndToEnd.Complete.Claims
 public import Snark.EndToEnd.Front.LayoutInstance
 public import Snark.EndToEnd.Complete.Small
+public import Snark.Facts.Limits
 
 -- LeanVM/Prover/WitnessRun.lean
 section
@@ -174,20 +175,21 @@ theorem checkTrace_iff (input : PublicInput) (t : Execution prog) :
   unfold checkTrace
   by_cases hb : boundaryOK input t = true
   · have hB := (boundaryOK_iff input t).mp hb
-    have hκ : t.logMemorySize < 64 := by have := hB.2.1; unfold maxLogMem at this; omega
+    have hκ : t.logMemorySize < 64 := by have := hB.2.2; unfold maxLogMem at this; omega
     rw [hb, Bool.true_and, runSteps_eq t hκ]
     by_cases hr : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog)
     · rw [ite_eq_left hr]
       simp only [decide_eq_true_eq]
       rw [committedSizeOf_eq t (opCount_traceSteps hr)]
-      exact ⟨fun h ↦ ⟨⟨hB, hr⟩, h⟩, fun h ↦ h.2⟩
+      exact ⟨fun h ↦ ⟨⟨hB.1, hr⟩, h⟩, fun h ↦ h.2⟩
     · rw [ite_eq_right hr]
       simp only [Bool.false_eq_true, false_iff, not_and]
       exact fun hv ↦ absurd hv.2 hr
   · simp only [Bool.not_eq_true] at hb
     rw [hb, Bool.false_and]
     simp only [Bool.false_eq_true, false_iff, not_and]
-    exact fun hv ↦ absurd ((boundaryOK_iff input t).mpr hv.1) (by rw [hb]; simp)
+    exact fun hv hcap ↦ absurd ((boundaryOK_iff input t).mpr
+      ⟨hv.1, withinLimits_of_committedSize hv.1 hcap⟩) (by rw [hb]; simp)
 
 end
 
@@ -768,7 +770,7 @@ def TraceBounds (t : Execution prog) : Prop :=
 /-- A valid execution within the committed-size cap is within `skelWitness`'s bounds. -/
 theorem traceBounds_of (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ 2 ^ 30) :
     TraceBounds t := by
-  refine ⟨hv.1.2.1, fun op ↦ ?_⟩
+  refine ⟨(withinLimits_of_committedSize hv.1 hcap).2, fun op ↦ ?_⟩
   have hcount : ∀ op, t.opcodeCount op = t.runRows op := Execution.count_eq_runRows hv.2
   have hheight : 2 ^ Nat.clog 2 (t.opcodeCount op) ≤ t.committedSize := by
     have : 0 < 2 ^ prog.logSize := Nat.two_pow_pos _
@@ -810,14 +812,14 @@ theorem traceWitness_eq (h : TraceBounds t) :
 noncomputable def traceRows (t : Execution prog) : Rows :=
   rowsOf (powIndex t.logMemorySize) t.memory prog.logSize (traceSteps t).toArray
 
-/-- A valid execution's memory is within `addressIndex?`'s address space. -/
-theorem κ_lt_of_valid (hv : ValidExecution prog input t) : t.logMemorySize < 64 := by
-  have := hv.1.2.1; unfold maxLogMem at this; omega
+/-- A memory within `skelWitness`'s bounds is within `addressIndex?`'s address space. -/
+theorem κ_lt_of_bounds (hb : TraceBounds t) : t.logMemorySize < 64 := by
+  have := hb.1; unfold maxLogMem at this; omega
 
 /-- The pass over a valid run keeps the invariant at the run's skeletons. -/
-theorem rowsInv_trace (hv : ValidExecution prog input t) :
+theorem rowsInv_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) :
     RowsInv t.memory prog.logSize (traceRows t) t.runSkels := by
-  have := rowsInv_rowsOf (κ_lt_of_valid hv) t.memory (traceSteps t) (stepOk_traceSteps hv.2)
+  have := rowsInv_rowsOf (κ_lt_of_bounds hb) t.memory (traceSteps t) (stepOk_traceSteps hv.2)
   rwa [runSkels_eq_steps hv.2] at this
 
 /-- The rows of the opcode tables of `skelWitness`. -/
@@ -836,7 +838,7 @@ theorem tableOf_tableOpcode (j : Fin 6) : opTableIdx (tableOpcode j) = j := by
 theorem tabs_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (j : Fin 6) :
     ((traceRows t).tabs.getD j #[]).toList =
       (tableAt (traceWitness prog input t) ⟨j, by omega⟩).table := by
-  have h := (rowsInv_trace hv).tabs (tableOpcode j)
+  have h := (rowsInv_trace hv hb).tabs (tableOpcode j)
   rw [tableOf_tableOpcode] at h
   rw [h, traceWitness_eq hb, tableAt_skelWitness]
   rfl
@@ -852,9 +854,7 @@ theorem traceWitness_logSize (hb : TraceBounds t) :
 theorem traceWitness_pos (hv : ValidExecution prog input t) (hb : TraceBounds t) :
     0 < (imageOf (traceWitness prog input t).data).1 := by
   rw [traceWitness_logSize hb]
-  have := hv.1.1
-  unfold minLogMem at this
-  omega
+  exact HoldsPublicInput.one_le_logMemorySize hv.1
 
 /-- **The sizes of an execution**: those its specification witness carries (`witnessSizes`); a
 placeholder when it carries none (never, on a valid execution). -/
@@ -885,7 +885,7 @@ theorem rows_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (j : 
 /-- The pass's row counts, as a list, are the sizes'. -/
 theorem rowsList_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) :
     (traceRows t).tabs.toList.map (·.size) = List.ofFn (traceSizes prog input t).rows := by
-  have h6 := (rowsInv_trace hv).tabs_size
+  have h6 := (rowsInv_trace hv hb).tabs_size
   apply List.ext_getElem (by simp [h6])
   intro i h1 h2
   have hi : i < 6 := by simpa [h6] using h1
@@ -1101,7 +1101,7 @@ theorem memColumn_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) 
       (witnessColumn prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))
         (traceWitness prog input t) (memCol k)).toArray := by
   have hlog := traceWitness_logSize (input := input) hb
-  have hI := rowsInv_trace (input := input) hv
+  have hI := rowsInv_trace (input := input) hv hb
   apply Array.ext_getElem?
   intro x
   have hR : (witnessColumn prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))
@@ -1137,7 +1137,7 @@ theorem bfcntColumn_trace (hv : ValidExecution prog input t) (hb : TraceBounds t
     columnAt t.memory (traceRows t) logs mids outs 3 =
       (witnessColumn prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))
         (traceWitness prog input t) bfcntCol).toArray := by
-  have hI := rowsInv_trace (input := input) hv
+  have hI := rowsInv_trace (input := input) hv hb
   rw [columnAt_three]
   apply Array.ext_getElem?
   intro x
@@ -1199,7 +1199,7 @@ theorem cols_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (c : 
     rw [tableLogs, List.getD_eq_getElem?_getD, List.getElem?_ofFn]
     simp [hj]
   generalize tableLogs (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb)) = logs at hl
-  have hI := rowsInv_trace hv
+  have hI := rowsInv_trace hv hb
   rcases c with ⟨⟨j, hj⟩, i⟩
   match j, hj, i with
   | 0, _, i =>
@@ -1600,8 +1600,9 @@ theorem childFor_trace (hv : ValidExecution prog input t)
   have hrows : ∀ op, t.runRows op ≤ 2 ^ maxLogRows := fun op ↦ by
     rw [← hcount]
     exact (Nat.le_pow_clog (by norm_num) _).trans (((hheight op).trans hbudget).trans hcap)
-  obtain ⟨⟨hmin, hκ, hw0, hw1⟩, hrun⟩ := hv
-  have hS := skelOk_runSkels (input := input) ⟨⟨hmin, hκ, hw0, hw1⟩, hrun⟩
+  obtain ⟨⟨hw0, hw1⟩, hrun⟩ := hv
+  obtain ⟨hmin, hκ⟩ := withinLimits_of_committedSize ⟨hw0, hw1⟩ hbudget
+  have hS := skelOk_runSkels (input := input) ⟨⟨hw0, hw1⟩, hrun⟩
   have hw : SatisfiedBy prog input (traceWitness prog input t) := by
     rw [traceWitness_eq hb]
     exact skelWitness_satisfiedBy prog input t.memory _ hmin hκ hS (runSkels_state_perm hrun)
@@ -1612,7 +1613,7 @@ theorem childFor_trace (hv : ValidExecution prog input t)
     intro k hk
     rw [runSkels_eq hrun]
     exact List.mem_map_of_mem (List.mem_range.mpr hk)
-  have hv : ValidExecution prog input t := ⟨⟨hmin, hκ, hw0, hw1⟩, hrun⟩
+  have hv : ValidExecution prog input t := ⟨⟨hw0, hw1⟩, hrun⟩
   have hs0 := ofWitness_traceWitness hv hb
   rw [traceSizes_eq hv hb] at hs0 ⊢
   have hmem : (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb)).logMem = t.logMemorySize :=
@@ -1714,9 +1715,9 @@ theorem witness?_eq (hv : ValidExecution prog input t) (hcap : t.committedSize �
     witness? prog input t =
       some (buildWitness t.memory (traceRows t) (verifierLayout prog (traceSizes prog input t))) := by
   unfold witness?
-  rw [ite_eq_left ((boundaryOK_iff input t).mpr hv.1)]
+  rw [ite_eq_left ((boundaryOK_iff input t).mpr ⟨hv.1, withinLimits_of_committedSize hv.1 hcap⟩)]
   simp only
-  rw [runSteps_eq t (κ_lt_of_valid hv), ite_eq_left hv.2]
+  rw [runSteps_eq t (κ_lt_of_bounds (traceBounds_of hv hcap)), ite_eq_left hv.2]
   simp only
   rw [committedSizeOf_eq t (opCount_traceSteps hv.2), ite_eq_left (show _ ≤ maxCommitted from hcap)]
   exact congrArg (Option.map _) (buildLayout_trace hv hcap)

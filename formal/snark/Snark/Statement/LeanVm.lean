@@ -1,6 +1,7 @@
 module
 
 public import Snark.Statement.Prover.Prove
+public import Snark.Statement.Limits
 public import Common.Statement.RandomPermutation
 public import VCVio.EvalDist.ProbabilityNotation
 
@@ -127,12 +128,13 @@ abbrev StraightLineExtractor : Type :=
 
 /-- **The adversary breaks soundness** for the extractor `extractor`: the verifier accepts its
 statement and proof, and the execution `extractor` extracts from the transcript and the proof is
-not a valid execution of the program on the public input (no execution, `none`, is a break). -/
+not a valid execution of the program on the public input within leanVM's limits (`WithinLimits`; no
+execution, `none`, is a break). -/
 def BreaksKnowledgeSoundness (extractor : StraightLineExtractor) (outcome : ExperimentOutcome) :
     Prop :=
   outcome.accepted ∧ ¬ ∃ execution,
     extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
-      ValidExecution outcome.program outcome.input execution
+      ValidExecution outcome.program outcome.input execution ∧ WithinLimits execution
 
 /-- **Knowledge soundness in the random-permutation model**, for the extractor `extractor`: an
 adversary of at most `Q` queries to `π` and `π⁻¹` (its coins free) breaks soundness with
@@ -163,13 +165,15 @@ noncomputable def completenessExperiment (program : LeanIsaProgram) (input : Pub
     | some proof => leanVmVerifier queryPermutation program input proof
 
 /-- **Completeness in the random-permutation model**: trying `2^35` nonces per proof of work, the
-honest prover's (`LeanVM.Prover.prove`) proof of an execution within the verifier's size cap is
-rejected with probability at most `2^-256`. Within that cap the widest grind is the bus's,
-`busGrindingBits` of a push tree of depth at most `30`, `27` bits, and `2^35 = 2^27 · 2^8` nonces
-miss a `27`-bit proof of work with probability at most `2^-320`. -/
+honest prover's (`LeanVM.Prover.prove`) proof of an execution within leanVM's limits
+(`WithinLimits`) and the verifier's size cap is rejected with probability at most `2^-256`. Within
+that cap the widest grind is the bus's, `busGrindingBits` of a push tree of depth at most `30`, `27`
+bits, and `2^35 = 2^27 · 2^8` nonces miss a `27`-bit proof of work with probability at most
+`2^-320`. -/
 def Completeness : Prop :=
   ∀ (program : LeanIsaProgram) (input : PublicInput) (execution : Execution program) (ρ : ℕ),
-    ValidExecution program input execution → execution.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
+    ValidExecution program input execution → WithinLimits execution →
+    execution.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
     Pr{let v ← completenessExperiment program input execution ρ (2 ^ 35)}[
         v = false] ≤
       (2 : ℝ≥0∞)⁻¹ ^ 256

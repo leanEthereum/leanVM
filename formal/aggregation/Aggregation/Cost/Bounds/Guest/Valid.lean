@@ -48,35 +48,34 @@ structure ValidCounts (D : DiscreteLogTables) (σ : Val) (M : ℕ) : Prop where
   rawS : nRawSD D σ ≤ M
   slots : lxSlotsD D σ + lsSlotsD D σ ≤ M
 
-/-- The decoder's reader of a valid execution's memory is the memory's. -/
-theorem memReader_valid {input : PublicInput} {t : Execution guestProgram}
-    (hv : ValidExecution guestProgram input t) :
+/-- The decoder's reader of a valid execution's memory, within leanVM's limits, is the memory's. -/
+theorem memReader_valid {t : Execution guestProgram} (hl : WithinLimits t) :
     memReader (powTable t.logMemorySize) (memoryVector t.memory) = t.memory.read := by
   have hκ : t.logMemorySize < 64 := by
-    have := hv.1.2.1
+    have := hl.2
     unfold maxLogMem at this
     omega
   rw [memReader_memoryVector, Located.readTable_powTable hκ]
 
-/-- **The decoder's valuation is `main`'s at its frame** (`fp = 1`, `main`'s certificate). -/
-theorem mainVal_valid {input : PublicInput} {t : Execution guestProgram}
-    (hv : ValidExecution guestProgram input t) :
+/-- **The decoder's valuation is `main`'s at its frame** (`fp = 1`, `main`'s certificate), within
+leanVM's limits. -/
+theorem mainVal_valid {t : Execution guestProgram} (hl : WithinLimits t) :
     mainVal (memReader (powTable t.logMemorySize) (memoryVector t.memory)) =
       valG t.memory 1 (certOf 1) := by
-  rw [memReader_valid hv, mainVal_eq]
+  rw [memReader_valid hl, mainVal_eq]
   rfl
 
-/-- **`main`'s facts on a valid execution**, at the decoder's valuation. -/
+/-- **`main`'s facts on a valid execution within leanVM's limits**, at the decoder's valuation. -/
 theorem mainFacts_valid {input : PublicInput} {t : Execution guestProgram}
-    (hv : ValidExecution guestProgram input t) :
+    (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
     MainFacts (Located.RLg t.memory) t.memory.read
       (mainVal (memReader (powTable t.logMemorySize) (memoryVector t.memory))) := by
-  rw [mainVal_valid hv]
-  have hm : Digest.MemOk t.memory.read := ⟨t.logMemorySize, hv.1.1,
-    (by have := hv.1.2.1; unfold maxLogMem at this; omega), t.memory, rfl⟩
-  have hU := unfolds_of_V (Located.unfoldsV_replay (End.b2SoundL End.endPending_proved) hv)
+  rw [mainVal_valid hl]
+  have hm : Digest.MemOk t.memory.read := ⟨t.logMemorySize, hl.1,
+    (by have := hl.2; unfold maxLogMem at this; omega), t.memory, rfl⟩
+  have hU := unfolds_of_V (Located.unfoldsV_replay (End.b2SoundL End.endPending_proved) hv hl)
   refine main_facts hU (Located.rlg_le_rel t.memory) hm exponent_tables_holds (fun args h ↦ ?_)
-    (End.mainBodyL_of (End.b2SoundL End.endPending_proved) hv).1
+    (End.mainBodyL_of (End.b2SoundL End.endPending_proved) hv hl).1
   obtain ⟨fn, σ, hf, hp, hb⟩ := hU _ _ _ h
   rw [find_loop2] at hf
   cases hf
@@ -124,15 +123,15 @@ theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryIma
   · unfold nRawSD; rw [gLogD_tables]; exact hc 5 (by simp)
   · unfold lxSlotsD lsSlotsD; rw [gLogD_tables, hx, hs]; omega
 
-/-- **On a valid execution of the guest, the counts the decoder reads are small**: at its
-valuation `mainVal rd` of `main`'s frame, `rd` the reader of the memory vector (`decTop`'s), in
-the logarithm's tables built. -/
+/-- **On a valid execution of the guest within leanVM's limits, the counts the decoder reads are
+small**: at its valuation `mainVal rd` of `main`'s frame, `rd` the reader of the memory vector
+(`decTop`'s), in the logarithm's tables built. -/
 theorem valid_counts {input : PublicInput} {t : Execution guestProgram}
-    (hv : ValidExecution guestProgram input t) :
+    (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
     ValidCounts discreteLogTables
       (mainVal (memReader (powTable t.logMemorySize) (memoryVector t.memory)))
       (2 ^ t.logMemorySize) :=
-  validCounts_of hv.1.2.1 (mainFacts_valid hv)
+  validCounts_of hl.2 (mainFacts_valid hv hl)
 
 
 /-- A child proof's stream begins with its cursor's words. -/
@@ -147,11 +146,11 @@ theorem cursor_le_stream (T : Fast.WhirTabs) (rd : Reader) (σ : Val) (Vn : Fast
   simp only [Fast.vsPiOfA, Fast.vsPiOfS, Fast.vsPiOfM, Fast.vsPiOfAt, List.length_append, hw]
   omega
 
-/-- **On a valid execution of the guest, each child's cursor length is at most `8192`**: at the
-decoder's reader, valuation and table of entries (`decTop`'s), for every child `c` below the
-count it reads. -/
+/-- **On a valid execution of the guest within leanVM's limits, each child's cursor length is at
+most `8192`**: at the decoder's reader, valuation and table of entries (`decTop`'s), for every
+child `c` below the count it reads. -/
 theorem valid_cursor {input : PublicInput} {t : Execution guestProgram}
-    (hv : ValidExecution guestProgram input t) (c : ℕ)
+    (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) (c : ℕ)
     (hc : c < nKidsD discreteLogTables
       (mainVal (memReader (powTable t.logMemorySize) (memoryVector t.memory)))) :
     let rd := memReader (powTable t.logMemorySize) (memoryVector t.memory)
@@ -161,7 +160,8 @@ theorem valid_cursor {input : PublicInput} {t : Execution guestProgram}
         (memoryVector t.memory)) rd) rd (fn_idx% verify_sub) (subArgsK rd σ c) []
     cursorLength discreteLogTables (fr (.n (val% «verify_sub» "stream"))) (fr (.n (val% «verify_sub» "sumcheck_target~2"))) ≤ 8192 := by
   intro rd σ fr
-  have hk : Node.ExplainsPublicInput guestProgram input (End.decode t.memory) := End.guest_knowledge input t hv
+  have hk : Node.ExplainsPublicInput guestProgram input (End.decode t.memory) :=
+    End.guest_knowledge input t hv hl
   rw [← decTop_eq] at hk
   have hrel := hk.2.2.2.1
   let w := decWitNStaged discreteLogTables Fast.readerTabs σ rd

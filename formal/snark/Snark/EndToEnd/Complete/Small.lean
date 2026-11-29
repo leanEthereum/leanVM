@@ -103,11 +103,11 @@ theorem leanIsaμ_le_of_total_le {prog : LeanIsaProgram} {s : Sizes}
 
 /-! ## The admissible witness -/
 
-/-- **An admissible witness, under the budget.** A valid execution whose committed size is at most
-`2^30` has a witness representing it that satisfies leanISA's constraint system at sizes the
-verifier admits. -/
+/-- **An admissible witness, under the budget.** A valid execution within leanVM's limits whose
+committed size is at most `2^30` has a witness representing it that satisfies leanISA's
+constraint system at sizes the verifier admits. -/
 theorem exists_admissible_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ completeMu) :
+    (hv : ValidExecution prog input t) (hl : WithinLimits t) (hbudget : t.committedSize ≤ 2 ^ completeMu) :
     ∃ (w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize)) (s : Sizes),
       SatisfiedBy prog input w ∧ AssignmentRepresents w t ∧ Sizes.ofWitness w = some s ∧
         s.Admissible prog := by
@@ -126,7 +126,7 @@ theorem exists_admissible_witness {prog : LeanIsaProgram} {input : PublicInput} 
   have hrows : ∀ op, t.runRows op ≤ 2 ^ maxLogRows := fun op ↦ by
     rw [← hcount]
     exact (Nat.le_pow_clog (by norm_num) _).trans (((hheight op).trans hbudget).trans hcap)
-  obtain ⟨w, hw, hrep, hlen⟩ := constraintCompleteness_rows hv hrows
+  obtain ⟨w, hw, hrep, hlen⟩ := constraintCompleteness_rows hv hl hrows
   obtain ⟨s, hs⟩ := sizes_of_satisfiedBy hw
   refine ⟨w, s, hw, hrep, hs, ?_⟩
   obtain ⟨hpos, rfl⟩ := eq_of_ofWitness hs
@@ -149,9 +149,9 @@ theorem exists_admissible_witness {prog : LeanIsaProgram} {input : PublicInput} 
     ring
   refine ⟨?_, ?_, fun j ↦ (hr j).trans_le (by rw [hcount]; exact hrows _), ?_⟩
   · rw [hmem]
-    exact hv.1.1
+    exact hl.1
   · rw [hmem]
-    exact hv.1.2.1
+    exact hl.2
   · exact leanIsaμ_le_of_total_le (htotal ▸ hbudget)
 
 /-! ## The honest proof of an execution -/
@@ -198,13 +198,13 @@ at most `2^30`, at a valid rate, the honest proof exists as soon as every proof-
 verifier program asks for finds a nonce below `fuel`. -/
 theorem honestProofOf_isSome {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ completeMu)
+    (hv : ValidExecution prog input t) (hl : WithinLimits t) (hbudget : t.committedSize ≤ 2 ^ completeMu)
     (hρ : validRate ρ) (H : Bytes → Digest) (F : KeccakState → KeccakState) (fuel : ℕ)
     (hpow : ∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
           some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
     (honestProofOf H F prog input t ρ fuel).isSome := by
-  obtain ⟨w, s, hw, hrep, hs, hadm⟩ := exists_admissible_witness hv hbudget
+  obtain ⟨w, s, hw, hrep, hs, hadm⟩ := exists_admissible_witness hv hl hbudget
   have hex : ∃ w s, HonestFor prog input t ρ w s := ⟨w, s, hρ, hw, hs, hadm, hrep⟩
   unfold honestProofOf
   split_ifs
@@ -215,7 +215,7 @@ at a valid rate: when every proof-of-work search succeeds below `fuel`, the hone
 a proof, and the verifier accepts it, for every hash function and permutation. -/
 theorem complete_of_budget {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ completeMu)
+    (hv : ValidExecution prog input t) (hl : WithinLimits t) (hbudget : t.committedSize ≤ 2 ^ completeMu)
     (hρ : validRate ρ) (H : Bytes → Digest) (F : KeccakState → KeccakState) (fuel : ℕ)
     (hpow : ∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
@@ -223,7 +223,7 @@ theorem complete_of_budget {prog : LeanIsaProgram} {input : PublicInput} {t : Ex
     ∃ proof, honestProofOf H F prog input t ρ fuel = some proof ∧
       verifyWithHash (m := Id) H F (bytecodeWords prog) (publicInputDigest input) proof = true := by
   obtain ⟨proof, h⟩ := Option.isSome_iff_exists.mp
-    (honestProofOf_isSome hv hbudget hρ H F fuel hpow)
+    (honestProofOf_isSome hv hl hbudget hρ H F fuel hpow)
   exact ⟨proof, h, verify_honestProofOf H F h⟩
 
 end

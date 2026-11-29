@@ -268,13 +268,15 @@ theorem run_full (prog : LeanIsaProgram) (sh : Shape prog) :
   rw [e, show 33 * J + 1 = 1 + 33 * (J - 1) + 33 by omega]
   exact h2
 
-/-- **The long valid execution.**  For every program of the shape, a valid execution with more
-than `2^33 = 8 * 2^30` steps. -/
+/-- **The long valid execution.**  For every program of the shape, a valid execution within the
+limits with more than `2^33 = 8 * 2^30` steps. -/
 theorem long_run_valid (prog : LeanIsaProgram) (sh : Shape prog) :
-    ∃ (input : PublicInput) (t : Execution prog), ValidExecution prog input t ∧ 2 ^ 33 < t.stepCount := by
+    ∃ (input : PublicInput) (t : Execution prog), ValidExecution prog input t ∧ LeanVM.WithinLimits t ∧
+      2 ^ 33 < t.stepCount := by
   have hJ : 0 < J := by unfold J; omega
-  refine ⟨⟨![g, 0, g, 0]⟩, ⟨30, img prog.pcFinal, 33 * J + 1⟩, ⟨?_, run_full prog sh⟩, ?_⟩
-  · refine ⟨by show minLogMem ≤ 30; decide, by show 30 ≤ maxLogMem; decide, ?_, ?_⟩
+  refine ⟨⟨![g, 0, g, 0]⟩, ⟨30, img prog.pcFinal, 33 * J + 1⟩, ⟨?_, run_full prog sh⟩,
+    ⟨by show minLogMem ≤ 30; decide, by show 30 ≤ maxLogMem; decide⟩, ?_⟩
+  · refine ⟨?_, ?_⟩
     · show (img prog.pcFinal).read (addressOfIndex 0) = some (E.ofLimbs g 0)
       have hc : img prog.pcFinal ⟨0, by norm_num⟩ = ofK g := img_cell0 prog.pcFinal 0 hJ
       rw [read_img prog.pcFinal 0 (by norm_num), hc, ofK_eq_ofLimbs]
@@ -401,7 +403,7 @@ theorem completeness_fails_on_long_run (prog : LeanIsaProgram) (sh : Shape prog)
     ∃ (input : PublicInput) (t : Execution prog), ValidExecution prog input t ∧
       ¬ ∃ (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble prog κ)),
           SatisfiedBy prog input w ∧ AssignmentRepresents w t := by
-  obtain ⟨input, t, hv, hbig⟩ := long_run_valid prog sh
+  obtain ⟨input, t, hv, -, hbig⟩ := long_run_valid prog sh
   refine ⟨input, t, hv, ?_⟩
   rintro ⟨κ, w, hsat, hrep⟩
   have hle := steps_le_rows hv hsat.caps hrep
@@ -436,7 +438,7 @@ theorem completeness_needs_rows :
       ¬ (∀ op, t.runRows op ≤ 2 ^ maxLogRows) ∧
       ¬ ∃ (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble shapeProg κ)),
           SatisfiedBy shapeProg input w ∧ AssignmentRepresents w t := by
-  obtain ⟨input, t, hv, hbig⟩ := long_run_valid shapeProg shapeProg_shape
+  obtain ⟨input, t, hv, hl, hbig⟩ := long_run_valid shapeProg shapeProg_shape
   have hno : ¬ ∃ (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble shapeProg κ)),
       SatisfiedBy shapeProg input w ∧ AssignmentRepresents w t := by
     rintro ⟨κ, w, hsat, hrep⟩
@@ -444,7 +446,7 @@ theorem completeness_needs_rows :
     norm_num at hle hbig
     omega
   refine ⟨input, t, hv, fun hrows ↦ hno ?_, hno⟩
-  obtain ⟨w, hw, hrep, -⟩ := constraintCompleteness_rows hv hrows
+  obtain ⟨w, hw, hrep, -⟩ := constraintCompleteness_rows hv hl hrows
   exact ⟨_, w, hw, hrep⟩
 
 end LeanVMTests.Arithmetization.Completeness.LongRun
@@ -474,7 +476,7 @@ open LeanVMTests.Arithmetization.Completeness.Fixture
 theorem bad_trace_complete :
     ∃ w : Air.Flat.EnsembleWitness (leanIsaEnsemble jumpProg badTrace.logMemorySize),
       SatisfiedBy jumpProg badInput w ∧ AssignmentRepresents w badTrace :=
-  constraintCompleteness badTrace_valid (by decide)
+  constraintCompleteness badTrace_valid ⟨by decide, by decide⟩ (by decide)
 
 /-- The run has one row, a `JUMP`, and none of any other opcode. -/
 theorem badTrace_runRows (op : Opcode) :
@@ -497,7 +499,7 @@ theorem bad_trace_witness_rows :
     ∃ w : Air.Flat.EnsembleWitness (leanIsaEnsemble jumpProg badTrace.logMemorySize),
       SatisfiedBy jumpProg badInput w ∧ AssignmentRepresents w badTrace ∧
       (tableAt w 0).table.length = 0 ∧ (tableAt w 4).table.length = 1 := by
-  obtain ⟨w, hs, hr, hlen⟩ := constraintCompleteness_rows badTrace_valid
+  obtain ⟨w, hs, hr, hlen⟩ := constraintCompleteness_rows badTrace_valid ⟨by decide, by decide⟩
     fun op ↦ (badTrace_runRows op).trans_le (by split_ifs <;> decide)
   refine ⟨w, hs, hr, ?_, ?_⟩
   · have h := (hlen 0).trans (badTrace_runRows _)

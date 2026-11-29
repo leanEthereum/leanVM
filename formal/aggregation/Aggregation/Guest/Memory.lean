@@ -229,7 +229,7 @@ theorem root_inst : ∃ I ∈ honestInsts P fs H hdr T, I.t = T ∧ I.fp = 0 ∧
   exact ⟨I, by rw [honestInsts, he]; exact List.mem_cons_self, ht, hfp, hh⟩
 
 /-- **The public boundary**: with the public input as `main`'s header, the honest memory holds
-it in words `0`, `1`, and has between `2^16` and `2^32` words. -/
+it in words `0`, `1`. -/
 theorem Honest.publicBoundary {input : PublicInput} {prog : Semantics.LeanIsaProgram}
     (h : Honest P fs H C (input.word0, input.word1) T rd args rets) :
     HoldsPublicInput input
@@ -238,7 +238,7 @@ theorem Honest.publicBoundary {input : PublicInput} {prog : Semantics.LeanIsaPro
     (T := T)
   obtain ⟨h0, h1⟩ := h.read_hdr hI
   rw [hfp, hh, addressOfIndex, pow_zero, one_mul] at h0 h1
-  exact ⟨minLogMem_le_logMem _, h.logMem_le, h0, h1⟩
+  exact ⟨h0, h1⟩
 
 /-- **The callees of an instance**: its `i`-th callee is an instance at its `i`-th callee frame,
 with the header `H I i`. -/

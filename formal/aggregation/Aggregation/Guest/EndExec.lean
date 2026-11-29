@@ -61,10 +61,10 @@ section
 variable {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {X Pro : Ref → St → Prop}
 
 /-- **The executor follows a node's reference run**: on the guest's advice it returns a valid
-execution committing no more cells than the reference. -/
+execution within leanVM's limits, committing no more cells than the reference. -/
 theorem execute_ref (G : ExecGaps Ks Km E0 X Pro) {r : Ref} (hr : r.Ok) :
     ∃ t, execute guestProgram r.input r.adv = .ok t ∧ ValidExecution guestProgram r.input t ∧
-      t.committedSize ≤ 2 ^ 30 := by
+      WithinLimits t ∧ t.committedSize ≤ 2 ^ 30 := by
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hn : r.n ≤ maxSteps := stepCount_le_maxSteps (e := r.exec) hr.valid hr.size
   have hmain : r.adv.mainFrame < maxCells := by
@@ -94,17 +94,20 @@ theorem execute_ref (G : ExecGaps Ks Km E0 X Pro) {r : Ref} (hr : r.Ok) :
         xo := fun s op s1 s' hX hs hon hop e1 hm e ↦ G.keepOp r hr C hC s op s1 s' ⟨hX, hs, hon⟩ hop e1 hm e })
     (fun C hC s op hX hP hs hon hop ↦ G.pro r hr C hC s op ⟨hX, hs, hon⟩ hP hop)
     (fun C m hC hm ↦ G.init r hr C m hC hm) (G.used r hr)
-  exact ⟨t, he, hv, hsz.trans hr.size⟩
+  have hc : t.committedSize ≤ 2 ^ 30 := hsz.trans hr.size
+  exact ⟨t, he, hv, ⟨(execute_sound_size he).2.1, (logMemorySize_le_28 (e := t) hc).trans (by decide)⟩,
+    hc⟩
 
 /-- **The executor is complete on the guest**: for every node meeting `NodeRelation`, within the
 limits, its children acceptable and within the budget, the executor run on the guest's advice
-returns a valid execution of the guest on the statement's digest, of committed size at most
-`2^30`. -/
+returns a valid execution of the guest on the statement's digest, within leanVM's limits and of
+committed size at most `2^30`. -/
 theorem execute_guest_complete (G : ExecGaps Ks Km E0 X Pro) :
     ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
       (Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30 →
       ∃ t, execute guestProgram (publicInputOf (statementDigest seed s)) (honestAdvice seed s w) = .ok t ∧
-        ValidExecution guestProgram (publicInputOf (statementDigest seed s)) t ∧ t.committedSize ≤ 2 ^ 30 := by
+        ValidExecution guestProgram (publicInputOf (statementDigest seed s)) t ∧ WithinLimits t ∧
+        t.committedSize ≤ 2 ^ 30 := by
   intro seed s w hrel hlim hok hbs
   obtain ⟨r, rfl, rfl, rfl, hr⟩ := ref_exists G.mainExact seed s w hrel hlim hok hbs
   exact execute_ref G hr
@@ -136,8 +139,8 @@ theorem aggregate_complete_exec (G : ExecGaps Ks Km E0 X Pro) {seed : Digest} {s
               some <$> LeanVM.Protocol.EndToEnd.Complete.honestComp prog input t ρ fuel)
             guestProgram (publicInputOf (statementDigest seed s)) t ρ fuel}[v = false] ≤
           completenessError fuel + rpmError (completenessPermCalls fuel) := by
-  obtain ⟨t, he, hv, hsz⟩ := execute_guest_complete G seed s w hrel hlim hok hbudget
-  exact ⟨t, he, hv, fun _ _ hρ hfuel ↦ Rpm.completenessRpm hv hsz hρ hfuel⟩
+  obtain ⟨t, he, hv, hl, hsz⟩ := execute_guest_complete G seed s w hrel hlim hok hbudget
+  exact ⟨t, he, hv, fun _ _ hρ hfuel ↦ Rpm.completenessRpm hv hl hsz hρ hfuel⟩
 
 end
 
@@ -160,7 +163,7 @@ def AdviceComplete (advice : Digest → NodeStatement → NodeWitness → Advice
     (∃ execution, guestRun advice statement witness = .ok execution ∧
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) statement)) execution ∧
-      execution.committedSize ≤ 2 ^ 30) ∨
+      WithinLimits execution ∧ execution.committedSize ≤ 2 ^ 30) ∨
     ∃ child ∈ witness.children, Completeness.OpeningsCollide child.proof
 
 end

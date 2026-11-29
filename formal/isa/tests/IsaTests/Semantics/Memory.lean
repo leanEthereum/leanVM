@@ -117,7 +117,7 @@ public section
 /-! ## Addressing -/
 
 /-- `gLog?_spec` applies at the memory cap. -/
-example (a : K) (i : Fin (2 ^ maxLogMem)) : addressIndex? maxLogMem a = some i ↔ a =
+example (a : K) (i : Fin (2 ^ 30)) : addressIndex? 30 a = some i ↔ a =
     addressOfIndex i :=
   gLog?_spec (by decide)
 
@@ -126,7 +126,7 @@ example (a : K) (i : Fin (2 ^ maxLogBytecode)) : addressIndex? maxLogBytecode a 
   gLog?_spec (by decide)
 
 /-- Index `0` is address `1`, at the floor and in a one-cell memory. -/
-example : addressIndex? minLogMem 1 = some 0 := (gLog?_spec (by decide)).mpr (pow_zero g).symm
+example : addressIndex? 1 1 = some 0 := (gLog?_spec (by decide)).mpr (pow_zero g).symm
 example : addressIndex? 0 1 = some 0 := (gLog?_spec (by decide)).mpr (pow_zero g).symm
 
 /-- `g ^ 4000` has index `4000` in a memory of `2^16` cells. -/
@@ -161,11 +161,11 @@ example : image.read (addressOfIndex 16) = none := by
 example : image.read 0 = none := MemoryImage.read_zero image
 
 /-- The read lemmas apply at the floor and at the cap. -/
-example (L : MemoryImage minLogMem) (i : Fin (2 ^ minLogMem)) : L.read (addressOfIndex i) = some
+example (L : MemoryImage 1) (i : Fin (2 ^ 1)) : L.read (addressOfIndex i) = some
     (L i) :=
   MemoryImage.read_gpow (by decide) L i
 
-example (L : MemoryImage maxLogMem) (i : Fin (2 ^ maxLogMem)) : L.read (addressOfIndex i) = some
+example (L : MemoryImage 30) (i : Fin (2 ^ 30)) : L.read (addressOfIndex i) = some
     (L i) :=
   MemoryImage.read_gpow (by decide) L i
 

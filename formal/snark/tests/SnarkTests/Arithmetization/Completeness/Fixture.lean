@@ -214,7 +214,7 @@ theorem bad_run (prog : LeanIsaProgram) (d : K) (hd : prog.pcFinal = d) (hd0 : d
 /-- The image holds the public words at `g^0` and `g^1`. -/
 theorem bad_boundary {prog : LeanIsaProgram} (d : K) (steps : ℕ) :
     HoldsPublicInput badInput (⟨16, badImage d, steps⟩ : Execution prog) := by
-  refine ⟨(by decide : minLogMem ≤ 16), (by decide : 16 ≤ maxLogMem), ?_, ?_⟩
+  refine ⟨?_, ?_⟩
   · rw [read_lit (badImage d) 0]; rfl
   · rw [read_lit (badImage d) 1]; rfl
 

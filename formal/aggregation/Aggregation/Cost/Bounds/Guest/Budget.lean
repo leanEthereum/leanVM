@@ -134,18 +134,19 @@ theorem tableExponent_spec (steps : ℕ) : 2 * (steps + 1) < 2 ^ guestDecoderEnt
 variable (P : MachineProgram)
 
 /-- **On an execution of the guest whose counts are at most `M` (`ValidCounts`) and which is
-otherwise valid, the decoder program's price is within `guestDecoderPriceAt M`.** -/
+otherwise valid and within leanVM's limits, the decoder program's price is within
+`guestDecoderPriceAt M`.** -/
 theorem decoderPrice_le_at (M : ℕ) (hM : M ≤ 2 ^ 34) (input : PublicInput)
     (t : Execution LeanVM.Guest.guestProgram)
-    (hv : ValidExecution LeanVM.Guest.guestProgram input t)
+    (hv : ValidExecution LeanVM.Guest.guestProgram input t) (hl : WithinLimits t)
     (hcv : ValidCounts discreteLogTables (Decoder.mainVal
       (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory))) M) :
     decoderProgramPrice LeanVM.Guest.guestProgram t ≤
       guestDecoderPriceAt M t.logMemorySize LeanVM.Guest.guestProgram.logSize t.stepCount := by
   unfold decoderProgramPrice guestDecoderPriceAt
   have hP := decoderProgram_includes
-  have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
-  have hlen := replayStatesOf_length hv
+  have hκ : t.logMemorySize ≤ 30 := hl.2
+  have hlen := replayStatesOf_length hv hl
   have hc : CountsWithin discreteLogTables (Decoder.mainVal
       (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory)))
       16 M M :=
@@ -236,7 +237,7 @@ theorem decoderPrice_le_at (M : ℕ) (hM : M ≤ 2 ^ 34) (input : PublicInput)
     _ (guestDecoderFramePrice e) hF hFp (4 * guestDecoderFramePrice e) hFp4 125634
     (fun p q ↦ cursorLength_cost compiledGuestWitnessDecoder includes_budget_cursorLength discreteLogTables 122420 hLg
       discreteLogWith_lt p q)
-    hc 8192 (by norm_num) (fun c hck ↦ valid_cursor hv c hck)
+    hc 8192 (by norm_num) (fun c hck ↦ valid_cursor hv hl c hck)
   have hT := decTop_cost compiledGuestWitnessDecoder hP LeanVM.Guest.guestProgram hκ (Decoder.memoryVector t.memory) _ 22021176 _ _
     (preTable_cost compiledGuestWitnessDecoder includes_budget_preTable).le (pcTableT_cost compiledGuestWitnessDecoder includes_budget_pcTableT)
     hE hW hc
@@ -249,17 +250,18 @@ theorem decoderPrice_le_at (M : ℕ) (hM : M ≤ 2 ^ 34) (input : PublicInput)
   rw [Nat.add_mul]
   omega
 
-/-- **On every valid execution of the guest, the decoder program's price is within its exact
-price at its counts' bound** (`guestDecoderPriceAt`, `Cost/Prices.lean`): `decoderPrice_le_at` at
-the bound a valid execution gives (`valid_counts`: the memory's size `2^κ`). -/
+/-- **On every valid execution of the guest within leanVM's limits, the decoder program's price is
+within its exact price at its counts' bound** (`guestDecoderPriceAt`, `Cost/Prices.lean`):
+`decoderPrice_le_at` at the bound a valid execution gives (`valid_counts`: the memory's size
+`2^κ`). -/
 theorem decoderPrice_le_exact (input : PublicInput) (t : Execution LeanVM.Guest.guestProgram)
-    (hv : ValidExecution LeanVM.Guest.guestProgram input t) :
+    (hv : ValidExecution LeanVM.Guest.guestProgram input t) (hl : WithinLimits t) :
     decoderProgramPrice LeanVM.Guest.guestProgram t ≤
       guestDecoderPriceAt (2 ^ t.logMemorySize) t.logMemorySize LeanVM.Guest.guestProgram.logSize
         t.stepCount := by
-  have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
-  exact decoderPrice_le_at _ (Nat.pow_le_pow_right (by norm_num) (by omega)) input t hv
-    (valid_counts hv)
+  have hκ : t.logMemorySize ≤ 30 := hl.2
+  exact decoderPrice_le_at _ (Nat.pow_le_pow_right (by norm_num) (by omega)) input t hv hl
+    (valid_counts hv hl)
 
 /-- The entry table's key exponent is `log₂(steps + 1) + 2`. -/
 theorem keyExponent_eq (steps : ℕ) :
@@ -307,14 +309,15 @@ theorem guestDecoderPriceAt_le_budget_add {M κ steps : ℕ} (hκ : κ ≤ 30) (
       rw [e1, e2]
       omega
 
-/-- **On every valid execution of the guest, the decoder program's price is within its
-budget**: within the exact price at counts below `2^κ` (`decoderPrice_le_exact`), within the
-budget (`guestDecoderPriceAt_le_budget_add` at `M = 2^κ`: `κ ≤ 30` and fewer than `2^128` steps on
-a valid execution, each count's share within the budget's `2^23 + 2^14·log₂(steps + 1)`). -/
-theorem decoderPriceWithinBudget : DecoderPriceWithinBudget := fun input t hv ↦ by
-  have h := decoderPrice_le_exact input t hv
+/-- **On every valid execution of the guest within leanVM's limits, the decoder program's price is
+within its budget**: within the exact price at counts below `2^κ` (`decoderPrice_le_exact`), within
+the budget (`guestDecoderPriceAt_le_budget_add` at `M = 2^κ`: `κ ≤ 30` and fewer than `2^128`
+steps on a valid execution, each count's share within the budget's
+`2^23 + 2^14·log₂(steps + 1)`). -/
+theorem decoderPriceWithinBudget : DecoderPriceWithinBudget := fun input t hv hl ↦ by
+  have h := decoderPrice_le_exact input t hv hl
   rw [LeanVM.Guest.guest_logSize] at h
-  have h2 := guestDecoderPriceAt_le_budget_add (M := 2 ^ t.logMemorySize) hv.1.2.1
+  have h2 := guestDecoderPriceAt_le_budget_add (M := 2 ^ t.logMemorySize) hl.2
     (steps_lt_of_valid hv)
   unfold guestWitnessDecoderBudget
   refine h.trans (h2.trans ?_)

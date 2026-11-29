@@ -182,9 +182,10 @@ theorem final_image {m : Mem} (hwf : m.WF) (h2 : 2 ≤ m.used) (hu : m.used ≤ 
     ⟨c, lt_of_lt_of_le hc hcov⟩, hlinks⟩
 
 /-- **The executor is sound**: an execution it returns is a valid execution of the program on the
-public input, for every program, hint list and stream. -/
-theorem execute_sound {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice}
-    {t : Execution prog} (h : execute prog input adv = .ok t) : ValidExecution prog input t := by
+public input, of between `2^1` and `2^28` words, for every program, hint list and stream. -/
+theorem execute_sound_size {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice}
+    {t : Execution prog} (h : execute prog input adv = .ok t) :
+    ValidExecution prog input t ∧ 1 ≤ t.logMemorySize ∧ t.logMemorySize ≤ 28 := by
   simp only [execute, bind_ok] at h
   obtain ⟨C, hC, h⟩ := h
   obtain ⟨hsize, hdec⟩ := ctx_of_spec hC
@@ -211,7 +212,7 @@ theorem execute_sound {prog : LeanIsaProgram} {input : PublicInput} {adv : Advic
     le_trans (le_max_right _ _) (le_trans le1.used (le_trans le2.used les.used))
   obtain ⟨-, -, hκ1, hκ28⟩ := image_log hu2 hSf.used
   have hF := final_image gs.wf hu2 hSf.used fun p hp ↦ (hSf.links p hp).1
-  refine ⟨⟨hκ1, le_trans hκ28 (by decide), ?_, ?_⟩, ?_⟩
+  refine ⟨⟨⟨?_, ?_⟩, ?_⟩, hκ1, hκ28⟩
   · exact hF.get (Mem.le_trans le2 les) g1
   · exact hF.get les g2
   · have hinit : (Registers.initial : Registers K) = ⟨g ^ 0, g ^ 0⟩ := by rw [pow_zero]; rfl
@@ -220,6 +221,12 @@ theorem execute_sound {prog : LeanIsaProgram} {input : PublicInput} {adv : Advic
     rw [Nat.zero_add] at hk
     rw [hk]
     exact this
+
+/-- **The executor is sound**: an execution it returns is a valid execution of the program on the
+public input, for every program, hint list and stream. -/
+theorem execute_sound {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice}
+    {t : Execution prog} (h : execute prog input adv = .ok t) : ValidExecution prog input t :=
+  (execute_sound_size h).1
 
 end
 

@@ -131,7 +131,7 @@ child's proof exhibits a Keccak-256 collision: `Statement/`'s `GuestExecutionCom
 `guestExecutionComplete` of `Aggregation.Statement.Theorems`. -/
 theorem guestExecution_complete_holds : Completeness.GuestExecutionComplete :=
   fun s w hrel hlim ↦ (honestAdvice_complete s w hrel hlim).imp_left
-    fun ⟨t, he, hv, hsz⟩ ↦ ⟨t, (prover_guestExecution_eq s w).trans he, hv, hsz⟩
+    fun ⟨t, he, hv, hl, hsz⟩ ↦ ⟨t, (prover_guestExecution_eq s w).trans he, hv, hl, hsz⟩
 
 /-- **The executor runs the guest program to completion on the statement's advice on honest
 children**, with no collision alternative: a node within the deployed limits whose children carry
@@ -142,10 +142,10 @@ theorem guestExecution_complete_on_honest_children (s : NodeStatement) (w : Node
     ∃ execution, guestExecution guestProgram s w = .ok execution ∧
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) s)) execution ∧
-      execution.committedSize ≤ 2 ^ 30 :=
-  let ⟨t, he, hv, hsz⟩ := honestExecution_complete_of_childrenOk execGaps s w hrel hlim
+      WithinLimits execution ∧ execution.committedSize ≤ 2 ^ 30 :=
+  let ⟨t, he, hv, hl, hsz⟩ := honestExecution_complete_of_childrenOk execGaps s w hrel hlim
     (acceptableChildren_of_honest hrel hon)
-  ⟨t, (prover_guestExecution_eq s w).trans he, hv, hsz⟩
+  ⟨t, (prover_guestExecution_eq s w).trans he, hv, hl, hsz⟩
 
 /-- **The executor runs the guest program to completion on the statement's advice on children
 carrying the honest prover's proofs that the deployed verifier accepts**, with no collision
@@ -163,7 +163,7 @@ theorem guestExecution_complete_on_verified_honest_children (s : NodeStatement) 
     ∃ execution, guestExecution guestProgram s w = .ok execution ∧
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) s)) execution ∧
-      execution.committedSize ≤ 2 ^ 30 :=
+      WithinLimits execution ∧ execution.committedSize ≤ 2 ^ 30 :=
   guestExecution_complete_on_honest_children s w hrel hlim fun child hc ↦
     ⟨freshClaim_holds_of_leanVmVerifier hrel hc (hon child hc).2, (hon child hc).1⟩
 
@@ -174,7 +174,8 @@ returns `t`, `guestProve`'s proof is rejected or not made exactly as the honest 
 theorem guestProve_complete {guest : LeanIsaProgram} {s : NodeStatement} {w : NodeWitness}
     {t : Execution guest} (he : guestExecution guest s w = .ok t)
     (hv : ValidExecution guest (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t)
-    (hsz : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hC : LeanVM.Completeness) :
+    (hl : WithinLimits t) (hsz : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
+    (hC : LeanVM.Completeness) :
     let input := PublicInput.ofDigest (statementDigest (deployedSeed guest) s)
     Pr{let accepted ← Common.runWithRandomPermutation (do
         match ← guestProve Common.queryPermutation guest s w ρ (2 ^ 35) with
@@ -187,7 +188,7 @@ theorem guestProve_complete {guest : LeanIsaProgram} {s : NodeStatement} {w : No
     simp only [guestProve, he]
   intro input
   rw [hp]
-  exact hC _ _ t ρ hv hsz hρ
+  exact hC _ _ t ρ hv hl hsz hρ
 
 end LeanVM.Guest.EndExec
 

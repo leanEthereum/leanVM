@@ -23,6 +23,7 @@ public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import Snark.Facts.Verifier
+public import Snark.Facts.Limits
 public import Snark.FiatShamir.WithHash
 public import Aggregation.Guest.AcceptableChild
 public import Aggregation.Facts.BytecodeShape
@@ -102,8 +103,8 @@ theorem aggregate_knowledge_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledge 
   dsimp only at hprog
   subst hprog
   refine ⟨hb, ?_⟩
-  rintro ⟨t, hx, hv⟩
-  exact hno ⟨t, hx, h input t hv⟩
+  rintro ⟨t, hx, hv, hl⟩
+  exact hno ⟨t, hx, h input t hv hl⟩
 
 /-- **The aggregate's soundness, its witness named**, for `main`'s witness function `W`. -/
 theorem aggregate_knowledge_of (h : SoundHyps W) (A : RandomPermutationAdversary) (Q : ℕ)
@@ -185,7 +186,8 @@ theorem aggregate_complete_of {budget : NodeStatement → NodeWitness → ℕ}
             guestProgram (publicInputOf (statementDigest seed s)) t ρ fuel}[v = false] ≤
           completenessError fuel + rpmError (completenessPermCalls fuel) := by
   obtain ⟨t, hv, hsz⟩ := h seed s w hrel hlim hok hbudget
-  exact ⟨t, hv, fun _ _ hρ hfuel ↦ Rpm.completenessRpm hv (by omega) hρ hfuel⟩
+  exact ⟨t, hv, fun _ _ hρ hfuel ↦
+    Rpm.completenessRpm hv (withinLimits_of_committedSize hv.1 hsz) (by omega) hρ hfuel⟩
 
 end LeanVM.Guest.End
 

@@ -79,15 +79,16 @@ theorem completenessError_eq (fuel : ℕ) :
     completenessError fuel = Complete.completenessError fuel :=
   Complete.completenessError_eq fuel
 
-/-- **Completeness in the two-oracle random-oracle model.** For a valid execution whose committed size is at most `2^30`, at an inverse
-rate `2^ρ` with `1 ≤ ρ ≤ 4`: the verifier rejects the honest prover's proof, in the random-oracle
-experiment, with probability at most `completenessError fuel`. -/
+/-- **Completeness in the two-oracle random-oracle model.** For a valid execution within leanVM's
+limits whose committed size is at most `2^30`, at an inverse rate `2^ρ` with `1 ≤ ρ ≤ 4`: the
+verifier rejects the honest prover's proof, in the random-oracle experiment, with probability at
+most `completenessError fuel`. -/
 theorem completenessRom {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ}
+    (hv : ValidExecution prog input t) (hl : WithinLimits t) (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ}
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
     Pr{let z ← experiment (honestProver prog input t ρ fuel)}[z.1.2 = false] ≤
       completenessError fuel :=
-  Complete.completeness_le hv hbudget hρ hfuel
+  Complete.completeness_le hv hl hbudget hρ hfuel
 
 /-- **The numbers**: at a fuel of `2^35` nonces per proof of work, the completeness error is
 below `2^-257`. -/

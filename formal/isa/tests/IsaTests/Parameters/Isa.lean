@@ -214,14 +214,11 @@ example : Opcode.deref.busCode ≠ Opcode.jump.busCode :=
 
 /-! ## Caps -/
 
-example : minLogMem = 1 ∧ maxLogMem = 30 ∧ maxLogRows = 30 ∧ maxLogBytecode = 30 := by
+example : maxLogRows = 30 ∧ maxLogBytecode = 30 := by
   decide
 
-/-- The floor is below the cap: the smallest announcement is admissible. -/
-example : minLogMem ≤ maxLogMem := by decide
-
-/-- Every cap keeps its address space inside the order of `g`, which `gLog?_spec` needs. -/
-example : maxLogMem < 64 ∧ maxLogBytecode < 64 := by decide
+/-- The bytecode cap keeps its address space inside the order of `g`, which `gLog?_spec` needs. -/
+example : maxLogBytecode < 64 := by decide
 
 end
 end LeanVMTests.Parameters

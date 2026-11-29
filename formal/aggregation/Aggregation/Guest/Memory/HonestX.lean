@@ -128,7 +128,7 @@ theorem HonestX.publicBoundary {input : PublicInput} {prog : Semantics.LeanIsaPr
     (hdr := (input.word0, input.word1)) (T := T)
   obtain ⟨h0, h1⟩ := h.covers.read_hdr h.toHonest hI
   rw [hfp, hh, addressOfIndex, pow_zero, one_mul] at h0 h1
-  exact ⟨minLogMem_le_logMem _, h.logMem_le, h0, h1⟩
+  exact ⟨h0, h1⟩
 
 /-! ## Writes read off a reader -/
 

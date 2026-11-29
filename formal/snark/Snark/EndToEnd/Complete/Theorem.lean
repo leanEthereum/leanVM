@@ -243,12 +243,12 @@ theorem exists_prove_verify {prog : LeanIsaProgram} {input : PublicInput}
       Verifier.verify (bytecodeWords prog) (publicInputDigest input) π = true :=
   exists_prove_verifyWith keccak256 keccakF1600 h hsz hs hρ fuel hg
 
-/-- **From an execution.** A valid execution of at most `2^30` steps has a witness representing
-it at some sizes; when those sizes are admissible, for every valid rate the honest strategy makes
-the verifier program accept against every challenge function. -/
+/-- **From an execution.** A valid execution within leanVM's limits, of at most `2^30` steps, has
+a witness representing it at some sizes; when those sizes are admissible, for every valid rate the
+honest strategy makes the verifier program accept against every challenge function. -/
 theorem leanVm_complete_of_execution {prog : LeanIsaProgram}
     {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hsteps : t.stepCount ≤ 2 ^ maxLogRows) :
+    (hv : ValidExecution prog input t) (hl : WithinLimits t) (hsteps : t.stepCount ≤ 2 ^ maxLogRows) :
     ∃ (w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize)) (s : Sizes),
       SatisfiedBy prog input w ∧ AssignmentRepresents w t ∧ Sizes.ofWitness w = some s ∧
       (s.Admissible prog → ∀ ρ, validRate ρ → ∃ S : Strategy, ∀ chal : List Ev → E,
@@ -256,7 +256,7 @@ theorem leanVm_complete_of_execution {prog : LeanIsaProgram}
             some true ∧
           shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S
               chal) := by
-  obtain ⟨w, hw, hrep⟩ := constraintCompleteness hv hsteps
+  obtain ⟨w, hw, hrep⟩ := constraintCompleteness hv hl hsteps
   obtain ⟨s, hsz⟩ := sizes_of_satisfiedBy hw
   exact ⟨w, s, hw, hrep, hsz, fun hs ρ hρ ↦ leanVm_complete hw hsz hs hρ⟩
 

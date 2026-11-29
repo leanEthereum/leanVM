@@ -48,7 +48,7 @@ program too (`GuestKnowledgeSoundness`, `Aggregation/Statement/LeanVmGuest.lean`
 `LeanVM.Cost.compiledGuestWitnessDecoder`, the
 proofs' decoder `LeanVM.Guest.End.decode` compiled (`Aggregation/Cost/Decoder/`, its top `decTopC`),
 within `guestWitnessDecoderSizeBound` (`Cost/DecoderSize.lean`) and computing `decode` on every valid
-execution (`Cost/DecoderSpec.lean`: `decoderProgram_spec`) within its budget
+execution within leanVM's limits (`Cost/DecoderSpec.lean`: `decoderProgram_spec`) within its budget
 (`LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget : DecoderPriceWithinBudget`,
 `Cost/Bounds/Guest/Budget.lean`). `theorems_hold` and
 `corollaries_hold` take no hypothesis (the `example` after `theorems_hold` pins the statement).
@@ -365,8 +365,8 @@ commits no more cells than the reference (`Snark/Prover/ExecuteCompleteX.lean`).
 `LeanVM.Cost.compiledKnowledgeExtractor` and any decoder program `decoderProgram` meeting its
 specification
 (`Aggregation/Guest/DecoderProgram.lean`). That specification has two parts. First, the program
-computes a decoder of executions `decoder` on every valid execution, within its size bound and
-budget (`DecoderProgramSpec`). Second, that decoder's decodings explain the public input
+computes a decoder of executions `decoder` on every valid execution within leanVM's limits, within
+its size bound and budget (`DecoderProgramSpec`). Second, that decoder's decodings explain the public input
 (`DecoderExplains`). -/
 theorem LeanVM.theorems_of_decoderSpec {decoderProgram : LeanVM.Cost.MachineProgram}
     {decoder : LeanVM.Semantics.Execution LeanVM.Guest.guestProgram →
@@ -394,8 +394,8 @@ theorem LeanVM.theorems_of_decoderSpec {decoderProgram : LeanVM.Cost.MachineProg
 #print axioms LeanVM.theorems_of_decoderSpec
 
 /-- **Every end theorem**, for a decoder program that computes `LeanVM.Guest.End.decode` (read off
-the memory) within its size bound and budget on every valid execution: that hypothesis alone
-(`DecoderProgramSpec`). -/
+the memory) within its size bound and budget on every valid execution within leanVM's limits: that
+hypothesis alone (`DecoderProgramSpec`). -/
 theorem LeanVM.theorems_hold_of_decode {decoderProgram : LeanVM.Cost.MachineProgram}
     (hspec : LeanVM.Guest.End.DecoderProgramSpec decoderProgram
       fun t ↦ LeanVM.Guest.End.decode t.memory) :
@@ -454,16 +454,16 @@ theorem LeanVM.corollaries_of_theorems {extractorProgram decoderProgram : LeanVM
     dsimp only at hprog
     subst hprog
     refine ⟨hb, ?_⟩
-    rintro ⟨t, hx, hv⟩
-    obtain ⟨d, hdec, hd, hrel⟩ := h.guestKnowledgeSoundness input t hv
+    rintro ⟨t, hx, hv, hl⟩
+    obtain ⟨d, hdec, hd, hrel⟩ := h.guestKnowledgeSoundness input t hv hl
     refine hno ⟨t, d, hx, hdec, ?_⟩
     rcases h.statementDigestBinds _ _ _ _
         (hrel.hasBytecodeShape.trans hs.hasBytecodeShape.symm) (hd.trans hpub) with ⟨h1, h2⟩ | hc
     · exact Or.inl ⟨h1, h2, h1 ▸ h2 ▸ hrel⟩
     · exact Or.inr hc
   guestProverComplete s w hrel hlim :=
-    (h.guestExecutionComplete s w hrel hlim).imp_left fun ⟨_, he, hv, hsz⟩ _ hρ ↦
-      LeanVM.Guest.EndExec.guestProve_complete he hv hsz hρ h.leanVmCompleteness
+    (h.guestExecutionComplete s w hrel hlim).imp_left fun ⟨_, he, hv, hl, hsz⟩ _ hρ ↦
+      LeanVM.Guest.EndExec.guestProve_complete he hv hl hsz hρ h.leanVmCompleteness
 
 /-- info: 'LeanVM.corollaries_of_theorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

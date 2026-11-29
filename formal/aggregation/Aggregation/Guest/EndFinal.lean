@@ -97,48 +97,48 @@ theorem decode_eq {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
   rfl
 
 /-- **Soundness of the deployed guest, its witness named**: every valid execution of the guest on
-a public input decodes, from its memory, to a statement of the input's digest under the decoded
-seed and a witness holding it. -/
+a public input within leanVM's limits decodes, from its memory, to a statement of the input's
+digest under the decoded seed and a witness holding it. -/
 theorem guest_knowledge : MemoryGuestKnowledge guestProgram decode := by
-  intro input t hv
+  intro input t hv hl
   have hκ : t.logMemorySize < 64 := by
-    have := hv.1.2.1
+    have := hl.2
     unfold maxLogMem at this
     omega
   show ExplainsPublicInput guestProgram input (decode t.memory)
   rw [decode_eq hκ]
-  obtain ⟨hb, h0, h1⟩ := mainBodyL_of (b2SoundL endPending_proved) hv
+  obtain ⟨hb, h0, h1⟩ := mainBodyL_of (b2SoundL endPending_proved) hv hl
   have hm : MemOk t.memory.read :=
-    ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
+    ⟨t.logMemorySize, hl.1, hl.2.trans (by decide), t.memory, rfl⟩
   exact B1.Main.main_sound_V_of_sub (B1.VerifySub.verify_sub_sound_w bytecode) bytecode_length
     t.memory.read hm _ _
-    (Located.unfoldsV_replay (b2SoundL endPending_proved) hv) (Located.rlg_le_rel t.memory) _ _
+    (Located.unfoldsV_replay (b2SoundL endPending_proved) hv hl) (Located.rlg_le_rel t.memory) _ _
     h0 h1 hb
 
-/-- **What a consumer learns**: a valid execution of the guest on the digest of its statement
-`s₀` under the seed `iv` (`s₀`'s deferred claim of the bytecode's shape: `bytecode`'s `23`
-coordinates, which the outer verifier's check that it holds implies) decodes to
+/-- **What a consumer learns**: a valid execution of the guest within leanVM's limits on the digest
+of its statement `s₀` under the seed `iv` (`s₀`'s deferred claim of the bytecode's shape:
+`bytecode`'s `23` coordinates, which the outer verifier's check that it holds implies) decodes to
 `iv` and `s₀`, or its memory and `s₀` give a Keccak-256 collision among the explicit
 candidates. -/
 theorem decode_binds {input : PublicInput} {t : Execution guestProgram}
-    (hv : ValidExecution guestProgram input t)
+    (hv : ValidExecution guestProgram input t) (hl : WithinLimits t)
     {iv : Digest} {s₀ : NodeStatement} (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode)
     (hpub : publicInputDigest input = statementDigest iv s₀) :
     ((decode t.memory).seed = iv ∧ (decode t.memory).statement = s₀) ∨
       HasCollision (collisionCandidates (decode t.memory).seed (decode t.memory).statement iv s₀) :=
   by
-    obtain ⟨hd, hrel⟩ := guest_knowledge input t hv
+    obtain ⟨hd, hrel⟩ := guest_knowledge input t hv hl
     exact Binding.decoded_binds hs₀ hrel.hasBytecodeShape hpub hd
 
-/-- **Soundness, the existential form**: a valid execution of the guest on `input` gives a seed and
-a statement of the input's digest, of the guest's shape, that a witness holds (`NodeRelation`). -/
+/-- **Soundness, the existential form**: a valid execution of the guest on `input` within leanVM's
+limits gives a seed and a statement of the input's digest, of the guest's shape, that a witness
+holds (`NodeRelation`). -/
 theorem guest_sound (input : PublicInput) (t : Execution guestProgram)
-    (hv : ValidExecution guestProgram input t) :
+    (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
     ∃ seed s, statementDigest seed s = publicInputDigest input ∧ s.deferredClaim.HasBytecodeShape bytecode ∧
       ∃ w, NodeRelation bytecode seed s w :=
   guest_sound_of (soundHyps_of_sub (b2SoundL endPending_proved)
-    (B1.VerifySub.verify_sub_sound_w bytecode)) input t
-    hv
+    (B1.VerifySub.verify_sub_sound_w bytecode)) input t hv hl
 
 end
 end LeanVM.Guest.End

@@ -6,6 +6,7 @@ public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Statement.LeanDa
 public import Aggregation.Statement.Data.Bytecode
 public import Snark.Statement.CostMachine
+public import Snark.Statement.Limits
 
 /-!
 # The leanISA guest program: what a node proves
@@ -481,15 +482,15 @@ def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution 
     2 ^ 37 * (Nat.log2 (execution.stepCount + 1) + 16)
 
 /-- **Knowledge soundness of the leanISA guest program, its witness named**: on every valid
-execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program
-`guestWitnessDecoder`, of size at most `guestWitnessDecoderSizeBound`, run on the encoded program
-and execution within its budget, outputs the encoding of a decoding that explains the input
-(`ExplainsPublicInput`: a seed, the node statement the input commits to under it, and a witness
-holding it). A larger program, or a run that fails or exceeds its budget, outputs nothing, which
-fails the statement. -/
+execution of `LeanVM.Guest.guestProgram` on a public input within leanVM's limits
+(`WithinLimits`), the decoder program `guestWitnessDecoder`, of size at most
+`guestWitnessDecoderSizeBound`, run on the encoded program and execution within its budget,
+outputs the encoding of a decoding that explains the input (`ExplainsPublicInput`: a seed, the
+node statement the input commits to under it, and a witness holding it). A larger program, or a
+run that fails or exceeds its budget, outputs nothing, which fails the statement. -/
 def GuestKnowledgeSoundness (guestWitnessDecoder : Cost.MachineProgram) : Prop :=
   ∀ input (execution : Execution Guest.guestProgram),
-    ValidExecution Guest.guestProgram input execution →
+    ValidExecution Guest.guestProgram input execution → WithinLimits execution →
     ∃ decoding : SeedStatementAndWitness,
       Cost.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)

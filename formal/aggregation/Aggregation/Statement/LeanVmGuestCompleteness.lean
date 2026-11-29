@@ -88,8 +88,8 @@ deployed limits, or a collision in a child's openings**: for every statement and
 within the deployed limits (`DeployedLimits`), the executor's run of the guest program on the
 advice made from the statement and the witness (`LeanVM.Guest.guestExecution`,
 `LeanVmGuestProver.lean`) returns a valid execution of the guest program on the statement's digest,
-of committed size at most `2^30`, the sizes the honest prover proves, or some child's proof
-exhibits a Keccak-256 collision (`OpeningsCollide`). Proved by
+within leanVM's limits (`WithinLimits`) and of committed size at most `2^30`, the sizes the honest
+prover proves, or some child's proof exhibits a Keccak-256 collision (`OpeningsCollide`). Proved by
 `LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/
 def GuestExecutionComplete : Prop :=
   ∀ (statement : NodeStatement) (witness : NodeWitness),
@@ -98,7 +98,7 @@ def GuestExecutionComplete : Prop :=
     (∃ execution, guestExecution guestProgram statement witness = .ok execution ∧
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) statement)) execution ∧
-      execution.committedSize ≤ 2 ^ 30) ∨
+      WithinLimits execution ∧ execution.committedSize ≤ 2 ^ 30) ∨
     ∃ child ∈ witness.children, OpeningsCollide child.proof
 
 end Completeness

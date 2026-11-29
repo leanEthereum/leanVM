@@ -81,7 +81,7 @@ noncomputable def transcriptExtractorAS (D : NearDecoder) : StraightLineExtracto
 calls. -/
 def BreaksASWithHash (D : NearDecoder) (z : ExperimentOutcomeWithHash) : Prop :=
   z.accepted ∧ ¬ ∃ t, transcriptExtractorASWithHash D z.program z.input z.transcript z.proof = some t ∧
-    ValidExecution z.program z.input t
+    ValidExecution z.program z.input t ∧ WithinLimits t
 
 namespace Rpm
 

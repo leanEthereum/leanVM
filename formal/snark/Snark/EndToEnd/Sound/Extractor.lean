@@ -206,12 +206,13 @@ theorem haltingRun_imageOf (s : Sizes) (hs : s.logMem ≤ maxLogMem)
   simp only [LeanIsa.imageRows, Array.getElem_ofFn, Extraction.memoryImage]
   exact congrArg₂ E.ofLimbs (cell_memCol s q 0 _) (cell_memCol s q 1 _)
 
-/-- A witness representing a valid execution has its image's halting run, valid. -/
+/-- A witness representing a valid execution within the limits has its image's halting run, valid
+and within the limits. -/
 theorem haltingRun_valid {κw : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κw)}
     {t : Execution prog}
-    (hrep : AssignmentRepresents w t) (hv : ValidExecution prog input t) :
+    (hrep : AssignmentRepresents w t) (hv : ValidExecution prog input t) (hl : WithinLimits t) :
     ∃ t', Extraction.haltingRun prog (imageOf w.data).2 = some t' ∧
-      ValidExecution prog input t' := by
+      ValidExecution prog input t' ∧ WithinLimits t' := by
   obtain ⟨κ, image, steps⟩ := t
   obtain ⟨hκ, himage, -⟩ := hrep
   generalize imageOf w.data = p at hκ himage ⊢
@@ -225,7 +226,7 @@ theorem haltingRun_valid {κw : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsem
   · simp [Extraction.haltingRun, h] at hh
   · simp only [Extraction.haltingRun, h, ↓reduceDIte, Option.some.injEq] at hh
     subst hh
-    exact ⟨_, rfl, hv.1, by dsimp only; convert Nat.find_spec h using 3⟩
+    exact ⟨_, rfl, ⟨hv.1, by dsimp only; convert Nat.find_spec h using 3⟩, hl⟩
 
 /-! ## The extractor -/
 
