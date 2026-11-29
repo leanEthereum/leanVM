@@ -339,7 +339,8 @@ def namesFile : String :=
 
 def checksFile (count logSize : Nat) : String :=
   header "LeanVM.Guest.Compiled.Piece.Checks" "The kernel's checks of the guest's names, slots and sizes." ++
-  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\n" ++ functionsImport ++ "\n" ++
+  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\n" ++ functionsImport ++
+  "meta import LeanVM.Compiler.KernelLit\n\n" ++
   "set_option maxRecDepth 100000\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   s!"theorem guestTraced_length : guestTraced.length = {count} := by decide +kernel\n\n" ++
@@ -349,7 +350,7 @@ def checksFile (count logSize : Nat) : String :=
   "theorem slots_ne : (tablesEnd outsG).len ≠ 0 := by decide +kernel\n\n" ++
   s!"theorem size_ok : nextPow2 ((tablesEnd outsG).len + (outsG.map (·.size)).sum + 1) = 2 ^ {logSize} := by\n  decide +kernel\n\n" ++
   "theorem jt_head : jtHead slotsG Data.f0 = true := by decide +kernel\n\n" ++
-  "theorem functions_eq : Data.functions = Data.f0 :: Data.functions.tail := rfl\n\n" ++
+  "kernel_rfl functions_eq : Data.functions = Data.f0 :: Data.functions.tail\n\n" ++
   "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
 
 /-- The proof of `piecesIn … 0 n`, gluing the ranges and the big functions' pieces in order. -/
