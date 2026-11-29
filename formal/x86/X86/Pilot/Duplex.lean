@@ -19,7 +19,7 @@ namespace X86.Pilot.Duplex
 open X86.Sym X86.Model.Keccak X86.Code.F.Duplex
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl
   lanesAt)
-open X86.Pilot.SpongeNew (word_of_bytesOf zS zS_eval kept3 kfL)
+open X86.Pilot.SpongeNew (zS zS_eval kept3 kfL)
 
 @[expose] public section
 

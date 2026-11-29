@@ -123,6 +123,27 @@ theorem Mapped.mono {d : DataMem} {a : BitVec 64} {n n' : Nat} (h : Mapped d a n
 theorem NoWrap.mono {a : BitVec 64} {n n' : Nat} (h : NoWrap a n) (hle : n' ≤ n) : NoWrap a n' :=
   Nat.le_trans (by omega) h
 
+/-- Equal bytes read as words: `memcpy`'s postcondition at word `o` of the copy. -/
+theorem word_of_bytesOf {d d' : DataMem} {a a' : BitVec 64} {n : Nat} (h : bytesOf d' a' n = bytesOf d a n)
+    (hm : Mapped d a n) (hm' : Mapped d' a' n) {o : Nat} (ho : o + 8 ≤ n) :
+    word d' (a' + BitVec.ofNat 64 o) = word d (a + BitVec.ofNat 64 o) := by
+  have hget : ∀ i < 8, d.get? (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
+      some ((d.get? (a + BitVec.ofNat 64 (o + i))).getD 0) := fun i hi => by
+    rw [← add_ofNat_add]
+    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hm (o + i) (by omega))
+    rw [hy]
+    rfl
+  have hget' : ∀ i < 8, d'.get? (a' + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
+      some ((d.get? (a + BitVec.ofNat 64 (o + i))).getD 0) := fun i hi => by
+    rw [← add_ofNat_add]
+    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hm' (o + i) (by omega))
+    have hb := congrArg (fun l => l[o + i]?) h
+    simp only [bytesOf, List.getElem?_map, List.getElem?_range (show o + i < n by omega), Option.map_some, hy,
+      Option.getD_some, Option.some.injEq] at hb
+    rw [hy, hb]
+  unfold word
+  rw [loadInt_of_get? _ _ 8 _ hget, loadInt_of_get? _ _ 8 _ hget']
+
 theorem Apart.mono {a b : BitVec 64} {n n' m m' : Nat} (h : Apart a n b n') (hm : m ≤ n) (hm' : m' ≤ n') :
     Apart a m b m' := by
   unfold Apart at *

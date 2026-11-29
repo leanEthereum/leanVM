@@ -14,7 +14,7 @@ input's words as its first eight lanes, `verifier::hash::keccak_f` on it, `memcp
 scalars, their count and the held challenge zeroed. The output at RDI (the state at 24, the pending scalars at 224, the
 count at 320), the IV at RSI, the public input at RDX; the state built in a frame of 208 bytes below three pushes.
 `keccak_f`'s contract (`X86.Pilot.KeccakF`) and `memcpy`'s (`X86.Pilot.Memcpy`, its bytes read back as words by
-`word_of_bytesOf`) apply at the calls.
+`X86.word_of_bytesOf`) apply at the calls.
 -/
 
 namespace X86.Pilot.SpongeNew
@@ -76,27 +76,6 @@ theorem wC_ok : (wC.S0.reg .rsp == some (.ptr 1 248) && wC.S0.reg .rbx == some (
     loadSym wC.S0.mem 0 320 8 == .reg .r15 &&
     (List.range 37).all (fun j => loadSym wC.S0.mem 0 (24 + 8 * j) 8 == .load 0 (24 + 8 * j) 8) &&
     writesWithin wC.S0 [(0, 0, 8), (0, 320, 328)] && wC.S0.regions == [328, 248]) = true := by decide +kernel
-
-/-- `memcpy`'s bytes as words. -/
-theorem word_of_bytesOf {d d' : DataMem} {a a' : BitVec 64} {n : Nat} (h : bytesOf d' a' n = bytesOf d a n)
-    (hm : Mapped d a n) (hm' : Mapped d' a' n) {o : Nat} (ho : o + 8 ≤ n) :
-    word d' (a' + BitVec.ofNat 64 o) = word d (a + BitVec.ofNat 64 o) := by
-  have hget : ∀ i < 8, d.get? (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
-      some ((d.get? (a + BitVec.ofNat 64 (o + i))).getD 0) := fun i hi => by
-    rw [← add_ofNat_add]
-    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hm (o + i) (by omega))
-    rw [hy]
-    rfl
-  have hget' : ∀ i < 8, d'.get? (a' + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
-      some ((d.get? (a + BitVec.ofNat 64 (o + i))).getD 0) := fun i hi => by
-    rw [← add_ofNat_add]
-    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hm' (o + i) (by omega))
-    have hb := congrArg (fun l => l[o + i]?) h
-    simp only [bytesOf, List.getElem?_map, List.getElem?_range (show o + i < n by omega), Option.map_some, hy,
-      Option.getD_some, Option.some.injEq] at hb
-    rw [hy, hb]
-  unfold word
-  rw [loadInt_of_get? _ _ 8 _ hget, loadInt_of_get? _ _ 8 _ hget']
 
 def outOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 def ivOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsi
