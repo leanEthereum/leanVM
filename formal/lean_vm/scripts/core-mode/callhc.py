@@ -273,6 +273,7 @@ def extend(out, why, S, verbose=False):
             lost['caller ' + str(e).split(':')[0]] += 1
             continue
         hcsig = trial
+        r['own'] = G0
         got[k] = r
         for c, rc in new.items():
             out[c] = rc
