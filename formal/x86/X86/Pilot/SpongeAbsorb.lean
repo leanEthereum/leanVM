@@ -99,7 +99,9 @@ def Post (m m' : MachineData) : Prop :=
   (nOf m < 4 → word m'.dmem (selfOf m + BitVec.ofNat 64 (224 + 24 * nOf m)) = c0Of m ∧
     word m'.dmem (selfOf m + BitVec.ofNat 64 (232 + 24 * nOf m)) = c1Of m ∧
     word m'.dmem (selfOf m + BitVec.ofNat 64 (240 + 24 * nOf m)) = tagOf m ∧
-    word m'.dmem (selfOf m + BitVec.ofNat 64 320) = BitVec.ofNat 64 (nOf m + 1)) ∧
+    word m'.dmem (selfOf m + BitVec.ofNat 64 320) = BitVec.ofNat 64 (nOf m + 1) ∧
+    SameOutside m.dmem m'.dmem (fun p => InRange (selfOf m + BitVec.ofNat 64 (224 + 24 * nOf m)) 24 p ∨
+      InRange (selfOf m + BitVec.ofNat 64 320) 8 p ∨ InRange (F m) 968 p)) ∧
   (nOf m = 4 → (∀ j < 25, word m'.dmem (selfOf m + BitVec.ofNat 64 (24 + 8 * j)) =
       (lane (keccakF1600 (inp m)) j).toBitVec) ∧
     word m'.dmem (selfOf m + BitVec.ofNat 64 224) = c0Of m ∧ word m'.dmem (selfOf m + BitVec.ofNat 64 232) = c1Of m ∧
@@ -170,26 +172,35 @@ theorem spec {k : Nat} (hp : Placed code k) (hdx : Spec (Labels.label dupL) Dupl
       have hw : ∀ o, o + 8 ≤ 328 → word st'.data.dmem (selfOf m + BitVec.ofNat 64 o) = (loadSym lf.S.mem 0 o 8).eval EA :=
         fun o ho => hm'.word hwf (r := 0) (by rw [hrA]; rfl) rfl ho
       have hpc0 : st'.pc = Int64.ofBitVec ((Sym.load 1 48 8).eval EA) := hpc'
-      have hf : SameOutside m.dmem st'.data.dmem (fun p => InRange (selfOf m) 328 p ∨ InRange (F m) 968 p) :=
+      have hf' : SameOutside m.dmem st'.data.dmem (fun p => InRange (selfOf m + BitVec.ofNat 64 (224 + 24 * nOf m)) 24 p ∨
+          InRange (selfOf m + BitVec.ofNat 64 320) 8 p ∨ InRange (F m) 968 p) :=
         (hm'.sameOutside_within hwf hwwA).mono fun q ⟨p, hp, b, sz, hbq, h1, h2⟩ => by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
           rcases hp with rfl | rfl | rfl
           · simp only [EA, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hbq
             obtain ⟨rfl, rfl⟩ := hbq
             dsimp only at h1 h2
-            exact .inl ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)
+            exact .inl ((inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega)).mpr
+              ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩)
           · simp only [EA, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hbq
             obtain ⟨rfl, rfl⟩ := hbq
             dsimp only at h1 h2
-            exact .inl ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)
+            exact .inr (.inl ((inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega)).mpr
+              ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩))
           · simp only [EA, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
               Prod.mk.injEq] at hbq
             obtain ⟨rfl, rfl⟩ := hbq
             dsimp only at h1 h2
             rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
-            exact .inr ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)
+            exact .inr (.inr ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩))
+      have hf : SameOutside m.dmem st'.data.dmem (fun p => InRange (selfOf m) 328 p ∨ InRange (F m) 968 p) :=
+        hf'.mono fun p h => by
+          rcases h with h | h | h
+          · exact .inl (h.widen (by omega) hpre.sNw (by omega))
+          · exact .inl (h.widen (by omega) hpre.sNw (by omega))
+          · exact .inr h
       refine ⟨by rw [hpc0, hl48]; rfl, (hm'.regs .rsp _ hspA).trans ((eval_ptr rfl 56).trans hR8),
-        fun _ => ⟨?_, ?_, ?_, ?_⟩, fun h => absurd h (by omega), hf, hm'.calleeSaved hcsA, hm'.kept hwf, hm'.df⟩
+        fun _ => ⟨?_, ?_, ?_, ?_, hf'⟩, fun h => absurd h (by omega), hf, hm'.calleeSaved hcsA, hm'.kept hwf, hm'.df⟩
       · rw [hw _ (by omega), hp0]; rfl
       · rw [hw _ (by omega), hp1]; rfl
       · rw [hw _ (by omega), hp2]; rfl
