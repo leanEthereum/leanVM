@@ -73,6 +73,7 @@ public import X86.Pilot.EndRun
 public import X86.Pilot.GPow
 public import X86.Pilot.XmulXAtF128
 public import X86.Pilot.FieldMap
+public import X86.Pilot.WrittenTask
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -634,6 +635,12 @@ the program. -/
 theorem kernelsFieldMap [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Kernels_field_map.offset) FieldMap.Pre FieldMap.Post :=
   FieldMap.spec (X86.Code.F.Kernels_field_map.placed h)
+
+/-- The pool task of `stable_pcs::ntt::written` in `AdditiveNttF64::encode` (`map_collect` of 4096-word items): its
+contract at its address in the program, `memset`'s and `memcpy`'s contracts discharged. -/
+theorem writtenTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_30.offset) WrittenTask.Pre WrittenTask.Post :=
+  WrittenTask.spec (X86.Code.F.New_call_30.placed h) (memset h) (memcpy h)
 
 end
 
