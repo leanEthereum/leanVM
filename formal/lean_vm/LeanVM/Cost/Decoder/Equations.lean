@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Cost.Decoder.Ends
+public import LeanVM.Cost.Decoder.LanesCheck
 public import LeanVM.Guest.Fast.Decode
 import all LeanVM.Guest.B1.Main.Interface
 
@@ -95,7 +96,10 @@ theorem memReader_memoryVector (memT : Array (ℕ × ℕ)) {κ : ℕ} (L : Memor
   rw [memoryVector_get]
 
 /-- **`main`'s valuation, compiled, is the decoder's** (`End.mainValWith`). -/
-theorem mainVal_eq : mainVal = LeanVM.Guest.End.mainValWith := rfl
+theorem mainVal_eq : mainVal = LeanVM.Guest.End.mainValWith := by
+  funext rd v
+  unfold mainVal LeanVM.Guest.End.mainValWith
+  rw [placeAt_eq_places one_lt_guestPlacesList_length]
 
 open LeanVM.Semantics LeanVM.Guest.Located LeanVM.Extraction.Fast LeanVM.Guest.Fast in
 /-- **The deployed decoder through the top's ends**: the address tables (`decoderTables`), the

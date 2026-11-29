@@ -25,12 +25,9 @@ __pycache__/
 # What `lean_vm/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
 /Statement/Data/
 /lean_vm/LeanVM/Cost/DecoderTablesFirewall.lean
-/lean_vm/LeanVM/Cost/Bounds/Decoder/GuestLocs/
-/lean_vm/LeanVM/Cost/Bounds/Decoder/GuestLocs.lean
 /lean_vm/LeanVM/Cost/Bounds/Decoder/GuestTablesFirewall.lean
 /lean_vm/LeanVM/Cost/Decoder/GuestTables.lean
-/lean_vm/LeanVM/Cost/DecoderSize/Locs.lean
-/lean_vm/LeanVM/Cost/DecoderSize/Names[0-9]*.lean
+/lean_vm/LeanVM/Cost/DecoderSize/Lanes.lean
 /lean_vm/LeanVM/Cost/DecoderSize/Rows[0-9]*.lean
 /lean_vm/LeanVM/Guest/Data/
 /lean_vm/LeanVM/Guest/Pack/
@@ -105,7 +102,6 @@ __pycache__/
 /lean_vm/LeanVM/Guest/Deployed/Data.lean
 /lean_vm/LeanVM/Cost/Decoder/GuestPlaces.lean
 /lean_vm/LeanVM/Cost/Decoder/GuestPlaces/
-/lean_vm/LeanVM/Cost/DecoderSize/Places.lean
 /lean_vm/LeanVM/Cost/Bounds/Decoder/GuestPlacesOk/
 /lean_vm/LeanVM/Cost/Bounds/Decoder/GuestPlacesOk.lean
 /lean_vm/LeanVM/Guest/B1/Bits/QueryWindowsBody[0-9]*.lean

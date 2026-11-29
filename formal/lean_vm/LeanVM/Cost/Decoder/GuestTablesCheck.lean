@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Cost.Decoder.GuestTables
 public import LeanVM.Guest.CoreData
+import all LeanVM.Guest.Data.Functions
 
 /-!
 # The guest decoder's tables, checked
