@@ -31,6 +31,7 @@ public import X86.Pilot.Partial16
 public import X86.Pilot.Sample
 public import X86.Pilot.HintName
 public import X86.Pilot.ReduceMap
+public import X86.Pilot.SpongeNew
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -239,6 +240,15 @@ theorem hintName [Host] (h : Host.prog = X86.Code.prog) :
 theorem reduceMap [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Try_map_2.offset) ReduceMap.Pre ReduceMap.Post :=
   ReduceMap.spec (X86.Code.F.Try_map_2.placed h)
+
+/-- `verifier::transcript::Sponge::new`, the transcript's first permutation: its contract at its address in the
+program, its callees' contracts (`verifier::hash::keccak_f`, `memcpy`) discharged. -/
+theorem spongeNew [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_5.offset) SpongeNew.Pre SpongeNew.Post := by
+  have hkf := keccakF h
+  have hkp := X86.Code.F.Hash_keccak_f.placed h
+  rw [← Nat.add_zero X86.Code.F.Hash_keccak_f.offset, ← hkp.label X86.Code.F.Hash_keccak_f.entry_at] at hkf
+  exact SpongeNew.spec (X86.Code.F.New_5.placed h) hkf (memcpy h)
 
 end
 
