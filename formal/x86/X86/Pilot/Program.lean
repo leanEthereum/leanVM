@@ -105,6 +105,7 @@ public import X86.Pilot.EmbedRun
 public import X86.Pilot.WordAt
 public import X86.Pilot.ListSplit
 public import X86.Pilot.GkrMsgSpec
+public import X86.Pilot.TransformCache
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -864,6 +865,14 @@ theorem gkrAddMessage [Host] (h : Host.prog = X86.Code.prog) :
   GkrMsgSpec.spec (X86.Code.F.Gkr_add_message.placed h)
     (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
     (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
+
+/-- `AdditiveNttF64::transform_in_cache`, the NTT's in-cache layers, recursive: its contract at its address in the
+program. -/
+theorem transformInCache [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Transform_in_cache.offset) TransformCache.Pre TransformCache.Post :=
+  TransformCache.spec (X86.Code.F.Transform_in_cache.placed h)
+    (Spec.at_entry (X86.Code.F.Twiddle.placed h) X86.Code.F.Twiddle.entry_at (twiddle h))
+    (Spec.at_entry (X86.Code.F.Ntt_butterfly.placed h) X86.Code.F.Ntt_butterfly.entry_at (nttButterfly h))
 
 end
 
