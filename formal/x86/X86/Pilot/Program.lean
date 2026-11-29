@@ -38,6 +38,7 @@ public import X86.Pilot.HashFromState
 public import X86.Pilot.KeccakHash
 public import X86.Pilot.SpongeSample
 public import X86.Pilot.SpongeAbsorb
+public import X86.Pilot.GrindCheck
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -309,6 +310,18 @@ theorem spongeAbsorb [Host] (h : Host.prog = X86.Code.prog) :
   have hdp := X86.Code.F.Duplex.placed h
   rw [← Nat.add_zero X86.Code.F.Duplex.offset, ← hdp.label X86.Code.F.Duplex.entry_at] at hdx
   exact SpongeAbsorb.spec (X86.Code.F.Absorb_2.placed h) hdx
+
+/-- `verifier::transcript::Transcript::grind_check`, a grinding nonce checked: its contract at its address in the
+program, `Sponge::absorb`'s and `Sponge::duplex`'s contracts discharged. -/
+theorem grindCheck [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Grind_check.offset) GrindCheck.Pre GrindCheck.Post := by
+  have hab := spongeAbsorb h
+  have hap := X86.Code.F.Absorb_2.placed h
+  rw [← Nat.add_zero X86.Code.F.Absorb_2.offset, ← hap.label X86.Code.F.Absorb_2.entry_at] at hab
+  have hdx := duplex h
+  have hdp := X86.Code.F.Duplex.placed h
+  rw [← Nat.add_zero X86.Code.F.Duplex.offset, ← hdp.label X86.Code.F.Duplex.entry_at] at hdx
+  exact GrindCheck.spec (X86.Code.F.Grind_check.placed h) hab hdx
 
 end
 

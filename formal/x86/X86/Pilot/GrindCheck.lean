@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.SpongeAbsorb
+public import X86.Sym.ByteChain
 public import X86.Code.F.Grind_check
 public meta import X86.Code.F.Grind_check
 public meta import X86.Sym
@@ -134,7 +135,7 @@ def n1Of (m : MachineData) : BitVec 64 := word m.dmem (elemOf m + BitVec.ofNat 6
 def kIn (m : MachineData) : KeccakState :=
   if nOf m < 4 then SpongeAbsorb.inpAbs m (n0Of m) (n1Of m) 4 else SpongeAbsorb.inpAbs4 m (n0Of m) (n1Of m) 4
 def K (m : MachineData) : KeccakState := keccakF1600 (kIn m)
-def checkedOf (m : MachineData) : Bool := (m.dmem.get? (selfOf m + BitVec.ofNat 64 352)).getD 0 == 1
+def checkedOf (m : MachineData) : Bool := ((m.dmem.get? (selfOf m + BitVec.ofNat 64 352)).getD 0).toNat == 1
 /-- The proof of work passes: the low `bits` bits of the third lane zero (all of it from 64 bits on). -/
 def grindOk (m : MachineData) : Bool :=
   if bitsOf m < 64 then (lane (K m) 2).toNat % 2 ^ bitsOf m == 0 else (lane (K m) 2).toNat == 0
@@ -142,6 +143,36 @@ def grindOk (m : MachineData) : Bool :=
 def res (m : MachineData) : BitVec 64 :=
   if bitsOf m = 0 then 18446744073709551615#64 else if lenOf m ≤ (offOf m).toNat then 2#64
   else if checkedOf m && !grindOk m then 3#64 else 18446744073709551615#64
+
+theorem byte_test : ∀ b < 256, (low .W8 (BitVec.ofNat 64 b) == low .W8 (BitVec.ofNat 64 1)) = (b == 1) := by
+  decide +kernel
+
+/-- `BZHI` at the low byte of `bits < 256` against the Rust's mask. -/
+theorem bzhi_ok (p x : BitVec 64) (hx : x.toNat % 2 ^ 32 < 256) :
+    (BinOp.apply .bzhi .W64 p (UnOp.apply .trunc .W32 x) = 0) ↔
+      (if x.toNat % 2 ^ 32 < 64 then p.toNat % 2 ^ (x.toNat % 2 ^ 32) = 0 else p.toNat = 0) := by
+  have hl : (low .W8 (UnOp.apply .trunc .W32 x)).toNat = x.toNat % 2 ^ 32 := by
+    simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth]
+    omega
+  by_cases h64 : x.toNat % 2 ^ 32 < 64
+  · simp only [h64, ↓reduceIte]
+    have := bzhi_toNat p (UnOp.apply .trunc .W32 x) (by rw [hl]; exact h64)
+    rw [hl] at this
+    constructor
+    · intro h
+      rw [h] at this
+      simpa using this.symm
+    · intro h
+      apply BitVec.eq_of_toNat_eq
+      rw [this, h]
+      rfl
+  · simp only [h64, ↓reduceIte]
+    have hb : BinOp.apply .bzhi .W64 p (UnOp.apply .trunc .W32 x) = p := by
+      simp only [BinOp.apply, low_W64, ext_W64, Width.bits, hl, show ¬x.toNat % 2 ^ 32 < 64 from h64, ↓reduceIte]
+    rw [hb]
+    constructor
+    · intro h; rw [h]; rfl
+    · intro h; exact BitVec.eq_of_toNat_eq (h.trans rfl)
 
 /-- The stack the function and its callees use: 1000 bytes below the return address. -/
 def F (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 1000
@@ -857,6 +888,125 @@ theorem dupStep (hdx : Spec (Labels.label dupL) Duplex.Pre Duplex.Post) {k : Nat
     Eventually (step1 Host.exe) (AtRet k m) st3 :=
   call_leaf (env := Env.ofMachine st3.data [] (fun _ => 0) 0) (k := k) (i := 26) ⟨hd.pc, hd.ret⟩ hdx
     (dupPre hpre h hd) fun _ hpc4 hsp4 hQ => .done _ (atRet_of hpre h hd hpc4 hsp4 hQ)
+
+
+/-- **The return**: the next challenge held, the grinding check, the saves restored. -/
+theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st4 : MachineState)
+    (h : AtRet k m st4) :
+    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st4 := by
+  obtain ⟨hFr, hF⟩ := fr_nat hpre
+  have s0 := hpre.sNw
+  have f0 := hpre.fNw
+  have sF := hpre.sF
+  have hsp := hpre.sp
+  have hb := hpre.bits
+  unfold NoWrap at s0 f0
+  unfold Apart at sF
+  have hnFr : NoWrap (Fr m) 40 := hpre.fNw.shift (o := 968) (by omega) (by omega)
+  have hmFr : Mapped st4.data.dmem (Fr m) 40 := (hpre.fMap.shift (o := 968) (by omega)).of_kept h.kptm
+  have hsFr : Apart (selfOf m) 360 (Fr m) 40 := by unfold Apart; omega
+  have hR : Fr m + BitVec.ofNat 64 32 = rspOf m := by
+    unfold Fr; rw [← add_ofNat_add]; exact BitVec.sub_add_cancel _ _
+  have hR8 : Fr m + BitVec.ofNat 64 40 = rspOf m + 8#64 := by
+    rw [← hR, BitVec.add_assoc]
+    exact congrArg _ (by decide)
+  let EC := Env.ofMachine st4.data [(selfOf m, 360), (Fr m, 40)] (fun _ => 0) 0
+  have hwf : EC.WF := Env.wf_of ⟨⟨hpre.sMap.of_kept h.kptm, hpre.sNw⟩, ⟨hmFr, hnFr⟩, trivial⟩ (by simp [EC, hsFr])
+  have hm : Match EC SB st4.data :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.r14.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm,
+      h.rsp.trans (eval_ptr rfl 8).symm, trivial⟩ trivial trivial trivial
+  have hL0 : ∀ o, o + 8 ≤ 360 → (Sym.load 0 o 8).eval EC = word st4.data.dmem (selfOf m + BitVec.ofNat 64 o) :=
+    fun o ho => load_eq (r := 0) rfl (hpre.sMap.of_kept h.kptm) ho
+  have hL1 : ∀ o, o + 8 ≤ 40 → (Sym.load 1 o 8).eval EC = word st4.data.dmem (Fr m + BitVec.ofNat 64 o) :=
+    fun o ho => load_eq (r := 1) rfl hmFr ho
+  have hchk : CmpOp.apply .eq .W8 ((Sym.load 0 352 1).eval EC) (BitVec.ofNat 64 1) = checkedOf m := by
+    rw [eval_load1 (r := 0) rfl 352, h.chk]
+    exact byte_test _ (UInt8.toNat_lt _)
+  have h40 : (Sym.load 0 40 8).eval EC = (lane (K m) 2).toBitVec := (hL0 40 (by decide)).trans (h.lanes 2 (by decide))
+  have hok := wC_ok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨⟨hax0, hax1⟩, hall⟩ := hok
+  have facts : ∀ S ∈ [wC.S0, wC.S1], ∀ st5 : MachineState, Match EC S st5.data →
+      st5.pc = Int64.ofBitVec ((Sym.load 1 32 8).eval EC) →
+      st5.pc = retOf m ∧ rspOf st5.data = rspOf m + 8#64 ∧
+      (∀ j < 25, word st5.data.dmem (selfOf m + BitVec.ofNat 64 (24 + 8 * j)) = (lane (K m) j).toBitVec) ∧
+      word st5.data.dmem (selfOf m + BitVec.ofNat 64 8) = (lane (K m) 0).toBitVec ∧
+      word st5.data.dmem (selfOf m + BitVec.ofNat 64 16) = (lane (K m) 1).toBitVec ∧
+      word st5.data.dmem (selfOf m) = 1 ∧ word st5.data.dmem (selfOf m + BitVec.ofNat 64 320) = 0 ∧
+      word st5.data.dmem (selfOf m + BitVec.ofNat 64 336) = offOf m + 1 ∧
+      SameOutside m.dmem st5.data.dmem (fun p => InRange (selfOf m) 360 p ∨ InRange (F m) 1000 p) ∧ Saved m st5.data := by
+    intro S hS st5 hm5 hpc5
+    have hf := List.all_eq_true.mp hall S hS
+    simp only [Bool.and_eq_true, beq_iff_eq] at hf
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨hsp5, hbx5⟩, h145⟩, hk45⟩, hw0⟩, hw8⟩, hw16⟩, hww⟩, hr5⟩ := hf
+    have hw : ∀ o, o + 8 ≤ 360 → word st5.data.dmem (selfOf m + BitVec.ofNat 64 o) = (loadSym S.mem 0 o 8).eval EC :=
+      fun o ho => hm5.word hwf (r := 0) (by rw [hr5]; rfl) rfl ho
+    have hf5 := hm5.sameOutside_range hwf hww (r := 0) (sz := 360) (lo := 0) (hi := 24) rfl (hpre.sNw.mono (by omega))
+      (by decide)
+    simp only [BitVec.add_zero, Nat.sub_zero] at hf5
+    have hkeep : ∀ o, 24 ≤ o → o + 8 ≤ 360 →
+        word st5.data.dmem (selfOf m + BitVec.ofNat 64 o) = word st4.data.dmem (selfOf m + BitVec.ofNat 64 o) :=
+      fun o h1 h2 => hf5.word fun i hi => by range_omega
+    refine ⟨by rw [hpc5, hL1 32 (by decide), h.retS]; rfl, (hm5.regs .rsp _ hsp5).trans ((eval_ptr rfl 40).trans hR8),
+      fun j hj => (hkeep _ (by omega) (by omega)).trans (h.lanes j hj), ?_, ?_, ?_,
+      (hkeep 320 (by decide) (by decide)).trans h.cnt, (hkeep 336 (by decide) (by decide)).trans h.off, ?_, ?_,
+      h.kptm.trans (hm5.kept hwf), hm5.df.trans h.df⟩
+    · rw [hw 8 (by decide), hw8, hL0 24 (by decide)]; exact h.lanes 0 (by decide)
+    · rw [hw 16 (by decide), hw16, hL0 32 (by decide)]; exact h.lanes 1 (by decide)
+    · rw [show selfOf m = selfOf m + BitVec.ofNat 64 0 from (BitVec.add_zero _).symm, hw 0 (by decide), hw0]; rfl
+    · refine (h.frame.trans hf5).mono fun p hp => ?_
+      rcases hp with hp | hp
+      · exact hp
+      · exact .inl (hp.mono (by omega))
+    · intro r hr
+      have hcases : r = .rbx ∨ r = .r14 ∨ r ∈ kept4 := by cases r <;> simp_all [calleeSaved, kept4]
+      rcases hcases with rfl | rfl | hq
+      · rw [hm5.regs .rbx _ hbx5, hL1 16 (by decide)]; exact h.rbxS
+      · rw [hm5.regs .r14 _ h145, hL1 24 (by decide)]; exact h.r14S
+      · exact (hm5.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp hk45 r hq))).trans (h.kept r hq)
+  refine walk_then hp wC hwf (by walk_ret) h.pc hm ⟨fun st5 ⟨hm5, hc, hpc5⟩ => .done _ ?_,
+    fun st5 ⟨hm5, hc, hpc5⟩ => .done _ ?_, trivial⟩
+  · obtain ⟨hpcR, hspR, hl, h8, h16, h0, h320, h336, hfr, hsv⟩ := facts wC.S0 (by simp) st5 hm5 hpc5
+    have hc' : (!(CmpOp.apply .eq .W8 ((Sym.load 0 352 1).eval EC) (BitVec.ofNat 64 1))) = true := hc.1
+    rw [hchk] at hc'
+    refine ⟨hpcR, hspR, ?_, fun _ _ => ⟨hl, h8, h16, h0, h320, h336⟩, hfr, hsv⟩
+    rw [hm5.regs .rax _ hax0]
+    unfold res
+    simp only [h.bits, show ¬lenOf m ≤ (offOf m).toNat by have := h.lt; omega, ↓reduceIte]
+    simp only [Bool.not_eq_true'] at hc'
+    simp only [hc', Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+    rfl
+  · obtain ⟨hpcR, hspR, hl, h8, h16, h0, h320, h336, hfr, hsv⟩ := facts wC.S1 (by simp) st5 hm5 hpc5
+    have hc' : (!(CmpOp.apply .eq .W8 ((Sym.load 0 352 1).eval EC) (BitVec.ofNat 64 1))) = false := hc.1
+    rw [hchk] at hc'
+    simp only [Bool.not_eq_false'] at hc'
+    refine ⟨hpcR, hspR, ?_, fun _ _ => ⟨hl, h8, h16, h0, h320, h336⟩, hfr, hsv⟩
+    rw [hm5.regs .rax _ hax1, resS_eval EC h40]
+    have hrbx : EC.regs .rbx = UnOp.apply .trunc .W32 (m.regs.get64 .rsi) := h.rbx
+    rw [hrbx]
+    have hz := bzhi_ok (lane (K m) 2).toBitVec (m.regs.get64 .rsi) hb
+    unfold res grindOk
+    simp only [h.bits, show ¬lenOf m ≤ (offOf m).toNat by have := h.lt; omega, ↓reduceIte, hc', Bool.true_and]
+    unfold bitsOf at hz ⊢
+    by_cases hg : (if (m.regs.get64 .rsi).toNat % 2 ^ 32 < 64 then
+        (lane (K m) 2).toBitVec.toNat % 2 ^ ((m.regs.get64 .rsi).toNat % 2 ^ 32) = 0
+        else (lane (K m) 2).toBitVec.toNat = 0)
+    · simp only [hz.mpr hg, ↓reduceIte]
+      split <;> simp_all
+    · have hne : ¬BinOp.apply .bzhi .W64 (lane (K m) 2).toBitVec (UnOp.apply .trunc .W32 (m.regs.get64 .rsi)) = 0 :=
+        fun h => hg (hz.mp h)
+      simp only [hne, ↓reduceIte]
+      split <;> simp_all
+
+/-- **The contract**: placed anywhere, `grind_check` checks the next grinding nonce. -/
+theorem spec {k : Nat} (hp : Placed code k) (hab : Spec (Labels.label absL) SpongeAbsorb.Pre SpongeAbsorb.Post)
+    (hdx : Spec (Labels.label dupL) Duplex.Pre Duplex.Post) : Spec (Host.addrOf k) Pre Post := by
+  intro m hpre
+  refine Eventually.bind (early hp hpre) fun st h => ?_
+  rcases h with h | hA
+  · exact .done _ h
+  · exact toAbs hp hpre st hA fun st1 h1 => absStep hab hpre st1 h1 fun st2 h2 => toDup hp hpre st2 h2 fun st3 h3 =>
+      Eventually.bind (dupStep hdx hpre h2 st3 h3) fun st4 h4 => finish hp hpre st4 h4
 
 end
 
