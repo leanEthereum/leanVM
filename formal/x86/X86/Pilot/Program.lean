@@ -121,6 +121,7 @@ public import X86.Pilot.LeavesSpec
 public import X86.Pilot.MessageSpec
 public import X86.Pilot.ClaimLists
 public import X86.Pilot.Concat
+public import X86.Pilot.LeafCoord
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -1044,6 +1045,12 @@ theorem concat [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
     (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost)) :
     Spec (Host.addrOf X86.Code.F.Concat.offset) Concat.Pre Concat.Post :=
   Concat.spec (X86.Code.F.Concat.placed h) hmal (memcpy h)
+
+/-- `leaf::coord_at`, recursive: its contract at its address in the program, `g_pow`'s contract discharged. -/
+theorem leafCoordAt [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Leaf_coord_at.offset) LeafCoord.Pre LeafCoord.Post :=
+  LeafCoord.spec (X86.Code.F.Leaf_coord_at.placed h)
+    (Spec.at_entry (X86.Code.F.Field_g_pow.placed h) X86.Code.F.Field_g_pow.entry_at (fieldGPow h))
 
 end
 
