@@ -41,7 +41,7 @@ from snark_lib import *   # for Python tooling; skipped by the compiler
 
 def main():               # required entry point
     ...
-    return
+    return                # bare: main has no caller, so a value here is a compile error
 
 def helper(a, b):         # other functions
     ...
@@ -132,7 +132,7 @@ def main():
 
 An assignment must bind as many names as the function returns. To use only `x`, still bind `y`; to discard every result, call the function as a statement.
 
-Functions may recurse. Each call gets a **fresh frame**: the frame pointer is prover-hinted (write-once memory makes an unconstrained cell prover-chosen), arguments and the return address/frame are stored with `DEREF`s, and control transfers with one `JUMP`. Cost: about `n_args + n_returns + 4` instructions per call. A function's result count is that of its top-level `return`, so one that returns values must end in an explicit `return`; one that returns nothing may leave it out, the compiler closing it with a bare `return`. In `main`, a `return` may only be the last statement, where it is a no-op (main halts at a sentinel automatically); one in a `mul_range` body leaves the loop.
+Functions may recurse. Each call gets a **fresh frame**: the frame pointer is prover-hinted (write-once memory makes an unconstrained cell prover-chosen), arguments and the return address/frame are stored with `DEREF`s, and control transfers with one `JUMP`. Cost: about `n_args + n_returns + 4` instructions per call. A function's result count is that of its top-level `return`, so one that returns values must end in an explicit `return`; one that returns nothing may leave it out, the compiler closing it with a bare `return`. In `main`, a `return` may only be the last statement and takes no value; there it is a no-op (main halts at a sentinel automatically); one in a `mul_range` body leaves the loop.
 
 ### `StackBuf` parameters
 
