@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Cost.Flat.Parse
+import LeanVM.Facts.Encode
 
 /-!
 # The parsers, for the compiler
@@ -403,10 +404,10 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 @[simp] theorem len_k4 (x : Fin 4 → K) : (Machine.encode x).length = 4 := rfl
 @[simp] theorem len_k3 (x : (K × K) × K) : (Machine.encode x).length = 3 := rfl
 @[simp] theorem len_state (x : KeccakState) : (Machine.encode x).length = 25 := by
-  change (x.toList.flatMap Machine.encode).length = 25
+  rw [Machine.encode_vector]
   simp [List.length_flatMap]
 @[simp] theorem len_digest (x : Digest) : (Machine.encode x).length = 4 := by
-  change (x.toList.flatMap Machine.encode).length = 4
+  rw [Machine.encode_vector]
   simp [List.length_flatMap]
 
 /-- A read's cursor is its start plus the encoding's length. -/
@@ -499,7 +500,7 @@ theorem readMemory_at {κ : ℕ} {f : MemoryImage κ} {i : ℕ} (h : At A i (Mac
 
 theorem readState_at {s : KeccakState} {i : ℕ} (h : At A i (Machine.encode s)) :
     readState A i = some (s, i + (Machine.encode s).length) := by
-  change At A i (s.toList.flatMap Machine.encode) at h
+  rw [Machine.encode_vector] at h ⊢
   have hr := readU64s_at h
   rw [Vector.length_toList] at hr
   simp only [readState, hr, List.size_toArray, Vector.length_toList, dite_true]
@@ -507,7 +508,7 @@ theorem readState_at {s : KeccakState} {i : ℕ} (h : At A i (Machine.encode s))
 
 theorem readDigest_at {s : Digest} {i : ℕ} (h : At A i (Machine.encode s)) :
     readDigest A i = some (s, i + (Machine.encode s).length) := by
-  change At A i (s.toList.flatMap Machine.encode) at h
+  rw [Machine.encode_vector] at h ⊢
   have hr := readU64s_at h
   rw [Vector.length_toList] at hr
   simp only [readDigest, hr, List.size_toArray, Vector.length_toList, dite_true]

@@ -7,6 +7,7 @@ public import LeanVM.Cost.Flat.DecodeLength
 public import LeanVM.Cost.Flat.Entry
 public import LeanVM.Ram.Bridge
 public import LeanVM.Ram.Side
+import LeanVM.Facts.Encode
 
 /-!
 # The guest decoder as a program: from its specification to `GuestKnowledgeSoundness`
@@ -84,7 +85,8 @@ def DecodingShort (t : Execution guestProgram) (decoding : Decoding) : Prop :=
 /-! ## The input's length -/
 
 theorem encode_instruction_length_le (x : LeanIsaInstruction) : (Machine.encode x).length ≤ 12 := by
-  cases x <;> simp [Machine.encode] <;> split <;> simp
+  cases x <;> simp [Machine.encode_E, Machine.encode_fun, Machine.encode_derefMode,
+    Machine.encode_keccakOutputCells]
 
 theorem encode_program_length_le (p : LeanIsaProgram) :
     (Machine.encode p).length ≤ 1 + 12 * 2 ^ p.logSize := by
