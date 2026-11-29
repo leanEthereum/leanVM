@@ -8,23 +8,24 @@
 module
 
 public import LeanVM.Compiler.Sound.Obl.World
-public import LeanVM.Guest.Compiled.Obl.Gkr
+public import LeanVM.Guest.Compiled.Obl.Lookup
 public import LeanVM.Guest.Compiled.Obl.Eval.All
 
 /-!
 # The guest's obligations
 
 The guest's `World.U` is `guestU`: the table's bounds (`guestTab`), relation `0` the exponent
-table with its window section, relation `1` the window table, the path windows and the bounded
-words read (`guestRel`), and the `ext` functions' relations (`guestX`). With it:
+table with its window section, relation `1` the window table and the bounded words read
+(`guestRel`), and the `ext` functions' relations (`guestX`). With it:
 
 * the analysis accepts every function but `verify_sub` and those of `guestXIdx`, by kernel
   evaluation (`guest_chk`, from `Eval/E00` on, put together in `Eval/All`);
 * it accepts `verify_sub` with B1's bounds on `dims_g` and `kappa_base` and its window table as
   facts (`evalVs`), which `VsFacts` states over the core program;
-* the functions of `guestXIdx` have their obligations by the analysis with `ext` sites and B1's
-  facts on their bodies (`guestX_obl`: `Obl.Gkr`, `Obl.Walk`, `Obl.Lq`, `Obl.Os`, their checks
-  evaluated in `Eval/XMain`, `Eval/XLoop0`, `Eval/XLoop1`, `Eval/XLq`, `Eval/XOs0`, `Eval/XOs1`);
+* the functions of `guestXIdx` have their obligations by the analysis with `ext` sites and facts
+  on their bodies (`guestX_obl`: `Obl.Lookup`, `Obl.Walk`, `Obl.Lq`, `Obl.Os`, their checks
+  evaluated in `Lookup`, `Eval/XMain`, `Eval/XLoop0`, `Eval/XLoop1`, `Eval/XLq`, `Eval/XOs0`,
+  `Eval/XOs1`);
 * `exponent_tables` returns the exponent table and its window section (`ExpPost`, over the core
   program).
 
@@ -66,8 +67,7 @@ theorem guest_chk {j : Nat} (hj : j < core_count%) (hs : guestSkip j = false) :
   exact this
 
 /-- The functions of `guestXIdx` are the families'. -/
-theorem guestX_cover : guestXIdx.all (fun j => j == idx% verify_bus_gkr ||
-    j == idx% verify_bus_gkr_loop0 || mainTab.any (·.1 == j) ||
+theorem guestX_cover : guestXIdx.all (fun j => lookTab.any (·.1 == j) || mainTab.any (·.1 == j) ||
     loopTab.any (·.1 == j) || lqTab.any (·.1 == j) || osTab.any (·.1 == j)) = true := by
   decide +kernel
 
@@ -76,9 +76,8 @@ theorem guestX_obl : ∀ j ∈ guestXIdx, OblFn (coreProgram.getD j default) := 
   intro j hj
   have := List.all_eq_true.mp guestX_cover j hj
   simp only [Bool.or_eq_true, beq_iff_eq, List.any_eq_true] at this
-  rcases this with ((((rfl | rfl) | ⟨e, he, rfl⟩) | ⟨e, he, rfl⟩) | ⟨e, he, rfl⟩) | ⟨e, he, rfl⟩
-  · exact gkrBus_obl
-  · exact gkrLoop_obl
+  rcases this with ((((⟨e, he, rfl⟩ | ⟨e, he, rfl⟩) | ⟨e, he, rfl⟩) | ⟨e, he, rfl⟩) | ⟨e, he, rfl⟩)
+  · exact look_obl (lookTab_ok e he)
   · exact main_obl (mainTab_ok e he)
   · exact loop_obl (loopTab_ok e he)
   · exact lq_obl (lqTab_ok e he)
@@ -159,8 +158,7 @@ theorem guest_obligations_of (hW : W.Compiled) (hcore : W.p.map (·.core) = core
     rw [he, List.mem_singleton] at hp
     subst hp
     rw [hW'] at h
-    exact ⟨fun _ => hexp _ a r h, fun h1 => absurd h1 (by decide), fun h1 => absurd h1 (by decide),
-      fun h1 => absurd h1 (by decide)⟩
+    exact ⟨fun _ => hexp _ a r h, fun h1 => absurd h1 (by decide), fun h1 => absurd h1 (by decide)⟩
   have hP : ∀ fn ∈ W.core, (guestTab.sig fn.name).post ≠ [] → chkFn guestTab fn = true := by
     intro fn hfn hpost
     rw [hW'] at hfn
