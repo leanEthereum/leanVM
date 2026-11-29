@@ -74,6 +74,12 @@ theorem Match.sameOutside_below (hm : Match env S m) (hwf : env.WF) {lim : List 
   obtain ⟨hr, hle⟩ := hpw
   exact ⟨p, hp, b, sz, hr ▸ hb, by omega, by omega⟩
 
+/-- **A pointer's value**: the region's base and the offset. -/
+theorem eval_ptr {r : Nat} {b : BitVec 64} {sz : Nat} (h : env.regions[r]? = some (b, sz)) (n : Nat) :
+    (Sym.ptr r (n : Int)).eval env = b + BitVec.ofNat 64 n := by
+  show env.base r + BitVec.ofInt 64 (n : Int) = _
+  rw [Env.base_eq h, BitVec.ofInt_natCast]
+
 /-- The writes of `S` lie in bytes `[lo, hi)` of a region `r` for some `(r, lo, hi)` of `lim`. -/
 def writesWithin (S : SState) (lim : List (Nat × Nat × Nat)) : Bool :=
   S.mem.all fun w => lim.any fun p => p.1 == w.r && decide (p.2.1 ≤ w.off) && decide (w.off + w.n ≤ p.2.2)
